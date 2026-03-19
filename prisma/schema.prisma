@@ -72,6 +72,25 @@ enum ExpenseCategory {
   OTHER
 }
 
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum EmploymentType {
+  PERMANENT
+  CONTRACT
+  TEMPORARY
+  HOURLY
+}
+
+enum PersonnelStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  RETIRED
+}
+
 // ─── Models ──────────────────────────────────────────────
 
 model User {
@@ -86,9 +105,10 @@ model User {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  organization    Organization? @relation(fields: [organizationId], references: [id])
-  approvedCredits Credit[]      @relation("ApprovedCredits")
-  createdExpenses Expense[]     @relation("CreatedExpenses")
+  organization     Organization? @relation(fields: [organizationId], references: [id])
+  approvedCredits  Credit[]      @relation("ApprovedCredits")
+  createdExpenses  Expense[]     @relation("CreatedExpenses")
+  createdPersonnel Personnel[]   @relation("PersonnelCreatedBy")
 }
 
 model Organization {
@@ -111,25 +131,54 @@ model Organization {
 }
 
 model Personnel {
-  id             String   @id @default(uuid())
+  id             String          @id @default(uuid())
+  personnelCode  String          @unique
   nationalCode   String
   firstName      String
   lastName       String
+  fatherName     String?
+  birthDate      DateTime?
+  gender         Gender          @default(MALE)
+  mobile         String          @unique
   phone          String?
-  organizationId String
-  maxCredit      Decimal  @db.Decimal(15, 0)
-  usedCredit     Decimal  @default(0) @db.Decimal(15, 0)
-  isActive       Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  email          String?
 
-  organization Organization  @relation(fields: [organizationId], references: [id])
-  credits      Credit[]
-  installments Installment[]
+  department     String?
+  position       String?
+  employmentType EmploymentType  @default(PERMANENT)
+  employmentDate DateTime?
+
+  bankName       String?
+  bankAccount    String?
+  shebaNumber    String?
+
+  address        String?
+  postalCode     String?
+  city           String?
+  province       String?
+
+  status         PersonnelStatus @default(ACTIVE)
+  maxCredit      Decimal         @default(0) @db.Decimal(15, 0)
+  usedCredit     Decimal         @default(0) @db.Decimal(15, 0)
+
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id])
+
+  createdById    String?
+  createdBy      User?           @relation("PersonnelCreatedBy", fields: [createdById], references: [id])
+
+  credits        Credit[]
+  installments   Installment[]
+
+  deletedAt      DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   @@unique([nationalCode, organizationId])
   @@index([organizationId])
   @@index([nationalCode])
+  @@index([status])
+  @@index([lastName, firstName])
 }
 
 model Supplier {
