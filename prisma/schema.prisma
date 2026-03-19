@@ -1,0 +1,51 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  email     String?  @unique
+  password  String
+  name      String
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  credits   Credit[]
+}
+
+model Credit {
+  id          String      @id @default(cuid())
+  amount      Float
+  type        CreditType
+  status      CreditStatus @default(PENDING)
+  description String?
+  userId      String
+  user        User        @relation(fields: [userId], references: [id])
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  USER
+}
+
+enum CreditType {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
+
+enum CreditStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
