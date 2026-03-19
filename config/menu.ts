@@ -25,7 +25,7 @@ export const sidebarMenu: MenuItem[] = [
     icon: "wallet",
     roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"],
     children: [
-      { title: "تخصیص اعتبار", path: "/dashboard/credits/assign", icon: "plus-circle" },
+      { title: "تخصیص اعتبار", path: "/dashboard/credits/new", icon: "plus-circle" },
       { title: "لیست اعتبارات", path: "/dashboard/credits", icon: "document" },
       { title: "گزارش مصرف", path: "/dashboard/credits/report", icon: "chart-line" },
     ],

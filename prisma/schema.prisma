@@ -21,22 +21,19 @@ enum Role {
 enum CreditStatus {
   PENDING
   APPROVED
+  ACTIVE
+  COMPLETED
   REJECTED
-  USED
+  CANCELLED
   EXPIRED
 }
 
 enum InstallmentStatus {
-  ACTIVE
-  COMPLETED
-  OVERDUE
-  CANCELLED
-}
-
-enum PaymentStatus {
   PENDING
   PAID
+  PARTIAL
   OVERDUE
+  CANCELLED
 }
 
 enum ContractStatus {
@@ -59,9 +56,16 @@ enum OrganizationType {
 }
 
 enum TransactionType {
-  ALLOCATE
-  USE
+  PURCHASE
+  PAYMENT
   REFUND
+  ADJUSTMENT
+}
+
+enum CreditType {
+  LOAN
+  INSTALLMENT_PURCHASE
+  DEPOSIT
 }
 
 enum ExpenseCategory {
@@ -107,6 +111,8 @@ model User {
 
   organization     Organization? @relation(fields: [organizationId], references: [id])
   approvedCredits  Credit[]      @relation("ApprovedCredits")
+  createdCredits   Credit[]      @relation("CreditCreatedBy")
+  createdTransactions CreditTransaction[] @relation("TransactionCreatedBy")
   createdExpenses  Expense[]     @relation("CreatedExpenses")
   createdPersonnel Personnel[]   @relation("PersonnelCreatedBy")
 }
@@ -128,6 +134,7 @@ model Organization {
   personnel Personnel[]
   credits   Credit[]
   contracts Contract[]
+  suppliers Supplier[]
 }
 
 model Personnel {
@@ -168,7 +175,6 @@ model Personnel {
   createdBy      User?           @relation("PersonnelCreatedBy", fields: [createdById], references: [id])
 
   credits        Credit[]
-  installments   Installment[]
 
   deletedAt      DateTime?
   createdAt      DateTime        @default(now())
@@ -185,43 +191,68 @@ model Supplier {
   id             String   @id @default(uuid())
   name           String
   code           String   @unique
+  ownerName      String?
   category       String
   phone          String?
+  mobile         String?
   address        String?
+  city           String?
+  province       String?
   isActive       Boolean  @default(true)
   commissionRate Decimal  @default(0) @db.Decimal(5, 2)
+  organizationId String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
+  organization Organization? @relation(fields: [organizationId], references: [id])
   credits   Credit[]
   ads       SupplierAd[]
   contracts Contract[]
+
+  @@index([organizationId])
 }
 
 model Credit {
-  id             String       @id @default(uuid())
-  personnelId    String
-  organizationId String
-  supplierId     String?
-  amount         Decimal      @db.Decimal(15, 0)
-  status         CreditStatus @default(PENDING)
-  approvedById   String?
-  approvedAt     DateTime?
-  expiresAt      DateTime?
-  description    String?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  id                String       @id @default(uuid())
+  creditNumber      String       @unique
+  personnelId       String
+  organizationId    String
+  supplierId        String?
+  creditType        CreditType   @default(LOAN)
+  totalAmount       Decimal      @db.Decimal(15, 0)
+  usedAmount        Decimal      @default(0) @db.Decimal(15, 0)
+  remainingAmount   Decimal      @db.Decimal(15, 0)
+  installmentCount  Int          @default(1)
+  installmentAmount Decimal      @db.Decimal(15, 0)
+  interestRate      Decimal      @default(0) @db.Decimal(5, 2)
+  totalInterest     Decimal      @default(0) @db.Decimal(15, 0)
+  totalPayment      Decimal      @db.Decimal(15, 0)
+  issueDate         DateTime     @default(now())
+  startDate         String
+  endDate           String?
+  expiresAt         DateTime?
+  status            CreditStatus @default(PENDING)
+  description       String?
+  rejectionReason   String?
+  approvedById      String?
+  approvedAt        DateTime?
+  createdById       String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 
   personnel    Personnel           @relation(fields: [personnelId], references: [id])
   organization Organization        @relation(fields: [organizationId], references: [id])
   supplier     Supplier?           @relation(fields: [supplierId], references: [id])
   approvedBy   User?               @relation("ApprovedCredits", fields: [approvedById], references: [id])
+  createdBy    User?               @relation("CreditCreatedBy", fields: [createdById], references: [id])
   transactions CreditTransaction[]
-  installment  Installment?
+  installments InstallmentItem[]
 
   @@index([personnelId])
   @@index([organizationId])
+  @@index([supplierId])
   @@index([status])
+  @@index([issueDate])
 }
 
 model CreditTransaction {
@@ -230,44 +261,37 @@ model CreditTransaction {
   amount      Decimal         @db.Decimal(15, 0)
   type        TransactionType
   description String?
+  referenceId String?
+  createdById String?
   createdAt   DateTime        @default(now())
 
-  credit Credit @relation(fields: [creditId], references: [id])
+  credit    Credit @relation(fields: [creditId], references: [id])
+  createdBy User?  @relation("TransactionCreatedBy", fields: [createdById], references: [id])
+
+  @@index([creditId])
+  @@index([type])
 }
 
-model Installment {
-  id            String            @id @default(uuid())
-  creditId      String            @unique
-  personnelId   String
-  totalAmount   Decimal           @db.Decimal(15, 0)
-  monthlyAmount Decimal           @db.Decimal(15, 0)
-  months        Int
-  paidMonths    Int               @default(0)
-  status        InstallmentStatus @default(ACTIVE)
-  startDate     DateTime
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
+model InstallmentItem {
+  id                String            @id @default(uuid())
+  creditId          String
+  installmentNumber Int
+  amount            Decimal           @db.Decimal(15, 0)
+  principalAmount   Decimal           @db.Decimal(15, 0)
+  interestAmount    Decimal           @default(0) @db.Decimal(15, 0)
+  remainingBalance  Decimal           @db.Decimal(15, 0)
+  dueDate           String
+  paidAmount        Decimal           @default(0) @db.Decimal(15, 0)
+  paidDate          DateTime?
+  status            InstallmentStatus @default(PENDING)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
 
-  credit    Credit               @relation(fields: [creditId], references: [id])
-  personnel Personnel            @relation(fields: [personnelId], references: [id])
-  payments  InstallmentPayment[]
+  credit Credit @relation(fields: [creditId], references: [id], onDelete: Cascade)
 
-  @@index([personnelId])
-  @@index([status])
-}
-
-model InstallmentPayment {
-  id            String        @id @default(uuid())
-  installmentId String
-  amount        Decimal       @db.Decimal(15, 0)
-  dueDate       DateTime
-  paidDate      DateTime?
-  status        PaymentStatus @default(PENDING)
-  createdAt     DateTime      @default(now())
-
-  installment Installment @relation(fields: [installmentId], references: [id])
-
-  @@index([installmentId])
+  @@unique([creditId, installmentNumber])
+  @@index([creditId])
+  @@index([dueDate])
   @@index([status])
 }
 

@@ -1,4 +1,4 @@
-import { PrismaClient, Role, OrganizationType, EmploymentType, PersonnelStatus, Gender, CreditStatus, ContractStatus, ContractType } from '@prisma/client'
+import { PrismaClient, Role, OrganizationType, EmploymentType, PersonnelStatus, Gender, CreditStatus, CreditType, ContractStatus, ContractType, InstallmentStatus } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 
 const db = new PrismaClient()
@@ -39,6 +39,18 @@ function genPersonnelCode(orgIndex: number, pIndex: number): string {
 
 async function main() {
   console.log('🌱 Seeding database...')
+
+  // ─── Cleanup (in FK-safe order) ──────────────────────────────────
+  await db.installmentItem.deleteMany()
+  await db.creditTransaction.deleteMany()
+  await db.credit.deleteMany()
+  await db.contract.deleteMany()
+  await db.supplierAd.deleteMany()
+  await db.personnel.deleteMany()
+  await db.supplier.deleteMany()
+  await db.user.deleteMany()
+  await db.organization.deleteMany()
+  console.log('🗑 Cleanup done')
 
   const password = bcrypt.hashSync('Etebar@1404', 12)
 
@@ -173,45 +185,166 @@ async function main() {
   console.log('✅ 50 Personnel created')
 
   // ─── Suppliers ────────────────────────────────────────────────────
+  // ─── Suppliers (10 records) ────────────────────────────────────────
+  const supplierData = [
+    { name: 'هایپراستار', code: 'SUP-001', category: 'سوپرمارکت', city: 'تهران', province: 'تهران', phone: '02144001111', commissionRate: 3.0 },
+    { name: 'فروشگاه زنجیره‌ای رفاه', code: 'SUP-002', category: 'لوازم خانگی', city: 'تهران', province: 'تهران', phone: '02144002222', commissionRate: 5.0 },
+    { name: 'پوشاک آرتا', code: 'SUP-003', category: 'پوشاک', city: 'اصفهان', province: 'اصفهان', phone: '03133001111', commissionRate: 4.0 },
+    { name: 'دیجی‌کالا مارکت', code: 'SUP-004', category: 'الکترونیک', city: 'تهران', province: 'تهران', phone: '02144003333', commissionRate: 3.0 },
+    { name: 'فروشگاه اتکا', code: 'SUP-005', category: 'سوپرمارکت', city: 'مشهد', province: 'خراسان رضوی', phone: '05132001111', commissionRate: 4.5 },
+    { name: 'مبلمان سینا', code: 'SUP-006', category: 'مبلمان', city: 'تبریز', province: 'آذربایجان شرقی', phone: '04133001111', commissionRate: 5.0 },
+    { name: 'طلا و جواهر نگین', code: 'SUP-007', category: 'طلا و جواهر', city: 'شیراز', province: 'فارس', phone: '07132001111', commissionRate: 2.0 },
+    { name: 'لوازم ورزشی پارس', code: 'SUP-008', category: 'ورزشی', city: 'تهران', province: 'تهران', phone: '02144004444', commissionRate: 3.5 },
+    { name: 'کتاب‌سرای دانش', code: 'SUP-009', category: 'فرهنگی', city: 'قم', province: 'قم', phone: '02532001111', commissionRate: 2.5 },
+    { name: 'الکترونیک سام', code: 'SUP-010', category: 'الکترونیک', city: 'کرج', province: 'البرز', phone: '02633001111', commissionRate: 3.0 },
+  ]
+
   const sup1 = await db.supplier.create({
     data: {
-      name: 'فروشگاه زنجیره‌ای رفاه',
-      code: 'SUP-001',
-      category: 'لوازم خانگی',
-      phone: '02144001111',
-      commissionRate: 5.00,
+      ...supplierData[0],
+      commissionRate: supplierData[0].commissionRate,
+      organizationId: org1.id,
+      isActive: true,
     },
   })
 
   const sup2 = await db.supplier.create({
     data: {
-      name: 'دیجی‌کالا مارکت',
-      code: 'SUP-002',
-      category: 'الکترونیک',
-      phone: '02144002222',
-      commissionRate: 3.00,
+      ...supplierData[1],
+      commissionRate: supplierData[1].commissionRate,
+      organizationId: org1.id,
+      isActive: true,
     },
   })
 
-  console.log('✅ Suppliers created')
-
-  // ─── Sample Credit ─────────────────────────────────────────────────
-  const firstPersonnel = await db.personnel.findFirst({ where: { organizationId: org1.id } })
-  if (firstPersonnel) {
-    await db.credit.create({
+  const suppliers = [sup1, sup2]
+  for (let i = 2; i < supplierData.length; i++) {
+    const sup = await db.supplier.create({
       data: {
-        personnelId: firstPersonnel.id,
-        organizationId: org1.id,
-        supplierId: sup1.id,
-        amount: '20000000',
-        status: CreditStatus.APPROVED,
-        approvedById: admin1.id,
-        approvedAt: new Date(),
-        expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
-        description: 'اعتبار خرید لوازم خانگی',
+        ...supplierData[i],
+        commissionRate: supplierData[i].commissionRate,
+        organizationId: i % 2 === 0 ? org1.id : org2.id,
+        isActive: true,
       },
     })
+    suppliers.push(sup)
   }
+  console.log('✅ Suppliers created (10)')
+
+  // ─── Credits + Installments (30 records) ──────────────────────────
+  const allPersonnel = await db.personnel.findMany({ take: 30 })
+
+  const creditStatuses = [
+    CreditStatus.ACTIVE, CreditStatus.ACTIVE, CreditStatus.ACTIVE,
+    CreditStatus.PENDING, CreditStatus.PENDING,
+    CreditStatus.APPROVED,
+    CreditStatus.COMPLETED,
+    CreditStatus.REJECTED,
+    CreditStatus.CANCELLED,
+  ]
+
+  const creditTypes = [CreditType.LOAN, CreditType.INSTALLMENT_PURCHASE, CreditType.DEPOSIT]
+  const installmentOptions = [3, 6, 12, 18, 24]
+  const interestRates = [0, 0, 18, 24, 12]
+
+  function addJalaliMonths(base: string, months: number): string {
+    const [y, m, d] = base.split('/').map(Number)
+    let newMonth = m + months
+    let newYear = y
+    while (newMonth > 12) { newMonth -= 12; newYear++ }
+    return `${newYear}/${String(newMonth).padStart(2, '0')}/${String(d).padStart(2, '0')}`
+  }
+
+  function generateCreditNumber(i: number): string {
+    const now = new Date()
+    const y = now.getFullYear()
+    const mo = String(now.getMonth() + 1).padStart(2, '0')
+    const d = String(now.getDate()).padStart(2, '0')
+    return `CR-${y}${mo}${d}-${String(1000 + i).slice(1)}`
+  }
+
+  const jalaliStart = '1404/02/01'
+
+  for (let i = 0; i < 30; i++) {
+    const person = allPersonnel[i]
+    if (!person) continue
+    const installmentCount = installmentOptions[i % installmentOptions.length]
+    const interestRate = interestRates[i % interestRates.length]
+    const totalAmount = randInt(5, 50) * 1000000
+    const monthlyRate = interestRate / 100 / 12
+    let monthlyPayment: number
+    if (monthlyRate === 0) {
+      monthlyPayment = Math.round(totalAmount / installmentCount)
+    } else {
+      monthlyPayment = Math.round(
+        (totalAmount * monthlyRate * Math.pow(1 + monthlyRate, installmentCount)) /
+        (Math.pow(1 + monthlyRate, installmentCount) - 1)
+      )
+    }
+    const totalInterest = monthlyPayment * installmentCount - totalAmount
+    const totalPayment = totalAmount + Math.max(0, totalInterest)
+    const status = creditStatuses[i % creditStatuses.length]
+    const startDate = addJalaliMonths(jalaliStart, i % 6)
+    const endDate = addJalaliMonths(startDate, installmentCount)
+
+    const credit = await db.credit.create({
+      data: {
+        creditNumber: generateCreditNumber(i),
+        personnelId: person.id,
+        organizationId: person.organizationId,
+        supplierId: suppliers[i % suppliers.length].id,
+        creditType: creditTypes[i % creditTypes.length],
+        totalAmount: String(totalAmount),
+        usedAmount: status === CreditStatus.ACTIVE ? String(Math.round(totalAmount * 0.3)) : '0',
+        remainingAmount: status === CreditStatus.ACTIVE ? String(Math.round(totalAmount * 0.7)) : String(totalAmount),
+        installmentCount,
+        installmentAmount: String(monthlyPayment),
+        interestRate: String(interestRate),
+        totalInterest: String(Math.max(0, totalInterest)),
+        totalPayment: String(totalPayment),
+        startDate,
+        endDate,
+        status,
+        description: `اعتبار ${creditTypes[i % creditTypes.length] === CreditType.LOAN ? 'وام' : 'خرید اقساطی'} شماره ${i + 1}`,
+        ...(status === CreditStatus.APPROVED || status === CreditStatus.ACTIVE || status === CreditStatus.COMPLETED
+          ? { approvedById: admin1.id, approvedAt: new Date() }
+          : {}),
+        ...(status === CreditStatus.REJECTED ? { rejectionReason: 'عدم احراز شرایط لازم' } : {}),
+        createdById: admin1.id,
+      },
+    })
+
+    // Create installments
+    let remaining = totalAmount
+    for (let j = 1; j <= installmentCount; j++) {
+      const interest = Math.round(remaining * monthlyRate)
+      const principal = j === installmentCount ? remaining : monthlyPayment - interest
+      remaining = Math.max(0, remaining - principal)
+      const dueDate = addJalaliMonths(startDate, j)
+      const instStatus: InstallmentStatus =
+        status === CreditStatus.COMPLETED ? InstallmentStatus.PAID :
+        status === CreditStatus.CANCELLED ? InstallmentStatus.CANCELLED :
+        j === 1 && status === CreditStatus.ACTIVE ? InstallmentStatus.PAID :
+        InstallmentStatus.PENDING
+
+      await db.installmentItem.create({
+        data: {
+          creditId: credit.id,
+          installmentNumber: j,
+          amount: String(principal + interest),
+          principalAmount: String(principal),
+          interestAmount: String(interest),
+          remainingBalance: String(remaining),
+          dueDate,
+          paidAmount: instStatus === InstallmentStatus.PAID ? String(principal + interest) : '0',
+          paidDate: instStatus === InstallmentStatus.PAID ? new Date() : null,
+          status: instStatus,
+        },
+      })
+    }
+  }
+
+  console.log('✅ 30 Credits + Installments created')
 
   // ─── Sample Contract ───────────────────────────────────────────────
   await db.contract.create({

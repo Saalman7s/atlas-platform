@@ -21,7 +21,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     where: { id, deletedAt: null },
     include: {
       organization: { select: { id: true, name: true, code: true } },
-      credits: { select: { id: true, amount: true, status: true, createdAt: true }, take: 10 },
+      credits: { select: { id: true, creditNumber: true, totalAmount: true, status: true, createdAt: true }, take: 10 },
     },
   })
   if (!personnel) return errRes('پرسنل یافت نشد', 404)
