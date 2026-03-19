@@ -7,6 +7,9 @@
 /* Metronic CSS variables & theme */
 @import "../metronic/css/config.reui.css";
 
+/* Metronic demo1 layout */
+@import "../metronic/css/demos/demo1.css";
+
 /* KeenIcons */
 @import "../metronic/components/keenicons/assets/styles.css";
 
