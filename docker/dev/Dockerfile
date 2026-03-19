@@ -1,8 +1,10 @@
+# Dev Dockerfile — uses Iranian npm mirror via .npmrc
 FROM node:20-alpine
 RUN npm install -g pnpm
 WORKDIR /app
-COPY package.json pnpm-lock.yaml* ./
+COPY package.json pnpm-lock.yaml* .npmrc ./
 RUN pnpm install
 COPY . .
+RUN pnpm db:generate
 EXPOSE 3000
 CMD ["pnpm", "dev"]

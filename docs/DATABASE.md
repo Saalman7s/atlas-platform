@@ -1,25 +1,42 @@
 # Database
 
-Schema: `prisma/schema.prisma`
+Schema: `prisma/schema.prisma`  
+All monetary values: `Decimal(15,0)` — Rials (no decimal)
 
-## Models
+## Models (12)
 
-| Model  | Description        |
-|--------|--------------------|
-| User   | کاربران سیستم       |
-| Credit | تراکنش‌های اعتباری  |
+| Model              | Key Relations                          |
+|--------------------|----------------------------------------|
+| User               | → Organization                         |
+| Organization       | → Users, Personnel, Credits, Contracts |
+| Personnel          | → Organization, Credits, Installments  |
+| Supplier           | → Credits, Ads, Contracts              |
+| Credit             | → Personnel, Org, Supplier, User       |
+| CreditTransaction  | → Credit                               |
+| Installment        | → Credit (1:1), Personnel, Payments    |
+| InstallmentPayment | → Installment                          |
+| SupplierAd         | → Supplier                             |
+| Contract           | → Organization?, Supplier?             |
+| Expense            | → User?                                |
+| ProfitReport       | (standalone, period = Jalali "1404/01")|
 
-## Enums
+## Enums (9)
 
-- `Role`: ADMIN, MANAGER, USER
-- `CreditType`: INCOME, EXPENSE, TRANSFER
-- `CreditStatus`: PENDING, APPROVED, REJECTED
+`Role` | `CreditStatus` | `InstallmentStatus` | `PaymentStatus`  
+`ContractStatus` | `ContractType` | `OrganizationType`  
+`TransactionType` | `ExpenseCategory`
+
+## Notes
+
+- `@@unique([nationalCode, organizationId])` on Personnel
+- Indexes on: personnelId, organizationId, status, installmentId
 
 ## Commands
 
 ```bash
-pnpm db:push      # apply schema to DB
-pnpm db:generate  # regenerate Prisma client
-pnpm db:seed      # seed initial data
-pnpm db:studio    # open Prisma Studio
+pnpm db:push      # apply schema (no migration history)
+pnpm db:migrate   # create migration files
+pnpm db:seed      # seed Persian sample data
+pnpm db:studio    # Prisma Studio GUI
+pnpm db:reset     # reset + re-seed
 ```

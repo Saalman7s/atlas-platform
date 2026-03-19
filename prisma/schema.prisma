@@ -7,45 +7,272 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model User {
-  id        String   @id @default(cuid())
-  username  String   @unique
-  email     String?  @unique
-  password  String
-  name      String
-  role      Role     @default(USER)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  credits   Credit[]
-}
-
-model Credit {
-  id          String      @id @default(cuid())
-  amount      Float
-  type        CreditType
-  status      CreditStatus @default(PENDING)
-  description String?
-  userId      String
-  user        User        @relation(fields: [userId], references: [id])
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-}
+// ─── Enums ───────────────────────────────────────────────
 
 enum Role {
+  SUPER_ADMIN
   ADMIN
-  MANAGER
-  USER
-}
-
-enum CreditType {
-  INCOME
-  EXPENSE
-  TRANSFER
+  OPERATOR
+  SUPPLIER
+  ORGANIZATION_ADMIN
+  PERSONNEL
 }
 
 enum CreditStatus {
   PENDING
   APPROVED
   REJECTED
+  USED
+  EXPIRED
+}
+
+enum InstallmentStatus {
+  ACTIVE
+  COMPLETED
+  OVERDUE
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  OVERDUE
+}
+
+enum ContractStatus {
+  DRAFT
+  ACTIVE
+  EXPIRED
+  TERMINATED
+}
+
+enum ContractType {
+  ORGANIZATION
+  SUPPLIER
+  PARTNERSHIP
+}
+
+enum OrganizationType {
+  GOVERNMENT
+  PRIVATE
+  SEMI_GOVERNMENT
+}
+
+enum TransactionType {
+  ALLOCATE
+  USE
+  REFUND
+}
+
+enum ExpenseCategory {
+  SALARY
+  RENT
+  MARKETING
+  INFRASTRUCTURE
+  OTHER
+}
+
+// ─── Models ──────────────────────────────────────────────
+
+model User {
+  id             String    @id @default(uuid())
+  email          String    @unique
+  phone          String?   @unique
+  password       String
+  name           String
+  role           Role      @default(OPERATOR)
+  organizationId String?
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization    Organization? @relation(fields: [organizationId], references: [id])
+  approvedCredits Credit[]      @relation("ApprovedCredits")
+  createdExpenses Expense[]     @relation("CreatedExpenses")
+}
+
+model Organization {
+  id            String           @id @default(uuid())
+  name          String
+  code          String           @unique
+  type          OrganizationType
+  address       String?
+  phone         String?
+  isActive      Boolean          @default(true)
+  maxCredit     Decimal          @db.Decimal(15, 0)
+  currentCredit Decimal          @default(0) @db.Decimal(15, 0)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  users     User[]
+  personnel Personnel[]
+  credits   Credit[]
+  contracts Contract[]
+}
+
+model Personnel {
+  id             String   @id @default(uuid())
+  nationalCode   String
+  firstName      String
+  lastName       String
+  phone          String?
+  organizationId String
+  maxCredit      Decimal  @db.Decimal(15, 0)
+  usedCredit     Decimal  @default(0) @db.Decimal(15, 0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id])
+  credits      Credit[]
+  installments Installment[]
+
+  @@unique([nationalCode, organizationId])
+  @@index([organizationId])
+  @@index([nationalCode])
+}
+
+model Supplier {
+  id             String   @id @default(uuid())
+  name           String
+  code           String   @unique
+  category       String
+  phone          String?
+  address        String?
+  isActive       Boolean  @default(true)
+  commissionRate Decimal  @default(0) @db.Decimal(5, 2)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  credits   Credit[]
+  ads       SupplierAd[]
+  contracts Contract[]
+}
+
+model Credit {
+  id             String       @id @default(uuid())
+  personnelId    String
+  organizationId String
+  supplierId     String?
+  amount         Decimal      @db.Decimal(15, 0)
+  status         CreditStatus @default(PENDING)
+  approvedById   String?
+  approvedAt     DateTime?
+  expiresAt      DateTime?
+  description    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  personnel    Personnel           @relation(fields: [personnelId], references: [id])
+  organization Organization        @relation(fields: [organizationId], references: [id])
+  supplier     Supplier?           @relation(fields: [supplierId], references: [id])
+  approvedBy   User?               @relation("ApprovedCredits", fields: [approvedById], references: [id])
+  transactions CreditTransaction[]
+  installment  Installment?
+
+  @@index([personnelId])
+  @@index([organizationId])
+  @@index([status])
+}
+
+model CreditTransaction {
+  id          String          @id @default(uuid())
+  creditId    String
+  amount      Decimal         @db.Decimal(15, 0)
+  type        TransactionType
+  description String?
+  createdAt   DateTime        @default(now())
+
+  credit Credit @relation(fields: [creditId], references: [id])
+}
+
+model Installment {
+  id            String            @id @default(uuid())
+  creditId      String            @unique
+  personnelId   String
+  totalAmount   Decimal           @db.Decimal(15, 0)
+  monthlyAmount Decimal           @db.Decimal(15, 0)
+  months        Int
+  paidMonths    Int               @default(0)
+  status        InstallmentStatus @default(ACTIVE)
+  startDate     DateTime
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  credit    Credit               @relation(fields: [creditId], references: [id])
+  personnel Personnel            @relation(fields: [personnelId], references: [id])
+  payments  InstallmentPayment[]
+
+  @@index([personnelId])
+  @@index([status])
+}
+
+model InstallmentPayment {
+  id            String        @id @default(uuid())
+  installmentId String
+  amount        Decimal       @db.Decimal(15, 0)
+  dueDate       DateTime
+  paidDate      DateTime?
+  status        PaymentStatus @default(PENDING)
+  createdAt     DateTime      @default(now())
+
+  installment Installment @relation(fields: [installmentId], references: [id])
+
+  @@index([installmentId])
+  @@index([status])
+}
+
+model SupplierAd {
+  id          String   @id @default(uuid())
+  supplierId  String
+  title       String
+  description String?
+  imageUrl    String?
+  startDate   DateTime
+  endDate     DateTime
+  isActive    Boolean  @default(true)
+  cost        Decimal  @db.Decimal(15, 0)
+  createdAt   DateTime @default(now())
+
+  supplier Supplier @relation(fields: [supplierId], references: [id])
+}
+
+model Contract {
+  id             String         @id @default(uuid())
+  organizationId String?
+  supplierId     String?
+  type           ContractType
+  title          String
+  startDate      DateTime
+  endDate        DateTime
+  terms          String?
+  documentUrl    String?
+  status         ContractStatus @default(DRAFT)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  supplier     Supplier?     @relation(fields: [supplierId], references: [id])
+}
+
+model Expense {
+  id          String          @id @default(uuid())
+  category    ExpenseCategory
+  amount      Decimal         @db.Decimal(15, 0)
+  description String?
+  date        DateTime
+  createdBy   String?
+  createdAt   DateTime        @default(now())
+
+  creator User? @relation("CreatedExpenses", fields: [createdBy], references: [id])
+}
+
+model ProfitReport {
+  id           String   @id @default(uuid())
+  period       String
+  totalRevenue Decimal  @db.Decimal(15, 0)
+  totalExpense Decimal  @db.Decimal(15, 0)
+  netProfit    Decimal  @db.Decimal(15, 0)
+  details      Json?
+  createdAt    DateTime @default(now())
 }

@@ -1,9 +1,11 @@
 import NextAuth from 'next-auth';
-import Credentials from 'next-auth/providers/credentials';
+import type { NextAuthOptions } from 'next-auth';
+import CredentialsProvider from 'next-auth/providers/credentials';
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+export const authOptions: NextAuthOptions = {
   providers: [
-    Credentials({
+    CredentialsProvider({
+      name: 'credentials',
       credentials: {
         username: { label: 'نام کاربری', type: 'text' },
         password: { label: 'رمز عبور', type: 'password' },
@@ -16,7 +18,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   session: { strategy: 'jwt' },
-  pages: {
-    signIn: '/login',
-  },
-});
+  pages: { signIn: '/login' },
+  secret: process.env.NEXTAUTH_SECRET,
+};
+
+export default NextAuth(authOptions);
