@@ -1,12 +1,12 @@
 import { PrismaClient, Role, OrganizationType, CreditStatus, ContractType, ContractStatus, TransactionType } from '@prisma/client';
-import { createHash } from 'crypto';
+import bcrypt from 'bcryptjs';
 
 const db = new PrismaClient();
 
-// Simple password hash (use bcrypt in production)
-function hashPassword(password: string): string {
-  return createHash('sha256').update(password).digest('hex');
-}
+
+
+
+
 
 async function main() {
   console.log('🌱 Seeding database...');
@@ -41,7 +41,7 @@ async function main() {
   });
 
   // 2. Users
-  const password = hashPassword('Etebar@1404');
+  const password = bcrypt.hashSync('Etebar@1404', 12);
 
   const adminUser = await db.user.upsert({
     where: { email: 'admin@etebar.ir' },
@@ -211,6 +211,8 @@ async function main() {
   console.log(`   Personnel: ${createdPersonnel.length}`);
   console.log(`   Credits: 3`);
   console.log(`   Contracts: 1`);
+
+
 }
 
 main()

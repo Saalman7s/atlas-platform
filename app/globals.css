@@ -1,31 +1,30 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
+/* Include Metronic components for Tailwind v4 class detection */
+@source "../metronic/components";
+
+/* Metronic CSS variables & theme */
+@import "../metronic/css/config.reui.css";
+
+/* KeenIcons */
+@import "../metronic/components/keenicons/assets/styles.css";
+
+/* Metronic scrollable */
+@import "../metronic/css/components/scrollable.css";
 
 @layer base {
-  :root {
-    --background: #ffffff;
-    --foreground: #0a0a0a;
-    --primary: #1d4ed8;
-    --primary-foreground: #ffffff;
-    --secondary: #f1f5f9;
-    --secondary-foreground: #1e293b;
-    --muted: #f8fafc;
-    --muted-foreground: #64748b;
-    --sidebar: #1e2229;
-    --sidebar-foreground: #e2e8f0;
-    --sidebar-border: #2d3748;
-    --radius: 0.5rem;
-  }
-
   * {
     box-sizing: border-box;
   }
 
   body {
-    font-family: 'Vazirmatn', sans-serif;
+    font-family: 'Vazirmatn', var(--font-sans, sans-serif);
     direction: rtl;
   }
 }
 
+/* Vazirmatn Font */
 @font-face {
   font-family: 'Vazirmatn';
   src: url('/fonts/Vazirmatn-Regular.woff2') format('woff2');
