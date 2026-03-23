@@ -26,9 +26,16 @@ export async function GET(req: NextRequest) {
 
   const searchParams = req.nextUrl.searchParams
   const search = searchParams.get('search') ?? ''
+  const page = parseInt(searchParams.get('page') ?? '1')
+  const limit = parseInt(searchParams.get('limit') ?? '20')
+  const category = searchParams.get('category') ?? ''
+  const isActiveParam = searchParams.get('isActive')
+  const isActive = isActiveParam === 'true' ? true : isActiveParam === 'false' ? false : undefined
 
   const where = {
     ...(organizationId ? { organizationId } : {}),
+    ...(isActive !== undefined ? { isActive } : {}),
+    ...(category ? { category } : {}),
     ...(search
       ? {
           OR: [
@@ -40,10 +47,23 @@ export async function GET(req: NextRequest) {
       : {}),
   }
 
-  const items = await db.supplier.findMany({ where, orderBy: { name: 'asc' } })
+  const [items, total] = await Promise.all([
+    db.supplier.findMany({
+      where,
+      orderBy: { name: 'asc' },
+      skip: (page - 1) * limit,
+      take: limit,
+      include: { _count: { select: { creditRequests: true, contracts: true } } },
+    }),
+    db.supplier.count({ where }),
+  ])
+
   return NextResponse.json({
     success: true,
-    data: items.map((item) => ({ ...item, commissionRate: toDecimalString(item.commissionRate) })),
+    data: {
+      items: items.map((item) => ({ ...item, commissionRate: toDecimalString(item.commissionRate) })),
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    },
   })
 }
 

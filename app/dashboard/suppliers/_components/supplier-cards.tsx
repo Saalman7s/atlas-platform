@@ -15,7 +15,7 @@ interface SupplierRow {
   id: string; name: string; code: string; ownerName: string | null
   category: string; phone: string | null; mobile: string | null
   city: string | null; isActive: boolean; commissionRate: string
-  _count: { credits: number }
+  _count: { creditRequests: number; contracts: number }
 }
 
 const catColors: Record<string, string> = {
@@ -117,7 +117,7 @@ export function SupplierCards() {
                 <Badge variant={s.isActive ? 'success' : 'secondary'} appearance="light" size="sm">
                   {s.isActive ? 'فعال' : 'غیرفعال'}
                 </Badge>
-                <span className="text-xs text-muted-foreground">{s._count.credits} اعتبار</span>
+                <span className="text-xs text-muted-foreground">{s._count.creditRequests} اعتبار</span>
               </div>
             </CardContent>
           </Card>
