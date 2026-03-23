@@ -1,31 +1,22 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
+import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 
-export async function GET(req: NextRequest) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+export async function GET() {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const organizationId = requireOrganizationId(user)
+  if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
 
-  const [total, paid, overdue, pending, partialData, overdueAmountData, pendingAmountData] = await Promise.all([
-    db.installmentItem.count(),
-    db.installmentItem.count({ where: { status: 'PAID' } }),
-    db.installmentItem.count({ where: { status: 'OVERDUE' } }),
-    db.installmentItem.count({ where: { status: 'PENDING' } }),
-    db.installmentItem.aggregate({ where: { status: 'PARTIAL' }, _sum: { paidAmount: true } }),
-    db.installmentItem.aggregate({ where: { status: 'OVERDUE' }, _sum: { amount: true } }),
-    db.installmentItem.aggregate({ where: { status: 'PENDING' }, _sum: { amount: true } }),
+  const [total, overdue, paid, aggregate] = await Promise.all([
+    db.installment.count({ where: { organizationId } }),
+    db.installment.count({ where: { organizationId, status: 'OVERDUE' } }),
+    db.installment.count({ where: { organizationId, status: 'PAID' } }),
+    db.installment.aggregate({ where: { organizationId }, _sum: { remainingAmount: true } }),
   ])
 
   return NextResponse.json({
     success: true,
-    data: {
-      total,
-      paid,
-      overdue,
-      pending,
-      overdueAmount: overdueAmountData._sum.amount?.toString() ?? '0',
-      pendingAmount: pendingAmountData._sum.amount?.toString() ?? '0',
-    },
+    data: { total, overdue, paid, remainingAmount: toDecimalString(aggregate._sum.remainingAmount) ?? '0' },
   })
 }

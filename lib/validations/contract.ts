@@ -1,37 +1,35 @@
 import { z } from 'zod'
 
 export const createContractSchema = z.object({
-  contractNumber: z.string().min(3, 'شماره قرارداد حداقل ۳ کاراکتر'),
-  title: z.string().min(5, 'عنوان حداقل ۵ کاراکتر'),
-  supplierId: z.string().min(1, 'انتخاب تأمین‌کننده الزامی است'),
-  type: z.enum(['GOODS', 'SERVICE', 'MIXED'], { error: 'نوع قرارداد را انتخاب کنید' }),
+  contractNumber: z.string().min(3, 'شماره قرارداد الزامی است'),
+  title: z.string().min(3, 'عنوان قرارداد الزامی است'),
+  supplierId: z.string().min(1, 'تأمین‌کننده الزامی است'),
+  type: z.enum(['FACILITATION', 'ADVERTISING']),
   startDate: z.string().min(1, 'تاریخ شروع الزامی است'),
   endDate: z.string().min(1, 'تاریخ پایان الزامی است'),
-  totalAmount: z.number({ error: 'مبلغ باید عدد باشد' }).min(1, 'مبلغ الزامی است'),
-  maxCreditAmount: z.number().min(0).optional(),
-  interestRate: z.number().min(0).max(100).optional(),
-  description: z.string().max(1000).optional().or(z.literal('')),
-  terms: z.string().max(2000).optional().or(z.literal('')),
-}).refine(
-  (data) => new Date(data.endDate) > new Date(data.startDate),
-  { message: 'تاریخ پایان باید بعد از تاریخ شروع باشد', path: ['endDate'] }
-).refine(
-  (data) => !data.maxCreditAmount || data.maxCreditAmount <= data.totalAmount,
-  { message: 'سقف اعتبار نمی‌تواند از مبلغ کل بیشتر باشد', path: ['maxCreditAmount'] }
-)
+  fixedFee: z.number().min(0).optional(),
+  variableRate: z.number().min(0).max(100).optional(),
+  advertisingFee: z.number().min(0).optional(),
+  maxMonthlyCredit: z.number().min(0).optional(),
+  description: z.string().optional().or(z.literal('')),
+  terms: z.string().optional().or(z.literal('')),
+}).refine((data) => new Date(data.endDate) > new Date(data.startDate), {
+  path: ['endDate'],
+  message: 'تاریخ پایان باید بعد از تاریخ شروع باشد',
+})
 
 export const updateContractSchema = z.object({
-  title: z.string().min(5).optional(),
-  endDate: z.string().optional(),
-  maxCreditAmount: z.number().min(0).optional(),
-  interestRate: z.number().min(0).max(100).optional(),
-  description: z.string().max(1000).optional().or(z.literal('')),
-  terms: z.string().max(2000).optional().or(z.literal('')),
-  // for DRAFT only:
-  supplierId: z.string().optional(),
-  type: z.enum(['GOODS', 'SERVICE', 'MIXED']).optional(),
+  title: z.string().min(3).optional(),
+  supplierId: z.string().min(1).optional(),
+  type: z.enum(['FACILITATION', 'ADVERTISING']).optional(),
   startDate: z.string().optional(),
-  totalAmount: z.number().min(1).optional(),
+  endDate: z.string().optional(),
+  fixedFee: z.number().min(0).optional(),
+  variableRate: z.number().min(0).max(100).optional(),
+  advertisingFee: z.number().min(0).optional(),
+  maxMonthlyCredit: z.number().min(0).optional(),
+  description: z.string().optional().or(z.literal('')),
+  terms: z.string().optional().or(z.literal('')),
 })
 
 export const changeStatusSchema = z.object({

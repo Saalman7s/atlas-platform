@@ -1,37 +1,33 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
+import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 
-export async function GET(req: NextRequest) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+export async function GET() {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const organizationId = requireOrganizationId(user)
+  if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
 
-  const thirtyDaysFromNow = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-
-  const [byStatusRaw, byTypeRaw, bySupplierRaw, expiringSoon] = await Promise.all([
-    db.contract.groupBy({ by: ['status'], _count: true, _sum: { totalAmount: true } }),
-    db.contract.groupBy({ by: ['type'], _count: true, _sum: { totalAmount: true } }),
-    db.$queryRaw<{ supplierId: string; supplierName: string; count: bigint; totalAmount: bigint }[]>`
-      SELECT c."supplierId", s.name as "supplierName", COUNT(c.id) as count, COALESCE(SUM(c."totalAmount"),0)::bigint as "totalAmount"
-      FROM contracts c LEFT JOIN suppliers s ON s.id = c."supplierId"
-      WHERE c."supplierId" IS NOT NULL
-      GROUP BY c."supplierId", s.name ORDER BY count DESC LIMIT 10
-    `,
-    db.contract.findMany({
-      where: { status: 'ACTIVE', endDate: { lte: thirtyDaysFromNow, gte: new Date() } },
-      include: { supplier: { select: { name: true } } },
-      orderBy: { endDate: 'asc' },
-    }),
-  ])
+  const items = await db.contract.findMany({
+    where: { organizationId, status: 'ACTIVE' },
+    include: { supplier: { select: { name: true, code: true } } },
+    orderBy: { endDate: 'asc' },
+  })
 
   return NextResponse.json({
     success: true,
-    data: {
-      byStatus: byStatusRaw.map((r) => ({ status: r.status, count: r._count, totalAmount: r._sum.totalAmount?.toString() ?? '0' })),
-      byType: byTypeRaw.map((r) => ({ type: r.type, count: r._count, totalAmount: r._sum.totalAmount?.toString() ?? '0' })),
-      bySupplier: bySupplierRaw.map((r) => ({ supplierId: r.supplierId, supplierName: r.supplierName, count: Number(r.count), totalAmount: r.totalAmount.toString() })),
-      expiringSoon: expiringSoon.map((c) => ({ ...c, totalAmount: c.totalAmount.toString(), maxCreditAmount: c.maxCreditAmount?.toString() ?? null })),
-    },
+    data: items.map((item) => ({
+      id: item.id,
+      contractNumber: item.contractNumber,
+      title: item.title,
+      type: item.type,
+      supplier: item.supplier,
+      fixedFee: toDecimalString(item.fixedFee),
+      variableRate: toDecimalString(item.variableRate),
+      advertisingFee: toDecimalString(item.advertisingFee),
+      maxMonthlyCredit: toDecimalString(item.maxMonthlyCredit),
+      startDate: item.startDate.toISOString(),
+      endDate: item.endDate.toISOString(),
+    })),
   })
 }

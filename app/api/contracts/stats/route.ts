@@ -1,26 +1,19 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
+import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
 
-export async function GET(req: NextRequest) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+export async function GET() {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const organizationId = requireOrganizationId(user)
+  if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
 
-  const [total, active, amountAgg, creditCount] = await Promise.all([
-    db.contract.count(),
-    db.contract.count({ where: { status: 'ACTIVE' } }),
-    db.contract.aggregate({ _sum: { totalAmount: true } }),
-    db.credit.count({ where: { contractId: { not: null } } }),
+  const [total, active, facilitation, advertising] = await Promise.all([
+    db.contract.count({ where: { organizationId } }),
+    db.contract.count({ where: { organizationId, status: 'ACTIVE' } }),
+    db.contract.count({ where: { organizationId, type: 'FACILITATION' } }),
+    db.contract.count({ where: { organizationId, type: 'ADVERTISING' } }),
   ])
 
-  return NextResponse.json({
-    success: true,
-    data: {
-      total,
-      active,
-      totalAmount: amountAgg._sum.totalAmount?.toString() ?? '0',
-      creditCount,
-    },
-  })
+  return NextResponse.json({ success: true, data: { total, active, facilitation, advertising } })
 }

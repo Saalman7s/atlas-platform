@@ -1,62 +1,67 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { db } from '@/lib/db'
 import { z } from 'zod'
+import { db } from '@/lib/db'
+import { jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 
 const updateSchema = z.object({
   name: z.string().min(2).optional(),
+  registrationNo: z.string().optional(),
+  nationalId: z.string().optional(),
   ownerName: z.string().optional(),
-  category: z.string().optional(),
+  category: z.string().min(1).optional(),
   phone: z.string().optional(),
   mobile: z.string().optional(),
   address: z.string().optional(),
   city: z.string().optional(),
   province: z.string().optional(),
-  isActive: z.boolean().optional(),
   commissionRate: z.number().min(0).max(100).optional(),
+  isActive: z.boolean().optional(),
 })
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+
+  const organizationId = requireOrganizationId(user)
   const { id } = await params
 
-  const supplier = await db.supplier.findUnique({
-    where: { id },
-    include: { _count: { select: { credits: true } }, ads: { orderBy: { startDate: 'desc' }, take: 5 } },
-  })
-  if (!supplier) return NextResponse.json({ success: false, error: 'یافت نشد' }, { status: 404 })
+  const supplier = await db.supplier.findFirst({ where: { id, organizationId: organizationId ?? undefined } })
+  if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 404)
 
-  return NextResponse.json({ success: true, data: supplier })
+  return NextResponse.json({
+    success: true,
+    data: { ...supplier, commissionRate: toDecimalString(supplier.commissionRate) },
+  })
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const organizationId = requireOrganizationId(user)
   const { id } = await params
 
-  try {
-    const body = await req.json()
-    const validated = updateSchema.parse(body)
-    const supplier = await db.supplier.update({ where: { id }, data: validated })
-    return NextResponse.json({ success: true, data: supplier, message: 'فروشگاه بروزرسانی شد' })
-  } catch (e: unknown) {
-    if (e instanceof z.ZodError) return NextResponse.json({ success: false, error: 'اطلاعات نامعتبر' }, { status: 400 })
-    return NextResponse.json({ success: false, error: 'خطا در بروزرسانی' }, { status: 500 })
-  }
+  const parsed = updateSchema.safeParse(await req.json())
+  if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
+
+  const supplier = await db.supplier.findFirst({ where: { id, organizationId: organizationId ?? undefined } })
+  if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 404)
+
+  const updated = await db.supplier.update({ where: { id }, data: parsed.data })
+  return NextResponse.json({
+    success: true,
+    data: { ...updated, commissionRate: toDecimalString(updated.commissionRate) },
+  })
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const organizationId = requireOrganizationId(user)
   const { id } = await params
 
-  const creditCount = await db.credit.count({ where: { supplierId: id } })
-  if (creditCount > 0) {
-    return NextResponse.json({ success: false, error: 'این فروشگاه دارای اعتبارات مرتبط است' }, { status: 409 })
-  }
+  const supplier = await db.supplier.findFirst({ where: { id, organizationId: organizationId ?? undefined } })
+  if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 404)
 
   await db.supplier.delete({ where: { id } })
-  return NextResponse.json({ success: true, message: 'فروشگاه حذف شد' })
+  return NextResponse.json({ success: true })
 }

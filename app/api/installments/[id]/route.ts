@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { db } from '@/lib/db'
 import { z } from 'zod'
+import { db } from '@/lib/db'
+import { jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 
 const patchSchema = z.object({
   status: z.enum(['PAID', 'PARTIAL', 'OVERDUE', 'CANCELLED']),
@@ -10,59 +9,48 @@ const patchSchema = z.object({
   paidDate: z.string().optional(),
 })
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+function serialize(item: any) {
+  return {
+    ...item,
+    totalAmount: toDecimalString(item.totalAmount),
+    downPayment: toDecimalString(item.downPayment),
+    remainingAmount: toDecimalString(item.remainingAmount),
+    installmentValue: toDecimalString(item.installmentValue),
+    paidAmount: toDecimalString(item.paidAmount),
+  }
+}
+
+export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const organizationId = requireOrganizationId(user)
   const { id } = await params
 
-  const item = await db.installmentItem.findUnique({
-    where: { id },
-    include: {
-      credit: {
-        include: {
-          personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true, nationalCode: true } },
-        },
-      },
-    },
-  })
-  if (!item) return NextResponse.json({ success: false, error: 'یافت نشد' }, { status: 404 })
-
-  return NextResponse.json({
-    success: true,
-    data: {
-      ...item,
-      amount: item.amount.toString(),
-      principalAmount: item.principalAmount.toString(),
-      interestAmount: item.interestAmount.toString(),
-      remainingBalance: item.remainingBalance.toString(),
-      paidAmount: item.paidAmount.toString(),
-    },
-  })
+  const item = await db.installment.findFirst({ where: { id, organizationId: organizationId ?? undefined } })
+  if (!item) return jsonError('قسط یافت نشد', 404)
+  return NextResponse.json({ success: true, data: serialize(item) })
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const organizationId = requireOrganizationId(user)
   const { id } = await params
 
-  try {
-    const body = await req.json()
-    const validated = patchSchema.parse(body)
+  const parsed = patchSchema.safeParse(await req.json())
+  if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
-    const updateData: Record<string, unknown> = { status: validated.status }
-    if (validated.paidAmount !== undefined) updateData.paidAmount = validated.paidAmount
-    if (validated.paidDate) updateData.paidDate = new Date(validated.paidDate)
-    if (validated.status === 'PAID' && !validated.paidDate) updateData.paidDate = new Date()
+  const item = await db.installment.findFirst({ where: { id, organizationId: organizationId ?? undefined } })
+  if (!item) return jsonError('قسط یافت نشد', 404)
 
-    const item = await db.installmentItem.update({ where: { id }, data: updateData })
+  const updated = await db.installment.update({
+    where: { id },
+    data: {
+      status: parsed.data.status,
+      paidAmount: parsed.data.paidAmount,
+      paidDate: parsed.data.paidDate ? new Date(parsed.data.paidDate) : parsed.data.status === 'PAID' ? new Date() : undefined,
+    },
+  })
 
-    return NextResponse.json({
-      success: true,
-      data: { ...item, amount: item.amount.toString(), paidAmount: item.paidAmount.toString() },
-      message: 'وضعیت قسط بروزرسانی شد',
-    })
-  } catch (e: unknown) {
-    if (e instanceof z.ZodError) return NextResponse.json({ success: false, error: 'اطلاعات نامعتبر' }, { status: 400 })
-    return NextResponse.json({ success: false, error: 'خطا در بروزرسانی' }, { status: 500 })
-  }
+  return NextResponse.json({ success: true, data: serialize(updated) })
 }

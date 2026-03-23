@@ -1,27 +1,21 @@
 export const creditStatusLabels: Record<string, string> = {
-  PENDING: 'در انتظار تأیید',
+  PENDING: 'در انتظار',
+  FINANCIAL_REVIEW: 'در بررسی مالی',
   APPROVED: 'تأیید شده',
-  ACTIVE: 'فعال',
-  COMPLETED: 'تکمیل شده',
   REJECTED: 'رد شده',
   CANCELLED: 'لغو شده',
-  EXPIRED: 'منقضی',
 }
 
 export const creditStatusVariants: Record<string, 'primary' | 'secondary' | 'success' | 'warning' | 'destructive' | 'outline' | 'info'> = {
   PENDING: 'warning',
-  APPROVED: 'info',
-  ACTIVE: 'success',
-  COMPLETED: 'secondary',
+  FINANCIAL_REVIEW: 'info',
+  APPROVED: 'success',
   REJECTED: 'destructive',
   CANCELLED: 'outline',
-  EXPIRED: 'secondary',
 }
 
 export const creditTypeLabels: Record<string, string> = {
-  LOAN: 'وام',
-  INSTALLMENT_PURCHASE: 'خرید اقساطی',
-  DEPOSIT: 'ودیعه',
+  REQUEST: 'درخواست اعتبار',
 }
 
 export const installmentStatusLabels: Record<string, string> = {
@@ -43,11 +37,9 @@ export const installmentStatusVariants: Record<string, 'primary' | 'secondary' |
 export const INSTALLMENT_OPTIONS = [1, 2, 3, 6, 12, 18, 24, 36, 48, 60]
 
 export const CREDIT_STATUS_TRANSITIONS: Record<string, string[]> = {
-  PENDING: ['APPROVED', 'REJECTED', 'CANCELLED'],
-  APPROVED: ['ACTIVE', 'CANCELLED'],
-  ACTIVE: ['COMPLETED', 'CANCELLED'],
+  PENDING: ['FINANCIAL_REVIEW', 'APPROVED', 'REJECTED', 'CANCELLED'],
+  FINANCIAL_REVIEW: ['APPROVED', 'REJECTED', 'CANCELLED'],
   REJECTED: [],
   CANCELLED: [],
-  COMPLETED: [],
-  EXPIRED: [],
+  APPROVED: [],
 }

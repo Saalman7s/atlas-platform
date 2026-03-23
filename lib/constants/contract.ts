@@ -1,7 +1,6 @@
 export const contractTypeLabels: Record<string, string> = {
-  GOODS: 'کالایی',
-  SERVICE: 'خدماتی',
-  MIXED: 'ترکیبی',
+  FACILITATION: 'تسهیل‌گری',
+  ADVERTISING: 'تبلیغاتی',
 }
 
 export const contractStatusLabels: Record<string, string> = {
@@ -21,9 +20,8 @@ export const contractStatusVariants: Record<string, 'primary' | 'secondary' | 's
 }
 
 export const contractTypeVariants: Record<string, 'primary' | 'secondary' | 'success' | 'warning' | 'destructive' | 'outline' | 'info'> = {
-  GOODS: 'info',
-  SERVICE: 'primary',
-  MIXED: 'warning',
+  FACILITATION: 'info',
+  ADVERTISING: 'primary',
 }
 
 export const CONTRACT_STATUS_TRANSITIONS: Record<string, string[]> = {
@@ -34,5 +32,5 @@ export const CONTRACT_STATUS_TRANSITIONS: Record<string, string[]> = {
   TERMINATED: [],
 }
 
-export const CONTRACT_TYPES = ['GOODS', 'SERVICE', 'MIXED'] as const
+export const CONTRACT_TYPES = ['FACILITATION', 'ADVERTISING'] as const
 export const CONTRACT_STATUSES = ['DRAFT', 'ACTIVE', 'EXPIRED', 'TERMINATED', 'SUSPENDED'] as const
