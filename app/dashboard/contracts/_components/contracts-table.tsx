@@ -40,7 +40,7 @@ interface ContractRow {
   startDate: string
   endDate: string
   supplier: { id: string; name: string; code: string; category: string } | null
-  _count: { credits: number }
+  _count: { introductions: number; expenses: number }
 }
 
 function DeleteDialog({ contract, onClose }: { contract: ContractRow; onClose: () => void }) {
@@ -171,7 +171,7 @@ export function ContractsTable() {
       id: 'credits',
       header: ({ column }) => <DataGridColumnHeader title="اعتبارات" visibility column={column} />,
       cell: ({ row }) => (
-        <Badge variant={row.original._count.credits > 0 ? 'info' : 'outline'}>{row.original._count.credits}</Badge>
+        <Badge variant={row.original._count.introductions > 0 ? 'info' : 'outline'}>{row.original._count.introductions}</Badge>
       ),
       meta: { skeleton: <Skeleton className="h-5 w-8" /> },
       size: 80,

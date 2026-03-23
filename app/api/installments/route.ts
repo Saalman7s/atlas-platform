@@ -30,17 +30,51 @@ function serialize(item: any) {
   }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
   const organizationId = getOrgFilter(user)
 
-  const items = await db.installment.findMany({
-    where: { ...(organizationId ? { organizationId } : {}) },
-    include: { personnel: true, supplier: true, introduction: true },
-    orderBy: { createdAt: 'desc' },
+  const sp = req.nextUrl.searchParams
+  const page = parseInt(sp.get('page') ?? '1')
+  const limit = parseInt(sp.get('limit') ?? '20')
+  const status = sp.get('status') ?? ''
+  const search = sp.get('search') ?? ''
+  const supplierId = sp.get('supplierId') ?? ''
+
+  const where: any = {
+    ...(organizationId ? { organizationId } : {}),
+    ...(status ? { status } : {}),
+    ...(supplierId ? { supplierId } : {}),
+    ...(search ? { OR: [
+      { personnel: { firstName: { contains: search, mode: 'insensitive' as const } } },
+      { personnel: { lastName: { contains: search, mode: 'insensitive' as const } } },
+      { invoiceNumber: { contains: search, mode: 'insensitive' as const } },
+      { pxdCode: { contains: search, mode: 'insensitive' as const } },
+    ]} : {}),
+  }
+
+  const [items, total] = await Promise.all([
+    db.installment.findMany({
+      where,
+      include: {
+        personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true } },
+        supplier: { select: { id: true, name: true, code: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    db.installment.count({ where }),
+  ])
+
+  return NextResponse.json({
+    success: true,
+    data: {
+      items: items.map(serialize),
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    },
   })
-  return NextResponse.json({ success: true, data: items.map(serialize) })
 }
 
 export async function POST(req: NextRequest) {

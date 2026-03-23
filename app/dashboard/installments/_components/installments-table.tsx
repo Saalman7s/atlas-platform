@@ -12,23 +12,21 @@ import { formatNumber } from '@/lib/utils/format'
 
 interface InstallmentRow {
   id: string
-  installmentNumber: number
-  dueDate: string
-  amount: string
+  invoiceNumber: string
+  invoiceDate: string
+  installmentValue: string
   paidAmount: string
+  installmentCount: number
+  currentMonth: number
   status: string
-  credit: {
-    id: string
-    creditNumber: string
-    creditType: string
-    personnel: { id: string; firstName: string; lastName: string; personnelCode: string } | null
-  } | null
+  personnel: { id: string; firstName: string; lastName: string; personnelCode: string } | null
+  supplier: { id: string; name: string; code: string } | null
 }
 
 function PayDialog({ item, onClose }: { item: InstallmentRow; onClose: () => void }) {
   const updateStatus = useUpdateInstallmentStatus()
   async function handlePay() {
-    await updateStatus.mutateAsync({ id: item.id, status: 'PAID', paidAmount: Number(item.amount), paidDate: new Date().toISOString() })
+    await updateStatus.mutateAsync({ id: item.id, status: 'PAID', paidAmount: Number(item.installmentValue), paidDate: new Date().toISOString() })
     onClose()
   }
   return (
@@ -40,7 +38,7 @@ function PayDialog({ item, onClose }: { item: InstallmentRow; onClose: () => voi
           </div>
           <div>
             <h3 className="font-semibold">تأیید پرداخت قسط</h3>
-            <p className="text-muted-foreground text-sm">قسط {item.installmentNumber} — {formatNumber(Number(item.amount))} ریال</p>
+            <p className="text-muted-foreground text-sm">قسط {item.currentMonth} — {formatNumber(Number(item.installmentValue))} ریال</p>
           </div>
         </div>
         <p className="text-sm mb-5">آیا پرداخت این قسط را تأیید می‌کنید؟</p>
@@ -108,10 +106,10 @@ export function InstallmentsTable({ overdueOnly }: { overdueOnly?: boolean }) {
               <tr>
                 <th className="px-4 py-3 text-start font-semibold text-muted-foreground">#</th>
                 <th className="px-4 py-3 text-start font-semibold text-muted-foreground">پرسنل</th>
-                <th className="px-4 py-3 text-start font-semibold text-muted-foreground">شماره اعتبار</th>
-                <th className="px-4 py-3 text-start font-semibold text-muted-foreground">قسط</th>
-                <th className="px-4 py-3 text-start font-semibold text-muted-foreground">مبلغ (ریال)</th>
-                <th className="px-4 py-3 text-start font-semibold text-muted-foreground">سررسید</th>
+                <th className="px-4 py-3 text-start font-semibold text-muted-foreground">تامین‌کننده</th>
+                <th className="px-4 py-3 text-start font-semibold text-muted-foreground">شماره فاکتور</th>
+                <th className="px-4 py-3 text-start font-semibold text-muted-foreground">مبلغ قسط (ریال)</th>
+                <th className="px-4 py-3 text-start font-semibold text-muted-foreground">پیشرفت</th>
                 <th className="px-4 py-3 text-start font-semibold text-muted-foreground">وضعیت</th>
                 <th className="px-4 py-3 text-start font-semibold text-muted-foreground">عملیات</th>
               </tr>
@@ -121,22 +119,16 @@ export function InstallmentsTable({ overdueOnly }: { overdueOnly?: boolean }) {
                 <tr key={item.id} className="hover:bg-muted/30 transition-colors">
                   <td className="px-4 py-3 text-muted-foreground">{(page - 1) * 20 + idx + 1}</td>
                   <td className="px-4 py-3 font-medium">
-                    {item.credit?.personnel ? (
-                      <Link href={`/dashboard/personnel/${item.credit.personnel.id}`} className="hover:text-primary">
-                        {item.credit.personnel.firstName} {item.credit.personnel.lastName}
+                    {item.personnel ? (
+                      <Link href={`/dashboard/personnel/${item.personnel.id}`} className="hover:text-primary">
+                        {item.personnel.firstName} {item.personnel.lastName}
                       </Link>
                     ) : '—'}
                   </td>
-                  <td className="px-4 py-3">
-                    {item.credit ? (
-                      <Link href={`/dashboard/credits/${item.credit.id}`} className="text-primary hover:underline text-xs font-mono">
-                        {item.credit.creditNumber}
-                      </Link>
-                    ) : '—'}
-                  </td>
-                  <td className="px-4 py-3 text-center">{item.installmentNumber}</td>
-                  <td className="px-4 py-3 font-mono">{formatNumber(Number(item.amount))}</td>
-                  <td className="px-4 py-3 text-muted-foreground text-xs">{item.dueDate}</td>
+                  <td className="px-4 py-3 text-sm">{item.supplier?.name ?? '—'}</td>
+                  <td className="px-4 py-3 font-mono text-xs">{item.invoiceNumber}</td>
+                  <td className="px-4 py-3 font-mono">{formatNumber(Number(item.installmentValue))}</td>
+                  <td className="px-4 py-3 text-xs text-muted-foreground">{item.currentMonth}/{item.installmentCount}</td>
                   <td className="px-4 py-3"><InstallmentStatusBadge status={item.status} /></td>
                   <td className="px-4 py-3">
                     {(item.status === 'PENDING' || item.status === 'OVERDUE') && (

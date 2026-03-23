@@ -14,12 +14,48 @@ const schema = z.object({
   contractId: z.string().optional().or(z.literal('')),
 })
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
   const organizationId = getOrgFilter(user)
-  const items = await db.expense.findMany({ where: { ...(organizationId ? { organizationId } : {}) }, orderBy: { expenseDate: 'desc' }, include: { supplier: true, contract: true } })
-  return NextResponse.json({ success: true, data: items.map((item) => ({ ...item, amount: toDecimalString(item.amount) })) })
+
+  const sp = req.nextUrl.searchParams
+  const page = parseInt(sp.get('page') ?? '1')
+  const limit = parseInt(sp.get('limit') ?? '10')
+  const search = sp.get('search') ?? ''
+  const category = sp.get('category') ?? ''
+  const supplierId = sp.get('supplierId') ?? ''
+  const sortBy = sp.get('sortBy') ?? 'expenseDate'
+  const sortOrder = (sp.get('sortOrder') ?? 'desc') as 'asc' | 'desc'
+
+  const where: any = {
+    ...(organizationId ? { organizationId } : {}),
+    ...(category ? { category } : {}),
+    ...(supplierId ? { supplierId } : {}),
+    ...(search ? { OR: [
+      { title: { contains: search, mode: 'insensitive' as const } },
+      { receiptNumber: { contains: search, mode: 'insensitive' as const } },
+    ]} : {}),
+  }
+
+  const [items, total] = await Promise.all([
+    db.expense.findMany({
+      where,
+      include: { supplier: { select: { id: true, name: true } }, contract: { select: { id: true, contractNumber: true, title: true } } },
+      orderBy: { [sortBy]: sortOrder },
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    db.expense.count({ where }),
+  ])
+
+  return NextResponse.json({
+    success: true,
+    data: {
+      items: items.map((item) => ({ ...item, amount: toDecimalString(item.amount) })),
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    },
+  })
 }
 
 export async function POST(req: NextRequest) {

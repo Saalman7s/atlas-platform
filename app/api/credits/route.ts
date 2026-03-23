@@ -12,17 +12,45 @@ export async function GET(req: NextRequest) {
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
   const organizationId = getOrgFilter(user)
 
-  const status = req.nextUrl.searchParams.get('status') ?? undefined
-  const items = await db.creditRequest.findMany({
-    where: { ...(organizationId ? { organizationId } : {}), ...(status ? { status: status as any } : {}) },
-    include: {
-      personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true } },
-      supplier: { select: { id: true, name: true, code: true } },
-    },
-    orderBy: { createdAt: 'desc' },
-  })
+  const sp = req.nextUrl.searchParams
+  const page = parseInt(sp.get('page') ?? '1')
+  const limit = parseInt(sp.get('limit') ?? '20')
+  const status = sp.get('status') ?? ''
+  const search = sp.get('search') ?? ''
+  const supplierId = sp.get('supplierId') ?? ''
 
-  return NextResponse.json({ success: true, data: items.map(serialize) })
+  const where = {
+    ...(organizationId ? { organizationId } : {}),
+    ...(status ? { status: status as any } : {}),
+    ...(supplierId ? { supplierId } : {}),
+    ...(search ? { OR: [
+      { personnel: { firstName: { contains: search, mode: 'insensitive' as const } } },
+      { personnel: { lastName: { contains: search, mode: 'insensitive' as const } } },
+      { supplier: { name: { contains: search, mode: 'insensitive' as const } } },
+    ]} : {}),
+  }
+
+  const [items, total] = await Promise.all([
+    db.creditRequest.findMany({
+      where,
+      include: {
+        personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true } },
+        supplier: { select: { id: true, name: true, code: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    db.creditRequest.count({ where }),
+  ])
+
+  return NextResponse.json({
+    success: true,
+    data: {
+      items: items.map(serialize),
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    },
+  })
 }
 
 export async function POST(req: NextRequest) {
