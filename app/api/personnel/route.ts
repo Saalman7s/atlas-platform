@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { personnelFormSchema } from '@/lib/validations/personnel'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { PersonnelStatus, EmploymentType } from '@prisma/client'
 
 function serializePersonnel(item: {
   monthlyLimit: { toString(): string }
@@ -20,25 +21,44 @@ export async function GET(req: NextRequest) {
   const organizationId = getOrgFilter(user)
 
   const search = req.nextUrl.searchParams.get('search') ?? ''
-  const items = await db.personnel.findMany({
-    where: {
-      ...(organizationId ? { organizationId } : {}),
-      deletedAt: null,
-      ...(search
-        ? {
-            OR: [
-              { firstName: { contains: search, mode: 'insensitive' } },
-              { lastName: { contains: search, mode: 'insensitive' } },
-              { personnelCode: { contains: search, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
-    },
-    orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
-  })
+  const page = parseInt(req.nextUrl.searchParams.get('page') ?? '1')
+  const limit = parseInt(req.nextUrl.searchParams.get('limit') ?? '20')
+  const status = req.nextUrl.searchParams.get('status') ?? ''
+  const department = req.nextUrl.searchParams.get('department') ?? ''
+  const employmentType = req.nextUrl.searchParams.get('employmentType') ?? ''
 
-  return NextResponse.json({ success: true, data: items.map(serializePersonnel) })
+  const where = {
+    ...(organizationId ? { organizationId } : {}),
+    deletedAt: null,
+    ...(search ? { OR: [
+      { firstName: { contains: search, mode: 'insensitive' as const } },
+      { lastName: { contains: search, mode: 'insensitive' as const } },
+      { personnelCode: { contains: search, mode: 'insensitive' as const } },
+    ]} : {}),
+    ...(status && Object.values(PersonnelStatus).includes(status as PersonnelStatus) ? { status: status as PersonnelStatus } : {}),
+    ...(department ? { department: { contains: department, mode: 'insensitive' as const } } : {}),
+    ...(employmentType && Object.values(EmploymentType).includes(employmentType as EmploymentType) ? { employmentType: employmentType as EmploymentType } : {}),
+  }
+
+  const [items, total] = await Promise.all([
+  db.personnel.findMany({
+    where,
+    skip: (page - 1) * limit,
+    take: limit,
+    orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+  }),
+  db.personnel.count({ where }),
+  ])
+
+  return NextResponse.json({
+    success: true,
+    data: {
+      items: items.map(serializePersonnel),
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    },
+  })
 }
+
 
 export async function POST(req: NextRequest) {
   const user = await requireSession()
