@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 
 const supplierSchema = z.object({
   name: z.string().min(2),
@@ -22,14 +22,13 @@ export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  const organizationId = requireOrganizationId(user)
-  if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
+  const organizationId = getOrgFilter(user)
 
   const searchParams = req.nextUrl.searchParams
   const search = searchParams.get('search') ?? ''
 
   const where = {
-    organizationId,
+    ...(organizationId ? { organizationId } : {}),
     ...(search
       ? {
           OR: [
@@ -53,7 +52,7 @@ export async function POST(req: NextRequest) {
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
   const organizationId = requireOrganizationId(user)
-  if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
+  if (!organizationId) return jsonError('سازمان مشخص نشده — لطفاً یک سازمان انتخاب کنید', 400)
 
   const parsed = supplierSchema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)

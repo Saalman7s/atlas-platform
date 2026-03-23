@@ -1,15 +1,14 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 
 export async function GET() {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
-  if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
+  const organizationId = getOrgFilter(user)
 
   const items = await db.contract.findMany({
-    where: { organizationId, status: 'ACTIVE' },
+    where: { ...(organizationId ? { organizationId } : {}), status: 'ACTIVE' },
     include: { supplier: { select: { name: true, code: true } } },
     orderBy: { endDate: 'asc' },
   })

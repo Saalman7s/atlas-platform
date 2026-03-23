@@ -11,7 +11,21 @@ export async function requireSession() {
   return session?.user ?? null
 }
 
-export function requireOrganizationId(user: { role: string; organizationId?: string | null }) {
+/**
+ * Returns the organizationId filter for DB queries.
+ * - SUPER_ADMIN: returns null (no filter — can see all tenants)
+ * - Other roles: returns their organizationId (required)
+ */
+export function getOrgFilter(user: { role: string; organizationId?: string | null }): string | null {
+  if (user.role === 'SUPER_ADMIN') return null
+  return user.organizationId ?? null
+}
+
+/**
+ * Requires an organizationId (for non-SUPER_ADMIN routes that must be scoped).
+ * Returns the id or null if missing.
+ */
+export function requireOrganizationId(user: { role: string; organizationId?: string | null }): string | null {
   if (user.role === 'SUPER_ADMIN') return user.organizationId ?? null
   return user.organizationId ?? null
 }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 
 const schema = z.object({
   title: z.string().min(2),
@@ -17,7 +17,8 @@ const schema = z.object({
 export async function GET() {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const items = await db.expense.findMany({ orderBy: { expenseDate: 'desc' }, include: { supplier: true, contract: true } })
+  const organizationId = getOrgFilter(user)
+  const items = await db.expense.findMany({ where: { ...(organizationId ? { organizationId } : {}) }, orderBy: { expenseDate: 'desc' }, include: { supplier: true, contract: true } })
   return NextResponse.json({ success: true, data: items.map((item) => ({ ...item, amount: toDecimalString(item.amount) })) })
 }
 

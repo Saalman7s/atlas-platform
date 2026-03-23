@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 
 const schema = z.object({
   creditRequestId: z.string().min(1),
@@ -15,11 +15,10 @@ const schema = z.object({
 export async function GET() {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
-  if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
+  const organizationId = getOrgFilter(user)
 
   const items = await db.introduction.findMany({
-    where: { organizationId },
+    where: { ...(organizationId ? { organizationId } : {}) },
     include: { personnel: true, supplier: true, creditRequest: true },
     orderBy: { createdAt: 'desc' },
   })
@@ -40,7 +39,7 @@ export async function POST(req: NextRequest) {
   const organizationId = requireOrganizationId(user)
   if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
 
-  const parsed = schema.safeParse(await req.json())
+    const parsed = schema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
   const request = await db.creditRequest.findFirst({

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { personnelFormSchema } from '@/lib/validations/personnel'
-import { jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 
 function serialize(item: { monthlyLimit: { toString(): string }; currentDebt: { toString(): string } } & Record<string, unknown>) {
   return { ...item, monthlyLimit: toDecimalString(item.monthlyLimit), currentDebt: toDecimalString(item.currentDebt) }
@@ -10,7 +10,7 @@ function serialize(item: { monthlyLimit: { toString(): string }; currentDebt: { 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
+  const organizationId = getOrgFilter(user)
   const { id } = await params
 
   const item = await db.personnel.findFirst({ where: { id, organizationId: organizationId ?? undefined, deletedAt: null } })
@@ -21,7 +21,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
+  const organizationId = getOrgFilter(user)
   const { id } = await params
 
   const parsed = personnelFormSchema.safeParse(await req.json())
@@ -66,7 +66,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
+  const organizationId = getOrgFilter(user)
   const { id } = await params
 
   const item = await db.personnel.findFirst({ where: { id, organizationId: organizationId ?? undefined, deletedAt: null } })

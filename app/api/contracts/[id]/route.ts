@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 import { updateContractSchema } from '@/lib/validations/contract'
 
 function serialize(item: Record<string, unknown> & { fixedFee: any; variableRate: any; advertisingFee: any; maxMonthlyCredit: any }) {
@@ -16,11 +16,11 @@ function serialize(item: Record<string, unknown> & { fixedFee: any; variableRate
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
+  const organizationId = getOrgFilter(user)
   const { id } = await params
 
   const item = await db.contract.findFirst({
-    where: { id, organizationId: organizationId ?? undefined },
+    where: { id, ...(organizationId ? { organizationId } : {}) },
     include: { supplier: true },
   })
   if (!item) return jsonError('قرارداد یافت نشد', 404)
@@ -30,13 +30,13 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
+  const organizationId = getOrgFilter(user)
   const { id } = await params
 
   const parsed = updateContractSchema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
-  const item = await db.contract.findFirst({ where: { id, organizationId: organizationId ?? undefined } })
+  const item = await db.contract.findFirst({ where: { id, ...(organizationId ? { organizationId } : {}) } })
   if (!item) return jsonError('قرارداد یافت نشد', 404)
 
   const updated = await db.contract.update({
@@ -54,10 +54,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
+  const organizationId = getOrgFilter(user)
   const { id } = await params
 
-  const item = await db.contract.findFirst({ where: { id, organizationId: organizationId ?? undefined } })
+  const item = await db.contract.findFirst({ where: { id, ...(organizationId ? { organizationId } : {}) } })
   if (!item) return jsonError('قرارداد یافت نشد', 404)
   await db.contract.delete({ where: { id } })
   return NextResponse.json({ success: true })

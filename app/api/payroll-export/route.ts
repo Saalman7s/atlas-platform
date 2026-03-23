@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
 
 function buildCsv(rows: Record<string, string | number>[]): string {
   if (rows.length === 0) return ''
@@ -13,8 +13,7 @@ function buildCsv(rows: Record<string, string | number>[]): string {
 export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
-  if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
+  const organizationId = getOrgFilter(user)
 
   const period = req.nextUrl.searchParams.get('period')
   const download = req.nextUrl.searchParams.get('download') === 'true'
@@ -27,7 +26,7 @@ export async function GET(req: NextRequest) {
   }
 
   const items = await db.installment.findMany({
-    where: { organizationId, ...dateFilter },
+    where: { ...(organizationId ? { organizationId } : {}), ...dateFilter },
     include: { personnel: true, supplier: true },
     orderBy: { invoiceDate: 'desc' },
   })
@@ -70,7 +69,7 @@ export async function POST(req: NextRequest) {
   const end = new Date(start.getFullYear(), start.getMonth() + 1, 1)
 
   const aggregate = await db.installment.aggregate({
-    where: { organizationId, invoiceDate: { gte: start, lt: end } },
+    where: { ...(organizationId ? { organizationId } : {}), invoiceDate: { gte: start, lt: end } },
     _sum: { installmentValue: true },
     _count: true,
   })

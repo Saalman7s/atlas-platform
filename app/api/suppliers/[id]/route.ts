@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
 
 const updateSchema = z.object({
   name: z.string().min(2).optional(),
@@ -22,10 +22,10 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  const organizationId = requireOrganizationId(user)
+  const organizationId = getOrgFilter(user)
   const { id } = await params
 
-  const supplier = await db.supplier.findFirst({ where: { id, organizationId: organizationId ?? undefined } })
+  const supplier = await db.supplier.findFirst({ where: { id, ...(organizationId ? { organizationId } : {}) } })
   if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 404)
 
   return NextResponse.json({
@@ -37,13 +37,13 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
+  const organizationId = getOrgFilter(user)
   const { id } = await params
 
   const parsed = updateSchema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
-  const supplier = await db.supplier.findFirst({ where: { id, organizationId: organizationId ?? undefined } })
+  const supplier = await db.supplier.findFirst({ where: { id, ...(organizationId ? { organizationId } : {}) } })
   if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 404)
 
   const updated = await db.supplier.update({ where: { id }, data: parsed.data })
@@ -56,10 +56,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
+  const organizationId = getOrgFilter(user)
   const { id } = await params
 
-  const supplier = await db.supplier.findFirst({ where: { id, organizationId: organizationId ?? undefined } })
+  const supplier = await db.supplier.findFirst({ where: { id, ...(organizationId ? { organizationId } : {}) } })
   if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 404)
 
   await db.supplier.delete({ where: { id } })

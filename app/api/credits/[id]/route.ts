@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { creditFormSchema, creditStatusChangeSchema } from '@/lib/validations/credit'
 import { CREDIT_STATUS_TRANSITIONS } from '@/lib/constants/credit'
-import { jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 
 function serialize(item: Record<string, unknown> & { currentDebt: any; monthlyLimit: any }) {
   return { ...item, currentDebt: toDecimalString(item.currentDebt), monthlyLimit: toDecimalString(item.monthlyLimit) }
@@ -11,11 +11,11 @@ function serialize(item: Record<string, unknown> & { currentDebt: any; monthlyLi
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
+  const organizationId = getOrgFilter(user)
   const { id } = await params
 
   const item = await db.creditRequest.findFirst({
-    where: { id, organizationId: organizationId ?? undefined },
+    where: { id, ...(organizationId ? { organizationId } : {}) },
     include: { personnel: true, supplier: true, introduction: true },
   })
   if (!item) return jsonError('درخواست یافت نشد', 404)
@@ -25,12 +25,12 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
+  const organizationId = getOrgFilter(user)
   const { id } = await params
 
   const parsed = creditFormSchema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
-  const item = await db.creditRequest.findFirst({ where: { id, organizationId: organizationId ?? undefined } })
+  const item = await db.creditRequest.findFirst({ where: { id, ...(organizationId ? { organizationId } : {}) } })
   if (!item) return jsonError('درخواست یافت نشد', 404)
 
   const updated = await db.creditRequest.update({ where: { id }, data: parsed.data })
@@ -40,13 +40,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
+  const organizationId = getOrgFilter(user)
   const { id } = await params
 
   const parsed = creditStatusChangeSchema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
-  const item = await db.creditRequest.findFirst({ where: { id, organizationId: organizationId ?? undefined } })
+  const item = await db.creditRequest.findFirst({ where: { id, ...(organizationId ? { organizationId } : {}) } })
   if (!item) return jsonError('درخواست یافت نشد', 404)
 
   const allowed = CREDIT_STATUS_TRANSITIONS[item.status] ?? []
@@ -67,10 +67,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
+  const organizationId = getOrgFilter(user)
   const { id } = await params
 
-  const item = await db.creditRequest.findFirst({ where: { id, organizationId: organizationId ?? undefined } })
+  const item = await db.creditRequest.findFirst({ where: { id, ...(organizationId ? { organizationId } : {}) } })
   if (!item) return jsonError('درخواست یافت نشد', 404)
   await db.creditRequest.delete({ where: { id } })
   return NextResponse.json({ success: true })

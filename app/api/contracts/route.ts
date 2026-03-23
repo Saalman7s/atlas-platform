@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { createContractSchema } from '@/lib/validations/contract'
-import { jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 
 function serialize(item: Record<string, unknown> & { fixedFee: any; variableRate: any; advertisingFee: any; maxMonthlyCredit: any }) {
   return {
@@ -16,11 +16,10 @@ function serialize(item: Record<string, unknown> & { fixedFee: any; variableRate
 export async function GET() {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
-  if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
+  const organizationId = getOrgFilter(user)
 
   const items = await db.contract.findMany({
-    where: { organizationId },
+    where: { ...(organizationId ? { organizationId } : {}) },
     include: { supplier: { select: { id: true, name: true, code: true } } },
     orderBy: { createdAt: 'desc' },
   })
@@ -34,7 +33,7 @@ export async function POST(req: NextRequest) {
   const organizationId = requireOrganizationId(user)
   if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
 
-  const parsed = createContractSchema.safeParse(await req.json())
+    const parsed = createContractSchema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
   const data = parsed.data

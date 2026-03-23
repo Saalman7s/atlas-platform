@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
 
 const rowSchema = z.object({
   personnelCode: z.string().min(1),
@@ -30,14 +30,14 @@ export async function POST(req: NextRequest) {
   const organizationId = requireOrganizationId(user)
   if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
 
-  const parsed = schema.safeParse(await req.json())
+    const parsed = schema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
   const { supplierId, period, sourceFileName, rows } = parsed.data
 
   const personnelCodes = [...new Set(rows.map((r) => r.personnelCode))]
   const personnelList = await db.personnel.findMany({
-    where: { organizationId, personnelCode: { in: personnelCodes } },
+    where: { ...(organizationId ? { organizationId } : {}), personnelCode: { in: personnelCodes } },
     select: { id: true, personnelCode: true },
   })
   const personnelMap = new Map(personnelList.map((p) => [p.personnelCode, p.id]))

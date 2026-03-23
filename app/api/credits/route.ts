@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { creditFormSchema } from '@/lib/validations/credit'
-import { jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 
 function serialize(item: Record<string, unknown> & { currentDebt: any; monthlyLimit: any }) {
   return { ...item, currentDebt: toDecimalString(item.currentDebt), monthlyLimit: toDecimalString(item.monthlyLimit) }
@@ -10,12 +10,11 @@ function serialize(item: Record<string, unknown> & { currentDebt: any; monthlyLi
 export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
-  if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
+  const organizationId = getOrgFilter(user)
 
   const status = req.nextUrl.searchParams.get('status') ?? undefined
   const items = await db.creditRequest.findMany({
-    where: { organizationId, ...(status ? { status: status as any } : {}) },
+    where: { ...(organizationId ? { organizationId } : {}), ...(status ? { status: status as any } : {}) },
     include: {
       personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true } },
       supplier: { select: { id: true, name: true, code: true } },
@@ -32,7 +31,7 @@ export async function POST(req: NextRequest) {
   const organizationId = requireOrganizationId(user)
   if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
 
-  const parsed = creditFormSchema.safeParse(await req.json())
+    const parsed = creditFormSchema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
   const data = parsed.data

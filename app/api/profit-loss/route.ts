@@ -1,17 +1,16 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
 
 export async function GET() {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = requireOrganizationId(user)
-  if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
+  const organizationId = getOrgFilter(user)
 
   const [contracts, installments, expenses] = await Promise.all([
-    db.contract.findMany({ where: { organizationId, status: 'ACTIVE' } }),
-    db.installment.aggregate({ where: { organizationId, status: { in: ['PAID', 'PARTIAL'] } }, _sum: { paidAmount: true, totalAmount: true } }),
-    db.expense.aggregate({ where: { organizationId }, _sum: { amount: true } }),
+    db.contract.findMany({ where: { ...(organizationId ? { organizationId } : {}), status: 'ACTIVE' } }),
+    db.installment.aggregate({ where: { ...(organizationId ? { organizationId } : {}), status: { in: ['PAID', 'PARTIAL'] } }, _sum: { paidAmount: true, totalAmount: true } }),
+    db.expense.aggregate({ where: { ...(organizationId ? { organizationId } : {}) }, _sum: { amount: true } }),
   ])
 
   const commissionRevenue = contracts.reduce((sum, item) => {
