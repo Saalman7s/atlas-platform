@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { ChevronFirst } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { toAbsoluteUrl } from '@/lib/helpers'
 import { useSidebar } from '@/hooks/use-sidebar'
 import { Button } from '@/components/ui/button'
 import { SidebarMenu } from './sidebar-menu'
@@ -14,19 +15,36 @@ export function Sidebar() {
   return (
     <div
       className={cn(
-        'sidebar bg-background border-e border-border lg:fixed lg:top-0 lg:bottom-0 lg:z-20 flex flex-col items-stretch shrink-0',
+        'sidebar bg-background lg:border-e lg:border-border lg:fixed lg:top-0 lg:bottom-0 lg:z-20 lg:flex flex-col items-stretch shrink-0',
         'dark'
       )}
     >
-      {/* Sidebar Header */}
       <div className="sidebar-header hidden lg:flex items-center relative justify-between px-3 lg:px-6 shrink-0">
-        <Link href="/dashboard" className="flex items-center gap-2">
-          <div className="flex items-center justify-center size-8 rounded-lg bg-primary text-primary-foreground font-bold text-sm shrink-0">
-            ا
+        <Link href="/dashboard">
+          <div className="dark:hidden">
+            <img
+              src={toAbsoluteUrl('/media/app/default-logo.svg')}
+              className="default-logo h-[22px] max-w-none"
+              alt="Default Logo"
+            />
+            <img
+              src={toAbsoluteUrl('/media/app/mini-logo.svg')}
+              className="small-logo h-[22px] max-w-none"
+              alt="Mini Logo"
+            />
           </div>
-          <span className="default-logo text-foreground font-semibold text-sm">
-            سامانه اعتبارات
-          </span>
+          <div className="hidden dark:block">
+            <img
+              src={toAbsoluteUrl('/media/app/default-logo-dark.svg')}
+              className="default-logo h-[22px] max-w-none"
+              alt="Default Dark Logo"
+            />
+            <img
+              src={toAbsoluteUrl('/media/app/mini-logo.svg')}
+              className="small-logo h-[22px] max-w-none"
+              alt="Mini Logo"
+            />
+          </div>
         </Link>
         <Button
           onClick={toggleCollapse}
@@ -43,14 +61,12 @@ export function Sidebar() {
         </Button>
       </div>
 
-      {/* Sidebar Body */}
-      <div className="overflow-hidden flex-1">
+      <div className="overflow-hidden">
         <div className="w-(--sidebar-default-width)">
           <SidebarMenu />
         </div>
       </div>
 
-      {/* Sidebar Footer */}
       <SidebarFooter />
     </div>
   )

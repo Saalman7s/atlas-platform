@@ -70,11 +70,76 @@ enum CreditType {
 }
 
 enum ExpenseCategory {
+  ADVERTISING
+  OFFICE
   SALARY
   RENT
-  MARKETING
-  INFRASTRUCTURE
+  UTILITIES
+  TRANSPORTATION
+  SUPPLIES
+  MAINTENANCE
+  INSURANCE
+  TAX
   OTHER
+}
+
+enum ExpenseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PAID
+}
+
+enum PromotionType {
+  DIGITAL
+  PRINT
+  BROADCAST
+  SOCIAL_MEDIA
+  EVENT
+  REFERRAL
+  OTHER
+}
+
+enum PromotionStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum PromotionChannel {
+  INSTAGRAM
+  TELEGRAM
+  WEBSITE
+  SMS
+  EMAIL
+  BILLBOARD
+  TV
+  RADIO
+  NEWSPAPER
+  DIRECT
+  OTHER
+}
+
+enum NotificationType {
+  INSTALLMENT_DUE
+  INSTALLMENT_OVERDUE
+  CREDIT_APPROVED
+  CREDIT_REJECTED
+  CONTRACT_EXPIRING
+  EXPENSE_APPROVED
+  EXPENSE_REJECTED
+  PROMOTION_COMPLETED
+  BUDGET_WARNING
+  SYSTEM
+}
+
+enum NotificationPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
 }
 
 enum Gender {
@@ -107,16 +172,20 @@ model User {
   role           Role      @default(OPERATOR)
   organizationId String?
   isActive       Boolean   @default(true)
+  lastLoginAt    DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
   organization     Organization? @relation(fields: [organizationId], references: [id])
   approvedCredits  Credit[]      @relation("ApprovedCredits")
   createdCredits   Credit[]      @relation("CreditCreatedBy")
-  createdContracts Contract[]    @relation("ContractCreatedBy")
+  createdContracts  Contract[]   @relation("ContractCreatedBy")
+  createdPromotions Promotion[]  @relation("PromotionCreatedBy")
+  approvedExpenses  Expense[]    @relation("ExpenseApprover")
   createdTransactions CreditTransaction[] @relation("TransactionCreatedBy")
   createdExpenses  Expense[]     @relation("CreatedExpenses")
   createdPersonnel Personnel[]   @relation("PersonnelCreatedBy")
+  notifications    Notification[]
 }
 
 model Organization {
@@ -212,6 +281,8 @@ model Supplier {
   contracts Contract[]
 
   @@index([organizationId])
+
+  expenses  Expense[] @relation("SupplierExpenses")
 }
 
 model Credit {
@@ -343,18 +414,98 @@ model Contract {
   @@index([status])
   @@index([startDate])
   @@index([endDate])
+
+  expenses  Expense[] @relation("ContractExpenses")
+}
+
+model Promotion {
+  id               String           @id @default(cuid())
+  title            String
+  code             String           @unique
+  type             PromotionType
+  status           PromotionStatus  @default(DRAFT)
+  startDate        DateTime
+  endDate          DateTime
+  budget           Decimal          @db.Decimal(15, 0)
+  spentAmount      Decimal          @default(0) @db.Decimal(15, 0)
+  targetAudience   String?
+  channel          PromotionChannel
+  description      String?
+  expectedROI      Decimal?         @db.Decimal(8, 2)
+  actualROI        Decimal?         @db.Decimal(8, 2)
+  creditsGenerated Int              @default(0)
+  createdById      String
+  createdBy        User             @relation("PromotionCreatedBy", fields: [createdById], references: [id])
+  expenses         Expense[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([channel])
+  @@index([startDate])
 }
 
 model Expense {
-  id          String          @id @default(uuid())
-  category    ExpenseCategory
-  amount      Decimal         @db.Decimal(15, 0)
-  description String?
-  date        DateTime
-  createdBy   String?
-  createdAt   DateTime        @default(now())
+  id            String          @id @default(cuid())
+  title         String
+  amount        Decimal         @db.Decimal(15, 0)
+  category      ExpenseCategory
+  status        ExpenseStatus   @default(PENDING)
+  expenseDate   DateTime
+  description   String?
+  receiptNumber String?
+  promotionId   String?
+  promotion     Promotion?      @relation(fields: [promotionId], references: [id])
+  supplierId    String?
+  supplier      Supplier?       @relation("SupplierExpenses", fields: [supplierId], references: [id])
+  contractId    String?
+  contract      Contract?       @relation("ContractExpenses", fields: [contractId], references: [id])
+  createdById   String
+  createdBy     User            @relation("CreatedExpenses", fields: [createdById], references: [id])
+  approvedById  String?
+  approvedBy    User?           @relation("ExpenseApprover", fields: [approvedById], references: [id])
+  approvedAt    DateTime?
 
-  creator User? @relation("CreatedExpenses", fields: [createdBy], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([category])
+  @@index([promotionId])
+  @@index([supplierId])
+  @@index([contractId])
+}
+
+model Notification {
+  id        String               @id @default(cuid())
+  type      NotificationType
+  title     String
+  message   String
+  isRead    Boolean              @default(false)
+  priority  NotificationPriority @default(NORMAL)
+  link      String?
+  userId    String
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime             @default(now())
+  readAt    DateTime?
+
+  @@index([userId, isRead])
+  @@index([type])
+  @@index([createdAt])
+}
+
+model SystemSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  label     String
+  group     String
+  type      String
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+
+  @@index([group])
 }
 
 model ProfitReport {

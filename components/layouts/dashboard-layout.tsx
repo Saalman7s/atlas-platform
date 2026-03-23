@@ -38,8 +38,10 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
       {!isMobile && <Sidebar />}
       <div className="wrapper flex grow flex-col">
         <Header />
-        <main className="grow pt-5" role="content">
-          {children}
+        <main className="grow pt-5 lg:pt-[70px]" role="content">
+          <div className="container-fixed">
+            {children}
+          </div>
         </main>
         <Footer />
       </div>

@@ -11,6 +11,7 @@ declare module "next-auth" {
       phone?: string
       role: Role
       organizationId?: string
+      lastLoginAt?: string
     }
   }
 
@@ -21,6 +22,7 @@ declare module "next-auth" {
     phone?: string
     role: Role
     organizationId?: string
+    lastLoginAt?: string
   }
 }
 
@@ -30,5 +32,6 @@ declare module "next-auth/jwt" {
     role: Role
     organizationId?: string
     phone?: string
+    lastLoginAt?: string
   }
 }

@@ -57,6 +57,27 @@ export const sidebarMenu: MenuItem[] = [
     ],
   },
 
+
+  { heading: "تبلیغات و مالی", roles: ["SUPER_ADMIN", "ADMIN"] },
+  {
+    title: "تبلیغات",
+    icon: "abstract-14",
+    roles: ["SUPER_ADMIN", "ADMIN"],
+    children: [
+      { title: "لیست تبلیغات", path: "/dashboard/promotions", icon: "document" },
+      { title: "تبلیغ جدید", path: "/dashboard/promotions/new", icon: "plus-circle" },
+    ],
+  },
+  {
+    title: "هزینه‌ها",
+    icon: "receipt-square",
+    roles: ["SUPER_ADMIN", "ADMIN"],
+    children: [
+      { title: "لیست هزینه‌ها", path: "/dashboard/expenses", icon: "document" },
+      { title: "هزینه جدید", path: "/dashboard/expenses/new", icon: "plus-circle" },
+    ],
+  },
+  { title: "سود و زیان", path: "/dashboard/profit-loss", icon: "chart-line-up-2", roles: ["SUPER_ADMIN", "ADMIN"] },
   { heading: "سازمان", roles: ["SUPER_ADMIN", "ADMIN"] },
   { title: "مدیریت سازمان‌ها", path: "/dashboard/organizations", icon: "building", roles: ["SUPER_ADMIN"] },
   { title: "تنظیمات سازمان", path: "/dashboard/organization/settings", icon: "gear", roles: ["SUPER_ADMIN", "ADMIN"] },

@@ -48,6 +48,11 @@ export const authOptions: NextAuthOptions = {
           )
         }
 
+        await db.user.update({
+          where: { id: user.id },
+          data: { lastLoginAt: new Date() },
+        })
+
         return {
           id: user.id,
           name: user.name,
@@ -55,6 +60,7 @@ export const authOptions: NextAuthOptions = {
           phone: user.phone ?? undefined,
           role: user.role,
           organizationId: user.organizationId ?? undefined,
+          lastLoginAt: new Date().toISOString(),
         }
       },
     }),
@@ -70,6 +76,7 @@ export const authOptions: NextAuthOptions = {
         token.role = user.role
         token.organizationId = user.organizationId
         token.phone = user.phone
+        token.lastLoginAt = user.lastLoginAt
       }
       return token
     },
@@ -79,6 +86,7 @@ export const authOptions: NextAuthOptions = {
         session.user.role = token.role as import("@prisma/client").Role
         session.user.organizationId = token.organizationId as string | undefined
         session.user.phone = token.phone as string | undefined
+        session.user.lastLoginAt = token.lastLoginAt as string | undefined
       }
       return session
     },

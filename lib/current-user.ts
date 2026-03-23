@@ -17,6 +17,8 @@ export async function currentUser() {
       role: true,
       organizationId: true,
       isActive: true,
+      lastLoginAt: true,
+      createdAt: true,
       organization: { select: { id: true, name: true, code: true } },
     },
   })

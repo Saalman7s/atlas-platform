@@ -1,9 +1,11 @@
 'use client'
 
+import { ReactNode } from 'react'
 import { signOut } from 'next-auth/react'
 import Link from 'next/link'
+import { Settings, User, UserCircle } from 'lucide-react'
 import { useCurrentUser } from '@/hooks/use-current-user'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { toAbsoluteUrl } from '@/lib/helpers'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -13,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Badge } from '@/components/ui/badge'
 
 const ROLE_LABELS: Record<string, string> = {
   SUPER_ADMIN: 'مدیر ارشد',
@@ -23,57 +26,66 @@ const ROLE_LABELS: Record<string, string> = {
   PERSONNEL: 'پرسنل',
 }
 
-export function HeaderUserMenu() {
+export function HeaderUserMenu({ trigger }: { trigger?: ReactNode }) {
   const { user } = useCurrentUser()
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          className="flex items-center gap-2 px-2 h-9 hover:bg-accent"
-          aria-label="منوی کاربر"
-        >
-          <div className="flex items-center justify-center size-7 rounded-full bg-primary/10 text-primary text-xs font-bold">
-            {user?.name?.charAt(0) ?? 'U'}
-          </div>
-          <span className="hidden sm:block text-sm font-medium max-w-[120px] truncate">
-            {user?.name ?? '...'}
-          </span>
-          <KeenIcon icon="down" className="text-xs text-muted-foreground" />
-        </Button>
+        {trigger ?? (
+          <img
+            className="size-9 rounded-full border-2 border-input shrink-0 cursor-pointer"
+            src={toAbsoluteUrl('/media/avatars/gray/5.png')}
+            alt="User Avatar"
+          />
+        )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56" sideOffset={4}>
-        <DropdownMenuLabel className="p-3">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-semibold text-foreground">{user?.name}</span>
-            <span className="text-xs text-muted-foreground">{user?.email}</span>
-            <span className="text-xs text-primary mt-0.5">
-              {ROLE_LABELS[user?.role ?? ''] ?? user?.role}
-            </span>
+      <DropdownMenuContent className="w-64" side="bottom" align="end">
+        <div className="flex items-center justify-between p-3">
+          <div className="flex items-center gap-2">
+            <img
+              className="w-9 h-9 rounded-full border border-border"
+              src={toAbsoluteUrl('/media/avatars/300-2.png')}
+              alt="User avatar"
+            />
+            <div className="flex flex-col">
+              <Link href="/dashboard/profile" className="text-sm text-mono hover:text-primary font-semibold">
+                {user?.name ?? ''}
+              </Link>
+              <span className="text-xs text-muted-foreground hover:text-primary">
+                {user?.email ?? ''}
+              </span>
+            </div>
           </div>
-        </DropdownMenuLabel>
+          <Badge variant="primary" appearance="light" size="sm">
+            {ROLE_LABELS[user?.role ?? ''] ?? user?.role}
+          </Badge>
+        </div>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href="/dashboard/profile" className="flex items-center gap-2">
-            <KeenIcon icon="user" className="text-sm" />
+            <UserCircle />
+            پروفایل
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/dashboard/settings" className="flex items-center gap-2">
+            <User />
             پروفایل من
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/dashboard/settings" className="flex items-center gap-2">
-            <KeenIcon icon="setting-2" className="text-sm" />
+            <Settings />
             تنظیمات
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          className="text-destructive focus:text-destructive flex items-center gap-2"
-          onClick={() => signOut({ callbackUrl: '/login' })}
-        >
-          <KeenIcon icon="exit-right" className="text-sm" />
-          خروج از سیستم
-        </DropdownMenuItem>
+        <div className="p-2 mt-1">
+          <Button variant="outline" size="sm" className="w-full" onClick={() => signOut({ callbackUrl: '/login' })}>
+            خروج
+          </Button>
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   )
