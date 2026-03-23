@@ -143,6 +143,7 @@ model User {
   createdPersonnel        Personnel[]         @relation("PersonnelCreatedBy")
   createdOrganizations    Organization[]      @relation("OrganizationCreatedBy")
   notifications           Notification[]
+  activityLogs            ActivityLog[]
 }
 
 model Organization {
@@ -478,4 +479,22 @@ model SystemSetting {
   updatedBy String?
 
   @@index([group])
+}
+
+model ActivityLog {
+  id             String   @id @default(uuid())
+  userId         String
+  userEmail      String
+  action         String
+  entity         String
+  entityId       String?
+  description    String?
+  ipAddress      String?
+  createdAt      DateTime @default(now())
+
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([entity])
 }
