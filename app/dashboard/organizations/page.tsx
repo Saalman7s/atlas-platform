@@ -8,10 +8,10 @@ import { Button } from '@/components/ui/button'
 import { KeenIcon } from '@/components/ui/keenicons'
 import Link from 'next/link'
 
-export const metadata = { title: 'مدیریت سازمان\u200cها | اعتبار' }
+export const metadata = { title: 'مدیریت سازمان‌ها | اعتبار' }
 
 const typeLabel: Record<string, string> = {
-  GOVERNMENT: 'دولتی', PRIVATE: 'خصوصی', SEMI_GOVERNMENT: 'نیمه\u200cدولتی',
+  GOVERNMENT: 'دولتی', PRIVATE: 'خصوصی', SEMI_GOVERNMENT: 'نیمه‌دولتی',
 }
 
 async function getData() {
@@ -37,8 +37,8 @@ export default async function OrganizationsPage() {
     <Container>
       <Toolbar>
         <ToolbarHeading>
-          <ToolbarTitle>مدیریت سازمان\u200cها</ToolbarTitle>
-          <p className="text-sm text-muted-foreground">{orgs.length} سازمان ثبت\u200cشده در سیستم</p>
+          <ToolbarTitle>مدیریت سازمان‌ها</ToolbarTitle>
+          <p className="text-sm text-muted-foreground">{orgs.length} سازمان ثبت‌شده در سیستم</p>
         </ToolbarHeading>
         <ToolbarActions>
           <Link href="/dashboard/organizations/new">
@@ -70,7 +70,7 @@ export default async function OrganizationsPage() {
               </div>
               <div className="text-center">
                 <div className="text-base font-bold text-success">{org.supplierCount}</div>
-                <div className="text-xs text-muted-foreground">تامین\u200cکننده</div>
+                <div className="text-xs text-muted-foreground">تامین‌کننده</div>
               </div>
               <div className="text-center">
                 <div className="text-base font-bold text-info">{org.userCount}</div>

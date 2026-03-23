@@ -48,7 +48,7 @@ export const sidebarMenu: MenuItem[] = [
   { heading: "قراردادها", roles: ["SUPER_ADMIN", "ADMIN"] },
   {
     title: "قراردادها",
-    icon: "file-text",
+    icon: "notepad",
     roles: ["SUPER_ADMIN", "ADMIN"],
     children: [
       { title: "لیست قراردادها", path: "/dashboard/contracts", icon: "document" },
@@ -79,8 +79,8 @@ export const sidebarMenu: MenuItem[] = [
   },
   { title: "سود و زیان", path: "/dashboard/profit-loss", icon: "chart-line-up-2", roles: ["SUPER_ADMIN", "ADMIN"] },
   { heading: "سازمان", roles: ["SUPER_ADMIN", "ADMIN"] },
-  { title: "مدیریت سازمان‌ها", path: "/dashboard/organizations", icon: "building", roles: ["SUPER_ADMIN"] },
-  { title: "تنظیمات سازمان", path: "/dashboard/organization/settings", icon: "gear", roles: ["SUPER_ADMIN", "ADMIN"] },
+  { title: "مدیریت سازمان‌ها", path: "/dashboard/organizations", icon: "bank", roles: ["SUPER_ADMIN"] },
+  { title: "تنظیمات سازمان", path: "/dashboard/organization/settings", icon: "setting-2", roles: ["SUPER_ADMIN", "ADMIN"] },
 
   { heading: "گزارشات", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
   {

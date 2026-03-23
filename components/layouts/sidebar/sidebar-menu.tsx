@@ -63,9 +63,9 @@ export function SidebarMenu() {
     if (item.children) {
       return (
         <AccordionMenuSub key={index} value={item.path || `root-${index}`}>
-          <AccordionMenuSubTrigger className="text-sm font-medium">
+          <AccordionMenuSubTrigger className="text-sm font-medium flex items-center gap-2">
             {item.icon && (
-              <KeenIcon icon={item.icon} className="text-base me-2 shrink-0" />
+              <KeenIcon icon={item.icon} className="text-base shrink-0" />
             )}
             <span data-slot="accordion-menu-title">{item.title}</span>
           </AccordionMenuSubTrigger>
@@ -84,9 +84,12 @@ export function SidebarMenu() {
                 >
                   <Link
                     href={child.path || '#'}
-                    className="flex items-center justify-between grow gap-2"
+                    className="flex items-center grow gap-2"
                   >
-                    <span>{child.title}</span>
+                    {child.icon && (
+                      <KeenIcon icon={child.icon} className="text-base shrink-0 opacity-60" />
+                    )}
+                    <span className="grow">{child.title}</span>
                     {child.badge && (
                       <Badge
                         variant={child.badgeVariant === 'danger' ? 'destructive' : 'secondary'}
@@ -112,12 +115,12 @@ export function SidebarMenu() {
       >
         <Link
           href={item.path || '#'}
-          className="flex items-center justify-between grow gap-2"
+          className="flex items-center grow gap-2"
         >
           {item.icon && (
-            <KeenIcon icon={item.icon} className="text-base me-2 shrink-0" />
+            <KeenIcon icon={item.icon} className="text-base shrink-0" />
           )}
-          <span data-slot="accordion-menu-title">{item.title}</span>
+          <span data-slot="accordion-menu-title" className="grow">{item.title}</span>
         </Link>
       </AccordionMenuItem>
     )
