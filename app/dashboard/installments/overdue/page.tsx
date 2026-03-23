@@ -3,28 +3,28 @@ import { InstallmentsFilters } from '../_components/installments-filters'
 import { InstallmentsTable } from '../_components/installments-table'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
+import { Container } from '@/components/common/container'
+import { Toolbar, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
+
+export const metadata = { title: 'اقساط معوق | اعتبار' }
 
 export default function OverdueInstallmentsPage() {
   return (
-    <div className="container-fluid py-6 px-6">
-      <div className="mb-6 flex items-center gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-foreground">اقساط معوق</h1>
-            <Badge variant="destructive">معوق</Badge>
-          </div>
-          <p className="text-muted-foreground text-sm mt-1">اقساطی که از سررسید آنها گذشته و هنوز پرداخت نشده‌اند</p>
-        </div>
-      </div>
-
+    <Container>
+      <Toolbar>
+        <ToolbarHeading>
+          <ToolbarTitle><span className="flex items-center gap-2">اقساط معوق <Badge variant="destructive">معوق</Badge></span></ToolbarTitle>
+          <p className="text-sm text-muted-foreground">اقساطی که از سررسید آنها گذشته و هنوز پرداخت نشده‌اند</p>
+        </ToolbarHeading>
+      </Toolbar>
       <div className="card p-5">
         <Suspense fallback={<Skeleton className="h-10 w-full mb-5" />}>
           <InstallmentsFilters hideStatus />
         </Suspense>
-        <Suspense fallback={<div className="space-y-3">{Array.from({length:6}).map((_,i)=><Skeleton key={i} className="h-12 w-full"/>)}</div>}>
+        <Suspense fallback={<div className="space-y-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}</div>}>
           <InstallmentsTable overdueOnly />
         </Suspense>
       </div>
-    </div>
+    </Container>
   )
 }
