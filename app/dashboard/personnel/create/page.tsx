@@ -4,9 +4,12 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import Link from 'next/link'
 import { KeenIcon } from '@/components/ui/keenicons'
+import { Button } from '@/components/ui/button'
 import { PersonnelForm } from '../_components/personnel-form'
 import { useCreatePersonnel } from '@/hooks/use-personnel'
 import type { PersonnelFormValues } from '@/lib/validations/personnel'
+import { Container } from '@/components/common/container'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
 
 export default function CreatePersonnelPage() {
   const router = useRouter()
@@ -25,30 +28,32 @@ export default function CreatePersonnelPage() {
   }
 
   return (
-    <div className="space-y-5">
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Link href="/dashboard" className="hover:text-foreground">داشبورد</Link>
-        <KeenIcon icon="arrow-left" className="text-xs" />
-        <Link href="/dashboard/personnel" className="hover:text-foreground">پرسنل</Link>
-        <KeenIcon icon="arrow-left" className="text-xs" />
-        <span className="text-foreground">افزودن پرسنل</span>
-      </div>
-
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold">افزودن پرسنل جدید</h1>
-        <p className="text-muted-foreground text-sm mt-1">اطلاعات پرسنل جدید را وارد کنید</p>
-      </div>
-
-      {/* Form */}
-      <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
-        <PersonnelForm
-          onSubmit={handleSubmit}
-          isLoading={createMutation.isPending}
-          submitLabel="ثبت پرسنل"
-        />
-      </div>
-    </div>
+    <>
+      <Container>
+        <Toolbar>
+          <ToolbarHeading>
+            <ToolbarTitle>افزودن پرسنل جدید</ToolbarTitle>
+            <p className="text-sm text-muted-foreground">اطلاعات پرسنل جدید را وارد کنید</p>
+          </ToolbarHeading>
+          <ToolbarActions>
+            <Link href="/dashboard/personnel">
+              <Button variant="outline" size="sm">
+                <KeenIcon icon="arrow-right" className="me-1.5" />
+                بازگشت
+              </Button>
+            </Link>
+          </ToolbarActions>
+        </Toolbar>
+      </Container>
+      <Container>
+        <div className="bg-card rounded-xl border border-border p-6 shadow-sm max-w-4xl">
+          <PersonnelForm
+            onSubmit={handleSubmit}
+            isLoading={createMutation.isPending}
+            submitLabel="ثبت پرسنل"
+          />
+        </div>
+      </Container>
+    </>
   )
 }
