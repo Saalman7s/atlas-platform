@@ -346,20 +346,43 @@ async function main() {
 
   console.log('✅ 30 Credits + Installments created')
 
-  // ─── Sample Contract ───────────────────────────────────────────────
-  await db.contract.create({
-    data: {
-      organizationId: org1.id,
-      supplierId: sup1.id,
-      type: ContractType.PARTNERSHIP,
-      title: 'قرارداد همکاری شرکت فناوری آینده و فروشگاه رفاه',
-      startDate: new Date('2024-01-01'),
-      endDate: new Date('2025-12-31'),
-      status: ContractStatus.ACTIVE,
-      terms: 'کمیسیون ۵٪ از هر تراکنش',
-    },
-  })
+  // ─── Contracts ────────────────────────────────────────────────────
+  const contractsData = [
+    { num: 'CNT-20240101-001', title: 'قرارداد تأمین کالا با هایپراستار', status: ContractStatus.ACTIVE, type: ContractType.GOODS, start: new Date('2024-01-01'), end: new Date('2025-12-31'), amount: '5000000000' },
+    { num: 'CNT-20240301-002', title: 'قرارداد خدمات فروشگاه رفاه', status: ContractStatus.ACTIVE, type: ContractType.SERVICE, start: new Date('2024-03-01'), end: new Date('2025-03-01'), amount: '2000000000' },
+    { num: 'CNT-20240601-003', title: 'قرارداد ترکیبی آرتا پوشاک', status: ContractStatus.ACTIVE, type: ContractType.MIXED, start: new Date('2024-06-01'), end: new Date('2025-06-01'), amount: '3000000000' },
+    { num: 'CNT-20231001-004', title: 'قرارداد منقضی لوازم خانگی', status: ContractStatus.EXPIRED, type: ContractType.GOODS, start: new Date('2023-01-01'), end: new Date('2023-12-31'), amount: '1500000000' },
+    { num: 'CNT-20231201-005', title: 'قرارداد منقضی پوشاک', status: ContractStatus.EXPIRED, type: ContractType.SERVICE, start: new Date('2023-06-01'), end: new Date('2024-01-01'), amount: '800000000' },
+    { num: 'CNT-20240901-006', title: 'پیش‌نویس قرارداد الکترونیک', status: ContractStatus.DRAFT, type: ContractType.GOODS, start: new Date('2025-01-01'), end: new Date('2026-01-01'), amount: '4000000000' },
+    { num: 'CNT-20241001-007', title: 'پیش‌نویس خدمات مبلمان سینا', status: ContractStatus.DRAFT, type: ContractType.SERVICE, start: new Date('2025-02-01'), end: new Date('2026-02-01'), amount: '1200000000' },
+    { num: 'CNT-20241101-008', title: 'قرارداد فسخ‌شده لوازم ورزشی', status: ContractStatus.TERMINATED, type: ContractType.GOODS, start: new Date('2024-01-01'), end: new Date('2024-06-01'), amount: '600000000' },
+    { num: 'CNT-20241201-009', title: 'قرارداد معلق طلا و جواهر', status: ContractStatus.SUSPENDED, type: ContractType.MIXED, start: new Date('2024-08-01'), end: new Date('2025-08-01'), amount: '10000000000' },
+    { num: 'CNT-20250101-010', title: 'قرارداد اعتباری کتاب‌سرای دانش', status: ContractStatus.ACTIVE, type: ContractType.SERVICE, start: new Date('2025-01-01'), end: new Date(Date.now() + 20*24*60*60*1000), amount: '500000000' },
+  ]
 
+  for (let i = 0; i < contractsData.length; i++) {
+    const cd = contractsData[i]
+    const sup = suppliers[i % suppliers.length]
+    await db.contract.create({
+      data: {
+        contractNumber: cd.num,
+        title: cd.title,
+        organizationId: org1.id,
+        supplierId: sup.id,
+        type: cd.type,
+        status: cd.status,
+        startDate: cd.start,
+        endDate: cd.end,
+        totalAmount: cd.amount,
+        maxCreditAmount: String(Math.round(Number(cd.amount) * 0.8)),
+        interestRate: String([18, 20, 24, 0, 12][i % 5]),
+        description: `${cd.title} — توضیحات قرارداد`,
+        terms: 'شرایط همکاری طبق توافق طرفین. پرداخت اقساط در سررسید مقرر.',
+        createdById: admin1.id,
+      },
+    })
+  }
+  console.log('✅ 10 Contracts created')
   console.log('✅ Sample credit & contract created')
   console.log('🎉 Seeding complete!')
 }

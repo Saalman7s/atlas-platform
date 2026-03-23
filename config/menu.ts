@@ -44,7 +44,18 @@ export const sidebarMenu: MenuItem[] = [
 
   { heading: "فروشگاه‌ها", roles: ["SUPER_ADMIN", "ADMIN", "SUPPLIER"] },
   { title: "فروشگاه‌ها", path: "/dashboard/suppliers", icon: "shop", roles: ["SUPER_ADMIN", "ADMIN", "SUPPLIER"] },
-  { title: "قراردادها", path: "/dashboard/contracts", icon: "file-text", roles: ["SUPER_ADMIN", "ADMIN"] },
+
+  { heading: "قراردادها", roles: ["SUPER_ADMIN", "ADMIN"] },
+  {
+    title: "قراردادها",
+    icon: "file-text",
+    roles: ["SUPER_ADMIN", "ADMIN"],
+    children: [
+      { title: "لیست قراردادها", path: "/dashboard/contracts", icon: "document" },
+      { title: "قرارداد جدید", path: "/dashboard/contracts/new", icon: "plus-circle" },
+      { title: "گزارش قراردادها", path: "/dashboard/contracts/report", icon: "chart-line" },
+    ],
+  },
 
   { heading: "سازمان", roles: ["SUPER_ADMIN", "ADMIN"] },
   { title: "مدیریت سازمان‌ها", path: "/dashboard/organizations", icon: "building", roles: ["SUPER_ADMIN"] },

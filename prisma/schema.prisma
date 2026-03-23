@@ -41,12 +41,13 @@ enum ContractStatus {
   ACTIVE
   EXPIRED
   TERMINATED
+  SUSPENDED
 }
 
 enum ContractType {
-  ORGANIZATION
-  SUPPLIER
-  PARTNERSHIP
+  GOODS
+  SERVICE
+  MIXED
 }
 
 enum OrganizationType {
@@ -112,6 +113,7 @@ model User {
   organization     Organization? @relation(fields: [organizationId], references: [id])
   approvedCredits  Credit[]      @relation("ApprovedCredits")
   createdCredits   Credit[]      @relation("CreditCreatedBy")
+  createdContracts Contract[]    @relation("ContractCreatedBy")
   createdTransactions CreditTransaction[] @relation("TransactionCreatedBy")
   createdExpenses  Expense[]     @relation("CreatedExpenses")
   createdPersonnel Personnel[]   @relation("PersonnelCreatedBy")
@@ -218,6 +220,7 @@ model Credit {
   personnelId       String
   organizationId    String
   supplierId        String?
+  contractId        String?
   creditType        CreditType   @default(LOAN)
   totalAmount       Decimal      @db.Decimal(15, 0)
   usedAmount        Decimal      @default(0) @db.Decimal(15, 0)
@@ -243,6 +246,7 @@ model Credit {
   personnel    Personnel           @relation(fields: [personnelId], references: [id])
   organization Organization        @relation(fields: [organizationId], references: [id])
   supplier     Supplier?           @relation(fields: [supplierId], references: [id])
+  contract     Contract?           @relation(fields: [contractId], references: [id])
   approvedBy   User?               @relation("ApprovedCredits", fields: [approvedById], references: [id])
   createdBy    User?               @relation("CreditCreatedBy", fields: [createdById], references: [id])
   transactions CreditTransaction[]
@@ -311,21 +315,34 @@ model SupplierAd {
 }
 
 model Contract {
-  id             String         @id @default(uuid())
-  organizationId String?
-  supplierId     String?
-  type           ContractType
-  title          String
-  startDate      DateTime
-  endDate        DateTime
-  terms          String?
-  documentUrl    String?
-  status         ContractStatus @default(DRAFT)
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  id               String         @id @default(uuid())
+  contractNumber   String         @unique
+  title            String
+  organizationId   String?
+  supplierId       String?
+  type             ContractType
+  status           ContractStatus @default(DRAFT)
+  startDate        DateTime
+  endDate          DateTime
+  totalAmount      Decimal        @db.Decimal(15, 0)
+  maxCreditAmount  Decimal?       @db.Decimal(15, 0)
+  interestRate     Decimal?       @default(0) @db.Decimal(5, 2)
+  description      String?
+  terms            String?
+  documentUrl      String?
+  createdById      String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
 
   organization Organization? @relation(fields: [organizationId], references: [id])
   supplier     Supplier?     @relation(fields: [supplierId], references: [id])
+  createdBy    User?         @relation("ContractCreatedBy", fields: [createdById], references: [id])
+  credits      Credit[]
+
+  @@index([supplierId])
+  @@index([status])
+  @@index([startDate])
+  @@index([endDate])
 }
 
 model Expense {
