@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { Container } from '@/components/common/container'
 import { db } from '@/lib/db'
 import { SupplierForm } from '../../_components/supplier-form'
 
@@ -8,7 +9,7 @@ export default async function EditSupplierPage({ params }: { params: Promise<{ i
   if (!supplier) notFound()
 
   return (
-    <div className="container-fluid py-6 px-6 max-w-3xl">
+    <Container>
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-foreground">ویرایش فروشگاه</h1>
         <p className="text-muted-foreground text-sm mt-1">{supplier.name}</p>
@@ -27,6 +28,6 @@ export default async function EditSupplierPage({ params }: { params: Promise<{ i
         commissionRate: Number(supplier.commissionRate),
         isActive: supplier.isActive,
       }} />
-    </div>
+    </Container>
   )
 }

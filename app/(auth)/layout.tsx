@@ -5,8 +5,7 @@ import { Card, CardContent } from '@/components/ui/card'
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div
-      className="min-h-screen flex flex-col"
-      dir="rtl"
+      className="flex grow flex-col"
     >
       <style>{`
         .auth-branded-bg {

@@ -59,7 +59,7 @@ export function Header() {
                     <Menu className="text-muted-foreground/70" />
                   </Button>
                 </SheetTrigger>
-                <SheetContent className="p-0 gap-0 w-[275px]" side="left" close={false}>
+                <SheetContent className="p-0 gap-0 w-[275px]" side="right" close={false}>
                   <SheetHeader className="p-0 space-y-0" />
                   <SheetBody className="p-0 overflow-y-auto">
                     <SidebarMenu />
@@ -74,7 +74,7 @@ export function Header() {
                     <SquareChevronRight className="text-muted-foreground/70" />
                   </Button>
                 </SheetTrigger>
-                <SheetContent className="p-0 gap-0 w-[275px]" side="left" close={false}>
+                <SheetContent className="p-0 gap-0 w-[275px]" side="right" close={false}>
                   <SheetHeader className="p-0 space-y-0" />
                   <SheetBody className="p-0 overflow-y-auto">
                     <HeaderBreadcrumb />

@@ -7,7 +7,6 @@ import { toAbsoluteUrl } from '@/lib/helpers'
 import { useSidebar } from '@/hooks/use-sidebar'
 import { Button } from '@/components/ui/button'
 import { SidebarMenu } from './sidebar-menu'
-import { SidebarFooter } from './sidebar-footer'
 
 export function Sidebar() {
   const { isCollapsed, toggleCollapse } = useSidebar()
@@ -61,13 +60,11 @@ export function Sidebar() {
         </Button>
       </div>
 
-      <div className="overflow-hidden">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden">
         <div className="w-(--sidebar-default-width)">
           <SidebarMenu />
         </div>
       </div>
-
-      <SidebarFooter />
     </div>
   )
 }
