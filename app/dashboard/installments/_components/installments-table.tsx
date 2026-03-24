@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { useInstallmentList, useUpdateInstallmentStatus } from '@/hooks/use-installments'
+import { EmptyState } from '@/components/common/empty-state'
 import { InstallmentStatusBadge } from './installment-status-badge'
 import { Button } from '@/components/ui/button'
 import { KeenIcon } from '@/components/ui/keenicons'
@@ -89,10 +90,11 @@ export function InstallmentsTable({ overdueOnly }: { overdueOnly?: boolean }) {
 
   if (!items.length) {
     return (
-      <div className="card p-12 text-center text-muted-foreground">
-        <KeenIcon icon="document" className="text-4xl mb-3 mx-auto block" />
-        <p className="font-medium">هیچ قسطی یافت نشد</p>
-      </div>
+      <EmptyState
+        title="هیچ قسطی یافت نشد"
+        description="پس از ثبت معرفی‌نامه، اقساط به صورت خودکار ایجاد می‌شوند"
+        illustration="1"
+      />
     )
   }
 

@@ -1,4 +1,6 @@
 'use client'
+
+import { EmptyState } from '@/components/common/empty-state'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Search, X, Trash2, UserCog } from 'lucide-react'
@@ -90,7 +92,15 @@ export function UsersTable() {
                 <Button variant="ghost" size="sm" mode="icon" className="text-destructive hover:text-destructive" onClick={() => deleteMutation.mutate(u.id)}><Trash2 className="size-4" /></Button>
               </div>
             ))}
-            {!isLoading && users.length === 0 && <div className="text-center text-muted-foreground py-10 text-sm">کاربری یافت نشد</div>}
+            {!isLoading && users.length === 0 && (
+              <div className="p-2 mt-2">
+                <EmptyState
+                  title="کاربری یافت نشد"
+                  description="هنوز کاربری در سیستم ثبت نشده یا فیلتر اعمال شده نتیجه‌ای ندارد"
+                  illustration="18"
+                />
+              </div>
+            )}
           </div>
         </CardTable>
         {totalPages > 1 && (

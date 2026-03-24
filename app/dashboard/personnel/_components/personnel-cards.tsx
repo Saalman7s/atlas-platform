@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { StatusBadge } from './status-badge'
 import { employmentTypeLabels } from '@/lib/constants/personnel'
 import { PersonnelActions } from './personnel-actions'
+import { EmptyState } from '@/components/common/empty-state'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 interface PersonnelRow {
@@ -37,20 +38,7 @@ function getInitials(first: string, last: string) {
   return `${first.charAt(0)}${last.charAt(0)}`
 }
 
-function EmptyState() {
-  return (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      <div className="flex items-center justify-center size-16 rounded-full bg-accent mb-4">
-        <Building2 className="size-7 text-muted-foreground" />
-      </div>
-      <h3 className="text-base font-semibold mb-1">هنوز پرسنلی ثبت نشده</h3>
-      <p className="text-sm text-muted-foreground mb-5 max-w-xs">برای شروع، اولین پرسنل را اضافه کنید</p>
-      <Link href="/dashboard/personnel/create">
-        <Button variant="primary" size="sm">افزودن اولین پرسنل</Button>
-      </Link>
-    </div>
-  )
-}
+
 
 export function PersonnelCards() {
   const searchParams = useSearchParams()
@@ -87,7 +75,15 @@ export function PersonnelCards() {
     )
   }
 
-  if (items.length === 0) return <EmptyState />
+  if (items.length === 0) return (
+    <EmptyState
+      title="هنوز پرسنلی ثبت نشده"
+      description="برای شروع، اولین پرسنل را اضافه کنید"
+      illustration="11"
+      actionLabel="افزودن اولین پرسنل"
+      actionHref="/dashboard/personnel/create"
+    />
+  )
 
   return (
     <div className="space-y-5">

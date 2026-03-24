@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { EmptyState } from '@/components/common/empty-state'
 
 interface SupplierRow {
   id: string; name: string; code: string; ownerName: string | null
@@ -29,20 +30,7 @@ function getColor(cat: string) {
   return catAvatarColors[cat] ?? 'bg-muted text-muted-foreground'
 }
 
-function EmptyState() {
-  return (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      <div className="flex items-center justify-center size-16 rounded-full bg-accent mb-4">
-        <Store className="size-7 text-muted-foreground" />
-      </div>
-      <h3 className="text-base font-semibold mb-1">هنوز تأمین‌کننده‌ای ثبت نشده</h3>
-      <p className="text-sm text-muted-foreground mb-5 max-w-xs">اولین فروشگاه طرف قرارداد را اضافه کنید</p>
-      <Link href="/dashboard/suppliers/new">
-        <Button variant="primary" size="sm">افزودن تأمین‌کننده</Button>
-      </Link>
-    </div>
-  )
-}
+
 
 export function SupplierCards() {
   const searchParams = useSearchParams()
@@ -76,7 +64,15 @@ export function SupplierCards() {
     </div>
   )
 
-  if (items.length === 0) return <EmptyState />
+  if (items.length === 0) return (
+    <EmptyState
+      title="هنوز تأمین‌کننده‌ای ثبت نشده"
+      description="اولین فروشگاه طرف قرارداد را اضافه کنید"
+      illustration="2"
+      actionLabel="افزودن تأمین‌کننده"
+      actionHref="/dashboard/suppliers/new"
+    />
+  )
 
   return (
     <div className="space-y-5">

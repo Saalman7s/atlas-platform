@@ -1,4 +1,6 @@
 'use client'
+
+import { EmptyState } from '@/components/common/empty-state'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Search, X, Activity } from 'lucide-react'
@@ -78,7 +80,13 @@ export function LogsList() {
             )
           })}
           {!isLoading && logs.length === 0 && (
-            <div className="text-center text-muted-foreground py-12 text-sm">لاگی ثبت نشده</div>
+            <div className="p-2">
+              <EmptyState
+                title="هنوز رویدادی ثبت نشده"
+                description="فعالیت‌های کاربران در اینجا نمایش داده می‌شود"
+                illustration="10"
+              />
+            </div>
           )}
         </div>
       </CardTable>

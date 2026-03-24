@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardFooter, CardHeader, CardTable } from '@/components/ui/card'
 import { DataGrid } from '@/components/ui/data-grid'
+import { EmptyState } from '@/components/common/empty-state'
 import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header'
 import { DataGridPagination } from '@/components/ui/data-grid-pagination'
 import { DataGridTable } from '@/components/ui/data-grid-table'
@@ -84,6 +85,16 @@ export function ContractsTable() {
   })
 
   const items: ContractRow[] = data?.data?.items ?? []
+
+  if (!isLoading && items.length === 0) return (
+    <EmptyState
+      title="هنوز قراردادی ثبت نشده"
+      description="اولین قرارداد با فروشگاه را ثبت کنید"
+      illustration="11"
+      actionLabel="قرارداد جدید"
+      actionHref="/dashboard/contracts/new"
+    />
+  )
 
   const columns = useMemo<ColumnDef<ContractRow>[]>(() => [
     {

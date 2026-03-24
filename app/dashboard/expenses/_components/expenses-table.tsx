@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardFooter, CardHeader, CardTable } from '@/components/ui/card'
 import { DataGrid } from '@/components/ui/data-grid'
+import { EmptyState } from '@/components/common/empty-state'
 import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header'
 import { DataGridPagination } from '@/components/ui/data-grid-pagination'
 import { DataGridTable } from '@/components/ui/data-grid-table'
@@ -77,6 +78,16 @@ export function ExpensesTable() {
   })
 
   const items: ExpenseRow[] = data?.data?.items ?? []
+
+  if (!isLoading && items.length === 0) return (
+    <EmptyState
+      title="هنوز هزینه‌ای ثبت نشده"
+      description="اولین هزینه سازمان را ثبت کنید"
+      illustration="2"
+      actionLabel="ثبت هزینه جدید"
+      actionHref="/dashboard/expenses/new"
+    />
+  )
 
   const columns = useMemo<ColumnDef<ExpenseRow>[]>(() => [
     {

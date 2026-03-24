@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { KeenIcon } from '@/components/ui/keenicons'
 import { Building2, Users, Store, UserCheck } from 'lucide-react'
+import { EmptyState } from '@/components/common/empty-state'
 
 export const metadata = { title: 'مدیریت سازمان‌ها | اعتبار' }
 
@@ -58,16 +59,13 @@ export default async function OrganizationsPage() {
       </Container>
       <Container>
         {orgs.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="size-16 rounded-full bg-accent flex items-center justify-center mb-4">
-              <Building2 className="size-7 text-muted-foreground" />
-            </div>
-            <h3 className="text-base font-semibold mb-1">هیچ سازمانی ثبت نشده</h3>
-            <p className="text-sm text-muted-foreground mb-5 max-w-xs">اولین سازمان را اضافه کنید تا مدیریت چندمستاجری را شروع کنید</p>
-            <Link href="/dashboard/organizations/new">
-              <Button size="sm">افزودن سازمان</Button>
-            </Link>
-          </div>
+          <EmptyState
+            title="هیچ سازمانی ثبت نشده"
+            description="اولین سازمان را اضافه کنید تا مدیریت چندمستاجری را شروع کنید"
+            illustration="1"
+            actionLabel="افزودن سازمان"
+            actionHref="/dashboard/organizations/new"
+          />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {orgs.map((org) => (
