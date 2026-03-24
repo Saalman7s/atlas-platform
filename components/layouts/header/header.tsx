@@ -43,7 +43,8 @@ export function Header() {
       )}
     >
       <Container className="flex justify-between items-stretch lg:gap-4">
-        <div className="flex gap-1 lg:hidden items-center gap-2.5">
+        {/* Mobile: logo + sidebar toggle — سمت راست (start) در RTL */}
+        <div className="flex gap-1 lg:hidden items-center gap-2.5 order-first">
           <Link href="/dashboard" className="shrink-0">
             <img
               src={toAbsoluteUrl('/media/app/mini-logo.svg')}
@@ -71,7 +72,7 @@ export function Header() {
               <Sheet open={isMegaMenuSheetOpen} onOpenChange={setIsMegaMenuSheetOpen}>
                 <SheetTrigger asChild>
                   <Button variant="ghost" mode="icon">
-                    <SquareChevronRight className="text-muted-foreground/70" />
+                    <SquareChevronRight className="text-muted-foreground/70 rotate-180" />
                   </Button>
                 </SheetTrigger>
                 <SheetContent className="p-0 gap-0 w-[275px]" side="right" close={false}>
@@ -85,11 +86,13 @@ export function Header() {
           </div>
         </div>
 
-        <div className="hidden lg:flex items-center">
+        {/* Desktop: breadcrumb — سمت راست (start) */}
+        <div className="hidden lg:flex items-center order-first">
           <HeaderBreadcrumb />
         </div>
 
-        <div className="flex items-center gap-3 ms-auto">
+        {/* Actions: bell + user — سمت چپ (end) */}
+        <div className="flex items-center gap-3 me-auto lg:me-0 lg:ms-auto">
           <NotificationBell
             trigger={
               <Button

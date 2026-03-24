@@ -3,7 +3,8 @@
 import { ReactNode } from 'react'
 import { signOut } from 'next-auth/react'
 import Link from 'next/link'
-import { Settings, User, UserCircle } from 'lucide-react'
+import { LogOut, MonitorCog, Moon, Settings, Sun, UserCircle } from 'lucide-react'
+import { useTheme } from 'next-themes'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { toAbsoluteUrl } from '@/lib/helpers'
 import { Button } from '@/components/ui/button'
@@ -12,7 +13,12 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Badge } from '@/components/ui/badge'
@@ -28,6 +34,7 @@ const ROLE_LABELS: Record<string, string> = {
 
 export function HeaderUserMenu({ trigger }: { trigger?: ReactNode }) {
   const { user } = useCurrentUser()
+  const { theme, setTheme } = useTheme()
 
   return (
     <DropdownMenu>
@@ -52,7 +59,7 @@ export function HeaderUserMenu({ trigger }: { trigger?: ReactNode }) {
               <Link href="/dashboard/profile" className="text-sm text-mono hover:text-primary font-semibold">
                 {user?.name ?? ''}
               </Link>
-              <span className="text-xs text-muted-foreground hover:text-primary">
+              <span className="text-xs text-muted-foreground">
                 {user?.email ?? ''}
               </span>
             </div>
@@ -61,29 +68,61 @@ export function HeaderUserMenu({ trigger }: { trigger?: ReactNode }) {
             {ROLE_LABELS[user?.role ?? ''] ?? user?.role}
           </Badge>
         </div>
+
         <DropdownMenuSeparator />
+
         <DropdownMenuItem asChild>
           <Link href="/dashboard/profile" className="flex items-center gap-2">
-            <UserCircle />
-            پروفایل
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/dashboard/settings" className="flex items-center gap-2">
-            <User />
+            <UserCircle className="size-4" />
             پروفایل من
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/dashboard/settings" className="flex items-center gap-2">
-            <Settings />
+            <Settings className="size-4" />
             تنظیمات
           </Link>
         </DropdownMenuItem>
+
         <DropdownMenuSeparator />
-        <div className="p-2 mt-1">
-          <Button variant="outline" size="sm" className="w-full" onClick={() => signOut({ callbackUrl: '/login' })}>
-            خروج
+
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger className="flex items-center gap-2">
+            <MonitorCog className="size-4" />
+            حالت نمایش
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="w-40">
+            <DropdownMenuRadioGroup
+              value={theme ?? 'system'}
+              onValueChange={(value) => setTheme(value)}
+            >
+              <DropdownMenuRadioItem value="light" className="flex items-center gap-2 cursor-pointer">
+                <Sun className="size-4" />
+                روشن
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="dark" className="flex items-center gap-2 cursor-pointer">
+                <Moon className="size-4" />
+                تاریک
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="system" className="flex items-center gap-2 cursor-pointer">
+                <MonitorCog className="size-4" />
+                سیستم
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+
+        <DropdownMenuSeparator />
+
+        <div className="p-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full gap-1.5"
+            onClick={() => signOut({ callbackUrl: '/login' })}
+          >
+            <LogOut className="size-4" />
+            خروج از سیستم
           </Button>
         </div>
       </DropdownMenuContent>

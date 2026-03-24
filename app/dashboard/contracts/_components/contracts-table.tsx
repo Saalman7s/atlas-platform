@@ -13,6 +13,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table'
 import { Search, X, Plus, EllipsisVertical } from 'lucide-react'
+import { ListToolbar } from '@/components/common/list-toolbar'
 import { useContractList, useDeleteContract, useChangeContractStatus } from '@/hooks/use-contracts'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -23,8 +24,6 @@ import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header'
 import { DataGridPagination } from '@/components/ui/data-grid-pagination'
 import { DataGridTable } from '@/components/ui/data-grid-table'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ContractStatusBadge, ContractTypeBadge } from './contract-status-badge'
@@ -254,38 +253,25 @@ export function ContractsTable() {
 
   const Toolbar = () => (
     <CardHeader className="flex-col flex-wrap sm:flex-row items-stretch sm:items-center py-5 gap-3">
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
-        <div className="relative">
-          <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2" />
-          <Input
-            placeholder="جستجو در شماره، عنوان یا تأمین‌کننده..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') { setSearchQuery(search); setPagination({ ...pagination, pageIndex: 0 }) } }}
-            disabled={isLoading}
-            className="ps-9 w-full sm:w-72"
-          />
-          {searchQuery && (
-            <Button mode="icon" variant="dim" className="absolute end-1.5 top-1/2 -translate-y-1/2 h-6 w-6"
-              onClick={() => { setSearch(''); setSearchQuery(''); }}>
-              <X className="size-3" />
-            </Button>
-          )}
-        </div>
-        <Select value={selectedType} onValueChange={(v) => { setSelectedType(v); setPagination({ ...pagination, pageIndex: 0 }) }} disabled={isLoading}>
-          <SelectTrigger className="w-full sm:w-36"><SelectValue placeholder="نوع" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">همه انواع</SelectItem>
-            {Object.entries(contractTypeLabels).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Select value={selectedStatus} onValueChange={(v) => { setSelectedStatus(v); setPagination({ ...pagination, pageIndex: 0 }) }} disabled={isLoading}>
-          <SelectTrigger className="w-full sm:w-36"><SelectValue placeholder="وضعیت" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">همه وضعیت‌ها</SelectItem>
-            {Object.entries(contractStatusLabels).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
-          </SelectContent>
-        </Select>
+      <div className="flex-1">
+        <ListToolbar
+          search={search}
+          onSearch={(v) => { setSearch(v); setSearchQuery(v); setPagination({ ...pagination, pageIndex: 0 }) }}
+          searchPlaceholder="جستجو در شماره، عنوان یا تأمین‌کننده..."
+          filters={[
+            { key: 'type', label: 'نوع', options: Object.entries(contractTypeLabels).map(([k, v]) => ({ value: k, label: v })) },
+            { key: 'status', label: 'وضعیت', options: Object.entries(contractStatusLabels).map(([k, v]) => ({ value: k, label: v })) },
+          ]}
+          activeFilters={{
+            type: selectedType !== 'all' ? [selectedType] : [],
+            status: selectedStatus !== 'all' ? [selectedStatus] : [],
+          }}
+          onFilterChange={(key, values) => {
+            if (key === 'type') setSelectedType(values[0] ?? 'all')
+            if (key === 'status') setSelectedStatus(values[0] ?? 'all')
+            setPagination({ ...pagination, pageIndex: 0 })
+          }}
+        />
       </div>
       <Link href="/dashboard/contracts/new">
         <Button><Plus className="size-4 me-1.5" />قرارداد جدید</Button>
