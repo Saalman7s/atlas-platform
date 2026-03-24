@@ -139,6 +139,7 @@ model User {
   createdContracts        Contract[]          @relation("ContractCreatedBy")
   createdExpenses         Expense[]           @relation("ExpenseCreatedBy")
   approvedExpenses        Expense[]           @relation("ExpenseApprovedBy")
+  createdPromotions       Promotion[]         @relation("PromotionCreatedBy")
   createdInstallments     Installment[]       @relation("InstallmentCreatedBy")
   createdPersonnel        Personnel[]         @relation("PersonnelCreatedBy")
   createdOrganizations    Organization[]      @relation("OrganizationCreatedBy")
@@ -171,6 +172,7 @@ model Organization {
   installments    Installment[]
   payrollExports  PayrollExport[]
   supplierImports SupplierImport[]
+  promotions      Promotion[]
 
   @@index([isActive])
 }
@@ -435,6 +437,7 @@ model Expense {
   receiptNumber String?
   supplierId    String?
   contractId    String?
+  promotionId   String?
   createdById   String
   approvedById  String?
   approvedAt    DateTime?
@@ -443,6 +446,7 @@ model Expense {
 
   supplier      Supplier?       @relation("SupplierExpenses", fields: [supplierId], references: [id])
   contract      Contract?       @relation("ContractExpenses", fields: [contractId], references: [id])
+  promotion     Promotion?      @relation(fields: [promotionId], references: [id])
   createdBy     User            @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
   approvedBy    User?           @relation("ExpenseApprovedBy", fields: [approvedById], references: [id])
 
@@ -497,4 +501,64 @@ model ActivityLog {
   @@index([userId])
   @@index([createdAt])
   @@index([entity])
+}
+
+enum PromotionType {
+  DIGITAL
+  PRINT
+  BROADCAST
+  SOCIAL_MEDIA
+  EVENT
+  REFERRAL
+  OTHER
+}
+
+enum PromotionChannel {
+  INSTAGRAM
+  TELEGRAM
+  WEBSITE
+  SMS
+  EMAIL
+  BILLBOARD
+  TV
+  RADIO
+  NEWSPAPER
+  DIRECT
+  OTHER
+}
+
+enum PromotionStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+model Promotion {
+  id             String          @id @default(uuid())
+  organizationId String
+  code           String
+  title          String
+  type           PromotionType
+  channel        PromotionChannel
+  status         PromotionStatus @default(DRAFT)
+  budget         Decimal         @db.Decimal(15, 0)
+  spentAmount    Decimal         @default(0) @db.Decimal(15, 0)
+  startDate      DateTime
+  endDate        DateTime
+  targetAudience String?
+  expectedROI    Float?
+  actualROI      Float?
+  description    String?
+  createdById    String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  organization   Organization    @relation(fields: [organizationId], references: [id])
+  createdBy      User?           @relation("PromotionCreatedBy", fields: [createdById], references: [id])
+  expenses       Expense[]
+
+  @@index([organizationId])
+  @@index([status])
 }
