@@ -2,7 +2,7 @@
 
 import { Fragment } from 'react'
 import { usePathname } from 'next/navigation'
-import { ChevronRight } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import { sidebarMenu, MenuItem } from '@/config/menu'
 import { cn } from '@/lib/utils'
 
@@ -37,7 +37,7 @@ export function HeaderBreadcrumb() {
               {item.title}
             </span>
             {!last && (
-              <ChevronRight className="size-3.5 text-muted-foreground" />
+              <ChevronLeft className="size-3.5 text-muted-foreground" />
             )}
           </Fragment>
         )

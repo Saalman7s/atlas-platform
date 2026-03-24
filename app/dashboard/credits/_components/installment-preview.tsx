@@ -50,12 +50,12 @@ export function InstallmentPreview({ totalAmount, installmentCount, interestRate
         <table className="w-full text-xs">
           <thead className="bg-muted/50 sticky top-0">
             <tr>
-              <th className="px-3 py-2 text-right font-medium text-muted-foreground">#</th>
-              <th className="px-3 py-2 text-right font-medium text-muted-foreground">سررسید</th>
-              <th className="px-3 py-2 text-right font-medium text-muted-foreground">اصل (ریال)</th>
-              <th className="px-3 py-2 text-right font-medium text-muted-foreground">سود (ریال)</th>
-              <th className="px-3 py-2 text-right font-medium text-muted-foreground">مبلغ قسط</th>
-              <th className="px-3 py-2 text-right font-medium text-muted-foreground">مانده</th>
+              <th className="px-3 py-2 text-start font-medium text-muted-foreground">#</th>
+              <th className="px-3 py-2 text-start font-medium text-muted-foreground">سررسید</th>
+              <th className="px-3 py-2 text-start font-medium text-muted-foreground">اصل (ریال)</th>
+              <th className="px-3 py-2 text-start font-medium text-muted-foreground">سود (ریال)</th>
+              <th className="px-3 py-2 text-start font-medium text-muted-foreground">مبلغ قسط</th>
+              <th className="px-3 py-2 text-start font-medium text-muted-foreground">مانده</th>
             </tr>
           </thead>
           <tbody>

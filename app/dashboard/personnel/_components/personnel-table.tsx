@@ -222,7 +222,7 @@ export function PersonnelTable() {
                 {hg.headers.map(header => (
                   <th
                     key={header.id}
-                    className="px-4 py-3 text-right font-medium text-muted-foreground whitespace-nowrap"
+                    className="px-4 py-3 text-start font-medium text-muted-foreground whitespace-nowrap"
                   >
                     {flexRender(header.column.columnDef.header, header.getContext())}
                   </th>
