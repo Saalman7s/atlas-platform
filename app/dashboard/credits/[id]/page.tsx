@@ -1,3 +1,8 @@
-export default function CreditRequestDetailPage() {
-  return <div className="p-6">جزئیات درخواست اعتبار در API جدید موجود است.</div>
+import { CreditDetail } from '../_components/credit-detail'
+
+export const metadata = { title: 'جزئیات اعتبار | اعتبار' }
+
+export default async function CreditDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  return <CreditDetail id={id} />
 }

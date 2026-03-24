@@ -1,22 +1,27 @@
-import { CreditForm } from '../_components/credit-form'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Container } from '@/components/common/container'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
 import Link from 'next/link'
+import { Button } from '@/components/ui/button'
+import { KeenIcon } from '@/components/ui/keenicons'
+import { CreditForm } from '../_components/credit-form'
 
 export const metadata = { title: 'اعتبار جدید | سامانه مدیریت اعتبارات' }
 
 export default function NewCreditPage() {
   return (
-    <div className="space-y-5 max-w-3xl">
-      <div className="flex items-center gap-3">
-        <Link href="/dashboard/credits" className="text-muted-foreground hover:text-foreground transition-colors">
-          <KeenIcon icon="arrow-right" className="text-sm" />
-        </Link>
-        <div>
-          <h1 className="text-2xl font-bold">تخصیص اعتبار جدید</h1>
-          <p className="text-muted-foreground text-sm mt-1">ثبت اعتبار برای پرسنل</p>
-        </div>
-      </div>
-      <CreditForm />
-    </div>
+    <>
+      <Container>
+        <Toolbar>
+          <ToolbarHeading>
+            <ToolbarTitle>اعتبار جدید</ToolbarTitle>
+            <p className="text-sm text-muted-foreground">تخصیص اعتبار جدید برای پرسنل</p>
+          </ToolbarHeading>
+          <ToolbarActions>
+            <Link href="/dashboard/credits"><Button variant="outline" size="sm"><KeenIcon icon="arrow-right" className="me-1.5" />بازگشت</Button></Link>
+          </ToolbarActions>
+        </Toolbar>
+      </Container>
+      <Container><CreditForm /></Container>
+    </>
   )
 }

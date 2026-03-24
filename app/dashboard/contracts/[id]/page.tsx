@@ -1,3 +1,8 @@
-export default function ContractDetailPage() {
-  return <div className="p-6">جزئیات قرارداد از طریق API جدید در دسترس است.</div>
+import { ContractDetail } from '../_components/contract-detail'
+
+export const metadata = { title: 'جزئیات قرارداد | اعتبار' }
+
+export default async function ContractDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  return <ContractDetail id={id} />
 }

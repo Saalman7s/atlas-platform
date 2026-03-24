@@ -1,3 +1,8 @@
-export default function PromotionRemovedPage() {
-  return <div className="p-6">ماژول تبلیغات در MVP فعلی پشتیبانی نمی‌شود.</div>
+import { PromotionDetail } from '../_components/promotion-detail'
+
+export const metadata = { title: 'جزئیات تبلیغ | اعتبار' }
+
+export default async function PromotionDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  return <PromotionDetail id={id} />
 }

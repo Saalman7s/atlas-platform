@@ -1,3 +1,8 @@
-export default function ExpenseDetailPage() {
-  return <div className="p-6">جزئیات هزینه در API جدید قابل دریافت است.</div>
+import { ExpenseDetail } from '../_components/expense-detail'
+
+export const metadata = { title: 'جزئیات هزینه | اعتبار' }
+
+export default async function ExpenseDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  return <ExpenseDetail id={id} />
 }
