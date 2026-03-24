@@ -36,7 +36,7 @@ interface ContractRow {
   title: string
   type: string
   status: string
-  totalAmount: string
+  maxMonthlyCredit: string | null
   startDate: string
   endDate: string
   supplier: { id: string; name: string; code: string; category: string } | null
@@ -123,10 +123,10 @@ export function ContractsTable() {
       enableSorting: false,
     },
     {
-      accessorKey: 'totalAmount',
-      id: 'totalAmount',
-      header: ({ column }) => <DataGridColumnHeader title="مبلغ کل (ریال)" visibility column={column} />,
-      cell: ({ row }) => <span className="font-mono text-sm">{formatNumber(Number(row.original.totalAmount))}</span>,
+      accessorKey: 'maxMonthlyCredit',
+      id: 'maxMonthlyCredit',
+      header: ({ column }) => <DataGridColumnHeader title="سقف اعتبار ماهانه" visibility column={column} />,
+      cell: ({ row }) => <span className="font-mono text-sm">{formatNumber(Number(row.original.maxMonthlyCredit ?? 0))}</span>,
       meta: { skeleton: <Skeleton className="h-4 w-24" /> },
       size: 140,
       enableSorting: true,

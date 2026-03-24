@@ -211,7 +211,7 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
             <Label htmlFor="province">استان</Label>
             <select id="province" {...register('province')} className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
               <option value="">انتخاب کنید</option>
-              {iranProvinces.map(p => <option key={p} value={p}>{p}</option>)}
+              {iranProvinces.map((p, i) => <option key={i} value={p}>{p}</option>)}
             </select>
             <FieldError name="province" />
           </div>

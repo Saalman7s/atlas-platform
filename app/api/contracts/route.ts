@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
     db.contract.findMany({
       where,
       include: {
-        supplier: { select: { id: true, name: true, code: true } },
+        supplier: { select: { id: true, name: true, code: true, category: true } },
         _count: { select: { introductions: true, expenses: true } },
       },
       orderBy: { [sortBy]: sortOrder },

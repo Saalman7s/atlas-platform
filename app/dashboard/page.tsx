@@ -1,9 +1,10 @@
 import Link from 'next/link'
-import { Users, Building2, FileText, CreditCard, ReceiptText, TrendingUp } from 'lucide-react'
+import { Users, Building2, FileText, CreditCard, ReceiptText, TrendingUp, ArrowUpRight, AlertTriangle } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
+import { Button } from '@/components/ui/button'
 import { requireAuth } from '@/lib/current-user'
 import { getDashboardData } from '@/lib/dashboard/get-dashboard-data'
 import { DashboardAlerts } from '@/app/dashboard/_components/dashboard-alerts'
@@ -53,12 +54,12 @@ export default async function DashboardPage() {
   }
 
   const kpiItems = [
-    { title: 'پرسنل فعال', value: formatNumber(data.kpis.personnel), icon: Users, color: 'text-primary bg-primary/10', change: null },
-    { title: 'تأمین‌کنندگان', value: formatNumber(data.kpis.suppliers), icon: Building2, color: 'text-success bg-success/10', change: null },
-    { title: 'قراردادها', value: formatNumber(data.kpis.contracts), icon: FileText, color: 'text-warning bg-warning/10', change: null },
-    { title: 'درخواست‌های اعتبار', value: formatNumber(data.kpis.requests), icon: CreditCard, color: 'text-destructive bg-destructive/10', change: null },
-    { title: 'تعداد اقساط', value: formatNumber(data.kpis.installments.count), icon: ReceiptText, color: 'text-info bg-info/10', change: null },
-    { title: 'مانده اقساط', value: formatNumber(data.kpis.installments.remainingAmount) + ' ﷼', icon: TrendingUp, color: 'text-violet-500 bg-violet-500/10', change: null },
+    { title: 'پرسنل فعال', value: formatNumber(data.kpis.personnel), icon: Users, color: 'text-primary bg-primary/10', change: null, href: '/dashboard/personnel' },
+    { title: 'تأمین‌کنندگان', value: formatNumber(data.kpis.suppliers), icon: Building2, color: 'text-success bg-success/10', change: null, href: '/dashboard/suppliers' },
+    { title: 'قراردادها', value: formatNumber(data.kpis.contracts), icon: FileText, color: 'text-warning bg-warning/10', change: null, href: '/dashboard/contracts' },
+    { title: 'درخواست‌های اعتبار', value: formatNumber(data.kpis.requests), icon: CreditCard, color: 'text-destructive bg-destructive/10', change: null, href: '/dashboard/credits' },
+    { title: 'تعداد اقساط', value: formatNumber(data.kpis.installments.count), icon: ReceiptText, color: 'text-info bg-info/10', badge: overdueCount > 0 ? { text: overdueCount + ' معوق', variant: 'destructive' as const } : null, href: '/dashboard/installments' },
+    { title: 'مانده اقساط', value: formatNumber(data.kpis.installments.remainingAmount) + ' ﷼', icon: TrendingUp, color: 'text-violet-500 bg-violet-500/10', change: null, href: '/dashboard/profit-loss' },
   ]
 
   const creditStatusLabel: Record<string, { label: string; variant: 'success' | 'destructive' | 'warning' | 'secondary' | 'primary' | 'outline' }> = {
@@ -78,7 +79,7 @@ export default async function DashboardPage() {
             <p className="text-sm text-muted-foreground">خوش آمدید، {data.user.name}</p>
           </ToolbarHeading>
           <ToolbarActions>
-            <Link href="/dashboard/credits/new" className="btn btn-sm btn-primary">درخواست اعتبار جدید</Link>
+            <Link href="/dashboard/credits/new"><Button variant="primary" size="sm">درخواست اعتبار جدید</Button></Link>
           </ToolbarActions>
         </Toolbar>
       </Container>
@@ -89,17 +90,27 @@ export default async function DashboardPage() {
           {/* KPI Cards */}
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4 lg:gap-5">
             {kpiItems.map((item) => (
-              <Card key={item.title}>
-                <CardContent className="p-5 flex flex-col gap-3">
-                  <div className={`size-10 rounded-xl flex items-center justify-center ${item.color}`}>
-                    <item.icon className="size-5" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold text-mono leading-none mb-1">{item.value}</p>
-                    <p className="text-xs text-muted-foreground">{item.title}</p>
-                  </div>
-                </CardContent>
-              </Card>
+              <Link key={item.title} href={item.href}>
+                <Card className="h-full hover:border-primary/40 transition-colors cursor-pointer">
+                  <CardContent className="p-5 flex flex-col gap-3.5 h-full">
+                    <div className="flex items-center justify-between">
+                      <div className={`size-10 rounded-xl flex items-center justify-center ${item.color}`}>
+                        <item.icon className="size-5" />
+                      </div>
+                      <ArrowUpRight className="size-4 text-muted-foreground/40" />
+                    </div>
+                    <div className="mt-auto">
+                      <p className="text-2xl font-bold text-mono leading-none mb-1.5">{item.value}</p>
+                      <div className="flex items-center justify-between gap-1">
+                        <p className="text-xs text-muted-foreground">{item.title}</p>
+                        {'badge' in item && item.badge && (
+                          <Badge variant={item.badge.variant} appearance="light" size="sm" className="text-[10px]">{item.badge.text}</Badge>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
             ))}
           </div>
 

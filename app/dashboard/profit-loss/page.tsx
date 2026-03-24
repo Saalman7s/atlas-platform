@@ -42,14 +42,16 @@ export default async function ProfitLossPage() {
   ]
 
   return (
-    <Container>
-      <Toolbar>
-        <ToolbarHeading>
-          <ToolbarTitle>گزارش سود و زیان</ToolbarTitle>
-          <p className="text-sm text-muted-foreground">تحلیل مالی و وضعیت درآمد سازمان</p>
-        </ToolbarHeading>
-      </Toolbar>
-
+    <>
+      <Container>
+        <Toolbar>
+          <ToolbarHeading>
+            <ToolbarTitle>گزارش سود و زیان</ToolbarTitle>
+            <p className="text-sm text-muted-foreground">تحلیل مالی و وضعیت درآمد سازمان</p>
+          </ToolbarHeading>
+        </Toolbar>
+      </Container>
+      <Container>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
         {kpis.map((k) => (
           <div key={k.label} className="card p-5 flex gap-4 items-center">
@@ -89,6 +91,7 @@ export default async function ProfitLossPage() {
           </div>
         </div>
       </div>
-    </Container>
+      </Container>
+    </>
   )
 }

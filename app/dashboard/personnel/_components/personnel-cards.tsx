@@ -2,14 +2,16 @@
 
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
-import { Phone, Building2, Briefcase } from 'lucide-react'
+import { Phone, Building2, Briefcase, CreditCard, MoreVertical } from 'lucide-react'
 import { usePersonnelList } from '@/hooks/use-personnel'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent, CardFooter } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusBadge } from './status-badge'
 import { employmentTypeLabels } from '@/lib/constants/personnel'
 import { PersonnelActions } from './personnel-actions'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 interface PersonnelRow {
   id: string
@@ -20,7 +22,7 @@ interface PersonnelRow {
   department: string | null
   employmentType: string
   status: string
-  maxCredit: string | null
+  monthlyLimit: string | null
 }
 
 const avatarColors = [
@@ -33,6 +35,21 @@ const avatarColors = [
 
 function getInitials(first: string, last: string) {
   return `${first.charAt(0)}${last.charAt(0)}`
+}
+
+function EmptyState() {
+  return (
+    <div className="flex flex-col items-center justify-center py-16 text-center">
+      <div className="flex items-center justify-center size-16 rounded-full bg-accent mb-4">
+        <Building2 className="size-7 text-muted-foreground" />
+      </div>
+      <h3 className="text-base font-semibold mb-1">هنوز پرسنلی ثبت نشده</h3>
+      <p className="text-sm text-muted-foreground mb-5 max-w-xs">برای شروع، اولین پرسنل را اضافه کنید</p>
+      <Link href="/dashboard/personnel/create">
+        <Button variant="primary" size="sm">افزودن اولین پرسنل</Button>
+      </Link>
+    </div>
+  )
 }
 
 export function PersonnelCards() {
@@ -64,64 +81,63 @@ export function PersonnelCards() {
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
         {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="h-48 w-full rounded-xl" />
+          <Skeleton key={i} className="h-64 w-full rounded-xl" />
         ))}
       </div>
     )
   }
 
-  if (items.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-3">
-        <span className="text-5xl">👥</span>
-        <p className="text-sm">پرسنلی یافت نشد</p>
-      </div>
-    )
-  }
+  if (items.length === 0) return <EmptyState />
 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
         {items.map((item, idx) => (
           <Card key={item.id} className="flex flex-col">
-            <CardContent className="p-5 flex flex-col gap-4 h-full">
-              <div className="flex items-start justify-between">
-                <div className={`size-12 rounded-full flex items-center justify-center text-lg font-semibold ${avatarColors[idx % avatarColors.length]}`}>
+            <CardContent className="pt-7.5 pb-5 px-5 flex flex-col items-center gap-3 grow">
+              <div className="relative">
+                <div className={`size-16 rounded-full flex items-center justify-center text-xl font-semibold ${avatarColors[idx % avatarColors.length]}`}>
                   {getInitials(item.firstName, item.lastName)}
                 </div>
-                <PersonnelActions id={item.id} name={`${item.firstName} ${item.lastName}`} />
+                <span className={`absolute bottom-0.5 end-0 size-3 rounded-full ring-2 ring-background ${item.status === 'ACTIVE' ? 'bg-success' : 'bg-muted-foreground'}`} />
               </div>
-              <div>
-                <Link href={`/dashboard/personnel/${item.id}`} className="font-semibold text-sm hover:text-primary leading-tight block">
+              <div className="text-center">
+                <Link href={`/dashboard/personnel/${item.id}`} className="text-sm font-semibold text-mono hover:text-primary leading-tight block">
                   {item.firstName} {item.lastName}
                 </Link>
-                <p className="text-xs text-muted-foreground mt-0.5">کد پرسنلی: {item.personnelCode}</p>
+                <span className="text-xs text-muted-foreground mt-0.5 block">کد: {item.personnelCode}</span>
               </div>
-              <div className="flex flex-col gap-1.5 text-xs text-muted-foreground">
-                {item.mobile && (
-                  <div className="flex items-center gap-1.5">
-                    <Phone className="size-3 shrink-0" />
-                    <span className="font-mono">{item.mobile}</span>
+              <div className="w-full grid grid-cols-1 gap-2 mt-1">
+                <div className="border border-dashed border-input rounded-lg px-3 py-2 grid grid-cols-1 gap-1.5">
+                  {item.mobile && (
+                    <div className="flex items-center gap-2 text-xs text-secondary-foreground">
+                      <Phone className="size-3 shrink-0 text-muted-foreground" />
+                      <span className="font-mono">{item.mobile}</span>
+                    </div>
+                  )}
+                  {item.department && (
+                    <div className="flex items-center gap-2 text-xs text-secondary-foreground">
+                      <Building2 className="size-3 shrink-0 text-muted-foreground" />
+                      <span>{item.department}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2 text-xs text-secondary-foreground">
+                    <Briefcase className="size-3 shrink-0 text-muted-foreground" />
+                    <span>{employmentTypeLabels[item.employmentType] ?? item.employmentType}</span>
                   </div>
-                )}
-                {item.department && (
-                  <div className="flex items-center gap-1.5">
-                    <Building2 className="size-3 shrink-0" />
-                    <span>{item.department}</span>
-                  </div>
-                )}
-                <div className="flex items-center gap-1.5">
-                  <Briefcase className="size-3 shrink-0" />
-                  <span>{employmentTypeLabels[item.employmentType] ?? item.employmentType}</span>
+                  {item.monthlyLimit && (
+                    <div className="flex items-center gap-2 text-xs text-secondary-foreground">
+                      <CreditCard className="size-3 shrink-0 text-muted-foreground" />
+                      <span className="font-mono">{Number(item.monthlyLimit).toLocaleString('fa-IR')} ﷼</span>
+                    </div>
+                  )}
                 </div>
               </div>
-              <div className="mt-auto pt-3 border-t border-border flex items-center justify-between">
-                <StatusBadge status={item.status} />
-                {item.maxCredit && (
-                  <span className="text-xs font-mono text-muted-foreground">{Number(item.maxCredit).toLocaleString('fa')} ﷼</span>
-                )}
-              </div>
             </CardContent>
+            <CardFooter className="justify-between px-5 py-3 border-t border-border gap-2">
+              <StatusBadge status={item.status} />
+              <PersonnelActions id={item.id} name={`${item.firstName} ${item.lastName}`} />
+            </CardFooter>
           </Card>
         ))}
       </div>
