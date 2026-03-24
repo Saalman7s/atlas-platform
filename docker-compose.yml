@@ -1,50 +1,72 @@
-version: '3.9'
-
 services:
   app:
     build:
       context: .
       dockerfile: docker/dev/Dockerfile
-    ports:
-      - '3000:3000'
-    volumes:
-      - .:/app
-      - /app/node_modules
-      - /app/.next
+    container_name: etebar-app-dev
+    restart: unless-stopped
+    env_file:
+      - .env.development
     environment:
-      - DATABASE_URL=postgresql://etebar:etebar@db:5432/etebar
-      - NEXTAUTH_SECRET=dev-secret-change-in-prod
-      - NEXTAUTH_URL=http://localhost:3000
-      - REDIS_URL=redis://redis:6379
+      NODE_ENV: development
+      DATABASE_URL: "postgresql://etebar:etebar@db:5432/etebar"
+      NEXTAUTH_URL: "http://localhost:3000"
+      REDIS_URL: "redis://redis:6379"
+    volumes:
+      - .:/app:cached
+      - node_modules_dev:/app/node_modules
+      - dev_next_cache:/app/.next
+    ports:
+      - '3002:3000'
     depends_on:
       db:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
+    networks:
+      - etebar-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   db:
     image: postgres:18-alpine
-    ports:
-      - '5432:5432'
+    container_name: etebar-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: etebar
       POSTGRES_PASSWORD: etebar
       POSTGRES_DB: etebar
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_dev_data:/var/lib/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U etebar']
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - etebar-network
 
   redis:
     image: redis:7-alpine
-    ports:
-      - '6379:6379'
+    container_name: etebar-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru
     volumes:
-      - redis_data:/data
+      - redis_dev_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - etebar-network
 
 volumes:
-  postgres_data:
-  redis_data:
+  postgres_dev_data:
+  redis_dev_data:
+  node_modules_dev:
+  dev_next_cache:
+
+networks:
+  etebar-network:
+    driver: bridge
