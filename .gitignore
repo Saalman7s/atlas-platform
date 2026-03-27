@@ -1,43 +1,69 @@
-# dependencies
+# ===========================
+# Dependencies
+# ===========================
 node_modules/
 .pnpm-store/
+.pnpm-debug.log*
 
+# ===========================
 # Next.js
+# ===========================
 .next/
 out/
+.turbo/
 
-# env files
+# ===========================
+# Build outputs
+# ===========================
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# ===========================
+# Environment files
+# ===========================
 .env
 .env.local
 .env.*.local
-
-# build
-dist/
-build/
-
-# misc
-.DS_Store
-*.log
-.turbo/
-
-# prisma
-prisma/migrations/
-
-# editor
-.vscode/
-.idea/
 .env.development
 .env.production
 
-# Monorepo
-.turbo/
+# ===========================
+# Logs
+# ===========================
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 
-# Packages
-core/packages/*/dist
-core/packages/*/node_modules
+# ===========================
+# Editor / OS
+# ===========================
+.DS_Store
+.vscode/
+.idea/
+Thumbs.db
 
-# Apps
+# ===========================
+# Monorepo — apps
+# ===========================
 core/apps/*/node_modules
 core/apps/*/.next
 core/apps/*/dist
-core/apps/*/tsconfig.tsbuildinfo
+core/apps/*/*.tsbuildinfo
+core/apps/*/metronic/
+
+# ===========================
+# Monorepo — packages
+# ===========================
+core/packages/*/node_modules
+core/packages/*/dist
+core/packages/*/*.tsbuildinfo
+
+# ===========================
+# Prisma
+# ===========================
+# migrations را نگه می‌داریم — فقط generated رو ignore می‌کنیم
+prisma/generated/
+core/apps/*/prisma/generated/
