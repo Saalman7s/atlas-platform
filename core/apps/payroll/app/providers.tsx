@@ -1,20 +1,18 @@
 "use client"
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { useState } from "react"
-import { AuthSessionProvider } from "@/components/providers/session-provider"
-import { ThemeProvider } from "@/providers/theme-provider"
+import { ReactNode } from 'react'
+import { SessionProvider } from 'next-auth/react'
+import { SettingsProvider } from '@/providers/settings-provider'
+import { ThemeProvider } from '@/providers/theme-provider'
 
-export function Providers({ children }: { children: React.ReactNode }) {
-  const [queryClient] = useState(() => new QueryClient())
-
+export function Providers({ children }: { children: ReactNode }) {
   return (
-    <AuthSessionProvider>
-      <ThemeProvider>
-        <QueryClientProvider client={queryClient}>
+    <SessionProvider>
+      <ThemeProvider attribute="class" defaultTheme="light">
+        <SettingsProvider>
           {children}
-        </QueryClientProvider>
+        </SettingsProvider>
       </ThemeProvider>
-    </AuthSessionProvider>
+    </SessionProvider>
   )
 }

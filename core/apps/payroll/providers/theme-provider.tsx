@@ -1,19 +1,23 @@
-'use client'
+'use client';
+'use client';
 
-import * as React from 'react'
-import { ThemeProvider as NextThemesProvider } from 'next-themes'
+import * as React from 'react';
+import { ThemeProvider as NextThemesProvider } from 'next-themes';
+import { TooltipProvider } from '@/components/ui/tooltip';
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
+export function ThemeProvider({
+  children,
+}: React.ComponentProps<typeof NextThemesProvider>) {
   return (
     <NextThemesProvider
       attribute="class"
       defaultTheme="system"
-      storageKey="payroll-theme"
+      storageKey="nextjs-theme"
       enableSystem
       disableTransitionOnChange
       enableColorScheme
     >
-      {children}
+      <TooltipProvider delayDuration={0}>{children}</TooltipProvider>
     </NextThemesProvider>
-  )
+  );
 }
