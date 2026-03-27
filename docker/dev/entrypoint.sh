@@ -6,7 +6,7 @@ echo "🔧 App: $APP_NAME"
 # Migration و seed فقط توسط etebar اجرا می‌شود
 if [ "$APP_NAME" = "etebar" ]; then
   echo "⏳ Running migrations..."
-  node_modules/.bin/prisma migrate deploy --schema=./core/apps/etebar/prisma/schema.prisma
+  node_modules/.bin/prisma migrate deploy --schema=./core/packages/database/prisma/schema.prisma
 
   echo "🔍 Checking seed status..."
   USER_COUNT=$(node -e "
