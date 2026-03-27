@@ -4,11 +4,11 @@ import { db } from '@/lib/db'
 import { requireRole } from '@/lib/current-user'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
-import { Card } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { KeenIcon } from '@/components/ui/keenicons'
-import { formatCurrency } from '@/lib/utils'
+import { SupplierInfoCard } from './_components/supplier-info-card'
+import { SupplierContractsCard } from './_components/supplier-contracts-card'
+import { SupplierCreditsCard } from './_components/supplier-credits-card'
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -23,22 +23,23 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
 
   const supplier = await db.supplier.findUnique({
     where: { id },
-    include: { _count: { select: { creditRequests: true, contracts: true } } },
+    include: {
+      contracts: { orderBy: { createdAt: 'desc' }, take: 5 },
+      creditRequests: {
+        orderBy: { requestDate: 'desc' }, take: 5,
+        include: { personnel: { select: { firstName: true, lastName: true } } },
+      },
+      _count: { select: { creditRequests: true, contracts: true } },
+    },
   })
   if (!supplier) notFound()
 
-  const creditTotal = await db.creditRequest.aggregate({ _sum: { monthlyLimit: true }, where: { supplierId: id, status: 'APPROVED' } })
+  const creditAgg = await db.creditRequest.aggregate({
+    _sum: { monthlyLimit: true },
+    where: { supplierId: id, status: 'APPROVED' },
+  })
 
-  const info = [
-    { label: 'کد', value: supplier.code },
-    { label: 'نام مالک', value: supplier.ownerName || '-' },
-    { label: 'شماره تماس', value: supplier.phone || '-' },
-    { label: 'موبایل', value: supplier.mobile || '-' },
-    { label: 'شهر', value: supplier.city || '-' },
-    { label: 'استان', value: supplier.province || '-' },
-    { label: 'کمیسیون', value: `${supplier.commissionRate}٪` },
-    { label: 'شناسه ملی', value: supplier.nationalId || '-' },
-  ]
+  const initials = supplier.name.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase()
 
   return (
     <>
@@ -46,57 +47,56 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
         <Toolbar>
           <ToolbarHeading>
             <ToolbarTitle>{supplier.name}</ToolbarTitle>
-            <div className="flex items-center gap-2 mt-1">
-              <Badge variant={supplier.isActive ? 'primary' : 'destructive'}>{supplier.isActive ? 'فعال' : 'غیرفعال'}</Badge>
-              <span className="text-sm text-muted-foreground">{supplier.category}</span>
-            </div>
+            <p className="text-sm text-muted-foreground">{supplier.category} • کد: {supplier.code}</p>
           </ToolbarHeading>
           <ToolbarActions>
             <Link href={`/dashboard/suppliers/${id}/edit`}>
-              <Button variant="outline" size="sm"><KeenIcon icon="pencil" className="me-1.5" />ویرایش</Button>
+              <Button variant="outline" size="sm">
+                <KeenIcon icon="pencil" className="me-1.5" />ویرایش
+              </Button>
+            </Link>
+            <Link href="/dashboard/suppliers">
+              <Button variant="ghost" size="sm">
+                <KeenIcon icon="arrow-right" className="me-1.5" />بازگشت
+              </Button>
             </Link>
           </ToolbarActions>
         </Toolbar>
       </Container>
+
       <Container>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <div className="lg:col-span-2 space-y-5">
-            <Card className="p-5">
-              <h3 className="font-semibold mb-4 text-sm">اطلاعات فروشگاه</h3>
-              <div className="grid grid-cols-2 gap-4">
-                {info.map((item, i) => (
-                  <div key={i}>
-                    <div className="text-xs text-muted-foreground">{item.label}</div>
-                    <div className="text-sm font-medium mt-0.5">{item.value}</div>
-                  </div>
-                ))}
+        <div className="flex flex-col xl:flex-row gap-5 items-start">
+          {/* Sidebar avatar + quick info */}
+          <div className="xl:w-[240px] w-full shrink-0">
+            <div className="flex flex-col items-center gap-3 p-5 rounded-xl border border-border bg-card">
+              <div className="size-20 rounded-2xl bg-primary/10 flex items-center justify-center text-primary text-2xl font-bold select-none">
+                {initials}
               </div>
-              {supplier.address && (
-                <div className="mt-4 pt-4 border-t border-border">
-                  <div className="text-xs text-muted-foreground mb-1">آدرس</div>
-                  <div className="text-sm">{supplier.address}</div>
-                </div>
-              )}
-            </Card>
+              <div className="text-center">
+                <div className="font-semibold text-foreground">{supplier.name}</div>
+                {supplier.ownerName && (
+                  <div className="text-sm text-muted-foreground mt-0.5">{supplier.ownerName}</div>
+                )}
+              </div>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span>{supplier._count.contracts.toLocaleString('fa-IR')} قرارداد</span>
+                <span>•</span>
+                <span>{supplier._count.creditRequests.toLocaleString('fa-IR')} اعتبار</span>
+              </div>
+            </div>
           </div>
-          <div className="space-y-5">
-            <Card className="p-5">
-              <h3 className="font-semibold mb-4 text-sm">آمار</h3>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">اعتبارها</span>
-                  <span className="font-medium">{supplier._count.creditRequests.toLocaleString('fa-IR')}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">قراردادها</span>
-                  <span className="font-medium">{supplier._count.contracts.toLocaleString('fa-IR')}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">مجموع اعتبار تأییدشده</span>
-                  <span className="font-medium text-primary">{formatCurrency(Number(creditTotal._sum?.monthlyLimit ?? 0))}</span>
-                </div>
-              </div>
-            </Card>
+
+          {/* Main content */}
+          <div className="flex-1 min-w-0 grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="lg:col-span-2">
+              <SupplierInfoCard supplier={supplier} />
+            </div>
+            <SupplierContractsCard contracts={supplier.contracts} supplierId={id} />
+            <SupplierCreditsCard
+              totalApproved={Number(creditAgg._sum?.monthlyLimit ?? 0)}
+              creditCount={supplier._count.creditRequests}
+              recentCredits={supplier.creditRequests}
+            />
           </div>
         </div>
       </Container>

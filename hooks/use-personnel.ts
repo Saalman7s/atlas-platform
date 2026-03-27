@@ -83,3 +83,21 @@ export function useDeletePersonnel() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['personnel'] }),
   })
 }
+
+async function patchPersonnel(id: string, data: Record<string, unknown>) {
+  const res = await fetch(`/api/personnel/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.error ?? 'خطا در ویرایش پرسنل')
+  return json
+}
+
+export function usePatchPersonnel() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) => patchPersonnel(id, data),
+    onSuccess: (_r, { id }) => {
+      qc.invalidateQueries({ queryKey: ['personnel'] })
+      qc.invalidateQueries({ queryKey: ['personnel', id] })
+    },
+  })
+}

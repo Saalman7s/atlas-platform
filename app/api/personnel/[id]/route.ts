@@ -74,3 +74,34 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
   await db.personnel.update({ where: { id }, data: { deletedAt: new Date() } })
   return NextResponse.json({ success: true })
 }
+
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const organizationId = getOrgFilter(user)
+  const { id } = await params
+
+  const item = await db.personnel.findFirst({ where: { id, organizationId: organizationId ?? undefined, deletedAt: null } })
+  if (!item) return jsonError('پرسنل یافت نشد', 404)
+
+  const body = await req.json()
+  const allowed = ['firstName','lastName','fatherName','birthDate','gender','mobile','phone',
+    'email','department','position','employmentType','employmentDate','bankName','bankAccount',
+    'shebaNumber','address','postalCode','city','province','status','monthlyLimit','personnelCode']
+
+  const updateData: Record<string, unknown> = {}
+  for (const key of allowed) {
+    if (key in body) {
+      if ((key === 'birthDate' || key === 'employmentDate') && body[key]) {
+        updateData[key] = new Date(body[key])
+      } else if (key === 'monthlyLimit') {
+        updateData[key] = Number(body[key]) || 0
+      } else {
+        updateData[key] = body[key] === '' ? null : body[key]
+      }
+    }
+  }
+
+  const updated = await db.personnel.update({ where: { id }, data: updateData })
+  return NextResponse.json({ success: true, data: serialize(updated) })
+}
