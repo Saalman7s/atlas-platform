@@ -28,3 +28,16 @@ prisma/migrations/
 .idea/
 .env.development
 .env.production
+
+# Monorepo
+.turbo/
+
+# Packages
+core/packages/*/dist
+core/packages/*/node_modules
+
+# Apps
+core/apps/*/node_modules
+core/apps/*/.next
+core/apps/*/dist
+core/apps/*/tsconfig.tsbuildinfo
