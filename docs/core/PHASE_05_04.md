@@ -684,3 +684,117 @@ export default function MyPayslipsPage() {
 8. **SettingsProvider**: Demo1Layout به این provider وابسته است — در `app/providers.tsx` wrap کن
 9. **Upload dir**: متغیر `UPLOAD_DIR` در `.env` یا docker-compose تنظیم شود
 10. **OTP در production**: باید SMS provider واقعی جایگزین `console.log` شود
+
+---
+
+## ✅ وضعیت اجرا — آخرین چت (فاز 5 کامل)
+
+### ✅ تسک‌های انجام‌شده (commit شده)
+
+| تسک | کامیت |
+|-----|-------|
+| PHASE_05_01: مدل‌های Prisma (PayrollContract, PayrollPersonnel, Payslip, OTP) | `860cd65` |
+| PHASE_05_01: Types در @etebar/types | `2613af9` |
+| PHASE_05_02: API پیمان‌ها (CRUD) | `ff1f769` |
+| PHASE_05_02: API پرسنل (CRUD + search + pagination) | `3e9a680` |
+| PHASE_05_03: lib/upload.ts | `15ffa1f` |
+| PHASE_05_03: lib/auth-personnel.ts (JWT برای پرسنل) | `e76e8fe` |
+| PHASE_05_03: API آپلود تکی و دسته‌ای فیش | `d84b96a` |
+| PHASE_05_03: API OTP send + verify | `5117bbb` |
+| PHASE_05_03: API پرتال پرسنل (my-payslips, download) | `8c859e7` |
+| PHASE_05_04: کپی Demo1Layout + hooks + providers + config از metronic root | `df51357` |
+| PHASE_05_04: صفحه dashboard (با stats از DB) | `96c419e` |
+| PHASE_05_04: صفحه contracts list | `e06037c` |
+| PHASE_05_04: صفحه personnel list + search | `2d5a600` |
+| PHASE_05_04: صفحه slips list + bulk-upload | `023316d` |
+| PHASE_05_04: پرتال پرسنل (OTP login + payslips) | `b657523` |
+
+---
+
+## ❌ کارهای باقی‌مانده برای چت بعدی
+
+### مشکل اصلی: header.tsx به partials وابسته است که نیاز به fix دارند
+
+#### وضعیت stash
+فایل‌های کپی‌شده در stash هستند (`git stash pop` اول اجرا شود):
+```bash
+git stash pop
+```
+
+#### مشکلات به‌ترتیب اولویت:
+
+**1. `react-i18next` در `i18n-provider.tsx` — install نشده**
+
+`user-dropdown-menu.tsx` → `i18n-provider.tsx` → `react-i18next` (not found)
+
+راه‌حل: کپی کردن react-i18next و i18next از package‌های موجود etebar به root:
+```bash
+# بررسی اینکه آیا در etebar نصبه
+ls /home/saeed/projects/etebar/node_modules/react-i18next 2>/dev/null || echo "NOT FOUND"
+ls /home/saeed/projects/etebar/core/apps/etebar/node_modules/react-i18next 2>/dev/null || echo "NOT FOUND"
+```
+اگر نصب نیست → باید `pnpm add react-i18next i18next i18next-browser-languagedetector` در root اجرا شود.
+
+**2. `StoreClientTopbar` در `header.tsx` — وجود ندارد در payroll**
+
+در `core/apps/payroll/components/layouts/demo1/components/header.tsx` این import وجود دارد:
+```ts
+import { StoreClientTopbar } from '@/app/(protected)/store-client/components/common/topbar';
+```
+و این شرط در JSX:
+```tsx
+{pathname.startsWith('/store-client') ? (
+  <StoreClientTopbar />
+) : ( ... )}
+```
+
+راه‌حل: حذف این import و جایگزینی شرط با مستقیم render کردن topbar اصلی:
+```ts
+// حذف import StoreClientTopbar
+// در JSX تغییر:
+// از:
+{pathname.startsWith('/store-client') ? (<StoreClientTopbar />) : (<> ... </>)}
+// به:
+<> ... </>
+```
+
+**3. `@/components/ui/` در فایل‌های partials کپی‌شده — تبدیل به `@etebar/ui`**
+
+بعد از `git stash pop`، تمام فایل‌های در `core/apps/payroll/partials/` هنوز نیاز به تبدیل دارند:
+```bash
+find core/apps/payroll/partials -name "*.tsx" -o -name "*.ts" | \
+  xargs grep -l "from '@/components/ui/" | \
+  xargs sed -i "s|from '@/components/ui/[^']*'|from '@etebar/ui'|g"
+```
+⚠️ این دستور فقط برای named import های تک‌خطی کار می‌کند. Multi-line imports قبلاً fix شده‌اند.
+
+**4. سایر imports مشکل‌دار در partials**
+بعد از fix مرحله 3، باید لاگ container را مجدد چک کرد:
+```bash
+docker compose logs payroll-app --tail=30 | grep "Can't resolve"
+```
+
+**5. `@/app/components/partials/mega-menu/mega-menu-sub-apps`**
+این فایل در partials/mega-menu import می‌شود اما مسیر اشتباه است:
+```bash
+# پیدا کردن فایل در metronic
+find /home/saeed/projects/etebar/metronic -name "mega-menu-sub-apps*"
+# کپی به payroll
+cp [path] core/apps/payroll/partials/mega-menu/
+```
+
+**6. commit نهایی بعد از fix همه خطاها**
+```bash
+git add core/apps/payroll/
+git commit -m "feat(payroll): fix all layout imports and copy missing partials from metronic"
+```
+
+---
+
+## نکات مهم برای agent بعدی
+
+1. **اول `git stash pop` بزن** — فایل‌های کپی‌شده در stash هستند
+2. **منبع همیشه `/home/saeed/projects/etebar/metronic/`** — نه etebar app
+3. **`react-i18next` را install کن** اگر در node_modules root نیست
+4. **هدف نهایی**: `docker compose logs payroll-app` هیچ `Can't resolve` نداشته باشد
+5. **تست**: بعد از fix، آدرس `http://localhost:3003/dashboard` باید لود شود
