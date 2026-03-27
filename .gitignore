@@ -67,3 +67,19 @@ core/packages/*/*.tsbuildinfo
 # migrations را نگه می‌داریم — فقط generated رو ignore می‌کنیم
 prisma/generated/
 core/apps/*/prisma/generated/
+
+# ===========================
+# Root — auto-generated / lockfiles
+# ===========================
+package-lock.json
+prisma/migrations/
+
+# ===========================
+# Monorepo — app-level duplicates (managed at root)
+# ===========================
+core/apps/etebar/.gitignore
+core/apps/etebar/.npmrc
+core/apps/etebar/pnpm-lock.yaml
+core/apps/etebar/docker/
+core/apps/etebar/docker-compose.yml
+core/apps/etebar/docker-compose.prod.yml
