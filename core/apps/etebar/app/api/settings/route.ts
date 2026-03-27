@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { Role } from '@prisma/client'
+import { Role } from '@etebar/database'
 import { requireRole } from '@/lib/current-user'
 import { db } from '@/lib/db'
 import { bulkUpdateSettingsSchema } from '@/lib/validations/settings'

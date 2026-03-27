@@ -1,4 +1,4 @@
-import { Role } from '@prisma/client'
+import { Role } from '@etebar/database'
 import { redirect } from 'next/navigation'
 import { currentUser } from '@/lib/current-user'
 import { getSettingsByGroup } from '@/lib/settings/get-settings'

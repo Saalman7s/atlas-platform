@@ -1,4 +1,4 @@
-import { Role } from '@prisma/client'
+import { Role } from '@etebar/database'
 import { db } from '@/lib/db'
 import { generateNotifications } from '@/lib/notifications/generate'
 
