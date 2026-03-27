@@ -223,3 +223,94 @@ core/
 - Schema دیتابیس در هر سه حالت یکسان است (`packages/database`)
 - Migration strategy باید با توجه به on-premise طراحی شود
 - سیستم sync برای همگام‌سازی داده بین on-premise و cloud
+
+---
+
+## نکات مهم فنی — حاصل از تجربه فاز 1
+
+### ساختار node_modules (بسیار مهم)
+
+- **همه dependencies فقط در `package.json` روت تعریف می‌شوند**
+- `core/apps/*/package.json` فقط `name`، `scripts`، و config مخصوص app (مثل `prisma`) دارد — **هیچ dependency نباید اینجا اضافه شود**
+- `node_modules/` فقط در روت پروژه وجود دارد و توسط docker-compose به صورت read-only mount می‌شود
+- اگر app خاصی پکیج اضافه‌ای خواست، باز هم در `package.json` روت اضافه می‌شود
+
+**دستور نصب پکیج جدید:**
+```bash
+# از روت پروژه
+pnpm add <package-name>
+
+# اگر فقط devDependency است
+pnpm add -D <package-name>
+```
+
+### Docker — نکات حیاتی
+
+- **Dockerfile از image موجود (`etebar-app:latest`) build می‌کند** — به registry اینترنتی نیاز ندارد
+- هیچ‌گاه `npm install` یا `pnpm install` داخل Dockerfile اجرا نشود — node_modules از host mount می‌شود
+- اگر image پایه وجود نداشت، باید ابتدا یک image اولیه از روی یک base image موجود ساخته شود
+- **npm registry:** از `https://mirror-npm.runflare.com` استفاده شود (در `.npmrc` روت تنظیم شده)
+- **docker registry:** `mirror-docker.runflare.com` ممکن است در دسترس نباشد — `daemon.json` را بررسی کن
+
+**ساختار volume های docker:**
+```
+./core         → /app/core        (delegated — source code)
+./node_modules → /app/node_modules (read-only — از host)
+named volume   → /app/core/apps/<name>/.next  (cache جداگانه هر app)
+```
+
+**rebuild image (فقط وقتی entrypoint.sh تغییر کرد):**
+```bash
+DOCKER_BUILDKIT=1 docker build --pull=false -t etebar-app -f docker/dev/Dockerfile .
+docker compose up -d etebar-app
+```
+
+### Migration و Prisma
+
+- **Migration فقط توسط `etebar-app` اجرا می‌شود** (در entrypoint.sh)
+- اگر DB داده داشت ولی `_prisma_migrations` جدول نداشت، باید baseline زد:
+```bash
+docker compose run --rm --entrypoint sh etebar-app -c "
+  node_modules/.bin/prisma migrate resolve --applied <migration_name> \
+    --schema=./core/apps/etebar/prisma/schema.prisma
+"
+```
+- `prisma/migrations/` را همیشه track کن — فقط `prisma/generated/` باید ignore شود
+- schema اصلی در `core/apps/etebar/prisma/schema.prisma` است (تا فاز 2 که به `packages/database` منتقل می‌شود)
+
+### Git — قوانین
+
+- فایل‌های auto-generated هرگز commit نشوند: `*.tsbuildinfo`، `next-env.d.ts`، `pnpm-lock.yaml` داخل apps
+- `metronic/` داخل هر app نباید track شود (فقط reference template است)
+- فایل‌های docker، `.gitignore`، `.npmrc` فقط در روت پروژه نگهداری می‌شوند — داخل app کپی نشوند
+- هر app یک `.gitignore` مخصوص خودش نداشته باشد — `.gitignore` روت کافی است
+
+### راه‌اندازی در محیط جدید (onboarding)
+
+```bash
+# 1. clone
+git clone <repo>
+cd etebar
+
+# 2. نصب dependencies روی host
+pnpm install --registry https://mirror-npm.runflare.com
+
+# 3. env file
+cp .env.example .env.development
+# مقادیر لازم را پر کن
+
+# 4. بالا آوردن سرویس‌ها
+docker compose up -d
+
+# 5. در اولین اجرا روی DB جدید، migration خودکار اجرا می‌شود
+# اگر DB از قبل داده داشت، baseline بزن (دستور بالا)
+```
+
+### Payroll App
+
+- تا پایان فاز 3، `payroll-app` با `profiles: payroll` غیرفعال است
+- برای فعال کردن در فاز 4:
+```bash
+docker compose --profile payroll up -d payroll-app
+```
+- پورت: `3003`
