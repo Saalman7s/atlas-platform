@@ -1,11 +1,11 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@source "../etebar/metronic/components";
-@import "../etebar/metronic/css/config.reui.css";
-@import "../etebar/metronic/css/demos/demo1.css";
-@import "../etebar/metronic/components/keenicons/assets/styles.css";
-@import "../etebar/metronic/css/components/scrollable.css";
+@source "../../etebar/metronic/components";
+@import "../../etebar/metronic/css/config.reui.css";
+@import "../../etebar/metronic/css/demos/demo1.css";
+@import "../../etebar/metronic/components/keenicons/assets/styles.css";
+@import "../../etebar/metronic/css/components/scrollable.css";
 
 /* ── Vazirmatn Font ─────────────────────────────────────────── */
 @font-face {
