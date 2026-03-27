@@ -1,11 +1,6 @@
-FROM node:22-bookworm
+FROM etebar-app:latest
 
 WORKDIR /app
-
-COPY package.json pnpm-lock.yaml* ./
-COPY node_modules ./node_modules
-COPY prisma ./prisma/
-RUN npx prisma generate
 
 COPY docker/dev/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh

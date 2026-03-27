@@ -2,7 +2,7 @@
 set -e
 
 echo "⏳ Running migrations..."
-npx prisma migrate deploy
+node_modules/.bin/prisma migrate deploy
 
 echo "🔍 Checking seed status..."
 USER_COUNT=$(node -e "
