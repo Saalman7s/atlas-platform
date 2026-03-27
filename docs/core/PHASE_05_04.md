@@ -1,609 +1,443 @@
-حله! پس برای بخش 6 (فرانت‌اند) به جای نوشتن کد از صفر، از کامپوننت‌ها و صفحات موجود Metronic استفاده می‌کنیم.
+# فاز 5 — بخش 6: صفحات فرانت‌اند Payroll
 
-اول بذار فایل `metronic-tree.txt` رو بررسی کنم تا ببینم چه صفحات و کامپوننت‌هایی داریم که می‌تونیم استفاده کنیم:
-عالی! حالا بذار صفحات list/form و dashboard رو هم پیدا کنم:
-عالی! حالا با این اطلاعات کامل از Metronic، بخش 6 فاز 5 رو آماده می‌کنم که **به جای نوشتن کد از صفر، از کامپوننت‌ها و صفحات موجود Metronic استفاده کنه**:
+## پیش‌نیاز
+✅ فایل‌های PHASE_05_01 تا 03 کامل شده باشند
+
+## ⚠️ نکات حیاتی فرانت‌اند payroll
+
+### کامپوننت‌های UI — از etebar کپی کن، دست نزن
+payroll **نباید** کامپوننت‌های UI از صفر بنویسد. از etebar کپی کن:
+```bash
+cd core/apps/payroll
+
+# کپی کامپوننت‌های UI (button, card, input, table, dialog, badge, ...)
+cp -r ../etebar/components/ui components/ui
+
+# کپی DashboardLayout و sidebar/header/footer
+cp -r ../etebar/components/layouts components/layouts
+
+# کپی hooks مورد نیاز
+mkdir -p hooks
+cp ../etebar/hooks/use-mobile.tsx hooks/
+cp ../etebar/hooks/use-sidebar.ts hooks/
+cp ../etebar/hooks/use-current-user.ts hooks/
+
+# کپی lib/utils.ts
+cp ../etebar/lib/utils.ts lib/utils.ts
+
+# کپی config/menu.ts (بعد ویرایش می‌کنیم)
+mkdir -p config
+cp ../etebar/config/menu.ts config/menu.ts
+```
+
+### DashboardLayout — دقیقاً مثل etebar کار می‌کند
+```ts
+// app/dashboard/layout.tsx — جایگزین کن با نسخه واقعی
+import { DashboardLayout } from '@/components/layouts/dashboard-layout'
+```
+
+> ⚠️ DashboardLayout از `@/hooks/use-mobile` و `@/hooks/use-sidebar` استفاده می‌کند — باید کپی شده باشند.
 
 ---
 
-## بخش 6: صفحات فرانت‌اند با استفاده از Metronic Components
-
-> **رویکرد:** به جای نوشتن کد از صفر، کامپوننت‌ها و صفحات موجود Metronic را کپی و تطبیق می‌دهیم.
-
----
-
-### تسک 6.1: کپی Layout و ساختار پایه از Metronic
-
-**هدف:** استفاده از layout موجود Metronic برای داشبورد payroll
-
-**منبع Metronic:**
-- `app/components/layouts/demo1/` (برای مدیر مالی و ادمین)
-- `app/components/layouts/demo2/` (برای پرتال پرسنل)
-
-**دستورات اجرا:**
+## تسک 6.1: کپی Layout و utilities
 
 ```bash
 cd core/apps/payroll
 
-# کپی shared components از etebar (که قبلاً از metronic کپی شده)
-mkdir -p components/layouts
-cp -r ../etebar/components/layouts/demo1 components/layouts/
-cp -r ../etebar/components/layouts/demo2 components/layouts/
-
-# کپی کامپوننت‌های مشترک UI
-mkdir -p components/ui
-cp -r ../etebar/components/ui/* components/ui/ 2>/dev/null || true
+cp -r ../etebar/components/ui components/ui
+cp -r ../etebar/components/layouts components/layouts
+cp -r ../etebar/components/common components/common 2>/dev/null || true
+cp -r ../etebar/providers providers
+mkdir -p hooks
+cp ../etebar/hooks/use-mobile.tsx hooks/
+cp ../etebar/hooks/use-sidebar.ts hooks/
+cp ../etebar/hooks/use-current-user.ts hooks/
+cp ../etebar/lib/utils.ts lib/utils.ts
+mkdir -p config
 ```
 
-**چک‌لیست:**
-- [ ] Layout demo1 کپی شد (برای داشبورد مدیریتی)
-- [ ] Layout demo2 کپی شد (برای پرتال پرسنل)
-- [ ] کامپوننت‌های UI مشترک کپی شدند
+**ایجاد `config/menu.ts` مخصوص payroll:**
+```ts
+export interface MenuItem {
+  title?: string; path?: string; icon?: string
+  badge?: string; badgeVariant?: "primary" | "success" | "warning" | "danger"
+  children?: MenuItem[]; roles?: string[]
+  separator?: boolean; heading?: string
+}
+
+export const sidebarMenu: MenuItem[] = [
+  { heading: "داشبورد" },
+  { title: "خانه", path: "/dashboard", icon: "home-2" },
+  { heading: "مدیریت" },
+  { title: "پیمان‌ها", path: "/dashboard/contracts", icon: "document", roles: ["SUPER_ADMIN","ADMIN"] },
+  { title: "پرسنل", path: "/dashboard/personnel", icon: "people" },
+  { heading: "فیش حقوقی" },
+  { title: "آپلود تکی", path: "/dashboard/slips/upload", icon: "file-up" },
+  { title: "آپلود دسته‌ای", path: "/dashboard/slips/bulk-upload", icon: "files" },
+  { title: "لیست فیش‌ها", path: "/dashboard/slips", icon: "document" },
+]
+```
+
+**ویرایش `app/dashboard/layout.tsx` — جایگزین با:**
+```tsx
+import { ReactNode } from 'react'
+import { getServerSession } from 'next-auth'
+import { redirect } from 'next/navigation'
+import { authOptions } from '@/lib/auth'
+import { DashboardLayout } from '@/components/layouts/dashboard-layout'
+
+export default async function Layout({ children }: { children: ReactNode }) {
+  const session = await getServerSession(authOptions)
+  if (!session) redirect('/login')
+  return <DashboardLayout>{children}</DashboardLayout>
+}
+```
 
 **کامیت:**
 ```bash
-git add components/layouts components/ui
-git commit -m "feat(payroll): copy Metronic layouts and UI components"
+git add components/ hooks/ config/ lib/utils.ts app/dashboard/layout.tsx
+git commit -m "feat(payroll): copy UI components, hooks, layout from etebar"
 ```
-
-**گزارش:**
-✅ تسک 6.1: کپی Layout از Metronic
-💾 کامیت: feat(payroll): copy Metronic layouts and UI components
-⏭️ تسک بعدی: صفحه لیست پیمان‌ها
-
 
 ---
 
-### تسک 6.2: صفحه لیست پیمان‌ها (Contracts List)
+## تسک 6.2: صفحه Dashboard اصلی
 
-**هدف:** استفاده از الگوی `user-management/users` برای لیست پیمان‌ها
+**فایل:** `app/dashboard/page.tsx`
+```tsx
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
+import { prisma } from '@etebar/database'
 
-**منبع Metronic:**
-- `app/(dashboard)/user-management/users/components/user-list.tsx`
-- `app/(dashboard)/user-management/users/components/user-add-dialog.tsx`
-- `components/data-grid/data-grid-table.tsx`
+export const metadata = { title: 'داشبورد' }
 
-**دستورات اجرا:**
+export default async function DashboardPage() {
+  const session = await getServerSession(authOptions)
 
-```bash
-# کپی الگوی user-list به عنوان contract-list
-mkdir -p app/dashboard/contracts/components
+  const [contractCount, personnelCount, payslipCount] = await Promise.all([
+    prisma.payrollContract.count({ where: { isActive: true } }),
+    prisma.payrollPersonnel.count({ where: { isActive: true } }),
+    prisma.payslip.count(),
+  ])
 
-# فرض: فایل‌های metronic در ../../metronic یا در etebar موجود است
-# اگر در etebar نیست، از metronic اصلی کپی کن
-METRONIC_SRC="../etebar/app/dashboard/user-management"
-
-# اگر در etebar نیست، از metronic root
-if [ ! -d "$METRONIC_SRC" ]; thenMETRONIC_SRC="../../metronic/app/(dashboard)/user-management"
-fi
-
-# کپی user-list.tsx و تبدیل به contract-list.tsx
-cp $METRONIC_SRC/users/components/user-list.tsx app/dashboard/contracts/components/contract-list.tsx
-
-# کپی user-add-dialog.tsx و تبدیل به contract-add-dialog.tsx
-cp $METRONIC_SRC/users/components/user-add-dialog.tsx app/dashboard/contracts/components/contract-add-dialog.tsx
-
-# کپی data-grid components اگر نیست
-mkdir -p components/data-grid
-cp -r ../etebar/components/data-grid/* components/data-grid/ 2>/dev/null || true
+  return (
+    <div className="container-fluid py-5">
+      <h1 className="text-2xl font-bold mb-6">سامانه فیش حقوقی</h1>
+      <p className="text-muted-foreground mb-8">خوش آمدید، {session?.user?.name}</p>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="card p-5">
+          <div className="text-3xl font-bold text-primary">{contractCount}</div>
+          <div className="text-sm text-muted-foreground mt-1">پیمان فعال</div>
+        </div>
+        <div className="card p-5">
+          <div className="text-3xl font-bold text-primary">{personnelCount}</div>
+          <div className="text-sm text-muted-foreground mt-1">پرسنل فعال</div>
+        </div>
+        <div className="card p-5">
+          <div className="text-3xl font-bold text-primary">{payslipCount}</div>
+          <div className="text-sm text-muted-foreground mt-1">فیش ثبت شده</div>
+        </div>
+      </div>
+    </div>
+  )
+}
 ```
 
-**ویرایش فایل `app/dashboard/contracts/components/contract-list.tsx`:**
+**کامیت:** `feat(payroll): add dashboard stats page`
 
-```bash
-# جایگزینی نام‌ها
-sed -i '' 's/user/contract/g' app/dashboard/contracts/components/contract-list.tsx
-sed -i '' 's/User/Contract/g' app/dashboard/contracts/components/contract-list.tsx
-sed -i '' "s/'\/api\/users'/'\/api\/contracts'/g" app/dashboard/contracts/components/contract-list.tsx
-```
+---
 
-**ایجاد صفحه اصلی `app/dashboard/contracts/page.tsx`:**
+## تسک 6.3: صفحه لیست پیمان‌ها
 
-```typescript
-import { ContractList } from './components/contract-list'
+**فایل:** `app/dashboard/contracts/page.tsx`
+```tsx
+'use client'
+import { useEffect, useState } from 'react'
 
 export default function ContractsPage() {
-  return (
-    <div className="container-fluid">
-      <div className="d-flex flex-wrap flex-stack mb-6">
-        <h3 className="fw-bold my-2">مدیریت پیمان‌ها</h3></div>
-      <ContractList />
-    </div>
-  )
-}
-```
-
-**چک‌لیست:**
-- [ ] الگوی user-list کپی و به contract-list تبدیل شد
-- [ ] الگوی user-add-dialog کپی و به contract-add-dialog تبدیل شد
-- [ ] data-grid components کپی شدند
-- [ ] صفحه اصلی contracts ایجاد شد
-
-**کامیت:**
-```bash
-git add app/dashboard/contracts components/data-grid
-git commit -m "feat(payroll): add contracts list page using Metronic pattern"
-```
-
-**گزارش:**
-✅ تسک 6.2: صفحه لیست پیمان‌ها با الگوی Metronic
-💾 کامیت: feat(payroll): add contracts list page using Metronic pattern
-⏭️ تسک بعدی: صفحه لیست پرسنل
-
-
----
-
-### تسک 6.3: صفحه لیست پرسنل (Personnel List)
-
-**هدف:** استفاده مجدد از همان الگوی user-management برای پرسنل
-
-**دستورات اجرا:**
-
-```bash
-mkdir -p app/dashboard/personnel/components
-
-# کپی مستقیم از همان منبع
-cp $METRONIC_SRC/users/components/user-list.tsx app/dashboard/personnel/components/personnel-list.tsx
-cp $METRONIC_SRC/users/components/user-add-dialog.tsx app/dashboard/personnel/components/personnel-add-dialog.tsx
-
-# جایگزینی نام‌ها
-sed -i '' 's/user/personnel/g' app/dashboard/personnel/components/personnel-list.tsx
-sed -i '' 's/User/Personnel/g' app/dashboard/personnel/components/personnel-list.tsx
-sed -i '' "s/'\/api\/users'/'\/api\/personnel'/g" app/dashboard/personnel/components/personnel-list.tsx
-
-sed -i '' 's/user/personnel/g' app/dashboard/personnel/components/personnel-add-dialog.tsx
-sed -i '' 's/User/Personnel/g' app/dashboard/personnel/components/personnel-add-dialog.tsx
-```
-
-**ایجاد صفحه `app/dashboard/personnel/page.tsx`:**
-
-```typescript
-import { PersonnelList } from './components/personnel-list'
-
-export default function PersonnelPage() {
-  return (
-    <div className="container-fluid">
-      <div className="d-flex flex-wrap flex-stack mb-6">
-        <h3 className="fw-bold my-2">مدیریت پرسنل</h3>
-      </div>
-      <PersonnelList />
-    </div>
-  )
-}
-```
-
-**کامیت:**
-```bash
-git add app/dashboard/personnel
-git commit -m "feat(payroll): add personnel list page using Metronic pattern"
-```
-
-**گزارش:**
-✅ تسک 6.3: صفحه لیست پرسنل با الگوی Metronic
-💾 کامیت: feat(payroll): add personnel list page using Metronic pattern
-⏭️ تسک بعدی: صفحه آپلود فیش تکی
-
-
----
-
-### تسک 6.4: صفحه آپلود فیش تکی (Single Upload)
-
-**هدف:** استفاده از `file-upload.tsx` و `use-file-upload.ts` موجود در Metronic
-
-**منبع Metronic:**
-- `components/file-upload.tsx`
-- `hooks/use-file-upload.ts`
-- `app/(dashboard)/.../files-upload.tsx` (به عنوان الگوی صفحه)
-
-**دستورات اجرا:**
-
-```bash
-# کپی کامپوننت file-upload
-mkdir -p components/file-upload
-cp ../../metronic/components/file-upload.tsx components/file-upload/
-cp ../../metronic/hooks/use-file-upload.ts hooks/ 2>/dev/null || mkdir -p hooks && cp ../../metronic/hooks/use-file-upload.ts hooks/
-
-# ایجاد صفحه آپلود تکی
-mkdir -p app/dashboard/payslips/upload
-```
-
-**ایجاد `app/dashboard/payslips/upload/page.tsx`:**
-
-```typescript
-'use client'
-
-import { useState } from 'react'
-import { FileUpload } from '@/components/file-upload'
-import { useFileUpload } from '@/hooks/use-file-upload'
-
-export default function PayslipUploadPage() {
-  const [personnelId, setPersonnelId] = useState('')
-  const [month, setMonth] = useState('')
-  const [year, setYear] = useState('')
-  const { uploadFile, isUploading } = useFileUpload()
-
-  const handleUpload = async (file: File) => {
-    if (!personnelId || !month || !year) {
-      alert('لطفاً تمام فیلدها را پر کنید')
-      return
-    }
-
-    const formData = new FormData()
-    formData.append('file', file)
-    formData.append('personnelId', personnelId)
-    formData.append('month', month)
-    formData.append('year', year)
-
-    await uploadFile('/api/payslips/upload', formData)
-  }
-
-  return (
-    <div className="container-fluid">
-      <h3 className="fw-bold mb-6">آپلود فیش حقوقی تکی</h3>
-      
-      <div className="card">
-        <div className="card-body">
-          {/* فرم انتخاب پرسنل و ماه/سال */}
-          <div className="row mb-6">
-            <div className="col-md-4">
-              <label className="form-label">پرسنل</label>
-              <select 
-                className="form-select"
-                value={personnelId}
-                onChange={(e) => setPersonnelId(e.target.value)}
-              >
-                <option value="">انتخاب کنید</option>
-                {/* TODO: لیست پرسنل از API */}
-              </select>
-            </div>
-            <div className="col-md-4">
-              <label className="form-label">ماه</label>
-              <input 
-                type="number" 
-                className="form-control"
-                value={month}
-                onChange={(e) => setMonth(e.target.value)}
-                min="1" 
-                max="12"
-              />
-            </div>
-            <div className="col-md-4">
-              <label className="form-label">سال</label>
-              <input 
-                type="number" 
-                className="form-control"
-                value={year}
-                onChange={(e) => setYear(e.target.value)}/>
-            </div>
-          </div>
-
-          <FileUpload 
-            onUpload={handleUpload}
-            accept="image/*,application/pdf"
-            disabled={isUploading}
-          />
-        </div>
-      </div>
-    </div>
-  )
-}
-```
-
-**کامیت:**
-```bash
-git add app/dashboard/payslips/upload components/file-upload hooks/use-file-upload.ts
-git commit -m "feat(payroll): add single payslip upload page using Metronic file-upload"
-```
-
-**گزارش:**
-✅ تسک 6.4: صفحه آپلود فیش تکی با کامپوننت Metronic
-💾 کامیت: feat(payroll): add single payslip upload page using Metronic file-upload
-⏭️ تسک بعدی: صفحه آپلود دسته‌ای
-
-
----
-
-### تسک 6.5: صفحه آپلود دسته‌ای (Bulk Upload)
-
-**هدف:** استفاده از `media-uploads.tsx` و `recent-uploads.tsx` برای آپلود دسته‌ای
-
-**منبع Metronic:**
-- `components/media-uploads.tsx`
-- `components/recent-uploads.tsx`
-
-**دستورات اجرا:**
-
-```bash
-# کپی کامپوننت‌های مربوط به bulk upload
-cp ../../metronic/components/media-uploads.tsx components/
-cp ../../metronic/components/recent-uploads.tsx components/
-
-mkdir -p app/dashboard/payslips/bulk-upload
-```
-
-**ایجاد `app/dashboard/payslips/bulk-upload/page.tsx`:**
-
-```typescript
-'use client'
-
-import { useState } from 'react'
-import { MediaUploads } from '@/components/media-uploads'
-import { RecentUploads } from '@/components/recent-uploads'
-
-export default function BulkUploadPage() {
-  const [uploadResults, setUploadResults] = useState([])
-
-  const handleBulkUpload = async (files: File[]) => {
-    const formData = new FormData()
-    files.forEach(file => formData.append('files', file))
-
-    const res = await fetch('/api/payslips/bulk-upload', {
-      method: 'POST',
-      body: formData,
-    })
-
-    const data = await res.json()
-    setUploadResults(data.results)
-  }
-
-  return (
-    <div className="container-fluid">
-      <h3 className="fw-bold mb-6">آپلود دسته‌ای فیش حقوقی</h3>
-      
-      <div className="row">
-        <div className="col-lg-8">
-          <MediaUploads 
-            onUpload={handleBulkUpload}
-            accept="image/*,application/pdf"
-            multiple/>
-        </div>
-        
-        <div className="col-lg-4">
-          <RecentUploads results={uploadResults} />
-        </div>
-      </div>
-    </div>
-  )
-}
-```
-
-**کامیت:**
-```bash
-git add app/dashboard/payslips/bulk-upload components/media-uploads.tsx components/recent-uploads.tsx
-git commit -m "feat(payroll): add bulk payslip upload page using Metronic components"
-```
-
-**گزارش:**
-✅ تسک 6.5: صفحه آپلود دسته‌ای با کامپوننت‌های Metronic
-💾 کامیت: feat(payroll): add bulk payslip upload page using Metronic components
-⏭️ تسک بعدی: پرتال پرسنل
-
-
----
-
-### تسک 6.6: پرتال پرسنل (Personnel Portal)
-
-**هدف:** استفاده از layout ساده‌تر (demo2) برای پرتال پرسنل
-
-**دستورات اجرا:**
-
-```bash
-mkdir -p app/portal/layout.tsx
-mkdir -p app/portal/my-payslips
-```
-
-**ایجاد `app/portal/layout.tsx`:**
-
-```typescript
-import { Demo2Layout } from '@/components/layouts/demo2/layout'
-
-export default function PortalLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
-  return <Demo2Layout>{children}</Demo2Layout>
-}
-```
-
-**ایجاد `app/portal/my-payslips/page.tsx`:**
-
-```typescript
-'use client'
-
-import { useEffect, useState } from 'react'
-import { DataGridTable } from '@/components/data-grid/data-grid-table'
-
-export default function MyPayslipsPage() {
-  const [payslips, setPayslips] = useState([])
-  const [year, setYear] = useState(new Date().getFullYear())
+  const [contracts, setContracts] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetch(`/api/personnel/my-payslips?year=${year}`)
-      .then(res => res.json())
-      .then(data => setPayslips(data.payslips))
-  }, [year])
+    fetch('/api/payroll-contracts')
+      .then(r => r.json())
+      .then(d => { setContracts(d.data || []); setLoading(false) })
+  }, [])
 
-  const columns = [
-    { key: 'month', label: 'ماه' },
-    { key: 'year', label: 'سال' },
-    { key: 'fileType', label: 'نوع فایل' },
-    { 
-      key: 'actions', 
-      label: 'عملیات',
-      render: (row) => (
-        <a 
-          href={`/api/personnel/payslip/${row.id}/download`}
-          className="btn btn-sm btn-primary"
-        >
-          دانلود
-        </a>
-      )
-    },
-  ]
+  if (loading) return <div className="p-6">در حال بارگذاری...</div>
 
   return (
-    <div className="container-fluid">
-      <h3 className="fw-bold mb-6">فیش‌های حقوقی من</h3>
-      
+    <div className="container-fluid py-5">
+      <div className="flex justify-between items-center mb-6">
+        <h2 className="text-xl font-bold">پیمان‌ها</h2>
+        <a href="/dashboard/contracts/new" className="btn btn-primary btn-sm">+ پیمان جدید</a>
+      </div>
       <div className="card">
-        <div className="card-header">
-          <select 
-            className="form-select w-auto"
-            value={year}
-            onChange={(e) => setYear(Number(e.target.value))}
-          >
-            {[2024, 2025, 2026].map(y => (
-              <option key={y} value={y}>{y}</option>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>نام پیمان</th><th>شهر</th><th>تعداد پرسنل</th><th>وضعیت</th><th>عملیات</th>
+            </tr>
+          </thead>
+          <tbody>
+            {contracts.map(c => (
+              <tr key={c.id}>
+                <td>{c.name}</td>
+                <td>{c.city}</td>
+                <td>{c._count?.personnel ?? 0}</td>
+                <td><span className={`badge badge-${c.isActive ? 'success' : 'secondary'}`}>{c.isActive ? 'فعال' : 'غیرفعال'}</span></td>
+                <td><a href={`/dashboard/contracts/${c.id}`} className="btn btn-sm btn-light">جزئیات</a></td>
+              </tr>
             ))}
-          </select>
-        </div>
-        <div className="card-body">
-          <DataGridTable 
-            data={payslips}
-            columns={columns}
-          />
-        </div>
+          </tbody>
+        </table>
       </div>
     </div>
   )
 }
 ```
 
-**کامیت:**
-```bash
-git add app/portal
-git commit -m "feat(payroll): add personnel portal using Metronic demo2 layout"
-```
-
-**گزارش:**
-✅ تسک 6.6: پرتال پرسنل با layout ساده Metronic
-💾 کامیت: feat(payroll): add personnel portal using Metronic demo2 layout
-⏭️ تسک بعدی: صفحه login پرسنل
-
+**کامیت:** `feat(payroll): add contracts list page`
 
 ---
 
-### تسک 6.7: صفحه Login پرسنل با OTP
+## تسک 6.4: صفحه لیست پرسنل
 
-**هدف:** استفاده از الگوی `(auth)/signin` برای login با OTP
+**فایل:** `app/dashboard/personnel/page.tsx`
+```tsx
+'use client'
+import { useEffect, useState } from 'react'
+import { useSearchParams, useRouter } from 'next/navigation'
+import { Suspense } from 'react'
 
-**منبع Metronic:**
-- `app/(auth)/signin/page.tsx`
-- `app/(auth)/signin/components/signin-form.tsx`
+function PersonnelList() {
+  const [personnel, setPersonnel] = useState<any[]>([])
+  const [total, setTotal] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const searchParams = useSearchParams()
+  const router = useRouter()
+  const search = searchParams.get('search') || ''
 
-**دستورات اجرا:**
+  useEffect(() => {
+    const q = new URLSearchParams({ ...(search && { search }) }).toString()
+    fetch(`/api/payroll-personnel?${q}`)
+      .then(r => r.json())
+      .then(d => { setPersonnel(d.data || []); setTotal(d.pagination?.total || 0); setLoading(false) })
+  }, [search])
 
-```bash
-mkdir -p app/portal-login/components
+  return (
+    <div className="container-fluid py-5">
+      <div className="flex justify-between items-center mb-6">
+        <h2 className="text-xl font-bold">پرسنل ({total})</h2>
+        <a href="/dashboard/personnel/new" className="btn btn-primary btn-sm">+ پرسنل جدید</a>
+      </div>
+      <div className="card mb-4 p-4">
+        <input
+          className="input input-bordered w-full max-w-sm"
+          placeholder="جستجو (نام، کد ملی، کد پرسنلی)"
+          defaultValue={search}
+          onChange={e => {
+            const v = e.target.value
+            const p = new URLSearchParams(searchParams.toString())
+            if (v) p.set('search', v); else p.delete('search')
+            router.replace(`?${p}`)
+          }}
+        />
+      </div>
+      {loading ? <div>در حال بارگذاری...</div> : (
+        <div className="card">
+          <table className="table">
+            <thead>
+              <tr><th>نام</th><th>کد ملی</th><th>موبایل</th><th>پیمان</th><th>وضعیت</th><th>فیش‌ها</th></tr>
+            </thead>
+            <tbody>
+              {personnel.map(p => (
+                <tr key={p.id}>
+                  <td>{p.firstName} {p.lastName}</td>
+                  <td>{p.nationalCode}</td>
+                  <td>{p.mobile}</td>
+                  <td>{p.contract?.name}</td>
+                  <td><span className={`badge badge-${p.isActive ? 'success' : 'secondary'}`}>{p.isActive ? 'فعال' : 'غیرفعال'}</span></td>
+                  <td>{p._count?.payslips ?? 0}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
 
-# کپی الگوی signin
-cp ../../metronic/app/\(auth\)/signin/page.tsx app/portal-login/page.tsx
-cp ../../metronic/app/\(auth\)/signin/components/signin-form.tsx app/portal-login/components/otp-login-form.tsx
+export default function PersonnelPage() {
+  return <Suspense fallback={<div>loading...</div>}><PersonnelList /></Suspense>
+}
 ```
 
-**ویرایش `app/portal-login/components/otp-login-form.tsx`:**
+**کامیت:** `feat(payroll): add personnel list page`
 
-```typescript
+---
+
+## تسک 6.5: صفحه آپلود دسته‌ای
+
+**فایل:** `app/dashboard/slips/bulk-upload/page.tsx`
+```tsx
 'use client'
+import { useState, useEffect } from 'react'
 
+export default function BulkUploadPage() {
+  const [contracts, setContracts] = useState<any[]>([])
+  const [contractId, setContractId] = useState('')
+  const [month, setMonth] = useState('')
+  const [year, setYear] = useState(new Date().getFullYear().toString())
+  const [files, setFiles] = useState<FileList | null>(null)
+  const [result, setResult] = useState<any>(null)
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    fetch('/api/payroll-contracts').then(r => r.json()).then(d => setContracts(d.data || []))
+  }, [])
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!files || files.length === 0) return
+    setLoading(true)
+    const fd = new FormData()
+    fd.append('contractId', contractId)
+    fd.append('month', month)
+    fd.append('year', year)
+    Array.from(files).forEach(f => fd.append('files', f))
+    const res = await fetch('/api/payslips/bulk-upload', { method: 'POST', body: fd })
+    const data = await res.json()
+    setResult(data)
+    setLoading(false)
+  }
+
+  return (
+    <div className="container-fluid py-5 max-w-2xl">
+      <h2 className="text-xl font-bold mb-6">آپلود دسته‌ای فیش</h2>
+      <div className="card p-6">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div>
+            <label className="label">پیمان</label>
+            <select className="select select-bordered w-full" value={contractId} onChange={e => setContractId(e.target.value)} required>
+              <option value="">انتخاب پیمان</option>
+              {contracts.map(c => <option key={c.id} value={c.id}>{c.name} — {c.city}</option>)}
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="label">ماه (۱-۱۲)</label>
+              <input className="input input-bordered w-full" type="number" min={1} max={12} value={month} onChange={e => setMonth(e.target.value)} required />
+            </div>
+            <div>
+              <label className="label">سال</label>
+              <input className="input input-bordered w-full" type="number" value={year} onChange={e => setYear(e.target.value)} required />
+            </div>
+          </div>
+          <div>
+            <label className="label">فایل‌ها (PDF یا تصویر)</label>
+            <input type="file" multiple accept=".pdf,image/*" onChange={e => setFiles(e.target.files)} required className="file-input file-input-bordered w-full" />
+            <p className="text-xs text-muted-foreground mt-1">نام فایل: {'{کدملی}'}.pdf یا {'{کدپرسنلی}'}.pdf</p>
+          </div>
+          <button type="submit" disabled={loading} className="btn btn-primary">{loading ? 'در حال آپلود...' : 'آپلود'}</button>
+        </form>
+
+        {result && (
+          <div className="mt-6">
+            <h3 className="font-bold mb-3">نتیجه:</h3>
+            <div className="grid grid-cols-4 gap-2 mb-4 text-center">
+              <div className="bg-muted rounded p-3"><div className="text-2xl font-bold">{result.summary?.total}</div><div className="text-xs">کل</div></div>
+              <div className="bg-green-50 rounded p-3"><div className="text-2xl font-bold text-green-600">{result.summary?.success}</div><div className="text-xs">موفق</div></div>
+              <div className="bg-red-50 rounded p-3"><div className="text-2xl font-bold text-red-600">{result.summary?.failed}</div><div className="text-xs">ناموفق</div></div>
+              <div className="bg-yellow-50 rounded p-3"><div className="text-2xl font-bold text-yellow-600">{result.summary?.unassigned}</div><div className="text-xs">تخصیص‌نیافته</div></div>
+            </div>
+            <div className="divide-y text-sm">
+              {result.details?.map((d: any, i: number) => (
+                <div key={i} className={`py-2 flex justify-between ${d.status === 'success' ? 'text-green-700' : d.status === 'failed' ? 'text-red-700' : 'text-yellow-700'}`}>
+                  <span>{d.fileName}</span>
+                  <span>{d.personnelName || d.message || d.status}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+```
+
+**کامیت:** `feat(payroll): add bulk upload page with result display`
+
+---
+
+## تسک 6.6: پرتال پرسنل — Login با OTP
+
+**فایل:** `app/portal/login/page.tsx`
+```tsx
+'use client'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
-export function OTPLoginForm() {
+export default function PortalLoginPage() {
   const [step, setStep] = useState<'mobile' | 'otp'>('mobile')
   const [mobile, setMobile] = useState('')
-  const [otp, setOtp] = useState('')
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const router = useRouter()
 
-  const handleSendOTP = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setLoading(true)
-
+  async function sendOTP(e: React.FormEvent) {
+    e.preventDefault(); setError(''); setLoading(true)
     const res = await fetch('/api/auth/otp/send', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mobile }),
     })
-
-    if (res.ok) {
-      setStep('otp')
-    }
+    const data = await res.json()
     setLoading(false)
+    if (!res.ok) { setError(data.error); return }
+    setStep('otp')
   }
 
-  const handleVerifyOTP = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setLoading(true)
-
+  async function verifyOTP(e: React.FormEvent) {
+    e.preventDefault(); setError(''); setLoading(true)
     const res = await fetch('/api/auth/otp/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mobile, code: otp }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mobile, code }),
     })
-
-    if (res.ok) {
-      router.push('/portal/my-payslips')
-    }
+    const data = await res.json()
     setLoading(false)
+    if (!res.ok) { setError(data.error); return }
+    router.push('/portal/payslips')
   }
 
   return (
-    <div className="card">
-      <div className="card-body">
+    <div className="flex items-center justify-center min-h-screen bg-background">
+      <div className="card w-full max-w-sm p-8">
+        <div className="text-center mb-6">
+          <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center mx-auto mb-3">
+            <span className="text-primary-foreground font-bold text-xl">ف</span>
+          </div>
+          <h1 className="text-xl font-bold">پرتال پرسنل</h1>
+          <p className="text-sm text-muted-foreground">مشاهده فیش حقوقی</p>
+        </div>
+        {error && <div className="mb-4 p-3 rounded bg-destructive/10 text-destructive text-sm text-center">{error}</div>}
         {step === 'mobile' ? (
-          <form onSubmit={handleSendOTP}>
-            <h3 className="mb-6">ورود پرسنل</h3>
-            <div className="mb-4">
-              <label className="form-label">شماره موبایل</label>
-              <input
-                type="tel"
-                className="form-control"
-                value={mobile}
-                onChange={(e) => setMobile(e.target.value)}
-                placeholder="09xxxxxxxxx"
-                required
-              />
+          <form onSubmit={sendOTP} className="flex flex-col gap-4">
+            <div>
+              <label className="text-sm font-medium">شماره موبایل</label>
+              <input type="tel" className="input input-bordered w-full mt-1" placeholder="09xxxxxxxxx" value={mobile} onChange={e => setMobile(e.target.value)} required />
             </div>
-            <button 
-              type="submit" 
-              className="btn btn-primary w-100"
-              disabled={loading}
-            >
-              {loading ? 'در حال ارسال...' : 'ارسال کد تأیید'}
-            </button>
+            <button type="submit" disabled={loading} className="btn btn-primary w-full">{loading ? '...' : 'ارسال کد'}</button>
           </form>
         ) : (
-          <form onSubmit={handleVerifyOTP}>
-            <h3 className="mb-6">تأیید کد</h3>
-            <p className="text-muted mb-4">
-              کد ارسال شده به {mobile} را وارد کنید
-            </p>
-            <div className="mb-4">
-              <label className="form-label">کد تأیید</label>
-              <input
-                type="text"
-                className="form-control"
-                value={otp}
-                onChange={(e) => setOtp(e.target.value)}
-                maxLength={6}
-                required
-              />
-            </div>
-            <button 
-              type="submit" 
-              className="btn btn-primary w-100"
-              disabled={loading}
-            >
-              {loading ? 'در حال بررسی...' : 'ورود'}
-            </button><button
-              type="button"
-              className="btn btn-link w-100 mt-2"
-              onClick={() => setStep('mobile')}
-            >
-              تغییر شماره موبایل
-            </button>
+          <form onSubmit={verifyOTP} className="flex flex-col gap-4">
+            <p className="text-sm text-center text-muted-foreground">کد ارسال‌شده به {mobile} را وارد کنید</p>
+            <input type="text" className="input input-bordered w-full text-center text-2xl tracking-widest" maxLength={6} placeholder="------" value={code} onChange={e => setCode(e.target.value)} required />
+            <button type="submit" disabled={loading} className="btn btn-primary w-full">{loading ? '...' : 'ورود'}</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStep('mobile')}>تغییر شماره</button>
           </form>
         )}
       </div>
@@ -612,48 +446,92 @@ export function OTPLoginForm() {
 }
 ```
 
-**ویرایش `app/portal-login/page.tsx`:**
+**کامیت:** `feat(payroll): add personnel portal OTP login page`
 
-```typescript
-import { OTPLoginForm } from './components/otp-login-form'
+---
 
-export default function PortalLoginPage() {
-  return (
-    <div className="d-flex flex-column flex-root">
-      <div className="d-flex flex-column flex-center flex-column-fluid">
-        <div className="w-lg-500px p-10">
-          <OTPLoginForm />
+## تسک 6.7: پرتال پرسنل — لیست فیش‌ها
+
+**فایل:** `app/portal/payslips/page.tsx`
+```tsx
+'use client'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+
+const MONTHS = ['','فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند']
+
+export default function MyPayslipsPage() {
+  const [payslips, setPayslips] = useState<any[]>([])
+  const [year, setYear] = useState(new Date().getFullYear())
+  const [loading, setLoading] = useState(true)
+  const [notAuth, setNotAuth] = useState(false)
+  const router = useRouter()
+
+  useEffect(() => {
+    setLoading(true)
+    fetch(`/api/portal/my-payslips?year=${year}`)
+      .then(r => { if (r.status === 401) { setNotAuth(true); return null } return r.json() })
+      .then(d => { if (d) setPayslips(d.data || []); setLoading(false) })
+  }, [year])
+
+  if (notAuth) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <p className="mb-4">لطفاً ابتدا وارد شوید</p>
+          <a href="/portal/login" className="btn btn-primary">ورود</a>
         </div>
       </div>
+    )
+  }
+
+  return (
+    <div className="max-w-lg mx-auto py-8 px-4">
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-xl font-bold">فیش‌های حقوقی من</h1>
+        <select className="select select-bordered select-sm" value={year} onChange={e => setYear(Number(e.target.value))}>
+          {[2024,2025,2026].map(y => <option key={y} value={y}>{y}</option>)}
+        </select>
+      </div>
+      {loading ? <div className="text-center py-10">در حال بارگذاری...</div> : payslips.length === 0 ? (
+        <div className="text-center py-10 text-muted-foreground">فیشی برای این سال ثبت نشده است</div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {payslips.map(p => (
+            <div key={p.id} className="card p-4 flex justify-between items-center">
+              <div>
+                <div className="font-medium">{MONTHS[p.month]} {p.year}</div>
+                <div className="text-xs text-muted-foreground">{p.fileType.toUpperCase()}</div>
+              </div>
+              <a href={`/api/portal/payslip/${p.id}/download`} className="btn btn-sm btn-outline">دانلود</a>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
 ```
 
-**کامیت:**
-```bash
-git add app/portal-login
-git commit -m "feat(payroll): add personnel OTP login page using Metronic auth pattern"
-```
-
-**گزارش:**
-✅ تسک 6.7: صفحه login پرسنل با OTP (الگوی Metronic)
-💾 کامیت: feat(payroll): add personnel OTP login page using Metronic auth pattern
-✅ بخش 6 کامل شد
-
+**کامیت:** `feat(payroll): add personnel portal payslips page`
 
 ---
 
-## خلاصه بخش 6
+## خلاصه کل فاز 5
 
-تمام صفحات فرانت‌اند با استفاده از کامپوننت‌ها و الگوهای موجود Metronic پیاده‌سازی شدند:
+| فایل | تسک |
+|------|-----|
+| PHASE_05_01 | Schema (PayrollContract, PayrollPersonnel, Payslip, OTP) + Types |
+| PHASE_05_02 | API پیمان‌ها (`/api/payroll-contracts`) + API پرسنل (`/api/payroll-personnel`) |
+| PHASE_05_03 | آپلود فیش (`/api/payslips`) + OTP (`/api/auth/otp`) + پرتال API |
+| PHASE_05_04 | صفحات فرانت‌اند (dashboard، contracts، personnel، bulk-upload، portal) |
 
-✅ Layout (demo1 برای مدیریت، demo2 برای پرتال)  
-✅ لیست پیمان‌ها (الگوی user-list)  
-✅ لیست پرسنل (الگوی user-list)  
-✅ آپلود تکی (file-upload component)  
-✅ آپلود دسته‌ای (media-uploads + recent-uploads)  
-✅ پرتال پرسنل (demo2 layout + data-grid)  
-✅ Login پرسنل با OTP (الگوی signin)
+## نکات نهایی برای agent بعدی
 
-آیا ادامه بدهم با بخش 7 (تست و مستندسازی نهایی)؟
+1. **مدل‌ها**: `PayrollContract` و `PayrollPersonnel` (پیشوند Payroll) — نه `Contract`/`Personnel`
+2. **Role**: `FINANCIAL_MANAGER` وجود ندارد — از `ORGANIZATION_ADMIN` استفاده کن
+3. **params در route handler**: باید `await params` شود (Next.js 15+)
+4. **getServerSession**: همیشه با `authOptions` صدا بزن
+5. **UI components**: از etebar کپی کن — بازنویسی نکن
+6. **Upload dir**: متغیر `UPLOAD_DIR` در `.env` یا docker-compose تنظیم شود
+7. **OTP در production**: باید SMS provider واقعی جایگزین `console.log` شود
