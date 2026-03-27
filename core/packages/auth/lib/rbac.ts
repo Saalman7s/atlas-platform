@@ -1,4 +1,4 @@
-import { Role } from "@prisma/client"
+import { Role } from "@etebar/database"
 
 export type Permission =
   | "dashboard:view"

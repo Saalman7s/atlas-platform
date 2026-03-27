@@ -1,7 +1,6 @@
 import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/lib/auth"
-import { db } from "@/lib/db"
-import { Role } from "@prisma/client"
+import { authOptions } from "./auth"
+import { prisma as db, Role } from "@etebar/database"
 
 export async function currentUser() {
   const session = await getServerSession(authOptions)
