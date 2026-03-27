@@ -1,5 +1,42 @@
 # فاز 2: استخراج Shared Packages
 
+## ⚠️ نکات مهم قبل از شروع (حاصل از فاز 1)
+
+### وضعیت واقعی پروژه پس از فاز 1:
+- **همه dependencies در `package.json` روت هستند** — نه در `core/apps/etebar/package.json`
+- **`node_modules` فقط در روت** — mount می‌شود به container به صورت read-only
+- **prisma نسخه `6.10.1`** (نه `^5.0.0` که در مستندات قدیمی بود)
+- **react نسخه `19.x`** (نه `^18.2.0`)
+- **`pnpm install` روی host** با registry: `https://mirror-npm.runflare.com`
+
+### قانون طلایی dependencies در packages:
+- **dependency جدید را فقط به `package.json` روت اضافه کن**
+- `package.json` هر package در `core/packages/` فقط `name`، `version`، `scripts` داشته باشد — بدون `dependencies`
+- از `workspace:*` برای ارجاع داخلی استفاده نکن — همه از `node_modules` روت می‌خونند
+
+### مسیرهای واقعی فایل‌ها در etebar:
+- schema: `core/apps/etebar/prisma/schema.prisma`
+- migrations: `core/apps/etebar/prisma/migrations/`
+- auth logic: `core/apps/etebar/lib/auth.ts`
+- rbac: `core/apps/etebar/lib/rbac.ts`
+- db client: `core/apps/etebar/lib/db.ts`
+- current user: `core/apps/etebar/lib/current-user.ts`
+- constants: `core/apps/etebar/lib/constants/`
+- types: `core/apps/etebar/types/next-auth.d.ts`
+- UI components: `core/apps/etebar/components/ui/`
+- common components: `core/apps/etebar/components/common/`
+- shared components: `core/apps/etebar/components/shared/`
+
+### مهم — prisma در packages/database:
+- `output` در generator نباید تغییر کند — prisma client باید به `node_modules/@prisma/client` در روت برود
+- migration همچنان از طریق `etebar-app` container اجرا می‌شود (`docker/dev/entrypoint.sh`)
+- بعد از انتقال schema، مسیر در entrypoint.sh باید آپدیت شود:
+  ```
+  --schema=./core/packages/database/prisma/schema.prisma
+  ```
+
+---
+
 ## هدف فاز
 استخراج کدهای مشترک از etebar و ایجاد packages قابل استفاده مجدد برای هر دو app
 
@@ -16,20 +53,16 @@
 
 ### تسک 1.1: ایجاد ساختار packages/database
 
-#### دستورات:
 ```bash
 cd core/packages/database
+mkdir -p prisma/migrations src
+```
 
-# ایجاد ساختار
-mkdir -p prisma/schema
-mkdir -p src
-
-# ایجاد package.json
-cat > package.json << 'EOF'
+#### package.json:
+```json
 {
   "name": "@etebar/database",
   "version": "1.0.0",
-  "private": true,
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "scripts": {
@@ -37,73 +70,42 @@ cat > package.json << 'EOF'
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio"
-  },
-  "dependencies": {
-    "@prisma/client": "^5.0.0"
-  },
-  "devDependencies": {
-    "prisma": "^5.0.0"
   }
 }
-EOF
+```
 
 #### کامیت:
-bash
-git add .
+```bash
 git commit -m "feat(database): create database package structure"
-
-#### گزارش:
-
-✅ تسک انجام شد: ایجاد ساختار database package
-📝 تغییرات: package.json و پوشه‌های اولیه
-💾 کامیت: feat(database): create database package structure
-⏭️ تسک بعدی: جداسازی Prisma schema
+```
 
 ---
 
 ### تسک 1.2: کپی و جداسازی Prisma schema
 
-#### دستورات:
-bash
-# کپی schema فعلی از etebar
+```bash
 cp ../../apps/etebar/prisma/schema.prisma ./prisma/schema.prisma
+cp -r ../../apps/etebar/prisma/migrations ./prisma/
+```
 
-# کپی migrations (اگر وجود دارد)
-cp -r ../../apps/etebar/prisma/migrations ./prisma/ 2>/dev/null || true
-
-#### تغییرات در schema.prisma:
-prisma
-// prisma/schema.prisma
+#### نکته مهم در schema.prisma:
+```prisma
 generator client {
   provider = "prisma-client-js"
-  output   = "../node_modules/.prisma/client"
+  // output را اضافه نکن — به node_modules/@prisma/client روت می‌رود
 }
-
-datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
-}
-
-// باقی models بدون تغییر
+```
 
 #### کامیت:
-bash
-git add .
-git commit -m "feat(database): add prisma schema from etebar"
-
-#### گزارش:
-
-✅ تسک انجام شد: کپی Prisma schema
-📝 تغییرات: schema.prisma و migrations منتقل شد
-💾 کامیت: feat(database): add prisma schema from etebar
-⏭️ تسک بعدی: ایجاد index.ts
+```bash
+git commit -m "feat(database): add prisma schema and migrations"
+```
 
 ---
 
-### تسک 1.3: ایجاد src/index.ts برای database
+### تسک 1.3: ایجاد src/index.ts
 
-#### محتوای فایل:
-typescript
+```typescript
 // src/index.ts
 import { PrismaClient } from '@prisma/client'
 
@@ -120,24 +122,18 @@ export const prisma =
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma
 
 export * from '@prisma/client'
-
-#### دستورات:
-bash
-cat > src/index.ts << 'EOF'
-[محتوای بالا]
-EOF
+```
 
 #### کامیت:
-bash
-git add src/index.ts
-git commit -m "feat(database): add prisma client export"
+```bash
+git commit -m "feat(database): add prisma client singleton export"
+```
 
-#### گزارش:
-
-✅ تسک انجام شد: ایجاد index.ts
-📝 تغییرات: export prisma client با singleton pattern
-💾 کامیت: feat(database): add prisma client export
-⏭️ Package بعدی: types
+#### بعد از این تسک — آپدیت entrypoint.sh:
+```bash
+# در docker/dev/entrypoint.sh مسیر schema را تغییر بده:
+node_modules/.bin/prisma migrate deploy --schema=./core/packages/database/prisma/schema.prisma
+```
 
 ---
 
@@ -145,78 +141,41 @@ git commit -m "feat(database): add prisma client export"
 
 ### تسک 2.1: ایجاد ساختار packages/types
 
-#### دستورات:
-bash
-cd ../types
-
-# ایجاد package.json
-cat > package.json << 'EOF'
+#### package.json:
+```json
 {
   "name": "@etebar/types",
   "version": "1.0.0",
-  "private": true,
   "main": "./index.ts",
-  "types": "./index.ts",
-  "dependencies": {
-    "@etebar/database": "workspace:*"
-  }
+  "types": "./index.ts"
 }
-EOF
+```
 
 #### کامیت:
-bash
-git add package.json
+```bash
 git commit -m "feat(types): create types package"
-
-#### گزارش:
-
-✅ تسک انجام شد: ایجاد types package
-📝 تغییرات: package.json با dependency به database
-💾 کامیت: feat(types): create types package
-⏭️ تسک بعدی: استخراج type definitions
+```
 
 ---
 
-### تسک 2.2: استخراج type definitions از etebar
+### تسک 2.2: استخراج type definitions
 
-#### فایل‌های مورد نیاز:
-bash
+```bash
 # کپی types موجود از etebar
-cp ../../apps/etebar/types/index.ts ./index.ts 2>/dev/null || touch index.ts
+cp ../../apps/etebar/types/next-auth.d.ts ./next-auth.d.ts
+```
 
-#### محتوای index.ts (حداقلی):
-typescript
-// index.ts
-import { User, Organization, Role, Permission } from '@etebar/database'
-
-export type UserWithRoles = User & {
-  roles: (Role & {
-    permissions: Permission[]
-  })[]
-}
-
-export type SessionUser = {
-  id: string
-  name: string | null
-  email: string | null
-  organizationId: string
-  roles: string[]
-  permissions: string[]
-}
-
-export * from '@etebar/database'
+#### محتوای index.ts:
+```typescript
+// index.ts — type های مشترک بین etebar و payroll
+export type { SessionUser } from './session'
+export * from './next-auth'
+```
 
 #### کامیت:
-bash
-git add index.ts
+```bash
 git commit -m "feat(types): add shared type definitions"
-
-#### گزارش:
-
-✅ تسک انجام شد: استخراج types
-📝 تغییرات: type definitions مشترک
-💾 کامیت: feat(types): add shared type definitions
-⏭️ Package بعدی: config
+```
 
 ---
 
@@ -224,40 +183,28 @@ git commit -m "feat(types): add shared type definitions"
 
 ### تسک 3.1: ایجاد packages/config
 
-#### دستورات:
-bash
-cd ../config
-
-cat > package.json << 'EOF'
+#### package.json:
+```json
 {
   "name": "@etebar/config",
   "version": "1.0.0",
-  "private": true,
   "main": "./index.ts",
   "types": "./index.ts"
 }
-EOF
-
-#### کامیت:
-bash
-git add package.json
-git commit -m "feat(config): create config package"
+```
 
 ---
 
-### تسک 3.2: استخراج constants و configs
+### تسک 3.2: استخراج constants
 
-#### محتوای index.ts:
-typescript
+**ابتدا محتوای `core/apps/etebar/lib/constants/` را بررسی کن** و مقادیر واقعی را کپی کن.
+
+#### ساختار پایه index.ts:
+```typescript
 // index.ts
-export const APP_NAME = 'Etebar Platform'
-export const APP_VERSION = '1.0.0'
-
 export const ITEMS_PER_PAGE = 10
 export const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5MB
-
 export const DATE_FORMAT = 'YYYY/MM/DD'
-export const DATETIME_FORMAT = 'YYYY/MM/DD HH:mm'
 
 export const ROLES = {
   SUPER_ADMIN: 'SUPER_ADMIN',
@@ -265,31 +212,12 @@ export const ROLES = {
   MANAGER: 'MANAGER',
   USER: 'USER',
 } as const
-
-export const PERMISSIONS = {
-  // User Management
-  USER_VIEW: 'user:view',
-  USER_CREATE: 'user:create',
-  USER_UPDATE: 'user:update',
-  USER_DELETE: 'user:delete',
-  // Credit Management
-  CREDIT_VIEW: 'credit:view',
-  CREDIT_CREATE: 'credit:create',
-  CREDIT_UPDATE: 'credit:update',
-  CREDIT_DELETE: 'credit:delete',
-} as const
+```
 
 #### کامیت:
-bash
-git add index.ts
+```bash
 git commit -m "feat(config): add shared constants and configs"
-
-#### گزارش:
-
-✅ تسک انجام شد: استخراج configs
-📝 تغییرات: constants و configs مشترک
-💾 کامیت: feat(config): add shared constants and configs
-⏭️ Package بعدی: auth
+```
 
 ---
 
@@ -297,63 +225,38 @@ git commit -m "feat(config): add shared constants and configs"
 
 ### تسک 4.1: ایجاد packages/auth
 
-#### دستورات:
-bash
-cd ../auth
-
-cat > package.json << 'EOF'
+#### package.json:
+```json
 {
   "name": "@etebar/auth",
   "version": "1.0.0",
-  "private": true,
   "main": "./index.ts",
-  "types": "./index.ts",
-  "dependencies": {
-    "@etebar/database": "workspace:*",
-    "@etebar/types": "workspace:*",
-    "@etebar/config": "workspace:*",
-    "next-auth": "^4.24.0",
-    "bcryptjs": "^2.4.3"
-  },
-  "devDependencies": {
-    "@types/bcryptjs": "^2.4.6"
-  }
+  "types": "./index.ts"
 }
-EOF
-
-#### کامیت:
-bash
-git add package.json
-git commit -m "feat(auth): create auth package"
+```
 
 ---
 
-### تسک 4.2: کپی auth logic از etebar
+### تسک 4.2: کپی auth logic
 
-#### دستورات:
-bash
-# کپی فایل‌های auth
+```bash
 mkdir -p lib
-cp ../../apps/etebar/lib/auth.ts ./lib/ 2>/dev/null || true
-cp ../../apps/etebar/lib/rbac.ts ./lib/ 2>/dev/null || true
+cp ../../apps/etebar/lib/auth.ts ./lib/auth.ts
+cp ../../apps/etebar/lib/rbac.ts ./lib/rbac.ts
+cp ../../apps/etebar/lib/current-user.ts ./lib/current-user.ts
+```
 
-#### محتوای index.ts:
-typescript
-// index.ts
+#### index.ts:
+```typescript
 export * from './lib/auth'
 export * from './lib/rbac'
+export * from './lib/current-user'
+```
 
 #### کامیت:
-bash
-git add .
+```bash
 git commit -m "feat(auth): add auth and rbac logic"
-
-#### گزارش:
-
-✅ تسک انجام شد: استخراج auth logic
-📝 تغییرات: auth و RBAC به package منتقل شد
-💾 کامیت: feat(auth): add auth and rbac logic
-⏭️ Package بعدی: ui
+```
 
 ---
 
@@ -361,110 +264,87 @@ git commit -m "feat(auth): add auth and rbac logic"
 
 ### تسک 5.1: ایجاد packages/ui
 
-#### دستورات:
-bash
-cd ../ui
-
-cat > package.json << 'EOF'
+#### package.json:
+```json
 {
   "name": "@etebar/ui",
   "version": "1.0.0",
-  "private": true,
   "main": "./index.ts",
-  "types": "./index.ts",
-  "dependencies": {
-    "@etebar/types": "workspace:*",
-    "@etebar/config": "workspace:*",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0"
-  },
-  "peerDependencies": {
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0"
-  }
+  "types": "./index.ts"
 }
-EOF
-
-#### کامیت:
-bash
-git add package.json
-git commit -m "feat(ui): create ui package"
+```
 
 ---
 
-### تسک 5.2: کپی UI components از etebar
+### تسک 5.2: کپی UI components مشترک
 
-#### دستورات:
-bash
-# کپی کامپوننت‌های مشترک
+**فقط کامپوننت‌هایی که بین etebar و payroll مشترک هستند کپی شوند:**
+
+```bash
 mkdir -p components
-cp -r ../../apps/etebar/components/ui ./components/ 2>/dev/null || mkdir -p components/ui
-cp -r ../../apps/etebar/components/common ./components/ 2>/dev/null || mkdir -p components/common
-cp ../../apps/etebar/components/auth/permission-gate.tsx ./components/ 2>/dev/null || true
+cp -r ../../apps/etebar/components/ui ./components/ui
+cp -r ../../apps/etebar/components/common ./components/common
+cp -r ../../apps/etebar/components/shared ./components/shared 2>/dev/null || true
+```
 
-#### محتوای index.ts:
-typescript
-// index.ts
+**کامپوننت‌های dashboard-specific را کپی نکن** — آن‌ها داخل `core/apps/etebar` می‌مانند.
+
+#### index.ts:
+```typescript
 export * from './components/ui'
 export * from './components/common'
-export { default as PermissionGate } from './components/permission-gate'
+```
 
 #### کامیت:
-bash
-git add .
+```bash
 git commit -m "feat(ui): add shared UI components"
-
-#### گزارش:
-
-✅ تسک انجام شد: استخراج UI components
-📝 تغییرات: کامپوننت‌های مشترک به package منتقل شد
-💾 کامیت: feat(ui): add shared UI components
-⏭️ تسک بعدی: نصب dependencies
+```
 
 ---
 
-## تسک نهایی: نصب dependencies و تست
+## تسک نهایی: تست و verify
 
-### دستورات:
-bash
-# بازگشت به root
-cd ../../..
+```bash
+# از روت پروژه
+cd /path/to/etebar
 
-# نصب dependencies
-pnpm install
+# generate prisma client (اگر schema جابجا شد)
+node_modules/.bin/prisma generate --schema=core/packages/database/prisma/schema.prisma
 
-# generate prisma client
-cd core/packages/database
-pnpm db:generate
+# restart container
+docker compose restart etebar-app
 
-### کامیت:
-bash
-cd ../../..
-git add pnpm-lock.yaml
-git commit -m "chore: install dependencies for shared packages"
+# بررسی لاگ
+docker compose logs etebar-app --tail=20
+```
 
-### گزارش:
-
-✅ تسک انجام شد: نصب dependencies
-📝 تغییرات: تمام packages نصب و آماده استفاده
-💾 کامیت: chore: install dependencies for shared packages
-✨ فاز 2 تکمیل شد!
+#### کامیت:
+```bash
+git commit -m "chore(monorepo): verify shared packages setup"
+```
 
 ---
 
-## خلاصه فاز 2
+## چک‌لیست فاز 2
 
-### Packages ایجاد شده:
-1. ✅ @etebar/database - Prisma client و schema
-2. ✅ @etebar/types - Type definitions
-3. ✅ @etebar/config - Constants و configs
-4. ✅ @etebar/auth - احراز هویت و RBAC
-5. ✅ @etebar/ui - کامپوننت‌های مشترک
+- [ ] packages/database ایجاد شد
+- [ ] schema به packages/database منتقل شد
+- [ ] migrations به packages/database منتقل شد
+- [ ] src/index.ts با prisma singleton ایجاد شد
+- [ ] entrypoint.sh با schema path جدید آپدیت شد
+- [ ] packages/types ایجاد شد
+- [ ] packages/config ایجاد شد
+- [ ] packages/auth ایجاد شد
+- [ ] packages/ui ایجاد شد
+- [ ] container بعد از تغییرات بالا آمد و migration اجرا شد
 
-### کامیت‌های انجام شده:
+---
+
+## خلاصه کامیت‌های فاز 2
+
 - `feat(database): create database package structure`
-- `feat(database): add prisma schema from etebar`
-- `feat(database): add prisma client export`
+- `feat(database): add prisma schema and migrations`
+- `feat(database): add prisma client singleton export`
 - `feat(types): create types package`
 - `feat(types): add shared type definitions`
 - `feat(config): create config package`
@@ -473,4 +353,4 @@ git commit -m "chore: install dependencies for shared packages"
 - `feat(auth): add auth and rbac logic`
 - `feat(ui): create ui package`
 - `feat(ui): add shared UI components`
-- `chore: install dependencies for shared packages`
+- `chore(monorepo): verify shared packages setup`

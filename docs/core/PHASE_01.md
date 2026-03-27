@@ -25,9 +25,9 @@ cat package.json
 git status
 
 ### چک‌لیست:
-- [ ] مسیر فعلی پروژه مشخص شد
-- [ ] فایل‌های اصلی شناسایی شدند
-- [ ] وضعیت git بررسی شد
+- [x] مسیر فعلی پروژه مشخص شد
+- [x] فایل‌های اصلی شناسایی شدند
+- [x] وضعیت git بررسی شد
 
 ### گزارش:
 
@@ -51,9 +51,9 @@ mkdir -p core/packages/types
 mkdir -p core/metronic
 
 ### چک‌لیست:
-- [ ] پوشه core ایجاد شد
-- [ ] پوشه apps ایجاد شد
-- [ ] پوشه‌های packages ایجاد شدند
+- [x] پوشه core ایجاد شد
+- [x] پوشه apps ایجاد شد
+- [x] پوشه‌های packages ایجاد شدند
 
 ### کامیت:
 bash
@@ -87,8 +87,8 @@ packages:
 EOF
 
 ### چک‌لیست:
-- [ ] فایل pnpm-workspace.yaml ایجاد شد
-- [ ] مسیرهای صحیح تنظیم شدند
+- [x] فایل pnpm-workspace.yaml ایجاد شد
+- [x] مسیرهای صحیح تنظیم شدند
 
 ### کامیت:
 bash
@@ -136,8 +136,8 @@ cat > package.json << 'EOF'
 EOF
 
 ### چک‌لیست:
-- [ ] package.json ریشه ایجاد شد
-- [ ] اسکریپت‌های dev و build تنظیم شدند
+- [x] package.json ریشه ایجاد شد
+- [x] اسکریپت‌های dev و build تنظیم شدند
 
 ### کامیت:
 bash
@@ -170,9 +170,9 @@ rsync -av --progress \
 ls -la core/apps/etebar/
 
 ### چک‌لیست:
-- [ ] تمام فایل‌های پروژه کپی شدند
-- [ ] node_modules و .next کپی نشدند
-- [ ] ساختار app در apps/etebar صحیح است
+- [x] تمام فایل‌های پروژه کپی شدند
+- [x] node_modules و .next کپی نشدند
+- [x] ساختار app در apps/etebar صحیح است
 
 ### کامیت:
 bash
@@ -205,9 +205,9 @@ json
 }
 
 ### چک‌لیست:
-- [ ] نام package به "etebar" تغییر کرد
-- [ ] فیلد private: true تنظیم شد
-- [ ] scripts موجود حفظ شدند
+- [x] نام package به "etebar" تغییر کرد
+- [x] فیلد private: true تنظیم شد
+- [x] scripts موجود حفظ شدند
 
 ### کامیت:
 bash
@@ -237,9 +237,9 @@ pnpm install
 pnpm dev:etebar
 
 ### چک‌لیست:
-- [ ] pnpm install بدون خطا اجرا شد
-- [ ] node_modules در root و apps/etebar ایجاد شد
-- [ ] dev server اجرا می‌شود
+- [x] pnpm install بدون خطا اجرا شد
+- [x] node_modules در root و apps/etebar ایجاد شد
+- [x] dev server اجرا می‌شود
 
 ### نکته:
 اگر dev server اجرا شد، با Ctrl+C متوقفش کن.
