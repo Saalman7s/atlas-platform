@@ -327,16 +327,16 @@ git commit -m "chore(monorepo): verify shared packages setup"
 
 ## چک‌لیست فاز 2
 
-- [ ] packages/database ایجاد شد
-- [ ] schema به packages/database منتقل شد
-- [ ] migrations به packages/database منتقل شد
-- [ ] src/index.ts با prisma singleton ایجاد شد
-- [ ] entrypoint.sh با schema path جدید آپدیت شد
-- [ ] packages/types ایجاد شد
-- [ ] packages/config ایجاد شد
-- [ ] packages/auth ایجاد شد
-- [ ] packages/ui ایجاد شد
-- [ ] container بعد از تغییرات بالا آمد و migration اجرا شد
+- [x] packages/database ایجاد شد
+- [x] schema به packages/database منتقل شد
+- [x] migrations به packages/database منتقل شد
+- [x] src/index.ts با prisma singleton ایجاد شد
+- [x] entrypoint.sh با schema path جدید آپدیت شد
+- [x] packages/types ایجاد شد
+- [x] packages/config ایجاد شد
+- [x] packages/auth ایجاد شد
+- [x] packages/ui ایجاد شد
+- [x] container بعد از تغییرات بالا آمد و migration اجرا شد
 
 ---
 

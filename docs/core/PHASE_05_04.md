@@ -3,59 +3,205 @@
 ## پیش‌نیاز
 ✅ فایل‌های PHASE_05_01 تا 03 کامل شده باشند
 
+---
+
 ## ⚠️ نکات حیاتی فرانت‌اند payroll
 
-### کامپوننت‌های UI — از etebar کپی کن، دست نزن
-payroll **نباید** کامپوننت‌های UI از صفر بنویسد. از etebar کپی کن:
-```bash
-cd core/apps/payroll
+### منبع اصلی: metronic در روت پروژه
+payroll باید **از `metronic/` در روت پروژه** کپی کند — **نه** از `core/apps/etebar`.
 
-# کپی کامپوننت‌های UI (button, card, input, table, dialog, badge, ...)
-cp -r ../etebar/components/ui components/ui
+دلیل: etebar نسخه سفارشی‌شده دارد و تغییرات آن با payroll همخوانی ندارد. منبع اصلی و تمیز همیشه `/home/saeed/projects/etebar/metronic/` است.
 
-# کپی DashboardLayout و sidebar/header/footer
-cp -r ../etebar/components/layouts components/layouts
+### کامپوننت‌های UI — از `@etebar/ui` استفاده کن
+`core/packages/ui` (package نام `@etebar/ui`) قبلاً راه‌اندازی شده و تمام کامپوننت‌های shadcn/metronic را export می‌کند.
+- **payroll** باید از `@etebar/ui` import کند: `import { Button, Card, ... } from '@etebar/ui'`
+- etebar همچنان از `@/components/ui/` local خود استفاده می‌کند — **دست نزن**
 
-# کپی hooks مورد نیاز
-mkdir -p hooks
-cp ../etebar/hooks/use-mobile.tsx hooks/
-cp ../etebar/hooks/use-sidebar.ts hooks/
-cp ../etebar/hooks/use-current-user.ts hooks/
-
-# کپی lib/utils.ts
-cp ../etebar/lib/utils.ts lib/utils.ts
-
-# کپی config/menu.ts (بعد ویرایش می‌کنیم)
-mkdir -p config
-cp ../etebar/config/menu.ts config/menu.ts
-```
-
-### DashboardLayout — دقیقاً مثل etebar کار می‌کند
-```ts
-// app/dashboard/layout.tsx — جایگزین کن با نسخه واقعی
-import { DashboardLayout } from '@/components/layouts/dashboard-layout'
-```
-
-> ⚠️ DashboardLayout از `@/hooks/use-mobile` و `@/hooks/use-sidebar` استفاده می‌کند — باید کپی شده باشند.
+### Layout — از metronic root کپی می‌شود
+layout کامل metronic (Demo1Layout + sidebar + header + footer + providers) از `/home/saeed/projects/etebar/metronic/` به payroll کپی می‌شود و import‌های داخلی fix می‌شوند.
 
 ---
 
-## تسک 6.1: کپی Layout و utilities
+## تسک 6.0: بررسی `@etebar/ui` (پکیج اشتراکی UI)
+
+`core/packages/ui/index.ts` قبلاً ساخته شده و تمام کامپوننت‌های shadcn/metronic را re-export می‌کند. بررسی کن که فایل‌های واقعی کامپوننت‌ها هم در `core/packages/ui/components/` وجود دارند:
 
 ```bash
-cd core/apps/payroll
-
-cp -r ../etebar/components/ui components/ui
-cp -r ../etebar/components/layouts components/layouts
-cp -r ../etebar/components/common components/common 2>/dev/null || true
-cp -r ../etebar/providers providers
-mkdir -p hooks
-cp ../etebar/hooks/use-mobile.tsx hooks/
-cp ../etebar/hooks/use-sidebar.ts hooks/
-cp ../etebar/hooks/use-current-user.ts hooks/
-cp ../etebar/lib/utils.ts lib/utils.ts
-mkdir -p config
+ls core/packages/ui/components/ui/ 2>/dev/null | head -20
 ```
+
+اگر پوشه خالی است یا وجود ندارد، کپی کن:
+
+```bash
+# از metronic root — منبع اصلی
+cp -r /home/saeed/projects/etebar/metronic/components/ui \
+  core/packages/ui/components/ui
+
+cp -r /home/saeed/projects/etebar/metronic/components/common \
+  core/packages/ui/components/common
+
+cp -r /home/saeed/projects/etebar/metronic/components/keenicons \
+  core/packages/ui/components/keenicons 2>/dev/null || true
+```
+
+> ⚠️ فایل `core/packages/ui/index.ts` دست نزن — قبلاً صحیح نوشته شده.
+
+**کامیت:**
+```bash
+git add core/packages/ui/
+git commit -m "feat(ui): copy metronic components to shared @etebar/ui package"
+```
+
+---
+
+## تسک 6.1: کپی Layout، Providers و Hooks از metronic root
+
+**منبع: `/home/saeed/projects/etebar/metronic/`** (نه etebar)
+
+```bash
+cd /home/saeed/projects/etebar
+
+# 1. Layout کامل demo1
+mkdir -p core/apps/payroll/components/layouts/demo1
+cp -r metronic/app/components/layouts/demo1/. \
+  core/apps/payroll/components/layouts/demo1/
+
+# 2. Hooks
+mkdir -p core/apps/payroll/hooks
+cp metronic/hooks/use-mobile.tsx core/apps/payroll/hooks/
+cp metronic/hooks/use-menu.ts    core/apps/payroll/hooks/
+cp metronic/hooks/use-scroll-position.ts core/apps/payroll/hooks/ 2>/dev/null || true
+cp metronic/hooks/use-mounted.ts core/apps/payroll/hooks/ 2>/dev/null || true
+
+# 3. Providers (settings-provider برای Demo1Layout لازم است)
+mkdir -p core/apps/payroll/providers
+cp metronic/providers/settings-provider.tsx core/apps/payroll/providers/
+cp metronic/providers/theme-provider.tsx    core/apps/payroll/providers/ 2>/dev/null || true
+cp metronic/providers/query-provider.tsx    core/apps/payroll/providers/ 2>/dev/null || true
+
+# 4. Config (types و settings — بدون menu.config که app-specific است)
+mkdir -p core/apps/payroll/config
+cp metronic/config/types.ts          core/apps/payroll/config/
+cp metronic/config/settings.config.ts core/apps/payroll/config/
+cp metronic/config/general.config.ts  core/apps/payroll/config/ 2>/dev/null || true
+
+# 5. lib/utils.ts
+cp metronic/lib/utils.ts core/apps/payroll/lib/utils.ts 2>/dev/null || \
+  echo "utils.ts ممکن است قبلاً وجود داشته باشد"
+```
+
+### fix کردن import‌های داخل فایل‌های کپی‌شده
+
+فایل‌های کپی‌شده از metronic از `@/` استفاده می‌کنند که در payroll هم کار می‌کند (چون `tsconfig.json` payroll مسیر `@/` را به root پروژه map کرده). اما دو مورد نیاز به fix دارند:
+
+**`core/apps/payroll/components/layouts/demo1/components/sidebar-menu.tsx`**
+این فایل از `@/config/menu.config` و `@/components/ui/accordion-menu` و `@/components/ui/badge` import می‌کند. باید import‌های UI را به `@etebar/ui` تغییر دهی:
+
+```tsx
+// قبل:
+import { AccordionMenu, ... } from '@/components/ui/accordion-menu';
+import { Badge } from '@/components/ui/badge';
+// بعد:
+import { AccordionMenu, AccordionMenuClassNames, AccordionMenuGroup,
+  AccordionMenuItem, AccordionMenuLabel, AccordionMenuSub,
+  AccordionMenuSubContent, AccordionMenuSubTrigger } from '@etebar/ui';
+import { Badge } from '@etebar/ui';
+```
+
+همچنین import منوی sidebar را به فایل config مخصوص payroll تغییر بده:
+```tsx
+// قبل:
+import { MENU_SIDEBAR } from '@/config/menu.config';
+import { MenuConfig, MenuItem } from '@/config/types';
+// بعد:
+import { MENU_SIDEBAR } from '@/config/menu.config';  // همان — فایل را در قدم بعد می‌سازیم
+import type { MenuConfig, MenuItem } from '@/config/types';
+```
+
+**بقیه فایل‌های layout** (header.tsx, footer.tsx, sidebar.tsx, sidebar-header.tsx):
+هر import از `@/components/ui/` را به `@etebar/ui` تغییر بده:
+```bash
+# پیدا کردن همه import از @/components/ui در layout
+grep -r "from '@/components/ui/" core/apps/payroll/components/layouts/
+```
+
+### ایجاد `config/menu.config.tsx` مخصوص payroll
+
+```tsx
+// core/apps/payroll/config/menu.config.tsx
+import { Users, Home, FileText, Upload, Files, Building2 } from 'lucide-react';
+import type { MenuConfig } from './types';
+
+export const MENU_SIDEBAR: MenuConfig = [
+  { heading: 'داشبورد' },
+  { title: 'خانه', path: '/dashboard', icon: Home },
+  { heading: 'مدیریت' },
+  {
+    title: 'پیمان‌ها',
+    path: '/dashboard/contracts',
+    icon: Building2,
+  },
+  { title: 'پرسنل', path: '/dashboard/personnel', icon: Users },
+  { heading: 'فیش حقوقی' },
+  { title: 'آپلود تکی', path: '/dashboard/slips/upload', icon: Upload },
+  { title: 'آپلود دسته‌ای', path: '/dashboard/slips/bulk-upload', icon: Files },
+  { title: 'لیست فیش‌ها', path: '/dashboard/slips', icon: FileText },
+];
+```
+
+> ⚠️ `MenuItem.icon` در metronic از نوع `LucideIcon` است (نه string) — مطمئن شو از `lucide-react` import می‌کنی.
+
+### ایجاد `app/providers.tsx` payroll
+
+Demo1Layout به `SettingsProvider` نیاز دارد. یک providers wrapper بساز:
+
+```tsx
+// core/apps/payroll/app/providers.tsx
+'use client';
+import { ReactNode } from 'react';
+import { SessionProvider } from 'next-auth/react';
+import { SettingsProvider } from '@/providers/settings-provider';
+import { ThemeProvider } from '@/providers/theme-provider';
+
+export function Providers({ children }: { children: ReactNode }) {
+  return (
+    <SessionProvider>
+      <ThemeProvider attribute="class" defaultTheme="light">
+        <SettingsProvider>
+          {children}
+        </SettingsProvider>
+      </ThemeProvider>
+    </SessionProvider>
+  );
+}
+```
+
+### ویرایش `app/dashboard/layout.tsx`
+
+```tsx
+// core/apps/payroll/app/dashboard/layout.tsx
+import { ReactNode } from 'react';
+import { getServerSession } from 'next-auth';
+import { redirect } from 'next/navigation';
+import { authOptions } from '@/lib/auth';
+import { Demo1Layout } from '@/components/layouts/demo1/layout';
+
+export default async function Layout({ children }: { children: ReactNode }) {
+  const session = await getServerSession(authOptions);
+  if (!session) redirect('/login');
+  return <Demo1Layout>{children}</Demo1Layout>;
+}
+```
+
+**کامیت:**
+```bash
+git add core/apps/payroll/components/ core/apps/payroll/hooks/ \
+  core/apps/payroll/providers/ core/apps/payroll/config/ \
+  core/apps/payroll/app/providers.tsx core/apps/payroll/app/dashboard/layout.tsx
+git commit -m "feat(payroll): copy Demo1Layout + providers + hooks from metronic root"
+```
+
+---
 
 **ایجاد `config/menu.ts` مخصوص payroll:**
 ```ts
@@ -532,6 +678,9 @@ export default function MyPayslipsPage() {
 2. **Role**: `FINANCIAL_MANAGER` وجود ندارد — از `ORGANIZATION_ADMIN` استفاده کن
 3. **params در route handler**: باید `await params` شود (Next.js 15+)
 4. **getServerSession**: همیشه با `authOptions` صدا بزن
-5. **UI components**: از etebar کپی کن — بازنویسی نکن
-6. **Upload dir**: متغیر `UPLOAD_DIR` در `.env` یا docker-compose تنظیم شود
-7. **OTP در production**: باید SMS provider واقعی جایگزین `console.log` شود
+5. **UI components**: از `@etebar/ui` import کن — نه از `@/components/ui/` (آن مال etebar است)
+6. **Layout source**: از `metronic/` در روت پروژه کپی کن — نه از `core/apps/etebar/`
+7. **MenuItem.icon**: از نوع `LucideIcon` است — از `lucide-react` import کن (نه string)
+8. **SettingsProvider**: Demo1Layout به این provider وابسته است — در `app/providers.tsx` wrap کن
+9. **Upload dir**: متغیر `UPLOAD_DIR` در `.env` یا docker-compose تنظیم شود
+10. **OTP در production**: باید SMS provider واقعی جایگزین `console.log` شود
