@@ -1,8 +1,10 @@
 services:
-  app:
+  etebar-app:
     build:
       context: .
       dockerfile: docker/dev/Dockerfile
+      args:
+        APP_NAME: etebar
     container_name: etebar-app-dev
     restart: unless-stopped
     env_file:
@@ -10,12 +12,12 @@ services:
     environment:
       NODE_ENV: development
       DATABASE_URL: "postgresql://etebar:etebar@db:5432/etebar"
-      NEXTAUTH_URL: "http://localhost:3000"
+      NEXTAUTH_URL: "http://localhost:3002"
       REDIS_URL: "redis://redis:6379"
     volumes:
-      - ./core/apps/etebar:/app:delegated
+      - ./core:/app/core:delegated
       - ./node_modules:/app/node_modules:ro
-      - dev_next_cache:/app/.next
+      - etebar_next_cache:/app/core/apps/etebar/.next
     ports:
       - '3002:3000'
     depends_on:
@@ -28,6 +30,39 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
+  payroll-app:
+    build:
+      context: .
+      dockerfile: docker/dev/Dockerfile
+      args:
+        APP_NAME: payroll
+    container_name: payroll-app-dev
+    restart: unless-stopped
+    env_file:
+      - .env.development
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: "postgresql://etebar:etebar@db:5432/etebar"
+      NEXTAUTH_URL: "http://localhost:3003"
+      REDIS_URL: "redis://redis:6379"
+    volumes:
+      - ./core:/app/core:delegated
+      - ./node_modules:/app/node_modules:ro
+      - payroll_next_cache:/app/core/apps/payroll/.next
+    ports:
+      - '3003:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - etebar-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    profiles:
+      - payroll
+
   db:
     image: postgres:18-alpine
     container_name: etebar-postgres
@@ -37,7 +72,7 @@ services:
       POSTGRES_PASSWORD: etebar
       POSTGRES_DB: etebar
     volumes:
-      - postgres_dev_data:/var/lib/postgresql
+      - postgres_dev_data:/var/lib/postgresql/data
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U etebar']
       interval: 10s
@@ -64,7 +99,8 @@ services:
 volumes:
   postgres_dev_data:
   redis_dev_data:
-  dev_next_cache:
+  etebar_next_cache:
+  payroll_next_cache:
 
 networks:
   etebar-network:

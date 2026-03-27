@@ -1,5 +1,8 @@
 FROM etebar-app:latest
 
+ARG APP_NAME=etebar
+ENV APP_NAME=${APP_NAME}
+
 WORKDIR /app
 
 COPY docker/dev/entrypoint.sh /entrypoint.sh

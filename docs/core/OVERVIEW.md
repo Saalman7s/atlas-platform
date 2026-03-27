@@ -193,3 +193,33 @@ core/
 - [ ] تسک‌های فاز را به patch‌های < 1200 توکن تقسیم کردم
 - [ ] برنامه کامیت‌ها را مشخص کردم
 
+
+---
+
+## استراتژی Deployment و Containerization
+
+### Development
+- یک `docker-compose.yml` با دو app service
+- هر دو app در یک network مشترک
+- `node_modules` از root monorepo mount می‌شود (read-only)
+- `payroll-app` با profile جداگانه — تا فاز 4 غیرفعال است
+- Focus: سرعت توسعه
+
+### Production — سرور مرکزی (Cloud/Hybrid)
+- **Deployment Type**: `CLOUD` یا `HYBRID`
+- هر دو app روی یک سرور
+- Nginx reverse proxy برای routing
+- Backup متمرکز و مانیتورینگ یکپارچه
+
+### Production — سرور مشتری (On-Premise)
+- **Deployment Type**: `ON_PREMISE`
+- کانتینرهای جداگانه برای هر app
+- دیتابیس local با backup خودکار
+- **هدف**: پایداری در صورت قطع اینترنت
+- هر app می‌تواند مستقل کار کند
+- Sync دوره‌ای با سرور مرکزی هنگام اتصال اینترنت
+
+### نکات مهم
+- Schema دیتابیس در هر سه حالت یکسان است (`packages/database`)
+- Migration strategy باید با توجه به on-premise طراحی شود
+- سیستم sync برای همگام‌سازی داده بین on-premise و cloud
