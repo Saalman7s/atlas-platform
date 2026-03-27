@@ -1,0 +1,67 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
+import { prisma } from '@etebar/database'
+
+export async function GET(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const session = await getServerSession(authOptions)
+  if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { id } = await params
+  const personnel = await prisma.payrollPersonnel.findUnique({
+    where: { id },
+    include: {
+      contract: { select: { id: true, name: true, city: true } },
+      _count: { select: { payslips: true } },
+    },
+  })
+
+  if (!personnel) return NextResponse.json({ error: 'پرسنل یافت نشد' }, { status: 404 })
+  return NextResponse.json({ success: true, data: personnel })
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const session = await getServerSession(authOptions)
+  if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!['SUPER_ADMIN', 'ADMIN', 'ORGANIZATION_ADMIN'].includes(session.user.role)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
+  const { id } = await params
+  const body = await req.json()
+
+  const personnel = await prisma.payrollPersonnel.update({
+    where: { id },
+    data: {
+      ...(body.firstName && { firstName: body.firstName }),
+      ...(body.lastName && { lastName: body.lastName }),
+      ...(body.mobile && { mobile: body.mobile }),
+      ...(body.personnelCode && { personnelCode: body.personnelCode }),
+      ...(body.leaveDate !== undefined && { leaveDate: body.leaveDate ? new Date(body.leaveDate) : null }),
+      ...(body.isActive !== undefined && { isActive: body.isActive }),
+    },
+  })
+
+  return NextResponse.json({ success: true, data: personnel })
+}
+
+export async function DELETE(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const session = await getServerSession(authOptions)
+  if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!['SUPER_ADMIN', 'ADMIN'].includes(session.user.role)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
+  const { id } = await params
+  await prisma.payrollPersonnel.update({ where: { id }, data: { isActive: false } })
+  return NextResponse.json({ success: true })
+}
