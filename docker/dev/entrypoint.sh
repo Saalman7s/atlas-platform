@@ -17,7 +17,7 @@ if [ "$APP_NAME" = "etebar" ]; then
 
   if [ "$USER_COUNT" = "0" ]; then
     echo "🌱 Empty DB — running seed..."
-    cd /app/core/apps/etebar && npm run db:seed && cd /app
+    cd /app && node_modules/.bin/tsx core/packages/database/prisma/seed.ts
   else
     echo "✅ DB already seeded ($USER_COUNT users), skipping."
   fi
