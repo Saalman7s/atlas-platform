@@ -1,0 +1,19 @@
+{
+  "name": "etebar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multi-app platform for Etebar and Payroll systems",
+  "scripts": {
+    "dev:etebar": "pnpm --filter etebar dev",
+    "dev:payroll": "pnpm --filter payroll dev",
+    "build:etebar": "pnpm --filter etebar build",
+    "build:payroll": "pnpm --filter payroll build",
+    "build:all": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "clean": "pnpm -r clean"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "pnpm": ">=8.0.0"
+  }
+}
