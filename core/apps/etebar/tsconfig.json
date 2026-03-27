@@ -25,6 +25,21 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "@etebar/database": [
+        "../../packages/database/src/index.ts"
+      ],
+      "@etebar/auth": [
+        "../../packages/auth/index.ts"
+      ],
+      "@etebar/types": [
+        "../../packages/types/index.ts"
+      ],
+      "@etebar/config": [
+        "../../packages/config/index.ts"
+      ],
+      "@etebar/ui": [
+        "../../packages/ui/index.ts"
       ]
     }
   },
