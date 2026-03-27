@@ -1,10 +1,10 @@
 import { ReactNode } from 'react';
-import { Button } from '@/components/ui/button';
-import { useDataGrid } from '@/components/ui/data-grid';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from './button';
+import { useDataGrid } from './data-grid';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
+import { Skeleton } from './skeleton';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn } from '../../lib/utils';
 
 interface DataGridPaginationProps {
   sizes?: number[];

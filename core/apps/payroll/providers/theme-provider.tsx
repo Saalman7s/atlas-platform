@@ -1,9 +1,8 @@
 'use client';
-'use client';
 
 import * as React from 'react';
 import { ThemeProvider as NextThemesProvider } from 'next-themes';
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@etebar/ui';
 
 export function ThemeProvider({
   children,

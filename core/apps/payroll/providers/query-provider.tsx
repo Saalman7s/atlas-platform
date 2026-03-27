@@ -1,5 +1,4 @@
 'use client';
-'use client';
 
 import { ReactNode, useState } from 'react';
 import { RiErrorWarningFill } from '@remixicon/react';
@@ -9,7 +8,7 @@ import {
   QueryClientProvider,
 } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertIcon, AlertTitle } from '@etebar/ui';
 
 const QueryProvider = ({ children }: { children: ReactNode }) => {
   const [queryClient] = useState(

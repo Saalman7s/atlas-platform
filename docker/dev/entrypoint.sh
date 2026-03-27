@@ -3,6 +3,11 @@ set -e
 
 echo "🔧 App: $APP_NAME"
 
+# پاک کردن .next/dev cache تا native bindings (oxide, prisma) درست load شوند
+APP_NEXT_DIR="/app/core/apps/$APP_NAME/.next"
+echo "🧹 Clearing .next/dev cache..."
+rm -rf "$APP_NEXT_DIR/dev"
+
 # Migration و seed فقط توسط etebar اجرا می‌شود
 if [ "$APP_NAME" = "etebar" ]; then
   echo "⏳ Running migrations..."

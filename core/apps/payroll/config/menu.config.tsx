@@ -12,3 +12,7 @@ export const MENU_SIDEBAR: MenuConfig = [
   { title: 'آپلود دسته‌ای', path: '/dashboard/slips/bulk-upload', icon: Files },
   { title: 'لیست فیش‌ها', path: '/dashboard/slips', icon: FileText },
 ]
+
+export const MENU_MEGA: MenuConfig = []
+
+export const MENU_MEGA_MOBILE: MenuConfig = []

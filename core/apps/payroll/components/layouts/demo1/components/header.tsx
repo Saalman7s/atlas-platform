@@ -29,7 +29,6 @@ import {
   SheetTrigger,
 } from '@etebar/ui';
 import { Container } from '@/components/common/container';
-import { StoreClientTopbar } from '@/app/(protected)/store-client/components/common/topbar';
 import { Breadcrumb } from './breadcrumb';
 import { MegaMenu } from './mega-menu';
 import { MegaMenuMobile } from './mega-menu-mobile';
@@ -125,10 +124,7 @@ export function Header() {
 
         {/* HeaderTopbar */}
         <div className="flex items-center gap-3">
-          {pathname.startsWith('/store-client') ? (
-            <StoreClientTopbar />
-          ) : (
-            <>
+          <>
               {!mobileMode && (
                 <SearchDialog
                   trigger={
@@ -189,7 +185,6 @@ export function Header() {
                 }
               />
             </>
-          )}
         </div>
       </Container>
     </header>

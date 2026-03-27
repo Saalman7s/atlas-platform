@@ -1,8 +1,8 @@
 import { ReactNode } from 'react';
 import Link from 'next/link';
-import { toAbsoluteUrl } from '@/lib/helpers';
-import { Container } from '@/components/common/container';
-import { KeenIcon } from '@/components/ui/keenicons';
+import { toAbsoluteUrl } from '../../lib/helpers';
+import { Container } from './container';
+import { KeenIcon } from '../ui/keenicons';
 
 export interface UserHeroInfo {
   email?: string;
