@@ -272,11 +272,12 @@ docker compose up -d etebar-app
 ```bash
 docker compose run --rm --entrypoint sh etebar-app -c "
   node_modules/.bin/prisma migrate resolve --applied <migration_name> \
-    --schema=./core/apps/etebar/prisma/schema.prisma
+    --schema=./core/packages/database/prisma/schema.prisma
 "
 ```
 - `prisma/migrations/` را همیشه track کن — فقط `prisma/generated/` باید ignore شود
-- schema اصلی در `core/apps/etebar/prisma/schema.prisma` است (تا فاز 2 که به `packages/database` منتقل می‌شود)
+- **schema اصلی (پس از فاز 2) در `core/packages/database/prisma/schema.prisma` است** — مسیر قدیمی `core/apps/etebar/prisma/` حذف شده
+- seed فایل: `core/packages/database/prisma/seed.ts`
 
 ### Git — قوانین
 
@@ -308,12 +309,14 @@ docker compose up -d
 
 ### Payroll App
 
-- تا پایان فاز 3، `payroll-app` با `profiles: payroll` غیرفعال است
-- برای فعال کردن در فاز 4:
+- `payroll-app` در `docker-compose.yml` با `profiles: [payroll]` تعریف شده — تا فعال‌سازی صریح اجرا نمی‌شود
+- **etebar روی پورت `3002` اجرا می‌شود** (نه 3000)
+- فعال‌سازی payroll:
 ```bash
 docker compose --profile payroll up -d payroll-app
 ```
-- پورت: `3003`
+- **payroll روی پورت `3003` اجرا می‌شود**
+- هر دو app از همان DB (`etebar`) و همان `node_modules` روت استفاده می‌کنند
 
 ---
 
@@ -387,3 +390,174 @@ docker compose --profile payroll up -d payroll-app
 - seed فایل اکنون در `core/packages/database/prisma/seed.ts` است
 - اجرا از `entrypoint.sh`: `node_modules/.bin/tsx core/packages/database/prisma/seed.ts`
 - `prisma.seed` config در `core/packages/database/package.json` تنظیم شده
+
+---
+
+## الگوی دقیق ایجاد App جدید (برای فاز 4 و بعد)
+
+> این الگو از روی etebar استخراج شده. هر app جدید باید **دقیقاً** همین ساختار را داشته باشد.
+
+### ساختار فایل‌های ضروری یک app
+
+```
+core/apps/<appname>/
+├── app/
+│   ├── (auth)/
+│   │   ├── layout.tsx          ← layout بدون sidebar
+│   │   └── login/
+│   │       └── page.tsx        ← صفحه لاگین با next-auth signIn
+│   ├── api/
+│   │   └── auth/
+│   │       └── [...nextauth]/
+│   │           └── route.ts    ← NextAuth handler
+│   ├── dashboard/
+│   │   ├── layout.tsx          ← layout با sidebar/navbar
+│   │   └── page.tsx            ← صفحه اصلی dashboard
+│   ├── globals.css             ← import از metronic css
+│   ├── layout.tsx              ← root layout با Providers
+│   ├── page.tsx                ← redirect به /dashboard
+│   └── providers.tsx           ← SessionProvider + ThemeProvider + QueryClientProvider
+├── components/
+│   ├── providers/
+│   │   └── session-provider.tsx
+│   └── ...                     ← کامپوننت‌های مخصوص این app
+├── lib/
+│   ├── db.ts                   ← re-export از @etebar/database
+│   └── ...
+├── public/                     ← فقط symlink یا فایل‌های مخصوص این app
+├── next.config.ts              ← الگو: دقیقاً مثل etebar
+├── tsconfig.json               ← الگو: دقیقاً مثل etebar
+└── package.json                ← فقط name و scripts — بدون dependencies
+```
+
+### next.config.ts — الگوی کامل (کپی از etebar)
+
+```ts
+import type { NextConfig } from 'next';
+
+const nextConfig: NextConfig = {
+  output: 'standalone',
+  images: {},
+  transpilePackages: ['@etebar/database', '@etebar/auth', '@etebar/types', '@etebar/config', '@etebar/ui'],
+};
+
+export default nextConfig;
+```
+
+### tsconfig.json — الگوی کامل (کپی از etebar، فقط `@/*` path عوض می‌شود)
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "plugins": [{ "name": "next" }],
+    "paths": {
+      "@/*": ["./*"],
+      "@etebar/database": ["../../packages/database/src/index.ts"],
+      "@etebar/auth":     ["../../packages/auth/index.ts"],
+      "@etebar/types":    ["../../packages/types/index.ts"],
+      "@etebar/config":   ["../../packages/config/index.ts"],
+      "@etebar/ui":       ["../../packages/ui/index.ts"]
+    }
+  },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
+  "exclude": ["node_modules", "metronic", ".next"]
+}
+```
+
+### package.json — الگوی کامل (فقط name و scripts)
+
+```json
+{
+  "name": "@etebar/<appname>",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  }
+}
+```
+
+> ⚠️ **هیچ `dependencies` در package.json app نباشد** — همه چیز از `node_modules` روت resolve می‌شود
+
+### app/api/auth/[...nextauth]/route.ts
+
+```ts
+import handler from "@/lib/auth"
+export { handler as GET, handler as POST }
+```
+
+### lib/db.ts
+
+```ts
+export { prisma as db } from '@etebar/database'
+export * from '@etebar/database'
+```
+
+### lib/auth.ts
+
+```ts
+export { authOptions } from '@etebar/auth'
+export { default } from '@etebar/auth'
+```
+
+### app/providers.tsx
+
+```tsx
+"use client"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { useState } from "react"
+import { SessionProvider } from "next-auth/react"
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  const [queryClient] = useState(() => new QueryClient())
+  return (
+    <SessionProvider>
+      <QueryClientProvider client={queryClient}>
+        {children}
+      </QueryClientProvider>
+    </SessionProvider>
+  )
+}
+```
+
+### app/globals.css — import از metronic (همان etebar)
+
+```css
+@import "tailwindcss";
+@import "tw-animate-css";
+@source "../../etebar/metronic/components";
+@import "../../etebar/metronic/css/config.reui.css";
+@import "../../etebar/metronic/css/demos/demo1.css";
+@import "../../etebar/metronic/components/keenicons/assets/styles.css";
+@import "../../etebar/metronic/css/components/scrollable.css";
+```
+
+> ⚠️ **نکته مهم**: مسیرها در `globals.css` نسبت به فایل CSS هستند که در `app/` قرار دارد.
+> از `app/` به `etebar/metronic/` مسیر `../../etebar/metronic/` است (نه `../etebar/metronic/`).
+> etebar: `@import "../metronic/..."` (چون metronic مستقیم زیر `etebar/` است)
+> payroll: `@import "../../etebar/metronic/..."` (چون باید از `app/` به `etebar/` برگردد)
+
+### نکات مهم فاز 4
+
+1. **globals.css و metronic**: payroll باید از `../../etebar/metronic/` import کند — مسیر نسبت به `app/globals.css` است
+2. **public/fonts**: فونت‌های Vazirmatn در `core/apps/etebar/public/fonts/` هستند — payroll باید symlink یا کپی داشته باشد
+3. **tailwind.config**: همان config etebar را کپی کن
+4. **docker**: `payroll-app` service در `docker-compose.yml` آماده است — فقط `--profile payroll` نیاز دارد
+5. **entrypoint.sh**: بدون تغییر — payroll فقط `npm run dev` می‌زند (migration اجرا نمی‌کند)
+6. **NEXTAUTH_URL**: در `.env.development` برای payroll باید `http://localhost:3003` باشد (در docker-compose تنظیم شده)

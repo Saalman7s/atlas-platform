@@ -7,6 +7,32 @@
 ✅ فازهای 1، 2، 3 تکمیل شده باشد
 ✅ App etebar با packages مشترک کار کند
 
+## ⚠️ نکات مهم قبل از شروع (حاصل از فازهای قبل)
+
+### قانون طلایی — هیچ dependency در package.json app نباشد
+- **package.json هر app فقط `name`، `version`، `private`، `scripts` دارد — بدون dependencies**
+- همه packages از `node_modules` روت (mount شده در docker) resolve می‌شوند
+- نسخه‌های واقعی: `next@16.1.6`، `react@19.2.4`، `typescript@5.9.3`، `next-auth@4.24.13`
+- از `workspace:*` در package.json **استفاده نکن**
+
+### resolve کردن @etebar/* packages
+- **دو جا** باید تنظیم شود: `tsconfig.json` (paths) و `next.config.ts` (transpilePackages)
+- الگوی دقیق در OVERVIEW.md موجود است — عیناً کپی کن
+
+### metronic و CSS
+- metronic در `core/apps/etebar/metronic/` است
+- در `globals.css` payroll باید از `../etebar/metronic/` import شود
+- فونت Vazirmatn در `core/apps/etebar/public/fonts/` است — یک `public/fonts` symlink یا دایرکتوری لازم است
+
+### Docker
+- `payroll-app` service در `docker-compose.yml` آماده است (profile: payroll)
+- image همان `etebar-etebar-app` را بعد از build می‌سازد — **قبل از اولین اجرا باید build شود**:
+  ```bash
+  docker compose build payroll-app
+  docker compose --profile payroll up -d payroll-app
+  ```
+- entrypoint.sh بدون تغییر — payroll فقط `npm run dev` می‌زند
+
 ---
 
 ## بخش 1: ایجاد ساختار پایه App
@@ -45,38 +71,21 @@ git commit -m "feat(payroll): create app structure"
 ### تسک 1.2: ایجاد package.json
 
 #### محتوای فایل:
-json
+```json
 {
-  "name": "@etebar/payroll",
+  "name": "payroll",
   "version": "1.0.0",
   "private": true,
   "scripts": {
-"dev": "next dev -p 3001",
-"build": "next build",
-"start": "next start -p 3001",
-"lint": "next lint",
-"type-check": "tsc --noEmit"
-  },
-  "dependencies": {
-"@etebar/database": "workspace:*",
-"@etebar/types": "workspace:*",
-"@etebar/config": "workspace:*",
-"@etebar/auth": "workspace:*",
-"@etebar/ui": "workspace:*",
-"next": "14.0.0",
-"react": "^18.2.0",
-"react-dom": "^18.2.0",
-"next-auth": "^4.24.0"
-  },
-  "devDependencies": {
-"@types/node": "^20.0.0",
-"@types/react": "^18.2.0",
-"@types/react-dom": "^18.2.0",
-"typescript": "^5.0.0",
-"eslint": "^8.0.0",
-"eslint-config-next": "14.0.0"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
   }
 }
+```
+
+> ⚠️ بدون هیچ `dependencies` یا `devDependencies` — همه از node_modules روت resolve می‌شوند
 
 #### دستورات:
 bash
@@ -101,18 +110,38 @@ git commit -m "feat(payroll): add package.json"
 ### تسک 1.3: ایجاد tsconfig.json
 
 #### محتوای فایل:
-json
+```json
 {
-  "extends": "../etebar/tsconfig.json",
   "compilerOptions": {
-"baseUrl": ".",
-"paths": {
-"@/*": ["./*"]
-}
+    "target": "ES2017",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "plugins": [{ "name": "next" }],
+    "paths": {
+      "@/*": ["./*"],
+      "@etebar/database": ["../../packages/database/src/index.ts"],
+      "@etebar/auth":     ["../../packages/auth/index.ts"],
+      "@etebar/types":    ["../../packages/types/index.ts"],
+      "@etebar/config":   ["../../packages/config/index.ts"],
+      "@etebar/ui":       ["../../packages/ui/index.ts"]
+    }
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
+  "exclude": ["node_modules", ".next"]
 }
+```
+
+> ⚠️ از `"extends": "../etebar/tsconfig.json"` **استفاده نکن** — مستقیم بنویس
 
 #### دستورات:
 bash
@@ -137,20 +166,19 @@ git commit -m "feat(payroll): add typescript config"
 ### تسک 1.4: ایجاد next.config.js
 
 #### محتوای فایل:
-javascript
-/** @type {import('next').NextConfig} */
-const nextConfig = {
-  reactStrictMode: true,
-  transpilePackages: [
-'@etebar/database',
-'@etebar/types',
-'@etebar/config',
-'@etebar/auth',
-'@etebar/ui',
-  ],
-}
+```ts
+import type { NextConfig } from 'next';
 
-module.exports = nextConfig
+const nextConfig: NextConfig = {
+  output: 'standalone',
+  images: {},
+  transpilePackages: ['@etebar/database', '@etebar/auth', '@etebar/types', '@etebar/config', '@etebar/ui'],
+};
+
+export default nextConfig;
+```
+
+> فایل باید `next.config.ts` باشد (نه `.js`) — همان الگوی etebar
 
 #### دستورات:
 bash
@@ -177,50 +205,30 @@ git commit -m "feat(payroll): add next.js config"
 ### تسک 2.1: ایجاد .env.example
 
 #### محتوای فایل:
-env
-# Database
-DATABASE_URL="postgresql://user:password@localhost:5432/etebar_platform"
-
-# NextAuth
-NEXTAUTH_URL="http://localhost:3001"
-NEXTAUTH_SECRET="your-secret-key-here"
-
-# App Config
-APP_NAME="سامانه فیش حقوقی"
-
-#### دستورات:
-bash
-cat > .env.example << 'EOF'
-[محتوای بالا]
-EOF
-
-# کپی به .env.local
-cp .env.example .env.local
-
-#### کامیت:
-bash
-git add .env.example
-git commit -m "feat(payroll): add environment config"
-
-#### گزارش:
-
-✅ تسک 2.1 انجام شد: ایجاد env files
-📝 تغییرات: .env.example و .env.local
-💾 کامیت: feat(payroll): add environment config
-⏭️ تسک بعدی: تنظیم NextAuth
+> ⚠️ **env file لازم نیست ایجاد شود** — payroll از همان `.env.development` روت استفاده می‌کند که در docker-compose با `env_file` تنظیم شده.
+> `NEXTAUTH_URL` برای payroll در docker-compose به `http://localhost:3003` تنظیم شده.
 
 ---
 
 ### تسک 2.2: ایجاد NextAuth API route
 
 #### محتوای فایل app/api/auth/[...nextauth]/route.ts:
-typescript
-import { authOptions } from '@etebar/auth'
-import NextAuth from 'next-auth'
-
-const handler = NextAuth(authOptions)
-
+```ts
+import handler from "@/lib/auth"
 export { handler as GET, handler as POST }
+```
+
+#### همچنین باید lib/auth.ts ساخته شود:
+```ts
+export { authOptions } from '@etebar/auth'
+export { default } from '@etebar/auth'
+```
+
+#### و lib/db.ts:
+```ts
+export { prisma as db } from '@etebar/database'
+export * from '@etebar/database'
+```
 
 #### دستورات:
 bash
@@ -249,29 +257,28 @@ git commit -m "feat(payroll): add NextAuth API route"
 ### تسک 3.1: ایجاد Layout اصلی
 
 #### محتوای فایل app/layout.tsx:
-typescript
+```tsx
 import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
+import { Toaster } from 'sonner'
+import { Providers } from './providers'
 import './globals.css'
 
-const inter = Inter({ subsets: ['latin'] })
-
 export const metadata: Metadata = {
-  title: 'سامانه فیش حقوقی',
-  description: 'مدیریت فیش‌های حقوقی پرسنل',
+  title: { template: '%s | فیش حقوقی', default: 'فیش حقوقی - سامانه مدیریت فیش حقوقی' },
+  description: 'سامانه مدیریت فیش‌های حقوقی پرسنل',
 }
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-<html lang="fa" dir="rtl">
-<body className={inter.className}>{children}</body>
-</html>
+    <html lang="fa" dir="rtl" className="h-full" suppressHydrationWarning>
+      <body className="antialiased flex h-full text-base text-foreground bg-background">
+        <Providers>{children}</Providers>
+        <Toaster position="top-center" richColors closeButton dir="rtl" />
+      </body>
+    </html>
   )
 }
+```
 
 #### دستورات:
 bash
@@ -292,47 +299,50 @@ git commit -m "feat(payroll): add root layout"
 ⏭️ تسک بعدی: صفحه اصلی
 
 
-ادامه فاز 4 - بخش دوم:
-
-```markdown
-### تسک 3.2: ایجاد globals.css
+### تسک 3.2: ایجاد globals.css و providers.tsx
 
 #### محتوای فایل app/globals.css:
 ```css
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
+@source "../etebar/metronic/components";
+@import "../etebar/metronic/css/config.reui.css";
+@import "../etebar/metronic/css/demos/demo1.css";
+@import "../etebar/metronic/components/keenicons/assets/styles.css";
+@import "../etebar/metronic/css/components/scrollable.css";
+```
 
-:root {
-  --foreground-rgb: 0, 0, 0;
-  --background-start-rgb: 214, 219, 220;
-  --background-end-rgb: 255, 255, 255;
+> ⚠️ **مهم**: از `../etebar/metronic/` استفاده کن (همان metronic etebar) — نه tailwind v3 syntax
+
+#### محتوای فایل app/providers.tsx:
+```tsx
+"use client"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { useState } from "react"
+import { SessionProvider } from "next-auth/react"
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  const [queryClient] = useState(() => new QueryClient())
+  return (
+    <SessionProvider>
+      <QueryClientProvider client={queryClient}>
+        {children}
+      </QueryClientProvider>
+    </SessionProvider>
+  )
 }
-
-body {
-  color: rgb(var(--foreground-rgb));
-  background: linear-gradient(to bottom,
-      transparent,
-      rgb(var(--background-end-rgb))
-    )
-    rgb(var(--background-start-rgb));
-}
-
-#### دستورات:
-bash
-cat > app/globals.css << 'EOF'
-[محتوای بالا]
-EOF
+```
 
 #### کامیت:
-bash
-git add app/globals.css
-git commit -m "feat(payroll): add global styles"
+```bash
+git add app/globals.css app/providers.tsx
+git commit -m "feat(payroll): add global styles and providers"
+```
 
 #### گزارش:
 
-✅ تسک 3.2 انجام شد: ایجاد global styles
-💾 کامیت: feat(payroll): add global styles
+✅ تسک 3.2 انجام شد: ایجاد global styles و providers
+💾 کامیت: feat(payroll): add global styles and providers
 ⏭️ تسک بعدی: صفحه اصلی
 
 ---
