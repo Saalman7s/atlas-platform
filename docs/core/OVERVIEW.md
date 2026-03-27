@@ -314,3 +314,76 @@ docker compose up -d
 docker compose --profile payroll up -d payroll-app
 ```
 - پورت: `3003`
+
+---
+
+## نکات مهم فنی — حاصل از تجربه فاز 2 و 3
+
+### ساختار packages و resolve (بسیار مهم)
+
+- **packages در node_modules نیستند** — آن‌ها فایل‌های local هستند در `core/packages/`
+- برای resolve شدن `@etebar/*` در هر app، باید **دو جا** تنظیم شود:
+  1. **tsconfig.json** — path aliases برای TypeScript:
+  ```json
+  "paths": {
+    "@etebar/database": ["../../packages/database/src/index.ts"],
+    "@etebar/auth":     ["../../packages/auth/index.ts"],
+    "@etebar/types":    ["../../packages/types/index.ts"],
+    "@etebar/config":   ["../../packages/config/index.ts"],
+    "@etebar/ui":       ["../../packages/ui/index.ts"]
+  }
+  ```
+  2. **next.config.ts** — transpilePackages برای bundler:
+  ```ts
+  transpilePackages: ['@etebar/database', '@etebar/auth', '@etebar/types', '@etebar/config', '@etebar/ui']
+  ```
+- از `workspace:*` در package.json ها **استفاده نکن** — همه چیز از طریق path aliases resolve می‌شود
+- هر app جدید (مثل payroll) باید همین دو تنظیم را داشته باشد
+
+### مسیر واقعی packages
+
+| Package | مسیر index |
+|---|---|
+| `@etebar/database` | `core/packages/database/src/index.ts` |
+| `@etebar/auth` | `core/packages/auth/index.ts` |
+| `@etebar/types` | `core/packages/types/index.ts` |
+| `@etebar/config` | `core/packages/config/index.ts` |
+| `@etebar/ui` | `core/packages/ui/index.ts` |
+
+### ساختار فعلی پس از فاز 3
+
+- `core/apps/etebar/lib/db.ts` → re-export از `@etebar/database` (singleton prisma با نام `db`)
+- `core/apps/etebar/lib/auth.ts` → re-export از `@etebar/auth`
+- `core/apps/etebar/lib/rbac.ts` → re-export از `@etebar/auth`
+- `core/apps/etebar/lib/current-user.ts` → re-export از `@etebar/auth`
+- `core/apps/etebar/prisma/` → **حذف شد**؛ schema و migrations اکنون در `core/packages/database/prisma/`
+- `core/packages/database/prisma/seed.ts` → seed فایل منتقل شده، اجرا از entrypoint.sh
+- **UI components در etebar دست نخورده‌اند** (components/ui/, components/common/) — ۶۶۴ فایل از `@/components/ui/` استفاده می‌کنند که تغییر آن‌ها ریسک بالا دارد
+
+### packages/auth — وابستگی‌های داخلی
+
+- `packages/auth/lib/auth.ts` از `@etebar/database` (نه `@/lib/db`) import می‌کند
+- `packages/auth/lib/current-user.ts` از `./auth` (نه `@/lib/auth`) import می‌کند
+- `packages/auth/lib/rbac.ts` از `@etebar/database` (نه `@prisma/client`) import می‌کند
+- `packages/auth/index.ts` باید **هم named exports و هم default export** داشته باشد:
+  ```ts
+  export * from './lib/auth'
+  export { default } from './lib/auth'  // ← این خط مهم است
+  export * from './lib/rbac'
+  export * from './lib/current-user'
+  ```
+
+### Rebuild Image
+
+- هر بار که `docker/dev/entrypoint.sh` تغییر کند، باید image rebuild شود:
+  ```bash
+  docker compose build etebar-app
+  docker compose up -d etebar-app
+  ```
+- **`docker compose restart`** کافی نیست اگر entrypoint تغییر کرده باشد — باید rebuild کنی
+
+### Seed
+
+- seed فایل اکنون در `core/packages/database/prisma/seed.ts` است
+- اجرا از `entrypoint.sh`: `node_modules/.bin/tsx core/packages/database/prisma/seed.ts`
+- `prisma.seed` config در `core/packages/database/package.json` تنظیم شده
