@@ -41,11 +41,13 @@ export async function GET(req: NextRequest) {
   const status = sp.get('status') ?? ''
   const search = sp.get('search') ?? ''
   const supplierId = sp.get('supplierId') ?? ''
+  const overdue = sp.get('overdue') === 'true'
 
   const where: any = {
     ...(organizationId ? { organizationId } : {}),
     ...(status ? { status } : {}),
     ...(supplierId ? { supplierId } : {}),
+    ...(overdue ? { status: { in: ['OVERDUE', 'PENDING'] }, invoiceDate: { lt: new Date() } } : {}),
     ...(search ? { OR: [
       { personnel: { firstName: { contains: search, mode: 'insensitive' as const } } },
       { personnel: { lastName: { contains: search, mode: 'insensitive' as const } } },
