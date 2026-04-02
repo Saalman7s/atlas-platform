@@ -3,8 +3,8 @@
 import { Fragment } from 'react';
 import Link from 'next/link';
 import { LucideIcon } from 'lucide-react';
-import { Button } from '@etebar/ui';
-import { Card, CardContent } from '@etebar/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent } from '@atlas/ui';
 import { HexagonBadge } from './hexagon-badge';
 
 export interface HighlightedPostsItem {

@@ -1,4 +1,4 @@
-import { Role } from "@etebar/database"
+import { Role } from "@atlas/database"
 
 export type Permission =
   | "dashboard:view"

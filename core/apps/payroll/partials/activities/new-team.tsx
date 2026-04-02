@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { SquareDashedBottomCode, Users, Volleyball } from 'lucide-react';
-import { Button } from '@etebar/ui';
-import { Card } from '@etebar/ui';
+import { Button } from '@atlas/ui';
+import { Card } from '@atlas/ui';
 import { AvatarGroup } from '../common/avatar-group';
 import { Rating } from '../common/rating';
 import { TimelineItem } from './timeline-item';

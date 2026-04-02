@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { ThemeProvider as NextThemesProvider } from 'next-themes';
-import { TooltipProvider } from '@etebar/ui';
+import { TooltipProvider } from '@atlas/ui';
 
 export function ThemeProvider({
   children,

@@ -1,3 +1,4 @@
+'use client';
 export * from './components/ui/accordion'
 export * from './components/ui/accordion-menu'
 export * from './components/ui/alert'

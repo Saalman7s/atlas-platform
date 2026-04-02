@@ -5,8 +5,8 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from '@etebar/ui';
-import { Card, CardContent, CardHeader, CardTitle } from '@etebar/ui';
+} from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 
 export interface FaqItem {
   title: string;

@@ -23,11 +23,11 @@ cd core/apps/etebar
 json
 {
   "dependencies": {
-    "@etebar/database": "workspace:*",
-    "@etebar/types": "workspace:*",
-    "@etebar/config": "workspace:*",
-    "@etebar/auth": "workspace:*",
-    "@etebar/ui": "workspace:*"
+    "@atlas/database": "workspace:*",
+    "@atlas/types": "workspace:*",
+    "@atlas/config": "workspace:*",
+    "@atlas/auth": "workspace:*",
+    "@atlas/ui": "workspace:*"
   }
 }
 
@@ -116,7 +116,7 @@ import { prisma } from '@/lib/prisma'
 import { PrismaClient, User } from '@prisma/client'
 
 // بعد:
-import { prisma, User } from '@etebar/database'
+import { prisma, User } from '@atlas/database'
 
 #### فایل‌های هدف (مثال):
 - `app/api/users/route.ts`
@@ -129,13 +129,13 @@ import { prisma, User } from '@etebar/database'
 bash
 # جایگزینی خودکار (با احتیاط!)
 find app/api -name "*.ts" -type f -exec sed -i '' \
-  "s|from '@prisma/client'|from '@etebar/database'|g" {} \;
+  "s|from '@prisma/client'|from '@atlas/database'|g" {} \;
 
 find app/api -name "*.ts" -type f -exec sed -i '' \
-  "s|from '@/lib/prisma'|from '@etebar/database'|g" {} \;
+  "s|from '@/lib/prisma'|from '@atlas/database'|g" {} \;
 
 find app/api -name "*.ts" -type f -exec sed -i '' \
-  "s|from '~/lib/prisma'|from '@etebar/database'|g" {} \;
+  "s|from '~/lib/prisma'|from '@atlas/database'|g" {} \;
 
 #### کامیت:
 bash
@@ -145,7 +145,7 @@ git commit -m "refactor(etebar): update database imports in API routes"
 #### گزارش:
 
 ✅ تسک 2.2 انجام شد: تغییر imports در API routes
-📝 تغییرات: تمام API routes به @etebar/database متصل شدند
+📝 تغییرات: تمام API routes به @atlas/database متصل شدند
 💾 کامیت: refactor(etebar): update database imports in API routes
 ⏭️ تسک بعدی: تغییر imports در lib files
 
@@ -161,10 +161,10 @@ git commit -m "refactor(etebar): update database imports in API routes"
 #### دستورات:
 bash
 find lib -name "*.ts" -type f -exec sed -i '' \
-  "s|from '@prisma/client'|from '@etebar/database'|g" {} \;
+  "s|from '@prisma/client'|from '@atlas/database'|g" {} \;
 
 find lib -name "*.ts" -type f -exec sed -i '' \
-  "s|from '@/lib/prisma'|from '@etebar/database'|g" {} \;
+  "s|from '@/lib/prisma'|from '@atlas/database'|g" {} \;
 
 #### کامیت:
 bash
@@ -174,7 +174,7 @@ git commit -m "refactor(etebar): update database imports in lib files"
 #### گزارش:
 
 ✅ تسک 2.3 انجام شد: تغییر imports در lib
-📝 تغییرات: lib files به @etebar/database متصل شدند
+📝 تغییرات: lib files به @atlas/database متصل شدند
 💾 کامیت: refactor(etebar): update database imports in lib files
 ⏭️ بخش بعدی: Refactor Auth
 
@@ -217,22 +217,22 @@ import { getServerSession } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
 
 // بعد:
-import { getServerSession, checkPermission } from '@etebar/auth'
+import { getServerSession, checkPermission } from '@atlas/auth'
 
 #### دستورات:
 bash
 # جایگزینی در تمام فایل‌ها
 find . -name "*.ts" -o -name "*.tsx" | xargs sed -i '' \
-  "s|from '@/lib/auth'|from '@etebar/auth'|g"
+  "s|from '@/lib/auth'|from '@atlas/auth'|g"
 
 find . -name "*.ts" -o -name "*.tsx" | xargs sed -i '' \
-  "s|from '@/lib/rbac'|from '@etebar/auth'|g"
+  "s|from '@/lib/rbac'|from '@atlas/auth'|g"
 
 find . -name "*.ts" -o -name "*.tsx" | xargs sed -i '' \
-  "s|from '~/lib/auth'|from '@etebar/auth'|g"
+  "s|from '~/lib/auth'|from '@atlas/auth'|g"
 
 find . -name "*.ts" -o -name "*.tsx" | xargs sed -i '' \
-  "s|from '~/lib/rbac'|from '@etebar/auth'|g"
+  "s|from '~/lib/rbac'|from '@atlas/auth'|g"
 
 #### کامیت:
 bash
@@ -242,7 +242,7 @@ git commit -m "refactor(etebar): update auth imports to use auth package"
 #### گزارش:
 
 ✅ تسک 3.2 انجام شد: تغییر auth imports
-📝 تغییرات: تمام فایل‌ها به @etebar/auth متصل شدند
+📝 تغییرات: تمام فایل‌ها به @atlas/auth متصل شدند
 💾 کامیت: refactor(etebar): update auth imports to use auth package
 ⏭️ بخش بعدی: Refactor Types
 
@@ -282,15 +282,15 @@ import type { UserWithRoles } from '@/types'
 import type { User } from '@prisma/client'
 
 // بعد:
-import type { UserWithRoles, User } from '@etebar/types'
+import type { UserWithRoles, User } from '@atlas/types'
 
 #### دستورات:
 bash
 find . -name "*.ts" -o -name "*.tsx" | xargs sed -i '' \
-  "s|from '@/types'|from '@etebar/types'|g"
+  "s|from '@/types'|from '@atlas/types'|g"
 
 find . -name "*.ts" -o -name "*.tsx" | xargs sed -i '' \
-  "s|from '~/types'|from '@etebar/types'|g"
+  "s|from '~/types'|from '@atlas/types'|g"
 
 #### کامیت:
 bash
@@ -300,7 +300,7 @@ git commit -m "refactor(etebar): update type imports to use types package"
 #### گزارش:
 
 ✅ تسک 4.2 انجام شد: تغییر type imports
-📝 تغییرات: تمام type imports به @etebar/types متصل شدند
+📝 تغییرات: تمام type imports به @atlas/types متصل شدند
 💾 کامیت: refactor(etebar): update type imports to use types package
 ⏭️ بخش بعدی: Refactor Config
 
@@ -333,15 +333,15 @@ typescript
 import { ROLES, PERMISSIONS } from '@/lib/constants'
 
 // بعد:
-import { ROLES, PERMISSIONS } from '@etebar/config'
+import { ROLES, PERMISSIONS } from '@atlas/config'
 
 #### دستورات:
 bash
 find . -name "*.ts" -o -name "*.tsx" | xargs sed -i '' \
-  "s|from '@/lib/constants'|from '@etebar/config'|g"
+  "s|from '@/lib/constants'|from '@atlas/config'|g"
 
 find . -name "*.ts" -o -name "*.tsx" | xargs sed -i '' \
-  "s|from '@/constants'|from '@etebar/config'|g"
+  "s|from '@/constants'|from '@atlas/config'|g"
 
 # حذف فایل constants (اگر وجود دارد)
 rm -f lib/constants.ts constants.ts
@@ -354,7 +354,7 @@ git commit -m "refactor(etebar): update config imports and remove local constant
 #### گزارش:
 
 ✅ تسک 5.2 انجام شد: تغییر config imports
-📝 تغییرات: constants به @etebar/config منتقل شد
+📝 تغییرات: constants به @atlas/config منتقل شد
 💾 کامیت: refactor(etebar): update config imports and remove local constants
 ⏭️ بخش بعدی: Refactor UI Components
 
@@ -412,19 +412,19 @@ import { Button } from '@/components/ui/button'
 import { PermissionGate } from '@/components/auth/permission-gate'
 
 // بعد:
-import { Button, PermissionGate } from '@etebar/ui'
+import { Button, PermissionGate } from '@atlas/ui'
 
 #### دستورات:
 bash
 # تغییر imports کامپوننت‌های ui
 find . -name "*.tsx" | xargs sed -i '' \
-  "s|from '@/components/ui/|from '@etebar/ui' // |g"
+  "s|from '@/components/ui/|from '@atlas/ui' // |g"
 
 find . -name "*.tsx" | xargs sed -i '' \
-  "s|from '@/components/common/|from '@etebar/ui' // |g"
+  "s|from '@/components/common/|from '@atlas/ui' // |g"
 
 find . -name "*.tsx" | xargs sed -i '' \
-  "s|from '@/components/auth/permission-gate'|from '@etebar/ui'|g"
+  "s|from '@/components/auth/permission-gate'|from '@atlas/ui'|g"
 
 **نکته مهم**: این sed commands ممکن است نیاز به تنظیم دستی داشته باشند. باید هر فایل را چک کنی.
 
@@ -436,7 +436,7 @@ git commit -m "refactor(etebar): update UI component imports"
 #### گزارش:
 
 ✅ تسک 6.3 انجام شد: تغییر UI imports
-📝 تغییرات: imports به @etebar/ui تغییر کردند
+📝 تغییرات: imports به @atlas/ui تغییر کردند
 💾 کامیت: refactor(etebar): update UI component imports
 ⚠️ توجه: ممکن است نیاز به تنظیم دستی imports باشد
 ⏭️ بخش بعدی: تست و بررسی
@@ -509,11 +509,11 @@ git commit -m "refactor(etebar): final fixes and adjustments"
 ✅ فاز 3 تکمیل شد!
 
 📊 خلاصه تغییرات:
-- ✅ Database imports → @etebar/database
-- ✅ Auth imports → @etebar/auth
-- ✅ Type imports → @etebar/types
-- ✅ Config imports → @etebar/config
-- ✅ UI imports → @etebar/ui
+- ✅ Database imports → @atlas/database
+- ✅ Auth imports → @atlas/auth
+- ✅ Type imports → @atlas/types
+- ✅ Config imports → @atlas/config
+- ✅ UI imports → @atlas/ui
 - ✅ Prisma folder حذف شد
 - ✅ Local auth/types/constants حذف شدند
 - ✅ Build موفق

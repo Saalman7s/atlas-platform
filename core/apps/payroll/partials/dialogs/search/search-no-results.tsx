@@ -1,7 +1,7 @@
 'use client';
 
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@etebar/ui';
+import { Button } from '@atlas/ui';
 
 export function SearchNoResults() {
   return (

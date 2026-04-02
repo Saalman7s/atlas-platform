@@ -15,7 +15,7 @@
 - نسخه‌های واقعی: `next@16.1.6`، `react@19.2.4`، `typescript@5.9.3`، `next-auth@4.24.13`
 - از `workspace:*` در package.json **استفاده نکن**
 
-### resolve کردن @etebar/* packages
+### resolve کردن @atlas/* packages
 - **دو جا** باید تنظیم شود: `tsconfig.json` (paths) و `next.config.ts` (transpilePackages)
 - الگوی دقیق در OVERVIEW.md موجود است — عیناً کپی کن
 
@@ -129,11 +129,11 @@ git commit -m "feat(payroll): add package.json"
     "plugins": [{ "name": "next" }],
     "paths": {
       "@/*": ["./*"],
-      "@etebar/database": ["../../packages/database/src/index.ts"],
-      "@etebar/auth":     ["../../packages/auth/index.ts"],
-      "@etebar/types":    ["../../packages/types/index.ts"],
-      "@etebar/config":   ["../../packages/config/index.ts"],
-      "@etebar/ui":       ["../../packages/ui/index.ts"]
+      "@atlas/database": ["../../packages/database/src/index.ts"],
+      "@atlas/auth":     ["../../packages/auth/index.ts"],
+      "@atlas/types":    ["../../packages/types/index.ts"],
+      "@atlas/config":   ["../../packages/config/index.ts"],
+      "@atlas/ui":       ["../../packages/ui/index.ts"]
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
@@ -172,7 +172,7 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
   output: 'standalone',
   images: {},
-  transpilePackages: ['@etebar/database', '@etebar/auth', '@etebar/types', '@etebar/config', '@etebar/ui'],
+  transpilePackages: ['@atlas/database', '@atlas/auth', '@atlas/types', '@atlas/config', '@atlas/ui'],
 };
 
 export default nextConfig;
@@ -220,14 +220,14 @@ export { handler as GET, handler as POST }
 
 #### همچنین باید lib/auth.ts ساخته شود:
 ```ts
-export { authOptions } from '@etebar/auth'
-export { default } from '@etebar/auth'
+export { authOptions } from '@atlas/auth'
+export { default } from '@atlas/auth'
 ```
 
 #### و lib/db.ts:
 ```ts
-export { prisma as db } from '@etebar/database'
-export * from '@etebar/database'
+export { prisma as db } from '@atlas/database'
+export * from '@atlas/database'
 ```
 
 #### دستورات:
@@ -352,7 +352,7 @@ git commit -m "feat(payroll): add global styles and providers"
 #### محتوای فایل app/page.tsx:
 typescript
 import { redirect } from 'next/navigation'
-import { getServerSession } from '@etebar/auth'
+import { getServerSession } from '@atlas/auth'
 
 export default async function HomePage() {
   const session = await getServerSession()
@@ -477,7 +477,7 @@ git commit -m "feat(payroll): add login page"
 #### محتوای فایل app/dashboard/layout.tsx:
 typescript
 import { redirect } from 'next/navigation'
-import { getServerSession } from '@etebar/auth'
+import { getServerSession } from '@atlas/auth'
 
 export default async function DashboardLayout({
   children,
@@ -825,11 +825,11 @@ pnpm start
 - `/lib` - توابع کمکی
 
 ## Shared Packages
-- `@etebar/database` - Prisma و database
-- `@etebar/auth` - احراز هویت
-- `@etebar/ui` - کامپوننت‌های مشترک
-- `@etebar/types` - Type definitions
-- `@etebar/config` - تنظیمات مشترک
+- `@atlas/database` - Prisma و database
+- `@atlas/auth` - احراز هویت
+- `@atlas/ui` - کامپوننت‌های مشترک
+- `@atlas/types` - Type definitions
+- `@atlas/config` - تنظیمات مشترک
 
 #### دستورات:
 bash

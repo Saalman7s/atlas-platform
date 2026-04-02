@@ -2,8 +2,8 @@
 
 import { ReactNode } from 'react';
 import Link from 'next/link';
-import { Button } from '@etebar/ui';
-import { Card, CardContent } from '@etebar/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent } from '@atlas/ui';
 
 export interface StarterProps {
   image: ReactNode;

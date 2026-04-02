@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { prisma } from '@etebar/database'
+import { prisma } from '@atlas/database'
 
 export async function GET(
   _req: NextRequest,

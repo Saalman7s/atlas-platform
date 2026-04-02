@@ -3,13 +3,13 @@
 import Link from 'next/link';
 import { Copy, Settings } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@etebar/ui';
+import { Button } from '@atlas/ui';
 import {
   Card,
   CardContent,
   CardFooter,
   CardHeader,
-} from '@etebar/ui';
+} from '@atlas/ui';
 import { AvatarSingle } from '../common/avatar-single';
 import { DropdownMenu4 } from '../dropdown-menu/dropdown-menu-4';
 import { IAvatar } from './card-author';

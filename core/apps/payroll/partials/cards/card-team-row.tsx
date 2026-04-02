@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { CircleCheck, Users } from 'lucide-react';
-import { Badge } from '@etebar/ui';
-import { Button } from '@etebar/ui';
-import { Card } from '@etebar/ui';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card } from '@atlas/ui';
 import { AvatarGroup } from '../common/avatar-group';
 import { Rating } from '../common/rating';
 import { ITeamProps } from './card-team';

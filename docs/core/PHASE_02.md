@@ -61,7 +61,7 @@ mkdir -p prisma/migrations src
 #### package.json:
 ```json
 {
-  "name": "@etebar/database",
+  "name": "@atlas/database",
   "version": "1.0.0",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
@@ -144,7 +144,7 @@ node_modules/.bin/prisma migrate deploy --schema=./core/packages/database/prisma
 #### package.json:
 ```json
 {
-  "name": "@etebar/types",
+  "name": "@atlas/types",
   "version": "1.0.0",
   "main": "./index.ts",
   "types": "./index.ts"
@@ -186,7 +186,7 @@ git commit -m "feat(types): add shared type definitions"
 #### package.json:
 ```json
 {
-  "name": "@etebar/config",
+  "name": "@atlas/config",
   "version": "1.0.0",
   "main": "./index.ts",
   "types": "./index.ts"
@@ -228,7 +228,7 @@ git commit -m "feat(config): add shared constants and configs"
 #### package.json:
 ```json
 {
-  "name": "@etebar/auth",
+  "name": "@atlas/auth",
   "version": "1.0.0",
   "main": "./index.ts",
   "types": "./index.ts"
@@ -267,7 +267,7 @@ git commit -m "feat(auth): add auth and rbac logic"
 #### package.json:
 ```json
 {
-  "name": "@etebar/ui",
+  "name": "@atlas/ui",
   "version": "1.0.0",
   "main": "./index.ts",
   "types": "./index.ts"

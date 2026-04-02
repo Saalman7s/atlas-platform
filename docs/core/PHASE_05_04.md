@@ -10,19 +10,19 @@
 ### منبع اصلی: metronic در روت پروژه
 payroll باید **از `metronic/` در روت پروژه** کپی کند — **نه** از `core/apps/etebar`.
 
-دلیل: etebar نسخه سفارشی‌شده دارد و تغییرات آن با payroll همخوانی ندارد. منبع اصلی و تمیز همیشه `/home/saeed/projects/etebar/metronic/` است.
+دلیل: etebar نسخه سفارشی‌شده دارد و تغییرات آن با payroll همخوانی ندارد. منبع اصلی و تمیز همیشه `/home/saeed/projects/atlas-platform/metronic/` است.
 
-### کامپوننت‌های UI — از `@etebar/ui` استفاده کن
-`core/packages/ui` (package نام `@etebar/ui`) قبلاً راه‌اندازی شده و تمام کامپوننت‌های shadcn/metronic را export می‌کند.
-- **payroll** باید از `@etebar/ui` import کند: `import { Button, Card, ... } from '@etebar/ui'`
+### کامپوننت‌های UI — از `@atlas/ui` استفاده کن
+`core/packages/ui` (package نام `@atlas/ui`) قبلاً راه‌اندازی شده و تمام کامپوننت‌های shadcn/metronic را export می‌کند.
+- **payroll** باید از `@atlas/ui` import کند: `import { Button, Card, ... } from '@atlas/ui'`
 - etebar همچنان از `@/components/ui/` local خود استفاده می‌کند — **دست نزن**
 
 ### Layout — از metronic root کپی می‌شود
-layout کامل metronic (Demo1Layout + sidebar + header + footer + providers) از `/home/saeed/projects/etebar/metronic/` به payroll کپی می‌شود و import‌های داخلی fix می‌شوند.
+layout کامل metronic (Demo1Layout + sidebar + header + footer + providers) از `/home/saeed/projects/atlas-platform/metronic/` به payroll کپی می‌شود و import‌های داخلی fix می‌شوند.
 
 ---
 
-## تسک 6.0: بررسی `@etebar/ui` (پکیج اشتراکی UI)
+## تسک 6.0: بررسی `@atlas/ui` (پکیج اشتراکی UI)
 
 `core/packages/ui/index.ts` قبلاً ساخته شده و تمام کامپوننت‌های shadcn/metronic را re-export می‌کند. بررسی کن که فایل‌های واقعی کامپوننت‌ها هم در `core/packages/ui/components/` وجود دارند:
 
@@ -34,13 +34,13 @@ ls core/packages/ui/components/ui/ 2>/dev/null | head -20
 
 ```bash
 # از metronic root — منبع اصلی
-cp -r /home/saeed/projects/etebar/metronic/components/ui \
+cp -r /home/saeed/projects/atlas-platform/metronic/components/ui \
   core/packages/ui/components/ui
 
-cp -r /home/saeed/projects/etebar/metronic/components/common \
+cp -r /home/saeed/projects/atlas-platform/metronic/components/common \
   core/packages/ui/components/common
 
-cp -r /home/saeed/projects/etebar/metronic/components/keenicons \
+cp -r /home/saeed/projects/atlas-platform/metronic/components/keenicons \
   core/packages/ui/components/keenicons 2>/dev/null || true
 ```
 
@@ -49,17 +49,17 @@ cp -r /home/saeed/projects/etebar/metronic/components/keenicons \
 **کامیت:**
 ```bash
 git add core/packages/ui/
-git commit -m "feat(ui): copy metronic components to shared @etebar/ui package"
+git commit -m "feat(ui): copy metronic components to shared @atlas/ui package"
 ```
 
 ---
 
 ## تسک 6.1: کپی Layout، Providers و Hooks از metronic root
 
-**منبع: `/home/saeed/projects/etebar/metronic/`** (نه etebar)
+**منبع: `/home/saeed/projects/atlas-platform/metronic/`** (نه etebar)
 
 ```bash
-cd /home/saeed/projects/etebar
+cd /home/saeed/projects/atlas-platform
 
 # 1. Layout کامل demo1
 mkdir -p core/apps/payroll/components/layouts/demo1
@@ -95,7 +95,7 @@ cp metronic/lib/utils.ts core/apps/payroll/lib/utils.ts 2>/dev/null || \
 فایل‌های کپی‌شده از metronic از `@/` استفاده می‌کنند که در payroll هم کار می‌کند (چون `tsconfig.json` payroll مسیر `@/` را به root پروژه map کرده). اما دو مورد نیاز به fix دارند:
 
 **`core/apps/payroll/components/layouts/demo1/components/sidebar-menu.tsx`**
-این فایل از `@/config/menu.config` و `@/components/ui/accordion-menu` و `@/components/ui/badge` import می‌کند. باید import‌های UI را به `@etebar/ui` تغییر دهی:
+این فایل از `@/config/menu.config` و `@/components/ui/accordion-menu` و `@/components/ui/badge` import می‌کند. باید import‌های UI را به `@atlas/ui` تغییر دهی:
 
 ```tsx
 // قبل:
@@ -104,8 +104,8 @@ import { Badge } from '@/components/ui/badge';
 // بعد:
 import { AccordionMenu, AccordionMenuClassNames, AccordionMenuGroup,
   AccordionMenuItem, AccordionMenuLabel, AccordionMenuSub,
-  AccordionMenuSubContent, AccordionMenuSubTrigger } from '@etebar/ui';
-import { Badge } from '@etebar/ui';
+  AccordionMenuSubContent, AccordionMenuSubTrigger } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
 ```
 
 همچنین import منوی sidebar را به فایل config مخصوص payroll تغییر بده:
@@ -119,7 +119,7 @@ import type { MenuConfig, MenuItem } from '@/config/types';
 ```
 
 **بقیه فایل‌های layout** (header.tsx, footer.tsx, sidebar.tsx, sidebar-header.tsx):
-هر import از `@/components/ui/` را به `@etebar/ui` تغییر بده:
+هر import از `@/components/ui/` را به `@atlas/ui` تغییر بده:
 ```bash
 # پیدا کردن همه import از @/components/ui در layout
 grep -r "from '@/components/ui/" core/apps/payroll/components/layouts/
@@ -254,7 +254,7 @@ git commit -m "feat(payroll): copy UI components, hooks, layout from etebar"
 ```tsx
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { prisma } from '@etebar/database'
+import { prisma } from '@atlas/database'
 
 export const metadata = { title: 'داشبورد' }
 
@@ -678,7 +678,7 @@ export default function MyPayslipsPage() {
 2. **Role**: `FINANCIAL_MANAGER` وجود ندارد — از `ORGANIZATION_ADMIN` استفاده کن
 3. **params در route handler**: باید `await params` شود (Next.js 15+)
 4. **getServerSession**: همیشه با `authOptions` صدا بزن
-5. **UI components**: از `@etebar/ui` import کن — نه از `@/components/ui/` (آن مال etebar است)
+5. **UI components**: از `@atlas/ui` import کن — نه از `@/components/ui/` (آن مال etebar است)
 6. **Layout source**: از `metronic/` در روت پروژه کپی کن — نه از `core/apps/etebar/`
 7. **MenuItem.icon**: از نوع `LucideIcon` است — از `lucide-react` import کن (نه string)
 8. **SettingsProvider**: Demo1Layout به این provider وابسته است — در `app/providers.tsx` wrap کن
@@ -694,7 +694,7 @@ export default function MyPayslipsPage() {
 | تسک | کامیت |
 |-----|-------|
 | PHASE_05_01: مدل‌های Prisma (PayrollContract, PayrollPersonnel, Payslip, OTP) | `860cd65` |
-| PHASE_05_01: Types در @etebar/types | `2613af9` |
+| PHASE_05_01: Types در @atlas/types | `2613af9` |
 | PHASE_05_02: API پیمان‌ها (CRUD) | `ff1f769` |
 | PHASE_05_02: API پرسنل (CRUD + search + pagination) | `3e9a680` |
 | PHASE_05_03: lib/upload.ts | `15ffa1f` |
@@ -711,7 +711,7 @@ export default function MyPayslipsPage() {
 
 ---
 
-## ❌ کارهای باقی‌مانده برای چت بعدی
+## ✅ کارهای انجام‌شده در چت بعدی (commit: 941e3eb)
 
 ### مشکل اصلی: header.tsx به partials وابسته است که نیاز به fix دارند
 
@@ -730,8 +730,8 @@ git stash pop
 راه‌حل: کپی کردن react-i18next و i18next از package‌های موجود etebar به root:
 ```bash
 # بررسی اینکه آیا در etebar نصبه
-ls /home/saeed/projects/etebar/node_modules/react-i18next 2>/dev/null || echo "NOT FOUND"
-ls /home/saeed/projects/etebar/core/apps/etebar/node_modules/react-i18next 2>/dev/null || echo "NOT FOUND"
+ls /home/saeed/projects/atlas-platform/node_modules/react-i18next 2>/dev/null || echo "NOT FOUND"
+ls /home/saeed/projects/atlas-platform/core/apps/etebar/node_modules/react-i18next 2>/dev/null || echo "NOT FOUND"
 ```
 اگر نصب نیست → باید `pnpm add react-i18next i18next i18next-browser-languagedetector` در root اجرا شود.
 
@@ -758,13 +758,13 @@ import { StoreClientTopbar } from '@/app/(protected)/store-client/components/com
 <> ... </>
 ```
 
-**3. `@/components/ui/` در فایل‌های partials کپی‌شده — تبدیل به `@etebar/ui`**
+**3. `@/components/ui/` در فایل‌های partials کپی‌شده — تبدیل به `@atlas/ui`**
 
 بعد از `git stash pop`، تمام فایل‌های در `core/apps/payroll/partials/` هنوز نیاز به تبدیل دارند:
 ```bash
 find core/apps/payroll/partials -name "*.tsx" -o -name "*.ts" | \
   xargs grep -l "from '@/components/ui/" | \
-  xargs sed -i "s|from '@/components/ui/[^']*'|from '@etebar/ui'|g"
+  xargs sed -i "s|from '@/components/ui/[^']*'|from '@atlas/ui'|g"
 ```
 ⚠️ این دستور فقط برای named import های تک‌خطی کار می‌کند. Multi-line imports قبلاً fix شده‌اند.
 
@@ -778,7 +778,7 @@ docker compose logs payroll-app --tail=30 | grep "Can't resolve"
 این فایل در partials/mega-menu import می‌شود اما مسیر اشتباه است:
 ```bash
 # پیدا کردن فایل در metronic
-find /home/saeed/projects/etebar/metronic -name "mega-menu-sub-apps*"
+find /home/saeed/projects/atlas-platform/metronic -name "mega-menu-sub-apps*"
 # کپی به payroll
 cp [path] core/apps/payroll/partials/mega-menu/
 ```
@@ -794,7 +794,35 @@ git commit -m "feat(payroll): fix all layout imports and copy missing partials f
 ## نکات مهم برای agent بعدی
 
 1. **اول `git stash pop` بزن** — فایل‌های کپی‌شده در stash هستند
-2. **منبع همیشه `/home/saeed/projects/etebar/metronic/`** — نه etebar app
+2. **منبع همیشه `/home/saeed/projects/atlas-platform/metronic/`** — نه etebar app
 3. **`react-i18next` را install کن** اگر در node_modules root نیست
 4. **هدف نهایی**: `docker compose logs payroll-app` هیچ `Can't resolve` نداشته باشد
 5. **تست**: بعد از fix، آدرس `http://localhost:3003/dashboard` باید لود شود
+
+---
+
+## ✅ کارهای انجام‌شده در سشن سوم
+
+### مشکلات رفع‌شده:
+
+1. **✅ `createContext` باگ** — `'use client'` به `core/packages/ui/components/ui/data-grid-table-dnd-rows.tsx` اضافه شد (خط 1)
+
+2. **✅ بازنویسی صفحات با UI کامل**:
+   - `app/dashboard/page.tsx` — KPI کارت‌ها + آخرین فیش‌ها + پیمان‌های فعال (دو ستون)
+   - `app/dashboard/contracts/page.tsx` — DataGrid + DropdownMenu actions (فعال/غیرفعال)
+   - `app/dashboard/personnel/page.tsx` — DataGrid + avatar initials + DropdownMenu
+   - `app/dashboard/slips/page.tsx` — DataGrid + فیلتر ماه/سال
+   - `app/dashboard/slips/bulk-upload/page.tsx` — بازنویسی کامل با drag & drop zone + نتیجه جزئی
+
+3. **✅ بهبود Sidebar**:
+   - `components/layouts/sidebar/sidebar.tsx` — لوگو با آیکون FileText + class `dark`
+
+### وضعیت فعلی:
+- `docker compose logs payroll-app` بدون خطا — فقط `⚠ Fast Refresh had to perform a full reload` گاهی
+- `http://localhost:3003/dashboard` کار می‌کند
+- همه صفحات با DataGrid metronic pattern پیاده‌سازی شده‌اند
+
+### باقی‌مانده:
+- صفحه ایجاد پیمان جدید (`/dashboard/contracts/new`) — پیاده‌سازی نشده
+- صفحه ایجاد پرسنل جدید (`/dashboard/personnel/new`) — پیاده‌سازی نشده
+- پرتال پرسنل (`/portal/login`, `/portal/payslips`) — UI بررسی نشده

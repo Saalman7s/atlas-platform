@@ -6,7 +6,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@etebar/ui';
+} from '@atlas/ui';
 import {
   ShareProfileSettings,
   ShareProfileUsers,

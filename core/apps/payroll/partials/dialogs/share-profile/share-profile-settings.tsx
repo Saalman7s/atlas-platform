@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { LoaderPinwheel, User } from 'lucide-react';
-import { Button } from '@etebar/ui';
+import { Button } from '@atlas/ui';
 
 export function ShareProfileSettings() {
   return (

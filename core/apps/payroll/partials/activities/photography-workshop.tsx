@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { SquareDashedBottomCode } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@etebar/ui';
-import { Card, CardContent } from '@etebar/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent } from '@atlas/ui';
 import { TimelineItem } from './timeline-item';
 
 const ActivitiesPhotographyWorkshop = () => {

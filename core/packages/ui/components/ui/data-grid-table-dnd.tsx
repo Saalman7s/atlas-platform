@@ -1,3 +1,5 @@
+'use client';
+
 import { CSSProperties, Fragment, useId } from 'react';
 import { Button } from './button';
 import { useDataGrid } from './data-grid';

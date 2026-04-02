@@ -5,7 +5,7 @@ import {
   ContractType, ContractStatus, CreditRequestStatus, IntroductionStatus,
   InstallmentStatus, ExpenseCategory, ExpenseStatus, NotificationType,
   NotificationPriority, PromotionType, PromotionChannel, PromotionStatus,
-} from '@etebar/database'
+} from '@prisma/client'
 
 const db = new PrismaClient()
 

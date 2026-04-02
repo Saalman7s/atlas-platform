@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Rocket } from 'lucide-react';
-import { Card, CardContent } from '@etebar/ui';
+import { Card, CardContent } from '@atlas/ui';
 import { HexagonBadge } from '../common/hexagon-badge';
 
 interface IAddNewProps {

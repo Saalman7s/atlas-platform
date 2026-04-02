@@ -19,8 +19,8 @@ import {
   AvatarImage,
   AvatarIndicator,
   AvatarStatus,
-} from '@etebar/ui';
-import { Button } from '@etebar/ui';
+} from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,8 +30,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from '@etebar/ui';
-import { Input } from '@etebar/ui';
+} from '@atlas/ui';
+import { Input } from '@atlas/ui';
 import {
   Sheet,
   SheetBody,
@@ -39,7 +39,7 @@ import {
   SheetFooter,
   SheetHeader,
   SheetTrigger,
-} from '@etebar/ui';
+} from '@atlas/ui';
 import { AvatarGroup } from '../common/avatar-group';
 
 interface Message {

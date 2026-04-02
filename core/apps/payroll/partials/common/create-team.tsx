@@ -3,8 +3,8 @@
 import { ReactNode } from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import { Button } from '@etebar/ui';
-import { Card, CardContent } from '@etebar/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent } from '@atlas/ui';
 
 export interface CreateTeamProps {
   className?: string;

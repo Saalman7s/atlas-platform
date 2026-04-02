@@ -87,12 +87,12 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
           </div>
 
           {/* Main content */}
-          <div className="flex-1 min-w-0 grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="lg:col-span-2">
-              <SupplierInfoCard supplier={supplier} />
-            </div>
-            <SupplierContractsCard contracts={supplier.contracts} supplierId={id} />
-            <SupplierCreditsCard
+        <div className="flex-1 min-w-0 grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="lg:col-span-2">
+            <SupplierInfoCard supplier={supplier} />
+          </div>
+          <SupplierContractsCard contracts={supplier.contracts as any} supplierId={id} />
+          <SupplierCreditsCard
               totalApproved={Number(creditAgg._sum?.monthlyLimit ?? 0)}
               creditCount={supplier._count.creditRequests}
               recentCredits={supplier.creditRequests}

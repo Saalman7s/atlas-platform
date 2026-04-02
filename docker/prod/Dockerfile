@@ -1,20 +1,25 @@
 # ── Stage 1: deps ─────────────────────────────────────────
-FROM node:20-alpine AS deps
+FROM node:22-alpine AS deps
 RUN npm install -g pnpm
 WORKDIR /app
-COPY package.json pnpm-lock.yaml* .npmrc* ./
+COPY package.json pnpm-lock.yaml .npmrc ./
 RUN pnpm install --frozen-lockfile
 
 # ── Stage 2: builder ──────────────────────────────────────
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
+ARG APP_NAME=etebar
+ENV APP_NAME=${APP_NAME}
 RUN npm install -g pnpm
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN pnpm db:generate && pnpm build
+RUN pnpm --filter @atlas/database db:generate && \
+    pnpm --filter ${APP_NAME} build
 
 # ── Stage 3: runner ───────────────────────────────────────
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
+ARG APP_NAME=etebar
+ENV APP_NAME=${APP_NAME}
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
@@ -23,15 +28,18 @@ ENV HOSTNAME=0.0.0.0
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
 
-COPY --from=builder /app/public ./public
-COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder /app/core/apps/${APP_NAME}/public ./public 2>/dev/null || true
+COPY --from=builder --chown=nextjs:nodejs /app/core/apps/${APP_NAME}/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/core/apps/${APP_NAME}/.next/static ./.next/static
 
-# Copy prisma for migrations
-COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/node_modules/.pnpm ./node_modules/.pnpm
+# Prisma برای migration در startup
+COPY --from=builder /app/core/packages/database/prisma ./prisma
+COPY --from=builder /app/node_modules/.bin/prisma ./node_modules/.bin/prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder /app/node_modules/prisma ./node_modules/prisma
+
+COPY docker/prod/entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
 
 USER nextjs
 EXPOSE 3000
@@ -39,4 +47,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
   CMD wget -qO- http://localhost:3000/api/health || exit 1
 
-CMD ["node", "server.js"]
+ENTRYPOINT ["/entrypoint.sh"]

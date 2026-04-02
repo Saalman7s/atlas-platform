@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Badge } from '@etebar/ui';
-import { Card } from '@etebar/ui';
-import { Progress } from '@etebar/ui';
+import { Badge } from '@atlas/ui';
+import { Card } from '@atlas/ui';
+import { Progress } from '@atlas/ui';
 
 interface ITournamentProps {
   image: string;

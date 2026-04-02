@@ -21,7 +21,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from '@etebar/ui';
+} from '@atlas/ui';
 
 export function DropdownMenu1({ trigger }: { trigger: ReactNode }) {
   return (

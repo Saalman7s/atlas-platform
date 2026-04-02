@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Heart, Mails } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Card } from '@etebar/ui';
+import { Card } from '@atlas/ui';
 
 interface IWorkProps {
   image: string;

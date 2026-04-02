@@ -2,7 +2,7 @@
 
 import { toAbsoluteUrl } from '@/lib/helpers';
 import { cn } from '@/lib/utils';
-import { Avatar, AvatarFallback, AvatarImage } from '@etebar/ui';
+import { Avatar, AvatarFallback, AvatarImage } from '@atlas/ui';
 
 interface Avatar {
   path?: string;

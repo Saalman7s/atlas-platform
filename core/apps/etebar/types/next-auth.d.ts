@@ -1,4 +1,4 @@
-import { Role } from "@prisma/client"
+import { Role } from "@atlas/database"
 import "next-auth"
 import "next-auth/jwt"
 

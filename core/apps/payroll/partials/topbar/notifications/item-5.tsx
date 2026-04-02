@@ -7,7 +7,7 @@ import {
   AvatarImage,
   AvatarIndicator,
   AvatarStatus,
-} from '@etebar/ui';
+} from '@atlas/ui';
 
 interface Item5Props {
   userName: string;

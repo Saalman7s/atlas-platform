@@ -109,7 +109,7 @@ git commit -m "chore: setup pnpm workspace configuration"
 ### محتوای فایل:
 json
 {
-  "name": "etebar-platform",
+  "name": "atlas-platform",
   "version": "1.0.0",
   "private": true,
   "description": "Multi-app platform for Etebar and Payroll systems",

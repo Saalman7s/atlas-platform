@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { Role } from '@etebar/database'
+import { Role } from '@atlas/database'
 import { requireRole } from '@/lib/current-user'
 import { db } from '@/lib/db'
 

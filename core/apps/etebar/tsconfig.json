@@ -26,19 +26,19 @@
       "@/*": [
         "./*"
       ],
-      "@etebar/database": [
+      "@atlas/database": [
         "../../packages/database/src/index.ts"
       ],
-      "@etebar/auth": [
+      "@atlas/auth": [
         "../../packages/auth/index.ts"
       ],
-      "@etebar/types": [
+      "@atlas/types": [
         "../../packages/types/index.ts"
       ],
-      "@etebar/config": [
+      "@atlas/config": [
         "../../packages/config/index.ts"
       ],
-      "@etebar/ui": [
+      "@atlas/ui": [
         "../../packages/ui/index.ts"
       ]
     }

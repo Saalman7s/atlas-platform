@@ -12,7 +12,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { prisma } from '@etebar/database'
+import { prisma } from '@atlas/database'
 // یا: import { db } from '@/lib/db'  ← هر دو یکی هستند
 ```
 
@@ -45,7 +45,7 @@ export function getOrgFilter(user) { ... }       // برای multi-tenant
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { prisma } from '@etebar/database'
+import { prisma } from '@atlas/database'
 
 export async function GET() {
   const session = await getServerSession(authOptions)
@@ -126,7 +126,7 @@ git commit -m "feat(payroll): add payroll-contracts list and create API"
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { prisma } from '@etebar/database'
+import { prisma } from '@atlas/database'
 
 export async function GET(
   _req: NextRequest,
@@ -224,7 +224,7 @@ git commit -m "feat(payroll): add payroll-contract get/update/deactivate API"
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { prisma } from '@etebar/database'
+import { prisma } from '@atlas/database'
 
 // GET /api/payroll-personnel?contractId=xxx&search=xxx&status=active&page=1&limit=20
 export async function GET(req: NextRequest) {
@@ -361,7 +361,7 @@ git commit -m "feat(payroll): add payroll-personnel list and create API"
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { prisma } from '@etebar/database'
+import { prisma } from '@atlas/database'
 
 export async function GET(
   _req: NextRequest,

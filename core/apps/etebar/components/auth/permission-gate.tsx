@@ -2,7 +2,7 @@
 
 import { useSession } from "next-auth/react"
 import { hasPermission, Permission } from "@/lib/rbac"
-import { Role } from "@prisma/client"
+import { Role } from "@atlas/database"
 
 interface PermissionGateProps {
   permission: Permission

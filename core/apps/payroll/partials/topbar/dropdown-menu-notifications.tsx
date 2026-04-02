@@ -11,7 +11,7 @@ import {
   Shield,
   Users,
 } from 'lucide-react';
-import { Button } from '@etebar/ui';
+import { Button } from '@atlas/ui';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,7 +21,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from '@etebar/ui';
+} from '@atlas/ui';
 import {
   Sheet,
   SheetBody,
@@ -29,8 +29,8 @@ import {
   SheetFooter,
   SheetHeader,
   SheetTrigger,
-} from '@etebar/ui';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@etebar/ui';
+} from '@atlas/ui';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@atlas/ui';
 import Item1 from './notifications/item-1';
 import Item2 from './notifications/item-2';
 import Item3 from './notifications/item-3';

@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { CalendarCheck2, SquareDashedBottomCode } from 'lucide-react';
-import { Button } from '@etebar/ui';
-import { Card } from '@etebar/ui';
-import { Progress } from '@etebar/ui';
+import { Button } from '@atlas/ui';
+import { Card } from '@atlas/ui';
+import { Progress } from '@atlas/ui';
 import { AvatarGroup } from '../common/avatar-group';
 import { TimelineItem } from './timeline-item';
 

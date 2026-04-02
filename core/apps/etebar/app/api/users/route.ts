@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/current-user'
-import { Role } from '@etebar/database'
+import { Role } from '@atlas/database'
 
 export async function GET(req: NextRequest) {
   const user = await requireAuth()

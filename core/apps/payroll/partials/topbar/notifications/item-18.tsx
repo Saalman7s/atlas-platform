@@ -8,8 +8,8 @@ import {
   AvatarImage,
   AvatarIndicator,
   AvatarStatus,
-} from '@etebar/ui';
-import { Card } from '@etebar/ui';
+} from '@atlas/ui';
+import { Card } from '@atlas/ui';
 
 interface IItem18Item {
   image: string;

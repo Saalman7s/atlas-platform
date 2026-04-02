@@ -1,2 +1,2 @@
-export { prisma as db } from '@etebar/database'
-export * from '@etebar/database'
+export { prisma as db } from '@atlas/database'
+export * from '@atlas/database'

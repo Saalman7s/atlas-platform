@@ -10,7 +10,7 @@ import {
   NavigationMenuItem,
   NavigationMenuLink,
   NavigationMenuList,
-} from '@etebar/ui';
+} from '@atlas/ui';
 import type { MenuConfig } from '@/config/types';
 
 export function MegaMenu() {

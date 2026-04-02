@@ -1,38 +1,11 @@
-'use client';
+'use client'
+import { type ReactNode } from 'react'
+import { cn } from '@/lib/utils'
 
-import { type ReactNode } from 'react';
-import { cva, type VariantProps } from 'class-variance-authority';
-import { cn } from '@/lib/utils';
-import { useSettings } from '@/providers/settings-provider';
-
-const containerVariants = cva('w-full mx-auto px-4 lg:px-6', {
-  variants: {
-    width: {
-      fixed: 'max-w-[1320px]',
-      fluid: '',
-    },
-  },
-  defaultVariants: {
-    width: 'fixed',
-  },
-});
-
-export interface ContainerProps extends VariantProps<typeof containerVariants> {
-  children?: ReactNode;
-  width?: 'fixed' | 'fluid';
-  className?: string;
-}
-
-export function Container({ children, width, className = '' }: ContainerProps) {
-  const { settings } = useSettings();
-  const effectiveWidth = width ?? settings.container ?? 'fixed';
-
+export function Container({ children, className = '' }: { children?: ReactNode; className?: string }) {
   return (
-    <div
-      data-slot="container"
-      className={cn(containerVariants({ width: effectiveWidth }), className)}
-    >
+    <div data-slot="container" className={cn('w-full mx-auto px-4 lg:px-6', className)}>
       {children}
     </div>
-  );
+  )
 }

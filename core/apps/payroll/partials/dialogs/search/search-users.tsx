@@ -7,9 +7,9 @@ import {
   AccordionMenu,
   AccordionMenuGroup,
   AccordionMenuItem,
-} from '@etebar/ui';
-import { Badge, BadgeDot } from '@etebar/ui';
-import { Button } from '@etebar/ui';
+} from '@atlas/ui';
+import { Badge, BadgeDot } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import { SearchUsersItem } from './types';
 
 export function SearchUsers({

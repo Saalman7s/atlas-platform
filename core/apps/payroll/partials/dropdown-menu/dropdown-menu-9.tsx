@@ -7,8 +7,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@etebar/ui';
-import { Switch } from '@etebar/ui';
+} from '@atlas/ui';
+import { Switch } from '@atlas/ui';
 import { GiveAwardDialog } from '../dialogs/give-award-dialog';
 import { ReportUserDialog } from '../dialogs/report-user-dialog';
 import { ShareProfileDialog } from '../dialogs/share-profile';

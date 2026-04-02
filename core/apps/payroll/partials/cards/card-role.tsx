@@ -3,8 +3,8 @@
 import { ReactNode } from 'react';
 import Link from 'next/link';
 import { EllipsisVertical } from 'lucide-react';
-import { Button } from '@etebar/ui';
-import { Card } from '@etebar/ui';
+import { Button } from '@atlas/ui';
+import { Card } from '@atlas/ui';
 import { HexagonBadge } from '../common/hexagon-badge';
 import { DropdownMenu5 } from '../dropdown-menu/dropdown-menu-5';
 

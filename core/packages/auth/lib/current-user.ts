@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth/next"
+import { redirect } from "next/navigation"
 import { authOptions } from "./auth"
-import { prisma as db, Role } from "@etebar/database"
+import { prisma as db, Role } from "@atlas/database"
 
 export async function currentUser() {
   const session = await getServerSession(authOptions)
@@ -27,8 +28,8 @@ export async function currentUser() {
 
 export async function requireAuth() {
   const user = await currentUser()
-  if (!user) throw new Error("UNAUTHORIZED")
-  if (!user.isActive) throw new Error("ACCOUNT_DISABLED")
+  if (!user) redirect("/login")
+  if (!user.isActive) redirect("/login")
   return user
 }
 

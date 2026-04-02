@@ -16,8 +16,8 @@ import {
   AccordionMenuSub,
   AccordionMenuSubContent,
   AccordionMenuSubTrigger,
-} from '@etebar/ui';
-import { Badge } from '@etebar/ui';
+} from '@atlas/ui';
+import { Badge } from '@atlas/ui';
 
 export interface MenuItem {
   title?: string;

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Card } from '@etebar/ui';
+import { Card } from '@atlas/ui';
 import { AvatarSingle } from '../common/avatar-single';
 import { IAvatar } from './card-author';
 

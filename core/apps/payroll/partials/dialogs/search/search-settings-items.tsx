@@ -1,6 +1,6 @@
 'use client';
 
-import { AccordionMenuItem } from '@etebar/ui';
+import { AccordionMenuItem } from '@atlas/ui';
 import { SearchSettingsItem } from './types';
 
 export function SearchSettingsItems({

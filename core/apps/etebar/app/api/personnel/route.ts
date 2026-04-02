@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { personnelFormSchema } from '@/lib/validations/personnel'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
-import { PersonnelStatus, EmploymentType } from '@etebar/database'
+import { PersonnelStatus, EmploymentType } from '@atlas/database'
 
 function serializePersonnel(item: {
   monthlyLimit: { toString(): string }

@@ -18,7 +18,7 @@ export async function getPersonnelSession(
   if (!token) return null
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET)
-    return payload as PersonnelSession
+    return payload as unknown as PersonnelSession
   } catch {
     return null
   }

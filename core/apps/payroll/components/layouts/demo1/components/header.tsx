@@ -20,14 +20,14 @@ import { toAbsoluteUrl } from '@/lib/helpers';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useScrollPosition } from '@/hooks/use-scroll-position';
-import { Button } from '@etebar/ui';
+import { Button } from '@atlas/ui';
 import {
   Sheet,
   SheetBody,
   SheetContent,
   SheetHeader,
   SheetTrigger,
-} from '@etebar/ui';
+} from '@atlas/ui';
 import { Container } from '@/components/common/container';
 import { Breadcrumb } from './breadcrumb';
 import { MegaMenu } from './mega-menu';

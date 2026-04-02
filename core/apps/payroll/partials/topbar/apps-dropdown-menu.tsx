@@ -3,13 +3,13 @@
 import { ReactNode } from 'react';
 import Link from 'next/link';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@etebar/ui';
+import { Button } from '@atlas/ui';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
-} from '@etebar/ui';
-import { Switch } from '@etebar/ui';
+} from '@atlas/ui';
+import { Switch } from '@atlas/ui';
 
 interface DropdownAppsItem {
   logo: string;

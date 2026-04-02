@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { Copy, Settings } from 'lucide-react';
-import { Button } from '@etebar/ui';
-import { Card } from '@etebar/ui';
+import { Button } from '@atlas/ui';
+import { Card } from '@atlas/ui';
 import { AvatarSingle } from '../common/avatar-single';
 import { INFT2Item, INFT2Props } from './card-ntf2';
 

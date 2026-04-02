@@ -4,7 +4,7 @@
 
 ### ساختار فعلی
 ```
-/home/saeed/projects/etebar/
+/home/saeed/projects/atlas-platform/
 ├── core/
 │   ├── apps/
 │   │   ├── etebar/        ← سامانه کسر از حقوق — در حال اجرا روی port 3002
@@ -53,13 +53,13 @@ import { authOptions } from '@/lib/auth'
 
 const session = await getServerSession(authOptions)
 ```
-> تابع `getServerSession()` بدون پارامتر از `@etebar/auth` **کار نمی‌کند** — باید `authOptions` پاس شود.
+> تابع `getServerSession()` بدون پارامتر از `@atlas/auth` **کار نمی‌کند** — باید `authOptions` پاس شود.
 
-#### ⚠️ import از @etebar/database در API routes
+#### ⚠️ import از @atlas/database در API routes
 ```ts
-import { prisma } from '@etebar/database'
+import { prisma } from '@atlas/database'
 // یا
-import { db } from '@/lib/db'  // که خودش re-export از @etebar/database است
+import { db } from '@/lib/db'  // که خودش re-export از @atlas/database است
 ```
 
 ---
@@ -173,10 +173,10 @@ docker compose exec etebar-app sh -c "
 ```
 
 ### چک‌لیست:
-- [ ] مدل‌ها به انتهای schema.prisma اضافه شدند
-- [ ] Relations به model User اضافه شدند
-- [ ] Migration بدون خطا اجرا شد
-- [ ] Prisma Client تولید شد (migrate dev این کار را خودکار می‌کند)
+- [x] مدل‌ها به انتهای schema.prisma اضافه شدند
+- [x] Relations به model User اضافه شدند
+- [x] Migration بدون خطا اجرا شد
+- [x] Prisma Client تولید شد (migrate dev این کار را خودکار می‌کند)
 
 ### کامیت:
 ```bash
@@ -186,7 +186,7 @@ git commit -m "feat(database): add payroll models (PayrollContract, PayrollPerso
 
 ---
 
-## تسک 1.2: اضافه کردن Types به @etebar/types
+## تسک 1.2: اضافه کردن Types به @atlas/types
 
 ### فایل جدید: `core/packages/types/payroll.ts`
 
@@ -291,5 +291,5 @@ git commit -m "feat(types): add payroll types"
 
 ✅ مدل‌های Prisma با نام‌های صحیح (پیشوند `Payroll`) اضافه شدند  
 ✅ Migration اجرا شد  
-✅ Types مشترک در `@etebar/types` اضافه شدند  
+✅ Types مشترک در `@atlas/types` اضافه شدند  
 ⏭️ بخش بعدی: فایل `PHASE_05_02.md` — API Routes پیمان‌ها و پرسنل

@@ -1,4 +1,4 @@
-import { Role } from '@etebar/database'
+import { Role } from '@atlas/database'
 import { db } from '@/lib/db'
 import { generateNotifications } from '@/lib/notifications/generate'
 

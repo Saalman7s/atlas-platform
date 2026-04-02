@@ -3,7 +3,7 @@
 import {
   AccordionMenu,
   AccordionMenuGroup,
-} from '@etebar/ui';
+} from '@atlas/ui';
 import { SearchIntegrations } from './search-integrations';
 import { SearchSettingsItems } from './search-settings-items';
 import { SearchUsers } from './search-users';

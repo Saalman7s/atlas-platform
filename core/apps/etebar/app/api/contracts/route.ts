@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { createContractSchema } from '@/lib/validations/contract'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
-import { ContractType, ContractStatus } from '@etebar/database'
+import { ContractType, ContractStatus } from '@atlas/database'
 
 function serialize(item: Record<string, unknown> & { fixedFee: any; variableRate: any; advertisingFee: any; maxMonthlyCredit: any }) {
   return {

@@ -9,7 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@etebar/ui';
+} from '@atlas/ui';
 
 export function DropdownMenu4({ trigger }: { trigger: ReactNode }) {
   return (

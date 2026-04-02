@@ -9,7 +9,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@etebar/ui';
+} from '@atlas/ui';
 
 export function AccountDeactivatedDialog({
   open,

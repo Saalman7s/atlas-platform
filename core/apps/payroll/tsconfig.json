@@ -16,11 +16,11 @@
     "plugins": [{ "name": "next" }],
     "paths": {
       "@/*": ["./*"],
-      "@etebar/database": ["../../packages/database/src/index.ts"],
-      "@etebar/auth":     ["../../packages/auth/index.ts"],
-      "@etebar/types":    ["../../packages/types/index.ts"],
-      "@etebar/config":   ["../../packages/config/index.ts"],
-      "@etebar/ui":       ["../../packages/ui/index.ts"]
+      "@atlas/database": ["../../packages/database/src/index.ts"],
+      "@atlas/auth":     ["../../packages/auth/index.ts"],
+      "@atlas/types":    ["../../packages/types/index.ts"],
+      "@atlas/config":   ["../../packages/config/index.ts"],
+      "@atlas/ui":       ["../../packages/ui/index.ts"]
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],

@@ -3,13 +3,13 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@etebar/ui';
+import { Button } from '@atlas/ui';
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '@etebar/ui';
+} from '@atlas/ui';
 import { ImageInput, ImageInputFile } from '@/components/image-input';
 
 export function AvatarInput() {

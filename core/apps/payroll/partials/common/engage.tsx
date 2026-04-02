@@ -2,8 +2,8 @@
 
 import { ReactElement } from 'react';
 import Link from 'next/link';
-import { Button } from '@etebar/ui';
-import { Card, CardContent, CardFooter } from '@etebar/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardFooter } from '@atlas/ui';
 
 export interface EngageProps {
   title: string;

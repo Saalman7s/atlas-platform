@@ -4,8 +4,8 @@ import { ReactNode } from 'react';
 import Link from 'next/link';
 import { LogOut, SquareDashedMousePointer } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@etebar/ui';
-import { Card, CardContent, CardFooter } from '@etebar/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardFooter } from '@atlas/ui';
 
 interface IIntegrationProps {
   logo: string;

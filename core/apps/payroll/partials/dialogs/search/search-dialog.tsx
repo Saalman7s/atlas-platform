@@ -15,7 +15,7 @@ import {
   UserRoundPen,
   UserRoundPlus,
 } from 'lucide-react';
-import { Button } from '@etebar/ui';
+import { Button } from '@atlas/ui';
 import {
   Dialog,
   DialogBody,
@@ -24,10 +24,10 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@etebar/ui';
-import { Input } from '@etebar/ui';
-import { ScrollArea } from '@etebar/ui';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@etebar/ui';
+} from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { ScrollArea } from '@atlas/ui';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@atlas/ui';
 import {
   SearchDocs,
   SearchDocsItem,

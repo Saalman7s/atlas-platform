@@ -1,6 +1,6 @@
 'use client';
 
-import { Button } from '@etebar/ui';
+import { Button } from '@atlas/ui';
 
 const MegaMenuFooter = () => {
   return (

@@ -2,8 +2,8 @@
 
 import { ReactNode } from 'react';
 import { LucideIcon, SquarePen } from 'lucide-react';
-import { Button } from '@etebar/ui';
-import { CardContent } from '@etebar/ui';
+import { Button } from '@atlas/ui';
+import { CardContent } from '@atlas/ui';
 import { HexagonBadge } from '../common/hexagon-badge';
 
 interface INotificationProps {

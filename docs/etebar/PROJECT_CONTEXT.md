@@ -476,12 +476,12 @@ organizationId
 
 # 9. معماری بسته‌های سیستم
 
-@etebar/core
-@etebar/api
-@etebar/web
-@etebar/sync
-@etebar/contracts
-@etebar/importers
+@atlas/core
+@atlas/api
+@atlas/web
+@atlas/sync
+@atlas/contracts
+@atlas/importers
 
 
 ---

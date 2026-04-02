@@ -3,14 +3,14 @@
 import Link from 'next/link';
 import { BadgeCheck } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@etebar/ui';
+import { Button } from '@atlas/ui';
 import {
   Card,
   CardContent,
   CardFooter,
   CardHeader,
-} from '@etebar/ui';
-import { ScrollArea, ScrollBar } from '@etebar/ui';
+} from '@atlas/ui';
+import { ScrollArea, ScrollBar } from '@atlas/ui';
 import { AvatarSingle } from '../common/avatar-single';
 
 interface IAvatar {

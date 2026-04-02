@@ -1,4 +1,4 @@
-import { Role } from '@etebar/database'
+import { Role } from '@atlas/database'
 import { redirect } from 'next/navigation'
 import { currentUser } from '@/lib/current-user'
 import { getSettingsByGroup } from '@/lib/settings/get-settings'

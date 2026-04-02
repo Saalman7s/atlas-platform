@@ -1,4 +1,3 @@
 packages:
-  - '.'
   - 'core/apps/*'
   - 'core/packages/*'

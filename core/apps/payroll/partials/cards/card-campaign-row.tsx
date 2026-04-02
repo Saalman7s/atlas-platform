@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { EllipsisVertical } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Badge } from '@etebar/ui';
-import { Button } from '@etebar/ui';
-import { Card } from '@etebar/ui';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card } from '@atlas/ui';
 import { DropdownMenu3 } from '../dropdown-menu/dropdown-menu-3';
 import { ICampaignItem, ICampaignProps } from './card-campaign';
 

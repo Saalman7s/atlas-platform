@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@etebar/database'
+import { prisma } from '@atlas/database'
 import { createPersonnelToken } from '@/lib/auth-personnel'
 
 export async function POST(req: NextRequest) {

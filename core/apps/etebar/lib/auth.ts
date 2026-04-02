@@ -1,2 +1,2 @@
-export { authOptions } from '@etebar/auth'
-export { default } from '@etebar/auth'
+export { authOptions } from '@atlas/auth'
+export { default } from '@atlas/auth'

@@ -2,10 +2,16 @@
 @import "tw-animate-css";
 
 @source "../../etebar/metronic/components";
+@source "../../../packages/ui/components";
+@source "../components";
+@source "../config";
 @import "../../etebar/metronic/css/config.reui.css";
 @import "../../etebar/metronic/css/demos/demo1.css";
 @import "../../etebar/metronic/components/keenicons/assets/styles.css";
 @import "../../etebar/metronic/css/components/scrollable.css";
+
+/* ── Tailwind safelist: ensure button/spacing classes are always generated ─── */
+@source inline("px-2.5 gap-1.25 gap-1.5 h-7 h-8.5 h-10 size-8.5 min-h-7 min-h-8.5 min-h-10 w-7");
 
 /* ── Vazirmatn Font ─────────────────────────────────────────── */
 @font-face {
@@ -57,6 +63,10 @@
 @layer base {
   * {
     box-sizing: border-box;
+  }
+
+  * {
+    @apply border-border;
   }
 
   body {

@@ -7,8 +7,8 @@ import {
   AccordionMenu,
   AccordionMenuGroup,
   AccordionMenuItem,
-} from '@etebar/ui';
-import { Button } from '@etebar/ui';
+} from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import { SearchIntegrationsItem } from './types';
 
 export function SearchIntegrations({

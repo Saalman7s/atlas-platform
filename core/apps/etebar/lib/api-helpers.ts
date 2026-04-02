@@ -2,13 +2,21 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 
+interface AppUser {
+  id: string
+  name: string
+  email: string
+  role: string
+  organizationId?: string | null
+}
+
 export function jsonError(message: string, status = 400) {
   return NextResponse.json({ success: false, error: message }, { status })
 }
 
 export async function requireSession() {
   const session = await getServerSession(authOptions)
-  return session?.user ?? null
+  return (session?.user as unknown as AppUser) ?? null
 }
 
 /**

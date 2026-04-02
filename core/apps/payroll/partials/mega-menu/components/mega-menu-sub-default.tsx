@@ -6,8 +6,8 @@ import { usePathname } from 'next/navigation';
 import { MenuConfig } from '@/config/types';
 import { cn } from '@/lib/utils';
 import { useMenu } from '@/hooks/use-menu';
-import { Badge } from '@etebar/ui';
-import { NavigationMenuLink } from '@etebar/ui';
+import { Badge } from '@atlas/ui';
+import { NavigationMenuLink } from '@atlas/ui';
 
 const MegaMenuSubDefault = (items: MenuConfig) => {
   const pathname = usePathname();

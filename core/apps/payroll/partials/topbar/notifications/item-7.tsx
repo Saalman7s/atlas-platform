@@ -16,10 +16,10 @@ import {
   AvatarImage,
   AvatarIndicator,
   AvatarStatus,
-} from '@etebar/ui';
-import { Badge } from '@etebar/ui';
-import { Button } from '@etebar/ui';
-import { Card } from '@etebar/ui';
+} from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card } from '@atlas/ui';
 
 export default function Item7() {
   return (

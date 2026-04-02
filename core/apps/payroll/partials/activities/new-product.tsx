@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Users } from 'lucide-react';
-import { Button } from '@etebar/ui';
+import { Button } from '@atlas/ui';
 import { TimelineItem } from './timeline-item';
 
 const ActivitiesNewProduct = () => {

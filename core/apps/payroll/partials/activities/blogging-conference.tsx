@@ -3,9 +3,9 @@
 import { ReactNode } from 'react';
 import Link from 'next/link';
 import { Printer } from 'lucide-react';
-import { Badge } from '@etebar/ui';
-import { Button } from '@etebar/ui';
-import { Card, CardContent } from '@etebar/ui';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent } from '@atlas/ui';
 import { TimelineItem } from './timeline-item';
 
 interface IBloggingConferenceProps {

@@ -9,9 +9,9 @@ import {
   AvatarImage,
   AvatarIndicator,
   AvatarStatus,
-} from '@etebar/ui';
-import { Card } from '@etebar/ui';
-import { Input } from '@etebar/ui';
+} from '@atlas/ui';
+import { Card } from '@atlas/ui';
+import { Input } from '@atlas/ui';
 
 interface ItemProps {
   userName: string;

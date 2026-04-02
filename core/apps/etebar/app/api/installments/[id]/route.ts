@@ -26,7 +26,13 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const organizationId = getOrgFilter(user)
   const { id } = await params
 
-  const item = await db.installment.findFirst({ where: { id, ...(organizationId ? { organizationId } : {}) } })
+  const item = await db.installment.findFirst({
+    where: { id, ...(organizationId ? { organizationId } : {}) },
+    include: {
+      personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true } },
+      supplier: { select: { id: true, name: true, code: true } },
+    },
+  })
   if (!item) return jsonError('قسط یافت نشد', 404)
   return NextResponse.json({ success: true, data: serialize(item) })
 }

@@ -90,7 +90,7 @@ git commit -m "feat(payroll): add file upload helper"
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { prisma } from '@etebar/database'
+import { prisma } from '@atlas/database'
 import { saveUploadedFile, validateFileSize, getFileType } from '@/lib/upload'
 
 // GET /api/payslips?personnelId=xxx&year=1403&month=6
@@ -203,7 +203,7 @@ git commit -m "feat(payroll): add payslip single upload API"
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { prisma } from '@etebar/database'
+import { prisma } from '@atlas/database'
 import { saveUploadedFile, validateFileSize, extractIdentifierFromFileName } from '@/lib/upload'
 
 interface BulkDetail {
@@ -407,7 +407,7 @@ git commit -m "feat(payroll): add personnel JWT auth helper"
 
 ```typescript
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@etebar/database'
+import { prisma } from '@atlas/database'
 
 function generateOTP(): string {
   return Math.floor(100000 + Math.random() * 900000).toString()
@@ -482,7 +482,7 @@ git commit -m "feat(payroll): add OTP send API with rate limiting"
 
 ```typescript
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@etebar/database'
+import { prisma } from '@atlas/database'
 import { createPersonnelToken } from '@/lib/auth-personnel'
 
 export async function POST(req: NextRequest) {
@@ -576,7 +576,7 @@ git commit -m "feat(payroll): add OTP verification and personnel JWT login"
 
 ```typescript
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@etebar/database'
+import { prisma } from '@atlas/database'
 import { getPersonnelSession } from '@/lib/auth-personnel'
 
 // GET /api/portal/my-payslips?year=1403
@@ -601,7 +601,7 @@ export async function GET(req: NextRequest) {
 
 ```typescript
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@etebar/database'
+import { prisma } from '@atlas/database'
 import { getPersonnelSession } from '@/lib/auth-personnel'
 import { readFile } from 'fs/promises'
 import path from 'path'

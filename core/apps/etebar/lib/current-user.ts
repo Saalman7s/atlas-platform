@@ -1,1 +1,1 @@
-export { currentUser, requireAuth, requireRole } from '@etebar/auth'
+export { currentUser, requireAuth, requireRole } from '@atlas/auth'

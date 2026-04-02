@@ -8,9 +8,9 @@ import {
   AvatarImage,
   AvatarIndicator,
   AvatarStatus,
-} from '@etebar/ui';
-import { Button } from '@etebar/ui';
-import { Card } from '@etebar/ui';
+} from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card } from '@atlas/ui';
 
 export default function Item15() {
   return (

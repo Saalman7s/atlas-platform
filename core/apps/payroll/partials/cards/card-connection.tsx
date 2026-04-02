@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { BadgeCheck, CircleCheck, Mail, Users } from 'lucide-react';
-import { Button } from '@etebar/ui';
-import { Card, CardContent, CardFooter } from '@etebar/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardFooter } from '@atlas/ui';
 import { AvatarGroup } from '../common/avatar-group';
 import { AvatarSingle } from '../common/avatar-single';
 

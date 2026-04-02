@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Clock9 } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Card } from '@etebar/ui';
+import { Card } from '@atlas/ui';
 
 interface IPostProps {
   image: string;

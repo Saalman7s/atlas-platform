@@ -1,1 +1,2 @@
-export { Permission, getUserPermissions, hasPermission, requirePermission } from '@etebar/auth'
+export type { Permission } from '@atlas/auth'
+export { getUserPermissions, hasPermission, requirePermission } from '@atlas/auth'

@@ -7,8 +7,8 @@ import {
   AvatarImage,
   AvatarIndicator,
   AvatarStatus,
-} from '@etebar/ui';
-import { Button } from '@etebar/ui';
+} from '@atlas/ui';
+import { Button } from '@atlas/ui';
 
 interface Item3Props {
   userName: string;

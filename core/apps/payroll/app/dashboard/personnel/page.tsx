@@ -1,76 +1,261 @@
 'use client'
-import { useEffect, useState, Suspense } from 'react'
-import { useSearchParams, useRouter } from 'next/navigation'
 
-function PersonnelList() {
-  const [personnel, setPersonnel] = useState<any[]>([])
-  const [total, setTotal] = useState(0)
-  const [loading, setLoading] = useState(true)
-  const searchParams = useSearchParams()
-  const router = useRouter()
-  const search = searchParams.get('search') || ''
+import { useMemo, useState } from 'react'
+import Link from 'next/link'
+import {
+  ColumnDef, getCoreRowModel, getFilteredRowModel,
+  getPaginationRowModel, getSortedRowModel,
+  PaginationState, SortingState, useReactTable,
+} from '@tanstack/react-table'
+import { Plus, Search, X, EllipsisVertical, UserCircle2 } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import {
+  Badge, Button,
+  Card, CardFooter, CardHeader, CardHeading, CardTable, CardToolbar,
+  DataGrid, DataGridColumnHeader, DataGridPagination, DataGridTable,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+  Input, ScrollArea, ScrollBar, Skeleton,
+} from '@atlas/ui'
+import { Container } from '@/components/common/container'
+import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs, ToolbarActions } from '@/components/common/toolbar'
 
-  useEffect(() => {
-    const q = new URLSearchParams({ ...(search && { search }) }).toString()
-    fetch(`/api/payroll-personnel?${q}`)
-      .then(r => r.json())
-      .then(d => { setPersonnel(d.data || []); setTotal(d.pagination?.total || 0); setLoading(false) })
-  }, [search])
-
-  return (
-    <div className="container-fluid py-5">
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-xl font-bold">پرسنل ({total})</h2>
-        <a href="/dashboard/personnel/new" className="btn btn-primary btn-sm">+ پرسنل جدید</a>
-      </div>
-      <div className="card mb-4 p-4">
-        <input
-          className="input input-bordered w-full max-w-sm"
-          placeholder="جستجو (نام، کد ملی، کد پرسنلی)"
-          defaultValue={search}
-          onChange={e => {
-            const v = e.target.value
-            const p = new URLSearchParams(searchParams.toString())
-            if (v) p.set('search', v); else p.delete('search')
-            router.replace(`?${p}`)
-          }}
-        />
-      </div>
-      {loading ? <div>در حال بارگذاری...</div> : (
-        <div className="card">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>نام</th><th>کد ملی</th><th>موبایل</th><th>پیمان</th><th>وضعیت</th><th>فیش‌ها</th>
-              </tr>
-            </thead>
-            <tbody>
-              {personnel.map(p => (
-                <tr key={p.id}>
-                  <td>{p.firstName} {p.lastName}</td>
-                  <td className="font-mono">{p.nationalCode}</td>
-                  <td>{p.mobile}</td>
-                  <td>{p.contract?.name}</td>
-                  <td>
-                    <span className={`badge badge-${p.isActive ? 'success' : 'secondary'}`}>
-                      {p.isActive ? 'فعال' : 'غیرفعال'}
-                    </span>
-                  </td>
-                  <td>{p._count?.payslips ?? 0}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  )
+interface IPersonnel {
+  id: string
+  firstName: string
+  lastName: string
+  nationalCode: string
+  mobile: string
+  personnelCode: string
+  isActive: boolean
+  contract?: { name: string; city: string } | null
+  _count?: { payslips: number }
 }
 
 export default function PersonnelPage() {
+  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
+  const [sorting, setSorting] = useState<SortingState>([])
+  const [searchQuery, setSearchQuery] = useState('')
+  const [inputValue, setInputValue] = useState('')
+
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ['payroll-personnel', pagination, sorting, searchQuery],
+    queryFn: async () => {
+      const params = new URLSearchParams({
+        page: String(pagination.pageIndex + 1),
+        limit: String(pagination.pageSize),
+        ...(searchQuery ? { search: searchQuery } : {}),
+      })
+      const res = await fetch(`/api/payroll-personnel?${params}`)
+      return res.json()
+    },
+    staleTime: 30000,
+  })
+
+  const toggleActive = async (id: string, isActive: boolean) => {
+    const res = await fetch(`/api/payroll-personnel/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isActive: !isActive }),
+    })
+    if (res.ok) {
+      toast.success(!isActive ? 'پرسنل فعال شد' : 'پرسنل غیرفعال شد')
+      refetch()
+    }
+  }
+
+  const columns = useMemo<ColumnDef<IPersonnel>[]>(() => [
+    {
+      accessorKey: 'firstName',
+      id: 'name',
+      header: ({ column }) => <DataGridColumnHeader title="نام پرسنل" visibility column={column} />,
+      cell: ({ row }) => (
+        <div className="flex items-center gap-3">
+          <div className="size-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0 text-primary font-semibold text-xs">
+            {row.original.firstName.charAt(0)}{row.original.lastName.charAt(0)}
+          </div>
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <span className="font-medium text-sm">{row.original.firstName} {row.original.lastName}</span>
+            <span className="text-xs text-muted-foreground font-mono" dir="ltr">{row.original.personnelCode}</span>
+          </div>
+        </div>
+      ),
+      size: 240,
+      meta: { headerTitle: 'نام', skeleton: <div className="flex items-center gap-3"><Skeleton className="size-8 rounded-full" /><div className="space-y-1"><Skeleton className="h-4 w-36" /><Skeleton className="h-3 w-20" /></div></div> },
+      enableSorting: true,
+    },
+    {
+      accessorKey: 'nationalCode',
+      id: 'nationalCode',
+      header: ({ column }) => <DataGridColumnHeader title="کد ملی" visibility column={column} />,
+      cell: ({ row }) => (
+        <span className="text-sm font-mono text-muted-foreground" dir="ltr">{row.original.nationalCode}</span>
+      ),
+      size: 130,
+      meta: { headerTitle: 'کد ملی', skeleton: <Skeleton className="h-4 w-24" /> },
+      enableSorting: false,
+    },
+    {
+      accessorKey: 'mobile',
+      id: 'mobile',
+      header: ({ column }) => <DataGridColumnHeader title="موبایل" visibility column={column} />,
+      cell: ({ row }) => (
+        <span className="text-sm font-mono" dir="ltr">{row.original.mobile}</span>
+      ),
+      size: 130,
+      meta: { headerTitle: 'موبایل', skeleton: <Skeleton className="h-4 w-24" /> },
+      enableSorting: false,
+    },
+    {
+      accessorKey: 'contract',
+      id: 'contract',
+      header: ({ column }) => <DataGridColumnHeader title="پیمان" visibility column={column} />,
+      cell: ({ row }) => (
+        <div className="flex flex-col gap-0.5">
+          <span className="text-sm">{row.original.contract?.name ?? '—'}</span>
+          {row.original.contract?.city && (
+            <span className="text-xs text-muted-foreground">{row.original.contract.city}</span>
+          )}
+        </div>
+      ),
+      size: 180,
+      meta: { headerTitle: 'پیمان', skeleton: <Skeleton className="h-4 w-28" /> },
+      enableSorting: false,
+    },
+    {
+      accessorKey: '_count',
+      id: 'payslips',
+      header: ({ column }) => <DataGridColumnHeader title="فیش‌ها" visibility column={column} />,
+      cell: ({ row }) => (
+        <Badge variant="info" appearance="light" size="sm">
+          {row.original._count?.payslips ?? 0} فیش
+        </Badge>
+      ),
+      size: 90,
+      meta: { headerTitle: 'فیش‌ها', skeleton: <Skeleton className="h-6 w-14" /> },
+      enableSorting: false,
+    },
+    {
+      accessorKey: 'isActive',
+      id: 'isActive',
+      header: ({ column }) => <DataGridColumnHeader title="وضعیت" visibility column={column} />,
+      cell: ({ row }) => (
+        <Badge variant={row.original.isActive ? 'success' : 'secondary'} appearance="light" size="sm">
+          {row.original.isActive ? 'فعال' : 'غیرفعال'}
+        </Badge>
+      ),
+      size: 90,
+      meta: { headerTitle: 'وضعیت', skeleton: <Skeleton className="h-6 w-14" /> },
+      enableSorting: false,
+    },
+    {
+      id: 'actions',
+      header: '',
+      cell: ({ row }) => (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" mode="icon" size="sm" aria-label="عملیات">
+              <EllipsisVertical className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-36">
+            <DropdownMenuItem asChild>
+              <Link href={`/dashboard/slips?personnelId=${row.original.id}`}>
+                مشاهده فیش‌ها
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => toggleActive(row.original.id, row.original.isActive)}>
+              {row.original.isActive ? 'غیرفعال کردن' : 'فعال کردن'}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ),
+      size: 60,
+      meta: { skeleton: <Skeleton className="h-8 w-8" /> },
+      enableSorting: false,
+      enableHiding: false,
+    },
+  ], [])
+
+  const table = useReactTable({
+    columns,
+    data: data?.data || [],
+    pageCount: Math.ceil((data?.pagination?.total || 0) / pagination.pageSize),
+    getRowId: (row: IPersonnel) => row.id,
+    state: { pagination, sorting },
+    columnResizeMode: 'onChange',
+    onPaginationChange: setPagination,
+    onSortingChange: setSorting,
+    getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    manualPagination: true,
+  })
+
   return (
-    <Suspense fallback={<div className="p-6">در حال بارگذاری...</div>}>
-      <PersonnelList />
-    </Suspense>
+    <>
+      <Container>
+        <Toolbar>
+          <ToolbarHeading>
+            <ToolbarBreadcrumbs />
+          </ToolbarHeading>
+          <ToolbarActions>
+            <Button asChild variant="primary" size="sm">
+              <Link href="/dashboard/personnel/new">
+                <Plus className="size-4" />
+                پرسنل جدید
+              </Link>
+            </Button>
+          </ToolbarActions>
+        </Toolbar>
+      </Container>
+      <Container>
+        <DataGrid table={table} recordCount={data?.pagination?.total || 0} isLoading={isLoading}
+          tableLayout={{ columnsResizable: true, columnsPinnable: true, columnsMovable: true, columnsVisibility: true }}
+          tableClassNames={{ edgeCell: 'px-5' }}>
+          <Card>
+            <CardHeader>
+              <CardHeading>
+                <span className="text-base font-semibold">لیست پرسنل</span>
+              </CardHeading>
+              <CardToolbar>
+                <div className="relative">
+                  <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2" />
+                  <Input
+                    placeholder="جستجو (نام، کد ملی، موبایل)..."
+                    value={inputValue}
+                    onChange={(e) => setInputValue(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        setSearchQuery(inputValue)
+                        setPagination(p => ({ ...p, pageIndex: 0 }))
+                      }
+                    }}
+                    className="ps-9 w-64"
+                  />
+                  {inputValue.length > 0 && (
+                    <Button mode="icon" variant="dim" className="absolute end-1.5 top-1/2 -translate-y-1/2 h-6 w-6"
+                      onClick={() => { setSearchQuery(''); setInputValue('') }}>
+                      <X />
+                    </Button>
+                  )}
+                </div>
+              </CardToolbar>
+            </CardHeader>
+            <CardTable>
+              <ScrollArea>
+                <DataGridTable />
+                <ScrollBar orientation="horizontal" />
+              </ScrollArea>
+            </CardTable>
+            <CardFooter>
+              <DataGridPagination />
+            </CardFooter>
+          </Card>
+        </DataGrid>
+      </Container>
+    </>
   )
 }

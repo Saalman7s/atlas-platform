@@ -8,7 +8,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@etebar/ui';
+} from '@atlas/ui';
 
 export function ShareProfileUsers() {
   const items = [

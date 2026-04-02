@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@etebar/database'
+import { prisma } from '@atlas/database'
 import { getPersonnelSession } from '@/lib/auth-personnel'
 
 export async function GET(req: NextRequest) {
