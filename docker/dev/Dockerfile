@@ -1,9 +1,10 @@
-FROM etebar-app:latest
+# ── Atlas App Dev Image (سبک) ─────────────────────────────────────────────────
+# node_modules از core container از طریق named volume می‌آید.
+# برای هر app جدید فقط همین Dockerfile استفاده می‌شود — بدون تغییر.
+FROM atlas-core:dev
 
 ARG APP_NAME=etebar
 ENV APP_NAME=${APP_NAME}
-
-WORKDIR /app
 
 COPY docker/dev/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh

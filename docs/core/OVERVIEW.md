@@ -78,7 +78,7 @@ core/
 
 ---
 
-### فاز 5: پیاده‌سازی ویژگی‌های App فیش حقوقی
+### ✅ فاز 5: پیاده‌سازی ویژگی‌های App فیش حقوقی (کامل شد)
 **مدت زمان تخمینی**: 3-4 روز
 
 **تسک‌های کلیدی**:
@@ -325,20 +325,20 @@ docker compose --profile payroll up -d payroll-app
 ### ساختار packages و resolve (بسیار مهم)
 
 - **packages در node_modules نیستند** — آن‌ها فایل‌های local هستند در `core/packages/`
-- برای resolve شدن `@etebar/*` در هر app، باید **دو جا** تنظیم شود:
+- برای resolve شدن `@atlas/*` در هر app، باید **دو جا** تنظیم شود:
   1. **tsconfig.json** — path aliases برای TypeScript:
   ```json
   "paths": {
-    "@etebar/database": ["../../packages/database/src/index.ts"],
-    "@etebar/auth":     ["../../packages/auth/index.ts"],
-    "@etebar/types":    ["../../packages/types/index.ts"],
-    "@etebar/config":   ["../../packages/config/index.ts"],
-    "@etebar/ui":       ["../../packages/ui/index.ts"]
+    "@atlas/database": ["../../packages/database/src/index.ts"],
+    "@atlas/auth":     ["../../packages/auth/index.ts"],
+    "@atlas/types":    ["../../packages/types/index.ts"],
+    "@atlas/config":   ["../../packages/config/index.ts"],
+    "@atlas/ui":       ["../../packages/ui/index.ts"]
   }
   ```
   2. **next.config.ts** — transpilePackages برای bundler:
   ```ts
-  transpilePackages: ['@etebar/database', '@etebar/auth', '@etebar/types', '@etebar/config', '@etebar/ui']
+  transpilePackages: ['@atlas/database', '@atlas/auth', '@atlas/types', '@atlas/config', '@atlas/ui']
   ```
 - از `workspace:*` در package.json ها **استفاده نکن** — همه چیز از طریق path aliases resolve می‌شود
 - هر app جدید (مثل payroll) باید همین دو تنظیم را داشته باشد
@@ -347,27 +347,27 @@ docker compose --profile payroll up -d payroll-app
 
 | Package | مسیر index |
 |---|---|
-| `@etebar/database` | `core/packages/database/src/index.ts` |
-| `@etebar/auth` | `core/packages/auth/index.ts` |
-| `@etebar/types` | `core/packages/types/index.ts` |
-| `@etebar/config` | `core/packages/config/index.ts` |
-| `@etebar/ui` | `core/packages/ui/index.ts` |
+| `@atlas/database` | `core/packages/database/src/index.ts` |
+| `@atlas/auth` | `core/packages/auth/index.ts` |
+| `@atlas/types` | `core/packages/types/index.ts` |
+| `@atlas/config` | `core/packages/config/index.ts` |
+| `@atlas/ui` | `core/packages/ui/index.ts` |
 
 ### ساختار فعلی پس از فاز 3
 
-- `core/apps/etebar/lib/db.ts` → re-export از `@etebar/database` (singleton prisma با نام `db`)
-- `core/apps/etebar/lib/auth.ts` → re-export از `@etebar/auth`
-- `core/apps/etebar/lib/rbac.ts` → re-export از `@etebar/auth`
-- `core/apps/etebar/lib/current-user.ts` → re-export از `@etebar/auth`
+- `core/apps/etebar/lib/db.ts` → re-export از `@atlas/database` (singleton prisma با نام `db`)
+- `core/apps/etebar/lib/auth.ts` → re-export از `@atlas/auth`
+- `core/apps/etebar/lib/rbac.ts` → re-export از `@atlas/auth`
+- `core/apps/etebar/lib/current-user.ts` → re-export از `@atlas/auth`
 - `core/apps/etebar/prisma/` → **حذف شد**؛ schema و migrations اکنون در `core/packages/database/prisma/`
 - `core/packages/database/prisma/seed.ts` → seed فایل منتقل شده، اجرا از entrypoint.sh
 - **UI components در etebar دست نخورده‌اند** (components/ui/, components/common/) — ۶۶۴ فایل از `@/components/ui/` استفاده می‌کنند که تغییر آن‌ها ریسک بالا دارد
 
 ### packages/auth — وابستگی‌های داخلی
 
-- `packages/auth/lib/auth.ts` از `@etebar/database` (نه `@/lib/db`) import می‌کند
+- `packages/auth/lib/auth.ts` از `@atlas/database` (نه `@/lib/db`) import می‌کند
 - `packages/auth/lib/current-user.ts` از `./auth` (نه `@/lib/auth`) import می‌کند
-- `packages/auth/lib/rbac.ts` از `@etebar/database` (نه `@prisma/client`) import می‌کند
+- `packages/auth/lib/rbac.ts` از `@atlas/database` (نه `@prisma/client`) import می‌کند
 - `packages/auth/index.ts` باید **هم named exports و هم default export** داشته باشد:
   ```ts
   export * from './lib/auth'
@@ -422,7 +422,7 @@ core/apps/<appname>/
 │   │   └── session-provider.tsx
 │   └── ...                     ← کامپوننت‌های مخصوص این app
 ├── lib/
-│   ├── db.ts                   ← re-export از @etebar/database
+│   ├── db.ts                   ← re-export از @atlas/database
 │   └── ...
 ├── public/                     ← فقط symlink یا فایل‌های مخصوص این app
 ├── next.config.ts              ← الگو: دقیقاً مثل etebar
@@ -438,7 +438,7 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
   output: 'standalone',
   images: {},
-  transpilePackages: ['@etebar/database', '@etebar/auth', '@etebar/types', '@etebar/config', '@etebar/ui'],
+  transpilePackages: ['@atlas/database', '@atlas/auth', '@atlas/types', '@atlas/config', '@atlas/ui'],
 };
 
 export default nextConfig;
@@ -465,11 +465,11 @@ export default nextConfig;
     "plugins": [{ "name": "next" }],
     "paths": {
       "@/*": ["./*"],
-      "@etebar/database": ["../../packages/database/src/index.ts"],
-      "@etebar/auth":     ["../../packages/auth/index.ts"],
-      "@etebar/types":    ["../../packages/types/index.ts"],
-      "@etebar/config":   ["../../packages/config/index.ts"],
-      "@etebar/ui":       ["../../packages/ui/index.ts"]
+      "@atlas/database": ["../../packages/database/src/index.ts"],
+      "@atlas/auth":     ["../../packages/auth/index.ts"],
+      "@atlas/types":    ["../../packages/types/index.ts"],
+      "@atlas/config":   ["../../packages/config/index.ts"],
+      "@atlas/ui":       ["../../packages/ui/index.ts"]
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
@@ -481,7 +481,7 @@ export default nextConfig;
 
 ```json
 {
-  "name": "@etebar/<appname>",
+  "name": "@atlas/<appname>",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -505,15 +505,15 @@ export { handler as GET, handler as POST }
 ### lib/db.ts
 
 ```ts
-export { prisma as db } from '@etebar/database'
-export * from '@etebar/database'
+export { prisma as db } from '@atlas/database'
+export * from '@atlas/database'
 ```
 
 ### lib/auth.ts
 
 ```ts
-export { authOptions } from '@etebar/auth'
-export { default } from '@etebar/auth'
+export { authOptions } from '@atlas/auth'
+export { default } from '@atlas/auth'
 ```
 
 ### app/providers.tsx
@@ -561,3 +561,42 @@ export function Providers({ children }: { children: React.ReactNode }) {
 4. **docker**: `payroll-app` service در `docker-compose.yml` آماده است — فقط `--profile payroll` نیاز دارد
 5. **entrypoint.sh**: بدون تغییر — payroll فقط `npm run dev` می‌زند (migration اجرا نمی‌کند)
 6. **NEXTAUTH_URL**: در `.env.development` برای payroll باید `http://localhost:3003` باشد (در docker-compose تنظیم شده)
+### ✅ فاز 6: رفع باگ‌ها و بهبود UI (کامل شد)
+
+**تغییرات انجام‌شده**:
+- `suppressHydrationWarning` به `<body>` در هر دو app اضافه شد (رفع Radix hydration mismatch)
+- `'use client'` به `packages/ui/index.ts` اضافه شد (رفع createContext در SSR)
+- RTL sidebar fix: `lg:end-0` → `lg:start-0` و `border-e` → `border-s` در هر دو app
+- `@layer base { * { @apply border-border; } }` به globals.css هر دو app اضافه شد (رفع border تیره جداول)
+- `table.tsx` هر دو app sync با metronic شد (border-border اضافی حذف شد)
+- `@source inline(...)` برای button spacing classes در globals.css هر دو app
+- `use-sidebar.ts` برای payroll ساخته شد
+- Layout payroll با collapse button کامل شد
+
+---
+
+### ✅ فاز ۷: معماری Docker Multi-Container (کامل شد)
+
+**هدف**: تبدیل از دو image سنگین مستقل به یک معماری سبک multi-container
+
+**تغییرات انجام‌شده**:
+- `docker/core/Dockerfile` ساخته شد — image پایه مشترک (`atlas-core:dev`) با `node:22-bookworm` + pnpm
+- `docker/dev/Dockerfile` بازنویسی شد — هر app فقط از `atlas-core:dev` ارث می‌برد + entrypoint
+- `docker/dev/entrypoint.sh` بازنویسی شد — migration/seed فقط توسط etebar، پاک‌سازی `.next/dev` cache
+- `docker/.npmrc` اضافه شد — registry برای داخل container به `host.docker.internal:4873` تغییر می‌کند
+- `docker-compose.yml` بازنویسی شد — ۵ سرویس: core، etebar، payroll، db، redis
+- `node_modules` از host به صورت `:ro` mount می‌شود — بدون نصب مجدد داخل container
+- سرویس `core` با healthcheck راه‌اندازی شد — etebar و payroll منتظر healthy شدن core می‌مانند
+- اسکریپت‌های `docker:core:build`، `docker:dev:build`، `docker:up`، `docker:down`، `docker:logs` به `package.json` اضافه شد
+- imageهای قدیمی پروژه (etebar-app، atlas-platform-etebar-app و...) حذف شدند — ۴۲GB آزاد شد
+
+**مستندات کامل**: [PHASE_06.md](./PHASE_06.md)
+
+**وضعیت نهایی containers**:
+```
+atlas-core-dev       healthy   (node:22-bookworm + pnpm)
+atlas-etebar-dev     running   port 3002
+atlas-payroll-dev    running   port 3003
+atlas-postgres-dev   healthy   port 5432
+atlas-redis-dev      healthy   port 6379
+```

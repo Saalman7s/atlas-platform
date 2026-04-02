@@ -1,17 +1,40 @@
 services:
-  etebar-app:
+  core:
+    image: atlas-core:dev
+    container_name: atlas-core-dev
+    restart: unless-stopped
+    volumes:
+      - ./core:/app/core:delegated
+      - ./node_modules:/app/node_modules:ro
+      - ./package.json:/app/package.json:ro
+      - ./pnpm-lock.yaml:/app/pnpm-lock.yaml:ro
+      - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
+      - ./docker/.npmrc:/app/.npmrc:ro
+    command: tail -f /dev/null
+    healthcheck:
+      test: ['CMD', 'test', '-f', '/app/node_modules/.bin/next']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - atlas-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  etebar:
     build:
       context: .
       dockerfile: docker/dev/Dockerfile
       args:
         APP_NAME: etebar
-    container_name: etebar-app-dev
+    container_name: atlas-etebar-dev
     restart: unless-stopped
     env_file:
       - .env.development
     environment:
       NODE_ENV: development
-      DATABASE_URL: "postgresql://etebar:etebar@db:5432/etebar"
+      DATABASE_URL: "postgresql://atlas:atlas@db:5432/atlas"
       NEXTAUTH_URL: "http://localhost:3002"
       REDIS_URL: "redis://redis:6379"
     volumes:
@@ -21,28 +44,30 @@ services:
     ports:
       - '3002:3000'
     depends_on:
+      core:
+        condition: service_healthy
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
     networks:
-      - etebar-network
+      - atlas-network
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
-  payroll-app:
+  payroll:
     build:
       context: .
       dockerfile: docker/dev/Dockerfile
       args:
         APP_NAME: payroll
-    container_name: payroll-app-dev
+    container_name: atlas-payroll-dev
     restart: unless-stopped
     env_file:
       - .env.development
     environment:
       NODE_ENV: development
-      DATABASE_URL: "postgresql://etebar:etebar@db:5432/etebar"
+      DATABASE_URL: "postgresql://atlas:atlas@db:5432/atlas"
       NEXTAUTH_URL: "http://localhost:3003"
       REDIS_URL: "redis://redis:6379"
     volumes:
@@ -52,38 +77,38 @@ services:
     ports:
       - '3003:3000'
     depends_on:
+      core:
+        condition: service_healthy
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
     networks:
-      - etebar-network
+      - atlas-network
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    profiles:
-      - payroll
 
   db:
     image: postgres:18-alpine
-    container_name: etebar-postgres
+    container_name: atlas-postgres-dev
     restart: unless-stopped
     environment:
-      POSTGRES_USER: etebar
-      POSTGRES_PASSWORD: etebar
-      POSTGRES_DB: etebar
+      POSTGRES_USER: atlas
+      POSTGRES_PASSWORD: atlas
+      POSTGRES_DB: atlas
     volumes:
       - postgres_dev_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U etebar']
+      test: ['CMD-SHELL', 'pg_isready -U atlas']
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
-      - etebar-network
+      - atlas-network
 
   redis:
     image: redis:7-alpine
-    container_name: etebar-redis
+    container_name: atlas-redis-dev
     restart: unless-stopped
     command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru
     volumes:
@@ -94,7 +119,7 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - etebar-network
+      - atlas-network
 
 volumes:
   postgres_dev_data:
@@ -103,5 +128,5 @@ volumes:
   payroll_next_cache:
 
 networks:
-  etebar-network:
+  atlas-network:
     driver: bridge

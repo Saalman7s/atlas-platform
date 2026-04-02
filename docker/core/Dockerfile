@@ -1,0 +1,11 @@
+# ── Atlas Core Dev Image ──────────────────────────────────────────────────────
+# base: node:22-bookworm (لوکال، از etebar-app:latest گرفته شده)
+# node_modules از host به صورت ro mount می‌شود — نیازی به pnpm install نیست.
+#
+#   docker build --network=host -t atlas-core:dev -f docker/core/Dockerfile .
+#
+FROM node:22-bookworm
+
+RUN npm install -g pnpm --registry http://localhost:4873/ --silent
+
+WORKDIR /app
