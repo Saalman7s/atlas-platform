@@ -13,8 +13,8 @@
 
 ```yaml
 packages:
-  - 'core/apps/*'
-  - 'core/packages/*'
+  - 'apps/*'
+  - 'packages/core/*'
   - 'services/*'
   - 'packages/ai-print/*'
 ```
@@ -37,15 +37,15 @@ mkdir -p packages/ai-print/image-pipeline/src
 mkdir -p packages/ai-print/prompt-engine/src/templates
 
 # Core shared packages (جدید)
-mkdir -p core/packages/nestjs/src
-mkdir -p core/packages/s3/src
-mkdir -p core/packages/wp/src
+mkdir -p packages/core/nestjs/src
+mkdir -p packages/core/s3/src
+mkdir -p packages/core/wp/src
 
 # Dashboard app
-mkdir -p core/apps/ai-print/app/{api,dashboard,login}
-mkdir -p core/apps/ai-print/components/layouts
-mkdir -p core/apps/ai-print/lib
-mkdir -p core/apps/ai-print/public
+mkdir -p apps/ai-print/app/{api,dashboard,login}
+mkdir -p apps/ai-print/components/layouts
+mkdir -p apps/ai-print/lib
+mkdir -p apps/ai-print/public
 
 # WordPress plugin
 mkdir -p plugins/ai-print-wp/includes/{Admin,Api,Frontend,Webhook,WooCommerce}
@@ -220,9 +220,11 @@ cp -r /home/saeed/projects/ai-print-platform/apps/wp-plugin/* plugins/ai-print-w
       REDIS_URL: "redis://redis:6379"
       NEXT_PUBLIC_API_BASE_URL: "http://localhost:4010"
     volumes:
-      - ./core:/app/core:delegated
+      - ./apps:/app/apps:delegated
+      - ./packages:/app/packages:delegated
+      - ./vendor:/app/vendor:delegated
       - ./node_modules:/app/node_modules:ro
-      - ai_print_next_cache:/app/core/apps/ai-print/.next
+      - ai_print_next_cache:/app/apps/ai-print/.next
     ports:
       - '3004:3000'
     depends_on:

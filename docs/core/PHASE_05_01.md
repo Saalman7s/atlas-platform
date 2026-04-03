@@ -22,7 +22,7 @@
 ### نکات فنی حیاتی قبل از شروع
 
 #### ⚠️ تداخل نام مدل‌ها در Schema
-در `core/packages/database/prisma/schema.prisma` مدل‌های زیر **از قبل وجود دارند** و با etebar کار می‌کنند:
+در `packages/core/database/prisma/schema.prisma` مدل‌های زیر **از قبل وجود دارند** و با etebar کار می‌کنند:
 - `model Contract` ← قرارداد اعتبار etebar (با supplierId، organizationId) — **کاملاً متفاوت**
 - `model Personnel` ← پرسنل سازمان etebar (با organizationId) — **کاملاً متفاوت**
 
@@ -66,7 +66,7 @@ import { db } from '@/lib/db'  // که خودش re-export از @atlas/database �
 
 ## تسک 1.1: اضافه کردن مدل‌های Payroll به Schema
 
-### فایل: `core/packages/database/prisma/schema.prisma`
+### فایل: `packages/core/database/prisma/schema.prisma`
 
 مدل‌های زیر را به **انتهای فایل** اضافه کن (بعد از مدل Promotion):
 
@@ -167,7 +167,7 @@ model OTP {
 docker compose exec etebar-app sh -c "
   cd /app && \
   node_modules/.bin/prisma migrate dev \
-    --schema=./core/packages/database/prisma/schema.prisma \
+    --schema=./packages/core/database/prisma/schema.prisma \
     --name add_payroll_models
 "
 ```
@@ -180,7 +180,7 @@ docker compose exec etebar-app sh -c "
 
 ### کامیت:
 ```bash
-git add core/packages/database/prisma/
+git add packages/core/database/prisma/
 git commit -m "feat(database): add payroll models (PayrollContract, PayrollPersonnel, Payslip, OTP)"
 ```
 
@@ -188,7 +188,7 @@ git commit -m "feat(database): add payroll models (PayrollContract, PayrollPerso
 
 ## تسک 1.2: اضافه کردن Types به @atlas/types
 
-### فایل جدید: `core/packages/types/payroll.ts`
+### فایل جدید: `packages/core/types/payroll.ts`
 
 ```typescript
 export interface PayrollContractType {
@@ -264,7 +264,7 @@ export interface BulkUploadResult {
 }
 ```
 
-### ویرایش `core/packages/types/index.ts`:
+### ویرایش `packages/core/types/index.ts`:
 ```typescript
 // خط زیر را اضافه کن
 export * from './payroll'
@@ -272,16 +272,16 @@ export * from './payroll'
 
 ### دستورات:
 ```bash
-cat > core/packages/types/payroll.ts << 'EOF'
+cat > packages/core/types/payroll.ts << 'EOF'
 [محتوای بالا]
 EOF
 
-echo "export * from './payroll'" >> core/packages/types/index.ts
+echo "export * from './payroll'" >> packages/core/types/index.ts
 ```
 
 ### کامیت:
 ```bash
-git add core/packages/types/
+git add packages/core/types/
 git commit -m "feat(types): add payroll types"
 ```
 

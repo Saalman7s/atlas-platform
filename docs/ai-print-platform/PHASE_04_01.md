@@ -5,19 +5,19 @@
 
 ## پیش‌نیاز
 ✅ فاز 3 کامل — API و Worker کار می‌کنند
-✅ `core/apps/ai-print/` skeleton آماده است
+✅ `apps/ai-print/` skeleton آماده است
 
 ---
 
 ## تسک 4.1.1: تنظیم NextAuth
 
-### `core/apps/ai-print/lib/auth.ts`:
+### `apps/ai-print/lib/auth.ts`:
 ```ts
 export { authOptions } from '@atlas/auth'
 export { default } from '@atlas/auth'
 ```
 
-### `core/apps/ai-print/app/api/auth/[...nextauth]/route.ts`:
+### `apps/ai-print/app/api/auth/[...nextauth]/route.ts`:
 ```ts
 export { GET, POST } from '@/lib/auth'
 ```
@@ -28,7 +28,7 @@ export { GET, POST } from '@/lib/auth'
 
 ## تسک 4.1.2: Layout اصلی Metronic
 
-### `core/apps/ai-print/app/layout.tsx`:
+### `apps/ai-print/app/layout.tsx`:
 ```tsx
 import type { Metadata } from 'next'
 import { Providers } from './providers'
@@ -56,16 +56,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
 ## تسک 4.1.3: Sidebar و Header
 
-### `core/apps/ai-print/components/layouts/Sidebar.tsx`:
-از `core/apps/etebar/components/layouts/` الگو بگیر — منوهای:
+### `apps/ai-print/components/layouts/Sidebar.tsx`:
+از `apps/etebar/components/layouts/` الگو بگیر — منوهای:
 - داشبورد
 - سفارشات
 - Jobs
 - Tenants
 - تنظیمات
 
-### `core/apps/ai-print/components/layouts/Header.tsx`:
-از `core/apps/etebar/components/layouts/` الگو بگیر — شامل:
+### `apps/ai-print/components/layouts/Header.tsx`:
+از `apps/etebar/components/layouts/` الگو بگیر — شامل:
 - نام کاربر
 - خروج
 
@@ -75,7 +75,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
 ## تسک 4.1.4: صفحه Login
 
-### `core/apps/ai-print/app/login/page.tsx`:
+### `apps/ai-print/app/login/page.tsx`:
 ```tsx
 'use client'
 import { signIn } from 'next-auth/react'
@@ -111,7 +111,7 @@ export default function LoginPage() {
 
 ## تسک 4.1.5: صفحه Dashboard اصلی
 
-### `core/apps/ai-print/app/dashboard/page.tsx`:
+### `apps/ai-print/app/dashboard/page.tsx`:
 ```tsx
 import { redirect } from 'next/navigation'
 import { getServerSession } from 'next-auth'

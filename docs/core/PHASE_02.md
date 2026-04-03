@@ -3,7 +3,7 @@
 ## ⚠️ نکات مهم قبل از شروع (حاصل از فاز 1)
 
 ### وضعیت واقعی پروژه پس از فاز 1:
-- **همه dependencies در `package.json` روت هستند** — نه در `core/apps/etebar/package.json`
+- **همه dependencies در `package.json` روت هستند** — نه در `apps/etebar/package.json`
 - **`node_modules` فقط در روت** — mount می‌شود به container به صورت read-only
 - **prisma نسخه `6.10.1`** (نه `^5.0.0` که در مستندات قدیمی بود)
 - **react نسخه `19.x`** (نه `^18.2.0`)
@@ -11,28 +11,28 @@
 
 ### قانون طلایی dependencies در packages:
 - **dependency جدید را فقط به `package.json` روت اضافه کن**
-- `package.json` هر package در `core/packages/` فقط `name`، `version`، `scripts` داشته باشد — بدون `dependencies`
+- `package.json` هر package در `packages/core/` فقط `name`، `version`، `scripts` داشته باشد — بدون `dependencies`
 - از `workspace:*` برای ارجاع داخلی استفاده نکن — همه از `node_modules` روت می‌خونند
 
 ### مسیرهای واقعی فایل‌ها در etebar:
-- schema: `core/apps/etebar/prisma/schema.prisma`
-- migrations: `core/apps/etebar/prisma/migrations/`
-- auth logic: `core/apps/etebar/lib/auth.ts`
-- rbac: `core/apps/etebar/lib/rbac.ts`
-- db client: `core/apps/etebar/lib/db.ts`
-- current user: `core/apps/etebar/lib/current-user.ts`
-- constants: `core/apps/etebar/lib/constants/`
-- types: `core/apps/etebar/types/next-auth.d.ts`
-- UI components: `core/apps/etebar/components/ui/`
-- common components: `core/apps/etebar/components/common/`
-- shared components: `core/apps/etebar/components/shared/`
+- schema: `apps/etebar/prisma/schema.prisma`
+- migrations: `apps/etebar/prisma/migrations/`
+- auth logic: `apps/etebar/lib/auth.ts`
+- rbac: `apps/etebar/lib/rbac.ts`
+- db client: `apps/etebar/lib/db.ts`
+- current user: `apps/etebar/lib/current-user.ts`
+- constants: `apps/etebar/lib/constants/`
+- types: `apps/etebar/types/next-auth.d.ts`
+- UI components: `apps/etebar/components/ui/`
+- common components: `apps/etebar/components/common/`
+- shared components: `apps/etebar/components/shared/`
 
 ### مهم — prisma در packages/database:
 - `output` در generator نباید تغییر کند — prisma client باید به `node_modules/@prisma/client` در روت برود
 - migration همچنان از طریق `etebar-app` container اجرا می‌شود (`docker/dev/entrypoint.sh`)
 - بعد از انتقال schema، مسیر در entrypoint.sh باید آپدیت شود:
   ```
-  --schema=./core/packages/database/prisma/schema.prisma
+  --schema=./packages/core/database/prisma/schema.prisma
   ```
 
 ---
@@ -54,7 +54,7 @@
 ### تسک 1.1: ایجاد ساختار packages/database
 
 ```bash
-cd core/packages/database
+cd packages/core/database
 mkdir -p prisma/migrations src
 ```
 
@@ -132,7 +132,7 @@ git commit -m "feat(database): add prisma client singleton export"
 #### بعد از این تسک — آپدیت entrypoint.sh:
 ```bash
 # در docker/dev/entrypoint.sh مسیر schema را تغییر بده:
-node_modules/.bin/prisma migrate deploy --schema=./core/packages/database/prisma/schema.prisma
+node_modules/.bin/prisma migrate deploy --schema=./packages/core/database/prisma/schema.prisma
 ```
 
 ---
@@ -197,7 +197,7 @@ git commit -m "feat(types): add shared type definitions"
 
 ### تسک 3.2: استخراج constants
 
-**ابتدا محتوای `core/apps/etebar/lib/constants/` را بررسی کن** و مقادیر واقعی را کپی کن.
+**ابتدا محتوای `apps/etebar/lib/constants/` را بررسی کن** و مقادیر واقعی را کپی کن.
 
 #### ساختار پایه index.ts:
 ```typescript
@@ -287,7 +287,7 @@ cp -r ../../apps/etebar/components/common ./components/common
 cp -r ../../apps/etebar/components/shared ./components/shared 2>/dev/null || true
 ```
 
-**کامپوننت‌های dashboard-specific را کپی نکن** — آن‌ها داخل `core/apps/etebar` می‌مانند.
+**کامپوننت‌های dashboard-specific را کپی نکن** — آن‌ها داخل `apps/etebar` می‌مانند.
 
 #### index.ts:
 ```typescript
@@ -309,7 +309,7 @@ git commit -m "feat(ui): add shared UI components"
 cd /path/to/etebar
 
 # generate prisma client (اگر schema جابجا شد)
-node_modules/.bin/prisma generate --schema=core/packages/database/prisma/schema.prisma
+node_modules/.bin/prisma generate --schema=packages/core/database/prisma/schema.prisma
 
 # restart container
 docker compose restart etebar-app

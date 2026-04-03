@@ -5,7 +5,7 @@
 
 ## تسک 4.2.1: صفحه لیست سفارشات
 
-### `core/apps/ai-print/app/dashboard/orders/page.tsx`:
+### `apps/ai-print/app/dashboard/orders/page.tsx`:
 ```tsx
 'use client'
 import { useQuery } from '@tanstack/react-query'
@@ -49,7 +49,7 @@ export default function OrdersPage() {
 
 ## تسک 4.2.2: فرم آپلود و ثبت سفارش
 
-### `core/apps/ai-print/app/dashboard/orders/new/page.tsx`:
+### `apps/ai-print/app/dashboard/orders/new/page.tsx`:
 ```tsx
 'use client'
 import { useState } from 'react'

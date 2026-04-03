@@ -231,7 +231,7 @@ core/
 ### ساختار node_modules (بسیار مهم)
 
 - **همه dependencies فقط در `package.json` روت تعریف می‌شوند**
-- `core/apps/*/package.json` فقط `name`، `scripts`، و config مخصوص app (مثل `prisma`) دارد — **هیچ dependency نباید اینجا اضافه شود**
+- `apps/*/package.json` فقط `name`، `scripts`، و config مخصوص app (مثل `prisma`) دارد — **هیچ dependency نباید اینجا اضافه شود**
 - `node_modules/` فقط در روت پروژه وجود دارد و توسط docker-compose به صورت read-only mount می‌شود
 - اگر app خاصی پکیج اضافه‌ای خواست، باز هم در `package.json` روت اضافه می‌شود
 
@@ -254,9 +254,11 @@ pnpm add -D <package-name>
 
 **ساختار volume های docker:**
 ```
-./core         → /app/core        (delegated — source code)
+./apps         → /app/apps        (delegated — apps source code)
+./packages     → /app/packages    (delegated — shared packages source code)
+./vendor       → /app/vendor      (delegated — shared assets مثل metronic)
 ./node_modules → /app/node_modules (read-only — از host)
-named volume   → /app/core/apps/<name>/.next  (cache جداگانه هر app)
+named volume   → /app/apps/<name>/.next  (cache جداگانه هر app)
 ```
 
 **rebuild image (فقط وقتی entrypoint.sh تغییر کرد):**
@@ -272,12 +274,12 @@ docker compose up -d etebar-app
 ```bash
 docker compose run --rm --entrypoint sh etebar-app -c "
   node_modules/.bin/prisma migrate resolve --applied <migration_name> \
-    --schema=./core/packages/database/prisma/schema.prisma
+    --schema=./packages/core/database/prisma/schema.prisma
 "
 ```
 - `prisma/migrations/` را همیشه track کن — فقط `prisma/generated/` باید ignore شود
-- **schema اصلی (پس از فاز 2) در `core/packages/database/prisma/schema.prisma` است** — مسیر قدیمی `core/apps/etebar/prisma/` حذف شده
-- seed فایل: `core/packages/database/prisma/seed.ts`
+- **schema اصلی (پس از فاز 2) در `packages/core/database/prisma/schema.prisma` است** — مسیر قدیمی `apps/etebar/prisma/` حذف شده
+- seed فایل: `packages/core/database/prisma/seed.ts`
 
 ### Git — قوانین
 
@@ -324,7 +326,7 @@ docker compose --profile payroll up -d payroll-app
 
 ### ساختار packages و resolve (بسیار مهم)
 
-- **packages در node_modules نیستند** — آن‌ها فایل‌های local هستند در `core/packages/`
+- **packages در node_modules نیستند** — آن‌ها فایل‌های local هستند در `packages/core/`
 - برای resolve شدن `@atlas/*` در هر app، باید **دو جا** تنظیم شود:
   1. **tsconfig.json** — path aliases برای TypeScript:
   ```json
@@ -347,20 +349,20 @@ docker compose --profile payroll up -d payroll-app
 
 | Package | مسیر index |
 |---|---|
-| `@atlas/database` | `core/packages/database/src/index.ts` |
-| `@atlas/auth` | `core/packages/auth/index.ts` |
-| `@atlas/types` | `core/packages/types/index.ts` |
-| `@atlas/config` | `core/packages/config/index.ts` |
-| `@atlas/ui` | `core/packages/ui/index.ts` |
+| `@atlas/database` | `packages/core/database/src/index.ts` |
+| `@atlas/auth` | `packages/core/auth/index.ts` |
+| `@atlas/types` | `packages/core/types/index.ts` |
+| `@atlas/config` | `packages/core/config/index.ts` |
+| `@atlas/ui` | `packages/core/ui/index.ts` |
 
 ### ساختار فعلی پس از فاز 3
 
-- `core/apps/etebar/lib/db.ts` → re-export از `@atlas/database` (singleton prisma با نام `db`)
-- `core/apps/etebar/lib/auth.ts` → re-export از `@atlas/auth`
-- `core/apps/etebar/lib/rbac.ts` → re-export از `@atlas/auth`
-- `core/apps/etebar/lib/current-user.ts` → re-export از `@atlas/auth`
-- `core/apps/etebar/prisma/` → **حذف شد**؛ schema و migrations اکنون در `core/packages/database/prisma/`
-- `core/packages/database/prisma/seed.ts` → seed فایل منتقل شده، اجرا از entrypoint.sh
+- `apps/etebar/lib/db.ts` → re-export از `@atlas/database` (singleton prisma با نام `db`)
+- `apps/etebar/lib/auth.ts` → re-export از `@atlas/auth`
+- `apps/etebar/lib/rbac.ts` → re-export از `@atlas/auth`
+- `apps/etebar/lib/current-user.ts` → re-export از `@atlas/auth`
+- `apps/etebar/prisma/` → **حذف شد**؛ schema و migrations اکنون در `packages/core/database/prisma/`
+- `packages/core/database/prisma/seed.ts` → seed فایل منتقل شده، اجرا از entrypoint.sh
 - **UI components در etebar دست نخورده‌اند** (components/ui/, components/common/) — ۶۶۴ فایل از `@/components/ui/` استفاده می‌کنند که تغییر آن‌ها ریسک بالا دارد
 
 ### packages/auth — وابستگی‌های داخلی
@@ -387,9 +389,9 @@ docker compose --profile payroll up -d payroll-app
 
 ### Seed
 
-- seed فایل اکنون در `core/packages/database/prisma/seed.ts` است
-- اجرا از `entrypoint.sh`: `node_modules/.bin/tsx core/packages/database/prisma/seed.ts`
-- `prisma.seed` config در `core/packages/database/package.json` تنظیم شده
+- seed فایل اکنون در `packages/core/database/prisma/seed.ts` است
+- اجرا از `entrypoint.sh`: `node_modules/.bin/tsx packages/core/database/prisma/seed.ts`
+- `prisma.seed` config در `packages/core/database/package.json` تنظیم شده
 
 ---
 
@@ -400,7 +402,7 @@ docker compose --profile payroll up -d payroll-app
 ### ساختار فایل‌های ضروری یک app
 
 ```
-core/apps/<appname>/
+apps/<appname>/
 ├── app/
 │   ├── (auth)/
 │   │   ├── layout.tsx          ← layout بدون sidebar
@@ -556,7 +558,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 ### نکات مهم فاز 4
 
 1. **globals.css و metronic**: payroll باید از `../../etebar/metronic/` import کند — مسیر نسبت به `app/globals.css` است
-2. **public/fonts**: فونت‌های Vazirmatn در `core/apps/etebar/public/fonts/` هستند — payroll باید symlink یا کپی داشته باشد
+2. **public/fonts**: فونت‌های Vazirmatn در `apps/etebar/public/fonts/` هستند — payroll باید symlink یا کپی داشته باشد
 3. **tailwind.config**: همان config etebar را کپی کن
 4. **docker**: `payroll-app` service در `docker-compose.yml` آماده است — فقط `--profile payroll` نیاز دارد
 5. **entrypoint.sh**: بدون تغییر — payroll فقط `npm run dev` می‌زند (migration اجرا نمی‌کند)

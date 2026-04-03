@@ -95,7 +95,9 @@ shamefully-hoist=true
 
 ```yaml
 volumes:
-  - ./core:/app/core:delegated
+  - ./apps:/app/apps:delegated
+  - ./packages:/app/packages:delegated
+  - ./vendor:/app/vendor:delegated
   - ./node_modules:/app/node_modules:ro
 ```
 
@@ -147,7 +149,7 @@ docker restart verdaccio
 
 برای اضافه کردن مثلاً `atlas-hr`:
 
-1. فولدر `core/apps/hr` با `package.json` بساز
+1. فولدر `apps/hr` با `package.json` بساز
 2. در `docker-compose.yml` یک سرویس جدید اضافه کن:
 
 ```yaml
@@ -159,7 +161,9 @@ hr:
       APP_NAME: hr
   container_name: atlas-hr-dev
   volumes:
-    - ./core:/app/core:delegated
+    - ./apps:/app/apps:delegated
+    - ./packages:/app/packages:delegated
+    - ./vendor:/app/vendor:delegated
     - ./node_modules:/app/node_modules:ro
   ports:
     - '3004:3000'
@@ -184,8 +188,8 @@ hr:
 **Debian bookworm** (نه alpine/musl) استفاده کند تا native binaries مثل
 `@next/swc` و `prisma-engines` کار کنند.
 
-### node_modules داخل core/apps و core/packages
-فولدرهای `node_modules` داخل workspace packages (مثل `core/apps/etebar/node_modules`)
+### node_modules داخل apps و packages/core
+فولدرهای `node_modules` داخل workspace packages (مثل `apps/etebar/node_modules`)
 همه **symlink** به `../../node_modules/.pnpm/...` هستند و حجم واقعی ندارند.
 این رفتار طبیعی pnpm workspace است و نباید حذف شوند.
 

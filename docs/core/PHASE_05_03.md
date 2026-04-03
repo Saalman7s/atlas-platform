@@ -10,7 +10,7 @@
 
 ### تسک 4.1: ایجاد lib/upload.ts (helper آپلود فایل)
 
-**فایل:** `core/apps/payroll/lib/upload.ts`
+**فایل:** `apps/payroll/lib/upload.ts`
 
 ```typescript
 import { writeFile, mkdir } from 'fs/promises'
@@ -69,14 +69,14 @@ export async function saveUploadedFile(
 
 **دستورات:**
 ```bash
-cat > core/apps/payroll/lib/upload.ts << 'EOF'
+cat > apps/payroll/lib/upload.ts << 'EOF'
 [کد بالا]
 EOF
 ```
 
 **کامیت:**
 ```bash
-git add core/apps/payroll/lib/upload.ts
+git add apps/payroll/lib/upload.ts
 git commit -m "feat(payroll): add file upload helper"
 ```
 
@@ -84,7 +84,7 @@ git commit -m "feat(payroll): add file upload helper"
 
 ### تسک 4.2: API آپلود تکی فیش
 
-**فایل:** `core/apps/payroll/app/api/payslips/route.ts`
+**فایل:** `apps/payroll/app/api/payslips/route.ts`
 
 ```typescript
 import { NextRequest, NextResponse } from 'next/server'
@@ -197,7 +197,7 @@ git commit -m "feat(payroll): add payslip single upload API"
 
 ### تسک 4.3: API آپلود دسته‌ای فیش
 
-**فایل:** `core/apps/payroll/app/api/payslips/bulk-upload/route.ts`
+**فایل:** `apps/payroll/app/api/payslips/bulk-upload/route.ts`
 
 ```typescript
 import { NextRequest, NextResponse } from 'next/server'
@@ -347,7 +347,7 @@ git commit -m "feat(payroll): add bulk payslip upload with auto personnel matchi
 
 ### تسک 5.1: lib/auth-personnel.ts (helper احراز هویت پرسنل)
 
-**فایل:** `core/apps/payroll/lib/auth-personnel.ts`
+**فایل:** `apps/payroll/lib/auth-personnel.ts`
 
 ```typescript
 import { NextRequest } from 'next/server'
@@ -388,14 +388,14 @@ export async function createPersonnelToken(data: PersonnelSession): Promise<stri
 
 **دستورات:**
 ```bash
-cat > core/apps/payroll/lib/auth-personnel.ts << 'EOF'
+cat > apps/payroll/lib/auth-personnel.ts << 'EOF'
 [کد بالا]
 EOF
 ```
 
 **کامیت:**
 ```bash
-git add core/apps/payroll/lib/auth-personnel.ts
+git add apps/payroll/lib/auth-personnel.ts
 git commit -m "feat(payroll): add personnel JWT auth helper"
 ```
 
@@ -403,7 +403,7 @@ git commit -m "feat(payroll): add personnel JWT auth helper"
 
 ### تسک 5.2: API ارسال OTP
 
-**فایل:** `core/apps/payroll/app/api/auth/otp/send/route.ts`
+**فایل:** `apps/payroll/app/api/auth/otp/send/route.ts`
 
 ```typescript
 import { NextRequest, NextResponse } from 'next/server'
@@ -478,7 +478,7 @@ git commit -m "feat(payroll): add OTP send API with rate limiting"
 
 ### تسک 5.3: API تأیید OTP و ورود پرسنل
 
-**فایل:** `core/apps/payroll/app/api/auth/otp/verify/route.ts`
+**فایل:** `apps/payroll/app/api/auth/otp/verify/route.ts`
 
 ```typescript
 import { NextRequest, NextResponse } from 'next/server'
@@ -572,7 +572,7 @@ git commit -m "feat(payroll): add OTP verification and personnel JWT login"
 
 ### تسک 5.4: API فیش‌های پرسنل (مشاهده خودش)
 
-**فایل:** `core/apps/payroll/app/api/portal/my-payslips/route.ts`
+**فایل:** `apps/payroll/app/api/portal/my-payslips/route.ts`
 
 ```typescript
 import { NextRequest, NextResponse } from 'next/server'
@@ -597,7 +597,7 @@ export async function GET(req: NextRequest) {
 }
 ```
 
-**فایل:** `core/apps/payroll/app/api/portal/payslip/[id]/download/route.ts`
+**فایل:** `apps/payroll/app/api/portal/payslip/[id]/download/route.ts`
 
 ```typescript
 import { NextRequest, NextResponse } from 'next/server'

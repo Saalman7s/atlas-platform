@@ -15,12 +15,12 @@
 
 ```
 atlas-platform/
-├── apps/               ← قبلاً core/apps/
+├── apps/               ← قبلاً apps/
 │   ├── etebar/
 │   ├── payroll/
 │   └── ai-print/
 ├── packages/
-│   ├── core/           ← قبلاً core/packages/
+│   ├── core/           ← قبلاً packages/core/
 │   │   ├── auth/       (@atlas/auth)
 │   │   ├── config/     (@atlas/config)
 │   │   ├── database/   (@atlas/database)
@@ -35,7 +35,7 @@ atlas-platform/
 │       ├── image-pipeline/ (@aipp/image-pipeline)
 │       └── prompt-engine/ (@aipp/prompt-engine)
 ├── vendor/
-│   └── metronic/       ← قبلاً core/metronic/ — tracked (نه gitignored)
+│   └── metronic/       ← قبلاً vendor/metronic/ — tracked (نه gitignored)
 ├── services/
 │   └── ai-print-api/   (NestJS — port 4010)
 ├── plugins/

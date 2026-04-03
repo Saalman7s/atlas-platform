@@ -5,7 +5,7 @@
 
 ## پیش‌نیاز
 ✅ فاز 1 و 2 تکمیل شده باشد
-✅ تمام packages در core/packages آماده باشد
+✅ تمام packages در packages/core آماده باشد
 
 ---
 
@@ -15,7 +15,7 @@
 
 #### دستورات:
 ```bash
-cd core/apps/etebar
+cd apps/etebar
 
 #### تغییرات در package.json:
 باید dependencies زیر را اضافه کنی:
@@ -40,7 +40,7 @@ pnpm install
 
 #### کامیت:
 bash
-git add core/apps/etebar/package.json pnpm-lock.yaml
+git add apps/etebar/package.json pnpm-lock.yaml
 git commit -m "refactor(etebar): add workspace dependencies"
 
 #### گزارش:
@@ -56,7 +56,7 @@ git commit -m "refactor(etebar): add workspace dependencies"
 
 #### دستورات:
 bash
-cd core/apps/etebar
+cd apps/etebar
 
 # حذف پوشه prisma (اکنون در packages/database است)
 rm -rf prisma
@@ -89,7 +89,7 @@ git commit -m "refactor(etebar): remove prisma (moved to database package)"
 
 #### دستورات:
 bash
-cd core/apps/etebar
+cd apps/etebar
 
 # پیدا کردن فایل‌های با import از @prisma/client
 grep -r "from '@prisma/client'" --include="*.ts" --include="*.tsx" . | cut -d: -f1 | sort -u > /tmp/prisma-files.txt
@@ -186,7 +186,7 @@ git commit -m "refactor(etebar): update database imports in lib files"
 
 #### دستورات:
 bash
-cd core/apps/etebar
+cd apps/etebar
 
 # بررسی وجود فایل‌ها
 ls -la lib/auth.ts lib/rbac.ts 2>/dev/null || echo "فایل‌ها وجود ندارند"
@@ -254,7 +254,7 @@ git commit -m "refactor(etebar): update auth imports to use auth package"
 
 #### دستورات:
 bash
-cd core/apps/etebar
+cd apps/etebar
 
 # حذف پوشه types
 rm -rf types
@@ -312,7 +312,7 @@ git commit -m "refactor(etebar): update type imports to use types package"
 
 #### دستورات:
 bash
-cd core/apps/etebar
+cd apps/etebar
 
 # پیدا کردن فایل‌های constants یا config
 find . -name "constants.ts" -o -name "config.ts" | grep -v node_modules
@@ -366,7 +366,7 @@ git commit -m "refactor(etebar): update config imports and remove local constant
 
 #### دستورات:
 bash
-cd core/apps/etebar
+cd apps/etebar
 
 # لیست کامپوننت‌های ui و common
 ls -la components/ui 2>/dev/null || echo "پوشه ui وجود ندارد"
@@ -449,7 +449,7 @@ git commit -m "refactor(etebar): update UI component imports"
 
 #### دستورات:
 bash
-cd core/apps/etebar
+cd apps/etebar
 
 # Type check
 pnpm tsc --noEmit

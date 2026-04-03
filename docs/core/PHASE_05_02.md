@@ -37,7 +37,7 @@ export function getOrgFilter(user) { ... }       // برای multi-tenant
 
 ### تسک 2.1: API لیست و ایجاد پیمان
 
-**فایل:** `core/apps/payroll/app/api/payroll-contracts/route.ts`
+**فایل:** `apps/payroll/app/api/payroll-contracts/route.ts`
 
 > نکته: مسیر `payroll-contracts` است نه `contracts` — تا با API احتمالی etebar تداخل نداشته باشد
 
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
 
 **دستورات:**
 ```bash
-cd core/apps/payroll
+cd apps/payroll
 mkdir -p app/api/payroll-contracts
 cat > app/api/payroll-contracts/route.ts << 'EOF'
 [کد بالا]
@@ -120,7 +120,7 @@ git commit -m "feat(payroll): add payroll-contracts list and create API"
 
 ### تسک 2.2: API ویرایش پیمان
 
-**فایل:** `core/apps/payroll/app/api/payroll-contracts/[id]/route.ts`
+**فایل:** `apps/payroll/app/api/payroll-contracts/[id]/route.ts`
 
 ```typescript
 import { NextRequest, NextResponse } from 'next/server'
@@ -218,7 +218,7 @@ git commit -m "feat(payroll): add payroll-contract get/update/deactivate API"
 
 ### تسک 3.1: API لیست و ایجاد پرسنل
 
-**فایل:** `core/apps/payroll/app/api/payroll-personnel/route.ts`
+**فایل:** `apps/payroll/app/api/payroll-personnel/route.ts`
 
 ```typescript
 import { NextRequest, NextResponse } from 'next/server'
@@ -355,7 +355,7 @@ git commit -m "feat(payroll): add payroll-personnel list and create API"
 
 ### تسک 3.2: API ویرایش و غیرفعال‌سازی پرسنل
 
-**فایل:** `core/apps/payroll/app/api/payroll-personnel/[id]/route.ts`
+**فایل:** `apps/payroll/app/api/payroll-personnel/[id]/route.ts`
 
 ```typescript
 import { NextRequest, NextResponse } from 'next/server'

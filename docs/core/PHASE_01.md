@@ -42,13 +42,13 @@ git status
 ### دستورات:
 bash
 # ایجاد ساختار اصلی
-mkdir -p core/apps
-mkdir -p core/packages/ui
-mkdir -p core/packages/database
-mkdir -p core/packages/auth
-mkdir -p core/packages/config
-mkdir -p core/packages/types
-mkdir -p core/metronic
+mkdir -p apps
+mkdir -p packages/core/ui
+mkdir -p packages/core/database
+mkdir -p packages/core/auth
+mkdir -p packages/core/config
+mkdir -p packages/core/types
+mkdir -p vendor/metronic
 
 ### چک‌لیست:
 - [x] پوشه core ایجاد شد
@@ -82,8 +82,8 @@ bash
 # ایجاد فایل در root پروژه (خارج از core)
 cat > pnpm-workspace.yaml << 'EOF'
 packages:
-  - 'core/apps/*'
-  - 'core/packages/*'
+  - 'apps/*'
+  - 'packages/core/*'
 EOF
 
 ### چک‌لیست:
@@ -153,7 +153,7 @@ git commit -m "chore: add root package.json for monorepo"
 
 ---
 
-## تسک 5: انتقال پروژه فعلی به core/apps/etebar
+## تسک 5: انتقال پروژه فعلی به apps/etebar
 
 ### دستورات:
 bash
@@ -164,10 +164,10 @@ rsync -av --progress \
   --exclude 'core' \
   --exclude '.git' \
   --exclude 'pnpm-workspace.yaml' \
-  ./ core/apps/etebar/
+  ./ apps/etebar/
 
 # بررسی انتقال
-ls -la core/apps/etebar/
+ls -la apps/etebar/
 
 ### چک‌لیست:
 - [x] تمام فایل‌های پروژه کپی شدند
@@ -176,7 +176,7 @@ ls -la core/apps/etebar/
 
 ### کامیت:
 bash
-git add core/apps/etebar/
+git add apps/etebar/
 git commit -m "feat: move existing project to apps/etebar"
 
 ### گزارش:
@@ -193,7 +193,7 @@ git commit -m "feat: move existing project to apps/etebar"
 ### دستورات:
 bash
 # ویرایش package.json در apps/etebar
-cd core/apps/etebar
+cd apps/etebar
 
 ### تغییرات لازم در package.json:
 json
@@ -211,7 +211,7 @@ json
 
 ### کامیت:
 bash
-git add core/apps/etebar/package.json
+git add apps/etebar/package.json
 git commit -m "chore: update etebar package.json for monorepo"
 
 ### گزارش:
@@ -270,13 +270,13 @@ dist/
 build/
 
 # Packages
-core/packages/*/dist
-core/packages/*/node_modules
+packages/core/*/dist
+packages/core/*/node_modules
 
 # Apps
-core/apps/*/node_modules
-core/apps/*/.next
-core/apps/*/dist
+apps/*/node_modules
+apps/*/.next
+apps/*/dist
 
 # Logs
 *.log

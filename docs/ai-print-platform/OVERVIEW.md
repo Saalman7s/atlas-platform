@@ -71,16 +71,16 @@ atlas-platform/
 - MinIO API (port 9000): **فقط داخلی** — بدون port روی host، از طریق شبکه Docker
 - MinIO Console (port 9001): روی host **9011** — برای مدیریت فایل‌ها در مرورگر
 - هر app bucket مجزای خودش را دارد (مثلاً `aip-assets`)
-- پکیج مشترک `@atlas/s3` در `core/packages/s3/` برای همه app ها
+- پکیج مشترک `@atlas/s3` در `packages/core/s3/` برای همه app ها
 
 ### ۴. WordPress به عنوان سرویس مشترک هسته
 - **atlas WordPress** (`atlas-wordpress-dev`): سرویس وردپرس مشترک
 - Port: **8090** (host) → 80 (container)
-- پکیج مشترک `@atlas/wp` در `core/packages/wp/` برای integration
+- پکیج مشترک `@atlas/wp` در `packages/core/wp/` برای integration
 - هر app می‌تواند plugin مجزای خودش را داشته باشد
 
 ### ۵. NestJS به عنوان پکیج مشترک و ماژولار
-- **`@atlas/nestjs`** در `core/packages/nestjs/`: فریمورک مشترک NestJS
+- **`@atlas/nestjs`** در `packages/core/nestjs/`: فریمورک مشترک NestJS
 - شامل: base modules, guards, interceptors, common utilities
 - هر app از NestJS مثل `ai-print-api` از این پکیج مشترک استفاده می‌کند
 - ماژول‌های مشترک: StructuredLogger, RateLimit, HealthCheck base, etc.
@@ -93,7 +93,7 @@ atlas-platform/
 
 ### ۷. Dashboard با Metronic
 - Dashboard فعلی (یک‌صفحه‌ای ساده) کاملاً بازنویسی می‌شود
-- از layout و کامپوننت‌های `core/metronic/` و `@atlas/ui` استفاده می‌شود
+- از layout و کامپوننت‌های `vendor/metronic/` و `@atlas/ui` استفاده می‌شود
 - auth با NextAuth (مثل etebar/payroll) — برای ادمین‌ها
 - ارتباط با backend از طریق REST API به `ai-print-api`
 
@@ -111,10 +111,10 @@ atlas-platform/
 **تسک‌های کلیدی**:
 - ایجاد `services/ai-print-api/` با NestJS skeleton
 - ایجاد `packages/ai-print/` با 4 sub-package
-- ایجاد `core/apps/ai-print/` با Next.js skeleton (Metronic layout)
-- ایجاد `core/packages/nestjs/` — پکیج مشترک NestJS (`@atlas/nestjs`)
-- ایجاد `core/packages/s3/` — پکیج مشترک S3/MinIO (`@atlas/s3`)
-- ایجاد `core/packages/wp/` — پکیج مشترک WordPress (`@atlas/wp`)
+- ایجاد `apps/ai-print/` با Next.js skeleton (Metronic layout)
+- ایجاد `packages/core/nestjs/` — پکیج مشترک NestJS (`@atlas/nestjs`)
+- ایجاد `packages/core/s3/` — پکیج مشترک S3/MinIO (`@atlas/s3`)
+- ایجاد `packages/core/wp/` — پکیج مشترک WordPress (`@atlas/wp`)
 - ایجاد `plugins/ai-print-wp/`
 - آپدیت `pnpm-workspace.yaml`
 - آپدیت `docker-compose.yml` (سرویس‌های مشترک: MinIO, WordPress + سرویس app: ai-print-api)
@@ -131,9 +131,9 @@ atlas-platform/
 
 **تسک‌های کلیدی**:
 - انتقال Prisma schema و migrations به `services/ai-print-api/prisma/`
-- استخراج ماژول‌های مشترک NestJS به `core/packages/nestjs/`
+- استخراج ماژول‌های مشترک NestJS به `packages/core/nestjs/`
 - انتقال ماژول‌های NestJS (auth, orders, jobs, storage, ai, pricing, health, dashboard, wp)
-- استخراج MinIO client به `core/packages/s3/`
+- استخراج MinIO client به `packages/core/s3/`
 - انتقال و تنظیم packages (`@aipp/*`)
 - تنظیم environment variables
 - تست API endpoints
@@ -183,7 +183,7 @@ atlas-platform/
 
 **تسک‌های کلیدی**:
 - انتقال plugin به `plugins/ai-print-wp/`
-- استخراج WordPress shared utilities به `core/packages/wp/`
+- استخراج WordPress shared utilities به `packages/core/wp/`
 - تنظیم WooCommerce hooks
 - تست ارتباط plugin با API
 
@@ -218,13 +218,13 @@ atlas-platform/
 - **Controllerها با prefix `api/v1/`** (مثلاً `@Controller('api/v1/orders')`)
 - **هر ماژول در پوشه جداگانه** — `*.module.ts`, `*.service.ts`, `*.controller.ts`
 
-### قوانین Next.js Dashboard (core/apps/):
+### قوانین Next.js Dashboard (apps/):
 - **بدون `dependencies` در `package.json`** — همه از root resolve می‌شوند
 - **import از Metronic** نسبی از `app/globals.css`
 - **auth با NextAuth** از `@atlas/auth`
-- **UI از `@atlas/ui`** و `core/metronic/`
+- **UI از `@atlas/ui`** و `vendor/metronic/`
 
-### قوانین پکیج‌های مشترک (core/packages/):
+### قوانین پکیج‌های مشترک (packages/core/):
 - **فقط `name`، `version`، `scripts`** در `package.json` — بدون `dependencies`
 - **export صحیح** از `index.ts`
 - **قابل استفاده مجدد** توسط همه app ها
@@ -269,7 +269,7 @@ atlas-platform/
 
 ### ⚠️ resolve کردن packages
 - `@aipp/*` packages از `packages/ai-print/` resolve می‌شوند
-- `@atlas/*` packages از `core/packages/` resolve می‌شوند
+- `@atlas/*` packages از `packages/core/` resolve می‌شوند
 - tsconfig.json و next.config.ts باید هر دو تنظیم شوند
 
 ### ⚠️ نکات عملیاتی مهم (بر اساس اجرای واقعی فاز 2)
@@ -290,7 +290,7 @@ atlas-platform/
 
 ## الگوهای مرجع از پروژه اصلی
 
-### tsconfig.json — برای Dashboard (core/apps/ai-print)
+### tsconfig.json — برای Dashboard (apps/ai-print)
 ```json
 {
   "compilerOptions": {
@@ -442,7 +442,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
 ## پکیج‌های مشترک جدید هسته
 
-### `@atlas/nestjs` (`core/packages/nestjs/`)
+### `@atlas/nestjs` (`packages/core/nestjs/`)
 فریمورک مشترک NestJS برای همه سرویس‌های backend:
 - `StructuredLoggerService` — لاگر ساختاریافته
 - `createRateLimitMiddleware` — middleware محدودیت نرخ
@@ -450,13 +450,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
 - NestJS common guards, interceptors, pipes
 - هر app NestJS جدید از این پکیج استفاده می‌کند
 
-### `@atlas/s3` (`core/packages/s3/`)
+### `@atlas/s3` (`packages/core/s3/`)
 کلاینت مشترک MinIO/S3 برای همه app ها:
 - `S3Service` — upload, download, presigned URL, health check
 - تنظیمات bucket per app
 - هم NestJS و هم Next.js app ها می‌توانند استفاده کنند
 
-### `@atlas/wp` (`core/packages/wp/`)
+### `@atlas/wp` (`packages/core/wp/`)
 ابزارهای مشترک WordPress integration:
 - Webhook utilities (HMAC signature)
 - WP REST API client base

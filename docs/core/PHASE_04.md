@@ -20,9 +20,9 @@
 - الگوی دقیق در OVERVIEW.md موجود است — عیناً کپی کن
 
 ### metronic و CSS
-- metronic در `core/apps/etebar/metronic/` است
+- metronic در `apps/etebar/metronic/` است
 - در `globals.css` payroll باید از `../etebar/metronic/` import شود
-- فونت Vazirmatn در `core/apps/etebar/public/fonts/` است — یک `public/fonts` symlink یا دایرکتوری لازم است
+- فونت Vazirmatn در `apps/etebar/public/fonts/` است — یک `public/fonts` symlink یا دایرکتوری لازم است
 
 ### Docker
 - `payroll-app` service در `docker-compose.yml` آماده است (profile: payroll)
@@ -41,7 +41,7 @@
 
 #### دستورات:
 ```bash
-cd core/apps
+cd apps
 
 # ایجاد پوشه payroll
 mkdir -p payroll
@@ -722,7 +722,7 @@ pnpm install
 
 #### دستورات:
 bash
-cd core/apps/payroll
+cd apps/payroll
 pnpm type-check
 
 #### چک‌لیست:
@@ -782,7 +782,7 @@ pnpm dev
 #### گزارش:
 
 ✅ تسک 6.4 انجام شد: راهنمای تست
-📝 دستور: pnpm dev در core/apps/payroll
+📝 دستور: pnpm dev در apps/payroll
 🌐 آدرس: http://localhost:3001
 ⏭️ تسک بعدی: کامیت نهایی
 
@@ -884,16 +884,16 @@ git commit -m "feat: complete phase 4 - payroll app skeleton
 6. نصب و تست موفق
 
 ### 📦 فایل‌های ایجاد شده:
-- `core/apps/payroll/package.json`
-- `core/apps/payroll/tsconfig.json`
-- `core/apps/payroll/next.config.js`
-- `core/apps/payroll/app/layout.tsx`
-- `core/apps/payroll/app/page.tsx`
-- `core/apps/payroll/app/login/page.tsx`
-- `core/apps/payroll/app/dashboard/layout.tsx`
-- `core/apps/payroll/app/dashboard/page.tsx`
-- `core/apps/payroll/app/dashboard/{contracts,personnel,slips}/page.tsx`
-- `core/apps/payroll/README.md`
+- `apps/payroll/package.json`
+- `apps/payroll/tsconfig.json`
+- `apps/payroll/next.config.js`
+- `apps/payroll/app/layout.tsx`
+- `apps/payroll/app/page.tsx`
+- `apps/payroll/app/login/page.tsx`
+- `apps/payroll/app/dashboard/layout.tsx`
+- `apps/payroll/app/dashboard/page.tsx`
+- `apps/payroll/app/dashboard/{contracts,personnel,slips}/page.tsx`
+- `apps/payroll/README.md`
 
 ### 🔄 وضعیت:
 App payroll به عنوان skeleton آماده است و منتظر پیاده‌سازی ویژگی‌ها در فاز 5

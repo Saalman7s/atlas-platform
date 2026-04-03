@@ -5,7 +5,7 @@
 
 ## تسک 4.3.1: صفحه Tenants
 
-### `core/apps/ai-print/app/dashboard/tenants/page.tsx`:
+### `apps/ai-print/app/dashboard/tenants/page.tsx`:
 ```tsx
 'use client'
 export default function TenantsPage() {
@@ -19,7 +19,7 @@ export default function TenantsPage() {
 
 ## تسک 4.3.2: صفحه Provider Health
 
-### `core/apps/ai-print/app/dashboard/providers/page.tsx`:
+### `apps/ai-print/app/dashboard/providers/page.tsx`:
 ```tsx
 'use client'
 import { useQuery } from '@tanstack/react-query'

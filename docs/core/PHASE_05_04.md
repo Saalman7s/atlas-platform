@@ -8,12 +8,12 @@
 ## ⚠️ نکات حیاتی فرانت‌اند payroll
 
 ### منبع اصلی: metronic در روت پروژه
-payroll باید **از `metronic/` در روت پروژه** کپی کند — **نه** از `core/apps/etebar`.
+payroll باید **از `metronic/` در روت پروژه** کپی کند — **نه** از `apps/etebar`.
 
 دلیل: etebar نسخه سفارشی‌شده دارد و تغییرات آن با payroll همخوانی ندارد. منبع اصلی و تمیز همیشه `/home/saeed/projects/atlas-platform/metronic/` است.
 
 ### کامپوننت‌های UI — از `@atlas/ui` استفاده کن
-`core/packages/ui` (package نام `@atlas/ui`) قبلاً راه‌اندازی شده و تمام کامپوننت‌های shadcn/metronic را export می‌کند.
+`packages/core/ui` (package نام `@atlas/ui`) قبلاً راه‌اندازی شده و تمام کامپوننت‌های shadcn/metronic را export می‌کند.
 - **payroll** باید از `@atlas/ui` import کند: `import { Button, Card, ... } from '@atlas/ui'`
 - etebar همچنان از `@/components/ui/` local خود استفاده می‌کند — **دست نزن**
 
@@ -24,10 +24,10 @@ layout کامل metronic (Demo1Layout + sidebar + header + footer + providers) �
 
 ## تسک 6.0: بررسی `@atlas/ui` (پکیج اشتراکی UI)
 
-`core/packages/ui/index.ts` قبلاً ساخته شده و تمام کامپوننت‌های shadcn/metronic را re-export می‌کند. بررسی کن که فایل‌های واقعی کامپوننت‌ها هم در `core/packages/ui/components/` وجود دارند:
+`packages/core/ui/index.ts` قبلاً ساخته شده و تمام کامپوننت‌های shadcn/metronic را re-export می‌کند. بررسی کن که فایل‌های واقعی کامپوننت‌ها هم در `packages/core/ui/components/` وجود دارند:
 
 ```bash
-ls core/packages/ui/components/ui/ 2>/dev/null | head -20
+ls packages/core/ui/components/ui/ 2>/dev/null | head -20
 ```
 
 اگر پوشه خالی است یا وجود ندارد، کپی کن:
@@ -35,20 +35,20 @@ ls core/packages/ui/components/ui/ 2>/dev/null | head -20
 ```bash
 # از metronic root — منبع اصلی
 cp -r /home/saeed/projects/atlas-platform/metronic/components/ui \
-  core/packages/ui/components/ui
+  packages/core/ui/components/ui
 
 cp -r /home/saeed/projects/atlas-platform/metronic/components/common \
-  core/packages/ui/components/common
+  packages/core/ui/components/common
 
 cp -r /home/saeed/projects/atlas-platform/metronic/components/keenicons \
-  core/packages/ui/components/keenicons 2>/dev/null || true
+  packages/core/ui/components/keenicons 2>/dev/null || true
 ```
 
-> ⚠️ فایل `core/packages/ui/index.ts` دست نزن — قبلاً صحیح نوشته شده.
+> ⚠️ فایل `packages/core/ui/index.ts` دست نزن — قبلاً صحیح نوشته شده.
 
 **کامیت:**
 ```bash
-git add core/packages/ui/
+git add packages/core/ui/
 git commit -m "feat(ui): copy metronic components to shared @atlas/ui package"
 ```
 
@@ -62,31 +62,31 @@ git commit -m "feat(ui): copy metronic components to shared @atlas/ui package"
 cd /home/saeed/projects/atlas-platform
 
 # 1. Layout کامل demo1
-mkdir -p core/apps/payroll/components/layouts/demo1
+mkdir -p apps/payroll/components/layouts/demo1
 cp -r metronic/app/components/layouts/demo1/. \
-  core/apps/payroll/components/layouts/demo1/
+  apps/payroll/components/layouts/demo1/
 
 # 2. Hooks
-mkdir -p core/apps/payroll/hooks
-cp metronic/hooks/use-mobile.tsx core/apps/payroll/hooks/
-cp metronic/hooks/use-menu.ts    core/apps/payroll/hooks/
-cp metronic/hooks/use-scroll-position.ts core/apps/payroll/hooks/ 2>/dev/null || true
-cp metronic/hooks/use-mounted.ts core/apps/payroll/hooks/ 2>/dev/null || true
+mkdir -p apps/payroll/hooks
+cp metronic/hooks/use-mobile.tsx apps/payroll/hooks/
+cp metronic/hooks/use-menu.ts    apps/payroll/hooks/
+cp metronic/hooks/use-scroll-position.ts apps/payroll/hooks/ 2>/dev/null || true
+cp metronic/hooks/use-mounted.ts apps/payroll/hooks/ 2>/dev/null || true
 
 # 3. Providers (settings-provider برای Demo1Layout لازم است)
-mkdir -p core/apps/payroll/providers
-cp metronic/providers/settings-provider.tsx core/apps/payroll/providers/
-cp metronic/providers/theme-provider.tsx    core/apps/payroll/providers/ 2>/dev/null || true
-cp metronic/providers/query-provider.tsx    core/apps/payroll/providers/ 2>/dev/null || true
+mkdir -p apps/payroll/providers
+cp metronic/providers/settings-provider.tsx apps/payroll/providers/
+cp metronic/providers/theme-provider.tsx    apps/payroll/providers/ 2>/dev/null || true
+cp metronic/providers/query-provider.tsx    apps/payroll/providers/ 2>/dev/null || true
 
 # 4. Config (types و settings — بدون menu.config که app-specific است)
-mkdir -p core/apps/payroll/config
-cp metronic/config/types.ts          core/apps/payroll/config/
-cp metronic/config/settings.config.ts core/apps/payroll/config/
-cp metronic/config/general.config.ts  core/apps/payroll/config/ 2>/dev/null || true
+mkdir -p apps/payroll/config
+cp metronic/config/types.ts          apps/payroll/config/
+cp metronic/config/settings.config.ts apps/payroll/config/
+cp metronic/config/general.config.ts  apps/payroll/config/ 2>/dev/null || true
 
 # 5. lib/utils.ts
-cp metronic/lib/utils.ts core/apps/payroll/lib/utils.ts 2>/dev/null || \
+cp metronic/lib/utils.ts apps/payroll/lib/utils.ts 2>/dev/null || \
   echo "utils.ts ممکن است قبلاً وجود داشته باشد"
 ```
 
@@ -94,7 +94,7 @@ cp metronic/lib/utils.ts core/apps/payroll/lib/utils.ts 2>/dev/null || \
 
 فایل‌های کپی‌شده از metronic از `@/` استفاده می‌کنند که در payroll هم کار می‌کند (چون `tsconfig.json` payroll مسیر `@/` را به root پروژه map کرده). اما دو مورد نیاز به fix دارند:
 
-**`core/apps/payroll/components/layouts/demo1/components/sidebar-menu.tsx`**
+**`apps/payroll/components/layouts/demo1/components/sidebar-menu.tsx`**
 این فایل از `@/config/menu.config` و `@/components/ui/accordion-menu` و `@/components/ui/badge` import می‌کند. باید import‌های UI را به `@atlas/ui` تغییر دهی:
 
 ```tsx
@@ -122,13 +122,13 @@ import type { MenuConfig, MenuItem } from '@/config/types';
 هر import از `@/components/ui/` را به `@atlas/ui` تغییر بده:
 ```bash
 # پیدا کردن همه import از @/components/ui در layout
-grep -r "from '@/components/ui/" core/apps/payroll/components/layouts/
+grep -r "from '@/components/ui/" apps/payroll/components/layouts/
 ```
 
 ### ایجاد `config/menu.config.tsx` مخصوص payroll
 
 ```tsx
-// core/apps/payroll/config/menu.config.tsx
+// apps/payroll/config/menu.config.tsx
 import { Users, Home, FileText, Upload, Files, Building2 } from 'lucide-react';
 import type { MenuConfig } from './types';
 
@@ -156,7 +156,7 @@ export const MENU_SIDEBAR: MenuConfig = [
 Demo1Layout به `SettingsProvider` نیاز دارد. یک providers wrapper بساز:
 
 ```tsx
-// core/apps/payroll/app/providers.tsx
+// apps/payroll/app/providers.tsx
 'use client';
 import { ReactNode } from 'react';
 import { SessionProvider } from 'next-auth/react';
@@ -179,7 +179,7 @@ export function Providers({ children }: { children: ReactNode }) {
 ### ویرایش `app/dashboard/layout.tsx`
 
 ```tsx
-// core/apps/payroll/app/dashboard/layout.tsx
+// apps/payroll/app/dashboard/layout.tsx
 import { ReactNode } from 'react';
 import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
@@ -195,9 +195,9 @@ export default async function Layout({ children }: { children: ReactNode }) {
 
 **کامیت:**
 ```bash
-git add core/apps/payroll/components/ core/apps/payroll/hooks/ \
-  core/apps/payroll/providers/ core/apps/payroll/config/ \
-  core/apps/payroll/app/providers.tsx core/apps/payroll/app/dashboard/layout.tsx
+git add apps/payroll/components/ apps/payroll/hooks/ \
+  apps/payroll/providers/ apps/payroll/config/ \
+  apps/payroll/app/providers.tsx apps/payroll/app/dashboard/layout.tsx
 git commit -m "feat(payroll): copy Demo1Layout + providers + hooks from metronic root"
 ```
 
@@ -679,7 +679,7 @@ export default function MyPayslipsPage() {
 3. **params در route handler**: باید `await params` شود (Next.js 15+)
 4. **getServerSession**: همیشه با `authOptions` صدا بزن
 5. **UI components**: از `@atlas/ui` import کن — نه از `@/components/ui/` (آن مال etebar است)
-6. **Layout source**: از `metronic/` در روت پروژه کپی کن — نه از `core/apps/etebar/`
+6. **Layout source**: از `metronic/` در روت پروژه کپی کن — نه از `apps/etebar/`
 7. **MenuItem.icon**: از نوع `LucideIcon` است — از `lucide-react` import کن (نه string)
 8. **SettingsProvider**: Demo1Layout به این provider وابسته است — در `app/providers.tsx` wrap کن
 9. **Upload dir**: متغیر `UPLOAD_DIR` در `.env` یا docker-compose تنظیم شود
@@ -731,13 +731,13 @@ git stash pop
 ```bash
 # بررسی اینکه آیا در etebar نصبه
 ls /home/saeed/projects/atlas-platform/node_modules/react-i18next 2>/dev/null || echo "NOT FOUND"
-ls /home/saeed/projects/atlas-platform/core/apps/etebar/node_modules/react-i18next 2>/dev/null || echo "NOT FOUND"
+ls /home/saeed/projects/atlas-platform/apps/etebar/node_modules/react-i18next 2>/dev/null || echo "NOT FOUND"
 ```
 اگر نصب نیست → باید `pnpm add react-i18next i18next i18next-browser-languagedetector` در root اجرا شود.
 
 **2. `StoreClientTopbar` در `header.tsx` — وجود ندارد در payroll**
 
-در `core/apps/payroll/components/layouts/demo1/components/header.tsx` این import وجود دارد:
+در `apps/payroll/components/layouts/demo1/components/header.tsx` این import وجود دارد:
 ```ts
 import { StoreClientTopbar } from '@/app/(protected)/store-client/components/common/topbar';
 ```
@@ -760,9 +760,9 @@ import { StoreClientTopbar } from '@/app/(protected)/store-client/components/com
 
 **3. `@/components/ui/` در فایل‌های partials کپی‌شده — تبدیل به `@atlas/ui`**
 
-بعد از `git stash pop`، تمام فایل‌های در `core/apps/payroll/partials/` هنوز نیاز به تبدیل دارند:
+بعد از `git stash pop`، تمام فایل‌های در `apps/payroll/partials/` هنوز نیاز به تبدیل دارند:
 ```bash
-find core/apps/payroll/partials -name "*.tsx" -o -name "*.ts" | \
+find apps/payroll/partials -name "*.tsx" -o -name "*.ts" | \
   xargs grep -l "from '@/components/ui/" | \
   xargs sed -i "s|from '@/components/ui/[^']*'|from '@atlas/ui'|g"
 ```
@@ -780,12 +780,12 @@ docker compose logs payroll-app --tail=30 | grep "Can't resolve"
 # پیدا کردن فایل در metronic
 find /home/saeed/projects/atlas-platform/metronic -name "mega-menu-sub-apps*"
 # کپی به payroll
-cp [path] core/apps/payroll/partials/mega-menu/
+cp [path] apps/payroll/partials/mega-menu/
 ```
 
 **6. commit نهایی بعد از fix همه خطاها**
 ```bash
-git add core/apps/payroll/
+git add apps/payroll/
 git commit -m "feat(payroll): fix all layout imports and copy missing partials from metronic"
 ```
 
@@ -805,7 +805,7 @@ git commit -m "feat(payroll): fix all layout imports and copy missing partials f
 
 ### مشکلات رفع‌شده:
 
-1. **✅ `createContext` باگ** — `'use client'` به `core/packages/ui/components/ui/data-grid-table-dnd-rows.tsx` اضافه شد (خط 1)
+1. **✅ `createContext` باگ** — `'use client'` به `packages/core/ui/components/ui/data-grid-table-dnd-rows.tsx` اضافه شد (خط 1)
 
 2. **✅ بازنویسی صفحات با UI کامل**:
    - `app/dashboard/page.tsx` — KPI کارت‌ها + آخرین فیش‌ها + پیمان‌های فعال (دو ستون)
