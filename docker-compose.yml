@@ -137,6 +137,7 @@ services:
       PORT: 4010
       API_HOST: 0.0.0.0
       AIP_DATABASE_URL: "postgresql://atlas:atlas@db:5432/aip_db"
+      QUEUE_PREFIX: aipp
       REDIS_HOST: redis
       REDIS_PORT: 6379
       MINIO_ENDPOINT: minio
@@ -188,7 +189,7 @@ services:
     image: redis:7-alpine
     container_name: atlas-redis-dev
     restart: unless-stopped
-    command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru
+    command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy noeviction
     volumes:
       - redis_dev_data:/data
     healthcheck:

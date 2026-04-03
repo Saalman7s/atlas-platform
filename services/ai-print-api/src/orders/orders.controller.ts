@@ -5,7 +5,7 @@ import type { AuthTenant } from '../auth/current-tenant.decorator';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { OrdersService } from './orders.service';
 
-@Controller('api/v1/orders')
+@Controller('api/v1/internal/orders')
 @UseGuards(TenantAuthGuard)
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}

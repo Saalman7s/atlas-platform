@@ -12,7 +12,7 @@ import { createHmac } from 'node:crypto';
 import { AiFallbackService } from '../ai/ai-fallback.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MinioService } from '../storage/minio.service';
-import { IMAGE_JOB_QUEUE_NAME } from './jobs.constants';
+import { IMAGE_JOB_QUEUE_NAME, IMAGE_JOB_QUEUE_PREFIX } from './jobs.constants';
 import { JobsService } from './jobs.service';
 
 type ProcessJobPayload = {
@@ -55,6 +55,7 @@ export class JobWorkerService implements OnModuleInit, OnApplicationShutdown {
 
     this.queueEvents = new QueueEvents(IMAGE_JOB_QUEUE_NAME, {
       connection,
+      prefix: IMAGE_JOB_QUEUE_PREFIX,
     });
     await this.queueEvents.waitUntilReady();
 
@@ -71,6 +72,7 @@ export class JobWorkerService implements OnModuleInit, OnApplicationShutdown {
       async (job: Job<ProcessJobPayload>) => this.processJob(job),
       {
         connection,
+        prefix: IMAGE_JOB_QUEUE_PREFIX,
         concurrency: Number(process.env['JOB_WORKER_CONCURRENCY'] ?? 3),
       },
     );

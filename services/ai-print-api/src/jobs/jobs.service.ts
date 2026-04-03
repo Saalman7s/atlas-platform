@@ -4,6 +4,7 @@ import { Queue } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   IMAGE_JOB_DEAD_LETTER_QUEUE_NAME,
+  IMAGE_JOB_QUEUE_PREFIX,
   IMAGE_JOB_QUEUE_NAME,
   PROCESS_JOB_NAME,
 } from './jobs.constants';
@@ -30,6 +31,7 @@ export class JobsService {
 
     this.queue = new Queue(IMAGE_JOB_QUEUE_NAME, {
       connection,
+      prefix: IMAGE_JOB_QUEUE_PREFIX,
       defaultJobOptions: {
         attempts: Number(process.env['JOB_ATTEMPTS'] ?? 3),
         backoff: {
@@ -43,6 +45,7 @@ export class JobsService {
 
     this.deadLetterQueue = new Queue(IMAGE_JOB_DEAD_LETTER_QUEUE_NAME, {
       connection,
+      prefix: IMAGE_JOB_QUEUE_PREFIX,
       defaultJobOptions: {
         removeOnComplete: 1_000,
         removeOnFail: false,

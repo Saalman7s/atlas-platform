@@ -31,7 +31,25 @@
 ### ⚠️ نکات احتیاطی برای شروع فاز 3
 - Runtime فعلی API روی Prisma `6.10.1` پایدار شده است (هم‌راستا با `@atlas/database`)
 - اگر دوباره token endpointها 500 شدند، اول بررسی کن migration/schema در `aip_db` sync باشد
-- warning مربوط به Redis eviction (`allkeys-lru`) فعلاً blocking نیست، اما برای production باید `noeviction` شود
+- Redis اکنون روی `noeviction` تنظیم شده تا Worker/BullMQ پایدار بماند
+
+## گزارش اجرایی نهایی فاز 3 (به‌روز شده)
+
+### ✅ خروجی نهایی پیاده‌سازی‌شده
+- BullMQ queue/worker/DLQ با prefix مشترک `aipp:` روی Redis atlas فعال شد.
+- `JobWorkerService` کامل با lifecycle، webhook امضاشده HMAC، retry و DLQ فعال است.
+- تداخل route سفارشات رفع شد: endpointهای عمومی روی `api/v1/orders/*` و endpoint داخلی روی `api/v1/internal/orders/*`.
+- MinIO flow کامل (upload/read/presigned URL) برای original/preview/print-ready کار می‌کند.
+- AI fallback و pipeline و prompt-engine با بسته‌های `@aipp/*` در runtime resolve و اجرا می‌شوند.
+
+### ✅ اعتبارسنجی واقعی E2E
+- `GET /api/v1/health/ready` → `200` (DB + Redis + MinIO = ok)
+- `POST /api/v1/orders/upload` → `inputFile.id` ایجاد شد
+- `POST /api/v1/orders` → `orderId` و `jobId` ایجاد شد
+- پردازش Worker انجام شد و وضعیت سفارش به `PREVIEW_READY` رسید
+- `POST /api/v1/orders/:id/release` → وضعیت `PRINT_READY` و `downloadUrl` برگشت
+- `GET /api/v1/jobs/:id` → وضعیت `COMPLETED`
+- کلیدهای Redis با الگوی `aipp:*` مشاهده شدند (ایزولیشن queue تایید شد)
 
 ## ⚠️ نکات معماری مهم
 - Worker فعلاً **in-process** درون NestJS API اجرا می‌شود (نه container جداگانه)

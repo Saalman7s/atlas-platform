@@ -15,13 +15,13 @@
 ## ساختار نهایی در Atlas Platform
 ```
 atlas-platform/
-├── core/
-│   ├── apps/
-│   │   ├── etebar/              ← موجود — port 3002
-│   │   ├── payroll/             ← موجود — port 3003
-│   │   └── ai-print/           ← جدید — Dashboard (Next.js + Metronic) — port 3004
-│   │
-│   ├── packages/
+├── apps/
+│   ├── etebar/                  ← موجود — port 3002
+│   ├── payroll/                 ← موجود — port 3003
+│   └── ai-print/                ← جدید — Dashboard (Next.js + Metronic) — port 3004
+│
+├── packages/
+│   ├── core/
 │   │   ├── database/            ← موجود (Prisma shared)
 │   │   ├── auth/                ← موجود (NextAuth shared)
 │   │   ├── types/               ← موجود
@@ -31,19 +31,19 @@ atlas-platform/
 │   │   ├── s3/                  ← جدید — @atlas/s3 (MinIO/S3 shared client)
 │   │   └── wp/                  ← جدید — @atlas/wp (WordPress integration shared)
 │   │
+│   └── ai-print/                ← جدید — shared packages
+│       ├── core/                ← @aipp/core (types, constants)
+│       ├── ai-providers/        ← @aipp/ai-providers
+│       ├── image-pipeline/      ← @aipp/image-pipeline
+│       └── prompt-engine/       ← @aipp/prompt-engine
+│
+├── vendor/
 │   └── metronic/                ← قالب مرجع UI
 │
 ├── services/
 │   └── ai-print-api/            ← جدید — NestJS API (port 4010)
 │       ├── prisma/              ← schema مستقل (DB `aip_db` در atlas PostgreSQL)
 │       └── src/                 ← ماژول‌های NestJS
-│
-├── packages/
-│   └── ai-print/               ← جدید — shared packages
-│       ├── core/                ← @aipp/core (types, constants)
-│       ├── ai-providers/        ← @aipp/ai-providers
-│       ├── image-pipeline/      ← @aipp/image-pipeline
-│       └── prompt-engine/       ← @aipp/prompt-engine
 │
 ├── plugins/
 │   └── ai-print-wp/            ← جدید — WordPress plugin (PHP)
@@ -280,6 +280,16 @@ atlas-platform/
   - `apiToken: dev-token-default`
 - در command های `docker-compose.yml` اگر جاوااسکریپت inline شامل `$` بود، باید escape شود (`$$`) تا compose آن را interpolate نکند
 - اگر `class-validator`/`class-transformer` نصب نشد، قبل از هر workaround ابتدا mirror/registry را بررسی و sync کنید
+
+### ⚠️ نکات اجرایی تکمیلی (بر اساس اجرای واقعی فاز 3)
+- برای BullMQ روی Redis مشترک، حتماً prefix صف را نگه دارید: `QUEUE_PREFIX=aipp` (خروجی کلیدها باید با `aipp:` شروع شود)
+- Redis dev برای queue باید `--maxmemory-policy noeviction` باشد؛ `allkeys-lru` باعث ناپایداری Worker می‌شود
+- endpointهای عمومی order برای جریان WP/Queue روی `api/v1/orders/*` هستند؛ هر endpoint داخلی جدید را روی مسیر جدا (`api/v1/internal/*`) تعریف کن تا route collision رخ ندهد
+- مسیر golden test فاز 3 برای Agentها: `health/ready → orders/upload → orders → orders/:id → orders/:id/release → jobs/:id`
+- خروجی E2E معتبر است وقتی:
+  - وضعیت سفارش `PREVIEW_READY` سپس `PRINT_READY` شود
+  - وضعیت job برابر `COMPLETED` شود
+  - فایل‌های `PREVIEW` و `PRINT_READY` در MinIO ثبت شده باشند
 
 ### ⚠️ تست قبل از commit
 - بعد از هر تغییر مهم، build بزن: `pnpm --filter <name> build`

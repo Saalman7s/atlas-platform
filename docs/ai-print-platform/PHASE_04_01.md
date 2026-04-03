@@ -1,5 +1,20 @@
 # فاز 4 — بخش 1: Dashboard Layout و Auth
 
+## گزارش واقعی فازهای قبلی (برای شروع دقیق فاز ۴)
+
+### ✅ وضعیت واقعی فاز 1 تا 3
+- ساختار نهایی monorepo با مسیرهای `apps/*`, `packages/core/*`, `packages/ai-print/*`, `services/ai-print-api` تثبیت شده است.
+- API فاز 2/3 روی `4010` پایدار اجرا می‌شود و مسیرهای health/pricing/dashboard با توکن پیش‌فرض پاس می‌شوند.
+- Worker فاز 3 به‌صورت in-process داخل `ai-print-api` فعال است و BullMQ روی Redis مشترک با prefix `aipp:` ایزوله شده است.
+- فلوی واقعی E2E پاس شده: `upload → order → process → preview_ready → release(print_ready)`.
+
+### ⚠️ اصلاح‌های مهم که در فاز ۴ باید رعایت شوند
+- مسیرهای عمومی سفارشات فقط از `WpOrdersController` ارائه می‌شوند: `api/v1/orders/*`.
+- `OrdersController` برای جلوگیری از تداخل route روی مسیر داخلی منتقل شده: `api/v1/internal/orders`.
+- در `docker-compose.yml` برای `ai-print-api` متغیر `QUEUE_PREFIX=aipp` باید حفظ شود.
+- Redis برای پایداری queue روی `noeviction` تنظیم شده؛ به `allkeys-lru` برنگردد.
+- در inline script های compose، متد `$disconnect` باید با `$$disconnect` نوشته شود تا compose آن را interpolate نکند.
+
 ## هدف
 ایجاد layout اصلی Dashboard با Metronic و تنظیم NextAuth برای ادمین‌ها.
 
