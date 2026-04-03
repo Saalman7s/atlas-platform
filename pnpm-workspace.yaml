@@ -1,3 +1,5 @@
 packages:
-  - 'core/apps/*'
-  - 'core/packages/*'
+  - 'apps/*'
+  - 'packages/core/*'
+  - 'services/*'
+  - 'packages/ai-print/*'

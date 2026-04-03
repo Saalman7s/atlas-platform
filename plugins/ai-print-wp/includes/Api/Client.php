@@ -1,0 +1,104 @@
+<?php
+
+namespace AIPP\Api;
+
+class Client {
+    private string $baseUrl;
+    private string $token;
+
+    public function __construct() {
+        $this->baseUrl = rtrim((string) get_option('aipp_api_url', 'http://localhost:4010'), '/');
+        $this->token = (string) get_option('aipp_api_token', '');
+    }
+
+    public function submitOrder(array $payload): array {
+        return $this->request('POST', '/api/v1/orders', $payload);
+    }
+
+    public function uploadInputImage(string $filePath, string $mimeType, string $fileName): array {
+        if (!file_exists($filePath)) {
+            return [
+                'success' => false,
+                'error' => 'Input file not found on server',
+            ];
+        }
+
+        $payload = file_get_contents($filePath);
+        if ($payload === false) {
+            return [
+                'success' => false,
+                'error' => 'Unable to read input file',
+            ];
+        }
+
+        $boundary = '----aipp-' . wp_generate_password(16, false, false);
+        $multipartBody = '';
+        $multipartBody .= '--' . $boundary . "\r\n";
+        $multipartBody .= 'Content-Disposition: form-data; name="file"; filename="' . $fileName . '"' . "\r\n";
+        $multipartBody .= 'Content-Type: ' . $mimeType . "\r\n\r\n";
+        $multipartBody .= $payload . "\r\n";
+        $multipartBody .= '--' . $boundary . "--\r\n";
+
+        $args = [
+            'method' => 'POST',
+            'headers' => [
+                'Authorization' => 'Bearer ' . $this->token,
+                'Content-Type' => 'multipart/form-data; boundary=' . $boundary,
+            ],
+            'timeout' => 40,
+            'body' => $multipartBody,
+        ];
+
+        $response = wp_remote_post($this->baseUrl . '/api/v1/orders/upload', $args);
+        return $this->normalizeResponse($response);
+    }
+
+    public function getOrderStatus(string $orderId): array {
+        return $this->request('GET', '/api/v1/orders/' . rawurlencode($orderId));
+    }
+
+    public function releaseHQ(string $orderId): array {
+        return $this->request('POST', '/api/v1/orders/' . rawurlencode($orderId) . '/release');
+    }
+
+    public function testConnection(): array {
+        return $this->request('GET', '/api/v1/auth/test');
+    }
+
+    private function request(string $method, string $path, ?array $body = null): array {
+        $args = [
+            'method' => $method,
+            'headers' => [
+                'Authorization' => 'Bearer ' . $this->token,
+                'Content-Type' => 'application/json',
+            ],
+            'timeout' => 20,
+        ];
+
+        if ($body !== null) {
+            $args['body'] = wp_json_encode($body);
+        }
+
+        $response = wp_remote_request($this->baseUrl . $path, $args);
+        return $this->normalizeResponse($response);
+    }
+
+    private function normalizeResponse($response): array {
+        if (is_wp_error($response)) {
+            return [
+                'success' => false,
+                'error' => $response->get_error_message(),
+            ];
+        }
+
+        $code = (int) wp_remote_retrieve_response_code($response);
+        $rawBody = (string) wp_remote_retrieve_body($response);
+        $decoded = json_decode($rawBody, true);
+
+        return [
+            'success' => $code >= 200 && $code < 300,
+            'status' => $code,
+            'data' => is_array($decoded) ? $decoded : ['raw' => $rawBody],
+        ];
+    }
+}

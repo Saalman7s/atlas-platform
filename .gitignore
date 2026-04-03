@@ -48,25 +48,31 @@ Thumbs.db
 # ===========================
 # Monorepo — apps
 # ===========================
-core/apps/*/node_modules
-core/apps/*/.next
-core/apps/*/dist
-core/apps/*/*.tsbuildinfo
-core/apps/*/metronic/
+apps/*/node_modules
+apps/*/.next
+apps/*/dist
+apps/*/*.tsbuildinfo
 
 # ===========================
 # Monorepo — packages
 # ===========================
-core/packages/*/node_modules
-core/packages/*/dist
-core/packages/*/*.tsbuildinfo
+packages/core/*/node_modules
+packages/core/*/dist
+packages/core/*/*.tsbuildinfo
+packages/ai-print/*/node_modules
+packages/ai-print/*/dist
+packages/ai-print/*/*.tsbuildinfo
+services/*/node_modules
+services/*/dist
+services/*/*.tsbuildinfo
 
 # ===========================
 # Prisma
 # ===========================
 # migrations را نگه می‌داریم — فقط generated رو ignore می‌کنیم
 prisma/generated/
-core/apps/*/prisma/generated/
+apps/*/prisma/generated/
+services/*/prisma/generated/
 
 # ===========================
 # Root — auto-generated / lockfiles
@@ -77,9 +83,9 @@ prisma/migrations/
 # ===========================
 # Monorepo — app-level duplicates (managed at root)
 # ===========================
-core/apps/etebar/.gitignore
-core/apps/etebar/.npmrc
-core/apps/etebar/pnpm-lock.yaml
-core/apps/etebar/docker/
-core/apps/etebar/docker-compose.yml
-core/apps/etebar/docker-compose.prod.yml
+apps/etebar/.gitignore
+apps/etebar/.npmrc
+apps/etebar/pnpm-lock.yaml
+apps/etebar/docker/
+apps/etebar/docker-compose.yml
+apps/etebar/docker-compose.prod.yml

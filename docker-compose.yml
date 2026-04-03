@@ -4,8 +4,10 @@ services:
     container_name: atlas-core-dev
     restart: unless-stopped
     volumes:
-      - ./core:/app/core:delegated
-      - ./node_modules:/app/node_modules:ro
+      - ./apps:/app/apps:delegated
+      - ./packages:/app/packages:delegated
+      - ./vendor:/app/vendor:delegated
+      - ./node_modules:/app/node_modules
       - ./package.json:/app/package.json:ro
       - ./pnpm-lock.yaml:/app/pnpm-lock.yaml:ro
       - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
@@ -38,9 +40,11 @@ services:
       NEXTAUTH_URL: "http://localhost:3002"
       REDIS_URL: "redis://redis:6379"
     volumes:
-      - ./core:/app/core:delegated
-      - ./node_modules:/app/node_modules:ro
-      - etebar_next_cache:/app/core/apps/etebar/.next
+      - ./apps:/app/apps:delegated
+      - ./packages:/app/packages:delegated
+      - ./vendor:/app/vendor:delegated
+      - ./node_modules:/app/node_modules
+      - etebar_next_cache:/app/apps/etebar/.next
     ports:
       - '3002:3000'
     depends_on:
@@ -71,9 +75,11 @@ services:
       NEXTAUTH_URL: "http://localhost:3003"
       REDIS_URL: "redis://redis:6379"
     volumes:
-      - ./core:/app/core:delegated
+      - ./apps:/app/apps:delegated
+      - ./packages:/app/packages:delegated
+      - ./vendor:/app/vendor:delegated
       - ./node_modules:/app/node_modules:ro
-      - payroll_next_cache:/app/core/apps/payroll/.next
+      - payroll_next_cache:/app/apps/payroll/.next
     ports:
       - '3003:3000'
     depends_on:
@@ -87,6 +93,78 @@ services:
       - atlas-network
     extra_hosts:
       - "host.docker.internal:host-gateway"
+
+  ai-print:
+    build:
+      context: .
+      dockerfile: docker/dev/Dockerfile
+      args:
+        APP_NAME: ai-print
+    container_name: atlas-ai-print-dev
+    restart: unless-stopped
+    env_file:
+      - .env.development
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: "postgresql://atlas:atlas@db:5432/atlas"
+      NEXTAUTH_URL: "http://localhost:3004"
+      REDIS_URL: "redis://redis:6379"
+      NEXT_PUBLIC_API_BASE_URL: "http://localhost:4010"
+    volumes:
+      - ./apps:/app/apps:delegated
+      - ./packages:/app/packages:delegated
+      - ./vendor:/app/vendor:delegated
+      - ./node_modules:/app/node_modules:ro
+      - ai_print_next_cache:/app/apps/ai-print/.next
+    ports:
+      - '3004:3000'
+    depends_on:
+      core:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    networks:
+      - atlas-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  ai-print-api:
+    image: atlas-core:dev
+    container_name: atlas-ai-print-api-dev
+    restart: unless-stopped
+    working_dir: /app
+    environment:
+      PORT: 4010
+      API_HOST: 0.0.0.0
+      AIP_DATABASE_URL: "postgresql://atlas:atlas@db:5432/aip_db"
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+      MINIO_USE_SSL: "false"
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      MINIO_BUCKET: aip-assets
+    volumes:
+      - ./services/ai-print-api:/app/services/ai-print-api:delegated
+      - ./packages:/app/packages:delegated
+      - ./node_modules:/app/node_modules
+      - ./package.json:/app/package.json:ro
+      - ./pnpm-lock.yaml:/app/pnpm-lock.yaml:ro
+      - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
+      - ./docker/.npmrc:/app/.npmrc:ro
+    ports:
+      - '4010:4010'
+    depends_on:
+      core:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["bash", "-lc", "cd /app && pnpm --filter @aipp/core build && pnpm --filter @aipp/prompt-engine build && pnpm --filter @aipp/ai-providers build && pnpm --filter @aipp/image-pipeline build && cd /app/services/ai-print-api && AIP_DATABASE_URL=\"postgresql://atlas:atlas@db:5432/aip_db\" pnpm exec prisma db push --schema prisma/schema.prisma --skip-generate && AIP_DATABASE_URL=\"postgresql://atlas:atlas@db:5432/aip_db\" pnpm exec prisma generate --schema prisma/schema.prisma && node -e 'const {PrismaClient}=require(\"@prisma/client\"); const prisma=new PrismaClient(); (async()=>{await prisma.tenant.upsert({where:{slug:\"default\"},update:{apiToken:\"dev-token-default\",isActive:true},create:{name:\"Default Tenant\",slug:\"default\",apiToken:\"dev-token-default\",webhookSecret:\"webhook-default\",isActive:true}}); await prisma.$$disconnect();})().catch(async(err)=>{console.error(err); await prisma.$$disconnect(); process.exit(1);});' && pnpm build && node dist/main.js"]
+    networks:
+      - atlas-network
 
   db:
     image: postgres:18-alpine
@@ -121,11 +199,55 @@ services:
     networks:
       - atlas-network
 
+  minio:
+    image: minio/minio
+    container_name: atlas-minio-dev
+    restart: unless-stopped
+    ports:
+      - '9011:9001'
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/live']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - atlas-network
+
+  wordpress:
+    image: wordpress:latest
+    container_name: atlas-wordpress-dev
+    restart: unless-stopped
+    ports:
+      - '8090:80'
+    environment:
+      WORDPRESS_DB_HOST: db:5432
+      WORDPRESS_DB_USER: atlas
+      WORDPRESS_DB_PASSWORD: atlas
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - wordpress_data:/var/www/html
+      - ./plugins/ai-print-wp:/var/www/html/wp-content/plugins/ai-print-wp
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - atlas-network
+
 volumes:
   postgres_dev_data:
   redis_dev_data:
   etebar_next_cache:
   payroll_next_cache:
+  ai_print_next_cache:
+  minio_data:
+  wordpress_data:
 
 networks:
   atlas-network:

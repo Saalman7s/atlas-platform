@@ -1,0 +1,355 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { FileType, OrderStatus } from '@prisma/client';
+import { ServiceType } from '@aipp/core';
+import { buildPrompt } from '@aipp/prompt-engine';
+import { createHash, createHmac } from 'node:crypto';
+import { extname } from 'node:path';
+import { JobsService } from '../jobs/jobs.service';
+import { CreateOrderDto } from '../orders/dto/create-order.dto';
+import { OrdersService } from '../orders/orders.service';
+import { PricingService } from '../pricing/pricing.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { MinioService } from '../storage/minio.service';
+import { CreateWpOrderDto } from './dto/create-wp-order.dto';
+
+type UploadedImageFile = {
+  buffer: Buffer;
+  size: number;
+  mimetype: string;
+  originalname: string;
+};
+
+@Injectable()
+export class WpOrdersService {
+  constructor(
+    private readonly ordersService: OrdersService,
+    private readonly jobsService: JobsService,
+    private readonly prisma: PrismaService,
+    private readonly minioService: MinioService,
+    private readonly pricingService: PricingService,
+  ) {}
+
+  async uploadInputImage(
+    tenant: { id: string; slug: string },
+    file: UploadedImageFile,
+  ) {
+    if (!file || !file.buffer || file.size === 0) {
+      throw new BadRequestException('Input file is required');
+    }
+
+    if (!file.mimetype.startsWith('image/')) {
+      throw new BadRequestException('Only image files are allowed');
+    }
+
+    const maxUploadBytes = Number(
+      process.env['UPLOAD_MAX_FILE_BYTES'] ?? 25 * 1024 * 1024,
+    );
+    if (file.size > maxUploadBytes) {
+      throw new BadRequestException('Input image exceeds upload size limit');
+    }
+
+    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+    const existing = await this.prisma.inputFile.findUnique({
+      where: {
+        tenantId_sha256: {
+          tenantId: tenant.id,
+          sha256,
+        },
+      },
+    });
+
+    if (existing) {
+      return {
+        success: true,
+        reused: true,
+        inputFile: {
+          id: existing.id,
+          mimeType: existing.mimeType,
+          sizeBytes: existing.sizeBytes,
+          createdAt: existing.createdAt,
+        },
+      };
+    }
+
+    const ext = this.resolveExtension(file.mimetype, file.originalname);
+    const objectKey = `${tenant.slug}/inputs/${sha256}.${ext}`;
+    const storedObject = await this.minioService.uploadBuffer(
+      objectKey,
+      file.buffer,
+      file.mimetype,
+    );
+
+    const inputFile = await this.prisma.inputFile.create({
+      data: {
+        tenantId: tenant.id,
+        bucket: storedObject.bucket,
+        key: storedObject.key,
+        mimeType: file.mimetype,
+        sizeBytes: file.size,
+        sha256,
+        metadata: {
+          originalName: file.originalname,
+          uploadedAt: new Date().toISOString(),
+        },
+      },
+    });
+
+    return {
+      success: true,
+      reused: false,
+      inputFile: {
+        id: inputFile.id,
+        mimeType: inputFile.mimeType,
+        sizeBytes: inputFile.sizeBytes,
+        createdAt: inputFile.createdAt,
+      },
+    };
+  }
+
+  async submitOrder(
+    tenant: { id: string; slug: string },
+    payload: CreateWpOrderDto,
+  ) {
+    if (payload.inputFileId) {
+      const inputFile = await this.prisma.inputFile.findFirst({
+        where: { id: payload.inputFileId, tenantId: tenant.id },
+        select: { id: true },
+      });
+
+      if (!inputFile) {
+        throw new NotFoundException('Input file not found for tenant');
+      }
+    }
+
+    const createOrderData: CreateOrderDto = {
+      tenantSlug: tenant.slug,
+      externalId: payload.externalId,
+      priority: payload.priority,
+      services: payload.services,
+      customPrompt: payload.customPrompt,
+      outputCount: payload.outputCount,
+      inputFileId: payload.inputFileId,
+    };
+
+    const order = await this.ordersService.create(createOrderData);
+
+    const pricing = await this.pricingService.calculate({
+      tenantId: order.tenantId,
+      services: payload.services,
+      priority: payload.priority,
+      outputCount: payload.outputCount,
+      includeHq: true,
+    });
+
+    await this.prisma.order.update({
+      where: { id: order.id },
+      data: {
+        totalPrice: pricing.totalPrice,
+        pricingDetail: pricing as unknown as object,
+      },
+    });
+
+    const mappedServices = payload.services
+      .map((service) => this.toServiceType(service))
+      .filter((service): service is ServiceType => Boolean(service));
+
+    const prompt = this.buildEditingPrompt(
+      mappedServices,
+      payload.customPrompt,
+      payload.priority === 'URGENT' ? 'premium' : 'standard',
+      payload.inputFileId,
+    );
+
+    const job = await this.jobsService.enqueue({
+      orderId: order.id,
+      provider: payload.provider ?? 'standard',
+      priority: payload.priority,
+      prompt,
+      inputFileId: payload.inputFileId,
+    });
+
+    return {
+      success: true,
+      orderId: order.id,
+      jobId: job.id,
+      status: order.status,
+      pricing,
+      inputFileId: payload.inputFileId,
+    };
+  }
+
+  async getOrderStatus(tenant: { id: string }, orderId: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id: orderId, tenantId: tenant.id },
+      include: {
+        jobs: {
+          orderBy: { createdAt: 'desc' },
+          take: 5,
+        },
+        files: {
+          orderBy: { createdAt: 'desc' },
+          take: 10,
+        },
+        inputFile: true,
+      },
+    });
+
+    if (!order) {
+      throw new NotFoundException('Order not found for tenant');
+    }
+
+    const filesWithUrl = await Promise.all(
+      order.files.map(async (file) => {
+        const expirySeconds = file.type === FileType.PRINT_READY ? 15 * 60 : 60 * 60;
+        const downloadUrl = await this.minioService.getPresignedUrl(
+          file.key,
+          expirySeconds,
+        );
+
+        return {
+          ...file,
+          downloadUrl,
+          expirySeconds,
+        };
+      }),
+    );
+
+    return {
+      success: true,
+      order: {
+        ...order,
+        files: filesWithUrl,
+      },
+    };
+  }
+
+  async releaseHq(tenant: { id: string }, orderId: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id: orderId, tenantId: tenant.id },
+      include: { tenant: true },
+    });
+
+    if (!order) {
+      throw new NotFoundException('Order not found for tenant');
+    }
+
+    const hqFile = await this.prisma.file.findFirst({
+      where: {
+        orderId: order.id,
+        type: FileType.PRINT_READY,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!hqFile) {
+      throw new NotFoundException('HQ file is not ready yet');
+    }
+
+    await this.prisma.order.update({
+      where: { id: order.id },
+      data: { status: OrderStatus.PRINT_READY },
+    });
+
+    const downloadUrl = await this.minioService.getPresignedUrl(
+      hqFile.key,
+      15 * 60,
+    );
+
+    await this.sendWebhookIfConfigured(
+      order.tenant.webhookUrl,
+      {
+        event: 'print_ready',
+        orderId: order.id,
+        externalId: order.externalId,
+        downloadUrl,
+        at: new Date().toISOString(),
+      },
+      order.tenant.webhookSecret,
+    );
+
+    return {
+      success: true,
+      orderId: order.id,
+      status: OrderStatus.PRINT_READY,
+      downloadUrl,
+    };
+  }
+
+  private buildEditingPrompt(
+    services: ServiceType[],
+    customPrompt: string | undefined,
+    qualityTier: 'standard' | 'premium',
+    inputFileId: string | undefined,
+  ): string {
+    const basePrompt = buildPrompt(services, customPrompt, qualityTier);
+
+    if (!inputFileId) {
+      return basePrompt;
+    }
+
+    return [
+      basePrompt,
+      'Use the uploaded input image as the source and keep the subject identity.',
+      `Input file reference: ${inputFileId}`,
+    ].join(' ');
+  }
+
+  private resolveExtension(mimeType: string, fileName: string): string {
+    const normalizedMime = mimeType.toLowerCase();
+    if (normalizedMime === 'image/jpeg') {
+      return 'jpg';
+    }
+
+    if (normalizedMime === 'image/png') {
+      return 'png';
+    }
+
+    if (normalizedMime === 'image/webp') {
+      return 'webp';
+    }
+
+    const extension = extname(fileName).replace('.', '').toLowerCase();
+    if (extension.length > 0) {
+      return extension;
+    }
+
+    return 'jpg';
+  }
+
+  private toServiceType(service: string): ServiceType | null {
+    const value = service.toLowerCase();
+
+    const map: Record<string, ServiceType> = {
+      portrait_retouch: ServiceType.PORTRAIT_RETOUCH,
+      background_remove: ServiceType.BACKGROUND_REMOVE,
+      artistic_style: ServiceType.ARTISTIC_STYLE,
+      photo_restore: ServiceType.PHOTO_RESTORE,
+      clothing_change: ServiceType.CLOTHING_CHANGE,
+      poster_create: ServiceType.POSTER_CREATE,
+    };
+
+    return map[value] ?? null;
+  }
+
+  private async sendWebhookIfConfigured(
+    webhookUrl: string | null,
+    payload: Record<string, unknown>,
+    secret: string,
+  ): Promise<void> {
+    if (!webhookUrl) {
+      return;
+    }
+
+    const body = JSON.stringify(payload);
+    const signature = createHmac('sha256', secret).update(body).digest('hex');
+
+    await fetch(webhookUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-AIPP-Signature': signature,
+      },
+      body,
+    });
+  }
+}

@@ -1,0 +1,144 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("AIP_DATABASE_URL")
+}
+
+model Tenant {
+  id            String        @id @default(cuid())
+  name          String
+  slug          String        @unique
+  domain        String?
+  apiToken      String        @unique
+  webhookSecret String
+  webhookUrl    String?
+  settings      Json          @default("{}")
+  isActive      Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  orders        Order[]
+  pricingRules  PricingRule[]
+  inputFiles    InputFile[]
+}
+
+model Order {
+  id            String       @id @default(cuid())
+  tenantId      String
+  tenant        Tenant       @relation(fields: [tenantId], references: [id])
+  externalId    String?
+  status        OrderStatus  @default(PENDING)
+  priority      Priority     @default(NORMAL)
+  services      Json
+  customPrompt  String?
+  outputCount   Int          @default(1)
+  totalPrice    Int?
+  pricingDetail Json?
+  inputFileId   String?
+  inputFile     InputFile?   @relation(fields: [inputFileId], references: [id])
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  jobs          Job[]
+  files         File[]
+
+  @@unique([tenantId, externalId])
+}
+
+model Job {
+  id          String     @id @default(cuid())
+  orderId     String
+  order       Order      @relation(fields: [orderId], references: [id])
+  status      JobStatus  @default(PENDING)
+  provider    String?
+  prompt      String
+  inputFileId String?
+  inputFile   InputFile? @relation(fields: [inputFileId], references: [id])
+  attempts    Int        @default(0)
+  maxAttempts Int        @default(3)
+  result      Json?
+  error       String?
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model InputFile {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  bucket    String
+  key       String
+  mimeType  String
+  sizeBytes Int
+  sha256    String
+  metadata  Json?
+  createdAt DateTime @default(now())
+  orders    Order[]
+  jobs      Job[]
+
+  @@unique([tenantId, sha256])
+}
+
+model File {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id])
+  type      FileType
+  bucket    String
+  key       String
+  mimeType  String
+  sizeBytes Int
+  metadata  Json?
+  createdAt DateTime @default(now())
+}
+
+model PricingRule {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  serviceType String
+  basePrice   Int
+  modifiers   Json
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  PREVIEW_READY
+  PAID
+  PRINT_READY
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum Priority {
+  NORMAL
+  URGENT
+}
+
+enum FileType {
+  ORIGINAL
+  PREVIEW
+  HQ
+  PRINT_READY
+}

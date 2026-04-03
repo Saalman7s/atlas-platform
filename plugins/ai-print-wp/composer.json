@@ -1,0 +1,13 @@
+{
+  "name": "aipp/wp-plugin",
+  "description": "AI Print Platform WooCommerce bridge",
+  "type": "wordpress-plugin",
+  "autoload": {
+    "psr-4": {
+      "AIPP\\": "includes/"
+    }
+  },
+  "require": {
+    "php": ">=8.2"
+  }
+}
