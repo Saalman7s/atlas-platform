@@ -21,9 +21,18 @@ class SettingsPage {
     }
 
     public function registerSettings(): void {
-        register_setting('aipp_settings_group', 'aipp_api_url');
-        register_setting('aipp_settings_group', 'aipp_api_token');
-        register_setting('aipp_settings_group', 'aipp_webhook_secret');
+        register_setting('aipp_settings_group', 'aipp_api_url', [
+            'type' => 'string',
+            'sanitize_callback' => 'esc_url_raw',
+        ]);
+        register_setting('aipp_settings_group', 'aipp_api_token', [
+            'type' => 'string',
+            'sanitize_callback' => 'sanitize_text_field',
+        ]);
+        register_setting('aipp_settings_group', 'aipp_webhook_secret', [
+            'type' => 'string',
+            'sanitize_callback' => 'sanitize_text_field',
+        ]);
     }
 
     public function renderPage(): void {
@@ -32,6 +41,8 @@ class SettingsPage {
         }
 
         $testResult = null;
+        $webhookPath = '/wp-json/aipp/v1/webhook';
+        $webhookUrl = rtrim((string) get_site_url(), '/') . $webhookPath;
         if (isset($_POST['aipp_test_connection'])) {
             check_admin_referer('aipp_test_connection_action');
             $client = new Client();
@@ -46,7 +57,10 @@ class SettingsPage {
                 <table class="form-table">
                     <tr>
                         <th><label for="aipp_api_url">API URL</label></th>
-                        <td><input type="text" id="aipp_api_url" name="aipp_api_url" value="<?php echo esc_attr((string) get_option('aipp_api_url', 'http://localhost:4010')); ?>" class="regular-text"></td>
+                        <td>
+                            <input type="text" id="aipp_api_url" name="aipp_api_url" value="<?php echo esc_attr((string) get_option('aipp_api_url', 'http://ai-print-api:4010')); ?>" class="regular-text">
+                            <p class="description">Docker: <code>http://ai-print-api:4010</code> | Local host: <code>http://localhost:4010</code></p>
+                        </td>
                     </tr>
                     <tr>
                         <th><label for="aipp_api_token">API Token</label></th>
@@ -59,6 +73,8 @@ class SettingsPage {
                 </table>
                 <?php submit_button('Save Settings'); ?>
             </form>
+
+            <p><strong>Webhook URL:</strong> <code><?php echo esc_html($webhookUrl); ?></code></p>
 
             <form method="post" style="margin-top: 20px;">
                 <?php wp_nonce_field('aipp_test_connection_action'); ?>

@@ -1,39 +1,46 @@
 # فاز 5: WordPress Plugin
 
-## هدف
-انتقال WordPress plugin به `plugins/ai-print-wp/` و تنظیم ارتباط با API.
+## وضعیت انجام
+فاز 5 در مسیر `plugins/ai-print-wp` و `packages/core/wp` اجرا و تکمیل شد.
 
-## تسک 5.1: کپی Plugin
+## تغییرات انجام‌شده
 
-```bash
-cp -r /home/saeed/projects/ai-print-platform/apps/wp-plugin/* plugins/ai-print-wp/
-```
+### 5.1 انتقال و هم‌ترازی Plugin
+- Plugin در `plugins/ai-print-wp/` نگه‌داری و با API فعلی Atlas هم‌تراز شد.
+- ارتباط فقط با مسیرهای عمومی `api/v1/orders/*` باقی ماند.
 
-**کامیت:** `feat(ai-print-wp): copy WordPress plugin from MVP`
+### 5.2 تنظیم Endpoint و Connection Test
+- `plugins/ai-print-wp/includes/Api/Client.php`
+  - default API URL برای اجرای Docker روی `http://ai-print-api:4010` قرار گرفت.
+  - تست اتصال به‌جای auth-only، ابتدا روی `GET /api/v1/health/live` انجام می‌شود.
+  - اگر token تنظیم باشد، `GET /api/v1/auth/test` هم بررسی می‌شود.
 
----
+### 5.3 بهبود Settings امنیت/عملیات
+- `plugins/ai-print-wp/includes/Admin/SettingsPage.php`
+  - sanitize callback برای گزینه‌ها اضافه شد.
+  - راهنمای URL برای حالت Docker/Local اضافه شد.
+  - webhook URL قابل استفاده پلاگین در صفحه تنظیمات نمایش داده می‌شود.
 
-## تسک 5.2: تنظیم API Endpoint
+### 5.4 بهبود Receiver و امضای Webhook
+- `plugins/ai-print-wp/includes/Webhook/Receiver.php`
+  - امضای `X-AIPP-Signature` با HMAC-SHA256 verify می‌شود.
+  - حالت `sha256=<hex>` نیز پشتیبانی می‌شود.
+  - payload نامعتبر با HTTP 400 رد می‌شود.
 
-در `plugins/ai-print-wp/includes/Api/Client.php`:
-- آپدیت `API_BASE_URL` به `http://localhost:4010`
-- تست connection با `/api/v1/health/live`
+### 5.5 بهبود WooCommerce Hooks
+- `plugins/ai-print-wp/includes/WooCommerce/Hooks.php`
+  - علاوه بر `woocommerce_payment_complete`، رویدادهای
+    `woocommerce_order_status_processing` و
+    `woocommerce_order_status_completed` برای release HQ هندل می‌شوند.
 
-**کامیت:** `fix(ai-print-wp): update API endpoint configuration`
+### 5.6 استخراج shared utility برای WP integration
+- پکیج جدید `@atlas/wp` در `packages/core/wp/` ساخته شد.
+- utility های زیر اضافه شد:
+  - `buildAippWebhookSignature`
+  - `verifyAippWebhookSignature`
+- API (`services/ai-print-api`) از utility مشترک برای امضای webhook استفاده می‌کند.
 
----
-
-## تسک 5.3: تست WooCommerce Integration
-
-- نصب plugin در WordPress (port 8090)
-- تست ثبت سفارش از WooCommerce
-- بررسی webhook callback
-
-**کامیت:** `test(ai-print-wp): verify WooCommerce integration`
-
----
-
-## خلاصه فاز 5
-- WordPress plugin کپی شد
-- API endpoint تنظیم شد
-- WooCommerce integration تست شد
+## خروجی فاز 5
+- Plugin آماده اتصال واقعی به `ai-print-api` است.
+- verify امضا و مسیر webhook پایدارتر شده.
+- shared utility برای integration وردپرس در هسته ایجاد شد.

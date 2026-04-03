@@ -18,6 +18,10 @@ class Receiver {
         $signature = (string) $request->get_header('X-AIPP-Signature');
         $secret = (string) get_option('aipp_webhook_secret', 'change-me-in-production');
 
+        if (strpos($signature, 'sha256=') === 0) {
+            $signature = substr($signature, 7);
+        }
+
         $expected = hash_hmac('sha256', $body, $secret);
 
         if (!hash_equals($expected, $signature)) {
@@ -28,6 +32,13 @@ class Receiver {
         }
 
         $payload = json_decode($body, true);
+        if (!is_array($payload)) {
+            return new \WP_REST_Response([
+                'success' => false,
+                'error' => 'Invalid webhook payload',
+            ], 400);
+        }
+
         update_option('aipp_last_webhook', wp_json_encode($payload));
         $this->storeOrderEvent($payload);
 

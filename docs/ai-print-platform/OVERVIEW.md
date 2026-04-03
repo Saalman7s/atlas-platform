@@ -291,6 +291,15 @@ atlas-platform/
   - وضعیت job برابر `COMPLETED` شود
   - فایل‌های `PREVIEW` و `PRINT_READY` در MinIO ثبت شده باشند
 
+### ⚠️ نکات اجرایی تکمیلی (بر اساس اجرای واقعی فاز 4 + رفع ناسازگاری auth)
+- dashboard `apps/ai-print` برای مصرف API از proxy داخلی `app/api/aipp/[...path]` استفاده می‌کند و این proxy فقط با session معتبر NextAuth قابل استفاده است.
+- برای اجرای dashboard داخل Docker، این env ها باید روی سرویس `ai-print` تنظیم باشند:
+  - `AIPP_API_BASE_URL=http://ai-print-api:4010`
+  - `AIPP_API_TOKEN=dev-token-default`
+- برای جلوگیری از خطای Turbopack در monorepo، `apps/ai-print/next.config.ts` باید `turbopack.root` را به workspace root تنظیم کند.
+- در `packages/core/auth` typeها از `@prisma/client` مستقیم decouple شده‌اند (`AtlasRole` و user shape داخلی) تا تداخل Prisma client بین atlas DB و aip DB باعث شکست build نشود.
+- در توسعه فازهای بعدی، برای auth/rbac به‌جای type import از `@prisma/client` از typeهای `@atlas/auth` استفاده شود.
+
 ### ⚠️ تست قبل از commit
 - بعد از هر تغییر مهم، build بزن: `pnpm --filter <name> build`
 - اگر TypeScript خطا داد، ابتدا type error‌ها را حل کن
@@ -472,3 +481,42 @@ export function Providers({ children }: { children: React.ReactNode }) {
 - WP REST API client base
 - Plugin registration helpers
 - هر app می‌تواند plugin مجزا داشته باشد
+
+---
+
+## نکات تکمیلی مرجع (پس از اجرای واقعی فاز 5 و 6)
+
+### ۱) جمع‌بندی تطبیق با پروژه قدیم `ai-print-platform`
+- تمام فایل‌های `apps/api/src` از پروژه قدیم به `services/ai-print-api/src` منتقل/بازآرایی شده‌اند (Worker به‌صورت in-process داخل API اجرا می‌شود).
+- تمام فایل‌های `apps/wp-plugin` به `plugins/ai-print-wp` منتقل شده‌اند و روی API جدید `api/v1/orders/*` هم‌راستا شده‌اند.
+- تمام پکیج‌های `packages/{core,ai-providers,image-pipeline,prompt-engine}` به `packages/ai-print/*` منتقل شده‌اند.
+- اسکریپت‌های QA/ops پروژه قدیم به این مسیر منتقل شده‌اند:
+  - `services/ai-print-api/scripts/smoke-e2e.sh`
+  - `services/ai-print-api/scripts/golden-image-check.js`
+  - `services/ai-print-api/scripts/postgres-backup.sh`
+  - `services/ai-print-api/scripts/postgres-restore.sh`
+- در نتیجه، پروژه قدیم صرفاً نقش آرشیو/تاریخی دارد و برای اجرای عملیاتی لازم نیست.
+
+### ۲) نکات اجرایی WordPress که حتماً باید رعایت شوند
+- WordPress باید به **MariaDB** وصل باشد (نه PostgreSQL).
+- تنظیم dev/prod نهایی:
+  - `wordpress-db` (MariaDB)
+  - `wordpress` (port 8090)
+- مقدار پیش‌فرض API URL در plugin برای اجرای داخل Docker:
+  - `http://ai-print-api:4010`
+- برای اجرای از host/local:
+  - `http://localhost:4010`
+
+### ۳) نکات deployment که در عمل حیاتی هستند
+- در production حتماً compose را با env-file اجرا کنید:
+  - `docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build`
+- برای ai-print-api علاوه بر OpenAI/Gemini، متغیرهای GapGPT هم در `.env.production` تعریف شوند:
+  - `GAPGPT_API_KEY`, `GAPGPT_BASE_URL`, `GAPGPT_BASE_URLS`, `GAPGPT_MODEL`, `GAPGPT_IMAGE_SIZE`, `GAPGPT_TIMEOUT_MS`
+- برای health و QA:
+  - `GET /api/v1/health/live`
+  - `GET /api/v1/health/ready`
+  - اسکریپت smoke: `services/ai-print-api/scripts/smoke-e2e.sh`
+
+### ۴) نکته امنیتی webhook
+- امضای webhook با هدر `X-AIPP-Signature` و HMAC-SHA256 انجام می‌شود.
+- verifier پلاگین علاوه بر امضای hex خام، قالب `sha256=<hex>` را هم پشتیبانی می‌کند.

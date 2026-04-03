@@ -2,7 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { FileType, OrderStatus } from '@prisma/client';
 import { ServiceType } from '@aipp/core';
 import { buildPrompt } from '@aipp/prompt-engine';
-import { createHash, createHmac } from 'node:crypto';
+import { buildAippWebhookSignature } from '@atlas/wp';
+import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
 import { JobsService } from '../jobs/jobs.service';
 import { CreateOrderDto } from '../orders/dto/create-order.dto';
@@ -341,7 +342,7 @@ export class WpOrdersService {
     }
 
     const body = JSON.stringify(payload);
-    const signature = createHmac('sha256', secret).update(body).digest('hex');
+    const signature = buildAippWebhookSignature(body, secret);
 
     await fetch(webhookUrl, {
       method: 'POST',

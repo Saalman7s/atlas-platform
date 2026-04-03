@@ -1,66 +1,47 @@
 # فاز 6: Docker، Deployment و QA
 
-## هدف
-آماده‌سازی نهایی برای deployment و تست کامل سیستم.
+## وضعیت انجام
+فاز 6 برای استقرار production و QA عملیاتی انجام شد.
 
-## تسک 6.1: Dockerfile Production
+## تغییرات انجام‌شده
 
-### `services/ai-print-api/Dockerfile`:
-```dockerfile
-FROM node:22-alpine
-WORKDIR /app
-COPY package*.json ./
-RUN npm install --production
-COPY . .
-RUN npx prisma generate
-EXPOSE 4010
-CMD ["node", "dist/main.js"]
-```
+### 6.1 Dockerfile production برای AI Print API
+- فایل جدید: `services/ai-print-api/Dockerfile`
+- build چندمرحله‌ای با pnpm workspace:
+  - build پکیج‌های `@aipp/*`
+  - build پکیج `@atlas/wp`
+  - `prisma generate`
+  - build نهایی `@atlas/ai-print-api`
 
-**کامیت:** `chore(ai-print-api): add production Dockerfile`
+### 6.2 Docker Compose production نهایی
+- فایل `docker-compose.prod.yml` کامل شد و شامل این سرویس‌هاست:
+  - `etebar`, `payroll`, `ai-print`, `ai-print-api`
+  - `db`, `redis`, `minio`
+  - `wordpress-db` (MariaDB), `wordpress`
+- healthcheck و restart policy برای سرویس‌های کلیدی تنظیم شد.
+- env var های AI Print/WordPress/MinIO به `.env.production` منتقل شدند.
 
----
+### 6.3 اصلاح زیرساخت dev برای WP
+- `docker-compose.yml` اصلاح شد:
+  - WordPress به `wordpress-db` (MariaDB) وصل شد.
+  - وابستگی اشتباه WordPress به PostgreSQL حذف شد.
+  - volume و healthcheck دیتابیس وردپرس اضافه شد.
 
-## تسک 6.2: Docker Compose Production
+### 6.4 QA و smoke test
+- اسکریپت smoke test اضافه شد:
+  - `services/ai-print-api/scripts/smoke-e2e.sh`
+- flow کامل را بررسی می‌کند:
+  - upload → order create → poll status → release HQ
 
-آپدیت `docker-compose.yml` با:
-- Environment variables از `.env.production`
-- Health checks
-- Restart policies
-- Volume mounts
+### 6.5 مستندات deployment
+- فایل جدید: `docs/ai-print-platform/DEPLOYMENT.md`
+- شامل:
+  - دستورات build/run
+  - اجرای migration / db push
+  - health checks
+  - smoke test
+  - اتصال WordPress plugin
 
-**کامیت:** `chore(docker): update compose for production`
-
----
-
-## تسک 6.3: تست Integration کامل
-
-### چک‌لیست نهایی:
-- [ ] Dashboard login کار می‌کند
-- [ ] آپلود تصویر موفق
-- [ ] ثبت سفارش و پردازش job
-- [ ] Preview و Print-ready تولید می‌شوند
-- [ ] WordPress plugin متصل است
-- [ ] Health checks همه سرویس‌ها OK
-
-**کامیت:** `test(ai-print): verify full integration`
-
----
-
-## تسک 6.4: مستندات Deployment
-
-### `docs/ai-print-platform/DEPLOYMENT.md`:
-- دستورات build
-- Environment variables
-- دستورات migration
-- نکات production
-
-**کامیت:** `docs(ai-print): add deployment guide`
-
----
-
-## خلاصه فاز 6
-- Dockerfile production آماده
-- Docker Compose تنظیم شد
-- تست integration کامل
-- مستندات deployment
+## خروجی فاز 6
+- استک AI Print برای production قابل استقرار است.
+- مسیر QA پایه برای اعتبارسنجی end-to-end اضافه شد.

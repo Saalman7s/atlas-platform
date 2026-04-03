@@ -3,11 +3,13 @@
 namespace AIPP\Api;
 
 class Client {
+    private const DEFAULT_DOCKER_API_URL = 'http://ai-print-api:4010';
+
     private string $baseUrl;
     private string $token;
 
     public function __construct() {
-        $this->baseUrl = rtrim((string) get_option('aipp_api_url', 'http://localhost:4010'), '/');
+        $this->baseUrl = rtrim((string) get_option('aipp_api_url', self::DEFAULT_DOCKER_API_URL), '/');
         $this->token = (string) get_option('aipp_api_token', '');
     }
 
@@ -62,7 +64,32 @@ class Client {
     }
 
     public function testConnection(): array {
-        return $this->request('GET', '/api/v1/auth/test');
+        $health = $this->request('GET', '/api/v1/health/live');
+        if (!$health['success']) {
+            return $health;
+        }
+
+        if ($this->token === '') {
+            return [
+                'success' => true,
+                'status' => 200,
+                'data' => [
+                    'message' => 'API is reachable but token is not configured yet.',
+                    'health' => $health['data'] ?? [],
+                ],
+            ];
+        }
+
+        $auth = $this->request('GET', '/api/v1/auth/test');
+
+        return [
+            'success' => !empty($auth['success']),
+            'status' => (int) ($auth['status'] ?? 500),
+            'data' => [
+                'health' => $health['data'] ?? [],
+                'auth' => $auth['data'] ?? [],
+            ],
+        ];
     }
 
     private function request(string $method, string $path, ?array $body = null): array {

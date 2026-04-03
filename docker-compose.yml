@@ -165,7 +165,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: ["bash", "-lc", "cd /app && pnpm --filter @aipp/core build && pnpm --filter @aipp/prompt-engine build && pnpm --filter @aipp/ai-providers build && pnpm --filter @aipp/image-pipeline build && cd /app/services/ai-print-api && AIP_DATABASE_URL=\"postgresql://atlas:atlas@db:5432/aip_db\" pnpm exec prisma db push --schema prisma/schema.prisma --skip-generate && AIP_DATABASE_URL=\"postgresql://atlas:atlas@db:5432/aip_db\" pnpm exec prisma generate --schema prisma/schema.prisma && node -e 'const {PrismaClient}=require(\"@prisma/client\"); const prisma=new PrismaClient(); (async()=>{await prisma.tenant.upsert({where:{slug:\"default\"},update:{apiToken:\"dev-token-default\",isActive:true},create:{name:\"Default Tenant\",slug:\"default\",apiToken:\"dev-token-default\",webhookSecret:\"webhook-default\",isActive:true}}); await prisma.$$disconnect();})().catch(async(err)=>{console.error(err); await prisma.$$disconnect(); process.exit(1);});' && pnpm build && node dist/main.js"]
+    command: ["bash", "-lc", "cd /app && pnpm --filter @aipp/core build && pnpm --filter @aipp/prompt-engine build && pnpm --filter @aipp/ai-providers build && pnpm --filter @aipp/image-pipeline build && pnpm --filter @atlas/wp build && cd /app/services/ai-print-api && AIP_DATABASE_URL=\"postgresql://atlas:atlas@db:5432/aip_db\" pnpm exec prisma db push --schema prisma/schema.prisma --skip-generate && AIP_DATABASE_URL=\"postgresql://atlas:atlas@db:5432/aip_db\" pnpm exec prisma generate --schema prisma/schema.prisma && node -e 'const {PrismaClient}=require(\"@prisma/client\"); const prisma=new PrismaClient(); (async()=>{await prisma.tenant.upsert({where:{slug:\"default\"},update:{apiToken:\"dev-token-default\",isActive:true},create:{name:\"Default Tenant\",slug:\"default\",apiToken:\"dev-token-default\",webhookSecret:\"webhook-default\",isActive:true}}); await prisma.$$disconnect();})().catch(async(err)=>{console.error(err); await prisma.$$disconnect(); process.exit(1);});' && pnpm build && node dist/main.js"]
     networks:
       - atlas-network
 
@@ -224,22 +224,41 @@ services:
       - atlas-network
 
   wordpress:
-    image: wordpress:latest
+    image: wordpress:6.9.1-php8.3-apache
     container_name: atlas-wordpress-dev
     restart: unless-stopped
     ports:
       - '8090:80'
     environment:
-      WORDPRESS_DB_HOST: db:5432
-      WORDPRESS_DB_USER: atlas
-      WORDPRESS_DB_PASSWORD: atlas
+      WORDPRESS_DB_HOST: wordpress-db:3306
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: wp_pass
       WORDPRESS_DB_NAME: wordpress
     volumes:
       - wordpress_data:/var/www/html
       - ./plugins/ai-print-wp:/var/www/html/wp-content/plugins/ai-print-wp
     depends_on:
-      db:
+      wordpress-db:
         condition: service_healthy
+    networks:
+      - atlas-network
+
+  wordpress-db:
+    image: mariadb:11.4
+    container_name: atlas-wordpress-db-dev
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wp
+      MARIADB_PASSWORD: wp_pass
+      MARIADB_ROOT_PASSWORD: wp_root_pass
+    volumes:
+      - wordpress_db_data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--su-mysql', '--connect']
+      interval: 20s
+      timeout: 10s
+      retries: 5
     networks:
       - atlas-network
 
@@ -250,6 +269,7 @@ volumes:
   payroll_next_cache:
   ai_print_next_cache:
   minio_data:
+  wordpress_db_data:
   wordpress_data:
 
 networks:

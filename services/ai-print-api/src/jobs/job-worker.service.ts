@@ -6,9 +6,9 @@ import {
 } from '@nestjs/common';
 import { ProcessImageInput } from '@aipp/ai-providers';
 import { runImagePipeline } from '@aipp/image-pipeline';
+import { buildAippWebhookSignature } from '@atlas/wp';
 import { FileType, JobStatus, OrderStatus } from '@prisma/client';
 import { Job, QueueEvents, Worker } from 'bullmq';
-import { createHmac } from 'node:crypto';
 import { AiFallbackService } from '../ai/ai-fallback.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MinioService } from '../storage/minio.service';
@@ -359,7 +359,7 @@ export class JobWorkerService implements OnModuleInit, OnApplicationShutdown {
     }
 
     const body = JSON.stringify(payload);
-    const signature = createHmac('sha256', secret).update(body).digest('hex');
+    const signature = buildAippWebhookSignature(body, secret);
 
     await fetch(webhookUrl, {
       method: 'POST',
