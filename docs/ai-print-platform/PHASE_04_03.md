@@ -1,5 +1,31 @@
 # فاز 4 — بخش 3: Tenants و Metrics
 
+## گزارش اجرایی واقعی فاز 4.3 (Done)
+
+### ✅ موارد پیاده‌سازی‌شده
+- داشبورد اصلی KPI/metrics پیاده‌سازی شد:
+  - `apps/ai-print/app/dashboard/page.tsx`
+  - شامل analytics, queue metrics, provider success-rate
+- صفحه Providers برای health و latency operational پیاده‌سازی شد:
+  - `apps/ai-print/app/dashboard/providers/page.tsx`
+- صفحه Tenants برای نمایش tenant جاری و connectivity providerها پیاده‌سازی شد:
+  - `apps/ai-print/app/dashboard/tenants/page.tsx`
+
+### ✅ داده‌های مصرفی واقعی
+- `dashboard/analytics`
+- `dashboard/metrics`
+- `dashboard/providers/health`
+- `auth/test`
+- `health/providers`
+
+### ✅ خروجی قابل استفاده برای عملیات
+- وضعیت queue (`pending`, `running`, `queueLagSeconds`) در UI قابل مشاهده است.
+- fail-rate و latency providerها در UI قابل مشاهده است.
+- tenant فعال (id/slug/name) و وضعیت configured/unconfigured بودن providerها در UI قابل مشاهده است.
+
+### ⚠️ نکته اجرایی
+- ارتباط dashboard با API از مسیر proxy داخلی `app/api/aipp/[...path]` انجام می‌شود و token از env سمت server خوانده می‌شود (`AIPP_API_TOKEN`).
+
 ## هدف
 مدیریت tenants، provider health و operational metrics.
 

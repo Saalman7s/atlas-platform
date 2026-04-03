@@ -1,5 +1,33 @@
 # فاز 4 — بخش 2: مدیریت سفارشات و Jobs
 
+## گزارش اجرایی واقعی فاز 4.2 (Done)
+
+### ✅ موارد پیاده‌سازی‌شده
+- صفحه لیست سفارشات با دریافت داده واقعی از API فاز 3 پیاده‌سازی شد:
+  - `apps/ai-print/app/dashboard/orders/page.tsx`
+- صفحه لیست Jobها با نمایش provider/status/attempts/order-status پیاده‌سازی شد:
+  - `apps/ai-print/app/dashboard/jobs/page.tsx`
+- فرم کامل ثبت سفارش جدید (آپلود تصویر + submit order + status polling دستی + release HQ) پیاده‌سازی شد:
+  - `apps/ai-print/app/dashboard/orders/new/page.tsx`
+- تایپ‌های API و fetch client متمرکز برای dashboard اضافه شد:
+  - `apps/ai-print/lib/aipp-types.ts`
+  - `apps/ai-print/lib/aipp-client.ts`
+- Proxy route داخلی برای اتصال امن dashboard به Nest API اضافه شد تا token در client hardcode نشود:
+  - `apps/ai-print/app/api/aipp/[...path]/route.ts`
+- دسترسی به proxy داخلی با session معتبر NextAuth محدود شد (بدون session → `401 Unauthorized`).
+
+### ✅ هم‌راستاسازی با پروژه مبدا و فاز 3
+- endpointها دقیقاً روی مسیرهای عملیاتی نهایی فاز 3 هستند (`/api/v1/dashboard/*`, `/api/v1/orders/*`, `/api/v1/jobs/*`).
+- مسیر سفارش‌ها مطابق اصلاح فاز 3 از flow عمومی `WpOrdersController` استفاده می‌کند (`orders/upload`, `orders`, `orders/:id`, `orders/:id/release`).
+
+### وضعیت نهایی بخش 4.2
+- Dashboard اکنون می‌تواند flow واقعی را اجرا کند:
+  - Upload input image
+  - Create order
+  - Track order status
+  - Release HQ
+  - مشاهده orders/jobs از API زنده
+
 ## هدف
 صفحات مدیریت سفارشات، jobs و فرم آپلود تصویر.
 

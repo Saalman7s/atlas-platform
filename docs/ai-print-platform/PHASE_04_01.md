@@ -1,5 +1,26 @@
 # فاز 4 — بخش 1: Dashboard Layout و Auth
 
+## گزارش اجرایی واقعی فاز 4.1 (Done)
+
+### ✅ موارد پیاده‌سازی‌شده
+- wiring احراز هویت `NextAuth` در `apps/ai-print/lib/auth.ts` و `apps/ai-print/app/api/auth/[...nextauth]/route.ts` نهایی شد.
+- صفحه root از حالت placeholder خارج شد و بر اساس session به `/dashboard` یا `/login` redirect می‌کند: `apps/ai-print/app/page.tsx`.
+- صفحه login واقعی با فرم credentials (`identifier`, `password`) و مدیریت خطا پیاده‌سازی شد:
+  - `apps/ai-print/app/login/page.tsx`
+  - `apps/ai-print/components/auth/login-form.tsx`
+- guard سمت dashboard با session-check در layout اضافه شد:
+  - `apps/ai-print/app/dashboard/layout.tsx`
+- shell اصلی dashboard با ساختار sidebar/header/mobile-nav و دکمه خروج پیاده‌سازی شد:
+  - `apps/ai-print/components/layouts/app-shell.tsx`
+  - `apps/ai-print/components/layouts/sign-out-button.tsx`
+
+### ✅ هم‌راستاسازی با پلتفرم موجود
+- ساختار layout با الهام از اپ‌های زنده (`apps/payroll`, `apps/etebar`) پیاده‌سازی شده و از الگوی shell ثابت + محتوای route-based استفاده می‌کند.
+- سبک UI با Metronic/Tailwind stack موجود حفظ شده و `globals.css` مسیرهای صحیح vendor را دریافت کرد.
+
+### ⚠️ وضعیت اعتبارسنجی
+- compile اپ `ai-print` از نظر کدهای جدید موفق است، اما build/typecheck پروژه در حال حاضر به دلیل ناسازگاری قبلی در `packages/core/auth` و `@atlas/database` fail می‌شود (خارج از scope فاز 4).
+
 ## گزارش واقعی فازهای قبلی (برای شروع دقیق فاز ۴)
 
 ### ✅ وضعیت واقعی فاز 1 تا 3

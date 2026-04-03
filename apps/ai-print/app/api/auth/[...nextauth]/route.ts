@@ -1,4 +1,4 @@
-import NextAuth from '@atlas/auth'
+import NextAuth from '@/lib/auth'
 
 const handler = NextAuth
 

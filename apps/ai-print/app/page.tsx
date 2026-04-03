@@ -1,10 +1,12 @@
-export default function HomePage() {
-  return (
-    <div className="flex items-center justify-center h-full">
-      <div className="text-center">
-        <h1 className="text-2xl font-bold">پلتفرم چاپ هوشمند</h1>
-        <p className="text-muted-foreground mt-2">AI Print Platform — در حال توسعه</p>
-      </div>
-    </div>
-  )
+import { getServerSession } from 'next-auth';
+import { redirect } from 'next/navigation';
+import { authOptions } from '@/lib/auth';
+
+export default async function HomePage() {
+  const session = await getServerSession(authOptions);
+  if (session) {
+    redirect('/dashboard');
+  }
+
+  redirect('/login');
 }
