@@ -272,6 +272,15 @@ atlas-platform/
 - `@atlas/*` packages از `core/packages/` resolve می‌شوند
 - tsconfig.json و next.config.ts باید هر دو تنظیم شوند
 
+### ⚠️ نکات عملیاتی مهم (بر اساس اجرای واقعی فاز 2)
+- برای پایداری install در این پروژه، registry را مستقیم روی `https://mirror-npm.runflare.com/` نگه دارید (`.npmrc` و `docker/.npmrc`)
+- `ai-print-api` در startup باید به‌ترتیب `prisma db push` سپس `prisma generate` را اجرا کند، بعد build/run
+- برای تست endpointهای guarded، tenant پیش‌فرض زیر باید وجود داشته باشد:
+  - `slug: default`
+  - `apiToken: dev-token-default`
+- در command های `docker-compose.yml` اگر جاوااسکریپت inline شامل `$` بود، باید escape شود (`$$`) تا compose آن را interpolate نکند
+- اگر `class-validator`/`class-transformer` نصب نشد، قبل از هر workaround ابتدا mirror/registry را بررسی و sync کنید
+
 ### ⚠️ تست قبل از commit
 - بعد از هر تغییر مهم، build بزن: `pnpm --filter <name> build`
 - اگر TypeScript خطا داد، ابتدا type error‌ها را حل کن
@@ -395,7 +404,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 |-------|------|---------|
 | Dashboard | Next.js 16 + React 19 + Tailwind 4 + Metronic | latest |
 | API | NestJS 11 | latest |
-| ORM (API) | Prisma 7 (pg adapter) | latest |
+| ORM (API) | Prisma 6.10.1 (datasource URL) | pinned |
 | Database | PostgreSQL 18 (مشترک — DB مجزا) | latest |
 | Queue | BullMQ 5 | latest |
 | Queue Backend | Redis 7 (مشترک) | latest |

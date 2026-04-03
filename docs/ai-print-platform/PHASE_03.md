@@ -8,6 +8,31 @@
 ✅ Docker services (db, redis, minio) در حال اجرا
 ✅ `packages/ai-print/*` (core, ai-providers, image-pipeline, prompt-engine) کپی شده‌اند
 
+## گزارش واقعی فاز 2 (آپدیت اجرایی)
+
+### ✅ وضعیت نهایی فاز 2
+- `services/ai-print-api/` کامل و buildable است
+- همه controller ها با prefix `api/v1/` تنظیم شده‌اند
+- DTOها با `class-validator` فعال شده‌اند
+- `ValidationPipe` سراسری در `main.ts` فعال است
+- health endpointها پاس می‌شوند:
+  - `GET /api/v1/health/live` → 200
+  - `GET /api/v1/health/ready` → 200 (DB + Redis + MinIO)
+- endpointهای token‌دار هم پاس می‌شوند:
+  - `GET /api/v1/dashboard/analytics` با `Bearer dev-token-default` → 200
+  - `GET /api/v1/pricing/calculate?...` با `Bearer dev-token-default` → 200
+
+### ✅ موارد مهمی که در startup فاز 2 انجام می‌شود
+- `prisma db push` قبل از boot اجرا می‌شود
+- `prisma generate` قبل از build اجرا می‌شود
+- tenant پیش‌فرض با slug=`default` و token=`dev-token-default` به‌صورت upsert ایجاد می‌شود
+- سپس `pnpm build` و `node dist/main.js` اجرا می‌شود
+
+### ⚠️ نکات احتیاطی برای شروع فاز 3
+- Runtime فعلی API روی Prisma `6.10.1` پایدار شده است (هم‌راستا با `@atlas/database`)
+- اگر دوباره token endpointها 500 شدند، اول بررسی کن migration/schema در `aip_db` sync باشد
+- warning مربوط به Redis eviction (`allkeys-lru`) فعلاً blocking نیست، اما برای production باید `noeviction` شود
+
 ## ⚠️ نکات معماری مهم
 - Worker فعلاً **in-process** درون NestJS API اجرا می‌شود (نه container جداگانه)
 - `JobWorkerService` بزرگ‌ترین فایل سرویس است (~516 خط) — به چند patch تقسیم کن
