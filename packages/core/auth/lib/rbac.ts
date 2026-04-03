@@ -1,4 +1,4 @@
-import { Role } from "@atlas/database"
+import { AtlasRole } from "./types"
 
 export type Permission =
   | "dashboard:view"
@@ -29,7 +29,7 @@ const ALL_PERMISSIONS: Permission[] = [
   "settings:manage",
 ]
 
-const ROLE_PERMISSIONS: Record<Role, Permission[] | ["*"]> = {
+const ROLE_PERMISSIONS: Record<AtlasRole, Permission[] | ["*"]> = {
   SUPER_ADMIN: ["*"],
   ADMIN: [
     "dashboard:view",
@@ -71,19 +71,19 @@ const ROLE_PERMISSIONS: Record<Role, Permission[] | ["*"]> = {
   ],
 }
 
-export function getUserPermissions(role: Role): Permission[] {
+export function getUserPermissions(role: AtlasRole): Permission[] {
   const perms = ROLE_PERMISSIONS[role]
   if (perms[0] === "*") return ALL_PERMISSIONS
   return perms as Permission[]
 }
 
-export function hasPermission(role: Role, permission: Permission): boolean {
+export function hasPermission(role: AtlasRole, permission: Permission): boolean {
   const perms = ROLE_PERMISSIONS[role]
   if (perms[0] === "*") return true
   return (perms as Permission[]).includes(permission)
 }
 
-export function requirePermission(role: Role, permission: Permission): void {
+export function requirePermission(role: AtlasRole, permission: Permission): void {
   if (!hasPermission(role, permission)) {
     throw new Error("FORBIDDEN")
   }

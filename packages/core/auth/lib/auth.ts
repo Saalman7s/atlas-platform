@@ -5,6 +5,30 @@ import { prisma as db } from "@atlas/database"
 import bcrypt from "bcryptjs"
 import { JWT } from "next-auth/jwt"
 import { Session } from "next-auth"
+import { AtlasRole, AtlasUserShape } from "./types"
+
+type AuthDb = {
+  user: {
+    findFirst(args: {
+      where: { email: string } | { phone: string };
+    }): Promise<{
+      id: string;
+      name: string;
+      email: string;
+      phone: string | null;
+      password: string;
+      role: AtlasRole;
+      organizationId: string | null;
+      isActive: boolean;
+    } | null>;
+    update(args: {
+      where: { id: string };
+      data: { lastLoginAt: Date };
+    }): Promise<unknown>;
+  };
+}
+
+const authDb = db as unknown as AuthDb
 
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(db),
@@ -25,7 +49,7 @@ export const authOptions: NextAuthOptions = {
         const identifier = credentials.identifier.trim()
         const isEmail = identifier.includes("@")
 
-        const user = await db.user.findFirst({
+        const user = await authDb.user.findFirst({
           where: isEmail ? { email: identifier } : { phone: identifier },
         })
 
@@ -48,7 +72,7 @@ export const authOptions: NextAuthOptions = {
           )
         }
 
-        await db.user.update({
+        await authDb.user.update({
           where: { id: user.id },
           data: { lastLoginAt: new Date() },
         })
@@ -70,23 +94,25 @@ export const authOptions: NextAuthOptions = {
     maxAge: 30 * 24 * 60 * 60,
   },
   callbacks: {
-    async jwt({ token, user }: { token: JWT; user?: any }) {
+    async jwt({ token, user }: { token: JWT; user?: unknown }) {
       if (user) {
-        token.id = user.id
-        token.role = user.role
-        token.organizationId = user.organizationId
-        token.phone = user.phone
-        token.lastLoginAt = user.lastLoginAt
+        const userPayload = user as AtlasUserShape
+        token.id = userPayload.id
+        token.role = userPayload.role
+        token.organizationId = userPayload.organizationId
+        token.phone = userPayload.phone
+        token.lastLoginAt = userPayload.lastLoginAt
       }
       return token
     },
     async session({ session, token }: { session: Session; token: JWT }) {
       if (session.user) {
-        session.user.id = token.id as string
-        session.user.role = token.role as import("@prisma/client").Role
-        session.user.organizationId = token.organizationId as string | undefined
-        session.user.phone = token.phone as string | undefined
-        session.user.lastLoginAt = token.lastLoginAt as string | undefined
+        const sessionUser = session.user as Session['user'] & AtlasUserShape
+        sessionUser.id = token.id as string
+        sessionUser.role = token.role as AtlasRole
+        sessionUser.organizationId = token.organizationId as string | undefined
+        sessionUser.phone = token.phone as string | undefined
+        sessionUser.lastLoginAt = token.lastLoginAt as string | undefined
       }
       return session
     },
