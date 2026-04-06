@@ -1,4 +1,31 @@
 services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: atlas-caddy
+    restart: always
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      - caddy_logs:/var/log/caddy
+    depends_on:
+      - etebar
+      - payroll
+      - ai-print
+      - ai-print-api
+      - wordpress
+      - minio
+    networks:
+      - atlas-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   etebar:
     build:
       context: .
@@ -15,9 +42,7 @@ services:
       DATABASE_URL: "${ETEBAR_DATABASE_URL}"
       ETEBAR_DATABASE_URL: "${ETEBAR_DATABASE_URL}"
       NEXTAUTH_URL: "${ETEBAR_NEXTAUTH_URL}"
-      REDIS_URL: "redis://redis:6379"
-    ports:
-      - '3002:3000'
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379"
     depends_on:
       db:
         condition: service_healthy
@@ -31,6 +56,11 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   payroll:
     build:
@@ -48,9 +78,7 @@ services:
       DATABASE_URL: "${PAYROLL_DATABASE_URL}"
       PAYROLL_DATABASE_URL: "${PAYROLL_DATABASE_URL}"
       NEXTAUTH_URL: "${PAYROLL_NEXTAUTH_URL}"
-      REDIS_URL: "redis://redis:6379"
-    ports:
-      - '3003:3000'
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379"
     depends_on:
       db:
         condition: service_healthy
@@ -64,6 +92,11 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   ai-print:
     build:
@@ -80,12 +113,10 @@ services:
       APP_NAME: ai-print
       DATABASE_URL: "${ETEBAR_DATABASE_URL}"
       NEXTAUTH_URL: "${AIPRINT_NEXTAUTH_URL}"
-      REDIS_URL: "redis://redis:6379"
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379"
       NEXT_PUBLIC_API_BASE_URL: "${AIPRINT_PUBLIC_API_BASE_URL}"
       AIPP_API_BASE_URL: "http://ai-print-api:4010"
       AIPP_API_TOKEN: "${AIPRINT_API_TOKEN}"
-    ports:
-      - '3004:3000'
     depends_on:
       db:
         condition: service_healthy
@@ -101,6 +132,11 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   ai-print-api:
     build:
@@ -140,8 +176,6 @@ services:
       GAPGPT_IMAGE_SIZE: "${GAPGPT_IMAGE_SIZE}"
       GAPGPT_TIMEOUT_MS: "${GAPGPT_TIMEOUT_MS}"
       AI_PROVIDER_MOCK: "${AIPRINT_AI_PROVIDER_MOCK}"
-    ports:
-      - '4010:4010'
     depends_on:
       db:
         condition: service_healthy
@@ -157,6 +191,11 @@ services:
       timeout: 10s
       retries: 5
       start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   db:
     image: postgres:18-alpine
@@ -176,12 +215,17 @@ services:
       retries: 5
     networks:
       - atlas-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   redis:
     image: redis:7-alpine
     container_name: atlas-redis
     restart: always
-    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass ${REDIS_PASSWORD}
     volumes:
       - redis_prod_data:/data
     healthcheck:
@@ -191,13 +235,16 @@ services:
       retries: 5
     networks:
       - atlas-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   minio:
     image: minio/minio
     container_name: atlas-minio
     restart: always
-    ports:
-      - '9011:9001'
     environment:
       MINIO_ROOT_USER: "${MINIO_ROOT_USER}"
       MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD}"
@@ -212,6 +259,11 @@ services:
       start_period: 20s
     networks:
       - atlas-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   wordpress-db:
     image: mariadb:11.4
@@ -231,6 +283,11 @@ services:
       retries: 5
     networks:
       - atlas-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   wordpress:
     image: wordpress:6.9.1-php8.3-apache
@@ -246,13 +303,16 @@ services:
       WORDPRESS_DB_USER: ${WORDPRESS_DB_USER}
       WORDPRESS_DB_PASSWORD: ${WORDPRESS_DB_PASSWORD}
       WORDPRESS_DB_NAME: ${WORDPRESS_DB_NAME}
-    ports:
-      - '8090:80'
     volumes:
       - wordpress_prod_data:/var/www/html
       - ./plugins/ai-print-wp:/var/www/html/wp-content/plugins/ai-print-wp:ro
     networks:
       - atlas-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   postgres_prod_data:
@@ -260,6 +320,9 @@ volumes:
   minio_prod_data:
   wordpress_db_prod_data:
   wordpress_prod_data:
+  caddy_data:
+  caddy_config:
+  caddy_logs:
 
 networks:
   atlas-network:

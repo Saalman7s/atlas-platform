@@ -1,0 +1,59 @@
+{
+  email admin@yourdomain.com
+  # Uncomment for staging/testing Let's Encrypt
+  # acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+}
+
+# Etebar
+etebar.yourdomain.com {
+  reverse_proxy etebar:3000
+  encode gzip
+  log {
+    output file /var/log/caddy/etebar.log
+  }
+}
+
+# Payroll
+payroll.yourdomain.com {
+  reverse_proxy payroll:3000
+  encode gzip
+  log {
+    output file /var/log/caddy/payroll.log
+  }
+}
+
+# AI Print Dashboard
+ai-print.yourdomain.com {
+  reverse_proxy ai-print:3000
+  encode gzip
+  log {
+    output file /var/log/caddy/ai-print.log
+  }
+}
+
+# AI Print API
+api.ai-print.yourdomain.com {
+  reverse_proxy ai-print-api:4010
+  encode gzip
+  log {
+    output file /var/log/caddy/ai-print-api.log
+  }
+}
+
+# WordPress
+wp.yourdomain.com {
+  reverse_proxy wordpress:80
+  encode gzip
+  log {
+    output file /var/log/caddy/wordpress.log
+  }
+}
+
+# MinIO Console
+minio.yourdomain.com {
+  reverse_proxy minio:9001
+  encode gzip
+  log {
+    output file /var/log/caddy/minio.log
+  }
+}
