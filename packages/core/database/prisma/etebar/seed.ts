@@ -106,7 +106,6 @@ async function main() {
       address: 'مشهد، بلوار وکیل‌آباد، پلاک ۸۷',
       city: 'مشهد',
       province: 'خراسان رضوی',
-      commissionRate: 5.0,
       ownerName: 'محمد رضایی',
       organizationId: org1.id,
     },
@@ -124,7 +123,6 @@ async function main() {
       address: 'مشهد، خیابان احمدآباد، پلاک ۲۰',
       city: 'مشهد',
       province: 'خراسان رضوی',
-      commissionRate: 3.5,
       ownerName: 'رضا کریمی',
       organizationId: org1.id,
     },
@@ -141,7 +139,6 @@ async function main() {
       address: 'مشهد، خیابان طبرسی',
       city: 'مشهد',
       province: 'خراسان رضوی',
-      commissionRate: 2.0,
     },
   })
 
@@ -185,12 +182,12 @@ async function main() {
 
   // ── 5. Contracts ──────────────────────────────────────────
   const contract1 = await db.contract.upsert({
-    where: { organizationId_contractNumber: { organizationId: org1.id, contractNumber: 'CNT-1404-001' } },
+    where: { organizationId_contractNo: { organizationId: org1.id, contractNo: 'CNT-1404-001' } },
     update: {},
     create: {
       organizationId: org1.id,
       supplierId: sup1.id,
-      contractNumber: 'CNT-1404-001',
+      contractNo: 'CNT-1404-001',
       title: 'قرارداد همکاری فروشگاه رفاه - تسهیلات رفاهی',
       type: ContractType.FACILITATION,
       status: ContractStatus.ACTIVE,
@@ -205,12 +202,12 @@ async function main() {
   })
 
   const contract2 = await db.contract.upsert({
-    where: { organizationId_contractNumber: { organizationId: org1.id, contractNumber: 'CNT-1404-002' } },
+    where: { organizationId_contractNo: { organizationId: org1.id, contractNo: 'CNT-1404-002' } },
     update: {},
     create: {
       organizationId: org1.id,
       supplierId: sup2.id,
-      contractNumber: 'CNT-1404-002',
+      contractNo: 'CNT-1404-002',
       title: 'قرارداد تبلیغاتی الکترونیک پارس',
       type: ContractType.ADVERTISING,
       status: ContractStatus.ACTIVE,
@@ -223,12 +220,12 @@ async function main() {
   })
 
   await db.contract.upsert({
-    where: { organizationId_contractNumber: { organizationId: org1.id, contractNumber: 'CNT-1403-010' } },
+    where: { organizationId_contractNo: { organizationId: org1.id, contractNo: 'CNT-1403-010' } },
     update: {},
     create: {
       organizationId: org1.id,
       supplierId: sup3.id,
-      contractNumber: 'CNT-1403-010',
+      contractNo: 'CNT-1403-010',
       title: 'قرارداد سوپرمارکت حافظ - سال ۱۴۰۳',
       type: ContractType.FACILITATION,
       status: ContractStatus.EXPIRED,

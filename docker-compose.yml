@@ -172,7 +172,7 @@ services:
       - atlas-network
 
   db:
-    image: postgres:18-alpine
+    image: mirror.aatilis.ir/docker/postgres:18-alpine
     container_name: atlas-postgres-dev
     restart: unless-stopped
     environment:
@@ -191,7 +191,7 @@ services:
       - atlas-network
 
   redis:
-    image: redis:7-alpine
+    image: mirror.aatilis.ir/docker/redis:7-alpine
     container_name: atlas-redis-dev
     restart: unless-stopped
     command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy noeviction
@@ -206,7 +206,7 @@ services:
       - atlas-network
 
   minio:
-    image: minio/minio
+    image: mirror.aatilis.ir/docker/minio/minio
     container_name: atlas-minio-dev
     restart: unless-stopped
     ports:
@@ -227,7 +227,7 @@ services:
       - atlas-network
 
   wordpress:
-    image: wordpress:6.9.1-php8.3-apache
+    image: mirror.aatilis.ir/docker/wordpress:6.9.1-php8.3-apache
     container_name: atlas-wordpress-dev
     restart: unless-stopped
     ports:
@@ -247,7 +247,7 @@ services:
       - atlas-network
 
   wordpress-db:
-    image: mariadb:11.4
+    image: mirror.aatilis.ir/docker/mariadb:11.4
     container_name: atlas-wordpress-db-dev
     restart: unless-stopped
     environment:

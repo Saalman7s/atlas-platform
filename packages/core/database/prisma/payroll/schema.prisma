@@ -1,6 +1,6 @@
 generator client {
   provider = "prisma-client-js"
-  output   = "../../../../node_modules/@prisma/payroll-client"
+  output   = "../../../../../node_modules/@prisma/payroll-client"
 }
 
 datasource db {
