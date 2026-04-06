@@ -61,5 +61,8 @@
       "@emnapi/wasi-threads": "1.1.0",
       "preact": "10.28.3"
     }
+  },
+  "devDependencies": {
+    "@types/node": "25.3.0"
   }
 }

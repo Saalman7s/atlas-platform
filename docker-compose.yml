@@ -36,7 +36,7 @@ services:
       - .env.development
     environment:
       NODE_ENV: development
-      DATABASE_URL: "postgresql://atlas:atlas@db:5432/etebar_db"
+      AI_PRINT_DATABASE_URL: "postgresql://atlas:atlas@db:5432/ai_print_db"
       ETEBAR_DATABASE_URL: "postgresql://atlas:atlas@db:5432/etebar_db"
       NEXTAUTH_URL: "http://localhost:3002"
       REDIS_URL: "redis://redis:6379"
@@ -80,7 +80,7 @@ services:
       - ./apps:/app/apps:delegated
       - ./packages:/app/packages:delegated
       - ./vendor:/app/vendor:delegated
-      - ./node_modules:/app/node_modules:ro
+      - ./node_modules:/app/node_modules
       - payroll_next_cache:/app/apps/payroll/.next
     ports:
       - '3003:3000'

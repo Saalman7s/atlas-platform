@@ -2,7 +2,7 @@
 
 import { useSession } from "next-auth/react"
 import { hasPermission as checkPerm, getUserPermissions, Permission } from "@/lib/rbac"
-import { Role } from "@atlas/database"
+import type { AtlasRole as Role } from "@atlas/auth"
 
 export function usePermission() {
   const { data: session } = useSession()

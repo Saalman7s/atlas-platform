@@ -16,7 +16,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 
   const item = await db.creditRequest.findFirst({
     where: { id, ...(organizationId ? { organizationId } : {}) },
-    include: { personnel: true, supplier: true, introduction: true },
+    include: { personnel: true, supplier: true, introductions: true },
   })
   if (!item) return jsonError('درخواست یافت نشد', 404)
   return NextResponse.json({ success: true, data: serialize(item) })

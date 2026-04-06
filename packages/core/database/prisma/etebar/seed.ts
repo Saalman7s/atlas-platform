@@ -12,6 +12,9 @@ const db = new PrismaClient()
 async function main() {
   console.log('🌱 Seeding database...')
 
+  // cleanup before seed (idempotent)
+  await db.$executeRawUnsafe('TRUNCATE TABLE "Promotion","Expense","Installment","Introduction","CreditRequest","Contract","SupplierImport","PayrollExport","Notification","Supplier","Personnel","User","Organization" RESTART IDENTITY CASCADE')
+
   const password = await bcrypt.hash('123456', 10)
 
   // ── 1. Organizations ──────────────────────────────────────
@@ -182,57 +185,56 @@ async function main() {
 
   // ── 5. Contracts ──────────────────────────────────────────
   const contract1 = await db.contract.upsert({
-    where: { organizationId_contractNo: { organizationId: org1.id, contractNo: 'CNT-1404-001' } },
+    where: { organizationId_contractNumber: { organizationId: org1.id, contractNumber: 'CNT-1404-001' } },
     update: {},
     create: {
       organizationId: org1.id,
       supplierId: sup1.id,
-      contractNo: 'CNT-1404-001',
+      contractNumber: 'CNT-1404-001',
       title: 'قرارداد همکاری فروشگاه رفاه - تسهیلات رفاهی',
       type: ContractType.FACILITATION,
       status: ContractStatus.ACTIVE,
       startDate: new Date('2025-03-20'),
       endDate: new Date('2026-03-19'),
-      fixedFee: 2_000_000,
-      variableRate: 1.5,
-      maxMonthlyCredit: 200_000_000,
-      terms: 'پرداخت اقساط حداکثر ۱۲ ماهه، کارمزد ماهانه ۱.۵٪',
+      description: 'پرداخت اقساط حداکثر ۱۲ ماهه، کارمزد ماهانه ۱.۵٪', // جایگزین terms
       createdById: admin.id,
     },
   })
 
   const contract2 = await db.contract.upsert({
-    where: { organizationId_contractNo: { organizationId: org1.id, contractNo: 'CNT-1404-002' } },
+    where: { organizationId_contractNumber: { organizationId: org1.id, contractNumber: 'CNT-1404-002' } },
     update: {},
     create: {
       organizationId: org1.id,
       supplierId: sup2.id,
-      contractNo: 'CNT-1404-002',
+      contractNumber: 'CNT-1404-002',
       title: 'قرارداد تبلیغاتی الکترونیک پارس',
       type: ContractType.ADVERTISING,
       status: ContractStatus.ACTIVE,
       startDate: new Date('2025-03-20'),
       endDate: new Date('2026-03-19'),
-      advertisingFee: 5_000_000,
-      maxMonthlyCredit: 100_000_000,
+      // ❌ حذف شد: advertisingFee (در schema نیست)
+      // ❌ حذف شد: maxMonthlyCredit (در schema نیست)
+      description: 'قرارداد تبلیغاتی', // یا هر توضیحی که می‌خواهید
       createdById: admin.id,
     },
   })
 
   await db.contract.upsert({
-    where: { organizationId_contractNo: { organizationId: org1.id, contractNo: 'CNT-1403-010' } },
+    where: { organizationId_contractNumber: { organizationId: org1.id, contractNumber: 'CNT-1403-010' } },
     update: {},
     create: {
       organizationId: org1.id,
       supplierId: sup3.id,
-      contractNo: 'CNT-1403-010',
+      contractNumber: 'CNT-1403-010',
       title: 'قرارداد سوپرمارکت حافظ - سال ۱۴۰۳',
       type: ContractType.FACILITATION,
       status: ContractStatus.EXPIRED,
       startDate: new Date('2024-03-20'),
       endDate: new Date('2025-03-19'),
-      fixedFee: 1_000_000,
-      maxMonthlyCredit: 50_000_000,
+      // ❌ حذف شد: fixedFee
+      // ❌ حذف شد: maxMonthlyCredit
+      description: 'قرارداد سال ۱۴۰۳',
       createdById: admin.id,
     },
   })

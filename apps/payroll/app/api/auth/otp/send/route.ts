@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@atlas/database'
+import { db as prisma } from '@/lib/db'
 
 function generateOTP(): string {
   return Math.floor(100000 + Math.random() * 900000).toString()

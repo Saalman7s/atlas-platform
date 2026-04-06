@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@atlas/database'
+import { db as prisma } from '@/lib/db'
 import { getPersonnelSession } from '@/lib/auth-personnel'
 import { readFile } from 'fs/promises'
 import path from 'path'

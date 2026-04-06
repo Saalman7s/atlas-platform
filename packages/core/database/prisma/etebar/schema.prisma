@@ -1,6 +1,7 @@
 generator client {
-  provider = "prisma-client-js"
-  output   = "../../../../../node_modules/@prisma/etebar-client"
+  provider   = "prisma-client-js"
+  output     = "../../../../../node_modules/@prisma/etebar-client"
+  engineType = "wasm"
 }
 
 datasource db {
@@ -271,13 +272,17 @@ model Supplier {
   city           String?
   province       String?
   isActive       Boolean   @default(true)
+  commissionRate Decimal   @default(0) @db.Decimal(5, 2)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  organization   Organization?    @relation(fields: [organizationId], references: [id])
-  contracts      Contract[]
-  expenses       Expense[]        @relation("SupplierExpenses")
+  organization    Organization?   @relation(fields: [organizationId], references: [id])
+  contracts       Contract[]
+  expenses        Expense[]       @relation("SupplierExpenses")
   supplierImports SupplierImport[]
+  creditRequests  CreditRequest[]
+  introductions   Introduction[]
+  installments    Installment[]
 
   @@unique([organizationId, code])
   @@index([organizationId])
@@ -285,20 +290,25 @@ model Supplier {
 }
 
 model Contract {
-  id             String         @id @default(uuid())
-  organizationId String
-  supplierId     String
-  contractNo     String
-  type           ContractType
-  status         ContractStatus @default(DRAFT)
-  title          String
-  amount         Decimal        @db.Decimal(15, 0)
-  startDate      DateTime
-  endDate        DateTime
-  description    String?
-  createdById    String?
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  id               String         @id @default(uuid())
+  organizationId   String
+  supplierId       String
+  contractNumber   String
+  type             ContractType
+  status           ContractStatus @default(DRAFT)
+  title            String
+  startDate        DateTime
+  endDate          DateTime
+  fixedFee         Decimal?       @db.Decimal(15, 0)
+  variableRate     Decimal?       @db.Decimal(5, 2)
+  advertisingFee   Decimal?       @db.Decimal(15, 0)
+  maxMonthlyCredit Decimal?       @db.Decimal(15, 0)
+  description      String?
+  terms            String?
+  documentUrl      String?
+  createdById      String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
 
   organization   Organization   @relation(fields: [organizationId], references: [id])
   supplier       Supplier       @relation(fields: [supplierId], references: [id])
@@ -306,7 +316,7 @@ model Contract {
   introductions  Introduction[]
   expenses       Expense[]      @relation("ContractExpenses")
 
-  @@unique([organizationId, contractNo])
+  @@unique([organizationId, contractNumber])
   @@index([organizationId])
   @@index([status])
 }
@@ -315,20 +325,21 @@ model CreditRequest {
   id             String              @id @default(uuid())
   organizationId String
   personnelId    String
-  amount         Decimal             @db.Decimal(15, 0)
+  supplierId     String
+  currentDebt    Decimal             @default(0) @db.Decimal(15, 0)
+  remainingInst  Int                 @default(0)
+  monthlyLimit   Decimal             @db.Decimal(15, 0)
   status         CreditRequestStatus @default(PENDING)
-  requestDate    DateTime            @default(now())
-  approvedAt     DateTime?
-  rejectedAt     DateTime?
-  reason         String?
-  notes          String?
+  reviewNote     String?
   createdById    String?
   approvedById   String?
+  approvedAt     DateTime?
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
 
   organization   Organization        @relation(fields: [organizationId], references: [id])
   personnel      Personnel           @relation(fields: [personnelId], references: [id])
+  supplier       Supplier            @relation(fields: [supplierId], references: [id])
   createdBy      User?               @relation("CreditRequestCreatedBy", fields: [createdById], references: [id])
   approvedBy     User?               @relation("CreditRequestApprovedBy", fields: [approvedById], references: [id])
   introductions  Introduction[]
@@ -342,22 +353,25 @@ model Introduction {
   id              String             @id @default(uuid())
   organizationId  String
   personnelId     String
-  contractId      String
-  creditRequestId String?
-  amount          Decimal            @db.Decimal(15, 0)
+  supplierId      String
+  contractId      String?
+  creditRequestId String
+  introNumber     String
+  monthlyLimit    Decimal            @db.Decimal(15, 0)
+  issueDate       DateTime           @default(now())
+  expiryDate      DateTime
   status          IntroductionStatus @default(ACTIVE)
-  introductionDate DateTime          @default(now())
-  expiryDate      DateTime?
-  usedAt          DateTime?
-  notes           String?
+  usedAmount      Decimal            @default(0) @db.Decimal(15, 0)
+  note            String?
   createdById     String?
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
 
   organization    Organization       @relation(fields: [organizationId], references: [id])
   personnel       Personnel          @relation(fields: [personnelId], references: [id])
-  contract        Contract           @relation(fields: [contractId], references: [id])
-  creditRequest   CreditRequest?     @relation(fields: [creditRequestId], references: [id])
+  supplier        Supplier           @relation(fields: [supplierId], references: [id])
+  contract        Contract?          @relation(fields: [contractId], references: [id])
+  creditRequest   CreditRequest      @relation(fields: [creditRequestId], references: [id])
   createdBy       User?              @relation("IntroductionCreatedBy", fields: [createdById], references: [id])
   installments    Installment[]
 
@@ -367,60 +381,70 @@ model Introduction {
 }
 
 model Installment {
-  id             String            @id @default(uuid())
-  organizationId String
-  personnelId    String
-  introductionId String
-  amount         Decimal           @db.Decimal(15, 0)
-  dueDate        DateTime
-  paidAt         DateTime?
-  status         InstallmentStatus @default(PENDING)
-  notes          String?
-  createdById    String?
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+  id               String            @id @default(uuid())
+  organizationId   String
+  personnelId      String
+  supplierId       String
+  introductionId   String?
+  invoiceNumber    String
+  invoiceDate      DateTime
+  totalAmount      Decimal           @db.Decimal(15, 0)
+  downPayment      Decimal           @default(0) @db.Decimal(15, 0)
+  remainingAmount  Decimal           @db.Decimal(15, 0)
+  installmentCount Int
+  installmentValue Decimal           @db.Decimal(15, 0)
+  currentMonth     Int               @default(1)
+  pxdCode          String
+  description      String?
+  status           InstallmentStatus @default(PENDING)
+  paidAmount       Decimal           @default(0) @db.Decimal(15, 0)
+  paidDate         DateTime?
+  createdById      String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
 
   organization   Organization      @relation(fields: [organizationId], references: [id])
   personnel      Personnel         @relation(fields: [personnelId], references: [id])
-  introduction   Introduction      @relation(fields: [introductionId], references: [id])
+  supplier       Supplier          @relation(fields: [supplierId], references: [id])
+  introduction   Introduction?     @relation(fields: [introductionId], references: [id])
   createdBy      User?             @relation("InstallmentCreatedBy", fields: [createdById], references: [id])
 
   @@index([organizationId])
   @@index([status])
-  @@index([dueDate])
   @@index([personnelId])
 }
 
 model PayrollExport {
   id             String       @id @default(uuid())
   organizationId String
-  month          Int
-  year           Int
-  fileUrl        String?
-  recordCount    Int          @default(0)
+  period         String
+  fileName       String
+  filePath       String?
+  itemCount      Int          @default(0)
   totalAmount    Decimal      @default(0) @db.Decimal(15, 0)
+  exportedAt     DateTime     @default(now())
   createdAt      DateTime     @default(now())
 
   organization   Organization @relation(fields: [organizationId], references: [id])
 
+  @@unique([organizationId, period])
   @@index([organizationId])
-  @@index([month, year])
 }
 
 model SupplierImport {
   id             String       @id @default(uuid())
   organizationId String
-  supplierId     String?
-  fileName       String
-  recordCount    Int          @default(0)
+  supplierId     String
+  period         String
+  sourceFileName String
+  rowCount       Int          @default(0)
   successCount   Int          @default(0)
-  failCount      Int          @default(0)
-  status         String       @default("pending")
-  errors         Json?
-  createdAt      DateTime     @default(now())
+  failureCount   Int          @default(0)
+  importedAt     DateTime     @default(now())
+  notes          String?
 
   organization   Organization @relation(fields: [organizationId], references: [id])
-  supplier       Supplier?    @relation(fields: [supplierId], references: [id])
+  supplier       Supplier     @relation(fields: [supplierId], references: [id])
 
   @@index([organizationId])
 }
@@ -529,4 +553,16 @@ model Promotion {
 
   @@index([organizationId])
   @@index([status])
+}
+
+model OTP {
+  id        String   @id @default(cuid())
+  mobile    String
+  code      String
+  isUsed    Boolean  @default(false)
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([mobile])
 }

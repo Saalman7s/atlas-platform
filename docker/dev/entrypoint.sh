@@ -20,8 +20,8 @@ if [ "$APP_NAME" = "etebar" ]; then
 
   echo "🔍 Checking etebar seed status..."
   USER_COUNT=$(cd /app/apps/etebar && node -e "
-const {EtebarPrismaClient} = require('@prisma/etebar-client');
-const db = new EtebarPrismaClient();
+const {PrismaClient} = require('@prisma/etebar-client');
+const db = new PrismaClient();
 db.user.count().then(c=>{console.log(c);db.\$disconnect();}).catch(()=>{console.log(0);db.\$disconnect();});
 " 2>/dev/null || echo 0)
 
@@ -45,8 +45,8 @@ if [ "$APP_NAME" = "payroll" ]; then
 
   echo "🔍 Checking payroll seed status..."
   USER_COUNT=$(cd /app/apps/payroll && node -e "
-const {PayrollPrismaClient} = require('@prisma/payroll-client');
-const db = new PayrollPrismaClient();
+const {PrismaClient} = require('@prisma/payroll-client');
+const db = new PrismaClient();
 db.user.count().then(c=>{console.log(c);db.\$disconnect();}).catch(()=>{console.log(0);db.\$disconnect();});
 " 2>/dev/null || echo 0)
 
@@ -56,6 +56,31 @@ db.user.count().then(c=>{console.log(c);db.\$disconnect();}).catch(()=>{console.
       packages/core/database/prisma/payroll/seed.ts
   else
     echo "✅ Payroll DB already seeded ($USER_COUNT users), skipping."
+  fi
+fi
+
+if [ "$APP_NAME" = "ai-print" ]; then
+  echo "⚙️ Generating ai-print prisma client..."
+  AI_PRINT_DATABASE_URL="$AI_PRINT_DATABASE_URL" "$PRISMA_BIN" generate \
+    --schema=/app/packages/core/database/prisma/ai-print/schema.prisma
+
+  echo "⏳ Running ai-print migrations..."
+  AI_PRINT_DATABASE_URL="$AI_PRINT_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
+    --schema=/app/packages/core/database/prisma/ai-print/schema.prisma
+
+  echo "🔍 Checking ai-print seed status..."
+  USER_COUNT=$(cd /app/apps/ai-print && node -e "
+const {PrismaClient} = require('@prisma/ai-print-client');
+const db = new PrismaClient();
+db.user.count().then(c=>{console.log(c);db.\$disconnect();}).catch(()=>{console.log(0);db.\$disconnect();});
+" 2>/dev/null || echo 0)
+
+  if [ "$USER_COUNT" = "0" ]; then
+    echo "🌱 Empty DB — running ai-print seed..."
+    cd /app && AI_PRINT_DATABASE_URL="$AI_PRINT_DATABASE_URL" "$TSX_BIN" \
+      packages/core/database/prisma/ai-print/seed.ts
+  else
+    echo "✅ AI-Print DB already seeded ($USER_COUNT users), skipping."
   fi
 fi
 

@@ -1,4 +1,4 @@
-import { Role } from '@atlas/database'
+import { Role } from '@/lib/db'
 import { redirect } from 'next/navigation'
 import { currentUser } from '@/lib/current-user'
 import { getSettingsByGroup } from '@/lib/settings/get-settings'

@@ -26,7 +26,7 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
     include: {
       contracts: { orderBy: { createdAt: 'desc' }, take: 5 },
       creditRequests: {
-        orderBy: { requestDate: 'desc' }, take: 5,
+        orderBy: { createdAt: 'desc' }, take: 5,
         include: { personnel: { select: { firstName: true, lastName: true } } },
       },
       _count: { select: { creditRequests: true, contracts: true } },

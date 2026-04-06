@@ -1,11 +1,10 @@
-import { Role } from '@prisma/client'
 
 export interface SessionUser {
   id: string
   name: string
   email: string
   phone?: string
-  role: Role
+  role: string
   organizationId?: string
   lastLoginAt?: string
 }

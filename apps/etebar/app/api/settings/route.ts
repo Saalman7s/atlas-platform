@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { Role } from '@atlas/database'
+import { Role } from '@/lib/db'
 import { requireRole } from '@/lib/current-user'
 import { db } from '@/lib/db'
 import { bulkUpdateSettingsSchema } from '@/lib/validations/settings'

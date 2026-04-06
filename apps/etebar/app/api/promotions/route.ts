@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { createPromotionSchema } from '@/lib/validations/promotion'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
-import { PromotionType, PromotionChannel, PromotionStatus } from '@atlas/database'
+import { PromotionType, PromotionChannel, PromotionStatus } from '@/lib/db'
 
 function serialize(item: any) {
   return { ...item, budget: toDecimalString(item.budget), spentAmount: toDecimalString(item.spentAmount) }

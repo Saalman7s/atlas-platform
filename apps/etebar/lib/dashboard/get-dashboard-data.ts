@@ -1,4 +1,4 @@
-import { Role } from '@atlas/database'
+import { Role } from '@/lib/db'
 import { db } from '@/lib/db'
 import { generateNotifications } from '@/lib/notifications/generate'
 

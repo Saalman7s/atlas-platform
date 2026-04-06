@@ -1,12 +1,14 @@
-import type { NextConfig } from 'next';
+import type { NextConfig } from 'next'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const currentDir = dirname(fileURLToPath(import.meta.url))
 
 const nextConfig: NextConfig = {
   output: 'standalone',
   images: {},
+  turbopack: { root: resolve(currentDir, '../..') },
   transpilePackages: ['@atlas/database', '@atlas/auth', '@atlas/types', '@atlas/config', '@atlas/ui'],
-  turbopack: {
-    root: process.env.TURBOPACK_ROOT || require('path').resolve(__dirname, '../..'),
-  },
-};
+}
 
-export default nextConfig;
+export default nextConfig

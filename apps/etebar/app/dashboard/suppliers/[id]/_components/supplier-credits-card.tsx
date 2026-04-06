@@ -11,7 +11,7 @@ const STATUS_VARIANTS: Record<string, 'warning' | 'success' | 'destructive' | 'p
 
 interface CreditReq {
   id: string; personnel?: { firstName: string; lastName: string } | null
-  status: string; monthlyLimit: unknown; requestDate: Date
+  status: string; monthlyLimit: unknown
 }
 
 interface Props {

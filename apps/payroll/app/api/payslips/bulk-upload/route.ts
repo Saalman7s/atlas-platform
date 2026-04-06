@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { prisma } from '@atlas/database'
+import { db as prisma } from '@/lib/db'
 import { saveUploadedFile, validateFileSize, extractIdentifierFromFileName } from '@/lib/upload'
 
 interface BulkDetail {
