@@ -1,222 +1,191 @@
 # پلن نهایی آماده‌سازی Atlas Platform برای Deploy روی سرور
 
-> این فایل لیست دقیق مشکلات ساختاری و کارهای باقی‌مانده برای رساندن پلتفرم به حالت production-ready است.
-> هر بخش یک تسک مستقل است که می‌تواند توسط یک agent اجرایی انجام شود.
+> این فایل نتیجه بررسی کامل پروژه است و کارهایی که باید توسط agent های اجرایی انجام شود را لیست می‌کند.
+> هدف: پلتفرم آماده deploy روی سرور production باشد.
 > **اولویت**: بالا → پایین
 
 ---
 
-## ۱. جداسازی دیتابیس‌ها (بحرانی 🔴)
+## ۱. تنظیم دامنه‌های واقعی در Caddyfile (بحرانی 🔴)
 
-**مشکل**: etebar و payroll هر دو به یک دیتابیس `atlas` وصل هستند و یک Prisma schema مشترک دارند (`packages/core/database/prisma/schema.prisma`). این باعث می‌شود backup/restore مستقل ممکن نباشد و تداخل مدل‌ها رخ دهد. در مقابل، ai-print-api به‌درستی دیتابیس مجزای `aip_db` دارد.
+**مشکل**: `docker/caddy/Caddyfile` و `docker-compose.prod.yml` از `yourdomain.com` placeholder استفاده می‌کنند. باید با دامنه واقعی جایگزین شوند.
 
 **کار لازم**:
-- [x] یک اسکریپت init برای PostgreSQL بسازید: `docker/postgres/init-databases.sh`
-  - ایجاد خودکار دیتابیس‌ها: `etebar_db`, `payroll_db`, `aip_db`
-  - Grant permissions به user `atlas` روی هر سه
-- [x] Volume mount این اسکریپت در `docker-entrypoint-initdb.d` سرویس db در هر دو compose file
-- [x] Prisma schema مشترک را به دو schema مجزا تقسیم کنید:
-  - `packages/core/database/prisma/etebar.prisma` → مدل‌های اعتبار (Organization, Personnel, Supplier, Contract, CreditRequest, Introduction, Installment, Expense, Promotion, ...)
-  - `packages/core/database/prisma/payroll.prisma` → مدل‌های فیش حقوقی (PayrollContract, PayrollPersonnel, Payslip, OTP)
-  - مدل‌های مشترک (User, Notification, SystemSetting, ActivityLog) در هر دو schema تکرار شوند یا به یک schema سوم `shared.prisma` منتقل شوند
-- [x] هر app باید `DATABASE_URL` مجزا داشته باشد:
-  - etebar: `postgresql://atlas:PASSWORD@db:5432/etebar_db`
-  - payroll: `postgresql://atlas:PASSWORD@db:5432/payroll_db`
-  - ai-print-api: `postgresql://atlas:PASSWORD@db:5432/aip_db` (بدون تغییر)
-- [x] `docker-compose.yml` و `docker-compose.prod.yml` را بروزرسانی کنید
-- [x] `.env.development`, `.env.production.example` را بروزرسانی کنید
-- [x] `packages/core/database/src/index.ts` را بررسی کنید — ممکن است به دو client مجزا نیاز باشد
-- [x] seed و migration scripts را برای هر schema جدا بروزرسانی کنید
-- [x] `docker/dev/entrypoint.sh` را آپدیت کنید — migration هر app برای schema خودش
-- [x] `docker/prod/entrypoint.sh` را آپدیت کنید — فقط etebar نباید migration بزند، هر app مسئول migration خودش باشد
-
-**تست**: هر سه دیتابیس مستقل کار کنند، backup جداگانه ممکن باشد.
+- [ ] در `docker/caddy/Caddyfile` تمام `yourdomain.com` را با دامنه واقعی جایگزین کنید
+- [ ] `admin@yourdomain.com` را با ایمیل واقعی برای Let's Encrypt جایگزین کنید
+- [ ] در `.env.production` متغیرهای دامنه را تنظیم کنید
 
 ---
 
-## ۲. ایجاد اسکریپت init دیتابیس‌ها (بحرانی 🔴)
+## ۲. ساخت فایل `.env.production` واقعی روی سرور (بحرانی 🔴)
 
-**مشکل**: PostgreSQL فقط `POSTGRES_DB` (یعنی `atlas`) را خودکار می‌سازد. دیتابیس `aip_db` باید دستی ساخته شود. با جداسازی دیتابیس‌ها (تسک ۱)، `etebar_db` و `payroll_db` هم باید ساخته شوند.
+**مشکل**: فایل `.env.production.example` موجود است اما فایل واقعی `.env.production` باید روی سرور ساخته شود.
 
 **کار لازم**:
-- [x] فایل `docker/postgres/init-databases.sh`:
-```bash
-#!/bin/bash
-set -e
-psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-EOSQL
-  CREATE DATABASE etebar_db;
-  CREATE DATABASE payroll_db;
-  CREATE DATABASE aip_db;
-  GRANT ALL PRIVILEGES ON DATABASE etebar_db TO $POSTGRES_USER;
-  GRANT ALL PRIVILEGES ON DATABASE payroll_db TO $POSTGRES_USER;
-  GRANT ALL PRIVILEGES ON DATABASE aip_db TO $POSTGRES_USER;
-EOSQL
-```
-- [x] در `docker-compose.yml` و `docker-compose.prod.yml` سرویس `db`:
-```yaml
-volumes:
-  - postgres_data:/var/lib/postgresql/data
-  - ./docker/postgres:/docker-entrypoint-initdb.d:ro
-```
+- [ ] روی سرور: `cp .env.production.example .env.production`
+- [ ] مقادیر زیر را با مقادیر واقعی پر کنید:
+  - `POSTGRES_PASSWORD` — رمز قوی PostgreSQL
+  - `ETEBAR_DATABASE_URL` — با رمز واقعی
+  - `PAYROLL_DATABASE_URL` — با رمز واقعی
+  - `NEXTAUTH_SECRET` — با `openssl rand -hex 32`
+  - `REDIS_PASSWORD` — رمز قوی Redis
+  - `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` — credentials واقعی
+  - `OPENAI_API_KEY` / `GEMINI_API_KEY` / `GAPGPT_API_KEY` — کلیدهای AI
+  - `WEBHOOK_SECRET` — برای امضای webhook وردپرس
+  - `NEXTAUTH_URL` برای هر app با دامنه واقعی
 
 ---
 
-## ۳. Health endpoint برای Next.js app ها (بحرانی 🔴)
+## ۳. اجرای اولیه و migration روی سرور (بحرانی 🔴)
 
-**مشکل**: `docker-compose.prod.yml` برای etebar, payroll, ai-print دارای healthcheck `wget -qO- http://localhost:3000/api/health` است، اما هیچ‌کدام از Next.js app ها endpoint `/api/health` ندارند. در نتیجه container ها در production همیشه unhealthy خواهند بود.
+**مشکل**: دیتابیس‌ها باید init و migrate شوند قبل از اولین اجرا.
 
 **کار لازم**:
-- [x] فایل `apps/etebar/app/api/health/route.ts` بسازید:
-```ts
-import { NextResponse } from 'next/server'
-export async function GET() {
-  return NextResponse.json({ status: 'ok', app: 'etebar' })
-}
-```
-- [x] همین فایل را برای `apps/payroll/app/api/health/route.ts` و `apps/ai-print/app/api/health/route.ts` بسازید
-- [x] اختیاری: بررسی اتصال DB در health endpoint
+- [ ] `docker compose --env-file .env.production -f docker-compose.prod.yml up -d db redis`
+- [ ] صبر کنید تا PostgreSQL آماده شود (init-databases.sh اجرا می‌شود و etebar_db, payroll_db, aip_db ساخته می‌شوند)
+- [ ] اجرای migration etebar:
+  ```bash
+  docker compose --env-file .env.production -f docker-compose.prod.yml run --rm etebar \
+    node_modules/.bin/prisma migrate deploy --schema=./prisma/etebar/schema.prisma
+  ```
+- [ ] اجرای migration payroll:
+  ```bash
+  docker compose --env-file .env.production -f docker-compose.prod.yml run --rm payroll \
+    node_modules/.bin/prisma migrate deploy --schema=./prisma/payroll/schema.prisma
+  ```
+- [ ] migration ai-print-api به‌صورت خودکار در entrypoint اجرا می‌شود
 
 ---
 
-## ۴. متغیرهای محیطی production ناقص (بالا 🟠)
-
-**مشکل**: `NEXTAUTH_SECRET` در `.env.production` و `.env.production.example` تعریف نشده. بدون آن، NextAuth در production کار نخواهد کرد.
+## ۴. build و deploy کامل (بحرانی 🔴)
 
 **کار لازم**:
-- [x] `NEXTAUTH_SECRET=replace-with-64-char-random-string` را به `.env.production.example` اضافه کنید
-- [x] متغیرهای زیر هم باید اضافه شوند:
-  - `ETEBAR_DATABASE_URL` (پس از جداسازی DB)
-  - `PAYROLL_DATABASE_URL` (پس از جداسازی DB)
-- [x] مقادیر placeholder مربوط به `example.com` را مستند کنید که باید با دامنه واقعی جایگزین شوند
+- [ ] `docker compose --env-file .env.production -f docker-compose.prod.yml build`
+- [ ] `docker compose --env-file .env.production -f docker-compose.prod.yml up -d`
+- [ ] بررسی وضعیت: `docker compose -f docker-compose.prod.yml ps`
+- [ ] بررسی لاگ‌ها: `docker compose -f docker-compose.prod.yml logs -f`
 
 ---
 
-## ۵. نام‌گذاری ناسازگار پکیج etebar (متوسط 🟡)
+## ۵. تنظیم Prisma schema path در prod entrypoint (بالا 🟠)
 
-**مشکل**: پکیج etebar نامش `"etebar"` است ولی payroll و ai-print از الگوی `"@atlas/payroll"` و `"@atlas/ai-print"` استفاده می‌کنند. این ناسازگاری در scripts و فیلتر pnpm گیج‌کننده است.
+**مشکل**: `docker/prod/entrypoint.sh` از مسیر `./prisma/etebar/schema.prisma` استفاده می‌کند اما در Dockerfile prod، schema ها باید از `packages/core/database/prisma/` کپی شوند.
 
 **کار لازم**:
-- [x] نام پکیج etebar را به `@atlas/etebar` تغییر دهید در `apps/etebar/package.json`
-- [x] `package.json` ریشه: اسکریپت‌های `dev:etebar` و `build:etebar` را آپدیت کنید
-- [x] بررسی کنید Dockerfile prod با `APP_NAME=etebar` هنوز کار می‌کند (pnpm filter هم با نام دایرکتوری کار می‌کند)
+- [ ] بررسی کنید `Dockerfile.prod` (یا multi-stage Dockerfile) برای etebar/payroll، schema و migrations را به مسیر درست کپی می‌کند
+- [ ] مسیر schema در `docker/prod/entrypoint.sh` با مسیر واقعی در image هماهنگ باشد
+- [ ] اگر Dockerfile prod برای Next.js apps وجود ندارد، باید ساخته شود
 
 ---
 
-## ۶. Reverse Proxy / SSL (بالا 🟠)
+## ۶. بررسی و ساخت Dockerfile production برای Next.js apps (بالا 🟠)
 
-**مشکل**: هیچ reverse proxy (nginx/traefik/caddy) در پروژه وجود ندارد. بدون آن، SSL termination و routing چندین app روی یک سرور ممکن نیست.
+**مشکل**: Dockerfile production برای `apps/etebar` و `apps/payroll` مشخص نیست. در `docker-compose.prod.yml` از `build:` استفاده می‌شود اما Dockerfile مجزا برای prod وجود ندارد.
 
 **کار لازم**:
-- [x] یک سرویس reverse proxy به `docker-compose.prod.yml` اضافه کنید (پیشنهاد: Traefik یا Caddy)
-- [x] routing بر اساس دامنه:
-  - `etebar.yourdomain.com` → etebar:3000
-  - `payroll.yourdomain.com` → payroll:3000
-  - `ai-print.yourdomain.com` → ai-print:3000
-  - `api.ai-print.yourdomain.com` → ai-print-api:4010
-  - `wp.yourdomain.com` → wordpress:80
-  - `minio.yourdomain.com` → minio:9001
-- [x] SSL با Let's Encrypt (auto-renew)
-- [x] حذف port mapping مستقیم (3002, 3003, 3004, 4010, 8090, 9011) از compose — فقط proxy port 80/443 باز باشد
+- [ ] بررسی کنید آیا `apps/etebar/Dockerfile` و `apps/payroll/Dockerfile` وجود دارند
+- [ ] اگر نه، یک Dockerfile multi-stage مشترک برای Next.js apps بسازید:
+  - Stage 1: install deps با pnpm
+  - Stage 2: build (prisma generate + next build)
+  - Stage 3: runner (فقط `.next/standalone`, `public`, `prisma/`)
+- [ ] `next.config.ts` باید `output: 'standalone'` داشته باشد
 
 ---
 
-## ۷. Dockerfile production برای ai-print-api بهینه نیست (متوسط 🟡)
+## ۷. تنظیم seed اولیه برای etebar و payroll (متوسط 🟡)
 
-**مشکل**: Dockerfile فعلی کل `/app` را از builder به runner کپی می‌کند (شامل source, node_modules کامل, ...). خروجی image بسیار بزرگ خواهد بود.
+**مشکل**: بدون seed، هیچ user ادمینی در دیتابیس وجود ندارد و login ممکن نیست.
 
 **کار لازم**:
-- [x] فقط `dist/`, `prisma/`, `node_modules` (pruned) و `package.json` را به runner stage کپی کنید
-- [x] از `pnpm deploy --prod` یا `pnpm prune --prod` استفاده کنید
-- [x] یک entrypoint بسازید که قبل از start، `prisma migrate deploy` اجرا کند
+- [ ] بررسی کنید `packages/core/database/prisma/etebar/seed.ts` وجود دارد و user ادمین می‌سازد
+- [ ] بررسی کنید `packages/core/database/prisma/payroll/seed.ts` وجود دارد
+- [ ] اجرای seed پس از migration:
+  ```bash
+  docker compose run --rm etebar tsx packages/core/database/prisma/etebar/seed.ts
+  ```
 
 ---
 
-## ۸. پکیج‌های خالی nestjs و s3 (کم 🟢)
+## ۸. تنظیم Gitea و CI/CD (متوسط 🟡)
 
-**مشکل**: `packages/core/nestjs/` و `packages/core/s3/` فقط دایرکتوری خالی `src/` دارند — نه `package.json`، نه کد. در OVERVIEW.md به عنوان پکیج مشترک هسته معرفی شده‌اند اما پیاده‌سازی نشده‌اند.
+**مشکل**: workflow در `.gitea/workflows/deploy.yml` آماده است اما Gitea باید روی سرور تنظیم شود.
 
 **کار لازم**:
-- [x] اگر فعلاً استفاده نمی‌شوند، دایرکتوری‌ها را حذف کنید تا پروژه تمیز باشد
-- [x] یا: حداقل یک `package.json` با نام و `src/index.ts` خالی بگذارید تا برای آینده آماده باشند
-- [x] **نکته**: فعلاً ai-print-api مستقیماً از minio client استفاده می‌کند — وقتی app دومی نیاز به S3 داشت، `@atlas/s3` پیاده‌سازی شود
+- [ ] راهنمای کامل در `docs/core/GITEA_SETUP.md` موجود است — آن را دنبال کنید
+- [ ] SSH key برای deploy runner تنظیم شود
+- [ ] Secret های Gitea Actions تنظیم شوند: `SSH_HOST`, `SSH_USER`, `SSH_KEY`, `SSH_PORT`
+- [ ] اولین deploy دستی انجام شود، سپس CI/CD فعال شود
 
 ---
 
-## ۹. امنیت: بستن پورت‌های داخلی در production (بالا 🟠)
-
-**مشکل**: در `docker-compose.prod.yml`، MinIO Console (9011) و WordPress (8090) مستقیماً روی host باز هستند. Redis و PostgreSQL بدون رمز یا فقط با رمز ساده در شبکه Docker هستند.
+## ۹. تنظیم cron backup (متوسط 🟡)
 
 **کار لازم**:
-- [x] پورت‌های 9011 و 8090 را حذف کنید — فقط از طریق reverse proxy دسترسی داشته باشند
-- [x] Redis را با password تنظیم کنید: `redis-server --requirepass ${REDIS_PASSWORD}`
-- [x] PostgreSQL فقط از شبکه داخلی docker قابل دسترسی باشد (بدون port روی host)
-- [x] MinIO credentials را از default تغییر دهید (در example موجود است ولی باید enforce شود)
+- [ ] روی سرور: `chmod +x scripts/setup-cron.sh && ./scripts/setup-cron.sh`
+- [ ] بررسی کنید backup directory وجود دارد: `mkdir -p /var/backups/atlas`
+- [ ] اولین backup دستی: `./scripts/backup-all.sh`
 
 ---
 
-## ۱۰. Backup و Restore (متوسط 🟡)
-
-**مشکل**: اسکریپت‌های backup فقط برای ai-print-api وجود دارد (`services/ai-print-api/scripts/postgres-backup.sh`). برای etebar و payroll اسکریپتی نیست.
+## ۱۰. تنظیم WordPress Plugin (متوسط 🟡)
 
 **کار لازم**:
-- [x] یک اسکریپت مرکزی backup بسازید: `scripts/backup-all.sh`
-  - Dump هر سه دیتابیس جداگانه
-  - Backup MinIO data
-  - Backup WordPress files + MariaDB
-  - Backup Redis (RDB snapshot)
-- [x] اسکریپت restore مربوطه: `scripts/restore.sh`
-- [x] Cron job برای backup خودکار روزانه
+- [ ] Plugin را از `plugins/ai-print-wp/` در WordPress نصب کنید
+- [ ] در تنظیمات plugin:
+  - API URL: `http://ai-print-api:4010` (داخل Docker) یا دامنه واقعی
+  - API Token: همان `dev-token-default` یا token جدید از دیتابیس
+  - Webhook Secret: همان مقدار `WEBHOOK_SECRET` در `.env.production`
 
 ---
 
-## ۱۱. CI/CD و اتصال به Gitea (متوسط 🟡)
-
-**مشکل**: فعلاً هیچ pipeline ای برای deploy خودکار وجود ندارد. فایل `.github/` وجود دارد اما برای Gitea نیست.
+## ۱۱. MinIO bucket اولیه (کم 🟢)
 
 **کار لازم**:
-- [x] فایل `.gitea/workflows/deploy.yml` بسازید (یا Gitea Actions equivalent)
-- [x] Workflow: push to main → build images → deploy to server via SSH
-- [x] مستندسازی: چگونه remote Gitea را تنظیم کنیم
-- [x] **این تسک بعد از موفقیت deploy دستی انجام شود**
+- [ ] پس از اجرای stack، وارد MinIO Console شوید
+- [ ] bucket `aip-assets` را بسازید (اگر خودکار ساخته نشد)
+- [ ] policy bucket را روی `private` بگذارید
 
 ---
 
-## ۱۲. پاک‌سازی فایل‌های اضافی (کم 🟢)
+## ۱۲. smoke test نهایی (کم 🟢)
 
 **کار لازم**:
-- [x] `services/ai-print-api/dist/` باید در `.gitignore` باشد (الان track شده؟)
-- [x] `.next/` در `apps/ai-print/` نباید track شود
-- [x] `packages/ai-print/class-transformer/` و `packages/ai-print/libphonenumber-js/` — آیا استفاده می‌شوند؟ اگر نه حذف شوند
-- [x] `vendor/metronic/prisma/` — schema مرجع قدیمی، نباید با schema اصلی تداخل کند
-
----
-
-## ۱۳. Logging و Monitoring (کم 🟢)
-
-**کار لازم**:
-- [x] تنظیم log rotation برای Docker containers
-- [x] اضافه کردن `logging` driver به compose:
-```yaml
-logging:
-  driver: json-file
-  options:
-    max-size: "10m"
-    max-file: "3"
-```
-- [x] اختیاری: اضافه کردن سرویس monitoring (مثلاً uptime-kuma) به stack
+- [ ] `bash services/ai-print-api/scripts/smoke-e2e.sh`
+- [ ] بررسی health endpoints:
+  - `https://etebar.yourdomain.com/api/health`
+  - `https://payroll.yourdomain.com/api/health`
+  - `https://ai-print.yourdomain.com/api/health`
+  - `https://api.ai-print.yourdomain.com/api/v1/health/live`
 
 ---
 
 ## ترتیب اجرا (پیشنهادی)
 
-| مرحله | تسک‌ها | توضیح |
-|--------|--------|-------|
-| **۱** | ۲, ۳ | init دیتابیس و health endpoints — سریع و مستقل |
-| **۲** | ۱ | جداسازی دیتابیس‌ها — بزرگ‌ترین تغییر ساختاری |
-| **۳** | ۴, ۵ | env vars و نام‌گذاری — cleanup |
-| **۴** | ۶ | reverse proxy — لازمه deploy واقعی |
-| **۵** | ۹ | امنیت پورت‌ها — قبل از expose به اینترنت |
-| **۶** | ۷, ۸, ۱۲ | بهینه‌سازی و پاک‌سازی |
-| **۷** | ۱۰ | backup/restore |
-| **۸** | ۱۱ | CI/CD با Gitea |
-| **۹** | ۱۳ | monitoring |
+| مرحله | تسک | توضیح |
+|--------|-----|-------|
+| **۱** | ۱, ۲ | تنظیم دامنه و env — پیش‌نیاز همه چیز |
+| **۲** | ۶ | Dockerfile prod برای Next.js apps |
+| **۳** | ۵ | هماهنگی entrypoint با schema path |
+| **۴** | ۳, ۴ | اجرای اولیه، migration، deploy |
+| **۵** | ۷ | seed دیتابیس‌ها |
+| **۶** | ۱۰, ۱۱ | WordPress plugin و MinIO bucket |
+| **۷** | ۹ | cron backup |
+| **۸** | ۸ | Gitea CI/CD |
+| **۹** | ۱۲ | smoke test نهایی |
+
+---
+
+## نکات مهم که قبلاً انجام شده
+
+- [x] جداسازی دیتابیس‌ها (etebar_db, payroll_db, aip_db)
+- [x] اسکریپت init PostgreSQL (`docker/postgres/init-databases.sh`)
+- [x] Health endpoints برای همه Next.js apps
+- [x] Caddy reverse proxy با SSL در `docker-compose.prod.yml`
+- [x] بستن پورت‌های داخلی در production
+- [x] Redis با password
+- [x] Log rotation برای همه سرویس‌ها
+- [x] Backup/restore scripts (`scripts/backup-all.sh`, `scripts/restore.sh`)
+- [x] Gitea Actions workflow (`.gitea/workflows/deploy.yml`)
+- [x] Migrations etebar و payroll در مسیر صحیح
+- [x] Migration های ai-print-api از پروژه قدیم منتقل شدند
+- [x] `.gitignore` اصلاح شد تا migrations track شوند
