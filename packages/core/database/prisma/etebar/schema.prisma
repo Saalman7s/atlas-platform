@@ -1,0 +1,532 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../../../node_modules/@prisma/etebar-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("ETEBAR_DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  OPERATOR
+  SUPPLIER
+  ORGANIZATION_ADMIN
+  PERSONNEL
+}
+
+enum OrganizationType {
+  GOVERNMENT
+  PRIVATE
+  SEMI_GOVERNMENT
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum EmploymentType {
+  PERMANENT
+  CONTRACT
+  TEMPORARY
+  HOURLY
+}
+
+enum PersonnelStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  RETIRED
+}
+
+enum ContractType {
+  FACILITATION
+  ADVERTISING
+}
+
+enum ContractStatus {
+  DRAFT
+  ACTIVE
+  EXPIRED
+  TERMINATED
+  SUSPENDED
+}
+
+enum CreditRequestStatus {
+  PENDING
+  FINANCIAL_REVIEW
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum IntroductionStatus {
+  ACTIVE
+  USED
+  EXPIRED
+  CANCELLED
+}
+
+enum InstallmentStatus {
+  PENDING
+  PAID
+  PARTIAL
+  OVERDUE
+  CANCELLED
+}
+
+enum ExpenseCategory {
+  ADVERTISING
+  OFFICE
+  SALARY
+  RENT
+  UTILITIES
+  TRANSPORTATION
+  SUPPLIES
+  MAINTENANCE
+  INSURANCE
+  TAX
+  OTHER
+}
+
+enum ExpenseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PAID
+}
+
+enum NotificationType {
+  INSTALLMENT_DUE
+  INSTALLMENT_OVERDUE
+  CREDIT_REQUEST_APPROVED
+  CREDIT_REQUEST_REJECTED
+  INTRODUCTION_EXPIRING
+  CONTRACT_EXPIRING
+  EXPENSE_APPROVED
+  EXPENSE_REJECTED
+  PAYROLL_EXPORTED
+  SUPPLIER_IMPORT_DONE
+  SYSTEM
+}
+
+enum NotificationPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum PromotionType {
+  DIGITAL
+  PRINT
+  BROADCAST
+  SOCIAL_MEDIA
+  EVENT
+  REFERRAL
+  OTHER
+}
+
+enum PromotionChannel {
+  INSTAGRAM
+  TELEGRAM
+  WEBSITE
+  SMS
+  EMAIL
+  BILLBOARD
+  TV
+  RADIO
+  NEWSPAPER
+  DIRECT
+  OTHER
+}
+
+enum PromotionStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id                     String           @id @default(uuid())
+  email                  String           @unique
+  phone                  String?          @unique
+  password               String
+  name                   String
+  role                   Role             @default(OPERATOR)
+  organizationId         String?
+  isActive               Boolean          @default(true)
+  lastLoginAt            DateTime?
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+
+  organization           Organization?    @relation(fields: [organizationId], references: [id])
+  createdCreditRequests  CreditRequest[]  @relation("CreditRequestCreatedBy")
+  approvedCreditRequests CreditRequest[]  @relation("CreditRequestApprovedBy")
+  createdIntroductions   Introduction[]   @relation("IntroductionCreatedBy")
+  createdContracts       Contract[]       @relation("ContractCreatedBy")
+  createdExpenses        Expense[]        @relation("ExpenseCreatedBy")
+  approvedExpenses       Expense[]        @relation("ExpenseApprovedBy")
+  createdPromotions      Promotion[]      @relation("PromotionCreatedBy")
+  createdInstallments    Installment[]    @relation("InstallmentCreatedBy")
+  createdPersonnel       Personnel[]      @relation("PersonnelCreatedBy")
+  createdOrganizations   Organization[]   @relation("OrganizationCreatedBy")
+  notifications          Notification[]
+  activityLogs           ActivityLog[]
+}
+
+model Organization {
+  id              String             @id @default(uuid())
+  name            String
+  code            String             @unique
+  type            OrganizationType
+  registrationNo  String?
+  nationalId      String?
+  address         String?
+  phone           String?
+  ceoName         String?
+  isActive        Boolean            @default(true)
+  createdById     String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  createdBy       User?              @relation("OrganizationCreatedBy", fields: [createdById], references: [id])
+  users           User[]
+  personnel       Personnel[]
+  suppliers       Supplier[]
+  contracts       Contract[]
+  creditRequests  CreditRequest[]
+  introductions   Introduction[]
+  installments    Installment[]
+  payrollExports  PayrollExport[]
+  supplierImports SupplierImport[]
+  promotions      Promotion[]
+
+  @@index([isActive])
+}
+
+model Personnel {
+  id             String          @id @default(uuid())
+  organizationId String
+  personnelCode  String
+  nationalCode   String
+  firstName      String
+  lastName       String
+  fatherName     String?
+  birthDate      DateTime?
+  gender         Gender          @default(MALE)
+  mobile         String
+  phone          String?
+  email          String?
+  department     String?
+  position       String?
+  employmentType EmploymentType  @default(PERMANENT)
+  employmentDate DateTime?
+  bankName       String?
+  bankAccount    String?
+  shebaNumber    String?
+  address        String?
+  postalCode     String?
+  city           String?
+  province       String?
+  status         PersonnelStatus @default(ACTIVE)
+  monthlyLimit   Decimal         @default(0) @db.Decimal(15, 0)
+  currentDebt    Decimal         @default(0) @db.Decimal(15, 0)
+  createdById    String?
+  deletedAt      DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  organization   Organization    @relation(fields: [organizationId], references: [id])
+  createdBy      User?           @relation("PersonnelCreatedBy", fields: [createdById], references: [id])
+  creditRequests CreditRequest[]
+  introductions  Introduction[]
+  installments   Installment[]
+
+  @@unique([organizationId, personnelCode])
+  @@unique([organizationId, nationalCode])
+  @@unique([organizationId, mobile])
+  @@index([organizationId])
+  @@index([status])
+  @@index([lastName, firstName])
+}
+
+model Supplier {
+  id             String    @id @default(uuid())
+  organizationId String?
+  name           String
+  code           String
+  registrationNo String?
+  nationalId     String?
+  ownerName      String?
+  category       String
+  phone          String?
+  mobile         String?
+  address        String?
+  city           String?
+  province       String?
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization   Organization?    @relation(fields: [organizationId], references: [id])
+  contracts      Contract[]
+  expenses       Expense[]        @relation("SupplierExpenses")
+  supplierImports SupplierImport[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+  @@index([isActive])
+}
+
+model Contract {
+  id             String         @id @default(uuid())
+  organizationId String
+  supplierId     String
+  contractNo     String
+  type           ContractType
+  status         ContractStatus @default(DRAFT)
+  title          String
+  amount         Decimal        @db.Decimal(15, 0)
+  startDate      DateTime
+  endDate        DateTime
+  description    String?
+  createdById    String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization   Organization   @relation(fields: [organizationId], references: [id])
+  supplier       Supplier       @relation(fields: [supplierId], references: [id])
+  createdBy      User?          @relation("ContractCreatedBy", fields: [createdById], references: [id])
+  introductions  Introduction[]
+  expenses       Expense[]      @relation("ContractExpenses")
+
+  @@unique([organizationId, contractNo])
+  @@index([organizationId])
+  @@index([status])
+}
+
+model CreditRequest {
+  id             String              @id @default(uuid())
+  organizationId String
+  personnelId    String
+  amount         Decimal             @db.Decimal(15, 0)
+  status         CreditRequestStatus @default(PENDING)
+  requestDate    DateTime            @default(now())
+  approvedAt     DateTime?
+  rejectedAt     DateTime?
+  reason         String?
+  notes          String?
+  createdById    String?
+  approvedById   String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  organization   Organization        @relation(fields: [organizationId], references: [id])
+  personnel      Personnel           @relation(fields: [personnelId], references: [id])
+  createdBy      User?               @relation("CreditRequestCreatedBy", fields: [createdById], references: [id])
+  approvedBy     User?               @relation("CreditRequestApprovedBy", fields: [approvedById], references: [id])
+  introductions  Introduction[]
+
+  @@index([organizationId])
+  @@index([status])
+  @@index([personnelId])
+}
+
+model Introduction {
+  id              String             @id @default(uuid())
+  organizationId  String
+  personnelId     String
+  contractId      String
+  creditRequestId String?
+  amount          Decimal            @db.Decimal(15, 0)
+  status          IntroductionStatus @default(ACTIVE)
+  introductionDate DateTime          @default(now())
+  expiryDate      DateTime?
+  usedAt          DateTime?
+  notes           String?
+  createdById     String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  organization    Organization       @relation(fields: [organizationId], references: [id])
+  personnel       Personnel          @relation(fields: [personnelId], references: [id])
+  contract        Contract           @relation(fields: [contractId], references: [id])
+  creditRequest   CreditRequest?     @relation(fields: [creditRequestId], references: [id])
+  createdBy       User?              @relation("IntroductionCreatedBy", fields: [createdById], references: [id])
+  installments    Installment[]
+
+  @@index([organizationId])
+  @@index([status])
+  @@index([personnelId])
+}
+
+model Installment {
+  id             String            @id @default(uuid())
+  organizationId String
+  personnelId    String
+  introductionId String
+  amount         Decimal           @db.Decimal(15, 0)
+  dueDate        DateTime
+  paidAt         DateTime?
+  status         InstallmentStatus @default(PENDING)
+  notes          String?
+  createdById    String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  organization   Organization      @relation(fields: [organizationId], references: [id])
+  personnel      Personnel         @relation(fields: [personnelId], references: [id])
+  introduction   Introduction      @relation(fields: [introductionId], references: [id])
+  createdBy      User?             @relation("InstallmentCreatedBy", fields: [createdById], references: [id])
+
+  @@index([organizationId])
+  @@index([status])
+  @@index([dueDate])
+  @@index([personnelId])
+}
+
+model PayrollExport {
+  id             String       @id @default(uuid())
+  organizationId String
+  month          Int
+  year           Int
+  fileUrl        String?
+  recordCount    Int          @default(0)
+  totalAmount    Decimal      @default(0) @db.Decimal(15, 0)
+  createdAt      DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+  @@index([month, year])
+}
+
+model SupplierImport {
+  id             String       @id @default(uuid())
+  organizationId String
+  supplierId     String?
+  fileName       String
+  recordCount    Int          @default(0)
+  successCount   Int          @default(0)
+  failCount      Int          @default(0)
+  status         String       @default("pending")
+  errors         Json?
+  createdAt      DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  supplier       Supplier?    @relation(fields: [supplierId], references: [id])
+
+  @@index([organizationId])
+}
+
+model Expense {
+  id             String          @id @default(uuid())
+  organizationId String?
+  title          String
+  amount         Decimal         @db.Decimal(15, 0)
+  category       ExpenseCategory
+  status         ExpenseStatus   @default(PENDING)
+  expenseDate    DateTime
+  description    String?
+  receiptNumber  String?
+  supplierId     String?
+  contractId     String?
+  promotionId    String?
+  createdById    String
+  approvedById   String?
+  approvedAt     DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  supplier       Supplier?       @relation("SupplierExpenses", fields: [supplierId], references: [id])
+  contract       Contract?       @relation("ContractExpenses", fields: [contractId], references: [id])
+  promotion      Promotion?      @relation(fields: [promotionId], references: [id])
+  createdBy      User            @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
+  approvedBy     User?           @relation("ExpenseApprovedBy", fields: [approvedById], references: [id])
+
+  @@index([status])
+  @@index([category])
+}
+
+model Notification {
+  id        String               @id @default(uuid())
+  type      NotificationType
+  title     String
+  message   String
+  isRead    Boolean              @default(false)
+  priority  NotificationPriority @default(NORMAL)
+  link      String?
+  userId    String
+  createdAt DateTime             @default(now())
+  readAt    DateTime?
+
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([type])
+}
+
+model SystemSetting {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String
+  label     String
+  group     String
+  type      String
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+
+  @@index([group])
+}
+
+model ActivityLog {
+  id          String   @id @default(uuid())
+  userId      String
+  userEmail   String
+  action      String
+  entity      String
+  entityId    String?
+  description String?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([entity])
+}
+
+model Promotion {
+  id             String           @id @default(uuid())
+  organizationId String
+  code           String
+  title          String
+  type           PromotionType
+  channel        PromotionChannel
+  status         PromotionStatus  @default(DRAFT)
+  budget         Decimal          @db.Decimal(15, 0)
+  spentAmount    Decimal          @default(0) @db.Decimal(15, 0)
+  startDate      DateTime
+  endDate        DateTime
+  targetAudience String?
+  expectedROI    Float?
+  actualROI      Float?
+  description    String?
+  createdById    String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization   Organization     @relation(fields: [organizationId], references: [id])
+  createdBy      User?            @relation("PromotionCreatedBy", fields: [createdById], references: [id])
+  expenses       Expense[]
+
+  @@index([organizationId])
+  @@index([status])
+}

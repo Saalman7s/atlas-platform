@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../../../node_modules/@prisma/payroll-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("PAYROLL_DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  OPERATOR
+  PERSONNEL
+}
+
+model User {
+  id          String    @id @default(uuid())
+  email       String    @unique
+  phone       String?   @unique
+  password    String
+  name        String
+  role        Role      @default(OPERATOR)
+  isActive    Boolean   @default(true)
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  managedPayrollContracts PayrollContract[] @relation("PayrollContractManager")
+  uploadedPayslips        Payslip[]         @relation("PayslipUploader")
+}
+
+model PayrollContract {
+  id            String             @id @default(cuid())
+  name          String
+  city          String
+  startDate     DateTime
+  endDate       DateTime?
+  isActive      Boolean            @default(true)
+  managerUserId String?
+  managerUser   User?              @relation("PayrollContractManager", fields: [managerUserId], references: [id])
+  personnel     PayrollPersonnel[]
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  @@index([managerUserId])
+  @@index([isActive])
+}
+
+model PayrollPersonnel {
+  id            String          @id @default(cuid())
+  firstName     String
+  lastName      String
+  nationalCode  String          @unique
+  mobile        String          @unique
+  personnelCode String
+  contractId    String
+  contract      PayrollContract @relation(fields: [contractId], references: [id])
+  joinDate      DateTime
+  leaveDate     DateTime?
+  isActive      Boolean         @default(true)
+  payslips      Payslip[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([contractId])
+  @@index([nationalCode])
+  @@index([personnelCode])
+  @@index([mobile])
+  @@index([isActive])
+}
+
+model Payslip {
+  id           String           @id @default(cuid())
+  personnelId  String
+  personnel    PayrollPersonnel @relation(fields: [personnelId], references: [id])
+  month        Int
+  year         Int
+  fileUrl      String
+  fileType     String
+  uploadedById String
+  uploadedBy   User             @relation("PayslipUploader", fields: [uploadedById], references: [id])
+  uploadType   String
+  status       String           @default("success")
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@unique([personnelId, month, year])
+  @@index([personnelId])
+  @@index([month, year])
+  @@index([uploadedById])
+}
+
+model OTP {
+  id        String   @id @default(cuid())
+  mobile    String
+  code      String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  isUsed    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([mobile])
+  @@index([expiresAt])
+}

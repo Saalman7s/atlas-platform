@@ -1,2 +1,2 @@
-export { prisma as db } from '@atlas/database'
-export * from '@atlas/database'
+export { payrollPrisma as db } from '@atlas/database'
+export * from '@prisma/payroll-client'

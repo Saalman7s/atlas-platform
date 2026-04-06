@@ -36,7 +36,8 @@ services:
       - .env.development
     environment:
       NODE_ENV: development
-      DATABASE_URL: "postgresql://atlas:atlas@db:5432/atlas"
+      DATABASE_URL: "postgresql://atlas:atlas@db:5432/etebar_db"
+      ETEBAR_DATABASE_URL: "postgresql://atlas:atlas@db:5432/etebar_db"
       NEXTAUTH_URL: "http://localhost:3002"
       REDIS_URL: "redis://redis:6379"
     volumes:
@@ -71,7 +72,8 @@ services:
       - .env.development
     environment:
       NODE_ENV: development
-      DATABASE_URL: "postgresql://atlas:atlas@db:5432/atlas"
+      DATABASE_URL: "postgresql://atlas:atlas@db:5432/payroll_db"
+      PAYROLL_DATABASE_URL: "postgresql://atlas:atlas@db:5432/payroll_db"
       NEXTAUTH_URL: "http://localhost:3003"
       REDIS_URL: "redis://redis:6379"
     volumes:
@@ -106,7 +108,7 @@ services:
       - .env.development
     environment:
       NODE_ENV: development
-      DATABASE_URL: "postgresql://atlas:atlas@db:5432/atlas"
+      DATABASE_URL: "postgresql://atlas:atlas@db:5432/etebar_db"
       NEXTAUTH_URL: "http://localhost:3004"
       REDIS_URL: "redis://redis:6379"
       NEXT_PUBLIC_API_BASE_URL: "http://localhost:4010"
@@ -176,9 +178,10 @@ services:
     environment:
       POSTGRES_USER: atlas
       POSTGRES_PASSWORD: atlas
-      POSTGRES_DB: atlas
+      POSTGRES_DB: postgres
     volumes:
       - postgres_dev_data:/var/lib/postgresql/data
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U atlas']
       interval: 10s

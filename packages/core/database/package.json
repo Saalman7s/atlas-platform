@@ -4,11 +4,18 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "scripts": {
-    "db:generate": "prisma generate",
-    "db:push": "prisma db push",
-    "db:migrate": "prisma migrate dev",
-    "db:studio": "prisma studio",
-    "db:seed": "prisma db seed"
+    "db:generate": "prisma generate --schema prisma/schema.prisma",
+    "db:generate:etebar": "prisma generate --schema prisma/etebar/schema.prisma",
+    "db:generate:payroll": "prisma generate --schema prisma/payroll/schema.prisma",
+    "db:generate:all": "pnpm db:generate:etebar && pnpm db:generate:payroll",
+    "db:migrate:etebar": "prisma migrate dev --schema prisma/etebar/schema.prisma --name",
+    "db:migrate:payroll": "prisma migrate dev --schema prisma/payroll/schema.prisma --name",
+    "db:migrate:deploy:etebar": "prisma migrate deploy --schema prisma/etebar/schema.prisma",
+    "db:migrate:deploy:payroll": "prisma migrate deploy --schema prisma/payroll/schema.prisma",
+    "db:push:etebar": "prisma db push --schema prisma/etebar/schema.prisma",
+    "db:push:payroll": "prisma db push --schema prisma/payroll/schema.prisma",
+    "db:seed:etebar": "tsx prisma/etebar/seed.ts",
+    "db:seed:payroll": "tsx prisma/payroll/seed.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

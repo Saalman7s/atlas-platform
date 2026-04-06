@@ -6,27 +6,48 @@ echo "🔧 Atlas Platform — $APP_NAME (development)"
 PRISMA_BIN="/app/node_modules/.bin/prisma"
 TSX_BIN="/app/node_modules/.bin/tsx"
 
-# پاک کردن .next/dev cache
 echo "🧹 Clearing .next/dev cache..."
 rm -rf "/app/apps/$APP_NAME/.next/dev"
 
-# Migration و seed فقط توسط etebar
 if [ "$APP_NAME" = "etebar" ]; then
-  echo "⏳ Running migrations..."
-  "$PRISMA_BIN" migrate deploy --schema=/app/packages/core/database/prisma/schema.prisma
+  echo "⏳ Running etebar migrations..."
+  ETEBAR_DATABASE_URL="$ETEBAR_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
+    --schema=/app/packages/core/database/prisma/etebar/schema.prisma
 
-  echo "🔍 Checking seed status..."
+  echo "🔍 Checking etebar seed status..."
   USER_COUNT=$(cd /app/apps/etebar && node -e "
-const {PrismaClient} = require('@prisma/client');
-const db = new PrismaClient({datasources:{db:{url:process.env.DATABASE_URL}}});
+const {EtebarPrismaClient} = require('@prisma/etebar-client');
+const db = new EtebarPrismaClient();
 db.user.count().then(c=>{console.log(c);db.\$disconnect();}).catch(()=>{console.log(0);db.\$disconnect();});
 " 2>/dev/null || echo 0)
 
   if [ "$USER_COUNT" = "0" ]; then
-    echo "🌱 Empty DB — running seed..."
-    cd /app && "$TSX_BIN" packages/core/database/prisma/seed.ts
+    echo "🌱 Empty DB — running etebar seed..."
+    cd /app && ETEBAR_DATABASE_URL="$ETEBAR_DATABASE_URL" "$TSX_BIN" \
+      packages/core/database/prisma/etebar/seed.ts
   else
-    echo "✅ DB already seeded ($USER_COUNT users), skipping."
+    echo "✅ Etebar DB already seeded ($USER_COUNT users), skipping."
+  fi
+fi
+
+if [ "$APP_NAME" = "payroll" ]; then
+  echo "⏳ Running payroll migrations..."
+  PAYROLL_DATABASE_URL="$PAYROLL_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
+    --schema=/app/packages/core/database/prisma/payroll/schema.prisma
+
+  echo "🔍 Checking payroll seed status..."
+  USER_COUNT=$(cd /app/apps/payroll && node -e "
+const {PayrollPrismaClient} = require('@prisma/payroll-client');
+const db = new PayrollPrismaClient();
+db.user.count().then(c=>{console.log(c);db.\$disconnect();}).catch(()=>{console.log(0);db.\$disconnect();});
+" 2>/dev/null || echo 0)
+
+  if [ "$USER_COUNT" = "0" ]; then
+    echo "🌱 Empty DB — running payroll seed..."
+    cd /app && PAYROLL_DATABASE_URL="$PAYROLL_DATABASE_URL" "$TSX_BIN" \
+      packages/core/database/prisma/payroll/seed.ts
+  else
+    echo "✅ Payroll DB already seeded ($USER_COUNT users), skipping."
   fi
 fi
 
