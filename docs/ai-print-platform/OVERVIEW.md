@@ -520,3 +520,101 @@ export function Providers({ children }: { children: React.ReactNode }) {
 ### ۴) نکته امنیتی webhook
 - امضای webhook با هدر `X-AIPP-Signature` و HMAC-SHA256 انجام می‌شود.
 - verifier پلاگین علاوه بر امضای hex خام، قالب `sha256=<hex>` را هم پشتیبانی می‌کند.
+
+---
+
+## نکات کلی فاز ۵ و ۶ (مرجع آینده)
+
+### فاز ۵ — WordPress Plugin
+
+#### معماری اتصال Plugin به API
+- Plugin از `http://ai-print-api:4010` (داخل Docker) یا `http://localhost:4010` (local) به API وصل می‌شود
+- هیچ auth مستقیمی بین WP و Next.js نیست — فقط از طریق NestJS API
+- تست اتصال ابتدا روی `GET /api/v1/health/live` انجام می‌شود (بدون نیاز به token)
+
+#### امنیت Webhook
+- امضا با `X-AIPP-Signature` هدر و HMAC-SHA256
+- هر دو فرمت `<hex>` و `sha256=<hex>` پشتیبانی می‌شوند
+- secret در هر دو طرف (plugin settings و `WEBHOOK_SECRET` در api) باید یکسان باشد
+- utility مشترک `@atlas/wp` برای sign/verify در `packages/core/wp/src/index.ts`
+
+#### WooCommerce Events
+- سه رویداد برای release HQ هندل می‌شوند:
+  - `woocommerce_payment_complete`
+  - `woocommerce_order_status_processing`
+  - `woocommerce_order_status_completed`
+
+---
+
+### فاز ۶ — Docker و Deployment
+
+#### ساختار Multi-stage Dockerfile (ai-print-api)
+- Stage 1 (`deps`): نصب dependencies با pnpm
+- Stage 2 (`builder`): build پکیج‌های `@aipp/*` و `@atlas/wp`، سپس `prisma generate` و build api
+- Stage 3 (`runner`): فقط `dist/`, `node_modules` (pruned via `pnpm deploy`), `prisma/`
+- نتیجه: image بسیار کوچک‌تر نسبت به کپی کامل workspace
+
+#### ترتیب صحیح startup در production
+```
+db (postgres) → redis → minio → ai-print-api → ai-print (dashboard)
+wordpress-db (mariadb) → wordpress
+```
+- `ai-print-api` قبل از start، `prisma migrate deploy` اجرا می‌کند
+- `ai-print` (Next.js) به `ai-print-api` وابسته است (healthcheck)
+
+#### متغیرهای محیطی حیاتی production
+```
+# Database
+AIP_DATABASE_URL=postgresql://atlas:PASSWORD@db:5432/aip_db
+ETEBAR_DATABASE_URL=postgresql://atlas:PASSWORD@db:5432/etebar_db
+PAYROLL_DATABASE_URL=postgresql://atlas:PASSWORD@db:5432/payroll_db
+
+# Auth
+NEXTAUTH_SECRET=<64-char-random>
+
+# AI Providers
+OPENAI_API_KEY=...
+GEMINI_API_KEY=...
+GAPGPT_API_KEY=...
+GAPGPT_BASE_URL=...
+
+# MinIO
+MINIO_ROOT_USER=...
+MINIO_ROOT_PASSWORD=...
+
+# Redis
+REDIS_PASSWORD=...
+
+# Webhook
+WEBHOOK_SECRET=...
+```
+
+#### Caddy Reverse Proxy (production)
+- فایل: `docker/caddy/Caddyfile`
+- دامنه‌ها باید در `.env.production` تنظیم شوند:
+  - `ETEBAR_DOMAIN`, `PAYROLL_DOMAIN`, `AI_PRINT_DOMAIN`, `AI_PRINT_API_DOMAIN`
+  - `WP_DOMAIN`, `MINIO_DOMAIN`
+- SSL خودکار از Let's Encrypt
+- پورت‌های داخلی (3002-3004, 4010, 8090, 9011) در production بسته‌اند
+
+#### Backup
+- اسکریپت مرکزی: `scripts/backup-all.sh`
+- restore: `scripts/restore.sh`
+- cron setup: `scripts/setup-cron.sh`
+- backup هر سه دیتابیس جداگانه dump می‌شوند
+
+#### CI/CD با Gitea
+- workflow: `.gitea/workflows/deploy.yml`
+- راهنمای setup: `docs/core/GITEA_SETUP.md`
+- flow: push to main → build → SSH deploy به سرور
+
+---
+
+## وضعیت نهایی پروژه قدیم (`ai-print-platform`)
+پروژه قدیم در `/home/saeed/projects/ai-print-platform` کاملاً منسوخ است:
+- تمام `apps/api/src` → `services/ai-print-api/src`
+- تمام `apps/wp-plugin` → `plugins/ai-print-wp`
+- تمام `packages/*` → `packages/ai-print/*`
+- migrations → `services/ai-print-api/prisma/migrations`
+- اسکریپت‌های ops → `services/ai-print-api/scripts/` و `scripts/`
+- پروژه قدیم فقط نقش آرشیو دارد و نباید اجرا شود
