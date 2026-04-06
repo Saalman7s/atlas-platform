@@ -1,15 +1,16 @@
 # ── Stage 1: deps ─────────────────────────────────────────
 FROM node:22-alpine AS deps
-RUN npm install -g pnpm
+RUN npm install -g pnpm --registry https://mirror-npm.runflare.com
 WORKDIR /app
 COPY package.json pnpm-lock.yaml .npmrc ./
-RUN pnpm install --frozen-lockfile
+RUN pnpm config set registry https://mirror-npm.runflare.com && \
+    pnpm install --frozen-lockfile
 
 # ── Stage 2: builder ──────────────────────────────────────
 FROM node:22-alpine AS builder
 ARG APP_NAME=etebar
 ENV APP_NAME=${APP_NAME}
-RUN npm install -g pnpm
+RUN npm install -g pnpm --registry https://mirror-npm.runflare.com
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .

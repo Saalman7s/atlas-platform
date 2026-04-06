@@ -2,6 +2,7 @@
 FROM node:22-alpine AS builder
 
 RUN corepack enable
+RUN npm config set registry https://mirror-npm.runflare.com
 WORKDIR /app
 
 # Install deps first (layer cache)
@@ -14,7 +15,8 @@ COPY packages/ai-print/ai-providers/package.json packages/ai-print/ai-providers/
 COPY packages/ai-print/image-pipeline/package.json packages/ai-print/image-pipeline/package.json
 COPY packages/core/wp/package.json packages/core/wp/package.json
 
-RUN pnpm install --frozen-lockfile
+RUN pnpm config set registry https://mirror-npm.runflare.com && \
+    pnpm install --frozen-lockfile
 
 # Copy source and build
 COPY packages/ai-print ./packages/ai-print
@@ -36,6 +38,7 @@ RUN pnpm --filter @atlas/ai-print-api deploy --prod /app/deploy
 FROM node:22-alpine AS runner
 
 RUN corepack enable
+RUN npm config set registry https://mirror-npm.runflare.com
 WORKDIR /app
 ENV NODE_ENV=production
 
