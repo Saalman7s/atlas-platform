@@ -3,6 +3,7 @@ services:
     build:
       context: .
       dockerfile: docker/prod/Dockerfile
+      network: host
       args:
         APP_NAME: etebar
     container_name: atlas-etebar
@@ -41,6 +42,7 @@ services:
     build:
       context: .
       dockerfile: docker/prod/Dockerfile
+      network: host
       args:
         APP_NAME: payroll
     container_name: atlas-payroll
@@ -79,6 +81,7 @@ services:
     build:
       context: .
       dockerfile: docker/prod/Dockerfile
+      network: host
       args:
         APP_NAME: ai-print
     container_name: atlas-ai-print
@@ -122,6 +125,7 @@ services:
     build:
       context: .
       dockerfile: services/ai-print-api/Dockerfile
+      network: host
     container_name: atlas-ai-print-api
     restart: always
     ports:
@@ -180,7 +184,7 @@ services:
         max-file: "3"
 
   db:
-    image: postgres:18-alpine
+    image: docker.arvancloud.ir/postgres:18-alpine
     container_name: atlas-postgres
     restart: always
     environment:
@@ -204,7 +208,7 @@ services:
         max-file: "3"
 
   redis:
-    image: redis:7-alpine
+    image: docker.arvancloud.ir/redis:7-alpine
     container_name: atlas-redis
     restart: always
     command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass ${REDIS_PASSWORD}
@@ -224,7 +228,7 @@ services:
         max-file: "3"
 
   minio:
-    image: minio/minio
+    image: docker.arvancloud.ir/minio/minio
     container_name: atlas-minio
     restart: always
     ports:
@@ -250,7 +254,7 @@ services:
         max-file: "3"
 
   wordpress-db:
-    image: mariadb:11.4
+    image: docker.arvancloud.ir/mariadb:11.4
     container_name: atlas-wordpress-db
     restart: always
     environment:
@@ -274,7 +278,7 @@ services:
         max-file: "3"
 
   wordpress:
-    image: wordpress:6.9.1-php8.3-apache
+    image: docker.arvancloud.ir/wordpress:6.9.1-php8.3-apache
     container_name: atlas-wordpress
     restart: always
     ports:

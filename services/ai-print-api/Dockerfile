@@ -1,5 +1,5 @@
 # ── Stage 1: builder ──────────────────────────────────────
-FROM node:22-alpine AS builder
+FROM docker.arvancloud.ir/node:22-alpine AS builder
 
 ENV COREPACK_ENABLE_STRICT=0
 RUN npm config set registry https://mirror-npm.runflare.com && \
@@ -36,7 +36,7 @@ RUN pnpm --filter @aipp/core build \
 RUN pnpm --filter @atlas/ai-print-api deploy --prod /app/deploy
 
 # ── Stage 2: runner ───────────────────────────────────────
-FROM node:22-alpine AS runner
+FROM docker.arvancloud.ir/node:22-alpine AS runner
 
 RUN npm config set registry https://mirror-npm.runflare.com
 WORKDIR /app

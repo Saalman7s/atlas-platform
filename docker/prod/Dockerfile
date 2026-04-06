@@ -1,5 +1,5 @@
 # ── Stage 1: deps ─────────────────────────────────────────
-FROM node:22-alpine AS deps
+FROM docker.arvancloud.ir/node:22-alpine AS deps
 RUN npm install -g pnpm --registry https://mirror-npm.runflare.com
 WORKDIR /app
 COPY package.json pnpm-lock.yaml .npmrc ./
@@ -7,7 +7,7 @@ RUN pnpm config set registry https://mirror-npm.runflare.com && \
     pnpm install --frozen-lockfile
 
 # ── Stage 2: builder ──────────────────────────────────────
-FROM node:22-alpine AS builder
+FROM docker.arvancloud.ir/node:22-alpine AS builder
 ARG APP_NAME=etebar
 ENV APP_NAME=${APP_NAME}
 RUN npm install -g pnpm --registry https://mirror-npm.runflare.com
@@ -18,7 +18,7 @@ RUN pnpm --filter @atlas/database db:generate && \
     pnpm --filter ${APP_NAME} build
 
 # ── Stage 3: runner ───────────────────────────────────────
-FROM node:22-alpine AS runner
+FROM docker.arvancloud.ir/node:22-alpine AS runner
 ARG APP_NAME=etebar
 ENV APP_NAME=${APP_NAME}
 WORKDIR /app
