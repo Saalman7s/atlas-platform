@@ -78,7 +78,7 @@ services/*/prisma/generated/
 # Root — auto-generated / lockfiles
 # ===========================
 package-lock.json
-prisma/migrations/
+# prisma/migrations/ — removed: migrations must be tracked in packages/core/database/prisma/*/migrations/
 
 # ===========================
 # Monorepo — app-level duplicates (managed at root)
