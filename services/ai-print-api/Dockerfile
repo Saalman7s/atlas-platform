@@ -2,8 +2,8 @@
 FROM docker.arvancloud.ir/node:22-alpine AS builder
 
 ENV COREPACK_ENABLE_STRICT=0
-RUN npm config set registry https://mirror-npm.runflare.com && \
-    npm install -g pnpm --registry https://mirror-npm.runflare.com
+RUN npm config set registry https://hub.megan.ir/npm && \
+    npm install -g pnpm --registry https://hub.megan.ir/npm
 WORKDIR /app
 
 # Install deps first (layer cache)
@@ -16,7 +16,7 @@ COPY packages/ai-print/ai-providers/package.json packages/ai-print/ai-providers/
 COPY packages/ai-print/image-pipeline/package.json packages/ai-print/image-pipeline/package.json
 COPY packages/core/wp/package.json packages/core/wp/package.json
 
-RUN pnpm config set registry https://mirror-npm.runflare.com && \
+RUN pnpm config set registry https://hub.megan.ir/npm && \
     pnpm install --frozen-lockfile --no-verify-store-integrity
 
 # Copy source and build
@@ -38,7 +38,7 @@ RUN pnpm --filter @atlas/ai-print-api deploy --prod /app/deploy
 # ── Stage 2: runner ───────────────────────────────────────
 FROM docker.arvancloud.ir/node:22-alpine AS runner
 
-RUN npm config set registry https://mirror-npm.runflare.com
+RUN npm config set registry https://hub.megan.ir/npm
 WORKDIR /app
 ENV NODE_ENV=production
 
