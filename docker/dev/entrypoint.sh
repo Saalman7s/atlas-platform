@@ -10,6 +10,10 @@ echo "🧹 Clearing .next/dev cache..."
 rm -rf "/app/apps/$APP_NAME/.next/dev"
 
 if [ "$APP_NAME" = "etebar" ]; then
+  echo "⚙️ Generating etebar prisma client..."
+  ETEBAR_DATABASE_URL="$ETEBAR_DATABASE_URL" "$PRISMA_BIN" generate \
+    --schema=/app/packages/core/database/prisma/etebar/schema.prisma
+
   echo "⏳ Running etebar migrations..."
   ETEBAR_DATABASE_URL="$ETEBAR_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
     --schema=/app/packages/core/database/prisma/etebar/schema.prisma
@@ -31,6 +35,10 @@ db.user.count().then(c=>{console.log(c);db.\$disconnect();}).catch(()=>{console.
 fi
 
 if [ "$APP_NAME" = "payroll" ]; then
+  echo "⚙️ Generating payroll prisma client..."
+  PAYROLL_DATABASE_URL="$PAYROLL_DATABASE_URL" "$PRISMA_BIN" generate \
+    --schema=/app/packages/core/database/prisma/payroll/schema.prisma
+
   echo "⏳ Running payroll migrations..."
   PAYROLL_DATABASE_URL="$PAYROLL_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
     --schema=/app/packages/core/database/prisma/payroll/schema.prisma
