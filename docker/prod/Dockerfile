@@ -21,7 +21,7 @@ COPY apps/payroll/package.json                   apps/payroll/package.json
 COPY apps/ai-print/package.json                  apps/ai-print/package.json
 
 RUN pnpm config set registry https://hub.megan.ir/npm && \
-    pnpm install --frozen-lockfile --no-verify-store-integrity
+    pnpm install --no-frozen-lockfile --ignore-scripts
 
 # ── Stage 2: builder ──────────────────────────────────────
 FROM docker.arvancloud.ir/node:22-alpine AS builder

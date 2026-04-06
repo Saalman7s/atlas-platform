@@ -17,7 +17,7 @@ COPY packages/ai-print/image-pipeline/package.json packages/ai-print/image-pipel
 COPY packages/core/wp/package.json packages/core/wp/package.json
 
 RUN pnpm config set registry https://hub.megan.ir/npm && \
-    pnpm install --frozen-lockfile --no-verify-store-integrity
+    pnpm install --no-frozen-lockfile --ignore-scripts
 
 # Copy source and build
 COPY packages/ai-print ./packages/ai-print
