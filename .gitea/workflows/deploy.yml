@@ -1,0 +1,45 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H ${{ secrets.DEPLOY_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Deploy to server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          ssh ${DEPLOY_USER}@${DEPLOY_HOST} << 'ENDSSH'
+            cd ${DEPLOY_PATH}
+            git pull origin main
+            docker compose --env-file .env.production -f docker-compose.prod.yml down
+            docker compose --env-file .env.production -f docker-compose.prod.yml build
+            docker compose --env-file .env.production -f docker-compose.prod.yml up -d
+            docker compose --env-file .env.production -f docker-compose.prod.yml ps
+          ENDSSH
+
+      - name: Health check
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          sleep 30
+          curl -f https://etebar.${DEPLOY_HOST}/api/health || exit 1
+          curl -f https://payroll.${DEPLOY_HOST}/api/health || exit 1
+          curl -f https://ai-print.${DEPLOY_HOST}/api/health || exit 1
+          echo "✅ All services healthy"
