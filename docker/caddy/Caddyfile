@@ -1,59 +1,77 @@
 {
-  email admin@yourdomain.com
+  email admin@toktam.ir
   # Uncomment for staging/testing Let's Encrypt
   # acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
 }
 
 # Etebar
-etebar.yourdomain.com {
+etebar.toktam.ir {
   reverse_proxy etebar:3000
   encode gzip
   log {
-    output file /var/log/caddy/etebar.log
+    output file /var/log/caddy/etebar.log {
+      roll_size 10mb
+      roll_keep 5
+    }
   }
 }
 
 # Payroll
-payroll.yourdomain.com {
+payroll.toktam.ir {
   reverse_proxy payroll:3000
   encode gzip
   log {
-    output file /var/log/caddy/payroll.log
+    output file /var/log/caddy/payroll.log {
+      roll_size 10mb
+      roll_keep 5
+    }
   }
 }
 
 # AI Print Dashboard
-ai-print.yourdomain.com {
+aiprint.toktam.ir {
   reverse_proxy ai-print:3000
   encode gzip
   log {
-    output file /var/log/caddy/ai-print.log
+    output file /var/log/caddy/ai-print.log {
+      roll_size 10mb
+      roll_keep 5
+    }
   }
 }
 
 # AI Print API
-api.ai-print.yourdomain.com {
+api.aiprint.toktam.ir {
   reverse_proxy ai-print-api:4010
   encode gzip
   log {
-    output file /var/log/caddy/ai-print-api.log
+    output file /var/log/caddy/ai-print-api.log {
+      roll_size 10mb
+      roll_keep 5
+    }
   }
 }
 
 # WordPress
-wp.yourdomain.com {
+wp.toktam.ir {
   reverse_proxy wordpress:80
   encode gzip
   log {
-    output file /var/log/caddy/wordpress.log
+    output file /var/log/caddy/wordpress.log {
+      roll_size 10mb
+      roll_keep 5
+    }
   }
 }
 
 # MinIO Console
-minio.yourdomain.com {
+minio.toktam.ir {
   reverse_proxy minio:9001
   encode gzip
   log {
-    output file /var/log/caddy/minio.log
+    output file /var/log/caddy/minio.log {
+      roll_size 10mb
+      roll_keep 5
+    }
   }
 }

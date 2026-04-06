@@ -1,31 +1,4 @@
 services:
-  caddy:
-    image: caddy:2-alpine
-    container_name: atlas-caddy
-    restart: always
-    ports:
-      - '80:80'
-      - '443:443'
-    volumes:
-      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-      - caddy_logs:/var/log/caddy
-    depends_on:
-      - etebar
-      - payroll
-      - ai-print
-      - ai-print-api
-      - wordpress
-      - minio
-    networks:
-      - atlas-network
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-
   etebar:
     build:
       context: .
@@ -34,6 +7,8 @@ services:
         APP_NAME: etebar
     container_name: atlas-etebar
     restart: always
+    ports:
+      - "127.0.0.1:3002:3000"
     env_file:
       - .env.production
     environment:
@@ -70,6 +45,8 @@ services:
         APP_NAME: payroll
     container_name: atlas-payroll
     restart: always
+    ports:
+      - "127.0.0.1:3003:3000"
     env_file:
       - .env.production
     environment:
@@ -106,12 +83,15 @@ services:
         APP_NAME: ai-print
     container_name: atlas-ai-print
     restart: always
+    ports:
+      - "127.0.0.1:3004:3000"
     env_file:
       - .env.production
     environment:
       NODE_ENV: production
       APP_NAME: ai-print
-      DATABASE_URL: "${ETEBAR_DATABASE_URL}"
+      DATABASE_URL: "${AI_PRINT_DATABASE_URL}"
+      AI_PRINT_DATABASE_URL: "${AI_PRINT_DATABASE_URL}"
       NEXTAUTH_URL: "${AIPRINT_NEXTAUTH_URL}"
       REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379"
       NEXT_PUBLIC_API_BASE_URL: "${AIPRINT_PUBLIC_API_BASE_URL}"
@@ -144,6 +124,8 @@ services:
       dockerfile: services/ai-print-api/Dockerfile
     container_name: atlas-ai-print-api
     restart: always
+    ports:
+      - "127.0.0.1:4010:4010"
     env_file:
       - .env.production
     environment:
@@ -229,7 +211,7 @@ services:
     volumes:
       - redis_prod_data:/data
     healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
+      test: ['CMD', 'redis-cli', '-a', '${REDIS_PASSWORD}', 'ping']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -245,6 +227,8 @@ services:
     image: minio/minio
     container_name: atlas-minio
     restart: always
+    ports:
+      - "127.0.0.1:9011:9001"
     environment:
       MINIO_ROOT_USER: "${MINIO_ROOT_USER}"
       MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD}"
@@ -293,6 +277,8 @@ services:
     image: wordpress:6.9.1-php8.3-apache
     container_name: atlas-wordpress
     restart: always
+    ports:
+      - "127.0.0.1:8090:80"
     depends_on:
       wordpress-db:
         condition: service_healthy
@@ -320,9 +306,6 @@ volumes:
   minio_prod_data:
   wordpress_db_prod_data:
   wordpress_prod_data:
-  caddy_data:
-  caddy_config:
-  caddy_logs:
 
 networks:
   atlas-network:

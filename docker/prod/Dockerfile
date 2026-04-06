@@ -28,13 +28,14 @@ ENV HOSTNAME=0.0.0.0
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
 
-COPY --from=builder /app/apps/${APP_NAME}/public ./public 2>/dev/null || true
+COPY --from=builder /app/apps/${APP_NAME}/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP_NAME}/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP_NAME}/.next/static ./.next/static
 
 # Prisma schemas برای migration در startup
 COPY --from=builder /app/packages/core/database/prisma/etebar ./prisma/etebar
 COPY --from=builder /app/packages/core/database/prisma/payroll ./prisma/payroll
+COPY --from=builder /app/packages/core/database/prisma/ai-print ./prisma/ai-print
 COPY --from=builder /app/node_modules/.bin/prisma ./node_modules/.bin/prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder /app/node_modules/prisma ./node_modules/prisma

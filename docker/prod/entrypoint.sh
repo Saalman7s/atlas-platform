@@ -15,5 +15,11 @@ if [ "$APP_NAME" = "payroll" ]; then
     --schema=./prisma/payroll/schema.prisma
 fi
 
+if [ "$APP_NAME" = "ai-print" ]; then
+  echo "⏳ Running ai-print migrations..."
+  node_modules/.bin/prisma migrate deploy \
+    --schema=./prisma/ai-print/schema.prisma
+fi
+
 echo "▶ Starting server..."
 exec node server.js
