@@ -1,5 +1,5 @@
 {
-  "name": "etebar",
+  "name": "@atlas/etebar",
   "version": "0.1.0",
   "private": true,
   "scripts": {

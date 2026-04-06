@@ -2,9 +2,9 @@
   "name": "atlas-platform",
   "private": true,
   "scripts": {
-    "dev:etebar": "pnpm --filter etebar dev",
+    "dev:etebar": "pnpm --filter @atlas/etebar dev",
     "dev:payroll": "pnpm --filter @atlas/payroll dev",
-    "build:etebar": "pnpm --filter etebar build",
+    "build:etebar": "pnpm --filter @atlas/etebar build",
     "build:payroll": "pnpm --filter @atlas/payroll build",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
