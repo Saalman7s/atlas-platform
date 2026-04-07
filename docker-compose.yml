@@ -1,3 +1,5 @@
+name: atlas-dev
+
 services:
   core:
     image: atlas-core:dev
@@ -20,7 +22,7 @@ services:
       retries: 5
       start_period: 10s
     networks:
-      - atlas-network
+      - atlas-dev-network
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
@@ -56,7 +58,7 @@ services:
       redis:
         condition: service_healthy
     networks:
-      - atlas-network
+      - atlas-dev-network
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
@@ -92,7 +94,7 @@ services:
       redis:
         condition: service_healthy
     networks:
-      - atlas-network
+      - atlas-dev-network
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
@@ -128,7 +130,7 @@ services:
       db:
         condition: service_healthy
     networks:
-      - atlas-network
+      - atlas-dev-network
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
@@ -169,7 +171,7 @@ services:
         condition: service_healthy
     command: ["bash", "-lc", "cd /app && pnpm --filter @aipp/core build && pnpm --filter @aipp/prompt-engine build && pnpm --filter @aipp/ai-providers build && pnpm --filter @aipp/image-pipeline build && pnpm --filter @atlas/wp build && cd /app/services/ai-print-api && AIP_DATABASE_URL=\"postgresql://atlas:atlas@db:5432/aip_db\" pnpm exec prisma db push --schema prisma/schema.prisma --skip-generate && AIP_DATABASE_URL=\"postgresql://atlas:atlas@db:5432/aip_db\" pnpm exec prisma generate --schema prisma/schema.prisma && node -e 'const {PrismaClient}=require(\"@prisma/client\"); const prisma=new PrismaClient(); (async()=>{await prisma.tenant.upsert({where:{slug:\"default\"},update:{apiToken:\"dev-token-default\",isActive:true},create:{name:\"Default Tenant\",slug:\"default\",apiToken:\"dev-token-default\",webhookSecret:\"webhook-default\",isActive:true}}); await prisma.$$disconnect();})().catch(async(err)=>{console.error(err); await prisma.$$disconnect(); process.exit(1);});' && pnpm build && node dist/main.js"]
     networks:
-      - atlas-network
+      - atlas-dev-network
 
   db:
     image: mirror.aatilis.ir/docker/postgres:18-alpine
@@ -188,7 +190,7 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - atlas-network
+      - atlas-dev-network
 
   redis:
     image: mirror.aatilis.ir/docker/redis:7-alpine
@@ -203,7 +205,7 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - atlas-network
+      - atlas-dev-network
 
   minio:
     image: mirror.aatilis.ir/docker/minio/minio
@@ -224,7 +226,7 @@ services:
       retries: 3
       start_period: 10s
     networks:
-      - atlas-network
+      - atlas-dev-network
 
   wordpress:
     image: mirror.aatilis.ir/docker/wordpress:6.9.1-php8.3-apache
@@ -244,7 +246,7 @@ services:
       wordpress-db:
         condition: service_healthy
     networks:
-      - atlas-network
+      - atlas-dev-network
 
   wordpress-db:
     image: mirror.aatilis.ir/docker/mariadb:11.4
@@ -263,7 +265,7 @@ services:
       timeout: 10s
       retries: 5
     networks:
-      - atlas-network
+      - atlas-dev-network
 
 volumes:
   postgres_dev_data:
@@ -276,5 +278,5 @@ volumes:
   wordpress_data:
 
 networks:
-  atlas-network:
+  atlas-dev-network:
     driver: bridge

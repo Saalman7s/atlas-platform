@@ -34,4 +34,5 @@ if [ "$APP_NAME" = "ai-print" ]; then
 fi
 
 echo "▶ Starting server..."
+cd /app/apps/${APP_NAME}
 exec node server.js

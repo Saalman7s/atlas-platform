@@ -1,21 +1,29 @@
-# Git
+# ── Version control ───────────────────────────────────────
 .git
 .gitignore
 .gitattributes
+.gitea
+.github
 
-# Next.js build
-.next
-out
+# ── Build outputs (rebuilt inside Docker) ─────────────────
+**/.next
+**/out
+**/dist
 
-# Env files
-.env
-.env.local
-.env.*.local
-.env.production
-.env.development
+# ── Dependencies (installed inside Docker) ────────────────
+**/node_modules
+.pnpm-store
 
-# Misc
+# ── Env files ─────────────────────────────────────────────
+.env*
+!.env.example
+!.env.production.example
+
+# vendor/ is needed by Next.js apps (metronic CSS imports) — do NOT exclude
+
+# ── Misc ──────────────────────────────────────────────────
 *.md
 .vscode
-metronic
 docs
+*.log
+*.tsbuildinfo

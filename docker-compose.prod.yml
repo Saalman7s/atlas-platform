@@ -1,3 +1,5 @@
+name: atlas-prod
+
 services:
   etebar:
     build:
@@ -6,10 +8,11 @@ services:
       network: host
       args:
         APP_NAME: etebar
-    container_name: atlas-etebar
+    container_name: atlas-etebar-prod
+    image: registry.aatilis.ir/atlas/etebar:latest
     restart: always
     ports:
-      - "127.0.0.1:3002:3000"
+      - "127.0.0.1:3012:3000"
     env_file:
       - .env.production
     environment:
@@ -25,9 +28,9 @@ services:
       redis:
         condition: service_healthy
     networks:
-      - atlas-network
+      - atlas-prod-network
     healthcheck:
-      test: ['CMD', 'wget', '-qO-', 'http://localhost:3000/api/health']
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))\""]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -45,10 +48,11 @@ services:
       network: host
       args:
         APP_NAME: payroll
-    container_name: atlas-payroll
+    container_name: atlas-payroll-prod
+    image: registry.aatilis.ir/atlas/payroll:latest
     restart: always
     ports:
-      - "127.0.0.1:3003:3000"
+      - "127.0.0.1:3013:3000"
     env_file:
       - .env.production
     environment:
@@ -64,9 +68,9 @@ services:
       redis:
         condition: service_healthy
     networks:
-      - atlas-network
+      - atlas-prod-network
     healthcheck:
-      test: ['CMD', 'wget', '-qO-', 'http://localhost:3000/api/health']
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))\""]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -84,10 +88,11 @@ services:
       network: host
       args:
         APP_NAME: ai-print
-    container_name: atlas-ai-print
+    container_name: atlas-ai-print-prod
+    image: registry.aatilis.ir/atlas/ai-print:latest
     restart: always
     ports:
-      - "127.0.0.1:3004:3000"
+      - "127.0.0.1:3014:3000"
     env_file:
       - .env.production
     environment:
@@ -108,9 +113,9 @@ services:
       ai-print-api:
         condition: service_healthy
     networks:
-      - atlas-network
+      - atlas-prod-network
     healthcheck:
-      test: ['CMD', 'wget', '-qO-', 'http://localhost:3000/api/health']
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))\""]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -124,9 +129,10 @@ services:
   ai-print-api:
     build:
       context: .
-      dockerfile: services/ai-print-api/Dockerfile
+      dockerfile: docker/prod/Dockerfile.api
       network: host
-    container_name: atlas-ai-print-api
+    container_name: atlas-ai-print-api-prod
+    image: registry.aatilis.ir/atlas/ai-print-api:latest
     restart: always
     ports:
       - "127.0.0.1:4010:4010"
@@ -170,7 +176,7 @@ services:
       minio:
         condition: service_healthy
     networks:
-      - atlas-network
+      - atlas-prod-network
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://localhost:4010/api/v1/health/live']
       interval: 30s
@@ -185,7 +191,7 @@ services:
 
   db:
     image: docker.arvancloud.ir/postgres:18-alpine
-    container_name: atlas-postgres
+    container_name: atlas-postgres-prod
     restart: always
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -200,7 +206,7 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - atlas-network
+      - atlas-prod-network
     logging:
       driver: json-file
       options:
@@ -209,7 +215,7 @@ services:
 
   redis:
     image: docker.arvancloud.ir/redis:7-alpine
-    container_name: atlas-redis
+    container_name: atlas-redis-prod
     restart: always
     command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass ${REDIS_PASSWORD}
     volumes:
@@ -220,7 +226,7 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - atlas-network
+      - atlas-prod-network
     logging:
       driver: json-file
       options:
@@ -229,7 +235,7 @@ services:
 
   minio:
     image: docker.arvancloud.ir/minio/minio
-    container_name: atlas-minio
+    container_name: atlas-minio-prod
     restart: always
     ports:
       - "127.0.0.1:9011:9001"
@@ -246,7 +252,7 @@ services:
       retries: 3
       start_period: 20s
     networks:
-      - atlas-network
+      - atlas-prod-network
     logging:
       driver: json-file
       options:
@@ -255,7 +261,7 @@ services:
 
   wordpress-db:
     image: mariadb:11.4
-    container_name: atlas-wordpress-db
+    container_name: atlas-wordpress-db-prod
     restart: always
     environment:
       MARIADB_DATABASE: ${WORDPRESS_DB_NAME}
@@ -270,7 +276,7 @@ services:
       timeout: 10s
       retries: 5
     networks:
-      - atlas-network
+      - atlas-prod-network
     logging:
       driver: json-file
       options:
@@ -279,7 +285,7 @@ services:
 
   wordpress:
     image: docker.arvancloud.ir/wordpress:6.9.1-php8.3-apache
-    container_name: atlas-wordpress
+    container_name: atlas-wordpress-prod
     restart: always
     ports:
       - "127.0.0.1:8090:80"
@@ -297,7 +303,7 @@ services:
       - wordpress_prod_data:/var/www/html
       - ./plugins/ai-print-wp:/var/www/html/wp-content/plugins/ai-print-wp:ro
     networks:
-      - atlas-network
+      - atlas-prod-network
     logging:
       driver: json-file
       options:
@@ -312,5 +318,5 @@ volumes:
   wordpress_prod_data:
 
 networks:
-  atlas-network:
+  atlas-prod-network:
     driver: bridge

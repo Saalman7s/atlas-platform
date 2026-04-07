@@ -50,6 +50,7 @@ export class JobWorkerService implements OnModuleInit, OnApplicationShutdown {
     const connection = {
       host: process.env['REDIS_HOST'] ?? 'localhost',
       port: Number(process.env['REDIS_PORT'] ?? 6379),
+      password: process.env['REDIS_PASSWORD'] || undefined,
       maxRetriesPerRequest: null,
     };
 
