@@ -254,7 +254,7 @@ services:
         max-file: "3"
 
   wordpress-db:
-    image: docker.arvancloud.ir/mariadb:11.4
+    image: mariadb:11.4
     container_name: atlas-wordpress-db
     restart: always
     environment:

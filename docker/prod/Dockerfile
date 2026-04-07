@@ -1,6 +1,8 @@
 # ── Stage 1: deps ─────────────────────────────────────────
-FROM docker.arvancloud.ir/node:22-alpine AS deps
-RUN npm install -g pnpm --registry https://hub.megan.ir/npm
+FROM docker.arvancloud.ir/node:22-bookworm
+ARG APP_NAME=etebar
+ENV APP_NAME=${APP_NAME}
+RUN npm install -g pnpm --registry https://hub.megan.ir/npm/
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
@@ -20,22 +22,25 @@ COPY apps/etebar/package.json                    apps/etebar/package.json
 COPY apps/payroll/package.json                   apps/payroll/package.json
 COPY apps/ai-print/package.json                  apps/ai-print/package.json
 
-RUN pnpm config set registry https://hub.megan.ir/npm && \
-    pnpm install --no-frozen-lockfile --ignore-scripts
+RUN pnpm install --frozen-lockfile --ignore-scripts
 
 # ── Stage 2: builder ──────────────────────────────────────
-FROM docker.arvancloud.ir/node:22-alpine AS builder
+FROM docker.arvancloud.ir/node:22-bookworm AS builder
 ARG APP_NAME=etebar
 ENV APP_NAME=${APP_NAME}
-RUN npm install -g pnpm --registry https://hub.megan.ir/npm
+ENV PRISMA_CLIENT_ENGINE_TYPE=binary
+ENV PRISMA_CLI_QUERY_ENGINE_TYPE=binary
+ENV PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1
+ENV PRISMA_SCHEMA_ENGINE_TYPE=binary
+RUN npm install -g pnpm --registry https://hub.megan.ir/npm/
 WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
+COPY --from=0 /app/node_modules ./node_modules
 COPY . .
-RUN pnpm --filter @atlas/database db:generate && \
+RUN pnpm --filter @atlas/database db:generate:all && \
     pnpm --filter ${APP_NAME} build
 
 # ── Stage 3: runner ───────────────────────────────────────
-FROM docker.arvancloud.ir/node:22-alpine AS runner
+FROM docker.arvancloud.ir/node:22-bookworm AS runner
 ARG APP_NAME=etebar
 ENV APP_NAME=${APP_NAME}
 WORKDIR /app
