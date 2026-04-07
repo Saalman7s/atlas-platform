@@ -256,8 +256,8 @@ services:
     logging:
       driver: json-file
       options:
-      max-size: "10m"
-      max-file: "3"
+        max-size: "10m"
+        max-file: "3"
 
   # wordpress و wordpress-db فقط برای محیط dev هستند (تست پلاگین ai-print-wp)
   # در production نیازی به این سرویس‌ها نیست — به docker-compose.yml مراجعه کنید
