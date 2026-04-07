@@ -256,66 +256,17 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: "10m"
-        max-file: "3"
+      max-size: "10m"
+      max-file: "3"
 
-  wordpress-db:
-    image: docker.arvancloud.ir/mariadb:11.4
-    container_name: atlas-wordpress-db-prod
-    restart: always
-    environment:
-      MARIADB_DATABASE: ${WORDPRESS_DB_NAME}
-      MARIADB_USER: ${WORDPRESS_DB_USER}
-      MARIADB_PASSWORD: ${WORDPRESS_DB_PASSWORD}
-      MARIADB_ROOT_PASSWORD: ${WORDPRESS_DB_ROOT_PASSWORD}
-    volumes:
-      - wordpress_db_prod_data:/var/lib/mysql
-    healthcheck:
-      test: ['CMD', 'healthcheck.sh', '--su-mysql', '--connect']
-      interval: 20s
-      timeout: 10s
-      retries: 5
-    networks:
-      - atlas-prod-network
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-  wordpress:
-    image: docker.arvancloud.ir/wordpress:6.9.1-php8.3-apache
-    container_name: atlas-wordpress-prod
-    restart: always
-    ports:
-      - "127.0.0.1:8090:80"
-    depends_on:
-      wordpress-db:
-        condition: service_healthy
-      ai-print-api:
-        condition: service_healthy
-    environment:
-      WORDPRESS_DB_HOST: wordpress-db:3306
-      WORDPRESS_DB_USER: ${WORDPRESS_DB_USER}
-      WORDPRESS_DB_PASSWORD: ${WORDPRESS_DB_PASSWORD}
-      WORDPRESS_DB_NAME: ${WORDPRESS_DB_NAME}
-    volumes:
-      - wordpress_prod_data:/var/www/html
-      - ./plugins/ai-print-wp:/var/www/html/wp-content/plugins/ai-print-wp:ro
-    networks:
-      - atlas-prod-network
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
+  # wordpress و wordpress-db فقط برای محیط dev هستند (تست پلاگین ai-print-wp)
+  # در production نیازی به این سرویس‌ها نیست — به docker-compose.yml مراجعه کنید
 
 volumes:
   postgres_prod_data:
   redis_prod_data:
   minio_prod_data:
-  wordpress_db_prod_data:
-  wordpress_prod_data:
+  # wordpress_db_prod_data و wordpress_prod_data حذف شدند (فقط dev)
 
 networks:
   atlas-prod-network:
