@@ -31,7 +31,7 @@ export default function LoginPage() {
       return
     }
 
-    const result = await signIn("credentials", {
+    const result = await signIn("password", {
       identifier,
       password,
       redirect: false,
