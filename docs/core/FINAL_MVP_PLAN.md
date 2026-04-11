@@ -6,14 +6,14 @@
 
 ---
 
-## ۱. تنظیم دامنه‌های واقعی در Caddyfile (بحرانی 🔴)
+## ۱. تنظیم دامنه‌های واقعی در `.env.production` (بحرانی 🔴)
 
-**مشکل**: `docker/caddy/Caddyfile` و `docker-compose.prod.yml` از `yourdomain.com` placeholder استفاده می‌کنند. باید با دامنه واقعی جایگزین شوند.
+**مشکل**: `docker-compose.prod.yml` از placeholder برای دامنه‌ها استفاده می‌کند. باید با دامنه واقعی جایگزین شوند.
 
 **کار لازم**:
-- [ ] در `docker/caddy/Caddyfile` تمام `yourdomain.com` را با دامنه واقعی جایگزین کنید
-- [ ] `admin@yourdomain.com` را با ایمیل واقعی برای Let's Encrypt جایگزین کنید
-- [ ] در `.env.production` متغیرهای دامنه را تنظیم کنید
+- [ ] در `.env.production` متغیرهای دامنه را تنظیم کنید:
+  - `ETEBAR_NEXTAUTH_URL`, `PAYROLL_NEXTAUTH_URL`, `AIPRINT_NEXTAUTH_URL`
+  - `AIPRINT_PUBLIC_API_BASE_URL`
 
 ---
 
@@ -180,7 +180,6 @@
 - [x] جداسازی دیتابیس‌ها (etebar_db, payroll_db, aip_db)
 - [x] اسکریپت init PostgreSQL (`docker/postgres/init-databases.sh`)
 - [x] Health endpoints برای همه Next.js apps
-- [x] Caddy reverse proxy با SSL در `docker-compose.prod.yml`
 - [x] بستن پورت‌های داخلی در production
 - [x] Redis با password
 - [x] Log rotation برای همه سرویس‌ها

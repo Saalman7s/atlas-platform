@@ -107,7 +107,7 @@ Examples:
 
 - Each app/service reads its own `.env.*` file. See the relevant `.env.example` for required variables.
 - `NEXTAUTH_SECRET` and API keys must be ≥ 32 characters and must never be committed.
-- Docker-based development uses PostgreSQL and Redis; see `docker-compose.yml` at the root or per-app level.
+- Docker-based development uses PostgreSQL and Redis; see `docker-compose.dev.yml` at the root or per-app level.
 
 ## Docker & Production
 
@@ -115,7 +115,7 @@ Examples:
 
 | Compose file | Project name | Container suffix | Network |
 |---|---|---|---|
-| `docker-compose.yml` | `atlas-dev` | `-dev` | `atlas-dev-network` |
+| `docker-compose.dev.yml` | `atlas-dev` | `-dev` | `atlas-dev-network` |
 | `docker-compose.prod.yml` | `atlas-prod` | `-prod` | `atlas-prod-network` |
 
 Both can run simultaneously on the same machine.

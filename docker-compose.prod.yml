@@ -260,7 +260,7 @@ services:
         max-file: "3"
 
   # wordpress و wordpress-db فقط برای محیط dev هستند (تست پلاگین ai-print-wp)
-  # در production نیازی به این سرویس‌ها نیست — به docker-compose.yml مراجعه کنید
+  # در production نیازی به این سرویس‌ها نیست — به docker-compose.dev.yml مراجعه کنید
 
 volumes:
   postgres_prod_data:

@@ -14,10 +14,10 @@
     "build:ai-print": "pnpm --filter @atlas/ai-print build",
     "build:ai-print-api": "pnpm --filter @atlas/ai-print-api build",
     "docker:core:build": "docker build --network=host -t atlas-core:dev -f docker/core/Dockerfile .",
-    "docker:dev:build": "docker compose build",
-    "docker:up": "docker compose up -d",
-    "docker:down": "docker compose down",
-    "docker:logs": "docker compose logs -f"
+    "docker:dev:build": "docker compose -f docker-compose.dev.yml build",
+    "docker:up": "docker compose -f docker-compose.dev.yml up -d",
+    "docker:down": "docker compose -f docker-compose.dev.yml down",
+    "docker:logs": "docker compose -f docker-compose.dev.yml logs -f"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

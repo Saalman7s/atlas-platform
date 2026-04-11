@@ -42,7 +42,7 @@ atlas-platform/
 │   └── prod/            # Dockerfile، Dockerfile.api و entrypoint های production
 ├── plugins/
 │   └── ai-print-wp/     # پلاگین WordPress برای تست ai-print-api (فقط dev)
-├── docker-compose.yml       # محیط development (name: atlas-dev)
+├── docker-compose.dev.yml   # محیط development (name: atlas-dev)
 ├── docker-compose.prod.yml  # محیط production  (name: atlas-prod)
 └── .prisma-engines/         # باینری‌های Prisma (offline build)
 ```
@@ -224,4 +224,4 @@ AIPRINT_API_TOKEN
 - **Dev:** یک `atlas-core:dev` image مشترک، node_modules را از طریق named volume به همه app ها می‌رساند.
 - **Production:** هر اپ یک image مستقل دارد. Prisma symlink ها در builder با `cp -rL` resolve می‌شوند تا در runner stage broken link نباشد.
 - **Prisma engines:** باینری‌های آفلاین در `.prisma-engines/` قرار دارند — در build نیازی به اینترنت نیست.
-- **WordPress/MariaDB:** فقط در `docker-compose.yml` (dev) برای تست پلاگین `ai-print-wp` وجود دارند — در production حذف شده‌اند.
+- **WordPress/MariaDB:** فقط در `docker-compose.dev.yml` (dev) برای تست پلاگین `ai-print-wp` وجود دارند — در production حذف شده‌اند.

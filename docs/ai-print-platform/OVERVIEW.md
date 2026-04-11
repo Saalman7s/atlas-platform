@@ -48,7 +48,7 @@ atlas-platform/
 ├── plugins/
 │   └── ai-print-wp/            ← جدید — WordPress plugin (PHP)
 │
-└── docker-compose.yml           ← سرویس‌های مشترک هسته + سرویس‌های app
+└── docker-compose.dev.yml           ← سرویس‌های مشترک هسته + سرویس‌های app
 ```
 
 ## نکات معماری مهم
@@ -117,7 +117,7 @@ atlas-platform/
 - ایجاد `packages/core/wp/` — پکیج مشترک WordPress (`@atlas/wp`)
 - ایجاد `plugins/ai-print-wp/`
 - آپدیت `pnpm-workspace.yaml`
-- آپدیت `docker-compose.yml` (سرویس‌های مشترک: MinIO, WordPress + سرویس app: ai-print-api)
+- آپدیت `docker-compose.dev.yml` (سرویس‌های مشترک: MinIO, WordPress + سرویس app: ai-print-api)
 - ایجاد دیتابیس `aip_db` در atlas PostgreSQL
 
 **خروجی**: ساختار پوشه‌ها آماده، dev server بالا می‌آید
@@ -278,7 +278,7 @@ atlas-platform/
 - برای تست endpointهای guarded، tenant پیش‌فرض زیر باید وجود داشته باشد:
   - `slug: default`
   - `apiToken: dev-token-default`
-- در command های `docker-compose.yml` اگر جاوااسکریپت inline شامل `$` بود، باید escape شود (`$$`) تا compose آن را interpolate نکند
+- در command های `docker-compose.dev.yml` اگر جاوااسکریپت inline شامل `$` بود، باید escape شود (`$$`) تا compose آن را interpolate نکند
 - اگر `class-validator`/`class-transformer` نصب نشد، قبل از هر workaround ابتدا mirror/registry را بررسی و sync کنید
 
 ### ⚠️ نکات اجرایی تکمیلی (بر اساس اجرای واقعی فاز 3)
@@ -589,12 +589,10 @@ REDIS_PASSWORD=...
 WEBHOOK_SECRET=...
 ```
 
-#### Caddy Reverse Proxy (production)
-- فایل: `docker/caddy/Caddyfile`
-- دامنه‌ها باید در `.env.production` تنظیم شوند:
-  - `ETEBAR_DOMAIN`, `PAYROLL_DOMAIN`, `AI_PRINT_DOMAIN`, `AI_PRINT_API_DOMAIN`
-  - `WP_DOMAIN`, `MINIO_DOMAIN`
-- SSL خودکار از Let's Encrypt
+#### Reverse Proxy (production)
+- دامنه‌ها در `.env.production` تنظیم می‌شوند:
+  - `ETEBAR_NEXTAUTH_URL`, `PAYROLL_NEXTAUTH_URL`, `AIPRINT_NEXTAUTH_URL`
+  - `AIPRINT_PUBLIC_API_BASE_URL`
 - پورت‌های داخلی (3002-3004, 4010, 8090, 9011) در production بسته‌اند
 
 #### Backup

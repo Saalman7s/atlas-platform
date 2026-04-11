@@ -120,7 +120,7 @@ services:
       - ./apps:/app/apps:delegated
       - ./packages:/app/packages:delegated
       - ./vendor:/app/vendor:delegated
-      - ./node_modules:/app/node_modules:ro
+      - ./node_modules:/app/node_modules
       - ai_print_next_cache:/app/apps/ai-print/.next
     ports:
       - '3004:3000'
@@ -174,7 +174,7 @@ services:
       - atlas-dev-network
 
   db:
-    image: mirror.aatilis.ir/docker/postgres:18-alpine
+    image: docker.arvancloud.ir/postgres:18-alpine
     container_name: atlas-postgres-dev
     restart: unless-stopped
     environment:
@@ -193,7 +193,7 @@ services:
       - atlas-dev-network
 
   redis:
-    image: mirror.aatilis.ir/docker/redis:7-alpine
+    image: docker.arvancloud.ir/redis:7-alpine
     container_name: atlas-redis-dev
     restart: unless-stopped
     command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy noeviction
@@ -208,7 +208,7 @@ services:
       - atlas-dev-network
 
   minio:
-    image: mirror.aatilis.ir/docker/minio/minio
+    image: docker.arvancloud.ir/minio/minio
     container_name: atlas-minio-dev
     restart: unless-stopped
     ports:
@@ -229,7 +229,7 @@ services:
       - atlas-dev-network
 
   wordpress:
-    image: mirror.aatilis.ir/docker/wordpress:6.9.1-php8.3-apache
+    image: docker.arvancloud.ir/wordpress:6.9.1-php8.3-apache
     container_name: atlas-wordpress-dev
     restart: unless-stopped
     ports:
@@ -249,7 +249,7 @@ services:
       - atlas-dev-network
 
   wordpress-db:
-    image: mirror.aatilis.ir/docker/mariadb:11.4
+    image: docker.arvancloud.ir/mariadb:11.4
     container_name: atlas-wordpress-db-dev
     restart: unless-stopped
     environment:

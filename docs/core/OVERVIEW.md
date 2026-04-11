@@ -199,7 +199,7 @@ core/
 ## استراتژی Deployment و Containerization
 
 ### Development
-- یک `docker-compose.yml` با دو app service
+- یک `docker-compose.dev.yml` با دو app service
 - هر دو app در یک network مشترک
 - `node_modules` از root monorepo mount می‌شود (read-only)
 - `payroll-app` با profile جداگانه — تا فاز 4 غیرفعال است
@@ -560,7 +560,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 1. **globals.css و metronic**: payroll باید از `../../etebar/metronic/` import کند — مسیر نسبت به `app/globals.css` است
 2. **public/fonts**: فونت‌های Vazirmatn در `apps/etebar/public/fonts/` هستند — payroll باید symlink یا کپی داشته باشد
 3. **tailwind.config**: همان config etebar را کپی کن
-4. **docker**: `payroll-app` service در `docker-compose.yml` آماده است — فقط `--profile payroll` نیاز دارد
+4. **docker**: `payroll-app` service در `docker-compose.dev.yml` آماده است — فقط `--profile payroll` نیاز دارد
 5. **entrypoint.sh**: بدون تغییر — payroll فقط `npm run dev` می‌زند (migration اجرا نمی‌کند)
 6. **NEXTAUTH_URL**: در `.env.development` برای payroll باید `http://localhost:3003` باشد (در docker-compose تنظیم شده)
 ### ✅ فاز 6: رفع باگ‌ها و بهبود UI (کامل شد)
@@ -586,7 +586,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 - `docker/dev/Dockerfile` بازنویسی شد — هر app فقط از `atlas-core:dev` ارث می‌برد + entrypoint
 - `docker/dev/entrypoint.sh` بازنویسی شد — migration/seed فقط توسط etebar، پاک‌سازی `.next/dev` cache
 - `docker/.npmrc` اضافه شد — registry برای داخل container به `host.docker.internal:4873` تغییر می‌کند
-- `docker-compose.yml` بازنویسی شد — ۵ سرویس: core، etebar، payroll، db، redis
+- `docker-compose.dev.yml` بازنویسی شد — ۵ سرویس: core، etebar، payroll، db، redis
 - `node_modules` از host به صورت `:ro` mount می‌شود — بدون نصب مجدد داخل container
 - سرویس `core` با healthcheck راه‌اندازی شد — etebar و payroll منتظر healthy شدن core می‌مانند
 - اسکریپت‌های `docker:core:build`، `docker:dev:build`، `docker:up`، `docker:down`، `docker:logs` به `package.json` اضافه شد

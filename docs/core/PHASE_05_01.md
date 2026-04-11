@@ -15,7 +15,7 @@
 │       ├── types/         ← TypeScript types مشترک
 │       ├── config/
 │       └── ui/
-├── docker-compose.yml     ← هر دو app تعریف شده‌اند
+├── docker-compose.dev.yml     ← هر دو app تعریف شده‌اند
 └── node_modules/          ← root — هر دو app از اینجا resolve می‌کنند
 ```
 

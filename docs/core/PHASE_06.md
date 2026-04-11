@@ -5,7 +5,7 @@
 - یک image پایه مشترک (`atlas-core:dev`) دارد
 - هر app یک container سبک مستقل است
 - `node_modules` از host به صورت read-only mount می‌شود
-- اضافه کردن app جدید فقط یک entry در `docker-compose.yml` نیاز دارد
+- اضافه کردن app جدید فقط یک entry در `docker-compose.dev.yml` نیاز دارد
 
 ---
 
@@ -87,7 +87,7 @@ shamefully-hoist=true
 ...
 ```
 
-### `docker-compose.yml`
+### `docker-compose.dev.yml`
 - سرویس `core` بدون `build` — از image موجود استفاده می‌کند
 - `core` healthcheck: وجود `/app/node_modules/.bin/next`
 - `etebar` و `payroll` منتظر `core: service_healthy` می‌مانند
@@ -150,7 +150,7 @@ docker restart verdaccio
 برای اضافه کردن مثلاً `atlas-hr`:
 
 1. فولدر `apps/hr` با `package.json` بساز
-2. در `docker-compose.yml` یک سرویس جدید اضافه کن:
+2. در `docker-compose.dev.yml` یک سرویس جدید اضافه کن:
 
 ```yaml
 hr:

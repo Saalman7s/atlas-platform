@@ -2,7 +2,8 @@
 FROM docker.arvancloud.ir/node:22-bookworm AS deps
 ARG APP_NAME=etebar
 ENV APP_NAME=${APP_NAME}
-RUN npm install -g pnpm --registry http://host.docker.internal:8081/repository/npm/
+ARG NPM_REGISTRY=https://registry.npmjs.org
+RUN npm install -g pnpm --registry ${NPM_REGISTRY}
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
@@ -29,7 +30,8 @@ RUN pnpm install --frozen-lockfile --ignore-scripts \
 FROM docker.arvancloud.ir/node:22-bookworm AS builder
 ARG APP_NAME=etebar
 ENV APP_NAME=${APP_NAME}
-RUN npm install -g pnpm --registry http://host.docker.internal:8081/repository/npm/
+ARG NPM_REGISTRY=https://registry.npmjs.org
+RUN npm install -g pnpm --registry ${NPM_REGISTRY}
 WORKDIR /app
 
 COPY .prisma-engines/schema-engine-debian-openssl-3.0.x    /prisma-engines/schema-engine
