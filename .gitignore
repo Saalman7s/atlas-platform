@@ -89,3 +89,7 @@ apps/etebar/pnpm-lock.yaml
 apps/etebar/docker/
 apps/etebar/docker-compose.yml
 apps/etebar/docker-compose.prod.yml
+
+# Vendored assets (large, do not track)
+vendor/metronic/
+temporary/
