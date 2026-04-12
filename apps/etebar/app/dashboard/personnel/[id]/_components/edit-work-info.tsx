@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
+import { JalaliDatePicker } from '@/components/ui/jalali-date-picker';
+import { toJalali } from '@atlas/persian-date';
 
 const empTypeLabel: Record<string, string> = {
   PERMANENT: 'رسمی', CONTRACT: 'قراردادی', TEMPORARY: 'پیمانی', HOURLY: 'ساعتی',
@@ -40,10 +42,14 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
     setLoading(false); setEditing(null);
   }
 
-  function InlineEdit({ field, current, ltr }: { field: string; current: string; ltr?: boolean }) {
+  function InlineEdit({ field, current, ltr, isDate }: { field: string; current: string; ltr?: boolean; isDate?: boolean }) {
     if (editing === field) return (
       <div className="flex items-center gap-1.5">
-        <Input value={value} onChange={e => setValue(e.target.value)} className="h-8 text-sm w-44" dir={ltr ? 'ltr' : undefined} autoFocus />
+        {isDate ? (
+          <JalaliDatePicker value={value} onChange={(v) => setValue(v)} className="w-44" />
+        ) : (
+          <Input value={value} onChange={e => setValue(e.target.value)} className="h-8 text-sm w-44" dir={ltr ? 'ltr' : undefined} autoFocus />
+        )}
         <Button size="sm" onClick={save} disabled={loading}>{loading ? '...' : 'ذخیره'}</Button>
         <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>لغو</Button>
       </div>
@@ -51,7 +57,7 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
     return <Button variant="ghost" mode="icon" onClick={() => startEdit(field, current)}><SquarePen size={16} className="text-blue-500" /></Button>;
   }
 
-  const empDate = p.employmentDate ? new Date(p.employmentDate).toLocaleDateString('fa-IR') : '—';
+  const empDate = p.employmentDate ? toJalali(p.employmentDate) : '—';
 
   return (
     <Card className="min-w-full">
@@ -80,7 +86,7 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
             <TableRow>
               <TableCell className="py-2.5 text-secondary-foreground font-normal">تاریخ استخدام</TableCell>
               <TableCell className="py-2.5 text-foreground font-normal">{empDate}</TableCell>
-              <TableCell className="py-2.5 text-end"><InlineEdit field="employmentDate" current={p.employmentDate ?? ''} /></TableCell>
+              <TableCell className="py-2.5 text-end"><InlineEdit field="employmentDate" current={p.employmentDate ?? ''} isDate /></TableCell>
             </TableRow>
             <TableRow>
               <TableCell className="py-2.5 text-secondary-foreground font-normal">سقف اعتبار ماهانه</TableCell>

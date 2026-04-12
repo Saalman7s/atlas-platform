@@ -1,14 +1,14 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@source "../../../vendor/metronic/components";
+@source "../../../vendor/metronic/metronic-tailwind-react-demos/components";
 @source "../../../packages/core/ui/components";
 @source "../components";
 @source "../config";
-@import "../../../vendor/metronic/css/config.reui.css";
-@import "../../../vendor/metronic/css/demos/demo1.css";
-@import "../../../vendor/metronic/components/keenicons/assets/styles.css";
-@import "../../../vendor/metronic/css/components/scrollable.css";
+@import "../../../vendor/metronic/metronic-tailwind-react-demos/css/config.reui.css";
+@import "../../../vendor/metronic/metronic-tailwind-react-demos/css/demos/demo1.css";
+@import "../../../vendor/metronic/metronic-tailwind-react-demos/components/keenicons/assets/styles.css";
+@import "../../../vendor/metronic/metronic-tailwind-react-demos/css/components/scrollable.css";
 
 /* ── Tailwind safelist: ensure button/spacing classes are always generated ─── */
 @source inline("px-2.5 gap-1.25 gap-1.5 h-7 h-8.5 h-10 size-8.5 min-h-7 min-h-8.5 min-h-10 w-7");

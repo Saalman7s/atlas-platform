@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
+import { JalaliDatePicker } from '@/components/ui/jalali-date-picker';
+import { toJalali } from '@atlas/persian-date';
 
 const genderLabel: Record<string, string> = { MALE: 'مرد', FEMALE: 'زن' };
 const statusVariant: Record<string, 'success' | 'secondary' | 'warning'> = {
@@ -38,10 +40,14 @@ export function EditPersonalInfo({ personnel: p, onSave }: Props) {
     setLoading(false); setEditing(null);
   }
 
-  function InlineEdit({ field, current, ltr }: { field: string; current: string; ltr?: boolean }) {
+  function InlineEdit({ field, current, ltr, isDate }: { field: string; current: string; ltr?: boolean; isDate?: boolean }) {
     if (editing === field) return (
       <div className="flex items-center gap-1.5">
-        <Input value={value} onChange={e => setValue(e.target.value)} className="h-8 text-sm w-44" dir={ltr ? 'ltr' : undefined} autoFocus />
+        {isDate ? (
+          <JalaliDatePicker value={value} onChange={(v) => setValue(v)} className="w-44" />
+        ) : (
+          <Input value={value} onChange={e => setValue(e.target.value)} className="h-8 text-sm w-44" dir={ltr ? 'ltr' : undefined} autoFocus />
+        )}
         <Button size="sm" onClick={save} disabled={loading}>{loading ? '...' : 'ذخیره'}</Button>
         <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>لغو</Button>
       </div>
@@ -54,7 +60,7 @@ export function EditPersonalInfo({ personnel: p, onSave }: Props) {
     { field: 'nationalCode', label: 'کد ملی', value: p.nationalCode, ltr: true },
     { field: 'personnelCode', label: 'کد پرسنلی', value: p.personnelCode, ltr: true },
     { field: 'fatherName', label: 'نام پدر', value: p.fatherName ?? '—' },
-    { field: 'birthDate', label: 'تاریخ تولد', value: p.birthDate ? new Date(p.birthDate).toLocaleDateString('fa-IR') : '—' },
+    { field: 'birthDate', label: 'تاریخ تولد', value: p.birthDate ? toJalali(p.birthDate) : '—', editVal: p.birthDate ?? '', isDate: true },
     { field: 'gender', label: 'جنسیت', value: genderLabel[p.gender] ?? p.gender },
   ];
 
@@ -74,7 +80,7 @@ export function EditPersonalInfo({ personnel: p, onSave }: Props) {
                 <TableCell className="py-2.5 min-w-28 text-secondary-foreground font-normal">{row.label}</TableCell>
                 <TableCell className="py-2.5 text-foreground font-normal min-w-48" dir={row.ltr ? 'ltr' : undefined}>{row.value}</TableCell>
                 <TableCell className="py-2.5 text-end">
-                  <InlineEdit field={row.field} current={row.ltr ? row.value : (row.editVal ?? row.value)} ltr={row.ltr} />
+                  <InlineEdit field={row.field} current={row.editVal ?? (row.ltr ? row.value : row.value)} ltr={row.ltr} isDate={row.isDate} />
                 </TableCell>
               </TableRow>
             ))}

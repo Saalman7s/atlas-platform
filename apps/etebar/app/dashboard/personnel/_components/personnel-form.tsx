@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { personnelFormSchema, type PersonnelFormValues } from '@/lib/validations/personnel'
 import { Input } from '@/components/ui/input'
+import { JalaliDatePicker } from '@/components/ui/jalali-date-picker'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { KeenIcon } from '@/components/ui/keenicons'
@@ -37,6 +38,8 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
   const {
     register,
     handleSubmit,
+    setValue,
+    watch,
     formState: { errors },
   } = useForm<PersonnelFormValues>({
     resolver: zodResolver(personnelFormSchema) as any,
@@ -106,7 +109,7 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
           </div>
           <div>
             <Label htmlFor="birthDate">تاریخ تولد</Label>
-            <Input id="birthDate" {...register('birthDate')} placeholder="1370/01/01" dir="ltr" className="mt-1" />
+            <JalaliDatePicker value={watch('birthDate') ?? ''} onChange={(v) => setValue('birthDate', v, { shouldValidate: true })} error={!!errors.birthDate} className="mt-1" />
             <FieldError name="birthDate" />
           </div>
           <div>
@@ -159,7 +162,7 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
           </div>
           <div>
             <Label htmlFor="employmentDate">تاریخ استخدام</Label>
-            <Input id="employmentDate" {...register('employmentDate')} placeholder="1390/06/01" dir="ltr" className="mt-1" />
+            <JalaliDatePicker value={watch('employmentDate') ?? ''} onChange={(v) => setValue('employmentDate', v, { shouldValidate: true })} error={!!errors.employmentDate} className="mt-1" />
             <FieldError name="employmentDate" />
           </div>
           <div>
