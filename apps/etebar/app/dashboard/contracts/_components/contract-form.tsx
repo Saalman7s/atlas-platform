@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { JalaliDatePicker } from '@/components/ui/jalali-date-picker'
 import { createContractSchema, type CreateContractValues } from '@/lib/validations/contract'
 import { useCreateContract } from '@/hooks/use-contracts'
 
@@ -90,12 +91,12 @@ export function ContractForm({ supplierId }: { supplierId?: string }) {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="startDate">تاریخ شروع <span className="text-destructive">*</span></Label>
-            <Input id="startDate" type="date" {...register('startDate')} />
+            <JalaliDatePicker value={watch('startDate')} onChange={(v) => setValue('startDate', v, { shouldValidate: true })} error={!!errors.startDate} />
             <FieldError message={errors.startDate?.message} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="endDate">تاریخ پایان <span className="text-destructive">*</span></Label>
-            <Input id="endDate" type="date" {...register('endDate')} />
+            <JalaliDatePicker value={watch('endDate')} onChange={(v) => setValue('endDate', v, { shouldValidate: true })} error={!!errors.endDate} />
             <FieldError message={errors.endDate?.message} />
           </div>
         </div>

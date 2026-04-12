@@ -12,6 +12,7 @@ import { KeenIcon } from '@/components/ui/keenicons'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { promotionTypeLabels, promotionChannelLabels, PROMOTION_TYPES, PROMOTION_CHANNELS } from '@/lib/constants/promotion'
 import { useNumberInput } from '@/hooks/use-number-input'
+import { JalaliDatePicker } from '@/components/ui/jalali-date-picker'
 
 function generatePromoCode() {
   const d = new Date()
@@ -111,13 +112,13 @@ export function PromotionForm({ initialData, isEdit }: PromotionFormProps) {
 
           <div className="space-y-1.5">
             <Label>تاریخ شروع <span className="text-destructive">*</span></Label>
-            <Input type="date" {...register('startDate')} dir="ltr" readOnly={!isDraft} />
+            <JalaliDatePicker value={watch('startDate')} onChange={(v) => setValue('startDate', v, { shouldValidate: true })} disabled={!isDraft} error={!!errors.startDate} />
             {errors.startDate && <p className="text-destructive text-xs">{errors.startDate.message}</p>}
           </div>
 
           <div className="space-y-1.5">
             <Label>تاریخ پایان <span className="text-destructive">*</span></Label>
-            <Input type="date" {...register('endDate')} dir="ltr" />
+            <JalaliDatePicker value={watch('endDate')} onChange={(v) => setValue('endDate', v, { shouldValidate: true })} error={!!errors.endDate} />
             {errors.endDate && <p className="text-destructive text-xs">{errors.endDate.message}</p>}
           </div>
 
