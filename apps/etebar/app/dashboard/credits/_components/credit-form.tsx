@@ -20,6 +20,7 @@ import {
   StepperIndicator, StepperSeparator, StepperTitle, StepperContent,
 } from '@/components/ui/stepper'
 import { formatNumber } from '@/lib/utils/format'
+import { useNumberInput } from '@/hooks/use-number-input'
 import { INSTALLMENT_OPTIONS, creditStatusLabels } from '@/lib/constants/credit'
 import { cn } from '@/lib/utils'
 
@@ -47,8 +48,8 @@ export function CreditForm() {
   const createCredit = useCreateCredit()
   const [activeStep, setActiveStep] = useState(1)
   const [selectedPersonnel, setSelectedPersonnel] = useState<PersonnelInfo | null>(null)
-  const [displayMonthlyLimit, setDisplayMonthlyLimit] = useState('')
-  const [displayCurrentDebt, setDisplayCurrentDebt] = useState('')
+  const monthlyLimitInput = useNumberInput(0)
+  const currentDebtInput = useNumberInput(0)
 
   const { data: suppliersData } = useSupplierList({ limit: 100, isActive: true })
   const suppliers = suppliersData?.data?.items ?? []
@@ -86,10 +87,9 @@ export function CreditForm() {
   }, [watchedPersonnelId])
 
   const handleAmountChange = (field: 'monthlyLimit' | 'currentDebt', raw: string) => {
-    const num = parseInt(raw.replace(/[^0-9]/g, '')) || 0
+    const input = field === 'monthlyLimit' ? monthlyLimitInput : currentDebtInput
+    const num = input.onChange(raw)
     setValue(field, num, { shouldValidate: true })
-    if (field === 'monthlyLimit') setDisplayMonthlyLimit(num > 0 ? formatNumber(num) : '')
-    else setDisplayCurrentDebt(num > 0 ? formatNumber(num) : '')
   }
 
   const goNext = async () => {
@@ -205,7 +205,7 @@ export function CreditForm() {
                 <div className="space-y-1.5">
                   <Label>سقف ماهانه (ریال) <span className="text-destructive">*</span></Label>
                   <Input
-                    value={displayMonthlyLimit}
+                    value={monthlyLimitInput.display}
                     onChange={(e) => handleAmountChange('monthlyLimit', e.target.value)}
                     placeholder="مثال: ۵,۰۰۰,۰۰۰"
                     dir="ltr"
@@ -217,7 +217,7 @@ export function CreditForm() {
                 <div className="space-y-1.5">
                   <Label>بدهی جاری (ریال)</Label>
                   <Input
-                    value={displayCurrentDebt}
+                    value={currentDebtInput.display}
                     onChange={(e) => handleAmountChange('currentDebt', e.target.value)}
                     placeholder="۰"
                     dir="ltr"

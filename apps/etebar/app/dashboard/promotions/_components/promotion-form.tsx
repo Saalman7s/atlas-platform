@@ -1,6 +1,5 @@
 'use client'
 
-import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
@@ -12,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { KeenIcon } from '@/components/ui/keenicons'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { promotionTypeLabels, promotionChannelLabels, PROMOTION_TYPES, PROMOTION_CHANNELS } from '@/lib/constants/promotion'
-import { formatNumber } from '@/lib/utils/format'
+import { useNumberInput } from '@/hooks/use-number-input'
 
 function generatePromoCode() {
   const d = new Date()
@@ -32,7 +31,7 @@ export function PromotionForm({ initialData, isEdit }: PromotionFormProps) {
   const router = useRouter()
   const createPromotion = useCreatePromotion()
   const updatePromotion = useUpdatePromotion()
-  const [displayBudget, setDisplayBudget] = useState(initialData?.budget ? formatNumber(initialData.budget) : '')
+  const budgetInput = useNumberInput(initialData?.budget ?? 0)
 
   const isDraft = !isEdit || initialData?.status === 'DRAFT'
   const schema = isDraft ? createPromotionSchema : updatePromotionSchema
@@ -54,10 +53,8 @@ export function PromotionForm({ initialData, isEdit }: PromotionFormProps) {
   })
 
   const handleBudgetChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value.replace(/[^0-9]/g, '')
-    const num = parseInt(raw) || 0
+    const num = budgetInput.onChange(e.target.value)
     setValue('budget', num, { shouldValidate: true })
-    setDisplayBudget(num > 0 ? formatNumber(num) : '')
   }
 
   const onSubmit = async (data: CreatePromotionValues) => {
@@ -126,7 +123,7 @@ export function PromotionForm({ initialData, isEdit }: PromotionFormProps) {
 
           <div className="space-y-1.5">
             <Label>بودجه (ریال) <span className="text-destructive">*</span></Label>
-            <Input value={displayBudget} onChange={handleBudgetChange} placeholder="مثال: ۵۰,۰۰۰,۰۰۰" dir="ltr" />
+            <Input value={budgetInput.display} onChange={handleBudgetChange} placeholder="مثال: 50,000,000" dir="ltr" />
             {errors.budget && <p className="text-destructive text-xs">{errors.budget.message}</p>}
           </div>
 

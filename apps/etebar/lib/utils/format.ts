@@ -1,8 +1,21 @@
+// Normalize Persian/Arabic digits to Latin
+export function toLatinDigits(str: string): string {
+  return str
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+}
+
+// Format a number with Latin digit separators (safe for input fields)
+export function formatNumberInput(value: number): string {
+  if (!value || isNaN(value)) return ''
+  return value.toLocaleString('en-US')
+}
+
 export function formatNumber(value: number | string | null | undefined): string {
   if (value === null || value === undefined || value === '') return '—'
   const num = Number(value)
   if (isNaN(num)) return '—'
-  return num.toLocaleString('fa-IR')
+  return num.toLocaleString('en-US')
 }
 
 export function formatRial(value: number | string | null | undefined): string {

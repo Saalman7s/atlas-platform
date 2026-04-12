@@ -1,6 +1,5 @@
 'use client'
 
-import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
@@ -15,7 +14,7 @@ import { KeenIcon } from '@/components/ui/keenicons'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { JalaliDatePicker } from '@/components/ui/jalali-date-picker'
 import { expenseCategoryLabels, EXPENSE_CATEGORIES } from '@/lib/constants/expense'
-import { formatNumber } from '@/lib/utils/format'
+import { useNumberInput } from '@/hooks/use-number-input'
 
 interface ExpenseFormProps {
   initialData?: Partial<CreateExpenseValues> & { id?: string; status?: string }
@@ -26,9 +25,7 @@ export function ExpenseForm({ initialData, isEdit }: ExpenseFormProps) {
   const router = useRouter()
   const createExpense = useCreateExpense()
   const updateExpense = useUpdateExpense()
-  const [displayAmount, setDisplayAmount] = useState(
-    initialData?.amount ? formatNumber(initialData.amount) : ''
-  )
+  const amountInput = useNumberInput(initialData?.amount ?? 0)
 
   const schema = isEdit ? updateExpenseSchema : createExpenseSchema
 
@@ -54,10 +51,8 @@ export function ExpenseForm({ initialData, isEdit }: ExpenseFormProps) {
   })
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value.replace(/[^0-9]/g, '')
-    const num = parseInt(raw) || 0
+    const num = amountInput.onChange(e.target.value)
     setValue('amount', num, { shouldValidate: true })
-    setDisplayAmount(num > 0 ? formatNumber(num) : '')
   }
 
   const onSubmit = async (data: CreateExpenseValues) => {
@@ -87,7 +82,7 @@ export function ExpenseForm({ initialData, isEdit }: ExpenseFormProps) {
           <div className="space-y-1.5">
             <Label>مبلغ (ریال) <span className="text-destructive">*</span></Label>
             <Input
-              value={displayAmount}
+              value={amountInput.display}
               onChange={handleAmountChange}
               placeholder="مثال: ۵,۰۰۰,۰۰۰"
               dir="ltr"
