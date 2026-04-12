@@ -1,5 +1,5 @@
 # PROJECT_CONTEXT.md
-# سامانه اعتبار کسروماتیک (etebar Credit Platform)
+# سامانه اعتبار (etebar Credit Platform)
 # نسخه: 3.0.0-FINAL | تاریخ: 1405/01/03
 
 ---

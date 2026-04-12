@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { toJalali } from '@atlas/persian-date'
 import { useExpense } from '@/hooks/use-expenses'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
@@ -66,9 +67,11 @@ export function ExpenseDetail({ id }: { id: string }) {
             <Row label="مبلغ" value={`${formatNumber(Number(expense.amount))} ریال`} />
             <Row label="دسته‌بندی" value={<ExpenseCategoryBadge category={expense.category} />} />
             <Row label="وضعیت" value={<ExpenseStatusBadge status={expense.status} />} />
-            <Row label="تاریخ هزینه" value={expense.expenseDate ? new Date(expense.expenseDate).toLocaleDateString('fa-IR') : '—'} />
+            <Row label="تاریخ هزینه" value={expense.expenseDate ? toJalali(expense.expenseDate) : '—'} />
             <Row label="تأمین‌کننده" value={expense.supplier?.name} />
             <Row label="قرارداد" value={expense.contract?.title} />
+            <Row label="بانک محل پرداخت" value={expense.bankName} />
+            <Row label="شماره حساب" value={expense.bankAccount} />
             <Row label="توضیحات" value={expense.description} />
           </CardContent>
         </Card>

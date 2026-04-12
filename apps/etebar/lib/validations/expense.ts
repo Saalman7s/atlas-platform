@@ -10,6 +10,8 @@ export const createExpenseSchema = z.object({
   promotionId: z.string().optional().or(z.literal('')),
   supplierId: z.string().optional().or(z.literal('')),
   contractId: z.string().optional().or(z.literal('')),
+  bankName: z.string().max(100).optional().or(z.literal('')),
+  bankAccount: z.string().max(50).optional().or(z.literal('')),
 })
 
 export const updateExpenseSchema = z.object({
@@ -22,6 +24,8 @@ export const updateExpenseSchema = z.object({
   promotionId: z.string().optional().or(z.literal('')),
   supplierId: z.string().optional().or(z.literal('')),
   contractId: z.string().optional().or(z.literal('')),
+  bankName: z.string().max(100).optional().or(z.literal('')),
+  bankAccount: z.string().max(50).optional().or(z.literal('')),
 })
 
 export const changeExpenseStatusSchema = z.object({

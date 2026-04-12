@@ -41,6 +41,10 @@
       "@atlas/ui": [
         "../../packages/core/ui/index.ts"
       ]
+      ,
+      "@atlas/persian-date": [
+        "../../packages/core/persian-date/src/index.ts"
+      ]
     }
   },
   "include": [

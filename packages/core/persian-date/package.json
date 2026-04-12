@@ -1,0 +1,17 @@
+{
+  "name": "@atlas/persian-date",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "clsx": ">=2",
+    "tailwind-merge": ">=2",
+    "react-date-object": ">=2",
+    "react-multi-date-picker": ">=4"
+  }
+}

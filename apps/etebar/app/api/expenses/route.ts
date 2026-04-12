@@ -12,6 +12,8 @@ const schema = z.object({
   receiptNumber: z.string().optional().or(z.literal('')),
   supplierId: z.string().optional().or(z.literal('')),
   contractId: z.string().optional().or(z.literal('')),
+  bankName: z.string().max(100).optional().or(z.literal('')),
+  bankAccount: z.string().max(50).optional().or(z.literal('')),
 })
 
 export async function GET(req: NextRequest) {
@@ -41,7 +43,10 @@ export async function GET(req: NextRequest) {
   const [items, total] = await Promise.all([
     db.expense.findMany({
       where,
-      include: { supplier: { select: { id: true, name: true } }, contract: { select: { id: true, contractNumber: true, title: true } } },
+      include: {
+        supplier: { select: { id: true, name: true } },
+        contract: { select: { id: true, contractNumber: true, title: true } },
+      },
       orderBy: { [sortBy]: sortOrder },
       skip: (page - 1) * limit,
       take: limit,
@@ -62,6 +67,7 @@ export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
   const organizationId = requireOrganizationId(user)
+
   const parsed = schema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
@@ -78,6 +84,8 @@ export async function POST(req: NextRequest) {
       supplierId: data.supplierId || null,
       contractId: data.contractId || null,
       createdById: user.id,
+      bankName: data.bankName || null,
+      bankAccount: data.bankAccount || null,
     },
   })
 

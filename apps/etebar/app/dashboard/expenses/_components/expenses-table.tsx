@@ -25,6 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ExpenseStatusBadge, ExpenseCategoryBadge } from './expense-status-badge'
 import { expenseCategoryLabels, expenseStatusLabels, EXPENSE_STATUS_TRANSITIONS } from '@/lib/constants/expense'
 import { formatNumber } from '@/lib/utils/format'
+import { toJalali } from '@atlas/persian-date'
 
 interface ExpenseRow {
   id: string
@@ -130,7 +131,7 @@ export function ExpensesTable() {
       accessorKey: 'expenseDate',
       id: 'expenseDate',
       header: ({ column }) => <DataGridColumnHeader title="تاریخ هزینه" visibility column={column} />,
-      cell: ({ row }) => <span className="text-sm text-muted-foreground">{new Date(row.original.expenseDate).toLocaleDateString('fa-IR')}</span>,
+      cell: ({ row }) => <span className="text-sm text-muted-foreground">{toJalali(row.original.expenseDate)}</span>,
       meta: { skeleton: <Skeleton className="h-4 w-24" /> },
       size: 120,
       enableSorting: true,

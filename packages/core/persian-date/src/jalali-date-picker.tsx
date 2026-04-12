@@ -1,0 +1,80 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import { type ClassValue, clsx } from 'clsx'
+import { twMerge } from 'tailwind-merge'
+import { CalendarDays } from 'lucide-react'
+import { Calendar, DateObject } from 'react-multi-date-picker'
+import persian from 'react-date-object/calendars/persian'
+import persian_fa from 'react-date-object/locales/persian_fa'
+
+function cn(...inputs: ClassValue[]) { return twMerge(clsx(inputs)) }
+
+interface JalaliDatePickerProps {
+  value?: string
+  onChange: (isoValue: string) => void
+  placeholder?: string
+  className?: string
+  disabled?: boolean
+  error?: boolean
+}
+
+export function JalaliDatePicker({
+  value,
+  onChange,
+  placeholder = 'انتخاب تاریخ',
+  className,
+  disabled,
+  error,
+}: JalaliDatePickerProps) {
+  const [open, setOpen] = useState(false)
+
+  const selectedDate = useMemo(() => {
+    if (!value) return undefined
+    const d = new Date(value + 'T12:00:00')
+    if (isNaN(d.getTime())) return undefined
+    return new DateObject({ date: d, calendar: persian, locale: persian_fa })
+  }, [value])
+
+  const label = selectedDate ? selectedDate.format('YYYY/MM/DD') : placeholder
+
+  return (
+    <div className={cn('relative', className)}>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setOpen((v) => !v)}
+        className={cn(
+          'flex h-10 w-full items-center justify-between rounded-md border bg-background px-3 py-2 text-sm ring-offset-background',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+          'disabled:cursor-not-allowed disabled:opacity-50',
+          error ? 'border-destructive' : 'border-input',
+          !selectedDate && 'text-muted-foreground',
+        )}
+      >
+        <span>{label}</span>
+        <CalendarDays className="size-4 text-muted-foreground shrink-0" />
+      </button>
+
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="absolute z-50 mt-1 rounded-md border border-border bg-popover shadow-md" dir="rtl">
+            <Calendar
+              value={selectedDate}
+              onChange={(next) => {
+                if (!next || Array.isArray(next)) { onChange(''); setOpen(false); return }
+                const greg = next.toDate()
+                const iso = greg.toISOString().split('T')[0]
+                onChange(iso)
+                setOpen(false)
+              }}
+              calendar={persian}
+              locale={persian_fa}
+            />
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
