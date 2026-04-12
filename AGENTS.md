@@ -23,7 +23,7 @@ atlas-platform/
 ```
 
 - Shared Prisma schemas live under `packages/core/database/prisma/`.
-- Each app/service also has its own `prisma/` directory for app-specific schema and migrations.
+- **Canonical Prisma schemas** are in `packages/core/database/prisma/<app>/schema.prisma`. The `apps/<app>/prisma/schema.prisma` files are secondary copies used only for local `prisma studio` or direct CLI access — **always edit the canonical schema**, not the app-local copy.
 - Environment config follows `.env.example` files at each level; never commit `.env.local` or `.env.production`.
 
 ## Build, Test & Dev Commands
@@ -48,6 +48,22 @@ All commands run from the **repo root** with `pnpm`.
 pnpm --filter @atlas/etebar db:seed
 ```
 
+**Prisma generate & push (run from repo root):**
+```bash
+# Regenerate Prisma client after schema changes
+pnpm --filter @atlas/database db:generate:etebar
+pnpm --filter @atlas/database db:generate:payroll
+pnpm --filter @atlas/database db:generate:ai-print
+pnpm --filter @atlas/database db:generate:all   # all at once
+
+# Push schema to dev DB (no migration file)
+pnpm --filter @atlas/database db:push:etebar
+pnpm --filter @atlas/database db:push:payroll
+
+# Create a named migration
+pnpm --filter @atlas/database db:migrate:etebar <migration-name>
+```
+
 **NestJS API tests:**
 ```bash
 pnpm --filter @atlas/ai-print-api test         # unit tests
@@ -63,6 +79,7 @@ Copy `.env.example` → `.env.local` in each app/service before running locally.
 - **Language:** TypeScript with `strict: true` for all apps and services.
 - **Indentation:** 2 spaces; no tabs.
 - **Imports:** Use path aliases — `@/*` for app-local files, `@atlas/*` for shared core packages, `@aipp/*` for AI-print packages.
+- **Shared packages must not import app-local aliases** (`@/*`). Packages under `packages/` are used by multiple apps; use only relative imports or self-contained utilities (e.g. inline `cn` with `clsx` + `tailwind-merge` instead of importing from `@/lib/utils`).
 - **Formatting:** The NestJS service uses Prettier. Run `pnpm --filter @atlas/ai-print-api format` to format API source.
 - **Linting:** `next lint` for Next.js apps; `eslint` for NestJS. All lint errors must be resolved before a PR.
 - **Naming:**
@@ -152,3 +169,28 @@ Push with: `docker compose -f docker-compose.prod.yml --env-file .env.production
 2. For a truly empty database, `prisma migrate deploy` in the entrypoint handles it automatically.
 
 **Redis auth:** The production Redis requires `REDIS_PASSWORD`. All BullMQ queue connections and the health check must pass `password: process.env['REDIS_PASSWORD'] || undefined` in their connection config.
+
+## Etebar App — Key Conventions
+
+**UI components (Metronic):**
+- All UI must use the vendored Metronic theme at `vendor/metronic/`. Find the closest matching page/component in Metronic, copy its structure exactly, and only replace content — do not remove Metronic elements or invent new layouts.
+- Metronic components already copied into the project live in `apps/etebar/components/`. If a needed component is missing, copy it verbatim from `vendor/metronic/components/`.
+- Valid `Button` variants: `primary | mono | destructive | secondary | outline | dashed | ghost | dim | foreground | inverse`. There is no `success` or `warning` Button variant — use `secondary` or `outline` instead.
+- `Badge` does have `success`, `warning`, `info` variants — safe to use.
+
+**Persian / Jalali dates:**
+- All dates shown to users must be Jalali (Shamsi). Use `@atlas/persian-date` package.
+- Import: `import { toJalali, toJalaliDateTime } from '@atlas/persian-date'`
+- For date pickers: `import { JalaliDatePicker } from '@/components/ui/jalali-date-picker'` (app-local re-export)
+- Never use `toLocaleDateString('fa-IR')` or raw `new Date().toLocaleString` for display.
+
+**Prisma schema workflow for etebar:**
+1. Edit `packages/core/database/prisma/etebar/schema.prisma` (canonical source).
+2. Also apply the same change to `apps/etebar/prisma/schema.prisma` (keep in sync).
+3. Run `pnpm --filter @atlas/database db:generate:etebar` to regenerate the client.
+4. For dev DB: run `pnpm --filter @atlas/database db:push:etebar` (requires `ETEBAR_DATABASE_URL` in env or the DB container running).
+5. Typecheck with `cd apps/etebar && npx tsc --noEmit` to verify zero errors before committing.
+
+**react-hook-form + zod resolver typing:**
+- When a form has both create and edit schemas (different zod objects), always type `useForm<CreateValues>` with the create schema's resolver — don't pass a union type to `zodResolver`. Cast the edit submit handler separately if needed.
+- Never use `register('field' as any)` — if a field isn't in the zod schema, add it there first.
