@@ -61,21 +61,30 @@ export async function POST(req: NextRequest) {
   const organizationId = requireOrganizationId(user)
   if (!organizationId) return jsonError('سازمان مشخص نشده — لطفاً از هدر یک سازمان فعال انتخاب کنید', 400)
 
-  const parsed = creditFormSchema.safeParse(await req.json())
+  let body: unknown
+  try { body = await req.json() } catch { return jsonError('بدنه درخواست نامعتبر است', 400) }
+
+  const parsed = creditFormSchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
   const data = parsed.data
-  const created = await db.creditRequest.create({
-    data: {
-      organizationId,
-      personnelId: data.personnelId,
-      currentDebt: data.currentDebt,
-      remainingInst: data.remainingInst,
-      monthlyLimit: data.monthlyLimit,
-      reviewNote: data.reviewNote || null,
-      createdById: user.id,
-    },
-  })
+  let created
+  try {
+    created = await db.creditRequest.create({
+      data: {
+        organizationId,
+        personnelId: data.personnelId,
+        currentDebt: data.currentDebt,
+        remainingInst: data.remainingInst,
+        monthlyLimit: data.monthlyLimit,
+        reviewNote: data.reviewNote || null,
+        createdById: user.id,
+      },
+    })
+  } catch (err) {
+    console.error('[POST /api/credits]', err)
+    return jsonError('خطا در ثبت اعتبار — لطفاً دوباره تلاش کنید', 500)
+  }
 
   return NextResponse.json({ success: true, data: serialize(created) }, { status: 201 })
 }

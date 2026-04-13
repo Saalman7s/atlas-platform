@@ -244,7 +244,6 @@ async function main() {
     data: {
       organizationId: org1.id,
       personnelId: createdPersonnel[0].id,
-      supplierId: sup1.id,
       monthlyLimit: 5_000_000,
       currentDebt: 5_000_000,
       remainingInst: 6,
@@ -259,7 +258,6 @@ async function main() {
     data: {
       organizationId: org1.id,
       personnelId: createdPersonnel[2].id,
-      supplierId: sup2.id,
       monthlyLimit: 6_000_000,
       currentDebt: 12_000_000,
       remainingInst: 3,
@@ -274,7 +272,6 @@ async function main() {
     data: {
       organizationId: org1.id,
       personnelId: createdPersonnel[1].id,
-      supplierId: sup1.id,
       monthlyLimit: 4_000_000,
       currentDebt: 0,
       remainingInst: 0,
@@ -287,7 +284,6 @@ async function main() {
     data: {
       organizationId: org1.id,
       personnelId: createdPersonnel[3].id,
-      supplierId: sup2.id,
       monthlyLimit: 3_000_000,
       currentDebt: 0,
       remainingInst: 0,
