@@ -98,6 +98,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, data: serialize(created) }, { status: 201 })
     } catch (err) {
       console.error('[POST /api/credits] admin create:', err)
+      if ((err as any)?.code === 'P2003') return jsonError('نشست شما منقضی شده — لطفاً خارج شده و دوباره وارد شوید', 401)
       return jsonError('خطا در ثبت اعتبار — لطفاً دوباره تلاش کنید', 500)
     }
   }
