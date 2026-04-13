@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { apiFetch } from '@/lib/api-fetch'
 import type { CreditFormValues, CreditStatusChangeValues } from '@/lib/validations/credit'
 
 export interface CreditListParams {
@@ -14,13 +15,6 @@ export interface CreditListParams {
   personnelId?: string
   sortBy?: string
   sortOrder?: string
-}
-
-async function apiFetch(url: string, options?: RequestInit) {
-  const res = await fetch(url, options)
-  const json = await res.json()
-  if (!res.ok) throw new Error(json.error ?? 'خطای ناشناخته')
-  return json
 }
 
 export function useCreditList(params: CreditListParams = {}) {
