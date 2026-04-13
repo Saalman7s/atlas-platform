@@ -3,11 +3,49 @@ import { requireRole } from '@/lib/current-user'
 import { db } from '@/lib/db'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Users, UserCheck, CreditCard, Store } from 'lucide-react'
+import { KeenIcon } from '@/components/ui/keenicons'
 
 export const metadata = { title: 'گزارش پرسنل | اعتبار' }
+
+function formatNum(n: number) {
+  return new Intl.NumberFormat('fa-IR').format(n)
+}
+
+/* ───────── StatCard ───────── */
+
+interface StatCardProps {
+  icon: string
+  label: string
+  value: string
+  sub?: string
+  color: 'primary' | 'success' | 'warning' | 'destructive'
+}
+
+function StatCard({ icon, label, value, sub, color }: StatCardProps) {
+  const colorMap: Record<StatCardProps['color'], string> = {
+    primary: 'bg-primary/10 text-primary',
+    success: 'bg-success/10 text-success',
+    warning: 'bg-warning/10 text-warning',
+    destructive: 'bg-destructive/10 text-destructive',
+  }
+
+  return (
+    <Card className="p-5 flex items-start gap-4">
+      <div className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${colorMap[color]}`}>
+        <KeenIcon icon={icon} className="text-xl" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="mb-1 text-sm text-muted-foreground">{label}</p>
+        <p className="text-2xl font-bold text-mono">{value}</p>
+        {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}
+      </div>
+    </Card>
+  )
+}
+
+/* ───────── Page ───────── */
 
 export default async function PersonnelReportPage() {
   const user = await requireRole(['SUPER_ADMIN', 'ADMIN', 'OPERATOR']).catch(() => null)
@@ -23,13 +61,6 @@ export default async function PersonnelReportPage() {
     db.supplier.count({ where: { isActive: true, ...orgWhere } }),
   ])
 
-  const kpis = [
-    { label: 'کل پرسنل', value: total.toLocaleString('fa-IR'), sub: 'نفر ثبت‌شده', icon: Users, color: 'text-primary', bg: 'bg-primary/10' },
-    { label: 'پرسنل فعال', value: active.toLocaleString('fa-IR'), sub: `از ${total.toLocaleString('fa-IR')} نفر`, icon: UserCheck, color: 'text-success', bg: 'bg-success/10' },
-    { label: 'اعتبار تأیید‌شده', value: creditCount.toLocaleString('fa-IR'), sub: 'اعتبار پرداخت‌شده', icon: CreditCard, color: 'text-info', bg: 'bg-info/10' },
-    { label: 'فروشگاه فعال', value: supplierCount.toLocaleString('fa-IR'), sub: 'تأمین‌کننده طرف قرارداد', icon: Store, color: 'text-warning', bg: 'bg-warning/10' },
-  ]
-
   return (
     <>
       <Container>
@@ -40,26 +71,44 @@ export default async function PersonnelReportPage() {
           </ToolbarHeading>
         </Toolbar>
       </Container>
+
       <Container>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-7">
-          {kpis.map((k, i) => (
-            <Card key={i} className="p-5">
-              <CardContent className="p-0 flex items-start gap-4">
-                <div className={`size-11 rounded-lg flex items-center justify-center shrink-0 ${k.bg}`}>
-                  <k.icon className={`size-5 ${k.color}`} />
-                </div>
-                <div className="min-w-0">
-                  <div className={`text-2xl font-bold ${k.color}`}>{k.value}</div>
-                  <div className="text-sm font-medium text-foreground mt-0.5">{k.label}</div>
-                  <div className="text-xs text-muted-foreground">{k.sub}</div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+        {/* ── KPI Cards ── */}
+        <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+          <StatCard
+            icon="people"
+            label="کل پرسنل"
+            value={formatNum(total)}
+            sub="نفر ثبت‌شده"
+            color="primary"
+          />
+          <StatCard
+            icon="user-tick"
+            label="پرسنل فعال"
+            value={formatNum(active)}
+            sub={`از ${formatNum(total)} نفر`}
+            color="success"
+          />
+          <StatCard
+            icon="credit-cart"
+            label="اعتبار تأیید‌شده"
+            value={formatNum(creditCount)}
+            sub="اعتبار پرداخت‌شده"
+            color="warning"
+          />
+          <StatCard
+            icon="shop"
+            label="فروشگاه فعال"
+            value={formatNum(supplierCount)}
+            sub="تأمین‌کننده طرف قرارداد"
+            color="destructive"
+          />
         </div>
-        <Card className="p-6 flex flex-col items-center justify-center text-center min-h-48 gap-3">
-          <div className="size-14 rounded-full bg-accent flex items-center justify-center">
-            <Users className="size-6 text-muted-foreground" />
+
+        {/* ── Placeholder ── */}
+        <Card className="mt-5 p-6 flex flex-col items-center justify-center text-center min-h-48 gap-3">
+          <div className="flex size-14 items-center justify-center rounded-full bg-accent">
+            <KeenIcon icon="people" className="text-xl text-muted-foreground" />
           </div>
           <div>
             <p className="text-base font-semibold">جدول تفصیلی پرسنل</p>

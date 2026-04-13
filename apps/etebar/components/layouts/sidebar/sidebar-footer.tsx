@@ -1,11 +1,13 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
+import { UserAvatar } from '@/components/ui/user-avatar'
 import { LayoutGrid, MessageCircleMore } from 'lucide-react'
-import { toAbsoluteUrl } from '@/lib/helpers'
 import { HeaderUserMenu } from '../header/header-user-menu'
+import { useCurrentUser } from '@/hooks/use-current-user'
 
 export function SidebarFooter() {
+  const { user } = useCurrentUser()
   return (
     <div className="flex flex-col gap-5 items-center shrink-0 pb-5">
       <div className="flex flex-col gap-1.5">
@@ -26,11 +28,9 @@ export function SidebarFooter() {
       </div>
       <HeaderUserMenu
         trigger={
-          <img
-            className="size-8 rounded-lg border-2 border-mono/30 shrink-0 cursor-pointer"
-            src={toAbsoluteUrl('/media/avatars/300-2.png')}
-            alt="User Avatar"
-          />
+          <button className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <UserAvatar name={user?.name} size="lg" />
+          </button>
         }
       />
     </div>

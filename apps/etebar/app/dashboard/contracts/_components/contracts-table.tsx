@@ -12,7 +12,11 @@ import {
   SortingState,
   useReactTable,
 } from '@tanstack/react-table'
-import { Search, X, Plus, EllipsisVertical } from 'lucide-react'
+import { KeenIcon } from '@/components/ui/keenicons'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { ListToolbar } from '@/components/common/list-toolbar'
 import { useContractList, useDeleteContract, useChangeContractStatus } from '@/hooks/use-contracts'
 import { Badge } from '@/components/ui/badge'
@@ -43,27 +47,10 @@ interface ContractRow {
   _count: { introductions: number; expenses: number }
 }
 
-function DeleteDialog({ contract, onClose }: { contract: ContractRow; onClose: () => void }) {
-  const del = useDeleteContract()
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-card rounded-xl border border-border p-6 shadow-xl max-w-sm w-full mx-4">
-        <h3 className="font-semibold mb-2">حذف قرارداد</h3>
-        <p className="text-sm text-muted-foreground mb-5">«{contract.title}» حذف شود؟ فقط قراردادهای پیش‌نویس قابل حذف هستند.</p>
-        <div className="flex gap-3 justify-end">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={del.isPending}>انصراف</Button>
-          <Button variant="destructive" size="sm" onClick={async () => { await del.mutateAsync(contract.id); onClose() }} disabled={del.isPending}>
-            {del.isPending ? 'در حال حذف...' : 'حذف'}
-          </Button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export function ContractsTable() {
   const router = useRouter()
   const changeStatus = useChangeContractStatus()
+  const deleteContract = useDeleteContract()
   const [deleteTarget, setDeleteTarget] = useState<ContractRow | null>(null)
 
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
@@ -197,7 +184,7 @@ export function ContractsTable() {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" mode="icon" size="sm" aria-label="عملیات">
-                <EllipsisVertical className="size-4" />
+                <KeenIcon icon="dots-vertical" className="text-base" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-40">
@@ -251,37 +238,25 @@ export function ContractsTable() {
     manualFiltering: true,
   })
 
-  const Toolbar = () => (
-    <CardHeader className="flex-col flex-wrap sm:flex-row items-stretch sm:items-center py-5 gap-3">
-      <div className="flex-1">
-        <ListToolbar
-          search={search}
-          onSearch={(v) => { setSearch(v); setSearchQuery(v); setPagination({ ...pagination, pageIndex: 0 }) }}
-          searchPlaceholder="جستجو در شماره، عنوان یا تأمین‌کننده..."
-          filters={[
-            { key: 'type', label: 'نوع', options: Object.entries(contractTypeLabels).map(([k, v]) => ({ value: k, label: v })) },
-            { key: 'status', label: 'وضعیت', options: Object.entries(contractStatusLabels).map(([k, v]) => ({ value: k, label: v })) },
-          ]}
-          activeFilters={{
-            type: selectedType !== 'all' ? [selectedType] : [],
-            status: selectedStatus !== 'all' ? [selectedStatus] : [],
-          }}
-          onFilterChange={(key, values) => {
-            if (key === 'type') setSelectedType(values[0] ?? 'all')
-            if (key === 'status') setSelectedStatus(values[0] ?? 'all')
-            setPagination({ ...pagination, pageIndex: 0 })
-          }}
-        />
-      </div>
-      <Link href="/dashboard/contracts/new">
-        <Button><Plus className="size-4 me-1.5" />قرارداد جدید</Button>
-      </Link>
-    </CardHeader>
-  )
-
   return (
     <>
-      {deleteTarget && <DeleteDialog contract={deleteTarget} onClose={() => setDeleteTarget(null)} />}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>حذف قرارداد</AlertDialogTitle>
+            <AlertDialogDescription>«{deleteTarget?.title}» حذف شود؟ فقط قراردادهای پیش‌نویس قابل حذف هستند.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteContract.isPending}>انصراف</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteContract.isPending}
+              onClick={async () => { if (deleteTarget) await deleteContract.mutateAsync(deleteTarget.id); setDeleteTarget(null) }}
+            >
+              {deleteContract.isPending ? 'در حال حذف...' : 'حذف'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <DataGrid
         table={table}
         recordCount={data?.data?.pagination?.total ?? 0}
@@ -291,7 +266,27 @@ export function ContractsTable() {
         tableClassNames={{ edgeCell: 'px-5' }}
       >
         <Card>
-          <Toolbar />
+          <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
+            <ListToolbar
+              search={search}
+              onSearch={(v) => { setSearch(v); setSearchQuery(v); setPagination({ ...pagination, pageIndex: 0 }) }}
+              searchPlaceholder="جستجو در شماره، عنوان یا تأمین‌کننده..."
+              searchClassName="ps-9 w-full sm:w-80"
+              filters={[
+                { key: 'type', label: 'نوع', options: Object.entries(contractTypeLabels).map(([k, v]) => ({ value: k, label: v })) },
+                { key: 'status', label: 'وضعیت', options: Object.entries(contractStatusLabels).map(([k, v]) => ({ value: k, label: v })) },
+              ]}
+              activeFilters={{
+                type: selectedType !== 'all' ? [selectedType] : [],
+                status: selectedStatus !== 'all' ? [selectedStatus] : [],
+              }}
+              onFilterChange={(key, values) => {
+                if (key === 'type') setSelectedType(values[0] ?? 'all')
+                if (key === 'status') setSelectedStatus(values[0] ?? 'all')
+                setPagination({ ...pagination, pageIndex: 0 })
+              }}
+            />
+          </CardHeader>
           <CardTable>
             <ScrollArea>
               <DataGridTable />

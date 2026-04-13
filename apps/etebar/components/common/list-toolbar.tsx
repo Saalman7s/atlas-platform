@@ -28,6 +28,7 @@ interface ListToolbarProps {
   search: string
   onSearch: (v: string) => void
   searchPlaceholder?: string
+  searchClassName?: string
   filters?: FilterGroup[]
   activeFilters?: Record<string, string[]>
   onFilterChange?: (key: string, values: string[]) => void
@@ -38,6 +39,7 @@ export function ListToolbar({
   search,
   onSearch,
   searchPlaceholder = 'جستجو...',
+  searchClassName,
   filters = [],
   activeFilters = {},
   onFilterChange,
@@ -60,7 +62,7 @@ export function ListToolbar({
           placeholder={searchPlaceholder}
           value={search}
           onChange={(e) => onSearch(e.target.value)}
-          className="ps-9 w-44"
+          className={searchClassName ?? 'ps-9 w-64'}
         />
         {search.length > 0 && (
           <Button

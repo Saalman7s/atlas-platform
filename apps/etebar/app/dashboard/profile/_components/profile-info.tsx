@@ -1,6 +1,7 @@
 import { SquarePen } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { UserAvatar } from '@/components/ui/user-avatar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table'
 import { formatDateTime } from '@/lib/utils/format'
@@ -50,9 +51,7 @@ export function ProfileInfo({
               <TableCell className="py-2 text-gray700 font-normal min-w-32 text-sm">حرف اول نام کاربر</TableCell>
               <TableCell className="py-2 text-center">
                 <div className="flex justify-center items-center">
-                  <div className="size-16 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xl font-bold">
-                    {profile.name.charAt(0)}
-                  </div>
+                  <UserAvatar name={profile.name} size="lg" />
                 </div>
               </TableCell>
             </TableRow>

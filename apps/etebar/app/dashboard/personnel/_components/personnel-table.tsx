@@ -15,6 +15,7 @@ import { KeenIcon } from '@/components/ui/keenicons'
 import { StatusBadge } from './status-badge'
 import { PersonnelActions } from './personnel-actions'
 import { employmentTypeLabels } from '@/lib/constants/personnel'
+import { UserAvatar } from '@/components/ui/user-avatar'
 
 interface PersonnelRow {
   id: string
@@ -105,12 +106,9 @@ export function PersonnelTable() {
       ),
       cell: ({ row }) => {
         const p = row.original
-        const initials = (p.firstName[0] ?? '') + (p.lastName[0] ?? '')
         return (
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">
-              {initials}
-            </div>
+            <UserAvatar name={`${p.firstName} ${p.lastName}`} size="sm" />
             <span>{p.firstName} {p.lastName}</span>
           </div>
         )

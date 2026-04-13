@@ -1,19 +1,37 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getOrgFilter, jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireSession } from '@/lib/api-helpers'
 
 export async function GET() {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
   const organizationId = getOrgFilter(user)
+  const orgWhere = organizationId ? { organizationId } : {}
 
-  const [total, pending, review, approved, rejected] = await Promise.all([
-    db.creditRequest.count({ where: { ...(organizationId ? { organizationId } : {}) } }),
-    db.creditRequest.count({ where: { ...(organizationId ? { organizationId } : {}), status: 'PENDING' } }),
-    db.creditRequest.count({ where: { ...(organizationId ? { organizationId } : {}), status: 'FINANCIAL_REVIEW' } }),
-    db.creditRequest.count({ where: { ...(organizationId ? { organizationId } : {}), status: 'APPROVED' } }),
-    db.creditRequest.count({ where: { ...(organizationId ? { organizationId } : {}), status: 'REJECTED' } }),
+  const [total, pending, review, approved, rejected, totalAmountAgg, approvedAgg] = await Promise.all([
+    db.creditRequest.count({ where: orgWhere }),
+    db.creditRequest.count({ where: { ...orgWhere, status: 'PENDING' } }),
+    db.creditRequest.count({ where: { ...orgWhere, status: 'FINANCIAL_REVIEW' } }),
+    db.creditRequest.count({ where: { ...orgWhere, status: 'APPROVED' } }),
+    db.creditRequest.count({ where: { ...orgWhere, status: 'REJECTED' } }),
+    db.creditRequest.aggregate({ where: orgWhere, _sum: { monthlyLimit: true } }),
+    db.creditRequest.aggregate({ where: { ...orgWhere, status: 'APPROVED' }, _sum: { monthlyLimit: true, currentDebt: true } }),
   ])
 
-  return NextResponse.json({ success: true, data: { total, pending, review, approved, rejected } })
+  const totalAmount = totalAmountAgg._sum.monthlyLimit?.toString() ?? '0'
+  const approvedMonthlyLimit = approvedAgg._sum.monthlyLimit?.toString() ?? '0'
+  const approvedCurrentDebt = approvedAgg._sum.currentDebt?.toString() ?? '0'
+
+  return NextResponse.json({
+    success: true,
+    data: {
+      total,
+      pending: pending + review,
+      approved,
+      rejected,
+      totalAmount,
+      approvedMonthlyLimit,
+      approvedCurrentDebt,
+    },
+  })
 }

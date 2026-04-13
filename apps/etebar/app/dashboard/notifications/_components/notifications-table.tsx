@@ -134,7 +134,7 @@ export function NotificationsTable() {
 
   return (
     <Card className="overflow-hidden">
-      <CardHeader className="flex flex-col md:flex-row gap-3 justify-between py-5">
+      <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
         <div>
           <h2 className="font-semibold">لیست اعلان‌ها</h2>
           <p className="text-xs text-muted-foreground mt-1">فیلتر و مدیریت اعلان‌های کاربر</p>

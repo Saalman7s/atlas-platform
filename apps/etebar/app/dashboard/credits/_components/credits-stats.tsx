@@ -1,37 +1,38 @@
 'use client'
 
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/components/demo2/
 import { useCreditStats } from '@/hooks/use-credits'
-import { KeenIcon } from '@/components/ui/keenicons'
-import { Skeleton } from '@/components/ui/skeleton'
 import { formatNumber } from '@/lib/utils/format'
+import { KeenIcon } from '@/components/ui/keenicons'
+import { Card } from '@/components/ui/card'
 
 interface StatCardProps {
   icon: string
   label: string
-  value: string | number
+  value: string
   sub?: string
-  color: string
-  loading?: boolean
+  color: 'primary' | 'success' | 'warning' | 'destructive'
 }
 
-function StatCard({ icon, label, value, sub, color, loading }: StatCardProps) {
+function StatCard({ icon, label, value, sub, color }: StatCardProps) {
+  const colorMap: Record<StatCardProps['color'], string> = {
+    primary: 'bg-primary/10 text-primary',
+    success: 'bg-success/10 text-success',
+    warning: 'bg-warning/10 text-warning',
+    destructive: 'bg-destructive/10 text-destructive',
+  }
+
   return (
-    <div className="bg-card rounded-xl border border-border p-5 shadow-sm flex items-start gap-4">
-      <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${color}`}>
+    <Card className="p-5 flex items-start gap-4">
+      <div className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${colorMap[color]}`}>
         <KeenIcon icon={icon} className="text-xl" />
       </div>
-      <div className="min-w-0">
-        <p className="text-muted-foreground text-sm mb-1">{label}</p>
-        {loading ? (
-          <Skeleton className="h-7 w-20" />
-        ) : (
-          <p className="text-2xl font-bold">{value}</p>
-        )}
-        {sub && !loading && (
-          <p className="text-xs text-muted-foreground mt-1">{sub}</p>
-        )}
+      <div className="min-w-0 flex-1">
+        <p className="mb-1 text-sm text-muted-foreground">{label}</p>
+        <p className="text-2xl font-bold text-mono">{value}</p>
+        {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}
       </div>
-    </div>
+    </Card>
   )
 }
 
@@ -39,37 +40,43 @@ export function CreditsStats() {
   const { data, isLoading } = useCreditStats()
   const stats = data?.data
 
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Card key={i} className="h-28 animate-pulse bg-muted/30" />
+        ))}
+      </div>
+    )
+  }
+
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
       <StatCard
         icon="wallet"
-        label="کل اعتبارات"
+        label="کل درخواست‌ها"
         value={formatNumber(stats?.total)}
-        sub={`مبلغ: ${formatNumber(stats?.totalAmount)} ریال`}
-        color="bg-primary/10 text-primary"
-        loading={isLoading}
+        sub={`مجموع سقف: ${formatNumber(stats?.totalAmount)} ریال`}
+        color="primary"
       />
       <StatCard
         icon="check-circle"
-        label="اعتبار فعال"
-        value={formatNumber(stats?.active)}
-        sub={`مانده: ${formatNumber(stats?.activeRemainingAmount)} ریال`}
-        color="bg-success/10 text-success"
-        loading={isLoading}
+        label="تأیید شده"
+        value={formatNumber(stats?.approved)}
+        sub={`سقف کل: ${formatNumber(stats?.approvedMonthlyLimit)} ریال`}
+        color="success"
       />
       <StatCard
         icon="time"
-        label="در انتظار تأیید"
+        label="در انتظار بررسی"
         value={formatNumber(stats?.pending)}
-        color="bg-warning/10 text-warning"
-        loading={isLoading}
+        color="warning"
       />
       <StatCard
         icon="triangle"
-        label="اقساط معوق"
-        value={formatNumber(stats?.overdueInstallments)}
-        color="bg-destructive/10 text-destructive"
-        loading={isLoading}
+        label="بدهی جاری (تأییدشده)"
+        value={`${formatNumber(stats?.approvedCurrentDebt)} ریال`}
+        color="destructive"
       />
     </div>
   )

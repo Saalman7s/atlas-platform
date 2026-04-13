@@ -34,11 +34,9 @@ export default function ExpensesPage() {
           <Suspense fallback={<div className="grid grid-cols-2 lg:grid-cols-4 gap-5">{Array.from({length:4}).map((_,i)=><div key={i} className="h-28 animate-pulse bg-muted/30 rounded-xl"/>)}</div>}>
             <ExpensesStats />
           </Suspense>
-          <div className="bg-card rounded-xl border border-border p-5 shadow-sm">
             <Suspense fallback={<div className="space-y-3">{Array.from({length:6}).map((_,i)=><Skeleton key={i} className="h-12 w-full"/>)}</div>}>
               <ExpensesTable />
             </Suspense>
-          </div>
         </div>
       </Container>
     </>

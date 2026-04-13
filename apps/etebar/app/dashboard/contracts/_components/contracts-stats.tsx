@@ -3,40 +3,78 @@
 import { useContractStats } from '@/hooks/use-contracts'
 import { formatNumber } from '@/lib/utils/format'
 import { KeenIcon } from '@/components/ui/keenicons'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Card } from '@/components/ui/card'
+
+interface StatCardProps {
+  icon: string
+  label: string
+  value: string
+  sub?: string
+  color: 'primary' | 'success' | 'warning' | 'info'
+}
+
+function StatCard({ icon, label, value, sub, color }: StatCardProps) {
+  const colorMap: Record<StatCardProps['color'], string> = {
+    primary: 'bg-primary/10 text-primary',
+    success: 'bg-success/10 text-success',
+    warning: 'bg-warning/10 text-warning',
+    info: 'bg-info/10 text-info',
+  }
+
+  return (
+    <Card className="p-5 flex items-start gap-4">
+      <div className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${colorMap[color]}`}>
+        <KeenIcon icon={icon} className="text-xl" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="mb-1 text-sm text-muted-foreground">{label}</p>
+        <p className="text-2xl font-bold text-mono">{value}</p>
+        {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}
+      </div>
+    </Card>
+  )
+}
 
 export function ContractsStats() {
   const { data, isLoading } = useContractStats()
   const stats = data?.data
 
-  const cards = [
-    { label: 'کل قراردادها', value: formatNumber(stats?.total ?? 0), icon: 'document', color: 'primary', isMoney: false },
-    { label: 'قراردادهای فعال', value: formatNumber(stats?.active ?? 0), icon: 'check-circle', color: 'success', isMoney: false },
-    { label: 'مبلغ کل (ریال)', value: formatNumber(Number(stats?.totalAmount ?? 0)), icon: 'dollar', color: 'warning', isMoney: true },
-    { label: 'اعتبارات تخصیصی', value: formatNumber(stats?.creditCount ?? 0), icon: 'wallet', color: 'info', isMoney: false },
-  ]
-
   if (isLoading) {
     return (
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
-        {Array.from({ length: 4 }).map((_, i) => <div key={i} className="card h-28 animate-pulse bg-muted/30 rounded-xl" />)}
+      <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Card key={i} className="h-28 animate-pulse bg-muted/30" />
+        ))}
       </div>
     )
   }
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
-      {cards.map((card) => (
-        <div key={card.label} className="card p-5">
-          <div className="flex items-center gap-3 mb-2">
-            <div className={`w-10 h-10 rounded-full bg-${card.color}/10 text-${card.color} flex items-center justify-center`}>
-              <KeenIcon icon={card.icon} className="text-lg" />
-            </div>
-            <span className="text-sm text-muted-foreground">{card.label}</span>
-          </div>
-          <div className="text-2xl font-bold text-foreground">{card.value}</div>
-        </div>
-      ))}
+    <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+      <StatCard
+        icon="document"
+        label="کل قراردادها"
+        value={formatNumber(stats?.total ?? 0)}
+        color="primary"
+      />
+      <StatCard
+        icon="check-circle"
+        label="قراردادهای فعال"
+        value={formatNumber(stats?.active ?? 0)}
+        color="success"
+      />
+      <StatCard
+        icon="dollar"
+        label="مبلغ کل"
+        value={`${formatNumber(Number(stats?.totalAmount ?? 0))} ریال`}
+        color="warning"
+      />
+      <StatCard
+        icon="wallet"
+        label="اعتبارات تخصیصی"
+        value={formatNumber(stats?.creditCount ?? 0)}
+        color="info"
+      />
     </div>
   )
 }

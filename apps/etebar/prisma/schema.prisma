@@ -171,6 +171,8 @@ model User {
   approvedCreditRequests CreditRequest[]  @relation("CreditRequestApprovedBy")
   createdIntroductions   Introduction[]   @relation("IntroductionCreatedBy")
   createdContracts       Contract[]       @relation("ContractCreatedBy")
+  createdIntroductionRequests  IntroductionRequest[]  @relation("IntroductionRequestCreatedBy")
+  reviewedIntroductionRequests IntroductionRequest[]  @relation("IntroductionRequestReviewedBy")
   createdExpenses        Expense[]        @relation("ExpenseCreatedBy")
   approvedExpenses       Expense[]        @relation("ExpenseApprovedBy")
   createdPromotions      Promotion[]      @relation("PromotionCreatedBy")
@@ -206,6 +208,7 @@ model Organization {
   payrollExports  PayrollExport[]
   supplierImports SupplierImport[]
   creditRequests  CreditRequest[]
+  introductionRequests IntroductionRequest[]
   promotions      Promotion[]
 
   @@index([isActive])
@@ -248,6 +251,7 @@ model Personnel {
   creditRequests CreditRequest[]
   introductions  Introduction[]
   installments   Installment[]
+  introductionRequests IntroductionRequest[]
 
   @@unique([organizationId, personnelCode])
   @@unique([organizationId, nationalCode])
@@ -282,6 +286,7 @@ model Supplier {
   supplierImports SupplierImport[]
   introductions   Introduction[]
   installments    Installment[]
+  introductionRequests IntroductionRequest[]
 
   @@unique([organizationId, code])
   @@index([organizationId])
@@ -340,6 +345,7 @@ model CreditRequest {
   createdBy      User?               @relation("CreditRequestCreatedBy", fields: [createdById], references: [id])
   approvedBy     User?               @relation("CreditRequestApprovedBy", fields: [approvedById], references: [id])
   introductions  Introduction[]
+  introductionRequests IntroductionRequest[]
 
   @@index([organizationId])
   @@index([status])
@@ -372,10 +378,48 @@ model Introduction {
   creditRequest   CreditRequest      @relation(fields: [creditRequestId], references: [id])
   createdBy       User?              @relation("IntroductionCreatedBy", fields: [createdById], references: [id])
   installments    Installment[]
+  introductionRequest IntroductionRequest?
 
   @@index([organizationId])
   @@index([status])
   @@index([personnelId])
+}
+
+enum IntroductionRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model IntroductionRequest {
+  id              String                      @id @default(uuid())
+  organizationId  String
+  personnelId     String
+  supplierId      String
+  creditRequestId String
+  requestNote     String?
+  status          IntroductionRequestStatus   @default(PENDING)
+  reviewNote      String?
+  reviewedById    String?
+  reviewedAt      DateTime?
+  introductionId  String?                     @unique
+  createdById     String?
+  createdAt       DateTime                    @default(now())
+  updatedAt       DateTime                    @updatedAt
+
+  organization    Organization                @relation(fields: [organizationId], references: [id])
+  personnel       Personnel                   @relation(fields: [personnelId], references: [id])
+  supplier        Supplier                    @relation(fields: [supplierId], references: [id])
+  creditRequest   CreditRequest               @relation(fields: [creditRequestId], references: [id])
+  reviewedBy      User?                       @relation("IntroductionRequestReviewedBy", fields: [reviewedById], references: [id])
+  createdBy       User?                       @relation("IntroductionRequestCreatedBy", fields: [createdById], references: [id])
+  introduction    Introduction?               @relation(fields: [introductionId], references: [id])
+
+  @@index([organizationId])
+  @@index([status])
+  @@index([personnelId])
+  @@index([creditRequestId])
 }
 
 model Installment {

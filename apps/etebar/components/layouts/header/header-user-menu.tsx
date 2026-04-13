@@ -6,8 +6,8 @@ import Link from 'next/link'
 import { LogOut, MonitorCog, Moon, Settings, Sun, UserCircle } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useCurrentUser } from '@/hooks/use-current-user'
-import { toAbsoluteUrl } from '@/lib/helpers'
 import { Button } from '@/components/ui/button'
+import { UserAvatar } from '@/components/ui/user-avatar'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,21 +40,15 @@ export function HeaderUserMenu({ trigger }: { trigger?: ReactNode }) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         {trigger ?? (
-          <img
-            className="size-9 rounded-full border-2 border-input shrink-0 cursor-pointer"
-            src={toAbsoluteUrl('/media/avatars/gray/5.png')}
-            alt="User Avatar"
-          />
+          <button className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <UserAvatar name={user?.name} size="md" />
+          </button>
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-64" side="bottom" align="end">
         <div className="flex items-center justify-between p-3">
           <div className="flex items-center gap-2">
-            <img
-              className="w-9 h-9 rounded-full border border-border"
-              src={toAbsoluteUrl('/media/avatars/300-2.png')}
-              alt="User avatar"
-            />
+            <UserAvatar name={user?.name} size="sm" />
             <div className="flex flex-col">
               <Link href="/dashboard/profile" className="text-sm text-mono hover:text-primary font-semibold">
                 {user?.name ?? ''}

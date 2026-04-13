@@ -7,8 +7,13 @@ import {
   ColumnDef, getCoreRowModel, getFilteredRowModel,
   getPaginationRowModel, PaginationState, SortingState, useReactTable,
 } from '@tanstack/react-table'
-import { Search, X, Plus, EllipsisVertical } from 'lucide-react'
+import { ListToolbar } from '@/components/common/list-toolbar'
 import { usePromotionList, useDeletePromotion, useChangePromotionStatus } from '@/hooks/use-promotions'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { KeenIcon } from '@/components/ui/keenicons'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardFooter, CardHeader, CardTable } from '@/components/ui/card'
@@ -39,27 +44,10 @@ interface PromotionRow {
   _count: { expenses: number }
 }
 
-function DeleteDialog({ promo, onClose }: { promo: PromotionRow; onClose: () => void }) {
-  const del = useDeletePromotion()
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="bg-card rounded-xl border border-border p-6 shadow-xl max-w-sm w-full mx-4">
-        <h3 className="font-semibold mb-2">حذف تبلیغ</h3>
-        <p className="text-sm text-muted-foreground mb-5">«{promo.title}» حذف شود؟ فقط تبلیغات پیش‌نویس بدون هزینه قابل حذف هستند.</p>
-        <div className="flex gap-3 justify-end">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={del.isPending}>انصراف</Button>
-          <Button variant="destructive" size="sm" onClick={async () => { await del.mutateAsync(promo.id); onClose() }} disabled={del.isPending}>
-            {del.isPending ? 'در حال حذف...' : 'حذف'}
-          </Button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export function PromotionsTable() {
   const router = useRouter()
   const changeStatus = useChangePromotionStatus()
+  const deletePromo = useDeletePromotion()
   const [deleteTarget, setDeleteTarget] = useState<PromotionRow | null>(null)
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [sorting, setSorting] = useState<SortingState>([{ id: 'createdAt', desc: true }])
@@ -176,7 +164,7 @@ export function PromotionsTable() {
         return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" mode="icon" size="sm"><EllipsisVertical className="size-4" /></Button>
+              <Button variant="ghost" mode="icon" size="sm"><KeenIcon icon="dots-vertical" className="text-base" /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => router.push(`/dashboard/promotions/${promo.id}`)}>مشاهده</DropdownMenuItem>
@@ -225,57 +213,53 @@ export function PromotionsTable() {
     manualFiltering: true,
   })
 
-  const Toolbar = () => {
-    const [inputVal, setInputVal] = useState(search)
-    const doSearch = () => { setSearchQuery(inputVal); setPagination({ ...pagination, pageIndex: 0 }) }
-    return (
-      <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-3 flex-wrap">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 flex-wrap">
-          <div className="relative">
-            <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2" />
-            <Input placeholder="جستجو در کد یا عنوان..." value={inputVal} onChange={(e) => setInputVal(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && doSearch()} className="ps-9 w-full sm:w-56" />
-            {searchQuery && <Button mode="icon" variant="dim" className="absolute end-1.5 top-1/2 -translate-y-1/2 h-6 w-6" onClick={() => { setSearchQuery(''); setInputVal('') }}><X className="size-3" /></Button>}
-          </div>
-          <Select value={selectedType} onValueChange={(v) => { setSelectedType(v); setPagination({ ...pagination, pageIndex: 0 }) }}>
-            <SelectTrigger className="w-full sm:w-36"><SelectValue placeholder="همه انواع" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">همه انواع</SelectItem>
-              {Object.entries(promotionTypeLabels).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={selectedStatus} onValueChange={(v) => { setSelectedStatus(v); setPagination({ ...pagination, pageIndex: 0 }) }}>
-            <SelectTrigger className="w-full sm:w-36"><SelectValue placeholder="همه وضعیت‌ها" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">همه وضعیت‌ها</SelectItem>
-              {Object.entries(promotionStatusLabels).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={selectedChannel} onValueChange={(v) => { setSelectedChannel(v); setPagination({ ...pagination, pageIndex: 0 }) }}>
-            <SelectTrigger className="w-full sm:w-36"><SelectValue placeholder="همه کانال‌ها" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">همه کانال‌ها</SelectItem>
-              {Object.entries(promotionChannelLabels).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex items-center justify-end">
-          <Link href="/dashboard/promotions/new">
-            <Button><Plus className="size-4 me-1" />تبلیغ جدید</Button>
-          </Link>
-        </div>
-      </CardHeader>
-    )
-  }
-
   return (
     <>
-      {deleteTarget && <DeleteDialog promo={deleteTarget} onClose={() => setDeleteTarget(null)} />}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>حذف تبلیغ</AlertDialogTitle>
+            <AlertDialogDescription>«{deleteTarget?.title}» حذف شود؟ فقط تبلیغات پیش‌نویس بدون هزینه قابل حذف هستند.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletePromo.isPending}>انصراف</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deletePromo.isPending}
+              onClick={async () => { if (deleteTarget) await deletePromo.mutateAsync(deleteTarget.id); setDeleteTarget(null) }}
+            >
+              {deletePromo.isPending ? 'در حال حذف...' : 'حذف'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <DataGrid table={table} recordCount={data?.data?.pagination?.total ?? 0} isLoading={isLoading}
         tableLayout={{ columnsResizable: true, columnsPinnable: true, columnsMovable: true, columnsVisibility: true }}
         tableClassNames={{ edgeCell: 'px-5' }}>
         <Card>
-          <Toolbar />
+          <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
+            <ListToolbar
+              search={searchQuery}
+              onSearch={(v) => { setSearch(v); setSearchQuery(v); setPagination({ ...pagination, pageIndex: 0 }) }}
+              searchPlaceholder="جستجو در کد یا عنوان..."
+              searchClassName="ps-9 w-full sm:w-64"
+              filters={[
+                { key: 'type', label: 'نوع', options: Object.entries(promotionTypeLabels).map(([k, v]) => ({ value: k, label: v })) },
+                { key: 'status', label: 'وضعیت', options: Object.entries(promotionStatusLabels).map(([k, v]) => ({ value: k, label: v })) },
+                { key: 'channel', label: 'کانال', options: Object.entries(promotionChannelLabels).map(([k, v]) => ({ value: k, label: v })) },
+              ]}
+              activeFilters={{
+                type: selectedType !== 'all' ? [selectedType] : [],
+                status: selectedStatus !== 'all' ? [selectedStatus] : [],
+                channel: selectedChannel !== 'all' ? [selectedChannel] : [],
+              }}
+              onFilterChange={(key, values) => {
+                if (key === 'type') setSelectedType(values[0] ?? 'all')
+                if (key === 'status') setSelectedStatus(values[0] ?? 'all')
+                if (key === 'channel') setSelectedChannel(values[0] ?? 'all')
+                setPagination({ ...pagination, pageIndex: 0 })
+              }}
+            />
+          </CardHeader>
           <CardTable>
             <ScrollArea>
               <DataGridTable />

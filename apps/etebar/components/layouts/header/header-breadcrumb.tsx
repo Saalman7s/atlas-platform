@@ -1,29 +1,16 @@
 'use client'
 
-import { Fragment } from 'react'
+import { Fragment, useMemo } from 'react'
 import { usePathname } from 'next/navigation'
 import { ChevronRight } from 'lucide-react'
 import { sidebarMenu, MenuItem } from '@/config/menu'
+import { useMenu } from '@/hooks/use-menu'
 import { cn } from '@/lib/utils'
-
-function findBreadcrumb(
-  items: MenuItem[],
-  pathname: string,
-  trail: MenuItem[] = []
-): MenuItem[] | null {
-  for (const item of items) {
-    if (item.path === pathname) return [...trail, item]
-    if (item.children) {
-      const found = findBreadcrumb(item.children, pathname, [...trail, item])
-      if (found) return found
-    }
-  }
-  return null
-}
 
 export function HeaderBreadcrumb() {
   const pathname = usePathname()
-  const items = findBreadcrumb(sidebarMenu, pathname) ?? []
+  const { getBreadcrumb } = useMenu(pathname)
+  const items = useMemo(() => getBreadcrumb(sidebarMenu), [getBreadcrumb])
 
   if (items.length === 0) return null
 

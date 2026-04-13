@@ -3,10 +3,11 @@
 import { EmptyState } from '@/components/common/empty-state'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Search, X, Trash2, UserCog } from 'lucide-react'
+import { KeenIcon } from '@/components/ui/keenicons'
 import { Card, CardHeader, CardTable, CardFooter } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ListToolbar } from '@/components/common/list-toolbar'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -56,22 +57,24 @@ export function UsersTable() {
   return (
     <>
       <Card>
-        <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center gap-3 py-5">
-          <div className="flex flex-col sm:flex-row gap-2 grow">
-            <div className="relative">
-              <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2" />
-              <Input placeholder="جستجوی کاربر..." value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} className="ps-9 w-full sm:w-56" />
-              {search && <Button mode="icon" variant="dim" className="absolute end-1.5 top-1/2 -translate-y-1/2 h-6 w-6" onClick={() => setSearch('')}><X /></Button>}
-            </div>
-            <Select value={role} onValueChange={v => { setRole(v); setPage(1) }}>
-              <SelectTrigger className="w-full sm:w-40"><SelectValue placeholder="نقش" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">همه نقش‌ها</SelectItem>
-                {Object.entries(ROLE_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
-              </SelectContent>
-            </Select>
+        <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
+          <div className="flex-1">
+            <ListToolbar
+              search={search}
+              onSearch={(v) => { setSearch(v); setPage(1) }}
+              searchPlaceholder="جستجوی کاربر..."
+              searchClassName="ps-9 w-full sm:w-56"
+              filters={[
+                { key: 'role', label: 'نقش', options: Object.entries(ROLE_LABELS).map(([k, v]) => ({ value: k, label: v })) },
+              ]}
+              activeFilters={{ role: role !== 'all' ? [role] : [] }}
+              onFilterChange={(key, values) => {
+                if (key === 'role') setRole(values[0] ?? 'all')
+                setPage(1)
+              }}
+            />
           </div>
-          <Button onClick={() => setOpen(true)}><Plus className="size-4 me-1" />کاربر جدید</Button>
+          <Button onClick={() => setOpen(true)}><KeenIcon icon="plus" className="me-1" />کاربر جدید</Button>
         </CardHeader>
         <CardTable>
           <div className="divide-y divide-border">
@@ -89,7 +92,7 @@ export function UsersTable() {
                 </div>
                 <Badge variant={u.role === 'SUPER_ADMIN' ? 'primary' : 'secondary'} className="hidden sm:flex text-xs">{ROLE_LABELS[u.role] || u.role}</Badge>
                 <Badge variant={u.isActive ? 'outline' : 'destructive'} className="text-xs">{u.isActive ? 'فعال' : 'غیرفعال'}</Badge>
-                <Button variant="ghost" size="sm" mode="icon" className="text-destructive hover:text-destructive" onClick={() => deleteMutation.mutate(u.id)}><Trash2 className="size-4" /></Button>
+                <Button variant="ghost" size="sm" mode="icon" className="text-destructive hover:text-destructive" onClick={() => deleteMutation.mutate(u.id)}><KeenIcon icon="trash" className="text-base" /></Button>
               </div>
             ))}
             {!isLoading && users.length === 0 && (
@@ -116,7 +119,7 @@ export function UsersTable() {
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle className="flex items-center gap-2"><UserCog className="size-5" />کاربر جدید</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><KeenIcon icon="setting-2" className="text-lg" />کاربر جدید</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5"><Label>نام</Label><Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
             <div className="space-y-1.5"><Label>ایمیل</Label><Input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} /></div>

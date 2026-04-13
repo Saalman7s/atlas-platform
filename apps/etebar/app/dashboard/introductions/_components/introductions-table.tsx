@@ -13,11 +13,21 @@ import {
   SortingState,
   useReactTable,
 } from '@tanstack/react-table'
-import { Search, X, Plus, EllipsisVertical } from 'lucide-react'
 import { toJalali } from '@atlas/persian-date'
+import { ListToolbar } from '@/components/common/list-toolbar'
 import { useDeleteIntroduction, useIntroductionList, useUpdateIntroductionStatus } from '@/hooks/use-introductions'
 import { introductionStatusLabels, introductionStatusVariants, INTRODUCTION_STATUS_TRANSITIONS } from '@/lib/constants/introduction'
 import { formatNumber } from '@/lib/utils/format'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { EmptyState } from '@/components/common/empty-state'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -27,6 +37,8 @@ import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header'
 import { DataGridPagination } from '@/components/ui/data-grid-pagination'
 import { DataGridTable } from '@/components/ui/data-grid-table'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { KeenIcon } from '@/components/ui/keenicons'
+import { Input } from '@/components/ui/input'
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
 
 interface IntroductionRow {
@@ -47,27 +59,10 @@ function StatusBadge({ status }: { status: string }) {
   return <Badge variant={introductionStatusVariants[status] ?? 'secondary'}>{introductionStatusLabels[status] ?? status}</Badge>
 }
 
-function DeleteDialog({ item, onClose }: { item: IntroductionRow; onClose: () => void }) {
-  const del = useDeleteIntroduction()
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-xl">
-        <h3 className="mb-2 font-semibold">حذف معرفی‌نامه</h3>
-        <p className="mb-5 text-sm text-muted-foreground">«{item.introNumber}» حذف شود؟ فقط معرفی‌نامه بدون خرید قابل حذف است.</p>
-        <div className="flex justify-end gap-3">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={del.isPending}>انصراف</Button>
-          <Button variant="destructive" size="sm" onClick={async () => { await del.mutateAsync(item.id); onClose() }} disabled={del.isPending}>
-            {del.isPending ? 'در حال حذف...' : 'حذف'}
-          </Button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export function IntroductionsTable() {
   const router = useRouter()
   const changeStatus = useUpdateIntroductionStatus()
+  const deleteIntro = useDeleteIntroduction()
   const [deleteTarget, setDeleteTarget] = useState<IntroductionRow | null>(null)
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [sorting, setSorting] = useState<SortingState>([{ id: 'createdAt', desc: true }])
@@ -158,7 +153,7 @@ export function IntroductionsTable() {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" mode="icon" size="sm" onClick={(e) => e.stopPropagation()} aria-label="عملیات">
-                <EllipsisVertical className="size-4" />
+                <KeenIcon icon="dots-vertical" className="text-base" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -199,7 +194,29 @@ export function IntroductionsTable() {
 
   return (
     <>
-      {deleteTarget && <DeleteDialog item={deleteTarget} onClose={() => setDeleteTarget(null)} />}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>حذف معرفی‌نامه</AlertDialogTitle>
+            <AlertDialogDescription>
+              «{deleteTarget?.introNumber}» حذف شود؟ فقط معرفی‌نامه بدون خرید قابل حذف است.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteIntro.isPending}>انصراف</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteIntro.isPending}
+              onClick={async () => {
+                if (deleteTarget) await deleteIntro.mutateAsync(deleteTarget.id)
+                setDeleteTarget(null)
+              }}
+            >
+              {deleteIntro.isPending ? 'در حال حذف...' : 'حذف'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <DataGrid
         table={table}
         recordCount={total}
@@ -209,40 +226,26 @@ export function IntroductionsTable() {
         tableClassNames={{ edgeCell: 'px-5' }}
       >
         <Card>
-          <CardHeader className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-            <div className="relative">
-              <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                className="h-9 w-72 rounded-md border border-input bg-background ps-9 pe-9 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                placeholder="جستجو: شماره، پرسنل، کد پرسنلی، تأمین‌کننده"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') { setSearchQuery(search); setPagination((p) => ({ ...p, pageIndex: 0 })) } }}
-              />
-              {search && (
-                <button className="absolute end-3 top-1/2 -translate-y-1/2" onClick={() => { setSearch(''); setSearchQuery(''); setPagination((p) => ({ ...p, pageIndex: 0 })) }}>
-                  <X className="size-4 text-muted-foreground" />
-                </button>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {['all', 'ACTIVE', 'USED', 'EXPIRED', 'CANCELLED'].map((value) => (
-                <Button
-                  key={value}
-                  variant={status === value ? 'primary' : 'outline'}
-                  size="sm"
-                  onClick={() => { setStatus(value); setPagination((p) => ({ ...p, pageIndex: 0 })) }}
-                >
-                  {value === 'all' ? 'همه' : introductionStatusLabels[value]}
-                </Button>
-              ))}
-              <Link href="/dashboard/introductions/new">
-                <Button size="sm" variant="primary">
-                  <Plus className="me-1 size-4" />
-                  معرفی‌نامه جدید
-                </Button>
-              </Link>
-            </div>
+          <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
+            <ListToolbar
+              search={searchQuery}
+              onSearch={(v) => { setSearch(v); setSearchQuery(v); setPagination((p) => ({ ...p, pageIndex: 0 })) }}
+              searchPlaceholder="جستجو: شماره، پرسنل، کد پرسنلی، تأمین‌کننده"
+              searchClassName="ps-9 w-full sm:w-72"
+              filters={[
+                { key: 'status', label: 'وضعیت', options: [
+                  { value: 'ACTIVE', label: introductionStatusLabels['ACTIVE'] },
+                  { value: 'USED', label: introductionStatusLabels['USED'] },
+                  { value: 'EXPIRED', label: introductionStatusLabels['EXPIRED'] },
+                  { value: 'CANCELLED', label: introductionStatusLabels['CANCELLED'] },
+                ]},
+              ]}
+              activeFilters={{ status: status !== 'all' ? [status] : [] }}
+              onFilterChange={(key, values) => {
+                if (key === 'status') setStatus(values[0] ?? 'all')
+                setPagination((p) => ({ ...p, pageIndex: 0 }))
+              }}
+            />
           </CardHeader>
           <CardTable>
             <ScrollArea>

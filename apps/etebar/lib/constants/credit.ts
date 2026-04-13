@@ -43,3 +43,26 @@ export const CREDIT_STATUS_TRANSITIONS: Record<string, string[]> = {
   CANCELLED: [],
   APPROVED: [],
 }
+
+// ── IntroductionRequest ──────────────────────────────────────────
+
+export const introductionRequestStatusLabels: Record<string, string> = {
+  PENDING: 'در انتظار',
+  APPROVED: 'تأیید شده',
+  REJECTED: 'رد شده',
+  CANCELLED: 'لغو شده',
+}
+
+export const introductionRequestStatusVariants: Record<string, 'warning' | 'success' | 'destructive' | 'outline'> = {
+  PENDING: 'warning',
+  APPROVED: 'success',
+  REJECTED: 'destructive',
+  CANCELLED: 'outline',
+}
+
+export const INTRODUCTION_REQUEST_STATUS_TRANSITIONS: Record<string, string[]> = {
+  PENDING: ['APPROVED', 'REJECTED', 'CANCELLED'],
+  APPROVED: [],
+  REJECTED: [],
+  CANCELLED: [],
+}

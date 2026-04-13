@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+@custom-variant dark (&:is(.dark *));
+@custom-variant light (&:not(.dark *));
+
 @source "../../../vendor/metronic/metronic-tailwind-react-demos/components";
 @import "../../../vendor/metronic/metronic-tailwind-react-demos/css/config.reui.css";
 @import "../../../vendor/metronic/metronic-tailwind-react-demos/css/demos/demo1.css";
@@ -57,6 +60,11 @@
 @layer base {
   * {
     box-sizing: border-box;
+    @apply border-border;
+  }
+
+  *:focus-visible {
+    @apply outline-ring rounded-xs shadow-none outline-2 outline-offset-3 transition-none!;
   }
 
   body {
@@ -64,6 +72,17 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+}
+
+/* ── Semantic color tokens (not in Metronic config.reui.css) ── */
+:root {
+  --mono: var(--color-zinc-900);
+  --mono-foreground: var(--color-white);
+}
+
+.dark {
+  --mono: var(--color-zinc-100);
+  --mono-foreground: var(--color-zinc-900);
 }
 
 /* ── RTL overrides ──────────────────────────────────────────── */

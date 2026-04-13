@@ -23,14 +23,9 @@ export default function OverdueInstallmentsPage() {
       </Container>
       <Container>
         <div className="space-y-5">
-          <div className="bg-card rounded-xl border border-border p-4 shadow-sm">
-            <Suspense fallback={<Skeleton className="h-10 w-full mb-5" />}>
-              <InstallmentsFilters hideStatus />
-            </Suspense>
             <Suspense fallback={<div className="space-y-3 mt-4">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}</div>}>
               <InstallmentsTable overdueOnly />
             </Suspense>
-          </div>
         </div>
       </Container>
     </>

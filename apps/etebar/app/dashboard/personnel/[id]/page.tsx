@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { requireAuth } from '@/lib/current-user';
 import { redirect, notFound } from 'next/navigation';
 import { Container } from '@/components/common/container';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { UserHero } from '@/components/common/user-hero';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -34,16 +35,15 @@ export default async function PersonnelProfilePage({ params }: { params: Promise
     include: { supplier: { select: { name: true } } },
   });
 
-  const initials = `${person.firstName?.[0] ?? ''}${person.lastName?.[0] ?? ''}`;
   const fullName = `${person.firstName} ${person.lastName}`;
 
   const heroImage = (
-    <div className="relative">
-      <div className="size-[100px] rounded-full bg-primary/10 flex items-center justify-center text-primary text-3xl font-bold ring-4 ring-background">
-        {initials}
-      </div>
-      <span className={`absolute bottom-1 end-1 size-3.5 rounded-full ring-2 ring-white ${person.status === 'ACTIVE' ? 'bg-green-500' : 'bg-gray-400'}`} />
-    </div>
+    <UserAvatar
+      name={fullName}
+      size="xl"
+      status={person.status === 'ACTIVE' ? 'online' : 'offline'}
+      ringClassName="ring-4 ring-background"
+    />
   );
 
   return (

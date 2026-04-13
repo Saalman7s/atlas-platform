@@ -7,6 +7,7 @@ export interface MenuItem {
   children?: MenuItem[]
   roles?: string[]
   permissions?: string[]
+  disabled?: boolean
   separator?: boolean
   heading?: string
 }
@@ -20,6 +21,15 @@ export const sidebarMenu: MenuItem[] = [
   { title: "افزودن پرسنل", path: "/dashboard/personnel/create", icon: "user-plus", roles: ["SUPER_ADMIN", "ADMIN"] },
 
   { heading: "درخواست‌ها و معرفی‌نامه‌ها", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
+  {
+    title: "درخواست‌های معرفی‌نامه",
+    icon: "file-add",
+    roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"],
+    children: [
+      { title: "لیست درخواست‌ها", path: "/dashboard/introduction-requests", icon: "document" },
+      { title: "درخواست جدید", path: "/dashboard/introduction-requests/new", icon: "plus-circle" },
+    ],
+  },
   {
     title: "معرفی‌نامه‌ها",
     icon: "file-text",

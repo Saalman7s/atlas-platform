@@ -1073,7 +1073,7 @@ Source: vendor/metronic/metronic-tailwind-react-demos/app/(auth)/layouts/
 ```tsx
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(auth)/layouts/classic.tsx
 <div className="flex flex-col items-center justify-center grow bg-center bg-cover page-bg">
-  <Link href="/"><img src={toAbsoluteUrl('/media/app/mini-logo.svg')} className="h-[35px]" /></Link>
+  <Link href="/"><img src={toAbsoluteUrl('/media/app/tavonigas.png')} className="h-[35px]" /></Link>
   <Card className="w-full max-w-[400px]"><CardContent>{children}</CardContent></Card>
 </div>
 // .page-bg { background-image: url('/media/images/...') }

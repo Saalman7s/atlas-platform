@@ -8,6 +8,7 @@ import {
   getPaginationRowModel, PaginationState, SortingState, useReactTable,
 } from '@tanstack/react-table'
 import { Search, X, Plus, EllipsisVertical } from 'lucide-react'
+import { ListToolbar } from '@/components/common/list-toolbar'
 import { useExpenseList, useDeleteExpense, useChangeExpenseStatus } from '@/hooks/use-expenses'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -219,42 +220,6 @@ export function ExpensesTable() {
     manualFiltering: true,
   })
 
-  const Toolbar = () => {
-    const [inputVal, setInputVal] = useState(search)
-    const doSearch = () => { setSearchQuery(inputVal); setPagination({ ...pagination, pageIndex: 0 }) }
-    return (
-      <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-3 flex-wrap">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 flex-wrap">
-          <div className="relative">
-            <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2" />
-            <Input placeholder="جستجو در عنوان یا رسید..." value={inputVal} onChange={(e) => setInputVal(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && doSearch()} className="ps-9 w-full sm:w-56" />
-            {searchQuery && <Button mode="icon" variant="dim" className="absolute end-1.5 top-1/2 -translate-y-1/2 h-6 w-6" onClick={() => { setSearchQuery(''); setInputVal('') }}><X className="size-3" /></Button>}
-          </div>
-          <Select value={selectedCategory} onValueChange={(v) => { setSelectedCategory(v); setPagination({ ...pagination, pageIndex: 0 }) }}>
-            <SelectTrigger className="w-full sm:w-40"><SelectValue placeholder="همه دسته‌بندی‌ها" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">همه دسته‌بندی‌ها</SelectItem>
-              {Object.entries(expenseCategoryLabels).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={selectedStatus} onValueChange={(v) => { setSelectedStatus(v); setPagination({ ...pagination, pageIndex: 0 }) }}>
-            <SelectTrigger className="w-full sm:w-36"><SelectValue placeholder="همه وضعیت‌ها" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">همه وضعیت‌ها</SelectItem>
-              {Object.entries(expenseStatusLabels).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex items-center justify-end">
-          <Link href="/dashboard/expenses/new">
-            <Button><Plus className="size-4 me-1" />هزینه جدید</Button>
-          </Link>
-        </div>
-      </CardHeader>
-    )
-  }
-
   return (
     <>
       {deleteTarget && <DeleteDialog expense={deleteTarget} onClose={() => setDeleteTarget(null)} />}
@@ -262,7 +227,27 @@ export function ExpensesTable() {
         tableLayout={{ columnsResizable: true, columnsPinnable: true, columnsMovable: true, columnsVisibility: true }}
         tableClassNames={{ edgeCell: 'px-5' }}>
         <Card>
-          <Toolbar />
+          <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
+            <ListToolbar
+              search={searchQuery}
+              onSearch={(v) => { setSearch(v); setSearchQuery(v); setPagination({ ...pagination, pageIndex: 0 }) }}
+              searchPlaceholder="جستجو در عنوان یا رسید..."
+              searchClassName="ps-9 w-full sm:w-64"
+              filters={[
+                { key: 'category', label: 'دسته‌بندی', options: Object.entries(expenseCategoryLabels).map(([k, v]) => ({ value: k, label: v })) },
+                { key: 'status', label: 'وضعیت', options: Object.entries(expenseStatusLabels).map(([k, v]) => ({ value: k, label: v })) },
+              ]}
+              activeFilters={{
+                category: selectedCategory !== 'all' ? [selectedCategory] : [],
+                status: selectedStatus !== 'all' ? [selectedStatus] : [],
+              }}
+              onFilterChange={(key, values) => {
+                if (key === 'category') setSelectedCategory(values[0] ?? 'all')
+                if (key === 'status') setSelectedStatus(values[0] ?? 'all')
+                setPagination({ ...pagination, pageIndex: 0 })
+              }}
+            />
+          </CardHeader>
           <CardTable>
             <ScrollArea>
               <DataGridTable />

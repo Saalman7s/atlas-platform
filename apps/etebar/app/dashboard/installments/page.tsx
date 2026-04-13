@@ -22,14 +22,9 @@ export default function InstallmentsPage() {
           <Suspense fallback={<div className="grid grid-cols-2 lg:grid-cols-4 gap-5">{Array.from({length:4}).map((_,i)=><div key={i} className="h-28 animate-pulse bg-muted/30 rounded-xl"/>)}</div>}>
             <InstallmentsStats />
           </Suspense>
-          <div className="bg-card rounded-xl border border-border p-4 shadow-sm">
-            <Suspense fallback={<Skeleton className="h-10 w-full mb-4" />}>
-              <InstallmentsFilters />
-            </Suspense>
-            <Suspense fallback={<div className="space-y-3 mt-4">{Array.from({length:6}).map((_,i)=><Skeleton key={i} className="h-12 w-full"/>)}</div>}>
-              <InstallmentsTable />
-            </Suspense>
-          </div>
+          <Suspense fallback={<div className="space-y-3 mt-4">{Array.from({length:6}).map((_,i)=><Skeleton key={i} className="h-12 w-full"/>)}</div>}>
+            <InstallmentsTable />
+          </Suspense>
         </div>
       </Container>
     </>
