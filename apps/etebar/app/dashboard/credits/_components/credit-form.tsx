@@ -17,7 +17,7 @@ import { INSTALLMENT_OPTIONS } from '@/lib/constants/credit'
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
 
-// ── فرم کامل (ADMIN+) ──────────────────────────────────────────
+// ── فرم کامل برای نقش‌های مدیریتی ─────────────────────────────
 function FullCreditForm() {
   const router = useRouter()
   const createCredit = useCreateCredit()
@@ -87,7 +87,6 @@ function FullCreditForm() {
                 dir="ltr"
               />
             </div>
-
             <div className="space-y-1.5">
               <Label>تعداد اقساط باقی‌مانده</Label>
               <p className="text-xs text-muted-foreground -mt-0.5">تعداد اقساط بدهی قبلی که هنوز پرداخت نشده</p>
@@ -120,8 +119,7 @@ function FullCreditForm() {
 
       <div className="card p-5 flex items-center justify-between gap-3">
         <Button type="button" variant="outline" onClick={() => router.push('/dashboard/credits')}>
-          <KeenIcon icon="arrow-right" className="me-1.5" />
-          انصراف
+          <KeenIcon icon="arrow-right" className="me-1.5" />انصراف
         </Button>
         <Button type="submit" variant="primary" disabled={createCredit.isPending}>
           {createCredit.isPending
@@ -133,17 +131,15 @@ function FullCreditForm() {
   )
 }
 
-// ── فرم درخواست (PERSONNEL و سایر نقش‌های محدود) ──────────────
+// ── فرم درخواست برای پرسنل ─────────────────────────────────────
 function RequestCreditForm() {
   const router = useRouter()
   const createCredit = useCreateCredit()
 
-  const { handleSubmit, setValue, watch, register, formState: { errors } } = useForm<CreditRequestValues>({
+  const { handleSubmit, register, formState: { errors } } = useForm<CreditRequestValues>({
     resolver: zodResolver(creditRequestSchema),
-    defaultValues: { personnelId: '', reviewNote: '' },
+    defaultValues: { reviewNote: '' },
   })
-
-  const watchedPersonnelId = watch('personnelId')
 
   const onSubmit = async (data: CreditRequestValues) => {
     await createCredit.mutateAsync(data as any)
@@ -154,43 +150,54 @@ function RequestCreditForm() {
     <form onSubmit={handleSubmit(onSubmit)}>
       <div className="card p-6 mb-5">
         <div className="mb-6">
-          <h3 className="font-semibold text-base mb-1">درخواست اعتبار</h3>
+          <h3 className="font-semibold text-base mb-1">درخواست تخصیص اعتبار</h3>
           <p className="text-sm text-muted-foreground">
-            درخواست خود را ثبت کنید. مقادیر سقف ماهانه و بدهی توسط اپراتور تکمیل و سپس توسط مدیریت تأیید می‌شود.
+            درخواست خود را ثبت کنید تا کارشناس اطلاعات مالی را تکمیل و مدیریت تأیید نهایی را انجام دهد.
           </p>
         </div>
 
-        <div className="space-y-5 max-w-xl">
-          <div className="rounded-lg border border-info/30 bg-info/5 px-4 py-3 text-sm text-info">
-            <KeenIcon icon="information-2" className="me-1.5 inline-block" />
-            پس از ثبت درخواست، کارشناس اطلاعات مالی را تکمیل و مدیریت تأیید نهایی را انجام می‌دهد.
-          </div>
+        {/* راهنمای فرآیند */}
+        <div className="mb-6 rounded-xl border border-border bg-muted/30 p-5 max-w-xl">
+          <p className="text-sm font-medium mb-3">فرآیند تخصیص اعتبار</p>
+          <ol className="space-y-2.5 text-sm text-muted-foreground">
+            <li className="flex gap-2.5">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold">۱</span>
+              <span>شما این درخواست را ثبت می‌کنید</span>
+            </li>
+            <li className="flex gap-2.5">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold">۲</span>
+              <span>کارشناس مالی، بدهی جاری و اقساط باقی‌مانده را از سوابق شما تکمیل می‌کند</span>
+            </li>
+            <li className="flex gap-2.5">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold">۳</span>
+              <span>مدیریت سقف ماهانه کسر از حقوق را تعیین و تأیید می‌کند</span>
+            </li>
+            <li className="flex gap-2.5">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold">۴</span>
+              <span>پس از تأیید، می‌توانید از فروشگاه‌های طرف قرارداد درخواست معرفی‌نامه بدهید</span>
+            </li>
+          </ol>
+        </div>
 
+        <div className="space-y-4 max-w-xl">
           <div className="space-y-1.5">
-            <Label>پرسنل <span className="text-destructive">*</span></Label>
-            <PersonnelSelector
-              value={watchedPersonnelId}
-              onChange={(id) => setValue('personnelId', id, { shouldValidate: true })}
-              error={errors.personnelId?.message}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label>توضیحات درخواست (اختیاری)</Label>
+            <Label htmlFor="reviewNote">توضیحات (اختیاری)</Label>
+            <p className="text-xs text-muted-foreground -mt-0.5">در صورت نیاز، دلیل یا نکات خاص درخواست خود را بنویسید</p>
             <textarea
+              id="reviewNote"
               {...register('reviewNote')}
               rows={3}
-              placeholder="دلیل درخواست اعتبار یا نکات مهم..."
+              placeholder="مثال: نیاز به خرید لوازم خانگی دارم..."
               className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none"
             />
+            {errors.reviewNote && <p className="text-destructive text-xs">{errors.reviewNote.message}</p>}
           </div>
         </div>
       </div>
 
       <div className="card p-5 flex items-center justify-between gap-3">
         <Button type="button" variant="outline" onClick={() => router.push('/dashboard/credits')}>
-          <KeenIcon icon="arrow-right" className="me-1.5" />
-          انصراف
+          <KeenIcon icon="arrow-right" className="me-1.5" />انصراف
         </Button>
         <Button type="submit" variant="primary" disabled={createCredit.isPending}>
           {createCredit.isPending
@@ -211,9 +218,5 @@ export function CreditForm() {
     return <div className="card p-8 text-center text-muted-foreground">در حال بارگذاری...</div>
   }
 
-  if (FULL_ACCESS_ROLES.includes(role)) {
-    return <FullCreditForm />
-  }
-
-  return <RequestCreditForm />
+  return FULL_ACCESS_ROLES.includes(role) ? <FullCreditForm /> : <RequestCreditForm />
 }

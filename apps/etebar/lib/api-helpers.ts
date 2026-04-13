@@ -8,6 +8,7 @@ interface AppUser {
   email: string
   role: string
   organizationId?: string | null
+  phone?: string | null
 }
 
 export function jsonError(message: string, status = 400) {

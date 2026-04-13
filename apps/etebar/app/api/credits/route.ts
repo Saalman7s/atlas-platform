@@ -66,30 +66,23 @@ export async function POST(req: NextRequest) {
 
   const isFullAccess = FULL_ACCESS_ROLES.includes(user.role)
 
-  // ── تعیین organizationId ───────────────────────────────────
-  // برای نقش‌های مدیریتی: از session یا از Personnel
-  // برای PERSONNEL: از Personnel خود پرسنل
-  let organizationId: string | null = user.organizationId ?? null
-
+  // ── نقش‌های مدیریتی: فرم کامل ──────────────────────────────
   if (isFullAccess) {
-    // SUPER_ADMIN ممکن است organizationId در session نداشته باشد؛
-    // در این صورت از Personnel انتخاب‌شده می‌گیریم
+    const parsed = creditFormSchema.safeParse(body)
+    if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
+    const data = parsed.data
+
+    // organizationId: از session یا از Personnel انتخاب‌شده (SUPER_ADMIN بدون org در session)
+    let organizationId: string | null = user.organizationId ?? null
     if (!organizationId) {
-      const reqData = body as { personnelId?: string }
-      if (!reqData?.personnelId) return jsonError('پرسنل انتخاب نشده', 422)
       const personnel = await db.personnel.findUnique({
-        where: { id: reqData.personnelId },
+        where: { id: data.personnelId },
         select: { organizationId: true },
       })
       if (!personnel) return jsonError('پرسنل یافت نشد', 404)
       organizationId = personnel.organizationId
     }
 
-    // validate فرم کامل
-    const parsed = creditFormSchema.safeParse(body)
-    if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
-
-    const data = parsed.data
     try {
       const created = await db.creditRequest.create({
         data: {
@@ -104,43 +97,43 @@ export async function POST(req: NextRequest) {
       })
       return NextResponse.json({ success: true, data: serialize(created) }, { status: 201 })
     } catch (err) {
-      console.error('[POST /api/credits]', err)
+      console.error('[POST /api/credits] admin create:', err)
       return jsonError('خطا در ثبت اعتبار — لطفاً دوباره تلاش کنید', 500)
     }
   }
 
-  // ── کاربر عادی (PERSONNEL, SUPPLIER, ...) ─────────────────
-  // فقط درخواست ثبت می‌کند؛ مقادیر مالی توسط اپراتور پر می‌شود
+  // ── کاربر عادی (PERSONNEL): فقط یادداشت، personnelId از phone/email ──
   const parsed = creditRequestSchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
-  const data = parsed.data
-
-  // اگه organizationId در session نیست، از Personnel می‌گیریم
-  if (!organizationId) {
-    const personnel = await db.personnel.findUnique({
-      where: { id: data.personnelId },
-      select: { organizationId: true },
-    })
-    if (!personnel) return jsonError('پرسنل یافت نشد', 404)
-    organizationId = personnel.organizationId
-  }
+  // پیدا کردن Personnel متناظر با این User (از طریق mobile = user.phone)
+  const personnel = await db.personnel.findFirst({
+    where: {
+      OR: [
+        ...(user.phone ? [{ mobile: user.phone }] : []),
+        ...(user.email ? [{ email: user.email }] : []),
+      ],
+      deletedAt: null,
+    },
+    select: { id: true, organizationId: true },
+  })
+  if (!personnel) return jsonError('رکورد پرسنلی برای حساب شما یافت نشد — با مدیریت تماس بگیرید', 404)
 
   try {
     const created = await db.creditRequest.create({
       data: {
-        organizationId: organizationId!,
-        personnelId: data.personnelId,
+        organizationId: personnel.organizationId,
+        personnelId: personnel.id,
         currentDebt: 0,
         remainingInst: 0,
-        monthlyLimit: 1, // placeholder — اپراتور بعداً ویرایش می‌کند
-        reviewNote: data.reviewNote || null,
+        monthlyLimit: 1, // placeholder — اپراتور بعداً تکمیل می‌کند
+        reviewNote: (parsed.data as any).reviewNote || null,
         createdById: user.id,
       },
     })
     return NextResponse.json({ success: true, data: serialize(created) }, { status: 201 })
   } catch (err) {
-    console.error('[POST /api/credits]', err)
+    console.error('[POST /api/credits] personnel request:', err)
     return jsonError('خطا در ثبت درخواست — لطفاً دوباره تلاش کنید', 500)
   }
 }

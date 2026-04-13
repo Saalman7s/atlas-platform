@@ -9,9 +9,8 @@ export const creditFormSchema = z.object({
   reviewNote: z.string().optional().or(z.literal('')),
 })
 
-// فرم درخواست — برای کاربر عادی (PERSONNEL): فقط پرسنل + یادداشت
+// فرم درخواست — برای PERSONNEL: personnelId از session تعیین می‌شود
 export const creditRequestSchema = z.object({
-  personnelId: z.string().min(1, 'پرسنل الزامی است'),
   reviewNote: z.string().optional().or(z.literal('')),
 })
 
