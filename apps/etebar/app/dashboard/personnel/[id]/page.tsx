@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { db } from '@/lib/db';
 import { requireAuth } from '@/lib/current-user';
 import { redirect, notFound } from 'next/navigation';
+import { toJalali } from '@atlas/persian-date';
 import { Container } from '@/components/common/container';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { UserHero } from '@/components/common/user-hero';
@@ -23,11 +24,18 @@ export default async function PersonnelProfilePage({ params }: { params: Promise
   const person = await db.personnel.findFirst({ where });
   if (!person) notFound();
 
-  const credits = await db.creditRequest.findMany({
-    where: { personnelId: id },
-    orderBy: { createdAt: 'desc' },
-    take: 5,
-  });
+  const [credits, latestCredit] = await Promise.all([
+    db.creditRequest.findMany({
+      where: { personnelId: id },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+    }),
+    db.creditRequest.findFirst({
+      where: { personnelId: id },
+      select: { status: true, monthlyLimit: true, approvedAt: true },
+      orderBy: { createdAt: 'desc' },
+    }),
+  ]);
   const introductions = await db.introduction.findMany({
     where: { personnelId: id, status: 'ACTIVE' },
     orderBy: { createdAt: 'desc' },
@@ -85,7 +93,12 @@ export default async function PersonnelProfilePage({ params }: { params: Promise
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 lg:gap-7.5">
           <div className="col-span-1">
             <div className="grid gap-5 lg:gap-7.5">
-              <AboutCard personnel={person as any} />
+              <AboutCard
+                personnel={person as any}
+                creditStatus={latestCredit?.status ?? null}
+                monthlyLimit={latestCredit?.status === 'APPROVED' ? Number(latestCredit.monthlyLimit) : null}
+                creditApprovedAt={latestCredit?.status === 'APPROVED' ? (latestCredit.approvedAt ?? null) : null}
+              />
               <WorkExperienceCard personnel={person as any} />
             </div>
           </div>

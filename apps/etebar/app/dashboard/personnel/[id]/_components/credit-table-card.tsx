@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Progress } from '@/components/ui/progress';
+import { toJalali } from '@atlas/persian-date';
 
 const creditStatusLabel: Record<string, string> = {
   PENDING: 'در انتظار', FINANCIAL_REVIEW: 'بررسی مالی',
@@ -23,7 +23,6 @@ interface CreditRow {
   id: string;
   status: string;
   monthlyLimit: unknown;
-  supplier: { name: string };
   createdAt: Date;
 }
 
@@ -42,10 +41,9 @@ export function CreditTableCard({ credits, personnelId }: Props) {
         {credits.length === 0 ? (
           <p className="text-sm text-secondary-foreground p-5 text-center">درخواستی ثبت نشده</p>
         ) : (
-          <Table>
+        <Table>
             <TableHeader className="bg-muted">
               <TableRow>
-                <TableHead className="min-w-40 font-normal! text-secondary-foreground! h-10">فروشگاه</TableHead>
                 <TableHead className="min-w-36 font-normal! text-secondary-foreground! h-10">سقف ماهانه (ریال)</TableHead>
                 <TableHead className="min-w-28 font-normal! text-secondary-foreground! h-10">تاریخ</TableHead>
                 <TableHead className="min-w-24 font-normal! text-secondary-foreground! h-10">وضعیت</TableHead>
@@ -54,10 +52,9 @@ export function CreditTableCard({ credits, personnelId }: Props) {
             <TableBody>
               {credits.map((cr) => (
                 <TableRow key={cr.id}>
-                  <TableCell className="text-sm font-medium text-mono py-2">{cr.supplier.name}</TableCell>
                   <TableCell className="text-sm text-secondary-foreground py-2">{fmt(cr.monthlyLimit)}</TableCell>
                   <TableCell className="text-sm text-secondary-foreground py-2">
-                    {new Date(cr.createdAt).toLocaleDateString('fa-IR')}
+                    {toJalali(new Date(cr.createdAt))}
                   </TableCell>
                   <TableCell className="py-2">
                     <Badge variant={creditStatusVariant[cr.status] ?? 'secondary'} appearance="light" size="sm">

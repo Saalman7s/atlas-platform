@@ -11,8 +11,8 @@ import {
 import { usePersonnelList } from '@/hooks/use-personnel'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { KeenIcon } from '@/components/ui/keenicons'
-import { StatusBadge } from './status-badge'
 import { PersonnelActions } from './personnel-actions'
 import { employmentTypeLabels } from '@/lib/constants/personnel'
 import { UserAvatar } from '@/components/ui/user-avatar'
@@ -27,7 +27,8 @@ interface PersonnelRow {
   department: string | null
   employmentType: string
   status: string
-  maxCredit: string | null
+  creditStatus: string | null
+  monthlyLimit: string | null
 }
 
 export function PersonnelTable() {
@@ -151,19 +152,27 @@ export function PersonnelTable() {
       cell: ({ getValue }) => employmentTypeLabels[getValue() as string] ?? (getValue() as string),
     },
     {
-      accessorKey: 'status',
-      header: () => (
-        <button type="button" className="flex items-center" onClick={() => toggleSort('status')}>
-          وضعیت <SortIcon field="status" />
-        </button>
-      ),
-      size: 100,
-      cell: ({ getValue }) => <StatusBadge status={getValue() as string} />,
+      accessorKey: 'creditStatus',
+      header: 'وضعیت اعتبار',
+      size: 110,
+      cell: ({ getValue }) => {
+        const s = getValue() as string | null
+        if (!s) return <Badge variant="secondary" appearance="light" size="sm">بدون پرونده</Badge>
+        const map: Record<string, { label: string; variant: 'success' | 'warning' | 'info' | 'destructive' | 'secondary' }> = {
+          APPROVED:         { label: 'فعال',          variant: 'success' },
+          PENDING:          { label: 'در انتظار',      variant: 'warning' },
+          FINANCIAL_REVIEW: { label: 'بررسی مالی',    variant: 'info' },
+          REJECTED:         { label: 'رد شده',         variant: 'destructive' },
+          CANCELLED:        { label: 'لغو شده',        variant: 'secondary' },
+        }
+        const { label, variant } = map[s] ?? { label: s, variant: 'secondary' as const }
+        return <Badge variant={variant} appearance="light" size="sm">{label}</Badge>
+      },
     },
     {
-      accessorKey: 'maxCredit',
+      accessorKey: 'monthlyLimit',
       header: () => (
-        <button type="button" className="flex items-center" onClick={() => toggleSort('maxCredit')}>
+        <button type="button" className="flex items-center" onClick={() => toggleSort('monthlyLimit')}>
           سقف اعتبار <SortIcon field="maxCredit" />
         </button>
       ),

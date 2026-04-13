@@ -7,11 +7,21 @@ import { PersonnelStatus, EmploymentType } from '@/lib/db'
 function serializePersonnel(item: {
   monthlyLimit: { toString(): string }
   currentDebt: { toString(): string }
-} & Record<string, unknown>) {
+  creditRequests?: { status: string; monthlyLimit: { toString(): string } }[]
+} & Record<string, unknown>): Record<string, unknown> {
+  // آخرین CreditRequest (بر اساس ترتیب createdAt desc)
+  const latestCredit = item.creditRequests?.[0] ?? null
+  const creditStatus = latestCredit?.status ?? null
+  // monthlyLimit از APPROVED می‌آید (اگر APPROVED باشد) وگرنه از Personnel
+  const monthlyLimit = latestCredit?.status === 'APPROVED'
+    ? toDecimalString(latestCredit.monthlyLimit)
+    : toDecimalString(item.monthlyLimit)
+  const { creditRequests: _cr, ...rest } = item
   return {
-    ...item,
-    monthlyLimit: toDecimalString(item.monthlyLimit),
+    ...rest,
+    monthlyLimit,
     currentDebt: toDecimalString(item.currentDebt),
+    creditStatus,
   }
 }
 
@@ -47,6 +57,13 @@ export async function GET(req: NextRequest) {
     skip: (page - 1) * limit,
     take: limit,
     orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+    include: {
+      creditRequests: {
+        select: { status: true, monthlyLimit: true },
+        take: 1,
+        orderBy: { createdAt: 'desc' },
+      },
+    },
   }),
   db.personnel.count({ where }),
   ])
@@ -96,7 +113,6 @@ export async function POST(req: NextRequest) {
       city: data.city || null,
       province: data.province || null,
       status: data.status,
-      monthlyLimit: data.maxCreditAmount,
       createdById: user.id,
     },
   })

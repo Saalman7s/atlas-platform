@@ -7,15 +7,31 @@ function serialize(item: { monthlyLimit: { toString(): string }; currentDebt: { 
   return { ...item, monthlyLimit: toDecimalString(item.monthlyLimit), currentDebt: toDecimalString(item.currentDebt) }
 }
 
-export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
   const organizationId = getOrgFilter(user)
   const { id } = await params
 
-  const item = await db.personnel.findFirst({ where: { id, organizationId: organizationId ?? undefined, deletedAt: null } })
+  const item = await db.personnel.findFirst({
+    where: { id, organizationId: organizationId ?? undefined, deletedAt: null },
+    include: {
+      creditRequests: {
+        select: { status: true, monthlyLimit: true },
+        take: 1,
+        orderBy: { createdAt: 'desc' },
+      },
+    },
+  })
   if (!item) return jsonError('پرسنل یافت نشد', 404)
-  return NextResponse.json({ success: true, data: serialize(item) })
+  const latestCredit = item.creditRequests[0]
+  const creditStatus = latestCredit?.status ?? null
+  const monthlyLimit = latestCredit?.status === 'APPROVED' ? latestCredit.monthlyLimit : item.monthlyLimit
+  const { creditRequests: _cr, ...rest } = item
+  return NextResponse.json({
+    success: true,
+    data: { ...serialize({ ...rest, monthlyLimit }), creditStatus },
+  })
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -56,14 +72,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       city: data.city || null,
       province: data.province || null,
       status: data.status,
-      monthlyLimit: data.maxCreditAmount,
     },
   })
 
   return NextResponse.json({ success: true, data: serialize(updated) })
 }
 
-export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(_req2: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
   const organizationId = getOrgFilter(user)

@@ -90,8 +90,9 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
             </TableRow>
             <TableRow>
               <TableCell className="py-2.5 text-secondary-foreground font-normal">سقف اعتبار ماهانه</TableCell>
-              <TableCell className="py-2.5 text-primary font-medium">{fmt(p.monthlyLimit)} ریال</TableCell>
-              <TableCell className="py-2.5 text-end"><InlineEdit field="monthlyLimit" current={String(p.monthlyLimit ?? 0)} ltr /></TableCell>
+              <TableCell className="py-2.5 text-primary font-medium" colSpan={2}>
+                {Number(p.monthlyLimit) > 0 ? <>{fmt(p.monthlyLimit)} ریال</> : <span className="text-muted-foreground text-xs">از پرونده اعتباری تعیین می‌شود</span>}
+              </TableCell>
             </TableRow>
             <TableRow>
               <TableCell className="py-2.5 text-secondary-foreground font-normal">بدهی فعلی</TableCell>

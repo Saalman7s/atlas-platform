@@ -23,6 +23,7 @@ interface PersonnelRow {
   department: string | null
   employmentType: string
   status: string
+  creditStatus: string | null
   monthlyLimit: string | null
 }
 
@@ -131,7 +132,18 @@ export function PersonnelCards() {
               </div>
             </CardContent>
             <CardFooter className="justify-between px-5 py-3 border-t border-border gap-2">
-              <StatusBadge status={item.status} />
+              {(() => {
+                const map: Record<string, { label: string; variant: 'success' | 'warning' | 'info' | 'destructive' | 'secondary' }> = {
+                  APPROVED:         { label: 'فعال',       variant: 'success' },
+                  PENDING:          { label: 'در انتظار',   variant: 'warning' },
+                  FINANCIAL_REVIEW: { label: 'بررسی مالی', variant: 'info' },
+                  REJECTED:         { label: 'رد شده',      variant: 'destructive' },
+                  CANCELLED:        { label: 'لغو شده',     variant: 'secondary' },
+                }
+                const s = item.creditStatus
+                const { label, variant } = (s && map[s]) ? map[s] : { label: 'بدون پرونده', variant: 'secondary' as const }
+                return <Badge variant={variant}>{label}</Badge>
+              })()}
               <PersonnelActions id={item.id} name={`${item.firstName} ${item.lastName}`} />
             </CardFooter>
           </Card>

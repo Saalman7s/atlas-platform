@@ -36,7 +36,6 @@ export const personnelFormSchema = z.object({
   city: z.string().optional().or(z.literal('')),
   province: z.string().optional().or(z.literal('')),
   status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED', 'RETIRED']),
-  maxCreditAmount: z.coerce.number().min(0, 'سقف اعتبار نمی‌تواند منفی باشد'),
   organizationId: z.string().optional(),
 })
 

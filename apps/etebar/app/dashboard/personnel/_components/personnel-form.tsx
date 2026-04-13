@@ -47,7 +47,6 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
       gender: 'MALE',
       employmentType: 'PERMANENT',
       status: 'ACTIVE',
-      maxCreditAmount: 0,
       ...defaultValues,
     },
   })
@@ -198,11 +197,6 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
             <Label htmlFor="shebaNumber">شماره شبا</Label>
             <Input id="shebaNumber" {...register('shebaNumber')} dir="ltr" placeholder="IR000000000000000000000000" maxLength={26} className="mt-1" />
             <FieldError name="shebaNumber" />
-          </div>
-          <div>
-            <Label htmlFor="maxCreditAmount">سقف اعتبار (ریال)</Label>
-            <Input id="maxCreditAmount" type="number" min={0} {...register('maxCreditAmount', { valueAsNumber: true })} dir="ltr" className="mt-1" />
-            <FieldError name="maxCreditAmount" />
           </div>
         </div>
       )}
