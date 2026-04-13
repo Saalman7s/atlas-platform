@@ -33,7 +33,7 @@ export default async function DashboardPage() {
     monthInstallments,
     monthExpenses,
   ] = await Promise.all([
-    db.creditRequest.findMany({ where, include: { supplier: { select: { name: true } }, personnel: { select: { firstName: true, lastName: true } } }, orderBy: { createdAt: 'desc' }, take: 5 }),
+    db.creditRequest.findMany({ where, include: { personnel: { select: { firstName: true, lastName: true } } }, orderBy: { createdAt: 'desc' }, take: 5 }),
     db.installment.findMany({ where: { ...where, status: 'PENDING' }, include: { personnel: { select: { firstName: true, lastName: true } }, supplier: { select: { name: true } } }, orderBy: { invoiceDate: 'asc' }, take: 5 }),
     db.installment.count({ where: { ...where, status: 'OVERDUE' } }),
     db.installment.aggregate({ where: { ...where, status: 'OVERDUE' }, _sum: { installmentValue: true } }),
@@ -133,7 +133,6 @@ export default async function DashboardPage() {
                       <div key={c.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
                         <div className="flex flex-col gap-0.5 min-w-0">
                           <span className="text-sm font-medium truncate">{c.personnel.firstName} {c.personnel.lastName}</span>
-                          <span className="text-xs text-muted-foreground">{c.supplier.name}</span>
                         </div>
                         <Badge variant={st.variant} appearance="light" size="sm">{st.label}</Badge>
                       </div>

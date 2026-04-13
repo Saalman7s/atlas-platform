@@ -83,7 +83,7 @@ export function createAuthOptions(config: AtlasAuthConfig): NextAuthOptions {
     ],
     session: { strategy: "jwt", maxAge: 30 * 24 * 60 * 60 },
     callbacks: {
-      async jwt({ token, user }: { token: JWT; user?: unknown }) {
+      async jwt({ token, user, trigger, session }: { token: JWT; user?: unknown; trigger?: string; session?: { organizationId?: string } }) {
         if (user) {
           const u = user as AtlasUserShape
           token.id = u.id
@@ -91,6 +91,9 @@ export function createAuthOptions(config: AtlasAuthConfig): NextAuthOptions {
           token.organizationId = u.organizationId
           token.phone = u.phone
           token.lastLoginAt = u.lastLoginAt
+        }
+        if (trigger === "update" && session?.organizationId !== undefined) {
+          token.organizationId = session.organizationId
         }
         return token
       },

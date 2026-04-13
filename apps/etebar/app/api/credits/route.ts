@@ -17,16 +17,19 @@ export async function GET(req: NextRequest) {
   const limit = parseInt(sp.get('limit') ?? '20')
   const status = sp.get('status') ?? ''
   const search = sp.get('search') ?? ''
-  const supplierId = sp.get('supplierId') ?? ''
+  const noIntroduction = sp.get('noIntroduction') === 'true'
+  const personnelId = sp.get('personnelId') ?? ''
 
   const where = {
     ...(organizationId ? { organizationId } : {}),
     ...(status ? { status: status as any } : {}),
-    ...(supplierId ? { supplierId } : {}),
+    ...(noIntroduction ? { introductions: { none: {} } } : {}),
+    ...(personnelId && personnelId !== '__none__' ? { personnelId } : personnelId === '__none__' ? { id: '' } : {}),
     ...(search ? { OR: [
       { personnel: { firstName: { contains: search, mode: 'insensitive' as const } } },
       { personnel: { lastName: { contains: search, mode: 'insensitive' as const } } },
-      { supplier: { name: { contains: search, mode: 'insensitive' as const } } },
+      { personnel: { personnelCode: { contains: search, mode: 'insensitive' as const } } },
+      { personnel: { nationalCode: { contains: search, mode: 'insensitive' as const } } },
     ]} : {}),
   }
 
@@ -34,8 +37,7 @@ export async function GET(req: NextRequest) {
     db.creditRequest.findMany({
       where,
       include: {
-        personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true } },
-        supplier: { select: { id: true, name: true, code: true } },
+        personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true, nationalCode: true, department: true } },
       },
       orderBy: { createdAt: 'desc' },
       skip: (page - 1) * limit,
@@ -57,9 +59,9 @@ export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
   const organizationId = requireOrganizationId(user)
-  if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
+  if (!organizationId) return jsonError('سازمان مشخص نشده — لطفاً از هدر یک سازمان فعال انتخاب کنید', 400)
 
-    const parsed = creditFormSchema.safeParse(await req.json())
+  const parsed = creditFormSchema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
   const data = parsed.data
@@ -67,7 +69,6 @@ export async function POST(req: NextRequest) {
     data: {
       organizationId,
       personnelId: data.personnelId,
-      supplierId: data.supplierId,
       currentDebt: data.currentDebt,
       remainingInst: data.remainingInst,
       monthlyLimit: data.monthlyLimit,

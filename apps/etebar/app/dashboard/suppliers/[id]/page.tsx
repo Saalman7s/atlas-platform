@@ -25,18 +25,18 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
     where: { id },
     include: {
       contracts: { orderBy: { createdAt: 'desc' }, take: 5 },
-      creditRequests: {
+      introductions: {
         orderBy: { createdAt: 'desc' }, take: 5,
         include: { personnel: { select: { firstName: true, lastName: true } } },
       },
-      _count: { select: { creditRequests: true, contracts: true } },
+      _count: { select: { introductions: true, contracts: true } },
     },
   })
   if (!supplier) notFound()
 
-  const creditAgg = await db.creditRequest.aggregate({
+  const introAgg = await db.introduction.aggregate({
     _sum: { monthlyLimit: true },
-    where: { supplierId: id, status: 'APPROVED' },
+    where: { supplierId: id, status: 'ACTIVE' },
   })
 
   const initials = supplier.name.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase()
@@ -81,7 +81,7 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <span>{supplier._count.contracts.toLocaleString('fa-IR')} قرارداد</span>
                 <span>•</span>
-                <span>{supplier._count.creditRequests.toLocaleString('fa-IR')} اعتبار</span>
+                <span>{supplier._count.introductions.toLocaleString('fa-IR')} معرفی‌نامه</span>
               </div>
             </div>
           </div>
@@ -93,9 +93,9 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
           </div>
           <SupplierContractsCard contracts={supplier.contracts as any} supplierId={id} />
           <SupplierCreditsCard
-              totalApproved={Number(creditAgg._sum?.monthlyLimit ?? 0)}
-              creditCount={supplier._count.creditRequests}
-              recentCredits={supplier.creditRequests}
+              totalApproved={Number(introAgg._sum?.monthlyLimit ?? 0)}
+              creditCount={supplier._count.introductions}
+              recentCredits={supplier.introductions}
             />
           </div>
         </div>

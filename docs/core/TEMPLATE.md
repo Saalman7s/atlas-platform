@@ -1346,3 +1346,420 @@ getHeight(ref.current)  // height + marginTop + marginBottom
 - [ ] RTL: از `start`/`end` استفاده شده
 - [ ] `npx tsc --noEmit` بدون خطا است
 - [ ] `pnpm lint` بدون خطا است
+
+---
+
+## Button — props کامل
+
+```tsx
+// variants: primary | mono | destructive | secondary | outline | dashed | ghost | dim | foreground | inverse
+// ⚠️ success و warning وجود ندارد — از secondary یا outline استفاده کن
+// size: lg | md (default) | sm | icon
+// shape: default | circle
+// mode: default | icon | link | input
+// underlined: solid | dashed  (فقط با mode="link")
+
+// لینک‌مانند
+<Button mode="link" asChild><Link href="/path">متن</Link></Button>
+<Button mode="link" underlined="dashed" asChild><Link href="/path">متن</Link></Button>
+
+// icon-only
+<Button size="icon" variant="ghost"><KeenIcon icon="dots-vertical" /></Button>
+
+// دایره‌ای
+<Button shape="circle" variant="primary">+</Button>
+```
+
+---
+
+## Tabs — variants کامل
+
+```tsx
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+// variant: default (با پس‌زمینه) | line (زیرخط — پرکاربردترین) | button
+// size: lg | md | sm | xs
+// shape: default | pill
+
+// line — برای header صفحات
+<Tabs defaultValue="all">
+  <TabsList variant="line" className="w-full px-5 mb-5">
+    <TabsTrigger value="all">همه</TabsTrigger>
+    <TabsTrigger value="active">فعال</TabsTrigger>
+  </TabsList>
+  <TabsContent value="all">...</TabsContent>
+</Tabs>
+```
+
+---
+
+## Dialog — DialogBody
+
+مترونیک `DialogBody` را اضافه کرده که padding داخلی dialog را کنترل می‌کند:
+
+```tsx
+import {
+  Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle,
+  DialogDescription, DialogBody, DialogFooter, DialogClose,
+} from '@/components/ui/dialog'
+
+<Dialog>
+  <DialogTrigger asChild><Button>باز کن</Button></DialogTrigger>
+  <DialogContent className="max-w-lg">
+    <DialogHeader className="border-0">
+      <DialogTitle>عنوان</DialogTitle>
+      <DialogDescription>توضیح</DialogDescription>
+    </DialogHeader>
+    <DialogBody className="flex flex-col gap-4 py-4">
+      {/* محتوا */}
+    </DialogBody>
+    <DialogFooter>
+      <DialogClose asChild><Button variant="outline">انصراف</Button></DialogClose>
+      <Button>تأیید</Button>
+    </DialogFooter>
+  </DialogContent>
+</Dialog>
+```
+
+---
+
+## Sheet — SheetBody (کامل)
+
+```tsx
+import {
+  Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle,
+  SheetBody, SheetFooter, SheetClose,
+} from '@/components/ui/sheet'
+
+// در RTL:
+// side="left"  → drawer فرم از انتهای صفحه (end/چپ)
+// side="right" → sidebar موبایل از ابتدا (start/راست)
+
+<Sheet>
+  <SheetTrigger asChild><Button>باز کن</Button></SheetTrigger>
+  <SheetContent side="left" className="p-0 gap-0 sm:w-[500px] sm:max-w-none">
+    <SheetHeader className="p-5 border-b border-border">
+      <SheetTitle>عنوان drawer</SheetTitle>
+    </SheetHeader>
+    <SheetBody className="p-5">
+      {/* محتوا */}
+    </SheetBody>
+    <SheetFooter className="p-5 border-t border-border">
+      <SheetClose asChild><Button variant="outline">بستن</Button></SheetClose>
+      <Button>ذخیره</Button>
+    </SheetFooter>
+  </SheetContent>
+</Sheet>
+```
+
+---
+
+## Topbar Components — چت، اعلانات، جستجو، منوی کاربر
+
+همه از یک `trigger` prop می‌گیرند.
+```
+Source: vendor/metronic/metronic-tailwind-react-demos/app/components/partials/topbar/
+```
+
+### SearchDialog
+
+```tsx
+// Source: ...partials/dialogs/search/search-dialog.tsx
+// ساختار: Dialog + Input + Tabs (mixed/users/docs/settings) + ScrollArea
+// اجزا: SearchMixed | SearchUsers | SearchDocs | SearchSettings | SearchEmpty | SearchNoResults
+<SearchDialog trigger={<Button variant="ghost" size="icon"><KeenIcon icon="magnifier" /></Button>} />
+```
+
+### NotificationsSheet
+
+```tsx
+// Source: ...partials/topbar/notifications-sheet.tsx
+// ساختار: Sheet (side="left") + Tabs (all/inbox/alerts) + ScrollArea + notification items
+// هر آیتم اعلان در notifications/item-*.tsx
+<NotificationsSheet
+  trigger={
+    <Button variant="ghost" size="icon" className="relative">
+      <KeenIcon icon="notification" />
+      <Badge variant="primary" shape="circle" size="xs" className="absolute -top-1 -end-1">۳</Badge>
+    </Button>
+  }
+/>
+```
+
+### ChatSheet
+
+```tsx
+// Source: ...partials/topbar/chat-sheet.tsx
+// ساختار: Sheet + لیست مکالمات + پیام‌های in/out + Input ارسال
+// نوع پیام: { avatar, text, time, in?: boolean, out?: boolean, read?: boolean }
+<ChatSheet trigger={<Button variant="ghost" size="icon"><KeenIcon icon="message-text" /></Button>} />
+```
+
+### UserDropdownMenu
+
+```tsx
+// Source: ...partials/topbar/user-dropdown-menu.tsx
+// از next-auth/react (useSession, signOut) و next-themes (useTheme) استفاده می‌کند
+// شامل: avatar + نام + لینک‌های پروفایل + toggle تم dark/light + signOut
+<UserDropdownMenu trigger={<Avatar>...</Avatar>} />
+```
+
+---
+
+## Empty State
+
+### Starter component (card خالی با CTA)
+
+```tsx
+import { Starter } from '@/components/partials/common/starter'
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/components/partials/common/starter.tsx
+
+<Starter
+  image={
+    <>
+      <img src="/media/illustrations/11.svg" className="dark:hidden max-h-[170px]" alt="" />
+      <img src="/media/illustrations/11-dark.svg" className="light:hidden max-h-[170px]" alt="" />
+    </>
+  }
+  title="هنوز موردی ثبت نشده"
+  subTitle={<>برای شروع <Link href="/create" className="link">اینجا کلیک کن</Link></>}
+  engage={{ path: '/create', btnColor: '', label: 'افزودن اول' }}
+/>
+```
+
+### Empty inline (داخل Card)
+
+```tsx
+// مرجع: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/public-profile/empty/components/empty.tsx
+<Card className="p-8 lg:p-12">
+  <CardContent>
+    <div className="grid justify-center py-5">
+      <img src="/media/illustrations/11.svg" className="dark:hidden max-h-[170px]" alt="" />
+      <img src="/media/illustrations/11-dark.svg" className="light:hidden max-h-[170px]" alt="" />
+    </div>
+    <div className="text-lg font-medium text-mono text-center">هنوز موردی وجود ندارد</div>
+    <p className="text-sm text-secondary-foreground text-center">
+      برای شروع <Link href="/create" className="text-sm font-medium link">اینجا کلیک کن</Link>
+    </p>
+  </CardContent>
+</Card>
+```
+
+**تصاویر illustrations:** `1.svg`–`20.svg` (برخی با `-dark` variant)، در `public/media/illustrations/`
+
+---
+
+## صفحات خطا
+
+### error.tsx — خطای runtime در layout segment
+
+```tsx
+// apps/etebar/app/dashboard/error.tsx — نمونه موجود در پروژه
+'use client'
+import { Container } from '@/components/common/container'
+import { Alert, AlertIcon, AlertTitle, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { KeenIcon } from '@/components/ui/keenicons'
+
+export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  return (
+    <Container>
+      <Alert variant="destructive" appearance="light">
+        <AlertIcon><KeenIcon icon="information-2" /></AlertIcon>
+        <AlertTitle>خطایی رخ داده است</AlertTitle>
+        <AlertDescription>{error.message}</AlertDescription>
+        <Button variant="outline" size="sm" className="mt-2" onClick={reset}>تلاش مجدد</Button>
+      </Alert>
+    </Container>
+  )
+}
+```
+
+### not-found.tsx — صفحه ۴۰۴
+
+بصری مرجع: `vendor/metronic/metronic-tailwind-html-demos/dist/html/demo1/authentication/error-404.html`
+
+```tsx
+// app/not-found.tsx
+import Link from 'next/link'
+import { Button } from '@/components/ui/button'
+
+export default function NotFound() {
+  return (
+    <div className="flex flex-col items-center justify-center min-h-screen gap-6 text-center p-8">
+      <div className="text-8xl font-bold text-muted-foreground/30">404</div>
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold text-mono">صفحه پیدا نشد</h1>
+        <p className="text-secondary-foreground max-w-md">
+          صفحه‌ای که دنبال آن می‌گردید وجود ندارد یا جابجا شده است.
+        </p>
+      </div>
+      <Button asChild><Link href="/dashboard">بازگشت به داشبورد</Link></Button>
+    </div>
+  )
+}
+```
+
+### app/error.tsx — خطای global (۵۰۰)
+
+بصری مرجع: `vendor/metronic/metronic-tailwind-html-demos/dist/html/demo1/authentication/error-500.html`
+
+```tsx
+'use client'
+import { Button } from '@/components/ui/button'
+
+export default function GlobalError({ reset }: { reset: () => void }) {
+  return (
+    <html><body>
+      <div className="flex flex-col items-center justify-center min-h-screen gap-6 text-center p-8">
+        <div className="text-8xl font-bold text-muted-foreground/30">500</div>
+        <h1 className="text-2xl font-semibold">خطای سرور</h1>
+        <p className="text-secondary-foreground">مشکلی پیش آمده. لطفاً دوباره تلاش کنید.</p>
+        <Button onClick={reset}>تلاش مجدد</Button>
+      </div>
+    </body></html>
+  )
+}
+```
+
+---
+
+## صفحه خوش‌آمدگویی و Get Started
+
+```tsx
+// مرجع: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/auth/welcome-message/
+// ساختار: WelcomeMessageDialog (open=true هنگام ورود اول) + صفحه get-started
+
+// WelcomeMessageDialog — modal با تصویر و CTA
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/components/partials/dialogs/welcome-message-dialog.tsx
+import { WelcomeMessageDialog } from '@/components/partials/dialogs/welcome-message-dialog'
+
+const [showWelcome, setShowWelcome] = useState(isFirstLogin)
+<WelcomeMessageDialog open={showWelcome} onOpenChange={() => setShowWelcome(false)} />
+
+// AccountDeactivatedDialog — modal برای حساب غیرفعال
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/components/partials/dialogs/account-deactivated-dialog.tsx
+```
+
+---
+
+## Loading States
+
+### ScreenLoader — full screen (قبل از initialize)
+
+```tsx
+import { ScreenLoader } from '@/components/common/screen-loader'
+// Source: vendor/metronic/metronic-tailwind-react-demos/components/common/screen-loader.tsx
+// نمایش: لوگو + متن Loading در مرکز صفحه (fixed inset-0 z-50)
+// کاربرد: در layout.tsx قبل از اینکه layout-initialized class اضافه شود
+
+{!isLayoutInitialized && <ScreenLoader />}
+```
+
+### ContentLoader — داخل صفحه
+
+```tsx
+import { ContentLoader } from '@/components/common/content-loader'
+// Source: vendor/metronic/metronic-tailwind-react-demos/components/common/content-loader.tsx
+// نمایش: spinner انیمیشن + متن Loading، وسط‌چین
+
+{isLoading ? <ContentLoader className="h-64" /> : <DataTable ... />}
+```
+
+---
+
+## Partials — کامپوننت‌های آماده
+
+### Cards
+
+| فایل | کاربرد |
+|------|--------|
+| `card-user-mini.tsx` | کارت کاربر فشرده (avatar + نام + نقش) |
+| `card-project.tsx` | کارت پروژه (عنوان + progress + اعضا) |
+| `card-project-row.tsx` | همان، نمای ردیفی برای لیست |
+| `card-team.tsx` | کارت تیم (لوگو + اعضا) |
+| `card-notification.tsx` | کارت اعلان (آیکون + متن + زمان) |
+| `card-role.tsx` | کارت نقش/دسترسی با checkbox |
+| `card-campaign.tsx` | کارت کمپین با progress bar |
+| `card-add-new.tsx` | کارت دکمه افزودن (نقطه‌چین) |
+
+```tsx
+// مثال card-add-new
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/components/partials/cards/card-add-new.tsx
+<Card className="border-dashed border-2 hover:border-primary cursor-pointer transition-colors">
+  <CardContent className="flex flex-col items-center justify-center gap-2 py-10">
+    <KeenIcon icon="plus-circle" className="size-8 text-muted-foreground" />
+    <span className="text-sm text-muted-foreground">افزودن جدید</span>
+  </CardContent>
+</Card>
+```
+
+### Activities / Timeline
+
+```tsx
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/components/partials/activities/
+// timeline-item.tsx — آیتم با avatar + متن + زمان
+// project-status.tsx — وضعیت با badge
+// login.tsx — رویداد ورود با IP و دستگاه
+
+// الگوی timeline:
+<div className="flex flex-col gap-3">
+  {items.map(item => (
+    <div key={item.id} className="flex items-start gap-3">
+      <Avatar className="size-8 shrink-0">
+        <AvatarImage src={item.avatar} />
+        <AvatarFallback>{getInitials(item.name)}</AvatarFallback>
+      </Avatar>
+      <div className="flex flex-col gap-0.5 flex-1">
+        <span className="text-sm font-medium">{item.title}</span>
+        <span className="text-xs text-muted-foreground">{toJalaliDateTime(item.date)}</span>
+      </div>
+    </div>
+  ))}
+</div>
+```
+
+### Common Partials
+
+| فایل | کاربرد |
+|------|--------|
+| `user-hero.tsx` | header پروفایل با cover image + avatar + نام + tabs |
+| `toolbar.tsx` | Toolbar با breadcrumb و عنوان پویا از route |
+| `faq.tsx` | accordion سوالات متداول |
+| `help.tsx` | card کمک با لینک‌های پشتیبانی |
+| `rating.tsx` | ستاره‌های امتیازدهی |
+| `avatar-input.tsx` | آپلود avatar با پیش‌نمایش + حذف |
+| `hexagon-badge.tsx` | badge شش‌ضلعی برای سطح/رتبه |
+
+---
+
+## Container و Toolbar
+
+هر صفحه dashboard از این ساختار پیروی می‌کند:
+
+```tsx
+import { Container } from '@/components/common/container'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
+// Container: width='fixed' (max-w-[1320px]) | 'fluid' — از settings.container پیروی می‌کند
+// Toolbar: flex row با justify-between، همیشه داخل Container
+
+export default function MyPage() {
+  return (
+    <>
+      <Container>
+        <Toolbar>
+          <ToolbarHeading>
+            <ToolbarTitle>عنوان صفحه</ToolbarTitle>
+          </ToolbarHeading>
+          <ToolbarActions>
+            <Button variant="primary">افزودن</Button>
+          </ToolbarActions>
+        </Toolbar>
+      </Container>
+      <Container>
+        {/* محتوای اصلی */}
+      </Container>
+    </>
+  )
+}
+```
+

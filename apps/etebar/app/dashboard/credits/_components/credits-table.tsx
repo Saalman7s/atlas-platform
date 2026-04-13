@@ -34,7 +34,6 @@ interface CreditRow {
   startDate: string
   endDate: string | null
   personnel: { id: string; firstName: string; lastName: string; personnelCode: string } | null
-  supplier: { name: string } | null
 }
 
 function DeleteDialog({ id, creditNumber, onClose }: { id: string; creditNumber: string; onClose: () => void }) {
@@ -103,11 +102,6 @@ export function CreditsTable() {
       accessorKey: 'creditType',
       header: ({ column }) => <DataGridColumnHeader column={column} title="نوع" />,
       cell: ({ row }) => <span className="text-sm">{creditTypeLabels[row.original.creditType] ?? row.original.creditType}</span>,
-    },
-    {
-      accessorKey: 'supplier',
-      header: ({ column }) => <DataGridColumnHeader column={column} title="فروشگاه" />,
-      cell: ({ row }) => row.original.supplier?.name ?? <span className="text-muted-foreground">-</span>,
     },
     {
       accessorKey: 'totalAmount',

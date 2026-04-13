@@ -201,11 +201,11 @@ model Organization {
   personnel       Personnel[]
   suppliers       Supplier[]
   contracts       Contract[]
-  creditRequests  CreditRequest[]
   introductions   Introduction[]
   installments    Installment[]
   payrollExports  PayrollExport[]
   supplierImports SupplierImport[]
+  creditRequests  CreditRequest[]
   promotions      Promotion[]
 
   @@index([isActive])
@@ -280,7 +280,6 @@ model Supplier {
   contracts       Contract[]
   expenses        Expense[]       @relation("SupplierExpenses")
   supplierImports SupplierImport[]
-  creditRequests  CreditRequest[]
   introductions   Introduction[]
   installments    Installment[]
 
@@ -325,7 +324,6 @@ model CreditRequest {
   id             String              @id @default(uuid())
   organizationId String
   personnelId    String
-  supplierId     String
   currentDebt    Decimal             @default(0) @db.Decimal(15, 0)
   remainingInst  Int                 @default(0)
   monthlyLimit   Decimal             @db.Decimal(15, 0)
@@ -339,7 +337,6 @@ model CreditRequest {
 
   organization   Organization        @relation(fields: [organizationId], references: [id])
   personnel      Personnel           @relation(fields: [personnelId], references: [id])
-  supplier       Supplier            @relation(fields: [supplierId], references: [id])
   createdBy      User?               @relation("CreditRequestCreatedBy", fields: [createdById], references: [id])
   approvedBy     User?               @relation("CreditRequestApprovedBy", fields: [approvedById], references: [id])
   introductions  Introduction[]
@@ -358,6 +355,7 @@ model Introduction {
   creditRequestId String
   introNumber     String
   monthlyLimit    Decimal            @db.Decimal(15, 0)
+  monthlyLimitText String?
   issueDate       DateTime           @default(now())
   expiryDate      DateTime
   status          IntroductionStatus @default(ACTIVE)

@@ -46,7 +46,8 @@
     "vaul": "1.1.2",
     "zod": "4.3.6",
     "zustand": "5.0.11",
-    "@atlas/persian-date": "workspace:*"
+    "@atlas/persian-date": "workspace:*",
+    "@atlas/print": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.2.1",

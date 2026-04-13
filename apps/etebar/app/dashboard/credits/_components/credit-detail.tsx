@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { CheckCircle2, Clock, XCircle, Ban, FileSearch, User, Building2, CreditCard, CalendarDays, StickyNote } from 'lucide-react'
+import { CheckCircle2, Clock, XCircle, Ban, FileSearch, User, CreditCard, CalendarDays, StickyNote } from 'lucide-react'
 import { useCredit, useUpdateCreditStatus } from '@/hooks/use-credits'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
@@ -229,7 +229,6 @@ export function CreditDetail({ id }: { id: string }) {
                     : '—'}
                 />
                 <Row label="کد پرسنلی" value={<span className="font-mono text-xs">{credit.personnel?.personnelCode}</span>} />
-                <Row label="تأمین‌کننده" icon={Building2} value={credit.supplier?.name} />
                 <Row label="سقف ماهانه" icon={CreditCard}
                   value={<span className="font-semibold text-primary">{formatNumber(Number(credit.monthlyLimit))} ریال</span>}
                 />

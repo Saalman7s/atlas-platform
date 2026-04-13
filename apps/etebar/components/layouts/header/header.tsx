@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/sheet'
 import { Container } from '@/components/common/container'
 import { HeaderBreadcrumb } from './header-breadcrumb'
+import { HeaderOrganizationSwitcher } from './header-organization-switcher'
 import { HeaderUserMenu } from './header-user-menu'
 import { NotificationBell } from '@/app/dashboard/notifications/_components/notification-bell'
 import { SidebarMenu } from '../sidebar/sidebar-menu'
@@ -93,6 +94,7 @@ export function Header() {
 
         {/* Actions: bell + user — سمت چپ (end) */}
         <div className="flex items-center gap-3 me-auto lg:me-0 lg:ms-auto">
+          <HeaderOrganizationSwitcher />
           <NotificationBell
             trigger={
               <Button

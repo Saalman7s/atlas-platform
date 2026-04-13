@@ -19,6 +19,17 @@ export const sidebarMenu: MenuItem[] = [
   { title: "لیست پرسنل", path: "/dashboard/personnel", icon: "people", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
   { title: "افزودن پرسنل", path: "/dashboard/personnel/create", icon: "user-plus", roles: ["SUPER_ADMIN", "ADMIN"] },
 
+  { heading: "درخواست‌ها و معرفی‌نامه‌ها", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
+  {
+    title: "معرفی‌نامه‌ها",
+    icon: "file-text",
+    roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"],
+    children: [
+      { title: "لیست معرفی‌نامه‌ها", path: "/dashboard/introductions", icon: "document" },
+      { title: "معرفی‌نامه جدید", path: "/dashboard/introductions/new", icon: "plus-circle" },
+    ],
+  },
+
   { heading: "مدیریت اعتبارات", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
   {
     title: "اعتبارات",

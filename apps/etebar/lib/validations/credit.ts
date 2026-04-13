@@ -2,7 +2,6 @@ import { z } from 'zod'
 
 export const creditFormSchema = z.object({
   personnelId: z.string().min(1, 'پرسنل الزامی است'),
-  supplierId: z.string().min(1, 'تأمین‌کننده الزامی است'),
   currentDebt: z.number().min(0),
   remainingInst: z.number().int().min(0),
   monthlyLimit: z.number().min(1, 'سقف ماهانه الزامی است'),

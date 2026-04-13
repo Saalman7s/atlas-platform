@@ -33,6 +33,7 @@ export async function GET(req: NextRequest) {
     ...(search ? { OR: [
       { firstName: { contains: search, mode: 'insensitive' as const } },
       { lastName: { contains: search, mode: 'insensitive' as const } },
+      { nationalCode: { contains: search, mode: 'insensitive' as const } },
       { personnelCode: { contains: search, mode: 'insensitive' as const } },
     ]} : {}),
     ...(status && Object.values(PersonnelStatus).includes(status as PersonnelStatus) ? { status: status as PersonnelStatus } : {}),

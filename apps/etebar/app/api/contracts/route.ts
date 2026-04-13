@@ -25,6 +25,7 @@ export async function GET(req: NextRequest) {
   const search = searchParams.get('search') ?? ''
   const type = searchParams.get('type') ?? ''
   const status = searchParams.get('status') ?? ''
+  const supplierId = searchParams.get('supplierId') ?? ''
   const sortBy = searchParams.get('sortBy') ?? 'createdAt'
   const sortOrder = (searchParams.get('sortOrder') ?? 'desc') as 'asc' | 'desc'
 
@@ -32,6 +33,7 @@ export async function GET(req: NextRequest) {
     ...(organizationId ? { organizationId } : {}),
     ...(type ? { type: type as ContractType } : {}),
     ...(status ? { status: status as ContractStatus } : {}),
+    ...(supplierId ? { supplierId } : {}),
     ...(search ? { OR: [
       { contractNumber: { contains: search, mode: 'insensitive' as const } },
       { title: { contains: search, mode: 'insensitive' as const } },

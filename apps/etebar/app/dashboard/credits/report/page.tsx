@@ -21,7 +21,7 @@ async function getData(orgId: string) {
   const [items, agg] = await Promise.all([
     db.creditRequest.findMany({
       where: { organizationId: orgId },
-      include: { personnel: { select: { firstName: true, lastName: true } }, supplier: { select: { name: true } } },
+      include: { personnel: { select: { firstName: true, lastName: true } } },
       orderBy: { createdAt: 'desc' }, take: 50,
     }),
     db.creditRequest.groupBy({ by: ['status'], where: { organizationId: orgId }, _count: { id: true } }),
@@ -74,7 +74,7 @@ export default async function CreditsReportPage() {
                 <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm shrink-0">
                   {item.personnel.firstName?.[0]}{item.personnel.lastName?.[0]}
                 </div>
-                <div className="min-w-0"><div className="font-medium text-sm">{item.personnel.firstName} {item.personnel.lastName}</div><div className="text-xs text-muted-foreground">{item.supplier.name}</div></div>
+                <div className="min-w-0"><div className="font-medium text-sm">{item.personnel.firstName} {item.personnel.lastName}</div></div>
               </div>
               <div className="flex items-center gap-4">
                 <span className="text-sm font-medium">{fmt(item.monthlyLimit.toString())} ریال</span>

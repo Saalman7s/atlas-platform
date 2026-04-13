@@ -6,9 +6,12 @@ import { redirect, notFound } from 'next/navigation';
 import { Container } from '@/components/common/container';
 import { UserHero } from '@/components/common/user-hero';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AboutCard } from './_components/about-card';
 import { WorkExperienceCard } from './_components/work-experience-card';
 import { CreditTableCard } from './_components/credit-table-card';
+import { introductionStatusLabels, introductionStatusVariants } from '@/lib/constants/introduction';
 
 export default async function PersonnelProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireAuth().catch(() => null);
@@ -21,6 +24,11 @@ export default async function PersonnelProfilePage({ params }: { params: Promise
 
   const credits = await db.creditRequest.findMany({
     where: { personnelId: id },
+    orderBy: { createdAt: 'desc' },
+    take: 5,
+  });
+  const introductions = await db.introduction.findMany({
+    where: { personnelId: id, status: 'ACTIVE' },
     orderBy: { createdAt: 'desc' },
     take: 5,
     include: { supplier: { select: { name: true } } },
@@ -83,6 +91,26 @@ export default async function PersonnelProfilePage({ params }: { params: Promise
           </div>
           <div className="col-span-2">
             <div className="flex flex-col gap-5 lg:gap-7.5">
+              {introductions.length > 0 && (
+                <Card>
+                  <CardHeader><CardTitle>معرفی‌نامه‌های فعال</CardTitle></CardHeader>
+                  <CardContent className="space-y-3">
+                    {introductions.map((item) => (
+                      <div key={item.id} className="flex items-center justify-between gap-3 border-b border-border pb-3 last:border-0 last:pb-0">
+                        <div className="space-y-1">
+                          <Link href={`/dashboard/introductions/${item.id}`} className="text-sm font-medium hover:text-primary">
+                            {item.introNumber}
+                          </Link>
+                          <p className="text-xs text-muted-foreground">{item.supplier.name}</p>
+                        </div>
+                        <Badge variant={introductionStatusVariants[item.status] ?? 'secondary'}>
+                          {introductionStatusLabels[item.status] ?? item.status}
+                        </Badge>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
               <CreditTableCard credits={credits as any} personnelId={id} />
             </div>
           </div>

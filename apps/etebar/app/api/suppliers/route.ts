@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
       orderBy: { name: 'asc' },
       skip: (page - 1) * limit,
       take: limit,
-      include: { _count: { select: { creditRequests: true, contracts: true } } },
+      include: { _count: { select: { contracts: true } } },
     }),
     db.supplier.count({ where }),
   ])

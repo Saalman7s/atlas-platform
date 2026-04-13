@@ -1,5 +1,5 @@
 # TASKS.md — کارهای باقی‌مانده MVP اعتبار (etebar)
-> آخرین بروزرسانی: 1405/01/03
+> آخرین بروزرسانی: 1405/01/18
 > مرجع: `docs/etebar/PROJECT_CONTEXT.md`, `docs/etebar/FRONTEND_TASKS.md`
 
 ---
@@ -17,14 +17,14 @@
 
 | # | تسک | وضعیت |
 |---|-----|-------|
-| 1.1 | صفحه لیست معرفی‌نامه‌ها: `app/dashboard/introductions/page.tsx` | ❌ |
-| 1.2 | کامپوننت جدول معرفی‌نامه با فیلتر وضعیت و جستجو | ❌ |
-| 1.3 | فرم ایجاد معرفی‌نامه (از روی درخواست اعتبار تأییدشده): `introductions/new/page.tsx` | ❌ |
-| 1.4 | صفحه جزئیات معرفی‌نامه با اطلاعات کامل + وضعیت | ❌ |
-| 1.5 | اضافه کردن بخش معرفی‌نامه‌ها به منوی sidebar در `config/menu.ts` | ❌ |
-| 1.6 | Hook `use-introductions.ts` برای CRUD | ❌ |
-| 1.7 | تغییر وضعیت معرفی‌نامه (ACTIVE→USED/EXPIRED/CANCELLED) از طریق UI | ❌ |
-| 1.8 | نمایش معرفی‌نامه‌های فعال در صفحه جزئیات پرسنل | 🔶 (فقط نام و badge، بدون لینک) |
+| 1.1 | صفحه لیست معرفی‌نامه‌ها: `app/dashboard/introductions/page.tsx` | ✅ |
+| 1.2 | کامپوننت جدول معرفی‌نامه با فیلتر وضعیت و جستجو | ✅ |
+| 1.3 | فرم ایجاد معرفی‌نامه (از روی درخواست اعتبار تأییدشده): `introductions/new/page.tsx` | ✅ |
+| 1.4 | صفحه جزئیات معرفی‌نامه با اطلاعات کامل + وضعیت | ✅ |
+| 1.5 | اضافه کردن بخش معرفی‌نامه‌ها به منوی sidebar در `config/menu.ts` | ✅ |
+| 1.6 | Hook `use-introductions.ts` برای CRUD | ✅ |
+| 1.7 | تغییر وضعیت معرفی‌نامه (ACTIVE→USED/EXPIRED/CANCELLED) از طریق UI | ✅ |
+| 1.8 | نمایش معرفی‌نامه‌های فعال در صفحه جزئیات پرسنل | ✅ |
 
 ---
 
@@ -65,6 +65,7 @@
 | 4.1 | `contracts/[id]/edit/page.tsx` — فرم ویرایش قرارداد (stub فعلی فقط متن دارد) | ❌ |
 | 4.2 | `credits/[id]/edit/page.tsx` — فرم ویرایش/اصلاح درخواست اعتبار | ❌ |
 | 4.3 | `expenses/[id]/edit/page.tsx` — فرم ویرایش هزینه | ❌ |
+| 4.4 | `promotions/[id]/edit/page.tsx` — stub «حذف‌شده»؛ فرم ویرایش یا حذف کامل از منو | ❌ |
 
 ---
 
@@ -72,7 +73,7 @@
 
 | # | تسک | وضعیت |
 |---|-----|-------|
-| 5.1 | صفحه ایجاد سازمان جدید: `organizations/new/page.tsx` | ❌ |
+| 5.1 | صفحه ایجاد سازمان جدید: `organizations/new/page.tsx` (لینک از لیست موجود است اما صفحه نه) | ❌ |
 | 5.2 | صفحه ویرایش سازمان: `organizations/[id]/edit/page.tsx` | ❌ |
 | 5.3 | صفحه جزئیات سازمان: `organizations/[id]/page.tsx` (لیست کاربران، پرسنل، تأمین‌کنندگان) | ❌ |
 
@@ -85,17 +86,19 @@
 | 6.1 | `header-breadcrumb.tsx`: تغییر `ChevronRight` به `ChevronLeft` برای RTL | ❌ |
 | 6.2 | `header.tsx`: `side="right"` در Sheet موبایل — در RTL درست است (sidebar از راست می‌آید)، اما megamenu sheet نیاز به بررسی دارد | 🔶 |
 | 6.3 | `header.tsx` خط actions: `me-auto lg:me-0 lg:ms-auto` — اشکال RTL دارد؛ باید `ms-auto lg:ms-0 lg:me-auto` باشد | ❌ |
+| 6.4 | `logs-list.tsx` خط ۷۶: `toLocaleString('fa-IR')` — نقض policy تاریخ جلالی (باید `toJalaliDateTime` شود) | ❌ |
 
 ---
 
 ## ۷. تاریخ جلالی (Persian Dates)
 
-**مطابق AGENTS.md باید از `@atlas/persian-date` استفاده شود نه `toLocaleDateString('fa-IR')`**
+**مطابق AGENTS.md باید از `@atlas/persian-date` استفاده شود نه `toLocaleDateString('fa-IR')` یا `toLocaleString('fa-IR')`**
 
 | # | تسک | وضعیت |
 |---|-----|-------|
-| 7.1 | جایگزینی ۱۶ مورد `toLocaleDateString('fa-IR')` با `toJalali` / `toJalaliDateTime` در سراسر `app/dashboard` | ❌ |
-| 7.2 | فایل‌های اولویت‌دار: `promotions-table.tsx`, `promotion-detail.tsx`, `expense-detail.tsx`, `contracts-table.tsx`, `logs-list.tsx`, `supplier-credits-card.tsx` | ❌ |
+| 7.1 | جایگزینی ۳۲ مورد `toLocaleDateString/toLocaleString('fa-IR')` در ۱۹ فایل با `toJalali` / `toJalaliDateTime` | ❌ |
+| 7.2 | فایل‌های اولویت‌دار: `promotions-table.tsx`, `promotion-detail.tsx`, `contracts-table.tsx`, `logs-list.tsx`, `personnel-table.tsx`, `personnel-cards.tsx`, `dashboard-activity-stats.tsx` | ❌ |
+| 7.3 | `expense-detail.tsx` — قبلاً با `toJalali` اصلاح شده، نیازی به تغییر ندارد | ✅ |
 
 ---
 
@@ -106,8 +109,8 @@
 | 8.1 | گزارش مالی (`reports/financial`): افزودن نمودار ماهانه کسورات + تفکیک بر اساس تأمین‌کننده | 🔶 (فقط KPI card) |
 | 8.2 | گزارش پرسنل (`reports/personnel`): افزودن جدول تفصیلی پرسنل با بدهی فعلی | 🔶 (فقط KPI card) |
 | 8.3 | گزارش سود و زیان (`profit-loss`): افزودن نمودار ماهانه + breakdown درآمد (کارمزد ثابت / متغیر / تبلیغات) | 🔶 (فقط اعداد کلی) |
-| 8.4 | گزارش قراردادها (`contracts/report`): نمودار عملکرد تأمین‌کنندگان | 🔶 |
-| 8.5 | گزارش مصرف اعتبارات (`credits/report`): تفکیک بر اساس واحد/بخش سازمانی | 🔶 |
+| 8.4 | گزارش قراردادها (`contracts/report`): نمودار عملکرد تأمین‌کنندگان — صفحه پایه با جدول موجود است | 🔶 |
+| 8.5 | گزارش مصرف اعتبارات (`credits/report`): تفکیک بر اساس واحد/بخش سازمانی — صفحه پایه موجود است | 🔶 |
 
 ---
 
@@ -116,7 +119,7 @@
 | # | تسک | وضعیت |
 |---|-----|-------|
 | 9.1 | `promotions/[id]/edit/page.tsx` فعلاً stub «حذف‌شده» دارد — تصمیم: فعال‌سازی یا حذف کامل از منو | 🔶 |
-| 9.2 | در صورت فعال‌سازی: فرم ویرایش promotion مشابه expense-form پیاده‌سازی شود | ❌ |
+| 9.2 | در صورت فعال‌سازی: `promotion-form.tsx` موجود است — فقط wiring در edit page لازم است | ❌ |
 
 ---
 
@@ -124,9 +127,10 @@
 
 | # | تسک | وضعیت |
 |---|-----|-------|
-| 10.1 | حذف `any` در `credit-detail.tsx` (intro.map با `intro: any`) | ❌ |
-| 10.2 | اضافه کردن type صحیح برای response API در hookها به جای `data?.data` خام | ❌ |
-| 10.3 | اجرای `cd apps/etebar && npx tsc --noEmit` و رفع خطاهای باقی‌مانده | ❌ |
+| 10.1 | `credit-detail.tsx`: حذف `any` از `buildTimeline(credit: any)` و `intro.map((intro: any) =>` | ❌ |
+| 10.2 | `credit-detail.tsx`: حذف `as any` از `updateStatus.mutate({ status: s as any })` | ❌ |
+| 10.3 | اضافه کردن type صحیح برای response API در hookها به جای `data?.data` خام | ❌ |
+| 10.4 | اجرای `cd apps/etebar && npx tsc --noEmit` و رفع خطاهای باقی‌مانده | ❌ |
 
 ---
 
@@ -135,9 +139,10 @@
 | # | تسک | وضعیت |
 |---|-----|-------|
 | 11.1 | سید داده واقعی برای پایلوت (تعاونی گاز خراسان): پرسنل نمونه از فایل‌های اکسل + تأمین‌کننده + قرارداد فعال | 🔶 (seed پایه موجود) |
-| 11.2 | بروزرسانی `docs/etebar/MODULES.md` — وضعیت همه ماژول‌ها هنوز «planned» است | ❌ |
+| 11.2 | بروزرسانی `docs/etebar/MODULES.md` — همه ۱۰ ماژول هنوز `planned` هستند، باید وضعیت واقعی منعکس شود | ❌ |
 | 11.3 | تست end-to-end فرآیند کامل: درخواست → تأیید → معرفی‌نامه → import فاکتور → export حقوق | ❌ |
 | 11.4 | تهیه راهنمای کاربری فارسی برای اپراتور تعاونی (workflow ۷ مرحله‌ای) | ❌ |
+| 11.5 | بررسی لینک‌های مرده: دکمه‌های «سازمان جدید» و «ویرایش» در `organizations/page.tsx` به صفحات پیاده‌سازی نشده اشاره دارند | ❌ |
 
 ---
 
@@ -159,3 +164,20 @@
   - گزارشات پیشرفته (تسک ۸)
   - کیفیت کد TS (تسک ۱۰)
 ```
+
+---
+
+## ✅ وضعیت کلی پیاده‌سازی (تأیید‌شده با کدبیس — 1405/01/18)
+
+| ماژول | وضعیت واقعی |
+|-------|-------------|
+| معرفی‌نامه (Introductions) | ✅ کامل — list/new/detail/edit + hook + وضعیت‌ها + نمایش در پرسنل |
+| ورود فایل تأمین‌کننده (Supplier Import) | ❌ پیاده‌سازی نشده — نه صفحه، نه API |
+| خروجی حقوق (Payroll Export) | ❌ پیاده‌سازی نشده — نه صفحه، نه API |
+| صفحات Edit (contracts/credits/expenses) | ❌ فقط stub text — فرم واقعی ندارند |
+| مدیریت سازمان‌ها | 🔶 صفحه لیست موجود، صفحات new/edit/detail وجود ندارند |
+| تاریخ جلالی | 🔶 ۳۲ مورد غیراستاندارد در ۱۹ فایل باقی‌مانده (`expense-detail.tsx` اصلاح شده) |
+| RTL Header | ❌ `ChevronRight` در breadcrumb و `me-auto` در actions اصلاح نشده |
+| گزارشات | 🔶 صفحات پایه با KPI card موجود، نمودار و جداول تفصیلی ندارند |
+| TypeScript quality | ❌ سه مورد `any` / `as any` در `credit-detail.tsx` باقی‌مانده |
+| MODULES.md | ❌ همه ماژول‌ها هنوز `planned` ثبت شده‌اند — نیاز به بروزرسانی دارد |

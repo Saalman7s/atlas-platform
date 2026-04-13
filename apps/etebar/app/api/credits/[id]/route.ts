@@ -16,7 +16,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 
   const item = await db.creditRequest.findFirst({
     where: { id, ...(organizationId ? { organizationId } : {}) },
-    include: { personnel: true, supplier: true, introductions: true },
+    include: { personnel: true, introductions: { include: { supplier: { select: { id: true, name: true, code: true } } } } },
   })
   if (!item) return jsonError('درخواست یافت نشد', 404)
   return NextResponse.json({ success: true, data: serialize(item) })
@@ -33,7 +33,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const item = await db.creditRequest.findFirst({ where: { id, ...(organizationId ? { organizationId } : {}) } })
   if (!item) return jsonError('درخواست یافت نشد', 404)
 
-  const updated = await db.creditRequest.update({ where: { id }, data: parsed.data })
+  const { personnelId, currentDebt, remainingInst, monthlyLimit, reviewNote } = parsed.data
+  const updated = await db.creditRequest.update({ where: { id }, data: { personnelId, currentDebt, remainingInst, monthlyLimit, reviewNote: reviewNote || null } })
   return NextResponse.json({ success: true, data: serialize(updated) })
 }
 

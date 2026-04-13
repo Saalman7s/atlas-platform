@@ -10,6 +10,8 @@ export interface CreditListParams {
   search?: string
   status?: string
   creditType?: string
+  noIntroduction?: string
+  personnelId?: string
   sortBy?: string
   sortOrder?: string
 }
