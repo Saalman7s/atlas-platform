@@ -14,6 +14,8 @@ COPY packages/core/nestjs/package.json           packages/core/nestjs/package.js
 COPY packages/core/s3/package.json               packages/core/s3/package.json
 COPY packages/core/types/package.json            packages/core/types/package.json
 COPY packages/core/ui/package.json               packages/core/ui/package.json
+COPY packages/core/print/package.json           packages/core/print/package.json
+COPY packages/core/persian-date/package.json    packages/core/persian-date/package.json
 COPY packages/core/wp/package.json               packages/core/wp/package.json
 COPY packages/ai-print/core/package.json         packages/ai-print/core/package.json
 COPY packages/ai-print/ai-providers/package.json packages/ai-print/ai-providers/package.json
