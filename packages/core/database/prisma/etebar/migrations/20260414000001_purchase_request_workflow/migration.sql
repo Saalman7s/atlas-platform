@@ -1,39 +1,39 @@
 -- CreateEnum
-CREATE TYPE "PurchaseRequestStatus" AS ENUM ('PENDING', 'TERMS_SET', 'PERSONNEL_CONFIRMED', 'DELIVERED', 'DELIVERY_CONFIRMED', 'COMPLETED', 'REJECTED', 'CANCELLED');
+CREATE TYPE IF NOT EXISTS "PurchaseRequestStatus" AS ENUM ('PENDING', 'TERMS_SET', 'PERSONNEL_CONFIRMED', 'DELIVERED', 'DELIVERY_CONFIRMED', 'COMPLETED', 'REJECTED', 'CANCELLED');
 
 -- DropForeignKey
 ALTER TABLE "Introduction" DROP CONSTRAINT "Introduction_creditRequestId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "IntroductionRequest" DROP CONSTRAINT "IntroductionRequest_createdById_fkey";
+ALTER TABLE IF EXISTS "IntroductionRequest" DROP CONSTRAINT IF EXISTS "IntroductionRequest_createdById_fkey";
 
 -- DropForeignKey
-ALTER TABLE "IntroductionRequest" DROP CONSTRAINT "IntroductionRequest_creditRequestId_fkey";
+ALTER TABLE IF EXISTS "IntroductionRequest" DROP CONSTRAINT IF EXISTS "IntroductionRequest_creditRequestId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "IntroductionRequest" DROP CONSTRAINT "IntroductionRequest_introductionId_fkey";
+ALTER TABLE IF EXISTS "IntroductionRequest" DROP CONSTRAINT IF EXISTS "IntroductionRequest_introductionId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "IntroductionRequest" DROP CONSTRAINT "IntroductionRequest_organizationId_fkey";
+ALTER TABLE IF EXISTS "IntroductionRequest" DROP CONSTRAINT IF EXISTS "IntroductionRequest_organizationId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "IntroductionRequest" DROP CONSTRAINT "IntroductionRequest_personnelId_fkey";
+ALTER TABLE IF EXISTS "IntroductionRequest" DROP CONSTRAINT IF EXISTS "IntroductionRequest_personnelId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "IntroductionRequest" DROP CONSTRAINT "IntroductionRequest_reviewedById_fkey";
+ALTER TABLE IF EXISTS "IntroductionRequest" DROP CONSTRAINT IF EXISTS "IntroductionRequest_reviewedById_fkey";
 
 -- DropForeignKey
-ALTER TABLE "IntroductionRequest" DROP CONSTRAINT "IntroductionRequest_supplierId_fkey";
+ALTER TABLE IF EXISTS "IntroductionRequest" DROP CONSTRAINT IF EXISTS "IntroductionRequest_supplierId_fkey";
 
 -- AlterTable
-ALTER TABLE "Introduction" DROP COLUMN "creditRequestId",
+ALTER TABLE "Introduction" DROP COLUMN IF EXISTS "creditRequestId",
 ADD COLUMN     "purchaseRequestId" TEXT;
 
 -- DropTable
-DROP TABLE "IntroductionRequest";
+DROP TABLE IF EXISTS "IntroductionRequest";
 
 -- DropEnum
-DROP TYPE "IntroductionRequestStatus";
+DROP TYPE IF EXISTS "IntroductionRequestStatus";
 
 -- CreateTable
 CREATE TABLE "PurchaseRequest" (
