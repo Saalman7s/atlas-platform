@@ -1,0 +1,89 @@
+#!/bin/bash
+# Deploy Atlas Platform on production server
+# Run this ON THE SERVER after pushing images with build-and-push.sh
+#
+# Usage:
+#   ./scripts/deploy.sh [pull|migrate|up|reset-seed|all]
+#
+# Targets:
+#   pull        — Pull latest images from registry
+#   migrate     — Run prisma migrate deploy for all apps
+#   up          — Start / recreate containers (no build)
+#   reset-seed  — Truncate etebar tables and re-seed (demo only)
+#   all         — pull → migrate → up  (standard deploy)
+#   demo        — pull → migrate → up → reset-seed  (demo deploy)
+
+set -e
+
+PROJECT_DIR="${ATLAS_DIR:-$HOME/projects/atlas-platform}"
+COMPOSE="docker compose -f $PROJECT_DIR/docker-compose.prod.yml --env-file $PROJECT_DIR/.env.production"
+TARGET="${1:-all}"
+
+TRUNCATE_SQL='TRUNCATE TABLE "Promotion","Expense","Installment","PurchaseRequest","Introduction","CreditRequest","Contract","SupplierImport","PayrollExport","Notification","Supplier","Personnel","User","Organization" RESTART IDENTITY CASCADE;'
+
+echo "🚀 Atlas Platform Deploy — target: $TARGET"
+echo ""
+
+pull_images() {
+  echo "⬇️  Pulling latest images..."
+  $COMPOSE pull etebar payroll ai-print ai-print-api
+}
+
+run_migrations() {
+  echo "🗄️  Running Prisma migrations..."
+  $COMPOSE run --rm etebar npx prisma migrate deploy --schema /app/apps/etebar/prisma/schema.prisma
+  echo "✅ Migrations done"
+}
+
+bring_up() {
+  echo "🐳 Starting services..."
+  $COMPOSE up -d --no-build --remove-orphans
+  echo "✅ Services started. Checking health..."
+  sleep 12
+  $COMPOSE ps
+}
+
+reset_and_seed() {
+  echo ""
+  echo "⚠️  WARNING: This will DELETE all etebar data and re-seed with demo data!"
+  read -p "Type 'yes' to continue: " confirm
+  [ "$confirm" = "yes" ] || { echo "Aborted."; exit 1; }
+
+  echo "🗑️  Truncating etebar tables..."
+  docker exec atlas-postgres-prod psql -U atlas -d etebar_db -c "$TRUNCATE_SQL"
+
+  echo "🌱 Seeding etebar demo data..."
+  # Bundle seed script locally and copy into running container
+  node_modules/.bin/esbuild packages/core/database/prisma/etebar/seed.ts \
+    --bundle --platform=node --target=node18 --format=cjs \
+    --external:@prisma/etebar-client \
+    --outfile=/tmp/seed-etebar-bundled.js
+  docker cp /tmp/seed-etebar-bundled.js atlas-etebar-prod:/app/seed.js
+  docker exec atlas-etebar-prod node /app/seed.js
+  echo "✅ Seed done"
+}
+
+case "$TARGET" in
+  pull)        pull_images ;;
+  migrate)     run_migrations ;;
+  up)          bring_up ;;
+  reset-seed)  reset_and_seed ;;
+  all)
+    pull_images
+    run_migrations
+    bring_up
+    ;;
+  demo)
+    pull_images
+    run_migrations
+    bring_up
+    reset_and_seed
+    ;;
+  *)
+    echo "Usage: $0 [pull|migrate|up|reset-seed|all|demo]"
+    exit 1
+    ;;
+esac
+
+echo ""
+echo "🎉 Deploy complete!"

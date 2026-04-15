@@ -1,12 +1,12 @@
 #!/bin/bash
-# Reset Etebar database and re-seed with demo data
+# Reset & re-seed Etebar database with demo data (dev or production)
 # Usage:
 #   ./scripts/reset-and-seed-etebar.sh            # development
 #   ./scripts/reset-and-seed-etebar.sh production  # production (requires confirmation)
 
 set -e
 ENV=${1:-development}
-TRUNCATE_SQL='TRUNCATE TABLE "Promotion","Expense","Installment","Introduction","CreditRequest","Contract","SupplierImport","PayrollExport","Notification","Supplier","Personnel","User","Organization" RESTART IDENTITY CASCADE;'
+TRUNCATE_SQL='TRUNCATE TABLE "Promotion","Expense","Installment","PurchaseRequest","Introduction","CreditRequest","Contract","SupplierImport","PayrollExport","Notification","Supplier","Personnel","User","Organization" RESTART IDENTITY CASCADE;'
 
 if [ "$ENV" = "production" ]; then
   echo "⚠️  WARNING: This will DELETE all data in production etebar_db!"
