@@ -3,7 +3,7 @@ import {
   PrismaClient,
   Role, OrganizationType, Gender, EmploymentType, PersonnelStatus,
   ContractType, ContractStatus, CreditRequestStatus, IntroductionStatus,
-  InstallmentStatus, ExpenseCategory, ExpenseStatus, NotificationType,
+  InstallmentStatus, ExpenseCategory, ExpenseStatus, NotificationType, PurchaseRequestStatus,
   NotificationPriority, PromotionType, PromotionChannel, PromotionStatus,
 } from '@prisma/etebar-client'
 
@@ -16,7 +16,7 @@ async function main() {
   await db.$executeRawUnsafe(`
     TRUNCATE TABLE
       "ActivityLog","Notification","PayrollExport","SupplierImport",
-      "IntroductionRequest","Installment","Introduction",
+      "Installment","PurchaseRequest","Introduction",
       "CreditRequest","Contract","Expense","Promotion",
       "Personnel","Supplier","User","Organization"
     RESTART IDENTITY CASCADE
@@ -276,10 +276,19 @@ async function main() {
 
   // P6 (بازنشسته): بدون پرونده اعتباری — نیازی به CreditRequest نیست
 
-  // ── 7. Introductions (معرفی‌نامه) ────────────────────────
+  // ── 7. PurchaseRequests + Introductions ─────────────────
+  // P1 — خرید تأیید شده، معرفی‌نامه صادر شده
+  const pr1 = await db.purchaseRequest.create({ data: {
+    organizationId: org1.id, personnelId: p1.id, supplierId: sup1.id,
+    creditRequestId: cr1.id, status: PurchaseRequestStatus.DELIVERY_CONFIRMED,
+    totalAmount: 30_000_000, downPayment: 5_000_000,
+    installmentCount: 6, installmentValue: 4_167_000,
+    createdById: op1.id,
+  }})
+
   const intro1 = await db.introduction.create({ data: {
     organizationId: org1.id, personnelId: p1.id, supplierId: sup1.id,
-    contractId: contract1.id, creditRequestId: cr1.id,
+    contractId: contract1.id, purchaseRequestId: pr1.id,
     introNumber: 'INT-1404-0001',
     monthlyLimit: 30_000_000,
     issueDate: new Date('2025-03-26'), expiryDate: new Date('2025-09-26'),
@@ -287,9 +296,18 @@ async function main() {
     createdById: admin.id,
   }})
 
+  // P3 — خرید تأیید شده، معرفی‌نامه صادر شده
+  const pr2 = await db.purchaseRequest.create({ data: {
+    organizationId: org1.id, personnelId: p3.id, supplierId: sup2.id,
+    creditRequestId: cr3.id, status: PurchaseRequestStatus.DELIVERY_CONFIRMED,
+    totalAmount: 48_000_000, downPayment: 8_000_000,
+    installmentCount: 8, installmentValue: 5_000_000,
+    createdById: op1.id,
+  }})
+
   const intro2 = await db.introduction.create({ data: {
     organizationId: org1.id, personnelId: p3.id, supplierId: sup2.id,
-    contractId: contract2.id, creditRequestId: cr3.id,
+    contractId: contract2.id, purchaseRequestId: pr2.id,
     introNumber: 'INT-1404-0002',
     monthlyLimit: 50_000_000,
     issueDate: new Date('2025-04-06'), expiryDate: new Date('2025-10-06'),
@@ -297,13 +315,13 @@ async function main() {
     createdById: admin.id,
   }})
 
-  // ── 8. IntroductionRequests ───────────────────────────────
-  // P5 در حال بررسی — درخواست معرفی‌نامه ثبت کرده
-  await db.introductionRequest.create({ data: {
+  // ── 8. PurchaseRequests (pending) ────────────────────
+  // P5 — درخواست خرید ثبت کرده (در انتظار تعیین شرایط)
+  await db.purchaseRequest.create({ data: {
     organizationId: org1.id, personnelId: p5.id,
     supplierId: sup1.id, creditRequestId: cr5.id,
     requestNote: 'نیاز به خرید لوازم خانگی دارم',
-    status: 'PENDING', createdById: op1.id,
+    status: PurchaseRequestStatus.PENDING, createdById: op1.id,
   }})
 
   // ── 9. Installments ───────────────────────────────────────
