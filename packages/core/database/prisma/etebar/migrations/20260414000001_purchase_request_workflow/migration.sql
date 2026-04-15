@@ -1,5 +1,5 @@
 -- CreateEnum
-CREATE TYPE IF NOT EXISTS "PurchaseRequestStatus" AS ENUM ('PENDING', 'TERMS_SET', 'PERSONNEL_CONFIRMED', 'DELIVERED', 'DELIVERY_CONFIRMED', 'COMPLETED', 'REJECTED', 'CANCELLED');
+CREATE TYPE "PurchaseRequestStatus" AS ENUM ('PENDING', 'TERMS_SET', 'PERSONNEL_CONFIRMED', 'DELIVERED', 'DELIVERY_CONFIRMED', 'COMPLETED', 'REJECTED', 'CANCELLED');
 
 -- DropForeignKey
 ALTER TABLE "Introduction" DROP CONSTRAINT "Introduction_creditRequestId_fkey";
@@ -33,7 +33,7 @@ ADD COLUMN     "purchaseRequestId" TEXT;
 DROP TABLE IF EXISTS "IntroductionRequest";
 
 -- DropEnum
-DROP TYPE IF EXISTS "IntroductionRequestStatus";
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_type WHERE typname = 'IntroductionRequestStatus') THEN DROP TYPE "IntroductionRequestStatus"; END IF; END $$;
 
 -- CreateTable
 CREATE TABLE "PurchaseRequest" (
