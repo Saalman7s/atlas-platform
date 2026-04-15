@@ -41,7 +41,7 @@ export default async function IntroductionDetailPage({ params }: PageProps) {
       personnel: true,
       supplier: true,
       contract: true,
-      creditRequest: true,
+      purchaseRequest: true,
       installments: { orderBy: { createdAt: 'desc' } },
     },
   })
@@ -81,7 +81,7 @@ export default async function IntroductionDetailPage({ params }: PageProps) {
                 <Row label="کد ملی" value={<span className="font-mono text-xs">{item.personnel.nationalCode}</span>} />
                 <Row label="تأمین‌کننده" value={<Link href={`/dashboard/suppliers/${item.supplierId}`} className="hover:text-primary">{item.supplier.name}</Link>} />
                 <Row label="قرارداد" value={item.contract ? <Link href={`/dashboard/contracts/${item.contractId}`} className="hover:text-primary">{item.contract.contractNumber}</Link> : '—'} />
-                <Row label="درخواست اعتبار" value={<Link href={`/dashboard/credits/${item.creditRequestId}`} className="hover:text-primary">{item.creditRequestId}</Link>} />
+                <Row label="درخواست خرید اعتباری" value={item.purchaseRequestId ? <Link href={`/dashboard/purchase-requests/${item.purchaseRequestId}`} className="hover:text-primary">{item.purchaseRequestId.slice(0,8)}</Link> : null} />
               </CardContent>
             </Card>
             <Card>
@@ -118,7 +118,7 @@ export default async function IntroductionDetailPage({ params }: PageProps) {
                 <Link href={`/dashboard/introductions/${item.id}/print`}><Button variant="primary" className="w-full">چاپ معرفی‌نامه</Button></Link>
                 <Link href={`/dashboard/personnel/${item.personnelId}`}><Button variant="outline" className="w-full">مشاهده پرسنل</Button></Link>
                 <Link href={`/dashboard/suppliers/${item.supplierId}`}><Button variant="outline" className="w-full">مشاهده تأمین‌کننده</Button></Link>
-                <Link href={`/dashboard/credits/${item.creditRequestId}`}><Button variant="outline" className="w-full">مشاهده درخواست اعتبار</Button></Link>
+                item.purchaseRequestId && <Link href={`/dashboard/purchase-requests/${item.purchaseRequestId}`}><Button variant="outline" className="w-full">مشاهده درخواست خرید</Button></Link>
               </CardContent>
             </Card>
           </div>

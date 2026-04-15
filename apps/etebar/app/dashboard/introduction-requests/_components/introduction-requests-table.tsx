@@ -102,7 +102,7 @@ function RequestActions({ item, onDelete }: { item: RequestRow; onDelete: (item:
             key={nextStatus}
             onClick={(e) => {
               e.stopPropagation()
-              review.mutate({ status: nextStatus as 'APPROVED' | 'REJECTED' | 'CANCELLED' })
+              review.mutate({ status: nextStatus as any })
             }}
           >
             {introductionRequestStatusLabels[nextStatus]}

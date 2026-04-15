@@ -3,7 +3,7 @@ import { z } from 'zod'
 export const introductionFormSchema = z.object({
   personnelId: z.string().min(1, 'پرسنل الزامی است'),
   supplierId: z.string().min(1, 'تأمین‌کننده الزامی است'),
-  creditRequestId: z.string().min(1, 'درخواست اعتبار الزامی است'),
+  purchaseRequestId: z.string().optional().nullable(),
   contractId: z.string().optional().nullable(),
   introNumber: z.string().min(1, 'شماره معرفی‌نامه الزامی است'),
   monthlyLimit: z.number().min(1, 'سقف ماهانه باید بیشتر از صفر باشد'),

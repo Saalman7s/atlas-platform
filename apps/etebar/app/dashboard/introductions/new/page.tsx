@@ -1,5 +1,6 @@
 'use client'
 
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
@@ -9,6 +10,9 @@ import { KeenIcon } from '@/components/ui/keenicons'
 import { IntroductionForm } from '../_components/introduction-form'
 
 export default function NewIntroductionPage() {
+  const searchParams = useSearchParams()
+  const purchaseRequestId = searchParams.get('purchaseRequestId') ?? undefined
+
   return (
     <>
       <Container>
@@ -20,7 +24,7 @@ export default function NewIntroductionPage() {
           <ToolbarActions><Link href="/dashboard/introductions"><Button variant="outline" size="sm"><KeenIcon icon="arrow-right" className="me-1.5" />بازگشت</Button></Link></ToolbarActions>
         </Toolbar>
       </Container>
-      <Container><IntroductionForm /></Container>
+      <Container><IntroductionForm initialPurchaseRequestId={purchaseRequestId} /></Container>
     </>
   )
 }

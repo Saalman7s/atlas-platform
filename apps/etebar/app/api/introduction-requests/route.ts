@@ -30,19 +30,19 @@ export async function GET(req: NextRequest) {
   }
 
   const [items, total] = await Promise.all([
-    db.introductionRequest.findMany({
+    db.purchaseRequest.findMany({
       where,
       include: {
         personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true, nationalCode: true, department: true } },
         supplier: { select: { id: true, name: true, code: true } },
         creditRequest: { select: { id: true, monthlyLimit: true, status: true } },
-        introduction: { select: { id: true, introNumber: true, status: true } },
+        introductions: { select: { id: true, introNumber: true, status: true } },
       },
       orderBy: { createdAt: 'desc' },
       skip: (page - 1) * limit,
       take: limit,
     }),
-    db.introductionRequest.count({ where }),
+    db.purchaseRequest.count({ where }),
   ])
 
   return NextResponse.json({
@@ -82,12 +82,12 @@ export async function POST(req: NextRequest) {
     if (!credit) return jsonError('اعتبار تأییدشده‌ای برای این پرسنل یافت نشد', 404)
 
     // بررسی تکراری نبودن
-    const existing = await db.introductionRequest.findFirst({
-      where: { creditRequestId, supplierId, status: { in: ['PENDING', 'APPROVED'] } },
+    const existing = await db.purchaseRequest.findFirst({
+      where: { creditRequestId, supplierId, status: { in: ['PENDING', 'TERMS_SET', 'PERSONNEL_CONFIRMED', 'DELIVERED'] } },
     })
     if (existing) return jsonError('برای این اعتبار و فروشگاه قبلاً درخواستی ثبت شده است', 400)
 
-    const created = await db.introductionRequest.create({
+    const created = await db.purchaseRequest.create({
       data: {
         organizationId: credit.organizationId,
         personnelId,
@@ -123,12 +123,12 @@ export async function POST(req: NextRequest) {
   })
   if (!credit) return jsonError('اعتبار تأییدشده‌ای یافت نشد', 404)
 
-  const existing = await db.introductionRequest.findFirst({
-    where: { creditRequestId, supplierId, status: { in: ['PENDING', 'APPROVED'] } },
+  const existing = await db.purchaseRequest.findFirst({
+    where: { creditRequestId, supplierId, status: { in: ['PENDING', 'TERMS_SET', 'PERSONNEL_CONFIRMED', 'DELIVERED'] } },
   })
   if (existing) return jsonError('برای این اعتبار و فروشگاه قبلاً درخواستی ثبت شده است', 400)
 
-  const created = await db.introductionRequest.create({
+  const created = await db.purchaseRequest.create({
     data: {
       organizationId: personnel.organizationId,
       personnelId: personnel.id,

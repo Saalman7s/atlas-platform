@@ -24,7 +24,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
       personnel: true,
       supplier: true,
       contract: true,
-      creditRequest: true,
+      purchaseRequest: { select: { id: true, status: true, totalAmount: true, installmentCount: true, installmentValue: true } },
       installments: { orderBy: { createdAt: 'desc' }, take: 10 },
     },
   })

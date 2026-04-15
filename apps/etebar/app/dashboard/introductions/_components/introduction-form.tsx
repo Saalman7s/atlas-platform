@@ -16,6 +16,7 @@ import { useContractList } from '@/hooks/use-contracts'
 import { useCreateIntroduction, useIntroduction, useUpdateIntroduction } from '@/hooks/use-introductions'
 import { useCreditList } from '@/hooks/use-credits'
 import { useSupplierList } from '@/hooks/use-suppliers'
+import { usePurchaseRequest } from '@/hooks/use-purchase-requests'
 import { PersonnelSelector } from '@/app/dashboard/credits/_components/personnel-selector'
 import { introductionFormSchema, type IntroductionFormValues } from '@/lib/validations/introduction'
 import { formatCurrency } from '@/lib/utils'
@@ -25,7 +26,7 @@ function FieldError({ message }: { message?: string }) {
   return <p className="mt-1 text-xs text-destructive">{message}</p>
 }
 
-export function IntroductionForm({ introductionId }: { introductionId?: string }) {
+export function IntroductionForm({ introductionId, initialPurchaseRequestId }: { introductionId?: string; initialPurchaseRequestId?: string }) {
   const router = useRouter()
   const createIntroduction = useCreateIntroduction()
   const updateIntroduction = useUpdateIntroduction(introductionId ?? '')
@@ -36,7 +37,7 @@ export function IntroductionForm({ introductionId }: { introductionId?: string }
     defaultValues: {
       personnelId: '',
       supplierId: '',
-      creditRequestId: '',
+      purchaseRequestId: undefined,
       contractId: '',
       introNumber: '',
       monthlyLimit: 0,
@@ -46,10 +47,13 @@ export function IntroductionForm({ introductionId }: { introductionId?: string }
   })
 
   const watchedPersonnelId = useWatch({ control, name: 'personnelId' })
-  const watchedCreditId = useWatch({ control, name: 'creditRequestId' })
+  const watchedPurchaseId = useWatch({ control, name: 'purchaseRequestId' })
   const watchedSupplierId = useWatch({ control, name: 'supplierId' })
   const watchedContractId = useWatch({ control, name: 'contractId' })
   const watchedExpiryDate = useWatch({ control, name: 'expiryDate' })
+
+  const { data: purchaseRequestData } = usePurchaseRequest(initialPurchaseRequestId ?? '')
+  const initialPR = purchaseRequestData?.data
 
   // اعتبارهای تأییدشده این پرسنل
   const { data: creditsData } = useCreditList({
@@ -58,7 +62,7 @@ export function IntroductionForm({ introductionId }: { introductionId?: string }
     ...(watchedPersonnelId ? { personnelId: watchedPersonnelId } : { personnelId: '__none__' }),
   })
   const credits = creditsData?.data?.items ?? []
-  const selectedCredit = credits.find((c: { id: string }) => c.id === watchedCreditId) ?? null
+  // selectedCredit removed - introduction no longer requires creditRequestId
 
   // فروشگاه‌های فعال
   const { data: suppliersData } = useSupplierList({ limit: 100, isActive: true })
@@ -79,7 +83,7 @@ export function IntroductionForm({ introductionId }: { introductionId?: string }
     if (!item) return
     setValue('personnelId', item.personnelId)
     setValue('supplierId', item.supplierId)
-    setValue('creditRequestId', item.creditRequestId)
+    setValue('purchaseRequestId', (item as any).purchaseRequestId ?? null)
     setValue('contractId', item.contractId ?? '')
     setValue('introNumber', item.introNumber)
     setValue('monthlyLimit', Number(item.monthlyLimit ?? 0))
@@ -87,17 +91,28 @@ export function IntroductionForm({ introductionId }: { introductionId?: string }
     setValue('note', item.note ?? '')
   }, [item, setValue])
 
+  // پیش‌پر کردن فرم از درخواست خرید اعتباری اولیه
+  useEffect(() => {
+    if (!initialPR || introductionId) return
+    if (initialPR.personnelId) setValue('personnelId', initialPR.personnelId)
+    if (initialPR.supplierId) setValue('supplierId', initialPR.supplierId)
+    setValue('purchaseRequestId', initialPR.id)
+    if (initialPR.creditRequest?.monthlyLimit) {
+      setValue('monthlyLimit', Number(initialPR.creditRequest.monthlyLimit))
+    }
+  }, [initialPR, introductionId, setValue])
+
   // ریست creditRequest وقتی پرسنل تغییر کند
   useEffect(() => {
     if (introductionId) return
-    setValue('creditRequestId', '')
-  }, [watchedPersonnelId, introductionId, setValue])
+    if (initialPR) return
+    setValue('purchaseRequestId', null)
+  }, [watchedPersonnelId, introductionId, initialPR, setValue])
 
   // پیش‌پر کردن سقف از اعتبار انتخابی
   useEffect(() => {
-    if (!selectedCredit || introductionId) return
-    setValue('monthlyLimit', Number(selectedCredit.monthlyLimit ?? 0), { shouldValidate: true })
-  }, [selectedCredit, introductionId, setValue])
+    // monthlyLimit set manually by admin
+  }, [introductionId, setValue])
 
   // انتخاب اولین قرارداد فروشگاه به‌صورت خودکار
   useEffect(() => {
@@ -138,11 +153,11 @@ export function IntroductionForm({ introductionId }: { introductionId?: string }
           <Label>اعتبار تأییدشده <span className="text-destructive">*</span></Label>
           <p className="text-xs text-muted-foreground -mt-0.5">اعتبار ماهانه تأییدشده برای این پرسنل</p>
           <Select
-            value={watchedCreditId}
-            onValueChange={(value) => setValue('creditRequestId', value, { shouldValidate: true })}
+            value={watchedPurchaseId ?? undefined}
+            onValueChange={(value) => setValue('purchaseRequestId', value, { shouldValidate: true })}
             disabled={!watchedPersonnelId || !!introductionId}
           >
-            <SelectTrigger className={errors.creditRequestId ? 'border-destructive' : ''}>
+            <SelectTrigger className={errors.purchaseRequestId ? 'border-destructive' : ''}>
               <SelectValue placeholder={watchedPersonnelId ? 'یک اعتبار تأییدشده انتخاب کنید…' : 'ابتدا پرسنل را انتخاب کنید'} />
             </SelectTrigger>
             <SelectContent>
@@ -159,26 +174,8 @@ export function IntroductionForm({ introductionId }: { introductionId?: string }
               ))}
             </SelectContent>
           </Select>
-          <FieldError message={errors.creditRequestId?.message} />
+          <FieldError message={errors.purchaseRequestId?.message} />
         </div>
-
-        {/* نمایش خلاصه اعتبار انتخابی */}
-        {selectedCredit && (
-          <div className="sm:col-span-2 rounded-lg border border-border bg-muted/40 px-4 py-3 grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3 text-sm">
-            <div>
-              <div className="text-xs text-muted-foreground mb-0.5">سقف ماهانه</div>
-              <div className="font-medium text-primary">{formatCurrency(Number(selectedCredit.monthlyLimit ?? 0))}</div>
-            </div>
-            <div>
-              <div className="text-xs text-muted-foreground mb-0.5">بدهی جاری</div>
-              <div className="font-medium text-warning">{formatCurrency(Number(selectedCredit.currentDebt ?? 0))}</div>
-            </div>
-            <div>
-              <div className="text-xs text-muted-foreground mb-0.5">اقساط باقی‌مانده</div>
-              <div className="font-medium">{selectedCredit.remainingInst ?? 0} قسط</div>
-            </div>
-          </div>
-        )}
 
         {/* انتخاب تأمین‌کننده */}
         <div className="space-y-1.5">

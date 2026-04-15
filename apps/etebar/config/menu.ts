@@ -20,14 +20,14 @@ export const sidebarMenu: MenuItem[] = [
   { title: "لیست پرسنل", path: "/dashboard/personnel", icon: "people", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
   { title: "افزودن پرسنل", path: "/dashboard/personnel/create", icon: "user-plus", roles: ["SUPER_ADMIN", "ADMIN"] },
 
-  { heading: "درخواست‌ها و معرفی‌نامه‌ها", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
+  { heading: "خرید اعتباری", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR", "SUPPLIER", "PERSONNEL"] },
   {
-    title: "درخواست‌های معرفی‌نامه",
-    icon: "file-add",
-    roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"],
+    title: "درخواست‌های خرید اعتباری",
+    icon: "bag-tick",
+    roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR", "SUPPLIER", "PERSONNEL"],
     children: [
-      { title: "لیست درخواست‌ها", path: "/dashboard/introduction-requests", icon: "document" },
-      { title: "درخواست جدید", path: "/dashboard/introduction-requests/new", icon: "plus-circle" },
+      { title: "لیست درخواست‌ها", path: "/dashboard/purchase-requests", icon: "document" },
+      { title: "درخواست جدید", path: "/dashboard/purchase-requests/new", icon: "plus-circle" },
     ],
   },
   {
@@ -36,7 +36,7 @@ export const sidebarMenu: MenuItem[] = [
     roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"],
     children: [
       { title: "لیست معرفی‌نامه‌ها", path: "/dashboard/introductions", icon: "document" },
-      { title: "معرفی‌نامه جدید", path: "/dashboard/introductions/new", icon: "plus-circle" },
+      { title: "معرفی‌نامه جدید", path: "/dashboard/introductions/new", icon: "plus-circle", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
     ],
   },
 
