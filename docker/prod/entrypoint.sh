@@ -3,31 +3,35 @@ set -e
 
 echo "🚀 Atlas Platform — $APP_NAME (production)"
 
-if [ "$APP_NAME" = "etebar" ]; then
-  # echo "⚙️ Generating etebar prisma client..."
-  # node_modules/.bin/prisma generate \
-  #   --schema=./prisma/etebar/schema.prisma
+# Resolve any previously-failed migrations so migrate deploy can proceed.
+# Prisma refuses to apply new migrations if a failed one is recorded.
+resolve_failed_migrations() {
+  SCHEMA="$1"
+  FAILED=$(node_modules/.bin/prisma migrate status --schema="$SCHEMA" 2>&1 \
+    | grep -oE '[0-9]{14}_[a-zA-Z_]+(?=.*failed)' || true)
+  for NAME in $FAILED; do
+    echo "⚠️  Resolving failed migration: $NAME"
+    node_modules/.bin/prisma migrate resolve --rolled-back "$NAME" \
+      --schema="$SCHEMA"
+  done
+}
 
+if [ "$APP_NAME" = "etebar" ]; then
+  resolve_failed_migrations ./prisma/etebar/schema.prisma
   echo "⏳ Running etebar migrations..."
   node_modules/.bin/prisma migrate deploy \
     --schema=./prisma/etebar/schema.prisma
 fi
 
 if [ "$APP_NAME" = "payroll" ]; then
-  # echo "⚙️ Generating payroll prisma client..."
-  # node_modules/.bin/prisma generate \
-  #   --schema=./prisma/payroll/schema.prisma
-
+  resolve_failed_migrations ./prisma/payroll/schema.prisma
   echo "⏳ Running payroll migrations..."
   node_modules/.bin/prisma migrate deploy \
     --schema=./prisma/payroll/schema.prisma
 fi
 
 if [ "$APP_NAME" = "ai-print" ]; then
-  # echo "⚙️ Generating ai-print prisma client..."
-  # node_modules/.bin/prisma generate \
-  #   --schema=./prisma/ai-print/schema.prisma
-
+  resolve_failed_migrations ./prisma/ai-print/schema.prisma
   echo "⏳ Running ai-print migrations..."
   node_modules/.bin/prisma migrate deploy \
     --schema=./prisma/ai-print/schema.prisma
