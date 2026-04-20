@@ -1,6 +1,6 @@
 # Atlas Platform — Monorepo
 
-پلتفرم یکپارچه مبتنی بر pnpm workspace شامل سه اپلیکیشن Next.js و یک سرویس NestJS API.
+پلتفرم یکپارچه مبتنی بر pnpm workspace شامل سه اپلیکیشن Next.js و یک سرویس NestJS API برای مدیریت اعتبارات، فیش حقوقی و چاپ هوشمند.
 
 | اپلیکیشن | توضیح | دامنه production |
 |---|---|---|
@@ -8,6 +8,14 @@
 | **payroll** | سامانه فیش حقوقی | `pars-hoonam.ir` |
 | **ai-print** | پلتفرم چاپ هوشمند (Next.js) | `ai.aatilis.ir` |
 | **ai-print-api** | سرویس AI چاپ (NestJS + BullMQ) | `api.ai.aatilis.ir` |
+
+## ویژگی‌های کلیدی
+
+- **Etebar:** مدیریت کامل اعتبارات سازمانی با 20+ ماژول (پرسنل، تأمین‌کنندگان، قراردادها، درخواست‌های خرید، معرفی‌نامه‌ها، اقساط، هزینه‌ها، گزارش‌ها)
+- **Monorepo Architecture:** اشتراک‌گذاری کد بین اپلیکیشن‌ها از طریق `@atlas/*` packages (auth, database, ui, s3, persian-date, print)
+- **Metronic UI:** استفاده از قالب Metronic 9.3.4 با Tailwind CSS v4 و پشتیبانی کامل RTL
+- **Type-Safe:** TypeScript strict mode در تمام پروژه + Prisma ORM برای type-safe database access
+- **Docker-Ready:** محیط dev و production کاملاً جداسازی شده با Docker Compose
 
 ---
 
@@ -22,7 +30,7 @@ atlas-platform/
 ├── services/
 │   └── ai-print-api/    # NestJS — AI Print REST API + BullMQ workers
 ├── packages/
-│   ├── core/
+│   ├── core/            # پکیج‌های مشترک بین همه اپلیکیشن‌ها
 │   │   ├── auth/        # NextAuth shared config
 │   │   ├── config/      # متغیرهای محیطی مشترک
 │   │   ├── database/    # Prisma schemas & migrations (etebar/payroll/ai-print)
@@ -30,6 +38,8 @@ atlas-platform/
 │   │   ├── s3/          # MinIO/S3 client
 │   │   ├── types/       # TypeScript types مشترک
 │   │   ├── ui/          # کامپوننت‌های UI مشترک (shadcn/ui)
+│   │   ├── persian-date/# تبدیل تاریخ میلادی به جلالی
+│   │   ├── print/       # ماژول چاپ مشترک
 │   │   └── wp/          # WordPress integration helpers
 │   └── ai-print/
 │       ├── core/            # منطق مرکزی AI Print
@@ -42,6 +52,10 @@ atlas-platform/
 │   └── prod/            # Dockerfile، Dockerfile.api و entrypoint های production
 ├── plugins/
 │   └── ai-print-wp/     # پلاگین WordPress برای تست ai-print-api (فقط dev)
+├── docs/                # مستندات پروژه
+│   ├── core/            # راهنماهای کلی (AGENT_TEMPLATE.md, TEMPLATE.md)
+│   └── etebar/          # مستندات اپلیکیشن etebar
+├── vendor/metronic/     # قالب Metronic 9.3.4 (vendored)
 ├── docker-compose.dev.yml   # محیط development (name: atlas-dev)
 ├── docker-compose.prod.yml  # محیط production  (name: atlas-prod)
 └── .prisma-engines/         # باینری‌های Prisma (offline build)
@@ -53,8 +67,8 @@ atlas-platform/
 
 - **Node.js** >= 22
 - **pnpm** >= 9
-- **Docker** & **Docker Compose** >= v2
-- **Nexus npm mirror** روی `http://localhost:8081/repository/npm/` (برای build سریع‌تر)
+- **Docker** & **Docker Compose** >= v2.20
+- **Nexus npm mirror** روی `http://localhost:8081/repository/npm/` (برای build سریع‌تر، اختیاری)
 
 ---
 
@@ -68,14 +82,27 @@ pnpm install
 
 > `shamefully-hoist=true` در `.npmrc` تنظیم شده — همه packages در root نصب می‌شوند.
 
-### ۲. ساخت core image (یک بار)
+### ۲. کپی فایل‌های محیطی
+
+```bash
+# برای هر اپلیکیشن
+cp apps/etebar/.env.example apps/etebar/.env.local
+cp apps/payroll/.env.example apps/payroll/.env.local
+cp apps/ai-print/.env.example apps/ai-print/.env.local
+cp services/ai-print-api/.env.example services/ai-print-api/.env.local
+
+# فایل اصلی محیط development
+cp .env.development.example .env.development
+```
+
+### ۳. ساخت core image (یک بار)
 
 ```bash
 pnpm docker:core:build
 # معادل: docker build --network=host -t atlas-core:dev -f docker/core/Dockerfile .
 ```
 
-### ۳. اجرای stack
+### ۴. اجرای stack
 
 ```bash
 pnpm docker:up
@@ -90,9 +117,9 @@ docker compose up -d
 | ai-print | http://localhost:3004 |
 | ai-print-api | http://localhost:4010 |
 | MinIO Console | http://localhost:9011 |
-| WordPress (تست پلاگین) | http://localhost:8090 |
+| WordPress (dev only) | http://localhost:8090 |
 
-### ۴. اجرای مستقل (بدون Docker)
+### ۵. اجرای مستقل (بدون Docker)
 
 ```bash
 pnpm dev:etebar       # etebar روی پورت 3002
@@ -101,11 +128,25 @@ pnpm dev:ai-print     # ai-print روی پورت 3004
 pnpm dev:ai-print-api # ai-print-api روی پورت 4010
 ```
 
+### ۶. دسترسی به اپلیکیشن Etebar
+
+پس از اجرای موفق، به `http://localhost:3002` بروید.
+
+**کاربر پیش‌فرض:**
+- ایمیل: `admin@example.com`
+- رمز عبور: `123456`
+
+> برای ایجاد کاربران اولیه: `pnpm --filter @atlas/etebar db:seed`
+
 ---
 
 ## دیتابیس (Prisma)
 
 سه schema مجزا در `packages/core/database/prisma/`:
+
+- `etebar/schema.prisma` — 30+ model برای مدیریت اعتبارات
+- `payroll/schema.prisma` — مدل‌های فیش حقوقی
+- `ai-print/schema.prisma` — مدل‌های چاپ هوشمند
 
 ```bash
 # generate کردن همه client ها
@@ -118,6 +159,9 @@ pnpm --filter @atlas/database db:migrate:payroll -- <migration-name>
 # deploy در production (در entrypoint به صورت خودکار اجرا می‌شود)
 pnpm --filter @atlas/database db:migrate:deploy:etebar
 pnpm --filter @atlas/database db:migrate:deploy:payroll
+
+# seed کردن داده‌های اولیه (فقط etebar)
+pnpm --filter @atlas/etebar db:seed
 ```
 
 دیتابیس‌ها:
@@ -127,6 +171,19 @@ pnpm --filter @atlas/database db:migrate:deploy:payroll
 | etebar | `etebar_db` |
 | payroll | `payroll_db` |
 | ai-print | `aip_db` |
+
+---
+
+## مستندات و راهنماها
+
+| فایل | توضیح |
+|------|-------|
+| `docs/core/AGENT_TEMPLATE.md` | خلاصه قوانین Metronic برای توسعه‌دهندگان و AI agents (50 خط) |
+| `docs/core/TEMPLATE.md` | راهنمای کامل پیاده‌سازی قالب Metronic (1765 خط) |
+| `docs/etebar/README.md` | مستندات اپلیکیشن Etebar |
+| `AGENTS.md` | دستورالعمل‌های کلی برای AI coding agents |
+
+> **نکته:** قبل از شروع توسعه UI در etebar، حتماً `docs/core/AGENT_TEMPLATE.md` را مطالعه کنید.
 
 ---
 

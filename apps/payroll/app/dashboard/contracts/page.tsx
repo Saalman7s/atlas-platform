@@ -19,6 +19,7 @@ import {
 } from '@atlas/ui'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs, ToolbarActions } from '@/components/common/toolbar'
+import { ContractFormSheet } from './components/contract-form-sheet'
 
 interface IContract {
   id: string
@@ -32,6 +33,9 @@ interface IContract {
 }
 
 export default function ContractsPage() {
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [editContractId, setEditContractId] = useState<string | undefined>()
+  const [sheetMode, setSheetMode] = useState<'new' | 'edit'>('new')
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [sorting, setSorting] = useState<SortingState>([])
   const [searchQuery, setSearchQuery] = useState('')
@@ -61,6 +65,18 @@ export default function ContractsPage() {
       toast.success(!isActive ? 'پیمان فعال شد' : 'پیمان غیرفعال شد')
       refetch()
     }
+  }
+
+  const openNewSheet = () => {
+    setSheetMode('new')
+    setEditContractId(undefined)
+    setSheetOpen(true)
+  }
+
+  const openEditSheet = (id: string) => {
+    setSheetMode('edit')
+    setEditContractId(id)
+    setSheetOpen(true)
   }
 
   const columns = useMemo<ColumnDef<IContract>[]>(() => [
@@ -147,6 +163,9 @@ export default function ContractsPage() {
             <DropdownMenuItem asChild>
               <Link href={`/dashboard/contracts/${row.original.id}`}>مشاهده جزئیات</Link>
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => openEditSheet(row.original.id)}>
+              ویرایش پیمان
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => toggleActive(row.original.id, row.original.isActive)}>
               {row.original.isActive ? 'غیرفعال کردن' : 'فعال کردن'}
             </DropdownMenuItem>
@@ -178,17 +197,21 @@ export default function ContractsPage() {
 
   return (
     <>
+      <ContractFormSheet
+        mode={sheetMode}
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        contractId={editContractId}
+      />
       <Container>
         <Toolbar>
           <ToolbarHeading>
             <ToolbarBreadcrumbs />
           </ToolbarHeading>
           <ToolbarActions>
-            <Button asChild variant="primary" size="sm">
-              <Link href="/dashboard/contracts/new">
-                <Plus className="size-4" />
-                پیمان جدید
-              </Link>
+            <Button variant="primary" size="sm" onClick={openNewSheet}>
+              <Plus className="size-4" />
+              پیمان جدید
             </Button>
           </ToolbarActions>
         </Toolbar>

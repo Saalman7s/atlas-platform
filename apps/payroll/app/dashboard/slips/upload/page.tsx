@@ -1,4 +1,5 @@
 'use client'
+// Source: vendor/metronic/metronic-tailwind-react-concepts/app/store-inventory/components/product-form-sheet.tsx
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
@@ -7,13 +8,13 @@ import { Upload } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
-  Button, Card, CardContent, CardHeader, CardTitle,
+  Button, Card, CardContent, CardHeader, CardTitle, CardToolbar,
   Label, Input,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
   Alert, AlertTitle,
 } from '@atlas/ui'
 import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs } from '@/components/common/toolbar'
+import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs, ToolbarActions } from '@/components/common/toolbar'
 
 const MONTHS = [
   { value: '1', label: 'فروردین' }, { value: '2', label: 'اردیبهشت' },
@@ -83,17 +84,22 @@ export default function UploadPayslipPage() {
       </Container>
 
       <Container>
-        <div className="max-w-xl">
+        <div className="max-w-2xl">
           <Card>
             <CardHeader>
-              <CardTitle>اطلاعات فیش حقوقی</CardTitle>
+              <CardTitle className="text-base font-semibold">آپلود فیش حقوقی تکی</CardTitle>
+              <CardToolbar>
+                <Button variant="outline" size="sm" asChild>
+                  <Link href="/dashboard/slips">بازگشت</Link>
+                </Button>
+              </CardToolbar>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-7.5">
               <form onSubmit={handleSubmit} className="flex flex-col gap-5">
 
                 {/* پیمان */}
-                <div className="flex flex-col gap-2">
-                  <Label>پیمان <span className="text-destructive">*</span></Label>
+                <div className="flex flex-col gap-2.5">
+                  <Label className="text-xs leading-3">پیمان <span className="text-destructive">*</span></Label>
                   <Select value={contractId} onValueChange={(v) => { setContractId(v); setPersonnelId('') }}>
                     <SelectTrigger>
                       <SelectValue placeholder="انتخاب پیمان..." />
@@ -107,8 +113,8 @@ export default function UploadPayslipPage() {
                 </div>
 
                 {/* پرسنل */}
-                <div className="flex flex-col gap-2">
-                  <Label>پرسنل <span className="text-destructive">*</span></Label>
+                <div className="flex flex-col gap-2.5">
+                  <Label className="text-xs leading-3">پرسنل <span className="text-destructive">*</span></Label>
                   <Select value={personnelId} onValueChange={setPersonnelId} disabled={!contractId}>
                     <SelectTrigger>
                       <SelectValue placeholder={contractId ? 'انتخاب پرسنل...' : 'ابتدا پیمان را انتخاب کنید'} />
@@ -125,8 +131,8 @@ export default function UploadPayslipPage() {
 
                 {/* ماه و سال */}
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="flex flex-col gap-2">
-                    <Label>ماه <span className="text-destructive">*</span></Label>
+                  <div className="flex flex-col gap-2.5">
+                    <Label className="text-xs leading-3">ماه <span className="text-destructive">*</span></Label>
                     <Select value={month} onValueChange={setMonth}>
                       <SelectTrigger>
                         <SelectValue placeholder="ماه..." />
@@ -136,8 +142,8 @@ export default function UploadPayslipPage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="flex flex-col gap-2">
-                    <Label>سال <span className="text-destructive">*</span></Label>
+                  <div className="flex flex-col gap-2.5">
+                    <Label className="text-xs leading-3">سال <span className="text-destructive">*</span></Label>
                     <Input
                       type="number"
                       placeholder="مثال: ۱۴۰۳"
@@ -150,8 +156,8 @@ export default function UploadPayslipPage() {
                 </div>
 
                 {/* فایل */}
-                <div className="flex flex-col gap-2">
-                  <Label>فایل فیش (PDF یا تصویر) <span className="text-destructive">*</span></Label>
+                <div className="flex flex-col gap-2.5">
+                  <Label className="text-xs leading-3">فایل فیش (PDF یا تصویر) <span className="text-destructive">*</span></Label>
                   <Input
                     type="file"
                     accept=".pdf,image/*"
@@ -169,11 +175,11 @@ export default function UploadPayslipPage() {
                 )}
 
                 {/* دکمه‌ها */}
-                <div className="flex gap-3 justify-end pt-2">
-                  <Button type="button" variant="outline" asChild>
+                <div className="flex gap-2.5 justify-end pt-2.5 border-t border-border mt-2.5">
+                  <Button type="button" variant="outline" size="sm" asChild>
                     <Link href="/dashboard/slips">انصراف</Link>
                   </Button>
-                  <Button type="submit" variant="primary" disabled={loading}>
+                  <Button type="submit" variant="primary" size="sm" disabled={loading}>
                     {loading ? (
                       <span className="flex items-center gap-2">در حال آپلود...</span>
                     ) : (

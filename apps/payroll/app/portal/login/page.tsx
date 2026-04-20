@@ -1,6 +1,12 @@
+// Source: vendor/metronic/metronic-tailwind-html-demos/dist/html/demo1/authentication/classic/sign-in.html
 'use client'
+
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Card } from '@/components/ui/card'
+import { KeenIcon } from '@/components/ui/keen-icon'
 
 export default function PortalLoginPage() {
   const [step, setStep] = useState<'mobile' | 'code'>('mobile')
@@ -14,13 +20,21 @@ export default function PortalLoginPage() {
     e.preventDefault()
     setLoading(true)
     setError('')
+    
     const res = await fetch('/api/auth/otp/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mobile }),
     })
+    
     const data = await res.json()
-    if (!res.ok) { setError(data.error || 'خطا'); setLoading(false); return }
+    
+    if (!res.ok) {
+      setError(data.error || 'خطا در ارسال کد')
+      setLoading(false)
+      return
+    }
+    
     setStep('code')
     setLoading(false)
   }
@@ -29,67 +43,135 @@ export default function PortalLoginPage() {
     e.preventDefault()
     setLoading(true)
     setError('')
+    
     const res = await fetch('/api/auth/otp/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mobile, code }),
     })
+    
     const data = await res.json()
-    if (!res.ok) { setError(data.error || 'خطا'); setLoading(false); return }
+    
+    if (!res.ok) {
+      setError(data.error || 'کد تأیید نامعتبر است')
+      setLoading(false)
+      return
+    }
+    
     router.push('/portal/payslips')
   }
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-background">
-      <div className="w-full max-w-sm p-8 rounded-2xl shadow-lg bg-card border border-border">
-        <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center mx-auto mb-3">
-            <span className="text-primary-foreground font-bold text-xl">ف</span>
-          </div>
-          <h1 className="text-xl font-bold">پرتال پرسنل</h1>
-          <p className="text-sm text-muted-foreground">مشاهده فیش حقوقی</p>
-        </div>
-        {error && (
-          <div className="mb-4 p-3 rounded bg-destructive/10 text-destructive text-sm text-center">{error}</div>
-        )}
-        {step === 'mobile' ? (
-          <form onSubmit={sendOTP} className="flex flex-col gap-4">
-            <div>
-              <label className="text-sm font-medium">شماره موبایل</label>
-              <input
-                type="tel"
-                className="input input-bordered w-full mt-1"
-                placeholder="09xxxxxxxxx"
-                value={mobile}
-                onChange={e => setMobile(e.target.value)}
-                required
-              />
+    <div className="flex items-center justify-center min-h-screen bg-center bg-no-repeat bg-cover" 
+         style={{ backgroundImage: 'url(/assets/media/images/2600x1200/bg-10.png)' }}>
+      <Card className="max-w-[370px] w-full">
+        <div className="flex flex-col gap-5 p-10">
+          {/* Header */}
+          <div className="text-center mb-2.5">
+            <div className="flex items-center justify-center mb-5">
+              <div className="flex items-center justify-center size-16 rounded-xl bg-primary">
+                <KeenIcon icon="profile-circle" className="text-3xl text-primary-foreground" />
+              </div>
             </div>
-            <button type="submit" disabled={loading} className="btn btn-primary w-full">
-              {loading ? '...' : 'ارسال کد'}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={verifyOTP} className="flex flex-col gap-4">
-            <p className="text-sm text-center text-muted-foreground">کد ارسال‌شده به {mobile} را وارد کنید</p>
-            <input
-              type="text"
-              className="input input-bordered w-full text-center text-2xl tracking-widest"
-              maxLength={6}
-              placeholder="------"
-              value={code}
-              onChange={e => setCode(e.target.value)}
-              required
-            />
-            <button type="submit" disabled={loading} className="btn btn-primary w-full">
-              {loading ? '...' : 'ورود'}
-            </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStep('mobile')}>
-              تغییر شماره
-            </button>
-          </form>
-        )}
-      </div>
+            <h3 className="text-lg font-medium text-mono leading-none mb-2.5">
+              پرتال پرسنل
+            </h3>
+            <div className="text-sm text-secondary-foreground">
+              مشاهده فیش‌های حقوقی
+            </div>
+          </div>
+
+          {/* Mobile Step */}
+          {step === 'mobile' && (
+            <form onSubmit={sendOTP} className="flex flex-col gap-5">
+              <div className="flex flex-col gap-1">
+                <label className="form-label font-normal text-mono">
+                  شماره موبایل
+                </label>
+                <Input
+                  type="text"
+                  placeholder="09xxxxxxxxx"
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value)}
+                  disabled={loading}
+                  className="text-left"
+                  dir="ltr"
+                />
+              </div>
+
+              {error && (
+                <div className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">
+                  {error}
+                </div>
+              )}
+
+              <Button 
+                type="submit" 
+                variant="primary" 
+                className="w-full justify-center"
+                disabled={loading || !mobile}
+              >
+                {loading ? 'در حال ارسال...' : 'دریافت کد تأیید'}
+              </Button>
+            </form>
+          )}
+
+          {/* Code Step */}
+          {step === 'code' && (
+            <form onSubmit={verifyOTP} className="flex flex-col gap-5">
+              <div className="flex flex-col gap-1">
+                <label className="form-label font-normal text-mono">
+                  کد تأیید
+                </label>
+                <Input
+                  type="text"
+                  placeholder="123456"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  disabled={loading}
+                  maxLength={6}
+                  className="text-center text-2xl tracking-widest"
+                  dir="ltr"
+                />
+                <div className="text-xs text-muted-foreground mt-1">
+                  کد تأیید به شماره {mobile} ارسال شد
+                </div>
+              </div>
+
+              {error && (
+                <div className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">
+                  {error}
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2.5">
+                <Button 
+                  type="submit" 
+                  variant="primary" 
+                  className="w-full justify-center"
+                  disabled={loading || code.length !== 6}
+                >
+                  {loading ? 'در حال بررسی...' : 'تأیید و ورود'}
+                </Button>
+                
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full justify-center"
+                  onClick={() => {
+                    setStep('mobile')
+                    setCode('')
+                    setError('')
+                  }}
+                  disabled={loading}
+                >
+                  تغییر شماره موبایل
+                </Button>
+              </div>
+            </form>
+          )}
+        </div>
+      </Card>
     </div>
   )
 }

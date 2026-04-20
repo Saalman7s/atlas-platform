@@ -93,3 +93,8 @@ apps/etebar/docker-compose.prod.yml
 # Vendored assets (large, do not track)
 vendor/metronic/
 temporary/
+
+# ===========================
+# Repo Data — not need for others
+# ===========================
+*.xlsx

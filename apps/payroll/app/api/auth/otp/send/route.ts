@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db as prisma } from '@/lib/db'
+import { sendOTPSMS } from '@/lib/sms'
 
 function generateOTP(): string {
   return Math.floor(100000 + Math.random() * 900000).toString()
@@ -37,7 +38,13 @@ export async function POST(req: NextRequest) {
 
   await prisma.oTP.create({ data: { mobile, code, expiresAt } })
 
-  console.log(`[OTP] کد ${code} برای شماره ${mobile}`)
+  // Send SMS
+  const smsResult = await sendOTPSMS(mobile, code)
+  
+  if (!smsResult.success) {
+    console.error('[OTP] Failed to send SMS:', smsResult.error)
+    // Continue anyway - OTP is saved in DB
+  }
 
   return NextResponse.json({
     success: true,

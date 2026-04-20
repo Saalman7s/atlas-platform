@@ -19,6 +19,7 @@ import {
 } from '@atlas/ui'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs, ToolbarActions } from '@/components/common/toolbar'
+import { PersonnelFormSheet } from './components/personnel-form-sheet'
 
 interface IPersonnel {
   id: string
@@ -33,6 +34,9 @@ interface IPersonnel {
 }
 
 export default function PersonnelPage() {
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [editPersonnelId, setEditPersonnelId] = useState<string | undefined>()
+  const [sheetMode, setSheetMode] = useState<'new' | 'edit'>('new')
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [sorting, setSorting] = useState<SortingState>([])
   const [searchQuery, setSearchQuery] = useState('')
@@ -62,6 +66,18 @@ export default function PersonnelPage() {
       toast.success(!isActive ? 'پرسنل فعال شد' : 'پرسنل غیرفعال شد')
       refetch()
     }
+  }
+
+  const openNewSheet = () => {
+    setSheetMode('new')
+    setEditPersonnelId(undefined)
+    setSheetOpen(true)
+  }
+
+  const openEditSheet = (id: string) => {
+    setSheetMode('edit')
+    setEditPersonnelId(id)
+    setSheetOpen(true)
   }
 
   const columns = useMemo<ColumnDef<IPersonnel>[]>(() => [
@@ -164,6 +180,9 @@ export default function PersonnelPage() {
                 مشاهده فیش‌ها
               </Link>
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => openEditSheet(row.original.id)}>
+              ویرایش پرسنل
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => toggleActive(row.original.id, row.original.isActive)}>
               {row.original.isActive ? 'غیرفعال کردن' : 'فعال کردن'}
@@ -196,17 +215,21 @@ export default function PersonnelPage() {
 
   return (
     <>
+      <PersonnelFormSheet
+        mode={sheetMode}
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        personnelId={editPersonnelId}
+      />
       <Container>
         <Toolbar>
           <ToolbarHeading>
             <ToolbarBreadcrumbs />
           </ToolbarHeading>
           <ToolbarActions>
-            <Button asChild variant="primary" size="sm">
-              <Link href="/dashboard/personnel/new">
-                <Plus className="size-4" />
-                پرسنل جدید
-              </Link>
+            <Button variant="primary" size="sm" onClick={openNewSheet}>
+              <Plus className="size-4" />
+              پرسنل جدید
             </Button>
           </ToolbarActions>
         </Toolbar>
