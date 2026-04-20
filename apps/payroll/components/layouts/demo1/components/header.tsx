@@ -8,6 +8,7 @@ import { AppsDropdownMenu } from '@/partials/topbar/apps-dropdown-menu';
 import { ChatSheet } from '@/partials/topbar/chat-sheet';
 import { NotificationsSheet } from '@/partials/topbar/notifications-sheet';
 import { UserDropdownMenu } from '@/partials/topbar/user-dropdown-menu';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 import {
   Bell,
   LayoutGrid,
@@ -175,6 +176,7 @@ export function Header() {
                   </Button>
                 }
               />
+              <ThemeToggle />
               <UserDropdownMenu
                 trigger={
                   <img

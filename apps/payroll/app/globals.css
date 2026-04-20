@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+
+@custom-variant dark (&:is(.dark *));
+@custom-variant light (&:not(.dark *));
 @source "../../../vendor/metronic/metronic-tailwind-react-demos/components";
 @source "../../../packages/core/ui/components";
 @source "../components";
