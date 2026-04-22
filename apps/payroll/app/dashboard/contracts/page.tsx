@@ -209,10 +209,10 @@ export default function ContractsPage() {
             <ToolbarBreadcrumbs />
           </ToolbarHeading>
           <ToolbarActions>
-            <Button variant="primary" size="sm" onClick={openNewSheet}>
+            <Link href="/dashboard/contracts/new"><Button variant="primary" size="sm">
               <Plus className="size-4" />
               پیمان جدید
-            </Button>
+            </Button></Link>
           </ToolbarActions>
         </Toolbar>
       </Container>

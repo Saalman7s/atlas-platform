@@ -227,10 +227,10 @@ export default function PersonnelPage() {
             <ToolbarBreadcrumbs />
           </ToolbarHeading>
           <ToolbarActions>
-            <Button variant="primary" size="sm" onClick={openNewSheet}>
+            <Link href="/dashboard/personnel/new"><Button variant="primary" size="sm">
               <Plus className="size-4" />
               پرسنل جدید
-            </Button>
+            </Button></Link>
           </ToolbarActions>
         </Toolbar>
       </Container>
