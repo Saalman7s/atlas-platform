@@ -1,69 +1,54 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db as prisma } from '@/lib/db'
-import { createPersonnelToken } from '@/lib/auth-personnel'
+import { signPersonnelToken } from '@/lib/auth-personnel'
 
 export async function POST(req: NextRequest) {
   const body = await req.json()
-  const { mobile, code } = body
+  const { nationalCode, code } = body
 
-  if (!mobile || !code) {
-    return NextResponse.json({ error: 'موبایل و کد تأیید الزامی هستند' }, { status: 400 })
+  if (!nationalCode || !code) {
+    return NextResponse.json({ error: 'کد ملی و کد تأیید الزامی است' }, { status: 400 })
   }
 
   const otp = await prisma.oTP.findFirst({
-    where: {
-      mobile,
-      code,
-      isUsed: false,
-      expiresAt: { gte: new Date() },
-    },
+    where: { nationalCode, code, isUsed: false },
     orderBy: { createdAt: 'desc' },
   })
 
   if (!otp) {
-    await prisma.oTP.updateMany({
-      where: { mobile, isUsed: false },
-      data: { attempts: { increment: 1 } },
-    })
-    return NextResponse.json({ error: 'کد تأیید نامعتبر یا منقضی شده است' }, { status: 401 })
+    return NextResponse.json({ error: 'کد تأیید نامعتبر است' }, { status: 400 })
+  }
+
+  if (new Date() > otp.expiresAt) {
+    return NextResponse.json({ error: 'کد تأیید منقضی شده است' }, { status: 400 })
   }
 
   if (otp.attempts >= 3) {
-    return NextResponse.json(
-      { error: 'تعداد تلاش بیش از حد. کد جدید درخواست کنید' },
-      { status: 429 }
-    )
+    return NextResponse.json({ error: 'تعداد تلاش بیش از حد' }, { status: 429 })
   }
 
-  await prisma.oTP.update({ where: { id: otp.id }, data: { isUsed: true } })
-
-  const personnel = await prisma.payrollPersonnel.findUnique({
-    where: { mobile },
-    include: { contract: { select: { id: true, name: true, city: true } } },
+  await prisma.oTP.update({
+    where: { id: otp.id },
+    data: { isUsed: true },
   })
-  if (!personnel) return NextResponse.json({ error: 'پرسنل یافت نشد' }, { status: 404 })
 
-  const token = await createPersonnelToken({
+  const personnel = await prisma.payrollPersonnel.findUnique({ where: { nationalCode } })
+  if (!personnel) {
+    return NextResponse.json({ error: 'پرسنل یافت نشد' }, { status: 404 })
+  }
+
+  const token = signPersonnelToken({
     personnelId: personnel.id,
-    mobile: personnel.mobile,
-    role: 'PERSONNEL',
+    nationalCode: personnel.nationalCode,
+    name: `${personnel.firstName} ${personnel.lastName}`,
   })
 
-  const response = NextResponse.json({
-    success: true,
-    personnel: {
-      id: personnel.id,
-      firstName: personnel.firstName,
-      lastName: personnel.lastName,
-      contract: personnel.contract,
-    },
-  })
-
-  response.cookies.set('personnel_token', token, {
+  const response = NextResponse.json({ success: true, message: 'ورود موفق' })
+  response.cookies.set('personnel-token', token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 7 * 24 * 60 * 60,
+    maxAge: 60 * 60 * 24 * 7, // 7 days
     path: '/',
   })
 

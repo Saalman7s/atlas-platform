@@ -22,6 +22,6 @@ export const useSidebar = create<SidebarState>()(
       close: () => set({ isOpen: false }),
       toggleCollapse: () => set((s) => ({ isCollapsed: !s.isCollapsed })),
     }),
-    { name: "payroll-sidebar-state" }
+    { name: "sidebar-state" }
   )
 )

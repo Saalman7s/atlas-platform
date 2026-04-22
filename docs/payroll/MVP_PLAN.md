@@ -1,169 +1,193 @@
-# MVP Plan — سامانه فیش حقوقی آنلاین (Payroll System)
+# MVP Plan - سامانه فیش حقوقی (Payroll System)
 
-> **تاریخ ایجاد:** 1404/01/24  
-> **آخرین بروزرسانی:** 1404/01/25  
-> **وضعیت:** ✅ MVP کامل شد  
+## وضعیت فعلی پروژه
 
----
+### ✅ کارهای انجام‌شده
 
-## خلاصه اجرایی
+1. **Database Schema** — مدل‌های Prisma تعریف شده:
+   - `PayrollContract` — پیمان‌های فیش حقوقی
+   - `PayrollPersonnel` — پرسنل هر پیمان
+   - `Payslip` — فیش‌های حقوقی
+   - `OTP` — کدهای یکبارمصرف برای ورود پرسنل
 
-سامانه فیش حقوقی یک پلتفرم متمرکز برای مدیریت و توزیع آنلاین فیش‌های حقوقی پرسنل شرکت‌های پیمانکاری است.
+2. **API Routes** — تمام endpoint های backend پیاده‌سازی شده:
+   - `/api/payroll-contracts` — CRUD پیمان‌ها
+   - `/api/payroll-personnel` — CRUD پرسنل
+   - `/api/payslips` — آپلود تکی فیش
+   - `/api/payslips/bulk-upload` — آپلود دسته‌ای
+   - `/api/auth/otp/send` — ارسال OTP (با کد ملی)
+   - `/api/auth/otp/verify` — تأیید OTP
+   - `/api/portal/my-payslips` — دریافت فیش‌های پرسنل
 
-### Tech Stack
-- **Frontend:** Next.js 16 (App Router) + TypeScript + Metronic UI + Tailwind CSS v4
-- **Backend:** Next.js API Routes + Prisma ORM
-- **Database:** PostgreSQL 16 (schema جداگانه: `payroll`)
-- **Authentication:** NextAuth.js v4 (مدیران) + JWT مجزا (پرسنل با OTP)
-- **SMS:** SMS.ir API (Verify + Bulk)
-- **File Storage:** Local filesystem (`/app/uploads/payslips`)
+3. **Dashboard Pages** — صفحات مدیریت:
+   - `/dashboard` — داشبورد اصلی با KPI
+   - `/dashboard/contracts` — لیست پیمان‌ها
+   - `/dashboard/personnel` — لیست پرسنل
+   - `/dashboard/slips` — لیست فیش‌ها
+   - `/dashboard/slips/bulk-upload` — آپلود دسته‌ای
 
----
+4. **Portal Pages** — پرتال پرسنل:
+   - `/portal/login` — ورود با OTP (نیاز به تغییر از موبایل به کد ملی)
+   - `/portal/payslips` — مشاهده فیش‌های پرسنل
 
-## ✅ وضعیت MVP (تکمیل شده)
+5. **Libraries**:
+   - `lib/sms.ts` — سرویس ارسال SMS با SMS.ir
+   - `lib/auth-personnel.ts` — JWT برای احراز هویت پرسنل
+   - `lib/upload.ts` — آپلود فایل به سرور
 
-### Phase 1: Database & Backend ✅
-- [x] Prisma schema با پیشوند `Payroll`
-- [x] Migration اجرا شده
-- [x] API پیمان‌ها (`/api/payroll-contracts`)
-- [x] API پرسنل (`/api/payroll-personnel`)
-- [x] API آپلود فیش (تکی + دسته‌ای)
-- [x] API احراز هویت OTP (`/api/auth/otp/send`, `/api/auth/otp/verify`)
-- [x] API پرتال پرسنل (`/api/portal/my-payslips`, `/api/portal/payslip/[id]/download`)
-- [x] سرویس SMS واقعی (`lib/sms.ts` با SMS.ir)
+### ⚠️ مشکلات فعلی
 
-### Phase 2: Dashboard (مدیران) ✅
-- [x] Layout کامل Metronic
-- [x] صفحه داشبورد با KPI
-- [x] صفحه لیست پیمان‌ها + فرم ایجاد/ویرایش (Sheet)
-- [x] صفحه لیست پرسنل + فرم ایجاد/ویرایش (Sheet)
-- [x] صفحه لیست فیش‌ها
-- [x] صفحه آپلود تکی
-- [x] صفحه آپلود دسته‌ای
+1. **❌ خطای SettingsProvider** — `useSettings must be used within a SettingsProvider`
+   - علت: `Demo1Layout` از `useSettings` استفاده می‌کند ولی `SettingsProvider` در `providers.tsx` وجود دارد
+   - راه‌حل: باید layout را مثل etebar بازنویسی کرد (بدون `SettingsProvider`)
 
-### Phase 3: Portal (پرسنل) ✅
-- [x] صفحه ورود با OTP (طراحی Metronic)
-- [x] صفحه لیست فیش‌ها (Card layout Metronic)
-- [x] دانلود فیش PDF
+2. **❌ RTL و Dark Mode** — پیاده‌سازی ناقص
+   - علت: از etebar کپی نشده، از metronic skeleton استفاده شده
+   - راه‌حل: کپی کردن `ThemeProvider` و hooks مربوطه از etebar
 
-### Phase 4: Integration & Polish ✅
-- [x] سرویس SMS.ir با Verify API
-- [x] Environment variables (`SMS_API_KEY`, `SMS_TEMPLATE_ID`, `SMS_LINE_NUMBER`)
-- [x] کامپوننت‌های UI (Button, Input, Card, KeenIcon)
-- [x] TypeScript errors برطرف شدند
-- [x] Persian date با `@atlas/persian-date`
+3. **❌ Portal Login** — هنوز از `mobile` استفاده می‌کند
+   - علت: API به `nationalCode` تغییر کرده ولی UI هنوز `mobile` می‌خواهد
+   - راه‌حل: تغییر فیلد ورودی از موبایل به کد ملی
 
----
-
-## فایل‌های کلیدی
-
-### Backend
-- `apps/payroll/lib/sms.ts` — سرویس SMS.ir
-- `apps/payroll/lib/auth-personnel.ts` — JWT برای پرسنل
-- `apps/payroll/app/api/auth/otp/send/route.ts` — ارسال OTP با SMS
-- `apps/payroll/app/api/auth/otp/verify/route.ts` — تأیید OTP
-
-### Frontend - Dashboard
-- `apps/payroll/app/dashboard/contracts/page.tsx` — لیست پیمان‌ها
-- `apps/payroll/app/dashboard/contracts/components/contract-form-sheet.tsx` — فرم پیمان
-- `apps/payroll/app/dashboard/personnel/page.tsx` — لیست پرسنل
-- `apps/payroll/app/dashboard/personnel/components/personnel-form-sheet.tsx` — فرم پرسنل
-- `apps/payroll/app/dashboard/slips/upload/page.tsx` — آپلود تکی
-- `apps/payroll/app/dashboard/slips/bulk-upload/page.tsx` — آپلود دسته‌ای
-
-### Frontend - Portal
-- `apps/payroll/app/portal/login/page.tsx` — ورود با OTP (Metronic design)
-- `apps/payroll/app/portal/payslips/page.tsx` — لیست فیش‌ها (Card layout)
-
-### UI Components
-- `apps/payroll/components/ui/button.tsx`
-- `apps/payroll/components/ui/input.tsx`
-- `apps/payroll/components/ui/card.tsx`
-- `apps/payroll/components/ui/keen-icon.tsx`
+4. **❌ Excel Import** — پیاده‌سازی نشده
+   - علت: نیاز به پارس کردن فایل اکسل و import داده‌ها
+   - راه‌حل: ایجاد صفحه import با پارس اکسل
 
 ---
 
-## تنظیمات محیط (Environment Variables)
+## فاز 1: رفع مشکلات اساسی (Critical Fixes)
 
-```bash
-# Database
-PAYROLL_DATABASE_URL=postgresql://atlas:atlas@db:5432/payroll_db
+### Task 1.1: رفع خطای SettingsProvider و Layout
 
-# NextAuth
-NEXTAUTH_SECRET=your-secret-here-min-32-chars
-NEXTAUTH_URL=http://localhost:3003
+**هدف**: حذف وابستگی به `SettingsProvider` و استفاده از layout ساده مثل etebar
 
-# Redis
-REDIS_URL=redis://redis:6379
+**فایل‌های تغییر**:
+- `apps/payroll/app/providers.tsx` — حذف `SettingsProvider`
+- `apps/payroll/app/dashboard/layout.tsx` — استفاده از `DashboardLayout` ساده
+- `apps/payroll/components/layouts/dashboard-layout.tsx` — ایجاد layout جدید (کپی از etebar)
+- `apps/payroll/hooks/use-sidebar.ts` — کپی از etebar
+- `apps/payroll/hooks/use-body-class.ts` — کپی از etebar
 
-# SMS.ir Configuration
-SMS_API_KEY=your-sms-ir-api-key-here
-SMS_TEMPLATE_ID=100000
-SMS_LINE_NUMBER=your-line-number-here
-```
+**مراحل**:
+1. کپی کردن `use-sidebar.ts` و `use-body-class.ts` از etebar
+2. ایجاد `components/layouts/dashboard-layout.tsx` (کپی از etebar)
+3. حذف `SettingsProvider` از `providers.tsx`
+4. حذف `providers/settings-provider.tsx`
+5. حذف `components/layouts/demo1/layout.tsx`
+6. تغییر `app/dashboard/layout.tsx` برای استفاده از `DashboardLayout`
 
----
-
-## نکات فنی
-
-### SMS.ir Integration
-- **Verify API:** برای ارسال OTP (نیازی به خط اختصاصی ندارد)
-- **Bulk API:** برای اطلاع‌رسانی‌های عمومی (نیاز به `SMS_LINE_NUMBER`)
-- **Dev Mode:** در محیط development پیامک‌ها فقط در console لاگ می‌شوند
-
-### Metronic UI Guidelines
-- همه صفحات از `vendor/metronic/` کپی شده‌اند
-- Button variants: `primary | secondary | outline | destructive | ghost`
-- تاریخ‌ها با `toJalali` از `@atlas/persian-date`
-- RTL spacing: `ps-4` نه `pl-4`
-
-### Date Handling
-- Schema: `z.string()` (نه `z.date()`)
-- JalaliDatePicker: string برمی‌گرداند
-- API: تاریخ‌ها به صورت ISO string ذخیره می‌شوند
+**تست**: `http://localhost:3003/dashboard` باید بدون خطا لود شود
 
 ---
 
-## تست‌های لازم قبل از Production
+### Task 1.2: پیاده‌سازی RTL و Dark Mode
 
-### ✅ Checklist
-- [ ] تست ارسال OTP واقعی با SMS.ir
-- [ ] تست آپلود فیش PDF
-- [ ] تست دانلود فیش از پرتال
-- [ ] تست rate limiting OTP (3 درخواست در 10 دقیقه)
-- [ ] تست auto-matching در bulk upload
-- [ ] بررسی responsive design در موبایل
-- [ ] تست با داده‌های واقعی (100+ فیش)
+**هدف**: پشتیبانی کامل از RTL و حالت تاریک/روشن
 
----
+**فایل‌های تغییر**:
+- `apps/payroll/providers/theme-provider.tsx` — بررسی و تکمیل
+- `apps/payroll/hooks/use-theme.ts` — ایجاد hook برای تغییر theme
+- `apps/payroll/app/globals.css` — بررسی CSS variables
 
-## مراحل بعدی (اختیاری - بعد از MVP)
+**مراحل**:
+1. بررسی `ThemeProvider` فعلی
+2. کپی کردن `use-theme.ts` از etebar (اگر نیاز باشد)
+3. اضافه کردن toggle theme به Header
+4. تست تغییر theme در تمام صفحات
 
-### Priority 2: Important
-- [ ] صفحه جزئیات پیمان با لیست پرسنل
-- [ ] صفحه جزئیات پرسنل با تاریخچه فیش‌ها
-- [ ] فیلتر و جستجوی پیشرفته در لیست‌ها
-- [ ] Export به Excel
-- [ ] گزارش‌گیری (تعداد فیش‌ها، پرسنل فعال، و غیره)
-
-### Priority 3: Nice to Have
-- [ ] نوتیفیکیشن پیامکی هنگام آپلود فیش جدید
-- [ ] تاریخچه تغییرات (Audit log)
-- [ ] نقش‌های دسترسی پیشرفته‌تر
-- [ ] پشتیبان‌گیری خودکار
-- [ ] Dark mode
+**تست**: تغییر theme باید در تمام صفحات اعمال شود
 
 ---
 
-## مستندات مرجع
+### Task 1.3: تغییر Portal Login از Mobile به National Code
 
-- **Project Context:** `docs/payroll/PROJECT_CONTEXT.md`
-- **Metronic Guidelines:** `docs/core/AGENT_TEMPLATE.md`, `docs/core/TEMPLATE.md`
-- **Deployment:** `docs/core/deployment/PHASE_05_01.md` تا `PHASE_05_04.md`
-- **AGENTS.md:** Repository root
+**هدف**: پرسنل با کد ملی وارد شوند (نه شماره موبایل)
+
+**فایل‌های تغییر**:
+- `apps/payroll/app/portal/login/page.tsx`
+
+**مراحل**:
+1. تغییر state از `mobile` به `nationalCode`
+2. تغییر label از "شماره موبایل" به "کد ملی"
+3. تغییر placeholder از "09xxxxxxxxx" به "کد ملی 10 رقمی"
+4. تغییر validation از `/^09\d{9}$/` به `/^\d{10}$/`
+5. تغییر API call body از `{ mobile }` به `{ nationalCode }`
+6. تغییر پیام "کد به شماره X ارسال شد" به "کد به شماره موبایل ثبت‌شده ارسال شد"
+
+**تست**: ورود با کد ملی باید کار کند و OTP به موبایل ثبت‌شده ارسال شود
 
 ---
 
-**وضعیت نهایی:** ✅ MVP کامل و آماده تست  
-**زمان صرف‌شده:** ~18 ساعت  
-**تاریخ تکمیل:** 1404/01/25
+## فاز 2: تکمیل UI و UX
+
+### Task 2.1: صفحه ایجاد پیمان جدید
+
+**هدف**: فرم ایجاد پیمان با تمام فیلدها
+
+**فایل‌های جدید**:
+- `apps/payroll/app/dashboard/contracts/new/page.tsx`
+
+**فیلدها**:
+- نام پیمان (text)
+- شهر (text)
+- تاریخ شروع (JalaliDatePicker)
+- تاریخ پایان (JalaliDatePicker - optional)
+- مدیر مالی (Select از لیست کاربران با role ADMIN)
+
+**مراحل**:
+1. کپی کردن ساختار فرم از metronic
+2. استفاده از `react-hook-form` + `zod`
+3. استفاده از `JalaliDatePicker` برای تاریخ‌ها
+4. API call به `/api/payroll-contracts` با method POST
+5. Redirect به `/dashboard/contracts` بعد از موفقیت
+
+**تست**: ایجاد پیمان جدید و نمایش در لیست
+
+---
+
+### Task 2.2: صفحه ایجاد پرسنل جدید
+
+**هدف**: فرم ایجاد پرسنل با تمام فیلدها
+
+**فایل‌های جدید**:
+- `apps/payroll/app/dashboard/personnel/new/page.tsx`
+
+**فیلدها**:
+- نام (text)
+- نام خانوادگی (text)
+- کد ملی (text - 10 رقم)
+- شماره موبایل (text - 11 رقم با 09)
+- کد پرسنلی (text)
+- پیمان (Select از لیست پیمان‌های فعال)
+- تاریخ استخدام (JalaliDatePicker)
+- تاریخ ترک کار (JalaliDatePicker - optional)
+
+**مراحل**:
+1. کپی کردن ساختار فرم از metronic
+2. استفاده از `react-hook-form` + `zod`
+3. Validation کد ملی (10 رقم)
+4. Validation موبایل (11 رقم با 09)
+5. API call به `/api/payroll-personnel` با method POST
+6. Redirect به `/dashboard/personnel` بعد از موفقیت
+
+**تست**: ایجاد پرسنل جدید و نمایش در لیست
+
+---
+
+## اولویت‌بندی
+
+### 🔴 High Priority (باید انجام شود)
+- Task 1.1: رفع خطای SettingsProvider
+- Task 1.2: RTL و Dark Mode
+- Task 1.3: تغییر Portal Login به National Code
+- Task 2.1: صفحه ایجاد پیمان
+- Task 2.2: صفحه ایجاد پرسنل
+
+### 🟡 Medium Priority (مهم ولی نه ضروری)
+- بهبود آپلود تکی
+- بهبود Sidebar
+- Import از Excel
+
+### 🟢 Low Priority (Nice to have)
+- بهبود UI/UX
+- Documentation

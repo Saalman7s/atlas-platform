@@ -68,7 +68,6 @@ model PayrollPersonnel {
   @@index([contractId])
   @@index([nationalCode])
   @@index([personnelCode])
-  @@index([mobile])
   @@index([isActive])
 }
 
@@ -95,13 +94,13 @@ model Payslip {
 
 model OTP {
   id        String   @id @default(cuid())
-  mobile    String
+  nationalCode String
   code      String
   expiresAt DateTime
   attempts  Int      @default(0)
   isUsed    Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  @@index([mobile])
+  @@index([nationalCode])
   @@index([expiresAt])
 }

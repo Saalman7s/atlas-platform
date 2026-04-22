@@ -10,7 +10,7 @@ import { KeenIcon } from '@/components/ui/keen-icon'
 
 export default function PortalLoginPage() {
   const [step, setStep] = useState<'mobile' | 'code'>('mobile')
-  const [mobile, setMobile] = useState('')
+  const [nationalCode, setNationalCode] = useState('')
   const [code, setCode] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -24,7 +24,7 @@ export default function PortalLoginPage() {
     const res = await fetch('/api/auth/otp/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mobile }),
+      body: JSON.stringify({ nationalCode }),
     })
     
     const data = await res.json()
@@ -47,7 +47,7 @@ export default function PortalLoginPage() {
     const res = await fetch('/api/auth/otp/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mobile, code }),
+      body: JSON.stringify({ nationalCode, code }),
     })
     
     const data = await res.json()
@@ -86,13 +86,13 @@ export default function PortalLoginPage() {
             <form onSubmit={sendOTP} className="flex flex-col gap-5">
               <div className="flex flex-col gap-1">
                 <label className="form-label font-normal text-mono">
-                  شماره موبایل
+                  کد ملی
                 </label>
                 <Input
                   type="text"
-                  placeholder="09xxxxxxxxx"
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value)}
+                  placeholder="کد ملی 10 رقمی"
+                  value={nationalCode}
+                  onChange={(e) => setNationalCode(e.target.value)}
                   disabled={loading}
                   className="text-left"
                   dir="ltr"
@@ -109,7 +109,7 @@ export default function PortalLoginPage() {
                 type="submit" 
                 variant="primary" 
                 className="w-full justify-center"
-                disabled={loading || !mobile}
+                disabled={loading || !nationalCode || nationalCode.length !== 10}
               >
                 {loading ? 'در حال ارسال...' : 'دریافت کد تأیید'}
               </Button>
@@ -134,7 +134,7 @@ export default function PortalLoginPage() {
                   dir="ltr"
                 />
                 <div className="text-xs text-muted-foreground mt-1">
-                  کد تأیید به شماره {mobile} ارسال شد
+                  کد تأیید به شماره موبایل ثبت‌شده ارسال شد
                 </div>
               </div>
 
@@ -165,7 +165,7 @@ export default function PortalLoginPage() {
                   }}
                   disabled={loading}
                 >
-                  تغییر شماره موبایل
+                  تغییر کد ملی
                 </Button>
               </div>
             </form>

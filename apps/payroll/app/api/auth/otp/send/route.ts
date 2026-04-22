@@ -8,15 +8,15 @@ function generateOTP(): string {
 
 export async function POST(req: NextRequest) {
   const body = await req.json()
-  const { mobile } = body
+  const { nationalCode } = body
 
-  if (!mobile || !/^09\d{9}$/.test(mobile)) {
-    return NextResponse.json({ error: 'شماره موبایل معتبر نیست (فرمت: 09xxxxxxxxx)' }, { status: 400 })
+  if (!nationalCode || !/^\d{10}$/.test(nationalCode)) {
+    return NextResponse.json({ error: 'کد ملی معتبر نیست (باید 10 رقم باشد)' }, { status: 400 })
   }
 
-  const personnel = await prisma.payrollPersonnel.findUnique({ where: { mobile } })
+  const personnel = await prisma.payrollPersonnel.findUnique({ where: { nationalCode } })
   if (!personnel) {
-    return NextResponse.json({ error: 'پرسنلی با این شماره موبایل یافت نشد' }, { status: 404 })
+    return NextResponse.json({ error: 'پرسنلی با این کد ملی یافت نشد' }, { status: 404 })
   }
   if (!personnel.isActive) {
     return NextResponse.json({ error: 'حساب کاربری غیرفعال است' }, { status: 403 })
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
 
   const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000)
   const recentCount = await prisma.oTP.count({
-    where: { mobile, createdAt: { gte: tenMinutesAgo } },
+    where: { nationalCode, createdAt: { gte: tenMinutesAgo } },
   })
   if (recentCount >= 3) {
     return NextResponse.json(
@@ -36,10 +36,10 @@ export async function POST(req: NextRequest) {
   const code = generateOTP()
   const expiresAt = new Date(Date.now() + 5 * 60 * 1000)
 
-  await prisma.oTP.create({ data: { mobile, code, expiresAt } })
+  await prisma.oTP.create({ data: { nationalCode, code, expiresAt } })
 
-  // Send SMS
-  const smsResult = await sendOTPSMS(mobile, code)
+  // Send SMS to personnel mobile
+  const smsResult = await sendOTPSMS(personnel.mobile, code)
   
   if (!smsResult.success) {
     console.error('[OTP] Failed to send SMS:', smsResult.error)
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     success: true,
-    message: 'کد تأیید ارسال شد',
+    message: 'کد تأیید به شماره موبایل شما ارسال شد',
     ...(process.env.NODE_ENV === 'development' && { code }),
   })
 }

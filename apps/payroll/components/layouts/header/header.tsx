@@ -10,6 +10,7 @@ import { useScrollPosition } from '@/hooks/use-scroll-position';
 import { Button, Sheet, SheetContent, SheetHeader, SheetBody, SheetTrigger } from '@atlas/ui';
 import { Container } from '@/components/common/container';
 import { HeaderUserMenu } from './header-user-menu';
+import { ThemeToggle } from './theme-toggle';
 import { SidebarMenu } from '../sidebar/sidebar-menu';
 
 export function Header() {
@@ -61,6 +62,7 @@ export function Header() {
 
         {/* Actions: user */}
         <div className="flex items-center gap-3 me-auto lg:me-0 lg:ms-auto">
+          <ThemeToggle />
           <HeaderUserMenu />
         </div>
       </Container>
