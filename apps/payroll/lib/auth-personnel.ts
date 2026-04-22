@@ -7,7 +7,8 @@ const JWT_SECRET = new TextEncoder().encode(
 
 export interface PersonnelSession {
   personnelId: string
-  mobile: string
+  nationalCode: string
+  mobile?: string
   role: 'PERSONNEL'
 }
 

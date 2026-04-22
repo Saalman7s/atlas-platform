@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db as prisma } from '@/lib/db'
-import { signPersonnelToken } from '@/lib/auth-personnel'
+import { createPersonnelToken } from '@/lib/auth-personnel'
 
 export async function POST(req: NextRequest) {
   const body = await req.json()
@@ -37,10 +37,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'پرسنل یافت نشد' }, { status: 404 })
   }
 
-  const token = signPersonnelToken({
+  const token = await createPersonnelToken({
     personnelId: personnel.id,
     nationalCode: personnel.nationalCode,
-    name: `${personnel.firstName} ${personnel.lastName}`,
+    role: 'PERSONNEL',
   })
 
   const response = NextResponse.json({ success: true, message: 'ورود موفق' })

@@ -3,14 +3,14 @@
 import Link from 'next/link';
 import { ChevronFirst, FileText } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useSettings } from '@/providers/settings-provider';
 import { Button } from '@atlas/ui';
+import { useSidebar } from '@/hooks/use-sidebar';
 
 export function SidebarHeader() {
-  const { settings, storeOption } = useSettings();
+  const { isCollapsed, toggleCollapse } = useSidebar();
 
   const handleToggleClick = () => {
-    storeOption('layouts.demo1.sidebarCollapse', !settings.layouts.demo1.sidebarCollapse);
+    toggleCollapse();
   };
 
   return (
@@ -33,7 +33,7 @@ export function SidebarHeader() {
         variant="outline"
         className={cn(
           'size-7 absolute start-full top-2/4 rtl:translate-x-2/4 -translate-x-2/4 -translate-y-2/4',
-          settings.layouts.demo1.sidebarCollapse ? 'ltr:rotate-180' : 'rtl:rotate-180',
+          isCollapsed ? 'ltr:rotate-180' : 'rtl:rotate-180',
         )}
       >
         <ChevronFirst className="size-4!" />
