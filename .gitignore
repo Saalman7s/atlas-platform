@@ -46,6 +46,18 @@ yarn-error.log*
 Thumbs.db
 
 # ===========================
+# Python
+# ===========================
+.venv/
+.venv-*/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# ===========================
 # Monorepo — apps
 # ===========================
 apps/*/node_modules
@@ -98,3 +110,8 @@ temporary/
 # Repo Data — not need for others
 # ===========================
 *.xlsx
+
+# ===========================
+# Temporary / Test files
+# ===========================
+read-excel*.js
