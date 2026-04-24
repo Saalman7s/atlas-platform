@@ -1,0 +1,263 @@
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/account/members/import-members/
+'use client'
+
+import { useState } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetBody,
+  SheetFooter,
+  SheetTrigger,
+} from '@/components/ui/sheet'
+import { Button } from '@/components/ui/button'
+import { KeenIcon } from '@/components/ui/keen-icon'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Label } from '@/components/ui/label'
+import { Alert, AlertIcon, AlertTitle, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { toast } from 'sonner'
+
+interface Contract {
+  id: string
+  name: string
+  city: string
+}
+
+export function ImportPayrollSheet() {
+  const [open, setOpen] = useState(false)
+  const [contractId, setContractId] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [isDragging, setIsDragging] = useState(false)
+  const queryClient = useQueryClient()
+
+  const { data: contractsData } = useQuery<{ data: Contract[] }>({
+    queryKey: ['payroll-contracts'],
+    queryFn: () => fetch('/api/payroll-contracts').then((r) => r.json()),
+  })
+
+  const importMutation = useMutation({
+    mutationFn: async (formData: FormData) => {
+      const res = await fetch('/api/monthly-payroll/import', {
+        method: 'POST',
+        body: formData,
+      })
+      if (!res.ok) {
+        const error = await res.json()
+        throw new Error(error.error || 'خطا در import')
+      }
+      return res.json()
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['monthly-payrolls'] })
+      setOpen(false)
+      setFile(null)
+      setContractId('')
+      
+      toast.custom(
+        () => (
+          <Alert variant="mono" icon="success">
+            <AlertIcon>
+              <KeenIcon icon="check-circle" className="size-5 text-success" />
+            </AlertIcon>
+            <AlertTitle>Import موفق</AlertTitle>
+            <AlertDescription>
+              {data.summary.imported} رکورد با موفقیت import شد
+              {data.summary.unmatched > 0 && ` (${data.summary.unmatched} رکورد بدون تطابق)`}
+            </AlertDescription>
+          </Alert>
+        ),
+        { position: 'top-center' }
+      )
+    },
+    onError: (error: Error) => {
+      toast.custom(
+        () => (
+          <Alert variant="mono" icon="destructive">
+            <AlertIcon>
+              <KeenIcon icon="cross-circle" className="size-5 text-destructive" />
+            </AlertIcon>
+            <AlertTitle>خطا در import</AlertTitle>
+            <AlertDescription>{error.message}</AlertDescription>
+          </Alert>
+        ),
+        { position: 'top-center' }
+      )
+    },
+  })
+
+  const handleDragEnter = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(true)
+  }
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(false)
+  }
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(false)
+
+    const files = Array.from(e.dataTransfer.files)
+    const excelFile = files.find((f) =>
+      f.name.endsWith('.xlsx') || f.name.endsWith('.xls')
+    )
+    if (excelFile) {
+      setFile(excelFile)
+    }
+  }
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files
+    if (files && files[0]) {
+      setFile(files[0])
+    }
+  }
+
+  const handleImport = () => {
+    if (!contractId || !file) return
+
+    const formData = new FormData()
+    formData.append('contractId', contractId)
+    formData.append('file', file)
+
+    importMutation.mutate(formData)
+  }
+
+  const contracts = contractsData?.data || []
+
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button variant="primary">
+          <KeenIcon icon="file-up" className="size-4 me-2" />
+          Import از Excel
+        </Button>
+      </SheetTrigger>
+      <SheetContent side="left" className="w-full sm:max-w-lg">
+        <SheetHeader>
+          <SheetTitle>Import حقوق ماهانه از Excel</SheetTitle>
+        </SheetHeader>
+        <SheetBody className="space-y-6">
+          <Alert variant="info" icon="info" appearance="light">
+            <AlertIcon>
+              <KeenIcon icon="information-2" className="size-5" />
+            </AlertIcon>
+            <AlertDescription>
+              فایل Excel باید شامل شیت‌های "حقوق فروردین" و "گازکارت فروردین" باشد
+            </AlertDescription>
+          </Alert>
+
+          <div className="space-y-2">
+            <Label htmlFor="contract">پیمان</Label>
+            <Select value={contractId} onValueChange={setContractId}>
+              <SelectTrigger id="contract">
+                <SelectValue placeholder="انتخاب پیمان" />
+              </SelectTrigger>
+              <SelectContent>
+                {contracts.map((contract) => (
+                  <SelectItem key={contract.id} value={contract.id}>
+                    {contract.name} - {contract.city}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label>فایل Excel</Label>
+            <div
+              className={`rounded-lg border-2 border-dashed p-8 text-center transition-colors ${
+                isDragging
+                  ? 'border-primary bg-primary/5'
+                  : 'border-muted-foreground/25'
+              }`}
+              onDragEnter={handleDragEnter}
+              onDragLeave={handleDragLeave}
+              onDragOver={handleDragOver}
+              onDrop={handleDrop}
+            >
+              <input
+                type="file"
+                accept=".xlsx,.xls"
+                onChange={handleFileSelect}
+                className="sr-only"
+                id="file-upload"
+              />
+              {file ? (
+                <div className="space-y-2">
+                  <KeenIcon icon="file-sheet" className="size-12 mx-auto text-success" />
+                  <p className="font-medium">{file.name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {(file.size / 1024 / 1024).toFixed(2)} MB
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setFile(null)}
+                  >
+                    حذف فایل
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <KeenIcon icon="file-up" className="size-12 mx-auto text-muted-foreground" />
+                  <p className="text-sm text-muted-foreground">
+                    فایل را اینجا بکشید یا کلیک کنید
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => document.getElementById('file-upload')?.click()}
+                  >
+                    انتخاب فایل
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        </SheetBody>
+        <SheetFooter>
+          <Button variant="outline" onClick={() => setOpen(false)}>
+            انصراف
+          </Button>
+          <Button
+            variant="primary"
+            onClick={handleImport}
+            disabled={!contractId || !file || importMutation.isPending}
+          >
+            {importMutation.isPending ? (
+              <>
+                <KeenIcon icon="loading" className="size-4 me-2 animate-spin" />
+                در حال Import...
+              </>
+            ) : (
+              <>
+                <KeenIcon icon="check" className="size-4 me-2" />
+                Import
+              </>
+            )}
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  )
+}

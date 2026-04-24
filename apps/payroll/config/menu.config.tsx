@@ -1,4 +1,4 @@
-import { Users, Home, FileText, Upload, Files, Building2 } from 'lucide-react'
+import { Users, Home, FileText, Upload, Files, Building2, Calendar } from 'lucide-react'
 import type { MenuConfig } from './types'
 
 export const MENU_SIDEBAR: MenuConfig = [
@@ -7,6 +7,7 @@ export const MENU_SIDEBAR: MenuConfig = [
   { heading: 'مدیریت' },
   { title: 'پیمان‌ها', path: '/dashboard/contracts', icon: Building2 },
   { title: 'پرسنل', path: '/dashboard/personnel', icon: Users },
+  { title: 'حقوق ماهانه', path: '/dashboard/monthly-payroll', icon: Calendar },
   { heading: 'فیش حقوقی' },
   { title: 'آپلود تکی', path: '/dashboard/slips/upload', icon: Upload },
   { title: 'آپلود دسته‌ای', path: '/dashboard/slips/bulk-upload', icon: Files },

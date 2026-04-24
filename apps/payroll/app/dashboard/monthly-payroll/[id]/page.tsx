@@ -1,0 +1,195 @@
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/[id]/page.tsx
+'use client'
+
+import { use } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Container } from '@/components/common/container'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { KeenIcon } from '@/components/ui/keen-icon'
+import { Card, CardHeader, CardContent } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import Link from 'next/link'
+import { PayrollItemsTable } from './components/payroll-items-table'
+
+interface MonthlyPayroll {
+  id: string
+  month: number
+  year: number
+  workDays: number
+  status: string
+  createdAt: string
+  contract: {
+    id: string
+    name: string
+    city: string
+  }
+  payrollItems: Array<{
+    id: string
+    workDays: number
+    totalIncome: number
+    totalDeductions: number
+    netPay: number
+    personnel: {
+      id: string
+      firstName: string
+      lastName: string
+      personnelCode: string
+      nationalCode: string
+    }
+  }>
+}
+
+const monthNames = [
+  'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
+  'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
+]
+
+const statusConfig: Record<string, { label: string; variant: 'success' | 'warning' | 'info' }> = {
+  draft: { label: 'پیش‌نویس', variant: 'warning' },
+  finalized: { label: 'نهایی شده', variant: 'info' },
+  paid: { label: 'پرداخت شده', variant: 'success' },
+}
+
+export default function MonthlyPayrollDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>
+}) {
+  const { id } = use(params)
+
+  const { data, isLoading } = useQuery<{ data: MonthlyPayroll }>({
+    queryKey: ['monthly-payroll', id],
+    queryFn: () => fetch(`/api/monthly-payroll/${id}`).then((r) => r.json()),
+  })
+
+  if (isLoading) {
+    return (
+      <Container>
+        <Skeleton className="h-32 w-full mb-6" />
+        <Skeleton className="h-96 w-full" />
+      </Container>
+    )
+  }
+
+  const payroll = data?.data
+
+  if (!payroll) {
+    return (
+      <Container>
+        <Card>
+          <CardContent className="p-8 text-center">
+            <p className="text-muted-foreground">حقوق ماهانه یافت نشد</p>
+          </CardContent>
+        </Card>
+      </Container>
+    )
+  }
+
+  const totalIncome = payroll.payrollItems.reduce((sum, item) => sum + item.totalIncome, 0)
+  const totalDeductions = payroll.payrollItems.reduce((sum, item) => sum + item.totalDeductions, 0)
+  const totalNetPay = payroll.payrollItems.reduce((sum, item) => sum + item.netPay, 0)
+
+  return (
+    <>
+      <Container>
+        <Toolbar>
+          <ToolbarHeading>
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/dashboard/monthly-payroll">
+                  <KeenIcon icon="arrow-right" className="size-4" />
+                </Link>
+              </Button>
+              <div>
+                <ToolbarTitle>
+                  حقوق {monthNames[payroll.month - 1]} {payroll.year}
+                </ToolbarTitle>
+                <p className="text-sm text-muted-foreground">
+                  {payroll.contract.name} - {payroll.contract.city}
+                </p>
+              </div>
+            </div>
+          </ToolbarHeading>
+          <ToolbarActions>
+            <Badge
+              variant={statusConfig[payroll.status]?.variant || 'info'}
+              appearance="light"
+            >
+              {statusConfig[payroll.status]?.label || payroll.status}
+            </Badge>
+          </ToolbarActions>
+        </Toolbar>
+      </Container>
+
+      <Container>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center size-10 rounded-lg bg-primary/10">
+                  <KeenIcon icon="people" className="size-5 text-primary" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">تعداد پرسنل</p>
+                  <p className="text-xl font-semibold">{payroll.payrollItems.length}</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center size-10 rounded-lg bg-success/10">
+                  <KeenIcon icon="dollar" className="size-5 text-success" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">جمع دریافتی</p>
+                  <p className="text-xl font-semibold">
+                    {totalIncome.toLocaleString('fa-IR')}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center size-10 rounded-lg bg-destructive/10">
+                  <KeenIcon icon="minus-circle" className="size-5 text-destructive" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">جمع کسورات</p>
+                  <p className="text-xl font-semibold">
+                    {totalDeductions.toLocaleString('fa-IR')}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center size-10 rounded-lg bg-info/10">
+                  <KeenIcon icon="wallet" className="size-5 text-info" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">خالص پرداختی</p>
+                  <p className="text-xl font-semibold">
+                    {totalNetPay.toLocaleString('fa-IR')}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <PayrollItemsTable payrollItems={payroll.payrollItems} />
+      </Container>
+    </>
+  )
+}

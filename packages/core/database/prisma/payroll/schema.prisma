@@ -44,6 +44,8 @@ model PayrollContract {
   personnel     PayrollPersonnel[]
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
+  monthlyPayrolls MonthlyPayroll[]
+  payrollConfig   PayrollConfig?
 
   @@index([managerUserId])
   @@index([isActive])
@@ -62,6 +64,7 @@ model PayrollPersonnel {
   leaveDate     DateTime?
   isActive      Boolean         @default(true)
   payslips      Payslip[]
+  payrollItems  PayrollItem[]
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
 
@@ -103,4 +106,142 @@ model OTP {
 
   @@index([nationalCode])
   @@index([expiresAt])
+}
+
+// Monthly payroll record for a specific month/year
+model MonthlyPayroll {
+  id          String   @id @default(cuid())
+  contractId  String
+  month       Int      // 1-12
+  year        Int      // Jalali year (e.g., 1405)
+  workDays    Int      @default(31) // Total work days in month
+  status      String   @default("draft") // draft, finalized, paid
+  finalizedAt DateTime?
+  finalizedBy String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  contract      PayrollContract @relation(fields: [contractId], references: [id])
+  payrollItems  PayrollItem[]
+
+  @@unique([contractId, month, year])
+  @@index([contractId])
+  @@index([month, year])
+  @@index([status])
+}
+
+// Individual payroll item for each personnel in a monthly payroll
+model PayrollItem {
+  id              String   @id @default(cuid())
+  monthlyPayrollId String
+  personnelId     String
+  
+  // Work days and attendance
+  workDays        Int      // Actual work days
+  workDaysPercent Float    @default(1.0) // Percentage of full month
+  vacationDays    Int      @default(0)
+  overtimeHours   Int      @default(0)
+  fridayWorkDays  Int      @default(0)
+  holidayWorkDays Int      @default(0)
+  missionDays     Int      @default(0)
+  
+  // Base salary components
+  jobWage         Float    // مزد شغل
+  seniority       Float    // سنوات
+  baseWage        Float    // مزد مبنا = jobWage + seniority
+  monthlySalary   Float    // مزد ماهانه = baseWage * workDays
+  
+  // Benefits (مزایا)
+  workerBenefit   Float    @default(0) // بن کارگری
+  housingBenefit  Float    @default(0) // حق مسکن
+  childrenCount   Int      @default(0) // تعداد اولاد
+  childrenBenefit Float    @default(0) // حق اولاد
+  overtimeAmount  Float    @default(0) // اضافه کاری
+  marriageBenefit Float    @default(0) // حق تاهل
+  attractionBonus Float    @default(0) // فوق العاده حق جذب
+  attraction45    Float    @default(0) // حق جذب 45%
+  attraction35    Float    @default(0) // حق جذب 35%
+  fridayWorkAmount Float   @default(0) // جمعه کاری
+  holidayWorkAmount Float  @default(0) // تعطیل کاری
+  missionAmount   Float    @default(0) // ماموریت بی توقف
+  miscellaneous   Float    @default(0) // متفرقه
+  
+  // Gas card and benefits (from گازکارت sheet)
+  foodSupplement  Float    @default(0) // متمم غذا
+  foodAllowance   Float    @default(0) // کمک هزینه غذا
+  sportsAllowance Float    @default(0) // سرانه ورزش
+  transportAllowance Float @default(0) // کمک هزینه ایاب و ذهاب
+  schoolAllowance Float    @default(0) // کمک هزینه بازگشایی مدارس
+  kindergartenAllowance Float @default(0) // کمک هزینه مهد کودک
+  birthBonus      Float    @default(0) // پاداش فرزندآوری
+  religiousBonus  Float    @default(0) // اعیاد شعبانیه
+  gasCardTotal    Float    @default(0) // جمع ناخالص گاز کارت
+  bonCardTotal    Float    @default(0) // جمع بن کارت
+  culturalBonus   Float    @default(0) // مصوبه شورای فرهنگی
+  gasCardGrandTotal Float  @default(0) // جمع کل بن کارت و گاز کارت
+  gasCardTax      Float    @default(0) // مالیات گاز کارت
+  gasCardNet      Float    @default(0) // پرداختی بن کارت و گاز کارت
+  
+  // Total income
+  totalIncome     Float    // کل دریافتی
+  
+  // Deductions (کسورات)
+  incomeTax       Float    @default(0) // مالیات
+  socialInsurance Float    @default(0) // بیمه تامین اجتماعی
+  assistance      Float    @default(0) // مساعده
+  clothingDeduction Float  @default(0) // کسورات البسه
+  alimony         Float    @default(0) // مهریه
+  childSupport    Float    @default(0) // نفقه
+  supplementaryInsuranceVoluntary Float @default(0) // بیمه تکمیلی غیرتعهدی
+  supplementaryInsuranceCommitted Float @default(0) // بیمه تکمیلی تعهدی
+  
+  // Total deductions and net pay
+  totalDeductions Float    // جمع کسورات
+  netPay          Float    // پرداختی
+  
+  // Year-end bonuses (for display only, paid at year end)
+  eidBonus        Float    @default(0) // عیدی و پاداش
+  seniorityBonus  Float    @default(0) // سنوات
+  
+  // Metadata
+  bankAccount     String?  // شماره حساب
+  notes           String?  // یادداشت‌ها
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  monthlyPayroll  MonthlyPayroll   @relation(fields: [monthlyPayrollId], references: [id], onDelete: Cascade)
+  personnel       PayrollPersonnel @relation(fields: [personnelId], references: [id])
+
+  @@unique([monthlyPayrollId, personnelId])
+  @@index([monthlyPayrollId])
+  @@index([personnelId])
+}
+
+// Payroll constants and configuration per contract
+model PayrollConfig {
+  id          String   @id @default(cuid())
+  contractId  String   @unique
+  
+  // Monthly constants
+  workerBenefitMonthly Float @default(22000000) // بن کارگری ماهانه
+  housingBenefitMonthly Float @default(9000000) // حق مسکن ماهانه
+  childBenefitMonthly Float @default(10390968) // حق اولاد ماهانه (per child)
+  marriageBenefitMonthly Float @default(5000000) // حق تاهل ماهانه
+  
+  // Gas card constants
+  foodSupplementBase Float @default(20680000) // متمم غذا پایه
+  foodAllowanceBase Float @default(7920000) // کمک هزینه غذا پایه
+  sportsAllowanceSingle Float @default(7200000) // سرانه ورزش مجرد
+  sportsAllowanceMarried Float @default(18000000) // سرانه ورزش متاهل
+  transportAllowanceCity Float @default(2400000) // ایاب ذهاب شهری
+  bonCardMonthly Float @default(58800000) // بن کارت ماهانه
+  gasCardTaxRate Float @default(0.1) // نرخ مالیات گاز کارت (10%)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  contract    PayrollContract @relation(fields: [contractId], references: [id])
+
+  @@index([contractId])
 }
