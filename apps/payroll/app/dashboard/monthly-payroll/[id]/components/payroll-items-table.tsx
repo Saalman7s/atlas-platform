@@ -1,6 +1,7 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/network/user-table/saas-users/
 'use client'
 
+import Link from 'next/link'
 import { Card, CardHeader, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -95,8 +96,10 @@ export function PayrollItemsTable({ payrollItems }: Props) {
                     {item.netPay.toLocaleString('fa-IR')}
                   </TableCell>
                   <TableCell className="text-center">
-                    <Button variant="ghost" size="sm">
+                    <Button variant="ghost" size="sm" asChild>
+                      <Link href={`/dashboard/payroll-items/${item.id}`}>
                       <KeenIcon icon="eye" className="size-4" />
+                      </Link>
                     </Button>
                   </TableCell>
                 </TableRow>

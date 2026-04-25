@@ -119,6 +119,19 @@ export default function MonthlyPayrollDetailPage({
             >
               {statusConfig[payroll.status]?.label || payroll.status}
             </Badge>
+            <StatusWorkflow
+              monthlyPayrollId={id}
+              currentStatus={payroll.status}
+              onStatusChange={() => refetch()}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.location.href = `/api/monthly-payroll/${id}/export`}
+            >
+              <KeenIcon icon="file-down" className="me-2" />
+              دانلود اکسل
+            </Button>
           </ToolbarActions>
         </Toolbar>
       </Container>
