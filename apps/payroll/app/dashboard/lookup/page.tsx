@@ -136,6 +136,29 @@ function PayrollCard({ item }: { item: PayrollItemData }) {
 
       {expanded && (
         <div className="border-t border-border px-5 py-4 space-y-5">
+          {/* حضور و غیاب */}
+          <div>
+            <h4 className="text-sm font-semibold text-muted-foreground mb-3">حضور و غیاب</h4>
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+              {[
+                { label: 'روز کار', value: item.workDays },
+                { label: 'درصد کارکرد', value: Math.round(item.workDaysPercent * 100) + '%' },
+                { label: 'مرخصی', value: item.vacationDays + ' روز' },
+                { label: 'اضافه کاری', value: item.overtimeHours + ' ساعت' },
+                { label: 'جمعه کاری', value: item.fridayWorkDays + ' روز' },
+                { label: 'تعطیل کاری', value: item.holidayWorkDays + ' روز' },
+                { label: 'ماموریت', value: item.missionDays + ' روز' },
+              ].map(row => (
+                <div key={row.label} className="rounded-lg bg-muted/40 p-3">
+                  <div className="text-xs text-muted-foreground mb-1">{row.label}</div>
+                  <div className="font-medium text-sm">{row.value}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <Separator />
+
           {/* مزد پایه */}
           <div>
             <h4 className="text-sm font-semibold text-muted-foreground mb-3">مزد پایه</h4>
@@ -163,6 +186,7 @@ function PayrollCard({ item }: { item: PayrollItemData }) {
               {[
                 { label: 'بن کارگری', value: item.workerBenefit },
                 { label: 'حق مسکن', value: item.housingBenefit },
+                { label: 'تعداد اولاد', value: item.childrenCount },
                 { label: 'حق اولاد', value: item.childrenBenefit },
                 { label: 'اضافه کاری', value: item.overtimeAmount },
                 { label: 'حق تأهل', value: item.marriageBenefit },
@@ -173,6 +197,8 @@ function PayrollCard({ item }: { item: PayrollItemData }) {
                 { label: 'تعطیل کاری', value: item.holidayWorkAmount },
                 { label: 'ماموریت', value: item.missionAmount },
                 { label: 'متفرقه', value: item.miscellaneous },
+                { label: 'عیدی و پاداش', value: item.eidBonus },
+                { label: 'پاداش سنوات', value: item.seniorityBonus },
               ].filter(r => r.value !== 0).map(row => (
                 <div key={row.label} className="rounded-lg bg-muted/40 p-3">
                   <div className="text-xs text-muted-foreground mb-1">{row.label}</div>
@@ -213,6 +239,30 @@ function PayrollCard({ item }: { item: PayrollItemData }) {
               </div>
             </>
           )}
+
+          <Separator />
+
+          {/* کسورات */}
+          <div>
+            <h4 className="text-sm font-semibold text-muted-foreground mb-3">کسورات</h4>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+              {[
+                { label: 'مالیات', value: item.incomeTax },
+                { label: 'بیمه تامین اجتماعی', value: item.socialInsurance },
+                { label: 'مساعده', value: item.assistance },
+                { label: 'کسورات البسه', value: item.clothingDeduction },
+                { label: 'مهریه', value: item.alimony },
+                { label: 'نفقه', value: item.childSupport },
+                { label: 'بیمه تکمیلی غیرتعهدی', value: item.supplementaryInsuranceVoluntary },
+                { label: 'بیمه تکمیلی تعهدی', value: item.supplementaryInsuranceCommitted },
+              ].filter(r => r.value !== 0).map(row => (
+                <div key={row.label} className="rounded-lg bg-destructive/5 p-3">
+                  <div className="text-xs text-muted-foreground mb-1">{row.label}</div>
+                  <div className="font-medium text-sm text-destructive" dir="ltr">{formatNumber(row.value)}</div>
+                </div>
+              ))}
+            </div>
+          </div>
 
           <Separator />
 
