@@ -96,3 +96,23 @@ input[inputmode="numeric"] {
 [dir="rtl"] li {
   word-spacing: 0.05em;
 }
+
+/* ── Additional RTL fixes for Radix UI components ──────────── */
+[dir="rtl"] [data-radix-popper-content-wrapper] {
+  direction: rtl;
+}
+
+[dir="rtl"] [role="menu"],
+[dir="rtl"] [role="listbox"] {
+  text-align: start;
+}
+
+/* Fix table alignment in RTL */
+[dir="rtl"] table {
+  direction: rtl;
+}
+
+[dir="rtl"] th,
+[dir="rtl"] td {
+  text-align: start;
+}

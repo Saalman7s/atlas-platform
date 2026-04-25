@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect, useState, useMemo } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { DirectionProvider as RadixDirectionProvider } from '@radix-ui/react-direction';
 import { I18N_LANGUAGES } from '@/i18n/config';
@@ -9,11 +9,9 @@ import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 
 // Import translation files
+import faTranslations from '@/i18n/messages/fa.json';
 import enTranslations from '@/i18n/messages/en.json';
 import arTranslations from '@/i18n/messages/ar.json';
-import esTranslations from '@/i18n/messages/es.json';
-import deTranslations from '@/i18n/messages/de.json';
-import chTranslations from '@/i18n/messages/ch.json';
 
 interface I18nProviderProps {
   children: ReactNode;
@@ -26,11 +24,9 @@ function I18nProvider({ children }: I18nProviderProps) {
     // Initialize i18n only on client side
     if (!i18n.isInitialized) {
       const resources = {
+        fa: { translation: faTranslations },
         en: { translation: enTranslations },
         ar: { translation: arTranslations },
-        es: { translation: esTranslations },
-        de: { translation: deTranslations },
-        ch: { translation: chTranslations },
       };
 
       i18n
@@ -38,7 +34,7 @@ function I18nProvider({ children }: I18nProviderProps) {
         .use(initReactI18next)
         .init({
           resources,
-          fallbackLng: 'en',
+          fallbackLng: 'fa',
           debug: process.env.NODE_ENV === 'development',
 
           interpolation: {
@@ -84,7 +80,7 @@ function I18nProvider({ children }: I18nProviderProps) {
   }, []);
 
   // Get current language for direction
-  const currentLanguage = I18N_LANGUAGES.find((lang) => lang.code === (i18n.language || 'en')) || I18N_LANGUAGES[0];
+  const currentLanguage = useMemo(() => I18N_LANGUAGES.find((lang) => lang.code === (i18n.language || 'fa')) || I18N_LANGUAGES[0], [i18n.language]);
 
   // Don't render until i18n is initialized
   if (!isI18nInitialized) {
@@ -105,7 +101,7 @@ function I18nProvider({ children }: I18nProviderProps) {
 }
 
 const useLanguage = () => {
-  const currentLanguage = I18N_LANGUAGES.find((lang) => lang.code === i18n.language) || I18N_LANGUAGES[0];
+  const currentLanguage = useMemo(() => I18N_LANGUAGES.find((lang) => lang.code === i18n.language) || I18N_LANGUAGES[0], [i18n.language]);
 
   const changeLanguage = (code: string) => {
     i18n.changeLanguage(code);

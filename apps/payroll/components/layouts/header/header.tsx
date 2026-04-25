@@ -11,6 +11,7 @@ import { Button, Sheet, SheetContent, SheetHeader, SheetBody, SheetTrigger } fro
 import { Container } from '@/components/common/container';
 import { HeaderUserMenu } from './header-user-menu';
 import { ThemeToggle } from './theme-toggle';
+import { LanguageSwitcher } from './language-switcher';
 import { SidebarMenu } from '../sidebar/sidebar-menu';
 
 export function Header() {
@@ -62,6 +63,7 @@ export function Header() {
 
         {/* Actions: user */}
         <div className="flex items-center gap-3 me-auto lg:me-0 lg:ms-auto">
+          <LanguageSwitcher />
           <ThemeToggle />
           <HeaderUserMenu />
         </div>

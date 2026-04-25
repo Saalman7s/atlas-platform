@@ -1,18 +1,22 @@
+// Source: vendor/metronic/metronic-tailwind-react-demos/i18n/format.ts
 import i18n from 'i18next';
 
 // Default currency, but you can make this dynamic as well.
-const DEFAULT_CURRENCY = 'USD';
+const DEFAULT_CURRENCY = 'IRR';
 
 /**
  * Get the current locale from i18n.
- * @returns Current locale string (e.g., 'en-US').
+ * @returns Current locale string (e.g., 'fa-IR').
  */
 const getCurrentLocale = (): string => {
-  return i18n.language || 'en-US'; // Fallback to 'en-US' if locale is not set
+  const lang = i18n.language || 'fa';
+  if (lang === 'fa') return 'fa-IR';
+  if (lang === 'ar') return 'ar-SA';
+  return 'en-US';
 };
 
 /**
- * Format a date to "Dec 7, 2024" format.
+ * Format a date to localized format.
  */
 export const formatDate = (date: Date | string): string => {
   const locale = getCurrentLocale();
@@ -25,7 +29,7 @@ export const formatDate = (date: Date | string): string => {
 };
 
 /**
- * Format a date and time to "Dec 7, 2024, 11:41 PM" format.
+ * Format a date and time to localized format.
  */
 export const formatDateTime = (date: Date | string): string => {
   const locale = getCurrentLocale();
@@ -36,12 +40,12 @@ export const formatDateTime = (date: Date | string): string => {
     day: 'numeric',
     hour: 'numeric',
     minute: 'numeric',
-    hour12: true,
+    hour12: false,
   }).format(parsedDate);
 };
 
 /**
- * Format time to "11:41 PM" format.
+ * Format time to localized format.
  */
 export const formatTime = (date: Date | string): string => {
   const locale = getCurrentLocale();
@@ -49,7 +53,7 @@ export const formatTime = (date: Date | string): string => {
   return new Intl.DateTimeFormat(locale, {
     hour: 'numeric',
     minute: 'numeric',
-    hour12: true,
+    hour12: false,
   }).format(parsedDate);
 };
 

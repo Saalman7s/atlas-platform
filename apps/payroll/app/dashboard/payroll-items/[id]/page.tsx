@@ -89,7 +89,7 @@ interface PayrollItemDetail {
     year: number
     workDays: number
     contract: {
-      title: string
+      name: string
       city: string
     }
   }
@@ -153,7 +153,7 @@ export default function PayrollItemDetailPage({
                   فیش حقوقی {item.personnel.firstName} {item.personnel.lastName}
                 </ToolbarTitle>
                 <p className="text-sm text-muted-foreground">
-                  {monthNames[item.monthlyPayroll.month - 1]} {item.monthlyPayroll.year} - {item.monthlyPayroll.contract.title}
+                  {monthNames[item.monthlyPayroll.month - 1]} {item.monthlyPayroll.year} - {item.monthlyPayroll.contract.name}
                 </p>
               </div>
             </div>
@@ -163,9 +163,15 @@ export default function PayrollItemDetailPage({
               <KeenIcon icon="pencil" className="me-2" />
               ویرایش
             </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/dashboard/payroll-items/${id}/print`}>
+                <KeenIcon icon="printer" className="me-2" />
+                چاپ فیش حقوقی
+              </Link>
+            </Button>
             <Button variant="outline" size="sm">
               <KeenIcon icon="printer" className="me-2" />
-              چاپ
+              چاپ سریع
             </Button>
           </ToolbarActions>
         </Toolbar>

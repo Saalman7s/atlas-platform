@@ -29,7 +29,15 @@ export async function GET(
         },
         monthlyPayroll: {
           include: {
-            contract: true
+            contract: {
+              select: {
+                id: true,
+                name: true,
+                city: true,
+                contractNumber: true,
+                province: true,
+              }
+            }
           }
         }
       }
