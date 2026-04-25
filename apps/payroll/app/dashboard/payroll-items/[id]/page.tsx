@@ -179,8 +179,12 @@ export default function PayrollItemDetailPage({
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">نام و نام خانوادگی:</span>
-                <span className="font-medium">{item.personnel.firstName} {item.personnel.lastName}</span>
+                <span className="text-muted-foreground">نام:</span>
+                <span className="font-medium">{item.personnel.firstName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">نام خانوادگی:</span>
+                <span className="font-medium">{item.personnel.lastName}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">کد پرسنلی:</span>
@@ -200,7 +204,7 @@ export default function PayrollItemDetailPage({
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">شماره حساب:</span>
-                <span className="font-medium font-mono text-sm">{item.bankAccount}</span>
+                <span className="font-medium">{item.bankAccount}</span>
               </div>
             </CardContent>
           </Card>
