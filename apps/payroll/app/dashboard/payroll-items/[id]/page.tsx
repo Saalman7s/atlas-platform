@@ -130,7 +130,10 @@ export default function PayrollItemDetailPage({
     )
   }
 
-  const formatNumber = (num: number) => num.toLocaleString('fa-IR')
+  const formatNumber = (num: number | undefined | null) => {
+    if (num === undefined || num === null) return '0'
+    return num.toLocaleString('fa-IR')
+  }
 
   return (
     <>
