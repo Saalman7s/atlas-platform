@@ -160,7 +160,7 @@ export default function MyPayslipsPage() {
             variant="outline"
             size="sm"
             onClick={() => {
-              window.location.href = `/portal/payslips/${row.original.id}/print`
+              router.push(`/portal/payslips/${row.original.id}`)
             }}
           >
             مشاهده
