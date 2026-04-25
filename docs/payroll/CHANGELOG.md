@@ -1,6 +1,6 @@
 # Changelog - Payroll App
 
-## [Unreleased] - 2025-01-XX
+## [Unreleased] - 2025-04-25
 
 ### Added
 - **i18n System**: پیاده‌سازی کامل سیستم چندزبانه مترونیک
@@ -11,6 +11,23 @@
   - افزودن `formatDate`, `formatDateTime`, `formatTime`, `formatMoney` utilities
   - افزودن کامپوننت `LanguageSwitcher` در header
   - پشتیبانی از سه زبان: فارسی (پیش‌فرض)، انگلیسی، عربی
+
+- **Metronic Hooks**: اضافه شدن تمام hook‌های مترونیک
+  - `useSliderInput` - همگام‌سازی Slider + Input عددی
+  - `useViewport` - دریافت ابعاد پنجره
+  - `useFileUpload` - مدیریت آپلود فایل با drag & drop
+  - `useRecaptchaV2` - مدیریت Google reCAPTCHA v2
+  - Hook‌های موجود: `useBodyClass`, `useCopyToClipboard`, `useIsMobile`, `useMenu`, `useMounted`, `useScrollPosition`
+
+- **Custom Hooks**: hook‌های سفارشی برای نیازهای پروژه
+  - `useDebounce` - تاخیر در اعمال تغییرات (برای جستجو)
+  - `useNumberInput` - مدیریت input عددی با پشتیبانی اعداد فارسی و جداکننده هزارگان
+
+- **Helper Functions**: توابع کمکی از مترونیک
+  - `throttle`, `debounce` - کنترل فراخوانی توابع
+  - `uid` - تولید شناسه یکتا
+  - `getInitials` - استخراج حروف اول نام
+  - `timeAgo` - نمایش زمان نسبی
 
 ### Fixed
 - **RTL Issues**: رفع مشکلات RTL در تمام کامپوننت‌ها
@@ -39,6 +56,15 @@
 - `i18n/config.ts` - تنظیمات زبان
 - `i18n/messages/fa.json` - ترجمه فارسی (جدید)
 - `i18n/format.ts` - format utilities (جدید)
+- `hooks/use-slider-input.ts` - slider input hook (جدید)
+- `hooks/use-viewport.ts` - viewport hook (جدید)
+- `hooks/use-file-upload.ts` - file upload hook (جدید)
+- `hooks/use-recaptcha-v2.ts` - recaptcha hook (جدید)
+- `hooks/use-debounce.ts` - debounce hook (جدید)
+- `hooks/use-number-input.ts` - number input hook (جدید)
+- `hooks/index.ts` - hooks barrel export (جدید)
+- `hooks/README.md` - مستندات hooks (جدید)
+- `lib/helpers.ts` - helper functions از مترونیک
 - `providers/i18n-provider.tsx` - اضافه شدن فارسی و بهینه‌سازی
 - `hooks/useTranslation.ts` - hook ترجمه (جدید)
 - `app/providers.tsx` - فعال‌سازی I18nProvider
@@ -49,6 +75,26 @@
 - `app/dashboard/payroll-items/[id]/print/page.tsx` - text-start
 - `app/globals.css` - CSS rules برای Radix RTL
 - `README.md` - مستندات i18n و RTL
+
+### Usage Examples
+
+**استفاده از useDebounce برای جستجو:**
+```tsx
+const [search, setSearch] = useState('');
+const debouncedSearch = useDebounce(search, 300);
+```
+
+**استفاده از useNumberInput برای فیلدهای عددی:**
+```tsx
+const { display, onChange } = useNumberInput(0);
+<Input value={display} onChange={(e) => onChange(e.target.value)} />
+```
+
+**استفاده از getInitials برای Avatar:**
+```tsx
+import { getInitials } from '@/lib/helpers';
+const initials = getInitials('علی محمدی'); // 'عم'
+```
 
 ### Migration Notes
 برای استفاده از سیستم ترجمه در کامپوننت‌های جدید:
