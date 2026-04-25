@@ -5,13 +5,15 @@ import { db as prisma } from '@/lib/db'
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await getServerSession(authOptions)
   if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+  const { id } = await params
+
   const monthlyPayroll = await prisma.monthlyPayroll.findUnique({
-    where: { id: params.id },
+    where: { id },
     include: {
       contract: {
         select: { id: true, name: true, city: true },
@@ -46,7 +48,7 @@ export async function GET(
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await getServerSession(authOptions)
   if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -55,6 +57,7 @@ export async function PATCH(
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
+  const { id } = await params
   const body = await req.json()
   const { status } = body
 
@@ -63,7 +66,7 @@ export async function PATCH(
   }
 
   const monthlyPayroll = await prisma.monthlyPayroll.update({
-    where: { id: params.id },
+    where: { id },
     data: {
       status,
       ...(status === 'finalized' && {
@@ -86,7 +89,7 @@ export async function PATCH(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await getServerSession(authOptions)
   if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -95,8 +98,10 @@ export async function DELETE(
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
+  const { id } = await params
+
   const monthlyPayroll = await prisma.monthlyPayroll.findUnique({
-    where: { id: params.id },
+    where: { id },
     select: { status: true },
   })
 
@@ -112,7 +117,7 @@ export async function DELETE(
   }
 
   await prisma.monthlyPayroll.delete({
-    where: { id: params.id },
+    where: { id },
   })
 
   return NextResponse.json({ success: true, message: 'حقوق ماهانه حذف شد' })

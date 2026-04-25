@@ -71,7 +71,8 @@ export function ImportPayrollSheet() {
             <AlertTitle>Import موفق</AlertTitle>
             <AlertDescription>
               {data.summary.imported} رکورد با موفقیت import شد
-              {data.summary.unmatched > 0 && ` (${data.summary.unmatched} رکورد بدون تطابق)`}
+              {data.summary.autoCreated > 0 && ` — ${data.summary.autoCreated} پرسنل جدید ثبت شد`}
+              {data.summary.unmatched > 0 && ` — ${data.summary.unmatched} رکورد بدون کد ملی`}
             </AlertDescription>
           </Alert>
         ),

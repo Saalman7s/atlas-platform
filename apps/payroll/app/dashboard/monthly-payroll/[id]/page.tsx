@@ -1,7 +1,7 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/[id]/page.tsx
 'use client'
 
-import { use } from 'react'
+import { use, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
@@ -52,17 +52,37 @@ const statusConfig: Record<string, { label: string; variant: 'success' | 'warnin
   paid: { label: 'پرداخت شده', variant: 'success' },
 }
 
+const STATUS_TRANSITIONS: Record<string, { next: string; label: string }> = {
+  draft: { next: 'finalized', label: 'نهایی کردن' },
+  finalized: { next: 'paid', label: 'ثبت پرداخت' },
+}
+
 export default function MonthlyPayrollDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>
 }) {
   const { id } = use(params)
+  const [statusLoading, setStatusLoading] = useState(false)
 
-  const { data, isLoading } = useQuery<{ data: MonthlyPayroll }>({
+  const { data, isLoading, refetch } = useQuery<{ data: MonthlyPayroll }>({
     queryKey: ['monthly-payroll', id],
     queryFn: () => fetch(`/api/monthly-payroll/${id}`).then((r) => r.json()),
   })
+
+  async function handleStatusChange(nextStatus: string) {
+    setStatusLoading(true)
+    try {
+      await fetch(`/api/monthly-payroll/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      })
+      await refetch()
+    } finally {
+      setStatusLoading(false)
+    }
+  }
 
   if (isLoading) {
     return (
@@ -119,11 +139,20 @@ export default function MonthlyPayrollDetailPage({
             >
               {statusConfig[payroll.status]?.label || payroll.status}
             </Badge>
-            <StatusWorkflow
-              monthlyPayrollId={id}
-              currentStatus={payroll.status}
-              onStatusChange={() => refetch()}
-            />
+            {STATUS_TRANSITIONS[payroll.status] && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleStatusChange(STATUS_TRANSITIONS[payroll.status].next)}
+                disabled={statusLoading}
+              >
+                {statusLoading
+                  ? <KeenIcon icon="loading" className="size-4 animate-spin" />
+                  : <KeenIcon icon="check" className="size-4 me-2" />
+                }
+                {STATUS_TRANSITIONS[payroll.status].label}
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"

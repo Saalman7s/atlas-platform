@@ -65,16 +65,58 @@ export async function POST(req: NextRequest) {
     // Prepare payroll items
     const payrollItems = []
     const unmatchedPersonnel = []
+    const autoCreatedPersonnel: { personnelCode: string; name: string }[] = []
 
     for (const row of parsedData.payrollRows) {
-      const personnelId = personnelMap.get(row.personnelCode)
-      
+      let personnelId = personnelMap.get(row.personnelCode)
+
       if (!personnelId) {
-        unmatchedPersonnel.push({
-          personnelCode: row.personnelCode,
-          name: `${row.firstName} ${row.lastName}`,
-        })
-        continue
+        if (row.nationalCode && row.nationalCode.trim() !== '') {
+          // Auto-create personnel from Excel data
+          const mobilePlaceholder = '091' + row.personnelCode.replace(/\D/g, '').padStart(8, '0').slice(-8)
+          try {
+            const created = await prisma.payrollPersonnel.create({
+              data: {
+                firstName: row.firstName,
+                lastName: row.lastName,
+                nationalCode: row.nationalCode.trim(),
+                mobile: mobilePlaceholder,
+                personnelCode: row.personnelCode,
+                contractId,
+                joinDate: new Date('2025-01-01'),
+                isActive: true,
+              },
+            })
+            personnelId = created.id
+            personnelMap.set(row.personnelCode, created.id)
+            autoCreatedPersonnel.push({
+              personnelCode: row.personnelCode,
+              name: `${row.firstName} ${row.lastName}`,
+            })
+          } catch {
+            // If creation fails (e.g. duplicate nationalCode), look up existing by nationalCode
+            const existing = await prisma.payrollPersonnel.findUnique({
+              where: { nationalCode: row.nationalCode.trim() },
+              select: { id: true },
+            })
+            if (existing) {
+              personnelId = existing.id
+              personnelMap.set(row.personnelCode, existing.id)
+            } else {
+              unmatchedPersonnel.push({
+                personnelCode: row.personnelCode,
+                name: `${row.firstName} ${row.lastName}`,
+              })
+              continue
+            }
+          }
+        } else {
+          unmatchedPersonnel.push({
+            personnelCode: row.personnelCode,
+            name: `${row.firstName} ${row.lastName}`,
+          })
+          continue
+        }
       }
 
       const gasCard = gasCardMap.get(row.personnelCode)
@@ -172,6 +214,8 @@ export async function POST(req: NextRequest) {
         imported: payrollItems.length,
         unmatched: unmatchedPersonnel.length,
         unmatchedPersonnel,
+        autoCreated: autoCreatedPersonnel.length,
+        autoCreatedPersonnel,
       },
     })
   } catch (error: any) {
