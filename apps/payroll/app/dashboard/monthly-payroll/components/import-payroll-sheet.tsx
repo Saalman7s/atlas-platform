@@ -180,13 +180,13 @@ export function ImportPayrollSheet() {
               </AlertIcon>
               <AlertTitle>هشدار: داده‌های قبلی موجود است</AlertTitle>
               <AlertDescription>
-                <div className="space-y-2">
+                <div className="space-y-3">
                   <p>{conflictData.message}</p>
                   <p className="text-sm">
                     تعداد فیش‌های موجود: <Badge variant="warning">{conflictData.existingData.itemsCount}</Badge>
                   </p>
-                  <p className="text-sm font-semibold text-destructive">
-                    ⚠️ با ادامه، تمامی داده‌های قبلی حذف و داده‌های جدید جایگزین می‌شوند
+                  <p className="text-sm font-semibold bg-destructive/10 p-3 rounded border border-destructive/20">
+                    ⚠️ با ادامه، تمامی داده‌های قبلی حذف و داده‌های جدید جایگزین می‌شوند.
                   </p>
                   <Button variant="outline" size="sm" onClick={() => setConflictData(null)}>
                     انصراف
@@ -274,7 +274,7 @@ export function ImportPayrollSheet() {
             </div>
           </div>
         </SheetBody>
-        <SheetFooter>
+        <SheetFooter className="sticky bottom-0 bg-card border-t pt-4">
           <Button variant="outline" onClick={() => setOpen(false)}>
             انصراف
           </Button>
