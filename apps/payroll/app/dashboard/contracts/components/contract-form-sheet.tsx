@@ -30,10 +30,13 @@ import {
   CardTitle,
 } from '@atlas/ui'
 import { JalaliDatePicker } from '@atlas/persian-date'
+import { IRANIAN_PROVINCES } from '@/lib/constants'
 
 const contractSchema = z.object({
   name: z.string().min(1, 'نام پیمان الزامی است'),
-  city: z.string().min(1, 'شهر الزامی است'),
+  contractNumber: z.string().optional().nullable(),
+  province: z.string().optional().nullable(),
+  city: z.string().optional().nullable(),
   startDate: z.string().min(1, 'تاریخ شروع الزامی است'),
   endDate: z.string().optional().nullable(),
   managerUserId: z.string().optional().nullable(),
@@ -62,6 +65,8 @@ export function ContractFormSheet({
     resolver: zodResolver(contractSchema),
     defaultValues: {
       name: '',
+      contractNumber: null,
+      province: null,
       city: '',
       startDate: '',
       endDate: null,
@@ -90,9 +95,11 @@ export function ContractFormSheet({
       const contract = contractData.data
       form.reset({
         name: contract.name,
+        contractNumber: contract.contractNumber || null,
+        province: contract.province || null,
         city: contract.city,
-        startDate: contract.startDate,
-        endDate: contract.endDate || null,
+        startDate: contract.startDate ? new Date(contract.startDate).toISOString().split('T')[0] : '',
+        endDate: contract.endDate ? new Date(contract.endDate).toISOString().split('T')[0] : null,
         managerUserId: contract.managerUserId || null,
       })
     }
@@ -174,7 +181,7 @@ export function ContractFormSheet({
                     <CardTitle className="text-2sm">اطلاعات پایه</CardTitle>
                   </CardHeader>
                   <CardContent className="p-5 space-y-5">
-                    {/* Contract Name */}
+                   {/* Contract Name */}
                     <div className="flex flex-col gap-2.5">
                       <Label htmlFor="name" className="text-xs leading-3">
                         نام پیمان <span className="text-destructive">*</span>
@@ -191,21 +198,49 @@ export function ContractFormSheet({
                       )}
                     </div>
 
+                    {/* Contract Number */}
+                    <div className="flex flex-col gap-2.5">
+                      <Label htmlFor="contractNumber" className="text-xs leading-3">
+                        شماره پیمان (اختیاری)
+                      </Label>
+                      <Input
+                        id="contractNumber"
+                        placeholder="مثال: 106355"
+                        {...form.register('contractNumber')}
+                      />
+                    </div>
+
+                    {/* Province */}
+                    <div className="flex flex-col gap-2.5">
+                      <Label className="text-xs leading-3">استان (اختیاری)</Label>
+                      <Select
+                        value={form.watch('province') || undefined}
+                        onValueChange={(value) => form.setValue('province', value)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="انتخاب استان" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">بدون استان</SelectItem>
+                          {IRANIAN_PROVINCES.map((province) => (
+                            <SelectItem key={province} value={province}>
+                              {province}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
                     {/* City */}
                     <div className="flex flex-col gap-2.5">
                       <Label htmlFor="city" className="text-xs leading-3">
-                        شهر <span className="text-destructive">*</span>
+                        شهر (اختیاری)
                       </Label>
                       <Input
                         id="city"
                         placeholder="مثال: تهران"
                         {...form.register('city')}
                       />
-                      {form.formState.errors.city && (
-                        <p className="text-xs text-destructive">
-                          {form.formState.errors.city.message}
-                        </p>
-                      )}
                     </div>
 
                     {/* Start Date */}

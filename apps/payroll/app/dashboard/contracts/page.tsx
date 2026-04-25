@@ -24,6 +24,8 @@ import { ContractFormSheet } from './components/contract-form-sheet'
 interface IContract {
   id: string
   name: string
+  contractNumber?: string | null
+  province?: string | null
   city: string
   isActive: boolean
   startDate: string
@@ -91,7 +93,10 @@ export default function ContractsPage() {
           </div>
           <div className="flex flex-col gap-0.5 min-w-0">
             <span className="font-medium text-sm truncate">{row.original.name}</span>
-            <span className="text-xs text-muted-foreground">{row.original.city}</span>
+            <span className="text-xs text-muted-foreground">
+              {row.original.contractNumber && `شماره ${row.original.contractNumber} — `}
+              {row.original.province || row.original.city}
+            </span>
           </div>
         </div>
       ),

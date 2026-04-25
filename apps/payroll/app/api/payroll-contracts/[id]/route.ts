@@ -40,6 +40,8 @@ export async function PATCH(
     where: { id },
     data: {
       ...(body.name && { name: body.name }),
+      ...(body.contractNumber !== undefined && { contractNumber: body.contractNumber }),
+      ...(body.province !== undefined && { province: body.province }),
       ...(body.city && { city: body.city }),
       ...(body.startDate && { startDate: new Date(body.startDate) }),
       ...(body.endDate !== undefined && { endDate: body.endDate ? new Date(body.endDate) : null }),

@@ -1,7 +1,6 @@
 generator client {
   provider = "prisma-client-js"
   output   = "../../../../../node_modules/@prisma/payroll-client"
-  engineType = "wasm"
 }
 
 datasource db {
@@ -35,7 +34,9 @@ model User {
 model PayrollContract {
   id            String             @id @default(cuid())
   name          String
-  city          String
+  contractNumber String?
+  province      String?
+  city          String?
   startDate     DateTime
   endDate       DateTime?
   isActive      Boolean            @default(true)

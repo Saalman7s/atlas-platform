@@ -23,6 +23,8 @@ interface MonthlyPayroll {
   contract: {
     id: string
     name: string
+    contractNumber?: string | null
+    province?: string | null
     city: string
   }
   payrollItems: Array<{
@@ -127,7 +129,10 @@ export default function MonthlyPayrollDetailPage({
                   حقوق {monthNames[payroll.month - 1]} {payroll.year}
                 </ToolbarTitle>
                 <p className="text-sm text-muted-foreground">
-                  {payroll.contract.name} - {payroll.contract.city}
+                  {payroll.contract.contractNumber && `پیمان شماره ${payroll.contract.contractNumber} — `}
+                  {payroll.contract.name}
+                  {payroll.contract.province && ` — ${payroll.contract.province}`}
+                  {payroll.contract.city && ` — ${payroll.contract.city}`}
                 </p>
               </div>
             </div>

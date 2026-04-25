@@ -93,7 +93,7 @@ interface PersonnelData {
   personnelCode: string
   joinDate: string
   isActive: boolean
-  contract: { id: string; name: string; city: string }
+  contract: { id: string; name: string; contractNumber?: string | null; province?: string | null; city?: string | null }
   payrollItems: PayrollItemData[]
 }
 
@@ -363,7 +363,12 @@ export default function LookupPage() {
                     </div>
                     <div>
                       <div className="text-xs text-muted-foreground mb-1">پیمان</div>
-                      <div>{personnel.contract.name} — {personnel.contract.city}</div>
+                      <div>
+                        {personnel.contract.contractNumber && `شماره ${personnel.contract.contractNumber} — `}
+                        {personnel.contract.name}
+                        {personnel.contract.province && ` — ${personnel.contract.province}`}
+                        {personnel.contract.city && ` — ${personnel.contract.city}`}
+                      </div>
                     </div>
                   </div>
                 </CardContent>
