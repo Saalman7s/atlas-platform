@@ -204,7 +204,7 @@ export default function PayrollItemDetailPage({
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">شماره حساب:</span>
-                <span className="font-medium">{item.bankAccount}</span>
+                <span className="font-medium text-sm break-all">{item.bankAccount}</span>
               </div>
             </CardContent>
           </Card>
