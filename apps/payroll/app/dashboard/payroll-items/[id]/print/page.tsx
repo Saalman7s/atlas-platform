@@ -15,6 +15,7 @@ const monthNames = [
 
 interface PayrollItemDetail {
   id: string
+  imageUrl?: string | null
   personnel: {
     firstName: string
     lastName: string
@@ -149,6 +150,27 @@ export default function PayslipPrintPage({
         </div>
 
         {/* Payslip Content */}
+        {item.imageUrl ? (
+          /* Image-based payslip */
+          <div className="mx-auto max-w-4xl bg-white p-8 shadow-lg print:p-4 print:shadow-none">
+            <div className="mb-4 border-b-2 border-gray-900 pb-2 text-center">
+              <h1 className="text-base font-bold">
+                شرکت صنعت ساختمان پارس هونام ({contractTitle})
+              </h1>
+              <p className="text-sm mt-2">
+                فیش حقوقی {fullName} - {monthName} {item.monthlyPayroll.year}
+              </p>
+            </div>
+            <div className="flex justify-center">
+              <img
+                src={item.imageUrl}
+                alt="فیش حقوقی"
+                className="max-w-full h-auto border border-gray-300"
+              />
+            </div>
+          </div>
+        ) : (
+          /* Table-based payslip */
         <div className="mx-auto max-w-4xl bg-white p-8 shadow-lg print:p-4 print:shadow-none" dir="rtl">
           {/* Header */}
           <div className="mb-4 border-b-2 border-gray-900 pb-2 text-center">
@@ -400,6 +422,7 @@ export default function PayslipPrintPage({
             </tbody>
           </table>
         </div>
+        )}
       </div>
     </>
   )

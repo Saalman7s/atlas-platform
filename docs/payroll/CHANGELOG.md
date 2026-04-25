@@ -3,6 +3,25 @@
 ## [Unreleased] - 2025-04-25
 
 ### Added
+- **Image-Based Payslips**: امکان آپلود تصویر فیش حقوقی به جای داده‌های محاسباتی
+  - افزودن فیلد `imageUrl` به مدل `PayrollItem`
+  - افزودن دکمه "آپلود دسته‌ای تصویر" در صفحه حقوق ماهانه
+  - کامپوننت `BulkImageUploadSheet` برای آپلود دسته‌ای تصاویر/PDF
+  - تشخیص خودکار پرسنل از نام فایل (کد ملی یا کد پرسنلی)
+  - API endpoint: `/api/payroll-items/bulk-image-upload`
+  - نمایش شرطی: اگر `imageUrl` موجود باشد تصویر نمایش داده می‌شود، در غیر این صورت جدول محاسباتی
+
+### Changed
+- **PayrollItem Detail Page**: نمایش شرطی تصویر یا جدول بر اساس `imageUrl`
+- **PayrollItem Print Page**: پشتیبانی از چاپ تصویر فیش حقوقی
+- **Personnel Page**: حذف لینک به سیستم قدیمی Payslip از منوی عملیات
+
+### Removed
+- **Old Payslip System**: حذف منوی "سیستم قدیمی" از sidebar
+  - منطق Payslip به طور کامل در PayrollItem ادغام شد
+  - سیستم جدید بر پایه اکسل است با قابلیت آپلود تصویر برای موارد خاص
+
+### Added
 - **i18n System**: پیاده‌سازی کامل سیستم چندزبانه مترونیک
   - افزودن `I18nProvider` با پشتیبانی کامل RTL
   - افزودن `RadixDirectionProvider` برای کامپوننت‌های Radix UI

@@ -19,6 +19,7 @@ const monthNames = [
 
 interface PayrollItemDetail {
   id: string
+  imageUrl?: string | null
   personnel: {
     id: string
     firstName: string
@@ -178,6 +179,24 @@ export default function PayrollItemDetailPage({
       </Container>
 
       <Container>
+        {/* Conditional rendering: show image if exists, else show tables */}
+        {item.imageUrl ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>فیش حقوقی (تصویر)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex justify-center">
+                <img
+                  src={item.imageUrl}
+                  alt="فیش حقوقی"
+                  className="max-w-full h-auto border border-border rounded-lg"
+                />
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <Card>
             <CardHeader>
@@ -452,6 +471,8 @@ export default function PayrollItemDetailPage({
             </div>
           </CardContent>
         </Card>
+          </>
+        )}
       </Container>
 
       <EditPayrollItemSheet

@@ -175,11 +175,6 @@ export default function PersonnelPage() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-36">
-            <DropdownMenuItem asChild>
-              <Link href={`/dashboard/slips?personnelId=${row.original.id}`}>
-                مشاهده فیش‌ها
-              </Link>
-            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => openEditSheet(row.original.id)}>
               ویرایش پرسنل
             </DropdownMenuItem>
