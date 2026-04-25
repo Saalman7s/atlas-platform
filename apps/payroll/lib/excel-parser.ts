@@ -251,6 +251,57 @@ export function parsePayrollExcel(buffer: Buffer): ParsedPayrollData {
   }
 }
 
+/**
+ * Normalize Persian text for fuzzy matching
+ * - Remove extra spaces
+ * - Remove diacritics (اعراب)
+ * - Normalize Arabic characters to Persian
+ */
+function normalizeText(text: string): string {
+  return text
+    .trim()
+    .replace(/\s+/g, ' ') // Multiple spaces to single space
+    .replace(/[\u064B-\u065F]/g, '') // Remove diacritics
+    .replace(/ي/g, 'ی') // Arabic ي to Persian ی
+    .replace(/ك/g, 'ک') // Arabic ك to Persian ک
+    .toLowerCase()
+}
+
+/**
+ * Calculate similarity between two strings (0-1)
+ */
+function similarity(s1: string, s2: string): number {
+  const longer = s1.length > s2.length ? s1 : s2
+  const shorter = s1.length > s2.length ? s2 : s1
+  if (longer.length === 0) return 1.0
+  const editDistance = levenshteinDistance(longer, shorter)
+  return (longer.length - editDistance) / longer.length
+}
+
+/**
+ * Levenshtein distance algorithm
+ */
+function levenshteinDistance(s1: string, s2: string): number {
+  const costs: number[] = []
+  for (let i = 0; i <= s1.length; i++) {
+    let lastValue = i
+    for (let j = 0; j <= s2.length; j++) {
+      if (i === 0) {
+        costs[j] = j
+      } else if (j > 0) {
+        let newValue = costs[j - 1]
+        if (s1.charAt(i - 1) !== s2.charAt(j - 1)) {
+          newValue = Math.min(Math.min(newValue, lastValue), costs[j]) + 1
+        }
+        costs[j - 1] = lastValue
+        lastValue = newValue
+      }
+    }
+    if (i > 0) costs[s2.length] = lastValue
+  }
+  return costs[s2.length]
+}
+
 export function matchGasCardToPayroll(
   payrollRows: ParsedPayrollRow[],
   gasCardRows: ParsedGasCardRow[]
@@ -258,16 +309,31 @@ export function matchGasCardToPayroll(
   const gasCardMap = new Map<string, ParsedGasCardRow>()
   
   for (const payrollRow of payrollRows) {
-    // Try to match by full name (firstName + lastName)
-    const payrollFullName = `${payrollRow.firstName.trim()} ${payrollRow.lastName.trim()}`
+    const payrollFullName = normalizeText(`${payrollRow.firstName} ${payrollRow.lastName}`)
     
-    const gasCard = gasCardRows.find(gc => 
-      gc.fullName === payrollFullName ||
-      gc.fullName.includes(payrollRow.lastName.trim())
-    )
+    let bestMatch: ParsedGasCardRow | null = null
+    let bestScore = 0
     
-    if (gasCard) {
-      gasCardMap.set(payrollRow.personnelCode, gasCard)
+    for (const gasCard of gasCardRows) {
+      const gasCardFullName = normalizeText(gasCard.fullName)
+      
+      // Exact match
+      if (gasCardFullName === payrollFullName) {
+        bestMatch = gasCard
+        bestScore = 1.0
+        break
+      }
+      
+      // Fuzzy match with threshold 0.75 (75% similarity)
+      const score = similarity(payrollFullName, gasCardFullName)
+      if (score >= 0.75 && score > bestScore) {
+        bestMatch = gasCard
+        bestScore = score
+      }
+    }
+    
+    if (bestMatch) {
+      gasCardMap.set(payrollRow.personnelCode, bestMatch)
     }
   }
   

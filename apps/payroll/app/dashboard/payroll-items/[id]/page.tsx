@@ -212,7 +212,7 @@ export default function PayrollItemDetailPage({
                 <span className="font-medium">{item.personnel.lastName}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">کد پرسنلی:</span>
+                <span className="text-muted-foreground">کد:</span>
                 <span className="font-medium">{item.personnel.personnelCode}</span>
               </div>
               <div className="flex justify-between">
@@ -291,39 +291,39 @@ export default function PayrollItemDetailPage({
             </CardHeader>
             <CardContent className="space-y-2">
               <div className="flex justify-between py-2 border-b border-border">
-                <span className="text-muted-foreground">حقوق پایه:</span>
+                <span className="text-muted-foreground">مزد مبنا:</span>
                 <span className="font-medium">{formatNumber(item.baseWage)}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-border">
-                <span className="text-muted-foreground">حقوق ماهانه:</span>
+                <span className="text-muted-foreground">مزد ماهانه:</span>
                 <span className="font-medium">{formatNumber(item.monthlySalary)}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-border">
-                <span className="text-muted-foreground">حق شغل:</span>
+                <span className="text-muted-foreground">مزد شغل:</span>
                 <span className="font-medium">{formatNumber(item.jobWage)}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-border">
-                <span className="text-muted-foreground">مزایای کارگری:</span>
+                <span className="text-muted-foreground">بن کارگری:</span>
                 <span className="font-medium">{formatNumber(item.workerBenefit)}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-border">
-                <span className="text-muted-foreground">مزایای مسکن:</span>
+                <span className="text-muted-foreground">حق مسکن:</span>
                 <span className="font-medium">{formatNumber(item.housingBenefit)}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-border">
-                <span className="text-muted-foreground">مزایای فرزند:</span>
+                <span className="text-muted-foreground">حق اولاد:</span>
                 <span className="font-medium">{formatNumber(item.childrenBenefit)}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-border">
-                <span className="text-muted-foreground">مزایای ازدواج:</span>
+                <span className="text-muted-foreground">حق تاهل:</span>
                 <span className="font-medium">{formatNumber(item.marriageBenefit)}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-border">
-                <span className="text-muted-foreground">اضافه‌کار ({item.overtimeHours} ساعت):</span>
+                <span className="text-muted-foreground">اضافه کاری ({item.overtimeHours} ساعت):</span>
                 <span className="font-medium">{formatNumber(item.overtimeAmount)}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-border">
-                <span className="text-muted-foreground">جذب ({item.attractionBonusDays} روز):</span>
+                <span className="text-muted-foreground">فوق العاده حق جذب ({item.attractionBonusDays} روز):</span>
                 <span className="font-medium">{formatNumber(item.attractionBonus)}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-border">
@@ -343,7 +343,7 @@ export default function PayrollItemDetailPage({
                 <span className="font-medium">{formatNumber(item.holidayWorkAmount)}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-border">
-                <span className="text-muted-foreground">ماموریت ({item.missionDays} روز):</span>
+                <span className="text-muted-foreground">ماموریت بی توقف ({item.missionDays} روز):</span>
                 <span className="font-medium">{formatNumber(item.missionAmount)}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-border">
@@ -355,7 +355,7 @@ export default function PayrollItemDetailPage({
                 <span className="font-medium">{formatNumber(item.eidBonus)}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-border">
-                <span className="text-muted-foreground">پاداش سنوات:</span>
+                <span className="text-muted-foreground">سنوات:</span>
                 <span className="font-medium">{formatNumber(item.seniorityBonus)}</span>
               </div>
             </CardContent>
@@ -391,11 +391,11 @@ export default function PayrollItemDetailPage({
                 <span className="font-medium">{formatNumber(item.childSupport)}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-border">
-                <span className="text-muted-foreground">بیمه تکمیلی اختیاری ({item.supplementaryInsuranceVoluntaryCount}):</span>
+                <span className="text-muted-foreground">بیمه تکمیلی غیرتعهدی ({item.supplementaryInsuranceVoluntaryCount}):</span>
                 <span className="font-medium">{formatNumber(item.supplementaryInsuranceVoluntary)}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-border">
-                <span className="text-muted-foreground">بیمه تکمیلی متعهد ({item.supplementaryInsuranceCommittedCount}):</span>
+                <span className="text-muted-foreground">بیمه تکمیلی تعهدی ({item.supplementaryInsuranceCommittedCount}):</span>
                 <span className="font-medium">{formatNumber(item.supplementaryInsuranceCommitted)}</span>
               </div>
             </CardContent>

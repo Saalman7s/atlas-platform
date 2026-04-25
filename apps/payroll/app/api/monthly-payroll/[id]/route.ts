@@ -7,43 +7,48 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  try {
+    const session = await getServerSession(authOptions)
+    if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { id } = await params
+    const { id } = await params
 
-  const monthlyPayroll = await prisma.monthlyPayroll.findUnique({
-    where: { id },
-    include: {
-      contract: {
-        select: { id: true, name: true, city: true },
-      },
-      payrollItems: {
-        include: {
-          personnel: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              personnelCode: true,
-              nationalCode: true,
+    const monthlyPayroll = await prisma.monthlyPayroll.findUnique({
+      where: { id },
+      include: {
+        contract: {
+          select: { id: true, name: true, contractNumber: true, province: true, city: true },
+        },
+        payrollItems: {
+          include: {
+            personnel: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                personnelCode: true,
+                nationalCode: true,
+              },
+            },
+          },
+          orderBy: {
+            personnel: {
+              personnelCode: 'asc',
             },
           },
         },
-        orderBy: {
-          personnel: {
-            personnelCode: 'asc',
-          },
-        },
       },
-    },
-  })
+    })
 
-  if (!monthlyPayroll) {
-    return NextResponse.json({ error: 'حقوق ماهانه یافت نشد' }, { status: 404 })
+    if (!monthlyPayroll) {
+      return NextResponse.json({ error: 'حقوق ماهانه یافت نشد' }, { status: 404 })
+    }
+
+    return NextResponse.json({ data: monthlyPayroll })
+  } catch (error) {
+    console.error('GET /api/monthly-payroll/[id] error:', error)
+    return NextResponse.json({ error: 'Internal server error', details: error instanceof Error ? error.message : String(error) }, { status: 500 })
   }
-
-  return NextResponse.json({ success: true, data: monthlyPayroll })
 }
 
 export async function PATCH(
@@ -76,7 +81,7 @@ export async function PATCH(
     },
     include: {
       contract: {
-        select: { id: true, name: true, city: true },
+        select: { id: true, name: true, contractNumber: true, province: true, city: true },
       },
       _count: {
         select: { payrollItems: true },
@@ -84,7 +89,7 @@ export async function PATCH(
     },
   })
 
-  return NextResponse.json({ success: true, data: monthlyPayroll })
+  return NextResponse.json({ data: monthlyPayroll })
 }
 
 export async function DELETE(

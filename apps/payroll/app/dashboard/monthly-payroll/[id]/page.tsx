@@ -71,7 +71,12 @@ export default function MonthlyPayrollDetailPage({
 
   const { data, isLoading, refetch } = useQuery<{ data: MonthlyPayroll }>({
     queryKey: ['monthly-payroll', id],
-    queryFn: () => fetch(`/api/monthly-payroll/${id}`).then((r) => r.json()),
+    queryFn: async () => {
+      const response = await fetch(`/api/monthly-payroll/${id}`)
+      const json = await response.json()
+      console.log('API Response:', json)
+      return json
+    },
   })
 
   async function handleStatusChange(nextStatus: string) {
