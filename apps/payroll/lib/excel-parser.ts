@@ -53,7 +53,7 @@ export interface ParsedPayrollRow {
 
 export interface ParsedGasCardRow {
   rowNumber: number
-  lastName: string
+  fullName: string
   isInCity: boolean
   isMarried: boolean
   hasYoungChild: boolean
@@ -208,14 +208,14 @@ export function parsePayrollExcel(buffer: Buffer): ParsedPayrollData {
   const gasRange = XLSX.utils.decode_range(gasCardSheet['!ref'] || 'A1')
   for (let R = 2; R <= gasRange.e.r; R++) {
     const rowNum = R + 1
-    const lastName = getCellValue(gasCardSheet, `B${rowNum}`)
+    const fullName = getCellValue(gasCardSheet, `B${rowNum}`)
     
-    // Stop if no last name
-    if (!lastName) break
+    // Stop if no full name
+    if (!fullName) break
     
     const row: ParsedGasCardRow = {
       rowNumber: rowNum,
-      lastName: String(lastName),
+      fullName: String(fullName).trim(),
       isInCity: parseInteger(getCellValue(gasCardSheet, `C${rowNum}`)) === 1,
       isMarried: parseInteger(getCellValue(gasCardSheet, `D${rowNum}`)) === 1,
       hasYoungChild: parseInteger(getCellValue(gasCardSheet, `E${rowNum}`)) === 1,
@@ -258,9 +258,12 @@ export function matchGasCardToPayroll(
   const gasCardMap = new Map<string, ParsedGasCardRow>()
   
   for (const payrollRow of payrollRows) {
-    // Try to match by last name
+    // Try to match by full name (firstName + lastName)
+    const payrollFullName = `${payrollRow.firstName.trim()} ${payrollRow.lastName.trim()}`
+    
     const gasCard = gasCardRows.find(gc => 
-      gc.lastName.trim() === payrollRow.lastName.trim()
+      gc.fullName === payrollFullName ||
+      gc.fullName.includes(payrollRow.lastName.trim())
     )
     
     if (gasCard) {
