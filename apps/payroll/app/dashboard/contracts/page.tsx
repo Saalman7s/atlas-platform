@@ -94,8 +94,7 @@ export default function ContractsPage() {
           <div className="flex flex-col gap-0.5 min-w-0">
             <span className="font-medium text-sm truncate">{row.original.name}</span>
             <span className="text-xs text-muted-foreground">
-              {row.original.contractNumber && `شماره ${row.original.contractNumber} — `}
-              {row.original.province || row.original.city}
+              {row.original.contractNumber ? `شماره ${row.original.contractNumber}` : '—'}
             </span>
           </div>
         </div>
@@ -105,14 +104,14 @@ export default function ContractsPage() {
       enableSorting: true,
     },
     {
-      accessorKey: 'managerUser',
-      id: 'manager',
-      header: ({ column }) => <DataGridColumnHeader title="مدیر پیمان" visibility column={column} />,
+      accessorKey: 'province',
+      id: 'province',
+      header: ({ column }) => <DataGridColumnHeader title="استان" visibility column={column} />,
       cell: ({ row }) => (
-        <span className="text-sm text-muted-foreground">{row.original.managerUser?.name ?? '—'}</span>
+        <span className="text-sm text-muted-foreground">{row.original.province ?? '—'}</span>
       ),
       size: 180,
-      meta: { headerTitle: 'مدیر', skeleton: <Skeleton className="h-4 w-28" /> },
+      meta: { headerTitle: 'استان', skeleton: <Skeleton className="h-4 w-28" /> },
       enableSorting: false,
     },
     {
