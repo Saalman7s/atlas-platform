@@ -1,7 +1,7 @@
 // Source: apps/payroll/app/dashboard/payroll-items/[id]/print/page.tsx (adapted for portal)
 'use client'
 
-import { use } from 'react'
+import { use, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Skeleton, Button } from '@atlas/ui'
 import { KeenIcon } from '@/components/ui/keen-icon'
@@ -84,6 +84,14 @@ export default function PayslipPrintPage({
     },
   })
 
+  const item = data?.data
+
+  useEffect(() => {
+    if (item && !isLoading) {
+      window.print()
+    }
+  }, [item, isLoading])
+
   if (isLoading) {
     return (
       <div className="min-h-screen p-8">
@@ -92,7 +100,6 @@ export default function PayslipPrintPage({
     )
   }
 
-  const item = data?.data
   if (!item) {
     return (
       <div className="min-h-screen p-8 text-center">

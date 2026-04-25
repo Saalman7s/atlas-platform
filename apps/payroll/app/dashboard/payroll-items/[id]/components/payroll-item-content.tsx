@@ -324,12 +324,12 @@ const PayrollItemContent = ({ item, isLoading }: PayrollItemContentProps) => {
               <Button
                 variant="outline"
                 className="w-full justify-start"
-                asChild
+                onClick={() => {
+                  window.open(`/dashboard/payroll-items/${item.id}/print`, '_blank')
+                }}
               >
-                <Link href={`/dashboard/payroll-items/${item.id}/print`}>
-                  <KeenIcon icon="printer" className="me-2" />
-                  چاپ فیش حقوقی
-                </Link>
+                <KeenIcon icon="printer" className="me-2" />
+                چاپ فیش حقوقی
               </Button>
             </CardContent>
           </Card>

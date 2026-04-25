@@ -1,7 +1,7 @@
 // Source: Custom payslip print view based on Excel "فیش حقوقی" sheet
 'use client'
 
-import { use } from 'react'
+import { use, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
@@ -77,6 +77,14 @@ export default function PayslipPrintPage({
     queryFn: () => fetch(`/api/payroll-items/${id}`).then((r) => r.json()),
   })
 
+  const item = data?.data
+
+  useEffect(() => {
+    if (item && !isLoading) {
+      window.print()
+    }
+  }, [item, isLoading])
+
   if (isLoading) {
     return (
       <div className="min-h-screen p-8">
@@ -85,7 +93,6 @@ export default function PayslipPrintPage({
     )
   }
 
-  const item = data?.data
   if (!item) {
     return (
       <div className="min-h-screen p-8 text-center">
