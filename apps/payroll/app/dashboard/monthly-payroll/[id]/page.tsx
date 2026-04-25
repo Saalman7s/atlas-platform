@@ -12,6 +12,7 @@ import { Card, CardHeader, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import Link from 'next/link'
 import { PayrollItemsTable } from './components/payroll-items-table'
+import { BulkImageUploadSheet } from './components/bulk-image-upload-sheet'
 
 interface MonthlyPayroll {
   id: string
@@ -66,6 +67,7 @@ export default function MonthlyPayrollDetailPage({
 }) {
   const { id } = use(params)
   const [statusLoading, setStatusLoading] = useState(false)
+  const [uploadSheetOpen, setUploadSheetOpen] = useState(false)
 
   const { data, isLoading, refetch } = useQuery<{ data: MonthlyPayroll }>({
     queryKey: ['monthly-payroll', id],
@@ -138,6 +140,14 @@ export default function MonthlyPayrollDetailPage({
             </div>
           </ToolbarHeading>
           <ToolbarActions>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setUploadSheetOpen(true)}
+            >
+              <KeenIcon icon="file-up" className="me-2" />
+              آپلود دسته‌ای تصویر
+            </Button>
             <Badge
               variant={statusConfig[payroll.status]?.variant || 'info'}
               appearance="light"
@@ -237,6 +247,12 @@ export default function MonthlyPayrollDetailPage({
 
         <PayrollItemsTable payrollItems={payroll.payrollItems} />
       </Container>
+      <BulkImageUploadSheet
+        open={uploadSheetOpen}
+        onOpenChange={setUploadSheetOpen}
+        monthlyPayrollId={id}
+        onSuccess={refetch}
+      />
     </>
   )
 }
