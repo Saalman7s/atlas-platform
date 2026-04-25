@@ -4,8 +4,8 @@ import { Providers } from './providers'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: { template: '%s | فیش حقوقی', default: 'سامانه فیش حقوقی' },
-  description: 'سامانه مدیریت فیش‌های حقوقی پرسنل',
+  title: { template: '%s | پارس هونام', default: 'سامانه فیش حقوقی - پارس هونام' },
+  description: 'سامانه مدیریت فیش‌های حقوقی پرسنل - شرکت صنعت ساختمان پارس هونام (شماره ثبت: ۴۶۴۲۵)',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -13,12 +13,15 @@ import { HeaderUserMenu } from './header-user-menu';
 import { ThemeToggle } from './theme-toggle';
 import { LanguageSwitcher } from './language-switcher';
 import { SidebarMenu } from '../sidebar/sidebar-menu';
+import { PortalSidebarMenu } from '../sidebar/portal-sidebar-menu';
+import { PortalUserMenu } from './portal-user-menu';
 
 export function Header() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const pathname = usePathname();
   const isMobile = useIsMobile();
   const scrollPosition = useScrollPosition();
+  const isPortal = pathname.startsWith('/portal');
 
   useEffect(() => {
     setIsSidebarOpen(false);
@@ -34,8 +37,8 @@ export function Header() {
       <Container className="flex justify-between items-stretch lg:gap-4">
         {/* موبایل: لوگو + همبرگر */}
         <div className="flex gap-2 lg:hidden items-center order-first">
-          <Link href="/dashboard" className="shrink-0 flex items-center gap-2 font-semibold text-primary">
-            فیش حقوقی
+          <Link href={isPortal ? "/portal/payslips" : "/dashboard"} className="shrink-0 flex items-center gap-2 font-semibold text-primary">
+            <div className="flex flex-col leading-tight"><span className="text-xs font-bold">پارس هونام</span><span className="text-[10px]">فیش حقوقی</span></div>
           </Link>
           {isMobile && (
             <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
@@ -47,7 +50,7 @@ export function Header() {
               <SheetContent className="p-0 gap-0 w-[275px]" side="right" close={false}>
                 <SheetHeader className="p-0 space-y-0" />
                 <SheetBody className="p-0 overflow-y-auto">
-                  <SidebarMenu />
+                  {isPortal ? <PortalSidebarMenu /> : <SidebarMenu />}
                 </SheetBody>
               </SheetContent>
             </Sheet>
@@ -56,16 +59,21 @@ export function Header() {
 
         {/* دسکتاپ: لوگو */}
         <div className="hidden lg:flex items-center order-first">
-          <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-primary text-sm">
-            سامانه فیش حقوقی
+          <Link 
+            href={isPortal ? "/portal/payslips" : "/dashboard"} 
+            className="flex items-center gap-2 font-semibold text-primary text-sm"
+          >
+            <span className="font-bold">پارس هونام</span>
+            <span className="text-muted-foreground">|</span>
+            <span className="text-xs">سامانه فیش حقوقی</span>
           </Link>
         </div>
 
         {/* Actions: user */}
         <div className="flex items-center gap-3 me-auto lg:me-0 lg:ms-auto">
-          <LanguageSwitcher />
+          {/* <LanguageSwitcher /> */}
           <ThemeToggle />
-          <HeaderUserMenu />
+          {isPortal ? <PortalUserMenu /> : <HeaderUserMenu />}
         </div>
       </Container>
     </header>

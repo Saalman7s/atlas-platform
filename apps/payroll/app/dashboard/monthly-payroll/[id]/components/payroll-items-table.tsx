@@ -1,19 +1,20 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/network/user-table/saas-users/
 'use client'
 
-import Link from 'next/link'
-import { Card, CardHeader, CardContent } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keen-icon'
+import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useRouter } from 'next/navigation'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+  ColumnDef,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  PaginationState,
+  SortingState,
+  useReactTable,
+} from '@tanstack/react-table'
+import { Search, X } from 'lucide-react'
+import { Badge, Button, Card, CardContent, CardFooter, CardHeader, CardHeading, CardTable, CardToolbar, DataGrid, DataGridColumnHeader, DataGridPagination, DataGridTable, Input, ScrollArea, ScrollBar, Skeleton } from '@atlas/ui'
 
 interface PayrollItem {
   id: string
@@ -31,83 +32,286 @@ interface PayrollItem {
 }
 
 interface Props {
-  payrollItems: PayrollItem[]
+  payrollId: string
 }
 
-export function PayrollItemsTable({ payrollItems }: Props) {
+export function PayrollItemsTable({ payrollId }: Props) {
+  const router = useRouter()
+  const [pagination, setPagination] = useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: 10,
+  })
+  const [sorting, setSorting] = useState<SortingState>([])
+  const [searchQuery, setSearchQuery] = useState('')
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['monthly-payroll-items', payrollId],
+    queryFn: async () => {
+      const response = await fetch(`/api/monthly-payroll/${payrollId}`)
+      if (!response.ok) throw new Error('خطا در دریافت اطلاعات')
+      const json = await response.json()
+      return json.data
+    },
+  })
+
+  const payrollItems = data?.payrollItems || []
+  
+  const filteredItems = useMemo(() => {
+    if (!searchQuery) return payrollItems
+    return payrollItems.filter((item: PayrollItem) => {
+      const fullName = `${item.personnel.firstName} ${item.personnel.lastName}`
+      return (
+        fullName.includes(searchQuery) ||
+        item.personnel.personnelCode.includes(searchQuery) ||
+        item.personnel.nationalCode.includes(searchQuery)
+      )
+    })
+  }, [payrollItems, searchQuery])
+
+  const handleRowClick = (row: PayrollItem) => {
+    router.push(`/dashboard/payroll-items/${row.id}`)
+  }
+
+  const columns = useMemo<ColumnDef<PayrollItem>[]>(
+    () => [
+      {
+        accessorKey: 'personnel.personnelCode',
+        id: 'personnelCode',
+        header: ({ column }) => (
+          <DataGridColumnHeader
+            title="کد پرسنلی"
+            visibility={true}
+            column={column}
+          />
+        ),
+        cell: ({ row }) => (
+          <span className="font-mono text-sm">
+            {row.original.personnel.personnelCode}
+          </span>
+        ),
+        size: 120,
+        meta: {
+          headerTitle: 'کد پرسنلی',
+          skeleton: <Skeleton className="h-4 w-20" />,
+        },
+        enableSorting: true,
+        enableHiding: true,
+      },
+      {
+        accessorKey: 'personnel.firstName',
+        id: 'name',
+        header: ({ column }) => (
+          <DataGridColumnHeader
+            title="نام و نام خانوادگی"
+            visibility={true}
+            column={column}
+          />
+        ),
+        cell: ({ row }) => (
+          <div className="font-medium">
+            {row.original.personnel.firstName} {row.original.personnel.lastName}
+          </div>
+        ),
+        size: 200,
+        meta: {
+          headerTitle: 'نام و نام خانوادگی',
+          skeleton: <Skeleton className="h-4 w-32" />,
+        },
+        enableSorting: true,
+        enableHiding: false,
+      },
+      {
+        accessorKey: 'personnel.nationalCode',
+        id: 'nationalCode',
+        header: ({ column }) => (
+          <DataGridColumnHeader
+            title="کد ملی"
+            visibility={true}
+            column={column}
+          />
+        ),
+        cell: ({ row }) => (
+          <span className="font-mono text-sm">
+            {row.original.personnel.nationalCode}
+          </span>
+        ),
+        size: 130,
+        meta: {
+          headerTitle: 'کد ملی',
+          skeleton: <Skeleton className="h-4 w-24" />,
+        },
+        enableSorting: true,
+        enableHiding: true,
+      },
+      {
+        accessorKey: 'workDays',
+        id: 'workDays',
+        header: ({ column }) => (
+          <DataGridColumnHeader
+            title="روزهای کاری"
+            visibility={true}
+            column={column}
+          />
+        ),
+        cell: ({ row }) => (
+          <Badge variant="outline" size="sm">
+            {row.original.workDays} روز
+          </Badge>
+        ),
+        size: 120,
+        meta: {
+          headerTitle: 'روزهای کاری',
+          skeleton: <Skeleton className="h-4 w-16" />,
+        },
+        enableSorting: true,
+        enableHiding: true,
+      },
+      {
+        accessorKey: 'totalIncome',
+        id: 'totalIncome',
+        header: ({ column }) => (
+          <DataGridColumnHeader
+            title="جمع دریافتی"
+            visibility={true}
+            column={column}
+          />
+        ),
+        cell: ({ row }) => (
+          <span className="font-medium text-success">
+            {row.original.totalIncome.toLocaleString('fa-IR')}
+          </span>
+        ),
+        size: 150,
+        meta: {
+          headerTitle: 'جمع دریافتی',
+          skeleton: <Skeleton className="h-4 w-24" />,
+        },
+        enableSorting: true,
+        enableHiding: true,
+      },
+      {
+        accessorKey: 'totalDeductions',
+        id: 'totalDeductions',
+        header: ({ column }) => (
+          <DataGridColumnHeader
+            title="جمع کسورات"
+            visibility={true}
+            column={column}
+          />
+        ),
+        cell: ({ row }) => (
+          <span className="font-medium text-destructive">
+            {row.original.totalDeductions.toLocaleString('fa-IR')}
+          </span>
+        ),
+        size: 150,
+        meta: {
+          headerTitle: 'جمع کسورات',
+          skeleton: <Skeleton className="h-4 w-24" />,
+        },
+        enableSorting: true,
+        enableHiding: true,
+      },
+      {
+        accessorKey: 'netPay',
+        id: 'netPay',
+        header: ({ column }) => (
+          <DataGridColumnHeader
+            title="خالص پرداختی"
+            visibility={true}
+            column={column}
+          />
+        ),
+        cell: ({ row }) => (
+          <span className="font-bold text-primary">
+            {row.original.netPay.toLocaleString('fa-IR')}
+          </span>
+        ),
+        size: 150,
+        meta: {
+          headerTitle: 'خالص پرداختی',
+          skeleton: <Skeleton className="h-4 w-24" />,
+        },
+        enableSorting: true,
+        enableHiding: true,
+      },
+    ],
+    []
+  )
+
+  const table = useReactTable({
+    data: filteredItems,
+    columns,
+    pageCount: Math.ceil(filteredItems.length / pagination.pageSize),
+    state: {
+      pagination,
+      sorting,
+    },
+    onPaginationChange: setPagination,
+    onSortingChange: setSorting,
+    getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    manualPagination: false,
+    manualSorting: false,
+  })
+
+  if (isLoading) {
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <Skeleton className="h-96 w-full" />
+        </CardContent>
+      </Card>
+    )
+  }
+
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold">لیست پرسنل</h3>
-          <Button variant="outline" size="sm">
-            <KeenIcon icon="file-down" className="size-4 me-2" />
-            خروجی Excel
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>ردیف</TableHead>
-                <TableHead>کد پرسنلی</TableHead>
-                <TableHead>نام و نام خانوادگی</TableHead>
-                <TableHead>کد ملی</TableHead>
-                <TableHead className="text-end">روز کاری</TableHead>
-                <TableHead className="text-end">کل دریافتی</TableHead>
-                <TableHead className="text-end">کسورات</TableHead>
-                <TableHead className="text-end">خالص پرداختی</TableHead>
-                <TableHead className="text-center">عملیات</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {payrollItems.map((item, index) => (
-                <TableRow key={item.id}>
-                  <TableCell>{index + 1}</TableCell>
-                  <TableCell>
-                    <span className="font-mono text-sm">
-                      {item.personnel.personnelCode}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <div className="font-medium">
-                      {item.personnel.firstName} {item.personnel.lastName}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <span className="font-mono text-sm text-muted-foreground">
-                      {item.personnel.nationalCode}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-end">
-                    <Badge variant="outline" size="sm">
-                      {item.workDays} روز
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-end font-medium text-success">
-                    {item.totalIncome.toLocaleString('fa-IR')}
-                  </TableCell>
-                  <TableCell className="text-end font-medium text-destructive">
-                    {item.totalDeductions.toLocaleString('fa-IR')}
-                  </TableCell>
-                  <TableCell className="text-end font-semibold">
-                    {item.netPay.toLocaleString('fa-IR')}
-                  </TableCell>
-                  <TableCell className="text-center">
-                    <Button variant="ghost" size="sm" asChild>
-                      <Link href={`/dashboard/payroll-items/${item.id}`}>
-                      <KeenIcon icon="eye" className="size-4" />
-                      </Link>
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </CardContent>
-    </Card>
+    <DataGrid
+      table={table}
+      recordCount={filteredItems.length}
+      isLoading={isLoading}
+      onRowClick={handleRowClick}
+      tableLayout={{ columnsResizable: true, columnsPinnable: true, columnsMovable: true, columnsVisibility: true }}
+      tableClassNames={{ edgeCell: 'px-5' }}
+    >
+      <Card>
+        <CardHeader>
+          <CardHeading>
+            <span className="text-base font-semibold">لیست فیش‌های حقوقی</span>
+          </CardHeading>
+          <CardToolbar>
+            <div className="relative flex-1 min-w-64">
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+              <Input
+                placeholder="جستجو بر اساس نام، کد پرسنلی یا کد ملی..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="ps-9 pe-9"
+              />
+              {searchQuery && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="absolute end-1 top-1/2 -translate-y-1/2 size-7"
+                  onClick={() => setSearchQuery('')}
+                >
+                  <X className="size-4" />
+                </Button>
+              )}
+            </div>
+          </CardToolbar>
+        </CardHeader>
+        <CardTable>
+          <ScrollArea className="h-full">
+            <DataGridTable />
+            <ScrollBar orientation="horizontal" />
+          </ScrollArea>
+        </CardTable>
+        <CardFooter>
+          <DataGridPagination />
+        </CardFooter>
+      </Card>
+    </DataGrid>
   )
 }

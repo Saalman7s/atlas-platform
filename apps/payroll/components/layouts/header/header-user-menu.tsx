@@ -1,8 +1,7 @@
 'use client'
 
 import { signOut } from 'next-auth/react'
-import Link from 'next/link'
-import { LogOut, MonitorCog, Moon, Settings, Sun, UserCircle } from 'lucide-react'
+import { LogOut, MonitorCog, Moon, Sun, UserCircle } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { Button } from '@atlas/ui'
@@ -36,17 +35,15 @@ export function HeaderUserMenu() {
     <DropdownMenu>
       <div suppressHydrationWarning>
       <DropdownMenuTrigger asChild>
-        <img
-          className="size-9 rounded-full border-2 border-input shrink-0 cursor-pointer"
-          src="/media/avatars/gray/5.png"
-          alt="User Avatar"
-        />
+        <div className="size-9 rounded-full border border-border shrink-0 cursor-pointer bg-primary/10 flex items-center justify-center">
+          <UserCircle className="size-5 text-primary" />
+        </div>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-64" side="bottom" align="end">
         <div className="flex items-center justify-between p-3">
           <div className="flex items-center gap-2">
-            <div className="size-9 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-sm">
-              {user?.name?.charAt(0) ?? 'U'}
+            <div className="size-9 rounded-full bg-primary/10 flex items-center justify-center">
+              <UserCircle className="size-5 text-primary" />
             </div>
             <div className="flex flex-col">
               <span className="text-sm font-semibold">{user?.name ?? ''}</span>

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { ChevronFirst, FileText } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@atlas/ui';
@@ -8,6 +9,8 @@ import { useSidebar } from '@/hooks/use-sidebar';
 
 export function SidebarHeader() {
   const { isCollapsed, toggleCollapse } = useSidebar();
+  const pathname = usePathname();
+  const isPortal = pathname.startsWith('/portal');
 
   const handleToggleClick = () => {
     toggleCollapse();
@@ -15,14 +18,14 @@ export function SidebarHeader() {
 
   return (
     <div className="sidebar-header hidden lg:flex items-center relative justify-between px-3 lg:px-6 shrink-0">
-      <Link href="/dashboard">
+      <Link href={isPortal ? '/portal/payslips' : '/dashboard'}>
         <div className="flex items-center gap-2.5">
           <div className="size-7 rounded-md bg-primary flex items-center justify-center shrink-0 default-logo">
-            <FileText className="size-4 text-primary-foreground" />
+            <span className="text-xs font-bold text-primary-foreground">PH</span>
           </div>
-          <span className="text-sm font-semibold text-foreground default-logo">سامانه فیش حقوقی</span>
-          <div className="size-7 rounded-md bg-primary flex items-center justify-center shrink-0 small-logo">
-            <FileText className="size-4 text-primary-foreground" />
+          <div className="flex flex-col default-logo">
+            <span className="text-xs font-bold text-foreground leading-tight">پارس هونام</span>
+            <span className="text-[10px] text-muted-foreground leading-tight">سامانه فیش حقوقی</span>
           </div>
         </div>
       </Link>

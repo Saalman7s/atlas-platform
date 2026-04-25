@@ -1,9 +1,14 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { SidebarHeader } from './sidebar-header';
 import { SidebarMenu } from './sidebar-menu';
+import { PortalSidebarMenu } from './portal-sidebar-menu';
 
 export function Sidebar() {
+  const pathname = usePathname();
+  const isPortal = pathname.startsWith('/portal');
+
   return (
     <div
       suppressHydrationWarning
@@ -12,7 +17,7 @@ export function Sidebar() {
       <SidebarHeader />
       <div className="overflow-y-auto flex-1">
         <div className="w-[250px]">
-          <SidebarMenu />
+          {isPortal ? <PortalSidebarMenu /> : <SidebarMenu />}
         </div>
       </div>
     </div>

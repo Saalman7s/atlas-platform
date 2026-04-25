@@ -29,7 +29,7 @@ function DataGridPagination(props: DataGridPaginationProps) {
     sizesSkeleton: <Skeleton className="h-8 w-44" />,
     moreLimit: 5,
     more: false,
-    info: '{from} - {to} of {count}',
+    info: '{from} - {to} از {count}',
     infoSkeleton: <Skeleton className="h-8 w-60" />,
   };
 
@@ -49,7 +49,7 @@ function DataGridPagination(props: DataGridPaginationProps) {
         .replace('{from}', from.toString())
         .replace('{to}', to.toString())
         .replace('{count}', recordCount.toString())
-    : `${from} - ${to} of ${recordCount}`;
+    : `${from} - ${to} از ${recordCount}`;
 
   // Pagination limit logic
   const paginationMoreLimit = mergedProps?.moreLimit || 5;
@@ -133,7 +133,7 @@ function DataGridPagination(props: DataGridPaginationProps) {
           mergedProps?.sizesSkeleton
         ) : (
           <>
-            <div className="text-sm text-muted-foreground">Rows per page</div>
+            <div className="text-sm text-muted-foreground">ردیف در صفحه</div>
             <Select
               value={`${pageSize}`}
               indicatorPosition="right"
@@ -172,7 +172,7 @@ function DataGridPagination(props: DataGridPaginationProps) {
                   onClick={() => table.previousPage()}
                   disabled={!table.getCanPreviousPage()}
                 >
-                  <span className="sr-only">Go to previous page</span>
+                  <span className="sr-only">صفحه قبل</span>
                   <ChevronLeftIcon className="size-4" />
                 </Button>
 
@@ -190,7 +190,7 @@ function DataGridPagination(props: DataGridPaginationProps) {
                   onClick={() => table.nextPage()}
                   disabled={!table.getCanNextPage()}
                 >
-                  <span className="sr-only">Go to next page</span>
+                  <span className="sr-only">صفحه بعد</span>
                   <ChevronRightIcon className="size-4" />
                 </Button>
               </div>

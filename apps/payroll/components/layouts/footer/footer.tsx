@@ -6,8 +6,8 @@ export function Footer() {
   return (
     <footer className="footer">
       <Container>
-        <div className="flex justify-center items-center py-5 text-sm text-muted-foreground">
-          <span>سامانه فیش حقوقی &copy; {new Date().getFullYear()}</span>
+        <div className="flex justify-center items-center py-5 text-xs text-muted-foreground">
+          <span>شرکت صنعت ساختمان پارس هونام (شماره ثبت: ۴۶۴۲۵) &copy; {new Date().getFullYear()}</span>
         </div>
       </Container>
     </footer>

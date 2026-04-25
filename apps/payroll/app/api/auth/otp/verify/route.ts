@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
   })
 
   const response = NextResponse.json({ success: true, message: 'ورود موفق' })
-  response.cookies.set('personnel-token', token, {
+  response.cookies.set('personnel_token', token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',

@@ -1,0 +1,9 @@
+<svg width="120" height="40" viewBox="0 0 120 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- PH Logo -->
+  <rect x="2" y="2" width="36" height="36" rx="8" fill="#2563eb"/>
+  <text x="20" y="28" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="white" text-anchor="middle">PH</text>
+  
+  <!-- Text -->
+  <text x="48" y="18" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#2563eb">پارس هونام</text>
+  <text x="48" y="32" font-family="Arial, sans-serif" font-size="10" fill="#64748b">فیش حقوقی</text>
+</svg>

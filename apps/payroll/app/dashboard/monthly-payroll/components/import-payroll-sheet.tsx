@@ -10,7 +10,6 @@ import {
   SheetTitle,
   SheetBody,
   SheetFooter,
-  SheetTrigger,
 } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { KeenIcon } from '@/components/ui/keen-icon'
@@ -32,8 +31,15 @@ interface Contract {
   city: string
 }
 
-export function ImportPayrollSheet() {
-  const [open, setOpen] = useState(false)
+interface ImportPayrollSheetProps {
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+}
+
+export function ImportPayrollSheet({ open: controlledOpen, onOpenChange }: ImportPayrollSheetProps = {}) {
+  const [internalOpen, setInternalOpen] = useState(false)
+  const open = controlledOpen !== undefined ? controlledOpen : internalOpen
+  const setOpen = onOpenChange || setInternalOpen
   const [contractId, setContractId] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [isDragging, setIsDragging] = useState(false)
@@ -162,12 +168,6 @@ export function ImportPayrollSheet() {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button variant="primary">
-          <KeenIcon icon="file-up" className="size-4 me-2" />
-          Import از Excel
-        </Button>
-      </SheetTrigger>
       <SheetContent side="left" className="w-full sm:max-w-lg">
         <SheetHeader>
           <SheetTitle>Import حقوق ماهانه از Excel</SheetTitle>

@@ -1,27 +1,26 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/page.tsx
+import { Metadata } from 'next'
 import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keen-icon'
-import { MonthlyPayrollList } from './components/monthly-payroll-list'
-import { ImportPayrollSheet } from './components/import-payroll-sheet'
+import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs, ToolbarActions } from '@/components/common/toolbar'
+import MonthlyPayrollList from './components/monthly-payroll-list'
 
-export default function MonthlyPayrollPage() {
+export const metadata: Metadata = {
+  title: 'حقوق ماهانه',
+  description: 'مدیریت و مشاهده حقوق ماهانه پرسنل',
+}
+
+export default async function MonthlyPayrollPage() {
   return (
     <>
       <Container>
         <Toolbar>
           <ToolbarHeading>
-            <ToolbarTitle>حقوق ماهانه</ToolbarTitle>
-            <p className="text-sm text-muted-foreground">
-              مدیریت و مشاهده حقوق ماهانه پرسنل
-            </p>
+            <ToolbarBreadcrumbs />
           </ToolbarHeading>
-          <ToolbarActions>
-            <ImportPayrollSheet />
-          </ToolbarActions>
+          <ToolbarActions></ToolbarActions>
         </Toolbar>
       </Container>
+
       <Container>
         <MonthlyPayrollList />
       </Container>
