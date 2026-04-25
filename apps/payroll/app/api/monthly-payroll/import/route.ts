@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
     const buffer = Buffer.from(await file.arrayBuffer())
     const parsedData = parsePayrollExcel(buffer)
 
-    // Check if monthly payroll already exists
+    // Check if monthly payroll already exists and handle replacement
     const existing = await prisma.monthlyPayroll.findUnique({
       where: {
         contractId_month_year: {
@@ -40,13 +40,35 @@ export async function POST(req: NextRequest) {
           year: parsedData.year,
         },
       },
+      include: {
+        payrollItems: true,
+      },
     })
 
+    // If exists and user wants to replace, delete the old one
+    const replaceExisting = formData.get('replaceExisting') === 'true'
+    
     if (existing) {
-      return NextResponse.json(
-        { error: `حقوق ${parsedData.month}/${parsedData.year} قبلاً ثبت شده است` },
-        { status: 409 }
-      )
+      if (!replaceExisting) {
+        // Return conflict with details about existing data
+        return NextResponse.json(
+          {
+            error: 'ALREADY_EXISTS',
+            message: `حقوق ${parsedData.month}/${parsedData.year} قبلاً ثبت شده است`,
+            existingData: {
+              id: existing.id,
+              itemsCount: existing.payrollItems.length,
+              status: existing.status,
+            },
+          },
+          { status: 409 }
+        )
+      }
+      
+      // Delete existing monthly payroll (cascade will delete items)
+      await prisma.monthlyPayroll.delete({
+        where: { id: existing.id },
+      })
     }
 
     // Match gas card data to payroll rows

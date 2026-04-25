@@ -37,6 +37,7 @@ export function ImportPayrollSheet() {
   const [contractId, setContractId] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [isDragging, setIsDragging] = useState(false)
+  const [conflictData, setConflictData] = useState<any>(null)
   const queryClient = useQueryClient()
 
   const { data: contractsData } = useQuery<{ data: Contract[] }>({
@@ -52,6 +53,11 @@ export function ImportPayrollSheet() {
       })
       if (!res.ok) {
         const error = await res.json()
+        // Handle conflict (already exists)
+        if (error.error === 'ALREADY_EXISTS') {
+          setConflictData(error)
+          throw new Error('CONFLICT')
+        }
         throw new Error(error.error || 'خطا در import')
       }
       return res.json()
@@ -61,6 +67,7 @@ export function ImportPayrollSheet() {
       setOpen(false)
       setFile(null)
       setContractId('')
+      setConflictData(null)
       
       toast.custom(
         () => (
@@ -80,6 +87,11 @@ export function ImportPayrollSheet() {
       )
     },
     onError: (error: Error) => {
+      // Don't show toast for conflict, we handle it with UI
+      if (error.message === 'CONFLICT') {
+        return
+      }
+      
       toast.custom(
         () => (
           <Alert variant="mono" icon="destructive">
@@ -139,6 +151,9 @@ export function ImportPayrollSheet() {
     const formData = new FormData()
     formData.append('contractId', contractId)
     formData.append('file', file)
+    if (conflictData) {
+      formData.append('replaceExisting', 'true')
+    }
 
     importMutation.mutate(formData)
   }
@@ -158,6 +173,29 @@ export function ImportPayrollSheet() {
           <SheetTitle>Import حقوق ماهانه از Excel</SheetTitle>
         </SheetHeader>
         <SheetBody className="space-y-6">
+          {conflictData && (
+            <Alert variant="destructive" icon="warning">
+              <AlertIcon>
+                <KeenIcon icon="information-5" className="size-5" />
+              </AlertIcon>
+              <AlertTitle>هشدار: داده‌های قبلی موجود است</AlertTitle>
+              <AlertDescription>
+                <div className="space-y-2">
+                  <p>{conflictData.message}</p>
+                  <p className="text-sm">
+                    تعداد فیش‌های موجود: <Badge variant="warning">{conflictData.existingData.itemsCount}</Badge>
+                  </p>
+                  <p className="text-sm font-semibold text-destructive">
+                    ⚠️ با ادامه، تمامی داده‌های قبلی حذف و داده‌های جدید جایگزین می‌شوند
+                  </p>
+                  <Button variant="outline" size="sm" onClick={() => setConflictData(null)}>
+                    انصراف
+                  </Button>
+                </div>
+              </AlertDescription>
+            </Alert>
+          )}
+
           <Alert variant="info" icon="info" appearance="light">
             <AlertIcon>
               <KeenIcon icon="information-2" className="size-5" />
@@ -243,7 +281,7 @@ export function ImportPayrollSheet() {
           <Button
             variant="primary"
             onClick={handleImport}
-            disabled={!contractId || !file || importMutation.isPending}
+            disabled={(!contractId || !file || importMutation.isPending) && !conflictData}
           >
             {importMutation.isPending ? (
               <>
@@ -253,7 +291,7 @@ export function ImportPayrollSheet() {
             ) : (
               <>
                 <KeenIcon icon="check" className="size-4 me-2" />
-                Import
+                {conflictData ? 'تایید و جایگزینی' : 'Import'}
               </>
             )}
           </Button>
