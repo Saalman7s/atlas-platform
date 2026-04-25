@@ -172,7 +172,7 @@ export function ImportPayrollSheet() {
         <SheetHeader>
           <SheetTitle>Import حقوق ماهانه از Excel</SheetTitle>
         </SheetHeader>
-        <SheetBody className="space-y-6">
+        <SheetBody className="space-y-6 overflow-y-auto max-h-[calc(100vh-200px)]">
           {conflictData && (
             <Alert variant="destructive" icon="warning">
               <AlertIcon>
@@ -274,7 +274,7 @@ export function ImportPayrollSheet() {
             </div>
           </div>
         </SheetBody>
-        <SheetFooter className="sticky bottom-0 bg-card border-t pt-4">
+        <SheetFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>
             انصراف
           </Button>
