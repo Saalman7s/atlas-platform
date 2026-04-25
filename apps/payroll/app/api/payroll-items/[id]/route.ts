@@ -18,6 +18,15 @@ export async function GET(
     const item = await prisma.payrollItem.findUnique({
       where: { id },
       include: {
+        personnel: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            personnelCode: true,
+            nationalCode: true,
+          },
+        },
         monthlyPayroll: {
           include: {
             contract: true

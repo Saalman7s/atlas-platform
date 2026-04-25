@@ -4,8 +4,8 @@
 #
 #   docker build --network=host -t atlas-core:dev -f docker/core/Dockerfile .
 #
-FROM node:22-bookworm
+FROM docker.arvancloud.ir/node:22-bookworm
 
-RUN npm install -g pnpm --registry http://localhost:4873/ --silent
+RUN npm install -g pnpm typescript --registry http://192.168.1.72:8081/repository/npm/ --silent
 
 WORKDIR /app

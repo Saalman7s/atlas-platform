@@ -10,6 +10,7 @@ services:
       - ./packages:/app/packages:delegated
       - ./vendor:/app/vendor:delegated
       - ./node_modules:/app/node_modules
+      - ./.prisma-engines:/app/.prisma-engines:ro
       - ./package.json:/app/package.json:ro
       - ./pnpm-lock.yaml:/app/pnpm-lock.yaml:ro
       - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
@@ -42,11 +43,17 @@ services:
       ETEBAR_DATABASE_URL: "postgresql://atlas:atlas@db:5432/etebar_db"
       NEXTAUTH_URL: "http://localhost:3002"
       REDIS_URL: "redis://redis:6379"
+      NEXT_TELEMETRY_DISABLED: "1"
     volumes:
       - ./apps:/app/apps:delegated
       - ./packages:/app/packages:delegated
       - ./vendor:/app/vendor:delegated
       - ./node_modules:/app/node_modules
+      - ./.prisma-engines:/app/.prisma-engines:ro
+      - ./package.json:/app/package.json:ro
+      - ./pnpm-lock.yaml:/app/pnpm-lock.yaml:ro
+      - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
+      - ./docker/.npmrc:/app/.npmrc:ro
       - etebar_next_cache:/app/apps/etebar/.next
     ports:
       - '3002:3000'
@@ -78,11 +85,16 @@ services:
       PAYROLL_DATABASE_URL: "postgresql://atlas:atlas@db:5432/payroll_db"
       NEXTAUTH_URL: "http://localhost:3003"
       REDIS_URL: "redis://redis:6379"
+      NEXT_TELEMETRY_DISABLED: "1"
     volumes:
       - ./apps:/app/apps:delegated
       - ./packages:/app/packages:delegated
       - ./vendor:/app/vendor:delegated
       - ./node_modules:/app/node_modules
+      - ./package.json:/app/package.json:ro
+      - ./pnpm-lock.yaml:/app/pnpm-lock.yaml:ro
+      - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
+      - ./docker/.npmrc:/app/.npmrc:ro
       - payroll_next_cache:/app/apps/payroll/.next
     ports:
       - '3003:3000'

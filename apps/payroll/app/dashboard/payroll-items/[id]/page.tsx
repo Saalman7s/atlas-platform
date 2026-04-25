@@ -19,11 +19,13 @@ const monthNames = [
 
 interface PayrollItemDetail {
   id: string
-  personnelCode: string
-  nationalCode: string
-  firstName: string
-  lastName: string
-  isMarried: boolean
+  personnel: {
+    id: string
+    firstName: string
+    lastName: string
+    personnelCode: string
+    nationalCode: string
+  }
   workDays: number
   workDaysPercent: number
   vacationDays: number
@@ -148,7 +150,7 @@ export default function PayrollItemDetailPage({
               </Button>
               <div>
                 <ToolbarTitle>
-                  فیش حقوقی {item.firstName} {item.lastName}
+                  فیش حقوقی {item.personnel.firstName} {item.personnel.lastName}
                 </ToolbarTitle>
                 <p className="text-sm text-muted-foreground">
                   {monthNames[item.monthlyPayroll.month - 1]} {item.monthlyPayroll.year} - {item.monthlyPayroll.contract.title}
@@ -177,16 +179,20 @@ export default function PayrollItemDetailPage({
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex justify-between">
+                <span className="text-muted-foreground">نام و نام خانوادگی:</span>
+                <span className="font-medium">{item.personnel.firstName} {item.personnel.lastName}</span>
+              </div>
+              <div className="flex justify-between">
                 <span className="text-muted-foreground">کد پرسنلی:</span>
-                <span className="font-medium">{item.personnelCode}</span>
+                <span className="font-medium">{item.personnel.personnelCode}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">کد ملی:</span>
-                <span className="font-medium">{item.nationalCode}</span>
+                <span className="font-medium">{item.personnel.nationalCode}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">وضعیت تاهل:</span>
-                <span className="font-medium">{item.isMarried ? 'متاهل' : 'مجرد'}</span>
+                <span className="font-medium">{item.marriageBenefit > 0 ? 'متاهل' : 'مجرد'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">تعداد فرزند:</span>
