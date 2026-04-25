@@ -48,7 +48,11 @@ export async function GET(req: NextRequest) {
       where,
       include: {
         contract: { select: { id: true, name: true, city: true } },
-        _count: { select: { payslips: true } },
+        _count: { 
+          select: { 
+            payrollItems: true 
+          } 
+        },
       },
       orderBy: { createdAt: 'desc' },
       skip,

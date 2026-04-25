@@ -30,7 +30,7 @@ interface IPersonnel {
   personnelCode: string
   isActive: boolean
   contract?: { name: string; city: string } | null
-  _count?: { payslips: number }
+  _count?: { payrollItems: number }
 }
 
 export default function PersonnelPage() {
@@ -140,11 +140,11 @@ export default function PersonnelPage() {
     },
     {
       accessorKey: '_count',
-      id: 'payslips',
+      id: 'payrollItems',
       header: ({ column }) => <DataGridColumnHeader title="فیش‌ها" visibility column={column} />,
       cell: ({ row }) => (
         <Badge variant="info" appearance="light" size="sm">
-          {row.original._count?.payslips ?? 0} فیش
+          {row.original._count?.payrollItems ?? 0} فیش
         </Badge>
       ),
       size: 90,
