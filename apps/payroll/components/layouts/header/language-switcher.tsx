@@ -16,6 +16,7 @@ export function LanguageSwitcher() {
 
   return (
     <DropdownMenu>
+      <div suppressHydrationWarning>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" mode="icon" className="relative">
           <Languages className="size-5 text-muted-foreground/70" />
@@ -35,6 +36,7 @@ export function LanguageSwitcher() {
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
+      </div>
     </DropdownMenu>
   );
 }

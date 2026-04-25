@@ -21,6 +21,13 @@
   - منطق Payslip به طور کامل در PayrollItem ادغام شد
   - سیستم جدید بر پایه اکسل است با قابلیت آپلود تصویر برای موارد خاص
 
+### Fixed
+- **Hydration Mismatch**: رفع خطای hydration در Radix UI components
+  - افزودن `suppressHydrationWarning` به Sidebar و AccordionMenu
+  - افزودن `suppressHydrationWarning` به DropdownMenu در HeaderUserMenu
+  - افزودن `suppressHydrationWarning` به DropdownMenu در LanguageSwitcher
+  - خطای hydration ناشی از ID های تصادفی Radix UI حل شد
+
 ### Added
 - **i18n System**: پیاده‌سازی کامل سیستم چندزبانه مترونیک
   - افزودن `I18nProvider` با پشتیبانی کامل RTL

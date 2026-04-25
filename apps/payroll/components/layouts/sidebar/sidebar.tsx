@@ -6,6 +6,7 @@ import { SidebarMenu } from './sidebar-menu';
 export function Sidebar() {
   return (
     <div
+      suppressHydrationWarning
       className="sidebar bg-background lg:border-s lg:border-border lg:fixed lg:top-0 lg:bottom-0 lg:start-0 lg:z-20 lg:flex flex-col items-stretch shrink-0"
     >
       <SidebarHeader />

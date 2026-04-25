@@ -34,6 +34,7 @@ export function HeaderUserMenu() {
 
   return (
     <DropdownMenu>
+      <div suppressHydrationWarning>
       <DropdownMenuTrigger asChild>
         <img
           className="size-9 rounded-full border-2 border-input shrink-0 cursor-pointer"
@@ -89,6 +90,7 @@ export function HeaderUserMenu() {
           </Button>
         </div>
       </DropdownMenuContent>
+      </div>
     </DropdownMenu>
   )
 }
