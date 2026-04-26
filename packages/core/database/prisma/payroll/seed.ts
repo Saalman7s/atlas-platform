@@ -6,21 +6,38 @@ const db = new PrismaClient()
 async function main() {
   console.log('🌱 Seeding payroll database...')
 
-  const password = await bcrypt.hash('123456', 10)
+  // پسورد قوی برای production
+  const password = await bcrypt.hash('ParsHoonam@2025!Secure', 10)
 
+  // مدیر اول: aatilis
   await db.user.upsert({
-    where: { email: 'admin@payroll.local' },
+    where: { email: 'aatilis@parshoonam.ir' },
     update: {},
     create: {
-      email: 'admin@payroll.local',
+      email: 'aatilis@parshoonam.ir',
       password,
-      name: 'مدیر سیستم',
+      name: 'مدیر سیستم - آتیلیس',
+      role: Role.ADMIN,
+      isActive: true,
+    },
+  })
+
+  // مدیر دوم: zeynab.esfezari
+  await db.user.upsert({
+    where: { email: 'zeynab.esfezari@parshoonam.ir' },
+    update: {},
+    create: {
+      email: 'zeynab.esfezari@parshoonam.ir',
+      password,
+      name: 'زینب اسفزاری',
       role: Role.ADMIN,
       isActive: true,
     },
   })
 
   console.log('✅ Payroll database seeded.')
+  console.log('👤 Users created: aatilis, zeynab.esfezari')
+  console.log('🔐 Default password: ParsHoonam@2025!Secure')
 }
 
 main()
