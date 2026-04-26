@@ -7,7 +7,7 @@ import { Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useScrollPosition } from '@/hooks/use-scroll-position';
-import { Button, Sheet, SheetContent, SheetHeader, SheetBody, SheetTrigger } from '@atlas/ui';
+import { Button, Sheet, SheetContent, SheetHeader, SheetTitle, SheetBody, SheetTrigger } from '@atlas/ui';
 import { Container } from '@/components/common/container';
 import { HeaderUserMenu } from './header-user-menu';
 import { ThemeToggle } from './theme-toggle';
@@ -48,7 +48,9 @@ export function Header() {
                 </Button>
               </SheetTrigger>
               <SheetContent className="p-0 gap-0 w-[275px]" side="right" close={false}>
-                <SheetHeader className="p-0 space-y-0" />
+                <SheetHeader className="p-0 space-y-0">
+                  <SheetTitle className="sr-only">منو</SheetTitle>
+                </SheetHeader>
                 <SheetBody className="p-0 overflow-y-auto">
                   {isPortal ? <PortalSidebarMenu /> : <SidebarMenu />}
                 </SheetBody>

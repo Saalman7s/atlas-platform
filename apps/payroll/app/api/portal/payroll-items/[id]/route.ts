@@ -23,6 +23,7 @@ export async function GET(
             firstName: true,
             lastName: true,
             personnelCode: true,
+            nationalCode: true,
           },
         },
         monthlyPayroll: {

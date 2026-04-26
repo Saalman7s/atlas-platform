@@ -1,6 +1,6 @@
 'use client';
 
-import { JSX, useCallback } from 'react';
+import { JSX, useCallback, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { MENU_SIDEBAR } from '@/config/menu.config';
@@ -24,6 +24,14 @@ export function SidebarMenu() {
       path === pathname || (path.length > 1 && pathname.startsWith(path)),
     [pathname],
   );
+
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) return null;
 
   const classNames: AccordionMenuClassNames = {
     root: 'lg:ps-1 space-y-3',
