@@ -11,10 +11,10 @@ async function main() {
 
   // مدیر اول: aatilis
   await db.user.upsert({
-    where: { email: 'aatilis@parshoonam.ir' },
+    where: { email: 'aatilis@pars-hoonam.ir' },
     update: {},
     create: {
-      email: 'aatilis@parshoonam.ir',
+      email: 'aatilis@pars-hoonam.ir',
       password,
       name: 'مدیر سیستم - آتیلیس',
       role: Role.ADMIN,
@@ -24,10 +24,10 @@ async function main() {
 
   // مدیر دوم: zeynab.esfezari
   await db.user.upsert({
-    where: { email: 'zeynab.esfezari@parshoonam.ir' },
+    where: { email: 'zeynab.esfezari@pars-hoonam.ir' },
     update: {},
     create: {
-      email: 'zeynab.esfezari@parshoonam.ir',
+      email: 'zeynab.esfezari@pars-hoonam.ir',
       password,
       name: 'زینب اسفزاری',
       role: Role.ADMIN,
