@@ -20,7 +20,9 @@ CREATE TABLE "User" (
 CREATE TABLE "PayrollContract" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
-    "city" TEXT NOT NULL,
+    "contractNumber" TEXT,
+    "province" TEXT,
+    "city" TEXT,
     "startDate" TIMESTAMP(3) NOT NULL,
     "endDate" TIMESTAMP(3),
     "isActive" BOOLEAN NOT NULL DEFAULT true,
