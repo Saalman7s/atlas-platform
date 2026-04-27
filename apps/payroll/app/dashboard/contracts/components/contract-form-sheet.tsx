@@ -117,6 +117,8 @@ export function ContractFormSheet({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: data.name,
+          contractNumber: data.contractNumber || null,
+          province: data.province || null,
           city: data.city,
           startDate: data.startDate,
           endDate: data.endDate || null,
