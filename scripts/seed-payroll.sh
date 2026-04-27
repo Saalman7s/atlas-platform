@@ -10,22 +10,14 @@ read -p "Continue? (yes/no): " confirm
 [ "$confirm" = "yes" ] || { echo "Aborted."; exit 1; }
 
 # Run seed on production server via SSH
-# Use crypto instead of bcrypt (no external dependencies needed)
 ssh -p 2488 aatilis.ir "docker exec atlas-payroll-prod node -e \"
-const crypto = require('crypto');
 const { PrismaClient } = require('@prisma/payroll-client');
-
-// Simple password hash using pbkdf2 (compatible with Node.js built-in crypto)
-function hashPassword(password) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.pbkdf2Sync(password, salt, 10000, 64, 'sha512').toString('hex');
-  return \\\`\\\${salt}:\\\${hash}\\\`;
-}
+const bcrypt = require('bcryptjs');
 
 async function seed() {
   const prisma = new PrismaClient();
   try {
-    const hashedPassword = hashPassword('ParsHoonam@2025!Secure');
+    const hashedPassword = await bcrypt.hash('ParsHoonam@2025!Secure', 10);
     
     await prisma.user.upsert({
       where: { email: 'aatilis@pars-hoonam.ir' },

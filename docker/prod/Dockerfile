@@ -85,6 +85,9 @@ COPY --from=builder /prisma-resolved/prisma   ./node_modules/prisma
 COPY --from=builder /prisma-resolved/jiti     ./node_modules/jiti
 COPY --from=builder /prisma-resolved/prisma-bin ./node_modules/.bin/prisma
 
+# Copy bcryptjs for seed scripts
+COPY --from=builder /app/node_modules/bcryptjs ./node_modules/bcryptjs
+
 COPY --from=builder /prisma-engines/libquery_engine.so.node /prisma-engines/libquery_engine.so.node
 COPY --from=builder /prisma-engines/schema-engine            /prisma-engines/schema-engine
 RUN chmod +x /prisma-engines/schema-engine
