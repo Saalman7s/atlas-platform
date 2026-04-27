@@ -12,12 +12,34 @@ echo "⚠️  This will create default admin users if they don't exist."
 read -p "Continue? (yes/no): " confirm
 [ "$confirm" = "yes" ] || { echo "Aborted."; exit 1; }
 
-# Bundle seed script and copy into running container
-node_modules/.bin/esbuild packages/core/database/prisma/payroll/seed.ts \
-  --bundle --platform=node --target=node18 --format=cjs \
-  --external:@prisma/payroll-client \
-  --outfile=/tmp/seed-payroll-bundled.js
+# Run seed script inside the container
+docker exec atlas-payroll-prod node -e "
+  const { PrismaClient } = require('@prisma/payroll-client');
+  const bcrypt = require('bcryptjs');
+  
+  async function seed() {
+    const prisma = new PrismaClient();
+    try {
+      const hashedPassword = await bcrypt.hash('123456', 10);
+      
+      await prisma.user.upsert({
+        where: { email: 'admin@payroll.local' },
+        update: {},
+        create: {
+          email: 'admin@payroll.local',
+          name: 'Admin',
+          password: hashedPassword,
+          role: 'ADMIN'
+        }
+      });
+      
+      console.log('✅ Admin user created/verified');
+    } finally {
+      await prisma.\$disconnect();
+    }
+  }
+  
+  seed().catch(console.error);
+"
 
-docker cp /tmp/seed-payroll-bundled.js atlas-payroll-prod:/app/seed.js
-docker exec atlas-payroll-prod node /app/seed.js
 echo "✅ Payroll seed complete!"
