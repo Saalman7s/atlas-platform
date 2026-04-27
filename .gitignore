@@ -115,3 +115,4 @@ temporary/
 # Temporary / Test files
 # ===========================
 read-excel*.js
+.~lock.*
