@@ -18,13 +18,13 @@ import {
   TabsList,
   TabsTrigger,
 } from '@atlas/ui'
-import { Container } from '@/components/layout/container'
+import { Container } from '@/components/common/container'
 import {
   Toolbar,
   ToolbarActions,
   ToolbarHeading,
   ToolbarTitle,
-} from '@/components/layout/toolbar'
+} from '@/components/common/toolbar'
 import { ContractHero } from './components/contract-hero'
 
 type NavRoutes = Record<
