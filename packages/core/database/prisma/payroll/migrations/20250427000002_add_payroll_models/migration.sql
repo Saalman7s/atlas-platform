@@ -1,10 +1,16 @@
--- AlterTable: Change OTP mobile to nationalCode
-ALTER TABLE "OTP" RENAME COLUMN "mobile" TO "nationalCode";
-DROP INDEX IF EXISTS "OTP_mobile_idx";
-CREATE INDEX "OTP_nationalCode_idx" ON "OTP"("nationalCode");
+-- AlterTable: Change OTP mobile to nationalCode (idempotent)
+DO $$ 
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'OTP' AND column_name = 'mobile') THEN
+        ALTER TABLE "OTP" RENAME COLUMN "mobile" TO "nationalCode";
+    END IF;
+END $$;
 
--- CreateTable: MonthlyPayroll
-CREATE TABLE "MonthlyPayroll" (
+DROP INDEX IF EXISTS "OTP_mobile_idx";
+CREATE INDEX IF NOT EXISTS "OTP_nationalCode_idx" ON "OTP"("nationalCode");
+
+-- CreateTable: MonthlyPayroll (idempotent)
+CREATE TABLE IF NOT EXISTS "MonthlyPayroll" (
     "id" TEXT NOT NULL,
     "contractId" TEXT NOT NULL,
     "month" INTEGER NOT NULL,
@@ -18,8 +24,8 @@ CREATE TABLE "MonthlyPayroll" (
     CONSTRAINT "MonthlyPayroll_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable: PayrollItem
-CREATE TABLE "PayrollItem" (
+-- CreateTable: PayrollItem (idempotent)
+CREATE TABLE IF NOT EXISTS "PayrollItem" (
     "id" TEXT NOT NULL,
     "monthlyPayrollId" TEXT NOT NULL,
     "personnelId" TEXT NOT NULL,
@@ -82,8 +88,8 @@ CREATE TABLE "PayrollItem" (
     CONSTRAINT "PayrollItem_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable: PayrollConfig
-CREATE TABLE "PayrollConfig" (
+-- CreateTable: PayrollConfig (idempotent)
+CREATE TABLE IF NOT EXISTS "PayrollConfig" (
     "id" TEXT NOT NULL,
     "contractId" TEXT NOT NULL,
     "workerBenefitMonthly" DOUBLE PRECISION NOT NULL DEFAULT 22000000,
@@ -102,21 +108,35 @@ CREATE TABLE "PayrollConfig" (
     CONSTRAINT "PayrollConfig_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex
-CREATE UNIQUE INDEX "MonthlyPayroll_contractId_month_year_key" ON "MonthlyPayroll"("contractId", "month", "year");
-CREATE INDEX "MonthlyPayroll_contractId_idx" ON "MonthlyPayroll"("contractId");
-CREATE INDEX "MonthlyPayroll_month_year_idx" ON "MonthlyPayroll"("month", "year");
-CREATE INDEX "MonthlyPayroll_status_idx" ON "MonthlyPayroll"("status");
+-- CreateIndex (idempotent)
+CREATE UNIQUE INDEX IF NOT EXISTS "MonthlyPayroll_contractId_month_year_key" ON "MonthlyPayroll"("contractId", "month", "year");
+CREATE INDEX IF NOT EXISTS "MonthlyPayroll_contractId_idx" ON "MonthlyPayroll"("contractId");
+CREATE INDEX IF NOT EXISTS "MonthlyPayroll_month_year_idx" ON "MonthlyPayroll"("month", "year");
+CREATE INDEX IF NOT EXISTS "MonthlyPayroll_status_idx" ON "MonthlyPayroll"("status");
 
-CREATE UNIQUE INDEX "PayrollItem_monthlyPayrollId_personnelId_key" ON "PayrollItem"("monthlyPayrollId", "personnelId");
-CREATE INDEX "PayrollItem_monthlyPayrollId_idx" ON "PayrollItem"("monthlyPayrollId");
-CREATE INDEX "PayrollItem_personnelId_idx" ON "PayrollItem"("personnelId");
+CREATE UNIQUE INDEX IF NOT EXISTS "PayrollItem_monthlyPayrollId_personnelId_key" ON "PayrollItem"("monthlyPayrollId", "personnelId");
+CREATE INDEX IF NOT EXISTS "PayrollItem_monthlyPayrollId_idx" ON "PayrollItem"("monthlyPayrollId");
+CREATE INDEX IF NOT EXISTS "PayrollItem_personnelId_idx" ON "PayrollItem"("personnelId");
 
-CREATE UNIQUE INDEX "PayrollConfig_contractId_key" ON "PayrollConfig"("contractId");
-CREATE INDEX "PayrollConfig_contractId_idx" ON "PayrollConfig"("contractId");
+CREATE UNIQUE INDEX IF NOT EXISTS "PayrollConfig_contractId_key" ON "PayrollConfig"("contractId");
+CREATE INDEX IF NOT EXISTS "PayrollConfig_contractId_idx" ON "PayrollConfig"("contractId");
 
--- AddForeignKey
-ALTER TABLE "MonthlyPayroll" ADD CONSTRAINT "MonthlyPayroll_contractId_fkey" FOREIGN KEY ("contractId") REFERENCES "PayrollContract"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "PayrollItem" ADD CONSTRAINT "PayrollItem_monthlyPayrollId_fkey" FOREIGN KEY ("monthlyPayrollId") REFERENCES "MonthlyPayroll"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "PayrollItem" ADD CONSTRAINT "PayrollItem_personnelId_fkey" FOREIGN KEY ("personnelId") REFERENCES "PayrollPersonnel"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "PayrollConfig" ADD CONSTRAINT "PayrollConfig_contractId_fkey" FOREIGN KEY ("contractId") REFERENCES "PayrollContract"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+-- AddForeignKey (idempotent)
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'MonthlyPayroll_contractId_fkey') THEN
+        ALTER TABLE "MonthlyPayroll" ADD CONSTRAINT "MonthlyPayroll_contractId_fkey" FOREIGN KEY ("contractId") REFERENCES "PayrollContract"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'PayrollItem_monthlyPayrollId_fkey') THEN
+        ALTER TABLE "PayrollItem" ADD CONSTRAINT "PayrollItem_monthlyPayrollId_fkey" FOREIGN KEY ("monthlyPayrollId") REFERENCES "MonthlyPayroll"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'PayrollItem_personnelId_fkey') THEN
+        ALTER TABLE "PayrollItem" ADD CONSTRAINT "PayrollItem_personnelId_fkey" FOREIGN KEY ("personnelId") REFERENCES "PayrollPersonnel"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'PayrollConfig_contractId_fkey') THEN
+        ALTER TABLE "PayrollConfig" ADD CONSTRAINT "PayrollConfig_contractId_fkey" FOREIGN KEY ("contractId") REFERENCES "PayrollContract"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+    END IF;
+END $$;

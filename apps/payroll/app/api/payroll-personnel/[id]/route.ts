@@ -15,7 +15,7 @@ export async function GET(
     where: { id },
     include: {
       contract: { select: { id: true, name: true, city: true } },
-      _count: { select: { payslips: true } },
+      _count: { select: { payrollItems: true } },
     },
   })
 

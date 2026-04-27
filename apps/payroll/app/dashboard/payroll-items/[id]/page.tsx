@@ -4,25 +4,12 @@
 import { use } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Container } from '@/components/common/container'
+import { Navbar, NavbarActions } from '@/partials/navbar/navbar'
 import {
-  Toolbar,
-  ToolbarHeading,
-  ToolbarTitle,
-  ToolbarActions,
-} from '@/components/common/toolbar'
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import { KeenIcon } from '@/components/ui/keen-icon'
+  Button,
+} from '@atlas/ui'
 import Link from 'next/link'
-import { MoveLeft } from 'lucide-react'
+import { MoveLeft, Printer } from 'lucide-react'
 import PayrollItemHero from './components/payroll-item-hero'
 import PayrollItemContent from './components/payroll-item-content'
 
@@ -47,58 +34,18 @@ export default function PayrollItemDetailPage({
 
   return (
     <>
-      <Container>
-        <Toolbar>
-          <ToolbarHeading>
-            <ToolbarTitle>فیش حقوقی</ToolbarTitle>
-            <Breadcrumb>
-              <BreadcrumbList>
-                <BreadcrumbItem>
-                  <BreadcrumbLink href="/dashboard">داشبورد</BreadcrumbLink>
-                </BreadcrumbItem>
-                <BreadcrumbSeparator />
-                <BreadcrumbItem>
-                  <BreadcrumbLink href="/dashboard/monthly-payroll">
-                    حقوق ماهانه
-                  </BreadcrumbLink>
-                </BreadcrumbItem>
-                {item?.monthlyPayroll && (
-                  <>
-                    <BreadcrumbSeparator />
-                    <BreadcrumbItem>
-                      <BreadcrumbLink
-                        href={`/dashboard/monthly-payroll/${item.monthlyPayroll.id}`}
-                      >
-                        {monthNames[item.monthlyPayroll.month - 1]}{' '}
-                        {item.monthlyPayroll.year}
-                      </BreadcrumbLink>
-                    </BreadcrumbItem>
-                  </>
-                )}
-                <BreadcrumbSeparator />
-                <BreadcrumbItem>
-                  <BreadcrumbPage>فیش حقوقی</BreadcrumbPage>
-                </BreadcrumbItem>
-              </BreadcrumbList>
-            </Breadcrumb>
-          </ToolbarHeading>
-          <ToolbarActions>
-            {item?.monthlyPayroll && (
-              <Button asChild variant="outline">
-                <Link
-                  href={`/dashboard/monthly-payroll/${item.monthlyPayroll.id}`}
-                >
-                  <MoveLeft /> بازگشت
-                </Link>
-              </Button>
-            )}
-          </ToolbarActions>
-        </Toolbar>
-      </Container>
-
       <PayrollItemHero item={item} isLoading={isLoading} />
-
       <Container>
+        <Navbar>
+          <div />
+          <NavbarActions>
+            <Button asChild variant="outline">
+              <Link href={item?.monthlyPayroll ? `/dashboard/monthly-payroll/${item.monthlyPayroll.id}` : '/dashboard/monthly-payroll'}>
+                <MoveLeft /> بازگشت
+              </Link>
+            </Button>
+          </NavbarActions>
+        </Navbar>
         <PayrollItemContent item={item} isLoading={isLoading} />
       </Container>
     </>

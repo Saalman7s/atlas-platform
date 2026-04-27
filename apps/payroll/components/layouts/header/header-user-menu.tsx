@@ -4,6 +4,7 @@ import { signOut } from 'next-auth/react'
 import { LogOut, MonitorCog, Moon, Sun, UserCircle } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useCurrentUser } from '@/hooks/use-current-user'
+import { useMounted } from '@/hooks/use-mounted'
 import { Button } from '@atlas/ui'
 import {
   DropdownMenu,
@@ -30,10 +31,12 @@ const ROLE_LABELS: Record<string, string> = {
 export function HeaderUserMenu() {
   const { user } = useCurrentUser()
   const { theme, setTheme } = useTheme()
+  const mounted = useMounted()
+
+  if (!mounted) return null
 
   return (
     <DropdownMenu>
-      <div suppressHydrationWarning>
       <DropdownMenuTrigger asChild>
         <div className="size-9 rounded-full border border-border shrink-0 cursor-pointer bg-primary/10 flex items-center justify-center">
           <UserCircle className="size-5 text-primary" />
@@ -87,7 +90,6 @@ export function HeaderUserMenu() {
           </Button>
         </div>
       </DropdownMenuContent>
-      </div>
     </DropdownMenu>
   )
 }

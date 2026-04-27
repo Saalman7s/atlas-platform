@@ -1,87 +1,60 @@
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/public-profile/profiles/default/page.tsx
 'use client'
-// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/[id]/components/user-hero.tsx
 
-import { useState } from 'react'
-import { Check, FileText } from 'lucide-react'
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
-import { Avatar, AvatarFallback, Badge, Skeleton, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@atlas/ui'
-import { toJalali } from '@atlas/persian-date'
+import { Building2, MapPin, Hash, Users } from 'lucide-react'
+import { UserHero } from '@/partials/common/user-hero'
+import { Avatar, AvatarFallback, Badge, Skeleton } from '@atlas/ui'
+import type { PayrollContract } from '@atlas/database/payroll'
 
 interface ContractHeroProps {
-  contract: any
+  contract: PayrollContract & {
+    managerUser?: { name: string; email: string } | null
+    _count?: { personnel: number; monthlyPayrolls: number }
+  }
   isLoading: boolean
 }
 
-export function ContractHero({ contract, isLoading }: ContractHeroProps) {
-  const { copyToClipboard } = useCopyToClipboard()
-  const [showCopied, setShowCopied] = useState(false)
-
-  const handleIdCopy = () => {
-    if (!contract?.id) return
-    copyToClipboard(contract.id)
-    setShowCopied(true)
-    setTimeout(() => setShowCopied(false), 2000)
-  }
-
-  if (isLoading) {
+const ContractHero = ({ contract, isLoading }: ContractHeroProps) => {
+  if (isLoading || !contract) {
     return (
-      <div className="flex items-center gap-5 mb-5">
-        <Skeleton className="size-14 rounded-full" />
-        <div className="space-y-1">
-          <Skeleton className="h-6 w-36" />
-          <Skeleton className="h-4 w-48" />
-          <Skeleton className="h-4 w-60" />
+      <div className="bg-card py-10">
+        <div className="kt-container-fixed">
+          <div className="flex flex-col items-center gap-3">
+            <Skeleton className="size-[100px] rounded-full" />
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-4 w-64" />
+          </div>
         </div>
       </div>
     )
   }
 
-  if (!contract) return null
-
-  return (
-    <div className="flex items-center gap-5 mb-5">
-      <Avatar className="h-14 w-14">
-        <AvatarFallback className="text-xl">
-          <FileText className="size-6" />
+  const image = (
+    <div className="relative">
+      <Avatar className="size-[100px] rounded-full border-3 border-primary">
+        <AvatarFallback className="text-2xl bg-primary/10 text-primary">
+          {contract.city || 'پیمان'}
         </AvatarFallback>
       </Avatar>
-      <div className="space-y-px">
-        <div className="font-medium text-base">{contract.name}</div>
-        <div className="text-muted-foreground text-sm flex items-center gap-3">
-          {contract.province && <span>{contract.province}</span>}
-          {contract.city && <span>{contract.city}</span>}
-          {contract.contractNumber && <span>شماره: {contract.contractNumber}</span>}
-        </div>
-        <div className="flex items-center gap-2">
-          <TooltipProvider>
-            <Tooltip delayDuration={50}>
-              <TooltipTrigger className="cursor-pointer">
-                <Badge
-                  variant="secondary"
-                  className="gap-1.5 px-2 py-0.5"
-                  onClick={handleIdCopy}
-                >
-                  <span>شناسه: {contract.id.slice(0, 8)}...</span>
-                  {showCopied && <Check className="text-success size-3" />}
-                </Badge>
-              </TooltipTrigger>
-              <TooltipContent className="text-xs">
-                کلیک برای کپی
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          
-          <Badge variant={contract.isActive ? 'success' : 'secondary'}>
-            {contract.isActive ? 'فعال' : 'غیرفعال'}
+      {contract.isActive && (
+        <div className="absolute -bottom-1 -end-1">
+          <Badge variant="success" className="h-6 px-2">
+            فعال
           </Badge>
-          
-          {contract._count?.personnel > 0 && (
-            <Badge variant="outline">
-              {contract._count.personnel} پرسنل
-            </Badge>
-          )}
         </div>
-      </div>
+      )}
     </div>
   )
+
+  const info = [
+    { label: contract.contractNumber || 'بدون شماره', icon: Hash },
+    { label: contract.city || 'نامشخص', icon: MapPin },
+    ...(contract._count?.personnel
+      ? [{ label: `${contract._count.personnel} پرسنل`, icon: Users }]
+      : []),
+  ]
+
+  return <UserHero image={image} name={contract.name} info={info} />
 }
+
+export default ContractHero

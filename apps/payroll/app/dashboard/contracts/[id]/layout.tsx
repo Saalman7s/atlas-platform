@@ -1,40 +1,19 @@
 'use client'
-// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/[id]/layout.tsx
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/public-profile/profiles/default/page.tsx
 
-import { use, useEffect, useMemo, useState } from 'react'
+import { Fragment, use } from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { FileText, Users, MoveRight } from 'lucide-react'
+import { MoveRight } from 'lucide-react'
 import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
   Button,
-  Tabs,
-  TabsList,
-  TabsTrigger,
 } from '@atlas/ui'
 import { Container } from '@/components/common/container'
-import {
-  Toolbar,
-  ToolbarActions,
-  ToolbarHeading,
-  ToolbarTitle,
-} from '@/components/common/toolbar'
-import { ContractHero } from './components/contract-hero'
-
-type NavRoutes = Record<
-  string,
-  {
-    title: string
-    icon: React.FC<React.SVGProps<SVGSVGElement>>
-    path: string
-  }
->
+import { Navbar, NavbarActions } from '@/partials/navbar/navbar'
+import { ContractPageMenu } from './components/contract-page-menu'
+import ContractHero from './components/contract-hero'
+import { ContractProvider } from './components/contract-context'
 
 export default function ContractLayout({
   params,
@@ -44,36 +23,7 @@ export default function ContractLayout({
   children: React.ReactNode
 }) {
   const { id } = use(params)
-  const pathname = usePathname()
   const router = useRouter()
-  const [activeTab, setActiveTab] = useState<string>('')
-
-  const navRoutes = useMemo<NavRoutes>(
-    () => ({
-      overview: {
-        title: 'اطلاعات کلی',
-        icon: FileText,
-        path: `/dashboard/contracts/${id}`,
-      },
-      personnel: {
-        title: 'پرسنل',
-        icon: Users,
-        path: `/dashboard/contracts/${id}/personnel`,
-      },
-    }),
-    [id]
-  )
-
-  useEffect(() => {
-    const found = Object.keys(navRoutes).find(
-      (key) => pathname === navRoutes[key].path
-    )
-    if (found) {
-      setActiveTab(found)
-    } else {
-      setActiveTab('overview')
-    }
-  }, [navRoutes, pathname])
 
   const { data: contractData, isLoading } = useQuery({
     queryKey: ['payroll-contract', id],
@@ -100,60 +50,23 @@ export default function ContractLayout({
 
   const contract = contractData?.data
 
-  const handleTabClick = (key: string, path: string) => {
-    setActiveTab(key)
-    router.push(path)
-  }
-
   return (
-    <Container>
-      <Toolbar>
-        <ToolbarHeading>
-          <ToolbarTitle>جزئیات پیمان</ToolbarTitle>
-          <Breadcrumb>
-            <BreadcrumbList>
-              <BreadcrumbItem>
-                <BreadcrumbLink href="/dashboard">داشبورد</BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbLink href="/dashboard/contracts">پیمان‌ها</BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbPage>{contract?.name || '...'}</BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-        </ToolbarHeading>
-        <ToolbarActions>
-          <Button asChild variant="outline">
-            <Link href="/dashboard/contracts">
-              بازگشت به لیست <MoveRight className="ms-2" />
-            </Link>
-          </Button>
-        </ToolbarActions>
-      </Toolbar>
-
+    <ContractProvider contract={contract} isLoading={isLoading}>
       <ContractHero contract={contract} isLoading={isLoading} />
-
-      <Tabs defaultValue={activeTab} value={activeTab}>
-        <TabsList variant="line" className="mb-5">
-          {Object.entries(navRoutes).map(([key, { title, icon: Icon, path }]) => (
-            <TabsTrigger
-              key={key}
-              value={key}
-              disabled={isLoading}
-              onClick={() => handleTabClick(key, path)}
-            >
-              <Icon />
-              <span>{title}</span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-
-      {children}
-    </Container>
+      <Container>
+        <Navbar>
+          <ContractPageMenu contractId={id} />
+          <NavbarActions>
+            <Button asChild variant="outline">
+              <Link href="/dashboard/contracts">
+                <MoveRight />
+                بازگشت به لیست
+              </Link>
+            </Button>
+          </NavbarActions>
+        </Navbar>
+        {children}
+      </Container>
+    </ContractProvider>
   )
 }

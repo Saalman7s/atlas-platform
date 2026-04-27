@@ -1,17 +1,9 @@
-// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/[id]/components/user-hero.tsx
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/public-profile/profiles/default/page.tsx
 'use client'
 
-import { useState } from 'react'
-import { Check } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Skeleton } from '@/components/ui/skeleton'
-import { KeenIcon } from '@/components/ui/keen-icon'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+import { Avatar, AvatarFallback, Badge, Skeleton } from '@atlas/ui'
+import { UserHero } from '@/partials/common/user-hero'
+import { MapPin, Briefcase, Calendar } from 'lucide-react'
 
 interface MonthlyPayroll {
   id: string
@@ -45,76 +37,50 @@ const statusConfig: Record<string, { label: string; variant: 'success' | 'warnin
 }
 
 const PayrollHero = ({ payroll, isLoading }: PayrollHeroProps) => {
-  const Loading = () => {
+  if (isLoading || !payroll) {
     return (
-      <div className="flex items-center gap-5 mb-5">
-        <Skeleton className="size-14 rounded-lg" />
-        <div className="space-y-1">
-          <Skeleton className="h-6 w-36" />
-          <Skeleton className="h-4 w-48" />
-          <Skeleton className="h-4 w-60" />
-        </div>
-      </div>
-    )
-  }
-
-  const Content = () => {
-    if (!payroll) return null
-
-    const [showCopied, setShowCopied] = useState(false)
-
-    const handleIdCopy = () => {
-      navigator.clipboard.writeText(payroll.id)
-      setShowCopied(true)
-      setTimeout(() => {
-        setShowCopied(false)
-      }, 2000)
-    }
-
-    const config = statusConfig[payroll.status] || { label: payroll.status, variant: 'info' as const }
-
-    return (
-      <div className="flex items-center gap-5 mb-5">
-        <div className="flex items-center justify-center size-14 rounded-lg bg-primary/10">
-          <KeenIcon icon="calendar" className="size-7 text-primary" />
-        </div>
-        <div className="space-y-px">
-          <div className="font-medium text-base">
-            {monthNames[payroll.month - 1]} {payroll.year}
-          </div>
-          <div className="text-muted-foreground text-sm">
-            {payroll.contract.name}
-            {payroll.contract.province && ` — ${payroll.contract.province}`}
-            {payroll.contract.city && ` — ${payroll.contract.city}`}
-          </div>
-          <div className="flex items-center gap-2">
-            <Badge variant={config.variant} appearance="light" size="sm">
-              {config.label}
-            </Badge>
-            <TooltipProvider>
-              <Tooltip delayDuration={50}>
-                <TooltipTrigger className="cursor-pointer">
-                  <Badge
-                    variant="secondary"
-                    className="gap-1.5 px-2 py-0.5"
-                    onClick={handleIdCopy}
-                  >
-                    <span>ID: {payroll.id.slice(0, 8)}</span>
-                    {showCopied && <Check className="text-success size-3" />}
-                  </Badge>
-                </TooltipTrigger>
-                <TooltipContent className="text-xs">
-                  کلیک برای کپی
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+      <div className="bg-card py-10">
+        <div className="kt-container-fixed">
+          <div className="flex flex-col items-center gap-3">
+            <Skeleton className="size-[100px] rounded-full" />
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-4 w-64" />
           </div>
         </div>
       </div>
     )
   }
 
-  return isLoading || !payroll ? <Loading /> : <Content />
+  const config = statusConfig[payroll.status] || { label: payroll.status, variant: 'info' as const }
+
+  const image = (
+    <div className="relative">
+      <Avatar className="size-[100px] rounded-full border-3 border-primary">
+        <AvatarFallback className="text-2xl bg-primary/10 text-primary">
+          {monthNames[payroll.month - 1].slice(0, 2)}
+        </AvatarFallback>
+      </Avatar>
+      <div className="absolute -bottom-1 -end-1">
+        <Badge variant={config.variant} appearance="light" className="h-6 px-2">
+          {config.label}
+        </Badge>
+      </div>
+    </div>
+  )
+
+  const info = [
+    { label: payroll.contract.name, icon: Briefcase },
+    { label: payroll.contract.city, icon: MapPin },
+    { label: `${payroll.workDays} روز کاری`, icon: Calendar },
+  ]
+
+  return (
+    <UserHero
+      image={image}
+      name={`${monthNames[payroll.month - 1]} ${payroll.year}`}
+      info={info}
+    />
+  )
 }
 
 export default PayrollHero

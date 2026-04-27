@@ -20,6 +20,7 @@ import {
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs, ToolbarActions } from '@/components/common/toolbar'
 import { PersonnelFormSheet } from './components/personnel-form-sheet'
+import { PersonnelAvatar } from '@/components/common/personnel-avatar'
 
 interface IPersonnel {
   id: string
@@ -87,9 +88,7 @@ export default function PersonnelPage() {
       header: ({ column }) => <DataGridColumnHeader title="نام پرسنل" visibility column={column} />,
       cell: ({ row }) => (
         <div className="flex items-center gap-3">
-          <div className="size-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0 text-primary font-semibold text-xs">
-            {row.original.firstName.charAt(0)}{row.original.lastName.charAt(0)}
-          </div>
+          <PersonnelAvatar size="sm" />
           <div className="flex flex-col gap-0.5 min-w-0">
             <span className="font-medium text-sm">{row.original.firstName} {row.original.lastName}</span>
             <span className="text-xs text-muted-foreground font-mono" dir="ltr">{row.original.personnelCode}</span>

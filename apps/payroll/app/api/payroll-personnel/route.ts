@@ -8,6 +8,27 @@ export async function GET(req: NextRequest) {
   if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { searchParams } = new URL(req.url)
+  
+  // Lookup by nationalCode (for public lookup page)
+  const nationalCode = searchParams.get('nationalCode')
+  if (nationalCode) {
+    const personnel = await prisma.payrollPersonnel.findUnique({
+      where: { nationalCode },
+      include: {
+        contract: { select: { id: true, name: true, contractNumber: true, province: true, city: true } },
+        payrollItems: {
+          include: { monthlyPayroll: true },
+          orderBy: [
+            { monthlyPayroll: { year: 'desc' } },
+            { monthlyPayroll: { month: 'desc' } },
+          ],
+        },
+      },
+    })
+    if (!personnel) return NextResponse.json({ error: 'پرسنلی با این کد ملی یافت نشد' }, { status: 404 })
+    return NextResponse.json({ success: true, data: personnel })
+  }
+  
   const contractId = searchParams.get('contractId')
   const search = searchParams.get('search')
   const status = searchParams.get('status')

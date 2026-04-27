@@ -1,3 +1,4 @@
+// Source: vendor/metronic/metronic-tailwind-react-demos/hooks/use-copy-to-clipboard.ts
 'use client'
 
 import { useState } from 'react'

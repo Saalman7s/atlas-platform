@@ -1,16 +1,11 @@
-// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/account/home/user-profile/page.tsx
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/network/user-table/saas-users/page.tsx
 'use client'
 
 import { useState } from 'react'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Separator } from '@/components/ui/separator'
-import { KeenIcon } from '@/components/ui/keen-icon'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Button, Input, Card, CardHeader, CardTitle, CardContent, Badge, Separator, Skeleton } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 
 const MONTH_NAMES = [
   'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
@@ -93,7 +88,13 @@ interface PersonnelData {
   personnelCode: string
   joinDate: string
   isActive: boolean
-  contract: { id: string; name: string; contractNumber?: string | null; province?: string | null; city?: string | null }
+  contract: { 
+    id: string
+    name: string
+    contractNumber?: string | null
+    province?: string | null
+    city?: string | null 
+  }
   payrollItems: PayrollItemData[]
 }
 
@@ -102,14 +103,14 @@ function PayrollCard({ item }: { item: PayrollItemData }) {
   const month = MONTH_NAMES[item.monthlyPayroll.month - 1] ?? `ماه ${item.monthlyPayroll.month}`
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="shadow-none">
       <div
-        className="flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-muted/40 transition-colors"
+        className="flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-accent/50 transition-colors"
         onClick={() => setExpanded(v => !v)}
       >
         <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center size-10 rounded-lg bg-primary/10">
-            <KeenIcon icon="calendar" className="size-5 text-primary" />
+          <div className="flex items-center justify-center size-10 rounded-lg bg-primary/10 shrink-0">
+            <KeenIcon icon="calendar" className="text-primary" />
           </div>
           <div>
             <div className="font-semibold text-base">
@@ -129,16 +130,16 @@ function PayrollCard({ item }: { item: PayrollItemData }) {
           </div>
           <KeenIcon
             icon={expanded ? 'up' : 'down'}
-            className="size-4 text-muted-foreground"
+            className="text-muted-foreground"
           />
         </div>
       </div>
 
       {expanded && (
-        <div className="border-t border-border px-5 py-4 space-y-5">
+        <div className="border-t border-border px-5 py-5 space-y-5 bg-accent/20">
           {/* حضور و غیاب */}
           <div>
-            <h4 className="text-sm font-semibold text-muted-foreground mb-3">حضور و غیاب</h4>
+            <h4 className="text-sm font-semibold mb-3">حضور و غیاب</h4>
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
               {[
                 { label: 'روز کار', value: item.workDays },
@@ -147,9 +148,8 @@ function PayrollCard({ item }: { item: PayrollItemData }) {
                 { label: 'اضافه کاری', value: item.overtimeHours + ' ساعت' },
                 { label: 'جمعه کاری', value: item.fridayWorkDays + ' روز' },
                 { label: 'تعطیل کاری', value: item.holidayWorkDays + ' روز' },
-                { label: 'ماموریت', value: item.missionDays + ' روز' },
               ].map(row => (
-                <div key={row.label} className="rounded-lg bg-muted/40 p-3">
+                <div key={row.label} className="rounded-lg bg-card border border-border p-3">
                   <div className="text-xs text-muted-foreground mb-1">{row.label}</div>
                   <div className="font-medium text-sm">{row.value}</div>
                 </div>
@@ -161,7 +161,7 @@ function PayrollCard({ item }: { item: PayrollItemData }) {
 
           {/* مزد پایه */}
           <div>
-            <h4 className="text-sm font-semibold text-muted-foreground mb-3">مزد پایه</h4>
+            <h4 className="text-sm font-semibold mb-3">مزد پایه</h4>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
               {[
                 { label: 'مزد شغل', value: item.jobWage },
@@ -169,7 +169,7 @@ function PayrollCard({ item }: { item: PayrollItemData }) {
                 { label: 'مزد مبنا', value: item.baseWage },
                 { label: 'مزد ماهانه', value: item.monthlySalary },
               ].map(row => (
-                <div key={row.label} className="rounded-lg bg-muted/40 p-3">
+                <div key={row.label} className="rounded-lg bg-card border border-border p-3">
                   <div className="text-xs text-muted-foreground mb-1">{row.label}</div>
                   <div className="font-medium text-sm" dir="ltr">{formatNumber(row.value)}</div>
                 </div>
@@ -181,26 +181,19 @@ function PayrollCard({ item }: { item: PayrollItemData }) {
 
           {/* مزایا */}
           <div>
-            <h4 className="text-sm font-semibold text-muted-foreground mb-3">مزایا</h4>
+            <h4 className="text-sm font-semibold mb-3">مزایا</h4>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
               {[
                 { label: 'بن کارگری', value: item.workerBenefit },
                 { label: 'حق مسکن', value: item.housingBenefit },
-                { label: 'تعداد اولاد', value: item.childrenCount },
                 { label: 'حق اولاد', value: item.childrenBenefit },
                 { label: 'اضافه کاری', value: item.overtimeAmount },
-                { label: 'حق تأهل', value: item.marriageBenefit },
-                { label: 'فوق العاده جذب', value: item.attractionBonus },
-                { label: 'حق جذب ۴۵٪', value: item.attraction45 },
-                { label: 'حق جذب ۳۵٪', value: item.attraction35 },
+                { label: 'حق تاهل', value: item.marriageBenefit },
+                { label: 'حق جذب', value: item.attractionBonus },
                 { label: 'جمعه کاری', value: item.fridayWorkAmount },
                 { label: 'تعطیل کاری', value: item.holidayWorkAmount },
-                { label: 'ماموریت', value: item.missionAmount },
-                { label: 'متفرقه', value: item.miscellaneous },
-                { label: 'عیدی و پاداش', value: item.eidBonus },
-                { label: 'پاداش سنوات', value: item.seniorityBonus },
-              ].filter(r => r.value !== 0).map(row => (
-                <div key={row.label} className="rounded-lg bg-muted/40 p-3">
+              ].map(row => (
+                <div key={row.label} className="rounded-lg bg-card border border-border p-3">
                   <div className="text-xs text-muted-foreground mb-1">{row.label}</div>
                   <div className="font-medium text-sm" dir="ltr">{formatNumber(row.value)}</div>
                 </div>
@@ -208,55 +201,19 @@ function PayrollCard({ item }: { item: PayrollItemData }) {
             </div>
           </div>
 
-          {item.gasCardGrandTotal > 0 && (
-            <>
-              <Separator />
-              <div>
-                <h4 className="text-sm font-semibold text-muted-foreground mb-3">بن کارت و گاز کارت</h4>
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                  {[
-                    { label: 'متمم غذا', value: item.foodSupplement },
-                    { label: 'کمک هزینه غذا', value: item.foodAllowance },
-                    { label: 'سرانه ورزش', value: item.sportsAllowance },
-                    { label: 'ایاب و ذهاب', value: item.transportAllowance },
-                    { label: 'بازگشایی مدارس', value: item.schoolAllowance },
-                    { label: 'مهد کودک', value: item.kindergartenAllowance },
-                    { label: 'فرزندآوری', value: item.birthBonus },
-                    { label: 'اعیاد شعبانیه', value: item.religiousBonus },
-                    { label: 'گاز کارت', value: item.gasCardTotal },
-                    { label: 'بن کارت', value: item.bonCardTotal },
-                    { label: 'شورای فرهنگی', value: item.culturalBonus },
-                    { label: 'جمع کل', value: item.gasCardGrandTotal },
-                    { label: 'مالیات', value: item.gasCardTax },
-                    { label: 'پرداختی خالص', value: item.gasCardNet },
-                  ].filter(r => r.value !== 0).map(row => (
-                    <div key={row.label} className="rounded-lg bg-muted/40 p-3">
-                      <div className="text-xs text-muted-foreground mb-1">{row.label}</div>
-                      <div className="font-medium text-sm" dir="ltr">{formatNumber(row.value)}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-
           <Separator />
 
           {/* کسورات */}
           <div>
-            <h4 className="text-sm font-semibold text-muted-foreground mb-3">کسورات</h4>
+            <h4 className="text-sm font-semibold mb-3">کسورات</h4>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
               {[
                 { label: 'مالیات', value: item.incomeTax },
-                { label: 'بیمه تامین اجتماعی', value: item.socialInsurance },
-                { label: 'مساعده', value: item.assistance },
-                { label: 'کسورات البسه', value: item.clothingDeduction },
-                { label: 'مهریه', value: item.alimony },
-                { label: 'نفقه', value: item.childSupport },
-                { label: 'بیمه تکمیلی غیرتعهدی', value: item.supplementaryInsuranceVoluntary },
-                { label: 'بیمه تکمیلی تعهدی', value: item.supplementaryInsuranceCommitted },
-              ].filter(r => r.value !== 0).map(row => (
-                <div key={row.label} className="rounded-lg bg-destructive/5 p-3">
+                { label: 'بیمه', value: item.socialInsurance },
+                { label: 'کمک', value: item.assistance },
+                { label: 'بیمه تکمیلی', value: item.supplementaryInsuranceCommitted + item.supplementaryInsuranceVoluntary },
+              ].map(row => (
+                <div key={row.label} className="rounded-lg bg-card border border-border p-3">
                   <div className="text-xs text-muted-foreground mb-1">{row.label}</div>
                   <div className="font-medium text-sm text-destructive" dir="ltr">{formatNumber(row.value)}</div>
                 </div>
@@ -268,33 +225,19 @@ function PayrollCard({ item }: { item: PayrollItemData }) {
 
           {/* خلاصه */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="rounded-xl bg-primary/5 border border-primary/20 p-4 text-center">
-              <div className="text-xs text-muted-foreground mb-1">جمع کل دریافتی</div>
-              <div className="text-xl font-bold text-primary" dir="ltr">{formatNumber(item.totalIncome)} ﷼</div>
+            <div className="rounded-lg bg-primary/10 border border-primary/20 p-4">
+              <div className="text-xs text-primary mb-1">جمع درآمد</div>
+              <div className="text-xl font-bold text-primary" dir="ltr">{formatNumber(item.totalIncome)}</div>
             </div>
-            <div className="rounded-xl bg-destructive/5 border border-destructive/20 p-4 text-center">
-              <div className="text-xs text-muted-foreground mb-1">جمع کسورات</div>
-              <div className="text-xl font-bold text-destructive" dir="ltr">
-                {formatNumber(
-                  item.incomeTax + item.socialInsurance + item.assistance +
-                  item.clothingDeduction + item.alimony + item.childSupport +
-                  item.supplementaryInsuranceVoluntary + item.supplementaryInsuranceCommitted
-                )} ﷼
-              </div>
+            <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-4">
+              <div className="text-xs text-destructive mb-1">جمع کسورات</div>
+              <div className="text-xl font-bold text-destructive" dir="ltr">{formatNumber(item.totalDeductions)}</div>
             </div>
-            <div className="rounded-xl bg-success/5 border border-success/20 p-4 text-center">
-              <div className="text-xs text-muted-foreground mb-1">خالص پرداختی</div>
-              <div className="text-xl font-bold text-success" dir="ltr">{formatNumber(item.netPay)} ﷼</div>
+            <div className="rounded-lg bg-success/10 border border-success/20 p-4">
+              <div className="text-xs text-success mb-1">خالص پرداختی</div>
+              <div className="text-xl font-bold text-success" dir="ltr">{formatNumber(item.netPay)}</div>
             </div>
           </div>
-
-          {item.bankAccount && (
-            <div className="rounded-lg bg-muted/40 p-3 flex items-center gap-2">
-              <KeenIcon icon="bank" className="size-4 text-muted-foreground shrink-0" />
-              <span className="text-xs text-muted-foreground">شماره حساب:</span>
-              <span className="font-mono text-sm" dir="ltr">{item.bankAccount}</span>
-            </div>
-          )}
         </div>
       )}
     </Card>
@@ -314,105 +257,130 @@ export default function LookupPage() {
     setError('')
     setPersonnel(null)
 
-    const res = await fetch(`/api/lookup/national-code?nationalCode=${nationalCode.trim()}`)
-    const data = await res.json()
-
-    if (!res.ok) {
-      setError(data.error || 'خطا در جستجو')
-    } else {
+    try {
+      const res = await fetch(`/api/lookup/national-code?nationalCode=${encodeURIComponent(nationalCode)}`)
+      const data = await res.json()
+      
+      if (!res.ok) {
+        setError(data.error || 'خطا در دریافت اطلاعات')
+        return
+      }
+      
       setPersonnel(data.data)
+    } catch (err) {
+      setError('خطا در ارتباط با سرور')
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   return (
     <>
       <Container>
         <Toolbar>
-          <ToolbarHeading>
-            <ToolbarTitle>جستجو با کد ملی</ToolbarTitle>
-            <p className="text-sm text-muted-foreground">
-              مشاهده اطلاعات حقوقی پرسنل با وارد کردن کد ملی
-            </p>
+          <ToolbarHeading className="flex-col items-start gap-2">
+            <ToolbarTitle>استعلام فیش حقوقی</ToolbarTitle>
+            <div className="text-sm text-muted-foreground">
+              جستجوی پرسنل با کد ملی و مشاهده سوابق حقوقی
+            </div>
           </ToolbarHeading>
         </Toolbar>
       </Container>
 
       <Container>
-        <div className="flex flex-col gap-5 lg:gap-7.5 max-w-4xl mx-auto">
-
-          {/* جعبه جستجو */}
-          <Card>
-            <CardContent className="pt-6">
-              <form onSubmit={handleSearch} className="flex gap-3">
-                <div className="relative flex-1">
-                  <KeenIcon
-                    icon="magnifier"
-                    className="absolute start-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground"
-                  />
-                  <Input
-                    type="text"
-                    placeholder="کد ملی ۱۰ رقمی را وارد کنید"
-                    value={nationalCode}
-                    onChange={e => setNationalCode(e.target.value)}
-                    className="ps-10"
-                    dir="ltr"
-                    maxLength={10}
-                    disabled={loading}
-                  />
+        <div className="grid gap-5 lg:gap-7.5">
+          {/* فرم جستجو */}
+          <Card className="shadow-none">
+            <CardContent className="p-7.5">
+              <form onSubmit={handleSearch}>
+                <div className="flex flex-col gap-5">
+                  <div className="flex flex-col gap-2.5">
+                    <label className="text-sm font-medium text-foreground">
+                      کد ملی پرسنل
+                    </label>
+                    <div className="flex gap-2.5">
+                      <Input
+                        type="text"
+                        placeholder="کد ملی 10 رقمی را وارد کنید"
+                        value={nationalCode}
+                        onChange={e => setNationalCode(e.target.value)}
+                        maxLength={10}
+                        className="flex-1"
+                        disabled={loading}
+                      />
+                      <Button 
+                        type="submit" 
+                        disabled={loading || !nationalCode.trim()}
+                        variant="primary"
+                        className="shrink-0"
+                      >
+                        {loading ? (
+                          <>
+                            <KeenIcon icon="loading" className="animate-spin" />
+                            در حال جستجو
+                          </>
+                        ) : (
+                          <>
+                            <KeenIcon icon="magnifier" />
+                            جستجو
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                    {error && (
+                      <div className="flex items-center gap-2 text-sm text-destructive">
+                        <KeenIcon icon="information-2" />
+                        <span>{error}</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={loading || nationalCode.trim().length === 0}
-                >
-                  {loading ? (
-                    <><KeenIcon icon="loading" className="size-4 me-2 animate-spin" />جستجو...</>
-                  ) : (
-                    <><KeenIcon icon="magnifier" className="size-4 me-2" />جستجو</>
-                  )}
-                </Button>
               </form>
             </CardContent>
           </Card>
 
-          {/* خطا */}
-          {error && (
-            <Card className="border-destructive/30 bg-destructive/5">
-              <CardContent className="pt-5 flex items-center gap-3">
-                <KeenIcon icon="cross-circle" className="size-5 text-destructive shrink-0" />
-                <p className="text-sm text-destructive">{error}</p>
+          {/* نتیجه جستجو */}
+          {loading && (
+            <Card className="shadow-none">
+              <CardContent className="p-7.5">
+                <div className="flex items-center gap-4">
+                  <Skeleton className="size-16 rounded-full" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-5 w-48" />
+                    <Skeleton className="h-4 w-64" />
+                  </div>
+                </div>
               </CardContent>
             </Card>
           )}
 
-          {/* نتیجه */}
-          {personnel && (
+          {!loading && personnel && (
             <>
-              {/* کارت اطلاعات پرسنل */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <KeenIcon icon="profile-circle" className="size-5 text-primary" />
-                    اطلاعات پرسنل
-                  </CardTitle>
+              {/* اطلاعات پرسنل */}
+              <Card className="shadow-none">
+                <CardHeader className="px-7.5 py-5 border-b border-border">
+                  <CardTitle className="text-base font-semibold">اطلاعات پرسنل</CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <div>
-                      <div className="text-xs text-muted-foreground mb-1">نام و نام خانوادگی</div>
+                <CardContent className="p-7.5">
+                  <div className="grid gap-5 md:grid-cols-2">
+                    <div className="flex flex-col gap-1">
+                      <div className="text-xs text-muted-foreground">نام و نام خانوادگی</div>
                       <div className="font-semibold">{personnel.firstName} {personnel.lastName}</div>
                     </div>
-                    <div>
-                      <div className="text-xs text-muted-foreground mb-1">کد ملی</div>
+                    <div className="flex flex-col gap-1">
+                      <div className="text-xs text-muted-foreground">کد ملی</div>
                       <div className="font-mono" dir="ltr">{personnel.nationalCode}</div>
                     </div>
-                    <div>
-                      <div className="text-xs text-muted-foreground mb-1">کد پرسنلی</div>
-                      <div className="font-mono" dir="ltr">{personnel.personnelCode}</div>
+                    <div className="flex flex-col gap-1">
+                      <div className="text-xs text-muted-foreground">شماره موبایل</div>
+                      <div className="font-mono" dir="ltr">{personnel.mobile}</div>
                     </div>
-                    <div>
-                      <div className="text-xs text-muted-foreground mb-1">پیمان</div>
+                    <div className="flex flex-col gap-1">
+                      <div className="text-xs text-muted-foreground">کد پرسنلی</div>
+                      <div>{personnel.personnelCode}</div>
+                    </div>
+                    <div className="flex flex-col gap-1 md:col-span-2">
+                      <div className="text-xs text-muted-foreground">پیمان</div>
                       <div>
                         {personnel.contract.contractNumber && `شماره ${personnel.contract.contractNumber} — `}
                         {personnel.contract.name}
@@ -425,19 +393,19 @@ export default function LookupPage() {
               </Card>
 
               {/* لیست حقوق */}
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-muted-foreground">
+              <div className="flex flex-col gap-4">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="text-base font-semibold text-foreground">
                     سوابق حقوقی ({personnel.payrollItems.length} ماه)
                   </h3>
                   {personnel.payrollItems.length === 0 && (
-                    <Badge variant="warning">هنوز حقوقی ثبت نشده</Badge>
+                    <Badge variant="warning" appearance="light">هنوز حقوقی ثبت نشده</Badge>
                   )}
                 </div>
                 {personnel.payrollItems.length === 0 ? (
-                  <Card>
-                    <CardContent className="pt-8 pb-8 text-center text-muted-foreground">
-                      <KeenIcon icon="information-2" className="size-8 mx-auto mb-3 opacity-40" />
+                  <Card className="shadow-none">
+                    <CardContent className="p-10 text-center text-muted-foreground">
+                      <KeenIcon icon="information-2" className="text-4xl mx-auto mb-3 opacity-40" />
                       <p className="text-sm">هیچ رکورد حقوقی برای این پرسنل یافت نشد.</p>
                       <p className="text-xs mt-1">ابتدا فایل Excel را import کنید.</p>
                     </CardContent>
@@ -450,7 +418,6 @@ export default function LookupPage() {
               </div>
             </>
           )}
-
         </div>
       </Container>
     </>

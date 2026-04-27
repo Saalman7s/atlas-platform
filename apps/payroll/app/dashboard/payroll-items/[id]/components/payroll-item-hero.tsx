@@ -1,11 +1,10 @@
-// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/public-profile/profiles/default/page.tsx (UserHero)
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/public-profile/profiles/default/page.tsx
 'use client'
 
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Container } from '@/components/common/container'
-import { KeenIcon } from '@/components/ui/keen-icon'
+import { Badge, Skeleton } from '@atlas/ui'
+import { UserHero } from '@/partials/common/user-hero'
+import { Hash, MapPin, Calendar, Briefcase } from 'lucide-react'
+import { PersonnelAvatar } from '@/components/common/personnel-avatar'
 
 interface PayrollItem {
   id: string
@@ -39,72 +38,37 @@ const monthNames = [
 const PayrollItemHero = ({ item, isLoading }: PayrollItemHeroProps) => {
   if (isLoading || !item) {
     return (
-      <div className="bg-card border-y border-border">
-        <Container>
-          <div className="flex items-center gap-5 py-5">
+      <div className="bg-card py-10">
+        <div className="kt-container-fixed">
+          <div className="flex flex-col items-center gap-3">
             <Skeleton className="size-[100px] rounded-full" />
-            <div className="space-y-2">
-              <Skeleton className="h-7 w-48" />
-              <Skeleton className="h-5 w-64" />
-              <Skeleton className="h-5 w-56" />
-            </div>
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-4 w-64" />
           </div>
-        </Container>
+        </div>
       </div>
     )
   }
 
-  const getInitials = (firstName: string, lastName: string) => {
-    return `${firstName.charAt(0)}${lastName.charAt(0)}`
-  }
+  const { personnel, monthlyPayroll, netPay } = item
+
+  const image = (
+    <PersonnelAvatar size="xl" className="border-3 border-primary" />
+  )
+
+  const info = [
+    { label: `کد پرسنلی: ${personnel.personnelCode}`, icon: Hash },
+    { label: `${monthNames[monthlyPayroll.month - 1]} ${monthlyPayroll.year}`, icon: Calendar },
+    { label: monthlyPayroll.contract.name, icon: Briefcase },
+    { label: monthlyPayroll.contract.city, icon: MapPin },
+  ]
 
   return (
-    <div className="bg-card border-y border-border">
-      <Container>
-        <div className="flex flex-col lg:flex-row items-center gap-3 lg:gap-5 py-4 lg:py-5">
-          <Avatar className="size-20 lg:size-[100px] border-3 border-primary shrink-0">
-            <AvatarFallback className="text-3xl">
-              {getInitials(item.personnel.firstName, item.personnel.lastName)}
-            </AvatarFallback>
-          </Avatar>
-          <div className="flex flex-col items-center lg:items-start gap-2 text-center lg:text-start w-full">
-            <h1 className="text-xl lg:text-2xl font-bold">
-              {item.personnel.firstName} {item.personnel.lastName}
-            </h1>
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 lg:gap-4 text-xs lg:text-sm text-muted-foreground">
-              <div className="flex items-center gap-1.5">
-                <KeenIcon icon="badge" className="size-4" />
-                <span className="whitespace-nowrap">کد پرسنلی: {item.personnel.personnelCode}</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <KeenIcon icon="profile-circle" className="size-4" />
-                <span className="whitespace-nowrap">کد ملی: {item.personnel.nationalCode}</span>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 lg:gap-4 text-xs lg:text-sm">
-              <div className="flex items-center gap-1.5">
-                <KeenIcon icon="calendar" className="size-4 text-muted-foreground" />
-                <span className="whitespace-nowrap">
-                  {monthNames[item.monthlyPayroll.month - 1]}{' '}
-                  {item.monthlyPayroll.year}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <KeenIcon icon="briefcase" className="size-4 text-muted-foreground" />
-                <span className="truncate max-w-[150px] lg:max-w-none">{item.monthlyPayroll.contract.name}</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <KeenIcon icon="geolocation" className="size-4 text-muted-foreground" />
-                <span className="whitespace-nowrap">{item.monthlyPayroll.contract.city}</span>
-              </div>
-              <Badge variant="success" appearance="light" size="sm" className="lg:text-sm">
-                خالص: {item.netPay.toLocaleString('fa-IR')}
-              </Badge>
-            </div>
-          </div>
-        </div>
-      </Container>
-    </div>
+    <UserHero
+      image={image}
+      name={`${personnel.firstName} ${personnel.lastName}`}
+      info={info}
+    />
   )
 }
 

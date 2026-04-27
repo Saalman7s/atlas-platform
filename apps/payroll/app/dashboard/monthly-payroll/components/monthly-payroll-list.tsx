@@ -49,7 +49,12 @@ const statusConfig: Record<string, { label: string; variant: BadgeProps['variant
   paid: { label: 'پرداخت شده', variant: 'success' as const },
 }
 
-const MonthlyPayrollList = () => {
+interface MonthlyPayrollListProps {
+  contractId?: string
+  hideImportButton?: boolean
+}
+
+const MonthlyPayrollList = ({ contractId, hideImportButton = false }: MonthlyPayrollListProps) => {
   const router = useRouter()
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
@@ -63,12 +68,13 @@ const MonthlyPayrollList = () => {
   const [selectedStatus, setSelectedStatus] = useState<string | null>('all')
 
   // Fetch monthly payrolls from the server API
-  const fetchPayrolls = async ({ pageIndex, pageSize, sorting, searchQuery, selectedStatus }: {
+  const fetchPayrolls = async ({ pageIndex, pageSize, sorting, searchQuery, selectedStatus, contractId }: {
     pageIndex: number
     pageSize: number
     sorting: SortingState
     searchQuery: string
     selectedStatus: string | null
+    contractId?: string
   }) => {
     const sortField = sorting?.[0]?.id || ''
     const sortDirection = sorting?.[0]?.desc ? 'desc' : 'asc'
@@ -81,6 +87,7 @@ const MonthlyPayrollList = () => {
       ...(selectedStatus && selectedStatus !== 'all'
         ? { status: selectedStatus }
         : {}),
+      ...(contractId ? { contractId } : {}),
     })
 
     const response = await fetch(`/api/monthly-payroll?${params.toString()}`)
@@ -100,6 +107,7 @@ const MonthlyPayrollList = () => {
       sorting,
       searchQuery,
       selectedStatus,
+      contractId,
     ],
     queryFn: () =>
       fetchPayrolls({
@@ -108,6 +116,7 @@ const MonthlyPayrollList = () => {
         sorting,
         searchQuery,
         selectedStatus,
+        contractId,
       }),
     staleTime: Infinity,
     gcTime: 1000 * 60 * 60, // 60 minutes
@@ -137,7 +146,8 @@ const MonthlyPayrollList = () => {
   }
 
   const columns = useMemo<ColumnDef<MonthlyPayroll>[]>(
-    () => [
+    () => {
+      const baseColumns: ColumnDef<MonthlyPayroll>[] = [
       {
         accessorKey: 'month',
         id: 'month',
@@ -182,7 +192,10 @@ const MonthlyPayrollList = () => {
         enableSorting: true,
         enableHiding: false,
       },
-      {
+      ]
+      
+      if (!contractId) {
+        baseColumns.push({
         accessorKey: 'contract',
         id: 'contract',
         header: ({ column }) => (
@@ -216,8 +229,11 @@ const MonthlyPayrollList = () => {
         },
         enableSorting: false,
         enableHiding: true,
-      },
-      {
+        })
+      }
+      
+      baseColumns.push(
+        {
         accessorKey: '_count',
         id: 'personnelCount',
         header: ({ column }) => (
@@ -302,9 +318,12 @@ const MonthlyPayrollList = () => {
         size: 60,
         enableSorting: false,
         enableHiding: false,
-      },
-    ],
-    [router, pagination]
+        }
+      )
+      
+      return baseColumns
+    },
+    [router, pagination, contractId]
   )
 
   const table = useReactTable({
@@ -380,10 +399,12 @@ const MonthlyPayrollList = () => {
                   <SelectItem value="paid">پرداخت شده</SelectItem>
                 </SelectContent>
               </Select>
-              <Button variant="primary" onClick={() => setSheetOpen(true)}>
-                <Plus />
-                ایجاد حقوق ماهانه
-              </Button>
+              {!hideImportButton && (
+                <Button variant="primary" onClick={() => setSheetOpen(true)}>
+                  <Plus />
+                  ایجاد حقوق ماهانه
+                </Button>
+              )}
             </div>
             </CardToolbar>
           </CardHeader>

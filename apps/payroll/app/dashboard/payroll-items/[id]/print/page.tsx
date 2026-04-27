@@ -160,14 +160,40 @@ export default function PayslipPrintPage({
         {item.imageUrl ? (
           /* Image-based payslip */
           <div className="mx-auto max-w-4xl bg-white p-8 shadow-lg print:p-4 print:shadow-none">
-            <div className="mb-4 border-b-2 border-gray-900 pb-2 text-center">
+            {/* Header */}
+            <div className="mb-4 border-b-2 border-gray-900 pb-2 text-center" dir="rtl">
               <h1 className="text-base font-bold">
                 شرکت صنعت ساختمان پارس هونام ({contractTitle})
               </h1>
-              <p className="text-sm mt-2">
-                فیش حقوقی {fullName} - {monthName} {item.monthlyPayroll.year}
-              </p>
             </div>
+
+            {/* Personal Info Row 1 */}
+            <div className="mb-2 grid grid-cols-12 gap-2 border-b border-gray-400 pb-2 text-sm" dir="rtl">
+              <div className="col-span-4 flex gap-1">
+                <span className="font-semibold">نام و نام خانوادگی:</span>
+                <span>{fullName}</span>
+              </div>
+              <div className="col-span-4 text-center font-semibold">
+                فیش حقوقی {monthName} {item.monthlyPayroll.year}
+              </div>
+              <div className="col-span-4 flex justify-end gap-1">
+                <span>{item.personnel.personnelCode}</span>
+                <span className="font-semibold">:کد پرسنلی</span>
+              </div>
+            </div>
+
+            {/* Personal Info Row 2 */}
+            <div className="mb-4 grid grid-cols-12 gap-2 border-b border-gray-400 pb-2 text-sm" dir="rtl">
+              <div className="col-span-4 flex gap-1">
+                <span className="font-semibold">تعداد روز کار:</span>
+                <span>{item.workDays}</span>
+              </div>
+              <div className="col-span-8 flex justify-end gap-1">
+                <span>{item.bankAccount || 'ثبت نشده'}</span>
+                <span className="font-semibold">:شماره حساب</span>
+              </div>
+            </div>
+
             <div className="flex justify-center">
               <img
                 src={item.imageUrl}

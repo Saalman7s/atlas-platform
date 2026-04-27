@@ -15,7 +15,7 @@ export async function GET(
     where: { id },
     include: {
       managerUser: { select: { id: true, name: true, email: true } },
-      _count: { select: { personnel: true } },
+      _count: { select: { personnel: true, monthlyPayrolls: true } },
     },
   })
 

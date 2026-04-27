@@ -28,7 +28,6 @@ model User {
   updatedAt   DateTime  @updatedAt
 
   managedPayrollContracts PayrollContract[] @relation("PayrollContractManager")
-  uploadedPayslips        Payslip[]         @relation("PayslipUploader")
 }
 
 model PayrollContract {
@@ -64,7 +63,6 @@ model PayrollPersonnel {
   joinDate      DateTime
   leaveDate     DateTime?
   isActive      Boolean         @default(true)
-  payslips      Payslip[]
   payrollItems  PayrollItem[]
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
@@ -73,27 +71,6 @@ model PayrollPersonnel {
   @@index([nationalCode])
   @@index([personnelCode])
   @@index([isActive])
-}
-
-model Payslip {
-  id           String           @id @default(cuid())
-  personnelId  String
-  personnel    PayrollPersonnel @relation(fields: [personnelId], references: [id])
-  month        Int
-  year         Int
-  fileUrl      String
-  fileType     String
-  uploadedById String
-  uploadedBy   User             @relation("PayslipUploader", fields: [uploadedById], references: [id])
-  uploadType   String
-  status       String           @default("success")
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
-
-  @@unique([personnelId, month, year])
-  @@index([personnelId])
-  @@index([month, year])
-  @@index([uploadedById])
 }
 
 model OTP {
@@ -208,6 +185,7 @@ model PayrollItem {
   bankAccount     String?  // شماره حساب
   notes           String?  // یادداشت‌ها
   imageUrl        String?  // تصویر فیش حقوقی (جایگزین داده‌های محاسباتی)
+  filePath        String?  // مسیر فیزیکی فایل تصویر
   
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
