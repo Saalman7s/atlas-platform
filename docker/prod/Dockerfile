@@ -3,10 +3,11 @@ FROM docker.arvancloud.ir/node:22-bookworm AS deps
 ARG APP_NAME=etebar
 ENV APP_NAME=${APP_NAME}
 ARG NPM_REGISTRY=https://registry.npmjs.org
-RUN npm install -g pnpm --registry ${NPM_REGISTRY}
+RUN npm install -g pnpm --registry http://host.docker.internal:8081/repository/npm/
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+RUN sed -i 's|https://hub.megan.ir/repository/npm/|http://host.docker.internal:8081/repository/npm/|g' pnpm-lock.yaml
 COPY packages/core/auth/package.json             packages/core/auth/package.json
 COPY packages/core/config/package.json           packages/core/config/package.json
 COPY packages/core/database/package.json         packages/core/database/package.json
@@ -25,15 +26,14 @@ COPY apps/etebar/package.json                    apps/etebar/package.json
 COPY apps/payroll/package.json                   apps/payroll/package.json
 COPY apps/ai-print/package.json                  apps/ai-print/package.json
 
-RUN pnpm install --frozen-lockfile --ignore-scripts \
- && pnpm rebuild @prisma/engines prisma
+RUN pnpm install --frozen-lockfile --registry https://registry.npmjs.org
 
 # ── Stage 2: builder ───────────────────────────────────────
 FROM docker.arvancloud.ir/node:22-bookworm AS builder
 ARG APP_NAME=etebar
 ENV APP_NAME=${APP_NAME}
 ARG NPM_REGISTRY=https://registry.npmjs.org
-RUN npm install -g pnpm --registry ${NPM_REGISTRY}
+RUN npm install -g pnpm --registry http://host.docker.internal:8081/repository/npm/
 WORKDIR /app
 
 COPY .prisma-engines/schema-engine-debian-openssl-3.0.x    /prisma-engines/schema-engine
@@ -102,3 +102,4 @@ HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
   CMD node -e "require('http').get('http://127.0.0.1:3000/', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))"
 
 ENTRYPOINT ["/entrypoint.sh"]
+RUN pnpm install --frozen-lockfile --registry http://host.docker.internal:8081/repository/npm/

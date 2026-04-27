@@ -32,6 +32,7 @@ pull_images() {
 run_migrations() {
   echo "🗄️  Running Prisma migrations..."
   $COMPOSE run --rm etebar npx prisma migrate deploy --schema /app/apps/etebar/prisma/schema.prisma
+  $COMPOSE run --rm payroll npx prisma migrate deploy --schema /app/apps/payroll/prisma/schema.prisma
   echo "✅ Migrations done"
 }
 
@@ -45,12 +46,13 @@ bring_up() {
 
 reset_and_seed() {
   echo ""
-  echo "⚠️  WARNING: This will DELETE all etebar data and re-seed with demo data!"
+  echo "⚠️  WARNING: This will DELETE all etebar and payroll data and re-seed with demo data!"
   read -p "Type 'yes' to continue: " confirm
   [ "$confirm" = "yes" ] || { echo "Aborted."; exit 1; }
 
-  echo "🗑️  Truncating etebar tables..."
+  echo "🗑️  Truncating etebar and payroll tables..."
   docker exec atlas-postgres-prod psql -U atlas -d etebar_db -c "$TRUNCATE_SQL"
+  docker exec atlas-postgres-prod psql -U atlas -d payroll_db -c 'TRUNCATE TABLE "User","PayrollContract","PayrollSlip" RESTART IDENTITY CASCADE;'
 
   echo "🌱 Seeding etebar demo data..."
   # Bundle seed script locally and copy into running container
@@ -61,6 +63,15 @@ reset_and_seed() {
   docker cp /tmp/seed-etebar-bundled.js atlas-etebar-prod:/app/seed.js
   docker exec atlas-etebar-prod node /app/seed.js
   echo "✅ Seed done"
+
+  echo "🌱 Seeding payroll demo data..."
+  node_modules/.bin/esbuild packages/core/database/prisma/payroll/seed.ts \
+    --bundle --platform=node --target=node18 --format=cjs \
+    --external:@prisma/payroll-client \
+    --outfile=/tmp/seed-payroll-bundled.js
+  docker cp /tmp/seed-payroll-bundled.js atlas-payroll-prod:/app/seed.js
+  docker exec atlas-payroll-prod node /app/seed.js
+  echo "✅ Payroll seed done"
 }
 
 case "$TARGET" in
