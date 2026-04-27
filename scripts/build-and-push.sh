@@ -35,7 +35,7 @@ build_app() {
     -f "$PROJECT_ROOT/docker/prod/Dockerfile" \
     -t "$REGISTRY/$APP_NAME:latest" \
     "$PROJECT_ROOT" \
-    --no-cache
+    #--no-cache
   echo "⬆️  Pushing $APP_NAME..."
   docker push "$REGISTRY/$APP_NAME:latest"
   echo "✅ $APP_NAME done"
@@ -49,7 +49,7 @@ build_api() {
     -f "$PROJECT_ROOT/docker/prod/Dockerfile.api" \
     -t "$REGISTRY/ai-print-api:latest" \
     "$PROJECT_ROOT" \
-    --no-cache
+    #--no-cache
   echo "⬆️  Pushing ai-print-api..."
   docker push "$REGISTRY/ai-print-api:latest"
   echo "✅ ai-print-api done"
