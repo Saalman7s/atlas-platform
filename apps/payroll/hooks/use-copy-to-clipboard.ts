@@ -1,35 +1,26 @@
-'use client';
+'use client'
 
-import * as React from 'react';
+import { useState } from 'react'
 
-export function useCopyToClipboard({
-  timeout = 2000,
-  onCopy,
-}: {
-  timeout?: number;
-  onCopy?: () => void;
-} = {}) {
-  const [isCopied, setIsCopied] = React.useState(false);
+export function useCopyToClipboard() {
+  const [copiedText, setCopiedText] = useState<string | null>(null)
 
-  const copyToClipboard = (value: string) => {
-    if (typeof window === 'undefined' || !navigator.clipboard.writeText) {
-      return;
+  const copyToClipboard = async (text: string) => {
+    if (!navigator?.clipboard) {
+      console.warn('Clipboard not supported')
+      return false
     }
 
-    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedText(text)
+      return true
+    } catch (error) {
+      console.warn('Copy failed', error)
+      setCopiedText(null)
+      return false
+    }
+  }
 
-    navigator.clipboard.writeText(value).then(() => {
-      setIsCopied(true);
-
-      if (onCopy) {
-        onCopy();
-      }
-
-      setTimeout(() => {
-        setIsCopied(false);
-      }, timeout);
-    }, console.error);
-  };
-
-  return { isCopied, copyToClipboard };
+  return { copiedText, copyToClipboard }
 }
