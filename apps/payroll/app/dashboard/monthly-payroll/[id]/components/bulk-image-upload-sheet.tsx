@@ -52,7 +52,10 @@ export function BulkImageUploadSheet({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
-      setFiles(prev => [...prev, ...Array.from(e.target.files!)])
+      const selected = Array.from(e.target.files).filter(
+        f => f.type === 'application/pdf' || f.type.startsWith('image/')
+      )
+      setFiles(prev => [...prev, ...selected])
     }
   }
 

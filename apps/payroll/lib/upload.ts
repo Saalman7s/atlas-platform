@@ -15,7 +15,8 @@ export function getFileType(file: File): 'image' | 'pdf' {
 
 export function extractIdentifierFromFileName(fileName: string): string {
   const nameWithoutExt = path.parse(fileName).name
-  const match = nameWithoutExt.match(/^([^_\-\s]+)/)
+  // Extract everything before first underscore or space (keep hyphens for codes like P-MSH-004)
+  const match = nameWithoutExt.match(/^([^_\s]+)/)
   return match ? match[1] : nameWithoutExt
 }
 

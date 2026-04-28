@@ -98,8 +98,9 @@ export async function POST(req: NextRequest) {
       // Update PayrollItem with imageUrl
       await prisma.payrollItem.update({
         where: { id: payrollItem.id },
-        data: { imageUrl: uploadResult.filePath }
+        data: { imageUrl: uploadResult.filePath, filePath: uploadResult.filePath }
       })
+
 
       results.push({
         fileName: file.name,
