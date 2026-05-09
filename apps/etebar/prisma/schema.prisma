@@ -1,7 +1,6 @@
 generator client {
   provider   = "prisma-client-js"
   output     = "../../../../../node_modules/@prisma/etebar-client"
-  engineType = "wasm"
 }
 
 datasource db {
@@ -193,6 +192,7 @@ model User {
   notifications          Notification[]
   activityLogs           ActivityLog[]
   personnel              Personnel?       @relation("PersonnelUser")
+  uploadedCreditImports  CreditImport[]   @relation("CreditImportUploadedBy")
 }
 
 model Organization {
@@ -223,6 +223,7 @@ model Organization {
   creditRequests  CreditRequest[]
   purchaseRequests     PurchaseRequest[]
   promotions      Promotion[]
+  creditImports   CreditImport[]
 
   @@index([isActive])
 }
@@ -667,4 +668,33 @@ model OTP {
   createdAt DateTime @default(now())
 
   @@index([mobile])
+}
+
+model CreditImport {
+  id             String       @id @default(uuid())
+  organizationId String
+  fileName       String
+  fileSize       Int
+  status         ImportStatus @default(PENDING)
+  uploadedById   String
+  uploadedAt     DateTime     @default(now())
+  processedAt    DateTime?
+  summary        Json?
+  report         Json?
+  errorMessage   String?
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  uploadedBy     User         @relation("CreditImportUploadedBy", fields: [uploadedById], references: [id])
+
+  @@index([organizationId])
+  @@index([uploadedById])
+  @@index([status])
+  @@index([uploadedAt])
+}
+
+enum ImportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
 }

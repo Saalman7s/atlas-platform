@@ -281,8 +281,8 @@ for (const row of excelRows) {
 - [x] Add Khorasan cities list
 - [x] Fix TypeScript errors in API routes
 
-#### 🔲 TODO: Database
-- [ ] **Migration**: Create `CreditImport` table
+#### ✅ Completed: Database
+- [x] **Migration**: Create `CreditImport` table
   ```sql
   CREATE TABLE "CreditImport" (
     "id" TEXT PRIMARY KEY,
@@ -300,43 +300,45 @@ for (const row of excelRows) {
     FOREIGN KEY ("uploadedById") REFERENCES "User"("id")
   );
   ```
-- [ ] Add indexes: `organizationId`, `uploadedById`, `status`
+- [x] Add indexes: `organizationId`, `uploadedById`, `status`
 
-#### 🔲 TODO: API Routes
+#### ✅ Completed: API Routes (Backend)
 
 **1. Upload Endpoint**
-- [ ] `POST /api/credits/bulk-import`
-  - [ ] Accept `multipart/form-data` (Excel file)
-  - [ ] Validate file type (`.xlsx`, `.xls`)
-  - [ ] Validate file size (max 10MB)
-  - [ ] Parse Excel using `xlsx` library
-  - [ ] Validate required columns
-  - [ ] Create `CreditImport` record with status `PENDING`
-  - [ ] Trigger async processing job
-  - [ ] Return `importId`
+- [x] `POST /api/credits/bulk-import`
+  - [x] Accept `multipart/form-data` (Excel file)
+  - [x] Validate file type (`.xlsx`, `.xls`)
+  - [x] Validate file size (max 10MB)
+  - [x] Parse Excel using `xlsx` library
+  - [x] Validate required columns
+  - [x] Create `CreditImport` record with status `PENDING`
+  - [x] Process synchronously (async job optional for later)
+  - [x] Return `importId`
 
 **2. Processing Job**
-- [ ] Create `jobs/process-credit-import.ts`
-  - [ ] Update status to `PROCESSING`
-  - [ ] For each row:
-    - [ ] Find personnel by `personnelCode` + `nationalCode`
-    - [ ] Check `employmentType` (skip THIRD_PARTY)
-    - [ ] Calculate diff
-    - [ ] Update `Personnel.monthlyLimit`
-    - [ ] Create `ActivityLog` entry
-  - [ ] Generate summary & detailed report
-  - [ ] Update status to `COMPLETED` or `FAILED`
-  - [ ] Send notification to uploader
+- [x] Processing logic (inline in route handler)
+  - [x] Update status to `PROCESSING`
+  - [x] For each row:
+    - [x] Find personnel by `personnelCode` + `nationalCode`
+    - [x] Check `employmentType` (skip THIRD_PARTY)
+    - [x] Calculate diff
+    - [x] Update `Personnel.monthlyLimit`
+    - [x] Create `ActivityLog` entry
+  - [x] Generate summary & detailed report
+  - [x] Update status to `COMPLETED` or `FAILED`
+  - [x] Send notification to uploader
 
 **3. Report Endpoints**
-- [ ] `GET /api/credits/bulk-import` - List all imports
-- [ ] `GET /api/credits/bulk-import/:id` - Get import details
+- [x] `GET /api/credits/bulk-import` - List all imports
+- [x] `GET /api/credits/bulk-import/:id` - Get import details
 - [ ] `GET /api/credits/bulk-import/:id/report` - Download Excel report
 
-#### 🔲 TODO: Utilities
-- [ ] `lib/excel-parser.ts` - Parse Excel to JSON
-- [ ] `lib/credit-import-validator.ts` - Validate rows
-- [ ] `lib/credit-diff-calculator.ts` - Calculate differences
+#### ✅ Completed: Utilities
+- [x] Excel parsing (inline with `xlsx` library)
+- [x] Row validation (inline)
+- [x] Diff calculation (inline)
+
+**Note:** Utilities are currently inline in the route handler. Can be extracted to separate files if needed for reusability.
 
 ### Phase 2: Frontend - Bulk Import UI
 

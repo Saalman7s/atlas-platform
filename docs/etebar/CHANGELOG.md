@@ -2,6 +2,34 @@
 
 ## [Unreleased]
 
+## 2025-05-09: Credit Allocation Process — Bulk Import Backend
+
+### تخصیص اعتبار — ورود تجمیعی (Backend)
+
+**مسئله:**
+- مالی ماهیانه فایل Excel با لیست اعتبارات به‌روز ارسال می‌کند
+- نیاز به پردازش خودکار و به‌روزرسانی اعتبار پرسنل
+- نیاز به گزارش تفصیلی تغییرات (updated, unchanged, not_found, third_party_skipped)
+
+**راه‌حل:**
+- مدل `CreditImport` با وضعیت‌های PENDING, PROCESSING, COMPLETED, FAILED اضافه شد
+- مدل `OrganizationalUnit` برای چارت سازمانی (91 واحد) اضافه شد
+- مدل `Personnel` به‌روز شد:
+  - `organizationalUnitId` (ارتباط با چارت سازمانی)
+  - `permanentType` (OLD_HIRE, CLAUSE_VAV, CLAUSE_DAL)
+  - `employmentStatus` (ACTIVE, RETIRED)
+  - `isCooperativeMember`, `workCity`, `cardNumber`
+  - `EmploymentType` enum: حذف TEMPORARY/HOURLY، اضافه THIRD_PARTY
+- API endpoint `POST /api/credits/bulk-import` برای آپلود و پردازش فایل Excel
+- API endpoint `GET /api/credits/bulk-import` برای لیست imports
+- API endpoint `GET /api/credits/bulk-import/:id` برای جزئیات import
+- منطق پردازش: یافتن پرسنل با `personnelCode` + `nationalCode`, محاسبه diff, به‌روزرسانی `monthlyLimit`
+- پکیج `xlsx` برای parse کردن Excel نصب شد
+- لیست 20 شهر خراسان رضوی در seed اضافه شد
+- چارت سازمانی 91 واحدی از CSV در seed لود می‌شود
+
+**مستندات:**
+- `docs/etebar/process/01-TAKHSISE-ETEBAR.md` (679 خط) — فرایند کامل تخصیص اعتبار
 
 ## 2025-05-14: Accounting Module — monthAmount Implementation
 

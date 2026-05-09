@@ -140,12 +140,12 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
       {activeTab === 'job' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
-            <Label htmlFor="department">واحد سازمانی</Label>
-            <select id="department" {...register('department')} className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
+            <Label htmlFor="organizationalUnitId">واحد سازمانی</Label>
+            <select id="organizationalUnitId" {...register('organizationalUnitId')} className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
               <option value="">انتخاب کنید</option>
               {departments.map(d => <option key={d} value={d}>{d}</option>)}
             </select>
-            <FieldError name="department" />
+            <FieldError name="organizationalUnitId" />
           </div>
           <div>
             <Label htmlFor="position">سمت</Label>
