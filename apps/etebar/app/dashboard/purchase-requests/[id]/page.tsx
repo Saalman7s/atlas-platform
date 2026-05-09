@@ -10,8 +10,7 @@ import {
   usePurchaseRequest,
   useSetPurchaseTerms,
   usePersonnelConfirmPurchase,
-  useRegisterDelivery,
-  useDeliveryConfirmPurchase,
+  useCompletePurchase,
   useRejectPurchaseRequest,
 } from '@/hooks/use-purchase-requests'
 import {
@@ -31,6 +30,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { KeenIcon } from '@/components/ui/keenicons'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import {
   Dialog,
   DialogContent,
@@ -95,17 +95,26 @@ function AmountInput({ label, required, input, error }: {
 function SetTermsDialog({ id, open, onClose }: { id: string; open: boolean; onClose: () => void }) {
   const setTerms = useSetPurchaseTerms(id)
 
+
   const totalInput = useNumberInput(0)
   const downInput = useNumberInput(0)
   const [installmentCount, setInstallmentCount] = useState(1)
   const [formError, setFormError] = useState<string | null>(null)
 
-  const remaining = totalInput.display
-    ? (parseInt(totalInput.display.replace(/,/g, ''), 10) || 0) - (parseInt(downInput.display.replace(/,/g, ''), 10) || 0)
+  // محاسبات مطابق با backend
+  const total = parseInt(totalInput.display.replace(/,/g, ''), 10) || 0
+  const down = parseInt(downInput.display.replace(/,/g, ''), 10) || 0
+  const serviceFeeRate = 0.02 // 2% - باید از تنظیمات سیستم خوانده شود
+  const serviceFee = Math.floor(total * serviceFeeRate)
+  const remainingAmount = total - down + serviceFee
+  
+  // رُندسازی به 100,000 تومان (1,000,000 ریال)
+  const installmentValue = installmentCount > 0 && remainingAmount > 0
+    ? Math.floor(remainingAmount / installmentCount / 100000) * 100000
     : 0
-  const installmentValue = installmentCount > 0 && remaining > 0
-    ? Math.ceil(remaining / installmentCount)
-    : 0
+  
+  // مبلغ ماه اول (شامل باقیمانده رُندسازی)
+  const monthAmount = remainingAmount - (installmentValue * installmentCount)
 
   // ریست فرم وقتی dialog باز می‌شه
   useEffect(() => {
@@ -121,8 +130,6 @@ function SetTermsDialog({ id, open, onClose }: { id: string; open: boolean; onCl
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
     setFormError(null)
-    const total = parseInt(totalInput.display.replace(/,/g, ''), 10) || 0
-    const down = parseInt(downInput.display.replace(/,/g, ''), 10) || 0
     if (total <= 0) { setFormError('مبلغ کل خرید الزامی است'); return }
     if (down >= total) { setFormError('پیش‌پرداخت باید کمتر از مبلغ کل باشد'); return }
     if (installmentCount < 1) { setFormError('تعداد اقساط باید حداقل ۱ باشد'); return }
@@ -151,25 +158,34 @@ function SetTermsDialog({ id, open, onClose }: { id: string; open: boolean; onCl
                   value={installmentCount}
                   onChange={(e) => setInstallmentCount(Math.max(1, parseInt(e.target.value) || 1))}
                 />
-              </div>
-              <div className="space-y-1.5">
-                <Label>مبلغ هر قسط (محاسبه‌شده)</Label>
-                <div className={`flex h-10 items-center rounded-md border px-3 text-sm font-medium ${installmentValue > 0 ? 'border-success/40 bg-success/5 text-success' : 'border-border bg-muted/40 text-muted-foreground'}`}>
-                  {installmentValue > 0
-                    ? installmentValue.toLocaleString('fa-IR') + ' ریال'
-                    : 'پس از وارد کردن مبلغ محاسبه می‌شود'}
-                </div>
-              </div>
             </div>
-            {remaining > 0 && installmentCount > 0 && (
-              <div className="mt-3 rounded-lg border border-border bg-muted/30 px-4 py-2.5 text-sm grid grid-cols-2 gap-x-4 gap-y-1">
-                <span className="text-muted-foreground">مانده پس از پیش‌پرداخت:</span>
-                <span className="font-medium text-left ltr">{remaining.toLocaleString('fa-IR')} ریال</span>
-                <span className="text-muted-foreground">مبلغ {installmentCount} قسط:</span>
-                <span className="font-medium text-primary text-left ltr">{(installmentValue * installmentCount).toLocaleString('fa-IR')} ریال</span>
+              </div>
+            
+            {total > 0 && (
+              <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">هزینه خدمات (2%):</span>
+                  <span className="font-medium text-warning">{formatCurrency(serviceFee)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">مبلغ باقیمانده:</span>
+                  <span className="font-medium">{formatCurrency(remainingAmount)}</span>
+                </div>
+                <div className="flex justify-between border-t border-border pt-2">
+                  <span className="text-muted-foreground">قسط ماهیانه:</span>
+                  <span className="font-bold text-primary">{formatCurrency(installmentValue)}</span>
+                </div>
+                {monthAmount > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">مبلغ ماه اول (اضافی):</span>
+                    <span className="font-medium text-info">{formatCurrency(monthAmount)}</span>
+                  </div>
+                )}
+                <p className="text-xs text-muted-foreground pt-1">
+                  * اقساط به 100,000 تومان رُند می‌شوند و باقیمانده به ماه اول اضافه می‌گردد
+                </p>
               </div>
             )}
-            {formError && <p className="mt-3 text-sm text-destructive">{formError}</p>}
           </form>
         </DialogBody>
         <DialogFooter>
@@ -196,12 +212,11 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
   const item = data?.data
 
   const personnelConfirm = usePersonnelConfirmPurchase(id)
-  const registerDelivery = useRegisterDelivery(id)
-  const deliveryConfirm = useDeliveryConfirmPurchase(id)
+  const completePurchase = useCompletePurchase(id)
   const rejectRequest = useRejectPurchaseRequest(id)
 
   const [showSetTerms, setShowSetTerms] = useState(false)
-  const [showConfirmDialog, setShowConfirmDialog] = useState<'personnel-confirm' | 'delivery' | 'delivery-confirm' | null>(null)
+  const [showConfirmDialog, setShowConfirmDialog] = useState<'personnel-confirm' | 'complete' | null>(null)
   const [showRejectDialog, setShowRejectDialog] = useState(false)
 
   if (isLoading) {
@@ -221,15 +236,14 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
   const statusVariant = (purchaseRequestStatusVariants[item.status] as any) ?? 'secondary'
   const nextAction = PURCHASE_REQUEST_NEXT_ACTION[item.status]
 
-  const statusOrder = ['PENDING', 'TERMS_SET', 'PERSONNEL_CONFIRMED', 'DELIVERED', 'DELIVERY_CONFIRMED', 'COMPLETED']
-  // activeStep: مرحله‌ای که الان باید انجام شود (1-based از ۱ تا ۷)
-  // PENDING→2, TERMS_SET→3, PERSONNEL_CONFIRMED→4, DELIVERED→5, DELIVERY_CONFIRMED→6, COMPLETED→7
-  const activeStep = Math.min(statusOrder.indexOf(item.status) + 2, 7)
+  const statusOrder = ['PENDING', 'TERMS_SET', 'CONFIRMED', 'COMPLETED']
+  // activeStep: مرحله‌ای که الان باید انجام شود (1-based از ۱ تا ۵)
+  // PENDING→2, TERMS_SET→3, CONFIRMED→4, COMPLETED→5
+  const activeStep = Math.min(statusOrder.indexOf(item.status) + 2, 5)
 
   const canSetTerms = (isFullAccess || isSupplier) && item.status === 'PENDING'
   const canPersonnelConfirm = (isFullAccess || isPersonnel) && item.status === 'TERMS_SET'
-  const canDelivery = (isFullAccess || isSupplier) && item.status === 'PERSONNEL_CONFIRMED'
-  const canDeliveryConfirm = (isFullAccess || isPersonnel) && item.status === 'DELIVERED'
+  const canComplete = (isFullAccess || isSupplier) && item.status === 'CONFIRMED'
   const canReject = isFullAccess && !['COMPLETED', 'REJECTED', 'CANCELLED'].includes(item.status)
 
   return (
@@ -256,16 +270,10 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
                 تأیید خرید
               </Button>
             )}
-            {canDelivery && (
-              <Button variant="primary" size="sm" onClick={() => setShowConfirmDialog('delivery')}>
-                <KeenIcon icon="delivery" className="me-1.5 size-4" />
-                ثبت تحویل کالا
-              </Button>
-            )}
-            {canDeliveryConfirm && (
-              <Button variant="primary" size="sm" onClick={() => setShowConfirmDialog('delivery-confirm')}>
-                <KeenIcon icon="check-circle" className="me-1.5 size-4" />
-                تأیید دریافت کالا
+            {canComplete && (
+              <Button variant="primary" size="sm" onClick={() => setShowConfirmDialog('complete')}>
+                <KeenIcon icon="file-up" className="me-1.5 size-4" />
+                بارگزاری فاکتور و تکمیل
               </Button>
             )}
             {canReject && (
@@ -343,6 +351,14 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
                     <p className="text-sm font-bold">{formatCurrency(Number(item.downPayment ?? 0))}</p>
                   </div>
                   <div className="rounded-lg bg-muted/30 px-4 py-3">
+                    <p className="text-xs text-muted-foreground mb-1">هزینه خدمات</p>
+                    <p className="text-sm font-bold text-warning">{formatCurrency(Number(item.serviceFee ?? 0))}</p>
+                  </div>
+                  <div className="rounded-lg bg-muted/30 px-4 py-3">
+                    <p className="text-xs text-muted-foreground mb-1">مبلغ باقیمانده</p>
+                    <p className="text-sm font-bold">{formatCurrency(Number(item.totalAmount ?? 0) - Number(item.downPayment ?? 0) + Number(item.serviceFee ?? 0))}</p>
+                  </div>
+                  <div className="rounded-lg bg-muted/30 px-4 py-3">
                     <p className="text-xs text-muted-foreground mb-1">تعداد اقساط</p>
                     <p className="text-sm font-bold">{item.installmentCount} قسط</p>
                   </div>
@@ -350,6 +366,12 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
                     <p className="text-xs text-muted-foreground mb-1">هر قسط (ماهانه)</p>
                     <p className="text-sm font-bold text-primary">{formatCurrency(Number(item.installmentValue))}</p>
                   </div>
+                  {Number(item.monthAmount ?? 0) > 0 && (
+                    <div className="rounded-lg bg-muted/30 px-4 py-3">
+                      <p className="text-xs text-muted-foreground mb-1">مبلغ ماه اول (اضافی)</p>
+                      <p className="text-sm font-bold text-info">{formatCurrency(Number(item.monthAmount))}</p>
+                    </div>
+                  )}
                   {item.termsSetAt && (
                     <div className="sm:col-span-2">
                       <p className="text-xs text-muted-foreground">تاریخ تعیین شرایط: {toJalaliDateTime(item.termsSetAt)}</p>
@@ -385,7 +407,7 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
             )}
 
             {/* دکمه صدور معرفی‌نامه */}
-            {isFullAccess && item.status === 'PERSONNEL_CONFIRMED' && (
+            {/* {isFullAccess && item.status === 'CONFIRMED' && (
               <Card className="border-dashed border-primary/30 bg-primary/5">
                 <CardContent className="flex items-center justify-between py-4">
                   <div>
@@ -400,7 +422,7 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
                   </Link>
                 </CardContent>
               </Card>
-            )}
+            )} */}
           </div>
 
           {/* ستون سمت — workflow */}
@@ -413,9 +435,7 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
                 <WorkflowStep step={1} label="ثبت درخواست توسط پرسنل" done={activeStep > 1} active={activeStep === 1} />
                 <WorkflowStep step={2} label="تعیین شرایط توسط فروشگاه" done={activeStep > 2} active={activeStep === 2} />
                 <WorkflowStep step={3} label="تأیید خرید توسط پرسنل" done={activeStep > 3} active={activeStep === 3} />
-                <WorkflowStep step={4} label="ثبت تحویل توسط فروشگاه" done={activeStep > 4} active={activeStep === 4} />
-                <WorkflowStep step={5} label="تأیید دریافت توسط پرسنل" done={activeStep > 5} active={activeStep === 5} />
-                <WorkflowStep step={6} label="اقساط ثبت و کسر می‌شود" done={activeStep > 6} active={activeStep === 6} />
+                <WorkflowStep step={4} label="بارگزاری فاکتور و ایجاد قسط" done={activeStep > 4} active={activeStep === 4} />
 
                 {nextAction && (
                   <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
@@ -463,37 +483,16 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={showConfirmDialog === 'delivery'} onOpenChange={(v) => { if (!v) setShowConfirmDialog(null) }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>ثبت تحویل کالا</AlertDialogTitle>
-            <AlertDialogDescription>آیا کالا به پرسنل تحویل داده شده است؟</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>انصراف</AlertDialogCancel>
-            <AlertDialogAction onClick={async () => { await registerDelivery.mutateAsync(); setShowConfirmDialog(null) }}>
-              بله، تحویل داده شد
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog open={showConfirmDialog === 'delivery-confirm'} onOpenChange={(v) => { if (!v) setShowConfirmDialog(null) }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>تأیید دریافت کالا</AlertDialogTitle>
-            <AlertDialogDescription>
-              آیا کالا را دریافت کرده‌اید؟ پس از تأیید، اقساط ماهانه از اعتبار شما کسر خواهد شد.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>انصراف</AlertDialogCancel>
-            <AlertDialogAction onClick={async () => { await deliveryConfirm.mutateAsync(); setShowConfirmDialog(null) }}>
-              بله، کالا را دریافت کردم
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* دیالوگ تکمیل خرید و بارگزاری فاکتور */}
+      <CompleteDialog
+        open={showConfirmDialog === 'complete'}
+        onClose={() => setShowConfirmDialog(null)}
+        onSubmit={async (data) => {
+          await completePurchase.mutateAsync(data)
+          setShowConfirmDialog(null)
+          router.refresh()
+        }}
+      />
 
       <AlertDialog open={showRejectDialog} onOpenChange={setShowRejectDialog}>
         <AlertDialogContent>
@@ -517,5 +516,74 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
         </AlertDialogContent>
       </AlertDialog>
     </>
+  )
+}
+
+function CompleteDialog({
+  open,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean
+  onClose: () => void
+  onSubmit: (data: { invoiceNumber: string; invoiceDate: string; invoiceFileUrl: string }) => Promise<void>
+}) {
+  const [invoiceNumber, setInvoiceNumber] = useState('')
+  const [invoiceDate, setInvoiceDate] = useState('')
+  const [invoiceFileUrl, setInvoiceFileUrl] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+
+  const handleSubmit = async () => {
+    if (!invoiceNumber || !invoiceDate || !invoiceFileUrl) {
+      return
+    }
+    setSubmitting(true)
+    try {
+      await onSubmit({ invoiceNumber, invoiceDate, invoiceFileUrl })
+      // Reset form
+      setInvoiceNumber('')
+      setInvoiceDate('')
+      setInvoiceFileUrl('')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>بارگزاری فاکتور و تکمیل خرید</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="space-y-4">
+          <div className="space-y-1.5">
+            <Label>شماره فاکتور <span className="text-destructive">*</span></Label>
+            <Input value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} placeholder="مثال: INV-12345" />
+          </div>
+          <div className="space-y-1.5">
+            <Label>تاریخ فاکتور <span className="text-destructive">*</span></Label>
+            <Input type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label>فایل فاکتور <span className="text-destructive">*</span></Label>
+            <Input
+              type="url"
+              value={invoiceFileUrl}
+              onChange={(e) => setInvoiceFileUrl(e.target.value)}
+              placeholder="https://example.com/invoice.pdf"
+              dir="ltr"
+            />
+            <p className="text-xs text-muted-foreground">فعلاً آدرس فایل را وارد کنید. آپلود فایل در نسخه بعدی اضافه می‌شود.</p>
+          </div>
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={submitting}>انصراف</Button>
+          <Button variant="primary" onClick={handleSubmit} disabled={!invoiceNumber || !invoiceDate || !invoiceFileUrl || submitting}>
+            {submitting ? 'در حال ثبت...' : 'تکمیل خرید'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

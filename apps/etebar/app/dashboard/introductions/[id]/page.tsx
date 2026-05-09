@@ -41,8 +41,6 @@ export default async function IntroductionDetailPage({ params }: PageProps) {
       personnel: true,
       supplier: true,
       contract: true,
-      purchaseRequest: true,
-      installments: { orderBy: { createdAt: 'desc' } },
     },
   })
   if (!item) notFound()
@@ -51,7 +49,6 @@ export default async function IntroductionDetailPage({ params }: PageProps) {
   const usedAmount = Number(item.usedAmount)
   const remainingAmount = Math.max(monthlyLimit - usedAmount, 0)
   const progress = monthlyLimit > 0 ? Math.min(Math.round((usedAmount / monthlyLimit) * 100), 100) : 0
-  const lastInstallment = item.installments[0]
 
   return (
     <>
@@ -81,7 +78,6 @@ export default async function IntroductionDetailPage({ params }: PageProps) {
                 <Row label="کد ملی" value={<span className="font-mono text-xs">{item.personnel.nationalCode}</span>} />
                 <Row label="تأمین‌کننده" value={<Link href={`/dashboard/suppliers/${item.supplierId}`} className="hover:text-primary">{item.supplier.name}</Link>} />
                 <Row label="قرارداد" value={item.contract ? <Link href={`/dashboard/contracts/${item.contractId}`} className="hover:text-primary">{item.contract.contractNumber}</Link> : '—'} />
-                <Row label="درخواست خرید اعتباری" value={item.purchaseRequestId ? <Link href={`/dashboard/purchase-requests/${item.purchaseRequestId}`} className="hover:text-primary">{item.purchaseRequestId.slice(0,8)}</Link> : null} />
               </CardContent>
             </Card>
             <Card>
@@ -106,10 +102,8 @@ export default async function IntroductionDetailPage({ params }: PageProps) {
               <CardHeader><CardTitle>آمار استفاده</CardTitle></CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2"><div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">میزان مصرف</span><span>{progress}%</span></div><Progress value={progress} /></div>
-                <div className="grid grid-cols-2 gap-4">
-                  <Row label="تعداد خرید" value={item.installments.length} />
-                  <Row label="آخرین ثبت" value={lastInstallment ? toJalali(lastInstallment.invoiceDate) : '—'} />
-                </div>
+                
+                <Row label="مانده اعتبار" value={formatNumber(monthlyLimit - usedAmount)} />
               </CardContent>
             </Card>
             <Card>
@@ -118,7 +112,6 @@ export default async function IntroductionDetailPage({ params }: PageProps) {
                 <Link href={`/dashboard/introductions/${item.id}/print`}><Button variant="primary" className="w-full">چاپ معرفی‌نامه</Button></Link>
                 <Link href={`/dashboard/personnel/${item.personnelId}`}><Button variant="outline" className="w-full">مشاهده پرسنل</Button></Link>
                 <Link href={`/dashboard/suppliers/${item.supplierId}`}><Button variant="outline" className="w-full">مشاهده تأمین‌کننده</Button></Link>
-                item.purchaseRequestId && <Link href={`/dashboard/purchase-requests/${item.purchaseRequestId}`}><Button variant="outline" className="w-full">مشاهده درخواست خرید</Button></Link>
               </CardContent>
             </Card>
           </div>

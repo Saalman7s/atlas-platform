@@ -8,6 +8,7 @@ import type {
   PurchaseRequestPersonnelValues,
   PurchaseRequestSetTermsValues,
   PurchaseRequestRejectValues,
+  PurchaseRequestCompleteValues,
 } from '@/lib/validations/introduction-request'
 
 export interface PurchaseRequestListParams {
@@ -82,7 +83,7 @@ export function usePersonnelConfirmPurchase(id: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () =>
-      apiFetch(`/api/purchase-requests/${id}/personnel-confirm`, {
+      apiFetch(`/api/purchase-requests/${id}/confirm`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ confirmed: true }),
@@ -96,39 +97,20 @@ export function usePersonnelConfirmPurchase(id: string) {
   })
 }
 
-export function useRegisterDelivery(id: string) {
+export function useCompletePurchase(id: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () =>
-      apiFetch(`/api/purchase-requests/${id}/delivery`, {
+    mutationFn: (data: PurchaseRequestCompleteValues) =>
+      apiFetch(`/api/purchase-requests/${id}/complete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ delivered: true }),
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['purchase-requests'] })
-      qc.invalidateQueries({ queryKey: ['purchase-requests', id] })
-      toast.success('تحویل کالا با موفقیت ثبت شد')
-    },
-    onError: (err: Error) => toast.error(err.message),
-  })
-}
-
-export function useDeliveryConfirmPurchase(id: string) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: () =>
-      apiFetch(`/api/purchase-requests/${id}/delivery-confirm`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ confirmed: true }),
+        body: JSON.stringify(data),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['purchase-requests'] })
       qc.invalidateQueries({ queryKey: ['purchase-requests', id] })
       qc.invalidateQueries({ queryKey: ['installments'] })
-      qc.invalidateQueries({ queryKey: ['credits'] })
-      toast.success('تحویل کالا تأیید شد و اقساط ثبت گردید')
+      toast.success('خرید تکمیل شد و قسط ایجاد گردید')
     },
     onError: (err: Error) => toast.error(err.message),
   })

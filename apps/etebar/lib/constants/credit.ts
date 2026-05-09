@@ -72,9 +72,7 @@ export const INTRODUCTION_REQUEST_STATUS_TRANSITIONS: Record<string, string[]> =
 export const purchaseRequestStatusLabels: Record<string, string> = {
   PENDING: 'در انتظار بررسی فروشگاه',
   TERMS_SET: 'شرایط تعیین شد',
-  PERSONNEL_CONFIRMED: 'تأیید پرسنل',
-  DELIVERED: 'تحویل ثبت شد',
-  DELIVERY_CONFIRMED: 'تحویل تأیید شد',
+  CONFIRMED: 'تأیید شده',
   COMPLETED: 'تکمیل شد',
   REJECTED: 'رد شده',
   CANCELLED: 'لغو شده',
@@ -83,9 +81,7 @@ export const purchaseRequestStatusLabels: Record<string, string> = {
 export const purchaseRequestStatusVariants: Record<string, 'warning' | 'success' | 'destructive' | 'outline' | 'primary' | 'info'> = {
   PENDING: 'warning',
   TERMS_SET: 'info',
-  PERSONNEL_CONFIRMED: 'primary',
-  DELIVERED: 'primary',
-  DELIVERY_CONFIRMED: 'success',
+  CONFIRMED: 'primary',
   COMPLETED: 'success',
   REJECTED: 'destructive',
   CANCELLED: 'outline',
@@ -95,9 +91,7 @@ export const purchaseRequestStatusVariants: Record<string, 'warning' | 'success'
 export const PURCHASE_REQUEST_NEXT_ACTION: Record<string, { label: string; action: string; role: 'supplier' | 'personnel' | 'admin' } | null> = {
   PENDING: { label: 'تعیین مبلغ و اقساط', action: 'set-terms', role: 'supplier' },
   TERMS_SET: { label: 'تأیید خرید توسط پرسنل', action: 'personnel-confirm', role: 'personnel' },
-  PERSONNEL_CONFIRMED: { label: 'ثبت تحویل کالا', action: 'delivery', role: 'supplier' },
-  DELIVERED: { label: 'تأیید تحویل توسط پرسنل', action: 'delivery-confirm', role: 'personnel' },
-  DELIVERY_CONFIRMED: null,
+  CONFIRMED: { label: 'بارگزاری فاکتور و تکمیل', action: 'complete', role: 'supplier' },
   COMPLETED: null,
   REJECTED: null,
   CANCELLED: null,
