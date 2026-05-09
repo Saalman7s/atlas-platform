@@ -1019,6 +1019,135 @@ describe('calculatePurchaseTerms', () => {
 
 ---
 
+## نکات مهم برای Session بعدی
+
+### 1. خطاهای TypeScript Frontend (باید رفع شود)
+
+فایل‌های زیر به‌روزرسانی نیاز دارند چون هنوز از `purchaseRequestId` در `Introduction` استفاده می‌کنند:
+
+- `app/dashboard/introductions/[id]/page.tsx` - حذف ارجاعات به `purchaseRequest` و `purchaseRequestId`
+- سایر صفحات مرتبط با Introduction که ممکن است از این relation استفاده کنند
+
+**راه‌حل:** فرایند Introduction و PurchaseRequest کاملاً جدا شده‌اند. باید UI را به‌روزرسانی کنیم تا این جدایی را منعکس کند.
+
+### 2. Validation Schemas نیاز به به‌روزرسانی
+
+فایل `apps/etebar/lib/validations/introduction-request.ts` باید به‌روزرسانی شود:
+
+- `purchaseRequestSetTermsSchema` - حذف `installmentValue` (محاسبه خودکار می‌شود)
+- `introductionRequestFormSchema` - حذف `creditRequestId` (دیگر استفاده نمی‌شود)
+- ایجاد schema های جدید:
+  - `purchaseRequestConfirmSchema` (اگر نیاز به پارامتر باشد)
+  - `purchaseRequestRejectSchema` (فعلاً وجود دارد - بررسی شود)
+  - `purchaseRequestCompleteSchema` (برای بارگزاری فاکتور)
+
+### 3. Service Fee Rate باید از تنظیمات خوانده شود
+
+در `apps/etebar/app/api/purchase-requests/[id]/set-terms/route.ts` خط 26:
+```typescript
+const serviceFeeRate = 0.02 // 2% - باید از تنظیمات سیستم خوانده شود
+```
+
+**راه‌حل پیشنهادی:**
+- اضافه کردن `serviceFeeRate` به جدول `Organization` یا `Settings`
+- یا ایجاد جدول `SystemSettings` برای تنظیمات عمومی
+- مقدار پیش‌فرض: 0.02 (2%)
+
+### 4. PXD Code Generation
+
+در `apps/etebar/app/api/purchase-requests/[id]/complete/route.ts` خط 82:
+```typescript
+pxdCode: `PXD-${Date.now()}`, // کد موقت - باید از سیستم مالی دریافت شود
+```
+
+**راه‌حل:** باید یک الگوریتم مناسب برای تولید کد PXD طراحی شود یا از API مالی دریافت شود.
+
+### 5. File Upload برای فاکتور
+
+Endpoint `complete` فعلاً `invoiceFileUrl` را به صورت string دریافت می‌کند. نیاز به:
+
+- پیاده‌سازی upload handler برای فایل‌های فاکتور
+- استفاده از `@atlas/s3` package برای ذخیره در S3
+- یا ذخیره در `/public/uploads/invoices/` با نام یکتا
+
+### 6. Frontend Components نیاز به ایجاد/به‌روزرسانی
+
+صفحات و کامپوننت‌های زیر باید ایجاد یا به‌روزرسانی شوند:
+
+**صفحه جزئیات درخواست خرید:**
+- نمایش اعتبار کلی و باقیمانده (به جای اعتبار کلی تنها)
+- نمایش `serviceFee` و `monthAmount` در جزئیات
+- دکمه "تأیید" برای پرسنل (وضعیت TERMS_SET)
+- فرم بارگزاری فاکتور برای فروشگاه (وضعیت CONFIRMED)
+
+**فرم ایجاد درخواست خرید:**
+- حذف انتخاب `creditRequest`
+- نمایش اعتبار باقیمانده به صورت real-time
+- غیرفعال کردن دکمه ثبت در صورت عدم اعتبار کافی
+
+**فرم تعیین شرایط (فروشگاه):**
+- نمایش محاسبه خودکار `serviceFee` پس از وارد کردن مبلغ
+- نمایش پیش‌نمایش اقساط با رُندسازی
+- نمایش مبلغ ماه اول (monthAmount)
+
+### 7. تست‌های End-to-End
+
+سناریوهای زیر باید تست شوند:
+
+1. **سناریو کامل خرید موفق:**
+   - پرسنل درخواست می‌دهد (PENDING)
+   - فروشگاه شرایط تعیین می‌کند (TERMS_SET)
+   - پرسنل تأیید می‌کند (CONFIRMED)
+   - فروشگاه فاکتور بارگزاری می‌کند (COMPLETED)
+   - قسط ایجاد می‌شود و از اعتبار کسر می‌شود
+
+2. **سناریو رد درخواست:**
+   - رد در مرحله PENDING
+   - رد در مرحله TERMS_SET
+   - رد در مرحله CONFIRMED
+
+3. **سناریو عدم اعتبار کافی:**
+   - تلاش برای تعیین شرایط با قسط بیشتر از اعتبار باقیمانده
+   - نمایش پیام خطای مناسب
+
+4. **سناریو محاسبات:**
+   - بررسی صحت محاسبه serviceFee
+   - بررسی صحت رُندسازی اقساط
+   - بررسی صحت محاسبه monthAmount
+
+### 8. Migration برای داده‌های موجود
+
+اگر در دیتابیس production داده‌های قدیمی با status های `PERSONNEL_CONFIRMED` یا `DELIVERED` وجود دارد:
+
+```sql
+-- Migration script برای به‌روزرسانی status های قدیمی
+UPDATE "PurchaseRequest" 
+SET status = 'CONFIRMED' 
+WHERE status = 'PERSONNEL_CONFIRMED';
+
+UPDATE "PurchaseRequest" 
+SET status = 'COMPLETED' 
+WHERE status = 'DELIVERED';
+```
+
+### 9. Endpoints قدیمی را حذف کنید
+
+پوشه‌های `.old` را پس از اطمینان از عملکرد صحیح حذف کنید:
+```bash
+rm -rf apps/etebar/app/api/purchase-requests/[id]/.delivery.old
+rm -rf apps/etebar/app/api/purchase-requests/[id]/.delivery-confirm.old
+rm -rf apps/etebar/app/api/purchase-requests/[id]/.personnel-confirm.old
+```
+
+### 10. Documentation
+
+مستندات API را به‌روزرسانی کنید:
+- Swagger/OpenAPI spec (اگر وجود دارد)
+- Postman collection
+- README برای توسعه‌دهندگان frontend
+
+---
+
 ## منابع
 
 - [Prisma Schema](../../../packages/core/database/prisma/etebar/schema.prisma)
