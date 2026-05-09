@@ -2,6 +2,116 @@
 
 ## [Unreleased]
 
+## 2025-04-14: Purchase Request Workflow — Complete Implementation
+
+### فرآیند خرید اعتباری — پیاده‌سازی کامل
+
+**مسئله:**
+- فرآیند خرید اعتباری نیاز به ساده‌سازی داشت (از 6 مرحله به 4 مرحله)
+- نیاز به سیستم کدگذاری استاندارد حسابداری ایرانی برای اسناد مالی
+- نرخ کارمزد خدمات باید از تنظیمات سیستم خوانده شود (نه هاردکد)
+- نیاز به سیستم آپلود فایل واقعی برای فاکتورها و قراردادها
+
+**راه‌حل:**
+
+#### 1. ساده‌سازی Workflow (6 → 4 مرحله)
+- **قبل**: PENDING → TERMS_SET → PERSONNEL_CONFIRMED → DELIVERED → DELIVERY_CONFIRMED → COMPLETED
+- **بعد**: PENDING → TERMS_SET → CONFIRMED → COMPLETED
+- حذف مراحل تحویل و تأیید تحویل
+- یکپارچه‌سازی تأیید پرسنل و تکمیل خرید
+- به‌روزرسانی `purchaseRequestStatusLabels` و `PURCHASE_REQUEST_NEXT_ACTION`
+
+#### 2. سیستم کدگذاری PXD (استاندارد حسابداری ایرانی)
+- **فرمت**: `YYYY-CC-NNNNNN`
+  - `YYYY`: سال شمسی (4 رقم، مثلاً 1405)
+  - `CC`: کد دسته‌بندی (2 رقم، 01-06)
+  - `NNNNNN`: شماره سریال (6 رقم، 000001-999999)
+- **دسته‌بندی‌ها**:
+  - 01: معرفی‌نامه
+  - 02: درخواست خرید
+  - 03: هزینه
+  - 04: قسط
+  - 05: ترفیع
+  - 06: قرارداد
+- **مثال**: `1405-04-000123` (قسط شماره 123 در سال 1405)
+- تابع `generatePxdCode(category)` با تولید خودکار شماره سریال
+- تابع `validatePxdCode()` و `parsePxdCode()` برای اعتبارسنجی
+- تابع کمکی `getJalaliYear()` در `@atlas/persian-date`
+
+#### 3. نرخ کارمزد از تنظیمات سیستم
+- اضافه شدن `service_fee_rate` به `SystemSetting` (پیش‌فرض: 0.02 = 2%)
+- تابع `getServiceFeeRate()` برای خواندن از دیتابیس
+- API route `set-terms` به‌روزرسانی شد تا از تنظیمات بخواند
+- قابل تغییر از طریق صفحه تنظیمات سیستم
+
+#### 4. سیستم آپلود فایل با MinIO/S3
+**Backend:**
+- پکیج `@atlas/s3` با کلاس `S3Service` کامل شد:
+  - `upload()`, `download()`, `delete()`
+  - `getPresignedUrl()`, `getPresignedUploadUrl()`
+  - `listFiles()`, `healthCheck()`, `ensureBucket()`
+- API endpoint `POST /api/upload` با validation:
+  - حداکثر حجم: 10MB
+  - تولید نام فایل یونیک با timestamp
+  - ذخیره metadata (uploaded-by, original-name)
+- **Buckets استاندارد**: invoices, contracts, documents, personnel, suppliers
+
+**Frontend:**
+- Hook `useFileUpload()` برای React Query integration
+- Hook `useMultiFileUpload()` برای آپلود چند فایل
+- کامپوننت `<FileUpload />` با UI کامل:
+  - انتخاب فایل با دکمه یا drag-and-drop
+  - نمایش پیشرفت آپلود
+  - Validation حجم و نوع فایل
+  - پیش‌نمایش فایل آپلود شده
+  - دکمه حذف و انتخاب مجدد
+- `CompleteDialog` به‌روزرسانی شد: حذف URL input، اضافه `<FileUpload />`
+- ساختار پوشه: `/invoices/YYYY/MM/timestamp-random-filename.ext`
+
+**Docker:**
+- MinIO به `docker-compose.dev.yml` اضافه شد
+- Port 9000 (API) و 9001 (Console) expose شدند
+- متغیرهای محیطی S3 به سرویس etebar اضافه شدند
+- Health check برای MinIO
+
+**فایل‌های ایجاد شده:**
+- `apps/etebar/lib/utils/pxd-generator.ts` — تولید کد PXD با فرمت استاندارد
+- `apps/etebar/app/api/upload/route.ts` — API endpoint آپلود فایل
+- `apps/etebar/components/ui/file-upload.tsx` — کامپوننت آپلود فایل
+- `apps/etebar/hooks/use-file-upload.ts` — Hook آپلود فایل
+- `packages/core/s3/src/index.ts` — سرویس S3 کامل (قبلاً stub بود)
+
+**فایل‌های به‌روزرسانی شده:**
+- `apps/etebar/app/api/purchase-requests/[id]/complete/route.ts` — استفاده از `generatePxdCode()`
+- `apps/etebar/app/api/purchase-requests/[id]/set-terms/route.ts` — استفاده از `getServiceFeeRate()`
+- `apps/etebar/app/dashboard/purchase-requests/[id]/page.tsx` — استفاده از `<FileUpload />`
+- `apps/etebar/lib/settings/get-settings.ts` — اضافه `getServiceFeeRate()`
+- `apps/etebar/lib/constants/credit.ts` — به‌روزرسانی workflow constants
+- `apps/etebar/lib/validations/introduction-request.ts` — validation schemas
+- `apps/etebar/hooks/use-purchase-requests.ts` — حذف hooks قدیمی، اضافه `useCompletePurchase`
+- `apps/etebar/.env.example` — اضافه متغیرهای S3
+- `packages/core/persian-date/src/format.ts` — اضافه `getJalaliYear()`
+- `packages/core/persian-date/src/index.ts` — export `getJalaliYear`
+- `packages/core/database/prisma/etebar/seed.ts` — اضافه `service_fee_rate`
+- `packages/core/s3/package.json` — اضافه dependency `minio`
+- `docker-compose.dev.yml` — اضافه متغیرهای S3 و dependency به MinIO
+- `docs/etebar/process/02-KHARIDE-ETEBARI.md` — به‌روزرسانی کامل مستندات
+
+**فایل‌های حذف شده:**
+- `apps/etebar/app/api/purchase-requests/[id]/.delivery.old/` — endpoint قدیمی
+- `apps/etebar/app/api/purchase-requests/[id]/.delivery-confirm.old/` — endpoint قدیمی
+- `apps/etebar/app/api/purchase-requests/[id]/.personnel-confirm.old/` — endpoint قدیمی
+
+**تست و اعتبارسنجی:**
+- ✅ TypeScript: 0 خطا
+- ✅ Build: موفقیت‌آمیز
+- ✅ Migration: اجرا شد
+- ✅ Seed: service_fee_rate اضافه شد
+
+**مستندات:**
+- `docs/etebar/process/02-KHARIDE-ETEBARI.md` — 1080+ خط، کامل و به‌روز
+- همه چک‌لیست‌ها تکمیل شدند ✅
+
 ## 2025-05-09: Credit Allocation Process — Bulk Import Frontend
 
 ### تخصیص اعتبار — رابط کاربری ورود تجمیعی
