@@ -1,65 +1,74 @@
-# فرایند تخصیص اعتبار (Credit Allocation)
+# فرایند تخصیص اعتبار (Credit Allocation Process)
 
-## خلاصه فرایند
+## نمای کلی
 
-سیستم دو روش برای تخصیص اعتبار ماهیانه به پرسنل دارد:
+این سند فرایند تخصیص و به‌روزرسانی اعتبار ماهیانه پرسنل را شرح می‌دهد. دو مسیر اصلی وجود دارد:
 
-1. **درخواست انفرادی**: کارمند یا اپراتور به صورت دستی درخواست اعتبار ثبت می‌کند
-2. **ورود تجمیعی**: مالی ماهیانه فایل Excel با لیست اعتبارات به‌روز را ارسال می‌کند
+1. **درخواست انفرادی (Manual Request)**: کارمند یا اپراتور به صورت دستی درخواست اعتبار ثبت می‌کند
+2. **ورود تجمیعی (Bulk Import)**: مالی ماهیانه فایل Excel با لیست اعتبارات به‌روز ارسال می‌کند
 
-## انواع پرسنل
+---
+
+## انواع پرسنل و قوانین اعتبار
 
 ### 1. رسمی / قراردادی (PERMANENT / CONTRACT)
-- اعتبار ماهیانه دارند
-- اقساط از حقوق کسر می‌شود
-- سه نوع استخدام رسمی:
-  - استخدام قدیم (OLD_HIRE)
-  - بند واو (CLAUSE_VAV)
-  - بند دال (CLAUSE_DAL)
+- **دارای اعتبار ماهیانه**: بله
+- **نحوه پرداخت اقساط**: کسر از حقوق
+- **انواع استخدام رسمی**:
+  - `OLD_HIRE`: استخدام قدیم
+  - `CLAUSE_VAV`: بند واو
+  - `CLAUSE_DAL`: بند دال
 
 ### 2. ارکان ثالث (THIRD_PARTY)
-- اعتبار ماهیانه ندارند
-- خرید با چک انجام می‌دهند
-- فقط معرفی‌نامه صادر می‌شود (اثبات اشتغال)
-- فروشنده مستقیماً چک دریافت می‌کند
+- **دارای اعتبار ماهیانه**: خیر
+- **نحوه پرداخت**: چک (مستقیم به فروشنده)
+- **نقش سیستم**: صدور معرفی‌نامه (اثبات اشتغال)
+- **نمایش اقساط**: فقط برای اطلاع فروشنده (تأیید پرداخت توسط فروشگاه)
 
-## ساختار داده
+---
 
-### Personnel Model
+## ساختار داده‌ها
+
+### Personnel Model (Updated)
 ```prisma
 model Personnel {
-  // اطلاعات پایه
-  personnelCode        String
-  nationalCode         String
+  // شناسایی
+  personnelCode        String   @unique
+  nationalCode         String   @unique
   firstName            String
   lastName             String
-  mobile               String
+  mobile               String   @unique
   
-  // اطلاعات سازمانی
-  organizationalUnitId String?              // واحد سازمانی (از چارت)
-  position             String?              // سمت
-  workCity             String?              // شهر محل خدمت
+  // سازمانی
+  organizationalUnitId String?
+  position             String?
+  workCity             String?              // از لیست شهرهای خراسان رضوی
   
-  // اطلاعات استخدامی
+  // استخدامی
   employmentType       EmploymentType       // PERMANENT | CONTRACT | THIRD_PARTY
   permanentType        PermanentType?       // OLD_HIRE | CLAUSE_VAV | CLAUSE_DAL
   employmentDate       DateTime?
   employmentStatus     EmploymentStatus     // ACTIVE | RETIRED
-  isCooperativeMember  Boolean              // عضو تعاونی؟
+  isCooperativeMember  Boolean @default(false)
   
-  // اطلاعات مالی
+  // مالی
   bankName             String?
   bankAccount          String?
   shebaNumber          String?
-  cardNumber           String?              // شماره کارت
+  cardNumber           String?
   
   // اعتبار (محاسبه‌ای)
-  monthlyLimit         Decimal              // سقف ماهیانه (از CreditRequest)
-  currentDebt          Decimal              // بدهی جاری
+  monthlyLimit         Decimal @default(0)  // سقف ماهیانه (از مالی)
+  currentDebt          Decimal @default(0)  // بدهی جاری
+  
+  // روابط
+  organizationalUnit   OrganizationalUnit? @relation(...)
+  creditRequests       CreditRequest[]
+  installments         Installment[]
 }
 ```
 
-### OrganizationalUnit Model
+### OrganizationalUnit Model (New)
 ```prisma
 model OrganizationalUnit {
   id             String   @id @default(uuid())
@@ -67,25 +76,55 @@ model OrganizationalUnit {
   code           String   // مثل "1.1.4.2"
   title          String   // مثل "حسابداری حقوق و دستمزد"
   level          Int      // عمق در درخت (0 = ریشه)
-  type           String   // نوع واحد (مدیریت، واحد، ستاد، ...)
-  parentId       String?  // واحد بالادستی
+  type           String   // نوع: مدیریت، واحد، ستاد، پروژه، ...
+  parentId       String?
   
-  parent         OrganizationalUnit?  @relation("OrgUnitHierarchy", fields: [parentId])
+  parent         OrganizationalUnit?  @relation("OrgUnitHierarchy")
   children       OrganizationalUnit[] @relation("OrgUnitHierarchy")
   personnel      Personnel[]
+  
+  @@unique([organizationId, code])
 }
 ```
 
-## فرایند 1: درخواست انفرادی
+### CreditImport Model (To Be Created)
+```prisma
+model CreditImport {
+  id             String    @id @default(uuid())
+  organizationId String
+  fileName       String
+  fileSize       Int
+  status         ImportStatus  // PENDING | PROCESSING | COMPLETED | FAILED
+  uploadedById   String
+  uploadedAt     DateTime  @default(now())
+  processedAt    DateTime?
+  summary        Json?     // {total, updated, unchanged, notFound, ...}
+  report         Json?     // آرایه details
+  errorMessage   String?
+  
+  uploadedBy     User      @relation(...)
+  organization   Organization @relation(...)
+}
+
+enum ImportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+```
+
+---
+
+## فرایند 1: درخواست انفرادی (Manual Credit Request)
 
 ### مراحل
-1. کارمند یا اپراتور وارد پنل می‌شود
-2. درخواست اعتبار جدید ثبت می‌کند
-3. مالی درخواست را بررسی می‌کند
-4. مالی مبلغ اعتبار ماهیانه را تأیید می‌کند
-5. سیستم `monthlyLimit` پرسنل را به‌روز می‌کند
+1. **ثبت درخواست**: کارمند یا اپراتور درخواست اعتبار جدید ایجاد می‌کند
+2. **بررسی مالی**: واحد مالی درخواست را بررسی می‌کند
+3. **تأیید/رد**: مالی مبلغ اعتبار ماهیانه را تأیید یا رد می‌کند
+4. **به‌روزرسانی**: در صورت تأیید، `Personnel.monthlyLimit` به‌روز می‌شود
 
-### API Endpoints
+### API Endpoints (Existing)
 ```
 POST   /api/credits              # ثبت درخواست جدید
 GET    /api/credits              # لیست درخواست‌ها
@@ -93,58 +132,91 @@ GET    /api/credits/:id          # جزئیات یک درخواست
 PATCH  /api/credits/:id/review   # بررسی و تأیید/رد
 ```
 
-### وضعیت‌های درخواست
+### وضعیت‌های CreditRequest
 - `PENDING`: در انتظار بررسی
 - `FINANCIAL_REVIEW`: در حال بررسی مالی
-- `APPROVED`: تأیید شده (اعتبار فعال)
+- `APPROVED`: تأیید شده → `Personnel.monthlyLimit` به‌روز شد
 - `REJECTED`: رد شده
 - `SUSPENDED`: تعلیق شده
 
+---
+
 ## فرایند 2: ورود تجمیعی (Bulk Import)
 
-### ساختار فایل Excel
+### ساختار فایل Excel ورودی
 ```
-| نام | نام خانوادگی | کد پرسنلی | کد ملی | اعتبار ماهیانه |
-|-----|--------------|-----------|--------|----------------|
-| رضا | کریمی        | P001      | 085... | 30000000       |
-| ...
-```
-
-### منطق Import
-1. فایل Excel آپلود می‌شود
-2. سیستم هر ردیف را پردازش می‌کند:
-   - جستجو با `personnelCode` + `nationalCode`
-   - فیلتر: فقط `employmentType IN (PERMANENT, CONTRACT)`
-   - محاسبه اختلاف با اعتبار قبلی
-3. گزارش تولید می‌شود:
-   - **به‌روز شده**: پرسنلی که اعتبارشان تغییر کرد
-   - **بدون تغییر**: اعتبار یکسان بود
-   - **یافت نشد**: کد پرسنلی در سیستم نیست
-   - **ارکان ثالث**: در لیست بود ولی نوع استخدامشان THIRD_PARTY است
-   - **جدید**: در لیست Excel هست ولی در سیستم نیست (نیاز به ایجاد پروفایل)
-
-### محاسبه اعتبار واقعی
-```
-اعتبار قابل استفاده = اعتبار ماهیانه - مجموع اقساط جاری ماه
+| نام | نام خانوادگی | کد پرسنلی | کد ملی     | اعتبار ماهیانه |
+|-----|--------------|-----------|------------|----------------|
+| رضا | کریمی        | P001      | 0851234567 | 30000000       |
+| مریم| احمدی        | P002      | 0852345678 | 25000000       |
 ```
 
-**مثال:**
-- اعتبار ماهیانه: 30,000,000 ریال
-- اقساط جاری (از خریدهای قبلی): 5,000,000 ریال
-- **اعتبار قابل استفاده: 25,000,000 ریال**
+**ستون‌های الزامی:**
+- نام
+- نام خانوادگی
+- کد پرسنلی
+- کد ملی
+- اعتبار ماهیانه
 
-### API Endpoints
-```
-POST   /api/credits/bulk-import           # آپلود فایل Excel
-GET    /api/credits/bulk-import/:id       # وضعیت import
-GET    /api/credits/bulk-import/:id/report # دانلود گزارش
+### منطق پردازش
+
+#### مرحله 1: Validation
+```typescript
+for (const row of excelRows) {
+  // 1. جستجوی پرسنل
+  const personnel = await db.personnel.findFirst({
+    where: {
+      personnelCode: row.personnelCode,
+      nationalCode: row.nationalCode,
+    },
+  })
+  
+  // 2. چک نوع استخدام
+  if (personnel && personnel.employmentType === 'THIRD_PARTY') {
+    results.push({ ...row, status: 'third_party_skipped' })
+    continue
+  }
+  
+  if (!personnel) {
+    results.push({ ...row, status: 'not_found' })
+    continue
+  }
+  
+  // 3. محاسبه diff
+  const oldLimit = personnel.monthlyLimit
+  const newLimit = row.monthlyLimit
+  const diff = newLimit - oldLimit
+  
+  if (diff === 0) {
+    results.push({ ...row, status: 'unchanged' })
+  } else {
+    // 4. به‌روزرسانی
+    await db.personnel.update({
+      where: { id: personnel.id },
+      data: { monthlyLimit: newLimit },
+    })
+    
+    // 5. ثبت لاگ
+    await db.activityLog.create({
+      data: {
+        action: 'UPDATE_CREDIT',
+        entity: 'Personnel',
+        entityId: personnel.id,
+        description: `به‌روزرسانی اعتبار: ${oldLimit} ← ${newLimit} (تفاوت: ${diff})`,
+        metadata: { importId, oldLimit, newLimit, diff },
+      },
+    })
+    
+    results.push({ ...row, status: 'updated', oldLimit, newLimit, diff })
+  }
+}
 ```
 
-### گزارش به‌روزرسانی
+#### مرحله 2: گزارش‌گیری
 ```json
 {
   "importId": "uuid",
-  "importedAt": "2025-04-15T10:30:00Z",
+  "importedAt": "2025-05-09T10:30:00Z",
   "importedBy": "admin@etebar.local",
   "summary": {
     "total": 150,
@@ -169,130 +241,234 @@ GET    /api/credits/bulk-import/:id/report # دانلود گزارش
       "nationalCode": "0859999999",
       "name": "علی احمدی",
       "status": "not_found",
-      "message": "پرسنل در سیستم یافت نشد"
+      "message": "پرسنل در سیستم یافت نشد - نیاز به ایجاد پروفایل"
+    },
+    {
+      "personnelCode": "P050",
+      "nationalCode": "0855555555",
+      "name": "حسین رضایی",
+      "status": "third_party_skipped",
+      "message": "پرسنل ارکان ثالث - اعتبار ماهیانه ندارد"
     }
   ]
 }
 ```
 
-## تسک‌های پیاده‌سازی
+### محاسبه اعتبار قابل استفاده
 
-### Backend
-
-#### 1. API: Bulk Import Upload
-- [ ] `POST /api/credits/bulk-import`
-- [ ] پارس فایل Excel (xlsx)
-- [ ] اعتبارسنجی ستون‌ها
-- [ ] ذخیره فایل موقت
-- [ ] ایجاد رکورد `CreditImport` در دیتابیس
-- [ ] شروع پردازش async (job queue)
-
-#### 2. Job: Process Bulk Import
-- [ ] خواندن فایل Excel
-- [ ] برای هر ردیف:
-  - [ ] جستجوی پرسنل با `personnelCode` + `nationalCode`
-  - [ ] چک کردن `employmentType`
-  - [ ] محاسبه diff
-  - [ ] به‌روزرسانی `monthlyLimit` در `Personnel`
-  - [ ] ثبت لاگ تغییرات در `ActivityLog`
-- [ ] تولید گزارش نهایی
-- [ ] ارسال نوتیفیکیشن به admin
-
-#### 3. API: Import Report
-- [ ] `GET /api/credits/bulk-import/:id`
-- [ ] `GET /api/credits/bulk-import/:id/report` (دانلود Excel)
-
-#### 4. Model: CreditImport
-```prisma
-model CreditImport {
-  id            String   @id @default(uuid())
-  organizationId String
-  fileName      String
-  fileSize      Int
-  status        String   // PENDING | PROCESSING | COMPLETED | FAILED
-  uploadedById  String
-  uploadedAt    DateTime @default(now())
-  processedAt   DateTime?
-  summary       Json?    // {total, updated, notFound, ...}
-  report        Json?    // آرایه details
-  errorMessage  String?
-}
+**فرمول:**
+```
+اعتبار قابل استفاده = monthlyLimit - SUM(installments.monthAmount WHERE status=ACTIVE)
 ```
 
-### Frontend
+**مثال:**
+- اعتبار ماهیانه (از مالی): `30,000,000` ریال
+- اقساط جاری این ماه: `5,000,000` ریال
+- **اعتبار قابل استفاده: `25,000,000` ریال**
 
-#### 1. صفحه Bulk Import
+**نکته مهم:** اگر کارمند در طی ماه از طریق مالی شرکت وام بگیرد، اعتبار ماهیانه‌اش کاهش می‌یابد. در اوایل ماه بعد که مالی لیست جدید می‌دهد، این تغییرات اعمال می‌شود.
+
+---
+
+## تسک‌های پیاده‌سازی
+
+### Phase 1: Backend - Bulk Import Core
+
+#### ✅ Completed (Schema & Seed)
+- [x] Update Personnel schema (organizationalUnitId, permanentType, etc.)
+- [x] Create OrganizationalUnit model
+- [x] Load organizational chart (91 units)
+- [x] Add Khorasan cities list
+- [x] Fix TypeScript errors in API routes
+
+#### 🔲 TODO: Database
+- [ ] **Migration**: Create `CreditImport` table
+  ```sql
+  CREATE TABLE "CreditImport" (
+    "id" TEXT PRIMARY KEY,
+    "organizationId" TEXT NOT NULL,
+    "fileName" TEXT NOT NULL,
+    "fileSize" INTEGER NOT NULL,
+    "status" TEXT NOT NULL,
+    "uploadedById" TEXT NOT NULL,
+    "uploadedAt" TIMESTAMP DEFAULT NOW(),
+    "processedAt" TIMESTAMP,
+    "summary" JSONB,
+    "report" JSONB,
+    "errorMessage" TEXT,
+    FOREIGN KEY ("organizationId") REFERENCES "Organization"("id"),
+    FOREIGN KEY ("uploadedById") REFERENCES "User"("id")
+  );
+  ```
+- [ ] Add indexes: `organizationId`, `uploadedById`, `status`
+
+#### 🔲 TODO: API Routes
+
+**1. Upload Endpoint**
+- [ ] `POST /api/credits/bulk-import`
+  - [ ] Accept `multipart/form-data` (Excel file)
+  - [ ] Validate file type (`.xlsx`, `.xls`)
+  - [ ] Validate file size (max 10MB)
+  - [ ] Parse Excel using `xlsx` library
+  - [ ] Validate required columns
+  - [ ] Create `CreditImport` record with status `PENDING`
+  - [ ] Trigger async processing job
+  - [ ] Return `importId`
+
+**2. Processing Job**
+- [ ] Create `jobs/process-credit-import.ts`
+  - [ ] Update status to `PROCESSING`
+  - [ ] For each row:
+    - [ ] Find personnel by `personnelCode` + `nationalCode`
+    - [ ] Check `employmentType` (skip THIRD_PARTY)
+    - [ ] Calculate diff
+    - [ ] Update `Personnel.monthlyLimit`
+    - [ ] Create `ActivityLog` entry
+  - [ ] Generate summary & detailed report
+  - [ ] Update status to `COMPLETED` or `FAILED`
+  - [ ] Send notification to uploader
+
+**3. Report Endpoints**
+- [ ] `GET /api/credits/bulk-import` - List all imports
+- [ ] `GET /api/credits/bulk-import/:id` - Get import details
+- [ ] `GET /api/credits/bulk-import/:id/report` - Download Excel report
+
+#### 🔲 TODO: Utilities
+- [ ] `lib/excel-parser.ts` - Parse Excel to JSON
+- [ ] `lib/credit-import-validator.ts` - Validate rows
+- [ ] `lib/credit-diff-calculator.ts` - Calculate differences
+
+### Phase 2: Frontend - Bulk Import UI
+
+#### 🔲 TODO: Pages
+
+**1. Upload Page**
 - [ ] `/dashboard/credits/bulk-import`
-- [ ] فرم آپلود فایل Excel
-- [ ] نمایش پیشنمایش (preview) قبل از import
-- [ ] دکمه تأیید و شروع import
-- [ ] نمایش progress bar
+  - [ ] File upload dropzone (react-dropzone)
+  - [ ] Preview table (first 10 rows)
+  - [ ] Validation errors display
+  - [ ] Submit button
+  - [ ] Progress indicator
 
-#### 2. صفحه گزارش Import
+**2. Import List Page**
+- [ ] `/dashboard/credits/bulk-import/history`
+  - [ ] Table with: fileName, uploadedAt, status, summary
+  - [ ] Filter by status
+  - [ ] Search by fileName
+  - [ ] Link to detail page
+
+**3. Import Detail Page**
 - [ ] `/dashboard/credits/bulk-import/:id`
-- [ ] نمایش summary (کارت‌های آماری)
-- [ ] جدول details با فیلتر و جستجو
-- [ ] دکمه دانلود گزارش Excel
-- [ ] highlight تغییرات (سبز: افزایش، قرمز: کاهش)
+  - [ ] Summary cards (total, updated, unchanged, notFound, etc.)
+  - [ ] Detailed table with filters:
+    - Status filter (updated, unchanged, not_found, etc.)
+    - Search by personnelCode, name
+  - [ ] Download report button (Excel)
+  - [ ] Diff highlighting (green: increase, red: decrease)
 
-#### 3. کامپوننت: ImportStatusBadge
-- [ ] نمایش وضعیت import با رنگ مناسب
-- [ ] آیکون متناسب با status
+#### 🔲 TODO: Components
 
-#### 4. کامپوننت: CreditDiffDisplay
-- [ ] نمایش اختلاف اعتبار با فرمت مناسب
-- [ ] رنگ سبز برای افزایش، قرمز برای کاهش
+**1. FileUploadZone**
+```tsx
+<FileUploadZone
+  accept=".xlsx,.xls"
+  maxSize={10 * 1024 * 1024}
+  onUpload={handleUpload}
+/>
+```
 
-### Database
+**2. ImportStatusBadge**
+```tsx
+<ImportStatusBadge status="COMPLETED" />
+// Colors: PENDING=yellow, PROCESSING=blue, COMPLETED=green, FAILED=red
+```
 
-#### 1. Migration: Add CreditImport Table
-- [ ] ایجاد جدول `CreditImport`
-- [ ] ایجاد index روی `organizationId` و `uploadedById`
+**3. CreditDiffDisplay**
+```tsx
+<CreditDiffDisplay
+  oldValue={25000000}
+  newValue={30000000}
+  diff={5000000}
+/>
+// Shows: 25,000,000 → 30,000,000 (+5,000,000) in green
+```
 
-#### 2. Seed: Sample Data
-- [ ] ایجاد چند نمونه import برای تست
+**4. ImportSummaryCards**
+```tsx
+<ImportSummaryCards summary={importSummary} />
+// Cards: Total, Updated, Unchanged, Not Found, Errors
+```
 
-### Testing
+### Phase 3: Testing & Validation
 
-#### 1. Unit Tests
-- [ ] تست پارس Excel
-- [ ] تست محاسبه diff
-- [ ] تست فیلتر employmentType
+#### 🔲 TODO: Unit Tests
+- [ ] `excel-parser.test.ts` - Test Excel parsing
+- [ ] `credit-diff-calculator.test.ts` - Test diff calculation
+- [ ] `credit-import-validator.test.ts` - Test validation logic
 
-#### 2. Integration Tests
-- [ ] تست کامل فرایند import
-- [ ] تست گزارش‌گیری
+#### 🔲 TODO: Integration Tests
+- [ ] `bulk-import.test.ts` - Test full import flow
+- [ ] Test scenarios:
+  - [ ] Valid file with all updates
+  - [ ] File with not_found personnel
+  - [ ] File with THIRD_PARTY personnel
+  - [ ] File with invalid data
+  - [ ] Large file (1000+ rows)
 
-#### 3. E2E Tests
-- [ ] تست آپلود فایل از UI
-- [ ] تست نمایش گزارش
+#### 🔲 TODO: E2E Tests
+- [ ] Upload file from UI
+- [ ] View import progress
+- [ ] Download report
+- [ ] Verify Personnel.monthlyLimit updated
+
+### Phase 4: Documentation & Deployment
+
+#### 🔲 TODO: Documentation
+- [ ] API documentation (Swagger/OpenAPI)
+- [ ] User guide (how to prepare Excel file)
+- [ ] Admin guide (how to review imports)
+
+#### 🔲 TODO: Deployment
+- [ ] Add environment variables
+- [ ] Configure file storage (S3 or local)
+- [ ] Set up job queue (BullMQ or similar)
+- [ ] Add monitoring/alerts
+
+---
 
 ## نکات مهم
 
 ### 1. همزمانی (Concurrency)
 - اگر دو import همزمان اجرا شوند، آخرین مقدار اعمال می‌شود
-- لاگ تغییرات در `ActivityLog` ثبت می‌شود
+- تمام تغییرات در `ActivityLog` ثبت می‌شوند
+- امکان بازگشت (rollback) از طریق لاگ‌ها
 
-### 2. Rollback
-- امکان rollback خودکار نیست
-- در صورت خطا، باید دستی اصلاح شود
-- گزارش تغییرات برای بازگشت دستی موجود است
+### 2. Validation Rules
+- **کد ملی**: باید معتبر باشد (الگوریتم چک‌دیجیت)
+- **کد پرسنلی**: باید در سیستم موجود باشد
+- **اعتبار ماهیانه**: باید عدد مثبت باشد
+- **نوع استخدام**: فقط PERMANENT و CONTRACT
 
-### 3. Validation
-- کد ملی باید معتبر باشد (الگوریتم چک‌دیجیت)
-- کد پرسنلی باید unique باشد
-- مبلغ اعتبار باید عدد مثبت باشد
-
-### 4. Performance
-- برای لیست‌های بزرگ (>1000 ردیف)، از job queue استفاده شود
+### 3. Performance
+- برای لیست‌های بزرگ (>1000 ردیف): استفاده از job queue
 - پردازش batch به batch (هر 100 ردیف)
+- Timeout: 5 دقیقه برای هر import
 
-### 5. Security
+### 4. Security
 - فقط `SUPER_ADMIN` و `ADMIN` می‌توانند import کنند
 - فایل آپلودی باید اسکن ویروس شود
 - حداکثر سایز فایل: 10MB
+- فایل‌های آپلود شده پس از 30 روز حذف می‌شوند
 
-## مثال کد
+### 5. Error Handling
+- خطاهای پارس Excel: نمایش خط و ستون خطا
+- خطاهای validation: نمایش لیست خطاها
+- خطاهای دیتابیس: rollback و retry
+- خطاهای timeout: ذخیره وضعیت و ادامه بعداً
+
+---
+
+## مثال‌های کد
 
 ### Backend: Parse Excel
 ```typescript
@@ -306,80 +482,198 @@ interface ExcelRow {
   monthlyLimit: number
 }
 
-function parseExcel(buffer: Buffer): ExcelRow[] {
+export function parseExcel(buffer: Buffer): ExcelRow[] {
   const workbook = XLSX.read(buffer, { type: 'buffer' })
   const sheet = workbook.Sheets[workbook.SheetNames[0]]
   const data = XLSX.utils.sheet_to_json<any>(sheet)
   
-  return data.map(row => ({
-    firstName: row['نام'],
-    lastName: row['نام خانوادگی'],
-    personnelCode: row['کد پرسنلی'],
-    nationalCode: row['کد ملی'],
-    monthlyLimit: parseInt(row['اعتبار ماهیانه']),
-  }))
+  return data.map((row, index) => {
+    if (!row['نام'] || !row['کد پرسنلی']) {
+      throw new Error(`ردیف ${index + 2}: ستون‌های الزامی خالی است`)
+    }
+    
+    return {
+      firstName: row['نام'],
+      lastName: row['نام خانوادگی'],
+      personnelCode: row['کد پرسنلی'],
+      nationalCode: row['کد ملی'],
+      monthlyLimit: parseInt(row['اعتبار ماهیانه']),
+    }
+  })
 }
 ```
 
 ### Backend: Process Import
 ```typescript
-async function processBulkImport(importId: string) {
-  const importRecord = await db.creditImport.findUnique({ where: { id: importId } })
-  const rows = parseExcel(importRecord.fileBuffer)
-  
-  const results = []
-  for (const row of rows) {
-    const personnel = await db.personnel.findFirst({
-      where: {
-        personnelCode: row.personnelCode,
-        nationalCode: row.nationalCode,
-        employmentType: { in: ['PERMANENT', 'CONTRACT'] },
-      },
-    })
-    
-    if (!personnel) {
-      results.push({ ...row, status: 'not_found' })
-      continue
-    }
-    
-    const oldLimit = personnel.monthlyLimit
-    const newLimit = row.monthlyLimit
-    const diff = newLimit - oldLimit
-    
-    if (diff !== 0) {
-      await db.personnel.update({
-        where: { id: personnel.id },
-        data: { monthlyLimit: newLimit },
-      })
-      
-      await db.activityLog.create({
-        data: {
-          action: 'UPDATE',
-          entity: 'Personnel',
-          entityId: personnel.id,
-          description: `به‌روزرسانی اعتبار: ${oldLimit} ← ${newLimit}`,
-        },
-      })
-      
-      results.push({ ...row, status: 'updated', oldLimit, newLimit, diff })
-    } else {
-      results.push({ ...row, status: 'unchanged' })
-    }
-  }
+export async function processBulkImport(importId: string) {
+  const importRecord = await db.creditImport.findUnique({ 
+    where: { id: importId },
+    include: { uploadedBy: true },
+  })
   
   await db.creditImport.update({
     where: { id: importId },
-    data: {
-      status: 'COMPLETED',
-      processedAt: new Date(),
-      report: results,
-    },
+    data: { status: 'PROCESSING' },
   })
+  
+  try {
+    const rows = parseExcel(importRecord.fileBuffer)
+    const results = []
+    
+    for (const row of rows) {
+      const personnel = await db.personnel.findFirst({
+        where: {
+          personnelCode: row.personnelCode,
+          nationalCode: row.nationalCode,
+        },
+      })
+      
+      if (!personnel) {
+        results.push({ ...row, status: 'not_found' })
+        continue
+      }
+      
+      if (personnel.employmentType === 'THIRD_PARTY') {
+        results.push({ ...row, status: 'third_party_skipped' })
+        continue
+      }
+      
+      const oldLimit = personnel.monthlyLimit.toNumber()
+      const newLimit = row.monthlyLimit
+      const diff = newLimit - oldLimit
+      
+      if (diff !== 0) {
+        await db.personnel.update({
+          where: { id: personnel.id },
+          data: { monthlyLimit: newLimit },
+        })
+        
+        await db.activityLog.create({
+          data: {
+            userId: importRecord.uploadedById,
+            action: 'UPDATE_CREDIT',
+            entity: 'Personnel',
+            entityId: personnel.id,
+            description: `به‌روزرسانی اعتبار: ${oldLimit.toLocaleString('fa-IR')} ← ${newLimit.toLocaleString('fa-IR')}`,
+            metadata: { importId, oldLimit, newLimit, diff },
+          },
+        })
+        
+        results.push({ ...row, status: 'updated', oldLimit, newLimit, diff })
+      } else {
+        results.push({ ...row, status: 'unchanged' })
+      }
+    }
+    
+    const summary = {
+      total: results.length,
+      updated: results.filter(r => r.status === 'updated').length,
+      unchanged: results.filter(r => r.status === 'unchanged').length,
+      notFound: results.filter(r => r.status === 'not_found').length,
+      thirdPartySkipped: results.filter(r => r.status === 'third_party_skipped').length,
+    }
+    
+    await db.creditImport.update({
+      where: { id: importId },
+      data: {
+        status: 'COMPLETED',
+        processedAt: new Date(),
+        summary,
+        report: results,
+      },
+    })
+    
+    // Send notification
+    await db.notification.create({
+      data: {
+        userId: importRecord.uploadedById,
+        type: 'IMPORT_COMPLETED',
+        title: 'ورود تجمیعی اعتبارات تکمیل شد',
+        message: `${summary.updated} پرسنل به‌روز شد، ${summary.notFound} یافت نشد`,
+        link: `/dashboard/credits/bulk-import/${importId}`,
+      },
+    })
+    
+  } catch (error) {
+    await db.creditImport.update({
+      where: { id: importId },
+      data: {
+        status: 'FAILED',
+        errorMessage: error.message,
+      },
+    })
+    throw error
+  }
 }
 ```
+
+### Frontend: Upload Page
+```tsx
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+
+export default function BulkImportPage() {
+  const router = useRouter()
+  const [file, setFile] = useState<File | null>(null)
+  const [uploading, setUploading] = useState(false)
+  
+  const handleUpload = async () => {
+    if (!file) return
+    
+    setUploading(true)
+    const formData = new FormData()
+    formData.append('file', file)
+    
+    try {
+      const res = await fetch('/api/credits/bulk-import', {
+        method: 'POST',
+        body: formData,
+      })
+      
+      const data = await res.json()
+      
+      if (data.success) {
+        router.push(`/dashboard/credits/bulk-import/${data.importId}`)
+      }
+    } catch (error) {
+      console.error(error)
+    } finally {
+      setUploading(false)
+    }
+  }
+  
+  return (
+    <div className="container mx-auto p-6">
+      <Card className="p-6">
+        <h1 className="text-2xl font-bold mb-4">ورود تجمیعی اعتبارات</h1>
+        
+        <div className="mb-4">
+          <input
+            type="file"
+            accept=".xlsx,.xls"
+            onChange={(e) => setFile(e.target.files?.[0] || null)}
+          />
+        </div>
+        
+        <Button onClick={handleUpload} disabled={!file || uploading}>
+          {uploading ? 'در حال آپلود...' : 'آپلود و پردازش'}
+        </Button>
+      </Card>
+    </div>
+  )
+}
+```
+
+---
 
 ## منابع
 
 - [Prisma Schema](../../../packages/core/database/prisma/etebar/schema.prisma)
 - [Personnel API](../../../apps/etebar/app/api/personnel/)
 - [Credits API](../../../apps/etebar/app/api/credits/)
+- [CHANGELOG](../CHANGELOG.md)
+- [PROJECT_CONTEXT](../PROJECT_CONTEXT.md)
