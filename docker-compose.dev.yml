@@ -186,6 +186,8 @@ services:
       - atlas-dev-network
 
   db:
+    ports:
+      - "5432:5432"
     image: docker.arvancloud.ir/postgres:18-alpine
     container_name: atlas-postgres-dev
     restart: unless-stopped

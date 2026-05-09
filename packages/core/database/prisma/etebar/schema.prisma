@@ -82,6 +82,7 @@ enum IntroductionStatus {
 
 enum InstallmentStatus {
   PENDING
+  ACTIVE
   PAID
   PARTIAL
   OVERDUE
@@ -182,7 +183,8 @@ model User {
   createdContracts       Contract[]       @relation("ContractCreatedBy")
   createdPurchaseRequests      PurchaseRequest[]      @relation("PurchaseRequestCreatedBy")
   termsSetPurchaseRequests     PurchaseRequest[]      @relation("PurchaseRequestTermsSetBy")
-  deliveredPurchaseRequests    PurchaseRequest[]      @relation("PurchaseRequestDeliveredBy")
+  completedPurchaseRequests    PurchaseRequest[]      @relation("PurchaseRequestCompletedBy")
+  rejectedPurchaseRequests     PurchaseRequest[]      @relation("PurchaseRequestRejectedBy")
   createdExpenses        Expense[]        @relation("ExpenseCreatedBy")
   approvedExpenses       Expense[]        @relation("ExpenseApprovedBy")
   createdPromotions      Promotion[]      @relation("PromotionCreatedBy")
@@ -392,7 +394,6 @@ model CreditRequest {
   personnel      Personnel           @relation(fields: [personnelId], references: [id])
   createdBy      User?               @relation("CreditRequestCreatedBy", fields: [createdById], references: [id])
   approvedBy     User?               @relation("CreditRequestApprovedBy", fields: [approvedById], references: [id])
-  purchaseRequests     PurchaseRequest[]
 
   @@index([organizationId])
   @@index([status])
@@ -405,7 +406,6 @@ model Introduction {
   personnelId       String
   supplierId        String
   contractId        String?
-  purchaseRequestId String?
   introNumber       String
   monthlyLimit      Decimal            @db.Decimal(15, 0)
   monthlyLimitText  String?
@@ -422,7 +422,6 @@ model Introduction {
   personnel         Personnel          @relation(fields: [personnelId], references: [id])
   supplier          Supplier           @relation(fields: [supplierId], references: [id])
   contract          Contract?          @relation(fields: [contractId], references: [id])
-  purchaseRequest   PurchaseRequest?   @relation(fields: [purchaseRequestId], references: [id])
   createdBy         User?              @relation("IntroductionCreatedBy", fields: [createdById], references: [id])
   installments      Installment[]
 
@@ -434,81 +433,107 @@ model Introduction {
 enum PurchaseRequestStatus {
   PENDING
   TERMS_SET
-  PERSONNEL_CONFIRMED
-  DELIVERED
-  DELIVERY_CONFIRMED
+  CONFIRMED
   COMPLETED
   REJECTED
-  CANCELLED
 }
+
+
+
+
+
+
+
+
+
+
 
 model PurchaseRequest {
   id                   String                @id @default(uuid())
   organizationId       String
   personnelId          String
   supplierId           String
-  creditRequestId      String
   requestNote          String?
+  
+  // وضعیت و مراحل
   status               PurchaseRequestStatus @default(PENDING)
+  
+  // مرحله 1: تعیین شرایط توسط فروشگاه
   totalAmount          Decimal?              @db.Decimal(15, 0)
   downPayment          Decimal?              @default(0) @db.Decimal(15, 0)
   installmentCount     Int?
   installmentValue     Decimal?              @db.Decimal(15, 0)
+  monthAmount          Decimal?              @default(0) @db.Decimal(15, 0)
+  serviceFee           Decimal?              @default(0) @db.Decimal(15, 0)
   termsSetAt           DateTime?
   termsSetById         String?
+  
+  // مرحله 2: تأیید پرسنل
   personnelConfirmedAt DateTime?
-  deliveredAt          DateTime?
-  deliveredById        String?
-  deliveryConfirmedAt  DateTime?
+  
+  // مرحله 3: بارگزاری فاکتور و تکمیل
+  invoiceNumber        String?
+  invoiceDate          DateTime?
+  invoiceFileUrl       String?
+  completedAt          DateTime?
+  completedById        String?
+  
+  // رد درخواست
   rejectionNote        String?
+  rejectedAt           DateTime?
+  rejectedById         String?
+  
   createdById          String?
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
 
+  // روابط
   organization         Organization          @relation(fields: [organizationId], references: [id])
   personnel            Personnel             @relation(fields: [personnelId], references: [id])
   supplier             Supplier              @relation(fields: [supplierId], references: [id])
-  creditRequest        CreditRequest         @relation(fields: [creditRequestId], references: [id])
   termsSetBy           User?                 @relation("PurchaseRequestTermsSetBy", fields: [termsSetById], references: [id])
-  deliveredBy          User?                 @relation("PurchaseRequestDeliveredBy", fields: [deliveredById], references: [id])
+  completedBy          User?                 @relation("PurchaseRequestCompletedBy", fields: [completedById], references: [id])
+  rejectedBy           User?                 @relation("PurchaseRequestRejectedBy", fields: [rejectedById], references: [id])
   createdBy            User?                 @relation("PurchaseRequestCreatedBy", fields: [createdById], references: [id])
-  introductions        Introduction[]
+  installment          Installment?
 
   @@index([organizationId])
   @@index([status])
   @@index([personnelId])
-  @@index([creditRequestId])
 }
-
 model Installment {
-  id               String            @id @default(uuid())
-  organizationId   String
-  personnelId      String
-  supplierId       String
-  introductionId   String?
-  invoiceNumber    String
-  invoiceDate      DateTime
-  totalAmount      Decimal           @db.Decimal(15, 0)
-  downPayment      Decimal           @default(0) @db.Decimal(15, 0)
-  remainingAmount  Decimal           @db.Decimal(15, 0)
-  installmentCount Int
-  installmentValue Decimal           @db.Decimal(15, 0) // مبلغ قسط استاندارد ماهانه (رُند‌شده به 1,000,000 ریال)
-  monthAmount      Decimal           @default(0) @db.Decimal(15, 0) // مبلغ این ماه: خریدهای یک‌قسطه + باقی‌مانده رُندسازی
-  currentMonth     Int               @default(1) // شماره قسط جاری (از 1 تا installmentCount)
-  pxdCode          String
-  description      String?
-  status           InstallmentStatus @default(PENDING)
-  paidAmount       Decimal           @default(0) @db.Decimal(15, 0)
-  paidDate         DateTime?
-  createdById      String?
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id                  String            @id @default(uuid())
+  organizationId      String
+  personnelId         String
+  supplierId          String
+  introductionId      String?
+  purchaseRequestId   String?           @unique  // رابطه با درخواست خرید
+  
+  invoiceNumber       String
+  invoiceDate         DateTime
+  totalAmount         Decimal           @db.Decimal(15, 0)
+  downPayment         Decimal           @default(0) @db.Decimal(15, 0)
+  remainingAmount     Decimal           @db.Decimal(15, 0)
+  installmentCount    Int
+  installmentValue    Decimal           @db.Decimal(15, 0)  // قسط ماهیانه استاندارد
+  monthAmount         Decimal           @default(0) @db.Decimal(15, 0)  // مبلغ ماه اول
+  serviceFee          Decimal           @default(0) @db.Decimal(15, 0)  // هزینه خدمات
+  currentMonth        Int               @default(1)
+  pxdCode             String
+  description         String?
+  status              InstallmentStatus @default(ACTIVE)
+  paidAmount          Decimal           @default(0) @db.Decimal(15, 0)
+  paidDate            DateTime?
+  createdById         String?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
 
-  organization   Organization      @relation(fields: [organizationId], references: [id])
-  personnel      Personnel         @relation(fields: [personnelId], references: [id])
-  supplier       Supplier          @relation(fields: [supplierId], references: [id])
-  introduction   Introduction?     @relation(fields: [introductionId], references: [id])
-  createdBy      User?             @relation("InstallmentCreatedBy", fields: [createdById], references: [id])
+  organization        Organization      @relation(fields: [organizationId], references: [id])
+  personnel           Personnel         @relation(fields: [personnelId], references: [id])
+  supplier            Supplier          @relation(fields: [supplierId], references: [id])
+  introduction        Introduction?     @relation(fields: [introductionId], references: [id])
+  purchaseRequest     PurchaseRequest?  @relation(fields: [purchaseRequestId], references: [id])
+  createdBy           User?             @relation("InstallmentCreatedBy", fields: [createdById], references: [id])
 
   @@index([organizationId])
   @@index([status])

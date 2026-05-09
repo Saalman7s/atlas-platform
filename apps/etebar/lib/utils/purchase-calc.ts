@@ -1,0 +1,67 @@
+/**
+ * محاسبات خرید اعتباری
+ */
+
+export interface PurchaseTerms {
+  totalAmount: number
+  downPayment: number
+  installmentCount: number
+  serviceFeeRate: number  // از تنظیمات سیستم (مثلاً 0.02 = 2%)
+}
+
+export interface CalculatedTerms {
+  serviceFee: number
+  remainingAmount: number
+  installmentValue: number
+  monthAmount: number
+}
+
+/**
+ * محاسبه شرایط خرید اعتباری
+ * 
+ * @param terms - شرایط ورودی
+ * @returns شرایط محاسبه شده
+ */
+export function calculatePurchaseTerms(
+  terms: PurchaseTerms
+): CalculatedTerms {
+  // 1. محاسبه هزینه خدمات
+  const serviceFee = Math.floor(terms.totalAmount * terms.serviceFeeRate)
+  
+  // 2. مبلغ باقیمانده (شامل هزینه خدمات)
+  const remainingAmount = terms.totalAmount - terms.downPayment + serviceFee
+  
+  // 3. قسط ماهیانه استاندارد (رُند به 100,000 تومان)
+  // روش: FLOOR (به سمت پایین)
+  const installmentValue = Math.floor(
+    remainingAmount / terms.installmentCount / 100000
+  ) * 100000
+  
+  // 4. مبلغ ماه اول (شامل باقیمانده رُندسازی)
+  const monthAmount = remainingAmount - (installmentValue * terms.installmentCount)
+  
+  return {
+    serviceFee,
+    remainingAmount,
+    installmentValue,
+    monthAmount
+  }
+}
+
+/**
+ * فرمت کردن مبلغ به فرمت فارسی
+ */
+export function formatCurrency(amount: number): string {
+  return amount.toLocaleString('fa-IR')
+}
+
+/**
+ * محاسبه مبلغ کل قابل پرداخت (برای نمایش)
+ */
+export function calculateTotalPayable(
+  totalAmount: number,
+  downPayment: number,
+  serviceFee: number
+): number {
+  return totalAmount - downPayment + serviceFee
+}
