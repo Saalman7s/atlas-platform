@@ -1,3 +1,169 @@
-// @atlas/s3 — shared MinIO/S3 client (not yet implemented)
-// Will contain: S3Service with upload, download, presigned URL, health check
-export {}
+import { Client } from 'minio'
+import { Readable } from 'stream'
+
+export interface S3Config {
+  endPoint: string
+  port?: number
+  useSSL?: boolean
+  accessKey: string
+  secretKey: string
+  region?: string
+}
+
+export interface UploadOptions {
+  bucket: string
+  fileName: string
+  file: Buffer | Readable
+  contentType?: string
+  metadata?: Record<string, string>
+}
+
+export interface PresignedUrlOptions {
+  bucket: string
+  fileName: string
+  expirySeconds?: number
+}
+
+/**
+ * سرویس مدیریت فایل‌ها با MinIO/S3
+ */
+export class S3Service {
+  private client: Client
+
+  constructor(config: S3Config) {
+    this.client = new Client({
+      endPoint: config.endPoint,
+      port: config.port,
+      useSSL: config.useSSL ?? false,
+      accessKey: config.accessKey,
+      secretKey: config.secretKey,
+      region: config.region,
+    })
+  }
+
+  /**
+   * بررسی وجود bucket و ایجاد در صورت عدم وجود
+   */
+  async ensureBucket(bucketName: string): Promise<void> {
+    const exists = await this.client.bucketExists(bucketName)
+    if (!exists) {
+      await this.client.makeBucket(bucketName, 'us-east-1')
+    }
+  }
+
+  /**
+   * آپلود فایل
+   */
+  async upload(options: UploadOptions): Promise<{ url: string; etag: string }> {
+    await this.ensureBucket(options.bucket)
+
+    const metadata = {
+      'Content-Type': options.contentType || 'application/octet-stream',
+      ...options.metadata,
+    }
+
+    const result = await this.client.putObject(
+      options.bucket,
+      options.fileName,
+      options.file,
+      undefined,
+      metadata
+    )
+
+    const url = `/${options.bucket}/${options.fileName}`
+    return { url, etag: result.etag }
+  }
+
+  /**
+   * دانلود فایل
+   */
+  async download(bucket: string, fileName: string): Promise<Readable> {
+    return await this.client.getObject(bucket, fileName)
+  }
+
+  /**
+   * حذف فایل
+   */
+  async delete(bucket: string, fileName: string): Promise<void> {
+    await this.client.removeObject(bucket, fileName)
+  }
+
+  /**
+   * دریافت URL موقت برای دانلود (presigned URL)
+   */
+  async getPresignedUrl(options: PresignedUrlOptions): Promise<string> {
+    const expirySeconds = options.expirySeconds || 3600 // 1 hour default
+    return await this.client.presignedGetObject(
+      options.bucket,
+      options.fileName,
+      expirySeconds
+    )
+  }
+
+  /**
+   * دریافت URL موقت برای آپلود (presigned URL)
+   */
+  async getPresignedUploadUrl(options: PresignedUrlOptions): Promise<string> {
+    const expirySeconds = options.expirySeconds || 3600
+    return await this.client.presignedPutObject(
+      options.bucket,
+      options.fileName,
+      expirySeconds
+    )
+  }
+
+  /**
+   * لیست فایل‌ها در bucket
+   */
+  async listFiles(bucket: string, prefix?: string): Promise<string[]> {
+    const stream = this.client.listObjects(bucket, prefix, true)
+    const files: string[] = []
+
+    return new Promise((resolve, reject) => {
+      stream.on('data', (obj) => {
+        if (obj.name) files.push(obj.name)
+      })
+      stream.on('end', () => resolve(files))
+      stream.on('error', reject)
+    })
+  }
+
+  /**
+   * بررسی سلامت سرویس
+   */
+  async healthCheck(): Promise<boolean> {
+    try {
+      await this.client.listBuckets()
+      return true
+    } catch {
+      return false
+    }
+  }
+}
+
+/**
+ * ایجاد instance از S3Service با تنظیمات از environment
+ */
+export function createS3Service(config?: S3Config): S3Service {
+  const finalConfig: S3Config = config || {
+    endPoint: process.env['S3_ENDPOINT'] || 'localhost',
+    port: parseInt(process.env['S3_PORT'] || '9000'),
+    useSSL: process.env['S3_USE_SSL'] === 'true',
+    accessKey: process.env['S3_ACCESS_KEY'] || 'minioadmin',
+    secretKey: process.env['S3_SECRET_KEY'] || 'minioadmin',
+    region: process.env['S3_REGION'] || 'us-east-1',
+  }
+
+  return new S3Service(finalConfig)
+}
+
+/**
+ * نام bucketهای استاندارد
+ */
+export const BUCKETS = {
+  INVOICES: 'invoices',           // فاکتورهای فروشگاه
+  CONTRACTS: 'contracts',         // قراردادها
+  DOCUMENTS: 'documents',         // اسناد عمومی
+  PERSONNEL_DOCS: 'personnel',    // مدارک پرسنل
+  SUPPLIER_DOCS: 'suppliers',     // مدارک تأمین‌کننده
+} as const

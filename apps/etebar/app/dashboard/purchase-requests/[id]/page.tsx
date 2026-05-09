@@ -31,6 +31,7 @@ import { KeenIcon } from '@/components/ui/keenicons'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { FileUpload } from '@/components/ui/file-upload'
 import {
   Dialog,
   DialogContent,
@@ -567,14 +568,14 @@ function CompleteDialog({
           </div>
           <div className="space-y-1.5">
             <Label>فایل فاکتور <span className="text-destructive">*</span></Label>
-            <Input
-              type="url"
+            <FileUpload
+              bucket="invoices"
+              folder={`${new Date().getFullYear()}/${String(new Date().getMonth() + 1).padStart(2, '0')}`}
+              accept="application/pdf,image/*"
+              maxSize={10}
               value={invoiceFileUrl}
-              onChange={(e) => setInvoiceFileUrl(e.target.value)}
-              placeholder="https://example.com/invoice.pdf"
-              dir="ltr"
+              onUploadComplete={(url) => setInvoiceFileUrl(url)}
             />
-            <p className="text-xs text-muted-foreground">فعلاً آدرس فایل را وارد کنید. آپلود فایل در نسخه بعدی اضافه می‌شود.</p>
           </div>
         </DialogBody>
         <DialogFooter>

@@ -1072,15 +1072,23 @@ rm -rf apps/etebar/app/api/purchase-requests/[id]/.personnel-confirm.old
 
 ---
 
-## وضعیت فعلی (تاریخ: 1404/01/26)
+## وضعیت فعلی (تاریخ: 1404/01/26 - به‌روزرسانی شده)
 
 ✅ **Backend**: کامل و آماده  
 ✅ **Frontend**: کامل و آماده  
 ✅ **TypeScript**: 0 خطا  
 ✅ **Workflow**: ساده‌سازی شده (4 مرحله)  
+✅ **PXD Code**: سیستم کدگذاری استاندارد حسابداری ایرانی  
+✅ **Service Fee**: خواندن از تنظیمات سیستم  
 ✅ **Documentation**: به‌روزرسانی شده  
 
-**فایل‌های تغییر یافته در این session:**
+**فایل‌های اضافه/تغییر یافته:**
+- `apps/etebar/lib/utils/pxd-generator.ts` (جدید)
+- `apps/etebar/lib/settings/get-settings.ts` (getServiceFeeRate)
+- `apps/etebar/app/api/purchase-requests/[id]/complete/route.ts`
+- `apps/etebar/app/api/purchase-requests/[id]/set-terms/route.ts`
+- `packages/core/persian-date/src/format.ts` (getJalaliYear)
+- `packages/core/database/prisma/etebar/seed.ts` (service_fee_rate)
 - `apps/etebar/lib/constants/credit.ts`
 - `apps/etebar/lib/validations/introduction-request.ts`
 - `apps/etebar/hooks/use-purchase-requests.ts`
