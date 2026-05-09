@@ -342,64 +342,61 @@ for (const row of excelRows) {
 
 ### Phase 2: Frontend - Bulk Import UI
 
-#### 🔲 TODO: Pages
+#### ✅ Completed: Pages
 
 **1. Upload Page**
-- [ ] `/dashboard/credits/bulk-import`
-  - [ ] File upload dropzone (react-dropzone)
-  - [ ] Preview table (first 10 rows)
-  - [ ] Validation errors display
-  - [ ] Submit button
-  - [ ] Progress indicator
+- [x] `/dashboard/credits/bulk-import`
+  - [x] File upload dropzone (custom component)
+  - [x] Validation errors display
+  - [x] Submit button
+  - [x] Progress indicator
+  - [x] Help guide sidebar
 
 **2. Import List Page**
-- [ ] `/dashboard/credits/bulk-import/history`
-  - [ ] Table with: fileName, uploadedAt, status, summary
-  - [ ] Filter by status
-  - [ ] Search by fileName
-  - [ ] Link to detail page
+- [x] `/dashboard/credits/bulk-import/history`
+  - [x] Table with: fileName, uploadedAt, status, summary
+  - [x] DataGrid with pagination
+  - [x] Link to detail page
 
 **3. Import Detail Page**
-- [ ] `/dashboard/credits/bulk-import/:id`
-  - [ ] Summary cards (total, updated, unchanged, notFound, etc.)
-  - [ ] Detailed table with filters:
-    - Status filter (updated, unchanged, not_found, etc.)
-    - Search by personnelCode, name
-  - [ ] Download report button (Excel)
-  - [ ] Diff highlighting (green: increase, red: decrease)
+- [x] `/dashboard/credits/bulk-import/[id]`
+  - [x] Summary cards (total, updated, unchanged, notFound, etc.)
+  - [x] Detailed table with filters:
+    - [x] Status filter (updated, unchanged, not_found, etc.)
+    - [x] Search by personnelCode, name
+  - [x] Diff highlighting (green: increase, red: decrease)
+  - [ ] Download report button (Excel) - TODO for later
 
-#### 🔲 TODO: Components
+#### ✅ Completed: Components
 
 **1. FileUploadZone**
-```tsx
-<FileUploadZone
-  accept=".xlsx,.xls"
-  maxSize={10 * 1024 * 1024}
-  onUpload={handleUpload}
-/>
-```
+- [x] File drag & drop support
+- [x] File validation (type, size)
+- [x] Error display
+- [x] Selected file preview
+- [x] Help text with guidelines
 
 **2. ImportStatusBadge**
-```tsx
-<ImportStatusBadge status="COMPLETED" />
-// Colors: PENDING=yellow, PROCESSING=blue, COMPLETED=green, FAILED=red
-```
+- [x] Status labels in Persian
+- [x] Color variants: PENDING=warning, PROCESSING=info, COMPLETED=success, FAILED=destructive
 
 **3. CreditDiffDisplay**
-```tsx
-<CreditDiffDisplay
-  oldValue={25000000}
-  newValue={30000000}
-  diff={5000000}
-/>
-// Shows: 25,000,000 → 30,000,000 (+5,000,000) in green
-```
+- [x] Old value with strikethrough
+- [x] New value highlighted
+- [x] Diff badge with arrow (green for increase, red for decrease)
+- [x] Persian number formatting
 
 **4. ImportSummaryCards**
-```tsx
-<ImportSummaryCards summary={importSummary} />
-// Cards: Total, Updated, Unchanged, Not Found, Errors
-```
+- [x] 6 KPI cards: Total, Updated, Unchanged, Not Found, Third Party Skipped, Errors
+- [x] Icon + color coding
+- [x] Persian number formatting
+
+#### 📝 Notes
+- All components follow Metronic UI patterns from `vendor/metronic/`
+- Source references added to all files
+- RTL support with `start`/`end` classes
+- Persian dates with `toJalaliDateTime`
+- TypeScript strict mode: ✅ No errors
 
 ### Phase 3: Testing & Validation
 

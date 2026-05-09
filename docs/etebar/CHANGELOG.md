@@ -2,6 +2,38 @@
 
 ## [Unreleased]
 
+## 2025-05-09: Credit Allocation Process — Bulk Import Frontend
+
+### تخصیص اعتبار — رابط کاربری ورود تجمیعی
+
+**صفحات:**
+- `/dashboard/credits/bulk-import` — صفحه آپلود فایل Excel
+  - کامپوننت FileUploadZone با drag & drop
+  - اعتبارسنجی فایل (نوع، حجم)
+  - راهنمای استفاده در sidebar
+  - دکمه آپلود و پردازش با loading state
+- `/dashboard/credits/bulk-import/history` — تاریخچه imports
+  - جدول DataGrid با pagination
+  - نمایش وضعیت، خلاصه، تاریخ
+  - لینک به صفحه جزئیات
+- `/dashboard/credits/bulk-import/[id]` — جزئیات import
+  - 6 کارت KPI (کل، به‌روز شده، بدون تغییر، یافت نشد، ارکان ثالث، خطاها)
+  - جدول تفصیلی با فیلتر وضعیت و جستجو
+  - نمایش diff اعتبار با رنگ (سبز: افزایش، قرمز: کاهش)
+  - نمایش پیام خطا در صورت وجود
+
+**کامپوننت‌ها:**
+- `FileUploadZone` — آپلود فایل با drag & drop و اعتبارسنجی
+- `ImportStatusBadge` — نمایش وضعیت با رنگ (PENDING, PROCESSING, COMPLETED, FAILED)
+- `ImportSummaryCards` — کارت‌های KPI با آیکون و رنگ
+- `CreditDiffDisplay` — نمایش تفاوت اعتبار با فرمت فارسی
+
+**استانداردها:**
+- تمام صفحات از الگوهای Metronic کپی شده‌اند (`vendor/metronic/`)
+- RTL با کلاس‌های `start`/`end`
+- تاریخ‌ها با `toJalaliDateTime` از `@atlas/persian-date`
+- TypeScript strict mode: ✅ بدون خطا
+
 ## 2025-05-09: Credit Allocation Process — Bulk Import Backend
 
 ### تخصیص اعتبار — ورود تجمیعی (Backend)
