@@ -32,8 +32,18 @@ enum Gender {
 enum EmploymentType {
   PERMANENT
   CONTRACT
-  TEMPORARY
-  HOURLY
+  THIRD_PARTY
+}
+
+enum PermanentType {
+  OLD_HIRE      // استخدام قدیم
+  CLAUSE_VAV    // بند واو
+  CLAUSE_DAL    // بند دال
+}
+
+enum EmploymentStatus {
+  ACTIVE        // شاغل
+  RETIRED       // بازنشسته
 }
 
 enum PersonnelStatus {
@@ -182,6 +192,7 @@ model User {
   createdOrganizations   Organization[]   @relation("OrganizationCreatedBy")
   notifications          Notification[]
   activityLogs           ActivityLog[]
+  personnel              Personnel?       @relation("PersonnelUser")
 }
 
 model Organization {
@@ -202,6 +213,7 @@ model Organization {
   createdBy       User?              @relation("OrganizationCreatedBy", fields: [createdById], references: [id])
   users           User[]
   personnel       Personnel[]
+  organizationalUnits OrganizationalUnit[]
   suppliers       Supplier[]
   contracts       Contract[]
   introductions   Introduction[]
@@ -215,8 +227,32 @@ model Organization {
   @@index([isActive])
 }
 
+model OrganizationalUnit {
+  id             String   @id @default(uuid())
+  organizationId String
+  code           String
+  title          String
+  parentId       String?
+  level          Int      @default(0)
+  type           String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  parent         OrganizationalUnit? @relation("UnitHierarchy", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  children       OrganizationalUnit[] @relation("UnitHierarchy")
+  personnel      Personnel[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+  @@index([parentId])
+  @@index([isActive])
+}
+
 model Personnel {
   id             String          @id @default(uuid())
+  userId         String?         @unique
   organizationId String
   personnelCode  String
   nationalCode   String
@@ -228,13 +264,18 @@ model Personnel {
   mobile         String
   phone          String?
   email          String?
-  department     String?
+  organizationalUnitId String?
   position       String?
   employmentType EmploymentType  @default(PERMANENT)
+  permanentType  PermanentType?
   employmentDate DateTime?
+  employmentStatus EmploymentStatus @default(ACTIVE)
+  isCooperativeMember Boolean      @default(false)
+  workCity       String?
   bankName       String?
   bankAccount    String?
   shebaNumber    String?
+  cardNumber     String?
   address        String?
   postalCode     String?
   city           String?
@@ -247,7 +288,9 @@ model Personnel {
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
+  user           User?           @relation("PersonnelUser", fields: [userId], references: [id])
   organization   Organization    @relation(fields: [organizationId], references: [id])
+  organizationalUnit OrganizationalUnit? @relation(fields: [organizationalUnitId], references: [id])
   createdBy      User?           @relation("PersonnelCreatedBy", fields: [createdById], references: [id])
   creditRequests CreditRequest[]
   introductions  Introduction[]
@@ -259,6 +302,9 @@ model Personnel {
   @@unique([organizationId, mobile])
   @@index([organizationId])
   @@index([status])
+  @@index([organizationalUnitId])
+  @@index([employmentType])
+  @@index([workCity])
   @@index([lastName, firstName])
 }
 
@@ -445,8 +491,9 @@ model Installment {
   downPayment      Decimal           @default(0) @db.Decimal(15, 0)
   remainingAmount  Decimal           @db.Decimal(15, 0)
   installmentCount Int
-  installmentValue Decimal           @db.Decimal(15, 0)
-  currentMonth     Int               @default(1)
+  installmentValue Decimal           @db.Decimal(15, 0) // مبلغ قسط استاندارد ماهانه (رُند‌شده به 1,000,000 ریال)
+  monthAmount      Decimal           @default(0) @db.Decimal(15, 0) // مبلغ این ماه: خریدهای یک‌قسطه + باقی‌مانده رُندسازی
+  currentMonth     Int               @default(1) // شماره قسط جاری (از 1 تا installmentCount)
   pxdCode          String
   description      String?
   status           InstallmentStatus @default(PENDING)

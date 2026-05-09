@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
     db.creditRequest.findMany({
       where,
       include: {
-        personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true, nationalCode: true, department: true } },
+        personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true, nationalCode: true, organizationalUnitId: true } },
       },
       orderBy: { createdAt: 'desc' },
       skip: (page - 1) * limit,

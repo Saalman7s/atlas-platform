@@ -60,7 +60,6 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       mobile: data.mobile,
       phone: data.phone || null,
       email: data.email || null,
-      department: data.department || null,
       position: data.position || null,
       employmentType: data.employmentType,
       employmentDate: data.employmentDate ? new Date(data.employmentDate) : null,

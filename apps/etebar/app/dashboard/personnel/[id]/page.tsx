@@ -60,8 +60,8 @@ export default async function PersonnelProfilePage({ params }: { params: Promise
         name={fullName}
         image={heroImage}
         info={[
-          ...(person.position || person.department
-            ? [{ label: person.position ?? person.department ?? '', icon: 'briefcase' }]
+          ...(person.position || person.organizationalUnitId
+            ? [{ label: person.position ?? person.organizationalUnitId ?? '', icon: 'briefcase' }]
             : []),
           ...(person.province || person.city
             ? [{ label: [person.city, person.province].filter(Boolean).join('، '), icon: 'geolocation' }]

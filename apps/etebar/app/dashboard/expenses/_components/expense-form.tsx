@@ -14,6 +14,7 @@ import { KeenIcon } from '@/components/ui/keenicons'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { JalaliDatePicker } from '@/components/ui/jalali-date-picker'
 import { expenseCategoryLabels, EXPENSE_CATEGORIES } from '@/lib/constants/expense'
+import { IRANIAN_BANKS } from '@/lib/constants/banks'
 import { useNumberInput } from '@/hooks/use-number-input'
 
 interface ExpenseFormProps {
@@ -47,6 +48,8 @@ export function ExpenseForm({ initialData, isEdit }: ExpenseFormProps) {
       promotionId: initialData?.promotionId ?? '',
       supplierId: initialData?.supplierId ?? '',
       contractId: initialData?.contractId ?? '',
+      bankName: initialData?.bankName ?? '',
+      bankAccount: initialData?.bankAccount ?? '',
     },
   })
 
@@ -130,11 +133,11 @@ export function ExpenseForm({ initialData, isEdit }: ExpenseFormProps) {
               defaultValue={watch('promotionId') ?? ''}
               onValueChange={(v) => setValue('promotionId', v === 'none' ? '' : v)}
             >
-              <SelectTrigger><SelectValue placeholder="انتخاب تبلیغ..." /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder="انتخاب تبلیغ" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">بدون تبلیغ</SelectItem>
                 {promotions.map((p: any) => (
-                  <SelectItem key={p.id} value={p.id}>{p.code} — {p.title}</SelectItem>
+                  <SelectItem key={p.id} value={p.id}>{p.title} ({p.code})</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -146,7 +149,7 @@ export function ExpenseForm({ initialData, isEdit }: ExpenseFormProps) {
               defaultValue={watch('supplierId') ?? ''}
               onValueChange={(v) => setValue('supplierId', v === 'none' ? '' : v)}
             >
-              <SelectTrigger><SelectValue placeholder="انتخاب تأمین‌کننده..." /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder="انتخاب تأمین‌کننده" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">بدون تأمین‌کننده</SelectItem>
                 {suppliers.map((s: any) => (
@@ -177,10 +180,20 @@ export function ExpenseForm({ initialData, isEdit }: ExpenseFormProps) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div className="space-y-1.5">
             <Label>نام بانک</Label>
-            <Input
-              {...register('bankName')}
-              placeholder="مثال: بانک ملت"
-            />
+            <Select
+              defaultValue={watch('bankName') ?? ''}
+              onValueChange={(v) => setValue('bankName', v === 'none' ? '' : v)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="انتخاب بانک" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">بدون بانک</SelectItem>
+                {IRANIAN_BANKS.map((bank) => (
+                  <SelectItem key={bank} value={bank}>{bank}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-1.5">
             <Label>شماره حساب / شبا</Label>

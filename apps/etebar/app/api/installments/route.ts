@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { calcInstallmentBreakdown } from '@/lib/utils/installment-calc'
 
 const createSchema = z.object({
   personnelId: z.string().min(1),
@@ -13,8 +14,6 @@ const createSchema = z.object({
   downPayment: z.number().min(0).default(0),
   remainingAmount: z.number().min(0),
   installmentCount: z.number().int().min(1),
-  installmentValue: z.number().min(1),
-  currentMonth: z.number().int().min(1).default(1),
   pxdCode: z.string().min(1),
   description: z.string().optional().or(z.literal('')),
 })
@@ -26,6 +25,7 @@ function serialize(item: any) {
     downPayment: toDecimalString(item.downPayment),
     remainingAmount: toDecimalString(item.remainingAmount),
     installmentValue: toDecimalString(item.installmentValue),
+    monthAmount: toDecimalString(item.monthAmount),
     paidAmount: toDecimalString(item.paidAmount),
   }
 }
@@ -85,8 +85,13 @@ export async function POST(req: NextRequest) {
   const organizationId = requireOrganizationId(user)
   if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
 
-    const parsed = createSchema.safeParse(await req.json())
+  const parsed = createSchema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
+
+  const { installmentValue, monthAmount } = calcInstallmentBreakdown(
+    parsed.data.remainingAmount,
+    parsed.data.installmentCount,
+  )
 
   const created = await db.installment.create({
     data: {
@@ -94,6 +99,8 @@ export async function POST(req: NextRequest) {
       ...parsed.data,
       invoiceDate: new Date(parsed.data.invoiceDate),
       description: parsed.data.description || null,
+      installmentValue,
+      monthAmount,
       createdById: user.id,
     },
   })

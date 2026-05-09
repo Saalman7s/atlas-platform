@@ -2,6 +2,63 @@
 
 ## [Unreleased]
 
+
+## 2025-05-14: Accounting Module — monthAmount Implementation
+
+### مبلغ این ماه (monthAmount) در اقساط
+
+**مسئله:** 
+- فایل ارسالی به امور مالی دو ستون دارد: «مبلغ این ماه» و «مبلغ جاری»
+- مبلغ این ماه شامل: خریدهای یک‌قسطه + باقی‌مانده رُندسازی اقساط چندماهه
+- قبلاً فقط `installmentValue` ذخیره می‌شد و منطق تجمیع وجود نداشت
+
+**راه‌حل:**
+- فیلد `monthAmount Decimal @default(0)` به مدل `Installment` اضافه شد
+- Migration `20260514000001_add_month_amount_to_installment` ساخته و اجرا شد
+- utility محاسبه `calcInstallmentBreakdown()` در `apps/etebar/lib/utils/installment-calc.ts`:
+  ```
+  installmentValue = FLOOR(remaining / count / 1,000,000) × 1,000,000
+  monthAmount = remaining - installmentValue × count
+  ```
+- برای خریدهای یک‌قسطه: `installmentValue=0`, `monthAmount=remaining`
+
+**تغییرات API:**
+- `POST /api/installments` — محاسبه خودکار `installmentValue` و `monthAmount` هنگام ثبت
+- `POST /api/supplier-import` — محاسبه خودکار در import از فایل اکسل
+- `GET /api/payroll-export` — بازنویسی کامل: تجمیع per پرسنل (نه per installment)
+  - `مبلغ این ماه = Σ monthAmount`
+  - `مبلغ جاری = Σ installmentValue`
+  - `مانده قابل کسر = Σ remainingAmount`
+  - فرمت خروجی مطابق `docs/etebar/file-samples/فایل ارسالی به امور مالی.xlsx`
+
+**تغییرات UI:**
+- صفحه detail اقساط (`/dashboard/installments/[id]`) حالا «مبلغ این ماه» نمایش می‌دهد
+
+**مستندات:**
+- بخش ۱۴ در `docs/etebar/PROJECT_CONTEXT.md` با جزئیات کامل به‌روز شد:
+  - منطق رُندسازی (FLOOR نه CEIL)
+  - نمونه‌های واقعی از فایل
+  - قوانین تجمیع per پرسنل
+  - ستون‌های فایل ارسالی به مالی
+
+**تست:**
+- منطق محاسبه با ۳ نمونه واقعی از فایل تست شد: ✅
+- TypeScript typecheck: ✅
+- Schema validation: ✅
+
+**فایل‌های تغییریافته:**
+```
+packages/core/database/prisma/etebar/schema.prisma
+packages/core/database/prisma/etebar/migrations/20260514000001_add_month_amount_to_installment/
+apps/etebar/prisma/schema.prisma
+apps/etebar/lib/utils/installment-calc.ts                    [NEW]
+apps/etebar/app/api/installments/route.ts
+apps/etebar/app/api/supplier-import/route.ts
+apps/etebar/app/api/payroll-export/route.ts
+apps/etebar/app/dashboard/installments/[id]/page.tsx
+docs/etebar/PROJECT_CONTEXT.md
+```
+
 ### T1: Introductions Module + Shared Print Core
 
 - ماژول معرفی‌نامه در `etebar` به‌صورت end-to-end تکمیل شد: لیست، آمار، ایجاد، ویرایش، جزئیات، تغییر وضعیت و نمایش در پروفایل پرسنل.

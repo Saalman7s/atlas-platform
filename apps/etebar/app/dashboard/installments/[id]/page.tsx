@@ -49,6 +49,7 @@ export default function InstallmentDetailPage({ params }: { params: Promise<{ id
     { label: 'مانده', value: formatNumber(Number(item.remainingAmount)) + ' ریال' },
     { label: 'تعداد اقساط', value: item.installmentCount + ' قسط' },
     { label: 'مبلغ هر قسط', value: formatNumber(Number(item.installmentValue)) + ' ریال' },
+    { label: 'مبلغ این ماه', value: formatNumber(Number(item.monthAmount)) + ' ریال' },
     { label: 'ماه جاری', value: item.currentMonth + ' از ' + item.installmentCount },
     { label: 'مبلغ پرداخت‌شده', value: formatNumber(Number(item.paidAmount)) + ' ریال' },
     { label: 'کد پیکسد', value: item.pxdCode || '-' },

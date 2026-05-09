@@ -1,8 +1,10 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { toJalali } from '@atlas/persian-date'
-import { useExpense } from '@/hooks/use-expenses'
+import { useExpense, useChangeExpenseStatus } from '@/hooks/use-expenses'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
 import { Card, CardHeader, CardContent } from '@/components/ui/card'
@@ -11,6 +13,7 @@ import { KeenIcon } from '@/components/ui/keenicons'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatNumber } from '@/lib/utils/format'
 import { ExpenseStatusBadge, ExpenseCategoryBadge } from './expense-status-badge'
+import { EXPENSE_STATUS_TRANSITIONS } from '@/lib/constants/expense'
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -22,8 +25,21 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export function ExpenseDetail({ id }: { id: string }) {
+  const router = useRouter()
   const { data, isLoading } = useExpense(id)
+  const changeStatus = useChangeExpenseStatus()
+  const [isChangingStatus, setIsChangingStatus] = useState(false)
   const expense = data?.data
+
+  const handleStatusChange = async (newStatus: string) => {
+    setIsChangingStatus(true)
+    try {
+      await changeStatus.mutateAsync({ id, status: newStatus })
+      router.refresh()
+    } finally {
+      setIsChangingStatus(false)
+    }
+  }
 
   if (isLoading) {
     return (
@@ -43,6 +59,11 @@ export function ExpenseDetail({ id }: { id: string }) {
       </Container>
     )
   }
+
+  const availableTransitions = EXPENSE_STATUS_TRANSITIONS[expense.status] ?? []
+  const canApprove = availableTransitions.includes('APPROVED')
+  const canReject = availableTransitions.includes('REJECTED')
+  const canMarkPaid = availableTransitions.includes('PAID')
 
   return (
     <>
@@ -75,6 +96,50 @@ export function ExpenseDetail({ id }: { id: string }) {
             <Row label="توضیحات" value={expense.description} />
           </CardContent>
         </Card>
+
+        {/* دکمه‌های تغییر وضعیت */}
+        {availableTransitions.length > 0 && (
+          <Card className="mt-5">
+            <CardHeader><h3 className="font-semibold">اقدامات</h3></CardHeader>
+            <CardContent>
+              <div className="flex flex-wrap gap-3">
+                {canApprove && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => handleStatusChange('APPROVED')}
+                    disabled={isChangingStatus}
+                  >
+                    <KeenIcon icon="check-circle" className="me-1.5" />
+                    تأیید هزینه
+                  </Button>
+                )}
+                {canReject && (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => handleStatusChange('REJECTED')}
+                    disabled={isChangingStatus}
+                  >
+                    <KeenIcon icon="cross-circle" className="me-1.5" />
+                    رد هزینه
+                  </Button>
+                )}
+                {canMarkPaid && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => handleStatusChange('PAID')}
+                    disabled={isChangingStatus}
+                  >
+                    <KeenIcon icon="dollar" className="me-1.5" />
+                    علامت‌گذاری به عنوان پرداخت‌شده
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </Container>
     </>
   )

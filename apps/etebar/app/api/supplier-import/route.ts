@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
+import { calcInstallmentBreakdown } from '@/lib/utils/installment-calc'
 
 const rowSchema = z.object({
   personnelCode: z.string().min(1),
@@ -11,8 +12,6 @@ const rowSchema = z.object({
   downPayment: z.number().min(0).default(0),
   remainingAmount: z.number().min(0),
   installmentCount: z.number().int().min(1),
-  installmentValue: z.number().min(1),
-  currentMonth: z.number().int().min(1).default(1),
   pxdCode: z.string().min(1),
   description: z.string().optional(),
 })
@@ -30,7 +29,7 @@ export async function POST(req: NextRequest) {
   const organizationId = requireOrganizationId(user)
   if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
 
-    const parsed = schema.safeParse(await req.json())
+  const parsed = schema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
   const { supplierId, period, sourceFileName, rows } = parsed.data
@@ -56,6 +55,11 @@ export async function POST(req: NextRequest) {
       }
 
       try {
+        const { installmentValue, monthAmount } = calcInstallmentBreakdown(
+          row.remainingAmount,
+          row.installmentCount,
+        )
+
         await tx.installment.create({
           data: {
             organizationId,
@@ -67,8 +71,8 @@ export async function POST(req: NextRequest) {
             downPayment: row.downPayment,
             remainingAmount: row.remainingAmount,
             installmentCount: row.installmentCount,
-            installmentValue: row.installmentValue,
-            currentMonth: row.currentMonth,
+            installmentValue,
+            monthAmount,
             pxdCode: row.pxdCode,
             description: row.description || null,
             createdById: user.id,

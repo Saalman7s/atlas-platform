@@ -691,3 +691,114 @@ CreditRequest (APPROVED) ─── سقف کلی پرسنل
               ▼
          Installment (اقساط ماهانه)
 ```
+---
+
+# 14. ماژول حسابداری و هزینه‌ها
+
+## 14.1 مدیریت هزینه‌ها (Expenses)
+
+**گردش‌کار**: `PENDING → APPROVED → PAID` | `PENDING → REJECTED → PENDING`
+
+| وضعیت | اقدامات ممکن |
+|-------|--------------|
+| `PENDING` | تأیید، رد |
+| `APPROVED` | علامت‌گذاری پرداخت‌شده |
+| `REJECTED` | بازگشت به PENDING |
+| `PAID` | — |
+
+---
+
+## 14.2 منطق «مبلغ این ماه» و «مبلغ جاری» در اقساط
+
+### تعریف دقیق (از فایل واقعی `docs/etebar/file-samples/فایل ارسالی به امور مالی.xlsx`)
+
+```
+installmentValue = FLOOR(remainingAmount / installmentCount / 1,000,000) × 1,000,000
+monthAmount      = remainingAmount − installmentValue × installmentCount
+```
+
+| وضعیت خرید | installmentValue | monthAmount |
+|------------|-----------------|-------------|
+| **یک‌قسطه** | `0` | کل `remainingAmount` |
+| **چندماهه، رُند کامل** | `remaining/count` | `0` |
+| **چندماهه، رُند ناقص** | `FLOOR(...)` | باقی‌مانده رُندسازی |
+
+**نمونه‌های واقعی از فایل:**
+
+| پرسنل | مانده | تعداد | این ماه | جاری | توضیح |
+|-------|-------|-------|---------|------|-------|
+| حسین‌پور | ۳۶,۵۰۰,۰۰۰ | ۱ | ۳۶,۵۰۰,۰۰۰ | ۰ | بیمه ثالث یک‌قسطه |
+| کریمی | ۱۸۰,۰۰۰,۰۰۰ | ۶ | ۰ | ۳۰,۰۰۰,۰۰۰ | کوک ۶ ماهه رُند کامل |
+| برکاتی | ۱۸۲,۲۰۰,۰۰۰ | ۶ | ۲,۲۰۰,۰۰۰ | ۳۰,۰۰۰,۰۰۰ | کوک + ۲.۲M رُندنشده |
+
+### تجمیع برای گزارش به امور مالی (per پرسنل)
+
+یک پرسنل ممکن است از چند فروشگاه خرید کرده باشد → سطرهای متعدد Installment.  
+در گزارش ارسالی به مالی، **همه به یک ردیف تجمیع می‌شوند**:
+
+```
+مبلغ این ماه  = Σ monthAmount       (همه installmentهای آن پرسنل)
+مبلغ جاری    = Σ installmentValue   (همه installmentهای آن پرسنل)
+مانده کل     = Σ remainingAmount
+```
+
+> ⚠️ مالی فقط یک رقم «کل کسر» برای هر پرسنل پرداخت می‌کند.  
+> **ما** باید بعد از دریافت وجه، آن را بر اساس سهم هر Installment بین فروشگاه‌ها تفکیک کنیم.
+
+### utility محاسبه
+
+```typescript
+// apps/etebar/lib/utils/installment-calc.ts
+import { calcInstallmentBreakdown } from '@/lib/utils/installment-calc'
+
+const { installmentValue, monthAmount } = calcInstallmentBreakdown(
+  remainingAmount,   // مانده بدهی پس از پیش‌پرداخت
+  installmentCount   // تعداد اقساط (1 = یک‌قسطه)
+)
+```
+
+### ستون‌های فایل ارسالی به امور مالی
+
+| ستون | منبع داده |
+|------|-----------|
+| ردیف | شمارنده |
+| نام و نام خانوادگی | `personnel.firstName + lastName` |
+| شماره پرسنلی | `personnel.personnelCode` |
+| PXD | `installment.pxdCode` |
+| تعداد اقساط | تعداد Installmentهای فعال آن پرسنل |
+| **مبلغ این ماه** | `Σ monthAmount` |
+| **مبلغ جاری** | `Σ installmentValue` |
+| مانده قابل کسر | `Σ remainingAmount` |
+| توضیحات | `installment.description` (ترکیب همه) |
+
+### API payroll-export
+
+```
+GET /api/payroll-export?period=2025-03            → تجمیع به ازای پرسنل
+GET /api/payroll-export?period=2025-03&download=true → دانلود CSV
+GET /api/payroll-export?period=2025-03&raw=true   → هر installment جداگانه (دیباگ)
+POST /api/payroll-export                          → ثبت لاگ export در DB
+```
+
+### فایل‌های کلیدی
+
+```
+apps/etebar/
+├── lib/utils/installment-calc.ts               # منطق رُندسازی (FLOOR به 1M)
+├── app/api/installments/route.ts               # POST: محاسبه خودکار IV و monthAmount
+├── app/api/supplier-import/route.ts            # import: محاسبه خودکار از remainingAmount
+└── app/api/payroll-export/route.ts             # تجمیع per پرسنل برای امور مالی
+```
+
+---
+
+## 14.3 بانک‌های پشتیبانی‌شده
+
+`apps/etebar/lib/constants/banks.ts` — ۳۶ بانک و موسسه اعتباری، شامل:
+- **بانک قرض‌الحسنه مهر ایران** ✅
+- **بانک قرض‌الحسنه رسالت** ✅
+- تمام بانک‌های دولتی و خصوصی اصلی
+
+فرم هزینه از `Select` استفاده می‌کند (نه input آزاد) تا داده‌های یکپارچه تولید شود.
+
+---

@@ -4,7 +4,7 @@ import { db } from '@/lib/db'
 import { jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
 
 const schema = z.object({
-  status: z.enum(['APPROVED', 'REJECTED', 'PAID']),
+  status: z.enum(['APPROVED', 'REJECTED', 'PAID', 'PENDING']),
 })
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -18,8 +18,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     where: { id },
     data: {
       status: parsed.data.status,
-      approvedById: parsed.data.status !== 'REJECTED' ? user.id : null,
-      approvedAt: parsed.data.status !== 'REJECTED' ? new Date() : null,
+      approvedById: parsed.data.status === 'APPROVED' || parsed.data.status === 'PAID' ? user.id : null,
+      approvedAt: parsed.data.status === 'APPROVED' || parsed.data.status === 'PAID' ? new Date() : null,
     },
   })
 
