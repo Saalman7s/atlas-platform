@@ -1039,9 +1039,9 @@ rm -rf apps/etebar/app/api/purchase-requests/[id]/.delivery-confirm.old
 rm -rf apps/etebar/app/api/purchase-requests/[id]/.personnel-confirm.old
 ```
 
-### 2. آپلود فایل واقعی ⏳
-- یکپارچه‌سازی با `@atlas/s3` برای آپلود مستقیم فاکتور
-- فعلاً از URL input استفاده می‌شود
+### 2. آپلود فایل واقعی ✅
+- یکپارچه‌سازی با `@atlas/s3` و MinIO کامل شد
+- کامپوننت `FileUpload` برای آپلود فایل با drag-and-drop
 
 ### 3. کد PXD ✅
 - الگوریتم تولید کد PXD پیاده‌سازی شد: `YYYY-CC-NNNNNN`
@@ -1072,7 +1072,7 @@ rm -rf apps/etebar/app/api/purchase-requests/[id]/.personnel-confirm.old
 
 ---
 
-## وضعیت فعلی (تاریخ: 1404/01/26 - به‌روزرسانی شده)
+## وضعیت فعلی (تاریخ: 1404/01/26 - نسخه نهایی)
 
 ✅ **Backend**: کامل و آماده  
 ✅ **Frontend**: کامل و آماده  
@@ -1080,6 +1080,7 @@ rm -rf apps/etebar/app/api/purchase-requests/[id]/.personnel-confirm.old
 ✅ **Workflow**: ساده‌سازی شده (4 مرحله)  
 ✅ **PXD Code**: سیستم کدگذاری استاندارد حسابداری ایرانی  
 ✅ **Service Fee**: خواندن از تنظیمات سیستم  
+✅ **File Upload**: آپلود فایل با MinIO/S3  
 ✅ **Documentation**: به‌روزرسانی شده  
 
 **فایل‌های اضافه/تغییر یافته:**
@@ -1088,6 +1089,10 @@ rm -rf apps/etebar/app/api/purchase-requests/[id]/.personnel-confirm.old
 - `apps/etebar/app/api/purchase-requests/[id]/complete/route.ts`
 - `apps/etebar/app/api/purchase-requests/[id]/set-terms/route.ts`
 - `packages/core/persian-date/src/format.ts` (getJalaliYear)
+- `packages/core/s3/src/index.ts` (S3Service)
+- `apps/etebar/app/api/upload/route.ts` (جدید)
+- `apps/etebar/components/ui/file-upload.tsx` (جدید)
+- `apps/etebar/hooks/use-file-upload.ts` (جدید)
 - `packages/core/database/prisma/etebar/seed.ts` (service_fee_rate)
 - `apps/etebar/lib/constants/credit.ts`
 - `apps/etebar/lib/validations/introduction-request.ts`
