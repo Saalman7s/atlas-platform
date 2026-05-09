@@ -19,15 +19,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const item = await db.purchaseRequest.findUnique({ where: { id } })
   if (!item) return jsonError('درخواست یافت نشد', 404)
-  if (['COMPLETED', 'REJECTED', 'CANCELLED'].includes(item.status)) {
+  if (['COMPLETED', 'REJECTED'].includes(item.status)) {
     return jsonError('وضعیت فعلی درخواست قابل تغییر نیست', 400)
   }
 
   const updated = await db.purchaseRequest.update({
     where: { id },
     data: {
-      status: parsed.data.status,
+      status: 'REJECTED',
       rejectionNote: parsed.data.rejectionNote || null,
+      rejectedAt: new Date(),
+      rejectedById: user.id,
     },
   })
   return NextResponse.json({ success: true, data: updated })

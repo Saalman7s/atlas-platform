@@ -47,7 +47,6 @@ export async function GET(req: NextRequest) {
       include: {
         personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true } },
         supplier: { select: { id: true, name: true, code: true } },
-        purchaseRequest: { select: { id: true, status: true } },
         contract: { select: { id: true, contractNumber: true, title: true } },
         _count: { select: { installments: true } },
       },
@@ -90,7 +89,6 @@ export async function POST(req: NextRequest) {
       personnelId: parsed.data.personnelId,
       supplierId: parsed.data.supplierId,
       contractId: parsed.data.contractId || null,
-      purchaseRequestId: parsed.data.purchaseRequestId || null,
       introNumber: parsed.data.introNumber,
       monthlyLimit: parsed.data.monthlyLimit,
       monthlyLimitText: numberToPersianWords(parsed.data.monthlyLimit),

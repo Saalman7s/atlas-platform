@@ -16,33 +16,17 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     include: {
       personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true, nationalCode: true, organizationalUnitId: true } },
       supplier: { select: { id: true, name: true, code: true } },
-      creditRequest: { select: { id: true, monthlyLimit: true, currentDebt: true, remainingInst: true, status: true } },
-      introductions: { select: { id: true, introNumber: true, status: true, monthlyLimit: true, expiryDate: true } },
       createdBy: { select: { id: true, name: true } },
       termsSetBy: { select: { id: true, name: true } },
-      deliveredBy: { select: { id: true, name: true } },
+      completedBy: { select: { id: true, name: true } },
+      rejectedBy: { select: { id: true, name: true } },
     },
   })
   if (!item) return jsonError('درخواست یافت نشد', 404)
 
   return NextResponse.json({
     success: true,
-    data: {
-      ...item,
-      creditRequest: item.creditRequest
-        ? {
-            ...item.creditRequest,
-            monthlyLimit: item.creditRequest.monthlyLimit.toString(),
-            currentDebt: item.creditRequest.currentDebt.toString(),
-          }
-        : null,
-      introductions: item.introductions
-        ? item.introductions.map((intro) => ({
-            ...intro,
-            monthlyLimit: intro.monthlyLimit.toString(),
-          }))
-        : [],
-    },
+    data: item,
   })
 }
 

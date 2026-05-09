@@ -1,0 +1,111 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+import { jsonError, requireSession } from '@/lib/api-helpers'
+import { z } from 'zod'
+
+const SUPPLIER_ROLES = ['SUPPLIER']
+const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
+
+const completeSchema = z.object({
+  invoiceNumber: z.string().min(1, 'شماره فاکتور الزامی است'),
+  invoiceDate: z.string().min(1, 'تاریخ فاکتور الزامی است'),
+  invoiceFileUrl: z.string().url('آدرس فایل فاکتور نامعتبر است'),
+})
+
+/**
+ * POST /api/purchase-requests/:id/complete
+ * بارگزاری فاکتور و تکمیل خرید اعتباری
+ * ایجاد قسط و کسر از اعتبار ماهیانه
+ */
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+
+  const canComplete = SUPPLIER_ROLES.includes(user.role) || FULL_ACCESS_ROLES.includes(user.role)
+  if (!canComplete) return jsonError('دسترسی غیرمجاز', 403)
+
+  const { id } = await params
+
+  let body: unknown
+  try {
+    body = await req.json()
+  } catch {
+    return jsonError('بدنه درخواست نامعتبر است', 400)
+  }
+
+  const parsed = completeSchema.safeParse(body)
+  if (!parsed.success) {
+    return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
+  }
+
+  const item = await db.purchaseRequest.findUnique({
+    where: { id },
+    include: {
+      personnel: true,
+      supplier: true,
+      organization: true,
+    },
+  })
+
+  if (!item) return jsonError('درخواست یافت نشد', 404)
+  if (item.status !== 'CONFIRMED') {
+    return jsonError('فقط درخواست‌های تأییدشده قابل تکمیل هستند', 400)
+  }
+
+  const { invoiceNumber, invoiceDate, invoiceFileUrl } = parsed.data
+
+  // بررسی وجود فیلدهای ضروری
+  if (!item.totalAmount || !item.installmentCount || !item.installmentValue) {
+    return jsonError('اطلاعات شرایط خرید ناقص است', 400)
+  }
+
+  // ایجاد قسط
+  const remainingAmount = Number(item.totalAmount) - Number(item.downPayment || 0) + Number(item.serviceFee || 0)
+
+  const installment = await db.installment.create({
+    data: {
+      organizationId: item.organizationId,
+      personnelId: item.personnelId,
+      supplierId: item.supplierId,
+      purchaseRequestId: item.id,
+      invoiceNumber,
+      invoiceDate: new Date(invoiceDate),
+      totalAmount: item.totalAmount,
+      downPayment: item.downPayment || 0,
+      remainingAmount,
+      installmentCount: item.installmentCount,
+      installmentValue: item.installmentValue,
+      monthAmount: item.monthAmount || 0,
+      serviceFee: item.serviceFee || 0,
+      currentMonth: 1,
+      pxdCode: `PXD-${Date.now()}`, // کد موقت - باید از سیستم مالی دریافت شود
+      description: item.requestNote || 'خرید اعتباری',
+      status: 'ACTIVE',
+      createdById: user.id,
+    },
+  })
+
+  // به‌روزرسانی درخواست خرید
+  const updated = await db.purchaseRequest.update({
+    where: { id },
+    data: {
+      status: 'COMPLETED',
+      invoiceNumber,
+      invoiceDate: new Date(invoiceDate),
+      invoiceFileUrl,
+      completedAt: new Date(),
+      completedById: user.id,
+    },
+  })
+
+  return NextResponse.json({
+    success: true,
+    data: {
+      purchaseRequest: updated,
+      installment,
+    },
+  })
+}

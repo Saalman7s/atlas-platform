@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { purchaseRequestSetTermsSchema } from '@/lib/validations/introduction-request'
 import { jsonError, requireSession } from '@/lib/api-helpers'
+import { calculatePurchaseTerms } from '@/lib/utils/purchase-calc'
+import { getAvailableCredit } from '@/lib/utils/credit-calc'
 
 const SUPPLIER_ROLES = ['SUPPLIER']
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
@@ -24,22 +26,25 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!item) return jsonError('درخواست یافت نشد', 404)
   if (item.status !== 'PENDING') return jsonError('فقط درخواست‌های در انتظار قابل ویرایش هستند', 400)
 
-  // اگر SUPPLIER است، بررسی کن که supplierId مطابق باشد
-  if (user.role === 'SUPPLIER') {
-    const supplierUser = await db.personnel.findFirst({
-      where: {
-        OR: [
-          ...(user.phone ? [{ mobile: user.phone }] : []),
-          ...(user.email ? [{ email: user.email }] : []),
-        ],
-        deletedAt: null,
-      },
-    })
-    // برای فروشگاه‌ها، organizationId باید مطابق باشد
-    // (در این پیاده‌سازی SUPPLIER به صورت User با role=SUPPLIER ثبت شده)
-  }
+  const { totalAmount, downPayment, installmentCount } = parsed.data
 
-  const { totalAmount, downPayment, installmentCount, installmentValue } = parsed.data
+  // محاسبه شرایط خرید با serviceFee و رُندسازی
+  const serviceFeeRate = 0.02 // 2% - باید از تنظیمات سیستم خوانده شود
+  const terms = calculatePurchaseTerms({
+    totalAmount: Number(totalAmount),
+    downPayment: Number(downPayment),
+    installmentCount,
+    serviceFeeRate
+  })
+
+  // بررسی اعتبار باقیمانده پرسنل
+  const availableCredit = await getAvailableCredit(item.personnelId)
+  if (terms.installmentValue > availableCredit) {
+    return jsonError(
+      `اعتبار باقیمانده پرسنل (${availableCredit.toLocaleString()} تومان) کافی نیست. قسط ماهیانه: ${terms.installmentValue.toLocaleString()} تومان`,
+      400
+    )
+  }
 
   const updated = await db.purchaseRequest.update({
     where: { id },
@@ -47,11 +52,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       totalAmount,
       downPayment,
       installmentCount,
-      installmentValue,
+      installmentValue: terms.installmentValue,
+      monthAmount: terms.monthAmount,
+      serviceFee: terms.serviceFee,
       status: 'TERMS_SET',
       termsSetAt: new Date(),
       termsSetById: user.id,
     },
   })
+
   return NextResponse.json({ success: true, data: updated })
 }

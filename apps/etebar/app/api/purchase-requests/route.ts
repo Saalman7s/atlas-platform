@@ -1,11 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { purchaseRequestFormSchema, purchaseRequestPersonnelSchema } from '@/lib/validations/introduction-request'
 import { getOrgFilter, jsonError, requireSession } from '@/lib/api-helpers'
+import { getAvailableCredit } from '@/lib/utils/credit-calc'
+import { z } from 'zod'
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
 const SUPPLIER_ROLE = 'SUPPLIER'
 const PERSONNEL_ROLE = 'PERSONNEL'
+
+const createPurchaseRequestSchema = z.object({
+  personnelId: z.string().min(1, 'شناسه پرسنل الزامی است'),
+  supplierId: z.string().min(1, 'شناسه فروشگاه الزامی است'),
+  requestNote: z.string().optional(),
+})
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
@@ -69,10 +76,20 @@ export async function GET(req: NextRequest) {
     db.purchaseRequest.findMany({
       where,
       include: {
-        personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true, nationalCode: true, organizationalUnitId: true } },
+        personnel: { 
+          select: { 
+            id: true, 
+            firstName: true, 
+            lastName: true, 
+            personnelCode: true, 
+            nationalCode: true, 
+            monthlyLimit: true 
+          } 
+        },
         supplier: { select: { id: true, name: true, code: true } },
-        creditRequest: { select: { id: true, monthlyLimit: true, status: true } },
-        introductions: { select: { id: true, introNumber: true, status: true } },
+        termsSetBy: { select: { id: true, name: true } },
+        completedBy: { select: { id: true, name: true } },
+        rejectedBy: { select: { id: true, name: true } },
       },
       orderBy: { createdAt: 'desc' },
       skip: (page - 1) * limit,
@@ -89,9 +106,12 @@ export async function GET(req: NextRequest) {
         totalAmount: item.totalAmount?.toString() ?? null,
         downPayment: item.downPayment?.toString() ?? null,
         installmentValue: item.installmentValue?.toString() ?? null,
-        creditRequest: item.creditRequest
-          ? { ...item.creditRequest, monthlyLimit: item.creditRequest.monthlyLimit.toString() }
-          : null,
+        monthAmount: item.monthAmount?.toString() ?? null,
+        serviceFee: item.serviceFee?.toString() ?? null,
+        personnel: {
+          ...item.personnel,
+          monthlyLimit: item.personnel.monthlyLimit.toString(),
+        },
       })),
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     },
@@ -105,74 +125,104 @@ export async function POST(req: NextRequest) {
   let body: unknown
   try { body = await req.json() } catch { return jsonError('بدنه درخواست نامعتبر است', 400) }
 
-  const isFullAccess = FULL_ACCESS_ROLES.includes(user.role)
-
-  if (isFullAccess) {
-    const parsed = purchaseRequestFormSchema.safeParse(body)
-    if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
-    const { personnelId, supplierId, creditRequestId, requestNote } = parsed.data
-
-    const credit = await db.creditRequest.findFirst({
-      where: { id: creditRequestId, personnelId, status: 'APPROVED' },
-      select: { id: true, organizationId: true },
-    })
-    if (!credit) return jsonError('اعتبار تأییدشده‌ای برای این پرسنل یافت نشد', 404)
-
-    const existing = await db.purchaseRequest.findFirst({
-      where: { creditRequestId, supplierId, status: { in: ['PENDING', 'TERMS_SET', 'PERSONNEL_CONFIRMED', 'DELIVERED'] } },
-    })
-    if (existing) return jsonError('برای این اعتبار و فروشگاه قبلاً درخواست فعالی ثبت شده است', 400)
-
-    const created = await db.purchaseRequest.create({
-      data: {
-        organizationId: credit.organizationId,
-        personnelId,
-        supplierId,
-        creditRequestId,
-        requestNote: requestNote || null,
-        createdById: user.id,
-      },
-    })
-    return NextResponse.json({ success: true, data: created }, { status: 201 })
+  const parsed = createPurchaseRequestSchema.safeParse(body)
+  if (!parsed.success) {
+    return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
   }
 
-  // پرسنل
-  const parsed = purchaseRequestPersonnelSchema.safeParse(body)
-  if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
+  const { personnelId, supplierId, requestNote } = parsed.data
 
-  const personnel = await db.personnel.findFirst({
-    where: {
-      OR: [
-        ...(user.phone ? [{ mobile: user.phone }] : []),
-        ...(user.email ? [{ email: user.email }] : []),
-      ],
-      deletedAt: null,
+  // بررسی دسترسی
+  const isFullAccess = FULL_ACCESS_ROLES.includes(user.role)
+  
+  if (!isFullAccess && user.role === PERSONNEL_ROLE) {
+    // پرسنل فقط می‌تواند برای خودش درخواست ثبت کند
+    const personnelRecord = await db.personnel.findFirst({
+      where: {
+        id: personnelId,
+        OR: [
+          ...(user.phone ? [{ mobile: user.phone }] : []),
+          ...(user.email ? [{ email: user.email }] : []),
+        ],
+        deletedAt: null,
+      },
+    })
+    if (!personnelRecord) {
+      return jsonError('شما فقط می‌توانید برای خودتان درخواست ثبت کنید', 403)
+    }
+  }
+
+  // دریافت اطلاعات پرسنل
+  const personnel = await db.personnel.findUnique({
+    where: { id: personnelId },
+    select: { 
+      id: true, 
+      organizationId: true, 
+      monthlyLimit: true,
+      firstName: true,
+      lastName: true
     },
-    select: { id: true, organizationId: true },
   })
-  if (!personnel) return jsonError('رکورد پرسنلی برای حساب شما یافت نشد — با مدیریت تماس بگیرید', 404)
 
-  const { supplierId, creditRequestId, requestNote } = parsed.data
+  if (!personnel) {
+    return jsonError('پرسنل یافت نشد', 404)
+  }
 
-  const credit = await db.creditRequest.findFirst({
-    where: { id: creditRequestId, personnelId: personnel.id, status: 'APPROVED' },
-  })
-  if (!credit) return jsonError('اعتبار تأییدشده‌ای یافت نشد', 404)
+  // بررسی اعتبار ماهیانه
+  if (Number(personnel.monthlyLimit) <= 0) {
+    return jsonError('پرسنل فاقد اعتبار ماهیانه است', 400)
+  }
 
+  // محاسبه اعتبار باقیمانده
+  const availableCredit = await getAvailableCredit(personnelId)
+  if (availableCredit <= 0) {
+    return jsonError('اعتبار باقیمانده کافی نیست', 400)
+  }
+
+  // بررسی وجود درخواست فعال
   const existing = await db.purchaseRequest.findFirst({
-    where: { creditRequestId, supplierId, status: { in: ['PENDING', 'TERMS_SET', 'PERSONNEL_CONFIRMED', 'DELIVERED'] } },
+    where: { 
+      personnelId, 
+      supplierId, 
+      status: { in: ['PENDING', 'TERMS_SET', 'CONFIRMED'] } 
+    },
   })
-  if (existing) return jsonError('برای این اعتبار و فروشگاه قبلاً درخواست فعالی ثبت شده است', 400)
+  if (existing) {
+    return jsonError('برای این پرسنل و فروشگاه قبلاً درخواست فعالی ثبت شده است', 400)
+  }
 
+  // ایجاد درخواست
   const created = await db.purchaseRequest.create({
     data: {
       organizationId: personnel.organizationId,
-      personnelId: personnel.id,
+      personnelId,
       supplierId,
-      creditRequestId,
       requestNote: requestNote || null,
       createdById: user.id,
     },
+    include: {
+      personnel: { 
+        select: { 
+          id: true, 
+          firstName: true, 
+          lastName: true, 
+          personnelCode: true,
+          monthlyLimit: true
+        } 
+      },
+      supplier: { select: { id: true, name: true } },
+    },
   })
-  return NextResponse.json({ success: true, data: created }, { status: 201 })
+
+  return NextResponse.json({ 
+    success: true, 
+    data: {
+      ...created,
+      personnel: {
+        ...created.personnel,
+        monthlyLimit: created.personnel.monthlyLimit.toString(),
+      },
+      availableCredit,
+    }
+  }, { status: 201 })
 }

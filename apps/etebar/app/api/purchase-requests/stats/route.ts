@@ -8,18 +8,17 @@ export async function GET() {
   const organizationId = getOrgFilter(user)
   const where = organizationId ? { organizationId } : {}
 
-  const [total, pending, termsSet, personnelConfirmed, delivered, completed, rejected] = await Promise.all([
+  const [total, pending, termsSet, confirmed, completed, rejected] = await Promise.all([
     db.purchaseRequest.count({ where }),
     db.purchaseRequest.count({ where: { ...where, status: 'PENDING' } }),
     db.purchaseRequest.count({ where: { ...where, status: 'TERMS_SET' } }),
-    db.purchaseRequest.count({ where: { ...where, status: 'PERSONNEL_CONFIRMED' } }),
-    db.purchaseRequest.count({ where: { ...where, status: 'DELIVERED' } }),
+    db.purchaseRequest.count({ where: { ...where, status: 'CONFIRMED' } }),
     db.purchaseRequest.count({ where: { ...where, status: 'COMPLETED' } }),
     db.purchaseRequest.count({ where: { ...where, status: 'REJECTED' } }),
   ])
 
   return NextResponse.json({
     success: true,
-    data: { total, pending, termsSet, personnelConfirmed, delivered, completed, rejected },
+    data: { total, pending, termsSet, confirmed, completed, rejected },
   })
 }

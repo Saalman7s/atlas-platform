@@ -35,8 +35,6 @@ export async function GET(req: NextRequest) {
       include: {
         personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true, nationalCode: true, organizationalUnitId: true } },
         supplier: { select: { id: true, name: true, code: true } },
-        creditRequest: { select: { id: true, monthlyLimit: true, status: true } },
-        introductions: { select: { id: true, introNumber: true, status: true } },
       },
       orderBy: { createdAt: 'desc' },
       skip: (page - 1) * limit,
@@ -48,12 +46,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     success: true,
     data: {
-      items: items.map((item) => ({
-        ...item,
-        creditRequest: item.creditRequest
-          ? { ...item.creditRequest, monthlyLimit: item.creditRequest.monthlyLimit.toString() }
-          : null,
-      })),
+      items,
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     },
   })
@@ -72,27 +65,26 @@ export async function POST(req: NextRequest) {
     // ادمین: فرم کامل با انتخاب پرسنل
     const parsed = introductionRequestFormSchema.safeParse(body)
     if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
-    const { personnelId, supplierId, creditRequestId, requestNote } = parsed.data
+    const { personnelId, supplierId, requestNote } = parsed.data
 
-    // بررسی CreditRequest معتبر
-    const credit = await db.creditRequest.findFirst({
-      where: { id: creditRequestId, personnelId, status: 'APPROVED' },
+    // بررسی پرسنل معتبر
+    const personnel = await db.personnel.findFirst({
+      where: { id: personnelId },
       select: { id: true, organizationId: true },
     })
-    if (!credit) return jsonError('اعتبار تأییدشده‌ای برای این پرسنل یافت نشد', 404)
+    if (!personnel) return jsonError('پرسنل یافت نشد', 404)
 
     // بررسی تکراری نبودن
     const existing = await db.purchaseRequest.findFirst({
-      where: { creditRequestId, supplierId, status: { in: ['PENDING', 'TERMS_SET', 'PERSONNEL_CONFIRMED', 'DELIVERED'] } },
+      where: { personnelId, supplierId, status: { in: ['PENDING', 'TERMS_SET', 'CONFIRMED'] } },
     })
-    if (existing) return jsonError('برای این اعتبار و فروشگاه قبلاً درخواستی ثبت شده است', 400)
+    if (existing) return jsonError('برای این پرسنل و فروشگاه قبلاً درخواستی ثبت شده است', 400)
 
     const created = await db.purchaseRequest.create({
       data: {
-        organizationId: credit.organizationId,
+        organizationId: personnel.organizationId,
         personnelId,
         supplierId,
-        creditRequestId,
         requestNote: requestNote || null,
         createdById: user.id,
       },
@@ -116,24 +108,18 @@ export async function POST(req: NextRequest) {
   })
   if (!personnel) return jsonError('رکورد پرسنلی برای حساب شما یافت نشد — با مدیریت تماس بگیرید', 404)
 
-  const { supplierId, creditRequestId, requestNote } = parsed.data
-
-  const credit = await db.creditRequest.findFirst({
-    where: { id: creditRequestId, personnelId: personnel.id, status: 'APPROVED' },
-  })
-  if (!credit) return jsonError('اعتبار تأییدشده‌ای یافت نشد', 404)
+  const { supplierId, requestNote } = parsed.data
 
   const existing = await db.purchaseRequest.findFirst({
-    where: { creditRequestId, supplierId, status: { in: ['PENDING', 'TERMS_SET', 'PERSONNEL_CONFIRMED', 'DELIVERED'] } },
+    where: { personnelId: personnel.id, supplierId, status: { in: ['PENDING', 'TERMS_SET', 'CONFIRMED'] } },
   })
-  if (existing) return jsonError('برای این اعتبار و فروشگاه قبلاً درخواستی ثبت شده است', 400)
+  if (existing) return jsonError('برای این فروشگاه قبلاً درخواستی ثبت شده است', 400)
 
   const created = await db.purchaseRequest.create({
     data: {
       organizationId: personnel.organizationId,
       personnelId: personnel.id,
       supplierId,
-      creditRequestId,
       requestNote: requestNote || null,
       createdById: user.id,
     },

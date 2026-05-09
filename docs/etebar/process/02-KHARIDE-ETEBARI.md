@@ -929,6 +929,96 @@ describe('calculatePurchaseTerms', () => {
 
 ---
 
+## چک‌لیست پیاده‌سازی
+
+### Phase 1: Database Schema ✅
+
+- [x] به‌روزرسانی `PurchaseRequest` model
+  - [x] حذف `creditRequestId`
+  - [x] اضافه کردن `monthAmount`, `serviceFee`
+  - [x] اضافه کردن `invoiceNumber`, `invoiceDate`, `invoiceFileUrl`
+  - [x] اضافه کردن `completedAt`, `completedById`
+  - [x] اضافه کردن `rejectedAt`, `rejectedById`
+- [x] به‌روزرسانی `PurchaseRequestStatus` enum
+  - [x] حذف وضعیت‌های قدیمی
+  - [x] اضافه کردن: `PENDING`, `TERMS_SET`, `CONFIRMED`, `COMPLETED`, `REJECTED`
+- [x] به‌روزرسانی `Installment` model
+  - [x] اضافه کردن `purchaseRequestId` (unique)
+  - [x] اضافه کردن `serviceFee`
+  - [x] اضافه کردن `monthAmount`
+- [x] به‌روزرسانی `Introduction` model
+  - [x] حذف `purchaseRequestId` (جدا شدن فرایندها)
+- [x] ایجاد و اجرای migrations
+  - [x] Migration `20260510001603_update_purchase_request_workflow_v2`
+  - [x] Migration `20260510001851_update_purchase_request_fields`
+
+### Phase 2: Utility Functions ✅
+
+- [x] ایجاد `apps/etebar/lib/utils/credit-calc.ts`
+  - [x] تابع `getAvailableCredit(personnelId)` - محاسبه اعتبار باقیمانده
+  - [x] تابع `getCreditSummary(personnelId)` - خلاصه اعتبار + اقساط فعال
+- [x] ایجاد `apps/etebar/lib/utils/purchase-calc.ts`
+  - [x] تابع `calculatePurchaseTerms()` - محاسبه serviceFee و رُندسازی اقساط
+  - [x] تست‌های واحد در مستندات
+
+### Phase 3: API Endpoints ⏳
+
+- [x] `GET /api/personnel/:id/credit-info`
+  - [x] دریافت اطلاعات اعتبار (کلی، باقیمانده، اقساط فعال)
+- [x] `POST /api/purchase-requests`
+  - [x] حذف وابستگی به `creditRequestId`
+  - [x] بررسی اعتبار باقیمانده
+  - [x] ایجاد درخواست با وضعیت `PENDING`
+- [ ] `PATCH /api/purchase-requests/:id/set-terms`
+  - [ ] استفاده از `calculatePurchaseTerms()`
+  - [ ] بررسی اعتبار باقیمانده
+  - [ ] ذخیره `serviceFee` و `monthAmount`
+  - [ ] تغییر وضعیت به `TERMS_SET`
+- [ ] `POST /api/purchase-requests/:id/confirm`
+  - [ ] بررسی وضعیت `TERMS_SET`
+  - [ ] تأیید توسط پرسنل
+  - [ ] تغییر وضعیت به `CONFIRMED`
+- [ ] `POST /api/purchase-requests/:id/reject`
+  - [ ] امکان رد در هر مرحله
+  - [ ] ذخیره دلیل رد
+  - [ ] تغییر وضعیت به `REJECTED`
+- [ ] `POST /api/purchase-requests/:id/complete`
+  - [ ] بررسی وضعیت `CONFIRMED`
+  - [ ] بارگزاری فاکتور (invoiceNumber, invoiceDate, invoiceFileUrl)
+  - [ ] ایجاد `Installment` با اقساط محاسبه‌شده
+  - [ ] تغییر وضعیت به `COMPLETED`
+- [ ] `GET /api/purchase-requests/:id`
+  - [ ] حذف include `creditRequest`
+  - [ ] اضافه کردن محاسبه اعتبار در response
+
+### Phase 4: Cleanup ⏳
+
+- [ ] حذف endpoints قدیمی
+  - [ ] حذف `/api/purchase-requests/:id/delivery`
+  - [ ] حذف `/api/purchase-requests/:id/delivery-confirm`
+  - [ ] حذف `/api/purchase-requests/:id/personnel-confirm` (جایگزین با `confirm`)
+- [ ] به‌روزرسانی validation schemas
+  - [ ] `purchaseRequestSetTermsSchema` - اضافه کردن serviceFeeRate
+  - [ ] ایجاد `purchaseRequestConfirmSchema`
+  - [ ] ایجاد `purchaseRequestRejectSchema`
+  - [ ] ایجاد `purchaseRequestCompleteSchema`
+
+### Phase 5: Frontend (اختیاری - در صورت درخواست)
+
+- [ ] به‌روزرسانی فرم ایجاد درخواست
+  - [ ] حذف انتخاب `creditRequest`
+  - [ ] نمایش اعتبار کلی و باقیمانده
+  - [ ] غیرفعال کردن دکمه در صورت عدم اعتبار کافی
+- [ ] به‌روزرسانی صفحه جزئیات درخواست
+  - [ ] نمایش اعتبار باقیمانده به جای اعتبار کلی
+  - [ ] نمایش serviceFee و monthAmount
+  - [ ] فرم بارگزاری فاکتور
+- [ ] به‌روزرسانی فرم تعیین شرایط فروشگاه
+  - [ ] نمایش محاسبه خودکار serviceFee
+  - [ ] نمایش پیش‌نمایش اقساط با رُندسازی
+
+---
+
 ## منابع
 
 - [Prisma Schema](../../../packages/core/database/prisma/etebar/schema.prisma)
