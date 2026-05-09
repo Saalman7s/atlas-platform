@@ -1032,27 +1032,20 @@ describe('calculatePurchaseTerms', () => {
 
 ## کارهای باقیمانده (اختیاری)
 
-### 1. حذف فایل‌های Backup
-```bash
-rm -rf apps/etebar/app/api/purchase-requests/[id]/.delivery.old
-rm -rf apps/etebar/app/api/purchase-requests/[id]/.delivery-confirm.old
-rm -rf apps/etebar/app/api/purchase-requests/[id]/.personnel-confirm.old
-```
-
-### 2. آپلود فایل واقعی ✅
+### 1. آپلود فایل واقعی ✅
 - یکپارچه‌سازی با `@atlas/s3` و MinIO کامل شد
 - کامپوننت `FileUpload` برای آپلود فایل با drag-and-drop
 
-### 3. کد PXD ✅
+### 2. کد PXD ✅
 - الگوریتم تولید کد PXD پیاده‌سازی شد: `YYYY-CC-NNNNNN`
 - فرمت: سال شمسی (4 رقم) - کد دسته (2 رقم) - شماره سریال (6 رقم)
 - مثال: `1405-04-000001` (اولین قسط سال 1405)
 
-### 4. تنظیمات سیستم ✅
+### 3. تنظیمات سیستم ✅
 - `serviceFeeRate` از دیتابیس خوانده می‌شود (`getServiceFeeRate()`)
 - مقدار پیش‌فرض در seed: 0.02 (2%)
 
-### 5. تست‌های پیشنهادی
+### 4. تست‌های پیشنهادی
 
 **تست Workflow کامل:**
 1. پرسنل: ثبت درخواست → PENDING
@@ -1072,7 +1065,7 @@ rm -rf apps/etebar/app/api/purchase-requests/[id]/.personnel-confirm.old
 
 ---
 
-## وضعیت فعلی (تاریخ: 1404/01/26 - نسخه نهایی)
+## وضعیت فعلی (تاریخ: 1405/01/26 - نسخه نهایی)
 
 ✅ **Backend**: کامل و آماده  
 ✅ **Frontend**: کامل و آماده  
@@ -1082,6 +1075,7 @@ rm -rf apps/etebar/app/api/purchase-requests/[id]/.personnel-confirm.old
 ✅ **Service Fee**: خواندن از تنظیمات سیستم  
 ✅ **File Upload**: آپلود فایل با MinIO/S3  
 ✅ **Documentation**: به‌روزرسانی شده  
+✅ **Build Test**: TypeScript بدون خطا (etebar app)
 
 **فایل‌های اضافه/تغییر یافته:**
 - `apps/etebar/lib/utils/pxd-generator.ts` (جدید)
@@ -1099,5 +1093,6 @@ rm -rf apps/etebar/app/api/purchase-requests/[id]/.personnel-confirm.old
 - `apps/etebar/hooks/use-purchase-requests.ts`
 - `apps/etebar/app/dashboard/purchase-requests/[id]/page.tsx`
 - `docs/etebar/process/02-KHARIDE-ETEBARI.md`
+- `packages/core/s3/tsconfig.json` (جدید - رفع مشکل build)
 
 ---
