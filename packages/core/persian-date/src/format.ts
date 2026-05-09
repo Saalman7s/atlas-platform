@@ -29,3 +29,17 @@ export function jalaliToIso(jalali: string): string {
   if (/^\d{4}-\d{2}-\d{2}/.test(jalali)) return jalali.split('T')[0]
   return jalali
 }
+
+/**
+ * استخراج سال شمسی از تاریخ
+ * @param date تاریخ میلادی
+ * @returns سال شمسی (مثلاً 1405)
+ */
+export function getJalaliYear(date: Date = new Date()): number {
+  const jalaliStr = date.toLocaleDateString('fa-IR', {
+    year: 'numeric',
+  })
+  // استخراج عدد از رشته فارسی
+  const year = parseInt(jalaliStr.replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d).toString()))
+  return isNaN(year) ? 1400 : year
+}

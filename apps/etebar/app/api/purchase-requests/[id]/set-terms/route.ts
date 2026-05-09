@@ -4,6 +4,7 @@ import { purchaseRequestSetTermsSchema } from '@/lib/validations/introduction-re
 import { jsonError, requireSession } from '@/lib/api-helpers'
 import { calculatePurchaseTerms } from '@/lib/utils/purchase-calc'
 import { getAvailableCredit } from '@/lib/utils/credit-calc'
+import { getServiceFeeRate } from '@/lib/settings/get-settings'
 
 const SUPPLIER_ROLES = ['SUPPLIER']
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
@@ -28,8 +29,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const { totalAmount, downPayment, installmentCount } = parsed.data
 
-  // محاسبه شرایط خرید با serviceFee و رُندسازی
-  const serviceFeeRate = 0.02 // 2% - باید از تنظیمات سیستم خوانده شود
+  // دریافت نرخ کارمزد از تنظیمات سیستم
+  const serviceFeeRate = await getServiceFeeRate()
   const terms = calculatePurchaseTerms({
     totalAmount: Number(totalAmount),
     downPayment: Number(downPayment),

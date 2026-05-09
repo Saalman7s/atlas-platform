@@ -141,6 +141,7 @@ async function main() {
     { key: 'support_phone', value: '05138221100', label: 'تلفن پشتیبانی', group: 'general', type: 'text' },
     { key: 'intro_validity_days', value: '180', label: 'اعتبار معرفی‌نامه (روز)', group: 'credit', type: 'number' },
     { key: 'max_installments', value: '24', label: 'حداکثر تعداد اقساط', group: 'credit', type: 'number' },
+    { key: 'service_fee_rate', value: '0.02', label: 'نرخ کارمزد خدمات (درصد)', group: 'credit', type: 'number' },
   ]) {
     await db.systemSetting.upsert({ where: { key: s.key }, update: {}, create: s })
   }

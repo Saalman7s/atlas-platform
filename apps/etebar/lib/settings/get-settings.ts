@@ -22,6 +22,17 @@ export async function getSettingsMap() {
   }, {})
 }
 
+/**
+ * دریافت نرخ کارمزد خدمات از تنظیمات سیستم
+ * @returns نرخ کارمزد (مثلاً 0.02 برای 2%)
+ */
+export async function getServiceFeeRate(): Promise<number> {
+  const setting = await db.systemSetting.findUnique({ where: { key: 'service_fee_rate' } })
+  if (!setting) return 0.02 // مقدار پیش‌فرض 2%
+  const rate = parseFloat(setting.value)
+  return isNaN(rate) ? 0.02 : rate
+}
+
 export async function getSettingsByGroup() {
   await ensureSystemSettings()
   const settings = await db.systemSetting.findMany({ orderBy: [{ group: 'asc' }, { key: 'asc' }] })

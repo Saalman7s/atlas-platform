@@ -1039,17 +1039,18 @@ rm -rf apps/etebar/app/api/purchase-requests/[id]/.delivery-confirm.old
 rm -rf apps/etebar/app/api/purchase-requests/[id]/.personnel-confirm.old
 ```
 
-### 2. آپلود فایل واقعی
+### 2. آپلود فایل واقعی ⏳
 - یکپارچه‌سازی با `@atlas/s3` برای آپلود مستقیم فاکتور
 - فعلاً از URL input استفاده می‌شود
 
-### 3. کد PXD
-- الگوریتم تولید کد PXD در `complete/route.ts`
-- فعلاً از `PXD-${Date.now()}` استفاده می‌شود
+### 3. کد PXD ✅
+- الگوریتم تولید کد PXD پیاده‌سازی شد: `YYYY-CC-NNNNNN`
+- فرمت: سال شمسی (4 رقم) - کد دسته (2 رقم) - شماره سریال (6 رقم)
+- مثال: `1405-04-000001` (اولین قسط سال 1405)
 
-### 4. تنظیمات سیستم
-- `serviceFeeRate` باید از دیتابیس خوانده شود
-- فعلاً 2% هاردکد است در `set-terms/route.ts`
+### 4. تنظیمات سیستم ✅
+- `serviceFeeRate` از دیتابیس خوانده می‌شود (`getServiceFeeRate()`)
+- مقدار پیش‌فرض در seed: 0.02 (2%)
 
 ### 5. تست‌های پیشنهادی
 
