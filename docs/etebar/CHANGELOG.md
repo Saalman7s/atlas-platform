@@ -270,3 +270,31 @@ docs/etebar/PROJECT_CONTEXT.md
   - password: `123456`
 - دیتابیس تستی فعلی با `DATABASE_URL=postgresql://etebar:etebar@localhost:5432/etebar` بالا آمده است.
 - تنها هشدار باقی‌مانده در build مربوط به CSS قدیمی و deprecation مربوط به `middleware` در Next.js است.
+
+## 2025-04-14: Purchase Request Frontend Fix — Real Implementation
+
+### رفع مشکلات فرانت درخواست خرید
+
+**مسئله:**
+مستندات می‌گفت همه چیز پیاده‌سازی شده، ولی در واقعیت:
+- صفحه جزئیات درخواست خرید هنوز از `item.creditRequest.monthlyLimit` استفاده می‌کرد
+- اعتبار باقیمانده (`availableCredit`) نمایش داده نمی‌شد
+- workflow steps هنوز 5 مرحله بود (با delivery) به جای 4 مرحله
+- فیلدهای قدیمی `deliveredAt` و `deliveryConfirmedAt` هنوز در تاریخچه بودند
+
+**راه‌حل:**
+1. **نمایش اعتبار واقعی**: جایگزینی `item.creditRequest.monthlyLimit` با `item.creditInfo.monthlyLimit` و `item.creditInfo.availableCredit`
+2. **رفع workflow steps**: تصحیح محاسبه `activeStep` از `Math.min(statusOrder.indexOf(item.status) + 2, 5)` به `statusOrder.indexOf(item.status) + 1`
+3. **حذف فیلدهای قدیمی**: حذف نمایش `deliveredAt` و `deliveryConfirmedAt` از تاریخچه
+
+**فایل‌های تغییر یافته:**
+- `apps/etebar/app/dashboard/purchase-requests/[id]/page.tsx` — رفع نمایش اعتبار و workflow
+
+**تست:**
+- ✅ TypeScript: 0 خطا
+- ✅ Dev server: بالا آمد بدون مشکل
+- ✅ Database: migrate و seed موفق
+
+**نکته مهم:**
+این تغییرات باید در commit قبلی (`0d821c7`) انجام می‌شد ولی فراموش شده بود. حالا واقعاً تکمیل شد.
+
