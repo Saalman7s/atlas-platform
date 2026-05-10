@@ -238,9 +238,9 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
   const nextAction = PURCHASE_REQUEST_NEXT_ACTION[item.status]
 
   const statusOrder = ['PENDING', 'TERMS_SET', 'CONFIRMED', 'COMPLETED']
-  // activeStep: مرحله‌ای که الان باید انجام شود (1-based از ۱ تا ۵)
-  // PENDING→2, TERMS_SET→3, CONFIRMED→4, COMPLETED→5
-  const activeStep = Math.min(statusOrder.indexOf(item.status) + 2, 5)
+  // activeStep: مرحله‌ای که الان باید انجام شود (1-based از ۱ تا ۴)
+  // PENDING→1, TERMS_SET→2, CONFIRMED→3, COMPLETED→4
+  const activeStep = statusOrder.indexOf(item.status) + 1
 
   const canSetTerms = (isFullAccess || isSupplier) && item.status === 'PENDING'
   const canPersonnelConfirm = (isFullAccess || isPersonnel) && item.status === 'TERMS_SET'
@@ -318,9 +318,15 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
                   <p className="text-sm font-medium">{item.supplier?.name ?? '—'}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground mb-1">سقف اعتبار ماهانه</p>
-                  <p className="text-sm font-medium text-primary">
-                    {item.creditRequest ? formatCurrency(Number(item.creditRequest.monthlyLimit)) + '' : '—'}
+                  <p className="text-xs text-muted-foreground mb-1">اعتبار کل ماهانه</p>
+                  <p className="text-sm font-medium">
+                    {item.creditInfo?.monthlyLimit ? formatCurrency(Number(item.creditInfo.monthlyLimit)) : '—'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground mb-1">اعتبار باقیمانده</p>
+                  <p className="text-sm font-medium text-success">
+                    {item.creditInfo?.availableCredit ? formatCurrency(Number(item.creditInfo.availableCredit)) : '—'}
                   </p>
                 </div>
                 <div>
@@ -456,8 +462,7 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
                 {item.createdAt && <div className="flex justify-between"><span className="text-muted-foreground">ثبت درخواست</span><span>{toJalali(item.createdAt)}</span></div>}
                 {item.termsSetAt && <div className="flex justify-between"><span className="text-muted-foreground">تعیین شرایط</span><span>{toJalali(item.termsSetAt)}</span></div>}
                 {item.personnelConfirmedAt && <div className="flex justify-between"><span className="text-muted-foreground">تأیید پرسنل</span><span>{toJalali(item.personnelConfirmedAt)}</span></div>}
-                {item.deliveredAt && <div className="flex justify-between"><span className="text-muted-foreground">تحویل کالا</span><span>{toJalali(item.deliveredAt)}</span></div>}
-                {item.deliveryConfirmedAt && <div className="flex justify-between"><span className="text-muted-foreground">تأیید دریافت</span><span>{toJalali(item.deliveryConfirmedAt)}</span></div>}
+                {item.completedAt && <div className="flex justify-between"><span className="text-muted-foreground">تکمیل خرید</span><span>{toJalali(item.completedAt)}</span></div>}
               </CardContent>
             </Card>
           </div>
