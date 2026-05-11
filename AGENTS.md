@@ -176,6 +176,14 @@ Push with: `docker compose -f docker-compose.prod.yml --env-file .env.production
 
 ## Etebar App — Key Conventions
 
+### ⚠️ IMPORTANT: Check Implementation Map First
+
+**Before starting any Etebar task**, read `docs/etebar/IMPLEMENTATION_MAP.md` (200 lines) — it lists all implemented pages and prevents duplicate work.
+
+- For full context: `docs/etebar/PROJECT_CONTEXT.md` (804 lines)
+- For process details: `docs/etebar/process/01-TAKHSISE-ETEBAR.md` and `02-KHARIDE-ETEBARI.md`
+- For UI rules: `docs/core/AGENT_TEMPLATE.md` (277 lines)
+
 ### Overview
 
 **Etebar** is a comprehensive organizational credit management system built with Next.js 16, featuring 20+ modules for managing personnel, suppliers, contracts, purchase requests, introductions, installments, expenses, and reports.

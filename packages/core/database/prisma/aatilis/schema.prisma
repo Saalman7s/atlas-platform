@@ -1,0 +1,448 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../../../../node_modules/@prisma/aatilis-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("AATILIS_DATABASE_URL")
+}
+
+// ─── Server Configuration (SSH/SFTP) ──────────────────────────────────────────
+
+model Server {
+  id                String   @id @default(cuid())
+  name              String   // نام نمایشی سرور (e.g., "Main VPS")
+  host              String   // IP یا hostname
+  port              Int      @default(22)
+  username          String   // کاربر SSH (e.g., "root")
+  
+  // Auth - محتوای کلید خصوصی (اولویت با Container / env var)
+  privateKeyContent String?  @db.Text
+  passphrase        String?  // passphrase کلید (رمزنگاری شده)
+  
+  isActive          Boolean  @default(true)
+  
+  sites             Site[]   // سایت‌هایی که روی این سرور هستند
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@map("servers")
+}
+
+// User Management
+model User {
+  id            String        @id @default(cuid())
+  email         String        @unique
+  password      String
+  name          String
+  phone         String?
+  wooOrderId    Int?          @unique
+  avatar        String?
+  emailVerified Boolean       @default(false)
+  isActive      Boolean       @default(true)
+  role          UserRole      @default(USER)
+  lastSignInAt  DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  
+  subscription      Subscription?
+  sites             Site[]
+  domains           Domain[]
+  pluginPurchases   PluginPurchase[]
+  designOrders      DesignOrder[]
+  smsLogs           SMSLog[]
+  
+  @@index([email])
+  @@map("users")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+  SUPPORT
+}
+
+// Subscription Plans
+model Subscription {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  plan          PlanType
+  diskQuota     Int       // MB
+  bandwidth     Int       // MB per month
+  sitesLimit    Int
+  
+  diskUsed      Int       @default(0) // MB
+  bandwidthUsed Int       @default(0) // MB this month
+  sitesUsed     Int       @default(0)
+  
+  expiresAt     DateTime
+  isActive      Boolean   @default(true)
+  autoRenew     Boolean   @default(false)
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  @@index([userId])
+  @@map("subscriptions")
+}
+
+enum PlanType {
+  BASIC
+  GROWTH
+  PRO
+  ENTERPRISE
+}
+
+// WordPress Sites
+model Site {
+  id              String     @id @default(cuid())
+  userId          String
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  serverId        String?
+  server          Server?    @relation(fields: [serverId], references: [id], onDelete: SetNull)
+  
+  // ── aaPanel ──
+  aaPanelSiteId   String     @unique
+  aaPanelSiteName String     @unique  // ← اضافه شد: "aatilis.ir" | "test.aatilis.ir" | "aatilis.local"
+  
+  // ── Domain ──
+  domain          String?    @unique  // دامنه واقعی پس از migration (مثلاً "aatilis.ir")
+  subdomain       String     @unique  // آدرس در پنل: xx.aatilis.ir
+  
+  wpVersion       String
+  
+  dbName          String
+  dbUser          String
+  dbPassword      String
+  
+  sslEnabled      Boolean    @default(false)
+  sslExpiresAt    DateTime?
+  litespeedCache  Boolean    @default(true)
+  
+  diskUsage       Int        @default(0)
+  monthlyVisits   Int        @default(0)
+  
+  status          SiteStatus @default(ACTIVE)
+  
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  
+  backups         Backup[]
+  
+  @@index([userId])
+  @@index([serverId])
+  @@index([domain])
+  @@index([subdomain])
+  @@index([aaPanelSiteName])
+  @@map("sites")
+}
+
+enum SiteStatus {
+  PENDING     // Being created
+  ACTIVE      // Running
+  SUSPENDED   // Temporarily disabled
+  MIGRATING   // Moving from subdomain to domain
+  DELETED     // Soft delete
+}
+
+// Domain Management
+model Domain {
+  id                String       @id @default(cuid())
+  userId            String
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  domain            String       @unique
+  registrar         String       @default("IRANSERVER")
+  
+  status            DomainStatus @default(PENDING)
+  
+  // IranServer specific
+  iranServerOrderId String?      @unique
+  
+  registeredAt      DateTime?
+  expiresAt         DateTime?
+  autoRenew         Boolean      @default(true)
+  
+  // DNS & Migration
+  dnsPointedAt      DateTime?    // When DNS was pointed to our server
+  migratedAt        DateTime?    // When site was migrated to this domain
+  
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  
+  @@index([userId])
+  @@index([domain])
+  @@map("domains")
+}
+
+enum DomainStatus {
+  PENDING          // Waiting for payment
+  PAYMENT_PENDING  // Payment initiated
+  REGISTERING      // Being registered
+  ACTIVE           // Registered and active
+  EXPIRED          // Needs renewal
+  FAILED           // Registration failed
+}
+
+// Backups
+model Backup {
+  id          String       @id @default(cuid())
+  siteId      String
+  site        Site         @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  
+  type        BackupType
+  path        String       // File path on server
+  size        Int          // MB
+  
+  // S3 (optional)
+  s3Key       String?
+  s3Bucket    String?
+  
+  status      BackupStatus @default(COMPLETED)
+  
+  createdAt   DateTime     @default(now())
+  
+  @@index([siteId])
+  @@index([createdAt])
+  @@map("backups")
+}
+
+enum BackupType {
+  FULL
+  DATABASE
+  FILES
+}
+
+enum BackupStatus {
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+}
+
+// Marketplace - Plugins
+model Plugin {
+  id            String    @id @default(cuid())
+  name          String
+  slug          String    @unique
+  version       String
+  
+  price         Int       // تومان
+  isLocal       Boolean   @default(false) // Localized resources
+  isFree        Boolean   @default(false)
+  
+  zipPath       String    // Path to plugin zip file
+  thumbnail     String?
+  description   String    @db.Text
+  features      String[]  // Array of features
+  
+  downloads     Int       @default(0)
+  rating        Float     @default(0)
+  
+  isActive      Boolean   @default(true)
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  purchases     PluginPurchase[]
+  
+  @@index([slug])
+  @@map("plugins")
+}
+
+model PluginPurchase {
+  id            String        @id @default(cuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pluginId      String
+  plugin        Plugin        @relation(fields: [pluginId], references: [id])
+  
+  paidAmount    Int           // تومان
+  
+  // Payment
+  zarinpalRef   String?
+  zarinpalTrack String?
+  paymentStatus PaymentStatus @default(PENDING)
+  
+  // Download
+  downloadCount Int           @default(0)
+  lastDownload  DateTime?
+  
+  createdAt     DateTime      @default(now())
+  
+  @@unique([userId, pluginId])
+  @@index([userId])
+  @@index([pluginId])
+  @@map("plugin_purchases")
+}
+
+// Design Packages
+model DesignPackage {
+  id            String    @id @default(cuid())
+  name          String
+  slug          String    @unique
+  
+  price         Int       // تومان
+  deliveryDays  Int       // Working days
+  
+  features      String[]  // Array of features
+  description   String    @db.Text
+  
+  pages         Int       // Number of pages
+  hasRevisions  Boolean   @default(true)
+  revisions     Int       @default(2)
+  
+  isActive      Boolean   @default(true)
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  orders        DesignOrder[]
+  
+  @@map("design_packages")
+}
+
+model DesignOrder {
+  id            String         @id @default(cuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id])
+  packageId     String
+  package       DesignPackage  @relation(fields: [packageId], references: [id])
+  
+  siteId        String?        // Target site (optional)
+  
+  status        OrderStatus    @default(PENDING)
+  
+  // Payment
+  paidAmount    Int
+  zarinpalRef   String?
+  zarinpalTrack String?
+  paymentStatus PaymentStatus  @default(PENDING)
+  
+  // Delivery
+  dueDate       DateTime?
+  deliveredAt   DateTime?
+  
+  // Notes
+  requirements  String?        @db.Text
+  adminNotes    String?        @db.Text
+  
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  
+  @@index([userId])
+  @@index([status])
+  @@map("design_orders")
+}
+
+enum OrderStatus {
+  PENDING          // Waiting for payment
+  PAYMENT_PENDING  // Payment initiated
+  PAID             // Payment confirmed
+  IN_PROGRESS      // Work started
+  REVIEW           // Submitted for review
+  REVISION         // Client requested changes
+  COMPLETED        // Delivered
+  CANCELLED        // Cancelled
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+// SMS Templates & Logs
+model SMSTemplate {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  content     String    @db.Text
+  variables   String[]  // e.g., ["name", "domain", "price"]
+  
+  isActive    Boolean   @default(true)
+  
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  @@map("sms_templates")
+}
+
+model SMSLog {
+  id            String    @id @default(cuid())
+  userId        String?
+  user          User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  
+  phoneNumber   String
+  message       String    @db.Text
+  
+  status        SMSStatus @default(PENDING)
+  provider      String    @default("SMS_IR")
+  
+  // SMS.ir specific
+  messageId     String?
+  cost          Int?      // Cost in credits
+  
+  sentAt        DateTime?
+  deliveredAt   DateTime?
+  
+  createdAt     DateTime  @default(now())
+  
+  @@index([userId])
+  @@index([createdAt])
+  @@map("sms_logs")
+}
+
+enum SMSStatus {
+  PENDING
+  SENT
+  DELIVERED
+  FAILED
+}
+
+// Activity Logs (for audit trail)
+model ActivityLog {
+  id          String    @id @default(cuid())
+  userId      String?
+  
+  action      String    // e.g., "SITE_CREATED", "BACKUP_CREATED"
+  entity      String?   // e.g., "Site", "Domain"
+  entityId    String?
+  
+  details     Json?     // Additional data
+  ipAddress   String?
+  userAgent   String?
+  
+  createdAt   DateTime  @default(now())
+  
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("activity_logs")
+}
+
+// Verification Tokens (for email verification and password reset)
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// System Settings
+model Setting {
+  id          String    @id @default(cuid())
+  key         String    @unique
+  value       String    @db.Text
+  
+  updatedAt   DateTime  @updatedAt
+  
+  @@map("settings")
+}

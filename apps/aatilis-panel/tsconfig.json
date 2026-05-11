@@ -1,0 +1,53 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "target": "ES2020",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": ["./*"],
+      "@atlas/auth": ["../../packages/core/auth/src"],
+      "@atlas/config": ["../../packages/core/config/src"],
+      "@atlas/database": ["../../packages/core/database/src"],
+      "@atlas/s3": ["../../packages/core/s3/src"],
+      "@atlas/types": ["../../packages/core/types/src"],
+      "@atlas/ui": ["../../packages/core/ui/src"],
+      "@atlas/wp": ["../../packages/core/wp/src"],
+      "@aatilis/aapanel": ["../../packages/aatilis/aapanel/src"],
+      "@aatilis/iranserver": ["../../packages/aatilis/iranserver/src"],
+      "@aatilis/monitoring": ["../../packages/aatilis/monitoring/src"],
+      "@aatilis/sms": ["../../packages/aatilis/sms/src"],
+      "@aatilis/zibal": ["../../packages/aatilis/zibal/src"]
+    },
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}

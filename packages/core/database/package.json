@@ -12,14 +12,19 @@
     "db:generate:etebar": "prisma generate --schema prisma/etebar/schema.prisma",
     "db:generate:payroll": "prisma generate --schema prisma/payroll/schema.prisma",
     "db:generate:ai-print": "prisma generate --schema prisma/ai-print/schema.prisma",
-    "db:generate:all": "pnpm db:generate:etebar && pnpm db:generate:payroll && pnpm db:generate:ai-print",    "db:migrate:etebar": "prisma migrate dev --schema prisma/etebar/schema.prisma --name",
+    "db:generate:aatilis": "prisma generate --schema prisma/aatilis/schema.prisma",
+    "db:generate:all": "pnpm db:generate:etebar && pnpm db:generate:payroll && pnpm db:generate:ai-print && pnpm db:generate:aatilis",
+    "db:migrate:etebar": "prisma migrate dev --schema prisma/etebar/schema.prisma --name",
     "db:migrate:payroll": "prisma migrate dev --schema prisma/payroll/schema.prisma --name",
     "db:migrate:deploy:etebar": "prisma migrate deploy --schema prisma/etebar/schema.prisma",
     "db:migrate:deploy:payroll": "prisma migrate deploy --schema prisma/payroll/schema.prisma",
     "db:push:etebar": "prisma db push --schema prisma/etebar/schema.prisma",
     "db:push:payroll": "prisma db push --schema prisma/payroll/schema.prisma",
     "db:seed:etebar": "tsx prisma/etebar/seed.ts",
-    "db:seed:payroll": "tsx prisma/payroll/seed.ts"
+    "db:seed:payroll": "tsx prisma/payroll/seed.ts",
+    "db:migrate:aatilis": "prisma migrate dev --schema prisma/aatilis/schema.prisma --name",
+    "db:push:aatilis": "prisma db push --schema prisma/aatilis/schema.prisma",
+    "db:seed:aatilis": "tsx prisma/aatilis/seed.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
