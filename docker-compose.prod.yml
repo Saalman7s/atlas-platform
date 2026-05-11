@@ -146,6 +146,7 @@ services:
       QUEUE_PREFIX: aipp
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      REDIS_PASSWORD: "${REDIS_PASSWORD}"
       MINIO_ENDPOINT: minio
       MINIO_PORT: 9000
       MINIO_USE_SSL: "false"
@@ -167,7 +168,7 @@ services:
       GAPGPT_MODEL: "${GAPGPT_MODEL}"
       GAPGPT_IMAGE_SIZE: "${GAPGPT_IMAGE_SIZE}"
       GAPGPT_TIMEOUT_MS: "${GAPGPT_TIMEOUT_MS}"
-      AI_PROVIDER_MOCK: "${AIPRINT_AI_PROVIDER_MOCK}"
+      AIPRINT_AI_PROVIDER_MOCK: "${AIPRINT_AI_PROVIDER_MOCK}"
     depends_on:
       db:
         condition: service_healthy

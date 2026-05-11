@@ -1,6 +1,7 @@
 # ── Stage 1: deps ─────────────────────────────────────────
 FROM docker.arvancloud.ir/node:22-bookworm
-RUN npm install -g pnpm --registry http://host.docker.internal:8081/repository/npm/
+ARG NPM_REGISTRY=http://192.168.1.72:8081/repository/npm/
+RUN npm install -g pnpm --registry ${NPM_REGISTRY}
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
@@ -17,7 +18,8 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 
 # ── Stage 2: builder ──────────────────────────────────────
 FROM docker.arvancloud.ir/node:22-bookworm AS builder
-RUN npm install -g pnpm --registry http://host.docker.internal:8081/repository/npm/
+ARG NPM_REGISTRY=http://192.168.1.72:8081/repository/npm/
+RUN npm install -g pnpm --registry ${NPM_REGISTRY}
 WORKDIR /app
 
 COPY .prisma-engines/schema-engine-debian-openssl-3.0.x    /prisma-engines/schema-engine
@@ -78,6 +80,6 @@ USER nestjs
 EXPOSE 4010
 
 HEALTHCHECK --interval=30s --timeout=10s --retries=5 \
-  CMD wget -qO- http://localhost:4010/api/v1/health/live || exit 1
+  CMD curl -f http://localhost:4010/api/v1/health/live || exit 1
 
 ENTRYPOINT ["/entrypoint.sh"]
