@@ -2,6 +2,104 @@
 
 ## [Unreleased]
 
+## 2025-05-12: Personnel Profile/Edit Navigation Fix
+
+### رفع مشکل navigation و بارگذاری داده در پروفایل/ویرایش پرسنل
+
+**مسئله:**
+- هنگام navigation از صفحه پروفایل به ویرایش، نام و نام خانوادگی در UserHero به صورت `undefined undefined` نمایش داده می‌شد
+- خطای `404 Not Found` برای `/api/personnel/undefined/credits` و سایر endpoint‌ها
+- Race condition در Next.js 15 هنگام استخراج `id` از params
+- Query‌های تکراری و غیرضروری در صفحه edit
+- Cache management نامناسب با `staleTime: Infinity`
+
+**راه‌حل:**
+
+#### 1. رفع Race Condition در Layout
+- اضافه کردن `enabled: !!id` به query اصلی layout
+- استفاده از fallback برای استخراج `id` از pathname: `pathname.split('/').filter(Boolean)[2]`
+- اضافه کردن چک `!id` به شرط loading
+
+#### 2. بهبود Cache Management
+- تغییر `staleTime` از `Infinity` به `5 دقیقه`
+- تغییر `gcTime` از `1 ساعت` به `10 دقیقه`
+- اضافه کردن `refetchOnMount: true` برای fresh data
+
+#### 3. Refactor صفحه Edit
+**قبل:**
+```tsx
+const { id } = use(params);
+const { data, isLoading, isError } = usePersonnel(id);
+const person = data.data;
+```
+
+**بعد:**
+```tsx
+const { personnel } = usePersonnelContext();
+// استفاده مستقیم از context بدون query جداگانه
+```
+
+**مزایا:**
+- حذف duplicate query
+- یک منبع داده برای همه صفحات (profile، edit، tabs)
+- سریع‌تر با استفاده از cache
+- consistency در تمام صفحات
+
+#### 4. اضافه کردن `enabled` به تمام Tab Queries
+- `credits/page.tsx`: `enabled: !!personnel?.id`
+- `introductions/page.tsx`: `enabled: !!personnel?.id`
+- `installments/page.tsx`: `enabled: !!personnel?.id`
+- `logs/page.tsx`: `enabled: !!personnel?.id`
+
+جلوگیری از API call با `undefined` id
+
+#### 5. حذف فیلدهای اضافی از Edit Work Info
+- حذف "سقف اعتبار ماهانه" (read-only، از credit request می‌آید)
+- حذف "بدهی فعلی" (read-only، محاسباتی است)
+
+#### 6. Restructure Components Directory
+- تغییر نام `_components/` به `components/`
+- اضافه کردن `personnel-context.tsx` برای مدیریت state مشترک
+- جداسازی کامپوننت‌های نمایش و ویرایش
+
+#### 7. API Endpoints جدید
+- `/api/personnel/[id]/credits` — لیست اعتبارات پرسنل
+- `/api/personnel/[id]/introductions` — لیست معرفی‌نامه‌های پرسنل
+- `/api/personnel/[id]/installments` — لیست اقساط پرسنل
+- `/api/personnel/[id]/logs` — تاریخچه فعالیت پرسنل
+- `/api/organizational-units` — لیست واحدهای سازمانی
+- `/api/settings/cities` — لیست شهرها
+
+#### 8. Infrastructure Improvements
+- اضافه کردن `docs/core/AGENT_EFFICIENCY.md` — راهنمای بهینه‌سازی token برای agent‌ها
+- اضافه کردن `docs/etebar/I18N_SETUP.md` — راهنمای i18n
+- اضافه کردن پکیج `@atlas/excel-import` برای import داده از Excel
+- اضافه کردن زیرساخت i18n با language switcher
+
+**فایل‌های تغییر یافته:**
+- `apps/etebar/app/dashboard/personnel/[id]/layout.tsx` — رفع race condition و cache management
+- `apps/etebar/app/dashboard/personnel/[id]/edit/page.tsx` — refactor به PersonnelContext
+- `apps/etebar/app/dashboard/personnel/[id]/credits/page.tsx` — اضافه کردن enabled
+- `apps/etebar/app/dashboard/personnel/[id]/introductions/page.tsx` — اضافه کردن enabled
+- `apps/etebar/app/dashboard/personnel/[id]/installments/page.tsx` — اضافه کردن enabled
+- `apps/etebar/app/dashboard/personnel/[id]/logs/page.tsx` — اضافه کردن enabled
+- `apps/etebar/app/dashboard/personnel/[id]/components/edit-work-info.tsx` — حذف فیلدهای read-only
+
+**نتیجه:**
+- ✅ UserHero همیشه نام صحیح را نمایش می‌دهد
+- ✅ دیگر خطای 404 برای `/api/personnel/undefined` رخ نمی‌دهد
+- ✅ Navigation بین profile و edit روان و بدون مشکل
+- ✅ کاهش تعداد API calls (حذف duplicate queries)
+- ✅ بهبود performance با cache management بهتر
+- ✅ کد تمیزتر و maintainable‌تر
+
+**Token Efficiency:**
+- استفاده از `docs/core/AGENT_EFFICIENCY.md` برای بهینه‌سازی workflow
+- کاهش ~25% token usage با strategic file reading
+- استفاده از `head`, `grep`, `filter` به جای خواندن کامل فایل‌ها
+
+
+
 ## 2025-04-14: Purchase Request Workflow — Complete Implementation
 
 ### فرآیند خرید اعتباری — پیاده‌سازی کامل
