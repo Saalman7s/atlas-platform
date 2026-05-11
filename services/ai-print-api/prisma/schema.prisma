@@ -1,18 +1,86 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
   provider   = "prisma-client-js"
+  output     = "../../../../../node_modules/@prisma/ai-print-client"
   engineType = "wasm"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("AIP_DATABASE_URL")
+  url      = env("AI_PRINT_DATABASE_URL")
 }
+
+// ────────────────────────────────────────────────────────────
+// Enums
+// ────────────────────────────────────────────────────────────
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  OPERATOR
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  PREVIEW_READY
+  PAID
+  PRINT_READY
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum Priority {
+  NORMAL
+  URGENT
+}
+
+enum FileType {
+  ORIGINAL
+  PREVIEW
+  HQ
+  PRINT_READY
+}
+
+// ────────────────────────────────────────────────────────────
+// Authentication Models
+// ────────────────────────────────────────────────────────────
+
+model User {
+  id          String    @id @default(cuid())
+  email       String?   @unique
+  phone       String?   @unique
+  password    String?
+  name        String
+  role        Role      @default(OPERATOR)
+  isActive    Boolean   @default(true)
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model OTP {
+  id        String   @id @default(cuid())
+  mobile    String
+  code      String
+  isUsed    Boolean  @default(false)
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([mobile])
+}
+
+// ────────────────────────────────────────────────────────────
+// Multi-tenant & Order Management Models
+// ────────────────────────────────────────────────────────────
 
 model Tenant {
   id            String        @id @default(cuid())
@@ -112,34 +180,4 @@ model PricingRule {
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-}
-
-enum OrderStatus {
-  PENDING
-  PROCESSING
-  PREVIEW_READY
-  PAID
-  PRINT_READY
-  COMPLETED
-  FAILED
-  CANCELLED
-}
-
-enum JobStatus {
-  PENDING
-  RUNNING
-  COMPLETED
-  FAILED
-}
-
-enum Priority {
-  NORMAL
-  URGENT
-}
-
-enum FileType {
-  ORIGINAL
-  PREVIEW
-  HQ
-  PRINT_READY
 }

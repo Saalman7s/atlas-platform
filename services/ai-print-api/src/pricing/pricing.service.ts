@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Priority } from '@prisma/client';
+import { Priority } from '@prisma/ai-print-client';
 import { PrismaService } from '../prisma/prisma.service';
 
 export type PriceCalculationInput = {

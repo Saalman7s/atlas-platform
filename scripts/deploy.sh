@@ -33,6 +33,7 @@ run_migrations() {
   echo "🗄️  Running Prisma migrations..."
   $COMPOSE run --rm etebar npx prisma migrate deploy --schema /app/apps/etebar/prisma/schema.prisma
   $COMPOSE run --rm payroll npx prisma migrate deploy --schema /app/apps/payroll/prisma/schema.prisma
+  $COMPOSE run --rm ai-print-api npx prisma migrate deploy --schema /app/prisma/schema.prisma
   echo "✅ Migrations done"
 }
 

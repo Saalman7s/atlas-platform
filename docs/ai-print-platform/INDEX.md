@@ -102,10 +102,12 @@ docs/ai-print-platform/
 → [TASKS.md](./TASKS.md) — Tasks 2.2 تا 2.6
 
 ### "Database schema مشکل دارد"
+**وضعیت:** ✅ حل شد
 → [ISSUES_SUMMARY.md](./ISSUES_SUMMARY.md) — مشکل ۲
 → [TASKS.md](./TASKS.md) — Task 1.3
 
 ### "Scripts دیپلوی کار نمی‌کنند"
+**وضعیت:** ✅ Migration اضافه شد
 → [ISSUES_SUMMARY.md](./ISSUES_SUMMARY.md) — مشکل ۳
 → [TASKS.md](./TASKS.md) — Tasks 3.1, 3.2
 

@@ -7,7 +7,7 @@ import {
 import { ProcessImageInput } from '@aipp/ai-providers';
 import { runImagePipeline } from '@aipp/image-pipeline';
 import { buildAippWebhookSignature } from '@atlas/wp';
-import { FileType, JobStatus, OrderStatus } from '@prisma/client';
+import { FileType, JobStatus, OrderStatus } from '@prisma/ai-print-client';
 import { Job, QueueEvents, Worker } from 'bullmq';
 import { AiFallbackService } from '../ai/ai-fallback.service';
 import { PrismaService } from '../prisma/prisma.service';

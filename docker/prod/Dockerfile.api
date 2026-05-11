@@ -39,7 +39,7 @@ RUN pnpm --filter @aipp/core build \
  && pnpm --filter @aipp/ai-providers build \
  && pnpm --filter @aipp/image-pipeline build \
  && pnpm --filter @atlas/wp build \
- && pnpm --filter @atlas/ai-print-api exec prisma generate --schema /app/services/ai-print-api/prisma/schema.prisma \
+ && pnpm --filter @atlas/database db:generate:ai-print \
  && pnpm --filter @atlas/ai-print-api build
 
 # ── Stage 3: runner ───────────────────────────────────────

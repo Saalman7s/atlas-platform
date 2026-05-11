@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
-import { Priority } from '@prisma/client';
+import { Priority } from '@prisma/ai-print-client';
 import { TenantAuthGuard } from '../auth/tenant-auth.guard';
 import { JobsService } from './jobs.service';
 

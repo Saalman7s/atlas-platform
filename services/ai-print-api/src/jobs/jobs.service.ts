@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { JobStatus, Priority } from '@prisma/client';
+import { JobStatus, Priority } from '@prisma/ai-print-client';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service';
 import {

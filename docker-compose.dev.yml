@@ -161,7 +161,7 @@ services:
     environment:
       PORT: 4010
       API_HOST: 0.0.0.0
-      AIP_DATABASE_URL: "postgresql://atlas:atlas@db:5432/aip_db"
+      AI_PRINT_DATABASE_URL: "postgresql://atlas:atlas@db:5432/aip_db"
       QUEUE_PREFIX: aipp
       REDIS_HOST: redis
       REDIS_PORT: 6379
@@ -188,7 +188,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: ["bash", "-lc", "cd /app && pnpm --filter @aipp/core build && pnpm --filter @aipp/prompt-engine build && pnpm --filter @aipp/ai-providers build && pnpm --filter @aipp/image-pipeline build && pnpm --filter @atlas/wp build && cd /app/services/ai-print-api && AIP_DATABASE_URL=\"postgresql://atlas:atlas@db:5432/aip_db\" pnpm exec prisma db push --schema prisma/schema.prisma --skip-generate && AIP_DATABASE_URL=\"postgresql://atlas:atlas@db:5432/aip_db\" pnpm exec prisma generate --schema prisma/schema.prisma && node -e 'const {PrismaClient}=require(\"@prisma/client\"); const prisma=new PrismaClient(); (async()=>{await prisma.tenant.upsert({where:{slug:\"default\"},update:{apiToken:\"dev-token-default\",isActive:true},create:{name:\"Default Tenant\",slug:\"default\",apiToken:\"dev-token-default\",webhookSecret:\"webhook-default\",isActive:true}}); await prisma.$$disconnect();})().catch(async(err)=>{console.error(err); await prisma.$$disconnect(); process.exit(1);});' && pnpm build && node dist/services/ai-print-api/src/main.js"]
+    command: ["bash", "-lc", "cd /app && pnpm --filter @aipp/core build && pnpm --filter @aipp/prompt-engine build && pnpm --filter @aipp/ai-providers build && pnpm --filter @aipp/image-pipeline build && pnpm --filter @atlas/wp build && cd /app/services/ai-print-api && AI_PRINT_DATABASE_URL=\"postgresql://atlas:atlas@db:5432/aip_db\" pnpm exec prisma db push --schema prisma/schema.prisma --skip-generate && AI_PRINT_DATABASE_URL=\"postgresql://atlas:atlas@db:5432/aip_db\" pnpm exec prisma generate --schema prisma/schema.prisma && node -e 'const {PrismaClient}=require(\"@prisma/ai-print-client\"); const prisma=new PrismaClient(); (async()=>{await prisma.tenant.upsert({where:{slug:\"default\"},update:{apiToken:\"dev-token-default\",isActive:true},create:{name:\"Default Tenant\",slug:\"default\",apiToken:\"dev-token-default\",webhookSecret:\"webhook-default\",isActive:true}}); await prisma.$$disconnect();})().catch(async(err)=>{console.error(err); await prisma.$$disconnect(); process.exit(1);});' && pnpm build && node dist/services/ai-print-api/src/main.js"]
     networks:
       - atlas-dev-network
 

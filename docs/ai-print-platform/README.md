@@ -161,23 +161,19 @@ pnpm dev:ai-print-api
 
 ## 📊 Database Schema
 
-### Frontend Schema (`packages/core/database/prisma/ai-print/schema.prisma`)
+### Unified Schema (`packages/core/database/prisma/ai-print/schema.prisma`)
 ```prisma
 - User (authentication)
 - OTP (phone verification)
-```
-
-### Backend Schema (`services/ai-print-api/prisma/schema.prisma`)
-```prisma
 - Tenant (multi-tenancy)
 - Order (print orders)
 - Job (processing jobs)
-- OutputFile (generated files)
+- File (output files)
 - PricingRule (pricing logic)
 - InputFile (uploaded files)
 ```
 
-**⚠️ مشکل:** دو schema جدا هستند و sync نیستند (Task 1.3)
+**✅ یادداشت:** Frontend و Backend هر دو از یک schema مشترک و `@prisma/ai-print-client` استفاده می‌کنند.
 
 ---
 
@@ -194,7 +190,7 @@ AIPP_API_TOKEN=your-secret-token
 
 ### Backend (`.env.production`)
 ```bash
-AIP_DATABASE_URL=postgresql://...
+AI_PRINT_DATABASE_URL=postgresql://...
 REDIS_HOST=redis
 REDIS_PORT=6379
 REDIS_PASSWORD=your-redis-password

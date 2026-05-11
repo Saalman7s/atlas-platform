@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { FileType, OrderStatus } from '@prisma/client';
+import { FileType, OrderStatus } from '@prisma/ai-print-client';
 import { ServiceType } from '@aipp/core';
 import { buildPrompt } from '@aipp/prompt-engine';
 import { buildAippWebhookSignature } from '@atlas/wp';

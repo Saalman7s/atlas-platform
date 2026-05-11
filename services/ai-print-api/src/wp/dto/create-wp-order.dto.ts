@@ -1,4 +1,4 @@
-import { Priority } from '@prisma/client';
+import { Priority } from '@prisma/ai-print-client';
 import {
   IsArray,
   IsEnum,

@@ -14,6 +14,8 @@ docker compose --env-file .env.production -f docker-compose.prod.yml up -d --bui
 ```
 
 ## 3) Run Prisma migration/sync for AI Print API
+**یادداشت:** API از schema مشترک `@prisma/ai-print-client` استفاده می‌کند. متغیر محیطی `AI_PRINT_DATABASE_URL` باید تنظیم شده باشد.
+
 If you use migration files:
 ```bash
 docker compose --env-file .env.production -f docker-compose.prod.yml exec ai-print-api \

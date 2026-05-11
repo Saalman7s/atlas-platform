@@ -24,24 +24,32 @@
 ---
 
 ### 2. Schema Database مشکل دارد
+**وضعیت:** ✅ حل شد
+
 **علت:**
 - API از schema جداگانه استفاده می‌کند (`services/ai-print-api/prisma/schema.prisma`)
 - Frontend از schema دیگری استفاده می‌کند (`packages/core/database/prisma/ai-print/schema.prisma`)
 - این دو schema sync نیستند
 
 **راه‌حل:**
-- Task 1.3: یکی کردن schema یا sync کردن آن‌ها
+- ✅ Task 1.3: ادغام schemas و استفاده از `@prisma/ai-print-client` مشترک
+
+**نتیجه:** Frontend و Backend از یک schema و یک client استفاده می‌کنند.
 
 ---
 
 ### 3. Scripts دیپلوی ناقص است
+**وضعیت:** ✅ حل شد
+
 **علت:**
 - `deploy.sh` migration برای ai-print-api ندارد
 - `build-and-push.sh` برای API نیاز به تصحیح دارد
 
 **راه‌حل:**
-- Task 1.5: اضافه کردن migration به deploy.sh
-- Task 3.1: تصحیح build-and-push.sh
+- ✅ Task 1.5: اضافه کردن migration به deploy.sh
+- ⬜ Task 3.1: تصحیح build-and-push.sh (در صورت نیاز)
+
+**نتیجه:** Migration برای API در deploy script اضافه شد.
 
 ---
 
@@ -92,13 +100,13 @@
 ```
 ✅ Task 1.1 — تصحیح Dockerfile.api (DONE)
 ✅ Task 1.2 — تصحیح environment variables (DONE)
-✅ Task 1.3 — تصحیح database schema
+✅ Task 1.3 — تصحیح database schema (DONE)
 ✅ Task 1.4 — تصحیح health check (DONE)
-✅ Task 1.5 — اضافه کردن migration به deploy.sh
-✅ Task 3.1 — تصحیح build-and-push.sh
+✅ Task 1.5 — اضافه کردن migration به deploy.sh (DONE)
+⬜ Task 3.1 — تصحیح build-and-push.sh (در صورت نیاز)
 ```
 
-**نتیجه:** Backend API در dev کار می‌کند. Production آماده تست.
+**نتیجه:** ✅ Backend API در dev کار می‌کند. Schema یکپارچه شد. Production آماده تست.
 
 ---
 
@@ -171,10 +179,11 @@ curl http://localhost:4010/api/v1/health/live
 
 | بخش | وضعیت فعلی | وضعیت مطلوب |
 |-----|------------|-------------|
-| **Backend API** | ✅ کار می‌کند (dev) | ✅ کار می‌کند و stable است |
+| **Backend API** | ✅ کار می‌کند و stable است | ✅ کار می‌کند و stable است |
+| **Database Schema** | ✅ یکپارچه شد | ✅ یکپارچه و sync است |
 | **Frontend** | ⚠️ کار می‌کند اما به API متصل نیست | ✅ به API متصل و داده‌ها نمایش داده می‌شوند |
 | **UI** | ⚠️ ساده و بدون Metronic | ✅ با Metronic و مانند etebar |
-| **Deployment** | ⚠️ Scripts ناقص | ✅ Scripts کامل و کار می‌کنند |
+| **Deployment** | ✅ Migration اضافه شد | ✅ Scripts کامل و کار می‌کنند |
 | **Docs** | ⚠️ ناقص و پراکنده | ✅ کامل و به‌روز |
 | **Tests** | ❌ وجود ندارد | ✅ Unit + E2E tests |
 

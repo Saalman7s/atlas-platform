@@ -4,7 +4,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '@prisma/ai-print-client';
 import { loadEnvironmentVariables } from '../env.loader';
 
 @Injectable()
@@ -16,10 +16,10 @@ export class PrismaService
   constructor() {
     loadEnvironmentVariables();
 
-    const databaseUrl = process.env['AIP_DATABASE_URL'];
+    const databaseUrl = process.env['AI_PRINT_DATABASE_URL'];
     if (!databaseUrl) {
       throw new Error(
-        'AIP_DATABASE_URL is not set. Add it to services/ai-print-api/.env or project root .env.',
+        'AI_PRINT_DATABASE_URL is not set. Add it to services/ai-print-api/.env or project root .env.',
       );
     }
 

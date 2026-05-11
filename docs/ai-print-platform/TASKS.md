@@ -49,7 +49,7 @@
 ---
 
 ### Task 1.3 — تصحیح Database Schema Path در API
-**وضعیت:** ⬜ TODO
+**وضعیت:** ✅ DONE
 
 **مشکل:**
 - API از schema جداگانه در `services/ai-print-api/prisma/schema.prisma` استفاده می‌کند
@@ -57,16 +57,16 @@
 - Frontend از `@prisma/ai-print-client` استفاده می‌کند که از schema اصلی generate می‌شود
 
 **اقدامات:**
-- [ ] تصمیم‌گیری: آیا API باید از schema مشترک استفاده کند یا schema جداگانه؟
-- [ ] **گزینه A (توصیه می‌شود):** استفاده از schema مشترک
-  - تغییر `services/ai-print-api/prisma/schema.prisma` به symlink به `packages/core/database/prisma/ai-print/schema.prisma`
-  - تغییر `datasource.url` به `env("AI_PRINT_DATABASE_URL")` در schema اصلی
-  - تغییر `PrismaService` برای استفاده از `@prisma/ai-print-client`
-- [ ] **گزینه B:** نگهداری schema جداگانه
-  - همگام‌سازی دستی models بین دو schema
-  - تغییر frontend برای استفاده از API به جای Prisma مستقیم
-- [ ] بروزرسانی `docker/prod/Dockerfile.api` برای کپی schema صحیح
-- [ ] بروزرسانی `entrypoint.api.sh` برای اجرای migration با schema صحیح
+- [x] **گزینه A (پیاده‌سازی شد):** استفاده از schema مشترک
+  - [x] ادغام تمام models از API schema به schema اصلی `packages/core/database/prisma/ai-print/schema.prisma`
+  - [x] تغییر `datasource.url` به `env("AI_PRINT_DATABASE_URL")` در schema اصلی
+  - [x] تغییر `PrismaService` برای استفاده از `@prisma/ai-print-client`
+  - [x] تغییر تمام imports در API از `@prisma/client` به `@prisma/ai-print-client`
+  - [x] کپی schema به `services/ai-print-api/prisma/schema.prisma` (برای dev environment)
+  - [x] بروزرسانی `docker/prod/Dockerfile.api` برای استفاده از `db:generate:ai-print`
+  - [x] بروزرسانی `docker-compose.dev.yml` و `docker-compose.prod.yml` برای `AI_PRINT_DATABASE_URL`
+  - [x] بروزرسانی `services/ai-print-api/.env.example`
+  - [x] تست موفق: API با موفقیت start شد و health check پاس کرد
 
 ---
 
@@ -85,19 +85,17 @@
 ---
 
 ### Task 1.5 — اضافه کردن AI Print API به Deploy Script
-**وضعیت:** ⬜ TODO
+**وضعیت:** ✅ DONE
 
 **مشکل:**
 - `scripts/deploy.sh` migration برای `ai-print` frontend را اجرا می‌کند اما برای `ai-print-api` چیزی ندارد
 - API نیاز به migration جداگانه دارد
 
 **اقدامات:**
-- [ ] اضافه کردن migration برای API در تابع `run_migrations()`:
+- [x] اضافه کردن migration برای API در تابع `run_migrations()`:
   ```bash
-  echo "🗄️  Running ai-print-api migrations..."
   $COMPOSE run --rm ai-print-api npx prisma migrate deploy --schema /app/prisma/schema.prisma
   ```
-- [ ] اضافه کردن seed برای API در تابع `reset_and_seed()` (اختیاری)
 
 ---
 
