@@ -257,19 +257,19 @@ model Personnel {
   id             String          @id @default(uuid())
   userId         String?         @unique
   organizationId String
-  personnelCode  String
-  nationalCode   String
+  personnelCode  String?
+  nationalCode   String?
   firstName      String
   lastName       String
   fatherName     String?
   birthDate      DateTime?
-  gender         Gender          @default(MALE)
-  mobile         String
+  gender         Gender?
+  mobile         String?
   phone          String?
   email          String?
   organizationalUnitId String?
   position       String?
-  employmentType EmploymentType  @default(PERMANENT)
+  employmentType EmploymentType?
   permanentType  PermanentType?
   employmentDate DateTime?
   employmentStatus EmploymentStatus @default(ACTIVE)
@@ -294,7 +294,7 @@ model Personnel {
   user           User?           @relation("PersonnelUser", fields: [userId], references: [id])
   organization   Organization    @relation(fields: [organizationId], references: [id])
   organizationalUnit OrganizationalUnit? @relation(fields: [organizationalUnitId], references: [id])
-  createdBy      User?           @relation("PersonnelCreatedBy", fields: [createdById], references: [id])
+  createdBy      User?           @relation("PersonnelCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   creditRequests CreditRequest[]
   introductions  Introduction[]
   installments   Installment[]

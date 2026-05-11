@@ -15,10 +15,10 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const { name, email, phone, password } = parsed.data
+    const { name, email, mobile, password } = parsed.data
 
     const existing = await db.user.findFirst({
-      where: { OR: [{ email }, ...(phone ? [{ phone }] : [])] },
+      where: { OR: [{ email }, { phone: mobile }] },
       select: { email: true, phone: true },
     })
 
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
 
     const hashedPassword = await bcrypt.hash(password, 12)
     const user = await db.user.create({
-      data: { name, email, phone: phone || null, password: hashedPassword },
+      data: { name, email, phone: mobile, password: hashedPassword },
       select: { id: true, name: true, email: true },
     })
 

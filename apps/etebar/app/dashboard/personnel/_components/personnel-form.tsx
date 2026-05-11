@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { personnelFormSchema, type PersonnelFormValues } from '@/lib/validations/personnel'
@@ -14,7 +14,6 @@ import {
   employmentTypeLabels,
   iranProvinces,
   iranBanks,
-  departments,
 } from '@/lib/constants/personnel'
 
 interface PersonnelFormProps {
@@ -34,6 +33,10 @@ const tabs: { key: TabKey; label: string; icon: string }[] = [
 
 export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, submitLabel = 'ثبت' }: PersonnelFormProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('personal')
+  const [cities, setCities] = useState<string[]>([])
+  const [orgUnits, setOrgUnits] = useState<Array<{ id: string; code: string; title: string; hasChildren: boolean }>>([])
+  const [childUnits, setChildUnits] = useState<Array<{ id: string; code: string; title: string; hasChildren: boolean }>>([])
+  const [selectedParentUnit, setSelectedParentUnit] = useState<string>('')
 
   const {
     register,
@@ -44,12 +47,44 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
   } = useForm<PersonnelFormValues>({
     resolver: zodResolver(personnelFormSchema) as any,
     defaultValues: {
-      gender: 'MALE',
-      employmentType: 'PERMANENT',
-      status: 'ACTIVE',
       ...defaultValues,
     },
   })
+
+  useEffect(() => {
+    // بارگذاری شهرها
+    fetch('/api/settings/cities')
+      .then(r => r.json())
+      .then(data => setCities(data.cities || []))
+      .catch(console.error)
+
+    // بارگذاری واحدهای سازمانی سطح اول
+    fetch('/api/organizational-units')
+      .then(r => r.json())
+      .then(data => {
+        const units = (data.units || []).map((u: any) => ({
+          id: u.id,
+          code: u.code,
+          title: u.title,
+          hasChildren: u._count.children > 0
+        }))
+        setOrgUnits(units)
+      })
+      .catch(console.error)
+  }, [])
+
+  const handleParentUnitChange = async (parentId: string) => {
+    setSelectedParentUnit(parentId)
+    if (!parentId) {
+      setChildUnits([])
+      return
+    }
+    const res = await fetch(`/api/organizational-units?parentId=${parentId}`)
+    const data = await res.json()
+    setChildUnits((data.units || []).map((u: any) => ({ id: u.id, code: u.code, title: u.title, hasChildren: u._count.children > 0 })))
+  }
+
+  const employmentType = watch('employmentType')
 
   function FieldError({ name }: { name: keyof PersonnelFormValues }) {
     const msg = errors[name]?.message as string | undefined
@@ -82,16 +117,6 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
       {activeTab === 'personal' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
-            <Label htmlFor="personnelCode">کد پرسنلی <span className="text-destructive">*</span></Label>
-            <Input id="personnelCode" {...register('personnelCode')} dir="ltr" className="mt-1" />
-            <FieldError name="personnelCode" />
-          </div>
-          <div>
-            <Label htmlFor="nationalCode">کد ملی <span className="text-destructive">*</span></Label>
-            <Input id="nationalCode" {...register('nationalCode')} dir="ltr" maxLength={10} className="mt-1" />
-            <FieldError name="nationalCode" />
-          </div>
-          <div>
             <Label htmlFor="firstName">نام <span className="text-destructive">*</span></Label>
             <Input id="firstName" {...register('firstName')} className="mt-1" />
             <FieldError name="firstName" />
@@ -100,6 +125,17 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
             <Label htmlFor="lastName">نام خانوادگی <span className="text-destructive">*</span></Label>
             <Input id="lastName" {...register('lastName')} className="mt-1" />
             <FieldError name="lastName" />
+          </div>
+          <div>
+            <Label htmlFor="nationalCode">کد ملی</Label>
+            <Input id="nationalCode" {...register('nationalCode')} dir="ltr" maxLength={10} className="mt-1" placeholder="کد ملی ۱۰ رقمی" />
+            <FieldError name="nationalCode" />
+            <p className="text-xs text-muted-foreground mt-1">برای ارکان ثالث: فقط کد ملی الزامی است</p>
+          </div>
+          <div>
+            <Label htmlFor="mobile">موبایل</Label>
+            <Input id="mobile" {...register('mobile')} dir="ltr" placeholder="09xxxxxxxxx" maxLength={11} className="mt-1" />
+            <FieldError name="mobile" />
           </div>
           <div>
             <Label htmlFor="fatherName">نام پدر</Label>
@@ -112,16 +148,12 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
             <FieldError name="birthDate" />
           </div>
           <div>
-            <Label htmlFor="gender">جنسیت <span className="text-destructive">*</span></Label>
+            <Label htmlFor="gender">جنسیت</Label>
             <select id="gender" {...register('gender')} className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
+              <option value="">انتخاب کنید</option>
               {Object.entries(genderLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
             <FieldError name="gender" />
-          </div>
-          <div>
-            <Label htmlFor="mobile">موبایل <span className="text-destructive">*</span></Label>
-            <Input id="mobile" {...register('mobile')} dir="ltr" placeholder="09xxxxxxxxx" maxLength={11} className="mt-1" />
-            <FieldError name="mobile" />
           </div>
           <div>
             <Label htmlFor="phone">تلفن ثابت</Label>
@@ -140,39 +172,97 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
       {activeTab === 'job' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
+            <Label htmlFor="personnelCode">کد پرسنلی</Label>
+            <Input id="personnelCode" {...register('personnelCode')} dir="ltr" className="mt-1" placeholder="کد پرسنلی سازمانی" />
+            <FieldError name="personnelCode" />
+            <p className="text-xs text-muted-foreground mt-1">برای کارکنان رسمی و قراردادی الزامی است</p>
+          </div>
+          <div>
             <Label htmlFor="organizationalUnitId">واحد سازمانی</Label>
-            <select id="organizationalUnitId" {...register('organizationalUnitId')} className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
+            <select 
+              id="parentUnit" 
+              value={selectedParentUnit} 
+              onChange={(e) => handleParentUnitChange(e.target.value)} 
+              className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+            >
               <option value="">انتخاب کنید</option>
-              {departments.map(d => <option key={d} value={d}>{d}</option>)}
+              {orgUnits.map(u => <option key={u.id} value={u.id}>{u.code} - {u.title}</option>)}
+            </select>
+          </div>
+          {childUnits.length > 0 && (
+            <div>
+              <Label htmlFor="organizationalUnitId">زیرمجموعه</Label>
+              <select id="organizationalUnitId" {...register('organizationalUnitId')} className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
+                <option value="">انتخاب کنید</option>
+                {childUnits.map(u => <option key={u.id} value={u.id}>{u.code} - {u.title}</option>)}
             </select>
             <FieldError name="organizationalUnitId" />
           </div>
+          )}
           <div>
             <Label htmlFor="position">سمت</Label>
             <Input id="position" {...register('position')} className="mt-1" />
             <FieldError name="position" />
           </div>
           <div>
-            <Label htmlFor="employmentType">نوع استخدام <span className="text-destructive">*</span></Label>
+            <Label htmlFor="employmentType">نوع استخدام</Label>
             <select id="employmentType" {...register('employmentType')} className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
+              <option value="">انتخاب کنید</option>
               {Object.entries(employmentTypeLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
             <FieldError name="employmentType" />
           </div>
+          {employmentType === 'PERMANENT' && (
+            <div>
+              <Label htmlFor="permanentType">نوع استخدام رسمی</Label>
+              <select id="permanentType" {...register('permanentType')} className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
+                <option value="">انتخاب کنید</option>
+                <option value="OLD_HIRE">استخدام قدیم</option>
+                <option value="CLAUSE_VAV">بند و</option>
+                <option value="CLAUSE_DAL">بند د</option>
+              </select>
+              <FieldError name="permanentType" />
+            </div>
+          )}
           <div>
             <Label htmlFor="employmentDate">تاریخ استخدام</Label>
             <JalaliDatePicker value={watch('employmentDate') ?? ''} onChange={(v) => setValue('employmentDate', v, { shouldValidate: true })} error={!!errors.employmentDate} className="mt-1" />
             <FieldError name="employmentDate" />
           </div>
           <div>
-            <Label htmlFor="status">وضعیت</Label>
-            <select id="status" {...register('status')} className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
-              <option value="ACTIVE">فعال</option>
-              <option value="INACTIVE">غیرفعال</option>
-              <option value="SUSPENDED">تعلیق</option>
+            <Label htmlFor="workCity">شهر محل کار</Label>
+            <select id="workCity" {...register('workCity')} className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
+              <option value="">انتخاب کنید</option>
+              {cities.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <FieldError name="workCity" />
+          </div>
+          <div>
+            <Label htmlFor="employmentStatus">وضعیت کارمند</Label>
+            <select id="employmentStatus" {...register('employmentStatus')} className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
+              <option value="">انتخاب کنید</option>
+              <option value="ACTIVE">شاغل</option>
               <option value="RETIRED">بازنشسته</option>
             </select>
+            <FieldError name="employmentStatus" />
+          </div>
+          <div>
+            <Label htmlFor="status">وضعیت کاربری</Label>
+            <select id="status" {...register('status')} className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
+              <option value="">انتخاب کنید</option>
+              <option value="ACTIVE">فعال</option>
+              <option value="INACTIVE">غیرفعال</option>
+            </select>
             <FieldError name="status" />
+          </div>
+          <div className="flex items-center gap-2 pt-2">
+            <input
+              type="checkbox"
+              id="isCooperativeMember"
+              {...register('isCooperativeMember')}
+              className="w-4 h-4 rounded border-input"
+            />
+            <Label htmlFor="isCooperativeMember" className="cursor-pointer">سهامدار تعاونی</Label>
           </div>
         </div>
       )}
@@ -180,6 +270,11 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
       {/* Tab: Financial */}
       {activeTab === 'financial' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div>
+            <Label htmlFor="cardNumber">شماره کارت</Label>
+            <Input id="cardNumber" {...register('cardNumber')} dir="ltr" maxLength={16} placeholder="16 رقم" className="mt-1" />
+            <FieldError name="cardNumber" />
+          </div>
           <div>
             <Label htmlFor="bankName">نام بانک</Label>
             <select id="bankName" {...register('bankName')} className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
@@ -204,6 +299,9 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
       {/* Tab: Address */}
       {activeTab === 'address' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="col-span-full bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 mb-2">
+            <p className="text-sm text-blue-900 dark:text-blue-100">📍 آدرس محل سکونت خود را وارد نمایید. این آدرس برای کالاهایی که نیاز به ارسال به درب منزل دارند استفاده می‌شود.</p>
+          </div>
           <div>
             <Label htmlFor="province">استان</Label>
             <select id="province" {...register('province')} className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm">

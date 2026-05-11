@@ -1,0 +1,102 @@
+{
+  "common": {
+    "buttons": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "edit": "Edit",
+      "add": "Add",
+      "remove": "Remove",
+      "submit": "Submit",
+      "close": "Close",
+      "back": "Back",
+      "next": "Next",
+      "previous": "Previous",
+      "search": "Search",
+      "filter": "Filter",
+      "export": "Export",
+      "import": "Import",
+      "print": "Print",
+      "download": "Download",
+      "upload": "Upload",
+      "approve": "Approve",
+      "reject": "Reject",
+      "view": "View"
+    },
+    "labels": {
+      "name": "Name",
+      "email": "Email",
+      "password": "Password",
+      "username": "Username",
+      "phone": "Phone",
+      "mobile": "Mobile",
+      "address": "Address",
+      "description": "Description",
+      "status": "Status",
+      "date": "Date",
+      "amount": "Amount",
+      "total": "Total",
+      "actions": "Actions"
+    },
+    "messages": {
+      "welcome": "Welcome",
+      "loading": "Loading...",
+      "error": "An error occurred",
+      "success": "Operation completed successfully",
+      "confirm": "Are you sure?",
+      "no_data": "No data found",
+      "unauthorized": "Unauthorized access",
+      "not_found": "Not found"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "cancelled": "Cancelled"
+    }
+  },
+  "navigation": {
+    "dashboard": "Dashboard",
+    "personnel": "Personnel",
+    "suppliers": "Suppliers",
+    "organizations": "Organizations",
+    "contracts": "Contracts",
+    "credits": "Credits",
+    "purchase_requests": "Purchase Requests",
+    "introductions": "Introductions",
+    "installments": "Installments",
+    "expenses": "Expenses",
+    "promotions": "Promotions",
+    "reports": "Reports",
+    "logs": "Logs",
+    "users": "Users",
+    "settings": "Settings",
+    "profile": "Profile",
+    "notifications": "Notifications"
+  },
+  "pages": {
+    "personnel": {
+      "title": "Personnel Management",
+      "add": "Add Personnel",
+      "edit": "Edit Personnel",
+      "profile": "Personnel Profile",
+      "credits": "Credits",
+      "introductions": "Introductions",
+      "installments": "Installments",
+      "activity_logs": "Activity Logs"
+    },
+    "credits": {
+      "title": "Credits Management",
+      "assign": "Assign Credit",
+      "bulk_import": "Bulk Import",
+      "report": "Credits Report"
+    },
+    "suppliers": {
+      "title": "Suppliers Management",
+      "add": "Add Supplier",
+      "edit": "Edit Supplier"
+    }
+  }
+}

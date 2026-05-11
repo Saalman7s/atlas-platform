@@ -12,7 +12,21 @@
 | `process/01-TAKHSISE-ETEBAR.md` | فرآیند تخصیص اعتبار (انفرادی/تجمیعی) | کار روی credits، bulk-import |
 | `process/02-KHARIDE-ETEBARI.md` | فرآیند خرید اعتباری (درخواست → معرفی‌نامه → قسط) | کار روی purchase-requests، introductions |
 | `../../core/AGENT_TEMPLATE.md` | قوانین UI و Metronic (50 خط) | **قبل از هر کار UI بخوانید** |
+| `I18N_SETUP.md` | راهنمای i18n و RTL (فارسی/انگلیسی) | پیاده‌سازی چندزبانگی |
 | `../../core/TEMPLATE.md` | راهنمای کامل Metronic (1765 خط) | مرجع عمیق UI |
+
+---
+
+## 🏗️ Infrastructure & Core
+
+### ✅ i18n & RTL Support
+- `i18n/config.ts` — تنظیمات زبان‌ها (فارسی، انگلیسی)
+- `i18n/messages/fa.json` — ترجمه‌های فارسی
+- `i18n/messages/en.json` — ترجمه‌های انگلیسی
+- `providers/i18n-provider.tsx` — Provider اصلی با RadixDirectionProvider
+- `hooks/useTranslation.ts` — Hook های ترجمه
+- `components/layouts/header/language-switcher.tsx` — کامپوننت تغییر زبان (آماده استفاده)
+- **مستندات**: `docs/etebar/I18N_SETUP.md`
 
 ---
 
@@ -20,6 +34,13 @@
 
 ### ✅ پرسنل (Personnel)
 - `app/dashboard/personnel/page.tsx` — لیست پرسنل با جدول
+- `app/dashboard/personnel/[id]/layout.tsx` — Layout با tabs و UserHero
+- `app/dashboard/personnel/[id]/page.tsx` — تب پروفایل
+- `app/dashboard/personnel/[id]/credits/page.tsx` — تب اعتبارات
+- `app/dashboard/personnel/[id]/introductions/page.tsx` — تب معرفی‌نامه‌ها
+- `app/dashboard/personnel/[id]/installments/page.tsx` — تب اقساط
+- `app/dashboard/personnel/[id]/logs/page.tsx` — تب لاگ‌ها
+- `app/dashboard/personnel/[id]/components/personnel-context.tsx` — Context provider
 - `app/dashboard/personnel/create/page.tsx` — افزودن پرسنل جدید
 - `app/dashboard/personnel/[id]/page.tsx` — جزئیات پرسنل (تب‌ها)
 - `app/dashboard/personnel/[id]/edit/page.tsx` — ویرایش پرسنل

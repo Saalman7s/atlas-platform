@@ -50,27 +50,32 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const updated = await db.personnel.update({
     where: { id },
     data: {
-      personnelCode: data.personnelCode,
-      nationalCode: data.nationalCode,
+      personnelCode: data.personnelCode || null,
+      nationalCode: data.nationalCode || null,
       firstName: data.firstName,
       lastName: data.lastName,
       fatherName: data.fatherName || null,
       birthDate: data.birthDate ? new Date(data.birthDate) : null,
-      gender: data.gender,
-      mobile: data.mobile,
+      gender: data.gender || null,
+      mobile: data.mobile || null,
       phone: data.phone || null,
       email: data.email || null,
       position: data.position || null,
-      employmentType: data.employmentType,
+      employmentType: data.employmentType || null,
       employmentDate: data.employmentDate ? new Date(data.employmentDate) : null,
+      permanentType: data.permanentType || null,
+      employmentStatus: data.employmentStatus || 'ACTIVE',
+      workCity: data.workCity || null,
+      isCooperativeMember: data.isCooperativeMember || false,
       bankName: data.bankName || null,
       bankAccount: data.bankAccount || null,
+      cardNumber: data.cardNumber || null,
       shebaNumber: data.shebaNumber || null,
       address: data.address || null,
       postalCode: data.postalCode || null,
       city: data.city || null,
       province: data.province || null,
-      status: data.status,
+      status: data.status || 'ACTIVE',
     },
   })
 
@@ -100,8 +105,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const body = await req.json()
   const allowed = ['firstName','lastName','fatherName','birthDate','gender','mobile','phone',
-    'email','department','position','employmentType','employmentDate','bankName','bankAccount',
-    'shebaNumber','address','postalCode','city','province','status','monthlyLimit','personnelCode']
+    'email','organizationalUnitId','position','employmentType','permanentType','employmentDate','employmentStatus',
+    'isCooperativeMember','workCity','bankName','bankAccount','cardNumber',
+    'shebaNumber','address','postalCode','city','province','status','monthlyLimit','personnelCode',
+    'nationalCode']
 
   const updateData: Record<string, unknown> = {}
   for (const key of allowed) {
@@ -110,6 +117,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         updateData[key] = new Date(body[key])
       } else if (key === 'monthlyLimit') {
         updateData[key] = Number(body[key]) || 0
+      } else if (key === 'isCooperativeMember') {
+        updateData[key] = body[key] === 'true' || body[key] === true
       } else {
         updateData[key] = body[key] === '' ? null : body[key]
       }

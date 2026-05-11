@@ -1,0 +1,182 @@
+'use client';
+
+import { useState } from 'react';
+import { SquarePen } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
+import { iranProvinces } from '@/lib/constants/personnel';
+
+// Source: apps/etebar/app/dashboard/personnel/_components/personnel-form.tsx (adapted for inline edit)
+
+interface Props {
+  personnel: {
+    mobile: string; phone?: string | null; email?: string | null;
+    city?: string | null; province?: string | null;
+    postalCode?: string | null; address?: string | null;
+  };
+  onSave: (field: string, value: string) => Promise<void>;
+}
+
+export function EditContactInfo({ personnel: p, onSave }: Props) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [value, setValue] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  function startEdit(field: string, current: string | null | undefined) { setEditing(field); setValue(current || ""); }
+  async function save() {
+    if (!editing) return;
+    setLoading(true); await onSave(editing, value);
+    setLoading(false); setEditing(null);
+  }
+
+  function InlineEdit({ 
+    field, 
+    current, 
+    ltr,
+    isSelect,
+    selectOptions,
+    isTextarea
+  }: { 
+    field: string; 
+    current: string | null | undefined; 
+    ltr?: boolean;
+    isSelect?: boolean;
+    selectOptions?: { value: string; label: string }[];
+    isTextarea?: boolean;
+  }) {
+    if (editing === field) return (
+      <div className="flex items-center gap-1.5">
+        {isSelect && selectOptions ? (
+          <Select value={value} onValueChange={setValue}>
+            <SelectTrigger className="h-8 text-sm w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {selectOptions.map(opt => (
+                <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : isTextarea ? (
+          <textarea 
+            value={value} 
+            onChange={e => setValue(e.target.value)} 
+            className="text-sm w-full min-h-20 rounded-md border border-input bg-background px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-ring" 
+            autoFocus 
+          />
+        ) : (
+          <Input value={value} onChange={e => setValue(e.target.value)} className="h-8 text-sm w-44" dir={ltr ? 'ltr' : undefined} autoFocus />
+        )}
+        <Button size="sm" onClick={save} disabled={loading}>{loading ? '...' : 'ذخیره'}</Button>
+        <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>لغو</Button>
+      </div>
+    );
+    return (
+      <Button 
+        variant="ghost" 
+        size="sm"
+        className="h-8 w-8 p-0"
+        onClick={() => startEdit(field, current || "")}
+      >
+        <SquarePen size={16} className="text-blue-500" />
+      </Button>
+    );
+  }
+
+  return (
+    <Card className="min-w-full">
+      <CardHeader>
+        <CardTitle>اطلاعات تماس و آدرس</CardTitle>
+      </CardHeader>
+      <CardContent className="kt-scrollable-x-auto pb-3 p-0">
+        <Table className="align-middle text-sm text-muted-foreground">
+          <TableBody>
+            <TableRow>
+              <TableCell className="py-2.5 text-secondary-foreground font-normal">استان</TableCell>
+              {editing === 'province' ? (
+                <TableCell className="py-2.5 text-foreground font-normal" colSpan={2}>
+                  <InlineEdit 
+                    field="province" 
+                    current={p.province || ''} 
+                    isSelect
+                    selectOptions={iranProvinces.map(pr => ({ value: pr, label: pr }))}
+                  />
+                </TableCell>
+              ) : (
+                <>
+                  <TableCell className="py-2.5 text-foreground font-normal">
+                    <span className={!p.province ? 'text-muted-foreground text-xs' : ''}>
+                      {p.province || '—'}
+                    </span>
+                  </TableCell>
+                  <TableCell className="py-2.5 text-end">
+                    <InlineEdit 
+                      field="province" 
+                      current={p.province || ''} 
+                      isSelect
+                      selectOptions={iranProvinces.map(pr => ({ value: pr, label: pr }))}
+                    />
+                  </TableCell>
+                </>
+              )}
+            </TableRow>
+            <TableRow>
+              <TableCell className="py-2.5 text-secondary-foreground font-normal">شهر</TableCell>
+              {editing === 'city' ? (
+                <TableCell className="py-2.5 text-foreground font-normal" colSpan={2}>
+                  <InlineEdit field="city" current={p.city || ''} />
+                </TableCell>
+              ) : (
+                <>
+                  <TableCell className="py-2.5 text-foreground font-normal">
+                    <span className={!p.city ? 'text-muted-foreground text-xs' : ''}>
+                      {p.city || '—'}
+                    </span>
+                  </TableCell>
+                  <TableCell className="py-2.5 text-end"><InlineEdit field="city" current={p.city || ''} /></TableCell>
+                </>
+              )}
+            </TableRow>
+            <TableRow>
+              <TableCell className="py-2.5 text-secondary-foreground font-normal">کد پستی</TableCell>
+              {editing === 'postalCode' ? (
+                <TableCell className="py-2.5 text-foreground font-normal" colSpan={2}>
+                  <InlineEdit field="postalCode" current={p.postalCode || ''} ltr />
+                </TableCell>
+              ) : (
+                <>
+                  <TableCell className="py-2.5 text-foreground font-normal" dir="ltr">
+                    <span className={!p.postalCode ? 'text-muted-foreground text-xs' : ''}>
+                      {p.postalCode || '—'}
+                    </span>
+                  </TableCell>
+                  <TableCell className="py-2.5 text-end"><InlineEdit field="postalCode" current={p.postalCode || ''} ltr /></TableCell>
+                </>
+              )}
+            </TableRow>
+            <TableRow>
+              <TableCell className="py-3 text-secondary-foreground font-normal">آدرس</TableCell>
+              {editing === 'address' ? (
+                <TableCell className="py-3 text-foreground font-normal" colSpan={2}>
+                  <InlineEdit field="address" current={p.address || ''} isTextarea />
+                </TableCell>
+              ) : (
+                <>
+                  <TableCell className="py-3 text-foreground font-normal">
+                    <span className={!p.address ? 'text-muted-foreground text-xs' : ''}>
+                      {p.address || '—'}
+                    </span>
+                  </TableCell>
+                  <TableCell className="py-3 text-end"><InlineEdit field="address" current={p.address || ''} isTextarea /></TableCell>
+                </>
+              )}
+            </TableRow>
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}

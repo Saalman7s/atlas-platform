@@ -1,0 +1,102 @@
+{
+  "common": {
+    "buttons": {
+      "save": "ذخیره",
+      "cancel": "انصراف",
+      "delete": "حذف",
+      "edit": "ویرایش",
+      "add": "افزودن",
+      "remove": "حذف",
+      "submit": "ارسال",
+      "close": "بستن",
+      "back": "بازگشت",
+      "next": "بعدی",
+      "previous": "قبلی",
+      "search": "جستجو",
+      "filter": "فیلتر",
+      "export": "خروجی",
+      "import": "ورودی",
+      "print": "چاپ",
+      "download": "دانلود",
+      "upload": "آپلود",
+      "approve": "تأیید",
+      "reject": "رد",
+      "view": "مشاهده"
+    },
+    "labels": {
+      "name": "نام",
+      "email": "ایمیل",
+      "password": "رمز عبور",
+      "username": "نام کاربری",
+      "phone": "تلفن",
+      "mobile": "موبایل",
+      "address": "آدرس",
+      "description": "توضیحات",
+      "status": "وضعیت",
+      "date": "تاریخ",
+      "amount": "مبلغ",
+      "total": "جمع کل",
+      "actions": "عملیات"
+    },
+    "messages": {
+      "welcome": "خوش آمدید",
+      "loading": "در حال بارگذاری...",
+      "error": "خطا رخ داده است",
+      "success": "عملیات با موفقیت انجام شد",
+      "confirm": "آیا مطمئن هستید؟",
+      "no_data": "داده‌ای یافت نشد",
+      "unauthorized": "دسترسی غیرمجاز",
+      "not_found": "یافت نشد"
+    },
+    "status": {
+      "active": "فعال",
+      "inactive": "غیرفعال",
+      "pending": "در انتظار",
+      "approved": "تأیید شده",
+      "rejected": "رد شده",
+      "cancelled": "لغو شده"
+    }
+  },
+  "navigation": {
+    "dashboard": "داشبورد",
+    "personnel": "پرسنل",
+    "suppliers": "فروشگاه‌ها",
+    "organizations": "سازمان‌ها",
+    "contracts": "قراردادها",
+    "credits": "اعتبارات",
+    "purchase_requests": "درخواست‌های خرید",
+    "introductions": "معرفی‌نامه‌ها",
+    "installments": "اقساط",
+    "expenses": "هزینه‌ها",
+    "promotions": "تبلیغات",
+    "reports": "گزارشات",
+    "logs": "لاگ‌ها",
+    "users": "کاربران",
+    "settings": "تنظیمات",
+    "profile": "پروفایل",
+    "notifications": "اعلان‌ها"
+  },
+  "pages": {
+    "personnel": {
+      "title": "مدیریت پرسنل",
+      "add": "افزودن پرسنل",
+      "edit": "ویرایش پرسنل",
+      "profile": "پروفایل پرسنل",
+      "credits": "اعتبارات",
+      "introductions": "معرفی‌نامه‌ها",
+      "installments": "اقساط",
+      "activity_logs": "تاریخچه فعالیت"
+    },
+    "credits": {
+      "title": "مدیریت اعتبارات",
+      "assign": "تخصیص اعتبار",
+      "bulk_import": "ورود تجمیعی",
+      "report": "گزارش اعتبارات"
+    },
+    "suppliers": {
+      "title": "مدیریت فروشگاه‌ها",
+      "add": "افزودن فروشگاه",
+      "edit": "ویرایش فروشگاه"
+    }
+  }
+}

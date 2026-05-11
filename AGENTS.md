@@ -1,5 +1,7 @@
 # Repository Guidelines
 
+> **For token-efficient workflows, see `docs/core/AGENT_EFFICIENCY.md`**
+
 ## Project Structure
 
 This is a **pnpm monorepo** managed with `pnpm workspaces`.

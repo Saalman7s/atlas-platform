@@ -1,0 +1,194 @@
+import * as XLSX from 'xlsx';
+import type { ExcelAnalysisResult, DetectedColumn, ColumnType } from './types';
+
+/**
+ * تشخیص نوع داده بر اساس نمونه مقادیر
+ */
+function detectColumnType(values: any[]): ColumnType {
+  const nonEmptyValues = values.filter(v => v !== null && v !== undefined && v !== '');
+  
+  if (nonEmptyValues.length === 0) return 'string';
+  
+  // بررسی عدد
+  const numericCount = nonEmptyValues.filter(v => !isNaN(Number(v))).length;
+  if (numericCount / nonEmptyValues.length > 0.8) return 'number';
+  
+  // بررسی تاریخ
+  const dateCount = nonEmptyValues.filter(v => {
+    if (v instanceof Date) return true;
+    if (typeof v === 'string') {
+      // الگوی تاریخ شمسی: 1403/01/01 یا 1403-01-01
+      return /^\d{4}[/-]\d{1,2}[/-]\d{1,2}$/.test(v);
+    }
+    return false;
+  }).length;
+  if (dateCount / nonEmptyValues.length > 0.8) return 'date';
+  
+  // بررسی بولین
+  const boolCount = nonEmptyValues.filter(v => {
+    const str = String(v).toLowerCase();
+    return ['true', 'false', 'yes', 'no', 'بله', 'خیر', '1', '0'].includes(str);
+  }).length;
+  if (boolCount / nonEmptyValues.length > 0.8) return 'boolean';
+  
+  return 'string';
+}
+
+/**
+ * پیدا کردن ردیف هدر (اولین ردیفی که بیشترین ستون‌های پر را دارد)
+ */
+function findHeaderRow(sheet: XLSX.WorkSheet): number {
+  const range = XLSX.utils.decode_range(sheet['!ref'] || 'A1');
+  let maxFilledColumns = 0;
+  let headerRow = 0;
+  
+  for (let row = range.s.r; row <= Math.min(range.s.r + 10, range.e.r); row++) {
+    let filledCount = 0;
+    for (let col = range.s.c; col <= range.e.c; col++) {
+      const cellAddress = XLSX.utils.encode_cell({ r: row, c: col });
+      const cell = sheet[cellAddress];
+      if (cell && cell.v !== null && cell.v !== undefined && cell.v !== '') {
+        filledCount++;
+      }
+    }
+    
+    if (filledCount > maxFilledColumns) {
+      maxFilledColumns = filledCount;
+      headerRow = row;
+    }
+  }
+  
+  return headerRow;
+}
+
+/**
+ * تحلیل فایل اکسل و استخراج اطلاعات ستون‌ها
+ */
+export function analyzeExcelFile(file: File | Buffer): Promise<ExcelAnalysisResult> {
+  return new Promise((resolve, reject) => {
+    const reader = file instanceof File ? new FileReader() : null;
+    
+    const processBuffer = (buffer: ArrayBuffer) => {
+      try {
+        const workbook = XLSX.read(buffer, { type: 'array' });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        
+        if (!firstSheet['!ref']) {
+          reject(new Error('فایل اکسل خالی است'));
+          return;
+        }
+        
+        const range = XLSX.utils.decode_range(firstSheet['!ref']);
+        const headerRow = findHeaderRow(firstSheet);
+        const dataStartRow = headerRow + 1;
+        
+        // استخراج هدرها
+        const columns: DetectedColumn[] = [];
+        for (let col = range.s.c; col <= range.e.c; col++) {
+          const headerCell = firstSheet[XLSX.utils.encode_cell({ r: headerRow, c: col })];
+          if (!headerCell || !headerCell.v) continue;
+          
+          // جمع‌آوری نمونه مقادیر
+          const sampleValues: any[] = [];
+          for (let row = dataStartRow; row <= Math.min(dataStartRow + 10, range.e.r); row++) {
+            const cell = firstSheet[XLSX.utils.encode_cell({ r: row, c: col })];
+            if (cell && cell.v !== null && cell.v !== undefined) {
+              sampleValues.push(cell.v);
+            }
+          }
+          
+          columns.push({
+            excelHeader: String(headerCell.v).trim(),
+            columnIndex: col,
+            type: detectColumnType(sampleValues),
+            sampleValues: sampleValues.slice(0, 3)
+          });
+        }
+        
+        // استخراج نمونه ردیف‌ها
+        const sampleRows: any[][] = [];
+        for (let row = dataStartRow; row <= Math.min(dataStartRow + 4, range.e.r); row++) {
+          const rowData: any[] = [];
+          for (let col = range.s.c; col <= range.e.c; col++) {
+            const cell = firstSheet[XLSX.utils.encode_cell({ r: row, c: col })];
+            rowData.push(cell ? cell.v : null);
+          }
+          sampleRows.push(rowData);
+        }
+        
+        const totalRows = range.e.r - dataStartRow + 1;
+        
+        resolve({
+          totalRows,
+          dataStartRow,
+          columns,
+          sampleRows
+        });
+      } catch (error) {
+        reject(error);
+      }
+    };
+    
+    if (reader) {
+      reader.onload = (e) => {
+        processBuffer(e.target?.result as ArrayBuffer);
+      };
+      reader.onerror = () => reject(new Error('خطا در خواندن فایل'));
+      reader.readAsArrayBuffer(file as File);
+    } else {
+      processBuffer(file as Buffer);
+    }
+  });
+}
+
+/**
+ * خواندن تمام داده‌های اکسل بر اساس تنظیمات
+ */
+export function readExcelData(
+  file: File | Buffer,
+  startRow: number = 1,
+  maxRows?: number
+): Promise<any[][]> {
+  return new Promise((resolve, reject) => {
+    const reader = file instanceof File ? new FileReader() : null;
+    
+    const processBuffer = (buffer: ArrayBuffer) => {
+      try {
+        const workbook = XLSX.read(buffer, { type: 'array' });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        
+        if (!firstSheet['!ref']) {
+          reject(new Error('فایل اکسل خالی است'));
+          return;
+        }
+        
+        const range = XLSX.utils.decode_range(firstSheet['!ref']);
+        const endRow = maxRows ? Math.min(startRow + maxRows - 1, range.e.r) : range.e.r;
+        
+        const data: any[][] = [];
+        for (let row = startRow; row <= endRow; row++) {
+          const rowData: any[] = [];
+          for (let col = range.s.c; col <= range.e.c; col++) {
+            const cell = firstSheet[XLSX.utils.encode_cell({ r: row, c: col })];
+            rowData.push(cell ? cell.v : null);
+          }
+          data.push(rowData);
+        }
+        
+        resolve(data);
+      } catch (error) {
+        reject(error);
+      }
+    };
+    
+    if (reader) {
+      reader.onload = (e) => {
+        processBuffer(e.target?.result as ArrayBuffer);
+      };
+      reader.onerror = () => reject(new Error('خطا در خواندن فایل'));
+      reader.readAsArrayBuffer(file as File);
+    } else {
+      processBuffer(file as Buffer);
+    }
+  });
+}

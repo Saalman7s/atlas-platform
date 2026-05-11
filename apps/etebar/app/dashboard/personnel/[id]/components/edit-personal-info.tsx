@@ -1,0 +1,170 @@
+'use client';
+
+import { useState } from 'react';
+import { SquarePen } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
+import { JalaliDatePicker } from '@/components/ui/jalali-date-picker';
+import { toJalali } from '@atlas/persian-date';
+import { genderLabels, personnelStatusLabels, personnelStatusVariants } from '@/lib/constants/personnel';
+
+// Source: apps/etebar/app/dashboard/personnel/_components/personnel-form.tsx (adapted for inline edit)
+
+interface Props {
+  personnel: {
+    personnelCode: string; nationalCode: string; firstName: string; lastName: string;
+    fatherName?: string | null; birthDate?: string | null; gender: string;
+    mobile?: string | null; phone?: string | null; email?: string | null; status: string;
+  };
+  onSave: (field: string, value: string) => Promise<void>;
+}
+
+export function EditPersonalInfo({ personnel: p, onSave }: Props) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [value, setValue] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
+
+  function startEdit(field: string, current: string | null) { setEditing(field); setValue(current || ''); }
+  async function save() {
+    if (!editing) return;
+    setLoading(true);
+    await onSave(editing, value);
+    setLoading(false); setEditing(null);
+    setDatePickerOpen(false);
+  }
+
+  function InlineEdit({ 
+    field, 
+    current, 
+    ltr, 
+    isDate, 
+    isSelect, 
+    selectOptions 
+  }: { 
+    field: string; 
+    current: string | null; 
+    ltr?: boolean; 
+    isDate?: boolean;
+    isSelect?: boolean;
+    selectOptions?: { value: string; label: string }[];
+  }) {
+    if (editing === field) return (
+      <div className="flex items-center gap-1.5">
+        {isDate ? (
+          <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className="w-44 justify-start text-start font-normal">
+                {value ? toJalali(value) : 'انتخاب تاریخ'}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0 z-[100]" align="start" side="bottom" sideOffset={4}>
+              <JalaliDatePicker value={value} onChange={(v) => setValue(v)} />
+            </PopoverContent>
+          </Popover>
+        ) : isSelect && selectOptions ? (
+          <Select value={value} onValueChange={setValue}>
+            <SelectTrigger className="h-8 text-sm w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {selectOptions.map(opt => (
+                <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <Input value={value} onChange={e => setValue(e.target.value)} className="h-8 text-sm w-44" dir={ltr ? 'ltr' : undefined} autoFocus />
+        )}
+        <Button size="sm" onClick={save} disabled={loading}>{loading ? '...' : 'ذخیره'}</Button>
+        <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>لغو</Button>
+      </div>
+    );
+    return (
+      <Button 
+        variant="ghost" 
+        size="sm"
+        className="h-8 w-8 p-0"
+        onClick={() => {
+          startEdit(field, current || '');
+          if (isDate) setDatePickerOpen(true);
+        }}
+      >
+        <SquarePen size={16} className="text-blue-500" />
+      </Button>
+    );
+  }
+
+  const rows = [
+    { field: 'firstName', label: 'نام', value: p.firstName || '—', editVal: p.firstName || '' },
+    { field: 'lastName', label: 'نام خانوادگی', value: p.lastName || '—', editVal: p.lastName || '' },
+    { field: 'nationalCode', label: 'کد ملی', value: p.nationalCode || '—', editVal: p.nationalCode || '', ltr: true },
+    { field: 'personnelCode', label: 'کد پرسنلی', value: p.personnelCode || '—', editVal: p.personnelCode || '', ltr: true },
+    { field: 'fatherName', label: 'نام پدر', value: p.fatherName ?? '—', editVal: p.fatherName || '' },
+    { field: 'mobile', label: 'موبایل', value: p.mobile ?? '—', editVal: p.mobile || '', ltr: true },
+    { field: 'phone', label: 'تلفن', value: p.phone ?? '—', editVal: p.phone || '', ltr: true },
+    { field: 'email', label: 'ایمیل', value: p.email ?? '—', editVal: p.email || '', ltr: true },
+    { field: 'birthDate', label: 'تاریخ تولد', value: p.birthDate ? toJalali(p.birthDate) : '—', editVal: p.birthDate || '', isDate: true },
+    { 
+      field: 'gender', 
+      label: 'جنسیت', 
+      value: p.gender ? (genderLabels[p.gender] ?? p.gender) : '—', 
+      editVal: p.gender || '',
+      isSelect: true,
+      selectOptions: [
+        { value: 'MALE', label: 'مرد' },
+        { value: 'FEMALE', label: 'زن' }
+      ]
+    },
+  ];
+
+  return (
+    <Card className="min-w-full">
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <CardTitle>اطلاعات شخصی</CardTitle>
+          <Badge variant={personnelStatusVariants[p.status] ?? 'secondary'} appearance="light" size="sm">
+            {personnelStatusLabels[p.status] ?? p.status}
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="kt-scrollable-x-auto pb-3 p-0">
+        <Table className="align-middle text-sm text-muted-foreground">
+          <TableBody>
+            {rows.map(row => (
+              <TableRow key={row.field}>
+                <TableCell className="py-2.5 min-w-28 text-secondary-foreground font-normal">{row.label}</TableCell>
+                {editing === row.field ? (
+                  <>
+                    <TableCell className="py-2.5 text-foreground font-normal min-w-48" colSpan={2}>
+                      <InlineEdit field={row.field} current={row.editVal ?? ''} ltr={row.ltr} isDate={row.isDate} isSelect={row.isSelect} selectOptions={row.selectOptions} />
+                    </TableCell>
+                  </>
+                ) : (
+                  <>
+                    <TableCell 
+                      className="py-2.5 text-foreground font-normal min-w-48" 
+                      dir={row.ltr ? 'ltr' : undefined}
+                    >
+                      <span className={row.value === '—' ? 'text-muted-foreground text-xs' : ''}>
+                        {row.value}
+                      </span>
+                    </TableCell>
+                    <TableCell className="py-2.5 text-end">
+                      <InlineEdit field={row.field} current={row.editVal ?? ''} ltr={row.ltr} isDate={row.isDate} isSelect={row.isSelect} selectOptions={row.selectOptions} />
+                    </TableCell>
+                  </>
+                )}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
