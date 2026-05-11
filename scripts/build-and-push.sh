@@ -3,7 +3,7 @@
 # Usage: ./scripts/build-and-push.sh [etebar|payroll|ai-print|ai-print-api|all]
 set -e
 
-REGISTRY="registry.aatilis.ir/atlas"
+REGISTRY="localhost:5000/atlas"
 NPM_REGISTRY="${NPM_REGISTRY:-https://hub.megan.ir/npm/}"
 TARGET="${1:-all}"
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
