@@ -5,7 +5,7 @@ import { db } from '@/lib/db'
 import { importAndValidateExcelData, type ColumnMapping } from '@atlas/excel-import'
 import { z } from 'zod'
 import { EmploymentType, PermanentType, Gender, ImportStatus } from '@prisma/etebar-client'
-
+  email: z.string().email("ایمیل نامعتبر است").optional().nullable().or(z.literal("")),
 const personnelImportSchema = z.object({
   personnelCode: z.string().optional().nullable(),
   nationalCode: z.string().optional().nullable(),
@@ -14,7 +14,10 @@ const personnelImportSchema = z.object({
   fatherName: z.string().optional().nullable(),
   mobile: z.string().optional().nullable(),
   phone: z.string().optional().nullable(),
-  email: z.string().email('ایمیل نامعتبر است').optional().nullable(),
+  email: z.preprocess(
+    (val) => (val === '' || val === null || val === undefined) ? null : val,
+    z.string().email('ایمیل نامعتبر است').nullable().optional()
+  ),
   position: z.string().optional().nullable(),
   employmentType: z.string().optional().nullable(),
   permanentType: z.string().optional().nullable(),
@@ -100,6 +103,17 @@ export async function POST(req: NextRequest) {
     const sheetIndex = sheetIndexStr ? parseInt(sheetIndexStr, 10) : undefined
     const fileSize = file.size
 
+    console.log('Import config:', {
+      fileName: file.name,
+      startRow,
+      sheetName,
+      sheetIndex,
+      importMode,
+      overwriteExisting,
+      mappingsCount: Object.keys(mappings).length,
+      mappings: Object.entries(mappings).slice(0, 5), // نمایش 5 mapping اول
+    })
+
     // تبدیل mappings به ColumnMapping[]
     const columnMappings: ColumnMapping[] = Object.entries(mappings)
       .filter(([_, dbField]) => dbField && dbField !== '__SKIP__')
@@ -107,6 +121,15 @@ export async function POST(req: NextRequest) {
         excelColumnIndex: parseInt(colIndex, 10),
         dbField,
       }))
+
+    console.log('Column mappings:', columnMappings.length, 'fields mapped')
+
+    if (columnMappings.length === 0) {
+      return NextResponse.json(
+        { error: 'هیچ ستونی نگاشت نشده است' },
+        { status: 400 }
+      )
+    }
 
     // خواندن و اعتبارسنجی داده‌ها
     const buffer = Buffer.from(await file.arrayBuffer())
@@ -120,6 +143,12 @@ export async function POST(req: NextRequest) {
       },
       personnelImportSchema
     )
+
+    console.log('Import result:', {
+      totalData: result.data.length,
+      totalErrors: result.errors.length,
+      firstError: result.errors[0],
+    })
 
     // وارد کردن یا آپدیت داده‌ها
     const createdPersonnel = []
@@ -267,6 +296,12 @@ export async function POST(req: NextRequest) {
     const processedAt = new Date()
     const duration = Date.now() - startTime
     const totalSuccess = createdPersonnel.length + updatedPersonnel.length
+
+    console.log('Final result:', {
+      created: createdPersonnel.length,
+      updated: updatedPersonnel.length,
+      errors: errors.length,
+    })
 
     // ثبت ImportLog
     const importLog = await db.importLog.create({
