@@ -7,27 +7,78 @@ import { z } from 'zod'
 import { EmploymentType, PermanentType, Gender, ImportStatus } from '@prisma/etebar-client'
 
 const personnelImportSchema = z.object({
-  personnelCode: z.string().optional().nullable(),
-  nationalCode: z.string().optional().nullable(),
-  firstName: z.string().min(1, 'نام الزامی است'),
-  lastName: z.string().min(1, 'نام خانوادگی الزامی است'),
-  fatherName: z.string().optional().nullable(),
-  mobile: z.string().optional().nullable(),
-  phone: z.string().optional().nullable(),
+  personnelCode: z.preprocess(
+    (val) => val != null ? String(val) : null,
+    z.string().optional().nullable()
+  ),
+  nationalCode: z.preprocess(
+    (val) => val != null ? String(val) : null,
+    z.string().optional().nullable()
+  ),
+  firstName: z.preprocess(
+    (val) => val != null ? String(val).trim() : '',
+    z.string().min(1, 'نام الزامی است')
+  ),
+  lastName: z.preprocess(
+    (val) => val != null ? String(val).trim() : '',
+    z.string().min(1, 'نام خانوادگی الزامی است')
+  ),
+  fatherName: z.preprocess(
+    (val) => val != null ? String(val) : null,
+    z.string().optional().nullable()
+  ),
+  mobile: z.preprocess(
+    (val) => val != null ? String(val) : null,
+    z.string().optional().nullable()
+  ),
+  phone: z.preprocess(
+    (val) => val != null ? String(val) : null,
+    z.string().optional().nullable()
+  ),
   email: z.preprocess(
     (val) => (val === '' || val === null || val === undefined) ? null : val,
     z.string().email('ایمیل نامعتبر است').nullable().optional()
   ),
-  position: z.string().optional().nullable(),
-  employmentType: z.string().optional().nullable(),
-  permanentType: z.string().optional().nullable(),
-  organizationalUnit: z.string().optional().nullable(),
-  employmentStatus: z.string().optional().nullable(),
-  workCity: z.string().optional().nullable(),
-  bankName: z.string().optional().nullable(),
-  bankAccount: z.string().optional().nullable(),
-  shebaNumber: z.string().optional().nullable(),
-  cardNumber: z.string().optional().nullable(),
+  position: z.preprocess(
+    (val) => val != null ? String(val) : null,
+    z.string().optional().nullable()
+  ),
+  employmentType: z.preprocess(
+    (val) => val != null ? String(val) : null,
+    z.string().optional().nullable()
+  ),
+  permanentType: z.preprocess(
+    (val) => val != null ? String(val) : null,
+    z.string().optional().nullable()
+  ),
+  organizationalUnit: z.preprocess(
+    (val) => val != null ? String(val) : null,
+    z.string().optional().nullable()
+  ),
+  employmentStatus: z.preprocess(
+    (val) => val != null ? String(val) : null,
+    z.string().optional().nullable()
+  ),
+  workCity: z.preprocess(
+    (val) => val != null ? String(val) : null,
+    z.string().optional().nullable()
+  ),
+  bankName: z.preprocess(
+    (val) => val != null ? String(val) : null,
+    z.string().optional().nullable()
+  ),
+  bankAccount: z.preprocess(
+    (val) => val != null ? String(val) : null,
+    z.string().optional().nullable()
+  ),
+  shebaNumber: z.preprocess(
+    (val) => val != null ? String(val) : null,
+    z.string().optional().nullable()
+  ),
+  cardNumber: z.preprocess(
+    (val) => val != null ? String(val) : null,
+    z.string().optional().nullable()
+  ),
 })
 
 export async function POST(req: NextRequest) {
@@ -45,7 +96,7 @@ export async function POST(req: NextRequest) {
       select: { role: true, organizationId: true },
     })
 
-    if (!user || !['SUPER_ADMIN', 'ADMIN', 'OPERATOR'].includes(user.role)) {
+    if (!user || !['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN'].includes(user.role)) {
       return NextResponse.json(
         { error: 'شما دسترسی لازم برای این عملیات را ندارید' },
         { status: 403 }
