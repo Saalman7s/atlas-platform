@@ -2,6 +2,7 @@
 
 'use client'
 
+import { DetectedColumn } from '@atlas/excel-import'
 import {
   Table,
   TableBody,
@@ -12,43 +13,49 @@ import {
 } from '@/components/ui/table'
 
 interface PreviewTableProps {
-  headers: string[]
-  rows: any[][]
-  maxRows?: number
+  columns: DetectedColumn[]
+  sampleRows: any[][]
+  mappings: Record<number, string>
+  fields: Array<{ value: string; label: string }>
 }
 
-export function PreviewTable({ headers, rows, maxRows = 5 }: PreviewTableProps) {
-  const displayRows = rows.slice(0, maxRows)
+export function PreviewTable({ columns, sampleRows, mappings, fields }: PreviewTableProps) {
+  // فقط ستون‌هایی که نگاشت شده‌اند را نمایش می‌دهیم
+  const mappedColumns = columns.filter(
+    (col) => mappings[col.columnIndex] && mappings[col.columnIndex] !== '__SKIP__'
+  )
 
   return (
     <div className="border border-border rounded-lg overflow-auto max-h-[400px]">
       <Table>
         <TableHeader>
           <TableRow>
-            {headers.map((header, index) => (
-              <TableHead key={index} className="min-w-[150px]">
-                {header}
-              </TableHead>
-            ))}
+            {mappedColumns.map((column) => {
+              const dbField = mappings[column.columnIndex]
+              const field = fields.find((f) => f.value === dbField)
+              return (
+                <TableHead key={column.columnIndex} className="min-w-[150px]">
+                  {field?.label || dbField}
+                </TableHead>
+              )
+            })}
           </TableRow>
         </TableHeader>
         <TableBody>
-          {displayRows.map((row, rowIndex) => (
+          {sampleRows.map((row, rowIndex) => (
             <TableRow key={rowIndex}>
-              {row.map((cell, cellIndex) => (
-                <TableCell key={cellIndex} className="text-sm">
-                  {cell !== null && cell !== undefined ? String(cell) : '-'}
-                </TableCell>
-              ))}
+              {mappedColumns.map((column) => {
+                const value = row[column.columnIndex]
+                return (
+                  <TableCell key={column.columnIndex} className="text-sm">
+                    {value !== null && value !== undefined ? String(value) : '-'}
+                  </TableCell>
+                )
+              })}
             </TableRow>
           ))}
         </TableBody>
       </Table>
-      {rows.length > maxRows && (
-        <div className="p-3 text-center text-sm text-muted-foreground border-t border-border">
-          و {rows.length - maxRows} ردیف دیگر...
-        </div>
-      )}
     </div>
   )
 }

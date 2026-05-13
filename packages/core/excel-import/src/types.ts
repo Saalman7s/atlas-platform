@@ -9,6 +9,10 @@ export type ColumnType = 'string' | 'number' | 'date' | 'boolean';
 export interface DetectedColumn {
   /** نام ستون در اکسل */
   excelHeader: string;
+  /** نام شیت */
+  sheetName?: string;
+  /** ایندکس شیت (0-based) */
+  sheetIndex?: number;
   /** ایندکس ستون (0-based) */
   columnIndex: number;
   /** نوع داده تشخیص داده شده */
@@ -18,17 +22,31 @@ export interface DetectedColumn {
 }
 
 /**
+ * اطلاعات یک شیت در اکسل
+ */
+export interface SheetInfo {
+  name: string;
+  index: number;
+  totalRows: number;
+  dataStartRow: number;
+  columns: DetectedColumn[];
+  sampleRows: any[][];
+}
+
+/**
  * نتیجه تحلیل فایل اکسل
  */
 export interface ExcelAnalysisResult {
-  /** تعداد کل ردیف‌های داده (بدون هدر) */
+  /** تعداد کل ردیف‌های داده (بدون هدر) - از اولین شیت */
   totalRows: number;
-  /** ردیف شروع داده‌ها (0-based) */
+  /** ردیف شروع داده‌ها (0-based) - از اولین شیت */
   dataStartRow: number;
-  /** لیست ستون‌های شناسایی شده */
+  /** لیست ستون‌های شناسایی شده - از اولین شیت */
   columns: DetectedColumn[];
-  /** نمونه ردیف‌ها برای نمایش (حداکثر 5 ردیف) */
+  /** نمونه ردیف‌ها برای نمایش (حداکثر 5 ردیف) - از اولین شیت */
   sampleRows: any[][];
+  /** لیست تمام شیت‌ها (برای فایل‌های چند شیتی) */
+  sheets: SheetInfo[];
 }
 
 /**
@@ -53,6 +71,10 @@ export interface ImportConfig {
   hasHeader?: boolean;
   /** ردیف شروع داده‌ها (0-based) */
   startRow?: number;
+  /** نام شیت (برای فایل‌های چند شیتی) */
+  sheetName?: string;
+  /** ایندکس شیت (0-based) */
+  sheetIndex?: number;
   /** حداکثر تعداد ردیف برای وارد کردن */
   maxRows?: number;
 }
@@ -73,4 +95,19 @@ export interface ImportResult<T = any> {
     message: string;
     data?: any;
   }>;
+}
+
+/**
+ * حالت ورود داده
+ */
+export type ImportMode = 'CREATE' | 'UPDATE' | 'UPSERT';
+
+/**
+ * تنظیمات حالت Update
+ */
+export interface UpdateConfig {
+  /** فیلدهای کلیدی برای یافتن رکورد (مثلاً nationalCode یا personnelCode) */
+  keyFields: string[];
+  /** آیا فیلدهای پر شده را جایگزین کنیم؟ */
+  overwriteExisting?: boolean;
 }

@@ -17,8 +17,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { FileUploadZone, ColumnMappingTable, PreviewTable } from './components'
 import { toast } from 'sonner'
 import { KeenIcon } from '@/components/ui/keenicons'
-import { analyzeExcelFile, type DetectedColumn } from '@atlas/excel-import'
+import { analyzeExcelFile, type DetectedColumn, type SheetInfo } from '@atlas/excel-import'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Checkbox } from '@/components/ui/checkbox'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 
 const PERSONNEL_FIELDS = [
   { value: 'personnelCode', label: 'کد پرسنلی', required: false },
@@ -32,6 +36,8 @@ const PERSONNEL_FIELDS = [
   { value: 'position', label: 'سمت', required: false },
   { value: 'employmentType', label: 'نوع استخدام', required: false },
   { value: 'permanentType', label: 'نوع رسمی/قراردادی', required: false },
+  { value: 'organizationalUnit', label: 'واحد سازمانی', required: false },
+  { value: 'employmentStatus', label: 'وضعیت استخدام', required: false },
   { value: 'workCity', label: 'شهر محل کار', required: false },
   { value: 'bankName', label: 'نام بانک', required: false },
   { value: 'bankAccount', label: 'شماره حساب', required: false },
@@ -40,6 +46,7 @@ const PERSONNEL_FIELDS = [
 ]
 
 type Step = 'upload' | 'mapping' | 'preview'
+type ImportMode = 'CREATE' | 'UPDATE' | 'UPSERT'
 
 export default function PersonnelBulkImportPage() {
   const router = useRouter()
@@ -49,6 +56,9 @@ export default function PersonnelBulkImportPage() {
   const [analyzing, setAnalyzing] = useState(false)
   const [importing, setImporting] = useState(false)
   
+  const [sheets, setSheets] = useState<SheetInfo[]>([])
+  const [selectedSheetIndex, setSelectedSheetIndex] = useState<number>(0)
+  
   const [analysisResult, setAnalysisResult] = useState<{
     columns: DetectedColumn[]
     sampleRows: any[][]
@@ -57,11 +67,15 @@ export default function PersonnelBulkImportPage() {
   } | null>(null)
   
   const [mappings, setMappings] = useState<Record<number, string>>({})
+  const [importMode, setImportMode] = useState<ImportMode>('CREATE')
+  const [overwriteExisting, setOverwriteExisting] = useState(false)
 
   const handleFileSelect = (file: File) => {
     setSelectedFile(file)
     setAnalysisResult(null)
     setMappings({})
+    setSheets([])
+    setSelectedSheetIndex(0)
     setStep('upload')
   }
 
@@ -75,13 +89,43 @@ export default function PersonnelBulkImportPage() {
 
     try {
       const result = await analyzeExcelFile(selectedFile)
-      setAnalysisResult(result)
+      setSheets(result.sheets || [])
+      
+      // نمایش اولین شیت به صورت پیش‌فرض
+      const firstSheet = result.sheets?.[0] || result
+      setAnalysisResult({
+        columns: firstSheet.columns,
+        sampleRows: firstSheet.sampleRows,
+        totalRows: firstSheet.totalRows,
+        dataStartRow: firstSheet.dataStartRow,
+      })
+      
       setStep('mapping')
-      toast.success(`فایل تحلیل شد: ${result.totalRows} ردیف داده`)
+      
+      if (result.sheets && result.sheets.length > 1) {
+        toast.success(`فایل تحلیل شد: ${result.sheets.length} شیت یافت شد`)
+      } else {
+        toast.success(`فایل تحلیل شد: ${result.totalRows} ردیف داده`)
+      }
     } catch (error: any) {
       toast.error(error.message || 'خطا در تحلیل فایل')
     } finally {
       setAnalyzing(false)
+    }
+  }
+
+  const handleSheetChange = (sheetIndex: number) => {
+    setSelectedSheetIndex(sheetIndex)
+    const sheet = sheets[sheetIndex]
+    if (sheet) {
+      setAnalysisResult({
+        columns: sheet.columns,
+        sampleRows: sheet.sampleRows,
+        totalRows: sheet.totalRows,
+        dataStartRow: sheet.dataStartRow,
+      })
+      // پاک کردن mappings قبلی
+      setMappings({})
     }
   }
 
@@ -121,6 +165,14 @@ export default function PersonnelBulkImportPage() {
       formData.append('file', selectedFile)
       formData.append('mappings', JSON.stringify(mappings))
       formData.append('startRow', String(analysisResult.dataStartRow))
+      formData.append('importMode', importMode)
+      formData.append('overwriteExisting', String(overwriteExisting))
+      
+      // اگر چند شیت داریم، شیت انتخاب شده را ارسال می‌کنیم
+      if (sheets.length > 1) {
+        formData.append('sheetIndex', String(selectedSheetIndex))
+        formData.append('sheetName', sheets[selectedSheetIndex].name)
+      }
 
       const headers: HeadersInit = {}
       if (session?.user?.organizationId) {
@@ -139,10 +191,14 @@ export default function PersonnelBulkImportPage() {
         throw new Error(data.error || 'خطا در وارد کردن داده‌ها')
       }
 
+      const message = importMode === 'CREATE' 
+        ? `${data.created || data.successCount} پرسنل با موفقیت ایجاد شد`
+        : importMode === 'UPDATE'
+        ? `${data.updated || data.successCount} پرسنل با موفقیت آپدیت شد`
+        : `${data.created} ایجاد، ${data.updated} آپدیت شد`
+      
       toast.success(
-        `${data.successCount} پرسنل با موفقیت وارد شد${
-          data.failureCount > 0 ? ` (${data.failureCount} خطا)` : ''
-        }`
+        `${message}${data.failureCount > 0 ? ` (${data.failureCount} خطا)` : ''}`
       )
       
       // redirect به صفحه جزئیات import log
@@ -213,7 +269,7 @@ export default function PersonnelBulkImportPage() {
                 >
                   3
                 </div>
-                <span className="font-medium">پیش‌نمایش و تأیید</span>
+                <span className="font-medium">پیش‌نمایش و ورود</span>
               </div>
             </div>
           </CardContent>
@@ -225,38 +281,28 @@ export default function PersonnelBulkImportPage() {
             <CardHeader>
               <CardTitle>انتخاب فایل اکسل</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent>
               <FileUploadZone
                 onFileSelect={handleFileSelect}
                 selectedFile={selectedFile}
               />
-              
-              <Alert>
-                <KeenIcon icon="information-2" className="text-info" />
-                <AlertDescription>
-                  فایل اکسل باید شامل ستون‌های نام، نام خانوادگی و سایر اطلاعات پرسنل باشد.
-                  اولین ردیف باید عناوین ستون‌ها باشد.
-                </AlertDescription>
-              </Alert>
-
-              <div className="flex justify-end">
-                <Button
-                  onClick={handleAnalyze}
-                  disabled={!selectedFile || analyzing}
-                >
-                  {analyzing ? (
-                    <>
-                      <KeenIcon icon="loading" className="animate-spin" />
-                      در حال تحلیل...
-                    </>
-                  ) : (
-                    <>
-                      <KeenIcon icon="arrow-left" />
-                      تحلیل فایل
-                    </>
-                  )}
-                </Button>
-              </div>
+              {selectedFile && (
+                <div className="mt-6 flex justify-end">
+                  <Button onClick={handleAnalyze} disabled={analyzing}>
+                    {analyzing ? (
+                      <>
+                        <KeenIcon icon="loading" className="animate-spin" />
+                        در حال تحلیل...
+                      </>
+                    ) : (
+                      <>
+                        <KeenIcon icon="arrow-left" />
+                        تحلیل فایل
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         )}
@@ -264,26 +310,97 @@ export default function PersonnelBulkImportPage() {
         {/* Step 2: Mapping */}
         {step === 'mapping' && analysisResult && (
           <>
+            {/* Sheet Selector */}
+            {sheets.length > 1 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>انتخاب شیت</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-center gap-4">
+                    <Label>شیت:</Label>
+                    <Select
+                      value={String(selectedSheetIndex)}
+                      onValueChange={(v) => handleSheetChange(parseInt(v, 10))}
+                    >
+                      <SelectTrigger className="w-64">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {sheets.map((sheet, idx) => (
+                          <SelectItem key={idx} value={String(idx)}>
+                            {sheet.name} ({sheet.totalRows} ردیف)
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Import Mode */}
             <Card>
               <CardHeader>
-                <CardTitle>نگاشت ستون‌های اکسل به فیلدهای دیتابیس</CardTitle>
+                <CardTitle>حالت ورود داده</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <Alert>
-                  <KeenIcon icon="information-2" className="text-info" />
+              <CardContent>
+                <RadioGroup value={importMode} onValueChange={(v) => setImportMode(v as ImportMode)}>
+                  <div className="flex items-center space-x-2 space-x-reverse">
+                    <RadioGroupItem value="CREATE" id="mode-create" />
+                    <Label htmlFor="mode-create" className="cursor-pointer">
+                      ایجاد (CREATE) — فقط رکوردهای جدید ایجاد شوند
+                    </Label>
+                  </div>
+                  <div className="flex items-center space-x-2 space-x-reverse mt-3">
+                    <RadioGroupItem value="UPDATE" id="mode-update" />
+                    <Label htmlFor="mode-update" className="cursor-pointer">
+                      آپدیت (UPDATE) — فقط رکوردهای موجود آپدیت شوند (با کد ملی یا کد پرسنلی)
+                    </Label>
+                  </div>
+                  <div className="flex items-center space-x-2 space-x-reverse mt-3">
+                    <RadioGroupItem value="UPSERT" id="mode-upsert" />
+                    <Label htmlFor="mode-upsert" className="cursor-pointer">
+                      ایجاد یا آپدیت (UPSERT) — اگر رکورد وجود داشت آپدیت، وگرنه ایجاد شود
+                    </Label>
+                  </div>
+                </RadioGroup>
+
+                {(importMode === 'UPDATE' || importMode === 'UPSERT') && (
+                  <div className="mt-4 flex items-center space-x-2 space-x-reverse">
+                    <Checkbox
+                      id="overwrite"
+                      checked={overwriteExisting}
+                      onCheckedChange={(checked) => setOverwriteExisting(checked as boolean)}
+                    />
+                    <Label htmlFor="overwrite" className="cursor-pointer">
+                      جایگزینی اجباری (فیلدهای پر شده را هم آپدیت کن)
+                    </Label>
+                  </div>
+                )}
+
+                <Alert className="mt-4">
                   <AlertDescription>
-                    فیلدهای نام و نام خانوادگی الزامی هستند. سایر فیلدها اختیاری می‌باشند.
+                    {importMode === 'CREATE' && 'رکوردهای جدید با اطلاعات اکسل ایجاد می‌شوند. اگر کد ملی یا کد پرسنلی تکراری باشد، خطا می‌دهد.'}
+                    {importMode === 'UPDATE' && 'رکوردهای موجود با کد ملی یا کد پرسنلی پیدا شده و فقط فیلدهای خالی پر می‌شوند (مگر اینکه جایگزینی اجباری فعال باشد).'}
+                    {importMode === 'UPSERT' && 'اگر رکورد با کد ملی یا کد پرسنلی پیدا شد آپدیت می‌شود، وگرنه رکورد جدید ایجاد می‌شود.'}
                   </AlertDescription>
                 </Alert>
+              </CardContent>
+            </Card>
 
+            <Card>
+              <CardHeader>
+                <CardTitle>نگاشت ستون‌ها</CardTitle>
+              </CardHeader>
+              <CardContent>
                 <ColumnMappingTable
                   columns={analysisResult.columns}
+                  fields={PERSONNEL_FIELDS}
                   mappings={mappings}
                   onMappingChange={handleMappingChange}
-                  dbFields={PERSONNEL_FIELDS}
                 />
-
-                <div className="flex justify-between">
+                <div className="mt-6 flex justify-between">
                   <Button variant="outline" onClick={() => setStep('upload')}>
                     <KeenIcon icon="arrow-right" />
                     بازگشت
@@ -300,51 +417,46 @@ export default function PersonnelBulkImportPage() {
 
         {/* Step 3: Preview */}
         {step === 'preview' && analysisResult && (
-          <>
-            <Card>
-              <CardHeader>
-                <CardTitle>پیش‌نمایش داده‌ها</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center gap-4 p-4 bg-muted rounded-lg">
-                  <KeenIcon icon="information-2" className="text-2xl text-info" />
-                  <div>
-                    <p className="font-medium">
-                      تعداد کل ردیف‌ها: {analysisResult.totalRows}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      نمونه 5 ردیف اول نمایش داده می‌شود
-                    </p>
-                  </div>
-                </div>
-
-                <PreviewTable
-                  headers={analysisResult.columns.map((c) => c.excelHeader)}
-                  rows={analysisResult.sampleRows}
-                />
-
-                <div className="flex justify-between">
-                  <Button variant="outline" onClick={() => setStep('mapping')}>
-                    <KeenIcon icon="arrow-right" />
-                    بازگشت
-                  </Button>
-                  <Button onClick={handleImport} disabled={importing}>
-                    {importing ? (
-                      <>
-                        <KeenIcon icon="loading" className="animate-spin" />
-                        در حال وارد کردن...
-                      </>
-                    ) : (
-                      <>
-                        <KeenIcon icon="check" />
-                        تأیید و وارد کردن
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </>
+          <Card>
+            <CardHeader>
+              <CardTitle>پیش‌نمایش داده‌ها</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Alert className="mb-4">
+                <AlertDescription>
+                  {analysisResult.totalRows} ردیف داده وارد خواهد شد
+                  {sheets.length > 1 && ` از شیت "${sheets[selectedSheetIndex].name}"`}
+                  {importMode === 'UPDATE' && ' (فقط رکوردهای موجود آپدیت می‌شوند)'}
+                  {importMode === 'UPSERT' && ' (ایجاد یا آپدیت)'}
+                </AlertDescription>
+              </Alert>
+              <PreviewTable
+                columns={analysisResult.columns}
+                sampleRows={analysisResult.sampleRows}
+                mappings={mappings}
+                fields={PERSONNEL_FIELDS}
+              />
+              <div className="mt-6 flex justify-between">
+                <Button variant="outline" onClick={() => setStep('mapping')}>
+                  <KeenIcon icon="arrow-right" />
+                  بازگشت
+                </Button>
+                <Button onClick={handleImport} disabled={importing}>
+                  {importing ? (
+                    <>
+                      <KeenIcon icon="loading" className="animate-spin" />
+                      در حال وارد کردن...
+                    </>
+                  ) : (
+                    <>
+                      <KeenIcon icon="check" />
+                      وارد کردن داده‌ها
+                    </>
+                  )}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
         )}
       </div>
     </Container>

@@ -29,7 +29,9 @@ export async function importExcelData<T = any>(
   const {
     mappings,
     startRow = 1,
-    maxRows
+    maxRows,
+    sheetName,
+    sheetIndex
   } = config;
   
   const result: ImportResult<T> = {
@@ -40,7 +42,7 @@ export async function importExcelData<T = any>(
   };
   
   try {
-    const rows = await readExcelData(file, startRow, maxRows);
+    const rows = await readExcelData(file, startRow, maxRows, sheetName, sheetIndex);
     
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];

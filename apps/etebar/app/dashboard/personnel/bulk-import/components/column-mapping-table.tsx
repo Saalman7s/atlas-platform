@@ -24,14 +24,14 @@ interface ColumnMappingTableProps {
   columns: DetectedColumn[]
   mappings: Record<number, string>
   onMappingChange: (columnIndex: number, dbField: string) => void
-  dbFields: Array<{ value: string; label: string; required?: boolean }>
+  fields: Array<{ value: string; label: string; required?: boolean }>
 }
 
 export function ColumnMappingTable({
   columns,
   mappings,
   onMappingChange,
-  dbFields
+  fields
 }: ColumnMappingTableProps) {
   return (
     <div className="border border-border rounded-lg overflow-hidden">
@@ -51,35 +51,34 @@ export function ColumnMappingTable({
                 {column.excelHeader}
               </TableCell>
               <TableCell>
-                <Badge variant="secondary" className="text-xs">
-                  {column.type === 'string' && 'متن'}
-                  {column.type === 'number' && 'عدد'}
-                  {column.type === 'date' && 'تاریخ'}
-                  {column.type === 'boolean' && 'بولین'}
-                </Badge>
+                <Badge variant="outline">{column.type}</Badge>
               </TableCell>
               <TableCell>
-                <div className="text-xs text-muted-foreground truncate max-w-[200px]">
-                  {column.sampleValues.slice(0, 2).join(', ')}
+                <div className="text-sm text-muted-foreground">
+                  {column.sampleValues.slice(0, 2).map((val, idx) => (
+                    <div key={idx}>{String(val)}</div>
+                  ))}
                 </div>
               </TableCell>
               <TableCell>
                 <Select
-                  value={mappings[column.columnIndex] || ''}
+                  value={mappings[column.columnIndex] || '__SKIP__'}
                   onValueChange={(value) =>
                     onMappingChange(column.columnIndex, value)
                   }
                 >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="انتخاب فیلد..." />
+                  <SelectTrigger>
+                    <SelectValue placeholder="انتخاب فیلد" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__SKIP__">بدون نگاشت</SelectItem>
-                    {dbFields.map((field) => (
+                    <SelectItem value="__SKIP__">
+                      رد شود (Skip)
+                    </SelectItem>
+                    {fields.map((field) => (
                       <SelectItem key={field.value} value={field.value}>
                         {field.label}
                         {field.required && (
-                          <span className="text-destructive me-1">*</span>
+                          <span className="text-destructive"> *</span>
                         )}
                       </SelectItem>
                     ))}

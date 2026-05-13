@@ -18,6 +18,8 @@ const personnelImportSchema = z.object({
   position: z.string().optional().nullable(),
   employmentType: z.string().optional().nullable(),
   permanentType: z.string().optional().nullable(),
+  organizationalUnit: z.string().optional().nullable(),
+  employmentStatus: z.string().optional().nullable(),
   workCity: z.string().optional().nullable(),
   bankName: z.string().optional().nullable(),
   bankAccount: z.string().optional().nullable(),
@@ -84,6 +86,10 @@ export async function POST(req: NextRequest) {
     const file = formData.get('file') as File
     const mappingsStr = formData.get('mappings') as string
     const startRowStr = formData.get('startRow') as string
+    const sheetName = formData.get('sheetName') as string | null
+    const sheetIndexStr = formData.get('sheetIndex') as string | null
+    const importMode = (formData.get('importMode') as string) || 'CREATE' // CREATE | UPDATE | UPSERT
+    const overwriteExisting = formData.get('overwriteExisting') === 'true'
 
     if (!file) {
       return NextResponse.json({ error: 'فایل یافت نشد' }, { status: 400 })
@@ -91,6 +97,7 @@ export async function POST(req: NextRequest) {
 
     const mappings: Record<number, string> = JSON.parse(mappingsStr)
     const startRow = parseInt(startRowStr, 10)
+    const sheetIndex = sheetIndexStr ? parseInt(sheetIndexStr, 10) : undefined
     const fileSize = file.size
 
     // تبدیل mappings به ColumnMapping[]
@@ -99,13 +106,6 @@ export async function POST(req: NextRequest) {
       .map(([colIndex, dbField]) => ({
         excelColumnIndex: parseInt(colIndex, 10),
         dbField,
-        transform: (value: any) => {
-          // تبدیل مقادیر خالی به null
-          if (value === null || value === undefined || value === '') {
-            return null
-          }
-          return value
-        },
       }))
 
     // خواندن و اعتبارسنجی داده‌ها
@@ -115,38 +115,128 @@ export async function POST(req: NextRequest) {
       {
         mappings: columnMappings,
         startRow,
+        sheetName: sheetName || undefined,
+        sheetIndex,
       },
       personnelImportSchema
     )
 
-    // وارد کردن داده‌های معتبر به دیتابیس
+    // وارد کردن یا آپدیت داده‌ها
     const createdPersonnel = []
+    const updatedPersonnel = []
     const errors: Array<{ row: number; data: any; message: string }> = []
     
     for (const data of result.data) {
       try {
-        const personnel = await db.personnel.create({
-          data: {
-            organizationId,
-            personnelCode: data.personnelCode,
-            nationalCode: data.nationalCode,
-            firstName: data.firstName,
-            lastName: data.lastName,
-            fatherName: data.fatherName,
-            mobile: data.mobile,
-            phone: data.phone,
-            email: data.email,
-            position: data.position,
-            employmentType: data.employmentType as EmploymentType | null,
-            permanentType: data.permanentType as PermanentType | null,
-            workCity: data.workCity,
-            bankName: data.bankName,
-            bankAccount: data.bankAccount,
-            shebaNumber: data.shebaNumber,
-            cardNumber: data.cardNumber,
-          },
-        })
-        createdPersonnel.push(personnel)
+        if (importMode === 'UPDATE' || importMode === 'UPSERT') {
+          // جستجوی رکورد موجود با کد ملی یا کد پرسنلی
+          const whereConditions = []
+          if (data.nationalCode) {
+            whereConditions.push({
+              organizationId,
+              nationalCode: data.nationalCode,
+            })
+          }
+          if (data.personnelCode) {
+            whereConditions.push({
+              organizationId,
+              personnelCode: data.personnelCode,
+            })
+          }
+
+          let existingPersonnel = null
+          for (const condition of whereConditions) {
+            existingPersonnel = await db.personnel.findFirst({ where: condition })
+            if (existingPersonnel) break
+          }
+
+          if (existingPersonnel) {
+            // آپدیت رکورد موجود
+            const updateData: any = {}
+            
+            // فقط فیلدهایی که در اکسل هستند را بررسی می‌کنیم
+            for (const [key, value] of Object.entries(data)) {
+              if (value === null || value === undefined) continue
+              
+              // اگر overwriteExisting فعال باشه، همه فیلدها را آپدیت می‌کنیم
+              // وگرنه فقط فیلدهای خالی را پر می‌کنیم
+              const existingValue = (existingPersonnel as any)[key]
+              if (overwriteExisting || !existingValue) {
+                updateData[key] = value
+              }
+            }
+
+            if (Object.keys(updateData).length > 0) {
+              const updated = await db.personnel.update({
+                where: { id: existingPersonnel.id },
+                data: updateData,
+              })
+              updatedPersonnel.push(updated)
+            } else {
+              // هیچ فیلدی برای آپدیت نبود
+              updatedPersonnel.push(existingPersonnel)
+            }
+          } else if (importMode === 'UPSERT') {
+            // رکورد وجود نداره، ایجاد می‌کنیم
+            const personnel = await db.personnel.create({
+              data: {
+                organizationId,
+                personnelCode: data.personnelCode,
+                nationalCode: data.nationalCode,
+                firstName: data.firstName,
+                lastName: data.lastName,
+                fatherName: data.fatherName,
+                mobile: data.mobile,
+                phone: data.phone,
+                email: data.email,
+                position: data.position,
+                employmentType: data.employmentType as EmploymentType | null,
+                permanentType: data.permanentType as PermanentType | null,
+                organizationalUnit: data.organizationalUnit,
+                employmentStatus: data.employmentStatus,
+                workCity: data.workCity,
+                bankName: data.bankName,
+                bankAccount: data.bankAccount,
+                shebaNumber: data.shebaNumber,
+                cardNumber: data.cardNumber,
+              },
+            })
+            createdPersonnel.push(personnel)
+          } else {
+            // حالت UPDATE و رکورد پیدا نشد
+            errors.push({
+              row: result.data.indexOf(data) + startRow,
+              data,
+              message: 'رکورد با کد ملی یا کد پرسنلی مشخص شده یافت نشد',
+            })
+          }
+        } else {
+          // حالت CREATE
+          const personnel = await db.personnel.create({
+            data: {
+              organizationId,
+              personnelCode: data.personnelCode,
+              nationalCode: data.nationalCode,
+              firstName: data.firstName,
+              lastName: data.lastName,
+              fatherName: data.fatherName,
+              mobile: data.mobile,
+              phone: data.phone,
+              email: data.email,
+              position: data.position,
+              employmentType: data.employmentType as EmploymentType | null,
+              permanentType: data.permanentType as PermanentType | null,
+              organizationalUnit: data.organizationalUnit,
+              employmentStatus: data.employmentStatus,
+              workCity: data.workCity,
+              bankName: data.bankName,
+              bankAccount: data.bankAccount,
+              shebaNumber: data.shebaNumber,
+              cardNumber: data.cardNumber,
+            },
+          })
+          createdPersonnel.push(personnel)
+        }
       } catch (error: any) {
         let errorMessage = 'خطا در ذخیره'
         
@@ -176,6 +266,7 @@ export async function POST(req: NextRequest) {
     
     const processedAt = new Date()
     const duration = Date.now() - startTime
+    const totalSuccess = createdPersonnel.length + updatedPersonnel.length
 
     // ثبت ImportLog
     const importLog = await db.importLog.create({
@@ -188,20 +279,28 @@ export async function POST(req: NextRequest) {
         uploadedById: session.user.id,
         processedAt,
         totalRows: result.data.length,
-        successCount: createdPersonnel.length,
+        successCount: totalSuccess,
         failureCount: errors.length,
         summary: {
           duration,
           startRow,
           mappings,
+          sheetName,
+          sheetIndex,
+          importMode,
+          overwriteExisting,
+          created: createdPersonnel.length,
+          updated: updatedPersonnel.length,
         },
-        errors: errors.length > 0 ? errors : null,
+        errors: errors.length > 0 ? (errors as any) : null,
       },
     })
 
     return NextResponse.json({
-      successCount: createdPersonnel.length,
+      successCount: totalSuccess,
       failureCount: errors.length,
+      created: createdPersonnel.length,
+      updated: updatedPersonnel.length,
       importLogId: importLog.id,
     })
   } catch (error: any) {

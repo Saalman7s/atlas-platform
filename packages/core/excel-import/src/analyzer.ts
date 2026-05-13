@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import type { ExcelAnalysisResult, DetectedColumn, ColumnType } from './types';
+import type { ExcelAnalysisResult, DetectedColumn, ColumnType, SheetInfo } from './types';
 
 /**
  * تشخیص نوع داده بر اساس نمونه مقادیر
@@ -62,68 +62,103 @@ function findHeaderRow(sheet: XLSX.WorkSheet): number {
 }
 
 /**
- * تحلیل فایل اکسل و استخراج اطلاعات ستون‌ها
+ * تحلیل یک شیت و استخراج اطلاعات
+ */
+function analyzeSheet(sheet: XLSX.WorkSheet, sheetName: string, sheetIndex: number): SheetInfo {
+  if (!sheet['!ref']) {
+    return {
+      name: sheetName,
+      index: sheetIndex,
+      totalRows: 0,
+      dataStartRow: 0,
+      columns: [],
+      sampleRows: []
+    };
+  }
+  
+  const range = XLSX.utils.decode_range(sheet['!ref']);
+  const headerRow = findHeaderRow(sheet);
+  const dataStartRow = headerRow + 1;
+  
+  // استخراج هدرها
+  const columns: DetectedColumn[] = [];
+  for (let col = range.s.c; col <= range.e.c; col++) {
+    const headerCell = sheet[XLSX.utils.encode_cell({ r: headerRow, c: col })];
+    if (!headerCell || !headerCell.v) continue;
+    
+    // جمع‌آوری نمونه مقادیر
+    const sampleValues: any[] = [];
+    for (let row = dataStartRow; row <= Math.min(dataStartRow + 10, range.e.r); row++) {
+      const cell = sheet[XLSX.utils.encode_cell({ r: row, c: col })];
+      if (cell && cell.v !== null && cell.v !== undefined) {
+        sampleValues.push(cell.v);
+      }
+    }
+    
+    columns.push({
+      excelHeader: String(headerCell.v).trim(),
+      sheetName,
+      sheetIndex,
+      columnIndex: col,
+      type: detectColumnType(sampleValues),
+      sampleValues: sampleValues.slice(0, 3)
+    });
+  }
+  
+  // استخراج نمونه ردیف‌ها
+  const sampleRows: any[][] = [];
+  for (let row = dataStartRow; row <= Math.min(dataStartRow + 4, range.e.r); row++) {
+    const rowData: any[] = [];
+    for (let col = range.s.c; col <= range.e.c; col++) {
+      const cell = sheet[XLSX.utils.encode_cell({ r: row, c: col })];
+      rowData.push(cell ? cell.v : null);
+    }
+    sampleRows.push(rowData);
+  }
+  
+  const totalRows = range.e.r - dataStartRow + 1;
+  
+  return {
+    name: sheetName,
+    index: sheetIndex,
+    totalRows,
+    dataStartRow,
+    columns,
+    sampleRows
+  };
+}
+
+/**
+ * تحلیل فایل اکسل و استخراج اطلاعات تمام شیت‌ها
  */
 export function analyzeExcelFile(file: File | Buffer): Promise<ExcelAnalysisResult> {
   return new Promise((resolve, reject) => {
-    // Check if we're in browser or Node.js
     const isBrowser = typeof window !== 'undefined' && typeof FileReader !== 'undefined';
     
     const processBuffer = (buffer: ArrayBuffer | Buffer) => {
       try {
         const workbook = XLSX.read(buffer, { type: 'array' });
-        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
         
-        if (!firstSheet['!ref']) {
+        if (workbook.SheetNames.length === 0) {
           reject(new Error('فایل اکسل خالی است'));
           return;
         }
         
-        const range = XLSX.utils.decode_range(firstSheet['!ref']);
-        const headerRow = findHeaderRow(firstSheet);
-        const dataStartRow = headerRow + 1;
+        // تحلیل تمام شیت‌ها
+        const sheets: SheetInfo[] = workbook.SheetNames.map((name, index) => {
+          const sheet = workbook.Sheets[name];
+          return analyzeSheet(sheet, name, index);
+        });
         
-        // استخراج هدرها
-        const columns: DetectedColumn[] = [];
-        for (let col = range.s.c; col <= range.e.c; col++) {
-          const headerCell = firstSheet[XLSX.utils.encode_cell({ r: headerRow, c: col })];
-          if (!headerCell || !headerCell.v) continue;
-          
-          // جمع‌آوری نمونه مقادیر
-          const sampleValues: any[] = [];
-          for (let row = dataStartRow; row <= Math.min(dataStartRow + 10, range.e.r); row++) {
-            const cell = firstSheet[XLSX.utils.encode_cell({ r: row, c: col })];
-            if (cell && cell.v !== null && cell.v !== undefined) {
-              sampleValues.push(cell.v);
-            }
-          }
-          
-          columns.push({
-            excelHeader: String(headerCell.v).trim(),
-            columnIndex: col,
-            type: detectColumnType(sampleValues),
-            sampleValues: sampleValues.slice(0, 3)
-          });
-        }
-        
-        // استخراج نمونه ردیف‌ها
-        const sampleRows: any[][] = [];
-        for (let row = dataStartRow; row <= Math.min(dataStartRow + 4, range.e.r); row++) {
-          const rowData: any[] = [];
-          for (let col = range.s.c; col <= range.e.c; col++) {
-            const cell = firstSheet[XLSX.utils.encode_cell({ r: row, c: col })];
-            rowData.push(cell ? cell.v : null);
-          }
-          sampleRows.push(rowData);
-        }
-        
-        const totalRows = range.e.r - dataStartRow + 1;
+        // اطلاعات اولین شیت برای سازگاری با کد قبلی
+        const firstSheet = sheets[0];
         
         resolve({
-          totalRows,
-          dataStartRow,
-          columns,
-          sampleRows
+          totalRows: firstSheet.totalRows,
+          dataStartRow: firstSheet.dataStartRow,
+          columns: firstSheet.columns,
+          sampleRows: firstSheet.sampleRows,
+          sheets
         });
       } catch (error) {
         reject(error);
@@ -138,7 +173,6 @@ export function analyzeExcelFile(file: File | Buffer): Promise<ExcelAnalysisResu
       reader.onerror = () => reject(new Error('خطا در خواندن فایل'));
       reader.readAsArrayBuffer(file);
     } else {
-      // Node.js environment
       processBuffer(file as Buffer);
     }
   });
@@ -150,7 +184,9 @@ export function analyzeExcelFile(file: File | Buffer): Promise<ExcelAnalysisResu
 export function readExcelData(
   file: File | Buffer,
   startRow: number = 1,
-  maxRows?: number
+  maxRows?: number,
+  sheetName?: string,
+  sheetIndex?: number
 ): Promise<any[][]> {
   return new Promise((resolve, reject) => {
     const isBrowser = typeof window !== 'undefined' && typeof FileReader !== 'undefined';
@@ -158,21 +194,39 @@ export function readExcelData(
     const processBuffer = (buffer: ArrayBuffer | Buffer) => {
       try {
         const workbook = XLSX.read(buffer, { type: 'array' });
-        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
         
-        if (!firstSheet['!ref']) {
-          reject(new Error('فایل اکسل خالی است'));
+        // انتخاب شیت
+        let sheet: XLSX.WorkSheet;
+        if (sheetName) {
+          sheet = workbook.Sheets[sheetName];
+          if (!sheet) {
+            reject(new Error(`شیت "${sheetName}" یافت نشد`));
+            return;
+          }
+        } else if (sheetIndex !== undefined) {
+          const name = workbook.SheetNames[sheetIndex];
+          if (!name) {
+            reject(new Error(`شیت با ایندکس ${sheetIndex} یافت نشد`));
+            return;
+          }
+          sheet = workbook.Sheets[name];
+        } else {
+          sheet = workbook.Sheets[workbook.SheetNames[0]];
+        }
+        
+        if (!sheet['!ref']) {
+          reject(new Error('شیت خالی است'));
           return;
         }
         
-        const range = XLSX.utils.decode_range(firstSheet['!ref']);
+        const range = XLSX.utils.decode_range(sheet['!ref']);
         const endRow = maxRows ? Math.min(startRow + maxRows - 1, range.e.r) : range.e.r;
         
         const data: any[][] = [];
         for (let row = startRow; row <= endRow; row++) {
           const rowData: any[] = [];
           for (let col = range.s.c; col <= range.e.c; col++) {
-            const cell = firstSheet[XLSX.utils.encode_cell({ r: row, c: col })];
+            const cell = sheet[XLSX.utils.encode_cell({ r: row, c: col })];
             rowData.push(cell ? cell.v : null);
           }
           data.push(rowData);
