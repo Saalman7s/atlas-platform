@@ -66,9 +66,10 @@ function findHeaderRow(sheet: XLSX.WorkSheet): number {
  */
 export function analyzeExcelFile(file: File | Buffer): Promise<ExcelAnalysisResult> {
   return new Promise((resolve, reject) => {
-    const reader = file instanceof File ? new FileReader() : null;
+    // Check if we're in browser or Node.js
+    const isBrowser = typeof window !== 'undefined' && typeof FileReader !== 'undefined';
     
-    const processBuffer = (buffer: ArrayBuffer) => {
+    const processBuffer = (buffer: ArrayBuffer | Buffer) => {
       try {
         const workbook = XLSX.read(buffer, { type: 'array' });
         const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
@@ -129,13 +130,15 @@ export function analyzeExcelFile(file: File | Buffer): Promise<ExcelAnalysisResu
       }
     };
     
-    if (reader) {
-      reader.onload = (e) => {
+    if (isBrowser && file instanceof File) {
+      const reader = new FileReader();
+      reader.onload = (e: ProgressEvent<FileReader>) => {
         processBuffer(e.target?.result as ArrayBuffer);
       };
       reader.onerror = () => reject(new Error('خطا در خواندن فایل'));
-      reader.readAsArrayBuffer(file as File);
+      reader.readAsArrayBuffer(file);
     } else {
+      // Node.js environment
       processBuffer(file as Buffer);
     }
   });
@@ -150,9 +153,9 @@ export function readExcelData(
   maxRows?: number
 ): Promise<any[][]> {
   return new Promise((resolve, reject) => {
-    const reader = file instanceof File ? new FileReader() : null;
+    const isBrowser = typeof window !== 'undefined' && typeof FileReader !== 'undefined';
     
-    const processBuffer = (buffer: ArrayBuffer) => {
+    const processBuffer = (buffer: ArrayBuffer | Buffer) => {
       try {
         const workbook = XLSX.read(buffer, { type: 'array' });
         const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
@@ -181,12 +184,13 @@ export function readExcelData(
       }
     };
     
-    if (reader) {
-      reader.onload = (e) => {
+    if (isBrowser && file instanceof File) {
+      const reader = new FileReader();
+      reader.onload = (e: ProgressEvent<FileReader>) => {
         processBuffer(e.target?.result as ArrayBuffer);
       };
       reader.onerror = () => reject(new Error('خطا در خواندن فایل'));
-      reader.readAsArrayBuffer(file as File);
+      reader.readAsArrayBuffer(file);
     } else {
       processBuffer(file as Buffer);
     }

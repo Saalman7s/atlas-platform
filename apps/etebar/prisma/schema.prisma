@@ -195,6 +195,7 @@ model User {
   activityLogs           ActivityLog[]
   personnel              Personnel?       @relation("PersonnelUser")
   uploadedCreditImports  CreditImport[]   @relation("CreditImportUploadedBy")
+  uploadedImportLogs     ImportLog[]      @relation("ImportLogUploadedBy")
 }
 
 model Organization {
@@ -226,6 +227,7 @@ model Organization {
   purchaseRequests     PurchaseRequest[]
   promotions      Promotion[]
   creditImports   CreditImport[]
+  importLogs      ImportLog[]
 
   @@index([isActive])
 }
@@ -717,9 +719,43 @@ model CreditImport {
   @@index([uploadedAt])
 }
 
+model ImportLog {
+  id             String       @id @default(uuid())
+  organizationId String
+  type           ImportType
+  fileName       String
+  fileSize       Int
+  status         ImportStatus @default(PENDING)
+  uploadedById   String
+  uploadedAt     DateTime     @default(now())
+  processedAt    DateTime?
+  totalRows      Int          @default(0)
+  successCount   Int          @default(0)
+  failureCount   Int          @default(0)
+  summary        Json?
+  errors         Json?
+  
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  uploadedBy     User         @relation("ImportLogUploadedBy", fields: [uploadedById], references: [id])
+  
+  @@index([organizationId])
+  @@index([uploadedById])
+  @@index([type])
+  @@index([status])
+  @@index([uploadedAt])
+}
+
 enum ImportStatus {
   PENDING
   PROCESSING
   COMPLETED
   FAILED
+}
+
+enum ImportType {
+  PERSONNEL
+  CREDIT
+  SUPPLIER
+  EXPENSE
+  STORE
 }

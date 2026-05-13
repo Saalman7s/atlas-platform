@@ -13,5 +13,8 @@
   "peerDependencies": {
     "react": ">=18",
     "zod": ">=3"
+  },
+  "devDependencies": {
+    "@types/node": "^25.6.2"
   }
 }

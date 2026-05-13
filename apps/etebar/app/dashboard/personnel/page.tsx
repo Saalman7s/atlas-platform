@@ -24,6 +24,12 @@ export default function PersonnelPage() {
               <KeenIcon icon="file-down" className="me-2 text-sm" />
               خروجی اکسل
             </Button>
+            <Link href="/dashboard/personnel/bulk-import">
+              <Button variant="secondary" size="sm">
+                <KeenIcon icon="file-up" className="me-2 text-sm" />
+                ورود دسته‌ای
+              </Button>
+            </Link>
             <Link href="/dashboard/personnel/create">
               <Button variant="primary" size="sm">
                 <KeenIcon icon="plus" className="me-2 text-sm" />

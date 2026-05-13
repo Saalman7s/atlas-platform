@@ -13,7 +13,7 @@ async function main() {
   // ── پاک کردن همه داده‌ها ──────────────────────────────────
   await db.$executeRawUnsafe(`
     TRUNCATE TABLE
-      "ActivityLog","Notification","PayrollExport","SupplierImport","OrganizationalUnit",
+      "ActivityLog","Notification","PayrollExport","SupplierImport",
       "Installment","PurchaseRequest","Introduction",
       "CreditRequest","Contract","Expense","Promotion",
       "Personnel","Supplier","User","Organization"

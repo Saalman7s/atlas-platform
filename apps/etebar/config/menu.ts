@@ -117,6 +117,7 @@ export const sidebarMenu: MenuItem[] = [
 
   { heading: "سیستم", roles: ["SUPER_ADMIN"] },
   { title: "کاربران سیستم", path: "/dashboard/users", icon: "user-square", roles: ["SUPER_ADMIN"] },
+  { title: "لاگ ورودی‌های دسته‌ای", path: "/dashboard/import-logs", icon: "file-up", roles: ["SUPER_ADMIN", "ADMIN"] },
   { title: "لاگ فعالیت‌ها", path: "/dashboard/logs", icon: "scroll", roles: ["SUPER_ADMIN"] },
   { title: "تنظیمات سیستم", path: "/dashboard/settings", icon: "setting-2", roles: ["SUPER_ADMIN"] },
 ]
