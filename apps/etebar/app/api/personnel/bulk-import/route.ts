@@ -5,7 +5,7 @@ import { db } from '@/lib/db'
 import { importAndValidateExcelData, type ColumnMapping } from '@atlas/excel-import'
 import { z } from 'zod'
 import { EmploymentType, PermanentType, Gender, ImportStatus } from '@prisma/etebar-client'
-  email: z.string().email("ایمیل نامعتبر است").optional().nullable().or(z.literal("")),
+
 const personnelImportSchema = z.object({
   personnelCode: z.string().optional().nullable(),
   nationalCode: z.string().optional().nullable(),
