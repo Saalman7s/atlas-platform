@@ -7,17 +7,13 @@ export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { searchParams } = new URL(req.url)
-  const month = searchParams.get('month') || new Date().toISOString().slice(0, 7)
-  
-  const [year, monthNum] = month.split('-').map(Number)
-  const startDate = new Date(year, monthNum - 1, 1)
-  const endDate = new Date(year, monthNum, 1)
+  const now = new Date()
+  const currentMonth = now.getMonth() + 1
+  const currentYear = now.getFullYear()
 
   const installments = await db.installment.findMany({
     where: {
-      status: { in: ['PENDING', 'ACTIVE'] },
-      createdAt: { gte: startDate, lt: endDate }
+      status: { in: ['PENDING', 'ACTIVE'] }
     },
     include: {
       personnel: { select: { firstName: true, lastName: true, personnelCode: true, nationalCode: true } },
@@ -44,12 +40,13 @@ export async function GET(req: NextRequest) {
   XLSX.utils.book_append_sheet(wb, ws, 'اقساط')
   const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })
 
-  const jalaliMonth = `${year - 621}-${String(monthNum).padStart(2, '0')}`
+  const jalaliYear = currentYear + 621
+  const jalaliMonth = String(currentMonth).padStart(2, '0')
 
   return new NextResponse(buffer, {
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': `attachment; filename="installments-${jalaliMonth}.xlsx"`
+      'Content-Disposition': `attachment; filename="installments-${jalaliYear}-${jalaliMonth}.xlsx"`
     }
   })
 }
