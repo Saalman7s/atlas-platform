@@ -4,8 +4,9 @@ import { Button } from '@/components/ui/button'
 
 export function ExportButton() {
   const handleExport = () => {
-    const month = new Date().toISOString().slice(0, 7)
-    window.open(`/api/installments/export?month=${month}`, '_blank')
+    const now = new Date()
+    const jalaliMonth = `${now.getFullYear() - 621}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    window.open(`/api/installments/export?month=${jalaliMonth}`, '_blank')
   }
 
   return (

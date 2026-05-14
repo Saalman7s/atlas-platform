@@ -33,7 +33,8 @@ export async function GET(req: NextRequest) {
     'کد ملی': inst.personnel.nationalCode || '',
     'فروشگاه': inst.supplier.name,
     'شماره فاکتور': inst.invoiceNumber,
-    'مبلغ قسط': Number(inst.installmentValue),
+    'مبلغ این ماه': Number(inst.monthAmount || inst.installmentValue),
+    'مانده قابل کسر': Number(inst.remainingAmount) - Number(inst.installmentValue),
     'قسط': `${inst.currentMonth}/${inst.installmentCount}`,
     'توضیحات': inst.description || ''
   }))
@@ -43,10 +44,12 @@ export async function GET(req: NextRequest) {
   XLSX.utils.book_append_sheet(wb, ws, 'اقساط')
   const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })
 
+  const jalaliMonth = `${year - 621}-${String(monthNum).padStart(2, '0')}`
+
   return new NextResponse(buffer, {
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': `attachment; filename="installments-${month}.xlsx"`
+      'Content-Disposition': `attachment; filename="installments-${jalaliMonth}.xlsx"`
     }
   })
 }
