@@ -48,8 +48,6 @@ enum EmploymentStatus {
 enum PersonnelStatus {
   ACTIVE
   INACTIVE
-  SUSPENDED
-  RETIRED
 }
 
 enum ContractType {
@@ -274,7 +272,7 @@ model Personnel {
   employmentType EmploymentType?
   permanentType  PermanentType?
   employmentDate DateTime?
-  employmentStatus EmploymentStatus @default(ACTIVE)
+  employmentStatus EmploymentStatus? @default(ACTIVE)
   isCooperativeMember Boolean      @default(false)
   workCity       String?
   bankName       String?

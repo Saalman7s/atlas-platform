@@ -4,7 +4,7 @@ import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { importAndValidateExcelData, type ColumnMapping } from '@atlas/excel-import'
 import { z } from 'zod'
-import { EmploymentType, PermanentType, Gender, ImportStatus } from '@prisma/etebar-client'
+import { EmploymentType, PermanentType, EmploymentStatus, Gender, ImportStatus } from '@prisma/etebar-client'
 
 const personnelImportSchema = z.object({
   personnelCode: z.preprocess(
@@ -48,10 +48,6 @@ const personnelImportSchema = z.object({
     z.string().optional().nullable()
   ),
   permanentType: z.preprocess(
-    (val) => val != null ? String(val) : null,
-    z.string().optional().nullable()
-  ),
-  organizationalUnit: z.preprocess(
     (val) => val != null ? String(val) : null,
     z.string().optional().nullable()
   ),
@@ -103,25 +99,13 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // برای SUPER_ADMIN از هدر می‌خوانیم، برای بقیه از user record
-    let organizationId: string | null = null
-    
-    if (user.role === 'SUPER_ADMIN') {
-      organizationId = req.headers.get('x-organization-id')
-      if (!organizationId) {
-        return NextResponse.json(
-          { error: 'لطفاً سازمان را انتخاب کنید' },
-          { status: 400 }
-        )
-      }
-    } else {
-      organizationId = user.organizationId
-      if (!organizationId) {
-        return NextResponse.json(
-          { error: 'سازمان یافت نشد' },
-          { status: 400 }
-        )
-      }
+    // organizationId از دیتابیس (برای SUPER_ADMIN از switcher ست شده)
+    const organizationId = user.organizationId
+    if (!organizationId) {
+      return NextResponse.json(
+        { error: 'لطفاً ابتدا سازمان فعال را از منوی بالا انتخاب کنید' },
+        { status: 400 }
+      )
     }
 
     // اطمینان از وجود سازمان
@@ -144,6 +128,7 @@ export async function POST(req: NextRequest) {
     const sheetIndexStr = formData.get('sheetIndex') as string | null
     const importMode = (formData.get('importMode') as string) || 'CREATE' // CREATE | UPDATE | UPSERT
     const overwriteExisting = formData.get('overwriteExisting') === 'true'
+    const defaultEmploymentType = formData.get('defaultEmploymentType') as string | null
 
     if (!file) {
       return NextResponse.json({ error: 'فایل یافت نشد' }, { status: 400 })
@@ -246,6 +231,14 @@ export async function POST(req: NextRequest) {
               }
             }
 
+            // اگر defaultEmploymentType تنظیم شده و employmentType در data نیست
+            if (defaultEmploymentType && !data.employmentType) {
+              const existingValue = existingPersonnel.employmentType
+              if (overwriteExisting || !existingValue) {
+                updateData.employmentType = defaultEmploymentType
+              }
+            }
+
             if (Object.keys(updateData).length > 0) {
               const updated = await db.personnel.update({
                 where: { id: existingPersonnel.id },
@@ -260,7 +253,7 @@ export async function POST(req: NextRequest) {
             // رکورد وجود نداره، ایجاد می‌کنیم
             const personnel = await db.personnel.create({
               data: {
-                organizationId,
+                organization: { connect: { id: organizationId } },
                 personnelCode: data.personnelCode,
                 nationalCode: data.nationalCode,
                 firstName: data.firstName,
@@ -270,10 +263,9 @@ export async function POST(req: NextRequest) {
                 phone: data.phone,
                 email: data.email,
                 position: data.position,
-                employmentType: data.employmentType as EmploymentType | null,
+                employmentType: (data.employmentType || defaultEmploymentType) as EmploymentType | null,
                 permanentType: data.permanentType as PermanentType | null,
-                organizationalUnit: data.organizationalUnit,
-                employmentStatus: data.employmentStatus,
+                employmentStatus: data.employmentStatus as EmploymentStatus | undefined,
                 workCity: data.workCity,
                 bankName: data.bankName,
                 bankAccount: data.bankAccount,
@@ -294,7 +286,7 @@ export async function POST(req: NextRequest) {
           // حالت CREATE
           const personnel = await db.personnel.create({
             data: {
-              organizationId,
+              organization: { connect: { id: organizationId } },
               personnelCode: data.personnelCode,
               nationalCode: data.nationalCode,
               firstName: data.firstName,
@@ -304,10 +296,9 @@ export async function POST(req: NextRequest) {
               phone: data.phone,
               email: data.email,
               position: data.position,
-              employmentType: data.employmentType as EmploymentType | null,
+              employmentType: (data.employmentType || defaultEmploymentType) as EmploymentType | null,
               permanentType: data.permanentType as PermanentType | null,
-              organizationalUnit: data.organizationalUnit,
-              employmentStatus: data.employmentStatus,
+              employmentStatus: data.employmentStatus as EmploymentStatus | undefined,
               workCity: data.workCity,
               bankName: data.bankName,
               bankAccount: data.bankAccount,

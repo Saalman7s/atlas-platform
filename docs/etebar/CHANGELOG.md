@@ -1,3 +1,28 @@
+## [Unreleased]
+
+### Added
+- **Bulk Import:** فیلد انتخاب "نوع استخدام پیش‌فرض" برای تنظیم employmentType برای همه پرسنل در ورود دسته‌ای
+  - امکان انتخاب رسمی، قراردادی یا ارکان ثالث به عنوان مقدار پیش‌فرض
+  - در حالت CREATE: اگر ستون employmentType در اکسل نباشد، از مقدار پیش‌فرض استفاده می‌شود
+  - در حالت UPDATE: اگر employmentType خالی باشد، مقدار پیش‌فرض اعمال می‌شود
+
+### Changed
+- **Schema:** فیلد `employmentStatus` در مدل Personnel nullable شد
+  - امکان ثبت پرسنل بدون مشخص کردن وضعیت استخدام
+  - مقدار پیش‌فرض ACTIVE حفظ شده است
+
+### Fixed
+- **Migration:** migration `20260513220339_fix_personnel_status_enum` را idempotent کردیم
+  - از DO blocks برای جلوگیری از خطا در اجرای مجدد استفاده شد
+  - مشکل restart مکرر کانتینر در development برطرف شد
+- **Bulk Import:** منطق UPDATE برای اعمال defaultEmploymentType اصلاح شد
+  - قبلاً فقط در CREATE کار می‌کرد، حالا در UPDATE هم کار می‌کند
+
+### Migration
+- `20260515000003_make_employment_status_nullable`: employmentStatus را nullable کرد
+- `20260513220339_fix_personnel_status_enum`: idempotent شد با DO blocks
+
+
 # Changelog
 
 ## [Unreleased]

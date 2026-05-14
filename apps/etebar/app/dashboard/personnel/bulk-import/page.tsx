@@ -23,6 +23,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Checkbox } from '@/components/ui/checkbox'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { employmentTypeLabels } from '@/lib/constants/personnel'
 
 const PERSONNEL_FIELDS = [
   { value: 'personnelCode', label: 'کد پرسنلی', required: false },
@@ -36,7 +37,6 @@ const PERSONNEL_FIELDS = [
   { value: 'position', label: 'سمت', required: false },
   { value: 'employmentType', label: 'نوع استخدام', required: false },
   { value: 'permanentType', label: 'نوع رسمی/قراردادی', required: false },
-  { value: 'organizationalUnit', label: 'واحد سازمانی', required: false },
   { value: 'employmentStatus', label: 'وضعیت استخدام', required: false },
   { value: 'workCity', label: 'شهر محل کار', required: false },
   { value: 'bankName', label: 'نام بانک', required: false },
@@ -69,6 +69,7 @@ export default function PersonnelBulkImportPage() {
   const [mappings, setMappings] = useState<Record<number, string>>({})
   const [importMode, setImportMode] = useState<ImportMode>('CREATE')
   const [overwriteExisting, setOverwriteExisting] = useState(false)
+  const [defaultEmploymentType, setDefaultEmploymentType] = useState<string>('')
 
   const handleFileSelect = (file: File) => {
     setSelectedFile(file)
@@ -167,6 +168,9 @@ export default function PersonnelBulkImportPage() {
       formData.append('startRow', String(analysisResult.dataStartRow))
       formData.append('importMode', importMode)
       formData.append('overwriteExisting', String(overwriteExisting))
+      if (defaultEmploymentType) {
+        formData.append('defaultEmploymentType', defaultEmploymentType)
+      }
       
       // اگر چند شیت داریم، شیت انتخاب شده را ارسال می‌کنیم
       if (sheets.length > 1) {
@@ -174,14 +178,9 @@ export default function PersonnelBulkImportPage() {
         formData.append('sheetName', sheets[selectedSheetIndex].name)
       }
 
-      const headers: HeadersInit = {}
-      if (session?.user?.organizationId) {
-        headers['x-organization-id'] = session.user.organizationId
-      }
 
       const res = await fetch('/api/personnel/bulk-import', {
         method: 'POST',
-        headers,
         body: formData,
       })
 
@@ -386,6 +385,31 @@ export default function PersonnelBulkImportPage() {
                     {importMode === 'UPSERT' && 'اگر رکورد با کد ملی یا کد پرسنلی پیدا شد آپدیت می‌شود، وگرنه رکورد جدید ایجاد می‌شود.'}
                   </AlertDescription>
                 </Alert>
+              </CardContent>
+            </Card>
+
+            {/* Default Employment Type */}
+            <Card className="mb-4">
+              <CardHeader>
+                <CardTitle>نوع استخدام پیش‌فرض</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  <Label>نوع استخدام برای همه پرسنل</Label>
+                  <Select value={defaultEmploymentType} onValueChange={setDefaultEmploymentType}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="انتخاب کنید (اختیاری)" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(employmentTypeLabels).map(([key, label]) => (
+                        <SelectItem key={key} value={key}>{label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    اگر در فایل اکسل ستون نوع استخدام ندارید، می‌توانید یک مقدار پیش‌فرض برای همه انتخاب کنید
+                  </p>
+                </div>
               </CardContent>
             </Card>
 
