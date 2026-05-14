@@ -4,10 +4,9 @@ import { InstallmentsFilters } from './_components/installments-filters'
 import { InstallmentsTable } from './_components/installments-table'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
+import { ExportButton } from './_components/export-button'
 
-import { Button } from '@/components/ui/button'
-import { ToolbarActions } from '@/components/common/toolbar'
 export default function InstallmentsPage() {
   return (
     <>
@@ -18,9 +17,7 @@ export default function InstallmentsPage() {
             <p className="text-sm text-muted-foreground">مشاهده و مدیریت وضعیت پرداخت اقساط</p>
           </ToolbarHeading>
           <ToolbarActions>
-            <Button variant="outline" onClick={() => window.open(`/api/installments/export?month=${new Date().toISOString().slice(0, 7)}`, '_blank')}>
-              <span className="me-2">📊</span>خروجی اکسل ماه جاری
-            </Button>
+            <ExportButton />
           </ToolbarActions>
         </Toolbar>
       </Container>
