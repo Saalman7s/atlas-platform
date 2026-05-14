@@ -6,6 +6,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
 
+import { Button } from '@/components/ui/button'
+import { ToolbarActions } from '@/components/common/toolbar'
 export default function InstallmentsPage() {
   return (
     <>
@@ -15,6 +17,11 @@ export default function InstallmentsPage() {
             <ToolbarTitle>مدیریت اقساط</ToolbarTitle>
             <p className="text-sm text-muted-foreground">مشاهده و مدیریت وضعیت پرداخت اقساط</p>
           </ToolbarHeading>
+          <ToolbarActions>
+            <Button variant="outline" onClick={() => window.open(`/api/installments/export?month=${new Date().toISOString().slice(0, 7)}`, '_blank')}>
+              <span className="me-2">📊</span>خروجی اکسل ماه جاری
+            </Button>
+          </ToolbarActions>
         </Toolbar>
       </Container>
       <Container>
