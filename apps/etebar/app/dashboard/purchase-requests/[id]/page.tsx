@@ -32,6 +32,7 @@ import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { FileUpload } from '@/components/ui/file-upload'
+import { JalaliDatePicker } from '@/components/ui/jalali-date-picker'
 import {
   Dialog,
   DialogContent,
@@ -569,7 +570,7 @@ function CompleteDialog({
           </div>
           <div className="space-y-1.5">
             <Label>تاریخ فاکتور <span className="text-destructive">*</span></Label>
-            <Input type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} />
+            <JalaliDatePicker value={invoiceDate} onChange={(v) => setInvoiceDate(v)} placeholder="انتخاب تاریخ فاکتور" />
           </div>
           <div className="space-y-1.5">
             <Label>فایل فاکتور <span className="text-destructive">*</span></Label>

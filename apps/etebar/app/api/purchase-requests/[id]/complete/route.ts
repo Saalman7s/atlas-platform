@@ -10,7 +10,7 @@ const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADM
 const completeSchema = z.object({
   invoiceNumber: z.string().min(1, 'شماره فاکتور الزامی است'),
   invoiceDate: z.string().min(1, 'تاریخ فاکتور الزامی است'),
-  invoiceFileUrl: z.string().url('آدرس فایل فاکتور نامعتبر است'),
+  invoiceFileUrl: z.string().min(1, 'آدرس فایل فاکتور الزامی است').refine((val) => val.startsWith('/api/files/') || val.startsWith('http'), { message: 'آدرس فایل فاکتور نامعتبر است' }),
 })
 
 /**

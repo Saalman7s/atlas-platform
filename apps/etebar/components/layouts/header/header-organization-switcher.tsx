@@ -80,9 +80,19 @@ export function HeaderOrganizationSwitcher() {
 
     try {
       setPendingId(organizationId)
-      const result = await update({ organizationId })
-      if (!result) throw new Error('به‌روزرسانی نشست انجام نشد')
-      toast.success('سازمان فعال جلسه تغییر کرد')
+      // ذخیره در دیتابیس
+      const res = await fetch('/api/session/organization', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ organizationId }),
+      })
+      if (!res.ok) {
+        const json = await res.json()
+        throw new Error(json.error ?? 'خطا در تغییر سازمان')
+      }
+      // آپدیت session
+      await update({ organizationId })
+      toast.success('سازمان فعال تغییر کرد')
       router.refresh()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'خطا در تغییر سازمان')

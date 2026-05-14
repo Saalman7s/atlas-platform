@@ -158,7 +158,6 @@ export async function POST(req: NextRequest) {
     select: { 
       id: true, 
       organizationId: true, 
-      monthlyLimit: true,
       firstName: true,
       lastName: true
     },
@@ -168,8 +167,14 @@ export async function POST(req: NextRequest) {
     return jsonError('پرسنل یافت نشد', 404)
   }
 
-  // بررسی اعتبار ماهیانه
-  if (Number(personnel.monthlyLimit) <= 0) {
+  // بررسی اعتبار ماهیانه - از CreditRequest تأیید شده
+  const latestCredit = await db.creditRequest.findFirst({
+    where: { personnelId, status: 'APPROVED' },
+    orderBy: { approvedAt: 'desc' },
+    select: { monthlyLimit: true }
+  })
+  
+  if (!latestCredit || Number(latestCredit.monthlyLimit) <= 0) {
     return jsonError('پرسنل فاقد اعتبار ماهیانه است', 400)
   }
 
@@ -178,7 +183,6 @@ export async function POST(req: NextRequest) {
   if (availableCredit <= 0) {
     return jsonError('اعتبار باقیمانده کافی نیست', 400)
   }
-
   // بررسی وجود درخواست فعال
   const existing = await db.purchaseRequest.findFirst({
     where: { 

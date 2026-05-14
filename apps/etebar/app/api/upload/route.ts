@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       data: {
-        url: result.url,
+        url: `/api/files${result.url}`,
         fileName,
         bucket: bucketName,
         size: file.size,

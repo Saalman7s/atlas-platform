@@ -3,29 +3,34 @@ import { db } from '@/lib/db'
 /**
  * محاسبه اعتبار باقیمانده ماهیانه پرسنل
  * 
- * فرمول: اعتبار باقیمانده = اعتبار کلی - مجموع اقساط ماهیانه فعال
+ * فرمول: اعتبار باقیمانده = سقف ماهانه - (بدهی جاری + مجموع اقساط ماهیانه فعال)
  * 
  * @param personnelId - شناسه پرسنل
  * @returns اعتبار باقیمانده (تومان)
  */
 export async function getAvailableCredit(personnelId: string): Promise<number> {
-  // 1. دریافت اطلاعات پرسنل
-  const personnel = await db.personnel.findUnique({
-    where: { id: personnelId },
-    select: { monthlyLimit: true }
+  // 1. دریافت آخرین CreditRequest تأیید شده
+  const latestCredit = await db.creditRequest.findFirst({
+    where: { 
+      personnelId,
+      status: 'APPROVED'
+    },
+    orderBy: { approvedAt: 'desc' },
+    select: { 
+      monthlyLimit: true,
+      currentDebt: true
+    }
   })
   
-  if (!personnel) {
-    throw new Error('پرسنل یافت نشد')
+  if (!latestCredit) {
+    throw new Error('اعتباری برای این پرسنل تخصیص داده نشده است')
   }
   
   // 2. محاسبه مجموع اقساط ماهیانه فعال
   const activeInstallments = await db.installment.findMany({
     where: {
       personnelId,
-      status: { in: ['PENDING', 'ACTIVE'] },
-      // فقط اقساطی که هنوز تمام نشده‌اند
-      currentMonth: { lte: db.$queryRaw`installment_count` as any }
+      status: { in: ['PENDING', 'ACTIVE'] }
     },
     select: {
       installmentValue: true,
@@ -42,8 +47,10 @@ export async function getAvailableCredit(personnelId: string): Promise<number> {
     return sum
   }, 0)
   
-  // 3. محاسبه اعتبار باقیمانده
-  const availableCredit = Number(personnel.monthlyLimit) - monthlyDeduction
+  // 3. محاسبه اعتبار باقیمانده = سقف - (بدهی جاری + اقساط ماهیانه)
+  const monthlyLimit = Number(latestCredit.monthlyLimit)
+  const currentDebt = Number(latestCredit.currentDebt)
+  const availableCredit = monthlyLimit - currentDebt - monthlyDeduction
   
   return Math.max(0, availableCredit)
 }
@@ -55,7 +62,6 @@ export async function getCreditSummary(personnelId: string) {
   const personnel = await db.personnel.findUnique({
     where: { id: personnelId },
     select: { 
-      monthlyLimit: true,
       firstName: true,
       lastName: true
     }
@@ -65,11 +71,38 @@ export async function getCreditSummary(personnelId: string) {
     throw new Error('پرسنل یافت نشد')
   }
   
+  // دریافت آخرین CreditRequest تأیید شده
+  const latestCredit = await db.creditRequest.findFirst({
+    where: { 
+      personnelId,
+      status: 'APPROVED'
+    },
+    orderBy: { approvedAt: 'desc' },
+    select: { 
+      monthlyLimit: true,
+      currentDebt: true,
+      remainingInst: true
+    }
+  })
+  
+  if (!latestCredit) {
+    return {
+      personnel: {
+        name: `${personnel.firstName} ${personnel.lastName}`,
+        monthlyLimit: 0
+      },
+      monthlyLimit: 0,
+      currentDebt: 0,
+      monthlyDeduction: 0,
+      availableCredit: 0,
+      activeInstallments: []
+    }
+  }
+  
   const activeInstallments = await db.installment.findMany({
     where: {
       personnelId,
-      status: { in: ['PENDING', 'ACTIVE'] },
-      currentMonth: { lte: db.$queryRaw`installment_count` as any }
+      status: { in: ['PENDING', 'ACTIVE'] }
     },
     select: {
       id: true,
@@ -84,27 +117,33 @@ export async function getCreditSummary(personnelId: string) {
     orderBy: { createdAt: 'desc' }
   })
   
-  const monthlyDeduction = activeInstallments.reduce((sum, inst) => 
-    sum + Number(inst.installmentValue), 0
-  )
+  const monthlyDeduction = activeInstallments
+    .filter(inst => inst.currentMonth <= inst.installmentCount)
+    .reduce((sum, inst) => sum + Number(inst.installmentValue), 0)
   
-  const availableCredit = Number(personnel.monthlyLimit) - monthlyDeduction
+  const monthlyLimit = Number(latestCredit.monthlyLimit)
+  const currentDebt = Number(latestCredit.currentDebt)
+  const availableCredit = monthlyLimit - currentDebt - monthlyDeduction
   
   return {
     personnel: {
       name: `${personnel.firstName} ${personnel.lastName}`,
-      monthlyLimit: Number(personnel.monthlyLimit)
+      monthlyLimit
     },
-    monthlyLimit: Number(personnel.monthlyLimit),
+    monthlyLimit,
+    currentDebt,
     monthlyDeduction,
     availableCredit: Math.max(0, availableCredit),
-    activeInstallments: activeInstallments.map(inst => ({
-      id: inst.id,
-      invoiceNumber: inst.invoiceNumber,
-      supplierName: inst.supplier.name,
-      installmentValue: Number(inst.installmentValue),
-      progress: `${inst.currentMonth}/${inst.installmentCount}`,
-      remainingMonths: inst.installmentCount - inst.currentMonth + 1
-    }))
+    remainingInstallments: latestCredit.remainingInst,
+    activeInstallments: activeInstallments
+      .filter(inst => inst.currentMonth <= inst.installmentCount)
+      .map(inst => ({
+        id: inst.id,
+        invoiceNumber: inst.invoiceNumber,
+        supplierName: inst.supplier.name,
+        installmentValue: Number(inst.installmentValue),
+        progress: `${inst.currentMonth}/${inst.installmentCount}`,
+        remainingMonths: inst.installmentCount - inst.currentMonth + 1
+      }))
   }
 }

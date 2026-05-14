@@ -1,9 +1,9 @@
 'use client';
 
-import { ReactNode, useEffect, useState, useMemo } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { DirectionProvider as RadixDirectionProvider } from '@radix-ui/react-direction';
-import { I18N_LANGUAGES } from '@/i18n/config';
+import { I18N_LANGUAGES, DEFAULT_LANGUAGE } from '@/i18n/config';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
@@ -18,6 +18,7 @@ interface I18nProviderProps {
 
 function I18nProvider({ children }: I18nProviderProps) {
   const [isI18nInitialized, setIsI18nInitialized] = useState(false);
+  const [direction, setDirection] = useState<'ltr' | 'rtl'>('rtl');
 
   useEffect(() => {
     // Initialize i18n only on client side
@@ -32,8 +33,8 @@ function I18nProvider({ children }: I18nProviderProps) {
         .use(initReactI18next)
         .init({
           resources,
-          fallbackLng: 'fa',
-          debug: process.env.NODE_ENV === 'development',
+          fallbackLng: DEFAULT_LANGUAGE,
+          debug: false,
 
           interpolation: {
             escapeValue: false, // React already does escaping
@@ -51,6 +52,13 @@ function I18nProvider({ children }: I18nProviderProps) {
         })
         .then(() => {
           setIsI18nInitialized(true);
+          // Set initial direction
+          const language = I18N_LANGUAGES.find((lang) => lang.code === i18n.language);
+          if (language) {
+            setDirection(language.direction);
+            document.documentElement.setAttribute('dir', language.direction);
+            document.documentElement.setAttribute('lang', language.code);
+          }
         });
     } else {
       setIsI18nInitialized(true);
@@ -59,15 +67,12 @@ function I18nProvider({ children }: I18nProviderProps) {
     // Update document direction when language changes
     const handleLanguageChange = (lng: string) => {
       const language = I18N_LANGUAGES.find((lang) => lang.code === lng);
-      if (language?.direction) {
+      if (language) {
+        setDirection(language.direction);
         document.documentElement.setAttribute('dir', language.direction);
+        document.documentElement.setAttribute('lang', language.code);
       }
     };
-
-    // Set initial direction
-    if (i18n.language) {
-      handleLanguageChange(i18n.language);
-    }
 
     // Listen for language changes
     i18n.on('languageChanged', handleLanguageChange);
@@ -76,11 +81,6 @@ function I18nProvider({ children }: I18nProviderProps) {
       i18n.off('languageChanged', handleLanguageChange);
     };
   }, []);
-
-  const currentLanguage = useMemo(
-    () => I18N_LANGUAGES.find((lang) => lang.code === i18n.language) || I18N_LANGUAGES[0],
-    [i18n.language]
-  );
 
   if (!isI18nInitialized) {
     return (
@@ -92,7 +92,7 @@ function I18nProvider({ children }: I18nProviderProps) {
 
   return (
     <I18nextProvider i18n={i18n}>
-      <RadixDirectionProvider dir={currentLanguage.direction}>
+      <RadixDirectionProvider dir={direction}>
         {children}
       </RadixDirectionProvider>
     </I18nextProvider>
@@ -100,10 +100,24 @@ function I18nProvider({ children }: I18nProviderProps) {
 }
 
 const useLanguage = () => {
-  const currentLanguage = useMemo(
-    () => I18N_LANGUAGES.find((lang) => lang.code === i18n.language) || I18N_LANGUAGES[0],
-    [i18n.language]
+  const [currentLanguage, setCurrentLanguage] = useState(
+    I18N_LANGUAGES.find((lang) => lang.code === i18n.language) || I18N_LANGUAGES[0]
   );
+
+  useEffect(() => {
+    const handleLanguageChange = (lng: string) => {
+      const language = I18N_LANGUAGES.find((lang) => lang.code === lng);
+      if (language) {
+        setCurrentLanguage(language);
+      }
+    };
+
+    i18n.on('languageChanged', handleLanguageChange);
+
+    return () => {
+      i18n.off('languageChanged', handleLanguageChange);
+    };
+  }, []);
 
   const changeLanguage = (code: string) => {
     i18n.changeLanguage(code);
