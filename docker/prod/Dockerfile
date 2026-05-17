@@ -18,6 +18,7 @@ COPY packages/core/ui/package.json               packages/core/ui/package.json
 COPY packages/core/print/package.json           packages/core/print/package.json
 COPY packages/core/persian-date/package.json    packages/core/persian-date/package.json
 COPY packages/core/wp/package.json               packages/core/wp/package.json
+COPY packages/core/excel-import/package.json    packages/core/excel-import/package.json
 COPY packages/ai-print/core/package.json         packages/ai-print/core/package.json
 COPY packages/ai-print/ai-providers/package.json packages/ai-print/ai-providers/package.json
 COPY packages/ai-print/image-pipeline/package.json packages/ai-print/image-pipeline/package.json
@@ -26,7 +27,9 @@ COPY apps/etebar/package.json                    apps/etebar/package.json
 COPY apps/payroll/package.json                   apps/payroll/package.json
 COPY apps/ai-print/package.json                  apps/ai-print/package.json
 
-RUN pnpm install --frozen-lockfile --registry http://192.168.1.72:8081/repository/npm/
+RUN pnpm install
+#          --frozen-lockfile
+#          --registry http://192.168.1.72:8081/repository/npm/
 
 # ── Stage 2: builder ───────────────────────────────────────
 FROM docker.arvancloud.ir/node:22-bookworm AS builder
