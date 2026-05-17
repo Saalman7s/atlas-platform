@@ -29,7 +29,8 @@ export async function GET(req: NextRequest) {
     'کد ملی': inst.personnel.nationalCode || '',
     'فروشگاه': inst.supplier.name,
     'شماره فاکتور': inst.invoiceNumber,
-    'مبلغ این ماه': Number(inst.monthAmount || inst.installmentValue),
+    'این ماه': Number(inst.monthAmount),
+    'مبلغ جاری': Number(inst.installmentValue),
     'مانده قابل کسر': Number(inst.remainingAmount) - Number(inst.installmentValue),
     'قسط': `${inst.currentMonth}/${inst.installmentCount}`,
     'توضیحات': inst.description || ''
