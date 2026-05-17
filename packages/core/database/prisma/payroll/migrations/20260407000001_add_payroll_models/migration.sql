@@ -1,8 +1,10 @@
 -- AlterTable: Change OTP mobile to nationalCode (idempotent)
 DO $$ 
 BEGIN
-    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'OTP' AND column_name = 'mobile') THEN
-        ALTER TABLE "OTP" RENAME COLUMN "mobile" TO "nationalCode";
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'OTP') THEN
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'OTP' AND column_name = 'mobile') THEN
+            ALTER TABLE "OTP" RENAME COLUMN "mobile" TO "nationalCode";
+        END IF;
     END IF;
 END $$;
 
