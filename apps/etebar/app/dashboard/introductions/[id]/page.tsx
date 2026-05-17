@@ -74,7 +74,7 @@ export default async function IntroductionDetailPage({ params }: PageProps) {
                 <Row label="شماره معرفی‌نامه" value={<span className="font-mono text-xs">{item.introNumber}</span>} />
                 <Row label="وضعیت" value={<Badge variant={introductionStatusVariants[item.status] ?? 'secondary'}>{introductionStatusLabels[item.status] ?? item.status}</Badge>} />
                 <Row label="کارمند" value={<Link href={`/dashboard/personnel/${item.personnelId}`} className="hover:text-primary">{item.personnel.firstName} {item.personnel.lastName}</Link>} />
-                <Row label="جنسیت" value={genderLabels[item.personnel.gender] ?? item.personnel.gender} />
+                <Row label="جنسیت" value={item.personnel.gender ? (genderLabels[item.personnel.gender] ?? item.personnel.gender) : '—'} />
                 <Row label="کد ملی" value={<span className="font-mono text-xs">{item.personnel.nationalCode}</span>} />
                 <Row label="تأمین‌کننده" value={<Link href={`/dashboard/suppliers/${item.supplierId}`} className="hover:text-primary">{item.supplier.name}</Link>} />
                 <Row label="قرارداد" value={item.contract ? <Link href={`/dashboard/contracts/${item.contractId}`} className="hover:text-primary">{item.contract.contractNumber}</Link> : '—'} />

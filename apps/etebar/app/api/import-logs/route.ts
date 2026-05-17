@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSession, getOrgFilter, jsonError } from '@/lib/api-helpers'
 import { db } from '@/lib/db'
+import { ImportType, ImportStatus } from '@prisma/etebar-client'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
@@ -16,8 +17,8 @@ export async function GET(req: NextRequest) {
 
   const where = {
     ...(organizationId ? { organizationId } : {}),
-    ...(type ? { type } : {}),
-    ...(status ? { status } : {}),
+    ...(type ? { type: type as ImportType } : {}),
+    ...(status ? { status: status as ImportStatus } : {}),
     ...(search ? {
       OR: [
         { fileName: { contains: search, mode: 'insensitive' as const } },
