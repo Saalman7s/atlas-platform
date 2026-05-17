@@ -27,9 +27,7 @@ COPY apps/etebar/package.json                    apps/etebar/package.json
 COPY apps/payroll/package.json                   apps/payroll/package.json
 COPY apps/ai-print/package.json                  apps/ai-print/package.json
 
-RUN pnpm install
-#          --frozen-lockfile
-#          --registry http://192.168.1.72:8081/repository/npm/
+RUN pnpm install --no-frozen-lockfile --ignore-scripts
 
 # ── Stage 2: builder ───────────────────────────────────────
 FROM docker.arvancloud.ir/node:22-bookworm AS builder
@@ -50,8 +48,8 @@ ENV PRISMA_GENERATE_SKIP_AUTOINSTALL=true
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN pnpm --filter @atlas/database db:generate:all && \
-    pnpm --filter ${APP_NAME} build && \
+RUN pnpm --offline --filter @atlas/database db:generate:all && \
+    pnpm --offline --filter ${APP_NAME} build && \
     mkdir -p /prisma-resolved/@prisma && \
     for pkg in engines debug engines-version fetch-engine get-platform config client; do \
       cp -rL node_modules/@prisma/$pkg /prisma-resolved/@prisma/$pkg; \
