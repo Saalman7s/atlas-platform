@@ -3,8 +3,8 @@
 # Usage: ./scripts/build-and-push.sh [etebar|payroll|ai-print|ai-print-api|all]
 set -e
 
-REGISTRY="localhost:5000/atlas"
-NPM_REGISTRY="${NPM_REGISTRY:-https://hub.megan.ir/npm/}"
+REGISTRY="${REGISTRY:-registry.aatilis.ir/atlas}"
+NPM_REGISTRY="${NPM_REGISTRY:-http://192.168.1.72:8081/repository/npm/}"
 TARGET="${1:-all}"
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ENV_FILE="$PROJECT_ROOT/.env.production"
@@ -14,7 +14,7 @@ if [ ! -f "$ENV_FILE" ]; then
   exit 1
 fi
 
-# Read NEXT_PUBLIC vars for ai-print build-arg
+# Read NEXT_PUBLIC vars for build args
 AIPRINT_PUBLIC_API_BASE_URL=$(grep '^AIPRINT_PUBLIC_API_BASE_URL=' "$ENV_FILE" | cut -d= -f2-)
 
 echo "📦 Atlas Platform — Build & Push Production Images"
@@ -24,18 +24,19 @@ echo ""
 
 build_app() {
   local APP_NAME="$1"
-  echo "🔨 Building $APP_NAME..."
   local BUILD_ARGS="--build-arg APP_NAME=$APP_NAME --build-arg NPM_REGISTRY=$NPM_REGISTRY"
+  
+  echo "🔨 Building $APP_NAME..."
   if [ "$APP_NAME" = "ai-print" ]; then
     BUILD_ARGS="$BUILD_ARGS --build-arg NEXT_PUBLIC_API_BASE_URL=${AIPRINT_PUBLIC_API_BASE_URL}"
   fi
+  
   docker build \
     --network=host \
     $BUILD_ARGS \
     -f "$PROJECT_ROOT/docker/prod/Dockerfile" \
     -t "$REGISTRY/$APP_NAME:latest" \
-    "$PROJECT_ROOT" \
-    #--no-cache
+    "$PROJECT_ROOT"
   echo "⬆️  Pushing $APP_NAME..."
   docker push "$REGISTRY/$APP_NAME:latest"
   echo "✅ $APP_NAME done"
@@ -48,8 +49,7 @@ build_api() {
     --build-arg NPM_REGISTRY="$NPM_REGISTRY" \
     -f "$PROJECT_ROOT/docker/prod/Dockerfile.api" \
     -t "$REGISTRY/ai-print-api:latest" \
-    "$PROJECT_ROOT" \
-    #--no-cache
+    "$PROJECT_ROOT"
   echo "⬆️  Pushing ai-print-api..."
   docker push "$REGISTRY/ai-print-api:latest"
   echo "✅ ai-print-api done"
