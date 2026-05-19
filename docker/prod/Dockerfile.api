@@ -37,12 +37,9 @@ COPY . .
 # Generate Prisma client first
 RUN cd packages/core/database && npx prisma generate --schema=prisma/ai-print/schema.prisma
 
-# Build workspace packages in correct dependency order
-RUN pnpm --filter @aipp/core build && \
-    pnpm --filter @aipp/prompt-engine build && \
-    pnpm --filter @aipp/ai-providers build && \
-    pnpm --filter @aipp/image-pipeline build && \
-    pnpm --filter @atlas/wp build && \
+# Build all packages using pnpm recursive build (respects workspace dependencies)
+RUN pnpm --filter @aipp/core --filter @atlas/wp build && \
+    pnpm --filter @aipp/prompt-engine --filter @aipp/ai-providers --filter @aipp/image-pipeline build && \
     pnpm --filter @atlas/ai-print-api build
 
 # ── Stage 3: runner ───────────────────────────────────────

@@ -9,9 +9,16 @@
       "node"
     ],
     "outDir": "dist",
-    "rootDir": "src"
+    "rootDir": "src",
+    "composite": true,
+    "declarationMap": true
   },
   "include": [
     "src/**/*"
+  ],
+  "references": [
+    {
+      "path": "../core"
+    }
   ]
 }
