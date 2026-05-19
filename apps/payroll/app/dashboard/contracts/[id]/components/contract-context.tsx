@@ -2,7 +2,7 @@
 'use client'
 
 import { createContext, ReactNode, useContext } from 'react'
-import type { PayrollContract } from '@atlas/database/payroll'
+import type { PayrollContract } from '@/lib/db'
 
 interface ContractContextProps {
   contract: PayrollContract & {

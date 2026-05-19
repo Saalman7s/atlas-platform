@@ -1,7 +1,7 @@
 # ── Stage 1: deps ─────────────────────────────────────────
 FROM docker.arvancloud.ir/node:22-bookworm
 ARG NPM_REGISTRY=http://192.168.1.72:8081/repository/npm/
-RUN npm install -g pnpm --registry ${NPM_REGISTRY}
+RUN npm install -g pnpm@8 --registry ${NPM_REGISTRY}
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
@@ -14,12 +14,12 @@ COPY packages/ai-print/ai-providers/package.json             packages/ai-print/a
 COPY packages/ai-print/image-pipeline/package.json           packages/ai-print/image-pipeline/package.json
 COPY services/ai-print-api/package.json                      services/ai-print-api/package.json
 
-RUN pnpm install --frozen-lockfile --ignore-scripts
+RUN pnpm install --registry ${NPM_REGISTRY}
 
 # ── Stage 2: builder ──────────────────────────────────────
 FROM docker.arvancloud.ir/node:22-bookworm AS builder
 ARG NPM_REGISTRY=http://192.168.1.72:8081/repository/npm/
-RUN npm install -g pnpm --registry ${NPM_REGISTRY}
+RUN npm install -g pnpm@8 --registry ${NPM_REGISTRY}
 WORKDIR /app
 
 COPY .prisma-engines/schema-engine-debian-openssl-3.0.x    /prisma-engines/schema-engine
@@ -34,13 +34,16 @@ ENV PRISMA_GENERATE_SKIP_AUTOINSTALL=true
 COPY --from=0 /app/node_modules ./node_modules
 COPY . .
 
-RUN pnpm --filter @aipp/core build \
- && pnpm --filter @aipp/prompt-engine build \
- && pnpm --filter @aipp/ai-providers build \
- && pnpm --filter @aipp/image-pipeline build \
- && pnpm --filter @atlas/wp build \
- && pnpm --filter @atlas/database db:generate:ai-print \
- && pnpm --filter @atlas/ai-print-api build
+# Generate Prisma client first
+RUN cd packages/core/database && npx prisma generate --schema=prisma/ai-print/schema.prisma
+
+# Build workspace packages in correct dependency order
+RUN pnpm --filter @aipp/core build && \
+    pnpm --filter @aipp/prompt-engine build && \
+    pnpm --filter @aipp/ai-providers build && \
+    pnpm --filter @aipp/image-pipeline build && \
+    pnpm --filter @atlas/wp build && \
+    pnpm --filter @atlas/ai-print-api build
 
 # ── Stage 3: runner ───────────────────────────────────────
 FROM docker.arvancloud.ir/node:22-bookworm AS runner

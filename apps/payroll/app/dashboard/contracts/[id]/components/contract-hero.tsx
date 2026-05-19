@@ -4,7 +4,7 @@
 import { Building2, MapPin, Hash, Users } from 'lucide-react'
 import { UserHero } from '@/partials/common/user-hero'
 import { Avatar, AvatarFallback, Badge, Skeleton } from '@atlas/ui'
-import type { PayrollContract } from '@atlas/database/payroll'
+import type { PayrollContract } from '@/lib/db'
 
 interface ContractHeroProps {
   contract: PayrollContract & {

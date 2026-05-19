@@ -3,7 +3,7 @@
 
 import { toJalali } from '@atlas/persian-date'
 import { Badge, Card, CardContent, Skeleton } from '@atlas/ui'
-import type { PayrollContract } from '@atlas/database/payroll'
+import type { PayrollContract } from '@/lib/db'
 
 const ContractProfile = ({
   contract,
