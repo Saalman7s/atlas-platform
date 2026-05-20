@@ -1,10 +1,11 @@
 # ── Stage 1: deps ─────────────────────────────────────────
-FROM docker.arvancloud.ir/node:22-bookworm
+FROM mirror2.chabokan.net/node:22-bookworm
 ARG NPM_REGISTRY=http://192.168.1.72:8081/repository/npm/
-RUN npm install -g pnpm@8 --registry ${NPM_REGISTRY}
+RUN npm install -g pnpm@10.33.0 --registry ${NPM_REGISTRY}
 WORKDIR /app
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY package.json pnpm-workspace.yaml turbo.json ./
+COPY docker/.npmrc .npmrc
 COPY packages/tsconfig.base.json                              packages/tsconfig.base.json
 COPY packages/core/wp/package.json                           packages/core/wp/package.json
 COPY packages/core/database/package.json                     packages/core/database/package.json
@@ -17,9 +18,9 @@ COPY services/ai-print-api/package.json                      services/ai-print-a
 RUN pnpm install --registry ${NPM_REGISTRY}
 
 # ── Stage 2: builder ──────────────────────────────────────
-FROM docker.arvancloud.ir/node:22-bookworm AS builder
+FROM mirror2.chabokan.net/node:22-bookworm AS builder
 ARG NPM_REGISTRY=http://192.168.1.72:8081/repository/npm/
-RUN npm install -g pnpm@8 --registry ${NPM_REGISTRY}
+RUN npm install -g pnpm@10.33.0 --registry ${NPM_REGISTRY}
 WORKDIR /app
 
 COPY .prisma-engines/schema-engine-debian-openssl-3.0.x    /prisma-engines/schema-engine
@@ -34,16 +35,15 @@ ENV PRISMA_GENERATE_SKIP_AUTOINSTALL=true
 COPY --from=0 /app/node_modules ./node_modules
 COPY . .
 
+
 # Generate Prisma client first
 RUN cd packages/core/database && npx prisma generate --schema=prisma/ai-print/schema.prisma
 
-# Build all packages using pnpm recursive build (respects workspace dependencies)
-RUN pnpm --filter @aipp/core --filter @atlas/wp build && \
-    pnpm --filter @aipp/prompt-engine --filter @aipp/ai-providers --filter @aipp/image-pipeline build && \
-    pnpm --filter @atlas/ai-print-api build
+# Build using Turborepo (automatically builds dependencies)
+RUN cd /app/packages/core/wp && pnpm build && cp -r dist /app/node_modules/@atlas/wp/ && cd /app/packages/ai-print/core && pnpm build && cp -r dist /app/node_modules/@aipp/core/ && cd /app/packages/ai-print/prompt-engine && pnpm build && cp -r dist /app/node_modules/@aipp/prompt-engine/ && cd /app/packages/ai-print/ai-providers && pnpm build && cp -r dist /app/node_modules/@aipp/ai-providers/ && cd /app/packages/ai-print/image-pipeline && pnpm build && cp -r dist /app/node_modules/@aipp/image-pipeline/ && cd /app/services/ai-print-api && pnpm build
 
 # ── Stage 3: runner ───────────────────────────────────────
-FROM docker.arvancloud.ir/node:22-bookworm AS runner
+FROM mirror2.chabokan.net/node:22-bookworm AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=4010
@@ -51,6 +51,18 @@ ENV HOSTNAME=0.0.0.0
 
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nestjs
+
+# Copy built workspace packages to node_modules (symlinks don't work in production)
+COPY --from=builder /app/packages/ai-print/core/dist           ./node_modules/@aipp/core/dist
+COPY --from=builder /app/packages/ai-print/core/package.json   ./node_modules/@aipp/core/package.json
+COPY --from=builder /app/packages/ai-print/prompt-engine/dist  ./node_modules/@aipp/prompt-engine/dist
+COPY --from=builder /app/packages/ai-print/prompt-engine/package.json ./node_modules/@aipp/prompt-engine/package.json
+COPY --from=builder /app/packages/ai-print/ai-providers/dist   ./node_modules/@aipp/ai-providers/dist
+COPY --from=builder /app/packages/ai-print/ai-providers/package.json ./node_modules/@aipp/ai-providers/package.json
+COPY --from=builder /app/packages/ai-print/image-pipeline/dist ./node_modules/@aipp/image-pipeline/dist
+COPY --from=builder /app/packages/ai-print/image-pipeline/package.json ./node_modules/@aipp/image-pipeline/package.json
+COPY --from=builder /app/packages/core/wp/dist                 ./node_modules/@atlas/wp/dist
+COPY --from=builder /app/packages/core/wp/package.json         ./node_modules/@atlas/wp/package.json
 
 # کپی مستقیم node_modules از builder (بدون pnpm deploy)
 COPY --from=builder /app/node_modules ./node_modules

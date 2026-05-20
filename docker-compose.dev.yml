@@ -8,6 +8,7 @@ services:
     volumes:
       - ./apps:/app/apps:delegated
       - ./packages:/app/packages:delegated
+      - ./services:/app/services:delegated
       - ./vendor:/app/vendor:delegated
       - ./node_modules:/app/node_modules
       - ./.prisma-engines:/app/.prisma-engines:ro
@@ -15,6 +16,7 @@ services:
       - ./pnpm-lock.yaml:/app/pnpm-lock.yaml:ro
       - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
       - ./docker/.npmrc:/app/.npmrc:ro
+      - ./turbo.json:/app/turbo.json:ro
     command: tail -f /dev/null
     healthcheck:
       test: ['CMD', 'test', '-f', '/app/node_modules/.bin/next']
@@ -179,6 +181,7 @@ services:
       - ./pnpm-lock.yaml:/app/pnpm-lock.yaml:ro
       - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
       - ./docker/.npmrc:/app/.npmrc:ro
+      - ./turbo.json:/app/turbo.json:ro
     ports:
       - '4010:4010'
     depends_on:
@@ -188,7 +191,17 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: ["bash", "-lc", "cd /app && pnpm --filter @aipp/core build && pnpm --filter @aipp/prompt-engine build && pnpm --filter @aipp/ai-providers build && pnpm --filter @aipp/image-pipeline build && pnpm --filter @atlas/wp build && cd /app/services/ai-print-api && AI_PRINT_DATABASE_URL=\"postgresql://atlas:atlas@db:5432/aip_db\" pnpm exec prisma db push --schema prisma/schema.prisma --skip-generate && AI_PRINT_DATABASE_URL=\"postgresql://atlas:atlas@db:5432/aip_db\" pnpm exec prisma generate --schema prisma/schema.prisma && node -e 'const {PrismaClient}=require(\"@prisma/ai-print-client\"); const prisma=new PrismaClient(); (async()=>{await prisma.tenant.upsert({where:{slug:\"default\"},update:{apiToken:\"dev-token-default\",isActive:true},create:{name:\"Default Tenant\",slug:\"default\",apiToken:\"dev-token-default\",webhookSecret:\"webhook-default\",isActive:true}}); await prisma.$$disconnect();})().catch(async(err)=>{console.error(err); await prisma.$$disconnect(); process.exit(1);});' && pnpm build && node dist/services/ai-print-api/src/main.js"]
+    command:
+      - bash
+      - -lc
+      - |
+        cd /app && \
+        pnpm turbo run build --filter=@atlas/ai-print-api && \
+        cd /app/services/ai-print-api && \
+        pnpm exec prisma db push --schema prisma/schema.prisma --skip-generate && \
+        pnpm exec prisma generate --schema prisma/schema.prisma && \
+        node -e 'const {PrismaClient}=require("@prisma/ai-print-client"); const prisma=new PrismaClient(); (async()=>{await prisma.tenant.upsert({where:{slug:"default"},update:{apiToken:"dev-token-default",isActive:true},create:{name:"Default Tenant",slug:"default",apiToken:"dev-token-default",webhookSecret:"webhook-secret-default",isActive:true}}); await prisma.$$disconnect();})().catch(async(err)=>{console.error(err); await prisma.$$disconnect(); process.exit(1);});' && \
+        node dist/main.js
     networks:
       - atlas-dev-network
 

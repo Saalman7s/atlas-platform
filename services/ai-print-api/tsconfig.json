@@ -1,8 +1,7 @@
 {
   "compilerOptions": {
-    "module": "nodenext",
-    "moduleResolution": "nodenext",
-    "resolvePackageJsonExports": true,
+    "module": "commonjs",
+    "moduleResolution": "node",
     "esModuleInterop": true,
     "isolatedModules": true,
     "declaration": true,
@@ -13,31 +12,12 @@
     "target": "ES2023",
     "sourceMap": true,
     "outDir": "./dist",
-    "incremental": true,
     "skipLibCheck": true,
     "strictNullChecks": true,
     "forceConsistentCasingInFileNames": true,
     "noImplicitAny": false,
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false,
-    "rootDir": "./src",
-    "ignoreDeprecations": "6.0"
-  },
-  "references": [
-    {
-      "path": "../../packages/ai-print/core"
-    },
-    {
-      "path": "../../packages/ai-print/prompt-engine"
-    },
-    {
-      "path": "../../packages/ai-print/ai-providers"
-    },
-    {
-      "path": "../../packages/ai-print/image-pipeline"
-    },
-    {
-      "path": "../../packages/core/wp"
-    }
-  ]
+    "rootDir": "./src"
+  }
 }
