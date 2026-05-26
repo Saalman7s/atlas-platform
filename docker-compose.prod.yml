@@ -9,7 +9,7 @@ services:
       args:
         APP_NAME: etebar
     container_name: atlas-etebar-prod
-    image: registry.aatilis.ir/atlas/etebar:latest
+    image: localhost:5000/atlas/etebar:latest
     restart: always
     ports:
       - "127.0.0.1:3012:3000"
@@ -49,7 +49,7 @@ services:
       args:
         APP_NAME: payroll
     container_name: atlas-payroll-prod
-    image: registry.aatilis.ir/atlas/payroll:latest
+    image: localhost:5000/atlas/payroll:latest
     restart: always
     ports:
       - "127.0.0.1:3013:3000"
@@ -89,7 +89,7 @@ services:
       args:
         APP_NAME: ai-print
     container_name: atlas-ai-print-prod
-    image: registry.aatilis.ir/atlas/ai-print:latest
+    image: localhost:5000/atlas/ai-print:latest
     restart: always
     ports:
       - "127.0.0.1:3014:3000"
@@ -132,7 +132,7 @@ services:
       dockerfile: docker/prod/Dockerfile.api
       network: host
     container_name: atlas-ai-print-api-prod
-    image: registry.aatilis.ir/atlas/ai-print-api:latest
+    image: localhost:5000/atlas/ai-print-api:latest
     restart: always
     ports:
       - "127.0.0.1:4010:4010"
