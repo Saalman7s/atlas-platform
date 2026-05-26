@@ -99,6 +99,18 @@ COPY --from=builder /app/packages/core/database/prisma/etebar  ./prisma/etebar
 COPY --from=builder /app/packages/core/database/prisma/payroll ./prisma/payroll
 COPY --from=builder /app/packages/core/database/prisma/ai-print ./prisma/ai-print
 
+# Copy Prisma CLI packages for runtime migrations. Next standalone output does
+# not trace build/dev tools such as prisma, but the entrypoint needs the CLI.
+COPY --from=builder /app/node_modules/prisma ./node_modules/prisma
+COPY --from=builder /app/node_modules/@prisma/engines ./node_modules/@prisma/engines
+COPY --from=builder /app/node_modules/@prisma/config ./node_modules/@prisma/config
+COPY --from=builder /app/node_modules/@prisma/debug ./node_modules/@prisma/debug
+COPY --from=builder /app/node_modules/@prisma/engines-version ./node_modules/@prisma/engines-version
+COPY --from=builder /app/node_modules/@prisma/fetch-engine ./node_modules/@prisma/fetch-engine
+COPY --from=builder /app/node_modules/@prisma/get-platform ./node_modules/@prisma/get-platform
+RUN mkdir -p node_modules/.bin && \
+    ln -sf ../prisma/build/index.js node_modules/.bin/prisma
+
 # Copy Prisma engines
 COPY --from=builder /prisma-engines/libquery_engine.so.node /prisma-engines/libquery_engine.so.node
 COPY --from=builder /prisma-engines/schema-engine /prisma-engines/schema-engine

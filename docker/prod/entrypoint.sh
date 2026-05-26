@@ -3,12 +3,17 @@ set -e
 
 echo "🚀 Atlas Platform — $APP_NAME (production)"
 
+if [ "$#" -gt 0 ]; then
+  echo "▶ Running command: $*"
+  exec "$@"
+fi
+
 # Resolve any previously-failed migrations so migrate deploy can proceed.
 # Prisma refuses to apply new migrations if a failed one is recorded.
 resolve_failed_migrations() {
   SCHEMA="$1"
   FAILED=$(node_modules/.bin/prisma migrate status --schema="$SCHEMA" 2>&1 \
-    | grep -oE '[0-9]{14}_[a-zA-Z_]+(?=.*failed)' || true)
+    | awk '/failed/ { for (i = 1; i <= NF; i++) if ($i ~ /^[0-9]{14}_[a-zA-Z0-9_-]+$/) print $i }' || true)
   for NAME in $FAILED; do
     echo "⚠️  Resolving failed migration: $NAME"
     node_modules/.bin/prisma migrate resolve --rolled-back "$NAME" \
