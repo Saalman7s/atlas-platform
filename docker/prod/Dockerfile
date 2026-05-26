@@ -2,7 +2,7 @@
 ARG NPM_REGISTRY=http://192.168.1.72:8081/repository/npm/
 
 # ── deps ──────────────────────────────────────────────────
-FROM mirror2.chabokan.net/node:22-bookworm AS deps
+FROM node:22-bookworm AS deps
 ARG NPM_REGISTRY
 WORKDIR /app
 
@@ -41,7 +41,7 @@ COPY apps/aatilis-panel/package.json apps/aatilis-panel/
 RUN pnpm install --registry ${NPM_REGISTRY}
 
 # ── builder ───────────────────────────────────────────────
-FROM mirror2.chabokan.net/node:22-bookworm AS builder
+FROM node:22-bookworm AS builder
 ARG APP_NAME=etebar
 ARG NPM_REGISTRY
 ARG NEXT_PUBLIC_API_BASE_URL
@@ -76,7 +76,7 @@ RUN cd packages/core/database && \
     npx next build
 
 # ── runner ────────────────────────────────────────────────
-FROM mirror2.chabokan.net/node:22-bookworm AS runner
+FROM node:22-bookworm AS runner
 ARG APP_NAME=etebar
 WORKDIR /app
 
