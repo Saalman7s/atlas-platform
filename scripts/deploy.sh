@@ -45,7 +45,7 @@ resolve_failed_migrations() {
   local schema="$2"
   local failed
 
-  failed=$($COMPOSE run --rm "$service" sh -lc "node_modules/.bin/prisma migrate status --schema '$schema' 2>&1 | awk '/failed/ { for (i = 1; i <= NF; i++) if (\$i ~ /^[0-9]{14}_[a-zA-Z0-9_-]+$/) print \$i }'" || true)
+  failed=$($COMPOSE run --rm --entrypoint sh "$service" -lc "node_modules/.bin/prisma migrate status --schema '$schema' 2>&1 | awk '/failed/ { for (i = 1; i <= NF; i++) if (\$i ~ /^[0-9]{14}_[a-zA-Z0-9_-]+$/) print \$i }'" || true)
 
   for name in $failed; do
     echo "⚠️  Resolving failed migration for $service: $name"
