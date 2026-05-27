@@ -31,10 +31,26 @@ pull_images() {
 
 run_migrations() {
   echo "🗄️  Running Prisma migrations..."
+  resolve_failed_migrations etebar ./prisma/etebar/schema.prisma
   $COMPOSE run --rm etebar node_modules/.bin/prisma migrate deploy --schema ./prisma/etebar/schema.prisma
+  resolve_failed_migrations payroll ./prisma/payroll/schema.prisma
   $COMPOSE run --rm payroll node_modules/.bin/prisma migrate deploy --schema ./prisma/payroll/schema.prisma
+  resolve_failed_migrations ai-print-api ./prisma/schema.prisma
   $COMPOSE run --rm ai-print-api node_modules/.bin/prisma migrate deploy --schema ./prisma/schema.prisma
   echo "✅ Migrations done"
+}
+
+resolve_failed_migrations() {
+  local service="$1"
+  local schema="$2"
+  local failed
+
+  failed=$($COMPOSE run --rm "$service" sh -lc "node_modules/.bin/prisma migrate status --schema '$schema' 2>&1 | awk '/failed/ { for (i = 1; i <= NF; i++) if (\$i ~ /^[0-9]{14}_[a-zA-Z0-9_-]+$/) print \$i }'" || true)
+
+  for name in $failed; do
+    echo "⚠️  Resolving failed migration for $service: $name"
+    $COMPOSE run --rm "$service" node_modules/.bin/prisma migrate resolve --rolled-back "$name" --schema "$schema"
+  done
 }
 
 bring_up() {

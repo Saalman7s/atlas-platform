@@ -17,15 +17,22 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'PersonnelStatus_new') THEN
       -- Step 1: Create new enum
       CREATE TYPE "PersonnelStatus_new" AS ENUM ('ACTIVE', 'INACTIVE');
-      
-      -- Step 2: Alter column to use new enum
+
+      -- Step 2: Drop the old enum default before changing the column type.
+      -- PostgreSQL cannot cast a default value that is bound to the old enum.
+      ALTER TABLE "Personnel" ALTER COLUMN "status" DROP DEFAULT;
+
+      -- Step 3: Alter column to use new enum
       ALTER TABLE "Personnel" ALTER COLUMN "status" TYPE "PersonnelStatus_new" USING ("status"::text::"PersonnelStatus_new");
-      
-      -- Step 3: Drop old enum
+
+      -- Step 4: Drop old enum
       DROP TYPE "PersonnelStatus";
-      
-      -- Step 4: Rename new enum to original name
+
+      -- Step 5: Rename new enum to original name
       ALTER TYPE "PersonnelStatus_new" RENAME TO "PersonnelStatus";
+
+      -- Step 6: Restore the schema default on the renamed enum type
+      ALTER TABLE "Personnel" ALTER COLUMN "status" SET DEFAULT 'ACTIVE'::"PersonnelStatus";
     END IF;
   END IF;
 END $$;
