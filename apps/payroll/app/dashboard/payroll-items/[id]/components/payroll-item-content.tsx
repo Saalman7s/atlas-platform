@@ -8,10 +8,19 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { KeenIcon } from '@/components/ui/keen-icon'
 import Link from 'next/link'
 import { EditPayrollItemSheet } from './edit-payroll-item-sheet'
+import { UploadPayslipImageSheet } from './upload-payslip-image-sheet'
 
 interface PayrollItem {
   id: string
   imageUrl?: string | null
+  monthlyPayroll: {
+    id: string
+    importMethod: 'excel' | 'image'
+    contract: {
+      id: string
+      name: string
+    }
+  }
   workDays: number
   workDaysPercent: number
   vacationDays: number
@@ -78,6 +87,7 @@ interface PayrollItemContentProps {
 
 const PayrollItemContent = ({ item, isLoading }: PayrollItemContentProps) => {
   const [editOpen, setEditOpen] = useState(false)
+  const [uploadImageOpen, setUploadImageOpen] = useState(false)
 
   if (isLoading || !item) {
     return (
@@ -313,7 +323,8 @@ const PayrollItemContent = ({ item, isLoading }: PayrollItemContentProps) => {
               <CardTitle>عملیات</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              <Button
+              {item.monthlyPayroll.importMethod === 'excel' ? (
+                <Button
                 variant="outline"
                 className="w-full justify-start"
                 onClick={() => setEditOpen(true)}
@@ -321,6 +332,16 @@ const PayrollItemContent = ({ item, isLoading }: PayrollItemContentProps) => {
                 <KeenIcon icon="pencil" className="me-2" />
                 ویرایش فیش
               </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  className="w-full justify-start"
+                  onClick={() => setUploadImageOpen(true)}
+                >
+                  <KeenIcon icon="file-up" className="me-2" />
+                  آپلود تصویر جایگزین
+                </Button>
+              )}
               <Button
                 variant="outline"
                 className="w-full justify-start"
@@ -370,6 +391,12 @@ const PayrollItemContent = ({ item, isLoading }: PayrollItemContentProps) => {
           culturalBonus: item.culturalBonus,
         }}
         onSuccess={() => window.location.reload()}
+      />
+
+      <UploadPayslipImageSheet
+        open={uploadImageOpen}
+        onOpenChange={setUploadImageOpen}
+        itemId={item.id}
       />
     </>
   )

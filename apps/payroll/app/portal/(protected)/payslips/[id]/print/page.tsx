@@ -54,6 +54,7 @@ interface PayrollItemDetail {
   holidayWorkDays: number
   baseWage: number
   monthlyPayroll: {
+    importMethod: 'excel' | 'image'
     month: number
     year: number
     contract: {
@@ -133,6 +134,14 @@ export default function PayslipPrintPage({
           .no-print {
             display: none !important;
           }
+          .print-container {
+            min-height: auto !important;
+            height: auto !important;
+          }
+          html, body {
+            height: auto !important;
+            overflow: visible !important;
+          }
           header, footer, nav, aside, .sidebar, [role="banner"], [role="navigation"] {
             display: none !important;
           }
@@ -151,7 +160,7 @@ export default function PayslipPrintPage({
         }
       `}</style>
 
-      <div className="min-h-screen bg-gray-50 p-4 print:p-0 print:bg-white">
+      <div className="min-h-screen bg-gray-50 p-4 print:p-0 print:bg-white print-container">
         {/* Print Button - Hidden on print */}
         <div className="no-print mb-4 flex justify-between">
           <Button 
@@ -168,22 +177,14 @@ export default function PayslipPrintPage({
         </div>
 
         {/* Payslip Content */}
-        {item.imageUrl ? (
-          /* Image-based payslip */
+        {item.monthlyPayroll.importMethod === 'image' && item.imageUrl ? (
+          /* Image-only payslip for image-based imports */
           <div className="mx-auto max-w-4xl bg-white p-8 shadow-lg print:p-4 print:shadow-none">
-            <div className="mb-4 border-b-2 border-gray-900 pb-2 text-center">
-              <h1 className="text-base font-bold">
-                شرکت صنعت ساختمان پارس هونام ({contractTitle})
-              </h1>
-              <p className="text-sm mt-2">
-                فیش حقوقی {fullName} - {monthName} {item.monthlyPayroll.year}
-              </p>
-            </div>
             <div className="flex justify-center">
               <img
                 src={item.imageUrl}
                 alt="فیش حقوقی"
-                className="max-w-full h-auto border border-gray-300"
+                className="max-w-full h-auto"
               />
             </div>
           </div>

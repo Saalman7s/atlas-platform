@@ -9,6 +9,7 @@ interface MonthlyPayroll {
   year: number
   workDays: number
   status: string
+  importMethod: 'excel' | 'image'
   createdAt: string
   contract: {
     id: string

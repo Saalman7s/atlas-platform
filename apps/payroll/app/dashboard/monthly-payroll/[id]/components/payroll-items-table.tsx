@@ -55,6 +55,7 @@ export function PayrollItemsTable({ payrollId }: Props) {
   })
 
   const payrollItems = data?.payrollItems || []
+  const importMethod = data?.importMethod || 'excel'
   
   const filteredItems = useMemo(() => {
     if (!searchQuery) return payrollItems
@@ -166,7 +167,7 @@ export function PayrollItemsTable({ payrollId }: Props) {
         enableSorting: true,
         enableHiding: true,
       },
-      {
+      ...(importMethod === 'excel' ? [{
         accessorKey: 'totalIncome',
         id: 'totalIncome',
         header: ({ column }) => (
@@ -235,8 +236,9 @@ export function PayrollItemsTable({ payrollId }: Props) {
         enableSorting: true,
         enableHiding: true,
       },
+      ] as ColumnDef<PayrollItem>[] : []),
     ],
-    []
+    [importMethod]
   )
 
   const table = useReactTable({

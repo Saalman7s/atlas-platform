@@ -55,6 +55,7 @@ export async function POST(req: NextRequest) {
     const formData = await req.formData()
     const contractId = formData.get('contractId') as string
     const importMethod = (formData.get('importMethod') as string) || 'excel'
+    const existingPayrollId = formData.get('existingPayrollId') as string | null
     const file = formData.get('file') as File | null
 
     if (!contractId || !file) {
@@ -90,7 +91,7 @@ export async function POST(req: NextRequest) {
       year = parsedData.year
     }
 
-    // Check if monthly payroll already exists and handle replacement
+    // Check if monthly payroll already exists (skip if existingPayrollId provided)
     const existing = await prisma.monthlyPayroll.findUnique({
       where: {
         contractId_month_year: {
@@ -104,10 +105,16 @@ export async function POST(req: NextRequest) {
       },
     })
 
-    // If exists and user wants to replace, delete the old one
     const replaceExisting = formData.get('replaceExisting') === 'true'
     
-    if (existing) {
+    // If existingPayrollId is provided, we're updating that specific payroll
+    if (existingPayrollId) {
+      // Delete all existing items for this payroll
+      await prisma.payrollItem.deleteMany({
+        where: { monthlyPayrollId: existingPayrollId },
+      })
+    }
+    else if (existing) {
       if (!replaceExisting) {
         // Return conflict with details about existing data
         return NextResponse.json(
@@ -238,7 +245,17 @@ export async function POST(req: NextRequest) {
       }
       
       // ایجاد MonthlyPayroll
-      const monthlyPayroll = await prisma.monthlyPayroll.create({
+      const monthlyPayroll = existingPayrollId ? await prisma.monthlyPayroll.update({
+        where: { id: existingPayrollId },
+        data: {
+          importMethod: 'image',
+          workDays: 30,
+          status: 'draft',
+          payrollItems: {
+            create: payrollItems,
+          },
+        },
+      }) : await prisma.monthlyPayroll.create({
         data: {
           contractId,
           month,
@@ -388,7 +405,31 @@ export async function POST(req: NextRequest) {
     }
 
     // Create monthly payroll with items in a transaction
-    const monthlyPayroll = await prisma.monthlyPayroll.create({
+    const monthlyPayroll = existingPayrollId ? await prisma.monthlyPayroll.update({
+      where: { id: existingPayrollId },
+      data: {
+        importMethod: 'excel',
+        workDays: parsedData.workDays,
+        status: 'draft',
+        payrollItems: {
+          create: payrollItems,
+        },
+      },
+      include: {
+        payrollItems: {
+          include: {
+            personnel: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                personnelCode: true,
+              },
+            },
+          },
+        },
+      },
+    }) : await prisma.monthlyPayroll.create({
       data: {
         contractId,
         month,

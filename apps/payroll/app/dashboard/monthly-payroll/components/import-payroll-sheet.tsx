@@ -34,9 +34,11 @@ interface Contract {
 interface ImportPayrollSheetProps {
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  onSuccess?: () => void
+  existingPayrollId?: string
 }
 
-export function ImportPayrollSheet({ open: controlledOpen, onOpenChange }: ImportPayrollSheetProps = {}) {
+export function ImportPayrollSheet({ open: controlledOpen, onOpenChange, onSuccess, existingPayrollId }: ImportPayrollSheetProps = {}) {
   const [internalOpen, setInternalOpen] = useState(false)
   const open = controlledOpen !== undefined ? controlledOpen : internalOpen
   const setOpen = onOpenChange || setInternalOpen
@@ -77,6 +79,10 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange }: Impor
       setFile(null)
       setContractId('')
       setConflictData(null)
+      
+      if (onSuccess) {
+        onSuccess()
+      }
       
       toast.custom(
         () => (
@@ -169,6 +175,9 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange }: Impor
     const formData = new FormData()
     formData.append('contractId', contractId)
     formData.append('importMethod', importMethod)
+    if (existingPayrollId) {
+      formData.append('existingPayrollId', existingPayrollId)
+    }
     if (importMethod === 'image') {
       formData.append('month', month.toString())
       formData.append('year', year.toString())

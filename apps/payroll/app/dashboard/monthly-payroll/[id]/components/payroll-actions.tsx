@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { KeenIcon } from '@/components/ui/keen-icon'
 import { BulkImageUploadSheet } from './bulk-image-upload-sheet'
+import { ImportPayrollSheet } from '../../components/import-payroll-sheet'
 import { toast } from 'sonner'
 
 interface MonthlyPayroll {
@@ -16,6 +17,7 @@ interface MonthlyPayroll {
   month: number
   year: number
   status: string
+  importMethod: 'excel' | 'image'
 }
 
 interface PayrollActionsProps {
@@ -46,6 +48,7 @@ const PayrollActions = ({ payroll, isLoading }: PayrollActionsProps) => {
   const router = useRouter()
   const [statusLoading, setStatusLoading] = useState(false)
   const [uploadSheetOpen, setUploadSheetOpen] = useState(false)
+  const [importSheetOpen, setImportSheetOpen] = useState(false)
 
   if (isLoading || !payroll) {
     return (
@@ -61,6 +64,8 @@ const PayrollActions = ({ payroll, isLoading }: PayrollActionsProps) => {
 
   const config = statusConfig[payroll.status] || { label: payroll.status, variant: 'info' as const }
   const transition = STATUS_TRANSITIONS[payroll.status]
+  const isExcelMethod = payroll.importMethod === 'excel'
+  const isImageMethod = payroll.importMethod === 'image'
 
   async function handleStatusChange(nextStatus: string) {
     setStatusLoading(true)
@@ -138,14 +143,40 @@ const PayrollActions = ({ payroll, isLoading }: PayrollActionsProps) => {
         <CardContent className="space-y-3">
           <div className="flex items-center justify-between p-4 border border-border rounded-lg">
             <div>
+              <p className="font-medium mb-1">بارگذاری مجدد اکسل</p>
+              <p className="text-sm text-muted-foreground">
+                {isImageMethod 
+                  ? 'این دوره با تصویر ایجاد شده، نمی‌توان اکسل اضافه کرد'
+                  : 'بارگذاری مجدد فایل اکسل حقوق و دستمزد'
+                }
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              onClick={() => setImportSheetOpen(true)}
+              disabled={isImageMethod}
+              title={isImageMethod ? 'این دوره با تصویر ایجاد شده، نمی‌توان اکسل اضافه کرد' : ''}
+            >
+              <KeenIcon icon="file-up" className="me-2" />
+              بارگذاری اکسل
+            </Button>
+          </div>
+
+          <div className="flex items-center justify-between p-4 border border-border rounded-lg">
+            <div>
               <p className="font-medium mb-1">آپلود دسته‌ای تصاویر فیش</p>
               <p className="text-sm text-muted-foreground">
-                آپلود تصاویر فیش حقوقی برای تمام پرسنل
+                {isExcelMethod
+                  ? 'این دوره با اکسل ایجاد شده، برای تغییر اکسل را مجدد آپلود کنید'
+                  : 'آپلود تصاویر فیش حقوقی برای تمام پرسنل'
+                }
               </p>
             </div>
             <Button
               variant="outline"
               onClick={() => setUploadSheetOpen(true)}
+              disabled={isExcelMethod}
+              title={isExcelMethod ? 'این دوره با اکسل ایجاد شده، برای تغییر اکسل را مجدد آپلود کنید' : ''}
             >
               <KeenIcon icon="file-up" className="me-2" />
               آپلود
@@ -156,12 +187,17 @@ const PayrollActions = ({ payroll, isLoading }: PayrollActionsProps) => {
             <div>
               <p className="font-medium mb-1">دانلود فایل اکسل</p>
               <p className="text-sm text-muted-foreground">
-                دانلود اطلاعات حقوق در قالب فایل Excel
+                {isImageMethod
+                  ? 'این دوره با تصویر ایجاد شده، دانلود اکسل امکان‌پذیر نیست'
+                  : 'دانلود اطلاعات حقوق در قالب فایل Excel'
+                }
               </p>
             </div>
             <Button
               variant="outline"
               onClick={handleExport}
+              disabled={isImageMethod}
+              title={isImageMethod ? 'این دوره با تصویر ایجاد شده، دانلود اکسل امکان‌پذیر نیست' : ''}
             >
               <KeenIcon icon="file-down" className="me-2" />
               دانلود
@@ -175,6 +211,13 @@ const PayrollActions = ({ payroll, isLoading }: PayrollActionsProps) => {
         onOpenChange={setUploadSheetOpen}
         monthlyPayrollId={payroll.id}
         onSuccess={() => router.refresh()}
+      />
+
+      <ImportPayrollSheet
+        open={importSheetOpen}
+        onOpenChange={setImportSheetOpen}
+        onSuccess={() => router.refresh()}
+        existingPayrollId={payroll.id}
       />
     </div>
   )
