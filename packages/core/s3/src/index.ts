@@ -166,4 +166,5 @@ export const BUCKETS = {
   DOCUMENTS: 'documents',         // اسناد عمومی
   PERSONNEL_DOCS: 'personnel',    // مدارک پرسنل
   SUPPLIER_DOCS: 'suppliers',     // مدارک تأمین‌کننده
+  PAYROLL_SLIPS: 'payroll-assets', // فیش‌های حقوقی
 } as const

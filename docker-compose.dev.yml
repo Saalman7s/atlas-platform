@@ -94,6 +94,12 @@ services:
       PAYROLL_DATABASE_URL: "postgresql://atlas:atlas@db:5432/payroll_db"
       NEXTAUTH_URL: "http://localhost:3003"
       REDIS_URL: "redis://redis:6379"
+      MINIO_ENDPOINT: "minio"
+      MINIO_PORT: "9000"
+      MINIO_USE_SSL: "false"
+      MINIO_ACCESS_KEY: "minioadmin"
+      MINIO_SECRET_KEY: "minioadmin"
+      MINIO_BUCKET: "payroll-assets"
       NEXT_TELEMETRY_DISABLED: "1"
     volumes:
       - ./apps:/app/apps:delegated
@@ -105,6 +111,7 @@ services:
       - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
       - ./docker/.npmrc:/app/.npmrc:ro
       - payroll_next_cache:/app/apps/payroll/.next
+      - payroll_uploads:/app/apps/payroll/public/uploads
     ports:
       - '3003:3000'
     depends_on:
@@ -113,6 +120,8 @@ services:
       db:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      minio:
         condition: service_healthy
     networks:
       - atlas-dev-network
@@ -358,6 +367,7 @@ volumes:
   redis_dev_data:
   etebar_next_cache:
   payroll_next_cache:
+  payroll_uploads:
   ai_print_next_cache:
   aatilis_next_cache:
   minio_data:

@@ -62,10 +62,20 @@ services:
       PAYROLL_DATABASE_URL: "${PAYROLL_DATABASE_URL}"
       NEXTAUTH_URL: "${PAYROLL_NEXTAUTH_URL}"
       REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379"
+      MINIO_ENDPOINT: "minio"
+      MINIO_PORT: "9000"
+      MINIO_USE_SSL: "false"
+      MINIO_ACCESS_KEY: "${MINIO_ROOT_USER}"
+      MINIO_SECRET_KEY: "${MINIO_ROOT_PASSWORD}"
+      MINIO_BUCKET: "${PAYROLL_MINIO_BUCKET:-payroll-assets}"
+    volumes:
+      - payroll_uploads_prod:/app/apps/payroll/public/uploads
     depends_on:
       db:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      minio:
         condition: service_healthy
     networks:
       - atlas-prod-network
@@ -267,6 +277,7 @@ volumes:
   postgres_prod_data:
   redis_prod_data:
   minio_prod_data:
+  payroll_uploads_prod:
   # wordpress_db_prod_data و wordpress_prod_data حذف شدند (فقط dev)
 
 networks:

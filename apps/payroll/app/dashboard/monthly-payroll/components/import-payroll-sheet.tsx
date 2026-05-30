@@ -41,6 +41,9 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange }: Impor
   const open = controlledOpen !== undefined ? controlledOpen : internalOpen
   const setOpen = onOpenChange || setInternalOpen
   const [contractId, setContractId] = useState('')
+  const [importMethod, setImportMethod] = useState<'excel' | 'image'>('excel')
+  const [year, setYear] = useState(1403)
+  const [month, setMonth] = useState(1)
   const [file, setFile] = useState<File | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [conflictData, setConflictData] = useState<any>(null)
@@ -136,11 +139,20 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange }: Impor
     setIsDragging(false)
 
     const files = Array.from(e.dataTransfer.files)
-    const excelFile = files.find((f) =>
-      f.name.endsWith('.xlsx') || f.name.endsWith('.xls')
-    )
-    if (excelFile) {
-      setFile(excelFile)
+    if (importMethod === 'excel') {
+      const excelFile = files.find((f) =>
+        f.name.endsWith('.xlsx') || f.name.endsWith('.xls')
+      )
+      if (excelFile) {
+        setFile(excelFile)
+      }
+    } else {
+      const zipFile = files.find((f) =>
+        f.name.endsWith('.zip') || f.name.endsWith('.rar')
+      )
+      if (zipFile) {
+        setFile(zipFile)
+      }
     }
   }
 
@@ -156,6 +168,11 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange }: Impor
 
     const formData = new FormData()
     formData.append('contractId', contractId)
+    formData.append('importMethod', importMethod)
+    if (importMethod === 'image') {
+      formData.append('month', month.toString())
+      formData.append('year', year.toString())
+    }
     formData.append('file', file)
     if (conflictData) {
       formData.append('replaceExisting', 'true')
@@ -170,7 +187,7 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange }: Impor
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetContent side="left" className="w-full sm:max-w-lg">
         <SheetHeader>
-          <SheetTitle>Import حقوق ماهانه از Excel</SheetTitle>
+          <SheetTitle>Import حقوق ماهانه</SheetTitle>
         </SheetHeader>
         <SheetBody className="space-y-6 overflow-y-auto max-h-[calc(100vh-200px)]">
           {conflictData && (
@@ -196,12 +213,52 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange }: Impor
             </Alert>
           )}
 
+          <div className="space-y-2">
+            <Label>روش بارگذاری</Label>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setImportMethod('excel')
+                  setFile(null)
+                }}
+                className={`p-4 border-2 rounded-lg text-center transition-all ${
+                  importMethod === 'excel'
+                    ? 'border-primary bg-primary/10'
+                    : 'border-border hover:border-primary/50'
+                }`}
+              >
+                <KeenIcon icon="file-sheet" className="size-8 mx-auto mb-2" />
+                <div className="font-medium">فایل اکسل</div>
+                <div className="text-xs text-muted-foreground mt-1">xlsx, xls</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setImportMethod('image')
+                  setFile(null)
+                }}
+                className={`p-4 border-2 rounded-lg text-center transition-all ${
+                  importMethod === 'image'
+                    ? 'border-primary bg-primary/10'
+                    : 'border-border hover:border-primary/50'
+                }`}
+              >
+                <KeenIcon icon="file-up" className="size-8 mx-auto mb-2" />
+                <div className="font-medium">فایل فشرده تصاویر</div>
+                <div className="text-xs text-muted-foreground mt-1">zip</div>
+              </button>
+            </div>
+          </div>
+
           <Alert variant="info" icon="info" appearance="light">
             <AlertIcon>
               <KeenIcon icon="information-2" className="size-5" />
             </AlertIcon>
             <AlertDescription>
-              فایل Excel باید شامل شیت‌های "حقوق فروردین" و "گازکارت فروردین" باشد
+              {importMethod === 'excel'
+                ? 'فایل Excel باید شامل شیت‌های "حقوق فروردین" و "گازکارت فروردین" باشد'
+                : 'نام فایل‌های تصویر باید کد ملی یا کد پرسنلی باشد (مثال: 1234567890.jpg)'}
             </AlertDescription>
           </Alert>
 
@@ -221,8 +278,56 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange }: Impor
             </Select>
           </div>
 
+          {importMethod === 'image' && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label htmlFor="year">سال شمسی</Label>
+                <Select value={year.toString()} onValueChange={(v) => setYear(parseInt(v))}>
+                  <SelectTrigger id="year">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[1400, 1401, 1402, 1403, 1404, 1405].map((y) => (
+                      <SelectItem key={y} value={y.toString()}>
+                        {y}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="month">ماه شمسی</Label>
+                <Select value={month.toString()} onValueChange={(v) => setMonth(parseInt(v))}>
+                  <SelectTrigger id="month">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[
+                      { value: 1, label: 'فروردین' },
+                      { value: 2, label: 'اردیبهشت' },
+                      { value: 3, label: 'خرداد' },
+                      { value: 4, label: 'تیر' },
+                      { value: 5, label: 'مرداد' },
+                      { value: 6, label: 'شهریور' },
+                      { value: 7, label: 'مهر' },
+                      { value: 8, label: 'آبان' },
+                      { value: 9, label: 'آذر' },
+                      { value: 10, label: 'دی' },
+                      { value: 11, label: 'بهمن' },
+                      { value: 12, label: 'اسفند' },
+                    ].map((m) => (
+                      <SelectItem key={m.value} value={m.value.toString()}>
+                        {m.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
+
           <div className="space-y-2">
-            <Label>فایل Excel</Label>
+            <Label>{importMethod === 'excel' ? 'فایل Excel' : 'فایل فشرده (ZIP)'}</Label>
             <div
               className={`rounded-lg border-2 border-dashed p-8 text-center transition-colors ${
                 isDragging
@@ -236,14 +341,17 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange }: Impor
             >
               <input
                 type="file"
-                accept=".xlsx,.xls"
+                accept={importMethod === 'excel' ? '.xlsx,.xls' : '.zip'}
                 onChange={handleFileSelect}
                 className="sr-only"
                 id="file-upload"
               />
               {file ? (
                 <div className="space-y-2">
-                  <KeenIcon icon="file-sheet" className="size-12 mx-auto text-success" />
+                  <KeenIcon 
+                    icon={importMethod === 'excel' ? 'file-sheet' : 'file-up'} 
+                    className="size-12 mx-auto text-success" 
+                  />
                   <p className="font-medium">{file.name}</p>
                   <p className="text-sm text-muted-foreground">
                     {(file.size / 1024 / 1024).toFixed(2)} MB
@@ -258,9 +366,14 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange }: Impor
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <KeenIcon icon="file-up" className="size-12 mx-auto text-muted-foreground" />
+                  <KeenIcon 
+                    icon={importMethod === 'excel' ? 'file-sheet' : 'file-up'} 
+                    className="size-12 mx-auto text-muted-foreground" 
+                  />
                   <p className="text-sm text-muted-foreground">
-                    فایل را اینجا بکشید یا کلیک کنید
+                    {importMethod === 'excel' 
+                      ? 'فایل Excel را اینجا بکشید یا کلیک کنید'
+                      : 'فایل ZIP را اینجا بکشید یا کلیک کنید'}
                   </p>
                   <Button
                     variant="outline"

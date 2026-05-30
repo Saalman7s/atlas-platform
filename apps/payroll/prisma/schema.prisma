@@ -111,13 +111,14 @@ model OTP {
 
 // Monthly payroll record for a specific month/year
 model MonthlyPayroll {
-  id          String   @id @default(cuid())
-  contractId  String
-  month       Int      // 1-12
-  year        Int      // Jalali year (e.g., 1405)
-  workDays    Int      @default(31) // Total work days in month
-  status      String   @default("draft") // draft, finalized, paid
-  finalizedAt DateTime?
+ id          String   @id @default(cuid())
+ contractId  String
+ month       Int      // 1-12
+ year        Int      // Jalali year (e.g., 1405)
+ importMethod String  @default("excel") // "excel" | "image"
+ workDays    Int      @default(31) // Total work days in month
+ status      String   @default("draft") // draft, finalized, paid
+ finalizedAt DateTime?
   finalizedBy String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

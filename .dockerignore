@@ -27,3 +27,7 @@
 docs
 *.log
 *.tsbuildinfo
+
+# ── Uploaded files ────────────────────────────────────────
+apps/*/public/uploads/
+public/uploads/

@@ -109,6 +109,9 @@ COPY --from=builder /app/node_modules/@prisma/engines-version ./node_modules/@pr
 COPY --from=builder /app/node_modules/@prisma/fetch-engine ./node_modules/@prisma/fetch-engine
 COPY --from=builder /app/node_modules/@prisma/get-platform ./node_modules/@prisma/get-platform
 COPY --from=builder /app/node_modules/jiti ./node_modules/jiti
+
+# Copy bcryptjs for seed scripts
+COPY --from=builder /app/node_modules/bcryptjs ./node_modules/bcryptjs
 RUN mkdir -p node_modules/.bin && \
     ln -sf ../prisma/build/index.js node_modules/.bin/prisma
 

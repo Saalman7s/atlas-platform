@@ -74,7 +74,7 @@ export function SidebarMenu() {
     }
     return (
       <AccordionMenuItem key={index} value={item.path || ''} className="text-sm font-medium">
-        <Link href={item.path || '#'} className="flex items-center justify-between grow gap-2">
+        <Link href={item.path || '#'} className="flex items-center grow gap-2">
           {item.icon && <item.icon data-slot="accordion-menu-icon" />}
           <span data-slot="accordion-menu-title">{item.title}</span>
         </Link>

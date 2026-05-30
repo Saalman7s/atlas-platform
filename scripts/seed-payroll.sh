@@ -10,7 +10,7 @@ read -p "Continue? (yes/no): " confirm
 [ "$confirm" = "yes" ] || { echo "Aborted."; exit 1; }
 
 # Run seed on production server via SSH
-ssh -p 2488 aatilis.ir "docker exec atlas-payroll-prod node -e \"
+ssh -p 2488 193.151.145.132 "docker exec atlas-payroll-prod node -e \"
 const { PrismaClient } = require('@prisma/payroll-client');
 const bcrypt = require('bcryptjs');
 
@@ -18,6 +18,8 @@ async function seed() {
   const prisma = new PrismaClient();
   try {
     const hashedPassword = await bcrypt.hash('ParsHoonam@2025!Secure', 10);
+    
+    console.log('Creating/updating admin users...');
     
     await prisma.user.upsert({
       where: { email: 'aatilis@pars-hoonam.ir' },
@@ -45,12 +47,15 @@ async function seed() {
     
     console.log('✅ Users created: aatilis, zeynab.esfezari');
     console.log('🔐 Default password: ParsHoonam@2025!Secure');
+  } catch (error) {
+    console.error('❌ Seed failed:', error.message);
+    process.exit(1);
   } finally {
     await prisma.\\\$disconnect();
   }
 }
 
-seed().catch(console.error);
+seed();
 \""
 
 echo "✅ Payroll seed complete!"
