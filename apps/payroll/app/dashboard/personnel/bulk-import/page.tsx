@@ -1,9 +1,8 @@
-// Source: apps/etebar/app/dashboard/personnel/bulk-import/page.tsx
-// Adapted for Payroll Personnel with contractId
+// Source: Simplified personnel bulk import entry page
 
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Container } from '@/components/common/container'
 import {
@@ -12,30 +11,13 @@ import {
   ToolbarHeading,
   ToolbarTitle,
 } from '@/components/common/toolbar'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { FileUploadZone, ColumnMappingTable, PreviewTable } from './components'
+import { Button } from '@atlas/ui'
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
+import { Label } from '@atlas/ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import { toast } from 'sonner'
 import { KeenIcon } from '@/components/ui/keen-icon'
-import { analyzeExcelFile, type DetectedColumn, type SheetInfo } from '@atlas/excel-import'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Checkbox } from '@atlas/ui'
-import { RadioGroup, RadioGroupItem } from '@atlas/ui'
-
-const PERSONNEL_FIELDS = [
-  { value: 'firstName', label: 'نام', required: true },
-  { value: 'lastName', label: 'نام خانوادگی', required: true },
-  { value: 'nationalCode', label: 'کد ملی', required: true },
-  { value: 'mobile', label: 'موبایل', required: true },
-  { value: 'personnelCode', label: 'کد پرسنلی', required: true },
-  { value: 'joinDate', label: 'تاریخ استخدام', required: true },
-  { value: 'leaveDate', label: 'تاریخ ترک کار', required: false },
-]
-
-type Step = 'upload' | 'mapping' | 'preview'
-type ImportMode = 'CREATE' | 'UPDATE' | 'UPSERT'
+import { useQuery } from '@tanstack/react-query'
 
 interface Contract {
   id: string
@@ -46,466 +28,254 @@ interface Contract {
 
 export default function PersonnelBulkImportPage() {
   const router = useRouter()
-  const [step, setStep] = useState<Step>('upload')
-  const [selectedFile, setSelectedFile] = useState<File | null>(null)
-  const [analyzing, setAnalyzing] = useState(false)
-  const [importing, setImporting] = useState(false)
-  
-  const [sheets, setSheets] = useState<SheetInfo[]>([])
-  const [selectedSheetIndex, setSelectedSheetIndex] = useState<number>(0)
-  
-  const [analysisResult, setAnalysisResult] = useState<{
-    columns: DetectedColumn[]
-    sampleRows: any[][]
-    totalRows: number
-    dataStartRow: number
-  } | null>(null)
-  
-  const [mappings, setMappings] = useState<Record<number, string>>({})
-  const [importMode, setImportMode] = useState<ImportMode>('CREATE')
-  const [overwriteExisting, setOverwriteExisting] = useState(false)
-  
-  // Contract selection
-  const [contracts, setContracts] = useState<Contract[]>([])
-  const [selectedContractId, setSelectedContractId] = useState<string>('')
-  const [loadingContracts, setLoadingContracts] = useState(true)
+  const [contractId, setContractId] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [isDragging, setIsDragging] = useState(false)
 
-  // Load contracts on mount
-  useEffect(() => {
-    const fetchContracts = async () => {
-      try {
-        const res = await fetch('/api/payroll-contracts')
-        if (!res.ok) throw new Error('خطا در دریافت لیست پیمان‌ها')
-        const data = await res.json()
-        setContracts(data.contracts || [])
-      } catch (error: any) {
-        toast.error(error.message || 'خطا در دریافت لیست پیمان‌ها')
-      } finally {
-        setLoadingContracts(false)
-      }
-    }
-    fetchContracts()
-  }, [])
+  const { data: contractsData, isLoading: loadingContracts } = useQuery<{ contracts: Contract[] }>({
+    queryKey: ['payroll-contracts'],
+    queryFn: () => fetch('/api/payroll-contracts').then((r) => r.json()),
+  })
 
-  const handleFileSelect = (file: File) => {
-    setSelectedFile(file)
-    setAnalysisResult(null)
-    setMappings({})
-    setSheets([])
-    setSelectedSheetIndex(0)
-    setStep('upload')
+  const contracts = contractsData?.contracts || []
+
+  const handleDragEnter = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(true)
   }
 
-  const handleAnalyze = async () => {
-    if (!selectedFile) {
-      toast.error('لطفاً ابتدا فایل را انتخاب کنید')
-      return
-    }
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(false)
+  }
 
-    setAnalyzing(true)
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+  }
 
-    try {
-      const result = await analyzeExcelFile(selectedFile)
-      setSheets(result.sheets || [])
-      
-      // نمایش اولین شیت به صورت پیش‌فرض
-      const firstSheet = result.sheets?.[0] || result
-      setAnalysisResult({
-        columns: firstSheet.columns,
-        sampleRows: firstSheet.sampleRows,
-        totalRows: firstSheet.totalRows,
-        dataStartRow: firstSheet.dataStartRow,
-      })
-      
-      setStep('mapping')
-      
-      if (result.sheets && result.sheets.length > 1) {
-        toast.success(`فایل تحلیل شد: ${result.sheets.length} شیت یافت شد`)
-      } else {
-        toast.success(`فایل تحلیل شد: ${result.totalRows} ردیف داده`)
-      }
-    } catch (error: any) {
-      toast.error(error.message || 'خطا در تحلیل فایل')
-    } finally {
-      setAnalyzing(false)
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(false)
+
+    const files = Array.from(e.dataTransfer.files)
+    const excelFile = files.find((f) => f.name.endsWith('.xlsx') || f.name.endsWith('.xls'))
+    if (excelFile) {
+      setFile(excelFile)
+    } else {
+      toast.error('لطفاً یک فایل Excel انتخاب کنید')
     }
   }
 
-  const handleSheetChange = (sheetIndex: number) => {
-    setSelectedSheetIndex(sheetIndex)
-    const sheet = sheets[sheetIndex]
-    if (sheet) {
-      setAnalysisResult({
-        columns: sheet.columns,
-        sampleRows: sheet.sampleRows,
-        totalRows: sheet.totalRows,
-        dataStartRow: sheet.dataStartRow,
-      })
-      // پاک کردن mappings قبلی
-      setMappings({})
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files
+    if (files && files[0]) {
+      setFile(files[0])
     }
   }
 
-  const handleMappingChange = (columnIndex: number, dbField: string) => {
-    setMappings((prev) => ({
-      ...prev,
-      [columnIndex]: dbField,
-    }))
-  }
-
-  const handlePreview = () => {
-    if (!selectedContractId) {
+  const handleUpload = async () => {
+    if (!contractId) {
       toast.error('لطفاً پیمان را انتخاب کنید')
       return
     }
 
-    const requiredFields = PERSONNEL_FIELDS.filter((f) => f.required).map(
-      (f) => f.value
-    )
-    const mappedFields = Object.values(mappings).filter(v => v && v !== '__SKIP__')
-    const missingRequired = requiredFields.filter(
-      (f) => !mappedFields.includes(f)
-    )
-
-    if (missingRequired.length > 0) {
-      toast.error(
-        `فیلدهای ضروری نگاشت نشده‌اند: ${missingRequired.join(', ')}`
-      )
+    if (!file) {
+      toast.error('لطفاً فایل Excel را انتخاب کنید')
       return
     }
 
-    setStep('preview')
-  }
-
-  const handleImport = async () => {
-    if (!selectedFile || !analysisResult || !selectedContractId) return
-
-    setImporting(true)
+    setUploading(true)
 
     try {
       const formData = new FormData()
-      formData.append('file', selectedFile)
-      formData.append('mappings', JSON.stringify(mappings))
-      formData.append('startRow', String(analysisResult.dataStartRow))
-      formData.append('importMode', importMode)
-      formData.append('overwriteExisting', String(overwriteExisting))
-      formData.append('contractId', selectedContractId)
-      
-      // اگر چند شیت داریم، شیت انتخاب شده را ارسال می‌کنیم
-      if (sheets.length > 1) {
-        formData.append('sheetIndex', String(selectedSheetIndex))
-        formData.append('sheetName', sheets[selectedSheetIndex].name)
-      }
+      formData.append('file', file)
+      formData.append('contractId', contractId)
 
-      const res = await fetch('/api/payroll-personnel/bulk-import', {
+      const res = await fetch('/api/personnel/bulk-import', {
         method: 'POST',
         body: formData,
       })
 
-      const data = await res.json()
+      const result = await res.json()
 
-      if (!res.ok) {
-        throw new Error(data.error || 'خطا در وارد کردن داده‌ها')
+      if (result.success) {
+        toast.success('فایل با موفقیت آپلود شد')
+        router.push(`/dashboard/personnel/bulk-import/${result.importId}`)
+      } else {
+        toast.error(result.error || 'خطا در آپلود فایل')
       }
-
-      const message = importMode === 'CREATE' 
-        ? `${data.created || data.successCount} پرسنل با موفقیت ایجاد شد`
-        : importMode === 'UPDATE'
-        ? `${data.updated || data.successCount} پرسنل با موفقیت آپدیت شد`
-        : `${data.created} ایجاد، ${data.updated} آپدیت شد`
-      
-      toast.success(
-        `${message}${data.failureCount > 0 ? ` (${data.failureCount} خطا)` : ''}`
-      )
-      
-      // redirect به صفحه لیست پرسنل
-      router.push('/dashboard/personnel')
-    } catch (error: any) {
-      toast.error(error.message || 'خطا در وارد کردن داده‌ها')
+    } catch (error) {
+      console.error('Upload error:', error)
+      toast.error('خطا در آپلود فایل')
     } finally {
-      setImporting(false)
+      setUploading(false)
     }
-  }
-
-  const getContractLabel = (contract: Contract) => {
-    if (contract.province) {
-      return `${contract.name} - ${contract.province}${contract.city ? `، ${contract.city}` : ''}`
-    }
-    return contract.name
   }
 
   return (
-    <Container>
-      <Toolbar>
-        <ToolbarHeading>
-          <ToolbarTitle>ورود دسته‌ای پرسنل</ToolbarTitle>
-        </ToolbarHeading>
-        <ToolbarActions>
-          <Button variant="outline" onClick={() => router.back()}>
-            <KeenIcon icon="arrow-right" />
-            بازگشت
-          </Button>
-        </ToolbarActions>
-      </Toolbar>
+    <>
+      <Container>
+        <Toolbar>
+          <ToolbarHeading>
+            <ToolbarTitle>ورود تجمیعی پرسنل</ToolbarTitle>
+          </ToolbarHeading>
+          <ToolbarActions>
+            <Button
+              variant="outline"
+              onClick={() => router.push('/dashboard/personnel/bulk-import/history')}
+            >
+              <KeenIcon icon="time" className="me-2" />
+              تاریخچه
+            </Button>
+            <Button variant="outline" onClick={() => router.push('/dashboard/personnel')}>
+              <KeenIcon icon="arrow-right" className="me-2" />
+              بازگشت
+            </Button>
+          </ToolbarActions>
+        </Toolbar>
+      </Container>
 
-      <div className="grid gap-6">
-        {/* Progress Steps */}
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div
-                  className={`flex items-center justify-center w-10 h-10 rounded-full ${
-                    step === 'upload'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-muted text-muted-foreground'
-                  }`}
-                >
-                  1
-                </div>
-                <span className="font-medium">انتخاب فایل</span>
-              </div>
-              <div className="flex-1 h-px bg-border mx-4" />
-              <div className="flex items-center gap-4">
-                <div
-                  className={`flex items-center justify-center w-10 h-10 rounded-full ${
-                    step === 'mapping'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-muted text-muted-foreground'
-                  }`}
-                >
-                  2
-                </div>
-                <span className="font-medium">نگاشت ستون‌ها</span>
-              </div>
-              <div className="flex-1 h-px bg-border mx-4" />
-              <div className="flex items-center gap-4">
-                <div
-                  className={`flex items-center justify-center w-10 h-10 rounded-full ${
-                    step === 'preview'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-muted text-muted-foreground'
-                  }`}
-                >
-                  3
-                </div>
-                <span className="font-medium">پیش‌نمایش و ورود</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Step 1: Upload */}
-        {step === 'upload' && (
+      <Container>
+        <div className="flex flex-col gap-5 lg:gap-7.5">
           <Card>
             <CardHeader>
-              <CardTitle>انتخاب فایل اکسل</CardTitle>
+              <CardTitle>آپلود فایل Excel</CardTitle>
             </CardHeader>
             <CardContent>
-              <FileUploadZone
-                onFileSelect={handleFileSelect}
-                selectedFile={selectedFile}
-              />
-              {selectedFile && (
-                <div className="mt-6 flex justify-end">
-                  <Button onClick={handleAnalyze} disabled={analyzing}>
-                    {analyzing ? (
-                      <>
-                        <KeenIcon icon="loading" className="animate-spin" />
-                        در حال تحلیل...
-                      </>
-                    ) : (
-                      <>
-                        <KeenIcon icon="arrow-left" />
-                        تحلیل فایل
-                      </>
-                    )}
-                  </Button>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Step 2: Mapping */}
-        {step === 'mapping' && analysisResult && (
-          <>
-            {/* Sheet Selector */}
-            {sheets.length > 1 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>انتخاب شیت</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center gap-4">
-                    <Label>شیت:</Label>
-                    <Select
-                      value={String(selectedSheetIndex)}
-                      onValueChange={(v) => handleSheetChange(parseInt(v, 10))}
-                    >
-                      <SelectTrigger className="w-64">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {sheets.map((sheet, idx) => (
-                          <SelectItem key={idx} value={String(idx)}>
-                            {sheet.name} ({sheet.totalRows} ردیف)
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Contract Selection */}
-            <Card>
-              <CardHeader>
-                <CardTitle>انتخاب پیمان</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center gap-4">
-                  <Label>پیمان مقصد:</Label>
-                  <Select
-                    value={selectedContractId}
-                    onValueChange={setSelectedContractId}
-                    disabled={loadingContracts}
-                  >
-                    <SelectTrigger className="w-96">
-                      <SelectValue placeholder="انتخاب پیمان" />
+              <div className="flex flex-col gap-5">
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="contract">انتخاب پیمان *</Label>
+                  <Select value={contractId} onValueChange={setContractId} disabled={loadingContracts}>
+                    <SelectTrigger id="contract">
+                      <SelectValue placeholder="پیمان را انتخاب کنید" />
                     </SelectTrigger>
                     <SelectContent>
                       {contracts.map((contract) => (
                         <SelectItem key={contract.id} value={contract.id}>
-                          {getContractLabel(contract)}
+                          {contract.name}
+                          {contract.province && ` - ${contract.province}`}
+                          {contract.city && `، ${contract.city}`}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
-                <Alert className="mt-4">
-                  <AlertDescription>
-                    تمام پرسنل‌های وارد شده به پیمان انتخاب شده تخصیص می‌یابند
-                  </AlertDescription>
-                </Alert>
-              </CardContent>
-            </Card>
 
-            {/* Import Mode */}
-            <Card>
-              <CardHeader>
-                <CardTitle>حالت ورود داده</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <RadioGroup value={importMode} onValueChange={(v) => setImportMode(v as ImportMode)}>
-                  <div className="flex items-center space-x-2 space-x-reverse">
-                    <RadioGroupItem value="CREATE" id="mode-create" />
-                    <Label htmlFor="mode-create" className="cursor-pointer">
-                      ایجاد فقط (CREATE) - فقط رکوردهای جدید ایجاد شوند
-                    </Label>
-                  </div>
-                  <div className="flex items-center space-x-2 space-x-reverse mt-3">
-                    <RadioGroupItem value="UPDATE" id="mode-update" />
-                    <Label htmlFor="mode-update" className="cursor-pointer">
-                      آپدیت فقط (UPDATE) - فقط رکوردهای موجود آپدیت شوند
-                    </Label>
-                  </div>
-                  <div className="flex items-center space-x-2 space-x-reverse mt-3">
-                    <RadioGroupItem value="UPSERT" id="mode-upsert" />
-                    <Label htmlFor="mode-upsert" className="cursor-pointer">
-                      ایجاد یا آپدیت (UPSERT) - اگر وجود داشت آپدیت، وگرنه ایجاد
-                    </Label>
-                  </div>
-                </RadioGroup>
+                <div
+                  className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
+                    isDragging
+                      ? 'border-primary bg-primary/5'
+                      : 'border-border hover:border-primary/50'
+                  }`}
+                  onDragEnter={handleDragEnter}
+                  onDragLeave={handleDragLeave}
+                  onDragOver={handleDragOver}
+                  onDrop={handleDrop}
+                >
+                  <input
+                    type="file"
+                    id="file-upload"
+                    className="hidden"
+                    accept=".xlsx,.xls"
+                    onChange={handleFileSelect}
+                  />
+                  <label htmlFor="file-upload" className="cursor-pointer">
+                    <div className="flex flex-col items-center gap-3">
+                      <KeenIcon icon="file-up" className="text-5xl text-muted-foreground" />
+                      {file ? (
+                        <>
+                          <p className="text-sm font-medium">{file.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {(file.size / 1024).toFixed(2)} KB
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-sm font-medium">
+                            فایل Excel را اینجا بکشید یا کلیک کنید
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            فرمت‌های مجاز: .xlsx, .xls (حداکثر 10MB)
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  </label>
+                </div>
 
-                {(importMode === 'UPDATE' || importMode === 'UPSERT') && (
-                  <div className="flex items-center space-x-2 space-x-reverse mt-4">
-                    <Checkbox
-                      id="overwrite"
-                      checked={overwriteExisting}
-                      onCheckedChange={(checked) => setOverwriteExisting(checked as boolean)}
-                    />
-                    <Label htmlFor="overwrite" className="cursor-pointer">
-                      بازنویسی فیلدهای موجود (اگر غیرفعال باشد، فقط فیلدهای خالی پر می‌شوند)
-                    </Label>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Column Mapping */}
-            <Card>
-              <CardHeader>
-                <CardTitle>نگاشت ستون‌ها</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ColumnMappingTable
-                  columns={analysisResult.columns}
-                  mappings={mappings}
-                  onMappingChange={handleMappingChange}
-                  fields={PERSONNEL_FIELDS}
-                />
-                <div className="mt-6 flex justify-between">
-                  <Button variant="outline" onClick={() => setStep('upload')}>
-                    <KeenIcon icon="arrow-right" />
-                    بازگشت
-                  </Button>
-                  <Button onClick={handlePreview}>
-                    <KeenIcon icon="arrow-left" />
-                    پیش‌نمایش
+                <div className="flex justify-end gap-3">
+                  {file && (
+                    <Button
+                      variant="outline"
+                      onClick={() => setFile(null)}
+                      disabled={uploading}
+                    >
+                      حذف فایل
+                    </Button>
+                  )}
+                  <Button
+                    onClick={handleUpload}
+                    disabled={!contractId || !file || uploading}
+                  >
+                    {uploading ? (
+                      <>
+                        <KeenIcon icon="loading" className="me-2 animate-spin" />
+                        در حال آپلود...
+                      </>
+                    ) : (
+                      <>
+                        <KeenIcon icon="check" className="me-2" />
+                        آپلود و ادامه
+                      </>
+                    )}
                   </Button>
                 </div>
-              </CardContent>
-            </Card>
-          </>
-        )}
-
-        {/* Step 3: Preview */}
-        {step === 'preview' && analysisResult && (
-          <Card>
-            <CardHeader>
-              <CardTitle>پیش‌نمایش داده‌ها</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Alert className="mb-4">
-                <AlertDescription>
-                  {analysisResult.totalRows} ردیف داده وارد خواهد شد
-                  {sheets.length > 1 && ` از شیت "${sheets[selectedSheetIndex].name}"`}
-                  {' '}به پیمان "{contracts.find(c => c.id === selectedContractId)?.name}"
-                  {importMode === 'UPDATE' && ' (فقط رکوردهای موجود آپدیت می‌شوند)'}
-                  {importMode === 'UPSERT' && ' (ایجاد یا آپدیت)'}
-                </AlertDescription>
-              </Alert>
-              <PreviewTable
-                columns={analysisResult.columns}
-                sampleRows={analysisResult.sampleRows}
-                mappings={mappings}
-                fields={PERSONNEL_FIELDS}
-              />
-              <div className="mt-6 flex justify-between">
-                <Button variant="outline" onClick={() => setStep('mapping')}>
-                  <KeenIcon icon="arrow-right" />
-                  بازگشت
-                </Button>
-                <Button onClick={handleImport} disabled={importing}>
-                  {importing ? (
-                    <>
-                      <KeenIcon icon="loading" className="animate-spin" />
-                      در حال وارد کردن...
-                    </>
-                  ) : (
-                    <>
-                      <KeenIcon icon="check" />
-                      وارد کردن داده‌ها
-                    </>
-                  )}
-                </Button>
               </div>
             </CardContent>
           </Card>
-        )}
-      </div>
-    </Container>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>راهنما</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-col gap-3 text-sm text-muted-foreground">
+                <p>
+                  <strong>مرحله 1:</strong> پیمان مورد نظر را انتخاب کنید
+                </p>
+                <p>
+                  <strong>مرحله 2:</strong> فایل Excel حاوی اطلاعات پرسنل را آپلود کنید
+                </p>
+                <p>
+                  <strong>مرحله 3:</strong> ستون‌های فایل Excel را با فیلدهای سیستم تطبیق دهید
+                </p>
+                <p>
+                  <strong>مرحله 4:</strong> حالت import (ایجاد، بروزرسانی، یا هر دو) را انتخاب کنید
+                </p>
+                <p>
+                  <strong>مرحله 5:</strong> پردازش نهایی و ثبت پرسنل
+                </p>
+                <div className="mt-3 p-3 bg-muted rounded-lg">
+                  <p className="font-medium mb-2">فیلدهای الزامی:</p>
+                  <ul className="list-disc list-inside space-y-1">
+                    <li>نام</li>
+                    <li>نام خانوادگی</li>
+                    <li>کد ملی (10 رقم)</li>
+                    <li>موبایل (11 رقم، شروع با 09)</li>
+                    <li>کد پرسنلی</li>
+                    <li>تاریخ استخدام</li>
+                  </ul>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </Container>
+    </>
   )
 }

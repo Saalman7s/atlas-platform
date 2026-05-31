@@ -68,7 +68,9 @@
 ### ✅ پرسنل (Personnel)
 - `app/dashboard/personnel/page.tsx` — لیست کل پرسنل (همه پیمان‌ها)
 - `app/dashboard/personnel/new/page.tsx` — افزودن پرسنل جدید
-- `app/dashboard/personnel/bulk-import/page.tsx` — ورود دسته‌ای پرسنل از اکسل
+- `app/dashboard/personnel/bulk-import/page.tsx` — ورود دسته‌ای پرسنل (صفحه آپلود)
+- `app/dashboard/personnel/bulk-import/[id]/page.tsx` — تطبیق ستون‌ها و پردازش
+- `app/dashboard/personnel/bulk-import/history/page.tsx` — تاریخچه ورود دسته‌ای
 
 ### ✅ حقوق ماهانه (Monthly Payroll)
 - `app/dashboard/monthly-payroll/page.tsx` — لیست دوره‌های حقوقی
@@ -112,7 +114,10 @@
 - `GET /api/payroll-personnel/[id]` — جزئیات پرسنل
 - `PATCH /api/payroll-personnel/[id]` — ویرایش پرسنل
 - `DELETE /api/payroll-personnel/[id]` — حذف پرسنل
-- `POST /api/payroll-personnel/bulk-import` — ورود دسته‌ای پرسنل از اکسل
+- `POST /api/personnel/bulk-import` — آپلود فایل Excel پرسنل
+- `GET /api/personnel/bulk-import` — لیست تاریخچه import
+- `GET /api/personnel/bulk-import/[id]` — جزئیات یک import
+- `POST /api/personnel/bulk-import/[id]/process` — پردازش و ثبت پرسنل
 
 ### ✅ Monthly Payroll APIs
 - `GET /api/monthly-payroll` — لیست دوره‌های حقوقی
