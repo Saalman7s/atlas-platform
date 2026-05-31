@@ -27,8 +27,8 @@ model User {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  personnelImports        PersonnelImport[]
   managedPayrollContracts PayrollContract[] @relation("PayrollContractManager")
-  uploadedPayslips        Payslip[]         @relation("PayslipUploader")
 }
 
 model PayrollContract {
@@ -46,6 +46,7 @@ model PayrollContract {
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
   monthlyPayrolls MonthlyPayroll[]
+  personnelImports PersonnelImport[]
   payrollConfig   PayrollConfig?
 
   @@index([managerUserId])
@@ -64,7 +65,6 @@ model PayrollPersonnel {
   joinDate      DateTime
   leaveDate     DateTime?
   isActive      Boolean         @default(true)
-  payslips      Payslip[]
   payrollItems  PayrollItem[]
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
@@ -75,27 +75,6 @@ model PayrollPersonnel {
   @@index([personnelCode])
   @@index([isActive])
   @@index([deletedAt])
-}
-
-model Payslip {
-  id           String           @id @default(cuid())
-  personnelId  String
-  personnel    PayrollPersonnel @relation(fields: [personnelId], references: [id])
-  month        Int
-  year         Int
-  fileUrl      String
-  fileType     String
-  uploadedById String
-  uploadedBy   User             @relation("PayslipUploader", fields: [uploadedById], references: [id])
-  uploadType   String
-  status       String           @default("success")
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
-
-  @@unique([personnelId, month, year])
-  @@index([personnelId])
-  @@index([month, year])
-  @@index([uploadedById])
 }
 
 model OTP {
@@ -251,4 +230,41 @@ model PayrollConfig {
   contract    PayrollContract @relation(fields: [contractId], references: [id])
 
   @@index([contractId])
+}
+
+// Personnel bulk import tracking
+model PersonnelImport {
+  id            String   @id @default(cuid())
+  contractId    String
+  fileName      String
+  fileSize      Int
+  status        String   @default("PENDING") // PENDING, PROCESSING, COMPLETED, FAILED
+  uploadedAt    DateTime @default(now())
+  processedAt   DateTime?
+  uploadedById  String
+  errorMessage  String?
+  
+  // Column mapping: maps Excel column names to our field names
+  columnMapping Json?    // { "نام": "firstName", "کد ملی": "nationalCode", ... }
+  
+  // Summary statistics
+  summary       Json?    // { total, created, updated, skipped, errors }
+  
+  // Detailed report of each row
+  report        Json?    // Array of { rowNumber, status, data, message }
+  
+  // Import mode
+  importMode    String   @default("CREATE") // CREATE, UPDATE, UPSERT
+  overwriteExisting Boolean @default(false)
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  contract      PayrollContract @relation(fields: [contractId], references: [id])
+  uploadedBy    User            @relation(fields: [uploadedById], references: [id])
+
+  @@index([contractId])
+  @@index([uploadedById])
+  @@index([status])
+  @@index([uploadedAt])
 }

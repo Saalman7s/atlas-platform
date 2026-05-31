@@ -1,0 +1,323 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
+import { db } from '@/lib/db'
+
+// Helper to parse date (supports both Jalali and Gregorian)
+function parseDate(value: any): Date | null {
+  if (!value) return null
+  
+  const str = String(value).trim()
+  
+  // Try Jalali format: 1402/01/01
+  if (str.match(/^\d{4}\/\d{1,2}\/\d{1,2}$/)) {
+    const [year, month, day] = str.split('/').map(Number)
+    // Simple conversion (approximate) - for production use a proper library
+    const gregorianYear = year + 621
+    return new Date(gregorianYear, month - 1, day)
+  }
+  
+  // Try ISO format or other standard formats
+  const date = new Date(str)
+  if (!isNaN(date.getTime())) {
+    return date
+  }
+  
+  return null
+}
+
+// Helper to normalize mobile number
+function normalizeMobile(value: any): string {
+  if (!value) return ''
+  
+  let mobile = String(value).trim().replace(/\s+/g, '')
+  
+  // Remove +98 or 0098 prefix
+  mobile = mobile.replace(/^(\+98|0098)/, '0')
+  
+  // Ensure it starts with 09
+  if (!mobile.startsWith('0') && mobile.length === 10) {
+    mobile = '0' + mobile
+  }
+  
+  return mobile
+}
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const session = await getServerSession(authOptions)
+    if (!session?.user) {
+      return NextResponse.json({ error: 'غیرمجاز' }, { status: 401 })
+    }
+
+    const body = await req.json()
+    const { columnMapping, importMode, overwriteExisting } = body
+
+    if (!columnMapping) {
+      return NextResponse.json({ error: 'تطبیق ستون‌ها ارسال نشده است' }, { status: 400 })
+    }
+
+    // Get import record
+    const importRecord = await db.personnelImport.findUnique({
+      where: { id: params.id },
+    })
+
+    if (!importRecord) {
+      return NextResponse.json({ error: 'رکورد یافت نشد' }, { status: 404 })
+    }
+
+    if (importRecord.status !== 'PENDING') {
+      return NextResponse.json(
+        { error: 'این رکورد قبلاً پردازش شده است' },
+        { status: 400 }
+      )
+    }
+
+    // Update status to PROCESSING
+    await db.personnelImport.update({
+      where: { id: params.id },
+      data: {
+        status: 'PROCESSING',
+        columnMapping,
+        importMode,
+        overwriteExisting,
+      },
+    })
+
+    // Get all rows from report
+    const allRows = importRecord.report as any[]
+    const headers = allRows[0] as any[]
+    const dataRows = allRows.slice(1)
+
+    const results = []
+    let created = 0
+    let updated = 0
+    let skipped = 0
+    let errors = 0
+
+    // Process each row
+    for (let i = 0; i < dataRows.length; i++) {
+      const row = dataRows[i] as any[]
+      const rowNumber = i + 2 // Excel row number (header is row 1)
+
+      try {
+        // Extract data based on column mapping
+        const rowData: any = {}
+        headers.forEach((header: string, index: number) => {
+          rowData[header] = row[index]
+        })
+
+        // Map to personnel fields
+        const personnelData: any = {}
+        Object.entries(columnMapping).forEach(([field, excelColumn]) => {
+          if (excelColumn) {
+            personnelData[field] = rowData[excelColumn as string]
+          }
+        })
+
+        // Validate required fields
+        const requiredFields = ['firstName', 'lastName', 'nationalCode', 'mobile', 'personnelCode', 'joinDate']
+        const missingFields = requiredFields.filter((f) => !personnelData[f])
+
+        if (missingFields.length > 0) {
+          results.push({
+            rowNumber,
+            status: 'error',
+            data: personnelData,
+            message: `فیلدهای الزامی خالی است: ${missingFields.join('، ')}`,
+          })
+          errors++
+          continue
+        }
+
+        // Normalize data
+        const firstName = String(personnelData.firstName).trim()
+        const lastName = String(personnelData.lastName).trim()
+        const nationalCode = String(personnelData.nationalCode).trim()
+        const mobile = normalizeMobile(personnelData.mobile)
+        const personnelCode = String(personnelData.personnelCode).trim()
+        const joinDate = parseDate(personnelData.joinDate)
+
+        if (!joinDate) {
+          results.push({
+            rowNumber,
+            status: 'error',
+            data: personnelData,
+            message: 'تاریخ استخدام نامعتبر است',
+          })
+          errors++
+          continue
+        }
+
+        // Validate mobile format
+        if (!mobile.match(/^09\d{9}$/)) {
+          results.push({
+            rowNumber,
+            status: 'error',
+            data: personnelData,
+            message: 'شماره موبایل نامعتبر است (باید 11 رقم و با 09 شروع شود)',
+          })
+          errors++
+          continue
+        }
+
+        // Check if personnel exists
+        const existing = await db.payrollPersonnel.findFirst({
+          where: {
+            OR: [
+              { nationalCode },
+              { mobile },
+            ],
+          },
+        })
+
+        if (existing) {
+          if (importMode === 'CREATE') {
+            results.push({
+              rowNumber,
+              status: 'skipped',
+              data: personnelData,
+              message: 'پرسنل با این کد ملی یا موبایل قبلاً ثبت شده است',
+            })
+            skipped++
+            continue
+          }
+
+          // UPDATE or UPSERT mode
+          const updateData: any = {}
+
+          if (overwriteExisting) {
+            // Overwrite all fields
+            updateData.firstName = firstName
+            updateData.lastName = lastName
+            updateData.personnelCode = personnelCode
+            updateData.joinDate = joinDate
+            updateData.contractId = importRecord.contractId
+          } else {
+            // Only update empty fields
+            if (!existing.firstName) updateData.firstName = firstName
+            if (!existing.lastName) updateData.lastName = lastName
+            if (!existing.personnelCode) updateData.personnelCode = personnelCode
+            if (!existing.joinDate) updateData.joinDate = joinDate
+          }
+
+          if (Object.keys(updateData).length > 0) {
+            await db.payrollPersonnel.update({
+              where: { id: existing.id },
+              data: updateData,
+            })
+
+            results.push({
+              rowNumber,
+              status: 'updated',
+              data: personnelData,
+              personnelId: existing.id,
+              message: 'به‌روزرسانی شد',
+            })
+            updated++
+          } else {
+            results.push({
+              rowNumber,
+              status: 'skipped',
+              data: personnelData,
+              personnelId: existing.id,
+              message: 'بدون تغییر',
+            })
+            skipped++
+          }
+        } else {
+          if (importMode === 'UPDATE') {
+            results.push({
+              rowNumber,
+              status: 'skipped',
+              data: personnelData,
+              message: 'پرسنل یافت نشد (حالت UPDATE)',
+            })
+            skipped++
+            continue
+          }
+
+          // CREATE or UPSERT mode
+          const newPersonnel = await db.payrollPersonnel.create({
+            data: {
+              firstName,
+              lastName,
+              nationalCode,
+              mobile,
+              personnelCode,
+              joinDate,
+              contractId: importRecord.contractId,
+              isActive: true,
+            },
+          })
+
+          results.push({
+            rowNumber,
+            status: 'created',
+            data: personnelData,
+            personnelId: newPersonnel.id,
+            message: 'ایجاد شد',
+          })
+          created++
+        }
+      } catch (error: any) {
+        console.error(`Error processing row ${rowNumber}:`, error)
+        results.push({
+          rowNumber,
+          status: 'error',
+          data: {},
+          message: error.message || 'خطای نامشخص',
+        })
+        errors++
+      }
+    }
+
+    // Update import record with results
+    await db.personnelImport.update({
+      where: { id: params.id },
+      data: {
+        status: 'COMPLETED',
+        processedAt: new Date(),
+        summary: {
+          totalRows: dataRows.length,
+          created,
+          updated,
+          skipped,
+          errors,
+        },
+        report: results,
+      },
+    })
+
+    return NextResponse.json({
+      success: true,
+      summary: {
+        total: dataRows.length,
+        created,
+        updated,
+        skipped,
+        errors,
+      },
+    })
+  } catch (error: any) {
+    console.error('Process import error:', error)
+
+    // Update status to FAILED
+    try {
+      await db.personnelImport.update({
+        where: { id: params.id },
+        data: {
+          status: 'FAILED',
+          errorMessage: error.message,
+        },
+      })
+    } catch (updateError) {
+      console.error('Failed to update import status:', updateError)
+    }
+
+    return NextResponse.json({ error: 'خطا در پردازش' }, { status: 500 })
+  }
+}
