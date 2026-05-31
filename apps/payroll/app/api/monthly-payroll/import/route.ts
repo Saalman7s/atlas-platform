@@ -73,22 +73,24 @@ export async function POST(req: NextRequest) {
     let month: number
     let year: number
     
-    if (importMethod === 'image') {
-      // برای روش تصویری، سال و ماه باید از formData بیاید
-      const monthStr = formData.get('month') as string
-      const yearStr = formData.get('year') as string
-      
-      if (!monthStr || !yearStr) {
-        return NextResponse.json({ error: 'برای روش تصویری، سال و ماه الزامی است' }, { status: 400 })
-      }
-      
+    // سال و ماه از formData می‌گیریم (برای هر دو روش Excel و Image)
+    const monthStr = formData.get('month') as string
+    const yearStr = formData.get('year') as string
+    
+    if (monthStr && yearStr) {
       month = parseInt(monthStr)
       year = parseInt(yearStr)
-    } else {
+    } else if (importMethod === 'excel') {
       // Parse Excel file
+      // اگر ماه و سال در formData نبود، از فایل Excel بخون (برای سازگاری با کد قدیمی)
       const parsedData = parsePayrollExcel(buffer)
       month = parsedData.month
       year = parsedData.year
+    } else {
+      return NextResponse.json(
+        { error: 'سال و ماه الزامی است' },
+        { status: 400 }
+      )
     }
 
     // Check if monthly payroll already exists (skip if existingPayrollId provided)
