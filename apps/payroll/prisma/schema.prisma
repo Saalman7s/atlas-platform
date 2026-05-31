@@ -28,6 +28,7 @@ model User {
   updatedAt   DateTime  @updatedAt
 
   personnelImports        PersonnelImport[]
+  payrollImports          PayrollImport[]
   managedPayrollContracts PayrollContract[] @relation("PayrollContractManager")
 }
 
@@ -47,6 +48,7 @@ model PayrollContract {
   updatedAt     DateTime           @updatedAt
   monthlyPayrolls MonthlyPayroll[]
   personnelImports PersonnelImport[]
+  payrollImports   PayrollImport[]
   payrollConfig   PayrollConfig?
 
   @@index([managerUserId])
@@ -107,6 +109,7 @@ model MonthlyPayroll {
 
   contract      PayrollContract @relation(fields: [contractId], references: [id])
   payrollItems  PayrollItem[]
+  payrollImports PayrollImport[]
 
   @@unique([contractId, month, year])
   @@index([contractId])
@@ -264,6 +267,47 @@ model PersonnelImport {
   uploadedBy    User            @relation(fields: [uploadedById], references: [id])
 
   @@index([contractId])
+  @@index([uploadedById])
+  @@index([status])
+  @@index([uploadedAt])
+}
+
+// Monthly payroll bulk import tracking (for salary data with dynamic column mapping)
+model PayrollImport {
+  id                String   @id @default(cuid())
+  monthlyPayrollId  String?  // null until processed
+  contractId        String
+  month             Int
+  year              Int
+  fileName          String
+  fileSize          Int
+  status            String   @default("PENDING") // PENDING, PROCESSING, COMPLETED, FAILED
+  uploadedAt        DateTime @default(now())
+  processedAt       DateTime?
+  uploadedById      String
+  errorMessage      String?
+  
+  // Column mapping: maps Excel column names to PayrollItem fields
+  columnMapping     Json?    // { "مزد پایه": "baseWage", "خالص پرداختی": "netPay", ... }
+  
+  // Summary statistics
+  summary           Json?    // { total, created, updated, skipped, errors, autoCreatedPersonnel }
+  
+  // Detailed report of each row
+  report            Json?    // Array of { rowNumber, status, data, message }
+  
+  // Auto-create personnel if not found
+  autoCreatePersonnel Boolean @default(true)
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  contract          PayrollContract  @relation(fields: [contractId], references: [id])
+  monthlyPayroll    MonthlyPayroll?  @relation(fields: [monthlyPayrollId], references: [id])
+  uploadedBy        User             @relation(fields: [uploadedById], references: [id])
+
+  @@index([contractId])
+  @@index([monthlyPayrollId])
   @@index([uploadedById])
   @@index([status])
   @@index([uploadedAt])
