@@ -43,3 +43,14 @@ export function getJalaliYear(date: Date = new Date()): number {
   const year = parseInt(jalaliStr.replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d).toString()))
   return isNaN(year) ? 1400 : year
 }
+
+/**
+ * استخراج ماه شمسی از تاریخ
+ * @param date تاریخ میلادی
+ * @returns ماه شمسی (1-12)
+ */
+export function getJalaliMonth(date: Date = new Date()): number {
+  const jalaliStr = date.toLocaleDateString('fa-IR', { month: 'numeric' })
+  const month = parseInt(jalaliStr.replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d).toString()))
+  return isNaN(month) ? 1 : month
+}

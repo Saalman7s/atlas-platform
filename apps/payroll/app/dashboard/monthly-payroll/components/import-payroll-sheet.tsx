@@ -1,6 +1,7 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/account/members/import-members/
 'use client'
 
+import { PayrollPeriodSelector } from './payroll-period-selector'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -25,6 +26,7 @@ import { Label } from '@/components/ui/label'
 import { Alert, AlertIcon, AlertTitle, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
+import { getJalaliYear, getJalaliMonth } from '@atlas/persian-date'
 
 interface Contract {
   id: string
@@ -48,8 +50,8 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange, onSucce
   const setOpen = onOpenChange || setInternalOpen
   const [contractId, setContractId] = useState('')
   const [importMethod, setImportMethod] = useState<'excel' | 'image'>('excel')
-  const [year, setYear] = useState(1403)
-  const [month, setMonth] = useState(1)
+  const [year, setYear] = useState(getJalaliYear())
+  const [month, setMonth] = useState(getJalaliMonth())
   const [file, setFile] = useState<File | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [conflictData, setConflictData] = useState<any>(null)
@@ -192,12 +194,10 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange, onSucce
     const formData = new FormData()
     formData.append('contractId', contractId)
     formData.append('importMethod', importMethod)
+    formData.append('month', month.toString())
+    formData.append('year', year.toString())
     if (existingPayrollId) {
       formData.append('existingPayrollId', existingPayrollId)
-    }
-    if (importMethod === 'image') {
-      formData.append('month', month.toString())
-      formData.append('year', year.toString())
     }
     formData.append('file', file)
     if (conflictData) {
@@ -288,69 +288,15 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange, onSucce
             </AlertDescription>
           </Alert>
 
-          <div className="space-y-2">
-            <Label htmlFor="contract">پیمان</Label>
-            <Select value={contractId} onValueChange={setContractId}>
-              <SelectTrigger id="contract">
-                <SelectValue placeholder="انتخاب پیمان" />
-              </SelectTrigger>
-              <SelectContent>
-                {contracts.map((contract) => (
-                  <SelectItem key={contract.id} value={contract.id}>
-                    {contract.name}{contract.province ? ` - ${contract.province}` : ''}{contract.city ? `، ${contract.city}` : ''}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {importMethod === 'image' && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label htmlFor="year">سال شمسی</Label>
-                <Select value={year.toString()} onValueChange={(v) => setYear(parseInt(v))}>
-                  <SelectTrigger id="year">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[1400, 1401, 1402, 1403, 1404, 1405].map((y) => (
-                      <SelectItem key={y} value={y.toString()}>
-                        {y}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="month">ماه شمسی</Label>
-                <Select value={month.toString()} onValueChange={(v) => setMonth(parseInt(v))}>
-                  <SelectTrigger id="month">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[
-                      { value: 1, label: 'فروردین' },
-                      { value: 2, label: 'اردیبهشت' },
-                      { value: 3, label: 'خرداد' },
-                      { value: 4, label: 'تیر' },
-                      { value: 5, label: 'مرداد' },
-                      { value: 6, label: 'شهریور' },
-                      { value: 7, label: 'مهر' },
-                      { value: 8, label: 'آبان' },
-                      { value: 9, label: 'آذر' },
-                      { value: 10, label: 'دی' },
-                      { value: 11, label: 'بهمن' },
-                      { value: 12, label: 'اسفند' },
-                    ].map((m) => (
-                      <SelectItem key={m.value} value={m.value.toString()}>
-                        {m.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          )}
+          <PayrollPeriodSelector
+            contractId={contractId}
+            onContractChange={setContractId}
+            year={year}
+            onYearChange={setYear}
+            month={month}
+            onMonthChange={setMonth}
+            contracts={contracts}
+          />
 
           <div className="space-y-2">
             <Label>{importMethod === 'excel' ? 'فایل Excel' : 'فایل فشرده (ZIP)'}</Label>
