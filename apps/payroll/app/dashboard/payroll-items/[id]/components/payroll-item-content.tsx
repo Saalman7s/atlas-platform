@@ -116,6 +116,11 @@ const PayrollItemContent = ({ item, isLoading }: PayrollItemContentProps) => {
     return num.toLocaleString('fa-IR')
   }
 
+  const roundDown = (num: number | undefined | null) => {
+    if (num === undefined || num === null) return 0
+    return Math.floor(num / 1000) * 1000
+  }
+
   return (
     <>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -300,19 +305,25 @@ const PayrollItemContent = ({ item, isLoading }: PayrollItemContentProps) => {
                 <div className="p-4 bg-success/10 rounded-lg">
                   <p className="text-sm text-muted-foreground mb-1">جمع دریافتی</p>
                   <p className="text-xl font-bold text-success">
-                    {formatNumber(item.totalIncome)}
+                    {formatNumber(roundDown(item.totalIncome))}
                   </p>
                 </div>
                 <div className="p-4 bg-destructive/10 rounded-lg">
                   <p className="text-sm text-muted-foreground mb-1">جمع کسورات</p>
                   <p className="text-xl font-bold text-destructive">
-                    {formatNumber(item.totalDeductions)}
+                    {formatNumber(roundDown(item.totalDeductions))}
                   </p>
                 </div>
                 <div className="p-4 bg-primary/10 rounded-lg">
-                  <p className="text-sm text-muted-foreground mb-1">خالص پرداختی</p>
+                  <p className="text-sm text-muted-foreground mb-1">خالص حقوق</p>
                   <p className="text-2xl font-bold text-primary">
-                    {formatNumber(item.netPay)}
+                    {formatNumber(roundDown(item.netPay))}
+                  </p>
+                </div>
+                <div className="p-4 bg-info/10 rounded-lg">
+                  <p className="text-sm text-muted-foreground mb-1">خالص گازکارت</p>
+                  <p className="text-2xl font-bold text-info">
+                    {formatNumber(roundDown(item.gasCardNet))}
                   </p>
                 </div>
               </div>

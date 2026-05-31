@@ -29,6 +29,7 @@ import { toast } from 'sonner'
 interface Contract {
   id: string
   name: string
+  province?: string | null
   city: string
 }
 
@@ -296,7 +297,7 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange, onSucce
               <SelectContent>
                 {contracts.map((contract) => (
                   <SelectItem key={contract.id} value={contract.id}>
-                    {contract.name} - {contract.city}
+                    {contract.name}{contract.province ? ` - ${contract.province}` : ''}{contract.city ? `، ${contract.city}` : ''}
                   </SelectItem>
                 ))}
               </SelectContent>

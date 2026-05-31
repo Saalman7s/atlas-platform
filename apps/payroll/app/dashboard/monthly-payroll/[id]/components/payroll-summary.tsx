@@ -25,6 +25,7 @@ interface MonthlyPayroll {
     totalIncome: number
     totalDeductions: number
     netPay: number
+    gasCardNet: number
   }>
 }
 
@@ -83,9 +84,10 @@ const PayrollSummary = ({ payroll, isLoading }: PayrollSummaryProps) => {
   const totalIncome = payroll.payrollItems?.reduce((sum, item) => sum + item.totalIncome, 0) || 0
   const totalDeductions = payroll.payrollItems?.reduce((sum, item) => sum + item.totalDeductions, 0) || 0
   const totalNetPay = payroll.payrollItems?.reduce((sum, item) => sum + item.netPay, 0) || 0
+  const totalGasCardNet = payroll.payrollItems?.reduce((sum, item) => sum + item.gasCardNet, 0) || 0
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+    <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
       <Card>
         <CardHeader>
           <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -131,7 +133,7 @@ const PayrollSummary = ({ payroll, isLoading }: PayrollSummaryProps) => {
       <Card>
         <CardHeader>
           <CardTitle className="text-sm font-medium text-muted-foreground">
-            خالص پرداختی
+            خالص حقوق
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -142,6 +144,27 @@ const PayrollSummary = ({ payroll, isLoading }: PayrollSummaryProps) => {
             <div>
               <p className="text-2xl font-bold">
                 {totalNetPay.toLocaleString('fa-IR')}
+              </p>
+              <p className="text-xs text-muted-foreground">ریال</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm font-medium text-muted-foreground">
+            خالص گازکارت
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center justify-center size-12 rounded-lg bg-primary/10">
+              <KeenIcon icon="gas-station" className="size-6 text-primary" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold">
+                {totalGasCardNet.toLocaleString('fa-IR')}
               </p>
               <p className="text-xs text-muted-foreground">ریال</p>
             </div>

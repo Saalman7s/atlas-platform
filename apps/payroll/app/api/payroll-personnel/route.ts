@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   const nationalCode = searchParams.get('nationalCode')
   if (nationalCode) {
     const personnel = await prisma.payrollPersonnel.findUnique({
-      where: { nationalCode },
+      where: { nationalCode, deletedAt: null },
       include: {
         contract: { select: { id: true, name: true, contractNumber: true, province: true, city: true } },
         payrollItems: {
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
       }
     : {}
 
-  const where = { ...contractFilter, ...statusFilter, ...searchFilter }
+  const where = { ...contractFilter, ...statusFilter, ...searchFilter, deletedAt: null }
 
   const [personnel, total] = await Promise.all([
     prisma.payrollPersonnel.findMany({
@@ -114,8 +114,8 @@ export async function POST(req: NextRequest) {
   }
 
   const [existingNational, existingMobile] = await Promise.all([
-    prisma.payrollPersonnel.findUnique({ where: { nationalCode } }),
-    prisma.payrollPersonnel.findUnique({ where: { mobile } }),
+    prisma.payrollPersonnel.findUnique({ where: { nationalCode, deletedAt: null } }),
+    prisma.payrollPersonnel.findUnique({ where: { mobile, deletedAt: null } }),
   ])
 
   if (existingNational) {

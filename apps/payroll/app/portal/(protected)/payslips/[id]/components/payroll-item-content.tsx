@@ -110,6 +110,11 @@ const PayrollItemContent = ({ item, isLoading }: PayrollItemContentProps) => {
     return num.toLocaleString('fa-IR')
   }
 
+  const roundDown = (num: number | undefined | null) => {
+    if (num === undefined || num === null) return 0
+    return Math.floor(num / 1000) * 1000
+  }
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
       {/* Main Content - 2/3 width */}
@@ -334,19 +339,25 @@ const PayrollItemContent = ({ item, isLoading }: PayrollItemContentProps) => {
               <div className="flex justify-between items-center py-3 border-b border-border">
                 <span className="text-sm text-muted-foreground">جمع دریافتی</span>
                 <span className="font-semibold text-success">
-                  {formatNumber(item.totalIncome)}
+                  {formatNumber(roundDown(item.totalIncome))}
                 </span>
               </div>
               <div className="flex justify-between items-center py-3 border-b border-border">
                 <span className="text-sm text-muted-foreground">جمع کسورات</span>
                 <span className="font-semibold text-destructive">
-                  {formatNumber(item.totalDeductions)}
+                  {formatNumber(roundDown(item.totalDeductions))}
                 </span>
               </div>
               <div className="flex justify-between items-center py-3 bg-primary/10 rounded-lg px-4">
-                <span className="font-semibold">خالص پرداختی</span>
+                <span className="font-semibold">خالص حقوق</span>
                 <span className="font-bold text-lg text-primary">
-                  {formatNumber(item.netPay)}
+                  {formatNumber(roundDown(item.netPay))}
+                </span>
+              </div>
+              <div className="flex justify-between items-center py-3 bg-info/10 rounded-lg px-4 mt-3">
+                <span className="font-semibold">خالص گازکارت</span>
+                <span className="font-bold text-lg text-info">
+                  {formatNumber(roundDown(item.gasCardNet))}
                 </span>
               </div>
             </div>

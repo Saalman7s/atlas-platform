@@ -12,7 +12,7 @@ export async function GET(
 
   const { id } = await params
   const personnel = await prisma.payrollPersonnel.findUnique({
-    where: { id },
+    where: { id, deletedAt: null },
     include: {
       contract: { select: { id: true, name: true, city: true } },
       _count: { select: { payrollItems: true } },
@@ -62,6 +62,12 @@ export async function DELETE(
   }
 
   const { id } = await params
-  await prisma.payrollPersonnel.update({ where: { id }, data: { isActive: false } })
+  await prisma.payrollPersonnel.update({ 
+    where: { id }, 
+    data: { 
+      isActive: false,
+      deletedAt: new Date()
+    } 
+  })
   return NextResponse.json({ success: true })
 }
