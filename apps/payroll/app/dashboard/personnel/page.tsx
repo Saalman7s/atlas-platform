@@ -7,7 +7,7 @@ import {
   getPaginationRowModel, getSortedRowModel,
   PaginationState, SortingState, useReactTable,
 } from '@tanstack/react-table'
-import { Plus, Search, X, EllipsisVertical, UserCircle2 } from 'lucide-react'
+import { Plus, Search, X, EllipsisVertical, UserCircle2, Upload } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
@@ -221,6 +221,12 @@ export default function PersonnelPage() {
             <ToolbarBreadcrumbs />
           </ToolbarHeading>
           <ToolbarActions>
+            <Link href="/dashboard/personnel/bulk-import">
+              <Button variant="outline" size="sm">
+                <Upload className="size-4" />
+                ورود دسته‌ای
+              </Button>
+            </Link>
             <Link href="/dashboard/personnel/new"><Button variant="primary" size="sm">
               <Plus className="size-4" />
               پرسنل جدید
