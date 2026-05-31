@@ -10,6 +10,14 @@ import Link from 'next/link'
 interface PayrollItem {
   id: string
   imageUrl?: string | null
+  monthlyPayroll?: {
+    id: string
+    importMethod: 'excel' | 'image'
+    contract?: {
+      id: string
+      name: string
+    }
+  }
   workDays: number
   workDaysPercent: number
   vacationDays: number
@@ -96,6 +104,7 @@ const PayrollItemContent = ({ item, isLoading }: PayrollItemContentProps) => {
     )
   }
 
+  const isImageImport = item.monthlyPayroll?.importMethod === 'image'
   const formatNumber = (num: number | undefined | null) => {
     if (num === undefined || num === null) return '0'
     return num.toLocaleString('fa-IR')
@@ -105,7 +114,7 @@ const PayrollItemContent = ({ item, isLoading }: PayrollItemContentProps) => {
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
       {/* Main Content - 2/3 width */}
       <div className="lg:col-span-2 space-y-5">
-        {item.imageUrl ? (
+        {isImageImport && item.imageUrl ? (
           <Card>
             <CardHeader>
               <CardTitle>فیش حقوقی (تصویر)</CardTitle>
@@ -120,7 +129,7 @@ const PayrollItemContent = ({ item, isLoading }: PayrollItemContentProps) => {
               </div>
             </CardContent>
           </Card>
-        ) : (
+        ) : !isImageImport ? (
           <>
             <Card className="overflow-hidden">
               <CardHeader>
@@ -310,12 +319,13 @@ const PayrollItemContent = ({ item, isLoading }: PayrollItemContentProps) => {
               </Card>
             ) : null}
           </>
-        )}
+        ) : null}
       </div>
 
       {/* Sidebar - 1/3 width */}
       <div className="space-y-5">
-        <Card>
+        {!isImageImport && (
+          <Card>
           <CardHeader>
             <CardTitle>خلاصه مالی</CardTitle>
           </CardHeader>
@@ -341,7 +351,8 @@ const PayrollItemContent = ({ item, isLoading }: PayrollItemContentProps) => {
               </div>
             </div>
           </CardContent>
-        </Card>
+          </Card>
+        )}
 
         <Card>
           <CardHeader>

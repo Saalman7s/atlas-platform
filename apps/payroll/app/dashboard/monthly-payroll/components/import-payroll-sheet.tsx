@@ -1,6 +1,7 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/account/members/import-members/
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -36,9 +37,11 @@ interface ImportPayrollSheetProps {
   onOpenChange?: (open: boolean) => void
   onSuccess?: () => void
   existingPayrollId?: string
+  onUnmatchedFiles?: (payrollId: string, files: Array<{ fileName: string; identifier: string }>) => void
 }
 
-export function ImportPayrollSheet({ open: controlledOpen, onOpenChange, onSuccess, existingPayrollId }: ImportPayrollSheetProps = {}) {
+export function ImportPayrollSheet({ open: controlledOpen, onOpenChange, onSuccess, existingPayrollId, onUnmatchedFiles }: ImportPayrollSheetProps = {}) {
+  const router = useRouter()
   const [internalOpen, setInternalOpen] = useState(false)
   const open = controlledOpen !== undefined ? controlledOpen : internalOpen
   const setOpen = onOpenChange || setInternalOpen
@@ -79,6 +82,15 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange, onSucce
       setFile(null)
       setContractId('')
       setConflictData(null)
+
+      // اگر فایل‌های تطبیق نیافته وجود دارد، به صفحه unmatched می‌رویم
+      if (data.summary?.unmatchedFiles && data.summary.unmatchedFiles.length > 0) {
+        if (onUnmatchedFiles) {
+          onUnmatchedFiles(data.data.id, data.summary.unmatchedFiles)
+        } else {
+          router.push(`/dashboard/monthly-payroll/${data.data.id}/unmatched-files`)
+        }
+      }
       
       if (onSuccess) {
         onSuccess()
@@ -92,7 +104,11 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange, onSucce
             </AlertIcon>
             <AlertTitle>Import موفق</AlertTitle>
             <AlertDescription>
-              {data.summary.imported} رکورد با موفقیت import شد
+              {importMethod === 'image' 
+                ? `${data.summary.imported} فیش با موفقیت بارگذاری شد`
+                : `${data.summary.imported} رکورد با موفقیت import شد`
+              }
+              {data.summary.unmatchedFiles?.length > 0 && ` — ${data.summary.unmatchedFiles.length} فایل با پرسنل تطبیق نیافت`}
               {data.summary.autoCreated > 0 && ` — ${data.summary.autoCreated} پرسنل جدید ثبت شد`}
               {data.summary.unmatched > 0 && ` — ${data.summary.unmatched} رکورد بدون کد ملی`}
             </AlertDescription>

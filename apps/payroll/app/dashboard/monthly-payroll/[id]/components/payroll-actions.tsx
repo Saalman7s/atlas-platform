@@ -81,11 +81,12 @@ const PayrollActions = ({ payroll, isLoading }: PayrollActionsProps) => {
       }
 
       toast.success('وضعیت با موفقیت تغییر کرد')
-      router.refresh()
+      window.location.reload()
     } catch (error) {
       toast.error('خطا در تغییر وضعیت')
-    } finally {
       setStatusLoading(false)
+    } finally {
+      // Don't set loading to false here because we're reloading the page
     }
   }
 

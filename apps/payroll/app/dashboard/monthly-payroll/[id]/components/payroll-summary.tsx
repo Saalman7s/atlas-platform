@@ -1,6 +1,7 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/[id]/components/user-profile.tsx
 'use client'
 
+import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { KeenIcon } from '@/components/ui/keen-icon'
@@ -9,6 +10,7 @@ interface MonthlyPayroll {
   id: string
   month: number
   year: number
+  importMethod?: string
   workDays: number
   status: string
   contract: {
@@ -46,6 +48,38 @@ const PayrollSummary = ({ payroll, isLoading }: PayrollSummaryProps) => {
     )
   }
 
+  const importMethod = payroll.importMethod || 'excel'
+  const personnelCount = payroll.payrollItems?.length || 0
+
+  // برای دوره‌های تصویری، فقط تعداد پرسنل و وضعیت نمایش داده می‌شود
+  if (importMethod === 'image') {
+    return (
+      <div className="grid grid-cols-1 gap-5">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              تعداد پرسنل
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-4">
+              <div className="flex items-center justify-center size-12 rounded-lg bg-primary/10">
+                <KeenIcon icon="people" className="size-6 text-primary" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">
+                  {personnelCount.toLocaleString('fa-IR')}
+                </p>
+                <p className="text-xs text-muted-foreground">نفر</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  // برای دوره‌های Excel، همه کارت‌ها نمایش داده می‌شوند
   const totalIncome = payroll.payrollItems?.reduce((sum, item) => sum + item.totalIncome, 0) || 0
   const totalDeductions = payroll.payrollItems?.reduce((sum, item) => sum + item.totalDeductions, 0) || 0
   const totalNetPay = payroll.payrollItems?.reduce((sum, item) => sum + item.netPay, 0) || 0

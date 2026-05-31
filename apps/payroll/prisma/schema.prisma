@@ -118,9 +118,10 @@ model MonthlyPayroll {
  importMethod String  @default("excel") // "excel" | "image"
  workDays    Int      @default(31) // Total work days in month
  status      String   @default("draft") // draft, finalized, paid
+  metadata    Json?    // Store unmatched files and other import metadata
  finalizedAt DateTime?
-  finalizedBy String?
-  createdAt   DateTime @default(now())
+ finalizedBy String?
+ createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   contract      PayrollContract @relation(fields: [contractId], references: [id])

@@ -19,6 +19,7 @@ import { Badge, Button, Card, CardContent, CardFooter, CardHeader, CardHeading, 
 interface PayrollItem {
   id: string
   workDays: number
+  imageUrl?: string | null
   totalIncome: number
   totalDeductions: number
   netPay: number
@@ -144,17 +145,45 @@ export function PayrollItemsTable({ payrollId }: Props) {
         enableSorting: true,
         enableHiding: true,
       },
-      {
+      ...(importMethod === 'image' ? [{
+        accessorKey: 'imageUrl',
+        id: 'uploadStatus',
+        header: ({ column }: any) => (
+          <DataGridColumnHeader
+            title="وضعیت بارگذاری"
+            visibility={true}
+            column={column}
+          />
+        ),
+        cell: ({ row }: any) => {
+          const hasImage = !!row.original.imageUrl
+          return (
+            <Badge 
+              variant={hasImage ? 'success' : 'destructive'} 
+              size="sm"
+            >
+              {hasImage ? 'بارگذاری شده' : 'فیش بارگذاری نشده'}
+            </Badge>
+          )
+        },
+        size: 150,
+        meta: {
+          headerTitle: 'وضعیت بارگذاری',
+          skeleton: <Skeleton className="h-4 w-24" />,
+        },
+        enableSorting: false,
+        enableHiding: true,
+      }] : [{
         accessorKey: 'workDays',
         id: 'workDays',
-        header: ({ column }) => (
+        header: ({ column }: any) => (
           <DataGridColumnHeader
             title="روزهای کاری"
             visibility={true}
             column={column}
           />
         ),
-        cell: ({ row }) => (
+        cell: ({ row }: any) => (
           <Badge variant="outline" size="sm">
             {row.original.workDays} روز
           </Badge>
@@ -166,7 +195,7 @@ export function PayrollItemsTable({ payrollId }: Props) {
         },
         enableSorting: true,
         enableHiding: true,
-      },
+      }]),
       ...(importMethod === 'excel' ? [{
         accessorKey: 'totalIncome',
         id: 'totalIncome',

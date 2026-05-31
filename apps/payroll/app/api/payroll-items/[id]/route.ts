@@ -28,7 +28,9 @@ export async function GET(
           },
         },
         monthlyPayroll: {
-          include: {
+          select: {
+            id: true,
+            importMethod: true,
             contract: {
               select: {
                 id: true,

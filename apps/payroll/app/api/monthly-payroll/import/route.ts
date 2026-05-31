@@ -164,14 +164,14 @@ export async function POST(req: NextRequest) {
       const personnelByCode = new Map(personnelList.map(p => [p.personnelCode, p]))
       
       const payrollItems = []
-      const unmatchedImages: string[] = []
+      const unmatchedFiles: Array<{ fileName: string; identifier: string }> = []
       
       for (const img of images) {
         // تلاش برای یافتن پرسنل با کد ملی یا کد پرسنلی
         let personnel = personnelByNationalCode.get(img.identifier) || personnelByCode.get(img.identifier)
         
         if (!personnel) {
-          unmatchedImages.push(img.fileName)
+          unmatchedFiles.push({ fileName: img.fileName, identifier: img.identifier })
           continue
         }
         
@@ -249,6 +249,9 @@ export async function POST(req: NextRequest) {
         where: { id: existingPayrollId },
         data: {
           importMethod: 'image',
+          metadata: {
+            unmatchedFiles,
+          },
           workDays: 30,
           status: 'draft',
           payrollItems: {
@@ -261,6 +264,9 @@ export async function POST(req: NextRequest) {
           month,
           year,
           importMethod: 'image',
+          metadata: {
+            unmatchedFiles,
+          },
           workDays: 30,
           status: 'draft',
           payrollItems: {
@@ -275,8 +281,7 @@ export async function POST(req: NextRequest) {
         summary: {
           total: images.length,
           imported: payrollItems.length,
-          unmatched: unmatchedImages.length,
-          unmatchedFiles: unmatchedImages,
+          unmatchedFiles,
         },
       })
     } else {
