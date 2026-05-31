@@ -193,6 +193,7 @@ model PayrollItem {
   // Metadata
   bankAccount     String?  // شماره حساب
   notes           String?  // یادداشت‌ها
+  metadata        Json?    // ستون‌های اضافی که map نشدند
   imageUrl        String?  // تصویر فیش حقوقی (جایگزین داده‌های محاسباتی)
   filePath        String?  // مسیر فیزیکی فایل تصویر
   
