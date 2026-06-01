@@ -1,5 +1,18 @@
 # Changelog - Payroll App
 
+## [2025-06-01] - Auth & Personnel Improvements
+
+### Changed
+- **Personnel Form**: فیلدهای `mobile` و `joinDate` اختیاری شدند
+  - حذف ستاره اجباری (*) از Label‌ها
+  - اضافه شدن برچسب "(اختیاری)" به فیلدها
+  - Schema validation به‌روز شد: `.optional().or(z.literal(''))`
+- **Personnel API**: فیلدهای `mobile` و `joinDate` در validation اجباری نیستند
+  - اگر mobile خالی باشد، `null` ذخیره می‌شود
+  - اگر joinDate خالی باشد، `null` ذخیره می‌شود
+  - اگر mobile وارد شد، فرمت آن (09xxxxxxxxx) چک می‌شود
+- **OTP API**: بررسی وجود mobile قبل از ارسال پیامک با خطای `MOBILE_NOT_REGISTERED`
+
 ## [Unreleased] - 2025-04-25
 
 ### Added

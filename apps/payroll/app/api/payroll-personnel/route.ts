@@ -100,8 +100,13 @@ export async function POST(req: NextRequest) {
   const body = await req.json()
   const { firstName, lastName, nationalCode, mobile, personnelCode, contractId, joinDate } = body
 
-  if (!firstName || !lastName || !nationalCode || !mobile || !personnelCode || !contractId || !joinDate) {
-    return NextResponse.json({ error: 'تمام فیلدها الزامی هستند' }, { status: 400 })
+  if (!firstName || !lastName || !nationalCode || !personnelCode || !contractId) {
+    return NextResponse.json({ error: 'فیلدهای الزامی خالی هستند' }, { status: 400 })
+  }
+
+  // Validate mobile format if provided
+  if (mobile && !mobile.match(/^09\d{9}$/)) {
+    return NextResponse.json({ error: 'شماره موبایل نامعتبر است' }, { status: 400 })
   }
 
   if (session.user.role === 'ORGANIZATION_ADMIN') {
@@ -115,7 +120,7 @@ export async function POST(req: NextRequest) {
 
   const [existingNational, existingMobile] = await Promise.all([
     prisma.payrollPersonnel.findUnique({ where: { nationalCode, deletedAt: null } }),
-    prisma.payrollPersonnel.findUnique({ where: { mobile, deletedAt: null } }),
+    mobile ? prisma.payrollPersonnel.findUnique({ where: { mobile, deletedAt: null } }) : Promise.resolve(null),
   ])
 
   if (existingNational) {
@@ -130,10 +135,10 @@ export async function POST(req: NextRequest) {
       firstName,
       lastName,
       nationalCode,
-      mobile,
+      mobile: mobile || null,
       personnelCode,
       contractId,
-      joinDate: new Date(joinDate),
+      joinDate: joinDate ? new Date(joinDate) : null,
     },
     include: { contract: { select: { id: true, name: true, city: true } } },
   })

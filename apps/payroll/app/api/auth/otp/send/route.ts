@@ -18,6 +18,13 @@ export async function POST(req: NextRequest) {
   if (!personnel) {
     return NextResponse.json({ error: 'پرسنلی با این کد ملی یافت نشد' }, { status: 404 })
   }
+  if (!personnel.mobile) {
+    return NextResponse.json({ 
+      error: 'شماره موبایل ثبت نشده است', 
+      code: 'MOBILE_NOT_REGISTERED',
+      personnelId: personnel.id 
+    }, { status: 400 })
+  }
   if (!personnel.isActive) {
     return NextResponse.json({ error: 'حساب کاربری غیرفعال است' }, { status: 403 })
   }

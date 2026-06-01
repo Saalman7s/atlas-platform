@@ -34,10 +34,13 @@ const personnelSchema = z.object({
   firstName: z.string().min(1, 'نام الزامی است'),
   lastName: z.string().min(1, 'نام خانوادگی الزامی است'),
   nationalCode: z.string().length(10, 'کد ملی باید 10 رقم باشد').regex(/^\d+$/, 'کد ملی فقط شامل اعداد است'),
-  mobile: z.string().regex(/^09\d{9}$/, 'شماره موبایل باید با 09 شروع شود و 11 رقم باشد'),
+  mobile: z.string()
+    .regex(/^09\d{9}$/, 'شماره موبایل باید با 09 شروع شود و 11 رقم باشد')
+    .optional()
+    .or(z.literal('')),
   personnelCode: z.string().min(1, 'کد پرسنلی الزامی است'),
   contractId: z.string().min(1, 'انتخاب پیمان الزامی است'),
-  joinDate: z.string().min(1, 'تاریخ استخدام الزامی است'),
+  joinDate: z.string().optional().or(z.literal('')),
   leaveDate: z.string().optional().nullable(),
 })
 
@@ -241,7 +244,7 @@ export function PersonnelFormSheet({
                     {/* Mobile */}
                     <div className="flex flex-col gap-2.5">
                       <Label htmlFor="mobile" className="text-xs leading-3">
-                        شماره موبایل <span className="text-destructive">*</span>
+                        شماره موبایل <span className="text-muted-foreground">(اختیاری)</span>
                       </Label>
                       <Input
                         id="mobile"
@@ -311,7 +314,7 @@ export function PersonnelFormSheet({
                     {/* Join Date */}
                     <div className="flex flex-col gap-2.5">
                       <Label className="text-xs leading-3">
-                        تاریخ استخدام <span className="text-destructive">*</span>
+                        تاریخ استخدام <span className="text-muted-foreground">(اختیاری)</span>
                       </Label>
                       <JalaliDatePicker
                         value={form.watch('joinDate')}
