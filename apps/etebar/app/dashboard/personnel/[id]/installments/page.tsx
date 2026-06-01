@@ -87,11 +87,15 @@ export default function PersonnelInstallmentsPage() {
               </TableHeader>
               <TableBody>
                 {installments.map((item: any) => {
-                  const currentPayment = getCurrentMonthPayment(
-                    Number(item.installmentValue),
-                    Number(item.monthAmount),
-                    item.currentMonth
-                  ) + Number(item.carryOverAmount || 0);
+                  // اگر قسط تمام شده، مبلغ این ماه صفر است
+                  let currentPayment = 0;
+                  if (!(item.status === 'PAID' && item.currentMonth > item.installmentCount)) {
+                    currentPayment = getCurrentMonthPayment(
+                      Number(item.installmentValue),
+                      Number(item.monthAmount),
+                      item.currentMonth
+                    ) + Number(item.carryOverAmount || 0);
+                  }
                   
                   return (
                     <TableRow key={item.id}>
@@ -103,14 +107,20 @@ export default function PersonnelInstallmentsPage() {
                       <TableCell className="font-medium">
                         {Number(item.totalAmount).toLocaleString('fa-IR')}
                       </TableCell>
-                      <TableCell>
-                        <span className="text-sm">
-                          {item.currentMonth} از {item.installmentCount}
-                        </span>
-                      </TableCell>
-                      <TableCell className="font-medium text-primary">
-                        {currentPayment.toLocaleString('fa-IR')}
-                      </TableCell>
+                     <TableCell>
+                        {item.status === 'PAID' && item.currentMonth > item.installmentCount ? (
+                          <span className="text-sm font-medium text-success">
+                            اتمام پرداخت
+                          </span>
+                        ) : (
+                          <span className="text-sm">
+                            {Math.min(item.currentMonth, item.installmentCount)} از {item.installmentCount}
+                          </span>
+                        )}
+                     </TableCell>
+                     <TableCell className="font-medium text-primary">
+                       {currentPayment.toLocaleString('fa-IR')}
+                     </TableCell>
                       <TableCell>
                         <Badge variant={statusVariants[item.status] ?? 'secondary'}>
                           {statusLabels[item.status] ?? item.status}

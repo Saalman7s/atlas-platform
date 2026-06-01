@@ -104,9 +104,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const difference = expectedAmount - paidAmount
     
     // تاریخچه پرداخت
-    const history: PaymentHistoryEntry[] = Array.isArray(item.paymentHistory) 
-      ? (item.paymentHistory as unknown as PaymentHistoryEntry[])
-      : []
+    let history: PaymentHistoryEntry[] = []
+    
+    if (item.paymentHistory && typeof item.paymentHistory === 'object') {
+      history = Array.isArray(item.paymentHistory)
+        ? (item.paymentHistory as unknown as PaymentHistoryEntry[])
+        : []
+    }
     
     history.push({
       month: item.currentMonth,

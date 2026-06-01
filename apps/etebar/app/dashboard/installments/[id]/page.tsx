@@ -78,7 +78,7 @@ export default function InstallmentDetailPage({ params }: { params: Promise<{ id
     ...(isFirstMonth && Number(item.monthAmount) > 0 ? [
       { label: 'مبلغ اضافی ماه اول', value: formatNumber(Number(item.monthAmount)) + ' ریال' }
     ] : []),
-    { label: 'ماه جاری', value: item.currentMonth + ' از ' + item.installmentCount },
+    { label: 'ماه جاری', value: Math.min(item.currentMonth, item.installmentCount) + ' از ' + item.installmentCount },
     { label: 'مبلغ پرداخت‌شده', value: formatNumber(Number(item.paidAmount)) + ' ریال' },
     { label: 'کد پیکسد', value: item.pxdCode || '-' },
   ]

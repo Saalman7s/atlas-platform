@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { getCurrentMonthPayment } from './purchase-calc'
 
 /**
  * محاسبه اعتبار باقیمانده ماهیانه پرسنل
@@ -34,6 +35,7 @@ export async function getAvailableCredit(personnelId: string): Promise<number> {
     },
     select: {
       installmentValue: true,
+      monthAmount: true,
       currentMonth: true,
       installmentCount: true
     }
@@ -42,7 +44,8 @@ export async function getAvailableCredit(personnelId: string): Promise<number> {
   const monthlyDeduction = activeInstallments.reduce((sum, inst) => {
     // فقط اگر قسط هنوز تمام نشده
     if (inst.currentMonth <= inst.installmentCount) {
-      return sum + Number(inst.installmentValue)
+      const payment = getCurrentMonthPayment(Number(inst.installmentValue), Number(inst.monthAmount), inst.currentMonth)
+      return sum + payment
     }
     return sum
   }, 0)
@@ -108,6 +111,7 @@ export async function getCreditSummary(personnelId: string) {
       id: true,
       invoiceNumber: true,
       installmentValue: true,
+      monthAmount: true,
       currentMonth: true,
       installmentCount: true,
       supplier: {
@@ -119,7 +123,10 @@ export async function getCreditSummary(personnelId: string) {
   
   const monthlyDeduction = activeInstallments
     .filter(inst => inst.currentMonth <= inst.installmentCount)
-    .reduce((sum, inst) => sum + Number(inst.installmentValue), 0)
+    .reduce((sum, inst) => {
+      const payment = getCurrentMonthPayment(Number(inst.installmentValue), Number(inst.monthAmount), inst.currentMonth)
+      return sum + payment
+    }, 0)
   
   const monthlyLimit = Number(latestCredit.monthlyLimit)
   const currentDebt = Number(latestCredit.currentDebt)

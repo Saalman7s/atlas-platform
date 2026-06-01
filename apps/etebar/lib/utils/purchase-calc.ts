@@ -70,3 +70,19 @@ export function calculateTotalPayable(
 ): number {
   return totalAmount - downPayment + serviceFee
 }
+
+/**
+ * محاسبه مبلغ قابل پرداخت در ماه جاری
+ * 
+ * @param installmentValue - مبلغ قسط ماهیانه استاندارد
+ * @param monthAmount - مبلغ اضافی ماه اول
+ * @param currentMonth - شماره ماه جاری (1-based)
+ * @returns مبلغ قابل پرداخت در این ماه
+ */
+export function getCurrentMonthPayment(
+  installmentValue: number,
+  monthAmount: number,
+  currentMonth: number
+): number {
+  return currentMonth === 1 ? installmentValue + monthAmount : installmentValue
+}

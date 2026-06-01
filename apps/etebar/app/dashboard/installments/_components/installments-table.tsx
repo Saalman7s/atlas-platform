@@ -98,10 +98,15 @@ export function InstallmentsTable({ overdueOnly }: { overdueOnly?: boolean }) {
       accessorKey: 'installmentValue',
       header: ({ column }) => <DataGridColumnHeader column={column} title="مبلغ این ماه (ریال)" />,
       cell: ({ row }) => {
+        const { status, currentMonth, installmentCount } = row.original
+        // اگر قسط تمام شده، مبلغ این ماه صفر است
+        if (status === 'PAID' && currentMonth > installmentCount) {
+          return <span className="font-mono">0</span>
+        }
         const payment = getCurrentMonthPayment(
           Number(row.original.installmentValue),
           Number(row.original.monthAmount),
-          row.original.currentMonth
+          currentMonth
         )
         return <span className="font-mono">{formatNumber(payment)}</span>
       },
@@ -109,9 +114,15 @@ export function InstallmentsTable({ overdueOnly }: { overdueOnly?: boolean }) {
     {
       accessorKey: 'currentMonth',
       header: ({ column }) => <DataGridColumnHeader column={column} title="پیشرفت" />,
-      cell: ({ row }) => (
-        <span className="text-sm text-muted-foreground">{row.original.currentMonth}/{row.original.installmentCount}</span>
-      ),
+      cell: ({ row }) => {
+        const { currentMonth, installmentCount, status } = row.original
+        if (status === 'PAID' && currentMonth > installmentCount) {
+          return <span className="text-sm font-medium text-success">اتمام پرداخت</span>
+        }
+        return (
+          <span className="text-sm text-muted-foreground">{Math.min(currentMonth, installmentCount)}/{installmentCount}</span>
+        )
+      },
     },
     {
       accessorKey: 'status',
