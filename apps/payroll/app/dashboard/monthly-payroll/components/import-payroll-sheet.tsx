@@ -217,7 +217,8 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange }: Impor
                 {contracts.map((contract) => (
                   <SelectItem key={contract.id} value={contract.id}>
                     {contract.name}
-                    {contract.city && ` - ${contract.city}`}
+                    {contract.province ? ` - ${contract.province}` : ''}
+                    {contract.city ? `، ${contract.city}` : ''}
                   </SelectItem>
                 ))}
               </SelectContent>

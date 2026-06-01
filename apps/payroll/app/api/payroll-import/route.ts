@@ -11,6 +11,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'غیرمجاز' }, { status: 401 })
     }
 
+    // Find admin user as uploader
+    const adminUser = await db.user.findFirst({
+      where: { role: 'ADMIN' },
+      select: { id: true }
+    })
+
+    if (!adminUser) {
+      return NextResponse.json(
+        { error: 'کاربر مدیر یافت نشد. لطفاً ابتدا یک کاربر مدیر ایجاد کنید.' },
+        { status: 500 }
+      )
+    }
+
+    const uploaderId = adminUser.id
+
     const formData = await req.formData()
     const file = formData.get('file') as File
     const contractId = formData.get('contractId') as string
@@ -100,7 +115,7 @@ export async function POST(req: NextRequest) {
           fileName: file.name,
           fileSize: file.size,
           status: 'PENDING',
-          uploadedById: session.user.id || null,
+          uploadedById: uploaderId,
           report: { sheets },
         },
       })

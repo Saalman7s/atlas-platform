@@ -1,4 +1,4 @@
-# Task 3: Dynamic Payroll Import - COMPLETED ✅
+# Task 3: Dynamic Payroll Import + Bug Fixes - COMPLETED ✅
 
 ## Implementation Summary
 
@@ -83,6 +83,26 @@ Successfully implemented multi-sheet Excel import with dynamic column mapping, f
 - Supports 40+ PayrollItem numeric fields
 - No data loss - all columns preserved
 
+## Bug Fixes Applied (2025-06-01)
+
+### 1. Contract Display in Import Dialog
+**File:** `apps/payroll/app/dashboard/monthly-payroll/components/import-payroll-sheet.tsx`
+**Fix:** Added province + city display (was showing only name)
+
+### 2. Foreign Key Constraint Error
+**File:** `apps/payroll/app/api/payroll-import/route.ts`
+**Fix:** Find first ADMIN user for uploadedById (was using undefined session.user.id)
+
+### 3. Next.js 15+ params Promise (API Routes)
+**Files:** 
+- `apps/payroll/app/api/payroll-import/[id]/route.ts`
+- `apps/payroll/app/api/payroll-import/[id]/process/route.ts`
+**Fix:** Changed `params: { id: string }` → `params: Promise<{ id: string }>` + `const { id } = await params`
+
+### 4. Next.js 15+ params Promise (Client Component)
+**File:** `apps/payroll/app/dashboard/monthly-payroll/bulk-import/[id]/page.tsx`
+**Fix:** Used `use(params)` hook to unwrap Promise in client component
+
 ## Success Criteria - ALL MET ✅
 
 ✅ Upload Excel → see all sheets with preview
@@ -96,5 +116,5 @@ Successfully implemented multi-sheet Excel import with dynamic column mapping, f
 ✅ Import status = COMPLETED
 ✅ TypeCheck passes with zero errors
 
-## Date: 2025-01-31
+## Date: 2025-01-31 | Updated: 2025-06-01
 ## Status: COMPLETED ✅

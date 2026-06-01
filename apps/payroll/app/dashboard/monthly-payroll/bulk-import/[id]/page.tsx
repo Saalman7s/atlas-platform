@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { use, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Container } from '@/components/common/container'
 import {
@@ -92,7 +92,8 @@ const FIELD_OPTIONS = [
 
 const MONTHS = ['', 'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند']
 
-export default function PayrollBulkImportDetailPage({ params }: { params: { id: string } }) {
+export default function PayrollBulkImportDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params)
   const router = useRouter()
   const [data, setData] = useState<ImportDetail | null>(null)
   const [sheets, setSheets] = useState<SheetData[]>([])
@@ -106,12 +107,12 @@ export default function PayrollBulkImportDetailPage({ params }: { params: { id: 
 
   useEffect(() => {
     fetchData()
-  }, [params.id])
+  }, [id])
 
   const fetchData = async () => {
     setLoading(true)
     try {
-      const res = await fetch(`/api/payroll-import/${params.id}`)
+      const res = await fetch(`/api/payroll-import/${id}`)
       const result = await res.json()
 
       if (result.success) {
@@ -177,7 +178,7 @@ export default function PayrollBulkImportDetailPage({ params }: { params: { id: 
     setProcessing(true)
 
     try {
-      const res = await fetch(`/api/payroll-import/${params.id}/process`, {
+      const res = await fetch(`/api/payroll-import/${id}/process`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

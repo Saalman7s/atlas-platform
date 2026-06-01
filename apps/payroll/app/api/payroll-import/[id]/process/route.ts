@@ -51,8 +51,10 @@ function parseNumber(value: any): number {
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params
+
   try {
     const session = await getServerSession(authOptions)
     if (!session?.user) {
@@ -73,7 +75,7 @@ export async function POST(
 
     // Get import record
     const importRecord = await db.payrollImport.findUnique({
-      where: { id: params.id },
+      where: { id },
     })
 
     if (!importRecord) {
@@ -89,7 +91,7 @@ export async function POST(
 
     // Update status to PROCESSING
     await db.payrollImport.update({
-      where: { id: params.id },
+      where: { id },
       data: { status: 'PROCESSING', columnMapping },
     })
 
@@ -268,7 +270,7 @@ export async function POST(
 
       // Update import record
       await tx.payrollImport.update({
-        where: { id: params.id },
+        where: { id },
         data: {
           status: 'COMPLETED',
           processedAt: new Date(),
@@ -308,7 +310,7 @@ export async function POST(
     // Update status to FAILED
     try {
       await db.payrollImport.update({
-        where: { id: params.id },
+        where: { id },
         data: {
           status: 'FAILED',
           errorMessage: error.message,
