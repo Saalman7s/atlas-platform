@@ -32,7 +32,7 @@ interface IPersonnel {
   mobile: string
   personnelCode: string
   isActive: boolean
-  contract?: { name: string; city: string } | null
+  contract?: { name: string; city: string; province?: string | null } | null
   _count?: { payrollItems: number }
 }
 
@@ -154,8 +154,10 @@ export default function PersonnelPage() {
       cell: ({ row }) => (
         <div className="flex flex-col gap-0.5">
           <span className="text-sm">{row.original.contract?.name ?? '—'}</span>
-          {row.original.contract?.city && (
-            <span className="text-xs text-muted-foreground">{row.original.contract.city}</span>
+          {(row.original.contract?.province || row.original.contract?.city) && (
+            <span className="text-xs text-muted-foreground">
+              {row.original.contract.province ? `${row.original.contract.province}` : ''}{row.original.contract.city ? `${row.original.contract.province ? '، ' : ''}${row.original.contract.city}` : ''}
+            </span>
           )}
         </div>
       ),

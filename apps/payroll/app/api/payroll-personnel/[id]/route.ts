@@ -14,7 +14,7 @@ export async function GET(
   const personnel = await prisma.payrollPersonnel.findUnique({
     where: { id, deletedAt: null },
     include: {
-      contract: { select: { id: true, name: true, city: true } },
+      contract: { select: { id: true, name: true, city: true, province: true } },
       _count: { select: { payrollItems: true } },
     },
   })

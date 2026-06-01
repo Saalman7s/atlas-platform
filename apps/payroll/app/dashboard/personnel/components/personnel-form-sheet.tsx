@@ -299,7 +299,9 @@ export function PersonnelFormSheet({
                         <SelectContent>
                           {contracts.map((contract: any) => (
                             <SelectItem key={contract.id} value={contract.id}>
-                              {contract.name} - {contract.city}
+                              {contract.name}
+                              {contract.province ? ` - ${contract.province}` : ''}
+                              {contract.city ? `${contract.province ? '، ' : ' - '}${contract.city}` : ''}
                             </SelectItem>
                           ))}
                         </SelectContent>

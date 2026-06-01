@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
     prisma.payrollPersonnel.findMany({
       where,
       include: {
-        contract: { select: { id: true, name: true, city: true } },
+        contract: { select: { id: true, name: true, city: true, province: true } },
         _count: { 
           select: { 
             payrollItems: true 
