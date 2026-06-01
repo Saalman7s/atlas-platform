@@ -50,6 +50,7 @@ model PayrollContract {
   personnelImports PersonnelImport[]
   payrollImports   PayrollImport[]
   payrollConfig   PayrollConfig?
+  columnConfigs   PayrollColumnConfig[]
 
   @@index([managerUserId])
   @@index([isActive])
@@ -315,4 +316,24 @@ model PayrollImport {
   @@index([uploadedById])
   @@index([status])
   @@index([uploadedAt])
+}
+
+model PayrollColumnConfig {
+  id          String   @id @default(cuid())
+  contractId  String
+  fieldName   String   // camelCase (e.g., "customBonus1")
+  fieldLabel  String   // Persian label (e.g., "پاداش ویژه")
+  category    String   // benefits | salaryDeductions | additionalBenefits | benefitDeductions | payment
+  dataType    String   @default("number") // number | text
+  isActive    Boolean  @default(true)
+  isCustom    Boolean  @default(false) // true = user-created, false = system default
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  contract    PayrollContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  
+  @@unique([contractId, fieldName])
+  @@index([contractId, isActive])
+  @@index([contractId, category])
 }
