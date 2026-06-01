@@ -15,6 +15,7 @@ interface FileUploadProps {
   disabled?: boolean
   label?: string
   value?: string // URL فایل آپلود شده قبلی
+  autoUpload?: boolean // آپلود خودکار بعد از انتخاب فایل
 }
 
 /**
@@ -26,6 +27,7 @@ interface FileUploadProps {
  *   folder="2025/04"
  *   accept="application/pdf,image/*"
  *   maxSize={10}
+ *   autoUpload={true}
  *   onUploadComplete={(url) => form.setValue('invoiceFileUrl', url)}
  * />
  */
@@ -38,12 +40,13 @@ export function FileUpload({
   disabled,
   label = 'انتخاب فایل',
   value,
+  autoUpload = false,
 }: FileUploadProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const uploadMutation = useFileUpload({ bucket, folder })
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
 
@@ -54,6 +57,21 @@ export function FileUpload({
     }
 
     setSelectedFile(file)
+
+    // آپلود خودکار
+    if (autoUpload) {
+      try {
+        const result = await uploadMutation.mutateAsync(file)
+        toast.success('فایل با موفقیت آپلود شد')
+        onUploadComplete?.(result.url, result.fileName)
+        setSelectedFile(null)
+        if (inputRef.current) inputRef.current.value = ''
+      } catch (error) {
+        // خطا در hook نمایش داده می‌شود
+        setSelectedFile(null)
+        if (inputRef.current) inputRef.current.value = ''
+      }
+    }
   }
 
   const handleUpload = async () => {
@@ -98,11 +116,20 @@ export function FileUpload({
           onClick={handleButtonClick}
           disabled={disabled || uploadMutation.isPending}
         >
-          <KeenIcon icon="file" className="text-base me-2" />
-          {label}
+          {uploadMutation.isPending ? (
+            <>
+              <KeenIcon icon="loading" className="text-base me-2 animate-spin" />
+              در حال آپلود...
+            </>
+          ) : (
+            <>
+              <KeenIcon icon="file" className="text-base me-2" />
+              {label}
+            </>
+          )}
         </Button>
 
-        {selectedFile && (
+        {selectedFile && !autoUpload && (
           <Button
             type="button"
             variant="primary"
@@ -124,7 +151,7 @@ export function FileUpload({
         )}
       </div>
 
-      {selectedFile && (
+      {selectedFile && !autoUpload && (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <KeenIcon icon="file" className="text-base" />
           <span>{selectedFile.name}</span>

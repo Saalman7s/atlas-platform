@@ -593,20 +593,27 @@ function CompleteDialog({
   const [invoiceNumber, setInvoiceNumber] = useState('')
   const [invoiceDate, setInvoiceDate] = useState('')
   const [invoiceFileUrl, setInvoiceFileUrl] = useState('')
-  const [uploading, setUploading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
+  // Reset form when dialog opens
+  useEffect(() => {
+    if (open) {
+      setInvoiceNumber('')
+      setInvoiceDate('')
+      setInvoiceFileUrl('')
+      setSubmitting(false)
+    }
+  }, [open])
+
+  const isFormValid = Boolean(invoiceNumber.trim() && invoiceDate.trim() && invoiceFileUrl.trim())
+
   const handleSubmit = async () => {
-    if (!invoiceNumber || !invoiceDate || !invoiceFileUrl) {
+    if (!isFormValid) {
       return
     }
     setSubmitting(true)
     try {
       await onSubmit({ invoiceNumber, invoiceDate, invoiceFileUrl })
-      // Reset form
-      setInvoiceNumber('')
-      setInvoiceDate('')
-      setInvoiceFileUrl('')
     } finally {
       setSubmitting(false)
     }
@@ -636,12 +643,13 @@ function CompleteDialog({
               maxSize={10}
               value={invoiceFileUrl}
               onUploadComplete={(url) => setInvoiceFileUrl(url)}
+              autoUpload={true}
             />
           </div>
         </DialogBody>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={submitting}>انصراف</Button>
-          <Button variant="primary" onClick={handleSubmit} disabled={!invoiceNumber || !invoiceDate || !invoiceFileUrl || submitting}>
+          <Button variant="primary" onClick={handleSubmit} disabled={!isFormValid || submitting}>
             {submitting ? 'در حال ثبت...' : 'تکمیل خرید'}
           </Button>
         </DialogFooter>
