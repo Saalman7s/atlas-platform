@@ -256,9 +256,12 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
   const nextAction = PURCHASE_REQUEST_NEXT_ACTION[item.status]
 
   const statusOrder = ['PENDING', 'TERMS_SET', 'CONFIRMED', 'COMPLETED']
-  // activeStep: مرحله‌ای که الان باید انجام شود (1-based از ۱ تا ۴)
-  // PENDING→1, TERMS_SET→2, CONFIRMED→3, COMPLETED→4
-  const activeStep = statusOrder.indexOf(item.status) + 1
+  // activeStep: مرحله‌ای که الان در حال انجام است (1-based از ۱ تا ۴)
+  // PENDING→2 (مرحله 1 done، مرحله 2 active)
+  // TERMS_SET→3 (مراحل 1,2 done، مرحله 3 active)
+  // CONFIRMED→4 (مراحل 1,2,3 done، مرحله 4 active)
+  // COMPLETED→5 (همه done)
+  const activeStep = statusOrder.indexOf(item.status) + 2
 
   const canSetTerms = (isFullAccess || isSupplier) && item.status === 'PENDING'
   const canPersonnelConfirm = (isFullAccess || isPersonnel) && item.status === 'TERMS_SET'
