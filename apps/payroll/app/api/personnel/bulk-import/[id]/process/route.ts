@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
+import * as XLSX from 'xlsx'
+import { readFile } from 'fs/promises'
+import path from 'path'
 
 // Helper to parse date (supports both Jalali and Gregorian)
 function parseDate(value: any): Date | null {
@@ -45,8 +48,9 @@ function normalizeMobile(value: any): string {
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params
   try {
     const session = await getServerSession(authOptions)
     if (!session?.user) {
@@ -62,7 +66,7 @@ export async function POST(
 
     // Get import record
     const importRecord = await db.personnelImport.findUnique({
-      where: { id: params.id },
+      where: { id },
     })
 
     if (!importRecord) {
@@ -78,7 +82,7 @@ export async function POST(
 
     // Update status to PROCESSING
     await db.personnelImport.update({
-      where: { id: params.id },
+      where: { id },
       data: {
         status: 'PROCESSING',
         columnMapping,
@@ -87,10 +91,25 @@ export async function POST(
       },
     })
 
-    // Get all rows from report
-    const allRows = importRecord.report as any[]
-    const headers = allRows[0] as any[]
-    const dataRows = allRows.slice(1)
+    // Get data from report field (stored during upload)
+    const allDataRows = importRecord.report as any[]
+    
+    if (!allDataRows || !Array.isArray(allDataRows) || allDataRows.length === 0) {
+      return NextResponse.json(
+        { error: 'داده‌های فایل یافت نشد' },
+        { status: 400 }
+      )
+    }
+
+    const summary = importRecord.summary as any
+    if (!summary || !summary.headers) {
+      return NextResponse.json(
+        { error: 'هدرهای فایل یافت نشد' },
+        { status: 400 }
+      )
+    }
+
+    const headers = summary.headers as string[]
 
     const results = []
     let created = 0
@@ -99,27 +118,26 @@ export async function POST(
     let errors = 0
 
     // Process each row
-    for (let i = 0; i < dataRows.length; i++) {
-      const row = dataRows[i] as any[]
-      const rowNumber = i + 2 // Excel row number (header is row 1)
+    for (let i = 0; i < allDataRows.length; i++) {
+      const rowData = allDataRows[i]
+      const rowNumber = i + (importRecord.headerRow || 1) + 1 // Excel row number
 
       try {
-        // Extract data based on column mapping
-        const rowData: any = {}
-        headers.forEach((header: string, index: number) => {
-          rowData[header] = row[index]
-        })
-
         // Map to personnel fields
         const personnelData: any = {}
         Object.entries(columnMapping).forEach(([field, excelColumn]) => {
-          if (excelColumn) {
-            personnelData[field] = rowData[excelColumn as string]
+          if (excelColumn && excelColumn !== '__NONE__') {
+            // Extract actual column name (remove __index suffix if present)
+            const columnStr = excelColumn as string
+            const actualColumn = columnStr.includes('__') 
+              ? columnStr.split('__')[0]
+              : columnStr
+            personnelData[field] = (rowData as Record<string, any>)[actualColumn]
           }
         })
 
         // Validate required fields
-        const requiredFields = ['firstName', 'lastName', 'nationalCode', 'mobile', 'personnelCode', 'joinDate']
+        const requiredFields = ['firstName', 'lastName', 'nationalCode', 'personnelCode']
         const missingFields = requiredFields.filter((f) => !personnelData[f])
 
         if (missingFields.length > 0) {
@@ -137,11 +155,12 @@ export async function POST(
         const firstName = String(personnelData.firstName).trim()
         const lastName = String(personnelData.lastName).trim()
         const nationalCode = String(personnelData.nationalCode).trim()
-        const mobile = normalizeMobile(personnelData.mobile)
+        const mobile = personnelData.mobile ? normalizeMobile(personnelData.mobile) : null
         const personnelCode = String(personnelData.personnelCode).trim()
-        const joinDate = parseDate(personnelData.joinDate)
+        const joinDate = personnelData.joinDate ? parseDate(personnelData.joinDate) : null
 
-        if (!joinDate) {
+        // Validate joinDate if provided
+        if (personnelData.joinDate && !joinDate) {
           results.push({
             rowNumber,
             status: 'error',
@@ -152,8 +171,8 @@ export async function POST(
           continue
         }
 
-        // Validate mobile format
-        if (!mobile.match(/^09\d{9}$/)) {
+        // Validate mobile format if provided
+        if (mobile && !mobile.match(/^09\d{9}$/)) {
           results.push({
             rowNumber,
             status: 'error',
@@ -277,12 +296,12 @@ export async function POST(
 
     // Update import record with results
     await db.personnelImport.update({
-      where: { id: params.id },
+      where: { id },
       data: {
         status: 'COMPLETED',
         processedAt: new Date(),
         summary: {
-          totalRows: dataRows.length,
+          totalRows: allDataRows.length,
           created,
           updated,
           skipped,
@@ -295,7 +314,7 @@ export async function POST(
     return NextResponse.json({
       success: true,
       summary: {
-        total: dataRows.length,
+        total: allDataRows.length,
         created,
         updated,
         skipped,
@@ -308,7 +327,7 @@ export async function POST(
     // Update status to FAILED
     try {
       await db.personnelImport.update({
-        where: { id: params.id },
+        where: { id },
         data: {
           status: 'FAILED',
           errorMessage: error.message,
