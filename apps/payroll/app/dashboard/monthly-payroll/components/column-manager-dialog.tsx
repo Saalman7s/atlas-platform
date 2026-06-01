@@ -205,7 +205,16 @@ export function ColumnManagerDialog({
                     </h3>
                     <div className="space-y-2">
                       {cols.map((col, index) => {
-                        const categoryIndex = columns.findIndex((c) => c.id === col.id)
+                        const globalIndex = columns.findIndex((c) => c.id === col.id)
+                        
+                        // Check if this is the first column in its category
+                        const isFirstInCategory = globalIndex === 0 || 
+                          columns[globalIndex - 1]?.category !== col.category
+                        
+                        // Check if this is the last column in its category
+                        const isLastInCategory = globalIndex === columns.length - 1 || 
+                          columns[globalIndex + 1]?.category !== col.category
+                        
                         return (
                           <div
                             key={col.id}
@@ -215,8 +224,8 @@ export function ColumnManagerDialog({
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => handleMoveUp(categoryIndex)}
-                                disabled={categoryIndex === 0}
+                                onClick={() => handleMoveUp(globalIndex)}
+                                disabled={isFirstInCategory}
                                 className="h-8 w-8 p-0"
                               >
                                 <KeenIcon icon="arrow-up" className="text-base" />
@@ -224,8 +233,8 @@ export function ColumnManagerDialog({
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => handleMoveDown(categoryIndex)}
-                                disabled={categoryIndex === columns.length - 1}
+                                onClick={() => handleMoveDown(globalIndex)}
+                                disabled={isLastInCategory}
                                 className="h-8 w-8 p-0"
                               >
                                 <KeenIcon icon="arrow-down" className="text-base" />
