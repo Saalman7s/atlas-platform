@@ -125,8 +125,25 @@ export default function InstallmentDetailPage({ params }: { params: Promise<{ id
               </CardContent>
             </Card>
 
+            {/* پیام تکمیل قسط */}
+            {item.status === 'PAID' && item.currentMonth > item.installmentCount && (
+              <Card className="mt-5 border-success">
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-3 text-success">
+                    <CheckCircle className="h-6 w-6" />
+                    <div>
+                      <div className="font-semibold">قسط با موفقیت تکمیل شد</div>
+                      <div className="text-sm text-muted-foreground mt-1">
+                        تمام {item.installmentCount} قسط پرداخت شده است.
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* پرداخت قسط */}
-            {item.status !== 'PAID' && item.status !== 'CANCELLED' && (
+            {item.status !== 'PAID' && item.status !== 'CANCELLED' && item.currentMonth <= item.installmentCount && (
               <Card className="mt-5">
                 <CardHeader className="px-6 py-4 border-b border-border flex items-center gap-2">
                   <DollarSign className="h-5 w-5 text-primary" />

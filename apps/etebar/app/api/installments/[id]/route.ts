@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 import { getCurrentMonthPayment } from '@/lib/utils/purchase-calc'
-import { Prisma } from '@prisma/etebar-client'
+import { Prisma, InstallmentStatus } from '@prisma/etebar-client'
 
 const paymentSchema = z.object({
   paidAmount: z.number().min(0).optional(),
@@ -81,6 +81,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ success: true, data: serialize(updated) })
     }
 
+    // بررسی اینکه آیا قسط قبلاً تکمیل شده
+    if (item.currentMonth > item.installmentCount) {
+      return jsonError('این قسط قبلاً تکمیل شده است', 400)
+    }
+    
+    if (item.status === 'PAID') {
+      return jsonError('این قسط قبلاً پرداخت شده است', 400)
+    }
+
     // پردازش پرداخت
     const paidAmount = (parsed.data as z.infer<typeof paymentSchema>).paidAmount!
     
@@ -108,7 +117,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     })
     
     let newCarryOver = 0
-    let newStatus = item.status
+    let newStatus: InstallmentStatus = item.status
     const newCurrentMonth = item.currentMonth + 1
     
     if (paidAmount < expectedAmount) {

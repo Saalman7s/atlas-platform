@@ -10,16 +10,21 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { toJalali } from '@atlas/persian-date';
 import { usePersonnelContext } from '../components/personnel-context';
+import { getCurrentMonthPayment } from '@/lib/utils/purchase-calc';
 
 const statusLabels: Record<string, string> = {
   PENDING: 'در انتظار',
+  ACTIVE: 'فعال',
+  PARTIAL: 'پرداخت جزئی',
   PAID: 'پرداخت شده',
   OVERDUE: 'معوق',
   CANCELLED: 'لغو شده',
 };
 
-const statusVariants: Record<string, 'warning' | 'success' | 'destructive' | 'secondary'> = {
+const statusVariants: Record<string, 'warning' | 'success' | 'destructive' | 'secondary' | 'info'> = {
   PENDING: 'warning',
+  ACTIVE: 'info',
+  PARTIAL: 'warning',
   PAID: 'success',
   OVERDUE: 'destructive',
   CANCELLED: 'secondary',
@@ -66,41 +71,65 @@ export default function PersonnelInstallmentsPage() {
             هیچ قسطی ثبت نشده است
           </p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>شماره قسط</TableHead>
-                <TableHead>سررسید</TableHead>
-                <TableHead>مبلغ (ریال)</TableHead>
-                <TableHead>وضعیت</TableHead>
-                <TableHead className="text-end">عملیات</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {installments.map((item: any) => (
-                <TableRow key={item.id}>
-                  <TableCell className="font-medium">قسط {item.installmentNumber}</TableCell>
-                  <TableCell>{toJalali(item.dueDate)}</TableCell>
-                  <TableCell className="font-medium">
-                    {Number(item.amount).toLocaleString('fa-IR')}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={statusVariants[item.status] ?? 'secondary'}>
-                      {statusLabels[item.status] ?? item.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-end">
-                    <Link
-                      href={`/dashboard/installments/${item.id}`}
-                      className="text-sm text-primary hover:underline"
-                    >
-                      جزئیات
-                    </Link>
-                  </TableCell>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>شماره فاکتور</TableHead>
+                  <TableHead>تاریخ فاکتور</TableHead>
+                  <TableHead>تامین‌کننده</TableHead>
+                  <TableHead>مبلغ کل</TableHead>
+                  <TableHead>ماه جاری</TableHead>
+                  <TableHead>مبلغ این ماه</TableHead>
+                  <TableHead>وضعیت</TableHead>
+                  <TableHead className="text-end">عملیات</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {installments.map((item: any) => {
+                  const currentPayment = getCurrentMonthPayment(
+                    Number(item.installmentValue),
+                    Number(item.monthAmount),
+                    item.currentMonth
+                  ) + Number(item.carryOverAmount || 0);
+                  
+                  return (
+                    <TableRow key={item.id}>
+                      <TableCell className="font-medium">{item.invoiceNumber}</TableCell>
+                      <TableCell>{toJalali(item.invoiceDate)}</TableCell>
+                      <TableCell>
+                        {item.supplier?.name || '-'}
+                      </TableCell>
+                      <TableCell className="font-medium">
+                        {Number(item.totalAmount).toLocaleString('fa-IR')}
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-sm">
+                          {item.currentMonth} از {item.installmentCount}
+                        </span>
+                      </TableCell>
+                      <TableCell className="font-medium text-primary">
+                        {currentPayment.toLocaleString('fa-IR')}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={statusVariants[item.status] ?? 'secondary'}>
+                          {statusLabels[item.status] ?? item.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-end">
+                        <Link
+                          href={`/dashboard/installments/${item.id}`}
+                          className="text-sm text-primary hover:underline"
+                        >
+                          جزئیات
+                        </Link>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
         )}
       </CardContent>
     </Card>
