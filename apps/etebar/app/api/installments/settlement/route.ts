@@ -1,17 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
+import * as XLSX from 'xlsx'
 
-function buildCsv(rows: Record<string, string | number>[]): string {
-  if (rows.length === 0) return ''
-  const headers = Object.keys(rows[0])
-  const escape = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
-  const lines = [headers.map(escape).join(','), ...rows.map((r) => headers.map((h) => escape(r[h])).join(','))]
-  return '\uFEFF' + lines.join('\r\n')
-}
 
 /**
- * تجمیع installmentها به ازای هر پرسنل:
+ * API تسویه اقساط - تجمیع به ازای هر پرسنل برای ارسال به امور مالی
  *   مبلغ این ماه  = Σ monthAmount      (یک‌قسطه‌ها + باقی‌مانده رُندسازی)
  *   مبلغ جاری    = Σ installmentValue  (اقساط چندماهه)
  *   مانده قابل کسر = Σ remainingAmount
@@ -119,11 +113,16 @@ export async function GET(req: NextRequest) {
   }))
 
   if (download) {
-    const csv = buildCsv(rows)
-    const filename = `payroll-${period ?? 'all'}.csv`
-    return new NextResponse(csv, {
+    const filename = `installments-settlement-${period ?? 'all'}.xlsx`
+    
+    const ws = XLSX.utils.json_to_sheet(rows)
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'کسر از حقوق')
+    const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })
+    
+    return new NextResponse(buffer, {
       headers: {
-        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition': `attachment; filename="${filename}"`,
       },
     })
@@ -157,7 +156,7 @@ export async function POST(req: NextRequest) {
   const totalAmount = Number(aggregate._sum.installmentValue ?? 0) +
                      Number(aggregate._sum.monthAmount ?? 0)
 
-  const fileName = `payroll-${period}.csv`
+  const fileName = `installments-settlement-${period}.xlsx`
   const record = await db.payrollExport.upsert({
     where: { organizationId_period: { organizationId, period } },
     update: {
