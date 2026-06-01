@@ -3,8 +3,6 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
 import * as XLSX from 'xlsx'
-import { readFile } from 'fs/promises'
-import path from 'path'
 
 // Helper to parse date (supports both Jalali and Gregorian)
 function parseDate(value: any): Date | null {
@@ -58,7 +56,15 @@ export async function POST(
     }
 
     const body = await req.json()
-    const { columnMapping, importMode, overwriteExisting } = body
+    const { sheetName, headerRow, columnMapping, importMode, overwriteExisting } = body
+
+    if (!sheetName) {
+      return NextResponse.json({ error: 'شیت انتخاب نشده است' }, { status: 400 })
+    }
+
+    if (headerRow === null || headerRow === undefined) {
+      return NextResponse.json({ error: 'ردیف عناوین انتخاب نشده است' }, { status: 400 })
+    }
 
     if (!columnMapping) {
       return NextResponse.json({ error: 'تطبیق ستون‌ها ارسال نشده است' }, { status: 400 })
@@ -80,6 +86,64 @@ export async function POST(
       )
     }
 
+    // Get workbook data from summary
+    const summary = importRecord.summary as any
+    if (!summary || !summary.workbookData) {
+      return NextResponse.json(
+        { error: 'داده‌های فایل یافت نشد' },
+        { status: 400 }
+      )
+    }
+
+    // Decode workbook from base64
+    const workbookBuffer = Buffer.from(summary.workbookData, 'base64')
+    const workbook = XLSX.read(workbookBuffer, { type: 'buffer' })
+
+    // Get selected sheet
+    const worksheet = workbook.Sheets[sheetName]
+    if (!worksheet) {
+      return NextResponse.json({ error: 'شیت انتخاب شده یافت نشد' }, { status: 400 })
+    }
+
+    // Parse sheet to JSON
+    const jsonData = XLSX.utils.sheet_to_json(worksheet, {
+      header: 1,
+      defval: null,
+      raw: false, // Convert all values to strings
+    }) as any[][]
+
+    // Extract headers from selected row
+    const headerRowData = jsonData[headerRow]
+    if (!headerRowData) {
+      return NextResponse.json({ error: 'ردیف عناوین خالی است' }, { status: 400 })
+    }
+
+    const headers = headerRowData
+      .map((h: any) => String(h || '').trim())
+      .filter((h: string) => h !== '')
+
+    if (headers.length === 0) {
+      return NextResponse.json({ error: 'هیچ عنوانی در ردیف انتخاب شده یافت نشد' }, { status: 400 })
+    }
+
+    // Extract all data rows after header
+    const allDataRows = jsonData
+      .slice(headerRow + 1)
+      .filter((row: any[]) =>
+        row.some((cell: any) => cell !== null && cell !== undefined && String(cell).trim() !== '')
+      )
+      .map((row: any[]) => {
+        const obj: Record<string, any> = {}
+        headers.forEach((header: string, index: number) => {
+          obj[header] = row[index]
+        })
+        return obj
+      })
+
+    if (allDataRows.length === 0) {
+      return NextResponse.json({ error: 'هیچ داده‌ای برای پردازش یافت نشد' }, { status: 400 })
+    }
+
     // Update status to PROCESSING
     await db.personnelImport.update({
       where: { id },
@@ -90,26 +154,6 @@ export async function POST(
         overwriteExisting,
       },
     })
-
-    // Get data from report field (stored during upload)
-    const allDataRows = importRecord.report as any[]
-    
-    if (!allDataRows || !Array.isArray(allDataRows) || allDataRows.length === 0) {
-      return NextResponse.json(
-        { error: 'داده‌های فایل یافت نشد' },
-        { status: 400 }
-      )
-    }
-
-    const summary = importRecord.summary as any
-    if (!summary || !summary.headers) {
-      return NextResponse.json(
-        { error: 'هدرهای فایل یافت نشد' },
-        { status: 400 }
-      )
-    }
-
-    const headers = summary.headers as string[]
 
     const results = []
     let created = 0
@@ -128,7 +172,7 @@ export async function POST(
     // Process each row
     for (let i = 0; i < allDataRows.length; i++) {
       const rowData = allDataRows[i]
-      const rowNumber = i + (importRecord.headerRow || 1) + 1 // Excel row number
+      const rowNumber = i + headerRow + 2 // Excel row number (1-indexed + header row)
 
       try {
         // Map to personnel fields
@@ -137,9 +181,7 @@ export async function POST(
           if (excelColumn && excelColumn !== '__NONE__') {
             // Extract actual column name (remove __index suffix if present)
             const columnStr = excelColumn as string
-            const actualColumn = columnStr.includes('__') 
-              ? columnStr.split('__')[0]
-              : columnStr
+            const actualColumn = columnStr.includes('__') ? columnStr.split('__')[0] : columnStr
             personnelData[field] = (rowData as Record<string, any>)[actualColumn]
           }
         })
@@ -153,7 +195,7 @@ export async function POST(
             rowNumber,
             status: 'error',
             data: personnelData,
-            message: `فیلدهای الزامی خالی است: ${missingFields.map(f => fieldLabels[f] || f).join('، ')}`,
+            message: `فیلدهای الزامی خالی است: ${missingFields.map((f) => fieldLabels[f] || f).join('، ')}`,
           })
           errors++
           continue
@@ -197,92 +239,73 @@ export async function POST(
             rowNumber,
             status: 'error',
             data: personnelData,
-            message: 'تاریخ استخدام نامعتبر است',
-          })
-          errors++
-          continue
-        }
-
-        // Validate mobile format if provided
-        if (mobile && !mobile.match(/^09\d{9}$/)) {
-          results.push({
-            rowNumber,
-            status: 'error',
-            data: personnelData,
-            message: 'شماره موبایل نامعتبر است (باید 11 رقم و با 09 شروع شود)',
+            message: 'فرمت تاریخ استخدام نامعتبر است',
           })
           errors++
           continue
         }
 
         // Check if personnel exists
-        const whereConditions: any[] = [{ nationalCode }]
-        
-        // Only add mobile to OR if it's not null
-        if (mobile) {
-          whereConditions.push({ mobile })
-        }
-        
-        const existing = await db.payrollPersonnel.findFirst({
+        const existingPersonnel = await db.payrollPersonnel.findFirst({
           where: {
-            OR: whereConditions,
+            contractId: importRecord.contractId,
+            OR: [{ nationalCode }, { personnelCode }],
           },
         })
 
-        if (existing) {
+        if (existingPersonnel) {
           if (importMode === 'CREATE') {
             results.push({
               rowNumber,
               status: 'skipped',
               data: personnelData,
-              message: 'پرسنل با این کد ملی یا موبایل قبلاً ثبت شده است',
+              message: 'پرسنل از قبل وجود دارد (حالت CREATE)',
             })
             skipped++
             continue
           }
 
           // UPDATE or UPSERT mode
-          const updateData: any = {}
+          const updateData: any = {
+            firstName,
+            lastName,
+            nationalCode,
+            personnelCode,
+          }
+
+          if (mobile) updateData.mobile = mobile
+          if (joinDate) updateData.joinDate = joinDate
 
           if (overwriteExisting) {
             // Overwrite all fields
-            updateData.firstName = firstName
-            updateData.lastName = lastName
-            updateData.personnelCode = personnelCode
-            updateData.joinDate = joinDate
-            updateData.contractId = importRecord.contractId
-          } else {
-            // Only update empty fields
-            if (!existing.firstName) updateData.firstName = firstName
-            if (!existing.lastName) updateData.lastName = lastName
-            if (!existing.personnelCode) updateData.personnelCode = personnelCode
-            if (!existing.joinDate) updateData.joinDate = joinDate
-          }
-
-          if (Object.keys(updateData).length > 0) {
             await db.payrollPersonnel.update({
-              where: { id: existing.id },
+              where: { id: existingPersonnel.id },
               data: updateData,
             })
-
-            results.push({
-              rowNumber,
-              status: 'updated',
-              data: personnelData,
-              personnelId: existing.id,
-              message: 'به‌روزرسانی شد',
-            })
-            updated++
           } else {
-            results.push({
-              rowNumber,
-              status: 'skipped',
-              data: personnelData,
-              personnelId: existing.id,
-              message: 'بدون تغییر',
-            })
-            skipped++
+            // Only update empty fields
+            const fieldsToUpdate: any = {}
+            if (!existingPersonnel.firstName) fieldsToUpdate.firstName = firstName
+            if (!existingPersonnel.lastName) fieldsToUpdate.lastName = lastName
+            if (!existingPersonnel.mobile && mobile) fieldsToUpdate.mobile = mobile
+            if (!existingPersonnel.joinDate && joinDate) fieldsToUpdate.joinDate = joinDate
+
+            if (Object.keys(fieldsToUpdate).length > 0) {
+              await db.payrollPersonnel.update({
+                where: { id: existingPersonnel.id },
+                data: fieldsToUpdate,
+              })
+            }
           }
+
+          results.push({
+            rowNumber,
+            status: 'updated',
+            data: personnelData,
+            personnelId: existingPersonnel.id,
+            message: 'به‌روز شد',
+          })
+          updated++
         } else {
           if (importMode === 'UPDATE') {
             results.push({

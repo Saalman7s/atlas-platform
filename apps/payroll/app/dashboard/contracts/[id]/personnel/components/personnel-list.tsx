@@ -12,11 +12,14 @@ import {
   SortingState,
   useReactTable,
 } from '@tanstack/react-table'
-import { Search, X } from 'lucide-react'
+import { Search, X, EllipsisVertical, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
 import {
   Badge, Button,
   Card, CardFooter, CardHeader, CardHeading, CardTable, CardToolbar,
   DataGrid, DataGridColumnHeader, DataGridPagination, DataGridTable,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
   Input, ScrollArea, ScrollBar, Skeleton,
 } from '@atlas/ui'
 import { toJalali } from '@atlas/persian-date'
@@ -37,12 +40,14 @@ interface Personnel {
 export default function PersonnelList() {
   const { contract } = useContract()
   const router = useRouter()
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deletePersonnelId, setDeletePersonnelId] = useState<string | undefined>()
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [sorting, setSorting] = useState<SortingState>([{ id: 'personnelCode', desc: false }])
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ['contract-personnel', contract?.id, pagination.pageIndex, pagination.pageSize, debouncedSearch],
     queryFn: async () => {
       const params = new URLSearchParams({
@@ -70,6 +75,28 @@ export default function PersonnelList() {
     }, 400)
     return () => clearTimeout(timer)
   }, [])
+
+  const openDeleteDialog = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation() // Prevent row click
+    setDeletePersonnelId(id)
+    setDeleteDialogOpen(true)
+  }
+
+  const handleDelete = async () => {
+    if (!deletePersonnelId) return
+
+    const res = await fetch(`/api/payroll-personnel/${deletePersonnelId}`, {
+      method: 'DELETE',
+    })
+
+    if (res.ok) {
+      toast.success('پرسنل با موفقیت حذف شد')
+      setDeleteDialogOpen(false)
+      refetch()
+    } else {
+      toast.error('خطا در حذف پرسنل')
+    }
+  }
 
   const columns = useMemo<ColumnDef<Personnel>[]>(
     () => [
@@ -161,8 +188,40 @@ export default function PersonnelList() {
         enableSorting: true,
         enableHiding: true,
       },
+      {
+        id: 'actions',
+        header: '',
+        cell: ({ row }) => (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button 
+                variant="ghost" 
+                mode="icon" 
+                size="sm" 
+                aria-label="عملیات"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <EllipsisVertical className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-36">
+              <DropdownMenuItem 
+                onClick={(e) => openDeleteDialog(row.original.id, e)}
+                className="text-destructive focus:text-destructive"
+              >
+                <Trash2 className="size-4 me-2" />
+                حذف پرسنل
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ),
+        size: 60,
+        meta: { skeleton: <Skeleton className="h-8 w-8" /> },
+        enableSorting: false,
+        enableHiding: false,
+      },
     ],
-    []
+    [openDeleteDialog]
   )
 
   const table = useReactTable({
@@ -179,11 +238,30 @@ export default function PersonnelList() {
   })
 
   return (
+    <>
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>حذف پرسنل</AlertDialogTitle>
+            <AlertDialogDescription>
+              آیا از حذف این پرسنل اطمینان دارید؟ این عملیات قابل بازگشت نیست.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={handleDelete}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              حذف
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     <DataGrid 
       table={table} 
       recordCount={total}
       isLoading={isLoading}
-      onRowClick={(row) => router.push(`/dashboard/payroll-items?personnelId=${row.id}`)}
       tableLayout={{ columnsResizable: true, columnsPinnable: true, columnsMovable: true, columnsVisibility: true }}
       tableClassNames={{ edgeCell: 'px-5' }}
     >
@@ -225,5 +303,6 @@ export default function PersonnelList() {
         </CardFooter>
       </Card>
     </DataGrid>
+    </>
   )
 }

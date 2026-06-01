@@ -1,13 +1,14 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
   ColumnDef, getCoreRowModel, getFilteredRowModel,
   getPaginationRowModel, getSortedRowModel,
   PaginationState, SortingState, useReactTable,
 } from '@tanstack/react-table'
-import { Plus, Search, X, EllipsisVertical, UserCircle2, Upload } from 'lucide-react'
+import { Plus, Search, X, EllipsisVertical, UserCircle2, Upload, Trash2 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
@@ -15,6 +16,7 @@ import {
   Card, CardFooter, CardHeader, CardHeading, CardTable, CardToolbar,
   DataGrid, DataGridColumnHeader, DataGridPagination, DataGridTable,
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
   Input, ScrollArea, ScrollBar, Skeleton,
 } from '@atlas/ui'
 import { Container } from '@/components/common/container'
@@ -35,6 +37,9 @@ interface IPersonnel {
 }
 
 export default function PersonnelPage() {
+  const router = useRouter()
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deletePersonnelId, setDeletePersonnelId] = useState<string | undefined>()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editPersonnelId, setEditPersonnelId] = useState<string | undefined>()
   const [sheetMode, setSheetMode] = useState<'new' | 'edit'>('new')
@@ -69,6 +74,27 @@ export default function PersonnelPage() {
     }
   }
 
+  const openDeleteDialog = (id: string) => {
+    setDeletePersonnelId(id)
+    setDeleteDialogOpen(true)
+  }
+
+  const handleDelete = async () => {
+    if (!deletePersonnelId) return
+
+    const res = await fetch(`/api/payroll-personnel/${deletePersonnelId}`, {
+      method: 'DELETE',
+    })
+
+    if (res.ok) {
+      toast.success('پرسنل با موفقیت حذف شد')
+      setDeleteDialogOpen(false)
+      refetch()
+    } else {
+      toast.error('خطا در حذف پرسنل')
+    }
+  }
+
   const openNewSheet = () => {
     setSheetMode('new')
     setEditPersonnelId(undefined)
@@ -91,7 +117,7 @@ export default function PersonnelPage() {
           <PersonnelAvatar size="sm" />
           <div className="flex flex-col gap-0.5 min-w-0">
             <span className="font-medium text-sm">{row.original.firstName} {row.original.lastName}</span>
-            <span className="text-xs text-muted-foreground font-mono" dir="ltr">{row.original.personnelCode}</span>
+            <span className="text-xs text-muted-foreground font-mono">{row.original.personnelCode}</span>
           </div>
         </div>
       ),
@@ -181,6 +207,14 @@ export default function PersonnelPage() {
             <DropdownMenuItem onClick={() => toggleActive(row.original.id, row.original.isActive)}>
               {row.original.isActive ? 'غیرفعال کردن' : 'فعال کردن'}
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem 
+              onClick={() => openDeleteDialog(row.original.id)}
+              className="text-destructive focus:text-destructive"
+            >
+              <Trash2 className="size-4 me-2" />
+              حذف پرسنل
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       ),
@@ -209,6 +243,25 @@ export default function PersonnelPage() {
 
   return (
     <>
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>حذف پرسنل</AlertDialogTitle>
+            <AlertDialogDescription>
+              آیا از حذف این پرسنل اطمینان دارید؟ این عملیات قابل بازگشت نیست.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={handleDelete}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              حذف
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <PersonnelFormSheet
         mode={sheetMode}
         open={sheetOpen}
