@@ -5,7 +5,7 @@ import { db } from '@/lib/db'
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await getServerSession(authOptions)
@@ -13,8 +13,9 @@ export async function GET(
       return NextResponse.json({ error: 'غیرمجاز' }, { status: 401 })
     }
 
+    const { id } = await params
     const importRecord = await db.personnelImport.findUnique({
-      where: { id: params.id },
+      where: { id },
       include: {
         contract: {
           select: { id: true, name: true, province: true, city: true },

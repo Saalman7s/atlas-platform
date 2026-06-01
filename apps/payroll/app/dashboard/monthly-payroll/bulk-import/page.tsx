@@ -35,12 +35,12 @@ export default function PayrollBulkImportPage() {
   const [uploading, setUploading] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
 
-  const { data: contractsData, isLoading: loadingContracts } = useQuery<{ contracts: Contract[] }>({
+  const { data: contractsData, isLoading: loadingContracts } = useQuery<{ success: boolean; data: Contract[] }>({
     queryKey: ['payroll-contracts'],
     queryFn: () => fetch('/api/payroll-contracts').then((r) => r.json()),
   })
 
-  const contracts = contractsData?.contracts || []
+  const contracts = contractsData?.data || []
 
   const handleDragEnter = (e: React.DragEvent) => {
     e.preventDefault()

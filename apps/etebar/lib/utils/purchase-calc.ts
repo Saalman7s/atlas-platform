@@ -31,13 +31,18 @@ export function calculatePurchaseTerms(
   // 2. مبلغ باقیمانده (شامل هزینه خدمات)
   const remainingAmount = terms.totalAmount - terms.downPayment + serviceFee
   
-  // 3. قسط ماهیانه استاندارد (رُند به 100,000 تومان)
+  // 3. اگر یک‌قسطه باشد، کل مبلغ در ماه اول پرداخت می‌شود
+  if (terms.installmentCount <= 1) {
+    return { serviceFee, remainingAmount, installmentValue: 0, monthAmount: remainingAmount }
+  }
+  
+  // 4. قسط ماهیانه استاندارد (رُند به 100,000 تومان = 1,000,000 ریال)
   // روش: FLOOR (به سمت پایین)
   const installmentValue = Math.floor(
-    remainingAmount / terms.installmentCount / 100000
-  ) * 100000
+    remainingAmount / terms.installmentCount / 1000000
+  ) * 1000000
   
-  // 4. مبلغ ماه اول (شامل باقیمانده رُندسازی)
+  // 5. مبلغ ماه اول (شامل باقیمانده رُندسازی)
   const monthAmount = remainingAmount - (installmentValue * terms.installmentCount)
   
   return {

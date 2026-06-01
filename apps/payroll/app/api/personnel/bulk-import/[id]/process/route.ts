@@ -117,6 +117,14 @@ export async function POST(
     let skipped = 0
     let errors = 0
 
+    // Field name mapping for Persian error messages
+    const fieldLabels: Record<string, string> = {
+      firstName: 'نام',
+      lastName: 'نام خانوادگی',
+      nationalCode: 'کد ملی',
+      personnelCode: 'کد پرسنلی',
+    }
+
     // Process each row
     for (let i = 0; i < allDataRows.length; i++) {
       const rowData = allDataRows[i]
@@ -145,7 +153,7 @@ export async function POST(
             rowNumber,
             status: 'error',
             data: personnelData,
-            message: `فیلدهای الزامی خالی است: ${missingFields.join('، ')}`,
+            message: `فیلدهای الزامی خالی است: ${missingFields.map(f => fieldLabels[f] || f).join('، ')}`,
           })
           errors++
           continue
@@ -158,6 +166,30 @@ export async function POST(
         const mobile = personnelData.mobile ? normalizeMobile(personnelData.mobile) : null
         const personnelCode = String(personnelData.personnelCode).trim()
         const joinDate = personnelData.joinDate ? parseDate(personnelData.joinDate) : null
+
+        // Validate nationalCode is numeric
+        if (!/^\d+$/.test(nationalCode)) {
+          results.push({
+            rowNumber,
+            status: 'error',
+            data: personnelData,
+            message: 'کد ملی باید فقط شامل اعداد باشد',
+          })
+          errors++
+          continue
+        }
+
+        // Validate personnelCode is numeric
+        if (!/^\d+$/.test(personnelCode)) {
+          results.push({
+            rowNumber,
+            status: 'error',
+            data: personnelData,
+            message: 'کد پرسنلی باید فقط شامل اعداد باشد',
+          })
+          errors++
+          continue
+        }
 
         // Validate joinDate if provided
         if (personnelData.joinDate && !joinDate) {
@@ -184,12 +216,16 @@ export async function POST(
         }
 
         // Check if personnel exists
+        const whereConditions: any[] = [{ nationalCode }]
+        
+        // Only add mobile to OR if it's not null
+        if (mobile) {
+          whereConditions.push({ mobile })
+        }
+        
         const existing = await db.payrollPersonnel.findFirst({
           where: {
-            OR: [
-              { nationalCode },
-              { mobile },
-            ],
+            OR: whereConditions,
           },
         })
 

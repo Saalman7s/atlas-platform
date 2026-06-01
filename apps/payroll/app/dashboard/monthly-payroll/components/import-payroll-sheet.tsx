@@ -1,10 +1,8 @@
-// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/account/members/import-members/
 'use client'
 
-import { PayrollPeriodSelector } from './payroll-period-selector'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation } from '@tanstack/react-query'
 import {
   Sheet,
   SheetContent,
@@ -23,8 +21,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Label } from '@/components/ui/label'
-import { Alert, AlertIcon, AlertTitle, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { getJalaliYear, getJalaliMonth } from '@atlas/persian-date'
 
@@ -38,12 +34,9 @@ interface Contract {
 interface ImportPayrollSheetProps {
   open?: boolean
   onOpenChange?: (open: boolean) => void
-  onSuccess?: () => void
-  existingPayrollId?: string
-  onUnmatchedFiles?: (payrollId: string, files: Array<{ fileName: string; identifier: string }>) => void
 }
 
-export function ImportPayrollSheet({ open: controlledOpen, onOpenChange, onSuccess, existingPayrollId, onUnmatchedFiles }: ImportPayrollSheetProps = {}) {
+export function ImportPayrollSheet({ open: controlledOpen, onOpenChange }: ImportPayrollSheetProps = {}) {
   const router = useRouter()
   const [internalOpen, setInternalOpen] = useState(false)
   const open = controlledOpen !== undefined ? controlledOpen : internalOpen
@@ -54,90 +47,41 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange, onSucce
   const [month, setMonth] = useState(getJalaliMonth())
   const [file, setFile] = useState<File | null>(null)
   const [isDragging, setIsDragging] = useState(false)
-  const [conflictData, setConflictData] = useState<any>(null)
-  const queryClient = useQueryClient()
 
-  const { data: contractsData } = useQuery<{ data: Contract[] }>({
+  const { data: contractsData } = useQuery<{ success: boolean; data: Contract[] }>({
     queryKey: ['payroll-contracts'],
     queryFn: () => fetch('/api/payroll-contracts').then((r) => r.json()),
   })
 
-  const importMutation = useMutation({
+  const uploadMutation = useMutation({
     mutationFn: async (formData: FormData) => {
-      const res = await fetch('/api/monthly-payroll/import', {
+      const endpoint = importMethod === 'excel' ? '/api/payroll-import' : '/api/monthly-payroll/import'
+      const res = await fetch(endpoint, {
         method: 'POST',
         body: formData,
       })
       if (!res.ok) {
         const error = await res.json()
-        // Handle conflict (already exists)
-        if (error.error === 'ALREADY_EXISTS') {
-          setConflictData(error)
-          throw new Error('CONFLICT')
-        }
-        throw new Error(error.error || 'خطا در import')
+        throw new Error(error.error || 'خطا در آپلود')
       }
       return res.json()
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['monthly-payrolls'] })
       setOpen(false)
       setFile(null)
       setContractId('')
-      setConflictData(null)
-
-      // اگر فایل‌های تطبیق نیافته وجود دارد، به صفحه unmatched می‌رویم
-      if (data.summary?.unmatchedFiles && data.summary.unmatchedFiles.length > 0) {
-        if (onUnmatchedFiles) {
-          onUnmatchedFiles(data.data.id, data.summary.unmatchedFiles)
-        } else {
-          router.push(`/dashboard/monthly-payroll/${data.data.id}/unmatched-files`)
-        }
-      }
+      toast.success('فایل با موفقیت آپلود شد')
       
-      if (onSuccess) {
-        onSuccess()
+      if (importMethod === 'excel') {
+        // Redirect to mapping page for Excel
+        router.push(`/dashboard/monthly-payroll/bulk-import/${data.importId}`)
+      } else {
+        // Refresh for image upload
+        router.refresh()
       }
-      
-      toast.custom(
-        () => (
-          <Alert variant="mono" icon="success">
-            <AlertIcon>
-              <KeenIcon icon="check-circle" className="size-5 text-success" />
-            </AlertIcon>
-            <AlertTitle>Import موفق</AlertTitle>
-            <AlertDescription>
-              {importMethod === 'image' 
-                ? `${data.summary.imported} فیش با موفقیت بارگذاری شد`
-                : `${data.summary.imported} رکورد با موفقیت import شد`
-              }
-              {data.summary.unmatchedFiles?.length > 0 && ` — ${data.summary.unmatchedFiles.length} فایل با پرسنل تطبیق نیافت`}
-              {data.summary.autoCreated > 0 && ` — ${data.summary.autoCreated} پرسنل جدید ثبت شد`}
-              {data.summary.unmatched > 0 && ` — ${data.summary.unmatched} رکورد بدون کد ملی`}
-            </AlertDescription>
-          </Alert>
-        ),
-        { position: 'top-center' }
-      )
     },
     onError: (error: Error) => {
-      // Don't show toast for conflict, we handle it with UI
-      if (error.message === 'CONFLICT') {
-        return
-      }
-      
-      toast.custom(
-        () => (
-          <Alert variant="mono" icon="destructive">
-            <AlertIcon>
-              <KeenIcon icon="cross-circle" className="size-5 text-destructive" />
-            </AlertIcon>
-            <AlertTitle>خطا در import</AlertTitle>
-            <AlertDescription>{error.message}</AlertDescription>
-          </Alert>
-        ),
-        { position: 'top-center' }
-      )
+      toast.error(error.message || 'خطا در آپلود فایل')
     },
   })
 
@@ -164,19 +108,22 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange, onSucce
     setIsDragging(false)
 
     const files = Array.from(e.dataTransfer.files)
+    
     if (importMethod === 'excel') {
       const excelFile = files.find((f) =>
         f.name.endsWith('.xlsx') || f.name.endsWith('.xls')
       )
       if (excelFile) {
         setFile(excelFile)
+      } else {
+        toast.error('لطفاً یک فایل Excel انتخاب کنید')
       }
     } else {
-      const zipFile = files.find((f) =>
-        f.name.endsWith('.zip') || f.name.endsWith('.rar')
-      )
+      const zipFile = files.find((f) => f.name.endsWith('.zip'))
       if (zipFile) {
         setFile(zipFile)
+      } else {
+        toast.error('لطفاً یک فایل ZIP انتخاب کنید')
       }
     }
   }
@@ -188,57 +135,36 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange, onSucce
     }
   }
 
-  const handleImport = () => {
+  const handleUpload = () => {
     if (!contractId || !file) return
 
     const formData = new FormData()
+    formData.append('file', file)
     formData.append('contractId', contractId)
-    formData.append('importMethod', importMethod)
     formData.append('month', month.toString())
     formData.append('year', year.toString())
-    if (existingPayrollId) {
-      formData.append('existingPayrollId', existingPayrollId)
-    }
-    formData.append('file', file)
-    if (conflictData) {
-      formData.append('replaceExisting', 'true')
+    
+    if (importMethod === 'image') {
+      formData.append('importMethod', 'image')
     }
 
-    importMutation.mutate(formData)
+    uploadMutation.mutate(formData)
   }
 
   const contracts = contractsData?.data || []
+  
+  const monthNames = [
+    'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
+    'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
+  ]
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetContent side="left" className="w-full sm:max-w-lg">
         <SheetHeader>
-          <SheetTitle>Import حقوق ماهانه</SheetTitle>
+          <SheetTitle>ایجاد حقوق ماهانه</SheetTitle>
         </SheetHeader>
         <SheetBody className="space-y-6 overflow-y-auto max-h-[calc(100vh-200px)]">
-          {conflictData && (
-            <Alert variant="destructive" icon="warning">
-              <AlertIcon>
-                <KeenIcon icon="information-5" className="size-5" />
-              </AlertIcon>
-              <AlertTitle>هشدار: داده‌های قبلی موجود است</AlertTitle>
-              <AlertDescription>
-                <div className="space-y-3">
-                  <p>{conflictData.message}</p>
-                  <p className="text-sm">
-                    تعداد فیش‌های موجود: <Badge variant="warning">{conflictData.existingData.itemsCount}</Badge>
-                  </p>
-                  <p className="text-sm font-semibold bg-destructive/10 p-3 rounded border border-destructive/20">
-                    ⚠️ با ادامه، تمامی داده‌های قبلی حذف و داده‌های جدید جایگزین می‌شوند.
-                  </p>
-                  <Button variant="outline" size="sm" onClick={() => setConflictData(null)}>
-                    انصراف
-                  </Button>
-                </div>
-              </AlertDescription>
-            </Alert>
-          )}
-
           <div className="space-y-2">
             <Label>روش بارگذاری</Label>
             <div className="grid grid-cols-2 gap-3">
@@ -248,15 +174,17 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange, onSucce
                   setImportMethod('excel')
                   setFile(null)
                 }}
-                className={`p-4 border-2 rounded-lg text-center transition-all ${
+                className={`p-4 rounded-lg border-2 transition-colors ${
                   importMethod === 'excel'
-                    ? 'border-primary bg-primary/10'
+                    ? 'border-primary bg-primary/5'
                     : 'border-border hover:border-primary/50'
                 }`}
               >
                 <KeenIcon icon="file-sheet" className="size-8 mx-auto mb-2" />
-                <div className="font-medium">فایل اکسل</div>
-                <div className="text-xs text-muted-foreground mt-1">xlsx, xls</div>
+                <p className="text-sm font-medium">فایل Excel</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  ورود دسته‌ای از Excel
+                </p>
               </button>
               <button
                 type="button"
@@ -264,74 +192,111 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange, onSucce
                   setImportMethod('image')
                   setFile(null)
                 }}
-                className={`p-4 border-2 rounded-lg text-center transition-all ${
+                className={`p-4 rounded-lg border-2 transition-colors ${
                   importMethod === 'image'
-                    ? 'border-primary bg-primary/10'
+                    ? 'border-primary bg-primary/5'
                     : 'border-border hover:border-primary/50'
                 }`}
               >
                 <KeenIcon icon="file-up" className="size-8 mx-auto mb-2" />
-                <div className="font-medium">فایل فشرده تصاویر</div>
-                <div className="text-xs text-muted-foreground mt-1">zip</div>
+                <p className="text-sm font-medium">فایل‌های تصویری</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  آپلود ZIP فیش‌ها
+                </p>
               </button>
             </div>
           </div>
 
-          <Alert variant="info" icon="info" appearance="light">
-            <AlertIcon>
-              <KeenIcon icon="information-2" className="size-5" />
-            </AlertIcon>
-            <AlertDescription>
-              {importMethod === 'excel'
-                ? 'فایل Excel باید شامل شیت‌های "حقوق فروردین" و "گازکارت فروردین" باشد'
-                : 'نام فایل‌های تصویر باید کد ملی یا کد پرسنلی باشد (مثال: 1234567890.jpg)'}
-            </AlertDescription>
-          </Alert>
+          <div className="space-y-2">
+            <Label htmlFor="contract">پیمان</Label>
+            <Select value={contractId} onValueChange={setContractId}>
+              <SelectTrigger id="contract">
+                <SelectValue placeholder="پیمان را انتخاب کنید" />
+              </SelectTrigger>
+              <SelectContent>
+                {contracts.map((contract) => (
+                  <SelectItem key={contract.id} value={contract.id}>
+                    {contract.name}
+                    {contract.city && ` - ${contract.city}`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-          <PayrollPeriodSelector
-            contractId={contractId}
-            onContractChange={setContractId}
-            year={year}
-            onYearChange={setYear}
-            month={month}
-            onMonthChange={setMonth}
-            contracts={contracts}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="year">سال</Label>
+              <Select value={year.toString()} onValueChange={(v) => setYear(parseInt(v))}>
+                <SelectTrigger id="year">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[1403, 1404, 1405].map((y) => (
+                    <SelectItem key={y} value={y.toString()}>
+                      {y}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="month">ماه</Label>
+              <Select value={month.toString()} onValueChange={(v) => setMonth(parseInt(v))}>
+                <SelectTrigger id="month">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {monthNames.map((name, idx) => (
+                    <SelectItem key={idx + 1} value={(idx + 1).toString()}>
+                      {name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
 
           <div className="space-y-2">
-            <Label>{importMethod === 'excel' ? 'فایل Excel' : 'فایل فشرده (ZIP)'}</Label>
+            <Label>فایل {importMethod === 'excel' ? 'Excel' : 'ZIP'}</Label>
+            <input
+              type="file"
+              id="file-upload"
+              className="hidden"
+              accept={importMethod === 'excel' ? '.xlsx,.xls' : '.zip'}
+              onChange={handleFileSelect}
+            />
             <div
-              className={`rounded-lg border-2 border-dashed p-8 text-center transition-colors ${
+              className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors cursor-pointer ${
                 isDragging
                   ? 'border-primary bg-primary/5'
-                  : 'border-muted-foreground/25'
+                  : 'border-border hover:border-primary/50'
               }`}
               onDragEnter={handleDragEnter}
               onDragLeave={handleDragLeave}
               onDragOver={handleDragOver}
               onDrop={handleDrop}
+              onClick={() => document.getElementById('file-upload')?.click()}
             >
-              <input
-                type="file"
-                accept={importMethod === 'excel' ? '.xlsx,.xls' : '.zip'}
-                onChange={handleFileSelect}
-                className="sr-only"
-                id="file-upload"
-              />
               {file ? (
-                <div className="space-y-2">
-                  <KeenIcon 
-                    icon={importMethod === 'excel' ? 'file-sheet' : 'file-up'} 
-                    className="size-12 mx-auto text-success" 
-                  />
-                  <p className="font-medium">{file.name}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {(file.size / 1024 / 1024).toFixed(2)} MB
-                  </p>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <KeenIcon icon="file" className="size-8 text-success" />
+                    <div className="text-start">
+                      <p className="text-sm font-medium">{file.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {(file.size / 1024 / 1024).toFixed(2)} MB
+                      </p>
+                    </div>
+                  </div>
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setFile(null)}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setFile(null)
+                    }}
                   >
                     حذف فایل
                   </Button>
@@ -350,7 +315,10 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange, onSucce
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => document.getElementById('file-upload')?.click()}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      document.getElementById('file-upload')?.click()
+                    }}
                   >
                     انتخاب فایل
                   </Button>
@@ -365,18 +333,18 @@ export function ImportPayrollSheet({ open: controlledOpen, onOpenChange, onSucce
           </Button>
           <Button
             variant="primary"
-            onClick={handleImport}
-            disabled={(!contractId || !file || importMutation.isPending) && !conflictData}
+            onClick={handleUpload}
+            disabled={!contractId || !file || uploadMutation.isPending}
           >
-            {importMutation.isPending ? (
+            {uploadMutation.isPending ? (
               <>
                 <KeenIcon icon="loading" className="size-4 me-2 animate-spin" />
-                در حال Import...
+                در حال آپلود...
               </>
             ) : (
               <>
-                <KeenIcon icon="check" className="size-4 me-2" />
-                {conflictData ? 'تایید و جایگزینی' : 'Import'}
+                <KeenIcon icon="upload" className="size-4 me-2" />
+                آپلود و ادامه
               </>
             )}
           </Button>

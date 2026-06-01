@@ -3,6 +3,19 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
 import * as XLSX from 'xlsx'
+// FORCE RECOMPILE v3
+
+// Helper function to replace undefined with null recursively
+function replaceUndefined(obj: any): any {
+  if (obj === undefined) return null
+  if (Array.isArray(obj)) {
+    return obj.map(replaceUndefined)
+  }
+  if (obj && typeof obj === 'object') {
+    return Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, replaceUndefined(v)]))
+  }
+  return obj
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,6 +23,21 @@ export async function POST(req: NextRequest) {
     if (!session?.user) {
       return NextResponse.json({ error: 'غیرمجاز' }, { status: 401 })
     }
+
+    // Find admin user as uploader
+    const adminUser = await db.user.findFirst({
+      where: { role: 'ADMIN' },
+      select: { id: true }
+    })
+
+    if (!adminUser) {
+      return NextResponse.json(
+        { error: 'کاربر مدیر یافت نشد. لطفاً ابتدا یک کاربر مدیر ایجاد کنید.' },
+        { status: 500 }
+      )
+    }
+
+    const uploaderId = adminUser.id
 
     const formData = await req.formData()
     const file = formData.get('file') as File
@@ -64,32 +92,29 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const sheetName = workbook.SheetNames[0]
-    if (!sheetName) {
+    // Get available sheets
+    const availableSheets = workbook.SheetNames
+    if (availableSheets.length === 0) {
       return NextResponse.json({ error: 'فایل Excel خالی است' }, { status: 400 })
     }
 
-    const worksheet = workbook.Sheets[sheetName]
-    const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 })
-
-    if (jsonData.length < 2) {
-      return NextResponse.json(
-        { error: 'فایل باید حداقل یک ردیف داده داشته باشد' },
-        { status: 400 }
-      )
-    }
-
-    // Extract headers (first row)
-    const headers = (jsonData[0] as any[]).map((h) => String(h || '').trim())
-
-    // Extract sample data (first 5 rows)
-    const sampleData = jsonData.slice(1, 6).map((row: any) => {
-      const obj: any = {}
-      headers.forEach((header, index) => {
-        obj[header] = row[index] !== undefined ? row[index] : null
-      })
-      return obj
+    // Read first 10 rows from the first sheet to show preview
+    const firstSheet = workbook.Sheets[availableSheets[0]]
+    const previewData = XLSX.utils.sheet_to_json(firstSheet, { 
+      header: 1, 
+      defval: null,
+      range: 0, // Start from first row
     })
+
+    // Take first 10 rows for preview
+    const first10Rows = (previewData as any[][]).slice(0, 10).map((row, index) => ({
+      rowNumber: index + 1,
+      cells: row.map((cell) => (cell !== null && cell !== undefined ? String(cell) : '')),
+    }))
+
+    // Store the entire workbook data as base64 for later processing
+    const workbookBuffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' })
+    const workbookBase64 = workbookBuffer.toString('base64')
 
     // Create import record with PENDING status
     const importRecord = await db.personnelImport.create({
@@ -98,15 +123,16 @@ export async function POST(req: NextRequest) {
         fileName: file.name,
         fileSize: file.size,
         status: 'PENDING',
-        uploadedById: session.user.id,
+        uploadedById: uploaderId,
+        availableSheets,
         summary: {
-          totalRows: jsonData.length - 1, // Exclude header
-          headers,
-          sampleData,
+          availableSheets,
+          previewRows: first10Rows,
+          workbookData: workbookBase64, // Store for later processing
         },
-        report: jsonData as any, // Store all rows for later processing
+        report: [], // Will be filled after processing
       },
-    })
+      })
 
     return NextResponse.json({
       success: true,

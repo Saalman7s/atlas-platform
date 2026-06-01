@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     // Parse all sheets
     const sheets = workbook.SheetNames.map((sheetName) => {
       const worksheet = workbook.Sheets[sheetName]
-      const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 }) as any[][]
+      const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' }) as any[][]
 
       if (jsonData.length < 2) {
         return {
@@ -77,7 +77,9 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      const headers = jsonData[0].map((h: any) => String(h || '').trim())
+      const headers = jsonData[0]
+        .map((h: any) => String(h || '').trim())
+      
       const rows = jsonData.slice(1)
 
       return {
@@ -88,18 +90,27 @@ export async function POST(req: NextRequest) {
     })
 
     // Create import record
-    const importRecord = await db.payrollImport.create({
-      data: {
-        contractId,
-        month,
-        year,
-        fileName: file.name,
-        fileSize: file.size,
-        status: 'PENDING',
-        uploadedById: session.user.id,
-        report: { sheets },
-      },
-    })
+    let importRecord
+    try {
+      importRecord = await db.payrollImport.create({
+        data: {
+          contractId,
+          month,
+          year,
+          fileName: file.name,
+          fileSize: file.size,
+          status: 'PENDING',
+          uploadedById: session.user.id || null,
+          report: { sheets },
+        },
+      })
+    } catch (dbError: any) {
+      console.error('Database error:', dbError)
+      return NextResponse.json(
+        { error: `خطای دیتابیس: ${dbError.message}` },
+        { status: 500 }
+      )
+    }
 
     return NextResponse.json({
       success: true,
@@ -112,7 +123,10 @@ export async function POST(req: NextRequest) {
     })
   } catch (error: any) {
     console.error('Payroll import error:', error)
-    return NextResponse.json({ error: 'خطا در آپلود فایل' }, { status: 500 })
+    return NextResponse.json(
+      { error: error.message || 'خطا در آپلود فایل' },
+      { status: 500 }
+    )
   }
 }
 

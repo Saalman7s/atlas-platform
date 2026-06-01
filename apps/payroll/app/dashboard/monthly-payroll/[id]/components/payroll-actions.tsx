@@ -217,8 +217,6 @@ const PayrollActions = ({ payroll, isLoading }: PayrollActionsProps) => {
       <ImportPayrollSheet
         open={importSheetOpen}
         onOpenChange={setImportSheetOpen}
-        onSuccess={() => router.refresh()}
-        existingPayrollId={payroll.id}
       />
     </div>
   )

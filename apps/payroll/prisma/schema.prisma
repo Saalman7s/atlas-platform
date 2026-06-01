@@ -60,11 +60,11 @@ model PayrollPersonnel {
   firstName     String
   lastName      String
   nationalCode  String          @unique
-  mobile        String          @unique
+  mobile        String?         @unique
   personnelCode String
   contractId    String
   contract      PayrollContract @relation(fields: [contractId], references: [id])
-  joinDate      DateTime
+  joinDate      DateTime?
   leaveDate     DateTime?
   isActive      Boolean         @default(true)
   payrollItems  PayrollItem[]
@@ -240,6 +240,9 @@ model PayrollConfig {
 model PersonnelImport {
   id            String   @id @default(cuid())
   contractId    String
+  sheetName     String?  // Selected sheet name from Excel
+  headerRow     Int      @default(1) // Which row contains headers (1-based)
+  availableSheets Json?  // Array of available sheet names
   fileName      String
   fileSize      Int
   status        String   @default("PENDING") // PENDING, PROCESSING, COMPLETED, FAILED
@@ -265,7 +268,7 @@ model PersonnelImport {
   updatedAt     DateTime @updatedAt
 
   contract      PayrollContract @relation(fields: [contractId], references: [id])
-  uploadedBy    User            @relation(fields: [uploadedById], references: [id])
+  uploadedBy    User?           @relation(fields: [uploadedById], references: [id])
 
   @@index([contractId])
   @@index([uploadedById])
@@ -285,7 +288,7 @@ model PayrollImport {
   status            String   @default("PENDING") // PENDING, PROCESSING, COMPLETED, FAILED
   uploadedAt        DateTime @default(now())
   processedAt       DateTime?
-  uploadedById      String
+  uploadedById      String?
   errorMessage      String?
   
   // Column mapping: maps Excel column names to PayrollItem fields
@@ -305,7 +308,7 @@ model PayrollImport {
 
   contract          PayrollContract  @relation(fields: [contractId], references: [id])
   monthlyPayroll    MonthlyPayroll?  @relation(fields: [monthlyPayrollId], references: [id])
-  uploadedBy        User             @relation(fields: [uploadedById], references: [id])
+  uploadedBy        User?            @relation(fields: [uploadedById], references: [id])
 
   @@index([contractId])
   @@index([monthlyPayrollId])
