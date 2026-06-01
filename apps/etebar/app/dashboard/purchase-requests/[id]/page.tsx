@@ -97,26 +97,25 @@ function AmountInput({ label, required, input, error }: {
 function SetTermsDialog({ id, open, onClose }: { id: string; open: boolean; onClose: () => void }) {
   const setTerms = useSetPurchaseTerms(id)
 
-
   const totalInput = useNumberInput(0)
   const downInput = useNumberInput(0)
   const [installmentCount, setInstallmentCount] = useState(1)
   const [formError, setFormError] = useState<string | null>(null)
 
-  // محاسبات مطابق با backend
+  // محاسبات برای نمایش به فروشگاه (بدون هزینه خدمات)
   const total = parseInt(totalInput.display.replace(/,/g, ''), 10) || 0
   const down = parseInt(downInput.display.replace(/,/g, ''), 10) || 0
-  const serviceFeeRate = 0.02 // 2% - باید از تنظیمات سیستم خوانده شود
-  const serviceFee = Math.floor(total * serviceFeeRate)
-  const remainingAmount = total - down + serviceFee
+  const amountToSupplier = total - down // مبلغی که به فروشگاه پرداخت می‌شود
   
   // رُندسازی به 100,000 تومان (1,000,000 ریال)
-  const installmentValue = installmentCount > 0 && remainingAmount > 0
-    ? Math.floor(remainingAmount / installmentCount / 100000) * 100000
+  const installmentValue = installmentCount > 1 && amountToSupplier > 0
+    ? Math.floor(amountToSupplier / installmentCount / 1000000) * 1000000
     : 0
   
   // مبلغ ماه اول (شامل باقیمانده رُندسازی)
-  const monthAmount = remainingAmount - (installmentValue * installmentCount)
+  const monthAmount = installmentCount > 1 
+    ? amountToSupplier - (installmentValue * installmentCount)
+    : amountToSupplier
 
   // ریست فرم وقتی dialog باز می‌شه
   useEffect(() => {
@@ -135,7 +134,7 @@ function SetTermsDialog({ id, open, onClose }: { id: string; open: boolean; onCl
     if (total <= 0) { setFormError('مبلغ کل خرید الزامی است'); return }
     if (down >= total) { setFormError('پیش‌پرداخت باید کمتر از مبلغ کل باشد'); return }
     if (installmentCount < 1) { setFormError('تعداد اقساط باید حداقل ۱ باشد'); return }
-    if (installmentValue <= 0) { setFormError('مبلغ قسط محاسبه نشد — مقادیر را بررسی کنید'); return }
+    if (installmentCount > 1 && installmentValue <= 0) { setFormError('مبلغ قسط محاسبه نشد — مقادیر را بررسی کنید'); return }
     await setTerms.mutateAsync({ totalAmount: total, downPayment: down, installmentCount, installmentValue })
     onClose()
   }
@@ -160,27 +159,44 @@ function SetTermsDialog({ id, open, onClose }: { id: string; open: boolean; onCl
                   value={installmentCount}
                   onChange={(e) => setInstallmentCount(Math.max(1, parseInt(e.target.value) || 1))}
                 />
-            </div>
               </div>
+            </div>
             
             {total > 0 && (
-              <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-2 text-sm">
+              <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-2 text-sm mt-4">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">هزینه خدمات (2%):</span>
-                  <span className="font-medium text-warning">{formatCurrency(serviceFee)}</span>
+                  <span className="text-muted-foreground">مبلغ قابل پرداخت به فروشگاه:</span>
+                  <span className="font-medium">{formatCurrency(amountToSupplier)}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">مبلغ باقیمانده:</span>
-                  <span className="font-medium">{formatCurrency(remainingAmount)}</span>
-                </div>
-                <div className="flex justify-between border-t border-border pt-2">
-                  <span className="text-muted-foreground">قسط ماهیانه:</span>
-                  <span className="font-bold text-primary">{formatCurrency(installmentValue)}</span>
-                </div>
-                {monthAmount > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">مبلغ ماه اول (اضافی):</span>
-                    <span className="font-medium text-info">{formatCurrency(monthAmount)}</span>
+                {installmentCount > 1 ? (
+                  <>
+                    <div className="flex justify-between border-t border-border pt-2">
+                      <span className="text-muted-foreground">مبلغ قابل پرداخت ماه اول:</span>
+                      <span className="font-bold text-success">{formatCurrency(installmentValue + monthAmount)}</span>
+                    </div>
+                    {monthAmount > 0 && (
+                      <div className="flex justify-between text-xs ps-4">
+                        <span className="text-muted-foreground">• قسط ماهیانه:</span>
+                        <span>{formatCurrency(installmentValue)}</span>
+                      </div>
+                    )}
+                    {monthAmount > 0 && (
+                      <div className="flex justify-between text-xs ps-4">
+                        <span className="text-muted-foreground">• مبلغ اضافی:</span>
+                        <span>{formatCurrency(monthAmount)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between border-t border-border pt-2">
+                      <span className="text-muted-foreground">
+                        {installmentCount === 2 ? 'ماه دوم:' : `ماه دوم تا ${installmentCount}م:`}
+                      </span>
+                      <span className="font-medium text-primary">{formatCurrency(installmentValue)}</span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex justify-between border-t border-border pt-2">
+                    <span className="text-muted-foreground">مبلغ قابل پرداخت (یک‌قسطه):</span>
+                    <span className="font-bold text-success">{formatCurrency(monthAmount)}</span>
                   </div>
                 )}
                 <p className="text-xs text-muted-foreground pt-1">
@@ -188,6 +204,7 @@ function SetTermsDialog({ id, open, onClose }: { id: string; open: boolean; onCl
                 </p>
               </div>
             )}
+            {formError && <p className="text-sm text-destructive mt-2">{formError}</p>}
           </form>
         </DialogBody>
         <DialogFooter>
@@ -319,12 +336,6 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
                   <p className="text-sm font-medium">{item.supplier?.name ?? '—'}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground mb-1">اعتبار کل ماهانه</p>
-                  <p className="text-sm font-medium">
-                    {item.creditInfo?.monthlyLimit ? formatCurrency(Number(item.creditInfo.monthlyLimit)) : '—'}
-                  </p>
-                </div>
-                <div>
                   <p className="text-xs text-muted-foreground mb-1">اعتبار باقیمانده</p>
                   <p className="text-sm font-medium text-success">
                     {item.creditInfo?.availableCredit ? formatCurrency(Number(item.creditInfo.availableCredit)) : '—'}
@@ -350,31 +361,72 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
                   <CardTitle className="text-base">شرایط خرید (تعیین‌شده توسط فروشگاه)</CardTitle>
                 </CardHeader>
                 <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="rounded-lg bg-muted/30 px-4 py-3">
-                    <p className="text-xs text-muted-foreground mb-1">مبلغ کل</p>
-                    <p className="text-sm font-bold">{formatCurrency(Number(item.totalAmount))}</p>
-                  </div>
-                  <div className="rounded-lg bg-muted/30 px-4 py-3">
-                    <p className="text-xs text-muted-foreground mb-1">پیش‌پرداخت</p>
-                    <p className="text-sm font-bold">{formatCurrency(Number(item.downPayment ?? 0))}</p>
-                  </div>
-                  <div className="rounded-lg bg-muted/30 px-4 py-3">
-                    <p className="text-xs text-muted-foreground mb-1">هزینه خدمات</p>
-                    <p className="text-sm font-bold text-warning">{formatCurrency(Number(item.serviceFee ?? 0))}</p>
-                  </div>
-                  <div className="rounded-lg bg-muted/30 px-4 py-3">
-                    <p className="text-xs text-muted-foreground mb-1">مبلغ باقیمانده</p>
-                    <p className="text-sm font-bold">{formatCurrency(Number(item.totalAmount ?? 0) - Number(item.downPayment ?? 0) + Number(item.serviceFee ?? 0))}</p>
-                  </div>
-                  <div className="rounded-lg bg-muted/30 px-4 py-3">
-                    <p className="text-xs text-muted-foreground mb-1">تعداد اقساط</p>
-                    <p className="text-sm font-bold">{item.installmentCount} قسط</p>
-                  </div>
-                  <div className="rounded-lg bg-muted/30 px-4 py-3">
-                    <p className="text-xs text-muted-foreground mb-1">هر قسط (ماهانه)</p>
-                    <p className="text-sm font-bold text-primary">{formatCurrency(Number(item.installmentValue))}</p>
-                  </div>
-                  {Number(item.monthAmount ?? 0) > 0 && (
+                  {isSupplier ? (
+                    <>
+                      {/* نمایش برای فروشگاه - بدون کارمزد */}
+                      <div className="rounded-lg bg-muted/30 px-4 py-3">
+                        <p className="text-xs text-muted-foreground mb-1">مبلغ کل خرید</p>
+                        <p className="text-sm font-bold">{formatCurrency(Number(item.totalAmount))}</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/30 px-4 py-3">
+                        <p className="text-xs text-muted-foreground mb-1">پیش‌پرداخت</p>
+                        <p className="text-sm font-bold">{formatCurrency(Number(item.downPayment ?? 0))}</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/30 px-4 py-3">
+                        <p className="text-xs text-muted-foreground mb-1">مبلغ قابل پرداخت</p>
+                        <p className="text-sm font-bold text-success">{formatCurrency(Number(item.totalAmount ?? 0) - Number(item.downPayment ?? 0))}</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/30 px-4 py-3">
+                        <p className="text-xs text-muted-foreground mb-1">تعداد اقساط</p>
+                        <p className="text-sm font-bold">{item.installmentCount} قسط</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/30 px-4 py-3">
+                        <p className="text-xs text-muted-foreground mb-1">هر قسط (ماهانه)</p>
+                        <p className="text-sm font-bold text-primary">{formatCurrency(Number(item.installmentValue))}</p>
+                      </div>
+                      {Number(item.monthAmount ?? 0) > 0 && (
+                        <div className="rounded-lg bg-muted/30 px-4 py-3">
+                          <p className="text-xs text-muted-foreground mb-1">مبلغ ماه اول (اضافی)</p>
+                          <p className="text-sm font-bold text-info">{formatCurrency(Number(item.monthAmount))}</p>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {/* نمایش برای پرسنل - با کارمزد */}
+                      <div className="rounded-lg bg-muted/30 px-4 py-3">
+                        <p className="text-xs text-muted-foreground mb-1">مبلغ کل</p>
+                        <p className="text-sm font-bold">{formatCurrency(Number(item.totalAmount))}</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/30 px-4 py-3">
+                        <p className="text-xs text-muted-foreground mb-1">پیش‌پرداخت</p>
+                        <p className="text-sm font-bold">{formatCurrency(Number(item.downPayment ?? 0))}</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/30 px-4 py-3">
+                        <p className="text-xs text-muted-foreground mb-1">هزینه خدمات (2%)</p>
+                        <p className="text-sm font-bold text-warning">{formatCurrency(Number(item.serviceFee ?? 0))}</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/30 px-4 py-3">
+                        <p className="text-xs text-muted-foreground mb-1">مبلغ بدهی</p>
+                        <p className="text-sm font-bold">{formatCurrency(Number(item.totalAmount ?? 0) - Number(item.downPayment ?? 0) + Number(item.serviceFee ?? 0))}</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/30 px-4 py-3">
+                        <p className="text-xs text-muted-foreground mb-1">تعداد اقساط</p>
+                        <p className="text-sm font-bold">{item.installmentCount} قسط</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/30 px-4 py-3">
+                        <p className="text-xs text-muted-foreground mb-1">هر قسط (ماهانه)</p>
+                        <p className="text-sm font-bold text-primary">{formatCurrency(Number(item.installmentValue))}</p>
+                      </div>
+                      {Number(item.monthAmount ?? 0) > 0 && (
+                        <div className="rounded-lg bg-muted/30 px-4 py-3">
+                          <p className="text-xs text-muted-foreground mb-1">مبلغ ماه اول (اضافی)</p>
+                          <p className="text-sm font-bold text-info">{formatCurrency(Number(item.monthAmount))}</p>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {item.termsSetAt && (
                     <div className="rounded-lg bg-muted/30 px-4 py-3">
                       <p className="text-xs text-muted-foreground mb-1">مبلغ ماه اول (اضافی)</p>
                       <p className="text-sm font-bold text-info">{formatCurrency(Number(item.monthAmount))}</p>
