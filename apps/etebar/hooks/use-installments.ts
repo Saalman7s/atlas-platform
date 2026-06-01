@@ -53,19 +53,33 @@ export function useInstallment(id: string) {
 export function useUpdateInstallmentStatus() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, status, paidAmount, paidDate }: { id: string; status: string; paidAmount?: number; paidDate?: string }) => {
+    mutationFn: async ({ id, status, paidAmount }: { id: string; status?: string; paidAmount?: number }) => {
       const res = await fetch(`/api/installments/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status, paidAmount, paidDate }),
+        body: JSON.stringify(paidAmount !== undefined ? { paidAmount } : { status }),
       })
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error || 'خطا') }
-      return res.json()
+      if (!res.ok) {
+        let errorMessage = 'خطا در ثبت پرداخت'
+        try {
+          const err = await res.json()
+          errorMessage = err.error || errorMessage
+        } catch {
+          errorMessage = `خطای سرور (${res.status})`
+        }
+        throw new Error(errorMessage)
+      }
+      
+      try {
+        return await res.json()
+      } catch (e) {
+        throw new Error('خطا در دریافت پاسخ سرور')
+      }
     },
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries({ queryKey: ['installments'] })
       queryClient.invalidateQueries({ queryKey: ['credits'] })
-      toast.success('وضعیت قسط بروزرسانی شد')
+      toast.success(vars.paidAmount !== undefined ? 'پرداخت با موفقیت ثبت شد' : 'وضعیت قسط بروزرسانی شد')
     },
     onError: (e: Error) => toast.error(e.message),
   })

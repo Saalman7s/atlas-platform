@@ -3,15 +3,28 @@
 import { use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowRight, CheckCircle, AlertCircle, Clock } from 'lucide-react'
+import { ArrowRight, CheckCircle, AlertCircle, Clock, DollarSign, History } from 'lucide-react'
 import { useInstallment, useUpdateInstallmentStatus } from '@/hooks/use-installments'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { InstallmentStatusBadge } from '../_components/installment-status-badge'
 import { formatNumber } from '@/lib/utils/format'
 import { Skeleton } from '@/components/ui/skeleton'
+import { getCurrentMonthPayment } from '@/lib/utils/purchase-calc'
+import { useState } from 'react'
+import { toJalaliDateTime } from '@atlas/persian-date'
+
+interface PaymentHistoryEntry {
+  month: number
+  expectedAmount: number
+  paidAmount: number
+  difference: number
+  date: string
+}
 
 export default function InstallmentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -19,14 +32,27 @@ export default function InstallmentDetailPage({ params }: { params: Promise<{ id
   const { data, isLoading } = useInstallment(id)
   const updateStatus = useUpdateInstallmentStatus()
   const item = data?.data
+  const [paymentAmount, setPaymentAmount] = useState<string>('')
+
+  // محاسبه مبلغ قابل پرداخت این ماه
+  const basePayment = item ? getCurrentMonthPayment(Number(item.installmentValue), Number(item.monthAmount), item.currentMonth) : 0
+  const carryOver = item ? Number(item.carryOverAmount) : 0
+  const currentPayment = basePayment + carryOver
+  const isFirstMonth = item?.currentMonth === 1
+  const paymentHistory = item?.paymentHistory as PaymentHistoryEntry[] | null
 
   async function handlePay() {
+    const amount = paymentAmount ? Number(paymentAmount) : currentPayment
+    if (amount <= 0) {
+      alert('مبلغ پرداختی باید بیشتر از صفر باشد')
+      return
+    }
+    
     await updateStatus.mutateAsync({
       id,
-      status: 'PAID',
-      paidAmount: Number(item.installmentValue),
-      paidDate: new Date().toISOString(),
+      paidAmount: amount,
     })
+    setPaymentAmount('')
     router.refresh()
   }
 
@@ -48,8 +74,10 @@ export default function InstallmentDetailPage({ params }: { params: Promise<{ id
     { label: 'پیش‌پرداخت', value: formatNumber(Number(item.downPayment)) + ' ریال' },
     { label: 'مانده', value: formatNumber(Number(item.remainingAmount)) + ' ریال' },
     { label: 'تعداد اقساط', value: item.installmentCount + ' قسط' },
-    { label: 'مبلغ هر قسط', value: formatNumber(Number(item.installmentValue)) + ' ریال' },
-    { label: 'مبلغ این ماه', value: formatNumber(Number(item.monthAmount)) + ' ریال' },
+    { label: 'قسط ماهیانه استاندارد', value: formatNumber(Number(item.installmentValue)) + ' ریال' },
+    ...(isFirstMonth && Number(item.monthAmount) > 0 ? [
+      { label: 'مبلغ اضافی ماه اول', value: formatNumber(Number(item.monthAmount)) + ' ریال' }
+    ] : []),
     { label: 'ماه جاری', value: item.currentMonth + ' از ' + item.installmentCount },
     { label: 'مبلغ پرداخت‌شده', value: formatNumber(Number(item.paidAmount)) + ' ریال' },
     { label: 'کد پیکسد', value: item.pxdCode || '-' },
@@ -69,14 +97,6 @@ export default function InstallmentDetailPage({ params }: { params: Promise<{ id
               </span>
             </ToolbarTitle>
           </ToolbarHeading>
-          <ToolbarActions>
-            {(item.status === 'PENDING' || item.status === 'OVERDUE') && (
-              <Button onClick={handlePay} disabled={updateStatus.isPending}>
-                <CheckCircle className="h-4 w-4 me-2" />
-                {updateStatus.isPending ? 'در حال ثبت...' : 'ثبت پرداخت'}
-              </Button>
-            )}
-          </ToolbarActions>
         </Toolbar>
       </Container>
       <Container>
@@ -104,6 +124,97 @@ export default function InstallmentDetailPage({ params }: { params: Promise<{ id
                 </div>
               </CardContent>
             </Card>
+
+            {/* پرداخت قسط */}
+            {item.status !== 'PAID' && item.status !== 'CANCELLED' && (
+              <Card className="mt-5">
+                <CardHeader className="px-6 py-4 border-b border-border flex items-center gap-2">
+                  <DollarSign className="h-5 w-5 text-primary" />
+                  <span className="font-semibold">پرداخت قسط ماه {item.currentMonth}</span>
+                </CardHeader>
+                <CardContent className="p-6">
+                  <div className="space-y-4">
+                    <div className="rounded-lg bg-primary/5 p-4 border border-primary/20">
+                      <div className="text-sm text-muted-foreground mb-1">مبلغ قابل پرداخت این ماه</div>
+                      <div className="text-2xl font-bold text-primary">{formatNumber(currentPayment)} ریال</div>
+                      {carryOver !== 0 && (
+                        <div className="text-xs text-muted-foreground mt-2">
+                          {carryOver > 0 ? (
+                            <span className="text-warning">شامل {formatNumber(carryOver)} ریال مانده ماه قبل</span>
+                          ) : (
+                            <span className="text-success">با کسر {formatNumber(Math.abs(carryOver))} ریال اضافه پرداخت قبلی</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="paymentAmount">مبلغ پرداختی (ریال)</Label>
+                      <Input
+                        id="paymentAmount"
+                        type="number"
+                        placeholder={`مثال: ${currentPayment}`}
+                        value={paymentAmount}
+                        onChange={(e) => setPaymentAmount(e.target.value)}
+                        className="text-start"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        می‌توانید مبلغ دلخواه وارد کنید. در صورت خالی بودن، مبلغ پیشنهادی ثبت می‌شود.
+                      </p>
+                    </div>
+                    
+                    <Button onClick={handlePay} disabled={updateStatus.isPending} className="w-full">
+                      <CheckCircle className="h-4 w-4 me-2" />
+                      {updateStatus.isPending ? 'در حال ثبت...' : 'ثبت پرداخت'}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* تاریخچه پرداخت‌ها */}
+            {paymentHistory && paymentHistory.length > 0 && (
+              <Card className="mt-5">
+                <CardHeader className="px-6 py-4 border-b border-border flex items-center gap-2">
+                  <History className="h-5 w-5 text-muted-foreground" />
+                  <span className="font-semibold">تاریخچه پرداخت‌ها</span>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto">
+                    <table className="w-full">
+                      <thead className="bg-muted/50">
+                        <tr>
+                          <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">ماه</th>
+                          <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">مبلغ مورد انتظار</th>
+                          <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">مبلغ پرداختی</th>
+                          <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">اختلاف</th>
+                          <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">تاریخ</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {paymentHistory.map((entry, idx) => (
+                          <tr key={idx} className="hover:bg-muted/30">
+                            <td className="px-4 py-3 text-sm">{entry.month}</td>
+                            <td className="px-4 py-3 text-sm">{formatNumber(entry.expectedAmount)} ریال</td>
+                            <td className="px-4 py-3 text-sm font-medium">{formatNumber(entry.paidAmount)} ریال</td>
+                            <td className="px-4 py-3 text-sm">
+                              {entry.difference === 0 ? (
+                                <span className="text-muted-foreground">-</span>
+                              ) : entry.difference > 0 ? (
+                                <span className="text-warning">کمبود {formatNumber(entry.difference)} ریال</span>
+                              ) : (
+                                <span className="text-success">اضافه {formatNumber(Math.abs(entry.difference))} ریال</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-sm text-muted-foreground">{toJalaliDateTime(entry.date)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </div>
           <div className="space-y-5">
             {item.personnel && (

@@ -2,12 +2,24 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { getCurrentMonthPayment } from '@/lib/utils/purchase-calc'
+import { Prisma } from '@prisma/etebar-client'
 
-const patchSchema = z.object({
-  status: z.enum(['PAID', 'PARTIAL', 'OVERDUE', 'CANCELLED']),
+const paymentSchema = z.object({
   paidAmount: z.number().min(0).optional(),
-  paidDate: z.string().optional(),
 })
+
+const statusSchema = z.object({
+  status: z.enum(['PAID', 'PARTIAL', 'OVERDUE', 'CANCELLED']),
+})
+
+interface PaymentHistoryEntry {
+  month: number
+  expectedAmount: number
+  paidAmount: number
+  difference: number
+  date: string
+}
 
 function serialize(item: any) {
   return {
@@ -16,6 +28,9 @@ function serialize(item: any) {
     downPayment: toDecimalString(item.downPayment),
     remainingAmount: toDecimalString(item.remainingAmount),
     installmentValue: toDecimalString(item.installmentValue),
+    monthAmount: toDecimalString(item.monthAmount),
+    serviceFee: toDecimalString(item.serviceFee),
+    carryOverAmount: toDecimalString(item.carryOverAmount),
     paidAmount: toDecimalString(item.paidAmount),
   }
 }
@@ -38,25 +53,113 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const user = await requireSession()
-  if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = getOrgFilter(user)
-  const { id } = await params
+  try {
+    const user = await requireSession()
+    if (!user) return jsonError('دسترسی غیرمجاز', 401)
+    const organizationId = getOrgFilter(user)
+    const { id } = await params
 
-  const parsed = patchSchema.safeParse(await req.json())
-  if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
+    const body = await req.json()
+    
+    // بررسی نوع درخواست: پرداخت یا تغییر وضعیت
+    const isPayment = 'paidAmount' in body
+    const parsed = isPayment 
+      ? paymentSchema.safeParse(body)
+      : statusSchema.safeParse(body)
+    
+    if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
-  const item = await db.installment.findFirst({ where: { id, ...(organizationId ? { organizationId } : {}) } })
-  if (!item) return jsonError('قسط یافت نشد', 404)
+    const item = await db.installment.findFirst({ where: { id, ...(organizationId ? { organizationId } : {}) } })
+    if (!item) return jsonError('قسط یافت نشد', 404)
 
-  const updated = await db.installment.update({
-    where: { id },
-    data: {
-      status: parsed.data.status,
-      paidAmount: parsed.data.paidAmount,
-      paidDate: parsed.data.paidDate ? new Date(parsed.data.paidDate) : parsed.data.status === 'PAID' ? new Date() : undefined,
-    },
-  })
+    // اگر درخواست تغییر وضعیت است
+    if (!isPayment) {
+      const updated = await db.installment.update({
+        where: { id },
+        data: { status: (parsed.data as z.infer<typeof statusSchema>).status },
+      })
+      return NextResponse.json({ success: true, data: serialize(updated) })
+    }
 
-  return NextResponse.json({ success: true, data: serialize(updated) })
+    // پردازش پرداخت
+    const paidAmount = (parsed.data as z.infer<typeof paymentSchema>).paidAmount!
+    
+    // تبدیل Decimal به Number
+    const installmentValue = Number(item.installmentValue)
+    const monthAmount = Number(item.monthAmount)
+    const carryOverAmount = Number(item.carryOverAmount)
+    
+    // محاسبه مبلغ مورد انتظار این ماه
+    const expectedAmount = getCurrentMonthPayment(installmentValue, monthAmount, item.currentMonth) + carryOverAmount
+    
+    const difference = expectedAmount - paidAmount
+    
+    // تاریخچه پرداخت
+    const history: PaymentHistoryEntry[] = Array.isArray(item.paymentHistory) 
+      ? (item.paymentHistory as unknown as PaymentHistoryEntry[])
+      : []
+    
+    history.push({
+      month: item.currentMonth,
+      expectedAmount,
+      paidAmount,
+      difference,
+      date: new Date().toISOString(),
+    })
+    
+    let newCarryOver = 0
+    let newStatus = item.status
+    const newCurrentMonth = item.currentMonth + 1
+    
+    if (paidAmount < expectedAmount) {
+      // پرداخت کمتر (underpayment)
+      newCarryOver = difference // مثبت
+      newStatus = 'PARTIAL'
+    } else if (paidAmount > expectedAmount) {
+      // پرداخت بیشتر (overpayment)
+      const overpayment = paidAmount - expectedAmount
+      const remainingMonths = item.installmentCount - item.currentMonth
+      
+      if (remainingMonths > 0) {
+        // تقسیم اضافه پرداخت بر ماه‌های باقیمانده (رُند به 1M)
+        const perMonthReduction = Math.floor(overpayment / remainingMonths / 1000000) * 1000000
+        const totalReduction = perMonthReduction * remainingMonths
+        const remainder = overpayment - totalReduction
+        
+        // carryOver منفی می‌شود (کسر از ماه‌های بعدی)
+        newCarryOver = -(perMonthReduction + remainder)
+      } else {
+        // آخرین قسط بود
+        newCarryOver = 0
+      }
+      
+      newStatus = 'ACTIVE'
+    } else {
+      // پرداخت دقیق
+      newCarryOver = 0
+      newStatus = 'ACTIVE'
+    }
+    
+    // اگر تمام اقساط پرداخت شد
+    if (newCurrentMonth > item.installmentCount) {
+      newStatus = 'PAID'
+    }
+    
+    const updated = await db.installment.update({
+      where: { id },
+      data: {
+        currentMonth: newCurrentMonth,
+        carryOverAmount: newCarryOver,
+        paymentHistory: history as unknown as Prisma.InputJsonValue,
+        paidAmount: Number(item.paidAmount) + paidAmount,
+        paidDate: newStatus === 'PAID' ? new Date() : undefined,
+        status: newStatus,
+      },
+    })
+
+    return NextResponse.json({ success: true, data: serialize(updated) })
+  } catch (error) {
+    console.error('Payment error:', error)
+    return jsonError(error instanceof Error ? error.message : 'خطا در ثبت پرداخت', 500)
+  }
 }

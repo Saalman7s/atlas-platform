@@ -36,12 +36,14 @@ import { InstallmentStatusBadge } from './installment-status-badge'
 import { formatNumber } from '@/lib/utils/format'
 import { KeenIcon } from '@/components/ui/keenicons'
 import { Input } from '@/components/ui/input'
+import { getCurrentMonthPayment } from '@/lib/utils/purchase-calc'
 
 interface InstallmentRow {
   id: string
   invoiceNumber: string
   invoiceDate: string
   installmentValue: string
+  monthAmount: string
   paidAmount: string
   installmentCount: number
   currentMonth: number
@@ -94,8 +96,15 @@ export function InstallmentsTable({ overdueOnly }: { overdueOnly?: boolean }) {
     },
     {
       accessorKey: 'installmentValue',
-      header: ({ column }) => <DataGridColumnHeader column={column} title="مبلغ قسط (ریال)" />,
-      cell: ({ row }) => <span className="font-mono">{formatNumber(Number(row.original.installmentValue))}</span>,
+      header: ({ column }) => <DataGridColumnHeader column={column} title="مبلغ این ماه (ریال)" />,
+      cell: ({ row }) => {
+        const payment = getCurrentMonthPayment(
+          Number(row.original.installmentValue),
+          Number(row.original.monthAmount),
+          row.original.currentMonth
+        )
+        return <span className="font-mono">{formatNumber(payment)}</span>
+      },
     },
     {
       accessorKey: 'currentMonth',
@@ -140,6 +149,13 @@ export function InstallmentsTable({ overdueOnly }: { overdueOnly?: boolean }) {
     state: { pagination, sorting },
   })
 
+  // محاسبه مبلغ قابل پرداخت برای dialog
+  const paymentAmount = payItem ? getCurrentMonthPayment(
+    Number(payItem.installmentValue),
+    Number(payItem.monthAmount),
+    payItem.currentMonth
+  ) : 0
+
   return (
     <>
       <AlertDialog open={!!payItem} onOpenChange={(open) => { if (!open) setPayItem(null) }}>
@@ -147,7 +163,7 @@ export function InstallmentsTable({ overdueOnly }: { overdueOnly?: boolean }) {
           <AlertDialogHeader>
             <AlertDialogTitle>تایید پرداخت قسط</AlertDialogTitle>
             <AlertDialogDescription>
-              قسط {payItem?.currentMonth} — {formatNumber(Number(payItem?.installmentValue))} ریال پرداخت شود؟
+              قسط {payItem?.currentMonth} — {formatNumber(paymentAmount)} ریال پرداخت شود؟
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -155,7 +171,7 @@ export function InstallmentsTable({ overdueOnly }: { overdueOnly?: boolean }) {
             <AlertDialogAction
               disabled={updateStatus.isPending}
               onClick={async () => {
-                if (payItem) await updateStatus.mutateAsync({ id: payItem.id, status: 'PAID', paidAmount: Number(payItem.installmentValue), paidDate: new Date().toISOString() })
+                if (payItem) await updateStatus.mutateAsync({ id: payItem.id, paidAmount: paymentAmount })
                 setPayItem(null)
               }}
             >

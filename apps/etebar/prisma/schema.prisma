@@ -519,6 +519,8 @@ model Installment {
   monthAmount         Decimal           @default(0) @db.Decimal(15, 0)  // مبلغ ماه اول
   serviceFee          Decimal           @default(0) @db.Decimal(15, 0)  // هزینه خدمات
   currentMonth        Int               @default(1)
+  carryOverAmount     Decimal           @default(0) @db.Decimal(15, 0)  // مبلغ انتقالی به ماه بعد (+ یا -)
+  paymentHistory      Json?                                              // تاریخچه پرداخت‌ها
   pxdCode             String
   description         String?
   status              InstallmentStatus @default(ACTIVE)
