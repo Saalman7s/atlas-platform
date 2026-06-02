@@ -64,11 +64,14 @@ export const sidebarMenu: MenuItem[] = [
   },
 
   { heading: "تسویه مالی", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
-  { 
+  {
     title: "تسویه مالی", 
-    path: "/dashboard/settlements", 
-    icon: "calculator", 
-    roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] 
+    icon: "calculator",
+    roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"],
+    children: [
+      { title: "تسویه مالی", path: "/dashboard/settlements", icon: "dollar" },
+      { title: "تاریخچه تسویه‌ها", path: "/dashboard/settlements/history", icon: "time" },
+    ],
   },
 
   { heading: "فروشگاه‌ها", roles: ["SUPER_ADMIN", "ADMIN", "SUPPLIER"] },

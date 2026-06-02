@@ -1,33 +1,42 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { getOrgFilter, jsonError, requireSession } from '@/lib/api-helpers'
 
-/**
- * API تاریخچه تسویه فروشگاه‌ها
- */
 export async function GET(req: NextRequest) {
-  const user = await requireSession()
-  if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const organizationId = getOrgFilter(user)
+  try {
+    const session = await getServerSession(authOptions)
+    if (!session?.user?.organizationId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
 
-  const history = await db.supplierSettlement.findMany({
-    where: {
-      ...(organizationId ? { organizationId } : {}),
-    },
-    include: {
-      supplier: {
-        select: {
-          id: true,
-          name: true,
-          code: true,
+    const { organizationId } = session.user
+
+    // لیست تاریخچه تسویه فروشگاه‌ها با join به Supplier
+    const history = await db.supplierSettlement.findMany({
+      where: {
+        organizationId,
+      },
+      orderBy: [
+        { period: 'desc' },
+        { createdAt: 'desc' },
+      ],
+      include: {
+        supplier: {
+          select: {
+            name: true,
+            code: true,
+          },
         },
       },
-    },
-    orderBy: [
-      { period: 'desc' },
-      { createdAt: 'desc' },
-    ],
-  })
+    })
 
-  return NextResponse.json({ success: true, data: history })
+    return NextResponse.json({ data: history })
+  } catch (error) {
+    console.error('Error fetching supplier settlement history:', error)
+    return NextResponse.json(
+      { error: 'Failed to fetch history' },
+      { status: 500 }
+    )
+  }
 }

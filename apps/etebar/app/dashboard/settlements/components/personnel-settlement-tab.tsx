@@ -39,15 +39,15 @@ function generateMonthOptions() {
 }
 
 interface PersonnelSettlementItem {
-  'کد پرسنلی': string
+  'ردیف': number
   'نام و نام خانوادگی': string
-  'تأمین‌کننده': string
-  'شماره فاکتور': string
-  'مانده': number
+  'شماره پرسنلی': string
+  'PXD': string
   'تعداد اقساط': number
   'مبلغ این ماه': number
-  'مبلغ جاری (قسط)': number
-  'کد PXD': string
+  'مبلغ جاری': number
+  'مانده قابل کسر': number
+  'توضیحات': string
 }
 
 export function PersonnelSettlementTab() {
@@ -62,7 +62,8 @@ export function PersonnelSettlementTab() {
 
     setLoading(true)
     try {
-      const response = await fetch(`/api/installments/settlement?period=${selectedPeriod}&raw=true`)
+      // حذف raw=true تا داده‌های aggregated (مشابه Excel) برگردد
+      const response = await fetch(`/api/installments/settlement?period=${selectedPeriod}`)
       if (!response.ok) throw new Error('خطا در دریافت داده‌ها')
       
       const result = await response.json()
@@ -167,34 +168,34 @@ export function PersonnelSettlementTab() {
                   <TableRow>
                     <TableHead className="text-center">ردیف</TableHead>
                     <TableHead>نام</TableHead>
-                    <TableHead className="text-center">کد پرسنلی</TableHead>
+                    <TableHead className="text-center">شماره پرسنلی</TableHead>
                     <TableHead className="text-center">PXD</TableHead>
                     <TableHead className="text-center">تعداد اقساط</TableHead>
                     <TableHead className="text-end">مبلغ این ماه</TableHead>
                     <TableHead className="text-end">مبلغ جاری</TableHead>
-                    <TableHead className="text-end">مانده</TableHead>
+                    <TableHead className="text-end">مانده قابل کسر</TableHead>
                     <TableHead>توضیحات</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.map((item, index) => (
-                    <TableRow key={`${item['کد پرسنلی']}-${index}`}>
-                      <TableCell className="text-center">{index + 1}</TableCell>
+                  {data.map((item) => (
+                    <TableRow key={item['ردیف']}>
+                      <TableCell className="text-center">{item['ردیف']}</TableCell>
                       <TableCell className="font-medium">{item['نام و نام خانوادگی']}</TableCell>
-                      <TableCell className="text-center">{item['کد پرسنلی']}</TableCell>
-                      <TableCell className="text-center">{item['کد PXD']}</TableCell>
+                      <TableCell className="text-center">{item['شماره پرسنلی']}</TableCell>
+                      <TableCell className="text-center">{item['PXD']}</TableCell>
                       <TableCell className="text-center">{item['تعداد اقساط']}</TableCell>
                       <TableCell className="text-end font-semibold">
                         {formatNumber(item['مبلغ این ماه'])} ریال
                       </TableCell>
                       <TableCell className="text-end">
-                        {formatNumber(item['مبلغ جاری (قسط)'])} ریال
+                        {formatNumber(item['مبلغ جاری'])} ریال
                       </TableCell>
                       <TableCell className="text-end">
-                        {formatNumber(item['مانده'])} ریال
+                        {formatNumber(item['مانده قابل کسر'])} ریال
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {item['تأمین‌کننده'] ? `خرید از ${item['تأمین‌کننده']}` : '-'}
+                      <TableCell className="text-sm text-muted-foreground max-w-xs truncate" title={item['توضیحات']}>
+                        {item['توضیحات'] || '—'}
                       </TableCell>
                     </TableRow>
                   ))}
