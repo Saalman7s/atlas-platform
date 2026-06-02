@@ -5,7 +5,9 @@ import { useState } from "react"
 import { signIn } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { Button, Input, Card, Tabs, TabsList, TabsTrigger, TabsContent } from "@atlas/ui"
-import { FileText, Shield, UserCircle } from "lucide-react"
+import { Shield, UserCircle } from "lucide-react"
+
+type PersonnelStep = "national-code" | "register-mobile" | "otp"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -18,9 +20,14 @@ export default function LoginPage() {
   const [managerError, setManagerError] = useState("")
   
   // Personnel login state
+  const [personnelStep, setPersonnelStep] = useState<PersonnelStep>("national-code")
   const [nationalCode, setNationalCode] = useState("")
+  const [personnelCode, setPersonnelCode] = useState("")
+  const [mobile, setMobile] = useState("")
+  const [otpCode, setOtpCode] = useState("")
   const [personnelLoading, setPersonnelLoading] = useState(false)
   const [personnelError, setPersonnelError] = useState("")
+  const [personnelId, setPersonnelId] = useState("")
 
   // Manager login handler
   async function handleManagerLogin(e: React.FormEvent) {
@@ -56,8 +63,8 @@ export default function LoginPage() {
     router.refresh()
   }
 
-  // Personnel login handler (direct with national code only)
-  async function handlePersonnelLogin(e: React.FormEvent) {
+  // Personnel: Step 1 - Send OTP
+  async function handleSendOTP(e: React.FormEvent) {
     e.preventDefault()
     setPersonnelLoading(true)
     setPersonnelError("")
@@ -68,23 +75,119 @@ export default function LoginPage() {
       return
     }
 
-    // Direct login with national code (MVP - no OTP)
-    const res = await fetch("/api/auth/personnel/login", {
+    const res = await fetch("/api/auth/otp/send", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ nationalCode }),
     })
 
     const data = await res.json()
+    setPersonnelLoading(false)
 
     if (!res.ok) {
-      setPersonnelError(data.error || "خطا در ورود")
+      // Check if mobile is not registered
+      if (data.code === "MOBILE_NOT_REGISTERED") {
+        setPersonnelId(data.personnelId)
+        setPersonnelStep("register-mobile")
+        return
+      }
+      setPersonnelError(data.error || "خطا در ارسال کد تأیید")
+      return
+    }
+
+    // OTP sent successfully
+    setPersonnelStep("otp")
+  }
+
+  // Personnel: Step 2 - Register Mobile
+  async function handleRegisterMobile(e: React.FormEvent) {
+    e.preventDefault()
+    setPersonnelLoading(true)
+    setPersonnelError("")
+
+    if (!personnelCode) {
+      setPersonnelError("کد پرسنلی الزامی است")
       setPersonnelLoading(false)
       return
     }
 
+    if (!mobile || !/^09\d{9}$/.test(mobile)) {
+      setPersonnelError("شماره موبایل باید 11 رقم و با 09 شروع شود")
+      setPersonnelLoading(false)
+      return
+    }
+
+    const res = await fetch("/api/auth/personnel/register-mobile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nationalCode, personnelCode, mobile }),
+    })
+
+    const data = await res.json()
+    setPersonnelLoading(false)
+
+    if (!res.ok) {
+      setPersonnelError(data.error || "خطا در ثبت شماره موبایل")
+      return
+    }
+
+    // Mobile registered, now send OTP
+    setPersonnelLoading(true)
+    const otpRes = await fetch("/api/auth/otp/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nationalCode }),
+    })
+
+    const otpData = await otpRes.json()
+    setPersonnelLoading(false)
+
+    if (!otpRes.ok) {
+      setPersonnelError(otpData.error || "خطا در ارسال کد تأیید")
+      return
+    }
+
+    setPersonnelStep("otp")
+  }
+
+  // Personnel: Step 3 - Verify OTP
+  async function handleVerifyOTP(e: React.FormEvent) {
+    e.preventDefault()
+    setPersonnelLoading(true)
+    setPersonnelError("")
+
+    if (!otpCode || otpCode.length !== 6) {
+      setPersonnelError("کد تأیید باید 6 رقم باشد")
+      setPersonnelLoading(false)
+      return
+    }
+
+    const res = await fetch("/api/auth/otp/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nationalCode, code: otpCode }),
+    })
+
+    const data = await res.json()
+    setPersonnelLoading(false)
+
+    if (!res.ok) {
+      setPersonnelError(data.error || "کد تأیید نامعتبر است")
+      return
+    }
+
+    // Login successful
     router.push("/portal/payslips")
     router.refresh()
+  }
+
+  // Back to national code step
+  function handleBackToNationalCode() {
+    setPersonnelStep("national-code")
+    setPersonnelCode("")
+    setMobile("")
+    setOtpCode("")
+    setPersonnelError("")
   }
 
   return (
@@ -168,41 +271,168 @@ export default function LoginPage() {
 
           {/* Personnel Tab */}
           <TabsContent value="personnel" className="mt-5">
-            <form onSubmit={handlePersonnelLogin} className="flex flex-col gap-5">
-              <div className="flex flex-col gap-1">
-                <label className="form-label font-normal text-mono">
-                  کد ملی
-                </label>
-                <Input
-                  type="text"
-                  placeholder="کد ملی 10 رقمی"
-                  value={nationalCode}
-                  onChange={(e) => setNationalCode(e.target.value.replace(/\D/g, ""))}
-                  disabled={personnelLoading}
-                  maxLength={10}
-                  className="text-left"
-                  dir="ltr"
-                />
-                <div className="text-xs text-muted-foreground mt-1">
-                  نسخه MVP - ورود مستقیم با کد ملی
+            {/* Step 1: National Code */}
+            {personnelStep === "national-code" && (
+              <form onSubmit={handleSendOTP} className="flex flex-col gap-5">
+                <div className="flex flex-col gap-1">
+                  <label className="form-label font-normal text-mono">
+                    کد ملی
+                  </label>
+                  <Input
+                    type="text"
+                    placeholder="کد ملی 10 رقمی"
+                    value={nationalCode}
+                    onChange={(e) => setNationalCode(e.target.value.replace(/\D/g, ""))}
+                    disabled={personnelLoading}
+                    maxLength={10}
+                    className="text-left"
+                    dir="ltr"
+                  />
+                  <div className="text-xs text-muted-foreground mt-1">
+                    کد تأیید به شماره موبایل شما ارسال می‌شود
+                  </div>
                 </div>
-              </div>
 
-              {personnelError && (
-                <div className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">
-                  {personnelError}
+                {personnelError && (
+                  <div className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">
+                    {personnelError}
+                  </div>
+                )}
+
+                <Button
+                  type="submit"
+                  variant="primary"
+                  className="w-full justify-center"
+                  disabled={personnelLoading || nationalCode.length !== 10}
+                >
+                  {personnelLoading ? "در حال ارسال..." : "ارسال کد تأیید"}
+                </Button>
+              </form>
+            )}
+
+            {/* Step 2: Register Mobile */}
+            {personnelStep === "register-mobile" && (
+              <form onSubmit={handleRegisterMobile} className="flex flex-col gap-5">
+                <div className="bg-info/10 text-info text-sm px-3 py-2 rounded-lg">
+                  شماره موبایل شما ثبت نشده است. لطفاً اطلاعات زیر را تکمیل کنید.
                 </div>
-              )}
 
-              <Button
-                type="submit"
-                variant="primary"
-                className="w-full justify-center"
-                disabled={personnelLoading || nationalCode.length !== 10}
-              >
-                {personnelLoading ? "در حال ورود..." : "ورود"}
-              </Button>
-            </form>
+                <div className="flex flex-col gap-1">
+                  <label className="form-label font-normal text-mono">
+                    کد پرسنلی
+                  </label>
+                  <Input
+                    type="text"
+                    placeholder="کد پرسنلی خود را وارد کنید"
+                    value={personnelCode}
+                    onChange={(e) => setPersonnelCode(e.target.value)}
+                    disabled={personnelLoading}
+                  />
+                  <div className="text-xs text-muted-foreground mt-1">
+                    برای احراز هویت، کد پرسنلی خود را وارد کنید
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label className="form-label font-normal text-mono">
+                    شماره موبایل
+                  </label>
+                  <Input
+                    type="text"
+                    placeholder="09xxxxxxxxx"
+                    value={mobile}
+                    onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
+                    disabled={personnelLoading}
+                    maxLength={11}
+                    className="text-left"
+                    dir="ltr"
+                  />
+                  <div className="text-xs text-muted-foreground mt-1">
+                    کد تأیید به این شماره ارسال می‌شود
+                  </div>
+                </div>
+
+                {personnelError && (
+                  <div className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">
+                    {personnelError}
+                  </div>
+                )}
+
+                <div className="flex gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="flex-1 justify-center"
+                    onClick={handleBackToNationalCode}
+                    disabled={personnelLoading}
+                  >
+                    بازگشت
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    className="flex-1 justify-center"
+                    disabled={personnelLoading || !personnelCode || mobile.length !== 11}
+                  >
+                    {personnelLoading ? "در حال ثبت..." : "ثبت و ارسال کد"}
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {/* Step 3: OTP Verification */}
+            {personnelStep === "otp" && (
+              <form onSubmit={handleVerifyOTP} className="flex flex-col gap-5">
+                <div className="bg-success/10 text-success text-sm px-3 py-2 rounded-lg">
+                  کد تأیید به شماره موبایل شما ارسال شد
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label className="form-label font-normal text-mono">
+                    کد تأیید
+                  </label>
+                  <Input
+                    type="text"
+                    placeholder="کد 6 رقمی"
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
+                    disabled={personnelLoading}
+                    maxLength={6}
+                    className="text-left text-2xl tracking-widest text-center"
+                    dir="ltr"
+                  />
+                  <div className="text-xs text-muted-foreground mt-1">
+                    کد تأیید به مدت 5 دقیقه معتبر است
+                  </div>
+                </div>
+
+                {personnelError && (
+                  <div className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">
+                    {personnelError}
+                  </div>
+                )}
+
+                <div className="flex gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="flex-1 justify-center"
+                    onClick={handleBackToNationalCode}
+                    disabled={personnelLoading}
+                  >
+                    بازگشت
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    className="flex-1 justify-center"
+                    disabled={personnelLoading || otpCode.length !== 6}
+                  >
+                    {personnelLoading ? "در حال بررسی..." : "ورود"}
+                  </Button>
+                </div>
+              </form>
+            )}
           </TabsContent>
         </Tabs>
       </div>
