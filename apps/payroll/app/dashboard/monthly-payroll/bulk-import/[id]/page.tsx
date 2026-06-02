@@ -1,4 +1,5 @@
 'use client'
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/network/user-table/saas-users/components/users.tsx
 
 import { use, useEffect, useState } from 'react'
 import { useMemo } from 'react'
@@ -24,6 +25,11 @@ import {
   Checkbox,
   Label,
   Badge,
+  CardHeading,
+  CardToolbar,
+  CardTable,
+  CardFooter,
+  ScrollArea,
   Tabs,
   TabsContent,
   TabsList,
@@ -36,6 +42,7 @@ import { KeenIcon } from '@/components/ui/keen-icon'
 import { toJalaliDateTime } from '@atlas/persian-date'
 import { ColumnDef, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import { ColumnManagerDialog } from '../../components/column-manager-dialog'
+import { MonthlyColumnVisibilityDialog } from '../../components/monthly-column-visibility-dialog'
 
 interface ImportDetail {
   id: string
@@ -73,6 +80,7 @@ interface ColumnConfig {
   category: string
   dataType: string
   isActive: boolean
+  isCustom: boolean
   sortOrder: number
 }
 
@@ -237,6 +245,27 @@ const FIELD_OPTIONS = [
 
 const MONTHS = ['', 'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند']
 
+/**
+ * Helper function to get cell value from either system fields or metadata
+ * @param row - The data row (can be PayrollItem or plain object)
+ * @param fieldName - The field name to retrieve
+ * @returns The value from the field or metadata, or null if not found
+ */
+const getCellValue = (row: any, fieldName: string): any => {
+  // System field (direct property)
+  if (fieldName in row && fieldName !== 'metadata') {
+    return row[fieldName]
+  }
+  
+  // Custom field (stored in metadata)
+  if (row.metadata && typeof row.metadata === 'object') {
+    return row.metadata[fieldName] ?? null
+  }
+  
+  return null
+}
+
+
 export default function PayrollBulkImportDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const router = useRouter()
@@ -255,6 +284,7 @@ export default function PayrollBulkImportDetailPage({ params }: { params: Promis
   const [sheetPreviewRows, setSheetPreviewRows] = useState<Record<string, PreviewRow[]>>({})
   const [columnConfigs, setColumnConfigs] = useState<ColumnConfig[]>([])
   const [columnManagerOpen, setColumnManagerOpen] = useState(false)
+  const [monthlyColumnManagerOpen, setMonthlyColumnManagerOpen] = useState(false)
   const [loadingColumns, setLoadingColumns] = useState(false)
 
   useEffect(() => {
@@ -273,15 +303,16 @@ export default function PayrollBulkImportDetailPage({ params }: { params: Promis
         const sheetData = report.sheets as SheetData[]
         setSheets(sheetData)
 
-        // ایجاد preview rows برای هر شیت
-        const previews: Record<string, PreviewRow[]> = {}
-        sheetData.forEach((sheet) => {
-          previews[sheet.name] = sheet.rows.slice(0, 10).map((row, idx) => ({
-            rowNumber: idx + 1,
-            cells: row.map((cell) => String(cell || '')),
-          }))
-        })
-        setSheetPreviewRows(previews)
+       // ایجاد preview rows برای هر شیت
+       const previews: Record<string, PreviewRow[]> = {}
+       sheetData.forEach((sheet) => {
+         // برای انتخاب header، همه ردیف‌ها را نگه می‌داریم (حداکثر 20 ردیف اول)
+         previews[sheet.name] = sheet.rows.slice(0, 20).map((row, idx) => ({
+           rowNumber: idx + 1,
+           cells: row.map((cell) => String(cell || '')),
+         }))
+       })
+       setSheetPreviewRows(previews)
       } else {
         toast.error(result.error || 'خطا در دریافت اطلاعات')
       }
@@ -294,12 +325,22 @@ export default function PayrollBulkImportDetailPage({ params }: { params: Promis
   }
 
   const fetchColumnConfigs = async () => {
-    if (!data?.contractId) return
+    if (!id || !data?.contractId) return
     
     try {
       setLoadingColumns(true)
-      const response = await fetch(`/api/payroll-columns?contractId=${data.contractId}`)
-      if (!response.ok) throw new Error('خطا در دریافت تنظیمات ستون‌ها')
+      const response = await fetch(`/api/monthly-payroll/${id}/columns`)
+      
+      if (!response.ok) {
+        // Fallback to contract-level columns if monthly-payroll endpoint fails
+        console.warn('Monthly payroll columns not found, falling back to contract columns')
+        const contractResponse = await fetch(`/api/payroll-columns?contractId=${data.contractId}`)
+        if (!contractResponse.ok) throw new Error('خطا در دریافت تنظیمات ستون‌ها')
+        const contractResult = await contractResponse.json()
+        setColumnConfigs(contractResult.columns || [])
+        return
+      }
+      
       const result = await response.json()
       setColumnConfigs(result.columns || [])
     } catch (error) {
@@ -311,10 +352,10 @@ export default function PayrollBulkImportDetailPage({ params }: { params: Promis
   }
 
   useEffect(() => {
-    if (data?.contractId) {
+    if (id && data?.contractId) {
       fetchColumnConfigs()
     }
-  }, [data?.contractId])
+  }, [id, data?.contractId])
 
   const handleSheetToggle = (sheetName: string) => {
     const isCurrentlySelected = selectedSheets.includes(sheetName)
@@ -570,22 +611,22 @@ export default function PayrollBulkImportDetailPage({ params }: { params: Promis
 
   const calculateRowTotals = (row: any) => {
     const benefits = categorizedColumns.benefits.reduce((sum, col) => {
-      const val = parseFloat(String(row[col] || 0).replace(/,/g, ''))
+      const val = parseFloat(String(getCellValue(row, col) || 0).replace(/,/g, ''))
       return sum + (isNaN(val) ? 0 : val)
     }, 0)
 
     const additionalBenefits = categorizedColumns.additionalBenefits.reduce((sum, col) => {
-      const val = parseFloat(String(row[col] || 0).replace(/,/g, ''))
+      const val = parseFloat(String(getCellValue(row, col) || 0).replace(/,/g, ''))
       return sum + (isNaN(val) ? 0 : val)
     }, 0)
 
     const salaryDeductions = categorizedColumns.salaryDeductions.reduce((sum, col) => {
-      const val = parseFloat(String(row[col] || 0).replace(/,/g, ''))
+      const val = parseFloat(String(getCellValue(row, col) || 0).replace(/,/g, ''))
       return sum + (isNaN(val) ? 0 : val)
     }, 0)
 
     const benefitDeductions = categorizedColumns.benefitDeductions.reduce((sum, col) => {
-      const val = parseFloat(String(row[col] || 0).replace(/,/g, ''))
+      const val = parseFloat(String(getCellValue(row, col) || 0).replace(/,/g, ''))
       return sum + (isNaN(val) ? 0 : val)
     }, 0)
 
@@ -731,35 +772,35 @@ export default function PayrollBulkImportDetailPage({ params }: { params: Promis
                     {/* حقوق و مزایا */}
                     {categorizedColumns.benefits.map((col) => (
                       <td key={col} className="border border-gray-300 px-2 py-1.5 text-center bg-green-50/30">
-                        {formatNumber(row[col])}
+                        {formatNumber(getCellValue(row, col))}
                       </td>
                     ))}
                     
                     {/* مزایای اضافی */}
                     {categorizedColumns.additionalBenefits.map((col) => (
                       <td key={col} className="border border-gray-300 px-2 py-1.5 text-center bg-blue-50/30">
-                        {formatNumber(row[col])}
+                        {formatNumber(getCellValue(row, col))}
                       </td>
                     ))}
                     
                     {/* کسورات (حقوق) */}
                     {categorizedColumns.salaryDeductions.map((col) => (
                       <td key={col} className="border border-gray-300 px-2 py-1.5 text-center bg-red-50/30">
-                        {formatNumber(row[col])}
+                        {formatNumber(getCellValue(row, col))}
                       </td>
                     ))}
                     
                     {/* کسورات (مزایا) */}
                     {categorizedColumns.benefitDeductions.map((col) => (
                       <td key={col} className="border border-gray-300 px-2 py-1.5 text-center bg-orange-50/30">
-                        {formatNumber(row[col])}
+                        {formatNumber(getCellValue(row, col))}
                       </td>
                     ))}
                     
                     {/* پرداختی */}
                     {categorizedColumns.payment.map((col) => (
                       <td key={col} className="border border-gray-300 px-2 py-1.5 text-center bg-purple-50/30 font-semibold">
-                        {formatNumber(row[col])}
+                        {formatNumber(getCellValue(row, col))}
                       </td>
                     ))}
                   </tr>
@@ -813,6 +854,13 @@ export default function PayrollBulkImportDetailPage({ params }: { params: Promis
             >
               <KeenIcon icon="setting-2" className="me-2" />
               مدیریت ستون‌ها
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setMonthlyColumnManagerOpen(true)}
+            >
+              <KeenIcon icon="eye" className="me-2" />
+              ستون‌های این لیست حقوق
             </Button>
             <Button
               variant="outline"
@@ -912,17 +960,17 @@ export default function PayrollBulkImportDetailPage({ params }: { params: Promis
                                 value={String(sheetHeaderRows[sheetName] ?? 0)}
                                 onValueChange={(value) => handleHeaderRowChange(sheetName, Number(value))}
                               >
-                                <SelectTrigger>
-                                  <SelectValue placeholder="ردیف عناوین را انتخاب کنید" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {sheetPreviewRows[sheetName].map((row, index) => (
-                                    <SelectItem key={index} value={String(index)}>
-                                      <div className="flex gap-2 text-xs font-mono">
-                                        <span className="font-bold">ردیف {row.rowNumber}:</span>
-                                        <span className="text-muted-foreground">
-                                          {row.cells.slice(0, 5).join(' | ')}
-                                          {row.cells.length > 5 && ' | ...'}
+                               <SelectTrigger>
+                                 <SelectValue placeholder="ردیف عناوین را انتخاب کنید" />
+                               </SelectTrigger>
+                              <SelectContent>
+                                {sheetPreviewRows[sheetName].map((row, index) => (
+                                   <SelectItem key={index} value={String(index)}>
+                                    <div className="flex gap-2 text-xs font-mono">
+                                       <span className="font-bold">ردیف {row.rowNumber}:</span>
+                                      <span className="text-muted-foreground">
+                                         {row.cells.slice(0, 5).join(' | ')}
+                                         {row.cells.length > 5 && ' | ...'}
                                         </span>
                                       </div>
                                     </SelectItem>
@@ -1058,19 +1106,24 @@ export default function PayrollBulkImportDetailPage({ params }: { params: Promis
         contractId={data.contractId}
         onColumnsChanged={fetchColumnConfigs}
       />
+
+      <MonthlyColumnVisibilityDialog
+        open={monthlyColumnManagerOpen}
+        onOpenChange={setMonthlyColumnManagerOpen}
+        monthlyPayrollId={id}
+        onColumnsChanged={fetchColumnConfigs}
+      />
     </>
   )
 }
 
 // کامپوننت جداگانه برای جدول پیش‌نمایش
 function PreviewTable({ sheet, headerRowIndex }: { sheet: SheetData; headerRowIndex: number }) {
-  // فیلتر کردن header های خالی
   const headerRow = sheet.rows[headerRowIndex] || []
   const validHeaders = headerRow
     .map((h) => String(h || '').trim())
     .filter((h) => h !== '')
   
-  // فقط 5 ردیف بعد از header
   const dataRows = sheet.rows.slice(headerRowIndex + 1, headerRowIndex + 6)
   
   const previewRows = dataRows.map((row, idx) => {
@@ -1091,7 +1144,9 @@ function PreviewTable({ sheet, headerRowIndex }: { sheet: SheetData; headerRowIn
       header: 'ردیف',
       size: 60,
       cell: ({ getValue }) => (
-        <div className="text-center">{(getValue() as number) + 1}</div>
+        <div className="text-center text-sm font-medium text-gray-800">
+          {(getValue() as number) + 1}
+        </div>
       ),
     },
     ...validHeaders.map((header) => ({
@@ -1101,7 +1156,11 @@ function PreviewTable({ sheet, headerRowIndex }: { sheet: SheetData; headerRowIn
       size: 150,
       cell: ({ getValue }: any) => {
         const value = getValue()
-        return <div className="truncate">{String(value || '')}</div>
+        return (
+          <div className="text-sm text-gray-700 truncate" title={String(value || '')}>
+            {String(value || '')}
+          </div>
+        )
       },
     })),
   ]
@@ -1113,8 +1172,18 @@ function PreviewTable({ sheet, headerRowIndex }: { sheet: SheetData; headerRowIn
   })
 
   return (
-    <div className="w-full overflow-hidden">
-      <DataGrid
+    <Card>
+      <CardHeader>
+        <CardHeading>
+          <CardTitle className="text-base">
+            پیش‌نمایش (۵ ردیف اول)
+          </CardTitle>
+        </CardHeading>
+      </CardHeader>
+      
+      <CardTable>
+        <ScrollArea className="w-full">
+          <DataGrid
         table={table}
         recordCount={previewRows.length}
         isLoading={false}
@@ -1122,10 +1191,10 @@ function PreviewTable({ sheet, headerRowIndex }: { sheet: SheetData; headerRowIn
           cellBorder: true,
         }}
       >
-        <div className="overflow-x-auto">
-          <DataGridTable />
-        </div>
+            <DataGridTable />
       </DataGrid>
-    </div>
+        </ScrollArea>
+      </CardTable>
+    </Card>
   )
 }

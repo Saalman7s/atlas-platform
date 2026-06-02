@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { z } from 'zod'
+import { Prisma } from '@prisma/payroll-client'
 
 // PATCH /api/payroll-columns/[id]
 const updateSchema = z.object({
@@ -79,13 +80,42 @@ export async function DELETE(
       return NextResponse.json({ error: 'Column not found' }, { status: 404 })
     }
 
-    // Soft delete: set isActive = false
-    const column = await db.payrollColumnConfig.update({
-      where: { id },
-      data: { isActive: false },
+    // Only allow deletion of custom columns
+    if (!existing.isCustom) {
+      return NextResponse.json(
+        { error: 'Cannot delete system columns. You can only deactivate them.' },
+        { status: 400 }
+      )
+    }
+
+    // Check if any payroll items have data in this custom field (stored in metadata)
+    const itemsWithData = await db.payrollItem.findFirst({
+      where: {
+        AND: [
+          { metadata: { not: Prisma.DbNull } },
+          {
+            metadata: {
+              path: [existing.fieldName],
+              not: Prisma.JsonNull
+            }
+          }
+        ]
+      }
     })
 
-    return NextResponse.json({ column })
+    if (itemsWithData) {
+      return NextResponse.json(
+        { error: 'Cannot delete column. Data exists in payroll records. Please deactivate instead.' },
+        { status: 400 }
+      )
+    }
+
+    // Hard delete the custom column
+    await db.payrollColumnConfig.delete({
+      where: { id }
+    })
+
+    return NextResponse.json({ success: true, message: 'Column deleted successfully' })
   } catch (error) {
     console.error('Error deleting payroll column:', error)
     return NextResponse.json(

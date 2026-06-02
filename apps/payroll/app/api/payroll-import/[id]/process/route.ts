@@ -98,6 +98,23 @@ export async function POST(
     const report = importRecord.report as any
     const sheets = report.sheets as Array<{ name: string; headers: string[]; rows: any[][] }>
 
+    // Fetch column configs for this contract
+    const columnConfigs = await db.payrollColumnConfig.findMany({
+      where: { 
+        contractId: importRecord.contractId,
+        isActive: true 
+      },
+    })
+
+    // Separate system and custom fields
+    const systemFields = columnConfigs
+      .filter(c => !c.isCustom)
+      .map(c => c.fieldName)
+
+    const customFields = columnConfigs
+      .filter(c => c.isCustom)
+      .map(c => c.fieldName)
+
     let totalCreated = 0
     let totalUpdated = 0
     let totalSkipped = 0
@@ -219,10 +236,18 @@ export async function POST(
             personnelId: personnel.id,
           }
 
-          // Map all numeric fields
-          PAYROLL_FIELDS.forEach((field) => {
+          // Map system fields to direct columns
+          systemFields.forEach((field) => {
             if (rowData[field] !== undefined) {
               itemData[field] = parseNumber(rowData[field])
+            }
+          })
+
+          // Map custom fields to metadata
+          const metadata: Record<string, any> = {}
+          customFields.forEach((field) => {
+            if (rowData[field] !== undefined) {
+              metadata[field] = parseNumber(rowData[field])
             }
           })
 
@@ -236,8 +261,7 @@ export async function POST(
           if (!itemData.totalDeductions) itemData.totalDeductions = 0
           if (!itemData.netPay) itemData.netPay = itemData.totalIncome - itemData.totalDeductions
 
-          // Store unmapped columns in metadata
-          const metadata: Record<string, any> = {}
+          // Also store unmapped columns in metadata
           headers.forEach((header, idx) => {
             const fieldKey = sheetMapping[header]
             if (!fieldKey || fieldKey === 'ignore') {

@@ -105,7 +105,11 @@ export function ColumnManagerDialog({
         method: 'DELETE',
       })
 
-      if (!response.ok) throw new Error('خطا در حذف ستون')
+      if (!response.ok) {
+        const error = await response.json()
+        toast.error(error.error || 'خطا در حذف ستون')
+        return
+      }
 
       toast.success('ستون با موفقیت حذف شد')
       fetchColumns()

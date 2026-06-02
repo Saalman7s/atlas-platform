@@ -82,26 +82,24 @@ export async function POST(req: NextRequest) {
     // Parse all sheets
     const sheets = workbook.SheetNames.map((sheetName) => {
       const worksheet = workbook.Sheets[sheetName]
-      const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' }) as any[][]
+     const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' }) as any[][]
 
-      if (jsonData.length < 2) {
-        return {
-          name: sheetName,
-          headers: [],
-          rows: [],
-        }
-      }
+     if (jsonData.length < 2) {
+       return {
+         name: sheetName,
+         headers: [],
+         rows: [],
+       }
+     }
 
-      const headers = jsonData[0]
-        .map((h: any) => String(h || '').trim())
-      
-      const rows = jsonData.slice(1)
+      // Return all rows including first row (user will select header row in UI)
+      const rows = jsonData
 
-      return {
-        name: sheetName,
-        headers,
-        rows,
-      }
+     return {
+       name: sheetName,
+        headers: [], // Headers will be determined after user selects header row
+       rows,
+     }
     })
 
     // Create import record

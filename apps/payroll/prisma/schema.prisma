@@ -112,6 +112,7 @@ model MonthlyPayroll {
   payrollItems  PayrollItem[]
   payrollImports PayrollImport[]
 
+  columnVisibility MonthlyPayrollColumnVisibility[]
   @@unique([contractId, month, year])
   @@index([contractId])
   @@index([month, year])
@@ -332,8 +333,26 @@ model PayrollColumnConfig {
   updatedAt   DateTime @updatedAt
   
   contract    PayrollContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  columnVisibility MonthlyPayrollColumnVisibility[]
   
   @@unique([contractId, fieldName])
   @@index([contractId, isActive])
   @@index([contractId, category])
+}
+
+// Column visibility per monthly payroll (each month can have different visible columns)
+model MonthlyPayrollColumnVisibility {
+  id              String   @id @default(cuid())
+  monthlyPayrollId String
+  columnConfigId  String
+  isVisible       Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  monthlyPayroll  MonthlyPayroll @relation(fields: [monthlyPayrollId], references: [id], onDelete: Cascade)
+  columnConfig    PayrollColumnConfig @relation(fields: [columnConfigId], references: [id], onDelete: Cascade)
+  
+  @@unique([monthlyPayrollId, columnConfigId])
+  @@index([monthlyPayrollId])
+  @@index([columnConfigId])
 }
