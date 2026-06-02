@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Input } from '@/components/ui/input'
 import { KeenIcon } from '@/components/ui/keenicons'
 import { useDebounce } from '@/hooks/use-debounce'
+import { SEARCH_DEBOUNCE_MS } from '@/hooks/use-debounced-search'
 
 interface PersonnelItem {
   id: string
@@ -30,7 +31,7 @@ export function PersonnelSelector({ value, onChange, error }: PersonnelSelectorP
   const [loading, setLoading] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
 
-  const debouncedSearch = useDebounce(search, 300)
+  const debouncedSearch = useDebounce(search, SEARCH_DEBOUNCE_MS)
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {

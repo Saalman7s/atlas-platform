@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { createPromotionSchema } from '@/lib/validations/promotion'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { buildTextFieldsOr, mergeSearchOr } from '@/lib/search/prisma-search'
 import { PromotionType, PromotionChannel, PromotionStatus } from '@/lib/db'
 
 function serialize(item: any) {
@@ -28,10 +29,7 @@ export async function GET(req: NextRequest) {
     ...(type ? { type: type as PromotionType } : {}),
     ...(status ? { status: status as PromotionStatus } : {}),
     ...(channel ? { channel: channel as PromotionChannel } : {}),
-    ...(search ? { OR: [
-      { title: { contains: search, mode: 'insensitive' as const } },
-      { code: { contains: search, mode: 'insensitive' as const } },
-    ]} : {}),
+    ...(mergeSearchOr(buildTextFieldsOr(search, ['title', 'code'])) ?? {}),
   }
 
   const [items, total] = await Promise.all([

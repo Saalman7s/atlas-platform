@@ -3,6 +3,12 @@ import { numberToPersianWords } from '@atlas/print'
 import { db } from '@/lib/db'
 import { introductionFormSchema } from '@/lib/validations/introduction'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import {
+  buildPersonRelationOr,
+  buildSupplierRelationOr,
+  buildTextFieldsOr,
+  mergeSearchOr,
+} from '@/lib/search/prisma-search'
 
 function serialize(item: Record<string, unknown> & { monthlyLimit: { toString(): string }; usedAmount: { toString(): string } }) {
   return {
@@ -30,15 +36,11 @@ export async function GET(req: NextRequest) {
   const where = {
     ...(organizationId ? { organizationId } : {}),
     ...(status ? { status: status as 'ACTIVE' | 'USED' | 'EXPIRED' | 'CANCELLED' } : {}),
-    ...(search ? {
-      OR: [
-        { introNumber: { contains: search, mode: 'insensitive' as const } },
-        { personnel: { firstName: { contains: search, mode: 'insensitive' as const } } },
-        { personnel: { lastName: { contains: search, mode: 'insensitive' as const } } },
-        { personnel: { personnelCode: { contains: search, mode: 'insensitive' as const } } },
-        { supplier: { name: { contains: search, mode: 'insensitive' as const } } },
-      ],
-    } : {}),
+    ...(mergeSearchOr(
+      buildTextFieldsOr(search, ['introNumber']),
+      buildPersonRelationOr(search),
+      buildSupplierRelationOr(search),
+    ) ?? {}),
   }
 
   const [items, total] = await Promise.all([

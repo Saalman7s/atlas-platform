@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { createContractSchema } from '@/lib/validations/contract'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import {
+  buildSupplierRelationOr,
+  buildTextFieldsOr,
+  mergeSearchOr,
+} from '@/lib/search/prisma-search'
 import { ContractType, ContractStatus } from '@/lib/db'
 
 function serialize(item: Record<string, unknown> & { fixedFee: any; variableRate: any; advertisingFee: any; maxMonthlyCredit: any }) {
@@ -34,11 +39,10 @@ export async function GET(req: NextRequest) {
     ...(type ? { type: type as ContractType } : {}),
     ...(status ? { status: status as ContractStatus } : {}),
     ...(supplierId ? { supplierId } : {}),
-    ...(search ? { OR: [
-      { contractNumber: { contains: search, mode: 'insensitive' as const } },
-      { title: { contains: search, mode: 'insensitive' as const } },
-      { supplier: { name: { contains: search, mode: 'insensitive' as const } } },
-    ]} : {}),
+    ...(mergeSearchOr(
+      buildTextFieldsOr(search, ['contractNumber', 'title']),
+      buildSupplierRelationOr(search),
+    ) ?? {}),
   }
 
   const [items, total] = await Promise.all([

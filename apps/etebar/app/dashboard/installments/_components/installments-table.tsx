@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -14,6 +14,7 @@ import {
 } from '@tanstack/react-table'
 import { ListToolbar } from '@/components/common/list-toolbar'
 import { useInstallmentList, useUpdateInstallmentStatus } from '@/hooks/use-installments'
+import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -59,13 +60,16 @@ export function InstallmentsTable({ overdueOnly }: { overdueOnly?: boolean }) {
   const [payItem, setPayItem] = useState<InstallmentRow | null>(null)
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [sorting, setSorting] = useState<SortingState>([{ id: 'invoiceDate', desc: true }])
-  const [search, setSearch] = useState('')
-  const [searchQuery, setSearchQuery] = useState('')
+  const { search, debouncedSearch, setSearch } = useDebouncedSearch()
+
+  useEffect(() => {
+    setPagination((p) => ({ ...p, pageIndex: 0 }))
+  }, [debouncedSearch])
 
   const { data, isLoading } = useInstallmentList({
     page: pagination.pageIndex + 1,
     limit: pagination.pageSize,
-    search: searchQuery,
+    search: debouncedSearch,
     overdue: overdueOnly,
   })
   const items: InstallmentRow[] = data?.data?.items ?? []
@@ -203,9 +207,9 @@ export function InstallmentsTable({ overdueOnly }: { overdueOnly?: boolean }) {
         <Card>
           <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
             <ListToolbar
-              search={searchQuery}
-              onSearch={(v) => { setSearch(v); setSearchQuery(v); setPagination(p => ({ ...p, pageIndex: 0 })) }}
-              searchPlaceholder="جستجو در اقساط..."
+              search={search}
+              onSearch={setSearch}
+              searchPlaceholder="جستجو: نام پرسنل، شماره فاکتور، کد PXD..."
               searchClassName="ps-9 w-full sm:w-64"
             />
           </CardHeader>

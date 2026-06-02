@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/current-user'
+import { buildTextFieldsOr, mergeSearchOr } from '@/lib/search/prisma-search'
 
 export async function GET(req: NextRequest) {
   const user = await requireAuth()
@@ -12,10 +13,12 @@ export async function GET(req: NextRequest) {
   const query = searchParams.get('query') || ''
   const entity = searchParams.get('entity') || ''
 
+  const searchFilter = mergeSearchOr(buildTextFieldsOr(query, ['userEmail', 'description', 'action']))
+
   const where = {
     AND: [
-      query ? { OR: [{ userEmail: { contains: query } }, { description: { contains: query } }, { action: { contains: query } }] } : {},
-      entity ? { entity } : {},
+      ...(searchFilter ? [searchFilter] : []),
+      ...(entity ? [{ entity }] : []),
     ],
   }
 

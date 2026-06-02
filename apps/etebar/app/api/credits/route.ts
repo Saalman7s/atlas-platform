@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { creditFormSchema, creditRequestSchema } from '@/lib/validations/credit'
 import { getOrgFilter, jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { buildPersonRelationOr, mergeSearchOr } from '@/lib/search/prisma-search'
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
 
@@ -27,12 +28,7 @@ export async function GET(req: NextRequest) {
     ...(status ? { status: status as any } : {}),
     ...(noIntroduction ? { introductions: { none: {} } } : {}),
     ...(personnelId && personnelId !== '__none__' ? { personnelId } : personnelId === '__none__' ? { id: '' } : {}),
-    ...(search ? { OR: [
-      { personnel: { firstName: { contains: search, mode: 'insensitive' as const } } },
-      { personnel: { lastName: { contains: search, mode: 'insensitive' as const } } },
-      { personnel: { personnelCode: { contains: search, mode: 'insensitive' as const } } },
-      { personnel: { nationalCode: { contains: search, mode: 'insensitive' as const } } },
-    ]} : {}),
+    ...(mergeSearchOr(buildPersonRelationOr(search)) ?? {}),
   }
 
   const [items, total] = await Promise.all([

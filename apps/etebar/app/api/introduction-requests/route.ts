@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { introductionRequestFormSchema, introductionRequestPersonnelSchema } from '@/lib/validations/introduction-request'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
+import { buildPersonRelationOr, buildSupplierRelationOr, mergeSearchOr } from '@/lib/search/prisma-search'
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
 
@@ -19,14 +20,10 @@ export async function GET(req: NextRequest) {
   const where = {
     ...(organizationId ? { organizationId } : {}),
     ...(status ? { status: status as any } : {}),
-    ...(search ? {
-      OR: [
-        { personnel: { firstName: { contains: search, mode: 'insensitive' as const } } },
-        { personnel: { lastName: { contains: search, mode: 'insensitive' as const } } },
-        { personnel: { personnelCode: { contains: search, mode: 'insensitive' as const } } },
-        { supplier: { name: { contains: search, mode: 'insensitive' as const } } },
-      ],
-    } : {}),
+    ...(mergeSearchOr(
+      buildPersonRelationOr(search),
+      buildSupplierRelationOr(search),
+    ) ?? {}),
   }
 
   const [items, total] = await Promise.all([

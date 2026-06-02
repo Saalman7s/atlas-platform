@@ -1,7 +1,7 @@
 'use client'
 
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/components/user-list.tsx
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   ColumnDef,
@@ -17,6 +17,7 @@ import {
   usePurchaseRequestList,
   useDeletePurchaseRequest,
 } from '@/hooks/use-purchase-requests'
+import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import {
   purchaseRequestStatusLabels,
   purchaseRequestStatusVariants,
@@ -98,15 +99,19 @@ export function PurchaseRequestsTable() {
   const router = useRouter()
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 })
   const [sorting, setSorting] = useState<SortingState>([])
-  const [searchQuery, setSearchQuery] = useState('')
+  const { search, debouncedSearch, setSearch } = useDebouncedSearch()
   const [selectedStatus, setSelectedStatus] = useState('all')
   const [deleteTarget, setDeleteTarget] = useState<PurchaseRow | null>(null)
   const deleteRequest = useDeletePurchaseRequest()
 
+  useEffect(() => {
+    setPagination((p) => ({ ...p, pageIndex: 0 }))
+  }, [debouncedSearch])
+
   const { data, isLoading } = usePurchaseRequestList({
     page: pagination.pageIndex + 1,
     limit: pagination.pageSize,
-    search: searchQuery || undefined,
+    search: debouncedSearch || undefined,
     status: selectedStatus !== 'all' ? selectedStatus : undefined,
   })
 
@@ -278,9 +283,9 @@ export function PurchaseRequestsTable() {
         <Card>
           <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
             <ListToolbar
-              search={searchQuery}
-              onSearch={(v) => { setSearchQuery(v); setPagination((p) => ({ ...p, pageIndex: 0 })) }}
-              searchPlaceholder="جستجو: نام، کد پرسنلی، فروشگاه"
+              search={search}
+              onSearch={setSearch}
+              searchPlaceholder="جستجو: نام و نام خانوادگی، کد پرسنلی، فروشگاه"
               searchClassName="ps-9 w-full sm:w-72"
               filters={[
                 { key: 'status', label: 'وضعیت', options: Object.entries(purchaseRequestStatusLabels).map(([k, v]) => ({ value: k, label: v })) },

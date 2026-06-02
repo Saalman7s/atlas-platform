@@ -1,8 +1,9 @@
 'use client'
 
 import { EmptyState } from '@/components/common/empty-state'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { KeenIcon } from '@/components/ui/keenicons'
 import { Card, CardHeader, CardTable, CardFooter } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -25,16 +26,20 @@ function getInitials(name: string) {
 
 export function UsersTable() {
   const qc = useQueryClient()
-  const [search, setSearch] = useState('')
+  const { search, debouncedSearch, setSearch } = useDebouncedSearch()
   const [role, setRole] = useState('all')
   const [page, setPage] = useState(1)
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'OPERATOR' })
 
+  useEffect(() => {
+    setPage(1)
+  }, [debouncedSearch])
+
   const { data, isLoading } = useQuery({
-    queryKey: ['users', page, search, role],
+    queryKey: ['users', page, debouncedSearch, role],
     queryFn: async () => {
-      const p = new URLSearchParams({ page: String(page), limit: '10', ...(search ? { query: search } : {}), ...(role !== 'all' ? { role } : {}) })
+      const p = new URLSearchParams({ page: String(page), limit: '10', ...(debouncedSearch ? { query: debouncedSearch } : {}), ...(role !== 'all' ? { role } : {}) })
       const res = await fetch(`/api/users?${p}`)
       return res.json()
     },
@@ -61,7 +66,7 @@ export function UsersTable() {
           <div className="flex-1">
             <ListToolbar
               search={search}
-              onSearch={(v) => { setSearch(v); setPage(1) }}
+              onSearch={setSearch}
               searchPlaceholder="جستجوی کاربر..."
               searchClassName="ps-9 w-full sm:w-56"
               filters={[
@@ -99,7 +104,7 @@ export function UsersTable() {
               <div className="p-2 mt-2">
                 <EmptyState
                   title="کاربری یافت نشد"
-                  description="هنوز کاربری در سیستم ثبت نشده یا فیلتر اعمال شده نتیجه‌ای ندارد"
+                  description="هنوز کاربری در سامانه ثبت نشده یا فیلتر اعمال شده نتیجه‌ای ندارد"
                   illustration="18"
                 />
               </div>

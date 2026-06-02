@@ -2,9 +2,10 @@
 
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
+import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { Card, CardHeader, CardTable, CardFooter } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -31,18 +32,22 @@ const STATUS_CONFIG: Record<string, { label: string; variant: 'success' | 'warni
 
 export function ImportLogsList() {
   const router = useRouter()
-  const [search, setSearch] = useState('')
+  const { search, debouncedSearch, setSearch } = useDebouncedSearch()
   const [type, setType] = useState('all')
   const [status, setStatus] = useState('all')
   const [page, setPage] = useState(1)
 
+  useEffect(() => {
+    setPage(1)
+  }, [debouncedSearch])
+
   const { data, isLoading } = useQuery({
-    queryKey: ['import-logs', page, search, type, status],
+    queryKey: ['import-logs', page, debouncedSearch, type, status],
     queryFn: async () => {
       const params = new URLSearchParams({
         page: String(page),
         limit: '20',
-        ...(search ? { search } : {}),
+        ...(debouncedSearch ? { search: debouncedSearch } : {}),
         ...(type !== 'all' ? { type } : {}),
         ...(status !== 'all' ? { status } : {}),
       })
@@ -66,7 +71,6 @@ export function ImportLogsList() {
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
-                setPage(1)
               }}
               className="ps-9 w-full sm:w-56"
             />

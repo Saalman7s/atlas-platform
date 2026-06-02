@@ -1,7 +1,7 @@
 'use client'
 
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/components/user-list.tsx
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -15,6 +15,7 @@ import {
 } from '@tanstack/react-table'
 import { toJalali } from '@atlas/persian-date'
 import { useCreditList, useDeleteCredit, useUpdateCreditStatus } from '@/hooks/use-credits'
+import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { creditStatusLabels, creditStatusVariants, CREDIT_STATUS_TRANSITIONS } from '@/lib/constants/credit'
 import { formatNumber } from '@/lib/utils/format'
 import { UserAvatar } from '@/components/ui/user-avatar'
@@ -137,14 +138,18 @@ export function CreditsTable() {
 
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [sorting, setSorting] = useState<SortingState>([{ id: 'createdAt', desc: true }])
-  const [searchQuery, setSearchQuery] = useState('')
+  const { search, debouncedSearch, setSearch } = useDebouncedSearch()
   const [selectedStatus, setSelectedStatus] = useState('all')
   const [deleteTarget, setDeleteTarget] = useState<CreditRow | null>(null)
+
+  useEffect(() => {
+    setPagination((p) => ({ ...p, pageIndex: 0 }))
+  }, [debouncedSearch])
 
   const { data, isLoading } = useCreditList({
     page: pagination.pageIndex + 1,
     limit: pagination.pageSize,
-    search: searchQuery,
+    search: debouncedSearch,
     status: selectedStatus !== 'all' ? selectedStatus : '',
     sortBy: sorting[0]?.id ?? 'createdAt',
     sortOrder: sorting[0]?.desc ? 'desc' : 'asc',
@@ -373,9 +378,9 @@ export function CreditsTable() {
         <Card>
           <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
             <ListToolbar
-              search={searchQuery}
-              onSearch={(v) => { setSearchQuery(v); setPagination((p) => ({ ...p, pageIndex: 0 })) }}
-              searchPlaceholder="جستجو: نام، کد پرسنلی، کد ملی"
+              search={search}
+              onSearch={setSearch}
+              searchPlaceholder="جستجو: نام و نام خانوادگی، کد پرسنلی، کد ملی"
               searchClassName="ps-9 w-full sm:w-72"
               filters={[
                 { key: 'status', label: 'وضعیت', options: Object.entries(creditStatusLabels).map(([k, v]) => ({ value: k, label: v })) },

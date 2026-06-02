@@ -44,7 +44,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const item = await db.installment.findFirst({
     where: { id, ...(organizationId ? { organizationId } : {}) },
     include: {
-      personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true } },
+      personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true, pxdCode: true } },
       supplier: { select: { id: true, name: true, code: true } },
     },
   })

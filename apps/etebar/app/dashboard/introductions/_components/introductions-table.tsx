@@ -1,7 +1,7 @@
 'use client'
 
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -16,6 +16,7 @@ import {
 import { toJalali } from '@atlas/persian-date'
 import { ListToolbar } from '@/components/common/list-toolbar'
 import { useDeleteIntroduction, useIntroductionList, useUpdateIntroductionStatus } from '@/hooks/use-introductions'
+import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { introductionStatusLabels, introductionStatusVariants, INTRODUCTION_STATUS_TRANSITIONS } from '@/lib/constants/introduction'
 import { formatNumber } from '@/lib/utils/format'
 import {
@@ -66,14 +67,17 @@ export function IntroductionsTable() {
   const [deleteTarget, setDeleteTarget] = useState<IntroductionRow | null>(null)
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [sorting, setSorting] = useState<SortingState>([{ id: 'createdAt', desc: true }])
-  const [search, setSearch] = useState('')
-  const [searchQuery, setSearchQuery] = useState('')
+  const { search, debouncedSearch, setSearch } = useDebouncedSearch()
   const [status, setStatus] = useState('all')
+
+  useEffect(() => {
+    setPagination((p) => ({ ...p, pageIndex: 0 }))
+  }, [debouncedSearch])
 
   const { data, isLoading } = useIntroductionList({
     page: pagination.pageIndex + 1,
     limit: pagination.pageSize,
-    search: searchQuery,
+    search: debouncedSearch,
     status: status !== 'all' ? status : '',
     sortBy: sorting[0]?.id ?? 'createdAt',
     sortOrder: sorting[0]?.desc ? 'desc' : 'asc',
@@ -228,8 +232,8 @@ export function IntroductionsTable() {
         <Card>
           <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
             <ListToolbar
-              search={searchQuery}
-              onSearch={(v) => { setSearch(v); setSearchQuery(v); setPagination((p) => ({ ...p, pageIndex: 0 })) }}
+              search={search}
+              onSearch={setSearch}
               searchPlaceholder="جستجو: شماره، پرسنل، کد پرسنلی، تأمین‌کننده"
               searchClassName="ps-9 w-full sm:w-72"
               filters={[

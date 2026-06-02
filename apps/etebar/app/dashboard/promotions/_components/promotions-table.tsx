@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-table'
 import { ListToolbar } from '@/components/common/list-toolbar'
 import { usePromotionList, useDeletePromotion, useChangePromotionStatus } from '@/hooks/use-promotions'
+import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -51,16 +52,19 @@ export function PromotionsTable() {
   const [deleteTarget, setDeleteTarget] = useState<PromotionRow | null>(null)
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [sorting, setSorting] = useState<SortingState>([{ id: 'createdAt', desc: true }])
-  const [search, setSearch] = useState('')
-  const [searchQuery, setSearchQuery] = useState('')
+  const { search, debouncedSearch, setSearch } = useDebouncedSearch()
   const [selectedType, setSelectedType] = useState('all')
   const [selectedStatus, setSelectedStatus] = useState('all')
   const [selectedChannel, setSelectedChannel] = useState('all')
 
+  useEffect(() => {
+    setPagination((p) => ({ ...p, pageIndex: 0 }))
+  }, [debouncedSearch])
+
   const { data, isLoading } = usePromotionList({
     page: pagination.pageIndex + 1,
     limit: pagination.pageSize,
-    search: searchQuery,
+    search: debouncedSearch,
     type: selectedType !== 'all' ? selectedType : '',
     status: selectedStatus !== 'all' ? selectedStatus : '',
     channel: selectedChannel !== 'all' ? selectedChannel : '',
@@ -238,8 +242,8 @@ export function PromotionsTable() {
         <Card>
           <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
             <ListToolbar
-              search={searchQuery}
-              onSearch={(v) => { setSearch(v); setSearchQuery(v); setPagination({ ...pagination, pageIndex: 0 }) }}
+              search={search}
+              onSearch={setSearch}
               searchPlaceholder="جستجو در کد یا عنوان..."
               searchClassName="ps-9 w-full sm:w-64"
               filters={[

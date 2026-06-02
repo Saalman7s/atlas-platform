@@ -80,7 +80,6 @@ export default function InstallmentDetailPage({ params }: { params: Promise<{ id
     ] : []),
     { label: 'ماه جاری', value: Math.min(item.currentMonth, item.installmentCount) + ' از ' + item.installmentCount },
     { label: 'مبلغ پرداخت‌شده', value: formatNumber(Number(item.paidAmount)) + ' ریال' },
-    { label: 'کد پیکسد', value: item.pxdCode || '-' },
   ]
 
   return (
@@ -245,6 +244,9 @@ export default function InstallmentDetailPage({ params }: { params: Promise<{ id
                     <div>
                       <div className="font-medium">{item.personnel.firstName} {item.personnel.lastName}</div>
                       <div className="text-xs text-muted-foreground">{item.personnel.personnelCode}</div>
+                      {item.personnel.pxdCode && (
+                        <div className="text-xs text-muted-foreground mt-0.5">کد PXD: {item.personnel.pxdCode}</div>
+                      )}
                     </div>
                   </Link>
                 </CardContent>

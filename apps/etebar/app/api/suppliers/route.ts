@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { buildTextFieldsOr, mergeSearchOr } from '@/lib/search/prisma-search'
 
 const supplierSchema = z.object({
   name: z.string().min(2),
@@ -36,15 +37,7 @@ export async function GET(req: NextRequest) {
     ...(organizationId ? { organizationId } : {}),
     ...(isActive !== undefined ? { isActive } : {}),
     ...(category ? { category } : {}),
-    ...(search
-      ? {
-          OR: [
-            { name: { contains: search, mode: 'insensitive' as const } },
-            { code: { contains: search, mode: 'insensitive' as const } },
-            { ownerName: { contains: search, mode: 'insensitive' as const } },
-          ],
-        }
-      : {}),
+    ...(mergeSearchOr(buildTextFieldsOr(search, ['name', 'code', 'ownerName'])) ?? {}),
   }
 
   const [items, total] = await Promise.all([

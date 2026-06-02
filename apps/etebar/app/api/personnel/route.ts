@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { personnelFormSchema } from '@/lib/validations/personnel'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { buildPersonFieldsOr, mergeSearchOr } from '@/lib/search/prisma-search'
 import { PersonnelStatus, EmploymentType } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
@@ -42,12 +43,7 @@ export async function GET(req: NextRequest) {
   const where = {
     ...(organizationId ? { organizationId } : {}),
     deletedAt: null,
-    ...(search ? { OR: [
-      { firstName: { contains: search, mode: 'insensitive' as const } },
-      { lastName: { contains: search, mode: 'insensitive' as const } },
-      { nationalCode: { contains: search, mode: 'insensitive' as const } },
-      { personnelCode: { contains: search, mode: 'insensitive' as const } },
-    ]} : {}),
+    ...(mergeSearchOr(buildPersonFieldsOr(search)) ?? {}),
     ...(status && Object.values(PersonnelStatus).includes(status as PersonnelStatus) ? { status: status as PersonnelStatus } : {}),
     ...(department ? { department: { contains: department, mode: 'insensitive' as const } } : {}),
     ...(employmentType && Object.values(EmploymentType).includes(employmentType as EmploymentType) ? { employmentType: employmentType as EmploymentType } : {}),

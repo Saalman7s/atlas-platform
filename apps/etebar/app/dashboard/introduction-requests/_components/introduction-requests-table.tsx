@@ -1,7 +1,7 @@
 'use client'
 
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/components/user-list.tsx
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -19,6 +19,7 @@ import {
   useDeleteIntroductionRequest,
   useReviewIntroductionRequest,
 } from '@/hooks/use-introduction-requests'
+import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import {
   introductionRequestStatusLabels,
   introductionRequestStatusVariants,
@@ -125,15 +126,19 @@ export function IntroductionRequestsTable() {
   const router = useRouter()
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 })
   const [sorting, setSorting] = useState<SortingState>([])
-  const [searchQuery, setSearchQuery] = useState('')
+  const { search, debouncedSearch, setSearch } = useDebouncedSearch()
   const [selectedStatus, setSelectedStatus] = useState('all')
   const [deleteTarget, setDeleteTarget] = useState<RequestRow | null>(null)
   const deleteRequest = useDeleteIntroductionRequest()
 
+  useEffect(() => {
+    setPagination((p) => ({ ...p, pageIndex: 0 }))
+  }, [debouncedSearch])
+
   const { data, isLoading } = useIntroductionRequestList({
     page: pagination.pageIndex + 1,
     limit: pagination.pageSize,
-    search: searchQuery || undefined,
+    search: debouncedSearch || undefined,
     status: selectedStatus !== 'all' ? selectedStatus : undefined,
   })
 
@@ -314,9 +319,9 @@ export function IntroductionRequestsTable() {
         <Card>
           <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
             <ListToolbar
-              search={searchQuery}
-              onSearch={(v) => { setSearchQuery(v); setPagination((p) => ({ ...p, pageIndex: 0 })) }}
-              searchPlaceholder="جستجو: نام، کد پرسنلی، فروشگاه"
+              search={search}
+              onSearch={setSearch}
+              searchPlaceholder="جستجو: نام و نام خانوادگی، کد پرسنلی، فروشگاه"
               searchClassName="ps-9 w-full sm:w-72"
               filters={[
                 { key: 'status', label: 'وضعیت', options: Object.entries(introductionRequestStatusLabels).map(([k, v]) => ({ value: k, label: v })) },

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/current-user'
 import { Role } from '@/lib/db'
+import { buildTextFieldsOr, mergeSearchOr } from '@/lib/search/prisma-search'
 
 export async function GET(req: NextRequest) {
   const user = await requireAuth()
@@ -13,10 +14,12 @@ export async function GET(req: NextRequest) {
   const query = searchParams.get('query') || ''
   const role = searchParams.get('role') || ''
 
+  const searchFilter = mergeSearchOr(buildTextFieldsOr(query, ['name', 'email']))
+
   const where = {
     AND: [
-      query ? { OR: [{ name: { contains: query } }, { email: { contains: query } }] } : {},
-      role ? { role: role as Role } : {},
+      ...(searchFilter ? [searchFilter] : []),
+      ...(role ? [{ role: role as Role }] : []),
     ],
   }
 

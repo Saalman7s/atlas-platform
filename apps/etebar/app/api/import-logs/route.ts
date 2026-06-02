@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSession, getOrgFilter, jsonError } from '@/lib/api-helpers'
+import { buildTextFieldsOr, mergeSearchOr } from '@/lib/search/prisma-search'
 import { db } from '@/lib/db'
 import { ImportType, ImportStatus } from '@prisma/etebar-client'
 
@@ -19,11 +20,7 @@ export async function GET(req: NextRequest) {
     ...(organizationId ? { organizationId } : {}),
     ...(type ? { type: type as ImportType } : {}),
     ...(status ? { status: status as ImportStatus } : {}),
-    ...(search ? {
-      OR: [
-        { fileName: { contains: search, mode: 'insensitive' as const } },
-      ],
-    } : {}),
+    ...(mergeSearchOr(buildTextFieldsOr(search, ['fileName'])) ?? {}),
   }
 
   const [items, total] = await Promise.all([

@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import {
+  buildPersonRelationOr,
+  buildSupplierRelationOr,
+  buildTextFieldsOr,
+  mergeSearchOr,
+} from '@/lib/search/prisma-search'
 import { calcInstallmentBreakdown } from '@/lib/utils/installment-calc'
 
 const createSchema = z.object({
@@ -14,7 +20,6 @@ const createSchema = z.object({
   downPayment: z.number().min(0).default(0),
   remainingAmount: z.number().min(0),
   installmentCount: z.number().int().min(1),
-  pxdCode: z.string().min(1),
   description: z.string().optional().or(z.literal('')),
 })
 
@@ -48,12 +53,11 @@ export async function GET(req: NextRequest) {
     ...(status ? { status } : {}),
     ...(supplierId ? { supplierId } : {}),
     ...(overdue ? { status: { in: ['OVERDUE', 'PENDING'] }, invoiceDate: { lt: new Date() } } : {}),
-    ...(search ? { OR: [
-      { personnel: { firstName: { contains: search, mode: 'insensitive' as const } } },
-      { personnel: { lastName: { contains: search, mode: 'insensitive' as const } } },
-      { invoiceNumber: { contains: search, mode: 'insensitive' as const } },
-      { pxdCode: { contains: search, mode: 'insensitive' as const } },
-    ]} : {}),
+    ...(mergeSearchOr(
+      buildPersonRelationOr(search),
+      buildTextFieldsOr(search, ['invoiceNumber']),
+      buildSupplierRelationOr(search),
+    ) ?? {}),
   }
 
   const [items, total] = await Promise.all([

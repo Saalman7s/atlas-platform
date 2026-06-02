@@ -1,9 +1,10 @@
 'use client'
 
 import { EmptyState } from '@/components/common/empty-state'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Search, X, Activity } from 'lucide-react'
+import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { Card, CardHeader, CardTable, CardFooter } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -18,14 +19,18 @@ const ACTION_LABELS: Record<string, { label: string; variant: 'primary' | 'secon
 }
 
 export function LogsList() {
-  const [search, setSearch] = useState('')
+  const { search, debouncedSearch, setSearch } = useDebouncedSearch()
   const [entity, setEntity] = useState('all')
   const [page, setPage] = useState(1)
 
+  useEffect(() => {
+    setPage(1)
+  }, [debouncedSearch])
+
   const { data, isLoading } = useQuery({
-    queryKey: ['logs', page, search, entity],
+    queryKey: ['logs', page, debouncedSearch, entity],
     queryFn: async () => {
-      const p = new URLSearchParams({ page: String(page), limit: '20', ...(search ? { query: search } : {}), ...(entity !== 'all' ? { entity } : {}) })
+      const p = new URLSearchParams({ page: String(page), limit: '20', ...(debouncedSearch ? { query: debouncedSearch } : {}), ...(entity !== 'all' ? { entity } : {}) })
       return fetch(`/api/logs?${p}`).then(r => r.json())
     },
   })
@@ -40,7 +45,7 @@ export function LogsList() {
         <div className="flex flex-col sm:flex-row gap-2 grow">
           <div className="relative">
             <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2" />
-            <Input placeholder="جستجو..." value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} className="ps-9 w-full sm:w-56" />
+            <Input placeholder="جستجو..." value={search} onChange={e => setSearch(e.target.value)} className="ps-9 w-full sm:w-56" />
             {search && <Button mode="icon" variant="dim" className="absolute end-1.5 top-1/2 -translate-y-1/2 h-6 w-6" onClick={() => setSearch('')}><X /></Button>}
           </div>
           <Select value={entity} onValueChange={v => { setEntity(v); setPage(1) }}>
