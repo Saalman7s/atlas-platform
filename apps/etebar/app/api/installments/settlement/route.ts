@@ -1,52 +1,85 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
+import { getCurrentMonthPayment } from '@/lib/utils/purchase-calc'
 import * as XLSX from 'xlsx'
-
 
 /**
  * API تسویه اقساط - تجمیع به ازای هر پرسنل برای ارسال به امور مالی
- *   مبلغ این ماه  = Σ monthAmount      (یک‌قسطه‌ها + باقی‌مانده رُندسازی)
+ *   مبلغ این ماه  = Σ (getCurrentMonthPayment - installmentValue) (مبلغ اضافی که باید کسر شود)
  *   مبلغ جاری    = Σ installmentValue  (اقساط چندماهه)
  *   مانده قابل کسر = Σ remainingAmount
  *   تعداد اقساط  = تعداد سطرهای فعال (هر installment یک قرارداد جداست)
+ *   توضیحات = لیست خریدها به صورت جداگانه (خرید از "فروشگاه الف"، خرید از "فروشگاه ب")
+ *   نکته: مالی مبلغ این ماه + مبلغ جاری را از حقوق کسر می‌کند
  */
-function aggregateByPersonnel(items: any[]) {
+
+interface InstallmentItem {
+  id: string
+  installmentValue: any
+  monthAmount: any
+  currentMonth: number
+  remainingAmount: any
+  personnel: {
+    id: string
+    firstName: string
+    lastName: string
+    personnelCode: string | null
+    nationalCode: string | null
+    pxdCode: string | null
+  }
+  supplier: {
+    id: string
+    name: string
+    code: string | null
+  } | null
+}
+
+function aggregateByPersonnel(items: InstallmentItem[]) {
   const map = new Map<string, {
     personnelCode: string
     nationalCode: string
     fullName: string
     pxdCode: string
     installmentCount: number
-    monthAmount: number
+    currentMonthPayment: number
     installmentValue: number
     remainingAmount: number
-    notes: string[]
+    descriptions: string[]
   }>()
 
   for (const item of items) {
-    const key = item.personnel.personnelCode
+    const key = item.personnel.personnelCode ?? item.personnel.id
     if (!map.has(key)) {
       map.set(key, {
-        personnelCode: item.personnel.personnelCode,
+        personnelCode: item.personnel.personnelCode ?? '',
         nationalCode: item.personnel.nationalCode ?? '',
         fullName: `${item.personnel.firstName} ${item.personnel.lastName}`,
-        pxdCode: item.pxdCode,
+        pxdCode: item.personnel.pxdCode ?? '',
         installmentCount: 0,
-        monthAmount: 0,
+        currentMonthPayment: 0,
         installmentValue: 0,
         remainingAmount: 0,
-        notes: [],
+        descriptions: [],
       })
     }
     const row = map.get(key)!
     row.installmentCount += 1
-    row.monthAmount += Number(item.monthAmount)
+    
+    // محاسبه مبلغ این ماه: اختلاف بین پرداخت این ماه و قسط عادی
+    const payment = getCurrentMonthPayment(
+      Number(item.installmentValue),
+      Number(item.monthAmount),
+      item.currentMonth
+    )
+    row.currentMonthPayment += (payment - Number(item.installmentValue))
     row.installmentValue += Number(item.installmentValue)
     row.remainingAmount += Number(item.remainingAmount)
-    if (item.description) row.notes.push(item.description)
-    // اگر PXD متفاوت باشه، هر دو رو نشون بده
-    if (item.pxdCode !== row.pxdCode) row.pxdCode = `${row.pxdCode}/${item.pxdCode}`
+    
+    // اضافه کردن توضیحات به ازای هر خرید
+    if (item.supplier?.name) {
+      row.descriptions.push(`خرید از "${item.supplier.name}"`)
+    }
   }
 
   return Array.from(map.values())
@@ -61,21 +94,16 @@ export async function GET(req: NextRequest) {
   const download = req.nextUrl.searchParams.get('download') === 'true'
   const raw = req.nextUrl.searchParams.get('raw') === 'true' // هر installment جداگانه
 
-  let dateFilter = {}
-  if (period) {
-    const start = new Date(`${period}-01`)
-    const end = new Date(start.getFullYear(), start.getMonth() + 1, 1)
-    dateFilter = { invoiceDate: { gte: start, lt: end } }
-  }
-
+  // همه اقساط فعال (که هنوز کامل پرداخت نشده‌اند)
   const items = await db.installment.findMany({
     where: {
       ...(organizationId ? { organizationId } : {}),
-      ...dateFilter,
       status: { notIn: ['CANCELLED'] },
+      // فقط اقساطی که هنوز تمام نشده‌اند
+      remainingAmount: { gt: 0 }
     },
     include: {
-      personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true, nationalCode: true } },
+      personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true, nationalCode: true, pxdCode: true } },
       supplier: { select: { id: true, name: true, code: true } },
     },
     orderBy: { personnel: { personnelCode: 'asc' } },
@@ -83,17 +111,25 @@ export async function GET(req: NextRequest) {
 
   if (raw) {
     // حالت raw: هر installment یک سطر (برای دیباگ)
-    const rows = items.map((item) => ({
-      'کد پرسنلی': item.personnel.personnelCode,
-      'نام و نام خانوادگی': `${item.personnel.firstName} ${item.personnel.lastName}`,
-      'تأمین‌کننده': item.supplier.name,
-      'شماره فاکتور': item.invoiceNumber,
-      'مانده': Number(item.remainingAmount),
-      'تعداد اقساط': item.installmentCount,
-      'مبلغ این ماه': Number(item.monthAmount),
-      'مبلغ جاری (قسط)': Number(item.installmentValue),
-      'کد PXD': item.pxdCode,
-    }))
+    const rows = items.map((item) => {
+      const currentMonthPayment = getCurrentMonthPayment(
+        Number(item.installmentValue),
+        Number(item.monthAmount),
+        item.currentMonth
+      )
+      
+      return {
+        'کد پرسنلی': item.personnel.personnelCode,
+        'نام و نام خانوادگی': `${item.personnel.firstName} ${item.personnel.lastName}`,
+        'تأمین‌کننده': item.supplier.name,
+        'شماره فاکتور': item.invoiceNumber,
+        'مانده': Number(item.remainingAmount),
+        'تعداد اقساط': item.installmentCount,
+        'مبلغ این ماه': currentMonthPayment,
+        'مبلغ جاری (قسط)': Number(item.installmentValue),
+        'کد PXD': item.personnel.pxdCode ?? '',
+      }
+    })
     return NextResponse.json({ success: true, data: rows, total: rows.length })
   }
 
@@ -103,19 +139,33 @@ export async function GET(req: NextRequest) {
   const rows = aggregated.map((agg, i) => ({
     'ردیف': i + 1,
     'نام و نام خانوادگی': agg.fullName,
-    'شماره پرسنلی': agg.personnelCode,
-    'PXD': agg.pxdCode,
+    'شماره پرسنلی': agg.personnelCode ? String(agg.personnelCode) : '—',
+    'PXD': agg.pxdCode ? String(agg.pxdCode) : '',
     'تعداد اقساط': agg.installmentCount,
-    'مبلغ این ماه': agg.monthAmount,
+    'مبلغ این ماه': agg.currentMonthPayment,
     'مبلغ جاری': agg.installmentValue,
     'مانده قابل کسر': agg.remainingAmount,
-    'توضیحات': agg.notes.join(' | '),
+    'توضیحات': agg.descriptions.join('، '),
   }))
 
   if (download) {
     const filename = `installments-settlement-${period ?? 'all'}.xlsx`
     
     const ws = XLSX.utils.json_to_sheet(rows)
+    
+    // تنظیمات ستون‌ها برای جلوگیری از مشکل apostrophe
+    ws['!cols'] = [
+      { wch: 8 },   // ردیف
+      { wch: 25 },  // نام
+      { wch: 15 },  // شماره پرسنلی
+      { wch: 10 },  // PXD
+      { wch: 12 },  // تعداد اقساط
+      { wch: 15 },  // مبلغ این ماه
+      { wch: 15 },  // مبلغ جاری
+      { wch: 15 },  // مانده قابل کسر
+      { wch: 50 },  // توضیحات
+    ]
+    
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'کسر از حقوق')
     const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })

@@ -22,6 +22,7 @@ interface Props {
     organizationalUnitId?: string | null; position?: string | null;
     employmentType: string; permanentType?: string | null; employmentDate?: string | null;
     employmentStatus: string; isCooperativeMember: boolean; workCity?: string | null;
+    pxdCode?: string | null;
     monthlyLimit: unknown; currentDebt: unknown;
   };
   onSave: (field: string, value: string) => Promise<void>;
@@ -352,6 +353,28 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
                       current={p.workCity || ''} 
                       isSelect
                       selectOptions={cities.map(c => ({ value: c, label: c }))}
+                    />
+                  </TableCell>
+                </>
+              )}
+            </TableRow>
+            <TableRow>
+              <TableCell className="py-2.5 text-secondary-foreground font-normal">کد PXD (امور مالی)</TableCell>
+              {editing === 'pxdCode' ? (
+                <TableCell className="py-2.5 text-foreground font-normal" colSpan={2}>
+                  <InlineEdit field="pxdCode" current={p.pxdCode || ''} />
+                </TableCell>
+              ) : (
+                <>
+                  <TableCell className="py-2.5 text-foreground font-normal">
+                    <span className={!p.pxdCode ? 'text-muted-foreground text-xs' : ''}>
+                      {p.pxdCode || '—'}
+                    </span>
+                  </TableCell>
+                  <TableCell className="py-2.5 text-end">
+                    <InlineEdit 
+                      field="pxdCode" 
+                      current={p.pxdCode || ''} 
                     />
                   </TableCell>
                 </>

@@ -108,6 +108,7 @@ export async function POST(req: NextRequest) {
       permanentType: data.permanentType || null,
       employmentStatus: data.employmentStatus || 'ACTIVE',
       workCity: data.workCity || null,
+      pxdCode: data.pxdCode || null,
       isCooperativeMember: data.isCooperativeMember || false,
       bankName: data.bankName || null,
       bankAccount: data.bankAccount || null,

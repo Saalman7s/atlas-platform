@@ -12,7 +12,6 @@ const rowSchema = z.object({
   downPayment: z.number().min(0).default(0),
   remainingAmount: z.number().min(0),
   installmentCount: z.number().int().min(1),
-  pxdCode: z.string().min(1),
   description: z.string().optional(),
 })
 
@@ -73,7 +72,6 @@ export async function POST(req: NextRequest) {
             installmentCount: row.installmentCount,
             installmentValue,
             monthAmount,
-            pxdCode: row.pxdCode,
             description: row.description || null,
             createdById: user.id,
           },

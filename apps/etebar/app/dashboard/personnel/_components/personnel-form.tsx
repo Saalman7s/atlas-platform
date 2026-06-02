@@ -238,6 +238,16 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
             <FieldError name="workCity" />
           </div>
           <div>
+            <Label htmlFor="pxdCode">کد PXD (امور مالی)</Label>
+            <Input
+              id="pxdCode"
+              {...register('pxdCode')}
+              placeholder="مثال: 644"
+              className="mt-1"
+            />
+            <FieldError name="pxdCode" />
+          </div>
+          <div>
             <Label htmlFor="employmentStatus">وضعیت کارمند</Label>
             <select id="employmentStatus" {...register('employmentStatus')} className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm">
               <option value="">انتخاب کنید</option>

@@ -38,6 +38,7 @@ export const personnelFormSchema = z.object({
   employmentStatus: z.enum(['ACTIVE', 'RETIRED', '']).optional().or(z.literal('')),
   isCooperativeMember: z.boolean().optional(),
   workCity: z.string().optional().or(z.literal('')),
+  pxdCode: z.string().max(10, 'کد PXD حداکثر ۱۰ کاراکتر').optional().or(z.literal('')),
   cardNumber: z.string().optional().or(z.literal('')),
   bankName: z.string().optional().or(z.literal('')),
   bankAccount: z.string().optional().or(z.literal('')),

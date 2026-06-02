@@ -223,6 +223,7 @@ model Organization {
   supplierImports SupplierImport[]
   creditRequests  CreditRequest[]
   purchaseRequests     PurchaseRequest[]
+  supplierSettlements  SupplierSettlement[]
   promotions      Promotion[]
   creditImports   CreditImport[]
   importLogs      ImportLog[]
@@ -283,6 +284,7 @@ model Personnel {
   postalCode     String?
   city           String?
   province       String?
+  pxdCode        String?         // کد PXD پرسنل (برای امور مالی)
   status         PersonnelStatus @default(ACTIVE)
   monthlyLimit   Decimal         @default(0) @db.Decimal(15, 0)
   currentDebt    Decimal         @default(0) @db.Decimal(15, 0)
@@ -337,6 +339,7 @@ model Supplier {
   introductions   Introduction[]
   installments    Installment[]
   purchaseRequests     PurchaseRequest[]
+  supplierSettlements  SupplierSettlement[]
 
   @@unique([organizationId, code])
   @@index([organizationId])
@@ -521,7 +524,6 @@ model Installment {
   currentMonth        Int               @default(1)
   carryOverAmount     Decimal           @default(0) @db.Decimal(15, 0)  // مبلغ انتقالی به ماه بعد (+ یا -)
   paymentHistory      Json?                                              // تاریخچه پرداخت‌ها
-  pxdCode             String
   description         String?
   status              InstallmentStatus @default(ACTIVE)
   paidAmount          Decimal           @default(0) @db.Decimal(15, 0)
@@ -575,6 +577,22 @@ model SupplierImport {
   supplier       Supplier     @relation(fields: [supplierId], references: [id])
 
   @@index([organizationId])
+}
+
+model SupplierSettlement {
+  id             String   @id @default(uuid())
+  organizationId String
+  supplierId     String
+  period         String   // "2025-03"
+  totalAmount    Decimal  @default(0) @db.Decimal(15, 0)
+  itemCount      Int      @default(0)
+  createdAt      DateTime @default(now())
+  
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  supplier       Supplier     @relation(fields: [supplierId], references: [id])
+  
+  @@unique([organizationId, supplierId, period])
+  @@index([organizationId, period])
 }
 
 model Expense {

@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
 import { z } from 'zod'
-import { generatePxdCode, PXD_CATEGORIES } from '@/lib/utils/pxd-generator'
 
 const SUPPLIER_ROLES = ['SUPPLIER']
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
@@ -67,7 +66,6 @@ export async function POST(
   const remainingAmount = Number(item.totalAmount) - Number(item.downPayment || 0) + Number(item.serviceFee || 0)
 
   // تولید کد PXD یونیک
-  const pxdCode = await generatePxdCode(PXD_CATEGORIES.INSTALLMENT)
 
   const installment = await db.installment.create({
     data: {
@@ -85,7 +83,6 @@ export async function POST(
       monthAmount: item.monthAmount || 0,
       serviceFee: item.serviceFee || 0,
       currentMonth: 1,
-      pxdCode,
       description: item.requestNote || 'خرید اعتباری',
       status: 'ACTIVE',
       createdById: user.id,

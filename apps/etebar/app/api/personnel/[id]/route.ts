@@ -66,6 +66,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       permanentType: data.permanentType || null,
       employmentStatus: data.employmentStatus || 'ACTIVE',
       workCity: data.workCity || null,
+      pxdCode: data.pxdCode || null,
       isCooperativeMember: data.isCooperativeMember || false,
       bankName: data.bankName || null,
       bankAccount: data.bankAccount || null,
@@ -106,7 +107,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const body = await req.json()
   const allowed = ['firstName','lastName','fatherName','birthDate','gender','mobile','phone',
     'email','organizationalUnitId','position','employmentType','permanentType','employmentDate','employmentStatus',
-    'isCooperativeMember','workCity','bankName','bankAccount','cardNumber',
+    'isCooperativeMember','workCity','pxdCode','bankName','bankAccount','cardNumber',
     'shebaNumber','address','postalCode','city','province','status','monthlyLimit','personnelCode',
     'nationalCode']
 
