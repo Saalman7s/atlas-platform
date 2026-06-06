@@ -1,116 +1,74 @@
-# اسکریپت‌های ابزاری Atlas Platform
+# Scripts Directory
 
-این پوشه شامل اسکریپت‌های bash برای مدیریت و نگهداری پروژه است.
+مجموعه‌ای از اسکریپت‌های کمکی برای مدیریت پروژه Atlas Platform.
 
-## 📋 فهرست اسکریپت‌ها
+## seed-org-units.sh
 
-### 🔧 fix-prisma-cache.sh
+اسکریپت seed کردن واحدهای سازمانی از فایل JSON به دیتابیس.
 
-رفع مشکلات Prisma cache و Turbopack در محیط‌های dev و production.
+### استفاده
 
-**زمان استفاده:**
-- وقتی خطای `PrismaClientInitializationError` می‌گیرید
-- وقتی Turbopack نمی‌تواند Query Engine را پیدا کند
-- وقتی پیام‌های `corrupted database or bug` می‌بینید
-- بعد از تغییرات بزرگ در Prisma schema
-- بعد از توقف ناگهانی کانتینر
-
-**استفاده:**
+**برای محیط Development:**
 
 ```bash
-# رفع مشکل etebar در محیط dev (پیش‌فرض)
-./scripts/fix-prisma-cache.sh
+# استفاده از اولین سازمان موجود در دیتابیس
+./scripts/seed-org-units.sh
 
-# رفع مشکل etebar در محیط production
-./scripts/fix-prisma-cache.sh -e prod
-
-# رفع مشکل payroll در محیط dev
-./scripts/fix-prisma-cache.sh -a payroll
-
-# رفع مشکل ai-print در محیط production
-./scripts/fix-prisma-cache.sh -e prod -a ai-print
-
-# فقط cache را پاک کن، regenerate نکن
-./scripts/fix-prisma-cache.sh -s
-
-# فقط cache را پاک کن، restart نکن
-./scripts/fix-prisma-cache.sh -n
-
-# نمایش راهنما
-./scripts/fix-prisma-cache.sh -h
+# استفاده از ID سازمان مشخص
+./scripts/seed-org-units.sh "organization-uuid-here"
 ```
 
-**آپشن‌ها:**
+**نمونه خروجی:**
 
-| آپشن | توضیح | مقدار پیش‌فرض |
-|------|-------|---------------|
-| `-e, --env` | محیط اجرا: `dev` یا `prod` | `dev` |
-| `-a, --app` | نام اپلیکیشن: `etebar`, `payroll`, `ai-print` | `etebar` |
-| `-s, --skip-generate` | از regenerate کردن Prisma client صرف‌نظر شود | `false` |
-| `-n, --no-restart` | کانتینر را restart نکند | `false` |
-| `-h, --help` | نمایش راهنما | - |
-
-**عملیات انجام شده:**
-
-1. ✅ پاک کردن `.next/dev` و `.next/cache`
-2. ✅ Regenerate کردن Prisma client (اختیاری)
-3. ✅ Restart کردن کانتینر (اختیاری)
-
----
-
-## 🚀 اسکریپت‌های دیگر
-
-### backup.sh
-پشتیبان‌گیری از دیتابیس‌ها
-
-### restore.sh
-بازیابی دیتابیس از فایل backup
-
-### cron-backup.sh
-پشتیبان‌گیری خودکار با cron job
-
----
-
-## 📝 نکات مهم
-
-- همه اسکریپت‌ها باید از root پروژه اجرا شوند
-- اسکریپت‌ها نیاز به دسترسی Docker دارند
-- برای محیط production حتماً از flag `-e prod` استفاده کنید
-- قبل از اجرا، مطمئن شوید که کانتینر مورد نظر در حال اجرا است
-
----
-
-## 🐛 عیب‌یابی
-
-### خطا: "کانتینر یافت نشد"
-```bash
-# لیست کانتینرهای در حال اجرا
-docker ps
-
-# لیست تمام کانتینرها (حتی متوقف شده)
-docker ps -a
+```
+🌱 Seed Organizational Units
+================================
+✓ Found organization: b7e83154-2d07-42d4-ac0a-5c227a804bc6
+Organization name: تعاونی مصرف کارکنان شرکت گاز استان خراسان رضوی
+Current units: 0
+✅ Seeded 97 organizational units
+================================
+✅ Seed completed successfully!
+Total units: 97
+================================
 ```
 
-### خطا: "Permission denied"
+### پیش‌نیازها
+
+- Docker و Docker Compose در حال اجرا باشند
+- Container `atlas-etebar-dev` در حال اجرا باشد
+- Container `atlas-postgres-dev` در حال اجرا باشد
+- فایل JSON واحدها موجود باشد: `packages/core/database/prisma/etebar/seeds/organizational-units.json`
+
+### نکات
+
+- اگر سازمان قبلاً واحدهایی داشته باشد، اسکریپت تأیید می‌خواهد که آیا حذف و seed مجدد انجام شود یا نه.
+- واحدها به صورت سلسله‌مراتبی ایجاد می‌شوند و `level` به صورت خودکار محاسبه می‌شود.
+- اسکریپت پس از اتمام، فایل‌های موقت را پاک می‌کند.
+
+### خطاها
+
+**خطای "No organization found":**
 ```bash
-# اضافه کردن permission اجرا
-chmod +x scripts/fix-prisma-cache.sh
+# ابتدا یک سازمان ایجاد کنید
+docker exec atlas-postgres-dev psql -U atlas -d etebar_db -c "INSERT INTO \"Organization\" (id, name, ...) VALUES (...);"
 ```
 
-### کانتینر بالا نمی‌آید
+**خطای "Cannot find module @prisma/etebar-client":**
 ```bash
-# بررسی لاگ‌های کانتینر
-docker logs atlas-etebar-dev --tail 50
+# Prisma Client را regenerate کنید
+pnpm --filter @atlas/database db:generate:etebar
+```
 
-# بررسی وضعیت کانتینر
-docker inspect atlas-etebar-dev
+**خطای "Column description does not exist":**
+```bash
+# Schema را به دیتابیس push کنید
+ETEBAR_DATABASE_URL="postgresql://atlas:atlas@localhost:5432/etebar_db" \
+  pnpm --filter @atlas/database db:push:etebar
 ```
 
 ---
 
-## 📚 منابع بیشتر
+## backup.sh, restore.sh, ...
 
-- [مستندات Prisma](https://www.prisma.io/docs)
-- [مستندات Next.js Turbopack](https://nextjs.org/docs/architecture/turbopack)
-- [مستندات Docker](https://docs.docker.com)
-
+سایر اسکریپت‌های موجود در این دایرکتوری برای backup، restore و مدیریت production استفاده می‌شوند.
