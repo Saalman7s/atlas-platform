@@ -95,39 +95,67 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const created = await db.personnel.create({
-    data: {
-      organizationId,
-      personnelCode: data.personnelCode || null,
-      nationalCode: data.nationalCode || null,
-      firstName: data.firstName,
-      lastName: data.lastName,
-      fatherName: data.fatherName || null,
-      birthDate: data.birthDate ? new Date(data.birthDate) : null,
-      gender: data.gender || null,
-      mobile: data.mobile || null,
-      phone: data.phone || null,
-      email: data.email || null,
-      position: data.position || null,
-      employmentType: data.employmentType || null,
-      employmentDate: data.employmentDate ? new Date(data.employmentDate) : null,
-      permanentType: data.permanentType || null,
-      employmentStatus: data.employmentStatus || 'ACTIVE',
-      workCity: data.workCity || null,
-      pxdCode: data.pxdCode || null,
-      isCooperativeMember: data.isCooperativeMember || false,
-      bankName: data.bankName || null,
-      bankAccount: data.bankAccount || null,
-      cardNumber: data.cardNumber || null,
-      shebaNumber: data.shebaNumber || null,
-      address: data.address || null,
-      postalCode: data.postalCode || null,
-      city: data.city || null,
-      province: data.province || null,
-      status: data.status || 'ACTIVE',
-      createdById,
-    },
-  })
+  let created
+  try {
+    created = await db.personnel.create({
+      data: {
+        organizationId,
+        personnelCode: data.personnelCode || null,
+        nationalCode: data.nationalCode || null,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        fatherName: data.fatherName || null,
+        birthDate: data.birthDate ? new Date(data.birthDate) : null,
+        gender: data.gender || null,
+        mobile: data.mobile || null,
+        phone: data.phone || null,
+        email: data.email || null,
+        position: data.position || null,
+        employmentType: data.employmentType || null,
+        employmentDate: data.employmentDate ? new Date(data.employmentDate) : null,
+        permanentType: data.permanentType || null,
+        employmentStatus: data.employmentStatus || 'ACTIVE',
+        workCity: data.workCity || null,
+        pxdCode: data.pxdCode || null,
+        isCooperativeMember: data.isCooperativeMember || false,
+        bankName: data.bankName || null,
+        bankAccount: data.bankAccount || null,
+        cardNumber: data.cardNumber || null,
+        shebaNumber: data.shebaNumber || null,
+        address: data.address || null,
+        postalCode: data.postalCode || null,
+        city: data.city || null,
+        province: data.province || null,
+        status: data.status || 'ACTIVE',
+        createdById,
+      },
+    })
+  } catch (error: any) {
+    // Handle unique constraint violation
+    if (error.code === 'P2002') {
+      const target = error.meta?.target
+      if (Array.isArray(target) && target.includes('nationalCode')) {
+        return jsonError('کد ملی تکراری است. این کد ملی قبلاً ثبت شده است.', 409)
+      }
+      if (Array.isArray(target) && target.includes('personnelCode')) {
+        return jsonError('کد پرسنلی تکراری است. این کد قبلاً استفاده شده است.', 409)
+      }
+      return jsonError('اطلاعات تکراری است', 409)
+    }
+    // Handle foreign key constraint violation
+    if (error.code === 'P2003') {
+      const field = error.meta?.field_name
+      if (field === 'organizationId') {
+        return jsonError('سازمان معتبر نیست', 400)
+      }
+      if (field === 'organizationalUnitId') {
+        return jsonError('واحد سازمانی معتبر نیست', 400)
+      }
+      return jsonError('خطا در ارتباط با داده‌های مرتبط', 400)
+    }
+    console.error('Error creating personnel:', error)
+    return jsonError('خطا در ایجاد پرسنل', 500)
+  }
 
   return NextResponse.json({ success: true, data: serializePersonnel(created) }, { status: 201 })
 }
