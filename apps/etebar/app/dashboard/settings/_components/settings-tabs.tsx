@@ -5,6 +5,7 @@ import { GeneralSettingsForm } from './general-settings-form'
 import { CreditSettingsForm } from './credit-settings-form'
 import { NotificationSettingsForm } from './notification-settings-form'
 import { UiSettingsForm } from './ui-settings-form'
+import { OrganizationalUnitsForm } from './organizational-units-form'
 
 interface SettingItem {
   key: string
@@ -22,6 +23,7 @@ export function SettingsTabs({
       <TabsList variant="line" className="w-full justify-start">
         <TabsTrigger value="general">عمومی</TabsTrigger>
         <TabsTrigger value="credit">اعتبارات و اقساط</TabsTrigger>
+        <TabsTrigger value="org-units">واحدهای سازمانی</TabsTrigger>
         <TabsTrigger value="notification">اعلان‌ها</TabsTrigger>
         <TabsTrigger value="ui">ظاهر</TabsTrigger>
       </TabsList>
@@ -30,6 +32,9 @@ export function SettingsTabs({
       </TabsContent>
       <TabsContent value="credit">
         <CreditSettingsForm items={groups.credit ?? []} />
+      </TabsContent>
+      <TabsContent value="org-units">
+        <OrganizationalUnitsForm />
       </TabsContent>
       <TabsContent value="notification">
         <NotificationSettingsForm items={groups.notification ?? []} />
