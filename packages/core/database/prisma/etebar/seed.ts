@@ -131,6 +131,7 @@ async function main() {
       phone: '09154290363',
       password,
       role: Role.SUPER_ADMIN,
+      organizationId: org1.id,
     },
   })
 
@@ -141,6 +142,7 @@ async function main() {
       phone: '09153124175',
       password,
       role: Role.ADMIN,
+      organizationId: org1.id,
     },
   })
 
