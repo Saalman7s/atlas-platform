@@ -34,7 +34,7 @@ export function NotificationSettingsForm({ items }: { items: SettingItem[] }) {
       <Card>
         <CardHeader>
           <CardTitle>تنظیمات اعلان‌ها</CardTitle>
-          <p className="text-sm text-muted-foreground">قوانین تولید اعلان و بازه هشدارهای سیستمی را مطابق ساختار متریک مدیریت کنید.</p>
+          <p className="text-sm text-muted-foreground">قوانین تولید اعلان و بازه هشدارهای سامانه را مطابق ساختار متریک مدیریت کنید.</p>
         </CardHeader>
         <CardContent className="px-0 py-2.5">
           <Table>

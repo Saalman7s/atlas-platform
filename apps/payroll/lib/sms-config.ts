@@ -15,6 +15,7 @@ export function initPayrollSMSConfig() {
       apiUrl: process.env.PAYROLL_SMS_API_URL,
       lineNumber: process.env.PAYROLL_SMS_LINE_NUMBER,
       templateId: process.env.PAYROLL_SMS_TEMPLATE_ID,
+      devMode: process.env.PAYROLL_SMS_DEV_MODE !== 'false',
     },
     // Optional: Tenant configs for multi-tenant support
     tenants: parseTenantsFromEnv(),

@@ -15,7 +15,7 @@ export default async function LogsPage() {
         <Toolbar>
           <ToolbarHeading>
             <ToolbarTitle>لاگ فعالیت‌ها</ToolbarTitle>
-            <p className="text-sm text-muted-foreground">سابقه تمام رویدادهای سیستم</p>
+            <p className="text-sm text-muted-foreground">سابقه تمام رویدادهای سامانه</p>
           </ToolbarHeading>
           <ToolbarActions />
         </Toolbar>

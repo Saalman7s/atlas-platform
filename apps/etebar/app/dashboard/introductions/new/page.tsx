@@ -18,7 +18,7 @@ export default function NewIntroductionPage() {
       <Container>
         <Toolbar>
           <ToolbarHeading>
-            <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/dashboard">داشبورد</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbLink href="/dashboard/introductions">معرفی‌نامه‌ها</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>جدید</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
+            <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/dashboard">پیشخوان</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbLink href="/dashboard/introductions">معرفی‌نامه‌ها</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>جدید</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
             <ToolbarTitle>معرفی‌نامه جدید</ToolbarTitle>
           </ToolbarHeading>
           <ToolbarActions><Link href="/dashboard/introductions"><Button variant="outline" size="sm"><KeenIcon icon="arrow-right" className="me-1.5" />بازگشت</Button></Link></ToolbarActions>

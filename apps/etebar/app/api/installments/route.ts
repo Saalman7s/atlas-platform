@@ -8,6 +8,7 @@ import {
   buildTextFieldsOr,
   mergeSearchOr,
 } from '@/lib/search/prisma-search'
+import { ensureInstallmentSchemaCompat } from '@/lib/db-installment-compat'
 import { calcInstallmentBreakdown } from '@/lib/utils/installment-calc'
 
 const createSchema = z.object({
@@ -96,6 +97,8 @@ export async function POST(req: NextRequest) {
     parsed.data.remainingAmount,
     parsed.data.installmentCount,
   )
+
+  await ensureInstallmentSchemaCompat()
 
   const created = await db.installment.create({
     data: {

@@ -19,7 +19,7 @@ export default async function SettingsPage() {
       <Container>
         <Toolbar>
           <ToolbarHeading>
-            <ToolbarTitle>تنظیمات سیستم</ToolbarTitle>
+            <ToolbarTitle>تنظیمات سامانه</ToolbarTitle>
             <p className="text-sm text-muted-foreground">مدیریت تنظیمات عمومی، اعتبارات، اعلان‌ها و ظاهر</p>
           </ToolbarHeading>
         </Toolbar>

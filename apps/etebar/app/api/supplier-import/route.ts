@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
+import { ensureInstallmentSchemaCompat } from '@/lib/db-installment-compat'
 import { calcInstallmentBreakdown } from '@/lib/utils/installment-calc'
 
 const rowSchema = z.object({
@@ -43,6 +44,8 @@ export async function POST(req: NextRequest) {
   let successCount = 0
   let failureCount = 0
   const failures: string[] = []
+
+  await ensureInstallmentSchemaCompat()
 
   await db.$transaction(async (tx) => {
     for (const row of rows) {

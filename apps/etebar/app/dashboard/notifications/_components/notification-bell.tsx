@@ -109,7 +109,7 @@ export function NotificationBell({ trigger }: { trigger?: ReactNode }) {
                         <DropdownMenuPortal>
                           <DropdownMenuSubContent className="w-44">
                             <DropdownMenuItem asChild>
-                              <Link href="/dashboard/settings">تنظیمات سیستم</Link>
+                              <Link href="/dashboard/settings">تنظیمات سامانه</Link>
                             </DropdownMenuItem>
                             <DropdownMenuItem asChild>
                               <Link href="/dashboard/notifications">مدیریت اعلان‌ها</Link>

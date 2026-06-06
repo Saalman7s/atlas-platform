@@ -5,6 +5,7 @@ export interface SMSConfig {
   apiUrl?: string
   lineNumber?: string
   templateId?: string
+  devMode?: boolean
 }
 
 export interface SMSResponse {

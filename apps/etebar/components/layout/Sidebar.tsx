@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 
 const navItems = [
-  { href: '/dashboard', label: 'داشبورد' },
+  { href: '/dashboard', label: 'پیشخوان' },
   { href: '/dashboard/credits', label: 'مدیریت اعتبارات' },
   { href: '/dashboard/users', label: 'کاربران' },
   { href: '/dashboard/reports', label: 'گزارش‌ها' },

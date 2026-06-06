@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireSession } from '@/lib/api-helpers'
+import { buildPersonRelationOr, buildSupplierRelationOr, mergeSearchOr } from '@/lib/search/prisma-search'
 import { getAvailableCredit } from '@/lib/utils/credit-calc'
 import { z } from 'zod'
 
@@ -62,14 +63,10 @@ export async function GET(req: NextRequest) {
     ...(status ? { status: status as any } : {}),
     ...(resolvedSupplierId ? { supplierId: resolvedSupplierId } : {}),
     ...personnelFilter,
-    ...(search ? {
-      OR: [
-        { personnel: { firstName: { contains: search, mode: 'insensitive' as const } } },
-        { personnel: { lastName: { contains: search, mode: 'insensitive' as const } } },
-        { personnel: { personnelCode: { contains: search, mode: 'insensitive' as const } } },
-        { supplier: { name: { contains: search, mode: 'insensitive' as const } } },
-      ],
-    } : {}),
+    ...(mergeSearchOr(
+      buildPersonRelationOr(search),
+      buildSupplierRelationOr(search),
+    ) ?? {}),
   }
 
   const [items, total] = await Promise.all([
@@ -192,7 +189,15 @@ export async function POST(req: NextRequest) {
     },
   })
   if (existing) {
-    return jsonError('برای این پرسنل و فروشگاه قبلاً درخواست فعالی ثبت شده است', 400)
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'برای این پرسنل و فروشگاه قبلاً درخواست فعالی ثبت شده است',
+        existingRequestId: existing.id,
+        existingRequestStatus: existing.status,
+      },
+      { status: 400 },
+    )
   }
 
   // ایجاد درخواست

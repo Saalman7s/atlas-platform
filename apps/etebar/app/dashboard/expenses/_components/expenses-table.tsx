@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -10,6 +10,7 @@ import {
 import { Search, X, Plus, EllipsisVertical } from 'lucide-react'
 import { ListToolbar } from '@/components/common/list-toolbar'
 import { useExpenseList, useDeleteExpense, useChangeExpenseStatus } from '@/hooks/use-expenses'
+import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardFooter, CardHeader, CardTable } from '@/components/ui/card'
@@ -64,15 +65,18 @@ export function ExpensesTable() {
   const [deleteTarget, setDeleteTarget] = useState<ExpenseRow | null>(null)
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [sorting, setSorting] = useState<SortingState>([{ id: 'createdAt', desc: true }])
-  const [search, setSearch] = useState('')
-  const [searchQuery, setSearchQuery] = useState('')
+  const { search, debouncedSearch, setSearch } = useDebouncedSearch()
   const [selectedCategory, setSelectedCategory] = useState('all')
   const [selectedStatus, setSelectedStatus] = useState('all')
+
+  useEffect(() => {
+    setPagination((p) => ({ ...p, pageIndex: 0 }))
+  }, [debouncedSearch])
 
   const { data, isLoading } = useExpenseList({
     page: pagination.pageIndex + 1,
     limit: pagination.pageSize,
-    search: searchQuery,
+    search: debouncedSearch,
     category: selectedCategory !== 'all' ? selectedCategory : '',
     status: selectedStatus !== 'all' ? selectedStatus : '',
     sortBy: sorting[0]?.id ?? 'createdAt',
@@ -80,16 +84,6 @@ export function ExpensesTable() {
   })
 
   const items: ExpenseRow[] = data?.data?.items ?? []
-
-  if (!isLoading && items.length === 0) return (
-    <EmptyState
-      title="هنوز هزینه‌ای ثبت نشده"
-      description="اولین هزینه سازمان را ثبت کنید"
-      illustration="2"
-      actionLabel="ثبت هزینه جدید"
-      actionHref="/dashboard/expenses/new"
-    />
-  )
 
   const columns = useMemo<ColumnDef<ExpenseRow>[]>(() => [
     {
@@ -223,40 +217,50 @@ export function ExpensesTable() {
   return (
     <>
       {deleteTarget && <DeleteDialog expense={deleteTarget} onClose={() => setDeleteTarget(null)} />}
-      <DataGrid table={table} recordCount={data?.data?.pagination?.total ?? 0} isLoading={isLoading}
-        tableLayout={{ columnsResizable: true, columnsPinnable: true, columnsMovable: true, columnsVisibility: true }}
-        tableClassNames={{ edgeCell: 'px-5' }}>
-        <Card>
-          <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
-            <ListToolbar
-              search={searchQuery}
-              onSearch={(v) => { setSearch(v); setSearchQuery(v); setPagination({ ...pagination, pageIndex: 0 }) }}
-              searchPlaceholder="جستجو در عنوان یا رسید..."
-              searchClassName="ps-9 w-full sm:w-64"
-              filters={[
-                { key: 'category', label: 'دسته‌بندی', options: Object.entries(expenseCategoryLabels).map(([k, v]) => ({ value: k, label: v })) },
-                { key: 'status', label: 'وضعیت', options: Object.entries(expenseStatusLabels).map(([k, v]) => ({ value: k, label: v })) },
-              ]}
-              activeFilters={{
-                category: selectedCategory !== 'all' ? [selectedCategory] : [],
-                status: selectedStatus !== 'all' ? [selectedStatus] : [],
-              }}
-              onFilterChange={(key, values) => {
-                if (key === 'category') setSelectedCategory(values[0] ?? 'all')
-                if (key === 'status') setSelectedStatus(values[0] ?? 'all')
-                setPagination({ ...pagination, pageIndex: 0 })
-              }}
-            />
-          </CardHeader>
-          <CardTable>
-            <ScrollArea>
-              <DataGridTable />
-              <ScrollBar orientation="horizontal" />
-            </ScrollArea>
-          </CardTable>
-          <CardFooter><DataGridPagination /></CardFooter>
-        </Card>
-      </DataGrid>
+      {!isLoading && items.length === 0 ? (
+        <EmptyState
+          title="هنوز هزینه‌ای ثبت نشده"
+          description="اولین هزینه سازمان را ثبت کنید"
+          illustration="2"
+          actionLabel="ثبت هزینه جدید"
+          actionHref="/dashboard/expenses/new"
+        />
+      ) : (
+        <DataGrid table={table} recordCount={data?.data?.pagination?.total ?? 0} isLoading={isLoading}
+          tableLayout={{ columnsResizable: true, columnsPinnable: true, columnsMovable: true, columnsVisibility: true }}
+          tableClassNames={{ edgeCell: 'px-5' }}>
+          <Card>
+            <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
+              <ListToolbar
+                search={search}
+                onSearch={setSearch}
+                searchPlaceholder="جستجو در عنوان یا رسید..."
+                searchClassName="ps-9 w-full sm:w-64"
+                filters={[
+                  { key: 'category', label: 'دسته‌بندی', options: Object.entries(expenseCategoryLabels).map(([k, v]) => ({ value: k, label: v })) },
+                  { key: 'status', label: 'وضعیت', options: Object.entries(expenseStatusLabels).map(([k, v]) => ({ value: k, label: v })) },
+                ]}
+                activeFilters={{
+                  category: selectedCategory !== 'all' ? [selectedCategory] : [],
+                  status: selectedStatus !== 'all' ? [selectedStatus] : [],
+                }}
+                onFilterChange={(key, values) => {
+                  if (key === 'category') setSelectedCategory(values[0] ?? 'all')
+                  if (key === 'status') setSelectedStatus(values[0] ?? 'all')
+                  setPagination({ ...pagination, pageIndex: 0 })
+                }}
+              />
+            </CardHeader>
+            <CardTable>
+              <ScrollArea>
+                <DataGridTable />
+                <ScrollBar orientation="horizontal" />
+              </ScrollArea>
+            </CardTable>
+            <CardFooter><DataGridPagination /></CardFooter>
+          </Card>
+        </DataGrid>
+      )}
     </>
   )
 }

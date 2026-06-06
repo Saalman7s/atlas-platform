@@ -85,6 +85,16 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
   const data = parsed.data
+
+  // Validate that createdById user exists if session.user.id is present
+  let createdById: string | null = null
+  if (session?.user?.id) {
+    const userExists = await db.user.findUnique({ where: { id: session.user.id }, select: { id: true } })
+    if (userExists) {
+      createdById = session.user.id
+    }
+  }
+
   const created = await db.personnel.create({
     data: {
       organizationId,
@@ -115,7 +125,7 @@ export async function POST(req: NextRequest) {
       city: data.city || null,
       province: data.province || null,
       status: data.status || 'ACTIVE',
-      createdById: session?.user?.id || null,
+      createdById,
     },
   })
 

@@ -14,7 +14,7 @@ export default async function EditIntroductionPage({ params }: { params: Promise
       <Container>
         <Toolbar>
           <ToolbarHeading>
-            <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/dashboard">داشبورد</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbLink href="/dashboard/introductions">معرفی‌نامه‌ها</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbLink href={`/dashboard/introductions/${id}`}>{id}</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>ویرایش</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
+            <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/dashboard">پیشخوان</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbLink href="/dashboard/introductions">معرفی‌نامه‌ها</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbLink href={`/dashboard/introductions/${id}`}>{id}</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>ویرایش</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
             <ToolbarTitle>ویرایش معرفی‌نامه</ToolbarTitle>
           </ToolbarHeading>
           <ToolbarActions><Link href={`/dashboard/introductions/${id}`}><Button variant="outline" size="sm"><KeenIcon icon="arrow-right" className="me-1.5" />بازگشت</Button></Link></ToolbarActions>

@@ -216,7 +216,7 @@ function PersonnelPurchaseRequestForm() {
 
   async function onSubmit(values: PurchaseRequestPersonnelValues) {
     if (!personnelCredit?.personnelId) {
-      alert('اطلاعات پرسنلی شما یافت نشد. لطفاً با مدیر سیستم تماس بگیرید.')
+      alert('اطلاعات پرسنلی شما یافت نشد. لطفاً با مدیر سامانه تماس بگیرید.')
       return
     }
     

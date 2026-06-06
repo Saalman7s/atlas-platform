@@ -75,7 +75,7 @@ export default async function DashboardPage() {
       <Container>
         <Toolbar>
           <ToolbarHeading>
-            <ToolbarTitle>داشبورد</ToolbarTitle>
+            <ToolbarTitle>پیشخوان</ToolbarTitle>
             <p className="text-sm text-muted-foreground">خوش آمدید، {data.user.name}</p>
           </ToolbarHeading>
           <ToolbarActions>

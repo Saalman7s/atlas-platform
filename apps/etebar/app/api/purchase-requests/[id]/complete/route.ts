@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
+import { ensureInstallmentSchemaCompat } from '@/lib/db-installment-compat'
+import { checkPurchaseInstallmentCredit } from '@/lib/utils/credit-calc'
 import { z } from 'zod'
 
 const SUPPLIER_ROLES = ['SUPPLIER']
@@ -58,14 +60,24 @@ export async function POST(
   const { invoiceNumber, invoiceDate, invoiceFileUrl } = parsed.data
 
   // بررسی وجود فیلدهای ضروری
-  if (!item.totalAmount || !item.installmentCount || !item.installmentValue) {
+  if (!item.totalAmount || !item.installmentCount || item.installmentValue == null) {
     return jsonError('اطلاعات شرایط خرید ناقص است', 400)
+  }
+
+  // کنترل اصلی اعتبار: قبل از ثبت قسط در حساب پرسنل
+  const creditCheck = await checkPurchaseInstallmentCredit(
+    item.personnelId,
+    Number(item.installmentValue),
+    Number(item.monthAmount ?? 0),
+  )
+  if (!creditCheck.ok) {
+    return jsonError(creditCheck.message, 400)
   }
 
   // ایجاد قسط
   const remainingAmount = Number(item.totalAmount) - Number(item.downPayment || 0) + Number(item.serviceFee || 0)
 
-  // تولید کد PXD یونیک
+  await ensureInstallmentSchemaCompat()
 
   const installment = await db.installment.create({
     data: {

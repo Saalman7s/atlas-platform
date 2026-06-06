@@ -49,7 +49,7 @@ function buildTimeline(credit: any): TimelineStep[] {
   steps.push({
     key: 'PENDING',
     label: 'ثبت درخواست',
-    description: 'درخواست اعتبار در سیستم ثبت شد',
+    description: 'درخواست اعتبار در سامانه ثبت شد',
     icon: Clock,
     variant: currentIdx >= 0 ? 'success' : 'muted',
     date: credit.createdAt,

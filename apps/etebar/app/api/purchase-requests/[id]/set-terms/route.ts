@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { purchaseRequestSetTermsSchema } from '@/lib/validations/introduction-request'
 import { jsonError, requireSession } from '@/lib/api-helpers'
 import { calculatePurchaseTerms } from '@/lib/utils/purchase-calc'
-import { getAvailableCredit } from '@/lib/utils/credit-calc'
+import { checkPurchaseInstallmentCredit } from '@/lib/utils/credit-calc'
 import { getServiceFeeRate } from '@/lib/settings/get-settings'
 
 const SUPPLIER_ROLES = ['SUPPLIER']
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const { totalAmount, downPayment, installmentCount } = parsed.data
 
-  // دریافت نرخ کارمزد از تنظیمات سیستم
+  // دریافت نرخ کارمزد از تنظیمات سامانه
   const serviceFeeRate = await getServiceFeeRate()
   const terms = calculatePurchaseTerms({
     totalAmount: Number(totalAmount),
@@ -38,13 +38,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     serviceFeeRate
   })
 
-  // بررسی اعتبار باقیمانده پرسنل
-  const availableCredit = await getAvailableCredit(item.personnelId)
-  if (terms.installmentValue > availableCredit) {
-    return jsonError(
-      `اعتبار باقیمانده پرسنل (${availableCredit.toLocaleString()} تومان) کافی نیست. قسط ماهیانه: ${terms.installmentValue.toLocaleString()} تومان`,
-      400
-    )
+  // بررسی اولیه اعتبار (کنترل نهایی در مرحله بارگزاری فاکتور / complete)
+  const creditCheck = await checkPurchaseInstallmentCredit(
+    item.personnelId,
+    terms.installmentValue,
+    terms.monthAmount,
+  )
+  if (!creditCheck.ok) {
+    return jsonError(creditCheck.message, 400)
   }
 
   const updated = await db.purchaseRequest.update({

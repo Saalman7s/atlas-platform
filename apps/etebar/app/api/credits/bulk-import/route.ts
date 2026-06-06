@@ -146,7 +146,7 @@ async function processImport(importId: string) {
         results.push({ 
           ...row, 
           status: 'not_found',
-          message: 'پرسنل در سیستم یافت نشد',
+          message: 'پرسنل در سامانه یافت نشد',
         })
         continue
       }

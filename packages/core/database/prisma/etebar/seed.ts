@@ -126,11 +126,21 @@ async function main() {
   // ── 4. Super Admin User ──────────────────────────────────
   const admin = await db.user.create({
     data: {
-      email: 'saeed@etebar.local',
+      email: 'saeed@aatilis.ir',
       name: 'سعید',
       phone: '09154290363',
       password,
       role: Role.SUPER_ADMIN,
+    },
+  })
+
+  const subadmin = await db.user.create({
+    data: {
+      email: 'seyed@tavonigas.ir',
+      name: 'سید عباس',
+      phone: '09153124175',
+      password,
+      role: Role.ADMIN,
     },
   })
 

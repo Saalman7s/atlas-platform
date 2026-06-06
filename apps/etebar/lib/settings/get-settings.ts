@@ -23,7 +23,7 @@ export async function getSettingsMap() {
 }
 
 /**
- * دریافت نرخ کارمزد خدمات از تنظیمات سیستم
+ * دریافت نرخ کارمزد خدمات از تنظیمات سامانه
  * @returns نرخ کارمزد (مثلاً 0.02 برای 2%)
  */
 export async function getServiceFeeRate(): Promise<number> {

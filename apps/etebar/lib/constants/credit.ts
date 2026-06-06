@@ -91,7 +91,7 @@ export const purchaseRequestStatusVariants: Record<string, 'warning' | 'success'
 export const PURCHASE_REQUEST_NEXT_ACTION: Record<string, { label: string; action: string; role: 'supplier' | 'personnel' | 'admin' } | null> = {
   PENDING: { label: 'تعیین مبلغ و اقساط', action: 'set-terms', role: 'supplier' },
   TERMS_SET: { label: 'تأیید خرید توسط پرسنل', action: 'personnel-confirm', role: 'personnel' },
-  CONFIRMED: { label: 'بارگزاری فاکتور و تکمیل', action: 'complete', role: 'supplier' },
+  CONFIRMED: { label: 'بارگزاری فاکتور و تکمیل (قبل از تحویل کالا)', action: 'complete', role: 'supplier' },
   COMPLETED: null,
   REJECTED: null,
   CANCELLED: null,

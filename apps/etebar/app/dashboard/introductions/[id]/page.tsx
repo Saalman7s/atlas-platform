@@ -55,7 +55,7 @@ export default async function IntroductionDetailPage({ params }: PageProps) {
       <Container>
         <Toolbar>
           <ToolbarHeading>
-            <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/dashboard">داشبورد</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbLink href="/dashboard/introductions">معرفی‌نامه‌ها</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{item.introNumber}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
+            <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/dashboard">پیشخوان</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbLink href="/dashboard/introductions">معرفی‌نامه‌ها</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{item.introNumber}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
             <ToolbarTitle>جزئیات معرفی‌نامه</ToolbarTitle>
           </ToolbarHeading>
           <ToolbarActions>
@@ -89,7 +89,7 @@ export default async function IntroductionDetailPage({ params }: PageProps) {
                 <Row label="مانده قابل استفاده" value={`${formatNumber(remainingAmount)} ریال`} />
                 <Row label="تاریخ صدور" value={toJalali(item.issueDate)} />
                 <Row label="تاریخ انقضا" value={toJalali(item.expiryDate)} />
-                <Row label="ثبت در سیستم" value={toJalaliDateTime(item.createdAt)} />
+                <Row label="ثبت در سامانه" value={toJalaliDateTime(item.createdAt)} />
               </CardContent>
             </Card>
             <Card>

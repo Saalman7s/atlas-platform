@@ -100,7 +100,7 @@ export function HeaderUserMenu({ trigger }: { trigger?: ReactNode }) {
               </DropdownMenuRadioItem>
               <DropdownMenuRadioItem value="system" className="flex items-center gap-2 cursor-pointer">
                 <MonitorCog className="size-4" />
-                سیستم
+                سامانه
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
           </DropdownMenuSubContent>
@@ -116,7 +116,7 @@ export function HeaderUserMenu({ trigger }: { trigger?: ReactNode }) {
             onClick={() => signOut({ callbackUrl: '/login' })}
           >
             <LogOut className="size-4" />
-            خروج از سیستم
+            خروج از سامانه
           </Button>
         </div>
       </DropdownMenuContent>

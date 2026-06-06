@@ -7,6 +7,14 @@ export async function apiFetch(url: string, options?: RequestInit) {
   } catch {
     throw new Error(`پاسخ نامعتبر از سرور (${res.status})`)
   }
-  if (!res.ok) throw new Error(json?.error ?? `خطای سرور (${res.status})`)
+  if (!res.ok) {
+    const err = new Error(json?.error ?? `خطای سرور (${res.status})`) as Error & {
+      existingRequestId?: string
+      existingRequestStatus?: string
+    }
+    if (json?.existingRequestId) err.existingRequestId = json.existingRequestId
+    if (json?.existingRequestStatus) err.existingRequestStatus = json.existingRequestStatus
+    throw err
+  }
   return json
 }

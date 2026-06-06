@@ -44,7 +44,7 @@ export class SMSIRProvider implements SMSProvider {
     this.apiUrl = config.apiUrl || 'https://api.sms.ir/v1'
     this.lineNumber = config.lineNumber
     this.defaultTemplateId = config.templateId ? parseInt(config.templateId) : undefined
-    this.isDevelopment = process.env.NODE_ENV === 'development'
+    this.isDevelopment = config.devMode ?? (process.env.NODE_ENV === 'development')
   }
 
   /**

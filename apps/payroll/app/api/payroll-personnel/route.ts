@@ -1,7 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { db as prisma } from '@/lib/db'
+import { db as prisma, Prisma } from '@/lib/db'
+
+function getUniqueConstraintMessage(error: unknown) {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+    return null
+  }
+
+  const target = Array.isArray(error.meta?.target) ? error.meta.target : []
+  if (target.includes('nationalCode')) return 'پرسنلی با این کد ملی قبلاً ثبت شده است'
+  if (target.includes('mobile')) return 'پرسنلی با این شماره موبایل قبلاً ثبت شده است'
+  return 'اطلاعات وارد شده تکراری است'
+}
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions)
@@ -12,8 +23,8 @@ export async function GET(req: NextRequest) {
   // Lookup by nationalCode (for public lookup page)
   const nationalCode = searchParams.get('nationalCode')
   if (nationalCode) {
-    const personnel = await prisma.payrollPersonnel.findUnique({
-      where: { nationalCode, deletedAt: null },
+    const personnel = await prisma.payrollPersonnel.findFirst({
+      where: { nationalCode: nationalCode.trim(), deletedAt: null },
       include: {
         contract: { select: { id: true, name: true, contractNumber: true, province: true, city: true } },
         payrollItems: {
@@ -98,10 +109,20 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json()
-  const { firstName, lastName, nationalCode, mobile, personnelCode, contractId, joinDate } = body
+  const firstName = String(body.firstName ?? '').trim()
+  const lastName = String(body.lastName ?? '').trim()
+  const nationalCode = String(body.nationalCode ?? '').trim()
+  const mobile = String(body.mobile ?? '').trim()
+  const personnelCode = String(body.personnelCode ?? '').trim()
+  const contractId = String(body.contractId ?? '').trim()
+  const { joinDate } = body
 
   if (!firstName || !lastName || !nationalCode || !personnelCode || !contractId) {
     return NextResponse.json({ error: 'فیلدهای الزامی خالی هستند' }, { status: 400 })
+  }
+
+  if (!/^\d{10}$/.test(nationalCode)) {
+    return NextResponse.json({ error: 'کد ملی باید 10 رقم باشد' }, { status: 400 })
   }
 
   // Validate mobile format if provided
@@ -118,9 +139,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const [existingNational, existingMobile] = await Promise.all([
-    prisma.payrollPersonnel.findUnique({ where: { nationalCode, deletedAt: null } }),
-    mobile ? prisma.payrollPersonnel.findUnique({ where: { mobile, deletedAt: null } }) : Promise.resolve(null),
+  const [existingNational, existingMobile, existingPersonnelCode] = await Promise.all([
+    prisma.payrollPersonnel.findUnique({ where: { nationalCode } }),
+    mobile ? prisma.payrollPersonnel.findUnique({ where: { mobile } }) : Promise.resolve(null),
+    prisma.payrollPersonnel.findFirst({ where: { contractId, personnelCode, deletedAt: null } }),
   ])
 
   if (existingNational) {
@@ -129,19 +151,30 @@ export async function POST(req: NextRequest) {
   if (existingMobile) {
     return NextResponse.json({ error: 'پرسنلی با این شماره موبایل قبلاً ثبت شده است' }, { status: 409 })
   }
+  if (existingPersonnelCode) {
+    return NextResponse.json({ error: 'پرسنلی با این کد پرسنلی در این پیمان قبلاً ثبت شده است' }, { status: 409 })
+  }
 
-  const personnel = await prisma.payrollPersonnel.create({
-    data: {
-      firstName,
-      lastName,
-      nationalCode,
-      mobile: mobile || null,
-      personnelCode,
-      contractId,
-      joinDate: joinDate ? new Date(joinDate) : null,
-    },
-    include: { contract: { select: { id: true, name: true, city: true } } },
-  })
+  try {
+    const personnel = await prisma.payrollPersonnel.create({
+      data: {
+        firstName,
+        lastName,
+        nationalCode,
+        mobile: mobile || null,
+        personnelCode,
+        contractId,
+        joinDate: joinDate ? new Date(joinDate) : null,
+      },
+      include: { contract: { select: { id: true, name: true, city: true } } },
+    })
 
-  return NextResponse.json({ success: true, data: personnel }, { status: 201 })
+    return NextResponse.json({ success: true, data: personnel }, { status: 201 })
+  } catch (error) {
+    const message = getUniqueConstraintMessage(error)
+    if (message) {
+      return NextResponse.json({ error: message }, { status: 409 })
+    }
+    throw error
+  }
 }

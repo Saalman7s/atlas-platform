@@ -18,10 +18,10 @@ import {
   purchaseRequestStatusVariants,
   PURCHASE_REQUEST_NEXT_ACTION,
 } from '@/lib/constants/credit'
-import { purchaseRequestSetTermsSchema } from '@/lib/validations/introduction-request'
-import { useForm } from 'react-hook-form'
+import { calculatePurchaseTerms } from '@/lib/utils/purchase-calc'
 import { formatCurrency } from '@/lib/utils'
 import { useNumberInput } from '@/hooks/use-number-input'
+import { PersonnelCreditBanner } from '../_components/personnel-credit-banner'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
 import { Button } from '@/components/ui/button'
@@ -69,7 +69,7 @@ function WorkflowStep({ step, label, done, active }: { step: number; label: stri
   )
 }
 
-interface SetTermsData { totalAmount: number; downPayment: number; installmentCount: number; installmentValue: number }
+const DEFAULT_SERVICE_FEE_RATE = 0.02
 
 function AmountInput({ label, required, input, error }: {
   label: string
@@ -94,30 +94,55 @@ function AmountInput({ label, required, input, error }: {
   )
 }
 
-function SetTermsDialog({ id, open, onClose }: { id: string; open: boolean; onClose: () => void }) {
+function SetTermsDialog({
+  id,
+  open,
+  onClose,
+  personnelId,
+  initialMonthlyLimit,
+  initialAvailableCredit,
+  showSupplierPreview,
+}: {
+  id: string
+  open: boolean
+  onClose: () => void
+  personnelId?: string
+  initialMonthlyLimit?: number
+  initialAvailableCredit?: number
+  showSupplierPreview: boolean
+}) {
   const setTerms = useSetPurchaseTerms(id)
 
   const totalInput = useNumberInput(0)
   const downInput = useNumberInput(0)
   const [installmentCount, setInstallmentCount] = useState(1)
   const [formError, setFormError] = useState<string | null>(null)
+  const [creditInfo, setCreditInfo] = useState<{
+    monthlyLimit: number
+    availableCredit: number
+    loading: boolean
+  }>({ monthlyLimit: initialMonthlyLimit ?? 0, availableCredit: initialAvailableCredit ?? 0, loading: false })
 
-  // محاسبات برای نمایش به فروشگاه (بدون هزینه خدمات)
   const total = parseInt(totalInput.display.replace(/,/g, ''), 10) || 0
   const down = parseInt(downInput.display.replace(/,/g, ''), 10) || 0
-  const amountToSupplier = total - down // مبلغی که به فروشگاه پرداخت می‌شود
-  
-  // رُندسازی به 100,000 تومان (1,000,000 ریال)
-  const installmentValue = installmentCount > 1 && amountToSupplier > 0
+  const amountToSupplier = total - down
+
+  const supplierInstallmentValue = installmentCount > 1 && amountToSupplier > 0
     ? Math.floor(amountToSupplier / installmentCount / 1000000) * 1000000
     : 0
-  
-  // مبلغ ماه اول (شامل باقیمانده رُندسازی)
-  const monthAmount = installmentCount > 1 
-    ? amountToSupplier - (installmentValue * installmentCount)
+  const supplierMonthAmount = installmentCount > 1
+    ? amountToSupplier - (supplierInstallmentValue * installmentCount)
     : amountToSupplier
 
-  // ریست فرم وقتی dialog باز می‌شه
+  const personnelTerms = total > 0
+    ? calculatePurchaseTerms({
+        totalAmount: total,
+        downPayment: down,
+        installmentCount,
+        serviceFeeRate: DEFAULT_SERVICE_FEE_RATE,
+      })
+    : null
+
   useEffect(() => {
     if (open) {
       totalInput.reset(0)
@@ -128,16 +153,54 @@ function SetTermsDialog({ id, open, onClose }: { id: string; open: boolean; onCl
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
+  useEffect(() => {
+    if (!open || !personnelId) return
+    setCreditInfo((prev) => ({ ...prev, loading: true }))
+    fetch(`/api/personnel/${personnelId}/credit-summary`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          setCreditInfo({
+            monthlyLimit: data.data.monthlyLimit,
+            availableCredit: data.data.availableCredit,
+            loading: false,
+          })
+        } else {
+          setCreditInfo((prev) => ({ ...prev, loading: false }))
+        }
+      })
+      .catch(() => setCreditInfo((prev) => ({ ...prev, loading: false })))
+  }, [open, personnelId])
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
     setFormError(null)
     if (total <= 0) { setFormError('مبلغ کل خرید الزامی است'); return }
     if (down >= total) { setFormError('پیش‌پرداخت باید کمتر از مبلغ کل باشد'); return }
     if (installmentCount < 1) { setFormError('تعداد اقساط باید حداقل ۱ باشد'); return }
-    if (installmentCount > 1 && installmentValue <= 0) { setFormError('مبلغ قسط محاسبه نشد — مقادیر را بررسی کنید'); return }
-    await setTerms.mutateAsync({ totalAmount: total, downPayment: down, installmentCount, installmentValue })
+    const submitInstallmentValue = installmentCount > 1
+      ? (showSupplierPreview ? supplierInstallmentValue : (personnelTerms?.installmentValue ?? 0))
+      : Math.max(1, personnelTerms?.monthAmount ?? amountToSupplier)
+    if (installmentCount > 1 && submitInstallmentValue <= 0 && total > down) {
+      setFormError('مبلغ قسط محاسبه نشد — مقادیر را بررسی کنید')
+      return
+    }
+    await setTerms.mutateAsync({
+      totalAmount: total,
+      downPayment: down,
+      installmentCount,
+      installmentValue: submitInstallmentValue,
+    })
     onClose()
   }
+
+  const previewInstallmentValue = showSupplierPreview
+    ? supplierInstallmentValue
+    : (personnelTerms?.installmentValue ?? 0)
+  const previewMonthAmount = showSupplierPreview
+    ? supplierMonthAmount
+    : (personnelTerms?.monthAmount ?? 0)
+  const previewFirstMonth = previewInstallmentValue + previewMonthAmount
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose() }}>
@@ -147,6 +210,15 @@ function SetTermsDialog({ id, open, onClose }: { id: string; open: boolean; onCl
         </DialogHeader>
         <DialogBody>
           <form id="set-terms-form" onSubmit={onSubmit}>
+            {personnelId && (
+              <PersonnelCreditBanner
+                className="mb-4"
+                monthlyLimit={creditInfo.monthlyLimit}
+                availableCredit={creditInfo.availableCredit}
+                loading={creditInfo.loading}
+              />
+            )}
+
             <div className="grid gap-4 sm:grid-cols-2">
               <AmountInput label="مبلغ کل خرید (ریال)" required input={totalInput} />
               <AmountInput label="پیش‌پرداخت (ریال)" input={downInput} />
@@ -161,9 +233,10 @@ function SetTermsDialog({ id, open, onClose }: { id: string; open: boolean; onCl
                 />
               </div>
             </div>
-            
-            {total > 0 && (
+
+            {total > 0 && showSupplierPreview && (
               <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-2 text-sm mt-4">
+                <p className="text-xs font-medium text-muted-foreground mb-2">پیش‌نمایش مبالغ (مبلغ قابل دریافت فروشگاه)</p>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">مبلغ قابل پرداخت به فروشگاه:</span>
                   <span className="font-medium">{formatCurrency(amountToSupplier)}</span>
@@ -172,31 +245,31 @@ function SetTermsDialog({ id, open, onClose }: { id: string; open: boolean; onCl
                   <>
                     <div className="flex justify-between border-t border-border pt-2">
                       <span className="text-muted-foreground">مبلغ قابل پرداخت ماه اول:</span>
-                      <span className="font-bold text-success">{formatCurrency(installmentValue + monthAmount)}</span>
+                      <span className="font-bold text-success">{formatCurrency(previewFirstMonth)}</span>
                     </div>
-                    {monthAmount > 0 && (
+                    {supplierMonthAmount > 0 && (
                       <div className="flex justify-between text-xs ps-4">
                         <span className="text-muted-foreground">• قسط ماهیانه:</span>
-                        <span>{formatCurrency(installmentValue)}</span>
+                        <span>{formatCurrency(supplierInstallmentValue)}</span>
                       </div>
                     )}
-                    {monthAmount > 0 && (
+                    {supplierMonthAmount > 0 && (
                       <div className="flex justify-between text-xs ps-4">
                         <span className="text-muted-foreground">• مبلغ اضافی:</span>
-                        <span>{formatCurrency(monthAmount)}</span>
+                        <span>{formatCurrency(supplierMonthAmount)}</span>
                       </div>
                     )}
                     <div className="flex justify-between border-t border-border pt-2">
                       <span className="text-muted-foreground">
                         {installmentCount === 2 ? 'ماه دوم:' : `ماه دوم تا ${installmentCount}م:`}
                       </span>
-                      <span className="font-medium text-primary">{formatCurrency(installmentValue)}</span>
+                      <span className="font-medium text-primary">{formatCurrency(supplierInstallmentValue)}</span>
                     </div>
                   </>
                 ) : (
                   <div className="flex justify-between border-t border-border pt-2">
                     <span className="text-muted-foreground">مبلغ قابل پرداخت (یک‌قسطه):</span>
-                    <span className="font-bold text-success">{formatCurrency(monthAmount)}</span>
+                    <span className="font-bold text-success">{formatCurrency(supplierMonthAmount)}</span>
                   </div>
                 )}
                 <p className="text-xs text-muted-foreground pt-1">
@@ -204,6 +277,47 @@ function SetTermsDialog({ id, open, onClose }: { id: string; open: boolean; onCl
                 </p>
               </div>
             )}
+
+            {total > 0 && !showSupplierPreview && personnelTerms && (
+              <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-2 text-sm mt-4">
+                <p className="text-xs font-medium text-muted-foreground mb-2">پیش‌نمایش محاسبات (شامل کارمزد خدمات برای پرسنل)</p>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">هزینه خدمات ({(DEFAULT_SERVICE_FEE_RATE * 100).toFixed(0)}%):</span>
+                  <span className="font-medium text-warning">{formatCurrency(personnelTerms.serviceFee)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">مبلغ بدهی پرسنل:</span>
+                  <span className="font-medium">{formatCurrency(personnelTerms.remainingAmount)}</span>
+                </div>
+                {installmentCount > 1 ? (
+                  <>
+                    <div className="flex justify-between border-t border-border pt-2">
+                      <span className="text-muted-foreground">کسر ماه اول از اعتبار:</span>
+                      <span className="font-bold text-success">{formatCurrency(previewFirstMonth)}</span>
+                    </div>
+                    <div className="flex justify-between text-xs ps-4">
+                      <span className="text-muted-foreground">• قسط ماهیانه:</span>
+                      <span>{formatCurrency(personnelTerms.installmentValue)}</span>
+                    </div>
+                    {personnelTerms.monthAmount > 0 && (
+                      <div className="flex justify-between text-xs ps-4">
+                        <span className="text-muted-foreground">• مبلغ اضافی ماه اول:</span>
+                        <span>{formatCurrency(personnelTerms.monthAmount)}</span>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="flex justify-between border-t border-border pt-2">
+                    <span className="text-muted-foreground">کسر یک‌جا از اعتبار:</span>
+                    <span className="font-bold text-success">{formatCurrency(personnelTerms.monthAmount)}</span>
+                  </div>
+                )}
+                <p className="text-xs text-muted-foreground pt-1">
+                  * کنترل نهایی اعتبار هنگام بارگزاری فاکتور و ثبت قسط انجام می‌شود
+                </p>
+              </div>
+            )}
+
             {formError && <p className="text-sm text-destructive mt-2">{formError}</p>}
           </form>
         </DialogBody>
@@ -319,6 +433,57 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
           {/* ستون اصلی */}
           <div className="lg:col-span-2 space-y-5">
 
+            {(isSupplier || isFullAccess) && item.status === 'CONFIRMED' && (
+              <Card className="border-warning/30 bg-warning/5">
+                <CardContent className="flex gap-3 py-4">
+                  <KeenIcon icon="information-2" className="size-5 shrink-0 text-warning mt-0.5" />
+                  <div className="text-sm space-y-1">
+                    <p className="font-medium text-foreground">قبل از تحویل کالا به پرسنل</p>
+                    <p className="text-muted-foreground">
+                      حتماً با بارگزاری فاکتور، فرایند خرید اعتباری را تکمیل کنید تا قسط در حساب پرسنل ثبت شود و
+                      واریزی‌های مربوط به این خرید برای فروشگاه در سامانه زمان‌بندی گردد. تحویل کالا بدون تکمیل
+                      فرایند، ثبت قسط و قطعیت واریز را تضمین نمی‌کند.
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {isPersonnel && item.status === 'CONFIRMED' && (
+              <Card className="border-primary/30 bg-primary/5">
+                <CardContent className="flex gap-3 py-4">
+                  <KeenIcon icon="time" className="size-5 shrink-0 text-primary mt-0.5" />
+                  <div className="text-sm space-y-1">
+                    <p className="font-medium text-foreground">در انتظار تکمیل توسط فروشگاه</p>
+                    <p className="text-muted-foreground">
+                      پس از بارگزاری فاکتور توسط فروشگاه، قسط این خرید در حساب شما ثبت می‌شود و از اعتبار ماهانه
+                      شما کسر خواهد شد. تا قبل از آن، قسطی در پنل شما نمایش داده نمی‌شود.
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {isPersonnel && item.status === 'COMPLETED' && (
+              <Card className="border-success/30 bg-success/5">
+                <CardContent className="flex gap-3 py-4">
+                  <KeenIcon icon="check-circle" className="size-5 shrink-0 text-success mt-0.5" />
+                  <div className="text-sm space-y-2">
+                    <p className="font-medium text-foreground">قسط ثبت شد</p>
+                    <p className="text-muted-foreground">
+                      خرید اعتباری تکمیل شده و قسط در حساب شما ثبت شده است. جزئیات را در بخش اقساط مشاهده کنید.
+                    </p>
+                    <Link href="/dashboard/installments">
+                      <Button variant="outline" size="sm">
+                        <KeenIcon icon="wallet" className="me-1.5 size-4" />
+                        مشاهده اقساط
+                      </Button>
+                    </Link>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* اطلاعات پایه */}
             <Card>
               <CardHeader>
@@ -340,8 +505,8 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground mb-1">اعتبار باقیمانده</p>
-                  <p className="text-sm font-medium text-success">
-                    {item.creditInfo?.availableCredit ? formatCurrency(Number(item.creditInfo.availableCredit)) : '—'}
+                  <p className={`text-sm font-medium ${Number(item.creditInfo?.availableCredit ?? 0) > 0 ? 'text-success' : 'text-destructive'}`}>
+                    {item.creditInfo != null ? formatCurrency(Number(item.creditInfo.availableCredit)) : '—'}
                   </p>
                 </div>
                 <div>
@@ -396,7 +561,7 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
                     </>
                   ) : (
                     <>
-                      {/* نمایش برای پرسنل - با کارمزد */}
+                      {/* نمایش برای پرسنل و نقش‌های مدیریتی — با کارمزد */}
                       <div className="rounded-lg bg-muted/30 px-4 py-3">
                         <p className="text-xs text-muted-foreground mb-1">مبلغ کل</p>
                         <p className="text-sm font-bold">{formatCurrency(Number(item.totalAmount))}</p>
@@ -428,12 +593,6 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
                         </div>
                       )}
                     </>
-                  )}
-                  {item.termsSetAt && (
-                    <div className="rounded-lg bg-muted/30 px-4 py-3">
-                      <p className="text-xs text-muted-foreground mb-1">مبلغ ماه اول (اضافی)</p>
-                      <p className="text-sm font-bold text-info">{formatCurrency(Number(item.monthAmount))}</p>
-                    </div>
                   )}
                   {item.termsSetAt && (
                     <div className="sm:col-span-2">
@@ -498,7 +657,7 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
                 <WorkflowStep step={1} label="ثبت درخواست توسط پرسنل" done={activeStep > 1} active={activeStep === 1} />
                 <WorkflowStep step={2} label="تعیین شرایط توسط فروشگاه" done={activeStep > 2} active={activeStep === 2} />
                 <WorkflowStep step={3} label="تأیید خرید توسط پرسنل" done={activeStep > 3} active={activeStep === 3} />
-                <WorkflowStep step={4} label="بارگزاری فاکتور و ایجاد قسط" done={activeStep > 4} active={activeStep === 4} />
+                <WorkflowStep step={4} label="بارگزاری فاکتور، کنترل اعتبار و ثبت قسط" done={activeStep > 4} active={activeStep === 4} />
 
                 {nextAction && (
                   <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
@@ -526,7 +685,15 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
       </Container>
 
       {/* Dialogs */}
-      <SetTermsDialog id={id} open={showSetTerms} onClose={() => setShowSetTerms(false)} />
+      <SetTermsDialog
+        id={id}
+        open={showSetTerms}
+        onClose={() => setShowSetTerms(false)}
+        personnelId={item.personnel?.id}
+        initialMonthlyLimit={Number(item.creditInfo?.monthlyLimit ?? 0)}
+        initialAvailableCredit={Number(item.creditInfo?.availableCredit ?? 0)}
+        showSupplierPreview={isSupplier}
+      />
 
       <AlertDialog open={showConfirmDialog === 'personnel-confirm'} onOpenChange={(v) => { if (!v) setShowConfirmDialog(null) }}>
         <AlertDialogContent>
@@ -549,6 +716,14 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
       <CompleteDialog
         open={showConfirmDialog === 'complete'}
         onClose={() => setShowConfirmDialog(null)}
+        personnelId={item.personnel?.id}
+        initialMonthlyLimit={Number(item.creditInfo?.monthlyLimit ?? 0)}
+        initialAvailableCredit={Number(item.creditInfo?.availableCredit ?? 0)}
+        firstMonthPayment={
+          item.installmentCount && item.installmentValue != null
+            ? Number(item.installmentValue) + Number(item.monthAmount ?? 0)
+            : 0
+        }
         onSubmit={async (data) => {
           await completePurchase.mutateAsync(data)
           setShowConfirmDialog(null)
@@ -585,27 +760,65 @@ function CompleteDialog({
   open,
   onClose,
   onSubmit,
+  personnelId,
+  initialMonthlyLimit,
+  initialAvailableCredit,
+  firstMonthPayment,
 }: {
   open: boolean
   onClose: () => void
   onSubmit: (data: { invoiceNumber: string; invoiceDate: string; invoiceFileUrl: string }) => Promise<void>
+  personnelId?: string
+  initialMonthlyLimit: number
+  initialAvailableCredit: number
+  firstMonthPayment: number
 }) {
   const [invoiceNumber, setInvoiceNumber] = useState('')
   const [invoiceDate, setInvoiceDate] = useState('')
   const [invoiceFileUrl, setInvoiceFileUrl] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [creditInfo, setCreditInfo] = useState({
+    monthlyLimit: initialMonthlyLimit,
+    availableCredit: initialAvailableCredit,
+    loading: false,
+  })
 
-  // Reset form when dialog opens
   useEffect(() => {
     if (open) {
       setInvoiceNumber('')
       setInvoiceDate('')
       setInvoiceFileUrl('')
       setSubmitting(false)
+      setCreditInfo({
+        monthlyLimit: initialMonthlyLimit,
+        availableCredit: initialAvailableCredit,
+        loading: false,
+      })
     }
-  }, [open])
+  }, [open, initialMonthlyLimit, initialAvailableCredit])
 
-  const isFormValid = Boolean(invoiceNumber.trim() && invoiceDate.trim() && invoiceFileUrl.trim())
+  useEffect(() => {
+    if (!open || !personnelId) return
+    setCreditInfo((prev) => ({ ...prev, loading: true }))
+    fetch(`/api/personnel/${personnelId}/credit-summary`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          setCreditInfo({
+            monthlyLimit: data.data.monthlyLimit,
+            availableCredit: data.data.availableCredit,
+            loading: false,
+          })
+        } else {
+          setCreditInfo((prev) => ({ ...prev, loading: false }))
+        }
+      })
+      .catch(() => setCreditInfo((prev) => ({ ...prev, loading: false })))
+  }, [open, personnelId])
+
+  const { monthlyLimit, availableCredit } = creditInfo
+  const creditOk = availableCredit > 0 && (firstMonthPayment <= 0 || firstMonthPayment <= availableCredit)
+  const isFormValid = Boolean(invoiceNumber.trim() && invoiceDate.trim() && invoiceFileUrl.trim()) && creditOk
 
   const handleSubmit = async () => {
     if (!isFormValid) {
@@ -626,6 +839,33 @@ function CompleteDialog({
           <DialogTitle>بارگزاری فاکتور و تکمیل خرید</DialogTitle>
         </DialogHeader>
         <DialogBody className="space-y-4">
+          <div className="rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm">
+            <p className="font-medium text-foreground mb-1">قبل از تحویل کالا</p>
+            <p className="text-muted-foreground">
+              با ثبت فاکتور، قسط در حساب پرسنل ایجاد می‌شود و واریزی‌های این خرید برای فروشگاه زمان‌بندی می‌گردد.
+              تحویل کالا را پس از تکمیل موفق این مرحله انجام دهید.
+            </p>
+          </div>
+
+          <PersonnelCreditBanner
+            monthlyLimit={monthlyLimit}
+            availableCredit={availableCredit}
+            loading={creditInfo.loading}
+          />
+
+          {firstMonthPayment > 0 && (
+            <div className="rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm flex justify-between">
+              <span className="text-muted-foreground">مبلغ کسر ماه اول از اعتبار پرسنل:</span>
+              <span className="font-medium">{formatCurrency(firstMonthPayment)}</span>
+            </div>
+          )}
+
+          {availableCredit > 0 && firstMonthPayment > availableCredit && (
+            <p className="text-sm text-destructive">
+              اعتبار باقیمانده برای ثبت این قسط کافی نیست. ثبت فاکتور امکان‌پذیر نخواهد بود.
+            </p>
+          )}
+
           <div className="space-y-1.5">
             <Label>شماره فاکتور <span className="text-destructive">*</span></Label>
             <Input value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} placeholder="مثال: INV-12345" />

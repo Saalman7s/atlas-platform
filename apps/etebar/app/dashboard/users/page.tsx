@@ -4,7 +4,7 @@ import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
 import { UsersTable } from './_components/users-table'
 
-export const metadata = { title: 'کاربران سیستم | اعتبار' }
+export const metadata = { title: 'کاربران سامانه | اعتبار' }
 
 export default async function UsersPage() {
   const user = await currentUser()
@@ -14,7 +14,7 @@ export default async function UsersPage() {
       <Container>
         <Toolbar>
           <ToolbarHeading>
-            <ToolbarTitle>کاربران سیستم</ToolbarTitle>
+            <ToolbarTitle>کاربران سامانه</ToolbarTitle>
             <p className="text-sm text-muted-foreground">مدیریت حساب‌های کاربری</p>
           </ToolbarHeading>
           <ToolbarActions />

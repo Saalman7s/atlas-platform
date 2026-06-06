@@ -17,7 +17,7 @@ export default async function NotificationsPage() {
         <Toolbar>
           <ToolbarHeading>
             <ToolbarTitle>اعلان‌ها</ToolbarTitle>
-            <p className="text-sm text-muted-foreground">مدیریت اعلان‌ها و رویدادهای اخیر سیستم</p>
+            <p className="text-sm text-muted-foreground">مدیریت اعلان‌ها و رویدادهای اخیر سامانه</p>
           </ToolbarHeading>
           <ToolbarActions>
             <Button asChild variant="outline">

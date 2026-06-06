@@ -4,7 +4,7 @@ import { useCurrentUser } from '@/hooks/use-current-user'
 import { Card } from '@/components/ui/card'
 
 const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: 'مدیر ارشد سیستم',
+  SUPER_ADMIN: 'مدیر ارشد سامانه',
   ADMIN: 'مدیر',
   OPERATOR: 'اپراتور',
   SUPPLIER: 'فروشگاه',

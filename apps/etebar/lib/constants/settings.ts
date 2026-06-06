@@ -1,5 +1,5 @@
 export const DEFAULT_SYSTEM_SETTINGS = [
-  { key: 'system.name', value: 'سامانه مدیریت اعتبارات', label: 'نام سیستم', group: 'general', type: 'text' },
+  { key: 'system.name', value: 'سامانه مدیریت اعتبارات', label: 'نام سامانه', group: 'general', type: 'text' },
   { key: 'system.company', value: 'شرکت نمونه', label: 'نام شرکت', group: 'general', type: 'text' },
   { key: 'system.phone', value: '021-12345678', label: 'تلفن پشتیبانی', group: 'general', type: 'text' },
   { key: 'system.email', value: 'info@example.com', label: 'ایمیل پشتیبانی', group: 'general', type: 'text' },

@@ -154,3 +154,75 @@ export async function getCreditSummary(personnelId: string) {
       }))
   }
 }
+
+export type PurchaseCreditCheckResult =
+  | { ok: true; availableCredit: number; firstMonthPayment: number }
+  | {
+      ok: false
+      code: 'NO_CREDIT' | 'INSUFFICIENT'
+      message: string
+      availableCredit: number
+      firstMonthPayment: number
+    }
+
+/**
+ * بررسی امکان ثبت قسط خرید اعتباری (کنترل اصلی در مرحله تکمیل / بارگزاری فاکتور)
+ */
+export async function checkPurchaseInstallmentCredit(
+  personnelId: string,
+  installmentValue: number,
+  monthAmount: number,
+): Promise<PurchaseCreditCheckResult> {
+  const firstMonthPayment = getCurrentMonthPayment(installmentValue, monthAmount, 1)
+
+  const latestCredit = await db.creditRequest.findFirst({
+    where: { personnelId, status: 'APPROVED' },
+    orderBy: { approvedAt: 'desc' },
+    select: { monthlyLimit: true },
+  })
+
+  if (!latestCredit || Number(latestCredit.monthlyLimit) <= 0) {
+    return {
+      ok: false,
+      code: 'NO_CREDIT',
+      message: 'پرسنل فاقد اعتبار ماهیانه تأییدشده است. ثبت قسط امکان‌پذیر نیست.',
+      availableCredit: 0,
+      firstMonthPayment,
+    }
+  }
+
+  let availableCredit: number
+  try {
+    availableCredit = await getAvailableCredit(personnelId)
+  } catch {
+    return {
+      ok: false,
+      code: 'NO_CREDIT',
+      message: 'اعتباری برای این پرسنل تخصیص داده نشده است.',
+      availableCredit: 0,
+      firstMonthPayment,
+    }
+  }
+
+  if (availableCredit <= 0) {
+    return {
+      ok: false,
+      code: 'INSUFFICIENT',
+      message: 'اعتبار باقیمانده پرسنل کافی نیست. ثبت قسط امکان‌پذیر نیست.',
+      availableCredit,
+      firstMonthPayment,
+    }
+  }
+
+  if (firstMonthPayment > availableCredit) {
+    return {
+      ok: false,
+      code: 'INSUFFICIENT',
+      message: `اعتبار باقیمانده پرسنل (${availableCredit.toLocaleString('fa-IR')} ریال) برای ثبت این قسط کافی نیست. مبلغ قابل کسر ماه اول: ${firstMonthPayment.toLocaleString('fa-IR')} ریال`,
+      availableCredit,
+      firstMonthPayment,
+    }
+  }
+
+  return { ok: true, availableCredit, firstMonthPayment }
+}

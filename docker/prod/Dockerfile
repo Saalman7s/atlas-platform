@@ -17,6 +17,7 @@ COPY packages/core/config/package.json packages/core/config/
 COPY packages/core/database/package.json packages/core/database/
 COPY packages/core/nestjs/package.json packages/core/nestjs/
 COPY packages/core/s3/package.json packages/core/s3/
+COPY packages/core/sms/package.json packages/core/sms/
 COPY packages/core/types/package.json packages/core/types/
 COPY packages/core/ui/package.json packages/core/ui/
 COPY packages/core/print/package.json packages/core/print/

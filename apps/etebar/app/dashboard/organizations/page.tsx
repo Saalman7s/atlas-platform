@@ -45,7 +45,7 @@ export default async function OrganizationsPage() {
         <Toolbar>
           <ToolbarHeading>
             <ToolbarTitle>مدیریت سازمان‌ها</ToolbarTitle>
-            <p className="text-sm text-muted-foreground">{orgs.length} سازمان ثبت‌شده در سیستم</p>
+            <p className="text-sm text-muted-foreground">{orgs.length} سازمان ثبت‌شده در سامانه</p>
           </ToolbarHeading>
           <ToolbarActions>
             <Link href="/dashboard/organizations/new">

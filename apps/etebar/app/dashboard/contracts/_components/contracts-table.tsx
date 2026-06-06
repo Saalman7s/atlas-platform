@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { ListToolbar } from '@/components/common/list-toolbar'
 import { useContractList, useDeleteContract, useChangeContractStatus } from '@/hooks/use-contracts'
+import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardFooter, CardHeader, CardTable } from '@/components/ui/card'
@@ -55,15 +56,18 @@ export function ContractsTable() {
 
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [sorting, setSorting] = useState<SortingState>([{ id: 'createdAt', desc: true }])
-  const [search, setSearch] = useState('')
-  const [searchQuery, setSearchQuery] = useState('')
+  const { search, debouncedSearch, setSearch } = useDebouncedSearch()
   const [selectedType, setSelectedType] = useState('all')
   const [selectedStatus, setSelectedStatus] = useState('all')
+
+  useEffect(() => {
+    setPagination((p) => ({ ...p, pageIndex: 0 }))
+  }, [debouncedSearch])
 
   const { data, isLoading } = useContractList({
     page: pagination.pageIndex + 1,
     limit: pagination.pageSize,
-    search: searchQuery,
+    search: debouncedSearch,
     type: selectedType !== 'all' ? selectedType : '',
     status: selectedStatus !== 'all' ? selectedStatus : '',
     sortBy: sorting[0]?.id ?? 'createdAt',
@@ -71,16 +75,6 @@ export function ContractsTable() {
   })
 
   const items: ContractRow[] = data?.data?.items ?? []
-
-  if (!isLoading && items.length === 0) return (
-    <EmptyState
-      title="هنوز قراردادی ثبت نشده"
-      description="اولین قرارداد با فروشگاه را ثبت کنید"
-      illustration="11"
-      actionLabel="قرارداد جدید"
-      actionHref="/dashboard/contracts/new"
-    />
-  )
 
   const columns = useMemo<ColumnDef<ContractRow>[]>(() => [
     {
@@ -257,47 +251,57 @@ export function ContractsTable() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <DataGrid
-        table={table}
-        recordCount={data?.data?.pagination?.total ?? 0}
-        isLoading={isLoading}
-        onRowClick={(row) => router.push(`/dashboard/contracts/${row.id}`)}
-        tableLayout={{ columnsResizable: true, columnsPinnable: true, columnsMovable: true, columnsVisibility: true }}
-        tableClassNames={{ edgeCell: 'px-5' }}
-      >
-        <Card>
-          <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
-            <ListToolbar
-              search={search}
-              onSearch={(v) => { setSearch(v); setSearchQuery(v); setPagination({ ...pagination, pageIndex: 0 }) }}
-              searchPlaceholder="جستجو در شماره، عنوان یا تأمین‌کننده..."
-              searchClassName="ps-9 w-full sm:w-80"
-              filters={[
-                { key: 'type', label: 'نوع', options: Object.entries(contractTypeLabels).map(([k, v]) => ({ value: k, label: v })) },
-                { key: 'status', label: 'وضعیت', options: Object.entries(contractStatusLabels).map(([k, v]) => ({ value: k, label: v })) },
-              ]}
-              activeFilters={{
-                type: selectedType !== 'all' ? [selectedType] : [],
-                status: selectedStatus !== 'all' ? [selectedStatus] : [],
-              }}
-              onFilterChange={(key, values) => {
-                if (key === 'type') setSelectedType(values[0] ?? 'all')
-                if (key === 'status') setSelectedStatus(values[0] ?? 'all')
-                setPagination({ ...pagination, pageIndex: 0 })
-              }}
-            />
-          </CardHeader>
-          <CardTable>
-            <ScrollArea>
-              <DataGridTable />
-              <ScrollBar orientation="horizontal" />
-            </ScrollArea>
-          </CardTable>
-          <CardFooter>
-            <DataGridPagination />
-          </CardFooter>
-        </Card>
-      </DataGrid>
+      {!isLoading && items.length === 0 ? (
+        <EmptyState
+          title="هنوز قراردادی ثبت نشده"
+          description="اولین قرارداد با فروشگاه را ثبت کنید"
+          illustration="11"
+          actionLabel="قرارداد جدید"
+          actionHref="/dashboard/contracts/new"
+        />
+      ) : (
+        <DataGrid
+          table={table}
+          recordCount={data?.data?.pagination?.total ?? 0}
+          isLoading={isLoading}
+          onRowClick={(row) => router.push(`/dashboard/contracts/${row.id}`)}
+          tableLayout={{ columnsResizable: true, columnsPinnable: true, columnsMovable: true, columnsVisibility: true }}
+          tableClassNames={{ edgeCell: 'px-5' }}
+        >
+          <Card>
+            <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
+              <ListToolbar
+                search={search}
+                onSearch={setSearch}
+                searchPlaceholder="جستجو در شماره، عنوان یا تأمین‌کننده..."
+                searchClassName="ps-9 w-full sm:w-80"
+                filters={[
+                  { key: 'type', label: 'نوع', options: Object.entries(contractTypeLabels).map(([k, v]) => ({ value: k, label: v })) },
+                  { key: 'status', label: 'وضعیت', options: Object.entries(contractStatusLabels).map(([k, v]) => ({ value: k, label: v })) },
+                ]}
+                activeFilters={{
+                  type: selectedType !== 'all' ? [selectedType] : [],
+                  status: selectedStatus !== 'all' ? [selectedStatus] : [],
+                }}
+                onFilterChange={(key, values) => {
+                  if (key === 'type') setSelectedType(values[0] ?? 'all')
+                  if (key === 'status') setSelectedStatus(values[0] ?? 'all')
+                  setPagination({ ...pagination, pageIndex: 0 })
+                }}
+              />
+            </CardHeader>
+            <CardTable>
+              <ScrollArea>
+                <DataGridTable />
+                <ScrollBar orientation="horizontal" />
+              </ScrollArea>
+            </CardTable>
+            <CardFooter>
+              <DataGridPagination />
+            </CardFooter>
+          </Card>
+        </DataGrid>
+      )}
     </>
   )
 }

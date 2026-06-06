@@ -194,7 +194,7 @@ export default function ImportLogDetailPage({ params }: { params: Promise<{ id: 
                 <CheckCircle2 className="size-12 text-success mx-auto mb-3" />
                 <div className="text-lg font-medium">همه ردیف‌ها با موفقیت وارد شدند</div>
                 <div className="text-sm text-muted-foreground mt-1">
-                  {log.successCount} رکورد بدون خطا در سیستم ثبت شد
+                  {log.successCount} رکورد بدون خطا در سامانه ثبت شد
                 </div>
               </div>
             </CardContent>

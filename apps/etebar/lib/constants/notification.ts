@@ -8,7 +8,7 @@ export const notificationTypeLabels: Record<string, string> = {
   EXPENSE_REJECTED: 'رد هزینه',
   PROMOTION_COMPLETED: 'اتمام تبلیغ',
   BUDGET_WARNING: 'هشدار بودجه',
-  SYSTEM: 'سیستمی',
+  SYSTEM: 'سامانه',
 }
 
 export const notificationPriorityLabels: Record<string, string> = {

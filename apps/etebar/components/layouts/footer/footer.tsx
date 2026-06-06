@@ -16,7 +16,7 @@ export function Footer() {
             </span>
           </div>
           <nav className="flex order-1 md:order-2 gap-4 font-normal text-sm text-muted-foreground">
-            <span className="hover:text-primary">داشبورد</span>
+            <span className="hover:text-primary">پیشخوان</span>
             <span className="hover:text-primary">گزارش‌ها</span>
             <span className="hover:text-primary">تنظیمات</span>
             <span className="hover:text-primary">پشتیبانی</span>

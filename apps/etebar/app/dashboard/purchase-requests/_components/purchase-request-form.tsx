@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import {
   purchaseRequestFormSchema,
@@ -21,8 +22,73 @@ import { Button } from '@/components/ui/button'
 import { KeenIcon } from '@/components/ui/keenicons'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatCurrency } from '@/lib/utils'
+import { purchaseRequestStatusLabels } from '@/lib/constants/credit'
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
+
+type ActiveRequestInfo = {
+  id: string
+  status: string
+  statusLabel: string
+}
+
+function ActiveRequestAlert({ request }: { request: ActiveRequestInfo }) {
+  return (
+    <div className="sm:col-span-2 rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm">
+      <p className="font-medium text-foreground mb-1">درخواست فعال موجود است</p>
+      <p className="text-muted-foreground mb-2">
+        برای این پرسنل و فروشگاه یک درخواست در وضعیت «{request.statusLabel}» در جریان است.
+        تا تکمیل یا لغو آن، ثبت درخواست جدید امکان‌پذیر نیست.
+      </p>
+      <Link
+        href={`/dashboard/purchase-requests/${request.id}`}
+        className="inline-flex items-center gap-1 text-primary text-sm font-medium hover:underline"
+      >
+        مشاهده درخواست جاری
+        <KeenIcon icon="arrow-left" className="size-3.5" />
+      </Link>
+    </div>
+  )
+}
+
+function useActivePurchaseRequest(personnelId: string, supplierId: string) {
+  const [activeRequest, setActiveRequest] = useState<ActiveRequestInfo | null>(null)
+  const [checking, setChecking] = useState(false)
+
+  useEffect(() => {
+    if (!personnelId || !supplierId) {
+      setActiveRequest(null)
+      return
+    }
+
+    let cancelled = false
+    setChecking(true)
+    fetch(`/api/purchase-requests/active?personnelId=${personnelId}&supplierId=${supplierId}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled) return
+        if (data.success && data.data.hasActive && data.data.request) {
+          setActiveRequest({
+            id: data.data.request.id,
+            status: data.data.request.status,
+            statusLabel: data.data.request.statusLabel ?? purchaseRequestStatusLabels[data.data.request.status] ?? data.data.request.status,
+          })
+        } else {
+          setActiveRequest(null)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setActiveRequest(null)
+      })
+      .finally(() => {
+        if (!cancelled) setChecking(false)
+      })
+
+    return () => { cancelled = true }
+  }, [personnelId, supplierId])
+
+  return { activeRequest, checking }
+}
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null
@@ -45,6 +111,9 @@ function AdminPurchaseRequestForm() {
   })
 
   const watchedPersonnelId = useWatch({ control, name: 'personnelId' })
+  const watchedSupplierId = useWatch({ control, name: 'supplierId' })
+  const { activeRequest, checking: checkingActive } = useActivePurchaseRequest(watchedPersonnelId, watchedSupplierId)
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   // دریافت اعتبار باقیمانده پرسنل
   useEffect(() => {
@@ -73,8 +142,15 @@ function AdminPurchaseRequestForm() {
   const suppliers = suppliersData?.data?.items ?? []
 
   async function onSubmit(values: PurchaseRequestFormValues) {
-    await create.mutateAsync(values)
-    router.push('/dashboard/purchase-requests')
+    setSubmitError(null)
+    if (activeRequest) return
+    try {
+      await create.mutateAsync(values)
+      router.push('/dashboard/purchase-requests')
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'خطا در ثبت درخواست'
+      setSubmitError(message)
+    }
   }
 
   return (
@@ -143,6 +219,14 @@ function AdminPurchaseRequestForm() {
           <FieldError message={errors.supplierId?.message} />
         </div>
 
+        {checkingActive && watchedPersonnelId && watchedSupplierId && (
+          <p className="sm:col-span-2 text-xs text-muted-foreground">در حال بررسی درخواست‌های فعال...</p>
+        )}
+        {activeRequest && <ActiveRequestAlert request={activeRequest} />}
+        {submitError && !activeRequest && (
+          <p className="sm:col-span-2 text-sm text-destructive">{submitError}</p>
+        )}
+
         <div className="sm:col-span-2 space-y-1.5">
           <Label htmlFor="requestNote">توضیحات (اختیاری)</Label>
           <textarea
@@ -160,7 +244,16 @@ function AdminPurchaseRequestForm() {
         <Button type="button" variant="outline" onClick={() => router.push('/dashboard/purchase-requests')}>
           <KeenIcon icon="arrow-right" className="me-1.5" />انصراف
         </Button>
-        <Button type="submit" variant="primary" disabled={create.isPending || (personnelCredit ? personnelCredit.availableCredit <= 0 : false)}>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={
+            create.isPending
+            || checkingActive
+            || Boolean(activeRequest)
+            || (personnelCredit ? personnelCredit.availableCredit <= 0 : false)
+          }
+        >
           {create.isPending
             ? <><span className="animate-spin me-2">⏳</span>در حال ثبت...</>
             : <><KeenIcon icon="send" className="me-1.5" />ثبت درخواست</>}
@@ -186,6 +279,13 @@ function PersonnelPurchaseRequestForm() {
     resolver: zodResolver(purchaseRequestPersonnelSchema),
     defaultValues: { supplierId: '', requestNote: '' },
   })
+
+  const watchedSupplierId = useWatch({ control, name: 'supplierId' })
+  const { activeRequest, checking: checkingActive } = useActivePurchaseRequest(
+    personnelCredit?.personnelId ?? '',
+    watchedSupplierId,
+  )
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   // دریافت اعتبار باقیمانده پرسنل از session
   useEffect(() => {
@@ -215,13 +315,19 @@ function PersonnelPurchaseRequestForm() {
   const suppliers = suppliersData?.data?.items ?? []
 
   async function onSubmit(values: PurchaseRequestPersonnelValues) {
+    setSubmitError(null)
     if (!personnelCredit?.personnelId) {
-      alert('اطلاعات پرسنلی شما یافت نشد. لطفاً با مدیر سیستم تماس بگیرید.')
+      setSubmitError('اطلاعات پرسنلی شما یافت نشد. لطفاً با مدیر سامانه تماس بگیرید.')
       return
     }
-    
-    await create.mutateAsync({ ...values, personnelId: personnelCredit.personnelId })
-    router.push('/dashboard/purchase-requests')
+    if (activeRequest) return
+
+    try {
+      await create.mutateAsync({ ...values, personnelId: personnelCredit.personnelId })
+      router.push('/dashboard/purchase-requests')
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'خطا در ثبت درخواست')
+    }
   }
 
   return (
@@ -281,10 +387,18 @@ function PersonnelPurchaseRequestForm() {
           <FieldError message={errors.supplierId?.message} />
         </div>
 
+        {checkingActive && personnelCredit?.personnelId && watchedSupplierId && (
+          <p className="sm:col-span-2 text-xs text-muted-foreground">در حال بررسی درخواست‌های فعال...</p>
+        )}
+        {activeRequest && <ActiveRequestAlert request={activeRequest} />}
+        {submitError && !activeRequest && (
+          <p className="sm:col-span-2 text-sm text-destructive">{submitError}</p>
+        )}
+
         <div className="sm:col-span-2 space-y-1.5">
-          <Label htmlFor="requestNote">توضیحات (اختیاری)</Label>
+          <Label htmlFor="requestNote-personnel">توضیحات (اختیاری)</Label>
           <textarea
-            id="requestNote"
+            id="requestNote-personnel"
             {...register('requestNote')}
             rows={3}
             placeholder="مثال: قصد خرید لوازم خانگی دارم..."
@@ -298,7 +412,16 @@ function PersonnelPurchaseRequestForm() {
         <Button type="button" variant="outline" onClick={() => router.push('/dashboard/purchase-requests')}>
           <KeenIcon icon="arrow-right" className="me-1.5" />انصراف
         </Button>
-        <Button type="submit" variant="primary" disabled={create.isPending || (personnelCredit ? personnelCredit.availableCredit <= 0 : false)}>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={
+            create.isPending
+            || checkingActive
+            || Boolean(activeRequest)
+            || (personnelCredit ? personnelCredit.availableCredit <= 0 : false)
+          }
+        >
           {create.isPending
             ? <><span className="animate-spin me-2">⏳</span>در حال ثبت...</>
             : <><KeenIcon icon="send" className="me-1.5" />ثبت درخواست</>}

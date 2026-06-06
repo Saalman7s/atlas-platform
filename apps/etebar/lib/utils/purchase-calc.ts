@@ -6,7 +6,7 @@ export interface PurchaseTerms {
   totalAmount: number
   downPayment: number
   installmentCount: number
-  serviceFeeRate: number  // از تنظیمات سیستم (مثلاً 0.02 = 2%)
+  serviceFeeRate: number  // از تنظیمات سامانه (مثلاً 0.02 = 2%)
 }
 
 export interface CalculatedTerms {

@@ -409,6 +409,7 @@ model Introduction {
   personnelId       String
   supplierId        String
   contractId        String?
+  purchaseRequestId String?            @unique
   introNumber       String
   monthlyLimit      Decimal            @db.Decimal(15, 0)
   monthlyLimitText  String?
@@ -425,9 +426,11 @@ model Introduction {
   personnel         Personnel          @relation(fields: [personnelId], references: [id])
   supplier          Supplier           @relation(fields: [supplierId], references: [id])
   contract          Contract?          @relation(fields: [contractId], references: [id])
+  purchaseRequest   PurchaseRequest?   @relation(fields: [purchaseRequestId], references: [id])
   createdBy         User?              @relation("IntroductionCreatedBy", fields: [createdById], references: [id])
   installments      Installment[]
 
+  @@unique([organizationId, introNumber])
   @@index([organizationId])
   @@index([status])
   @@index([personnelId])
@@ -499,6 +502,7 @@ model PurchaseRequest {
   rejectedBy           User?                 @relation("PurchaseRequestRejectedBy", fields: [rejectedById], references: [id])
   createdBy            User?                 @relation("PurchaseRequestCreatedBy", fields: [createdById], references: [id])
   installment          Installment?
+  introduction         Introduction?
 
   @@index([organizationId])
   @@index([status])
