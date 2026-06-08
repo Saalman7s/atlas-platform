@@ -161,8 +161,7 @@ export function IntroductionRequestsTable() {
             </div>
           )
         },
-        size: 190,
-        meta: { headerTitle: 'پرسنل', skeleton: <Skeleton className="h-10 w-36" /> },
+      meta: { headerTitle: 'پرسنل', skeleton: <Skeleton className="h-10 w-36" /> },
         enableSorting: false,
         enableHiding: false,
       },
@@ -175,8 +174,7 @@ export function IntroductionRequestsTable() {
           if (!s) return <span className="text-muted-foreground text-sm">—</span>
           return <span className="text-sm">{s.name}</span>
         },
-        size: 160,
-        meta: { headerTitle: 'فروشگاه', skeleton: <Skeleton className="h-5 w-28" /> },
+      meta: { headerTitle: 'فروشگاه', skeleton: <Skeleton className="h-5 w-28" /> },
         enableSorting: false,
         enableHiding: true,
       },
@@ -197,8 +195,7 @@ export function IntroductionRequestsTable() {
             </Link>
           )
         },
-        size: 160,
-        meta: { headerTitle: 'سقف اعتبار', skeleton: <Skeleton className="h-5 w-24" /> },
+      meta: { headerTitle: 'سقف اعتبار', skeleton: <Skeleton className="h-5 w-24" /> },
         enableSorting: false,
         enableHiding: true,
       },
@@ -219,8 +216,7 @@ export function IntroductionRequestsTable() {
             </Link>
           )
         },
-        size: 140,
-        meta: { headerTitle: 'معرفی‌نامه', skeleton: <Skeleton className="h-5 w-20" /> },
+      meta: { headerTitle: 'معرفی‌نامه', skeleton: <Skeleton className="h-5 w-20" /> },
         enableSorting: false,
         enableHiding: true,
       },
@@ -237,8 +233,7 @@ export function IntroductionRequestsTable() {
             {introductionRequestStatusLabels[row.original.status] ?? row.original.status}
           </Badge>
         ),
-        size: 130,
-        meta: { headerTitle: 'وضعیت', skeleton: <Skeleton className="h-6 w-20 rounded-full" /> },
+      meta: { headerTitle: 'وضعیت', skeleton: <Skeleton className="h-6 w-20 rounded-full" /> },
         enableSorting: true,
         enableHiding: true,
       },
@@ -249,8 +244,7 @@ export function IntroductionRequestsTable() {
         cell: ({ row }) => (
           <span className="text-sm text-muted-foreground">{toJalali(row.original.createdAt)}</span>
         ),
-        size: 115,
-        meta: { headerTitle: 'تاریخ ثبت', skeleton: <Skeleton className="h-4 w-20" /> },
+      meta: { headerTitle: 'تاریخ ثبت', skeleton: <Skeleton className="h-4 w-20" /> },
         enableSorting: true,
         enableHiding: true,
       },

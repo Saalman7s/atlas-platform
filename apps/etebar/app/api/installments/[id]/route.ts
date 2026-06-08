@@ -175,6 +175,42 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       },
     })
 
+    // ثبت سود فقط در ماه اول
+    if (item.currentMonth === 1) {
+      // 1. ثبت serviceFee
+      await db.revenue.create({
+        data: {
+          organizationId: item.organizationId,
+          installmentId: item.id,
+          source: 'SERVICE_FEE',
+          amount: item.serviceFee,
+          description: `کارمزد تعاونی - فاکتور ${item.invoiceNumber}`,
+        },
+      })
+
+      // 2. محاسبه و ثبت کارمزد فروشگاه
+      const supplier = await db.supplier.findUnique({
+        where: { id: item.supplierId },
+        select: { name: true, commissionRate: true },
+      })
+      
+      if (supplier && Number(supplier.commissionRate) > 0) {
+        const supplierCommission = Math.floor(
+          Number(item.totalAmount) * (Number(supplier.commissionRate) / 100)
+        )
+        
+        await db.revenue.create({
+          data: {
+            organizationId: item.organizationId,
+            installmentId: item.id,
+            source: 'SUPPLIER_COMMISSION',
+            amount: supplierCommission,
+            description: `کارمزد فروشگاه ${supplier.name} - فاکتور ${item.invoiceNumber}`,
+          },
+        })
+      }
+    }
+
     return NextResponse.json({ success: true, data: serialize(updated) })
   } catch (error) {
     console.error('Payment error:', error)

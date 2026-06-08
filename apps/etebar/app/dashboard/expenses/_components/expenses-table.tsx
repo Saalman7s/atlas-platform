@@ -100,7 +100,7 @@ export function ExpensesTable() {
           )}
         </div>
       ),
-      meta: { skeleton: <Skeleton className="h-8 w-36" /> },
+      meta: { skeleton: <Skeleton className="h-8 w-36" />, headerTitle: 'عنوان' },
       size: 220,
       enableSorting: true,
     },
@@ -109,7 +109,7 @@ export function ExpensesTable() {
       id: 'amount',
       header: ({ column }) => <DataGridColumnHeader title="مبلغ (ریال)" visibility column={column} />,
       cell: ({ row }) => <span className="font-mono text-sm font-semibold">{formatNumber(Number(row.original.amount))}</span>,
-      meta: { skeleton: <Skeleton className="h-4 w-28" /> },
+      meta: { skeleton: <Skeleton className="h-4 w-28" />, headerTitle: 'مبلغ' },
       size: 150,
       enableSorting: true,
     },
@@ -118,7 +118,7 @@ export function ExpensesTable() {
       id: 'category',
       header: ({ column }) => <DataGridColumnHeader title="دسته‌بندی" visibility column={column} />,
       cell: ({ row }) => <ExpenseCategoryBadge category={row.original.category} />,
-      meta: { skeleton: <Skeleton className="h-6 w-20" /> },
+      meta: { skeleton: <Skeleton className="h-6 w-20" />, headerTitle: 'دسته‌بندی' },
       size: 130,
       enableSorting: false,
     },
@@ -127,7 +127,7 @@ export function ExpensesTable() {
       id: 'expenseDate',
       header: ({ column }) => <DataGridColumnHeader title="تاریخ هزینه" visibility column={column} />,
       cell: ({ row }) => <span className="text-sm text-muted-foreground">{toJalali(row.original.expenseDate)}</span>,
-      meta: { skeleton: <Skeleton className="h-4 w-24" /> },
+      meta: { skeleton: <Skeleton className="h-4 w-24" />, headerTitle: 'تاریخ هزینه' },
       size: 120,
       enableSorting: true,
     },
@@ -140,7 +140,7 @@ export function ExpensesTable() {
           {row.original.promotion.code}
         </Link>
       ) : <span className="text-muted-foreground text-xs">—</span>,
-      meta: { skeleton: <Skeleton className="h-4 w-24" /> },
+      meta: { skeleton: <Skeleton className="h-4 w-24" />, headerTitle: 'تبلیغ مرتبط' },
       size: 130,
       enableSorting: false,
     },
@@ -149,7 +149,7 @@ export function ExpensesTable() {
       id: 'status',
       header: ({ column }) => <DataGridColumnHeader title="وضعیت" visibility column={column} />,
       cell: ({ row }) => <ExpenseStatusBadge status={row.original.status} />,
-      meta: { skeleton: <Skeleton className="h-6 w-24" /> },
+      meta: { skeleton: <Skeleton className="h-6 w-24" />, headerTitle: 'وضعیت' },
       size: 130,
       enableSorting: false,
     },

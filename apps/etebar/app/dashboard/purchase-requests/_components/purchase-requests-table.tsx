@@ -135,8 +135,7 @@ export function PurchaseRequestsTable() {
             </div>
           )
         },
-        size: 160,
-        meta: { headerTitle: 'پرسنل', skeleton: <Skeleton className="h-9 w-28" /> },
+      meta: { headerTitle: 'پرسنل', skeleton: <Skeleton className="h-9 w-28" /> },
         enableSorting: false,
         enableHiding: false,
       },
@@ -149,8 +148,7 @@ export function PurchaseRequestsTable() {
           if (!s) return <span className="text-muted-foreground text-sm">—</span>
           return <span className="text-sm">{s.name}</span>
         },
-        size: 150,
-        meta: { headerTitle: 'فروشگاه', skeleton: <Skeleton className="h-5 w-24" /> },
+      meta: { headerTitle: 'فروشگاه', skeleton: <Skeleton className="h-5 w-24" /> },
         enableSorting: false,
         enableHiding: true,
       },
@@ -163,8 +161,7 @@ export function PurchaseRequestsTable() {
             ? <span className="text-sm font-medium">{formatCurrency(Number(row.original.totalAmount))}</span>
             : <span className="text-xs text-muted-foreground">تعیین نشده</span>
         ),
-        size: 140,
-        meta: { headerTitle: 'مبلغ کل', skeleton: <Skeleton className="h-4 w-24" /> },
+      meta: { headerTitle: 'مبلغ کل', skeleton: <Skeleton className="h-4 w-24" /> },
         enableSorting: false,
         enableHiding: true,
       },
@@ -184,8 +181,7 @@ export function PurchaseRequestsTable() {
             )
             : <span className="text-xs text-muted-foreground">—</span>
         ),
-        size: 130,
-        meta: { headerTitle: 'اقساط', skeleton: <Skeleton className="h-4 w-16" /> },
+      meta: { headerTitle: 'اقساط', skeleton: <Skeleton className="h-4 w-16" /> },
         enableSorting: false,
         enableHiding: true,
       },
@@ -202,8 +198,7 @@ export function PurchaseRequestsTable() {
             {purchaseRequestStatusLabels[row.original.status] ?? row.original.status}
           </Badge>
         ),
-        size: 160,
-        meta: { headerTitle: 'وضعیت', skeleton: <Skeleton className="h-6 w-28 rounded-full" /> },
+      meta: { headerTitle: 'وضعیت', skeleton: <Skeleton className="h-6 w-28 rounded-full" /> },
         enableSorting: true,
         enableHiding: true,
       },
@@ -214,8 +209,7 @@ export function PurchaseRequestsTable() {
         cell: ({ row }) => (
           <span className="text-sm text-muted-foreground">{toJalali(row.original.requestDate)}</span>
         ),
-        size: 115,
-        meta: { headerTitle: 'تاریخ درخواست', skeleton: <Skeleton className="h-4 w-20" /> },
+      meta: { headerTitle: 'تاریخ درخواست', skeleton: <Skeleton className="h-4 w-20" /> },
         enableSorting: true,
         enableHiding: true,
       },

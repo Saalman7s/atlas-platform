@@ -100,6 +100,7 @@ export function IntroductionsTable() {
           {row.original.introNumber}
         </Link>
       ),
+      meta: { headerTitle: 'شماره معرفی‌نامه' },
     },
     {
       accessorKey: 'personnel',
@@ -116,36 +117,42 @@ export function IntroductionsTable() {
           </div>
         ) : <span className="text-muted-foreground">—</span>
       },
+      meta: { headerTitle: 'پرسنل' },
     },
     {
       accessorKey: 'supplier',
       id: 'supplier',
       header: ({ column }) => <DataGridColumnHeader column={column} title="تأمین‌کننده" />,
       cell: ({ row }) => row.original.supplier?.name ?? <span className="text-muted-foreground">—</span>,
+      meta: { headerTitle: 'تأمین‌کننده' },
     },
     {
       accessorKey: 'monthlyLimit',
       id: 'monthlyLimit',
       header: ({ column }) => <DataGridColumnHeader column={column} title="سقف ماهانه" />,
       cell: ({ row }) => <span className="font-mono text-sm">{formatNumber(row.original.monthlyLimit)} ریال</span>,
+      meta: { headerTitle: 'سقف ماهانه' },
     },
     {
       accessorKey: 'issueDate',
       id: 'issueDate',
       header: ({ column }) => <DataGridColumnHeader column={column} title="صدور" />,
       cell: ({ row }) => <span className="text-sm text-muted-foreground">{toJalali(row.original.issueDate)}</span>,
+      meta: { headerTitle: 'صدور' },
     },
     {
       accessorKey: 'expiryDate',
       id: 'expiryDate',
       header: ({ column }) => <DataGridColumnHeader column={column} title="انقضا" />,
       cell: ({ row }) => <span className="text-sm text-muted-foreground">{toJalali(row.original.expiryDate)}</span>,
+      meta: { headerTitle: 'انقضا' },
     },
     {
       accessorKey: 'status',
       id: 'status',
       header: ({ column }) => <DataGridColumnHeader column={column} title="وضعیت" />,
       cell: ({ row }) => <StatusBadge status={row.original.status} />,
+      meta: { headerTitle: 'وضعیت' },
     },
     {
       id: 'actions',

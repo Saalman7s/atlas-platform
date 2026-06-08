@@ -108,6 +108,14 @@ enum ExpenseStatus {
   PAID
 }
 
+enum RevenueSource {
+  SERVICE_FEE          // کارمزد پرسنل (ماه اول)
+  SUPPLIER_COMMISSION  // کارمزد فروشگاه (ماه اول)
+  ADVERTISING_FEE      // هزینه تبلیغات قرارداد
+  PROMOTION_REVENUE    // درآمد کمپین تبلیغاتی
+  OTHER                // درآمدهای متفرقه
+}
+
 enum NotificationType {
   INSTALLMENT_DUE
   INSTALLMENT_OVERDUE
@@ -227,6 +235,7 @@ model Organization {
   promotions      Promotion[]
   creditImports   CreditImport[]
   importLogs      ImportLog[]
+  revenues        Revenue[]
 
   @@index([isActive])
 }
@@ -544,6 +553,7 @@ model Installment {
   introduction        Introduction?     @relation(fields: [introductionId], references: [id])
   purchaseRequest     PurchaseRequest?  @relation(fields: [purchaseRequestId], references: [id])
   createdBy           User?             @relation("InstallmentCreatedBy", fields: [createdById], references: [id])
+  revenues            Revenue[]
 
   @@index([organizationId])
   @@index([status])
@@ -630,6 +640,25 @@ model Expense {
 
   @@index([status])
   @@index([category])
+}
+
+model Revenue {
+  id             String        @id @default(uuid())
+  organizationId String
+  installmentId  String?
+  source         RevenueSource
+  amount         Decimal       @db.Decimal(15, 0)
+  description    String?
+  recordedAt     DateTime      @default(now())
+  createdAt      DateTime      @default(now())
+
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  installment    Installment?  @relation(fields: [installmentId], references: [id])
+
+  @@index([organizationId])
+  @@index([installmentId])
+  @@index([source])
+  @@index([recordedAt])
 }
 
 model Notification {

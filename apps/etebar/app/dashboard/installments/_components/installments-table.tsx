@@ -87,16 +87,19 @@ export function InstallmentsTable({ overdueOnly }: { overdueOnly?: boolean }) {
           </Link>
         ) : <span className="text-muted-foreground">-</span>
       },
+      meta: { headerTitle: 'پرسنل' },
     },
     {
       accessorKey: 'supplier',
       header: ({ column }) => <DataGridColumnHeader column={column} title="تامین‌کننده" />,
       cell: ({ row }) => row.original.supplier?.name ?? <span className="text-muted-foreground">-</span>,
+      meta: { headerTitle: 'تامین‌کننده' },
     },
     {
       accessorKey: 'invoiceNumber',
       header: ({ column }) => <DataGridColumnHeader column={column} title="شماره فاکتور" />,
       cell: ({ row }) => <span className="font-mono text-xs">{row.original.invoiceNumber}</span>,
+      meta: { headerTitle: 'شماره فاکتور' },
     },
     {
       accessorKey: 'installmentValue',
@@ -114,6 +117,7 @@ export function InstallmentsTable({ overdueOnly }: { overdueOnly?: boolean }) {
         )
         return <span className="font-mono">{formatNumber(payment)}</span>
       },
+      meta: { headerTitle: 'مبلغ این ماه' },
     },
     {
       accessorKey: 'currentMonth',
@@ -127,11 +131,13 @@ export function InstallmentsTable({ overdueOnly }: { overdueOnly?: boolean }) {
           <span className="text-sm text-muted-foreground">{Math.min(currentMonth, installmentCount)}/{installmentCount}</span>
         )
       },
+      meta: { headerTitle: 'پیشرفت' },
     },
     {
       accessorKey: 'status',
       header: ({ column }) => <DataGridColumnHeader column={column} title="وضعیت" />,
       cell: ({ row }) => <InstallmentStatusBadge status={row.original.status} />,
+      meta: { headerTitle: 'وضعیت' },
     },
     {
       id: 'actions',

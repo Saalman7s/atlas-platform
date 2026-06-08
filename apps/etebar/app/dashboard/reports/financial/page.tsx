@@ -1,11 +1,10 @@
-import { redirect } from 'next/navigation'
-import { requireRole } from '@/lib/current-user'
 import { db } from '@/lib/db'
+import { requireAuth } from '@/lib/current-user'
+import { redirect } from 'next/navigation'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
-import { Card, CardContent } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { KeenIcon } from '@/components/ui/keenicons'
+import { Card, CardHeader, CardContent } from '@/components/ui/card'
 
 function formatNum(n: number) {
   return new Intl.NumberFormat('fa-IR').format(Math.round(n))
@@ -45,25 +44,40 @@ function StatCard({ icon, label, value, sub, color }: StatCardProps) {
   )
 }
 
+/* ───────── Data Fetching ───────── */
+
+async function getProfitLossData(orgId: string) {
+  const [revenueAgg, expenseAgg] = await Promise.all([
+    db.revenue.aggregate({
+      where: { organizationId: orgId },
+      _sum: { amount: true },
+    }),
+    db.expense.aggregate({
+      where: { organizationId: orgId },
+      _sum: { amount: true },
+    }),
+  ])
+
+  const revenue = Number(revenueAgg._sum.amount ?? 0)
+  const expenses = Number(expenseAgg._sum.amount ?? 0)
+
+  return { revenue, expenses, net: revenue - expenses }
+}
+
 /* ───────── Page ───────── */
 
 export default async function FinancialReportPage() {
-  const user = await requireRole(['SUPER_ADMIN', 'ADMIN']).catch(() => null)
-  if (!user) redirect('/dashboard')
-
+  const user = await requireAuth().catch(() => null)
+  if (!user) redirect('/login')
   const orgId = user.organizationId
-  const orgWhere = orgId ? { organizationId: orgId } : {}
+  if (!orgId) redirect('/login')
 
-  const [creditCount, expenseTotal, contractCount, installmentCount, paidInstallments] = await Promise.all([
-    db.creditRequest.count({ where: { ...orgWhere, status: 'APPROVED' } }),
-    db.expense.aggregate({ _sum: { amount: true }, where: orgWhere }),
-    db.contract.count({ where: { ...orgWhere, status: 'ACTIVE' } }),
-    db.installment.count({ where: orgWhere }),
-    db.installment.aggregate({
-      _sum: { paidAmount: true },
-      where: { ...orgWhere, status: { in: ['PAID', 'PARTIAL'] } },
-    }),
-  ])
+  const data = await getProfitLossData(orgId)
+  const revenueRatio =
+    data.revenue > 0 ? Math.min(100, Math.round((data.revenue / (data.revenue + data.expenses + 1)) * 100)) : 0
+  const expenseRatio =
+    data.revenue > 0 ? Math.min(100, Math.round((data.expenses / (data.revenue + data.expenses + 1)) * 100)) : 0
+  const isProfit = data.net >= 0
 
   return (
     <>
@@ -71,7 +85,7 @@ export default async function FinancialReportPage() {
         <Toolbar>
           <ToolbarHeading>
             <ToolbarTitle>گزارش مالی</ToolbarTitle>
-            <p className="text-sm text-muted-foreground">خلاصه وضعیت مالی سازمان</p>
+            <p className="text-sm text-muted-foreground">سود و زیان، تحلیل مالی و وضعیت درآمد سازمان</p>
           </ToolbarHeading>
         </Toolbar>
       </Container>
@@ -80,46 +94,83 @@ export default async function FinancialReportPage() {
         {/* ── KPI Cards ── */}
         <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
           <StatCard
-            icon="credit-cart"
-            label="اعتبارهای تأییدشده"
-            value={formatNum(creditCount)}
-            sub="درخواست تأیید شده"
-            color="primary"
-          />
-          <StatCard
-            icon="arrow-down"
-            label="کل هزینه‌ها"
-            value={`${formatNum(Number(expenseTotal._sum.amount ?? 0))} ریال`}
-            sub="مجموع هزینه‌های ثبت‌شده"
-            color="destructive"
-          />
-          <StatCard
-            icon="document"
-            label="قراردادهای فعال"
-            value={formatNum(contractCount)}
-            sub="قرارداد در حال اجرا"
+            icon="arrow-up"
+            label="درآمد کل"
+            value={`${formatNum(data.revenue)} ریال`}
             color="success"
           />
           <StatCard
-            icon="receipt-square"
-            label="مجموع اقساط دریافتی"
-            value={`${formatNum(Number(paidInstallments._sum.paidAmount ?? 0))} ریال`}
-            sub={`از ${formatNum(installmentCount)} قسط`}
-            color="warning"
+            icon="arrow-down"
+            label="هزینه‌ها"
+            value={`${formatNum(data.expenses)} ریال`}
+            color="destructive"
+          />
+          <StatCard
+            icon={isProfit ? 'finance-calc' : 'minus'}
+            label="سود/زیان خالص"
+            value={`${isProfit ? '+' : '-'}${formatNum(Math.abs(data.net))} ریال`}
+            color={isProfit ? 'success' : 'destructive'}
           />
         </div>
 
-        {/* ── Placeholder Chart ── */}
-        <Card className="mt-5 p-6 flex flex-col items-center justify-center text-center min-h-48 gap-3">
-          <div className="flex size-14 items-center justify-center rounded-full bg-accent">
-            <KeenIcon icon="chart-line" className="text-xl text-muted-foreground" />
-          </div>
-          <div>
-            <p className="text-base font-semibold">نمودار تفصیلی</p>
-            <p className="text-sm text-muted-foreground mt-1">نمودارهای تحلیلی به زودی اضافه می‌شوند</p>
-          </div>
-          <Badge variant="outline">به زودی</Badge>
-        </Card>
+        {/* ── Detail Cards ── */}
+        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <Card>
+            <CardHeader className="font-semibold mb-4">نسبت درآمد به هزینه</CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <div className="flex justify-between text-sm mb-1">
+                  <span>درآمد</span>
+                  <span className="text-success font-medium">{revenueRatio}٪</span>
+                </div>
+                <div className="h-3 bg-muted rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-success rounded-full transition-all"
+                    style={{ width: `${revenueRatio}%` }}
+                  />
+                </div>
+              </div>
+              <div>
+                <div className="flex justify-between text-sm mb-1">
+                  <span>هزینه</span>
+                  <span className="text-destructive font-medium">{expenseRatio}٪</span>
+                </div>
+                <div className="h-3 bg-muted rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-destructive rounded-full transition-all"
+                    style={{ width: `${expenseRatio}%` }}
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="font-semibold mb-4">خلاصه وضعیت مالی</CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex justify-between py-2 border-b border-border text-sm">
+                <span className="text-muted-foreground">وضعیت</span>
+                <span className={`font-semibold ${isProfit ? 'text-success' : 'text-destructive'}`}>
+                  {isProfit ? '🟢 سودده' : '🔴 زیان‌ده'}
+                </span>
+              </div>
+              <div className="flex justify-between py-2 border-b border-border text-sm">
+                <span className="text-muted-foreground">درآمد کل</span>
+                <span className="font-medium">{formatNum(data.revenue)} ریال</span>
+              </div>
+              <div className="flex justify-between py-2 border-b border-border text-sm">
+                <span className="text-muted-foreground">هزینه‌های ثبت‌شده</span>
+                <span className="font-medium">{formatNum(data.expenses)} ریال</span>
+              </div>
+              <div className="flex justify-between py-2 text-sm">
+                <span className="text-muted-foreground">سود/زیان خالص</span>
+                <span className={`font-bold text-base ${isProfit ? 'text-success' : 'text-destructive'}`}>
+                  {isProfit ? '+' : '-'}{formatNum(Math.abs(data.net))} ریال
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </Container>
     </>
   )

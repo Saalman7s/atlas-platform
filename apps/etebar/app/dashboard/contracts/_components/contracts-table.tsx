@@ -86,7 +86,7 @@ export function ContractsTable() {
           {row.original.contractNumber}
         </Link>
       ),
-      meta: { skeleton: <Skeleton className="h-4 w-32" /> },
+      meta: { skeleton: <Skeleton className="h-4 w-32" /> , headerTitle: 'شماره قرارداد'},
       size: 160,
       enableSorting: false,
     },
@@ -100,7 +100,7 @@ export function ContractsTable() {
           {row.original.supplier && <div className="text-xs text-muted-foreground truncate">{row.original.supplier.name}</div>}
         </div>
       ),
-      meta: { skeleton: <div><Skeleton className="h-4 w-40 mb-1" /><Skeleton className="h-3 w-24" /></div> },
+      meta: { skeleton: <div><Skeleton className="h-4 w-40 mb-1" /><Skeleton className="h-3 w-24" /></div> , headerTitle: 'عنوان'},
       size: 220,
       enableSorting: true,
     },
@@ -109,7 +109,7 @@ export function ContractsTable() {
       id: 'type',
       header: ({ column }) => <DataGridColumnHeader title="نوع" visibility column={column} />,
       cell: ({ row }) => <ContractTypeBadge type={row.original.type} />,
-      meta: { skeleton: <Skeleton className="h-5 w-16" /> },
+      meta: { skeleton: <Skeleton className="h-5 w-16" /> , headerTitle: 'نوع'},
       size: 100,
       enableSorting: false,
     },
@@ -118,7 +118,7 @@ export function ContractsTable() {
       id: 'maxMonthlyCredit',
       header: ({ column }) => <DataGridColumnHeader title="سقف اعتبار ماهانه" visibility column={column} />,
       cell: ({ row }) => <span className="font-mono text-sm">{formatNumber(Number(row.original.maxMonthlyCredit ?? 0))}</span>,
-      meta: { skeleton: <Skeleton className="h-4 w-24" /> },
+      meta: { skeleton: <Skeleton className="h-4 w-24" /> , headerTitle: 'سقف اعتبار ماهانه'},
       size: 140,
       enableSorting: true,
     },
@@ -127,7 +127,7 @@ export function ContractsTable() {
       id: 'startDate',
       header: ({ column }) => <DataGridColumnHeader title="شروع" visibility column={column} />,
       cell: ({ row }) => <span className="text-xs text-muted-foreground">{new Date(row.original.startDate).toLocaleDateString('fa-IR')}</span>,
-      meta: { skeleton: <Skeleton className="h-4 w-20" /> },
+      meta: { skeleton: <Skeleton className="h-4 w-20" /> , headerTitle: 'شروع'},
       size: 100,
       enableSorting: true,
     },
@@ -145,7 +145,7 @@ export function ContractsTable() {
           </span>
         )
       },
-      meta: { skeleton: <Skeleton className="h-4 w-20" /> },
+      meta: { skeleton: <Skeleton className="h-4 w-20" /> , headerTitle: 'پایان'},
       size: 110,
       enableSorting: true,
     },
@@ -154,7 +154,7 @@ export function ContractsTable() {
       id: 'status',
       header: ({ column }) => <DataGridColumnHeader title="وضعیت" visibility column={column} />,
       cell: ({ row }) => <ContractStatusBadge status={row.original.status} />,
-      meta: { skeleton: <Skeleton className="h-5 w-20" /> },
+      meta: { skeleton: <Skeleton className="h-5 w-20" /> , headerTitle: 'وضعیت'},
       size: 110,
       enableSorting: false,
     },
@@ -164,7 +164,7 @@ export function ContractsTable() {
       cell: ({ row }) => (
         <Badge variant={row.original._count.introductions > 0 ? 'info' : 'outline'}>{row.original._count.introductions}</Badge>
       ),
-      meta: { skeleton: <Skeleton className="h-5 w-8" /> },
+      meta: { skeleton: <Skeleton className="h-5 w-8" /> , headerTitle: 'اعتبارات'},
       size: 80,
       enableSorting: false,
     },

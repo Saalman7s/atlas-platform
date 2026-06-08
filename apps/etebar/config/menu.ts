@@ -38,8 +38,8 @@ export const sidebarMenu: MenuItem[] = [
 
   // حسابداری
   { heading: "حسابداری", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
+  { title: "درآمدها", path: "/dashboard/revenues", icon: "chart-line-up-2", roles: ["SUPER_ADMIN", "ADMIN"] },
   { title: "هزینه‌ها", path: "/dashboard/expenses", icon: "receipt-square", roles: ["SUPER_ADMIN", "ADMIN"] },
-  { title: "سود و زیان", path: "/dashboard/profit-loss", icon: "chart-line-up-2", roles: ["SUPER_ADMIN", "ADMIN"] },
   { title: "گزارش مالی", path: "/dashboard/reports/financial", icon: "dollar", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
   { title: "گزارش کارکنان", path: "/dashboard/reports/personnel", icon: "people", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
 

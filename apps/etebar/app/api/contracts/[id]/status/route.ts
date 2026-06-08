@@ -16,5 +16,23 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!item) return jsonError('قرارداد یافت نشد', 404)
 
   const updated = await db.contract.update({ where: { id }, data: { status: parsed.data.status } })
+
+  // ثبت سود از advertisingFee هنگام فعال‌سازی قرارداد
+  if (parsed.data.status === 'ACTIVE' && item.advertisingFee && Number(item.advertisingFee) > 0) {
+    const supplier = await db.supplier.findUnique({
+      where: { id: item.supplierId },
+      select: { name: true },
+    })
+
+    await db.revenue.create({
+      data: {
+        organizationId: item.organizationId,
+        source: 'ADVERTISING_FEE',
+        amount: item.advertisingFee,
+        description: `هزینه تبلیغات قرارداد ${item.contractNumber}${supplier ? ` با ${supplier.name}` : ''}`,
+      },
+    })
+  }
+
   return NextResponse.json({ success: true, data: updated })
 }
