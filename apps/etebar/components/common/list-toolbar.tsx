@@ -1,6 +1,7 @@
 'use client'
 
 import { X, Search, Filter } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -45,12 +46,32 @@ export function ListToolbar({
   onFilterChange,
   extra,
 }: ListToolbarProps) {
+  const inputRef = useRef<HTMLInputElement>(null)
   const totalActive = Object.values(activeFilters).reduce((s, v) => s + v.length, 0)
+
+  // Sync external search state to input (e.g., when cleared programmatically)
+  useEffect(() => {
+    if (inputRef.current && inputRef.current.value !== search) {
+      inputRef.current.value = search
+    }
+  }, [search])
 
   function handleCheck(groupKey: string, value: string, checked: boolean) {
     const current = activeFilters[groupKey] ?? []
     const next = checked ? [...current, value] : current.filter((v) => v !== value)
     onFilterChange?.(groupKey, next)
+  }
+
+  function handleInputChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const newValue = e.target.value
+    onSearch(newValue)
+  }
+
+  function handleClear() {
+    if (inputRef.current) {
+      inputRef.current.value = ''
+    }
+    onSearch('')
   }
 
   return (
@@ -59,9 +80,10 @@ export function ListToolbar({
       <div className="relative">
         <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2" />
         <Input
+          ref={inputRef}
           placeholder={searchPlaceholder}
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
+          defaultValue={search}
+          onChange={handleInputChange}
           className={searchClassName ?? 'ps-9 w-64'}
         />
         {search.length > 0 && (
@@ -69,7 +91,7 @@ export function ListToolbar({
             mode="icon"
             variant="ghost"
             className="absolute end-1.5 top-1/2 -translate-y-1/2 h-6 w-6"
-            onClick={() => onSearch('')}
+            onClick={handleClear}
           >
             <X className="size-3" />
           </Button>
