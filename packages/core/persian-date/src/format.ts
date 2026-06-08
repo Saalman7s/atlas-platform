@@ -54,3 +54,40 @@ export function getJalaliMonth(date: Date = new Date()): number {
   const month = parseInt(jalaliStr.replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d).toString()))
   return isNaN(month) ? 1 : month
 }
+
+/**
+ * تبدیل تاریخ شمسی به میلادی
+ * @param jYear سال شمسی
+ * @param jMonth ماه شمسی (1-12)
+ * @param jDay روز شمسی
+ * @returns تاریخ میلادی
+ */
+export function toGregorian(jYear: number, jMonth: number, jDay: number): { year: number; month: number; day: number } {
+  // استفاده از react-date-object برای تبدیل دقیق
+  // این کتابخانه همان کتابخانه‌ای است که در JalaliDatePicker استفاده می‌شود
+  try {
+    // استفاده از import داینامیک در سمت سرور
+    const DateObject = require('react-date-object').default
+    const persian = require('react-date-object/calendars/persian').default
+    
+    const jalaliDate = new DateObject({
+      year: jYear,
+      month: jMonth,
+      day: jDay,
+      calendar: persian
+    })
+    
+    const gregorianDate = jalaliDate.toDate()
+    
+    return {
+      year: gregorianDate.getFullYear(),
+      month: gregorianDate.getMonth() + 1, // JavaScript month is 0-based
+      day: gregorianDate.getDate()
+    }
+  } catch (error) {
+    // Fallback: استفاده از الگوریتم ساده در صورت عدم دسترسی به کتابخانه
+    console.error('Error in toGregorian:', error)
+    // برای سادگی، فرض می‌کنیم تاریخ میلادی همان تاریخ شمسی + 621 سال است (تقریبی)
+    return { year: jYear + 621, month: jMonth, day: jDay }
+  }
+}

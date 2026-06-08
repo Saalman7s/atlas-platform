@@ -12,6 +12,7 @@ const PERSONNEL_ROLE = 'PERSONNEL'
 const createPurchaseRequestSchema = z.object({
   personnelId: z.string().min(1, 'شناسه پرسنل الزامی است'),
   supplierId: z.string().min(1, 'شناسه فروشگاه الزامی است'),
+  requestDate: z.string().min(1, 'تاریخ درخواست الزامی است'),
   requestNote: z.string().optional(),
 })
 
@@ -127,7 +128,7 @@ export async function POST(req: NextRequest) {
     return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
   }
 
-  const { personnelId, supplierId, requestNote } = parsed.data
+  const { personnelId, supplierId, requestDate, requestNote } = parsed.data
 
   // بررسی دسترسی
   const isFullAccess = FULL_ACCESS_ROLES.includes(user.role)
@@ -206,6 +207,7 @@ export async function POST(req: NextRequest) {
       organizationId: personnel.organizationId,
       personnelId,
       supplierId,
+      requestDate: new Date(requestDate),
       requestNote: requestNote || null,
       createdById: user.id,
     },

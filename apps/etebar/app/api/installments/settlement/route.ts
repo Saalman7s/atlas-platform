@@ -16,6 +16,7 @@ import * as XLSX from 'xlsx'
 
 interface InstallmentItem {
   id: string
+  invoiceDate: Date
   installmentValue: any
   monthAmount: any
   currentMonth: number
@@ -35,7 +36,7 @@ interface InstallmentItem {
   } | null
 }
 
-function aggregateByPersonnel(items: InstallmentItem[]) {
+function aggregateByPersonnel(items: InstallmentItem[], targetYear?: number, targetMonth?: number) {
   const map = new Map<string, {
     personnelCode: string
     nationalCode: string
@@ -47,6 +48,11 @@ function aggregateByPersonnel(items: InstallmentItem[]) {
     remainingAmount: number
     descriptions: string[]
   }>()
+
+  const persianToEnglish = (str: string) => {
+    const persianDigits = '۰۱۲۳۴۵۶۷۸۹'
+    return str.replace(/[۰-۹]/g, d => persianDigits.indexOf(d).toString())
+  }
 
   for (const item of items) {
     const key = item.personnel.personnelCode ?? item.personnel.id
@@ -66,19 +72,38 @@ function aggregateByPersonnel(items: InstallmentItem[]) {
     const row = map.get(key)!
     row.installmentCount += 1
     
-    // محاسبه مبلغ این ماه: اختلاف بین پرداخت این ماه و قسط عادی
-    const payment = getCurrentMonthPayment(
-      Number(item.installmentValue),
-      Number(item.monthAmount),
-      item.currentMonth
-    )
-    row.currentMonthPayment += (payment - Number(item.installmentValue))
+    // تشخیص اینکه این قسط در چه ماهی از دوره خودش است
+    let monthNumber = 1
+    
+    if (targetYear && targetMonth) {
+      // استخراج سال و ماه شمسی فاکتور
+      const invoiceParts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+        year: 'numeric',
+        month: 'numeric',
+      }).formatToParts(item.invoiceDate)
+      
+      const invoiceYear = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'year')?.value || '0'))
+      const invoiceMonth = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'month')?.value || '0'))
+      
+      // محاسبه ماه این قسط نسبت به ماه هدف
+      const invoiceMonthNumber = (invoiceYear - 1400) * 12 + invoiceMonth
+      const targetMonthNumber = (targetYear - 1400) * 12 + targetMonth
+      monthNumber = targetMonthNumber - invoiceMonthNumber + 1
+    }
+    
+    // ماه اول: مبلغ این ماه شامل monthAmount می‌شود
+    // ماه‌های بعد: فقط installmentValue
+    if (monthNumber === 1) {
+      row.currentMonthPayment += Number(item.monthAmount)
+    }
+    
     row.installmentValue += Number(item.installmentValue)
     row.remainingAmount += Number(item.remainingAmount)
     
     // اضافه کردن توضیحات به ازای هر خرید
+    const monthLabel = monthNumber === 1 ? '' : ` (قسط ماه ${monthNumber})`
     if (item.supplier?.name) {
-      row.descriptions.push(`خرید از "${item.supplier.name}"`)
+      row.descriptions.push(`خرید از "${item.supplier.name}"${monthLabel}`)
     }
   }
 
@@ -94,13 +119,12 @@ export async function GET(req: NextRequest) {
   const download = req.nextUrl.searchParams.get('download') === 'true'
   const raw = req.nextUrl.searchParams.get('raw') === 'true' // هر installment جداگانه
 
-  // همه اقساط فعال (که هنوز کامل پرداخت نشده‌اند)
+  // همه اقساط فعال
   const items = await db.installment.findMany({
     where: {
       ...(organizationId ? { organizationId } : {}),
       status: { notIn: ['CANCELLED'] },
-      // فقط اقساطی که هنوز تمام نشده‌اند
-      remainingAmount: { gt: 0 }
+      remainingAmount: { gt: 0 },
     },
     include: {
       personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true, nationalCode: true, pxdCode: true } },
@@ -109,9 +133,53 @@ export async function GET(req: NextRequest) {
     orderBy: { personnel: { personnelCode: 'asc' } },
   })
 
+  // فیلتر و محاسبه بر اساس ماه شمسی
+  // منطق: هر قسط در تمام ماه‌هایی که هنوز فعال است نمایش داده می‌شود
+  // ماه اول: مبلغ این ماه + مبلغ جاری
+  // ماه‌های بعد: فقط مبلغ جاری
+  let filteredItems = items
+  
+  if (period) {
+    const [yearStr, monthStr] = period.split('-')
+    const targetYear = parseInt(yearStr, 10)
+    const targetMonth = parseInt(monthStr, 10)
+    
+    if (!isNaN(targetYear) && !isNaN(targetMonth)) {
+      const persianToEnglish = (str: string) => {
+        const persianDigits = '۰۱۲۳۴۵۶۷۸۹'
+        return str.replace(/[۰-۹]/g, d => persianDigits.indexOf(d).toString())
+      }
+      
+      filteredItems = items.filter(item => {
+        // استخراج سال و ماه شمسی فاکتور
+        const invoiceParts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+          year: 'numeric',
+          month: 'numeric',
+        }).formatToParts(item.invoiceDate)
+        
+        const invoiceYear = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'year')?.value || '0'))
+        const invoiceMonth = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'month')?.value || '0'))
+        
+        // محاسبه ماه شروع و پایان قسط
+        const startMonthNumber = (invoiceYear - 1400) * 12 + invoiceMonth
+        const endMonthNumber = startMonthNumber + item.installmentCount - 1
+        
+        // ماه هدف
+        const targetMonthNumber = (targetYear - 1400) * 12 + targetMonth
+        
+        // قسط در این ماه فعال است اگر بین ماه شروع و پایان باشد
+        return targetMonthNumber >= startMonthNumber && targetMonthNumber <= endMonthNumber
+      })
+    }
+  }
+
+  // لاگ برای دیباگ
+  console.log('[Settlement API] Total items:', items.length)
+  console.log('[Settlement API] Period:', period)
+  console.log('[Settlement API] Filtered items:', filteredItems.length)
+
   if (raw) {
-    // حالت raw: هر installment یک سطر (برای دیباگ)
-    const rows = items.map((item) => {
+    const rows = filteredItems.map((item) => {
       const currentMonthPayment = getCurrentMonthPayment(
         Number(item.installmentValue),
         Number(item.monthAmount),
@@ -134,7 +202,11 @@ export async function GET(req: NextRequest) {
   }
 
   // حالت پیش‌فرض: تجمیع به ازای هر پرسنل (فرمت ارسال به امور مالی)
-  const aggregated = aggregateByPersonnel(items)
+  const [yearStr, monthStr] = (period || '').split('-')
+  const targetYear = period ? parseInt(yearStr, 10) : undefined
+  const targetMonth = period ? parseInt(monthStr, 10) : undefined
+  
+  const aggregated = aggregateByPersonnel(filteredItems, targetYear, targetMonth)
 
   const rows = aggregated.map((agg, i) => ({
     'ردیف': i + 1,

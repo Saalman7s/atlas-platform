@@ -15,6 +15,7 @@ import { InstallmentStatusBadge } from '../_components/installment-status-badge'
 import { formatNumber } from '@/lib/utils/format'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getCurrentMonthPayment } from '@/lib/utils/purchase-calc'
+import { calculateCurrentMonthNumber, canPayInstallmentMonth } from '@/lib/utils/purchase-calc'
 import { useState } from 'react'
 import { toJalaliDateTime } from '@atlas/persian-date'
 
@@ -33,6 +34,10 @@ export default function InstallmentDetailPage({ params }: { params: Promise<{ id
   const updateStatus = useUpdateInstallmentStatus()
   const item = data?.data
   const [paymentAmount, setPaymentAmount] = useState<string>('')
+
+  // محاسبه ماه جاری واقعی بر اساس تاریخ فاکتور
+  const actualCurrentMonth = item ? calculateCurrentMonthNumber(new Date(item.invoiceDate), item.installmentCount) : 0
+  const canPay = item ? canPayInstallmentMonth(new Date(item.invoiceDate), item.currentMonth) : false
 
   // محاسبه مبلغ قابل پرداخت این ماه
   const basePayment = item ? getCurrentMonthPayment(Number(item.installmentValue), Number(item.monthAmount), item.currentMonth) : 0
@@ -78,7 +83,7 @@ export default function InstallmentDetailPage({ params }: { params: Promise<{ id
     ...(isFirstMonth && Number(item.monthAmount) > 0 ? [
       { label: 'مبلغ اضافی ماه اول', value: formatNumber(Number(item.monthAmount)) + ' ریال' }
     ] : []),
-    { label: 'ماه جاری', value: Math.min(item.currentMonth, item.installmentCount) + ' از ' + item.installmentCount },
+    { label: 'ماه جاری', value: actualCurrentMonth + ' از ' + item.installmentCount },
     { label: 'مبلغ پرداخت‌شده', value: formatNumber(Number(item.paidAmount)) + ' ریال' },
   ]
 
@@ -142,13 +147,16 @@ export default function InstallmentDetailPage({ params }: { params: Promise<{ id
             )}
 
             {/* پرداخت قسط */}
-            {item.status !== 'PAID' && item.status !== 'CANCELLED' && item.currentMonth <= item.installmentCount && (
+            {item.status !== 'PAID' && item.status !== 'CANCELLED' && item.currentMonth <= item.installmentCount && canPay && (
               <Card className="mt-5">
                 <CardHeader className="px-6 py-4 border-b border-border flex items-center gap-2">
                   <DollarSign className="h-5 w-5 text-primary" />
                   <span className="font-semibold">پرداخت قسط ماه {item.currentMonth}</span>
                 </CardHeader>
                 <CardContent className="p-6">
+                  <div className="text-sm text-muted-foreground bg-muted/50 p-3 rounded-md mb-4">
+                    <p>شما می‌توانید پرداخت‌های ماه‌های گذشته را ثبت کنید. ماه جاری تا پایان ماه قابل ثبت نیست.</p>
+                  </div>
                   <div className="space-y-4">
                     <div className="rounded-lg bg-primary/5 p-4 border border-primary/20">
                       <div className="text-sm text-muted-foreground mb-1">مبلغ قابل پرداخت این ماه</div>
@@ -183,6 +191,21 @@ export default function InstallmentDetailPage({ params }: { params: Promise<{ id
                       <CheckCircle className="h-4 w-4 me-2" />
                       {updateStatus.isPending ? 'در حال ثبت...' : 'ثبت پرداخت'}
                     </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* پیام انتظار برای ماه جاری */}
+            {item.status !== 'PAID' && item.status !== 'CANCELLED' && item.currentMonth <= item.installmentCount && !canPay && (
+              <Card className="mt-5">
+                <CardHeader className="px-6 py-4 border-b border-border flex items-center gap-2">
+                  <Clock className="h-5 w-5 text-muted-foreground" />
+                  <span className="font-semibold">در انتظار پرداخت</span>
+                </CardHeader>
+                <CardContent className="p-6">
+                  <div className="text-sm text-center text-muted-foreground bg-muted/50 p-4 rounded-md">
+                    <p>ثبت پرداخت قسط ماه {item.currentMonth} پس از پایان این ماه امکان‌پذیر خواهد بود.</p>
                   </div>
                 </CardContent>
               </Card>

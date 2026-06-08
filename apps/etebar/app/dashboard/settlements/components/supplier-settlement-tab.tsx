@@ -42,7 +42,9 @@ interface SupplierSettlementItem {
   supplierId: string
   supplierName: string
   supplierCode: string
+  commissionRate: number
   totalAmount: number
+  totalCommission: number
   itemCount: number
 }
 
@@ -101,6 +103,7 @@ export function SupplierSettlementTab() {
 
   const totalAmount = data.reduce((sum, item) => sum + item.totalAmount, 0)
   const totalItems = data.reduce((sum, item) => sum + item.itemCount, 0)
+  const totalCommission = data.reduce((sum, item) => sum + item.totalCommission, 0)
 
   return (
     <Card>
@@ -145,6 +148,9 @@ export function SupplierSettlementTab() {
                   تعداد کل اقساط: <span className="font-semibold text-foreground">{totalItems}</span>
                 </div>
                 <div className="text-muted-foreground">
+                  کارمزد کل: <span className="font-semibold text-foreground">{formatNumber(totalCommission)} ریال</span>
+                </div>
+                <div className="text-muted-foreground">
                   مبلغ کل: <span className="font-semibold text-foreground">{formatNumber(totalAmount)} ریال</span>
                 </div>
               </div>
@@ -175,8 +181,10 @@ export function SupplierSettlementTab() {
                     <TableHead className="text-center">ردیف</TableHead>
                     <TableHead>نام فروشگاه</TableHead>
                     <TableHead className="text-center">کد فروشگاه</TableHead>
+                    <TableHead className="text-center">درصد کارمزد</TableHead>
                     <TableHead className="text-center">تعداد اقساط</TableHead>
-                    <TableHead className="text-end">مبلغ کل</TableHead>
+                    <TableHead className="text-end">کارمزد فروشگاه</TableHead>
+                    <TableHead className="text-end">مبلغ خالص</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -185,7 +193,11 @@ export function SupplierSettlementTab() {
                       <TableCell className="text-center">{index + 1}</TableCell>
                       <TableCell className="font-medium">{item.supplierName}</TableCell>
                       <TableCell className="text-center">{item.supplierCode}</TableCell>
+                      <TableCell className="text-center">{item.commissionRate}%</TableCell>
                       <TableCell className="text-center">{item.itemCount}</TableCell>
+                      <TableCell className="text-end">
+                        {formatNumber(item.totalCommission)} ریال
+                      </TableCell>
                       <TableCell className="text-end font-semibold">
                         {formatNumber(item.totalAmount)} ریال
                       </TableCell>

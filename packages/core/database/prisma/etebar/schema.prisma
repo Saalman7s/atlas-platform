@@ -456,13 +456,14 @@ enum PurchaseRequestStatus {
 
 
 model PurchaseRequest {
-  id                   String                @id @default(uuid())
-  organizationId       String
-  personnelId          String
-  supplierId           String
-  requestNote          String?
-  
-  // وضعیت و مراحل
+ id                   String                @id @default(uuid())
+ organizationId       String
+ personnelId          String
+ supplierId           String
+ requestDate          DateTime              @default(now())
+ requestNote          String?
+ 
+ // وضعیت و مراحل
   status               PurchaseRequestStatus @default(PENDING)
   
   // مرحله 1: تعیین شرایط توسط فروشگاه

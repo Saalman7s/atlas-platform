@@ -59,6 +59,7 @@ interface PurchaseRow {
   totalAmount: string | null
   installmentCount: number | null
   installmentValue: string | null
+  requestDate: string
   createdAt: string
   personnel: { id: string; firstName: string; lastName: string; personnelCode: string; department: string | null } | null
   supplier: { id: string; name: string; code: string | null } | null
@@ -207,14 +208,14 @@ export function PurchaseRequestsTable() {
         enableHiding: true,
       },
       {
-        accessorKey: 'createdAt',
-        id: 'createdAt',
-        header: ({ column }) => <DataGridColumnHeader title="تاریخ ثبت" visibility={true} column={column} />,
+        accessorKey: 'requestDate',
+        id: 'requestDate',
+        header: ({ column }) => <DataGridColumnHeader title="تاریخ درخواست" visibility={true} column={column} />,
         cell: ({ row }) => (
-          <span className="text-sm text-muted-foreground">{toJalali(row.original.createdAt)}</span>
+          <span className="text-sm text-muted-foreground">{toJalali(row.original.requestDate)}</span>
         ),
         size: 115,
-        meta: { headerTitle: 'تاریخ ثبت', skeleton: <Skeleton className="h-4 w-20" /> },
+        meta: { headerTitle: 'تاریخ درخواست', skeleton: <Skeleton className="h-4 w-20" /> },
         enableSorting: true,
         enableHiding: true,
       },

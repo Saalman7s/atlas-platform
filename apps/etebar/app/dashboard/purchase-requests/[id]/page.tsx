@@ -510,8 +510,8 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground mb-1">تاریخ ثبت</p>
-                  <p className="text-sm">{toJalaliDateTime(item.createdAt)}</p>
+                  <p className="text-xs text-muted-foreground mb-1">تاریخ درخواست</p>
+                  <p className="text-sm">{toJalaliDateTime(item.requestDate)}</p>
                 </div>
                 {item.requestNote && (
                   <div className="sm:col-span-2">
@@ -674,7 +674,8 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
                 <CardTitle className="text-base">تاریخچه</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
-                {item.createdAt && <div className="flex justify-between"><span className="text-muted-foreground">ثبت درخواست</span><span>{toJalali(item.createdAt)}</span></div>}
+                {item.requestDate && <div className="flex justify-between"><span className="text-muted-foreground">تاریخ درخواست</span><span>{toJalali(item.requestDate)}</span></div>}
+                {item.createdAt && <div className="flex justify-between"><span className="text-muted-foreground">ثبت در سیستم</span><span>{toJalali(item.createdAt)}</span></div>}
                 {item.termsSetAt && <div className="flex justify-between"><span className="text-muted-foreground">تعیین شرایط</span><span>{toJalali(item.termsSetAt)}</span></div>}
                 {item.personnelConfirmedAt && <div className="flex justify-between"><span className="text-muted-foreground">تأیید پرسنل</span><span>{toJalali(item.personnelConfirmedAt)}</span></div>}
                 {item.completedAt && <div className="flex justify-between"><span className="text-muted-foreground">تکمیل خرید</span><span>{toJalali(item.completedAt)}</span></div>}

@@ -4,12 +4,14 @@ import { z } from 'zod'
 export const purchaseRequestFormSchema = z.object({
   personnelId: z.string().min(1, 'پرسنل الزامی است'),
   supplierId: z.string().min(1, 'فروشگاه الزامی است'),
+  requestDate: z.string().min(1, 'تاریخ درخواست الزامی است'),
   requestNote: z.string().max(500).optional().or(z.literal('')),
 })
 
 // فرم پرسنل — personnelId از session
 export const purchaseRequestPersonnelSchema = z.object({
   supplierId: z.string().min(1, 'فروشگاه الزامی است'),
+  requestDate: z.string().min(1, 'تاریخ درخواست الزامی است'),
   requestNote: z.string().max(500).optional().or(z.literal('')),
 })
 

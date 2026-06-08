@@ -262,7 +262,6 @@ export function OrganizationalUnitsForm() {
     <>
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
             <div>
               <CardTitle>واحدهای سازمانی</CardTitle>
               <CardDescription>
@@ -273,7 +272,6 @@ export function OrganizationalUnitsForm() {
               <Plus className="h-4 w-4 me-2" />
               افزودن واحد
             </Button>
-          </div>
         </CardHeader>
         <CardContent className="p-0">
           {rootUnits?.units && rootUnits.units.length > 0 ? (

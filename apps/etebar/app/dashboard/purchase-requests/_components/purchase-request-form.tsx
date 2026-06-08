@@ -21,6 +21,7 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { KeenIcon } from '@/components/ui/keenicons'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { JalaliDatePicker } from '@/components/ui/jalali-date-picker'
 import { formatCurrency } from '@/lib/utils'
 import { purchaseRequestStatusLabels } from '@/lib/constants/credit'
 
@@ -105,9 +106,14 @@ function AdminPurchaseRequestForm() {
     loading: boolean
   } | null>(null)
 
-  const { register, handleSubmit, setValue, control, formState: { errors } } = useForm<PurchaseRequestFormValues>({
+  const { register, handleSubmit, setValue, watch, control, formState: { errors } } = useForm<PurchaseRequestFormValues>({
     resolver: zodResolver(purchaseRequestFormSchema),
-    defaultValues: { personnelId: '', supplierId: '', requestNote: '' },
+    defaultValues: { 
+      personnelId: '', 
+      supplierId: '', 
+      requestDate: new Date().toISOString(),
+      requestNote: '' 
+    },
   })
 
   const watchedPersonnelId = useWatch({ control, name: 'personnelId' })
@@ -228,6 +234,16 @@ function AdminPurchaseRequestForm() {
         )}
 
         <div className="sm:col-span-2 space-y-1.5">
+          <Label htmlFor="requestDate">تاریخ درخواست</Label>
+          <JalaliDatePicker
+            value={watch('requestDate')}
+            onChange={(iso) => setValue('requestDate', iso, { shouldValidate: true })}
+            error={!!errors.requestDate}
+          />
+          <FieldError message={errors.requestDate?.message} />
+        </div>
+
+        <div className="sm:col-span-2 space-y-1.5">
           <Label htmlFor="requestNote">توضیحات (اختیاری)</Label>
           <textarea
             id="requestNote"
@@ -275,9 +291,13 @@ function PersonnelPurchaseRequestForm() {
     loading: boolean
   } | null>(null)
 
-  const { register, handleSubmit, setValue, control, formState: { errors } } = useForm<PurchaseRequestPersonnelValues>({
+  const { register, handleSubmit, setValue, watch, control, formState: { errors } } = useForm<PurchaseRequestPersonnelValues>({
     resolver: zodResolver(purchaseRequestPersonnelSchema),
-    defaultValues: { supplierId: '', requestNote: '' },
+    defaultValues: { 
+      supplierId: '', 
+      requestDate: new Date().toISOString(),
+      requestNote: '' 
+    },
   })
 
   const watchedSupplierId = useWatch({ control, name: 'supplierId' })
@@ -394,6 +414,16 @@ function PersonnelPurchaseRequestForm() {
         {submitError && !activeRequest && (
           <p className="sm:col-span-2 text-sm text-destructive">{submitError}</p>
         )}
+
+        <div className="sm:col-span-2 space-y-1.5">
+          <Label htmlFor="requestDate-personnel">تاریخ درخواست</Label>
+          <JalaliDatePicker
+            value={watch('requestDate')}
+            onChange={(iso) => setValue('requestDate', iso, { shouldValidate: true })}
+            error={!!errors.requestDate}
+          />
+          <FieldError message={errors.requestDate?.message} />
+        </div>
 
         <div className="sm:col-span-2 space-y-1.5">
           <Label htmlFor="requestNote-personnel">توضیحات (اختیاری)</Label>

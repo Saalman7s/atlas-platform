@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
-import { getCurrentMonthPayment } from '@/lib/utils/purchase-calc'
+import { getCurrentMonthPayment, canPayInstallmentMonth } from '@/lib/utils/purchase-calc'
 import { Prisma, InstallmentStatus } from '@prisma/etebar-client'
 
 const paymentSchema = z.object({
@@ -79,6 +79,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         data: { status: (parsed.data as z.infer<typeof statusSchema>).status },
       })
       return NextResponse.json({ success: true, data: serialize(updated) })
+    }
+
+    // بررسی اینکه آیا ماه پرداخت رسیده است یا نه
+    if (!canPayInstallmentMonth(item.invoiceDate, item.currentMonth)) {
+      return jsonError('هنوز زمان پرداخت این قسط نرسیده است', 400)
     }
 
     // بررسی اینکه آیا قسط قبلاً تکمیل شده
