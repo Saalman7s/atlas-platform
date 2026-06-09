@@ -41,7 +41,6 @@ export const sidebarMenu: MenuItem[] = [
   { title: "درآمدها", path: "/dashboard/revenues", icon: "chart-line-up-2", roles: ["SUPER_ADMIN", "ADMIN"] },
   { title: "هزینه‌ها", path: "/dashboard/expenses", icon: "receipt-square", roles: ["SUPER_ADMIN", "ADMIN"] },
   { title: "گزارش مالی", path: "/dashboard/reports/financial", icon: "dollar", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
-  { title: "گزارش کارکنان", path: "/dashboard/reports/personnel", icon: "people", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
 
   // سامانه
   { heading: "سامانه", roles: ["SUPER_ADMIN", "ADMIN"] },

@@ -1,9 +1,9 @@
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/current-user'
 import { redirect } from 'next/navigation'
+import { TrendingUp, TrendingDown, DollarSign, ShoppingCart } from 'lucide-react'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
-import { KeenIcon } from '@/components/ui/keenicons'
 import { Card, CardHeader, CardContent } from '@/components/ui/card'
 
 function formatNum(n: number) {
@@ -15,31 +15,28 @@ export const metadata = { title: 'گزارش مالی | اعتبار' }
 /* ───────── StatCard ───────── */
 
 interface StatCardProps {
-  icon: string
+  icon: React.ComponentType<{ className?: string }>
   label: string
   value: string
   sub?: string
-  color: 'primary' | 'success' | 'warning' | 'destructive'
+  color: string
 }
 
-function StatCard({ icon, label, value, sub, color }: StatCardProps) {
-  const colorMap: Record<StatCardProps['color'], string> = {
-    primary: 'bg-primary/10 text-primary',
-    success: 'bg-success/10 text-success',
-    warning: 'bg-warning/10 text-warning',
-    destructive: 'bg-destructive/10 text-destructive',
-  }
-
+function StatCard({ icon: Icon, label, value, sub, color }: StatCardProps) {
   return (
-    <Card className="p-5 flex items-start gap-4">
-      <div className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${colorMap[color]}`}>
-        <KeenIcon icon={icon} className="text-xl" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="mb-1 text-sm text-muted-foreground">{label}</p>
-        <p className="text-2xl font-bold text-mono">{value}</p>
-        {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}
-      </div>
+    <Card>
+      <CardContent className="p-5 flex flex-col gap-3.5">
+        <div className="flex items-center justify-between">
+          <div className={`size-10 rounded-xl flex items-center justify-center ${color}`}>
+            <Icon className="size-5" />
+          </div>
+        </div>
+        <div className="mt-auto">
+          <p className="text-sm text-muted-foreground mb-1">{label}</p>
+          <p className="text-2xl font-semibold text-mono">{value}</p>
+          {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
+        </div>
+      </CardContent>
     </Card>
   )
 }
@@ -47,7 +44,11 @@ function StatCard({ icon, label, value, sub, color }: StatCardProps) {
 /* ───────── Data Fetching ───────── */
 
 async function getProfitLossData(orgId: string) {
-  const [revenueAgg, expenseAgg] = await Promise.all([
+  const now = new Date()
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+
+  const [revenueAgg, expenseAgg, purchasesAgg] = await Promise.all([
     db.revenue.aggregate({
       where: { organizationId: orgId },
       _sum: { amount: true },
@@ -56,12 +57,21 @@ async function getProfitLossData(orgId: string) {
       where: { organizationId: orgId },
       _sum: { amount: true },
     }),
+    db.purchaseRequest.aggregate({
+      where: { 
+        organizationId: orgId,
+        status: 'COMPLETED',
+        completedAt: { gte: monthStart, lt: monthEnd }
+      },
+      _sum: { totalAmount: true },
+    }),
   ])
 
   const revenue = Number(revenueAgg._sum.amount ?? 0)
   const expenses = Number(expenseAgg._sum.amount ?? 0)
+  const purchases = Number(purchasesAgg._sum.totalAmount ?? 0)
 
-  return { revenue, expenses, net: revenue - expenses }
+  return { revenue, expenses, purchases, net: revenue - expenses }
 }
 
 /* ───────── Page ───────── */
@@ -92,24 +102,31 @@ export default async function FinancialReportPage() {
 
       <Container>
         {/* ── KPI Cards ── */}
-        <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 lg:gap-5 lg:grid-cols-4">
           <StatCard
-            icon="arrow-up"
+            icon={TrendingUp}
             label="درآمد کل"
             value={`${formatNum(data.revenue)} ریال`}
-            color="success"
+            color="text-green-600 bg-green-500/10"
           />
           <StatCard
-            icon="arrow-down"
+            icon={TrendingDown}
             label="هزینه‌ها"
             value={`${formatNum(data.expenses)} ریال`}
-            color="destructive"
+            color="text-destructive bg-destructive/10"
           />
           <StatCard
-            icon={isProfit ? 'finance-calc' : 'minus'}
-            label="سود/زیان خالص"
+            icon={DollarSign}
+            label={isProfit ? 'سود خالص' : 'زیان خالص'}
             value={`${isProfit ? '+' : '-'}${formatNum(Math.abs(data.net))} ریال`}
-            color={isProfit ? 'success' : 'destructive'}
+            color={isProfit ? 'text-green-600 bg-green-500/10' : 'text-destructive bg-destructive/10'}
+          />
+          <StatCard
+            icon={ShoppingCart}
+            label="خرید اعتباری ماه"
+            value={`${formatNum(data.purchases)} ریال`}
+            sub="درخواست‌های تکمیل‌شده"
+            color="text-violet-600 bg-violet-500/10"
           />
         </div>
 
@@ -121,11 +138,11 @@ export default async function FinancialReportPage() {
               <div>
                 <div className="flex justify-between text-sm mb-1">
                   <span>درآمد</span>
-                  <span className="text-success font-medium">{revenueRatio}٪</span>
+                  <span className="text-green-600 font-medium">{revenueRatio}٪</span>
                 </div>
                 <div className="h-3 bg-muted rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-success rounded-full transition-all"
+                    className="h-full bg-green-600 rounded-full transition-all"
                     style={{ width: `${revenueRatio}%` }}
                   />
                 </div>
@@ -150,7 +167,7 @@ export default async function FinancialReportPage() {
             <CardContent className="space-y-3">
               <div className="flex justify-between py-2 border-b border-border text-sm">
                 <span className="text-muted-foreground">وضعیت</span>
-                <span className={`font-semibold ${isProfit ? 'text-success' : 'text-destructive'}`}>
+                <span className={`font-semibold ${isProfit ? 'text-green-600' : 'text-destructive'}`}>
                   {isProfit ? '🟢 سودده' : '🔴 زیان‌ده'}
                 </span>
               </div>
@@ -162,9 +179,13 @@ export default async function FinancialReportPage() {
                 <span className="text-muted-foreground">هزینه‌های ثبت‌شده</span>
                 <span className="font-medium">{formatNum(data.expenses)} ریال</span>
               </div>
+              <div className="flex justify-between py-2 border-b border-border text-sm">
+                <span className="text-muted-foreground">خرید اعتباری ماه جاری</span>
+                <span className="font-medium">{formatNum(data.purchases)} ریال</span>
+              </div>
               <div className="flex justify-between py-2 text-sm">
                 <span className="text-muted-foreground">سود/زیان خالص</span>
-                <span className={`font-bold text-base ${isProfit ? 'text-success' : 'text-destructive'}`}>
+                <span className={`font-bold text-base ${isProfit ? 'text-green-600' : 'text-destructive'}`}>
                   {isProfit ? '+' : '-'}{formatNum(Math.abs(data.net))} ریال
                 </span>
               </div>
