@@ -53,6 +53,7 @@ interface IntroductionRow {
   personnel: { id: string; firstName: string; lastName: string; personnelCode: string } | null
   supplier: { id: string; name: string; code: string } | null
   contract: { id: string; contractNumber: string; title: string } | null
+  purchaseRequest: { id: string; status: string } | null
   _count: { installments: number }
 }
 
@@ -96,7 +97,12 @@ export function IntroductionsTable() {
       id: 'introNumber',
       header: ({ column }) => <DataGridColumnHeader column={column} title="شماره معرفی‌نامه" />,
       cell: ({ row }) => (
-        <Link href={`/dashboard/introductions/${row.original.id}`} className="font-mono text-xs font-semibold text-primary hover:underline">
+        <Link 
+          href={row.original.purchaseRequest 
+            ? `/dashboard/purchase-requests/${row.original.purchaseRequest.id}` 
+            : `/dashboard/introductions/${row.original.id}`
+          } 
+          className="font-mono text-xs font-semibold text-primary hover:underline">
           {row.original.introNumber}
         </Link>
       ),
@@ -168,7 +174,13 @@ export function IntroductionsTable() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => router.push(`/dashboard/introductions/${item.id}`)}>مشاهده</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => {
+                if (item.purchaseRequest) {
+                  router.push(`/dashboard/purchase-requests/${item.purchaseRequest.id}`)
+                } else {
+                  router.push(`/dashboard/introductions/${item.id}`)
+                }
+              }}>مشاهده</DropdownMenuItem>
               {transitions.length > 0 && <DropdownMenuSeparator />}
               {transitions.map((nextStatus) => (
                 <DropdownMenuItem key={nextStatus} onClick={() => updateStatus(item.id, nextStatus)}>
@@ -232,7 +244,14 @@ export function IntroductionsTable() {
         table={table}
         recordCount={total}
         isLoading={isLoading}
-        onRowClick={(row) => router.push(`/dashboard/introductions/${row.id}`)}
+        onRowClick={(row) => {
+          const item = items.find(i => i.id === row.id)
+          if (item?.purchaseRequest) {
+            router.push(`/dashboard/purchase-requests/${item.purchaseRequest.id}`)
+          } else {
+            router.push(`/dashboard/introductions/${row.id}`)
+          }
+        }}
         tableLayout={{ columnsResizable: true, columnsPinnable: true, columnsMovable: true, columnsVisibility: true }}
         tableClassNames={{ edgeCell: 'px-5' }}
       >

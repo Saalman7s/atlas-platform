@@ -33,7 +33,7 @@
 ## 🗂️ صفحات پیاده‌سازی شده (Implemented Pages)
 
 ### ✅ پرسنل (Personnel)
-- `app/dashboard/personnel/page.tsx` — لیست پرسنل با جدول
+- `app/dashboard/personnel/page.tsx` — لیست پرسنل با جدول (شامل کاردهای آماری: کل پرسنل، پرسنل فعال، اعتبار تأیید‌شده، اعضای تعاونی)
 - `app/dashboard/personnel/[id]/layout.tsx` — Layout با tabs و UserHero
 - `app/dashboard/personnel/[id]/page.tsx` — تب پروفایل
 - `app/dashboard/personnel/[id]/credits/page.tsx` — تب اعتبارات
@@ -100,7 +100,6 @@
 
 ### ✅ گزارشات (Reports)
 - `app/dashboard/reports/financial/page.tsx` — گزارش مالی
-- `app/dashboard/reports/personnel/page.tsx` — گزارش پرسنل
 - `app/dashboard/reports/profit-loss/page.tsx` — سود و زیان
 - `app/dashboard/profit-loss/page.tsx` — سود و زیان (مسیر جایگزین)
 

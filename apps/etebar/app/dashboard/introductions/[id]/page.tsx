@@ -109,7 +109,7 @@ export default async function IntroductionDetailPage({ params }: PageProps) {
             <Card>
               <CardHeader><CardTitle>دسترسی سریع</CardTitle></CardHeader>
               <CardContent className="flex flex-col gap-2">
-                <Link href={`/dashboard/introductions/${item.id}/print`}><Button variant="primary" className="w-full">چاپ معرفی‌نامه</Button></Link>
+                <Link href={`/introductions/${item.id}/print`}><Button variant="primary" className="w-full">چاپ معرفی‌نامه</Button></Link>
                 <Link href={`/dashboard/personnel/${item.personnelId}`}><Button variant="outline" className="w-full">مشاهده پرسنل</Button></Link>
                 <Link href={`/dashboard/suppliers/${item.supplierId}`}><Button variant="outline" className="w-full">مشاهده تأمین‌کننده</Button></Link>
               </CardContent>

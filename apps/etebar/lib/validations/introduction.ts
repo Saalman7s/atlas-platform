@@ -5,9 +5,9 @@ export const introductionFormSchema = z.object({
   supplierId: z.string().min(1, 'تأمین‌کننده الزامی است'),
   purchaseRequestId: z.string().optional().nullable(),
   contractId: z.string().optional().nullable(),
-  introNumber: z.string().min(1, 'شماره معرفی‌نامه الزامی است'),
-  monthlyLimit: z.number().min(1, 'سقف ماهانه باید بیشتر از صفر باشد'),
-  expiryDate: z.string().min(1, 'تاریخ انقضا الزامی است'),
+  introNumber: z.string().optional(), // خودکار تولید می‌شود
+  monthlyLimit: z.number().optional(), // خودکار از اعتبار باقیمانده
+  expiryDate: z.string().optional(), // خودکار +14 روز
   note: z.string().optional().or(z.literal('')),
 })
 

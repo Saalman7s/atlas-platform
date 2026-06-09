@@ -16,6 +16,16 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     include: {
       personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true, nationalCode: true, organizationalUnitId: true } },
       supplier: { select: { id: true, name: true, code: true } },
+      introduction: { 
+        select: { 
+          id: true, 
+          introNumber: true, 
+          status: true, 
+          expiryDate: true, 
+          issueDate: true,
+          monthlyLimit: true,
+        } 
+      },
       createdBy: { select: { id: true, name: true } },
       termsSetBy: { select: { id: true, name: true } },
       completedBy: { select: { id: true, name: true } },
@@ -36,6 +46,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       installmentValue: item.installmentValue?.toString() ?? null,
       monthAmount: item.monthAmount?.toString() ?? null,
       serviceFee: item.serviceFee?.toString() ?? null,
+      introduction: item.introduction ? {
+        ...item.introduction,
+        monthlyLimit: item.introduction.monthlyLimit.toString(),
+      } : null,
       creditInfo,
     },
   })

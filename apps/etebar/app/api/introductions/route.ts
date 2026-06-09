@@ -9,6 +9,8 @@ import {
   buildTextFieldsOr,
   mergeSearchOr,
 } from '@/lib/search/prisma-search'
+import { generateArchiveCode, ARCHIVE_SUBJECTS } from '@/lib/utils/archive-code'
+import { getAvailableCredit } from '@/lib/utils/credit-calc'
 
 function serialize(item: Record<string, unknown> & { monthlyLimit: { toString(): string }; usedAmount: { toString(): string } }) {
   return {
@@ -49,6 +51,7 @@ export async function GET(req: NextRequest) {
       include: {
         personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true } },
         supplier: { select: { id: true, name: true, code: true } },
+        purchaseRequest: { select: { id: true, status: true } },
         contract: { select: { id: true, contractNumber: true, title: true } },
         _count: { select: { installments: true } },
       },
@@ -77,12 +80,47 @@ export async function POST(req: NextRequest) {
   const parsed = introductionFormSchema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
-  // اگر purchaseRequestId ارائه شده، بررسی معتبر بودن آن
+  // بررسی purchaseRequestId (اجباری در flow جدید)
   if (parsed.data.purchaseRequestId) {
     const pr = await db.purchaseRequest.findFirst({
       where: { id: parsed.data.purchaseRequestId, organizationId },
+      include: { introduction: true },
     })
     if (!pr) return jsonError('درخواست خرید اعتباری یافت نشد', 404)
+    if (pr.status !== 'PENDING') {
+      return jsonError('فقط درخواست‌های در انتظار می‌توانند معرفی‌نامه بگیرند', 400)
+    }
+    if (pr.introduction) {
+      return jsonError('این درخواست قبلاً معرفی‌نامه دریافت کرده است', 409)
+    }
+  }
+
+  // تولید خودکار introNumber اگر ارائه نشده
+  let introNumber = parsed.data.introNumber
+  if (!introNumber) {
+    introNumber = await generateArchiveCode(organizationId, ARCHIVE_SUBJECTS.INTRODUCTION)
+  }
+
+  // محاسبه monthlyLimit اگر ارائه نشده (اعتبار باقیمانده)
+  let monthlyLimit = parsed.data.monthlyLimit
+  if (!monthlyLimit && parsed.data.purchaseRequestId) {
+    const availableCredit = await getAvailableCredit(parsed.data.personnelId)
+    if (availableCredit <= 0) {
+      return jsonError('پرسنل اعتبار کافی ندارد', 400)
+    }
+    monthlyLimit = availableCredit
+  }
+
+  // محاسبه expiryDate اگر ارائه نشده (+14 روز)
+  let expiryDate = parsed.data.expiryDate ? new Date(parsed.data.expiryDate) : null
+  if (!expiryDate && parsed.data.purchaseRequestId) {
+    const issueDate = new Date()
+    expiryDate = new Date(issueDate)
+    expiryDate.setDate(expiryDate.getDate() + 14)
+  }
+
+  if (!monthlyLimit || !expiryDate) {
+    return jsonError('سقف ماهانه و تاریخ انقضا الزامی است', 400)
   }
 
   const created = await db.introduction.create({
@@ -90,11 +128,12 @@ export async function POST(req: NextRequest) {
       organizationId,
       personnelId: parsed.data.personnelId,
       supplierId: parsed.data.supplierId,
+      purchaseRequestId: parsed.data.purchaseRequestId || null,
       contractId: parsed.data.contractId || null,
-      introNumber: parsed.data.introNumber,
-      monthlyLimit: parsed.data.monthlyLimit,
-      monthlyLimitText: numberToPersianWords(parsed.data.monthlyLimit),
-      expiryDate: new Date(parsed.data.expiryDate),
+      introNumber,
+      monthlyLimit,
+      monthlyLimitText: numberToPersianWords(monthlyLimit),
+      expiryDate,
       note: parsed.data.note || null,
       createdById: user.id,
     },

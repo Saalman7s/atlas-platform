@@ -22,6 +22,8 @@ import { calculatePurchaseTerms } from '@/lib/utils/purchase-calc'
 import { formatCurrency } from '@/lib/utils'
 import { useNumberInput } from '@/hooks/use-number-input'
 import { PersonnelCreditBanner } from '../_components/personnel-credit-banner'
+import { IntroductionIssueCard } from '../_components/introduction-issue-card'
+import { IntroductionCard } from '../_components/introduction-card'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
 import { Button } from '@/components/ui/button'
@@ -649,6 +651,26 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
 
           {/* ستون سمت — workflow */}
           <div className="space-y-5">
+            {/* QR Card - بالای مراحل فرآیند */}
+            {item.introduction && (
+              <IntroductionCard
+                introduction={item.introduction}
+                personnel={item.personnel}
+                supplier={item.supplier}
+                purchaseRequestId={id}
+              />
+            )}
+
+            {/* کارت صدور معرفی‌نامه - فقط در PENDING */}
+            {item.status === 'PENDING' && (
+              <>
+                {/* اگر intro صادر نشده و هنوز terms set نشده - نمایش کارت صدور */}
+                {!item.termsSetAt && !item.introduction && (isPersonnel || isFullAccess) && (
+                  <IntroductionIssueCard purchaseRequest={item} userRole={session?.user?.role} />
+                )}
+              </>
+            )}
+
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">مراحل فرآیند</CardTitle>
