@@ -1,0 +1,57 @@
+import { Fragment } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import { toAbsoluteUrl } from '@/lib/helpers';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardFooter } from '@/components/ui/card';
+
+interface IEntryCalloutProps {
+  className?: string;
+  income: number;
+  expenses: number;
+  net: number;
+}
+
+const EntryCallout = ({ className, income, expenses, net }: IEntryCalloutProps) => {
+  return (
+    <Fragment>
+      <style>
+        {`
+          .entry-callout-bg {
+            background-image: url('${toAbsoluteUrl('/media/app/logo-typo-350.png')}');
+          }
+          .dark .entry-callout-bg {
+            background-image: url('${toAbsoluteUrl('/media/app/logo-typo-350.png')}');
+          }
+        `}
+      </style>
+
+      <Card className={`h-full ${className}`}>
+        <CardContent className="p-10 bg-[length:70%] rtl:[background-position:-10%_25%] [background-position:175%_25%] bg-no-repeat entry-callout-bg">
+          <div className="flex flex-col justify-center gap-4 max-w-[80%]">
+            <h2 className="text-xl font-semibold text-mono leading-relaxed">
+              خوش آمدید به  <br />
+              <Button mode="link" asChild className="text-xl font-semibold">
+              <Link href="/dashboard/credits">سامانه مدیریت اعتبارات</Link>
+              </Button><br />
+            </h2>
+
+            <p className="text-sm font-normal text-secondary-foreground leading-6">
+              سامانه جامع مدیریت اعتبار سازمانی با <br />
+              امکانات کامل مدیریت پرسنل، تأمین‌کنندگان، <br />
+              قراردادها، درخواست‌های خرید، معرفی‌نامه‌ها، <br />
+              اقساط و هزینه‌ها برای کنترل بهتر منابع مالی.
+            </p>
+          </div>
+        </CardContent>
+        <CardFooter className="justify-center">
+          <Button mode="link" underlined="dashed" asChild>
+            <Link href="/dashboard/reports/financial">مشاهده گزارش‌ها</Link>
+          </Button>
+        </CardFooter>
+      </Card>
+    </Fragment>
+  );
+};
+
+export { EntryCallout, type IEntryCalloutProps };

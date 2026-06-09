@@ -1,16 +1,21 @@
-import Link from 'next/link'
-import { Users, Building2, FileText, CreditCard, ReceiptText, TrendingUp, ArrowUpRight, AlertTriangle } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/components/demo1/light-sidebar/demo1-light-sidebar-page.tsx
+import { Fragment } from 'react'
 import { Container } from '@/components/common/container'
+import { Users, Building2, FileText, CreditCard } from 'lucide-react'
 import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
 import { Button } from '@/components/ui/button'
 import { requireAuth } from '@/lib/current-user'
 import { getDashboardData } from '@/lib/dashboard/get-dashboard-data'
-import { DashboardAlerts } from '@/app/dashboard/_components/dashboard-alerts'
-import { DashboardMonthlySummary } from '@/app/dashboard/_components/dashboard-monthly-summary'
-import { formatNumber } from '@/lib/utils/format'
 import { db } from '@/lib/db'
+import {
+  ChannelStats,
+  EarningsChart,
+  EntryCallout,
+  Highlights,
+  TeamMeeting,
+  Teams,
+} from './_components'
+import { formatNumber } from '@/lib/utils/format'
 
 export default async function DashboardPage() {
   const user = await requireAuth()
@@ -23,6 +28,26 @@ export default async function DashboardPage() {
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
   const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1)
 
+  // Get last 12 months data for chart
+  const monthsData = await Promise.all(
+    Array.from({ length: 12 }, async (_, i) => {
+      // Start from 11 months ago to current month (last 12 months including current)
+      const monthDate = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1)
+      const nextMonth = new Date(now.getFullYear(), now.getMonth() - 11 + i + 1, 1)
+      
+      const [revenues, expenses] = await Promise.all([
+        db.revenue.aggregate({ where: { ...where, createdAt: { gte: monthDate, lt: nextMonth } }, _sum: { amount: true } }),
+        db.expense.aggregate({ where: { ...where, expenseDate: { gte: monthDate, lt: nextMonth }, status: { not: 'REJECTED' } }, _sum: { amount: true } }),
+      ])
+      
+      return {
+        income: Number(revenues._sum.amount ?? 0),
+        expenses: Number(expenses._sum.amount ?? 0),
+      }
+    })
+  )
+
+  // Fetch dashboard data
   const [
     recentCredits,
     todayInstallments,
@@ -30,7 +55,7 @@ export default async function DashboardPage() {
     overdueSumResult,
     expiringContracts,
     pendingExpenses,
-    monthInstallments,
+    monthRevenues,
     monthExpenses,
   ] = await Promise.all([
     db.creditRequest.findMany({ where, include: { personnel: { select: { firstName: true, lastName: true } } }, orderBy: { createdAt: 'desc' }, take: 5 }),
@@ -39,11 +64,19 @@ export default async function DashboardPage() {
     db.installment.aggregate({ where: { ...where, status: 'OVERDUE' }, _sum: { installmentValue: true } }),
     db.contract.count({ where: { ...where, endDate: { gte: now, lte: new Date(now.getTime() + 30 * 86400000) } } }),
     db.expense.count({ where: { ...where, status: 'PENDING' } }),
-    db.installment.aggregate({ where: { ...where, invoiceDate: { gte: monthStart, lt: monthEnd } }, _sum: { installmentValue: true } }),
+    db.revenue.aggregate({ where: { ...where, createdAt: { gte: monthStart, lt: monthEnd } }, _sum: { amount: true } }),
     db.expense.aggregate({ where: { ...where, expenseDate: { gte: monthStart, lt: monthEnd }, status: { not: 'REJECTED' } }, _sum: { amount: true } }),
   ])
 
-  const monthIncome = Number(monthInstallments._sum.installmentValue ?? 0)
+  // Channel Stats Items (KPIs)
+  const channelStatsItems = [
+    { icon: Users, info: String(data.kpis.personnel), desc: 'پرسنل فعال', path: '/dashboard/personnel' },
+    { icon: Building2, info: String(data.kpis.suppliers), desc: 'تأمین‌کنندگان', path: '/dashboard/suppliers' },
+    { icon: FileText, info: String(data.kpis.contracts), desc: 'قراردادها', path: '/dashboard/contracts' },
+    { icon: CreditCard, info: String(data.kpis.requests), desc: 'درخواست‌های اعتبار', path: '/dashboard/credits' },
+  ]
+
+  const monthIncome = Number(monthRevenues._sum.amount ?? 0)
   const monthExpenseTotal = Number(monthExpenses._sum.amount ?? 0)
 
   const alerts = {
@@ -53,16 +86,7 @@ export default async function DashboardPage() {
     pendingExpenses,
   }
 
-  const kpiItems = [
-    { title: 'پرسنل فعال', value: formatNumber(data.kpis.personnel), icon: Users, color: 'text-primary bg-primary/10', change: null, href: '/dashboard/personnel' },
-    { title: 'تأمین‌کنندگان', value: formatNumber(data.kpis.suppliers), icon: Building2, color: 'text-success bg-success/10', change: null, href: '/dashboard/suppliers' },
-    { title: 'قراردادها', value: formatNumber(data.kpis.contracts), icon: FileText, color: 'text-warning bg-warning/10', change: null, href: '/dashboard/contracts' },
-    { title: 'درخواست‌های اعتبار', value: formatNumber(data.kpis.requests), icon: CreditCard, color: 'text-destructive bg-destructive/10', change: null, href: '/dashboard/credits' },
-    { title: 'تعداد اقساط', value: formatNumber(data.kpis.installments.count), icon: ReceiptText, color: 'text-info bg-info/10', badge: overdueCount > 0 ? { text: overdueCount + ' معوق', variant: 'destructive' as const } : null, href: '/dashboard/installments' },
-    { title: 'مانده اقساط', value: formatNumber(data.kpis.installments.remainingAmount) + ' ﷼', icon: TrendingUp, color: 'text-violet-500 bg-violet-500/10', change: null, href: '/dashboard/profit-loss' },
-  ]
-
-  const creditStatusLabel: Record<string, { label: string; variant: 'success' | 'destructive' | 'warning' | 'secondary' | 'primary' | 'outline' }> = {
+  const creditStatusLabel: Record<string, { label: string; variant: 'success' | 'destructive' | 'warning' | 'secondary' }> = {
     PENDING: { label: 'در انتظار', variant: 'warning' },
     FINANCIAL_REVIEW: { label: 'بررسی مالی', variant: 'secondary' },
     APPROVED: { label: 'تأیید شده', variant: 'success' },
@@ -70,107 +94,62 @@ export default async function DashboardPage() {
     CANCELLED: { label: 'لغو شده', variant: 'secondary' },
   }
 
+  const teamsData = recentCredits.map((c) => {
+    const st = creditStatusLabel[c.status] || { label: c.status, variant: 'secondary' as const }
+    return { id: c.id, name: `${c.personnel.firstName} ${c.personnel.lastName}`, amount: Number(c.monthlyLimit), status: st.label, statusVariant: st.variant, date: c.createdAt }
+  })
+
   return (
-    <>
+    <Fragment>
       <Container>
         <Toolbar>
           <ToolbarHeading>
-            <ToolbarTitle>پیشخوان</ToolbarTitle>
+            <ToolbarTitle>داشبورد</ToolbarTitle>
             <p className="text-sm text-muted-foreground">خوش آمدید، {data.user.name}</p>
           </ToolbarHeading>
           <ToolbarActions>
-            <Link href="/dashboard/credits/new"><Button variant="primary" size="sm">درخواست اعتبار جدید</Button></Link>
+            {/* TODO: Add date picker or action buttons */}
           </ToolbarActions>
         </Toolbar>
       </Container>
-
       <Container>
         <div className="grid gap-5 lg:gap-7.5">
-
-          {/* KPI Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4 lg:gap-5">
-            {kpiItems.map((item) => (
-              <Link key={item.title} href={item.href}>
-                <Card className="h-full hover:border-primary/40 transition-colors cursor-pointer">
-                  <CardContent className="p-5 flex flex-col gap-3.5 h-full">
-                    <div className="flex items-center justify-between">
-                      <div className={`size-10 rounded-xl flex items-center justify-center ${item.color}`}>
-                        <item.icon className="size-5" />
-                      </div>
-                      <ArrowUpRight className="size-4 text-muted-foreground/40" />
-                    </div>
-                    <div className="mt-auto">
-                      <p className="text-2xl font-bold text-mono leading-none mb-1.5">{item.value}</p>
-                      <div className="flex items-center justify-between gap-1">
-                        <p className="text-xs text-muted-foreground">{item.title}</p>
-                        {'badge' in item && item.badge && (
-                          <Badge variant={item.badge.variant} appearance="light" size="sm" className="text-[10px]">{item.badge.text}</Badge>
-                        )}
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </Link>
-            ))}
+          <div className="grid lg:grid-cols-3 gap-y-5 lg:gap-7.5 items-stretch">
+            <div className="lg:col-span-1">
+              <div className="grid grid-cols-2 gap-5 lg:gap-7.5 h-full items-stretch">
+                <ChannelStats items={channelStatsItems} />
+              </div>
+            </div>
+            <div className="lg:col-span-2">
+              <EntryCallout 
+                className="h-full"
+                income={monthIncome}
+                expenses={monthExpenseTotal}
+                net={monthIncome - monthExpenseTotal}
+              />
+            </div>
           </div>
-
-          {/* Alerts */}
-          <DashboardAlerts alerts={alerts} />
-
-          {/* Recent Credits + Today Installments */}
-          <div className="grid lg:grid-cols-2 gap-5 lg:gap-7.5">
-            {/* آخرین اعتبارات */}
-            <Card>
-              <CardHeader>
-                <CardTitle>آخرین درخواست‌های اعتبار</CardTitle>
-                <Link href="/dashboard/credits" className="text-sm text-primary hover:underline ms-auto">مشاهده همه</Link>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="divide-y divide-border">
-                  {recentCredits.map((c) => {
-                    const st = creditStatusLabel[c.status] ?? { label: c.status, variant: 'secondary' as const }
-                    return (
-                      <div key={c.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
-                        <div className="flex flex-col gap-0.5 min-w-0">
-                          <span className="text-sm font-medium truncate">{c.personnel.firstName} {c.personnel.lastName}</span>
-                        </div>
-                        <Badge variant={st.variant} appearance="light" size="sm">{st.label}</Badge>
-                      </div>
-                    )
-                  })}
-                  {recentCredits.length === 0 && <p className="px-5 py-8 text-sm text-center text-muted-foreground">داده‌ای موجود نیست</p>}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* اقساط در انتظار */}
-            <Card>
-              <CardHeader>
-                <CardTitle>اقساط در انتظار پرداخت</CardTitle>
-                <Link href="/dashboard/installments" className="text-sm text-primary hover:underline ms-auto">مشاهده همه</Link>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="divide-y divide-border">
-                  {todayInstallments.map((i) => (
-                    <div key={i.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
-                      <div className="flex flex-col gap-0.5 min-w-0">
-                        <span className="text-sm font-medium truncate">{i.personnel.firstName} {i.personnel.lastName}</span>
-                        <span className="text-xs text-muted-foreground">{i.supplier.name}</span>
-                      </div>
-                      <span className="text-sm font-mono font-semibold shrink-0">{formatNumber(Number(i.installmentValue))} ﷼</span>
-                    </div>
-                  ))}
-                  {todayInstallments.length === 0 && <p className="px-5 py-8 text-sm text-center text-muted-foreground">اقساط معوقی وجود ندارد ✅</p>}
-                </div>
-              </CardContent>
-            </Card>
+          <div className="grid lg:grid-cols-3 gap-5 lg:gap-7.5 items-stretch">
+            <div className="lg:col-span-1">
+              <Highlights alerts={alerts} />
+            </div>
+            <div className="lg:col-span-2">
+              <EarningsChart monthsData={monthsData} />
+            </div>
           </div>
-
-          {/* Monthly Summary Chart */}
-          <DashboardMonthlySummary income={monthIncome} expenses={monthExpenseTotal} net={monthIncome - monthExpenseTotal} />
-
+          <div className="grid lg:grid-cols-3 gap-5 lg:gap-7.5 items-stretch">
+            <div className="lg:col-span-1">
+              <TeamMeeting 
+                installmentsCount={data.kpis.installments.count}
+                remainingAmount={data.kpis.installments.remainingAmount}
+              />
+            </div>
+            <div className="lg:col-span-2">
+              <Teams data={teamsData} />
+            </div>
+          </div>
         </div>
       </Container>
-    </>
+    </Fragment>
   )
 }
