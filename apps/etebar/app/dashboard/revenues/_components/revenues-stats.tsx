@@ -1,35 +1,32 @@
 'use client'
 
-import { Card } from '@/components/ui/card'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { TrendingUp, Shield, ShoppingBag, Megaphone, BarChart3 } from 'lucide-react'
+import { Card, CardContent } from '@/components/ui/card'
 import { formatNumber } from '@/lib/utils/format'
 
 interface StatCardProps {
-  icon: string
+  icon: React.ComponentType<{ className?: string }>
   label: string
   value: string
   sub?: string
-  color: 'primary' | 'success' | 'warning' | 'info'
+  color: string
 }
 
-function StatCard({ icon, label, value, sub, color }: StatCardProps) {
-  const colorMap: Record<StatCardProps['color'], string> = {
-    primary: 'bg-primary/10 text-primary',
-    success: 'bg-success/10 text-success',
-    warning: 'bg-warning/10 text-warning',
-    info: 'bg-info/10 text-info',
-  }
-
+function StatCard({ icon: Icon, label, value, sub, color }: StatCardProps) {
   return (
-    <Card className="p-5 flex items-start gap-4">
-      <div className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${colorMap[color]}`}>
-        <KeenIcon icon={icon} className="text-xl" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="mb-1 text-sm text-muted-foreground">{label}</p>
-        <p className="text-2xl font-bold text-mono">{value}</p>
-        {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}
-      </div>
+    <Card>
+      <CardContent className="p-5 flex flex-col gap-3.5">
+        <div className="flex items-center justify-between">
+          <div className={`size-10 rounded-xl flex items-center justify-center ${color}`}>
+            <Icon className="size-5" />
+          </div>
+        </div>
+        <div className="mt-auto">
+          <p className="text-sm text-muted-foreground mb-1">{label}</p>
+          <p className="text-2xl font-semibold text-mono">{value}</p>
+          {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
+        </div>
+      </CardContent>
     </Card>
   )
 }
@@ -50,46 +47,46 @@ export function RevenuesStats({ stats }: Props) {
       {/* Total Revenue Card */}
       <Card className="p-6 mb-5">
         <div className="flex items-center gap-4">
-          <div className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-success/10 text-success">
-            <KeenIcon icon="chart-line-up-2" className="text-3xl" />
+          <div className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-green-500/10 text-green-600">
+            <TrendingUp className="size-8" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="mb-1 text-sm text-muted-foreground">مجموع درآمد</p>
-            <p className="text-3xl font-bold text-mono text-success">{formatNumber(stats.total)} ریال</p>
+            <p className="text-3xl font-bold text-mono text-green-600">{formatNumber(stats.total)} ریال</p>
             <p className="mt-1 text-xs text-muted-foreground">کل درآمدهای ثبت‌شده سازمان</p>
           </div>
         </div>
       </Card>
 
       {/* Revenue Breakdown */}
-      <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:gap-5 lg:grid-cols-4">
         <StatCard
-          icon="security-user"
+          icon={Shield}
           label="کارمزد پرسنل"
           value={`${formatNumber(stats.serviceFee)} ریال`}
           sub="از اقساط ماه اول"
-          color="primary"
+          color="text-primary bg-primary/10"
         />
         <StatCard
-          icon="shop"
+          icon={ShoppingBag}
           label="کارمزد فروشگاه"
           value={`${formatNumber(stats.supplierCommission)} ریال`}
           sub="از اقساط ماه اول"
-          color="success"
+          color="text-green-600 bg-green-500/10"
         />
         <StatCard
-          icon="rocket"
+          icon={Megaphone}
           label="تبلیغات قرارداد"
           value={`${formatNumber(stats.advertisingFee)} ریال`}
           sub="از قراردادهای تبلیغاتی"
-          color="warning"
+          color="text-yellow-600 bg-yellow-500/10"
         />
         <StatCard
-          icon="chart-simple-2"
+          icon={BarChart3}
           label="کمپین‌های تبلیغاتی"
           value={`${formatNumber(stats.promotionRevenue)} ریال`}
           sub="از کمپین‌ها"
-          color="info"
+          color="text-violet-600 bg-violet-500/10"
         />
       </div>
     </>
