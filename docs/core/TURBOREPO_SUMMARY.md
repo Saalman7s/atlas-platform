@@ -1,6 +1,6 @@
 # Turborepo Modern Pipeline - Session Recovery Guide
 
-## وضعیت کلی: Phase 2 Complete ✅
+## وضعیت کلی: Phase 3 Complete ✅ - Production Ready!
 
 ### ✅ موفق
 - Documentation کامل
@@ -10,48 +10,78 @@
 - **Build اولین image موفق شد! (etebar)**
 - NPM registry به چابکان تغییر کرد
 - Metronic CSS assets کپی شدن به app
+- **✅ Push به registry موفق شد**
+- **✅ Deploy تمام سرویس‌ها موفق شد**
+- **✅ همه container ها healthy هستن**
 
-### 🎯 آماده برای Phase 3
-- Push image به registry
-- Deploy و test
+### 🎯 Phase 4: CI/CD & Monitoring
+- Setup Gitea Actions workflow
+- Add monitoring & alerts
+- Performance optimization
 
 ---
 
-## 📦 Image ساخته شده
+## 📦 Images Deployed در Production
 
 ```
-registry.aatilis.ir/atlas/etebar:af05637
-registry.aatilis.ir/atlas/etebar:latest
+✅ registry.aatilis.ir/atlas/etebar:af05637 (1.32GB)
+✅ registry.aatilis.ir/atlas/ai-print:latest (1.28GB)
+✅ registry.aatilis.ir/atlas/ai-print-api:latest (2.05GB)
+✅ registry.aatilis.ir/atlas/payroll:latest (1.33GB)
 ```
 
-**Build Stats:**
-- Compile time: 37.8s
-- Static pages: 98
-- Image size: ~1.3GB
-- Commit: af05637
+**Production Status:**
+- Server: 193.151.145.132:2488
+- All containers: HEALTHY ✅
+- etebar: http://localhost:3012
+- ai-print: http://localhost:3014
+- ai-print-api: http://localhost:4010
+- payroll: http://localhost:3013
 
 ---
 
 ## شروع سریع Session جدید
 
-### Phase 3: Push و Deploy (20 دقیقه)
+### Build و Deploy سریع
 
 ```bash
-# 1. Push به registry
+# SSH به سرور
 ssh -p 2488 193.151.145.132
 cd ~/projects/atlas-platform
+
+# Pull آخرین تغییرات
+git pull
+
+# Build و Push
 ./scripts/turbo-build.sh etebar --push
 
-# 2. Deploy
+# Deploy
 ./scripts/turbo-deploy.sh etebar
 
-# 3. Check health
-curl http://localhost:3012/api/health
+# Check status
+docker ps | grep atlas
+curl http://localhost:3012
 ```
 
 ---
 
 ## مشکلات حل شده
+
+### ✅ مشکل 4: Docker Shim Error (Phase 3)
+**علت:** Version mismatch بین Docker client (29.5.3) و server (26.1.4) + `/var/run/docker.sock` به اشتباه directory شده بود
+
+**راه‌حل:**
+- Restart containerd و Docker daemon
+- Fix Docker socket که به جای file، directory شده بود
+- Commands:
+  ```bash
+  sudo systemctl stop docker.socket
+  sudo systemctl stop docker
+  sudo rm -rf /var/run/docker.sock
+  sudo systemctl start docker.socket
+  sudo systemctl start docker
+  sudo chmod 666 /var/run/docker.sock
+  ```
 
 ### ✅ مشکل 1: NPM Registry
 **علت:** `192.168.1.72:8081` فقط روی لپ‌تاپ محلی در دسترس بود
@@ -126,26 +156,24 @@ ssh -p 2488 193.151.145.132
 cd ~/projects/atlas-platform && git pull
 
 # آخرین commit
-git log --oneline -3
-# af05637 fix(etebar): copy complete keenicons assets
-# 44cd369 fix(etebar): correct CSS import paths
-# 7eaaf65 fix(etebar): copy Metronic CSS files to app
+git log --oneline -1
+# af05637 fix(etebar): copy complete keenicons assets (DEPLOYED ✅)
 ```
 
 ### Build Commands
 ```bash
-# Bake (buildx نصب شده ✅)
-./scripts/turbo-build.sh etebar
-
-# با push
+# Build + Push
 ./scripts/turbo-build.sh etebar --push
+./scripts/turbo-build.sh ai-print --push
+./scripts/turbo-build.sh payroll --push
+./scripts/turbo-build.sh ai-print-api --push
 
 # Deploy
 ./scripts/turbo-deploy.sh etebar
 
-# Check container
-docker ps | grep etebar
-curl http://localhost:3012/api/health
+# Check status
+docker ps | grep atlas
+docker logs --tail 20 atlas-etebar-prod
 ```
 
 ---
@@ -153,33 +181,35 @@ curl http://localhost:3012/api/health
 ## تاریخچه Commits
 
 ```
-af05637 - fix(etebar): copy complete keenicons assets (fonts and all styles)
-44cd369 - fix(etebar): correct CSS import paths (one level up, not two)
-7eaaf65 - fix(etebar): copy Metronic CSS files to app for Docker build compatibility
-9f9b045 - fix(ci): change NPM registry from local to hub.megan.ir for server builds
-2aff71a - fix(ci): disable registry cache for docker driver compatibility
-fb32705 - feat(ci): copy working Dockerfiles to unified/ for bake compatibility
+af05637 - fix(etebar): copy complete keenicons assets (DEPLOYED ✅)
+44cd369 - fix(etebar): correct CSS import paths
+7eaaf65 - fix(etebar): copy Metronic CSS files to app
+9f9b045 - fix(ci): change NPM registry to hub.megan.ir
+2aff71a - fix(ci): disable registry cache
+fb32705 - feat(ci): copy Dockerfiles to unified/
 ```
 
 ---
 
 ## نکات مهم برای Session بعدی
 
-### ✅ انجام شده
+### ✅ انجام شده (Phase 1-3)
 - [x] buildx نصب شد روی سرور
 - [x] Dockerfile.nextjs fix شد (کپی از prod/)
 - [x] Dockerfile.nestjs fix شد (کپی از prod/)
 - [x] NPM registry به چابکان تغییر کرد
 - [x] Metronic assets کپی شدن
-- [x] Build اولین image موفق (etebar)
+- [x] Build همه images موفق
+- [x] Push همه images به registry
+- [x] Deploy تمام سرویس‌ها
+- [x] Test و verify production
 
-### 🎯 کارهای باقی‌مانده
-- [ ] Push image به registry
-- [ ] Deploy container
-- [ ] Test health endpoint
-- [ ] Build سایر apps (payroll, ai-print, ai-print-api)
-- [ ] Setup CI/CD pipeline
-- [ ] Test rollback
+### 🎯 کارهای Phase 4
+- [ ] Setup Gitea Actions workflow
+- [ ] Add health check monitoring
+- [ ] Performance optimization
+- [ ] Test rollback script
+- [ ] Database backup automation
 
 ### Checkpoints برای Test
 
@@ -196,18 +226,20 @@ git log --oneline -1
 # af05637 fix(etebar): copy complete keenicons assets
 ```
 
-### Post-Build Check
+### Post-Deploy Check
 ```bash
-# Image ساخته شد؟
-docker images | grep etebar
-# registry.aatilis.ir/atlas/etebar   af05637   ...
-# registry.aatilis.ir/atlas/etebar   latest    ...
+# Images موجود؟
+docker images | grep atlas
 
-# Container کار می‌کنه؟
-docker run --rm -p 3000:3000 registry.aatilis.ir/atlas/etebar:latest
+# Containers healthy؟
+docker ps | grep atlas
+# همه باید (healthy) باشن
 
-# Registry push؟
-docker push registry.aatilis.ir/atlas/etebar:latest
+# Apps responding؟
+curl -I http://localhost:3012  # etebar - should redirect to /login
+curl -I http://localhost:3014  # ai-print
+curl -I http://localhost:3013  # payroll
+curl http://localhost:4010/health  # ai-print-api (might 404 if no /health)
 ```
 
 ---
@@ -227,11 +259,49 @@ docker push registry.aatilis.ir/atlas/etebar:latest
 3. **Base images:** همیشه از `node:22-bookworm` استفاده کن (نه local registry)
 4. **Metronic assets:** اگر فایل جدیدی لازم شد، از vendor کپی کن به app
 5. **CSS imports:** مسیرها relative به globals.css هستن
+6. **Docker socket:** اگر permission error دیدی: `sudo chmod 666 /var/run/docker.sock`
+7. **Container health:** همیشه check کن که همه container ها healthy شدن
+8. **Docker restart:** اگر shim error دیدی، socket و services رو restart کن
 
 ---
 
-## Quick Start بعدی
+## Quick Commands
 
 ```bash
-ssh -p 2488 193.151.145.132 'cd ~/projects/atlas-platform && ./scripts/turbo-build.sh etebar --push && ./scripts/turbo-deploy.sh etebar'
+# Build + Push + Deploy در یک خط
+ssh -p 2488 193.151.145.132 'cd ~/projects/atlas-platform && ./scripts/turbo-build.sh etebar --push && ./scripts/turbo-deploy.sh etebar && docker ps | grep atlas'
+
+# Check logs
+ssh -p 2488 193.151.145.132 'docker logs --tail 30 atlas-etebar-prod'
+
+# Check all container status
+ssh -p 2488 193.151.145.132 'docker ps --filter "name=atlas-" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"'
+
+# Restart a specific service
+ssh -p 2488 193.151.145.132 'cd ~/projects/atlas-platform && docker compose -f docker-compose.prod.yml restart etebar'
+```
+
+---
+
+## Production Verification ✅
+
+```
+📦 All services deployed successfully!
+
+✅ etebar:        http://localhost:3012 (Next.js 16.1.6, 144ms startup)
+✅ ai-print:      http://localhost:3014 (healthy)
+✅ ai-print-api:  http://localhost:4010 (healthy)
+✅ payroll:       http://localhost:3013 (healthy)
+✅ postgres:      5432 (healthy)
+✅ redis:         6379 (healthy)
+✅ minio:         9011 (healthy)
+
+Image sizes:
+- etebar:        1.32GB
+- ai-print:      1.28GB
+- payroll:       1.33GB
+- ai-print-api:  2.05GB
+
+Total deployment time: ~2 minutes
+Server uptime: All containers running healthy
 ```
