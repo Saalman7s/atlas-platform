@@ -5,10 +5,10 @@
 @custom-variant light (&:not(.dark *));
 
 @source "../../../vendor/metronic/metronic-tailwind-react-demos/components";
-@import "../../../vendor/metronic/metronic-tailwind-react-demos/css/config.reui.css";
-@import "../../../vendor/metronic/metronic-tailwind-react-demos/css/demos/demo1.css";
-@import "../../../vendor/metronic/metronic-tailwind-react-demos/components/keenicons/assets/styles.css";
-@import "../../../vendor/metronic/metronic-tailwind-react-demos/css/components/scrollable.css";
+@import "../../styles/metronic/config.reui.css";
+@import "../../styles/metronic/demo1.css";
+@import "../../styles/metronic/keenicons/styles.css";
+@import "../../styles/metronic/scrollable.css";
 
 /* ── Vazirmatn Font ─────────────────────────────────────────── */
 @font-face {
