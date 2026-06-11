@@ -1,81 +1,81 @@
 # Turborepo Modern Pipeline - Session Recovery Guide
 
-## وضعیت کلی: Phase 1 Complete, Phase 2 Blocked
+## وضعیت کلی: Phase 2 Complete ✅
 
 ### ✅ موفق
 - Documentation کامل
 - Docker Bake config
 - Scripts نوشته شده
 - Committed & pushed
+- **Build اولین image موفق شد! (etebar)**
+- NPM registry به چابکان تغییر کرد
+- Metronic CSS assets کپی شدن به app
 
-### ❌ مسدود
-- **Dockerfile.nextjs:** Prisma + turbo prune ناسازگار
-- **Server:** buildx نصب نیست
+### 🎯 آماده برای Phase 3
+- Push image به registry
+- Deploy و test
+
+---
+
+## 📦 Image ساخته شده
+
+```
+registry.aatilis.ir/atlas/etebar:af05637
+registry.aatilis.ir/atlas/etebar:latest
+```
+
+**Build Stats:**
+- Compile time: 37.8s
+- Static pages: 98
+- Image size: ~1.3GB
+- Commit: af05637
 
 ---
 
 ## شروع سریع Session جدید
 
-### مرحله 1: نصب buildx روی سرور (5 دقیقه)
+### Phase 3: Push و Deploy (20 دقیقه)
 
 ```bash
+# 1. Push به registry
 ssh -p 2488 193.151.145.132
-
-# نصب
-curl -sSL https://github.com/docker/buildx/releases/download/v0.18.0/buildx-v0.18.0.linux-amd64 -o /tmp/docker-buildx
-chmod +x /tmp/docker-buildx
-sudo mv /tmp/docker-buildx /usr/libexec/docker/cli-plugins/docker-buildx
-
-# تست
-docker buildx version
-```
-
-### مرحله 2: استفاده از Dockerfile قدیمی (10 دقیقه)
-
-```bash
 cd ~/projects/atlas-platform
+./scripts/turbo-build.sh etebar --push
 
-# کپی Dockerfile های تست‌شده
-cp docker/prod/Dockerfile docker/unified/Dockerfile.nextjs.old
-cp docker/prod/Dockerfile.api docker/unified/Dockerfile.nestjs.old
+# 2. Deploy
+./scripts/turbo-deploy.sh etebar
 
-# ویرایش برای سازگاری با bake (اختیاری)
-# یا مستقیم از prod/ استفاده کن
-```
-
-### مرحله 3: تست Build (15 دقیقه)
-
-```bash
-# Local
-./scripts/turbo-build.sh etebar
-
-# یا direct docker build
-docker build -f docker/prod/Dockerfile \
-  --build-arg APP_NAME=etebar \
-  -t registry.aatilis.ir/atlas/etebar:test \
-  .
+# 3. Check health
+curl http://localhost:3012/api/health
 ```
 
 ---
 
-## مشکلات و راه‌حل‌ها
+## مشکلات حل شده
 
-### مشکل 1: Prisma + Turbo Prune
-**علت:** `turbo prune` فقط dependencies production را می‌آورد، اما `@prisma/etebar-client` runtime generate می‌شه.
+### ✅ مشکل 1: NPM Registry
+**علت:** `192.168.1.72:8081` فقط روی لپ‌تاپ محلی در دسترس بود
 
-**راه‌حل موقت:** استفاده از full workspace context (مثل Dockerfile قدیمی)
+**راه‌حل:**
+- تغییر default NPM_REGISTRY به `https://hub.megan.ir/npm/`
+- Fix در `docker/unified/Dockerfile.nextjs`
+- Fix در `docker/unified/Dockerfile.nestjs`  
+- Fix در `docker/docker-bake.hcl`
+- Fix base image از `192.168.1.72:5001/node` به `node:22-bookworm`
 
-**راه‌حل دائمی (آینده):**
-- Pre-generate Prisma client قبل از prune
-- یا custom prune script که Prisma client را شامل شود
+### ✅ مشکل 2: Vendor Dependencies
+**علت:** `vendor/metronic/` در gitignore بود و به سرور commit نمی‌شد
 
-### مشکل 2: Server بدون buildx
-**راه‌حل:** نصب buildx plugin (مرحله 1 بالا)
+**راه‌حل:**
+- کپی فایل‌های لازم از vendor به `apps/etebar/styles/metronic/`
+- شامل: config.reui.css, demo1.css, scrollable.css
+- کپی کامل keenicons (4 variant: duotone, filled, outline, solid)
+- تصحیح import paths در `apps/etebar/app/globals.css`
 
-### مشکل 3: lockfile mismatch
-**علت:** COPY selective package.json بدون دایرکتوری‌های کامل
+### ✅ مشکل 3: Docker Bake Cache
+**علت:** docker driver از registry cache export پشتیبانی نمی‌کنه
 
-**راه‌حل:** COPY کامل workspace source (مثل Dockerfile قدیمی)
+**راه‌حل:** حذف cache-from/cache-to از docker-bake.hcl
 
 ---
 
@@ -85,8 +85,8 @@ docker build -f docker/prod/Dockerfile \
 docker/
 ├── docker-bake.hcl           # ✅ آماده
 ├── unified/
-│   ├── Dockerfile.nextjs     # ❌ نیاز به fix
-│   └── Dockerfile.nestjs     # ❌ نیاز به fix
+│   ├── Dockerfile.nextjs     # ✅ کار می‌کنه
+│   └── Dockerfile.nestjs     # ✅ کار می‌کنه
 └── prod/
     ├── Dockerfile            # ✅ کار می‌کنه (Next.js)
     └── Dockerfile.api        # ✅ کار می‌کنه (NestJS)
@@ -95,6 +95,12 @@ scripts/
 ├── turbo-build.sh            # ✅ آماده
 ├── turbo-deploy.sh           # ✅ آماده
 └── turbo-rollback.sh         # ✅ آماده
+
+apps/etebar/styles/metronic/  # ✅ Metronic assets
+├── config.reui.css
+├── demo1.css
+├── scrollable.css
+└── keenicons/                # fonts + styles (4 variants)
 ```
 
 ---
@@ -121,51 +127,61 @@ cd ~/projects/atlas-platform && git pull
 
 # آخرین commit
 git log --oneline -3
-# b011684 wip(ci): debugging Docker build
-# 96a066e feat(ci): add Turborepo modern CI/CD pipeline
+# af05637 fix(etebar): copy complete keenicons assets
+# 44cd369 fix(etebar): correct CSS import paths
+# 7eaaf65 fix(etebar): copy Metronic CSS files to app
 ```
 
 ### Build Commands
 ```bash
-# Bake (نیاز به buildx)
+# Bake (buildx نصب شده ✅)
 ./scripts/turbo-build.sh etebar
 
-# Direct build (fallback)
-docker build -f docker/prod/Dockerfile \
-  --build-arg APP_NAME=etebar \
-  --network=host \
-  -t registry.aatilis.ir/atlas/etebar:latest \
-  .
+# با push
+./scripts/turbo-build.sh etebar --push
+
+# Deploy
+./scripts/turbo-deploy.sh etebar
+
+# Check container
+docker ps | grep etebar
+curl http://localhost:3012/api/health
 ```
 
 ---
 
-## Plan پیشنهادی
+## تاریخچه Commits
 
-### گزینه A: سریع (30 دقیقه)
-1. نصب buildx روی سرور
-2. استفاده از `docker/prod/Dockerfile` مستقیم
-3. تست build + push
-4. تست deploy
-
-### گزینه B: بهینه (60 دقیقه)
-1. Fix Dockerfile.nextjs با COPY explicit
-2. تست local
-3. نصب buildx
-4. تست server
-5. Deploy
-
-### گزینه C: Hybrid (45 دقیقه)
-1. نصب buildx
-2. کپی Dockerfile قدیمی به unified/
-3. Update docker-bake.hcl برای استفاده از unified/
-4. تست و deploy
-
-**توصیه:** گزینه C - ترکیب سرعت و سازگاری با معماری جدید
+```
+af05637 - fix(etebar): copy complete keenicons assets (fonts and all styles)
+44cd369 - fix(etebar): correct CSS import paths (one level up, not two)
+7eaaf65 - fix(etebar): copy Metronic CSS files to app for Docker build compatibility
+9f9b045 - fix(ci): change NPM registry from local to hub.megan.ir for server builds
+2aff71a - fix(ci): disable registry cache for docker driver compatibility
+fb32705 - feat(ci): copy working Dockerfiles to unified/ for bake compatibility
+```
 
 ---
 
-## Checkpoints
+## نکات مهم برای Session بعدی
+
+### ✅ انجام شده
+- [x] buildx نصب شد روی سرور
+- [x] Dockerfile.nextjs fix شد (کپی از prod/)
+- [x] Dockerfile.nestjs fix شد (کپی از prod/)
+- [x] NPM registry به چابکان تغییر کرد
+- [x] Metronic assets کپی شدن
+- [x] Build اولین image موفق (etebar)
+
+### 🎯 کارهای باقی‌مانده
+- [ ] Push image به registry
+- [ ] Deploy container
+- [ ] Test health endpoint
+- [ ] Build سایر apps (payroll, ai-print, ai-print-api)
+- [ ] Setup CI/CD pipeline
+- [ ] Test rollback
+
+### Checkpoints برای Test
 
 ### Pre-Session Check
 ```bash
@@ -177,12 +193,15 @@ ls scripts/turbo-*.sh
 # Git sync؟
 git status
 git log --oneline -1
+# af05637 fix(etebar): copy complete keenicons assets
 ```
 
 ### Post-Build Check
 ```bash
 # Image ساخته شد؟
 docker images | grep etebar
+# registry.aatilis.ir/atlas/etebar   af05637   ...
+# registry.aatilis.ir/atlas/etebar   latest    ...
 
 # Container کار می‌کنه؟
 docker run --rm -p 3000:3000 registry.aatilis.ir/atlas/etebar:latest
@@ -201,10 +220,18 @@ docker push registry.aatilis.ir/atlas/etebar:latest
 
 ---
 
-## نکات Session بعدی
+## یادآوری‌های مهم
 
-1. **شروع با buildx install** - بدون این هیچ چیز کار نمی‌کنه
-2. **از Dockerfile قدیمی استفاده کن** - زمان debug صرفه‌جویی می‌شه
-3. **بعد optimize کن** - اول کار کنه، بعد سریع کنه
-4. **Registry cache فعال کن** - بعد از اولین build موفق
-5. **Document کن** - هر مشکل جدید را در TURBOREPO_V2.md بنویس
+1. **vendor/ نباید در Docker باشه** - فقط reference برای کدنویسی است
+2. **NPM registry:** همیشه از `https://hub.megan.ir/npm/` استفاده کن
+3. **Base images:** همیشه از `node:22-bookworm` استفاده کن (نه local registry)
+4. **Metronic assets:** اگر فایل جدیدی لازم شد، از vendor کپی کن به app
+5. **CSS imports:** مسیرها relative به globals.css هستن
+
+---
+
+## Quick Start بعدی
+
+```bash
+ssh -p 2488 193.151.145.132 'cd ~/projects/atlas-platform && ./scripts/turbo-build.sh etebar --push && ./scripts/turbo-deploy.sh etebar'
+```

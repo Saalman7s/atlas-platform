@@ -1,6 +1,6 @@
 # Turborepo Modern CI/CD Pipeline
 
-## وضعیت فعلی: Phase 1 کامل، Phase 2 در حال تست
+## وضعیت فعلی: Phase 2 کامل ✅
 
 ### ✅ کارهای انجام شده
 
@@ -13,31 +13,93 @@
 - [x] ایجاد `scripts/turbo-rollback.sh`
 - [x] به‌روزرسانی `turbo.json` با tasks جدید
 - [x] Commit و push به repository
+- [x] نصب buildx روی سرور production
+- [x] Fix NPM registry به چابکان
+- [x] کپی Metronic assets به app
+- [x] **Build موفق اولین image (etebar)** 🎉
 
-### ❌ مشکلات باقی‌مانده
+### 🎯 Phase 3: Deploy و Test
 
-#### 1. Docker Build Context Issue
-**مشکل:** `turbo prune` با Prisma سازگار نیست چون Prisma client در runtime generate می‌شه و در prune output نیست.
+Image ساخته شده:
+```
+registry.aatilis.ir/atlas/etebar:af05637
+registry.aatilis.ir/atlas/etebar:latest
+```
 
-**تست‌های انجام‌شده:**
-- ✗ turbo prune + Prisma generate → `Role` export نشد
-- ✗ COPY selective package.json → pnpm lockfile mismatch
-- ✗ Full workspace context → lockfile mismatch (به دلیل COPY partial)
+**Build Stats:**
+- Compile time: 37.8s
+- TypeScript: ✅ Pass
+- Static pages: 98
+- Image size: ~1.3GB
+- Commit: af05637
 
-**راه‌حل موقت:**
-از Dockerfile قدیمی (`docker/prod/Dockerfile`) استفاده کن که تست‌شده و کار می‌کنه.
+---
 
-#### 2. Server Buildx Missing
-**مشکل:** سرور production `docker buildx` نداره (Docker 26.1.4 بدون buildx plugin)
+## مشکلات حل‌شده در این Session
+
+### ✅ 1. NPM Registry Issue
+**مشکل:** Default registry `http://192.168.1.72:8081/repository/npm/` فقط روی لپ‌تاپ محلی در دسترس بود. سرور production به این آدرس دسترسی نداشت.
 
 **راه‌حل:**
-```bash
-# روی سرور (193.151.145.132:2488)
-curl -sSL https://github.com/docker/buildx/releases/download/v0.18.0/buildx-v0.18.0.linux-amd64 -o /tmp/docker-buildx
-chmod +x /tmp/docker-buildx
-sudo mv /tmp/docker-buildx /usr/libexec/docker/cli-plugins/docker-buildx
-docker buildx version
-```
+- تغییر NPM_REGISTRY به `https://hub.megan.ir/npm/` در:
+  - `docker/unified/Dockerfile.nextjs` (خط 2)
+  - `docker/unified/Dockerfile.nestjs` (خط 3)
+  - `docker/docker-bake.hcl` (variable default)
+- تغییر base image از `192.168.1.72:5001/node:22-bookworm` به `node:22-bookworm`
+
+**Commits:**
+- `9f9b045` - fix(ci): change NPM registry from local to hub.megan.ir
+
+### ✅ 2. Vendor Dependencies Missing
+**مشکل:** `vendor/metronic/` در `.gitignore` بود و فایل‌های CSS آن در سرور وجود نداشت. Build با خطای `Can't resolve vendor/metronic/.../config.reui.css` fail می‌شد.
+
+**تحلیل:** vendor/ فقط برای reference و الگوگرفتن هست، نه برای production. فایل‌های مورد نیاز باید در خود app کپی بشن.
+
+**راه‌حل:**
+1. کپی فایل‌های CSS از vendor به `apps/etebar/styles/metronic/`:
+   - `config.reui.css`
+   - `demo1.css`
+   - `scrollable.css`
+
+2. کپی کامل keenicons assets (fonts + styles):
+   - `duotone/` (fonts: ttf, woff, svg + style.css)
+   - `filled/` (fonts + style.css)
+   - `outline/` (fonts + style.css)
+   - `solid/` (fonts + style.css)
+
+3. تصحیح import paths در `apps/etebar/app/globals.css`:
+   ```css
+   /* قبل */
+   @import "../../../vendor/metronic/.../config.reui.css";
+   
+   /* بعد */
+   @import "../styles/metronic/config.reui.css";
+   ```
+
+**Commits:**
+- `7eaaf65` - fix(etebar): copy Metronic CSS files to app
+- `44cd369` - fix(etebar): correct CSS import paths
+- `af05637` - fix(etebar): copy complete keenicons assets
+
+### ✅ 3. Docker Bake Cache Export Error
+**مشکل:** `ERROR: Cache export is not supported for the docker driver`
+
+**علت:** Docker driver پیش‌فرض از registry cache export/import پشتیبانی نمی‌کنه.
+
+**راه‌حل:** حذف cache-from و cache-to از `docker-bake.hcl`
+
+**Commits:**
+- `2aff71a` - fix(ci): disable registry cache for docker driver compatibility
+
+### ✅ 4. Dockerfile Issues
+**مشکل اولیه:** Dockerfile.nextjs جدید با turbo prune ناسازگار بود.
+
+**راه‌حل نهایی:** کپی Dockerfile های تست‌شده از `docker/prod/` به `docker/unified/`:
+- `docker/prod/Dockerfile` → `docker/unified/Dockerfile.nextjs`
+- `docker/prod/Dockerfile.api` → `docker/unified/Dockerfile.nestjs`
+
+**Commits:**
+- `fb32705` - feat(ci): copy working Dockerfiles to unified/
 
 ---
 
@@ -93,11 +155,15 @@ Server → git pull → selective deploy → health check
 
 **turbo-deploy.sh**
 ```bash
-# Deploy با selective detection
+# Deploy etebar
+./scripts/turbo-deploy.sh etebar
+
+# Deploy با auto-detection (تشخیص از git diff)
 ./scripts/turbo-deploy.sh
 
 # Deploy با commit range خاص
 ./scripts/turbo-deploy.sh HEAD~5..HEAD
+```
 ```
 
 **turbo-rollback.sh**
