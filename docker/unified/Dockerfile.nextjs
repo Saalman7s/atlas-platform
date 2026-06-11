@@ -68,6 +68,9 @@ COPY --from=deps /app/node_modules ./node_modules
 # Copy source code
 COPY . .
 
+# Build @atlas/sms package (TypeScript source must be compiled)
+RUN cd packages/core/sms && pnpm build
+
 # Generate Prisma clients and build
 RUN cd packages/core/database && \
     npx prisma generate --schema=prisma/etebar/schema.prisma && \
