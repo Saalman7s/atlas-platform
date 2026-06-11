@@ -1,267 +1,210 @@
-# Turborepo Modern Pipeline - خلاصه اجرایی
+# Turborepo Modern Pipeline - Session Recovery Guide
 
-## وضعیت: در حال پیاده‌سازی
+## وضعیت کلی: Phase 1 Complete, Phase 2 Blocked
 
-این سند خلاصه‌ای از `TURBOREPO_V2.md` است برای استفاده سریع Agent.
+### ✅ موفق
+- Documentation کامل
+- Docker Bake config
+- Scripts نوشته شده
+- Committed & pushed
+
+### ❌ مسدود
+- **Dockerfile.nextjs:** Prisma + turbo prune ناسازگار
+- **Server:** buildx نصب نیست
 
 ---
 
-## هدف کلی
+## شروع سریع Session جدید
 
-پیاده‌سازی CI/CD مدرن با:
-- Docker Bake برای build موازی
-- Turbo prune برای کاهش context
-- Selective deployment با git diff
-- Registry cache sharing
-- موازی با سیستم قبلی (تست)
+### مرحله 1: نصب buildx روی سرور (5 دقیقه)
+
+```bash
+ssh -p 2488 193.151.145.132
+
+# نصب
+curl -sSL https://github.com/docker/buildx/releases/download/v0.18.0/buildx-v0.18.0.linux-amd64 -o /tmp/docker-buildx
+chmod +x /tmp/docker-buildx
+sudo mv /tmp/docker-buildx /usr/libexec/docker/cli-plugins/docker-buildx
+
+# تست
+docker buildx version
+```
+
+### مرحله 2: استفاده از Dockerfile قدیمی (10 دقیقه)
+
+```bash
+cd ~/projects/atlas-platform
+
+# کپی Dockerfile های تست‌شده
+cp docker/prod/Dockerfile docker/unified/Dockerfile.nextjs.old
+cp docker/prod/Dockerfile.api docker/unified/Dockerfile.nestjs.old
+
+# ویرایش برای سازگاری با bake (اختیاری)
+# یا مستقیم از prod/ استفاده کن
+```
+
+### مرحله 3: تست Build (15 دقیقه)
+
+```bash
+# Local
+./scripts/turbo-build.sh etebar
+
+# یا direct docker build
+docker build -f docker/prod/Dockerfile \
+  --build-arg APP_NAME=etebar \
+  -t registry.aatilis.ir/atlas/etebar:test \
+  .
+```
+
+---
+
+## مشکلات و راه‌حل‌ها
+
+### مشکل 1: Prisma + Turbo Prune
+**علت:** `turbo prune` فقط dependencies production را می‌آورد، اما `@prisma/etebar-client` runtime generate می‌شه.
+
+**راه‌حل موقت:** استفاده از full workspace context (مثل Dockerfile قدیمی)
+
+**راه‌حل دائمی (آینده):**
+- Pre-generate Prisma client قبل از prune
+- یا custom prune script که Prisma client را شامل شود
+
+### مشکل 2: Server بدون buildx
+**راه‌حل:** نصب buildx plugin (مرحله 1 بالا)
+
+### مشکل 3: lockfile mismatch
+**علت:** COPY selective package.json بدون دایرکتوری‌های کامل
+
+**راه‌حل:** COPY کامل workspace source (مثل Dockerfile قدیمی)
 
 ---
 
 ## فایل‌های کلیدی
 
-### ساختار جدید
 ```
 docker/
+├── docker-bake.hcl           # ✅ آماده
 ├── unified/
-│   ├── Dockerfile.nextjs    # Next.js apps (etebar, payroll, ai-print)
-│   └── Dockerfile.nestjs     # NestJS API (ai-print-api)
-└── docker-bake.hcl           # Build orchestration
+│   ├── Dockerfile.nextjs     # ❌ نیاز به fix
+│   └── Dockerfile.nestjs     # ❌ نیاز به fix
+└── prod/
+    ├── Dockerfile            # ✅ کار می‌کنه (Next.js)
+    └── Dockerfile.api        # ✅ کار می‌کنه (NestJS)
 
 scripts/
-├── turbo-build.sh            # Build & push با bake
-├── turbo-deploy.sh           # Selective deploy
-└── turbo-rollback.sh         # Rollback helper
-```
-
-### ساختار قدیمی (حفظ می‌شود)
-```
-docker/prod/
-├── Dockerfile                # قدیمی - Next.js
-└── Dockerfile.api            # قدیمی - NestJS
-
-scripts/
-├── build-and-push.sh         # قدیمی
-└── deploy.sh                 # قدیمی
+├── turbo-build.sh            # ✅ آماده
+├── turbo-deploy.sh           # ✅ آماده
+└── turbo-rollback.sh         # ✅ آماده
 ```
 
 ---
 
-## Dockerfiles جدید - ویژگی‌های کلیدی
+## دستورات مهم
 
-### Dockerfile.nextjs
-```dockerfile
-# Stage 1: turbo prune
-FROM node:22-bookworm AS pruner
-RUN npm i -g pnpm@10 turbo
-COPY . .
-ARG APP_NAME
-RUN turbo prune --scope=@atlas/${APP_NAME} --docker
-
-# Stage 2: deps (کش می‌شود)
-FROM node:22-bookworm AS deps
-COPY --from=pruner /app/out/json/ .
-RUN pnpm install --frozen-lockfile
-
-# Stage 3: builder
-COPY --from=pruner /app/out/full/ .
-RUN pnpm turbo build --filter=@atlas/${APP_NAME}
-
-# Stage 4: runner (standalone)
-FROM node:22-slim
-COPY --from=builder /app/apps/${APP_NAME}/.next/standalone ./
-CMD ["node", "server.js"]
-```
-
-**مزایا:**
-- Context از 2GB به 200MB
-- Cache hit برای deps
-- Image از 800MB به 400MB
-- Build time 60% کمتر
-
-### Dockerfile.nestjs
-```dockerfile
-# مشابه Dockerfile.api قدیمی ولی با turbo prune
-```
-
----
-
-## docker-bake.hcl - Build Orchestration
-
-```hcl
-# Build موازی همه services
-group "default" {
-  targets = ["etebar", "payroll", "ai-print", "ai-print-api"]
-}
-
-# Registry cache مشترک
-target "common" {
-  cache-from = ["type=registry,ref=registry.aatilis.ir/atlas/cache:buildcache"]
-  cache-to = ["type=registry,ref=registry.aatilis.ir/atlas/cache:buildcache,mode=max"]
-}
-```
-
-**مزایا:**
-- Build های موازی (4x سریع‌تر)
-- Cache sharing بین تیم
-- یک کامند برای همه
-
----
-
-## Scripts - دستورات اصلی
-
-### turbo-build.sh
+### Server Info
 ```bash
-# Build یک service
+# Server details
+Host: 193.151.145.132
+Port: 2488
+User: saeed
+Path: ~/projects/atlas-platform
+Registry: registry.aatilis.ir/atlas
+```
+
+### SSH و Git
+```bash
+# اتصال
+ssh -p 2488 193.151.145.132
+
+# Pull آخرین تغییرات
+cd ~/projects/atlas-platform && git pull
+
+# آخرین commit
+git log --oneline -3
+# b011684 wip(ci): debugging Docker build
+# 96a066e feat(ci): add Turborepo modern CI/CD pipeline
+```
+
+### Build Commands
+```bash
+# Bake (نیاز به buildx)
 ./scripts/turbo-build.sh etebar
 
-# Build و push همه
-./scripts/turbo-build.sh all --push
-
-# Build با tag خاص
-TAG=v1.2.3 ./scripts/turbo-build.sh all --push
-```
-
-### turbo-deploy.sh
-```bash
-# Deploy فقط تغییرات
-./scripts/turbo-deploy.sh
-
-# Deploy با commit range خاص
-./scripts/turbo-deploy.sh HEAD~5..HEAD
-```
-
-**Logic:**
-- git diff برای یافتن فایل‌های تغییر یافته
-- اگر `apps/etebar/` تغییر کرده → deploy etebar
-- اگر `packages/core/` تغییر کرده → deploy همه
-- اگر فقط `apps/ai-print/` → فقط ai-print
-
----
-
-## Workflow پیاده‌سازی
-
-### ✅ Phase 0: Planning (تمام شد)
-- [x] طراحی معماری
-- [x] نوشتن TURBOREPO_V2.md
-- [x] نوشتن TURBOREPO_SUMMARY.md
-
-### 🔄 Phase 1: Dockerfiles
-```bash
-# ایجاد دایرکتوری
-mkdir -p docker/unified
-
-# ایجاد Dockerfile.nextjs
-# - Base از docker/prod/Dockerfile
-# - اضافه turbo prune
-# - اضافه standalone output
-
-# ایجاد Dockerfile.nestjs
-# - Base از docker/prod/Dockerfile.api
-# - اضافه turbo prune
-# - سادهسازی
-
-# ایجاد docker-bake.hcl
-# - تعریف targets
-# - تنظیم cache
-
-# تست
-docker buildx bake -f docker/docker-bake.hcl etebar
-```
-
-### 🔄 Phase 2: Scripts
-```bash
-# ایجاد turbo-build.sh
-# - Wrapper برای docker bake
-# - Git SHA tagging
-# - Push logic
-
-# ایجاد turbo-deploy.sh
-# - Git diff detection
-# - Selective compose pull/up
-# - Health check
-
-# ایجاد turbo-rollback.sh
-# - Tag lookup
-# - Compose down/up
-# - Verification
-
-# تست
-./scripts/turbo-build.sh etebar
-./scripts/turbo-deploy.sh
-```
-
-### 🔄 Phase 3: Integration
-```bash
-# به‌روزرسانی turbo.json
-# - اضافه docker:build task
-# - اضافه docker:push task
-
-# Documentation
-# - به‌روزرسانی README
-# - به‌روزرسانی AGENTS.md
-
-# تست end-to-end
-./scripts/turbo-build.sh all --push
-# (روی سرور)
-./scripts/turbo-deploy.sh
+# Direct build (fallback)
+docker build -f docker/prod/Dockerfile \
+  --build-arg APP_NAME=etebar \
+  --network=host \
+  -t registry.aatilis.ir/atlas/etebar:latest \
+  .
 ```
 
 ---
 
-## مقایسه سریع
+## Plan پیشنهادی
 
-| | قبلی | جدید |
-|---|---|---|
-| **Build time** | 30 دقیقه | 8 دقیقه (اول) / 2 دقیقه (cache) |
-| **Context** | 2GB | 200MB |
-| **Image size** | 800MB | 400MB |
-| **Parallel** | ❌ | ✅ |
-| **Cache** | ❌ | ✅ Registry |
-| **Selective deploy** | ❌ | ✅ |
+### گزینه A: سریع (30 دقیقه)
+1. نصب buildx روی سرور
+2. استفاده از `docker/prod/Dockerfile` مستقیم
+3. تست build + push
+4. تست deploy
+
+### گزینه B: بهینه (60 دقیقه)
+1. Fix Dockerfile.nextjs با COPY explicit
+2. تست local
+3. نصب buildx
+4. تست server
+5. Deploy
+
+### گزینه C: Hybrid (45 دقیقه)
+1. نصب buildx
+2. کپی Dockerfile قدیمی به unified/
+3. Update docker-bake.hcl برای استفاده از unified/
+4. تست و deploy
+
+**توصیه:** گزینه C - ترکیب سرعت و سازگاری با معماری جدید
 
 ---
 
-## دستورات تست سریع
+## Checkpoints
 
+### Pre-Session Check
 ```bash
-# Checkpoint 1: Dockerfiles
-ls docker/unified/Dockerfile.{nextjs,nestjs}
-docker buildx bake -f docker/docker-bake.hcl etebar --progress=plain
-
-# Checkpoint 2: Scripts
+# فایل‌ها موجود؟
+ls docker/unified/Dockerfile.nextjs
+ls docker/docker-bake.hcl
 ls scripts/turbo-*.sh
-./scripts/turbo-build.sh etebar
 
-# Checkpoint 3: End-to-end
-./scripts/turbo-build.sh all --push
-# (روی سرور) ./scripts/turbo-deploy.sh
+# Git sync؟
+git status
+git log --oneline -1
 ```
 
----
-
-## نکات مهم
-
-1. **همیشه قدیمی را نگه دار** - فایل‌های prod/Dockerfile باقی می‌مانند
-2. **تست قبل از migrate** - دو سیستم موازی کار می‌کنند
-3. **Context matters** - ترتیب COPY در Dockerfile مهم است
-4. **Git SHA tagging** - هر image با commit قابل ردیابی
-5. **Health check** - بعد از deploy همیشه چک کن
-
----
-
-## Session Recovery
-
-اگر session قطع شد، بررسی کن:
-
+### Post-Build Check
 ```bash
-# Phase 1 تمام شده؟
-test -f docker/unified/Dockerfile.nextjs && echo "Phase 1 done"
+# Image ساخته شد؟
+docker images | grep etebar
 
-# Phase 2 تمام شده؟
-test -f scripts/turbo-build.sh && echo "Phase 2 done"
+# Container کار می‌کنه؟
+docker run --rm -p 3000:3000 registry.aatilis.ir/atlas/etebar:latest
 
-# Phase 3 تمام شده؟
-grep -q "docker:build" turbo.json && echo "Phase 3 done"
+# Registry push؟
+docker push registry.aatilis.ir/atlas/etebar:latest
 ```
 
-جای خالی را از TURBOREPO_V2.md بخوان و ادامه بده.
+---
+
+## مستندات بیشتر
+
+برای جزئیات کامل: `docs/core/TURBOREPO_V2.md`
+
+برای تاریخچه: `docs/core/TURBOREPO.md` (legacy)
+
+---
+
+## نکات Session بعدی
+
+1. **شروع با buildx install** - بدون این هیچ چیز کار نمی‌کنه
+2. **از Dockerfile قدیمی استفاده کن** - زمان debug صرفه‌جویی می‌شه
+3. **بعد optimize کن** - اول کار کنه، بعد سریع کنه
+4. **Registry cache فعال کن** - بعد از اولین build موفق
+5. **Document کن** - هر مشکل جدید را در TURBOREPO_V2.md بنویس
