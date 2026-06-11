@@ -8,6 +8,7 @@ import { toJalali } from '@atlas/persian-date'
 import { FileText, Printer, Download, QrCode } from 'lucide-react'
 import { formatCurrency } from '@/lib/utils'
 import QRCodeLib from 'qrcode'
+import Link from 'next/link'
 
 interface IntroductionCardProps {
   introduction: {
@@ -58,14 +59,6 @@ export function IntroductionCard({
     generateQR()
   }, [purchaseRequestId])
 
-  const handlePrint = () => {
-    window.open(`/dashboard/introductions/${introduction.id}/print`, '_blank')
-  }
-
-  const handleDownloadPDF = () => {
-    window.open(`/dashboard/introductions/${introduction.id}/print`, '_blank')
-  }
-
   const statusVariant = introduction.status === 'ACTIVE' ? 'success' : 'secondary'
   const statusLabel = 
     introduction.status === 'ACTIVE' ? 'فعال' : 
@@ -85,7 +78,11 @@ export function IntroductionCard({
         {/* QR Code */}
         {qrDataUrl && (
           <div className="flex flex-col items-center gap-3 p-4 bg-muted/30 rounded-lg">
-            <img src={qrDataUrl} alt="QR Code" className="rounded-lg border bg-white" />
+            <img
+              src={qrDataUrl}
+              alt="QR Code"
+              className="rounded-lg border bg-white"
+            />
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <QrCode className="h-3 w-3" />
               <span>فروشگاه با اسکن می‌تواند جزئیات را مشاهده کند</span>
@@ -97,7 +94,9 @@ export function IntroductionCard({
         <div className="space-y-2 text-sm">
           <div className="flex justify-between items-center">
             <span className="text-muted-foreground">شماره معرفی‌نامه:</span>
-            <Badge variant="outline" className="font-mono">{introduction.introNumber}</Badge>
+            <Badge variant="outline" className="font-mono">
+              {introduction.introNumber}
+            </Badge>
           </div>
           <div className="flex justify-between items-center">
             <span className="text-muted-foreground">وضعیت:</span>
@@ -105,7 +104,9 @@ export function IntroductionCard({
           </div>
           <div className="flex justify-between">
             <span className="text-muted-foreground">پرسنل:</span>
-            <span className="font-medium">{personnel.firstName} {personnel.lastName}</span>
+            <span className="font-medium">
+              {personnel.firstName} {personnel.lastName}
+            </span>
           </div>
           <div className="flex justify-between">
             <span className="text-muted-foreground">فروشگاه:</span>
@@ -113,30 +114,46 @@ export function IntroductionCard({
           </div>
           <div className="flex justify-between items-center">
             <span className="text-muted-foreground">اعتبار:</span>
-            <Badge variant="success">{formatCurrency(Number(introduction.monthlyLimit))}</Badge>
+            <Badge variant="success">
+              {formatCurrency(Number(introduction.monthlyLimit))}
+            </Badge>
           </div>
           <div className="flex justify-between">
             <span className="text-muted-foreground">تاریخ صدور:</span>
-            <span className="font-medium">{toJalali(new Date(introduction.issueDate))}</span>
+            <span className="font-medium">
+              {toJalali(new Date(introduction.issueDate))}
+            </span>
           </div>
           <div className="flex justify-between">
             <span className="text-muted-foreground">تاریخ انقضا:</span>
-            <span className="font-medium">{toJalali(new Date(introduction.expiryDate))}</span>
+            <span className="font-medium">
+              {toJalali(new Date(introduction.expiryDate))}
+            </span>
           </div>
         </div>
 
         {/* دکمه‌های چاپ */}
         <div className="flex gap-2">
-          <Button onClick={handlePrint} className="flex-1">
-            <Printer className="me-2 h-4 w-4" />
-            چاپ
-          </Button>
-          <Button onClick={handleDownloadPDF} variant="outline" className="flex-1">
-            <Download className="me-2 h-4 w-4" />
-            PDF
-          </Button>
+          <Link
+            href={`/dashboard/introductions/${introduction.id}/print`}
+            className="flex-1"
+          >
+            <Button variant="primary" className="w-full">
+              <Printer className="me-2 h-4 w-4" />
+              چاپ
+            </Button>
+          </Link>
+          <Link
+            href={`/dashboard/introductions/${introduction.id}/print`}
+            className="flex-1"
+          >
+            <Button variant="outline" className="w-full">
+              <Download className="me-2 h-4 w-4" />
+              PDF
+            </Button>
+          </Link>
         </div>
       </CardContent>
     </Card>
-  )
+  );
 }

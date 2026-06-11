@@ -27,11 +27,20 @@ build_app() {
   local BUILD_ARGS="--build-arg APP_NAME=$APP_NAME --build-arg NPM_REGISTRY=$NPM_REGISTRY"
   
   echo "🔨 Building $APP_NAME..."
+  
+  # Clean .next to prevent cache issues
+  if [ -d "$PROJECT_ROOT/apps/$APP_NAME/.next" ]; then
+    echo "🧹 Cleaning .next directory for $APP_NAME..."
+    sudo rm -rf "$PROJECT_ROOT/apps/$APP_NAME/.next" 2>/dev/null || rm -rf "$PROJECT_ROOT/apps/$APP_NAME/.next"
+  fi
+  
   if [ "$APP_NAME" = "ai-print" ]; then
     BUILD_ARGS="$BUILD_ARGS --build-arg NEXT_PUBLIC_API_BASE_URL=${AIPRINT_PUBLIC_API_BASE_URL}"
   fi
   
   docker build \
+    --no-cache \
+    --pull \
     --network=host \
     $BUILD_ARGS \
     -f "$PROJECT_ROOT/docker/prod/Dockerfile" \
@@ -45,6 +54,8 @@ build_app() {
 build_api() {
   echo "🔨 Building ai-print-api..."
   docker build \
+    --no-cache \
+    --pull \
     --network=host \
     --build-arg NPM_REGISTRY="$NPM_REGISTRY" \
     -f "$PROJECT_ROOT/docker/prod/Dockerfile.api" \

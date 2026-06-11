@@ -47,7 +47,7 @@ export default async function IntroductionPrintPage({ params }: PageProps) {
       
       <div className="mx-auto min-h-screen max-w-4xl p-8 print:bg-white print:p-0">
         <div className="print-hidden mx-auto mb-4 flex max-w-4xl items-center justify-between">
-          <Link href={`/dashboard/introductions/${item.id}`} className="rounded-md border border-border bg-background px-4 py-2 text-sm">بازگشت</Link>
+          <Link href={`/dashboard/purchase-requests/${item.purchaseRequestId}`} className="rounded-md border border-border bg-background px-4 py-2 text-sm">بازگشت</Link>
           <PrintButton />
         </div>
         

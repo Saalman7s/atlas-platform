@@ -1,106 +1,82 @@
-# Turborepo Integration Guide
+# Turborepo Integration - Legacy Documentation
 
-## ✅ وضعیت: کامل شد - Turborepo و NestJS build کار می‌کنند
+⚠️ **این سند مربوط به integration اولیه Turborepo است.**
 
-## خلاصه پیشرفت
-
-### ✅ کارهای انجام شده:
-
-1. **Turborepo نصب و پیکربندی شد:**
-   - `pnpm add -D turbo -w` ✓
-   - `turbo.json` ساخته شد ✓
-   - `package.json` آپدیت شد: `"packageManager": "pnpm@10.33.0"` ✓
-   - Root scripts به `turbo run build` تغییر کرد ✓
-
-2. **TypeScript تنظیمات:**
-   - `packages/tsconfig.base.json`: حذف `ignoreDeprecations: "6.0"` (با TS 5.9.3 سازگار نیست) ✓
-   - `services/ai-print-api/tsconfig.json`: حذف `ignoreDeprecations: "6.0"` ✓
-   - تمام پکیج‌های workspace دارای `composite: true` و `declarationMap: true` هستند ✓
-
-3. **Package.json exports field:**
-   - `@aipp/core` ✓
-   - `@aipp/prompt-engine` ✓
-   - `@aipp/ai-providers` ✓
-   - `@aipp/image-pipeline` ✓
-   - `@atlas/wp` ✓
-
-4. **Docker تنظیمات:**
-   - `docker/core/Dockerfile`: pnpm به `10.33.0` آپدیت شد ✓
-   - `docker/prod/Dockerfile.api`: pnpm به `10.33.0` آپدیت شد ✓
-   - `docker/prod/Dockerfile.api`: `turbo.json` به COPY اضافه شد ✓
-   - `docker-compose.dev.yml`: `turbo.json` به volumes اضافه شد ✓
-   - `docker-compose.dev.yml`: command به `pnpm turbo run build` تغییر کرد ✓
-   - Build command path اصلاح شد: `node dist/main.js` (نه `dist/services/ai-print-api/src/main.js`) ✓
-
-5. **Turborepo کار می‌کند:**
-   - تمام workspace packages با Turbo build می‌شوند ✓
-   - Cache hit عملکرد دارد: `>>> FULL TURBO` ✓
-   - Dependency graph به درستی resolve می‌شود ✓
+برای pipeline جدید به `TURBOREPO_V2.md` مراجعه کنید.
 
 ---
 
-## ✅ مشکل NestJS Build حل شد
+## وضعیت فعلی
 
-### علت مشکل:
+✅ Turborepo با موفقیت integrate شده و کار می‌کند.
 
-`incremental: true` در `tsconfig.json` باعث می‌شد TypeScript از `tsconfig.tsbuildinfo` قدیمی استفاده کنه و فکر کنه همه چیز build شده. وقتی این فایل قدیمی بود، TypeScript هیچ فایلی emit نمی‌کرد.
+### نتایج:
+- Build time با cache: 86ms (FULL TURBO)
+- Build time بدون cache: ~4.9s
+- Dependency graph صحیح
+- NestJS build مشکلش حل شد
 
-### راه‌حل:
+---
 
-1. **حذف `incremental: true` از tsconfig.json**: این گزینه با monorepo و Turborepo مشکل داره
-2. **اضافه کردن `clean` script**: `pnpm clean` حالا dist و tsbuildinfo را پاک می‌کنه
-3. **`deleteOutDir: true` در nest-cli.json**: قبل از هر build، dist/ پاک می‌شه
+## مشکلات حل‌شده
 
-### تغییرات نهایی:
+### 1. NestJS Build Issue
+**مشکل:** `dist/` ساخته نمی‌شد
+**علت:** `incremental: true` در tsconfig
+**حل:** حذف incremental + اضافه clean script
 
-**`services/ai-print-api/tsconfig.json`:**
-- حذف `incremental: true` ✓
+### 2. TypeScript Deprecation
+**مشکل:** `ignoreDeprecations: "6.0"` با TS 5.9.3 کار نمی‌کرد
+**حل:** حذف این option
 
-**`services/ai-print-api/package.json`:**
-- اضافه `"clean": "rm -rf dist tsconfig.tsbuildinfo"` ✓
+### 3. Package Exports
+**مشکل:** Turborepo نمی‌تونست modules را resolve کنه
+**حل:** اضافه `exports` field به package.json
 
-**`docker-compose.dev.yml`:**
-- ساده‌سازی command: از `--filter=@aipp/core --filter=@atlas/wp ...` به `--filter=@atlas/ai-print-api` (Turborepo خودش dependencies را build می‌کنه) ✓
-- اصلاح `$$disconnect()` به `$disconnect()` در seed script ✓
+---
 
-**`docker/prod/Dockerfile.api`:**
-- ساده‌سازی build command: از manual filters به `--filter=@atlas/ai-print-api` ✓
+## تنظیمات فعلی
 
-### تست:
-
-```bash
-cd services/ai-print-api && pnpm clean && pnpm build
-# ✅ dist/main.js ساخته می‌شود
-
-pnpm turbo run build --filter=@atlas/ai-print-api
-# ✅ همه dependencies build می‌شوند و cache کار می‌کند
+### turbo.json
+```json
+{
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".next/**", "build/**"]
+    }
+  }
+}
 ```
 
----
-
-## راه‌حل‌های پیشنهادی برای session بعدی
-
-1. **بررسی include/exclude در tsconfig.json**: شاید TypeScript فایل‌ها را ignore می‌کند
-2. **حذف کامل incremental و composite**: شاید tsbuildinfo مانع emit شود
-3. ~~**استفاده از tsconfig.build.json جداگانه**: NestJS معمولاً از tsconfig.build.json استفاده می‌کند~~ (نیازی نبود)
-4. ~~**بررسی nest-cli.json**: شاید compiler options دیگری نیاز باشد~~ (deleteOutDir کافی بود)
-5. ~~**تست با tsc بدون nest CLI**: `npx tsc -p tsconfig.json --noEmit false`~~ (این کار کرد و مشکل را نشان داد)
+### Docker
+- pnpm@10.33.0
+- turbo.json mounted در dev
+- Command ساده‌شده با Turborepo
 
 ---
 
-## فایل‌های تغییر یافته
+## Migration به V2
 
-- `turbo.json` (ساخته شد)
-- `package.json` (packageManager + scripts)
-- `packages/tsconfig.base.json` (حذف ignoreDeprecations)
-- `packages/ai-print/*/package.json` (اضافه exports field)
-- `packages/core/wp/package.json` (اضافه exports field)
-- `services/ai-print-api/tsconfig.json` (حذف references، تغییر module/moduleResolution)
-- `services/ai-print-api/nest-cli.json` (اضافه webpack: false)
-- `docker/core/Dockerfile` (pnpm@10.33.0)
-- `docker/prod/Dockerfile.api` (pnpm@10.33.0 + turbo.json)
-- `docker-compose.dev.yml` (turbo command + turbo.json mount + path fix)
-- `services/ai-print-api/tsconfig.json` (حذف incremental)
-- `services/ai-print-api/package.json` (اضافه clean script)
-- `docker-compose.dev.yml` (ساده‌سازی command با Turborepo)
-- `docker/prod/Dockerfile.api` (ساده‌سازی build command)
+برای استفاده از features جدید (Docker Bake, Selective Deploy):
+1. بخوان `TURBOREPO_V2.md`
+2. بخوان `TURBOREPO_SUMMARY.md`
+3. دنبال کن Phase 1-4
+
+---
+
+## دستورات فعلی
+
+```bash
+# Build با Turborepo
+pnpm turbo run build
+
+# Build یک package
+pnpm turbo run build --filter=@atlas/etebar
+
+# Force rebuild
+pnpm turbo run build --force
+
+# Clean
+cd services/ai-print-api && pnpm clean
+```

@@ -1,0 +1,103 @@
+# Unified Dockerfile for Next.js apps (etebar, payroll, ai-print)
+# Uses turbo prune for minimal context and multi-stage caching
+
+ARG NODE_VERSION=22
+ARG NPM_REGISTRY=http://192.168.1.72:8081/repository/npm/
+
+# ── Stage 1: Pruner (extract minimal workspace) ────────────
+FROM node:${NODE_VERSION}-bookworm AS pruner
+
+RUN npm install -g pnpm@10.33.0 turbo --registry ${NPM_REGISTRY}
+
+WORKDIR /app
+COPY . .
+
+ARG APP_NAME
+RUN turbo prune --scope=@atlas/${APP_NAME} --docker
+
+# ── Stage 2: Dependencies (heavily cached) ─────────────────
+FROM node:${NODE_VERSION}-bookworm AS deps
+
+ARG NPM_REGISTRY
+RUN npm install -g pnpm@10.33.0 --registry ${NPM_REGISTRY}
+
+WORKDIR /app
+
+# Copy lockfile and package.json files from prune
+COPY --from=pruner /app/out/json/ .
+COPY --from=pruner /app/out/pnpm-lock.yaml ./pnpm-lock.yaml
+COPY docker/.npmrc .npmrc
+
+# Install dependencies
+RUN pnpm install --frozen-lockfile --registry ${NPM_REGISTRY}
+
+# ── Stage 3: Builder (compile app) ─────────────────────────
+FROM node:${NODE_VERSION}-bookworm AS builder
+
+ARG NPM_REGISTRY
+RUN npm install -g pnpm@10.33.0 --registry ${NPM_REGISTRY}
+
+WORKDIR /app
+
+# Copy dependencies from deps stage
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/pnpm-lock.yaml ./pnpm-lock.yaml
+
+# Copy full source from prune
+COPY --from=pruner /app/out/full/ .
+COPY turbo.json turbo.json
+COPY docker/.npmrc .npmrc
+
+ARG APP_NAME
+
+# Copy Prisma engines for build-time generation
+COPY .prisma-engines/schema-engine-debian-openssl-3.0.x /prisma-engines/schema-engine
+COPY .prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node /prisma-engines/libquery_engine.so.node
+RUN chmod +x /prisma-engines/schema-engine
+
+ENV PRISMA_SCHEMA_ENGINE_BINARY=/prisma-engines/schema-engine
+ENV PRISMA_QUERY_ENGINE_LIBRARY=/prisma-engines/libquery_engine.so.node
+ENV PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1
+
+# Generate Prisma client (if app uses database)
+RUN if [ -f "apps/${APP_NAME}/prisma/schema.prisma" ]; then \
+      cd apps/${APP_NAME} && npx prisma generate; \
+    fi
+
+# Build with Turborepo (standalone output enabled)
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN pnpm turbo build --filter=@atlas/${APP_NAME}
+
+# ── Stage 4: Runner (minimal production) ───────────────────
+FROM node:${NODE_VERSION}-slim AS runner
+
+WORKDIR /app
+
+ARG APP_NAME
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+
+# Create non-root user
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 nextjs
+
+# Copy Prisma engines for runtime
+COPY --from=builder /prisma-engines/libquery_engine.so.node /prisma-engines/libquery_engine.so.node
+ENV PRISMA_QUERY_ENGINE_LIBRARY=/prisma-engines/libquery_engine.so.node
+ENV PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1
+
+# Copy standalone output
+COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP_NAME}/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP_NAME}/.next/static ./apps/${APP_NAME}/.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP_NAME}/public ./apps/${APP_NAME}/public
+
+# Copy Prisma schema (for migrations at runtime if needed)
+COPY --from=builder /app/apps/${APP_NAME}/prisma ./apps/${APP_NAME}/prisma
+
+USER nextjs
+
+EXPOSE 3000
+ENV PORT=3000
+ENV HOSTNAME="0.0.0.0"
+
+CMD ["node", "apps/${APP_NAME}/server.js"]

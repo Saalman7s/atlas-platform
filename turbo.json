@@ -3,7 +3,17 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "build/**"]
+      "outputs": ["dist/**", ".next/**", "build/**"],
+      "env": ["NEXT_PUBLIC_*", "NODE_ENV"]
+    },
+    "docker:build": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "inputs": ["docker/**", "Dockerfile*", ".dockerignore"]
+    },
+    "docker:push": {
+      "dependsOn": ["docker:build"],
+      "cache": false
     },
     "dev": {
       "cache": false,
