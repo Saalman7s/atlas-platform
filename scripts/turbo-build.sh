@@ -38,6 +38,7 @@ fi
 if [ "$SERVICE" = "all" ]; then
   echo "📦 Building all services..."
   docker buildx bake \
+    --allow=network.host \
     -f docker/docker-bake.hcl \
     --set "*.tags=$REGISTRY/etebar:$TAG" \
     --set "*.tags=$REGISTRY/etebar:latest" \
@@ -51,6 +52,7 @@ if [ "$SERVICE" = "all" ]; then
 else
   echo "📦 Building $SERVICE..."
   docker buildx bake \
+    --allow=network.host \
     -f docker/docker-bake.hcl \
     "$SERVICE" \
     --set "$SERVICE.tags=$REGISTRY/$SERVICE:$TAG" \
