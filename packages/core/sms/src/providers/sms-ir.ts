@@ -104,7 +104,7 @@ export class SMSIRProvider implements SMSProvider {
         }),
       })
 
-      const data: SMSIRResponse = await response.json()
+      const data = await response.json() as SMSIRResponse
 
       if (response.ok && data.status === 1) {
         return { 
@@ -181,7 +181,7 @@ export class SMSIRProvider implements SMSProvider {
         body: JSON.stringify(body),
       })
 
-      const data: SMSIRResponse = await response.json()
+      const data = await response.json() as SMSIRResponse
 
       if (response.ok && data.status === 1) {
         return { 
