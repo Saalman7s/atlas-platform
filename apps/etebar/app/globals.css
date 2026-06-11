@@ -5,10 +5,25 @@
 @custom-variant light (&:not(.dark *));
 
 @source "../../../vendor/metronic/metronic-tailwind-react-demos/components";
+@source "../../../packages/core/ui/components";
+@source "../components";
+@source "../config";
 @import "../styles/metronic/config.reui.css";
 @import "../styles/metronic/demo1.css";
 @import "../styles/metronic/keenicons/styles.css";
 @import "../styles/metronic/scrollable.css";
+
+/* ── Tailwind safelist: ensure button/spacing classes are always generated ─── */
+@source inline("px-2.5 gap-1.25 gap-1.5 h-7 h-8.5 h-10 size-8.5 min-h-7 min-h-8.5 min-h-10 w-7");
+@source inline("bg-success bg-primary bg-warning bg-destructive bg-info bg-success/10 bg-primary/10 bg-warning/10 bg-destructive/10");
+
+/* ── Auth Layout Background ─────────────────────────────────────────── */
+.auth-branded-bg {
+  background-image: url('/media/images/2600x1600/1.png');
+}
+.dark .auth-branded-bg {
+  background-image: url('/media/images/2600x1600/1-dark.png');
+}
 
 /* ── Vazirmatn Font ─────────────────────────────────────────── */
 @font-face {

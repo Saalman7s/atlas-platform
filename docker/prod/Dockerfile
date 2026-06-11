@@ -67,6 +67,9 @@ COPY --from=deps /app/node_modules ./node_modules
 
 # Copy source code
 COPY . .
+# Clean any existing .next directories to prevent cache pollution
+RUN find apps -name '.next' -type d -exec rm -rf {} + || true
+
 
 # Build @atlas/sms package
 RUN cd packages/core/sms && pnpm build

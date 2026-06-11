@@ -57,10 +57,35 @@ resolve_failed_migrations() {
 
 bring_up() {
   echo "🐳 Starting services..."
-  $COMPOSE up -d --no-build --remove-orphans
+  $COMPOSE up -d --no-build --remove-orphans --force-recreate
   echo "✅ Services started. Checking health..."
   sleep 12
   $COMPOSE ps
+  
+  # Clear nginx proxy cache to prevent serving old HTML/chunks
+  clear_nginx_cache
+}
+
+clear_nginx_cache() {
+  local cache_dir="/www/server/nginx/proxy_cache_dir"
+  
+  if [ -d "$cache_dir" ]; then
+    echo ""
+    echo "🧹 Clearing nginx proxy cache..."
+    sudo rm -rf "${cache_dir:?}"/* 2>/dev/null || true
+    sudo /www/server/nginx/sbin/nginx -s reload 2>/dev/null || true
+    echo "✅ Nginx cache cleared and reloaded"
+  fi
+  
+  # Clear Next.js server-side prerendered cache
+  echo "🧹 Clearing Next.js server cache..."
+  for service in etebar payroll ai-print; do
+    if docker ps --format '{{.Names}}' | grep -q "atlas-${service}-prod"; then
+      docker exec "atlas-${service}-prod" find "/app/apps/${service}/.next/server/app" -name '*.html' -o -name '*.rsc' 2>/dev/null | \
+        xargs -r docker exec "atlas-${service}-prod" rm -f 2>/dev/null || true
+    fi
+  done
+  echo "✅ Next.js cache cleared"
 }
 
 reset_and_seed() {

@@ -15,7 +15,13 @@ export function middleware(req: NextRequest) {
   if (isApiRoute && !isApiAuth && !isLoggedIn)
     return new NextResponse(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } })
 
-  return NextResponse.next()
+  // Apply no-cache headers to auth pages
+  const response = NextResponse.next()
+  if (isAuthPage) {
+    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0')
+  }
+  
+  return response
 }
 
 export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|fonts/).*)"] }
