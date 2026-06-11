@@ -21,12 +21,6 @@ group "default" {
 # Common configuration for all targets
 target "common" {
   context = "."
-  cache-from = [
-    "type=registry,ref=${REGISTRY}/cache:buildcache"
-  ]
-  cache-to = [
-    "type=registry,ref=${REGISTRY}/cache:buildcache,mode=max"
-  ]
   network = "host"
   args = {
     NPM_REGISTRY = "${NPM_REGISTRY}"
