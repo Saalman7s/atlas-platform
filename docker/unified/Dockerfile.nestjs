@@ -1,110 +1,86 @@
-# Unified Dockerfile for NestJS API (ai-print-api)
-# Uses turbo prune for minimal context and optimized caching
-
-ARG NODE_VERSION=22
+# ── Stage 1: builder (build all workspace packages) ───────
+FROM 192.168.1.72:5001/node:22-bookworm AS builder
 ARG NPM_REGISTRY=http://192.168.1.72:8081/repository/npm/
-
-# ── Stage 1: Pruner (extract minimal workspace) ────────────
-FROM node:${NODE_VERSION}-bookworm AS pruner
-
-RUN npm install -g pnpm@10.33.0 turbo --registry ${NPM_REGISTRY}
-
-WORKDIR /app
-COPY . .
-
-RUN turbo prune --scope=@atlas/ai-print-api --docker
-
-# ── Stage 2: Dependencies (heavily cached) ─────────────────
-FROM node:${NODE_VERSION}-bookworm AS deps
-
-ARG NPM_REGISTRY
 RUN npm install -g pnpm@10.33.0 --registry ${NPM_REGISTRY}
-
 WORKDIR /app
 
-# Copy lockfile and package.json files from prune
-COPY --from=pruner /app/out/json/ .
-COPY --from=pruner /app/out/pnpm-lock.yaml ./pnpm-lock.yaml
-COPY docker/.npmrc .npmrc
-
-# Install dependencies
-RUN pnpm install --frozen-lockfile --registry ${NPM_REGISTRY}
-
-# ── Stage 3: Builder (compile service) ─────────────────────
-FROM node:${NODE_VERSION}-bookworm AS builder
-
-ARG NPM_REGISTRY
-RUN npm install -g pnpm@10.33.0 --registry ${NPM_REGISTRY}
-
-WORKDIR /app
-
-# Copy dependencies from deps stage
-COPY --from=deps /app/node_modules ./node_modules
-COPY --from=deps /app/pnpm-lock.yaml ./pnpm-lock.yaml
-
-# Copy full source from prune
-COPY --from=pruner /app/out/full/ .
-COPY turbo.json turbo.json
+# Copy workspace config
+COPY package.json pnpm-workspace.yaml turbo.json pnpm-lock.yaml ./
 COPY docker/.npmrc .npmrc
 
 # Copy Prisma engines
-COPY .prisma-engines/schema-engine-debian-openssl-3.0.x /prisma-engines/schema-engine
+COPY .prisma-engines/schema-engine-debian-openssl-3.0.x    /prisma-engines/schema-engine
 COPY .prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node /prisma-engines/libquery_engine.so.node
 RUN chmod +x /prisma-engines/schema-engine
 
+# Set Prisma env vars
 ENV PRISMA_SCHEMA_ENGINE_BINARY=/prisma-engines/schema-engine
 ENV PRISMA_QUERY_ENGINE_LIBRARY=/prisma-engines/libquery_engine.so.node
 ENV PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1
 ENV PRISMA_GENERATE_SKIP_AUTOINSTALL=true
 
+# Copy entire workspace source
+COPY . .
+
+# Remove TypeScript project references to fix Docker build
+RUN find packages -name "tsconfig.json" -type f -exec sed -i '/"references":/,/\]/d' {} \;
+
+# Install all dependencies
+RUN pnpm install --frozen-lockfile --registry ${NPM_REGISTRY}
+
 # Generate Prisma client
 RUN cd packages/core/database && npx prisma generate --schema=prisma/ai-print/schema.prisma
 
-# Clean stale TypeScript incremental cache
+# Avoid stale TypeScript incremental metadata from the build context making tsc
+# skip emits while dist output is absent inside the image.
 RUN find packages services/ai-print-api -name "*.tsbuildinfo" -delete && \
-    find packages/ai-print packages/core/wp services/ai-print-api -type d -name dist -prune -exec rm -rf {} + || true
+    find packages/ai-print packages/core/wp services/ai-print-api -type d -name dist -prune -exec rm -rf {} +
 
-# Build with Turborepo
-RUN pnpm turbo build --filter=@atlas/ai-print-api
+# Build all workspace packages using Turborepo
+RUN pnpm turbo run build --filter=@atlas/ai-print-api...
 
-# ── Stage 4: Runner (minimal production) ───────────────────
-FROM node:${NODE_VERSION}-slim AS runner
+# Replace workspace symlinks with actual built packages
+RUN rm -rf /app/node_modules/@atlas/wp && \
+    mkdir -p /app/node_modules/@atlas && \
+    cp -r /app/packages/core/wp /app/node_modules/@atlas/wp && \
+    rm -rf /app/node_modules/@aipp && \
+    mkdir -p /app/node_modules/@aipp && \
+    cp -r /app/packages/ai-print/core /app/node_modules/@aipp/core && \
+    cp -r /app/packages/ai-print/prompt-engine /app/node_modules/@aipp/prompt-engine && \
+    cp -r /app/packages/ai-print/ai-providers /app/node_modules/@aipp/ai-providers && \
+    cp -r /app/packages/ai-print/image-pipeline /app/node_modules/@aipp/image-pipeline
 
+# ── Stage 2: runner (minimal production image) ────────────
+FROM 192.168.1.72:5001/node:22-bookworm AS runner
 WORKDIR /app
-
 ENV NODE_ENV=production
+ENV PORT=4010
+ENV HOSTNAME=0.0.0.0
 
 # Create non-root user
-RUN addgroup --system --gid 1001 nestjs && \
+RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nestjs
 
-# Copy Prisma engines for runtime
-COPY --from=builder /prisma-engines/schema-engine /prisma-engines/schema-engine
-COPY --from=builder /prisma-engines/libquery_engine.so.node /prisma-engines/libquery_engine.so.node
-RUN chmod +x /prisma-engines/schema-engine
+# Copy built app and node_modules
+COPY --from=builder --chown=nestjs:nodejs /app/services/ai-print-api/dist ./dist
+COPY --from=builder --chown=nestjs:nodejs /app/services/ai-print-api/package.json ./package.json
+COPY --from=builder --chown=nestjs:nodejs /app/services/ai-print-api/prisma ./prisma
+COPY --from=builder --chown=nestjs:nodejs /app/node_modules ./node_modules
 
-ENV PRISMA_SCHEMA_ENGINE_BINARY=/prisma-engines/schema-engine
+# Copy Prisma engines for runtime
+COPY --from=builder --chown=nestjs:nodejs /prisma-engines/libquery_engine.so.node /prisma-engines/libquery_engine.so.node
+COPY --from=builder --chown=nestjs:nodejs /prisma-engines/schema-engine           /prisma-engines/schema-engine
 ENV PRISMA_QUERY_ENGINE_LIBRARY=/prisma-engines/libquery_engine.so.node
+ENV PRISMA_SCHEMA_ENGINE_BINARY=/prisma-engines/schema-engine
 ENV PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1
 
-# Copy runtime dependencies (workspace packages as directories, not symlinks)
-COPY --from=builder --chown=nestjs:nestjs /app/node_modules ./node_modules
-COPY --from=builder --chown=nestjs:nestjs /app/packages/core/database/node_modules/@prisma ./node_modules/@prisma
-COPY --from=builder --chown=nestjs:nestjs /app/packages ./node_modules/@atlas/
-COPY --from=builder --chown=nestjs:nestjs /app/packages ./node_modules/@aipp/
-
-# Copy built service
-COPY --from=builder --chown=nestjs:nestjs /app/services/ai-print-api/dist ./services/ai-print-api/dist
-COPY --from=builder --chown=nestjs:nestjs /app/services/ai-print-api/package.json ./services/ai-print-api/
-
-# Copy Prisma schema
-COPY --from=builder --chown=nestjs:nestjs /app/packages/core/database/prisma ./packages/core/database/prisma
+COPY docker/prod/entrypoint.api.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
 
 USER nestjs
-
 EXPOSE 4010
-ENV PORT=4010
 
-WORKDIR /app/services/ai-print-api
+HEALTHCHECK --interval=30s --timeout=10s --retries=5 \
+  CMD curl -f http://localhost:4010/api/v1/health/live || exit 1
 
-CMD ["node", "dist/main.js"]
+ENTRYPOINT ["/entrypoint.sh"]
