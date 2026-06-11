@@ -10,7 +10,7 @@ variable "REGISTRY" {
 }
 
 variable "NPM_REGISTRY" {
-  default = "http://192.168.1.72:8081/repository/npm/"
+  default = "https://hub.megan.ir/npm/"
 }
 
 # Build all services by default
