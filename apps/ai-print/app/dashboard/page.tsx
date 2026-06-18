@@ -1,8 +1,12 @@
+// Source: vendor/metronic/.../store-admin/dashboard (pattern)
 'use client';
 
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Activity, FileImage, Package, ReceiptText } from 'lucide-react';
+import { Container } from '@/components/common/container';
+import { Card, CardHeader, CardHeading, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { aippRequest } from '@/lib/aipp-client';
 import type {
   AippAnalytics,
@@ -35,121 +39,201 @@ export default function DashboardPage() {
   const analyticsData = analytics.data?.data;
   const providerData = providers.data?.data ?? [];
   const metricData = metrics.data?.data;
-  const hasError = analytics.isError || providers.isError || metrics.isError;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold">نمای کلی عملیات</h1>
-          <p className="text-sm text-muted-foreground">
-            آمار لحظه‌ای پردازش سفارش‌ها و سلامت صف
-          </p>
-        </div>
-        <Link
-          href="/dashboard/orders/new"
-          className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
-        >
-          ثبت سفارش جدید
-        </Link>
-      </div>
-
-      {hasError && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-          دریافت اطلاعات داشبورد ناموفق بود.
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-border bg-card p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">کل سفارش‌ها</span>
-            <Package className="size-4 text-primary" />
-          </div>
-          <p className="text-2xl font-bold">
-            {analyticsData ? toman(analyticsData.ordersCount) : '...'}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-border bg-card p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">کل Jobها</span>
-            <Activity className="size-4 text-primary" />
-          </div>
-          <p className="text-2xl font-bold">
-            {analyticsData ? toman(analyticsData.jobsCount) : '...'}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-border bg-card p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">فایل‌های خروجی</span>
-            <FileImage className="size-4 text-primary" />
-          </div>
-          <p className="text-2xl font-bold">
-            {analyticsData ? toman(analyticsData.filesCount) : '...'}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-border bg-card p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">درآمد کل (تومان)</span>
-            <ReceiptText className="size-4 text-primary" />
-          </div>
-          <p className="text-2xl font-bold">
-            {analyticsData ? toman(analyticsData.totalRevenue) : '...'}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <div className="rounded-xl border border-border bg-card p-4">
-          <h2 className="mb-3 text-base font-semibold">وضعیت صف</h2>
-          <div className="grid grid-cols-3 gap-3 text-center">
-            <div className="rounded-lg bg-muted p-3">
-              <p className="text-xs text-muted-foreground">Pending</p>
-              <p className="mt-1 text-lg font-semibold">
-                {metricData ? toman(metricData.queue.pendingJobs) : '...'}
-              </p>
-            </div>
-            <div className="rounded-lg bg-muted p-3">
-              <p className="text-xs text-muted-foreground">Running</p>
-              <p className="mt-1 text-lg font-semibold">
-                {metricData ? toman(metricData.queue.runningJobs) : '...'}
-              </p>
-            </div>
-            <div className="rounded-lg bg-muted p-3">
-              <p className="text-xs text-muted-foreground">Queue Lag (s)</p>
-              <p className="mt-1 text-lg font-semibold">
-                {metricData ? toman(metricData.queue.queueLagSeconds) : '...'}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-border bg-card p-4">
-          <h2 className="mb-3 text-base font-semibold">سلامت Providerها</h2>
-          <div className="space-y-2">
-            {providerData.length === 0 && (
-              <p className="text-sm text-muted-foreground">داده‌ای ثبت نشده است.</p>
-            )}
-            {providerData.map((item) => (
-              <div
-                key={item.provider}
-                className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
-              >
-                <div>
-                  <p className="text-sm font-medium">{item.provider}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {item.failed} خطا از {item.total} Job
-                  </p>
+    <Container>
+      <div className="flex flex-col gap-5 lg:gap-7.5">
+        {/* KPI Cards Grid */}
+        <div className="grid gap-5 lg:gap-7.5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Total Orders Card */}
+          <Card>
+            <CardContent className="p-7.5">
+              <div className="flex items-start justify-between mb-3">
+                <div className="flex items-center justify-center size-12 rounded-lg bg-primary/10">
+                  <Package className="size-6 text-primary" />
                 </div>
-                <span className="text-sm font-semibold">{item.successRate}%</span>
               </div>
-            ))}
-          </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-2sm font-medium text-muted-foreground">
+                  کل سفارش‌ها
+                </span>
+                <span className="text-2xl font-semibold text-foreground">
+                  {analytics.isLoading ? (
+                    <span className="text-muted-foreground">...</span>
+                  ) : analyticsData ? (
+                    toman(analyticsData.ordersCount)
+                  ) : (
+                    '0'
+                  )}
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Total Jobs Card */}
+          <Card>
+            <CardContent className="p-7.5">
+              <div className="flex items-start justify-between mb-3">
+                <div className="flex items-center justify-center size-12 rounded-lg bg-info/10">
+                  <Activity className="size-6 text-info" />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-2sm font-medium text-muted-foreground">
+                  کل Jobها
+                </span>
+                <span className="text-2xl font-semibold text-foreground">
+                  {analytics.isLoading ? (
+                    <span className="text-muted-foreground">...</span>
+                  ) : analyticsData ? (
+                    toman(analyticsData.jobsCount)
+                  ) : (
+                    '0'
+                  )}
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Output Files Card */}
+          <Card>
+            <CardContent className="p-7.5">
+              <div className="flex items-start justify-between mb-3">
+                <div className="flex items-center justify-center size-12 rounded-lg bg-success/10">
+                  <FileImage className="size-6 text-success" />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-2sm font-medium text-muted-foreground">
+                  فایل‌های خروجی
+                </span>
+                <span className="text-2xl font-semibold text-foreground">
+                  {analytics.isLoading ? (
+                    <span className="text-muted-foreground">...</span>
+                  ) : analyticsData ? (
+                    toman(analyticsData.filesCount)
+                  ) : (
+                    '0'
+                  )}
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Total Revenue Card */}
+          <Card>
+            <CardContent className="p-7.5">
+              <div className="flex items-start justify-between mb-3">
+                <div className="flex items-center justify-center size-12 rounded-lg bg-warning/10">
+                  <ReceiptText className="size-6 text-warning" />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-2sm font-medium text-muted-foreground">
+                  درآمد کل (تومان)
+                </span>
+                <span className="text-2xl font-semibold text-foreground">
+                  {analytics.isLoading ? (
+                    <span className="text-muted-foreground">...</span>
+                  ) : analyticsData ? (
+                    toman(analyticsData.totalRevenue)
+                  ) : (
+                    '0'
+                  )}
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Queue Status & Provider Health */}
+        <div className="grid gap-5 lg:gap-7.5 grid-cols-1 lg:grid-cols-2">
+          {/* Queue Status Card */}
+          <Card>
+            <CardHeader>
+              <CardHeading>وضعیت صف</CardHeading>
+            </CardHeader>
+            <CardContent className="pb-7.5">
+              {metrics.isLoading ? (
+                <div className="py-10 text-center text-sm text-muted-foreground">
+                  در حال بارگذاری...
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="flex flex-col gap-1.5 rounded-lg bg-muted p-4 text-center">
+                    <span className="text-2xs font-medium text-muted-foreground uppercase">
+                      Pending
+                    </span>
+                    <span className="text-xl font-semibold text-foreground">
+                      {metricData ? toman(metricData.queue.pendingJobs) : '0'}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1.5 rounded-lg bg-muted p-4 text-center">
+                    <span className="text-2xs font-medium text-muted-foreground uppercase">
+                      Running
+                    </span>
+                    <span className="text-xl font-semibold text-foreground">
+                      {metricData ? toman(metricData.queue.runningJobs) : '0'}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1.5 rounded-lg bg-muted p-4 text-center">
+                    <span className="text-2xs font-medium text-muted-foreground uppercase">
+                      Queue Lag (s)
+                    </span>
+                    <span className="text-xl font-semibold text-foreground">
+                      {metricData ? toman(metricData.queue.queueLagSeconds) : '0'}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Provider Health Card */}
+          <Card>
+            <CardHeader>
+              <CardHeading>سلامت Providerها</CardHeading>
+            </CardHeader>
+            <CardContent className="pb-7.5">
+              {providers.isLoading ? (
+                <div className="py-10 text-center text-sm text-muted-foreground">
+                  در حال بارگذاری...
+                </div>
+              ) : providerData.length === 0 ? (
+                <div className="py-10 text-center text-sm text-muted-foreground">
+                  داده‌ای ثبت نشده است.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {providerData.map((item) => (
+                    <div
+                      key={item.provider}
+                      className="flex items-center justify-between rounded-lg border border-border px-4 py-3"
+                    >
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-sm font-medium text-foreground">
+                          {item.provider}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {item.failed} خطا از {item.total} Job
+                        </span>
+                      </div>
+                      <Badge 
+                        variant={
+                          item.successRate >= 95 ? 'success' :
+                          item.successRate >= 80 ? 'warning' : 'destructive'
+                        }
+                      >
+                        {item.successRate}%
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
       </div>
-    </div>
+    </Container>
   );
 }

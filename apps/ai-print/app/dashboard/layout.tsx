@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
-import { AppShell } from '@/components/layouts/app-shell';
+import { Demo8Layout } from '@/components/layout/demo8-layout';
 import { authOptions } from '@/lib/auth';
 
 export default async function DashboardLayout({
@@ -14,5 +14,5 @@ export default async function DashboardLayout({
     redirect('/login');
   }
 
-  return <AppShell userName={session.user?.name}>{children}</AppShell>;
+  return <Demo8Layout>{children}</Demo8Layout>;
 }
