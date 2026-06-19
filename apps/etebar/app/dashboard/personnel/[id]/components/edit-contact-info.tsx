@@ -9,7 +9,83 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { iranProvinces } from '@/lib/constants/personnel';
 
-// Source: apps/etebar/app/dashboard/personnel/_components/personnel-form.tsx (adapted for inline edit)
+interface InlineEditProps {
+  field: string;
+  current: string | null | undefined;
+  ltr?: boolean;
+  isSelect?: boolean;
+  selectOptions?: { value: string; label: string }[];
+  isTextarea?: boolean;
+  editing: string | null;
+  value: string;
+  setValue: (v: string) => void;
+  loading: boolean;
+  onSave: () => void;
+  onCancel: () => void;
+  onStartEdit: (field: string, current: string | null | undefined) => void;
+}
+
+function InlineEdit({
+  field,
+  current,
+  ltr,
+  isSelect,
+  selectOptions,
+  isTextarea,
+  editing,
+  value,
+  setValue,
+  loading,
+  onSave,
+  onCancel,
+  onStartEdit,
+}: InlineEditProps) {
+  if (editing === field) return (
+    <div className="flex items-center gap-1.5">
+      {isSelect && selectOptions ? (
+        <Select value={value} onValueChange={setValue}>
+          <SelectTrigger className="h-8 text-sm w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {selectOptions.map(opt => (
+              <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : isTextarea ? (
+        <textarea
+          value={value}
+          onChange={e => setValue(e.target.value)}
+          dir="rtl"
+          className="text-sm w-full min-h-20 rounded-md border border-input bg-background px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-ring"
+          autoFocus
+        />
+      ) : (
+        <Input
+          value={value}
+          onChange={e => setValue(e.target.value)}
+          className="h-8 text-sm w-44"
+          dir={ltr ? 'ltr' : 'rtl'}
+          autoFocus
+        />
+      )}
+      <Button size="sm" onClick={onSave} disabled={loading}>{loading ? '...' : 'ذخیره'}</Button>
+      <Button size="sm" variant="ghost" onClick={onCancel}>لغو</Button>
+    </div>
+  );
+
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="h-8 w-8 p-0"
+      onClick={() => onStartEdit(field, current)}
+    >
+      <SquarePen size={16} className="text-blue-500" />
+    </Button>
+  );
+}
 
 interface Props {
   personnel: {
@@ -25,66 +101,28 @@ export function EditContactInfo({ personnel: p, onSave }: Props) {
   const [value, setValue] = useState('');
   const [loading, setLoading] = useState(false);
 
-  function startEdit(field: string, current: string | null | undefined) { setEditing(field); setValue(current || ""); }
-  async function save() {
-    if (!editing) return;
-    setLoading(true); await onSave(editing, value);
-    setLoading(false); setEditing(null);
+  function startEdit(field: string, current: string | null | undefined) {
+    setEditing(field);
+    setValue(current || '');
   }
 
-  function InlineEdit({ 
-    field, 
-    current, 
-    ltr,
-    isSelect,
-    selectOptions,
-    isTextarea
-  }: { 
-    field: string; 
-    current: string | null | undefined; 
-    ltr?: boolean;
-    isSelect?: boolean;
-    selectOptions?: { value: string; label: string }[];
-    isTextarea?: boolean;
-  }) {
-    if (editing === field) return (
-      <div className="flex items-center gap-1.5">
-        {isSelect && selectOptions ? (
-          <Select value={value} onValueChange={setValue}>
-            <SelectTrigger className="h-8 text-sm w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {selectOptions.map(opt => (
-                <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : isTextarea ? (
-          <textarea 
-            value={value} 
-            onChange={e => setValue(e.target.value)} 
-            className="text-sm w-full min-h-20 rounded-md border border-input bg-background px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-ring" 
-            autoFocus 
-          />
-        ) : (
-          <Input value={value} onChange={e => setValue(e.target.value)} className="h-8 text-sm w-44" dir={ltr ? 'ltr' : undefined} autoFocus />
-        )}
-        <Button size="sm" onClick={save} disabled={loading}>{loading ? '...' : 'ذخیره'}</Button>
-        <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>لغو</Button>
-      </div>
-    );
-    return (
-      <Button 
-        variant="ghost" 
-        size="sm"
-        className="h-8 w-8 p-0"
-        onClick={() => startEdit(field, current || "")}
-      >
-        <SquarePen size={16} className="text-blue-500" />
-      </Button>
-    );
+  async function save() {
+    if (!editing) return;
+    setLoading(true);
+    await onSave(editing, value);
+    setLoading(false);
+    setEditing(null);
   }
+
+  const sharedProps = {
+    editing,
+    value,
+    setValue,
+    loading,
+    onSave: save,
+    onCancel: () => setEditing(null),
+    onStartEdit: startEdit,
+  };
 
   return (
     <Card className="min-w-full">
@@ -98,11 +136,12 @@ export function EditContactInfo({ personnel: p, onSave }: Props) {
               <TableCell className="py-2.5 text-secondary-foreground font-normal">استان</TableCell>
               {editing === 'province' ? (
                 <TableCell className="py-2.5 text-foreground font-normal" colSpan={2}>
-                  <InlineEdit 
-                    field="province" 
-                    current={p.province || ''} 
+                  <InlineEdit
+                    field="province"
+                    current={p.province || ''}
                     isSelect
                     selectOptions={iranProvinces.map(pr => ({ value: pr, label: pr }))}
+                    {...sharedProps}
                   />
                 </TableCell>
               ) : (
@@ -113,11 +152,12 @@ export function EditContactInfo({ personnel: p, onSave }: Props) {
                     </span>
                   </TableCell>
                   <TableCell className="py-2.5 text-end">
-                    <InlineEdit 
-                      field="province" 
-                      current={p.province || ''} 
+                    <InlineEdit
+                      field="province"
+                      current={p.province || ''}
                       isSelect
                       selectOptions={iranProvinces.map(pr => ({ value: pr, label: pr }))}
+                      {...sharedProps}
                     />
                   </TableCell>
                 </>
@@ -127,7 +167,7 @@ export function EditContactInfo({ personnel: p, onSave }: Props) {
               <TableCell className="py-2.5 text-secondary-foreground font-normal">شهر</TableCell>
               {editing === 'city' ? (
                 <TableCell className="py-2.5 text-foreground font-normal" colSpan={2}>
-                  <InlineEdit field="city" current={p.city || ''} />
+                  <InlineEdit field="city" current={p.city || ''} {...sharedProps} />
                 </TableCell>
               ) : (
                 <>
@@ -136,7 +176,9 @@ export function EditContactInfo({ personnel: p, onSave }: Props) {
                       {p.city || '—'}
                     </span>
                   </TableCell>
-                  <TableCell className="py-2.5 text-end"><InlineEdit field="city" current={p.city || ''} /></TableCell>
+                  <TableCell className="py-2.5 text-end">
+                    <InlineEdit field="city" current={p.city || ''} {...sharedProps} />
+                  </TableCell>
                 </>
               )}
             </TableRow>
@@ -144,7 +186,7 @@ export function EditContactInfo({ personnel: p, onSave }: Props) {
               <TableCell className="py-2.5 text-secondary-foreground font-normal">کد پستی</TableCell>
               {editing === 'postalCode' ? (
                 <TableCell className="py-2.5 text-foreground font-normal" colSpan={2}>
-                  <InlineEdit field="postalCode" current={p.postalCode || ''} ltr />
+                  <InlineEdit field="postalCode" current={p.postalCode || ''} ltr {...sharedProps} />
                 </TableCell>
               ) : (
                 <>
@@ -153,7 +195,9 @@ export function EditContactInfo({ personnel: p, onSave }: Props) {
                       {p.postalCode || '—'}
                     </span>
                   </TableCell>
-                  <TableCell className="py-2.5 text-end"><InlineEdit field="postalCode" current={p.postalCode || ''} ltr /></TableCell>
+                  <TableCell className="py-2.5 text-end">
+                    <InlineEdit field="postalCode" current={p.postalCode || ''} ltr {...sharedProps} />
+                  </TableCell>
                 </>
               )}
             </TableRow>
@@ -161,7 +205,7 @@ export function EditContactInfo({ personnel: p, onSave }: Props) {
               <TableCell className="py-3 text-secondary-foreground font-normal">آدرس</TableCell>
               {editing === 'address' ? (
                 <TableCell className="py-3 text-foreground font-normal" colSpan={2}>
-                  <InlineEdit field="address" current={p.address || ''} isTextarea />
+                  <InlineEdit field="address" current={p.address || ''} isTextarea {...sharedProps} />
                 </TableCell>
               ) : (
                 <>
@@ -170,7 +214,9 @@ export function EditContactInfo({ personnel: p, onSave }: Props) {
                       {p.address || '—'}
                     </span>
                   </TableCell>
-                  <TableCell className="py-3 text-end"><InlineEdit field="address" current={p.address || ''} isTextarea /></TableCell>
+                  <TableCell className="py-3 text-end">
+                    <InlineEdit field="address" current={p.address || ''} isTextarea {...sharedProps} />
+                  </TableCell>
                 </>
               )}
             </TableRow>

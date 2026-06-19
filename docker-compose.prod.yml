@@ -9,7 +9,7 @@ services:
       args:
         APP_NAME: etebar
     container_name: atlas-etebar-prod
-    image: localhost:5000/atlas/etebar:latest
+    image: registry.aatilis.ir/atlas/etebar:latest
     restart: always
     ports:
       - "127.0.0.1:3012:3000"
@@ -22,6 +22,11 @@ services:
       ETEBAR_DATABASE_URL: "${ETEBAR_DATABASE_URL}"
       NEXTAUTH_URL: "${ETEBAR_NEXTAUTH_URL}"
       REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379"
+      S3_ENDPOINT: "minio"
+      S3_PORT: "9000"
+      S3_USE_SSL: "false"
+      S3_ACCESS_KEY: "${MINIO_ROOT_USER}"
+      S3_SECRET_KEY: "${MINIO_ROOT_PASSWORD}"
     depends_on:
       db:
         condition: service_healthy
@@ -49,7 +54,7 @@ services:
       args:
         APP_NAME: payroll
     container_name: atlas-payroll-prod
-    image: localhost:5000/atlas/payroll:latest
+    image: registry.aatilis.ir/atlas/payroll:latest
     restart: always
     ports:
       - "127.0.0.1:3013:3000"
@@ -99,7 +104,7 @@ services:
       args:
         APP_NAME: ai-print
     container_name: atlas-ai-print-prod
-    image: localhost:5000/atlas/ai-print:latest
+    image: registry.aatilis.ir/atlas/ai-print:latest
     restart: always
     ports:
       - "127.0.0.1:3014:3000"
@@ -142,7 +147,7 @@ services:
       dockerfile: docker/prod/Dockerfile.api
       network: host
     container_name: atlas-ai-print-api-prod
-    image: localhost:5000/atlas/ai-print-api:latest
+    image: registry.aatilis.ir/atlas/ai-print-api:latest
     restart: always
     ports:
       - "127.0.0.1:4010:4010"
