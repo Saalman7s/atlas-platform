@@ -67,12 +67,18 @@ COPY --from=deps /app/node_modules ./node_modules
 
 # Copy source code
 COPY . .
+
 # Clean any existing .next directories to prevent cache pollution
 RUN find apps -name '.next' -type d -exec rm -rf {} + || true
 
 
 # Build @atlas/sms package
 RUN cd packages/core/sms && pnpm build
+
+# Copy @atlas/sms to node_modules (replace symlink with actual files)
+RUN rm -rf /app/node_modules/@atlas/sms && \
+    mkdir -p /app/node_modules/@atlas && \
+    cp -r /app/packages/core/sms /app/node_modules/@atlas/sms
 
 # Generate Prisma clients and build
 RUN cd packages/core/database && \
