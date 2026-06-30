@@ -206,10 +206,10 @@ services:
       - -lc
       - |
         cd /app && \
-        pnpm turbo run build --filter=@atlas/ai-print-api && \
+        /app/node_modules/.bin/turbo run build --filter=@atlas/ai-print-api && \
         cd /app/services/ai-print-api && \
-        pnpm exec prisma db push --schema prisma/schema.prisma --skip-generate && \
-        pnpm exec prisma generate --schema prisma/schema.prisma && \
+        /app/node_modules/.bin/prisma db push --schema prisma/schema.prisma --skip-generate && \
+        /app/node_modules/.bin/prisma generate --schema prisma/schema.prisma && \
         node -e 'const {PrismaClient}=require("@prisma/ai-print-client"); const prisma=new PrismaClient(); (async()=>{await prisma.tenant.upsert({where:{slug:"default"},update:{apiToken:"dev-token-default",isActive:true},create:{name:"Default Tenant",slug:"default",apiToken:"dev-token-default",webhookSecret:"webhook-secret-default",isActive:true}}); await prisma.$$disconnect();})().catch(async(err)=>{console.error(err); await prisma.$$disconnect(); process.exit(1);});' && \
         node dist/main.js
     networks:
