@@ -170,6 +170,7 @@ services:
     restart: unless-stopped
     working_dir: /app
     environment:
+      CI: "true"
       PORT: 4010
       API_HOST: 0.0.0.0
       AI_PRINT_DATABASE_URL: "postgresql://atlas:atlas@db:5432/aip_db"

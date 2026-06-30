@@ -13,14 +13,9 @@ echo "🧹 Clearing .next/dev cache..."
 rm -rf "/app/apps/$APP_NAME/.next/dev"
 
 if [ "$APP_NAME" = "etebar" ]; then
-  # Skip generate if client already exists (generated on host)
-  if [ ! -d "/app/node_modules/@prisma/etebar-client" ]; then
-    echo "⚙️ Generating etebar prisma client..."
-    ETEBAR_DATABASE_URL="$ETEBAR_DATABASE_URL" "$PRISMA_BIN" generate \
-      --schema=/app/packages/core/database/prisma/etebar/schema.prisma
-  else
-    echo "✅ Etebar prisma client already generated, skipping."
-  fi
+  echo "⚙️ Generating etebar prisma client..."
+  ETEBAR_DATABASE_URL="$ETEBAR_DATABASE_URL" "$PRISMA_BIN" generate \
+    --schema=/app/packages/core/database/prisma/etebar/schema.prisma
 
   echo "⏳ Running etebar migrations..."
   ETEBAR_DATABASE_URL="$ETEBAR_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
@@ -43,14 +38,9 @@ db.user.count().then(c=>{console.log(c);db.\$disconnect();}).catch(()=>{console.
 fi
 
 if [ "$APP_NAME" = "payroll" ]; then
-  # Skip generate if client already exists (generated on host)
-  if [ ! -d "/app/node_modules/@prisma/payroll-client" ]; then
-    echo "⚙️ Generating payroll prisma client..."
-    PAYROLL_DATABASE_URL="$PAYROLL_DATABASE_URL" "$PRISMA_BIN" generate \
-      --schema=/app/packages/core/database/prisma/payroll/schema.prisma
-  else
-    echo "✅ Payroll prisma client already generated, skipping."
-  fi
+  echo "⚙️ Generating payroll prisma client..."
+  PAYROLL_DATABASE_URL="$PAYROLL_DATABASE_URL" "$PRISMA_BIN" generate \
+    --schema=/app/packages/core/database/prisma/payroll/schema.prisma
 
   echo "⏳ Running payroll migrations..."
   PAYROLL_DATABASE_URL="$PAYROLL_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
