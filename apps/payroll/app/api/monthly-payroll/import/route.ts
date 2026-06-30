@@ -31,7 +31,7 @@ async function extractImagesFromZip(buffer: Buffer): Promise<ImageFileInfo[]> {
     const baseName = fileName.split('/').pop()?.split('.')[0] || ''
     const identifier = baseName.replace(/[^0-9]/g, '') // فقط اعداد
     
-    if (identifier.length >= 5) { // حداقل 5 رقم
+    if (identifier.length >= 1) { // حداقل 1 رقم
       images.push({
         fileName,
         identifier,
