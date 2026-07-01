@@ -1,8 +1,8 @@
 #!/bin/sh
 set -e
 
-# Remove yarn from PATH to force Next.js to use pnpm
-rm -f /usr/local/bin/yarn /usr/local/bin/yarnpkg
+# Remove yarn from PATH to force Next.js to use pnpm (may fail if non-root)
+rm -f /usr/local/bin/yarn /usr/local/bin/yarnpkg 2>/dev/null || true
 
 echo "🔧 Atlas Platform — $APP_NAME (development)"
 
@@ -10,7 +10,7 @@ PRISMA_BIN="/app/node_modules/.bin/prisma"
 TSX_BIN="/app/node_modules/.bin/tsx"
 
 echo "🧹 Clearing .next/dev cache..."
-rm -rf "/app/apps/$APP_NAME/.next/dev"
+rm -rf "/app/apps/$APP_NAME/.next/dev" 2>/dev/null || true
 
 if [ "$APP_NAME" = "etebar" ]; then
   echo "⚙️ Generating etebar prisma client..."
