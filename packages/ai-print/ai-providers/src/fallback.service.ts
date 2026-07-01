@@ -24,7 +24,8 @@ export class AiFallbackService {
     const errors: string[] = [];
 
     for (const provider of orderedProviders) {
-      if (!provider.isAvailable()) {
+      const tenantApiKey = input.tenantApiKeys?.[provider.name];
+      if (!provider.isAvailable(tenantApiKey)) {
         errors.push(`${provider.name}: not available`);
         continue;
       }

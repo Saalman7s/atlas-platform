@@ -110,7 +110,7 @@ export class JobWorkerService implements OnModuleInit, OnApplicationShutdown {
     try {
       const order = await this.prisma.order.findUniqueOrThrow({
         where: { id: job.data.orderId },
-        include: { tenant: true },
+        include: { tenant: { include: { providerConfigs: true } } },
       });
 
       await this.prisma.order.update({
@@ -130,10 +130,26 @@ export class JobWorkerService implements OnModuleInit, OnApplicationShutdown {
         order.tenantId,
       );
 
+      const activeConfigs = order.tenant.providerConfigs.filter((c) => c.isEnabled);
+      const tenantApiKeys = Object.fromEntries(
+        activeConfigs.map((c) => [c.provider.toLowerCase(), c.apiKey]),
+      );
+      const isPremium = order.modelTier === 'premium';
+      const tenantModels = Object.fromEntries(
+        activeConfigs
+          .map((c) => {
+            const model = isPremium ? (c.premiumModel ?? c.model) : c.model;
+            return model ? ([c.provider.toLowerCase(), model] as [string, string]) : null;
+          })
+          .filter((entry): entry is [string, string] => entry !== null),
+      );
+
       const providerInput: ProcessImageInput = {
         orderId: job.data.orderId,
         jobId: dbJobId,
         prompt: job.data.prompt,
+        tenantApiKeys,
+        tenantModels,
       };
 
       if (uploadedInput) {

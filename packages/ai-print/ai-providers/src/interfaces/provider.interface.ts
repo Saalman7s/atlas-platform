@@ -8,6 +8,8 @@ export type ProcessImageInput = {
   jobId: string;
   imageBase64?: string;
   imageUrl?: string;
+  tenantApiKeys?: Partial<Record<string, string>>;
+  tenantModels?: Partial<Record<string, string>>;
 };
 
 export type ProcessImageResult = {
@@ -20,7 +22,7 @@ export type ProcessImageResult = {
 
 export interface AiProvider {
   readonly name: AiProviderName;
-  isAvailable(): boolean;
+  isAvailable(tenantApiKey?: string): boolean;
   processImage(input: ProcessImageInput): Promise<ProcessImageResult>;
 }
 

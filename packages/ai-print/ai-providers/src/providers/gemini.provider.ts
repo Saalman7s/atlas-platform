@@ -10,8 +10,8 @@ export class GeminiProvider implements AiProviderInterface {
   readonly name = AiProvider.GEMINI;
   private readonly model = process.env['GEMINI_MODEL'] ?? 'gemini-2.0-flash';
 
-  isAvailable(): boolean {
-    return Boolean(process.env['GEMINI_API_KEY']) || this.allowMock();
+  isAvailable(tenantApiKey?: string): boolean {
+    return Boolean(tenantApiKey) || Boolean(process.env['GEMINI_API_KEY']) || this.allowMock();
   }
 
   async processImage(input: ProcessImageInput): Promise<ProcessImageResult> {
@@ -19,20 +19,23 @@ export class GeminiProvider implements AiProviderInterface {
       throw new Error('GEMINI_FORCE_FAIL is enabled');
     }
 
-    if (!process.env['GEMINI_API_KEY']) {
+    const apiKey = input.tenantApiKeys?.['gemini'] ?? process.env['GEMINI_API_KEY'];
+    const model = input.tenantModels?.['gemini'] ?? this.model;
+
+    if (!apiKey) {
       if (!this.allowMock()) {
         throw new ProviderUnavailableError(this.name, 'GEMINI_API_KEY not set');
       }
 
       return {
         provider: this.name,
-        model: `${this.model}-mock`,
+        model: `${model}-mock`,
         externalId: `mock-gemini-${input.jobId}`,
       };
     }
 
     const url =
-      `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${process.env['GEMINI_API_KEY']}`;
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
     const response = await fetch(url, {
       method: 'POST',
@@ -59,7 +62,7 @@ export class GeminiProvider implements AiProviderInterface {
 
     return {
       provider: this.name,
-      model: this.model,
+      model,
       externalId: `gemini-${input.jobId}`,
     };
   }

@@ -15,6 +15,7 @@ export class OrdersService {
         tenantId: tenant.id,
         externalId: data.externalId,
         priority: data.priority ?? Priority.NORMAL,
+        modelTier: data.modelTier ?? 'standard',
         services: data.services ?? [],
         customPrompt: data.customPrompt,
         outputCount: data.outputCount ?? 1,

@@ -6,6 +6,7 @@ export type PriceCalculationInput = {
   tenantId?: string;
   services: string[];
   priority?: Priority;
+  modelTier?: 'standard' | 'premium';
   outputCount?: number;
   includeHq?: boolean;
 };
@@ -13,12 +14,14 @@ export type PriceCalculationInput = {
 export type PriceCalculationOutput = {
   basePrice: number;
   urgentMultiplier: number;
+  modelTierFee: number;
   outputCount: number;
   hqFee: number;
   totalPrice: number;
   currency: 'TOMAN';
   details: {
     servicePrices: Record<string, number>;
+    modelTier: string;
     ruleCount: number;
   };
 };
@@ -55,17 +58,21 @@ export class PricingService {
     const basePrice = Object.values(servicePrices).reduce((a, b) => a + b, 0);
     const urgentMultiplier = input.priority === Priority.URGENT ? 1.5 : 1;
     const hqFee = includeHq ? 50_000 : 0;
-    const totalPrice = Math.round(basePrice * urgentMultiplier * outputCount + hqFee);
+    // مدل premium: ۸۰,۰۰۰ تومان به ازای هر سرویس
+    const modelTierFee = input.modelTier === 'premium' ? input.services.length * 80_000 : 0;
+    const totalPrice = Math.round(basePrice * urgentMultiplier * outputCount + hqFee + modelTierFee);
 
     return {
       basePrice,
       urgentMultiplier,
+      modelTierFee,
       outputCount,
       hqFee,
       totalPrice,
       currency: 'TOMAN',
       details: {
         servicePrices,
+        modelTier: input.modelTier ?? 'standard',
         ruleCount: rules.length,
       },
     };

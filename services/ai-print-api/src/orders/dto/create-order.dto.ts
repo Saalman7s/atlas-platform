@@ -38,5 +38,9 @@ export class CreateOrderDto {
 
   @IsOptional()
   @IsString()
+  modelTier?: string;
+
+  @IsOptional()
+  @IsString()
   inputFileId?: string;
 }

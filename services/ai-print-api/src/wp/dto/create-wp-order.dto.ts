@@ -2,6 +2,7 @@ import { Priority } from '@prisma/ai-print-client';
 import {
   IsArray,
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -35,6 +36,10 @@ export class CreateWpOrderDto {
   @IsOptional()
   @IsEnum(Priority)
   priority?: Priority;
+
+  @IsOptional()
+  @IsIn(['standard', 'premium'])
+  modelTier?: 'standard' | 'premium';
 
   @IsOptional()
   @IsString()

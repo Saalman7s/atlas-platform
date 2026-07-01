@@ -126,6 +126,7 @@ export class WpOrdersService {
       tenantSlug: tenant.slug,
       externalId: payload.externalId,
       priority: payload.priority,
+      modelTier: payload.modelTier ?? 'standard',
       services: payload.services,
       customPrompt: payload.customPrompt,
       outputCount: payload.outputCount,
@@ -138,6 +139,7 @@ export class WpOrdersService {
       tenantId: order.tenantId,
       services: payload.services,
       priority: payload.priority,
+      modelTier: payload.modelTier ?? 'standard',
       outputCount: payload.outputCount,
       includeHq: true,
     });
@@ -154,10 +156,15 @@ export class WpOrdersService {
       .map((service) => this.toServiceType(service))
       .filter((service): service is ServiceType => Boolean(service));
 
+    const qualityTier =
+      payload.priority === 'URGENT' || payload.modelTier === 'premium'
+        ? 'premium'
+        : 'standard';
+
     const prompt = this.buildEditingPrompt(
       mappedServices,
       payload.customPrompt,
-      payload.priority === 'URGENT' ? 'premium' : 'standard',
+      qualityTier,
       payload.inputFileId,
     );
 

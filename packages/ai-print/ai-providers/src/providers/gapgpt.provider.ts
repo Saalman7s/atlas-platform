@@ -17,15 +17,17 @@ export class GapGptProvider implements AiProviderInterface {
   private readonly imageSize = process.env['GAPGPT_IMAGE_SIZE'] ?? '512x512';
   private readonly baseUrls = this.resolveBaseUrls();
 
-  isAvailable(): boolean {
+  isAvailable(tenantApiKey?: string): boolean {
     return (
-      Boolean(process.env['GAPGPT_API_KEY']) &&
+      (Boolean(tenantApiKey) || Boolean(process.env['GAPGPT_API_KEY'])) &&
       Boolean(process.env['GAPGPT_BASE_URL'])
     ) || this.allowMock();
   }
 
   async processImage(input: ProcessImageInput): Promise<ProcessImageResult> {
-    if (!process.env['GAPGPT_API_KEY']) {
+    const apiKey = input.tenantApiKeys?.['gapgpt'] ?? process.env['GAPGPT_API_KEY'];
+
+    if (!apiKey) {
       if (!this.allowMock()) {
         throw new ProviderUnavailableError(
           this.name,
@@ -45,7 +47,7 @@ export class GapGptProvider implements AiProviderInterface {
       try {
         const payload = await this.requestBestEffortImage(
           baseUrl,
-          process.env['GAPGPT_API_KEY'],
+          apiKey,
           input,
         );
 
