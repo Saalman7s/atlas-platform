@@ -1,113 +1,84 @@
-// Source: vendor/metronic/.../network/user-table/store-clients (pattern)
-'use client';
-
-import { useQuery } from '@tanstack/react-query';
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/ (pattern)
+import { getServerSession } from 'next-auth';
+import Link from 'next/link';
+import { authOptions } from '@/lib/auth';
 import { Container } from '@/components/common/container';
-import { Card, CardHeader, CardHeading } from '@/components/ui/card';
+import { Toolbar, ToolbarHeading, ToolbarActions } from '@/components/layout/toolbar';
+
 import { Badge } from '@/components/ui/badge';
-import { Alert, AlertTitle } from '@/components/ui/alert';
-import { aippRequest } from '@/lib/aipp-client';
-import type {
-  AippProviderConnectivity,
-  AippTenantTest,
-} from '@/lib/aipp-types';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { getTenants } from './actions/tenant.actions';
+import { toJalali } from '@atlas/persian-date';
+import { TenantAddDialog } from './components/tenant-add-dialog';
+import { TenantRowActions } from './components/tenant-row-actions';
 
-export default function TenantsPage() {
-  const tenant = useQuery({
-    queryKey: ['aipp', 'tenant', 'test'],
-    queryFn: () => aippRequest<AippTenantTest>('auth/test'),
-  });
-
-  const connectivity = useQuery({
-    queryKey: ['aipp', 'providers', 'connectivity'],
-    queryFn: () => aippRequest<AippProviderConnectivity>('health/providers'),
-  });
+export default async function TenantsPage() {
+  const session = await getServerSession(authOptions);
+  const isSuperAdmin = (session?.user as { role?: string })?.role === 'SUPER_ADMIN';
+  const tenants = isSuperAdmin ? await getTenants() : [];
 
   return (
-    <Container>
-      <div className="grid gap-5 lg:gap-7.5">
-        {(tenant.isError || connectivity.isError) && (
-          <Alert variant="destructive">
-            <AlertTitle>دریافت اطلاعات Tenant ناموفق بود.</AlertTitle>
-          </Alert>
-        )}
+    <>
+      <Toolbar>
+        <ToolbarHeading title="مدیریت Tenantها" />
+        <ToolbarActions>
+          {isSuperAdmin && <TenantAddDialog />}
+        </ToolbarActions>
+      </Toolbar>
 
+      <Container>
         <Card>
-          <CardHeader>
-            <CardHeading>Tenant فعلی</CardHeading>
-          </CardHeader>
-          <div className="px-7.5 pb-7.5">
-            {tenant.isLoading && (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                در حال بارگذاری...
-              </p>
-            )}
-            {tenant.data?.success ? (
-              <div className="grid gap-3 text-sm">
-                <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
-                  <span className="text-muted-foreground">شناسه:</span>
-                  <span className="font-mono text-xs text-foreground">{tenant.data.tenant.id}</span>
-                </div>
-                <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
-                  <span className="text-muted-foreground">Slug:</span>
-                  <span className="font-medium text-foreground">{tenant.data.tenant.slug}</span>
-                </div>
-                <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
-                  <span className="text-muted-foreground">نام:</span>
-                  <span className="font-medium text-foreground">{tenant.data.tenant.name}</span>
-                </div>
-              </div>
-            ) : (
-              !tenant.isLoading && (
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  اطلاعاتی موجود نیست.
-                </p>
-              )
-            )}
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-start text-xs text-muted-foreground">
+                  <th className="px-5 py-3.5 text-start font-medium">نام</th>
+                  <th className="px-5 py-3.5 text-start font-medium">Slug</th>
+                  <th className="px-5 py-3.5 text-start font-medium">سفارشات</th>
+                  <th className="px-5 py-3.5 text-start font-medium">وضعیت</th>
+                  <th className="px-5 py-3.5 text-start font-medium">تاریخ</th>
+                  <th className="px-5 py-3.5 text-start font-medium"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {tenants.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-10 text-center text-muted-foreground">
+                      {isSuperAdmin ? 'Tenant‌ای ثبت نشده.' : 'دسترسی محدود.'}
+                    </td>
+                  </tr>
+                )}
+                {tenants.map((t) => (
+                  <tr key={t.id} className="border-b border-border last:border-0 hover:bg-accent/30">
+                    <td className="px-5 py-3.5">
+                      <Link
+                        href={`/dashboard/tenants/${t.id}`}
+                        className="font-medium text-foreground hover:text-primary"
+                      >
+                        {t.name}
+                      </Link>
+                    </td>
+                    <td className="px-5 py-3.5 font-mono text-xs text-muted-foreground">{t.slug}</td>
+                    <td className="px-5 py-3.5 text-muted-foreground">{t._count.orders}</td>
+                    <td className="px-5 py-3.5">
+                      <Badge variant={t.isActive ? 'success' : 'secondary'}>
+                        {t.isActive ? 'فعال' : 'غیرفعال'}
+                      </Badge>
+                    </td>
+                    <td className="px-5 py-3.5 text-xs text-muted-foreground">
+                      {toJalali(t.createdAt)}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      {isSuperAdmin && <TenantRowActions tenant={t} />}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </Card>
-
-        <Card>
-          <CardHeader>
-            <CardHeading>وضعیت Connectivity Providerها</CardHeading>
-          </CardHeader>
-          <div className="px-7.5 pb-7.5">
-            <div className="space-y-2.5">
-              {(connectivity.data?.checks ?? []).map((item) => (
-                <div
-                  key={item.provider}
-                  className="flex items-center justify-between rounded-lg border border-border px-4 py-3"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-foreground">{item.provider}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {item.configured ? 'Configured' : 'Not configured'}
-                    </p>
-                  </div>
-                  <div className="text-start">
-                    <Badge variant={item.ok ? 'success' : 'destructive'}>
-                      {item.ok ? 'OK' : 'Failed'}
-                    </Badge>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {typeof item.latencyMs === 'number' ? `${item.latencyMs} ms` : '-'}
-                    </p>
-                  </div>
-                </div>
-              ))}
-              {connectivity.isLoading && (
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  در حال بارگذاری...
-                </p>
-              )}
-              {!connectivity.isLoading && (connectivity.data?.checks ?? []).length === 0 && (
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  داده‌ای موجود نیست.
-                </p>
-              )}
-            </div>
-          </div>
-        </Card>
-        </div>
-    </Container>
+      </Container>
+    </>
   );
 }
