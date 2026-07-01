@@ -13,14 +13,15 @@ class Receiver {
         });
     }
 
+    /**
+     * Signature format: `X-AIPP-Signature` header holds the raw lowercase
+     * hex HMAC-SHA256 of the request body (no `sha256=` prefix). Must match
+     * buildAippWebhookSignature() in packages/core/wp/src/index.ts.
+     */
     public function handle(\WP_REST_Request $request): \WP_REST_Response {
         $body = (string) $request->get_body();
         $signature = (string) $request->get_header('X-AIPP-Signature');
         $secret = (string) get_option('aipp_webhook_secret', 'change-me-in-production');
-
-        if (strpos($signature, 'sha256=') === 0) {
-            $signature = substr($signature, 7);
-        }
 
         $expected = hash_hmac('sha256', $body, $secret);
 

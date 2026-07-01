@@ -228,10 +228,11 @@ cd services/ai-print-api && npx tsc --noEmit
 ### B2-4 — رفع C-6: اعمال tenantModels در GapGPT ✅
 - [x] `gapgpt.provider.ts` مانند openai/gemini: `const model = input.tenantModels?.['gapgpt'] ?? this.model;` و استفاده در بدنه‌ی درخواست‌ها. → مدل در generation/edit/mock نخ‌کشی شد.
 
-### B2-5 — سخت‌سازی webhook و شبکه
-- [ ] فراخوانی‌های `fetch(webhookUrl, ...)` در `wp-orders.service.ts` و `job-worker.service.ts` بدون timeout/retry هستند؛ `AbortSignal.timeout` + backoff اضافه شود.
-- [ ] یکسان‌سازی هدر امضا: backend `X-AIPP-Signature: <hex>` می‌فرستد ولی `Receiver.php` هم `sha256=` prefix و هم بدون prefix را می‌پذیرد — فرمت واحد تثبیت و مستند شود.
-- [ ] خطای ارسال webhook لاگ ساختارمند شود (الان بی‌صدا).
+### B2-5 — سخت‌سازی webhook و شبکه ✅
+- [x] `sendAippWebhook` جدید در `packages/core/wp/src/index.ts` اضافه شد: `AbortSignal.timeout` (پیش‌فرض ۵s) + retry با exponential backoff (پیش‌فرض ۳ تلاش)، هرگز throw نمی‌کند. `wp-orders.service.ts` و `job-worker.service.ts` هر دو از این تابع مشترک استفاده می‌کنند (حذف تکرار fetch دستی).
+- [x] فرمت امضا یکسان شد: فقط hex خام بدون پیشوند (مطابق چیزی که backend همیشه می‌فرستاد). شاخه‌ی مرده‌ی `sha256=` prefix از `Receiver.php` حذف و کامنت مستندساز اضافه شد.
+- [x] هنگام شکست webhook (بعد از همه‌ی تلاش‌ها)، `Logger.error` ساختارمند با `webhookUrl`, `event`, `orderId`, `attempts`, `error` ثبت می‌شود.
+- **تست شده:** سیگنیچر معتبر روی WP dev واقعی (`localhost:8090/wp-json/aipp/v1/webhook`) → `{success:true}`؛ سیگنیچر نامعتبر → ۴۰۱؛ retry/backoff/timeout با URL غیرقابل‌دسترس تست شد (۲ تلاش، بدون throw، `error` گزارش شد). `npx tsc --noEmit` سرویس API پاک.
 
 ### B2-6 — یکدستی envelope پاسخ API
 - [ ] الگوی `{ success, data }` در dashboard رعایت شده اما در `wp-orders` شکل‌های متفاوت (`{success, order}`, `{success, orderId, ...}`) برمی‌گردد. یک interceptor/الگوی واحد پاسخ تعریف شود تا frontend/plugin یکسان مصرف کنند.

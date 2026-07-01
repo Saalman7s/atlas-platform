@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { ProcessImageInput } from '@aipp/ai-providers';
 import { runImagePipeline } from '@aipp/image-pipeline';
-import { buildAippWebhookSignature } from '@atlas/wp';
+import { sendAippWebhook } from '@atlas/wp';
 import { FileType, JobStatus, OrderStatus } from '@prisma/ai-print-client';
 import { Job, QueueEvents, Worker } from 'bullmq';
 import { AiFallbackService } from '../ai/ai-fallback.service';
@@ -375,17 +375,18 @@ export class JobWorkerService implements OnModuleInit, OnApplicationShutdown {
       return;
     }
 
-    const body = JSON.stringify(payload);
-    const signature = buildAippWebhookSignature(body, secret);
+    const result = await sendAippWebhook(webhookUrl, payload, secret);
 
-    await fetch(webhookUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-AIPP-Signature': signature,
-      },
-      body,
-    });
+    if (!result.success) {
+      this.logger.error({
+        message: 'AIPP webhook delivery failed',
+        webhookUrl,
+        event: payload['event'],
+        orderId: payload['orderId'],
+        attempts: result.attempts,
+        error: result.error,
+      });
+    }
   }
 
   private async loadUploadedInputFile(
