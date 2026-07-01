@@ -1,0 +1,303 @@
+# AI Print Platform — FINAL MVP TASKS
+
+> بررسی یکپارچگی backend / frontend / plugin و نقشه‌ی راه رسیدن به MVP قابل استفاده
+> تهیه: بازبینی کامل کد | تاریخ: ۱۴۰۵/۰۴/۱۰ (2026-07-01)
+> مرجع قوانین فرانت: [`docs/core/AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md) — مرجع کامل: `docs/core/TEMPLATE.md`
+> مرجع migration: [`docs/etebar/DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md)
+
+---
+
+## ۰) خلاصه‌ی مدیریتی
+
+پلتفرم از نظر **زیرساخت** (Docker، صف BullMQ، pipeline تصویر، fallback پرووایدر، schema، deploy) سالم و پایدار است. اما بعد از افزودن قابلیت‌های اخیر (Tenant UI، Provider Settings، Model Tier، Default Provider)، پروژه از نظر **یکدستی** هم در ظاهر (frontend) و هم در منطق (backend/plugin) دچار ناهماهنگی شده. مهم‌ترین شکاف، **اتصال واقعی ووکامرس** است که برخلاف تصور، به‌صورت native پیاده نشده و فقط یک فرم شورت‌کد آزمایشی موجود است.
+
+### تصمیمات تأییدشده (مبنای این سند)
+| # | تصمیم | انتخاب |
+|---|-------|--------|
+| ۱ | اتصال ووکامرس | **ادغام native کامل** (محصول → انتخاب ساده/حرفه‌ای → پرداخت → واترمارک → دانلود HQ در ادمین) |
+| ۲ | معماری داشبورد | **همه‌چیز از NestJS API** (حذف Server Action‌های مستقیم-Prisma) |
+| ۳ | کلید API پرووایدرها | **رمزنگاری at-rest** (AES-256-GCM) |
+| ۴ | یکدست‌سازی frontend | **کامل طبق AGENT_TEMPLATE** (کپی از Metronic، DataGrid، جلالی، حذف layout تکراری) |
+
+---
+
+## ۰.۵) راهنمای اجرا برای Agent — ⚠️ اول این را بخوان
+
+> این سند برای اجرای **تک‌تسکی در session‌های جداگانه** طراحی شده. هر session سرد شروع می‌شود و این مکالمه را ندارد؛ پس فقط به همین فایل + مراجع لینک‌شده تکیه کن.
+
+### قواعد کار در هر session
+1. **یک تسک در هر session.** از بالای فاز جاری، اولین آیتم `- [ ]` تیک‌نخورده را بردار. **ترتیب فازها و وابستگی‌ها (بخش ۷) را رعایت کن** — مثلاً F1-4 به B2-1 وابسته است.
+2. قبل از شروع، فایل‌های مرتبط را بخوان و **الگوی موجود را تقلید کن** (نام‌گذاری، ساختار، سبک کامنت). چیزی را بازنویسی/حذف نکن مگر تسک صریحاً بگوید.
+3. بعد از پیاده‌سازی، **Definition of Done** همان نوع تسک (پایین) را کامل کن.
+4. آیتم را در همین فایل به `- [x]` تغییر بده و یک خط کوتاه یادداشت نتیجه اگر لازم بود.
+5. commit با الگوی مخزن: `feat(ai-print): ...` یا `fix(ai-print): ...`. اگر روی `main` هستی، اول branch بزن.
+6. اگر تسک مبهم است یا به تصمیم کاربر نیاز دارد، **همان‌جا بپرس و متوقف شو** — حدس نزن.
+
+### ⛔ گاردریل‌ها (نقض‌ناپذیر)
+- **زیرساخت سالم را نشکن.** صف BullMQ، pipeline تصویر، Docker/deploy، fallback پرووایدر کار می‌کنند؛ فقط چیزی که تسک می‌گوید را تغییر بده.
+- **کانتینر ai-print-api:** `node_modules` باید named volume باشد، هرگز host-mount؛ و کانتینر نباید به‌صورت root اجرا شود (ownership را خراب می‌کند). به `docker-compose.dev.yml` دست نزن مگر تسک بخواهد.
+- **هر تغییر schema → migration idempotent** طبق [`DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md): `IF [NOT] EXISTS`، DO block برای FK/Enum. `db push` در production ممنوع.
+- **هر صفحه/کامپوننت frontend → طبق [`AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md):** کپی از `vendor/metronic/` یا `apps/etebar/components/ui/`، کامنت `// Source:`، import فقط از `@/components/ui/`، بدون `style={{}}`/کلاس رنگ hardcode، تاریخ جلالی، RTL با `start/end`.
+- **منبع واحد را بشکن نکن:** قیمت = `pricing.service.ts`؛ لیست سرویس/پرووایدر = `@aipp/core`؛ شکل پاسخ API = `{ success, data }`.
+
+### نقشه‌ی فایل‌ها (کجا چه چیزی است)
+| موضوع | مسیر |
+|-------|------|
+| Schema + migrationها | `packages/core/database/prisma/ai-print/` |
+| ساخت/پردازش سفارش (API عمومی WP) | `services/ai-print-api/src/wp/wp-orders.{service,controller}.ts` |
+| تنظیمات tenant/provider (API) | `services/ai-print-api/src/wp/wp-settings.{service,controller}.ts` |
+| worker پردازش تصویر | `services/ai-print-api/src/jobs/job-worker.service.ts` |
+| قیمت‌گذاری | `services/ai-print-api/src/pricing/pricing.service.ts` |
+| احراز tenant (Bearer token) | `services/ai-print-api/src/auth/tenant-auth.guard.ts` |
+| pipeline (واترمارک/CMYK/TIFF) | `packages/ai-print/image-pipeline/src/` |
+| پرووایدرهای AI + fallback | `packages/ai-print/ai-providers/src/` |
+| enum/type/service مشترک | `packages/ai-print/core/src/` |
+| پلاگین WooCommerce | `plugins/ai-print-wp/includes/` |
+| داشبورد Next.js | `apps/ai-print/app/dashboard/` |
+| کامپوننت‌های UI مرجع برای کپی | `apps/etebar/components/ui/` |
+| proxy فرانت→API | `apps/ai-print/app/api/aipp/[...path]/route.ts` + `lib/aipp-client.ts` |
+
+### دستورات پرکاربرد
+```bash
+# اجرای dev
+pnpm dev:ai-print          # داشبورد
+pnpm dev:ai-print-api      # API
+
+# پس از تغییر schema (داخل کانتینر dev)
+docker exec atlas-ai-print-api-dev bash -c \
+  "cd /app/packages/core/database && pnpm exec prisma migrate dev \
+   --schema prisma/ai-print/schema.prisma --name <name>"
+pnpm --filter @atlas/database db:generate:ai-print
+docker restart atlas-ai-print-api-dev
+
+# typecheck (الزامی قبل از اتمام هر تسک frontend/backend)
+cd apps/ai-print && npx tsc --noEmit
+cd services/ai-print-api && npx tsc --noEmit
+```
+> نکته: پورت‌ها/دامنه‌ها و جزئیات dev در [`README.md`](../README.md) و بخش ۹ سند اصلی `TASKS.md` است.
+
+### Definition of Done بر اساس نوع تسک
+- **Backend (NestJS):** `npx tsc --noEmit` پاک؛ endpoint با یک curl/تست دستی امتحان شده؛ شکل پاسخ `{ success, data }`؛ اگر schema عوض شد migration ساخته و generate شده؛ لاگ خطا ساختارمند.
+- **Frontend (Next.js):** `npx tsc --noEmit` + `pnpm lint` پاک؛ کامنت `// Source:`؛ فقط `@/components/ui/`؛ تاریخ جلالی؛ RTL؛ در مرورگر رندر و بدون خطای console.
+- **Plugin (WooCommerce PHP):** سازگار با HPOS؛ nonce/sanitize/escape رعایت‌شده؛ خروجی دیباگ (`<pre>`/Raw JSON) به کاربر نهایی نشتی نکند؛ روی یک سفارش تست واقعی امتحان شده.
+- **Migration:** idempotent؛ اجرای مجدد بدون خطا؛ `prisma migrate status` = up to date؛ در git.
+
+### تست دود سرتاسری (بعد از تسک‌های فاز ۱ و ۲)
+زنجیره‌ی کامل باید کار کند: `upload → submit order → process (preview واترمارک) → PAID → release (HQ/TIFF) → webhook`. اگر تسک این مسیر را شکست، قبل از بستن session رفعش کن.
+
+---
+
+## ۱) یافته‌های بحرانی (Root-cause‌ها)
+
+### 🔴 C-1 — اتصال ووکامرس اصلاً native نیست
+- `plugins/ai-print-wp/includes/Frontend/OrderForm.php` یک **فرم شورت‌کد مستقل** است که مستقیماً روی POST به API سفارش می‌زند؛ هیچ ربطی به محصول/سبد/checkout/پرداخت ووکامرس ندارد.
+- `plugins/ai-print-wp/includes/WooCommerce/Hooks.php` روی `woocommerce_payment_complete` تابع `releaseOrder` را صدا می‌زند که متای `_aipp_order_id` را می‌خواند — **اما هیچ جای کد این متا ست نمی‌شود.** یعنی زنجیره‌ی پرداخت→release در عمل قطع است.
+- انتخاب «ساده/حرفه‌ای» (`modelTier`) در **هیچ‌کدام** از فرم WP یا صفحه‌ی `orders/new` داشبورد وجود ندارد؛ فقط backend آن را می‌فهمد.
+- نمایش واترمارک فقط از طریق شورت‌کد `[aipp_preview_gallery order_id=...]` با ورود دستی order_id ممکن است؛ به thank-you page یا صفحه سفارش وصل نیست.
+- دانلود HQ برای ادمین از صفحه‌ی سفارش ووکامرس **وجود ندارد** (فقط پاسخ release در متای `_aipp_release_response` ذخیره می‌شود، بدون UI).
+
+### 🔴 C-2 — ماشین وضعیت سفارش ناقص است
+- Enum `OrderStatus` شامل `PAID` و `COMPLETED` است اما این دو مقدار **در کل کدبیس هرگز ست نمی‌شوند** (بررسی‌شده).
+- فلوی واقعی: `PENDING → PROCESSING → PREVIEW_READY → PRINT_READY`. مرحله‌ی «پرداخت» در وضعیت سفارش منعکس نمی‌شود و `releaseHq` مستقیم `PRINT_READY` می‌گذارد. این با مدل کسب‌وکار (نمایش واترمارک قبل از پرداخت، HQ بعد از پرداخت) هم‌راستا نیست.
+
+### 🔴 C-3 — دو معماری موازی برای یک داده
+- صفحات tenant در داشبورد (`app/dashboard/tenants/actions/*.ts`) با **Server Action + Prisma مستقیم** (`@/lib/db`) روی DB می‌نویسند.
+- همان داده از مسیر **NestJS API** (`services/ai-print-api/src/wp/wp-settings.service.ts`) هم نوشته می‌شود.
+- نتیجه: دو مسیر نوشتن، دو نقطه‌ی اعتبارسنجی/رمزنگاری، ریسک واگرایی. (تصمیم: همه از API.)
+
+### 🔴 C-4 — کلید API پرووایدر به‌صورت plaintext ذخیره می‌شود
+- schema می‌گوید «apiKey رمزنگاری‌شده در DB» اما هم `provider.actions.ts` و هم `wp-settings.service.ts` مقدار خام را ذخیره می‌کنند. تناقض مستند با پیاده‌سازی.
+
+### 🟠 C-5 — ناسازگاری فهرست پرووایدرها در سه نقطه
+- پرووایدرهای واقعی: فقط `openai` | `gemini` | `gapgpt` (`fallback.service.ts`).
+- `orders/new/page.tsx` گزینه‌های `standard`/`economic` دارد (پرووایدر واقعی نیستند → به ترتیب پیش‌فرض fallback می‌افتند).
+- `OrderForm.php` گزینه‌های `gapgpt/standard/economic/openai/gemini`.
+- `provider-catalog.ts` (منبع درست) با این‌ها هماهنگ نیست. باید یک منبع حقیقت واحد شود.
+
+### 🟠 C-6 — `tenantModels` در GapGPT اعمال نمی‌شود
+- `job-worker.service.ts` مقدار `tenantModels` (شامل `premiumModel`) را می‌سازد و پاس می‌دهد.
+- `openai.provider.ts` و `gemini.provider.ts` از آن استفاده می‌کنند، اما `gapgpt.provider.ts` مدل را از `this.model` (env) می‌خواند و `input.tenantModels` را **نادیده می‌گیرد**.
+- چون `defaultProvider` تننت‌ها `gapgpt` است، عملاً انتخاب «مدل حرفه‌ای» (T-08) روی مسیر پیش‌فرض بی‌اثر است.
+
+### 🟠 C-7 — ناهماهنگی شدید UI طبق AGENT_TEMPLATE
+- `orders/new/page.tsx`: کاملاً با `<button>`/`<input>/<select>/<textarea>` خام و کلاس inline نوشته شده، بدون `Container`/`Card`/`Toolbar`، بدون کامنت `// Source:`. نقض مستقیم قوانین ۱،۵،۹.
+- تاریخ‌ها در `dashboard/page`, `orders/page`, `jobs/page` با `toLocaleString('fa-IR')` / `Intl.NumberFormat` است؛ فقط `tenants/page.tsx` از `toJalali` استفاده می‌کند. نقض قانون ۷.
+- جدول‌ها دستی (`<table>`) نوشته شده‌اند به‌جای `DataGrid`.
+- دو پوشه‌ی موازی: `components/layout/` و `components/layouts/` (تکراری/گیج‌کننده).
+- کامپوننت‌های پایه‌ی ناموجود در `apps/ai-print/components/ui/`: `select`, `table`, `data-grid*`, `textarea`, `toolbar`, `sonner`(toast), `keenicons`, `jalali-date-picker`, `file-upload` — همه در `apps/etebar` موجودند و قابل کپی.
+
+### 🟡 C-8 — لینک شکسته و منوی ناقص
+- `orders/page.tsx` به `/dashboard/orders/[id]` لینک می‌دهد اما این صفحه **وجود ندارد** → 404 (T-03).
+- صفحه‌ی `orders/new` در `sidebar-menu.tsx` نیست (فقط از دکمه قابل دسترسی است).
+
+---
+
+## ۲) فاز ۱ — اتصال Native ووکامرس (اولویت حیاتی)
+
+> هدف: مشتری محصول «چاپ عکس» را انتخاب کند، ویرایش AI (ساده/حرفه‌ای) بزند، پرداخت کند، واترمارک را در صفحه‌ی تکمیل سفارش و سفارش WC ببیند، و ادمین فایل HQ چاپ را از صفحه‌ی سفارش دانلود کند.
+
+### F1-1 — افزودن گزینه‌های AI روی محصول چاپ عکس
+- [ ] در `Hooks.php` روی صفحه‌ی محصول/سبد فیلدهای انتخاب سرویس‌ها + سطح ویرایش (`ساده`=standard / `حرفه‌ای`=premium) اضافه شود (`woocommerce_before_add_to_cart_button` یا add-on fields).
+- [ ] اعتبارسنجی: بدون آپلود تصویر ورودی، افزودن به سبد مجاز نباشد (`woocommerce_add_to_cart_validation`).
+- [ ] ذخیره‌ی انتخاب‌ها در cart item meta (`woocommerce_add_cart_item_data`) و نمایش در سبد/checkout (`woocommerce_get_item_data`).
+
+### F1-2 — قیمت پویا بر اساس سرویس‌ها و tier
+- [ ] هنگام افزودن به سبد، قیمت از endpoint `GET /api/v1/pricing/calculate` (یا محاسبه‌ی سمت WP هماهنگ با `pricing.service.ts`) گرفته و روی cart item ست شود (`woocommerce_before_calculate_totals`).
+- [ ] مبلغ `modelTierFee` (۸۰,۰۰۰ت/سرویس برای premium) و `hqFee` با backend یکسان باشد. **مرجع واحد قیمت: `pricing.service.ts`** (سمت WP نباید عدد hardcode مستقل داشته باشد).
+
+### F1-3 — ساخت سفارش AI هنگام checkout و اتصال ID
+- [ ] در `woocommerce_checkout_order_processed` (یا `woocommerce_new_order`): آپلود تصویر ورودی به `POST /api/v1/orders/upload` و سپس `POST /api/v1/orders` با `externalId = WC order id`, `services`, `modelTier`, `inputFileId`.
+- [ ] **ذخیره‌ی `_aipp_order_id` روی WC order** (این حلقه‌ی گمشده‌ی فعلی است).
+- [ ] وابستگی به `$_SESSION`/فرم شورت‌کد حذف شود؛ داده از cart item meta بیاید.
+
+### F1-4 — release پس از پرداخت + وضعیت PAID
+- [ ] `Hooks.php::onPaymentComplete` بدون تغییر منطق فعلی، ابتدا سفارش را `PAID` و سپس `PRINT_READY` علامت بزند (نیازمند B2-1).
+- [ ] پیش از پرداخت فقط PREVIEW (واترمارک) نمایش داده شود؛ لینک HQ فقط پس از `PAID`.
+
+### F1-5 — نمایش واترمارک در thank-you و صفحه‌ی حساب
+- [ ] هوک `woocommerce_thankyou` و `woocommerce_view_order`: خواندن وضعیت از `getOrderStatus` با `_aipp_order_id` و نمایش خودکار PREVIEW (بدون نیاز به شورت‌کد دستی).
+- [ ] بازاستفاده از منطق `PreviewGallery.php` ولی order_id از متا خوانده شود، نه ورودی دستی.
+- [ ] بلوک `<details>Raw Response</details>` و `<pre>` دیباگ از خروجی کاربر نهایی حذف شود (فعلاً JSON خام به مشتری نشان داده می‌شود).
+
+### F1-6 — متاباکس دانلود HQ در ادمین سفارش WC
+- [ ] افزودن metabox به صفحه‌ی ویرایش سفارش ووکامرس (`add_meta_boxes_shop_order` / HPOS-compatible) که:
+  - وضعیت AI order را نشان دهد،
+  - در صورت `PRINT_READY` دکمه‌ی **دانلود فایل HQ (TIFF)** با presigned URL تازه (از `getOrderStatus`) بدهد،
+  - دکمه‌ی «release مجدد» برای حالت خطا.
+- [ ] سازگاری با HPOS (High-Performance Order Storage) ووکامرس در نظر گرفته شود.
+
+### F1-7 — امنیت presigned URL چاپ
+- [ ] TTL فعلی HQ برابر ۱۵ دقیقه است (`wp-orders.service.ts:217/270`). برای دانلود ادمین یا این عدد افزایش یابد یا متاباکس URL را on-demand بگیرد (توصیه: on-demand). مستند شود.
+
+---
+
+## ۳) فاز ۲ — یکدست‌سازی معماری Backend (همه از NestJS API)
+
+### B2-1 — تکمیل ماشین وضعیت سفارش
+- [ ] گذارهای معتبر تعریف و مستند شوند: `PENDING → PROCESSING → PREVIEW_READY → PAID → PRINT_READY → COMPLETED` (+ `FAILED`/`CANCELLED`).
+- [ ] endpoint یا رویداد `markPaid` (مصرف‌شده توسط webhook/hook پرداخت) اضافه شود.
+- [ ] `releaseHq` فقط از وضعیت `PAID` مجاز باشد (جلوگیری از دانلود HQ قبل از پرداخت).
+- [ ] `COMPLETED` وقتی ادمین فایل را دانلود/چاپ کرد یا سفارش WC تکمیل شد ست شود.
+
+### B2-2 — حذف Server Action‌های مستقیم-Prisma و عبور از API
+- [ ] endpoint‌های REST برای همان کارها اضافه/تکمیل شوند:
+  - `POST/PATCH/DELETE /api/v1/tenants(/:id)`
+  - `GET/PUT/DELETE /api/v1/tenants/:id/providers(/:provider)`
+- [ ] `app/dashboard/tenants/actions/{tenant,provider}.actions.ts` بازنویسی شوند تا از `aippRequest`/proxy استفاده کنند، نه `@/lib/db`.
+- [ ] پس از مهاجرت، `apps/ai-print/lib/db.ts` و اتصال مستقیم Prisma از frontend حذف شود (تک‌مسیرِ داده).
+
+### B2-3 — یک منبع حقیقت واحد برای پرووایدرها
+- [ ] لیست پرووایدرهای مجاز از `provider-catalog.ts` / `@aipp/core` به‌عنوان مرجع واحد استفاده شود.
+- [ ] گزینه‌های `standard`/`economic` (پرووایدر جعلی) از `orders/new` و `OrderForm.php` حذف یا به provider واقعی نگاشت شوند.
+- [ ] `CreateWpOrderDto.provider` با `@IsIn([...])` محدود به مقادیر معتبر شود (الان `@IsString` باز است).
+
+### B2-4 — رفع C-6: اعمال tenantModels در GapGPT
+- [ ] `gapgpt.provider.ts` مانند openai/gemini: `const model = input.tenantModels?.['gapgpt'] ?? this.model;` و استفاده در بدنه‌ی درخواست‌ها.
+
+### B2-5 — سخت‌سازی webhook و شبکه
+- [ ] فراخوانی‌های `fetch(webhookUrl, ...)` در `wp-orders.service.ts` و `job-worker.service.ts` بدون timeout/retry هستند؛ `AbortSignal.timeout` + backoff اضافه شود.
+- [ ] یکسان‌سازی هدر امضا: backend `X-AIPP-Signature: <hex>` می‌فرستد ولی `Receiver.php` هم `sha256=` prefix و هم بدون prefix را می‌پذیرد — فرمت واحد تثبیت و مستند شود.
+- [ ] خطای ارسال webhook لاگ ساختارمند شود (الان بی‌صدا).
+
+### B2-6 — یکدستی envelope پاسخ API
+- [ ] الگوی `{ success, data }` در dashboard رعایت شده اما در `wp-orders` شکل‌های متفاوت (`{success, order}`, `{success, orderId, ...}`) برمی‌گردد. یک interceptor/الگوی واحد پاسخ تعریف شود تا frontend/plugin یکسان مصرف کنند.
+
+---
+
+## ۴) فاز ۳ — یکدست‌سازی Frontend طبق AGENT_TEMPLATE
+
+> ⚠️ **وابستگی داخلی فاز:** ابتدا **FE3-1** (کپی کامپوننت‌های پایه) انجام شود. تسک‌های FE3-2 / FE3-3 / FE3-4 به کامپوننت‌هایی که FE3-1 می‌آورد (`Select`, `Textarea`, `Toolbar`, `DataGrid`, `sonner`, `jalali-date-picker`) نیاز دارند. اگر FE3-1 هنوز `- [ ]` است، سراغ بقیه‌ی FE3 نرو.
+
+### FE3-1 — انتقال کامپوننت‌های پایه‌ی ناموجود از `apps/etebar`
+- [ ] کپی (با کامنت `// Source:`) از `apps/etebar/components/ui/`: `select`, `table`, `data-grid*`, `textarea`, `sonner`, `keenicons`, `jalali-date-picker`, `file-upload`, و در صورت نیاز `separator/skeleton/tooltip`.
+- [ ] افزودن `Toaster` به `app/layout.tsx` و استفاده از `toast` به‌جای بلوک‌های خطای دستی.
+
+### FE3-2 — بازنویسی `orders/new/page.tsx` طبق تمپلیت
+> پیش‌نیاز: FE3-1 (نیازمند `Select`, `Textarea`, `Toolbar`).
+- [ ] استفاده از `Container` + `Toolbar` + `Card`/`CardContent`.
+- [ ] `<input>/<select>/<textarea>/<button>` خام → `Input`/`Select`/`Textarea`/`Button`.
+- [ ] افزودن انتخاب **سطح ویرایش (ساده/حرفه‌ای = modelTier)** — این فیلد الان کلاً غایب است.
+- [ ] حذف کلاس‌های inline بی‌ضابطه؛ رنگ‌ها از design token.
+- [ ] کامنت `// Source: vendor/metronic/...` بالای فایل.
+
+### FE3-3 — جلالی‌سازی همه‌ی تاریخ‌ها
+- [ ] در `dashboard/page.tsx`, `orders/page.tsx`, `jobs/page.tsx` جایگزینی `toLocaleString('fa-IR')` با `toJalali`/`toJalaliDateTime` از `@atlas/persian-date`. (اعداد پول می‌توانند `Intl.NumberFormat('fa-IR')` بمانند.)
+
+### FE3-4 — مهاجرت جدول‌ها به DataGrid
+> پیش‌نیاز: FE3-1 (نیازمند `DataGrid`/`table`).
+- [ ] `orders/page.tsx` و `jobs/page.tsx`: جدول دستی → `DataGrid` با pagination/search/filter (پوشش‌دهنده‌ی T-07).
+
+### FE3-5 — رفع تداخل پوشه‌ی layout
+- [ ] یکی از `components/layout/` یا `components/layouts/` انتخاب و دیگری ادغام/حذف شود (توصیه: تجمیع در `components/layout/`). `app-shell.tsx` و `sign-out-button.tsx` منتقل شوند.
+
+### FE3-6 — صفحه‌ی جزئیات سفارش (رفع لینک شکسته C-8 / T-03)
+- [ ] ساخت `app/dashboard/orders/[id]/page.tsx` با الگوی Detail+Tabs مترونیک (Overview / Jobs / Files / History).
+- [ ] دکمه‌های Cancel / Retry / Download (TIFF) و timeline وضعیت.
+
+### FE3-7 — منو و ناوبری
+- [ ] افزودن آیتم‌های لازم به `sidebar-menu.tsx`؛ اطمینان از اینکه همه‌ی صفحات از منو قابل دسترسی‌اند.
+- [ ] رعایت RTL (`start/end` به‌جای `left/right`، `ChevronLeft` در breadcrumb) در layoutها.
+
+### FE3-8 — typecheck/lint پاک
+- [ ] `cd apps/ai-print && npx tsc --noEmit` و `pnpm lint` بدون خطا (چک‌لیست تمپلیت).
+
+---
+
+## ۵) فاز ۴ — امنیت: رمزنگاری کلید API (at-rest)
+
+### S4-1 — سرویس رمزنگاری
+- [ ] افزودن utility رمزنگاری AES-256-GCM با کلید از env (`AIPP_ENCRYPTION_KEY`) در backend.
+- [ ] `wp-settings.service.ts` هنگام ذخیره encrypt و هنگام خواندن decrypt کند.
+- [ ] در `job-worker.service.ts` قبل از پاس‌دادن به provider، `apiKey` decrypt شود.
+- [ ] در UI فقط masked نمایش داده شود (الان هم همین است) و مقدار خام هرگز از API برنگردد.
+- [ ] migration داده‌ی موجود (رمزنگاری کلیدهای فعلی) طبق [`DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md) — idempotent، با `IF EXISTS`.
+- [ ] اصلاح کامنت schema که ادعای رمزنگاری دارد تا با واقعیت هماهنگ شود.
+
+---
+
+## ۶) فاز ۵ — تکمیل قابلیت‌ها و بدهی فنی
+
+### T5-1 — دکمه‌ی «تست اتصال» پرووایدر (باقیمانده از T-02)
+- [ ] endpoint `POST /api/v1/tenants/:id/providers/:provider/test` که با کلید تننت یک فراخوان سبک به provider بزند.
+- [ ] دکمه در `provider-keys-tab.tsx`.
+
+### T5-2 — Mock تصویر در worker
+- [ ] `createAiMockImage` یک **SVG** برمی‌گرداند ولی مستقیم به pipeline (که `sharp` انتظار raster دارد) داده می‌شود؛ در مسیر واقعی بدون provider ممکن است شکست بخورد. رفتار mock در production (`AI_PROVIDER_MOCK`) بازبینی و مستند شود.
+
+### T5-3 — یکسان‌سازی سرویس‌ها به‌عنوان source of truth
+- [ ] لیست ۶ سرویس (`portrait_retouch`, ...) و قیمت‌های پیش‌فرض بین `pricing.service.ts`، `OrderForm.php`، `orders/new`، و `toServiceType` در یک منبع (`@aipp/core`) متمرکز شود تا واگرایی نداشته باشند.
+
+### T5-4 — پاکسازی خروجی دیباگ در plugin
+- [ ] حذف `<pre>JSON</pre>` و `Raw Response` از `OrderForm.php` و `PreviewGallery.php` در مسیر کاربر نهایی.
+
+### T5-5 — موارد کوچک باقیمانده از TASKS.md
+- [ ] T-04: بررسی `app/api/aipp/[...path]/route.ts` و خواندن درست `AIPP_API_BASE_URL` در runtime.
+- [ ] T-05: افزودن `db:seed:ai-print` و اتصال به `deploy.sh`.
+- [ ] T-06: نمودارهای داشبورد (recharts) — اختیاری برای MVP.
+
+---
+
+## ۷) جمع‌بندی اولویت‌ها
+
+| فاز | عنوان | اولویت | وابستگی |
+|-----|-------|--------|---------|
+| ۱ | اتصال native ووکامرس (F1-1..F1-7) | 🔴 حیاتی | B2-1 (وضعیت PAID) |
+| ۲ | یکدست‌سازی backend + API-only (B2-1..B2-6) | 🔴 بالا | — |
+| ۳ | یکدست‌سازی frontend طبق تمپلیت (FE3-1..FE3-8) | 🟠 بالا | FE3-1 اول |
+| ۴ | رمزنگاری کلید API (S4-1) | 🟠 بالا | B2-2 |
+| ۵ | تکمیل قابلیت‌ها و بدهی فنی (T5-*) | 🟡 متوسط | — |
+
+### مسیر پیشنهادی اجرا
+1. **B2-1** (وضعیت PAID) → پیش‌نیاز فلوی پرداخت.
+2. **فاز ۱** کامل (اتصال native ووکامرس) → قلب MVP.
+3. **B2-4 / B2-3** (رفع GapGPT tenantModels و منبع واحد پرووایدر) → تا modelTier واقعاً کار کند.
+4. **S4-1** (رمزنگاری) قبل از ورود کلیدهای واقعی مشتری.
+5. **B2-2** (API-only) و سپس **فاز ۳** (یکدست‌سازی UI).
+6. **فاز ۵** به‌عنوان پالایش نهایی.
+
+---
+
+## ۸) نکات یکپارچگی که باید در PRها رعایت شوند
+- هر تغییر schema → migration idempotent طبق [`DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md) (`IF [NOT] EXISTS`، DO block برای FK/Enum) و sync نسخه‌ی app-local اگر لازم بود.
+- هر صفحه‌ی جدید frontend → کپی از `vendor/metronic/`، کامنت `// Source:`، import فقط از `@/components/ui/`، تاریخ جلالی، RTL با `start/end`، سپس `npx tsc --noEmit` پاک.
+- منبع واحد برای: قیمت (`pricing.service.ts`)، لیست سرویس‌ها و پرووایدرها (`@aipp/core`)، و شکل پاسخ API (`{ success, data }`).
