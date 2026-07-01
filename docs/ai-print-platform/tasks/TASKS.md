@@ -12,8 +12,9 @@
 | Frontend Dashboard (Next.js) | ✅ Production — در حال اجرا |
 | WordPress Plugin | ✅ نصب و connected |
 | Deployment (Docker) | ✅ پایدار |
-| Tenant Management UI | 🔲 در صف |
-| Provider Settings per Tenant | 🔲 در صف |
+| Tenant Management UI | ✅ تکمیل |
+| Provider Settings per Tenant | ✅ تکمیل (بجز دکمه تست اتصال) |
+| Model Tier (standard/premium) | ✅ تکمیل |
 
 ---
 
@@ -54,27 +55,27 @@
 
 ### اولویت بالا
 
-#### T-01 — Tenant Management UI
+#### T-01 — Tenant Management UI ✅
 **فایل راهنما:** [`features/TENANT_MANAGEMENT.md`](../features/TENANT_MANAGEMENT.md)
 
 امکان ایجاد، ویرایش و حذف tenant از داشبورد.
 
 **صفحات:**
-- [ ] `dashboard/tenants/page.tsx` — لیست tenants با دکمه "افزودن"
-- [ ] `dashboard/tenants/new/page.tsx` — فرم ایجاد tenant جدید
-- [ ] `dashboard/tenants/[id]/page.tsx` — جزئیات و ویرایش tenant
+- [x] `dashboard/tenants/page.tsx` — لیست tenants با دکمه "افزودن"
+- [x] `dashboard/tenants/new/page.tsx` — پیاده‌سازی به صورت `TenantAddDialog` در page اصلی
+- [x] `dashboard/tenants/[id]/page.tsx` — جزئیات و ویرایش tenant
 
-**API endpoints لازم:**
-- [ ] `POST /api/v1/tenants` — ایجاد tenant
-- [ ] `PATCH /api/v1/tenants/:id` — ویرایش tenant
-- [ ] `DELETE /api/v1/tenants/:id` — حذف tenant (soft)
+**API endpoints لازم (پیاده‌سازی شده به صورت Server Actions):**
+- [x] `POST /api/v1/tenants` — `createTenant` server action
+- [x] `PATCH /api/v1/tenants/:id` — `updateTenant` + `rotateTenantToken` server actions
+- [x] `DELETE /api/v1/tenants/:id` — `deleteTenant` server action
 
 **فیلدهای فرم:**
-- نام tenant (name)
-- slug (auto-generate از name)
-- API Token (auto-generate یا دستی)
-- Webhook URL
-- Webhook Secret
+- [x] نام tenant (name)
+- [x] slug (auto-generate از name)
+- [x] API Token (auto-generate، نمایش یک‌بار پس از ایجاد)
+- [x] Webhook URL
+- [x] Webhook Secret (auto-generate)
 
 ---
 
@@ -100,17 +101,22 @@ model TenantProviderConfig {
 }
 ```
 
-**API endpoints:**
-- [ ] `GET /api/v1/tenants/:id/providers` — لیست config‌های هر provider
-- [ ] `PUT /api/v1/tenants/:id/providers/:provider` — ست کردن API key
-- [ ] `DELETE /api/v1/tenants/:id/providers/:provider` — حذف config (برگشت به global key)
+**API endpoints (پیاده‌سازی شده به صورت Server Actions):**
+- [x] `GET /api/v1/tenants/:id/providers` — `getProviderConfigs` server action
+- [x] `PUT /api/v1/tenants/:id/providers/:provider` — `upsertProviderConfig` server action
+- [x] `DELETE /api/v1/tenants/:id/providers/:provider` — `deleteProviderConfig` server action
 
 **UI (در صفحه tenant detail):**
-- [ ] Tab "Provider Keys" در `dashboard/tenants/[id]/page.tsx`
-- [ ] Card برای هر provider (OpenAI, GapGPT, Gemini, Stability)
-- [ ] فرم ورود API key با نمایش masked (`sk-***...xxx`)
-- [ ] Badge وضعیت: "کلید اختصاصی" / "کلید پیش‌فرض"
+- [x] Tab "Provider Keys" در `dashboard/tenants/[id]/page.tsx`
+- [x] Card برای هر provider (OpenAI, GapGPT, Gemini, Stability)
+- [x] فرم ورود API key با نمایش masked (`sk-***...xxx`)
+- [x] Badge وضعیت: "کلید اختصاصی" / "کلید پیش‌فرض"
 - [ ] دکمه تست اتصال per provider
+
+**Backend (اتصال به pipeline پردازش):**
+- [x] `job-worker.service.ts` — لود `TenantProviderConfig` از DB و پاس به providers
+- [x] `provider.interface.ts` — اضافه کردن `tenantApiKeys` و `tenantModels` به `ProcessImageInput`
+- [x] هر provider — استفاده از tenant API key به جای env var سراسری
 
 ---
 
@@ -137,6 +143,20 @@ model TenantProviderConfig {
 #### T-06 — Charts در Dashboard
 - [ ] نمودار سفارشات در طول زمان (recharts)
 - [ ] نمودار استفاده از providerها
+
+#### T-08 — Model Tier (standard / premium) ✅
+**هدف:** مشتریان WooCommerce هنگام سفارش، مدل AI (استاندارد / حرفه‌ای) انتخاب می‌کنند و قیمت متفاوت پرداخت می‌کنند.
+
+**تغییرات اعمال‌شده:**
+- [x] **Migration** `20260701000002_add_model_tier` — اضافه کردن `modelTier` به `Order` و `premiumModel` به `TenantProviderConfig`
+- [x] **Schema** — `Order.modelTier String @default("standard")` و `TenantProviderConfig.premiumModel String?`
+- [x] **DTO** `CreateWpOrderDto` — اضافه کردن `modelTier?: 'standard' | 'premium'`
+- [x] **Pricing** — `modelTierFee = services.length × 80,000 تومان` برای tier حرفه‌ای
+- [x] **Job Worker** — اگر `modelTier=premium`، از `premiumModel` در `TenantProviderConfig` استفاده می‌کند
+- [x] **Prompt** — مدل premium → `qualityTier='premium'` در prompt engine
+- [x] **UI** — فیلدهای "مدل استاندارد" و "مدل حرفه‌ای" در Provider Keys tab
+
+---
 
 #### T-07 — Advanced Orders Filter
 - [ ] Search input در CardToolbar

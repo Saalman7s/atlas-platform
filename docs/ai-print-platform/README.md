@@ -20,6 +20,48 @@
 - WordPress: `chaapica.ir`
 - سرور: `193.151.145.132:2488`
 
+## Dev Setup
+
+```bash
+# نصب وابستگی‌ها
+pnpm install
+
+# راه‌اندازی سرویس‌های dev (PostgreSQL, Redis, MinIO)
+docker compose -f docker-compose.dev.yml up -d db redis minio
+
+# اجرای migration و generate prisma client
+pnpm --filter @atlas/database db:generate:ai-print
+# یا migrate dev داخل container ai-print-api-dev
+
+# Frontend
+pnpm dev:ai-print          # http://localhost:3004
+
+# Backend API
+pnpm dev:ai-print-api      # http://localhost:4010
+```
+
+**env های لازم برای dev** — از `services/ai-print-api/.env.example` کپی کن:
+```bash
+cp services/ai-print-api/.env.example services/ai-print-api/.env
+# مقدار AI_PRINT_DATABASE_URL را ست کن
+```
+
+**پس از تغییر schema:**
+```bash
+# ۱. migration بساز (داخل dev container)
+docker exec atlas-ai-print-api-dev bash -c \
+  "cd /app/packages/core/database && \
+   pnpm exec prisma migrate dev --schema prisma/ai-print/schema.prisma --name <name>"
+
+# ۲. generate client
+pnpm --filter @atlas/database db:generate:ai-print
+
+# ۳. restart
+docker restart atlas-ai-print-api-dev
+```
+
+---
+
 ## مستندات
 
 | فایل | محتوا |
