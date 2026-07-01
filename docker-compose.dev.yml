@@ -184,6 +184,11 @@ services:
       MINIO_ACCESS_KEY: minioadmin
       MINIO_SECRET_KEY: minioadmin
       MINIO_BUCKET: aip-assets
+      # Presigned URLs are opened by browsers on the host, which can't
+      # resolve the internal "minio" Docker hostname.
+      MINIO_PUBLIC_ENDPOINT: localhost
+      MINIO_PUBLIC_PORT: 9000
+      MINIO_PUBLIC_USE_SSL: "false"
     volumes:
       - ./services/ai-print-api:/app/services/ai-print-api:delegated
       - ./packages:/app/packages:delegated
