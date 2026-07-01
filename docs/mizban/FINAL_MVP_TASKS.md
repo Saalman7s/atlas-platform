@@ -1,0 +1,218 @@
+# Mizban — FINAL MVP TASKS
+
+> نقشه‌ی راه رسیدن به MVP قابل‌استفاده برای سامانه‌ی اسکان **میزبان** (اپ جدید در atlas-platform).
+> مرجع دامنه: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — **در ابتدای هر تسک بخوان.**
+> مرجع قوانین فرانت: [`docs/core/AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md) | migration: [`docs/etebar/DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md)
+
+---
+
+## ۰) خلاصه‌ی مدیریتی
+
+اپ جدید `mizban` به مونوریپو اضافه می‌شود: **Next.js-only** (بدون NestJS)، الگوی etebar (Next 16 + NextAuth v4 + Prisma 6 + Metronic/RTL/جلالی)، **Multi-Tenant** با `tenantId`، استقرار **on-prem روی PC ویندوزی با Docker** و بکاپ خودکار. MVP = **پذیرش + تردد** (فاز ۱)؛ سپس **امانات** (فاز ۲)؛ **خیرات** اختیاری (فاز ۳)؛ **SuperAdmin/بکاپ** (فاز ۴).
+
+### تصمیمات تأییدشده (مبنای این سند)
+| # | تصمیم | انتخاب |
+|---|-------|--------|
+| ۱ | Backend | **بدون NestJS** — همه‌چیز Route Handlers Next.js (`app/api/**`) + سرویس‌ها در `lib/` |
+| ۲ | مرز داده | **Event/دوره** — همه‌ی داده و شماره‌ها scope به `eventId`، هر دوره ریست |
+| ۳ | کارت تردد | **تخصیص شماره از بازه‌ی فیزیکی** (بدون چاپ)؛ ورود فقط، تایپ/بارکد |
+| ۴ | Multi-Tenant | `tenantId` روی همه؛ `SUPERADMIN` فرا-سازمانی (مثل etebar) |
+| ۵ | UI | **کامل طبق AGENT_TEMPLATE** (کپی از Metronic/`apps/etebar/components/ui`، جلالی، RTL) |
+| ۶ | استقرار | on-prem ویندوز + Docker، آفلاین LAN، بکاپ `pg_dump` زمان‌بندی‌شده |
+
+---
+
+## ۰.۵) راهنمای اجرا برای Agent — ⚠️ اول این را بخوان
+
+> این سند برای اجرای **تک‌تسکی در session‌های جدا** طراحی شده. هر session سرد شروع می‌شود؛ فقط به همین فایل + مراجع لینک‌شده تکیه کن.
+
+### قواعد کار در هر session
+1. **یک تسک در هر session.** اولین `- [ ]` تیک‌نخورده‌ی فاز جاری را بردار. **ترتیب فازها و وابستگی‌ها (بخش ۶) را رعایت کن** — همه‌ی فازها به فاز ۰ وابسته‌اند.
+2. قبل از شروع، فایل‌های مرتبط را بخوان و **الگوی موجودِ etebar را تقلید کن** (نام‌گذاری، ساختار، سبک). چیزی را بازنویسی/حذف نکن مگر تسک بگوید.
+3. بعد از پیاده‌سازی، **Definition of Done** همان نوع تسک (پایین) را کامل کن.
+4. آیتم را به `- [x]` تغییر بده + در صورت لزوم یک خط یادداشت نتیجه.
+5. commit با الگوی مخزن: `feat(mizban): …` یا `fix(mizban): …`. روی `main` نباش؛ branch بزن.
+6. اگر تسک مبهم بود یا به تصمیم کاربر نیاز داشت، **همان‌جا بپرس و متوقف شو** — حدس نزن.
+
+### ⛔ گاردریل‌ها (نقض‌ناپذیر)
+- **مرز مستأجر را نشکن.** هر کوئری باید با `tenantId` جلسه فیلتر شود؛ هیچ endpoint نباید داده‌ی مستأجر دیگر را برگرداند. `SUPERADMIN` استثناست.
+- **همه چیز scope به `eventId`.** پذیرش/تردد/امانات همیشه روی **دوره‌ی ACTIVE** جاری کار می‌کنند.
+- **هر تغییر schema → migration idempotent** طبق [`DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md) (`IF [NOT] EXISTS`، DO block برای FK/Enum). `db push` در production ممنوع.
+- **هر صفحه/کامپوننت frontend → طبق [`AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md):** کپی از `vendor/metronic/` یا `apps/etebar/components/ui/`، کامنت `// Source:`، import فقط از `@/components/ui/`، بدون `style={{}}`/رنگ hardcode، تاریخ جلالی، RTL با `start/end`.
+- **منبع واحد:** enumها و قواعد کارت/کد ملی فقط در `lib/` (نه پخش در کامپوننت‌ها). شکل پاسخ API: `{ success, data }`.
+- **کد ملی و شماره کارت هرگز در URL/query.** فقط در body.
+
+### نقشه‌ی فایل‌ها (کجا چه چیزی است)
+| موضوع | مسیر |
+|-------|------|
+| Schema canonical + migrationها | `packages/core/database/prisma/mizban/` |
+| کپی ثانویه‌ی schema | `apps/mizban/prisma/schema.prisma` |
+| Route Handlers (API) | `apps/mizban/app/api/**/route.ts` |
+| سرویس‌ها/قواعد کسب‌وکار | `apps/mizban/lib/services/*.ts` |
+| Auth/RBAC | `apps/mizban/lib/auth.ts` + `middleware.ts` |
+| کامپوننت‌های UI مرجع برای کپی | `apps/etebar/components/ui/` |
+| صفحات | `apps/mizban/app/dashboard/**` |
+| Docker | `docker-compose.prod.yml` (سرویس `mizban` + `postgres` + `backup`) |
+| بکاپ | `scripts/mizban-backup.sh` + `scripts/mizban-restore.sh` |
+
+### دستورات پرکاربرد
+```bash
+pnpm dev:mizban                              # dev روی 3005
+pnpm --filter @atlas/database db:generate:mizban
+pnpm --filter @atlas/database db:migrate:mizban <name>
+pnpm --filter @atlas/mizban db:seed          # کاربر superadmin + tenant نمونه
+cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از اتمام هر تسک
+```
+
+### Definition of Done بر اساس نوع تسک
+- **API (Route Handler):** `npx tsc --noEmit` پاک؛ فیلترِ `tenantId` + `eventId` اعمال‌شده؛ RBAC چک‌شده؛ شکل پاسخ `{ success, data }`؛ اگر schema عوض شد migration ساخته و generate شد.
+- **Frontend:** `npx tsc --noEmit` + `pnpm lint` پاک؛ کامنت `// Source:`؛ فقط `@/components/ui/`؛ تاریخ جلالی؛ RTL؛ رندر در مرورگر بدون خطای console.
+- **Migration:** idempotent؛ اجرای مجدد بدون خطا؛ `prisma migrate status` = up to date؛ در git.
+
+### تست دود سرتاسری (بعد از فاز ۱)
+زنجیره باید کار کند: `ورود superadmin → ساخت tenant + کاربر RECEPTION/GATE → ساخت دوره‌ی ACTIVE با بازه‌ی کارت → پذیرش: اسکن کد ملی سرپرست + افزودن اعضا + صدور کارت → تردد: تایپ شماره کارت + ثبت ورود → داشبورد: آمار درست`. اگر تسکی این مسیر را شکست، قبل از بستن session رفعش کن.
+
+---
+
+## ۱) فاز ۰ — Scaffold (پیش‌نیاز همه)
+
+### F0-1 — ساخت اپ `mizban` در مونوریپو
+- [ ] پوشه‌ی `apps/mizban` با ساختار etebar (App Router، `app/`, `components/ui`, `lib/`, `hooks/`, `prisma/`).
+- [ ] `package.json` با `@atlas/mizban`، وابستگی‌های کلیدی etebar (next 16، next-auth 4، prisma 6، react-query، rhf، zod، zustand، `@atlas/persian-date`، `@atlas/ui`).
+- [ ] اسکریپت‌های root: `dev:mizban`، و در `@atlas/database`: `db:generate:mizban`, `db:migrate:mizban`, `db:push:mizban`.
+- [ ] `.env.example` (`MIZBAN_DATABASE_URL`, `MIZBAN_NEXTAUTH_URL`, `NEXTAUTH_SECRET`).
+
+### F0-2 — اسکیمای Prisma
+- [ ] `packages/core/database/prisma/mizban/schema.prisma` طبق بخش ۶ `PROJECT_CONTEXT` (Tenant, TenantSettings, User, Event, Group, Person, Card, EntryLog, Deposit, DepositItem + enumها). کپی ثانویه در `apps/mizban/prisma/`.
+- [ ] migration اولیه + `db:generate:mizban`.
+- [ ] `db:seed`: یک `SUPERADMIN`، یک `Tenant` نمونه + `TenantSettings`، کاربران `ADMIN/RECEPTION/GATE`.
+
+### F0-3 — Auth + RBAC + Multi-Tenant
+- [ ] NextAuth v4 (JWT) با `username/password`؛ `role` و `tenantId` در توکن/سشن.
+- [ ] `middleware.ts` محافظت مسیرها؛ helper `requireRole()` و `getTenantScope()` برای Route Handlerها.
+- [ ] `SUPERADMIN` (`tenantId=null`) دسترسی فرا-سازمانی؛ بقیه محدود به `tenantId` خود.
+
+### F0-4 — UI پایه (طبق AGENT_TEMPLATE)
+- [ ] کپی کامپوننت‌های پایه از `apps/etebar/components/ui/` (`input`, `select`, `button`, `card`, `table`/`data-grid*`, `toolbar`, `sonner`, `jalali-date-picker`, `keenicons`) با کامنت `// Source:`.
+- [ ] layout داشبورد (sidebar/header/footer)، `providers.tsx` (React Query + Theme)، RTL + جلالی.
+- [ ] منوی کناری با آیتم‌های ماژول‌ها (پذیرش/تردد/امانات/دوره‌ها/تنظیمات) بر اساس نقش.
+
+### F0-5 — Docker + بکاپ
+- [ ] سرویس `mizban` (Next standalone) + `postgres:16` در `docker-compose.prod.yml` (پورت prod 3015، DB `mizban_db`).
+- [ ] سرویس `backup`: `pg_dump` روزانه به `./backups` (host-mounted) + نگه‌داری N نسخه؛ `scripts/mizban-restore.sh`.
+- [ ] راهنمای اجرای ویندوزی (Docker Desktop، دسترسی از `http://<IP>:3015` روی LAN).
+
+---
+
+## ۲) فاز ۱ — پذیرش + تردد (اولویت حیاتی)
+
+> هدف: اپراتور دوره‌ی فعال را می‌سازد، گروه/سرپرست/اعضا را ثبت و کارت صادر می‌کند، و سرِ درب ورود را با شماره کارت ثبت می‌کند.
+
+### F1-1 — مدیریت دوره (Event)
+- [ ] CRUD دوره؛ فیلدهای مناسبت، تاریخ‌ها (جلالی)، `cardStart`/`cardCount` (پیش‌فرض از `TenantSettings`).
+- [ ] قاعده: فقط **یک دوره‌ی ACTIVE** در هر مستأجر (فعال‌سازی یکی، بقیه CLOSED/DRAFT).
+- [ ] انتخابگر دوره‌ی فعال در هدر؛ همه‌ی صفحات روی دوره‌ی جاری کار کنند.
+
+### F1-2 — پذیرش: ساخت گروه + سرپرست
+- [ ] صفحه‌ی پذیرش با فیلد **auto-focus کد ملی** (سازگار با بارکدخوان HID؛ Enter = ثبت/جستجو).
+- [ ] هنگام ورود کد ملی: اگر در دوره‌ی جاری موجود بود → نمایش رکورد/گروه موجود (BR-02)؛ اگر جدید بود → فرم سرپرست.
+- [ ] فرم سرپرست: نام، نام‌خانوادگی، **کد ملی (الزامی)**، جنسیت، رده‌ی سنی، **موبایل (الزامی)**، استان/شهر/آدرس (اختیاری)، idDocType. ساخت `Group` + `Person(isSupervisor=true)`.
+- [ ] validation با zod؛ کد ملی ۱۰رقمی و checksum معتبر.
+
+### F1-3 — پذیرش: افزودن اعضای گروه
+- [ ] افزودن اعضا به گروه: نام، نام‌خانوادگی، جنسیت، رده‌ی سنی، نسبت با سرپرست، کد ملی (اختیاری، اگر بود یکتا در دوره).
+- [ ] زیر ۱۰ سال ثبت شود ولی در مرحله‌ی صدور کارت نادیده گرفته شود (BR-03).
+
+### F1-4 — صدور کارت تردد
+- [ ] endpoint `assign-card`: کوچک‌ترین شماره‌ی آزاد در `[cardStart..cardEnd]` دوره را به یک `Person` **بالای ۱۰ سال** بدهد (ساخت `Card`, `@@unique(eventId,number)`).
+- [ ] صدور کارت برای سرپرست و همه‌ی اعضای بالای ۱۰ سال؛ نمایش شماره‌ها در برگه‌ی گروه.
+- [ ] مدیریت خطای «بازه پر شد» و امکان علامت‌گذاری کارت `LOST` + تخصیص شماره‌ی جدید.
+
+### F1-5 — تردد (Gate): ثبت ورود
+- [ ] صفحه‌ی تردد با فیلد **auto-focus شماره کارت** (تایپ/بارکد، Enter = ثبت).
+- [ ] اعتبارسنجی: شماره باید کارتِ فعالِ دوره‌ی جاری باشد؛ در غیر این‌صورت پیام خطای واضح.
+- [ ] ثبت `EntryLog` (ورود + زمان + اپراتور)؛ نمایش نام فرد/گروه برای تطبیق. **ورود تکراری خطا ندهد** (BR-05).
+
+### F1-6 — داشبورد آمار
+- [ ] کارت‌های آمار دوره‌ی جاری: تعداد گروه، تعداد کل افراد (تفکیک جنسیت/رده‌ی سنی)، تعداد کارت صادرشده، **تعداد ورود امروز/کل**، تعداد افراد دارای حداقل یک ورود.
+- [ ] فهرست گروه‌ها/افراد با `DataGrid` (جستجو با نام/کد ملی/شماره کارت، صفحه‌بندی).
+
+### F1-7 — تنظیمات پایه
+- [ ] صفحه‌ی `TenantSettings`: نام/نوع مجموعه، لوگو، بازه‌ی کارت پیش‌فرض، الزام موبایل، فعال/غیرفعال امانات و خیرات، فلگ اسکن دوربین.
+- [ ] مدیریت کاربران مستأجر (ADMIN): ساخت/غیرفعال‌سازی کاربر با نقش.
+
+### F1-8 — (اختیاری) اسکن با دوربین موبایل
+- [ ] کامپوننت اسکن بارکد با دوربین (`@zxing/browser` یا `html5-qrcode`) پشت فلگ `enableCameraScan`؛ خروجی را در همان فیلد کد ملی/شماره کارت بگذارد. **غیرضروری برای MVP.**
+
+---
+
+## ۳) فاز ۲ — امانات (Deposits)
+
+### F2-1 — ثبت قبض امانت
+- [ ] فرم سپردن: سپارنده (نام؛ اختیاری: شماره کارت تردد/کد ملی/موبایل → لینک به `Person` اگر بود)، اقلام (`DepositItem[]`: عنوان، تعداد، توضیح)، ساخت `Deposit(status=STORED)` با `receiptNumber` متوالی در دوره.
+- [ ] چاپ/نمایش قبض با شماره برای تحویل به سپارنده.
+
+### F2-2 — بازگشت امانت
+- [ ] جستجوی قبض با شماره/کارت/کد ملی → بازگشت **کامل** (`RETURNED` + `returnedAt/By`). تحویل جزئی نداریم (BR-06).
+- [ ] یک فرد می‌تواند چند قبض فعال داشته باشد؛ فهرست قبض‌های STORED هر سپارنده.
+
+### F2-3 — فهرست و گزارش امانات
+- [ ] `DataGrid` قبض‌ها با فیلتر وضعیت (STORED/RETURNED)؛ شمارش امانات نگهداری‌شده در داشبورد.
+- [ ] وابسته به `TenantSettings.enableDeposits` (اگر خاموش، ماژول پنهان).
+
+---
+
+## ۴) فاز ۳ — خیرات (Charity) — اختیاری
+
+### F3-1 — مدل و مدیریت اقلام خیریه
+- [ ] افزودن `CharityAsset` (نوع مثل پتو، خیّر، تعداد کل) + `CharityLoan` (تخصیص موقت به گروه/فرد، بازگشت پس از دوره) با migration idempotent.
+- [ ] CRUD اقلام + موجودی (کل/امانت‌داده‌شده/موجود).
+
+### F3-2 — امانت و بازگشت اقلام خیریه
+- [ ] تخصیص اقلام به گروه/فرد؛ بازگشت پس از پایان دوره؛ گزارش موجودی.
+- [ ] وابسته به `TenantSettings.enableCharity`.
+
+---
+
+## ۵) فاز ۴ — SuperAdmin + بکاپ + polish
+
+### F4-1 — پنل SuperAdmin (Multi-Tenant)
+- [ ] مدیریت مستأجرها (ساخت/غیرفعال)، کاربران هر مستأجر، مشاهده‌ی وضعیت هر deploy.
+- [ ] فقط `SUPERADMIN`؛ ایزوله از داده‌ی عملیاتی مستأجرها.
+
+### F4-2 — بکاپ/ری‌استور و تحویل
+- [ ] تست چرخه‌ی بکاپ خودکار + `mizban-restore.sh`؛ مستندسازی بازیابی روی ویندوز.
+- [ ] راهنمای نصب/به‌روزرسانی on-prem (Docker Desktop، شبکه‌ی LAN، دسترسی مرورگر).
+
+### F4-3 — پالایش
+- [ ] چاپ برگه‌ی گروه/کارت (اختیاری، اگر مشتری چاپگر داشت).
+- [ ] لاگ فعالیت سبک (چه کسی چه کرد) برای مباحث امنیتی/تردد.
+
+---
+
+## ۶) جمع‌بندی اولویت‌ها
+
+| فاز | عنوان | اولویت | وابستگی |
+|-----|-------|--------|---------|
+| ۰ | Scaffold (F0-1..F0-5) | 🔴 پیش‌نیاز | — |
+| ۱ | پذیرش + تردد (F1-1..F1-7) | 🔴 حیاتی | فاز ۰ |
+| ۲ | امانات (F2-1..F2-3) | 🟠 بالا | فاز ۱ |
+| ۳ | خیرات (F3-1..F3-2) | 🟡 اختیاری | فاز ۱ |
+| ۴ | SuperAdmin + بکاپ (F4-1..F4-3) | 🟠 بالا | فاز ۰ |
+
+### مسیر پیشنهادی اجرا
+1. **فاز ۰** کامل (بدون آن هیچ‌چیز اجرا نمی‌شود).
+2. **F1-1 → F1-5** قلب MVP (دوره → پذیرش → کارت → تردد).
+3. **F1-6/F1-7** آمار و تنظیمات → تست دود سرتاسری.
+4. **فاز ۲** امانات.
+5. **F4-1/F4-2** SuperAdmin و بکاپ پیش از تحویل به مشتری.
+6. **فاز ۳** خیرات در صورت وقت.
+
+---
+
+## ۷) نکات یکپارچگی که باید در PRها رعایت شوند
+- هر کوئری با `tenantId` جلسه فیلتر شود؛ عملیات همیشه روی دوره‌ی `ACTIVE` جاری.
+- هر تغییر schema → migration idempotent + sync کپی‌ی app-local + `db:generate:mizban`.
+- هر صفحه‌ی جدید frontend → کپی از Metronic/`apps/etebar`، کامنت `// Source:`، `@/components/ui/`، جلالی، RTL، سپس `npx tsc --noEmit` پاک.
+- منبع واحد برای enumها و قواعد کارت/کد ملی در `lib/`؛ شکل پاسخ API `{ success, data }`.
+- کد ملی/شماره کارت هرگز در URL؛ فقط body.

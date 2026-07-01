@@ -1,0 +1,364 @@
+# PROJECT_CONTEXT.md
+# سامانه میزبان (Mizban — Accommodation & Hospitality Management)
+# نسخه: 1.0.0 | تاریخ: 1405/04/01
+
+---
+
+## ⚠️ دستورالعمل استفاده
+> **این فایل را در ابتدای هر تسک جدید بخوانید.**
+> هر تصمیم معماری، مدل داده یا قاعده کسب‌وکار باید با این مستند سازگار باشد.
+> در صورت تناقض بین این فایل و هر منبع دیگر، **این فایل مرجع نهایی است.**
+
+---
+
+## 1. خلاصه اجرایی
+
+### 1.1 چشم‌انداز
+**میزبان** یک سامانه‌ی چندمستأجره (Multi-Tenant) برای **مدیریت اسکان و میزبانی** است که برای
+مسجد، حسینیه، هتل، مهمانسرا، موکب اربعین و مراکز مشابه استفاده می‌شود. هسته‌ی سامانه حول
+**پذیرش مهمان، صدور کارت تردد، و کنترل ورود** می‌چرخد و زیرسیستم‌های **امانات** و **خیرات**
+را نیز پوشش می‌دهد. هر مشتری از طریق **بخش تنظیمات** سامانه را متناسب با امکانات خود کانفیگ می‌کند.
+
+### 1.2 موارد کاربرد (Venue Types)
+`MOSQUE` مسجد · `HOSSEINIEH` حسینیه · `HOTEL` هتل · `GUESTHOUSE` مهمانسرا · `MOWKEB` موکب · `OTHER`
+
+### 1.3 نقش‌ها (Roles)
+| نقش | دسترسی |
+|-----|--------|
+| `SUPERADMIN` | فرا-سازمانی؛ مدیریت همه‌ی مستأجرها/deployها (مالک محصول) |
+| `ADMIN` | مدیر یک مجموعه؛ کاربران، دوره‌ها، تنظیمات، گزارش‌ها |
+| `RECEPTION` | پذیرش و ثبت‌نام گروه/افراد، صدور کارت |
+| `GATE` | ثبت ورود با شماره کارت |
+| `DEPOSIT` | ثبت و بازگشت امانات |
+
+### 1.4 خلاصه‌ی فنی
+- **Next.js only** (بدون NestJS): Next.js 16 App Router + Route Handlers، NextAuth v4 (JWT)، Prisma 6، React Query، react-hook-form + zod، Zustand.
+- **UI**: Metronic + Tailwind v4، RTL کامل، تاریخ جلالی از `@atlas/persian-date` (طبق `docs/core/AGENT_TEMPLATE.md`).
+- **Multi-Tenant**: همه‌ی مدل‌ها `tenantId` دارند؛ `SUPERADMIN` فرا-سازمانی.
+- **استقرار**: on-prem روی یک PC ویندوزی با Docker؛ استفاده از طریق مرورگر روی LAN/Wi-Fi؛ بدون وابستگی به اینترنت؛ بکاپ خودکار.
+- **slug**: `mizban` | **DB**: `mizban_db` | **package**: `@atlas/mizban` | پورت dev `3005` / prod `3015`.
+
+---
+
+## 2. زیرسیستم‌ها (Modules)
+
+| # | ماژول | فاز | توضیح |
+|---|-------|-----|-------|
+| 1 | **پذیرش (Reception)** | ۱ | ثبت گروه، سرپرست و اعضا؛ احراز هویت با کد ملی؛ صدور کارت تردد |
+| 2 | **تردد (Gate/Access)** | ۱ | ثبت ورود با شماره کارت (تایپ/بارکد)؛ فقط ورود |
+| 3 | **دوره‌ها (Events)** | ۱ | تعریف دوره‌ی مناسبتی + بازه‌ی شماره‌کارت؛ scope همه‌ی داده‌ها |
+| 4 | **امانات (Deposits)** | ۲ | قبض امانت شماره‌دار؛ نگهداری و بازگشت کامل |
+| 5 | **خیرات (Charity)** | ۳ | امانت پتو/اقلام خیرین به مهمانان و بازگشت پس از دوره |
+| 6 | **تنظیمات (Settings)** | ۱→۴ | کانفیگ per-tenant (نوع مجموعه، بازه‌ی کارت پیش‌فرض، فعال/غیرفعال ماژول‌ها) |
+| 7 | **مدیریت مستأجر (SuperAdmin)** | ۴ | مدیریت چند deploy/مجموعه، کاربران، بکاپ |
+
+---
+
+## 3. فرآیندهای اصلی
+
+### 3.1 پذیرش (Reception)
+```
+1. تعریف/انتخاب دوره‌ی فعال (ACTIVE)  ← بازه‌ی شماره‌کارت از تنظیمات
+2. اسکن کارت ملی سرپرست → کد ملی ۱۰رقمی وارد فیلد می‌شود
+     ├─ اگر کد ملی در همین دوره موجود بود → نمایش رکورد موجود (جلوگیری از ثبت دوباره)
+     └─ اگر جدید بود → ساخت گروه + ثبت سرپرست (isSupervisor=true)
+3. تکمیل فرم سرپرست: نام، نام‌خانوادگی، جنسیت، رده‌ی سنی، موبایل، (استان/شهر/آدرس اختیاری)
+4. افزودن اعضای گروه (بدون الزام کد ملی): نام، جنسیت، رده‌ی سنی، نسبت با سرپرست
+5. صدور کارت تردد برای هر فرد **بالای ۱۰ سال** (شامل سرپرست) ← کوچک‌ترین شماره‌ی آزاد در بازه
+     └─ زیر ۱۰ سال ثبت می‌شود ولی کارت نمی‌گیرد (با سرپرست تردد می‌کند)
+```
+> بخش خانم‌ها زیرسیستم جدا **ندارد**؛ همه در همین پذیرش با `gender` ثبت می‌شوند. کنترل ورود بانوان عملیاتی است (توسط پرسنل خانم، همان کارت).
+
+### 3.2 تردد (Gate)
+```
+اپراتور GATE شماره‌ی کارت را تایپ/اسکن می‌کند
+  → اعتبارسنجی: شماره باید کارتِ فعالِ دوره‌ی جاری باشد
+  → ثبت EntryLog (ورود + زمان + اپراتور)
+  → نمایش نام فرد/گروه برای تطبیق چهره‌ی مسئول درب
+* فقط «ورود» ثبت می‌شود (خروج لازم نیست).
+* ورود تکراری مجاز است (مثلاً بچه کارت پدر را ببرد و دوبار بزند) — خطا نده.
+* تعداد ورودها برای مباحث امنیتی مهم است (آمار در داشبورد).
+```
+
+### 3.3 امانات (Deposits) — فاز ۲
+```
+سپردن:  ساخت قبض شماره‌دار (receiptNumber در دوره) + اقلام + سپارنده (اختیاری: کارت/کد ملی/موبایل) → STORED
+بازگشت: بازگشت **کامل** با همان قبض → RETURNED
+* هر تحویل (بزرگ یا کوچک) = یک قبض جدا. یک فرد می‌تواند چند قبض داشته باشد. تحویل جزئی نداریم.
+```
+
+### 3.4 خیرات (Charity) — فاز ۳
+امانت پتو/اقلام خیرین به مجموعه، تخصیص موقت به گروه/فرد و بازگشت پس از دوره (اختیاری، اگر تنظیمات فعال باشد).
+
+---
+
+## 4. اسناد عملیاتی
+
+### 4.1 فرم پذیرش (Person)
+| فیلد | الزام | توضیح |
+|------|-------|-------|
+| firstName / lastName | ✅ | نام و نام‌خانوادگی |
+| nationalCode | سرپرست ✅ / عضو ⛔ | ۱۰ رقم؛ از بارکد کارت ملی |
+| gender | ✅ | MALE / FEMALE |
+| ageGroup | ✅ | UNDER_10 / OVER_10 (فقط OVER_10 کارت می‌گیرد) |
+| relationToSupervisor | ⛔ | نسبت با سرپرست |
+| mobile | سرپرست ✅ | شماره موبایل |
+| province / city / address | ⛔ | محل سکونت |
+| idDocType | ⛔ | NATIONAL_CARD / BIRTH_CERT / DRIVER_LICENSE / VEHICLE_CARD / OTHER |
+
+### 4.2 کارت تردد (Card)
+- فیزیکیِ **ازپیش‌چاپ‌شده**؛ سیستم فقط **شماره** را تخصیص می‌دهد (چاپ کارت در MVP نداریم).
+- بازه‌ی شماره (شروع/تعداد) **در هر دوره** تعریف می‌شود (پیش‌فرض از تنظیمات، مثال شروع=۱۰۰).
+- شماره در دوره یکتا؛ شماره‌ها هر دوره از نو (ری‌یوز بین دوره‌ها).
+- ثبت ورود با تایپ شماره؛ در صورت وجود بارکد روی کارت، اسکن سریع‌تر (اختیاری).
+
+### 4.3 قبض امانت (Deposit)
+- receiptNumber متوالی در دوره · اقلام (DepositItem) · وضعیت STORED→RETURNED · بازگشت کامل.
+
+---
+
+## 5. قواعد کسب‌وکار (Business Rules)
+
+| # | قاعده |
+|---|-------|
+| BR-01 | کد ملی **سرپرست الزامی**؛ اعضا اختیاری |
+| BR-02 | کد ملی در هر دوره **یکتا**؛ اسکن تکراری → نمایش رکورد موجود، نه ثبت دوباره |
+| BR-03 | کارت تردد فقط برای **بالای ۱۰ سال** (شامل سرپرست)؛ زیر ۱۰ ثبت ولی بی‌کارت |
+| BR-04 | شماره کارت در بازه‌ی `[cardStart..cardEnd]` دوره؛ یکتا؛ تخصیص کوچک‌ترین شماره‌ی آزاد |
+| BR-05 | ثبت تردد فقط **ورود**؛ ورود تکراری مجاز؛ کارت باید متعلق به دوره‌ی جاری باشد |
+| BR-06 | هر امانت = **یک قبض شماره‌دار**؛ بازگشت **کامل**؛ یک فرد چند قبض |
+| BR-07 | در هر لحظه فقط **یک دوره‌ی ACTIVE** برای هر مستأجر |
+| BR-08 | همه‌ی مدل‌ها `tenantId`؛ `SUPERADMIN` فرا-سازمانی؛ جداسازی کامل داده |
+| BR-09 | همه‌ی داده و شماره‌ها **scope به eventId**؛ گزارش‌ها per-دوره |
+| BR-10 | زن/مرد در یک پذیرش واحد با فیلد `gender`؛ کنترل ورود بانوان عملیاتی |
+
+---
+
+## 6. مدل داده (Prisma)
+
+> **مرجع canonical**: `packages/core/database/prisma/mizban/schema.prisma`
+> کپی ثانویه: `apps/mizban/prisma/schema.prisma`. الگوی Multi-Tenant: `tenantId` روی همه.
+
+```prisma
+enum Role        { SUPERADMIN ADMIN RECEPTION GATE DEPOSIT }
+enum VenueType   { MOSQUE HOSSEINIEH HOTEL GUESTHOUSE MOWKEB OTHER }
+enum Gender      { MALE FEMALE }
+enum AgeGroup    { UNDER_10 OVER_10 }
+enum EventStatus { DRAFT ACTIVE CLOSED }
+enum CardStatus  { ASSIGNED LOST }
+enum DepositStatus { STORED RETURNED }
+enum IdDocType   { NATIONAL_CARD BIRTH_CERT DRIVER_LICENSE VEHICLE_CARD OTHER }
+
+model Tenant {
+  id        String    @id @default(cuid())
+  name      String
+  venueType VenueType @default(MOSQUE)
+  city      String?
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  users     User[]
+  events    Event[]
+  settings  TenantSettings?
+}
+
+model TenantSettings {
+  id               String  @id @default(cuid())
+  tenantId         String  @unique
+  venueName        String
+  logoUrl          String?
+  defaultCardStart Int     @default(100)
+  defaultCardCount Int     @default(500)
+  enableDeposits   Boolean @default(true)
+  enableCharity    Boolean @default(false)
+  requireMobile    Boolean @default(true)
+  enableCameraScan Boolean @default(false) // خواندن بارکد با دوربین موبایل
+  tenant           Tenant  @relation(fields: [tenantId], references: [id])
+}
+
+model User {
+  id           String   @id @default(cuid())
+  tenantId     String?  // null => SUPERADMIN
+  fullName     String
+  username     String   @unique
+  passwordHash String
+  role         Role     @default(RECEPTION)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  tenant       Tenant?  @relation(fields: [tenantId], references: [id])
+}
+
+model Event {
+  id        String      @id @default(cuid())
+  tenantId  String
+  name      String      // مناسبت / نام دوره
+  startDate DateTime
+  endDate   DateTime
+  cardStart Int         @default(100)
+  cardEnd   Int         // cardStart + count - 1
+  status    EventStatus @default(DRAFT)
+  createdAt DateTime    @default(now())
+  tenant    Tenant      @relation(fields: [tenantId], references: [id])
+  groups    Group[]
+  persons   Person[]
+  cards     Card[]
+  entries   EntryLog[]
+  deposits  Deposit[]
+  @@index([tenantId, status])
+}
+
+model Group {
+  id           String   @id @default(cuid())
+  tenantId     String
+  eventId      String
+  code         Int      // شماره گروه در دوره
+  supervisorId String?  @unique
+  note         String?
+  createdById  String
+  createdAt    DateTime @default(now())
+  event        Event    @relation(fields: [eventId], references: [id])
+  supervisor   Person?  @relation("GroupSupervisor", fields: [supervisorId], references: [id])
+  members      Person[] @relation("GroupMembers")
+  @@unique([eventId, code])
+  @@index([tenantId, eventId])
+}
+
+model Person {
+  id                   String    @id @default(cuid())
+  tenantId             String
+  eventId              String
+  groupId              String
+  firstName            String
+  lastName             String
+  nationalCode         String?   // الزامی برای سرپرست (app-level)
+  gender               Gender
+  ageGroup             AgeGroup  @default(OVER_10)
+  relationToSupervisor String?
+  mobile               String?
+  province             String?
+  city                 String?
+  address              String?
+  idDocType            IdDocType @default(NATIONAL_CARD)
+  isSupervisor         Boolean   @default(false)
+  createdById          String
+  createdAt            DateTime  @default(now())
+  event                Event      @relation(fields: [eventId], references: [id])
+  group                Group      @relation("GroupMembers", fields: [groupId], references: [id])
+  supervisorOf         Group?     @relation("GroupSupervisor")
+  card                 Card?
+  entries              EntryLog[]
+  @@unique([eventId, nationalCode]) // NULL متعدد مجاز است (اعضای بی‌کدملی)
+  @@index([tenantId, eventId])
+  @@index([eventId, lastName])
+}
+
+model Card {
+  id         String     @id @default(cuid())
+  tenantId   String
+  eventId    String
+  number     Int
+  status     CardStatus @default(ASSIGNED)
+  personId   String?    @unique
+  assignedAt DateTime   @default(now())
+  event      Event      @relation(fields: [eventId], references: [id])
+  person     Person?    @relation(fields: [personId], references: [id])
+  entries    EntryLog[]
+  @@unique([eventId, number])
+  @@index([tenantId, eventId, status])
+}
+
+model EntryLog {
+  id         String   @id @default(cuid())
+  tenantId   String
+  eventId    String
+  cardId     String
+  cardNumber Int
+  personId   String?
+  enteredAt  DateTime @default(now())
+  operatorId String
+  event      Event    @relation(fields: [eventId], references: [id])
+  card       Card     @relation(fields: [cardId], references: [id])
+  person     Person?  @relation(fields: [personId], references: [id])
+  @@index([tenantId, eventId, enteredAt])
+}
+
+model Deposit {
+  id            String        @id @default(cuid())
+  tenantId      String
+  eventId       String
+  receiptNumber Int           // شماره قبض در دوره
+  depositorName String
+  depositorNc   String?       // کد ملی سپارنده (اختیاری)
+  cardNumber    Int?          // ارجاع به کارت تردد اگر مهمان باشد
+  personId      String?
+  phone         String?
+  status        DepositStatus @default(STORED)
+  storedAt      DateTime      @default(now())
+  storedById    String
+  returnedAt    DateTime?
+  returnedById  String?
+  note          String?
+  event         Event         @relation(fields: [eventId], references: [id])
+  items         DepositItem[]
+  @@unique([eventId, receiptNumber])
+  @@index([tenantId, eventId, status])
+}
+
+model DepositItem {
+  id        String  @id @default(cuid())
+  depositId String
+  title     String
+  quantity  Int     @default(1)
+  note      String?
+  deposit   Deposit @relation(fields: [depositId], references: [id])
+}
+```
+
+> **فاز ۳ (خیرات)** بعداً افزوده می‌شود: `CharityAsset` (نوع، خیّر، تعداد) + `CharityLoan` (تخصیص به گروه/فرد، بازگشت پس از دوره). در MVP اسکیما اضافه نشود.
+
+---
+
+## 7. تنظیمات (Settings)
+- **per-tenant** (`TenantSettings`): نام و نوع مجموعه، لوگو، بازه‌ی کارت پیش‌فرض، فعال/غیرفعال ماژول‌ها (امانات/خیرات)، الزام موبایل، فعال‌سازی اسکن با دوربین.
+- **per-event** (`Event`): مناسبت، تاریخ‌ها، `cardStart` و `cardEnd`. هر دوره می‌تواند بازه‌ی خودش را داشته باشد.
+- هدف: مشتری بدون کد، سامانه را متناسب با امکانات خودش کانفیگ کند.
+
+---
+
+## 8. معماری و استقرار
+
+### 8.1 Multi-Tenant
+همه‌ی جداول `tenantId` دارند؛ همه‌ی کوئری‌ها با `tenantId` جلسه فیلتر می‌شوند. `SUPERADMIN` (با `tenantId=null`) به همه دسترسی دارد و deployها/مستأجرها را مدیریت می‌کند.
+
+### 8.2 استقرار on-prem (PC ویندوزی + Docker)
+- `docker-compose.prod.yml`: `postgres:16` + `mizban` (Next.js standalone) + سرویس `backup`.
+- استفاده از طریق مرورگر روی LAN: `http://<IP-سیستم>:3015` (Wi-Fi پرسنل نیز همین).
+- **آفلاین کامل**؛ نیازی به اینترنت/دامنه‌ی عمومی نیست.
+- **بکاپ**: سرویس sidecar، `pg_dump` زمان‌بندی‌شده‌ی روزانه به پوشه‌ی host-mounted `./backups` + نگه‌داری N نسخه؛ اسکریپت restore. (روی ویندوز می‌توان با Task Scheduler هم `docker exec … pg_dump` زد.)
+
+### 8.3 بارکد
+- **کارت ملی**: بارکدخوان USB (HID keyboard-wedge) کد ملی ۱۰رقمی را داخل فیلد فوکوس‌شده تایپ می‌کند؛ نیازی به درایور/SDK نیست — فقط فیلد کد ملی را auto-focus کن و روی Enter ثبت کن.
+- **کارت تردد**: تایپ شماره؛ در صورت چاپ بارکد شماره روی کارت، همان اسکنر کار می‌کند.
+- **اختیاری**: خواندن بارکد با **دوربین موبایل** (کامپوننت مبتنی بر `@zxing/browser`/`html5-qrcode`) به‌عنوان جایگزین وقتی بارکدخوان نیست. پشت فلگ `enableCameraScan`.
+
+---
+
+## 9. نقشه‌راه (Phases)
+
+| فاز | عنوان | اولویت |
+|-----|-------|--------|
+| ۰ | Scaffold: اپ، Prisma، Auth/RBAC، Multi-Tenant، UI پایه، Docker | 🔴 پیش‌نیاز |
+| ۱ | پذیرش + تردد + دوره‌ها + تنظیمات پایه + داشبورد آمار | 🔴 حیاتی |
+| ۲ | امانات (قبض/بازگشت) | 🟠 بالا |
+| ۳ | خیرات (پتو) | 🟡 اختیاری |
+| ۴ | SuperAdmin/Multi-tenant management + بکاپ + polish | 🟠 بالا |
+
+---
+
+## 10. تصمیمات معماری مهم
+
+1. **Next.js-only** — بدون NestJS؛ منطق در Route Handlers (`app/api/**`) و توابع سرویس در `lib/`. (CRUD + اسکن؛ سربار سرویس جدا لازم نیست.)
+2. **Event به‌عنوان مرز داده** — هیچ داده‌ای بدون `eventId` معنا ندارد؛ شماره‌کارت/قبض per-دوره ریست می‌شوند.
+3. **کارت = تخصیص شماره، نه چاپ** — در MVP سیستم کارت چاپ نمی‌کند؛ فقط شماره از بازه‌ی فیزیکی تخصیص می‌دهد.
+4. **تردد فقط ورود، بدون سخت‌گیری** — ورود تکراری خطا نیست؛ هدف شمارش امنیتی است نه کنترل دقیق حضور.
+5. **یک پذیرش برای هر دو جنس** — تفکیک بخش خانم‌ها عملیاتی است، نه نرم‌افزاری.
+6. **کانفیگ‌پذیری برای دامنه‌های مختلف** — همان اسکیما با تنظیمات، مسجد تا هتل و موکب را پوشش می‌دهد.
