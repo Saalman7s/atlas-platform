@@ -42,6 +42,13 @@ enum Priority {
   URGENT
 }
 
+enum ProviderType {
+  OPENAI
+  GAPGPT
+  GEMINI
+  STABILITY
+}
+
 enum FileType {
   ORIGINAL
   PREVIEW
@@ -94,9 +101,10 @@ model Tenant {
   isActive      Boolean       @default(true)
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
-  orders        Order[]
-  pricingRules  PricingRule[]
-  inputFiles    InputFile[]
+  orders          Order[]
+  pricingRules    PricingRule[]
+  inputFiles      InputFile[]
+  providerConfigs TenantProviderConfig[]
 }
 
 model Order {
@@ -106,6 +114,7 @@ model Order {
   externalId    String?
   status        OrderStatus  @default(PENDING)
   priority      Priority     @default(NORMAL)
+  modelTier     String       @default("standard")
   services      Json
   customPrompt  String?
   outputCount   Int          @default(1)
@@ -168,6 +177,22 @@ model File {
   sizeBytes Int
   metadata  Json?
   createdAt DateTime @default(now())
+}
+
+model TenantProviderConfig {
+  id           String       @id @default(cuid())
+  tenantId     String
+  provider     ProviderType
+  apiKey       String
+  model        String?
+  premiumModel String?
+  isEnabled    Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, provider])
 }
 
 model PricingRule {
