@@ -13,7 +13,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fa" dir="rtl" className="h-full" suppressHydrationWarning>
       <body className="antialiased flex h-full text-base text-foreground bg-background" suppressHydrationWarning>
         <Providers>{children}</Providers>
-        <Toaster position="top-center" richColors closeButton dir="rtl" />
+        <Toaster position="top-center" richColors closeButton />
       </body>
     </html>
   )
