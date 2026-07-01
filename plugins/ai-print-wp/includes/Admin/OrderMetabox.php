@@ -72,17 +72,26 @@ class OrderMetabox {
         }
     }
 
+    /**
+     * The WC (HPOS/React) order edit screen already wraps the whole page in
+     * its own <form>; nesting another <form> inside a metabox is invalid
+     * HTML and gets swallowed by that outer form/React handlers instead of
+     * submitting to admin-post.php. A plain nonce-protected GET link avoids
+     * the nesting problem entirely (the same pattern WP core uses for
+     * row actions like "Trash").
+     */
     private function renderActionForm(string $action, int $wcOrderId, string $aippOrderId, string $label): string {
-        $nonce = wp_create_nonce($action . '_' . $aippOrderId);
-        $url = admin_url('admin-post.php');
+        $url = add_query_arg(
+            [
+                'action' => $action,
+                'wc_order_id' => $wcOrderId,
+                'aipp_order_id' => $aippOrderId,
+                '_wpnonce' => wp_create_nonce($action . '_' . $aippOrderId),
+            ],
+            admin_url('admin-post.php'),
+        );
 
-        return '<form method="post" action="' . esc_url($url) . '" style="margin:6px 0">'
-            . '<input type="hidden" name="action" value="' . esc_attr($action) . '">'
-            . '<input type="hidden" name="wc_order_id" value="' . esc_attr((string) $wcOrderId) . '">'
-            . '<input type="hidden" name="aipp_order_id" value="' . esc_attr($aippOrderId) . '">'
-            . '<input type="hidden" name="_wpnonce" value="' . esc_attr($nonce) . '">'
-            . '<button type="submit" class="button">' . esc_html($label) . '</button>'
-            . '</form>';
+        return '<p style="margin:6px 0"><a href="' . esc_url($url) . '" class="button">' . esc_html($label) . '</a></p>';
     }
 
     public function handleDownload(): void {
@@ -124,9 +133,9 @@ class OrderMetabox {
             wp_die('دسترسی غیرمجاز.');
         }
 
-        $wcOrderId = absint($_POST['wc_order_id'] ?? 0);
-        $aippOrderId = sanitize_text_field((string) ($_POST['aipp_order_id'] ?? ''));
-        $nonce = (string) ($_POST['_wpnonce'] ?? '');
+        $wcOrderId = absint($_GET['wc_order_id'] ?? 0);
+        $aippOrderId = sanitize_text_field((string) ($_GET['aipp_order_id'] ?? ''));
+        $nonce = (string) ($_GET['_wpnonce'] ?? '');
 
         if ($aippOrderId === '' || !wp_verify_nonce($nonce, $action . '_' . $aippOrderId)) {
             wp_die('درخواست نامعتبر است.');
