@@ -26,6 +26,7 @@ export class GapGptProvider implements AiProviderInterface {
 
   async processImage(input: ProcessImageInput): Promise<ProcessImageResult> {
     const apiKey = input.tenantApiKeys?.['gapgpt'] ?? process.env['GAPGPT_API_KEY'];
+    const model = input.tenantModels?.['gapgpt'] ?? this.model;
 
     if (!apiKey) {
       if (!this.allowMock()) {
@@ -37,7 +38,7 @@ export class GapGptProvider implements AiProviderInterface {
 
       return {
         provider: this.name,
-        model: `${this.model}-mock`,
+        model: `${model}-mock`,
         externalId: `mock-gapgpt-${input.jobId}`,
       };
     }
@@ -49,6 +50,7 @@ export class GapGptProvider implements AiProviderInterface {
           baseUrl,
           apiKey,
           input,
+          model,
         );
 
         const item = payload.data?.[0];
@@ -59,7 +61,7 @@ export class GapGptProvider implements AiProviderInterface {
 
         return {
           provider: this.name,
-          model: this.model,
+          model,
           externalId: `gapgpt-${payload.created ?? input.jobId}`,
           imageBase64: item.b64_json,
           imageUrl: item.url,
@@ -77,20 +79,27 @@ export class GapGptProvider implements AiProviderInterface {
     baseUrl: string,
     apiKey: string,
     input: ProcessImageInput,
+    model: string,
   ): Promise<GapGptImageResponse> {
     if (!input.imageBase64) {
-      return this.requestImageGeneration(baseUrl, apiKey, input.prompt);
+      return this.requestImageGeneration(baseUrl, apiKey, input.prompt, model);
     }
 
     try {
-      return await this.requestImageEdit(baseUrl, apiKey, input.prompt, input.imageBase64);
+      return await this.requestImageEdit(
+        baseUrl,
+        apiKey,
+        input.prompt,
+        input.imageBase64,
+        model,
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (!this.canFallbackToGeneration(message)) {
         throw error;
       }
 
-      return this.requestImageGeneration(baseUrl, apiKey, input.prompt);
+      return this.requestImageGeneration(baseUrl, apiKey, input.prompt, model);
     }
   }
 
@@ -130,6 +139,7 @@ export class GapGptProvider implements AiProviderInterface {
     baseUrl: string,
     apiKey: string,
     prompt: string,
+    model: string,
   ): Promise<GapGptImageResponse> {
     const response = await fetch(`${baseUrl}/images/generations`, {
       method: 'POST',
@@ -138,7 +148,7 @@ export class GapGptProvider implements AiProviderInterface {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: this.model,
+        model,
         prompt,
         size: this.imageSize,
       }),
@@ -160,11 +170,12 @@ export class GapGptProvider implements AiProviderInterface {
     apiKey: string,
     prompt: string,
     imageBase64: string,
+    model: string,
   ): Promise<GapGptImageResponse> {
     const decoded = decodeImageBase64(imageBase64);
     const imageBytes = Uint8Array.from(decoded.buffer);
     const body = new FormData();
-    body.append('model', this.model);
+    body.append('model', model);
     body.append('prompt', prompt);
     body.append('size', this.imageSize);
     body.append(
