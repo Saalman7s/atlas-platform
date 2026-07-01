@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mizban",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@atlas/mizban", "dev"],
+      "port": 3006
+    }
+  ]
+}

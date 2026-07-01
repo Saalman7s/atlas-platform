@@ -36,7 +36,7 @@
 - **UI**: Metronic + Tailwind v4، RTL کامل، تاریخ جلالی از `@atlas/persian-date` (طبق `docs/core/AGENT_TEMPLATE.md`).
 - **Multi-Tenant**: همه‌ی مدل‌ها `tenantId` دارند؛ `SUPERADMIN` فرا-سازمانی.
 - **استقرار**: on-prem روی یک PC ویندوزی با Docker؛ استفاده از طریق مرورگر روی LAN/Wi-Fi؛ بدون وابستگی به اینترنت؛ بکاپ خودکار.
-- **slug**: `mizban` | **DB**: `mizban_db` | **package**: `@atlas/mizban` | پورت dev `3005` / prod `3015`.
+- **slug**: `mizban` | **DB**: `mizban_db` | **package**: `@atlas/mizban` | پورت dev `3006` / prod `3015`.
 
 ---
 

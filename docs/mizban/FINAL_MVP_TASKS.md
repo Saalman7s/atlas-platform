@@ -3,6 +3,8 @@
 > نقشه‌ی راه رسیدن به MVP قابل‌استفاده برای سامانه‌ی اسکان **میزبان** (اپ جدید در atlas-platform).
 > مرجع دامنه: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — **در ابتدای هر تسک بخوان.**
 > مرجع قوانین فرانت: [`docs/core/AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md) | migration: [`docs/etebar/DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md)
+>
+> **وضعیت فعلی:** F0-1، F0-2، F0-3 تکمیل شده‌اند (commits: `2ab5eda`, `048cc58` روی `main`). **تسک بعدی: F0-4 (UI پایه)**.
 
 ---
 
@@ -49,7 +51,7 @@
 | کپی ثانویه‌ی schema | `apps/mizban/prisma/schema.prisma` |
 | Route Handlers (API) | `apps/mizban/app/api/**/route.ts` |
 | سرویس‌ها/قواعد کسب‌وکار | `apps/mizban/lib/services/*.ts` |
-| Auth/RBAC | `apps/mizban/lib/auth.ts` + `middleware.ts` |
+| Auth/RBAC | `apps/mizban/lib/auth.ts` + `proxy.ts` (نه `middleware.ts` — در Next 16 منسوخ شده) |
 | کامپوننت‌های UI مرجع برای کپی | `apps/etebar/components/ui/` |
 | صفحات | `apps/mizban/app/dashboard/**` |
 | Docker | `docker-compose.prod.yml` (سرویس `mizban` + `postgres` + `backup`) |
@@ -57,7 +59,7 @@
 
 ### دستورات پرکاربرد
 ```bash
-pnpm dev:mizban                              # dev روی 3005
+pnpm dev:mizban                              # dev روی 3006
 pnpm --filter @atlas/database db:generate:mizban
 pnpm --filter @atlas/database db:migrate:mizban <name>
 pnpm --filter @atlas/mizban db:seed          # کاربر superadmin + tenant نمونه
@@ -76,21 +78,26 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 
 ## ۱) فاز ۰ — Scaffold (پیش‌نیاز همه)
 
-### F0-1 — ساخت اپ `mizban` در مونوریپو
-- [ ] پوشه‌ی `apps/mizban` با ساختار etebar (App Router، `app/`, `components/ui`, `lib/`, `hooks/`, `prisma/`).
-- [ ] `package.json` با `@atlas/mizban`، وابستگی‌های کلیدی etebar (next 16، next-auth 4، prisma 6، react-query، rhf، zod، zustand، `@atlas/persian-date`، `@atlas/ui`).
-- [ ] اسکریپت‌های root: `dev:mizban`، و در `@atlas/database`: `db:generate:mizban`, `db:migrate:mizban`, `db:push:mizban`.
-- [ ] `.env.example` (`MIZBAN_DATABASE_URL`, `MIZBAN_NEXTAUTH_URL`, `NEXTAUTH_SECRET`).
+### F0-1 — ساخت اپ `mizban` در مونوریپو ✅
+- [x] پوشه‌ی `apps/mizban` با ساختار etebar (App Router، `app/`, `components/ui`, `lib/`, `hooks/`, `prisma/`).
+- [x] `package.json` با `@atlas/mizban`، وابستگی‌های کلیدی etebar (next 16، next-auth 4، prisma 6، react-query، rhf، zod، zustand، `@atlas/persian-date`). *(`@atlas/ui` در مونوریپو وجود نداشت — رد شد)*
+- [x] اسکریپت‌های root: `dev:mizban`، و در `@atlas/database`: `db:generate:mizban`, `db:migrate:mizban`, `db:push:mizban`.
+- [x] `.env.example` (`MIZBAN_DATABASE_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`).
+- **یادداشت:** پورت dev = **3006** (نه 3005 — آن پورت متعلق به `atlas-aatilis-panel-dev` است). `.claude/launch.json` و `docs/mizban/PROJECT_CONTEXT.md` §1.4 به‌روز شدند.
+- **commit:** `2ab5eda`
 
-### F0-2 — اسکیمای Prisma
-- [ ] `packages/core/database/prisma/mizban/schema.prisma` طبق بخش ۶ `PROJECT_CONTEXT` (Tenant, TenantSettings, User, Event, Group, Person, Card, EntryLog, Deposit, DepositItem + enumها). کپی ثانویه در `apps/mizban/prisma/`.
-- [ ] migration اولیه + `db:generate:mizban`.
-- [ ] `db:seed`: یک `SUPERADMIN`، یک `Tenant` نمونه + `TenantSettings`، کاربران `ADMIN/RECEPTION/GATE`.
+### F0-2 — اسکیمای Prisma ✅
+- [x] `packages/core/database/prisma/mizban/schema.prisma` طبق بخش ۶ `PROJECT_CONTEXT` (Tenant, TenantSettings, User, Event, Group, Person, Card, EntryLog, Deposit, DepositItem + enumها). کپی ثانویه در `apps/mizban/prisma/`.
+- [x] migration اولیه (`20260701225151_init_mizban`) + `db:generate:mizban`.
+- [x] `db:seed`: یک `SUPERADMIN`، یک `Tenant` نمونه (`مسجد نمونه`) + `TenantSettings`، کاربران `ADMIN/RECEPTION/GATE`.
+- **commit:** `2ab5eda`
 
-### F0-3 — Auth + RBAC + Multi-Tenant
-- [ ] NextAuth v4 (JWT) با `username/password`؛ `role` و `tenantId` در توکن/سشن.
-- [ ] `middleware.ts` محافظت مسیرها؛ helper `requireRole()` و `getTenantScope()` برای Route Handlerها.
-- [ ] `SUPERADMIN` (`tenantId=null`) دسترسی فرا-سازمانی؛ بقیه محدود به `tenantId` خود.
+### F0-3 — Auth + RBAC + Multi-Tenant ✅
+- [x] NextAuth v4 (JWT) با `username/password`؛ `role` و `tenantId` در توکن/سشن.
+- [x] `proxy.ts` (در Next 16، `middleware.ts` منسوخ شده و به `proxy.ts` تغییر نام یافت — طبق الگوی موجود در `apps/etebar/proxy.ts`) محافظت مسیرها؛ helper `requireRole()` (در `lib/current-user.ts`) و `getTenantScope()`/`requireTenantId()` (در `lib/tenant-scope.ts`) برای Route Handlerها.
+- [x] `SUPERADMIN` (`tenantId=null`) دسترسی فرا-سازمانی؛ بقیه محدود به `tenantId` خود.
+- **تست شد:** لاگین password روی seed data (`superadmin`/`admin`)، session حامل `role`+`tenantId`، رد رمز اشتباه، ریدایرکت `/dashboard` بدون لاگین به `/login`.
+- **commit:** `048cc58`
 
 ### F0-4 — UI پایه (طبق AGENT_TEMPLATE)
 - [ ] کپی کامپوننت‌های پایه از `apps/etebar/components/ui/` (`input`, `select`, `button`, `card`, `table`/`data-grid*`, `toolbar`, `sonner`, `jalali-date-picker`, `keenicons`) با کامنت `// Source:`.
