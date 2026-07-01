@@ -1,7 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { OrderStatus, Priority } from '@prisma/ai-print-client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { canTransition } from './order-status';
 
 @Injectable()
 export class OrdersService {
@@ -33,6 +38,41 @@ export class OrdersService {
   async updateStatus(id: string, status: OrderStatus) {
     return this.prisma.order.update({
       where: { id },
+      data: { status },
+    });
+  }
+
+  /**
+   * Move an order to `status` while enforcing the state machine
+   * (see `order-status.ts`). Idempotent: transitioning to the current status
+   * is a no-op. Throws on an invalid transition so callers surface a 400
+   * instead of silently corrupting the lifecycle.
+   */
+  async transitionTo(
+    id: string,
+    status: OrderStatus,
+    opts: { tenantId?: string } = {},
+  ) {
+    const order = await this.prisma.order.findFirst({
+      where: { id, ...(opts.tenantId ? { tenantId: opts.tenantId } : {}) },
+    });
+
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+
+    if (order.status === status) {
+      return order;
+    }
+
+    if (!canTransition(order.status, status)) {
+      throw new BadRequestException(
+        `Invalid order status transition: ${order.status} → ${status}`,
+      );
+    }
+
+    return this.prisma.order.update({
+      where: { id: order.id },
       data: { status },
     });
   }

@@ -237,6 +237,57 @@ export class WpOrdersService {
     };
   }
 
+  async markPaid(tenant: { id: string }, orderId: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id: orderId, tenantId: tenant.id },
+      include: { tenant: true },
+    });
+
+    if (!order) {
+      throw new NotFoundException('Order not found for tenant');
+    }
+
+    const alreadyPaid = order.status === OrderStatus.PAID;
+    const updated = await this.ordersService.transitionTo(
+      order.id,
+      OrderStatus.PAID,
+      { tenantId: tenant.id },
+    );
+
+    if (!alreadyPaid) {
+      await this.sendWebhookIfConfigured(
+        order.tenant.webhookUrl,
+        {
+          event: 'paid',
+          orderId: order.id,
+          externalId: order.externalId,
+          at: new Date().toISOString(),
+        },
+        order.tenant.webhookSecret,
+      );
+    }
+
+    return {
+      success: true,
+      orderId: order.id,
+      status: updated.status,
+    };
+  }
+
+  async markCompleted(tenant: { id: string }, orderId: string) {
+    const updated = await this.ordersService.transitionTo(
+      orderId,
+      OrderStatus.COMPLETED,
+      { tenantId: tenant.id },
+    );
+
+    return {
+      success: true,
+      orderId: updated.id,
+      status: updated.status,
+    };
+  }
+
   async releaseHq(tenant: { id: string }, orderId: string) {
     const order = await this.prisma.order.findFirst({
       where: { id: orderId, tenantId: tenant.id },
@@ -245,6 +296,17 @@ export class WpOrdersService {
 
     if (!order) {
       throw new NotFoundException('Order not found for tenant');
+    }
+
+    // HQ file may only be released after payment. Allow re-release when it is
+    // already PRINT_READY (e.g. admin retries a failed download).
+    if (
+      order.status !== OrderStatus.PAID &&
+      order.status !== OrderStatus.PRINT_READY
+    ) {
+      throw new BadRequestException(
+        'Order must be paid before the HQ file can be released',
+      );
     }
 
     const hqFile = await this.prisma.file.findFirst({
@@ -259,9 +321,8 @@ export class WpOrdersService {
       throw new NotFoundException('HQ file is not ready yet');
     }
 
-    await this.prisma.order.update({
-      where: { id: order.id },
-      data: { status: OrderStatus.PRINT_READY },
+    await this.ordersService.transitionTo(order.id, OrderStatus.PRINT_READY, {
+      tenantId: tenant.id,
     });
 
     const downloadUrl = await this.minioService.getPresignedUrl(

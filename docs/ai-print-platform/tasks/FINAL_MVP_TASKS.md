@@ -173,11 +173,11 @@ cd services/ai-print-api && npx tsc --noEmit
 
 ## ۳) فاز ۲ — یکدست‌سازی معماری Backend (همه از NestJS API)
 
-### B2-1 — تکمیل ماشین وضعیت سفارش
-- [ ] گذارهای معتبر تعریف و مستند شوند: `PENDING → PROCESSING → PREVIEW_READY → PAID → PRINT_READY → COMPLETED` (+ `FAILED`/`CANCELLED`).
-- [ ] endpoint یا رویداد `markPaid` (مصرف‌شده توسط webhook/hook پرداخت) اضافه شود.
-- [ ] `releaseHq` فقط از وضعیت `PAID` مجاز باشد (جلوگیری از دانلود HQ قبل از پرداخت).
-- [ ] `COMPLETED` وقتی ادمین فایل را دانلود/چاپ کرد یا سفارش WC تکمیل شد ست شود.
+### B2-1 — تکمیل ماشین وضعیت سفارش ✅
+- [x] گذارهای معتبر تعریف و مستند شوند: `PENDING → PROCESSING → PREVIEW_READY → PAID → PRINT_READY → COMPLETED` (+ `FAILED`/`CANCELLED`). → `orders/order-status.ts` (transition map + `canTransition`)، اعمال‌شده در `OrdersService.transitionTo`.
+- [x] endpoint یا رویداد `markPaid` (مصرف‌شده توسط webhook/hook پرداخت) اضافه شود. → `POST /api/v1/orders/:id/paid` + webhook رویداد `paid`.
+- [x] `releaseHq` فقط از وضعیت `PAID` مجاز باشد (جلوگیری از دانلود HQ قبل از پرداخت). → بررسی وضعیت + گذار `PAID → PRINT_READY` (re-release در `PRINT_READY` مجاز).
+- [x] `COMPLETED` وقتی ادمین فایل را دانلود/چاپ کرد یا سفارش WC تکمیل شد ست شود. → `POST /api/v1/orders/:id/complete`.
 
 ### B2-2 — حذف Server Action‌های مستقیم-Prisma و عبور از API
 - [ ] endpoint‌های REST برای همان کارها اضافه/تکمیل شوند:

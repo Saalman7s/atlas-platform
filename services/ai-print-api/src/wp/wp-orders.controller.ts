@@ -65,11 +65,27 @@ export class WpOrdersController {
     return this.wpOrdersService.getOrderStatus(tenant, id);
   }
 
+  @Post(':id/paid')
+  async markPaid(
+    @CurrentTenant() tenant: { id: string },
+    @Param('id') id: string,
+  ) {
+    return this.wpOrdersService.markPaid(tenant, id);
+  }
+
   @Post(':id/release')
   async releaseHq(
     @CurrentTenant() tenant: { id: string },
     @Param('id') id: string,
   ) {
     return this.wpOrdersService.releaseHq(tenant, id);
+  }
+
+  @Post(':id/complete')
+  async markCompleted(
+    @CurrentTenant() tenant: { id: string },
+    @Param('id') id: string,
+  ) {
+    return this.wpOrdersService.markCompleted(tenant, id);
   }
 }
