@@ -1,0 +1,35 @@
+// Source: apps/etebar/app/providers.tsx (TooltipsProvider omitted — @/components/ui/tooltip not ported yet, see F0-4)
+"use client"
+
+import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { useState } from "react"
+import { toast } from "sonner"
+import { AuthSessionProvider } from "@/components/providers/session-provider"
+import { ThemeProvider } from "@/providers/theme-provider"
+import { I18nProvider } from "@/providers/i18n-provider"
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        queryCache: new QueryCache({
+          onError: (error) => {
+            const message = error.message || "خطایی رخ داده است. لطفاً دوباره تلاش کنید."
+            toast.error(message)
+          },
+        }),
+      })
+  )
+
+  return (
+    <AuthSessionProvider>
+      <I18nProvider>
+        <ThemeProvider>
+          <QueryClientProvider client={queryClient}>
+            {children}
+          </QueryClientProvider>
+        </ThemeProvider>
+      </I18nProvider>
+    </AuthSessionProvider>
+  )
+}

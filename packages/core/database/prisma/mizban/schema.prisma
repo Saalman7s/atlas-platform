@@ -1,0 +1,241 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../../../../node_modules/@prisma/mizban-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("MIZBAN_DATABASE_URL")
+}
+
+enum Role {
+  SUPERADMIN
+  ADMIN
+  RECEPTION
+  GATE
+  DEPOSIT
+}
+
+enum VenueType {
+  MOSQUE
+  HOSSEINIEH
+  HOTEL
+  GUESTHOUSE
+  MOWKEB
+  OTHER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum AgeGroup {
+  UNDER_10
+  OVER_10
+}
+
+enum EventStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+}
+
+enum CardStatus {
+  ASSIGNED
+  LOST
+}
+
+enum DepositStatus {
+  STORED
+  RETURNED
+}
+
+enum IdDocType {
+  NATIONAL_CARD
+  BIRTH_CERT
+  DRIVER_LICENSE
+  VEHICLE_CARD
+  OTHER
+}
+
+model Tenant {
+  id        String    @id @default(cuid())
+  name      String
+  venueType VenueType @default(MOSQUE)
+  city      String?
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+
+  users    User[]
+  events   Event[]
+  settings TenantSettings?
+}
+
+model TenantSettings {
+  id               String  @id @default(cuid())
+  tenantId         String  @unique
+  venueName        String
+  logoUrl          String?
+  defaultCardStart Int     @default(100)
+  defaultCardCount Int     @default(500)
+  enableDeposits   Boolean @default(true)
+  enableCharity    Boolean @default(false)
+  requireMobile    Boolean @default(true)
+  enableCameraScan Boolean @default(false)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+}
+
+model User {
+  id           String   @id @default(cuid())
+  tenantId     String?
+  fullName     String
+  username     String   @unique
+  passwordHash String
+  role         Role     @default(RECEPTION)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+}
+
+model Event {
+  id        String      @id @default(cuid())
+  tenantId  String
+  name      String
+  startDate DateTime
+  endDate   DateTime
+  cardStart Int         @default(100)
+  cardEnd   Int
+  status    EventStatus @default(DRAFT)
+  createdAt DateTime    @default(now())
+
+  tenant   Tenant     @relation(fields: [tenantId], references: [id])
+  groups   Group[]
+  persons  Person[]
+  cards    Card[]
+  entries  EntryLog[]
+  deposits Deposit[]
+
+  @@index([tenantId, status])
+}
+
+model Group {
+  id           String   @id @default(cuid())
+  tenantId     String
+  eventId      String
+  code         Int
+  supervisorId String?  @unique
+  note         String?
+  createdById  String
+  createdAt    DateTime @default(now())
+
+  event      Event    @relation(fields: [eventId], references: [id])
+  supervisor Person?  @relation("GroupSupervisor", fields: [supervisorId], references: [id])
+  members    Person[] @relation("GroupMembers")
+
+  @@unique([eventId, code])
+  @@index([tenantId, eventId])
+}
+
+model Person {
+  id                    String    @id @default(cuid())
+  tenantId              String
+  eventId               String
+  groupId               String
+  firstName             String
+  lastName              String
+  nationalCode          String?
+  gender                Gender
+  ageGroup              AgeGroup  @default(OVER_10)
+  relationToSupervisor  String?
+  mobile                String?
+  province              String?
+  city                  String?
+  address               String?
+  idDocType             IdDocType @default(NATIONAL_CARD)
+  isSupervisor          Boolean   @default(false)
+  createdById           String
+  createdAt             DateTime  @default(now())
+
+  event        Event      @relation(fields: [eventId], references: [id])
+  group        Group      @relation("GroupMembers", fields: [groupId], references: [id])
+  supervisorOf Group?     @relation("GroupSupervisor")
+  card         Card?
+  entries      EntryLog[]
+
+  @@unique([eventId, nationalCode])
+  @@index([tenantId, eventId])
+  @@index([eventId, lastName])
+}
+
+model Card {
+  id         String     @id @default(cuid())
+  tenantId   String
+  eventId    String
+  number     Int
+  status     CardStatus @default(ASSIGNED)
+  personId   String?    @unique
+  assignedAt DateTime   @default(now())
+
+  event   Event      @relation(fields: [eventId], references: [id])
+  person  Person?    @relation(fields: [personId], references: [id])
+  entries EntryLog[]
+
+  @@unique([eventId, number])
+  @@index([tenantId, eventId, status])
+}
+
+model EntryLog {
+  id         String   @id @default(cuid())
+  tenantId   String
+  eventId    String
+  cardId     String
+  cardNumber Int
+  personId   String?
+  enteredAt  DateTime @default(now())
+  operatorId String
+
+  event  Event   @relation(fields: [eventId], references: [id])
+  card   Card    @relation(fields: [cardId], references: [id])
+  person Person? @relation(fields: [personId], references: [id])
+
+  @@index([tenantId, eventId, enteredAt])
+}
+
+model Deposit {
+  id            String        @id @default(cuid())
+  tenantId      String
+  eventId       String
+  receiptNumber Int
+  depositorName String
+  depositorNc   String?
+  cardNumber    Int?
+  personId      String?
+  phone         String?
+  status        DepositStatus @default(STORED)
+  storedAt      DateTime      @default(now())
+  storedById    String
+  returnedAt    DateTime?
+  returnedById  String?
+  note          String?
+
+  event Event         @relation(fields: [eventId], references: [id])
+  items DepositItem[]
+
+  @@unique([eventId, receiptNumber])
+  @@index([tenantId, eventId, status])
+}
+
+model DepositItem {
+  id        String  @id @default(cuid())
+  depositId String
+  title     String
+  quantity  Int     @default(1)
+  note      String?
+
+  deposit Deposit @relation(fields: [depositId], references: [id])
+}
