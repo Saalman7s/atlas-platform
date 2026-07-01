@@ -2,7 +2,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { db } from '@/lib/db';
 import { Container } from '@/components/common/container';
 import { Toolbar, ToolbarHeading, ToolbarActions } from '@/components/layout/toolbar';
 import { Badge } from '@/components/ui/badge';
@@ -10,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardHeader, CardHeading } from '@/components/ui/card';
 import { TenantInfoTab } from './components/tenant-info-tab';
 import { ProviderKeysTab } from './components/provider-keys-tab';
+import { getTenant } from '../actions/tenant.actions';
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -20,10 +20,7 @@ export default async function TenantDetailPage({ params }: Props) {
   const session = await getServerSession(authOptions);
   if ((session?.user as { role?: string })?.role !== 'SUPER_ADMIN') redirect('/dashboard');
 
-  const tenant = await db.tenant.findUnique({
-    where: { id },
-    include: { providerConfigs: { orderBy: { provider: 'asc' } }, _count: { select: { orders: true } } },
-  });
+  const tenant = await getTenant(id).catch(() => null);
   if (!tenant) notFound();
 
   return (

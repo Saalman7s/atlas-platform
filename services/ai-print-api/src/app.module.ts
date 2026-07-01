@@ -10,6 +10,7 @@ import { OrdersModule } from './orders/orders.module';
 import { PricingModule } from './pricing/pricing.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { StorageModule } from './storage/storage.module';
+import { TenantsModule } from './tenants/tenants.module';
 import { WpModule } from './wp/wp.module';
 import { StructuredLoggerService } from './common/structured-logger.service';
 
@@ -24,6 +25,7 @@ import { StructuredLoggerService } from './common/structured-logger.service';
     PricingModule,
     DashboardModule,
     WpModule,
+    TenantsModule,
     HealthModule,
   ],
   controllers: [AppController],

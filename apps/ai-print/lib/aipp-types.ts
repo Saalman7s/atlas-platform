@@ -108,6 +108,37 @@ export type AippTenantTest = {
   };
 };
 
+export type AippTenantRow = {
+  id: string;
+  name: string;
+  slug: string;
+  domain: string | null;
+  apiToken: string;
+  webhookSecret: string;
+  webhookUrl: string | null;
+  defaultProvider: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  _count: { orders: number };
+};
+
+export type AippProviderConfigRow = {
+  id: string;
+  tenantId: string;
+  provider: string;
+  apiKey: string;
+  model: string | null;
+  premiumModel: string | null;
+  isEnabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AippTenantDetail = AippTenantRow & {
+  providerConfigs: AippProviderConfigRow[];
+};
+
 export type AippProviderConnectivity = {
   ok: boolean;
   timestamp: string;

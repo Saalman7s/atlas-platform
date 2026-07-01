@@ -148,6 +148,7 @@ services:
       NEXT_PUBLIC_API_BASE_URL: "http://localhost:4010"
       AIPP_API_BASE_URL: "http://ai-print-api:4010"
       AIPP_API_TOKEN: "dev-token-default"
+      AIPP_ADMIN_TOKEN: "dev-admin-token-default"
     volumes:
       - ./apps:/app/apps:delegated
       - ./packages:/app/packages:delegated
@@ -189,6 +190,7 @@ services:
       MINIO_PUBLIC_ENDPOINT: localhost
       MINIO_PUBLIC_PORT: 9000
       MINIO_PUBLIC_USE_SSL: "false"
+      AIPP_ADMIN_TOKEN: "dev-admin-token-default"
     volumes:
       - ./services/ai-print-api:/app/services/ai-print-api:delegated
       - ./packages:/app/packages:delegated

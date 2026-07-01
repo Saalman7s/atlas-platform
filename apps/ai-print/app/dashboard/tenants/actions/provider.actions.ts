@@ -1,20 +1,14 @@
 'use server';
 
-import { getServerSession } from 'next-auth';
 import { revalidatePath } from 'next/cache';
-import { authOptions } from '@/lib/auth';
-import { db } from '@/lib/db';
-
-async function requireSuperAdmin() {
-  const session = await getServerSession(authOptions);
-  if (!session || (session.user as { role?: string })?.role !== 'SUPER_ADMIN') {
-    throw new Error('دسترسی غیرمجاز');
-  }
-}
+import { aippAdminRequest } from '@/lib/aipp-admin-client';
+import type { ApiEnvelope, AippProviderConfigRow } from '@/lib/aipp-types';
 
 export async function getProviderConfigs(tenantId: string) {
-  await requireSuperAdmin();
-  return db.tenantProviderConfig.findMany({ where: { tenantId } });
+  const res = await aippAdminRequest<ApiEnvelope<AippProviderConfigRow[]>>(
+    `tenants/${tenantId}/providers`,
+  );
+  return res.data;
 }
 
 export async function upsertProviderConfig(
@@ -24,12 +18,13 @@ export async function upsertProviderConfig(
   model?: string,
   premiumModel?: string,
 ) {
-  await requireSuperAdmin();
-  await db.tenantProviderConfig.upsert({
-    where: { tenantId_provider: { tenantId, provider } },
-    create: { tenantId, provider, apiKey, model, premiumModel },
-    update: { apiKey, model, premiumModel, isEnabled: true },
-  });
+  await aippAdminRequest<ApiEnvelope<AippProviderConfigRow>>(
+    `tenants/${tenantId}/providers/${provider}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ apiKey, model, premiumModel, isEnabled: true }),
+    },
+  );
   revalidatePath(`/dashboard/tenants/${tenantId}`);
 }
 
@@ -38,18 +33,31 @@ export async function toggleProviderConfig(
   provider: string,
   isEnabled: boolean,
 ) {
-  await requireSuperAdmin();
-  await db.tenantProviderConfig.update({
-    where: { tenantId_provider: { tenantId, provider } },
-    data: { isEnabled },
-  });
+  const existing = await aippAdminRequest<ApiEnvelope<AippProviderConfigRow[]>>(
+    `tenants/${tenantId}/providers`,
+  );
+  const config = existing.data.find((c) => c.provider === provider);
+  if (!config) return;
+
+  await aippAdminRequest<ApiEnvelope<AippProviderConfigRow>>(
+    `tenants/${tenantId}/providers/${provider}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({
+        apiKey: config.apiKey,
+        model: config.model ?? undefined,
+        premiumModel: config.premiumModel ?? undefined,
+        isEnabled,
+      }),
+    },
+  );
   revalidatePath(`/dashboard/tenants/${tenantId}`);
 }
 
 export async function deleteProviderConfig(tenantId: string, provider: string) {
-  await requireSuperAdmin();
-  await db.tenantProviderConfig.delete({
-    where: { tenantId_provider: { tenantId, provider } },
-  });
+  await aippAdminRequest<ApiEnvelope<{ tenantId: string; provider: string }>>(
+    `tenants/${tenantId}/providers/${provider}`,
+    { method: 'DELETE' },
+  );
   revalidatePath(`/dashboard/tenants/${tenantId}`);
 }

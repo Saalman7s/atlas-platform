@@ -210,12 +210,15 @@ cd services/ai-print-api && npx tsc --noEmit
 - [x] `releaseHq` فقط از وضعیت `PAID` مجاز باشد (جلوگیری از دانلود HQ قبل از پرداخت). → بررسی وضعیت + گذار `PAID → PRINT_READY` (re-release در `PRINT_READY` مجاز).
 - [x] `COMPLETED` وقتی ادمین فایل را دانلود/چاپ کرد یا سفارش WC تکمیل شد ست شود. → `POST /api/v1/orders/:id/complete`.
 
-### B2-2 — حذف Server Action‌های مستقیم-Prisma و عبور از API
-- [ ] endpoint‌های REST برای همان کارها اضافه/تکمیل شوند:
-  - `POST/PATCH/DELETE /api/v1/tenants(/:id)`
-  - `GET/PUT/DELETE /api/v1/tenants/:id/providers(/:provider)`
-- [ ] `app/dashboard/tenants/actions/{tenant,provider}.actions.ts` بازنویسی شوند تا از `aippRequest`/proxy استفاده کنند، نه `@/lib/db`.
-- [ ] پس از مهاجرت، `apps/ai-print/lib/db.ts` و اتصال مستقیم Prisma از frontend حذف شود (تک‌مسیرِ داده).
+### B2-2 — حذف Server Action‌های مستقیم-Prisma و عبور از API ✅
+- [x] endpoint‌های REST اضافه شدند (ماژول جدید `TenantsModule` در `services/ai-print-api/src/tenants/`):
+  - `GET/POST /api/v1/tenants`, `GET/PATCH/DELETE /api/v1/tenants/:id`, `POST /api/v1/tenants/:id/rotate-token`
+  - `GET /api/v1/tenants/:id/providers`, `PUT/DELETE /api/v1/tenants/:id/providers/:provider`
+  - این روت‌ها cross-tenant هستند (لیست/CRUD روی هر tenant دلخواه) پس `TenantAuthGuard` (که هویت را از apiToken خودِ همان تننت resolve می‌کند) مناسب نبود؛ گارد جدید `AdminAuthGuard` با shared secret (`AIPP_ADMIN_TOKEN`) اضافه شد.
+- [x] `app/dashboard/tenants/actions/{tenant,provider}.actions.ts` بازنویسی شدند — دیگر از `@/lib/db` استفاده نمی‌کنند. چون این فایل‌ها Server Action هستند (همیشه سمت سرور اجرا می‌شوند)، به‌جای هاپ از طریق پروکسی مرورگر (`/api/aipp/...`)، مستقیم و سرور-به-سرور به NestJS وصل می‌شوند از طریق هلپر جدید `lib/aipp-admin-client.ts` (چک `SUPER_ADMIN` + هدر `AIPP_ADMIN_TOKEN`).
+- [x] `apps/ai-print/lib/db.ts` حذف شد. `tenants/[id]/page.tsx` هم که مستقیم Prisma می‌زد به `getTenant()` (از API) تبدیل شد.
+- [x] بلاک‌کننده‌ی جانبی رفع شد: `lib/auth.ts` (NextAuth Adapter) هم از همان `lib/db.ts` استفاده می‌کرد؛ به یک Prisma client اختصاصی و مجزا (`lib/auth-db.ts`) منتقل شد — فقط برای احراز هویت کاربران داشبورد (User/OTP)، نه داده‌ی کسب‌وکار.
+- **تست شده:** تمام endpointهای جدید با curl مستقیم (create/get/patch/rotate-token/provider PUT-GET-DELETE/tenant DELETE + رد ۴۰۱ بدون توکن/با توکن اشتباه/با توکن تننت عادی + رد ۴۰۰ برای provider نامعتبر). صفحات `dashboard/tenants` و `dashboard/tenants/[id]` با session واقعی (کوکی NextAuth) رندر و داده‌ی واقعی (Default Tenant) را نشان دادند، بدون خطا در لاگ کانتینر. `npx tsc --noEmit` هر دو سمت پاک.
 
 ### B2-3 — یک منبع حقیقت واحد برای پرووایدرها ✅
 - [x] لیست پرووایدرهای مجاز از `provider-catalog.ts` / `@aipp/core` به‌عنوان مرجع واحد استفاده شود. → DTO از `Object.values(AiProvider)` (`@aipp/core`) استفاده می‌کند.
