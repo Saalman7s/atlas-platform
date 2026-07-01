@@ -48,11 +48,12 @@ export async function createTenant(data: {
 
 export async function updateTenant(
   id: string,
-  data: { name?: string; webhookUrl?: string; isActive?: boolean },
+  data: { name?: string; webhookUrl?: string; isActive?: boolean; defaultProvider?: string },
 ) {
   await requireSuperAdmin();
   await db.tenant.update({ where: { id }, data });
   revalidatePath('/dashboard/tenants');
+  revalidatePath(`/dashboard/tenants/${id}`);
 }
 
 export async function rotateTenantToken(id: string) {

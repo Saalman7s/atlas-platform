@@ -4,12 +4,11 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, Trash2, Zap } from 'lucide-react';
-import { ProviderType } from '@prisma/ai-print-client';
+import { PROVIDER_CATALOG } from '@/lib/provider-catalog';
 import { Card, CardHeader, CardHeading } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Alert, AlertTitle } from '@/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,15 +21,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { upsertProviderConfig, deleteProviderConfig } from '../../actions/provider.actions';
 
-const PROVIDERS: { type: ProviderType; label: string; placeholder: string }[] = [
-  { type: 'OPENAI', label: 'OpenAI', placeholder: 'sk-...' },
-  { type: 'GAPGPT', label: 'GapGPT', placeholder: 'کلید API' },
-  { type: 'GEMINI', label: 'Google Gemini', placeholder: 'AIza...' },
-  { type: 'STABILITY', label: 'Stability AI', placeholder: 'sk-...' },
-];
-
 interface Config {
-  provider: ProviderType;
+  provider: string;
   apiKey: string;
   model: string | null;
   premiumModel: string | null;
@@ -47,7 +39,7 @@ export function ProviderKeysTab({ tenantId, configs }: Props) {
   const [models, setModels] = useState<Record<string, string>>({});
   const [premiumModels, setPremiumModels] = useState<Record<string, string>>({});
   const [visible, setVisible] = useState<Record<string, boolean>>({});
-  const [deleteTarget, setDeleteTarget] = useState<ProviderType | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<Record<string, boolean>>({});
   const [isPending, startTransition] = useTransition();
@@ -55,7 +47,7 @@ export function ProviderKeysTab({ tenantId, configs }: Props) {
 
   const configMap = Object.fromEntries(configs.map((c) => [c.provider, c]));
 
-  function handleSave(provider: ProviderType) {
+  function handleSave(provider: string) {
     const apiKey = keys[provider]?.trim();
     if (!apiKey) {
       setErrors((prev) => ({ ...prev, [provider]: 'کلید API الزامی است' }));
@@ -64,7 +56,13 @@ export function ProviderKeysTab({ tenantId, configs }: Props) {
     setErrors((prev) => ({ ...prev, [provider]: '' }));
 
     startTransition(async () => {
-      await upsertProviderConfig(tenantId, provider, apiKey, models[provider], premiumModels[provider]);
+      await upsertProviderConfig(
+        tenantId,
+        provider,
+        apiKey,
+        models[provider] || undefined,
+        premiumModels[provider] || undefined,
+      );
       setKeys((prev) => ({ ...prev, [provider]: '' }));
       setSaved((prev) => ({ ...prev, [provider]: true }));
       setTimeout(() => setSaved((prev) => ({ ...prev, [provider]: false })), 2000);
@@ -84,18 +82,22 @@ export function ProviderKeysTab({ tenantId, configs }: Props) {
   return (
     <>
       <div className="grid gap-5">
-        {PROVIDERS.map(({ type, label, placeholder }) => {
-          const existing = configMap[type];
-          const isKeyEntered = !!keys[type]?.trim();
+        {PROVIDER_CATALOG.map((entry) => {
+          const existing = configMap[entry.id];
+          const isKeyEntered = !!keys[entry.id]?.trim();
 
           return (
-            <Card key={type}>
+            <Card key={entry.id}>
               <CardHeader>
-                <CardHeading>{label}</CardHeading>
-                <Badge variant={existing?.isEnabled ? 'success' : 'secondary'} className="ms-auto">
+                <CardHeading>{entry.label}</CardHeading>
+                <Badge
+                  variant={existing?.isEnabled ? 'success' : 'secondary'}
+                  className="ms-auto"
+                >
                   {existing ? (existing.isEnabled ? 'کلید اختصاصی' : 'غیرفعال') : 'کلید پیش‌فرض'}
                 </Badge>
               </CardHeader>
+
               <div className="space-y-4 px-7.5 pb-7.5">
                 {existing && (
                   <div className="flex items-center gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-xs">
@@ -107,53 +109,84 @@ export function ProviderKeysTab({ tenantId, configs }: Props) {
                   </div>
                 )}
 
+                {/* API Key */}
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium text-foreground">
-                    {existing ? 'جایگزینی کلید' : 'کلید API'}
+                    {entry.apiKeyLabel}{existing ? ' — جایگزینی' : ''}
                   </label>
-                  <div className="flex gap-2">
-                    <div className="relative flex-1">
-                      <Input
-                        type={visible[type] ? 'text' : 'password'}
-                        value={keys[type] ?? ''}
-                        onChange={(e) => setKeys((prev) => ({ ...prev, [type]: e.target.value }))}
-                        placeholder={placeholder}
-                        dir="ltr"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setVisible((prev) => ({ ...prev, [type]: !prev[type] }))}
-                        className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                      >
-                        {visible[type] ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                      </button>
-                    </div>
+                  <div className="relative">
+                    <Input
+                      type={visible[entry.id] ? 'text' : 'password'}
+                      value={keys[entry.id] ?? ''}
+                      onChange={(e) =>
+                        setKeys((prev) => ({ ...prev, [entry.id]: e.target.value }))
+                      }
+                      placeholder={entry.apiKeyPlaceholder}
+                      dir="ltr"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setVisible((prev) => ({ ...prev, [entry.id]: !prev[entry.id] }))
+                      }
+                      className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      {visible[entry.id] ? (
+                        <EyeOff className="size-4" />
+                      ) : (
+                        <Eye className="size-4" />
+                      )}
+                    </button>
                   </div>
-                  {errors[type] && <p className="text-xs text-destructive">{errors[type]}</p>}
+                  {errors[entry.id] && (
+                    <p className="text-xs text-destructive">{errors[entry.id]}</p>
+                  )}
                 </div>
 
+                {/* Model selectors */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium text-foreground">
-                      مدل استاندارد <span className="text-muted-foreground text-xs">(اختیاری)</span>
+                      مدل استاندارد{' '}
+                      <span className="text-xs text-muted-foreground">(اختیاری)</span>
                     </label>
-                    <Input
-                      value={models[type] ?? existing?.model ?? ''}
-                      onChange={(e) => setModels((prev) => ({ ...prev, [type]: e.target.value }))}
-                      placeholder="gpt-4o-mini"
+                    <select
+                      value={models[entry.id] ?? existing?.model ?? ''}
+                      onChange={(e) =>
+                        setModels((prev) => ({ ...prev, [entry.id]: e.target.value }))
+                      }
+                      className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                       dir="ltr"
-                    />
+                    >
+                      <option value="">— انتخاب مدل —</option>
+                      {entry.models.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label}{m.description ? ` (${m.description})` : ''}
+                        </option>
+                      ))}
+                    </select>
                   </div>
+
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium text-foreground">
-                      مدل حرفه‌ای <span className="text-muted-foreground text-xs">(premium)</span>
+                      مدل حرفه‌ای{' '}
+                      <span className="text-xs text-muted-foreground">(premium)</span>
                     </label>
-                    <Input
-                      value={premiumModels[type] ?? existing?.premiumModel ?? ''}
-                      onChange={(e) => setPremiumModels((prev) => ({ ...prev, [type]: e.target.value }))}
-                      placeholder="gpt-4o"
+                    <select
+                      value={premiumModels[entry.id] ?? existing?.premiumModel ?? ''}
+                      onChange={(e) =>
+                        setPremiumModels((prev) => ({ ...prev, [entry.id]: e.target.value }))
+                      }
+                      className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                       dir="ltr"
-                    />
+                    >
+                      <option value="">— انتخاب مدل —</option>
+                      {entry.models.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label}{m.description ? ` (${m.description})` : ''}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
@@ -162,7 +195,7 @@ export function ProviderKeysTab({ tenantId, configs }: Props) {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => setDeleteTarget(type)}
+                      onClick={() => setDeleteTarget(entry.id)}
                       disabled={isPending}
                     >
                       <Trash2 className="me-1.5 size-3.5 text-destructive" />
@@ -173,10 +206,10 @@ export function ProviderKeysTab({ tenantId, configs }: Props) {
                     variant="primary"
                     size="sm"
                     className="ms-auto"
-                    onClick={() => handleSave(type)}
+                    onClick={() => handleSave(entry.id)}
                     disabled={isPending || !isKeyEntered}
                   >
-                    {saved[type] ? 'ذخیره شد ✓' : existing ? 'بروزرسانی' : 'ذخیره'}
+                    {saved[entry.id] ? 'ذخیره شد ✓' : existing ? 'بروزرسانی' : 'ذخیره'}
                   </Button>
                 </div>
               </div>
@@ -195,7 +228,10 @@ export function ProviderKeysTab({ tenantId, configs }: Props) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>لغو</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
+            <AlertDialogAction
+              onClick={handleDelete}
+              className="bg-destructive hover:bg-destructive/90"
+            >
               حذف
             </AlertDialogAction>
           </AlertDialogFooter>

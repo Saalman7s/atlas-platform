@@ -22,7 +22,7 @@ export default async function TenantDetailPage({ params }: Props) {
 
   const tenant = await db.tenant.findUnique({
     where: { id },
-    include: { providerConfigs: true, _count: { select: { orders: true } } },
+    include: { providerConfigs: { orderBy: { provider: 'asc' } }, _count: { select: { orders: true } } },
   });
   if (!tenant) notFound();
 

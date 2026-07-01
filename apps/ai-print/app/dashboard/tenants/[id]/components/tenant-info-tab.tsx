@@ -4,6 +4,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Copy, Check, RotateCcw } from 'lucide-react';
+import { PROVIDER_CATALOG } from '@/lib/provider-catalog';
 import { Card, CardHeader, CardHeading } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +19,7 @@ interface Props {
     apiToken: string;
     webhookUrl: string | null;
     webhookSecret: string;
+    defaultProvider: string;
     isActive: boolean;
     _count: { orders: number };
   };
@@ -26,6 +28,7 @@ interface Props {
 export function TenantInfoTab({ tenant }: Props) {
   const [name, setName] = useState(tenant.name);
   const [webhookUrl, setWebhookUrl] = useState(tenant.webhookUrl ?? '');
+  const [defaultProvider, setDefaultProvider] = useState(tenant.defaultProvider);
   const [newToken, setNewToken] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -40,7 +43,11 @@ export function TenantInfoTab({ tenant }: Props) {
 
   function handleSave() {
     startTransition(async () => {
-      await updateTenant(tenant.id, { name, webhookUrl: webhookUrl || undefined });
+      await updateTenant(tenant.id, {
+        name,
+        webhookUrl: webhookUrl || undefined,
+        defaultProvider,
+      });
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
       router.refresh();
@@ -84,6 +91,22 @@ export function TenantInfoTab({ tenant }: Props) {
               dir="ltr"
               placeholder="https://example.com/wp-json/aipp/v1/webhook"
             />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium text-foreground">Provider پیش‌فرض</label>
+            <select
+              value={defaultProvider}
+              onChange={(e) => setDefaultProvider(e.target.value)}
+              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              dir="ltr"
+            >
+              {PROVIDER_CATALOG.map((p) => (
+                <option key={p.id} value={p.id}>{p.label}</option>
+              ))}
+            </select>
+            <p className="text-xs text-muted-foreground">
+              سفارشات این tenant به این provider ارسال می‌شوند مگر اینکه از WooCommerce override شود.
+            </p>
           </div>
           <div className="flex justify-end">
             <Button variant="primary" onClick={handleSave} disabled={isPending}>

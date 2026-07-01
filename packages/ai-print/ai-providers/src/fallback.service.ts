@@ -44,32 +44,12 @@ export class AiFallbackService {
   private getProviderOrder(preferredProvider: string): AiProviderInterface[] {
     const normalized = preferredProvider.toLowerCase();
     const primary = this.providers.find((provider) => provider.name === normalized);
-    const rest = this.providers.filter((provider) => provider.name !== normalized);
 
     if (primary) {
+      const rest = this.providers.filter((provider) => provider.name !== normalized);
       return [primary, ...rest];
     }
 
-    if (normalized === 'standard') {
-      return this.reorderByPriority([AiProvider.GEMINI, AiProvider.OPENAI]);
-    }
-
-    if (normalized === 'economic') {
-      return this.reorderByPriority([AiProvider.GAPGPT, AiProvider.GEMINI]);
-    }
-
     return this.providers;
-  }
-
-  private reorderByPriority(priority: AiProviderName[]): AiProviderInterface[] {
-    const primaryList = priority
-      .map((name) => this.providers.find((provider) => provider.name === name))
-      .filter((provider): provider is AiProviderInterface => Boolean(provider));
-
-    const remains = this.providers.filter(
-      (provider) => !priority.includes(provider.name),
-    );
-
-    return [...primaryList, ...remains];
   }
 }

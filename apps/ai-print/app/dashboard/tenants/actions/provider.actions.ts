@@ -4,7 +4,6 @@ import { getServerSession } from 'next-auth';
 import { revalidatePath } from 'next/cache';
 import { authOptions } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { ProviderType } from '@prisma/ai-print-client';
 
 async function requireSuperAdmin() {
   const session = await getServerSession(authOptions);
@@ -20,7 +19,7 @@ export async function getProviderConfigs(tenantId: string) {
 
 export async function upsertProviderConfig(
   tenantId: string,
-  provider: ProviderType,
+  provider: string,
   apiKey: string,
   model?: string,
   premiumModel?: string,
@@ -36,7 +35,7 @@ export async function upsertProviderConfig(
 
 export async function toggleProviderConfig(
   tenantId: string,
-  provider: ProviderType,
+  provider: string,
   isEnabled: boolean,
 ) {
   await requireSuperAdmin();
@@ -47,7 +46,7 @@ export async function toggleProviderConfig(
   revalidatePath(`/dashboard/tenants/${tenantId}`);
 }
 
-export async function deleteProviderConfig(tenantId: string, provider: ProviderType) {
+export async function deleteProviderConfig(tenantId: string, provider: string) {
   await requireSuperAdmin();
   await db.tenantProviderConfig.delete({
     where: { tenantId_provider: { tenantId, provider } },

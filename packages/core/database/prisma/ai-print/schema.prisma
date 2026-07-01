@@ -42,13 +42,6 @@ enum Priority {
   URGENT
 }
 
-enum ProviderType {
-  OPENAI
-  GAPGPT
-  GEMINI
-  STABILITY
-}
-
 enum FileType {
   ORIGINAL
   PREVIEW
@@ -90,17 +83,18 @@ model OTP {
 // ────────────────────────────────────────────────────────────
 
 model Tenant {
-  id            String        @id @default(cuid())
-  name          String
-  slug          String        @unique
-  domain        String?
-  apiToken      String        @unique
-  webhookSecret String
-  webhookUrl    String?
-  settings      Json          @default("{}")
-  isActive      Boolean       @default(true)
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id              String        @id @default(cuid())
+  name            String
+  slug            String        @unique
+  domain          String?
+  apiToken        String        @unique
+  webhookSecret   String
+  webhookUrl      String?
+  defaultProvider String        @default("gapgpt")
+  settings        Json          @default("{}")
+  isActive        Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
   orders          Order[]
   pricingRules    PricingRule[]
   inputFiles      InputFile[]
@@ -180,17 +174,17 @@ model File {
 }
 
 model TenantProviderConfig {
-  id           String       @id @default(cuid())
+  id           String   @id @default(cuid())
   tenantId     String
-  provider     ProviderType
+  provider     String
   apiKey       String
   model        String?
   premiumModel String?
-  isEnabled    Boolean      @default(true)
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  isEnabled    Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, provider])
 }

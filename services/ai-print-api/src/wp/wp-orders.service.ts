@@ -168,9 +168,15 @@ export class WpOrdersService {
       payload.inputFileId,
     );
 
+    const tenantSettings = await this.prisma.tenant.findUnique({
+      where: { id: order.tenantId },
+      select: { defaultProvider: true },
+    });
+    const provider = payload.provider ?? tenantSettings?.defaultProvider ?? 'gapgpt';
+
     const job = await this.jobsService.enqueue({
       orderId: order.id,
-      provider: payload.provider ?? 'standard',
+      provider,
       priority: payload.priority,
       prompt,
       inputFileId: payload.inputFileId,

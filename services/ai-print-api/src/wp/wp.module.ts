@@ -7,6 +7,8 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { StorageModule } from '../storage/storage.module';
 import { WpOrdersController } from './wp-orders.controller';
 import { WpOrdersService } from './wp-orders.service';
+import { WpSettingsController } from './wp-settings.controller';
+import { WpSettingsService } from './wp-settings.service';
 
 @Module({
   imports: [
@@ -17,7 +19,7 @@ import { WpOrdersService } from './wp-orders.service';
     StorageModule,
     PricingModule,
   ],
-  controllers: [WpOrdersController],
-  providers: [WpOrdersService],
+  controllers: [WpOrdersController, WpSettingsController],
+  providers: [WpOrdersService, WpSettingsService],
 })
 export class WpModule {}
