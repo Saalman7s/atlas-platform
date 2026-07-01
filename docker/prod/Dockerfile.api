@@ -1,7 +1,7 @@
 # ── Stage 1: builder (build all workspace packages) ───────
 FROM 192.168.1.72:5001/node:22-bookworm AS builder
 ARG NPM_REGISTRY=http://192.168.1.72:8081/repository/npm/
-RUN npm install -g pnpm@10.33.0 --registry ${NPM_REGISTRY}
+RUN npm install -g pnpm@11.5.0 --registry ${NPM_REGISTRY}
 WORKDIR /app
 
 # Copy workspace config
@@ -25,8 +25,8 @@ COPY . .
 # Remove TypeScript project references to fix Docker build
 RUN find packages -name "tsconfig.json" -type f -exec sed -i '/"references":/,/\]/d' {} \;
 
-# Install all dependencies
-RUN pnpm install --frozen-lockfile --registry ${NPM_REGISTRY}
+# Install all dependencies (hoisted so root node_modules has all packages directly)
+RUN pnpm install --frozen-lockfile --node-linker=hoisted --registry ${NPM_REGISTRY}
 
 # Generate Prisma client
 RUN cd packages/core/database && npx prisma generate --schema=prisma/ai-print/schema.prisma
