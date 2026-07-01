@@ -24,7 +24,7 @@ export default function NewOrderPage() {
   const [file, setFile] = useState<File | null>(null);
   const [inputFileId, setInputFileId] = useState('');
   const [services, setServices] = useState<string[]>(['portrait_retouch']);
-  const [provider, setProvider] = useState('standard');
+  const [provider, setProvider] = useState('');
   const [priority, setPriority] = useState<PriorityType>('NORMAL');
   const [customPrompt, setCustomPrompt] = useState('');
   const [outputCount, setOutputCount] = useState(1);
@@ -64,7 +64,7 @@ export default function NewOrderPage() {
           services,
           customPrompt: customPrompt || undefined,
           outputCount,
-          provider,
+          provider: provider || undefined,
           priority,
           inputFileId,
         }),
@@ -167,8 +167,7 @@ export default function NewOrderPage() {
               onChange={(event) => setProvider(event.target.value)}
               className="w-full rounded-lg border border-border bg-background px-3 py-2"
             >
-              <option value="standard">standard</option>
-              <option value="economic">economic</option>
+              <option value="">پیش‌فرض تننت</option>
               <option value="openai">openai</option>
               <option value="gemini">gemini</option>
               <option value="gapgpt">gapgpt</option>

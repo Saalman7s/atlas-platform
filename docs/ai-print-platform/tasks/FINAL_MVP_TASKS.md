@@ -186,13 +186,13 @@ cd services/ai-print-api && npx tsc --noEmit
 - [ ] `app/dashboard/tenants/actions/{tenant,provider}.actions.ts` بازنویسی شوند تا از `aippRequest`/proxy استفاده کنند، نه `@/lib/db`.
 - [ ] پس از مهاجرت، `apps/ai-print/lib/db.ts` و اتصال مستقیم Prisma از frontend حذف شود (تک‌مسیرِ داده).
 
-### B2-3 — یک منبع حقیقت واحد برای پرووایدرها
-- [ ] لیست پرووایدرهای مجاز از `provider-catalog.ts` / `@aipp/core` به‌عنوان مرجع واحد استفاده شود.
-- [ ] گزینه‌های `standard`/`economic` (پرووایدر جعلی) از `orders/new` و `OrderForm.php` حذف یا به provider واقعی نگاشت شوند.
-- [ ] `CreateWpOrderDto.provider` با `@IsIn([...])` محدود به مقادیر معتبر شود (الان `@IsString` باز است).
+### B2-3 — یک منبع حقیقت واحد برای پرووایدرها ✅
+- [x] لیست پرووایدرهای مجاز از `provider-catalog.ts` / `@aipp/core` به‌عنوان مرجع واحد استفاده شود. → DTO از `Object.values(AiProvider)` (`@aipp/core`) استفاده می‌کند.
+- [x] گزینه‌های `standard`/`economic` (پرووایدر جعلی) از `orders/new` و `OrderForm.php` حذف یا به provider واقعی نگاشت شوند. → حذف شد؛ `orders/new` گزینه‌ی «پیش‌فرض تننت» (خالی → `defaultProvider`) دارد.
+- [x] `CreateWpOrderDto.provider` با `@IsIn([...])` محدود به مقادیر معتبر شود (الان `@IsString` باز است). → `@IsIn(ALLOWED_PROVIDERS)`.
 
-### B2-4 — رفع C-6: اعمال tenantModels در GapGPT
-- [ ] `gapgpt.provider.ts` مانند openai/gemini: `const model = input.tenantModels?.['gapgpt'] ?? this.model;` و استفاده در بدنه‌ی درخواست‌ها.
+### B2-4 — رفع C-6: اعمال tenantModels در GapGPT ✅
+- [x] `gapgpt.provider.ts` مانند openai/gemini: `const model = input.tenantModels?.['gapgpt'] ?? this.model;` و استفاده در بدنه‌ی درخواست‌ها. → مدل در generation/edit/mock نخ‌کشی شد.
 
 ### B2-5 — سخت‌سازی webhook و شبکه
 - [ ] فراخوانی‌های `fetch(webhookUrl, ...)` در `wp-orders.service.ts` و `job-worker.service.ts` بدون timeout/retry هستند؛ `AbortSignal.timeout` + backoff اضافه شود.

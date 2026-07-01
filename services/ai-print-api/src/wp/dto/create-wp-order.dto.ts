@@ -1,4 +1,5 @@
 import { Priority } from '@prisma/ai-print-client';
+import { AiProvider } from '@aipp/core';
 import {
   IsArray,
   IsEnum,
@@ -9,6 +10,9 @@ import {
   Max,
   Min,
 } from 'class-validator';
+
+/** Single source of truth for valid providers — the real AI providers. */
+const ALLOWED_PROVIDERS = Object.values(AiProvider);
 
 export class CreateWpOrderDto {
   @IsOptional()
@@ -30,7 +34,7 @@ export class CreateWpOrderDto {
   outputCount = 1;
 
   @IsOptional()
-  @IsString()
+  @IsIn(ALLOWED_PROVIDERS)
   provider?: string;
 
   @IsOptional()

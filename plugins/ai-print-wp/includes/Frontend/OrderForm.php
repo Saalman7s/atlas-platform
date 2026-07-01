@@ -71,7 +71,7 @@ class OrderForm {
         $output .= '<p><label>پرامپت سفارشی:<br><textarea name="custom_prompt" rows="3" style="width:100%"></textarea></label></p>';
         $output .= '<p><label>تعداد خروجی: <input type="number" name="output_count" min="1" max="10" value="1"></label></p>';
         $output .= '<p><label>اولویت: <select name="priority"><option value="NORMAL">عادی</option><option value="URGENT">فوری</option></select></label></p>';
-        $output .= '<p><label>Provider: <select name="provider"><option value="gapgpt">GapGPT</option><option value="standard">Standard</option><option value="economic">Economic</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option></select></label></p>';
+        $output .= '<p><label>Provider: <select name="provider"><option value="gapgpt">GapGPT</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option></select></label></p>';
         $output .= '<p><button type="submit" name="aipp_submit_order" value="1">ارسال سفارش</button></p>';
         $output .= '</form>';
 
