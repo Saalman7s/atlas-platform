@@ -59,8 +59,29 @@ class Client {
         return $this->request('GET', '/api/v1/orders/' . rawurlencode($orderId));
     }
 
+    public function markPaid(string $orderId): array {
+        return $this->request('POST', '/api/v1/orders/' . rawurlencode($orderId) . '/paid');
+    }
+
     public function releaseHQ(string $orderId): array {
         return $this->request('POST', '/api/v1/orders/' . rawurlencode($orderId) . '/release');
+    }
+
+    public function markCompleted(string $orderId): array {
+        return $this->request('POST', '/api/v1/orders/' . rawurlencode($orderId) . '/complete');
+    }
+
+    /**
+     * @param string[] $services
+     */
+    public function calculatePricing(array $services, string $modelTier, int $outputCount): array {
+        $query = http_build_query([
+            'services' => implode(',', $services),
+            'modelTier' => $modelTier,
+            'outputCount' => $outputCount,
+        ]);
+
+        return $this->request('GET', '/api/v1/pricing/calculate?' . $query);
     }
 
     public function testConnection(): array {

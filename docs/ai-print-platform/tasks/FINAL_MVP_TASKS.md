@@ -87,6 +87,29 @@ cd services/ai-print-api && npx tsc --noEmit
 
 ---
 
+## ۰.۶) محیط تست فاز ۱ (مرجع، برای session‌های بعدی نگه‌داشته شده)
+
+فاز ۱ (F1-1..F1-7) کامل پیاده‌سازی، تست سرتاسری (end-to-end) روی WooCommerce واقعی، و commit شده — جزئیات در چک‌لیست بخش ۲. این بخش فقط تنظیمات محیط تست را برای ارجاع بعدی نگه می‌دارد:
+
+- WordPress: `http://localhost:8090` (کانتینر `atlas-wordpress-dev`)، ادمین: `admin`/`admin`.
+- `woocommerce_coming_soon` روی `no` تنظیم شده (پیش‌فرض `yes` بود و storefront را پشت "Coming Soon" مخفی می‌کرد).
+- درگاه پرداخت **bacs** فعال است (تنها درگاه enabled؛ به‌صورت پیش‌فرض `on-hold` می‌گذارد و `payment_complete()` صدا نمی‌زند — شبیه‌سازی پرداخت واقعی نیازمند فراخوانی دستی `payment_complete()`).
+- تننت پیش‌فرض API (`slug=default`, `apiToken=dev-token-default`): `webhookUrl=http://wordpress:80/wp-json/aipp/v1/webhook`، و `wp_option aipp_webhook_secret` روی WP برابر با `webhookSecret` واقعی تننت (`webhook-default`) هماهنگ شده.
+- محصول تست: **Product ID 13** («چاپ عکس هوشمند - تست»)، `_aipp_enabled=yes`. سفارش تست کامل: **WC Order #15**.
+- **این WooCommerce از Cart & Checkout Blocks استفاده می‌کند** — برای تست چک‌اوت برنامه‌نویسی‌شده از REST Store API استفاده کن، نه فرم HTML کلاسیک:
+  ```bash
+  curl -s -b cookies.txt -c cookies.txt "http://localhost:8090/index.php?rest_route=/wc/store/v1/cart"
+  # Nonce از هدر پاسخ "Nonce:" گرفته می‌شود و باید در درخواست بعدی
+  # به‌عنوان هدر "Nonce" فرستاده شود (نه querystring).
+  curl -s -b cookies.txt -c cookies.txt -X POST \
+    "http://localhost:8090/index.php?rest_route=/wc/store/v1/checkout" \
+    -H "Content-Type: application/json" -H "Nonce: <nonce>" \
+    -d '{"billing_address": {...}, "shipping_address": {...}, "payment_method": "bacs"}'
+  ```
+- `docker-compose.dev.yml` یک تغییر uncommitted دارد (`wordpress` image از `6.9.1-php8.3-apache` به `7.0-php8.3-apache`) — تغییر کاربر برای نصب WooCommerce، ربطی به کد پلاگین ندارد؛ commit جدا یا دست‌نخورده رها شود.
+
+---
+
 ## ۱) یافته‌های بحرانی (Root-cause‌ها)
 
 ### 🔴 C-1 — اتصال ووکامرس اصلاً native نیست
@@ -136,38 +159,46 @@ cd services/ai-print-api && npx tsc --noEmit
 
 > هدف: مشتری محصول «چاپ عکس» را انتخاب کند، ویرایش AI (ساده/حرفه‌ای) بزند، پرداخت کند، واترمارک را در صفحه‌ی تکمیل سفارش و سفارش WC ببیند، و ادمین فایل HQ چاپ را از صفحه‌ی سفارش دانلود کند.
 
-### F1-1 — افزودن گزینه‌های AI روی محصول چاپ عکس
-- [ ] در `Hooks.php` روی صفحه‌ی محصول/سبد فیلدهای انتخاب سرویس‌ها + سطح ویرایش (`ساده`=standard / `حرفه‌ای`=premium) اضافه شود (`woocommerce_before_add_to_cart_button` یا add-on fields).
-- [ ] اعتبارسنجی: بدون آپلود تصویر ورودی، افزودن به سبد مجاز نباشد (`woocommerce_add_to_cart_validation`).
-- [ ] ذخیره‌ی انتخاب‌ها در cart item meta (`woocommerce_add_cart_item_data`) و نمایش در سبد/checkout (`woocommerce_get_item_data`).
+### F1-1 — افزودن گزینه‌های AI روی محصول چاپ عکس ✅
+- [x] فیلدهای انتخاب سرویس‌ها + سطح ویرایش (`ساده`=standard / `حرفه‌ای`=premium) + آپلود تصویر روی صفحه‌ی محصول اضافه شد. → `ProductFields.php` (چک‌باکس `_aipp_enabled` در ادمین محصول + `woocommerce_before_add_to_cart_button`).
+- [x] اعتبارسنجی: بدون آپلود تصویر/بدون انتخاب سرویس، افزودن به سبد رد می‌شود (`woocommerce_add_to_cart_validation`).
+- [x] ذخیره در cart item data + نمایش در سبد/چک‌اوت (`woocommerce_get_item_data`).
+- **تست شده:** روی محیط واقعی WooCommerce (محصول تست #13، صفحه‌ی بلاک‌محور)، فیلدها رندر و اعتبارسنجی/ذخیره‌سازی تأیید شد.
 
-### F1-2 — قیمت پویا بر اساس سرویس‌ها و tier
-- [ ] هنگام افزودن به سبد، قیمت از endpoint `GET /api/v1/pricing/calculate` (یا محاسبه‌ی سمت WP هماهنگ با `pricing.service.ts`) گرفته و روی cart item ست شود (`woocommerce_before_calculate_totals`).
-- [ ] مبلغ `modelTierFee` (۸۰,۰۰۰ت/سرویس برای premium) و `hqFee` با backend یکسان باشد. **مرجع واحد قیمت: `pricing.service.ts`** (سمت WP نباید عدد hardcode مستقل داشته باشد).
+### F1-2 — قیمت پویا بر اساس سرویس‌ها و tier ✅
+- [x] قیمت از `GET /api/v1/pricing/calculate` (با `modelTier` — پارامتر جدید اضافه‌شده به `pricing.controller.ts`) گرفته و روی cart item ست می‌شود (`woocommerce_before_calculate_totals`).
+- [x] بدون hardcode مستقل سمت WP؛ منبع واحد `pricing.service.ts` است.
+- **تست شده:** ۲ سرویس + premium → قیمت محاسبه‌شده در سبد **دقیقاً** ۴۲۰,۰۰۰ت = ۲۱۰,۰۰۰ (پایه) + ۱۶۰,۰۰۰ (مدل‌تایر) + ۵۰,۰۰۰ (hqFee)، منطبق با فرمول بک‌اند.
 
-### F1-3 — ساخت سفارش AI هنگام checkout و اتصال ID
-- [ ] در `woocommerce_checkout_order_processed` (یا `woocommerce_new_order`): آپلود تصویر ورودی به `POST /api/v1/orders/upload` و سپس `POST /api/v1/orders` با `externalId = WC order id`, `services`, `modelTier`, `inputFileId`.
-- [ ] **ذخیره‌ی `_aipp_order_id` روی WC order** (این حلقه‌ی گمشده‌ی فعلی است).
-- [ ] وابستگی به `$_SESSION`/فرم شورت‌کد حذف شود؛ داده از cart item meta بیاید.
+### F1-3 — ساخت سفارش AI هنگام checkout و اتصال ID ✅
+- [x] روی checkout، تصویر آپلود و سفارش AIPP با `externalId={wcOrderId}-{itemId}`, `services`, `modelTier`, `inputFileId` ساخته می‌شود. → `CheckoutHandler.php`.
+- [x] `_aipp_order_id`/`_aipp_order_ids` روی WC order ذخیره می‌شود (حلقه‌ی گمشده‌ی قبلی رفع شد).
+- [x] داده از cart/order item meta می‌آید، نه `$_SESSION`.
+- **نکته‌ی مهم پیاده‌سازی:** این WooCommerce از **Cart & Checkout Blocks** استفاده می‌کند که هوک کلاسیک `woocommerce_checkout_order_processed` را اصلاً fire نمی‌کند (به‌جایش `woocommerce_store_api_checkout_order_processed` با امضای متفاوت `($order)` نه `($orderId)`). `CheckoutHandler` روی **هر دو** هوک رجیستر شده تا با چک‌اوت کلاسیک و بلاکی کار کند.
+- **تست شده:** چک‌اوت واقعی از طریق WC Store API (`/wc/store/v1/checkout`) با `payment_method=bacs`؛ سفارش WC #15 ساخته شد، `_aipp_order_id` ست شد، سفارش AIPP واقعاً در بک‌اند ایجاد و job آن تا `PREVIEW_READY` پردازش شد.
 
-### F1-4 — release پس از پرداخت + وضعیت PAID
-- [ ] `Hooks.php::onPaymentComplete` بدون تغییر منطق فعلی، ابتدا سفارش را `PAID` و سپس `PRINT_READY` علامت بزند (نیازمند B2-1).
-- [ ] پیش از پرداخت فقط PREVIEW (واترمارک) نمایش داده شود؛ لینک HQ فقط پس از `PAID`.
+### F1-4 — release پس از پرداخت + وضعیت PAID ✅
+- [x] `Hooks.php::onPaymentComplete` ابتدا `markPaid` سپس `releaseHQ` صدا می‌زند (نیازمند B2-1، قبلاً انجام شده).
+- [x] پیش از پرداخت فقط PREVIEW نمایش داده می‌شود؛ لینک HQ فقط پس از `PAID`/`PRINT_READY`/`COMPLETED` (رفع باگ امنیتی زیر).
+- **باگ امنیتی پیدا و رفع‌شده:** فایل `PRINT_READY` توسط worker همزمان با `PREVIEW` ساخته می‌شود (رفتار از قبل موجود)، یعنی `getOrderStatus` API همیشه presigned URL فایل HQ را برمی‌گرداند، حتی قبل از پرداخت. `PreviewGallery.php` قبل از فیکس این URL را بدون هیچ گیتی به مشتری نشان می‌داد. رفع شد: نمایش لینک HQ فقط وقتی `order.status` یکی از `PAID`/`PRINT_READY`/`COMPLETED` باشد.
+- **تست شده:** روی سفارش #15 — `wc_order->payment_complete()` صدا زده شد → API سفارش را `PREVIEW_READY → PAID → PRINT_READY` برد؛ `_aipp_release_response` با presigned URL واقعی MinIO روی WC order ذخیره شد.
 
-### F1-5 — نمایش واترمارک در thank-you و صفحه‌ی حساب
-- [ ] هوک `woocommerce_thankyou` و `woocommerce_view_order`: خواندن وضعیت از `getOrderStatus` با `_aipp_order_id` و نمایش خودکار PREVIEW (بدون نیاز به شورت‌کد دستی).
-- [ ] بازاستفاده از منطق `PreviewGallery.php` ولی order_id از متا خوانده شود، نه ورودی دستی.
-- [ ] بلوک `<details>Raw Response</details>` و `<pre>` دیباگ از خروجی کاربر نهایی حذف شود (فعلاً JSON خام به مشتری نشان داده می‌شود).
+### F1-5 — نمایش واترمارک در thank-you و صفحه‌ی حساب ✅
+- [x] هوک‌های `woocommerce_thankyou` و `woocommerce_view_order` اضافه شدند؛ پیش‌نمایش خودکار بدون شورت‌کد دستی نمایش داده می‌شود.
+- [x] منطق مشترک در `PreviewGallery::renderForOrderId()`.
+- [x] بلوک `<details>Raw Response</details>` حذف شد.
+- **تست شده:** صفحه‌ی «سفارش دریافت شد» (`order-received`) قبل از پرداخت فقط پیش‌نمایش را نشان داد (بدون لینک HQ)؛ بعد از `payment_complete()`، همان صفحه لینک «دانلود فایل HQ» را هم نشان داد.
 
-### F1-6 — متاباکس دانلود HQ در ادمین سفارش WC
-- [ ] افزودن metabox به صفحه‌ی ویرایش سفارش ووکامرس (`add_meta_boxes_shop_order` / HPOS-compatible) که:
-  - وضعیت AI order را نشان دهد،
-  - در صورت `PRINT_READY` دکمه‌ی **دانلود فایل HQ (TIFF)** با presigned URL تازه (از `getOrderStatus`) بدهد،
-  - دکمه‌ی «release مجدد» برای حالت خطا.
-- [ ] سازگاری با HPOS (High-Performance Order Storage) ووکامرس در نظر گرفته شود.
+### F1-6 — متاباکس دانلود HQ در ادمین سفارش WC ✅
+- [x] متاباکس HPOS-safe اضافه شد (`OrderMetabox.php`, `wc_get_page_screen_id('shop-order')`) — وضعیت AI order، دکمه‌ی دانلود HQ (وقتی `PAID`/`PRINT_READY`)، دکمه‌ی «تلاش مجدد release».
+- [x] سازگاری HPOS در `ai-print-platform.php` با `FeaturesUtil::declare_compatibility('custom_order_tables', ...)` اعلام شد.
+- **تست شده:** روی صفحه‌ی ادمین سفارش #15 (لاگین admin/admin)، متاباکس با وضعیت `PRINT_READY` و هر دو دکمه رندر شد.
 
-### F1-7 — امنیت presigned URL چاپ
-- [ ] TTL فعلی HQ برابر ۱۵ دقیقه است (`wp-orders.service.ts:217/270`). برای دانلود ادمین یا این عدد افزایش یابد یا متاباکس URL را on-demand بگیرد (توصیه: on-demand). مستند شود.
+### F1-7 — امنیت presigned URL چاپ ✅
+- [x] رویکرد **on-demand** انتخاب شد: دکمه‌ی دانلود هر بار روی `admin-post.php` (اکشن `aipp_download_hq`) یک `releaseHQ` تازه صدا می‌زند و ریدایرکت ۳۰۲ به presigned URL تازه (TTL ۱۵ دقیقه از لحظه‌ی کلیک) می‌دهد — هرگز ذخیره/کش نمی‌شود.
+- **تست شده:** با POST مستقیم به `admin-post.php` (نانس واقعی از صفحه)، ریدایرکت ۳۰۲ با امضای MinIO تازه (timestamp متفاوت از URL قبلی) دریافت شد.
+
+**تست دود سرتاسری فاز ۱ (طبق بخش ۰.۵):** `upload → submit order (checkout) → process (PREVIEW_READY) → payment_complete → PAID → PRINT_READY (release) → لینک HQ در thank-you و متاباکس ادمین` — همه روی WooCommerce واقعی (`localhost:8090`, سفارش #15) تأیید شد. ✅
 
 ---
 

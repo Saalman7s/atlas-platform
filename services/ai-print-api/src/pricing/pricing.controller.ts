@@ -14,6 +14,7 @@ export class PricingController {
     @CurrentTenant() tenant: { id: string },
     @Query('services') services = '',
     @Query('priority') priority: Priority = Priority.NORMAL,
+    @Query('modelTier') modelTier?: 'standard' | 'premium',
     @Query('outputCount') outputCount = '1',
     @Query('includeHq') includeHq = 'true',
   ) {
@@ -26,6 +27,7 @@ export class PricingController {
       tenantId: tenant.id,
       services: serviceList,
       priority,
+      modelTier,
       outputCount: Number(outputCount),
       includeHq: includeHq !== 'false',
     });

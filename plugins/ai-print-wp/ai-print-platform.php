@@ -22,5 +22,15 @@ add_action('plugins_loaded', static function () {
 
     if (class_exists('WooCommerce')) {
         (new \AIPP\WooCommerce\Hooks())->register();
+        (new \AIPP\WooCommerce\ProductFields())->register();
+        (new \AIPP\WooCommerce\CheckoutHandler())->register();
+        (new \AIPP\Admin\OrderMetabox())->register();
+    }
+});
+
+// F1-6: declare HPOS (High-Performance Order Storage) compatibility.
+add_action('before_woocommerce_init', static function () {
+    if (class_exists(\Automattic\WooCommerce\Utilities\FeaturesUtil::class)) {
+        \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__);
     }
 });
