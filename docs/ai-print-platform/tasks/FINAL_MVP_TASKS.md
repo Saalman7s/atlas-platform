@@ -273,8 +273,9 @@ cd services/ai-print-api && npx tsc --noEmit
 - [x] `orders/page.tsx` و `jobs/page.tsx`: جدول دستی `<table>` با `useReactTable` (client-side pagination، `pageSize=10`) به `DataGrid`/`DataGridTable`/`DataGridPagination` تبدیل شد (الگو از `apps/etebar/app/dashboard/credits/bulk-import/history/page.tsx`). ستون‌ها با `ColumnDef` تعریف شدند؛ Badge وضعیت، لینک شناسه سفارش، و `toJalaliDateTime` حفظ شدند.
 - **تست شده:** `npx tsc --noEmit` پاک. در مرورگر (`/dashboard/orders`, `/dashboard/jobs`) با کاربر واقعی (`09000000000`/`123456`) هر دو صفحه با DataGrid رندر شدند — pagination footer («۱ - ۳ از ۳»، انتخاب اندازه صفحه) و همه‌ی ستون‌ها/داده‌ها صحیح نمایش داده شدند، بدون خطای console.
 
-### FE3-5 — رفع تداخل پوشه‌ی layout
-- [ ] یکی از `components/layout/` یا `components/layouts/` انتخاب و دیگری ادغام/حذف شود (توصیه: تجمیع در `components/layout/`). `app-shell.tsx` و `sign-out-button.tsx` منتقل شوند.
+### FE3-5 — رفع تداخل پوشه‌ی layout ✅
+- [x] بررسی شد: `app/dashboard/layout.tsx` فقط از `components/layout/demo8-layout.tsx` (مترونیک) استفاده می‌کند؛ `components/layouts/app-shell.tsx` و `sign-out-button.tsx` هیچ importer‌ای در کل کدبیس نداشتند (کد قدیمی/orphan از قبل مهاجرت به تمپلیت مترونیک؛ عملکرد signout مشابه از قبل در `components/layout/sidebar-footer.tsx` وجود دارد). طبق توصیه‌ی سند، دو فایل با `git mv` به `components/layout/` منتقل شدند و پوشه‌ی خالی `components/layouts/` حذف شد.
+- **تست شده:** `npx tsc --noEmit` پاک (چون فایل‌ها بلااستفاده بودند، انتقال تأثیری بر build نداشت).
 
 ### FE3-6 — صفحه‌ی جزئیات سفارش (رفع لینک شکسته C-8 / T-03)
 - [ ] ساخت `app/dashboard/orders/[id]/page.tsx` با الگوی Detail+Tabs مترونیک (Overview / Jobs / Files / History).
