@@ -1,0 +1,208 @@
+// Source: apps/etebar/app/dashboard/settings/_components/general-settings-form.tsx
+'use client'
+
+import { useEffect } from 'react'
+import { useForm, Controller } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Card, CardContent, CardFooter, CardHeader, CardHeading, CardTitle } from '@/components/ui/card'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Switch, SwitchWrapper } from '@/components/ui/switch'
+import { Skeleton } from '@/components/ui/skeleton'
+import { venueTypeLabels } from '@/lib/constants/tenant'
+import { updateSettingsSchema, type UpdateSettingsValues } from '@/lib/validations/settings'
+import { useSettings, useUpdateSettings } from '@/hooks/use-settings'
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null
+  return <p className="text-destructive text-xs mt-1">{message}</p>
+}
+
+export function SettingsForm() {
+  const { data, isLoading } = useSettings()
+  const updateMutation = useUpdateSettings()
+
+  const { register, control, handleSubmit, reset, formState: { errors } } = useForm<UpdateSettingsValues>({
+    resolver: zodResolver(updateSettingsSchema),
+    defaultValues: {
+      venueName: '',
+      venueType: 'MOSQUE',
+      logoUrl: '',
+      defaultCardStart: 100,
+      defaultCardCount: 500,
+      requireMobile: true,
+      enableDeposits: true,
+      enableCharity: false,
+      enableCameraScan: false,
+    },
+  })
+
+  useEffect(() => {
+    const settings = data?.data
+    if (settings) {
+      reset({
+        venueName: settings.venueName,
+        venueType: settings.tenant.venueType,
+        logoUrl: settings.logoUrl ?? '',
+        defaultCardStart: settings.defaultCardStart,
+        defaultCardCount: settings.defaultCardCount,
+        requireMobile: settings.requireMobile,
+        enableDeposits: settings.enableDeposits,
+        enableCharity: settings.enableCharity,
+        enableCameraScan: settings.enableCameraScan,
+      })
+    }
+  }, [data, reset])
+
+  async function onSubmit(values: UpdateSettingsValues) {
+    await updateMutation.mutateAsync(values)
+  }
+
+  if (isLoading) return <Skeleton className="h-96 w-full" />
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+      <Card>
+        <CardHeader>
+          <CardHeading>
+            <CardTitle>اطلاعات مجموعه</CardTitle>
+          </CardHeading>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="venueName">نام مجموعه <span className="text-destructive">*</span></Label>
+              <Input id="venueName" {...register('venueName')} placeholder="مثال: مسجد نمونه" />
+              <FieldError message={errors.venueName?.message} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="venueType">نوع مجموعه <span className="text-destructive">*</span></Label>
+              <Controller
+                control={control}
+                name="venueType"
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger id="venueType">
+                      <SelectValue placeholder="انتخاب کنید" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(venueTypeLabels).map(([value, label]) => (
+                        <SelectItem key={value} value={value}>{label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              <FieldError message={errors.venueType?.message} />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="logoUrl">آدرس لوگو</Label>
+            <Input id="logoUrl" {...register('logoUrl')} placeholder="https://..." />
+            <FieldError message={errors.logoUrl?.message} />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardHeading>
+            <CardTitle>بازه‌ی پیش‌فرض کارت تردد</CardTitle>
+          </CardHeading>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="defaultCardStart">شماره شروع کارت <span className="text-destructive">*</span></Label>
+              <Input id="defaultCardStart" type="number" min={1} {...register('defaultCardStart', { valueAsNumber: true })} />
+              <FieldError message={errors.defaultCardStart?.message} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="defaultCardCount">تعداد کارت <span className="text-destructive">*</span></Label>
+              <Input id="defaultCardCount" type="number" min={1} {...register('defaultCardCount', { valueAsNumber: true })} />
+              <FieldError message={errors.defaultCardCount?.message} />
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground mt-2">این بازه فقط پیش‌فرض دوره‌های جدید است؛ هر دوره می‌تواند بازه‌ی خودش را داشته باشد.</p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardHeading>
+            <CardTitle>ماژول‌ها و الزامات</CardTitle>
+          </CardHeading>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <Label htmlFor="requireMobile">الزام موبایل سرپرست</Label>
+              <p className="text-xs text-muted-foreground">در فرم پذیرش، فیلد موبایل سرپرست الزامی باشد</p>
+            </div>
+            <Controller
+              control={control}
+              name="requireMobile"
+              render={({ field }) => (
+                <SwitchWrapper>
+                  <Switch id="requireMobile" checked={field.value} onCheckedChange={field.onChange} />
+                </SwitchWrapper>
+              )}
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <Label htmlFor="enableDeposits">فعال‌سازی امانات</Label>
+              <p className="text-xs text-muted-foreground">ماژول ثبت و بازگشت امانات در منو نمایش داده شود</p>
+            </div>
+            <Controller
+              control={control}
+              name="enableDeposits"
+              render={({ field }) => (
+                <SwitchWrapper>
+                  <Switch id="enableDeposits" checked={field.value} onCheckedChange={field.onChange} />
+                </SwitchWrapper>
+              )}
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <Label htmlFor="enableCharity">فعال‌سازی خیرات</Label>
+              <p className="text-xs text-muted-foreground">ماژول امانت اقلام خیرین در منو نمایش داده شود</p>
+            </div>
+            <Controller
+              control={control}
+              name="enableCharity"
+              render={({ field }) => (
+                <SwitchWrapper>
+                  <Switch id="enableCharity" checked={field.value} onCheckedChange={field.onChange} />
+                </SwitchWrapper>
+              )}
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <Label htmlFor="enableCameraScan">فعال‌سازی اسکن با دوربین</Label>
+              <p className="text-xs text-muted-foreground">امکان خواندن بارکد با دوربین موبایل به‌جای بارکدخوان</p>
+            </div>
+            <Controller
+              control={control}
+              name="enableCameraScan"
+              render={({ field }) => (
+                <SwitchWrapper>
+                  <Switch id="enableCameraScan" checked={field.value} onCheckedChange={field.onChange} />
+                </SwitchWrapper>
+              )}
+            />
+          </div>
+        </CardContent>
+        <CardFooter className="justify-end">
+          <Button type="submit" variant="primary" disabled={updateMutation.isPending}>
+            {updateMutation.isPending ? 'در حال ذخیره...' : 'ذخیره تغییرات'}
+          </Button>
+        </CardFooter>
+      </Card>
+    </form>
+  )
+}
