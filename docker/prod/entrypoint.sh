@@ -42,6 +42,13 @@ if [ "$APP_NAME" = "ai-print" ]; then
     --schema=./prisma/ai-print/schema.prisma
 fi
 
+if [ "$APP_NAME" = "mizban" ]; then
+  resolve_failed_migrations ./prisma/mizban/schema.prisma
+  echo "⏳ Running mizban migrations..."
+  node_modules/.bin/prisma migrate deploy \
+    --schema=./prisma/mizban/schema.prisma
+fi
+
 echo "▶ Starting server..."
 cd /app/apps/${APP_NAME}
 exec node server.js

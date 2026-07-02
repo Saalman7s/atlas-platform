@@ -21,6 +21,7 @@ import {
 import { Container } from '@/components/common/container'
 import { HeaderBreadcrumb } from './header-breadcrumb'
 import { HeaderUserMenu } from './header-user-menu'
+import { ActiveEventBadge } from './active-event-badge'
 import { SidebarMenu } from '../sidebar/sidebar-menu'
 
 export function Header() {
@@ -90,6 +91,7 @@ export function Header() {
 
         {/* Actions: bell + user — سمت چپ (end) */}
         <div className="flex items-center gap-3 me-auto lg:me-0 lg:ms-auto">
+          <ActiveEventBadge />
           {/* TODO: HeaderOrganizationSwitcher — سوییچ مستأجر برای SUPERADMIN، در F4-1 اضافه شود
           <HeaderOrganizationSwitcher /> */}
           {/* TODO: NotificationBell — در mizban MVP ماژول اعلان‌ها وجود ندارد
