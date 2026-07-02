@@ -302,6 +302,87 @@ export class WpOrdersService {
     };
   }
 
+  async cancelOrder(tenant: { id: string }, orderId: string) {
+    const updated = await this.ordersService.transitionTo(
+      orderId,
+      OrderStatus.CANCELLED,
+      { tenantId: tenant.id },
+    );
+
+    return {
+      success: true,
+      data: {
+        orderId: updated.id,
+        status: updated.status,
+      },
+    };
+  }
+
+  async retryOrder(tenant: { id: string }, orderId: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id: orderId, tenantId: tenant.id },
+    });
+
+    if (!order) {
+      throw new NotFoundException('Order not found for tenant');
+    }
+
+    if (order.status !== OrderStatus.FAILED) {
+      throw new BadRequestException(
+        'Only a FAILED order can be retried',
+      );
+    }
+
+    const services = Array.isArray(order.services)
+      ? (order.services as unknown[]).filter(
+          (service): service is string => typeof service === 'string',
+        )
+      : [];
+    const mappedServices = services
+      .map((service) => this.toServiceType(service))
+      .filter((service): service is ServiceType => Boolean(service));
+
+    const qualityTier =
+      order.priority === 'URGENT' || order.modelTier === 'premium'
+        ? 'premium'
+        : 'standard';
+
+    const prompt = this.buildEditingPrompt(
+      mappedServices,
+      order.customPrompt ?? undefined,
+      qualityTier,
+      order.inputFileId ?? undefined,
+    );
+
+    const lastJob = await this.prisma.job.findFirst({
+      where: { orderId: order.id },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const job = await this.jobsService.enqueue({
+      orderId: order.id,
+      provider: lastJob?.provider ?? undefined,
+      priority: order.priority,
+      prompt,
+      inputFileId: order.inputFileId ?? undefined,
+    });
+
+    const updated = await this.ordersService.transitionTo(
+      order.id,
+      OrderStatus.PROCESSING,
+      { tenantId: tenant.id },
+    );
+
+    return {
+      success: true,
+      data: {
+        orderId: updated.id,
+        jobId: job.id,
+        status: updated.status,
+      },
+    };
+  }
+
   async releaseHq(tenant: { id: string }, orderId: string) {
     const order = await this.prisma.order.findFirst({
       where: { id: orderId, tenantId: tenant.id },

@@ -72,28 +72,43 @@ export type AippUploadResponse = ApiEnvelope<{
   };
 }>;
 
-export type AippOrderStatus = ApiEnvelope<{
-  order: {
+export type AippOrderDetail = {
+  id: string;
+  status: string;
+  externalId: string | null;
+  priority: string;
+  modelTier: string;
+  services: string[];
+  customPrompt: string | null;
+  outputCount: number;
+  totalPrice: number | null;
+  createdAt: string;
+  updatedAt: string;
+  files: Array<{
+    id: string;
+    type: 'ORIGINAL' | 'PREVIEW' | 'HQ' | 'PRINT_READY';
+    key: string;
+    mimeType: string;
+    sizeBytes: number;
+    downloadUrl: string;
+    expirySeconds: number;
+    createdAt: string;
+  }>;
+  jobs: Array<{
     id: string;
     status: string;
-    externalId: string | null;
-    files: Array<{
-      id: string;
-      type: 'ORIGINAL' | 'PREVIEW' | 'HQ' | 'PRINT_READY';
-      key: string;
-      mimeType: string;
-      downloadUrl: string;
-      expirySeconds: number;
-    }>;
-    jobs: Array<{
-      id: string;
-      status: string;
-      provider: string | null;
-      attempts: number;
-      error: string | null;
-      updatedAt: string;
-    }>;
-  };
+    provider: string | null;
+    attempts: number;
+    error: string | null;
+    startedAt: string | null;
+    completedAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+  }>;
+};
+
+export type AippOrderStatus = ApiEnvelope<{
+  order: AippOrderDetail;
 }>;
 
 export type AippTenantTest = {

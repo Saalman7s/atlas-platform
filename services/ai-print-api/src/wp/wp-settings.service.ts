@@ -1,27 +1,32 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { ProviderKeyEncryptionService } from '../common/provider-key-encryption.service';
 import { UpdateWpSettingsDto } from './dto/update-wp-settings.dto';
 
 @Injectable()
 export class WpSettingsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly encryption: ProviderKeyEncryptionService,
+  ) {}
 
   async updateProviderSettings(
     tenantId: string,
     dto: UpdateWpSettingsDto,
   ) {
+    const apiKey = this.encryption.encrypt(dto.apiKey);
     await this.prisma.tenantProviderConfig.upsert({
       where: { tenantId_provider: { tenantId, provider: dto.provider } },
       create: {
         tenantId,
         provider: dto.provider,
-        apiKey: dto.apiKey,
+        apiKey,
         model: dto.standardModel ?? null,
         premiumModel: dto.premiumModel ?? null,
         isEnabled: true,
       },
       update: {
-        apiKey: dto.apiKey,
+        apiKey,
         model: dto.standardModel ?? undefined,
         premiumModel: dto.premiumModel ?? undefined,
         isEnabled: true,

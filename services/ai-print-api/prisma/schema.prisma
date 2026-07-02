@@ -177,6 +177,7 @@ model TenantProviderConfig {
   id           String   @id @default(cuid())
   tenantId     String
   provider     String
+  /// AES-256-GCM ciphertext (ProviderKeyEncryptionService) — never plaintext, never returned raw by the API.
   apiKey       String
   model        String?
   premiumModel String?

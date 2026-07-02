@@ -103,8 +103,9 @@ export function ProviderKeysTab({ tenantId, configs }: Props) {
                   <div className="flex items-center gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-xs">
                     <Zap className="size-3.5 shrink-0 text-warning" />
                     <span className="text-muted-foreground">کلید فعلی: </span>
+                    {/* apiKey از API همیشه masked است — مقدار خام هرگز برنمی‌گردد. */}
                     <code className="flex-1 truncate text-foreground" dir="ltr">
-                      {existing.apiKey.slice(0, 8)}{'*'.repeat(16)}{existing.apiKey.slice(-4)}
+                      {existing.apiKey}
                     </code>
                   </div>
                 )}

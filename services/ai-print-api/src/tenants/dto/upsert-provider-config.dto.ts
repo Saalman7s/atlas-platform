@@ -1,8 +1,10 @@
 import { IsBoolean, IsOptional, IsString } from 'class-validator';
 
 export class UpsertProviderConfigDto {
+  /** Optional on update: omit to keep the existing encrypted key unchanged (e.g. toggling isEnabled). */
+  @IsOptional()
   @IsString()
-  apiKey: string;
+  apiKey?: string;
 
   @IsOptional()
   @IsString()

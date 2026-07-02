@@ -33,7 +33,10 @@ export function SidebarMenu() {
 
   const isActive = (path?: string) => {
     if (!path) return false;
-    return pathname === path || pathname.startsWith(`${path}/`);
+    if (pathname === path) return true;
+    // '/dashboard' is a prefix of every route, so only treat it as an exact
+    // match; other paths (e.g. '/dashboard/orders') still match sub-routes.
+    return path !== '/dashboard' && pathname.startsWith(`${path}/`);
   };
 
   const hasActiveChild = (children?: MenuItem[]) => {

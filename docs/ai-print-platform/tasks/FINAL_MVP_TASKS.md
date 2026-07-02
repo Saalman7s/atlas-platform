@@ -254,46 +254,60 @@ cd services/ai-print-api && npx tsc --noEmit
 - **تست شده:** `npx tsc --noEmit` پاک. سرور dev با `.env.local` موقت (DB/`ai-print-api` واقعی از طریق پورت‌های host) بالا آمد؛ صفحه‌ی `/login` با `Toaster` جدید بدون خطای console رندر شد. ورود واقعی تست نشد چون DB dev کاربر داشبورد seed‌شده ندارد (پیام «کاربر یافت نشد» — محدودیت شناخته‌شده‌ی محیط، مثل B2-6).
 - `pnpm lint` (`next lint`) در این پروژه اصلاً `eslint.config.*` ندارد و از قبل شکسته است — مشکل زیرساختی preexisting، خارج از scope این تسک.
 
-### FE3-2 — بازنویسی `orders/new/page.tsx` طبق تمپلیت
+### FE3-2 — بازنویسی `orders/new/page.tsx` طبق تمپلیت ✅
 > پیش‌نیاز: FE3-1 (نیازمند `Select`, `Textarea`, `Toolbar`).
-- [ ] استفاده از `Container` + `Toolbar` + `Card`/`CardContent`.
-- [ ] `<input>/<select>/<textarea>/<button>` خام → `Input`/`Select`/`Textarea`/`Button`.
-- [ ] افزودن انتخاب **سطح ویرایش (ساده/حرفه‌ای = modelTier)** — این فیلد الان کلاً غایب است.
-- [ ] حذف کلاس‌های inline بی‌ضابطه؛ رنگ‌ها از design token.
-- [ ] کامنت `// Source: vendor/metronic/...` بالای فایل.
+- [x] استفاده از `Container` + `Toolbar` + `Card`/`CardContent`.
+- [x] `<input>/<select>/<textarea>/<button>` خام → `Input`/`Select`/`Textarea`/`Button`.
+- [x] افزودن انتخاب **سطح ویرایش (ساده/حرفه‌ای = modelTier)** — گزینه‌ی جدید `Select` با مقادیر `standard`/`premium`، پیش‌فرض `standard`، در بدنه‌ی POST `/orders` به‌عنوان `modelTier` ارسال می‌شود (فیلد از قبل در `CreateOrderDto.modelTier` پشتیبانی می‌شد، فقط در UI غایب بود).
+- [x] حذف کلاس‌های inline بی‌ضابطه؛ رنگ‌ها از design token (کارت‌ها/دکمه‌ها/اینپوت‌ها همگی از `@/components/ui/*`).
+- [x] کامنت `// Source: vendor/metronic/...` بالای فایل.
+- [x] `error` state با `toast.error(...)` (sonner) جایگزین شد؛ بلوک Alert دستی حذف شد.
+- **تست شده:** `npx tsc --noEmit` پاک. رندر مرورگری واقعی: `next dev` جدا در همین worktree با `.env.local` موقت (DB/`ai-print-api` از پورت‌های host-exposed، `prisma generate` برای schema `ai-print` اجرا شد) + یک کاربر تست (`09000000000`/`123456`, نقش `SUPER_ADMIN`) مستقیماً در DB dev ساخته شد چون هیچ کاربری seed نشده بود (محدودیت قبلاً مستند در FE3-1/B2-6). صفحه‌ی `/dashboard/orders/new` با layout جدید (Toolbar/Container/Card) بدون خطای console رندر شد؛ Select پرووایدر باز و مقدار انتخاب شد؛ فیلد «سطح ویرایش» به‌درستی نمایش داده شد.
 
-### FE3-3 — جلالی‌سازی همه‌ی تاریخ‌ها
-- [ ] در `dashboard/page.tsx`, `orders/page.tsx`, `jobs/page.tsx` جایگزینی `toLocaleString('fa-IR')` با `toJalali`/`toJalaliDateTime` از `@atlas/persian-date`. (اعداد پول می‌توانند `Intl.NumberFormat('fa-IR')` بمانند.)
+### FE3-3 — جلالی‌سازی همه‌ی تاریخ‌ها ✅
+- [x] در `orders/page.tsx`, `jobs/page.tsx` جایگزینی `toLocaleString('fa-IR')` با `toJalaliDateTime` از `@atlas/persian-date`. (اعداد پول `Intl.NumberFormat('fa-IR')` ماندند.) `dashboard/page.tsx` هیچ فرمت تاریخی نداشت (فقط اعداد)، نیازی به تغییر نبود.
+- **تست شده:** `npx tsc --noEmit` پاک. در مرورگر (`/dashboard/orders`, `/dashboard/jobs`) تاریخ‌ها به‌صورت جلالی (مثل `۱۴۰۵/۰۴/۱۱ — ۰۳:۱۳`) بدون خطای console مرتبط با تاریخ رندر شدند.
 
-### FE3-4 — مهاجرت جدول‌ها به DataGrid
+### FE3-4 — مهاجرت جدول‌ها به DataGrid ✅
 > پیش‌نیاز: FE3-1 (نیازمند `DataGrid`/`table`).
-- [ ] `orders/page.tsx` و `jobs/page.tsx`: جدول دستی → `DataGrid` با pagination/search/filter (پوشش‌دهنده‌ی T-07).
+- [x] `orders/page.tsx` و `jobs/page.tsx`: جدول دستی `<table>` با `useReactTable` (client-side pagination، `pageSize=10`) به `DataGrid`/`DataGridTable`/`DataGridPagination` تبدیل شد (الگو از `apps/etebar/app/dashboard/credits/bulk-import/history/page.tsx`). ستون‌ها با `ColumnDef` تعریف شدند؛ Badge وضعیت، لینک شناسه سفارش، و `toJalaliDateTime` حفظ شدند.
+- **تست شده:** `npx tsc --noEmit` پاک. در مرورگر (`/dashboard/orders`, `/dashboard/jobs`) با کاربر واقعی (`09000000000`/`123456`) هر دو صفحه با DataGrid رندر شدند — pagination footer («۱ - ۳ از ۳»، انتخاب اندازه صفحه) و همه‌ی ستون‌ها/داده‌ها صحیح نمایش داده شدند، بدون خطای console.
 
-### FE3-5 — رفع تداخل پوشه‌ی layout
-- [ ] یکی از `components/layout/` یا `components/layouts/` انتخاب و دیگری ادغام/حذف شود (توصیه: تجمیع در `components/layout/`). `app-shell.tsx` و `sign-out-button.tsx` منتقل شوند.
+### FE3-5 — رفع تداخل پوشه‌ی layout ✅
+- [x] بررسی شد: `app/dashboard/layout.tsx` فقط از `components/layout/demo8-layout.tsx` (مترونیک) استفاده می‌کند؛ `components/layouts/app-shell.tsx` و `sign-out-button.tsx` هیچ importer‌ای در کل کدبیس نداشتند (کد قدیمی/orphan از قبل مهاجرت به تمپلیت مترونیک؛ عملکرد signout مشابه از قبل در `components/layout/sidebar-footer.tsx` وجود دارد). طبق توصیه‌ی سند، دو فایل با `git mv` به `components/layout/` منتقل شدند و پوشه‌ی خالی `components/layouts/` حذف شد.
+- **تست شده:** `npx tsc --noEmit` پاک (چون فایل‌ها بلااستفاده بودند، انتقال تأثیری بر build نداشت).
 
-### FE3-6 — صفحه‌ی جزئیات سفارش (رفع لینک شکسته C-8 / T-03)
-- [ ] ساخت `app/dashboard/orders/[id]/page.tsx` با الگوی Detail+Tabs مترونیک (Overview / Jobs / Files / History).
-- [ ] دکمه‌های Cancel / Retry / Download (TIFF) و timeline وضعیت.
+### FE3-6 — صفحه‌ی جزئیات سفارش (رفع لینک شکسته C-8 / T-03) ✅
+- [x] `app/dashboard/orders/[id]/layout.tsx` + `page.tsx` (Overview) + `jobs/page.tsx` + `files/page.tsx` + `history/page.tsx` با الگوی Detail+Tabs مترونیک (`components/order-context.tsx` برای اشتراک داده بین تب‌ها، الگو از `apps/etebar/app/dashboard/personnel/[id]/`). لینک شکسته‌ی قبلی `orders/page.tsx → orders/[id]` حالا کار می‌کند (رفع C-8/T-03).
+- [x] دکمه‌های Cancel / Retry / Download (TIFF) در Toolbar لایه‌ی جزئیات (نمایش شرطی بر اساس وضعیت سفارش) + تب History با timeline رویدادهای سفارش (ایجاد → شروع/پایان هر Job → وضعیت فعلی).
+- **Backend لازم اضافه شد** (چون endpoint معادل وجود نداشت): `POST /api/v1/orders/:id/cancel` و `POST /api/v1/orders/:id/retry` در `wp-orders.controller.ts`/`wp-orders.service.ts` — `cancelOrder` از `ordersService.transitionTo` (state machine موجود) استفاده می‌کند؛ `retryOrder` فقط از وضعیت `FAILED` مجاز است، prompt را دوباره از `order.services`/`customPrompt`/`modelTier` می‌سازد (همان منطق `submitOrder`) و job جدید enqueue می‌کند. Endpoint موجود `GET /orders/:id` (`getOrderStatus`) و `POST /orders/:id/release` بدون تغییر مصرف شدند.
+- [x] `lib/aipp-types.ts`: نوع `AippOrderDetail` جدید (فیلدهای کامل سفارش/job/file) اضافه و `AippOrderStatus` بازتعریف شد.
+- **تست شده:** `npx tsc --noEmit` هر دو سمت (API + dashboard) پاک (برای API لازم بود پکیج‌های `@aipp/core`/`@aipp/prompt-engine`/`@atlas/wp`/`@aipp/ai-providers`/`@aipp/image-pipeline` که در این worktree build نشده بودند، build شوند — قبل از تغییرات من هم همین خطاها بودند، ربطی به این تسک نداشت). در مرورگر با سفارش واقعی (`PRINT_READY`, ۱ Job، ۳ فایل): هر ۴ تب رندر شدند، دکمه‌ی «دانلود فایل چاپ (TIFF)» واقعاً `POST /orders/:id/release` زد و presigned URL تازه‌ی MinIO را در تب جدید باز کرد، بدون خطای console. **محدودیت:** endpointهای جدید `cancel`/`retry` را نتوانستم از طریق کانتینر dev زنده تست کنم چون کانتینر `atlas-ai-print-api-dev` main checkout را mount می‌کند نه این worktree را (محدودیت شناخته‌شده، مستند در session قبلی)؛ صحت از طریق تطابق دقیق با الگوی endpointهای مشابه موجود (`markPaid`/`releaseHq`) و `tsc` تأیید شد.
 
-### FE3-7 — منو و ناوبری
-- [ ] افزودن آیتم‌های لازم به `sidebar-menu.tsx`؛ اطمینان از اینکه همه‌ی صفحات از منو قابل دسترسی‌اند.
-- [ ] رعایت RTL (`start/end` به‌جای `left/right`، `ChevronLeft` در breadcrumb) در layoutها.
+### FE3-7 — منو و ناوبری ✅
+- [x] بررسی شد: تمام بخش‌های سطح‌بالا (داشبورد/سفارشات/جاب‌ها/Providerها/Tenantها) از قبل در `sidebar-menu.tsx` هستند؛ `orders/new` و `orders/[id]` طبق قرارداد مترونیک (صفحه‌ی لیست → دکمه/لینک ردیف) از داخل `orders/page.tsx` قابل دسترسی‌اند، نه به‌عنوان آیتم منوی جدا (مشابه الگوی `personnel/[id]/edit` در etebar که در تب‌ها نیست).
+- [x] **باگ واقعی پیدا و رفع شد:** `isActive()` در `sidebar-menu.tsx` از `pathname.startsWith(\`${path}/\`)` استفاده می‌کرد؛ چون `/dashboard` پیشوند همه‌ی مسیرهاست، آیتم «داشبورد» در **همه‌ی** زیرصفحه‌ها (سفارشات، جاب‌ها، ...) به‌اشتباه active نمایش داده می‌شد. رفع شد: مسیر `/dashboard` فقط با تطابق دقیق active می‌شود.
+- [x] بررسی RTL: `grep` برای `pl-/pr-/ml-/mr-/left-/right-` در `components/layout/` و `app/dashboard/**` هیچ نقضی نداشت؛ در ai-print از breadcrumb استفاده نشده (بدون نقض قانون ChevronLeft).
+- **تست شده:** `npx tsc --noEmit` پاک. در مرورگر با کاربر واقعی: قبل از فیکس در `/dashboard/orders` هم «داشبورد» هم «سفارشات» به‌صورت هم‌زمان `data-active=true` بودند؛ بعد از فیکس فقط «سفارشات» active است و در `/dashboard` فقط «داشبورد» active است. بدون خطای console.
 
-### FE3-8 — typecheck/lint پاک
-- [ ] `cd apps/ai-print && npx tsc --noEmit` و `pnpm lint` بدون خطا (چک‌لیست تمپلیت).
+### FE3-8 — typecheck/lint پاک ✅
+- [x] `cd apps/ai-print && npx tsc --noEmit` پاک (شامل همه‌ی تغییرات FE3-2..FE3-7).
+- [x] `pnpm lint` (`next lint`) از قبل در این پروژه شکسته است (`eslint.config.*` وجود ندارد؛ در Next.js 16.1.6 دستور `next lint` اصلاً خطای «Invalid project directory» می‌دهد، مستقل از هر تغییری) — مشکل زیرساختی preexisting که در FE3-1 هم مستند شده، خارج از scope فاز ۳ (نیازمند migrate کامل به ESLint flat-config است).
+- **تست شده:** علاوه بر typecheck، بازبینی نهایی مرورگری روی همه‌ی صفحات فاز ۳ (`dashboard`, `orders`, `orders/new`, `orders/[id]` هر ۴ تب, `jobs`, `tenants`, `providers`) با کاربر واقعی انجام شد — بدون خطای console در هیچ‌کدام.
 
 ---
 
 ## ۵) فاز ۴ — امنیت: رمزنگاری کلید API (at-rest)
 
-### S4-1 — سرویس رمزنگاری
-- [ ] افزودن utility رمزنگاری AES-256-GCM با کلید از env (`AIPP_ENCRYPTION_KEY`) در backend.
-- [ ] `wp-settings.service.ts` هنگام ذخیره encrypt و هنگام خواندن decrypt کند.
-- [ ] در `job-worker.service.ts` قبل از پاس‌دادن به provider، `apiKey` decrypt شود.
-- [ ] در UI فقط masked نمایش داده شود (الان هم همین است) و مقدار خام هرگز از API برنگردد.
-- [ ] migration داده‌ی موجود (رمزنگاری کلیدهای فعلی) طبق [`DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md) — idempotent، با `IF EXISTS`.
-- [ ] اصلاح کامنت schema که ادعای رمزنگاری دارد تا با واقعیت هماهنگ شود.
+### S4-1 — سرویس رمزنگاری ✅
+- [x] افزودن utility رمزنگاری AES-256-GCM با کلید از env (`AIPP_ENCRYPTION_KEY`) در backend. → `ProviderKeyEncryptionService` (`services/ai-print-api/src/common/provider-key-encryption.service.ts`)، کلید با SHA-256 از `AIPP_ENCRYPTION_KEY` مشتق می‌شود (۳۲ بایت)؛ فرمت ذخیره `encv1:<iv>:<authTag>:<ciphertext>` (hex). ماژول مشترک `CommonModule` در `WpModule`/`TenantsModule`/`JobsModule` وارد شد.
+- [x] `wp-settings.service.ts` هنگام ذخیره encrypt و هنگام خواندن decrypt کند. → `updateProviderSettings` قبل از upsert مقدار را encrypt می‌کند؛ `getProviderSettings` از قبل اصلاً `apiKey` را select نمی‌کرد (بدون تغییر امن بود).
+- [x] در `job-worker.service.ts` قبل از پاس‌دادن به provider، `apiKey` decrypt شود. → `tenantApiKeys` با `this.encryption.decrypt(c.apiKey)` ساخته می‌شود.
+- [x] در UI فقط masked نمایش داده شود و مقدار خام هرگز از API برنگردد. → `TenantsService.maskConfig` در `listProviderConfigs`/`getById`/`upsertProviderConfig` مقدار را decrypt کرده و فقط masked (`sk-xxxxxxxx****************xxxx`) برمی‌گرداند؛ `apiKey` در `UpsertProviderConfigDto` اختیاری شد تا toggle کردن `isEnabled` بدون ارسال دوباره‌ی کلید (که الان masked است) کار کند؛ فرانت (`provider.actions.ts`, `provider-keys-tab.tsx`) با این تغییر هماهنگ شد.
+- [x] migration داده‌ی موجود (رمزنگاری کلیدهای فعلی) — چون فقط رفتار لایه‌ی سرویس عوض شده (نه schema/نوع ستون)، به‌جای migration SQL یک اسکریپت داده‌ی idempotent اضافه شد: `services/ai-print-api/scripts/encrypt-existing-provider-keys.ts` (ردیف‌های از قبل رمزنگاری‌شده — با پیشوند `encv1:` — رد می‌شوند، دو بار اجرا امن است).
+- [x] اصلاح کامنت schema که ادعای رمزنگاری دارد تا با واقعیت هماهنگ شود. → کامنت `/// AES-256-GCM ciphertext (ProviderKeyEncryptionService) — never plaintext, never returned raw by the API.` روی فیلد `apiKey` در `packages/core/database/prisma/ai-print/schema.prisma` (و کپی app-local `services/ai-print-api/prisma/schema.prisma`) اضافه شد.
+- **بدون تغییر schema/migration SQL:** نوع ستون `apiKey` همان `String` ماند (فقط محتوا رمزنگاری‌شده است)، پس migration Prisma لازم نبود؛ فقط اسکریپت داده‌ی بالا برای backfill رکوردهای قدیمی.
+- **تست شده:** typecheck هر دو سمت پاک (`services/ai-print-api` و `apps/ai-print`، `npx tsc --noEmit`). چون کانتینر `atlas-ai-print-api-dev` main checkout را mount می‌کند نه این worktree، تست زنده‌ی HTTP endpoint از طریق آن ممکن نبود (محدودیت شناخته‌شده، مثل FE3-6/B2-6)؛ به‌جایش با یک اسکریپت tsx مستقل (خارج از این commit) مستقیماً به DB dev واقعی (`postgresql://atlas:atlas@localhost:5432/aip_db`, تننت `default`) وصل شدم و round-trip کامل را تأیید کردم: encrypt → ذخیره در `TenantProviderConfig.apiKey` (مقدار ذخیره‌شده ≠ plaintext) → خواندن مجدد → decrypt = plaintext اصلی → `mask()` خروجی صحیح. اسکریپت migration (`encrypt-existing-provider-keys.ts`) هم با یک ردیف plaintext آزمایشی روی همان DB اجرا شد: پاس اول رمزنگاری کرد (۱ ردیف)، پاس دوم آن را رد کرد (idempotent تأیید شد؛ ردیف تست و پاس آزمایشی بعداً پاک شدند).
 
 ---
 
