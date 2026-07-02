@@ -254,13 +254,15 @@ cd services/ai-print-api && npx tsc --noEmit
 - **تست شده:** `npx tsc --noEmit` پاک. سرور dev با `.env.local` موقت (DB/`ai-print-api` واقعی از طریق پورت‌های host) بالا آمد؛ صفحه‌ی `/login` با `Toaster` جدید بدون خطای console رندر شد. ورود واقعی تست نشد چون DB dev کاربر داشبورد seed‌شده ندارد (پیام «کاربر یافت نشد» — محدودیت شناخته‌شده‌ی محیط، مثل B2-6).
 - `pnpm lint` (`next lint`) در این پروژه اصلاً `eslint.config.*` ندارد و از قبل شکسته است — مشکل زیرساختی preexisting، خارج از scope این تسک.
 
-### FE3-2 — بازنویسی `orders/new/page.tsx` طبق تمپلیت
+### FE3-2 — بازنویسی `orders/new/page.tsx` طبق تمپلیت ✅
 > پیش‌نیاز: FE3-1 (نیازمند `Select`, `Textarea`, `Toolbar`).
-- [ ] استفاده از `Container` + `Toolbar` + `Card`/`CardContent`.
-- [ ] `<input>/<select>/<textarea>/<button>` خام → `Input`/`Select`/`Textarea`/`Button`.
-- [ ] افزودن انتخاب **سطح ویرایش (ساده/حرفه‌ای = modelTier)** — این فیلد الان کلاً غایب است.
-- [ ] حذف کلاس‌های inline بی‌ضابطه؛ رنگ‌ها از design token.
-- [ ] کامنت `// Source: vendor/metronic/...` بالای فایل.
+- [x] استفاده از `Container` + `Toolbar` + `Card`/`CardContent`.
+- [x] `<input>/<select>/<textarea>/<button>` خام → `Input`/`Select`/`Textarea`/`Button`.
+- [x] افزودن انتخاب **سطح ویرایش (ساده/حرفه‌ای = modelTier)** — گزینه‌ی جدید `Select` با مقادیر `standard`/`premium`، پیش‌فرض `standard`، در بدنه‌ی POST `/orders` به‌عنوان `modelTier` ارسال می‌شود (فیلد از قبل در `CreateOrderDto.modelTier` پشتیبانی می‌شد، فقط در UI غایب بود).
+- [x] حذف کلاس‌های inline بی‌ضابطه؛ رنگ‌ها از design token (کارت‌ها/دکمه‌ها/اینپوت‌ها همگی از `@/components/ui/*`).
+- [x] کامنت `// Source: vendor/metronic/...` بالای فایل.
+- [x] `error` state با `toast.error(...)` (sonner) جایگزین شد؛ بلوک Alert دستی حذف شد.
+- **تست شده:** `npx tsc --noEmit` پاک. رندر مرورگری واقعی: `next dev` جدا در همین worktree با `.env.local` موقت (DB/`ai-print-api` از پورت‌های host-exposed، `prisma generate` برای schema `ai-print` اجرا شد) + یک کاربر تست (`09000000000`/`123456`, نقش `SUPER_ADMIN`) مستقیماً در DB dev ساخته شد چون هیچ کاربری seed نشده بود (محدودیت قبلاً مستند در FE3-1/B2-6). صفحه‌ی `/dashboard/orders/new` با layout جدید (Toolbar/Container/Card) بدون خطای console رندر شد؛ Select پرووایدر باز و مقدار انتخاب شد؛ فیلد «سطح ویرایش» به‌درستی نمایش داده شد.
 
 ### FE3-3 — جلالی‌سازی همه‌ی تاریخ‌ها
 - [ ] در `dashboard/page.tsx`, `orders/page.tsx`, `jobs/page.tsx` جایگزینی `toLocaleString('fa-IR')` با `toJalali`/`toJalaliDateTime` از `@atlas/persian-date`. (اعداد پول می‌توانند `Intl.NumberFormat('fa-IR')` بمانند.)
