@@ -1,8 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { FileType, OrderStatus } from '@prisma/ai-print-client';
 import { ServiceType } from '@aipp/core';
 import { buildPrompt } from '@aipp/prompt-engine';
-import { buildAippWebhookSignature } from '@atlas/wp';
+import { sendAippWebhook } from '@atlas/wp';
 import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
 import { JobsService } from '../jobs/jobs.service';
@@ -22,6 +22,8 @@ type UploadedImageFile = {
 
 @Injectable()
 export class WpOrdersService {
+  private readonly logger = new Logger(WpOrdersService.name);
+
   constructor(
     private readonly ordersService: OrdersService,
     private readonly jobsService: JobsService,
@@ -415,16 +417,17 @@ export class WpOrdersService {
       return;
     }
 
-    const body = JSON.stringify(payload);
-    const signature = buildAippWebhookSignature(body, secret);
+    const result = await sendAippWebhook(webhookUrl, payload, secret);
 
-    await fetch(webhookUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-AIPP-Signature': signature,
-      },
-      body,
-    });
+    if (!result.success) {
+      this.logger.error({
+        message: 'AIPP webhook delivery failed',
+        webhookUrl,
+        event: payload['event'],
+        orderId: payload['orderId'],
+        attempts: result.attempts,
+        error: result.error,
+      });
+    }
   }
 }
