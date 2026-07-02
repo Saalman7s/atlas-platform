@@ -242,9 +242,12 @@ cd services/ai-print-api && npx tsc --noEmit
 
 > ⚠️ **وابستگی داخلی فاز:** ابتدا **FE3-1** (کپی کامپوننت‌های پایه) انجام شود. تسک‌های FE3-2 / FE3-3 / FE3-4 به کامپوننت‌هایی که FE3-1 می‌آورد (`Select`, `Textarea`, `Toolbar`, `DataGrid`, `sonner`, `jalali-date-picker`) نیاز دارند. اگر FE3-1 هنوز `- [ ]` است، سراغ بقیه‌ی FE3 نرو.
 
-### FE3-1 — انتقال کامپوننت‌های پایه‌ی ناموجود از `apps/etebar`
-- [ ] کپی (با کامنت `// Source:`) از `apps/etebar/components/ui/`: `select`, `table`, `data-grid*`, `textarea`, `sonner`, `keenicons`, `jalali-date-picker`, `file-upload`, و در صورت نیاز `separator/skeleton/tooltip`.
-- [ ] افزودن `Toaster` به `app/layout.tsx` و استفاده از `toast` به‌جای بلوک‌های خطای دستی.
+### FE3-1 — انتقال کامپوننت‌های پایه‌ی ناموجود از `apps/etebar` ✅
+- [x] کپی (با کامنت `// Source:`) از `apps/etebar/components/ui/`: `select`, `table`, `data-grid*`, `textarea`, `sonner`, `keenicons` (+`keenicons-types`), `jalali-date-picker`, `file-upload`, و وابستگی‌های لازم‌شان: `popover`, `separator`, `skeleton`, `tooltip`, `command` (برای فیلتر ستون `data-grid-column-filter`). هوک `use-file-upload` هم به `hooks/` کپی شد.
+- [x] `Toaster` در `app/layout.tsx` از رپر تم‌دار `@/components/ui/sonner` استفاده می‌کند (به‌جای import مستقیم از `sonner`). بلوک خطای دستی (`Alert` state-based) در `tenants/components/tenant-add-dialog.tsx` با `toast.error(...)` جایگزین شد.
+- **نکته:** dependency‌های جدید (`@radix-ui/react-select/-tooltip/-separator/-popover`, `@tanstack/react-table`, `@dnd-kit/*`, `next-themes`, `cmdk`) همگی از قبل در `package.json` ریشه (`workspace root`) موجود و hoisted بودند؛ نیازی به افزودن دستی به `apps/ai-print/package.json` نبود.
+- **تست شده:** `npx tsc --noEmit` پاک. سرور dev با `.env.local` موقت (DB/`ai-print-api` واقعی از طریق پورت‌های host) بالا آمد؛ صفحه‌ی `/login` با `Toaster` جدید بدون خطای console رندر شد. ورود واقعی تست نشد چون DB dev کاربر داشبورد seed‌شده ندارد (پیام «کاربر یافت نشد» — محدودیت شناخته‌شده‌ی محیط، مثل B2-6).
+- `pnpm lint` (`next lint`) در این پروژه اصلاً `eslint.config.*` ندارد و از قبل شکسته است — مشکل زیرساختی preexisting، خارج از scope این تسک.
 
 ### FE3-2 — بازنویسی `orders/new/page.tsx` طبق تمپلیت
 > پیش‌نیاز: FE3-1 (نیازمند `Select`, `Textarea`, `Toolbar`).
