@@ -140,9 +140,9 @@ model TenantProviderConfig {
 - [x] اضافه کردن `"db:seed:ai-print": "tsx prisma/ai-print/seed.ts"` به `packages/core/database/package.json`
 - [x] اضافه کردن seed ai-print به `reset_and_seed()` در `scripts/deploy.sh`
 
-#### T-06 — Charts در Dashboard
-- [ ] نمودار سفارشات در طول زمان (recharts)
-- [ ] نمودار استفاده از providerها
+#### T-06 — Charts در Dashboard ✅
+- [x] نمودار سفارشات در طول زمان (recharts)
+- [x] نمودار استفاده از providerها
 
 #### T-08 — Model Tier (standard / premium) ✅
 **هدف:** مشتریان WooCommerce هنگام سفارش، مدل AI (استاندارد / حرفه‌ای) انتخاب می‌کنند و قیمت متفاوت پرداخت می‌کنند.

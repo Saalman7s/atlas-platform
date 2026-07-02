@@ -17,6 +17,11 @@ export type AippProviderHealth = {
   successRate: number;
 };
 
+export type AippOrdersTimeseriesPoint = {
+  date: string;
+  count: number;
+};
+
 export type AippMetrics = {
   queue: {
     pendingJobs: number;

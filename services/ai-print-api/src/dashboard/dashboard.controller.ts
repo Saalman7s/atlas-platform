@@ -38,6 +38,17 @@ export class DashboardController {
     };
   }
 
+  @Get('orders-timeseries')
+  async ordersTimeseries(
+    @CurrentTenant() tenant: { id: string },
+    @Query('days') days = '30',
+  ) {
+    return {
+      success: true,
+      data: await this.dashboardService.getOrdersTimeseries(tenant.id, Number(days)),
+    };
+  }
+
   @Get('analytics')
   async analytics(@CurrentTenant() tenant: { id: string }) {
     return {
