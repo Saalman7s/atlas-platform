@@ -339,7 +339,8 @@ cd services/ai-print-api && npx tsc --noEmit
 - نتیجه: `OrderForm.php` دو خروجی خام JSON (نتیجه آپلود ناموفق و نتیجه ثبت سفارش) را با پیام‌های فارسی ساده جایگزین کرد (`آپلود تصویر به API ناموفق بود.` / `سفارش با موفقیت ثبت شد.` یا `ثبت سفارش ناموفق بود...`). `PreviewGallery.php` از قبل فاقد هرگونه dump خام بود — دیگر جایی برای پاکسازی نداشت. تنها `<pre>` باقی‌مانده در پلاگین در `Admin/SettingsPage.php` است که برای نتیجه‌ی تست اتصال در پنل ادمین (نه مسیر کاربر نهایی) استفاده می‌شود و خارج از scope این تسک است. `php -l` روی هر دو فایل پاک.
 
 ### T5-5 — موارد کوچک باقیمانده از TASKS.md
-- [ ] T-04: بررسی `app/api/aipp/[...path]/route.ts` و خواندن درست `AIPP_API_BASE_URL` در runtime.
+- [x] T-04: بررسی `app/api/aipp/[...path]/route.ts` و خواندن درست `AIPP_API_BASE_URL` در runtime.
+  - نتیجه: `AIPP_API_BASE_URL` قبلاً هم واقعاً در runtime خوانده می‌شد نه build-time — چون Route Handlerها (برخلاف `NEXT_PUBLIC_*` که با `ENV NEXT_PUBLIC_API_BASE_URL=${...}` در `docker/prod/Dockerfile` قبل از `next build` باندل می‌شوند) در Next.js pre-render نمی‌شوند و کدشان فقط هنگام اجرای فرآیند Node سرور خوانده می‌شود؛ `docker-compose.{dev,prod}.yml` هم `AIPP_API_BASE_URL` را به‌عنوان `environment:` (نه build arg) به کانتینر می‌دهند. با این حال مقدار در دو `const` سطح-ماژول محاسبه می‌شد که فقط یک‌بار در اولین import ماژول ارزیابی می‌شدند؛ برای رفع هرگونه ابهام، `API_BASE`/`API_TOKEN` به توابع `getApiBase()`/`getApiToken()` تبدیل شدند که `process.env` را در هر request مستقیماً می‌خوانند. رفتار قبلی و بعدی برای container‌هایی که یک‌بار start می‌شوند یکسان است؛ فقط صراحت کد را بالا برد. `npx tsc --noEmit` در `apps/ai-print` پاک (بعد از `pnpm --filter @aipp/core build`). بدون تغییر UI قابل مشاهده در مرورگر (route سرور-به-سرور است).
 - [ ] T-05: افزودن `db:seed:ai-print` و اتصال به `deploy.sh`.
 - [ ] T-06: نمودارهای داشبورد (recharts) — اختیاری برای MVP.
 

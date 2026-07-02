@@ -5,15 +5,21 @@ import { authOptions } from '@/lib/auth';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const API_BASE =
-  process.env['AIPP_API_BASE_URL'] ??
-  process.env['NEXT_PUBLIC_API_BASE_URL'] ??
-  'http://localhost:4010';
-const API_TOKEN = process.env['AIPP_API_TOKEN'] ?? 'dev-token-default';
+function getApiBase(): string {
+  return (
+    process.env['AIPP_API_BASE_URL'] ??
+    process.env['NEXT_PUBLIC_API_BASE_URL'] ??
+    'http://localhost:4010'
+  );
+}
+
+function getApiToken(): string {
+  return process.env['AIPP_API_TOKEN'] ?? 'dev-token-default';
+}
 
 function buildUpstreamUrl(req: NextRequest, path: string[]): string {
   const query = req.nextUrl.search;
-  const sanitizedBase = API_BASE.replace(/\/+$/, '');
+  const sanitizedBase = getApiBase().replace(/\/+$/, '');
   return `${sanitizedBase}/api/v1/${path.join('/')}${query}`;
 }
 
@@ -35,7 +41,7 @@ async function proxy(
   const upstreamUrl = buildUpstreamUrl(req, params.path);
   const method = req.method.toUpperCase();
   const headers = new Headers();
-  headers.set('Authorization', `Bearer ${API_TOKEN}`);
+  headers.set('Authorization', `Bearer ${getApiToken()}`);
 
   let body: BodyInit | undefined;
   if (method !== 'GET' && method !== 'HEAD') {
