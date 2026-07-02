@@ -1,0 +1,31 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { Role } from '@/lib/db'
+import { getTenantScope } from '@/lib/tenant-scope'
+import { createGroupSchema } from '@/lib/validations/reception'
+import { getActiveEvent } from '@/lib/services/event-service'
+import { createGroupWithSupervisor, findGroupByNationalCode } from '@/lib/services/group-service'
+
+export async function POST(req: NextRequest) {
+  const { user, tenantId } = await getTenantScope()
+  if (!tenantId) return NextResponse.json({ success: false, error: 'مستأجر مشخص نشده' }, { status: 400 })
+  if (user.role !== Role.ADMIN && user.role !== Role.RECEPTION) {
+    return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
+  }
+
+  const parsed = createGroupSchema.safeParse(await req.json())
+  if (!parsed.success) {
+    return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
+  }
+
+  const event = await getActiveEvent(tenantId)
+  if (!event) return NextResponse.json({ success: false, error: 'دوره‌ی فعالی وجود ندارد' }, { status: 400 })
+
+  // BR-02: کد ملی در هر دوره یکتا؛ بررسی مجدد سمت سرور برای جلوگیری از race با اسکن هم‌زمان.
+  const existing = await findGroupByNationalCode(tenantId, event.id, parsed.data.nationalCode)
+  if (existing) {
+    return NextResponse.json({ success: false, error: 'این کد ملی قبلاً در این دوره ثبت شده است' }, { status: 409 })
+  }
+
+  const group = await createGroupWithSupervisor(tenantId, event.id, user.id, parsed.data)
+  return NextResponse.json({ success: true, data: group }, { status: 201 })
+}

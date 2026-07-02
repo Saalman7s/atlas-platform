@@ -4,7 +4,7 @@
 > مرجع دامنه: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — **در ابتدای هر تسک بخوان.**
 > مرجع قوانین فرانت: [`docs/core/AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md) | migration: [`docs/etebar/DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md)
 >
-> **وضعیت فعلی:** فاز ۰ کامل (F0-1..F0-5) و F1-1 (مدیریت دوره) تکمیل شده‌اند (commits: `2ab5eda`, `048cc58`, `7d03697`, `81a48fe` روی `main`؛ F0-5 و F1-1 در حال merge). **تسک بعدی: F1-2 (پذیرش: ساخت گروه + سرپرست).**
+> **وضعیت فعلی:** فاز ۰ کامل (F0-1..F0-5)، F1-1 (مدیریت دوره) و F1-2 (پذیرش: ساخت گروه + سرپرست) تکمیل شده‌اند (commits: `2ab5eda`, `048cc58`, `7d03697`, `81a48fe`, `5f538db`, `74f706f` — هنوز در حال merge به `main`). **تسک بعدی: F1-3 (پذیرش: افزودن اعضای گروه).**
 
 ---
 
@@ -129,11 +129,14 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 - **RBAC:** مدیریت دوره (create/update/activate) فقط `ADMIN`؛ مشاهده‌ی لیست `ADMIN`+`SUPERADMIN`؛ endpoint `active` برای هر کاربر مستأجر.
 - **تست شد (مرورگر، seed data):** ساخت دوره با تاریخ جلالی و بازه‌ی پیش‌فرض کارت (100–599 از `TenantSettings`)؛ ویرایش دوره (باگ عدم پرشدن تاریخ در فرم ویرایش پیدا و رفع شد — API تاریخ کامل ISO برمی‌گرداند ولی `JalaliDatePicker` تاریخ خام می‌خواهد، در `events-table.tsx` با `.slice(0,10)` رفع شد)؛ فعال‌سازی دوره‌ی دوم و تأیید CLOSED شدن خودکار دوره‌ی اول + به‌روزرسانی بج هدر؛ بدون خطای console؛ `npx tsc --noEmit` پاک. داده‌ی تستی بعد از تأیید از دیتابیس dev پاک شد.
 
-### F1-2 — پذیرش: ساخت گروه + سرپرست
-- [ ] صفحه‌ی پذیرش با فیلد **auto-focus کد ملی** (سازگار با بارکدخوان HID؛ Enter = ثبت/جستجو).
-- [ ] هنگام ورود کد ملی: اگر در دوره‌ی جاری موجود بود → نمایش رکورد/گروه موجود (BR-02)؛ اگر جدید بود → فرم سرپرست.
-- [ ] فرم سرپرست: نام، نام‌خانوادگی، **کد ملی (الزامی)**، جنسیت، رده‌ی سنی، **موبایل (الزامی)**، استان/شهر/آدرس (اختیاری)، idDocType. ساخت `Group` + `Person(isSupervisor=true)`.
-- [ ] validation با zod؛ کد ملی ۱۰رقمی و checksum معتبر.
+### F1-2 — پذیرش: ساخت گروه + سرپرست ✅
+- [x] صفحه‌ی پذیرش با فیلد **auto-focus کد ملی** (سازگار با بارکدخوان HID؛ Enter = ثبت/جستجو).
+- [x] هنگام ورود کد ملی: اگر در دوره‌ی جاری موجود بود → نمایش رکورد/گروه موجود (BR-02)؛ اگر جدید بود → فرم سرپرست.
+- [x] فرم سرپرست: نام، نام‌خانوادگی، **کد ملی (الزامی)**، جنسیت، رده‌ی سنی، **موبایل (الزامی)**، استان/شهر/آدرس (اختیاری)، idDocType. ساخت `Group` + `Person(isSupervisor=true)`.
+- [x] validation با zod؛ کد ملی ۱۰رقمی و checksum معتبر.
+- **پیاده‌سازی:** `lib/national-code.ts` (منبع واحد checksum)، `lib/validations/reception.ts`، `lib/services/group-service.ts` (ساخت Group+Person در `$transaction`، شماره‌ی گروه = `max(code)+1` در دوره)، API: `POST /api/reception/lookup` و `POST /api/reception/groups` (کد ملی فقط در body، نه query)، UI: `app/dashboard/reception/` (`ReceptionPanel`, `SupervisorForm`, `ExistingGroupCard`).
+- **تست شد:** ثبت سرپرست جدید با کد ملی معتبر (checksum واقعی)؛ جست‌وجوی مجدد همان کد ملی → نمایش رکورد موجود بدون ثبت دوباره (BR-02)؛ رد کد ملی با checksum نامعتبر سمت کلاینت؛ بدون خطای console.
+- **یادداشت:** F0-5/F1-1 (commits `5f538db`, `74f706f` روی `claude/infallible-newton-46e7f8`) در ابتدای این session با merge fast-forward به این branch آورده شدند چون در worktree دیگری بودند.
 
 ### F1-3 — پذیرش: افزودن اعضای گروه
 - [ ] افزودن اعضا به گروه: نام، نام‌خانوادگی، جنسیت، رده‌ی سنی، نسبت با سرپرست، کد ملی (اختیاری، اگر بود یکتا در دوره).
