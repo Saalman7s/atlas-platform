@@ -38,7 +38,6 @@ class OrderForm {
             $upload = $client->uploadInputImage($tmpName, $mimeType, $fileName);
             if (empty($upload['success']) || empty($upload['data']['inputFile']['id'])) {
                 $output .= '<p>آپلود تصویر به API ناموفق بود.</p>';
-                $output .= '<pre>' . esc_html(wp_json_encode($upload, JSON_PRETTY_PRINT)) . '</pre>';
                 return $output;
             }
 
@@ -54,7 +53,11 @@ class OrderForm {
                 'inputFileId' => $inputFileId,
             ]);
 
-            $output .= '<pre>' . esc_html(wp_json_encode($result, JSON_PRETTY_PRINT)) . '</pre>';
+            if (!empty($result['success'])) {
+                $output .= '<p>سفارش با موفقیت ثبت شد.</p>';
+            } else {
+                $output .= '<p>ثبت سفارش ناموفق بود. لطفا دوباره تلاش کنید.</p>';
+            }
         }
 
         $output .= '<form method="post" enctype="multipart/form-data" dir="rtl" style="max-width:640px">';

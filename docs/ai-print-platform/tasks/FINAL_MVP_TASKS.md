@@ -334,8 +334,9 @@ cd services/ai-print-api && npx tsc --noEmit
 - **محدودیت شناخته‌شده (مستند شد، فیکس نشد):** PHP (`plugins/ai-print-wp`) نمی‌تواند مستقیم از ماژول TS ایمپورت کند. راه‌حل عملی: `ProductFields::SERVICES` (حالا `public const`) به‌عنوان تک منبع سمت PHP نگه داشته شد و `OrderForm.php` (که قبلاً همان ۶ سرویس را جداگانه هاردکد کرده بود) حالا از همان `ProductFields::SERVICES` می‌خواند — یک لایه‌ی تکرار حذف شد، اما همگام‌سازی بین `SERVICE_CATALOG` (TS) و `ProductFields::SERVICES` (PHP) هنوز دستی است؛ کامنت بالای `ProductFields.php` این را صریح یادآوری می‌کند.
 - **تست شده:** `npx tsc --noEmit` پاک در `services/ai-print-api` و `apps/ai-print`؛ `php -l` روی هر دو فایل PHP تغییریافته پاک. schema/migration تغییر نکرد.
 
-### T5-4 — پاکسازی خروجی دیباگ در plugin
-- [ ] حذف `<pre>JSON</pre>` و `Raw Response` از `OrderForm.php` و `PreviewGallery.php` در مسیر کاربر نهایی.
+### T5-4 — پاکسازی خروجی دیباگ در plugin ✅
+- [x] حذف `<pre>JSON</pre>` و `Raw Response` از `OrderForm.php` و `PreviewGallery.php` در مسیر کاربر نهایی.
+- نتیجه: `OrderForm.php` دو خروجی خام JSON (نتیجه آپلود ناموفق و نتیجه ثبت سفارش) را با پیام‌های فارسی ساده جایگزین کرد (`آپلود تصویر به API ناموفق بود.` / `سفارش با موفقیت ثبت شد.` یا `ثبت سفارش ناموفق بود...`). `PreviewGallery.php` از قبل فاقد هرگونه dump خام بود — دیگر جایی برای پاکسازی نداشت. تنها `<pre>` باقی‌مانده در پلاگین در `Admin/SettingsPage.php` است که برای نتیجه‌ی تست اتصال در پنل ادمین (نه مسیر کاربر نهایی) استفاده می‌شود و خارج از scope این تسک است. `php -l` روی هر دو فایل پاک.
 
 ### T5-5 — موارد کوچک باقیمانده از TASKS.md
 - [ ] T-04: بررسی `app/api/aipp/[...path]/route.ts` و خواندن درست `AIPP_API_BASE_URL` در runtime.
