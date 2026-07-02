@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { ALL_SERVICE_TYPES, SERVICE_CATALOG } from '@aipp/core';
 import { aippRequest } from '@/lib/aipp-client';
 import type {
   AippOrderStatus,
@@ -25,22 +26,13 @@ import {
 } from '@/components/ui/select';
 import { KeenIcon } from '@/components/ui/keenicons';
 
-const SERVICE_OPTIONS = [
-  'portrait_retouch',
-  'background_remove',
-  'artistic_style',
-  'photo_restore',
-  'clothing_change',
-  'poster_create',
-] as const;
-
 type PriorityType = 'NORMAL' | 'URGENT';
 type ModelTierType = 'standard' | 'premium';
 
 export default function NewOrderPage() {
   const [file, setFile] = useState<File | null>(null);
   const [inputFileId, setInputFileId] = useState('');
-  const [services, setServices] = useState<string[]>(['portrait_retouch']);
+  const [services, setServices] = useState<string[]>([ALL_SERVICE_TYPES[0]]);
   const [provider, setProvider] = useState('');
   const [modelTier, setModelTier] = useState<ModelTierType>('standard');
   const [priority, setPriority] = useState<PriorityType>('NORMAL');
@@ -234,7 +226,7 @@ export default function NewOrderPage() {
             <div className="mt-4">
               <p className="mb-2 text-sm text-muted-foreground">Services</p>
               <div className="flex flex-wrap gap-2">
-                {SERVICE_OPTIONS.map((service) => {
+                {ALL_SERVICE_TYPES.map((service) => {
                   const selected = services.includes(service);
                   return (
                     <Button
@@ -244,7 +236,7 @@ export default function NewOrderPage() {
                       variant={selected ? 'primary' : 'outline'}
                       onClick={() => toggleService(service)}
                     >
-                      {service}
+                      {SERVICE_CATALOG[service].labelFa}
                     </Button>
                   );
                 })}

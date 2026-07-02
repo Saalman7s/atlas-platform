@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Priority } from '@prisma/ai-print-client';
+import { SERVICE_CATALOG } from '@aipp/core';
 import { PrismaService } from '../prisma/prisma.service';
+
+const DEFAULT_SERVICE_PRICES: Record<string, number> = Object.fromEntries(
+  Object.entries(SERVICE_CATALOG).map(([service, entry]) => [service, entry.defaultPrice]),
+);
 
 export type PriceCalculationInput = {
   tenantId?: string;
@@ -34,15 +39,6 @@ export class PricingService {
     const outputCount = Math.max(1, input.outputCount ?? 1);
     const includeHq = input.includeHq ?? true;
 
-    const defaults: Record<string, number> = {
-      portrait_retouch: 120_000,
-      background_remove: 90_000,
-      artistic_style: 150_000,
-      photo_restore: 180_000,
-      clothing_change: 160_000,
-      poster_create: 220_000,
-    };
-
     const rules = input.tenantId
       ? await this.prisma.pricingRule.findMany({
           where: { tenantId: input.tenantId, isActive: true },
@@ -52,7 +48,7 @@ export class PricingService {
     const servicePrices: Record<string, number> = {};
     for (const service of input.services) {
       const rule = rules.find((r) => r.serviceType === service);
-      servicePrices[service] = rule?.basePrice ?? defaults[service] ?? 100_000;
+      servicePrices[service] = rule?.basePrice ?? DEFAULT_SERVICE_PRICES[service] ?? 100_000;
     }
 
     const basePrice = Object.values(servicePrices).reduce((a, b) => a + b, 0);
