@@ -4,7 +4,7 @@
 > مرجع دامنه: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — **در ابتدای هر تسک بخوان.**
 > مرجع قوانین فرانت: [`docs/core/AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md) | migration: [`docs/etebar/DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md)
 >
-> **وضعیت فعلی:** F0-1 تا F0-5 تکمیل شده‌اند (commits: `2ab5eda`, `048cc58`, `7d03697`, `81a48fe` روی `main`؛ F0-5 در حال merge). **تسک بعدی: F1-1 (مدیریت دوره).**
+> **وضعیت فعلی:** فاز ۰ کامل (F0-1..F0-5) و F1-1 (مدیریت دوره) تکمیل شده‌اند (commits: `2ab5eda`, `048cc58`, `7d03697`, `81a48fe` روی `main`؛ F0-5 و F1-1 در حال merge). **تسک بعدی: F1-2 (پذیرش: ساخت گروه + سرپرست).**
 
 ---
 
@@ -122,10 +122,12 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 
 > هدف: اپراتور دوره‌ی فعال را می‌سازد، گروه/سرپرست/اعضا را ثبت و کارت صادر می‌کند، و سرِ درب ورود را با شماره کارت ثبت می‌کند.
 
-### F1-1 — مدیریت دوره (Event)
-- [ ] CRUD دوره؛ فیلدهای مناسبت، تاریخ‌ها (جلالی)، `cardStart`/`cardCount` (پیش‌فرض از `TenantSettings`).
-- [ ] قاعده: فقط **یک دوره‌ی ACTIVE** در هر مستأجر (فعال‌سازی یکی، بقیه CLOSED/DRAFT).
-- [ ] انتخابگر دوره‌ی فعال در هدر؛ همه‌ی صفحات روی دوره‌ی جاری کار کنند.
+### F1-1 — مدیریت دوره (Event) ✅
+- [x] CRUD دوره (`app/api/events/route.ts` + `[id]/route.ts`، سرویس `lib/services/event-service.ts`)؛ فیلدهای مناسبت، تاریخ‌ها (جلالی با `JalaliDatePicker`)، `cardStart`/`cardCount` (پیش‌فرض از `TenantSettings.defaultCardStart/defaultCardCount`، محاسبه‌ی خودکار `cardEnd`). صفحه: `app/dashboard/events/page.tsx` + `_components/` (`events-table.tsx` با DataGrid، `event-form-sheet.tsx` با Sheet ایجاد/ویرایش، `new-event-button.tsx`، `event-status-badge.tsx`).
+- [x] قاعده‌ی BR-07: فقط **یک دوره‌ی ACTIVE** در هر مستأجر — `activateEvent()` در `event-service.ts` با `$transaction` بقیه‌ی ACTIVEهای همان مستأجر را CLOSED می‌کند (DRAFT دست‌نخورده می‌ماند)؛ endpoint `POST /api/events/[id]/activate`.
+- [x] انتخابگر/نمایشگر دوره‌ی فعال در هدر: `components/layouts/header/active-event-badge.tsx` (+ `GET /api/events/active`) — برای همه‌ی نقش‌های مستأجر نمایش داده می‌شود، برای SUPERADMIN مخفی است. صفحات پذیرش/تردد/امانات (F1-2 به بعد) از همین endpoint برای «دوره‌ی جاری» استفاده خواهند کرد.
+- **RBAC:** مدیریت دوره (create/update/activate) فقط `ADMIN`؛ مشاهده‌ی لیست `ADMIN`+`SUPERADMIN`؛ endpoint `active` برای هر کاربر مستأجر.
+- **تست شد (مرورگر، seed data):** ساخت دوره با تاریخ جلالی و بازه‌ی پیش‌فرض کارت (100–599 از `TenantSettings`)؛ ویرایش دوره (باگ عدم پرشدن تاریخ در فرم ویرایش پیدا و رفع شد — API تاریخ کامل ISO برمی‌گرداند ولی `JalaliDatePicker` تاریخ خام می‌خواهد، در `events-table.tsx` با `.slice(0,10)` رفع شد)؛ فعال‌سازی دوره‌ی دوم و تأیید CLOSED شدن خودکار دوره‌ی اول + به‌روزرسانی بج هدر؛ بدون خطای console؛ `npx tsc --noEmit` پاک. داده‌ی تستی بعد از تأیید از دیتابیس dev پاک شد.
 
 ### F1-2 — پذیرش: ساخت گروه + سرپرست
 - [ ] صفحه‌ی پذیرش با فیلد **auto-focus کد ملی** (سازگار با بارکدخوان HID؛ Enter = ثبت/جستجو).
