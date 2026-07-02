@@ -317,8 +317,13 @@ cd services/ai-print-api && npx tsc --noEmit
 - [ ] endpoint `POST /api/v1/tenants/:id/providers/:provider/test` که با کلید تننت یک فراخوان سبک به provider بزند.
 - [ ] دکمه در `provider-keys-tab.tsx`.
 
-### T5-2 — Mock تصویر در worker
-- [ ] `createAiMockImage` یک **SVG** برمی‌گرداند ولی مستقیم به pipeline (که `sharp` انتظار raster دارد) داده می‌شود؛ در مسیر واقعی بدون provider ممکن است شکست بخورد. رفتار mock در production (`AI_PROVIDER_MOCK`) بازبینی و مستند شود.
+### T5-2 — Mock تصویر در worker ✅
+- [x] `createAiMockImage` قبلاً یک SVG را مستقیم برمی‌گرداند و به `runImagePipeline` می‌داد. → افزوده شد: `rasterizeSvg()` (`packages/ai-print/image-pipeline/src/svg-rasterizer.ts`, با `sharp(svg).png().toBuffer()`) که در `createAiMockImage` (`job-worker.service.ts`) قبل از return صدا زده می‌شود؛ خروجی الان یک PNG واقعی است، نه بایت‌های متنی SVG.
+- **بررسی root-cause واقعی (تست شده با اجرای مستقیم `runImagePipeline` روی کد build-شده، هم لوکال هم داخل کانتینر `atlas-ai-print-api-dev`):**
+  - برخلاف فرض اولیه، `sharp` خودش SVG را بدون خطا می‌خواند (`rsvg` در build sharp/vips فعلی وجود دارد) — pipeline با SVG خام هم شکست نمی‌خورد.
+  - باگ واقعی جای دیگری است: `convertToCmyk()` (`image-pipeline/src/cmyk-converter.ts`) با `sharp().toColourspace('cmyk').tiff()` خروجی TIFF تولید می‌کند که برچسب `photometric` آن همچنان `RGB` می‌ماند (تأیید شده با `identify -verbose`) — این برای **همه‌ی تصاویر** (نه فقط mock) اتفاق می‌افتد و همیشه به fallback با باینری خارجی `convert` (ImageMagick) می‌افتد. این باینری در کانتینر dev (`atlas-ai-print-api-dev`) نصب است (تأیید با `docker exec ... which convert`) اما در `docker/prod/Dockerfile.api` هیچ `apt-get install imagemagick` صریحی نیست — وابستگی ضمنی و مستندنشده به image پایه‌ی خصوصی رجیستری. **این یک ریسک زیرساختی بزرگ‌تر و جدا از scope همین تسک است** (نیاز به تغییر Dockerfile production دارد که طبق گاردریل این سند نباید بدون تصمیم صریح کاربر انجام شود) — به کاربر گزارش شد؛ فعلاً فقط مستند می‌شود، فیکس نشد.
+  - همچنین `allowMock()` در هر سه پرووایدر (`openai.provider.ts`, `gemini.provider.ts`, `gapgpt.provider.ts`) پیش‌فرضش «فعال مگر `AI_PROVIDER_MOCK=false`» است — یعنی در production هم اگر تننتی کلید API نداشته باشد، به‌جای خطای واضح، بی‌صدا به mock سقوط می‌کند. کاربر این مورد را هم به‌صراحت خارج از scope T5-2 نگه داشت (گزینه‌ی مربوطه در تصمیم‌گیری انتخاب نشد)؛ فیکس نشد، فقط مستند شد.
+- **تست شده:** `rasterizeSvg` + `runImagePipeline` با محتوای واقعی mock SVG اجرا شد → خروجی PNG معتبر (magic bytes `89 50 4e 47`)، pipeline کامل (preview/print-ready TIFF) بدون خطا تولید کرد؛ `detectImageFormat` حالا PNG را درست تشخیص می‌دهد (قبلاً چون بایت‌های SVG با هیچ magic-byte مطابقت نداشت، به‌اشتباه به `image/jpeg` پیش‌فرض می‌خورد). `npx tsc --noEmit` در `services/ai-print-api` پاک. schema/migration تغییر نکرد.
 
 ### T5-3 — یکسان‌سازی سرویس‌ها به‌عنوان source of truth
 - [ ] لیست ۶ سرویس (`portrait_retouch`, ...) و قیمت‌های پیش‌فرض بین `pricing.service.ts`، `OrderForm.php`، `orders/new`، و `toServiceType` در یک منبع (`@aipp/core`) متمرکز شود تا واگرایی نداشته باشند.
