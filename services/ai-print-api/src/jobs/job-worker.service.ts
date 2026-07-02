@@ -10,6 +10,7 @@ import { sendAippWebhook } from '@atlas/wp';
 import { FileType, JobStatus, OrderStatus } from '@prisma/ai-print-client';
 import { Job, QueueEvents, Worker } from 'bullmq';
 import { AiFallbackService } from '../ai/ai-fallback.service';
+import { ProviderKeyEncryptionService } from '../common/provider-key-encryption.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MinioService } from '../storage/minio.service';
 import { IMAGE_JOB_QUEUE_NAME, IMAGE_JOB_QUEUE_PREFIX } from './jobs.constants';
@@ -44,6 +45,7 @@ export class JobWorkerService implements OnModuleInit, OnApplicationShutdown {
     private readonly jobsService: JobsService,
     private readonly aiFallback: AiFallbackService,
     private readonly minioService: MinioService,
+    private readonly encryption: ProviderKeyEncryptionService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -132,7 +134,7 @@ export class JobWorkerService implements OnModuleInit, OnApplicationShutdown {
 
       const activeConfigs = order.tenant.providerConfigs.filter((c) => c.isEnabled);
       const tenantApiKeys = Object.fromEntries(
-        activeConfigs.map((c) => [c.provider.toLowerCase(), c.apiKey]),
+        activeConfigs.map((c) => [c.provider.toLowerCase(), this.encryption.decrypt(c.apiKey)]),
       );
       const isPremium = order.modelTier === 'premium';
       const tenantModels = Object.fromEntries(

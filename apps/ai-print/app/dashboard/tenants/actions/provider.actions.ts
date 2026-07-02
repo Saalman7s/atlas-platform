@@ -39,12 +39,14 @@ export async function toggleProviderConfig(
   const config = existing.data.find((c) => c.provider === provider);
   if (!config) return;
 
+  // apiKey omitted on purpose — the API returns only a masked preview, so
+  // resending it would overwrite the real (encrypted) key. Omitting it keeps
+  // the existing key unchanged and only updates isEnabled.
   await aippAdminRequest<ApiEnvelope<AippProviderConfigRow>>(
     `tenants/${tenantId}/providers/${provider}`,
     {
       method: 'PUT',
       body: JSON.stringify({
-        apiKey: config.apiKey,
         model: config.model ?? undefined,
         premiumModel: config.premiumModel ?? undefined,
         isEnabled,

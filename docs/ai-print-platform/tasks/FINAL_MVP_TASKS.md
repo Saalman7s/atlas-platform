@@ -299,13 +299,15 @@ cd services/ai-print-api && npx tsc --noEmit
 
 ## ۵) فاز ۴ — امنیت: رمزنگاری کلید API (at-rest)
 
-### S4-1 — سرویس رمزنگاری
-- [ ] افزودن utility رمزنگاری AES-256-GCM با کلید از env (`AIPP_ENCRYPTION_KEY`) در backend.
-- [ ] `wp-settings.service.ts` هنگام ذخیره encrypt و هنگام خواندن decrypt کند.
-- [ ] در `job-worker.service.ts` قبل از پاس‌دادن به provider، `apiKey` decrypt شود.
-- [ ] در UI فقط masked نمایش داده شود (الان هم همین است) و مقدار خام هرگز از API برنگردد.
-- [ ] migration داده‌ی موجود (رمزنگاری کلیدهای فعلی) طبق [`DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md) — idempotent، با `IF EXISTS`.
-- [ ] اصلاح کامنت schema که ادعای رمزنگاری دارد تا با واقعیت هماهنگ شود.
+### S4-1 — سرویس رمزنگاری ✅
+- [x] افزودن utility رمزنگاری AES-256-GCM با کلید از env (`AIPP_ENCRYPTION_KEY`) در backend. → `ProviderKeyEncryptionService` (`services/ai-print-api/src/common/provider-key-encryption.service.ts`)، کلید با SHA-256 از `AIPP_ENCRYPTION_KEY` مشتق می‌شود (۳۲ بایت)؛ فرمت ذخیره `encv1:<iv>:<authTag>:<ciphertext>` (hex). ماژول مشترک `CommonModule` در `WpModule`/`TenantsModule`/`JobsModule` وارد شد.
+- [x] `wp-settings.service.ts` هنگام ذخیره encrypt و هنگام خواندن decrypt کند. → `updateProviderSettings` قبل از upsert مقدار را encrypt می‌کند؛ `getProviderSettings` از قبل اصلاً `apiKey` را select نمی‌کرد (بدون تغییر امن بود).
+- [x] در `job-worker.service.ts` قبل از پاس‌دادن به provider، `apiKey` decrypt شود. → `tenantApiKeys` با `this.encryption.decrypt(c.apiKey)` ساخته می‌شود.
+- [x] در UI فقط masked نمایش داده شود و مقدار خام هرگز از API برنگردد. → `TenantsService.maskConfig` در `listProviderConfigs`/`getById`/`upsertProviderConfig` مقدار را decrypt کرده و فقط masked (`sk-xxxxxxxx****************xxxx`) برمی‌گرداند؛ `apiKey` در `UpsertProviderConfigDto` اختیاری شد تا toggle کردن `isEnabled` بدون ارسال دوباره‌ی کلید (که الان masked است) کار کند؛ فرانت (`provider.actions.ts`, `provider-keys-tab.tsx`) با این تغییر هماهنگ شد.
+- [x] migration داده‌ی موجود (رمزنگاری کلیدهای فعلی) — چون فقط رفتار لایه‌ی سرویس عوض شده (نه schema/نوع ستون)، به‌جای migration SQL یک اسکریپت داده‌ی idempotent اضافه شد: `services/ai-print-api/scripts/encrypt-existing-provider-keys.ts` (ردیف‌های از قبل رمزنگاری‌شده — با پیشوند `encv1:` — رد می‌شوند، دو بار اجرا امن است).
+- [x] اصلاح کامنت schema که ادعای رمزنگاری دارد تا با واقعیت هماهنگ شود. → کامنت `/// AES-256-GCM ciphertext (ProviderKeyEncryptionService) — never plaintext, never returned raw by the API.` روی فیلد `apiKey` در `packages/core/database/prisma/ai-print/schema.prisma` (و کپی app-local `services/ai-print-api/prisma/schema.prisma`) اضافه شد.
+- **بدون تغییر schema/migration SQL:** نوع ستون `apiKey` همان `String` ماند (فقط محتوا رمزنگاری‌شده است)، پس migration Prisma لازم نبود؛ فقط اسکریپت داده‌ی بالا برای backfill رکوردهای قدیمی.
+- **تست شده:** typecheck هر دو سمت پاک (`services/ai-print-api` و `apps/ai-print`، `npx tsc --noEmit`). چون کانتینر `atlas-ai-print-api-dev` main checkout را mount می‌کند نه این worktree، تست زنده‌ی HTTP endpoint از طریق آن ممکن نبود (محدودیت شناخته‌شده، مثل FE3-6/B2-6)؛ به‌جایش با یک اسکریپت tsx مستقل (خارج از این commit) مستقیماً به DB dev واقعی (`postgresql://atlas:atlas@localhost:5432/aip_db`, تننت `default`) وصل شدم و round-trip کامل را تأیید کردم: encrypt → ذخیره در `TenantProviderConfig.apiKey` (مقدار ذخیره‌شده ≠ plaintext) → خواندن مجدد → decrypt = plaintext اصلی → `mask()` خروجی صحیح. اسکریپت migration (`encrypt-existing-provider-keys.ts`) هم با یک ردیف plaintext آزمایشی روی همان DB اجرا شد: پاس اول رمزنگاری کرد (۱ ردیف)، پاس دوم آن را رد کرد (idempotent تأیید شد؛ ردیف تست و پاس آزمایشی بعداً پاک شدند).
 
 ---
 

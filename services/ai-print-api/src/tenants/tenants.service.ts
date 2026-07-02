@@ -6,7 +6,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AiProvider } from '@aipp/core';
+import { TenantProviderConfig } from '@prisma/ai-print-client';
 import { PrismaService } from '../prisma/prisma.service';
+import { ProviderKeyEncryptionService } from '../common/provider-key-encryption.service';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
 import { UpsertProviderConfigDto } from './dto/upsert-provider-config.dto';
@@ -15,7 +17,10 @@ const ALLOWED_PROVIDERS = Object.values(AiProvider) as string[];
 
 @Injectable()
 export class TenantsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly encryption: ProviderKeyEncryptionService,
+  ) {}
 
   async list() {
     return this.prisma.tenant.findMany({
@@ -35,7 +40,10 @@ export class TenantsService {
     if (!tenant) {
       throw new NotFoundException('Tenant not found');
     }
-    return tenant;
+    return {
+      ...tenant,
+      providerConfigs: tenant.providerConfigs.map((c) => this.maskConfig(c)),
+    };
   }
 
   async create(dto: CreateTenantDto) {
@@ -88,7 +96,8 @@ export class TenantsService {
 
   async listProviderConfigs(tenantId: string) {
     await this.getById(tenantId);
-    return this.prisma.tenantProviderConfig.findMany({ where: { tenantId } });
+    const configs = await this.prisma.tenantProviderConfig.findMany({ where: { tenantId } });
+    return configs.map((c) => this.maskConfig(c));
   }
 
   async upsertProviderConfig(
@@ -99,23 +108,44 @@ export class TenantsService {
     await this.getById(tenantId);
     this.assertValidProvider(provider);
 
-    return this.prisma.tenantProviderConfig.upsert({
+    if (!dto.apiKey) {
+      // No new key supplied (e.g. toggling isEnabled) — keep the existing encrypted value.
+      const existing = await this.prisma.tenantProviderConfig.findUnique({
+        where: { tenantId_provider: { tenantId, provider } },
+      });
+      if (!existing) {
+        throw new BadRequestException('apiKey الزامی است');
+      }
+      const updated = await this.prisma.tenantProviderConfig.update({
+        where: { tenantId_provider: { tenantId, provider } },
+        data: {
+          model: dto.model,
+          premiumModel: dto.premiumModel,
+          isEnabled: dto.isEnabled ?? true,
+        },
+      });
+      return this.maskConfig(updated);
+    }
+
+    const apiKey = this.encryption.encrypt(dto.apiKey);
+    const config = await this.prisma.tenantProviderConfig.upsert({
       where: { tenantId_provider: { tenantId, provider } },
       create: {
         tenantId,
         provider,
-        apiKey: dto.apiKey,
+        apiKey,
         model: dto.model,
         premiumModel: dto.premiumModel,
         isEnabled: dto.isEnabled ?? true,
       },
       update: {
-        apiKey: dto.apiKey,
+        apiKey,
         model: dto.model,
         premiumModel: dto.premiumModel,
         isEnabled: dto.isEnabled ?? true,
       },
     });
+    return this.maskConfig(config);
   }
 
   async deleteProviderConfig(tenantId: string, provider: string) {
@@ -130,5 +160,13 @@ export class TenantsService {
     if (!ALLOWED_PROVIDERS.includes(provider)) {
       throw new BadRequestException(`Unknown provider: ${provider}`);
     }
+  }
+
+  /** Never return the raw decrypted key — only a masked preview for the UI. */
+  private maskConfig(config: TenantProviderConfig) {
+    return {
+      ...config,
+      apiKey: this.encryption.mask(this.encryption.decrypt(config.apiKey)),
+    };
   }
 }
