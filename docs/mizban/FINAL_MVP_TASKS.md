@@ -4,7 +4,7 @@
 > مرجع دامنه: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — **در ابتدای هر تسک بخوان.**
 > مرجع قوانین فرانت: [`docs/core/AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md) | migration: [`docs/etebar/DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md)
 >
-> **وضعیت فعلی:** F0-1، F0-2، F0-3، F0-4 تکمیل شده‌اند (commits: `2ab5eda`, `048cc58`, `7d03697` روی `main`). **تسک بعدی: F0-5 (Docker + بکاپ)**.
+> **وضعیت فعلی:** F0-1 تا F0-5 تکمیل شده‌اند (commits: `2ab5eda`, `048cc58`, `7d03697`, `81a48fe` روی `main`؛ F0-5 در حال merge). **تسک بعدی: F1-1 (مدیریت دوره).**
 
 ---
 
@@ -108,10 +108,13 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 - **NotificationBell و HeaderOrganizationSwitcher** از هدر حذف نشدند بلکه به‌صورت JSX-comment با TODO نگه داشته شدند (اولی چون mizban ماژول اعلان‌ها ندارد، دومی چون سوییچ مستأجر به F4-1 موکول شده).
 - **تست شد:** `npx tsc --noEmit` پاک؛ `pnpm lint` در کل مونوریپو (نه فقط mizban) به‌خاطر حذف `next lint` در Next.js 16 شکسته است — پیش از این تسک هم همین‌طور بوده (etebar هم `eslint.config` ندارد)؛ خارج از scope این تسک. لاگین با seed (`admin`/`123456`) در مرورگر تست شد؛ sidebar بر اساس نقش ADMIN، breadcrumb، user-menu و footer درست رندر شدند.
 
-### F0-5 — Docker + بکاپ
-- [ ] سرویس `mizban` (Next standalone) + `postgres:16` در `docker-compose.prod.yml` (پورت prod 3015، DB `mizban_db`).
-- [ ] سرویس `backup`: `pg_dump` روزانه به `./backups` (host-mounted) + نگه‌داری N نسخه؛ `scripts/mizban-restore.sh`.
-- [ ] راهنمای اجرای ویندوزی (Docker Desktop، دسترسی از `http://<IP>:3015` روی LAN).
+### F0-5 — Docker + بکاپ ✅
+- [x] سرویس `mizban` (Next standalone) + `postgres:18-alpine` در `docker-compose.mizban.yml` — **فایل مستقل جدا از `docker-compose.prod.yml`** (که stack مشترک SaaS شرکت است)، چون mizban روی PC مشتری/آفلاین اجرا می‌شود، نه زیرساخت شرکت. پورت prod پیش‌فرض 3015 (`MIZBAN_PORT`)، DB `mizban_db`. تصمیم با کاربر تأیید شد؛ `postgres:18-alpine` عمداً به‌جای `postgres:16` استفاده شد (هماهنگ با نسخه‌ی production بقیه‌ی اپ‌ها).
+- [x] `docker/prod/Dockerfile` و `docker/prod/entrypoint.sh` برای پشتیبانی از `APP_NAME=mizban` گسترش یافتند (کپی `package.json`، `prisma generate`، کپی schema، اجرای خودکار `prisma migrate deploy` در استارت).
+- [x] سرویس `backup`: `pg_dump` روزانه (sidecar بر پایه‌ی `postgres:18-alpine`، حلقه‌ی 24 ساعته) به `./backups/mizban` (host-mounted، gzip) + نگه‌داری آخرین `MIZBAN_BACKUP_KEEP` نسخه (پیش‌فرض 14)؛ `scripts/mizban-backup.sh` + `scripts/mizban-restore.sh` (drop/recreate + restore با تأیید).
+- [x] راهنمای اجرای ویندوزی: `docs/mizban/DEPLOYMENT.md` (Docker Desktop، `.env.mizban`، build، دسترسی `http://<IP>:3015` روی LAN، seed اولیه، بکاپ/ریستور، Task Scheduler به‌عنوان جایگزین، بروزرسانی).
+- **تست شد:** `docker compose -f docker-compose.mizban.yml build` موفق؛ `up -d` → migration خودکار اجرا شد (`20260701225151_init_mizban`)؛ `/login` با HTTP 200 و عنوان فارسی صحیح رندر شد؛ چرخه‌ی کامل بکاپ→drop/recreate→restore→ری‌استارت اپ تست و تأیید شد؛ منابع تست (کانتینر/volume/ایمیج/دایرکتوری `backups`) پاک‌سازی شدند.
+- **`.gitignore`:** `.env.mizban` و `/backups/` اضافه شدند.
 
 ---
 

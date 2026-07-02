@@ -28,6 +28,7 @@ next-env.d.ts
 .env.*.local
 .env.development
 .env.production
+.env.mizban
 
 # ===========================
 # Logs
@@ -122,3 +123,8 @@ read-excel*.js
 # ===========================
 apps/*/public/uploads/
 public/uploads/
+
+# ===========================
+# Mizban standalone backups
+# ===========================
+/backups/
