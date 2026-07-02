@@ -284,9 +284,11 @@ cd services/ai-print-api && npx tsc --noEmit
 - [x] `lib/aipp-types.ts`: نوع `AippOrderDetail` جدید (فیلدهای کامل سفارش/job/file) اضافه و `AippOrderStatus` بازتعریف شد.
 - **تست شده:** `npx tsc --noEmit` هر دو سمت (API + dashboard) پاک (برای API لازم بود پکیج‌های `@aipp/core`/`@aipp/prompt-engine`/`@atlas/wp`/`@aipp/ai-providers`/`@aipp/image-pipeline` که در این worktree build نشده بودند، build شوند — قبل از تغییرات من هم همین خطاها بودند، ربطی به این تسک نداشت). در مرورگر با سفارش واقعی (`PRINT_READY`, ۱ Job، ۳ فایل): هر ۴ تب رندر شدند، دکمه‌ی «دانلود فایل چاپ (TIFF)» واقعاً `POST /orders/:id/release` زد و presigned URL تازه‌ی MinIO را در تب جدید باز کرد، بدون خطای console. **محدودیت:** endpointهای جدید `cancel`/`retry` را نتوانستم از طریق کانتینر dev زنده تست کنم چون کانتینر `atlas-ai-print-api-dev` main checkout را mount می‌کند نه این worktree را (محدودیت شناخته‌شده، مستند در session قبلی)؛ صحت از طریق تطابق دقیق با الگوی endpointهای مشابه موجود (`markPaid`/`releaseHq`) و `tsc` تأیید شد.
 
-### FE3-7 — منو و ناوبری
-- [ ] افزودن آیتم‌های لازم به `sidebar-menu.tsx`؛ اطمینان از اینکه همه‌ی صفحات از منو قابل دسترسی‌اند.
-- [ ] رعایت RTL (`start/end` به‌جای `left/right`، `ChevronLeft` در breadcrumb) در layoutها.
+### FE3-7 — منو و ناوبری ✅
+- [x] بررسی شد: تمام بخش‌های سطح‌بالا (داشبورد/سفارشات/جاب‌ها/Providerها/Tenantها) از قبل در `sidebar-menu.tsx` هستند؛ `orders/new` و `orders/[id]` طبق قرارداد مترونیک (صفحه‌ی لیست → دکمه/لینک ردیف) از داخل `orders/page.tsx` قابل دسترسی‌اند، نه به‌عنوان آیتم منوی جدا (مشابه الگوی `personnel/[id]/edit` در etebar که در تب‌ها نیست).
+- [x] **باگ واقعی پیدا و رفع شد:** `isActive()` در `sidebar-menu.tsx` از `pathname.startsWith(\`${path}/\`)` استفاده می‌کرد؛ چون `/dashboard` پیشوند همه‌ی مسیرهاست، آیتم «داشبورد» در **همه‌ی** زیرصفحه‌ها (سفارشات، جاب‌ها، ...) به‌اشتباه active نمایش داده می‌شد. رفع شد: مسیر `/dashboard` فقط با تطابق دقیق active می‌شود.
+- [x] بررسی RTL: `grep` برای `pl-/pr-/ml-/mr-/left-/right-` در `components/layout/` و `app/dashboard/**` هیچ نقضی نداشت؛ در ai-print از breadcrumb استفاده نشده (بدون نقض قانون ChevronLeft).
+- **تست شده:** `npx tsc --noEmit` پاک. در مرورگر با کاربر واقعی: قبل از فیکس در `/dashboard/orders` هم «داشبورد» هم «سفارشات» به‌صورت هم‌زمان `data-active=true` بودند؛ بعد از فیکس فقط «سفارشات» active است و در `/dashboard` فقط «داشبورد» active است. بدون خطای console.
 
 ### FE3-8 — typecheck/lint پاک
 - [ ] `cd apps/ai-print && npx tsc --noEmit` و `pnpm lint` بدون خطا (چک‌لیست تمپلیت).
