@@ -4,16 +4,28 @@
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Activity, FileImage, Package, ReceiptText } from 'lucide-react';
+import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis } from 'recharts';
 import { Container } from '@/components/common/container';
 import { Card, CardHeader, CardHeading, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { aippRequest } from '@/lib/aipp-client';
+import { toJalali } from '@atlas/persian-date';
 import type {
   AippAnalytics,
   AippMetrics,
+  AippOrdersTimeseriesPoint,
   AippProviderHealth,
   ApiEnvelope,
 } from '@/lib/aipp-types';
+
+const ordersChartConfig = {
+  count: { label: 'سفارش‌ها', color: 'var(--color-primary)' },
+} satisfies ChartConfig;
+
+const providerUsageChartConfig = {
+  total: { label: 'تعداد Job', color: 'var(--color-info)' },
+} satisfies ChartConfig;
 
 function toman(value: number): string {
   return new Intl.NumberFormat('fa-IR').format(value);
@@ -36,8 +48,18 @@ export default function DashboardPage() {
     queryFn: () => aippRequest<ApiEnvelope<AippMetrics>>('dashboard/metrics'),
   });
 
+  const ordersTimeseries = useQuery({
+    queryKey: ['aipp', 'dashboard', 'orders-timeseries'],
+    queryFn: () =>
+      aippRequest<ApiEnvelope<AippOrdersTimeseriesPoint[]>>('dashboard/orders-timeseries?days=30'),
+  });
+
   const analyticsData = analytics.data?.data;
   const providerData = providers.data?.data ?? [];
+  const ordersTimeseriesData = (ordersTimeseries.data?.data ?? []).map((point) => ({
+    ...point,
+    label: toJalali(point.date),
+  }));
   const metricData = metrics.data?.data;
 
   return (
@@ -229,6 +251,75 @@ export default function DashboardPage() {
                     </div>
                   ))}
                 </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Charts */}
+        <div className="grid gap-5 lg:gap-7.5 grid-cols-1 lg:grid-cols-2">
+          {/* Orders Over Time Chart */}
+          <Card>
+            <CardHeader>
+              <CardHeading>سفارش‌ها در ۳۰ روز اخیر</CardHeading>
+            </CardHeader>
+            <CardContent className="pb-7.5">
+              {ordersTimeseries.isLoading ? (
+                <div className="py-10 text-center text-sm text-muted-foreground">
+                  در حال بارگذاری...
+                </div>
+              ) : ordersTimeseriesData.length === 0 ? (
+                <div className="py-10 text-center text-sm text-muted-foreground">
+                  داده‌ای ثبت نشده است.
+                </div>
+              ) : (
+                <ChartContainer config={ordersChartConfig} className="h-[240px] w-full">
+                  <LineChart data={ordersTimeseriesData}>
+                    <CartesianGrid vertical={false} />
+                    <XAxis
+                      dataKey="label"
+                      tickLine={false}
+                      axisLine={false}
+                      tickMargin={8}
+                      interval={4}
+                    />
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <Line
+                      type="monotone"
+                      dataKey="count"
+                      stroke="var(--color-count)"
+                      strokeWidth={2}
+                      dot={false}
+                    />
+                  </LineChart>
+                </ChartContainer>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Provider Usage Chart */}
+          <Card>
+            <CardHeader>
+              <CardHeading>استفاده از Providerها (تعداد Job)</CardHeading>
+            </CardHeader>
+            <CardContent className="pb-7.5">
+              {providers.isLoading ? (
+                <div className="py-10 text-center text-sm text-muted-foreground">
+                  در حال بارگذاری...
+                </div>
+              ) : providerData.length === 0 ? (
+                <div className="py-10 text-center text-sm text-muted-foreground">
+                  داده‌ای ثبت نشده است.
+                </div>
+              ) : (
+                <ChartContainer config={providerUsageChartConfig} className="h-[240px] w-full">
+                  <BarChart data={providerData}>
+                    <CartesianGrid vertical={false} />
+                    <XAxis dataKey="provider" tickLine={false} axisLine={false} tickMargin={8} />
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <Bar dataKey="total" fill="var(--color-total)" radius={4} />
+                  </BarChart>
+                </ChartContainer>
               )}
             </CardContent>
           </Card>
