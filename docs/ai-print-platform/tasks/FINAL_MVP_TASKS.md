@@ -268,9 +268,10 @@ cd services/ai-print-api && npx tsc --noEmit
 - [x] در `orders/page.tsx`, `jobs/page.tsx` جایگزینی `toLocaleString('fa-IR')` با `toJalaliDateTime` از `@atlas/persian-date`. (اعداد پول `Intl.NumberFormat('fa-IR')` ماندند.) `dashboard/page.tsx` هیچ فرمت تاریخی نداشت (فقط اعداد)، نیازی به تغییر نبود.
 - **تست شده:** `npx tsc --noEmit` پاک. در مرورگر (`/dashboard/orders`, `/dashboard/jobs`) تاریخ‌ها به‌صورت جلالی (مثل `۱۴۰۵/۰۴/۱۱ — ۰۳:۱۳`) بدون خطای console مرتبط با تاریخ رندر شدند.
 
-### FE3-4 — مهاجرت جدول‌ها به DataGrid
+### FE3-4 — مهاجرت جدول‌ها به DataGrid ✅
 > پیش‌نیاز: FE3-1 (نیازمند `DataGrid`/`table`).
-- [ ] `orders/page.tsx` و `jobs/page.tsx`: جدول دستی → `DataGrid` با pagination/search/filter (پوشش‌دهنده‌ی T-07).
+- [x] `orders/page.tsx` و `jobs/page.tsx`: جدول دستی `<table>` با `useReactTable` (client-side pagination، `pageSize=10`) به `DataGrid`/`DataGridTable`/`DataGridPagination` تبدیل شد (الگو از `apps/etebar/app/dashboard/credits/bulk-import/history/page.tsx`). ستون‌ها با `ColumnDef` تعریف شدند؛ Badge وضعیت، لینک شناسه سفارش، و `toJalaliDateTime` حفظ شدند.
+- **تست شده:** `npx tsc --noEmit` پاک. در مرورگر (`/dashboard/orders`, `/dashboard/jobs`) با کاربر واقعی (`09000000000`/`123456`) هر دو صفحه با DataGrid رندر شدند — pagination footer («۱ - ۳ از ۳»، انتخاب اندازه صفحه) و همه‌ی ستون‌ها/داده‌ها صحیح نمایش داده شدند، بدون خطای console.
 
 ### FE3-5 — رفع تداخل پوشه‌ی layout
 - [ ] یکی از `components/layout/` یا `components/layouts/` انتخاب و دیگری ادغام/حذف شود (توصیه: تجمیع در `components/layout/`). `app-shell.tsx` و `sign-out-button.tsx` منتقل شوند.

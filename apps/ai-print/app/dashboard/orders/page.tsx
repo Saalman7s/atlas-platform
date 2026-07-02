@@ -1,13 +1,25 @@
-// Source: vendor/metronic/.../network/user-table/store-clients (pattern)
+// Source: apps/etebar/app/dashboard/credits/bulk-import/history/page.tsx (pattern)
 'use client';
 
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
+import {
+  ColumnDef,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  PaginationState,
+  useReactTable,
+} from '@tanstack/react-table';
 import { Container } from '@/components/common/container';
-import { Card, CardHeader, CardHeading, CardToolbar, CardTable } from '@/components/ui/card';
+import { Card, CardHeader, CardHeading, CardToolbar, CardTable, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertTitle } from '@/components/ui/alert';
+import { DataGrid } from '@/components/ui/data-grid';
+import { DataGridTable } from '@/components/ui/data-grid-table';
+import { DataGridPagination } from '@/components/ui/data-grid-pagination';
 import { aippRequest } from '@/lib/aipp-client';
 import type { AippOrderRow, ApiEnvelope } from '@/lib/aipp-types';
 import { toJalaliDateTime } from '@atlas/persian-date';
@@ -51,82 +63,98 @@ export default function OrdersPage() {
       aippRequest<ApiEnvelope<AippOrderRow[]>>('dashboard/orders?limit=50'),
   });
 
+  const data = orders.data?.data ?? [];
+
+  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
+
+  const columns = useMemo<ColumnDef<AippOrderRow>[]>(
+    () => [
+      {
+        accessorKey: 'id',
+        header: 'شناسه',
+        cell: ({ row }) => (
+          <Link
+            href={`/dashboard/orders/${row.original.id}`}
+            className="font-mono text-xs text-primary hover:underline"
+          >
+            {row.original.id.slice(0, 8)}
+          </Link>
+        ),
+      },
+      {
+        accessorKey: 'status',
+        header: 'وضعیت',
+        cell: ({ row }) => (
+          <Badge variant={getStatusVariant(row.original.status)}>
+            {getStatusLabel(row.original.status)}
+          </Badge>
+        ),
+      },
+      {
+        accessorKey: 'priority',
+        header: 'اولویت',
+        cell: ({ row }) => <span className="text-foreground">{row.original.priority}</span>,
+      },
+      {
+        accessorKey: 'totalPrice',
+        header: 'قیمت',
+        cell: ({ row }) => (
+          <span className="font-medium">{formatNumber(row.original.totalPrice)}</span>
+        ),
+      },
+      {
+        accessorKey: 'createdAt',
+        header: 'زمان ایجاد',
+        cell: ({ row }) => (
+          <span className="text-muted-foreground">{toJalaliDateTime(row.original.createdAt)}</span>
+        ),
+      },
+    ],
+    [],
+  );
+
+  const table = useReactTable({
+    data,
+    columns,
+    pageCount: Math.ceil(data.length / pagination.pageSize),
+    state: { pagination },
+    onPaginationChange: setPagination,
+    getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    manualPagination: false,
+  });
+
   return (
     <Container>
-      <Card>
-        <CardHeader>
-          <CardHeading>لیست سفارش‌ها</CardHeading>
-          <CardToolbar>
-            <Button variant="primary" asChild>
-              <Link href="/dashboard/orders/new">سفارش جدید</Link>
-            </Button>
-          </CardToolbar>
-        </CardHeader>
+      <DataGrid table={table} recordCount={data.length} isLoading={orders.isLoading}>
+        <Card>
+          <CardHeader>
+            <CardHeading>لیست سفارش‌ها</CardHeading>
+            <CardToolbar>
+              <Button variant="primary" asChild>
+                <Link href="/dashboard/orders/new">سفارش جدید</Link>
+              </Button>
+            </CardToolbar>
+          </CardHeader>
 
-        {orders.isError && (
-          <div className="px-7.5 py-5">
-            <Alert variant="destructive">
-              <AlertTitle>دریافت لیست سفارش‌ها ناموفق بود.</AlertTitle>
-            </Alert>
-          </div>
-        )}
+          {orders.isError && (
+            <div className="px-7.5 py-5">
+              <Alert variant="destructive">
+                <AlertTitle>دریافت لیست سفارش‌ها ناموفق بود.</AlertTitle>
+              </Alert>
+            </div>
+          )}
 
-        <CardTable>
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead>
-                <tr className="border-b border-border">
-                  <th className="px-4 py-3 text-start font-medium text-muted-foreground">شناسه</th>
-                  <th className="px-4 py-3 text-start font-medium text-muted-foreground">وضعیت</th>
-                  <th className="px-4 py-3 text-start font-medium text-muted-foreground">اولویت</th>
-                  <th className="px-4 py-3 text-start font-medium text-muted-foreground">قیمت</th>
-                  <th className="px-4 py-3 text-start font-medium text-muted-foreground">زمان ایجاد</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(orders.data?.data ?? []).map((order) => (
-                  <tr key={order.id} className="border-b border-border hover:bg-muted/30">
-                    <td className="px-4 py-3.5">
-                      <Link 
-                        href={`/dashboard/orders/${order.id}`}
-                        className="font-mono text-xs text-primary hover:underline"
-                      >
-                        {order.id.slice(0, 8)}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <Badge variant={getStatusVariant(order.status)}>
-                        {getStatusLabel(order.status)}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <span className="text-foreground">{order.priority}</span>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <span className="font-medium">{formatNumber(order.totalPrice)}</span>
-                    </td>
-                    <td className="px-4 py-3.5 text-muted-foreground">{toJalaliDateTime(order.createdAt)}</td>
-                  </tr>
-                ))}
-                {orders.isLoading && (
-                  <tr>
-                    <td className="px-4 py-10 text-center text-muted-foreground" colSpan={5}>
-                      در حال بارگذاری...
-                    </td>
-                  </tr>
-                )}
-                {!orders.isLoading && (orders.data?.data ?? []).length === 0 && (
-                  <tr>
-                    <td className="px-4 py-10 text-center text-muted-foreground" colSpan={5}>
-                      هنوز سفارشی ثبت نشده است.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </CardTable>
-      </Card>
+          <CardTable>
+            <DataGridTable />
+          </CardTable>
+
+          <CardFooter>
+            <DataGridPagination />
+          </CardFooter>
+        </Card>
+      </DataGrid>
     </Container>
   );
 }
