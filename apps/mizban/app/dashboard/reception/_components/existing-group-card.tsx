@@ -8,14 +8,20 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { KeenIcon } from '@/components/ui/keenicons'
 import { ageGroupLabels, genderLabels } from '@/lib/constants/person'
+import { useAssignCards, useReassignLostCard } from '@/hooks/use-reception'
 import { MemberForm } from './member-form'
 
+type CardInfo = { number: number; status: string } | null
+
 type Supervisor = {
+  id: string
   firstName: string
   lastName: string
   nationalCode: string | null
   mobile: string | null
   gender: string
+  ageGroup: string
+  card?: CardInfo
 }
 
 type Member = {
@@ -27,6 +33,39 @@ type Member = {
   ageGroup: string
   relationToSupervisor: string | null
   isSupervisor: boolean
+  card?: CardInfo
+}
+
+function PersonCardStatus({
+  person,
+  onReassigned,
+}: {
+  person: { id: string; card?: CardInfo }
+  onReassigned: (personId: string, card: CardInfo) => void
+}) {
+  const reassign = useReassignLostCard()
+
+  if (person.card) {
+    return (
+      <div className="flex items-center gap-1.5">
+        <Badge variant="primary">کارت #{person.card.number}</Badge>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={reassign.isPending}
+          onClick={() =>
+            reassign.mutate(person.id, {
+              onSuccess: (res) => onReassigned(person.id, res.data),
+            })
+          }
+        >
+          گم شد؟ صدور مجدد
+        </Button>
+      </div>
+    )
+  }
+  return <Badge variant="outline">بدون کارت</Badge>
 }
 
 export function ExistingGroupCard({
@@ -36,10 +75,30 @@ export function ExistingGroupCard({
   group: { id: string; code: number; supervisor: unknown; members: unknown[] }
   justCreated?: boolean
 }) {
-  const supervisor = group.supervisor as Supervisor | null
+  const [supervisor, setSupervisor] = useState<Supervisor | null>(group.supervisor as Supervisor | null)
   const allMembers = (group.members as Member[]) ?? []
   const [members, setMembers] = useState<Member[]>(allMembers.filter((m) => !m.isSupervisor))
   const [showForm, setShowForm] = useState(false)
+  const assignCards = useAssignCards(group.id)
+
+  function applyAssignedGroup(updatedGroup: { supervisor: unknown; members: unknown[] }) {
+    const newSupervisor = updatedGroup.supervisor as Supervisor | null
+    const newMembers = ((updatedGroup.members as Member[]) ?? []).filter((m) => !m.isSupervisor)
+    setSupervisor(newSupervisor)
+    setMembers(newMembers)
+  }
+
+  function reassignPersonCard(personId: string, card: CardInfo) {
+    if (supervisor && supervisor.id === personId) {
+      setSupervisor({ ...supervisor, card })
+      return
+    }
+    setMembers((prev) => prev.map((m) => (m.id === personId ? { ...m, card } : m)))
+  }
+
+  const pendingCardCount =
+    (supervisor && supervisor.ageGroup === 'OVER_10' && !supervisor.card ? 1 : 0) +
+    members.filter((m) => m.ageGroup === 'OVER_10' && !m.card).length
 
   return (
     <div className="space-y-3">
@@ -59,6 +118,22 @@ export function ExistingGroupCard({
           <CardHeading>
             <CardTitle>گروه شماره {group.code}</CardTitle>
           </CardHeading>
+          {pendingCardCount > 0 && (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              disabled={assignCards.isPending}
+              onClick={() =>
+                assignCards.mutate(undefined, {
+                  onSuccess: (res) => applyAssignedGroup(res.data.group),
+                })
+              }
+            >
+              <KeenIcon icon="tag" className="me-1 text-xs" />
+              صدور کارت ({pendingCardCount} نفر)
+            </Button>
+          )}
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
           {supervisor && (
@@ -67,6 +142,7 @@ export function ExistingGroupCard({
               <span>کد ملی: <span className="font-mono">{supervisor.nationalCode}</span></span>
               <span>موبایل: <span className="font-mono">{supervisor.mobile}</span></span>
               <Badge variant="secondary">{genderLabels[supervisor.gender]}</Badge>
+              <PersonCardStatus person={supervisor} onReassigned={reassignPersonCard} />
             </div>
           )}
 
@@ -90,6 +166,7 @@ export function ExistingGroupCard({
                     <Badge variant={m.ageGroup === 'UNDER_10' ? 'outline' : 'secondary'}>{ageGroupLabels[m.ageGroup]}</Badge>
                     {m.relationToSupervisor && <span className="text-muted-foreground">{m.relationToSupervisor}</span>}
                     {m.nationalCode && <span className="font-mono text-muted-foreground">{m.nationalCode}</span>}
+                    {m.ageGroup === 'OVER_10' && <PersonCardStatus person={m} onReassigned={reassignPersonCard} />}
                   </li>
                 ))}
               </ul>

@@ -4,7 +4,7 @@
 > مرجع دامنه: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — **در ابتدای هر تسک بخوان.**
 > مرجع قوانین فرانت: [`docs/core/AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md) | migration: [`docs/etebar/DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md)
 >
-> **وضعیت فعلی:** فاز ۰ کامل (F0-1..F0-5)، F1-1 (مدیریت دوره)، F1-2 (پذیرش: ساخت گروه + سرپرست) و F1-3 (پذیرش: افزودن اعضای گروه) تکمیل شده‌اند (commits تا `181b7b8` روی `claude/gracious-jackson-05d741` + کار این session — هنوز در حال merge به `main`). **تسک بعدی: F1-4 (صدور کارت تردد).**
+> **وضعیت فعلی:** فاز ۰ کامل (F0-1..F0-5)، F1-1 (مدیریت دوره)، F1-2 (پذیرش: ساخت گروه + سرپرست)، F1-3 (پذیرش: افزودن اعضای گروه) و F1-4 (صدور کارت تردد) تکمیل شده‌اند — هنوز در حال merge به `main`. **تسک بعدی: F1-5 (تردد: ثبت ورود).**
 
 ---
 
@@ -144,10 +144,12 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 - **پیاده‌سازی:** `POST /api/reception/groups/[id]/members` + سرویس `addMemberToGroup`/`findPersonByNationalCode`/`getGroupOrThrow` در `group-service.ts`؛ UI: `MemberForm` (جدید) داخل `ExistingGroupCard`، هم برای گروه تازه‌ساخته‌شده (`justCreated`) و هم رکورد موجود؛ لیست اعضا با فیلتر `isSupervisor` (سرپرست در رابطه‌ی `Group.members` هم هست ولی در UI به‌عنوان عضو جدا نشان داده نمی‌شود).
 - **تست شد (مرورگر):** ثبت گروه جدید → افزودن عضو → نمایش در لیست؛ افزودن عضو با کد ملی تکراری (هم‌نام با سرپرست) → خطای ۴۰۹ صحیح بدون افزودن؛ `npx tsc --noEmit` پاک.
 
-### F1-4 — صدور کارت تردد
-- [ ] endpoint `assign-card`: کوچک‌ترین شماره‌ی آزاد در `[cardStart..cardEnd]` دوره را به یک `Person` **بالای ۱۰ سال** بدهد (ساخت `Card`, `@@unique(eventId,number)`).
-- [ ] صدور کارت برای سرپرست و همه‌ی اعضای بالای ۱۰ سال؛ نمایش شماره‌ها در برگه‌ی گروه.
-- [ ] مدیریت خطای «بازه پر شد» و امکان علامت‌گذاری کارت `LOST` + تخصیص شماره‌ی جدید.
+### F1-4 — صدور کارت تردد ✅
+- [x] endpoint `assign-card`: کوچک‌ترین شماره‌ی آزاد در `[cardStart..cardEnd]` دوره را به یک `Person` **بالای ۱۰ سال** بدهد (ساخت `Card`, `@@unique(eventId,number)`).
+- [x] صدور کارت برای سرپرست و همه‌ی اعضای بالای ۱۰ سال؛ نمایش شماره‌ها در برگه‌ی گروه.
+- [x] مدیریت خطای «بازه پر شد» و امکان علامت‌گذاری کارت `LOST` + تخصیص شماره‌ی جدید.
+- **پیاده‌سازی:** `lib/services/card-service.ts` (`assignCardsForGroup` اتمیک برای کل گروه در یک `$transaction` — اگر شماره‌ی آزاد کافی نبود `RangeFullError` و کل عملیات rollback می‌شود؛ `reassignLostCard` کارت فعلی را `LOST`+`personId=null` می‌کند و شماره‌ی جدید تخصیص می‌دهد چون `Card.personId` یکتاست). API: `POST /api/reception/groups/[id]/assign-card`، `POST /api/reception/persons/[id]/cards/lost`. UI: دکمه‌ی «صدور کارت (N نفر)» در هدر `ExistingGroupCard` (فقط وقتی نفر بدون کارت هست) + بج شماره‌ی کارت/دکمه‌ی «گم شد؟ صدور مجدد» کنار هر فرد بالای ۱۰ سال؛ چون `group` state محلی است نه react-query، پاسخ mutation مستقیماً state را به‌روزرسانی می‌کند (نه فقط invalidate).
+- **تست شد (مرورگر، seed data):** ساخت گروه جدید → صدور کارت سرپرست → کارت #100 (اولین شماره‌ی بازه) صادر و بج نمایش داده شد؛ کلیک «گم شد؟» → کارت #100 باطل و #101 صادر شد؛ `npx tsc --noEmit` پاک.
 
 ### F1-5 — تردد (Gate): ثبت ورود
 - [ ] صفحه‌ی تردد با فیلد **auto-focus شماره کارت** (تایپ/بارکد، Enter = ثبت).

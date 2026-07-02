@@ -4,7 +4,14 @@ import type { AddMemberValues, CreateGroupValues } from '@/lib/validations/recep
 export async function findGroupByNationalCode(tenantId: string, eventId: string, nationalCode: string) {
   const supervisor = await db.person.findFirst({
     where: { tenantId, eventId, nationalCode, isSupervisor: true },
-    include: { group: { include: { supervisor: true, members: true } } },
+    include: {
+      group: {
+        include: {
+          supervisor: { include: { card: true } },
+          members: { include: { card: true } },
+        },
+      },
+    },
   })
   return supervisor?.group ?? null
 }
@@ -55,7 +62,10 @@ export async function createGroupWithSupervisor(
     const updated = await tx.group.update({
       where: { id: group.id },
       data: { supervisorId: supervisor.id },
-      include: { supervisor: true, members: true },
+      include: {
+        supervisor: { include: { card: true } },
+        members: { include: { card: true } },
+      },
     })
 
     return updated

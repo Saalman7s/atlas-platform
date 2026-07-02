@@ -60,3 +60,37 @@ export function useAddMember(groupId: string) {
     onError: (e: Error) => toast.error(e.message),
   })
 }
+
+export function useAssignCards(groupId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/reception/groups/${groupId}/assign-card`, { method: 'POST' })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در صدور کارت')
+      return json
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      toast.success('کارت‌ها با موفقیت صادر شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useReassignLostCard() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (personId: string) => {
+      const res = await fetch(`/api/reception/persons/${personId}/cards/lost`, { method: 'POST' })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در تخصیص کارت جدید')
+      return json
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      toast.success('کارت گم‌شده باطل و شماره‌ی جدید صادر شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
