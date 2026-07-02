@@ -1,5 +1,5 @@
 import { db } from '@/lib/db'
-import type { CreateGroupValues } from '@/lib/validations/reception'
+import type { AddMemberValues, CreateGroupValues } from '@/lib/validations/reception'
 
 export async function findGroupByNationalCode(tenantId: string, eventId: string, nationalCode: string) {
   const supervisor = await db.person.findFirst({
@@ -59,5 +59,41 @@ export async function createGroupWithSupervisor(
     })
 
     return updated
+  })
+}
+
+export async function getGroupOrThrow(tenantId: string, eventId: string, groupId: string) {
+  const group = await db.group.findFirst({ where: { id: groupId, tenantId, eventId } })
+  if (!group) throw new Error('گروه یافت نشد')
+  return group
+}
+
+export async function findPersonByNationalCode(tenantId: string, eventId: string, nationalCode: string) {
+  return db.person.findFirst({ where: { tenantId, eventId, nationalCode } })
+}
+
+/**
+ * BR-03: زیر ۱۰ سال ثبت می‌شود ولی در مرحله‌ی صدور کارت نادیده گرفته می‌شود (این‌جا فقط ثبت است).
+ */
+export async function addMemberToGroup(
+  tenantId: string,
+  eventId: string,
+  createdById: string,
+  data: AddMemberValues
+) {
+  return db.person.create({
+    data: {
+      tenantId,
+      eventId,
+      groupId: data.groupId,
+      firstName: data.firstName,
+      lastName: data.lastName,
+      nationalCode: data.nationalCode || null,
+      gender: data.gender,
+      ageGroup: data.ageGroup,
+      relationToSupervisor: data.relationToSupervisor || null,
+      isSupervisor: false,
+      createdById,
+    },
   })
 }

@@ -18,7 +18,13 @@ function FieldError({ message }: { message?: string }) {
   return <p className="text-destructive text-xs mt-1">{message}</p>
 }
 
-export function SupervisorForm({ nationalCode, onSuccess }: { nationalCode: string; onSuccess: () => void }) {
+export function SupervisorForm({
+  nationalCode,
+  onSuccess,
+}: {
+  nationalCode: string
+  onSuccess: (group: { id: string; code: number; supervisor: unknown; members: unknown[] }) => void
+}) {
   const createMutation = useCreateGroup()
 
   const { register, control, handleSubmit, reset, formState: { errors } } = useForm<CreateGroupValues>({
@@ -42,8 +48,8 @@ export function SupervisorForm({ nationalCode, onSuccess }: { nationalCode: stri
   }, [nationalCode, reset])
 
   async function onSubmit(values: CreateGroupValues) {
-    await createMutation.mutateAsync(values)
-    onSuccess()
+    const res = await createMutation.mutateAsync(values)
+    onSuccess(res.data)
   }
 
   return (

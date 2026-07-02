@@ -12,7 +12,11 @@ import { useLookupNationalCode } from '@/hooks/use-reception'
 import { ExistingGroupCard } from './existing-group-card'
 import { SupervisorForm } from './supervisor-form'
 
-type LookupResult = { found: boolean; group: { code: number; supervisor: unknown; members: unknown[] } | null }
+type LookupResult = {
+  found: boolean
+  group: { id: string; code: number; supervisor: unknown; members: unknown[] } | null
+  justCreated?: boolean
+}
 
 export function ReceptionPanel({ eventName }: { eventName: string }) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -85,10 +89,15 @@ export function ReceptionPanel({ eventName }: { eventName: string }) {
         </CardContent>
       </Card>
 
-      {result?.found && result.group && <ExistingGroupCard group={result.group} />}
+      {result?.found && result.group && (
+        <ExistingGroupCard group={result.group} justCreated={result.justCreated} />
+      )}
 
       {result && !result.found && (
-        <SupervisorForm nationalCode={nationalCode} onSuccess={reset} />
+        <SupervisorForm
+          nationalCode={nationalCode}
+          onSuccess={(group) => setResult({ found: true, group, justCreated: true })}
+        />
       )}
     </div>
   )
