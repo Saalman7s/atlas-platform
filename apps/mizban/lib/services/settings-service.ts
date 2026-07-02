@@ -1,0 +1,36 @@
+import { db } from '@/lib/db'
+import type { UpdateSettingsValues } from '@/lib/validations/settings'
+
+export async function getSettings(tenantId: string) {
+  const settings = await db.tenantSettings.findUnique({
+    where: { tenantId },
+    include: { tenant: { select: { venueType: true } } },
+  })
+  if (!settings) throw new Error('NOT_FOUND: تنظیمات مستأجر یافت نشد')
+  return settings
+}
+
+export async function updateSettings(tenantId: string, data: UpdateSettingsValues) {
+  await getSettings(tenantId)
+
+  return db.$transaction(async (tx) => {
+    await tx.tenant.update({
+      where: { id: tenantId },
+      data: { venueType: data.venueType },
+    })
+    return tx.tenantSettings.update({
+      where: { tenantId },
+      data: {
+        venueName: data.venueName,
+        logoUrl: data.logoUrl || null,
+        defaultCardStart: data.defaultCardStart,
+        defaultCardCount: data.defaultCardCount,
+        requireMobile: data.requireMobile,
+        enableDeposits: data.enableDeposits,
+        enableCharity: data.enableCharity,
+        enableCameraScan: data.enableCameraScan,
+      },
+      include: { tenant: { select: { venueType: true } } },
+    })
+  })
+}

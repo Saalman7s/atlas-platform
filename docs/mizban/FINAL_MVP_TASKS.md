@@ -4,7 +4,7 @@
 > مرجع دامنه: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — **در ابتدای هر تسک بخوان.**
 > مرجع قوانین فرانت: [`docs/core/AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md) | migration: [`docs/etebar/DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md)
 >
-> **وضعیت فعلی:** فاز ۰ کامل (F0-1..F0-5)، F1-1 (مدیریت دوره)، F1-2 (پذیرش: ساخت گروه + سرپرست)، F1-3 (پذیرش: افزودن اعضای گروه)، F1-4 (صدور کارت تردد)، F1-5 (تردد: ثبت ورود) و F1-6 (داشبورد آمار) تکمیل شده‌اند — هنوز در حال merge به `main`. **تسک بعدی: F1-7 (تنظیمات پایه).**
+> **وضعیت فعلی:** فاز ۰ کامل (F0-1..F0-5) و F1-1 تا F1-7 (مدیریت دوره، پذیرش، صدور کارت، تردد، داشبورد آمار، تنظیمات پایه + مدیریت کاربران) تکمیل شده‌اند. **تسک بعدی: F1-8 (اختیاری، اسکن با دوربین) یا شروع فاز ۲ (امانات).**
 
 ---
 
@@ -164,9 +164,11 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 - **کپی‌شده برای این تسک (در etebar بودند، در mizban نبودند):** `hooks/use-debounce.ts`, `hooks/use-debounced-search.ts`, `components/common/list-toolbar.tsx`, `components/common/empty-state.tsx` (+ `public/media/illustrations/2.svg`, `2-dark.svg`).
 - **تست شد (مرورگر، داده‌ی seed/تستی موجود):** لاگین `admin`، کارت‌های آمار با اعداد درست (۲ گروه، ۳ نفر، ۱ کارت صادرشده، ۲ ورود امروز)، جستجوی «100» در جدول افراد → فقط فرد صاحب کارت #۱۰۰ برگشت؛ بدون خطای console؛ `npx tsc --noEmit` پاک.
 
-### F1-7 — تنظیمات پایه
-- [ ] صفحه‌ی `TenantSettings`: نام/نوع مجموعه، لوگو، بازه‌ی کارت پیش‌فرض، الزام موبایل، فعال/غیرفعال امانات و خیرات، فلگ اسکن دوربین.
-- [ ] مدیریت کاربران مستأجر (ADMIN): ساخت/غیرفعال‌سازی کاربر با نقش.
+### F1-7 — تنظیمات پایه ✅
+- [x] صفحه‌ی `TenantSettings`: نام/نوع مجموعه، لوگو، بازه‌ی کارت پیش‌فرض، الزام موبایل، فعال/غیرفعال امانات و خیرات، فلگ اسکن دوربین.
+- [x] مدیریت کاربران مستأجر (ADMIN): ساخت/غیرفعال‌سازی کاربر با نقش.
+- **پیاده‌سازی:** `lib/services/settings-service.ts` (`updateSettings` در `$transaction` چون `venueType` روی `Tenant` و بقیه‌ی فیلدها روی `TenantSettings` هستند) + `lib/services/user-service.ts` (`listUsers` با pagination/جستجوی سمت سرور، `createUser` با هش bcrypt، `setUserActive`). API: `GET/PATCH /api/settings`، `GET/POST /api/users`، `PATCH /api/users/[id]` (غیرمجاز برای غیرفعال‌کردن حساب خود کاربر). UI: `app/dashboard/settings/_components/settings-form.tsx` (RHF + zod، `Switch` کپی‌شده از etebar چون در mizban نبود — دپندنسی `@radix-ui/react-switch` هم اضافه شد) و `app/dashboard/users/_components/{users-table,user-form-dialog,new-user-button}.tsx` (الگوی DataGrid سمت سرور از `persons-table.tsx` + Dialog برای فرم ایجاد). ثابت‌های `venueTypeLabels`/`roleLabels` در `lib/constants/tenant.ts`.
+- **تست شد (مرورگر، seed data):** لاگین `admin` → تنظیمات: مقادیر فعلی (`مسجد نمونه`، نوع مسجد، بازه‌ی ۱۰۰–۵۹۹) درست بارگذاری شد؛ تغییر `enableCharity` و ذخیره → توست موفقیت + مقدار در DB تأیید شد (بعد به `false` برگردانده شد). کاربران: لیست seed (admin/reception/gate) درست نمایش داده شد؛ ساخت کاربر جدید با نقش پذیرش → ثبت در DB با پسورد هش‌شده + توست موفقیت؛ غیرفعال‌سازی → بج «غیرفعال» + توست؛ کاربر تستی بعد از تأیید حذف شد. بدون خطای console؛ `npx tsc --noEmit` پاک.
 
 ### F1-8 — (اختیاری) اسکن با دوربین موبایل
 - [ ] کامپوننت اسکن بارکد با دوربین (`@zxing/browser` یا `html5-qrcode`) پشت فلگ `enableCameraScan`؛ خروجی را در همان فیلد کد ملی/شماره کارت بگذارد. **غیرضروری برای MVP.**
