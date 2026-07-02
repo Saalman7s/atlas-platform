@@ -4,7 +4,7 @@
 > مرجع دامنه: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — **در ابتدای هر تسک بخوان.**
 > مرجع قوانین فرانت: [`docs/core/AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md) | migration: [`docs/etebar/DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md)
 >
-> **وضعیت فعلی:** F0-1، F0-2، F0-3 تکمیل شده‌اند (commits: `2ab5eda`, `048cc58` روی `main`). **تسک بعدی: F0-4 (UI پایه)**.
+> **وضعیت فعلی:** F0-1، F0-2، F0-3، F0-4 تکمیل شده‌اند (commits: `2ab5eda`, `048cc58`, `7d03697` روی `main`). **تسک بعدی: F0-5 (Docker + بکاپ)**.
 
 ---
 
@@ -99,10 +99,14 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 - **تست شد:** لاگین password روی seed data (`superadmin`/`admin`)، session حامل `role`+`tenantId`، رد رمز اشتباه، ریدایرکت `/dashboard` بدون لاگین به `/login`.
 - **commit:** `048cc58`
 
-### F0-4 — UI پایه (طبق AGENT_TEMPLATE)
-- [ ] کپی کامپوننت‌های پایه از `apps/etebar/components/ui/` (`input`, `select`, `button`, `card`, `table`/`data-grid*`, `toolbar`, `sonner`, `jalali-date-picker`, `keenicons`) با کامنت `// Source:`.
-- [ ] layout داشبورد (sidebar/header/footer)، `providers.tsx` (React Query + Theme)، RTL + جلالی.
-- [ ] منوی کناری با آیتم‌های ماژول‌ها (پذیرش/تردد/امانات/دوره‌ها/تنظیمات) بر اساس نقش.
+### F0-4 — UI پایه (طبق AGENT_TEMPLATE) ✅
+- [x] کپی کامپوننت‌های پایه از `apps/etebar/components/ui/` (`input`, `select`, `button`, `card`, `table`/`data-grid*`, `toolbar`, `sonner`, `jalali-date-picker`, `keenicons` + وابستگی‌ها: `dialog`, `command`, `badge`, `checkbox`, `dropdown-menu`, `sheet`, `accordion-menu`, `popover`, `separator`, `skeleton`, `label`, `alert`, `user-avatar`) با کامنت `// Source:`.
+- [x] layout داشبورد (`sidebar`/`header`/`footer` در `apps/mizban/components/layouts/`)، `providers.tsx` (از قبل در F0-1 بود)، RTL + جلالی. استایل Metronic (`styles/metronic/*`, keenicons fonts) کپی و در `globals.css` وایر شد؛ design token‌ها (`--mono`, `border-border`, ...) برگردانده شدند.
+- [x] منوی کناری (`config/menu.ts`) با آیتم‌های ماژول‌ها (پذیرش/تردد/امانات/دوره‌ها/کاربران/تنظیمات) بر اساس نقش (`SUPERADMIN/ADMIN/RECEPTION/GATE/DEPOSIT`).
+- [x] صفحه‌ی `/login` + `/login/layout.tsx` (فرم username/password، برندینگ mizban بدون تصویر اختصاصی) و `/dashboard/layout.tsx` + `/dashboard/page.tsx` اضافه شدند — این‌ها در چک‌لیست اصلی نبودند اما پیش‌نیاز تست مرورگری F0-4 بودند (F0-3 فقط auth بک‌اند را تست کرده بود، UI نداشت). `app/page.tsx` به redirect واقعی (`/dashboard` یا `/login`) تبدیل شد.
+- **دپندنسی‌های اضافه‌شده:** `radix-ui` (متاپکیج، برای `@radix-ui/react-*` استفاده‌شده در کامپوننت‌های کپی‌شده)، `@radix-ui/react-accordion` (به‌صورت مستقیم چون در hoist ریشه نبود)، `cmdk`.
+- **NotificationBell و HeaderOrganizationSwitcher** از هدر حذف نشدند بلکه به‌صورت JSX-comment با TODO نگه داشته شدند (اولی چون mizban ماژول اعلان‌ها ندارد، دومی چون سوییچ مستأجر به F4-1 موکول شده).
+- **تست شد:** `npx tsc --noEmit` پاک؛ `pnpm lint` در کل مونوریپو (نه فقط mizban) به‌خاطر حذف `next lint` در Next.js 16 شکسته است — پیش از این تسک هم همین‌طور بوده (etebar هم `eslint.config` ندارد)؛ خارج از scope این تسک. لاگین با seed (`admin`/`123456`) در مرورگر تست شد؛ sidebar بر اساس نقش ADMIN، breadcrumb، user-menu و footer درست رندر شدند.
 
 ### F0-5 — Docker + بکاپ
 - [ ] سرویس `mizban` (Next standalone) + `postgres:16` در `docker-compose.prod.yml` (پورت prod 3015، DB `mizban_db`).
