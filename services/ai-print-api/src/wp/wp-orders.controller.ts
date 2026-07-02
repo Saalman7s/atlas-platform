@@ -81,6 +81,22 @@ export class WpOrdersController {
     return this.wpOrdersService.releaseHq(tenant, id);
   }
 
+  @Post(':id/cancel')
+  async cancelOrder(
+    @CurrentTenant() tenant: { id: string },
+    @Param('id') id: string,
+  ) {
+    return this.wpOrdersService.cancelOrder(tenant, id);
+  }
+
+  @Post(':id/retry')
+  async retryOrder(
+    @CurrentTenant() tenant: { id: string },
+    @Param('id') id: string,
+  ) {
+    return this.wpOrdersService.retryOrder(tenant, id);
+  }
+
   @Post(':id/complete')
   async markCompleted(
     @CurrentTenant() tenant: { id: string },

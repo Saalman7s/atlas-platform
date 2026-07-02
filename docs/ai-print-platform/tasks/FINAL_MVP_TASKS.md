@@ -277,9 +277,12 @@ cd services/ai-print-api && npx tsc --noEmit
 - [x] بررسی شد: `app/dashboard/layout.tsx` فقط از `components/layout/demo8-layout.tsx` (مترونیک) استفاده می‌کند؛ `components/layouts/app-shell.tsx` و `sign-out-button.tsx` هیچ importer‌ای در کل کدبیس نداشتند (کد قدیمی/orphan از قبل مهاجرت به تمپلیت مترونیک؛ عملکرد signout مشابه از قبل در `components/layout/sidebar-footer.tsx` وجود دارد). طبق توصیه‌ی سند، دو فایل با `git mv` به `components/layout/` منتقل شدند و پوشه‌ی خالی `components/layouts/` حذف شد.
 - **تست شده:** `npx tsc --noEmit` پاک (چون فایل‌ها بلااستفاده بودند، انتقال تأثیری بر build نداشت).
 
-### FE3-6 — صفحه‌ی جزئیات سفارش (رفع لینک شکسته C-8 / T-03)
-- [ ] ساخت `app/dashboard/orders/[id]/page.tsx` با الگوی Detail+Tabs مترونیک (Overview / Jobs / Files / History).
-- [ ] دکمه‌های Cancel / Retry / Download (TIFF) و timeline وضعیت.
+### FE3-6 — صفحه‌ی جزئیات سفارش (رفع لینک شکسته C-8 / T-03) ✅
+- [x] `app/dashboard/orders/[id]/layout.tsx` + `page.tsx` (Overview) + `jobs/page.tsx` + `files/page.tsx` + `history/page.tsx` با الگوی Detail+Tabs مترونیک (`components/order-context.tsx` برای اشتراک داده بین تب‌ها، الگو از `apps/etebar/app/dashboard/personnel/[id]/`). لینک شکسته‌ی قبلی `orders/page.tsx → orders/[id]` حالا کار می‌کند (رفع C-8/T-03).
+- [x] دکمه‌های Cancel / Retry / Download (TIFF) در Toolbar لایه‌ی جزئیات (نمایش شرطی بر اساس وضعیت سفارش) + تب History با timeline رویدادهای سفارش (ایجاد → شروع/پایان هر Job → وضعیت فعلی).
+- **Backend لازم اضافه شد** (چون endpoint معادل وجود نداشت): `POST /api/v1/orders/:id/cancel` و `POST /api/v1/orders/:id/retry` در `wp-orders.controller.ts`/`wp-orders.service.ts` — `cancelOrder` از `ordersService.transitionTo` (state machine موجود) استفاده می‌کند؛ `retryOrder` فقط از وضعیت `FAILED` مجاز است، prompt را دوباره از `order.services`/`customPrompt`/`modelTier` می‌سازد (همان منطق `submitOrder`) و job جدید enqueue می‌کند. Endpoint موجود `GET /orders/:id` (`getOrderStatus`) و `POST /orders/:id/release` بدون تغییر مصرف شدند.
+- [x] `lib/aipp-types.ts`: نوع `AippOrderDetail` جدید (فیلدهای کامل سفارش/job/file) اضافه و `AippOrderStatus` بازتعریف شد.
+- **تست شده:** `npx tsc --noEmit` هر دو سمت (API + dashboard) پاک (برای API لازم بود پکیج‌های `@aipp/core`/`@aipp/prompt-engine`/`@atlas/wp`/`@aipp/ai-providers`/`@aipp/image-pipeline` که در این worktree build نشده بودند، build شوند — قبل از تغییرات من هم همین خطاها بودند، ربطی به این تسک نداشت). در مرورگر با سفارش واقعی (`PRINT_READY`, ۱ Job، ۳ فایل): هر ۴ تب رندر شدند، دکمه‌ی «دانلود فایل چاپ (TIFF)» واقعاً `POST /orders/:id/release` زد و presigned URL تازه‌ی MinIO را در تب جدید باز کرد، بدون خطای console. **محدودیت:** endpointهای جدید `cancel`/`retry` را نتوانستم از طریق کانتینر dev زنده تست کنم چون کانتینر `atlas-ai-print-api-dev` main checkout را mount می‌کند نه این worktree را (محدودیت شناخته‌شده، مستند در session قبلی)؛ صحت از طریق تطابق دقیق با الگوی endpointهای مشابه موجود (`markPaid`/`releaseHq`) و `tsc` تأیید شد.
 
 ### FE3-7 — منو و ناوبری
 - [ ] افزودن آیتم‌های لازم به `sidebar-menu.tsx`؛ اطمینان از اینکه همه‌ی صفحات از منو قابل دسترسی‌اند.
