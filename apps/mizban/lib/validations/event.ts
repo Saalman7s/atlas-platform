@@ -1,0 +1,22 @@
+import { z } from 'zod'
+
+const isoDate = z.string().refine((v) => !isNaN(Date.parse(v)), 'تاریخ نامعتبر است')
+
+export const createEventSchema = z
+  .object({
+    name: z.string().trim().min(2, 'نام دوره باید حداقل ۲ کاراکتر باشد').max(150),
+    startDate: isoDate,
+    endDate: isoDate,
+    cardStart: z.number().int().min(1, 'شماره شروع کارت باید حداقل ۱ باشد'),
+    cardCount: z.number().int().min(1, 'تعداد کارت باید حداقل ۱ باشد'),
+  })
+  .refine((v) => new Date(v.endDate) >= new Date(v.startDate), {
+    message: 'تاریخ پایان باید بعد از تاریخ شروع باشد',
+    path: ['endDate'],
+  })
+
+export type CreateEventValues = z.infer<typeof createEventSchema>
+
+export const updateEventSchema = createEventSchema
+
+export type UpdateEventValues = z.infer<typeof updateEventSchema>

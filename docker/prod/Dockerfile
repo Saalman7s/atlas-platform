@@ -37,6 +37,7 @@ COPY apps/etebar/package.json apps/etebar/
 COPY apps/payroll/package.json apps/payroll/
 COPY apps/ai-print/package.json apps/ai-print/
 COPY apps/aatilis-panel/package.json apps/aatilis-panel/
+COPY apps/mizban/package.json apps/mizban/
 
 # Install dependencies
 RUN pnpm install --registry ${NPM_REGISTRY}
@@ -85,6 +86,7 @@ RUN cd packages/core/database && \
     npx prisma generate --schema=prisma/etebar/schema.prisma && \
     npx prisma generate --schema=prisma/payroll/schema.prisma && \
     npx prisma generate --schema=prisma/ai-print/schema.prisma && \
+    npx prisma generate --schema=prisma/mizban/schema.prisma && \
     cd /app/apps/${APP_NAME} && \
     npx next build
 
@@ -111,6 +113,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP_NAME}/.next/static ./a
 COPY --from=builder /app/packages/core/database/prisma/etebar  ./prisma/etebar
 COPY --from=builder /app/packages/core/database/prisma/payroll ./prisma/payroll
 COPY --from=builder /app/packages/core/database/prisma/ai-print ./prisma/ai-print
+COPY --from=builder /app/packages/core/database/prisma/mizban ./prisma/mizban
 
 # Copy Prisma CLI packages for runtime migrations. Next standalone output does
 # not trace build/dev tools such as prisma, but the entrypoint needs the CLI.

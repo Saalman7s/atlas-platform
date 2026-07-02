@@ -4,7 +4,7 @@
 > مرجع دامنه: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — **در ابتدای هر تسک بخوان.**
 > مرجع قوانین فرانت: [`docs/core/AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md) | migration: [`docs/etebar/DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md)
 >
-> **وضعیت فعلی:** F0-1، F0-2، F0-3، F0-4 تکمیل شده‌اند (commits: `2ab5eda`, `048cc58`, `7d03697` روی `main`). **تسک بعدی: F0-5 (Docker + بکاپ)**.
+> **وضعیت فعلی:** فاز ۰ کامل (F0-1..F0-5)، F1-1 (مدیریت دوره)، F1-2 (پذیرش: ساخت گروه + سرپرست)، F1-3 (پذیرش: افزودن اعضای گروه)، F1-4 (صدور کارت تردد)، F1-5 (تردد: ثبت ورود) و F1-6 (داشبورد آمار) تکمیل شده‌اند — هنوز در حال merge به `main`. **تسک بعدی: F1-7 (تنظیمات پایه).**
 
 ---
 
@@ -108,10 +108,13 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 - **NotificationBell و HeaderOrganizationSwitcher** از هدر حذف نشدند بلکه به‌صورت JSX-comment با TODO نگه داشته شدند (اولی چون mizban ماژول اعلان‌ها ندارد، دومی چون سوییچ مستأجر به F4-1 موکول شده).
 - **تست شد:** `npx tsc --noEmit` پاک؛ `pnpm lint` در کل مونوریپو (نه فقط mizban) به‌خاطر حذف `next lint` در Next.js 16 شکسته است — پیش از این تسک هم همین‌طور بوده (etebar هم `eslint.config` ندارد)؛ خارج از scope این تسک. لاگین با seed (`admin`/`123456`) در مرورگر تست شد؛ sidebar بر اساس نقش ADMIN، breadcrumb، user-menu و footer درست رندر شدند.
 
-### F0-5 — Docker + بکاپ
-- [ ] سرویس `mizban` (Next standalone) + `postgres:16` در `docker-compose.prod.yml` (پورت prod 3015، DB `mizban_db`).
-- [ ] سرویس `backup`: `pg_dump` روزانه به `./backups` (host-mounted) + نگه‌داری N نسخه؛ `scripts/mizban-restore.sh`.
-- [ ] راهنمای اجرای ویندوزی (Docker Desktop، دسترسی از `http://<IP>:3015` روی LAN).
+### F0-5 — Docker + بکاپ ✅
+- [x] سرویس `mizban` (Next standalone) + `postgres:18-alpine` در `docker-compose.mizban.yml` — **فایل مستقل جدا از `docker-compose.prod.yml`** (که stack مشترک SaaS شرکت است)، چون mizban روی PC مشتری/آفلاین اجرا می‌شود، نه زیرساخت شرکت. پورت prod پیش‌فرض 3015 (`MIZBAN_PORT`)، DB `mizban_db`. تصمیم با کاربر تأیید شد؛ `postgres:18-alpine` عمداً به‌جای `postgres:16` استفاده شد (هماهنگ با نسخه‌ی production بقیه‌ی اپ‌ها).
+- [x] `docker/prod/Dockerfile` و `docker/prod/entrypoint.sh` برای پشتیبانی از `APP_NAME=mizban` گسترش یافتند (کپی `package.json`، `prisma generate`، کپی schema، اجرای خودکار `prisma migrate deploy` در استارت).
+- [x] سرویس `backup`: `pg_dump` روزانه (sidecar بر پایه‌ی `postgres:18-alpine`، حلقه‌ی 24 ساعته) به `./backups/mizban` (host-mounted، gzip) + نگه‌داری آخرین `MIZBAN_BACKUP_KEEP` نسخه (پیش‌فرض 14)؛ `scripts/mizban-backup.sh` + `scripts/mizban-restore.sh` (drop/recreate + restore با تأیید).
+- [x] راهنمای اجرای ویندوزی: `docs/mizban/DEPLOYMENT.md` (Docker Desktop، `.env.mizban`، build، دسترسی `http://<IP>:3015` روی LAN، seed اولیه، بکاپ/ریستور، Task Scheduler به‌عنوان جایگزین، بروزرسانی).
+- **تست شد:** `docker compose -f docker-compose.mizban.yml build` موفق؛ `up -d` → migration خودکار اجرا شد (`20260701225151_init_mizban`)؛ `/login` با HTTP 200 و عنوان فارسی صحیح رندر شد؛ چرخه‌ی کامل بکاپ→drop/recreate→restore→ری‌استارت اپ تست و تأیید شد؛ منابع تست (کانتینر/volume/ایمیج/دایرکتوری `backups`) پاک‌سازی شدند.
+- **`.gitignore`:** `.env.mizban` و `/backups/` اضافه شدند.
 
 ---
 
@@ -119,34 +122,47 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 
 > هدف: اپراتور دوره‌ی فعال را می‌سازد، گروه/سرپرست/اعضا را ثبت و کارت صادر می‌کند، و سرِ درب ورود را با شماره کارت ثبت می‌کند.
 
-### F1-1 — مدیریت دوره (Event)
-- [ ] CRUD دوره؛ فیلدهای مناسبت، تاریخ‌ها (جلالی)، `cardStart`/`cardCount` (پیش‌فرض از `TenantSettings`).
-- [ ] قاعده: فقط **یک دوره‌ی ACTIVE** در هر مستأجر (فعال‌سازی یکی، بقیه CLOSED/DRAFT).
-- [ ] انتخابگر دوره‌ی فعال در هدر؛ همه‌ی صفحات روی دوره‌ی جاری کار کنند.
+### F1-1 — مدیریت دوره (Event) ✅
+- [x] CRUD دوره (`app/api/events/route.ts` + `[id]/route.ts`، سرویس `lib/services/event-service.ts`)؛ فیلدهای مناسبت، تاریخ‌ها (جلالی با `JalaliDatePicker`)، `cardStart`/`cardCount` (پیش‌فرض از `TenantSettings.defaultCardStart/defaultCardCount`، محاسبه‌ی خودکار `cardEnd`). صفحه: `app/dashboard/events/page.tsx` + `_components/` (`events-table.tsx` با DataGrid، `event-form-sheet.tsx` با Sheet ایجاد/ویرایش، `new-event-button.tsx`، `event-status-badge.tsx`).
+- [x] قاعده‌ی BR-07: فقط **یک دوره‌ی ACTIVE** در هر مستأجر — `activateEvent()` در `event-service.ts` با `$transaction` بقیه‌ی ACTIVEهای همان مستأجر را CLOSED می‌کند (DRAFT دست‌نخورده می‌ماند)؛ endpoint `POST /api/events/[id]/activate`.
+- [x] انتخابگر/نمایشگر دوره‌ی فعال در هدر: `components/layouts/header/active-event-badge.tsx` (+ `GET /api/events/active`) — برای همه‌ی نقش‌های مستأجر نمایش داده می‌شود، برای SUPERADMIN مخفی است. صفحات پذیرش/تردد/امانات (F1-2 به بعد) از همین endpoint برای «دوره‌ی جاری» استفاده خواهند کرد.
+- **RBAC:** مدیریت دوره (create/update/activate) فقط `ADMIN`؛ مشاهده‌ی لیست `ADMIN`+`SUPERADMIN`؛ endpoint `active` برای هر کاربر مستأجر.
+- **تست شد (مرورگر، seed data):** ساخت دوره با تاریخ جلالی و بازه‌ی پیش‌فرض کارت (100–599 از `TenantSettings`)؛ ویرایش دوره (باگ عدم پرشدن تاریخ در فرم ویرایش پیدا و رفع شد — API تاریخ کامل ISO برمی‌گرداند ولی `JalaliDatePicker` تاریخ خام می‌خواهد، در `events-table.tsx` با `.slice(0,10)` رفع شد)؛ فعال‌سازی دوره‌ی دوم و تأیید CLOSED شدن خودکار دوره‌ی اول + به‌روزرسانی بج هدر؛ بدون خطای console؛ `npx tsc --noEmit` پاک. داده‌ی تستی بعد از تأیید از دیتابیس dev پاک شد.
 
-### F1-2 — پذیرش: ساخت گروه + سرپرست
-- [ ] صفحه‌ی پذیرش با فیلد **auto-focus کد ملی** (سازگار با بارکدخوان HID؛ Enter = ثبت/جستجو).
-- [ ] هنگام ورود کد ملی: اگر در دوره‌ی جاری موجود بود → نمایش رکورد/گروه موجود (BR-02)؛ اگر جدید بود → فرم سرپرست.
-- [ ] فرم سرپرست: نام، نام‌خانوادگی، **کد ملی (الزامی)**، جنسیت، رده‌ی سنی، **موبایل (الزامی)**، استان/شهر/آدرس (اختیاری)، idDocType. ساخت `Group` + `Person(isSupervisor=true)`.
-- [ ] validation با zod؛ کد ملی ۱۰رقمی و checksum معتبر.
+### F1-2 — پذیرش: ساخت گروه + سرپرست ✅
+- [x] صفحه‌ی پذیرش با فیلد **auto-focus کد ملی** (سازگار با بارکدخوان HID؛ Enter = ثبت/جستجو).
+- [x] هنگام ورود کد ملی: اگر در دوره‌ی جاری موجود بود → نمایش رکورد/گروه موجود (BR-02)؛ اگر جدید بود → فرم سرپرست.
+- [x] فرم سرپرست: نام، نام‌خانوادگی، **کد ملی (الزامی)**، جنسیت، رده‌ی سنی، **موبایل (الزامی)**، استان/شهر/آدرس (اختیاری)، idDocType. ساخت `Group` + `Person(isSupervisor=true)`.
+- [x] validation با zod؛ کد ملی ۱۰رقمی و checksum معتبر.
+- **پیاده‌سازی:** `lib/national-code.ts` (منبع واحد checksum)، `lib/validations/reception.ts`، `lib/services/group-service.ts` (ساخت Group+Person در `$transaction`، شماره‌ی گروه = `max(code)+1` در دوره)، API: `POST /api/reception/lookup` و `POST /api/reception/groups` (کد ملی فقط در body، نه query)، UI: `app/dashboard/reception/` (`ReceptionPanel`, `SupervisorForm`, `ExistingGroupCard`).
+- **تست شد:** ثبت سرپرست جدید با کد ملی معتبر (checksum واقعی)؛ جست‌وجوی مجدد همان کد ملی → نمایش رکورد موجود بدون ثبت دوباره (BR-02)؛ رد کد ملی با checksum نامعتبر سمت کلاینت؛ بدون خطای console.
+- **یادداشت:** F0-5/F1-1 (commits `5f538db`, `74f706f` روی `claude/infallible-newton-46e7f8`) در ابتدای این session با merge fast-forward به این branch آورده شدند چون در worktree دیگری بودند.
 
-### F1-3 — پذیرش: افزودن اعضای گروه
-- [ ] افزودن اعضا به گروه: نام، نام‌خانوادگی، جنسیت، رده‌ی سنی، نسبت با سرپرست، کد ملی (اختیاری، اگر بود یکتا در دوره).
-- [ ] زیر ۱۰ سال ثبت شود ولی در مرحله‌ی صدور کارت نادیده گرفته شود (BR-03).
+### F1-3 — پذیرش: افزودن اعضای گروه ✅
+- [x] افزودن اعضا به گروه: نام، نام‌خانوادگی، جنسیت، رده‌ی سنی، نسبت با سرپرست، کد ملی (اختیاری، اگر بود یکتا در دوره).
+- [x] زیر ۱۰ سال ثبت می‌شود؛ نادیده‌گرفتن در صدور کارت به F1-4 موکول شد (BR-03).
+- **پیاده‌سازی:** `POST /api/reception/groups/[id]/members` + سرویس `addMemberToGroup`/`findPersonByNationalCode`/`getGroupOrThrow` در `group-service.ts`؛ UI: `MemberForm` (جدید) داخل `ExistingGroupCard`، هم برای گروه تازه‌ساخته‌شده (`justCreated`) و هم رکورد موجود؛ لیست اعضا با فیلتر `isSupervisor` (سرپرست در رابطه‌ی `Group.members` هم هست ولی در UI به‌عنوان عضو جدا نشان داده نمی‌شود).
+- **تست شد (مرورگر):** ثبت گروه جدید → افزودن عضو → نمایش در لیست؛ افزودن عضو با کد ملی تکراری (هم‌نام با سرپرست) → خطای ۴۰۹ صحیح بدون افزودن؛ `npx tsc --noEmit` پاک.
 
-### F1-4 — صدور کارت تردد
-- [ ] endpoint `assign-card`: کوچک‌ترین شماره‌ی آزاد در `[cardStart..cardEnd]` دوره را به یک `Person` **بالای ۱۰ سال** بدهد (ساخت `Card`, `@@unique(eventId,number)`).
-- [ ] صدور کارت برای سرپرست و همه‌ی اعضای بالای ۱۰ سال؛ نمایش شماره‌ها در برگه‌ی گروه.
-- [ ] مدیریت خطای «بازه پر شد» و امکان علامت‌گذاری کارت `LOST` + تخصیص شماره‌ی جدید.
+### F1-4 — صدور کارت تردد ✅
+- [x] endpoint `assign-card`: کوچک‌ترین شماره‌ی آزاد در `[cardStart..cardEnd]` دوره را به یک `Person` **بالای ۱۰ سال** بدهد (ساخت `Card`, `@@unique(eventId,number)`).
+- [x] صدور کارت برای سرپرست و همه‌ی اعضای بالای ۱۰ سال؛ نمایش شماره‌ها در برگه‌ی گروه.
+- [x] مدیریت خطای «بازه پر شد» و امکان علامت‌گذاری کارت `LOST` + تخصیص شماره‌ی جدید.
+- **پیاده‌سازی:** `lib/services/card-service.ts` (`assignCardsForGroup` اتمیک برای کل گروه در یک `$transaction` — اگر شماره‌ی آزاد کافی نبود `RangeFullError` و کل عملیات rollback می‌شود؛ `reassignLostCard` کارت فعلی را `LOST`+`personId=null` می‌کند و شماره‌ی جدید تخصیص می‌دهد چون `Card.personId` یکتاست). API: `POST /api/reception/groups/[id]/assign-card`، `POST /api/reception/persons/[id]/cards/lost`. UI: دکمه‌ی «صدور کارت (N نفر)» در هدر `ExistingGroupCard` (فقط وقتی نفر بدون کارت هست) + بج شماره‌ی کارت/دکمه‌ی «گم شد؟ صدور مجدد» کنار هر فرد بالای ۱۰ سال؛ چون `group` state محلی است نه react-query، پاسخ mutation مستقیماً state را به‌روزرسانی می‌کند (نه فقط invalidate).
+- **تست شد (مرورگر، seed data):** ساخت گروه جدید → صدور کارت سرپرست → کارت #100 (اولین شماره‌ی بازه) صادر و بج نمایش داده شد؛ کلیک «گم شد؟» → کارت #100 باطل و #101 صادر شد؛ `npx tsc --noEmit` پاک.
 
-### F1-5 — تردد (Gate): ثبت ورود
-- [ ] صفحه‌ی تردد با فیلد **auto-focus شماره کارت** (تایپ/بارکد، Enter = ثبت).
-- [ ] اعتبارسنجی: شماره باید کارتِ فعالِ دوره‌ی جاری باشد؛ در غیر این‌صورت پیام خطای واضح.
-- [ ] ثبت `EntryLog` (ورود + زمان + اپراتور)؛ نمایش نام فرد/گروه برای تطبیق. **ورود تکراری خطا ندهد** (BR-05).
+### F1-5 — تردد (Gate): ثبت ورود ✅
+- [x] صفحه‌ی تردد (`/dashboard/gate`) با فیلد **auto-focus شماره کارت** (تایپ/بارکد، Enter = ثبت)؛ بعد از هر ثبت موفق فیلد پاک و دوباره فوکوس می‌شود تا اسکن پیوسته ممکن باشد.
+- [x] `POST /api/gate/entries`: شماره باید کارتِ `ASSIGNED` دوره‌ی جاری باشد (`lib/services/entry-service.ts`)؛ در غیر این‌صورت پیام خطای واضح (404) بدون کرش صفحه.
+- [x] ثبت `EntryLog` (کارت + فرد + زمان + `operatorId`)؛ نمایش نام فرد/گروه سرپرست برای تطبیق + تاریخ/ساعت جلالی (`toJalaliDateTime`). **ورود تکراری خطا نمی‌دهد** (BR-05) — هر Enter یک رکورد جدید می‌سازد؛ تست شد با کارت تکراری بدون خطا.
+- **تست شد:** لاگین `admin`، دوره‌ی ACTIVE، صدور کارت #100 برای یک سرپرست، ثبت ورود موفق (نمایش نام+گروه+زمان)، ثبت مجدد همان کارت بدون خطا، کارت نامعتبر (#999) → پیام خطای واضح، بدون خطای console.
 
-### F1-6 — داشبورد آمار
-- [ ] کارت‌های آمار دوره‌ی جاری: تعداد گروه، تعداد کل افراد (تفکیک جنسیت/رده‌ی سنی)، تعداد کارت صادرشده، **تعداد ورود امروز/کل**، تعداد افراد دارای حداقل یک ورود.
-- [ ] فهرست گروه‌ها/افراد با `DataGrid` (جستجو با نام/کد ملی/شماره کارت، صفحه‌بندی).
+### F1-6 — داشبورد آمار ✅
+- [x] کارت‌های آمار دوره‌ی جاری: تعداد گروه، تعداد کل افراد (تفکیک جنسیت/رده‌ی سنی)، تعداد کارت صادرشده، **تعداد ورود امروز/کل**، تعداد افراد دارای حداقل یک ورود.
+- [x] فهرست افراد با `DataGrid` (جستجو با نام/کد ملی/شماره کارت، صفحه‌بندی سمت سرور).
+- **پیاده‌سازی:** `lib/services/stats-service.ts` (`getEventStats` با `Promise.all` از count/groupBy روی دوره‌ی ACTIVE، `listPersons` با فیلتر OR نام/کد ملی/شماره کارت — اگر عبارت جستجو کاملاً عددی بود به فیلتر `card.number` هم اضافه می‌شود). API: `GET /api/dashboard/stats`، `GET /api/dashboard/persons`. UI: `app/dashboard/_components/dashboard-stats.tsx` (۴ کارت KPI) + `persons-table.tsx` (DataGrid با `ListToolbar` و pagination دستی) در `app/dashboard/page.tsx` (Server Component که `activeEvent` را چک می‌کند، برای SUPERADMIN/بدون دوره‌ی فعال پیام مناسب نشان می‌دهد).
+- **کپی‌شده برای این تسک (در etebar بودند، در mizban نبودند):** `hooks/use-debounce.ts`, `hooks/use-debounced-search.ts`, `components/common/list-toolbar.tsx`, `components/common/empty-state.tsx` (+ `public/media/illustrations/2.svg`, `2-dark.svg`).
+- **تست شد (مرورگر، داده‌ی seed/تستی موجود):** لاگین `admin`، کارت‌های آمار با اعداد درست (۲ گروه، ۳ نفر، ۱ کارت صادرشده، ۲ ورود امروز)، جستجوی «100» در جدول افراد → فقط فرد صاحب کارت #۱۰۰ برگشت؛ بدون خطای console؛ `npx tsc --noEmit` پاک.
 
 ### F1-7 — تنظیمات پایه
 - [ ] صفحه‌ی `TenantSettings`: نام/نوع مجموعه، لوگو، بازه‌ی کارت پیش‌فرض، الزام موبایل، فعال/غیرفعال امانات و خیرات، فلگ اسکن دوربین.

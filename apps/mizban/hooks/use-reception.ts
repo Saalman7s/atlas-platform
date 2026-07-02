@@ -1,0 +1,96 @@
+// Source: apps/mizban/hooks/use-events.ts (الگوی react-query mutations)
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import type { AddMemberValues, CreateGroupValues, LookupValues } from '@/lib/validations/reception'
+
+export function useLookupNationalCode() {
+  return useMutation({
+    mutationFn: async (data: LookupValues) => {
+      const res = await fetch('/api/reception/lookup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در جست‌وجو')
+      return json
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useCreateGroup() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (data: CreateGroupValues) => {
+      const res = await fetch('/api/reception/groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در ثبت گروه')
+      return json
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      toast.success('گروه و سرپرست با موفقیت ثبت شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useAddMember(groupId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (data: Omit<AddMemberValues, 'groupId'>) => {
+      const res = await fetch(`/api/reception/groups/${groupId}/members`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در ثبت عضو')
+      return json
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      toast.success('عضو با موفقیت ثبت شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useAssignCards(groupId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/reception/groups/${groupId}/assign-card`, { method: 'POST' })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در صدور کارت')
+      return json
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      toast.success('کارت‌ها با موفقیت صادر شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useReassignLostCard() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (personId: string) => {
+      const res = await fetch(`/api/reception/persons/${personId}/cards/lost`, { method: 'POST' })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در تخصیص کارت جدید')
+      return json
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      toast.success('کارت گم‌شده باطل و شماره‌ی جدید صادر شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
