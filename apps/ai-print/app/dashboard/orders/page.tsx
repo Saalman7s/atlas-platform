@@ -10,10 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import { aippRequest } from '@/lib/aipp-client';
 import type { AippOrderRow, ApiEnvelope } from '@/lib/aipp-types';
-
-function formatDate(value: string): string {
-  return new Date(value).toLocaleString('fa-IR');
-}
+import { toJalaliDateTime } from '@atlas/persian-date';
 
 function formatNumber(value: number | null): string {
   if (value === null) {
@@ -108,7 +105,7 @@ export default function OrdersPage() {
                     <td className="px-4 py-3.5">
                       <span className="font-medium">{formatNumber(order.totalPrice)}</span>
                     </td>
-                    <td className="px-4 py-3.5 text-muted-foreground">{formatDate(order.createdAt)}</td>
+                    <td className="px-4 py-3.5 text-muted-foreground">{toJalaliDateTime(order.createdAt)}</td>
                   </tr>
                 ))}
                 {orders.isLoading && (

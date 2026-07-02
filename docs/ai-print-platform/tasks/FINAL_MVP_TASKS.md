@@ -264,8 +264,9 @@ cd services/ai-print-api && npx tsc --noEmit
 - [x] `error` state با `toast.error(...)` (sonner) جایگزین شد؛ بلوک Alert دستی حذف شد.
 - **تست شده:** `npx tsc --noEmit` پاک. رندر مرورگری واقعی: `next dev` جدا در همین worktree با `.env.local` موقت (DB/`ai-print-api` از پورت‌های host-exposed، `prisma generate` برای schema `ai-print` اجرا شد) + یک کاربر تست (`09000000000`/`123456`, نقش `SUPER_ADMIN`) مستقیماً در DB dev ساخته شد چون هیچ کاربری seed نشده بود (محدودیت قبلاً مستند در FE3-1/B2-6). صفحه‌ی `/dashboard/orders/new` با layout جدید (Toolbar/Container/Card) بدون خطای console رندر شد؛ Select پرووایدر باز و مقدار انتخاب شد؛ فیلد «سطح ویرایش» به‌درستی نمایش داده شد.
 
-### FE3-3 — جلالی‌سازی همه‌ی تاریخ‌ها
-- [ ] در `dashboard/page.tsx`, `orders/page.tsx`, `jobs/page.tsx` جایگزینی `toLocaleString('fa-IR')` با `toJalali`/`toJalaliDateTime` از `@atlas/persian-date`. (اعداد پول می‌توانند `Intl.NumberFormat('fa-IR')` بمانند.)
+### FE3-3 — جلالی‌سازی همه‌ی تاریخ‌ها ✅
+- [x] در `orders/page.tsx`, `jobs/page.tsx` جایگزینی `toLocaleString('fa-IR')` با `toJalaliDateTime` از `@atlas/persian-date`. (اعداد پول `Intl.NumberFormat('fa-IR')` ماندند.) `dashboard/page.tsx` هیچ فرمت تاریخی نداشت (فقط اعداد)، نیازی به تغییر نبود.
+- **تست شده:** `npx tsc --noEmit` پاک. در مرورگر (`/dashboard/orders`, `/dashboard/jobs`) تاریخ‌ها به‌صورت جلالی (مثل `۱۴۰۵/۰۴/۱۱ — ۰۳:۱۳`) بدون خطای console مرتبط با تاریخ رندر شدند.
 
 ### FE3-4 — مهاجرت جدول‌ها به DataGrid
 > پیش‌نیاز: FE3-1 (نیازمند `DataGrid`/`table`).

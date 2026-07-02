@@ -8,10 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import { aippRequest } from '@/lib/aipp-client';
 import type { AippJobRow, ApiEnvelope } from '@/lib/aipp-types';
-
-function formatDate(value: string): string {
-  return new Date(value).toLocaleString('fa-IR');
-}
+import { toJalaliDateTime } from '@atlas/persian-date';
 
 function getJobStatusVariant(status: string): 'secondary' | 'success' | 'warning' | 'info' | 'destructive' {
   switch (status) {
@@ -84,7 +81,7 @@ export default function JobsPage() {
                     </td>
                     <td className="px-4 py-3.5 text-muted-foreground">{job.order.status}</td>
                     <td className="px-4 py-3.5">{job.attempts}</td>
-                    <td className="px-4 py-3.5 text-muted-foreground">{formatDate(job.createdAt)}</td>
+                    <td className="px-4 py-3.5 text-muted-foreground">{toJalaliDateTime(job.createdAt)}</td>
                   </tr>
                 ))}
                 {jobs.isLoading && (
