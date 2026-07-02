@@ -158,10 +158,10 @@ model TenantProviderConfig {
 
 ---
 
-#### T-07 — Advanced Orders Filter
-- [ ] Search input در CardToolbar
-- [ ] فیلتر بر اساس status
-- [ ] Pagination
+#### T-07 — Advanced Orders Filter ✅
+- [x] Search input در CardToolbar
+- [x] فیلتر بر اساس status
+- [x] Pagination (از قبل در FE3-4 پیاده شده بود)
 
 ---
 
