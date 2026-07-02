@@ -6,6 +6,13 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@atlas/mizban", "dev"],
       "port": 3006
+    },
+    {
+      "name": "ai-print",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@atlas/ai-print", "dev"],
+      "port": 3004,
+      "autoPort": true
     }
   ]
 }

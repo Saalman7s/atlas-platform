@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Plus, Copy, Check } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -31,7 +32,6 @@ type FormValues = z.infer<typeof schema>;
 export function TenantAddDialog() {
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<{ apiToken: string; webhookSecret: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
@@ -54,7 +54,6 @@ export function TenantAddDialog() {
   }
 
   function onSubmit(values: FormValues) {
-    setError(null);
     startTransition(async () => {
       try {
         const res = await createTenant({
@@ -65,7 +64,7 @@ export function TenantAddDialog() {
         setResult({ apiToken: res.apiToken, webhookSecret: res.webhookSecret });
         form.reset();
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'خطا در ایجاد tenant');
+        toast.error(e instanceof Error ? e.message : 'خطا در ایجاد tenant');
       }
     });
   }
@@ -73,7 +72,6 @@ export function TenantAddDialog() {
   function handleClose() {
     setOpen(false);
     setResult(null);
-    setError(null);
     if (result) router.refresh();
   }
 
@@ -117,11 +115,6 @@ export function TenantAddDialog() {
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)}>
                 <DialogBody className="space-y-4">
-                  {error && (
-                    <Alert variant="destructive">
-                      <AlertTitle>{error}</AlertTitle>
-                    </Alert>
-                  )}
                   <FormField
                     control={form.control}
                     name="name"
