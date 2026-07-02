@@ -5,7 +5,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { ProcessImageInput } from '@aipp/ai-providers';
-import { runImagePipeline } from '@aipp/image-pipeline';
+import { rasterizeSvg, runImagePipeline } from '@aipp/image-pipeline';
 import { sendAippWebhook } from '@atlas/wp';
 import { FileType, JobStatus, OrderStatus } from '@prisma/ai-print-client';
 import { Job, QueueEvents, Worker } from 'bullmq';
@@ -511,7 +511,10 @@ export class JobWorkerService implements OnModuleInit, OnApplicationShutdown {
       </text>
     </svg>`;
 
-    return Buffer.from(svg);
+    // Pipeline steps assume raster input (sharp's CMYK/TIFF export path behaves
+    // inconsistently for vector sources) — rasterize the mock before it ever
+    // reaches runImagePipeline.
+    return rasterizeSvg(Buffer.from(svg));
   }
 
   private estimateProviderCost(provider: string, prompt: string) {
