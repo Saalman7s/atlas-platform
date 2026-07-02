@@ -64,12 +64,14 @@ export class WpOrdersService {
     if (existing) {
       return {
         success: true,
-        reused: true,
-        inputFile: {
-          id: existing.id,
-          mimeType: existing.mimeType,
-          sizeBytes: existing.sizeBytes,
-          createdAt: existing.createdAt,
+        data: {
+          reused: true,
+          inputFile: {
+            id: existing.id,
+            mimeType: existing.mimeType,
+            sizeBytes: existing.sizeBytes,
+            createdAt: existing.createdAt,
+          },
         },
       };
     }
@@ -99,12 +101,14 @@ export class WpOrdersService {
 
     return {
       success: true,
-      reused: false,
-      inputFile: {
-        id: inputFile.id,
-        mimeType: inputFile.mimeType,
-        sizeBytes: inputFile.sizeBytes,
-        createdAt: inputFile.createdAt,
+      data: {
+        reused: false,
+        inputFile: {
+          id: inputFile.id,
+          mimeType: inputFile.mimeType,
+          sizeBytes: inputFile.sizeBytes,
+          createdAt: inputFile.createdAt,
+        },
       },
     };
   }
@@ -186,11 +190,13 @@ export class WpOrdersService {
 
     return {
       success: true,
-      orderId: order.id,
-      jobId: job.id,
-      status: order.status,
-      pricing,
-      inputFileId: payload.inputFileId,
+      data: {
+        orderId: order.id,
+        jobId: job.id,
+        status: order.status,
+        pricing,
+        inputFileId: payload.inputFileId,
+      },
     };
   }
 
@@ -232,9 +238,11 @@ export class WpOrdersService {
 
     return {
       success: true,
-      order: {
-        ...order,
-        files: filesWithUrl,
+      data: {
+        order: {
+          ...order,
+          files: filesWithUrl,
+        },
       },
     };
   }
@@ -271,8 +279,10 @@ export class WpOrdersService {
 
     return {
       success: true,
-      orderId: order.id,
-      status: updated.status,
+      data: {
+        orderId: order.id,
+        status: updated.status,
+      },
     };
   }
 
@@ -285,8 +295,10 @@ export class WpOrdersService {
 
     return {
       success: true,
-      orderId: updated.id,
-      status: updated.status,
+      data: {
+        orderId: updated.id,
+        status: updated.status,
+      },
     };
   }
 
@@ -346,9 +358,11 @@ export class WpOrdersService {
 
     return {
       success: true,
-      orderId: order.id,
-      status: OrderStatus.PRINT_READY,
-      downloadUrl,
+      data: {
+        orderId: order.id,
+        status: OrderStatus.PRINT_READY,
+        downloadUrl,
+      },
     };
   }
 

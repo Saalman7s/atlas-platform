@@ -131,6 +131,12 @@ class Client {
         return $this->normalizeResponse($response);
     }
 
+    /**
+     * Backend envelope is `{ success, data }` (see B2-6). Unwraps the
+     * backend's own `data` field here so every call site can read
+     * `$response['data']['...']` directly instead of double-nesting under
+     * a generic HTTP-body wrapper.
+     */
     private function normalizeResponse($response): array {
         if (is_wp_error($response)) {
             return [
@@ -142,11 +148,16 @@ class Client {
         $code = (int) wp_remote_retrieve_response_code($response);
         $rawBody = (string) wp_remote_retrieve_body($response);
         $decoded = json_decode($rawBody, true);
+        $body = is_array($decoded) ? $decoded : ['raw' => $rawBody];
+
+        $httpOk = $code >= 200 && $code < 300;
+        $backendSuccess = array_key_exists('success', $body) ? (bool) $body['success'] : $httpOk;
+        $data = array_key_exists('data', $body) ? $body['data'] : $body;
 
         return [
-            'success' => $code >= 200 && $code < 300,
+            'success' => $httpOk && $backendSuccess,
             'status' => $code,
-            'data' => is_array($decoded) ? $decoded : ['raw' => $rawBody],
+            'data' => is_array($data) ? $data : ['raw' => $data],
         ];
     }
 }

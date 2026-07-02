@@ -224,7 +224,7 @@ class ProductFields {
             $quantity = (int) ($cartItem['quantity'] ?? 1);
 
             $result = $client->calculatePricing($services, $modelTier, $quantity);
-            $totalPrice = $result['data']['result']['totalPrice'] ?? null;
+            $totalPrice = $result['data']['totalPrice'] ?? null;
 
             if (!empty($result['success']) && is_numeric($totalPrice)) {
                 // Pricing already accounts for outputCount (quantity); set the

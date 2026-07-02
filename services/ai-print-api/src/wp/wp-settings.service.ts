@@ -33,7 +33,7 @@ export class WpSettingsService {
       data: { defaultProvider: dto.provider },
     });
 
-    return { success: true, provider: dto.provider };
+    return { success: true, data: { provider: dto.provider } };
   }
 
   async getProviderSettings(tenantId: string) {
@@ -50,8 +50,10 @@ export class WpSettingsService {
 
     return {
       success: true,
-      defaultProvider: tenant?.defaultProvider ?? 'gapgpt',
-      providers: configs,
+      data: {
+        defaultProvider: tenant?.defaultProvider ?? 'gapgpt',
+        providers: configs,
+      },
     };
   }
 }

@@ -234,8 +234,12 @@ cd services/ai-print-api && npx tsc --noEmit
 - [x] هنگام شکست webhook (بعد از همه‌ی تلاش‌ها)، `Logger.error` ساختارمند با `webhookUrl`, `event`, `orderId`, `attempts`, `error` ثبت می‌شود.
 - **تست شده:** سیگنیچر معتبر روی WP dev واقعی (`localhost:8090/wp-json/aipp/v1/webhook`) → `{success:true}`؛ سیگنیچر نامعتبر → ۴۰۱؛ retry/backoff/timeout با URL غیرقابل‌دسترس تست شد (۲ تلاش، بدون throw، `error` گزارش شد). `npx tsc --noEmit` سرویس API پاک.
 
-### B2-6 — یکدستی envelope پاسخ API
-- [ ] الگوی `{ success, data }` در dashboard رعایت شده اما در `wp-orders` شکل‌های متفاوت (`{success, order}`, `{success, orderId, ...}`) برمی‌گردد. یک interceptor/الگوی واحد پاسخ تعریف شود تا frontend/plugin یکسان مصرف کنند.
+### B2-6 — یکدستی envelope پاسخ API ✅
+- [x] همه‌ی endpointهای باقی‌مانده‌ی خارج از الگو به `{ success, data }` تبدیل شدند: `wp-orders.service.ts` (۷ متد: upload/submit/status/markPaid/markCompleted/releaseHq)، `wp-settings.service.ts` (۲ متد)، `pricing.controller.ts`. (تصمیم به interceptor سراسری داده نشد چون بعضی مصرف‌کننده‌ها — مثل PHP plugin — به شکل فعلی هر پاسخ وابسته بودند؛ تغییر دستی و هم‌زمان با آپدیت مصرف‌کننده‌ها امن‌تر بود.)
+- [x] `plugins/ai-print-wp/includes/Api/Client.php::normalizeResponse` اصلاح شد تا `data` واقعیِ backend را باز کند (به‌جای wrap کردن کل بدنه‌ی HTTP) — همه‌ی call siteها (`CheckoutHandler`, `OrderMetabox`, `PreviewGallery`, `OrderForm`) بدون تغییر با شکل جدید کار می‌کنند چون از قبل انتظار `$x['data']['field']` را داشتند.
+- [x] رفع nesting دوگانه‌ی قیمت در `ProductFields.php`: `$result['data']['result']['totalPrice']` → `$result['data']['totalPrice']`.
+- [x] `apps/ai-print/lib/aipp-types.ts`: `AippOrderSubmit`/`AippUploadResponse`/`AippOrderStatus` با `ApiEnvelope<T>` (الگوی از قبل موجود در dashboard) بازتعریف شدند؛ `orders/new/page.tsx` مطابق آن به‌روزرسانی شد.
+- **تست شده:** هر ۶ endpoint (`pricing/calculate`, `orders/upload`, `orders` POST, `orders/:id` GET, `orders/:id/paid`, `orders/:id/release`) با curl مستقیم روی tenant واقعی (`default`, `dev-token-default`) — همگی `{success, data:{...}}` برگرداندند. `php -l` روی Client.php/ProductFields.php پاک. `npx tsc --noEmit` هر دو سمت (API + dashboard) پاک. **محدودیت:** رندر مرورگری صفحه‌ی `orders/new` تست نشد چون هیچ کاربر داشبوردی seed نشده (جدول `User` خالی) و OTP login نیازمند راه‌اندازی جداگانه است؛ صحت از طریق تطابق دقیق شکل JSON واقعی API با تایپ‌های به‌روزشده و `tsc` تأیید شد، نه رندر واقعی.
 
 ---
 

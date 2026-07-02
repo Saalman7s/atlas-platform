@@ -47,7 +47,7 @@ export default function NewOrderPage() {
       });
     },
     onSuccess: (data) => {
-      setInputFileId(data.inputFile.id);
+      setInputFileId(data.data.inputFile.id);
     },
     onError: (err) => {
       setError(err instanceof Error ? err.message : 'آپلود ناموفق بود');
@@ -70,8 +70,8 @@ export default function NewOrderPage() {
         }),
       }),
     onSuccess: async (data) => {
-      setOrderId(data.orderId);
-      const currentStatus = await aippRequest<AippOrderStatus>(`orders/${data.orderId}`);
+      setOrderId(data.data.orderId);
+      const currentStatus = await aippRequest<AippOrderStatus>(`orders/${data.data.orderId}`);
       setStatus(currentStatus);
     },
     onError: (err) => {
@@ -252,7 +252,7 @@ export default function NewOrderPage() {
             Order ID: <span className="font-mono text-xs">{orderId}</span>
           </p>
           <p className="mt-1 text-sm">
-            Status: <span className="font-semibold">{status?.order.status ?? '-'}</span>
+            Status: <span className="font-semibold">{status?.data.order.status ?? '-'}</span>
           </p>
 
           <div className="mt-4 flex flex-wrap gap-2">
@@ -275,7 +275,7 @@ export default function NewOrderPage() {
           </div>
 
           <div className="mt-4 space-y-2">
-            {(status?.order.files ?? []).map((fileItem) => (
+            {(status?.data.order.files ?? []).map((fileItem) => (
               <a
                 key={fileItem.id}
                 href={fileItem.downloadUrl}

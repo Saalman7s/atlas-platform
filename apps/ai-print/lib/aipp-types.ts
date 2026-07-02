@@ -56,15 +56,13 @@ export type AippJobRow = {
   };
 };
 
-export type AippOrderSubmit = {
-  success: boolean;
+export type AippOrderSubmit = ApiEnvelope<{
   orderId: string;
   jobId: string;
   status: string;
-};
+}>;
 
-export type AippUploadResponse = {
-  success: boolean;
+export type AippUploadResponse = ApiEnvelope<{
   reused: boolean;
   inputFile: {
     id: string;
@@ -72,10 +70,9 @@ export type AippUploadResponse = {
     sizeBytes: number;
     createdAt: string;
   };
-};
+}>;
 
-export type AippOrderStatus = {
-  success: boolean;
+export type AippOrderStatus = ApiEnvelope<{
   order: {
     id: string;
     status: string;
@@ -97,7 +94,7 @@ export type AippOrderStatus = {
       updatedAt: string;
     }>;
   };
-};
+}>;
 
 export type AippTenantTest = {
   success: boolean;

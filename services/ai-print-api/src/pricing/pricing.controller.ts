@@ -34,7 +34,7 @@ export class PricingController {
 
     return {
       success: true,
-      result,
+      data: result,
     };
   }
 }
