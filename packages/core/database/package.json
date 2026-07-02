@@ -27,6 +27,7 @@
     "db:seed:etebar": "tsx prisma/etebar/seed.ts",
     "db:seed:payroll": "tsx prisma/payroll/seed.ts",
     "db:seed:mizban": "tsx prisma/mizban/seed.ts",
+    "db:seed:ai-print": "tsx prisma/ai-print/seed.ts",
     "db:migrate:aatilis": "prisma migrate dev --schema prisma/aatilis/schema.prisma --name",
     "db:push:aatilis": "prisma db push --schema prisma/aatilis/schema.prisma",
     "db:seed:aatilis": "tsx prisma/aatilis/seed.ts"

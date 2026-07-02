@@ -116,6 +116,15 @@ reset_and_seed() {
   docker cp /tmp/seed-payroll-bundled.js atlas-payroll-prod:/app/seed.js
   docker exec atlas-payroll-prod node /app/seed.js
   echo "✅ Payroll seed done"
+
+  echo "🌱 Seeding ai-print demo data..."
+  node_modules/.bin/esbuild packages/core/database/prisma/ai-print/seed.ts \
+    --bundle --platform=node --target=node18 --format=cjs \
+    --external:@prisma/ai-print-client \
+    --outfile=/tmp/seed-ai-print-bundled.js
+  docker cp /tmp/seed-ai-print-bundled.js atlas-ai-print-api-prod:/app/seed.js
+  docker exec atlas-ai-print-api-prod node /app/seed.js
+  echo "✅ AI-Print seed done"
 }
 
 case "$TARGET" in

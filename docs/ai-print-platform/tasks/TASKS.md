@@ -136,9 +136,9 @@ model TenantProviderConfig {
 
 ### اولویت پایین
 
-#### T-05 — db:seed:ai-print script
-- [ ] اضافه کردن `"db:seed:ai-print": "tsx prisma/ai-print/seed.ts"` به `packages/core/database/package.json`
-- [ ] اضافه کردن seed ai-print به `reset_and_seed()` در `scripts/deploy.sh`
+#### T-05 — db:seed:ai-print script ✅
+- [x] اضافه کردن `"db:seed:ai-print": "tsx prisma/ai-print/seed.ts"` به `packages/core/database/package.json`
+- [x] اضافه کردن seed ai-print به `reset_and_seed()` در `scripts/deploy.sh`
 
 #### T-06 — Charts در Dashboard
 - [ ] نمودار سفارشات در طول زمان (recharts)
