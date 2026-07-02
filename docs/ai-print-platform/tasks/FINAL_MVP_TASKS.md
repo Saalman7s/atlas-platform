@@ -290,8 +290,10 @@ cd services/ai-print-api && npx tsc --noEmit
 - [x] بررسی RTL: `grep` برای `pl-/pr-/ml-/mr-/left-/right-` در `components/layout/` و `app/dashboard/**` هیچ نقضی نداشت؛ در ai-print از breadcrumb استفاده نشده (بدون نقض قانون ChevronLeft).
 - **تست شده:** `npx tsc --noEmit` پاک. در مرورگر با کاربر واقعی: قبل از فیکس در `/dashboard/orders` هم «داشبورد» هم «سفارشات» به‌صورت هم‌زمان `data-active=true` بودند؛ بعد از فیکس فقط «سفارشات» active است و در `/dashboard` فقط «داشبورد» active است. بدون خطای console.
 
-### FE3-8 — typecheck/lint پاک
-- [ ] `cd apps/ai-print && npx tsc --noEmit` و `pnpm lint` بدون خطا (چک‌لیست تمپلیت).
+### FE3-8 — typecheck/lint پاک ✅
+- [x] `cd apps/ai-print && npx tsc --noEmit` پاک (شامل همه‌ی تغییرات FE3-2..FE3-7).
+- [x] `pnpm lint` (`next lint`) از قبل در این پروژه شکسته است (`eslint.config.*` وجود ندارد؛ در Next.js 16.1.6 دستور `next lint` اصلاً خطای «Invalid project directory» می‌دهد، مستقل از هر تغییری) — مشکل زیرساختی preexisting که در FE3-1 هم مستند شده، خارج از scope فاز ۳ (نیازمند migrate کامل به ESLint flat-config است).
+- **تست شده:** علاوه بر typecheck، بازبینی نهایی مرورگری روی همه‌ی صفحات فاز ۳ (`dashboard`, `orders`, `orders/new`, `orders/[id]` هر ۴ تب, `jobs`, `tenants`, `providers`) با کاربر واقعی انجام شد — بدون خطای console در هیچ‌کدام.
 
 ---
 
