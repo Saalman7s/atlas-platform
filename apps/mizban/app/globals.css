@@ -1,7 +1,4 @@
-/* Source: apps/etebar/app/globals.css — trimmed for F0-1 skeleton.
-   Metronic theme imports (../styles/metronic/*) are intentionally NOT
-   included yet; they will be ported together with the base UI components
-   in task F0-4. Design tokens (--color-*) will be unavailable until then. */
+/* Source: apps/etebar/app/globals.css */
 @import "tailwindcss";
 @import "tw-animate-css";
 
@@ -10,6 +7,14 @@
 
 @source "../components";
 @source "../config";
+@import "../styles/metronic/config.reui.css";
+@import "../styles/metronic/demo1.css";
+@import "../styles/metronic/keenicons/styles.css";
+@import "../styles/metronic/scrollable.css";
+
+/* ── Tailwind safelist: ensure button/spacing classes are always generated ─── */
+@source inline("px-2.5 gap-1.25 gap-1.5 h-7 h-8.5 h-10 size-8.5 min-h-7 min-h-8.5 min-h-10 w-7");
+@source inline("bg-success bg-primary bg-warning bg-destructive bg-info bg-success/10 bg-primary/10 bg-warning/10 bg-destructive/10");
 
 /* ── Vazirmatn Font ─────────────────────────────────────────── */
 @font-face {
@@ -61,6 +66,11 @@
 @layer base {
   * {
     box-sizing: border-box;
+    @apply border-border;
+  }
+
+  *:focus-visible {
+    @apply outline-ring rounded-xs shadow-none outline-2 outline-offset-3 transition-none!;
   }
 
   body {
@@ -68,6 +78,17 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+}
+
+/* ── Semantic color tokens (not in Metronic config.reui.css) ── */
+:root {
+  --mono: var(--color-zinc-900);
+  --mono-foreground: var(--color-white);
+}
+
+.dark {
+  --mono: var(--color-zinc-100);
+  --mono-foreground: var(--color-zinc-900);
 }
 
 /* ── RTL overrides ──────────────────────────────────────────── */

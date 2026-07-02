@@ -1,0 +1,143 @@
+// Source: apps/etebar/components/layouts/sidebar/sidebar-menu.tsx
+'use client'
+
+import { JSX, useCallback } from 'react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { sidebarMenu, MenuItem } from '@/config/menu'
+import { useCurrentUser } from '@/hooks/use-current-user'
+import { cn } from '@/lib/utils'
+import {
+  AccordionMenu,
+  AccordionMenuClassNames,
+  AccordionMenuGroup,
+  AccordionMenuItem,
+  AccordionMenuLabel,
+  AccordionMenuSub,
+  AccordionMenuSubContent,
+  AccordionMenuSubTrigger,
+} from '@/components/ui/accordion-menu'
+import { Badge } from '@/components/ui/badge'
+import { KeenIcon } from '@/components/ui/keenicons'
+
+export function SidebarMenu() {
+  const pathname = usePathname()
+  const { user } = useCurrentUser()
+
+  const matchPath = useCallback(
+    (path: string): boolean =>
+      path === pathname || (path.length > 1 && pathname.startsWith(path)),
+    [pathname]
+  )
+
+  const classNames: AccordionMenuClassNames = {
+    root: 'lg:ps-1 space-y-3',
+    group: 'gap-px',
+    label: 'uppercase text-xs font-medium text-muted-foreground/70 pt-2.25 pb-px',
+    separator: '',
+    item: 'h-8 hover:bg-transparent text-accent-foreground hover:text-primary data-[selected=true]:text-primary data-[selected=true]:bg-muted data-[selected=true]:font-medium',
+    sub: '',
+    subTrigger: 'h-8 hover:bg-transparent text-accent-foreground hover:text-primary data-[selected=true]:text-primary data-[selected=true]:bg-muted data-[selected=true]:font-medium',
+    subContent: 'py-0',
+    indicator: '',
+  }
+
+  const filterByRole = (items: MenuItem[]): MenuItem[] => {
+    return items.filter((item) => {
+      if (!item.roles || item.roles.length === 0) return true
+      return item.roles.includes(user?.role ?? '')
+    })
+  }
+
+  const buildMenu = (items: MenuItem[]): JSX.Element[] => {
+    return filterByRole(items).map((item, index) => {
+      if (item.heading) return buildHeading(item, index)
+      return buildItem(item, index)
+    })
+  }
+
+  const buildHeading = (item: MenuItem, index: number): JSX.Element => (
+    <AccordionMenuLabel key={index}>{item.heading}</AccordionMenuLabel>
+  )
+
+  const buildItem = (item: MenuItem, index: number): JSX.Element => {
+    if (item.children) {
+      return (
+        <AccordionMenuSub key={index} value={item.path || `root-${index}`}>
+          <AccordionMenuSubTrigger className="text-sm font-medium flex items-center gap-2">
+            {item.icon && (
+              <KeenIcon icon={item.icon} className="text-base shrink-0" />
+            )}
+            <span data-slot="accordion-menu-title">{item.title}</span>
+          </AccordionMenuSubTrigger>
+          <AccordionMenuSubContent
+            type="single"
+            collapsible
+            parentValue={item.path || `root-${index}`}
+            className="ps-6"
+          >
+            <AccordionMenuGroup>
+              {filterByRole(item.children).map((child, ci) => (
+                <AccordionMenuItem
+                  key={ci}
+                  value={child.path || ''}
+                  className="text-[13px]"
+                >
+                  <Link
+                    href={child.path || '#'}
+                    className="flex items-center grow gap-2"
+                  >
+                    {child.icon && (
+                      <KeenIcon icon={child.icon} className="text-base shrink-0 opacity-60" />
+                    )}
+                    <span className="grow">{child.title}</span>
+                    {child.badge && (
+                      <Badge
+                        variant={child.badgeVariant === 'danger' ? 'destructive' : 'secondary'}
+                        className="ms-auto text-[10px] px-1 py-0"
+                      >
+                        {child.badge}
+                      </Badge>
+                    )}
+                  </Link>
+                </AccordionMenuItem>
+              ))}
+            </AccordionMenuGroup>
+          </AccordionMenuSubContent>
+        </AccordionMenuSub>
+      )
+    }
+
+    return (
+      <AccordionMenuItem
+        key={index}
+        value={item.path || ''}
+        className="text-sm font-medium"
+      >
+        <Link
+          href={item.path || '#'}
+          className="flex items-center grow gap-2"
+        >
+          {item.icon && (
+            <KeenIcon icon={item.icon} className="text-base shrink-0" />
+          )}
+          <span data-slot="accordion-menu-title" className="grow">{item.title}</span>
+        </Link>
+      </AccordionMenuItem>
+    )
+  }
+
+  return (
+    <div className="kt-scrollable-y-hover flex grow shrink-0 py-5 px-5 lg:max-h-[calc(100vh-5.5rem)]">
+      <AccordionMenu
+        selectedValue={pathname}
+        matchPath={matchPath}
+        type="single"
+        collapsible
+        classNames={classNames}
+      >
+        {buildMenu(sidebarMenu)}
+      </AccordionMenu>
+    </div>
+  )
+}
