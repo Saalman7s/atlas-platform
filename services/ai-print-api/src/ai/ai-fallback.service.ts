@@ -3,6 +3,7 @@ import {
   AiFallbackService as ProvidersFallbackService,
   ProcessImageInput,
   ProcessImageResult,
+  TestConnectionResult,
 } from '@aipp/ai-providers';
 
 @Injectable()
@@ -26,5 +27,12 @@ export class AiFallbackService {
     }
 
     return result;
+  }
+
+  async testConnection(
+    provider: string,
+    apiKey: string,
+  ): Promise<TestConnectionResult> {
+    return this.fallback.testConnection(provider, apiKey);
   }
 }

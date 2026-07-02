@@ -313,9 +313,10 @@ cd services/ai-print-api && npx tsc --noEmit
 
 ## ۶) فاز ۵ — تکمیل قابلیت‌ها و بدهی فنی
 
-### T5-1 — دکمه‌ی «تست اتصال» پرووایدر (باقیمانده از T-02)
-- [ ] endpoint `POST /api/v1/tenants/:id/providers/:provider/test` که با کلید تننت یک فراخوان سبک به provider بزند.
-- [ ] دکمه در `provider-keys-tab.tsx`.
+### T5-1 — دکمه‌ی «تست اتصال» پرووایدر (باقیمانده از T-02) ✅
+- [x] endpoint `POST /api/v1/tenants/:id/providers/:provider/test` که با کلید تننت یک فراخوان سبک به provider بزند.
+- [x] دکمه در `provider-keys-tab.tsx`.
+- نتیجه: `AiProvider` (interface در `@aipp/ai-providers`) یک متد `testConnection(apiKey)` گرفت که هر پرووایدر با یک فراخوان سبک (`GET /models` برای OpenAI/GapGPT، `GET /v1beta/models` برای Gemini) پیاده می‌کند. `TenantsService.testProviderConnection` کلید تننت را با `ProviderKeyEncryptionService` decrypt و از طریق `AiFallbackService` (که به `TenantsModule` اضافه شد) صدا می‌زند. تست دستی با یک کلید نامعتبر روی هر سه پرووایدر (از طریق DB dev واقعی، چون کانتینر dev این worktree را mount نمی‌کند) پاسخ ساختارمند `{ok:false, message}` از سرویس واقعی گرفت — منطق سرتاسری (decrypt → فراخوان provider واقعی → پاسخ) تأیید شد.
 
 ### T5-2 — Mock تصویر در worker ✅
 - [x] `createAiMockImage` قبلاً یک SVG را مستقیم برمی‌گرداند و به `runImagePipeline` می‌داد. → افزوده شد: `rasterizeSvg()` (`packages/ai-print/image-pipeline/src/svg-rasterizer.ts`, با `sharp(svg).png().toBuffer()`) که در `createAiMockImage` (`job-worker.service.ts`) قبل از return صدا زده می‌شود؛ خروجی الان یک PNG واقعی است، نه بایت‌های متنی SVG.

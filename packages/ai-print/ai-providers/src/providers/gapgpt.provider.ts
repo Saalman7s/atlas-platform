@@ -4,6 +4,7 @@ import {
   ProcessImageInput,
   ProcessImageResult,
   ProviderUnavailableError,
+  TestConnectionResult,
 } from '../interfaces/provider.interface';
 
 type GapGptImageResponse = {
@@ -113,6 +114,31 @@ export class GapGptProvider implements AiProviderInterface {
       normalized.includes('invalid image') ||
       normalized.includes('multipart')
     );
+  }
+
+  async testConnection(apiKey: string): Promise<TestConnectionResult> {
+    const errors: string[] = [];
+    for (const baseUrl of this.baseUrls) {
+      try {
+        const response = await fetch(`${baseUrl}/models`, {
+          headers: { Authorization: `Bearer ${apiKey}` },
+          signal: AbortSignal.timeout(10_000),
+        });
+
+        if (!response.ok) {
+          const text = await response.text();
+          errors.push(`${baseUrl}: ${response.status} ${text}`);
+          continue;
+        }
+
+        return { ok: true, message: 'اتصال موفق بود' };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        errors.push(`${baseUrl}: ${message}`);
+      }
+    }
+
+    return { ok: false, message: errors.join(' | ') };
   }
 
   private allowMock(): boolean {

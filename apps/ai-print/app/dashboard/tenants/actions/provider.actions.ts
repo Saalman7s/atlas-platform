@@ -2,7 +2,11 @@
 
 import { revalidatePath } from 'next/cache';
 import { aippAdminRequest } from '@/lib/aipp-admin-client';
-import type { ApiEnvelope, AippProviderConfigRow } from '@/lib/aipp-types';
+import type {
+  ApiEnvelope,
+  AippProviderConfigRow,
+  AippProviderTestResult,
+} from '@/lib/aipp-types';
 
 export async function getProviderConfigs(tenantId: string) {
   const res = await aippAdminRequest<ApiEnvelope<AippProviderConfigRow[]>>(
@@ -54,6 +58,14 @@ export async function toggleProviderConfig(
     },
   );
   revalidatePath(`/dashboard/tenants/${tenantId}`);
+}
+
+export async function testProviderConnection(tenantId: string, provider: string) {
+  const res = await aippAdminRequest<ApiEnvelope<AippProviderTestResult>>(
+    `tenants/${tenantId}/providers/${provider}/test`,
+    { method: 'POST' },
+  );
+  return res.data;
 }
 
 export async function deleteProviderConfig(tenantId: string, provider: string) {

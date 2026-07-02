@@ -3,7 +3,8 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, Trash2, Zap } from 'lucide-react';
+import { toast } from 'sonner';
+import { Eye, EyeOff, Plug, Trash2, Zap } from 'lucide-react';
 import { PROVIDER_CATALOG } from '@/lib/provider-catalog';
 import { Card, CardHeader, CardHeading } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -19,7 +20,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { upsertProviderConfig, deleteProviderConfig } from '../../actions/provider.actions';
+import {
+  upsertProviderConfig,
+  deleteProviderConfig,
+  testProviderConnection,
+} from '../../actions/provider.actions';
 
 interface Config {
   provider: string;
@@ -42,6 +47,7 @@ export function ProviderKeysTab({ tenantId, configs }: Props) {
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<Record<string, boolean>>({});
+  const [testing, setTesting] = useState<Record<string, boolean>>({});
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
@@ -68,6 +74,22 @@ export function ProviderKeysTab({ tenantId, configs }: Props) {
       setTimeout(() => setSaved((prev) => ({ ...prev, [provider]: false })), 2000);
       router.refresh();
     });
+  }
+
+  async function handleTest(provider: string) {
+    setTesting((prev) => ({ ...prev, [provider]: true }));
+    try {
+      const result = await testProviderConnection(tenantId, provider);
+      if (result.ok) {
+        toast.success(result.message || 'اتصال موفق بود');
+      } else {
+        toast.error(result.message || 'اتصال ناموفق بود');
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'خطا در تست اتصال');
+    } finally {
+      setTesting((prev) => ({ ...prev, [provider]: false }));
+    }
   }
 
   function handleDelete() {
@@ -191,18 +213,31 @@ export function ProviderKeysTab({ tenantId, configs }: Props) {
                   </div>
                 </div>
 
-                <div className="flex justify-between">
-                  {existing && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setDeleteTarget(entry.id)}
-                      disabled={isPending}
-                    >
-                      <Trash2 className="me-1.5 size-3.5 text-destructive" />
-                      حذف کلید
-                    </Button>
-                  )}
+                <div className="flex justify-between gap-2">
+                  <div className="flex gap-2">
+                    {existing && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setDeleteTarget(entry.id)}
+                        disabled={isPending}
+                      >
+                        <Trash2 className="me-1.5 size-3.5 text-destructive" />
+                        حذف کلید
+                      </Button>
+                    )}
+                    {existing && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleTest(entry.id)}
+                        disabled={isPending || testing[entry.id]}
+                      >
+                        <Plug className="me-1.5 size-3.5" />
+                        {testing[entry.id] ? 'در حال تست...' : 'تست اتصال'}
+                      </Button>
+                    )}
+                  </div>
                   <Button
                     variant="primary"
                     size="sm"

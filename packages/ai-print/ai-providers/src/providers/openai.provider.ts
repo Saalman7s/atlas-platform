@@ -4,6 +4,7 @@ import {
   ProcessImageInput,
   ProcessImageResult,
   ProviderUnavailableError,
+  TestConnectionResult,
 } from '../interfaces/provider.interface';
 
 export class OpenAiProvider implements AiProviderInterface {
@@ -58,6 +59,20 @@ export class OpenAiProvider implements AiProviderInterface {
       model,
       externalId: payload.id ?? `openai-${input.jobId}`,
     };
+  }
+
+  async testConnection(apiKey: string): Promise<TestConnectionResult> {
+    const response = await fetch('https://api.openai.com/v1/models', {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      return { ok: false, message: `${response.status} ${text}` };
+    }
+
+    return { ok: true, message: 'اتصال موفق بود' };
   }
 
   private allowMock(): boolean {

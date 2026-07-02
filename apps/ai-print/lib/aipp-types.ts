@@ -151,6 +151,11 @@ export type AippTenantDetail = AippTenantRow & {
   providerConfigs: AippProviderConfigRow[];
 };
 
+export type AippProviderTestResult = {
+  ok: boolean;
+  message: string;
+};
+
 export type AippProviderConnectivity = {
   ok: boolean;
   timestamp: string;

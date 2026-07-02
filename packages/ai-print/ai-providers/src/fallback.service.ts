@@ -4,6 +4,7 @@ import {
   AiProviderName,
   ProcessImageInput,
   ProcessImageResult,
+  TestConnectionResult,
 } from './interfaces/provider.interface';
 import { GapGptProvider } from './providers/gapgpt.provider';
 import { GeminiProvider } from './providers/gemini.provider';
@@ -39,6 +40,19 @@ export class AiFallbackService {
     }
 
     throw new Error(`All providers failed. ${errors.join(' | ')}`);
+  }
+
+  async testConnection(
+    provider: string,
+    apiKey: string,
+  ): Promise<TestConnectionResult> {
+    const normalized = provider.toLowerCase();
+    const instance = this.providers.find((p) => p.name === normalized);
+    if (!instance) {
+      return { ok: false, message: `Unknown provider: ${provider}` };
+    }
+
+    return instance.testConnection(apiKey);
   }
 
   private getProviderOrder(preferredProvider: string): AiProviderInterface[] {

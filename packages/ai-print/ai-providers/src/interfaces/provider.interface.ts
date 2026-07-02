@@ -20,10 +20,16 @@ export type ProcessImageResult = {
   imageBase64?: string;
 };
 
+export type TestConnectionResult = {
+  ok: boolean;
+  message: string;
+};
+
 export interface AiProvider {
   readonly name: AiProviderName;
   isAvailable(tenantApiKey?: string): boolean;
   processImage(input: ProcessImageInput): Promise<ProcessImageResult>;
+  testConnection(apiKey: string): Promise<TestConnectionResult>;
 }
 
 export class ProviderUnavailableError extends Error {

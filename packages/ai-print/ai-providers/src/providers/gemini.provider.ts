@@ -4,6 +4,7 @@ import {
   ProcessImageInput,
   ProcessImageResult,
   ProviderUnavailableError,
+  TestConnectionResult,
 } from '../interfaces/provider.interface';
 
 export class GeminiProvider implements AiProviderInterface {
@@ -65,6 +66,20 @@ export class GeminiProvider implements AiProviderInterface {
       model,
       externalId: `gemini-${input.jobId}`,
     };
+  }
+
+  async testConnection(apiKey: string): Promise<TestConnectionResult> {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`,
+      { signal: AbortSignal.timeout(10_000) },
+    );
+
+    if (!response.ok) {
+      const text = await response.text();
+      return { ok: false, message: `${response.status} ${text}` };
+    }
+
+    return { ok: true, message: 'اتصال موفق بود' };
   }
 
   private allowMock(): boolean {

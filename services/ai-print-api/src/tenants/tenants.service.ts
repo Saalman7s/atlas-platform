@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { AiProvider } from '@aipp/core';
 import { TenantProviderConfig } from '@prisma/ai-print-client';
+import { AiFallbackService } from '../ai/ai-fallback.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProviderKeyEncryptionService } from '../common/provider-key-encryption.service';
 import { CreateTenantDto } from './dto/create-tenant.dto';
@@ -20,6 +21,7 @@ export class TenantsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly encryption: ProviderKeyEncryptionService,
+    private readonly aiFallback: AiFallbackService,
   ) {}
 
   async list() {
@@ -146,6 +148,21 @@ export class TenantsService {
       },
     });
     return this.maskConfig(config);
+  }
+
+  async testProviderConnection(tenantId: string, provider: string) {
+    await this.getById(tenantId);
+    this.assertValidProvider(provider);
+
+    const config = await this.prisma.tenantProviderConfig.findUnique({
+      where: { tenantId_provider: { tenantId, provider } },
+    });
+    if (!config) {
+      throw new NotFoundException('کلید این پرووایدر برای تننت ثبت نشده است');
+    }
+
+    const apiKey = this.encryption.decrypt(config.apiKey);
+    return this.aiFallback.testConnection(provider, apiKey);
   }
 
   async deleteProviderConfig(tenantId: string, provider: string) {

@@ -77,6 +77,17 @@ export class TenantsController {
     };
   }
 
+  @Post(':id/providers/:provider/test')
+  async testProvider(
+    @Param('id') id: string,
+    @Param('provider') provider: string,
+  ) {
+    return {
+      success: true,
+      data: await this.tenantsService.testProviderConnection(id, provider),
+    };
+  }
+
   @Delete(':id/providers/:provider')
   async deleteProvider(
     @Param('id') id: string,
