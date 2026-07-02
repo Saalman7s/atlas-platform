@@ -320,8 +320,13 @@ cd services/ai-print-api && npx tsc --noEmit
 ### T5-2 — Mock تصویر در worker
 - [ ] `createAiMockImage` یک **SVG** برمی‌گرداند ولی مستقیم به pipeline (که `sharp` انتظار raster دارد) داده می‌شود؛ در مسیر واقعی بدون provider ممکن است شکست بخورد. رفتار mock در production (`AI_PROVIDER_MOCK`) بازبینی و مستند شود.
 
-### T5-3 — یکسان‌سازی سرویس‌ها به‌عنوان source of truth
-- [ ] لیست ۶ سرویس (`portrait_retouch`, ...) و قیمت‌های پیش‌فرض بین `pricing.service.ts`، `OrderForm.php`، `orders/new`، و `toServiceType` در یک منبع (`@aipp/core`) متمرکز شود تا واگرایی نداشته باشند.
+### T5-3 — یکسان‌سازی سرویس‌ها به‌عنوان source of truth ✅
+- [x] منبع واحد جدید (سمت TS): `SERVICE_CATALOG` و `ALL_SERVICE_TYPES` در `packages/ai-print/core/src/constants/services.ts` (لیست ۶ سرویس + برچسب فارسی + قیمت پیش‌فرض، keyed روی `ServiceType`). از `@aipp/core` export شد.
+  - `pricing.service.ts`: آبجکت `defaults` هاردکدشده حذف و با `DEFAULT_SERVICE_PRICES` (مشتق از `SERVICE_CATALOG`) جایگزین شد.
+  - `wp-orders.service.ts::toServiceType`: map دستی ۶‌تایی حذف و با چک روی `ALL_SERVICE_TYPES` جایگزین شد (اضافه‌شدن سرویس جدید به core خودکار اینجا هم منعکس می‌شود).
+  - `apps/ai-print/app/dashboard/orders/new/page.tsx`: آرایه‌ی محلی `SERVICE_OPTIONS` حذف شد؛ حالا از `ALL_SERVICE_TYPES`/`SERVICE_CATALOG` می‌خواند و دکمه‌ها برچسب فارسی نشان می‌دهند (قبلاً کلید خام انگلیسی نشان می‌داد). `@aipp/core` به `apps/ai-print/package.json` اضافه شد (قبلاً وابستگی نداشت؛ فقط enum/const است، مشکلی برای bundle فرانت ندارد).
+- **محدودیت شناخته‌شده (مستند شد، فیکس نشد):** PHP (`plugins/ai-print-wp`) نمی‌تواند مستقیم از ماژول TS ایمپورت کند. راه‌حل عملی: `ProductFields::SERVICES` (حالا `public const`) به‌عنوان تک منبع سمت PHP نگه داشته شد و `OrderForm.php` (که قبلاً همان ۶ سرویس را جداگانه هاردکد کرده بود) حالا از همان `ProductFields::SERVICES` می‌خواند — یک لایه‌ی تکرار حذف شد، اما همگام‌سازی بین `SERVICE_CATALOG` (TS) و `ProductFields::SERVICES` (PHP) هنوز دستی است؛ کامنت بالای `ProductFields.php` این را صریح یادآوری می‌کند.
+- **تست شده:** `npx tsc --noEmit` پاک در `services/ai-print-api` و `apps/ai-print`؛ `php -l` روی هر دو فایل PHP تغییریافته پاک. schema/migration تغییر نکرد.
 
 ### T5-4 — پاکسازی خروجی دیباگ در plugin
 - [ ] حذف `<pre>JSON</pre>` و `Raw Response` از `OrderForm.php` و `PreviewGallery.php` در مسیر کاربر نهایی.

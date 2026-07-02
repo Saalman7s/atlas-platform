@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { FileType, OrderStatus } from '@prisma/ai-print-client';
-import { ServiceType } from '@aipp/core';
+import { ALL_SERVICE_TYPES, ServiceType } from '@aipp/core';
 import { buildPrompt } from '@aipp/prompt-engine';
 import { sendAippWebhook } from '@atlas/wp';
 import { createHash } from 'node:crypto';
@@ -491,16 +491,7 @@ export class WpOrdersService {
   private toServiceType(service: string): ServiceType | null {
     const value = service.toLowerCase();
 
-    const map: Record<string, ServiceType> = {
-      portrait_retouch: ServiceType.PORTRAIT_RETOUCH,
-      background_remove: ServiceType.BACKGROUND_REMOVE,
-      artistic_style: ServiceType.ARTISTIC_STYLE,
-      photo_restore: ServiceType.PHOTO_RESTORE,
-      clothing_change: ServiceType.CLOTHING_CHANGE,
-      poster_create: ServiceType.POSTER_CREATE,
-    };
-
-    return map[value] ?? null;
+    return ALL_SERVICE_TYPES.includes(value as ServiceType) ? (value as ServiceType) : null;
   }
 
   private async sendWebhookIfConfigured(

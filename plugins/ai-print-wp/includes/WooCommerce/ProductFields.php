@@ -11,11 +11,16 @@ use AIPP\Api\Client;
  * and recalculates cart price from `pricing.service.ts` (via the API) so WP
  * never hardcodes prices independently.
  *
- * Source of truth for service keys: services/ai-print-api/src/wp/wp-orders.service.ts::toServiceType
- * (tracked as a duplication debt in T5-3).
+ * Source of truth for service keys/labels/prices (TS side): @aipp/core's
+ * `SERVICE_CATALOG` (packages/ai-print/core/src/constants/services.ts),
+ * consumed by pricing.service.ts, wp-orders.service.ts::toServiceType, and
+ * the dashboard's orders/new page. PHP can't import that module directly, so
+ * `self::SERVICES` below is a manually-synced copy — keep it in sync with
+ * `SERVICE_CATALOG` when services are added/renamed (T5-3). `OrderForm.php`
+ * reuses this constant instead of keeping its own copy.
  */
 class ProductFields {
-    private const SERVICES = [
+    public const SERVICES = [
         'portrait_retouch'  => 'روتوش پرتره',
         'background_remove' => 'حذف پس‌زمینه',
         'artistic_style'    => 'تبدیل هنری',

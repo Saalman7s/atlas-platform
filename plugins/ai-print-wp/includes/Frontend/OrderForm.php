@@ -3,6 +3,7 @@
 namespace AIPP\Frontend;
 
 use AIPP\Api\Client;
+use AIPP\WooCommerce\ProductFields;
 
 class OrderForm {
     public function register(): void {
@@ -62,12 +63,10 @@ class OrderForm {
         $output .= '<p><label>تصویر ورودی:<br><input type="file" name="input_image" accept="image/*" required></label></p>';
         $output .= '<p><label>شناسه خارجی سفارش:<br><input type="text" name="external_id" style="width:100%" placeholder="WP-ORDER-1001"></label></p>';
         $output .= '<p><label>سرویس‌ها:</label><br>';
-        $output .= '<label><input type="checkbox" name="services[]" value="portrait_retouch"> روتوش پرتره</label><br>';
-        $output .= '<label><input type="checkbox" name="services[]" value="background_remove"> حذف پس‌زمینه</label><br>';
-        $output .= '<label><input type="checkbox" name="services[]" value="artistic_style"> تبدیل هنری</label><br>';
-        $output .= '<label><input type="checkbox" name="services[]" value="photo_restore"> احیای عکس</label><br>';
-        $output .= '<label><input type="checkbox" name="services[]" value="clothing_change"> تغییر لباس</label><br>';
-        $output .= '<label><input type="checkbox" name="services[]" value="poster_create"> ساخت پوستر</label></p>';
+        foreach (ProductFields::SERVICES as $key => $label) {
+            $output .= '<label><input type="checkbox" name="services[]" value="' . esc_attr($key) . '"> ' . esc_html($label) . '</label><br>';
+        }
+        $output .= '</p>';
         $output .= '<p><label>پرامپت سفارشی:<br><textarea name="custom_prompt" rows="3" style="width:100%"></textarea></label></p>';
         $output .= '<p><label>تعداد خروجی: <input type="number" name="output_count" min="1" max="10" value="1"></label></p>';
         $output .= '<p><label>اولویت: <select name="priority"><option value="NORMAL">عادی</option><option value="URGENT">فوری</option></select></label></p>';
