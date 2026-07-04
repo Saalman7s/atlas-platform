@@ -8,8 +8,10 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { KeenIcon } from '@/components/ui/keenicons'
 import { ageGroupLabels, genderLabels } from '@/lib/constants/person'
-import { useAssignCards, useReassignLostCard } from '@/hooks/use-reception'
+import { formatVehiclePlate, vehicleTypeLabels } from '@/lib/constants/vehicle'
+import { useAssignCards, useReassignLostCard, useRemoveVehicle } from '@/hooks/use-reception'
 import { MemberForm } from './member-form'
+import { VehicleForm } from './vehicle-form'
 
 type CardInfo = { number: number; status: string } | null
 
@@ -21,6 +23,7 @@ type Supervisor = {
   mobile: string | null
   gender: string
   ageGroup: string
+  photoUrl?: string | null
   card?: CardInfo
 }
 
@@ -33,7 +36,32 @@ type Member = {
   ageGroup: string
   relationToSupervisor: string | null
   isSupervisor: boolean
+  photoUrl?: string | null
   card?: CardInfo
+}
+
+type Vehicle = {
+  id: string
+  type: string
+  carLeftDigits?: string | null
+  carLetter?: string | null
+  carRightDigits?: string | null
+  carRegionCode?: string | null
+  motoTopDigits?: string | null
+  motoBottomDigits?: string | null
+  note?: string | null
+}
+
+function PersonAvatar({ person }: { person: { id: string; photoUrl?: string | null } }) {
+  if (!person.photoUrl) return null
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`/api/reception/persons/${person.id}/photo`}
+      alt=""
+      className="size-8 rounded-full object-cover border border-border"
+    />
+  )
 }
 
 function PersonCardStatus({
@@ -72,14 +100,17 @@ export function ExistingGroupCard({
   group,
   justCreated = false,
 }: {
-  group: { id: string; code: number; supervisor: unknown; members: unknown[] }
+  group: { id: string; code: number; supervisor: unknown; members: unknown[]; vehicles?: unknown[] }
   justCreated?: boolean
 }) {
   const [supervisor, setSupervisor] = useState<Supervisor | null>(group.supervisor as Supervisor | null)
   const allMembers = (group.members as Member[]) ?? []
   const [members, setMembers] = useState<Member[]>(allMembers.filter((m) => !m.isSupervisor))
+  const [vehicles, setVehicles] = useState<Vehicle[]>((group.vehicles as Vehicle[]) ?? [])
   const [showForm, setShowForm] = useState(false)
+  const [showVehicleForm, setShowVehicleForm] = useState(false)
   const assignCards = useAssignCards(group.id)
+  const removeVehicle = useRemoveVehicle()
 
   function applyAssignedGroup(updatedGroup: { supervisor: unknown; members: unknown[] }) {
     const newSupervisor = updatedGroup.supervisor as Supervisor | null
@@ -138,6 +169,7 @@ export function ExistingGroupCard({
         <CardContent className="space-y-4 text-sm">
           {supervisor && (
             <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+              <PersonAvatar person={supervisor} />
               <span>سرپرست: <span className="font-medium">{supervisor.firstName} {supervisor.lastName}</span></span>
               <span>کد ملی: <span className="font-mono">{supervisor.nationalCode}</span></span>
               <span>موبایل: <span className="font-mono">{supervisor.mobile}</span></span>
@@ -145,6 +177,54 @@ export function ExistingGroupCard({
               <PersonCardStatus person={supervisor} onReassigned={reassignPersonCard} />
             </div>
           )}
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-muted-foreground">خودروها ({vehicles.length})</p>
+              {!showVehicleForm && (
+                <Button type="button" variant="outline" size="sm" onClick={() => setShowVehicleForm(true)}>
+                  <KeenIcon icon="plus" className="me-1 text-xs" />
+                  افزودن خودرو
+                </Button>
+              )}
+            </div>
+
+            {vehicles.length > 0 && (
+              <ul className="space-y-1.5">
+                {vehicles.map((v) => (
+                  <li key={v.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border px-3 py-2">
+                    <Badge variant="secondary">{vehicleTypeLabels[v.type]}</Badge>
+                    <span dir="ltr" className="font-mono">{formatVehiclePlate(v)}</span>
+                    {v.note && <span className="text-muted-foreground">{v.note}</span>}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={removeVehicle.isPending}
+                      onClick={() =>
+                        removeVehicle.mutate(v.id, {
+                          onSuccess: () => setVehicles((prev) => prev.filter((x) => x.id !== v.id)),
+                        })
+                      }
+                    >
+                      حذف
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {showVehicleForm && (
+              <VehicleForm
+                groupId={group.id}
+                onCancel={() => setShowVehicleForm(false)}
+                onAdded={(vehicle) => {
+                  setVehicles((prev) => [...prev, vehicle as Vehicle])
+                  setShowVehicleForm(false)
+                }}
+              />
+            )}
+          </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
@@ -161,6 +241,7 @@ export function ExistingGroupCard({
               <ul className="space-y-1.5">
                 {members.map((m) => (
                   <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border px-3 py-2">
+                    <PersonAvatar person={m} />
                     <span className="font-medium">{m.firstName} {m.lastName}</span>
                     <Badge variant="secondary">{genderLabels[m.gender]}</Badge>
                     <Badge variant={m.ageGroup === 'UNDER_10' ? 'outline' : 'secondary'}>{ageGroupLabels[m.ageGroup]}</Badge>

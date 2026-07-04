@@ -1,14 +1,16 @@
 // Source: apps/mizban/app/dashboard/reception/_components/supervisor-form.tsx (ساختار فرم react-hook-form + zod)
 'use client'
 
+import { useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { PersonPhotoField } from '@/components/common/person-photo-field'
 import { addMemberFormSchema, type AddMemberFormValues } from '@/lib/validations/reception'
-import { useAddMember } from '@/hooks/use-reception'
+import { useAddMember, useUploadPersonPhoto } from '@/hooks/use-reception'
 import { ageGroupLabels, genderLabels } from '@/lib/constants/person'
 
 function FieldError({ message }: { message?: string }) {
@@ -26,6 +28,8 @@ export function MemberForm({
   onAdded: (member: unknown) => void
 }) {
   const addMutation = useAddMember(groupId)
+  const uploadPhoto = useUploadPersonPhoto()
+  const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null)
 
   const { register, control, handleSubmit, formState: { errors } } = useForm<AddMemberFormValues>({
     resolver: zodResolver(addMemberFormSchema),
@@ -41,11 +45,20 @@ export function MemberForm({
 
   async function onSubmit(values: AddMemberFormValues) {
     const res = await addMutation.mutateAsync(values)
-    onAdded(res.data)
+    let member = res.data as { id: string; photoUrl?: string | null }
+    if (photoDataUrl) {
+      const photoRes = await uploadPhoto.mutateAsync({ personId: member.id, dataUrl: photoDataUrl })
+      member = { ...member, photoUrl: photoRes.data.photoUrl }
+    }
+    onAdded(member)
   }
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 border-t border-border pt-4">
+      <div className="space-y-1.5">
+        <Label>عکس (اختیاری)</Label>
+        <PersonPhotoField value={photoDataUrl} onChange={setPhotoDataUrl} />
+      </div>
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1.5">
           <Label htmlFor="memberFirstName">نام <span className="text-destructive">*</span></Label>
@@ -109,8 +122,8 @@ export function MemberForm({
       </div>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onCancel}>انصراف</Button>
-        <Button type="submit" variant="primary" disabled={addMutation.isPending}>
-          {addMutation.isPending ? 'در حال ثبت...' : 'ثبت عضو'}
+        <Button type="submit" variant="primary" disabled={addMutation.isPending || uploadPhoto.isPending}>
+          {addMutation.isPending || uploadPhoto.isPending ? 'در حال ثبت...' : 'ثبت عضو'}
         </Button>
       </div>
     </form>

@@ -341,6 +341,7 @@ services:
       MIZBAN_DATABASE_URL: "postgresql://atlas:atlas@db:5432/mizban_db"
       NEXTAUTH_URL: "http://localhost:3006"
       NEXT_TELEMETRY_DISABLED: "1"
+      MIZBAN_UPLOAD_DIR: "/app/uploads/mizban/photos"
     volumes:
       - ./apps:/app/apps:delegated
       - ./packages:/app/packages:delegated
@@ -351,6 +352,7 @@ services:
       - ./pnpm-lock.yaml:/app/pnpm-lock.yaml:ro
       - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
       - ./docker/.npmrc:/app/.npmrc:ro
+      - mizban_uploads:/app/uploads
     ports:
       - '3006:3000'
     depends_on:
@@ -421,6 +423,7 @@ volumes:
   wordpress_db_data:
   wordpress_data:
   ai_print_api_node_modules:
+  mizban_uploads:
 
 networks:
   atlas-dev-network:

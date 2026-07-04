@@ -2,6 +2,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import type { AddMemberValues, CreateGroupValues, LookupValues } from '@/lib/validations/reception'
+import type { AddVehicleValues } from '@/lib/validations/vehicle'
 
 export function useLookupNationalCode() {
   return useMutation({
@@ -90,6 +91,60 @@ export function useReassignLostCard() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['reception'] })
       toast.success('کارت گم‌شده باطل و شماره‌ی جدید صادر شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useAddVehicle(groupId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (data: AddVehicleValues) => {
+      const res = await fetch(`/api/reception/groups/${groupId}/vehicles`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در ثبت خودرو')
+      return json
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      toast.success('خودرو با موفقیت ثبت شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useRemoveVehicle() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (vehicleId: string) => {
+      const res = await fetch(`/api/reception/vehicles/${vehicleId}`, { method: 'DELETE' })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در حذف خودرو')
+      return json
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      toast.success('خودرو حذف شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useUploadPersonPhoto() {
+  return useMutation({
+    mutationFn: async ({ personId, dataUrl }: { personId: string; dataUrl: string }) => {
+      const res = await fetch(`/api/reception/persons/${personId}/photo`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dataUrl }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در ثبت عکس')
+      return json
     },
     onError: (e: Error) => toast.error(e.message),
   })

@@ -9,6 +9,7 @@ export async function findGroupByNationalCode(tenantId: string, eventId: string,
         include: {
           supervisor: { include: { card: true } },
           members: { include: { card: true } },
+          vehicles: { orderBy: { createdAt: 'asc' } },
         },
       },
     },
@@ -65,6 +66,7 @@ export async function createGroupWithSupervisor(
       include: {
         supervisor: { include: { card: true } },
         members: { include: { card: true } },
+        vehicles: { orderBy: { createdAt: 'asc' } },
       },
     })
 

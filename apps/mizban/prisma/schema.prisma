@@ -59,6 +59,11 @@ enum IdDocType {
   OTHER
 }
 
+enum VehicleType {
+  CAR
+  MOTORCYCLE
+}
+
 model Tenant {
   id        String    @id @default(cuid())
   name      String
@@ -119,6 +124,7 @@ model Event {
   cards    Card[]
   entries  EntryLog[]
   deposits Deposit[]
+  vehicles Vehicle[]
 
   @@index([tenantId, status])
 }
@@ -133,9 +139,10 @@ model Group {
   createdById  String
   createdAt    DateTime @default(now())
 
-  event      Event    @relation(fields: [eventId], references: [id])
-  supervisor Person?  @relation("GroupSupervisor", fields: [supervisorId], references: [id])
-  members    Person[] @relation("GroupMembers")
+  event      Event     @relation(fields: [eventId], references: [id])
+  supervisor Person?   @relation("GroupSupervisor", fields: [supervisorId], references: [id])
+  members    Person[]  @relation("GroupMembers")
+  vehicles   Vehicle[]
 
   @@unique([eventId, code])
   @@index([tenantId, eventId])
@@ -157,6 +164,7 @@ model Person {
   city                  String?
   address               String?
   idDocType             IdDocType @default(NATIONAL_CARD)
+  photoUrl              String?
   isSupervisor          Boolean   @default(false)
   createdById           String
   createdAt             DateTime  @default(now())
@@ -170,6 +178,34 @@ model Person {
   @@unique([eventId, nationalCode])
   @@index([tenantId, eventId])
   @@index([eventId, lastName])
+}
+
+/**
+ * یک گروه می‌تواند چند خودرو داشته باشد. فرمت پلاک بر اساس type فرق دارد:
+ * CAR: دو رقم چپ + حرف فارسی + سه رقم راست، به‌علاوه در کادر مجزا دو رقم منطقه (carRegionCode).
+ * MOTORCYCLE: سه رقم بالا + پنج رقم پایین، بدون حرف/کادر منطقه.
+ */
+model Vehicle {
+  id               String      @id @default(cuid())
+  tenantId         String
+  eventId          String
+  groupId          String
+  type             VehicleType @default(CAR)
+  carLeftDigits    String?
+  carLetter        String?
+  carRightDigits   String?
+  carRegionCode    String?
+  motoTopDigits    String?
+  motoBottomDigits String?
+  note             String?
+  createdById      String
+  createdAt        DateTime    @default(now())
+
+  event Event @relation(fields: [eventId], references: [id])
+  group Group @relation(fields: [groupId], references: [id])
+
+  @@index([tenantId, eventId])
+  @@index([groupId])
 }
 
 model Card {

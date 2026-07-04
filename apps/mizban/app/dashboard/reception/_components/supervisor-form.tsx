@@ -1,7 +1,7 @@
 // Source: apps/mizban/app/dashboard/events/_components/event-form-sheet.tsx (ساختار فرم react-hook-form + zod)
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Card, CardContent, CardHeader, CardHeading, CardTitle } from '@/components/ui/card'
@@ -9,8 +9,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { PersonPhotoField } from '@/components/common/person-photo-field'
 import { createGroupSchema, type CreateGroupValues } from '@/lib/validations/reception'
-import { useCreateGroup } from '@/hooks/use-reception'
+import { useCreateGroup, useUploadPersonPhoto } from '@/hooks/use-reception'
 import { ageGroupLabels, genderLabels, idDocTypeLabels } from '@/lib/constants/person'
 
 function FieldError({ message }: { message?: string }) {
@@ -26,6 +27,8 @@ export function SupervisorForm({
   onSuccess: (group: { id: string; code: number; supervisor: unknown; members: unknown[] }) => void
 }) {
   const createMutation = useCreateGroup()
+  const uploadPhoto = useUploadPersonPhoto()
+  const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null)
 
   const { register, control, handleSubmit, reset, formState: { errors } } = useForm<CreateGroupValues>({
     resolver: zodResolver(createGroupSchema),
@@ -49,7 +52,13 @@ export function SupervisorForm({
 
   async function onSubmit(values: CreateGroupValues) {
     const res = await createMutation.mutateAsync(values)
-    onSuccess(res.data)
+    let group = res.data
+    const supervisorId = (group.supervisor as { id: string } | null)?.id
+    if (supervisorId && photoDataUrl) {
+      const photoRes = await uploadPhoto.mutateAsync({ personId: supervisorId, dataUrl: photoDataUrl })
+      group = { ...group, supervisor: { ...group.supervisor, photoUrl: photoRes.data.photoUrl } }
+    }
+    onSuccess(group)
   }
 
   return (
@@ -61,6 +70,10 @@ export function SupervisorForm({
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+          <div className="space-y-1.5">
+            <Label>عکس (اختیاری)</Label>
+            <PersonPhotoField value={photoDataUrl} onChange={setPhotoDataUrl} />
+          </div>
           <div className="space-y-1.5">
             <Label htmlFor="nationalCode">کد ملی</Label>
             <Input id="nationalCode" value={nationalCode} disabled className="font-mono" />
@@ -154,8 +167,8 @@ export function SupervisorForm({
             />
           </div>
           <div className="flex justify-end">
-            <Button type="submit" variant="primary" disabled={createMutation.isPending}>
-              {createMutation.isPending ? 'در حال ثبت...' : 'ثبت گروه و سرپرست'}
+            <Button type="submit" variant="primary" disabled={createMutation.isPending || uploadPhoto.isPending}>
+              {createMutation.isPending || uploadPhoto.isPending ? 'در حال ثبت...' : 'ثبت گروه و سرپرست'}
             </Button>
           </div>
         </form>
