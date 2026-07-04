@@ -87,6 +87,31 @@ db.user.count().then(c=>{console.log(c);db.\$disconnect();}).catch(()=>{console.
   fi
 fi
 
+if [ "$APP_NAME" = "mizban" ]; then
+  echo "⚙️ Generating mizban prisma client..."
+  MIZBAN_DATABASE_URL="$MIZBAN_DATABASE_URL" "$PRISMA_BIN" generate \
+    --schema=/app/packages/core/database/prisma/mizban/schema.prisma
+
+  echo "⏳ Running mizban migrations..."
+  MIZBAN_DATABASE_URL="$MIZBAN_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
+    --schema=/app/packages/core/database/prisma/mizban/schema.prisma
+
+  echo "🔍 Checking mizban seed status..."
+  USER_COUNT=$(cd /app/apps/mizban && node -e "
+const {PrismaClient} = require('@prisma/mizban-client');
+const db = new PrismaClient();
+db.user.count().then(c=>{console.log(c);db.\$disconnect();}).catch(()=>{console.log(0);db.\$disconnect();});
+" 2>/dev/null || echo 0)
+
+  if [ "$USER_COUNT" = "0" ]; then
+    echo "🌱 Empty DB — running mizban seed..."
+    cd /app && MIZBAN_DATABASE_URL="$MIZBAN_DATABASE_URL" "$TSX_BIN" \
+      packages/core/database/prisma/mizban/seed.ts
+  else
+    echo "✅ Mizban DB already seeded ($USER_COUNT users), skipping."
+  fi
+fi
+
 echo "🚀 Starting $APP_NAME dev server on port 3000..."
 cd /app/apps/$APP_NAME
 exec /app/node_modules/.bin/next dev
