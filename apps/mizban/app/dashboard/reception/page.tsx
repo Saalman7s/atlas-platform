@@ -5,6 +5,7 @@ import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
 import { requireRole } from '@/lib/current-user'
 import { Role } from '@/lib/db'
 import { getActiveEvent } from '@/lib/services/event-service'
+import { getSettings } from '@/lib/services/settings-service'
 import { ReceptionPanel } from './_components/reception-panel'
 
 export const metadata = { title: 'پذیرش | میزبان' }
@@ -12,7 +13,7 @@ export const metadata = { title: 'پذیرش | میزبان' }
 export default async function ReceptionPage() {
   const user = await requireRole([Role.ADMIN, Role.RECEPTION])
   if (!user.tenantId) throw new Error('FORBIDDEN: کاربر بدون مستأجر معتبر')
-  const activeEvent = await getActiveEvent(user.tenantId)
+  const [activeEvent, settings] = await Promise.all([getActiveEvent(user.tenantId), getSettings(user.tenantId)])
 
   return (
     <>
@@ -26,7 +27,7 @@ export default async function ReceptionPage() {
       </Container>
       <Container>
         {activeEvent ? (
-          <ReceptionPanel eventName={activeEvent.name} />
+          <ReceptionPanel eventName={activeEvent.name} enableCameraScan={settings.enableCameraScan} />
         ) : (
           <Alert variant="destructive">
             <AlertTitle>دوره‌ی فعالی وجود ندارد</AlertTitle>

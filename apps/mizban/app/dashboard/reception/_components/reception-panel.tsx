@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { KeenIcon } from '@/components/ui/keenicons'
 import { nationalCodeSchema } from '@/lib/validations/reception'
 import { useLookupNationalCode } from '@/hooks/use-reception'
+import { CameraScanDialog } from '@/components/common/camera-scan-dialog'
 import { ExistingGroupCard } from './existing-group-card'
 import { SupervisorForm } from './supervisor-form'
 
@@ -18,11 +19,12 @@ type LookupResult = {
   justCreated?: boolean
 }
 
-export function ReceptionPanel({ eventName }: { eventName: string }) {
+export function ReceptionPanel({ eventName, enableCameraScan }: { eventName: string; enableCameraScan: boolean }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [nationalCode, setNationalCode] = useState('')
   const [inputError, setInputError] = useState<string | null>(null)
   const [result, setResult] = useState<LookupResult | null>(null)
+  const [scanOpen, setScanOpen] = useState(false)
   const lookupMutation = useLookupNationalCode()
 
   function reset() {
@@ -41,6 +43,11 @@ export function ReceptionPanel({ eventName }: { eventName: string }) {
     setInputError(null)
     const res = await lookupMutation.mutateAsync({ nationalCode: parsed.data })
     setResult(res.data)
+  }
+
+  function handleScanned(text: string) {
+    const digits = text.replace(/\D/g, '')
+    setNationalCode(digits || text)
   }
 
   return (
@@ -78,16 +85,33 @@ export function ReceptionPanel({ eventName }: { eventName: string }) {
                   جست‌وجوی جدید
                 </Button>
               ) : (
-                <Button type="button" variant="primary" disabled={lookupMutation.isPending} onClick={handleSearch}>
-                  <KeenIcon icon="search-list" className="me-1 text-xs" />
-                  جست‌وجو
-                </Button>
+                <>
+                  <Button type="button" variant="primary" disabled={lookupMutation.isPending} onClick={handleSearch}>
+                    <KeenIcon icon="search-list" className="me-1 text-xs" />
+                    جست‌وجو
+                  </Button>
+                  {enableCameraScan && (
+                    <Button type="button" variant="outline" onClick={() => setScanOpen(true)}>
+                      <KeenIcon icon="camera" className="me-1 text-xs" />
+                      اسکن با دوربین
+                    </Button>
+                  )}
+                </>
               )}
             </div>
             {inputError && <p className="text-destructive text-xs mt-1">{inputError}</p>}
           </div>
         </CardContent>
       </Card>
+
+      {enableCameraScan && (
+        <CameraScanDialog
+          open={scanOpen}
+          onOpenChange={setScanOpen}
+          title="اسکن کد ملی با دوربین"
+          onDetected={handleScanned}
+        />
+      )}
 
       {result?.found && result.group && (
         <ExistingGroupCard group={result.group} justCreated={result.justCreated} />

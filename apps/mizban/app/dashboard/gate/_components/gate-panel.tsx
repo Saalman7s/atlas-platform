@@ -13,6 +13,7 @@ import { toJalaliDateTime } from '@atlas/persian-date'
 import { genderLabels } from '@/lib/constants/person'
 import { cardNumberSchema } from '@/lib/validations/gate'
 import { useRegisterEntry } from '@/hooks/use-gate'
+import { CameraScanDialog } from '@/components/common/camera-scan-dialog'
 
 type EntryPerson = {
   firstName: string
@@ -29,21 +30,22 @@ type EntryResult = {
   person: EntryPerson
 }
 
-export function GatePanel({ eventName }: { eventName: string }) {
+export function GatePanel({ eventName, enableCameraScan }: { eventName: string; enableCameraScan: boolean }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [cardNumber, setCardNumber] = useState('')
   const [inputError, setInputError] = useState<string | null>(null)
   const [lastEntry, setLastEntry] = useState<EntryResult | null>(null)
   const [lastError, setLastError] = useState<string | null>(null)
   const [history, setHistory] = useState<EntryResult[]>([])
+  const [scanOpen, setScanOpen] = useState(false)
   const registerEntry = useRegisterEntry()
 
   function focusInput() {
     requestAnimationFrame(() => inputRef.current?.focus())
   }
 
-  async function handleSubmit() {
-    const parsed = cardNumberSchema.safeParse(cardNumber)
+  async function submitCardNumber(value: string) {
+    const parsed = cardNumberSchema.safeParse(value)
     if (!parsed.success) {
       setInputError(parsed.error.issues[0]?.message ?? 'شماره کارت نامعتبر است')
       return
@@ -62,6 +64,16 @@ export function GatePanel({ eventName }: { eventName: string }) {
     } finally {
       focusInput()
     }
+  }
+
+  function handleSubmit() {
+    return submitCardNumber(cardNumber)
+  }
+
+  function handleScanned(text: string) {
+    const digits = text.replace(/\D/g, '')
+    setCardNumber(digits)
+    submitCardNumber(digits)
   }
 
   return (
@@ -95,11 +107,26 @@ export function GatePanel({ eventName }: { eventName: string }) {
                 <KeenIcon icon="scan-barcode" className="me-1 text-xs" />
                 ثبت ورود
               </Button>
+              {enableCameraScan && (
+                <Button type="button" variant="outline" onClick={() => setScanOpen(true)}>
+                  <KeenIcon icon="camera" className="me-1 text-xs" />
+                  اسکن با دوربین
+                </Button>
+              )}
             </div>
             {inputError && <p className="text-destructive text-xs mt-1">{inputError}</p>}
           </div>
         </CardContent>
       </Card>
+
+      {enableCameraScan && (
+        <CameraScanDialog
+          open={scanOpen}
+          onOpenChange={setScanOpen}
+          title="اسکن شماره کارت با دوربین"
+          onDetected={handleScanned}
+        />
+      )}
 
       {lastEntry && (
         <Alert variant="success">

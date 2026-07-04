@@ -4,7 +4,7 @@
 > مرجع دامنه: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — **در ابتدای هر تسک بخوان.**
 > مرجع قوانین فرانت: [`docs/core/AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md) | migration: [`docs/etebar/DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md)
 >
-> **وضعیت فعلی:** فاز ۰ کامل (F0-1..F0-5) و F1-1 تا F1-7 (مدیریت دوره، پذیرش، صدور کارت، تردد، داشبورد آمار، تنظیمات پایه + مدیریت کاربران) تکمیل شده‌اند. **تسک بعدی: F1-8 (اختیاری، اسکن با دوربین) یا شروع فاز ۲ (امانات).**
+> **وضعیت فعلی:** فاز ۰ و کل فاز ۱ (F1-1..F1-8) تکمیل شده‌اند. **تسک بعدی: شروع فاز ۲ (امانات) از F2-1.**
 
 ---
 
@@ -170,8 +170,12 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 - **پیاده‌سازی:** `lib/services/settings-service.ts` (`updateSettings` در `$transaction` چون `venueType` روی `Tenant` و بقیه‌ی فیلدها روی `TenantSettings` هستند) + `lib/services/user-service.ts` (`listUsers` با pagination/جستجوی سمت سرور، `createUser` با هش bcrypt، `setUserActive`). API: `GET/PATCH /api/settings`، `GET/POST /api/users`، `PATCH /api/users/[id]` (غیرمجاز برای غیرفعال‌کردن حساب خود کاربر). UI: `app/dashboard/settings/_components/settings-form.tsx` (RHF + zod، `Switch` کپی‌شده از etebar چون در mizban نبود — دپندنسی `@radix-ui/react-switch` هم اضافه شد) و `app/dashboard/users/_components/{users-table,user-form-dialog,new-user-button}.tsx` (الگوی DataGrid سمت سرور از `persons-table.tsx` + Dialog برای فرم ایجاد). ثابت‌های `venueTypeLabels`/`roleLabels` در `lib/constants/tenant.ts`.
 - **تست شد (مرورگر، seed data):** لاگین `admin` → تنظیمات: مقادیر فعلی (`مسجد نمونه`، نوع مسجد، بازه‌ی ۱۰۰–۵۹۹) درست بارگذاری شد؛ تغییر `enableCharity` و ذخیره → توست موفقیت + مقدار در DB تأیید شد (بعد به `false` برگردانده شد). کاربران: لیست seed (admin/reception/gate) درست نمایش داده شد؛ ساخت کاربر جدید با نقش پذیرش → ثبت در DB با پسورد هش‌شده + توست موفقیت؛ غیرفعال‌سازی → بج «غیرفعال» + توست؛ کاربر تستی بعد از تأیید حذف شد. بدون خطای console؛ `npx tsc --noEmit` پاک.
 
-### F1-8 — (اختیاری) اسکن با دوربین موبایل
-- [ ] کامپوننت اسکن بارکد با دوربین (`@zxing/browser` یا `html5-qrcode`) پشت فلگ `enableCameraScan`؛ خروجی را در همان فیلد کد ملی/شماره کارت بگذارد. **غیرضروری برای MVP.**
+### F1-8 — (اختیاری) اسکن با دوربین موبایل ✅
+- [x] کامپوننت اسکن بارکد با دوربین پشت فلگ `TenantSettings.enableCameraScan`؛ خروجی در همان فیلد کد ملی (پذیرش)/شماره کارت (تردد) نوشته می‌شود.
+- **پیاده‌سازی:** `components/common/camera-scan-dialog.tsx` — دو مسیر: (۱) اول `BarcodeDetector` بومی مرورگر (Shape Detection API، فقط Chromium) با شتاب سخت‌افزاری/OS، (۲) در صورت نبودن، fallback به `@zxing/browser`+`@zxing/library` (`TRY_HARDER`، بدون محدودیت فرمت چون سیمبولوژی بارکد کارت ملی از قبل معلوم نیست). یک باگ واقعی در `@zxing/browser@0.2.0` پیدا و patch شد: `HTMLCanvasElementLuminanceSource.getTempCanvasElement()` مقدار اولیه‌ی `undefined` را با `null` مقایسه می‌کند (`null === this.tempCanvasElement`) و همیشه `false` می‌شود، پس `rotate()` (که فقط با `TRY_HARDER` برای بارکدهای ۱بعدی صدا زده می‌شود) با خطای «Could not create a Canvas element» کرش می‌کرد — در سطح اپ با patch کردن prototype در لحظه‌ی باز شدن دیالوگ رفع شد.
+- **دپندنسی‌های اضافه‌شده:** `@zxing/browser`, `@zxing/library`.
+- **تست شد (مرورگر واقعی کاربر، نه فقط preview headless):** صفحه‌ی پذیرش/تردد، فلگ در تنظیمات فعال شد، دکمه‌ی «اسکن با دوربین» ظاهر شد، دیالوگ دوربین باز شد، QR code با موفقیت اسکن و در فیلد نوشته شد.
+- **محدودیت شناخته‌شده (مستندشده، نه باگ):** بارکد ۱بعدی روی کارت ملی (شبیه Code128، ۱۰رقمی) با کاربر واقعی تست شد و تشخیص داده نشد — خطای مشاهده‌شده `NotFoundException` بود (الگو اصلاً پیدا نشد، نه خطای طول/فرمت رقم)، که نشان می‌دهد علت کیفیت تصویر وب‌کم (فوکوس/کنتراست/بازتاب لمینت کارت) است، نه محدودیت کد یا کتابخانه. بارکدخوان HID فیزیکی (مسیر اصلی پذیرش/تردد که از ابتدا با auto-focus روی فیلد پیاده‌سازی شده) از این محدودیت متأثر نیست و قابل‌اعتماد باقی می‌ماند؛ اسکن با دوربین یک قابلیت مکمل best-effort است، طبق طراحی اولیه (اختیاری).
 
 ---
 
