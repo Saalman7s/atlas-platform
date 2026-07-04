@@ -1,43 +1,94 @@
 #!/bin/bash
-# Deploy Atlas Platform on production server
+# Deploy Atlas Platform on production server — per-app via Compose profiles.
 # Run this ON THE SERVER after pushing images with build-and-push.sh
 #
 # Usage:
-#   ./scripts/deploy.sh [pull|migrate|up|reset-seed|all]
+#   ./scripts/deploy.sh <app> [pull|migrate|up|all|reset-seed]
 #
-# Targets:
-#   pull        — Pull latest images from registry
-#   migrate     — Run prisma migrate deploy for all apps
-#   up          — Start / recreate containers (no build)
-#   reset-seed  — Truncate etebar tables and re-seed (demo only)
+# <app>   — etebar | payroll | ai-print | ai-print-api | all   (default: all)
+# action  — pull | migrate | up | all | reset-seed              (default: all)
+#
+# مدل کار: هر اپ در یک Compose profile هم‌نام خودش است و زیرساخت مشترک
+# (db, redis, minio) بدون profile است. با دیپلوی هر اپ، فقط همان اپ + وابسته‌هایش
+# بالا می‌آیند و اپ‌های دیگرِ در حال اجرا دست‌نخورده می‌مانند.
+#
+#   ./scripts/deploy.sh ai-print        → ai-print + ai-print-api + db + redis + minio
+#   ./scripts/deploy.sh etebar up       → فقط بالا آوردن etebar (+ زیرساخت)
+#   ./scripts/deploy.sh all             → همه‌ی اپ‌ها (رفتار قبلی)
+#
+# Actions:
+#   pull        — Pull latest images for the selected app(s)
+#   migrate     — Run prisma migrate deploy for the selected app(s)
+#   up          — Start / recreate the selected app(s) + shared deps (no build)
 #   all         — pull → migrate → up  (standard deploy)
-#   demo        — pull → migrate → up → reset-seed  (demo deploy)
+#   reset-seed  — Truncate + re-seed demo data (only meaningful for all/specific app)
 
 set -e
 
 PROJECT_DIR="${ATLAS_DIR:-$HOME/projects/atlas-platform}"
 COMPOSE="docker compose -f $PROJECT_DIR/docker-compose.prod.yml --env-file $PROJECT_DIR/.env.production"
-TARGET="${1:-all}"
+
+APP="${1:-all}"
+ACTION="${2:-all}"
+
+# Backward-compat: old signature was `deploy.sh <action>` (app implied = all).
+# If the first arg is an action keyword and no second arg was given, treat it as
+# `deploy.sh all <action>` so existing docs/commands keep working.
+case "$APP" in
+  pull|migrate|up|reset-seed|demo)
+    if [ -z "${2:-}" ]; then ACTION="$APP"; APP="all"; fi ;;
+esac
+
+# app → (compose profiles) + (app services to pull/migrate)
+case "$APP" in
+  etebar)
+    PROFILES="--profile etebar";        APPS="etebar" ;;
+  payroll)
+    PROFILES="--profile payroll";       APPS="payroll" ;;
+  ai-print)
+    PROFILES="--profile ai-print";      APPS="ai-print ai-print-api" ;;
+  ai-print-api)
+    PROFILES="--profile ai-print-api";  APPS="ai-print-api" ;;
+  all)
+    PROFILES="--profile etebar --profile payroll --profile ai-print"
+    APPS="etebar payroll ai-print ai-print-api" ;;
+  -h|--help|help)
+    grep -E '^#( |$)' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *)
+    echo "❌ Unknown app: '$APP'"
+    echo "Usage: $0 <etebar|payroll|ai-print|ai-print-api|all> [pull|migrate|up|all|reset-seed]"
+    exit 1 ;;
+esac
 
 TRUNCATE_SQL='TRUNCATE TABLE "Promotion","Expense","Installment","PurchaseRequest","Introduction","CreditRequest","Contract","SupplierImport","PayrollExport","Notification","Supplier","Personnel","User","Organization" RESTART IDENTITY CASCADE;'
 
-echo "🚀 Atlas Platform Deploy — target: $TARGET"
+echo "🚀 Atlas Platform Deploy — app: $APP — action: $ACTION"
 echo ""
 
 pull_images() {
-  echo "⬇️  Pulling latest images..."
-  $COMPOSE pull etebar payroll ai-print ai-print-api
+  echo "⬇️  Pulling images for: $APPS"
+  # naming services explicitly activates them even when behind a profile
+  $COMPOSE pull $APPS
 }
 
 run_migrations() {
-  echo "🗄️  Running Prisma migrations..."
-  resolve_failed_migrations etebar ./prisma/etebar/schema.prisma
-  $COMPOSE run --rm etebar node_modules/.bin/prisma migrate deploy --schema ./prisma/etebar/schema.prisma
-  resolve_failed_migrations payroll ./prisma/payroll/schema.prisma
-  $COMPOSE run --rm payroll node_modules/.bin/prisma migrate deploy --schema ./prisma/payroll/schema.prisma
-  resolve_failed_migrations ai-print-api ./prisma/schema.prisma
-  $COMPOSE run --rm ai-print-api node_modules/.bin/prisma migrate deploy --schema ./prisma/schema.prisma
+  echo "🗄️  Running Prisma migrations for: $APPS"
+  for a in $APPS; do
+    case "$a" in
+      etebar)        migrate_one etebar        ./prisma/etebar/schema.prisma ;;
+      payroll)       migrate_one payroll       ./prisma/payroll/schema.prisma ;;
+      ai-print-api)  migrate_one ai-print-api  ./prisma/schema.prisma ;;
+      ai-print)      : ;;  # داشبورد ai-print مایگریشن مستقل ندارد (db از طریق api)
+    esac
+  done
   echo "✅ Migrations done"
+}
+
+migrate_one() {
+  local service="$1"
+  local schema="$2"
+  resolve_failed_migrations "$service" "$schema"
+  $COMPOSE run --rm "$service" node_modules/.bin/prisma migrate deploy --schema "$schema"
 }
 
 resolve_failed_migrations() {
@@ -56,19 +107,19 @@ resolve_failed_migrations() {
 }
 
 bring_up() {
-  echo "🐳 Starting services..."
-  $COMPOSE up -d --no-build --remove-orphans --force-recreate
-  echo "✅ Services started. Checking health..."
-  sleep 12
-  $COMPOSE ps
-  
-  # Clear nginx proxy cache to prevent serving old HTML/chunks
+  echo "🐳 Starting $APP (+ shared deps)..."
+  # NOTE: no --remove-orphans in per-app mode — it would delete other apps' containers.
+  # --wait blocks until the started services are healthy (relies on their healthchecks).
+  $COMPOSE $PROFILES up -d --no-build --wait --wait-timeout 180
+  echo "✅ Services started."
+  $COMPOSE $PROFILES ps
+
   clear_nginx_cache
 }
 
 clear_nginx_cache() {
   local cache_dir="/www/server/nginx/proxy_cache_dir"
-  
+
   if [ -d "$cache_dir" ]; then
     echo ""
     echo "🧹 Clearing nginx proxy cache..."
@@ -76,10 +127,11 @@ clear_nginx_cache() {
     sudo /www/server/nginx/sbin/nginx -s reload 2>/dev/null || true
     echo "✅ Nginx cache cleared and reloaded"
   fi
-  
-  # Clear Next.js server-side prerendered cache
+
+  # Clear Next.js server-side prerendered cache — only for the Next apps we deployed
   echo "🧹 Clearing Next.js server cache..."
-  for service in etebar payroll ai-print; do
+  for service in $APPS; do
+    case "$service" in etebar|payroll|ai-print) ;; *) continue ;; esac
     if docker ps --format '{{.Names}}' | grep -q "atlas-${service}-prod"; then
       docker exec "atlas-${service}-prod" find "/app/apps/${service}/.next/server/app" -name '*.html' -o -name '*.rsc' 2>/dev/null | \
         xargs -r docker exec "atlas-${service}-prod" rm -f 2>/dev/null || true
@@ -127,7 +179,7 @@ reset_and_seed() {
   echo "✅ AI-Print seed done"
 }
 
-case "$TARGET" in
+case "$ACTION" in
   pull)        pull_images ;;
   migrate)     run_migrations ;;
   up)          bring_up ;;
@@ -144,7 +196,7 @@ case "$TARGET" in
     reset_and_seed
     ;;
   *)
-    echo "Usage: $0 [pull|migrate|up|reset-seed|all|demo]"
+    echo "Usage: $0 <etebar|payroll|ai-print|ai-print-api|all> [pull|migrate|up|all|reset-seed]"
     exit 1
     ;;
 esac
