@@ -45,16 +45,21 @@ migration‌ها به‌صورت خودکار در `entrypoint.sh` هنگام ا
 http://<IP-سیستم>:3015
 ```
 
-## ۵) Seed اولیه (کاربر SUPERADMIN + Tenant نمونه)
+## ۵) Seed اولیه (کاربر SUPERADMIN)
 
-فقط یک‌بار، بعد از اولین بالا آمدن:
+نیازی به هیچ اقدام دستی نیست. `entrypoint.sh` بعد از هر بار اجرای موفق migration، اسکریپت `prisma/mizban/seed-prod.js` را اجرا می‌کند:
+- اگر **هیچ** کاربر `SUPERADMIN`ی در دیتابیس نباشد (یعنی اولین بالا آمدن روی یک DB خالی)، یک کاربر با `username: admin` و **پسورد رندوم امن** (۱۴ کاراکتر) می‌سازد و پسورد را **فقط همان یک‌بار** در لاگ کانتینر چاپ می‌کند.
+- اگر از قبل SUPERADMIN وجود داشت (اجراهای بعدی/ری‌استارت)، هیچ کاری نمی‌کند — پسورد موجود دست‌نخورده می‌ماند.
+
+پسورد اولیه را از لاگ بگیرید:
 ```powershell
-docker exec -it mizban-app sh
-# داخل کانتینر:
-cd /app/prisma/mizban
-node_modules/.bin/tsx seed.ts   # اگر tsx در ایمیج runtime نبود، seed را از یک ماشین dev با MIZBAN_DATABASE_URL اشاره‌شده به همین DB اجرا کنید
+docker logs mizban-app 2>&1 | findstr /C:"password:"
 ```
-یا ساده‌تر: از یک محیط توسعه با دسترسی شبکه به همین Postgres (`MIZBAN_DATABASE_URL=postgresql://atlas:<pass>@<IP-سیستم>:5432/mizban_db` — نیازمند expose موقت پورت 5432)، دستور `pnpm --filter @atlas/database db:seed:mizban` را اجرا کنید.
+یا کل خروجی اولین استارت را ببینید:
+```powershell
+docker logs mizban-app
+```
+⚠️ این پسورد فقط در لاگ استارتِ اول ظاهر می‌شود؛ همان لحظه در جای امنی (مدیر رمز، کاغذ) ذخیره کنید. Tenant نمونه‌ی دمو دیگر به‌صورت خودکار ساخته نمی‌شود؛ ساخت مستأجر (مسجد) واقعی و کاربران آن فعلاً نیازمند پنل SuperAdmin است که هنوز پیاده‌سازی نشده (فاز ۴، F4-1 در [`FINAL_MVP_TASKS.md`](./FINAL_MVP_TASKS.md)) — تا آن زمان باید مستأجر اول را دستی (seed/SQL) بسازید.
 
 ## ۶) بکاپ و بازیابی
 

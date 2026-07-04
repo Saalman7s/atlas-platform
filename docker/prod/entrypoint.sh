@@ -47,6 +47,9 @@ if [ "$APP_NAME" = "mizban" ]; then
   echo "⏳ Running mizban migrations..."
   node_modules/.bin/prisma migrate deploy \
     --schema=./prisma/mizban/schema.prisma
+
+  echo "🔍 Ensuring mizban SuperAdmin exists..."
+  MIZBAN_DATABASE_URL="$MIZBAN_DATABASE_URL" node ./prisma/mizban/seed-prod.js
 fi
 
 echo "▶ Starting server..."
