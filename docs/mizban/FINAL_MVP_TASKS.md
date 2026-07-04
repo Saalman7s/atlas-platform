@@ -4,7 +4,7 @@
 > مرجع دامنه: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — **در ابتدای هر تسک بخوان.**
 > مرجع قوانین فرانت: [`docs/core/AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md) | migration: [`docs/etebar/DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md)
 >
-> **وضعیت فعلی:** فاز ۰، کل فاز ۱ (F1-1..F1-8) و کل فاز ۲ (F2-1..F2-3، امانات) تکمیل شده‌اند. **تسک بعدی طبق مسیر پیشنهادی (بخش ۶): F4-1 (پنل SuperAdmin) یا F4-2 (بکاپ/ری‌استور)** — فاز ۳ (خیرات) اختیاری است.
+> **وضعیت فعلی:** فاز ۰، کل فاز ۱ (F1-1..F1-8)، کل فاز ۲ (F2-1..F2-3، امانات) و F4-1 (پنل SuperAdmin) تکمیل شده‌اند. **تسک بعدی: F4-2 (بکاپ/ری‌استور و تحویل)** — فاز ۳ (خیرات) اختیاری است.
 
 ---
 
@@ -217,9 +217,13 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 
 ## ۵) فاز ۴ — SuperAdmin + بکاپ + polish
 
-### F4-1 — پنل SuperAdmin (Multi-Tenant)
-- [ ] مدیریت مستأجرها (ساخت/غیرفعال)، کاربران هر مستأجر، مشاهده‌ی وضعیت هر deploy.
-- [ ] فقط `SUPERADMIN`؛ ایزوله از داده‌ی عملیاتی مستأجرها.
+### F4-1 — پنل SuperAdmin (Multi-Tenant) ✅
+- [x] مدیریت مستأجرها (ساخت/غیرفعال)، کاربران هر مستأجر، مشاهده‌ی وضعیت هر deploy.
+- [x] فقط `SUPERADMIN`؛ ایزوله از داده‌ی عملیاتی مستأجرها.
+- **پیاده‌سازی:** بدون migration جدید (مدل `Tenant`/`TenantSettings`/`User` از قبل بودند). `lib/services/tenant-service.ts`: `listTenants` (pagination/جستجوی نام + `_count` کاربران/دوره‌ها)، `createTenant` (در `$transaction`: `Tenant`+`TenantSettings` پیش‌فرض + یک کاربر `ADMIN` اولیه، شبیه بلوک ساخت مستأجر در `seed.ts`)، `setTenantActive`، `listTenantUsers`. API: `GET/POST /api/tenants`، `PATCH /api/tenants/[id]`، `GET /api/tenants/[id]/users` — همه با چک نقش دستی `user.role !== SUPERADMIN` → JSON ۴۰۳ (**نه** `requireRole` که چون هیچ `try/catch`ای دورش نیست در Route Handler به کرش ۵۰۰ خام می‌انجامد؛ الگوی مستقر در `api/events`, `api/settings`, `api/users` همیشه چک دستی+۴۰۳ است، نه throw-based helper). UI: صفحه‌ی `/dashboard/tenants` (منوی «مستأجرها» از قبل در `config/menu.ts` برای نقش SUPERADMIN اسکلت‌بندی شده بود) + `tenants-table.tsx` (الگوی DataGrid از `users-table.tsx`، ستون‌های شمارش کاربر/دوره) + `tenant-form-dialog.tsx` (ساخت مستأجر+ادمین اولیه در یک فرم) + `tenant-users-sheet.tsx` (Sheet فقط-خواندنی با کلیک روی شمارش کاربران هر ردیف).
+- **گاردریل اضافه‌شده (نه‌فقط‌این‌تسک ولی اینجا کشف شد):** غیرفعال‌سازی مستأجر پیش از این تسک هیچ اثری روی امکان لاگین کاربرانش نداشت (`lib/auth.ts` فقط `user.active` را چک می‌کرد، نه `tenant.active`) — یعنی «غیرفعال‌سازی» در UI صرفاً تزئینی می‌بود. یک چک اضافه شد: `if (user.tenant && !user.tenant.active) err('مجموعه‌ی شما غیرفعال شده است')` در `authorize()`، با `include: { tenant: true }` روی کوئری کاربر.
+- **تست شد (API با curl + کوکی سشن، `preview_start` دوباره با همان الگوی مبهم قبلی روی این اپ گیر کرد — نه دو بار تلاش با `preview_start` و نه یک بار با `pnpm --filter dev` جواب داد؛ فقط `cd apps/mizban && npx next dev -p 3006` مستقیم کار کرد):** لاگین `superadmin` → لیست تک مستأجر seed با شمارش صحیح کاربر/دوره؛ ساخت مستأجر تستی جدید (+ کاربر ادمین اولیه) → ثبت موفق، شمارش کاربر=۱ نمایش داده شد؛ `GET` کاربران همان مستأجر → فقط همان ادمین برگشت؛ غیرفعال‌سازی مستأجر تستی → لاگین کاربر ادمین آن رد شد با پیام صحیح و بدون session؛ فعال‌سازی مجدد → لاگین دوباره موفق شد؛ لاگین با کاربر `admin` معمولی (نقش ADMIN) و تلاش برای `GET /api/tenants` → ۴۰۳ صحیح (نه کرش ۵۰۰، که با اصلاح الگوی RBAC رفع شد). `npx tsc --noEmit` پاک. مستأجر/کاربر تستی بعد از تأیید با اسکریپت یک‌بارمصرف `.mjs` داخل `apps/mizban/` حذف شدند (نه `db:seed`).
+- **اسکوپ عمداً حذف‌شده:** سوییچ مستأجر در هدر برای SUPERADMIN (کامنت TODO در `components/layouts/header/header.tsx`) پیاده‌سازی نشد — چک‌لیست F4-1 فقط «مدیریت مستأجرها + کاربران هر مستأجر + وضعیت» را می‌خواست، نه سوییچ context؛ اگر لازم شد تسک/سند جداگانه بگیرد.
 
 ### F4-2 — بکاپ/ری‌استور و تحویل
 - [ ] تست چرخه‌ی بکاپ خودکار + `mizban-restore.sh`؛ مستندسازی بازیابی روی ویندوز.
