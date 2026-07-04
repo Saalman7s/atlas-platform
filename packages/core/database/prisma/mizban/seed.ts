@@ -51,6 +51,7 @@ async function main() {
       { fullName: 'مدیر مجموعه', username: 'admin', passwordHash: password, role: Role.ADMIN, tenantId: tenant.id },
       { fullName: 'اپراتور پذیرش', username: 'reception', passwordHash: password, role: Role.RECEPTION, tenantId: tenant.id },
       { fullName: 'اپراتور تردد', username: 'gate', passwordHash: password, role: Role.GATE, tenantId: tenant.id },
+      { fullName: 'اپراتور امانات', username: 'deposit', passwordHash: password, role: Role.DEPOSIT, tenantId: tenant.id },
     ],
   })
 
@@ -60,6 +61,7 @@ async function main() {
   console.log('   🔑 admin / 123456       (مسجد نمونه)')
   console.log('   🔑 reception / 123456   (مسجد نمونه)')
   console.log('   🔑 gate / 123456        (مسجد نمونه)')
+  console.log('   🔑 deposit / 123456     (مسجد نمونه)')
 }
 
 main()
