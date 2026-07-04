@@ -4,7 +4,7 @@
 > مرجع دامنه: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — **در ابتدای هر تسک بخوان.**
 > مرجع قوانین فرانت: [`docs/core/AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md) | migration: [`docs/etebar/DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md)
 >
-> **وضعیت فعلی:** فاز ۰ و کل فاز ۱ (F1-1..F1-8) تکمیل شده‌اند. **تسک بعدی: شروع فاز ۲ (امانات) از F2-1.**
+> **وضعیت فعلی:** فاز ۰، کل فاز ۱ (F1-1..F1-8) و F2-1 (ثبت قبض امانت) تکمیل شده‌اند. **تسک بعدی: F2-2 (بازگشت امانت).**
 
 ---
 
@@ -181,9 +181,12 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 
 ## ۳) فاز ۲ — امانات (Deposits)
 
-### F2-1 — ثبت قبض امانت
-- [ ] فرم سپردن: سپارنده (نام؛ اختیاری: شماره کارت تردد/کد ملی/موبایل → لینک به `Person` اگر بود)، اقلام (`DepositItem[]`: عنوان، تعداد، توضیح)، ساخت `Deposit(status=STORED)` با `receiptNumber` متوالی در دوره.
-- [ ] چاپ/نمایش قبض با شماره برای تحویل به سپارنده.
+### F2-1 — ثبت قبض امانت ✅
+- [x] فرم سپردن: سپارنده (نام؛ اختیاری: شماره کارت تردد/کد ملی/موبایل → لینک به `Person` اگر بود)، اقلام (`DepositItem[]`: عنوان، تعداد، توضیح)، ساخت `Deposit(status=STORED)` با `receiptNumber` متوالی در دوره.
+- [x] چاپ/نمایش قبض با شماره برای تحویل به سپارنده.
+- **پیاده‌سازی:** مدل‌های `Deposit`/`DepositItem` از قبل در schema بودند (بدون migration جدید). `lib/services/deposit-service.ts` (`createDeposit` در `$transaction`، الگوی `receiptNumber` متوالی مثل `Group.code`؛ لینک اختیاری به `Person` با اولویت شماره کارت→کد ملی→موبایل) + `lib/validations/deposit.ts` (zod؛ اعداد مثل `cardNumber` به‌صورت رشته‌ی regex-دار نگه داشته شدند نه `z.coerce`، چون با الگوی RHF این پروژه — `register(..., { valueAsNumber: true })` برای اعداد واقعی مثل `quantity` — سازگارتر است). API: `POST /api/deposits` (نقش ADMIN/DEPOSIT، پشت `TenantSettings.enableDeposits`). UI: `app/dashboard/deposits/_components/deposit-form.tsx` (اولین استفاده از `useFieldArray` در این اپ برای اقلام) + `deposit-created-card.tsx` + صفحه‌ی چاپ اختصاصی `[id]/print/page.tsx` (کپی از الگوی `apps/etebar/.../introductions/[id]/print`). ثابت `depositStatusLabels` در `lib/constants/deposit.ts`. کاربر seed جدید `deposit/123456` (نقش `DEPOSIT`) به `seed.ts` اضافه شد.
+- **تست شد (API با curl + کوکی سشن، نه preview مرورگری):** لاگین admin → دو قبض ثبت شد (receiptNumber متوالی ۱ و ۲ تأیید شد)، لینک خودکار به `Person` از طریق موبایل کار کرد، اعتبارسنجی (آرایه‌ی خالی/نام خالی) خطای مناسب داد، صفحه‌ی چاپ محتوای درست را رندر کرد. `npx tsc --noEmit` پاک.
+- **نکته‌ی محیطی مهم (برای هر session بعدی که preview_start را روی مسیر worktree اجرا می‌کند):** `preview_start` با اسکریپت `dev` این اپ (`pnpm --filter @atlas/mizban dev`) گاهی با خطای `Environment variable not found: MIZBAN_DATABASE_URL` مواجه می‌شود، درحالی‌که اجرای دستی همان دستور (`pnpm --filter @atlas/mizban exec next dev` یا مستقیم `npx next dev` از داخل `apps/mizban`) کاملاً درست `.env.local`/`.env.development` را لود می‌کند. علت دقیق مشخص نشد (یک warning جانبی «multiple lockfiles» با افزودن `turbopack.root` در `next.config.ts` رفع شد ولی مشکل env را حل نکرد؛ به‌نظر مربوط به لایه‌ی خود ابزار preview است، نه Next/کد). اگر به این خطا برخوردید، به‌جای گیر کردن روی preview_start، سرور را مستقیم با Bash (`run_in_background`) اجرا و از طریق `curl` (لاگین با `/api/auth/csrf` + `/api/auth/callback/password` + کوکی) تست کنید — این مسیر قابل‌اعتماد است و در همین تسک استفاده شد.
 
 ### F2-2 — بازگشت امانت
 - [ ] جستجوی قبض با شماره/کارت/کد ملی → بازگشت **کامل** (`RETURNED` + `returnedAt/By`). تحویل جزئی نداریم (BR-06).
