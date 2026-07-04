@@ -13,6 +13,7 @@ export async function getEventStats(tenantId: string, eventId: string) {
     entriesToday,
     entriesTotal,
     distinctEnteredPersons,
+    depositStoredCount,
   ] = await Promise.all([
     db.group.count({ where: { tenantId, eventId } }),
     db.person.count({ where: { tenantId, eventId } }),
@@ -22,6 +23,7 @@ export async function getEventStats(tenantId: string, eventId: string) {
     db.entryLog.count({ where: { tenantId, eventId, enteredAt: { gte: todayStart } } }),
     db.entryLog.count({ where: { tenantId, eventId } }),
     db.entryLog.findMany({ where: { tenantId, eventId, personId: { not: null } }, distinct: ['personId'], select: { personId: true } }),
+    db.deposit.count({ where: { tenantId, eventId, status: 'STORED' } }),
   ])
 
   return {
@@ -35,6 +37,7 @@ export async function getEventStats(tenantId: string, eventId: string) {
     entriesToday,
     entriesTotal,
     personsWithEntryCount: distinctEnteredPersons.length,
+    depositStoredCount,
   }
 }
 

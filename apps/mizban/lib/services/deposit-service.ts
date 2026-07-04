@@ -1,4 +1,4 @@
-import { db } from '@/lib/db'
+import { db, DepositStatus } from '@/lib/db'
 import type { CreateDepositValues } from '@/lib/validations/deposit'
 
 /**
@@ -126,4 +126,29 @@ export async function returnDeposit(tenantId: string, eventId: string, id: strin
     data: { status: 'RETURNED', returnedAt: new Date(), returnedById },
     include: { items: true },
   })
+}
+
+/**
+ * فهرست قبض‌های امانت با فیلتر وضعیت (F2-3)، برای DataGrid.
+ */
+export async function listDeposits(
+  tenantId: string,
+  eventId: string,
+  params: { status?: DepositStatus; page: number; pageSize: number }
+) {
+  const { status, page, pageSize } = params
+  const where = { tenantId, eventId, ...(status ? { status } : {}) }
+
+  const [items, total] = await Promise.all([
+    db.deposit.findMany({
+      where,
+      include: { items: true },
+      orderBy: { storedAt: 'desc' },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    db.deposit.count({ where }),
+  ])
+
+  return { items, total }
 }

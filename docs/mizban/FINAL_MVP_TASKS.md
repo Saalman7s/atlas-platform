@@ -4,7 +4,7 @@
 > مرجع دامنه: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — **در ابتدای هر تسک بخوان.**
 > مرجع قوانین فرانت: [`docs/core/AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md) | migration: [`docs/etebar/DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md)
 >
-> **وضعیت فعلی:** فاز ۰، کل فاز ۱ (F1-1..F1-8)، F2-1 (ثبت قبض امانت) و F2-2 (بازگشت امانت) تکمیل شده‌اند. **تسک بعدی: F2-3 (فهرست و گزارش امانات).**
+> **وضعیت فعلی:** فاز ۰، کل فاز ۱ (F1-1..F1-8) و کل فاز ۲ (F2-1..F2-3، امانات) تکمیل شده‌اند. **تسک بعدی طبق مسیر پیشنهادی (بخش ۶): F4-1 (پنل SuperAdmin) یا F4-2 (بکاپ/ری‌استور)** — فاز ۳ (خیرات) اختیاری است.
 
 ---
 
@@ -194,9 +194,12 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 - **پیاده‌سازی:** بدون migration جدید (فیلدهای `status/returnedAt/returnedById` از قبل در schema بودند). `lib/services/deposit-service.ts`: `searchStoredDeposits` (فقط قبض‌های `STORED` را با `OR` روی `receiptNumber`/`cardNumber` (اگر ورودی کاملاً عددی بود) و `depositorNc`/`phone` جست‌وجو می‌کند، چون یک سپارنده می‌تواند چند قبض فعال داشته باشد نتیجه آرایه است نه یک رکورد) + `returnDeposit` (فقط اگر `status===STORED`، وگرنه `DepositAlreadyReturnedError`؛ در غیر این‌صورت `DepositNotFoundError`). API: `POST /api/deposits/search` (body، نه query، چون کد ملی/شماره کارت هرگز در URL نمی‌آید) و `POST /api/deposits/[id]/return` (هر دو نقش ADMIN/DEPOSIT، scope به دوره‌ی ACTIVE جاری). UI: `deposit-return-panel.tsx` (کامپوننت جدید، بالای فرم ثبت در همان صفحه‌ی `/dashboard/deposits`؛ الگوی جست‌وجو از `reception-panel.tsx` کپی شد) با فهرست نتایج و دکمه‌ی بازگشت per-item؛ بعد از بازگشت موفق آیتم از state محلی results حذف می‌شود (نه فقط invalidate).
 - **تست شد (مرورگر واقعی با seed data + یک قبض تستی):** لاگین `admin` (کاربر seed شده‌ی `deposit/123456` هنوز در DB مشترک وجود نداشت چون seed از زمان افزودنش در F2-1 دوباره اجرا نشده — نکته برای session بعدی، نه باگ)، ثبت قبض تستی با کد ملی، جست‌وجو با همان کد ملی → قبض پیدا و نمایش داده شد، کلیک «بازگشت امانت» → توست موفقیت + آیتم از لیست حذف شد، جست‌وجوی مجدد با همان کد ملی و با شماره قبض `1` هر دو «یافت نشد» برگرداندند (تأیید ماندگاری `RETURNED` در DB، نه فقط UI optimistic)؛ بدون خطای console؛ `npx tsc --noEmit` پاک. داده‌ی تستی بعد از تأیید با اسکریپت `.mjs` یک‌بارمصرف از DB پاک شد.
 
-### F2-3 — فهرست و گزارش امانات
-- [ ] `DataGrid` قبض‌ها با فیلتر وضعیت (STORED/RETURNED)؛ شمارش امانات نگهداری‌شده در داشبورد.
-- [ ] وابسته به `TenantSettings.enableDeposits` (اگر خاموش، ماژول پنهان).
+### F2-3 — فهرست و گزارش امانات ✅
+- [x] `DataGrid` قبض‌ها با فیلتر وضعیت (STORED/RETURNED)؛ شمارش امانات نگهداری‌شده در داشبورد.
+- [x] وابسته به `TenantSettings.enableDeposits` (اگر خاموش، ماژول پنهان).
+- **پیاده‌سازی:** بدون migration جدید. `lib/services/stats-service.ts`: `getEventStats` یک فیلد `depositStoredCount` اضافه شد (`db.deposit.count` با `status: 'STORED'`، در همان `Promise.all` موجود). `lib/services/deposit-service.ts`: `listDeposits(tenantId, eventId, {status?, page, pageSize})` (فیلتر اختیاری وضعیت + pagination سمت سرور، مثل `listPersons`). API: `GET /api/deposits` (کنار `POST` موجود در همان فایل؛ status/page/pageSize در query چون هیچ‌کدام حساس نیستند — فقط کد ملی/شماره کارت طبق قاعده باید در body بمانند). UI: `deposits-table.tsx` (کپی الگوی `persons-table.tsx` با `DataGrid`/`useReactTable`/pagination سمت سرور؛ فیلتر وضعیت با `Select` سه‌گزینه‌ای «همه/نگهداری‌شده/بازگشت‌داده‌شده» به‌جای جعبه‌ی جستجوی متنی، چون تسک فقط فیلتر وضعیت خواسته بود) در پایین `deposits-panel.tsx` (همان صفحه‌ی `/dashboard/deposits`، بدون route/منوی جدید). ماژول از قبل در سطح صفحه پشت `TenantSettings.enableDeposits` بود (از F2-1)؛ کارت آمار داشبورد («امانات نگهداری‌شده»، آیکون `Archive`) هم به همین فلگ مشروط شد (`app/dashboard/page.tsx` اکنون `getSettings` را می‌خواند و `enableDeposits` را به `DashboardStats` پاس می‌دهد).
+- **تست شد (مرورگر واقعی):** لاگین `admin`، ثبت یک قبض تستی → بلافاصله در DataGrid با شماره قبض/سپارنده/اقلام/وضعیت «نگهداری‌شده» درست نمایش داده شد؛ فیلتر «بازگشت‌داده‌شده» → «داده‌ای یافت نشد» (تأیید صحت فیلتر چون قبض تستی هنوز STORED بود)؛ کارت آمار «امانات نگهداری‌شده» روی داشبورد اصلی هم عدد درست را نشان داد؛ بدون خطای console؛ `npx tsc --noEmit` پاک. داده‌ی تستی بعد از تأیید پاک شد.
+- **نکته‌ی محیطی این session:** ناوبری با `window.location.href` در `preview_eval` یک‌بار silently به صفحه‌ی قبلی برگشت (بدون خطا، فقط `pathname` تغییر نکرد) ولی تلاش دوم درست کار کرد — رفتار بی‌ثبات، نه یک باگ قطعی؛ اگر این اتفاق افتاد، `window.location.pathname` را بعد از ست کردن `href` چک کنید و در صورت لزوم دوباره امتحان کنید.
 
 ---
 

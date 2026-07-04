@@ -1,10 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { Role } from '@/lib/db'
+import { DepositStatus, Role } from '@/lib/db'
 import { getTenantScope } from '@/lib/tenant-scope'
 import { createDepositSchema } from '@/lib/validations/deposit'
 import { getActiveEvent } from '@/lib/services/event-service'
 import { getSettings } from '@/lib/services/settings-service'
-import { createDeposit } from '@/lib/services/deposit-service'
+import { createDeposit, listDeposits } from '@/lib/services/deposit-service'
+
+export async function GET(req: NextRequest) {
+  const { tenantId } = await getTenantScope()
+  if (!tenantId) return NextResponse.json({ success: true, data: { items: [], total: 0 } })
+
+  const event = await getActiveEvent(tenantId)
+  if (!event) return NextResponse.json({ success: true, data: { items: [], total: 0 } })
+
+  const { searchParams } = new URL(req.url)
+  const statusParam = searchParams.get('status')
+  const status = statusParam && statusParam in DepositStatus ? (statusParam as DepositStatus) : undefined
+  const page = Math.max(1, Number(searchParams.get('page') ?? 1))
+  const pageSize = Math.min(50, Math.max(1, Number(searchParams.get('pageSize') ?? 10)))
+
+  const result = await listDeposits(tenantId, event.id, { status, page, pageSize })
+  return NextResponse.json({ success: true, data: result })
+}
 
 export async function POST(req: NextRequest) {
   const { user, tenantId } = await getTenantScope()

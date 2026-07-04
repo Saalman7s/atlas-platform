@@ -6,6 +6,7 @@ import { Toolbar, ToolbarHeading, ToolbarTitle } from '@/components/common/toolb
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
 import { requireAuth } from '@/lib/current-user'
 import { getActiveEvent } from '@/lib/services/event-service'
+import { getSettings } from '@/lib/services/settings-service'
 import { DashboardStats } from './_components/dashboard-stats'
 import { PersonsTable } from './_components/persons-table'
 
@@ -13,6 +14,7 @@ export default async function DashboardPage() {
   const user = await requireAuth()
 
   const activeEvent = user.tenantId ? await getActiveEvent(user.tenantId) : null
+  const settings = user.tenantId ? await getSettings(user.tenantId) : null
 
   return (
     <>
@@ -40,7 +42,7 @@ export default async function DashboardPage() {
         ) : (
           <>
             <Suspense fallback={<Skeleton className="h-28 w-full" />}>
-              <DashboardStats />
+              <DashboardStats enableDeposits={settings?.enableDeposits ?? false} />
             </Suspense>
             <Suspense fallback={<Skeleton className="h-64 w-full" />}>
               <PersonsTable />

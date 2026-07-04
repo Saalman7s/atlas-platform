@@ -1,7 +1,23 @@
-// Source: apps/mizban/hooks/use-reception.ts (الگوی react-query mutations)
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+// Source: apps/mizban/hooks/use-reception.ts (الگوی react-query mutations) + apps/mizban/hooks/use-dashboard.ts (query سمت سرور)
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import type { CreateDepositValues, SearchDepositValues } from '@/lib/validations/deposit'
+
+export function useDepositsList(params: { status?: string; page: number; pageSize: number }) {
+  return useQuery({
+    queryKey: ['deposits', 'list', params],
+    queryFn: async () => {
+      const qs = new URLSearchParams({
+        page: String(params.page),
+        pageSize: String(params.pageSize),
+        ...(params.status ? { status: params.status } : {}),
+      })
+      const res = await fetch(`/api/deposits?${qs}`)
+      if (!res.ok) throw new Error('خطا در دریافت فهرست امانات')
+      return res.json()
+    },
+  })
+}
 
 export function useCreateDeposit() {
   const qc = useQueryClient()

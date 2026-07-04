@@ -1,7 +1,7 @@
 // Source: apps/etebar/app/dashboard/expenses/_components/expenses-stats.tsx
 'use client'
 
-import { Users, IdCard, DoorOpen, UserCheck } from 'lucide-react'
+import { Users, IdCard, DoorOpen, UserCheck, Archive } from 'lucide-react'
 import { useDashboardStats } from '@/hooks/use-dashboard'
 import { Card, CardContent } from '@/components/ui/card'
 
@@ -32,7 +32,7 @@ function StatCard({ icon: Icon, label, value, sub, color }: StatCardProps) {
   )
 }
 
-export function DashboardStats() {
+export function DashboardStats({ enableDeposits }: { enableDeposits: boolean }) {
   const { data, isLoading } = useDashboardStats()
   const stats = data?.data
 
@@ -75,6 +75,14 @@ export function DashboardStats() {
         sub={`${stats?.personsWithEntryCount ?? 0} نفر حداقل یک ورود`}
         color="text-green-600 bg-green-500/10"
       />
+      {enableDeposits && (
+        <StatCard
+          icon={Archive}
+          label="امانات نگهداری‌شده"
+          value={String(stats?.depositStoredCount ?? 0)}
+          color="text-orange-600 bg-orange-500/10"
+        />
+      )}
     </div>
   )
 }
