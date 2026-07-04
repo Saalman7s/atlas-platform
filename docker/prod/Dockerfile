@@ -81,6 +81,15 @@ RUN rm -rf /app/node_modules/@atlas/sms && \
     mkdir -p /app/node_modules/@atlas && \
     cp -r /app/packages/core/sms /app/node_modules/@atlas/sms
 
+# Build @aipp/core (source of truth for AI Print service/pricing constants,
+# consumed by apps/ai-print since T5-3) and copy to node_modules the same way
+# @atlas/sms is above, replacing the symlink with the built dist/ output.
+RUN cd packages/ai-print/core && pnpm build
+
+RUN rm -rf /app/node_modules/@aipp/core && \
+    mkdir -p /app/node_modules/@aipp && \
+    cp -r /app/packages/ai-print/core /app/node_modules/@aipp/core
+
 # Generate Prisma clients and build
 RUN cd packages/core/database && \
     npx prisma generate --schema=prisma/etebar/schema.prisma && \
