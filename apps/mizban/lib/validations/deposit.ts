@@ -33,3 +33,9 @@ export const createDepositSchema = z.object({
 })
 
 export type CreateDepositValues = z.infer<typeof createDepositSchema>
+
+export const searchDepositSchema = z.object({
+  query: z.string().trim().min(1, 'مقدار جستجو الزامی است'),
+})
+
+export type SearchDepositValues = z.infer<typeof searchDepositSchema>

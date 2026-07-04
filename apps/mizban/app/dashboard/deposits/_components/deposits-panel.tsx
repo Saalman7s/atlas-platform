@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { DepositForm } from './deposit-form'
 import { DepositCreatedCard } from './deposit-created-card'
+import { DepositReturnPanel } from './deposit-return-panel'
 
 type CreatedDeposit = { id: string; receiptNumber: number }
 
@@ -13,6 +14,7 @@ export function DepositsPanel({ eventName }: { eventName: string }) {
   return (
     <div className="space-y-5">
       <p className="text-sm text-muted-foreground">دوره‌ی جاری: {eventName}</p>
+      <DepositReturnPanel />
       {created && <DepositCreatedCard deposit={created} />}
       <DepositForm onSuccess={setCreated} />
     </div>

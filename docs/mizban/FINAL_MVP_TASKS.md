@@ -4,7 +4,7 @@
 > مرجع دامنه: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — **در ابتدای هر تسک بخوان.**
 > مرجع قوانین فرانت: [`docs/core/AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md) | migration: [`docs/etebar/DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md)
 >
-> **وضعیت فعلی:** فاز ۰، کل فاز ۱ (F1-1..F1-8) و F2-1 (ثبت قبض امانت) تکمیل شده‌اند. **تسک بعدی: F2-2 (بازگشت امانت).**
+> **وضعیت فعلی:** فاز ۰، کل فاز ۱ (F1-1..F1-8)، F2-1 (ثبت قبض امانت) و F2-2 (بازگشت امانت) تکمیل شده‌اند. **تسک بعدی: F2-3 (فهرست و گزارش امانات).**
 
 ---
 
@@ -188,9 +188,11 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 - **تست شد (API با curl + کوکی سشن، نه preview مرورگری):** لاگین admin → دو قبض ثبت شد (receiptNumber متوالی ۱ و ۲ تأیید شد)، لینک خودکار به `Person` از طریق موبایل کار کرد، اعتبارسنجی (آرایه‌ی خالی/نام خالی) خطای مناسب داد، صفحه‌ی چاپ محتوای درست را رندر کرد. `npx tsc --noEmit` پاک.
 - **نکته‌ی محیطی مهم (برای هر session بعدی که preview_start را روی مسیر worktree اجرا می‌کند):** `preview_start` با اسکریپت `dev` این اپ (`pnpm --filter @atlas/mizban dev`) گاهی با خطای `Environment variable not found: MIZBAN_DATABASE_URL` مواجه می‌شود، درحالی‌که اجرای دستی همان دستور (`pnpm --filter @atlas/mizban exec next dev` یا مستقیم `npx next dev` از داخل `apps/mizban`) کاملاً درست `.env.local`/`.env.development` را لود می‌کند. علت دقیق مشخص نشد (یک warning جانبی «multiple lockfiles» با افزودن `turbopack.root` در `next.config.ts` رفع شد ولی مشکل env را حل نکرد؛ به‌نظر مربوط به لایه‌ی خود ابزار preview است، نه Next/کد). اگر به این خطا برخوردید، به‌جای گیر کردن روی preview_start، سرور را مستقیم با Bash (`run_in_background`) اجرا و از طریق `curl` (لاگین با `/api/auth/csrf` + `/api/auth/callback/password` + کوکی) تست کنید — این مسیر قابل‌اعتماد است و در همین تسک استفاده شد.
 
-### F2-2 — بازگشت امانت
-- [ ] جستجوی قبض با شماره/کارت/کد ملی → بازگشت **کامل** (`RETURNED` + `returnedAt/By`). تحویل جزئی نداریم (BR-06).
-- [ ] یک فرد می‌تواند چند قبض فعال داشته باشد؛ فهرست قبض‌های STORED هر سپارنده.
+### F2-2 — بازگشت امانت ✅
+- [x] جستجوی قبض با شماره/کارت/کد ملی → بازگشت **کامل** (`RETURNED` + `returnedAt/By`). تحویل جزئی نداریم (BR-06).
+- [x] یک فرد می‌تواند چند قبض فعال داشته باشد؛ فهرست قبض‌های STORED هر سپارنده.
+- **پیاده‌سازی:** بدون migration جدید (فیلدهای `status/returnedAt/returnedById` از قبل در schema بودند). `lib/services/deposit-service.ts`: `searchStoredDeposits` (فقط قبض‌های `STORED` را با `OR` روی `receiptNumber`/`cardNumber` (اگر ورودی کاملاً عددی بود) و `depositorNc`/`phone` جست‌وجو می‌کند، چون یک سپارنده می‌تواند چند قبض فعال داشته باشد نتیجه آرایه است نه یک رکورد) + `returnDeposit` (فقط اگر `status===STORED`، وگرنه `DepositAlreadyReturnedError`؛ در غیر این‌صورت `DepositNotFoundError`). API: `POST /api/deposits/search` (body، نه query، چون کد ملی/شماره کارت هرگز در URL نمی‌آید) و `POST /api/deposits/[id]/return` (هر دو نقش ADMIN/DEPOSIT، scope به دوره‌ی ACTIVE جاری). UI: `deposit-return-panel.tsx` (کامپوننت جدید، بالای فرم ثبت در همان صفحه‌ی `/dashboard/deposits`؛ الگوی جست‌وجو از `reception-panel.tsx` کپی شد) با فهرست نتایج و دکمه‌ی بازگشت per-item؛ بعد از بازگشت موفق آیتم از state محلی results حذف می‌شود (نه فقط invalidate).
+- **تست شد (مرورگر واقعی با seed data + یک قبض تستی):** لاگین `admin` (کاربر seed شده‌ی `deposit/123456` هنوز در DB مشترک وجود نداشت چون seed از زمان افزودنش در F2-1 دوباره اجرا نشده — نکته برای session بعدی، نه باگ)، ثبت قبض تستی با کد ملی، جست‌وجو با همان کد ملی → قبض پیدا و نمایش داده شد، کلیک «بازگشت امانت» → توست موفقیت + آیتم از لیست حذف شد، جست‌وجوی مجدد با همان کد ملی و با شماره قبض `1` هر دو «یافت نشد» برگرداندند (تأیید ماندگاری `RETURNED` در DB، نه فقط UI optimistic)؛ بدون خطای console؛ `npx tsc --noEmit` پاک. داده‌ی تستی بعد از تأیید با اسکریپت `.mjs` یک‌بارمصرف از DB پاک شد.
 
 ### F2-3 — فهرست و گزارش امانات
 - [ ] `DataGrid` قبض‌ها با فیلتر وضعیت (STORED/RETURNED)؛ شمارش امانات نگهداری‌شده در داشبورد.

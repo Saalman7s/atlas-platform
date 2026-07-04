@@ -86,3 +86,44 @@ export async function getDepositWithItems(tenantId: string, id: string) {
     include: { items: true, event: { select: { name: true } } },
   })
 }
+
+/**
+ * جست‌وجوی قبض‌های STORED با شماره قبض/شماره کارت/کد ملی/موبایل سپارنده (F2-2).
+ * یک سپارنده می‌تواند چند قبض فعال داشته باشد؛ همه‌ی موارد منطبق برگردانده می‌شود.
+ */
+export async function searchStoredDeposits(tenantId: string, eventId: string, query: string) {
+  const isNumeric = /^\d+$/.test(query)
+
+  return db.deposit.findMany({
+    where: {
+      tenantId,
+      eventId,
+      status: 'STORED',
+      OR: [
+        ...(isNumeric ? [{ receiptNumber: Number(query) }, { cardNumber: Number(query) }] : []),
+        { depositorNc: query },
+        { phone: query },
+      ],
+    },
+    include: { items: true },
+    orderBy: { storedAt: 'asc' },
+  })
+}
+
+export class DepositNotFoundError extends Error {}
+export class DepositAlreadyReturnedError extends Error {}
+
+/**
+ * BR-06: بازگشت همیشه کامل است؛ تحویل جزئی نداریم.
+ */
+export async function returnDeposit(tenantId: string, eventId: string, id: string, returnedById: string) {
+  const deposit = await db.deposit.findFirst({ where: { id, tenantId, eventId } })
+  if (!deposit) throw new DepositNotFoundError('قبض امانت یافت نشد')
+  if (deposit.status !== 'STORED') throw new DepositAlreadyReturnedError('این قبض قبلاً بازگشت داده شده است')
+
+  return db.deposit.update({
+    where: { id },
+    data: { status: 'RETURNED', returnedAt: new Date(), returnedById },
+    include: { items: true },
+  })
+}
