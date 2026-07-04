@@ -15,7 +15,7 @@ export interface MenuItem {
 
 export const sidebarMenu: MenuItem[] = [
   { heading: 'پیشخوان' },
-  { title: 'داشبورد', path: '/dashboard', icon: 'home-2' },
+  { title: 'داشبورد', path: '/dashboard/overview', icon: 'home-2' },
   { title: 'میهمانان', path: '/dashboard/guests', icon: 'people' },
   { title: 'وسایل نقلیه', path: '/dashboard/vehicles', icon: 'car' },
 
