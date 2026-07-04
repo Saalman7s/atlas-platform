@@ -9,19 +9,10 @@ export const PLATE_LETTERS = [
   'ف', 'ق', 'ک', 'گ', 'ل', 'م', 'ن', 'و', 'ه', 'ی',
 ]
 
-type VehicleLike = {
-  type: string
-  carLeftDigits?: string | null
-  carLetter?: string | null
-  carRightDigits?: string | null
-  carRegionCode?: string | null
-  motoTopDigits?: string | null
-  motoBottomDigits?: string | null
+const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹'
+
+/** ارقام انگلیسی پلاک را برای نمایش به ارقام فارسی تبدیل می‌کند. */
+export function toPersianDigits(value?: string | null): string {
+  return (value ?? '').replace(/[0-9]/g, (d) => PERSIAN_DIGITS[Number(d)])
 }
 
-export function formatVehiclePlate(vehicle: VehicleLike): string {
-  if (vehicle.type === 'CAR') {
-    return `${vehicle.carLeftDigits ?? ''} ${vehicle.carLetter ?? ''} ${vehicle.carRightDigits ?? ''} ایران ${vehicle.carRegionCode ?? ''}`
-  }
-  return `${vehicle.motoTopDigits ?? ''} / ${vehicle.motoBottomDigits ?? ''}`
-}

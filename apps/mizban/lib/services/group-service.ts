@@ -80,6 +80,17 @@ export async function getGroupOrThrow(tenantId: string, eventId: string, groupId
   return group
 }
 
+export async function getGroupDetail(tenantId: string, eventId: string, groupId: string) {
+  return db.group.findFirst({
+    where: { id: groupId, tenantId, eventId },
+    include: {
+      supervisor: { include: { card: true } },
+      members: { include: { card: true }, orderBy: { createdAt: 'asc' } },
+      vehicles: { orderBy: { createdAt: 'asc' } },
+    },
+  })
+}
+
 export async function findPersonByNationalCode(tenantId: string, eventId: string, nationalCode: string) {
   return db.person.findFirst({ where: { tenantId, eventId, nationalCode } })
 }

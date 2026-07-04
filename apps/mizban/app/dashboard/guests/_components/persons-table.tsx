@@ -1,7 +1,8 @@
-// Source: apps/etebar/app/dashboard/expenses/_components/expenses-table.tsx (الگوی DataGrid با pagination/جستجوی سمت سرور)
+// Source: apps/etebar/app/dashboard/expenses/_components/expenses-table.tsx (الگوی DataGrid) + apps/etebar/app/dashboard/personnel/_components/personnel-table.tsx (ستون نام با UserAvatar)
 'use client'
 
 import { useMemo, useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import {
   ColumnDef,
   getCoreRowModel,
@@ -16,6 +17,7 @@ import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { usePersonsList } from '@/hooks/use-dashboard'
 import { genderLabels, ageGroupLabels } from '@/lib/constants/person'
 import { Badge } from '@/components/ui/badge'
+import { UserAvatar } from '@/components/ui/user-avatar'
 import { Card, CardFooter, CardHeader, CardTable } from '@/components/ui/card'
 import { DataGrid } from '@/components/ui/data-grid'
 import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header'
@@ -32,11 +34,13 @@ interface PersonRow {
   ageGroup: string
   isSupervisor: boolean
   createdAt: string
-  group: { code: number }
+  photoUrl: string | null
+  group: { id: string; code: number }
   card: { number: number } | null
 }
 
 export function PersonsTable() {
+  const router = useRouter()
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const { search, debouncedSearch, setSearch } = useDebouncedSearch()
 
@@ -58,13 +62,18 @@ export function PersonsTable() {
       id: 'name',
       header: ({ column }) => <DataGridColumnHeader title="نام" column={column} />,
       cell: ({ row }) => (
-        <div>
+        <div className="flex items-center gap-2">
+          <UserAvatar
+            name={`${row.original.firstName} ${row.original.lastName}`}
+            image={row.original.photoUrl ? `/api/reception/persons/${row.original.id}/photo` : undefined}
+            size="sm"
+          />
           <span className="font-medium text-sm">{row.original.firstName} {row.original.lastName}</span>
           {row.original.isSupervisor && <Badge variant="outline" className="ms-2">سرپرست</Badge>}
         </div>
       ),
       meta: { skeleton: <Skeleton className="h-4 w-32" /> },
-      size: 220,
+      size: 240,
       enableSorting: false,
     },
     {
@@ -147,7 +156,12 @@ export function PersonsTable() {
   }
 
   return (
-    <DataGrid table={table} recordCount={total} isLoading={isLoading}>
+    <DataGrid
+      table={table}
+      recordCount={total}
+      isLoading={isLoading}
+      onRowClick={(row) => router.push(`/dashboard/guests/groups/${row.group.id}`)}
+    >
       <Card>
         <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
           <ListToolbar

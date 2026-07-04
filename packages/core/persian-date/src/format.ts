@@ -6,6 +6,7 @@ export function toJalali(date: string | Date | null | undefined): string {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
+    timeZone: 'Asia/Tehran',
   })
 }
 
@@ -13,8 +14,8 @@ export function toJalaliDateTime(date: string | Date | null | undefined): string
   if (!date) return '—'
   const d = date instanceof Date ? date : new Date(date)
   if (isNaN(d.getTime())) return '—'
-  const datePart = d.toLocaleDateString('fa-IR', { year: 'numeric', month: '2-digit', day: '2-digit' })
-  const timePart = d.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })
+  const datePart = d.toLocaleDateString('fa-IR', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Tehran' })
+  const timePart = d.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' })
   return `${datePart} — ${timePart}`
 }
 
@@ -38,6 +39,7 @@ export function jalaliToIso(jalali: string): string {
 export function getJalaliYear(date: Date = new Date()): number {
   const jalaliStr = date.toLocaleDateString('fa-IR', {
     year: 'numeric',
+    timeZone: 'Asia/Tehran',
   })
   // استخراج عدد از رشته فارسی
   const year = parseInt(jalaliStr.replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d).toString()))
@@ -50,7 +52,7 @@ export function getJalaliYear(date: Date = new Date()): number {
  * @returns ماه شمسی (1-12)
  */
 export function getJalaliMonth(date: Date = new Date()): number {
-  const jalaliStr = date.toLocaleDateString('fa-IR', { month: 'numeric' })
+  const jalaliStr = date.toLocaleDateString('fa-IR', { month: 'numeric', timeZone: 'Asia/Tehran' })
   const month = parseInt(jalaliStr.replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d).toString()))
   return isNaN(month) ? 1 : month
 }

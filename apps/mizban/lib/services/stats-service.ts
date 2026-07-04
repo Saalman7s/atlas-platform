@@ -14,6 +14,7 @@ export async function getEventStats(tenantId: string, eventId: string) {
     entriesTotal,
     distinctEnteredPersons,
     depositStoredCount,
+    byVehicleType,
   ] = await Promise.all([
     db.group.count({ where: { tenantId, eventId } }),
     db.person.count({ where: { tenantId, eventId } }),
@@ -24,6 +25,7 @@ export async function getEventStats(tenantId: string, eventId: string) {
     db.entryLog.count({ where: { tenantId, eventId } }),
     db.entryLog.findMany({ where: { tenantId, eventId, personId: { not: null } }, distinct: ['personId'], select: { personId: true } }),
     db.deposit.count({ where: { tenantId, eventId, status: 'STORED' } }),
+    db.vehicle.groupBy({ by: ['type'], where: { tenantId, eventId }, _count: true }),
   ])
 
   return {
@@ -38,6 +40,8 @@ export async function getEventStats(tenantId: string, eventId: string) {
     entriesTotal,
     personsWithEntryCount: distinctEnteredPersons.length,
     depositStoredCount,
+    carCount: byVehicleType.find((v) => v.type === 'CAR')?._count ?? 0,
+    motorcycleCount: byVehicleType.find((v) => v.type === 'MOTORCYCLE')?._count ?? 0,
   }
 }
 
@@ -67,7 +71,7 @@ export async function listPersons(
   const [items, total] = await Promise.all([
     db.person.findMany({
       where,
-      include: { group: { select: { code: true } }, card: { select: { number: true, status: true } } },
+      include: { group: { select: { id: true, code: true } }, card: { select: { number: true, status: true } } },
       orderBy: { createdAt: 'desc' },
       skip: (page - 1) * pageSize,
       take: pageSize,

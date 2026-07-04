@@ -8,7 +8,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { KeenIcon } from '@/components/ui/keenicons'
 import { ageGroupLabels, genderLabels } from '@/lib/constants/person'
-import { formatVehiclePlate, vehicleTypeLabels } from '@/lib/constants/vehicle'
+import { vehicleTypeLabels } from '@/lib/constants/vehicle'
+import { VehiclePlate } from '@/components/common/vehicle-plate'
 import { useAssignCards, useReassignLostCard, useRemoveVehicle } from '@/hooks/use-reception'
 import { MemberForm } from './member-form'
 import { VehicleForm } from './vehicle-form'
@@ -194,7 +195,17 @@ export function ExistingGroupCard({
                 {vehicles.map((v) => (
                   <li key={v.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border px-3 py-2">
                     <Badge variant="secondary">{vehicleTypeLabels[v.type]}</Badge>
-                    <span dir="ltr" className="font-mono">{formatVehiclePlate(v)}</span>
+                    {v.type === 'CAR' ? (
+                      <VehiclePlate
+                        type="CAR"
+                        carLeftDigits={v.carLeftDigits}
+                        carLetter={v.carLetter}
+                        carRightDigits={v.carRightDigits}
+                        carRegionCode={v.carRegionCode}
+                      />
+                    ) : (
+                      <VehiclePlate type="MOTORCYCLE" motoTopDigits={v.motoTopDigits} motoBottomDigits={v.motoBottomDigits} />
+                    )}
                     {v.note && <span className="text-muted-foreground">{v.note}</span>}
                     <Button
                       type="button"

@@ -1,0 +1,67 @@
+// Source: vendor/metronic/.../account/members/team-info/content.tsx (چیدمان ۲ ستونی جزئیات تیم)
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { Container } from '@/components/common/container'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
+import { Button } from '@/components/ui/button'
+import { KeenIcon } from '@/components/ui/keenicons'
+import { requireAuth } from '@/lib/current-user'
+import { getActiveEvent } from '@/lib/services/event-service'
+import { getGroupDetail } from '@/lib/services/group-service'
+import { GroupSupervisorCard } from './_components/group-supervisor-card'
+import { GroupMembersTable } from './_components/group-members-table'
+import { GroupVehiclesCard } from './_components/group-vehicles-card'
+
+interface PageProps {
+  params: Promise<{ id: string }>
+}
+
+export default async function GroupDetailPage({ params }: PageProps) {
+  const user = await requireAuth()
+  const { id } = await params
+  if (!user.tenantId) notFound()
+
+  const event = await getActiveEvent(user.tenantId)
+  if (!event) notFound()
+
+  const group = await getGroupDetail(user.tenantId, event.id, id)
+  if (!group) notFound()
+
+  const members = group.members.filter((m) => !m.isSupervisor)
+
+  return (
+    <>
+      <Container>
+        <Toolbar>
+          <ToolbarHeading>
+            <ToolbarTitle>گروه شماره {group.code}</ToolbarTitle>
+            <p className="text-sm text-secondary-foreground">جزئیات گروه، اعضا و وسایل نقلیه</p>
+          </ToolbarHeading>
+          <ToolbarActions>
+            <Link href="/dashboard/guests">
+              <Button variant="outline" size="sm">
+                <KeenIcon icon="arrow-right" className="me-1.5" />
+                بازگشت به فهرست میهمانان
+              </Button>
+            </Link>
+          </ToolbarActions>
+        </Toolbar>
+      </Container>
+      <Container>
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 lg:gap-7.5">
+          <div className="col-span-1 xl:col-span-2">
+            <div className="flex flex-col gap-5 lg:gap-7.5">
+              {group.supervisor && <GroupSupervisorCard supervisor={group.supervisor} />}
+              <GroupMembersTable members={members} />
+            </div>
+          </div>
+          <div className="col-span-1">
+            <div className="flex flex-col gap-5 lg:gap-7.5">
+              <GroupVehiclesCard vehicles={group.vehicles} />
+            </div>
+          </div>
+        </div>
+      </Container>
+    </>
+  )
+}

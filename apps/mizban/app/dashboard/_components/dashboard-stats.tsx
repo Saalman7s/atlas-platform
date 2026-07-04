@@ -1,7 +1,7 @@
 // Source: apps/etebar/app/dashboard/expenses/_components/expenses-stats.tsx
 'use client'
 
-import { Users, IdCard, DoorOpen, UserCheck, Archive } from 'lucide-react'
+import { Users, IdCard, DoorOpen, UserCheck, Archive, Car } from 'lucide-react'
 import { useDashboardStats } from '@/hooks/use-dashboard'
 import { Card, CardContent } from '@/components/ui/card'
 
@@ -83,6 +83,12 @@ export function DashboardStats({ enableDeposits }: { enableDeposits: boolean }) 
           color="text-orange-600 bg-orange-500/10"
         />
       )}
+      <StatCard
+        icon={Car}
+        label="وسایل نقلیه"
+        value={`${stats?.carCount ?? 0} خودرو / ${stats?.motorcycleCount ?? 0} موتور`}
+        color="text-sky-600 bg-sky-500/10"
+      />
     </div>
   )
 }
