@@ -20,9 +20,10 @@ export const authOptions: NextAuthOptions = {
       async authorize(credentials) {
         if (!credentials?.username || !credentials?.password) err('نام کاربری و رمز عبور الزامی است')
 
-        const user = await db.user.findUnique({ where: { username: credentials.username } })
+        const user = await db.user.findUnique({ where: { username: credentials.username }, include: { tenant: true } })
         if (!user) err('کاربر یافت نشد')
         if (!user.active) err('حساب کاربری غیرفعال است')
+        if (user.tenant && !user.tenant.active) err('مجموعه‌ی شما غیرفعال شده است')
 
         const isValid = await bcrypt.compare(credentials.password, user.passwordHash)
         if (!isValid) err('رمز عبور اشتباه است')
