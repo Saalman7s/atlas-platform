@@ -1,41 +1,12 @@
 import { db, DepositStatus } from '@/lib/db'
 import type { CreateDepositValues } from '@/lib/validations/deposit'
 
-/**
- * سپارنده اختیاری می‌تواند با شماره کارت تردد/کد ملی/موبایل به Person موجود در همین دوره لینک شود
- * (فقط برای نمایش بهتر در گزارش‌ها؛ اگر پیدا نشد قبض بدون لینک ثبت می‌شود، BR-06 محدودیتی نمی‌گذارد).
- */
-async function findLinkedPersonId(
-  tenantId: string,
-  eventId: string,
-  data: Pick<CreateDepositValues, 'cardNumber' | 'depositorNc' | 'phone'>
-): Promise<string | null> {
-  if (data.cardNumber) {
-    const card = await db.card.findFirst({
-      where: { tenantId, eventId, number: Number(data.cardNumber) },
-      select: { personId: true },
-    })
-    if (card?.personId) return card.personId
-  }
-  if (data.depositorNc) {
-    const person = await db.person.findFirst({
-      where: { tenantId, eventId, nationalCode: data.depositorNc },
-      select: { id: true },
-    })
-    if (person) return person.id
-  }
-  if (data.phone) {
-    const person = await db.person.findFirst({
-      where: { tenantId, eventId, mobile: data.phone },
-      select: { id: true },
-    })
-    if (person) return person.id
-  }
-  return null
-}
+export class PersonNotFoundError extends Error {}
 
 /**
  * BR-06: هر امانت یک قبض شماره‌دار (receiptNumber متوالی در دوره) با یک یا چند قلم.
+ * سپارنده الزاماً یکی از میهمانان حاضر دوره‌ی جاری است (انتخاب‌شده با جست‌وجو، نه تایپ آزاد)؛
+ * نام/کد ملی/شماره کارت/موبایل قبض از رکورد Person همان لحظه مشتق می‌شود، نه از ورودی کاربر.
  */
 export async function createDeposit(
   tenantId: string,
@@ -43,7 +14,11 @@ export async function createDeposit(
   storedById: string,
   data: CreateDepositValues
 ) {
-  const personId = await findLinkedPersonId(tenantId, eventId, data)
+  const person = await db.person.findFirst({
+    where: { id: data.personId, tenantId, eventId },
+    select: { firstName: true, lastName: true, nationalCode: true, mobile: true, card: { select: { number: true } } },
+  })
+  if (!person) throw new PersonNotFoundError('میهمان انتخاب‌شده یافت نشد')
 
   return db.$transaction(async (tx) => {
     const last = await tx.deposit.findFirst({
@@ -58,12 +33,12 @@ export async function createDeposit(
         tenantId,
         eventId,
         receiptNumber,
-        depositorName: data.depositorName,
-        depositorNc: data.depositorNc || null,
-        cardNumber: data.cardNumber ? Number(data.cardNumber) : null,
-        phone: data.phone || null,
+        depositorName: `${person.firstName} ${person.lastName}`,
+        depositorNc: person.nationalCode,
+        cardNumber: person.card?.number ?? null,
+        phone: person.mobile,
         note: data.note || null,
-        personId,
+        personId: data.personId,
         storedById,
         items: {
           create: data.items.map((item) => ({
@@ -87,29 +62,6 @@ export async function getDepositWithItems(tenantId: string, id: string) {
   })
 }
 
-/**
- * جست‌وجوی قبض‌های STORED با شماره قبض/شماره کارت/کد ملی/موبایل سپارنده (F2-2).
- * یک سپارنده می‌تواند چند قبض فعال داشته باشد؛ همه‌ی موارد منطبق برگردانده می‌شود.
- */
-export async function searchStoredDeposits(tenantId: string, eventId: string, query: string) {
-  const isNumeric = /^\d+$/.test(query)
-
-  return db.deposit.findMany({
-    where: {
-      tenantId,
-      eventId,
-      status: 'STORED',
-      OR: [
-        ...(isNumeric ? [{ receiptNumber: Number(query) }, { cardNumber: Number(query) }] : []),
-        { depositorNc: query },
-        { phone: query },
-      ],
-    },
-    include: { items: true },
-    orderBy: { storedAt: 'asc' },
-  })
-}
-
 export class DepositNotFoundError extends Error {}
 export class DepositAlreadyReturnedError extends Error {}
 
@@ -129,15 +81,31 @@ export async function returnDeposit(tenantId: string, eventId: string, id: strin
 }
 
 /**
- * فهرست قبض‌های امانت با فیلتر وضعیت (F2-3)، برای DataGrid.
+ * فهرست قبض‌های امانت با فیلتر وضعیت (F2-3) + جست‌وجوی شماره قبض/شماره کارت/کد ملی/نام سپارنده، برای DataGrid.
  */
 export async function listDeposits(
   tenantId: string,
   eventId: string,
-  params: { status?: DepositStatus; page: number; pageSize: number }
+  params: { status?: DepositStatus; search?: string; page: number; pageSize: number }
 ) {
-  const { status, page, pageSize } = params
-  const where = { tenantId, eventId, ...(status ? { status } : {}) }
+  const { status, search, page, pageSize } = params
+  const q = search?.trim()
+  const isNumeric = !!q && /^\d+$/.test(q)
+
+  const where = {
+    tenantId,
+    eventId,
+    ...(status ? { status } : {}),
+    ...(q
+      ? {
+          OR: [
+            ...(isNumeric ? [{ receiptNumber: Number(q) }, { cardNumber: Number(q) }] : []),
+            { depositorName: { contains: q, mode: 'insensitive' as const } },
+            { depositorNc: { contains: q } },
+          ],
+        }
+      : {}),
+  }
 
   const [items, total] = await Promise.all([
     db.deposit.findMany({

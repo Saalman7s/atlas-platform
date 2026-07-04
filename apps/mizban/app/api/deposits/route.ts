@@ -4,7 +4,7 @@ import { getTenantScope } from '@/lib/tenant-scope'
 import { createDepositSchema } from '@/lib/validations/deposit'
 import { getActiveEvent } from '@/lib/services/event-service'
 import { getSettings } from '@/lib/services/settings-service'
-import { createDeposit, listDeposits } from '@/lib/services/deposit-service'
+import { createDeposit, listDeposits, PersonNotFoundError } from '@/lib/services/deposit-service'
 
 export async function GET(req: NextRequest) {
   const { tenantId } = await getTenantScope()
@@ -16,10 +16,11 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
   const statusParam = searchParams.get('status')
   const status = statusParam && statusParam in DepositStatus ? (statusParam as DepositStatus) : undefined
+  const search = searchParams.get('search') ?? undefined
   const page = Math.max(1, Number(searchParams.get('page') ?? 1))
   const pageSize = Math.min(50, Math.max(1, Number(searchParams.get('pageSize') ?? 10)))
 
-  const result = await listDeposits(tenantId, event.id, { status, page, pageSize })
+  const result = await listDeposits(tenantId, event.id, { status, search, page, pageSize })
   return NextResponse.json({ success: true, data: result })
 }
 
@@ -43,6 +44,13 @@ export async function POST(req: NextRequest) {
   const event = await getActiveEvent(tenantId)
   if (!event) return NextResponse.json({ success: false, error: 'دوره‌ی فعالی وجود ندارد' }, { status: 400 })
 
-  const deposit = await createDeposit(tenantId, event.id, user.id, parsed.data)
-  return NextResponse.json({ success: true, data: deposit }, { status: 201 })
+  try {
+    const deposit = await createDeposit(tenantId, event.id, user.id, parsed.data)
+    return NextResponse.json({ success: true, data: deposit }, { status: 201 })
+  } catch (e) {
+    if (e instanceof PersonNotFoundError) {
+      return NextResponse.json({ success: false, error: e.message }, { status: 404 })
+    }
+    throw e
+  }
 }

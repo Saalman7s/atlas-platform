@@ -17,3 +17,39 @@ export async function setPersonPhoto(tenantId: string, eventId: string, personId
   const relativeKey = await savePersonPhoto(tenantId, person.id, dataUrl)
   return db.person.update({ where: { id: person.id }, data: { photoUrl: relativeKey } })
 }
+
+/**
+ * جست‌وجوی میهمانان حاضر دوره‌ی جاری با نام/کد ملی/موبایل/شماره کارت — برای انتخاب سپارنده‌ی امانت
+ * (به‌جای تایپ آزاد این فیلدها، BR جدید امانات: سپارنده باید از بین میهمانان حاضر انتخاب شود).
+ */
+export async function searchPresentPersons(tenantId: string, eventId: string, query: string) {
+  const q = query.trim()
+  if (!q) return []
+  const cardNumberFilter = /^\d+$/.test(q) ? Number(q) : undefined
+
+  return db.person.findMany({
+    where: {
+      tenantId,
+      eventId,
+      OR: [
+        { firstName: { contains: q, mode: 'insensitive' } },
+        { lastName: { contains: q, mode: 'insensitive' } },
+        { nationalCode: { contains: q } },
+        { mobile: { contains: q } },
+        ...(cardNumberFilter !== undefined ? [{ card: { number: cardNumberFilter } }] : []),
+      ],
+    },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      nationalCode: true,
+      mobile: true,
+      photoUrl: true,
+      group: { select: { id: true, code: true } },
+      card: { select: { number: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 10,
+  })
+}
