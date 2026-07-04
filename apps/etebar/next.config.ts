@@ -6,6 +6,7 @@ const currentDir = dirname(fileURLToPath(import.meta.url))
 
 const nextConfig: NextConfig = {
  output: 'standalone',
+ outputFileTracingRoot: resolve(currentDir, '../..'),
  images: {},
  transpilePackages: [
    '@atlas/database', '@atlas/auth', '@atlas/types', '@atlas/config', 
