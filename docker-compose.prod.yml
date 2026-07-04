@@ -120,6 +120,7 @@ services:
       NEXT_PUBLIC_API_BASE_URL: "${AIPRINT_PUBLIC_API_BASE_URL}"
       AIPP_API_BASE_URL: "http://ai-print-api:4010"
       AIPP_API_TOKEN: "${AIPRINT_API_TOKEN}"
+      AIPP_ADMIN_TOKEN: "${AIPP_ADMIN_TOKEN}"
     depends_on:
       db:
         condition: service_healthy
@@ -184,6 +185,8 @@ services:
       GAPGPT_IMAGE_SIZE: "${GAPGPT_IMAGE_SIZE}"
       GAPGPT_TIMEOUT_MS: "${GAPGPT_TIMEOUT_MS}"
       AIPRINT_AI_PROVIDER_MOCK: "${AIPRINT_AI_PROVIDER_MOCK}"
+      AIPP_ENCRYPTION_KEY: "${AIPP_ENCRYPTION_KEY}"
+      AIPP_ADMIN_TOKEN: "${AIPP_ADMIN_TOKEN}"
     depends_on:
       db:
         condition: service_healthy

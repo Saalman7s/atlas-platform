@@ -1,6 +1,6 @@
 # AI Print — Production Deploy Checklist
 
-> آخرین بروزرسانی: ۱۴۰۵/۰۴/۱۰ | تأیید شده در تست واقعی
+> آخرین بروزرسانی: ۱۴۰۵/۰۴/۱۴ | شامل تمام فازهای ۱ تا ۵ سند [`FINAL_MVP_TASKS.md`](../tasks/FINAL_MVP_TASKS.md) (تا commit `bebb465`)
 
 ---
 
@@ -38,6 +38,8 @@ bash scripts/deploy.sh up
 bash scripts/deploy.sh all
 ```
 
+> ⚠️ اگر این دیپلوی اولین بار بعد از ۱۴۰۵/۰۴/۱۰ است: قبل از `pull`/`up`، مطمئن شو `AIPP_ENCRYPTION_KEY` و `AIPP_ADMIN_TOKEN` در `.env.production` سرور ست شده‌اند (بخش ۷) — این دو متغیر تا این commit اصلاً به `docker-compose.prod.yml` وایر نشده بودند. `migrate` سه migration جدید (`add_tenant_provider_config`, `add_model_tier`, `add_default_provider`) را روی schema `ai-print` اعمال می‌کند.
+
 ---
 
 ## ۳. اولین بار (First-time setup)
@@ -51,6 +53,13 @@ docker exec atlas-postgres-prod psql -U atlas -d aip_db -c \
 > chaapica.ir: مقدار `https://chaapica.ir/wp-json/aipp/v1/webhook` ست شده است ✅
 
 ### ۳.۲ اجرای Seed (ایجاد کاربر admin)
+از T5-5/T-05 به بعد، این مرحله در `scripts/deploy.sh` هم اضافه شده (روی سرور، داخل `reset_and_seed()`؛ برخلاف etebar/payroll هیچ `TRUNCATE`ای برای ai-print زده نمی‌شود چون seed خودش idempotent است):
+```bash
+ssh -p 2488 193.151.145.132
+cd ~/projects/atlas-platform
+bash scripts/deploy.sh reset-seed   # فقط بخش ai-print را seed می‌کند، upsert است، اجرای مجدد امن است
+```
+یا دستی (روش قبلی، هنوز معتبر):
 ```bash
 # در دایرکتوری local پروژه:
 node_modules/.pnpm/node_modules/.bin/esbuild packages/core/database/prisma/ai-print/seed.ts \
@@ -64,22 +73,38 @@ ssh -p 2488 193.151.145.132 \
    docker exec atlas-ai-print-api-prod node /app/seed.js"
 ```
 
+### ۳.۲.۱ فعال‌سازی محصولات (per-product، نه global و نه دسته‌بندی)
+پلاگین ووکامرس ویژگی «چاپ هوشمند AI» (آپلود عکس + انتخاب سرویس + سطح ویرایش) را **فقط روی محصولاتی که صراحتاً تیک بخورند** نشان می‌دهد — کد این تصمیم را در `ProductFields::isAippProduct()` (`plugins/ai-print-wp/includes/WooCommerce/ProductFields.php`) از روی متای `_aipp_enabled` می‌خواند. فعال‌سازی بر اساس دسته‌بندی وجود ندارد (اگر لازم شد، یک تسک توسعه‌ی جداست).
+
+برای هر محصول موردنظر:
+1. ادمین ووکامرس → Products → ویرایش محصول
+2. تب General (Product data) → تیک «سرویس چاپ هوشمند AI» (`_aipp_enabled`)
+3. Update
+
+> تصمیم اینکه کدام محصولات (مثلاً دسته‌بندی «چاپ عکس»، «آلبوم عکس دیجیتال»، «عکس پولاروید») باید فعال شوند با تیم محصول/فروش چاپیکاست؛ این چک‌لیست فقط مکانیزم فعال‌سازی را مستند می‌کند.
+
 ### ۳.۳ نصب WordPress Plugin
 ```bash
+# ساخت آرشیو از سورس فعلی پلاگین (بدون فایل‌های dev)
+cd plugins/ai-print-wp
+tar czf /tmp/ai-print-wp.tar.gz --exclude='.git' .
+
 # آپلود plugin
-scp -P 2488 /path/to/ai-print-wp.tar.gz 193.151.145.132:/tmp/
+scp -P 2488 /tmp/ai-print-wp.tar.gz 193.151.145.132:/tmp/
 ssh -p 2488 193.151.145.132 \
-  "sudo tar xzf /tmp/ai-print-wp.tar.gz -C /tmp && \
-   sudo cp -r /tmp/ai-print-wp/. /www/wwwroot/chaapica.ir/wp-content/plugins/ai-print-platform/ && \
+  "sudo tar xzf /tmp/ai-print-wp.tar.gz -C /tmp/ai-print-wp-new --one-top-level && \
+   sudo cp -r /tmp/ai-print-wp-new/. /www/wwwroot/chaapica.ir/wp-content/plugins/ai-print-platform/ && \
    sudo chown -R www:www /www/wwwroot/chaapica.ir/wp-content/plugins/ai-print-platform/"
 
-# فعال‌سازی با wp-cli
+# فعال‌سازی با wp-cli (فقط اولین بار — روی نصب موجود این مرحله را رد کن، فایل‌ها جای‌گذاری می‌شوند و پلاگین از قبل active است)
 cd /www/wwwroot/chaapica.ir
 /www/server/php/83/bin/php /usr/local/bin/wp plugin activate ai-print-platform --allow-root
 ```
 
 > ⚠️ نکته: برای wp-cli روی این سرور باید `/var/run/mysqld/mysqld.sock` → `/tmp/mysql.sock` symlink باشد.
 > اگر وجود ندارد: `sudo mkdir -p /var/run/mysqld && sudo ln -sf /tmp/mysql.sock /var/run/mysqld/mysqld.sock`
+
+> **به‌روزرسانی نصب موجود (نه first-time):** از دیپلوی قبلی (۱۴۰۵/۰۴/۱۰) تا الان، فاز ۱ کامل (اتصال native ووکامرس: product→cart→checkout→پرداخت→واترمارک→HQ)، T5-3 (source of truth سرویس‌ها) و T5-4 (پاکسازی دیباگ خروجی) روی پلاگین تغییر داده‌اند — یعنی جایگزینی فایل‌های پلاگین **الزامی** است، صرفاً upload اولیه نیست. `php -l` را روی فایل‌های تغییریافته قبل از آپلود اجرا کن (`plugins/ai-print-wp/includes/**/*.php`).
 
 ### ۳.۴ تنظیم Plugin در WordPress Admin
 در `chaapica.ir/wp-admin` → Settings → AI Print Platform:
@@ -184,6 +209,12 @@ AIPRINT_DEFAULT_TENANT_NAME=Default Tenant
 AIPRINT_DEFAULT_TENANT_SLUG=default
 AIPRINT_MINIO_BUCKET=aip-assets
 AIPRINT_AI_PROVIDER_MOCK=false
+
+# جدید — فاز ۴ (S4-1) و فاز ۲ (B2-2)، در docker-compose.prod.yml وایر شده‌اند
+# بدون این دو، سرویس رمزنگاری کلید پرووایدر بی‌صدا از کلید پیش‌فرض ناامن dev استفاده می‌کند
+# و صفحات مدیریت tenant در داشبورد (dashboard/tenants) با ۴۰۱ شکست می‌خورند.
+AIPP_ENCRYPTION_KEY=<رشته‌ی تصادفی قوی — با openssl rand -hex 32 بساز؛ بعد از تنظیم هرگز عوضش نکن، چون کلیدهای provider موجود دیگر decrypt نمی‌شوند>
+AIPP_ADMIN_TOKEN=<رشته‌ی تصادفی قوی — با openssl rand -hex 32 بساز>
 
 # AI Providers
 OPENAI_API_KEY=...
