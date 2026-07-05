@@ -194,7 +194,7 @@ export async function exitPerson(tenantId: string, eventId: string, personId: st
 
 export async function exitGroup(tenantId: string, eventId: string, groupId: string) {
   await getGroupOrThrow(tenantId, eventId, groupId)
-  return db.$transaction(async (tx) => {
+  await db.$transaction(async (tx) => {
     const members = await tx.person.findMany({
       where: { tenantId, eventId, groupId, status: PersonStatus.ADMITTED },
       select: { id: true },
@@ -204,8 +204,8 @@ export async function exitGroup(tenantId: string, eventId: string, groupId: stri
       data: { status: PersonStatus.EXITED, exitedAt: new Date() },
     })
     await releaseCardsForPersons(tx, members.map((m) => m.id))
-    return getGroupDetail(tenantId, eventId, groupId)
   })
+  return getGroupDetail(tenantId, eventId, groupId)
 }
 
 /**
@@ -215,7 +215,7 @@ export async function exitGroup(tenantId: string, eventId: string, groupId: stri
  */
 export async function exitGroupMembers(tenantId: string, eventId: string, groupId: string, personIds: string[]) {
   await getGroupOrThrow(tenantId, eventId, groupId)
-  return db.$transaction(async (tx) => {
+  await db.$transaction(async (tx) => {
     const members = await tx.person.findMany({
       where: { tenantId, eventId, groupId, id: { in: personIds }, status: PersonStatus.ADMITTED },
       select: { id: true },
@@ -225,8 +225,8 @@ export async function exitGroupMembers(tenantId: string, eventId: string, groupI
       data: { status: PersonStatus.EXITED, exitedAt: new Date() },
     })
     await releaseCardsForPersons(tx, members.map((m) => m.id))
-    return getGroupDetail(tenantId, eventId, groupId)
   })
+  return getGroupDetail(tenantId, eventId, groupId)
 }
 
 export async function updatePerson(
