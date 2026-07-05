@@ -4,6 +4,7 @@ packages:
   - 'services/*'
   - 'packages/ai-print/*'
   - 'packages/aatilis/*'
+injectWorkspacePackages: true
 allowBuilds:
   '@nestjs/core': true
   '@prisma/client': true

@@ -3,6 +3,7 @@ lockfileVersion: '9.0'
 settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
+  injectWorkspacePackages: true
 
 overrides:
   '@babel/parser': 7.29.0
@@ -332,7 +333,7 @@ importers:
         version: link:../../packages/aatilis/zibal
       '@atlas/auth':
         specifier: workspace:*
-        version: link:../../packages/core/auth
+        version: file:packages/core/auth(@auth/core@0.40.0(nodemailer@7.0.13))(@babel/core@7.29.0)(nodemailer@7.0.13)
       '@atlas/config':
         specifier: workspace:*
         version: link:../../packages/core/config
@@ -1792,6 +1793,9 @@ packages:
   '@angular-devkit/schematics@19.2.24':
     resolution: {integrity: sha512-lnw+ZM1Io+cJAkReC0NPDjqObL8NtKzKIkdgEEKC8CUmkhurYhedbicN8Y8NYHgG1uLd2GozW3+/QqPRZaN+Lw==}
     engines: {node: ^18.19.1 || ^20.11.1 || >=22.0.0, npm: ^6.11.0 || ^7.5.6 || >=8.0.0, yarn: '>= 1.13.0'}
+
+  '@atlas/auth@file:packages/core/auth':
+    resolution: {directory: packages/core/auth, type: directory}
 
   '@auth/core@0.40.0':
     resolution: {integrity: sha512-n53uJE0RH5SqZ7N1xZoMKekbHfQgjd0sAEyUbE+IYJnmuQkbvuZnXItCU7d+i7Fj8VGOgqvNO7Mw4YfBTlZeQw==}
@@ -8236,6 +8240,23 @@ snapshots:
       rxjs: 7.8.1
     transitivePeerDependencies:
       - chokidar
+
+  '@atlas/auth@file:packages/core/auth(@auth/core@0.40.0(nodemailer@7.0.13))(@babel/core@7.29.0)(nodemailer@7.0.13)':
+    dependencies:
+      bcryptjs: 3.0.3
+      next: 16.1.6(@babel/core@7.29.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      next-auth: 4.24.13(@auth/core@0.40.0(nodemailer@7.0.13))(next@16.1.6(@babel/core@7.29.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(nodemailer@7.0.13)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      react: 19.2.4
+      react-dom: 19.2.4(react@19.2.4)
+    transitivePeerDependencies:
+      - '@auth/core'
+      - '@babel/core'
+      - '@opentelemetry/api'
+      - '@playwright/test'
+      - babel-plugin-macros
+      - babel-plugin-react-compiler
+      - nodemailer
+      - sass
 
   '@auth/core@0.40.0(nodemailer@7.0.13)':
     dependencies:
