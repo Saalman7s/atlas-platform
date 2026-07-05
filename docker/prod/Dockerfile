@@ -111,6 +111,27 @@ RUN cd packages/core/database && \
     cd /app/apps/${APP_NAME} && \
     npx next build
 
+# Materialize a flat, self-contained copy of the Prisma CLI + its runtime
+# deps for the runner stage. Next's standalone output only traces the app's
+# own runtime deps (@prisma/client) — the CLI is needed separately by
+# entrypoint.sh for `prisma migrate deploy`. Under node-linker=hoisted these
+# packages are NOT flat at node_modules root; each one's own dependencies
+# resolve through pnpm's virtual store (its own .pnpm/<pkg>@<version>/node_modules/
+# scope), so a plain COPY of node_modules/@prisma/* from the runner stage
+# finds nothing there. `cp -rL` dereferences every symlink it walks,
+# flattening each package's real content into one self-sufficient directory
+# that resolves the same way regardless of how pnpm happened to hoist things.
+RUN mkdir -p /prisma-runtime/node_modules/@prisma && \
+    cp -rL node_modules/prisma /prisma-runtime/node_modules/prisma && \
+    cp -rL node_modules/.pnpm/@prisma+config@*/node_modules/@prisma/config /prisma-runtime/node_modules/@prisma/config && \
+    cp -rL node_modules/.pnpm/@prisma+engines@*/node_modules/@prisma/engines /prisma-runtime/node_modules/@prisma/engines && \
+    cp -rL node_modules/.pnpm/@prisma+debug@*/node_modules/@prisma/debug /prisma-runtime/node_modules/@prisma/debug && \
+    cp -rL node_modules/.pnpm/@prisma+engines-version@*/node_modules/@prisma/engines-version /prisma-runtime/node_modules/@prisma/engines-version && \
+    cp -rL node_modules/.pnpm/@prisma+fetch-engine@*/node_modules/@prisma/fetch-engine /prisma-runtime/node_modules/@prisma/fetch-engine && \
+    cp -rL node_modules/.pnpm/@prisma+get-platform@*/node_modules/@prisma/get-platform /prisma-runtime/node_modules/@prisma/get-platform && \
+    cp -rL node_modules/.pnpm/@prisma+config@*/node_modules/jiti /prisma-runtime/node_modules/jiti && \
+    cp -rL node_modules/bcryptjs /prisma-runtime/node_modules/bcryptjs
+
 # ── runner ────────────────────────────────────────────────
 FROM 192.168.1.72:5001/node:22-bookworm-slim AS runner
 ARG APP_NAME=etebar
@@ -143,17 +164,19 @@ COPY --from=builder /app/packages/core/database/prisma/mizban ./prisma/mizban
 
 # Copy Prisma CLI packages for runtime migrations. Next standalone output does
 # not trace build/dev tools such as prisma, but the entrypoint needs the CLI.
-COPY --from=builder /app/node_modules/prisma ./node_modules/prisma
-COPY --from=builder /app/node_modules/@prisma/engines ./node_modules/@prisma/engines
-COPY --from=builder /app/node_modules/@prisma/config ./node_modules/@prisma/config
-COPY --from=builder /app/node_modules/@prisma/debug ./node_modules/@prisma/debug
-COPY --from=builder /app/node_modules/@prisma/engines-version ./node_modules/@prisma/engines-version
-COPY --from=builder /app/node_modules/@prisma/fetch-engine ./node_modules/@prisma/fetch-engine
-COPY --from=builder /app/node_modules/@prisma/get-platform ./node_modules/@prisma/get-platform
-COPY --from=builder /app/node_modules/jiti ./node_modules/jiti
+# Sourced from the flat, dereferenced staging dir built above (not
+# /app/node_modules directly — see the comment on that RUN step for why).
+COPY --from=builder /prisma-runtime/node_modules/prisma ./node_modules/prisma
+COPY --from=builder /prisma-runtime/node_modules/@prisma/engines ./node_modules/@prisma/engines
+COPY --from=builder /prisma-runtime/node_modules/@prisma/config ./node_modules/@prisma/config
+COPY --from=builder /prisma-runtime/node_modules/@prisma/debug ./node_modules/@prisma/debug
+COPY --from=builder /prisma-runtime/node_modules/@prisma/engines-version ./node_modules/@prisma/engines-version
+COPY --from=builder /prisma-runtime/node_modules/@prisma/fetch-engine ./node_modules/@prisma/fetch-engine
+COPY --from=builder /prisma-runtime/node_modules/@prisma/get-platform ./node_modules/@prisma/get-platform
+COPY --from=builder /prisma-runtime/node_modules/jiti ./node_modules/jiti
 
 # Copy bcryptjs for seed scripts
-COPY --from=builder /app/node_modules/bcryptjs ./node_modules/bcryptjs
+COPY --from=builder /prisma-runtime/node_modules/bcryptjs ./node_modules/bcryptjs
 RUN mkdir -p node_modules/.bin && \
     ln -sf ../prisma/build/index.js node_modules/.bin/prisma
 
