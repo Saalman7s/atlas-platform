@@ -1,5 +1,5 @@
-import { db } from '@/lib/db'
-import type { AddMemberValues, CreateGroupValues } from '@/lib/validations/reception'
+import { db, PersonStatus } from '@/lib/db'
+import type { AddMemberValues, CreateGroupValues, UpdatePersonValues } from '@/lib/validations/reception'
 
 export async function findGroupByNationalCode(tenantId: string, eventId: string, nationalCode: string) {
   const supervisor = await db.person.findFirst({
@@ -26,7 +26,8 @@ export async function createGroupWithSupervisor(
   tenantId: string,
   eventId: string,
   createdById: string,
-  data: CreateGroupValues
+  data: CreateGroupValues,
+  status: PersonStatus = PersonStatus.ADMITTED
 ) {
   return db.$transaction(async (tx) => {
     const last = await tx.group.findFirst({
@@ -56,6 +57,7 @@ export async function createGroupWithSupervisor(
         address: data.address || null,
         idDocType: data.idDocType,
         isSupervisor: true,
+        status,
         createdById,
       },
     })
@@ -96,13 +98,26 @@ export async function findPersonByNationalCode(tenantId: string, eventId: string
 }
 
 /**
+ * برای پیش‌پرکردن فرم پذیرش/ثبت‌نام: آخرین رکورد فرد با همان کد ملی در هر دوره‌ای از همان
+ * مستأجر (نه فقط دوره‌ی جاری). یکتایی کد ملی طبق BR-02 فقط per-event است؛ این تابع صرفاً
+ * برای prefill استفاده می‌شود و رکورد جدیدی در دوره‌ی جاری همچنان ساخته خواهد شد.
+ */
+export async function findLatestPersonAcrossEvents(tenantId: string, nationalCode: string) {
+  return db.person.findFirst({
+    where: { tenantId, nationalCode },
+    orderBy: { createdAt: 'desc' },
+  })
+}
+
+/**
  * BR-03: زیر ۱۰ سال ثبت می‌شود ولی در مرحله‌ی صدور کارت نادیده گرفته می‌شود (این‌جا فقط ثبت است).
  */
 export async function addMemberToGroup(
   tenantId: string,
   eventId: string,
   createdById: string,
-  data: AddMemberValues
+  data: AddMemberValues,
+  status: PersonStatus = PersonStatus.ADMITTED
 ) {
   return db.person.create({
     data: {
@@ -117,7 +132,82 @@ export async function addMemberToGroup(
       relationToSupervisor: data.relationToSupervisor || null,
       mobile: data.mobile || null,
       isSupervisor: false,
+      status,
       createdById,
+    },
+  })
+}
+
+/**
+ * پذیرش گروهی که با ثبت‌نام آنلاین ساخته شده: سرپرست و همه‌ی اعضای REGISTERED به ADMITTED
+ * تبدیل می‌شوند. در صورت وجود supervisorUpdates (ویرایش فیلدهای سرپرست هنگام تایید)، همان‌جا اعمال می‌شود.
+ */
+export async function admitGroup(
+  tenantId: string,
+  eventId: string,
+  groupId: string,
+  supervisorUpdates?: Partial<UpdatePersonValues>
+) {
+  return db.$transaction(async (tx) => {
+    const group = await tx.group.findFirst({ where: { id: groupId, tenantId, eventId } })
+    if (!group) throw new Error('گروه یافت نشد')
+
+    if (supervisorUpdates && group.supervisorId) {
+      await tx.person.update({ where: { id: group.supervisorId }, data: supervisorUpdates })
+    }
+
+    await tx.person.updateMany({
+      where: { tenantId, eventId, groupId, status: PersonStatus.REGISTERED },
+      data: { status: PersonStatus.ADMITTED },
+    })
+
+    return getGroupDetail(tenantId, eventId, groupId)
+  })
+}
+
+export async function exitPerson(tenantId: string, eventId: string, personId: string) {
+  const person = await db.person.findFirst({ where: { id: personId, tenantId, eventId } })
+  if (!person) throw new Error('NOT_FOUND: میهمان یافت نشد')
+  if (person.status !== PersonStatus.ADMITTED) throw new Error('فقط میهمانان پذیرش‌شده قابل خروج هستند')
+
+  return db.person.update({
+    where: { id: personId },
+    data: { status: PersonStatus.EXITED, exitedAt: new Date() },
+  })
+}
+
+export async function exitGroup(tenantId: string, eventId: string, groupId: string) {
+  await getGroupOrThrow(tenantId, eventId, groupId)
+  await db.person.updateMany({
+    where: { tenantId, eventId, groupId, status: PersonStatus.ADMITTED },
+    data: { status: PersonStatus.EXITED, exitedAt: new Date() },
+  })
+  return getGroupDetail(tenantId, eventId, groupId)
+}
+
+export async function updatePerson(
+  tenantId: string,
+  eventId: string,
+  personId: string,
+  data: UpdatePersonValues
+) {
+  const person = await db.person.findFirst({ where: { id: personId, tenantId, eventId } })
+  if (!person) throw new Error('NOT_FOUND: میهمان یافت نشد')
+
+  return db.person.update({
+    where: { id: personId },
+    data: {
+      firstName: data.firstName,
+      lastName: data.lastName,
+      nationalCode: data.nationalCode || null,
+      gender: data.gender,
+      ageGroup: data.ageGroup,
+      relationToSupervisor: data.relationToSupervisor || null,
+      mobile: data.mobile || null,
+      province: data.province || null,
+      city: data.city || null,
+      address: data.address || null,
+      idDocType: data.idDocType,
     },
   })
 }

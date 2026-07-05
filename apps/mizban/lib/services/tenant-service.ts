@@ -17,6 +17,7 @@ export async function listTenants(params: { page: number; pageSize: number; sear
       select: {
         id: true,
         name: true,
+        slug: true,
         venueType: true,
         city: true,
         active: true,
@@ -34,13 +35,33 @@ export async function findUserByUsername(username: string) {
   return db.user.findUnique({ where: { username } })
 }
 
+function slugify(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9؀-ۿ]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'tenant'
+}
+
+async function generateUniqueSlug(tx: Parameters<Parameters<typeof db.$transaction>[0]>[0], name: string) {
+  const base = slugify(name)
+  let slug = base
+  let i = 1
+  while (await tx.tenant.findUnique({ where: { slug } })) {
+    slug = `${base}-${++i}`
+  }
+  return slug
+}
+
 export async function createTenant(data: CreateTenantValues) {
   const passwordHash = await bcrypt.hash(data.adminPassword, 10)
 
   return db.$transaction(async (tx) => {
+    const slug = await generateUniqueSlug(tx, data.name)
     const tenant = await tx.tenant.create({
       data: {
         name: data.name,
+        slug,
         venueType: data.venueType,
         city: data.city || null,
         settings: {
@@ -63,6 +84,10 @@ export async function createTenant(data: CreateTenantValues) {
 
     return tenant
   })
+}
+
+export async function findTenantBySlug(slug: string) {
+  return db.tenant.findUnique({ where: { slug } })
 }
 
 export async function getTenantOrThrow(id: string) {

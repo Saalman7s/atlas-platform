@@ -10,7 +10,9 @@ import { KeenIcon } from '@/components/ui/keenicons'
 import { ageGroupLabels, genderLabels } from '@/lib/constants/person'
 import { vehicleTypeLabels } from '@/lib/constants/vehicle'
 import { VehiclePlate } from '@/components/common/vehicle-plate'
-import { useAssignCards, useReassignLostCard, useRemoveVehicle } from '@/hooks/use-reception'
+import { PersonStatusBadge } from '@/components/common/person-status-badge'
+import { GuestEditSheet, type GuestEditData } from '@/components/common/guest-edit-sheet'
+import { useAssignCards, useReassignLostCard, useRemoveVehicle, useAdmitGroup, useExitPerson } from '@/hooks/use-reception'
 import { MemberForm } from './member-form'
 import { VehicleForm } from './vehicle-form'
 
@@ -24,6 +26,11 @@ type Supervisor = {
   mobile: string | null
   gender: string
   ageGroup: string
+  status: string
+  province?: string | null
+  city?: string | null
+  address?: string | null
+  idDocType?: string | null
   photoUrl?: string | null
   card?: CardInfo
 }
@@ -35,6 +42,7 @@ type Member = {
   nationalCode: string | null
   gender: string
   ageGroup: string
+  status: string
   relationToSupervisor: string | null
   isSupervisor: boolean
   photoUrl?: string | null
@@ -110,8 +118,11 @@ export function ExistingGroupCard({
   const [vehicles, setVehicles] = useState<Vehicle[]>((group.vehicles as Vehicle[]) ?? [])
   const [showForm, setShowForm] = useState(false)
   const [showVehicleForm, setShowVehicleForm] = useState(false)
+  const [editingGuest, setEditingGuest] = useState<GuestEditData | null>(null)
   const assignCards = useAssignCards(group.id)
   const removeVehicle = useRemoveVehicle()
+  const admitGroup = useAdmitGroup(group.id)
+  const exitPerson = useExitPerson()
 
   function applyAssignedGroup(updatedGroup: { supervisor: unknown; members: unknown[] }) {
     const newSupervisor = updatedGroup.supervisor as Supervisor | null
@@ -132,12 +143,29 @@ export function ExistingGroupCard({
     (supervisor && supervisor.ageGroup === 'OVER_10' && !supervisor.card ? 1 : 0) +
     members.filter((m) => m.ageGroup === 'OVER_10' && !m.card).length
 
+  const isRegistered = supervisor?.status === 'REGISTERED'
+
+  function applyEditedGuest(id: string, data: { firstName: string; lastName: string; gender: string; ageGroup: string; nationalCode?: string; mobile?: string; relationToSupervisor?: string }) {
+    if (supervisor && supervisor.id === id) {
+      setSupervisor({ ...supervisor, ...data, nationalCode: data.nationalCode ?? supervisor.nationalCode, mobile: data.mobile ?? supervisor.mobile })
+      return
+    }
+    setMembers((prev) => prev.map((m) => (m.id === id ? { ...m, ...data, nationalCode: data.nationalCode ?? m.nationalCode } : m)))
+  }
+
   return (
     <div className="space-y-3">
       {justCreated ? (
         <Alert variant="success">
           <AlertTitle>گروه و سرپرست ثبت شد</AlertTitle>
           <AlertDescription>اکنون می‌توانید اعضای گروه را اضافه کنید.</AlertDescription>
+        </Alert>
+      ) : isRegistered ? (
+        <Alert variant="info">
+          <AlertTitle>این میهمان ثبت‌نام آنلاین انجام داده است</AlertTitle>
+          <AlertDescription>
+            اطلاعات زیر را بررسی و در صورت نیاز ویرایش کنید؛ سپس گروه را پذیرش نمایید.
+          </AlertDescription>
         </Alert>
       ) : (
         <Alert variant="warning">
@@ -150,7 +178,22 @@ export function ExistingGroupCard({
           <CardHeading>
             <CardTitle>گروه شماره {group.code}</CardTitle>
           </CardHeading>
-          {pendingCardCount > 0 && (
+          {isRegistered ? (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              disabled={admitGroup.isPending}
+              onClick={() =>
+                admitGroup.mutate(undefined, {
+                  onSuccess: (res) => applyAssignedGroup(res.data.group),
+                })
+              }
+            >
+              <KeenIcon icon="check" className="me-1 text-xs" />
+              تایید و پذیرش
+            </Button>
+          ) : pendingCardCount > 0 && (
             <Button
               type="button"
               variant="primary"

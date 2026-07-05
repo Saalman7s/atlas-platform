@@ -3,7 +3,7 @@ import { Role } from '@/lib/db'
 import { getTenantScope } from '@/lib/tenant-scope'
 import { lookupSchema } from '@/lib/validations/reception'
 import { getActiveEvent } from '@/lib/services/event-service'
-import { findGroupByNationalCode } from '@/lib/services/group-service'
+import { findGroupByNationalCode, findLatestPersonAcrossEvents } from '@/lib/services/group-service'
 
 // کد ملی هرگز در query نمی‌آید؛ به همین دلیل جست‌وجو با POST + body انجام می‌شود.
 export async function POST(req: NextRequest) {
@@ -22,5 +22,25 @@ export async function POST(req: NextRequest) {
   if (!event) return NextResponse.json({ success: false, error: 'دوره‌ی فعالی وجود ندارد' }, { status: 400 })
 
   const group = await findGroupByNationalCode(tenantId, event.id, parsed.data.nationalCode)
-  return NextResponse.json({ success: true, data: { found: !!group, group } })
+  if (group) {
+    return NextResponse.json({ success: true, data: { found: true, group } })
+  }
+
+  // اگر در دوره‌ی جاری ثبت نشده، اطلاعات آخرین دوره برای پیش‌پرکردن فرم سرپرست برگردانده می‌شود.
+  const latest = await findLatestPersonAcrossEvents(tenantId, parsed.data.nationalCode)
+  const prefill = latest
+    ? {
+        firstName: latest.firstName,
+        lastName: latest.lastName,
+        gender: latest.gender,
+        ageGroup: latest.ageGroup,
+        mobile: latest.mobile ?? '',
+        province: latest.province ?? '',
+        city: latest.city ?? '',
+        address: latest.address ?? '',
+        idDocType: latest.idDocType,
+      }
+    : null
+
+  return NextResponse.json({ success: true, data: { found: false, group: null, prefill } })
 }

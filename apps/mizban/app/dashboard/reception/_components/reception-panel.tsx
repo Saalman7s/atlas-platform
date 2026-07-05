@@ -14,9 +14,22 @@ import { ExistingGroupCard } from './existing-group-card'
 import { SupervisorForm } from './supervisor-form'
 import { CardHeader } from '@atlas/ui'
 
+type Prefill = {
+  firstName: string
+  lastName: string
+  gender: string
+  ageGroup: string
+  mobile: string
+  province: string
+  city: string
+  address: string
+  idDocType: string
+} | null
+
 type LookupResult = {
   found: boolean
   group: { id: string; code: number; supervisor: unknown; members: unknown[] } | null
+  prefill?: Prefill
   justCreated?: boolean
 }
 
@@ -117,6 +130,7 @@ export function ReceptionPanel({ enableCameraScan }: { enableCameraScan: boolean
       {result && !result.found && (
         <SupervisorForm
           nationalCode={nationalCode}
+          prefill={result.prefill ?? null}
           onSuccess={(group) => setResult({ found: true, group, justCreated: true })}
         />
       )}

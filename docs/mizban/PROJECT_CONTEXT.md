@@ -44,7 +44,8 @@
 
 | # | ماژول | فاز | توضیح |
 |---|-------|-----|-------|
-| 1 | **پذیرش (Reception)** | ۱ | ثبت گروه، سرپرست و اعضا؛ احراز هویت با کد ملی؛ صدور کارت تردد |
+| 0 | **ثبت‌نام آنلاین (Pre-Registration)** | ۱ | فرم عمومی `/register/[tenantSlug]` (بدون لاگین)؛ ثبت گروه با status=REGISTERED؛ تایید/پذیرش بعداً توسط RECEPTION |
+| 1 | **پذیرش (Reception)** | ۱ | ثبت گروه، سرپرست و اعضا؛ احراز هویت با کد ملی؛ صدور کارت تردد؛ تایید/پذیرش ثبت‌نام‌های آنلاین |
 | 2 | **تردد (Gate/Access)** | ۱ | ثبت ورود با شماره کارت (تایپ/بارکد)؛ فقط ورود |
 | 3 | **دوره‌ها (Events)** | ۱ | تعریف دوره‌ی مناسبتی + بازه‌ی شماره‌کارت؛ scope همه‌ی داده‌ها |
 | 4 | **امانات (Deposits)** | ۲ | قبض امانت شماره‌دار؛ نگهداری و بازگشت کامل |
@@ -55,6 +56,21 @@
 ---
 
 ## 3. فرآیندهای اصلی
+
+### 3.0 ثبت‌نام آنلاین (Pre-Registration)
+```
+1. میهمان بدون لاگین وارد می‌شود: /register/[tenantSlug]
+     └─ اگر tenant یا دوره‌ی ACTIVE نبود → پیام «در حال حاضر ثبت‌نام فعال نیست»
+2. کد ملی سرپرست را وارد می‌کند
+     ├─ اگر در دوره‌ی جاری همان tenant از قبل REGISTERED/ADMITTED بود → پیام تکراری
+     └─ وگرنه آخرین رکورد همان کد ملی در دوره‌های قبلی (اگر بود) فرم را پیش‌پر می‌کند
+3. تکمیل فرم سرپرست + اعضای گروه (بدون خودرو) → ثبت با status=REGISTERED برای همه
+4. پیام موفقیت: «هنگام حضور کد ملی خود را ارائه دهید»
+5. روز حضور: پرسنل RECEPTION با همان کد ملی جست‌وجو می‌کند
+     └─ گروه REGISTERED پیدا می‌شود → بنر «ثبت‌نام آنلاین» + امکان ویرایش → «تایید و پذیرش»
+        (سرپرست و همه‌ی اعضای REGISTERED گروه → ADMITTED)
+6. اگر دوره **دستی بسته شود** درحالی‌که گروهی هنوز REGISTERED است → status آن‌ها NO_SHOW می‌شود (BR-11)
+```
 
 ### 3.1 پذیرش (Reception)
 ```
@@ -131,6 +147,8 @@
 | BR-08 | همه‌ی مدل‌ها `tenantId`؛ `SUPERADMIN` فرا-سازمانی؛ جداسازی کامل داده |
 | BR-09 | همه‌ی داده و شماره‌ها **scope به eventId**؛ گزارش‌ها per-دوره |
 | BR-10 | زن/مرد در یک پذیرش واحد با فیلد `gender`؛ کنترل ورود بانوان عملیاتی |
+| BR-11 | چرخه‌ی وضعیت میهمان: `REGISTERED → ADMITTED → EXITED`؛ `REGISTERED → NO_SHOW` هنگام **بسته‌شدن دستی دوره** (نه cron) |
+| BR-12 | ثبت‌نام آنلاین از مسیر عمومی `/register/[tenantSlug]` (بدون auth) مجاز است؛ یکتایی کد ملی طبق BR-02 فقط per-event برقرار است |
 
 ---
 
@@ -148,10 +166,12 @@ enum EventStatus { DRAFT ACTIVE CLOSED }
 enum CardStatus  { ASSIGNED LOST }
 enum DepositStatus { STORED RETURNED }
 enum IdDocType   { NATIONAL_CARD BIRTH_CERT DRIVER_LICENSE VEHICLE_CARD OTHER }
+enum PersonStatus { REGISTERED ADMITTED EXITED NO_SHOW }
 
 model Tenant {
   id        String    @id @default(cuid())
   name      String
+  slug      String    @unique // مسیر ثبت‌نام آنلاین: /register/[slug]
   venueType VenueType @default(MOSQUE)
   city      String?
   active    Boolean   @default(true)
@@ -239,6 +259,8 @@ model Person {
   address              String?
   idDocType            IdDocType @default(NATIONAL_CARD)
   isSupervisor         Boolean   @default(false)
+  status               PersonStatus @default(ADMITTED)
+  exitedAt             DateTime?
   createdById          String
   createdAt            DateTime  @default(now())
   event                Event      @relation(fields: [eventId], references: [id])
@@ -249,6 +271,7 @@ model Person {
   @@unique([eventId, nationalCode]) // NULL متعدد مجاز است (اعضای بی‌کدملی)
   @@index([tenantId, eventId])
   @@index([eventId, lastName])
+  @@index([tenantId, eventId, status])
 }
 
 model Card {

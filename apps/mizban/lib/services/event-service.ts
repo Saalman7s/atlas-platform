@@ -1,4 +1,4 @@
-import { db, EventStatus } from '@/lib/db'
+import { db, EventStatus, PersonStatus } from '@/lib/db'
 import type { CreateEventValues, UpdateEventValues } from '@/lib/validations/event'
 
 export async function listEvents(tenantId: string) {
@@ -60,10 +60,21 @@ export async function activateEvent(tenantId: string, id: string) {
   await getEventOrThrow(tenantId, id)
 
   return db.$transaction(async (tx) => {
-    await tx.event.updateMany({
+    const closing = await tx.event.findMany({
       where: { tenantId, status: EventStatus.ACTIVE, NOT: { id } },
-      data: { status: EventStatus.CLOSED },
+      select: { id: true },
     })
+    if (closing.length > 0) {
+      await tx.event.updateMany({
+        where: { id: { in: closing.map((e) => e.id) } },
+        data: { status: EventStatus.CLOSED },
+      })
+      // BR-11: میهمانانی که ثبت‌نام آنلاین کرده ولی پذیرش نشده‌اند، هنگام بسته‌شدن دوره «انصراف از حضور» می‌شوند.
+      await tx.person.updateMany({
+        where: { tenantId, eventId: { in: closing.map((e) => e.id) }, status: PersonStatus.REGISTERED },
+        data: { status: PersonStatus.NO_SHOW },
+      })
+    }
     return tx.event.update({
       where: { id },
       data: { status: EventStatus.ACTIVE },
@@ -73,5 +84,14 @@ export async function activateEvent(tenantId: string, id: string) {
 
 export async function closeEvent(tenantId: string, id: string) {
   await getEventOrThrow(tenantId, id)
-  return db.event.update({ where: { id }, data: { status: EventStatus.CLOSED } })
+
+  return db.$transaction(async (tx) => {
+    const event = await tx.event.update({ where: { id }, data: { status: EventStatus.CLOSED } })
+    // BR-11: میهمانانی که ثبت‌نام آنلاین کرده ولی پذیرش نشده‌اند، هنگام بسته‌شدن دوره «انصراف از حضور» می‌شوند.
+    await tx.person.updateMany({
+      where: { tenantId, eventId: id, status: PersonStatus.REGISTERED },
+      data: { status: PersonStatus.NO_SHOW },
+    })
+    return event
+  })
 }

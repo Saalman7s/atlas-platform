@@ -15,3 +15,17 @@ export const idDocTypeLabels: Record<string, string> = {
   VEHICLE_CARD: 'کارت خودرو',
   OTHER: 'سایر',
 }
+
+export const personStatusLabels: Record<string, string> = {
+  REGISTERED: 'ثبت‌نام شده',
+  ADMITTED: 'پذیرفته‌شده',
+  EXITED: 'خارج شده',
+  NO_SHOW: 'انصراف از حضور',
+}
+
+export const personStatusVariants: Record<string, 'primary' | 'secondary' | 'success' | 'warning' | 'destructive' | 'outline' | 'info'> = {
+  REGISTERED: 'info',
+  ADMITTED: 'success',
+  EXITED: 'secondary',
+  NO_SHOW: 'destructive',
+}

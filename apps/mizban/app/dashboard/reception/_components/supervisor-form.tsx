@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
 import { Card, CardContent, CardHeader, CardHeading, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -20,11 +21,25 @@ function FieldError({ message }: { message?: string }) {
   return <p className="text-destructive text-xs mt-1">{message}</p>
 }
 
+type Prefill = {
+  firstName: string
+  lastName: string
+  gender: string
+  ageGroup: string
+  mobile: string
+  province: string
+  city: string
+  address: string
+  idDocType: string
+} | null
+
 export function SupervisorForm({
   nationalCode,
+  prefill = null,
   onSuccess,
 }: {
   nationalCode: string
+  prefill?: Prefill
   onSuccess: (group: { id: string; code: number; supervisor: unknown; members: unknown[] }) => void
 }) {
   const createMutation = useCreateGroup()
@@ -35,15 +50,15 @@ export function SupervisorForm({
     resolver: zodResolver(createGroupSchema),
     defaultValues: {
       nationalCode,
-      firstName: '',
-      lastName: '',
-      gender: 'MALE',
-      ageGroup: 'OVER_10',
-      mobile: '',
-      province: '',
-      city: '',
-      address: '',
-      idDocType: 'NATIONAL_CARD',
+      firstName: prefill?.firstName ?? '',
+      lastName: prefill?.lastName ?? '',
+      gender: (prefill?.gender as 'MALE' | 'FEMALE') ?? 'MALE',
+      ageGroup: (prefill?.ageGroup as 'UNDER_10' | 'OVER_10') ?? 'OVER_10',
+      mobile: prefill?.mobile ?? '',
+      province: prefill?.province ?? '',
+      city: prefill?.city ?? '',
+      address: prefill?.address ?? '',
+      idDocType: (prefill?.idDocType as CreateGroupValues['idDocType']) ?? 'NATIONAL_CARD',
     },
   })
 
@@ -71,6 +86,12 @@ export function SupervisorForm({
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+          {prefill && (
+            <Alert variant="info">
+              <AlertTitle>اطلاعات قبلی این کد ملی بارگذاری شد</AlertTitle>
+              <AlertDescription>می‌توانید فیلدها را در صورت نیاز ویرایش کنید.</AlertDescription>
+            </Alert>
+          )}
           <div className="space-y-1.5">
             <Label>عکس (اختیاری)</Label>
             <PersonPhotoField value={photoDataUrl} onChange={setPhotoDataUrl} />

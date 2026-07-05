@@ -1,10 +1,12 @@
 // Source: vendor/metronic/.../account/members/team-info/components/members.tsx (الگوی DataGrid برای اعضای تیم)
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { ColumnDef, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import { toJalaliDateTime } from '@atlas/persian-date'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import { Card, CardHeader, CardHeading, CardTable, CardTitle } from '@/components/ui/card'
 import { DataGrid } from '@/components/ui/data-grid'
@@ -12,6 +14,9 @@ import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header'
 import { DataGridTable } from '@/components/ui/data-grid-table'
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
 import { genderLabels, ageGroupLabels } from '@/lib/constants/person'
+import { PersonStatusBadge } from '@/components/common/person-status-badge'
+import { GuestEditSheet, type GuestEditData } from '@/components/common/guest-edit-sheet'
+import { ExitPersonDialog } from '@/components/common/exit-person-dialog'
 
 type CardInfo = { number: number } | null
 
@@ -22,7 +27,12 @@ export interface GroupMemberRow {
   nationalCode: string | null
   gender: string
   ageGroup: string
+  status: string
   relationToSupervisor: string | null
+  province?: string | null
+  city?: string | null
+  address?: string | null
+  idDocType?: string | null
   photoUrl?: string | null
   createdAt: string | Date
   card?: CardInfo
@@ -34,6 +44,10 @@ function CardBadge({ card }: { card: CardInfo }) {
 }
 
 export function GroupMembersTable({ members }: { members: GroupMemberRow[] }) {
+  const router = useRouter()
+  const [editingGuest, setEditingGuest] = useState<GuestEditData | null>(null)
+  const [exitingId, setExitingId] = useState<string | null>(null)
+
   const columns = useMemo<ColumnDef<GroupMemberRow>[]>(() => [
     {
       id: 'name',
@@ -100,6 +114,49 @@ export function GroupMembersTable({ members }: { members: GroupMemberRow[] }) {
       size: 150,
       enableSorting: false,
     },
+    {
+      id: 'status',
+      header: ({ column }) => <DataGridColumnHeader title="وضعیت" column={column} />,
+      cell: ({ row }) => <PersonStatusBadge status={row.original.status} />,
+      size: 120,
+      enableSorting: false,
+    },
+    {
+      id: 'actions',
+      header: '',
+      cell: ({ row }) => (
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              setEditingGuest({
+                id: row.original.id,
+                firstName: row.original.firstName,
+                lastName: row.original.lastName,
+                gender: row.original.gender,
+                ageGroup: row.original.ageGroup,
+                relationToSupervisor: row.original.relationToSupervisor,
+                nationalCode: row.original.nationalCode,
+                mobile: row.original.mobile,
+                province: row.original.province,
+                city: row.original.city,
+                address: row.original.address,
+                idDocType: row.original.idDocType,
+                isSupervisor: false,
+              })
+            }
+          >
+            ویرایش
+          </Button>
+          {row.original.status === 'ADMITTED' && (
+            <Button variant="destructive" size="sm" onClick={() => setExitingId(row.original.id)}>خروج</Button>
+          )}
+        </div>
+      ),
+      size: 160,
+      enableSorting: false,
+    },
   ], [])
 
   const table = useReactTable({
@@ -110,20 +167,34 @@ export function GroupMembersTable({ members }: { members: GroupMemberRow[] }) {
   })
 
   return (
-    <DataGrid table={table} recordCount={members.length}>
-      <Card>
-        <CardHeader>
-          <CardHeading>
-            <CardTitle>اعضای گروه ({members.length} نفر)</CardTitle>
-          </CardHeading>
-        </CardHeader>
-        <CardTable>
-          <ScrollArea>
-            <DataGridTable />
-            <ScrollBar orientation="horizontal" />
-          </ScrollArea>
-        </CardTable>
-      </Card>
-    </DataGrid>
+    <>
+      <DataGrid table={table} recordCount={members.length}>
+        <Card>
+          <CardHeader>
+            <CardHeading>
+              <CardTitle>اعضای گروه ({members.length} نفر)</CardTitle>
+            </CardHeading>
+          </CardHeader>
+          <CardTable>
+            <ScrollArea>
+              <DataGridTable />
+              <ScrollBar orientation="horizontal" />
+            </ScrollArea>
+          </CardTable>
+        </Card>
+      </DataGrid>
+
+      <GuestEditSheet
+        guest={editingGuest}
+        onOpenChange={(o) => !o && setEditingGuest(null)}
+        onSaved={() => router.refresh()}
+      />
+      <ExitPersonDialog
+        personId={exitingId}
+        open={exitingId !== null}
+        onOpenChange={(o) => !o && setExitingId(null)}
+        onExited={() => router.refresh()}
+      />
+    </>
   )
 }

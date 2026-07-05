@@ -14,6 +14,7 @@ import { ListToolbar } from '@/components/common/list-toolbar'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { useTenantsList, useSetTenantActive } from '@/hooks/use-tenants'
 import { venueTypeLabels } from '@/lib/constants/tenant'
+import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardFooter, CardHeader, CardTable } from '@/components/ui/card'
@@ -21,12 +22,14 @@ import { DataGrid } from '@/components/ui/data-grid'
 import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header'
 import { DataGridPagination } from '@/components/ui/data-grid-pagination'
 import { DataGridTable } from '@/components/ui/data-grid-table'
+import { KeenIcon } from '@/components/ui/keenicons'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TenantUsersSheet } from './tenant-users-sheet'
 
 interface TenantRow {
   id: string
   name: string
+  slug: string
   venueType: string
   city: string | null
   active: boolean
@@ -101,6 +104,28 @@ export function TenantsTable() {
       cell: ({ row }) => <span className="text-sm">{row.original._count.events}</span>,
       meta: { skeleton: <Skeleton className="h-4 w-10" /> },
       size: 90,
+      enableSorting: false,
+    },
+    {
+      id: 'registerLink',
+      header: ({ column }) => <DataGridColumnHeader title="لینک ثبت‌نام" column={column} />,
+      cell: ({ row }) => (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            const url = `${window.location.origin}/register/${row.original.slug}`
+            navigator.clipboard.writeText(url)
+            toast.success('لینک ثبت‌نام کپی شد')
+          }}
+        >
+          <KeenIcon icon="copy" className="me-1 text-xs" />
+          {row.original.slug}
+        </Button>
+      ),
+      meta: { skeleton: <Skeleton className="h-4 w-24" /> },
+      size: 160,
       enableSorting: false,
     },
     {

@@ -1,0 +1,30 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { Role } from '@/lib/db'
+import { getTenantScope } from '@/lib/tenant-scope'
+import { updatePersonSchema } from '@/lib/validations/reception'
+import { getActiveEvent } from '@/lib/services/event-service'
+import { updatePerson } from '@/lib/services/group-service'
+
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { user, tenantId } = await getTenantScope()
+  if (!tenantId) return NextResponse.json({ success: false, error: 'مستأجر مشخص نشده' }, { status: 400 })
+  if (user.role !== Role.ADMIN && user.role !== Role.RECEPTION) {
+    return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
+  }
+
+  const { id } = await params
+  const parsed = updatePersonSchema.safeParse(await req.json())
+  if (!parsed.success) {
+    return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
+  }
+
+  const event = await getActiveEvent(tenantId)
+  if (!event) return NextResponse.json({ success: false, error: 'دوره‌ی فعالی وجود ندارد' }, { status: 400 })
+
+  try {
+    const person = await updatePerson(tenantId, event.id, id, parsed.data)
+    return NextResponse.json({ success: true, data: person })
+  } catch (e) {
+    return NextResponse.json({ success: false, error: (e as Error).message }, { status: 400 })
+  }
+}

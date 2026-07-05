@@ -1,7 +1,7 @@
 // Source: apps/mizban/hooks/use-events.ts (الگوی react-query mutations)
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import type { AddMemberValues, CreateGroupValues, LookupValues } from '@/lib/validations/reception'
+import type { AddMemberValues, CreateGroupValues, LookupValues, UpdatePersonValues } from '@/lib/validations/reception'
 import type { AddVehicleValues } from '@/lib/validations/vehicle'
 
 export function useLookupNationalCode() {
@@ -129,6 +129,86 @@ export function useRemoveVehicle() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['reception'] })
       toast.success('خودرو حذف شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useAdmitGroup(groupId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (updates?: Partial<UpdatePersonValues>) => {
+      const res = await fetch(`/api/reception/groups/${groupId}/admit`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates ?? {}),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در پذیرش گروه')
+      return json
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
+      toast.success('میهمان با موفقیت پذیرش شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useExitGroup() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (groupId: string) => {
+      const res = await fetch(`/api/reception/groups/${groupId}/exit`, { method: 'PATCH' })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در خروج گروه')
+      return json
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
+      toast.success('گروه با موفقیت خارج شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useExitPerson() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (personId: string) => {
+      const res = await fetch(`/api/reception/persons/${personId}/exit`, { method: 'PATCH' })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در خروج')
+      return json
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
+      toast.success('میهمان با موفقیت خارج شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function usePatchPerson() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: UpdatePersonValues }) => {
+      const res = await fetch(`/api/reception/persons/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در ویرایش میهمان')
+      return json
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
+      toast.success('اطلاعات میهمان ذخیره شد')
     },
     onError: (e: Error) => toast.error(e.message),
   })

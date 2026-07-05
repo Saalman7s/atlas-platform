@@ -11,6 +11,7 @@ import { getGroupDetail } from '@/lib/services/group-service'
 import { GroupSupervisorCard } from './_components/group-supervisor-card'
 import { GroupMembersTable } from './_components/group-members-table'
 import { GroupVehiclesCard } from './_components/group-vehicles-card'
+import { GroupDetailActions } from './_components/group-detail-actions'
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -28,6 +29,7 @@ export default async function GroupDetailPage({ params }: PageProps) {
   if (!group) notFound()
 
   const members = group.members.filter((m) => !m.isSupervisor)
+  const hasAdmitted = group.supervisor?.status === 'ADMITTED' || members.some((m) => m.status === 'ADMITTED')
 
   return (
     <>
@@ -38,6 +40,7 @@ export default async function GroupDetailPage({ params }: PageProps) {
             <p className="text-sm text-secondary-foreground">جزئیات گروه، اعضا و وسایل نقلیه</p>
           </ToolbarHeading>
           <ToolbarActions>
+            <GroupDetailActions groupId={group.id} hasAdmitted={hasAdmitted} />
             <Link href="/dashboard/guests">
               <Button variant="outline" size="sm">
                 <KeenIcon icon="arrow-right" className="me-1.5" />

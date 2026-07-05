@@ -53,3 +53,48 @@ export type AddMemberValues = z.infer<typeof addMemberSchema>
 export const addMemberFormSchema = addMemberSchema.omit({ groupId: true })
 
 export type AddMemberFormValues = z.infer<typeof addMemberFormSchema>
+
+/**
+ * فرم ثبت‌نام آنلاین (عمومی): سرپرست + آرایه‌ی اعضای گروه، بدون بخش خودرو (MVP).
+ */
+export const registerGroupSchema = createGroupSchema.extend({
+  members: z.array(addMemberFormSchema),
+})
+
+export type RegisterGroupValues = z.infer<typeof registerGroupSchema>
+
+export const registerLookupSchema = z.object({
+  nationalCode: nationalCodeSchema,
+})
+
+export type RegisterLookupValues = z.infer<typeof registerLookupSchema>
+
+/**
+ * ویرایش یک میهمان (سرپرست یا عضو). فیلدهای الزامی سرپرست (کد ملی/موبایل) این‌جا اختیاری‌اند
+ * چون همین اسکیما برای اعضا هم استفاده می‌شود؛ الزام واقعی سرپرست در سرویس/API کنترل می‌شود.
+ */
+export const updatePersonSchema = z.object({
+  firstName: z.string().trim().min(2, 'نام باید حداقل ۲ کاراکتر باشد').max(50),
+  lastName: z.string().trim().min(2, 'نام‌خانوادگی باید حداقل ۲ کاراکتر باشد').max(50),
+  gender: z.enum(['MALE', 'FEMALE']),
+  ageGroup: z.enum(['UNDER_10', 'OVER_10']),
+  relationToSupervisor: z.string().trim().max(50).optional().or(z.literal('')),
+  nationalCode: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal(''))
+    .refine((v) => !v || (/^\d{10}$/.test(v) && isValidNationalCode(v)), 'کد ملی نامعتبر است'),
+  mobile: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal(''))
+    .refine((v) => !v || /^09\d{9}$/.test(v), 'شماره موبایل نامعتبر است (09xxxxxxxxx)'),
+  province: z.string().trim().max(100).optional().or(z.literal('')),
+  city: z.string().trim().max(100).optional().or(z.literal('')),
+  address: z.string().trim().max(300).optional().or(z.literal('')),
+  idDocType: z.enum(['NATIONAL_CARD', 'BIRTH_CERT', 'DRIVER_LICENSE', 'VEHICLE_CARD', 'OTHER']),
+})
+
+export type UpdatePersonValues = z.infer<typeof updatePersonSchema>
