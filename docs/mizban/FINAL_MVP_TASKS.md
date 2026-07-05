@@ -265,8 +265,9 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 - [x] `POST /api/gate/scan` (lookup فقط)، `POST /api/gate/exits` (`mode: TEMPORARY | FULL`)؛ `POST /api/gate/entries` موجود بدون تغییر رفتار بیرونی.
 - **پیاده‌سازی:** `lib/validations/gate.ts`: `scanCardSchema`، `gateExitSchema` (`z.discriminatedUnion('mode', ...)` برای دو شکل بدنه‌ی متفاوت TEMPORARY/FULL)، `exitGroupMembersSchema`. هر دو route با RBAC `[ADMIN, GATE]` مثل `entries` موجود؛ کد ملی/شماره کارت در body.
 
-### F5-5 — UI گیت: دیالوگ خروج
-- [ ] `gate-panel.tsx`: بعد از اسکن، اگر `action==='EXIT_CHOICE'` دیالوگ جدید `gate-exit-dialog.tsx` باز شود (تب/رادیوی خروج موقت با ورودی ساعت + پیش‌فرض‌های ۱/۲/۳/۶/۱۲/۲۴ و نمایش هشدار وعده؛ تب/رادیوی خروج کامل با گزینه‌ی فرد/کل گروه/چند نفر خاص + تایید نهایی).
+### F5-5 — UI گیت: دیالوگ خروج ✅
+- [x] `gate-panel.tsx`: بعد از اسکن، اگر `action==='EXIT_CHOICE'` دیالوگ جدید `gate-exit-dialog.tsx` باز شود (تب/رادیوی خروج موقت با ورودی ساعت + پیش‌فرض‌های ۱/۲/۳/۶/۱۲/۲۴ و نمایش هشدار وعده؛ تب/رادیوی خروج کامل با گزینه‌ی فرد/کل گروه/چند نفر خاص + تایید نهایی).
+- **پیاده‌سازی:** کامپوننت‌های `radio-group.tsx`, `tabs.tsx`, `alert-dialog.tsx` از `apps/etebar/components/ui/` کپی شدند (+ دپندنسی‌های `@radix-ui/react-radio-group`, `@radix-ui/react-tabs`, `@radix-ui/react-alert-dialog` چون در hoist ریشه نبودند، مثل الگوی accordion در F0-4). `gate-panel.tsx` حالا اول `POST /api/gate/scan` می‌زند؛ اگر `action==='ENTRY'` رفتار قبلی بدون تغییر ادامه پیدا می‌کند، اگر `EXIT_CHOICE` بود `gate-exit-dialog.tsx` باز می‌شود (داده‌ی گروه کامل از همان پاسخ scan می‌آید، بدون round-trip اضافه). تب «خروج موقت»: دکمه‌های ساعت پیش‌فرض + ورودی عدد دلخواه؛ بعد از ثبت، هشدار `missedMeals` (اگر خالی نبود) با `Alert variant="warning"` نمایش داده می‌شود و دکمه‌ی «متوجه شدم» دیالوگ را می‌بندد (غیرمسدودکننده طبق BR-15). تب «خروج کامل»: RadioGroup سه‌گزینه‌ای + چک‌باکس‌لیست ساده (نه DataGrid کامل) برای «چند نفر خاص» + `AlertDialog` تایید نهایی قبل از ارسال.
 
 ### F5-6 — تنظیمات وعده‌های غذایی (UI)
 - [ ] ۶ فیلد ساعت در `settings-form.tsx` (پیش‌فرض‌های مستأجر) و در `event-form-sheet.tsx` (per-دوره، پیش‌پرشده از تنظیمات مستأجر مثل الگوی `cardStart`).

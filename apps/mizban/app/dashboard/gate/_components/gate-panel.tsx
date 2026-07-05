@@ -2,6 +2,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardHeading, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -12,8 +13,9 @@ import { KeenIcon } from '@/components/ui/keenicons'
 import { toJalaliDateTime } from '@atlas/persian-date'
 import { genderLabels } from '@/lib/constants/person'
 import { cardNumberSchema } from '@/lib/validations/gate'
-import { useRegisterEntry } from '@/hooks/use-gate'
+import { useRegisterEntry, useScanCard } from '@/hooks/use-gate'
 import { CameraScanDialog } from '@/components/common/camera-scan-dialog'
+import { GateExitDialog } from './gate-exit-dialog'
 
 type EntryPerson = {
   firstName: string
@@ -30,7 +32,24 @@ type EntryResult = {
   person: EntryPerson
 }
 
+type ExitChoiceState = {
+  cardNumber: number
+  person: {
+    id: string
+    firstName: string
+    lastName: string
+    isSupervisor: boolean
+    gender: string
+  }
+  group: {
+    id: string
+    supervisor: { id: string; firstName: string; lastName: string; isSupervisor: boolean; status: string } | null
+    members: { id: string; firstName: string; lastName: string; isSupervisor: boolean; status: string }[]
+  } | null
+}
+
 export function GatePanel({ enableCameraScan }: { enableCameraScan: boolean }) {
+  const router = useRouter()
   const inputRef = useRef<HTMLInputElement>(null)
   const [cardNumber, setCardNumber] = useState('')
   const [inputError, setInputError] = useState<string | null>(null)
@@ -38,7 +57,9 @@ export function GatePanel({ enableCameraScan }: { enableCameraScan: boolean }) {
   const [lastError, setLastError] = useState<string | null>(null)
   const [history, setHistory] = useState<EntryResult[]>([])
   const [scanOpen, setScanOpen] = useState(false)
+  const [exitChoice, setExitChoice] = useState<ExitChoiceState | null>(null)
   const registerEntry = useRegisterEntry()
+  const scanCard = useScanCard()
 
   function focusInput() {
     requestAnimationFrame(() => inputRef.current?.focus())
@@ -51,11 +72,20 @@ export function GatePanel({ enableCameraScan }: { enableCameraScan: boolean }) {
       return
     }
     setInputError(null)
+    setLastError(null)
+
     try {
+      const scanRes = await scanCard.mutateAsync({ cardNumber: parsed.data })
+
+      if (scanRes.data.action === 'EXIT_CHOICE') {
+        setExitChoice({ cardNumber: parsed.data, person: scanRes.data.person, group: scanRes.data.group })
+        setCardNumber('')
+        return
+      }
+
       const res = await registerEntry.mutateAsync({ cardNumber: parsed.data })
       const entry: EntryResult = { ...res.data.entry, person: res.data.person }
       setLastEntry(entry)
-      setLastError(null)
       setHistory((h) => [entry, ...h].slice(0, 10))
       setCardNumber('')
     } catch (e) {
@@ -74,6 +104,13 @@ export function GatePanel({ enableCameraScan }: { enableCameraScan: boolean }) {
     const digits = text.replace(/\D/g, '')
     setCardNumber(digits)
     submitCardNumber(digits)
+  }
+
+  function handleExitDone() {
+    setExitChoice(null)
+    setCardNumber('')
+    router.refresh()
+    focusInput()
   }
 
   return (
@@ -99,9 +136,9 @@ export function GatePanel({ enableCameraScan }: { enableCameraScan: boolean }) {
                   }
                 }}
               />
-              <Button type="button" variant="primary" disabled={registerEntry.isPending} onClick={handleSubmit}>
+              <Button type="button" variant="primary" disabled={scanCard.isPending || registerEntry.isPending} onClick={handleSubmit}>
                 <KeenIcon icon="scan-barcode" className="me-1 text-xs" />
-                ثبت ورود
+                ثبت تردد
               </Button>
               {enableCameraScan && (
                 <Button type="button" variant="outline" onClick={() => setScanOpen(true)}>
@@ -124,6 +161,17 @@ export function GatePanel({ enableCameraScan }: { enableCameraScan: boolean }) {
         />
       )}
 
+      {exitChoice && (
+        <GateExitDialog
+          open={exitChoice !== null}
+          onOpenChange={(o) => !o && handleExitDone()}
+          cardNumber={exitChoice.cardNumber}
+          person={exitChoice.person}
+          group={exitChoice.group}
+          onDone={handleExitDone}
+        />
+      )}
+
       {lastEntry && (
         <Alert variant="success">
           <AlertTitle>
@@ -143,7 +191,7 @@ export function GatePanel({ enableCameraScan }: { enableCameraScan: boolean }) {
 
       {lastError && (
         <Alert variant="destructive">
-          <AlertTitle>ثبت ورود ناموفق بود</AlertTitle>
+          <AlertTitle>ثبت تردد ناموفق بود</AlertTitle>
           <AlertDescription>{lastError}</AlertDescription>
         </Alert>
       )}

@@ -2,12 +2,6 @@ import type { Event } from '@/lib/db'
 
 export type MealName = 'BREAKFAST' | 'LUNCH' | 'DINNER'
 
-export const mealLabels: Record<MealName, string> = {
-  BREAKFAST: 'صبحانه',
-  LUNCH: 'ناهار',
-  DINNER: 'شام',
-}
-
 export type MealWindow = { meal: MealName; start: string; end: string }
 
 /** ترکیب رشته‌ی "HH:mm" با یک تاریخ مشخص (همان روز). */

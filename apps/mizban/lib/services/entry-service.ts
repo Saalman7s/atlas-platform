@@ -1,11 +1,12 @@
 import { db, CardStatus, EntryDirection, ExitType, PresenceStatus } from '@/lib/db'
 import { getMissedMeals } from '@/lib/services/meal-service'
-import { exitPerson, exitGroup, exitGroupMembers } from '@/lib/services/group-service'
+import { exitPerson, exitGroup, exitGroupMembers, getGroupDetail } from '@/lib/services/group-service'
 
 /**
  * بدون side-effect؛ بر اساس presenceStatus فعلی فرد تصمیم می‌گیرد اسکن بعدی باید ورود باشد یا
  * درخواست خروج (BR-13). UI/API قبل از فراخوانی registerEntry/registerTemporaryExit/
- * registerFullExitFromGate از این تابع استفاده می‌کند.
+ * registerFullExitFromGate از این تابع استفاده می‌کند. برای EXIT_CHOICE، جزئیات کامل گروه
+ * (برای فهرست انتخاب اعضا در دیالوگ خروج کامل) هم برگردانده می‌شود.
  */
 export async function scanCard(tenantId: string, eventId: string, cardNumber: number) {
   const card = await db.card.findFirst({
@@ -21,10 +22,11 @@ export async function scanCard(tenantId: string, eventId: string, cardNumber: nu
   if (!card) throw new Error('NOT_FOUND: شماره کارت نامعتبر یا متعلق به دوره‌ی جاری نیست')
 
   if (card.person?.presenceStatus === PresenceStatus.INSIDE) {
-    return { action: 'EXIT_CHOICE' as const, person: card.person, card }
+    const group = await getGroupDetail(tenantId, eventId, card.person.groupId)
+    return { action: 'EXIT_CHOICE' as const, person: card.person, card, group }
   }
 
-  return { action: 'ENTRY' as const, person: card.person, card }
+  return { action: 'ENTRY' as const, person: card.person, card, group: null }
 }
 
 /**
