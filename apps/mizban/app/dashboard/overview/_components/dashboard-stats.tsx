@@ -1,7 +1,7 @@
 // Source: apps/etebar/app/dashboard/expenses/_components/expenses-stats.tsx
 'use client'
 
-import { Users, IdCard, DoorOpen, UserCheck, Archive, Car, ClipboardList } from 'lucide-react'
+import { Users, IdCard, DoorOpen, UserCheck, Archive, Car, ClipboardList, Home, LogOut } from 'lucide-react'
 import { useDashboardStats } from '@/hooks/use-dashboard'
 import { Card, CardContent } from '@/components/ui/card'
 
@@ -81,6 +81,19 @@ export function DashboardStats({ enableDeposits }: { enableDeposits: boolean }) 
         value={`${stats?.entriesToday ?? 0} / ${stats?.entriesTotal ?? 0}`}
         sub={`${stats?.personsWithEntryCount ?? 0} نفر حداقل یک ورود`}
         color="text-green-600 bg-green-500/10"
+      />
+      <StatCard
+        icon={Home}
+        label="حاضر در محل اسکان"
+        value={String(stats?.insideCount ?? 0)}
+        sub={`${stats?.notEnteredCount ?? 0} نفر هنوز وارد نشده`}
+        color="text-emerald-600 bg-emerald-500/10"
+      />
+      <StatCard
+        icon={LogOut}
+        label="خروج موقت"
+        value={String(stats?.tempOutCount ?? 0)}
+        color="text-amber-600 bg-amber-500/10"
       />
       {enableDeposits && (
         <StatCard

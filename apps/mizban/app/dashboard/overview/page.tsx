@@ -8,6 +8,7 @@ import { requireAuth } from '@/lib/current-user'
 import { getActiveEvent } from '@/lib/services/event-service'
 import { getSettings } from '@/lib/services/settings-service'
 import { DashboardStats } from './_components/dashboard-stats'
+import { MealCountTable } from './_components/meal-count-table'
 
 export default async function DashboardPage() {
   const user = await requireAuth()
@@ -42,6 +43,9 @@ export default async function DashboardPage() {
           <>
             <Suspense fallback={<Skeleton className="h-28 w-full" />}>
               <DashboardStats enableDeposits={settings?.enableDeposits ?? false} />
+            </Suspense>
+            <Suspense fallback={<Skeleton className="h-48 w-full" />}>
+              <MealCountTable />
             </Suspense>
           </>
         )}

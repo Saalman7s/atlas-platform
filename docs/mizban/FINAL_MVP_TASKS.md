@@ -273,9 +273,10 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 - [x] ۶ فیلد ساعت در `settings-form.tsx` (پیش‌فرض‌های مستأجر) و در `event-form-sheet.tsx` (per-دوره، پیش‌پرشده از تنظیمات مستأجر مثل الگوی `cardStart`).
 - **پیاده‌سازی:** هر دو فرم از `<Input type="time">` ساده استفاده می‌کنند (کامپوننت time-picker اختصاصی در `apps/etebar/components/ui` وجود نداشت، طبق پیش‌بینی سند طرح). `settings-form.tsx`: کارت جدید «بازه‌ی پیش‌فرض وعده‌های غذایی» کنار کارت بازه‌ی کارت. `event-form-sheet.tsx`: prop جدید `defaultMeals` (از `TenantSettings` در `page.tsx` → `NewEventButton` → `EventFormSheet`، دقیقاً مسیر `defaultCardStart`/`defaultCardCount`)؛ ویرایش دوره از `EventRow`/`EventFormValues` گسترش‌یافته در `events-table.tsx` مقداردهی می‌شود. `createEventSchema`/`updateEventSchema` و `event-service.ts` (`createEvent`/`updateEvent`) هم به‌روزرسانی شدند.
 
-### F5-7 — آمار لحظه‌ای + گزارش تعداد غذا
-- [ ] `stats-service.ts`: `insideCount/tempOutCount/notEnteredCount` در `getEventStats`؛ تابع جدید `getMealCounts` (تفکیک جنسیت، بر اساس `presenceStatus`/`expectedReturnAt` در برابر بازه‌ی هر وعده).
-- [ ] UI: کارت‌های «حاضر در محل اسکان»/«خروج موقت» در داشبورد + بلوک/جدول «تعداد وعده‌ی غذایی» (تصمیم مکان دقیق UI هنگام اجرا: داخل داشبورد موجود یا صفحه‌ی جدید `app/dashboard/meals`).
+### F5-7 — آمار لحظه‌ای + گزارش تعداد غذا ✅
+- [x] `stats-service.ts`: `insideCount/tempOutCount/notEnteredCount` در `getEventStats`؛ تابع جدید `getMealCounts` (تفکیک جنسیت، بر اساس `presenceStatus`/`expectedReturnAt` در برابر بازه‌ی هر وعده).
+- [x] UI: کارت‌های «حاضر در محل اسکان»/«خروج موقت» در داشبورد + بلوک/جدول «تعداد وعده‌ی غذایی» (تصمیم مکان دقیق UI هنگام اجرا: داخل داشبورد موجود یا صفحه‌ی جدید `app/dashboard/meals`).
+- **پیاده‌سازی:** `getEventStats` سه فیلد جدید را از یک `groupBy(presenceStatus)` روی افراد `ADMITTED` می‌گیرد (در همان `Promise.all` موجود). `getMealCounts` بر اساس بازه‌های «امروز» (`parseHHMM(w.end, now)`) هر فرد `ADMITTED` را برای هر وعده حساب می‌کند. تصمیم مکان UI: داخل داشبورد موجود (`app/dashboard/overview/page.tsx`)، نه صفحه‌ی جدا — چون هم `insideCount`/`tempOutCount` هم جدول وعده به‌طور طبیعی کنار بقیه‌ی KPIهای دوره جا می‌شوند و صفحه‌ی جداگانه فقط برای این یک جدول توجیه نداشت. `dashboard-stats.tsx`: دو `StatCard` جدید («حاضر در محل اسکان»/«خروج موقت»)؛ `meal-count-table.tsx` (جدید): جدول ساده صبحانه/ناهار/شام × آقا/خانم/جمع، از همان `useDashboardStats` (فیلد `mealCounts` به پاسخ `GET /api/dashboard/stats` اضافه شد تا round-trip اضافه لازم نباشد).
 
 ### F5-8 — مستندسازی
 - [ ] `PROJECT_CONTEXT.md` طبق §۹ سند طرح به‌روزرسانی شود (§۳.۲، BR-13..BR-16 + لغو صریح BR-05 قدیم، §۶ مدل داده، §۷ تنظیمات).

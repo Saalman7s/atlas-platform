@@ -1,4 +1,5 @@
-import { db, CardStatus, Gender, AgeGroup, PersonStatus } from '@/lib/db'
+import { db, CardStatus, Gender, AgeGroup, PersonStatus, PresenceStatus } from '@/lib/db'
+import { getMealWindows, parseHHMM } from '@/lib/services/meal-service'
 
 export async function getEventStats(tenantId: string, eventId: string) {
   const todayStart = new Date()
@@ -10,6 +11,7 @@ export async function getEventStats(tenantId: string, eventId: string) {
     byGender,
     byAgeGroup,
     byStatus,
+    byPresenceStatus,
     cardCount,
     entriesToday,
     entriesTotal,
@@ -22,6 +24,11 @@ export async function getEventStats(tenantId: string, eventId: string) {
     db.person.groupBy({ by: ['gender'], where: { tenantId, eventId }, _count: true }),
     db.person.groupBy({ by: ['ageGroup'], where: { tenantId, eventId }, _count: true }),
     db.person.groupBy({ by: ['status'], where: { tenantId, eventId }, _count: true }),
+    db.person.groupBy({
+      by: ['presenceStatus'],
+      where: { tenantId, eventId, status: PersonStatus.ADMITTED },
+      _count: true,
+    }),
     db.card.count({ where: { tenantId, eventId, status: CardStatus.ASSIGNED } }),
     db.entryLog.count({ where: { tenantId, eventId, enteredAt: { gte: todayStart } } }),
     db.entryLog.count({ where: { tenantId, eventId } }),
@@ -41,6 +48,9 @@ export async function getEventStats(tenantId: string, eventId: string) {
     admittedCount: byStatus.find((s) => s.status === PersonStatus.ADMITTED)?._count ?? 0,
     exitedCount: byStatus.find((s) => s.status === PersonStatus.EXITED)?._count ?? 0,
     noShowCount: byStatus.find((s) => s.status === PersonStatus.NO_SHOW)?._count ?? 0,
+    insideCount: byPresenceStatus.find((p) => p.presenceStatus === PresenceStatus.INSIDE)?._count ?? 0,
+    tempOutCount: byPresenceStatus.find((p) => p.presenceStatus === PresenceStatus.TEMP_OUT)?._count ?? 0,
+    notEnteredCount: byPresenceStatus.find((p) => p.presenceStatus === PresenceStatus.NOT_ENTERED)?._count ?? 0,
     cardCount,
     entriesToday,
     entriesTotal,
@@ -49,6 +59,47 @@ export async function getEventStats(tenantId: string, eventId: string) {
     carCount: byVehicleType.find((v) => v.type === 'CAR')?._count ?? 0,
     motorcycleCount: byVehicleType.find((v) => v.type === 'MOTORCYCLE')?._count ?? 0,
   }
+}
+
+export type MealCountBucket = { male: number; female: number; total: number }
+
+/**
+ * تعداد لازم برای هر وعده به تفکیک جنسیت (برای برنامه‌ریزی آشپزخانه): فرد «حاضر در آن وعده»
+ * حساب می‌شود اگر presenceStatus=INSIDE باشد یا presenceStatus=TEMP_OUT و expectedReturnAt
+ * قبل از پایان بازه‌ی همان وعده (امروز) برگردد.
+ */
+export async function getMealCounts(tenantId: string, eventId: string) {
+  const event = await db.event.findFirstOrThrow({ where: { id: eventId, tenantId } })
+  const persons = await db.person.findMany({
+    where: { tenantId, eventId, status: PersonStatus.ADMITTED },
+    select: { gender: true, presenceStatus: true, expectedReturnAt: true },
+  })
+
+  const windows = getMealWindows(event)
+  const now = new Date()
+
+  const result: Record<'BREAKFAST' | 'LUNCH' | 'DINNER', MealCountBucket> = {
+    BREAKFAST: { male: 0, female: 0, total: 0 },
+    LUNCH: { male: 0, female: 0, total: 0 },
+    DINNER: { male: 0, female: 0, total: 0 },
+  }
+
+  for (const w of windows) {
+    const windowEnd = parseHHMM(w.end, now)
+    for (const person of persons) {
+      const present =
+        person.presenceStatus === PresenceStatus.INSIDE ||
+        (person.presenceStatus === PresenceStatus.TEMP_OUT &&
+          person.expectedReturnAt !== null &&
+          person.expectedReturnAt.getTime() <= windowEnd.getTime())
+      if (!present) continue
+      result[w.meal].total += 1
+      if (person.gender === Gender.MALE) result[w.meal].male += 1
+      else result[w.meal].female += 1
+    }
+  }
+
+  return result
 }
 
 export async function listPersons(
