@@ -37,7 +37,7 @@ interface PersonRow {
   photoUrl: string | null
   group: { id: string; code: number }
   card: { number: number } | null
-  mobile : string
+  mobile: string | null
 }
 
 export function PersonsTable() {

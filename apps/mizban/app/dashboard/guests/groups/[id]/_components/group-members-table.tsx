@@ -26,7 +26,7 @@ export interface GroupMemberRow {
   photoUrl?: string | null
   createdAt: string | Date
   card?: CardInfo
-  mobile: string
+  mobile: string | null
 }
 
 function CardBadge({ card }: { card: CardInfo }) {

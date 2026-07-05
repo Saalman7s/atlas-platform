@@ -14,9 +14,9 @@ export interface SupervisorInfo {
   gender: string
   photoUrl?: string | null
   card?: { number: number } | null
-  province: string
-  city: string
-  address : string
+  province: string | null
+  city: string | null
+  address: string | null
 }
 
 export function GroupSupervisorCard({ supervisor }: { supervisor: SupervisorInfo }) {
@@ -57,7 +57,9 @@ export function GroupSupervisorCard({ supervisor }: { supervisor: SupervisorInfo
             </TableRow>
             <TableRow>
               <TableCell className="py-3 text-secondary-foreground font-normal">آدرس</TableCell>
-              <TableCell className="py-3 font-normal text-secondary-foreground">{supervisor.province}، {supervisor.city}، {supervisor.address}</TableCell>
+              <TableCell className="py-3 font-normal text-secondary-foreground">
+                {[supervisor.province, supervisor.city, supervisor.address].filter(Boolean).join('، ') || '—'}
+              </TableCell>
             </TableRow>
             <TableRow>
               <TableCell className="py-3 text-secondary-foreground font-normal">کارت تردد</TableCell>
