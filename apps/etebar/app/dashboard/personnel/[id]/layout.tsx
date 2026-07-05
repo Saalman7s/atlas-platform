@@ -2,7 +2,7 @@
 
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/[id]/layout.tsx
 
-import { Fragment, use, useEffect, useMemo, useState } from 'react';
+import { Fragment, use, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -64,14 +64,12 @@ export default function PersonnelLayout({
     [id]
   );
 
-  useEffect(() => {
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
     const found = Object.keys(navRoutes).find((key) => pathname === navRoutes[key].path);
-    if (found) {
-      setActiveTab(found);
-    } else {
-      setActiveTab('general');
-    }
-  }, [navRoutes, pathname]);
+    setActiveTab(found ?? 'general');
+  }
 
   const { data: personnel, isLoading } = useQuery({
     queryKey: ['personnel', id],

@@ -16,7 +16,7 @@ const UnlockPartnerships = () => {
               Partnerships on Our Blog
             </h2>
             <p className="text-sm text-secondary-foreground leading-5.5">
-              Explore exciting collaboration opportunities with our blog. We're
+              Explore exciting collaboration opportunities with our blog. We&apos;re
               open to partnerships, guest posts, and more. Join us to share your
               insights and grow your audience.
             </p>

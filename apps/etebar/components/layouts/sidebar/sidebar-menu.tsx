@@ -15,7 +15,7 @@ import {
   AccordionMenuSub,
   AccordionMenuSubContent,
   AccordionMenuSubTrigger,
-} from '@/components/ui/accordion-menu'
+} from '@atlas/ui'
 import { Badge } from '@/components/ui/badge'
 import { KeenIcon } from '@/components/ui/keenicons'
 

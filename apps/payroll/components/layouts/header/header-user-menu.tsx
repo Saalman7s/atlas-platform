@@ -4,7 +4,7 @@ import { signOut } from 'next-auth/react'
 import { LogOut, MonitorCog, Moon, Sun, UserCircle } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useCurrentUser } from '@/hooks/use-current-user'
-import { useMounted } from '@/hooks/use-mounted'
+import { useMounted } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import {
   DropdownMenu,

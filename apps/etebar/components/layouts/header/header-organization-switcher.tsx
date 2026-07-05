@@ -42,6 +42,7 @@ export function HeaderOrganizationSwitcher() {
     if (status !== 'authenticated') return
 
     let active = true
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetching effect
     setLoading(true)
 
     fetch('/api/session/organizations')

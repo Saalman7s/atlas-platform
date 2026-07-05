@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { motion, useInView, Variants } from 'motion/react';
 import { cn } from '@/lib/utils';
 
@@ -268,11 +268,9 @@ export function TextReveal({
           },
         };
 
-  useEffect(() => {
-    if (shouldAnimate && !hasAnimated) {
-      setHasAnimated(true);
-    }
-  }, [shouldAnimate, hasAnimated]);
+  if (shouldAnimate && !hasAnimated) {
+    setHasAnimated(true);
+  }
 
   const MotionComponent = variant === 'typewriter' ? motion.div : motion.span;
 

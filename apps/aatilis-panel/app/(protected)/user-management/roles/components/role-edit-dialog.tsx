@@ -78,7 +78,9 @@ const RoleEditDialog = ({
     mode: 'onSubmit',
   });
 
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (open) {
       const permissionIds: string[] = role?.permissions?.map((p) => p.id ?? p.permissionId).filter(Boolean) as string[] ?? [];
 
@@ -90,7 +92,7 @@ const RoleEditDialog = ({
       });
       setSelectedPermissions(permissionIds);
     }
-  }, [form, open, role]);
+  }
 
   useEffect(() => {
     form.setValue('permissions', selectedPermissions, { shouldDirty: true });

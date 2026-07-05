@@ -1,7 +1,7 @@
 'use client';
 
 import { ReactNode } from 'react';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsMobile } from '@atlas/ui';
 import { Container } from '@/components/common/container';
 import { Breadcrumb } from './breadcrumb';
 

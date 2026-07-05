@@ -146,6 +146,7 @@ export function WordRotate({
 
   useEffect(() => {
     if (!shouldStart) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- starts an interval-driven animation (external system)
     setHasAnimated(true);
     const interval = setInterval(() => {
       setShow(false);

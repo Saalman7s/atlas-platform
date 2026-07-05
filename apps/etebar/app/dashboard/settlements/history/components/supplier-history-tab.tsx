@@ -44,6 +44,7 @@ export function SupplierHistoryTab() {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetching effect
     fetchData()
   }, [])
 

@@ -62,9 +62,23 @@ function GridBackground({
   // Parse grid dimensions
   const [cols, rows] = gridSize.split(':').map(Number);
 
-  // Generate beam configurations
-  const animatedBeams = React.useMemo(
-    () =>
+  // Generate beam configurations (randomized — computed in an effect, not during render)
+  const [animatedBeams, setAnimatedBeams] = React.useState<
+    Array<{
+      id: number;
+      color: string;
+      direction: 'horizontal' | 'vertical';
+      startPosition: 'start' | 'end';
+      gridLine: number;
+      delay: number;
+      duration: number;
+      repeatDelay: number;
+    }>
+  >([]);
+
+  React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- randomized decorative values (non-deterministic external source)
+    setAnimatedBeams(
       Array.from({ length: Math.min(count, 12) }, (_, i) => {
         const direction = Math.random() > 0.5 ? 'horizontal' : 'vertical';
         const startPosition = Math.random() > 0.5 ? 'start' : 'end';
@@ -82,10 +96,11 @@ function GridBackground({
               : Math.floor(Math.random() * (cols - 1)) + 1,
           delay: Math.random() * 2,
           duration: speed + Math.random() * 2,
+          repeatDelay: Math.random() * 3 + 2, // 2-5s pause between repeats
         };
       }),
-    [count, beamColors, speed, cols, rows],
-  );
+    );
+  }, [count, beamColors, speed, cols, rows]);
 
   const gridStyle = {
     '--border-style': borderStyle,
@@ -175,7 +190,7 @@ function GridBackground({
               duration: beam.duration,
               delay: beam.delay,
               repeat: Infinity,
-              repeatDelay: Math.random() * 3 + 2, // 2-5s pause between repeats
+              repeatDelay: beam.repeatDelay,
               ease: 'linear',
               times: [0, 0.1, 0.9, 1], // Quick fade in, maintain, quick fade out
             }}

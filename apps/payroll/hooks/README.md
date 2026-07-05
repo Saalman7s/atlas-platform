@@ -196,5 +196,5 @@ import { useIsMobile, useCopyToClipboard, useDebounce } from '@/hooks';
 یا مستقیم از فایل:
 
 ```tsx
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsMobile } from '@atlas/ui';
 ```

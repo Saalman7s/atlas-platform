@@ -616,7 +616,7 @@ importers:
         version: link:../../packages/ai-print/core
       '@atlas/auth':
         specifier: workspace:*
-        version: file:packages/core/auth(@auth/core@0.40.0(nodemailer@7.0.13))(@babel/core@7.29.0)(nodemailer@7.0.13)
+        version: link:../../packages/core/auth
       '@atlas/config':
         specifier: workspace:*
         version: link:../../packages/core/config
@@ -753,6 +753,9 @@ importers:
       '@atlas/print':
         specifier: workspace:*
         version: link:../../packages/core/print
+      '@atlas/ui':
+        specifier: workspace:*
+        version: link:../../packages/core/ui
       '@dnd-kit/core':
         specifier: 6.3.1
         version: 6.3.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4)

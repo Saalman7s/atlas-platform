@@ -145,18 +145,20 @@ function SetTermsDialog({
       })
     : null
 
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
     if (open) {
       totalInput.reset(0)
       downInput.reset(0)
       setInstallmentCount(1)
       setFormError(null)
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+  }
 
   useEffect(() => {
     if (!open || !personnelId) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetching effect
     setCreditInfo((prev) => ({ ...prev, loading: true }))
     fetch(`/api/personnel/${personnelId}/credit-summary`)
       .then((res) => res.json())
@@ -806,7 +808,9 @@ function CompleteDialog({
     loading: false,
   })
 
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
     if (open) {
       setInvoiceNumber('')
       setInvoiceDate('')
@@ -818,10 +822,11 @@ function CompleteDialog({
         loading: false,
       })
     }
-  }, [open, initialMonthlyLimit, initialAvailableCredit])
+  }
 
   useEffect(() => {
     if (!open || !personnelId) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetching effect
     setCreditInfo((prev) => ({ ...prev, loading: true }))
     fetch(`/api/personnel/${personnelId}/credit-summary`)
       .then((res) => res.json())

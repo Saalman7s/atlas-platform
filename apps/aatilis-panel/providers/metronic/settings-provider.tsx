@@ -1,7 +1,7 @@
 'use client';
 'use client';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
+ 
 import React, {
   createContext,
   useCallback,
@@ -87,6 +87,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({
           setToPath(init, path, value);
         }
       });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrates state from localStorage (external system) on mount
     setSettings(init);
   }, []); // Empty dependency array to run once on mount
 

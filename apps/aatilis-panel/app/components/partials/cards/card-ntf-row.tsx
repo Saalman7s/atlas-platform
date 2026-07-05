@@ -81,7 +81,7 @@ const CardNFT2Row = ({ avatar, name, email, info, statistics }: INFT2Props) => {
             })}
           </div>
           <Button mode="link" underlined="dashed">
-            <Link href="/public-profile/profiles/nft">View NFT's</Link>
+            <Link href="/public-profile/profiles/nft">View NFT&apos;s</Link>
           </Button>
           <Settings size={20} className="text-secondary-foreground text-lg" />
         </div>

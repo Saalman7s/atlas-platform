@@ -41,6 +41,7 @@ export function CountingNumber({
 
   useEffect(() => {
     if (!shouldStart) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- starts an animation on an external motion controller
     setHasAnimated(true);
     const timeout = setTimeout(() => {
       const controls = animate(motionValue, to, {

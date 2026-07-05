@@ -73,6 +73,7 @@ export default function Page() {
     if (token) {
       verifyToken();
     } else {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetching effect
       setError('No reset token provided.');
     }
   }, [token]);

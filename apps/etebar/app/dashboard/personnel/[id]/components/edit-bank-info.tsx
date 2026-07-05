@@ -13,10 +13,69 @@ import { iranBanks } from '@/lib/constants/personnel';
 
 interface Props {
   personnel: {
-    bankName?: string | null; bankAccount?: string | null; 
+    bankName?: string | null; bankAccount?: string | null;
     shebaNumber?: string | null; cardNumber?: string | null;
   };
   onSave: (field: string, value: string) => Promise<void>;
+}
+
+interface InlineEditProps {
+  field: string;
+  current: string;
+  isSelect?: boolean;
+  selectOptions?: { value: string; label: string }[];
+  editing: string | null;
+  value: string;
+  setValue: (value: string) => void;
+  loading: boolean;
+  save: () => void;
+  startEdit: (field: string, current: string | null | undefined) => void;
+  setEditing: (field: string | null) => void;
+}
+
+function InlineEdit({
+  field,
+  current,
+  isSelect,
+  selectOptions,
+  editing,
+  value,
+  setValue,
+  loading,
+  save,
+  startEdit,
+  setEditing,
+}: InlineEditProps) {
+  if (editing === field) return (
+    <div className="flex items-center gap-1.5">
+      {isSelect && selectOptions ? (
+        <Select value={value} onValueChange={setValue}>
+          <SelectTrigger className="h-8 text-sm w-44">
+            <SelectValue placeholder="انتخاب بانک" />
+          </SelectTrigger>
+          <SelectContent className="max-h-60">
+            {selectOptions.map(opt => (
+              <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <Input value={value} onChange={e => setValue(e.target.value)} className="h-8 text-sm w-44" dir="ltr" autoFocus />
+      )}
+      <Button size="sm" onClick={save} disabled={loading}>{loading ? '...' : 'ذخیره'}</Button>
+      <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>لغو</Button>
+    </div>
+  );
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="h-8 w-8 p-0"
+      onClick={() => startEdit(field, current || "")}
+    >
+      <SquarePen size={16} className="text-blue-500" />
+    </Button>
+  );
 }
 
 export function EditBankInfo({ personnel: p, onSave }: Props) {
@@ -31,48 +90,7 @@ export function EditBankInfo({ personnel: p, onSave }: Props) {
     setLoading(false); setEditing(null);
   }
 
-  function InlineEdit({ 
-    field, 
-    current,
-    isSelect,
-    selectOptions
-  }: { 
-    field: string; 
-    current: string;
-    isSelect?: boolean;
-    selectOptions?: { value: string; label: string }[];
-  }) {
-    if (editing === field) return (
-      <div className="flex items-center gap-1.5">
-        {isSelect && selectOptions ? (
-          <Select value={value} onValueChange={setValue}>
-            <SelectTrigger className="h-8 text-sm w-44">
-              <SelectValue placeholder="انتخاب بانک" />
-            </SelectTrigger>
-            <SelectContent className="max-h-60">
-              {selectOptions.map(opt => (
-                <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : (
-          <Input value={value} onChange={e => setValue(e.target.value)} className="h-8 text-sm w-44" dir="ltr" autoFocus />
-        )}
-        <Button size="sm" onClick={save} disabled={loading}>{loading ? '...' : 'ذخیره'}</Button>
-        <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>لغو</Button>
-      </div>
-    );
-    return (
-      <Button 
-        variant="ghost" 
-        size="sm"
-        className="h-8 w-8 p-0"
-        onClick={() => startEdit(field, current || "")}
-      >
-        <SquarePen size={16} className="text-blue-500" />
-      </Button>
-    );
-  }
+  const inlineEditProps = { editing, value, setValue, loading, save, startEdit, setEditing };
 
   return (
     <Card className="min-w-full">
@@ -86,11 +104,12 @@ export function EditBankInfo({ personnel: p, onSave }: Props) {
               <TableCell className="py-2.5 min-w-28 text-secondary-foreground font-normal">نام بانک</TableCell>
               {editing === 'bankName' ? (
                 <TableCell className="py-2.5 text-foreground font-normal min-w-48" colSpan={2}>
-                  <InlineEdit 
-                    field="bankName" 
-                    current={p.bankName || ''} 
+                  <InlineEdit
+                    field="bankName"
+                    current={p.bankName || ''}
                     isSelect
                     selectOptions={iranBanks.map(b => ({ value: b, label: b }))}
+                    {...inlineEditProps}
                   />
                 </TableCell>
               ) : (
@@ -101,11 +120,12 @@ export function EditBankInfo({ personnel: p, onSave }: Props) {
                     </span>
                   </TableCell>
                   <TableCell className="py-2.5 text-end">
-                    <InlineEdit 
-                      field="bankName" 
-                      current={p.bankName || ''} 
+                    <InlineEdit
+                      field="bankName"
+                      current={p.bankName || ''}
                       isSelect
                       selectOptions={iranBanks.map(b => ({ value: b, label: b }))}
+                      {...inlineEditProps}
                     />
                   </TableCell>
                 </>
@@ -115,7 +135,7 @@ export function EditBankInfo({ personnel: p, onSave }: Props) {
               <TableCell className="py-2.5 text-secondary-foreground font-normal">شماره حساب</TableCell>
               {editing === 'bankAccount' ? (
                 <TableCell className="py-2.5 text-foreground font-normal" colSpan={2}>
-                  <InlineEdit field="bankAccount" current={p.bankAccount || ''} />
+                  <InlineEdit field="bankAccount" current={p.bankAccount || ''} {...inlineEditProps} />
                 </TableCell>
               ) : (
                 <>
@@ -124,7 +144,7 @@ export function EditBankInfo({ personnel: p, onSave }: Props) {
                       {p.bankAccount || '—'}
                     </span>
                   </TableCell>
-                  <TableCell className="py-2.5 text-end"><InlineEdit field="bankAccount" current={p.bankAccount || ''} /></TableCell>
+                  <TableCell className="py-2.5 text-end"><InlineEdit field="bankAccount" current={p.bankAccount || ''} {...inlineEditProps} /></TableCell>
                 </>
               )}
             </TableRow>
@@ -132,7 +152,7 @@ export function EditBankInfo({ personnel: p, onSave }: Props) {
               <TableCell className="py-2.5 text-secondary-foreground font-normal">شماره شبا</TableCell>
               {editing === 'shebaNumber' ? (
                 <TableCell className="py-2.5 text-foreground font-normal" colSpan={2}>
-                  <InlineEdit field="shebaNumber" current={p.shebaNumber || ''} />
+                  <InlineEdit field="shebaNumber" current={p.shebaNumber || ''} {...inlineEditProps} />
                 </TableCell>
               ) : (
                 <>
@@ -141,7 +161,7 @@ export function EditBankInfo({ personnel: p, onSave }: Props) {
                       {p.shebaNumber || '—'}
                     </span>
                   </TableCell>
-                  <TableCell className="py-2.5 text-end"><InlineEdit field="shebaNumber" current={p.shebaNumber || ''} /></TableCell>
+                  <TableCell className="py-2.5 text-end"><InlineEdit field="shebaNumber" current={p.shebaNumber || ''} {...inlineEditProps} /></TableCell>
                 </>
               )}
             </TableRow>
@@ -149,7 +169,7 @@ export function EditBankInfo({ personnel: p, onSave }: Props) {
               <TableCell className="py-2.5 text-secondary-foreground font-normal">شماره کارت</TableCell>
               {editing === 'cardNumber' ? (
                 <TableCell className="py-2.5 text-foreground font-normal" colSpan={2}>
-                  <InlineEdit field="cardNumber" current={p.cardNumber || ''} />
+                  <InlineEdit field="cardNumber" current={p.cardNumber || ''} {...inlineEditProps} />
                 </TableCell>
               ) : (
                 <>
@@ -158,7 +178,7 @@ export function EditBankInfo({ personnel: p, onSave }: Props) {
                       {p.cardNumber || '—'}
                     </span>
                   </TableCell>
-                  <TableCell className="py-2.5 text-end"><InlineEdit field="cardNumber" current={p.cardNumber || ''} /></TableCell>
+                  <TableCell className="py-2.5 text-end"><InlineEdit field="cardNumber" current={p.cardNumber || ''} {...inlineEditProps} /></TableCell>
                 </>
               )}
             </TableRow>

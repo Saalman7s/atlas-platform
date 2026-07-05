@@ -1,8 +1,9 @@
 'use client';
 
-import { JSX, useCallback, useState, useEffect } from 'react';
+import { JSX, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useMounted } from '@atlas/ui';
 import { MENU_SIDEBAR } from '@/config/menu.config';
 import { MenuConfig, MenuItem } from '@/config/types';
 import {
@@ -25,11 +26,7 @@ export function SidebarMenu() {
     [pathname],
   );
 
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useMounted();
 
   if (!mounted) return null;
 

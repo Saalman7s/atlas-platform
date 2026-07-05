@@ -1,6 +1,6 @@
 'use client';
 
-import { ChangeEvent, useEffect, useRef, useState } from 'react';
+import { ChangeEvent, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { RiCheckboxCircleFill, RiErrorWarningFill } from '@remixicon/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -58,12 +58,14 @@ export default function AccountDetails() {
     name: user?.name || '',
   };
 
-  useEffect(() => {
+  const [prevAvatar, setPrevAvatar] = useState(user?.avatar);
+  if (user?.avatar !== prevAvatar) {
+    setPrevAvatar(user?.avatar);
     if (user?.avatar) {
       setAvatarExistingPreview(user.avatar);
       setAvatarAttachedPreview(null);
     }
-  }, [user]);
+  }
 
   const form = useForm<AccountProfileSchemaType>({
     resolver: zodResolver(AccountProfileSchema),

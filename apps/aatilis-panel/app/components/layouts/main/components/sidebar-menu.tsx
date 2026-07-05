@@ -16,7 +16,7 @@ import {
   AccordionMenuSub,
   AccordionMenuSubContent,
   AccordionMenuSubTrigger,
-} from '@/components/ui/accordion-menu';
+} from '@atlas/ui';
 import { Badge } from '@/components/ui/badge';
 
 export function SidebarMenu() {

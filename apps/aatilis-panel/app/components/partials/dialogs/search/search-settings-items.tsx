@@ -1,6 +1,6 @@
 'use client';
 
-import { AccordionMenuItem } from '@/components/ui/accordion-menu';
+import { AccordionMenuItem } from '@atlas/ui';
 import { SearchSettingsItem } from './types';
 
 export function SearchSettingsItems({

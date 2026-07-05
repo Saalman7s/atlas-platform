@@ -4,14 +4,14 @@
 import { ReactNode, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useBodyClass } from '@/hooks/use-body-class';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsMobile } from '@atlas/ui';
 import { Footer } from './footer';
 import { Header } from './header';
 import { Sidebar } from './sidebar';
 import { Toolbar, ToolbarActions, ToolbarHeading } from './toolbar';
 
 export function Demo8Layout({ children }: { children: ReactNode }) {
-  const isMobile = useIsMobile();
+  const isMobile = useIsMobile(1024);
   const pathname = usePathname();
 
   useBodyClass(`

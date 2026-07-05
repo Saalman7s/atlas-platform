@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsMobile } from '@atlas/ui';
 import { useScrollPosition } from '@/hooks/use-scroll-position';
 import { Button, Sheet, SheetContent, SheetHeader, SheetTitle, SheetBody, SheetTrigger } from '@atlas/ui';
 import { Container } from '@/components/common/container';
@@ -23,9 +23,11 @@ export function Header() {
   const scrollPosition = useScrollPosition();
   const isPortal = pathname.startsWith('/portal');
 
-  useEffect(() => {
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
     setIsSidebarOpen(false);
-  }, [pathname]);
+  }
 
   return (
     <header

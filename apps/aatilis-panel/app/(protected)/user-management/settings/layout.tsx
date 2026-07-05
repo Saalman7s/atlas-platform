@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
@@ -69,16 +69,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [activeTab, setActiveTab] = useState<string>('');
 
   // Keep the local state in sync with the current pathname, in case navigation happens externally
-  useEffect(() => {
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
     const found = Object.keys(navRoutes).find(
       (key) => pathname === navRoutes[key].path,
     );
-    if (found) {
-      setActiveTab(found);
-    } else {
-      setActiveTab('general');
-    }
-  }, [navRoutes, pathname]);
+    setActiveTab(found ?? 'general');
+  }
 
   // Handle tab click: update local state immediately and trigger navigation
   const handleTabClick = (key: string, path: string) => {

@@ -33,6 +33,112 @@ function fmt(n: unknown) {
   return new Intl.NumberFormat('fa-IR').format(Number(n));
 }
 
+interface InlineEditProps {
+  field: string;
+  current: string;
+  ltr?: boolean;
+  isDate?: boolean;
+  isSelect?: boolean;
+  selectOptions?: { value: string; label: string }[];
+  isBoolean?: boolean;
+  disabled?: boolean;
+  editing: string | null;
+  value: string;
+  setValue: (value: string) => void;
+  loading: boolean;
+  save: () => void;
+  startEdit: (field: string, current: string | null | undefined) => void;
+  setEditing: (field: string | null) => void;
+  datePickerOpen: boolean;
+  setDatePickerOpen: (open: boolean) => void;
+  onSave: (field: string, value: string) => Promise<void>;
+  setLoading: (loading: boolean) => void;
+}
+
+function InlineEdit({
+  field,
+  current,
+  ltr,
+  isDate,
+  isSelect,
+  selectOptions,
+  isBoolean,
+  disabled,
+  editing,
+  value,
+  setValue,
+  loading,
+  save,
+  startEdit,
+  setEditing,
+  datePickerOpen,
+  setDatePickerOpen,
+  onSave,
+  setLoading,
+}: InlineEditProps) {
+  if (disabled) return null;
+
+  if (editing === field) return (
+    <div className="flex items-center gap-1.5">
+      {isDate ? (
+        <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="sm" className="w-44 justify-start text-start font-normal">
+              {value ? toJalali(value) : 'انتخاب تاریخ'}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0 z-[100]" align="start" side="bottom" sideOffset={4}>
+            <JalaliDatePicker value={value} onChange={(v) => setValue(v)} />
+          </PopoverContent>
+        </Popover>
+      ) : isSelect && selectOptions ? (
+        <Select value={value} onValueChange={setValue}>
+          <SelectTrigger className="h-8 text-sm w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {selectOptions.map(opt => (
+              <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <Input value={value} onChange={e => setValue(e.target.value)} className="h-8 text-sm w-44" dir={ltr ? 'ltr' : undefined} autoFocus />
+      )}
+      <Button size="sm" onClick={save} disabled={loading}>{loading ? '...' : 'ذخیره'}</Button>
+      <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>لغو</Button>
+    </div>
+  );
+
+  if (isBoolean) {
+    return (
+      <Switch
+        checked={current === 'true'}
+        onCheckedChange={async (checked) => {
+          setLoading(true);
+          await onSave(field, checked ? 'true' : 'false');
+          setLoading(false);
+        }}
+        disabled={loading}
+      />
+    );
+  }
+
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="h-8 w-8 p-0"
+      onClick={() => {
+        startEdit(field, current || "");
+        if (isDate) setDatePickerOpen(true);
+      }}
+    >
+      <SquarePen size={16} className="text-blue-500" />
+    </Button>
+  );
+}
+
 export function EditWorkInfo({ personnel: p, onSave }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const [value, setValue] = useState('');
@@ -70,87 +176,7 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
     setDatePickerOpen(false);
   }
 
-  function InlineEdit({ 
-    field, 
-    current, 
-    ltr, 
-    isDate,
-    isSelect,
-    selectOptions,
-    isBoolean,
-    disabled
-  }: { 
-    field: string; 
-    current: string; 
-    ltr?: boolean; 
-    isDate?: boolean;
-    isSelect?: boolean;
-    selectOptions?: { value: string; label: string }[];
-    isBoolean?: boolean;
-    disabled?: boolean;
-  }) {
-    if (disabled) return null;
-
-    if (editing === field) return (
-      <div className="flex items-center gap-1.5">
-        {isDate ? (
-          <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="sm" className="w-44 justify-start text-start font-normal">
-                {value ? toJalali(value) : 'انتخاب تاریخ'}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0 z-[100]" align="start" side="bottom" sideOffset={4}>
-              <JalaliDatePicker value={value} onChange={(v) => setValue(v)} />
-            </PopoverContent>
-          </Popover>
-        ) : isSelect && selectOptions ? (
-          <Select value={value} onValueChange={setValue}>
-            <SelectTrigger className="h-8 text-sm w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {selectOptions.map(opt => (
-                <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : (
-          <Input value={value} onChange={e => setValue(e.target.value)} className="h-8 text-sm w-44" dir={ltr ? 'ltr' : undefined} autoFocus />
-        )}
-        <Button size="sm" onClick={save} disabled={loading}>{loading ? '...' : 'ذخیره'}</Button>
-        <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>لغو</Button>
-      </div>
-    );
-
-    if (isBoolean) {
-      return (
-        <Switch 
-          checked={current === 'true'} 
-          onCheckedChange={async (checked) => {
-            setLoading(true);
-            await onSave(field, checked ? 'true' : 'false');
-            setLoading(false);
-          }}
-          disabled={loading}
-        />
-      );
-    }
-
-    return (
-      <Button 
-        variant="ghost" 
-        size="sm"
-        className="h-8 w-8 p-0"
-        onClick={() => {
-          startEdit(field, current || "");
-          if (isDate) setDatePickerOpen(true);
-        }}
-      >
-        <SquarePen size={16} className="text-blue-500" />
-      </Button>
-    );
-  }
+  const inlineEditProps = { editing, value, setValue, loading, save, startEdit, setEditing, datePickerOpen, setDatePickerOpen, onSave, setLoading };
 
   const empDate = p.employmentDate ? toJalali(p.employmentDate) : '—';
   const orgUnit = orgUnits.find(u => u.id === p.organizationalUnitId);
@@ -178,6 +204,8 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
                       { value: 'CONTRACT', label: 'قراردادی' },
                       { value: 'THIRD_PARTY', label: 'ارکان ثالث' }
                     ]}
+                  
+                    {...inlineEditProps}
                   />
                 </TableCell>
               ) : (
@@ -195,7 +223,9 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
                         { value: 'CONTRACT', label: 'قراردادی' },
                         { value: 'THIRD_PARTY', label: 'ارکان ثالث' }
                       ]}
-                    />
+                    
+                    {...inlineEditProps}
+                  />
                   </TableCell>
                 </>
               )}
@@ -214,7 +244,9 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
                         { value: 'CLAUSE_VAV', label: 'بند واو' },
                         { value: 'CLAUSE_DAL', label: 'بند دال' }
                       ]}
-                    />
+                    
+                    {...inlineEditProps}
+                  />
                   </TableCell>
                 ) : (
                   <>
@@ -233,7 +265,9 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
                           { value: 'CLAUSE_VAV', label: 'بند واو' },
                           { value: 'CLAUSE_DAL', label: 'بند دال' }
                         ]}
-                      />
+                      
+                    {...inlineEditProps}
+                  />
                     </TableCell>
                   </>
                 )}
@@ -251,6 +285,8 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
                       { value: 'ACTIVE', label: 'شاغل' },
                       { value: 'RETIRED', label: 'بازنشسته' }
                     ]}
+                  
+                    {...inlineEditProps}
                   />
                 </TableCell>
               ) : (
@@ -267,7 +303,9 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
                         { value: 'ACTIVE', label: 'شاغل' },
                         { value: 'RETIRED', label: 'بازنشسته' }
                       ]}
-                    />
+                    
+                    {...inlineEditProps}
+                  />
                   </TableCell>
                 </>
               )}
@@ -280,7 +318,9 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
                   field="isCooperativeMember" 
                   current={String(p.isCooperativeMember)} 
                   isBoolean
-                />
+                
+                    {...inlineEditProps}
+                  />
               </TableCell>
             </TableRow>
             <TableRow>
@@ -292,6 +332,8 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
                     current={p.organizationalUnitId || ''} 
                     isSelect
                     selectOptions={orgUnits.map(u => ({ value: u.id, label: `${u.code} - ${u.title}` }))}
+                  
+                    {...inlineEditProps}
                   />
                 </TableCell>
               ) : (
@@ -307,7 +349,9 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
                       current={p.organizationalUnitId || ''} 
                       isSelect
                       selectOptions={orgUnits.map(u => ({ value: u.id, label: `${u.code} - ${u.title}` }))}
-                    />
+                    
+                    {...inlineEditProps}
+                  />
                   </TableCell>
                 </>
               )}
@@ -316,7 +360,9 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
               <TableCell className="py-2.5 text-secondary-foreground font-normal">پست سازمانی</TableCell>
               {editing === 'position' ? (
                 <TableCell className="py-2.5 text-foreground font-normal" colSpan={2}>
-                  <InlineEdit field="position" current={p.position || ''} />
+                  <InlineEdit field="position" current={p.position || ''} 
+                    {...inlineEditProps}
+                  />
                 </TableCell>
               ) : (
                 <>
@@ -325,7 +371,9 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
                       {p.position || '—'}
                     </span>
                   </TableCell>
-                  <TableCell className="py-2.5 text-end"><InlineEdit field="position" current={p.position || ''} /></TableCell>
+                  <TableCell className="py-2.5 text-end"><InlineEdit field="position" current={p.position || ''} 
+                    {...inlineEditProps}
+                  /></TableCell>
                 </>
               )}
             </TableRow>
@@ -338,6 +386,8 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
                     current={p.workCity || ''} 
                     isSelect
                     selectOptions={cities.map(c => ({ value: c, label: c }))}
+                  
+                    {...inlineEditProps}
                   />
                 </TableCell>
               ) : (
@@ -353,7 +403,9 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
                       current={p.workCity || ''} 
                       isSelect
                       selectOptions={cities.map(c => ({ value: c, label: c }))}
-                    />
+                    
+                    {...inlineEditProps}
+                  />
                   </TableCell>
                 </>
               )}
@@ -362,7 +414,9 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
               <TableCell className="py-2.5 text-secondary-foreground font-normal">کد PXD (امور مالی)</TableCell>
               {editing === 'pxdCode' ? (
                 <TableCell className="py-2.5 text-foreground font-normal" colSpan={2}>
-                  <InlineEdit field="pxdCode" current={p.pxdCode || ''} />
+                  <InlineEdit field="pxdCode" current={p.pxdCode || ''} 
+                    {...inlineEditProps}
+                  />
                 </TableCell>
               ) : (
                 <>
@@ -375,7 +429,9 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
                     <InlineEdit 
                       field="pxdCode" 
                       current={p.pxdCode || ''} 
-                    />
+                    
+                    {...inlineEditProps}
+                  />
                   </TableCell>
                 </>
               )}
@@ -384,7 +440,9 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
               <TableCell className="py-2.5 text-secondary-foreground font-normal">تاریخ استخدام</TableCell>
               {editing === 'employmentDate' ? (
                 <TableCell className="py-2.5 text-foreground font-normal" colSpan={2}>
-                  <InlineEdit field="employmentDate" current={p.employmentDate || ''} isDate />
+                  <InlineEdit field="employmentDate" current={p.employmentDate || ''} isDate 
+                    {...inlineEditProps}
+                  />
                 </TableCell>
               ) : (
                 <>
@@ -393,7 +451,9 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
                       {empDate}
                     </span>
                   </TableCell>
-                  <TableCell className="py-2.5 text-end"><InlineEdit field="employmentDate" current={p.employmentDate || ''} isDate /></TableCell>
+                  <TableCell className="py-2.5 text-end"><InlineEdit field="employmentDate" current={p.employmentDate || ''} isDate 
+                    {...inlineEditProps}
+                  /></TableCell>
                 </>
               )}
             </TableRow>

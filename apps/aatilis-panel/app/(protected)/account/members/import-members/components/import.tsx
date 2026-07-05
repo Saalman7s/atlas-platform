@@ -79,7 +79,7 @@ const Import = () => {
             <Button variant="ghost">Choose File</Button>
           </div>
           <p className="text-secondary-foreground text-sm">
-            Use the 'Choose file' button to locate and upload the CSV file that
+            Use the &apos;Choose file&apos; button to locate and upload the CSV file that
             contains the user data.
           </p>
         </div>

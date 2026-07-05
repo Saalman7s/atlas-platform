@@ -1,6 +1,6 @@
 'use client';
 
-import React, { use, useEffect, useMemo, useState } from 'react';
+import React, { use, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -68,16 +68,14 @@ export default function UserLayout({
   );
 
   // Set initial active tab based on the pathname
-  useEffect(() => {
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
     const found = Object.keys(navRoutes).find(
       (key) => pathname === navRoutes[key].path,
     );
-    if (found) {
-      setActiveTab(found);
-    } else {
-      setActiveTab('general');
-    }
-  }, [navRoutes, pathname]);
+    setActiveTab(found ?? 'general');
+  }
 
   const { data: user, isLoading } = useQuery({
     queryKey: ['user-user', id],

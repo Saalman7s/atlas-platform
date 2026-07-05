@@ -75,7 +75,7 @@ const TeamInfo = () => {
                 Description
               </TableCell>
               <TableCell className="py-2 text-secondary-foreground font-normal">
-                We're open to partnerships, guest posts, and more. Join us to
+                We&apos;re open to partnerships, guest posts, and more. Join us to
                 share your insights and grow your audience.
               </TableCell>
               <TableCell className="py-2 text-center">

@@ -24,7 +24,7 @@ const OpenToWork = ({ className, title }: IOpenToWorkProps) => {
       <CardContent>
         <p className="text-sm text-foreground leading-5.5">
           Seasoned UI/UX designer with a flair for user-centric interfaces.
-          Let's create something amazing together!
+          Let&apos;s create something amazing together!
         </p>
       </CardContent>
       <CardFooter className="justify-center">

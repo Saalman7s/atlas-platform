@@ -46,7 +46,7 @@ const InviteWithLink = () => {
         </div>
         <p className="text-foreground text-sm">
           Click below to RSVP for our exclusive event. Limited spaces available,
-          so don't miss out. Reserve your spot now with this special invitation
+          so don&apos;t miss out. Reserve your spot now with this special invitation
           link!
         </p>
       </CardContent>

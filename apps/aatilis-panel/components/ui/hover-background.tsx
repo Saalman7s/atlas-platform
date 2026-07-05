@@ -29,6 +29,22 @@ function HoverBackground({ className, objectCount = 12, children, colors = {}, .
   } = colors;
 
   const [isHovered, setIsHovered] = React.useState(false);
+  const [particles, setParticles] = React.useState<
+    Array<{ id: number; x: number; y: number; delay: number }>
+  >([]);
+
+  React.useEffect(() => {
+    if (!isHovered) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- randomized decorative values (non-deterministic external source)
+    setParticles(
+      Array.from({ length: 20 }, (_, i) => ({
+        id: i,
+        x: Math.random() * 100,
+        y: Math.random() * 100,
+        delay: Math.random() * 2,
+      })),
+    );
+  }, [isHovered]);
 
   // Mouse position tracking for parallax
   const mouseX = useMotionValue(0);
@@ -49,8 +65,26 @@ function HoverBackground({ className, objectCount = 12, children, colors = {}, .
     restDelta: 0.1,
   });
 
-  const animatedObjects = React.useMemo(
-    () =>
+  // Randomized decorative object configs — computed in an effect, not during render
+  const [animatedObjects, setAnimatedObjects] = React.useState<
+    Array<{
+      id: number;
+      x: number;
+      y: number;
+      size: number;
+      color: string;
+      delay: number;
+      shape: 'circle' | 'square';
+      floatDirection: 1 | -1;
+      breathDuration: number;
+      parallaxStrength: number;
+      baseRotation: number;
+    }>
+  >([]);
+
+  React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- randomized decorative values (non-deterministic external source)
+    setAnimatedObjects(
       Array.from({ length: objectCount }, (_, i) => {
         const shape = Math.random() > 0.5 ? 'circle' : 'square';
         return {
@@ -61,14 +95,14 @@ function HoverBackground({ className, objectCount = 12, children, colors = {}, .
           color: objects[i % objects.length],
           delay: Math.random() * 2,
           shape,
-          floatDirection: Math.random() > 0.5 ? 1 : -1,
+          floatDirection: (Math.random() > 0.5 ? 1 : -1) as 1 | -1,
           breathDuration: Math.random() * 3 + 3, // 3-6 seconds
           parallaxStrength: Math.random() * 0.5 + 0.3, // 0.3-0.8 for more varied parallax depth
           baseRotation: Math.random() * 360, // Random starting rotation offset
         };
       }),
-    [objectCount, objects],
-  );
+    );
+  }, [objectCount, objects]);
 
   const handleMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
     if (!isHovered) return;
@@ -178,13 +212,13 @@ function HoverBackground({ className, objectCount = 12, children, colors = {}, .
       {/* Floating Particles on Hover */}
       {isHovered && (
         <div className="absolute inset-0 pointer-events-none">
-          {Array.from({ length: 20 }).map((_, i) => (
+          {particles.map((particle) => (
             <motion.div
-              key={`particle-${i}`}
+              key={`particle-${particle.id}`}
               className="absolute w-1 h-1 bg-white/60 rounded-full"
               style={{
-                left: `${Math.random() * 100}%`,
-                top: `${Math.random() * 100}%`,
+                left: `${particle.x}%`,
+                top: `${particle.y}%`,
               }}
               initial={{ opacity: 0, scale: 0 }}
               animate={{
@@ -194,7 +228,7 @@ function HoverBackground({ className, objectCount = 12, children, colors = {}, .
               }}
               transition={{
                 duration: 3,
-                delay: Math.random() * 2,
+                delay: particle.delay,
                 repeat: Infinity,
                 ease: 'easeOut',
               }}

@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { ApexOptions } from 'apexcharts';
 import ApexChart from 'react-apexcharts';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,9 +16,8 @@ interface IEarningsChartProps {
 const EarningsChart = ({ monthsData }: IEarningsChartProps) => {
   // Calculate net (income - expenses) for each month in millions
   const netData = monthsData.map(m => Math.round((m.income - m.expenses) / 1000000))
-  
-  const [chartData, setChartData] = useState<number[]>(netData);
-  
+  const chartData = netData;
+
   const allMonths: string[] = [
     'فروردین',
     'اردیبهشت',
@@ -59,10 +57,6 @@ const EarningsChart = ({ monthsData }: IEarningsChartProps) => {
     categories.push(allMonths[monthIndex - 1]); // monthIndex is 1-based, array is 0-based
     monthYears.push(year);
   }
-
-  useEffect(() => {
-    setChartData(netData);
-  }, [monthsData]);
 
   const options: ApexOptions = {
     series: [

@@ -21,7 +21,7 @@ interface I18nProviderProps {
 }
 
 function I18nProvider({ children }: I18nProviderProps) {
-  const [isI18nInitialized, setIsI18nInitialized] = useState(false);
+  const [isI18nInitialized, setIsI18nInitialized] = useState(() => i18n.isInitialized);
 
   useEffect(() => {
     // Initialize i18n only on client side
@@ -61,8 +61,6 @@ function I18nProvider({ children }: I18nProviderProps) {
         .then(() => {
           setIsI18nInitialized(true);
         });
-    } else {
-      setIsI18nInitialized(true);
     }
 
     // Update document direction and lang when language changes

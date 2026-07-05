@@ -22,6 +22,7 @@ export function PhotoCaptureDialog({ open, onOpenChange, onCaptured }: PhotoCapt
   useEffect(() => {
     if (!open) return
     let cancelled = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- resets state before starting camera access (external system)
     setError(null)
     setReady(false)
 

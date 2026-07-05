@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+ 
 'use client';
 
 import * as React from 'react';
@@ -474,6 +474,7 @@ function KanbanOverlay({ children, className }: KanbanOverlayProps) {
       );
       if (element) {
         const rect = element.getBoundingClientRect();
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- measures DOM element (external system)
         setDimensions({ width: rect.width, height: rect.height });
       }
     } else {

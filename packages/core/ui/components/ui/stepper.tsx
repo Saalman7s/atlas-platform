@@ -4,7 +4,7 @@
 
 import * as React from 'react';
 import { createContext, useContext } from 'react';
-import { cn } from '@/lib/utils';
+import { cn } from '../../lib/utils';
 
 // Types
 type StepperOrientation = 'horizontal' | 'vertical';
@@ -204,13 +204,13 @@ function StepperTrigger({ asChild = false, className, children, tabIndex, ...pro
     if (btnRef.current) {
       registerTrigger(btnRef.current);
     }
-  }, [btnRef.current]);
+  }, []);
 
-  // Find our index among triggers for navigation
-  const myIdx = React.useMemo(
-    () => triggerNodes.findIndex((n: HTMLButtonElement) => n === btnRef.current),
-    [triggerNodes, btnRef.current],
-  );
+  // Find our index among triggers for navigation (computed in an effect — refs can't be read during render)
+  const [myIdx, setMyIdx] = React.useState(-1);
+  React.useEffect(() => {
+    setMyIdx(triggerNodes.findIndex((n: HTMLButtonElement) => n === btnRef.current));
+  }, [triggerNodes]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     switch (e.key) {

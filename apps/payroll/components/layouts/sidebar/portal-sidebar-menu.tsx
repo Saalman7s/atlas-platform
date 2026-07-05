@@ -1,8 +1,9 @@
 'use client';
 
-import { JSX, useCallback, useState, useEffect } from 'react';
+import { JSX, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useMounted } from '@atlas/ui';
 import { MENU_PORTAL_SIDEBAR } from '@/config/portal-menu.config';
 import { MenuConfig, MenuItem } from '@/config/types';
 import {
@@ -25,11 +26,7 @@ export function PortalSidebarMenu() {
     [pathname],
   );
 
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useMounted();
 
   if (!mounted) return null;
 

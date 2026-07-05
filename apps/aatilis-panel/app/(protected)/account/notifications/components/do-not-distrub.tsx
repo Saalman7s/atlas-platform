@@ -26,7 +26,7 @@ const DoNotDistrub = ({ title, icon, text }: IDoNotDistrubProps) => {
       </CardHeader>
       <CardContent className="flex flex-col gap-2.5">
         <p className="text-sm text-secondary-foreground">
-          Activate 'Do Not Disturb' to silence all notifications and focus
+          Activate &apos;Do Not Disturb&apos; to silence all notifications and focus
           without interruptions during specified hours or tasks.
         </p>
         <div>

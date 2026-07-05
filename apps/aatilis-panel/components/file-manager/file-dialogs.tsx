@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -451,9 +451,11 @@ export function ExtractDialog({ open, archivePath, onClose, onConfirm }: Extract
     : '';
   const [dest, setDest] = useState(defaultDest);
 
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (open) setDest(archivePath.replace(/\.(tar\.gz|tar\.bz2|tar|zip|tgz|tbz2)$/i, ''));
-  }, [open, archivePath]);
+  }
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>

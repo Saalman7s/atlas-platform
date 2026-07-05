@@ -210,7 +210,7 @@ export function SupplierSettlementTab() {
         ) : (
           <div className="text-center py-12 text-muted-foreground">
             <KeenIcon icon="information-2" className="text-4xl mb-2" />
-            <p>برای مشاهده گزارش، ماه مورد نظر را انتخاب کرده و روی دکمه "مشاهده گزارش" کلیک کنید</p>
+            <p>برای مشاهده گزارش، ماه مورد نظر را انتخاب کرده و روی دکمه &quot;مشاهده گزارش&quot; کلیک کنید</p>
           </div>
         )}
       </CardContent>

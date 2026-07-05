@@ -161,15 +161,18 @@ function GithubButton({
   const isInView = useInView(ref, inViewOptions);
 
   // Reset animation state when targetStars changes
-  useEffect(() => {
+  const [prevTargetStars, setPrevTargetStars] = React.useState(targetStars);
+  if (targetStars !== prevTargetStars) {
+    setPrevTargetStars(targetStars);
     setHasAnimated(false);
     setCurrentStars(initialStars);
-  }, [targetStars, initialStars]);
+  }
 
   // Auto-start animation or use in-view trigger
   useEffect(() => {
     if (useInViewTrigger) {
       if (isInView && !hasAnimated) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- starts an animation on an external rAF-driven controller
         startAnimation();
       }
     } else if (autoAnimate && !hasAnimated) {

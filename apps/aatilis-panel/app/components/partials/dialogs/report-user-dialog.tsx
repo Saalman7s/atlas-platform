@@ -91,7 +91,7 @@ export function ReportUserDialog({
     return (
       <div className="flex flex-col gap-5 px-5">
         <div className="text-sm text-mono font-semibold">
-          Let us know why you're reporting this person
+          Let us know why you&apos;re reporting this person
         </div>
 
         <div className="flex flex-col gap-3.5">
@@ -120,9 +120,9 @@ export function ReportUserDialog({
   const buildFooter = () => {
     return (
       <div className="text-sm font-medium text-center text-foreground p-x">
-        Don't worry, your report is completely anonymous; the person you're{' '}
+        Don&apos;t worry, your report is completely anonymous; the person you&apos;re{' '}
         <br />
-        reporting will not be informed that you've submitted it
+        reporting will not be informed that you&apos;ve submitted it
       </div>
     );
   };

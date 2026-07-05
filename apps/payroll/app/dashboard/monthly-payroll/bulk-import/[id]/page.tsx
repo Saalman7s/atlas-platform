@@ -287,12 +287,7 @@ export default function PayrollBulkImportDetailPage({ params }: { params: Promis
   const [monthlyColumnManagerOpen, setMonthlyColumnManagerOpen] = useState(false)
   const [loadingColumns, setLoadingColumns] = useState(false)
 
-  useEffect(() => {
-    fetchData()
-  }, [id])
-
   const fetchData = async () => {
-    setLoading(true)
     try {
       const res = await fetch(`/api/payroll-import/${id}`)
       const result = await res.json()
@@ -324,9 +319,14 @@ export default function PayrollBulkImportDetailPage({ params }: { params: Promis
     }
   }
 
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetching effect
+    fetchData()
+  }, [id])
+
   const fetchColumnConfigs = async () => {
     if (!id || !data?.contractId) return
-    
+
     try {
       setLoadingColumns(true)
       const response = await fetch(`/api/monthly-payroll/${id}/columns`)
@@ -353,6 +353,7 @@ export default function PayrollBulkImportDetailPage({ params }: { params: Promis
 
   useEffect(() => {
     if (id && data?.contractId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetching effect
       fetchColumnConfigs()
     }
   }, [id, data?.contractId])

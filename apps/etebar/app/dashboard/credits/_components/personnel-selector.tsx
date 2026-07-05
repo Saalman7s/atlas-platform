@@ -44,6 +44,7 @@ export function PersonnelSelector({ value, onChange, error }: PersonnelSelectorP
   }, [])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- debounced search effect
     if (debouncedSearch.length < 2) { setResults([]); return }
     setLoading(true)
     fetch(`/api/personnel?search=${encodeURIComponent(debouncedSearch)}&status=ACTIVE&limit=10`)

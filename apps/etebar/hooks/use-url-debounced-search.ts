@@ -17,9 +17,11 @@ export function useUrlDebouncedSearch(paramName = 'search', delay = SEARCH_DEBOU
   const [search, setSearch] = useState(urlValue)
   const debouncedSearch = useDebounce(search, delay)
 
-  useEffect(() => {
+  const [prevUrlValue, setPrevUrlValue] = useState(urlValue)
+  if (urlValue !== prevUrlValue) {
+    setPrevUrlValue(urlValue)
     setSearch(urlValue)
-  }, [urlValue])
+  }
 
   useEffect(() => {
     const current = searchParams.get(paramName) ?? ''

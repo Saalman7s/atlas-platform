@@ -10,7 +10,7 @@ const ActivitiesLogin = () => {
     <TimelineItem icon={LogIn} line={true}>
       <div className="flex flex-col">
         <div className="text-sm text-foreground">
-          Jenny's last login to the{' '}
+          Jenny&apos;s last login to the{' '}
           <Button mode="link" asChild>
             <Link href="#">Customer Portal</Link>
           </Button>

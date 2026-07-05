@@ -1,7 +1,7 @@
 'use client'
 
 import { EmptyState } from '@/components/common/empty-state'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Search, X, Activity } from 'lucide-react'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
@@ -23,9 +23,11 @@ export function LogsList() {
   const [entity, setEntity] = useState('all')
   const [page, setPage] = useState(1)
 
-  useEffect(() => {
+  const [prevDebouncedSearch, setPrevDebouncedSearch] = useState(debouncedSearch)
+  if (debouncedSearch !== prevDebouncedSearch) {
+    setPrevDebouncedSearch(debouncedSearch)
     setPage(1)
-  }, [debouncedSearch])
+  }
 
   const { data, isLoading } = useQuery({
     queryKey: ['logs', page, debouncedSearch, entity],

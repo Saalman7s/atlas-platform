@@ -6,11 +6,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "db:seed": "tsx ../../packages/core/database/prisma/etebar/seed.ts"
   },
   "dependencies": {
     "@atlas/excel-import": "workspace:*",
+    "@atlas/ui": "workspace:*",
     "@atlas/persian-date": "workspace:*",
     "@atlas/print": "workspace:*",
     "@dnd-kit/core": "6.3.1",

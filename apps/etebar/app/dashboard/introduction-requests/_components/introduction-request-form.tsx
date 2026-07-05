@@ -49,6 +49,7 @@ function AdminPurchaseRequestForm() {
   // دریافت اعتبار باقیمانده پرسنل
   useEffect(() => {
     if (!watchedPersonnelId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resets state when dependency clears (data fetching effect)
       setPersonnelCredit(null)
       return
     }
@@ -193,7 +194,8 @@ function PersonnelPurchaseRequestForm() {
     const userPhone = (session?.user as any)?.phone
     
     if (!userEmail && !userPhone) return
-    
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetching effect
     setPersonnelCredit({ monthlyLimit: 0, availableCredit: 0, personnelId: '', loading: true })
     
     fetch(`/api/personnel/me/credit-summary`)

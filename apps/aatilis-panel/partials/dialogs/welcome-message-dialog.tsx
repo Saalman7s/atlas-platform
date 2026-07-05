@@ -44,7 +44,7 @@ export function WelcomeMessageDialog({
           </h3>
 
           <div className="text-sm text-center text-secondary-foreground mb-7">
-            We're thrilled to have you on board and excited for <br />
+            We&apos;re thrilled to have you on board and excited for <br />
             the journey ahead together.
           </div>
 

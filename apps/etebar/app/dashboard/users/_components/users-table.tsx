@@ -1,7 +1,7 @@
 'use client'
 
 import { EmptyState } from '@/components/common/empty-state'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { KeenIcon } from '@/components/ui/keenicons'
@@ -32,9 +32,11 @@ export function UsersTable() {
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'OPERATOR' })
 
-  useEffect(() => {
+  const [prevDebouncedSearch, setPrevDebouncedSearch] = useState(debouncedSearch)
+  if (debouncedSearch !== prevDebouncedSearch) {
+    setPrevDebouncedSearch(debouncedSearch)
     setPage(1)
-  }, [debouncedSearch])
+  }
 
   const { data, isLoading } = useQuery({
     queryKey: ['users', page, debouncedSearch, role],

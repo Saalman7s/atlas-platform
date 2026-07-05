@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsMobile } from '@atlas/ui';
 import { useScrollPosition } from '@/hooks/use-scroll-position';
 import { useSettings } from '@/providers/settings-provider';
 import { Scrollspy } from '@/components/ui/scrollspy';
@@ -39,11 +39,11 @@ const stickySidebarClasses: Record<string, string> = {
 export function AccountSettingsSidebarContent() {
   const isMobile = useIsMobile();
   const { settings } = useSettings();
-  const [sidebarSticky, setSidebarSticky] = useState(false);
 
   // Initialize ref for parentEl
   const parentRef = useRef<HTMLElement | Document>(document); // Default to document
   const scrollPosition = useScrollPosition({ targetRef: parentRef });
+  const sidebarSticky = scrollPosition > 100;
 
   // Effect to update parentRef after the component mounts
   useEffect(() => {
@@ -52,11 +52,6 @@ export function AccountSettingsSidebarContent() {
       parentRef.current = scrollableElement;
     }
   }, []); // Run only once on component mount
-
-  // Handle scroll position and sidebar stickiness
-  useEffect(() => {
-    setSidebarSticky(scrollPosition > 100);
-  }, [scrollPosition]);
 
   // Get the sticky class based on the current layout, provide a default if not found
   const stickyClass = settings?.layout

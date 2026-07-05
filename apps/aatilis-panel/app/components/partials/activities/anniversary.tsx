@@ -14,7 +14,7 @@ const ActivitiesAnniversary = () => {
           <Button mode="link" asChild>
             <Link href="/public-profile/profiles/nft">celebrated</Link>
           </Button>{' '}
-          the blog's 1-year anniversary
+          the blog&apos;s 1-year anniversary
         </div>
         <span className="text-xs text-secondary-foreground">
           3 months ago, 4:07 PM

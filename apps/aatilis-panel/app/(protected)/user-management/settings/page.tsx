@@ -1,6 +1,6 @@
 'use client';
 
-import { ChangeEvent, useEffect, useRef, useState } from 'react';
+import { ChangeEvent, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { RiCheckboxCircleFill, RiErrorWarningFill } from '@remixicon/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -105,13 +105,15 @@ export default function Page() {
     timezone: settings?.timezone || 'Europe/London',
   };
 
-  useEffect(() => {
+  const [prevLogo, setPrevLogo] = useState(settings?.logo);
+  if (settings?.logo !== prevLogo) {
+    setPrevLogo(settings?.logo);
     if (settings?.logo) {
       // Assume settings.logo contains the URL of the saved logo
       setLogoExistingPreview(settings.logo);
       setLogoAttachedPreview(null);
     }
-  }, [settings]);
+  }
 
   const form = useForm<GeneralSettingsSchemaType>({
     resolver: zodResolver(GeneralSettingsSchema),

@@ -109,7 +109,7 @@ const Tournaments = () => {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Floyd's Tournaments</CardTitle>
+        <CardTitle>Floyd&apos;s Tournaments</CardTitle>
         <Button mode="link" underlined="dashed" asChild>
           <Link href="#">View All</Link>
         </Button>

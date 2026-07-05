@@ -2,7 +2,7 @@
 'use client'
 
 import { ReactNode, useEffect } from 'react'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { useIsMobile } from '@atlas/ui'
 import { useSidebar } from '@/hooks/use-sidebar'
 import { useBodyClass } from '@/hooks/use-body-class'
 import { Sidebar } from './sidebar/sidebar'

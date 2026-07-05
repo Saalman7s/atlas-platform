@@ -92,7 +92,7 @@ const Work = () => {
                 About
               </TableCell>
               <TableCell className="py-4 text-foreground font-normal">
-                We're open to partnerships, guest posts, and <br />
+                We&apos;re open to partnerships, guest posts, and <br />
                 more. Join us to share your insights and grow <br />
                 your audience.
               </TableCell>

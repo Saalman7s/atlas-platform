@@ -48,6 +48,7 @@ export default function Page() {
     const token = searchParams?.get('token');
 
     if (!token) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetching effect
       setMessage(null);
       setError('Invalid or missing token.');
       return;

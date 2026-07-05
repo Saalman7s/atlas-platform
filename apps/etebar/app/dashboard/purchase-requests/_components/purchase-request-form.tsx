@@ -58,6 +58,7 @@ function useActivePurchaseRequest(personnelId: string, supplierId: string) {
 
   useEffect(() => {
     if (!personnelId || !supplierId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resets state when dependency clears (data fetching effect)
       setActiveRequest(null)
       return
     }

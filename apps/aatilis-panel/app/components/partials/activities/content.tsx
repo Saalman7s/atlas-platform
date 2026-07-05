@@ -10,7 +10,7 @@ const ActivitiesUpcomingContent = () => {
     <TimelineItem icon={Share2} line={true}>
       <div className="flex flex-col">
         <div className="text-sm text-foreground">
-          I couldn't resist sharing a sneak peek of our{' '}
+          I couldn&apos;t resist sharing a sneak peek of our{' '}
           <Button mode="link" asChild>
             <Link href="/public-profile/profiles/blogger">
               upcoming content

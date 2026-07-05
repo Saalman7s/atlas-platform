@@ -18,7 +18,7 @@ interface I18nProviderProps {
 }
 
 function I18nProvider({ children }: I18nProviderProps) {
-  const [isI18nInitialized, setIsI18nInitialized] = useState(false);
+  const [isI18nInitialized, setIsI18nInitialized] = useState(() => i18n.isInitialized);
   const [direction, setDirection] = useState<'ltr' | 'rtl'>('rtl');
 
   useEffect(() => {
@@ -61,8 +61,6 @@ function I18nProvider({ children }: I18nProviderProps) {
             document.documentElement.setAttribute('lang', language.code);
           }
         });
-    } else {
-      setIsI18nInitialized(true);
     }
 
     // Update document direction when language changes

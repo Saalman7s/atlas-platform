@@ -50,11 +50,6 @@ export default function PersonnelBulkImportDetailPage({
     params.then(({ id }) => setImportId(id))
   }, [params])
 
-  useEffect(() => {
-    if (!importId) return
-    fetchData()
-  }, [importId])
-
   const fetchData = async () => {
     if (!importId) return
 
@@ -80,6 +75,12 @@ export default function PersonnelBulkImportDetailPage({
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    if (!importId) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetching effect
+    fetchData()
+  }, [importId])
 
   // Update preview rows when sheet changes
   useEffect(() => {
@@ -110,8 +111,9 @@ export default function PersonnelBulkImportDetailPage({
         cells: row.map((cell: any) => (cell !== null && cell !== undefined ? String(cell) : '')),
       }))
 
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- derived from XLSX parse; effect also drives the toast side effect below
       setPreviewRows(first10Rows)
-      
+
       // Reset header row selection when sheet changes
       setHeaderRowIndex(null)
       setHeaders([])
@@ -122,6 +124,29 @@ export default function PersonnelBulkImportDetailPage({
       toast.error('خطا در بارگذاری پیش‌نمایش')
     }
   }, [selectedSheet, data])
+
+  const autoDetectMapping = (headers: string[]) => {
+    const mapping: Record<string, string> = {}
+
+    headers.forEach((header, index) => {
+      const normalized = header.trim()
+      const uniqueValue = `${header}__${index}`
+
+      if (normalized === 'نام' || normalized === 'نام کارمند') mapping['firstName'] = uniqueValue
+      else if (normalized === 'نام خانوادگی' || normalized === 'نام خانوادگي')
+        mapping['lastName'] = uniqueValue
+      else if (normalized === 'کد ملی' || normalized === 'کد ملي' || normalized === 'کدملی')
+        mapping['nationalCode'] = uniqueValue
+      else if (normalized === 'موبایل' || normalized === 'شماره موبایل' || normalized === 'تلفن همراه')
+        mapping['mobile'] = uniqueValue
+      else if (normalized === 'کد پرسنلی' || normalized === 'کد پرسنلي' || normalized === 'کد')
+        mapping['personnelCode'] = uniqueValue
+      else if (normalized === 'تاریخ استخدام' || normalized === 'تاریخ شروع کار')
+        mapping['joinDate'] = uniqueValue
+    })
+
+    setColumnMapping(mapping)
+  }
 
   // Extract columns after sheet and header row selection
   useEffect(() => {
@@ -176,6 +201,7 @@ export default function PersonnelBulkImportDetailPage({
           return obj
         })
 
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- derived from XLSX parse; effect also drives the toast side effect below
       setHeaders(extractedHeaders)
       setDataRows(extractedDataRows)
 
@@ -186,29 +212,6 @@ export default function PersonnelBulkImportDetailPage({
       toast.error('خطا در استخراج ستون‌ها')
     }
   }, [selectedSheet, headerRowIndex, data])
-
-  const autoDetectMapping = (headers: string[]) => {
-    const mapping: Record<string, string> = {}
-
-    headers.forEach((header, index) => {
-      const normalized = header.trim()
-      const uniqueValue = `${header}__${index}`
-
-      if (normalized === 'نام' || normalized === 'نام کارمند') mapping['firstName'] = uniqueValue
-      else if (normalized === 'نام خانوادگی' || normalized === 'نام خانوادگي')
-        mapping['lastName'] = uniqueValue
-      else if (normalized === 'کد ملی' || normalized === 'کد ملي' || normalized === 'کدملی')
-        mapping['nationalCode'] = uniqueValue
-      else if (normalized === 'موبایل' || normalized === 'شماره موبایل' || normalized === 'تلفن همراه')
-        mapping['mobile'] = uniqueValue
-      else if (normalized === 'کد پرسنلی' || normalized === 'کد پرسنلي' || normalized === 'کد')
-        mapping['personnelCode'] = uniqueValue
-      else if (normalized === 'تاریخ استخدام' || normalized === 'تاریخ شروع کار')
-        mapping['joinDate'] = uniqueValue
-    })
-
-    setColumnMapping(mapping)
-  }
 
   const handleProcess = async () => {
     // Validate required fields are mapped

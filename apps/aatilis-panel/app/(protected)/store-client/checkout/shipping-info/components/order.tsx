@@ -37,7 +37,7 @@ export function Order() {
       <CardContent className="px-0 py-5 space-y-2">
         <div className="flex flex-col px-5">
           <span className="text-sm font-medium text-mono mb-1.5">
-            Shipping to Jeroen's Home
+            Shipping to Jeroen&apos;s Home
           </span>
 
           <div className="flex flex-col gap-1 text-xs font-normal text-secondary-foreground">

@@ -84,6 +84,7 @@ export function SlidingNumber({
 
   // Reset animation state on component mount (route changes)
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- forces a remount-driven animation reset
     setCurrentValue(from);
     setHasAnimated(false);
     setAnimationKey((prev) => prev + 1);
@@ -91,11 +92,15 @@ export function SlidingNumber({
   }, []); // Empty dependency array - runs on every mount
 
   // Reset animation state when from/to values change
-  useEffect(() => {
+  const [prevFrom, setPrevFrom] = useState(from);
+  const [prevTo, setPrevTo] = useState(to);
+  if (from !== prevFrom || to !== prevTo) {
+    setPrevFrom(from);
+    setPrevTo(to);
     setCurrentValue(from);
     setHasAnimated(false);
     setAnimationKey((prev) => prev + 1);
-  }, [from, to]);
+  }
 
   // Manage animation triggering manually
   useEffect(() => {
@@ -116,6 +121,7 @@ export function SlidingNumber({
 
   useEffect(() => {
     if (!shouldStart) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- starts a timer-driven animation (external system)
     setHasAnimated(true);
 
     const timer = setTimeout(() => {

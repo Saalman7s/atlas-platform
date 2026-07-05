@@ -96,6 +96,7 @@ export default function DbManagerPage() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetching effect
     if (selectedSite) openPhpMyAdmin(selectedSite);
   }, [selectedSite, openPhpMyAdmin]);
 

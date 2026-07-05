@@ -68,6 +68,7 @@ export function MonthlyColumnVisibilityDialog({
 
   useEffect(() => {
     if (open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- refetch-on-dialog-open
       fetchColumns()
     }
   }, [open, monthlyPayrollId])

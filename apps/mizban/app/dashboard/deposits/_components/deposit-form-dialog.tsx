@@ -1,7 +1,7 @@
 // Source: apps/mizban/app/dashboard/tenants/_components/tenant-form-dialog.tsx (الگوی Dialog + react-hook-form)
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useForm, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
@@ -56,12 +56,14 @@ export function DepositFormDialog({
 
   const { fields, append, remove } = useFieldArray({ control, name: 'items' })
 
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
     if (open) {
       reset(defaultValues)
       setSelectedPerson(null)
     }
-  }, [open, reset])
+  }
 
   function handleSelectPerson(person: PresentPerson) {
     setSelectedPerson(person)

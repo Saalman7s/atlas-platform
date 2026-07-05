@@ -3,12 +3,12 @@
 // ماژول اعلان‌ها وجود ندارد و سوییچ مستأجر به F4-1 (پنل SuperAdmin) موکول شده است.
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Menu, SquareChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { useIsMobile } from '@atlas/ui'
 import { useScrollPosition } from '@/hooks/use-scroll-position'
 import { Button } from '@/components/ui/button'
 import {
@@ -32,10 +32,12 @@ export function Header() {
   const scrollPosition = useScrollPosition()
   const headerSticky = scrollPosition > 0
 
-  useEffect(() => {
+  const [prevPathname, setPrevPathname] = useState(pathname)
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname)
     setIsSidebarSheetOpen(false)
     setIsMegaMenuSheetOpen(false)
-  }, [pathname])
+  }
 
   return (
     <header

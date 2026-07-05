@@ -1,8 +1,8 @@
 'use client';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { useEffect, useRef, useState } from 'react';
-import { useIsMobile } from '@/hooks/use-mobile';
+ 
+import { useRef, useState } from 'react';
+import { useIsMobile } from '@atlas/ui';
 import { useViewport } from '@/hooks/use-viewport';
 import { Button } from '@/components/ui/button';
 import {
@@ -41,13 +41,9 @@ export function AccountSettingsModal({
   const mobileMode = useIsMobile();
   const navBar = useRef<any | null>(null);
   const parentRef = useRef<any | null>(null);
-  const [sidebarHeight, setSidebarHeight] = useState<number>(0);
   const [viewportHeight] = useViewport();
   const offset = 260;
-
-  useEffect(() => {
-    setSidebarHeight(viewportHeight - offset);
-  }, [viewportHeight]);
+  const sidebarHeight = viewportHeight - offset;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

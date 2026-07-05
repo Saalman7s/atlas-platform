@@ -10,6 +10,8 @@ export default function NewContractPage() {
   const router = useRouter()
 
   useEffect(() => {
+    // Starts closed then opens on mount so the Sheet's entrance transition plays
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setOpen(true)
   }, [])
 
