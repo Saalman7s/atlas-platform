@@ -18,11 +18,15 @@ COPY .prisma-engines/schema-engine-debian-openssl-3.0.x    /prisma-engines/schem
 COPY .prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node /prisma-engines/libquery_engine.so.node
 RUN chmod +x /prisma-engines/schema-engine
 
-# Set Prisma env vars
+# Set Prisma env vars. CHECKPOINT_DISABLE turns off the CLI's own
+# update-check network call, made on every `prisma` invocation below and by
+# entrypoint.api.sh's `migrate deploy` at container start.
 ENV PRISMA_SCHEMA_ENGINE_BINARY=/prisma-engines/schema-engine
 ENV PRISMA_QUERY_ENGINE_LIBRARY=/prisma-engines/libquery_engine.so.node
 ENV PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1
 ENV PRISMA_GENERATE_SKIP_AUTOINSTALL=true
+ENV PRISMA_SKIP_POSTINSTALL_GENERATE=true
+ENV CHECKPOINT_DISABLE=1
 
 # Install deps for the pruned closure only (manifests → cacheable layer)
 COPY --from=pruner /app/out/json/ .
@@ -98,6 +102,7 @@ COPY --from=builder --chown=nestjs:nodejs /prisma-engines/schema-engine         
 ENV PRISMA_QUERY_ENGINE_LIBRARY=/prisma-engines/libquery_engine.so.node
 ENV PRISMA_SCHEMA_ENGINE_BINARY=/prisma-engines/schema-engine
 ENV PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1
+ENV CHECKPOINT_DISABLE=1
 
 COPY docker/prod/entrypoint.api.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh

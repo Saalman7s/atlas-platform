@@ -2,14 +2,25 @@
 ARG NPM_REGISTRY=http://192.168.1.72:8081/repository/npm/
 
 # ── deps ──────────────────────────────────────────────────
-FROM node:22-bookworm AS deps
+FROM 192.168.1.72:5001/node:22-bookworm AS deps
 ARG NPM_REGISTRY
 WORKDIR /app
 
-RUN npm install -g pnpm@8 --registry ${NPM_REGISTRY}
+# Prisma's own postinstall hook otherwise tries to reach the network for
+# engine checksums/binaries during `pnpm install` below, before the builder
+# stage's offline engine setup even runs — skip it here too. CHECKPOINT_DISABLE
+# turns off the CLI's own update-check network call (every `prisma` CLI
+# invocation, including migrate deploy in the entrypoint at runtime).
+ENV PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1
+ENV PRISMA_GENERATE_SKIP_AUTOINSTALL=true
+ENV PRISMA_SKIP_POSTINSTALL_GENERATE=true
+ENV CHECKPOINT_DISABLE=1
+
+RUN npm install -g pnpm@11.5.0 --registry ${NPM_REGISTRY}
 
 # Copy workspace files
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY docker/.npmrc .npmrc
 
 # Copy all package.json files
 COPY packages/core/auth/package.json packages/core/auth/
@@ -43,13 +54,13 @@ COPY apps/mizban/package.json apps/mizban/
 RUN pnpm install --registry ${NPM_REGISTRY}
 
 # ── builder ───────────────────────────────────────────────
-FROM node:22-bookworm AS builder
+FROM 192.168.1.72:5001/node:22-bookworm AS builder
 ARG APP_NAME=etebar
 ARG NPM_REGISTRY
 ARG NEXT_PUBLIC_API_BASE_URL
 WORKDIR /app
 
-RUN npm install -g pnpm@8 --registry ${NPM_REGISTRY}
+RUN npm install -g pnpm@11.5.0 --registry ${NPM_REGISTRY}
 
 # Setup Prisma engines
 COPY .prisma-engines/schema-engine-debian-openssl-3.0.x    /prisma-engines/schema-engine
@@ -60,6 +71,7 @@ ENV PRISMA_SCHEMA_ENGINE_BINARY=/prisma-engines/schema-engine
 ENV PRISMA_QUERY_ENGINE_LIBRARY=/prisma-engines/libquery_engine.so.node
 ENV PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1
 ENV PRISMA_GENERATE_SKIP_AUTOINSTALL=true
+ENV PRISMA_SKIP_POSTINSTALL_GENERATE=true
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
 
@@ -100,7 +112,7 @@ RUN cd packages/core/database && \
     npx next build
 
 # ── runner ────────────────────────────────────────────────
-FROM node:22-bookworm AS runner
+FROM 192.168.1.72:5001/node:22-bookworm-slim AS runner
 ARG APP_NAME=etebar
 WORKDIR /app
 
@@ -109,6 +121,11 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 ENV APP_NAME=${APP_NAME}
+
+# openssl provides libssl3/libcrypto3 required by the Prisma query engine
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openssl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
@@ -148,6 +165,9 @@ RUN chmod +x /prisma-engines/schema-engine
 ENV PRISMA_QUERY_ENGINE_LIBRARY=/prisma-engines/libquery_engine.so.node
 ENV PRISMA_SCHEMA_ENGINE_BINARY=/prisma-engines/schema-engine
 ENV PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1
+# Disables the Prisma CLI's own update-check network call, made on every
+# invocation (including `migrate deploy` in entrypoint.sh at container start).
+ENV CHECKPOINT_DISABLE=1
 
 # Copy entrypoint script
 COPY docker/prod/entrypoint.sh /entrypoint.sh
