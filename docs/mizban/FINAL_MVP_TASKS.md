@@ -250,17 +250,20 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 - [x] migration idempotent + sync به `apps/mizban/prisma/schema.prisma` + `db:generate:mizban`.
 - **پیاده‌سازی:** migration `20260705220000_add_gate_temp_exit_and_meals` (الگوی `DO $$ ... EXCEPTION WHEN duplicate_object` برای enumهای جدید، `ALTER TYPE "CardStatus" ADD VALUE IF NOT EXISTS 'RETURNED'`، `ADD COLUMN IF NOT EXISTS` با مقدار پیش‌فرض برای همه‌ی فیلدهای جدید). `prisma migrate deploy` + `db:generate:mizban` روی DB مشترک dev اجرا و تأیید شد؛ `npx tsc --noEmit` پاک.
 
-### F5-2 — سرویس‌ها: تشخیص جهت تردد + خروج موقت + هشدار وعده
-- [ ] `lib/services/meal-service.ts` (جدید): `getMealWindows`, `getMissedMeals`, `willMissAnyMeal`.
-- [ ] `entry-service.ts`: `scanCard` (تشخیص ENTRY/EXIT_CHOICE بدون side-effect)، گسترش `registerEntry` (ست‌کردن `presenceStatus=INSIDE` + propagation به اعضای بی‌کارت گروه طبق §۳ سند)، `registerTemporaryExit` (ساعت بازگشت + `missedMeals` در پاسخ).
+### F5-2 — سرویس‌ها: تشخیص جهت تردد + خروج موقت + هشدار وعده ✅
+- [x] `lib/services/meal-service.ts` (جدید): `getMealWindows`, `getMissedMeals`, `willMissAnyMeal`.
+- [x] `entry-service.ts`: `scanCard` (تشخیص ENTRY/EXIT_CHOICE بدون side-effect)، گسترش `registerEntry` (ست‌کردن `presenceStatus=INSIDE` + propagation به اعضای بی‌کارت گروه طبق §۳ سند)، `registerTemporaryExit` (ساعت بازگشت + `missedMeals` در پاسخ).
+- **پیاده‌سازی:** `meal-service.ts` منبع واحد منطق وعده (`parseHHMM`/`getMealWindows`/`getMissedMeals`/`willMissAnyMeal`) هم توسط `registerTemporaryExit` هم بعداً توسط `getMealCounts` (F5-7) استفاده می‌شود. propagation به اعضای بدون کارت با `where: { card: null }` (فیلتر رابطه‌ی یک‌به‌یک اختیاری در Prisma) پیاده شد؛ `npx tsc --noEmit` این الگو را تأیید کرد.
 
-### F5-3 — خروج کامل: آزادسازی کارت + خروج زیرمجموعه‌ی گروه
-- [ ] `exitPerson`/`exitGroup` موجود: آزادسازی کارت (`status=RETURNED, returnedAt, personId=null`) بعد از `EXITED`.
-- [ ] تابع جدید `exitGroupMembers(tenantId, eventId, groupId, personIds[])` + `PATCH /api/reception/groups/[id]/exit-members`.
-- [ ] `registerFullExitFromGate` در `entry-service.ts` (ثبت `EntryLog(direction=OUT, exitType=FULL)` + صدازدن یکی از سه تابع بالا بر اساس `scope`).
+### F5-3 — خروج کامل: آزادسازی کارت + خروج زیرمجموعه‌ی گروه ✅
+- [x] `exitPerson`/`exitGroup` موجود: آزادسازی کارت (`status=RETURNED, returnedAt, personId=null`) بعد از `EXITED`.
+- [x] تابع جدید `exitGroupMembers(tenantId, eventId, groupId, personIds[])` + `PATCH /api/reception/groups/[id]/exit-members`.
+- [x] `registerFullExitFromGate` در `entry-service.ts` (ثبت `EntryLog(direction=OUT, exitType=FULL)` + صدازدن یکی از سه تابع بالا بر اساس `scope`).
+- **پیاده‌سازی:** `releaseCardsForPersons` (هلپر داخلی `group-service.ts`، درون همان تراکنش `exitPerson`/`exitGroup`/`exitGroupMembers` صدا زده می‌شود) کارت‌های `ASSIGNED` فرد(های) خروجی را `RETURNED`+`returnedAt`+`personId=null` می‌کند. `exitGroupMembers` هیچ محدودیتی روی خروج مستقل سرپرست اعمال نمی‌کند (طبق تصمیم صریح سند طرح).
 
-### F5-4 — API گیت
-- [ ] `POST /api/gate/scan` (lookup فقط)، `POST /api/gate/exits` (`mode: TEMPORARY | FULL`)؛ `POST /api/gate/entries` موجود بدون تغییر رفتار بیرونی.
+### F5-4 — API گیت ✅
+- [x] `POST /api/gate/scan` (lookup فقط)، `POST /api/gate/exits` (`mode: TEMPORARY | FULL`)؛ `POST /api/gate/entries` موجود بدون تغییر رفتار بیرونی.
+- **پیاده‌سازی:** `lib/validations/gate.ts`: `scanCardSchema`، `gateExitSchema` (`z.discriminatedUnion('mode', ...)` برای دو شکل بدنه‌ی متفاوت TEMPORARY/FULL)، `exitGroupMembersSchema`. هر دو route با RBAC `[ADMIN, GATE]` مثل `entries` موجود؛ کد ملی/شماره کارت در body.
 
 ### F5-5 — UI گیت: دیالوگ خروج
 - [ ] `gate-panel.tsx`: بعد از اسکن، اگر `action==='EXIT_CHOICE'` دیالوگ جدید `gate-exit-dialog.tsx` باز شود (تب/رادیوی خروج موقت با ورودی ساعت + پیش‌فرض‌های ۱/۲/۳/۶/۱۲/۲۴ و نمایش هشدار وعده؛ تب/رادیوی خروج کامل با گزینه‌ی فرد/کل گروه/چند نفر خاص + تایید نهایی).

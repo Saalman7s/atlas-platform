@@ -1,5 +1,17 @@
-import { db, PersonStatus } from '@/lib/db'
+import { db, CardStatus, PersonStatus } from '@/lib/db'
 import type { AddMemberValues, CreateGroupValues, UpdatePersonValues } from '@/lib/validations/reception'
+
+/**
+ * BR-14: بعد از خروج کامل، کارتِ فرد (اگر داشت) باید آزاد/باطل شود وگرنه همچنان ASSIGNED می‌ماند
+ * و می‌تواند در Gate اسکن شود — امنیت: کارتِ فرد خارج‌شده دیگر قابل استفاده نیست.
+ */
+async function releaseCardsForPersons(tx: Parameters<Parameters<typeof db.$transaction>[0]>[0], personIds: string[]) {
+  if (personIds.length === 0) return
+  await tx.card.updateMany({
+    where: { personId: { in: personIds }, status: CardStatus.ASSIGNED },
+    data: { status: CardStatus.RETURNED, returnedAt: new Date(), personId: null },
+  })
+}
 
 export async function findGroupByNationalCode(tenantId: string, eventId: string, nationalCode: string) {
   const supervisor = await db.person.findFirst({
@@ -170,19 +182,51 @@ export async function exitPerson(tenantId: string, eventId: string, personId: st
   if (!person) throw new Error('NOT_FOUND: میهمان یافت نشد')
   if (person.status !== PersonStatus.ADMITTED) throw new Error('فقط میهمانان پذیرش‌شده قابل خروج هستند')
 
-  return db.person.update({
-    where: { id: personId },
-    data: { status: PersonStatus.EXITED, exitedAt: new Date() },
+  return db.$transaction(async (tx) => {
+    const updated = await tx.person.update({
+      where: { id: personId },
+      data: { status: PersonStatus.EXITED, exitedAt: new Date() },
+    })
+    await releaseCardsForPersons(tx, [personId])
+    return updated
   })
 }
 
 export async function exitGroup(tenantId: string, eventId: string, groupId: string) {
   await getGroupOrThrow(tenantId, eventId, groupId)
-  await db.person.updateMany({
-    where: { tenantId, eventId, groupId, status: PersonStatus.ADMITTED },
-    data: { status: PersonStatus.EXITED, exitedAt: new Date() },
+  return db.$transaction(async (tx) => {
+    const members = await tx.person.findMany({
+      where: { tenantId, eventId, groupId, status: PersonStatus.ADMITTED },
+      select: { id: true },
+    })
+    await tx.person.updateMany({
+      where: { tenantId, eventId, groupId, status: PersonStatus.ADMITTED },
+      data: { status: PersonStatus.EXITED, exitedAt: new Date() },
+    })
+    await releaseCardsForPersons(tx, members.map((m) => m.id))
+    return getGroupDetail(tenantId, eventId, groupId)
   })
-  return getGroupDetail(tenantId, eventId, groupId)
+}
+
+/**
+ * خروج زیرمجموعه‌ی انتخابی از اعضای گروه (شامل احتمالاً خود سرپرست) — دقیقاً مثل exitGroup ولی
+ * فقط روی personIds داده‌شده. محدودیتی روی خروج مستقل سرپرست اعمال نمی‌شود (طبق طرح، تصمیم:
+ * سرپرست می‌تواند به‌تنهایی هم خارج شود؛ UI هشدار نمایشی می‌دهد نه این سرویس).
+ */
+export async function exitGroupMembers(tenantId: string, eventId: string, groupId: string, personIds: string[]) {
+  await getGroupOrThrow(tenantId, eventId, groupId)
+  return db.$transaction(async (tx) => {
+    const members = await tx.person.findMany({
+      where: { tenantId, eventId, groupId, id: { in: personIds }, status: PersonStatus.ADMITTED },
+      select: { id: true },
+    })
+    await tx.person.updateMany({
+      where: { tenantId, eventId, groupId, id: { in: personIds }, status: PersonStatus.ADMITTED },
+      data: { status: PersonStatus.EXITED, exitedAt: new Date() },
+    })
+    await releaseCardsForPersons(tx, members.map((m) => m.id))
+    return getGroupDetail(tenantId, eventId, groupId)
+  })
 }
 
 export async function updatePerson(
