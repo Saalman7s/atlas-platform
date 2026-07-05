@@ -27,7 +27,7 @@ services:
       args:
         APP_NAME: etebar
     container_name: atlas-etebar-prod
-    image: registry.aatilis.ir/atlas/etebar:latest
+    image: registry.aatilis.ir/atlas/etebar:${IMAGE_TAG:-latest}
     profiles: ["etebar"]
     restart: always
     ports:
@@ -53,7 +53,7 @@ services:
     networks:
       - atlas-prod-network
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/api/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))\""]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -72,7 +72,7 @@ services:
       args:
         APP_NAME: payroll
     container_name: atlas-payroll-prod
-    image: registry.aatilis.ir/atlas/payroll:latest
+    image: registry.aatilis.ir/atlas/payroll:${IMAGE_TAG:-latest}
     profiles: ["payroll"]
     restart: always
     ports:
@@ -108,7 +108,7 @@ services:
     networks:
       - atlas-prod-network
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/api/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))\""]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -127,7 +127,7 @@ services:
       args:
         APP_NAME: ai-print
     container_name: atlas-ai-print-prod
-    image: registry.aatilis.ir/atlas/ai-print:latest
+    image: registry.aatilis.ir/atlas/ai-print:${IMAGE_TAG:-latest}
     profiles: ["ai-print"]
     restart: always
     ports:
@@ -154,7 +154,7 @@ services:
     networks:
       - atlas-prod-network
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/api/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))\""]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -171,7 +171,7 @@ services:
       dockerfile: docker/prod/Dockerfile.api
       network: host
     container_name: atlas-ai-print-api-prod
-    image: registry.aatilis.ir/atlas/ai-print-api:latest
+    image: registry.aatilis.ir/atlas/ai-print-api:${IMAGE_TAG:-latest}
     profiles: ["ai-print", "ai-print-api"]
     restart: always
     ports:

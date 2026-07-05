@@ -1,6 +1,11 @@
 #!/bin/bash
 # Selective deployment based on git diff
-# Usage: ./scripts/turbo-deploy.sh [commit-range]
+# Usage: ./scripts/turbo-deploy.sh [commit-range] [tag]
+#
+# [tag] is the image tag to deploy (as produced by scripts/turbo-build.sh, i.e. the
+# short git SHA). Defaults to the short SHA of the current HEAD. Exported as
+# IMAGE_TAG so docker-compose.prod.yml (`image: .../<svc>:${IMAGE_TAG:-latest}`)
+# picks it up — no local re-tagging as `latest` needed.
 
 set -e
 
@@ -8,12 +13,15 @@ PROJECT_DIR="${ATLAS_DIR:-$HOME/projects/atlas-platform}"
 COMPOSE="docker compose -f $PROJECT_DIR/docker-compose.prod.yml --env-file $PROJECT_DIR/.env.production"
 RANGE="${1:-HEAD~1..HEAD}"
 
+cd "$PROJECT_DIR"
+
+export IMAGE_TAG="${2:-$(git rev-parse --short HEAD)}"
+
 echo "🚀 Atlas Turbo Deploy"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo "Commit range: $RANGE"
+echo "Image tag   : $IMAGE_TAG"
 echo ""
-
-cd "$PROJECT_DIR"
 
 # Get changed files
 CHANGED=$(git diff --name-only $RANGE 2>/dev/null || echo "")
@@ -37,9 +45,10 @@ deploy[payroll]=0
 deploy[ai-print]=0
 deploy[ai-print-api]=0
 
-# Core packages affect all services
-if echo "$CHANGED" | grep -qE "^packages/core/" || [ "$CHANGED" = "force-all" ]; then
-  echo "📦 Core packages changed → deploying all services"
+# Core packages, workspace-wide package graph pins, or the Docker build definitions
+# affect all services — none of them are scoped to a single app.
+if echo "$CHANGED" | grep -qE "^packages/core/|^packages/aatilis/|^pnpm-lock\.yaml$|^docker/" || [ "$CHANGED" = "force-all" ]; then
+  echo "📦 Core packages / lockfile / docker config changed → deploying all services"
   deploy[etebar]=1
   deploy[payroll]=1
   deploy[ai-print]=1
@@ -93,17 +102,10 @@ for svc in "${!deploy[@]}"; do
     $COMPOSE pull "$svc" || echo "⚠️  Failed to pull $svc (may not exist in registry)"
     
     echo "🔄 Restarting $svc..."
-    $COMPOSE up -d --no-build "$svc"
-    
-    # Wait for health check
-    echo "⏳ Waiting for $svc to be healthy..."
-    sleep 5
-    
-    # Check container status
-    if $COMPOSE ps "$svc" | grep -q "Up"; then
+    if $COMPOSE up -d --no-build --wait --wait-timeout 120 "$svc"; then
       echo "✅ $svc deployed successfully"
     else
-      echo "❌ $svc failed to start"
+      echo "❌ $svc failed to become healthy"
       $COMPOSE logs --tail 50 "$svc"
       exit 1
     fi
