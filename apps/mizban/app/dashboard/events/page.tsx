@@ -24,7 +24,22 @@ export default async function EventsPage() {
             <p className="text-sm text-muted-foreground">در هر لحظه فقط یک دوره می‌تواند فعال باشد</p>
           </ToolbarHeading>
           <ToolbarActions>
-            <NewEventButton defaultCardStart={settings?.defaultCardStart} defaultCardCount={settings?.defaultCardCount} />
+            <NewEventButton
+              defaultCardStart={settings?.defaultCardStart}
+              defaultCardCount={settings?.defaultCardCount}
+              defaultMeals={
+                settings
+                  ? {
+                      breakfastStart: settings.defaultBreakfastStart,
+                      breakfastEnd: settings.defaultBreakfastEnd,
+                      lunchStart: settings.defaultLunchStart,
+                      lunchEnd: settings.defaultLunchEnd,
+                      dinnerStart: settings.defaultDinnerStart,
+                      dinnerEnd: settings.defaultDinnerEnd,
+                    }
+                  : undefined
+              }
+            />
           </ToolbarActions>
         </Toolbar>
       </Container>

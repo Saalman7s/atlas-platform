@@ -3,9 +3,17 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { KeenIcon } from '@/components/ui/keenicons'
-import { EventFormSheet } from './event-form-sheet'
+import { EventFormSheet, type EventMealDefaults } from './event-form-sheet'
 
-export function NewEventButton({ defaultCardStart, defaultCardCount }: { defaultCardStart?: number; defaultCardCount?: number }) {
+export function NewEventButton({
+  defaultCardStart,
+  defaultCardCount,
+  defaultMeals,
+}: {
+  defaultCardStart?: number
+  defaultCardCount?: number
+  defaultMeals?: EventMealDefaults
+}) {
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -13,7 +21,13 @@ export function NewEventButton({ defaultCardStart, defaultCardCount }: { default
         <KeenIcon icon="plus" className="me-2" />
         دوره‌ی جدید
       </Button>
-      <EventFormSheet open={open} onOpenChange={setOpen} defaultCardStart={defaultCardStart} defaultCardCount={defaultCardCount} />
+      <EventFormSheet
+        open={open}
+        onOpenChange={setOpen}
+        defaultCardStart={defaultCardStart}
+        defaultCardCount={defaultCardCount}
+        defaultMeals={defaultMeals}
+      />
     </>
   )
 }

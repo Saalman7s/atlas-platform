@@ -30,6 +30,12 @@ interface EventRow {
   cardStart: number
   cardEnd: number
   status: string
+  breakfastStart: string
+  breakfastEnd: string
+  lunchStart: string
+  lunchEnd: string
+  dinnerStart: string
+  dinnerEnd: string
 }
 
 export function EventsTable() {
@@ -100,6 +106,12 @@ export function EventsTable() {
                   endDate: e.endDate.slice(0, 10),
                   cardStart: e.cardStart,
                   cardCount: e.cardEnd - e.cardStart + 1,
+                  breakfastStart: e.breakfastStart,
+                  breakfastEnd: e.breakfastEnd,
+                  lunchStart: e.lunchStart,
+                  lunchEnd: e.lunchEnd,
+                  dinnerStart: e.dinnerStart,
+                  dinnerEnd: e.dinnerEnd,
                 })
               }
             >

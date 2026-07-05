@@ -29,6 +29,12 @@ export async function updateSettings(tenantId: string, data: UpdateSettingsValue
         enableDeposits: data.enableDeposits,
         enableCharity: data.enableCharity,
         enableCameraScan: data.enableCameraScan,
+        defaultBreakfastStart: data.defaultBreakfastStart,
+        defaultBreakfastEnd: data.defaultBreakfastEnd,
+        defaultLunchStart: data.defaultLunchStart,
+        defaultLunchEnd: data.defaultLunchEnd,
+        defaultDinnerStart: data.defaultDinnerStart,
+        defaultDinnerEnd: data.defaultDinnerEnd,
       },
       include: { tenant: { select: { venueType: true } } },
     })

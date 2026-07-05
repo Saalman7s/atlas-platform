@@ -36,6 +36,12 @@ export function SettingsForm() {
       enableDeposits: true,
       enableCharity: false,
       enableCameraScan: false,
+      defaultBreakfastStart: '06:00',
+      defaultBreakfastEnd: '08:00',
+      defaultLunchStart: '12:00',
+      defaultLunchEnd: '14:00',
+      defaultDinnerStart: '19:00',
+      defaultDinnerEnd: '21:00',
     },
   })
 
@@ -52,6 +58,12 @@ export function SettingsForm() {
         enableDeposits: settings.enableDeposits,
         enableCharity: settings.enableCharity,
         enableCameraScan: settings.enableCameraScan,
+        defaultBreakfastStart: settings.defaultBreakfastStart,
+        defaultBreakfastEnd: settings.defaultBreakfastEnd,
+        defaultLunchStart: settings.defaultLunchStart,
+        defaultLunchEnd: settings.defaultLunchEnd,
+        defaultDinnerStart: settings.defaultDinnerStart,
+        defaultDinnerEnd: settings.defaultDinnerEnd,
       })
     }
   }, [data, reset])
@@ -123,6 +135,43 @@ export function SettingsForm() {
               <Label htmlFor="defaultCardCount">تعداد کارت <span className="text-destructive">*</span></Label>
               <Input id="defaultCardCount" type="number" min={1} {...register('defaultCardCount', { valueAsNumber: true })} />
               <FieldError message={errors.defaultCardCount?.message} />
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground mt-2">این بازه فقط پیش‌فرض دوره‌های جدید است؛ هر دوره می‌تواند بازه‌ی خودش را داشته باشد.</p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardHeading>
+            <CardTitle>بازه‌ی پیش‌فرض وعده‌های غذایی</CardTitle>
+          </CardHeading>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <Label>صبحانه</Label>
+              <div className="flex items-center gap-2">
+                <Input type="time" {...register('defaultBreakfastStart')} />
+                <span className="text-muted-foreground text-xs">تا</span>
+                <Input type="time" {...register('defaultBreakfastEnd')} />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>ناهار</Label>
+              <div className="flex items-center gap-2">
+                <Input type="time" {...register('defaultLunchStart')} />
+                <span className="text-muted-foreground text-xs">تا</span>
+                <Input type="time" {...register('defaultLunchEnd')} />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>شام</Label>
+              <div className="flex items-center gap-2">
+                <Input type="time" {...register('defaultDinnerStart')} />
+                <span className="text-muted-foreground text-xs">تا</span>
+                <Input type="time" {...register('defaultDinnerEnd')} />
+              </div>
             </div>
           </div>
           <p className="text-xs text-muted-foreground mt-2">این بازه فقط پیش‌فرض دوره‌های جدید است؛ هر دوره می‌تواند بازه‌ی خودش را داشته باشد.</p>

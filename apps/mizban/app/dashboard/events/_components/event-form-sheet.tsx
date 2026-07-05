@@ -31,6 +31,30 @@ export type EventFormValues = {
   endDate: string
   cardStart: number
   cardCount: number
+  breakfastStart: string
+  breakfastEnd: string
+  lunchStart: string
+  lunchEnd: string
+  dinnerStart: string
+  dinnerEnd: string
+}
+
+export type EventMealDefaults = {
+  breakfastStart: string
+  breakfastEnd: string
+  lunchStart: string
+  lunchEnd: string
+  dinnerStart: string
+  dinnerEnd: string
+}
+
+const FALLBACK_MEAL_DEFAULTS: EventMealDefaults = {
+  breakfastStart: '06:00',
+  breakfastEnd: '08:00',
+  lunchStart: '12:00',
+  lunchEnd: '14:00',
+  dinnerStart: '19:00',
+  dinnerEnd: '21:00',
 }
 
 export function EventFormSheet({
@@ -39,16 +63,19 @@ export function EventFormSheet({
   event,
   defaultCardStart,
   defaultCardCount,
+  defaultMeals,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   event?: EventFormValues | null
   defaultCardStart?: number
   defaultCardCount?: number
+  defaultMeals?: EventMealDefaults
 }) {
   const createMutation = useCreateEvent()
   const updateMutation = useUpdateEvent(event?.id ?? '')
   const isEdit = !!event?.id
+  const meals = defaultMeals ?? FALLBACK_MEAL_DEFAULTS
 
   const { register, handleSubmit, setValue, watch, reset, formState: { errors } } = useForm<CreateEventValues>({
     resolver: zodResolver(createEventSchema),
@@ -58,6 +85,7 @@ export function EventFormSheet({
       endDate: '',
       cardStart: defaultCardStart ?? 100,
       cardCount: defaultCardCount ?? 500,
+      ...meals,
     },
   })
 
@@ -65,11 +93,23 @@ export function EventFormSheet({
     if (open) {
       reset(
         event
-          ? { name: event.name, startDate: event.startDate, endDate: event.endDate, cardStart: event.cardStart, cardCount: event.cardCount }
-          : { name: '', startDate: '', endDate: '', cardStart: defaultCardStart ?? 100, cardCount: defaultCardCount ?? 500 }
+          ? {
+              name: event.name,
+              startDate: event.startDate,
+              endDate: event.endDate,
+              cardStart: event.cardStart,
+              cardCount: event.cardCount,
+              breakfastStart: event.breakfastStart,
+              breakfastEnd: event.breakfastEnd,
+              lunchStart: event.lunchStart,
+              lunchEnd: event.lunchEnd,
+              dinnerStart: event.dinnerStart,
+              dinnerEnd: event.dinnerEnd,
+            }
+          : { name: '', startDate: '', endDate: '', cardStart: defaultCardStart ?? 100, cardCount: defaultCardCount ?? 500, ...meals }
       )
     }
-  }, [open, event, defaultCardStart, defaultCardCount, reset])
+  }, [open, event, defaultCardStart, defaultCardCount, meals, reset])
 
   async function onSubmit(values: CreateEventValues) {
     if (isEdit) {
@@ -120,6 +160,35 @@ export function EventFormSheet({
             <p className="text-xs text-muted-foreground">
               بازه‌ی شماره کارت: {watch('cardStart') || 0} تا {(watch('cardStart') || 0) + (watch('cardCount') || 0) - 1}
             </p>
+            <div className="space-y-3">
+              <Label>بازه‌ی وعده‌های غذایی این دوره</Label>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="breakfastStart" className="text-xs font-normal">شروع صبحانه</Label>
+                  <Input id="breakfastStart" type="time" {...register('breakfastStart')} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="breakfastEnd" className="text-xs font-normal">پایان صبحانه</Label>
+                  <Input id="breakfastEnd" type="time" {...register('breakfastEnd')} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="lunchStart" className="text-xs font-normal">شروع ناهار</Label>
+                  <Input id="lunchStart" type="time" {...register('lunchStart')} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="lunchEnd" className="text-xs font-normal">پایان ناهار</Label>
+                  <Input id="lunchEnd" type="time" {...register('lunchEnd')} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="dinnerStart" className="text-xs font-normal">شروع شام</Label>
+                  <Input id="dinnerStart" type="time" {...register('dinnerStart')} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="dinnerEnd" className="text-xs font-normal">پایان شام</Label>
+                  <Input id="dinnerEnd" type="time" {...register('dinnerEnd')} />
+                </div>
+              </div>
+            </div>
           </form>
         </SheetBody>
         <SheetFooter>

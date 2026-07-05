@@ -34,6 +34,12 @@ export async function createEvent(tenantId: string, data: CreateEventValues) {
       cardStart,
       cardEnd: cardStart + cardCount - 1,
       status: EventStatus.DRAFT,
+      breakfastStart: data.breakfastStart ?? settings?.defaultBreakfastStart ?? '06:00',
+      breakfastEnd: data.breakfastEnd ?? settings?.defaultBreakfastEnd ?? '08:00',
+      lunchStart: data.lunchStart ?? settings?.defaultLunchStart ?? '12:00',
+      lunchEnd: data.lunchEnd ?? settings?.defaultLunchEnd ?? '14:00',
+      dinnerStart: data.dinnerStart ?? settings?.defaultDinnerStart ?? '19:00',
+      dinnerEnd: data.dinnerEnd ?? settings?.defaultDinnerEnd ?? '21:00',
     },
   })
 }
@@ -48,6 +54,12 @@ export async function updateEvent(tenantId: string, id: string, data: UpdateEven
       endDate: new Date(data.endDate),
       cardStart: data.cardStart,
       cardEnd: data.cardStart + data.cardCount - 1,
+      breakfastStart: data.breakfastStart,
+      breakfastEnd: data.breakfastEnd,
+      lunchStart: data.lunchStart,
+      lunchEnd: data.lunchEnd,
+      dinnerStart: data.dinnerStart,
+      dinnerEnd: data.dinnerEnd,
     },
   })
 }

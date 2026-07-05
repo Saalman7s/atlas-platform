@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 const isoDate = z.string().refine((v) => !isNaN(Date.parse(v)), 'تاریخ نامعتبر است')
+const hhmm = z.string().regex(/^\d{2}:\d{2}$/, 'قالب زمان باید HH:mm باشد')
 
 export const createEventSchema = z
   .object({
@@ -9,6 +10,12 @@ export const createEventSchema = z
     endDate: isoDate,
     cardStart: z.number().int().min(1, 'شماره شروع کارت باید حداقل ۱ باشد'),
     cardCount: z.number().int().min(1, 'تعداد کارت باید حداقل ۱ باشد'),
+    breakfastStart: hhmm,
+    breakfastEnd: hhmm,
+    lunchStart: hhmm,
+    lunchEnd: hhmm,
+    dinnerStart: hhmm,
+    dinnerEnd: hhmm,
   })
   .refine((v) => new Date(v.endDate) >= new Date(v.startDate), {
     message: 'تاریخ پایان باید بعد از تاریخ شروع باشد',
