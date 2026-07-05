@@ -46,9 +46,6 @@ COPY packages/tsconfig.base.json packages/tsconfig.base.json
 # location), so turbo prune does not include it. Copy it explicitly.
 COPY packages/core/database/prisma/ai-print packages/core/database/prisma/ai-print
 
-# Remove TypeScript project references to fix Docker build
-RUN find packages -name "tsconfig.json" -type f -exec sed -i '/"references":/,/\]/d' {} \;
-
 # Generate the Prisma client (output path is defined in the schema's
 # generator block, resolving into node_modules/@prisma/ai-print-client)
 RUN cd packages/core/database && npx prisma generate --schema=prisma/ai-print/schema.prisma
