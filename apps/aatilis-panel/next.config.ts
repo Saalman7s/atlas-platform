@@ -9,7 +9,9 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   
   turbopack: { root: resolve(currentDir, '../..') },
-  
+
+  serverExternalPackages: ['ssh2', 'sharp'],
+
   transpilePackages: [
     '@atlas/auth',
     '@atlas/config',

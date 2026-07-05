@@ -13,6 +13,13 @@
       "runtimeArgs": ["--filter", "@atlas/ai-print", "dev"],
       "port": 3004,
       "autoPort": true
+    },
+    {
+      "name": "payroll",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@atlas/payroll", "dev"],
+      "port": 3007,
+      "autoPort": true
     }
   ]
 }

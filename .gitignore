@@ -128,3 +128,6 @@ public/uploads/
 # Mizban standalone backups
 # ===========================
 /backups/
+
+# Local docker buildx cache (docker/docker-bake.hcl)
+.buildcache/

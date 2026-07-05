@@ -1,34 +1,53 @@
-# ── Stage 1: builder (build all workspace packages) ───────
+# syntax=docker/dockerfile:1.7-labs
+# ── Stage 1: pruner (turbo prune to the real dependency closure) ──
+FROM 192.168.1.72:5001/node:22-bookworm AS pruner
+ARG NPM_REGISTRY=http://192.168.1.72:8081/repository/npm/
+RUN npm install -g turbo@2.9.14 --registry ${NPM_REGISTRY}
+WORKDIR /app
+COPY . .
+RUN turbo prune @atlas/ai-print-api --docker
+
+# ── Stage 2: builder (install + build only the pruned closure) ────
 FROM 192.168.1.72:5001/node:22-bookworm AS builder
 ARG NPM_REGISTRY=http://192.168.1.72:8081/repository/npm/
 RUN npm install -g pnpm@11.5.0 --registry ${NPM_REGISTRY}
 WORKDIR /app
-
-# Copy workspace config
-COPY package.json pnpm-workspace.yaml turbo.json pnpm-lock.yaml ./
-COPY docker/.npmrc .npmrc
 
 # Copy Prisma engines
 COPY .prisma-engines/schema-engine-debian-openssl-3.0.x    /prisma-engines/schema-engine
 COPY .prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node /prisma-engines/libquery_engine.so.node
 RUN chmod +x /prisma-engines/schema-engine
 
-# Set Prisma env vars
+# Set Prisma env vars. CHECKPOINT_DISABLE turns off the CLI's own
+# update-check network call, made on every `prisma` invocation below and by
+# entrypoint.api.sh's `migrate deploy` at container start.
 ENV PRISMA_SCHEMA_ENGINE_BINARY=/prisma-engines/schema-engine
 ENV PRISMA_QUERY_ENGINE_LIBRARY=/prisma-engines/libquery_engine.so.node
 ENV PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1
 ENV PRISMA_GENERATE_SKIP_AUTOINSTALL=true
+ENV PRISMA_SKIP_POSTINSTALL_GENERATE=true
+ENV CHECKPOINT_DISABLE=1
 
-# Copy entire workspace source
-COPY . .
+# Install deps for the pruned closure only (manifests → cacheable layer)
+COPY --from=pruner /app/out/json/ .
+COPY docker/.npmrc .npmrc
+RUN pnpm install --frozen-lockfile --registry ${NPM_REGISTRY}
 
-# Remove TypeScript project references to fix Docker build
-RUN find packages -name "tsconfig.json" -type f -exec sed -i '/"references":/,/\]/d' {} \;
+# Bring in the pruned source
+COPY --from=pruner /app/out/full/ .
 
-# Install all dependencies (hoisted so root node_modules has all packages directly)
-RUN pnpm install --frozen-lockfile --node-linker=hoisted --registry ${NPM_REGISTRY}
+# Shared tsconfig base is a loose file at packages/ root (not part of any
+# package.json), so turbo prune's package-graph walk does not copy it.
+COPY packages/tsconfig.base.json packages/tsconfig.base.json
 
-# Generate Prisma client
+# The canonical Prisma schema lives outside the ai-print-api dependency
+# graph (packages/core/database is not a package.json dependency of
+# @atlas/ai-print-api — it is only used as the source-of-truth schema
+# location), so turbo prune does not include it. Copy it explicitly.
+COPY packages/core/database/prisma/ai-print packages/core/database/prisma/ai-print
+
+# Generate the Prisma client (output path is defined in the schema's
+# generator block, resolving into node_modules/@prisma/ai-print-client)
 RUN cd packages/core/database && npx prisma generate --schema=prisma/ai-print/schema.prisma
 
 # Avoid stale TypeScript incremental metadata from the build context making tsc
@@ -36,36 +55,45 @@ RUN cd packages/core/database && npx prisma generate --schema=prisma/ai-print/sc
 RUN find packages services/ai-print-api -name "*.tsbuildinfo" -delete && \
     find packages/ai-print packages/core/wp services/ai-print-api -type d -name dist -prune -exec rm -rf {} +
 
-# Build all workspace packages using Turborepo
+# Build only @atlas/ai-print-api and its workspace dependencies
 RUN pnpm turbo run build --filter=@atlas/ai-print-api...
 
-# Replace workspace symlinks with actual built packages
-RUN rm -rf /app/node_modules/@atlas/wp && \
-    mkdir -p /app/node_modules/@atlas && \
-    cp -r /app/packages/core/wp /app/node_modules/@atlas/wp && \
-    rm -rf /app/node_modules/@aipp && \
-    mkdir -p /app/node_modules/@aipp && \
-    cp -r /app/packages/ai-print/core /app/node_modules/@aipp/core && \
-    cp -r /app/packages/ai-print/prompt-engine /app/node_modules/@aipp/prompt-engine && \
-    cp -r /app/packages/ai-print/ai-providers /app/node_modules/@aipp/ai-providers && \
-    cp -r /app/packages/ai-print/image-pipeline /app/node_modules/@aipp/image-pipeline
+# Deploy the real production dependency closure of ai-print-api into /out.
+# Now that node-linker=isolated + injectWorkspacePackages are in effect
+# (pnpm-workspace.yaml / .npmrc), `pnpm deploy` can prune per-package instead
+# of copying the whole hoisted store — no more --legacy flag needed.
+RUN pnpm --filter=@atlas/ai-print-api deploy --prod /out
 
-# ── Stage 2: runner (minimal production image) ────────────
-FROM 192.168.1.72:5001/node:22-bookworm AS runner
+# The generated Prisma client is not a package.json dependency (it is a
+# build artifact written into the workspace root node_modules), so
+# `pnpm deploy` does not carry it over — copy it in explicitly.
+RUN mkdir -p /out/node_modules/@prisma && \
+    cp -r node_modules/@prisma/ai-print-client /out/node_modules/@prisma/ai-print-client
+
+# Built output + schema/migrations (belt-and-suspenders: `pnpm deploy`
+# packing may not include gitignored dist/ or the prisma dir on its own).
+RUN cp -r services/ai-print-api/dist /out/dist && \
+    cp -r services/ai-print-api/prisma /out/prisma
+
+# ── Stage 3: runner (minimal production image) ────────────
+FROM 192.168.1.72:5001/node:22-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=4010
 ENV HOSTNAME=0.0.0.0
 
+# openssl provides libssl3/libcrypto3 required by the Prisma engines;
+# curl is required by the HEALTHCHECK below
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openssl ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+
 # Create non-root user
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nestjs
 
-# Copy built app and node_modules
-COPY --from=builder --chown=nestjs:nodejs /app/services/ai-print-api/dist ./dist
-COPY --from=builder --chown=nestjs:nodejs /app/services/ai-print-api/package.json ./package.json
-COPY --from=builder --chown=nestjs:nodejs /app/services/ai-print-api/prisma ./prisma
-COPY --from=builder --chown=nestjs:nodejs /app/node_modules ./node_modules
+# Copy the deployed production closure (package.json, node_modules, dist, prisma)
+COPY --from=builder --chown=nestjs:nodejs /out/ ./
 
 # Copy Prisma engines for runtime
 COPY --from=builder --chown=nestjs:nodejs /prisma-engines/libquery_engine.so.node /prisma-engines/libquery_engine.so.node
@@ -73,6 +101,7 @@ COPY --from=builder --chown=nestjs:nodejs /prisma-engines/schema-engine         
 ENV PRISMA_QUERY_ENGINE_LIBRARY=/prisma-engines/libquery_engine.so.node
 ENV PRISMA_SCHEMA_ENGINE_BINARY=/prisma-engines/schema-engine
 ENV PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1
+ENV CHECKPOINT_DISABLE=1
 
 COPY docker/prod/entrypoint.api.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh

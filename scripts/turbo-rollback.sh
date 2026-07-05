@@ -37,32 +37,23 @@ echo ""
 
 cd "$PROJECT_DIR"
 
-# Pull specific tag
+# Rollback = point IMAGE_TAG at the previous SHA and let compose pull/recreate that
+# exact image — never re-tag it as `latest` locally (that would make the next
+# ordinary deploy of `latest` ambiguous with this rollback tag).
+export IMAGE_TAG="$TAG"
+
 echo "📥 Pulling $REGISTRY/$SERVICE:$TAG..."
-docker pull "$REGISTRY/$SERVICE:$TAG"
+$COMPOSE pull "$SERVICE"
 
-# Tag as latest locally
-echo "🏷️  Tagging as latest..."
-docker tag "$REGISTRY/$SERVICE:$TAG" "$REGISTRY/$SERVICE:latest"
-
-# Stop current container
-echo "🛑 Stopping current $SERVICE..."
-$COMPOSE stop "$SERVICE"
-
-# Start with rolled-back image
 echo "🚀 Starting $SERVICE with tag $TAG..."
-$COMPOSE up -d --no-build "$SERVICE"
-
-# Wait and check health
-echo "⏳ Waiting for service to start..."
-sleep 5
-
-if $COMPOSE ps "$SERVICE" | grep -q "Up"; then
+if $COMPOSE up -d --no-build --wait --wait-timeout 120 "$SERVICE"; then
   echo ""
   echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
   echo "✅ Rollback successful!"
   echo ""
   echo "$SERVICE is now running version $TAG"
+  echo "⚠️  Keep IMAGE_TAG=$TAG set (e.g. in .env.production) until the next intentional"
+  echo "   deploy, or a plain 'docker compose up' will fall back to latest."
 else
   echo ""
   echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

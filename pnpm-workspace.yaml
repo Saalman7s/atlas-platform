@@ -4,10 +4,11 @@ packages:
   - 'services/*'
   - 'packages/ai-print/*'
   - 'packages/aatilis/*'
+injectWorkspacePackages: true
 allowBuilds:
   '@nestjs/core': true
   '@prisma/client': true
-  '@prisma/engines': true
+  '@prisma/engines': false
   cpu-features: true
   esbuild: true
   msgpackr-extract: true
@@ -16,13 +17,26 @@ allowBuilds:
   ssh2: true
   unrs-resolver: true
 
+# @prisma/engines is deliberately NOT in this allow-list: its postinstall
+# unconditionally calls fetch-engine's download() (regardless of
+# PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING/PRISMA_GENERATE_SKIP_AUTOINSTALL,
+# which it doesn't read at all), violating the platform's offline-engines
+# requirement and hanging for minutes on restricted networks. Engine
+# binaries are supplied manually via .prisma-engines/ + the
+# PRISMA_SCHEMA_ENGINE_BINARY/PRISMA_QUERY_ENGINE_LIBRARY env vars, so its
+# postinstall has nothing useful to do — skip it entirely.
 onlyBuiltDependencies:
   - '@prisma/client'
-  - '@prisma/engines'
   - esbuild
   - prisma
   - sharp
   - unrs-resolver
+
+# Explicit acknowledgment that @prisma/engines' build script is skipped on
+# purpose (see comment above) — otherwise pnpm >=11 fails the install with
+# ERR_PNPM_IGNORED_BUILDS instead of silently skipping it.
+ignoredBuiltDependencies:
+  - '@prisma/engines'
 
 overrides:
   '@babel/parser': '7.29.0'
