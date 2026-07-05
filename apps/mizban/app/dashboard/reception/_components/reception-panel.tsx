@@ -2,7 +2,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Card, CardContent, CardHeader, CardHeading, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ import { useLookupNationalCode } from '@/hooks/use-reception'
 import { CameraScanDialog } from '@/components/common/camera-scan-dialog'
 import { ExistingGroupCard } from './existing-group-card'
 import { SupervisorForm } from './supervisor-form'
+import { CardHeader } from '@atlas/ui'
 
 type LookupResult = {
   found: boolean
@@ -19,7 +20,7 @@ type LookupResult = {
   justCreated?: boolean
 }
 
-export function ReceptionPanel({ eventName, enableCameraScan }: { eventName: string; enableCameraScan: boolean }) {
+export function ReceptionPanel({ enableCameraScan }: { enableCameraScan: boolean }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [nationalCode, setNationalCode] = useState('')
   const [inputError, setInputError] = useState<string | null>(null)
@@ -53,14 +54,10 @@ export function ReceptionPanel({ eventName, enableCameraScan }: { eventName: str
   return (
     <div className="space-y-5">
       <Card>
-        <CardHeader>
-          <CardHeading>
-            <CardTitle>دوره‌ی جاری: {eventName}</CardTitle>
-          </CardHeading>
-        </CardHeader>
+        <CardHeader>کد ملی سرپرست</CardHeader>
         <CardContent>
           <div className="max-w-sm space-y-1.5">
-            <Label htmlFor="nationalCode">کد ملی سرپرست</Label>
+            <Label htmlFor="nationalCode"></Label>
             <div className="flex items-center gap-2">
               <Input
                 id="nationalCode"

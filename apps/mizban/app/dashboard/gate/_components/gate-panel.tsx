@@ -30,7 +30,7 @@ type EntryResult = {
   person: EntryPerson
 }
 
-export function GatePanel({ eventName, enableCameraScan }: { eventName: string; enableCameraScan: boolean }) {
+export function GatePanel({ enableCameraScan }: { enableCameraScan: boolean }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [cardNumber, setCardNumber] = useState('')
   const [inputError, setInputError] = useState<string | null>(null)
@@ -79,14 +79,10 @@ export function GatePanel({ eventName, enableCameraScan }: { eventName: string; 
   return (
     <div className="space-y-5">
       <Card>
-        <CardHeader>
-          <CardHeading>
-            <CardTitle>دوره‌ی جاری: {eventName}</CardTitle>
-          </CardHeading>
-        </CardHeader>
+        <CardHeader>شماره کارت تردد</CardHeader>
         <CardContent>
           <div className="max-w-sm space-y-1.5">
-            <Label htmlFor="cardNumber">شماره کارت تردد</Label>
+            <Label htmlFor="cardNumber"></Label>
             <div className="flex items-center gap-2">
               <Input
                 id="cardNumber"

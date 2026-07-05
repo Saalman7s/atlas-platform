@@ -115,6 +115,7 @@ export async function addMemberToGroup(
       gender: data.gender,
       ageGroup: data.ageGroup,
       relationToSupervisor: data.relationToSupervisor || null,
+      mobile: data.mobile || null,
       isSupervisor: false,
       createdById,
     },

@@ -19,7 +19,7 @@ export default async function VehiclesPage() {
           <ToolbarHeading>
             <ToolbarTitle>وسایل نقلیه</ToolbarTitle>
             <p className="text-sm text-muted-foreground">
-              جست‌وجوی خودرو با پلاک برای پیدا کردن خودرو و صاحبش
+              جست‌وجوی خودرو با پلاک برای پیدا کردن خودرو و صاحب آن
             </p>
           </ToolbarHeading>
         </Toolbar>

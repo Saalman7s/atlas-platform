@@ -26,6 +26,7 @@ export interface GroupMemberRow {
   photoUrl?: string | null
   createdAt: string | Date
   card?: CardInfo
+  mobile: string
 }
 
 function CardBadge({ card }: { card: CardInfo }) {
@@ -79,6 +80,13 @@ export function GroupMembersTable({ members }: { members: GroupMemberRow[] }) {
       enableSorting: false,
     },
     {
+      id: 'mobilePhone',
+      header: ({ column }) => <DataGridColumnHeader title="موبایل" column={column} />,
+      cell: ({ row }) => <span className="font-mono text-xs text-secondary-foreground">{row.original.mobile ?? '—'}</span>,
+      size: 120,
+      enableSorting: false,
+    },
+    {
       id: 'card',
       header: ({ column }) => <DataGridColumnHeader title="کارت" column={column} />,
       cell: ({ row }) => (row.original.ageGroup === 'OVER_10' ? <CardBadge card={row.original.card ?? null} /> : <span>—</span>),
@@ -87,7 +95,7 @@ export function GroupMembersTable({ members }: { members: GroupMemberRow[] }) {
     },
     {
       id: 'createdAt',
-      header: ({ column }) => <DataGridColumnHeader title="زمان ثبت" column={column} />,
+      header: ({ column }) => <DataGridColumnHeader title="زمان پذیرش" column={column} />,
       cell: ({ row }) => <span className="text-xs text-secondary-foreground">{toJalaliDateTime(row.original.createdAt)}</span>,
       size: 150,
       enableSorting: false,
@@ -106,7 +114,7 @@ export function GroupMembersTable({ members }: { members: GroupMemberRow[] }) {
       <Card>
         <CardHeader>
           <CardHeading>
-            <CardTitle>اعضای گروه ({members.length})</CardTitle>
+            <CardTitle>اعضای گروه ({members.length} نفر)</CardTitle>
           </CardHeading>
         </CardHeader>
         <CardTable>

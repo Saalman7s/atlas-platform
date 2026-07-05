@@ -39,6 +39,7 @@ export function MemberForm({
       gender: 'MALE',
       ageGroup: 'OVER_10',
       relationToSupervisor: '',
+      mobile: '',
       nationalCode: '',
     },
   })
@@ -118,6 +119,13 @@ export function MemberForm({
           <Label htmlFor="memberNationalCode">کد ملی (اختیاری)</Label>
           <Input id="memberNationalCode" inputMode="numeric" maxLength={10} dir="ltr" {...register('nationalCode')} />
           <FieldError message={errors.nationalCode?.message} />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="memberMobile">شماره موبایل (اختیاری)</Label>
+          <Input id="memberMobile" dir="ltr" placeholder="09xxxxxxxxx" {...register('mobile')} />
+          <FieldError message={errors.mobile?.message} />
         </div>
       </div>
       <div className="flex justify-end gap-2">

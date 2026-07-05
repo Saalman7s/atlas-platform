@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { ProvinceCitySelect } from '@atlas/ui'
 import { PersonPhotoField } from '@/components/common/person-photo-field'
 import { createGroupSchema, type CreateGroupValues } from '@/lib/validations/reception'
 import { useCreateGroup, useUploadPersonPhoto } from '@/hooks/use-reception'
@@ -30,7 +31,7 @@ export function SupervisorForm({
   const uploadPhoto = useUploadPersonPhoto()
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null)
 
-  const { register, control, handleSubmit, reset, formState: { errors } } = useForm<CreateGroupValues>({
+  const { register, control, watch, setValue, handleSubmit, reset, formState: { errors } } = useForm<CreateGroupValues>({
     resolver: zodResolver(createGroupSchema),
     defaultValues: {
       nationalCode,
@@ -135,36 +136,34 @@ export function SupervisorForm({
               <FieldError message={errors.ageGroup?.message} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="province">استان</Label>
-              <Input id="province" {...register('province')} />
+              <Label>نوع مدرک شناسایی</Label>
+              <Controller
+                control={control}
+                name="idDocType"
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(idDocTypeLabels).map(([value, label]) => (
+                        <SelectItem key={value} value={value}>{label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="city">شهر</Label>
-              <Input id="city" {...register('city')} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="address">آدرس</Label>
-              <Input id="address" {...register('address')} />
-            </div>
-          </div>
+          <ProvinceCitySelect
+            province={watch('province') ?? ''}
+            city={watch('city') ?? ''}
+            onProvinceChange={(v) => setValue('province', v)}
+            onCityChange={(v) => setValue('city', v)}
+            provinceError={errors.province?.message}
+            cityError={errors.city?.message}
+          />
           <div className="space-y-1.5">
-            <Label>نوع مدرک شناسایی</Label>
-            <Controller
-              control={control}
-              name="idDocType"
-              render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {Object.entries(idDocTypeLabels).map(([value, label]) => (
-                      <SelectItem key={value} value={value}>{label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            />
+            <Label htmlFor="address">آدرس</Label>
+            <Input id="address" {...register('address')} />
           </div>
           <div className="flex justify-end">
             <Button type="submit" variant="primary" disabled={createMutation.isPending || uploadPhoto.isPending}>

@@ -27,7 +27,7 @@ export default async function GatePage() {
       </Container>
       <Container>
         {activeEvent ? (
-          <GatePanel eventName={activeEvent.name} enableCameraScan={settings.enableCameraScan} />
+          <GatePanel enableCameraScan={settings.enableCameraScan} />
         ) : (
           <Alert variant="destructive">
             <AlertTitle>دوره‌ی فعالی وجود ندارد</AlertTitle>

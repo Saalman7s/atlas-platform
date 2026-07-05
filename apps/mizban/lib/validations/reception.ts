@@ -34,6 +34,12 @@ export const addMemberSchema = z.object({
   gender: z.enum(['MALE', 'FEMALE']),
   ageGroup: z.enum(['UNDER_10', 'OVER_10']),
   relationToSupervisor: z.string().trim().max(50).optional().or(z.literal('')),
+  mobile: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal(''))
+    .refine((v) => !v || /^09\d{9}$/.test(v), 'شماره موبایل نامعتبر است (09xxxxxxxxx)'),
   nationalCode: z
     .string()
     .trim()

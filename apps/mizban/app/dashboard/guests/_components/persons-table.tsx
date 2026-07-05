@@ -37,6 +37,7 @@ interface PersonRow {
   photoUrl: string | null
   group: { id: string; code: number }
   card: { number: number } | null
+  mobile : string
 }
 
 export function PersonsTable() {
@@ -82,6 +83,15 @@ export function PersonsTable() {
       cell: ({ row }) => <span className="font-mono text-xs">#{row.original.group.code}</span>,
       meta: { skeleton: <Skeleton className="h-4 w-12" /> },
       size: 80,
+      enableSorting: false,
+    },
+    {
+      accessorKey: 'mobilePhone',
+      id: 'mobilePhone',
+      header: ({ column }) => <DataGridColumnHeader title="موبایل" column={column} />,
+      cell: ({ row }) => <span className="font-mono text-xs">{row.original.mobile ?? '—'}</span>,
+      meta: { skeleton: <Skeleton className="h-4 w-24" /> },
+      size: 120,
       enableSorting: false,
     },
     {

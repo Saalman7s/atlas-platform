@@ -27,7 +27,7 @@ export default async function ReceptionPage() {
       </Container>
       <Container>
         {activeEvent ? (
-          <ReceptionPanel eventName={activeEvent.name} enableCameraScan={settings.enableCameraScan} />
+          <ReceptionPanel enableCameraScan={settings.enableCameraScan} />
         ) : (
           <Alert variant="destructive">
             <AlertTitle>دوره‌ی فعالی وجود ندارد</AlertTitle>

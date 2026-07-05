@@ -51,7 +51,6 @@ export function CarPlateInput({
           value={rightDigits}
           onChange={(e) => onChange({ leftDigits, letter, rightDigits: digitsOnly(e.target.value, 3), regionCode })}
         />
-      </div>
       <span className="text-muted-foreground text-xs">ایران</span>
       <Input
         className="w-12 text-center rounded-md border border-border"
@@ -60,6 +59,8 @@ export function CarPlateInput({
         value={regionCode}
         onChange={(e) => onChange({ leftDigits, letter, rightDigits, regionCode: digitsOnly(e.target.value, 2) })}
       />
+      </div>
+
     </div>
   )
 }
