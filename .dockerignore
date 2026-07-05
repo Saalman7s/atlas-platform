@@ -19,7 +19,10 @@
 !.env.example
 !.env.production.example
 
-# vendor/ is needed by Next.js apps (metronic CSS imports) — do NOT exclude
+# vendor/ (Metronic template source, ~GBs) is no longer needed at build/runtime:
+# etebar, payroll, and ai-print each vendor only the specific CSS/font files they
+# use under apps/<app>/styles/metronic/, copied out of vendor/ once.
+vendor
 
 # ── Misc ──────────────────────────────────────────────────
 *.md
