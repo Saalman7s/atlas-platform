@@ -44,6 +44,23 @@ enum EventStatus {
 enum CardStatus {
   ASSIGNED
   LOST
+  RETURNED
+}
+
+enum EntryDirection {
+  IN
+  OUT
+}
+
+enum ExitType {
+  TEMPORARY
+  FULL
+}
+
+enum PresenceStatus {
+  NOT_ENTERED
+  INSIDE
+  TEMP_OUT
 }
 
 enum DepositStatus {
@@ -97,6 +114,14 @@ model TenantSettings {
   requireMobile    Boolean @default(true)
   enableCameraScan Boolean @default(false)
 
+  // پیش‌فرض بازه‌ی وعده‌های غذایی (برای پیش‌پرکردن فرم دوره‌ی جدید — دقیقاً الگوی defaultCardStart/defaultCardCount)
+  defaultBreakfastStart String @default("06:00")
+  defaultBreakfastEnd   String @default("08:00")
+  defaultLunchStart     String @default("12:00")
+  defaultLunchEnd       String @default("14:00")
+  defaultDinnerStart    String @default("19:00")
+  defaultDinnerEnd      String @default("21:00")
+
   tenant Tenant @relation(fields: [tenantId], references: [id])
 }
 
@@ -125,6 +150,14 @@ model Event {
   cardEnd   Int
   status    EventStatus @default(DRAFT)
   createdAt DateTime    @default(now())
+
+  // زمان‌بندی وعده‌ها per-دوره (BR-15) — رشته‌ی "HH:mm"، نه DateTime، چون فقط ساعتِ روزانه‌ی تکرارشونده لازم است نه تاریخ
+  breakfastStart String @default("06:00")
+  breakfastEnd   String @default("08:00")
+  lunchStart     String @default("12:00")
+  lunchEnd       String @default("14:00")
+  dinnerStart    String @default("19:00")
+  dinnerEnd      String @default("21:00")
 
   tenant   Tenant     @relation(fields: [tenantId], references: [id])
   groups   Group[]
@@ -176,6 +209,8 @@ model Person {
   isSupervisor          Boolean   @default(false)
   status                PersonStatus @default(ADMITTED)
   exitedAt              DateTime?
+  presenceStatus        PresenceStatus @default(NOT_ENTERED)
+  expectedReturnAt      DateTime?
   createdById           String
   createdAt             DateTime  @default(now())
 
@@ -189,6 +224,7 @@ model Person {
   @@index([tenantId, eventId])
   @@index([eventId, lastName])
   @@index([tenantId, eventId, status])
+  @@index([tenantId, eventId, status, presenceStatus])
 }
 
 /**
@@ -227,6 +263,7 @@ model Card {
   status     CardStatus @default(ASSIGNED)
   personId   String?    @unique
   assignedAt DateTime   @default(now())
+  returnedAt DateTime?
 
   event   Event      @relation(fields: [eventId], references: [id])
   person  Person?    @relation(fields: [personId], references: [id])
@@ -246,11 +283,16 @@ model EntryLog {
   enteredAt  DateTime @default(now())
   operatorId String
 
+  direction        EntryDirection @default(IN)
+  exitType         ExitType?
+  expectedReturnAt DateTime?
+
   event  Event   @relation(fields: [eventId], references: [id])
   card   Card    @relation(fields: [cardId], references: [id])
   person Person? @relation(fields: [personId], references: [id])
 
   @@index([tenantId, eventId, enteredAt])
+  @@index([tenantId, eventId, direction, enteredAt])
 }
 
 model Deposit {

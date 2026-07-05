@@ -4,7 +4,7 @@
 > مرجع دامنه: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — **در ابتدای هر تسک بخوان.**
 > مرجع قوانین فرانت: [`docs/core/AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md) | migration: [`docs/etebar/DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md)
 >
-> **وضعیت فعلی:** فاز ۰، کل فاز ۱ (F1-1..F1-8)، کل فاز ۲ (F2-1..F2-3، امانات)، F4-1 (پنل SuperAdmin) و F4-2 (بکاپ/ری‌استور) تکمیل شده‌اند. **تسک بعدی: F4-3 (پالایش، اختیاری)** — فاز ۳ (خیرات) هم اختیاری است.
+> **وضعیت فعلی:** فاز ۰، کل فاز ۱ (F1-1..F1-8)، کل فاز ۲ (F2-1..F2-3، امانات)، F4-1 (پنل SuperAdmin) و F4-2 (بکاپ/ری‌استور) تکمیل شده‌اند. **تسک بعدی: F5-1 (تردد ورود/خروج موقت + وعده‌ها — طرح در [`GATE_TEMP_EXIT_AND_MEALS.md`](./GATE_TEMP_EXIT_AND_MEALS.md))**؛ F4-3 (پالایش) و فاز ۳ (خیرات) اختیاری‌اند.
 
 ---
 
@@ -238,6 +238,45 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 
 ---
 
+## ۵.۵) فاز ۵ — تردد ورود/خروج موقت + وعده‌های غذایی
+
+> طرح کامل و جزئیات فنی: [`GATE_TEMP_EXIT_AND_MEALS.md`](./GATE_TEMP_EXIT_AND_MEALS.md) — **قبل از هر تسک این فاز، آن سند را کامل بخوان.**
+> هدف: تردد فعلی (فقط ورود، BR-05 قدیم) به رفت‌وبرگشتیِ واقعی تبدیل شود؛ خروج موقت با هشدار غیرمسدودکننده‌ی رسیدن/نرسیدن به وعده‌ی غذایی (زمان‌بندی per-دوره)؛ خروج کامل (تحویل کارت) برای فرد/کل گروه/زیرمجموعه‌ی گروه از همان دیالوگ گیت؛ آمار لحظه‌ای حاضرین + گزارش تعداد غذا به تفکیک جنسیت.
+
+### F5-1 — Schema: زمان‌بندی وعده‌ها + وضعیت حضور ✅
+- [x] enumهای `EntryDirection`, `ExitType`, `PresenceStatus`؛ مقدار جدید `CardStatus.RETURNED`.
+- [x] `Event`: `breakfastStart/End`, `lunchStart/End`, `dinnerStart/End` ("HH:mm")؛ `TenantSettings`: نسخه‌ی `default*` همان فیلدها.
+- [x] `Person`: `presenceStatus` (پیش‌فرض `NOT_ENTERED`)، `expectedReturnAt`؛ `Card`: `returnedAt`؛ `EntryLog`: `direction` (پیش‌فرض `IN`)، `exitType`، `expectedReturnAt`.
+- [x] migration idempotent + sync به `apps/mizban/prisma/schema.prisma` + `db:generate:mizban`.
+- **پیاده‌سازی:** migration `20260705220000_add_gate_temp_exit_and_meals` (الگوی `DO $$ ... EXCEPTION WHEN duplicate_object` برای enumهای جدید، `ALTER TYPE "CardStatus" ADD VALUE IF NOT EXISTS 'RETURNED'`، `ADD COLUMN IF NOT EXISTS` با مقدار پیش‌فرض برای همه‌ی فیلدهای جدید). `prisma migrate deploy` + `db:generate:mizban` روی DB مشترک dev اجرا و تأیید شد؛ `npx tsc --noEmit` پاک.
+
+### F5-2 — سرویس‌ها: تشخیص جهت تردد + خروج موقت + هشدار وعده
+- [ ] `lib/services/meal-service.ts` (جدید): `getMealWindows`, `getMissedMeals`, `willMissAnyMeal`.
+- [ ] `entry-service.ts`: `scanCard` (تشخیص ENTRY/EXIT_CHOICE بدون side-effect)، گسترش `registerEntry` (ست‌کردن `presenceStatus=INSIDE` + propagation به اعضای بی‌کارت گروه طبق §۳ سند)، `registerTemporaryExit` (ساعت بازگشت + `missedMeals` در پاسخ).
+
+### F5-3 — خروج کامل: آزادسازی کارت + خروج زیرمجموعه‌ی گروه
+- [ ] `exitPerson`/`exitGroup` موجود: آزادسازی کارت (`status=RETURNED, returnedAt, personId=null`) بعد از `EXITED`.
+- [ ] تابع جدید `exitGroupMembers(tenantId, eventId, groupId, personIds[])` + `PATCH /api/reception/groups/[id]/exit-members`.
+- [ ] `registerFullExitFromGate` در `entry-service.ts` (ثبت `EntryLog(direction=OUT, exitType=FULL)` + صدازدن یکی از سه تابع بالا بر اساس `scope`).
+
+### F5-4 — API گیت
+- [ ] `POST /api/gate/scan` (lookup فقط)، `POST /api/gate/exits` (`mode: TEMPORARY | FULL`)؛ `POST /api/gate/entries` موجود بدون تغییر رفتار بیرونی.
+
+### F5-5 — UI گیت: دیالوگ خروج
+- [ ] `gate-panel.tsx`: بعد از اسکن، اگر `action==='EXIT_CHOICE'` دیالوگ جدید `gate-exit-dialog.tsx` باز شود (تب/رادیوی خروج موقت با ورودی ساعت + پیش‌فرض‌های ۱/۲/۳/۶/۱۲/۲۴ و نمایش هشدار وعده؛ تب/رادیوی خروج کامل با گزینه‌ی فرد/کل گروه/چند نفر خاص + تایید نهایی).
+
+### F5-6 — تنظیمات وعده‌های غذایی (UI)
+- [ ] ۶ فیلد ساعت در `settings-form.tsx` (پیش‌فرض‌های مستأجر) و در `event-form-sheet.tsx` (per-دوره، پیش‌پرشده از تنظیمات مستأجر مثل الگوی `cardStart`).
+
+### F5-7 — آمار لحظه‌ای + گزارش تعداد غذا
+- [ ] `stats-service.ts`: `insideCount/tempOutCount/notEnteredCount` در `getEventStats`؛ تابع جدید `getMealCounts` (تفکیک جنسیت، بر اساس `presenceStatus`/`expectedReturnAt` در برابر بازه‌ی هر وعده).
+- [ ] UI: کارت‌های «حاضر در محل اسکان»/«خروج موقت» در داشبورد + بلوک/جدول «تعداد وعده‌ی غذایی» (تصمیم مکان دقیق UI هنگام اجرا: داخل داشبورد موجود یا صفحه‌ی جدید `app/dashboard/meals`).
+
+### F5-8 — مستندسازی
+- [ ] `PROJECT_CONTEXT.md` طبق §۹ سند طرح به‌روزرسانی شود (§۳.۲، BR-13..BR-16 + لغو صریح BR-05 قدیم، §۶ مدل داده، §۷ تنظیمات).
+
+---
+
 ## ۶) جمع‌بندی اولویت‌ها
 
 | فاز | عنوان | اولویت | وابستگی |
@@ -247,6 +286,7 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 | ۲ | امانات (F2-1..F2-3) | 🟠 بالا | فاز ۱ |
 | ۳ | خیرات (F3-1..F3-2) | 🟡 اختیاری | فاز ۱ |
 | ۴ | SuperAdmin + بکاپ (F4-1..F4-3) | 🟠 بالا | فاز ۰ |
+| ۵ | تردد ورود/خروج موقت + وعده‌ها (F5-1..F5-8) | 🟠 بالا | فاز ۱ |
 
 ### مسیر پیشنهادی اجرا
 1. **فاز ۰** کامل (بدون آن هیچ‌چیز اجرا نمی‌شود).
