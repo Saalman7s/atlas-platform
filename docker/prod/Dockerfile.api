@@ -31,7 +31,7 @@ ENV CHECKPOINT_DISABLE=1
 # Install deps for the pruned closure only (manifests → cacheable layer)
 COPY --from=pruner /app/out/json/ .
 COPY docker/.npmrc .npmrc
-RUN pnpm install --frozen-lockfile --node-linker=hoisted --registry ${NPM_REGISTRY}
+RUN pnpm install --frozen-lockfile --registry ${NPM_REGISTRY}
 
 # Bring in the pruned source
 COPY --from=pruner /app/out/full/ .
@@ -58,9 +58,11 @@ RUN find packages services/ai-print-api -name "*.tsbuildinfo" -delete && \
 # Build only @atlas/ai-print-api and its workspace dependencies
 RUN pnpm turbo run build --filter=@atlas/ai-print-api...
 
-# Deploy the real production dependency closure of ai-print-api into /out
-# (hoisted node-linker still in use → pnpm 11 requires --legacy)
-RUN pnpm --filter=@atlas/ai-print-api deploy --prod --legacy /out
+# Deploy the real production dependency closure of ai-print-api into /out.
+# Now that node-linker=isolated + injectWorkspacePackages are in effect
+# (pnpm-workspace.yaml / .npmrc), `pnpm deploy` can prune per-package instead
+# of copying the whole hoisted store — no more --legacy flag needed.
+RUN pnpm --filter=@atlas/ai-print-api deploy --prod /out
 
 # The generated Prisma client is not a package.json dependency (it is a
 # build artifact written into the workspace root node_modules), so
