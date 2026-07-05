@@ -112,7 +112,7 @@ atlas-platform/
 > `docker-compose.mizban.yml` (Postgres محلی + backup، آفلاین). این جداسازی برای
 > استقرار روی یک PC در LANِ مشتری عمدی است و نباید با استک اشتراکی ادغام شود.
 
-## ۰.۳ وضعیت فعلی ساختار (به‌روزشده بعد از اجرای فازهای ۱، ۳ و فاز ۴ بند ۳)
+## ۰.۳ وضعیت فعلی ساختار (به‌روزشده بعد از اجرای فازهای ۱، ۲، ۳ و فاز ۴ بند ۳)
 
 | مورد | وضعیت |
 |---|---|
@@ -132,25 +132,11 @@ atlas-platform/
 | `node-linker=hoisted` در .npmrc | 🔲 باز — فاز ۴ بند ۱، عمداً به شاخه‌ی جدا موکول شده |
 | باگ dev: ai-print → etebar_db | ✅ قبلاً رفع شده (aip_db) |
 | **باگ جدید و مسدودکننده:** `ERR_PNPM_IGNORED_BUILDS` روی `@prisma/engines` در هر build کامل workspace | ✅ رفع شد با `ignoredBuiltDependencies` در `pnpm-workspace.yaml` (تغییر uncommitted — پایین را ببین) |
+| phantom dependencies (`@radix-ui/*`, `@atlas/ui`, `motion`, `framer-motion`, `radix-ui`) در هر ۵ اپ + `packages/core/ui` | ✅ رفع شد (این اجرا) — جزئیات کامل در فاز ۲ بند ۲.۳ |
+| حجم `vendor/metronic` در build context دوکر | ✅ رفع شد (این اجرا) — کپی محلی per-app در `apps/<app>/styles/metronic/` + `.dockerignore` (فاز ۲ بند ۲.۳.۱) |
+| Prisma CLI runtime copy در `docker/prod/Dockerfile` (فرض غلط درباره‌ی hoisting) | ✅ رفع شد (این اجرا) — `cp -rL` staging در builder (فاز ۲ بند ۲.۳.۳) |
+| build کامل end-to-end دوکر برای هر ۳ اپ Next.js | ✅ تأیید شد (این اجرا) — etebar ۵۷۸MB، payroll ۵۸۶MB، ai-print ۵۴۹MB |
 | **یافته‌ی جدید (ریسک on-prem):** pnpm 11 هنگام «Verifying lockfile against supply-chain policies» و هر اجرای `pnpm build`/`pnpm install` داخل build، مستقیماً به `registry.npmjs.org` (نه میرور داخلی) وصل می‌شود | 🔎 نیاز به بررسی — پایین را ببین |
-
-### یادداشت مهم برای شروع session بعدی
-
-سه فایل در حال حاضر **uncommitted** روی این worktree هستند و باید commit شوند
-(کار انجام‌شده و تست‌شده‌اند، فقط commit نشده‌اند):
-- `docker/prod/Dockerfile` — پین‌کردن میرور (`192.168.1.72:5001/`)، ارتقای
-  `pnpm@8` → `pnpm@11.5.0`، تغییر runner به `bookworm-slim` + نصب
-  `openssl ca-certificates`، و env varهای آفلاین Prisma
-  (`PRISMA_SKIP_POSTINSTALL_GENERATE`, `CHECKPOINT_DISABLE`).
-- `docker/prod/Dockerfile.api` — همان env varهای آفلاین اضافه‌شده
-  (`PRISMA_SKIP_POSTINSTALL_GENERATE`, `CHECKPOINT_DISABLE`) روی نسخه‌ی
-  از قبل کامیت‌شده‌ی فاز ۱.
-- `pnpm-workspace.yaml` — رفع `ERR_PNPM_IGNORED_BUILDS`: `@prisma/engines`
-  از `allowBuilds`/`onlyBuiltDependencies` حذف و به `ignoredBuiltDependencies`
-  منتقل شد (دلیل و جزئیات کامل در فاز ۲ پایین).
-
-**قبل از هر کار دیگری، این سه فایل را commit کن** (پیشنهاد پیام کامیت:
-`fix(prod): pin next.js image to internal mirror + pnpm 11.5.0, skip @prisma/engines postinstall`).
 
 ---
 
@@ -260,7 +246,7 @@ build و اندازه‌گیری کن — انتظار می‌رود حجم به
    مبتنی بر `node http` تغییر کرد (هم‌سبک با بقیه‌ی سرویس‌ها؛ بدون وابستگی به باینری
    خارجی و سازگار با `up --wait`).
 
-## فاز ۲ — اپ‌های Next.js با `output: 'standalone'`  🟡 (بازتر از تصور اولیه — بلاک‌کننده پیدا شد)
+## فاز ۲ — اپ‌های Next.js با `output: 'standalone'`  ✅ انجام شد (این اجرا کامل شد)
 
 > **اصلاح نسبت به نسخه‌ی قبلی این سند:** فرض اولیه («Dockerfile هنوز از standalone
 > استفاده نمی‌کند») **غلط بود**. `docker/prod/Dockerfile` از قبل runner را با
@@ -307,31 +293,74 @@ ignoredBuiltDependencies:
 (و سپس کل build تا مرحله‌ی بعدی) بدون خطا و به‌صورت تکرارپذیر عبور می‌کنند
 (لایه‌ی `pnpm install` cache-hit شد در اجرای دوم).
 
-**۲.۳ — 🔲 باز، بلاک‌کننده، هنوز رفع نشده — phantom dependencies در `apps/etebar`:**
-بعد از رفع دو باگ بالا، `next build` برای etebar روی چهار پکیج شکست خورد:
-```
-Module not found: Can't resolve '@radix-ui/react-accordion'   (apps/etebar/components/ui/accordion-menu.tsx)
-Module not found: Can't resolve '@radix-ui/react-radio-group'  (apps/etebar/components/ui/radio-group.tsx)
-Module not found: Can't resolve '@radix-ui/react-scroll-area'  (apps/etebar/components/ui/scroll-area.tsx)
-Module not found: Can't resolve '@radix-ui/react-switch'       (apps/etebar/components/ui/switch.tsx)
-```
-بررسی شد: این چهار پکیج در `apps/etebar/package.json` **اصلاً declare نشده‌اند**.
-دو تای آن‌ها (`react-accordion`, `react-switch`) فقط در `apps/mizban/package.json`
-هستند؛ دو تای دیگر (`react-radio-group`, `react-scroll-area`) در **هیچ** package.json
-سراسر workspace نیستند و در `node_modules` هم غایب‌اند — یعنی این کامپوننت‌های
-Metronic-کپی‌شده در etebar از روز اول یک phantom dependency واقعی داشته‌اند که تا
-امروز چون هیچ‌کس `docker/prod/Dockerfile` را واقعاً end-to-end تست نکرده بود، دیده
-نشده بود. **این دقیقاً همان کلاس مشکلی است که فاز ۴ بند ۱ درباره‌اش هشدار می‌دهد.**
+**۲.۳ — ✅ رفع شد (این اجرا) — phantom dependencies در هر ۵ اپ، نه فقط etebar:**
+بعد از رفع دو باگ بالا، `next build` برای etebar روی چهار پکیج شکست خورد
+(`@radix-ui/react-accordion`, `react-radio-group`, `react-scroll-area`, `react-switch`).
+بررسی کامل هر ۵ اپ (نه فقط etebar) نشان داد این یک مشکل سیستماتیک بود، نه یک اپ:
 
-**اقدام لازم (اولین کار session بعدی، قبل از هر چیز دیگر در فاز ۲):**
-هر ۴ پکیج را با نسخه‌ی سازگار (نسخه‌ی استفاده‌شده در `apps/mizban/package.json` برای
-دوتای اول؛ آخرین نسخه‌ی سازگار با بقیه‌ی `@radix-ui/*` های etebar برای دوتای دیگر) به
-`dependencies` واقعی `apps/etebar/package.json` اضافه کن، `pnpm install` بزن تا
-lockfile آپدیت شود، و **کل** ۵ اپ (نه فقط etebar) را همین‌طور برای phantom dependency
-مشابه بررسی کن (احتمالاً payroll/ai-print/aatilis-panel هم آسیب‌پذیرند، چون همه از
-یک pool مشترک کامپوننت Metronic کپی می‌شوند).
+| اپ | تعداد phantom dep پیدا/رفع‌شده |
+|---|---|
+| etebar | ۲۲ پکیج `@radix-ui/react-*` |
+| mizban | ۶ پکیج `@radix-ui/react-*` |
+| payroll | ۱۲ پکیج `@radix-ui/react-*` + خود `@atlas/ui` (۶۵ جای استفاده، هرگز declare نشده بود) |
+| aatilis-panel | ۲ پکیج `@radix-ui/react-*` + متاپکیج `radix-ui` + `motion` + `framer-motion` |
+| ai-print | ۶ پکیج `@radix-ui/react-*` |
+| `packages/core/ui` (پکیج مشترک) | `motion` در `avatar-group.tsx` استفاده می‌شد ولی declare نشده بود |
 
-**۲.۴ — 🔎 یافته‌ی جدید (ریسک on-prem، نیاز به بررسی):**
+همه با نسخه‌ی از قبل resolve‌شده در lockfile اضافه شدند (از طریق متاپکیج `radix-ui`
+که همه‌ی این‌ها را به‌عنوان peer می‌آورد) — یعنی `pnpm install` صفر دانلود جدید نیاز داشت.
+**این دقیقاً همان کلاس مشکلی است که فاز ۴ بند ۱ درباره‌اش هشدار می‌دهد** و تأیید می‌کند
+که hoisting فعلی به‌قدری «سخاوتمند» است که phantom dependencyها را سال‌ها مخفی نگه می‌دارد.
+
+**۲.۳.۱ — ✅ رفع شد (این اجرا) — حجم `vendor/metronic` در ایمیج (دستور صریح کاربر):**
+`etebar`، `payroll`، و `ai-print` مستقیماً از `vendor/metronic/` (چند گیگابایت، gitignore‌شده،
+هرگز قرار نبود ship شود) CSS/فونت import می‌کردند. `ai-print` از قبل الگوی درست را داشت:
+یک کپی محلی ~۱۵MB در `apps/ai-print/styles/metronic/` فقط شامل فایل‌های واقعاً استفاده‌شده.
+همان الگو برای `payroll` هم ساخته شد (etebar از قبل داشت، فقط یک کپی تکراری اشتباه پاک شد)
+و مسیرهای `@import`/`@source` در هر ۳ اپ به آن اشاره کردند. `vendor` به `.dockerignore`
+اضافه شد — دیگر اصلاً در build context دوکر لازم نیست.
+
+**۲.۳.۲ — ✅ رفع شد (این اجرا) — دو باگ نامرتبط که در حین تست ساخت پیدا شدند:**
+- `apps/aatilis-panel/next.config.ts`: `serverExternalPackages: ['ssh2', 'sharp']` جا افتاده
+  بود؛ Turbopack سعی می‌کرد باینری native پکیج `ssh2` را bundle کند.
+- `apps/aatilis-panel/package.json`: `typescript` روی `~6.0.3` پین شده بود (بقیه‌ی اپ‌ها ۵.۹.۳) —
+  که deprecation مربوط به `baseUrl` در tsconfig را به یک خطای build سخت تبدیل می‌کرد. به ۵.۹.۳ آورده شد.
+
+**۲.۳.۳ — ✅ رفع شد (این اجرا) — باگ چهارم و آخرین بلاک‌کننده‌ی واقعی build:**
+بعد از رفع phantom dependencyها، اولین build کامل end-to-end دوکر (`docker build -f
+docker/prod/Dockerfile --build-arg APP_NAME=etebar`) در استیج runner روی این خطا شکست خورد:
+```
+COPY --from=builder /app/node_modules/@prisma/get-platform ./node_modules/@prisma/get-platform
+ERROR: ... "/app/node_modules/@prisma/get-platform": not found
+```
+Dockerfile فرض کرده بود pnpm با `node-linker=hoisted` پکیج‌های داخلی Prisma
+(`@prisma/config`, `debug`, `engines-version`, `fetch-engine`, `get-platform`, `jiti`)
+را در ریشه‌ی `node_modules` flatten می‌کند. **غلط بود** — این‌ها فقط داخل `.pnpm`
+virtual store، هرکدام در scope خودشان (`.pnpm/<pkg>@<version>/node_modules/`) و از طریق
+زنجیره‌ی symlink به هم وصل‌اند؛ در ریشه هیچ‌کدام به‌صورت دایرکتوری واقعی وجود ندارند
+(تأیید شد روی هاست هم: `node_modules/@prisma/` فقط کلاینت‌های تولیدشده را دارد).
+**راه‌حل:** یک مرحله‌ی جدید در استیج builder با `cp -rL` (دیرفرنس کامل هر symlink که رد
+می‌کند) یک کپی flat و self-contained در `/prisma-runtime/node_modules/` می‌سازد —
+دقیقاً هم‌الگو با راه‌حل موجود برای `@atlas/sms`/`@aipp/core`. استیج runner حالا از این
+دایرکتوری کپی می‌کند، نه از مسیرهای فرضی ریشه‌ی `node_modules`.
+
+**نتیجه‌ی تأییدشده (فاز ۵ بند ۱ اجرا شد):** هر ۳ اپ Next.js با موفقیت کامل build شدند:
+
+| اپ | حجم ایمیج (disk usage) | حجم فشرده (content) |
+|---|---|---|
+| etebar | ۵۷۸MB | ۱۴۱MB |
+| payroll | ۵۸۶MB | ۱۴۴MB |
+| ai-print | ۵۴۹MB | ۱۳۶MB |
+
+کاهش از baseline مستندشده‌ی **~۴.۵GB** یعنی حدود **۸۷٪ کاهش حجم**. هدف سند (زیر ~۴۰۰MB)
+کامل محقق نشد — حدود ۲۵۰MB از این حجم خود base image (`node:22-bookworm-slim`) است
+(۸۵MB دبیان + ۱۵۴MB نود + ابزارهای اضافه)؛ بقیه (~۳۳۰MB) محتوای واقعی اپ است
+(`.next/standalone` ~۹۹MB، Prisma CLI+engines ~۶۰MB، `.next/static`+`public` ~۱۹MB).
+هیچ لایه‌ی غیر-base بالای ~۱۰۰MB نبود (معیار فاز ۵ بند ۲ پاس شد). برای رسیدن به هدف
+۴۰۰MB باید base image سبک‌تر (مثلاً alpine، اگر Prisma engineهای آفلاین با آن سازگار
+باشند) در فاز جداگانه بررسی شود — خارج از scope این اجرا.
+
+**۲.۴ — 🔎 یافته‌ی جدید (ریسک on-prem، تأییدشده در این اجرا هم):**
 مرحله‌ی «Verifying lockfile against supply-chain policies» (که pnpm 11 روی **هر**
 `pnpm install`/`pnpm build` روی کل lockfile اجرا می‌کند، حتی وقتی فقط یک پکیج داخلی
 مثل `packages/core/sms` build می‌شود) به `registry.npmjs.org` **عمومی** وصل می‌شود —
@@ -342,34 +371,19 @@ on-prem/آفلاین** است: اگر سرور مشتری به اینترنت ع
 (مثلاً غیرفعال‌کردن supply-chain check، یا point کردن آن به میرور داخلی) قابل رفع
 است؟ باید در session بعدی جدا بررسی شود.
 
-### مراحل باقی‌مانده‌ی فاز ۲ (بعد از رفع ۲.۳):
+### مراحل فاز ۲ — همه تأیید شدند (این اجرا)
 
-1. در next.config هر اپ (اگر جا افتاده):
-   ```js
-   output: 'standalone',
-   outputFileTracingRoot: path.join(__dirname, '../..'),
-   ```
-   (نسخه‌ی Next = 16 → کلید `outputFileTracingRoot` در ریشه‌ی config است نه experimental.)
-2. `docker/prod/Dockerfile` را بازنویسی کن: builder مثل فاز ۱، ولی runner فقط:
-   - `.next/standalone` اپ (با tracing root مونوریپو، ساختار خروجی
-     `apps/<APP_NAME>/server.js` است — CMD باید `node apps/${APP_NAME}/server.js` باشد)
-   - `.next/static` به `apps/<APP_NAME>/.next/static` و `public` به `apps/<APP_NAME>/public`
-   - باینری‌های Prisma + env varهای آفلاین
-3. **مهاجرت‌های دیتابیس:** `docker/prod/entrypoint.sh` فعلی را بخوان. اگر migrate deploy از طریق
-   workspace اجرا می‌شود، در ایمیج standalone دیگر pnpm/workspace نداریم:
-   - پوشه‌ی `packages/core/database/prisma/<app>/` (schema + migrations) را در ایمیج کپی کن
-   - migrate را مستقیم با `npx prisma migrate deploy --schema ...` اجرا کن
-     (prisma CLI را مینیمال از builder کپی کن، با engineهای آفلاین).
-   entrypoint را متناسب بازنویسی کن.
-   > توجه: `scripts/deploy.sh` مایگریشن‌ها را از بیرون با
-   > `compose run --rm <svc> node_modules/.bin/prisma migrate deploy` اجرا می‌کند؛ اگر
-   > standalone دیگر `node_modules/.bin/prisma` را ندارد، این مسیر را در deploy.sh هم
-   > هماهنگ کن (یا به entrypoint داخلی بسپار).
-4. مطمئن شو `NEXT_PUBLIC_API_BASE_URL` برای ai-print همچنان به‌عنوان build arg کار می‌کند.
-5. `.dockerignore` را کامل کن: حداقل `node_modules`، `**/.next`، `.git`، `docs`،
-   `vendor/metronic` (اگر build به آن نیاز ندارد — اول با یک build تست تأیید کن؛ اگر
-   Metronic در build لازم است، فقط مسیرهای غیرلازمش مثل demos را exclude کن)،
-   `*.md`، `.turbo`، `.buildcache`.
+1. ✅ `output: 'standalone'` + `outputFileTracingRoot` در هر ۳ next.config از اجرای قبلی موجود بود.
+2. ✅ `docker/prod/Dockerfile` runner از قبل فقط `.next/standalone`+`.next/static`+`public`
+   کپی می‌کرد (نه کل node_modules) — با رفع باگ ۲.۳.۳ (Prisma runtime) کامل کار می‌کند.
+3. ✅ **مهاجرت‌های دیتابیس:** `docker/prod/entrypoint.sh` از قبل schemaهای per-app را از
+   `./prisma/<app>/` می‌خواند و `node_modules/.bin/prisma migrate deploy` می‌زند — با رفع
+   ۲.۳.۳، این CLI حالا واقعاً در ایمیج runner حاضر و کارکردنی است (تأیید ساختاری؛ تست
+   واقعی migrate در فاز ۵ بند ۳ باقی است چون نیاز به دیتابیس واقعی دارد).
+4. ✅ `NEXT_PUBLIC_API_BASE_URL` به‌عنوان `ARG` در استیج builder موجود و کار می‌کند
+   (استفاده در build موفق ai-print تأیید شد).
+5. ✅ `.dockerignore` کامل شد: `vendor` (کل، نه فقط demos) اضافه شد — دیگر هیچ اپی به آن
+   در build نیاز ندارد (بند ۲.۳.۱ بالا).
 
 ## فاز ۳ — اسکریپت‌های build و کش registry  ✅ انجام شد
 
@@ -482,13 +496,15 @@ on-prem/آفلاین** است: اگر سرور مشتری به اینترنت ع
 
 - ✅ **انجام‌شده در اجرای قبلی:** بخش صفر (Compose profiles + deploy.sh per-app) و
   اصلاح healthcheck ai-print-api.
-- ✅ **انجام‌شده در این اجرا (شاخه‌ی `claude/atlas-deploy-phase4-cont`،
-  worktree پایه‌اش از `claude/atlas-per-app-deploy`):** فاز ۴ بند ۳ (نشت secret) →
-  فاز ۱ (Dockerfile.api با pnpm deploy) → فاز ۳ (bake/build-and-push) →
-  بخشی از فاز ۲ (outputFileTracingRoot + رفع دو باگ مسدودکننده‌ی build:
-  pnpm@8/میرور غلط، و `ERR_PNPM_IGNORED_BUILDS`).
-- 🔲 **باز و بلاک‌کننده برای ادامه‌ی فاز ۲:** phantom dependencies در
-  `apps/etebar/package.json` (بند ۲.۳ بالا) — قبل از هر کار دیگری در session بعدی رفع شود.
+- ✅ **انجام‌شده در اجرای قبل از این:** شاخه‌ی `claude/atlas-deploy-phase4-cont`:
+  فاز ۴ بند ۳ (نشت secret) → فاز ۱ (Dockerfile.api با pnpm deploy) → فاز ۳
+  (bake/build-and-push) → بخشی از فاز ۲ (outputFileTracingRoot + رفع دو باگ
+  مسدودکننده‌ی build: pnpm@8/میرور غلط، و `ERR_PNPM_IGNORED_BUILDS`).
+- ✅ **انجام‌شده در این اجرا:** فاز ۲ **کامل شد** — phantom dependencies در هر ۵ اپ
+  رفع شد (بند ۲.۳)، حجم `vendor/metronic` از build حذف شد (بند ۲.۳.۱)، دو باگ نامرتبط
+  در aatilis-panel رفع شد (بند ۲.۳.۲)، باگ Prisma runtime copy رفع شد (بند ۲.۳.۳).
+  هر ۳ اپ Next.js (etebar, payroll, ai-print) با موفقیت کامل build و اندازه‌گیری شدند
+  (۵۴۹-۵۸۶MB، فاز ۵ بند ۱ و ۲ verify شد).
 - فاز ۴ بند ۱ (node-linker) همچنان باید در branch کاملاً جدا انجام شود و آخر از
   همه merge شود — دست‌نخورده باقی مانده.
 - بعد از هر فاز، معیارهای مرتبط از فاز ۵ را verify کن و نتیجه را گزارش بده قبل از فاز بعد.
@@ -499,39 +515,33 @@ on-prem/آفلاین** است: اگر سرور مشتری به اینترنت ع
 روی مونوریپوی atlas-platform ادامه‌ی کار قبلی را انجام بده.
 
 ## پایه‌ی کار
-- worktree را از شاخه‌ی `claude/atlas-deploy-phase4-cont` بساز (نه main، نه
-  claude/atlas-per-app-deploy) — آخرین کامیت باید `5a0ab93` باشد.
-  بررسی: `git log --oneline -1` و اینکه `docs/core/ATLAS_PLATFORM_RESTRUCTURE.md`
-  بخش «فاز ۲» را با یافته‌ی phantom dependency ببینی.
-- سه فایل uncommitted از اجرای قبلی روی این شاخه هست: `docker/prod/Dockerfile`،
-  `docker/prod/Dockerfile.api`، `pnpm-workspace.yaml`. اول این‌ها را با
-  `git diff` بخوان و commit کن (پیام پیشنهادی در بخش «یادداشت مهم» بالای این سند).
-- قبل از هر تغییری AGENTS.md و کل این سند (خصوصاً فاز ۲ و بخش ۰.۳) را بخوان.
+- worktree را از شاخه‌ی `claude/atlas-deploy-phase4-cont` بساز (نه main).
+  بررسی: `git log --oneline -5` باید کامیت‌های رفع phantom dependency و
+  رفع Prisma runtime copy را نشان بدهد. `docs/core/ATLAS_PLATFORM_RESTRUCTURE.md`
+  را بخوان — فاز ۱، ۲، و ۳ همه ✅ هستند.
+- قبل از هر تغییری AGENTS.md و کل این سند (خصوصاً فاز ۴ و بخش ۰.۳) را بخوان.
 
-## اولین کار (قبل از هر چیز دیگر)
-فاز ۲ بند ۲.۳ این سند را رفع کن: چهار پکیج
-`@radix-ui/react-accordion`, `@radix-ui/react-radio-group`,
-`@radix-ui/react-scroll-area`, `@radix-ui/react-switch`
-در `apps/etebar/package.json` استفاده می‌شوند ولی declare نشده‌اند (phantom
-dependency — دو تا فقط در apps/mizban/package.json هستند، دو تا هیچ‌جا).
-اضافه‌شان کن، `pnpm install` بزن (lockfile آپدیت شود)، و بقیه‌ی ۴ اپ
-(payroll, ai-print, aatilis-panel, mizban) را هم برای همین کلاس مشکل چک کن.
-
-## بعد از رفع بلاک‌کننده
-یک build واقعی `docker build -f docker/prod/Dockerfile --build-arg APP_NAME=etebar ...`
-را تا آخر تست کن (احتمالاً ۸-۱۵ دقیقه طول می‌کشد، میرور npm داخلی کند است — صبور
-باش، هر ۴-۵ دقیقه چک کن، فایل خروجی را در background بنویس نه در foreground).
-بعد از موفقیت: حجم ایمیج را اندازه بگیر (فاز ۵ بند ۱)، سپس بقیه‌ی فاز ۲
-(نکات ۱ تا ۵ در بخش «مراحل باقی‌مانده») را برای هر ۳ اپ Next انجام بده.
-
-## بعد از فاز ۲
-به ترتیب: بقیه‌ی فاز ۴ (بندهای ۴، ۵، ۶، ۷، ۸) → فاز ۴ بند ۱ (node-linker، در
-branch کاملاً جدا) → فاز ۵ (تأیید نهایی کامل + گزارش).
+## کار این session (به ترتیب)
+1. فاز ۴ بندهای ۴، ۵، ۶، ۷، ۸ (تگ‌گذاری deploy، healthcheck سبک،
+   backup پستگرس، حذف sed hack تسکانفیگ، تکمیل turbo-deploy.sh).
+2. فاز ۴ بند ۱ (مهاجرت node-linker از hoisted به isolated+inject) — در یک
+   branch کاملاً جدا، آخر از همه merge شود. پرریسک‌ترین بخش کل سند؛ اگر بیش از
+   حد شکست، گزارش بده و متوقف شو.
+3. فاز ۵ (تأیید نهایی کامل: دیپلوی per-app واقعی روی لپ‌تاپ، تست secret leak،
+   `pnpm lint`/`typecheck`، دو build پشت‌سرهم برای تست کش).
 
 ## یافته‌ی جانبی برای بررسی (نه فوری)
 بند ۲.۴ این سند: pnpm 11 حین «Verifying lockfile against supply-chain policies»
-به registry.npmjs.org عمومی (نه میرور داخلی) وصل می‌شود — هم build را کند می‌کند
-هم ریسک on-prem دارد. اگر وقت شد بررسی کن آیا با تنظیم pnpm قابل غیرفعال‌سازی است.
+به registry.npmjs.org عمومی (نه میرور داخلی) وصل می‌شود — با latency ۱۲-۲۵ ثانیه
+به ازای هر پکیج، هم build را کند می‌کند هم ریسک on-prem دارد. اگر وقت شد بررسی کن
+آیا با تنظیم pnpm قابل غیرفعال‌سازی است.
+
+## نکته‌ی مهم درباره‌ی build داکر
+build کامل دوکر ۳-۵ دقیقه طول می‌کشد (با کش گرم). حتماً با
+`run_in_background: true` مستقیم روی خود دستور `docker build` اجرا کن (نه با
+`&` + یک polling loop جدا) — اگر session/agent در حین یک background job که با
+`&` جدا از هارنس lauch شده قطع شود، آن پروسه kill می‌شود و build گزارش‌نشده
+از دست می‌رود (این یک بار در همین اجرا اتفاق افتاد).
 
 ## قیود (تغییر نده)
 همان قیود همیشگی: Prisma engines آفلاین، میرورهای 192.168.1.72، نسخه‌های ثابت
