@@ -1,5 +1,23 @@
 name: atlas-prod
 
+# ─────────────────────────────────────────────────────────────────────────────
+# مدل دیپلوی per-app با Compose profiles
+#
+# سرویس‌های زیرساختِ مشترک (db, redis, minio) هیچ profile ندارند → همیشه با هر
+# اپی که بالا بیاید، خودکار بالا می‌آیند (اگر از قبل بالا نباشند).
+# هر اپ در یک profile هم‌نام خودش قرار دارد. ai-print-api عمداً هم در profile
+# «ai-print» است (چون وابسته‌ی داشبورد ai-print است) و هم در profile مستقل خودش.
+#
+# نمونه‌ها (از طریق scripts/deploy.sh هم قابل اجراست):
+#   docker compose -f docker-compose.prod.yml --profile ai-print up -d
+#     → ai-print + ai-print-api + db + redis + minio
+#   docker compose -f docker-compose.prod.yml --profile etebar   up -d
+#     → etebar + db + redis + minio
+#
+# ⚠️ در حالت per-app هرگز از --remove-orphans استفاده نکنید؛ کانتینرهای اپ‌های
+#    دیگر که در profile فعال نیستند به‌عنوان orphan حذف می‌شوند.
+# ─────────────────────────────────────────────────────────────────────────────
+
 services:
   etebar:
     build:
@@ -10,6 +28,7 @@ services:
         APP_NAME: etebar
     container_name: atlas-etebar-prod
     image: registry.aatilis.ir/atlas/etebar:latest
+    profiles: ["etebar"]
     restart: always
     ports:
       - "127.0.0.1:3012:3000"
@@ -55,6 +74,7 @@ services:
         APP_NAME: payroll
     container_name: atlas-payroll-prod
     image: registry.aatilis.ir/atlas/payroll:latest
+    profiles: ["payroll"]
     restart: always
     ports:
       - "127.0.0.1:3013:3000"
@@ -105,6 +125,7 @@ services:
         APP_NAME: ai-print
     container_name: atlas-ai-print-prod
     image: registry.aatilis.ir/atlas/ai-print:latest
+    profiles: ["ai-print"]
     restart: always
     ports:
       - "127.0.0.1:3014:3000"
@@ -149,6 +170,7 @@ services:
       network: host
     container_name: atlas-ai-print-api-prod
     image: registry.aatilis.ir/atlas/ai-print-api:latest
+    profiles: ["ai-print", "ai-print-api"]
     restart: always
     ports:
       - "127.0.0.1:4010:4010"
@@ -197,7 +219,8 @@ services:
     networks:
       - atlas-prod-network
     healthcheck:
-      test: ['CMD', 'wget', '-qO-', 'http://localhost:4010/api/v1/health/live']
+      # node-based (no wget/curl in the slim runner image); keeps `up --wait` reliable
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:4010/api/v1/health/live', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))\""]
       interval: 30s
       timeout: 10s
       retries: 5
