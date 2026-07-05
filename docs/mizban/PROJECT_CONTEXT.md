@@ -87,13 +87,26 @@
 
 ### 3.2 تردد (Gate)
 ```
-اپراتور GATE شماره‌ی کارت را تایپ/اسکن می‌کند
-  → اعتبارسنجی: شماره باید کارتِ فعالِ دوره‌ی جاری باشد
-  → ثبت EntryLog (ورود + زمان + اپراتور)
-  → نمایش نام فرد/گروه برای تطبیق چهره‌ی مسئول درب
-* فقط «ورود» ثبت می‌شود (خروج لازم نیست).
-* ورود تکراری مجاز است (مثلاً بچه کارت پدر را ببرد و دوبار بزند) — خطا نده.
-* تعداد ورودها برای مباحث امنیتی مهم است (آمار در داشبورد).
+اپراتور GATE شماره‌ی کارت را تایپ/اسکن می‌کند → POST /api/gate/scan (بدون side-effect)
+  → بر اساس presenceStatus فعلی فرد:
+      - اگر NOT_ENTERED یا TEMP_OUT بود → action=ENTRY (رفتار قبلی، بدون تغییر تجربه‌ی اپراتور):
+          POST /api/gate/entries → ثبت EntryLog(direction=IN) + presenceStatus=INSIDE
+      - اگر INSIDE بود → action=EXIT_CHOICE → دیالوگ خروج در UI باز می‌شود با دو گزینه:
+          ۱) خروج موقت: اپراتور «چند ساعت دیگر برمی‌گردد» را وارد می‌کند →
+             POST /api/gate/exits {mode:'TEMPORARY', hoursUntilReturn} →
+             EntryLog(direction=OUT, exitType=TEMPORARY, expectedReturnAt) +
+             presenceStatus=TEMP_OUT؛ هشدار **غیرمسدودکننده** نمایش داده می‌شود اگر فرد به
+             وعده‌ی غذایی بعدی نرسد (بازه‌ی هر وعده per-دوره در تنظیمات، BR-15).
+          ۲) خروج کامل: برای همان فرد / کل گروه / زیرمجموعه‌ی انتخابی از اعضا →
+             POST /api/gate/exits {mode:'FULL', scope, memberPersonIds?} →
+             EntryLog(direction=OUT, exitType=FULL) + PersonStatus=EXITED + کارت مرتبط
+             CardStatus=RETURNED (دیگر در Gate پذیرفته نمی‌شود).
+* اسکن مجدد همان کارت همیشه رفتار درست را بر اساس presenceStatus تفسیر می‌کند (BR-13)؛ اپراتور
+  چیزی انتخاب نمی‌کند مگر وقتی خروج در کار باشد.
+* اعضای بدون کارت (`UNDER_10`) حضورشان از وضعیت حضور سرپرست همان گروه، هم‌زمان با اسکن او،
+  مشتق و به‌روزرسانی می‌شود (BR-16) — حضور مستقل آن‌ها ردیابی نمی‌شود.
+* تعداد ورود/خروج و حاضرین لحظه‌ای برای مباحث امنیتی و برنامه‌ریزی آشپزخانه در داشبورد نمایش
+  داده می‌شود (`insideCount`/`tempOutCount`/`notEnteredCount` + گزارش تعداد وعده‌ی غذایی).
 ```
 
 ### 3.3 امانات (Deposits) — فاز ۲
@@ -141,7 +154,7 @@
 | BR-02 | کد ملی در هر دوره **یکتا**؛ اسکن تکراری → نمایش رکورد موجود، نه ثبت دوباره |
 | BR-03 | کارت تردد فقط برای **بالای ۱۰ سال** (شامل سرپرست)؛ زیر ۱۰ ثبت ولی بی‌کارت |
 | BR-04 | شماره کارت در بازه‌ی `[cardStart..cardEnd]` دوره؛ یکتا؛ تخصیص کوچک‌ترین شماره‌ی آزاد |
-| BR-05 | ثبت تردد فقط **ورود**؛ ورود تکراری مجاز؛ کارت باید متعلق به دوره‌ی جاری باشد |
+| BR-05 | ~~ثبت تردد فقط ورود؛ ورود تکراری مجاز~~ — **لغو شد، جایگزین: BR-13.** کارت همچنان باید متعلق به دوره‌ی جاری و `ASSIGNED` باشد. |
 | BR-06 | هر امانت = **یک قبض شماره‌دار**؛ بازگشت **کامل**؛ یک فرد چند قبض |
 | BR-07 | در هر لحظه فقط **یک دوره‌ی ACTIVE** برای هر مستأجر |
 | BR-08 | همه‌ی مدل‌ها `tenantId`؛ `SUPERADMIN` فرا-سازمانی؛ جداسازی کامل داده |
@@ -149,6 +162,10 @@
 | BR-10 | زن/مرد در یک پذیرش واحد با فیلد `gender`؛ کنترل ورود بانوان عملیاتی |
 | BR-11 | چرخه‌ی وضعیت میهمان: `REGISTERED → ADMITTED → EXITED`؛ `REGISTERED → NO_SHOW` هنگام **بسته‌شدن دستی دوره** (نه cron) |
 | BR-12 | ثبت‌نام آنلاین از مسیر عمومی `/register/[tenantSlug]` (بدون auth) مجاز است؛ یکتایی کد ملی طبق BR-02 فقط per-event برقرار است |
+| BR-13 | تردد عادی رفت‌وبرگشتی است: هر اسکن کارت `ASSIGNED` بر اساس `presenceStatus` فعلی فرد خودکار به ورود یا خروج موقت تفسیر می‌شود؛ خروج موقت نیازمند ورودی «ساعت بازگشت تخمینی» است. |
+| BR-14 | خروج کامل = پایان چرخه‌ی حضور فرد در دوره (`PersonStatus.EXITED`) + ابطال کارت (`CardStatus.RETURNED`)؛ کارت باطل‌شده دیگر برای ورود در Gate پذیرفته نمی‌شود. خروج کامل می‌تواند برای یک نفر، کل گروه، یا زیرمجموعه‌ی انتخابی از اعضای گروه انجام شود. |
+| BR-15 | بازه‌ی سه وعده‌ی غذایی (صبحانه/ناهار/شام) **per-دوره** قابل تنظیم است (پیش‌فرض از تنظیمات مستأجر)؛ هشدار عدم‌رسیدن به وعده هنگام خروج موقت **غیرمسدودکننده** است (فقط اطلاع‌رسانی، مانع ثبت خروج نمی‌شود). |
+| BR-16 | حضور اعضای بدون کارت (`UNDER_10`) از وضعیت حضور سرپرست همان گروه در لحظه‌ی اسکن مشتق و هم‌زمان به‌روزرسانی می‌شود؛ حضور مستقل آن‌ها ردیابی نمی‌شود. |
 
 ---
 
@@ -163,10 +180,13 @@ enum VenueType   { MOSQUE HOSSEINIEH HOTEL GUESTHOUSE MOWKEB OTHER }
 enum Gender      { MALE FEMALE }
 enum AgeGroup    { UNDER_10 OVER_10 }
 enum EventStatus { DRAFT ACTIVE CLOSED }
-enum CardStatus  { ASSIGNED LOST }
+enum CardStatus  { ASSIGNED LOST RETURNED } // RETURNED: خروج کامل، دیگر برای ورود معتبر نیست
 enum DepositStatus { STORED RETURNED }
 enum IdDocType   { NATIONAL_CARD BIRTH_CERT DRIVER_LICENSE VEHICLE_CARD OTHER }
 enum PersonStatus { REGISTERED ADMITTED EXITED NO_SHOW }
+enum EntryDirection { IN OUT }
+enum ExitType       { TEMPORARY FULL }
+enum PresenceStatus { NOT_ENTERED INSIDE TEMP_OUT }
 
 model Tenant {
   id        String    @id @default(cuid())
@@ -192,6 +212,13 @@ model TenantSettings {
   enableCharity    Boolean @default(false)
   requireMobile    Boolean @default(true)
   enableCameraScan Boolean @default(false) // خواندن بارکد با دوربین موبایل
+  // پیش‌فرض بازه‌ی وعده‌های غذایی (پیش‌پرکردن فرم دوره‌ی جدید، مثل defaultCardStart/Count)
+  defaultBreakfastStart String @default("06:00")
+  defaultBreakfastEnd   String @default("08:00")
+  defaultLunchStart     String @default("12:00")
+  defaultLunchEnd       String @default("14:00")
+  defaultDinnerStart    String @default("19:00")
+  defaultDinnerEnd      String @default("21:00")
   tenant           Tenant  @relation(fields: [tenantId], references: [id])
 }
 
@@ -217,6 +244,13 @@ model Event {
   cardEnd   Int         // cardStart + count - 1
   status    EventStatus @default(DRAFT)
   createdAt DateTime    @default(now())
+  // زمان‌بندی وعده‌ها per-دوره (BR-15) — "HH:mm"
+  breakfastStart String @default("06:00")
+  breakfastEnd   String @default("08:00")
+  lunchStart     String @default("12:00")
+  lunchEnd       String @default("14:00")
+  dinnerStart    String @default("19:00")
+  dinnerEnd      String @default("21:00")
   tenant    Tenant      @relation(fields: [tenantId], references: [id])
   groups    Group[]
   persons   Person[]
@@ -261,6 +295,8 @@ model Person {
   isSupervisor         Boolean   @default(false)
   status               PersonStatus @default(ADMITTED)
   exitedAt             DateTime?
+  presenceStatus       PresenceStatus @default(NOT_ENTERED) // BR-13/BR-16
+  expectedReturnAt     DateTime? // فقط وقتی presenceStatus=TEMP_OUT معنا دارد
   createdById          String
   createdAt            DateTime  @default(now())
   event                Event      @relation(fields: [eventId], references: [id])
@@ -282,6 +318,7 @@ model Card {
   status     CardStatus @default(ASSIGNED)
   personId   String?    @unique
   assignedAt DateTime   @default(now())
+  returnedAt DateTime? // BR-14: زمان خروج کامل/تحویل کارت (status می‌شود RETURNED)
   event      Event      @relation(fields: [eventId], references: [id])
   person     Person?    @relation(fields: [personId], references: [id])
   entries    EntryLog[]
@@ -298,10 +335,14 @@ model EntryLog {
   personId   String?
   enteredAt  DateTime @default(now())
   operatorId String
+  direction        EntryDirection @default(IN) // رکوردهای قدیمی همه IN (backward-compatible)
+  exitType         ExitType?      // فقط برای direction=OUT
+  expectedReturnAt DateTime?      // اسنپ‌شات وقت ثبت خروج موقت
   event      Event    @relation(fields: [eventId], references: [id])
   card       Card     @relation(fields: [cardId], references: [id])
   person     Person?  @relation(fields: [personId], references: [id])
   @@index([tenantId, eventId, enteredAt])
+  @@index([tenantId, eventId, direction, enteredAt])
 }
 
 model Deposit {
@@ -341,8 +382,8 @@ model DepositItem {
 ---
 
 ## 7. تنظیمات (Settings)
-- **per-tenant** (`TenantSettings`): نام و نوع مجموعه، لوگو، بازه‌ی کارت پیش‌فرض، فعال/غیرفعال ماژول‌ها (امانات/خیرات)، الزام موبایل، فعال‌سازی اسکن با دوربین.
-- **per-event** (`Event`): مناسبت، تاریخ‌ها، `cardStart` و `cardEnd`. هر دوره می‌تواند بازه‌ی خودش را داشته باشد.
+- **per-tenant** (`TenantSettings`): نام و نوع مجموعه، لوگو، بازه‌ی کارت پیش‌فرض، فعال/غیرفعال ماژول‌ها (امانات/خیرات)، الزام موبایل، فعال‌سازی اسکن با دوربین، بازه‌ی پیش‌فرض سه وعده‌ی غذایی (`defaultBreakfastStart/End`, `defaultLunchStart/End`, `defaultDinnerStart/End`).
+- **per-event** (`Event`): مناسبت، تاریخ‌ها، `cardStart` و `cardEnd`، بازه‌ی سه وعده‌ی غذایی همان دوره (`breakfastStart/End`, `lunchStart/End`, `dinnerStart/End` — پیش‌پرشده از تنظیمات مستأجر، قابل تغییر per-دوره، BR-15). هر دوره می‌تواند بازه‌های خودش را داشته باشد.
 - هدف: مشتری بدون کد، سامانه را متناسب با امکانات خودش کانفیگ کند.
 
 ---
@@ -374,6 +415,7 @@ model DepositItem {
 | ۲ | امانات (قبض/بازگشت) | 🟠 بالا |
 | ۳ | خیرات (پتو) | 🟡 اختیاری |
 | ۴ | SuperAdmin/Multi-tenant management + بکاپ + polish | 🟠 بالا |
+| ۵ | تردد ورود/خروج موقت + هشدار وعده‌ی غذایی + خروج کامل + آمار لحظه‌ای (جزئیات: [`GATE_TEMP_EXIT_AND_MEALS.md`](./GATE_TEMP_EXIT_AND_MEALS.md)) | 🟠 بالا |
 
 ---
 

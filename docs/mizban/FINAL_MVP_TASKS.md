@@ -4,7 +4,7 @@
 > مرجع دامنه: [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) — **در ابتدای هر تسک بخوان.**
 > مرجع قوانین فرانت: [`docs/core/AGENT_TEMPLATE.md`](../../core/AGENT_TEMPLATE.md) | migration: [`docs/etebar/DATABASE_MIGRATIONS.md`](../../etebar/DATABASE_MIGRATIONS.md)
 >
-> **وضعیت فعلی:** فاز ۰، کل فاز ۱ (F1-1..F1-8)، کل فاز ۲ (F2-1..F2-3، امانات)، F4-1 (پنل SuperAdmin) و F4-2 (بکاپ/ری‌استور) تکمیل شده‌اند. **تسک بعدی: F5-1 (تردد ورود/خروج موقت + وعده‌ها — طرح در [`GATE_TEMP_EXIT_AND_MEALS.md`](./GATE_TEMP_EXIT_AND_MEALS.md))**؛ F4-3 (پالایش) و فاز ۳ (خیرات) اختیاری‌اند.
+> **وضعیت فعلی:** فاز ۰، کل فاز ۱ (F1-1..F1-8)، کل فاز ۲ (F2-1..F2-3، امانات)، F4-1 (پنل SuperAdmin)، F4-2 (بکاپ/ری‌استور) و کل فاز ۵ (F5-1..F5-8، تردد ورود/خروج موقت + وعده‌ها — طرح در [`GATE_TEMP_EXIT_AND_MEALS.md`](./GATE_TEMP_EXIT_AND_MEALS.md)) تکمیل شده‌اند. F4-3 (پالایش) و فاز ۳ (خیرات) اختیاری‌اند و باقی مانده‌اند.
 
 ---
 
@@ -278,8 +278,9 @@ cd apps/mizban && npx tsc --noEmit && pnpm lint   # الزامی قبل از ا�
 - [x] UI: کارت‌های «حاضر در محل اسکان»/«خروج موقت» در داشبورد + بلوک/جدول «تعداد وعده‌ی غذایی» (تصمیم مکان دقیق UI هنگام اجرا: داخل داشبورد موجود یا صفحه‌ی جدید `app/dashboard/meals`).
 - **پیاده‌سازی:** `getEventStats` سه فیلد جدید را از یک `groupBy(presenceStatus)` روی افراد `ADMITTED` می‌گیرد (در همان `Promise.all` موجود). `getMealCounts` بر اساس بازه‌های «امروز» (`parseHHMM(w.end, now)`) هر فرد `ADMITTED` را برای هر وعده حساب می‌کند. تصمیم مکان UI: داخل داشبورد موجود (`app/dashboard/overview/page.tsx`)، نه صفحه‌ی جدا — چون هم `insideCount`/`tempOutCount` هم جدول وعده به‌طور طبیعی کنار بقیه‌ی KPIهای دوره جا می‌شوند و صفحه‌ی جداگانه فقط برای این یک جدول توجیه نداشت. `dashboard-stats.tsx`: دو `StatCard` جدید («حاضر در محل اسکان»/«خروج موقت»)؛ `meal-count-table.tsx` (جدید): جدول ساده صبحانه/ناهار/شام × آقا/خانم/جمع، از همان `useDashboardStats` (فیلد `mealCounts` به پاسخ `GET /api/dashboard/stats` اضافه شد تا round-trip اضافه لازم نباشد).
 
-### F5-8 — مستندسازی
-- [ ] `PROJECT_CONTEXT.md` طبق §۹ سند طرح به‌روزرسانی شود (§۳.۲، BR-13..BR-16 + لغو صریح BR-05 قدیم، §۶ مدل داده، §۷ تنظیمات).
+### F5-8 — مستندسازی ✅
+- [x] `PROJECT_CONTEXT.md` طبق §۹ سند طرح به‌روزرسانی شود (§۳.۲، BR-13..BR-16 + لغو صریح BR-05 قدیم، §۶ مدل داده، §۷ تنظیمات).
+- **پیاده‌سازی:** §۳.۲ کامل بازنویسی شد (فرآیند scan/entries/exits جدید)؛ BR-05 با یادداشت لغو صریح جایگزین شد و BR-13..BR-16 اضافه شدند؛ §۶ enumهای جدید + فیلدهای جدید `TenantSettings`/`Event`/`Person`/`Card`/`EntryLog` اضافه شد؛ §۷ (تنظیمات) بازه‌ی وعده per-tenant/per-event را ذکر کرد؛ §۹ (نقشه‌راه) ردیف فاز ۵ اضافه شد.
 
 ---
 
