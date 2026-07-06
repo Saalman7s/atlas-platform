@@ -35,6 +35,14 @@ notepad .env.mizban                      # لینوکس: nano .env.mizban
 ```powershell
 .\mizban-manage.ps1
 ```
+> اگر خطای «اجرای اسکریپت در این سیستم غیرفعال شده» دیدید (Execution Policy پیش‌فرض ویندوز)، یکی از این راه‌ها:
+> ```powershell
+> powershell -ExecutionPolicy Bypass -File .\mizban-manage.ps1
+> # یا یک‌بار برای همیشه (نیاز به admin ندارد):
+> Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+> # اگر فایل از فلش/دانلود کپی شده و "بلاک" شده:
+> Unblock-File .\mizban-manage.ps1
+> ```
 
 این اسکریپت خودش تشخیص می‌دهد:
 - **اگر اولین بار است** (نصب نشده): استک را بالا می‌آورد و پسورد اولیه‌ی `admin` را همان یک‌بار چاپ می‌کند — **همان لحظه در جای امنی ذخیره کنید**، دیگر جایی نمایش داده نمی‌شود.
