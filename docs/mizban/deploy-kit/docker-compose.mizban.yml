@@ -1,0 +1,111 @@
+# Standalone on-prem deployment for Mizban — runs independently of the
+# shared atlas SaaS stack (docker-compose.prod.yml). Intended for a single
+# Windows/Linux PC on a venue's LAN, offline, with local Postgres + backups.
+#
+# Usage:
+#   cp .env.mizban.example .env.mizban   # fill in strong secrets
+#   docker compose -f docker-compose.mizban.yml --env-file .env.mizban up -d --build
+name: mizban-standalone
+
+services:
+  mizban:
+    image: ${MIZBAN_IMAGE:-registry.aatilis.ir/atlas/mizban:latest}
+    build:
+      context: .
+      dockerfile: docker/prod/Dockerfile
+      args:
+        APP_NAME: mizban
+    container_name: mizban-app
+    restart: always
+    ports:
+      - "0.0.0.0:${MIZBAN_PORT:-3015}:3000"
+    environment:
+      NODE_ENV: production
+      APP_NAME: mizban
+      DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}"
+      MIZBAN_DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}"
+      NEXTAUTH_URL: "${NEXTAUTH_URL}"
+      NEXTAUTH_SECRET: "${NEXTAUTH_SECRET}"
+      MIZBAN_UPLOAD_DIR: "/app/uploads/mizban/photos"
+    volumes:
+      - mizban_uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - mizban-network
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  db:
+    image: docker.arvancloud.ir/postgres:18-alpine
+    container_name: mizban-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - mizban_postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - mizban-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backup:
+    image: docker.arvancloud.ir/postgres:18-alpine
+    container_name: mizban-backup
+    restart: always
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      MIZBAN_BACKUP_KEEP: "${MIZBAN_BACKUP_KEEP:-14}"
+      BACKUP_DIR: /backups
+    volumes:
+      - ./scripts/mizban-backup.sh:/scripts/mizban-backup.sh:ro
+      - ./backups/mizban:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          sh /scripts/mizban-backup.sh
+          sleep 86400
+        done
+    networks:
+      - mizban-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  mizban_postgres_data:
+  # جدا از postgres_data و بکاپ‌ها؛ فقط عکس‌های ثبت‌شده در پذیرش را نگه می‌دارد.
+  mizban_uploads:
+
+networks:
+  mizban-network:
+    driver: bridge
