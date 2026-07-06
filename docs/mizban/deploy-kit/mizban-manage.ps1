@@ -1,4 +1,4 @@
-# Mizban standalone — install / update / reset-password / destroy (Windows)
+﻿# Mizban standalone — install / update / reset-password / destroy (Windows)
 #
 # یک اسکریپت برای همه‌چیز. همیشه از همین پوشه (deploy-kit) اجرا کنید.
 #
