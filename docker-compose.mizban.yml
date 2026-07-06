@@ -9,6 +9,7 @@ name: mizban-standalone
 
 services:
   mizban:
+    image: ${MIZBAN_IMAGE:-registry.aatilis.ir/atlas/mizban:latest}
     build:
       context: .
       dockerfile: docker/prod/Dockerfile

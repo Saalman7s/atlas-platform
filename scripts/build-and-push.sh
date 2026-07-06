@@ -1,10 +1,10 @@
 #!/bin/bash
 # Build production Docker images and push to private registry
-# Usage: ./scripts/build-and-push.sh [etebar|payroll|ai-print|ai-print-api|all]
+# Usage: ./scripts/build-and-push.sh [etebar|payroll|ai-print|ai-print-api|mizban|all]
 set -e
 
 REGISTRY="${REGISTRY:-registry.aatilis.ir/atlas}"
-NPM_REGISTRY="${NPM_REGISTRY:-http://192.168.1.72:8081/repository/npm/}"
+NPM_REGISTRY="${NPM_REGISTRY:-http://192.168.137.96:8081/repository/npm/}"
 TARGET="${1:-all}"
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ENV_FILE="$PROJECT_ROOT/.env.production"
@@ -61,6 +61,7 @@ case "$TARGET" in
   payroll)      build_app payroll ;;
   ai-print)     build_app ai-print ;;
   ai-print-api) build_api ;;
+  mizban)       build_app mizban ;;
   all)
     build_app etebar
     build_app payroll
@@ -68,7 +69,7 @@ case "$TARGET" in
     build_api
     ;;
   *)
-    echo "Usage: $0 [etebar|payroll|ai-print|ai-print-api|all]"
+    echo "Usage: $0 [etebar|payroll|ai-print|ai-print-api|mizban|all]"
     exit 1
     ;;
 esac
