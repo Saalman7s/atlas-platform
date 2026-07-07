@@ -17,7 +17,7 @@ variable "REGISTRY" {
 }
 
 variable "NPM_REGISTRY" {
-  default = "http://192.168.1.72:8081/repository/npm/"
+  default = "http://localhost:8081/repository/npm/"
 }
 
 # Build all services by default

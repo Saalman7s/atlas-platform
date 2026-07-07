@@ -1,8 +1,8 @@
 # Multi-stage build for Next.js apps in monorepo
-ARG NPM_REGISTRY=http://192.168.1.72:8081/repository/npm/
+ARG NPM_REGISTRY=http://localhost:8081/repository/npm/
 
 # ── deps ──────────────────────────────────────────────────
-FROM 192.168.1.72:5001/node:22-bookworm AS deps
+FROM localhost:5001/node:22-bookworm AS deps
 ARG NPM_REGISTRY
 WORKDIR /app
 
@@ -54,7 +54,7 @@ COPY apps/mizban/package.json apps/mizban/
 RUN pnpm install --registry ${NPM_REGISTRY}
 
 # ── builder ───────────────────────────────────────────────
-FROM 192.168.1.72:5001/node:22-bookworm AS builder
+FROM localhost:5001/node:22-bookworm AS builder
 ARG APP_NAME=etebar
 ARG NPM_REGISTRY
 ARG NEXT_PUBLIC_API_BASE_URL
@@ -133,7 +133,7 @@ RUN mkdir -p /prisma-runtime/node_modules/@prisma && \
     cp -rL node_modules/bcryptjs /prisma-runtime/node_modules/bcryptjs
 
 # ── runner ────────────────────────────────────────────────
-FROM 192.168.1.72:5001/node:22-bookworm-slim AS runner
+FROM localhost:5001/node:22-bookworm-slim AS runner
 ARG APP_NAME=etebar
 WORKDIR /app
 

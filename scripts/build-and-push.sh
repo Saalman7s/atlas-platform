@@ -4,7 +4,7 @@
 set -e
 
 REGISTRY="${REGISTRY:-registry.aatilis.ir/atlas}"
-NPM_REGISTRY="${NPM_REGISTRY:-http://192.168.137.96:8081/repository/npm/}"
+NPM_REGISTRY="${NPM_REGISTRY:-http://localhost:8081/repository/npm/}"
 TARGET="${1:-all}"
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ENV_FILE="$PROJECT_ROOT/.env.production"

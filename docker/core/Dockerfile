@@ -6,6 +6,6 @@
 #
 FROM docker.arvancloud.ir/node:22-bookworm
 
-RUN npm install -g pnpm@11.5.0 typescript --registry http://192.168.1.72:8081/repository/npm/ --silent
+RUN npm install -g pnpm@11.5.0 typescript --registry http://localhost:8081/repository/npm/ --silent
 
 WORKDIR /app

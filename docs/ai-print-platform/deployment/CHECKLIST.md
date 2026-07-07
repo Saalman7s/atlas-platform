@@ -222,3 +222,66 @@ OPENAI_MODEL=gpt-4o
 GAPGPT_API_KEY=...
 GEMINI_API_KEY=...
 ```
+
+---
+
+## ۸. دیپلوی ۲۰۲۶-۰۷-۰۷ — کاهش حجم ایمیج + مایگریشن provider config
+
+### حجم ایمیج (turbo prune + pnpm deploy)
+`docker/prod/Dockerfile.api` قبلاً کل `node_modules` هوسته‌شده‌ی مونوریپو
+(همه‌ی اپ‌ها: etebar, payroll, ai-print, mizban) را در ایمیج پروداکشن کپی می‌کرد.
+با اضافه‌شدن استیج `pruner` (`turbo prune @atlas/ai-print-api --docker`) که فقط
+dependency closure واقعی سرویس را جدا می‌کند، و تغییر runner از `node:22-bookworm`
+به `node:22-bookworm-slim`:
+
+| ایمیج | قبل | بعد |
+|-------|-----|-----|
+| `ai-print-api` | ۴.۵GB | ۶۳۶MB |
+| `ai-print` (dashboard) | — | ۵۵۰MB |
+
+### مایگریشن‌ها
+وضعیت قبل از دیپلوی: `_prisma_migrations` روی سه مایگریشن قدیمی
+(`20260220160040_init`, `20260221051948_v2_tenant_file_pricing`,
+`20260221223000_phase12_input_file`) بود که در schema فعلی به یک مایگریشن
+یکپارچه (`20260407000001_init`) squash شده‌اند.
+
+اجرا شد:
+```bash
+# 20260407000001_init از قبل applied بود (جلسه‌ی قبلی)
+prisma migrate resolve --applied 20260408000001_add_tenant_and_orders --schema ./prisma/schema.prisma
+prisma migrate deploy --schema ./prisma/schema.prisma
+```
+مایگریشن‌های واقعاً جدید که با `migrate deploy` اجرا شدند:
+- `20260701000001_add_tenant_provider_config` → جدول `TenantProviderConfig`
+- `20260701000002_add_model_tier` → ستون `Order.modelTier`
+- `20260701000003_add_default_provider` → ستون `Tenant.defaultProvider`
+
+تأیید شد که قبل از اجرا، جداول `Tenant`/`Order` از قبل در دیتابیس بودند (پس
+resolve به‌جای اجرای مجدد صحیح بود)، و `TenantProviderConfig` قبلاً وجود نداشت.
+
+### فیکس Healthcheck
+سرور با ۵۱ کامیت عقب‌تر از `origin/main` بود؛ بعد از `git pull --ff-only`:
+- `docker-compose.prod.yml`: healthcheck سرویس `ai-print-api` از `wget`
+  (که در ایمیج bookworm-slim جدید وجود ندارد) به یک چک node-based تغییر کرده بود.
+- healthcheck سرویس `ai-print` هم به `/api/health` تغییر کرده بود، اما
+  middleware عمومی (`apps/ai-print/proxy.ts`) همه‌ی مسیرهای `/api/*` غیر از
+  `/api/auth` را بدون session مسدود می‌کرد → این مسیر هم باید معاف می‌شد.
+  فیکس: اضافه‌شدن `isApiHealth` (`pathname.startsWith("/api/health")`) به
+  شرط معافیت در `proxy.ts`، مشابه `isApiAuth`.
+
+### تأیید نهایی (روی سرور، ۲۰۲۶-۰۷-۰۷)
+```
+docker ps → atlas-ai-print-api-prod   Up (healthy)
+            atlas-ai-print-prod       Up (healthy)
+
+curl http://127.0.0.1:3014/api/health  → 200
+curl http://127.0.0.1:4010/api/v1/health/live
+  → {"ok":true,"service":"api","timestamp":"..."}
+```
+
+### نکته برای دیپلوی‌های بعدی
+- سرور را قبل از هر دیپلوی جدی `git pull --ff-only` کن — عقب افتادن از
+  `main` باعث شد فایل `docker-compose.prod.yml` روی سرور فیکس‌های healthcheck
+  را نداشته باشد و باگ auth روی `/api/health` بی‌سروصدا فعال بماند.
+- `docker compose up -d` به‌تنهایی ایمیج جدید را pull نمی‌کند؛ حتماً قبلش
+  `docker compose pull <service>` بزن، وگرنه کانتینر با ایمیج قدیمی recreate می‌شود.
