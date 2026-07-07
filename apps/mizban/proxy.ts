@@ -11,6 +11,8 @@ export async function middleware(req: NextRequest) {
   const isDashboard = pathname.startsWith('/dashboard')
   const isApiRoute = pathname.startsWith('/api')
   const isApiAuth = pathname.startsWith('/api/auth')
+  // ثبت‌نام آنلاین بدون auth مجاز است (BR-12) — /register/[tenantSlug] از این API استفاده می‌کند.
+  const isPublicApi = pathname.startsWith('/api/public')
 
   if (isAuthPage && isLoggedIn) return NextResponse.redirect(new URL('/dashboard', req.nextUrl))
   if (isDashboard && !isLoggedIn) {
@@ -18,7 +20,7 @@ export async function middleware(req: NextRequest) {
     loginUrl.searchParams.set('callbackUrl', pathname)
     return NextResponse.redirect(loginUrl)
   }
-  if (isApiRoute && !isApiAuth && !isLoggedIn) {
+  if (isApiRoute && !isApiAuth && !isPublicApi && !isLoggedIn) {
     return new NextResponse(JSON.stringify({ success: false, error: 'unauthorized' }), {
       status: 401,
       headers: { 'Content-Type': 'application/json' },
