@@ -18,6 +18,11 @@ export async function setPersonPhoto(tenantId: string, eventId: string, personId
   return db.person.update({ where: { id: person.id }, data: { photoUrl: relativeKey } })
 }
 
+export async function clearPersonPhoto(tenantId: string, eventId: string, personId: string) {
+  const person = await getPersonOrThrow(tenantId, eventId, personId)
+  return db.person.update({ where: { id: person.id }, data: { photoUrl: null } })
+}
+
 /**
  * جست‌وجوی میهمانان حاضر دوره‌ی جاری با نام/کد ملی/موبایل/شماره کارت — برای انتخاب سپارنده‌ی امانت
  * (به‌جای تایپ آزاد این فیلدها، BR جدید امانات: سپارنده باید از بین میهمانان حاضر انتخاب شود).
@@ -25,7 +30,8 @@ export async function setPersonPhoto(tenantId: string, eventId: string, personId
 export async function searchPresentPersons(tenantId: string, eventId: string, query: string) {
   const q = query.trim()
   if (!q) return []
-  const cardNumberFilter = /^\d+$/.test(q) ? Number(q) : undefined
+  // طول ≤۹ رقم تا از overflow ستون Int (کد ملی ۱۰رقمی است و می‌تواند از سقف Int عبور کند) جلوگیری شود
+  const cardNumberFilter = /^\d+$/.test(q) && q.length <= 9 ? Number(q) : undefined
 
   return db.person.findMany({
     where: {

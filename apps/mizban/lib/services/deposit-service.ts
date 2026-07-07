@@ -90,7 +90,8 @@ export async function listDeposits(
 ) {
   const { status, search, page, pageSize } = params
   const q = search?.trim()
-  const isNumeric = !!q && /^\d+$/.test(q)
+  // طول ≤۹ رقم تا از overflow ستون Int (کد ملی ۱۰رقمی است و می‌تواند از سقف Int عبور کند) جلوگیری شود
+  const isNumeric = !!q && /^\d+$/.test(q) && q.length <= 9
 
   const where = {
     tenantId,
