@@ -229,3 +229,15 @@ export function useUploadPersonPhoto() {
     onError: (e: Error) => toast.error(e.message),
   })
 }
+
+export function useDeletePersonPhoto() {
+  return useMutation({
+    mutationFn: async (personId: string) => {
+      const res = await fetch(`/api/reception/persons/${personId}/photo`, { method: 'DELETE' })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در حذف عکس')
+      return json
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}

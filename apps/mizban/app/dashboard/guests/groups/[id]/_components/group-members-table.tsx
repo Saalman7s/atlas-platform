@@ -144,6 +144,7 @@ export function GroupMembersTable({ members }: { members: GroupMemberRow[] }) {
                 address: row.original.address,
                 idDocType: row.original.idDocType,
                 isSupervisor: false,
+                photoUrl: row.original.photoUrl,
               })
             }
           >

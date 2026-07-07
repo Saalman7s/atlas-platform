@@ -115,6 +115,7 @@ export function GroupSupervisorCard({ supervisor }: { supervisor: SupervisorInfo
                 address: supervisor.address,
                 idDocType: supervisor.idDocType,
                 isSupervisor: true,
+                photoUrl: supervisor.photoUrl,
               } satisfies GuestEditData)
             : null
         }

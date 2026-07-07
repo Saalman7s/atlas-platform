@@ -1,7 +1,7 @@
 // Source: apps/mizban/app/dashboard/events/_components/event-form-sheet.tsx (ساختار فرم Sheet)
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
@@ -17,8 +17,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ProvinceCitySelect } from '@atlas/ui'
+import { PersonPhotoField } from '@/components/common/person-photo-field'
 import { updatePersonSchema, type UpdatePersonValues } from '@/lib/validations/reception'
-import { usePatchPerson } from '@/hooks/use-reception'
+import { usePatchPerson, useUploadPersonPhoto, useDeletePersonPhoto } from '@/hooks/use-reception'
 import { ageGroupLabels, genderLabels, idDocTypeLabels } from '@/lib/constants/person'
 
 function FieldError({ message }: { message?: string }) {
@@ -40,6 +41,7 @@ export interface GuestEditData {
   address?: string | null
   idDocType?: string | null
   isSupervisor?: boolean
+  photoUrl?: string | null
 }
 
 export function GuestEditSheet({
@@ -52,6 +54,10 @@ export function GuestEditSheet({
   onSaved?: (data: UpdatePersonValues) => void
 }) {
   const patchMutation = usePatchPerson()
+  const uploadPhoto = useUploadPersonPhoto()
+  const deletePhoto = useDeletePersonPhoto()
+  const [photoValue, setPhotoValue] = useState<string | null>(null)
+  const [initialPhotoUrl, setInitialPhotoUrl] = useState<string | null>(null)
 
   const { register, control, watch, setValue, handleSubmit, reset, formState: { errors } } = useForm<UpdatePersonValues>({
     resolver: zodResolver(updatePersonSchema),
@@ -85,15 +91,27 @@ export function GuestEditSheet({
         address: guest.address ?? '',
         idDocType: (guest.idDocType as UpdatePersonValues['idDocType']) ?? 'NATIONAL_CARD',
       })
+      const existingPhotoUrl = guest.photoUrl ? `/api/reception/persons/${guest.id}/photo` : null
+      setPhotoValue(existingPhotoUrl)
+      setInitialPhotoUrl(existingPhotoUrl)
     }
   }, [guest, reset])
 
   async function onSubmit(values: UpdatePersonValues) {
     if (!guest) return
     await patchMutation.mutateAsync({ id: guest.id, data: values })
+    if (photoValue !== initialPhotoUrl) {
+      if (photoValue?.startsWith('data:')) {
+        await uploadPhoto.mutateAsync({ personId: guest.id, dataUrl: photoValue })
+      } else if (!photoValue) {
+        await deletePhoto.mutateAsync(guest.id)
+      }
+    }
     onSaved?.(values)
     onOpenChange(false)
   }
+
+  const isSaving = patchMutation.isPending || uploadPhoto.isPending || deletePhoto.isPending
 
   return (
     <Sheet open={!!guest} onOpenChange={onOpenChange}>
@@ -103,6 +121,10 @@ export function GuestEditSheet({
         </SheetHeader>
         <SheetBody>
           <form id="guest-edit-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>عکس</Label>
+              <PersonPhotoField value={photoValue} onChange={setPhotoValue} />
+            </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="ge-firstName">نام <span className="text-destructive">*</span></Label>
@@ -199,9 +221,9 @@ export function GuestEditSheet({
           </form>
         </SheetBody>
         <SheetFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={patchMutation.isPending}>انصراف</Button>
-          <Button form="guest-edit-form" type="submit" variant="primary" disabled={patchMutation.isPending}>
-            {patchMutation.isPending ? 'در حال ذخیره...' : 'ذخیره'}
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>انصراف</Button>
+          <Button form="guest-edit-form" type="submit" variant="primary" disabled={isSaving}>
+            {isSaving ? 'در حال ذخیره...' : 'ذخیره'}
           </Button>
         </SheetFooter>
       </SheetContent>

@@ -3,7 +3,7 @@ import { Role } from '@/lib/db'
 import { getTenantScope } from '@/lib/tenant-scope'
 import { uploadPhotoSchema } from '@/lib/validations/photo'
 import { getActiveEvent } from '@/lib/services/event-service'
-import { getPersonForPhotoView, setPersonPhoto } from '@/lib/services/person-service'
+import { clearPersonPhoto, getPersonForPhotoView, setPersonPhoto } from '@/lib/services/person-service'
 import { readPersonPhoto } from '@/lib/upload'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -27,6 +27,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ success: true, data: { photoUrl: person.photoUrl } })
   } catch (e) {
     const message = e instanceof Error ? e.message.replace(/^NOT_FOUND:\s*/, '') : 'خطا در ثبت عکس'
+    return NextResponse.json({ success: false, error: message }, { status: 400 })
+  }
+}
+
+export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { user, tenantId } = await getTenantScope()
+  if (!tenantId) return NextResponse.json({ success: false, error: 'مستأجر مشخص نشده' }, { status: 400 })
+  if (user.role !== Role.ADMIN && user.role !== Role.RECEPTION) {
+    return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
+  }
+
+  const { id } = await params
+  const event = await getActiveEvent(tenantId)
+  if (!event) return NextResponse.json({ success: false, error: 'دوره‌ی فعالی وجود ندارد' }, { status: 400 })
+
+  try {
+    await clearPersonPhoto(tenantId, event.id, id)
+    return NextResponse.json({ success: true, data: { photoUrl: null } })
+  } catch (e) {
+    const message = e instanceof Error ? e.message.replace(/^NOT_FOUND:\s*/, '') : 'خطا در حذف عکس'
     return NextResponse.json({ success: false, error: message }, { status: 400 })
   }
 }
