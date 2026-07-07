@@ -26,6 +26,33 @@ import { KeenIcon } from '@/components/ui/keenicons'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TenantUsersSheet } from './tenant-users-sheet'
 
+async function copyToClipboard(text: string): Promise<boolean> {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      // falls through to legacy fallback below (e.g. insecure/HTTP context)
+    }
+  }
+
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.style.position = 'fixed'
+  textarea.style.opacity = '0'
+  document.body.appendChild(textarea)
+  textarea.focus()
+  textarea.select()
+  let success = false
+  try {
+    success = document.execCommand('copy')
+  } catch {
+    success = false
+  }
+  document.body.removeChild(textarea)
+  return success
+}
+
 interface TenantRow {
   id: string
   name: string
@@ -114,10 +141,14 @@ export function TenantsTable() {
           type="button"
           variant="ghost"
           size="sm"
-          onClick={() => {
+          onClick={async () => {
             const url = `${window.location.origin}/register/${row.original.slug}`
-            navigator.clipboard.writeText(url)
-            toast.success('لینک ثبت‌نام کپی شد')
+            const ok = await copyToClipboard(url)
+            if (ok) {
+              toast.success('لینک ثبت‌نام کپی شد')
+            } else {
+              toast.error('کپی خودکار پشتیبانی نمی‌شود؛ لینک: ' + url)
+            }
           }}
         >
           <KeenIcon icon="copy" className="me-1 text-xs" />

@@ -36,11 +36,15 @@ export async function findUserByUsername(username: string) {
 }
 
 function slugify(name: string): string {
-  return name
+  // Persian/Arabic slugs 404 on the Next.js dynamic route matcher, so only
+  // ASCII survives; a Persian-only name falls back to a random slug.
+  const ascii = name
     .trim()
     .toLowerCase()
-    .replace(/[^a-z0-9؀-ۿ]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'tenant'
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+
+  return ascii || Math.random().toString(36).slice(2, 8)
 }
 
 async function generateUniqueSlug(tx: Parameters<Parameters<typeof db.$transaction>[0]>[0], name: string) {
