@@ -109,7 +109,7 @@ export async function listPersons(
   params: { search?: string; status?: PersonStatus; page: number; pageSize: number }
 ) {
   const { search, status, page, pageSize } = params
-  const cardNumberFilter = search && /^\d+$/.test(search) ? Number(search) : undefined
+  const cardNumberFilter = search && /^\d+$/.test(search) && search.length <= 9 ? Number(search) : undefined
 
   const where = {
     tenantId,
