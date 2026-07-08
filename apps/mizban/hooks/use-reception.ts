@@ -192,6 +192,24 @@ export function useExitPerson() {
   })
 }
 
+export function useCancelPerson() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (personId: string) => {
+      const res = await fetch(`/api/reception/persons/${personId}/cancel`, { method: 'PATCH' })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در لغو ثبت میهمان')
+      return json
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
+      toast.success('ثبت میهمان لغو شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
 export function usePatchPerson() {
   const qc = useQueryClient()
   return useMutation({

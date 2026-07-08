@@ -12,6 +12,7 @@ import { genderLabels } from '@/lib/constants/person'
 import { PersonStatusBadge } from '@/components/common/person-status-badge'
 import { GuestEditSheet, type GuestEditData } from '@/components/common/guest-edit-sheet'
 import { ExitPersonDialog } from '@/components/common/exit-person-dialog'
+import { CancelPersonDialog } from '@/components/common/cancel-person-dialog'
 
 export interface SupervisorInfo {
   id: string
@@ -34,6 +35,7 @@ export function GroupSupervisorCard({ supervisor }: { supervisor: SupervisorInfo
   const router = useRouter()
   const [editing, setEditing] = useState(false)
   const [exiting, setExiting] = useState(false)
+  const [canceling, setCanceling] = useState(false)
 
   return (
     <Card className="min-w-full">
@@ -46,6 +48,9 @@ export function GroupSupervisorCard({ supervisor }: { supervisor: SupervisorInfo
           <Button variant="outline" size="sm" onClick={() => setEditing(true)}>ویرایش</Button>
           {supervisor.status === 'ADMITTED' && (
             <Button variant="destructive" size="sm" onClick={() => setExiting(true)}>خروج</Button>
+          )}
+          {supervisor.status !== 'CANCELLED' && (
+            <Button variant="outline" size="sm" onClick={() => setCanceling(true)}>لغو ثبت</Button>
           )}
         </div>
       </CardHeader>
@@ -127,6 +132,12 @@ export function GroupSupervisorCard({ supervisor }: { supervisor: SupervisorInfo
         open={exiting}
         onOpenChange={(o) => !o && setExiting(false)}
         onExited={() => router.refresh()}
+      />
+      <CancelPersonDialog
+        personId={canceling ? supervisor.id : null}
+        open={canceling}
+        onOpenChange={(o) => !o && setCanceling(false)}
+        onCancelled={() => router.refresh()}
       />
     </Card>
   )

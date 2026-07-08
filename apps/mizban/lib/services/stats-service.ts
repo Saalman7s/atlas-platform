@@ -20,9 +20,9 @@ export async function getEventStats(tenantId: string, eventId: string) {
     byVehicleType,
   ] = await Promise.all([
     db.group.count({ where: { tenantId, eventId } }),
-    db.person.count({ where: { tenantId, eventId } }),
-    db.person.groupBy({ by: ['gender'], where: { tenantId, eventId }, _count: true }),
-    db.person.groupBy({ by: ['ageGroup'], where: { tenantId, eventId }, _count: true }),
+    db.person.count({ where: { tenantId, eventId, status: { not: PersonStatus.CANCELLED } } }),
+    db.person.groupBy({ by: ['gender'], where: { tenantId, eventId, status: { not: PersonStatus.CANCELLED } }, _count: true }),
+    db.person.groupBy({ by: ['ageGroup'], where: { tenantId, eventId, status: { not: PersonStatus.CANCELLED } }, _count: true }),
     db.person.groupBy({ by: ['status'], where: { tenantId, eventId }, _count: true }),
     db.person.groupBy({
       by: ['presenceStatus'],
@@ -48,6 +48,7 @@ export async function getEventStats(tenantId: string, eventId: string) {
     admittedCount: byStatus.find((s) => s.status === PersonStatus.ADMITTED)?._count ?? 0,
     exitedCount: byStatus.find((s) => s.status === PersonStatus.EXITED)?._count ?? 0,
     noShowCount: byStatus.find((s) => s.status === PersonStatus.NO_SHOW)?._count ?? 0,
+    cancelledCount: byStatus.find((s) => s.status === PersonStatus.CANCELLED)?._count ?? 0,
     insideCount: byPresenceStatus.find((p) => p.presenceStatus === PresenceStatus.INSIDE)?._count ?? 0,
     tempOutCount: byPresenceStatus.find((p) => p.presenceStatus === PresenceStatus.TEMP_OUT)?._count ?? 0,
     notEnteredCount: byPresenceStatus.find((p) => p.presenceStatus === PresenceStatus.NOT_ENTERED)?._count ?? 0,
@@ -113,7 +114,7 @@ export async function listPersons(
   const where = {
     tenantId,
     eventId,
-    ...(status ? { status } : {}),
+    ...(status ? { status } : { status: { not: PersonStatus.CANCELLED } }),
     ...(search
       ? {
           OR: [

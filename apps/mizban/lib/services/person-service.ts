@@ -1,4 +1,4 @@
-import { db } from '@/lib/db'
+import { db, PersonStatus } from '@/lib/db'
 import { savePersonPhoto } from '@/lib/upload'
 
 export async function getPersonOrThrow(tenantId: string, eventId: string, personId: string) {
@@ -37,6 +37,7 @@ export async function searchPresentPersons(tenantId: string, eventId: string, qu
     where: {
       tenantId,
       eventId,
+      status: { not: PersonStatus.CANCELLED },
       OR: [
         { firstName: { contains: q, mode: 'insensitive' } },
         { lastName: { contains: q, mode: 'insensitive' } },

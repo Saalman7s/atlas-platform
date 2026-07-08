@@ -21,6 +21,7 @@ export const personStatusLabels: Record<string, string> = {
   ADMITTED: 'پذیرفته‌شده',
   EXITED: 'خارج شده',
   NO_SHOW: 'انصراف از حضور',
+  CANCELLED: 'لغو شده (ثبت اشتباه)',
 }
 
 export const personStatusVariants: Record<string, 'primary' | 'secondary' | 'success' | 'warning' | 'destructive' | 'outline' | 'info'> = {
@@ -28,4 +29,5 @@ export const personStatusVariants: Record<string, 'primary' | 'secondary' | 'suc
   ADMITTED: 'success',
   EXITED: 'secondary',
   NO_SHOW: 'destructive',
+  CANCELLED: 'outline',
 }

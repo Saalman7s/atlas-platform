@@ -229,6 +229,42 @@ export async function exitGroupMembers(tenantId: string, eventId: string, groupI
   return getGroupDetail(tenantId, eventId, groupId)
 }
 
+/**
+ * لغو ثبت اشتباه (نه خروج واقعی): حذف فیزیکی انجام نمی‌شود چون ممکن است کارت/تردد/امانت
+ * قبلاً به این فرد مرتبط شده باشد و حذف رکورد آن سوابق را می‌شکند. به‌جایش کارت (اگر ASSIGNED
+ * بود) آزاد می‌شود و کد ملی پاک می‌شود تا بشود دوباره با همان کد ملی به‌درستی ثبت‌نام کرد
+ * (@@unique([eventId, nationalCode]) وگرنه اجازه‌ی ثبت مجدد را نمی‌دهد).
+ */
+export async function cancelPerson(tenantId: string, eventId: string, personId: string) {
+  const person = await db.person.findFirst({ where: { id: personId, tenantId, eventId } })
+  if (!person) throw new Error('NOT_FOUND: میهمان یافت نشد')
+  if (person.status === PersonStatus.CANCELLED) throw new Error('این میهمان قبلاً لغو شده است')
+
+  if (person.isSupervisor) {
+    const otherActiveMembers = await db.person.count({
+      where: {
+        tenantId,
+        eventId,
+        groupId: person.groupId,
+        id: { not: personId },
+        status: { notIn: [PersonStatus.CANCELLED, PersonStatus.EXITED, PersonStatus.NO_SHOW] },
+      },
+    })
+    if (otherActiveMembers > 0) {
+      throw new Error('ابتدا اعضای دیگر گروه را لغو یا خارج کنید، سپس سرپرست را لغو کنید')
+    }
+  }
+
+  return db.$transaction(async (tx) => {
+    const updated = await tx.person.update({
+      where: { id: personId },
+      data: { status: PersonStatus.CANCELLED, cancelledAt: new Date(), nationalCode: null },
+    })
+    await releaseCardsForPersons(tx, [personId])
+    return updated
+  })
+}
+
 export async function updatePerson(
   tenantId: string,
   eventId: string,

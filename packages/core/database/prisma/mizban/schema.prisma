@@ -73,6 +73,7 @@ enum PersonStatus {
   ADMITTED
   EXITED
   NO_SHOW
+  CANCELLED // ثبت اشتباه؛ لغو‌شده به‌جای حذف فیزیکی چون ممکن است کارت/تردد/امانت به آن مرتبط باشد
 }
 
 enum IdDocType {
@@ -209,6 +210,7 @@ model Person {
   isSupervisor          Boolean   @default(false)
   status                PersonStatus @default(ADMITTED)
   exitedAt              DateTime?
+  cancelledAt           DateTime?
   presenceStatus        PresenceStatus @default(NOT_ENTERED)
   expectedReturnAt      DateTime?
   createdById           String
