@@ -1,7 +1,7 @@
 // Source: apps/mizban/hooks/use-events.ts (الگوی react-query query/mutation)
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import type { CreateUserValues } from '@/lib/validations/user'
+import type { CreateUserValues, UpdateUserValues } from '@/lib/validations/user'
 
 export function useUsersList(params: { page: number; pageSize: number; search: string }) {
   return useQuery({
@@ -39,6 +39,26 @@ export function useCreateUser() {
   })
 }
 
+export function useUpdateUserAccess() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, ...data }: UpdateUserValues & { id: string }) => {
+      const res = await fetch(`/api/users/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      if (!res.ok) { const e = await res.json(); throw new Error(e.error || 'خطا در به‌روزرسانی دسترسی') }
+      return res.json()
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['users'] })
+      toast.success('دسترسی کاربر به‌روزرسانی شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
 export function useSetUserActive() {
   const qc = useQueryClient()
   return useMutation({
@@ -54,6 +74,62 @@ export function useSetUserActive() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['users'] })
       toast.success('وضعیت کاربر به‌روزرسانی شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useUpdateUserName() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, fullName }: { id: string; fullName: string }) => {
+      const res = await fetch(`/api/users/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fullName }),
+      })
+      if (!res.ok) { const e = await res.json(); throw new Error(e.error || 'خطا در ویرایش نام') }
+      return res.json()
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['users'] })
+      toast.success('نام کاربر به‌روزرسانی شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useUpdateUserPassword() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, password }: { id: string; password: string }) => {
+      const res = await fetch(`/api/users/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      })
+      if (!res.ok) { const e = await res.json(); throw new Error(e.error || 'خطا در تغییر کلمه عبور') }
+      return res.json()
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['users'] })
+      toast.success('کلمه عبور کاربر تغییر کرد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useDeleteUser() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/users/${id}`, { method: 'DELETE' })
+      if (!res.ok) { const e = await res.json(); throw new Error(e.error || 'خطا در حذف کاربر') }
+      return res.json()
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['users'] })
+      toast.success('کاربر حذف شد')
     },
     onError: (e: Error) => toast.error(e.message),
   })

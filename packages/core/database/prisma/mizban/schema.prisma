@@ -11,6 +11,11 @@ datasource db {
 enum Role {
   SUPERADMIN
   ADMIN
+  OPERATOR
+}
+
+// ماژول‌های قابل‌واگذاری به نقش OPERATOR (چندتایی، مستقل از نقش)
+enum Module {
   RECEPTION
   GATE
   DEPOSIT
@@ -132,7 +137,9 @@ model User {
   fullName     String
   username     String   @unique
   passwordHash String
-  role         Role     @default(RECEPTION)
+  role         Role     @default(OPERATOR)
+  // فقط برای role=OPERATOR معنا دارد؛ ADMIN/SUPERADMIN به همه‌ی ماژول‌ها دسترسی دارند
+  modules      Module[] @default([])
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
 

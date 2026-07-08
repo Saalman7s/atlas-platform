@@ -10,6 +10,10 @@ export const venueTypeLabels: Record<string, string> = {
 export const roleLabels: Record<string, string> = {
   SUPERADMIN: 'مدیر کل',
   ADMIN: 'مدیر مجموعه',
+  OPERATOR: 'اپراتور',
+}
+
+export const moduleLabels: Record<string, string> = {
   RECEPTION: 'پذیرش',
   GATE: 'تردد',
   DEPOSIT: 'امانات',

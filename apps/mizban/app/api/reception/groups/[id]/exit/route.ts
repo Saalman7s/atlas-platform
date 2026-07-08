@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { Role } from '@/lib/db'
+import { Module } from '@/lib/db'
+import { hasModuleAccess } from '@/lib/current-user'
 import { getTenantScope } from '@/lib/tenant-scope'
 import { getActiveEvent } from '@/lib/services/event-service'
 import { exitGroup } from '@/lib/services/group-service'
@@ -7,7 +8,7 @@ import { exitGroup } from '@/lib/services/group-service'
 export async function PATCH(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { user, tenantId } = await getTenantScope()
   if (!tenantId) return NextResponse.json({ success: false, error: 'مستأجر مشخص نشده' }, { status: 400 })
-  if (user.role !== Role.ADMIN && user.role !== Role.RECEPTION) {
+  if (!hasModuleAccess(user, Module.RECEPTION)) {
     return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
   }
 

@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs'
-import { PrismaClient, Role, VenueType } from '@prisma/mizban-client'
+import { PrismaClient, Role, Module, VenueType } from '@prisma/mizban-client'
 
 const db = new PrismaClient()
 
@@ -49,9 +49,10 @@ async function main() {
   await db.user.createMany({
     data: [
       { fullName: 'مدیر مجموعه', username: 'admin', passwordHash: password, role: Role.ADMIN, tenantId: tenant.id },
-      { fullName: 'اپراتور پذیرش', username: 'reception', passwordHash: password, role: Role.RECEPTION, tenantId: tenant.id },
-      { fullName: 'اپراتور تردد', username: 'gate', passwordHash: password, role: Role.GATE, tenantId: tenant.id },
-      { fullName: 'اپراتور امانات', username: 'deposit', passwordHash: password, role: Role.DEPOSIT, tenantId: tenant.id },
+      { fullName: 'اپراتور پذیرش', username: 'reception', passwordHash: password, role: Role.OPERATOR, modules: [Module.RECEPTION], tenantId: tenant.id },
+      { fullName: 'اپراتور تردد', username: 'gate', passwordHash: password, role: Role.OPERATOR, modules: [Module.GATE], tenantId: tenant.id },
+      { fullName: 'اپراتور امانات', username: 'deposit', passwordHash: password, role: Role.OPERATOR, modules: [Module.DEPOSIT], tenantId: tenant.id },
+      { fullName: 'اپراتور چندماژولی', username: 'operator', passwordHash: password, role: Role.OPERATOR, modules: [Module.RECEPTION, Module.GATE], tenantId: tenant.id },
     ],
   })
 
@@ -59,9 +60,10 @@ async function main() {
   console.log('')
   console.log('   🔑 superadmin / 123456  (فرا-سازمانی)')
   console.log('   🔑 admin / 123456       (مسجد نمونه)')
-  console.log('   🔑 reception / 123456   (مسجد نمونه)')
-  console.log('   🔑 gate / 123456        (مسجد نمونه)')
-  console.log('   🔑 deposit / 123456     (مسجد نمونه)')
+  console.log('   🔑 reception / 123456   (اپراتور پذیرش)')
+  console.log('   🔑 gate / 123456        (اپراتور تردد)')
+  console.log('   🔑 deposit / 123456     (اپراتور امانات)')
+  console.log('   🔑 operator / 123456    (اپراتور پذیرش + تردد)')
 }
 
 main()

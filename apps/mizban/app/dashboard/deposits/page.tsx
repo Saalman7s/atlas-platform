@@ -2,8 +2,8 @@
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
-import { requireRole } from '@/lib/current-user'
-import { Role } from '@/lib/db'
+import { requireModule } from '@/lib/current-user'
+import { Module } from '@/lib/db'
 import { getActiveEvent } from '@/lib/services/event-service'
 import { getSettings } from '@/lib/services/settings-service'
 import { DepositsTable } from './_components/deposits-table'
@@ -12,7 +12,7 @@ import { NewDepositButton } from './_components/new-deposit-button'
 export const metadata = { title: 'امانات | میزبان' }
 
 export default async function DepositsPage() {
-  const user = await requireRole([Role.ADMIN, Role.DEPOSIT])
+  const user = await requireModule(Module.DEPOSIT)
   if (!user.tenantId) throw new Error('FORBIDDEN: کاربر بدون مستأجر معتبر')
   const [activeEvent, settings] = await Promise.all([getActiveEvent(user.tenantId), getSettings(user.tenantId)])
   const ready = settings.enableDeposits && !!activeEvent

@@ -1,4 +1,4 @@
-import { Role } from '@prisma/mizban-client'
+import { Role, Module } from '@prisma/mizban-client'
 import 'next-auth'
 import 'next-auth/jwt'
 
@@ -9,6 +9,7 @@ declare module 'next-auth' {
       name: string
       username: string
       role: Role
+      modules: Module[]
       tenantId?: string
     }
   }
@@ -18,6 +19,7 @@ declare module 'next-auth' {
     name: string
     username: string
     role: Role
+    modules: Module[]
     tenantId?: string
   }
 }
@@ -27,6 +29,7 @@ declare module 'next-auth/jwt' {
     id: string
     username: string
     role: Role
+    modules: Module[]
     tenantId?: string
   }
 }

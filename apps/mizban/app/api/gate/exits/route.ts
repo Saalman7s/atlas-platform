@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { Role } from '@/lib/db'
+import { Module } from '@/lib/db'
+import { hasModuleAccess } from '@/lib/current-user'
 import { getTenantScope } from '@/lib/tenant-scope'
 import { gateExitSchema } from '@/lib/validations/gate'
 import { getActiveEvent } from '@/lib/services/event-service'
@@ -8,7 +9,7 @@ import { registerTemporaryExit, registerFullExitFromGate } from '@/lib/services/
 export async function POST(req: NextRequest) {
   const { user, tenantId } = await getTenantScope()
   if (!tenantId) return NextResponse.json({ success: false, error: 'مستأجر مشخص نشده' }, { status: 400 })
-  if (user.role !== Role.ADMIN && user.role !== Role.GATE) {
+  if (!hasModuleAccess(user, Module.GATE)) {
     return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
   }
 

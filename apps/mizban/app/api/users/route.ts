@@ -17,7 +17,10 @@ export async function GET(req: NextRequest) {
   const search = searchParams.get('search')?.trim() ?? ''
 
   const result = await listUsers(tenantId, { page, pageSize, search })
-  return NextResponse.json({ success: true, data: result })
+  return NextResponse.json({
+    success: true,
+    data: { ...result, viewerIsPrimaryAdmin: user.id === result.primaryAdminId },
+  })
 }
 
 export async function POST(req: NextRequest) {

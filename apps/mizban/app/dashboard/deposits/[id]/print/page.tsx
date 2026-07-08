@@ -2,8 +2,8 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { toJalaliDateTime } from '@atlas/persian-date'
-import { requireRole } from '@/lib/current-user'
-import { Role } from '@/lib/db'
+import { requireModule } from '@/lib/current-user'
+import { Module } from '@/lib/db'
 import { getDepositWithItems } from '@/lib/services/deposit-service'
 import { depositStatusLabels } from '@/lib/constants/deposit'
 import { PrintButton } from './print-button'
@@ -13,7 +13,7 @@ interface PageProps {
 }
 
 export default async function DepositPrintPage({ params }: PageProps) {
-  const user = await requireRole([Role.ADMIN, Role.DEPOSIT])
+  const user = await requireModule(Module.DEPOSIT)
   if (!user.tenantId) throw new Error('FORBIDDEN: کاربر بدون مستأجر معتبر')
   const { id } = await params
 

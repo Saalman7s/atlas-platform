@@ -42,12 +42,20 @@ export function SidebarMenu() {
     indicator: '',
   }
 
-  const filterByRole = (items: MenuItem[]): MenuItem[] => {
-    return items.filter((item) => {
-      if (!item.roles || item.roles.length === 0) return true
-      return item.roles.includes(user?.role ?? '')
-    })
+  const canSeeItem = (item: MenuItem): boolean => {
+    const hasRoleGate = !!item.roles?.length
+    const hasModuleGate = !!item.modules?.length
+    if (!hasRoleGate && !hasModuleGate) return true
+    if (hasRoleGate && item.roles!.includes(user?.role ?? '')) return true
+    if (hasModuleGate) {
+      if (user?.role === 'ADMIN' || user?.role === 'SUPERADMIN') return true
+      const userModules = (user?.modules ?? []) as string[]
+      return item.modules!.some((m) => userModules.includes(m))
+    }
+    return false
   }
+
+  const filterByRole = (items: MenuItem[]): MenuItem[] => items.filter(canSeeItem)
 
   const buildMenu = (items: MenuItem[]): JSX.Element[] => {
     return filterByRole(items).map((item, index) => {

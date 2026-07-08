@@ -15,12 +15,14 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { roleLabels } from '@/lib/constants/tenant'
+import { roleLabels, moduleLabels } from '@/lib/constants/tenant'
 import { createUserSchema, type CreateUserValues } from '@/lib/validations/user'
 import { useCreateUser } from '@/hooks/use-users'
 
-const assignableRoles = ['ADMIN', 'RECEPTION', 'GATE', 'DEPOSIT'] as const
+const assignableRoles = ['ADMIN', 'OPERATOR'] as const
+const assignableModules = ['RECEPTION', 'GATE', 'DEPOSIT'] as const
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null
@@ -30,13 +32,15 @@ function FieldError({ message }: { message?: string }) {
 export function UserFormDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const createMutation = useCreateUser()
 
-  const { register, control, handleSubmit, reset, formState: { errors } } = useForm<CreateUserValues>({
+  const { register, control, handleSubmit, reset, watch, formState: { errors } } = useForm<CreateUserValues>({
     resolver: zodResolver(createUserSchema),
-    defaultValues: { fullName: '', username: '', password: '', role: 'RECEPTION' },
+    defaultValues: { fullName: '', username: '', password: '', role: 'OPERATOR', modules: [] },
   })
 
+  const role = watch('role')
+
   useEffect(() => {
-    if (open) reset({ fullName: '', username: '', password: '', role: 'RECEPTION' })
+    if (open) reset({ fullName: '', username: '', password: '', role: 'OPERATOR', modules: [] })
   }, [open, reset])
 
   async function onSubmit(values: CreateUserValues) {
@@ -87,6 +91,34 @@ export function UserFormDialog({ open, onOpenChange }: { open: boolean; onOpenCh
               />
               <FieldError message={errors.role?.message} />
             </div>
+            {role === 'OPERATOR' && (
+              <div className="space-y-1.5">
+                <Label>ماژول‌های قابل‌دسترسی <span className="text-destructive">*</span></Label>
+                <Controller
+                  control={control}
+                  name="modules"
+                  render={({ field }) => (
+                    <div className="flex flex-col gap-2.5">
+                      {assignableModules.map((module) => (
+                        <label key={module} className="flex items-center gap-2.5 text-sm">
+                          <Checkbox
+                            checked={field.value?.includes(module)}
+                            onCheckedChange={(checked) => {
+                              const next = checked
+                                ? [...(field.value ?? []), module]
+                                : (field.value ?? []).filter((m) => m !== module)
+                              field.onChange(next)
+                            }}
+                          />
+                          {moduleLabels[module]}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                />
+                <FieldError message={errors.modules?.message} />
+              </div>
+            )}
           </form>
         </DialogBody>
         <DialogFooter>

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Role } from '@/lib/db'
 import { getTenantScope } from '@/lib/tenant-scope'
-import { updateUserStatusSchema } from '@/lib/validations/user'
-import { setUserActive } from '@/lib/services/user-service'
+import { updateUserStatusSchema, updateUserSchema, updateUserNameSchema, updateUserPasswordSchema } from '@/lib/validations/user'
+import { setUserActive, updateUserAccess, updateUserName, updateUserPassword, deleteUser, assertCanManageUser, ManageUserForbiddenError } from '@/lib/services/user-service'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { user, tenantId } = await getTenantScope()
@@ -13,18 +13,75 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const { id } = await params
   if (id === user.id) {
-    return NextResponse.json({ success: false, error: 'نمی‌توانید وضعیت حساب خودتان را تغییر دهید' }, { status: 400 })
-  }
-
-  const parsed = updateUserStatusSchema.safeParse(await req.json())
-  if (!parsed.success) {
-    return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
+    return NextResponse.json({ success: false, error: 'نمی‌توانید حساب خودتان را ویرایش کنید' }, { status: 400 })
   }
 
   try {
-    const updated = await setUserActive(tenantId, id, parsed.data.active)
+    await assertCanManageUser(tenantId, user.id, id)
+
+    const body = await req.json()
+
+    if ('active' in body) {
+      const parsed = updateUserStatusSchema.safeParse(body)
+      if (!parsed.success) {
+        return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
+      }
+      const updated = await setUserActive(tenantId, id, parsed.data.active)
+      return NextResponse.json({ success: true, data: updated })
+    }
+
+    if ('fullName' in body) {
+      const parsed = updateUserNameSchema.safeParse(body)
+      if (!parsed.success) {
+        return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
+      }
+      const updated = await updateUserName(tenantId, id, parsed.data.fullName)
+      return NextResponse.json({ success: true, data: updated })
+    }
+
+    if ('password' in body) {
+      const parsed = updateUserPasswordSchema.safeParse(body)
+      if (!parsed.success) {
+        return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
+      }
+      const updated = await updateUserPassword(tenantId, id, parsed.data.password)
+      return NextResponse.json({ success: true, data: updated })
+    }
+
+    const parsed = updateUserSchema.safeParse(body)
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
+    }
+    const updated = await updateUserAccess(tenantId, id, parsed.data)
     return NextResponse.json({ success: true, data: updated })
-  } catch {
+  } catch (e) {
+    if (e instanceof ManageUserForbiddenError) {
+      return NextResponse.json({ success: false, error: e.message }, { status: 403 })
+    }
+    return NextResponse.json({ success: false, error: 'کاربر یافت نشد' }, { status: 404 })
+  }
+}
+
+export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { user, tenantId } = await getTenantScope()
+  if (!tenantId) return NextResponse.json({ success: false, error: 'مستأجر مشخص نشده' }, { status: 400 })
+  if (user.role !== Role.ADMIN) {
+    return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
+  }
+
+  const { id } = await params
+  if (id === user.id) {
+    return NextResponse.json({ success: false, error: 'نمی‌توانید حساب خودتان را حذف کنید' }, { status: 400 })
+  }
+
+  try {
+    await assertCanManageUser(tenantId, user.id, id)
+    await deleteUser(tenantId, id)
+    return NextResponse.json({ success: true })
+  } catch (e) {
+    if (e instanceof ManageUserForbiddenError) {
+      return NextResponse.json({ success: false, error: e.message }, { status: 403 })
+    }
     return NextResponse.json({ success: false, error: 'کاربر یافت نشد' }, { status: 404 })
   }
 }

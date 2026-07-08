@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { DepositStatus, Role } from '@/lib/db'
+import { DepositStatus, Module } from '@/lib/db'
+import { hasModuleAccess } from '@/lib/current-user'
 import { getTenantScope } from '@/lib/tenant-scope'
 import { createDepositSchema } from '@/lib/validations/deposit'
 import { getActiveEvent } from '@/lib/services/event-service'
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const { user, tenantId } = await getTenantScope()
   if (!tenantId) return NextResponse.json({ success: false, error: 'مستأجر مشخص نشده' }, { status: 400 })
-  if (user.role !== Role.ADMIN && user.role !== Role.DEPOSIT) {
+  if (!hasModuleAccess(user, Module.DEPOSIT)) {
     return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
   }
 

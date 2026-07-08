@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { Role } from '@/lib/db'
+import { Module } from '@/lib/db'
+import { hasModuleAccess } from '@/lib/current-user'
 import { getTenantScope } from '@/lib/tenant-scope'
 import { getActiveEvent } from '@/lib/services/event-service'
 import { DepositAlreadyReturnedError, DepositNotFoundError, returnDeposit } from '@/lib/services/deposit-service'
@@ -7,7 +8,7 @@ import { DepositAlreadyReturnedError, DepositNotFoundError, returnDeposit } from
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { user, tenantId } = await getTenantScope()
   if (!tenantId) return NextResponse.json({ success: false, error: 'مستأجر مشخص نشده' }, { status: 400 })
-  if (user.role !== Role.ADMIN && user.role !== Role.DEPOSIT) {
+  if (!hasModuleAccess(user, Module.DEPOSIT)) {
     return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
   }
 

@@ -7,6 +7,8 @@ export interface MenuItem {
   badgeVariant?: 'primary' | 'success' | 'warning' | 'danger'
   children?: MenuItem[]
   roles?: string[]
+  /** برای OPERATOR: نمایش داده می‌شود اگر حداقل یکی از این ماژول‌ها را داشته باشد. ADMIN/SUPERADMIN همیشه می‌بینند. */
+  modules?: string[]
   permissions?: string[]
   disabled?: boolean
   separator?: boolean
@@ -19,10 +21,10 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'میهمانان', path: '/dashboard/guests', icon: 'people' },
   { title: 'وسایل نقلیه', path: '/dashboard/vehicles', icon: 'car' },
 
-  { heading: 'عملیات', roles: ['ADMIN', 'RECEPTION', 'GATE'] },
-  { title: 'پذیرش', path: '/dashboard/reception', icon: 'user-tick', roles: ['ADMIN', 'RECEPTION'] },
-  { title: 'تردد', path: '/dashboard/gate', icon: 'entrance-left', roles: ['ADMIN', 'GATE'] },
-  { title: 'امانات', path: '/dashboard/deposits', icon: 'safe-home', roles: ['ADMIN', 'DEPOSIT'] },
+  { heading: 'عملیات', modules: ['RECEPTION', 'GATE', 'DEPOSIT'] },
+  { title: 'پذیرش', path: '/dashboard/reception', icon: 'user-tick', modules: ['RECEPTION'] },
+  { title: 'تردد', path: '/dashboard/gate', icon: 'entrance-left', modules: ['GATE'] },
+  { title: 'امانات', path: '/dashboard/deposits', icon: 'safe-home', modules: ['DEPOSIT'] },
 
   { heading: 'مدیریت', roles: ['ADMIN'] },
   { title: 'دوره‌ها', path: '/dashboard/events', icon: 'calendar', roles: ['ADMIN'] },

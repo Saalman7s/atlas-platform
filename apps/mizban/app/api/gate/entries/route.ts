@@ -1,14 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { Role } from '@/lib/db'
+import { Module, EntryDirection } from '@/lib/db'
+import { hasModuleAccess } from '@/lib/current-user'
 import { getTenantScope } from '@/lib/tenant-scope'
 import { registerEntrySchema } from '@/lib/validations/gate'
 import { getActiveEvent } from '@/lib/services/event-service'
-import { registerEntry } from '@/lib/services/entry-service'
+import { registerEntry, listEntries, isEntrySortField } from '@/lib/services/entry-service'
+
+export async function GET(req: NextRequest) {
+  const { tenantId } = await getTenantScope()
+  if (!tenantId) return NextResponse.json({ success: true, data: { items: [], total: 0 } })
+
+  const event = await getActiveEvent(tenantId)
+  if (!event) return NextResponse.json({ success: true, data: { items: [], total: 0 } })
+
+  const { searchParams } = new URL(req.url)
+  const search = searchParams.get('search') ?? undefined
+  const directionParam = searchParams.get('direction')
+  const direction = directionParam && directionParam in EntryDirection ? (directionParam as EntryDirection) : undefined
+  const sortByParam = searchParams.get('sortBy')
+  const sortBy = sortByParam && isEntrySortField(sortByParam) ? sortByParam : undefined
+  const sortOrder = searchParams.get('sortOrder') === 'asc' ? 'asc' : 'desc'
+  const page = Math.max(1, Number(searchParams.get('page') ?? 1))
+  const pageSize = Math.min(50, Math.max(1, Number(searchParams.get('pageSize') ?? 10)))
+
+  const result = await listEntries(tenantId, event.id, { search, direction, sortBy, sortOrder, page, pageSize })
+  return NextResponse.json({ success: true, data: result })
+}
 
 export async function POST(req: NextRequest) {
   const { user, tenantId } = await getTenantScope()
   if (!tenantId) return NextResponse.json({ success: false, error: 'مستأجر مشخص نشده' }, { status: 400 })
-  if (user.role !== Role.ADMIN && user.role !== Role.GATE) {
+  if (!hasModuleAccess(user, Module.GATE)) {
     return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
   }
 
