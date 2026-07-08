@@ -1,6 +1,8 @@
 /* Tailwind Core */
 @import 'tailwindcss';
 
+@source "../../../packages/core/ui/components";
+
 /* Vazirmatn Persian Font */
 @import './fonts/vazirmatn.css';
 
