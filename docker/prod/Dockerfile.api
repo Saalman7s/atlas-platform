@@ -45,10 +45,13 @@ COPY packages/tsconfig.base.json packages/tsconfig.base.json
 # @atlas/ai-print-api — it is only used as the source-of-truth schema
 # location), so turbo prune does not include it. Copy it explicitly.
 COPY packages/core/database/prisma/ai-print packages/core/database/prisma/ai-print
+COPY packages/core/database/prisma.config.ai-print.ts packages/core/database/prisma.config.ai-print.ts
 
 # Generate the Prisma client (output path is defined in the schema's
-# generator block, resolving into node_modules/@prisma/ai-print-client)
-RUN cd packages/core/database && npx prisma generate --schema=prisma/ai-print/schema.prisma
+# generator block, resolving into node_modules/@prisma/ai-print-client).
+# Prisma 7 moved the datasource url out of the schema file and into
+# prisma.config.ai-print.ts, so generate needs --config instead of --schema.
+RUN cd packages/core/database && npx prisma generate --config=prisma.config.ai-print.ts
 
 # Avoid stale TypeScript incremental metadata from the build context making tsc
 # skip emits while dist output is absent inside the image.
@@ -72,8 +75,11 @@ RUN mkdir -p /out/node_modules/@prisma && \
 
 # Built output + schema/migrations (belt-and-suspenders: `pnpm deploy`
 # packing may not include gitignored dist/ or the prisma dir on its own).
+# prisma.config.ts is also copied in explicitly — it is a loose file, not a
+# package.json dependency, so `pnpm deploy` would not carry it over.
 RUN cp -r services/ai-print-api/dist /out/dist && \
-    cp -r services/ai-print-api/prisma /out/prisma
+    cp -r services/ai-print-api/prisma /out/prisma && \
+    cp services/ai-print-api/prisma.config.ts /out/prisma.config.ts
 
 # ── Stage 3: runner (minimal production image) ────────────
 FROM 192.168.1.72:5001/node:22-bookworm-slim AS runner

@@ -4,6 +4,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/ai-print-client';
 import { loadEnvironmentVariables } from '../env.loader';
 
@@ -24,11 +25,7 @@ export class PrismaService
     }
 
     super({
-      datasources: {
-        db: {
-          url: databaseUrl,
-        },
-      },
+      adapter: new PrismaPg({ connectionString: databaseUrl }),
       log:
         process.env['NODE_ENV'] === 'production'
           ? ['warn', 'error']

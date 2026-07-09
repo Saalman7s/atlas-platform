@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { VenueType } from '@/lib/db'
+import { VenueType } from '@prisma/mizban-client'
 
 export const updateSettingsSchema = z.object({
   venueName: z.string().trim().min(2, 'نام مجموعه باید حداقل ۲ کاراکتر باشد').max(150),

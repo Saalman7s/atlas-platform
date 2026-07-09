@@ -10,43 +10,45 @@ fi
 
 # Resolve any previously-failed migrations so migrate deploy can proceed.
 # Prisma refuses to apply new migrations if a failed one is recorded.
+# Prisma 7 moved the datasource url out of the schema file and into
+# prisma.config.<app>.ts, so migrate/status need --config instead of --schema.
 resolve_failed_migrations() {
-  SCHEMA="$1"
-  FAILED=$(node_modules/.bin/prisma migrate status --schema="$SCHEMA" 2>&1 \
+  CONFIG="$1"
+  FAILED=$(node_modules/.bin/prisma migrate status --config="$CONFIG" 2>&1 \
     | awk '/failed/ { for (i = 1; i <= NF; i++) if ($i ~ /^[0-9]{14}_[a-zA-Z0-9_-]+$/) print $i }' || true)
   for NAME in $FAILED; do
     echo "⚠️  Resolving failed migration: $NAME"
     node_modules/.bin/prisma migrate resolve --rolled-back "$NAME" \
-      --schema="$SCHEMA"
+      --config="$CONFIG"
   done
 }
 
 if [ "$APP_NAME" = "etebar" ]; then
-  resolve_failed_migrations ./prisma/etebar/schema.prisma
+  resolve_failed_migrations ./prisma.config.etebar.ts
   echo "⏳ Running etebar migrations..."
   node_modules/.bin/prisma migrate deploy \
-    --schema=./prisma/etebar/schema.prisma
+    --config=./prisma.config.etebar.ts
 fi
 
 if [ "$APP_NAME" = "payroll" ]; then
-  resolve_failed_migrations ./prisma/payroll/schema.prisma
+  resolve_failed_migrations ./prisma.config.payroll.ts
   echo "⏳ Running payroll migrations..."
   node_modules/.bin/prisma migrate deploy \
-    --schema=./prisma/payroll/schema.prisma
+    --config=./prisma.config.payroll.ts
 fi
 
 if [ "$APP_NAME" = "ai-print" ]; then
-  resolve_failed_migrations ./prisma/ai-print/schema.prisma
+  resolve_failed_migrations ./prisma.config.ai-print.ts
   echo "⏳ Running ai-print migrations..."
   node_modules/.bin/prisma migrate deploy \
-    --schema=./prisma/ai-print/schema.prisma
+    --config=./prisma.config.ai-print.ts
 fi
 
 if [ "$APP_NAME" = "mizban" ]; then
-  resolve_failed_migrations ./prisma/mizban/schema.prisma
+  resolve_failed_migrations ./prisma.config.mizban.ts
   echo "⏳ Running mizban migrations..."
   node_modules/.bin/prisma migrate deploy \
-    --schema=./prisma/mizban/schema.prisma
+    --config=./prisma.config.mizban.ts
 
   echo "🔍 Ensuring mizban SuperAdmin exists..."
   MIZBAN_DATABASE_URL="$MIZBAN_DATABASE_URL" node ./prisma/mizban/seed-prod.js
