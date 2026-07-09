@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
-import { JalaliDatePicker } from '@/components/ui/jalali-date-picker';
+import { JalaliDatePicker } from '@atlas/ui';
 import { toJalali } from '@atlas/persian-date';
 import { genderLabels, personnelStatusLabels, personnelStatusVariants } from '@/lib/constants/personnel';
 

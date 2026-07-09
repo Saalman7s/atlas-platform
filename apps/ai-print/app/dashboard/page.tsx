@@ -8,7 +8,7 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis } from 'recharts';
 import { Container } from '@atlas/ui';
 import { Card, CardHeader, CardHeading, CardContent } from '@atlas/ui';
 import { Badge } from '@atlas/ui';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@atlas/ui';
 import { aippRequest } from '@/lib/aipp-client';
 import { toJalali } from '@atlas/persian-date';
 import type {

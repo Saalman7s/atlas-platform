@@ -12,7 +12,7 @@ import { KeenIcon } from '@/components/ui/keenicons'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { promotionTypeLabels, promotionChannelLabels, PROMOTION_TYPES, PROMOTION_CHANNELS } from '@/lib/constants/promotion'
 import { useNumberInput } from '@/hooks/use-number-input'
-import { JalaliDatePicker } from '@/components/ui/jalali-date-picker'
+import { JalaliDatePicker } from '@atlas/ui'
 
 function generatePromoCode() {
   const d = new Date()

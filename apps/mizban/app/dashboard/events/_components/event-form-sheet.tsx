@@ -15,7 +15,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { JalaliDatePicker } from '@/components/ui/jalali-date-picker'
+import { JalaliDatePicker } from '@atlas/ui'
 import { createEventSchema, type CreateEventValues } from '@/lib/validations/event'
 import { useCreateEvent, useUpdateEvent } from '@/hooks/use-events'
 

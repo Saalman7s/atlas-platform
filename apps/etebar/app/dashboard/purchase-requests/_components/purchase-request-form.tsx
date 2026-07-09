@@ -21,7 +21,7 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { KeenIcon } from '@/components/ui/keenicons'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { JalaliDatePicker } from '@/components/ui/jalali-date-picker'
+import { JalaliDatePicker } from '@atlas/ui'
 import { formatCurrency } from '@/lib/utils'
 import { purchaseRequestStatusLabels } from '@/lib/constants/credit'
 

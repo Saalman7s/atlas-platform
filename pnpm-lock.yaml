@@ -1578,6 +1578,9 @@ importers:
 
   packages/core/ui:
     dependencies:
+      '@atlas/persian-date':
+        specifier: workspace:*
+        version: link:../persian-date
       '@radix-ui/react-context-menu':
         specifier: 2.2.16
         version: 2.2.16(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -1623,6 +1626,9 @@ importers:
       react-resizable-panels:
         specifier: 4.6.0
         version: 4.6.0(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      recharts:
+        specifier: 2.15.1
+        version: 2.15.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       sonner:
         specifier: 2.0.7
         version: 2.0.7(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
