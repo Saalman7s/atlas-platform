@@ -40,7 +40,13 @@
 
 ## وضعیت
 
-✅ فاز ۱ (`ai-print`) **کامل** انجام شد — همه‌ی ۳۳ فایل تکراری (۲۸+۵ در `components/ui` + `common/container.tsx`) حذف شدند و importها به `@atlas/ui` ریدایرکت شدند. فقط ۳ فایل بدون معادل مرکزی دست‌نخورده ماندند: `chart.tsx`, `file-upload.tsx`, `jalali-date-picker.tsx`.
+✅ فاز ۱ (`ai-print`) **کامل** انجام شد — همه‌ی ۳۳ فایل تکراری (۲۸+۵ در `components/ui` + `common/container.tsx`) حذف شدند و importها به `@atlas/ui` ریدایرکت شدند.
+
+از ۳ فایل «بدون معادل مرکزی» باقی‌مانده، ۲ تاشون در واقع تکراری بین چند اپ بودند و به `packages/core/ui` منتقل شدند:
+- `chart.tsx` (بین ai-print و aatilis-panel، عیناً یکسان و منطبق با Metronic upstream) → منتقل شد به core، `recharts` به `package.json` مرکزی اضافه شد.
+- `jalali-date-picker.tsx` (بین ai-print [بلااستفاده]، etebar [۹ مصرف]، mizban [۱ مصرف]، عیناً یکسان — فقط یک re-export پنج‌خطی از `@atlas/persian-date`) → منتقل شد به core، `@atlas/persian-date` به `package.json` مرکزی اضافه شد؛ هر ۹+۱ مصرف در etebar/mizban هم به `@atlas/ui` ریدایرکت شدند.
+
+فقط `file-upload.tsx` باقی مونده که واقعاً بدون معادل مرکزیه، ولی **در ۳ اپ (ai-print, etebar, aatilis-panel) هم تکراره** — هنوز diff/centralize نشده، کاندید بعدی برای بررسیه.
 
 **درس مهم برای فازهای بعدی:** ۵ فایل (`alert-dialog`, `dialog`, `sheet`, `data-grid-table`, `data-grid-column-header`) در ابتدا به‌خاطر تفاوت ظاهری با کلاس‌های RTL (`dir="rtl"`, `text-start`) نگه داشته شده بودند، ولی این تصمیم **اشتباه** بود:
 - جهت RTL در متامترونیک از طریق i18n و `<html dir="rtl">` سراسری (در `app/layout.tsx`) اعمال می‌شود، نه به‌صورت هاردکد در هر کامپوننت. `dir="rtl"` هاردکدشده در نسخه‌ی لوکال ai-print زائد/اشتباه بود.
@@ -50,6 +56,8 @@
 
 **روش برای فازهای بعدی (payroll, mizban, aatilis-panel, etebar):** برای هر فایلی که با core تفاوت واقعی دارد، **اول upstream Metronic را چک کن**، نه اینکه فرض کنی نسخه‌ی اپ درست‌تره. اگر واقعاً چیزی در upstream نیست و توجیه منطقی دارد (نه فقط سلیقه)، سوال بپرس؛ در غیر این صورت نسخه‌ی core/Metronic را معیار بگیر و نسخه‌ی اپ را حذف کن. **در هیچ اپی fork لوکال نگه نمی‌داریم** مگر کامپوننت واقعاً معادل مرکزی نداشته باشد.
 
-نکته‌ی محیطی: در worktree، `node_modules` مشترک با main checkout نیست؛ برای تایپ‌چک/build باید از main checkout سیملینک زده شود (این کار انجام شد). `next dev`/`build` با Turbopack به‌خاطر سیملینک‌های cross-worktree fail می‌کند (خطای «points out of the filesystem root») — این محدودیت محیط است نه باگ کد؛ `next build --webpack` جایگزین قابل‌اعتمادی برای verify بود.
+**قانون جدید کشف‌شده در همین فاز:** وقتی فایلی بین چند اپ (نه فقط core) تکرار داره، به‌جای اینکه هر اپ رو جدا در فاز خودش بررسی کنیم، همون لحظه که تکرار cross-app پیدا شد، فایل رو مستقیم به `packages/core/ui` منتقل کن و همه‌ی اپ‌های مصرف‌کننده رو با هم ریدایرکت کن (چون این فایل‌ها معمولاً کوچیک و کم‌ریسک‌اند). این باعث شد فاز ۱ چند فایل از فازهای بعدی (payroll/mizban/aatilis-panel/etebar) رو هم زودتر پاک کنه.
+
+نکته‌ی محیطی: در worktree ابتدا `node_modules` نداشت؛ symlink از main checkout زده شد ولی چون بعداً نیاز به تغییر `package.json` (اضافه‌کردن dependency جدید به core/ui) پیش اومد، symlinkها برداشته شدن و `pnpm install` مستقیم داخل خود worktree اجرا شد (node_modules واقعی و مستقل، بدون دست‌زدن به main checkout). برای build کامل هم نیاز بود `@aipp/core` (`pnpm --filter ... build` یا `tsc -p .` در `packages/ai-print/core`) و Prisma client ai-print (`npx prisma generate --schema prisma/ai-print/schema.prisma` در `packages/core/database`) دستی ساخته بشن — این‌ها artifact‌های build‌ای هستن که با `pnpm install` ساخته نمی‌شن. `next dev`/`build` با Turbopack همچنان مشکل داشت (سرور dev بالا نیومد)؛ `next build --webpack` روش verify قابل‌اعتماد بود.
 
 فاز بعدی: `payroll` (۲۱ فایل).
