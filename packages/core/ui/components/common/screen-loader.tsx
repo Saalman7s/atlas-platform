@@ -8,7 +8,7 @@ export function ScreenLoader() {
         src="/media/app/tavonigas.png"
         alt="logo"
       />
-      <div className="text-muted-foreground font-medium text-sm">در حال بارگذاری...</div>
+      <div className="text-muted-foreground font-medium text-sm">Loading...</div>
     </div>
   )
 }

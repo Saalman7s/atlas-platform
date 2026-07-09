@@ -166,8 +166,8 @@ function DataGridColumnHeader<TData, TValue>({
                   }}
                   disabled={!column.getCanSort()}
                 >
-                <ArrowUp className="size-3.5!" />
-                  <span className="grow">صعودی</span>
+                  <ArrowUp className="size-3.5!" />
+                  <span className="grow">Asc</span>
                   {column.getIsSorted() === 'asc' && <Check className="size-4 opacity-100! text-primary" />}
                 </DropdownMenuItem>
                 <DropdownMenuItem
@@ -180,8 +180,8 @@ function DataGridColumnHeader<TData, TValue>({
                   }}
                   disabled={!column.getCanSort()}
                 >
-                <ArrowDown className="size-3.5!" />
-                  <span className="grow">نزولی</span>
+                  <ArrowDown className="size-3.5!" />
+                  <span className="grow">Desc</span>
                   {column.getIsSorted() === 'desc' && <Check className="size-4 opacity-100! text-primary" />}
                 </DropdownMenuItem>
               </>
@@ -195,12 +195,12 @@ function DataGridColumnHeader<TData, TValue>({
               <>
                 <DropdownMenuItem onClick={() => column.pin(column.getIsPinned() === 'left' ? false : 'left')}>
                   <ArrowLeftToLine className="size-3.5!" aria-hidden="true" />
-                  <span className="grow">سنجاق به چپ</span>
+                  <span className="grow">Pin to left</span>
                   {column.getIsPinned() === 'left' && <Check className="size-4 opacity-100! text-primary" />}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => column.pin(column.getIsPinned() === 'right' ? false : 'right')}>
                   <ArrowRightToLine className="size-3.5!" aria-hidden="true" />
-                  <span className="grow">سنجاق به راست</span>
+                  <span className="grow">Pin to right</span>
                   {column.getIsPinned() === 'right' && <Check className="size-4 opacity-100! text-primary" />}
                 </DropdownMenuItem>
               </>
@@ -214,14 +214,14 @@ function DataGridColumnHeader<TData, TValue>({
                   disabled={!canMove('left') || column.getIsPinned() !== false}
                 >
                   <ArrowLeft className="size-3.5!" aria-hidden="true" />
-                  <span>انتقال به چپ</span>
+                  <span>Move to Left</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => moveColumn('right')}
                   disabled={!canMove('right') || column.getIsPinned() !== false}
                 >
                   <ArrowRight className="size-3.5!" aria-hidden="true" />
-                  <span>انتقال به راست</span>
+                  <span>Move to Right</span>
                 </DropdownMenuItem>
               </>
             )}
@@ -234,7 +234,7 @@ function DataGridColumnHeader<TData, TValue>({
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
                   <Settings2 className="size-3.5!" />
-                  <span>ستون‌ها</span>
+                  <span>Columns</span>
                 </DropdownMenuSubTrigger>
                 <DropdownMenuPortal>
                   <DropdownMenuSubContent>
