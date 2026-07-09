@@ -58,6 +58,28 @@
 
 **قانون جدید کشف‌شده در همین فاز:** وقتی فایلی بین چند اپ (نه فقط core) تکرار داره، به‌جای اینکه هر اپ رو جدا در فاز خودش بررسی کنیم، همون لحظه که تکرار cross-app پیدا شد، فایل رو مستقیم به `packages/core/ui` منتقل کن و همه‌ی اپ‌های مصرف‌کننده رو با هم ریدایرکت کن (چون این فایل‌ها معمولاً کوچیک و کم‌ریسک‌اند). این باعث شد فاز ۱ چند فایل از فازهای بعدی (payroll/mizban/aatilis-panel/etebar) رو هم زودتر پاک کنه.
 
-نکته‌ی محیطی: در worktree ابتدا `node_modules` نداشت؛ symlink از main checkout زده شد ولی چون بعداً نیاز به تغییر `package.json` (اضافه‌کردن dependency جدید به core/ui) پیش اومد، symlinkها برداشته شدن و `pnpm install` مستقیم داخل خود worktree اجرا شد (node_modules واقعی و مستقل، بدون دست‌زدن به main checkout). برای build کامل هم نیاز بود `@aipp/core` (`pnpm --filter ... build` یا `tsc -p .` در `packages/ai-print/core`) و Prisma client ai-print (`npx prisma generate --schema prisma/ai-print/schema.prisma` در `packages/core/database`) دستی ساخته بشن — این‌ها artifact‌های build‌ای هستن که با `pnpm install` ساخته نمی‌شن. `next dev`/`build` با Turbopack همچنان مشکل داشت (سرور dev بالا نیومد)؛ `next build --webpack` روش verify قابل‌اعتماد بود.
+نکته‌ی محیطی: در worktree ابتدا `node_modules` نداشت؛ symlink از main checkout زده شد ولی چون بعداً نیاز به تغییر `package.json` (اضافه‌کردن dependency جدید به core/ui) پیش اومد، symlinkها برداشته شدن و `pnpm install` مستقیم داخل خود worktree اجرا شد (node_modules واقعی و مستقل، بدون دست‌زدن به main checkout). با node_modules واقعی، `next build`/`next dev` با Turbopack هم درست کار کرد (مشکل قبلی فقط به‌خاطر سیملینک cross-checkout بود). برای build کامل هر اپ نیاز بود Prisma client مربوطه ساخته بشه (`npx prisma generate --schema prisma/<app>/schema.prisma` در `packages/core/database`، برای هر ۵ اپ) و `@aipp/core` build بشه (`tsc -p .` در `packages/ai-print/core`) — این‌ها artifact‌های build‌ای هستن که با `pnpm install` ساخته نمی‌شن، فقط یک‌بار لازمه.
 
-فاز بعدی: `payroll` (۲۱ فایل).
+## ✅ همه‌ی ۵ فاز کامل شد (۲۰۲۶-۰۷-۱۰)
+
+فاز ۲ (`payroll`): ۲۱ فایل `components/ui` + `container.tsx`/`toolbar.tsx` حذف شدند. `toolbar.tsx`'s `ToolbarBreadcrumbs` (بردکرامب خودکار از روی منوی سایدبار، در ۳ صفحه استفاده می‌شه) هیچ معادلی نه در Metronic نه در core نداشت — به‌صورت generic (با prop `items: ToolbarBreadcrumbItem[]`، بدون وابستگی به هوک/تایپ مخصوص payroll) به core اضافه شد.
+
+فاز ۳ (`mizban`): ۳۱ فایل `components/ui` + ۴ فایل `common` حذف شدند. `list-toolbar.tsx` (که اصلا معادل Metronic نداره، کاملا مختص Atlas) نسخه‌ی بهتری در mizban/etebar داشت (input غیرکنترل‌شده + ref sync برای جلوگیری از پرش کرسر، پلاس prop اختیاری `searchClassName`) — این بهبود به core منتقل شد.
+
+**کشف مهم:** هنگام دیف aatilis-panel (که نسخه‌ی لوکالش هنوز واقعاً با Metronic مطابق بود)، مشخص شد `packages/core/ui` از قبل (قبل از این نشست) چند رشته را به فارسی هاردکد کرده بود که در Metronic انگلیسی هستن: `data-grid-column-header.tsx` (Asc/Desc/Pin to left/Move to Left/Columns)، `data-grid-pagination.tsx` (Go to previous/next page، Rows per page، قالب info)، `data-grid-table.tsx` (No data available)، `content-loader.tsx`/`screen-loader.tsx` (Loading...). همه به انگلیسی Metronic برگردانده شدن (کامیت `01e9ed9b`) — چون این فایل‌ها زودتر (قبل از فاز ai-print) بدون چک upstream ساخته شده بودن و کسی genau متوجه نشده بود چون diff فقط بین دو نسخه‌ی "هر دو فارسی" مقایسه می‌شد، نه در برابر Metronic واقعی.
+
+`screen-loader.tsx` هم یک باگ واقعی داشت: مسیر لوگوی هاردکدشده (`tavonigas.png`، مخصوص etebar) در فایل مشترک core بود — به یک prop اختیاری `src` (پیش‌فرض generic Metronic) تبدیل شد.
+
+فاز ۴ (`aatilis-panel`): ۵۱ فایل `components/ui` + ۳ فایل `common` حذف شدند (۶۲۶+ import ریدایرکت شد). `container.tsx` به‌عمد لوکال باقی موند — این تنها اپیه که زیرساخت `SettingsProvider` واقعی و فعال داره (mount شده در root layout) که کانتینر Metronic ازش برای عرض قابل‌تنظیم استفاده می‌کنه؛ ۴ اپ دیگه این provider رو ندارن، پس فعلاً override محلیه (باید یک روز به بقیه اپ‌ها هم اضافه بشه).
+
+**پاکسازی جانبی:** با بررسی این‌که آیا فایل‌های اضافه در aatilis-panel صرفاً کپی بی‌استفاده از دموی Metronic هستن، تأیید شد و حذف شدند (کامیت `0243ea88`): کل مسیر `app/(protected)/store-admin/*` (۲۱ فایل — گروه منوی «Store - Admin» با `disabled: true` غیرقابل‌کلیک بود)، ۱۹ کامپوننت «عجیب» بلااستفاده (carousel, kanban, marquee, tree, word-rotate, و...)، و یک `config/menu.config.tsx` تکراری بلااستفاده. `datefield.tsx` و `scrollspy.tsx` نگه داشته شدن چون واقعاً در صفحات فعال استفاده می‌شن.
+
+فاز ۵ (`etebar`، آخرین و بزرگ‌ترین اپ): ۵۴ فایل `components/ui` + هر ۷ فایل `common` + `hooks/use-copy-to-clipboard.ts` حذف شدند. چون تقریباً همه‌ی فایل‌های core از etebar کپی شده بودن («Source: apps/etebar/...»)، اکثر diffها یا بی‌اهمیت بودن یا همون مشکلات از‌قبل‌حل‌شده‌ی فارسی/RTL. یک بهبود واقعی دیگه پیدا و منتقل شد: `user-hero.tsx`'s `badges` prop (نمایش لیبل:مقدار زیر اسم، در `personnel/[id]/layout.tsx` استفاده می‌شه) که در core نبود.
+
+**نتیجه نهایی:** هر ۵ اپ دیگه هیچ fork لوکالی از کامپوننت‌های `@atlas/ui` ندارن (فقط فایل‌های واقعاً app-specific بدون معادل مرکزی باقی موندن، مثل `rating.tsx`/`user-avatar.tsx` در etebar، `datefield.tsx`/`scrollspy.tsx` در aatilis-panel، `container.tsx` در aatilis-panel به‌خاطر settings-provider). تک‌تک اپ‌ها با `tsc --noEmit`، `eslint .` (۰ خطا)، و `next build` (Turbopack، بدون مشکل سیملینک) تأیید شدن.
+
+## کارهای باقی‌مانده (برای نشست بعدی)
+
+- `file-upload.tsx` هنوز به‌طور کامل بررسی نشده بود ولی در فاز جداگانه‌ای centralize شد (کامیت `51a51be9`) — این بخش از پلن به‌روزرسانی نشد چون قبل از فازهای payroll/mizban/aatilis-panel/etebar انجام شد.
+- `app/components/layouts` در برابر `layouts/` و `app/components/partials` در برابر `partials/` در aatilis-panel: یک Explore agent در حین بررسی store-admin متوجه شد این دو مسیر تقریباً فایل‌به‌فایل تکرارن، ولی کدوم مسیر واقعاً استفاده می‌شه نامشخصه (نیاز به بررسی مجزا، جدا از این پلن UI).
+- `container.tsx`ی aatilis-panel با `useSettings()`: اگه قراره روزی معیار همه‌ی اپ‌ها بشه، باید `SettingsProvider` به ۴ اپ دیگه هم اضافه بشه — فعلاً override محلیه.
