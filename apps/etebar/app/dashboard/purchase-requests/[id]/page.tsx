@@ -33,7 +33,7 @@ import { KeenIcon } from '@/components/ui/keenicons'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { FileUpload } from '@/components/ui/file-upload'
+import { FileUpload } from '@atlas/ui'
 import { JalaliDatePicker } from '@atlas/ui'
 import {
   Dialog,

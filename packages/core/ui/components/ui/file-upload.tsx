@@ -1,9 +1,9 @@
 'use client'
 
 import { useState, useRef } from 'react'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
-import { useFileUpload } from '@/hooks/use-file-upload'
+import { Button } from './button'
+import { KeenIcon } from './keenicons'
+import { useS3FileUpload } from '../../hooks/use-s3-file-upload'
 import { toast } from 'sonner'
 
 interface FileUploadProps {
@@ -20,7 +20,7 @@ interface FileUploadProps {
 
 /**
  * کامپوننت آپلود فایل
- * 
+ *
  * @example
  * <FileUpload
  *   bucket="invoices"
@@ -44,7 +44,7 @@ export function FileUpload({
 }: FileUploadProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const uploadMutation = useFileUpload({ bucket, folder })
+  const uploadMutation = useS3FileUpload({ bucket, folder })
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]

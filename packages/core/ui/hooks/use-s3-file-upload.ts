@@ -1,4 +1,3 @@
-// Source: apps/etebar/hooks/use-file-upload.ts
 import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
@@ -18,7 +17,7 @@ interface UploadResult {
 /**
  * Hook برای آپلود فایل به S3
  */
-export function useFileUpload(options?: UploadOptions) {
+export function useS3FileUpload(options?: UploadOptions) {
   return useMutation({
     mutationFn: async (file: File): Promise<UploadResult> => {
       const formData = new FormData()
@@ -48,7 +47,7 @@ export function useFileUpload(options?: UploadOptions) {
 /**
  * Hook برای آپلود چند فایل
  */
-export function useMultiFileUpload(options?: UploadOptions) {
+export function useMultiS3FileUpload(options?: UploadOptions) {
   return useMutation({
     mutationFn: async (files: File[]): Promise<UploadResult[]> => {
       const results: UploadResult[] = []
