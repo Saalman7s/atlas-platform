@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { Role, Module } from '@/lib/db'
+import { Role, Module } from '@prisma/mizban-client'
 
 const assignableRoles = [Role.ADMIN, Role.OPERATOR] as const
 const assignableModules = [Module.RECEPTION, Module.GATE, Module.DEPOSIT] as const

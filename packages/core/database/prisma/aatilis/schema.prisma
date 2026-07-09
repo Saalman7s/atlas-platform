@@ -5,7 +5,6 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("AATILIS_DATABASE_URL")
 }
 
 // ─── Server Configuration (SSH/SFTP) ──────────────────────────────────────────

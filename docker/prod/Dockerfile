@@ -111,12 +111,14 @@ RUN rm -rf /app/node_modules/@aipp/core && \
     mkdir -p /app/node_modules/@aipp && \
     cp -r /app/packages/ai-print/core /app/node_modules/@aipp/core
 
-# Generate Prisma clients and build
+# Generate Prisma clients and build. Prisma 7 moved the datasource url out
+# of the schema files and into prisma.config.<app>.ts, so generate needs
+# --config instead of --schema.
 RUN cd packages/core/database && \
-    npx prisma generate --schema=prisma/etebar/schema.prisma && \
-    npx prisma generate --schema=prisma/payroll/schema.prisma && \
-    npx prisma generate --schema=prisma/ai-print/schema.prisma && \
-    npx prisma generate --schema=prisma/mizban/schema.prisma && \
+    npx prisma generate --config=prisma.config.etebar.ts && \
+    npx prisma generate --config=prisma.config.payroll.ts && \
+    npx prisma generate --config=prisma.config.ai-print.ts && \
+    npx prisma generate --config=prisma.config.mizban.ts && \
     cd /app/apps/${APP_NAME} && \
     npx next build
 
@@ -170,6 +172,14 @@ COPY --from=builder /app/packages/core/database/prisma/etebar  ./prisma/etebar
 COPY --from=builder /app/packages/core/database/prisma/payroll ./prisma/payroll
 COPY --from=builder /app/packages/core/database/prisma/ai-print ./prisma/ai-print
 COPY --from=builder /app/packages/core/database/prisma/mizban ./prisma/mizban
+
+# Copy Prisma 7 config files (datasource url lives here now, not in the
+# schema files above) — each one's relative `schema:` path resolves against
+# its own location, so these must sit next to the ./prisma/<app> dirs above.
+COPY --from=builder /app/packages/core/database/prisma.config.etebar.ts  ./prisma.config.etebar.ts
+COPY --from=builder /app/packages/core/database/prisma.config.payroll.ts ./prisma.config.payroll.ts
+COPY --from=builder /app/packages/core/database/prisma.config.ai-print.ts ./prisma.config.ai-print.ts
+COPY --from=builder /app/packages/core/database/prisma.config.mizban.ts  ./prisma.config.mizban.ts
 
 # Copy Prisma CLI packages for runtime migrations. Next standalone output does
 # not trace build/dev tools such as prisma, but the entrypoint needs the CLI.

@@ -1,10 +1,14 @@
+import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/etebar-client'
 
 const globalForPrisma = globalThis as unknown as { db: PrismaClient | undefined }
 
+const adapter = new PrismaPg({ connectionString: process.env.ETEBAR_DATABASE_URL })
+
 export const db =
   globalForPrisma.db ??
   new PrismaClient({
+    adapter,
     log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
   })
 

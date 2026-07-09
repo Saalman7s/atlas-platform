@@ -5,7 +5,7 @@
   "types": "./index.ts",
   "dependencies": {
     "bcryptjs": "3.0.3",
-    "next": "16.1.6",
+    "next": "*",
     "next-auth": "4.24.13",
     "react": "19.2.4",
     "react-dom": "19.2.4"

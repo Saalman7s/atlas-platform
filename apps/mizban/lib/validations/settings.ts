@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { VenueType } from '@/lib/db'
+import { VenueType } from '@prisma/mizban-client'
 
 const hhmmSchema = z.string().regex(/^\d{2}:\d{2}$/, 'قالب زمان باید HH:mm باشد')
 
