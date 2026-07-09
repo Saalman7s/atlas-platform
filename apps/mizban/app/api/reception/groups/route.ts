@@ -4,7 +4,9 @@ import { hasModuleAccess } from '@/lib/current-user'
 import { getTenantScope } from '@/lib/tenant-scope'
 import { createGroupSchema } from '@/lib/validations/reception'
 import { getActiveEvent } from '@/lib/services/event-service'
+import { getSettings } from '@/lib/services/settings-service'
 import { createGroupWithSupervisor, findGroupByNationalCode } from '@/lib/services/group-service'
+import { createIdDocDeposit } from '@/lib/services/deposit-service'
 
 export async function POST(req: NextRequest) {
   const { user, tenantId } = await getTenantScope()
@@ -28,5 +30,13 @@ export async function POST(req: NextRequest) {
   }
 
   const group = await createGroupWithSupervisor(tenantId, event.id, user.id, parsed.data)
-  return NextResponse.json({ success: true, data: group }, { status: 201 })
+
+  let depositReceiptNumber: number | undefined
+  const settings = await getSettings(tenantId)
+  if (settings.enableDeposits && group.supervisorId) {
+    const deposit = await createIdDocDeposit(tenantId, event.id, user.id, group.supervisorId, parsed.data.idDocType)
+    depositReceiptNumber = deposit.receiptNumber
+  }
+
+  return NextResponse.json({ success: true, data: { ...group, depositReceiptNumber } }, { status: 201 })
 }

@@ -1,5 +1,6 @@
 import { db, CardStatus, PersonStatus } from '@/lib/db'
 import type { AddMemberValues, CreateGroupValues, UpdatePersonValues } from '@/lib/validations/reception'
+import { returnDepositsForPersons } from '@/lib/services/deposit-service'
 
 /**
  * BR-14: بعد از خروج کامل، کارتِ فرد (اگر داشت) باید آزاد/باطل شود وگرنه همچنان ASSIGNED می‌ماند
@@ -177,7 +178,7 @@ export async function admitGroup(
   })
 }
 
-export async function exitPerson(tenantId: string, eventId: string, personId: string) {
+export async function exitPerson(tenantId: string, eventId: string, personId: string, returnedById: string) {
   const person = await db.person.findFirst({ where: { id: personId, tenantId, eventId } })
   if (!person) throw new Error('NOT_FOUND: میهمان یافت نشد')
   if (person.status !== PersonStatus.ADMITTED) throw new Error('فقط میهمانان پذیرش‌شده قابل خروج هستند')
@@ -188,11 +189,12 @@ export async function exitPerson(tenantId: string, eventId: string, personId: st
       data: { status: PersonStatus.EXITED, exitedAt: new Date() },
     })
     await releaseCardsForPersons(tx, [personId])
+    await returnDepositsForPersons(tx, tenantId, eventId, [personId], returnedById)
     return updated
   })
 }
 
-export async function exitGroup(tenantId: string, eventId: string, groupId: string) {
+export async function exitGroup(tenantId: string, eventId: string, groupId: string, returnedById: string) {
   await getGroupOrThrow(tenantId, eventId, groupId)
   await db.$transaction(async (tx) => {
     const members = await tx.person.findMany({
@@ -204,6 +206,7 @@ export async function exitGroup(tenantId: string, eventId: string, groupId: stri
       data: { status: PersonStatus.EXITED, exitedAt: new Date() },
     })
     await releaseCardsForPersons(tx, members.map((m) => m.id))
+    await returnDepositsForPersons(tx, tenantId, eventId, members.map((m) => m.id), returnedById)
   })
   return getGroupDetail(tenantId, eventId, groupId)
 }
@@ -213,7 +216,13 @@ export async function exitGroup(tenantId: string, eventId: string, groupId: stri
  * فقط روی personIds داده‌شده. محدودیتی روی خروج مستقل سرپرست اعمال نمی‌شود (طبق طرح، تصمیم:
  * سرپرست می‌تواند به‌تنهایی هم خارج شود؛ UI هشدار نمایشی می‌دهد نه این سرویس).
  */
-export async function exitGroupMembers(tenantId: string, eventId: string, groupId: string, personIds: string[]) {
+export async function exitGroupMembers(
+  tenantId: string,
+  eventId: string,
+  groupId: string,
+  personIds: string[],
+  returnedById: string
+) {
   await getGroupOrThrow(tenantId, eventId, groupId)
   await db.$transaction(async (tx) => {
     const members = await tx.person.findMany({
@@ -225,6 +234,7 @@ export async function exitGroupMembers(tenantId: string, eventId: string, groupI
       data: { status: PersonStatus.EXITED, exitedAt: new Date() },
     })
     await releaseCardsForPersons(tx, members.map((m) => m.id))
+    await returnDepositsForPersons(tx, tenantId, eventId, members.map((m) => m.id), returnedById)
   })
   return getGroupDetail(tenantId, eventId, groupId)
 }
@@ -262,6 +272,41 @@ export async function cancelPerson(tenantId: string, eventId: string, personId: 
     })
     await releaseCardsForPersons(tx, [personId])
     return updated
+  })
+}
+
+/**
+ * حذف فیزیکی واقعی (Level 1) — برخلاف cancelPerson، فقط وقتی مجاز است که این فرد هیچ اثری
+ * در سیستم نداشته باشد (کارت/تردد/امانت). اگر سرپرست تنهای گروه باشد، خود Group هم در همان
+ * تراکنش حذف می‌شود چون Group بدون سرپرست/عضو بی‌معناست و Group.supervisorId/Person.groupId
+ * به هم وابسته‌اند. اگر شرایط ایمنی برقرار نبود، خطای روشن می‌دهد و کاربر باید از مسیر
+ * cancelPerson (لغو نرم) استفاده کند — این تابع هرگز به‌صورت خودکار fallback نمی‌زند.
+ */
+export async function deletePerson(tenantId: string, eventId: string, personId: string) {
+  const person = await db.person.findFirst({ where: { id: personId, tenantId, eventId } })
+  if (!person) throw new Error('NOT_FOUND: میهمان یافت نشد')
+
+  const [card, entryLog, deposit] = await Promise.all([
+    db.card.findFirst({ where: { personId } }),
+    db.entryLog.findFirst({ where: { personId } }),
+    db.deposit.findFirst({ where: { personId } }),
+  ])
+  if (card || entryLog || deposit) {
+    throw new Error('این میهمان تردد/کارت/امانت دارد؛ فقط لغو ثبت ممکن است')
+  }
+
+  let otherMembersCount = 0
+  if (person.isSupervisor) {
+    otherMembersCount = await db.person.count({
+      where: { tenantId, eventId, groupId: person.groupId, id: { not: personId } },
+    })
+  }
+
+  return db.$transaction(async (tx) => {
+    await tx.person.delete({ where: { id: personId } })
+    if (person.isSupervisor && otherMembersCount === 0) {
+      await tx.group.delete({ where: { id: person.groupId } })
+    }
   })
 }
 

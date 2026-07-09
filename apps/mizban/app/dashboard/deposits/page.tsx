@@ -9,7 +9,7 @@ import { getSettings } from '@/lib/services/settings-service'
 import { DepositsTable } from './_components/deposits-table'
 import { NewDepositButton } from './_components/new-deposit-button'
 
-export const metadata = { title: 'امانات | میزبان' }
+export const metadata = { title: 'امانات' }
 
 export default async function DepositsPage() {
   const user = await requireModule(Module.DEPOSIT)

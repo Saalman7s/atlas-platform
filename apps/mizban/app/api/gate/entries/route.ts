@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { Module, EntryDirection } from '@/lib/db'
+import { Module, EntryDirection, Gender } from '@/lib/db'
 import { hasModuleAccess } from '@/lib/current-user'
 import { getTenantScope } from '@/lib/tenant-scope'
 import { registerEntrySchema } from '@/lib/validations/gate'
@@ -17,13 +17,15 @@ export async function GET(req: NextRequest) {
   const search = searchParams.get('search') ?? undefined
   const directionParam = searchParams.get('direction')
   const direction = directionParam && directionParam in EntryDirection ? (directionParam as EntryDirection) : undefined
+  const genderParam = searchParams.get('gender')
+  const gender = genderParam && genderParam in Gender ? (genderParam as Gender) : undefined
   const sortByParam = searchParams.get('sortBy')
   const sortBy = sortByParam && isEntrySortField(sortByParam) ? sortByParam : undefined
   const sortOrder = searchParams.get('sortOrder') === 'asc' ? 'asc' : 'desc'
   const page = Math.max(1, Number(searchParams.get('page') ?? 1))
   const pageSize = Math.min(50, Math.max(1, Number(searchParams.get('pageSize') ?? 10)))
 
-  const result = await listEntries(tenantId, event.id, { search, direction, sortBy, sortOrder, page, pageSize })
+  const result = await listEntries(tenantId, event.id, { search, direction, gender, sortBy, sortOrder, page, pageSize })
   return NextResponse.json({ success: true, data: result })
 }
 

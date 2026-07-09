@@ -12,7 +12,19 @@ export function useDashboardStats() {
   })
 }
 
-export function usePersonsList(params: { search: string; status?: string; page: number; pageSize: number }) {
+export function usePersonsList(params: {
+  search: string
+  status?: string
+  gender?: string
+  ageGroup?: string
+  hasCard?: string
+  isSupervisor?: string
+  presenceStatus?: string
+  sortBy?: string
+  sortOrder?: string
+  page: number
+  pageSize: number
+}) {
   return useQuery({
     queryKey: ['dashboard', 'persons', params],
     queryFn: async () => {
@@ -21,6 +33,13 @@ export function usePersonsList(params: { search: string; status?: string; page: 
         pageSize: String(params.pageSize),
         ...(params.search ? { search: params.search } : {}),
         ...(params.status ? { status: params.status } : {}),
+        ...(params.gender ? { gender: params.gender } : {}),
+        ...(params.ageGroup ? { ageGroup: params.ageGroup } : {}),
+        ...(params.hasCard ? { hasCard: params.hasCard } : {}),
+        ...(params.isSupervisor ? { isSupervisor: params.isSupervisor } : {}),
+        ...(params.presenceStatus ? { presenceStatus: params.presenceStatus } : {}),
+        ...(params.sortBy ? { sortBy: params.sortBy } : {}),
+        ...(params.sortOrder ? { sortOrder: params.sortOrder } : {}),
       })
       const res = await fetch(`/api/dashboard/persons?${qs}`)
       if (!res.ok) throw new Error('خطا در دریافت فهرست افراد')

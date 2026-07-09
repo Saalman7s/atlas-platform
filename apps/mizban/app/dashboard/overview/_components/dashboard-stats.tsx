@@ -1,9 +1,11 @@
 // Source: apps/etebar/app/dashboard/expenses/_components/expenses-stats.tsx
 'use client'
 
+import { useState } from 'react'
 import { Users, IdCard, DoorOpen, UserCheck, Archive, Car, ClipboardList, Home, LogOut } from 'lucide-react'
 import { useDashboardStats } from '@/hooks/use-dashboard'
 import { Card, CardContent } from '@/components/ui/card'
+import { NotEnteredDialog } from './not-entered-dialog'
 
 interface StatCardProps {
   icon: React.ComponentType<{ className?: string }>
@@ -11,9 +13,10 @@ interface StatCardProps {
   value: string
   sub?: string
   color: string
+  onSubClick?: () => void
 }
 
-function StatCard({ icon: Icon, label, value, sub, color }: StatCardProps) {
+function StatCard({ icon: Icon, label, value, sub, color, onSubClick }: StatCardProps) {
   return (
     <Card>
       <CardContent className="p-5 flex flex-col gap-3.5">
@@ -25,7 +28,19 @@ function StatCard({ icon: Icon, label, value, sub, color }: StatCardProps) {
         <div className="mt-auto">
           <p className="text-sm text-muted-foreground mb-1">{label}</p>
           <p className="text-2xl font-semibold text-mono">{value}</p>
-          {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
+          {sub && (
+            onSubClick ? (
+              <button
+                type="button"
+                onClick={onSubClick}
+                className="text-xs text-primary hover:underline mt-0.5"
+              >
+                {sub}
+              </button>
+            ) : (
+              <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>
+            )
+          )}
         </div>
       </CardContent>
     </Card>
@@ -35,6 +50,7 @@ function StatCard({ icon: Icon, label, value, sub, color }: StatCardProps) {
 export function DashboardStats({ enableDeposits }: { enableDeposits: boolean }) {
   const { data, isLoading } = useDashboardStats()
   const stats = data?.data
+  const [notEnteredOpen, setNotEnteredOpen] = useState(false)
 
   if (isLoading) {
     return (
@@ -47,6 +63,7 @@ export function DashboardStats({ enableDeposits }: { enableDeposits: boolean }) 
   }
 
   return (
+    <>
     <div className="grid grid-cols-2 gap-4 lg:gap-5 lg:grid-cols-4">
       <StatCard
         icon={Users}
@@ -61,6 +78,13 @@ export function DashboardStats({ enableDeposits }: { enableDeposits: boolean }) 
         value={`${stats?.maleCount ?? 0} مرد / ${stats?.femaleCount ?? 0} زن`}
         sub={`${stats?.over10Count ?? 0} بالای ۱۰ سال / ${stats?.under10Count ?? 0} زیر ۱۰ سال`}
         color="text-violet-600 bg-violet-500/10"
+      />
+      <StatCard
+        icon={UserCheck}
+        label="پذیرش‌شده‌ها به تفکیک"
+        value={`${stats?.admittedMaleCount ?? 0} مرد / ${stats?.admittedFemaleCount ?? 0} زن`}
+        sub={`${stats?.admittedOver10Count ?? 0} بالای ۱۰ سال / ${stats?.admittedUnder10Count ?? 0} زیر ۱۰ سال`}
+        color="text-indigo-600 bg-indigo-500/10"
       />
       <StatCard
         icon={IdCard}
@@ -88,6 +112,7 @@ export function DashboardStats({ enableDeposits }: { enableDeposits: boolean }) 
         value={String(stats?.insideCount ?? 0)}
         sub={`${stats?.notEnteredCount ?? 0} نفر هنوز وارد نشده`}
         color="text-emerald-600 bg-emerald-500/10"
+        onSubClick={stats?.notEnteredCount ? () => setNotEnteredOpen(true) : undefined}
       />
       <StatCard
         icon={LogOut}
@@ -110,5 +135,7 @@ export function DashboardStats({ enableDeposits }: { enableDeposits: boolean }) 
         color="text-sky-600 bg-sky-500/10"
       />
     </div>
+    <NotEnteredDialog open={notEnteredOpen} onOpenChange={setNotEnteredOpen} />
+    </>
   )
 }

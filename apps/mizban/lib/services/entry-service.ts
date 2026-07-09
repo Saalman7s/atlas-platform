@@ -1,6 +1,90 @@
-import { db, CardStatus, EntryDirection, ExitType, PresenceStatus } from '@/lib/db'
+import { db, CardStatus, EntryDirection, ExitType, PresenceStatus, Gender, PersonStatus } from '@/lib/db'
 import { getMissedMeals } from '@/lib/services/meal-service'
 import { exitPerson, exitGroup, exitGroupMembers, getGroupDetail } from '@/lib/services/group-service'
+import { personStatusLabels } from '@/lib/constants/person'
+
+/**
+ * BR: ورود/خروج فقط برای فردی با وضعیت ADMITTED مجاز است؛ در غیر این صورت با پیام وضعیت فعلی خطا می‌دهد.
+ */
+function assertAdmitted(person: { status: PersonStatus } | null | undefined) {
+  if (person && person.status !== PersonStatus.ADMITTED) {
+    throw new Error(
+      `NOT_FOUND: وضعیت این فرد «${personStatusLabels[person.status] ?? person.status}» است؛ برای ثبت ورود یا خروج باید ابتدا پذیرش شود`
+    )
+  }
+}
+
+const ENTRY_SORT_FIELDS = ['enteredAt', 'cardNumber', 'direction'] as const
+type EntrySortField = (typeof ENTRY_SORT_FIELDS)[number]
+
+export function isEntrySortField(value: string): value is EntrySortField {
+  return (ENTRY_SORT_FIELDS as readonly string[]).includes(value)
+}
+
+/**
+ * فهرست تردد (ورود/خروج) رویداد جاری — صفحه‌ی «تردد».
+ */
+export async function listEntries(
+  tenantId: string,
+  eventId: string,
+  params: {
+    search?: string
+    direction?: EntryDirection
+    gender?: Gender
+    sortBy?: EntrySortField
+    sortOrder?: 'asc' | 'desc'
+    page: number
+    pageSize: number
+  }
+) {
+  const { search, direction, gender, sortBy = 'enteredAt', sortOrder = 'desc', page, pageSize } = params
+  const cardNumberFilter = search && /^\d+$/.test(search) && search.length <= 9 ? Number(search) : undefined
+  const groupCodeFilter = search && /^\d+$/.test(search) ? Number(search) : undefined
+
+  const where = {
+    tenantId,
+    eventId,
+    ...(direction ? { direction } : {}),
+    ...(gender ? { person: { gender } } : {}),
+    ...(search
+      ? {
+          OR: [
+            { person: { firstName: { contains: search, mode: 'insensitive' as const } } },
+            { person: { lastName: { contains: search, mode: 'insensitive' as const } } },
+            { person: { nationalCode: { contains: search } } },
+            { person: { mobile: { contains: search } } },
+            ...(cardNumberFilter !== undefined ? [{ cardNumber: cardNumberFilter }] : []),
+            ...(groupCodeFilter !== undefined ? [{ person: { group: { code: groupCodeFilter } } } as const] : []),
+          ],
+        }
+      : {}),
+  }
+
+  const [items, total] = await Promise.all([
+    db.entryLog.findMany({
+      where,
+      include: {
+        person: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            nationalCode: true,
+            isSupervisor: true,
+            gender: true,
+            group: { select: { id: true, code: true } },
+          },
+        },
+      },
+      orderBy: { [sortBy]: sortOrder },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    db.entryLog.count({ where }),
+  ])
+
+  return { items, total }
+}
 
 /**
  * بدون side-effect؛ بر اساس presenceStatus فعلی فرد تصمیم می‌گیرد اسکن بعدی باید ورود باشد یا
@@ -20,6 +104,7 @@ export async function scanCard(tenantId: string, eventId: string, cardNumber: nu
     },
   })
   if (!card) throw new Error('NOT_FOUND: شماره کارت نامعتبر یا متعلق به دوره‌ی جاری نیست')
+  assertAdmitted(card.person)
 
   if (card.person?.presenceStatus === PresenceStatus.INSIDE) {
     const group = await getGroupDetail(tenantId, eventId, card.person.groupId)
@@ -51,6 +136,7 @@ export async function registerEntry(
     },
   })
   if (!card) throw new Error('NOT_FOUND: شماره کارت نامعتبر یا متعلق به دوره‌ی جاری نیست')
+  assertAdmitted(card.person)
 
   const entry = await db.$transaction(async (tx) => {
     const created = await tx.entryLog.create({
@@ -103,6 +189,7 @@ export async function registerTemporaryExit(
     },
   })
   if (!card) throw new Error('NOT_FOUND: شماره کارت نامعتبر یا متعلق به دوره‌ی جاری نیست')
+  assertAdmitted(card.person)
 
   const now = new Date()
   const expectedReturnAt = new Date(now.getTime() + hoursUntilReturn * 60 * 60 * 1000)
@@ -164,6 +251,7 @@ export async function registerFullExitFromGate(
   })
   if (!card) throw new Error('NOT_FOUND: شماره کارت نامعتبر یا متعلق به دوره‌ی جاری نیست')
   if (!card.person) throw new Error('NOT_FOUND: این کارت به فردی متصل نیست')
+  assertAdmitted(card.person)
 
   await db.entryLog.create({
     data: {
@@ -179,13 +267,13 @@ export async function registerFullExitFromGate(
   })
 
   if (scope === 'PERSON') {
-    return { group: null, person: await exitPerson(tenantId, eventId, card.person.id) }
+    return { group: null, person: await exitPerson(tenantId, eventId, card.person.id, operatorId) }
   }
   if (scope === 'GROUP') {
-    return { group: await exitGroup(tenantId, eventId, card.person.groupId), person: null }
+    return { group: await exitGroup(tenantId, eventId, card.person.groupId, operatorId), person: null }
   }
   return {
-    group: await exitGroupMembers(tenantId, eventId, card.person.groupId, memberPersonIds ?? []),
+    group: await exitGroupMembers(tenantId, eventId, card.person.groupId, memberPersonIds ?? [], operatorId),
     person: null,
   }
 }

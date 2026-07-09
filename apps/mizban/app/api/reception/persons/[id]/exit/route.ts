@@ -17,7 +17,7 @@ export async function PATCH(_req: Request, { params }: { params: Promise<{ id: s
   if (!event) return NextResponse.json({ success: false, error: 'دوره‌ی فعالی وجود ندارد' }, { status: 400 })
 
   try {
-    const person = await exitPerson(tenantId, event.id, id)
+    const person = await exitPerson(tenantId, event.id, id, user.id)
     return NextResponse.json({ success: true, data: { person } })
   } catch (e) {
     return NextResponse.json({ success: false, error: (e as Error).message }, { status: 400 })

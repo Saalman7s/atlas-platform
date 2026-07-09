@@ -8,7 +8,7 @@ import { Role } from '@/lib/db'
 import { NewTenantButton } from './_components/new-tenant-button'
 import { TenantsTable } from './_components/tenants-table'
 
-export const metadata = { title: 'مستأجرها | میزبان' }
+export const metadata = { title: 'مستأجرها' }
 
 export default async function TenantsPage() {
   await requireRole([Role.SUPERADMIN])

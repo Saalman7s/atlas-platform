@@ -17,6 +17,18 @@ interface PageProps {
   params: Promise<{ id: string }>
 }
 
+export async function generateMetadata({ params }: PageProps) {
+  const user = await requireAuth()
+  const { id } = await params
+  if (!user.tenantId) return { title: 'گروه' }
+
+  const event = await getActiveEvent(user.tenantId)
+  if (!event) return { title: 'گروه' }
+
+  const group = await getGroupDetail(user.tenantId, event.id, id)
+  return { title: group ? `گروه شماره ${group.code}` : 'گروه' }
+}
+
 export default async function GroupDetailPage({ params }: PageProps) {
   const user = await requireAuth()
   const { id } = await params

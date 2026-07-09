@@ -8,6 +8,7 @@ import {
   getCoreRowModel,
   getPaginationRowModel,
   PaginationState,
+  SortingState,
   useReactTable,
 } from '@tanstack/react-table'
 import { MoreVertical } from 'lucide-react'
@@ -17,7 +18,7 @@ import { EmptyState } from '@/components/common/empty-state'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { usePersonsList } from '@/hooks/use-dashboard'
 import { useAdmitGroup } from '@/hooks/use-reception'
-import { genderLabels, ageGroupLabels, personStatusLabels } from '@/lib/constants/person'
+import { genderLabels, ageGroupLabels, personStatusLabels, presenceStatusLabels } from '@/lib/constants/person'
 import { PersonStatusBadge } from '@/components/common/person-status-badge'
 import { GuestEditSheet, type GuestEditData } from '@/components/common/guest-edit-sheet'
 import { ExitPersonDialog } from '@/components/common/exit-person-dialog'
@@ -29,6 +30,7 @@ import { DataGrid } from '@/components/ui/data-grid'
 import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header'
 import { DataGridPagination } from '@/components/ui/data-grid-pagination'
 import { DataGridTable } from '@/components/ui/data-grid-table'
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   DropdownMenu,
@@ -109,6 +111,7 @@ function AdmitConfirmDialog({
 export function PersonsTable() {
   const router = useRouter()
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
+  const [sorting, setSorting] = useState<SortingState>([{ id: 'createdAt', desc: true }])
   const { search, debouncedSearch, setSearch } = useDebouncedSearch()
   const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({})
   const [admitGroupId, setAdmitGroupId] = useState<string | null>(null)
@@ -116,16 +119,28 @@ export function PersonsTable() {
   const [editingGuest, setEditingGuest] = useState<GuestEditData | null>(null)
 
   const statusFilter = activeFilters.status?.[0]
+  const genderFilter = activeFilters.gender?.[0]
+  const ageGroupFilter = activeFilters.ageGroup?.[0]
+  const cardFilter = activeFilters.card?.[0]
+  const supervisorFilter = activeFilters.supervisor?.[0]
+  const presenceFilter = activeFilters.presence?.[0]
 
   useEffect(() => {
     setPagination((p) => ({ ...p, pageIndex: 0 }))
-  }, [debouncedSearch, statusFilter])
+  }, [debouncedSearch, statusFilter, genderFilter, ageGroupFilter, cardFilter, supervisorFilter, presenceFilter])
 
   const { data, isLoading } = usePersonsList({
     page: pagination.pageIndex + 1,
     pageSize: pagination.pageSize,
     search: debouncedSearch,
     status: statusFilter,
+    gender: genderFilter,
+    ageGroup: ageGroupFilter,
+    hasCard: cardFilter === 'has' ? 'true' : cardFilter === 'none' ? 'false' : undefined,
+    isSupervisor: supervisorFilter === 'yes' ? 'true' : supervisorFilter === 'no' ? 'false' : undefined,
+    presenceStatus: presenceFilter,
+    sortBy: sorting[0]?.id,
+    sortOrder: sorting[0]?.desc ? 'desc' : 'asc',
   })
 
   const items: PersonRow[] = data?.data?.items ?? []
@@ -138,6 +153,7 @@ export function PersonsTable() {
   const columns = useMemo<ColumnDef<PersonRow>[]>(() => [
     {
       id: 'name',
+      accessorFn: (row) => `${row.firstName} ${row.lastName}`,
       header: ({ column }) => <DataGridColumnHeader title="نام" column={column} />,
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
@@ -150,81 +166,87 @@ export function PersonsTable() {
           {row.original.isSupervisor && <Badge variant="outline" className="ms-2">سرپرست</Badge>}
         </div>
       ),
-      meta: { skeleton: <Skeleton className="h-4 w-32" /> },
+      meta: { headerTitle: 'نام', skeleton: <Skeleton className="h-4 w-32" /> },
       size: 240,
-      enableSorting: false,
+      enableSorting: true,
+      enableHiding: false,
     },
     {
+      accessorKey: 'group',
       id: 'group',
-      header: ({ column }) => <DataGridColumnHeader title="گروه" column={column} />,
+      header: ({ column }) => <DataGridColumnHeader title="گروه" visibility column={column} />,
       cell: ({ row }) => <span className="font-mono text-xs">#{row.original.group.code}</span>,
-      meta: { skeleton: <Skeleton className="h-4 w-12" /> },
+      meta: { headerTitle: 'گروه', skeleton: <Skeleton className="h-4 w-12" /> },
       size: 80,
-      enableSorting: false,
+      enableSorting: true,
     },
     {
-      accessorKey: 'mobilePhone',
-      id: 'mobilePhone',
-      header: ({ column }) => <DataGridColumnHeader title="موبایل" column={column} />,
+      accessorKey: 'mobile',
+      id: 'mobile',
+      header: ({ column }) => <DataGridColumnHeader title="موبایل" visibility column={column} />,
       cell: ({ row }) => <span className="font-mono text-xs">{row.original.mobile ?? '—'}</span>,
-      meta: { skeleton: <Skeleton className="h-4 w-24" /> },
+      meta: { headerTitle: 'موبایل', skeleton: <Skeleton className="h-4 w-24" /> },
       size: 120,
-      enableSorting: false,
+      enableSorting: true,
     },
     {
       accessorKey: 'nationalCode',
       id: 'nationalCode',
-      header: ({ column }) => <DataGridColumnHeader title="کد ملی" column={column} />,
+      header: ({ column }) => <DataGridColumnHeader title="کد ملی" visibility column={column} />,
       cell: ({ row }) => <span className="font-mono text-xs">{row.original.nationalCode ?? '—'}</span>,
-      meta: { skeleton: <Skeleton className="h-4 w-24" /> },
+      meta: { headerTitle: 'کد ملی', skeleton: <Skeleton className="h-4 w-24" /> },
       size: 120,
-      enableSorting: false,
+      enableSorting: true,
     },
     {
+      accessorKey: 'gender',
       id: 'gender',
-      header: ({ column }) => <DataGridColumnHeader title="جنسیت" column={column} />,
+      header: ({ column }) => <DataGridColumnHeader title="جنسیت" visibility column={column} />,
       cell: ({ row }) => <Badge variant="secondary">{genderLabels[row.original.gender]}</Badge>,
-      meta: { skeleton: <Skeleton className="h-5 w-14" /> },
+      meta: { headerTitle: 'جنسیت', skeleton: <Skeleton className="h-5 w-14" /> },
       size: 90,
-      enableSorting: false,
+      enableSorting: true,
     },
     {
+      accessorKey: 'ageGroup',
       id: 'ageGroup',
-      header: ({ column }) => <DataGridColumnHeader title="رده‌ی سنی" column={column} />,
+      header: ({ column }) => <DataGridColumnHeader title="رده‌ی سنی" visibility column={column} />,
       cell: ({ row }) => <Badge variant="outline">{ageGroupLabels[row.original.ageGroup]}</Badge>,
-      meta: { skeleton: <Skeleton className="h-5 w-20" /> },
+      meta: { headerTitle: 'رده‌ی سنی', skeleton: <Skeleton className="h-5 w-20" /> },
       size: 120,
-      enableSorting: false,
+      enableSorting: true,
     },
     {
+      accessorKey: 'card',
       id: 'card',
-      header: ({ column }) => <DataGridColumnHeader title="کارت" column={column} />,
+      header: ({ column }) => <DataGridColumnHeader title="کارت" visibility column={column} />,
       cell: ({ row }) =>
         row.original.card ? (
           <Badge variant="primary">کارت #{row.original.card.number}</Badge>
         ) : (
           <Badge variant="outline">بدون کارت</Badge>
         ),
-      meta: { skeleton: <Skeleton className="h-5 w-16" /> },
+      meta: { headerTitle: 'کارت', skeleton: <Skeleton className="h-5 w-16" /> },
       size: 110,
-      enableSorting: false,
+      enableSorting: true,
     },
     {
+      accessorKey: 'status',
       id: 'status',
-      header: ({ column }) => <DataGridColumnHeader title="وضعیت" column={column} />,
+      header: ({ column }) => <DataGridColumnHeader title="وضعیت" visibility column={column} />,
       cell: ({ row }) => <PersonStatusBadge status={row.original.status} />,
-      meta: { skeleton: <Skeleton className="h-5 w-20" /> },
+      meta: { headerTitle: 'وضعیت', skeleton: <Skeleton className="h-5 w-20" /> },
       size: 120,
-      enableSorting: false,
+      enableSorting: true,
     },
     {
       accessorKey: 'createdAt',
       id: 'createdAt',
-      header: ({ column }) => <DataGridColumnHeader title="زمان ثبت" column={column} />,
+      header: ({ column }) => <DataGridColumnHeader title="زمان ثبت" visibility column={column} />,
       cell: ({ row }) => <span className="text-xs text-muted-foreground">{toJalaliDateTime(row.original.createdAt)}</span>,
-      meta: { skeleton: <Skeleton className="h-4 w-24" /> },
+      meta: { headerTitle: 'زمان ثبت', skeleton: <Skeleton className="h-4 w-24" /> },
       size: 150,
-      enableSorting: false,
+      enableSorting: true,
     },
     {
       id: 'actions',
@@ -278,22 +300,32 @@ export function PersonsTable() {
       meta: { skeleton: <Skeleton className="h-8 w-8" /> },
       size: 60,
       enableSorting: false,
+      enableHiding: false,
+      enableResizing: false,
     },
   ], [router])
+
+  const [columnOrder, setColumnOrder] = useState<string[]>(() => columns.map((col) => col.id as string))
 
   const table = useReactTable({
     columns,
     data: items,
     pageCount: Math.ceil(total / pagination.pageSize),
     getRowId: (row) => row.id,
-    state: { pagination },
+    state: { pagination, sorting, columnOrder },
+    columnResizeMode: 'onChange',
     onPaginationChange: setPagination,
+    onSortingChange: setSorting,
+    onColumnOrderChange: setColumnOrder,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     manualPagination: true,
+    manualSorting: true,
   })
 
-  if (!isLoading && items.length === 0 && !debouncedSearch) {
+  const hasActiveFilters = Object.values(activeFilters).some((values) => values.length > 0)
+
+  if (!isLoading && items.length === 0 && !debouncedSearch && !hasActiveFilters) {
     return (
       <EmptyState
         title="هنوز فردی ثبت نشده"
@@ -310,13 +342,19 @@ export function PersonsTable() {
         recordCount={total}
         isLoading={isLoading}
         onRowClick={(row) => router.push(`/dashboard/guests/groups/${row.group.id}`)}
+        tableLayout={{
+          columnsResizable: true,
+          columnsPinnable: true,
+          columnsMovable: true,
+          columnsVisibility: true,
+        }}
       >
         <Card>
           <CardHeader className="flex-col sm:flex-row items-stretch sm:items-center py-5 gap-2.5">
             <ListToolbar
               search={search}
               onSearch={setSearch}
-              searchPlaceholder="جستجو با نام، کد ملی یا شماره کارت..."
+              searchPlaceholder="جستجو با نام، کد ملی، موبایل یا شماره کارت..."
               searchClassName="ps-9 w-full sm:w-72"
               filters={[
                 {
@@ -324,13 +362,50 @@ export function PersonsTable() {
                   label: 'وضعیت',
                   options: Object.entries(personStatusLabels).map(([value, label]) => ({ value, label })),
                 },
+                {
+                  key: 'gender',
+                  label: 'جنسیت',
+                  options: Object.entries(genderLabels).map(([value, label]) => ({ value, label })),
+                },
+                {
+                  key: 'ageGroup',
+                  label: 'رده‌ی سنی',
+                  options: Object.entries(ageGroupLabels).map(([value, label]) => ({ value, label })),
+                },
+                {
+                  key: 'card',
+                  label: 'کارت',
+                  options: [
+                    { value: 'has', label: 'دارای کارت' },
+                    { value: 'none', label: 'بدون کارت' },
+                  ],
+                },
+                {
+                  key: 'supervisor',
+                  label: 'سرپرست',
+                  options: [
+                    { value: 'yes', label: 'سرپرست' },
+                    { value: 'no', label: 'غیر سرپرست' },
+                  ],
+                },
+                {
+                  key: 'presence',
+                  label: 'وضعیت حضور',
+                  options: [
+                    { value: 'INSIDE', label: presenceStatusLabels.INSIDE },
+                    { value: 'TEMP_OUT', label: presenceStatusLabels.TEMP_OUT },
+                  ],
+                },
               ]}
               activeFilters={activeFilters}
               onFilterChange={handleFilterChange}
             />
           </CardHeader>
           <CardTable>
-            <DataGridTable />
+            <ScrollArea>
+              <DataGridTable />
+              <ScrollBar orientation="horizontal" />
+            </ScrollArea>
           </CardTable>
           <CardFooter>
             <DataGridPagination />

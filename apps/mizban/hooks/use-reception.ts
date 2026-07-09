@@ -1,8 +1,41 @@
 // Source: apps/mizban/hooks/use-events.ts (الگوی react-query mutations)
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import type { AddMemberValues, CreateGroupValues, LookupValues, UpdatePersonValues } from '@/lib/validations/reception'
 import type { AddVehicleValues } from '@/lib/validations/vehicle'
+
+/**
+ * قبض‌های امانت برجای‌مانده‌ی یک فرد — برای هشدار در دیالوگ خروج (تا اپراتور یادش بماند
+ * وسیله‌ی امانتی را قبل/هنگام خروج فیزیکاً تحویل بدهد؛ بازگشت در سرویس exitPerson خودکار ثبت می‌شود).
+ */
+export function usePersonDeposits(personId: string | null) {
+  return useQuery({
+    queryKey: ['reception', 'person-deposits', personId],
+    queryFn: async () => {
+      const res = await fetch(`/api/reception/persons/${personId}/deposits`)
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در دریافت امانات')
+      return json
+    },
+    enabled: !!personId,
+  })
+}
+
+/**
+ * قبض‌های امانت برجای‌مانده‌ی همه‌ی اعضای پذیرش‌شده‌ی یک گروه — برای هشدار قبل از خروج کامل گروه.
+ */
+export function useGroupDeposits(groupId: string | null) {
+  return useQuery({
+    queryKey: ['reception', 'group-deposits', groupId],
+    queryFn: async () => {
+      const res = await fetch(`/api/reception/groups/${groupId}/deposits`)
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در دریافت امانات')
+      return json
+    },
+    enabled: !!groupId,
+  })
+}
 
 export function useLookupNationalCode() {
   return useMutation({
@@ -33,9 +66,15 @@ export function useCreateGroup() {
       if (!res.ok) throw new Error(json.error || 'خطا در ثبت گروه')
       return json
     },
-    onSuccess: () => {
+    onSuccess: (json) => {
       qc.invalidateQueries({ queryKey: ['reception'] })
-      toast.success('گروه و سرپرست با موفقیت ثبت شد')
+      const receiptNumber = json?.data?.depositReceiptNumber
+      toast.success(
+        receiptNumber
+          ? `گروه و سرپرست ثبت شد — شماره قبض امانت مدرک شناسایی: ${receiptNumber}`
+          : 'گروه و سرپرست با موفقیت ثبت شد',
+        receiptNumber ? { duration: 10000 } : undefined
+      )
     },
     onError: (e: Error) => toast.error(e.message),
   })
@@ -147,10 +186,16 @@ export function useAdmitGroup(groupId: string) {
       if (!res.ok) throw new Error(json.error || 'خطا در پذیرش گروه')
       return json
     },
-    onSuccess: () => {
+    onSuccess: (json) => {
       qc.invalidateQueries({ queryKey: ['reception'] })
       qc.invalidateQueries({ queryKey: ['dashboard'] })
-      toast.success('میهمان با موفقیت پذیرش شد')
+      const receiptNumber = json?.data?.depositReceiptNumber
+      toast.success(
+        receiptNumber
+          ? `میهمان پذیرش شد — شماره قبض امانت مدرک شناسایی: ${receiptNumber}`
+          : 'میهمان با موفقیت پذیرش شد',
+        receiptNumber ? { duration: 10000 } : undefined
+      )
     },
     onError: (e: Error) => toast.error(e.message),
   })
@@ -168,6 +213,7 @@ export function useExitGroup() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['reception'] })
       qc.invalidateQueries({ queryKey: ['dashboard'] })
+      qc.invalidateQueries({ queryKey: ['deposits'] })
       toast.success('گروه با موفقیت خارج شد')
     },
     onError: (e: Error) => toast.error(e.message),
@@ -186,6 +232,7 @@ export function useExitPerson() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['reception'] })
       qc.invalidateQueries({ queryKey: ['dashboard'] })
+      qc.invalidateQueries({ queryKey: ['deposits'] })
       toast.success('میهمان با موفقیت خارج شد')
     },
     onError: (e: Error) => toast.error(e.message),
@@ -205,6 +252,24 @@ export function useCancelPerson() {
       qc.invalidateQueries({ queryKey: ['reception'] })
       qc.invalidateQueries({ queryKey: ['dashboard'] })
       toast.success('ثبت میهمان لغو شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useDeletePerson() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (personId: string) => {
+      const res = await fetch(`/api/reception/persons/${personId}`, { method: 'DELETE' })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در حذف میهمان')
+      return json
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
+      toast.success('میهمان به‌طور کامل حذف شد')
     },
     onError: (e: Error) => toast.error(e.message),
   })

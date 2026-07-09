@@ -7,7 +7,7 @@ import { requireRole } from '@/lib/current-user'
 import { Role } from '@/lib/db'
 import { SettingsForm } from './_components/settings-form'
 
-export const metadata = { title: 'تنظیمات | میزبان' }
+export const metadata = { title: 'تنظیمات' }
 
 export default async function SettingsPage() {
   await requireRole([Role.ADMIN])

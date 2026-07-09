@@ -8,7 +8,7 @@ import { getActiveEvent } from '@/lib/services/event-service'
 import { getSettings } from '@/lib/services/settings-service'
 import { ReceptionPanel } from './_components/reception-panel'
 
-export const metadata = { title: 'پذیرش | میزبان' }
+export const metadata = { title: 'پذیرش' }
 
 export default async function ReceptionPage() {
   const user = await requireModule(Module.RECEPTION)

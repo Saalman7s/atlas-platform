@@ -6,7 +6,7 @@ import { requireAuth } from '@/lib/current-user'
 import { getActiveEvent } from '@/lib/services/event-service'
 import { VehiclesPanel } from './_components/vehicles-panel'
 
-export const metadata = { title: 'وسایل نقلیه | میزبان' }
+export const metadata = { title: 'وسایل نقلیه' }
 
 export default async function VehiclesPage() {
   const user = await requireAuth()

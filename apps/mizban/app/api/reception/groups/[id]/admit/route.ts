@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { Module } from '@/lib/db'
+import { Module, PersonStatus } from '@/lib/db'
 import { hasModuleAccess } from '@/lib/current-user'
 import { getTenantScope } from '@/lib/tenant-scope'
 import { updatePersonSchema, type UpdatePersonValues } from '@/lib/validations/reception'
 import { getActiveEvent } from '@/lib/services/event-service'
-import { admitGroup } from '@/lib/services/group-service'
+import { getSettings } from '@/lib/services/settings-service'
+import { admitGroup, getGroupDetail } from '@/lib/services/group-service'
+import { createIdDocDeposit } from '@/lib/services/deposit-service'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { user, tenantId } = await getTenantScope()
@@ -28,8 +30,22 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   try {
+    const before = await getGroupDetail(tenantId, event.id, id)
+    const wasRegistered = before?.supervisor?.status === PersonStatus.REGISTERED
+
     const group = await admitGroup(tenantId, event.id, id, supervisorUpdates)
-    return NextResponse.json({ success: true, data: { group } })
+
+    let depositReceiptNumber: number | undefined
+    if (wasRegistered && group?.supervisorId) {
+      const settings = await getSettings(tenantId)
+      const idDocType = supervisorUpdates?.idDocType ?? before?.supervisor?.idDocType
+      if (settings.enableDeposits && idDocType) {
+        const deposit = await createIdDocDeposit(tenantId, event.id, user.id, group.supervisorId, idDocType)
+        depositReceiptNumber = deposit.receiptNumber
+      }
+    }
+
+    return NextResponse.json({ success: true, data: { group, depositReceiptNumber } })
   } catch (e) {
     return NextResponse.json({ success: false, error: (e as Error).message }, { status: 400 })
   }

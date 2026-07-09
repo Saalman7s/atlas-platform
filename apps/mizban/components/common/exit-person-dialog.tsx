@@ -2,6 +2,7 @@
 
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
 import {
   Dialog,
   DialogContent,
@@ -10,7 +11,19 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
-import { useExitPerson } from '@/hooks/use-reception'
+import { useExitPerson, usePersonDeposits } from '@/hooks/use-reception'
+
+interface DepositItem {
+  id: string
+  title: string
+  quantity: number
+}
+
+interface DepositRow {
+  id: string
+  receiptNumber: number
+  items: DepositItem[]
+}
 
 export function ExitPersonDialog({
   personId,
@@ -24,6 +37,8 @@ export function ExitPersonDialog({
   onExited?: () => void
 }) {
   const exitPerson = useExitPerson()
+  const { data: depositsData } = usePersonDeposits(open ? personId : null)
+  const deposits: DepositRow[] = depositsData?.data?.items ?? []
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -32,6 +47,21 @@ export function ExitPersonDialog({
           <DialogTitle>خروج میهمان</DialogTitle>
           <DialogDescription>این میهمان از مجموعه خارج می‌شود. این عملیات قابل بازگشت نیست.</DialogDescription>
         </DialogHeader>
+        {deposits.length > 0 && (
+          <Alert variant="warning">
+            <AlertTitle>یادآوری: تحویل امانات</AlertTitle>
+            <AlertDescription>
+              <p className="mb-2">قبض‌های زیر به نام این فرد امانت گذاشته شده و هم‌زمان با خروج بازگشت‌خورده ثبت می‌شود؛ لطفاً اقلام را فیزیکاً تحویل دهید:</p>
+              <ul className="space-y-1">
+                {deposits.map((d) => (
+                  <li key={d.id} className="text-sm">
+                    قبض #{d.receiptNumber}: {d.items.map((i) => `${i.title} (${i.quantity})`).join('، ')}
+                  </li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>انصراف</Button>
           <Button

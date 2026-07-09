@@ -23,7 +23,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (!event) return NextResponse.json({ success: false, error: 'دوره‌ی فعالی وجود ندارد' }, { status: 400 })
 
   try {
-    const group = await exitGroupMembers(tenantId, event.id, id, parsed.data.personIds)
+    const group = await exitGroupMembers(tenantId, event.id, id, parsed.data.personIds, user.id)
     return NextResponse.json({ success: true, data: { group } })
   } catch (e) {
     return NextResponse.json({ success: false, error: (e as Error).message }, { status: 400 })

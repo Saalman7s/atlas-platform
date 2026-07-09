@@ -1,7 +1,59 @@
 import { db, DepositStatus } from '@/lib/db'
+import type { Prisma } from '@prisma/mizban-client'
 import type { CreateDepositValues } from '@/lib/validations/deposit'
+import { idDocTypeLabels } from '@/lib/constants/person'
+
+type Tx = Prisma.TransactionClient
 
 export class PersonNotFoundError extends Error {}
+
+/**
+ * قبض‌های امانتِ برجای‌مانده (STORED) این افراد — برای هشدار قبل از خروج کامل (تا اپراتور
+ * یادش بماند وسیله را فیزیکاً تحویل بدهد).
+ */
+export async function getStoredDepositsByPersonIds(tenantId: string, eventId: string, personIds: string[]) {
+  if (personIds.length === 0) return []
+  return db.deposit.findMany({
+    where: { tenantId, eventId, personId: { in: personIds }, status: DepositStatus.STORED },
+    include: { items: true },
+    orderBy: { receiptNumber: 'asc' },
+  })
+}
+
+/**
+ * BR-14 تکمیلی: هم‌زمان با خروج کامل فرد/گروه، امانات برجای‌مانده‌ی آن‌ها هم بازگشت‌خورده
+ * علامت‌گذاری می‌شود (فرض بر تحویل فیزیکی هم‌زمان با خروج است). داخل همان تراکنش خروج فراخوانی می‌شود.
+ */
+export async function returnDepositsForPersons(
+  tx: Tx,
+  tenantId: string,
+  eventId: string,
+  personIds: string[],
+  returnedById: string
+) {
+  if (personIds.length === 0) return
+  await tx.deposit.updateMany({
+    where: { tenantId, eventId, personId: { in: personIds }, status: DepositStatus.STORED },
+    data: { status: DepositStatus.RETURNED, returnedAt: new Date(), returnedById },
+  })
+}
+
+/**
+ * هنگام پذیرش، مدرک شناسایی انتخاب‌شده در فرم (idDocType) به‌عنوان یک قلم امانت به نام سرپرست
+ * ثبت می‌شود تا شماره قبض یادداشت و در پایان دوره تحویل داده شود.
+ */
+export async function createIdDocDeposit(
+  tenantId: string,
+  eventId: string,
+  storedById: string,
+  personId: string,
+  idDocType: string
+) {
+  return createDeposit(tenantId, eventId, storedById, {
+    personId,
+    items: [{ title: idDocTypeLabels[idDocType] ?? idDocType, quantity: 1 }],
+  })
+}
 
 /**
  * BR-06: هر امانت یک قبض شماره‌دار (receiptNumber متوالی در دوره) با یک یا چند قلم.

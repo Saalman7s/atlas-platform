@@ -8,7 +8,7 @@ import { db, Role } from '@/lib/db'
 import { NewEventButton } from './_components/new-event-button'
 import { EventsTable } from './_components/events-table'
 
-export const metadata = { title: 'مدیریت دوره‌ها | میزبان' }
+export const metadata = { title: 'دوره‌ها' }
 
 export default async function EventsPage() {
   const user = await requireRole([Role.ADMIN])

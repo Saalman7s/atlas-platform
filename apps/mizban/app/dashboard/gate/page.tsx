@@ -8,7 +8,7 @@ import { getActiveEvent } from '@/lib/services/event-service'
 import { getSettings } from '@/lib/services/settings-service'
 import { GatePanel } from './_components/gate-panel'
 
-export const metadata = { title: 'تردد | میزبان' }
+export const metadata = { title: 'تردد' }
 
 export default async function GatePage() {
   const user = await requireModule(Module.GATE)

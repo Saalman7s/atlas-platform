@@ -8,7 +8,7 @@ import { Role } from '@/lib/db'
 import { NewUserButton } from './_components/new-user-button'
 import { UsersTable } from './_components/users-table'
 
-export const metadata = { title: 'کاربران | میزبان' }
+export const metadata = { title: 'کاربران' }
 
 export default async function UsersPage() {
   await requireRole([Role.ADMIN])

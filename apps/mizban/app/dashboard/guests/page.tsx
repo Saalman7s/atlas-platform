@@ -8,6 +8,8 @@ import { requireAuth } from '@/lib/current-user'
 import { getActiveEvent } from '@/lib/services/event-service'
 import { PersonsTable } from './_components/persons-table'
 
+export const metadata = { title: 'میهمانان' }
+
 export default async function GuestsPage() {
   const user = await requireAuth()
 

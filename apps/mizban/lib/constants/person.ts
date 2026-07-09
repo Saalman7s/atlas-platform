@@ -31,3 +31,9 @@ export const personStatusVariants: Record<string, 'primary' | 'secondary' | 'suc
   NO_SHOW: 'destructive',
   CANCELLED: 'outline',
 }
+
+export const presenceStatusLabels: Record<string, string> = {
+  INSIDE: 'حاضر',
+  TEMP_OUT: 'خروج موقت',
+  NOT_ENTERED: 'وارد نشده',
+}
