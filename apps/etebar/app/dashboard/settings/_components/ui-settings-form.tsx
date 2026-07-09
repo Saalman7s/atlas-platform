@@ -2,11 +2,11 @@
 
 import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Form, FormControl, FormField, FormItem } from '@/components/ui/form'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table'
+import { Button } from '@atlas/ui'
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@atlas/ui'
+import { Form, FormControl, FormField, FormItem } from '@atlas/ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
+import { Table, TableBody, TableCell, TableRow } from '@atlas/ui'
 import { SETTINGS_SELECT_OPTIONS } from '@/lib/constants/settings'
 import { useUpdateSettings } from '@/hooks/use-settings'
 

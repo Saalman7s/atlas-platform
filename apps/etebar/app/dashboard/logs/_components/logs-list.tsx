@@ -1,15 +1,15 @@
 'use client'
 
-import { EmptyState } from '@/components/common/empty-state'
+import { EmptyState } from '@atlas/ui'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Search, X, Activity } from 'lucide-react'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
-import { Card, CardHeader, CardTable, CardFooter } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Card, CardHeader, CardTable, CardFooter } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Badge } from '@atlas/ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 
 const ACTION_LABELS: Record<string, { label: string; variant: 'primary' | 'secondary' | 'destructive' | 'outline' }> = {
   CREATE: { label: 'ایجاد', variant: 'primary' },

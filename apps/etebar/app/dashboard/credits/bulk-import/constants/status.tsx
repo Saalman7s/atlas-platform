@@ -1,6 +1,6 @@
 // Source: Inspired by vendor/metronic patterns for status badges
 
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@atlas/ui'
 
 export type ImportStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED'
 

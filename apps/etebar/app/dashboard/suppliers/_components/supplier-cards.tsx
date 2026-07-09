@@ -5,12 +5,12 @@ import Link from 'next/link'
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import { Phone, MapPin, Tag, Store, FileText, Edit2, Trash2, Power, MoreVertical } from 'lucide-react'
 import { useSupplierList, useDeleteSupplier, useToggleSupplierStatus } from '@/hooks/use-suppliers'
-import { Card, CardContent, CardFooter } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { EmptyState } from '@/components/common/empty-state'
+import { Card, CardContent, CardFooter } from '@atlas/ui'
+import { Badge } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@atlas/ui'
+import { EmptyState } from '@atlas/ui'
 
 interface SupplierRow {
   id: string; name: string; code: string; ownerName: string | null

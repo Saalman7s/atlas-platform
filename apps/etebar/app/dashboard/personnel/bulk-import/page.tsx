@@ -5,24 +5,24 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { Container } from '@/components/common/container'
+import { Container } from '@atlas/ui'
 import {
   Toolbar,
   ToolbarActions,
   ToolbarHeading,
   ToolbarTitle,
-} from '@/components/common/toolbar'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+} from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
 import { FileUploadZone, ColumnMappingTable, PreviewTable } from './components'
 import { toast } from 'sonner'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { KeenIcon } from '@atlas/ui'
 import { analyzeExcelFile, type DetectedColumn, type SheetInfo } from '@atlas/excel-import'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Checkbox } from '@/components/ui/checkbox'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Alert, AlertDescription } from '@atlas/ui'
+import { Label } from '@atlas/ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
+import { Checkbox } from '@atlas/ui'
+import { RadioGroup, RadioGroupItem } from '@atlas/ui'
 import { employmentTypeLabels } from '@/lib/constants/personnel'
 
 const PERSONNEL_FIELDS = [

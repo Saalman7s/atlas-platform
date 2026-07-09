@@ -4,11 +4,11 @@ import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { personnelFormSchema, type PersonnelFormValues } from '@/lib/validations/personnel'
-import { Input } from '@/components/ui/input'
+import { Input } from '@atlas/ui'
 import { JalaliDatePicker } from '@atlas/ui'
-import { Label } from '@/components/ui/label'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Label } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import {
   genderLabels,
   employmentTypeLabels,

@@ -1,5 +1,5 @@
 import { SupplierForm } from '../_components/supplier-form'
-import { Container } from '@/components/common/container'
+import { Container } from '@atlas/ui'
 
 export default function NewSupplierPage() {
   return (

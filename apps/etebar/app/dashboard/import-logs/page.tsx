@@ -1,7 +1,7 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/page.tsx
 
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { ImportLogsList } from './_components/import-logs-list'
 
 export const metadata = { title: 'لاگ ورودی‌های دسته‌ای | اعتبار' }

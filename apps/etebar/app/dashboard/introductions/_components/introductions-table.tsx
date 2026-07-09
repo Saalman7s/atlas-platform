@@ -14,7 +14,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table'
 import { toJalali } from '@atlas/persian-date'
-import { ListToolbar } from '@/components/common/list-toolbar'
+import { ListToolbar } from '@atlas/ui'
 import { useDeleteIntroduction, useIntroductionList, useUpdateIntroductionStatus } from '@/hooks/use-introductions'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { introductionStatusLabels, introductionStatusVariants, INTRODUCTION_STATUS_TRANSITIONS } from '@/lib/constants/introduction'
@@ -28,19 +28,19 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { EmptyState } from '@/components/common/empty-state'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardFooter, CardHeader, CardTable } from '@/components/ui/card'
-import { DataGrid } from '@/components/ui/data-grid'
-import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header'
-import { DataGridPagination } from '@/components/ui/data-grid-pagination'
-import { DataGridTable } from '@/components/ui/data-grid-table'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { KeenIcon } from '@/components/ui/keenicons'
-import { Input } from '@/components/ui/input'
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
+} from '@atlas/ui'
+import { EmptyState } from '@atlas/ui'
+import { Badge } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Card, CardFooter, CardHeader, CardTable } from '@atlas/ui'
+import { DataGrid } from '@atlas/ui'
+import { DataGridColumnHeader } from '@atlas/ui'
+import { DataGridPagination } from '@atlas/ui'
+import { DataGridTable } from '@atlas/ui'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { ScrollArea, ScrollBar } from '@atlas/ui'
 
 interface IntroductionRow {
   id: string

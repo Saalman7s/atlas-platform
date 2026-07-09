@@ -13,9 +13,9 @@ import {
   EllipsisVertical,
   type LucideIcon,
 } from 'lucide-react';
-import { Badge, BadgeDot } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge, BadgeDot } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 import { formatNumber } from '@/lib/utils/format';
 
 interface IHighlightsRow {

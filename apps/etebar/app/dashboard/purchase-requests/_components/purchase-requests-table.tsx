@@ -23,14 +23,14 @@ import {
   purchaseRequestStatusVariants,
 } from '@/lib/constants/credit'
 import { formatCurrency } from '@/lib/utils'
-import { EmptyState } from '@/components/common/empty-state'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardFooter, CardHeader, CardTable } from '@/components/ui/card'
-import { DataGrid } from '@/components/ui/data-grid'
-import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header'
-import { DataGridPagination } from '@/components/ui/data-grid-pagination'
-import { DataGridTable } from '@/components/ui/data-grid-table'
+import { EmptyState } from '@atlas/ui'
+import { Badge } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Card, CardFooter, CardHeader, CardTable } from '@atlas/ui'
+import { DataGrid } from '@atlas/ui'
+import { DataGridColumnHeader } from '@atlas/ui'
+import { DataGridPagination } from '@atlas/ui'
+import { DataGridTable } from '@atlas/ui'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,17 +40,17 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+} from '@atlas/ui'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { ListToolbar } from '@/components/common/list-toolbar'
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
-import { Skeleton } from '@/components/ui/skeleton'
-import { KeenIcon } from '@/components/ui/keenicons'
+} from '@atlas/ui'
+import { ListToolbar } from '@atlas/ui'
+import { ScrollArea, ScrollBar } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 
 interface PurchaseRow {
   id: string

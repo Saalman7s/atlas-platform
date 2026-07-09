@@ -1,4 +1,4 @@
-import { ContentLoader } from '@/components/common/content-loader'
+import { ContentLoader } from '@atlas/ui'
 
 export default function SuppliersLoading() {
   return <ContentLoader />

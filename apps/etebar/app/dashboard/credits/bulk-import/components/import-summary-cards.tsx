@@ -2,8 +2,8 @@
 
 'use client'
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 
 interface ImportSummary {
   total: number

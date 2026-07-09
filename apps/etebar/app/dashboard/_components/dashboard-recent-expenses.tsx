@@ -1,7 +1,7 @@
 import Link from 'next/link'
-import { Card, CardHeader, CardHeading, CardTitle, CardToolbar, CardTable } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Card, CardHeader, CardHeading, CardTitle, CardToolbar, CardTable } from '@atlas/ui'
+import { Badge } from '@atlas/ui'
+import { Button } from '@atlas/ui'
 import { expenseCategoryLabels, expenseStatusLabels } from '@/lib/constants/expense'
 import { formatNumber } from '@/lib/utils/format'
 

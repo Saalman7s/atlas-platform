@@ -2,7 +2,7 @@
 
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/[id]/page.tsx
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 import { AboutCard } from './components/about-card';
 import { WorkExperienceCard } from './components/work-experience-card';
 import { BankInfoCard } from './components/bank-info-card';

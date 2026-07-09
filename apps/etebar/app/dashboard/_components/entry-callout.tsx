@@ -2,8 +2,8 @@ import { Fragment } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardFooter } from '@/components/ui/card';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardFooter } from '@atlas/ui';
 
 interface IEntryCalloutProps {
   className?: string;

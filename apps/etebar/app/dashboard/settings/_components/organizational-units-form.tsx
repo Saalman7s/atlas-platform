@@ -2,11 +2,11 @@
 
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+import { Button } from '@atlas/ui'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { Label } from '@atlas/ui'
+import { Textarea } from '@atlas/ui'
 import {
   Dialog,
   DialogContent,
@@ -14,16 +14,16 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@atlas/ui'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
+} from '@atlas/ui'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@atlas/ui'
 import { Pencil, Plus, ChevronDown, ChevronLeft } from 'lucide-react'
 
 interface OrganizationalUnit {

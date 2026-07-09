@@ -10,7 +10,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table'
+} from '@atlas/ui'
 
 interface PreviewTableProps {
   columns: DetectedColumn[]

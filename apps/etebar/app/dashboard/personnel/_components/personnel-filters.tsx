@@ -1,5 +1,5 @@
 'use client'
-import { ListToolbar } from '@/components/common/list-toolbar'
+import { ListToolbar } from '@atlas/ui'
 import { useUrlDebouncedSearch, useUrlFilterUpdater } from '@/hooks/use-url-debounced-search'
 import { useSearchParams } from 'next/navigation'
 import { employmentTypeLabels, personnelStatusLabels } from '@/lib/constants/personnel'

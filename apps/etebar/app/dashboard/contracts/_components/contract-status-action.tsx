@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import { useChangeContractStatus } from '@/hooks/use-contracts'
-import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Button } from '@atlas/ui'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { contractStatusLabels, CONTRACT_STATUS_TRANSITIONS } from '@/lib/constants/contract'
 
 export function ContractStatusAction({ id, currentStatus }: { id: string; currentStatus: string }) {

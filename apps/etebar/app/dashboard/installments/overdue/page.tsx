@@ -1,10 +1,10 @@
 import { Suspense } from 'react'
 import { InstallmentsFilters } from '../_components/installments-filters'
 import { InstallmentsTable } from '../_components/installments-table'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Badge } from '@/components/ui/badge'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
+import { Skeleton } from '@atlas/ui'
+import { Badge } from '@atlas/ui'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 
 export const metadata = { title: 'اقساط معوق | اعتبار' }
 

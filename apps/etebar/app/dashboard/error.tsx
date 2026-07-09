@@ -1,10 +1,10 @@
 'use client'
 
 import { useEffect } from 'react'
-import { Container } from '@/components/common/container'
-import { Alert } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Container } from '@atlas/ui'
+import { Alert } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 
 export default function DashboardError({
   error,

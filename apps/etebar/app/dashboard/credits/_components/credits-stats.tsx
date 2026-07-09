@@ -4,7 +4,7 @@
 import { Wallet, CheckCircle, Clock, TrendingDown } from 'lucide-react'
 import { useCreditStats } from '@/hooks/use-credits'
 import { formatNumber } from '@/lib/utils/format'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent } from '@atlas/ui'
 
 interface StatCardProps {
   icon: React.ComponentType<{ className?: string }>

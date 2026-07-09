@@ -1,8 +1,8 @@
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 import Link from 'next/link'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { CreditForm } from '../_components/credit-form'
 
 export const metadata = { title: 'اعتبار جدید | سامانه مدیریت اعتبارات' }

@@ -1,7 +1,7 @@
 import { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
-import { Card } from '@/components/ui/card'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Card } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 
 interface StatsCardProps {
   title: string

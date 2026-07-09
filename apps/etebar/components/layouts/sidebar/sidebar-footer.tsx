@@ -1,6 +1,6 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
+import { Button } from '@atlas/ui'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import { LayoutGrid, MessageCircleMore } from 'lucide-react'
 import { HeaderUserMenu } from '../header/header-user-menu'

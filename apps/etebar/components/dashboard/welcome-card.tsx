@@ -1,7 +1,7 @@
 'use client'
 
 import { useCurrentUser } from '@/hooks/use-current-user'
-import { Card } from '@/components/ui/card'
+import { Card } from '@atlas/ui'
 
 const ROLE_LABELS: Record<string, string> = {
   SUPER_ADMIN: 'مدیر ارشد سامانه',

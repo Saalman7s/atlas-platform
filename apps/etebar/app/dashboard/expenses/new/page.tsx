@@ -1,6 +1,6 @@
 import Link from 'next/link'
-import { Container } from '@/components/common/container'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Container } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { ExpenseForm } from '../_components/expense-form'
 
 export const metadata = { title: 'هزینه جدید | سامانه مدیریت اعتبارات' }

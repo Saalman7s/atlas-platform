@@ -4,20 +4,20 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Container } from '@/components/common/container'
+import { Container } from '@atlas/ui'
 import {
   Toolbar,
   ToolbarActions,
   ToolbarHeading,
   ToolbarTitle,
-} from '@/components/common/toolbar'
-import { Button } from '@/components/ui/button'
-import { Card, CardFooter, CardHeader, CardTable } from '@/components/ui/card'
-import { DataGrid } from '@/components/ui/data-grid'
-import { DataGridTable } from '@/components/ui/data-grid-table'
-import { DataGridPagination } from '@/components/ui/data-grid-pagination'
+} from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Card, CardFooter, CardHeader, CardTable } from '@atlas/ui'
+import { DataGrid } from '@atlas/ui'
+import { DataGridTable } from '@atlas/ui'
+import { DataGridPagination } from '@atlas/ui'
 import { ImportStatusBadge } from '../constants/status'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { KeenIcon } from '@atlas/ui'
 import { toJalaliDateTime } from '@atlas/persian-date'
 import {
   ColumnDef,

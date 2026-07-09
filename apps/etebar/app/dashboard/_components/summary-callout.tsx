@@ -1,7 +1,7 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/components/demo1/light-sidebar/components/entry-callout.tsx
 import Link from 'next/link'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter } from '@/components/ui/card'
+import { Button } from '@atlas/ui'
+import { Card, CardContent, CardFooter } from '@atlas/ui'
 import { formatNumber } from '@/lib/utils/format'
 
 interface ISummaryCalloutProps {

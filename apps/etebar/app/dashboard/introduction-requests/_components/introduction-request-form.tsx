@@ -15,11 +15,11 @@ import {
 import { useCreatePurchaseRequest } from '@/hooks/use-purchase-requests'
 import { useSupplierList } from '@/hooks/use-suppliers'
 import { PersonnelSelector } from '@/app/dashboard/credits/_components/personnel-selector'
-import { Badge } from '@/components/ui/badge'
-import { Label } from '@/components/ui/label'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Badge } from '@atlas/ui'
+import { Label } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import { formatCurrency } from '@/lib/utils'
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']

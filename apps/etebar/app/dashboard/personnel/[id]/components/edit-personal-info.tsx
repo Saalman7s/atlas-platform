@@ -2,13 +2,13 @@
 
 import { useState } from 'react';
 import { SquarePen } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui';
+import { Popover, PopoverContent, PopoverTrigger } from '@atlas/ui';
+import { Table, TableBody, TableCell, TableRow } from '@atlas/ui';
 import { JalaliDatePicker } from '@atlas/ui';
 import { toJalali } from '@atlas/persian-date';
 import { genderLabels, personnelStatusLabels, personnelStatusVariants } from '@/lib/constants/personnel';

@@ -2,9 +2,9 @@ import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/current-user'
 import { redirect } from 'next/navigation'
 import { TrendingUp, TrendingDown, DollarSign, ShoppingCart } from 'lucide-react'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
-import { Card, CardHeader, CardContent } from '@/components/ui/card'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { Card, CardHeader, CardContent } from '@atlas/ui'
 
 function formatNum(n: number) {
   return new Intl.NumberFormat('fa-IR').format(Math.round(n))

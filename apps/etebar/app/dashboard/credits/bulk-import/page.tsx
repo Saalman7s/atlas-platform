@@ -4,18 +4,18 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Container } from '@/components/common/container'
+import { Container } from '@atlas/ui'
 import {
   Toolbar,
   ToolbarActions,
   ToolbarHeading,
   ToolbarTitle,
-} from '@/components/common/toolbar'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+} from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
 import { FileUploadZone } from './components'
 import { toast } from 'sonner'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { KeenIcon } from '@atlas/ui'
 
 export default function BulkImportPage() {
   const router = useRouter()

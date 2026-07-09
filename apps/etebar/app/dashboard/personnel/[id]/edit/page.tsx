@@ -3,10 +3,10 @@
 import { Fragment } from 'react';
 import { toast } from 'sonner';
 import Link from 'next/link';
-import { Container } from '@/components/common/container';
-import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar';
-import { Button } from '@/components/ui/button';
-import { KeenIcon } from '@/components/ui/keenicons';
+import { Container } from '@atlas/ui';
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { KeenIcon } from '@atlas/ui';
 import { EditPersonalInfo } from '../components/edit-personal-info';
 import { EditContactInfo } from '../components/edit-contact-info';
 import { EditWorkInfo } from '../components/edit-work-info';

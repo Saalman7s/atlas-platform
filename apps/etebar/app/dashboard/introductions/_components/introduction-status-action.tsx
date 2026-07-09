@@ -1,8 +1,8 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Button } from '@atlas/ui'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { INTRODUCTION_STATUS_TRANSITIONS, introductionStatusLabels } from '@/lib/constants/introduction'
 import { useUpdateIntroductionStatus } from '@/hooks/use-introductions'
 

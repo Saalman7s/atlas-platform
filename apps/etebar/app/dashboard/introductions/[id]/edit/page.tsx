@@ -1,9 +1,9 @@
 import Link from 'next/link'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
-import { Button } from '@/components/ui/button'
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { IntroductionForm } from '../../_components/introduction-form'
 
 export default async function EditIntroductionPage({ params }: { params: Promise<{ id: string }> }) {

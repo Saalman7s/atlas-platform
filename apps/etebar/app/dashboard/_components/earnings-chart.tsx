@@ -2,7 +2,7 @@
 
 import { ApexOptions } from 'apexcharts';
 import ApexChart from 'react-apexcharts';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 import { formatNumber } from '@/lib/utils/format';
 import { getJalaliYear, getJalaliMonth } from '@atlas/persian-date';
 

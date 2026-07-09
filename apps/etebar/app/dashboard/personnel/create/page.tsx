@@ -3,13 +3,13 @@
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import Link from 'next/link'
-import { KeenIcon } from '@/components/ui/keenicons'
-import { Button } from '@/components/ui/button'
+import { KeenIcon } from '@atlas/ui'
+import { Button } from '@atlas/ui'
 import { PersonnelForm } from '../_components/personnel-form'
 import { useCreatePersonnel } from '@/hooks/use-personnel'
 import type { PersonnelFormValues } from '@/lib/validations/personnel'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 
 export default function CreatePersonnelPage() {
   const router = useRouter()

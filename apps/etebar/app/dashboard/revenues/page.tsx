@@ -2,11 +2,11 @@ import { Suspense } from 'react'
 import { requireAuth } from '@/lib/current-user'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 import { RevenuesStats } from './_components/revenues-stats'
 import { RevenuesTable } from './_components/revenues-table'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@atlas/ui'
 
 export const metadata = { title: 'درآمدها | اعتبار' }
 

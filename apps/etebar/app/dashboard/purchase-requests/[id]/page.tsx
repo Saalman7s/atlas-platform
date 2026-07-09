@@ -24,15 +24,15 @@ import { useNumberInput } from '@/hooks/use-number-input'
 import { PersonnelCreditBanner } from '../_components/personnel-credit-banner'
 import { IntroductionIssueCard } from '../_components/introduction-issue-card'
 import { IntroductionCard } from '../_components/introduction-card'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { KeenIcon } from '@/components/ui/keenicons'
-import { Label } from '@/components/ui/label'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Badge } from '@atlas/ui'
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
+import { Label } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { Textarea } from '@atlas/ui'
 import { FileUpload } from '@atlas/ui'
 import { JalaliDatePicker } from '@atlas/ui'
 import {
@@ -42,7 +42,7 @@ import {
   DialogTitle,
   DialogBody,
   DialogFooter,
-} from '@/components/ui/dialog'
+} from '@atlas/ui'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,8 +52,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { Skeleton } from '@/components/ui/skeleton'
+} from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
 const SUPPLIER_ROLES = ['SUPPLIER']

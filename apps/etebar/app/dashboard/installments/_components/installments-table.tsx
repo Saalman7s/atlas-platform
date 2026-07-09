@@ -12,7 +12,7 @@ import {
   SortingState,
   useReactTable,
 } from '@tanstack/react-table'
-import { ListToolbar } from '@/components/common/list-toolbar'
+import { ListToolbar } from '@atlas/ui'
 import { useInstallmentList, useUpdateInstallmentStatus } from '@/hooks/use-installments'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import {
@@ -24,19 +24,19 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
-import { Card, CardFooter, CardHeader, CardTable } from '@/components/ui/card'
-import { DataGrid } from '@/components/ui/data-grid'
-import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header'
-import { DataGridPagination } from '@/components/ui/data-grid-pagination'
-import { DataGridTable } from '@/components/ui/data-grid-table'
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
-import { EmptyState } from '@/components/common/empty-state'
+} from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Card, CardFooter, CardHeader, CardTable } from '@atlas/ui'
+import { DataGrid } from '@atlas/ui'
+import { DataGridColumnHeader } from '@atlas/ui'
+import { DataGridPagination } from '@atlas/ui'
+import { DataGridTable } from '@atlas/ui'
+import { ScrollArea, ScrollBar } from '@atlas/ui'
+import { EmptyState } from '@atlas/ui'
 import { InstallmentStatusBadge } from './installment-status-badge'
 import { formatNumber } from '@/lib/utils/format'
-import { KeenIcon } from '@/components/ui/keenicons'
-import { Input } from '@/components/ui/input'
+import { KeenIcon } from '@atlas/ui'
+import { Input } from '@atlas/ui'
 import { getCurrentMonthPayment } from '@/lib/utils/purchase-calc'
 
 interface InstallmentRow {

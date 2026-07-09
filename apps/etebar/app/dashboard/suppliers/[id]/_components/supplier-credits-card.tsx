@@ -1,5 +1,5 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
+import { Badge } from '@atlas/ui'
 import { formatCurrency } from '@/lib/utils'
 
 const STATUS_LABELS: Record<string, string> = {

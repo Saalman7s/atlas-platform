@@ -1,6 +1,6 @@
 import Link from 'next/link'
-import { Card } from '@/components/ui/card'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Card } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { formatNumber } from '@/lib/utils/format'
 
 export function DashboardAlerts({

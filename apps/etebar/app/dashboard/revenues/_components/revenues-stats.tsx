@@ -1,7 +1,7 @@
 'use client'
 
 import { TrendingUp, Shield, ShoppingBag, Megaphone, BarChart3 } from 'lucide-react'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent } from '@atlas/ui'
 import { formatNumber } from '@/lib/utils/format'
 
 interface StatCardProps {

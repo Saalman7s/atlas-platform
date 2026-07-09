@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@atlas/ui'
 import { promotionChannelLabels, promotionChannelVariants } from '@/lib/constants/promotion'
 
 export function PromotionChannelBadge({ channel }: { channel: string }) {

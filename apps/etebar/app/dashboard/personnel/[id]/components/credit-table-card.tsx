@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@atlas/ui';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@atlas/ui';
 import { toJalali } from '@atlas/persian-date';
 
 const creditStatusLabel: Record<string, string> = {

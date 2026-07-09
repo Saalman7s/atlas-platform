@@ -9,9 +9,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Button } from '@/components/ui/button';
-import { KeenIcon } from '@/components/ui/keenicons';
+} from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { KeenIcon } from '@atlas/ui';
 
 export function LanguageSwitcher() {
   const { language, changeLanguage } = useLanguage();

@@ -4,23 +4,23 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Container } from '@/components/common/container'
+import { Container } from '@atlas/ui'
 import {
   Toolbar,
   ToolbarActions,
   ToolbarHeading,
   ToolbarTitle,
-} from '@/components/common/toolbar'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter, CardHeader, CardTable, CardTitle } from '@/components/ui/card'
-import { DataGrid } from '@/components/ui/data-grid'
-import { DataGridTable } from '@/components/ui/data-grid-table'
-import { DataGridPagination } from '@/components/ui/data-grid-pagination'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+} from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Card, CardContent, CardFooter, CardHeader, CardTable, CardTitle } from '@atlas/ui'
+import { DataGrid } from '@atlas/ui'
+import { DataGridTable } from '@atlas/ui'
+import { DataGridPagination } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import { ImportStatusBadge } from '../constants/status'
 import { ImportSummaryCards, CreditDiffDisplay } from '../components'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { KeenIcon } from '@atlas/ui'
 import { toJalaliDateTime } from '@atlas/persian-date'
 import { toast } from 'sonner'
 import {

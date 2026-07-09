@@ -1,8 +1,8 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { Input } from '@/components/ui/input'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Input } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { useDebounce } from '@/hooks/use-debounce'
 import { SEARCH_DEBOUNCE_MS } from '@/hooks/use-debounced-search'
 

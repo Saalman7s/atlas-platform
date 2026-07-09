@@ -8,15 +8,15 @@ import { cn } from '@/lib/utils'
 import { toAbsoluteUrl } from '@/lib/helpers'
 import { useIsMobile } from '@atlas/ui'
 import { useScrollPosition } from '@/hooks/use-scroll-position'
-import { Button } from '@/components/ui/button'
+import { Button } from '@atlas/ui'
 import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetBody,
   SheetTrigger,
-} from '@/components/ui/sheet'
-import { Container } from '@/components/common/container'
+} from '@atlas/ui'
+import { Container } from '@atlas/ui'
 import { HeaderBreadcrumb } from './header-breadcrumb'
 import { HeaderOrganizationSwitcher } from './header-organization-switcher'
 import { HeaderUserMenu } from './header-user-menu'

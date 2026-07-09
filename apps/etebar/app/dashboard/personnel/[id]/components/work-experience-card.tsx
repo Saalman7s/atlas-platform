@@ -1,5 +1,5 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Table, TableBody, TableCell, TableRow } from '@atlas/ui';
 import { toJalali } from '@atlas/persian-date';
 
 const employmentTypeLabel: Record<string, string> = {

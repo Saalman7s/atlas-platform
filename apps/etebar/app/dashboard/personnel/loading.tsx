@@ -1,4 +1,4 @@
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@atlas/ui'
 
 export default function PersonnelLoading() {
   return (

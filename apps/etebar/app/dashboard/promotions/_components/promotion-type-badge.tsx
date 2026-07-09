@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@atlas/ui'
 import { promotionTypeLabels, promotionTypeVariants } from '@/lib/constants/promotion'
 
 export function PromotionTypeBadge({ type }: { type: string }) {

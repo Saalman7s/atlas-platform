@@ -1,10 +1,10 @@
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/current-user'
 import { redirect } from 'next/navigation'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
-import { Badge } from '@/components/ui/badge'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { Badge } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 
 const statusLabel: Record<string, string> = {
   PENDING: 'در انتظار', APPROVED: 'تایید شده', REJECTED: 'رد شده', CANCELLED: 'لغو شده',
