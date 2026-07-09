@@ -1,8 +1,8 @@
 // Source: apps/etebar/components/ui/data-grid-column-header.tsx
 import { HTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
-import { useDataGrid } from '@/components/ui/data-grid';
+import { Button } from '@atlas/ui';
+import { useDataGrid } from '@atlas/ui';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -15,7 +15,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+} from '@atlas/ui';
 import { Column } from '@tanstack/react-table';
 import {
   ArrowDown,

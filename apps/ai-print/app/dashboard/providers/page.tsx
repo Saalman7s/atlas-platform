@@ -2,10 +2,10 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Container } from '@/components/common/container';
-import { Card, CardHeader, CardHeading } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Alert, AlertTitle } from '@/components/ui/alert';
+import { Container } from '@atlas/ui';
+import { Card, CardHeader, CardHeading } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Alert, AlertTitle } from '@atlas/ui';
 import { aippRequest } from '@/lib/aipp-client';
 import type {
   AippMetrics,

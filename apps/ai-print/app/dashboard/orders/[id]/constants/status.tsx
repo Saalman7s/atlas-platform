@@ -1,5 +1,5 @@
 // Source: apps/etebar/app/dashboard/*/constants/status.tsx (pattern)
-import type { BadgeProps } from '@/components/ui/badge';
+import type { BadgeProps } from '@atlas/ui';
 
 type BadgeVariant = NonNullable<BadgeProps['variant']>;
 

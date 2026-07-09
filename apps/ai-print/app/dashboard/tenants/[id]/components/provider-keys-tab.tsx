@@ -6,10 +6,10 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Eye, EyeOff, Plug, Trash2, Zap } from 'lucide-react';
 import { PROVIDER_CATALOG } from '@/lib/provider-catalog';
-import { Card, CardHeader, CardHeading } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
+import { Card, CardHeader, CardHeading } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
 import {
   AlertDialog,
   AlertDialogAction,

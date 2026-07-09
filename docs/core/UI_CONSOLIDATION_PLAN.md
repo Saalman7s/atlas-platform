@@ -40,4 +40,12 @@
 
 ## وضعیت
 
-🔲 هنوز اجرا نشده — این سند فقط پلن است. اجرای فاز اول (`ai-print`) در صورت وجود بودجه/توکن در همین نشست یا نشست بعدی آغاز می‌شود.
+✅ فاز ۱ (`ai-print`) انجام شد — از ۲۹ فایل تکراری (۲۸ در `components/ui` + `common/container.tsx`)، ۲۹ تای اول حذف و importها به `@atlas/ui` ریدایرکت شدند (تأیید با `tsc --noEmit` صفر خطا + `next build --webpack` موفق روی هر ۱۳ روت).
+
+۵ فایل به‌عمد حذف **نشدند** چون تفاوت واقعی (نه فقط مسیر import) دارند — عمدتاً پشتیبانی RTL/فارسی که در نسخه‌ی مرکزی وجود ندارد (نسخه‌ی مرکزی LTR است): `alert-dialog.tsx`، `dialog.tsx`، `sheet.tsx` (کلاس‌های `text-start`/`overflow-y-auto`/`max-h-[85vh]` در بدنه‌ی دیالوگ)، `data-grid-table.tsx` و `data-grid-column-header.tsx` (`dir="rtl"`، `text-start`، لیبل فارسی). این‌ها به‌عنوان **app-specific override** باقی می‌مانند طبق قانون ۲ پلن، مگر اینکه تصمیم گرفته شود پشتیبانی RTL به‌صورت variant/prop به نسخه‌ی مرکزی اضافه شود (که چون همه‌ی ۵ اپ RTL/فارسی هستند، شاید بهتر باشد پیش‌فرض مرکزی هم RTL شود — این تصمیم هنوز گرفته نشده).
+
+۳ فایل دیگر (`chart.tsx`, `file-upload.tsx`, `jalali-date-picker.tsx`) اصلاً معادل مرکزی ندارند و دست‌نخورده ماندند.
+
+نکته‌ی محیطی: در worktree، `node_modules` مشترک با main checkout نیست؛ برای تایپ‌چک/build باید از main checkout سیملینک زده شود (این کار انجام شد). `next dev`/`build` با Turbopack به‌خاطر سیملینک‌های cross-worktree fail می‌کند (خطای «points out of the filesystem root») — این محدودیت محیط است نه باگ کد؛ `next build --webpack` جایگزین قابل‌اعتمادی برای verify بود.
+
+فاز بعدی: `payroll` (۲۱ فایل).

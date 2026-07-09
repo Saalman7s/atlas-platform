@@ -11,20 +11,20 @@ import type {
   AippOrderSubmit,
   AippUploadResponse,
 } from '@/lib/aipp-types';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import { Toolbar, ToolbarHeading, ToolbarActions } from '@/components/layout/toolbar';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { Textarea } from '@atlas/ui';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { KeenIcon } from '@/components/ui/keenicons';
+} from '@atlas/ui';
+import { KeenIcon } from '@atlas/ui';
 
 type PriorityType = 'NORMAL' | 'URGENT';
 type ModelTierType = 'standard' | 'premium';

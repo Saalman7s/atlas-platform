@@ -2,7 +2,7 @@
 'use client';
 
 import { ReactNode } from 'react';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 
 export interface ToolbarHeadingProps {
   title?: string | ReactNode;

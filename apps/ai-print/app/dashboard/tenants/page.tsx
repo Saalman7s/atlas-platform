@@ -2,12 +2,12 @@
 import { getServerSession } from 'next-auth';
 import Link from 'next/link';
 import { authOptions } from '@/lib/auth';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import { Toolbar, ToolbarHeading, ToolbarActions } from '@/components/layout/toolbar';
 
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card } from '@atlas/ui';
 import { getTenants } from './actions/tenant.actions';
 import { toJalali } from '@atlas/persian-date';
 import { TenantAddDialog } from './components/tenant-add-dialog';

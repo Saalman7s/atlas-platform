@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Plus, Copy, Check } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import {
   Dialog,
   DialogContent,
@@ -17,9 +17,9 @@ import {
   DialogBody,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { Alert, AlertTitle } from '@/components/ui/alert';
+import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { Alert, AlertTitle } from '@atlas/ui';
 import { createTenant } from '../actions/tenant.actions';
 
 const schema = z.object({

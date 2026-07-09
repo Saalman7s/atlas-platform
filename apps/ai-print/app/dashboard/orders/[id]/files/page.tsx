@@ -2,10 +2,10 @@
 
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/[id]/logs/page.tsx (pattern)
 
-import { Card, CardHeader, CardHeading, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { KeenIcon } from '@/components/ui/keenicons';
+import { Card, CardHeader, CardHeading, CardContent } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { KeenIcon } from '@atlas/ui';
 import { toJalaliDateTime } from '@atlas/persian-date';
 import { useOrderContext } from '../components/order-context';
 import { getFileTypeLabel } from '../constants/status';

@@ -2,8 +2,8 @@
 
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/[id]/logs/page.tsx (pattern)
 
-import { Card, CardHeader, CardHeading, CardTable } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { Card, CardHeader, CardHeading, CardTable } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
 import { toJalaliDateTime } from '@atlas/persian-date';
 import { useOrderContext } from '../components/order-context';
 import { getJobStatusLabel, getJobStatusVariant } from '../constants/status';

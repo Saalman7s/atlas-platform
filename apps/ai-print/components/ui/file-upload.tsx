@@ -2,8 +2,8 @@
 'use client'
 
 import { useState, useRef } from 'react'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { useFileUpload } from '@/hooks/use-file-upload'
 import { toast } from 'sonner'
 

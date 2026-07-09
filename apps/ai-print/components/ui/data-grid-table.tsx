@@ -1,8 +1,8 @@
 // Source: apps/etebar/components/ui/data-grid-table.tsx
 import * as React from 'react';
 import { CSSProperties, Fragment, ReactNode } from 'react';
-import { Checkbox } from '@/components/ui/checkbox';
-import { useDataGrid } from '@/components/ui/data-grid';
+import { Checkbox } from '@atlas/ui';
+import { useDataGrid } from '@atlas/ui';
 import { Cell, Column, flexRender, Header, HeaderGroup, Row } from '@tanstack/react-table';
 import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
