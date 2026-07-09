@@ -19,7 +19,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+} from '@atlas/ui';
 import {
   upsertProviderConfig,
   deleteProviderConfig,

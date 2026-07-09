@@ -12,7 +12,7 @@ import {
   SheetContent,
   SheetHeader,
   SheetTrigger,
-} from '@/components/ui/sheet';
+} from '@atlas/ui';
 import { Container } from '@atlas/ui';
 import { SidebarFooter } from './sidebar-footer';
 import { SidebarMenu } from './sidebar-menu';

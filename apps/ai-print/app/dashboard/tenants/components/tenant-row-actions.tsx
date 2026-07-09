@@ -22,7 +22,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+} from '@atlas/ui';
 import { deleteTenant, rotateTenantToken } from '../actions/tenant.actions';
 
 interface Props {

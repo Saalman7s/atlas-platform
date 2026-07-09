@@ -16,7 +16,7 @@ import { Card, CardHeader, CardHeading, CardTable, CardFooter } from '@atlas/ui'
 import { Badge } from '@atlas/ui';
 import { Alert, AlertTitle } from '@atlas/ui';
 import { DataGrid } from '@atlas/ui';
-import { DataGridTable } from '@/components/ui/data-grid-table';
+import { DataGridTable } from '@atlas/ui';
 import { DataGridPagination } from '@atlas/ui';
 import { aippRequest } from '@/lib/aipp-client';
 import type { AippJobRow, ApiEnvelope } from '@/lib/aipp-types';

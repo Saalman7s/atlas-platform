@@ -16,7 +16,7 @@ import {
   DialogTitle,
   DialogBody,
   DialogFooter,
-} from '@/components/ui/dialog';
+} from '@atlas/ui';
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from '@atlas/ui';
 import { Input } from '@atlas/ui';
 import { Alert, AlertTitle } from '@atlas/ui';

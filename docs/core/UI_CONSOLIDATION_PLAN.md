@@ -40,11 +40,15 @@
 
 ## وضعیت
 
-✅ فاز ۱ (`ai-print`) انجام شد — از ۲۹ فایل تکراری (۲۸ در `components/ui` + `common/container.tsx`)، ۲۹ تای اول حذف و importها به `@atlas/ui` ریدایرکت شدند (تأیید با `tsc --noEmit` صفر خطا + `next build --webpack` موفق روی هر ۱۳ روت).
+✅ فاز ۱ (`ai-print`) **کامل** انجام شد — همه‌ی ۳۳ فایل تکراری (۲۸+۵ در `components/ui` + `common/container.tsx`) حذف شدند و importها به `@atlas/ui` ریدایرکت شدند. فقط ۳ فایل بدون معادل مرکزی دست‌نخورده ماندند: `chart.tsx`, `file-upload.tsx`, `jalali-date-picker.tsx`.
 
-۵ فایل به‌عمد حذف **نشدند** چون تفاوت واقعی (نه فقط مسیر import) دارند — عمدتاً پشتیبانی RTL/فارسی که در نسخه‌ی مرکزی وجود ندارد (نسخه‌ی مرکزی LTR است): `alert-dialog.tsx`، `dialog.tsx`، `sheet.tsx` (کلاس‌های `text-start`/`overflow-y-auto`/`max-h-[85vh]` در بدنه‌ی دیالوگ)، `data-grid-table.tsx` و `data-grid-column-header.tsx` (`dir="rtl"`، `text-start`، لیبل فارسی). این‌ها به‌عنوان **app-specific override** باقی می‌مانند طبق قانون ۲ پلن، مگر اینکه تصمیم گرفته شود پشتیبانی RTL به‌صورت variant/prop به نسخه‌ی مرکزی اضافه شود (که چون همه‌ی ۵ اپ RTL/فارسی هستند، شاید بهتر باشد پیش‌فرض مرکزی هم RTL شود — این تصمیم هنوز گرفته نشده).
+**درس مهم برای فازهای بعدی:** ۵ فایل (`alert-dialog`, `dialog`, `sheet`, `data-grid-table`, `data-grid-column-header`) در ابتدا به‌خاطر تفاوت ظاهری با کلاس‌های RTL (`dir="rtl"`, `text-start`) نگه داشته شده بودند، ولی این تصمیم **اشتباه** بود:
+- جهت RTL در متامترونیک از طریق i18n و `<html dir="rtl">` سراسری (در `app/layout.tsx`) اعمال می‌شود، نه به‌صورت هاردکد در هر کامپوننت. `dir="rtl"` هاردکدشده در نسخه‌ی لوکال ai-print زائد/اشتباه بود.
+- معیار نهایی برای این تفاوت‌ها **خود Metronic upstream** است (`vendor/metronic/metronic-tailwind-react-{starter-kit,concepts,demos}`). چک مستقیم upstream نشان داد نسخه‌ی `packages/core/ui` دقیقاً با Metronic مطابق است (`text-left rtl:text-right`، `space-x-2.5`، لیبل انگلیسی `Unpin ... column`) و نسخه‌ی لوکال ai-print از upstream منحرف شده بود، نه برعکس.
+- ترجمه‌ی رشته‌های سخت‌کدشده (مثل aria-label فارسی) باید در آینده از طریق i18n فایل‌های `en.json`/`fa.json` انجام شود، نه هاردکد در خود کامپوننت مشترک — چون Metronic مدام آپدیت می‌شود و اگر فارسی را در کامپوننت مرکزی هاردکد کنیم، merge با نسخه‌های بعدی Metronic سخت می‌شود. فعلاً متن انگلیسی upstream در core باقی می‌ماند.
+- تفاوت‌های غیر-RTL دیگر (مثل کلاس اضافه‌ی `border-border` روی سلول‌ها) هم با چک upstream حل شد: upstream این کلاس اضافه را ندارد، پس نسخه‌ی core درست بود.
 
-۳ فایل دیگر (`chart.tsx`, `file-upload.tsx`, `jalali-date-picker.tsx`) اصلاً معادل مرکزی ندارند و دست‌نخورده ماندند.
+**روش برای فازهای بعدی (payroll, mizban, aatilis-panel, etebar):** برای هر فایلی که با core تفاوت واقعی دارد، **اول upstream Metronic را چک کن**، نه اینکه فرض کنی نسخه‌ی اپ درست‌تره. اگر واقعاً چیزی در upstream نیست و توجیه منطقی دارد (نه فقط سلیقه)، سوال بپرس؛ در غیر این صورت نسخه‌ی core/Metronic را معیار بگیر و نسخه‌ی اپ را حذف کن. **در هیچ اپی fork لوکال نگه نمی‌داریم** مگر کامپوننت واقعاً معادل مرکزی نداشته باشد.
 
 نکته‌ی محیطی: در worktree، `node_modules` مشترک با main checkout نیست؛ برای تایپ‌چک/build باید از main checkout سیملینک زده شود (این کار انجام شد). `next dev`/`build` با Turbopack به‌خاطر سیملینک‌های cross-worktree fail می‌کند (خطای «points out of the filesystem root») — این محدودیت محیط است نه باگ کد؛ `next build --webpack` جایگزین قابل‌اعتمادی برای verify بود.
 
