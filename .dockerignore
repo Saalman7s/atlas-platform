@@ -19,6 +19,16 @@
 !.env.example
 !.env.production.example
 
+# ── Root .npmrc (host-machine registry, e.g. localhost:8081) ──────────────
+# Must NOT leak into the build context: `COPY . .` in docker/prod/Dockerfile's
+# builder stage would otherwise overwrite the container's docker/.npmrc
+# (registry=host.docker.internal, reachable from inside a container) with
+# this host-oriented one (registry=localhost, only reachable on the host
+# itself) — causing installs deep in the build to silently fall back to an
+# unreachable registry and hang/retry. Anchored to repo root only —
+# docker/.npmrc (explicitly COPY'd where needed) is unaffected.
+/.npmrc
+
 # vendor/ (Metronic template source, ~GBs) is no longer needed at build/runtime:
 # etebar, payroll, and ai-print each vendor only the specific CSS/font files they
 # use under apps/<app>/styles/metronic/, copied out of vendor/ once.

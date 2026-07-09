@@ -83,6 +83,13 @@ COPY --from=deps /app/node_modules ./node_modules
 # Copy source code
 COPY . .
 
+# Re-copy the container-side .npmrc (registry=host.docker.internal) — the
+# root /.npmrc is excluded via .dockerignore, but re-asserting this
+# explicitly here means any later change to what `COPY . .` brings in can't
+# silently break registry resolution for the `pnpm build` / `npx prisma
+# generate` steps below (neither passes --registry explicitly).
+COPY docker/.npmrc .npmrc
+
 # Clean any existing .next directories to prevent cache pollution
 RUN find apps -name '.next' -type d -exec rm -rf {} + || true
 
