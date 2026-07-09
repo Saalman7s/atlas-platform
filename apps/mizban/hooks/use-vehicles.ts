@@ -9,6 +9,9 @@ export interface VehicleSearchParams {
   carRegionCode?: string
   motoTopDigits?: string
   motoBottomDigits?: string
+  search?: string
+  sortBy?: string
+  sortOrder?: string
   page: number
   pageSize: number
 }
@@ -25,6 +28,9 @@ export function useVehiclesList(params: VehicleSearchParams) {
       if (params.carRegionCode) qs.set('carRegionCode', params.carRegionCode)
       if (params.motoTopDigits) qs.set('motoTopDigits', params.motoTopDigits)
       if (params.motoBottomDigits) qs.set('motoBottomDigits', params.motoBottomDigits)
+      if (params.search) qs.set('search', params.search)
+      if (params.sortBy) qs.set('sortBy', params.sortBy)
+      if (params.sortOrder) qs.set('sortOrder', params.sortOrder)
       const res = await fetch(`/api/vehicles?${qs}`)
       if (!res.ok) throw new Error('خطا در دریافت فهرست وسایل نقلیه')
       return res.json()

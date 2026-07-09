@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { VehicleType } from '@/lib/db'
 import { getTenantScope } from '@/lib/tenant-scope'
 import { getActiveEvent } from '@/lib/services/event-service'
-import { searchVehicles } from '@/lib/services/vehicle-service'
+import { searchVehicles, isVehicleSortField } from '@/lib/services/vehicle-service'
 
 export async function GET(req: NextRequest) {
   const { tenantId } = await getTenantScope()
@@ -15,6 +15,10 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
   const typeParam = searchParams.get('type')
   const type = typeParam && typeParam in VehicleType ? (typeParam as VehicleType) : undefined
+  const search = searchParams.get('search') ?? undefined
+  const sortByParam = searchParams.get('sortBy')
+  const sortBy = sortByParam && isVehicleSortField(sortByParam) ? sortByParam : undefined
+  const sortOrder = searchParams.get('sortOrder') === 'asc' ? 'asc' : 'desc'
   const page = Math.max(1, Number(searchParams.get('page') ?? 1))
   const pageSize = Math.min(50, Math.max(1, Number(searchParams.get('pageSize') ?? 10)))
 
@@ -26,6 +30,9 @@ export async function GET(req: NextRequest) {
     carRegionCode: searchParams.get('carRegionCode') ?? undefined,
     motoTopDigits: searchParams.get('motoTopDigits') ?? undefined,
     motoBottomDigits: searchParams.get('motoBottomDigits') ?? undefined,
+    search,
+    sortBy,
+    sortOrder,
     page,
     pageSize,
   })

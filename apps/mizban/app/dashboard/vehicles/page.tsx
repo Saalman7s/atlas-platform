@@ -1,10 +1,12 @@
 // Source: apps/mizban/app/dashboard/guests/page.tsx
+import { Suspense } from 'react'
 import { Container } from '@/components/common/container'
 import { Toolbar, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
+import { Skeleton } from '@/components/ui/skeleton'
 import { requireAuth } from '@/lib/current-user'
 import { getActiveEvent } from '@/lib/services/event-service'
-import { VehiclesPanel } from './_components/vehicles-panel'
+import { VehiclesTable } from './_components/vehicles-table'
 
 export const metadata = { title: 'وسایل نقلیه' }
 
@@ -36,7 +38,9 @@ export default async function VehiclesPage() {
             <AlertDescription>ابتدا از بخش «مدیریت دوره‌ها» یک دوره را فعال کنید.</AlertDescription>
           </Alert>
         ) : (
-          <VehiclesPanel />
+          <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+            <VehiclesTable />
+          </Suspense>
         )}
       </Container>
     </>

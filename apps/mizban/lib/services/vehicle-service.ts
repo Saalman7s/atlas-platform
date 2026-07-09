@@ -59,15 +59,38 @@ export interface VehiclePlateFilter {
   motoBottomDigits?: string
 }
 
+const VEHICLE_SORT_FIELDS = ['createdAt', 'type', 'note', 'group'] as const
+type VehicleSortField = (typeof VEHICLE_SORT_FIELDS)[number]
+
+export function isVehicleSortField(value: string): value is VehicleSortField {
+  return (VEHICLE_SORT_FIELDS as readonly string[]).includes(value)
+}
+
+function buildVehicleOrderBy(sortBy: VehicleSortField, sortOrder: 'asc' | 'desc') {
+  switch (sortBy) {
+    case 'group':
+      return { group: { code: sortOrder } }
+    default:
+      return { [sortBy]: sortOrder }
+  }
+}
+
 /**
  * جست‌وجوی خودرو با (بخشی از) پلاک برای پیدا کردن خودرو و صاحبش (سرپرست گروه) — صفحه‌ی «وسایل نقلیه».
  */
 export async function searchVehicles(
   tenantId: string,
   eventId: string,
-  params: VehiclePlateFilter & { page: number; pageSize: number }
+  params: VehiclePlateFilter & {
+    search?: string
+    sortBy?: VehicleSortField
+    sortOrder?: 'asc' | 'desc'
+    page: number
+    pageSize: number
+  }
 ) {
-  const { page, pageSize, ...filter } = params
+  const { page, pageSize, search, sortBy = 'createdAt', sortOrder = 'desc', ...filter } = params
+  const groupCodeFilter = search && /^\d+$/.test(search) ? Number(search) : undefined
 
   const where = {
     tenantId,
@@ -79,6 +102,23 @@ export async function searchVehicles(
     ...(filter.carRegionCode ? { carRegionCode: { contains: filter.carRegionCode } } : {}),
     ...(filter.motoTopDigits ? { motoTopDigits: { contains: filter.motoTopDigits } } : {}),
     ...(filter.motoBottomDigits ? { motoBottomDigits: { contains: filter.motoBottomDigits } } : {}),
+    ...(search
+      ? {
+          OR: [
+            { note: { contains: search, mode: 'insensitive' as const } },
+            { group: { supervisor: { firstName: { contains: search, mode: 'insensitive' as const } } } },
+            { group: { supervisor: { lastName: { contains: search, mode: 'insensitive' as const } } } },
+            { group: { supervisor: { nationalCode: { contains: search } } } },
+            { group: { supervisor: { mobile: { contains: search } } } },
+            { carLeftDigits: { contains: search } },
+            { carRightDigits: { contains: search } },
+            { carRegionCode: { contains: search } },
+            { motoTopDigits: { contains: search } },
+            { motoBottomDigits: { contains: search } },
+            ...(groupCodeFilter !== undefined ? [{ group: { code: groupCodeFilter } }] : []),
+          ],
+        }
+      : {}),
   }
 
   const [items, total] = await Promise.all([
@@ -93,7 +133,7 @@ export async function searchVehicles(
           },
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: buildVehicleOrderBy(sortBy, sortOrder),
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
