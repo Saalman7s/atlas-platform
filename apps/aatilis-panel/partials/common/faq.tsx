@@ -5,8 +5,8 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from '@/components/ui/accordion';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+} from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 
 export interface FaqItem {
   title: string;

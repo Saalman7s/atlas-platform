@@ -2,7 +2,7 @@ import { ReactNode, Suspense } from 'react';
 import { cn } from '@/lib/utils';
 import { SettingsProvider } from '@/providers/settings-provider';
 import { TooltipsProvider } from '@/providers/tooltips-provider';
-import { Toaster } from '@/components/ui/sonner';
+import { Toaster } from '@atlas/ui';
 import { Metadata } from 'next';
 import { AuthProvider } from '@/providers/auth-provider';
 import { I18nProvider } from '@/providers/i18n-provider';

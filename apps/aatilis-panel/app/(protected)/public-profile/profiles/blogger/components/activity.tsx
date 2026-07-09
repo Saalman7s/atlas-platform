@@ -9,16 +9,16 @@ import { ActivitiesFollowersMilestone } from '@/partials/activities/milestone';
 import { ActivitiesNewArticle } from '@/partials/activities/new-article';
 import { ActivitiesUpcomingContent } from '@/partials/activities/upcoming-content';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import {
   Card,
   CardContent,
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
+} from '@atlas/ui';
+import { Label } from '@atlas/ui';
+import { Switch } from '@atlas/ui';
 
 const Activity = () => {
   const [isSwitchOn, setIsSwitchOn] = useState(false);

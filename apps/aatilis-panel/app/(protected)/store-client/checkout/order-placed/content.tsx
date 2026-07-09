@@ -1,6 +1,6 @@
 'use client';
 
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@atlas/ui';
 import { Info } from '@/app/(protected)/store-client/checkout/order-placed/components/info';
 import { Payment } from '@/app/(protected)/store-client/checkout/order-placed/components/payment';
 import { Order } from '@/app/(protected)/store-client/checkout/order-summary/components/order';

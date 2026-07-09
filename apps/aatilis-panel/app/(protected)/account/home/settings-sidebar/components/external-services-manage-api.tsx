@@ -5,12 +5,12 @@ import Link from 'next/link';
 import { HexagonBadge } from '@/partials/common/hexagon-badge';
 import { Copy, User } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input, InputWrapper } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Input, InputWrapper } from '@atlas/ui';
+import { Label } from '@atlas/ui';
+import { Switch } from '@atlas/ui';
 
 interface IExternalServicesManageApiProps {
   title: string;

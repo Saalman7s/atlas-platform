@@ -2,7 +2,7 @@
 
 import { Fragment } from 'react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 
 const Saves = () => {
   return (

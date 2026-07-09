@@ -10,7 +10,7 @@ import {
   ToolbarPageTitle,
 } from '@/partials/common/toolbar';
 import { BaggageClaim } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import { Container } from '@/components/common/container';
 import { MyOrdersContent } from '@/app/(protected)/store-client/my-orders/content';
 

@@ -2,9 +2,9 @@
 
 import { ShoppingCart, Star } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent } from '@atlas/ui';
 import { useStoreClient } from '@/app/(protected)/store-client/components/context';
 
 interface ICard2Props {

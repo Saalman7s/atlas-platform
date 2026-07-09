@@ -2,10 +2,10 @@
 
 import { Fragment } from 'react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { Label } from '@atlas/ui';
 
 interface IAuthSingleSingOnItem {
   logo: string;

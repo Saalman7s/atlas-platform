@@ -16,8 +16,8 @@ import {
   Star,
   Users,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Button } from '@atlas/ui';
+import { ToggleGroup, ToggleGroupItem } from '@atlas/ui';
 
 interface ITeamsItem {
   icon: LucideIcon;

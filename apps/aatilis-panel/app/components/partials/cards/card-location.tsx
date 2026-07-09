@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Card } from '@/components/ui/card';
+import { Card } from '@atlas/ui';
 
 interface ILocationProps {
   image: string;

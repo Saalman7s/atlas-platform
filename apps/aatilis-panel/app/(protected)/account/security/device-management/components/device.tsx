@@ -27,31 +27,31 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import {
   Card,
   CardFooter,
   CardHeader,
   CardTable,
   CardToolbar,
-} from '@/components/ui/card';
-import { DataGrid, useDataGrid } from '@/components/ui/data-grid';
-import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
-import { DataGridColumnVisibility } from '@/components/ui/data-grid-column-visibility';
-import { DataGridPagination } from '@/components/ui/data-grid-pagination';
+} from '@atlas/ui';
+import { DataGrid, useDataGrid } from '@atlas/ui';
+import { DataGridColumnHeader } from '@atlas/ui';
+import { DataGridColumnVisibility } from '@atlas/ui';
+import { DataGridPagination } from '@atlas/ui';
 import {
   DataGridTable,
   DataGridTableRowSelect,
   DataGridTableRowSelectAll,
-} from '@/components/ui/data-grid-table';
-import { Input } from '@/components/ui/input';
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
+} from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { ScrollArea, ScrollBar } from '@atlas/ui';
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '@/components/ui/tooltip';
+} from '@atlas/ui';
 
 interface IColumnFilterProps<TData, TValue> {
   column: Column<TData, TValue>;

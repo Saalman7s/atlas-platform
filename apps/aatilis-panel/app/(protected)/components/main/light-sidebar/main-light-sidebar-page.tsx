@@ -7,13 +7,13 @@ import {
 import { addDays, format } from 'date-fns';
 import { CalendarDays } from 'lucide-react';
 import { DateRange } from 'react-day-picker';
-import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
+import { Button } from '@atlas/ui';
+import { Calendar } from '@atlas/ui';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '@/components/ui/popover';
+} from '@atlas/ui';
 import { Container } from '@/components/common/container';
 import { Demo1LightSidebarContent } from './';
 

@@ -3,8 +3,8 @@
 import { Fragment, ReactElement, ReactNode } from 'react';
 import Link from 'next/link';
 import { CircleCheck } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardFooter } from '@/components/ui/card';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardFooter } from '@atlas/ui';
 
 interface IFeaturesHighlightProps {
   image: ReactNode;

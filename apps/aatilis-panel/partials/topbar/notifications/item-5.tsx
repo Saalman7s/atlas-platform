@@ -7,7 +7,7 @@ import {
   AvatarImage,
   AvatarIndicator,
   AvatarStatus,
-} from '@/components/ui/avatar';
+} from '@atlas/ui';
 
 interface Item5Props {
   userName: string;

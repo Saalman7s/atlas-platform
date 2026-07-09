@@ -4,8 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Image as ImageIcon } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@/components/ui/button';
-import { Input, InputWrapper } from '@/components/ui/input';
+import { Button } from '@atlas/ui';
+import { Input, InputWrapper } from '@atlas/ui';
 import { ICommentsItem } from '@/app/(protected)/public-profile/profiles/feeds/components/post1';
 
 interface ICommentsProps {

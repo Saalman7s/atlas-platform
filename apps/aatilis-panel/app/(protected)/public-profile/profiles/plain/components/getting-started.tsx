@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent } from '@atlas/ui';
 
 const GettingStarted = () => {
   return (

@@ -4,7 +4,7 @@ import { Fragment } from 'react';
 import { HexagonBadge } from '@/partials/common/hexagon-badge';
 import { Rocket } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent } from '@atlas/ui';
 
 interface IOfferRowProps {
   size: string;

@@ -7,8 +7,8 @@ import {
   AvatarImage,
   AvatarIndicator,
   AvatarStatus,
-} from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
+} from '@atlas/ui';
+import { Badge } from '@atlas/ui';
 
 export default function Item2() {
   return (

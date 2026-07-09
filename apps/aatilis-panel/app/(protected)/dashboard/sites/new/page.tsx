@@ -14,10 +14,10 @@ import {
   ToolbarActions,
   ToolbarHeading,
 } from '@/layouts/main/components/toolbar';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { Label } from '@atlas/ui';
 import { useCreateSite } from '@/hooks/useAPI';
 
 const CreateSiteSchema = z.object({

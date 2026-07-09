@@ -7,8 +7,8 @@ import { useParams } from 'next/navigation';
 import { BarChart3, FileText, Globe, ShieldCheck, Database, Calendar } from 'lucide-react';
 import { Container } from '@/components/common/container';
 import { Toolbar, ToolbarActions, ToolbarHeading } from '@/layouts/main/components/toolbar';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import { useSite } from '@/hooks/useAPI';
 import { getSiteDisplayName, getSiteUrl } from '@/lib/site-utils';
 

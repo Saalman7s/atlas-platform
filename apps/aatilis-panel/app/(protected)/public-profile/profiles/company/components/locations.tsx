@@ -2,8 +2,8 @@
 
 import { CardLocation } from '@/partials/cards';
 import { MapPin } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 
 interface ILocationsItem {
   image: string;

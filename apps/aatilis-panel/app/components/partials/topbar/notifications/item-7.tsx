@@ -16,10 +16,10 @@ import {
   AvatarImage,
   AvatarIndicator,
   AvatarStatus,
-} from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+} from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card } from '@atlas/ui';
 
 export default function Item7() {
   return (

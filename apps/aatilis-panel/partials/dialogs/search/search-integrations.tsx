@@ -8,7 +8,7 @@ import {
   AccordionMenuGroup,
   AccordionMenuItem,
 } from '@atlas/ui';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import { SearchIntegrationsItem } from './types';
 
 export function SearchIntegrations({

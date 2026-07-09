@@ -3,11 +3,11 @@
 import { ReactNode, useState } from 'react';
 import { RiMoneyDollarCircleLine } from '@remixicon/react';
 import { Info, Star } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input, InputAddon, InputGroup } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Checkbox } from '@atlas/ui';
+import { Input, InputAddon, InputGroup } from '@atlas/ui';
+import { ScrollArea } from '@atlas/ui';
 import {
   Sheet,
   SheetBody,
@@ -16,13 +16,13 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from '@/components/ui/sheet';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+} from '@atlas/ui';
+import { ToggleGroup, ToggleGroupItem } from '@atlas/ui';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from '@/components/ui/tooltip';
+} from '@atlas/ui';
 
 const items = [
   { label: 'Sneakers' },

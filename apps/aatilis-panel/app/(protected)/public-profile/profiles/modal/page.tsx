@@ -12,7 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import { Container } from '@/components/common/container';
 import { PageMenu } from '@/app/(protected)/public-profile/page-menu';
 import { ProfileModalContent } from '@/app/(protected)/public-profile/profiles/modal/content';

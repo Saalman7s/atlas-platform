@@ -13,16 +13,16 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb';
-import { Button } from '@/components/ui/button';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+} from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Tabs, TabsList, TabsTrigger } from '@atlas/ui';
 import { Container } from '@/components/common/container';
 import {
   Toolbar,
   ToolbarActions,
   ToolbarHeading,
   ToolbarTitle,
-} from '@/components/common/toolbar';
+} from '@atlas/ui';
 import { UserProvider } from './components/user-context';
 import UserHero from './components/user-hero';
 

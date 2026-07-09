@@ -9,7 +9,7 @@ import {
   ToolbarPageTitle,
 } from '@/partials/common/toolbar';
 import { WelcomeMessageDialog } from '@/partials/dialogs/welcome-message-dialog';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import { Container } from '@/components/common/container';
 import { AccountGetStartedContent } from '@/app/(protected)/account/home/get-started/content';
 import { PageNavbar } from '@/app/(protected)/account/page-navbar';

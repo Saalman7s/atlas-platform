@@ -3,11 +3,11 @@
 import Link from 'next/link';
 import { Copy, SquarePen } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Label } from '@atlas/ui';
+import { Switch } from '@atlas/ui';
+import { Table, TableBody, TableCell, TableRow } from '@atlas/ui';
 
 interface IBasicSettingsProps {
   title: string;

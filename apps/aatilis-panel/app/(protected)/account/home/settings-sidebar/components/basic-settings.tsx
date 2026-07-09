@@ -5,26 +5,26 @@ import { AvatarInput } from '@/partials/common/avatar-input';
 import { format } from 'date-fns';
 import { CalendarDays, CalendarIcon, Clock3 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@atlas/ui';
+import { Calendar } from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 import { DateInput, TimeField } from '@/components/ui/datefield';
-import { Input, InputAddon, InputGroup } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Input, InputAddon, InputGroup } from '@atlas/ui';
+import { Label } from '@atlas/ui';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '@/components/ui/popover';
-import { ScrollArea } from '@/components/ui/scroll-area';
+} from '@atlas/ui';
+import { ScrollArea } from '@atlas/ui';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
+} from '@atlas/ui';
+import { Switch } from '@atlas/ui';
 
 const BasicSettings = () => {
   const [date, setDate] = useState<Date | undefined>(new Date(1984, 0, 20));

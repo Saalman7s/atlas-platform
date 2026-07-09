@@ -4,8 +4,8 @@ import * as Popover from '@radix-ui/react-popover';
 import { RiErrorWarningFill } from '@remixicon/react';
 import { toast } from 'sonner';
 import { useRecaptchaV2 } from '@/hooks/use-recaptcha-v2';
-import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Alert, AlertIcon, AlertTitle } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 
 interface RecaptchaPopoverProps {
   open: boolean;

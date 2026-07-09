@@ -15,28 +15,28 @@ import {
 import { ChevronRight, Plus, Search, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { formatDate, formatDateTime, getInitials } from '@/lib/helpers';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge, BadgeDot, BadgeProps } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardFooter, CardHeader, CardTable } from '@/components/ui/card';
+import { Avatar, AvatarFallback, AvatarImage } from '@atlas/ui';
+import { Badge, BadgeDot, BadgeProps } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardFooter, CardHeader, CardTable } from '@atlas/ui';
 import {
   DataGrid,
   DataGridApiFetchParams,
   DataGridApiResponse,
-} from '@/components/ui/data-grid';
-import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
-import { DataGridPagination } from '@/components/ui/data-grid-pagination';
-import { DataGridTable } from '@/components/ui/data-grid-table';
-import { Input } from '@/components/ui/input';
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
+} from '@atlas/ui';
+import { DataGridColumnHeader } from '@atlas/ui';
+import { DataGridPagination } from '@atlas/ui';
+import { DataGridTable } from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { ScrollArea, ScrollBar } from '@atlas/ui';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
+} from '@atlas/ui';
+import { Skeleton } from '@atlas/ui';
 import { User, UserStatus } from '@/app/models/user';
 import { useRoleSelectQuery } from '../../roles/hooks/use-role-select-query';
 import { getUserStatusProps, UserStatusProps } from '../constants/status';

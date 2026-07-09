@@ -2,17 +2,17 @@
 
 import { useState } from 'react';
 import { Funnel, LayoutGrid, List, Search as SearchIcon } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Input } from '@atlas/ui';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+} from '@atlas/ui';
+import { ToggleGroup, ToggleGroupItem } from '@atlas/ui';
 import { Card2 } from '@/app/(protected)/store-client/components/common/card2';
 import { Card3 } from '@/app/(protected)/store-client/components/common/card3';
 import { StoreClientFiltersSheet } from '@/app/(protected)/store-client/components/sheets/filters-sheet';

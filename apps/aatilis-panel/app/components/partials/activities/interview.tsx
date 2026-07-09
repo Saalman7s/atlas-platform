@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { LogIn } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import { TimelineItem } from './timeline-item';
 
 const ActivitiesInterview = () => {

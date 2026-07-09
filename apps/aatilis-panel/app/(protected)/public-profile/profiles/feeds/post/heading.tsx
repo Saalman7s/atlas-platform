@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { DropdownMenu5 } from '@/partials/dropdown-menu/dropdown-menu-5';
 import { EllipsisVertical, LucideIcon } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 
 interface IHeadingProps {
   author: string;

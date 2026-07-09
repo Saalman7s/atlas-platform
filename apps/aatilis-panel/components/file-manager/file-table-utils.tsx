@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import type { FileEntry } from '@/hooks/useFileManager';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 
 export function formatBytes(bytes: number): string {
   if (bytes === 0) return '۰ بایت';

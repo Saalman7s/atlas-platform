@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { ScreenLoader } from '@/components/common/screen-loader';
+import { ScreenLoader } from '@atlas/ui';
 
 export default function AdminLayout({
   children,

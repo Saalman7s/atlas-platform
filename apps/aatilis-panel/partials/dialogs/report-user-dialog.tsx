@@ -3,16 +3,16 @@
 import { useId, useState } from 'react';
 import Link from 'next/link';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+} from '@atlas/ui';
+import { Label } from '@atlas/ui';
+import { RadioGroup, RadioGroupItem } from '@atlas/ui';
 
 export function ReportUserDialog({
   open,

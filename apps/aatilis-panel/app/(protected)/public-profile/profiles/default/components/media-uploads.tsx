@@ -5,8 +5,8 @@ import { DropdownMenu2 } from '@/partials/dropdown-menu/dropdown-menu-2';
 import { ApexOptions } from 'apexcharts';
 import { EllipsisVertical } from 'lucide-react';
 import ApexChart from 'react-apexcharts';
-import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@atlas/ui';
+import { Card, CardHeader, CardTitle } from '@atlas/ui';
 
 const MediaUploads = () => {
   const data: number[] = [85, 65, 50, 70, 40, 45, 100, 55, 85, 60, 70, 90];

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Button, ButtonArrow } from "@/components/ui/button";
+import { Button, ButtonArrow } from "@atlas/ui";
 import {
   Command,
   CommandCheck,
@@ -10,13 +10,13 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command";
+} from "@atlas/ui";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover";
-import { ScrollArea } from "@/components/ui/scroll-area";
+} from "@atlas/ui";
+import { ScrollArea } from "@atlas/ui";
 
 const countryFlags = [
   { code: 'AF', name: 'Afghanistan', flag: '/media/flags/afghanistan.svg' },

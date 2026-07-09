@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { MoveLeft, SquareMousePointer } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import { Order } from '@/app/(protected)/store-client/checkout/shipping-info/components/order';
 import { Payment } from '@/app/(protected)/store-client/checkout/payment-method/components/payment';
 

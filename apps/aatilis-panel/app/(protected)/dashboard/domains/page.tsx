@@ -4,10 +4,10 @@ import { Fragment } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import { useDomains } from '@/hooks/useAPI';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Skeleton } from '@atlas/ui';
+import { Card, CardContent } from '@atlas/ui';
 import { Container } from '@/components/common/container';
 import {
   Toolbar,
@@ -21,7 +21,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from '@atlas/ui';
 import { Plus, Globe } from 'lucide-react';
 
 function toJalali(date: string | Date | null | undefined): string {

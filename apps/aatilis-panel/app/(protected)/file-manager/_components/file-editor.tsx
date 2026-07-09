@@ -3,9 +3,9 @@
 import { Save } from 'lucide-react';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+} from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
 import { CodeEditor } from '@/components/file-manager/code-editor';
 import type { FileEntry } from '@/hooks/useFileManager';
 

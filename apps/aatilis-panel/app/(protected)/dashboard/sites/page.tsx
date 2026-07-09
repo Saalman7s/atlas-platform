@@ -4,10 +4,10 @@ import { Fragment } from 'react';
 import Link from 'next/link';
 import { Plus, Globe } from 'lucide-react';
 import { useSites } from '@/hooks/useAPI';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Card, CardContent } from '@/components/ui/card';
-import { Toaster } from '@/components/ui/sonner';
+import { Button } from '@atlas/ui';
+import { Skeleton } from '@atlas/ui';
+import { Card, CardContent } from '@atlas/ui';
+import { Toaster } from '@atlas/ui';
 import { Container } from '@/components/common/container';
 import {
   Toolbar,

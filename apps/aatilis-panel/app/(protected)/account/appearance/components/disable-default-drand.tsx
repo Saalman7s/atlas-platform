@@ -1,16 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import {
   Card,
   CardContent,
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card';
-import { Switch } from '@/components/ui/switch';
+} from '@atlas/ui';
+import { Switch } from '@atlas/ui';
 
 const DisableDefaultBrand = () => {
   return (

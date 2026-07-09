@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Card } from '@/components/ui/card';
+import { Card } from '@atlas/ui';
 import { Comments } from '@/app/(protected)/public-profile/profiles/feeds/post/comments';
 import { Heading } from '@/app/(protected)/public-profile/profiles/feeds/post/heading';
 import { Likes } from '@/app/(protected)/public-profile/profiles/feeds/post/likes';

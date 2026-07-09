@@ -4,8 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { CardWork, CardWorkRow } from '@/partials/cards';
 import { LayoutGrid, List } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Button } from '@atlas/ui';
+import { ToggleGroup, ToggleGroupItem } from '@atlas/ui';
 import { Offer } from '@/app/(protected)/public-profile/works/cards/offer';
 import { OfferRow } from '@/app/(protected)/public-profile/works/cards/offer-row';
 

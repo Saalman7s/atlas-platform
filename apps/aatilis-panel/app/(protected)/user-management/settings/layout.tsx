@@ -4,15 +4,15 @@ import React, { useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger } from '@atlas/ui';
 import { Container } from '@/components/common/container';
-import { ContentLoader } from '@/components/common/content-loader';
+import { ContentLoader } from '@atlas/ui';
 import {
   Toolbar,
   ToolbarActions,
   ToolbarHeading,
   ToolbarTitle,
-} from '@/components/common/toolbar';
+} from '@atlas/ui';
 import { SettingsProvider } from './components/settings-context';
 
 type NavRoutes = Record<

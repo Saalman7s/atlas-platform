@@ -4,8 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { CardProjectExtended, CardProjectExtendedRow } from '@/partials/cards';
 import { LayoutGrid, List } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Button } from '@atlas/ui';
+import { ToggleGroup, ToggleGroupItem } from '@atlas/ui';
 
 interface IProjectsItem {
   status: {

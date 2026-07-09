@@ -8,8 +8,8 @@ import {
   AccordionMenuGroup,
   AccordionMenuItem,
 } from '@atlas/ui';
-import { Badge, BadgeDot } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Badge, BadgeDot } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import { SearchUsersItem } from './types';
 
 export function SearchUsers({

@@ -1,8 +1,8 @@
 'use client';
 
 import { SlidersVertical } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@atlas/ui';
+import { Card, CardHeader, CardTitle } from '@atlas/ui';
 
 const SalesOverview = () => {
   return (

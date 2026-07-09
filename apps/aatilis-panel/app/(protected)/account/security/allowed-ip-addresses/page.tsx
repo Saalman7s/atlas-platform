@@ -10,7 +10,7 @@ import {
   ToolbarPageTitle,
 } from '@/partials/common/toolbar';
 import { useSettings } from '@/providers/settings-provider';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import { Container } from '@/components/common/container';
 import { PageNavbar } from '@/app/(protected)/account/page-navbar';
 import { AccountAllowedIPAddressesContent } from '@/app/(protected)/account/security/allowed-ip-addresses/content';

@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
+import { Badge } from '@atlas/ui';
+import { Card } from '@atlas/ui';
+import { Progress } from '@atlas/ui';
 import { AvatarGroup } from '../common/avatar-group';
 
 interface IProjectProps {

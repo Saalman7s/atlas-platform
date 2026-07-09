@@ -7,9 +7,9 @@ import { format as formatJalali } from 'date-fns-jalali';
 import { faIR } from 'date-fns-jalali/locale';
 import { Lock, LockOpen, FileText, BarChart3, Trash2, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,7 +18,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
+} from '@atlas/ui';
 import { useDeleteSite, useUpdateSite } from '@/hooks/useAPI';
 import { getSiteDisplayName, getSiteUrl } from '@/lib/site-utils';
 

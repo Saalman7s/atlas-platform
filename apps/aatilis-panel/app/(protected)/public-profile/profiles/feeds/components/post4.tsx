@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Card } from '@/components/ui/card';
+import { Card } from '@atlas/ui';
 import { ICommentsItems } from '@/app/(protected)/public-profile/profiles/feeds/components/post1';
 import { Comments } from '@/app/(protected)/public-profile/profiles/feeds/post/comments';
 import { Heading } from '@/app/(protected)/public-profile/profiles/feeds/post/heading';

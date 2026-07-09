@@ -4,10 +4,10 @@ import { ReactNode } from 'react';
 import Link from 'next/link';
 import { CardNotification } from '@/partials/cards';
 import { LucideIcon, Mail, Monitor, Phone, Slack } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
+import { Button } from '@atlas/ui';
+import { Card, CardHeader, CardTitle } from '@atlas/ui';
+import { Label } from '@atlas/ui';
+import { Switch } from '@atlas/ui';
 
 interface IChannelsItem {
   icon: LucideIcon;

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent } from '@atlas/ui';
 
 interface IStatisticsItem {
   image: string;

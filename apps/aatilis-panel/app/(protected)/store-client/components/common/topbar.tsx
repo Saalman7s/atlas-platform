@@ -3,9 +3,9 @@
 import { usePathname } from 'next/navigation';
 import { UserDropdownMenu } from '@/partials/topbar/user-dropdown-menu';
 import { Heart, Search, ShoppingCart, UserCircle } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Input } from '@atlas/ui';
 import { useStoreClient } from '@/app/(protected)/store-client/components/context';
 
 export function StoreClientTopbar() {

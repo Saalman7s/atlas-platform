@@ -8,8 +8,8 @@ import {
   AvatarImage,
   AvatarIndicator,
   AvatarStatus,
-} from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+} from '@atlas/ui';
+import { Button } from '@atlas/ui';
 
 export default function Item17() {
   return (

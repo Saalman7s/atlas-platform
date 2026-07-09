@@ -4,8 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { CardCampaign, CardCampaignRow } from '@/partials/cards';
 import { LayoutGrid, List, SquarePlus } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Button } from '@atlas/ui';
+import { ToggleGroup, ToggleGroupItem } from '@atlas/ui';
 
 export interface ICampaignsContentItem {
   logo: string;

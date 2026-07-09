@@ -4,9 +4,9 @@ import { ReactNode } from 'react';
 import Link from 'next/link';
 import { HexagonBadge } from '@/partials/common/hexagon-badge';
 import { LogOut, LucideIcon, ShieldCheck } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Switch } from '@/components/ui/switch';
+import { Button } from '@atlas/ui';
+import { Card, CardContent } from '@atlas/ui';
+import { Switch } from '@atlas/ui';
 
 interface IQuickSettingsItem {
   icon: LucideIcon;

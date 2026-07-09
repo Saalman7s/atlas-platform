@@ -16,26 +16,26 @@ import { CalendarIcon, Search, X } from 'lucide-react';
 import { DateRange } from 'react-day-picker';
 import { formatDateTime } from '@/lib/helpers';
 import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
-import { Card, CardFooter, CardHeader, CardTable } from '@/components/ui/card';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Calendar } from '@atlas/ui';
+import { Card, CardFooter, CardHeader, CardTable } from '@atlas/ui';
 import {
   DataGrid,
   DataGridApiFetchParams,
   DataGridApiResponse,
-} from '@/components/ui/data-grid';
-import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
-import { DataGridPagination } from '@/components/ui/data-grid-pagination';
-import { DataGridTable } from '@/components/ui/data-grid-table';
-import { Input } from '@/components/ui/input';
+} from '@atlas/ui';
+import { DataGridColumnHeader } from '@atlas/ui';
+import { DataGridPagination } from '@atlas/ui';
+import { DataGridTable } from '@atlas/ui';
+import { Input } from '@atlas/ui';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '@/components/ui/popover';
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { Skeleton } from '@/components/ui/skeleton';
+} from '@atlas/ui';
+import { ScrollArea, ScrollBar } from '@atlas/ui';
+import { Skeleton } from '@atlas/ui';
 import { SystemLog } from '@/app/models/system';
 import { useUser } from '../../components/user-context';
 import { LogActionsCell } from './log-actions-cell';

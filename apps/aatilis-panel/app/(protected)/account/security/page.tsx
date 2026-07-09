@@ -5,11 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { useChangePassword } from '@/hooks/useAPI';
 import { Container } from '@/components/common/container';
 import { Toolbar, ToolbarHeading } from '@/layouts/main/components/toolbar';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Toaster } from '@/components/ui/sonner';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { Label } from '@atlas/ui';
+import { Toaster } from '@atlas/ui';
 import { toast } from 'sonner';
 
 export default function AccountSecurityPage() {

@@ -4,17 +4,17 @@ import { Fragment, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import { useCheckDomain, useRegisterDomain } from '@/hooks/useAPI';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { Button } from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
 import { Container } from '@/components/common/container';
 import {
   Toolbar,
   ToolbarActions,
   ToolbarHeading,
 } from '@/layouts/main/components/toolbar';
-import { Toaster } from '@/components/ui/sonner';
+import { Toaster } from '@atlas/ui';
 import { toast } from 'sonner';
 import { Search, CheckCircle2, XCircle, Loader2, ArrowRight } from 'lucide-react';
 import Link from 'next/link';

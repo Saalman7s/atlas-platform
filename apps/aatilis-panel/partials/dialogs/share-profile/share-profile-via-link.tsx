@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { Copy, Info } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from '@atlas/ui';
+import { Input } from '@atlas/ui';
 
 export function ShareProfileViaLink() {
   const [linkInput, setLinkInput] = useState('');

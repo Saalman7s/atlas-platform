@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import { Search as SearchInput } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Badge } from '@atlas/ui';
+import { Card } from '@atlas/ui';
+import { Input } from '@atlas/ui';
 
 export function Search() {
   const [searchInput, setSearchInput] = useState('');

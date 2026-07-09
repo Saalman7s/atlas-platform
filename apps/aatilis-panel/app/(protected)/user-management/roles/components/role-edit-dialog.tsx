@@ -14,9 +14,9 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
-} from '@/components/ui/alert';
-import { Badge, BadgeButton } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+} from '@atlas/ui';
+import { Badge, BadgeButton } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import {
   Command,
   CommandCheck,
@@ -25,14 +25,14 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from '@/components/ui/command';
+} from '@atlas/ui';
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
+} from '@atlas/ui';
 import {
   Form,
   FormControl,
@@ -40,16 +40,16 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
+} from '@atlas/ui';
+import { Input } from '@atlas/ui';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '@/components/ui/popover';
-import { ScrollArea } from '@/components/ui/scroll-area';
+} from '@atlas/ui';
+import { ScrollArea } from '@atlas/ui';
 import { LoaderCircleIcon } from 'lucide-react';
-import { Textarea } from '@/components/ui/textarea';
+import { Textarea } from '@atlas/ui';
 import { UserPermission, UserRole } from '@/app/models/user';
 import { usePermissionSelectQuery } from '../../permissions/hooks/use-permission-select-query';
 import { RoleSchema, RoleSchemaType } from '../forms/role-schema';

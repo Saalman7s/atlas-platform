@@ -6,10 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { useAccount } from '@/hooks/useAPI';
 import { Container } from '@/components/common/container';
 import { Toolbar, ToolbarHeading } from '@/layouts/main/components/toolbar';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Skeleton } from '@atlas/ui';
 import { ShoppingCart } from 'lucide-react';
 
 function toJalali(date: string | Date | null | undefined): string {

@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { ChartLine, LucideIcon, Milk, Rocket, Zap } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import {
   Card,
   CardContent,
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card';
+} from '@atlas/ui';
 
 interface IOpenJobsItem {
   icon: LucideIcon;

@@ -10,7 +10,7 @@ import {
   ToolbarPageTitle,
 } from '@/partials/common/toolbar';
 import { Captions } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import { Container } from '@/components/common/container';
 import { OrderPlacedContent } from '@/app/(protected)/store-client/checkout/order-placed/content';
 import { Steps } from '@/app/(protected)/store-client/checkout/steps';

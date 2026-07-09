@@ -4,15 +4,15 @@
 import { useRef, useState } from 'react';
 import { useIsMobile } from '@atlas/ui';
 import { useViewport } from '@/hooks/use-viewport';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { ScrollArea } from '@/components/ui/scroll-area';
+} from '@atlas/ui';
+import { ScrollArea } from '@atlas/ui';
 import { Scrollspy } from '@/components/ui/scrollspy';
 import { AccountSettingsSidebar } from '@/app/(protected)/account/home/settings-sidebar/account-basic-sidebar';
 import { AdvancedSettingsAddress } from '@/app/(protected)/account/home/settings-sidebar/components/advanced-settings-address';

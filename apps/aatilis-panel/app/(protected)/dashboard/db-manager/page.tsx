@@ -9,11 +9,11 @@ import {
   Toolbar, ToolbarActions, ToolbarHeading, ToolbarPageTitle, ToolbarDescription,
 } from '@/partials/common/toolbar';
 import { useSettings } from '@/providers/settings-provider';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Card } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select';
+} from '@atlas/ui';
 
 interface SiteOption {
   id: string;
