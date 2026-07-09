@@ -18,6 +18,7 @@ import { PersonStatusBadge } from '@/components/common/person-status-badge'
 import { GuestEditSheet, type GuestEditData } from '@/components/common/guest-edit-sheet'
 import { ExitPersonDialog } from '@/components/common/exit-person-dialog'
 import { CancelPersonDialog } from '@/components/common/cancel-person-dialog'
+import { DeletePersonDialog } from '@/components/common/delete-person-dialog'
 
 type CardInfo = { number: number } | null
 
@@ -49,6 +50,7 @@ export function GroupMembersTable({ members }: { members: GroupMemberRow[] }) {
   const [editingGuest, setEditingGuest] = useState<GuestEditData | null>(null)
   const [exitingId, setExitingId] = useState<string | null>(null)
   const [cancelingId, setCancelingId] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
 
   const columns = useMemo<ColumnDef<GroupMemberRow>[]>(() => [
     {
@@ -158,6 +160,9 @@ export function GroupMembersTable({ members }: { members: GroupMemberRow[] }) {
           {row.original.status !== 'CANCELLED' && (
             <Button variant="outline" size="sm" onClick={() => setCancelingId(row.original.id)}>لغو ثبت</Button>
           )}
+          {row.original.status !== 'CANCELLED' && (
+            <Button variant="ghost" size="sm" onClick={() => setDeletingId(row.original.id)}>حذف کامل</Button>
+          )}
         </div>
       ),
       size: 220,
@@ -206,6 +211,12 @@ export function GroupMembersTable({ members }: { members: GroupMemberRow[] }) {
         open={cancelingId !== null}
         onOpenChange={(o) => !o && setCancelingId(null)}
         onCancelled={() => router.refresh()}
+      />
+      <DeletePersonDialog
+        personId={deletingId}
+        open={deletingId !== null}
+        onOpenChange={(o) => !o && setDeletingId(null)}
+        onDeleted={() => router.refresh()}
       />
     </>
   )

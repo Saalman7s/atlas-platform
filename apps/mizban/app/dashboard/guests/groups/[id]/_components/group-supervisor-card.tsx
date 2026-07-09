@@ -13,6 +13,7 @@ import { PersonStatusBadge } from '@/components/common/person-status-badge'
 import { GuestEditSheet, type GuestEditData } from '@/components/common/guest-edit-sheet'
 import { ExitPersonDialog } from '@/components/common/exit-person-dialog'
 import { CancelPersonDialog } from '@/components/common/cancel-person-dialog'
+import { DeletePersonDialog } from '@/components/common/delete-person-dialog'
 
 export interface SupervisorInfo {
   id: string
@@ -36,6 +37,7 @@ export function GroupSupervisorCard({ supervisor }: { supervisor: SupervisorInfo
   const [editing, setEditing] = useState(false)
   const [exiting, setExiting] = useState(false)
   const [canceling, setCanceling] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   return (
     <Card className="min-w-full">
@@ -51,6 +53,9 @@ export function GroupSupervisorCard({ supervisor }: { supervisor: SupervisorInfo
           )}
           {supervisor.status !== 'CANCELLED' && (
             <Button variant="outline" size="sm" onClick={() => setCanceling(true)}>لغو ثبت</Button>
+          )}
+          {supervisor.status !== 'CANCELLED' && (
+            <Button variant="ghost" size="sm" onClick={() => setDeleting(true)}>حذف کامل</Button>
           )}
         </div>
       </CardHeader>
@@ -138,6 +143,12 @@ export function GroupSupervisorCard({ supervisor }: { supervisor: SupervisorInfo
         open={canceling}
         onOpenChange={(o) => !o && setCanceling(false)}
         onCancelled={() => router.refresh()}
+      />
+      <DeletePersonDialog
+        personId={deleting ? supervisor.id : null}
+        open={deleting}
+        onOpenChange={(o) => !o && setDeleting(false)}
+        onDeleted={() => router.push('/dashboard/guests/groups')}
       />
     </Card>
   )
