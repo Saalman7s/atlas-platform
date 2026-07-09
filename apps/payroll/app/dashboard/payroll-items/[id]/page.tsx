@@ -3,7 +3,7 @@
 
 import { use } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Container } from '@/components/common/container'
+import { Container } from '@atlas/ui'
 import { Navbar, NavbarActions } from '@/partials/navbar/navbar'
 import {
   Button,

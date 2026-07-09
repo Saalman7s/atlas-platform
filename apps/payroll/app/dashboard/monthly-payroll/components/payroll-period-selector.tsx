@@ -1,13 +1,13 @@
 'use client'
 
-import { Label } from '@/components/ui/label'
+import { Label } from '@atlas/ui'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
+} from '@atlas/ui'
 import { getJalaliYear } from '@atlas/persian-date'
 
 interface Contract {

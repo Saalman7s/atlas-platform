@@ -10,11 +10,11 @@ import {
   SheetTitle,
   SheetBody,
   SheetFooter,
-} from '@/components/ui/sheet'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keen-icon'
-import { Label } from '@/components/ui/label'
-import { Alert, AlertIcon, AlertTitle, AlertDescription } from '@/components/ui/alert'
+} from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
+import { Label } from '@atlas/ui'
+import { Alert, AlertIcon, AlertTitle, AlertDescription } from '@atlas/ui'
 import { toast } from 'sonner'
 
 interface UploadPayslipImageSheetProps {

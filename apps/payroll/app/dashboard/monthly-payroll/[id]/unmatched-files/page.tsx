@@ -4,14 +4,14 @@
 import { use } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Alert, AlertDescription, AlertIcon, AlertTitle } from '@/components/ui/alert'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
+import { Badge } from '@atlas/ui'
+import { Alert, AlertDescription, AlertIcon, AlertTitle } from '@atlas/ui'
 import { ArrowRight, FileX, UserPlus, AlertCircle, Loader2 } from 'lucide-react'
-import { KeenIcon } from '@/components/ui/keen-icon'
+import { KeenIcon } from '@atlas/ui'
 
 interface UnmatchedFile {
   fileName: string

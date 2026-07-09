@@ -2,9 +2,9 @@
 'use client'
 
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { KeenIcon } from '@/components/ui/keen-icon'
+import { Button } from '@atlas/ui'
+import { Badge } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import {
   Dialog,
   DialogContent,
@@ -12,7 +12,7 @@ import {
   DialogTitle,
   DialogBody,
   DialogFooter,
-} from '@/components/ui/dialog'
+} from '@atlas/ui'
 import { toast } from 'sonner'
 
 interface Props {

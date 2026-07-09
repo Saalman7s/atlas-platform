@@ -4,7 +4,7 @@
 import { use, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Skeleton, Button } from '@atlas/ui'
-import { KeenIcon } from '@/components/ui/keen-icon'
+import { KeenIcon } from '@atlas/ui'
 import { useRouter } from 'next/navigation'
 
 const monthNames = [

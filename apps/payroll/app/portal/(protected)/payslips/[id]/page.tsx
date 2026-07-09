@@ -3,13 +3,13 @@
 
 import { use } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Container } from '@/components/common/container'
+import { Container } from '@atlas/ui'
 import {
   Toolbar,
   ToolbarHeading,
   ToolbarTitle,
   ToolbarActions,
-} from '@/components/common/toolbar'
+} from '@atlas/ui'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -17,9 +17,9 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
+} from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
 import { MoveLeft } from 'lucide-react'
 import Link from 'next/link'
 import PayrollItemHero from './components/payroll-item-hero'

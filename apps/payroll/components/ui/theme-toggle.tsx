@@ -1,9 +1,7 @@
 'use client'
 
 import { useTheme } from 'next-themes'
-import { useMounted } from '@atlas/ui'
-import { Button } from './button'
-import { KeenIcon } from './keen-icon'
+import { useMounted, Button, KeenIcon } from '@atlas/ui'
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme()

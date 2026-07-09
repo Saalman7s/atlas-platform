@@ -1,10 +1,10 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/[id]/components/user-profile.tsx
 'use client'
 
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
-import { KeenIcon } from '@/components/ui/keen-icon'
+import { Badge } from '@atlas/ui'
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 
 interface MonthlyPayroll {
   id: string

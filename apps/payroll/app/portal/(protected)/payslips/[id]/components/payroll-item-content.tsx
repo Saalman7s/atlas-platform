@@ -1,10 +1,10 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/public-profile/profiles/default/content.tsx
 'use client'
 
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import { KeenIcon } from '@/components/ui/keen-icon'
+import { Card, CardHeader, CardTitle, CardContent } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import Link from 'next/link'
 
 interface PayrollItem {

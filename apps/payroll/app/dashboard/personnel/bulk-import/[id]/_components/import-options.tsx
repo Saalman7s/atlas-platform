@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle, Button } from '@atlas/ui'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import { Label } from '@atlas/ui'
-import { KeenIcon } from '@/components/ui/keen-icon'
+import { KeenIcon } from '@atlas/ui'
 
 interface ImportOptionsProps {
   importMode: 'CREATE' | 'UPDATE' | 'UPSERT'

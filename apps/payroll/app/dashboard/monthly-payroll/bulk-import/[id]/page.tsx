@@ -4,13 +4,13 @@
 import { use, useEffect, useState } from 'react'
 import { useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { Container } from '@/components/common/container'
+import { Container } from '@atlas/ui'
 import {
   Toolbar,
   ToolbarActions,
   ToolbarHeading,
   ToolbarTitle,
-} from '@/components/common/toolbar'
+} from '@atlas/ui'
 import {
   Button,
   Card,
@@ -38,7 +38,7 @@ import {
   DataGridTable,
 } from '@atlas/ui'
 import { toast } from 'sonner'
-import { KeenIcon } from '@/components/ui/keen-icon'
+import { KeenIcon } from '@atlas/ui'
 import { toJalaliDateTime } from '@atlas/persian-date'
 import { ColumnDef, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import { ColumnManagerDialog } from '../../components/column-manager-dialog'

@@ -5,9 +5,9 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Button } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { Label } from '@atlas/ui'
 import {
   Sheet,
   SheetContent,
@@ -15,10 +15,10 @@ import {
   SheetTitle,
   SheetBody,
   SheetFooter,
-} from '@/components/ui/sheet'
-import { KeenIcon } from '@/components/ui/keen-icon'
+} from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { toast } from 'sonner'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { ScrollArea } from '@atlas/ui'
 
 const editSchema = z.object({
   workDays: z.number().min(0).max(31),

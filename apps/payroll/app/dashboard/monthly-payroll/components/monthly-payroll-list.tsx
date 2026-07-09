@@ -15,7 +15,7 @@ import {
 } from '@tanstack/react-table'
 import { Search, X, Plus, EllipsisVertical } from 'lucide-react'
 import { Badge, Button, Card, CardFooter, CardHeader, CardHeading, CardTable, CardToolbar, DataGrid, DataGridColumnHeader, DataGridPagination, DataGridTable, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Input, ScrollArea, ScrollBar, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton } from '@atlas/ui'
-import { KeenIcon } from '@/components/ui/keen-icon'
+import { KeenIcon } from '@atlas/ui'
 import { ImportPayrollSheet } from './import-payroll-sheet'
 import { toast } from 'sonner'
 

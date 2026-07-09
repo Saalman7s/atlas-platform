@@ -9,7 +9,7 @@ import { MoveRight } from 'lucide-react'
 import {
   Button,
 } from '@atlas/ui'
-import { Container } from '@/components/common/container'
+import { Container } from '@atlas/ui'
 import { Navbar, NavbarActions } from '@/partials/navbar/navbar'
 import { ContractPageMenu } from './components/contract-page-menu'
 import ContractHero from './components/contract-hero'

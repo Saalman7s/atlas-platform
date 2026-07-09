@@ -30,8 +30,8 @@ import {
   Skeleton,
 } from '@atlas/ui'
 import { toJalali } from '@atlas/persian-date'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { Building2 } from 'lucide-react'
 
 interface PayrollItemData {

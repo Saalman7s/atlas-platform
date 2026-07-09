@@ -3,8 +3,8 @@
 
 import { usePayroll } from '../components/payroll-context'
 import { PayrollItemsTable } from '../components/payroll-items-table'
-import { Card, CardContent } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Card, CardContent } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
 
 export default function PayrollItemsPage() {
   const { payroll, isLoading } = usePayroll()
