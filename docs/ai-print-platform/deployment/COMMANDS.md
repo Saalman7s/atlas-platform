@@ -6,13 +6,13 @@
 
 ```bash
 # فقط ai-print dashboard
-bash scripts/build-and-push.sh ai-print
+bash scripts/deploy/turbo-build.sh ai-print
 
 # فقط api
-bash scripts/build-and-push.sh ai-print-api
+bash scripts/deploy/turbo-build.sh ai-print-api
 
 # هر دو
-bash scripts/build-and-push.sh ai-print && bash scripts/build-and-push.sh ai-print-api
+bash scripts/deploy/turbo-build.sh ai-print && bash scripts/deploy/turbo-build.sh ai-print-api
 ```
 
 ## Deploy روی سرور

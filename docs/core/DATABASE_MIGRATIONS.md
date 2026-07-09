@@ -1,0 +1,253 @@
+# راهنمای Database Migrations در Atlas Platform
+
+این سند نحوه کار با Prisma migrations برای **همه‌ی اپ‌های پلتفرم** را توضیح می‌دهد. همه‌ی اپ‌ها از یک الگوی واحد multi-schema در `packages/core/database` استفاده می‌کنند — این سند مرجع مشترک است و نباید per-app کپی شود؛ فقط `<app>` را با نام اپ خودتان جایگزین کنید.
+
+## نام‌گذاری per-app
+
+| Placeholder | مقدار |
+|---|---|
+| `<app>` | نام اپ: `etebar`, `payroll`, `ai-print`, `aatilis`, `mizban`, یا اپ جدید |
+| schema path | `packages/core/database/prisma/<app>/schema.prisma` |
+| generate script | `pnpm --filter @atlas/database db:generate:<app>` |
+| migrate script | `pnpm --filter @atlas/database db:migrate:<app>` |
+| dev container | `atlas-<app>-dev` |
+| prod container | `atlas-<app>-prod` |
+
+> اپ جدید می‌آورید؟ فقط یک schema زیر `packages/core/database/prisma/<app>/` بسازید و اسکریپت‌های `db:generate:<app>` / `db:migrate:<app>` را در `packages/core/database/package.json` اضافه کنید — بقیه‌ی این سند بدون تغییر برای آن اپ هم صدق می‌کند.
+
+## قوانین مهم
+
+### ❌ هرگز از `prisma db push` در production استفاده نکنید
+- `db push` فقط برای development است
+- در production باید از `prisma migrate deploy` استفاده شود
+- `db push` migration file ایجاد نمی‌کند
+
+### ✅ همیشه migration بسازید
+- هر تغییر schema باید یک migration داشته باشد
+- Migration ها باید در git commit شوند
+- Migration ها باید idempotent باشند (قابل اجرای مجدد)
+
+## ساختار فایل‌ها
+
+```
+packages/core/database/
+└── prisma/
+    └── <app>/
+        ├── schema.prisma          # Schema اصلی (canonical)
+        └── migrations/            # Migration files
+            ├── migration_lock.toml
+            └── <timestamp>_<name>/
+                └── migration.sql
+apps/<app>/
+└── prisma/
+    └── schema.prisma              # کپی برای prisma studio (باید sync بماند)
+```
+
+## Workflow صحیح
+
+### 1. تغییر Schema
+
+```bash
+vim packages/core/database/prisma/<app>/schema.prisma
+
+# همزمان‌سازی با app-local copy
+cp packages/core/database/prisma/<app>/schema.prisma apps/<app>/prisma/schema.prisma
+```
+
+### 2. ایجاد Migration (Development)
+
+```bash
+# روش 1: Migration خودکار (توصیه می‌شود)
+docker exec atlas-<app>-dev bash -c "cd /app/packages/core/database && \
+  pnpm exec prisma migrate dev --schema prisma/<app>/schema.prisma \
+  --name add_new_feature"
+
+# روش 2: Migration دستی (برای تغییرات پیچیده)
+mkdir -p packages/core/database/prisma/<app>/migrations/<timestamp>_add_new_feature
+vim packages/core/database/prisma/<app>/migrations/<timestamp>_add_new_feature/migration.sql
+docker exec atlas-<app>-dev bash -c "cd /app/packages/core/database && \
+  pnpm exec prisma migrate resolve --applied <timestamp>_add_new_feature \
+  --schema prisma/<app>/schema.prisma"
+```
+
+### 3. Generate Prisma Client
+
+```bash
+pnpm --filter @atlas/database db:generate:<app>
+# یا در Docker
+docker exec atlas-<app>-dev bash -c "cd /app && pnpm --filter @atlas/database db:generate:<app>"
+```
+
+### 4. Restart Development Server
+
+```bash
+docker restart atlas-<app>-dev
+```
+
+### 5. Test Migration
+
+```bash
+docker exec atlas-<app>-dev bash -c "cd /app/packages/core/database && \
+  pnpm exec prisma migrate status --schema prisma/<app>/schema.prisma"
+
+# تست اپلیکیشن: لاگین، CRUD، چک خطاهای Prisma
+```
+
+## Production Deployment
+
+### 1. CI/CD Pipeline
+
+```yaml
+- name: Run Database Migrations
+  run: |
+    docker exec atlas-<app>-prod bash -c "cd /app/packages/core/database && \
+      pnpm exec prisma migrate deploy --schema prisma/<app>/schema.prisma"
+```
+
+### 2. دستی (اگر CI/CD نداریم)
+
+```bash
+ssh user@production-server
+docker exec atlas-<app>-prod bash -c "cd /app/packages/core/database && \
+  pnpm exec prisma migrate deploy --schema prisma/<app>/schema.prisma"
+docker restart atlas-<app>-prod
+```
+
+## الگوی Migration SQL
+
+```sql
+-- CreateEnum
+DO $$ BEGIN
+ CREATE TYPE "EnumName" AS ENUM ('VALUE1', 'VALUE2');
+EXCEPTION
+ WHEN duplicate_object THEN null;
+END $$;
+
+-- AlterEnum: اضافه کردن مقدار جدید
+ALTER TYPE "EnumName" ADD VALUE IF NOT EXISTS 'NEW_VALUE';
+
+-- CreateTable
+CREATE TABLE IF NOT EXISTS "TableName" (
+    "id" TEXT NOT NULL,
+    "field" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "TableName_pkey" PRIMARY KEY ("id")
+);
+
+-- AlterTable: اضافه/حذف/nullable کردن ستون
+ALTER TABLE "TableName" ADD COLUMN IF NOT EXISTS "newField" TEXT;
+ALTER TABLE "TableName" ALTER COLUMN "field" DROP NOT NULL;
+ALTER TABLE "TableName" DROP COLUMN IF EXISTS "oldField";
+
+-- CreateIndex
+CREATE INDEX IF NOT EXISTS "TableName_field_idx" ON "TableName"("field");
+CREATE UNIQUE INDEX IF NOT EXISTS "TableName_field_key" ON "TableName"("field");
+
+-- AddForeignKey
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'TableName_foreignId_fkey') THEN
+        ALTER TABLE "TableName" ADD CONSTRAINT "TableName_foreignId_fkey"
+        FOREIGN KEY ("foreignId") REFERENCES "OtherTable"("id")
+        ON DELETE CASCADE ON UPDATE CASCADE;
+    END IF;
+END $$;
+
+-- DropForeignKey / DropIndex / DropTable
+ALTER TABLE "TableName" DROP CONSTRAINT IF EXISTS "TableName_foreignId_fkey";
+DROP INDEX IF EXISTS "TableName_field_idx";
+DROP TABLE IF EXISTS "TableName";
+```
+
+### نکات مهم SQL
+
+1. همیشه از `IF NOT EXISTS` / `IF EXISTS` استفاده کنید — migration باید idempotent باشد
+2. برای Foreign Key از `DO $$ ... END $$` با چک `pg_constraint` استفاده کنید
+3. برای Enum از `EXCEPTION WHEN duplicate_object THEN null` استفاده کنید و برای `ADD VALUE` از `IF NOT EXISTS`
+
+## رفع مشکلات رایج
+
+### Drift detected
+
+```bash
+# راه‌حل 1: Reset database (فقط development!)
+docker exec atlas-<app>-dev bash -c "cd /app/packages/core/database && \
+  pnpm exec prisma migrate reset --schema prisma/<app>/schema.prisma"
+# راه‌حل 2: ایجاد migration برای تغییرات موجود دیتابیس
+```
+
+### Column does not exist
+
+```bash
+# علت: Prisma client generate نشده
+pnpm --filter @atlas/database db:generate:<app>
+docker restart atlas-<app>-dev
+```
+
+### Migration failed in production
+
+```bash
+docker logs atlas-<app>-prod 2>&1 | grep -i "migration\|prisma"
+docker exec atlas-<app>-prod bash -c "cd /app/packages/core/database && \
+  pnpm exec prisma migrate status --schema prisma/<app>/schema.prisma"
+
+# اگر migration نیمه‌کاره ماند:
+docker exec atlas-<app>-prod bash -c "cd /app/packages/core/database && \
+  pnpm exec prisma migrate resolve --rolled-back MIGRATION_NAME \
+  --schema prisma/<app>/schema.prisma"
+docker exec atlas-<app>-prod bash -c "cd /app/packages/core/database && \
+  pnpm exec prisma migrate deploy --schema prisma/<app>/schema.prisma"
+```
+
+## چک‌لیست قبل از Commit
+
+- [ ] Schema اصلی ویرایش شده (`packages/core/database/prisma/<app>/schema.prisma`)
+- [ ] Schema app-local sync شده (`apps/<app>/prisma/schema.prisma`)
+- [ ] Migration file ایجاد و در development تست شده
+- [ ] Prisma client generate شده و اپلیکیشن restart/تست شده
+- [ ] `prisma migrate status` → "Database schema is up to date!"
+
+## چک‌لیست قبل از Production Deploy
+
+- [ ] همه migration ها در git commit و در staging تست شده‌اند
+- [ ] Backup از production database گرفته شده و rollback plan آماده است
+- [ ] Downtime window (اگر لازم است) اعلام شده
+- [ ] Migration idempotent است (قابل اجرای مجدد)
+
+## مثال‌های واقعی
+
+```sql
+-- اضافه کردن ستون ساده
+ALTER TABLE "Personnel" ADD COLUMN IF NOT EXISTS "workCity" TEXT;
+CREATE INDEX IF NOT EXISTS "Personnel_workCity_idx" ON "Personnel"("workCity");
+
+-- تغییر ستون به nullable
+ALTER TABLE "Personnel" ALTER COLUMN "mobile" DROP NOT NULL;
+
+-- جدول جدید با relation
+CREATE TABLE IF NOT EXISTS "OrganizationalUnit" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "OrganizationalUnit_pkey" PRIMARY KEY ("id")
+);
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'OrganizationalUnit_organizationId_fkey') THEN
+        ALTER TABLE "OrganizationalUnit" ADD CONSTRAINT "OrganizationalUnit_organizationId_fkey"
+        FOREIGN KEY ("organizationId") REFERENCES "Organization"("id")
+        ON DELETE RESTRICT ON UPDATE CASCADE;
+    END IF;
+END $$;
+```
+
+## منابع
+
+- [Prisma Migrate Docs](https://www.prisma.io/docs/concepts/components/prisma-migrate)
+- [PostgreSQL ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html)
+
+---
+
+**نگهدارنده:** Atlas Platform Team

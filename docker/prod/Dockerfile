@@ -1,9 +1,10 @@
 # Multi-stage build for Next.js apps in monorepo
-ARG NPM_REGISTRY=http://localhost:8081/repository/npm/
+ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
 
 # ── deps ──────────────────────────────────────────────────
 FROM localhost:5001/node:22-bookworm AS deps
 ARG NPM_REGISTRY
+ENV npm_config_registry=${NPM_REGISTRY}
 WORKDIR /app
 
 # Prisma's own postinstall hook otherwise tries to reach the network for
@@ -57,6 +58,7 @@ RUN pnpm install --registry ${NPM_REGISTRY}
 FROM localhost:5001/node:22-bookworm AS builder
 ARG APP_NAME=etebar
 ARG NPM_REGISTRY
+ENV npm_config_registry=${NPM_REGISTRY}
 ARG NEXT_PUBLIC_API_BASE_URL
 WORKDIR /app
 

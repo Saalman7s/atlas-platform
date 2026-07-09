@@ -8,11 +8,17 @@ name: atlas-prod
 # هر اپ در یک profile هم‌نام خودش قرار دارد. ai-print-api عمداً هم در profile
 # «ai-print» است (چون وابسته‌ی داشبورد ai-print است) و هم در profile مستقل خودش.
 #
-# نمونه‌ها (از طریق scripts/deploy.sh هم قابل اجراست):
+# نمونه‌ها (از طریق scripts/deploy/deploy.sh هم قابل اجراست):
 #   docker compose -f docker-compose.prod.yml --profile ai-print up -d
 #     → ai-print + ai-print-api + db + redis + minio
 #   docker compose -f docker-compose.prod.yml --profile etebar   up -d
 #     → etebar + db + redis + minio
+#   docker compose -f docker-compose.prod.yml --profile mizban   up -d
+#     → mizban + mizban-backup + db (بدون نیاز به redis/minio)
+#     روی سرور مشترک SaaS: پیش‌فرض (MIZBAN_BIND=127.0.0.1، پشت nginx).
+#     روی سرور مشتری on-prem: در .env این نصب، MIZBAN_BIND=0.0.0.0 ست شود
+#     (بدون nginx، مستقیم روی LAN)؛ نسخه‌ی خودکفا/بدون کلون مونوریپو برای این
+#     حالت در docs/mizban/deployment/deploy-kit/ است.
 #
 # ⚠️ در حالت per-app هرگز از --remove-orphans استفاده نکنید؛ کانتینرهای اپ‌های
 #    دیگر که در profile فعال نیستند به‌عنوان orphan حذف می‌شوند.
@@ -113,6 +119,85 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # مِیزبان — هم برای سرور مشترک SaaS (profile mizban، پشت nginx، MIZBAN_BIND
+  # پیش‌فرض 127.0.0.1) و هم برای نصب on-prem مستقل روی سرور مشتری (همین پروفایل،
+  # با MIZBAN_BIND=0.0.0.0 در .env تا مستقیم روی LAN در دسترس باشد؛ نسخه‌ی
+  # خودکفا/بدون کلون مونوریپو در docs/mizban/deployment/deploy-kit/ است).
+  mizban:
+    build:
+      context: .
+      dockerfile: docker/prod/Dockerfile
+      network: host
+      args:
+        APP_NAME: mizban
+    container_name: atlas-mizban-prod
+    image: registry.aatilis.ir/atlas/mizban:${IMAGE_TAG:-latest}
+    profiles: ["mizban"]
+    restart: always
+    ports:
+      - "${MIZBAN_BIND:-127.0.0.1}:${MIZBAN_PORT:-3015}:3000"
+    environment:
+      NODE_ENV: production
+      APP_NAME: mizban
+      DATABASE_URL: "${MIZBAN_DATABASE_URL}"
+      MIZBAN_DATABASE_URL: "${MIZBAN_DATABASE_URL}"
+      NEXTAUTH_URL: "${MIZBAN_NEXTAUTH_URL}"
+      NEXTAUTH_SECRET: "${NEXTAUTH_SECRET}"
+      MIZBAN_UPLOAD_DIR: "/app/uploads/mizban/photos"
+    volumes:
+      - mizban_uploads_prod:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - atlas-prod-network
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # بک‌آپ محلی روزانه‌ی فقط mizban_db (علاوه بر backup-postgres.sh مشترک) —
+  # مخصوصاً برای نصب on-prem که به MinIO دسترسی ندارد ضروری است.
+  mizban-backup:
+    image: docker.arvancloud.ir/postgres:18-alpine
+    container_name: atlas-mizban-backup
+    profiles: ["mizban"]
+    restart: always
+    environment:
+      PGHOST: db
+      PGUSER: "${POSTGRES_USER}"
+      PGPASSWORD: "${POSTGRES_PASSWORD}"
+      PGDATABASE: mizban_db
+      MIZBAN_BACKUP_KEEP: "${MIZBAN_BACKUP_KEEP:-14}"
+      BACKUP_DIR: /backups
+    volumes:
+      - ./scripts/backup/mizban-backup.sh:/scripts/mizban-backup.sh:ro
+      - ./backups/mizban:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          sh /scripts/mizban-backup.sh
+          sleep 86400
+        done
+    networks:
+      - atlas-prod-network
     logging:
       driver: json-file
       options:
@@ -309,6 +394,7 @@ volumes:
   redis_prod_data:
   minio_prod_data:
   payroll_uploads_prod:
+  mizban_uploads_prod:
   # wordpress_db_prod_data و wordpress_prod_data حذف شدند (فقط dev)
 
 networks:

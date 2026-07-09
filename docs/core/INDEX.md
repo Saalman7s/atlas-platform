@@ -1,0 +1,31 @@
+# Core — فهرست مستندات
+
+مستندات مشترک بین همه‌ی اپ‌های Atlas Platform. هر چیزی که به بیش از یک اپ مربوط باشد باید اینجا باشد، نه تکراری در `docs/<app>/`.
+
+## 📖 Quick Navigation
+
+- **قوانین کار با Metronic/UI؟** → [`AGENT_TEMPLATE.md`](./AGENT_TEMPLATE.md) (خلاصه) / [`TEMPLATE.md`](./TEMPLATE.md) (کامل)
+- **کار با Prisma migrations؟** → [`DATABASE_MIGRATIONS.md`](./DATABASE_MIGRATIONS.md)
+- **حذف تکرار کامپوننت‌های UI بین اپ‌ها؟** → [`UI_CONSOLIDATION_PLAN.md`](./UI_CONSOLIDATION_PLAN.md)
+- **مشکل Docker build؟** → [`docker/`](./docker/)
+- **اتصال Gitea/CI؟** → [`ops/GITEA_SETUP.md`](./ops/GITEA_SETUP.md)
+
+## 📁 ساختار
+
+| مسیر | توضیح |
+|------|-------|
+| [`AGENT_TEMPLATE.md`](./AGENT_TEMPLATE.md) | خلاصه‌ی قوانین سریع Metronic برای agent |
+| [`TEMPLATE.md`](./TEMPLATE.md) | راهنمای کامل پیاده‌سازی قالب Metronic |
+| [`AGENT_EFFICIENCY.md`](./AGENT_EFFICIENCY.md) | بهینه‌سازی توکن/کیفیت برای agent |
+| [`DATABASE_MIGRATIONS.md`](./DATABASE_MIGRATIONS.md) | راهنمای مشترک Prisma migrations برای همه‌ی اپ‌ها |
+| [`UI_CONSOLIDATION_PLAN.md`](./UI_CONSOLIDATION_PLAN.md) | پلن حذف تکرار کامپوننت‌های Metronic بین اپ‌ها و `packages/core/ui` |
+| [`docker/`](./docker/) | مشکلات و راه‌حل‌های build داکر (checklist، root isolation، ...) |
+| [`turborepo/`](./turborepo/) | تاریخچه و وضعیت پایپ‌لاین Turborepo (`TURBOREPO_SUMMARY.md` جدیدترین است) |
+| [`ops/`](./ops/) | مستندات عملیاتی جاری (Gitea/CI) |
+| [`migration/`](./migration/) | تاریخچه‌ی migration اولیه‌ی پروژه به معماری multi-app monorepo — فقط مرجع تاریخی |
+| [`integrations/`](./integrations/) | یکپارچه‌سازی‌های مشترک (SMS.ir، ...) |
+| [`template/`](./template/) | یادداشت‌های رفع اشکال قالب Metronic |
+
+---
+
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۴/۱۸

@@ -8,8 +8,8 @@
 
 ```bash
 # از دایرکتوری root پروژه:
-bash scripts/build-and-push.sh ai-print
-bash scripts/build-and-push.sh ai-print-api
+bash scripts/deploy/turbo-build.sh ai-print
+bash scripts/deploy/turbo-build.sh ai-print-api
 ```
 
 > ⚠️ نیاز به `.env.production` با مقدار `AIPRINT_PUBLIC_API_BASE_URL` برای build-arg

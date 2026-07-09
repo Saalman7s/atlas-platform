@@ -2,10 +2,18 @@
 # base: node:22-bookworm (لوکال، از etebar-app:latest گرفته شده)
 # node_modules از host به صورت ro mount می‌شود — نیازی به pnpm install نیست.
 #
-#   docker build --network=host -t atlas-core:dev -f docker/core/Dockerfile .
+#   docker build --network=host --add-host=host.docker.internal:host-gateway \
+#     -t atlas-core:dev -f docker/core/Dockerfile .
 #
+# NPM_REGISTRY (پیش‌فرض host.docker.internal — به‌جای localhost یا IP شبکه‌ای
+# که با هر جابه‌جایی شبکه عوض می‌شود؛ Docker خودش host.docker.internal را به
+# gateway واقعی host resolve می‌کند، فقط با --add-host=...:host-gateway بالا):
+# منبع واحد این مقدار scripts/dev/set-npm-registry.sh است که همه‌جا (اینجا،
+# docker/prod/*, docker/.npmrc, .npmrc ریشه, docker-bake.hcl) را یکجا عوض می‌کند.
 FROM docker.arvancloud.ir/node:22-bookworm
 
-RUN npm install -g pnpm@11.5.0 typescript --registry http://localhost:8081/repository/npm/ --silent
+ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
+ENV npm_config_registry=${NPM_REGISTRY}
+RUN npm install -g pnpm@11.5.0 typescript --registry ${NPM_REGISTRY} --silent
 
 WORKDIR /app

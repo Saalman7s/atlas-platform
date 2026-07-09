@@ -17,18 +17,26 @@ variable "REGISTRY" {
 }
 
 variable "NPM_REGISTRY" {
-  default = "http://localhost:8081/repository/npm/"
+  default = "http://host.docker.internal:8081/repository/npm/"
 }
 
 # Build all services by default
 group "default" {
-  targets = ["etebar", "payroll", "ai-print", "ai-print-api"]
+  targets = ["etebar", "payroll", "ai-print", "ai-print-api", "mizban"]
 }
 
 # Common configuration for all targets
+#
+# add-hosts: maps host.docker.internal -> the docker0 bridge gateway IP
+# (host-gateway is a special value Docker resolves at container-start time,
+# not a fixed IP) so the build can always reach services on the host machine
+# (e.g. the local Nexus npm mirror) without hardcoding the host's LAN IP —
+# which changes depending on which network/wifi the machine is on. See
+# NPM_REGISTRY below and scripts/dev/set-npm-registry.sh.
 target "common" {
-  context = "."
-  network = "host"
+  context   = "."
+  network   = "host"
+  add-hosts = ["host.docker.internal:host-gateway"]
   args = {
     NPM_REGISTRY = "${NPM_REGISTRY}"
   }
@@ -89,4 +97,19 @@ target "ai-print-api" {
   ]
   cache-from = ["type=local,src=.buildcache/ai-print-api"]
   cache-to   = ["type=local,dest=.buildcache/ai-print-api,mode=min"]
+}
+
+# Mizban Next.js app
+target "mizban" {
+  inherits   = ["common"]
+  dockerfile = "docker/prod/Dockerfile"
+  tags = [
+    "${REGISTRY}/mizban:${TAG}",
+    "${REGISTRY}/mizban:latest"
+  ]
+  args = {
+    APP_NAME = "mizban"
+  }
+  cache-from = ["type=local,src=.buildcache/mizban"]
+  cache-to   = ["type=local,dest=.buildcache/mizban,mode=min"]
 }
