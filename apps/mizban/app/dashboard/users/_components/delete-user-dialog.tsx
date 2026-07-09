@@ -1,7 +1,7 @@
 // Source: apps/mizban/components/common/delete-person-dialog.tsx (همان الگو)
 'use client'
 
-import { Button } from '@/components/ui/button'
+import { Button } from '@atlas/ui'
 import {
   Dialog,
   DialogContent,
@@ -9,7 +9,7 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-} from '@/components/ui/dialog'
+} from '@atlas/ui'
 import { useDeleteUser } from '@/hooks/use-users'
 
 interface DeleteUserDialogProps {

@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
+import { Alert, AlertTitle, AlertDescription } from '@atlas/ui'
 import { findTenantBySlug } from '@/lib/services/tenant-service'
 import { getActiveEvent } from '@/lib/services/event-service'
 import { RegisterPanel } from './_components/register-panel'

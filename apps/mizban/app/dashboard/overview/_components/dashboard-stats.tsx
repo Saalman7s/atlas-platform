@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import { Users, IdCard, DoorOpen, UserCheck, Archive, Car, ClipboardList, Home, LogOut } from 'lucide-react'
 import { useDashboardStats } from '@/hooks/use-dashboard'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent } from '@atlas/ui'
 import { NotEnteredDialog } from './not-entered-dialog'
 
 interface StatCardProps {

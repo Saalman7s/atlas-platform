@@ -1,8 +1,8 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { PhotoCaptureDialog } from './photo-capture-dialog'
 
 /** فیلد اختیاری عکس فرد در فرم پذیرش؛ عکس تا ثبت نهایی فرد فقط در state محلی (data URL) نگه داشته می‌شود. */

@@ -1,8 +1,8 @@
 // Source: apps/mizban/app/dashboard/events/page.tsx
 import { Suspense } from 'react'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
+import { Skeleton } from '@atlas/ui'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 import { requireRole } from '@/lib/current-user'
 import { Role } from '@/lib/db'
 import { NewUserButton } from './_components/new-user-button'

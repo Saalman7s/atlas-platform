@@ -13,22 +13,22 @@ import {
 } from '@tanstack/react-table'
 import { toJalali } from '@atlas/persian-date'
 import { MoreVertical } from 'lucide-react'
-import { ListToolbar } from '@/components/common/list-toolbar'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
-import { Card, CardFooter, CardHeader, CardTable } from '@/components/ui/card'
-import { DataGrid } from '@/components/ui/data-grid'
-import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header'
-import { DataGridPagination } from '@/components/ui/data-grid-pagination'
-import { DataGridTable } from '@/components/ui/data-grid-table'
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
-import { Skeleton } from '@/components/ui/skeleton'
+import { ListToolbar } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
+import { Card, CardFooter, CardHeader, CardTable } from '@atlas/ui'
+import { DataGrid } from '@atlas/ui'
+import { DataGridColumnHeader } from '@atlas/ui'
+import { DataGridPagination } from '@atlas/ui'
+import { DataGridTable } from '@atlas/ui'
+import { ScrollArea, ScrollBar } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@atlas/ui'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { useActivateEvent, useEventList } from '@/hooks/use-events'
 import { eventStatusLabels } from '@/lib/constants/event'

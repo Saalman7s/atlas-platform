@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@atlas/ui'
 import { useActiveEvent } from '@/hooks/use-events'
 import { useCurrentUser } from '@/hooks/use-current-user'
 

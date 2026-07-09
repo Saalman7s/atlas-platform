@@ -1,8 +1,8 @@
 'use client'
 
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@atlas/ui'
+import { Alert, AlertTitle, AlertDescription } from '@atlas/ui'
 import {
   Dialog,
   DialogContent,
@@ -10,7 +10,7 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-} from '@/components/ui/dialog'
+} from '@atlas/ui'
 import { useExitPerson, usePersonDeposits } from '@/hooks/use-reception'
 
 interface DepositItem {

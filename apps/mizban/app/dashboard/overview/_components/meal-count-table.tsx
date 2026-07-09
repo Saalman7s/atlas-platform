@@ -1,9 +1,9 @@
 // Source: apps/mizban/app/dashboard/overview/_components/dashboard-stats.tsx (الگوی fetch از useDashboardStats)
 'use client'
 
-import { Card, CardContent, CardHeader, CardHeading, CardTitle } from '@/components/ui/card'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Card, CardContent, CardHeader, CardHeading, CardTitle } from '@atlas/ui'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
 import { useDashboardStats } from '@/hooks/use-dashboard'
 
 type MealBucket = { male: number; female: number; total: number }

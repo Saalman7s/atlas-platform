@@ -11,11 +11,11 @@ import {
   SheetTitle,
   SheetBody,
   SheetFooter,
-} from '@/components/ui/sheet'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+} from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { Label } from '@atlas/ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import { ProvinceCitySelect } from '@atlas/ui'
 import { PersonPhotoField } from '@/components/common/person-photo-field'
 import { updatePersonSchema, type UpdatePersonValues } from '@/lib/validations/reception'

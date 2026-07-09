@@ -10,15 +10,15 @@ import { Menu, SquareChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useIsMobile } from '@atlas/ui'
 import { useScrollPosition } from '@/hooks/use-scroll-position'
-import { Button } from '@/components/ui/button'
+import { Button } from '@atlas/ui'
 import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetBody,
   SheetTrigger,
-} from '@/components/ui/sheet'
-import { Container } from '@/components/common/container'
+} from '@atlas/ui'
+import { Container } from '@atlas/ui'
 import { HeaderBreadcrumb } from './header-breadcrumb'
 import { HeaderUserMenu } from './header-user-menu'
 import { ActiveEventBadge } from './active-event-badge'

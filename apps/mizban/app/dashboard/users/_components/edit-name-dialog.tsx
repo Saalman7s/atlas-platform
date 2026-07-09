@@ -11,10 +11,10 @@ import {
   DialogTitle,
   DialogBody,
   DialogFooter,
-} from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+} from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { Label } from '@atlas/ui'
 import { updateUserNameSchema, type UpdateUserNameValues } from '@/lib/validations/user'
 import { useUpdateUserName } from '@/hooks/use-users'
 

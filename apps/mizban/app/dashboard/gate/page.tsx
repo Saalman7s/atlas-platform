@@ -1,7 +1,7 @@
 // Source: apps/mizban/app/dashboard/reception/page.tsx
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { Alert, AlertTitle, AlertDescription } from '@atlas/ui'
 import { requireModule } from '@/lib/current-user'
 import { Module } from '@/lib/db'
 import { getActiveEvent } from '@/lib/services/event-service'

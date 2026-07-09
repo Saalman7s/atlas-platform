@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { ChevronFirst } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useSidebar } from '@/hooks/use-sidebar'
-import { Button } from '@/components/ui/button'
+import { Button } from '@atlas/ui'
 import { SidebarMenu } from './sidebar-menu'
 
 export function Sidebar() {
