@@ -28,6 +28,7 @@ atlas-platform/
 
 - Shared Prisma schemas live under `packages/core/database/prisma/`.
 - **Canonical Prisma schemas** are in `packages/core/database/prisma/<app>/schema.prisma`. The `apps/<app>/prisma/schema.prisma` files are secondary copies used only for local `prisma studio` or direct CLI access — **always edit the canonical schema**, not the app-local copy.
+- **Prisma is v7** (not v6 — see "Prisma 7 conventions" below). The `datasource` block in every schema.prisma has **no `url`** — do not add one back. Connection URLs live in `packages/core/database/prisma.config.<app>.ts` (and `services/ai-print-api/prisma.config.ts`), and every generate/migrate command needs `--config` instead of `--schema`.
 - Environment config follows `.env.example` files at each level; never commit `.env.local` or `.env.production`.
 
 ## Build, Test & Dev Commands
@@ -164,7 +165,14 @@ Push with: `docker compose -f docker-compose.prod.yml --env-file .env.production
 
 **Registry & npm mirror:** Base images use `docker.arvancloud.ir/` and npm traffic goes through `https://hub.megan.ir/npm/`. Configured in `.npmrc` and Dockerfiles — do not change without coordinating with the infra team.
 
-**Prisma engines:** Binary engines are not downloaded at build time. The pre-downloaded binaries live in `.prisma-engines/` and are COPY'd into images at build time. Both `schema-engine` (for `migrate deploy`) and `libquery_engine` (for runtime queries) are needed.
+**Prisma engines:** Binary engines are not downloaded at build time. The pre-downloaded binaries live in `.prisma-engines/` and are COPY'd into images at build time. Both `schema-engine` (for `migrate deploy`/`generate`) and `libquery_engine` (for runtime queries) are needed — though with Prisma 7's driver adapters (see below), the query engine is no longer actually used at app runtime; it's kept around because the CLI/schema engine path still wants it configured.
+
+**Prisma 7 conventions (all apps + services/ai-print-api, since 2026-07-10):**
+- Every app's Prisma client is instantiated with a driver adapter — `new PrismaClient({ adapter: new PrismaPg({ connectionString: ... }) })` — not a bare `datasources.url`. Follow this pattern in `lib/db.ts` (or NestJS's `PrismaService`) for any new app; don't fall back to the old Prisma 6 constructor shape.
+- `prisma generate`/`migrate deploy`/`migrate status`/`migrate resolve` all take `--config prisma.config.<app>.ts`, never `--schema`. The config file's `datasource.url` uses a build-safe fallback (`process.env.X_DATABASE_URL ?? 'postgresql://build:build@localhost:5432/build'`), not the strict `env()` helper from `prisma/config` — Prisma 7's `env()` throws at config-load time if the var is unset, which breaks `prisma generate` during the Docker build (no real DB URL exists at build time, only at container runtime).
+- `docker/prod/Dockerfile`'s Prisma CLI/adapter runtime closure is produced with `pnpm --filter=@atlas/database deploy --prod /prisma-runtime` — do NOT hand-flatten individual `@prisma/*` packages with `cp -rL` again; Prisma 7's CLI dependency tree is much deeper than 6.x (`@prisma/dev`, `@prisma/studio-core` are now hard deps, and packages like `@prisma/engines`/`@prisma/adapter-pg` resolve siblings from their own pnpm virtual-store instance, not nested in their own folder) and manual flattening reliably breaks. `pnpm deploy` is the supported mechanism for this under `node-linker=isolated`.
+- Each Next.js app's `next.config.ts` has `outputFileTracingIncludes` forcing in its own generated `@prisma/<app>-client` — Next's file tracer does not reliably discover it on its own (verified: it's outside the app's own directory tree). `@prisma/adapter-pg`/`@prisma/client-runtime-utils` are deliberately NOT listed there — they're covered by the `pnpm deploy` step above; adding them to `outputFileTracingIncludes` too causes a Docker `COPY` conflict (file/directory mismatch) between Next's partial trace and the deploy's copy.
+- **Version policy:** `prisma`, `@prisma/client`, `@prisma/adapter-pg`, `@prisma/client-runtime-utils`, `next`, and `eslint-config-next` are pinned to `"*"` (unbounded) in every package.json that declares them — by explicit user request, so the project always tracks the latest version, including future majors, without manual re-pinning. Run `pnpm update --latest <pkg...>` (scoped to just these packages, not the whole repo) when you want the lockfile to actually pick up a newer version — `"*"` alone doesn't auto-bump an existing lockfile.
 
 **Workspace packages in Docker:** `@aipp/*` and `@atlas/*` packages are pnpm workspace symlinks. In production images, they are copied as full directories into `node_modules/` — not as symlinks — because symlink targets don't exist in the runner stage.
 
@@ -380,10 +388,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 
 ```json
 {
-  "next": "16.1.6",
+  "next": "*",
   "react": "19.2.4",
   "next-auth": "4.24.13",
-  "@prisma/client": "6.10.1",
+  "@prisma/client": "*",
   "@tanstack/react-query": "5.90.21",
   "@tanstack/react-table": "8.21.3",
   "react-hook-form": "7.71.1",

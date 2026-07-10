@@ -7,13 +7,14 @@
 | Placeholder | مقدار |
 |---|---|
 | `<app>` | نام اپ: `etebar`, `payroll`, `ai-print`, `aatilis`, `mizban`, یا اپ جدید |
-| schema path | `packages/core/database/prisma/<app>/schema.prisma` |
+| schema path | `packages/core/database/prisma/<app>/schema.prisma` (بدون `url` در `datasource` — Prisma 7) |
+| config path | `packages/core/database/prisma.config.<app>.ts` (اینجا `datasource.url` تنظیم می‌شود) |
 | generate script | `pnpm --filter @atlas/database db:generate:<app>` |
 | migrate script | `pnpm --filter @atlas/database db:migrate:<app>` |
 | dev container | `atlas-<app>-dev` |
 | prod container | `atlas-<app>-prod` |
 
-> اپ جدید می‌آورید؟ فقط یک schema زیر `packages/core/database/prisma/<app>/` بسازید و اسکریپت‌های `db:generate:<app>` / `db:migrate:<app>` را در `packages/core/database/package.json` اضافه کنید — بقیه‌ی این سند بدون تغییر برای آن اپ هم صدق می‌کند.
+> اپ جدید می‌آورید؟ یک schema زیر `packages/core/database/prisma/<app>/` بسازید (بدون `url` در `datasource`)، یک `prisma.config.<app>.ts` کنار بقیه (طبق الگوی موجودها با `defineConfig`)، و اسکریپت‌های `db:generate:<app>` / `db:migrate:<app>` را در `packages/core/database/package.json` با `--config prisma.config.<app>.ts` اضافه کنید — بقیه‌ی این سند بدون تغییر برای آن اپ هم صدق می‌کند.
 
 ## قوانین مهم
 
@@ -31,9 +32,10 @@
 
 ```
 packages/core/database/
+├── prisma.config.<app>.ts         # datasource.url (env با fallback) + مسیر migrations/seed
 └── prisma/
     └── <app>/
-        ├── schema.prisma          # Schema اصلی (canonical)
+        ├── schema.prisma          # Schema اصلی (canonical) — بدون url در datasource
         └── migrations/            # Migration files
             ├── migration_lock.toml
             └── <timestamp>_<name>/
@@ -59,7 +61,7 @@ cp packages/core/database/prisma/<app>/schema.prisma apps/<app>/prisma/schema.pr
 ```bash
 # روش 1: Migration خودکار (توصیه می‌شود)
 docker exec atlas-<app>-dev bash -c "cd /app/packages/core/database && \
-  pnpm exec prisma migrate dev --schema prisma/<app>/schema.prisma \
+  pnpm exec prisma migrate dev --config prisma.config.<app>.ts \
   --name add_new_feature"
 
 # روش 2: Migration دستی (برای تغییرات پیچیده)
@@ -67,7 +69,7 @@ mkdir -p packages/core/database/prisma/<app>/migrations/<timestamp>_add_new_feat
 vim packages/core/database/prisma/<app>/migrations/<timestamp>_add_new_feature/migration.sql
 docker exec atlas-<app>-dev bash -c "cd /app/packages/core/database && \
   pnpm exec prisma migrate resolve --applied <timestamp>_add_new_feature \
-  --schema prisma/<app>/schema.prisma"
+  --config prisma.config.<app>.ts"
 ```
 
 ### 3. Generate Prisma Client
@@ -88,7 +90,7 @@ docker restart atlas-<app>-dev
 
 ```bash
 docker exec atlas-<app>-dev bash -c "cd /app/packages/core/database && \
-  pnpm exec prisma migrate status --schema prisma/<app>/schema.prisma"
+  pnpm exec prisma migrate status --config prisma.config.<app>.ts"
 
 # تست اپلیکیشن: لاگین، CRUD، چک خطاهای Prisma
 ```
@@ -101,7 +103,7 @@ docker exec atlas-<app>-dev bash -c "cd /app/packages/core/database && \
 - name: Run Database Migrations
   run: |
     docker exec atlas-<app>-prod bash -c "cd /app/packages/core/database && \
-      pnpm exec prisma migrate deploy --schema prisma/<app>/schema.prisma"
+      pnpm exec prisma migrate deploy --config prisma.config.<app>.ts"
 ```
 
 ### 2. دستی (اگر CI/CD نداریم)
@@ -109,7 +111,7 @@ docker exec atlas-<app>-dev bash -c "cd /app/packages/core/database && \
 ```bash
 ssh user@production-server
 docker exec atlas-<app>-prod bash -c "cd /app/packages/core/database && \
-  pnpm exec prisma migrate deploy --schema prisma/<app>/schema.prisma"
+  pnpm exec prisma migrate deploy --config prisma.config.<app>.ts"
 docker restart atlas-<app>-prod
 ```
 
@@ -172,7 +174,7 @@ DROP TABLE IF EXISTS "TableName";
 ```bash
 # راه‌حل 1: Reset database (فقط development!)
 docker exec atlas-<app>-dev bash -c "cd /app/packages/core/database && \
-  pnpm exec prisma migrate reset --schema prisma/<app>/schema.prisma"
+  pnpm exec prisma migrate reset --config prisma.config.<app>.ts"
 # راه‌حل 2: ایجاد migration برای تغییرات موجود دیتابیس
 ```
 
@@ -189,14 +191,14 @@ docker restart atlas-<app>-dev
 ```bash
 docker logs atlas-<app>-prod 2>&1 | grep -i "migration\|prisma"
 docker exec atlas-<app>-prod bash -c "cd /app/packages/core/database && \
-  pnpm exec prisma migrate status --schema prisma/<app>/schema.prisma"
+  pnpm exec prisma migrate status --config prisma.config.<app>.ts"
 
 # اگر migration نیمه‌کاره ماند:
 docker exec atlas-<app>-prod bash -c "cd /app/packages/core/database && \
   pnpm exec prisma migrate resolve --rolled-back MIGRATION_NAME \
-  --schema prisma/<app>/schema.prisma"
+  --config prisma.config.<app>.ts"
 docker exec atlas-<app>-prod bash -c "cd /app/packages/core/database && \
-  pnpm exec prisma migrate deploy --schema prisma/<app>/schema.prisma"
+  pnpm exec prisma migrate deploy --config prisma.config.<app>.ts"
 ```
 
 ## چک‌لیست قبل از Commit

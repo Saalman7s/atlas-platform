@@ -309,6 +309,10 @@ git commit -m "feat(ui): add shared UI components"
 cd /path/to/etebar
 
 # generate prisma client (اگر schema جابجا شد)
+# [منسوخ‌شده] از ۲۰۲۶-۰۷-۱۰ به بعد Prisma 7 است — `--schema` فقط با `url`دار بودن
+# schema کار می‌کند و این مسیر پایه (`prisma/schema.prisma`, بدون per-app) ظاهراً
+# دیگر استفاده نمی‌شود؛ برای اپ‌های واقعی از `--config prisma.config.<app>.ts`
+# استفاده کن (به AGENTS.md → «Prisma 7 conventions» مراجعه کن).
 node_modules/.bin/prisma generate --schema=packages/core/database/prisma/schema.prisma
 
 # restart container

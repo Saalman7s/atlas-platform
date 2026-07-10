@@ -51,7 +51,7 @@ cp services/ai-print-api/.env.example services/ai-print-api/.env
 # ۱. migration بساز (داخل dev container)
 docker exec atlas-ai-print-api-dev bash -c \
   "cd /app/packages/core/database && \
-   pnpm exec prisma migrate dev --schema prisma/ai-print/schema.prisma --name <name>"
+   pnpm exec prisma migrate dev --config prisma.config.ai-print.ts --name <name>"
 
 # ۲. generate client
 pnpm --filter @atlas/database db:generate:ai-print

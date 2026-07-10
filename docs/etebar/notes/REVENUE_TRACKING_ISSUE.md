@@ -169,7 +169,7 @@ END $$;
 ```bash
 pnpm --filter @atlas/database db:generate:etebar
 docker exec atlas-etebar-dev bash -c "cd /app/packages/core/database && \
-  pnpm exec prisma migrate dev --schema prisma/etebar/schema.prisma \
+  pnpm exec prisma migrate dev --config prisma.config.etebar.ts \
   --name add_revenue_model"
 ```
 

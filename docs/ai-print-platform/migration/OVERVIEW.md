@@ -423,7 +423,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 |-------|------|---------|
 | Dashboard | Next.js 16 + React 19 + Tailwind 4 + Metronic | latest |
 | API | NestJS 11 | latest |
-| ORM (API) | Prisma 6.10.1 (datasource URL) | pinned |
+| ORM (API) | Prisma 7 + driver adapter (`@prisma/adapter-pg`), datasource URL in `prisma.config.ts` | `*` (always latest — see `AGENTS.md`) |
 | Database | PostgreSQL 18 (مشترک — DB مجزا) | latest |
 | Queue | BullMQ 5 | latest |
 | Queue Backend | Redis 7 (مشترک) | latest |
