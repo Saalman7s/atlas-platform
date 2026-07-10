@@ -1,6 +1,6 @@
 # Feature: Provider Settings per Tenant
 
-> وضعیت: 🔲 TODO | اولویت: بالا
+> وضعیت: ✅ کامل، شامل دکمه‌ی تست اتصال (طبق `tasks/TASKS.md`/`tasks/FINAL_MVP_TASKS.md` — این header دستی sync نشده بود)
 
 ---
 

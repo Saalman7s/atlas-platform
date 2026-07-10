@@ -3,6 +3,7 @@
 ## 📖 Quick Navigation
 
 - **تازه وارد شدید؟** → [`README.md`](./README.md)
+- **آخرین وضعیت و کار بعدی؟** → [`ROADMAP.md`](./ROADMAP.md)
 - **زمینه پروژه، مدل داده، قواعد؟** → [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md)
 - **می‌خواهید deploy کنید؟** → [`deployment/CHECKLIST.md`](./deployment/CHECKLIST.md)
 - **task جدید می‌خواهید؟** → [`tasks/TASKS.md`](./tasks/TASKS.md)
@@ -15,6 +16,7 @@
 | فایل | توضیح |
 |------|-------|
 | [`README.md`](./README.md) | معرفی، پورت‌ها، dev setup |
+| [`ROADMAP.md`](./ROADMAP.md) | خلاصه‌ی وضعیت پیاده‌سازی: تکمیل‌شده و کار بعدی |
 | [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) | مرجع نهایی معماری/مدل داده/قواعد کسب‌وکار |
 
 ### 🚀 deployment/

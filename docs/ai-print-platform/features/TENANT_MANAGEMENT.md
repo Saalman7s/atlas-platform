@@ -1,6 +1,6 @@
 # Feature: Tenant Management از داشبورد
 
-> وضعیت: 🔲 TODO | اولویت: بالا
+> وضعیت: ✅ کامل (طبق `tasks/TASKS.md`/`tasks/FINAL_MVP_TASKS.md` — این header دستی sync نشده بود)
 
 ---
 
