@@ -6,7 +6,13 @@
 
 ## ⚠️ قوانین اجباری — قبل از هر چیز بخوانید
 
-> ⛔ **قانون ۰ (اولویت بر همه‌ی قوانین زیر):** قبل از کپی هر کامپوننت پایه از `vendor/metronic/`، اول `packages/core/ui/components` را چک کن — اگر معادلش آنجا هست از `@atlas/ui` ایمپورت کن، کپی لوکال نساز. جزئیات و وضعیت فعلی تکرار بین اپ‌ها: [`AGENT_TEMPLATE.md`](./AGENT_TEMPLATE.md) و [`UI_CONSOLIDATION_PLAN.md`](./UI_CONSOLIDATION_PLAN.md).
+> ⛔ **قانون ۰ (اولویت بر همه‌ی قوانین زیر):** پلن یکپارچه‌سازی UI کامل شده — هر ۵ اپ الان **صفر fork لوکال** از `@atlas/ui` دارند. قبل از کپی هر کامپوننت از `vendor/metronic/`، اول `packages/core/ui/components` را چک کن — اگر معادلش آنجا هست از `@atlas/ui` ایمپورت کن، **هرگز کپی لوکال نساز**، حتی برای «فقط یک تنظیم کوچیک». اگر کامپوننت/hook عمومیه (بدون منطق تجاری مخصوص یک اپ)، مستقیم در `packages/core/ui` بسازش. اگر یک فایل رو در دو اپ (نه فقط core) پیدا کردی، همون لحظه centralize کن، منتظر نوبت اون اپ نمون. جزئیات و درس‌های واقعی این پروژه: [`AGENT_TEMPLATE.md`](./AGENT_TEMPLATE.md) (قوانین ۱۱ تا ۱۴) و [`UI_CONSOLIDATION_PLAN.md`](./UI_CONSOLIDATION_PLAN.md).
+>
+> **چهار زیرقانونِ کشف‌شده حین اجرای این پلن** (شرح کامل با مثال واقعی در `UI_CONSOLIDATION_PLAN.md`):
+> 1. **معیار هر اختلاف، خود Metronic upstream است** (`vendor/metronic/metronic-tailwind-react-{starter-kit,concepts,demos}`) — نه اینکه چند اپ روی یک نسخه توافق دارن (توافق چند اپ اثبات درستی نیست).
+> 2. **RTL سراسریه** (`<html dir="rtl">` در `app/layout.tsx`) — هرگز `dir="rtl"` را داخل یک کامپوننت `@atlas/ui` هاردکد نکن.
+> 3. **رشته‌های داخل `packages/core/ui` باید انگلیسیِ اصلی Metronic بمونن** — با `useTranslation()` (`react-i18next`) + `defaultValue` انگلیسی بپیچشون؛ ترجمه‌ی فارسی رو در `apps/<app>/i18n/messages/fa.json` زیر namespace `atlasUi` اضافه کن، نه داخل خود کامپوننت.
+> 4. **بخش متغیر رو generic کن، نه duplicate** — اگه یک کامپوننت مشترک به تنظیم/مقدار متفاوت در هر اپ نیاز داره (مثل `SettingsProvider`)، prop/generic بگیر، نه کپی کامل فایل در هر اپ.
 
 ### قانون ۱: هر صفحه جدید باید از یک صفحه موجود مترونیک کپی شود
 - قبل از ایجاد هر صفحه، ابتدا در `vendor/metronic/` معادل آن را پیدا کن.
@@ -29,7 +35,7 @@
 
 ### قانون ۵: سازگاری با نسخه‌های آینده مترونیک
 - از کلاس‌های Tailwind مستقیم استفاده نکن جایی که مترونیک از کامپوننت استفاده کرده.
-- Import‌ها را از کامپوننت‌های `@/components/ui/` بگیر نه inline class.
+- Import‌ها را از `@atlas/ui` بگیر (نه `@/components/ui/...` لوکال، نه inline class).
 - هیچ style سفارشی (`style={{}}`) اضافه نکن مگر ضرورت کامل داشته باشد.
 - از token‌های طراحی مترونیک (`text-foreground`, `bg-card`, `border-border`, ...) استفاده کن نه رنگ‌های هاردکد.
 
@@ -214,12 +220,12 @@ supplier-import/
 
 ## کامپوننت‌های پایه (UI Components)
 
-همه کامپوننت‌ها از `@/components/ui/` ایمپورت شوند. کپی از:
+همه کامپوننت‌ها از `@atlas/ui` ایمپورت شوند. کپی از:
 `vendor/metronic/metronic-tailwind-react-demos/components/ui/`
 
 ### Button
 ```tsx
-import { Button } from '@/components/ui/button'
+import { Button } from '@atlas/ui'
 
 // variants: primary | mono | destructive | secondary | outline | dashed | ghost | dim | foreground | inverse
 // size: lg | md | sm | icon
@@ -235,7 +241,7 @@ import { Button } from '@/components/ui/button'
 
 ### Badge
 ```tsx
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@atlas/ui'
 
 // variants: primary | secondary | success | warning | info | destructive | outline | gray | dark
 // appearance: default | light | outline | ghost | stroke
@@ -247,7 +253,7 @@ import { Badge } from '@/components/ui/badge'
 
 ### Card
 ```tsx
-import { Card, CardHeader, CardContent, CardFooter, CardTable } from '@/components/ui/card'
+import { Card, CardHeader, CardContent, CardFooter, CardTable } from '@atlas/ui'
 
 // variant: default | accent
 // CardHeader: خط جداکننده پایین
@@ -270,17 +276,17 @@ import { Card, CardHeader, CardContent, CardFooter, CardTable } from '@/componen
 
 ### DataGrid (جدول با pagination سمت سرور)
 ```tsx
-import { DataGrid } from '@/components/ui/data-grid'
-import { DataGridTable } from '@/components/ui/data-grid-table'
-import { DataGridPagination } from '@/components/ui/data-grid-pagination'
-import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header'
+import { DataGrid } from '@atlas/ui'
+import { DataGridTable } from '@atlas/ui'
+import { DataGridPagination } from '@atlas/ui'
+import { DataGridColumnHeader } from '@atlas/ui'
 ```
 
 **مرجع پیاده‌سازی:** `vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/components/user-list.tsx`
 
 ### Toolbar
 ```tsx
-import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 
 <Toolbar>
   <ToolbarHeading>
@@ -295,7 +301,7 @@ import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/compone
 
 ### Container
 ```tsx
-import { Container } from '@/components/common/container'
+import { Container } from '@atlas/ui'
 
 // width: fixed (max-w-[1320px]) | fluid
 <Container>...</Container>
@@ -303,7 +309,7 @@ import { Container } from '@/components/common/container'
 
 ### Tabs
 ```tsx
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@atlas/ui'
 
 // TabsList variant: default | line | pill
 <Tabs defaultValue="tab1">
@@ -317,7 +323,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 
 ### Sheet (Drawer)
 ```tsx
-import { Sheet, SheetContent, SheetHeader, SheetBody, SheetFooter } from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetHeader, SheetBody, SheetFooter } from '@atlas/ui'
 
 // side: left | right | top | bottom
 // در RTL: side="left" برای drawer از چپ (end)
@@ -334,14 +340,14 @@ import { Sheet, SheetContent, SheetHeader, SheetBody, SheetFooter } from '@/comp
 ### Stepper (فرم چند مرحله‌ای)
 ```tsx
 import { Stepper, StepperNav, StepperItem, StepperTrigger,
-         StepperIndicator, StepperTitle, StepperContent, StepperSeparator } from '@/components/ui/stepper'
+         StepperIndicator, StepperTitle, StepperContent, StepperSeparator } from '@atlas/ui'
 ```
 
 **مرجع:** `apps/etebar/app/dashboard/credits/_components/credit-form.tsx`
 
 ### KeenIcons
 ```tsx
-import { KeenIcon } from '@/components/ui/keenicons'
+import { KeenIcon } from '@atlas/ui'
 // لیست کامل: vendor/metronic/metronic-tailwind-react-demos/components/keenicons/
 <KeenIcon icon="user" className="size-4" />
 <KeenIcon icon="home-2" />
@@ -363,8 +369,8 @@ import { Toaster } from 'sonner'
 مترونیک از `toast.custom()` + کامپوننت `<Alert>` استفاده می‌کند:
 ```tsx
 import { toast } from 'sonner'
-import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Alert, AlertIcon, AlertTitle } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 
 // موفقیت
 toast.custom(
@@ -407,7 +413,7 @@ toast.info('اطلاعیه')
 ## کامپوننت Alert (standalone)
 
 ```tsx
-import { Alert, AlertIcon, AlertTitle, AlertDescription } from '@/components/ui/alert'
+import { Alert, AlertIcon, AlertTitle, AlertDescription } from '@atlas/ui'
 // Source: vendor/metronic/metronic-tailwind-react-demos/components/ui/alert.tsx
 
 // variants: secondary | primary | destructive | success | info | mono | warning
@@ -430,7 +436,7 @@ import {
   AlertDialog, AlertDialogTrigger, AlertDialogContent,
   AlertDialogHeader, AlertDialogTitle, AlertDialogDescription,
   AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
-} from '@/components/ui/alert-dialog'
+} from '@atlas/ui'
 // Source: vendor/metronic/metronic-tailwind-react-demos/components/ui/alert-dialog.tsx
 
 <AlertDialog>
@@ -455,7 +461,7 @@ import {
 ## Form (react-hook-form wrapper)
 
 ```tsx
-import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form'
+import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from '@atlas/ui'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 // Source: vendor/metronic/metronic-tailwind-react-demos/components/ui/form.tsx
@@ -484,9 +490,9 @@ const form = useForm<CreateSchema>({ resolver: zodResolver(createSchema) })
 ## Input / Select / Textarea
 
 ```tsx
-import { Input } from '@/components/ui/input'
-import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
+import { Input } from '@atlas/ui'
+import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '@atlas/ui'
+import { Textarea } from '@atlas/ui'
 
 // Input — sizes: lg | md (default) | sm
 <Input size="md" placeholder="متن" />
@@ -511,7 +517,7 @@ import { Textarea } from '@/components/ui/textarea'
 import {
   Dialog, DialogTrigger, DialogContent,
   DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose,
-} from '@/components/ui/dialog'
+} from '@atlas/ui'
 // Source: vendor/metronic/metronic-tailwind-react-demos/components/ui/dialog.tsx
 // variants: default | fullscreen
 
@@ -536,7 +542,7 @@ import {
 ## Tooltip
 
 ```tsx
-import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
+import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@atlas/ui'
 // Source: vendor/metronic/metronic-tailwind-react-demos/components/ui/tooltip.tsx
 // variants: light | dark (پیش‌فرض dark)
 
@@ -558,7 +564,7 @@ import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/comp
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
   DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel,
-} from '@/components/ui/dropdown-menu'
+} from '@atlas/ui'
 // Source: vendor/metronic/metronic-tailwind-react-demos/components/ui/dropdown-menu.tsx
 
 <DropdownMenu>
@@ -581,7 +587,7 @@ import {
 ### Breadcrumb
 ```tsx
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink,
-         BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
+         BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@atlas/ui'
 ```
 
 ### Navbar (زیرصفحه با تب‌های navigational)
@@ -592,7 +598,7 @@ import { Navbar, NavbarActions } from '@/components/layouts/navbar/navbar'
 
 ### UserHero (header پروفایل)
 ```tsx
-import { UserHero } from '@/components/common/user-hero'
+import { UserHero } from '@atlas/ui'
 // مرجع: vendor/metronic/metronic-tailwind-react-demos/app/components/partials/common/user-hero.tsx
 ```
 
@@ -646,7 +652,7 @@ import { UserHero } from '@/components/common/user-hero'
 - **هرگز** CSS مترونیک را override نکن — از design token استفاده کن
 - **هرگز** کامپوننت مترونیک را patch نکن — اگر رفتار متفاوت نیاز داری، wrapper بساز
 - هنگام آپدیت مترونیک، ابتدا `vendor/metronic/` را آپدیت کن، سپس diff بگیر و تغییرات را در پروژه اعمال کن
-- از نام کلاس‌های مترونیک مستقیم در JSX استفاده نکن — فقط از کامپوننت‌های `@/components/ui/` استفاده کن تا با آپدیت خودکار sync بماند
+- از نام کلاس‌های مترونیک مستقیم در JSX استفاده نکن — فقط از کامپوننت‌های `@atlas/ui` استفاده کن تا با آپدیت خودکار sync بماند
 - اگر کامپوننتی از مترونیک کپی شده، در بالای فایل مسیر منبع را ثبت کن:
   ```tsx
   // Source: vendor/metronic/metronic-tailwind-react-demos/components/ui/data-grid.tsx
@@ -656,17 +662,19 @@ import { UserHero } from '@/components/common/user-hero'
 
 ## File Upload (آپلود فایل)
 
-مترونیک از `use-file-upload` hook برای مدیریت drag-and-drop آپلود استفاده می‌کند.
+**دو چیز متفاوت زیر یک اسم مشابه هستن — قاطی‌شون نکن:**
+1. `useFileUpload` (این بخش): hook خودِ Metronic برای مدیریت state درگ‌اند‌دراپ (انتخاب/حذف فایل، پیش‌نمایش، اعتبارسنجی) — **هیچ آپلود واقعی به شبکه انجام نمی‌ده**. از `@atlas/ui` ایمپورت می‌شه.
+2. `FileUpload` (کامپوننت آماده) + `useS3FileUpload`/`useMultiS3FileUpload` (هوک‌ها): ویجت اختصاصی Atlas که واقعاً فایل رو به S3 آپلود می‌کنه (از طریق `/api/upload`). این‌ها هم از `@atlas/ui` میان ولی مختص Atlas‌ان، نه از Metronic. اگه اپت مسیر `/api/upload` رو با همین قرارداد (`FormData` با `file`/`bucket`/`folder`، پاسخ `{success, data: {url, fileName, ...}}`) پیاده کرده، مستقیم از `<FileUpload bucket="..." folder="..." onUploadComplete={...} />` استفاده کن، نه اینکه از صفر بسازیش.
+
+### ۱. `useFileUpload` مترونیک (فقط مدیریت state، بدون آپلود شبکه‌ای)
 
 ```tsx
-// Hook باید از demos کپی شود:
-// Source: vendor/metronic/metronic-tailwind-react-demos/hooks/use-file-upload.ts
 import {
   formatBytes,
   useFileUpload,
   type FileMetadata,
   type FileWithPreview,
-} from '@/hooks/use-file-upload'
+} from '@atlas/ui'
 
 const [
   { isDragging, errors },
@@ -696,7 +704,21 @@ const [
 </div>
 ```
 
-> **نکته:** کامپوننت `file-upload.tsx` در `components/ui/` خالی است. پیاده‌سازی کامل در `hooks/use-file-upload.ts` است.  
+### ۲. `FileUpload` ویجت آپلود واقعی به S3 (اختصاصی Atlas)
+
+```tsx
+import { FileUpload } from '@atlas/ui'
+
+<FileUpload
+  bucket="invoices"
+  folder="2025/04"
+  accept="application/pdf,image/*"
+  maxSize={10}
+  autoUpload
+  onUploadComplete={(url, fileName) => form.setValue('invoiceFileUrl', url)}
+/>
+```
+
 > برای صفحه import ساده (CSV/Excel)، می‌توان از `<Textarea>` + `<Button>` نیز استفاده کرد — مرجع: `vendor/metronic/metronic-tailwind-react-demos/app/(protected)/account/members/import-members/`
 
 ---
@@ -704,8 +726,8 @@ const [
 ## Avatar / AvatarGroup
 
 ```tsx
-import { Avatar, AvatarImage, AvatarFallback, AvatarStatus } from '@/components/ui/avatar'
-import { AvatarGroup } from '@/components/ui/avatar-group'
+import { Avatar, AvatarImage, AvatarFallback, AvatarStatus } from '@atlas/ui'
+import { AvatarGroup } from '@atlas/ui'
 // Source: vendor/metronic/metronic-tailwind-react-demos/components/ui/avatar.tsx
 
 // AvatarStatus variants: online | offline | busy | away
@@ -727,10 +749,10 @@ import { AvatarGroup } from '@/components/ui/avatar-group'
 ## Checkbox / Switch / RadioGroup
 
 ```tsx
-import { Checkbox } from '@/components/ui/checkbox'
-import { Switch } from '@/components/ui/switch'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { Label } from '@/components/ui/label'
+import { Checkbox } from '@atlas/ui'
+import { Switch } from '@atlas/ui'
+import { RadioGroup, RadioGroupItem } from '@atlas/ui'
+import { Label } from '@atlas/ui'
 
 // Checkbox با Label
 <div className="flex items-center gap-2">
@@ -758,8 +780,8 @@ import { Label } from '@/components/ui/label'
 ## Skeleton / Progress
 
 ```tsx
-import { Skeleton } from '@/components/ui/skeleton'
-import { Progress } from '@/components/ui/progress'
+import { Skeleton } from '@atlas/ui'
+import { Progress } from '@atlas/ui'
 // Source: vendor/metronic/metronic-tailwind-react-demos/components/ui/skeleton.tsx
 
 // Skeleton — loading placeholder
@@ -775,7 +797,7 @@ import { Progress } from '@/components/ui/progress'
 ## Badge — مرجع کامل variants
 
 ```tsx
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@atlas/ui'
 // Source: vendor/metronic/metronic-tailwind-react-demos/components/ui/badge.tsx
 
 // variant: primary | secondary | success | warning | info | outline | destructive
@@ -802,7 +824,7 @@ import { Badge } from '@/components/ui/badge'
 import {
   ChartContainer, ChartTooltip, ChartTooltipContent,
   type ChartConfig,
-} from '@/components/ui/chart'
+} from '@atlas/ui'
 // Source: vendor/metronic/metronic-tailwind-react-demos/components/ui/chart.tsx
 // Dependency: pnpm add recharts
 
@@ -828,7 +850,7 @@ const chartConfig: ChartConfig = {
 
 ```tsx
 // در layout.tsx:
-import { Toaster } from '@/components/ui/sonner'  // ← wrapper مترونیک (نه 'sonner')
+import { Toaster } from '@atlas/ui'  // ← wrapper مترونیک (نه 'sonner')
 <Toaster position="top-center" closeButton dir="rtl" />
 ```
 
@@ -914,7 +936,7 @@ import {
   AccordionMenuLabel, AccordionMenuSub, AccordionMenuSubContent,
   AccordionMenuSubTrigger, AccordionMenuIndicator,
   AccordionMenuSeparator, type AccordionMenuClassNames,
-} from '@/components/ui/accordion-menu'
+} from '@atlas/ui'
 // Source: vendor/metronic/metronic-tailwind-react-demos/components/ui/accordion-menu.tsx
 
 // ساختار menu config:
@@ -970,7 +992,7 @@ const classNames: AccordionMenuClassNames = {
 import {
   Menubar, MenubarMenu, MenubarTrigger, MenubarContent,
   MenubarItem, MenubarSub, MenubarSubTrigger, MenubarSubContent,
-} from '@/components/ui/menubar'
+} from '@atlas/ui'
 // Source: vendor/metronic/metronic-tailwind-react-demos/components/ui/menubar.tsx
 
 <Menubar className="border-0 bg-transparent p-0">
@@ -1001,7 +1023,7 @@ import {
 import {
   NavigationMenu, NavigationMenuList, NavigationMenuItem,
   NavigationMenuTrigger, NavigationMenuContent, NavigationMenuLink,
-} from '@/components/ui/navigation-menu'
+} from '@atlas/ui'
 // Source: vendor/metronic/metronic-tailwind-react-demos/components/ui/navigation-menu.tsx
 
 // مرجع کامل:
@@ -1134,8 +1156,8 @@ const { isActive, hasActiveChild } = useMenu(pathname)
 
 ```tsx
 // Source: vendor/metronic/metronic-tailwind-react-demos/hooks/use-mobile.tsx
-// در etebar موجود است: apps/etebar/hooks/use-mobile.tsx
-import { useIsMobile } from '@/hooks/use-mobile'
+// مرکزی شده در @atlas/ui
+import { useIsMobile } from '@atlas/ui'
 
 const isMobile = useIsMobile()  // true زیر 992px
 // در layout: شرط نمایش sidebar به عنوان Sheet در موبایل
@@ -1171,8 +1193,8 @@ useBodyClass(`
 
 ```tsx
 // Source: vendor/metronic/metronic-tailwind-react-demos/hooks/use-copy-to-clipboard.ts
-// در etebar موجود است: apps/etebar/hooks/use-copy-to-clipboard.ts
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+// مرکزی شده در @atlas/ui
+import { useCopyToClipboard } from '@atlas/ui'
 
 const { isCopied, copyToClipboard } = useCopyToClipboard({ timeout: 2000 })
 
@@ -1190,8 +1212,8 @@ const { isCopied, copyToClipboard } = useCopyToClipboard({ timeout: 2000 })
 
 ```tsx
 // Source: vendor/metronic/metronic-tailwind-react-demos/hooks/use-mounted.ts
-// در etebar موجود نیست — اگر نیاز به client-only render داشتی اضافه کن
-import { useMounted } from '@/hooks/use-mounted'
+// مرکزی شده در @atlas/ui
+import { useMounted } from '@atlas/ui'
 
 const mounted = useMounted()
 if (!mounted) return null  // یا skeleton
@@ -1229,7 +1251,7 @@ const isSticky = scrollY > 200
 // Source: vendor/metronic/metronic-tailwind-react-demos/hooks/use-slider-input.ts
 // در etebar موجود نیست
 import { useSliderInput } from '@/hooks/use-slider-input'
-import { Slider } from '@/components/ui/slider'
+import { Slider } from '@atlas/ui'
 
 const { sliderValues, inputValues, handleSliderChange, handleInputChange, validateAndUpdateValue } =
   useSliderInput({ minValue: 0, maxValue: 10_000_000, initialValue: [0, 10_000_000] })
@@ -1343,7 +1365,7 @@ getHeight(ref.current)  // height + marginTop + marginBottom
 - [ ] صفحه از یک مرجع مترونیک کپی شده (مسیر مرجع در کامنت اول فایل)
 - [ ] هیچ المانی از قالب مترونیک حذف نشده
 - [ ] ساختار فولدر با مترونیک هم‌تراز است
-- [ ] import‌ها از `@/components/ui/` هستند نه inline style
+- [ ] import‌ها از `@atlas/ui` هستند نه inline style
 - [ ] تاریخ‌ها جلالی هستند (`toJalali`)
 - [ ] RTL: از `start`/`end` استفاده شده
 - [ ] `npx tsc --noEmit` بدون خطا است
@@ -1377,7 +1399,7 @@ getHeight(ref.current)  // height + marginTop + marginBottom
 ## Tabs — variants کامل
 
 ```tsx
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@atlas/ui'
 // variant: default (با پس‌زمینه) | line (زیرخط — پرکاربردترین) | button
 // size: lg | md | sm | xs
 // shape: default | pill
@@ -1402,7 +1424,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import {
   Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle,
   DialogDescription, DialogBody, DialogFooter, DialogClose,
-} from '@/components/ui/dialog'
+} from '@atlas/ui'
 
 <Dialog>
   <DialogTrigger asChild><Button>باز کن</Button></DialogTrigger>
@@ -1430,7 +1452,7 @@ import {
 import {
   Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle,
   SheetBody, SheetFooter, SheetClose,
-} from '@/components/ui/sheet'
+} from '@atlas/ui'
 
 // در RTL:
 // side="left"  → drawer فرم از انتهای صفحه (end/چپ)
@@ -1557,10 +1579,10 @@ import { Starter } from '@/components/partials/common/starter'
 ```tsx
 // apps/etebar/app/dashboard/error.tsx — نمونه موجود در پروژه
 'use client'
-import { Container } from '@/components/common/container'
-import { Alert, AlertIcon, AlertTitle, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Container } from '@atlas/ui'
+import { Alert, AlertIcon, AlertTitle, AlertDescription } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
@@ -1583,7 +1605,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
 ```tsx
 // app/not-found.tsx
 import Link from 'next/link'
-import { Button } from '@/components/ui/button'
+import { Button } from '@atlas/ui'
 
 export default function NotFound() {
   return (
@@ -1607,7 +1629,7 @@ export default function NotFound() {
 
 ```tsx
 'use client'
-import { Button } from '@/components/ui/button'
+import { Button } from '@atlas/ui'
 
 export default function GlobalError({ reset }: { reset: () => void }) {
   return (
@@ -1649,18 +1671,19 @@ const [showWelcome, setShowWelcome] = useState(isFirstLogin)
 ### ScreenLoader — full screen (قبل از initialize)
 
 ```tsx
-import { ScreenLoader } from '@/components/common/screen-loader'
+import { ScreenLoader } from '@atlas/ui'
 // Source: vendor/metronic/metronic-tailwind-react-demos/components/common/screen-loader.tsx
-// نمایش: لوگو + متن Loading در مرکز صفحه (fixed inset-0 z-50)
+// نمایش: لوگو + متن Loading (ترجمه‌شده با i18n) در مرکز صفحه (fixed inset-0 z-50)
 // کاربرد: در layout.tsx قبل از اینکه layout-initialized class اضافه شود
+// src (اختیاری): مسیر لوگوی اپ، پیش‌فرض generic Metronic — هرگز لوگوی یک اپ خاص رو در core هاردکد نکن
 
-{!isLayoutInitialized && <ScreenLoader />}
+{!isLayoutInitialized && <ScreenLoader src="/media/app/mini-logo.svg" />}
 ```
 
 ### ContentLoader — داخل صفحه
 
 ```tsx
-import { ContentLoader } from '@/components/common/content-loader'
+import { ContentLoader } from '@atlas/ui'
 // Source: vendor/metronic/metronic-tailwind-react-demos/components/common/content-loader.tsx
 // نمایش: spinner انیمیشن + متن Loading، وسط‌چین
 
@@ -1739,8 +1762,8 @@ import { ContentLoader } from '@/components/common/content-loader'
 هر صفحه dashboard از این ساختار پیروی می‌کند:
 
 ```tsx
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 // Container: width='fixed' (max-w-[1320px]) | 'fluid' — از settings.container پیروی می‌کند
 // Toolbar: flex row با justify-between، همیشه داخل Container
 
@@ -1763,5 +1786,33 @@ export default function MyPage() {
     </>
   )
 }
+```
+
+### SettingsProvider — پیش‌نیاز `Container`
+
+`Container` مقدار `width` رو از `useSettings()` می‌خونه (هر دو در `@atlas/ui`، generic روی `initialSettings`). بدون mount‌کردن provider، `useSettings()` throw می‌کنه. هر اپ باید در root layout خودش این رو داشته باشه:
+
+```tsx
+// apps/<app>/config/settings.config.ts
+export interface Settings {
+  container: 'fixed' | 'fluid'
+  layout: string
+  layouts: { demo1: { sidebarCollapse: boolean; sidebarTheme: 'light' | 'dark' } }
+}
+export const APP_SETTINGS: Settings = {
+  layout: 'demo1', // مطابق دموی Metronic که این اپ ازش استفاده می‌کنه (etebar/mizban/payroll = demo1، ai-print = demo8)
+  container: 'fixed',
+  layouts: { demo1: { sidebarCollapse: false, sidebarTheme: 'light' } },
+}
+```
+
+```tsx
+// apps/<app>/app/providers.tsx (یا هرجا که سایر Providerها mount می‌شن)
+import { SettingsProvider } from '@atlas/ui'
+import { APP_SETTINGS } from '@/config/settings.config'
+
+<SettingsProvider initialSettings={APP_SETTINGS}>
+  {/* بقیه‌ی providerها */}
+</SettingsProvider>
 ```
 

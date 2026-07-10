@@ -5,19 +5,27 @@
 
 ## ⛔ قوانین سخت — نقض‌ناپذیر
 
+> **وضعیت (۲۰۲۶-۰۷-۱۰):** پلن یکپارچه‌سازی UI کامل اجرا شده — هر ۵ اپ الان **صفر fork لوکال** از `@atlas/ui` دارند. یعنی قانون ۰ دیگر شرطی نیست: هیچ‌وقت `apps/<app>/components/ui/*.tsx` یا `apps/<app>/components/common/*.tsx` نساز، چون معادلش **همیشه** باید در `@atlas/ui` باشه (یا باید اضافه‌ش کنی اونجا). جزئیات کامل و درس‌های این پروژه: [`UI_CONSOLIDATION_PLAN.md`](./UI_CONSOLIDATION_PLAN.md).
+
 | # | قانون | توضیح |
 |---|-------|-------|
-| 0 | **اول `packages/core/ui` را چک کن** | قبل از کپی هر کامپوننت از `vendor/metronic/`، اول در `packages/core/ui/components/ui` و `components/common` بگرد. اگر هست → از `@atlas/ui` ایمپورت کن، **هرگز کپی لوکال نساز**. اگر کامپوننت عمومی است (بدون منطق تجاری مخصوص یک اپ) → آن را در `packages/core/ui` اضافه کن، نه در اپ. جزئیات و وضعیت فعلی تکرارها: [`UI_CONSOLIDATION_PLAN.md`](./UI_CONSOLIDATION_PLAN.md) |
+| 0 | **همه‌چیز مشترک از `@atlas/ui` — همیشه** | قبل از هر چیز در `packages/core/ui/components/{ui,common}` بگرد. اگر معادلش هست → از `@atlas/ui` ایمپورت کن، **هرگز کپی لوکال نساز**، حتی برای «تنظیم جزئی». اگر کامپوننت/hook عمومیه (بدون منطق تجاری مخصوص یک اپ) → مستقیم در `packages/core/ui` بسازش، نه در اپ. اگر بعد از ساختن یک فایل لوکال متوجه شدی که اپ دیگه‌ای هم دقیقاً همینو داره (نه فقط شبیه) → همون لحظه هر دو رو حذف کن و نسخه‌ی مشترک رو در core بساز؛ منتظر «نوبت» اون اپ نمون. |
 | 1 | **کپی، نه بازنویسی** | هر صفحه باید از معادل مترونیک در `vendor/metronic/` کپی شود |
 | 2 | **هیچ چیز حذف نشود** | المان‌های بلااستفاده را با `{/* TODO */}` کامنت کن، حذف نکن |
 | 3 | **ساختار فولدر مثل مترونیک** | فایل‌های کمکی (types, hooks, forms) کنار صفحه قرار بگیرند |
 | 4 | **dependency‌ها کپی شوند** | کامپوننت ناموجود را از `vendor/metronic/.../components/` کپی کن |
-| 5 | **import فقط از `@/components/ui/`** | هرگز از inline class یا `style={{}}` استفاده نکن |
+| 5 | **import فقط از `@atlas/ui`** (نه `@/components/ui/`، نه inline class/`style={{}}`) | استثنا: کامپوننت واقعاً مختص یک اپ و بدون معادل در core |
 | 6 | **رنگ از design token** | `text-foreground`, `bg-card`, `border-border` — نه رنگ هاردکد |
 | 7 | **تاریخ همیشه جلالی** | `import { toJalali, toJalaliDateTime } from '@atlas/persian-date'` |
 | 8 | **RTL: start/end** | `ps-4` نه `pl-4`، `me-2` نه `mr-2` |
 | 9 | **مسیر مرجع در کامنت** | اول هر فایل کپی‌شده: `// Source: vendor/metronic/...` |
 | 10 | **typecheck پاک** | `cd apps/etebar && npx tsc --noEmit` باید بدون خطا باشد |
+| 11 | **معیار هر اختلاف: خود Metronic upstream** | وقتی نسخه‌ی لوکال یک اپ با `@atlas/ui` فرق داره، **هرگز فرض نکن اپ درسته** (حتی اگه چند اپ روی همون نسخه توافق داشته باشن — توافق چند اپ اثبات درستی نیست، همه ممکنه از یک منبع اشتباه کپی شده باشن). `vendor/metronic/metronic-tailwind-react-{starter-kit,concepts,demos}` رو مستقیم چک کن و اونو معیار بگیر. |
+| 12 | **RTL سراسریه، نه per-component** | جهت‌گیری راست‌به‌چپ فقط یک‌بار در `<html dir="rtl">` (در `app/layout.tsx`) تنظیم می‌شه. هرگز `dir="rtl"` رو داخل یک کامپوننت `@atlas/ui` هاردکد نکن. |
+| 13 | **رشته‌های داخل `packages/core/ui` باید انگلیسی Metronic بمونن** | متن‌های hardcoded داخل کامپوننت‌های مشترک را با `useTranslation()` از `react-i18next` بپیچ، با `defaultValue` انگلیسیِ اصلی Metronic (نه فارسی). ترجمه‌ی فارسی رو به `apps/<app>/i18n/messages/fa.json` زیر namespace مشترک `atlasUi` اضافه کن، نه داخل خود کامپوننت. دلیل: اگه فارسی رو در فایل مشترک هاردکد کنیم، merge با نسخه‌های بعدی Metronic سخت می‌شه. |
+| 14 | **وابستگی‌های app-specific را generic کن، نه duplicate** | اگه یک کامپوننت مشترک به یک مقدار/تنظیم متفاوت در هر اپ نیاز داره (مثل `SettingsProvider`)، بخشِ متغیر رو به‌صورت prop/generic بگیر و کامپوننت رو در `packages/core/ui` نگه دار — **کپی کامل فایل در هر اپ راه‌حل آخره، نه اول**. |
+
+**قوانین ۱۱ تا ۱۴ همه از اشتباهاتی اومدن که واقعاً در این پروژه رخ دادن** — جزئیات کامل با مثال واقعی در [`UI_CONSOLIDATION_PLAN.md`](./UI_CONSOLIDATION_PLAN.md).
 
 ---
 
@@ -104,7 +112,7 @@ feature/
 
 ### DataGrid (جدول سمت‌سرور)
 ```tsx
-import { DataGrid } from '@/components/ui/data-grid'
+import { DataGrid } from '@atlas/ui'
 // مرجع: vendor/metronic/.../components/ui/data-grid.tsx
 // الزامی: columns, data, pagination, onFetchData
 // پشتیبانی: loading, rowSelect, toolbar slot
@@ -112,6 +120,8 @@ import { DataGrid } from '@/components/ui/data-grid'
 
 ### Container + Toolbar (الگوی هر صفحه)
 ```tsx
+import { Container, Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
+
 <Container>
   <Toolbar>
     <ToolbarHeading>
@@ -126,6 +136,8 @@ import { DataGrid } from '@/components/ui/data-grid'
   {/* محتوای اصلی */}
 </Container>
 ```
+
+> `Container` عرضش (`fixed`/`fluid`) رو از `useSettings()` می‌خونه (`@atlas/ui`، generic روی `initialSettings`). هر اپ باید در root layout خودش `<SettingsProvider initialSettings={APP_SETTINGS}>` رو mount کرده باشه — `APP_SETTINGS` از `apps/<app>/config/settings.config.ts` میاد (اگه نداره، از یک اپ دیگه کپی کن و مقادیر layout رو مطابق دموی خودت تنظیم کن).
 
 ### Sheet (Drawer/فرم)
 ```tsx
@@ -234,7 +246,9 @@ import { KeenIcon } from '@/components/keenicons'
 
 - [ ] مسیر مرجع مترونیک در کامنت اول فایل: `// Source: vendor/metronic/...`
 - [ ] هیچ المانی از قالب مترونیک حذف نشده (بلااستفاده‌ها `{/* TODO */}`)
-- [ ] import‌ها از `@/components/ui/` — نه inline style/class
+- [ ] import‌های کامپوننت پایه از `@atlas/ui` هستند — نه `@/components/ui/...`/`@/components/common/...` لوکال، نه inline style/class
+- [ ] اگه کامپوننت/hook جدیدی به `packages/core/ui` اضافه کردی: هیچ رشته‌ی فارسی هاردکد داخلش نیست (از `useTranslation()` + `defaultValue` انگلیسی استفاده شده) و `dir="rtl"` هاردکد نشده
+- [ ] اگه یک اختلاف بین اپ و `@atlas/ui` پیدا کردی، قبل از تصمیم، خود `vendor/metronic/` رو چک کردی (نه صرفاً مقایسه‌ی اپ‌ها با هم)
 - [ ] تمام تاریخ‌ها: `toJalali` / `toJalaliDateTime`
 - [ ] RTL: کلاس‌های `start`/`end` به‌جای `left`/`right`
 - [ ] Button: فقط variants مجاز (نه `success`/`warning`)
@@ -246,22 +260,19 @@ import { KeenIcon } from '@/components/keenicons'
 ## 📦 Imports پرکاربرد
 
 ```tsx
-// Layout
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
-
-// UI
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { DataGrid } from '@/components/ui/data-grid'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter } from '@/components/ui/dialog'
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetBody, SheetFooter } from '@/components/ui/sheet'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '@/components/ui/alert-dialog'
-import { KeenIcon } from '@/components/keenicons'
+// همه‌ی این‌ها از یک منبع میان — @atlas/ui (یک import واحد رو ترجیح بده، اینجا برای وضوح جدا نوشته شده)
+import {
+  Container, Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions,
+  Button, Badge, Card, CardContent, CardHeader, CardTitle,
+  DataGrid, DataGridTable, DataGridPagination, DataGridColumnHeader,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter,
+  Sheet, SheetContent, SheetHeader, SheetTitle, SheetBody, SheetFooter,
+  Tabs, TabsList, TabsTrigger, TabsContent,
+  Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
+  KeenIcon, SettingsProvider, useSettings,
+} from '@atlas/ui'
 import { toast } from 'sonner'
 
 // تاریخ جلالی
@@ -272,6 +283,8 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 ```
+
+> **استثنا:** `aatilis-panel` به‌جای `KeenIcon` سبکِ `@atlas/ui`، فونت کامل Keenicons مختص خودش رو داره (`@/components/keenicons`) — این مرکزی نشده، عمداً محلی مونده.
 
 ---
 

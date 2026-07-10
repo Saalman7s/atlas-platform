@@ -78,8 +78,19 @@
 
 **نتیجه نهایی:** هر ۵ اپ دیگه هیچ fork لوکالی از کامپوننت‌های `@atlas/ui` ندارن (فقط فایل‌های واقعاً app-specific بدون معادل مرکزی باقی موندن، مثل `rating.tsx`/`user-avatar.tsx` در etebar، `datefield.tsx`/`scrollspy.tsx` در aatilis-panel، `container.tsx` در aatilis-panel به‌خاطر settings-provider). تک‌تک اپ‌ها با `tsc --noEmit`، `eslint .` (۰ خطا)، و `next build` (Turbopack، بدون مشکل سیملینک) تأیید شدن.
 
-## کارهای باقی‌مانده (برای نشست بعدی)
+## فاز ۶: SettingsProvider مرکزی + i18n واقعی در core (۲۰۲۶-۰۷-۱۰، همون روز، نشست بعدی)
 
-- `file-upload.tsx` هنوز به‌طور کامل بررسی نشده بود ولی در فاز جداگانه‌ای centralize شد (کامیت `51a51be9`) — این بخش از پلن به‌روزرسانی نشد چون قبل از فازهای payroll/mizban/aatilis-panel/etebar انجام شد.
-- `app/components/layouts` در برابر `layouts/` و `app/components/partials` در برابر `partials/` در aatilis-panel: یک Explore agent در حین بررسی store-admin متوجه شد این دو مسیر تقریباً فایل‌به‌فایل تکرارن، ولی کدوم مسیر واقعاً استفاده می‌شه نامشخصه (نیاز به بررسی مجزا، جدا از این پلن UI).
-- `container.tsx`ی aatilis-panel با `useSettings()`: اگه قراره روزی معیار همه‌ی اپ‌ها بشه، باید `SettingsProvider` به ۴ اپ دیگه هم اضافه بشه — فعلاً override محلیه.
+بعد از این‌که فازهای ۱ تا ۵ تموم شد، کاربر مستقیم بازخورد داد: چرا `container.tsx`ی aatilis-panel (که به `useSettings()` وابسته بود) به‌جای مرکزی‌شدن، قراره local بمونه؟ «یک المان تکراری را در چند app لازم نبود داشته باشیم.» این باعث بازطراحی شد:
+
+- **`SettingsProvider`/`useSettings` مرکزی و generic شدن**: به‌جای این‌که هر اپ یک کپی کامل از provider/Container داشته باشه، `packages/core/ui/providers/settings-provider.tsx` الان یک `SettingsProvider<T>`/`useSettings<T>()` عمومیه که `initialSettings: T` رو به‌عنوان prop می‌گیره. `Container` هم از همین `useSettings()` می‌خونه. هر اپ فقط یک `config/settings.config.ts` کوچیک (مقدار `APP_SETTINGS` خودش، مطابق دموی Metronic که استفاده می‌کنه) داره و `<SettingsProvider initialSettings={APP_SETTINGS}>` رو mount می‌کنه — نه Container محلی، نه provider محلی، در هیچ اپی.
+- **درس اصلی این فاز** (الان قانون ۱۴ در `AGENT_TEMPLATE.md`): وقتی یک کامپوننت مشترک به مقدار/تنظیم متفاوت در هر اپ نیاز داره، اول بررسی کن آیا می‌شه اون قسمت رو generic (prop/generic type) کرد، قبل از این‌که قبول کنی «باید لوکال بمونه».
+- **رشته‌های hardcoded داخل core به i18n واقعی وصل شدن**: رشته‌های انگلیسی Metronic که در فاز ۳ برگردونده شده بودن (Asc, Desc, Rows per page, Loading..., ...) هنوز literal JSX بودن. تبدیل شدن به `useTranslation()` + `defaultValue` انگلیسی، با namespace مشترک `atlasUi` در `fa.json`/`en.json` هر اپ. `react-i18next`/`i18next` به‌صورت **peerDependency** (نه dependency معمولی) به `packages/core/ui` اضافه شدن تا pnpm همون instance ماژول اپ مصرف‌کننده رو resolve کنه (وگرنه Context مربوط به `useTranslation()` با `I18nextProvider` اپ یکی نمی‌شه و ترجمه کار نمی‌کنه).
+- **تأیید بصری واقعی**: `mizban_db` seed شد، لاگین با `superadmin`/`123456` انجام شد، و در مرورگر تأیید شد که DataGrid واقعاً فارسی نمایش می‌ده.
+
+**نتیجه نهایی نهایی:** هر ۵ اپ الان `SettingsProvider` دارن (نه فقط aatilis-panel)، `Container` هیچ‌جا local نیست، و رشته‌های `packages/core/ui` واقعاً از i18n هر اپ می‌خونن (نه فقط انگلیسی هاردکد).
+
+## گپ‌های شناخته‌شده (هنوز حل نشده)
+
+- **`ai-print` اصلاً i18next واقعی نداره** — `providers/i18n-provider.tsx`ش فقط یک `DirectionProvider` خالیه، بدون `fa.json`/`en.json`. رشته‌های core در این اپ به‌صورت امن به انگلیسی fallback می‌کنن (بدون کرش)، ولی فارسی نشون نمی‌دن تا i18n واقعی مثل ۴ اپ دیگه راه‌اندازی بشه.
+- **`aatilis-panel`'s `react-i18next` (`^15.5.3`) / `i18next` (`^25.2.1`) یک major عقب‌ترن** از بقیه (`^17.0.7`/`^26.0.10`). چون `packages/core/ui` این‌ها رو peerDependency اعلام کرده، pnpm فقط یک نسخه‌ی workspace-wide برای node_modules خودِ core resolve می‌کنه (روی ۱۷.۰.۸ فرود اومد) — یعنی نسخه‌ی aatilis-panel یک instance فیزیکی جدا داره و `useTranslation()` داخل کامپوننت‌های core، Context مربوط به `I18nextProvider` اون رو نمی‌بینه. کرش نمی‌کنه (fallback امن به انگلیسی)، ولی فارسی هم نشون نمی‌ده تا وقتی dependency‌های i18next aatilis-panel آپدیت بشن.
+- `app/components/layouts` در برابر `layouts/` و `app/components/partials` در برابر `partials/` در aatilis-panel: تأیید شد این دو مسیر واقعاً near-duplicate هستن ولی liveness مخلوطه — root layout واقعی (`app/(protected)/layout.tsx`) از `app/components/layouts/main/layout.tsx` می‌خونه (فقط ۱۵ importer دیگه از نسخه‌ی سطح بالا)، ولی برای `partials/` برعکسه: نسخه‌ی سطح بالا غالبه (۲۰۲ importer در برابر ۲ تا). حذف کورکورانه‌ی هرکدوم ریسک شکستن داره — نیاز به بررسی فایل‌به‌فایل، جدا از این پلن UI.
