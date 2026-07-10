@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import { db } from '@/lib/db'
 import { creditFormSchema, creditRequestSchema } from '@/lib/validations/credit'
 import { getOrgFilter, jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
@@ -6,8 +7,13 @@ import { buildPersonRelationOr, mergeSearchOr } from '@/lib/search/prisma-search
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
 
-function serialize(item: Record<string, unknown> & { currentDebt: any; monthlyLimit: any }) {
-  return { ...item, currentDebt: toDecimalString(item.currentDebt), monthlyLimit: toDecimalString(item.monthlyLimit) }
+function serialize(item: Record<string, unknown> & { currentDebt: any; monthlyLimit: any; requestedAmount?: any }) {
+  return {
+    ...item,
+    currentDebt: toDecimalString(item.currentDebt),
+    monthlyLimit: toDecimalString(item.monthlyLimit),
+    requestedAmount: item.requestedAmount != null ? toDecimalString(item.requestedAmount) : null,
+  }
 }
 
 export async function GET(req: NextRequest) {
@@ -117,13 +123,16 @@ export async function POST(req: NextRequest) {
   if (!personnel) return jsonError('رکورد پرسنلی برای حساب شما یافت نشد — با مدیریت تماس بگیرید', 404)
 
   try {
+    const requestedAmount = (parsed.data as z.infer<typeof creditRequestSchema>).requestedAmount
     const created = await db.creditRequest.create({
       data: {
         organizationId: personnel.organizationId,
         personnelId: personnel.id,
         currentDebt: 0,
         remainingInst: 0,
-        monthlyLimit: 1, // placeholder — اپراتور بعداً تکمیل می‌کند
+        // مبلغ درخواستی پرسنل به‌عنوان مقدار اولیه‌ی سقف ماهانه — مالی می‌تواند افزایش/کاهش دهد
+        monthlyLimit: requestedAmount && requestedAmount > 0 ? requestedAmount : 1,
+        requestedAmount: requestedAmount && requestedAmount > 0 ? requestedAmount : null,
         reviewNote: (parsed.data as any).reviewNote || null,
         createdById: user.id,
       },

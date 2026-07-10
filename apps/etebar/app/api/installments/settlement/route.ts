@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
 import { getCurrentMonthPayment } from '@/lib/utils/purchase-calc'
+import { employmentTypeLabels } from '@/lib/constants/personnel'
 import * as XLSX from 'xlsx'
 
 /**
@@ -28,6 +29,7 @@ interface InstallmentItem {
     personnelCode: string | null
     nationalCode: string | null
     pxdCode: string | null
+    employmentType: string | null
   }
   supplier: {
     id: string
@@ -42,6 +44,7 @@ function aggregateByPersonnel(items: InstallmentItem[], targetYear?: number, tar
     nationalCode: string
     fullName: string
     pxdCode: string
+    employmentType: string | null
     installmentCount: number
     currentMonthPayment: number
     installmentValue: number
@@ -62,6 +65,7 @@ function aggregateByPersonnel(items: InstallmentItem[], targetYear?: number, tar
         nationalCode: item.personnel.nationalCode ?? '',
         fullName: `${item.personnel.firstName} ${item.personnel.lastName}`,
         pxdCode: item.personnel.pxdCode ?? '',
+        employmentType: item.personnel.employmentType,
         installmentCount: 0,
         currentMonthPayment: 0,
         installmentValue: 0,
@@ -127,7 +131,7 @@ export async function GET(req: NextRequest) {
       remainingAmount: { gt: 0 },
     },
     include: {
-      personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true, nationalCode: true, pxdCode: true } },
+      personnel: { select: { id: true, firstName: true, lastName: true, personnelCode: true, nationalCode: true, pxdCode: true, employmentType: true } },
       supplier: { select: { id: true, name: true, code: true } },
     },
     orderBy: { personnel: { personnelCode: 'asc' } },
@@ -208,14 +212,16 @@ export async function GET(req: NextRequest) {
   
   const aggregated = aggregateByPersonnel(filteredItems, targetYear, targetMonth)
 
+  // مالی فقط یک عدد نیاز دارد: کل مبلغ قابل پرداخت این ماه (شامل هم مبلغ اضافی ماه اول و هم قسط جاری) —
+  // مالی نباید خودش این دو رقم را جمع بزند، پس در همان اکسل جمع می‌شوند.
   const rows = aggregated.map((agg, i) => ({
     'ردیف': i + 1,
     'نام و نام خانوادگی': agg.fullName,
     'شماره پرسنلی': agg.personnelCode ? String(agg.personnelCode) : '—',
     'PXD': agg.pxdCode ? String(agg.pxdCode) : '',
+    'نوع استخدام': agg.employmentType ? (employmentTypeLabels[agg.employmentType] ?? agg.employmentType) : '',
     'تعداد اقساط': agg.installmentCount,
-    'مبلغ این ماه': agg.currentMonthPayment,
-    'مبلغ جاری': agg.installmentValue,
+    'مبلغ قابل‌پرداخت این ماه': agg.currentMonthPayment + agg.installmentValue,
     'مانده قابل کسر': agg.remainingAmount,
     'توضیحات': agg.descriptions.join('، '),
   }))
@@ -231,9 +237,9 @@ export async function GET(req: NextRequest) {
       { wch: 25 },  // نام
       { wch: 15 },  // شماره پرسنلی
       { wch: 10 },  // PXD
+      { wch: 14 },  // نوع استخدام
       { wch: 12 },  // تعداد اقساط
-      { wch: 15 },  // مبلغ این ماه
-      { wch: 15 },  // مبلغ جاری
+      { wch: 20 },  // مبلغ قابل‌پرداخت این ماه
       { wch: 15 },  // مانده قابل کسر
       { wch: 50 },  // توضیحات
     ]

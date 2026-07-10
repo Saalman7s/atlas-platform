@@ -17,6 +17,10 @@ interface JalaliDatePickerProps {
   className?: string
   disabled?: boolean
   error?: boolean
+  /** پایین‌ترین تاریخ قابل انتخاب (ISO date string) */
+  minDate?: string
+  /** بالاترین تاریخ قابل انتخاب (ISO date string) */
+  maxDate?: string
 }
 
 export function JalaliDatePicker({
@@ -26,6 +30,8 @@ export function JalaliDatePicker({
   className,
   disabled,
   error,
+  minDate,
+  maxDate,
 }: JalaliDatePickerProps) {
   const [open, setOpen] = useState(false)
 
@@ -37,6 +43,18 @@ export function JalaliDatePicker({
   }, [value])
 
   const label = selectedDate ? selectedDate.format('YYYY/MM/DD') : placeholder
+
+  const minDateObj = useMemo(() => {
+    if (!minDate) return undefined
+    const d = new Date(minDate + 'T00:00:00')
+    return isNaN(d.getTime()) ? undefined : new DateObject({ date: d, calendar: persian, locale: persian_fa })
+  }, [minDate])
+
+  const maxDateObj = useMemo(() => {
+    if (!maxDate) return undefined
+    const d = new Date(maxDate + 'T23:59:59')
+    return isNaN(d.getTime()) ? undefined : new DateObject({ date: d, calendar: persian, locale: persian_fa })
+  }, [maxDate])
 
   return (
     <div className={cn('relative', className)}>
@@ -71,6 +89,8 @@ export function JalaliDatePicker({
               }}
               calendar={persian}
               locale={persian_fa}
+              minDate={minDateObj}
+              maxDate={maxDateObj}
             />
           </div>
         </>

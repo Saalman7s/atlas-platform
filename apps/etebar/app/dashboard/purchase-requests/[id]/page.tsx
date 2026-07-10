@@ -18,7 +18,8 @@ import {
   purchaseRequestStatusVariants,
   PURCHASE_REQUEST_NEXT_ACTION,
 } from '@/lib/constants/credit'
-import { calculatePurchaseTerms } from '@/lib/utils/purchase-calc'
+import { calculatePurchaseTerms, formatServiceFeeRate } from '@/lib/utils/purchase-calc'
+import { getCurrentBillingPeriod } from '@/lib/utils/billing-period'
 import { formatCurrency } from '@/lib/utils'
 import { useNumberInput } from '@/hooks/use-number-input'
 import { PersonnelCreditBanner } from '../_components/personnel-credit-banner'
@@ -575,7 +576,9 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
                         <p className="text-sm font-bold">{formatCurrency(Number(item.downPayment ?? 0))}</p>
                       </div>
                       <div className="rounded-lg bg-muted/30 px-4 py-3">
-                        <p className="text-xs text-muted-foreground mb-1">هزینه خدمات (2%)</p>
+                        <p className="text-xs text-muted-foreground mb-1">
+                          هزینه خدمات ({formatServiceFeeRate(Number(item.serviceFee ?? 0), Number(item.totalAmount ?? 0))})
+                        </p>
                         <p className="text-sm font-bold text-warning">{formatCurrency(Number(item.serviceFee ?? 0))}</p>
                       </div>
                       <div className="rounded-lg bg-muted/30 px-4 py-3">
@@ -749,6 +752,8 @@ export default function PurchaseRequestDetailPage({ params }: { params: Promise<
             ? Number(item.installmentValue) + Number(item.monthAmount ?? 0)
             : 0
         }
+        isFullAccess={isFullAccess}
+        purchaseCreatedAt={item.createdAt}
         onSubmit={async (data) => {
           await completePurchase.mutateAsync(data)
           setShowConfirmDialog(null)
@@ -789,6 +794,8 @@ function CompleteDialog({
   initialMonthlyLimit,
   initialAvailableCredit,
   firstMonthPayment,
+  isFullAccess,
+  purchaseCreatedAt,
 }: {
   open: boolean
   onClose: () => void
@@ -797,9 +804,20 @@ function CompleteDialog({
   initialMonthlyLimit: number
   initialAvailableCredit: number
   firstMonthPayment: number
+  isFullAccess: boolean
+  purchaseCreatedAt?: string
 }) {
+  // پیش‌فرض تاریخ فاکتور برای مدیران: همان تاریخی که خرید اعتباری را ثبت کرده‌اند
+  const defaultInvoiceDate = isFullAccess && purchaseCreatedAt
+    ? new Date(purchaseCreatedAt).toISOString().split('T')[0]
+    : ''
+  const currentPeriod = getCurrentBillingPeriod()
+  // غیرمدیران فقط می‌توانند در بازه‌ی دوره‌ی جاری تاریخ فاکتور ثبت کنند
+  const dateMin = !isFullAccess ? currentPeriod.start.toISOString().split('T')[0] : undefined
+  const dateMax = !isFullAccess ? new Date().toISOString().split('T')[0] : undefined
+
   const [invoiceNumber, setInvoiceNumber] = useState('')
-  const [invoiceDate, setInvoiceDate] = useState('')
+  const [invoiceDate, setInvoiceDate] = useState(defaultInvoiceDate)
   const [invoiceFileUrl, setInvoiceFileUrl] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [creditInfo, setCreditInfo] = useState({
@@ -813,7 +831,7 @@ function CompleteDialog({
     setPrevOpen(open)
     if (open) {
       setInvoiceNumber('')
-      setInvoiceDate('')
+      setInvoiceDate(defaultInvoiceDate)
       setInvoiceFileUrl('')
       setSubmitting(false)
       setCreditInfo({
@@ -900,7 +918,18 @@ function CompleteDialog({
           </div>
           <div className="space-y-1.5">
             <Label>تاریخ فاکتور <span className="text-destructive">*</span></Label>
-            <JalaliDatePicker value={invoiceDate} onChange={(v) => setInvoiceDate(v)} placeholder="انتخاب تاریخ فاکتور" />
+            <JalaliDatePicker
+              value={invoiceDate}
+              onChange={(v) => setInvoiceDate(v)}
+              placeholder="انتخاب تاریخ فاکتور"
+              minDate={dateMin}
+              maxDate={dateMax}
+            />
+            {!isFullAccess && (
+              <p className="text-xs text-muted-foreground">
+                فقط در بازه‌ی دوره‌ی مالی جاری ({currentPeriod.label}) قابل انتخاب است
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label>فایل فاکتور <span className="text-destructive">*</span></Label>

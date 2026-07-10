@@ -95,6 +95,28 @@ export function useUpdateCreditStatus(id: string) {
   })
 }
 
+export function useBulkUpdateCreditStatus() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: { ids: string[]; status: string }) =>
+      apiFetch('/api/credits/bulk-status', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['credits'] })
+      const { updated, skipped } = res.data as { updated: number; skipped: number }
+      if (skipped > 0) {
+        toast.success(`${updated} مورد بروزرسانی شد، ${skipped} مورد به دلیل عدم امکان تغییر وضعیت رد شد`)
+      } else {
+        toast.success(`${updated} مورد بروزرسانی شد`)
+      }
+    },
+    onError: (err: Error) => toast.error(err.message),
+  })
+}
+
 export function useDeleteCredit() {
   const qc = useQueryClient()
   return useMutation({

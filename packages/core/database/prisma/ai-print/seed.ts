@@ -1,7 +1,9 @@
 import bcrypt from 'bcryptjs'
+import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/ai-print-client'
 
-const db = new PrismaClient()
+const adapter = new PrismaPg({ connectionString: process.env.AI_PRINT_DATABASE_URL })
+const db = new PrismaClient({ adapter })
 
 async function main() {
   console.log('🌱 Seeding ai-print database...')

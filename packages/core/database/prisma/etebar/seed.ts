@@ -1,11 +1,13 @@
 import bcrypt from 'bcryptjs'
+import { PrismaPg } from '@prisma/adapter-pg'
 import {
   PrismaClient,
   Role, OrganizationType, Gender, EmploymentType, PersonnelStatus, PermanentType, EmploymentStatus,
 } from '@prisma/etebar-client'
 import * as fs from 'fs'
 
-const db = new PrismaClient()
+const adapter = new PrismaPg({ connectionString: process.env.ETEBAR_DATABASE_URL })
+const db = new PrismaClient({ adapter })
 
 async function main() {
   console.log('🌱 Seeding etebar database...')

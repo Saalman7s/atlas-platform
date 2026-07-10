@@ -388,19 +388,20 @@ model Contract {
 }
 
 model CreditRequest {
-  id             String              @id @default(uuid())
-  organizationId String
-  personnelId    String
-  currentDebt    Decimal             @default(0) @db.Decimal(15, 0)
-  remainingInst  Int                 @default(0)
-  monthlyLimit   Decimal             @db.Decimal(15, 0)
-  status         CreditRequestStatus @default(PENDING)
-  reviewNote     String?
-  createdById    String?
-  approvedById   String?
-  approvedAt     DateTime?
-  createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt
+  id              String              @id @default(uuid())
+  organizationId  String
+  personnelId     String
+  currentDebt     Decimal             @default(0) @db.Decimal(15, 0)
+  remainingInst   Int                 @default(0)
+  monthlyLimit    Decimal             @db.Decimal(15, 0)
+  requestedAmount Decimal?            @db.Decimal(15, 0) // مبلغی که خود پرسنل هنگام درخواست پیشنهاد داده — برای مقایسه با مبلغ نهایی که مالی تعیین می‌کند
+  status          CreditRequestStatus @default(PENDING)
+  reviewNote      String?
+  createdById     String?
+  approvedById    String?
+  approvedAt      DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
 
   organization   Organization        @relation(fields: [organizationId], references: [id])
   personnel      Personnel           @relation(fields: [personnelId], references: [id])
@@ -553,10 +554,68 @@ model Installment {
   purchaseRequest     PurchaseRequest?  @relation(fields: [purchaseRequestId], references: [id])
   createdBy           User?             @relation("InstallmentCreatedBy", fields: [createdById], references: [id])
   revenues            Revenue[]
+  lateEntry           Boolean           @default(false) // فاکتور بعد از بسته‌شدن دوره‌ی مالی مربوطه توسط مدیر ثبت شده
 
   @@index([organizationId])
   @@index([status])
   @@index([personnelId])
+}
+
+// دوره‌ی مالی (۱۰م تا ۱۰م) که به مالی اعلام و "بسته" شده — بعد از بسته‌شدن، ثبت فاکتور در این
+// بازه برای فروشگاه‌داران مسدود می‌شود؛ مدیرها می‌توانند ثبت کنند ولی needsResync=true می‌شود
+// تا لیست جدید به مالی داده شود.
+model BillingPeriodClosure {
+  id             String    @id @default(uuid())
+  organizationId String
+  periodKey      String    // تاریخ میلادی شروع دوره، فرمت YYYY-MM-DD
+  closedAt       DateTime  @default(now())
+  closedById     String
+  needsResync    Boolean   @default(false)
+  resyncedAt     DateTime?
+
+  @@unique([organizationId, periodKey])
+  @@index([organizationId])
+}
+
+// سهام تعاونی — یک رکورد Share به‌ازای هر پرسنل عضو، با تاریخچه‌ی خرید در SharePurchase
+model Share {
+  id             String   @id @default(uuid())
+  organizationId String
+  personnelId    String   @unique
+  quantity       Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  purchases      SharePurchase[]
+
+  @@index([organizationId])
+}
+
+model SharePurchase {
+  id            String              @id @default(uuid())
+  shareId       String
+  quantity      Int
+  unitPrice     Decimal             @db.Decimal(15, 0)
+  totalAmount   Decimal             @db.Decimal(15, 0)
+  status        SharePurchaseStatus @default(PENDING)
+  paymentMethod String              @default("ZIBAL") // ZIBAL یا MANUAL_ADMIN
+  trackId       String?             @unique
+  refNumber     String?
+  createdById   String?             // فقط برای MANUAL_ADMIN — کدام مدیر تخصیص داده
+  paidAt        DateTime?
+  createdAt     DateTime            @default(now())
+
+  share         Share               @relation(fields: [shareId], references: [id])
+
+  @@index([status])
+  @@index([trackId])
+}
+
+enum SharePurchaseStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
 }
 
 model PayrollExport {

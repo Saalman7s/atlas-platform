@@ -14,7 +14,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table'
 import { toJalali } from '@atlas/persian-date'
-import { useCreditList, useDeleteCredit, useUpdateCreditStatus } from '@/hooks/use-credits'
+import { useCreditList, useDeleteCredit, useUpdateCreditStatus, useBulkUpdateCreditStatus } from '@/hooks/use-credits'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { creditStatusLabels, creditStatusVariants, CREDIT_STATUS_TRANSITIONS } from '@/lib/constants/credit'
 import { formatNumber } from '@/lib/utils/format'
@@ -27,6 +27,8 @@ import { DataGrid } from '@atlas/ui'
 import { DataGridColumnHeader } from '@atlas/ui'
 import { DataGridPagination } from '@atlas/ui'
 import { DataGridTable } from '@atlas/ui'
+import { usePersistedTableState } from '@atlas/ui'
+import { Checkbox } from '@atlas/ui'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -135,12 +137,14 @@ function CreditActions({
 export function CreditsTable() {
   const router = useRouter()
   const deleteCredit = useDeleteCredit()
+  const bulkUpdateStatus = useBulkUpdateCreditStatus()
 
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
-  const [sorting, setSorting] = useState<SortingState>([{ id: 'createdAt', desc: true }])
+  const [sorting, setSorting] = usePersistedTableState<SortingState>('etebar:credits-table:sorting', [{ id: 'createdAt', desc: true }])
   const { search, debouncedSearch, setSearch } = useDebouncedSearch()
-  const [selectedStatus, setSelectedStatus] = useState('all')
+  const [selectedStatus, setSelectedStatus] = usePersistedTableState<string>('etebar:credits-table:status', 'all')
   const [deleteTarget, setDeleteTarget] = useState<CreditRow | null>(null)
+  const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
     setPagination((p) => ({ ...p, pageIndex: 0 }))
@@ -160,6 +164,29 @@ export function CreditsTable() {
 
   const columns = useMemo<ColumnDef<CreditRow>[]>(
     () => [
+      {
+        id: 'select',
+        header: ({ table }) => (
+          <Checkbox
+            checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && 'indeterminate')}
+            onCheckedChange={(v) => table.toggleAllPageRowsSelected(!!v)}
+            onClick={(e) => e.stopPropagation()}
+            aria-label="انتخاب همه"
+          />
+        ),
+        cell: ({ row }) => (
+          <Checkbox
+            checked={row.getIsSelected()}
+            onCheckedChange={(v) => row.toggleSelected(!!v)}
+            onClick={(e) => e.stopPropagation()}
+            aria-label="انتخاب ردیف"
+          />
+        ),
+        size: 40,
+        enableSorting: false,
+        enableHiding: false,
+        enableResizing: false,
+      },
       {
         accessorKey: 'personnel',
         id: 'personnel',
@@ -318,11 +345,13 @@ export function CreditsTable() {
     data: items,
     pageCount: Math.ceil(total / pagination.pageSize),
     getRowId: (row: CreditRow) => row.id,
-    state: { pagination, sorting, columnOrder },
+    state: { pagination, sorting, columnOrder, rowSelection },
     columnResizeMode: 'onChange',
     onColumnOrderChange: setColumnOrder,
     onPaginationChange: setPagination,
     onSortingChange: setSorting,
+    onRowSelectionChange: setRowSelection,
+    enableRowSelection: true,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
@@ -330,6 +359,16 @@ export function CreditsTable() {
     manualSorting: true,
     manualFiltering: true,
   })
+
+  const selectedIds = Object.keys(rowSelection).filter((id) => rowSelection[id])
+  const selectedRows = items.filter((item) => rowSelection[item.id])
+  // اکشن bulk فقط وقتی نشون داده می‌شه که همه‌ی انتخاب‌شده‌ها یک transition مشترک داشته باشن
+  const commonTransitions = selectedRows.length > 0
+    ? selectedRows.reduce<string[]>((acc, row, idx) => {
+        const rowTransitions = CREDIT_STATUS_TRANSITIONS[row.status] ?? []
+        return idx === 0 ? rowTransitions : acc.filter((s) => rowTransitions.includes(s))
+      }, [])
+    : []
 
 
 
@@ -391,6 +430,29 @@ export function CreditsTable() {
                 setPagination((p) => ({ ...p, pageIndex: 0 }))
               }}
             />
+            {selectedIds.length > 0 && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm text-muted-foreground">{selectedIds.length} مورد انتخاب شده</span>
+                {commonTransitions.length === 0 ? (
+                  <span className="text-xs text-muted-foreground">— هیچ اقدام مشترکی برای این ترکیب وضعیت‌ها ممکن نیست</span>
+                ) : (
+                  commonTransitions.map((s) => (
+                    <Button
+                      key={s}
+                      size="sm"
+                      variant={s === 'REJECTED' || s === 'CANCELLED' ? 'destructive' : 'primary'}
+                      disabled={bulkUpdateStatus.isPending}
+                      onClick={() => {
+                        bulkUpdateStatus.mutate({ ids: selectedIds, status: s })
+                        setRowSelection({})
+                      }}
+                    >
+                      {creditStatusLabels[s]} ({selectedIds.length})
+                    </Button>
+                  ))
+                )}
+              </div>
+            )}
           </CardHeader>
           <CardTable>
             <ScrollArea>

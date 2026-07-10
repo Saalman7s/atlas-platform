@@ -7,6 +7,8 @@ import { Prisma, InstallmentStatus } from '@prisma/etebar-client'
 
 const paymentSchema = z.object({
   paidAmount: z.number().min(0).optional(),
+  paymentDate: z.string().optional(), // تاریخ واقعی پرداخت (ISO) — پیش‌فرض: امروز
+  payAll: z.boolean().optional(), // پرداخت یکجای کل مانده‌ی اقساط
 })
 
 const statusSchema = z.object({
@@ -62,7 +64,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const body = await req.json()
     
     // بررسی نوع درخواست: پرداخت یا تغییر وضعیت
-    const isPayment = 'paidAmount' in body
+    const isPayment = 'paidAmount' in body || 'payAll' in body
     const parsed = isPayment 
       ? paymentSchema.safeParse(body)
       : statusSchema.safeParse(body)
@@ -81,101 +83,126 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ success: true, data: serialize(updated) })
     }
 
-    // بررسی اینکه آیا ماه پرداخت رسیده است یا نه
-    if (!canPayInstallmentMonth(item.invoiceDate, item.currentMonth)) {
-      return jsonError('هنوز زمان پرداخت این قسط نرسیده است', 400)
-    }
-
     // بررسی اینکه آیا قسط قبلاً تکمیل شده
     if (item.currentMonth > item.installmentCount) {
       return jsonError('این قسط قبلاً تکمیل شده است', 400)
     }
-    
+
     if (item.status === 'PAID') {
       return jsonError('این قسط قبلاً پرداخت شده است', 400)
     }
 
-    // پردازش پرداخت
-    const paidAmount = (parsed.data as z.infer<typeof paymentSchema>).paidAmount!
-    
+    const { paidAmount: paidAmountInput, paymentDate, payAll } = parsed.data as z.infer<typeof paymentSchema>
+    const effectivePaymentDate = paymentDate ? new Date(paymentDate) : new Date()
+
+    // پرداخت یکجا فرآیند «تسویه‌ی زودهنگام» است — برخلاف پرداخت تک‌ماهه، منتظر رسیدن نوبت هر ماه نمی‌ماند
+    if (!payAll && !canPayInstallmentMonth(item.invoiceDate, item.currentMonth)) {
+      return jsonError('هنوز زمان پرداخت این قسط نرسیده است', 400)
+    }
+
     // تبدیل Decimal به Number
     const installmentValue = Number(item.installmentValue)
     const monthAmount = Number(item.monthAmount)
-    const carryOverAmount = Number(item.carryOverAmount)
-    
-    // محاسبه مبلغ مورد انتظار این ماه
-    const expectedAmount = getCurrentMonthPayment(installmentValue, monthAmount, item.currentMonth) + carryOverAmount
-    
-    const difference = expectedAmount - paidAmount
-    
+
     // تاریخچه پرداخت
     let history: PaymentHistoryEntry[] = []
-    
     if (item.paymentHistory && typeof item.paymentHistory === 'object') {
       history = Array.isArray(item.paymentHistory)
         ? (item.paymentHistory as unknown as PaymentHistoryEntry[])
         : []
     }
-    
-    history.push({
-      month: item.currentMonth,
-      expectedAmount,
-      paidAmount,
-      difference,
-      date: new Date().toISOString(),
-    })
-    
+
     let newCarryOver = 0
-    let newStatus: InstallmentStatus = item.status
-    const newCurrentMonth = item.currentMonth + 1
-    
-    if (paidAmount < expectedAmount) {
-      // پرداخت کمتر (underpayment)
-      newCarryOver = difference // مثبت
-      newStatus = 'PARTIAL'
-    } else if (paidAmount > expectedAmount) {
-      // پرداخت بیشتر (overpayment)
-      const overpayment = paidAmount - expectedAmount
-      const remainingMonths = item.installmentCount - item.currentMonth
-      
-      if (remainingMonths > 0) {
-        // تقسیم اضافه پرداخت بر ماه‌های باقیمانده (رُند به 1M)
-        const perMonthReduction = Math.floor(overpayment / remainingMonths / 1000000) * 1000000
-        const totalReduction = perMonthReduction * remainingMonths
-        const remainder = overpayment - totalReduction
-        
-        // carryOver منفی می‌شود (کسر از ماه‌های بعدی)
-        newCarryOver = -(perMonthReduction + remainder)
-      } else {
-        // آخرین قسط بود
-        newCarryOver = 0
+    let newStatus: InstallmentStatus
+    let newCurrentMonth: number
+    let totalPaidThisRequest = 0
+
+    if (payAll) {
+      // پرداخت کامل مانده‌ی اقساط: هر ماه با مبلغ دقیق مورد انتظارش تسویه می‌شود
+      let carryOverCursor = Number(item.carryOverAmount)
+      let monthCursor = item.currentMonth
+      while (monthCursor <= item.installmentCount) {
+        const expectedAmount = getCurrentMonthPayment(installmentValue, monthAmount, monthCursor) + carryOverCursor
+        history.push({
+          month: monthCursor,
+          expectedAmount,
+          paidAmount: expectedAmount,
+          difference: 0,
+          date: effectivePaymentDate.toISOString(),
+        })
+        totalPaidThisRequest += expectedAmount
+        carryOverCursor = 0
+        monthCursor += 1
       }
-      
-      newStatus = 'ACTIVE'
-    } else {
-      // پرداخت دقیق
       newCarryOver = 0
-      newStatus = 'ACTIVE'
-    }
-    
-    // اگر تمام اقساط پرداخت شد
-    if (newCurrentMonth > item.installmentCount) {
+      newCurrentMonth = monthCursor
       newStatus = 'PAID'
+    } else {
+      const paidAmount = paidAmountInput!
+      const carryOverAmount = Number(item.carryOverAmount)
+
+      // محاسبه مبلغ مورد انتظار این ماه
+      const expectedAmount = getCurrentMonthPayment(installmentValue, monthAmount, item.currentMonth) + carryOverAmount
+      const difference = expectedAmount - paidAmount
+
+      history.push({
+        month: item.currentMonth,
+        expectedAmount,
+        paidAmount,
+        difference,
+        date: effectivePaymentDate.toISOString(),
+      })
+      totalPaidThisRequest = paidAmount
+      newCurrentMonth = item.currentMonth + 1
+
+      if (paidAmount < expectedAmount) {
+        // پرداخت کمتر (underpayment)
+        newCarryOver = difference // مثبت
+        newStatus = 'PARTIAL'
+      } else if (paidAmount > expectedAmount) {
+        // پرداخت بیشتر (overpayment)
+        const overpayment = paidAmount - expectedAmount
+        const remainingMonths = item.installmentCount - item.currentMonth
+
+        if (remainingMonths > 0) {
+          // تقسیم اضافه پرداخت بر ماه‌های باقیمانده (رُند به 1M)
+          const perMonthReduction = Math.floor(overpayment / remainingMonths / 1000000) * 1000000
+          const totalReduction = perMonthReduction * remainingMonths
+          const remainder = overpayment - totalReduction
+
+          // carryOver منفی می‌شود (کسر از ماه‌های بعدی)
+          newCarryOver = -(perMonthReduction + remainder)
+        } else {
+          // آخرین قسط بود
+          newCarryOver = 0
+        }
+
+        newStatus = 'ACTIVE'
+      } else {
+        // پرداخت دقیق
+        newCarryOver = 0
+        newStatus = 'ACTIVE'
+      }
+
+      // اگر تمام اقساط پرداخت شد
+      if (newCurrentMonth > item.installmentCount) {
+        newStatus = 'PAID'
+      }
     }
-    
+
     const updated = await db.installment.update({
       where: { id },
       data: {
         currentMonth: newCurrentMonth,
         carryOverAmount: newCarryOver,
         paymentHistory: history as unknown as Prisma.InputJsonValue,
-        paidAmount: Number(item.paidAmount) + paidAmount,
-        paidDate: newStatus === 'PAID' ? new Date() : undefined,
+        paidAmount: Number(item.paidAmount) + totalPaidThisRequest,
+        paidDate: newStatus === 'PAID' ? effectivePaymentDate : undefined,
         status: newStatus,
       },
     })
 
-    // ثبت سود فقط در ماه اول
+    // ثبت سود فقط در ماه اول (چه پرداخت تک‌ماهه چه یکجا، وضعیت شروع را قبل از پرداخت چک می‌کنیم)
     if (item.currentMonth === 1) {
       // 1. ثبت serviceFee
       await db.revenue.create({

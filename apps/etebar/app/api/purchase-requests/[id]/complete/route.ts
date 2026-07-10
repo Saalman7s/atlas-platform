@@ -3,6 +3,8 @@ import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
 import { ensureInstallmentSchemaCompat } from '@/lib/db-installment-compat'
 import { checkPurchaseInstallmentCredit } from '@/lib/utils/credit-calc'
+import { checkBillingPeriodForInvoice, markPeriodNeedsResync } from '@/lib/utils/billing-period-server'
+import { getCurrentBillingPeriod } from '@/lib/utils/billing-period'
 import { z } from 'zod'
 
 const SUPPLIER_ROLES = ['SUPPLIER']
@@ -64,6 +66,28 @@ export async function POST(
     return jsonError('اطلاعات شرایط خرید ناقص است', 400)
   }
 
+  // ── بررسی دوره‌ی مالی (۱۰م تا ۱۰م) ──────────────────────────
+  const isFullAccess = FULL_ACCESS_ROLES.includes(user.role)
+  const invoiceDateObj = new Date(invoiceDate)
+  const { period, closure } = await checkBillingPeriodForInvoice(item.organizationId, invoiceDateObj)
+  const currentPeriod = getCurrentBillingPeriod()
+  let lateEntry = false
+
+  if (closure) {
+    if (!isFullAccess) {
+      return jsonError(
+        `این دوره‌ی مالی (${period.label}) قبلاً به مالی ارسال شده و برای فروشگاه‌ها بسته است — برای ثبت با تاریخ‌های این بازه با مدیریت تماس بگیرید`,
+        400,
+      )
+    }
+    // مدیر می‌تواند ثبت کند، ولی این دوره باید دوباره به مالی اعلام بشه
+    lateEntry = true
+    await markPeriodNeedsResync(item.organizationId, period.key)
+  } else if (!isFullAccess && invoiceDateObj < currentPeriod.start) {
+    // برای غیرمدیران: امکان ثبت فاکتور با تاریخ قبل از دوره‌ی جاری وجود ندارد (حتی اگر رسماً بسته نشده باشد)
+    return jsonError(`تاریخ فاکتور باید در بازه‌ی دوره‌ی جاری (${currentPeriod.label}) باشد`, 400)
+  }
+
   // کنترل اصلی اعتبار: قبل از ثبت قسط در حساب پرسنل
   const creditCheck = await checkPurchaseInstallmentCredit(
     item.personnelId,
@@ -98,6 +122,7 @@ export async function POST(
       description: item.requestNote || 'خرید اعتباری',
       status: 'ACTIVE',
       createdById: user.id,
+      lateEntry,
     },
   })
 

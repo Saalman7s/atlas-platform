@@ -36,6 +36,7 @@
     "@prisma/client": "*",
     "@prisma/client-runtime-utils": "*",
     "bcryptjs": "3.0.3",
+    "dotenv": "^17.3.1",
     "prisma": "*"
   },
   "devDependencies": {

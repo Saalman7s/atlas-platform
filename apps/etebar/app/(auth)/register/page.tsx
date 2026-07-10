@@ -70,6 +70,12 @@ export default function RegisterPage() {
         <p className="text-muted-foreground text-sm">اطلاعات خود را وارد کنید</p>
       </CardHeader>
       <CardContent>
+        <div className="mb-5 rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm">
+          <p className="mb-2">پرسنل سازمان هستید؟ فرم زیر مخصوص فروشگاه‌هاست — از احراز هویت اختصاصی پرسنل استفاده کنید:</p>
+          <Link href="/register/personnel/step-1" className="font-medium text-primary hover:underline">
+            ثبت‌نام پرسنل با کد پرسنلی و کد ملی ←
+          </Link>
+        </div>
         {error && (
           <Alert variant="destructive" className="mb-4">
             <AlertIcon>

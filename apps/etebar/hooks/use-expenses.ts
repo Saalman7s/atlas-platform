@@ -94,6 +94,28 @@ export function useDeleteExpense() {
   })
 }
 
+export function useBulkChangeExpenseStatus() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (data: { ids: string[]; status: string }) => {
+      const res = await fetch('/api/expenses/bulk-status', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      if (!res.ok) { const e = await res.json(); throw new Error(e.error || 'خطا در تغییر وضعیت گروهی') }
+      return res.json()
+    },
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['expenses'] })
+      qc.invalidateQueries({ queryKey: ['promotions'] })
+      const { updated, skipped } = res.data as { updated: number; skipped: number }
+      if (skipped > 0) {
+        toast.success(`${updated} مورد بروزرسانی شد، ${skipped} مورد به دلیل عدم امکان تغییر وضعیت رد شد`)
+      } else {
+        toast.success(`${updated} مورد بروزرسانی شد`)
+      }
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
 export function useChangeExpenseStatus() {
   const qc = useQueryClient()
   return useMutation({

@@ -43,9 +43,9 @@ interface PersonnelSettlementItem {
   'نام و نام خانوادگی': string
   'شماره پرسنلی': string
   'PXD': string
+  'نوع استخدام': string
   'تعداد اقساط': number
-  'مبلغ این ماه': number
-  'مبلغ جاری': number
+  'مبلغ قابل‌پرداخت این ماه': number
   'مانده قابل کسر': number
   'توضیحات': string
 }
@@ -170,9 +170,9 @@ export function PersonnelSettlementTab() {
                     <TableHead>نام</TableHead>
                     <TableHead className="text-center">شماره پرسنلی</TableHead>
                     <TableHead className="text-center">PXD</TableHead>
+                    <TableHead className="text-center">نوع استخدام</TableHead>
                     <TableHead className="text-center">تعداد اقساط</TableHead>
-                    <TableHead className="text-end">مبلغ این ماه</TableHead>
-                    <TableHead className="text-end">مبلغ جاری</TableHead>
+                    <TableHead className="text-end">مبلغ قابل‌پرداخت این ماه</TableHead>
                     <TableHead className="text-end">مانده قابل کسر</TableHead>
                     <TableHead>توضیحات</TableHead>
                   </TableRow>
@@ -184,12 +184,10 @@ export function PersonnelSettlementTab() {
                       <TableCell className="font-medium">{item['نام و نام خانوادگی']}</TableCell>
                       <TableCell className="text-center">{item['شماره پرسنلی']}</TableCell>
                       <TableCell className="text-center">{item['PXD']}</TableCell>
+                      <TableCell className="text-center">{item['نوع استخدام'] || '—'}</TableCell>
                       <TableCell className="text-center">{item['تعداد اقساط']}</TableCell>
                       <TableCell className="text-end font-semibold">
-                        {formatNumber(item['مبلغ این ماه'])} ریال
-                      </TableCell>
-                      <TableCell className="text-end">
-                        {formatNumber(item['مبلغ جاری'])} ریال
+                        {formatNumber(item['مبلغ قابل‌پرداخت این ماه'])} ریال
                       </TableCell>
                       <TableCell className="text-end">
                         {formatNumber(item['مانده قابل کسر'])} ریال

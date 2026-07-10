@@ -53,6 +53,10 @@ services:
       S3_ACCESS_KEY: "minioadmin"
       S3_SECRET_KEY: "minioadmin"
       NEXT_TELEMETRY_DISABLED: "1"
+      PRISMA_QUERY_ENGINE_LIBRARY: "/app/.prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node"
+      PRISMA_SCHEMA_ENGINE_BINARY: "/app/.prisma-engines/schema-engine-debian-openssl-3.0.x"
+      PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING: "1"
+      CHECKPOINT_DISABLE: "1"
     volumes:
       - ./apps:/app/apps:delegated
       - ./packages:/app/packages:delegated
@@ -103,11 +107,16 @@ services:
       MINIO_SECRET_KEY: "minioadmin"
       MINIO_BUCKET: "payroll-assets"
       NEXT_TELEMETRY_DISABLED: "1"
+      PRISMA_QUERY_ENGINE_LIBRARY: "/app/.prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node"
+      PRISMA_SCHEMA_ENGINE_BINARY: "/app/.prisma-engines/schema-engine-debian-openssl-3.0.x"
+      PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING: "1"
+      CHECKPOINT_DISABLE: "1"
     volumes:
       - ./apps:/app/apps:delegated
       - ./packages:/app/packages:delegated
       - ./vendor:/app/vendor:delegated
       - ./node_modules:/app/node_modules
+      - ./.prisma-engines:/app/.prisma-engines:ro
       - ./package.json:/app/package.json:ro
       - ./pnpm-lock.yaml:/app/pnpm-lock.yaml:ro
       - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
@@ -142,18 +151,23 @@ services:
       - .env.development
     environment:
       NODE_ENV: development
-      DATABASE_URL: "postgresql://atlas:atlas@db:5432/etebar_db"
+      AI_PRINT_DATABASE_URL: "postgresql://atlas:atlas@db:5432/aip_db"
       NEXTAUTH_URL: "http://localhost:3004"
       REDIS_URL: "redis://redis:6379"
       NEXT_PUBLIC_API_BASE_URL: "http://localhost:4010"
       AIPP_API_BASE_URL: "http://ai-print-api:4010"
       AIPP_API_TOKEN: "dev-token-default"
       AIPP_ADMIN_TOKEN: "dev-admin-token-default"
+      PRISMA_QUERY_ENGINE_LIBRARY: "/app/.prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node"
+      PRISMA_SCHEMA_ENGINE_BINARY: "/app/.prisma-engines/schema-engine-debian-openssl-3.0.x"
+      PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING: "1"
+      CHECKPOINT_DISABLE: "1"
     volumes:
       - ./apps:/app/apps:delegated
       - ./packages:/app/packages:delegated
       - ./vendor:/app/vendor:delegated
       - ./node_modules:/app/node_modules
+      - ./.prisma-engines:/app/.prisma-engines:ro
     ports:
       - '3004:3000'
     depends_on:
@@ -342,6 +356,10 @@ services:
       NEXTAUTH_URL: "http://localhost:3006"
       NEXT_TELEMETRY_DISABLED: "1"
       MIZBAN_UPLOAD_DIR: "/app/uploads/mizban/photos"
+      PRISMA_QUERY_ENGINE_LIBRARY: "/app/.prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node"
+      PRISMA_SCHEMA_ENGINE_BINARY: "/app/.prisma-engines/schema-engine-debian-openssl-3.0.x"
+      PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING: "1"
+      CHECKPOINT_DISABLE: "1"
     volumes:
       - ./apps:/app/apps:delegated
       - ./packages:/app/packages:delegated
@@ -389,6 +407,10 @@ services:
       MINIO_SECRET_KEY: "minioadmin"
       MINIO_BUCKET: "aatilis-assets"
       NEXT_TELEMETRY_DISABLED: "1"
+      PRISMA_QUERY_ENGINE_LIBRARY: "/app/.prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node"
+      PRISMA_SCHEMA_ENGINE_BINARY: "/app/.prisma-engines/schema-engine-debian-openssl-3.0.x"
+      PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING: "1"
+      CHECKPOINT_DISABLE: "1"
     volumes:
       - ./apps:/app/apps:delegated
       - ./packages:/app/packages:delegated

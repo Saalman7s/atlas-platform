@@ -135,8 +135,9 @@ function FullCreditForm() {
 function RequestCreditForm() {
   const router = useRouter()
   const createCredit = useCreateCredit()
+  const requestedAmountInput = useNumberInput(0)
 
-  const { handleSubmit, register, formState: { errors } } = useForm<CreditRequestValues>({
+  const { handleSubmit, register, setValue, formState: { errors } } = useForm<CreditRequestValues>({
     resolver: zodResolver(creditRequestSchema),
     defaultValues: { reviewNote: '' },
   })
@@ -180,6 +181,21 @@ function RequestCreditForm() {
         </div>
 
         <div className="space-y-4 max-w-xl">
+          <div className="space-y-1.5">
+            <Label htmlFor="requestedAmount">مبلغ درخواستی (ریال، اختیاری)</Label>
+            <p className="text-xs text-muted-foreground -mt-0.5">مبلغی که پیشنهاد می‌دهید — کارشناس مالی سقف نهایی را بر همین اساس تعیین می‌کند</p>
+            <Input
+              id="requestedAmount"
+              value={requestedAmountInput.display}
+              onChange={(e) => {
+                const num = requestedAmountInput.onChange(e.target.value)
+                setValue('requestedAmount', num || undefined)
+              }}
+              placeholder="مثال: ۵,۰۰۰,۰۰۰"
+              dir="ltr"
+              className="text-left"
+            />
+          </div>
           <div className="space-y-1.5">
             <Label htmlFor="reviewNote">توضیحات (اختیاری)</Label>
             <p className="text-xs text-muted-foreground -mt-0.5">در صورت نیاز، دلیل یا نکات خاص درخواست خود را بنویسید</p>

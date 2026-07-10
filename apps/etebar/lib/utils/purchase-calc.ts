@@ -60,6 +60,49 @@ export function formatCurrency(amount: number): string {
   return amount.toLocaleString('fa-IR')
 }
 
+const PERSIAN_MONTH_NAMES = [
+  'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
+  'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند',
+]
+
+/**
+ * نام ماه شمسی واقعی متناظر با یک شماره‌ی قسط (1-based)، بر اساس تاریخ فاکتور.
+ * مثلاً اگر فاکتور در تیر صادر شده باشد، قسط شماره‌ی ۳ متعلق به شهریور است.
+ */
+export function getInstallmentMonthName(invoiceDate: Date | string, installmentMonth: number): string {
+  const persianToEnglish = (str: string) => {
+    const persianDigits = '۰۱۲۳۴۵۶۷۸۹'
+    return str.replace(/[۰-۹]/g, d => persianDigits.indexOf(d).toString())
+  }
+
+  const parts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+    year: 'numeric',
+    month: 'numeric',
+  }).formatToParts(new Date(invoiceDate))
+
+  const invoiceYear = parseInt(persianToEnglish(parts.find(p => p.type === 'year')?.value || '0'))
+  const invoiceMonth = parseInt(persianToEnglish(parts.find(p => p.type === 'month')?.value || '1'))
+
+  // ماه صفر-پایه (0-11) + آفست قسط
+  const zeroBasedTarget = (invoiceMonth - 1) + (installmentMonth - 1)
+  const targetMonthIndex = ((zeroBasedTarget % 12) + 12) % 12
+  const targetYear = invoiceYear + Math.floor(zeroBasedTarget / 12)
+
+  return `${PERSIAN_MONTH_NAMES[targetMonthIndex]} ${targetYear.toLocaleString('fa-IR', { useGrouping: false })}`
+}
+
+/**
+ * محاسبه و فرمت درصد هزینه خدمات از روی مقادیر واقعی ذخیره‌شده در دیتابیس
+ * (نه یک درصد هاردکد در فرانت) — چون نرخ ممکن است در طول زمان تغییر کرده باشد
+ * و هر خرید باید نرخ واقعی خودش را نشان دهد.
+ */
+export function formatServiceFeeRate(serviceFee: number, totalAmount: number): string {
+  if (!totalAmount || totalAmount <= 0) return '—'
+  const rate = (serviceFee / totalAmount) * 100
+  const rounded = Math.round(rate * 10) / 10
+  return `${rounded.toLocaleString('fa-IR')}%`
+}
+
 /**
  * محاسبه مبلغ کل قابل پرداخت (برای نمایش)
  */

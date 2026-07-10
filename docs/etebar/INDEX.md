@@ -3,6 +3,7 @@
 ## 📖 شروع سریع
 
 - **تازه وارد شدید؟** → [`README.md`](./README.md)
+- **آخرین وضعیت و کار بعدی؟** → [`ROADMAP.md`](./ROADMAP.md)
 - **زمینه پروژه و تصمیمات؟** → [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md)
 - **می‌خواهید deploy کنید؟** → [`deployment/CHECKLIST.md`](./deployment/CHECKLIST.md)
 - **معماری سیستم؟** → [`architecture/OVERVIEW.md`](./architecture/OVERVIEW.md)
@@ -15,6 +16,7 @@
 | فایل | توضیح |
 |------|-------|
 | [`README.md`](./README.md) | معرفی، tech stack، شروع سریع |
+| [`ROADMAP.md`](./ROADMAP.md) | خلاصه‌ی وضعیت پیاده‌سازی: تکمیل‌شده و کار بعدی |
 | [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) | زمینه و تصمیمات پروژه |
 | [`CHANGELOG.md`](./CHANGELOG.md) | تاریخچه تغییرات |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | راهنمای مشارکت |
@@ -46,7 +48,8 @@
 | [`BULK_IMPORT.md`](./features/BULK_IMPORT.md) | ایمپورت گروهی |
 | [`PAYMENT_FLEXIBILITY_SUMMARY.md`](./features/PAYMENT_FLEXIBILITY_SUMMARY.md) | انعطاف‌پذیری پرداخت |
 | [`PAYMENT_FLEXIBILITY_TEST.md`](./features/PAYMENT_FLEXIBILITY_TEST.md) | تست انعطاف‌پذیری پرداخت |
-| [`PERSONNEL_SIGNUP.md`](./features/PERSONNEL_SIGNUP.md) | ثبت‌نام پرسنل |
+| [`PERSONNEL_SIGNUP.md`](./features/PERSONNEL_SIGNUP.md) | ثبت‌نام پرسنل (تکمیل شد) |
+| [`SHAREHOLDER.md`](./features/SHAREHOLDER.md) | فیچر سهامداران — نسخه‌ی اول پیاده شد |
 | [`MODULES.md`](./features/MODULES.md) | ماژول‌های سیستم |
 | [`I18N_SETUP.md`](./features/I18N_SETUP.md) | تنظیمات چندزبانه |
 
@@ -59,6 +62,7 @@
 | [`IMPLEMENTATION_AUDIT_REPORT.md`](./tasks/IMPLEMENTATION_AUDIT_REPORT.md) | گزارش ممیزی پیاده‌سازی |
 | [`mvp/`](./tasks/mvp/) | تسک‌های MVP |
 | [`todo/`](./tasks/todo/) | کارهای باقی‌مانده |
+| [`todo/CREDIT_FIXES_2026.md`](./tasks/todo/CREDIT_FIXES_2026.md) | اصلاحات/امکانات جدید اعتبارات-اقساط-هزینه‌ها (۱۴۰۵/۰۴/۱۸) |
 
 ### 📝 notes/ — یادداشت‌های incident
 

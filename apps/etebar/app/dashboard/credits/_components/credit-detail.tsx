@@ -1,8 +1,11 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
-import { CheckCircle2, Clock, XCircle, Ban, FileSearch, User, CreditCard, CalendarDays, StickyNote } from 'lucide-react'
-import { useCredit, useUpdateCreditStatus } from '@/hooks/use-credits'
+import { useSession } from 'next-auth/react'
+import { CheckCircle2, Clock, XCircle, Ban, FileSearch, User, CreditCard, CalendarDays, StickyNote, Pencil } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { useCredit, useUpdateCredit, useUpdateCreditStatus } from '@/hooks/use-credits'
 import { Container } from '@atlas/ui'
 import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 import { Card, CardHeader, CardContent } from '@atlas/ui'
@@ -10,11 +13,66 @@ import { Button } from '@atlas/ui'
 import { Badge } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { Skeleton } from '@atlas/ui'
+import { Input, Label } from '@atlas/ui'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter } from '@atlas/ui'
+import { useNumberInput } from '@/hooks/use-number-input'
 import { formatNumber } from '@/lib/utils/format'
 import { toJalali, toJalaliDateTime } from '@atlas/persian-date'
 import { CreditStatusBadge } from './credit-status-badge'
 import { creditStatusLabels, CREDIT_STATUS_TRANSITIONS } from '@/lib/constants/credit'
 import { cn } from '@/lib/utils'
+
+const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
+
+function EditMonthlyLimitDialog({ credit, open, onClose }: { credit: any; open: boolean; onClose: () => void }) {
+  const updateCredit = useUpdateCredit(credit.id)
+  const amountInput = useNumberInput(Number(credit.monthlyLimit))
+
+  async function handleSave() {
+    const value = parseInt(amountInput.display.replace(/,/g, ''), 10) || 0
+    if (value <= 0) return
+    await updateCredit.mutateAsync({
+      personnelId: credit.personnelId,
+      currentDebt: Number(credit.currentDebt),
+      remainingInst: credit.remainingInst,
+      monthlyLimit: value,
+      reviewNote: credit.reviewNote ?? '',
+    })
+    onClose()
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!v) onClose() }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>ویرایش سقف ماهانه</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="space-y-4">
+          {credit.requestedAmount != null && (
+            <p className="text-sm text-muted-foreground">
+              مبلغ درخواستی پرسنل: <span className="font-medium text-foreground">{formatNumber(Number(credit.requestedAmount))} ریال</span>
+            </p>
+          )}
+          <div className="space-y-1.5">
+            <Label>سقف ماهانه‌ی جدید (ریال)</Label>
+            <Input
+              value={amountInput.display}
+              onChange={(e) => amountInput.onChange(e.target.value)}
+              dir="ltr"
+              className="text-left"
+            />
+          </div>
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>انصراف</Button>
+          <Button variant="primary" onClick={handleSave} disabled={updateCredit.isPending}>
+            {updateCredit.isPending ? 'در حال ذخیره...' : 'ذخیره'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 function Row({ label, value, icon: Icon }: { label: string; value: React.ReactNode; icon?: React.ElementType }) {
   return (
@@ -135,10 +193,17 @@ const lineStyles: Record<string, string> = {
   muted: 'bg-border',
 }
 
+const TERMINAL_STATUSES = ['APPROVED', 'REJECTED', 'CANCELLED']
+
 export function CreditDetail({ id }: { id: string }) {
+  const router = useRouter()
+  const { data: session } = useSession()
+  const role = (session?.user as any)?.role ?? ''
+  const isFullAccess = FULL_ACCESS_ROLES.includes(role)
   const { data, isLoading } = useCredit(id)
   const updateStatus = useUpdateCreditStatus(id)
   const credit = data?.data
+  const [showEditAmount, setShowEditAmount] = useState(false)
 
   if (isLoading) {
     return (
@@ -191,7 +256,13 @@ export function CreditDetail({ id }: { id: string }) {
                 variant={transitionVariants[s] ?? 'outline'}
                 size="sm"
                 disabled={updateStatus.isPending}
-                onClick={() => updateStatus.mutate({ status: s as any })}
+                onClick={() => updateStatus.mutate({ status: s as any }, {
+                  onSuccess: () => {
+                    if (TERMINAL_STATUSES.includes(s)) {
+                      router.push('/dashboard/credits')
+                    }
+                  },
+                })}
               >
                 {transitionLabels[s] ?? s}
               </Button>
@@ -229,8 +300,20 @@ export function CreditDetail({ id }: { id: string }) {
                     : '—'}
                 />
                 <Row label="کد پرسنلی" value={<span className="font-mono text-xs">{credit.personnel?.personnelCode}</span>} />
+                {credit.requestedAmount != null && (
+                  <Row label="مبلغ درخواستی پرسنل" value={formatNumber(Number(credit.requestedAmount)) + ' ریال'} />
+                )}
                 <Row label="سقف ماهانه" icon={CreditCard}
-                  value={<span className="font-semibold text-primary">{formatNumber(Number(credit.monthlyLimit))} ریال</span>}
+                  value={
+                    <span className="flex items-center gap-2">
+                      <span className="font-semibold text-primary">{formatNumber(Number(credit.monthlyLimit))} ریال</span>
+                      {isFullAccess && (
+                        <Button variant="ghost" size="sm" className="h-6 px-1.5" onClick={() => setShowEditAmount(true)}>
+                          <Pencil className="size-3.5" />
+                        </Button>
+                      )}
+                    </span>
+                  }
                 />
                 <Row label="بدهی جاری"
                   value={<span className="font-semibold text-warning">{formatNumber(Number(credit.currentDebt))} ریال</span>}
@@ -327,6 +410,8 @@ export function CreditDetail({ id }: { id: string }) {
           </div>
         </div>
       </Container>
+
+      <EditMonthlyLimitDialog credit={credit} open={showEditAmount} onClose={() => setShowEditAmount(false)} />
     </>
   )
 }

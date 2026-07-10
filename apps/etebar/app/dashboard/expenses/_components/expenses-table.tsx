@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-table'
 import { Search, X, Plus, EllipsisVertical } from 'lucide-react'
 import { ListToolbar } from '@atlas/ui'
-import { useExpenseList, useDeleteExpense, useChangeExpenseStatus } from '@/hooks/use-expenses'
+import { useExpenseList, useDeleteExpense, useChangeExpenseStatus, useBulkChangeExpenseStatus } from '@/hooks/use-expenses'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { Badge } from '@atlas/ui'
 import { Button } from '@atlas/ui'
@@ -19,6 +19,8 @@ import { EmptyState } from '@atlas/ui'
 import { DataGridColumnHeader } from '@atlas/ui'
 import { DataGridPagination } from '@atlas/ui'
 import { DataGridTable } from '@atlas/ui'
+import { usePersistedTableState } from '@atlas/ui'
+import { Checkbox } from '@atlas/ui'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@atlas/ui'
 import { Input } from '@atlas/ui'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
@@ -62,12 +64,14 @@ function DeleteDialog({ expense, onClose }: { expense: ExpenseRow; onClose: () =
 export function ExpensesTable() {
   const router = useRouter()
   const changeStatus = useChangeExpenseStatus()
+  const bulkChangeStatus = useBulkChangeExpenseStatus()
   const [deleteTarget, setDeleteTarget] = useState<ExpenseRow | null>(null)
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
-  const [sorting, setSorting] = useState<SortingState>([{ id: 'createdAt', desc: true }])
+  const [sorting, setSorting] = usePersistedTableState<SortingState>('etebar:expenses-table:sorting', [{ id: 'createdAt', desc: true }])
   const { search, debouncedSearch, setSearch } = useDebouncedSearch()
-  const [selectedCategory, setSelectedCategory] = useState('all')
-  const [selectedStatus, setSelectedStatus] = useState('all')
+  const [selectedCategory, setSelectedCategory] = usePersistedTableState<string>('etebar:expenses-table:category', 'all')
+  const [selectedStatus, setSelectedStatus] = usePersistedTableState<string>('etebar:expenses-table:status', 'all')
+  const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
     setPagination((p) => ({ ...p, pageIndex: 0 }))
@@ -86,6 +90,29 @@ export function ExpensesTable() {
   const items: ExpenseRow[] = data?.data?.items ?? []
 
   const columns = useMemo<ColumnDef<ExpenseRow>[]>(() => [
+    {
+      id: 'select',
+      header: ({ table }) => (
+        <Checkbox
+          checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && 'indeterminate')}
+          onCheckedChange={(v) => table.toggleAllPageRowsSelected(!!v)}
+          onClick={(e) => e.stopPropagation()}
+          aria-label="انتخاب همه"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={row.getIsSelected()}
+          onCheckedChange={(v) => row.toggleSelected(!!v)}
+          onClick={(e) => e.stopPropagation()}
+          aria-label="انتخاب ردیف"
+        />
+      ),
+      size: 40,
+      enableSorting: false,
+      enableHiding: false,
+      enableResizing: false,
+    },
     {
       accessorKey: 'title',
       id: 'title',
@@ -201,11 +228,13 @@ export function ExpensesTable() {
     data: items,
     pageCount: Math.ceil((data?.data?.pagination?.total ?? 0) / pagination.pageSize),
     getRowId: (row) => row.id,
-    state: { pagination, sorting, columnOrder },
+    state: { pagination, sorting, columnOrder, rowSelection },
     columnResizeMode: 'onChange',
     onColumnOrderChange: setColumnOrder,
     onPaginationChange: setPagination,
     onSortingChange: setSorting,
+    onRowSelectionChange: setRowSelection,
+    enableRowSelection: true,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
@@ -213,6 +242,18 @@ export function ExpensesTable() {
     manualSorting: true,
     manualFiltering: true,
   })
+
+  const selectedIds = Object.keys(rowSelection).filter((id) => rowSelection[id])
+  const selectedRows = items.filter((item) => rowSelection[item.id])
+  const commonTransitions = selectedRows.length > 0
+    ? selectedRows.reduce<string[]>((acc, row, idx) => {
+        const rowTransitions = EXPENSE_STATUS_TRANSITIONS[row.status] ?? []
+        return idx === 0 ? rowTransitions : acc.filter((s) => rowTransitions.includes(s))
+      }, [])
+    : []
+  const bulkStatusLabels: Record<string, string> = {
+    APPROVED: 'تأیید', REJECTED: 'رد', PAID: 'پرداخت‌شده', PENDING: 'بازگشت به انتظار',
+  }
 
   return (
     <>
@@ -250,6 +291,29 @@ export function ExpensesTable() {
                   setPagination({ ...pagination, pageIndex: 0 })
                 }}
               />
+              {selectedIds.length > 0 && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm text-muted-foreground">{selectedIds.length} مورد انتخاب شده</span>
+                  {commonTransitions.length === 0 ? (
+                    <span className="text-xs text-muted-foreground">— هیچ اقدام مشترکی برای این ترکیب وضعیت‌ها ممکن نیست</span>
+                  ) : (
+                    commonTransitions.map((s) => (
+                      <Button
+                        key={s}
+                        size="sm"
+                        variant={s === 'REJECTED' ? 'destructive' : 'primary'}
+                        disabled={bulkChangeStatus.isPending}
+                        onClick={() => {
+                          bulkChangeStatus.mutate({ ids: selectedIds, status: s })
+                          setRowSelection({})
+                        }}
+                      >
+                        {bulkStatusLabels[s] ?? s} ({selectedIds.length})
+                      </Button>
+                    ))
+                  )}
+                </div>
+              )}
             </CardHeader>
             <CardTable>
               <ScrollArea>

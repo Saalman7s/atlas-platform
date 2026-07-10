@@ -4,8 +4,13 @@ import { creditFormSchema, creditStatusChangeSchema } from '@/lib/validations/cr
 import { CREDIT_STATUS_TRANSITIONS } from '@/lib/constants/credit'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 
-function serialize(item: Record<string, unknown> & { currentDebt: any; monthlyLimit: any }) {
-  return { ...item, currentDebt: toDecimalString(item.currentDebt), monthlyLimit: toDecimalString(item.monthlyLimit) }
+function serialize(item: Record<string, unknown> & { currentDebt: any; monthlyLimit: any; requestedAmount?: any }) {
+  return {
+    ...item,
+    currentDebt: toDecimalString(item.currentDebt),
+    monthlyLimit: toDecimalString(item.monthlyLimit),
+    requestedAmount: item.requestedAmount != null ? toDecimalString(item.requestedAmount) : null,
+  }
 }
 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {

@@ -7,6 +7,7 @@ import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@atlas/ui
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@atlas/ui'
 import { PersonnelSettlementTab } from './components/personnel-settlement-tab'
 import { SupplierSettlementTab } from './components/supplier-settlement-tab'
+import { BillingPeriodBanner } from './components/billing-period-banner'
 
 export default function SettlementsPage() {
   const [activeTab, setActiveTab] = useState('personnel')
@@ -25,6 +26,7 @@ export default function SettlementsPage() {
       </Container>
 
       <Container>
+        <BillingPeriodBanner />
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="mb-6">
             <TabsTrigger value="personnel">کسر از حقوق</TabsTrigger>

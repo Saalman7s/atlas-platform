@@ -14,17 +14,19 @@ rm -rf "/app/apps/$APP_NAME/.next/dev" 2>/dev/null || true
 
 if [ "$APP_NAME" = "etebar" ]; then
   echo "⚙️ Generating etebar prisma client..."
-  ETEBAR_DATABASE_URL="$ETEBAR_DATABASE_URL" "$PRISMA_BIN" generate \
-    --schema=/app/packages/core/database/prisma/etebar/schema.prisma
+  (cd /app/packages/core/database && ETEBAR_DATABASE_URL="$ETEBAR_DATABASE_URL" "$PRISMA_BIN" generate \
+    --config=prisma.config.etebar.ts)
 
   echo "⏳ Running etebar migrations..."
-  ETEBAR_DATABASE_URL="$ETEBAR_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
-    --schema=/app/packages/core/database/prisma/etebar/schema.prisma
+  (cd /app/packages/core/database && ETEBAR_DATABASE_URL="$ETEBAR_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
+    --config=prisma.config.etebar.ts) || echo "⚠️  migrate deploy failed (schema-engine unavailable?) — continuing; apply pending migrations manually if needed"
 
   echo "🔍 Checking etebar seed status..."
   USER_COUNT=$(cd /app/apps/etebar && node -e "
 const {PrismaClient} = require('@prisma/etebar-client');
-const db = new PrismaClient();
+const {PrismaPg} = require('@prisma/adapter-pg');
+const adapter = new PrismaPg({connectionString: process.env.ETEBAR_DATABASE_URL});
+const db = new PrismaClient({adapter});
 db.user.count().then(c=>{console.log(c);db.\$disconnect();}).catch(()=>{console.log(0);db.\$disconnect();});
 " 2>/dev/null || echo 0)
 
@@ -39,17 +41,19 @@ fi
 
 if [ "$APP_NAME" = "payroll" ]; then
   echo "⚙️ Generating payroll prisma client..."
-  PAYROLL_DATABASE_URL="$PAYROLL_DATABASE_URL" "$PRISMA_BIN" generate \
-    --schema=/app/packages/core/database/prisma/payroll/schema.prisma
+  (cd /app/packages/core/database && PAYROLL_DATABASE_URL="$PAYROLL_DATABASE_URL" "$PRISMA_BIN" generate \
+    --config=prisma.config.payroll.ts)
 
   echo "⏳ Running payroll migrations..."
-  PAYROLL_DATABASE_URL="$PAYROLL_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
-    --schema=/app/packages/core/database/prisma/payroll/schema.prisma
+  (cd /app/packages/core/database && PAYROLL_DATABASE_URL="$PAYROLL_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
+    --config=prisma.config.payroll.ts) || echo "⚠️  migrate deploy failed (schema-engine unavailable?) — continuing; apply pending migrations manually if needed"
 
   echo "🔍 Checking payroll seed status..."
   USER_COUNT=$(cd /app/apps/payroll && node -e "
 const {PrismaClient} = require('@prisma/payroll-client');
-const db = new PrismaClient();
+const {PrismaPg} = require('@prisma/adapter-pg');
+const adapter = new PrismaPg({connectionString: process.env.PAYROLL_DATABASE_URL});
+const db = new PrismaClient({adapter});
 db.user.count().then(c=>{console.log(c);db.\$disconnect();}).catch(()=>{console.log(0);db.\$disconnect();});
 " 2>/dev/null || echo 0)
 
@@ -64,17 +68,19 @@ fi
 
 if [ "$APP_NAME" = "ai-print" ]; then
   echo "⚙️ Generating ai-print prisma client..."
-  AI_PRINT_DATABASE_URL="$AI_PRINT_DATABASE_URL" "$PRISMA_BIN" generate \
-    --schema=/app/packages/core/database/prisma/ai-print/schema.prisma
+  (cd /app/packages/core/database && AI_PRINT_DATABASE_URL="$AI_PRINT_DATABASE_URL" "$PRISMA_BIN" generate \
+    --config=prisma.config.ai-print.ts)
 
   echo "⏳ Running ai-print migrations..."
-  AI_PRINT_DATABASE_URL="$AI_PRINT_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
-    --schema=/app/packages/core/database/prisma/ai-print/schema.prisma
+  (cd /app/packages/core/database && AI_PRINT_DATABASE_URL="$AI_PRINT_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
+    --config=prisma.config.ai-print.ts) || echo "⚠️  migrate deploy failed (schema-engine unavailable?) — continuing; apply pending migrations manually if needed"
 
   echo "🔍 Checking ai-print seed status..."
   USER_COUNT=$(cd /app/apps/ai-print && node -e "
 const {PrismaClient} = require('@prisma/ai-print-client');
-const db = new PrismaClient();
+const {PrismaPg} = require('@prisma/adapter-pg');
+const adapter = new PrismaPg({connectionString: process.env.AI_PRINT_DATABASE_URL});
+const db = new PrismaClient({adapter});
 db.user.count().then(c=>{console.log(c);db.\$disconnect();}).catch(()=>{console.log(0);db.\$disconnect();});
 " 2>/dev/null || echo 0)
 
@@ -89,17 +95,19 @@ fi
 
 if [ "$APP_NAME" = "mizban" ]; then
   echo "⚙️ Generating mizban prisma client..."
-  MIZBAN_DATABASE_URL="$MIZBAN_DATABASE_URL" "$PRISMA_BIN" generate \
-    --schema=/app/packages/core/database/prisma/mizban/schema.prisma
+  (cd /app/packages/core/database && MIZBAN_DATABASE_URL="$MIZBAN_DATABASE_URL" "$PRISMA_BIN" generate \
+    --config=prisma.config.mizban.ts)
 
   echo "⏳ Running mizban migrations..."
-  MIZBAN_DATABASE_URL="$MIZBAN_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
-    --schema=/app/packages/core/database/prisma/mizban/schema.prisma
+  (cd /app/packages/core/database && MIZBAN_DATABASE_URL="$MIZBAN_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
+    --config=prisma.config.mizban.ts) || echo "⚠️  migrate deploy failed (schema-engine unavailable?) — continuing; apply pending migrations manually if needed"
 
   echo "🔍 Checking mizban seed status..."
   USER_COUNT=$(cd /app/apps/mizban && node -e "
 const {PrismaClient} = require('@prisma/mizban-client');
-const db = new PrismaClient();
+const {PrismaPg} = require('@prisma/adapter-pg');
+const adapter = new PrismaPg({connectionString: process.env.MIZBAN_DATABASE_URL});
+const db = new PrismaClient({adapter});
 db.user.count().then(c=>{console.log(c);db.\$disconnect();}).catch(()=>{console.log(0);db.\$disconnect();});
 " 2>/dev/null || echo 0)
 

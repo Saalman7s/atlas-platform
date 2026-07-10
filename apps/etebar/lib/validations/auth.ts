@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-function validateNationalCode(code: string): boolean {
+export function validateNationalCode(code: string): boolean {
   if (code.length !== 10 || !/^\d{10}$/.test(code)) return false
   if (/^(\d)\1{9}$/.test(code)) return false
   let sum = 0

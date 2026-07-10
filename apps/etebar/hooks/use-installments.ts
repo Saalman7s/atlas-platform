@@ -53,11 +53,20 @@ export function useInstallment(id: string) {
 export function useUpdateInstallmentStatus() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, status, paidAmount }: { id: string; status?: string; paidAmount?: number }) => {
+    mutationFn: async ({ id, status, paidAmount, paymentDate, payAll }: {
+      id: string
+      status?: string
+      paidAmount?: number
+      paymentDate?: string
+      payAll?: boolean
+    }) => {
+      const isPayment = paidAmount !== undefined || payAll
       const res = await fetch(`/api/installments/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(paidAmount !== undefined ? { paidAmount } : { status }),
+        body: JSON.stringify(
+          isPayment ? { paidAmount, paymentDate, payAll } : { status }
+        ),
       })
       if (!res.ok) {
         let errorMessage = 'خطا در ثبت پرداخت'
