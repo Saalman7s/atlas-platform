@@ -122,26 +122,30 @@ RUN cd packages/core/database && \
     cd /app/apps/${APP_NAME} && \
     npx next build
 
-# Materialize a flat, self-contained copy of the Prisma CLI + its runtime
-# deps for the runner stage. Next's standalone output only traces the app's
-# own runtime deps (@prisma/client) — the CLI is needed separately by
-# entrypoint.sh for `prisma migrate deploy`. Under node-linker=hoisted these
-# packages are NOT flat at node_modules root; each one's own dependencies
-# resolve through pnpm's virtual store (its own .pnpm/<pkg>@<version>/node_modules/
-# scope), so a plain COPY of node_modules/@prisma/* from the runner stage
-# finds nothing there. `cp -rL` dereferences every symlink it walks,
-# flattening each package's real content into one self-sufficient directory
-# that resolves the same way regardless of how pnpm happened to hoist things.
-RUN mkdir -p /prisma-runtime/node_modules/@prisma && \
-    cp -rL node_modules/prisma /prisma-runtime/node_modules/prisma && \
-    cp -rL node_modules/.pnpm/@prisma+config@*/node_modules/@prisma/config /prisma-runtime/node_modules/@prisma/config && \
-    cp -rL node_modules/.pnpm/@prisma+engines@*/node_modules/@prisma/engines /prisma-runtime/node_modules/@prisma/engines && \
-    cp -rL node_modules/.pnpm/@prisma+debug@*/node_modules/@prisma/debug /prisma-runtime/node_modules/@prisma/debug && \
-    cp -rL node_modules/.pnpm/@prisma+engines-version@*/node_modules/@prisma/engines-version /prisma-runtime/node_modules/@prisma/engines-version && \
-    cp -rL node_modules/.pnpm/@prisma+fetch-engine@*/node_modules/@prisma/fetch-engine /prisma-runtime/node_modules/@prisma/fetch-engine && \
-    cp -rL node_modules/.pnpm/@prisma+get-platform@*/node_modules/@prisma/get-platform /prisma-runtime/node_modules/@prisma/get-platform && \
-    cp -rL node_modules/.pnpm/@prisma+config@*/node_modules/jiti /prisma-runtime/node_modules/jiti && \
-    cp -rL node_modules/bcryptjs /prisma-runtime/node_modules/bcryptjs
+# Materialize a self-contained copy of the Prisma CLI + adapter for the
+# runner stage. Next's standalone output only traces each app's own direct
+# runtime deps, and even with `outputFileTracingIncludes` (see each app's
+# next.config.ts) it only copies whatever files it can statically resolve —
+# it does NOT reliably recreate the pnpm symlink topology for packages
+# resolved outside the app's own directory (verified empirically: manual
+# `cp -rL` of individual @prisma/* packages kept surfacing more missing
+# transitive deps, e.g. @prisma/engines needing @prisma/debug from a SIBLING
+# location, @prisma/adapter-pg needing pg + driver-adapter-utils, `pg` itself
+# needing pg-types, etc. — Prisma 7's CLI dependency tree is much deeper than
+# 6.x, with @prisma/dev + @prisma/studio-core now hard dependencies).
+# `pnpm deploy` is pnpm's own supported mechanism for producing a correct,
+# self-contained dependency closure for exactly this kind of isolated
+# node-linker setup (already used the same way in Dockerfile.api) — use it
+# here too instead of hand-curating individual package copies.
+# @prisma/adapter-pg and @prisma/client-runtime-utils are declared as
+# dependencies of @atlas/database (not just each app's own package.json)
+# specifically so this one `pnpm deploy` picks them up too. `prisma` itself
+# was moved from devDependencies to dependencies in that package for the
+# same reason — `deploy --prod` would otherwise drop it.
+# NOTE: this closure is ~290MB (not just a few MB) — @prisma/dev and
+# @prisma/studio-core add real weight as of 7.8.0; there is currently no
+# slimmer CLI-only distribution. Revisit if Prisma ships one.
+RUN pnpm --filter=@atlas/database deploy --prod /prisma-runtime
 
 # ── runner ────────────────────────────────────────────────
 FROM localhost:5001/node:22-bookworm-slim AS runner
@@ -167,37 +171,27 @@ COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP_NAME}/.next/standalone
 COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP_NAME}/public ./apps/${APP_NAME}/public
 COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP_NAME}/.next/static ./apps/${APP_NAME}/.next/static
 
-# Copy Prisma schemas for migrations
-COPY --from=builder /app/packages/core/database/prisma/etebar  ./prisma/etebar
-COPY --from=builder /app/packages/core/database/prisma/payroll ./prisma/payroll
-COPY --from=builder /app/packages/core/database/prisma/ai-print ./prisma/ai-print
-COPY --from=builder /app/packages/core/database/prisma/mizban ./prisma/mizban
+# Copy Prisma schemas + prisma.config.<app>.ts for migrations. `pnpm deploy`
+# copies @atlas/database's entire source tree (not just package.json-declared
+# files), so both land together at /prisma-runtime already — each config's
+# relative `schema:` path resolves against its own location, so they must
+# stay siblings the same way they were in packages/core/database.
+COPY --from=builder /prisma-runtime/prisma ./prisma
+COPY --from=builder /prisma-runtime/prisma.config.etebar.ts ./prisma.config.etebar.ts
+COPY --from=builder /prisma-runtime/prisma.config.payroll.ts ./prisma.config.payroll.ts
+COPY --from=builder /prisma-runtime/prisma.config.ai-print.ts ./prisma.config.ai-print.ts
+COPY --from=builder /prisma-runtime/prisma.config.mizban.ts ./prisma.config.mizban.ts
 
-# Copy Prisma 7 config files (datasource url lives here now, not in the
-# schema files above) — each one's relative `schema:` path resolves against
-# its own location, so these must sit next to the ./prisma/<app> dirs above.
-COPY --from=builder /app/packages/core/database/prisma.config.etebar.ts  ./prisma.config.etebar.ts
-COPY --from=builder /app/packages/core/database/prisma.config.payroll.ts ./prisma.config.payroll.ts
-COPY --from=builder /app/packages/core/database/prisma.config.ai-print.ts ./prisma.config.ai-print.ts
-COPY --from=builder /app/packages/core/database/prisma.config.mizban.ts  ./prisma.config.mizban.ts
-
-# Copy Prisma CLI packages for runtime migrations. Next standalone output does
-# not trace build/dev tools such as prisma, but the entrypoint needs the CLI.
-# Sourced from the flat, dereferenced staging dir built above (not
-# /app/node_modules directly — see the comment on that RUN step for why).
-COPY --from=builder /prisma-runtime/node_modules/prisma ./node_modules/prisma
-COPY --from=builder /prisma-runtime/node_modules/@prisma/engines ./node_modules/@prisma/engines
-COPY --from=builder /prisma-runtime/node_modules/@prisma/config ./node_modules/@prisma/config
-COPY --from=builder /prisma-runtime/node_modules/@prisma/debug ./node_modules/@prisma/debug
-COPY --from=builder /prisma-runtime/node_modules/@prisma/engines-version ./node_modules/@prisma/engines-version
-COPY --from=builder /prisma-runtime/node_modules/@prisma/fetch-engine ./node_modules/@prisma/fetch-engine
-COPY --from=builder /prisma-runtime/node_modules/@prisma/get-platform ./node_modules/@prisma/get-platform
-COPY --from=builder /prisma-runtime/node_modules/jiti ./node_modules/jiti
-
-# Copy bcryptjs for seed scripts
-COPY --from=builder /prisma-runtime/node_modules/bcryptjs ./node_modules/bcryptjs
-RUN mkdir -p node_modules/.bin && \
-    ln -sf ../prisma/build/index.js node_modules/.bin/prisma
+# Copy the Prisma CLI + @prisma/adapter-pg + @prisma/client-runtime-utils for
+# runtime migrations. Next's standalone output only traces each app's own
+# statically-reachable deps, and doesn't reliably materialize prisma/the CLI
+# (a build/dev tool) or reconstruct the pnpm symlink topology these packages
+# need — `pnpm deploy` (see the RUN step in the builder stage) already
+# produced a correct, self-contained node_modules for these; merge it in
+# here rather than hand-picking individual packages (that was tried and
+# kept surfacing more missing transitive deps — Prisma 7's CLI tree is much
+# deeper than 6.x). This also already includes a working node_modules/.bin/prisma.
+COPY --from=builder /prisma-runtime/node_modules ./node_modules
 
 # Copy Prisma engines
 COPY --from=builder /prisma-engines/libquery_engine.so.node /prisma-engines/libquery_engine.so.node

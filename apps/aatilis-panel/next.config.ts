@@ -7,7 +7,18 @@ const currentDir = dirname(fileURLToPath(import.meta.url))
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   output: 'standalone',
-  
+  outputFileTracingRoot: resolve(currentDir, '../..'),
+  // Next's file tracer misses the generated Prisma client (it lives outside
+  // this app's own directory tree, in the monorepo-root node_modules, and
+  // its real entrypoint isn't reachable via static analysis) — force-include
+  // it so `standalone` output actually has it. @prisma/adapter-pg and
+  // @prisma/client-runtime-utils are handled separately in
+  // docker/prod/Dockerfile via `pnpm deploy` (NOT included here — Next's
+  // partial trace of them collides with that deploy's copy at build time).
+  outputFileTracingIncludes: {
+    '/**': ['../../node_modules/@prisma/aatilis-client/**/*'],
+  },
+
   turbopack: { root: resolve(currentDir, '../..') },
 
   serverExternalPackages: ['ssh2', 'sharp'],
