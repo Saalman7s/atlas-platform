@@ -1,7 +1,5 @@
 'use client';
-'use client';
 
- 
 import React, {
   createContext,
   useCallback,
@@ -10,19 +8,17 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { APP_SETTINGS } from '@/config/settings.config';
-import { Settings } from '@/config/types';
 
 type Path = string;
 
-type SettingsContextType = {
-  getOption: <T = any>(path: Path) => T;
-  setOption: <T = any>(path: Path, value: T) => void;
-  storeOption: <T = any>(path: Path, value: T) => void;
-  settings: Settings;
+type SettingsContextType<T> = {
+  getOption: <V = any>(path: Path) => V;
+  setOption: <V = any>(path: Path, value: V) => void;
+  storeOption: <V = any>(path: Path, value: V) => void;
+  settings: T;
 };
 
-const SettingsContext = createContext<SettingsContextType | undefined>(
+const SettingsContext = createContext<SettingsContextType<any> | undefined>(
   undefined,
 );
 
@@ -35,7 +31,7 @@ function getFromPath(obj: any, path: string): any {
   return path.split('.').reduce((acc, part) => acc?.[part], obj);
 }
 
-function setToPath(obj: any, path: string, value: any): Settings {
+function setToPath(obj: any, path: string, value: any): any {
   const keys = path.split('.');
   const lastKey = keys.pop()!;
   const lastObj = keys.reduce((acc, key) => (acc[key] ??= {}), obj);
@@ -66,18 +62,24 @@ function getLeafFromStorage(path: string): any {
   }
 }
 
-export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({
+export interface SettingsProviderProps<T> {
+  initialSettings: T;
+  children: React.ReactNode;
+}
+
+export function SettingsProvider<T extends Record<string, any>>({
+  initialSettings,
   children,
-}) => {
-  const [settings, setSettings] = useState<Settings>(
-    structuredClone(APP_SETTINGS),
+}: SettingsProviderProps<T>) {
+  const [settings, setSettings] = useState<T>(() =>
+    structuredClone(initialSettings),
   );
 
   // Load settings from localStorage after mount
   useEffect(() => {
     if (!isBrowser()) return;
 
-    const init = structuredClone(APP_SETTINGS);
+    const init = structuredClone(initialSettings);
     Object.keys(localStorage)
       .filter((key) => key.startsWith(LOCAL_STORAGE_PREFIX))
       .forEach((key) => {
@@ -89,20 +91,21 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({
       });
     // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrates state from localStorage (external system) on mount
     setSettings(init);
-  }, []); // Empty dependency array to run once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only run once on mount
+  }, []);
 
   const getOption = useCallback(
-    <T,>(path: string): T => {
-      return getFromPath(settings, path) as T;
+    <V,>(path: string): V => {
+      return getFromPath(settings, path) as V;
     },
     [settings],
   );
 
-  const setOption = useCallback(<T,>(path: string, value: T) => {
+  const setOption = useCallback(<V,>(path: string, value: V) => {
     setSettings((prev) => setToPath({ ...prev }, path, value));
   }, []);
 
-  const storeOption = useCallback(<T,>(path: string, value: T) => {
+  const storeOption = useCallback(<V,>(path: string, value: V) => {
     setSettings((prev) => {
       const newSettings = setToPath({ ...prev }, path, value);
       storeLeaf(path, value);
@@ -121,12 +124,12 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({
       {children}
     </SettingsContext.Provider>
   );
-};
+}
 
-export const useSettings = () => {
+export function useSettings<T = any>(): SettingsContextType<T> {
   const ctx = useContext(SettingsContext);
   if (!ctx) {
     throw new Error('useSettings must be used within a SettingsProvider');
   }
-  return ctx;
-};
+  return ctx as SettingsContextType<T>;
+}

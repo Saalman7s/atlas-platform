@@ -8,7 +8,7 @@ import { Input } from '@atlas/ui'
 import { Switch } from '@atlas/ui'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@atlas/ui'
 import { Button } from '@atlas/ui'
-import { useUpdateSettings } from '@/hooks/use-settings'
+import { useUpdateSystemSettings } from '@/hooks/use-system-settings'
 
 interface SettingItem {
   key: string
@@ -17,7 +17,7 @@ interface SettingItem {
 }
 
 export function NotificationSettingsForm({ items }: { items: SettingItem[] }) {
-  const update = useUpdateSettings()
+  const update = useUpdateSystemSettings()
   const defaultValues = useMemo(
     () => items.reduce<Record<string, string>>((acc, item) => ({ ...acc, [item.key]: item.value }), {}),
     [items]

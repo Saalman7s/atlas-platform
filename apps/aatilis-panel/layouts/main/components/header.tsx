@@ -28,7 +28,7 @@ import {
   SheetHeader,
   SheetTrigger,
 } from '@atlas/ui';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import { StoreClientTopbar } from '@/app/(protected)/store-client/components/common/topbar';
 import { Breadcrumb } from './breadcrumb';
 import { MegaMenu } from './mega-menu';

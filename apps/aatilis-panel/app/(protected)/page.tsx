@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@atlas/ui';
 import { Card, CardContent } from '@atlas/ui';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import {
   Toolbar,
   ToolbarHeading,

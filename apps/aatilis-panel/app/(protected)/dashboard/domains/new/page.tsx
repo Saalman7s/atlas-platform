@@ -8,7 +8,7 @@ import { Button } from '@atlas/ui';
 import { Input } from '@atlas/ui';
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 import { Badge } from '@atlas/ui';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import {
   Toolbar,
   ToolbarActions,

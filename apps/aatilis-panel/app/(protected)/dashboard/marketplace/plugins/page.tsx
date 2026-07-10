@@ -7,7 +7,7 @@ import { Button } from '@atlas/ui';
 import { Input } from '@atlas/ui';
 import { Search, Download } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import { Toolbar, ToolbarHeading } from '@/layouts/main/components/toolbar';
 
 export default function PluginsPage() {

@@ -1,8 +1,8 @@
 import { ReactNode, Suspense } from 'react';
 import { cn } from '@/lib/utils';
-import { SettingsProvider } from '@/providers/settings-provider';
+import { SettingsProvider, Toaster } from '@atlas/ui';
+import { APP_SETTINGS } from '@/config/settings.config';
 import { TooltipsProvider } from '@/providers/tooltips-provider';
-import { Toaster } from '@atlas/ui';
 import { Metadata } from 'next';
 import { AuthProvider } from '@/providers/auth-provider';
 import { I18nProvider } from '@/providers/i18n-provider';
@@ -35,7 +35,7 @@ export default async function RootLayout({
       >
         <QueryProvider>
           <AuthProvider>
-            <SettingsProvider>
+            <SettingsProvider initialSettings={APP_SETTINGS}>
               <ThemeProvider>
                 <I18nProvider>
                   <TooltipsProvider>

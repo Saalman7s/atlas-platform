@@ -8,9 +8,9 @@ import {
   ToolbarHeading,
   ToolbarPageTitle,
 } from '@/partials/common/toolbar';
-import { useSettings } from '@/providers/settings-provider';
+import { useSettings } from '@atlas/ui';
 import { Button } from '@atlas/ui';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import { NetworkAppRosterContent } from '@/app/(protected)/network/user-table/app-roster/content';
 
 export default function NetworkAppRosterPage() {

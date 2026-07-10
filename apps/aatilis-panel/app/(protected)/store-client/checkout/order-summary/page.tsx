@@ -11,7 +11,7 @@ import {
 } from '@/partials/common/toolbar';
 import { BaggageClaim } from 'lucide-react';
 import { Button } from '@atlas/ui';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import { OrderSummaryContent } from '@/app/(protected)/store-client/checkout/order-summary/content';
 import { Steps } from '@/app/(protected)/store-client/checkout/steps';
 

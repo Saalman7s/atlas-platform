@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { toast, Toaster } from 'sonner';
 import Link from 'next/link';
 import { ArrowRight, Globe } from 'lucide-react';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import {
   Toolbar,
   ToolbarActions,

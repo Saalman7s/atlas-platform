@@ -9,7 +9,7 @@ import {
   WalletCards,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 
 interface IStepsItem {
   title: string;

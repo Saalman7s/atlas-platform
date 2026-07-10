@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
-export function useSettings() {
+export function useSystemSettings() {
   return useQuery({
     queryKey: ['settings'],
     queryFn: async () => {
@@ -15,7 +15,7 @@ export function useSettings() {
   })
 }
 
-export function useUpdateSettings() {
+export function useUpdateSystemSettings() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (settings: Array<{ key: string; value: string }>) => {

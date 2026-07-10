@@ -7,6 +7,8 @@ import { toast } from "sonner"
 import { AuthSessionProvider } from "@/components/providers/session-provider"
 import { ThemeProvider } from "@/providers/theme-provider"
 import { I18nProvider } from "@/providers/i18n-provider"
+import { SettingsProvider } from "@atlas/ui"
+import { APP_SETTINGS } from "@/config/settings.config"
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -24,11 +26,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <AuthSessionProvider>
       <I18nProvider>
-        <ThemeProvider>
-          <QueryClientProvider client={queryClient}>
-            {children}
-          </QueryClientProvider>
-        </ThemeProvider>
+        <SettingsProvider initialSettings={APP_SETTINGS}>
+          <ThemeProvider>
+            <QueryClientProvider client={queryClient}>
+              {children}
+            </QueryClientProvider>
+          </ThemeProvider>
+        </SettingsProvider>
       </I18nProvider>
     </AuthSessionProvider>
   )

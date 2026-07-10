@@ -1,7 +1,7 @@
 'use client';
 
 import { generalSettings } from '@/config/general.config';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 
 export function Footer() {
   const currentYear = new Date().getFullYear();

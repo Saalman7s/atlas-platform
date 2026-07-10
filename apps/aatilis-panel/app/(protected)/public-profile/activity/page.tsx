@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
 import { Button } from '@atlas/ui';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import { ProfileActivityContent } from '@/app/(protected)/public-profile/activity/content';
 import { PageMenu } from '@/app/(protected)/public-profile/page-menu';
 

@@ -2,7 +2,7 @@
 
 import { ReactNode, useEffect } from 'react';
 import { useIsMobile } from '@atlas/ui';
-import { useSettings } from '@/providers/settings-provider';
+import { useSettings } from '@atlas/ui';
 import { Footer } from './components/footer';
 import { Header } from './components/header';
 import { Sidebar } from './components/sidebar';

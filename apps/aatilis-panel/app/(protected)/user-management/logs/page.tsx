@@ -1,5 +1,5 @@
 import { Metadata } from 'next';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 /*
 import {
   Toolbar,

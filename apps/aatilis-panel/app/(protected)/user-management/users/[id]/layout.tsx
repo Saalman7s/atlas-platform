@@ -16,7 +16,7 @@ import {
 } from '@atlas/ui';
 import { Button } from '@atlas/ui';
 import { Tabs, TabsList, TabsTrigger } from '@atlas/ui';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import {
   Toolbar,
   ToolbarActions,

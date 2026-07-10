@@ -1,6 +1,6 @@
 'use client';
 
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import { OrderReceiptContent } from '@/app/(protected)/store-client/order-receipt/content';
 
 export default function OrderReceiptPage() {

@@ -5,7 +5,7 @@ import { Fragment, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { BarChart3, FileText, Globe, ShieldCheck, Database, Calendar } from 'lucide-react';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import { Toolbar, ToolbarActions, ToolbarHeading } from '@/layouts/main/components/toolbar';
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 import { Button } from '@atlas/ui';

@@ -3,7 +3,7 @@
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChangePassword } from '@/hooks/useAPI';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import { Toolbar, ToolbarHeading } from '@/layouts/main/components/toolbar';
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 import { Button } from '@atlas/ui';

@@ -3,11 +3,11 @@
 import { ChangeEvent, Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import {
   Toolbar, ToolbarActions, ToolbarDescription, ToolbarHeading, ToolbarPageTitle,
 } from '@/partials/common/toolbar';
-import { useSettings } from '@/providers/settings-provider';
+import { useSettings } from '@atlas/ui';
 import {
   Card, CardFooter, CardHeader, CardHeading, CardTable, CardToolbar,
 } from '@atlas/ui';

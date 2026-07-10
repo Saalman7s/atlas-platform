@@ -7,7 +7,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@atlas/ui'
 import { Form, FormControl, FormField, FormItem } from '@atlas/ui'
 import { Input } from '@atlas/ui'
 import { Table, TableBody, TableCell, TableRow } from '@atlas/ui'
-import { useUpdateSettings } from '@/hooks/use-settings'
+import { useUpdateSystemSettings } from '@/hooks/use-system-settings'
 
 interface SettingItem {
   key: string
@@ -16,7 +16,7 @@ interface SettingItem {
 }
 
 export function CreditSettingsForm({ items }: { items: SettingItem[] }) {
-  const update = useUpdateSettings()
+  const update = useUpdateSystemSettings()
   const defaultValues = useMemo(
     () => items.reduce<Record<string, string>>((acc, item) => ({ ...acc, [item.key]: item.value }), {}),
     [items]
