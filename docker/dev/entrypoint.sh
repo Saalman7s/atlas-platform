@@ -18,8 +18,10 @@ if [ "$APP_NAME" = "etebar" ]; then
     --config=prisma.config.etebar.ts)
 
   echo "⏳ Running etebar migrations..."
-  (cd /app/packages/core/database && ETEBAR_DATABASE_URL="$ETEBAR_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
-    --config=prisma.config.etebar.ts) || echo "⚠️  migrate deploy failed (schema-engine unavailable?) — continuing; apply pending migrations manually if needed"
+  if ! (cd /app/packages/core/database && ETEBAR_DATABASE_URL="$ETEBAR_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
+    --config=prisma.config.etebar.ts); then
+    echo "⚠️  migrate deploy failed (schema-engine unavailable?) — continuing; apply pending migrations manually if needed"
+  fi
 
   echo "🔍 Checking etebar seed status..."
   USER_COUNT=$(cd /app/apps/etebar && node -e "
@@ -45,8 +47,10 @@ if [ "$APP_NAME" = "payroll" ]; then
     --config=prisma.config.payroll.ts)
 
   echo "⏳ Running payroll migrations..."
-  (cd /app/packages/core/database && PAYROLL_DATABASE_URL="$PAYROLL_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
-    --config=prisma.config.payroll.ts) || echo "⚠️  migrate deploy failed (schema-engine unavailable?) — continuing; apply pending migrations manually if needed"
+  if ! (cd /app/packages/core/database && PAYROLL_DATABASE_URL="$PAYROLL_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
+    --config=prisma.config.payroll.ts); then
+    echo "⚠️  migrate deploy failed (schema-engine unavailable?) — continuing; apply pending migrations manually if needed"
+  fi
 
   echo "🔍 Checking payroll seed status..."
   USER_COUNT=$(cd /app/apps/payroll && node -e "
@@ -72,8 +76,10 @@ if [ "$APP_NAME" = "ai-print" ]; then
     --config=prisma.config.ai-print.ts)
 
   echo "⏳ Running ai-print migrations..."
-  (cd /app/packages/core/database && AI_PRINT_DATABASE_URL="$AI_PRINT_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
-    --config=prisma.config.ai-print.ts) || echo "⚠️  migrate deploy failed (schema-engine unavailable?) — continuing; apply pending migrations manually if needed"
+  if ! (cd /app/packages/core/database && AI_PRINT_DATABASE_URL="$AI_PRINT_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
+    --config=prisma.config.ai-print.ts); then
+    echo "⚠️  migrate deploy failed (schema-engine unavailable?) — continuing; apply pending migrations manually if needed"
+  fi
 
   echo "🔍 Checking ai-print seed status..."
   USER_COUNT=$(cd /app/apps/ai-print && node -e "
@@ -99,8 +105,10 @@ if [ "$APP_NAME" = "mizban" ]; then
     --config=prisma.config.mizban.ts)
 
   echo "⏳ Running mizban migrations..."
-  (cd /app/packages/core/database && MIZBAN_DATABASE_URL="$MIZBAN_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
-    --config=prisma.config.mizban.ts) || echo "⚠️  migrate deploy failed (schema-engine unavailable?) — continuing; apply pending migrations manually if needed"
+  if ! (cd /app/packages/core/database && MIZBAN_DATABASE_URL="$MIZBAN_DATABASE_URL" "$PRISMA_BIN" migrate deploy \
+    --config=prisma.config.mizban.ts); then
+    echo "⚠️  migrate deploy failed (schema-engine unavailable?) — continuing; apply pending migrations manually if needed"
+  fi
 
   echo "🔍 Checking mizban seed status..."
   USER_COUNT=$(cd /app/apps/mizban && node -e "
