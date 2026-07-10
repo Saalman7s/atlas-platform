@@ -274,12 +274,12 @@ docker compose up -d etebar-app
 ```bash
 docker compose run --rm --entrypoint sh etebar-app -c "
   node_modules/.bin/prisma migrate resolve --applied <migration_name> \
-    --schema=./packages/core/database/prisma/schema.prisma
+    --config=packages/core/database/prisma.config.etebar.ts
 "
 ```
 - `prisma/migrations/` را همیشه track کن — فقط `prisma/generated/` باید ignore شود
-- **schema اصلی (پس از فاز 2) در `packages/core/database/prisma/schema.prisma` است** — مسیر قدیمی `apps/etebar/prisma/` حذف شده
-- seed فایل: `packages/core/database/prisma/seed.ts`
+- **schema هر app جدا است** (بعد از تفکیک per-app): etebar در `packages/core/database/prisma/etebar/schema.prisma`، به همراه `payroll/`، `ai-print/`، `aatilis/`، `mizban/` — schema مشترک قدیمی (`packages/core/database/prisma/schema.prisma`) حذف شده و dead بود
+- seed فایل: `packages/core/database/prisma/etebar/seed.ts` (هر app فایل seed خودش را دارد)
 
 ### Git — قوانین
 
