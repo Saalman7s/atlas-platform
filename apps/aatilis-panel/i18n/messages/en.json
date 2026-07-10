@@ -51,5 +51,24 @@
     "invalid_input": "Invalid input. Please check your data and try again.",
     "data_not_found": "Requested data not found.",
     "delete_restricted_error": "Unable to delete this record because it is linked to other records."
+  },
+  "atlasUi": {
+    "dataGrid": {
+      "asc": "Asc",
+      "desc": "Desc",
+      "pinToLeft": "Pin to left",
+      "pinToRight": "Pin to right",
+      "moveToLeft": "Move to Left",
+      "moveToRight": "Move to Right",
+      "columns": "Columns",
+      "unpinColumn": "Unpin {{title}} column",
+      "rowsPerPage": "Rows per page",
+      "goToPreviousPage": "Go to previous page",
+      "goToNextPage": "Go to next page",
+      "paginationInfo": "{from} - {to} of {count}",
+      "of": "of",
+      "noDataAvailable": "No data available"
+    },
+    "loading": "Loading..."
   }
 }

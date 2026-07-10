@@ -1,4 +1,5 @@
 import { HTMLAttributes, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '../../lib/utils';
 import { Button } from './button';
 import { useDataGrid } from './data-grid';
@@ -47,6 +48,7 @@ function DataGridColumnHeader<TData, TValue>({
   visibility = false,
 }: DataGridColumnHeaderProps<TData, TValue>) {
   const { isLoading, table, props, recordCount } = useDataGrid();
+  const { t } = useTranslation();
 
   const moveColumn = (direction: 'left' | 'right') => {
     const currentOrder = [...table.getState().columnOrder]; // Get current column order
@@ -136,8 +138,8 @@ function DataGridColumnHeader<TData, TValue>({
         variant="ghost"
         className="-me-1 size-7 rounded-md"
         onClick={() => column.pin(false)}
-        aria-label={`Unpin ${title} column`}
-        title={`Unpin ${title} column`}
+        aria-label={t('atlasUi.dataGrid.unpinColumn', { defaultValue: 'Unpin {{title}} column', title })}
+        title={t('atlasUi.dataGrid.unpinColumn', { defaultValue: 'Unpin {{title}} column', title })}
       >
         <PinOff className="size-3.5! opacity-50!" aria-hidden="true" />
       </Button>
@@ -167,7 +169,7 @@ function DataGridColumnHeader<TData, TValue>({
                   disabled={!column.getCanSort()}
                 >
                   <ArrowUp className="size-3.5!" />
-                  <span className="grow">Asc</span>
+                  <span className="grow">{t('atlasUi.dataGrid.asc', { defaultValue: 'Asc' })}</span>
                   {column.getIsSorted() === 'asc' && <Check className="size-4 opacity-100! text-primary" />}
                 </DropdownMenuItem>
                 <DropdownMenuItem
@@ -181,7 +183,7 @@ function DataGridColumnHeader<TData, TValue>({
                   disabled={!column.getCanSort()}
                 >
                   <ArrowDown className="size-3.5!" />
-                  <span className="grow">Desc</span>
+                  <span className="grow">{t('atlasUi.dataGrid.desc', { defaultValue: 'Desc' })}</span>
                   {column.getIsSorted() === 'desc' && <Check className="size-4 opacity-100! text-primary" />}
                 </DropdownMenuItem>
               </>
@@ -195,12 +197,12 @@ function DataGridColumnHeader<TData, TValue>({
               <>
                 <DropdownMenuItem onClick={() => column.pin(column.getIsPinned() === 'left' ? false : 'left')}>
                   <ArrowLeftToLine className="size-3.5!" aria-hidden="true" />
-                  <span className="grow">Pin to left</span>
+                  <span className="grow">{t('atlasUi.dataGrid.pinToLeft', { defaultValue: 'Pin to left' })}</span>
                   {column.getIsPinned() === 'left' && <Check className="size-4 opacity-100! text-primary" />}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => column.pin(column.getIsPinned() === 'right' ? false : 'right')}>
                   <ArrowRightToLine className="size-3.5!" aria-hidden="true" />
-                  <span className="grow">Pin to right</span>
+                  <span className="grow">{t('atlasUi.dataGrid.pinToRight', { defaultValue: 'Pin to right' })}</span>
                   {column.getIsPinned() === 'right' && <Check className="size-4 opacity-100! text-primary" />}
                 </DropdownMenuItem>
               </>
@@ -214,14 +216,14 @@ function DataGridColumnHeader<TData, TValue>({
                   disabled={!canMove('left') || column.getIsPinned() !== false}
                 >
                   <ArrowLeft className="size-3.5!" aria-hidden="true" />
-                  <span>Move to Left</span>
+                  <span>{t('atlasUi.dataGrid.moveToLeft', { defaultValue: 'Move to Left' })}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => moveColumn('right')}
                   disabled={!canMove('right') || column.getIsPinned() !== false}
                 >
                   <ArrowRight className="size-3.5!" aria-hidden="true" />
-                  <span>Move to Right</span>
+                  <span>{t('atlasUi.dataGrid.moveToRight', { defaultValue: 'Move to Right' })}</span>
                 </DropdownMenuItem>
               </>
             )}
@@ -234,7 +236,7 @@ function DataGridColumnHeader<TData, TValue>({
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
                   <Settings2 className="size-3.5!" />
-                  <span>Columns</span>
+                  <span>{t('atlasUi.dataGrid.columns', { defaultValue: 'Columns' })}</span>
                 </DropdownMenuSubTrigger>
                 <DropdownMenuPortal>
                   <DropdownMenuSubContent>

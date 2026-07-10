@@ -1,4 +1,5 @@
 import { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from './button';
 import { useDataGrid } from './data-grid';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
@@ -21,6 +22,7 @@ interface DataGridPaginationProps {
 
 function DataGridPagination(props: DataGridPaginationProps) {
   const { table, recordCount, isLoading } = useDataGrid();
+  const { t } = useTranslation();
 
   const defaultProps: Partial<DataGridPaginationProps> = {
     sizes: [5, 10, 25, 50, 100],
@@ -29,7 +31,7 @@ function DataGridPagination(props: DataGridPaginationProps) {
     sizesSkeleton: <Skeleton className="h-8 w-44" />,
     moreLimit: 5,
     more: false,
-    info: '{from} - {to} of {count}',
+    info: t('atlasUi.dataGrid.paginationInfo', { defaultValue: '{from} - {to} of {count}' }),
     infoSkeleton: <Skeleton className="h-8 w-60" />,
   };
 
@@ -49,7 +51,7 @@ function DataGridPagination(props: DataGridPaginationProps) {
         .replace('{from}', from.toString())
         .replace('{to}', to.toString())
         .replace('{count}', recordCount.toString())
-    : `${from} - ${to} of ${recordCount}`;
+    : `${from} - ${to} ${t('atlasUi.dataGrid.of', { defaultValue: 'of' })} ${recordCount}`;
 
   // Pagination limit logic
   const paginationMoreLimit = mergedProps?.moreLimit || 5;
@@ -133,7 +135,9 @@ function DataGridPagination(props: DataGridPaginationProps) {
           mergedProps?.sizesSkeleton
         ) : (
           <>
-            <div className="text-sm text-muted-foreground">Rows per page</div>
+            <div className="text-sm text-muted-foreground">
+              {t('atlasUi.dataGrid.rowsPerPage', { defaultValue: 'Rows per page' })}
+            </div>
             <Select
               value={`${pageSize}`}
               indicatorPosition="right"
@@ -172,7 +176,9 @@ function DataGridPagination(props: DataGridPaginationProps) {
                   onClick={() => table.previousPage()}
                   disabled={!table.getCanPreviousPage()}
                 >
-                  <span className="sr-only">Go to previous page</span>
+                  <span className="sr-only">
+                    {t('atlasUi.dataGrid.goToPreviousPage', { defaultValue: 'Go to previous page' })}
+                  </span>
                   <ChevronLeftIcon className="size-4" />
                 </Button>
 
@@ -190,7 +196,9 @@ function DataGridPagination(props: DataGridPaginationProps) {
                   onClick={() => table.nextPage()}
                   disabled={!table.getCanNextPage()}
                 >
-                  <span className="sr-only">Go to next page</span>
+                  <span className="sr-only">
+                    {t('atlasUi.dataGrid.goToNextPage', { defaultValue: 'Go to next page' })}
+                  </span>
                   <ChevronRightIcon className="size-4" />
                 </Button>
               </div>

@@ -26,6 +26,10 @@
     "tailwind-merge": "3.4.0",
     "vaul": "1.1.2"
   },
+  "peerDependencies": {
+    "i18next": ">=23",
+    "react-i18next": ">=13"
+  },
   "devDependencies": {
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
