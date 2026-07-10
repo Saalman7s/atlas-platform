@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { useIsMobile } from '@atlas/ui';
 import { useScrollPosition } from '@/hooks/use-scroll-position';
 import { Button, Sheet, SheetContent, SheetHeader, SheetTitle, SheetBody, SheetTrigger } from '@atlas/ui';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import { HeaderUserMenu } from './header-user-menu';
 import { ThemeToggle } from './theme-toggle';
 import { LanguageSwitcher } from './language-switcher';

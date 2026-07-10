@@ -2,8 +2,8 @@ import { Role } from '@/lib/db'
 import { redirect } from 'next/navigation'
 import { currentUser } from '@/lib/current-user'
 import { getSettingsByGroup } from '@/lib/settings/get-settings'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { SettingsTabs } from './_components/settings-tabs'
 
 export default async function SettingsPage() {

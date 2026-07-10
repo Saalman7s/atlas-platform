@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import { EllipsisVertical } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card } from '@atlas/ui';
+import { Progress } from '@atlas/ui';
 import { DropdownMenu2 } from '../dropdown-menu/dropdown-menu-2';
 
 interface ICampaignItem {

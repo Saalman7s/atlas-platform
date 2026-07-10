@@ -2,18 +2,18 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Container } from '@/components/common/container'
+import { Container } from '@atlas/ui'
 import {
   Toolbar,
   ToolbarActions,
   ToolbarHeading,
   ToolbarTitle,
-} from '@/components/common/toolbar'
+} from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { Card, CardTable } from '@atlas/ui'
 import { Badge } from '@atlas/ui'
 import { DataGrid, DataGridTable, DataGridPagination } from '@atlas/ui'
-import { KeenIcon } from '@/components/ui/keen-icon'
+import { KeenIcon } from '@atlas/ui'
 import { toJalaliDateTime } from '@atlas/persian-date'
 import { useQuery } from '@tanstack/react-query'
 import {

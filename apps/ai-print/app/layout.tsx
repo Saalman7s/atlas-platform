@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Toaster } from '@/components/ui/sonner'
+import { Toaster } from '@atlas/ui'
 import { Providers } from './providers'
 import './globals.css'
 

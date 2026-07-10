@@ -98,5 +98,24 @@
       "add": "Add Supplier",
       "edit": "Edit Supplier"
     }
+  },
+  "atlasUi": {
+    "dataGrid": {
+      "asc": "Asc",
+      "desc": "Desc",
+      "pinToLeft": "Pin to left",
+      "pinToRight": "Pin to right",
+      "moveToLeft": "Move to Left",
+      "moveToRight": "Move to Right",
+      "columns": "Columns",
+      "unpinColumn": "Unpin {{title}} column",
+      "rowsPerPage": "Rows per page",
+      "goToPreviousPage": "Go to previous page",
+      "goToNextPage": "Go to next page",
+      "paginationInfo": "{from} - {to} of {count}",
+      "of": "of",
+      "noDataAvailable": "No data available"
+    },
+    "loading": "Loading..."
   }
 }

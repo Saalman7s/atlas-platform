@@ -13,16 +13,16 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import { Search, X } from 'lucide-react';
-import { Container } from '@/components/common/container';
-import { Card, CardHeader, CardHeading, CardToolbar, CardTable, CardFooter } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Alert, AlertTitle } from '@/components/ui/alert';
-import { DataGrid } from '@/components/ui/data-grid';
-import { DataGridTable } from '@/components/ui/data-grid-table';
-import { DataGridPagination } from '@/components/ui/data-grid-pagination';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Container } from '@atlas/ui';
+import { Card, CardHeader, CardHeading, CardToolbar, CardTable, CardFooter } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { Alert, AlertTitle } from '@atlas/ui';
+import { DataGrid } from '@atlas/ui';
+import { DataGridTable } from '@atlas/ui';
+import { DataGridPagination } from '@atlas/ui';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui';
 import { aippRequest } from '@/lib/aipp-client';
 import type { AippOrderRow, ApiEnvelope } from '@/lib/aipp-types';
 import { toJalaliDateTime } from '@atlas/persian-date';

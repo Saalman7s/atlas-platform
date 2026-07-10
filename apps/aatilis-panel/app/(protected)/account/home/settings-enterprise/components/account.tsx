@@ -4,12 +4,12 @@ import Link from 'next/link';
 import { AvatarInput } from '@/partials/common/avatar-input';
 import { Copy, SquarePen } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Label } from '@atlas/ui';
+import { Switch } from '@atlas/ui';
+import { Table, TableBody, TableCell, TableRow } from '@atlas/ui';
 
 interface IAccountProps {
   title: string;

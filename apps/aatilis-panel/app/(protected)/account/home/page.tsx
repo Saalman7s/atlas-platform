@@ -3,15 +3,15 @@
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAccount, useUpdateAccount } from '@/hooks/useAPI';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import { Toolbar, ToolbarHeading } from '@/layouts/main/components/toolbar';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Badge } from '@/components/ui/badge';
-import { Toaster } from '@/components/ui/sonner';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { Label } from '@atlas/ui';
+import { Skeleton } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Toaster } from '@atlas/ui';
 import { toast } from 'sonner';
 import { SquarePen, X, Check } from 'lucide-react';
 

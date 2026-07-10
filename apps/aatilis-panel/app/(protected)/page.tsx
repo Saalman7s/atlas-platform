@@ -10,9 +10,9 @@ import {
   ShieldAlert,
   Layers,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Container } from '@/components/common/container';
+import { Button } from '@atlas/ui';
+import { Card, CardContent } from '@atlas/ui';
+import { Container } from '@atlas/ui';
 import {
   Toolbar,
   ToolbarHeading,

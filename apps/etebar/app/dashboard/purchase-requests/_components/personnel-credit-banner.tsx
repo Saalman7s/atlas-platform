@@ -1,6 +1,6 @@
 'use client'
 
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@atlas/ui'
 import { formatCurrency } from '@/lib/utils'
 
 interface PersonnelCreditBannerProps {

@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import { Trash2 } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Avatar, AvatarFallback, AvatarImage } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Input } from '@atlas/ui';
 
 interface IBlockListItem {
   avatar: string;

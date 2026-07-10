@@ -1,14 +1,14 @@
 'use client';
 
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card';
+} from '@atlas/ui';
 import { comingSoonToast } from '@/components/common/coming-soon-toast';
 import { useAccount } from '../components/account-context';
 

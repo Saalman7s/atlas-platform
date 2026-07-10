@@ -2,12 +2,12 @@
 
 import Link from 'next/link'
 import { usePromotion } from '@/hooks/use-promotions'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
-import { Card, CardHeader, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
+import { Card, CardHeader, CardContent } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
 import { formatNumber } from '@/lib/utils/format'
 import { PromotionStatusBadge, PromotionTypeBadge, PromotionChannelBadge } from './promotion-status-badge'
 

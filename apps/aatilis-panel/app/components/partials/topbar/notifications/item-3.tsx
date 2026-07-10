@@ -7,8 +7,8 @@ import {
   AvatarImage,
   AvatarIndicator,
   AvatarStatus,
-} from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+} from '@atlas/ui';
+import { Button } from '@atlas/ui';
 
 interface Item3Props {
   userName: string;

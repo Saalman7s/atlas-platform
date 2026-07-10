@@ -14,17 +14,17 @@ import {
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api';
-import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Alert, AlertIcon, AlertTitle } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import {
   Card,
   CardContent,
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
+} from '@atlas/ui';
+import { Checkbox } from '@atlas/ui';
 import {
   Command,
   CommandCheck,
@@ -33,14 +33,14 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from '@/components/ui/command';
-import { Form, FormControl, FormField, FormItem } from '@/components/ui/form';
+} from '@atlas/ui';
+import { Form, FormControl, FormField, FormItem } from '@atlas/ui';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '@/components/ui/popover';
-import { ScrollArea } from '@/components/ui/scroll-area';
+} from '@atlas/ui';
+import { ScrollArea } from '@atlas/ui';
 import {
   Table,
   TableBody,
@@ -48,7 +48,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from '@atlas/ui';
 import { useSettings } from '../components/settings-context';
 import {
   NotificationSettingsSchema,

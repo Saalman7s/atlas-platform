@@ -3,10 +3,10 @@
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Suspense } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Alert, AlertIcon, AlertDescription } from "@/components/ui/alert"
-import { KeenIcon } from "@/components/ui/keenicons"
+import { Card, CardContent, CardHeader, CardTitle } from "@atlas/ui"
+import { Button } from "@atlas/ui"
+import { Alert, AlertIcon, AlertDescription } from "@atlas/ui"
+import { KeenIcon } from "@atlas/ui"
 
 const ERROR_MESSAGES: Record<string, string> = {
   CredentialsSignin: "ایمیل یا رمز عبور اشتباه است",

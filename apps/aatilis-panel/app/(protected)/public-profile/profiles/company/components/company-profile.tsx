@@ -11,8 +11,8 @@ import {
 } from '@remixicon/react';
 import { Dribbble, LucideIcon, MapPinHouse } from 'lucide-react';
 import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 
 interface IProfileRow {
   icon: LucideIcon | RemixiconComponentType;

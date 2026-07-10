@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { LucideIcon } from 'lucide-react';
-import { Card } from '@/components/ui/card';
+import { Card } from '@atlas/ui';
 
 interface IOptionsSubItem {
   path: string;

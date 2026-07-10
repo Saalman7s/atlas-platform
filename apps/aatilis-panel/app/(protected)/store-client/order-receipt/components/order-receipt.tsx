@@ -4,9 +4,9 @@ import { Fragment } from 'react';
 import Link from 'next/link';
 import { ListChecks } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
+import { Button } from '@atlas/ui';
+import { Card } from '@atlas/ui';
+import { Progress } from '@atlas/ui';
 import { Card4 } from '@/app/(protected)/store-client/components/common/card4';
 
 export function OrderReceipt() {

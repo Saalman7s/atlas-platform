@@ -4,14 +4,14 @@ import Link from 'next/link';
 import { DropdownMenu2 } from '@/partials/dropdown-menu/dropdown-menu-2';
 import { DropdownMenu5 } from '@/partials/dropdown-menu/dropdown-menu-5';
 import { EllipsisVertical } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import {
   Card,
   CardContent,
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card';
+} from '@atlas/ui';
 import {
   Table,
   TableBody,
@@ -19,7 +19,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from '@atlas/ui';
 
 interface IPaymentHistoryItem {
   date: string;

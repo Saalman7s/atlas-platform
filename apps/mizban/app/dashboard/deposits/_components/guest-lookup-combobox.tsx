@@ -2,11 +2,11 @@
 'use client'
 
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { UserAvatar } from '@/components/ui/user-avatar'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { Popover, PopoverContent, PopoverTrigger } from '@atlas/ui'
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@atlas/ui'
 import { useDebounce } from '@/hooks/use-debounce'
 import { useSearchPresentPersons, type PresentPerson } from '@/hooks/use-deposits'
 

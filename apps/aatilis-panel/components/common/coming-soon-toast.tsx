@@ -1,6 +1,6 @@
 import { RiErrorWarningFill } from '@remixicon/react';
 import { toast } from 'sonner';
-import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertIcon, AlertTitle } from '@atlas/ui';
 
 export const comingSoonToast = () => {
   toast.custom(() => (

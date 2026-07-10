@@ -7,18 +7,18 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+} from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { Label } from '@atlas/ui';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
-import { Checkbox } from '@/components/ui/checkbox';
+} from '@atlas/ui';
+import { Checkbox } from '@atlas/ui';
 
 // ─── Rename Dialog ────────────────────────────────────────────────────────────
 

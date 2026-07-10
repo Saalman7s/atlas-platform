@@ -6,10 +6,10 @@ import { useRouter } from 'next/navigation'
 import { supplierFormSchema, SupplierFormValues } from '@/lib/validations/supplier'
 import { useCreateSupplier, useUpdateSupplier } from '@/hooks/use-suppliers'
 import { SUPPLIER_CATEGORIES } from '@/lib/constants/supplier'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Input } from '@atlas/ui'
+import { Label } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 
 const PROVINCES = ['تهران','اصفهان','خراسان رضوی','آذربایجان شرقی','فارس','البرز','قم','مازندران','گیلان','خوزستان','سایر']
 

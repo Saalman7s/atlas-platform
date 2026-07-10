@@ -2,10 +2,10 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/network/user-table/visitors/content.tsx
 
 import { useEffect, useState } from 'react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { toJalaliDateTime } from '@atlas/persian-date'
 import { toast } from 'sonner'
 import { formatNumber } from '@/lib/utils/format'

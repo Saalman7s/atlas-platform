@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { DecodeHintType } from '@zxing/library'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogBody } from '@/components/ui/dialog'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogBody } from '@atlas/ui'
+import { Alert, AlertDescription, AlertTitle } from '@atlas/ui'
 
 type CameraScanDialogProps = {
   open: boolean

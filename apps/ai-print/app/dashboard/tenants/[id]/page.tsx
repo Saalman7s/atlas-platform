@@ -2,11 +2,11 @@
 import { notFound, redirect } from 'next/navigation';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import { Toolbar, ToolbarHeading, ToolbarActions } from '@/components/layout/toolbar';
-import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Card, CardHeader, CardHeading } from '@/components/ui/card';
+import { Badge } from '@atlas/ui';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@atlas/ui';
+import { Card, CardHeader, CardHeading } from '@atlas/ui';
 import { TenantInfoTab } from './components/tenant-info-tab';
 import { ProviderKeysTab } from './components/provider-keys-tab';
 import { getTenant } from '../actions/tenant.actions';

@@ -1,6 +1,6 @@
 // Source: apps/mizban/app/login/layout.tsx
 import { ReactNode } from 'react'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent } from '@atlas/ui'
 
 export default function RegisterLayout({ children }: { children: ReactNode }) {
   return (

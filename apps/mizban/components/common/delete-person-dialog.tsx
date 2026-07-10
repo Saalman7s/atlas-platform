@@ -2,7 +2,7 @@
 'use client'
 
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { Button } from '@atlas/ui'
 import {
   Dialog,
   DialogContent,
@@ -10,7 +10,7 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-} from '@/components/ui/dialog'
+} from '@atlas/ui'
 import { useDeletePerson } from '@/hooks/use-reception'
 
 export function DeletePersonDialog({

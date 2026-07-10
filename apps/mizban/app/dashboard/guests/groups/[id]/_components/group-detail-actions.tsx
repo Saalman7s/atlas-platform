@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
+import { Alert, AlertTitle, AlertDescription } from '@atlas/ui'
 import {
   Dialog,
   DialogContent,
@@ -12,7 +12,7 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-} from '@/components/ui/dialog'
+} from '@atlas/ui'
 import { useExitGroup, useGroupDeposits } from '@/hooks/use-reception'
 
 interface DepositItem {

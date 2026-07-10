@@ -1,7 +1,7 @@
 'use client';
 
 import { Archive, Heart, MessageSquare } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 
 interface ITabsProps {
   postId: number;

@@ -2,11 +2,11 @@ import { Suspense } from 'react'
 import Link from 'next/link'
 import { SuppliersFilters } from './_components/suppliers-filters'
 import { SupplierCards } from './_components/supplier-cards'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 
 export default function SuppliersPage() {
   return (

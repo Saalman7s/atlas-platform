@@ -10,7 +10,7 @@ import {
   DialogDescription,
   DialogBody,
   DialogFooter,
-} from '@/components/ui/dialog'
+} from '@atlas/ui'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,14 +20,14 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Label } from '@/components/ui/label'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
+} from '@atlas/ui'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@atlas/ui'
+import { RadioGroup, RadioGroupItem } from '@atlas/ui'
+import { Checkbox } from '@atlas/ui'
+import { Label } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Alert, AlertTitle, AlertDescription } from '@atlas/ui'
 import { mealLabels } from '@/lib/constants/meal'
 import { useGateExit } from '@/hooks/use-gate'
 

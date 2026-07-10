@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@atlas/ui'
 import { creditStatusLabels, creditStatusVariants, installmentStatusLabels, installmentStatusVariants } from '@/lib/constants/credit'
 
 export function CreditStatusBadge({ status }: { status: string }) {

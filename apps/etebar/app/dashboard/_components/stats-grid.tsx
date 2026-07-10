@@ -1,5 +1,5 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/components/demo1/light-sidebar/components/channel-stats.tsx
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent } from '@atlas/ui'
 import { LucideIcon } from 'lucide-react'
 
 interface IStatsItem {

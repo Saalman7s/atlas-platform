@@ -19,8 +19,9 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
   Input, ScrollArea, ScrollBar, Skeleton,
 } from '@atlas/ui'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs, ToolbarActions } from '@/components/common/toolbar'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs, ToolbarActions } from '@atlas/ui'
+import { MENU_SIDEBAR } from '@/config/menu.config'
 import { PersonnelFormSheet } from './components/personnel-form-sheet'
 import { PersonnelAvatar } from '@/components/common/personnel-avatar'
 
@@ -273,7 +274,7 @@ export default function PersonnelPage() {
       <Container>
         <Toolbar>
           <ToolbarHeading>
-            <ToolbarBreadcrumbs />
+            <ToolbarBreadcrumbs items={MENU_SIDEBAR} />
           </ToolbarHeading>
           <ToolbarActions>
             <Link href="/dashboard/personnel/bulk-import">

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import { Card1 } from '@/app/(protected)/store-client/home/special-offers/card1';
 import { Card2 } from '@/app/(protected)/store-client/home/special-offers/card2';
 

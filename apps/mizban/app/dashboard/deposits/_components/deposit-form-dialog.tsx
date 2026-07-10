@@ -11,11 +11,11 @@ import {
   DialogTitle,
   DialogBody,
   DialogFooter,
-} from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { KeenIcon } from '@/components/ui/keenicons'
+} from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { Label } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import { createDepositSchema, type CreateDepositValues } from '@/lib/validations/deposit'
 import { useCreateDeposit, type PresentPerson } from '@/hooks/use-deposits'

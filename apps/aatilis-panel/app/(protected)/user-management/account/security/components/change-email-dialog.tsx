@@ -6,15 +6,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Alert, AlertDescription } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import {
   CardDescription,
   CardHeader,
   CardHeading,
   CardTitle,
-} from '@/components/ui/card';
-import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
+} from '@atlas/ui';
+import { Dialog, DialogContent, DialogFooter } from '@atlas/ui';
 import {
   Form,
   FormControl,
@@ -22,8 +22,8 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
+} from '@atlas/ui';
+import { Input } from '@atlas/ui';
 import { LoaderCircleIcon } from 'lucide-react';
 import {
   AccountEmailSchema,

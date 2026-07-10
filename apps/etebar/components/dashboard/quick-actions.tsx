@@ -1,7 +1,7 @@
 import Link from 'next/link'
-import { Card } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Card } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 
 const actions = [
   { title: 'تخصیص اعتبار جدید', icon: 'wallet', href: '/dashboard/credits/assign', variant: 'primary' as const },

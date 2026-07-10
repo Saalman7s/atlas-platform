@@ -1,9 +1,9 @@
 import { ShoppingCart, Star, TrashIcon } from 'lucide-react';
 import Link from 'next/link';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent } from '@atlas/ui';
+import { ScrollArea } from '@atlas/ui';
 import {
   Sheet,
   SheetBody,
@@ -11,7 +11,7 @@ import {
   SheetFooter,
   SheetHeader,
   SheetTitle,
-} from '@/components/ui/sheet';
+} from '@atlas/ui';
 import { toAbsoluteUrl } from '@/lib/helpers';
 
 const items = [

@@ -1,4 +1,4 @@
-import { Card } from "@/components/ui/card"
+import { Card } from "@atlas/ui"
 
 export default function RegisterLoading() {
   return (

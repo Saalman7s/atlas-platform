@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { DropdownMenu3 } from '@/partials/dropdown-menu/dropdown-menu-3';
 import { EllipsisVertical, LucideIcon } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Button } from '@atlas/ui';
+import { Card } from '@atlas/ui';
 
 interface IOptionsItem {
   icon: LucideIcon;

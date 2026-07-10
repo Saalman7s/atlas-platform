@@ -1,12 +1,12 @@
 import { Metadata } from 'next';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 /*
 import {
   Toolbar,
   ToolbarActions,
   ToolbarHeading,
   ToolbarTitle,
-} from '@/components/common/toolbar';*/
+} from '@atlas/ui';*/
 import LogList from './components/log-list';
 
 export const metadata: Metadata = {

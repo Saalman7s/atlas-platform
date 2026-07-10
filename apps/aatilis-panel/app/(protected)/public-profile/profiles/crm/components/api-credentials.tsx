@@ -3,15 +3,15 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Copy, KeyRound } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import {
   Card,
   CardContent,
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card';
-import { Input, InputWrapper } from '@/components/ui/input';
+} from '@atlas/ui';
+import { Input, InputWrapper } from '@atlas/ui';
 
 const ApiCredentials = () => {
   const [keyInput, setKeyInput] = useState('hwewe4654fdd5sdfh');

@@ -1,9 +1,9 @@
 import { redirect } from 'next/navigation'
 import { currentUser } from '@/lib/current-user'
 import { db } from '@/lib/db'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
-import { Button } from '@/components/ui/button'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { Button } from '@atlas/ui'
 import { ProfileActivity, ProfileInfo } from './_components/profile-info'
 import { ChangePasswordForm } from './_components/change-password-form'
 

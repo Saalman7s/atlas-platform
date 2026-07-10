@@ -4,7 +4,9 @@
   "main": "./index.ts",
   "types": "./index.ts",
   "dependencies": {
+    "@atlas/persian-date": "workspace:*",
     "@radix-ui/react-context-menu": "2.2.16",
+    "@tanstack/react-query": "5.90.21",
     "@radix-ui/react-dialog": "1.1.15",
     "@radix-ui/react-hover-card": "1.1.15",
     "@radix-ui/react-slot": "1.2.4",
@@ -19,9 +21,14 @@
     "react-dom": "19.2.4",
     "react-day-picker": "9.13.2",
     "react-resizable-panels": "4.6.0",
+    "recharts": "2.15.1",
     "sonner": "2.0.7",
     "tailwind-merge": "3.4.0",
     "vaul": "1.1.2"
+  },
+  "peerDependencies": {
+    "i18next": ">=23",
+    "react-i18next": ">=13"
   },
   "devDependencies": {
     "@types/react": "19.2.14",

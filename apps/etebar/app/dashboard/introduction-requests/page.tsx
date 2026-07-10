@@ -1,12 +1,12 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/page.tsx
 import { Suspense } from 'react'
 import Link from 'next/link'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Card } from '@/components/ui/card'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
+import { Card } from '@atlas/ui'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 import { IntroductionRequestsStats } from './_components/introduction-requests-stats'
 import { IntroductionRequestsTable } from './_components/introduction-requests-table'
 

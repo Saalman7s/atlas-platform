@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { SquarePen } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Table, TableBody, TableCell, TableRow } from '@atlas/ui';
 
 const Authentification = () => {
   return (

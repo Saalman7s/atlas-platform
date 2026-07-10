@@ -20,15 +20,15 @@ import { toAbsoluteUrl } from '@/lib/helpers';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@atlas/ui';
 import { useScrollPosition } from '@/hooks/use-scroll-position';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import {
   Sheet,
   SheetBody,
   SheetContent,
   SheetHeader,
   SheetTrigger,
-} from '@/components/ui/sheet';
-import { Container } from '@/components/common/container';
+} from '@atlas/ui';
+import { Container } from '@atlas/ui';
 import { StoreClientTopbar } from '@/app/(protected)/store-client/components/common/topbar';
 import { Breadcrumb } from './breadcrumb';
 import { MegaMenu } from './mega-menu';

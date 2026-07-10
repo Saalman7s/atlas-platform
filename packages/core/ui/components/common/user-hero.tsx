@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { toAbsoluteUrl } from '../../lib/helpers';
 import { Container } from './container';
 import { KeenIcon } from '../ui/keenicons';
+import { Badge } from '../ui/badge';
 
 export interface UserHeroInfo {
   email?: string;
@@ -13,10 +14,11 @@ export interface UserHeroInfo {
 export interface UserHeroProps {
   image?: ReactNode;
   name?: string;
+  badges?: { label: string; value: string }[];
   info: UserHeroInfo[];
 }
 
-export function UserHero({ image, name, info }: UserHeroProps) {
+export function UserHero({ image, name, badges, info }: UserHeroProps) {
   return (
     <div
       className="bg-center bg-cover bg-no-repeat hero-bg"
@@ -25,8 +27,17 @@ export function UserHero({ image, name, info }: UserHeroProps) {
       <Container>
         <div className="flex flex-col items-center gap-2 lg:gap-3.5 py-4 lg:pt-5 lg:pb-10">
           {image}
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-col items-center gap-1.5">
             <div className="text-lg leading-5 font-semibold text-mono">{name}</div>
+            {badges && badges.length > 0 && (
+              <div className="flex flex-wrap justify-center gap-2">
+                {badges.map((badge, index) => (
+                  <Badge key={index} variant="secondary" className="gap-1.5 px-2 py-0.5">
+                    <span className="text-xs">{badge.label}: {badge.value}</span>
+                  </Badge>
+                ))}
+              </div>
+            )}
           </div>
           <div className="flex flex-wrap justify-center gap-1 lg:gap-4.5 text-sm">
             {info.map((item, index) => (

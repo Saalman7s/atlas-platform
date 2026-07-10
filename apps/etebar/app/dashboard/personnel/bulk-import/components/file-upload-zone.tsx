@@ -3,7 +3,7 @@
 'use client'
 
 import { useCallback } from 'react'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { KeenIcon } from '@atlas/ui'
 
 interface FileUploadZoneProps {
   onFileSelect: (file: File) => void

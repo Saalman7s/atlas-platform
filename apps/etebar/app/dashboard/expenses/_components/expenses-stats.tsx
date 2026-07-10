@@ -3,7 +3,7 @@
 import { ReceiptText, DollarSign, Clock, CheckCircle } from 'lucide-react'
 import { useExpenseStats } from '@/hooks/use-expenses'
 import { formatNumber } from '@/lib/utils/format'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent } from '@atlas/ui'
 
 interface StatCardProps {
   icon: React.ComponentType<{ className?: string }>

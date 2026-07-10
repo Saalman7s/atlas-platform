@@ -4,7 +4,7 @@
 import { FileText, CheckCircle, ShoppingBag, CalendarX } from 'lucide-react'
 import { useIntroductionStats } from '@/hooks/use-introductions'
 import { formatNumber } from '@/lib/utils/format'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent } from '@atlas/ui'
 
 export function IntroductionsStats() {
   const { data } = useIntroductionStats()

@@ -1,9 +1,9 @@
 import { SquarePen } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Badge } from '@atlas/ui'
+import { Button } from '@atlas/ui'
 import { UserAvatar } from '@/components/ui/user-avatar'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table'
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
+import { Table, TableBody, TableCell, TableRow } from '@atlas/ui'
 import { formatDateTime } from '@/lib/utils/format'
 
 const roleLabels: Record<string, string> = {

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import { Collaborate } from '@/app/(protected)/public-profile/profiles/blogger/components/collaborate';
 import {
   IStatisticsItems,

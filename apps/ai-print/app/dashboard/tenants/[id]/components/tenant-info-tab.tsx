@@ -5,10 +5,10 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Copy, Check, RotateCcw } from 'lucide-react';
 import { PROVIDER_CATALOG } from '@/lib/provider-catalog';
-import { Card, CardHeader, CardHeading } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Alert, AlertTitle } from '@/components/ui/alert';
+import { Card, CardHeader, CardHeading } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { Alert, AlertTitle } from '@atlas/ui';
 import { updateTenant, rotateTenantToken } from '../../actions/tenant.actions';
 
 interface Props {

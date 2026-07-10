@@ -4,7 +4,7 @@ import { ReactNode } from 'react';
 import Link from 'next/link';
 import { Calendar, Settings, Settings2, Shield, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import { ComingSoonOverlay } from '@/components/common/coming-soon-overlay';
 import {
   DropdownMenu,
@@ -15,8 +15,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { ScrollArea } from '@/components/ui/scroll-area';
+} from '@atlas/ui';
+import { ScrollArea } from '@atlas/ui';
 import {
   Sheet,
   SheetBody,
@@ -25,8 +25,8 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from '@/components/ui/sheet';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+} from '@atlas/ui';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@atlas/ui';
 import Item1 from './notifications/item-1';
 import Item2 from './notifications/item-2';
 import Item3 from './notifications/item-3';

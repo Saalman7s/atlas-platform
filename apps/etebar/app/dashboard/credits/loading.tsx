@@ -1,6 +1,6 @@
-import { Skeleton } from '@/components/ui/skeleton'
-import { Container } from '@/components/common/container'
-import { Card } from '@/components/ui/card'
+import { Skeleton } from '@atlas/ui'
+import { Container } from '@atlas/ui'
+import { Card } from '@atlas/ui'
 
 export default function CreditsLoading() {
   return (

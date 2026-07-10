@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { MoveLeft, MoveRight } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import { Info } from './components/info';
 import { Order } from './components/order';
 

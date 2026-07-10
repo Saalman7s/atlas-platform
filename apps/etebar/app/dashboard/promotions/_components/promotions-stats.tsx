@@ -3,7 +3,7 @@
 import { Megaphone, CheckCircle, Wallet, ReceiptText } from 'lucide-react'
 import { usePromotionStats } from '@/hooks/use-promotions'
 import { formatNumber } from '@/lib/utils/format'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent } from '@atlas/ui'
 
 interface StatCardProps {
   icon: React.ComponentType<{ className?: string }>

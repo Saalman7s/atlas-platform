@@ -2,11 +2,11 @@
 
 import { useState } from 'react';
 import { SquarePen } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui';
+import { Table, TableBody, TableCell, TableRow } from '@atlas/ui';
 import { iranBanks } from '@/lib/constants/personnel';
 
 // Source: apps/etebar/app/dashboard/personnel/_components/personnel-form.tsx (adapted for inline edit)

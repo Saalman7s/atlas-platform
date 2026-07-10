@@ -15,7 +15,7 @@ import {
   NavigationMenuLink,
   NavigationMenuList,
   NavigationMenuTrigger,
-} from '@/components/ui/navigation-menu';
+} from '@atlas/ui';
 import { MegaMenuSubApps } from '@/app/components/partials/mega-menu/mega-menu-sub-apps';
 
 export function MegaMenu() {

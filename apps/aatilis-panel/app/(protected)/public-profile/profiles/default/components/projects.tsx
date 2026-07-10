@@ -5,15 +5,15 @@ import { AvatarGroup } from '@/partials/common/avatar-group';
 import { DropdownMenu1 } from '@/partials/dropdown-menu/dropdown-menu-1';
 import { DropdownMenu2 } from '@/partials/dropdown-menu/dropdown-menu-2';
 import { EllipsisVertical } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import {
   Card,
   CardContent,
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
+} from '@atlas/ui';
+import { Progress } from '@atlas/ui';
 import {
   Table,
   TableBody,
@@ -21,7 +21,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from '@atlas/ui';
 
 interface IProjectsItem {
   name: string;

@@ -3,9 +3,9 @@
 
 import { use, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keen-icon'
+import { Skeleton } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import Link from 'next/link'
 
 const monthNames = [

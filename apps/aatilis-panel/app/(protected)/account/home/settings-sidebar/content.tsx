@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@atlas/ui';
 import { useScrollPosition } from '@/hooks/use-scroll-position';
-import { useSettings } from '@/providers/settings-provider';
+import { useSettings } from '@atlas/ui';
 import { Scrollspy } from '@/components/ui/scrollspy';
 import { AccountSettingsSidebar } from '@/app/(protected)/account/home/settings-sidebar/account-basic-sidebar';
 import {

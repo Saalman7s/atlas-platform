@@ -9,8 +9,8 @@ import {
   ToolbarPageTitle,
 } from '@/partials/common/toolbar';
 import { AccountDeactivatedDialog } from '@/partials/dialogs/account-deactivated-dialog';
-import { Button } from '@/components/ui/button';
-import { Container } from '@/components/common/container';
+import { Button } from '@atlas/ui';
+import { Container } from '@atlas/ui';
 import { AccountGetStartedContent } from '@/app/(protected)/account/home/get-started/content';
 import { PageNavbar } from '@/app/(protected)/account/page-navbar';
 

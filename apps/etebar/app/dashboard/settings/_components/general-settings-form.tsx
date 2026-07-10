@@ -2,12 +2,12 @@
 
 import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Form, FormControl, FormField, FormItem } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table'
-import { useUpdateSettings } from '@/hooks/use-settings'
+import { Button } from '@atlas/ui'
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@atlas/ui'
+import { Form, FormControl, FormField, FormItem } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { Table, TableBody, TableCell, TableRow } from '@atlas/ui'
+import { useUpdateSystemSettings } from '@/hooks/use-system-settings'
 
 interface SettingItem {
   key: string
@@ -16,7 +16,7 @@ interface SettingItem {
 }
 
 export function GeneralSettingsForm({ items }: { items: SettingItem[] }) {
-  const update = useUpdateSettings()
+  const update = useUpdateSystemSettings()
   const defaultValues = useMemo(
     () => items.reduce<Record<string, string>>((acc, item) => ({ ...acc, [item.key]: item.value }), {}),
     [items]

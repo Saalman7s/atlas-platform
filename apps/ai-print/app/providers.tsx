@@ -4,6 +4,8 @@ import { ReactNode, useState } from 'react'
 import { SessionProvider } from 'next-auth/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { I18nProvider } from '@/providers/i18n-provider'
+import { SettingsProvider } from '@atlas/ui'
+import { APP_SETTINGS } from '@/config/settings.config'
 
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(() => new QueryClient())
@@ -11,9 +13,11 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <SessionProvider>
       <I18nProvider>
-        <QueryClientProvider client={queryClient}>
-          {children}
-        </QueryClientProvider>
+        <SettingsProvider initialSettings={APP_SETTINGS}>
+          <QueryClientProvider client={queryClient}>
+            {children}
+          </QueryClientProvider>
+        </SettingsProvider>
       </I18nProvider>
     </SessionProvider>
   )

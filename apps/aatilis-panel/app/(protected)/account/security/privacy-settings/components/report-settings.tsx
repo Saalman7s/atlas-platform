@@ -1,9 +1,9 @@
 'use client';
 
 import { useId } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Label } from '@atlas/ui';
+import { RadioGroup, RadioGroupItem } from '@atlas/ui';
 
 interface IReportSettingsItem {
   title: string;

@@ -4,16 +4,16 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { Database, ExternalLink, RefreshCw } from 'lucide-react';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import {
   Toolbar, ToolbarActions, ToolbarHeading, ToolbarPageTitle, ToolbarDescription,
 } from '@/partials/common/toolbar';
-import { useSettings } from '@/providers/settings-provider';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { useSettings } from '@atlas/ui';
+import { Card } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select';
+} from '@atlas/ui';
 
 interface SiteOption {
   id: string;

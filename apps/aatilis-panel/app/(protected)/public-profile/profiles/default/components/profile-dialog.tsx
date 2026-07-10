@@ -4,15 +4,15 @@ import Link from 'next/link';
 import { DropdownMenu9 } from '@/partials/dropdown-menu/dropdown-menu-9';
 import { EllipsisVertical, Luggage, Mail, Users, X } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { ScrollArea } from '@/components/ui/scroll-area';
+} from '@atlas/ui';
+import { ScrollArea } from '@atlas/ui';
 import { About } from '@/app/(protected)/public-profile/profiles/default/components/about';
 import { CommunityBadges } from '@/app/(protected)/public-profile/profiles/default/components/community-badges';
 import { Connections } from '@/app/(protected)/public-profile/profiles/default/components/connections';

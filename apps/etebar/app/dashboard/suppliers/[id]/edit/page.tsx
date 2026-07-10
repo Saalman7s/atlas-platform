@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { Container } from '@/components/common/container'
+import { Container } from '@atlas/ui'
 import { db } from '@/lib/db'
 import { SupplierForm } from '../../_components/supplier-form'
 

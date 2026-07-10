@@ -1,7 +1,7 @@
 // Source: vendor/metronic/.../app/(auth)/layouts/branded.tsx
 import { ReactNode } from 'react';
 import Link from 'next/link';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent } from '@atlas/ui';
 
 export function BrandedLayout({ children }: { children: ReactNode }) {
   return (

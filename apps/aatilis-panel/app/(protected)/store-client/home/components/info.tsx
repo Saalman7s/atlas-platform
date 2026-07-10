@@ -9,7 +9,7 @@ import {
   MessagesSquare,
   Truck,
 } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent } from '@atlas/ui';
 
 interface IInfoItem {
   title: string;

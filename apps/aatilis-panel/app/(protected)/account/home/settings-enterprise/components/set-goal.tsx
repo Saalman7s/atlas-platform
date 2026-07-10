@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import { DropdownMenu5 } from '@/partials/dropdown-menu/dropdown-menu-5';
 import { EllipsisVertical } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Slider, SliderThumb } from '@/components/ui/slider';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Slider, SliderThumb } from '@atlas/ui';
 
 const SetGoal = () => {
   const [value, setValue] = useState([1]);

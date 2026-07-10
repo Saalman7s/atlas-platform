@@ -2,8 +2,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { Button, Input, Card, CardHeader, CardTitle, CardContent, Badge, Separator, Skeleton } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 

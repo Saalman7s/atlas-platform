@@ -2,12 +2,12 @@
 
 import { Fragment, useState } from 'react';
 import { useSMSTemplates, useSendSMS } from '@/hooks/useAPI';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Input } from '@atlas/ui';
 import { toast, Toaster } from 'sonner';
 import { Send } from 'lucide-react';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import { Toolbar, ToolbarHeading } from '@/layouts/main/components/toolbar';
 
 export default function SMSPage() {

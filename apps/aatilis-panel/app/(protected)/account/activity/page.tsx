@@ -8,9 +8,9 @@ import {
   ToolbarHeading,
   ToolbarPageTitle,
 } from '@/partials/common/toolbar';
-import { useSettings } from '@/providers/settings-provider';
-import { Button } from '@/components/ui/button';
-import { Container } from '@/components/common/container';
+import { useSettings } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Container } from '@atlas/ui';
 import { AccountActivityContent } from '@/app/(protected)/account/activity/content';
 import { PageNavbar } from '@/app/(protected)/account/page-navbar';
 

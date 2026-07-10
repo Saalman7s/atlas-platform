@@ -2,7 +2,7 @@
 
 import { ReactNode } from 'react';
 import { useIsMobile } from '@atlas/ui';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import { Breadcrumb } from './breadcrumb';
 
 export function Content({ children }: { children: ReactNode }) {

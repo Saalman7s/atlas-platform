@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { HexagonBadge } from '@/partials/common/hexagon-badge';
 import { ScrollText } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card } from '@atlas/ui';
 
 const Upgrade = () => {
   return (

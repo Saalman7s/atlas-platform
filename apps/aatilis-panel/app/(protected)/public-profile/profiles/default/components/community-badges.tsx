@@ -8,7 +8,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 
 interface ICommunityBadgesItem {
   stroke: string;

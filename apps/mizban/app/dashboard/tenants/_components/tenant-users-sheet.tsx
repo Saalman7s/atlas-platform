@@ -8,9 +8,9 @@ import {
   SheetHeader,
   SheetTitle,
   SheetBody,
-} from '@/components/ui/sheet'
-import { Badge } from '@/components/ui/badge'
-import { Skeleton } from '@/components/ui/skeleton'
+} from '@atlas/ui'
+import { Badge } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
 import { roleLabels } from '@/lib/constants/tenant'
 import { useTenantUsers } from '@/hooks/use-tenants'
 

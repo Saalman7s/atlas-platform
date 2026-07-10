@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { RemixiconComponentType } from '@remixicon/react';
 import { LucideIcon } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 
 interface INetworkItem {
   icon: LucideIcon | RemixiconComponentType;

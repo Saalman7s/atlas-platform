@@ -1,10 +1,10 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/public-profile/profiles/default/page.tsx (UserHero)
 'use client'
 
-import { Badge } from '@/components/ui/badge'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Container } from '@/components/common/container'
-import { KeenIcon } from '@/components/ui/keen-icon'
+import { Badge } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
+import { Container } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { UserRound } from 'lucide-react'
 
 interface PayrollItem {

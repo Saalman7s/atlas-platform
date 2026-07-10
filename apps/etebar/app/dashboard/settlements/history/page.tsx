@@ -2,9 +2,9 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/network/user-table/visitors/page.tsx
 
 import { Fragment, useState } from 'react'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@atlas/ui'
 import { PayrollHistoryTab } from './components/payroll-history-tab'
 import { SupplierHistoryTab } from './components/supplier-history-tab'
 

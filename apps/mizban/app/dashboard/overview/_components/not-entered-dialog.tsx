@@ -9,11 +9,11 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-} from '@/components/ui/dialog'
-import { Badge } from '@/components/ui/badge'
+} from '@atlas/ui'
+import { Badge } from '@atlas/ui'
 import { UserAvatar } from '@/components/ui/user-avatar'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { Skeleton } from '@/components/ui/skeleton'
+import { ScrollArea } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
 
 interface NotEnteredPerson {
   id: string

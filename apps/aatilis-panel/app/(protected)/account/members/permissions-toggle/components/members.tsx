@@ -19,9 +19,9 @@ import { EllipsisVertical, Search, Settings2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { toAbsoluteUrl } from '@/lib/helpers';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
-import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Alert, AlertIcon, AlertTitle } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import {
   Card,
   CardFooter,
@@ -30,27 +30,27 @@ import {
   CardTable,
   CardTitle,
   CardToolbar,
-} from '@/components/ui/card';
-import { DataGrid, useDataGrid } from '@/components/ui/data-grid';
-import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
-import { DataGridColumnVisibility } from '@/components/ui/data-grid-column-visibility';
-import { DataGridPagination } from '@/components/ui/data-grid-pagination';
+} from '@atlas/ui';
+import { DataGrid, useDataGrid } from '@atlas/ui';
+import { DataGridColumnHeader } from '@atlas/ui';
+import { DataGridColumnVisibility } from '@atlas/ui';
+import { DataGridPagination } from '@atlas/ui';
 import {
   DataGridTable,
   DataGridTableRowSelect,
   DataGridTableRowSelectAll,
-} from '@/components/ui/data-grid-table';
+} from '@atlas/ui';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { Switch } from '@/components/ui/switch';
+} from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { Label } from '@atlas/ui';
+import { ScrollArea, ScrollBar } from '@atlas/ui';
+import { Switch } from '@atlas/ui';
 
 interface IMembersProps {
   title: string;

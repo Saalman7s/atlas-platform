@@ -2,7 +2,7 @@
 
 import { ReactNode } from 'react';
 import { CardIntegration } from '@/partials/cards';
-import { Switch } from '@/components/ui/switch';
+import { Switch } from '@atlas/ui';
 
 interface IIntegrationsItem {
   logo: string;

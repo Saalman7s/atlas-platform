@@ -1,6 +1,6 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
+import { Badge } from '@atlas/ui'
+import { Button } from '@atlas/ui'
 import Link from 'next/link'
 import { formatCurrency } from '@/lib/utils'
 

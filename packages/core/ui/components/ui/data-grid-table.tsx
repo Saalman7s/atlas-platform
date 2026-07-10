@@ -3,6 +3,7 @@ import { CSSProperties, Fragment, ReactNode } from 'react';
 import { Checkbox } from './checkbox';
 import { useDataGrid } from './data-grid';
 import { Cell, Column, flexRender, Header, HeaderGroup, Row } from '@tanstack/react-table';
+import { useTranslation } from 'react-i18next';
 import { cva } from 'class-variance-authority';
 import { cn } from '../../lib/utils';
 
@@ -343,12 +344,13 @@ function DataGridTableBodyRowCell<TData>({
 
 function DataGridTableEmpty() {
   const { table, props } = useDataGrid();
+  const { t } = useTranslation();
   const totalColumns = table.getAllColumns().length;
 
   return (
     <tr>
       <td colSpan={totalColumns} className="text-center text-muted-foreground py-6">
-        {props.emptyMessage || 'داده‌ای یافت نشد'}
+        {props.emptyMessage || t('atlasUi.dataGrid.noDataAvailable', { defaultValue: 'No data available' })}
       </td>
     </tr>
   );

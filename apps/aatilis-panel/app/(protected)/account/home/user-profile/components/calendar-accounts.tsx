@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { CalendarCog, Trash2 } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 
 interface ICalendarAccountsItem {
   logo: string;

@@ -8,9 +8,9 @@ import {
   ToolbarHeading,
   ToolbarPageTitle,
 } from '@/partials/common/toolbar';
-import { useSettings } from '@/providers/settings-provider';
-import { Button } from '@/components/ui/button';
-import { Container } from '@/components/common/container';
+import { useSettings } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Container } from '@atlas/ui';
 import { NetworkVisitorsContent } from '@/app/(protected)/network/user-table/visitors/content';
 
 export default function NetworkVisitorsPage() {

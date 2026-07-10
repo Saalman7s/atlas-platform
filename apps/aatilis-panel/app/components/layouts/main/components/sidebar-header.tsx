@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { ChevronFirst } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
 import { cn } from '@/lib/utils';
-import { useSettings } from '@/providers/settings-provider';
-import { Button } from '@/components/ui/button';
+import { useSettings } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 
 export function SidebarHeader() {
   const { settings, storeOption } = useSettings();

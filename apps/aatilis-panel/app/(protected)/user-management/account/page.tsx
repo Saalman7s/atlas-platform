@@ -1,6 +1,6 @@
 'use client';
 
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import AccountProfile from './components/account-profile';
 
 export default function Page() {

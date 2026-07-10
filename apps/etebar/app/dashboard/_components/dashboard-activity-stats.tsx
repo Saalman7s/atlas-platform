@@ -1,4 +1,4 @@
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent } from '@atlas/ui'
 import { Users, Building2, FileText, CreditCard, ReceiptText, AlertTriangle } from 'lucide-react'
 import Link from 'next/link'
 

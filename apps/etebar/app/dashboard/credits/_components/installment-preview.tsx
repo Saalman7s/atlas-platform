@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import { calculateInstallments } from '@/lib/utils/installment'
 import { formatNumber } from '@/lib/utils/format'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { KeenIcon } from '@atlas/ui'
 
 interface InstallmentPreviewProps {
   totalAmount: number

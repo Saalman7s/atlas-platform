@@ -15,7 +15,7 @@ import {
   UserRoundPen,
   UserRoundPlus,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import {
   Dialog,
   DialogBody,
@@ -24,10 +24,10 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+} from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { ScrollArea } from '@atlas/ui';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@atlas/ui';
 import {
   SearchDocs,
   SearchDocsItem,

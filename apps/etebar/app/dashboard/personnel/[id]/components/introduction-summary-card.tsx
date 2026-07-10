@@ -2,9 +2,9 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Skeleton } from '@atlas/ui';
 import { toJalali } from '@atlas/persian-date';
 
 const statusLabels: Record<string, string> = {

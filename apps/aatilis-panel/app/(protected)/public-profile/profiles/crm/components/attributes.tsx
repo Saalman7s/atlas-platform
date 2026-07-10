@@ -1,15 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import {
   Card,
   CardContent,
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
+} from '@atlas/ui';
+import { Table, TableBody, TableCell, TableRow } from '@atlas/ui';
 
 interface IAttributesItem {
   label: string;

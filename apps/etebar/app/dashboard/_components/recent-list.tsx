@@ -1,7 +1,7 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/components/demo1/light-sidebar/components/teams.tsx
 import Link from 'next/link'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
+import { Badge } from '@atlas/ui'
 import { formatNumber } from '@/lib/utils/format'
 import { toJalali } from '@atlas/persian-date'
 

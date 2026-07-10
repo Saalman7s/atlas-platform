@@ -11,11 +11,11 @@ import {
   SheetTitle,
   SheetBody,
   SheetFooter,
-} from '@/components/ui/sheet'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { JalaliDatePicker } from '@/components/ui/jalali-date-picker'
+} from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { Label } from '@atlas/ui'
+import { JalaliDatePicker } from '@atlas/ui'
 import { createEventSchema, type CreateEventValues } from '@/lib/validations/event'
 import { useCreateEvent, useUpdateEvent } from '@/hooks/use-events'
 

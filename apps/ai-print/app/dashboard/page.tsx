@@ -5,10 +5,10 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Activity, FileImage, Package, ReceiptText } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis } from 'recharts';
-import { Container } from '@/components/common/container';
-import { Card, CardHeader, CardHeading, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
+import { Container } from '@atlas/ui';
+import { Card, CardHeader, CardHeading, CardContent } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@atlas/ui';
 import { aippRequest } from '@/lib/aipp-client';
 import { toJalali } from '@atlas/persian-date';
 import type {

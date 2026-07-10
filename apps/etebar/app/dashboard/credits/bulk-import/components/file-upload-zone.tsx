@@ -3,9 +3,9 @@
 'use client'
 
 import { useCallback, useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Button } from '@atlas/ui'
+import { Card, CardContent } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 
 interface FileUploadZoneProps {
   accept?: string

@@ -1,7 +1,7 @@
 'use client';
 
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 
 export function Payment() {
   return (

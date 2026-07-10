@@ -4,15 +4,15 @@ import { useState } from 'react';
 import { Check } from 'lucide-react';
 import { getInitials } from '@/lib/helpers';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Avatar, AvatarFallback, AvatarImage } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Skeleton } from '@atlas/ui';
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '@/components/ui/tooltip';
+} from '@atlas/ui';
 import { User } from '@/app/models/user';
 
 interface UserProfileProps {

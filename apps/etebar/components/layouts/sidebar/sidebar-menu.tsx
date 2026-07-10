@@ -16,8 +16,8 @@ import {
   AccordionMenuSubContent,
   AccordionMenuSubTrigger,
 } from '@atlas/ui'
-import { Badge } from '@/components/ui/badge'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Badge } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 
 export function SidebarMenu() {
   const pathname = usePathname()

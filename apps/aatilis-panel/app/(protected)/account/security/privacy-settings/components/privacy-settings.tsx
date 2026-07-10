@@ -12,10 +12,10 @@ import {
   ShieldQuestion,
   UserCircle2,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Switch } from '@/components/ui/switch';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent } from '@atlas/ui';
+import { Switch } from '@atlas/ui';
 
 interface IPrivacySettingsItem {
   icon: LucideIcon;

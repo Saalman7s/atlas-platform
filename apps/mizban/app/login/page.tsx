@@ -6,12 +6,12 @@
 import { useState, FormEvent } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Alert, AlertIcon, AlertDescription } from '@/components/ui/alert'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { Label } from '@atlas/ui'
+import { Alert, AlertIcon, AlertDescription } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 
 export default function LoginPage() {
   const router = useRouter()

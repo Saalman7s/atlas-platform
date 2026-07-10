@@ -4,8 +4,8 @@ import { Fragment, useState } from 'react';
 import Link from 'next/link';
 import { CircleCheck, PersonStanding } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Button } from '@/components/ui/button';
-import { CardFooter } from '@/components/ui/card';
+import { Button } from '@atlas/ui';
+import { CardFooter } from '@atlas/ui';
 
 interface ILikesItem {
   avatar: string;

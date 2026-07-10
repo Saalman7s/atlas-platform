@@ -3,14 +3,14 @@
 import { ReactNode } from 'react';
 import Link from 'next/link';
 import { Bell } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import {
   Card,
   CardContent,
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card';
+} from '@atlas/ui';
 
 interface IDoNotDistrubProps {
   title?: string;

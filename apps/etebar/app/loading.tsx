@@ -1,5 +1,5 @@
-import { ScreenLoader } from '@/components/common/screen-loader'
+import { ScreenLoader } from '@atlas/ui'
 
 export default function RootLoading() {
-  return <ScreenLoader />
+  return <ScreenLoader src="/media/app/tavonigas.png" />
 }

@@ -2,11 +2,11 @@
 
 import { Fragment, useState } from 'react';
 import { Check } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Label } from '@atlas/ui';
+import { Switch } from '@atlas/ui';
+import { Table, TableBody, TableCell, TableRow } from '@atlas/ui';
 
 interface IPlanPrice {
   regular: string;

@@ -3,16 +3,16 @@
 import { useEffect, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { useRouter } from 'next/navigation'
-import { Container } from '@/components/common/container'
+import { Container } from '@atlas/ui'
 import {
   Toolbar,
   ToolbarActions,
   ToolbarHeading,
   ToolbarTitle,
-} from '@/components/common/toolbar'
+} from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { toast } from 'sonner'
-import { KeenIcon } from '@/components/ui/keen-icon'
+import { KeenIcon } from '@atlas/ui'
 import {
   ImportInfoCard,
   SheetSelector,

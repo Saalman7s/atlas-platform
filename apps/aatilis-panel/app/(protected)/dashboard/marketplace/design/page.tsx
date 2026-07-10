@@ -2,11 +2,11 @@
 
 import { Fragment, useState } from 'react';
 import { useDesignPackages, useCreateDesignOrder } from '@/hooks/useAPI';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import { Check } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import { Toolbar, ToolbarHeading } from '@/layouts/main/components/toolbar';
 
 export default function DesignPage() {

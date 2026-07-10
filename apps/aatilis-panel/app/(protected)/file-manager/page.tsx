@@ -3,14 +3,14 @@
 import { ChangeEvent, Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import {
   Toolbar, ToolbarActions, ToolbarDescription, ToolbarHeading, ToolbarPageTitle,
 } from '@/partials/common/toolbar';
-import { useSettings } from '@/providers/settings-provider';
+import { useSettings } from '@atlas/ui';
 import {
   Card, CardFooter, CardHeader, CardHeading, CardTable, CardToolbar,
-} from '@/components/ui/card';
+} from '@atlas/ui';
 import { useFileManager, type FileEntry } from '@/hooks/useFileManager';
 import { FileDialogs } from './_components/file-dialogs';
 import { useDialogState } from './_components/use-dialog-state';
@@ -20,27 +20,27 @@ import {
   FilePlus, FileText, Filter, Folder, FolderPlus, Link2, MoveRight,
   RefreshCw, Search, Settings2, Shield, Trash2, Upload, X,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { DataGrid, useDataGrid } from '@/components/ui/data-grid';
-import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
-import { DataGridColumnVisibility } from '@/components/ui/data-grid-column-visibility';
-import { DataGridPagination } from '@/components/ui/data-grid-pagination';
+import { Button } from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Checkbox } from '@atlas/ui';
+import { Label } from '@atlas/ui';
+import { Popover, PopoverContent, PopoverTrigger } from '@atlas/ui';
+import { ScrollArea, ScrollBar } from '@atlas/ui';
+import { DataGrid, useDataGrid } from '@atlas/ui';
+import { DataGridColumnHeader } from '@atlas/ui';
+import { DataGridColumnVisibility } from '@atlas/ui';
+import { DataGridPagination } from '@atlas/ui';
 import {
   DataGridTable, DataGridTableRowSelect, DataGridTableRowSelectAll,
-} from '@/components/ui/data-grid-table';
+} from '@atlas/ui';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+} from '@atlas/ui';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select';
+} from '@atlas/ui';
 import {
   getCoreRowModel, getPaginationRowModel,
   type ColumnDef, type PaginationState, type RowSelectionState, type SortingState,

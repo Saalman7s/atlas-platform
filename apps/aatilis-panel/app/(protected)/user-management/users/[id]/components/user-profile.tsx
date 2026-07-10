@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 import { formatDateTime } from '@/lib/helpers';
-import { Badge, BadgeDot, BadgeProps } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Badge, BadgeDot, BadgeProps } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent } from '@atlas/ui';
+import { Skeleton } from '@atlas/ui';
 import { User, UserStatus } from '@/app/models/user';
 import { getUserStatusProps } from '../../constants/status';
 import UserProfileEditDialog from './user-profile-edit-dialog';

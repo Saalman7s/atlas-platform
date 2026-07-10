@@ -1,9 +1,9 @@
 import { getServerSession } from 'next-auth'
 import { redirect } from 'next/navigation'
 import { authOptions } from '@/lib/auth'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
-import { Button } from '@/components/ui/button'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { Button } from '@atlas/ui'
 import { NotificationsFilters } from './_components/notifications-filters'
 import { NotificationsTable } from './_components/notifications-table'
 

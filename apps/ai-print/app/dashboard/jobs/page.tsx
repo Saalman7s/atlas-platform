@@ -11,13 +11,13 @@ import {
   PaginationState,
   useReactTable,
 } from '@tanstack/react-table';
-import { Container } from '@/components/common/container';
-import { Card, CardHeader, CardHeading, CardTable, CardFooter } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Alert, AlertTitle } from '@/components/ui/alert';
-import { DataGrid } from '@/components/ui/data-grid';
-import { DataGridTable } from '@/components/ui/data-grid-table';
-import { DataGridPagination } from '@/components/ui/data-grid-pagination';
+import { Container } from '@atlas/ui';
+import { Card, CardHeader, CardHeading, CardTable, CardFooter } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Alert, AlertTitle } from '@atlas/ui';
+import { DataGrid } from '@atlas/ui';
+import { DataGridTable } from '@atlas/ui';
+import { DataGridPagination } from '@atlas/ui';
 import { aippRequest } from '@/lib/aipp-client';
 import type { AippJobRow, ApiEnvelope } from '@/lib/aipp-types';
 import { toJalaliDateTime } from '@atlas/persian-date';

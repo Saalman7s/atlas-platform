@@ -7,7 +7,7 @@ import Link from 'next/link'
 import { LogOut, MonitorCog, Moon, Settings, Sun, UserCircle } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useCurrentUser } from '@/hooks/use-current-user'
-import { Button } from '@/components/ui/button'
+import { Button } from '@atlas/ui'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import {
   DropdownMenu,
@@ -20,8 +20,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { Badge } from '@/components/ui/badge'
+} from '@atlas/ui'
+import { Badge } from '@atlas/ui'
 
 const ROLE_LABELS: Record<string, string> = {
   SUPERADMIN: 'مدیر ارشد',

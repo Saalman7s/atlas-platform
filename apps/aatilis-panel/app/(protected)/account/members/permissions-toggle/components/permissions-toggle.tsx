@@ -15,15 +15,15 @@ import {
   Store,
   Users,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import {
   Card,
   CardContent,
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card';
-import { Switch } from '@/components/ui/switch';
+} from '@atlas/ui';
+import { Switch } from '@atlas/ui';
 
 interface IPermissionsToggleItem {
   icon: LucideIcon;

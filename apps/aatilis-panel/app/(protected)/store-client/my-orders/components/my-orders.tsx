@@ -1,6 +1,6 @@
 'use client';
 
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@atlas/ui';
 import { Card4 } from '@/app/(protected)/store-client/components/common/card4';
 
 export function MyOrders() {

@@ -2,8 +2,8 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { useDeletePersonnel } from '@/hooks/use-personnel'
-import { Button } from '@/components/ui/button'
-import { Alert } from '@/components/ui/alert'
+import { Button } from '@atlas/ui'
+import { Alert } from '@atlas/ui'
 
 interface DeleteDialogProps {
   id: string

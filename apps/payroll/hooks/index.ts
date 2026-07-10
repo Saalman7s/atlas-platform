@@ -3,7 +3,7 @@ export { useBodyClass } from './use-body-class';
 export { useCopyToClipboard } from './use-copy-to-clipboard';
 export { useCurrentUser } from './use-current-user';
 export { useDebounce } from './use-debounce';
-export { useFileUpload } from './use-file-upload';
+export { useFileUpload } from '@atlas/ui';
 export { useIsMobile, useMounted } from '@atlas/ui';
 export { useMenu } from './use-menu';
 export { useNumberInput } from './use-number-input';
@@ -15,4 +15,4 @@ export { useTranslation, useTypedTranslation } from './useTranslation';
 export { useViewport } from './use-viewport';
 
 // Re-export types
-export type { FileMetadata, FileWithPreview, FileUploadOptions } from './use-file-upload';
+export type { FileMetadata, FileWithPreview, FileUploadOptions } from '@atlas/ui';

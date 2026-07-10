@@ -14,10 +14,10 @@ import {
   AlertIcon,
   AlertTitle,
   AlertToolbar,
-} from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
+} from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Progress } from '@atlas/ui';
 import {
   FileArchiveIcon,
   FileSpreadsheetIcon,
@@ -32,7 +32,7 @@ import {
 } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
 import { cn } from '@/lib/utils';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 
 interface FileUploadItem extends FileWithPreview {
   progress: number;

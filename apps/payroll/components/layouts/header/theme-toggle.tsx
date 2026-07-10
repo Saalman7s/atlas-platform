@@ -3,7 +3,7 @@
 import { Moon, Sun } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useMounted } from '@atlas/ui'
-import { Button } from '@/components/ui/button'
+import { Button } from '@atlas/ui'
 
 export function ThemeToggle() {
   const mounted = useMounted()

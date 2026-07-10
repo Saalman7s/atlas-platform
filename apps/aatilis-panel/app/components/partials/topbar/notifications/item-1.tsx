@@ -9,9 +9,9 @@ import {
   AvatarImage,
   AvatarIndicator,
   AvatarStatus,
-} from '@/components/ui/avatar';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+} from '@atlas/ui';
+import { Card } from '@atlas/ui';
+import { Input } from '@atlas/ui';
 
 interface ItemProps {
   userName: string;

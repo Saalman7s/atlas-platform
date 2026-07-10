@@ -6,16 +6,16 @@ import { useQuery } from '@tanstack/react-query';
 import { AudioLines, ShieldCheck, UserPen } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { getInitials } from '@/lib/helpers';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Container } from '@/components/common/container';
-import { ContentLoader } from '@/components/common/content-loader';
+import { Avatar, AvatarFallback, AvatarImage } from '@atlas/ui';
+import { Tabs, TabsList, TabsTrigger } from '@atlas/ui';
+import { Container } from '@atlas/ui';
+import { ContentLoader } from '@atlas/ui';
 import {
   Toolbar,
   ToolbarActions,
   ToolbarHeading,
   ToolbarTitle,
-} from '@/components/common/toolbar';
+} from '@atlas/ui';
 import { AccountProvider } from './components/account-context';
 
 type NavRoutes = Record<

@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation'
 import { requireRole } from '@/lib/current-user'
 import { db } from '@/lib/db'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 import { OrgSettingsForm } from './_components/org-settings-form'
 
 export const metadata = { title: 'تنظیمات سازمان | اعتبار' }

@@ -1,9 +1,9 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/components/demo1/light-sidebar/components/highlights.tsx
 import Link from 'next/link'
 import { AlertTriangle, ArrowDown, ArrowUp, Clock, FileWarning, TrendingDown } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
 import { formatNumber } from '@/lib/utils/format'
 
 interface IAlertsCardProps {

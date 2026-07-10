@@ -3,7 +3,7 @@
 import { FileText, CheckCircle, AlertTriangle, DollarSign } from 'lucide-react'
 import { useInstallmentStats } from '@/hooks/use-installments'
 import { formatNumber } from '@/lib/utils/format'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent } from '@atlas/ui'
 
 interface StatCardProps {
   icon: React.ComponentType<{ className?: string }>

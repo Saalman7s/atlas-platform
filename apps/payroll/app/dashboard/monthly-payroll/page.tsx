@@ -1,7 +1,8 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/page.tsx
 import { Metadata } from 'next'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs, ToolbarActions } from '@/components/common/toolbar'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs, ToolbarActions } from '@atlas/ui'
+import { MENU_SIDEBAR } from '@/config/menu.config'
 import MonthlyPayrollList from './components/monthly-payroll-list'
 
 export const metadata: Metadata = {
@@ -15,7 +16,7 @@ export default async function MonthlyPayrollPage() {
       <Container>
         <Toolbar>
           <ToolbarHeading>
-            <ToolbarBreadcrumbs />
+            <ToolbarBreadcrumbs items={MENU_SIDEBAR} />
           </ToolbarHeading>
           <ToolbarActions></ToolbarActions>
         </Toolbar>

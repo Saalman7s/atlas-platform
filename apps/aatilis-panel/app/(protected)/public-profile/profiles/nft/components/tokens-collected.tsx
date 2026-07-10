@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { CardNFT } from '@/partials/cards';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
+import { Button } from '@atlas/ui';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { ScrollArea, ScrollBar } from '@atlas/ui';
 
 interface ITokensCollectedItem {
   image: string;

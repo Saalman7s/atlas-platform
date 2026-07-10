@@ -16,8 +16,8 @@ import {
 } from '@tanstack/react-table';
 import { Filter, Search, Settings2, X } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import {
   Card,
   CardFooter,
@@ -25,26 +25,26 @@ import {
   CardHeading,
   CardTable,
   CardToolbar,
-} from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
-import { DataGrid, useDataGrid } from '@/components/ui/data-grid';
-import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
-import { DataGridColumnVisibility } from '@/components/ui/data-grid-column-visibility';
-import { DataGridPagination } from '@/components/ui/data-grid-pagination';
+} from '@atlas/ui';
+import { Checkbox } from '@atlas/ui';
+import { DataGrid, useDataGrid } from '@atlas/ui';
+import { DataGridColumnHeader } from '@atlas/ui';
+import { DataGridColumnVisibility } from '@atlas/ui';
+import { DataGridPagination } from '@atlas/ui';
 import {
   DataGridTable,
   DataGridTableRowSelect,
   DataGridTableRowSelectAll,
-} from '@/components/ui/data-grid-table';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+} from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { Label } from '@atlas/ui';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '@/components/ui/popover';
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { Switch } from '@/components/ui/switch';
+} from '@atlas/ui';
+import { ScrollArea, ScrollBar } from '@atlas/ui';
+import { Switch } from '@atlas/ui';
 
 interface IData {
   id: string;

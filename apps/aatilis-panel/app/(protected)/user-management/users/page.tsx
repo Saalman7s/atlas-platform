@@ -6,14 +6,14 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb';
-import { Container } from '@/components/common/container';
+} from '@atlas/ui';
+import { Container } from '@atlas/ui';
 import {
   Toolbar,
   ToolbarActions,
   ToolbarHeading,
   ToolbarTitle,
-} from '@/components/common/toolbar';
+} from '@atlas/ui';
 import UserList from './components/user-list';
 
 export const metadata: Metadata = {

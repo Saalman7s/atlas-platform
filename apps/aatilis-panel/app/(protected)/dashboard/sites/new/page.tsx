@@ -8,16 +8,16 @@ import { z } from 'zod';
 import { toast, Toaster } from 'sonner';
 import Link from 'next/link';
 import { ArrowRight, Globe } from 'lucide-react';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 import {
   Toolbar,
   ToolbarActions,
   ToolbarHeading,
 } from '@/layouts/main/components/toolbar';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Input } from '@atlas/ui';
+import { Label } from '@atlas/ui';
 import { useCreateSite } from '@/hooks/useAPI';
 
 const CreateSiteSchema = z.object({

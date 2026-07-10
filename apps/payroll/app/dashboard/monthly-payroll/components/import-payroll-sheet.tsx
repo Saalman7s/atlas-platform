@@ -10,17 +10,17 @@ import {
   SheetTitle,
   SheetBody,
   SheetFooter,
-} from '@/components/ui/sheet'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keen-icon'
+} from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
-import { Label } from '@/components/ui/label'
+} from '@atlas/ui'
+import { Label } from '@atlas/ui'
 import { toast } from 'sonner'
 import { getJalaliYear, getJalaliMonth } from '@atlas/persian-date'
 

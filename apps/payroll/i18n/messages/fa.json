@@ -31,5 +31,24 @@
       "title": "صفحه اصلی",
       "description": "به سامانه فیش حقوقی خوش آمدید"
     }
+  },
+  "atlasUi": {
+    "dataGrid": {
+      "asc": "صعودی",
+      "desc": "نزولی",
+      "pinToLeft": "سنجاق به چپ",
+      "pinToRight": "سنجاق به راست",
+      "moveToLeft": "انتقال به چپ",
+      "moveToRight": "انتقال به راست",
+      "columns": "ستون‌ها",
+      "unpinColumn": "حذف سنجاق ستون {{title}}",
+      "rowsPerPage": "ردیف در صفحه",
+      "goToPreviousPage": "صفحه قبل",
+      "goToNextPage": "صفحه بعد",
+      "paginationInfo": "{from} - {to} از {count}",
+      "of": "از",
+      "noDataAvailable": "داده‌ای یافت نشد"
+    },
+    "loading": "در حال بارگذاری..."
   }
 }

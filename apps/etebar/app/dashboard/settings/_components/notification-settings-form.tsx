@@ -3,12 +3,12 @@
 import { useMemo } from 'react'
 import { AppWindowMac, Bell, LoaderCircleIcon, MailWarning, Users } from 'lucide-react'
 import { useForm } from 'react-hook-form'
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Button } from '@/components/ui/button'
-import { useUpdateSettings } from '@/hooks/use-settings'
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { Switch } from '@atlas/ui'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { useUpdateSystemSettings } from '@/hooks/use-system-settings'
 
 interface SettingItem {
   key: string
@@ -17,7 +17,7 @@ interface SettingItem {
 }
 
 export function NotificationSettingsForm({ items }: { items: SettingItem[] }) {
-  const update = useUpdateSettings()
+  const update = useUpdateSystemSettings()
   const defaultValues = useMemo(
     () => items.reduce<Record<string, string>>((acc, item) => ({ ...acc, [item.key]: item.value }), {}),
     [items]

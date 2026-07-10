@@ -1,9 +1,9 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/components/demo1/light-sidebar/demo1-light-sidebar-page.tsx
 import { Fragment } from 'react'
-import { Container } from '@/components/common/container'
+import { Container } from '@atlas/ui'
 import { Users, Building2, FileText, CreditCard } from 'lucide-react'
-import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
-import { Button } from '@/components/ui/button'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
+import { Button } from '@atlas/ui'
 import { requireAuth } from '@/lib/current-user'
 import { getDashboardData } from '@/lib/dashboard/get-dashboard-data'
 import { db } from '@/lib/db'

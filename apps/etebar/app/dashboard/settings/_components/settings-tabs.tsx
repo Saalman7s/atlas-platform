@@ -1,6 +1,6 @@
 'use client'
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@atlas/ui'
 import { GeneralSettingsForm } from './general-settings-form'
 import { CreditSettingsForm } from './credit-settings-form'
 import { NotificationSettingsForm } from './notification-settings-form'

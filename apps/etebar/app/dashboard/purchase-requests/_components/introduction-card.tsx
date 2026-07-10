@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { Button } from '@atlas/ui'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@atlas/ui'
+import { Badge } from '@atlas/ui'
 import { toJalali } from '@atlas/persian-date'
 import { FileText, Printer, Download, QrCode } from 'lucide-react'
 import { formatCurrency } from '@/lib/utils'

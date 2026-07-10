@@ -4,10 +4,10 @@ import { useState } from 'react'
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { useSupplierList, useDeleteSupplier, useToggleSupplierStatus } from '@/hooks/use-suppliers'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { KeenIcon } from '@/components/ui/keenicons'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Button } from '@atlas/ui'
+import { Badge } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
 
 interface SupplierRow {
   id: string

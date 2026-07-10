@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { MoveRight } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@atlas/ui';
 import { Order } from '@/app/(protected)/store-client/checkout/order-summary/components/order';
 import { Card4 } from '@/app/(protected)/store-client/components/common/card4';
 

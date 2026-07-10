@@ -3,15 +3,15 @@
 import Link from 'next/link';
 import { DropdownMenu2 } from '@/partials/dropdown-menu/dropdown-menu-2';
 import { Download, EllipsisVertical } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import {
   Card,
   CardContent,
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card';
+} from '@atlas/ui';
 import {
   Table,
   TableBody,
@@ -19,7 +19,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
+} from '@atlas/ui';
 
 interface IBillingInvoicingItem {
   number: string;

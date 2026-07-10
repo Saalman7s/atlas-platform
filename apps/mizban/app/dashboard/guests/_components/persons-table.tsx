@@ -13,8 +13,8 @@ import {
 } from '@tanstack/react-table'
 import { MoreVertical } from 'lucide-react'
 import { toJalaliDateTime } from '@atlas/persian-date'
-import { ListToolbar } from '@/components/common/list-toolbar'
-import { EmptyState } from '@/components/common/empty-state'
+import { ListToolbar } from '@atlas/ui'
+import { EmptyState } from '@atlas/ui'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { usePersonsList } from '@/hooks/use-dashboard'
 import { useAdmitGroup } from '@/hooks/use-reception'
@@ -22,22 +22,22 @@ import { genderLabels, ageGroupLabels, personStatusLabels, presenceStatusLabels 
 import { PersonStatusBadge } from '@/components/common/person-status-badge'
 import { GuestEditSheet, type GuestEditData } from '@/components/common/guest-edit-sheet'
 import { ExitPersonDialog } from '@/components/common/exit-person-dialog'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Badge } from '@atlas/ui'
+import { Button } from '@atlas/ui'
 import { UserAvatar } from '@/components/ui/user-avatar'
-import { Card, CardFooter, CardHeader, CardTable } from '@/components/ui/card'
-import { DataGrid } from '@/components/ui/data-grid'
-import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header'
-import { DataGridPagination } from '@/components/ui/data-grid-pagination'
-import { DataGridTable } from '@/components/ui/data-grid-table'
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Card, CardFooter, CardHeader, CardTable } from '@atlas/ui'
+import { DataGrid } from '@atlas/ui'
+import { DataGridColumnHeader } from '@atlas/ui'
+import { DataGridPagination } from '@atlas/ui'
+import { DataGridTable } from '@atlas/ui'
+import { ScrollArea, ScrollBar } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@atlas/ui'
 import {
   Dialog,
   DialogContent,
@@ -45,7 +45,7 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-} from '@/components/ui/dialog'
+} from '@atlas/ui'
 
 interface PersonRow {
   id: string

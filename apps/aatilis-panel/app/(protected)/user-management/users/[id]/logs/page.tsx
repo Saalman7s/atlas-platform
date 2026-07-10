@@ -1,6 +1,6 @@
 'use client';
 
-import { ContentLoader } from '@/components/common/content-loader';
+import { ContentLoader } from '@atlas/ui';
 import { useUser } from '../components/user-context';
 import LogList from './components/log-list';
 

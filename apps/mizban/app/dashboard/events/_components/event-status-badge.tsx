@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@atlas/ui'
 import { eventStatusLabels, eventStatusVariants } from '@/lib/constants/event'
 
 export function EventStatusBadge({ status }: { status: string }) {

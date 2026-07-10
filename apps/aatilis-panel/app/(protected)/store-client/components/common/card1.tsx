@@ -2,7 +2,7 @@
 
 import { Fragment } from 'react';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent } from '@atlas/ui';
 import { useStoreClient } from '@/app/(protected)/store-client/components/context';
 
 interface ICard1Item {

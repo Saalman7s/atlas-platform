@@ -7,7 +7,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+} from '@atlas/ui';
 
 interface ConfirmDismissDialogProps {
   open: boolean;

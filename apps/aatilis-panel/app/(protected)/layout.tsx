@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { ScreenLoader } from '@/components/common/screen-loader';
+import { ScreenLoader } from '@atlas/ui';
 import { MainLayout } from '../components/layouts/main/layout';
 
 export default function ProtectedLayout({

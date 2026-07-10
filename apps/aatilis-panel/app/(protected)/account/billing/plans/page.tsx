@@ -6,9 +6,9 @@ import {
   ToolbarActions,
   ToolbarHeading,
 } from '@/layouts/main/components/toolbar';
-import { useSettings } from '@/providers/settings-provider';
-import { Button } from '@/components/ui/button';
-import { Container } from '@/components/common/container';
+import { useSettings } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Container } from '@atlas/ui';
 import { AccountPlansContent } from '@/app/(protected)/account/billing/plans/content';
 import { PageNavbar } from '@/app/(protected)/account/page-navbar';
 

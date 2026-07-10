@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import { AvatarGroup, Avatars } from '@/partials/common/avatar-group';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Slider } from '@/components/ui/slider';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Card, CardContent } from '@atlas/ui';
+import { Slider } from '@atlas/ui';
 
 interface ICompanyProfileItem {
   total: string;

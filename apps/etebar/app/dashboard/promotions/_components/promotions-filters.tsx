@@ -1,10 +1,10 @@
 'use client'
 
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Input } from '@atlas/ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { promotionTypeLabels, promotionStatusLabels, promotionChannelLabels, PROMOTION_TYPES, PROMOTION_STATUSES, PROMOTION_CHANNELS } from '@/lib/constants/promotion'
 
 export function PromotionsFilters() {

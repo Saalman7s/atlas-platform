@@ -1,9 +1,9 @@
 // Source: apps/mizban/app/dashboard/guests/page.tsx
 import { Suspense } from 'react'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle } from '@/components/common/toolbar'
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { Alert, AlertTitle, AlertDescription } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
 import { requireAuth } from '@/lib/current-user'
 import { getActiveEvent } from '@/lib/services/event-service'
 import { VehiclesTable } from './_components/vehicles-table'

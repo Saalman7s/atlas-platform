@@ -1,6 +1,6 @@
 'use client'
 
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@atlas/ui'
 import { notificationTypeLabels, notificationPriorityLabels, notificationPriorityVariants } from '@/lib/constants/notification'
 
 export function NotificationTypeBadge({ type }: { type: string }) {

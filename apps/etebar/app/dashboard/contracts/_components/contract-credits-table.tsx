@@ -1,7 +1,7 @@
 import Link from 'next/link'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { Badge } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { formatNumber } from '@/lib/utils/format'
 import { creditStatusLabels, creditStatusVariants } from '@/lib/constants/credit'
 

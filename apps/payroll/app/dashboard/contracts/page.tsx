@@ -17,8 +17,9 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
   Input, ScrollArea, ScrollBar, Skeleton,
 } from '@atlas/ui'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs, ToolbarActions } from '@/components/common/toolbar'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs, ToolbarActions } from '@atlas/ui'
+import { MENU_SIDEBAR } from '@/config/menu.config'
 import { ContractFormSheet } from './components/contract-form-sheet'
 
 interface IContract {
@@ -210,7 +211,7 @@ export default function ContractsPage() {
       <Container>
         <Toolbar>
           <ToolbarHeading>
-            <ToolbarBreadcrumbs />
+            <ToolbarBreadcrumbs items={MENU_SIDEBAR} />
           </ToolbarHeading>
           <ToolbarActions>
             <Link href="/dashboard/contracts/new"><Button variant="primary" size="sm">

@@ -4,16 +4,16 @@
 import { useEffect } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardFooter, CardHeader, CardHeading, CardTitle } from '@/components/ui/card'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Switch, SwitchWrapper } from '@/components/ui/switch'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Button } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { Label } from '@atlas/ui'
+import { Card, CardContent, CardFooter, CardHeader, CardHeading, CardTitle } from '@atlas/ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
+import { Switch, SwitchWrapper } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
 import { venueTypeLabels } from '@/lib/constants/tenant'
 import { updateSettingsSchema, type UpdateSettingsValues } from '@/lib/validations/settings'
-import { useSettings, useUpdateSettings } from '@/hooks/use-settings'
+import { useSystemSettings, useUpdateSystemSettings } from '@/hooks/use-system-settings'
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null
@@ -21,8 +21,8 @@ function FieldError({ message }: { message?: string }) {
 }
 
 export function SettingsForm() {
-  const { data, isLoading } = useSettings()
-  const updateMutation = useUpdateSettings()
+  const { data, isLoading } = useSystemSettings()
+  const updateMutation = useUpdateSystemSettings()
 
   const { register, control, handleSubmit, reset, formState: { errors } } = useForm<UpdateSettingsValues>({
     resolver: zodResolver(updateSettingsSchema),

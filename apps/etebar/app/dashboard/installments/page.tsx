@@ -2,9 +2,9 @@ import { Suspense } from 'react'
 import { InstallmentsStats } from './_components/installments-stats'
 import { InstallmentsFilters } from './_components/installments-filters'
 import { InstallmentsTable } from './_components/installments-table'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Container } from '@/components/common/container'
-import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@/components/common/toolbar'
+import { Skeleton } from '@atlas/ui'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 import { ExportButton } from './_components/export-button'
 
 export default function InstallmentsPage() {

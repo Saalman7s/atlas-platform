@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@atlas/ui'
 import { promotionStatusLabels, promotionStatusVariants } from '@/lib/constants/promotion'
 import { promotionTypeLabels, promotionTypeVariants } from '@/lib/constants/promotion'
 import { promotionChannelLabels, promotionChannelVariants } from '@/lib/constants/promotion'

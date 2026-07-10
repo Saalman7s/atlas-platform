@@ -3,8 +3,8 @@
 import { Navbar } from '@/partials/navbar/navbar';
 import { NavbarMenu } from '@/partials/navbar/navbar-menu';
 import { MENU_SIDEBAR } from '@/config/menu.config';
-import { useSettings } from '@/providers/settings-provider';
-import { Container } from '@/components/common/container';
+import { useSettings } from '@atlas/ui';
+import { Container } from '@atlas/ui';
 
 const PageNavbar = () => {
   const { settings } = useSettings();

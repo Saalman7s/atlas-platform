@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@atlas/ui'
 import { contractStatusLabels, contractStatusVariants, contractTypeLabels, contractTypeVariants } from '@/lib/constants/contract'
 
 export function ContractStatusBadge({ status }: { status: string }) {

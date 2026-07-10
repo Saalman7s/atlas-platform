@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@atlas/ui'
 import { expenseStatusLabels, expenseStatusVariants, expenseCategoryLabels } from '@/lib/constants/expense'
 import { formatNumber } from '@/lib/utils/format'
 

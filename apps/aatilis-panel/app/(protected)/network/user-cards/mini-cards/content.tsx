@@ -4,15 +4,15 @@ import { Fragment, useState } from 'react';
 import Link from 'next/link';
 import { CardUserMini } from '@/partials/cards';
 import { Search, Settings2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from '@atlas/ui';
+import { Input } from '@atlas/ui';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@atlas/ui';
 
 export interface IAvatar {
   className: string;

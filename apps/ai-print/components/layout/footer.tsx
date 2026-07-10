@@ -1,7 +1,7 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/components/layouts/demo8/components/footer.tsx
 'use client';
 
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 
 export function Footer() {
   const currentYear = new Date().getFullYear();

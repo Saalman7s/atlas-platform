@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { LucideIcon } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { Container } from '@/components/common/container';
+import { Container } from '@atlas/ui';
 
 export interface UserHeroInfo {
   email?: string;

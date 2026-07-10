@@ -7,10 +7,10 @@ import {
   type FileMetadata,
   type FileWithPreview,
 } from '@/hooks/use-file-upload';
-import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@atlas/ui';
 import {
   CloudUpload,
   Download,
@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
 import { cn } from '@/lib/utils';
-import { Card, CardContent,CardHeader,CardTitle } from '@/components/ui/card';
+import { Card, CardContent,CardHeader,CardTitle } from '@atlas/ui';
 import Link from 'next/link';
 
 interface FileUploadItem extends FileWithPreview {

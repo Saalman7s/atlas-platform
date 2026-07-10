@@ -8,8 +8,8 @@ import {
   AvatarImage,
   AvatarIndicator,
   AvatarStatus,
-} from '@/components/ui/avatar';
-import { Card } from '@/components/ui/card';
+} from '@atlas/ui';
+import { Card } from '@atlas/ui';
 
 interface IItem18Item {
   image: string;

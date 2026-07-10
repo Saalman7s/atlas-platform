@@ -2,7 +2,7 @@
 
 import { ReactNode } from 'react';
 import { HexagonBadge } from '@/partials/common/hexagon-badge';
-import { Card } from '@/components/ui/card';
+import { Card } from '@atlas/ui';
 
 interface IProductInsightProps {
   image: ReactNode;

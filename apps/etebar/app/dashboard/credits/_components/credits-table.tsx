@@ -19,14 +19,14 @@ import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { creditStatusLabels, creditStatusVariants, CREDIT_STATUS_TRANSITIONS } from '@/lib/constants/credit'
 import { formatNumber } from '@/lib/utils/format'
 import { UserAvatar } from '@/components/ui/user-avatar'
-import { EmptyState } from '@/components/common/empty-state'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardFooter, CardHeader, CardTable } from '@/components/ui/card'
-import { DataGrid } from '@/components/ui/data-grid'
-import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header'
-import { DataGridPagination } from '@/components/ui/data-grid-pagination'
-import { DataGridTable } from '@/components/ui/data-grid-table'
+import { EmptyState } from '@atlas/ui'
+import { Badge } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Card, CardFooter, CardHeader, CardTable } from '@atlas/ui'
+import { DataGrid } from '@atlas/ui'
+import { DataGridColumnHeader } from '@atlas/ui'
+import { DataGridPagination } from '@atlas/ui'
+import { DataGridTable } from '@atlas/ui'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,26 +36,26 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+} from '@atlas/ui'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
-import { ListToolbar } from '@/components/common/list-toolbar'
+} from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { ListToolbar } from '@atlas/ui'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
-import { Skeleton } from '@/components/ui/skeleton'
-import { KeenIcon } from '@/components/ui/keenicons'
+} from '@atlas/ui'
+import { ScrollArea, ScrollBar } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 
 interface CreditRow {
   id: string

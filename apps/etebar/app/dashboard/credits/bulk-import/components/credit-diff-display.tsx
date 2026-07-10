@@ -2,7 +2,7 @@
 
 'use client'
 
-import { KeenIcon } from '@/components/ui/keenicons'
+import { KeenIcon } from '@atlas/ui'
 
 interface CreditDiffDisplayProps {
   oldValue: number

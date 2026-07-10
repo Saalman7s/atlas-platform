@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import { NOTIFICATION_PRIORITIES, NOTIFICATION_TYPES, notificationPriorityLabels, notificationTypeLabels } from '@/lib/constants/notification'
 
 function updateParam(

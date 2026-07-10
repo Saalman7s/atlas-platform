@@ -3,10 +3,10 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/[id]/logs/page.tsx
 
 import { useQuery } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { KeenIcon } from '@/components/ui/keenicons';
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+import { Badge } from '@atlas/ui';
+import { Skeleton } from '@atlas/ui';
+import { KeenIcon } from '@atlas/ui';
 import { toJalaliDateTime } from '@atlas/persian-date';
 import { usePersonnelContext } from '../components/personnel-context';
 

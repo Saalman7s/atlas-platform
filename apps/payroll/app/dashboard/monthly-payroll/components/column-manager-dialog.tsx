@@ -14,7 +14,7 @@ import {
   Label,
 } from '@atlas/ui'
 import { toast } from 'sonner'
-import { KeenIcon } from '@/components/ui/keen-icon'
+import { KeenIcon } from '@atlas/ui'
 import { ColumnFormDialog } from './column-form-dialog'
 
 interface ColumnConfig {

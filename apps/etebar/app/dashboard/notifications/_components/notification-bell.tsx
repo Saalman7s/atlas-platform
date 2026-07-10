@@ -4,7 +4,7 @@ import { ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Bell, Calendar, Settings, Shield } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@atlas/ui'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,8 +15,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { ScrollArea } from '@/components/ui/scroll-area'
+} from '@atlas/ui'
+import { ScrollArea } from '@atlas/ui'
 import {
   Sheet,
   SheetBody,
@@ -25,11 +25,11 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from '@/components/ui/sheet'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+} from '@atlas/ui'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@atlas/ui'
 import { notificationPriorityDots, notificationTypeIcons } from '@/lib/constants/notification'
 import { formatRelativeTime } from '@/lib/utils/format'
-import { KeenIcon } from '@/components/ui/keenicons'
+import { KeenIcon } from '@atlas/ui'
 import { useMarkNotificationRead, useNotificationList, useReadAllNotifications, useUnreadNotificationCount } from '@/hooks/use-notifications'
 
 interface BellItem {
