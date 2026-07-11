@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
-import { getMaxPurchasableShares, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
+import { getMaxPurchasableShares, setShareQuantity, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
 
@@ -82,34 +82,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ pe
   const personnel = await db.personnel.findUnique({ where: { id: personnelId }, select: { organizationId: true } })
   if (!personnel) return jsonError('پرسنل یافت نشد', 404)
 
-  const existing = await db.share.findUnique({ where: { personnelId } })
-  const previousQuantity = existing?.quantity ?? 0
-  const diff = parsed.data.quantity - previousQuantity
-
-  const share = await db.$transaction(async (tx) => {
-    const updated = await tx.share.upsert({
-      where: { personnelId },
-      update: { quantity: parsed.data.quantity },
-      create: { organizationId: personnel.organizationId, personnelId, quantity: parsed.data.quantity },
-    })
-
-    if (diff !== 0) {
-      await tx.sharePurchase.create({
-        data: {
-          shareId: updated.id,
-          quantity: diff,
-          unitPrice: 0,
-          totalAmount: 0,
-          status: 'PAID',
-          paymentMethod: 'MANUAL_ADMIN',
-          createdById: user.id,
-          paidAt: new Date(),
-        },
-      })
-    }
-
-    return updated
-  })
+  const { share } = await db.$transaction((tx) =>
+    setShareQuantity(tx, {
+      organizationId: personnel.organizationId,
+      personnelId,
+      quantity: parsed.data.quantity,
+      adminUserId: user.id,
+    }),
+  )
 
   return NextResponse.json({ success: true, data: { personnelId, quantity: share.quantity } })
 }

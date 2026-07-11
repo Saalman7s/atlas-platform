@@ -14,7 +14,7 @@ import {
 } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
-import { FileUploadZone, ColumnMappingTable, PreviewTable } from './components'
+import { FileUploadZone, ColumnMappingTable, PreviewTable } from '@/components/shared/excel-import'
 import { toast } from 'sonner'
 import { KeenIcon } from '@atlas/ui'
 import { analyzeExcelFile, type DetectedColumn, type SheetInfo } from '@atlas/excel-import'

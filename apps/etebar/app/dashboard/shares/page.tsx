@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Container } from '@atlas/ui'
@@ -8,6 +9,7 @@ import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui
 import { Card, CardContent, CardHeader, CardTable } from '@atlas/ui'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@atlas/ui'
 import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { Input } from '@atlas/ui'
 import { Label } from '@atlas/ui'
 import { Skeleton } from '@atlas/ui'
@@ -143,6 +145,12 @@ export default function SharesAdminPage() {
             <ToolbarTitle>سهامداران</ToolbarTitle>
           </ToolbarHeading>
           <ToolbarActions>
+            <Link href="/dashboard/shares/bulk-import">
+              <Button variant="secondary" size="sm">
+                <KeenIcon icon="file-up" className="me-2 text-sm" />
+                ورود دسته‌ای
+              </Button>
+            </Link>
             <Button variant="primary" size="sm" onClick={() => setShowAdd(true)}>افزودن سهامدار جدید</Button>
           </ToolbarActions>
         </Toolbar>

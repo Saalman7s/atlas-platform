@@ -19,12 +19,14 @@ export const sidebarMenu: MenuItem[] = [
 
   // کارکنان (لینک مستقیم)
   { title: "کارکنان", path: "/dashboard/personnel", icon: "people", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
+  { title: "سهامداران", path: "/dashboard/shares", icon: "chart-pie-3", roles: ["SUPER_ADMIN", "ADMIN"] },
 
   // خرید اعتباری
   { heading: "خرید اعتباری", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR", "SUPPLIER", "PERSONNEL"] },
   { title: "اعتبارات", path: "/dashboard/credits", icon: "wallet", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
   { title: "خریدهای اعتباری", path: "/dashboard/purchase-requests", icon: "document", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR", "SUPPLIER", "PERSONNEL"] },
   { title: "معرفی‌نامه‌ها", path: "/dashboard/introductions", icon: "document", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
+  { title: "سهام من", path: "/dashboard/my-shares", icon: "chart-pie-3", roles: ["PERSONNEL"] },
 
   // اقساط و تسویه (لینک مستقیم، بالای حسابداری)
   { title: "اقساط", path: "/dashboard/installments", icon: "calendar", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
