@@ -3,9 +3,8 @@
 import { ReactNode, useState } from 'react'
 import { SessionProvider } from 'next-auth/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { ThemeProvider } from '@/providers/theme-provider'
 import { I18nProvider } from '@/providers/i18n-provider'
-import { SettingsProvider } from '@atlas/ui'
+import { SettingsProvider, ThemeProvider } from '@atlas/ui'
 import { APP_SETTINGS } from '@/config/settings.config'
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -15,7 +14,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <SessionProvider>
       <I18nProvider>
         <SettingsProvider initialSettings={APP_SETTINGS}>
-          <ThemeProvider>
+          <ThemeProvider storageKey="payroll-theme">
               <QueryClientProvider client={queryClient}>
                 {children}
               </QueryClientProvider>

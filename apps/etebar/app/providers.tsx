@@ -4,10 +4,9 @@ import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-qu
 import { useState } from "react"
 import { toast } from "sonner"
 import { AuthSessionProvider } from "@/components/providers/session-provider"
-import { ThemeProvider } from "@/providers/theme-provider"
 import { I18nProvider } from "@/providers/i18n-provider"
 import { TooltipsProvider } from "@/providers/tooltips-provider"
-import { SettingsProvider } from "@atlas/ui"
+import { SettingsProvider, ThemeProvider } from "@atlas/ui"
 import { APP_SETTINGS } from "@/config/settings.config"
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -27,7 +26,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <AuthSessionProvider>
       <I18nProvider>
         <SettingsProvider initialSettings={APP_SETTINGS}>
-          <ThemeProvider>
+          <ThemeProvider storageKey="etebar-theme">
             <TooltipsProvider>
               <QueryClientProvider client={queryClient}>
                 {children}

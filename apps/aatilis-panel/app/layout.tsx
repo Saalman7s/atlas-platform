@@ -1,6 +1,6 @@
 import { ReactNode, Suspense } from 'react';
 import { cn } from '@/lib/utils';
-import { SettingsProvider, Toaster } from '@atlas/ui';
+import { SettingsProvider, ThemeProvider, Toaster, TooltipProvider } from '@atlas/ui';
 import { APP_SETTINGS } from '@/config/settings.config';
 import { TooltipsProvider } from '@/providers/tooltips-provider';
 import { Metadata } from 'next';
@@ -8,7 +8,6 @@ import { AuthProvider } from '@/providers/auth-provider';
 import { I18nProvider } from '@/providers/i18n-provider';
 import { ModulesProvider } from '@/providers/modules-provider';
 import { QueryProvider } from '@/providers/query-provider';
-import { ThemeProvider } from '@/providers/theme-provider';
 
 import '@/css/styles.css';
 import '@/components/keenicons/assets/styles.css';
@@ -36,15 +35,17 @@ export default async function RootLayout({
         <QueryProvider>
           <AuthProvider>
             <SettingsProvider initialSettings={APP_SETTINGS}>
-              <ThemeProvider>
-                <I18nProvider>
-                  <TooltipsProvider>
-                    <ModulesProvider>
-                      <Suspense>{children}</Suspense>
-                      <Toaster />
-                    </ModulesProvider>
-                  </TooltipsProvider>
-                </I18nProvider>
+              <ThemeProvider storageKey="nextjs-theme">
+                <TooltipProvider delayDuration={0}>
+                  <I18nProvider>
+                    <TooltipsProvider>
+                      <ModulesProvider>
+                        <Suspense>{children}</Suspense>
+                        <Toaster />
+                      </ModulesProvider>
+                    </TooltipsProvider>
+                  </I18nProvider>
+                </TooltipProvider>
               </ThemeProvider>
             </SettingsProvider>
           </AuthProvider>
