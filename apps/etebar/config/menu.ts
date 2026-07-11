@@ -15,7 +15,7 @@ export interface MenuItem {
 export const sidebarMenu: MenuItem[] = [
   // پیشخوان
   { heading: "پیشخوان" },
-  { title: "خانه", path: "/dashboard", icon: "home-2" },
+  { title: "داشبورد", path: "/dashboard/overview", icon: "home-2" },
 
   // کارکنان (لینک مستقیم)
   { title: "کارکنان", path: "/dashboard/personnel", icon: "people", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
