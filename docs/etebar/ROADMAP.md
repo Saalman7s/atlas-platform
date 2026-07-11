@@ -18,13 +18,13 @@
 | اصلاحات اعتبارات/اقساط/هزینه‌ها (۱۴ مورد، ۱۴۰۵/۰۴/۱۸) | پرداخت یکجای اقساط، نام ماه واقعی، مبلغ درخواستی قابل‌ویرایش توسط مالی، bulk approve، اکسل مالی اصلاح‌شده، دوره‌ی مالی ۱۰م-به-۱۰م با قفل دستی — همه انجام شد؛ جزئیات در [`tasks/todo/CREDIT_FIXES_2026.md`](./tasks/todo/CREDIT_FIXES_2026.md) |
 | ورود/ثبت‌نام پرسنل (OTP + SMS) | ۳ مرحله + اتصال به `@atlas/sms` تکمیل شد — طبق [`features/PERSONNEL_SIGNUP.md`](./features/PERSONNEL_SIGNUP.md) |
 | فیچر سهامداران (نسخه‌ی اول) | مدل‌ها، خرید سهم با درگاه Zibal، پنل مدیر — طبق [`features/SHAREHOLDER.md`](./features/SHAREHOLDER.md)؛ گزارش سود و تست merchant واقعی هنوز باز است |
+| معرفی‌نامه از دل درخواست خرید | schema (`purchaseRequestId`)، `archive-code.ts`، API صدور، کارت صدور + کارت QR در صفحه‌ی PR، لینک لیست معرفی‌نامه‌ها به PR، صفحه‌ی print با QR — همه در کدبیس تأیید شد (۱۴۰۵/۰۴/۲۱)؛ فقط sync مستندات (`process/02-KHARIDE-ETEBARI.md`, `IMPLEMENTATION_MAP.md`) باقی مانده. جزئیات در [`tasks/todo/INTRO_FROM_PURCHASE_REQUEST.md`](./tasks/todo/INTRO_FROM_PURCHASE_REQUEST.md) |
 
 ## 🔲 کار بعدی (به ترتیب اولویت طبق `tasks/mvp/TASKS.md`)
 
 ### اولویت ۱ — بلوکرهای فرآیند اصلی
 - **Supplier Import UI** — نه صفحه نه API؛ در `features/MODULES.md` هم `planned` مانده. (`TASKS.md` تسک‌های ۲.۱–۲.۶)
 - **Payroll Export UI** — خروجی اکسل کسورات حقوق؛ API آماده، UI موجود نیست. (تسک‌های ۳.۱–۳.۶)
-- **معرفی‌نامه از دل درخواست خرید** — کارت QR و تولید درون‌خطی از صفحه‌ی جزئیات PR؛ migration schema و بازیابی ابزار archive-code باقی مانده. جزئیات کامل در [`tasks/todo/INTRO_FROM_PURCHASE_REQUEST.md`](./tasks/todo/INTRO_FROM_PURCHASE_REQUEST.md) (۵ نشست تخمین زده شده).
 
 ### اولویت ۲ — تکمیل ماژول‌های موجود
 - **صفحات Edit** — `contracts/[id]/edit`, `credits/[id]/edit`, `expenses/[id]/edit` فقط stub متنی‌اند، فرم واقعی ندارند. (تسک‌های ۴.۱–۴.۳)
@@ -43,4 +43,4 @@
 
 ---
 
-**آخرین به‌روزرسانی:** ۱۴۰۵/۰۴/۱۸
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۴/۲۱

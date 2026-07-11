@@ -3,6 +3,8 @@
 > **هدف:** پرسنل پس از ثبت PR، با یک کلیک معرفی‌نامه بگیرد؛ QR فروشگاه را به همان PR هدایت کند.  
 > **صفحه مرجع:** `/dashboard/purchase-requests/[id]` — صفحه مستقل معرفی‌نامه لازم نیست.
 
+> **وضعیت (۱۴۰۵/۰۴/۲۱):** Session ۱ تا ۵ در برابر کدبیس تأیید شد — **پیاده‌سازی تکمیل شده**. فقط دو آیتم sync مستندات در Session ۵ باز مانده (پایین را ببینید). این فایل دیگر جزو «کار بعدی» در `ROADMAP.md` نیست.
+
 ---
 
 ## تصمیمات تأییدشده
@@ -87,8 +89,8 @@ YYYY (4) + MM (2) + SS (2) + NNNNN (5) = 13 رقم
 - include `purchaseRequest: { id, status }` برای لینک به PR
 
 ### چک
-- [ ] صدور تکراری → 409
-- [ ] introNumber یونیک per org
+- [x] صدور تکراری → 409 (`purchaseRequestId` یونیک در schema، صدور دوم رد می‌شود)
+- [x] introNumber یونیک per org (`archive-code.ts` + `apps/etebar/app/api/introductions/route.ts`)
 
 ---
 
@@ -113,12 +115,12 @@ YYYY (4) + MM (2) + SS (2) + NNNNN (5) = 13 رقم
 - تا `COMPLETED`/`REJECTED` نمایش داده شود
 
 ### کامپوننت پیشنهادی
-- `_components/introduction-issue-card.tsx`
-- `_components/purchase-request-qr-card.tsx`
+- `_components/introduction-issue-card.tsx` ✅ ساخته شد
+- `_components/purchase-request-qr-card.tsx` — با نام `introduction-card.tsx` پیاده‌سازی شد (تولید QR با پکیج `qrcode`)
 
 ### چک
-- [ ] پرسنل یک کلیک → intro ایجاد → QR ظاهر
-- [ ] فروشگاه QR اسکن → PR → «تعیین شرایط»
+- [ ] پرسنل یک کلیک → intro ایجاد → QR ظاهر (کد آماده — QA دستی روی dev container باقی مانده)
+- [ ] فروشگاه QR اسکن → PR → «تعیین شرایط» (کد آماده — QA دستی باقی مانده)
 
 ---
 
@@ -137,17 +139,17 @@ YYYY (4) + MM (2) + SS (2) + NNNNN (5) = 13 رقم
 - اگر `?purchaseRequestId=` → redirect به PR
 
 ### چک
-- [ ] لیست introductions → PR درست لینک می‌شود
+- [x] لیست introductions → PR درست لینک می‌شود (`introductions-table.tsx` — کلیک ردیف/مشاهده → `router.push` به `purchase-requests/{purchaseRequest.id}`)
 
 ---
 
 ## Session 5 — Print + QA
 
 ### Print
-- QR روی `introductions/[id]/print/page.tsx` (اختیاری — QR اصلی روی PR است)
-- دکمه «چاپ / PDF» همان `PrintButton` موجود
+- [x] QR روی `introductions/[id]/print/page.tsx` — پیاده‌سازی شد
+- [x] دکمه «چاپ / PDF» — `print-button.tsx` موجود است
 
-### QA دستی
+### QA دستی (هنوز روی dev container انجام نشده)
 1. پرسنل PR ثبت → صدور intro → QR
 2. فروشگاه QR → PR → set terms → کارت صدور مخفی، QR بماند
 3. `monthlyLimit` روی print = اعتبار باقیمانده
