@@ -38,6 +38,27 @@ export const identifyPhoneSchema = z.object({
   phone: mobileField,
 })
 
+/**
+ * ثبت‌نام پرسنل بازنشسته — این افراد در لیست Personnel imported نیستند،
+ * پس به‌جای تطبیق (verify)، خودشون اطلاعات پایه رو وارد می‌کنن. کد پرسنلی
+ * اختیاریه (خیلی از بازنشسته‌ها ندارن)، رمز عبور هم اختیاریه (OTP همیشه
+ * به‌عنوان روش ورود در دسترسه).
+ */
+export const retiredPersonnelCreateSchema = z.object({
+  firstName: z.string().min(1, 'نام الزامی است').max(50),
+  lastName: z.string().min(1, 'نام خانوادگی الزامی است').max(50),
+  nationalCode: z.string().regex(/^\d{10}$/, 'کد ملی باید ۱۰ رقم عددی باشد').refine(validateNationalCode, 'کد ملی نامعتبر است'),
+  personnelCode: z.string().max(20).optional().or(z.literal('')),
+  mobile: mobileField,
+})
+
+export const retiredPersonnelRegisterSchema = z.object({
+  personnelId: z.string().min(1),
+  mobile: mobileField,
+  otpCode: z.string().regex(/^\d{6}$/, 'کد تایید باید ۶ رقم باشد'),
+  password: z.string().min(6, 'رمز عبور باید حداقل ۶ کاراکتر باشد').optional().or(z.literal('')),
+})
+
 export const loginOtpSendSchema = z.object({
   phone: z.string().regex(/^09\d{9}$/, 'شماره موبایل نامعتبر است'),
 })

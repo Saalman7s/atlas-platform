@@ -2,14 +2,36 @@
 # Personnel Signup & Authentication Flow
 
 **تاریخ ایجاد**: 1404/02/13  
-**وضعیت**: در حال پیاده‌سازی (۱۴۰۵/۰۴/۱۸) — زیرساخت آماده، در حال اتصال  
+**وضعیت**: پیاده‌سازی شده (۱۴۰۵/۰۴/۲۲) — ورود/ثبت‌نام یکپارچه برای همه‌ی نقش‌ها، شامل بازنشسته‌ها  
 **اولویت**: متوسط
 
-> **به‌روزرسانی ۱۴۰۵/۰۴/۱۸:** بررسی کدبیس نشان داد بخش قابل‌توجهی از زیرساخت این سند از قبل آماده بوده، فقط به auth flow وصل نشده بود:
+> **به‌روزرسانی ۱۴۰۵/۰۴/۲۲:** فاز بعدی این سند تکمیل شد — ورود دیگه محدود به «پرسنل» نیست، برای همه‌ی نقش‌ها (مدیر، پرسنل، فروشگاه) از یک نقطه‌ی ورود شماره‌موبایل‌محور می‌گذره:
+> - **`/login` یکپارچه** — کاربر شماره موبایل وارد می‌کنه؛ `POST /api/auth/identify` چک می‌کنه User با این شماره هست یا نه. اگه هست: OTP به‌صورت پیش‌فرض ارسال می‌شه (segmented `InputOTP` از `@atlas/ui`، پورت‌شده از Metronic)، رمز عبور فقط به‌عنوان مسیر جایگزین (برای وقتی سرویس پیامک قطعه) در دسترسه — نه برعکس. اگه نیست: بین «پرسنل سازمان هستم» / «بازنشسته هستم» / «فروشگاه هستم» انتخاب می‌کنه.
+> - **تأیید پرسنل شاغل دو‌حالته شد** — `personnelVerifySchema` دیگه هر سه فیلد رو همزمان اجباری نمی‌کنه؛ `mode: 'CODE'` (کد پرسنلی + موبایل، برای رسمی/قراردادی) یا `mode: 'NATIONAL'` (کد ملی + موبایل، برای ارکان ثالث که معمولاً کد پرسنلی داخلی ندارن). این باگ اصلی «اطلاعات وارد شده مطابقت ندارد» رو حل کرد.
+> - **ثبت‌نام پرسنل بازنشسته** (بخش جدید، پایین این سند) — برای کسانی که اصلاً در لیست `Personnel` imported نیستن.
+> - **صفحه‌ی قدیمی `/register`** (فرم تک‌مرحله‌ای عمومی که این سند در به‌روزرسانی قبلی بهش اشاره کرده بود) یک باگ امنیتی واقعی داشت: بدون تطبیق با لیست imported یک رکورد `Personnel` دلخواه می‌ساخت و `role` کاربر رو هم درست ست نمی‌کرد (پیش‌فرض `OPERATOR`). این صفحه الان به `/login` ریدایرکت می‌شه و دیگه در دسترس نیست.
+> - **سوییچر پنل مدیریت/شخصی** — مدیرانی که شماره موبایلشون با یک رکورد `Personnel` مطابقت داره، از هدر می‌تونن بین «پنل مدیریت» و «پنل شخصی» (دقیقاً همون چیزی که خودِ آن پرسنل می‌بینه) سوییچ کنن. جزئیات در `docs/etebar/ROADMAP.md`.
+>
+> **به‌روزرسانی ۱۴۰۵/۰۴/۱۸ (قبلی):** بررسی کدبیس نشان داد بخش قابل‌توجهی از زیرساخت این سند از قبل آماده بوده، فقط به auth flow وصل نشده بود:
 > - **مدل `OTP`** از قبل در `packages/core/database/prisma/etebar/schema.prisma` وجود دارد (فیلدهای `mobile`, `code`, `isUsed`, `attempts`, `expiresAt`) — منطبق با بخش ۹.۲ این سند.
 > - **پکیج ارسال پیامک** از قبل در مونوریپو ساخته شده: `packages/core/sms` (provider: SMS.ir)، همون که `payroll` استفاده می‌کنه (`docs/payroll/features/SMS_INTEGRATION.md`) — نیازی به انتخاب سرویس جدید نیست، سوال باز بخش ۱۲ («کدام سرویس SMS استفاده شود؟») حل شده: **از `@atlas/sms` موجود استفاده می‌شود.**
-> - آنچه واقعاً وجود نداشت: مسیرهای API اختصاصی `POST /api/auth/personnel/{verify,send-otp,register}` (بخش ۵ این سند) و صفحات چندمرحله‌ای (بخش ۶). فرم فعلی در `app/(auth)/register/page.tsx` یک فرم تک‌مرحله‌ای عمومی است (name/email/mobile/nationalCode/employmentType/personnelCode/password در یک قدم)، نه فرآیند ۳ مرحله‌ای OTP این سند.
-> - این‌ها الان در حال ساخت هستند طبق بخش ۵، ۶، و ۱۰ همین سند، بدون تغییر در طراحی مستند‌شده.
+> - آنچه واقعاً وجود نداشت: مسیرهای API اختصاصی `POST /api/auth/personnel/{verify,send-otp,register}` (بخش ۵ این سند) و صفحات چندمرحله‌ای (بخش ۶).
+
+---
+
+## 0. ثبت‌نام پرسنل بازنشسته (اضافه‌شده ۱۴۰۵/۰۴/۲۲)
+
+بازنشسته‌ها در لیست `Personnel` imported نیستن، پس نمی‌تونن از فرآیند تطبیق (بخش ۳ پایین) رد بشن. یک مسیر جدا دارن:
+
+```
+/register/personnel/retired/step-1  → فرم خودشون: نام، نام‌خانوادگی، کد ملی، موبایل (الزامی) + کد پرسنلی (اختیاری)
+/register/personnel/retired/step-2  → تایید OTP (همون InputOTP، همون endpoint ارسال مجدد)
+/register/personnel/retired/step-3  → رمز عبور (اختیاری — اگه خالی بمونه، OTP تنها راه ورود می‌مونه)
+```
+
+- **`POST /api/auth/personnel/retired/create`** (جای «verify») — بر خلاف پرسنل شاغل، رکورد `Personnel` رو همین‌جا می‌سازه (نه پیدا می‌کنه)؛ چک تکراری‌بودن موبایل/کد‌ملی/کد‌پرسنلی رو انجام می‌ده، `employmentStatus: RETIRED` ست می‌کنه، سازمان رو با `db.organization.findFirst()` تعیین می‌کنه (فرض تک‌سازمانی — TODO در ROADMAP).
+- **`POST /api/auth/personnel/retired/register`** — تایید OTP + ساخت `User`؛ اگه رمز عبور وارد نشده باشه، یک رمز تصادفی غیرقابل‌حدس سمت سرور ساخته می‌شه (چون `User.password` در schema اجباریه) و کاربر برای ورود بعدی به `/login` (OTP) هدایت می‌شه، نه auto-sign-in.
+- ورود بعدی این افراد دقیقاً از همون `/login` یکپارچه‌ی بالا انجام می‌شه — تفاوتی با پرسنل شاغل ندارن.
 
 ---
 
@@ -324,22 +346,25 @@ Request:
 ## 10. پیاده‌سازی (Implementation Checklist)
 
 ### Phase 1: Backend API
-- [ ] `POST /api/auth/personnel/verify` - بررسی وجود پرسنل
-- [ ] `POST /api/auth/personnel/send-otp` - ارسال OTP
-- [ ] `POST /api/auth/personnel/register` - ثبت‌نام نهایی
-- [ ] `POST /api/auth/login-otp/send` - لاگین با OTP
-- [ ] `POST /api/auth/login-otp/verify` - تایید OTP لاگین
-- [ ] سرویس ارسال SMS (کاوه‌نگار یا...)
-- [ ] Validation: کد ملی ایران
-- [ ] Rate limiting middleware
+- [x] `POST /api/auth/personnel/verify` - بررسی وجود پرسنل (دو‌حالته: CODE/NATIONAL)
+- [x] `POST /api/auth/personnel/send-otp` - ارسال OTP
+- [x] `POST /api/auth/personnel/register` - ثبت‌نام نهایی
+- [x] `POST /api/auth/identify` - قدم اول ورود یکپارچه (بررسی وجود هر نوع کاربر با شماره موبایل)
+- [x] `POST /api/auth/login-otp/send` - لاگین با OTP (برای هر کاربری، نه فقط پرسنل)
+- [x] تایید OTP لاگین - مستقیم از طریق provider «otp» در `@atlas/auth` (نه یک endpoint جدا)
+- [x] `POST /api/auth/personnel/retired/create` + `.../retired/register` - ثبت‌نام بازنشسته
+- [x] سرویس ارسال SMS - `@atlas/sms` (SMS.ir)
+- [x] Validation: کد ملی ایران
+- [ ] Rate limiting middleware - فقط rate limit ساده‌ی OTP (۵ در ساعت) در `lib/otp.ts` هست، middleware عمومی‌تر نه
 
 ### Phase 2: Frontend Pages
-- [ ] `/register` - صفحه انتخاب نوع ثبت‌نام
-- [ ] `/register/personnel/step-1` - احراز هویت
-- [ ] `/register/personnel/step-2` - تایید OTP
-- [ ] `/register/personnel/step-3` - تعیین رمز عبور
-- [ ] `/register/personnel/success` - موفقیت
-- [ ] کامپوننت‌های Metronic: Form, Input, Button, OTP Input
+- [x] `/login` - ورود یکپارچه با شماره موبایل برای همه‌ی نقش‌ها (جایگزین «صفحه انتخاب نوع ثبت‌نام» قدیمی)
+- [x] `/register/personnel/step-1` - احراز هویت (CODE/NATIONAL)
+- [x] `/register/personnel/step-2` - تایید OTP (segmented `InputOTP`)
+- [x] `/register/personnel/step-3` - تعیین رمز عبور
+- [x] `/register/personnel/success` - موفقیت
+- [x] `/register/personnel/retired/step-{1,2,3}` - ثبت‌نام بازنشسته
+- [x] کامپوننت‌های Metronic: Form, Input, Button, OTP Input
 
 ### Phase 3: Testing
 - [ ] Unit tests: validation functions
@@ -407,5 +432,5 @@ const otpRateLimit = rateLimit({
 
 ---
 
-**آخرین به‌روزرسانی**: 1404/02/13  
+**آخرین به‌روزرسانی**: ۱۴۰۵/۰۴/۲۲  
 **نویسنده**: Development Team

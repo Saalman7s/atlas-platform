@@ -12,7 +12,7 @@ export default function PersonnelSignupSuccess() {
           <KeenIcon icon="check-circle" className="text-2xl" />
         </div>
         <h1 className="text-xl font-semibold tracking-tight text-center">ثبت‌نام با موفقیت انجام شد</h1>
-        <p className="text-muted-foreground text-sm text-center">اکنون می‌توانید با شماره موبایل و رمز عبور خود وارد شوید</p>
+        <p className="text-muted-foreground text-sm text-center">اکنون می‌توانید با شماره موبایل خود (با رمز عبور یا کد پیامکی) وارد شوید</p>
       </div>
       <Link href="/login">
         <Button variant="primary" className="w-full">ورود به سامانه</Button>

@@ -221,7 +221,7 @@ export default function LoginPage() {
 
       {step === 'choose-type' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Link
               href={`/register/personnel/step-1?mobile=${phone}`}
               className="flex flex-col gap-1 rounded-lg border border-input p-3.5 transition-colors hover:border-primary/50 hover:bg-primary/5"
@@ -231,6 +231,16 @@ export default function LoginPage() {
               </div>
               <span className="text-sm font-medium mt-1">پرسنل سازمان هستم</span>
               <span className="text-xs text-muted-foreground">ثبت‌نام با کد پرسنلی یا کد ملی</span>
+            </Link>
+            <Link
+              href={`/register/personnel/retired/step-1?mobile=${phone}`}
+              className="flex flex-col gap-1 rounded-lg border border-input p-3.5 transition-colors hover:border-primary/50 hover:bg-primary/5"
+            >
+              <div className="flex items-center justify-center size-9 rounded-full bg-muted">
+                <KeenIcon icon="medal-star" className="text-base text-primary" />
+              </div>
+              <span className="text-sm font-medium mt-1">بازنشسته هستم</span>
+              <span className="text-xs text-muted-foreground">ثبت‌نام با اطلاعات هویتی</span>
             </Link>
             <button
               type="button"
