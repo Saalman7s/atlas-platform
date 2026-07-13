@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
   }
 
   const [data, total] = await Promise.all([
-    db.user.findMany({ where, skip: (page - 1) * limit, take: limit, orderBy: { createdAt: 'desc' }, select: { id: true, name: true, email: true, role: true, isActive: true, createdAt: true } }),
+    db.user.findMany({ where, skip: (page - 1) * limit, take: limit, orderBy: { createdAt: 'desc' }, select: { id: true, name: true, email: true, phone: true, role: true, isActive: true, createdAt: true } }),
     db.user.count({ where }),
   ])
 
@@ -40,8 +40,8 @@ export async function POST(req: NextRequest) {
   const hashed = await bcrypt.hash(body.password, 10)
 
   const newUser = await db.user.create({
-    data: { name: body.name, email: body.email, password: hashed, role: body.role || 'OPERATOR' },
-    select: { id: true, name: true, email: true, role: true, isActive: true, createdAt: true },
+    data: { name: body.name, email: body.email, phone: body.phone || null, password: hashed, role: body.role || 'OPERATOR' },
+    select: { id: true, name: true, email: true, phone: true, role: true, isActive: true, createdAt: true },
   })
   return NextResponse.json(newUser, { status: 201 })
 }

@@ -2,8 +2,10 @@
 
 import { ReactNode } from 'react'
 import { signOut } from 'next-auth/react'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { LogOut, MonitorCog, Moon, Settings, Sun, UserCircle } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { LogOut, MonitorCog, Moon, Settings, Sun, UserCircle, UserRoundCog } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { Button } from '@atlas/ui'
@@ -32,9 +34,33 @@ const ROLE_LABELS: Record<string, string> = {
   PERSONNEL: 'پرسنل',
 }
 
+const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
+
 export function HeaderUserMenu({ trigger }: { trigger?: ReactNode }) {
-  const { user } = useCurrentUser()
+  const { user, update } = useCurrentUser()
   const { theme, setTheme } = useTheme()
+  const router = useRouter()
+
+  const actualRole = (user as { actualRole?: string } | undefined)?.actualRole ?? user?.role
+  const viewMode = (user as { viewMode?: 'admin' | 'personal' } | undefined)?.viewMode ?? 'admin'
+  const isAdminIsh = !!actualRole && ADMIN_ROLES.includes(actualRole)
+
+  const { data: linkData } = useQuery({
+    queryKey: ['auth', 'personnel-link'],
+    queryFn: async () => {
+      const res = await fetch('/api/auth/personnel-link')
+      return res.json()
+    },
+    enabled: isAdminIsh,
+    staleTime: 5 * 60_000,
+  })
+  const hasPersonnelLink = !!linkData?.hasPersonnelLink
+
+  async function switchPanel(mode: 'admin' | 'personal') {
+    await update({ viewMode: mode })
+    router.push('/dashboard')
+    router.refresh()
+  }
 
   return (
     <DropdownMenu>
@@ -77,6 +103,31 @@ export function HeaderUserMenu({ trigger }: { trigger?: ReactNode }) {
             تنظیمات
           </Link>
         </DropdownMenuItem>
+
+        {hasPersonnelLink && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="flex items-center gap-2">
+                <UserRoundCog className="size-4" />
+                پنل
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-48">
+                <DropdownMenuRadioGroup
+                  value={viewMode}
+                  onValueChange={(value) => switchPanel(value as 'admin' | 'personal')}
+                >
+                  <DropdownMenuRadioItem value="admin" className="flex items-center gap-2 cursor-pointer">
+                    پنل مدیریت
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="personal" className="flex items-center gap-2 cursor-pointer">
+                    پنل شخصی من
+                  </DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          </>
+        )}
 
         <DropdownMenuSeparator />
 

@@ -83,25 +83,48 @@ export function createAuthOptions(config: AtlasAuthConfig): NextAuthOptions {
     ],
     session: { strategy: "jwt", maxAge: 30 * 24 * 60 * 60 },
     callbacks: {
-      async jwt({ token, user, trigger, session }: { token: JWT; user?: unknown; trigger?: string; session?: { organizationId?: string } }) {
+      async jwt({
+        token,
+        user,
+        trigger,
+        session,
+      }: {
+        token: JWT
+        user?: unknown
+        trigger?: string
+        session?: { organizationId?: string; viewMode?: "admin" | "personal" }
+      }) {
         if (user) {
           const u = user as AtlasUserShape
           token.id = u.id
+          token.actualRole = u.role
           token.role = u.role
           token.organizationId = u.organizationId
           token.phone = u.phone
           token.lastLoginAt = u.lastLoginAt
+          token.viewMode = "admin"
         }
         if (trigger === "update" && session?.organizationId !== undefined) {
           token.organizationId = session.organizationId
+        }
+        if (trigger === "update" && session?.viewMode !== undefined) {
+          // «پنل شخصی» فقط یک role override موقت روی همون session است — نه یک
+          // کاربر جدا. چون تمام endpoint‌های scoped-به-پرسنل از قبل با
+          // مطابقت mobile === user.phone پیدا می‌شن (نه با role مستقیم)،
+          // همین جابه‌جایی role کافیه تا داده‌ی خودِ همون پرسنل نشون داده بشه،
+          // بدون نیاز به تغییر هیچ API دیگه‌ای.
+          token.viewMode = session.viewMode
+          token.role = session.viewMode === "personal" ? "PERSONNEL" : ((token.actualRole as AtlasRole) ?? token.role)
         }
         return token
       },
       async session({ session, token }: { session: Session; token: JWT }) {
         if (session.user) {
-          const s = session.user as Session['user'] & AtlasUserShape
+          const s = session.user as Session['user'] & AtlasUserShape & { actualRole?: AtlasRole; viewMode?: "admin" | "personal" }
           s.id = token.id as string
           s.role = token.role as AtlasRole
+          s.actualRole = (token.actualRole as AtlasRole) ?? (token.role as AtlasRole)
+          s.viewMode = (token.viewMode as "admin" | "personal" | undefined) ?? "admin"
           s.organizationId = token.organizationId as string | undefined
           s.phone = token.phone as string | undefined
           s.lastLoginAt = token.lastLoginAt as string | undefined

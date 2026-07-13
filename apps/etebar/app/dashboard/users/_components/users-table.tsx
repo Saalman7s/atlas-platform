@@ -30,7 +30,7 @@ export function UsersTable() {
   const [role, setRole] = useState('all')
   const [page, setPage] = useState(1)
   const [open, setOpen] = useState(false)
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'OPERATOR' })
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', role: 'OPERATOR' })
 
   const [prevDebouncedSearch, setPrevDebouncedSearch] = useState(debouncedSearch)
   if (debouncedSearch !== prevDebouncedSearch) {
@@ -49,7 +49,7 @@ export function UsersTable() {
 
   const createMutation = useMutation({
     mutationFn: (body: typeof form) => fetch('/api/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); setOpen(false); setForm({ name: '', email: '', password: '', role: 'OPERATOR' }); toast.success('کاربر ایجاد شد') },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); setOpen(false); setForm({ name: '', email: '', phone: '', password: '', role: 'OPERATOR' }); toast.success('کاربر ایجاد شد') },
   })
 
   const deleteMutation = useMutation({
@@ -90,12 +90,12 @@ export function UsersTable() {
                 <div className="size-9 rounded-full bg-muted" />
                 <div className="flex-1 space-y-1"><div className="h-4 bg-muted rounded w-32" /><div className="h-3 bg-muted rounded w-48" /></div>
               </div>
-            )) : users.map((u: { id: string; name: string; email: string; role: string; isActive: boolean }) => (
+            )) : users.map((u: { id: string; name: string; email: string; phone: string | null; role: string; isActive: boolean }) => (
               <div key={u.id} className="flex items-center gap-3 px-5 py-3 hover:bg-muted/30 transition-colors">
                 <Avatar className="size-9"><AvatarFallback className="text-xs">{getInitials(u.name)}</AvatarFallback></Avatar>
                 <div className="flex-1 min-w-0">
                   <div className="font-medium text-sm truncate">{u.name}</div>
-                  <div className="text-xs text-muted-foreground truncate">{u.email}</div>
+                  <div className="text-xs text-muted-foreground truncate" dir="ltr">{u.phone ?? u.email}</div>
                 </div>
                 <Badge variant={u.role === 'SUPER_ADMIN' ? 'primary' : 'secondary'} className="hidden sm:flex text-xs">{ROLE_LABELS[u.role] || u.role}</Badge>
                 <Badge variant={u.isActive ? 'outline' : 'destructive'} className="text-xs">{u.isActive ? 'فعال' : 'غیرفعال'}</Badge>
@@ -129,6 +129,11 @@ export function UsersTable() {
           <DialogHeader><DialogTitle className="flex items-center gap-2"><KeenIcon icon="setting-2" className="text-lg" />کاربر جدید</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5"><Label>نام</Label><Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
+            <div className="space-y-1.5">
+              <Label>شماره موبایل</Label>
+              <Input dir="ltr" className="text-left" placeholder="09xxxxxxxxx" maxLength={11} value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} />
+              <p className="text-xs text-muted-foreground">برای ورود کاربر به سامانه استفاده می‌شود</p>
+            </div>
             <div className="space-y-1.5"><Label>ایمیل</Label><Input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} /></div>
             <div className="space-y-1.5"><Label>رمز عبور</Label><Input type="password" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} /></div>
             <div className="space-y-1.5"><Label>نقش</Label>

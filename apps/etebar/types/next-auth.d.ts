@@ -10,6 +10,10 @@ declare module "next-auth" {
       email: string
       phone?: string
       role: Role
+      /** نقش واقعی کاربر — همیشه ثابت، برخلاف role که در «پنل شخصی» موقتاً PERSONNEL می‌شه */
+      actualRole?: Role
+      /** آیا مدیر داره پنل شخصی (پرسنلی) خودش رو می‌بینه یا پنل مدیریت عادی */
+      viewMode?: "admin" | "personal"
       organizationId?: string
       lastLoginAt?: string
     }
@@ -30,6 +34,8 @@ declare module "next-auth/jwt" {
   interface JWT {
     id: string
     role: Role
+    actualRole?: Role
+    viewMode?: "admin" | "personal"
     organizationId?: string
     phone?: string
     lastLoginAt?: string
