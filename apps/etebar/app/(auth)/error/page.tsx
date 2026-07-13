@@ -3,7 +3,6 @@
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Suspense } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@atlas/ui"
 import { Button } from "@atlas/ui"
 import { Alert, AlertIcon, AlertDescription } from "@atlas/ui"
 import { KeenIcon } from "@atlas/ui"
@@ -21,22 +20,20 @@ function ErrorContent() {
   const message = ERROR_MESSAGES[errorCode] ?? ERROR_MESSAGES.Default
 
   return (
-    <Card className="w-full">
-      <CardHeader className="text-center pb-2">
-        <CardTitle className="text-xl">خطا در احراز هویت</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <Alert variant="destructive" className="mb-6">
-          <AlertIcon>
-            <KeenIcon icon="information-2" className="text-base" />
-          </AlertIcon>
-          <AlertDescription>{message}</AlertDescription>
-        </Alert>
-        <Button variant="primary" className="w-full" asChild>
-          <Link href="/login">بازگشت به صفحه ورود</Link>
-        </Button>
-      </CardContent>
-    </Card>
+    <div className="block w-full space-y-5">
+      <div className="space-y-1.5 pb-3">
+        <h1 className="text-2xl font-semibold tracking-tight text-center">خطا در احراز هویت</h1>
+      </div>
+      <Alert variant="destructive" className="mb-6">
+        <AlertIcon>
+          <KeenIcon icon="information-2" className="text-base" />
+        </AlertIcon>
+        <AlertDescription>{message}</AlertDescription>
+      </Alert>
+      <Button variant="primary" className="w-full" asChild>
+        <Link href="/login">بازگشت به صفحه ورود</Link>
+      </Button>
+    </div>
   )
 }
 
@@ -44,9 +41,9 @@ export default function ErrorPage() {
   return (
     <Suspense
       fallback={
-        <Card className="w-full p-8 text-center text-muted-foreground">
+        <div className="w-full p-8 text-center text-muted-foreground">
           در حال بارگذاری...
-        </Card>
+        </div>
       }
     >
       <ErrorContent />

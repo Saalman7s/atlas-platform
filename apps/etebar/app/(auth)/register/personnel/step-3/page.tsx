@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { signIn } from 'next-auth/react'
-import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { Input } from '@atlas/ui'
 import { Label } from '@atlas/ui'
@@ -82,33 +81,32 @@ export default function PersonnelSignupStep3() {
   if (!state) return null
 
   return (
-    <Card className="w-full">
-      <CardHeader className="text-center pb-2">
-        <CardTitle className="text-xl">تعیین رمز عبور</CardTitle>
-        <p className="text-muted-foreground text-sm">آخرین مرحله — رمز عبور حساب خود را تعیین کنید</p>
-      </CardHeader>
-      <CardContent>
-        {error && (
-          <Alert variant="destructive" className="mb-4">
-            <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        <form onSubmit={onSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="password" variant="primary">رمز عبور</Label>
-            <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" className="text-left" placeholder="••••••••" />
-            <p className="text-xs text-muted-foreground">حداقل ۶ کاراکتر</p>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="confirmPassword" variant="primary">تکرار رمز عبور</Label>
-            <Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} dir="ltr" className="text-left" placeholder="••••••••" />
-          </div>
-          <Button type="submit" variant="primary" className="w-full" disabled={loading}>
-            {loading ? 'در حال ثبت‌نام...' : 'تکمیل ثبت‌نام'}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+    <div className="block w-full space-y-5">
+      <div className="space-y-1.5 pb-3">
+        <h1 className="text-2xl font-semibold tracking-tight text-center">تعیین رمز عبور</h1>
+        <p className="text-muted-foreground text-sm text-center">آخرین مرحله — رمز عبور حساب خود را تعیین کنید</p>
+      </div>
+
+      {error && (
+        <Alert variant="destructive" className="mb-4">
+          <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      <form onSubmit={onSubmit} className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="password" variant="primary">رمز عبور</Label>
+          <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" className="text-left" placeholder="••••••••" />
+          <p className="text-xs text-muted-foreground">حداقل ۶ کاراکتر</p>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="confirmPassword" variant="primary">تکرار رمز عبور</Label>
+          <Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} dir="ltr" className="text-left" placeholder="••••••••" />
+        </div>
+        <Button type="submit" variant="primary" className="w-full" disabled={loading}>
+          {loading ? 'در حال ثبت‌نام...' : 'تکمیل ثبت‌نام'}
+        </Button>
+      </form>
+    </div>
   )
 }
