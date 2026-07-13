@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, ReactNode } from 'react';
 import { toAbsoluteUrl } from '@/lib/helpers';
 import { Card, CardContent } from '@atlas/ui';
 import { LucideIcon } from 'lucide-react';
@@ -7,7 +7,7 @@ interface IChannelStatsItem {
   icon?: LucideIcon;
   logo?: string;
   logoDark?: string;
-  info: string;
+  info: ReactNode;
   desc: string;
   path: string;
 }

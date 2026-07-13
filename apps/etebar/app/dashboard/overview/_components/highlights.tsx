@@ -35,28 +35,12 @@ interface IHighlightsItem {
 type IHighlightsItems = Array<IHighlightsItem>;
 
 interface IHighlightsProps {
-  alerts: {
-    overdueInstallments: { count: number; amount: number }
-    expiringContracts: number
-    overBudgetPromotions: number
-    pendingExpenses: number
-  }
+  rows: IHighlightsRows;
+  items: IHighlightsItems;
 }
 
-const Highlights = ({ alerts }: IHighlightsProps) => {
-  const totalAlerts = alerts.overdueInstallments.count + alerts.expiringContracts + alerts.pendingExpenses;
-  
-  const rows: IHighlightsRows = [
-    { icon: RiStore2Line, text: 'اقساط معوق', total: alerts.overdueInstallments.count, href: '/dashboard/installments/overdue' },
-    { icon: RiBankLine, text: 'قراردادهای در حال انقضا', total: alerts.expiringContracts, href: '/dashboard/contracts' },
-    { icon: RiFacebookCircleLine, text: 'هزینه‌های در انتظار', total: alerts.pendingExpenses, href: '/dashboard/expenses' },
-  ];
-
-  const items: IHighlightsItems = [
-    { badgeColor: 'bg-destructive', label: 'اقساط معوق' },
-    { badgeColor: 'bg-amber-500', label: 'قراردادها' },
-    { badgeColor: 'bg-primary', label: 'هزینه‌ها' },
-  ];
+const Highlights = ({ rows, items }: IHighlightsProps) => {
+  const totalAlerts = rows.reduce((sum, row) => sum + row.total, 0);
 
   const renderRow = (row: IHighlightsRow, index: number) => {
     return (

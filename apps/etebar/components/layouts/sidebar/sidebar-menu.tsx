@@ -51,12 +51,28 @@ export function SidebarMenu() {
   const buildMenu = (items: MenuItem[]): JSX.Element[] => {
     return filterByRole(items).map((item, index) => {
       if (item.heading) return buildHeading(item, index)
+      if (item.disabled) return buildItemDisabled(item, index)
       return buildItem(item, index)
     })
   }
 
   const buildHeading = (item: MenuItem, index: number): JSX.Element => (
     <AccordionMenuLabel key={index}>{item.heading}</AccordionMenuLabel>
+  )
+
+  // Source: vendor/metronic/.../app/components/layouts/demo1/components/sidebar-menu.tsx (buildMenuItemRootDisabled)
+  const buildItemDisabled = (item: MenuItem, index: number): JSX.Element => (
+    <AccordionMenuItem
+      key={index}
+      value={`disabled-${index}`}
+      className="text-sm font-medium"
+    >
+      {item.icon && <KeenIcon icon={item.icon} className="text-base shrink-0" />}
+      <span data-slot="accordion-menu-title">{item.title}</span>
+      <Badge variant="secondary" size="sm" className="ms-auto me-[-10px]">
+        به زودی
+      </Badge>
+    </AccordionMenuItem>
   )
 
   const buildItem = (item: MenuItem, index: number): JSX.Element => {

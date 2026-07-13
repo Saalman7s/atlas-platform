@@ -16,6 +16,7 @@ export const sidebarMenu: MenuItem[] = [
   // پیشخوان
   { heading: "پیشخوان" },
   { title: "داشبورد", path: "/dashboard/overview", icon: "home-2" },
+  { title: "سهام من", path: "/dashboard/my-shares", icon: "chart-pie-3", roles: ["PERSONNEL"] },
 
   // کارکنان (لینک مستقیم)
   { title: "کارکنان", path: "/dashboard/personnel", icon: "people", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
@@ -24,9 +25,9 @@ export const sidebarMenu: MenuItem[] = [
   // خرید اعتباری
   { heading: "خرید اعتباری", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR", "SUPPLIER", "PERSONNEL"] },
   { title: "اعتبارات", path: "/dashboard/credits", icon: "wallet", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
-  { title: "خریدهای اعتباری", path: "/dashboard/purchase-requests", icon: "document", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR", "SUPPLIER", "PERSONNEL"] },
+  { title: "خریدهای اعتباری", path: "/dashboard/purchase-requests", icon: "document", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR", "SUPPLIER"] },
+  { title: "خریدهای اعتباری", icon: "document", roles: ["PERSONNEL"], disabled: true },
   { title: "معرفی‌نامه‌ها", path: "/dashboard/introductions", icon: "document", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
-  { title: "سهام من", path: "/dashboard/my-shares", icon: "chart-pie-3", roles: ["PERSONNEL"] },
 
   // اقساط و تسویه (لینک مستقیم، بالای حسابداری)
   { title: "اقساط", path: "/dashboard/installments", icon: "calendar", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
