@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AiModule } from './ai/ai.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -16,6 +17,7 @@ import { StructuredLoggerService } from './common/structured-logger.service';
 
 @Module({
   imports: [
+    ScheduleModule.forRoot(),
     PrismaModule,
     OrdersModule,
     JobsModule,

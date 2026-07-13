@@ -1,75 +1,110 @@
 import { Injectable } from '@nestjs/common';
 import { Priority } from '@prisma/ai-print-client';
-import { SERVICE_CATALOG } from '@aipp/core';
 import { PrismaService } from '../prisma/prisma.service';
+import { ExchangeRateService } from './exchange-rate.service';
 
-const DEFAULT_SERVICE_PRICES: Record<string, number> = Object.fromEntries(
-  Object.entries(SERVICE_CATALOG).map(([service, entry]) => [service, entry.defaultPrice]),
-);
+/**
+ * Placeholder fallbacks only — used when a tenant hasn't set
+ * costUsdStandard/costUsdPremium for a provider via the WP plugin settings
+ * page (TenantProviderConfig). These approximate published per-image costs
+ * at the time this was written and WILL drift; operators should always set
+ * the real values for the model they actually use.
+ */
+const DEFAULT_PROVIDER_COST_USD: Record<string, { standard: number; premium: number }> = {
+  openai: { standard: 0.04, premium: 0.19 },
+  gemini: { standard: 0.02, premium: 0.08 },
+  gapgpt: { standard: 0.03, premium: 0.12 },
+};
+
+const DEFAULT_MARGIN_PERCENT = Number(process.env['AIPP_PRICING_MARGIN_PERCENT'] ?? 30);
 
 export type PriceCalculationInput = {
   tenantId?: string;
   services: string[];
   priority?: Priority;
   modelTier?: 'standard' | 'premium';
+  provider?: string;
   outputCount?: number;
   includeHq?: boolean;
 };
 
 export type PriceCalculationOutput = {
-  basePrice: number;
+  costUsdPerImage: number;
+  usdToTomanRate: number;
+  rateSource: string;
+  marginPercent: number;
   urgentMultiplier: number;
-  modelTierFee: number;
   outputCount: number;
   hqFee: number;
   totalPrice: number;
   currency: 'TOMAN';
   details: {
-    servicePrices: Record<string, number>;
+    provider: string;
     modelTier: string;
-    ruleCount: number;
+    services: string[];
   };
 };
 
 @Injectable()
 export class PricingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly exchangeRate: ExchangeRateService,
+  ) {}
 
   async calculate(input: PriceCalculationInput): Promise<PriceCalculationOutput> {
     const outputCount = Math.max(1, input.outputCount ?? 1);
     const includeHq = input.includeHq ?? true;
+    const modelTier = input.modelTier ?? 'standard';
 
-    const rules = input.tenantId
-      ? await this.prisma.pricingRule.findMany({
-          where: { tenantId: input.tenantId, isActive: true },
+    const tenant = input.tenantId
+      ? await this.prisma.tenant.findUnique({
+          where: { id: input.tenantId },
+          select: { defaultProvider: true, marginPercent: true },
         })
-      : [];
+      : null;
+    const provider = (input.provider ?? tenant?.defaultProvider ?? 'gapgpt').toLowerCase();
 
-    const servicePrices: Record<string, number> = {};
-    for (const service of input.services) {
-      const rule = rules.find((r) => r.serviceType === service);
-      servicePrices[service] = rule?.basePrice ?? DEFAULT_SERVICE_PRICES[service] ?? 100_000;
-    }
+    const providerConfig = input.tenantId
+      ? await this.prisma.tenantProviderConfig.findUnique({
+          where: { tenantId_provider: { tenantId: input.tenantId, provider } },
+          select: { costUsdStandard: true, costUsdPremium: true },
+        })
+      : null;
 
-    const basePrice = Object.values(servicePrices).reduce((a, b) => a + b, 0);
+    // چون هر سفارش (صرف‌نظر از تعداد سرویس‌های انتخابی) دقیقاً یک تصویر از
+    // پرووایدر تولید می‌کند، هزینه‌ی واقعی «به ازای تصویر» است نه «به ازای
+    // سرویس» — منبع درست هزینه، تعرفه‌ی دلاری خود مدل است، نه یک جدول
+    // تومانی ثابت.
+    const fallback = DEFAULT_PROVIDER_COST_USD[provider] ?? DEFAULT_PROVIDER_COST_USD['gapgpt'];
+    const costUsdPerImage =
+      modelTier === 'premium'
+        ? (providerConfig?.costUsdPremium ?? fallback.premium)
+        : (providerConfig?.costUsdStandard ?? fallback.standard);
+
+    const { rateToman, source } = await this.exchangeRate.getEffectiveRate(input.tenantId);
+
     const urgentMultiplier = input.priority === Priority.URGENT ? 1.5 : 1;
     const hqFee = includeHq ? 50_000 : 0;
-    // مدل premium: ۸۰,۰۰۰ تومان به ازای هر سرویس
-    const modelTierFee = input.modelTier === 'premium' ? input.services.length * 80_000 : 0;
-    const totalPrice = Math.round(basePrice * urgentMultiplier * outputCount + hqFee + modelTierFee);
+    const marginPercent = tenant?.marginPercent ?? DEFAULT_MARGIN_PERCENT;
+
+    const perImageToman = costUsdPerImage * rateToman * (1 + marginPercent / 100);
+    const totalPrice = Math.round(perImageToman * urgentMultiplier * outputCount + hqFee);
 
     return {
-      basePrice,
+      costUsdPerImage,
+      usdToTomanRate: rateToman,
+      rateSource: source,
+      marginPercent,
       urgentMultiplier,
-      modelTierFee,
       outputCount,
       hqFee,
       totalPrice,
       currency: 'TOMAN',
       details: {
-        servicePrices,
-        modelTier: input.modelTier ?? 'standard',
-        ruleCount: rules.length,
+        provider,
+        modelTier,
+        services: input.services,
       },
     };
   }

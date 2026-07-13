@@ -1,6 +1,6 @@
 generator client {
   provider   = "prisma-client-js"
-  output     = "../../../../../node_modules/@prisma/ai-print-client"
+  output     = "../../../node_modules/@prisma/ai-print-client"
 }
 
 datasource db {
@@ -89,6 +89,22 @@ model Tenant {
   webhookSecret   String
   webhookUrl      String?
   defaultProvider String        @default("gapgpt")
+  /// Tenant-level override of the USD→Toman rate used for pricing (see
+  /// ExchangeRate for the platform-wide auto-fetched rate). NULL = use the
+  /// auto rate. Set from the WP plugin settings page.
+  manualUsdToTomanRate Int?
+  /// Per-tenant override of the exchange-rate API config (replaces the
+  /// platform-wide AIPP_EXCHANGE_RATE_API_* env vars for this tenant).
+  /// NULL = fall back to the env-configured platform default.
+  exchangeRateApiUrl      String?
+  /// AES-256-GCM ciphertext (ProviderKeyEncryptionService) — holds the raw
+  /// "Name: Value" header string (e.g. an Authorization/API-key header).
+  exchangeRateApiHeader   String?
+  exchangeRateApiJsonPath String?
+  /// Tenant-level override of the pricing margin percent (see
+  /// AIPP_PRICING_MARGIN_PERCENT for the platform-wide default). NULL = use
+  /// the env default. Settable from both the WP plugin and the Next.js admin.
+  marginPercent   Float?
   settings        Json          @default("{}")
   isActive        Boolean       @default(true)
   createdAt       DateTime      @default(now())
@@ -179,6 +195,12 @@ model TenantProviderConfig {
   apiKey       String
   model        String?
   premiumModel String?
+  /// USD cost the provider charges us per generated image with the
+  /// `model` (standard tier). NULL = fall back to DEFAULT_PROVIDER_COST_USD
+  /// in pricing.service.ts. Not sensitive — plain, not encrypted.
+  costUsdStandard Float?
+  /// Same as costUsdStandard but for `premiumModel`.
+  costUsdPremium  Float?
   isEnabled    Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -198,4 +220,17 @@ model PricingRule {
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+/// Platform-wide (not per-tenant) USD→Toman rate, auto-refreshed 3x/day by
+/// ExchangeRateService from a configurable external API (see
+/// AIPP_EXCHANGE_RATE_API_URL). Single row keyed by `key='usd_toman'`.
+/// A tenant can override this with Tenant.manualUsdToTomanRate.
+model ExchangeRate {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  rateToman Int
+  source    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

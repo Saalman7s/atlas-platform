@@ -21,12 +21,21 @@ export async function upsertProviderConfig(
   apiKey: string,
   model?: string,
   premiumModel?: string,
+  costUsdStandard?: number,
+  costUsdPremium?: number,
 ) {
   await aippAdminRequest<ApiEnvelope<AippProviderConfigRow>>(
     `tenants/${tenantId}/providers/${provider}`,
     {
       method: 'PUT',
-      body: JSON.stringify({ apiKey, model, premiumModel, isEnabled: true }),
+      body: JSON.stringify({
+        apiKey,
+        model,
+        premiumModel,
+        costUsdStandard,
+        costUsdPremium,
+        isEnabled: true,
+      }),
     },
   );
   revalidatePath(`/dashboard/tenants/${tenantId}`);
@@ -53,6 +62,8 @@ export async function toggleProviderConfig(
       body: JSON.stringify({
         model: config.model ?? undefined,
         premiumModel: config.premiumModel ?? undefined,
+        costUsdStandard: config.costUsdStandard ?? undefined,
+        costUsdPremium: config.costUsdPremium ?? undefined,
         isEnabled,
       }),
     },

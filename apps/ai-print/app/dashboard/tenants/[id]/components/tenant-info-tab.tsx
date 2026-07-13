@@ -20,6 +20,7 @@ interface Props {
     webhookUrl: string | null;
     webhookSecret: string;
     defaultProvider: string;
+    marginPercent: number | null;
     isActive: boolean;
     _count: { orders: number };
   };
@@ -29,6 +30,7 @@ export function TenantInfoTab({ tenant }: Props) {
   const [name, setName] = useState(tenant.name);
   const [webhookUrl, setWebhookUrl] = useState(tenant.webhookUrl ?? '');
   const [defaultProvider, setDefaultProvider] = useState(tenant.defaultProvider);
+  const [marginPercent, setMarginPercent] = useState(tenant.marginPercent?.toString() ?? '');
   const [newToken, setNewToken] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -47,6 +49,7 @@ export function TenantInfoTab({ tenant }: Props) {
         name,
         webhookUrl: webhookUrl || undefined,
         defaultProvider,
+        marginPercent: marginPercent.trim() === '' ? null : Number(marginPercent),
       });
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
@@ -106,6 +109,25 @@ export function TenantInfoTab({ tenant }: Props) {
             </select>
             <p className="text-xs text-muted-foreground">
               سفارشات این tenant به این provider ارسال می‌شوند مگر اینکه از WooCommerce override شود.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium text-foreground">
+              درصد حاشیه سود{' '}
+              <span className="text-xs text-muted-foreground">(اختیاری)</span>
+            </label>
+            <Input
+              type="number"
+              step="1"
+              min="0"
+              value={marginPercent}
+              onChange={(e) => setMarginPercent(e.target.value)}
+              placeholder="مثلا 30"
+              dir="ltr"
+            />
+            <p className="text-xs text-muted-foreground">
+              خالی بگذارید تا مقدار پیش‌فرض سراسری پلتفرم استفاده شود. قیمت نهایی مشتری =
+              هزینه‌ی دلاری هر تصویر × نرخ دلار × (۱ + این درصد).
             </p>
           </div>
           <div className="flex justify-end">

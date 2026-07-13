@@ -84,6 +84,82 @@ class Client {
         return $this->request('GET', '/api/v1/pricing/calculate?' . $query);
     }
 
+    /**
+     * F1-8/T-provider-settings: reads the tenant's current default provider
+     * and per-provider config (model/premiumModel/isEnabled — never the
+     * decrypted apiKey) from the backend, so the WP plugin can render its
+     * own settings UI without duplicating provider state in wp_options.
+     */
+    public function getProviderSettings(): array {
+        return $this->request('GET', '/api/v1/wp/settings');
+    }
+
+    /**
+     * Upserts the given provider's apiKey/models and makes it the tenant's
+     * defaultProvider (mirrors `WpSettingsService::updateProviderSettings`
+     * on the backend — apiKey is required every call since the backend
+     * never returns the decrypted key for partial updates).
+     */
+    public function updateProviderSettings(
+        string $provider,
+        string $apiKey,
+        string $standardModel,
+        string $premiumModel,
+        ?float $costUsdStandard = null,
+        ?float $costUsdPremium = null
+    ): array {
+        $body = [
+            'provider' => $provider,
+            'apiKey' => $apiKey,
+        ];
+        if ($standardModel !== '') {
+            $body['standardModel'] = $standardModel;
+        }
+        if ($premiumModel !== '') {
+            $body['premiumModel'] = $premiumModel;
+        }
+        if ($costUsdStandard !== null) {
+            $body['costUsdStandard'] = $costUsdStandard;
+        }
+        if ($costUsdPremium !== null) {
+            $body['costUsdPremium'] = $costUsdPremium;
+        }
+
+        return $this->request('PUT', '/api/v1/wp/settings', $body);
+    }
+
+    /**
+     * Effective USD→Toman rate the backend will actually price with: the
+     * tenant's manual override if set, otherwise the platform-wide
+     * auto-fetched rate (refreshed 3x/day — see ExchangeRateService).
+     */
+    public function getExchangeRate(): array {
+        return $this->request('GET', '/api/v1/wp/settings/exchange-rate');
+    }
+
+    /** Pass null to clear the manual override and fall back to the auto-fetched rate. */
+    public function updateExchangeRate(?int $rateToman): array {
+        return $this->request('PUT', '/api/v1/wp/settings/exchange-rate', [
+            'rateToman' => $rateToman,
+        ]);
+    }
+
+    /**
+     * Effective pricing margin percent the backend will actually price
+     * with: this tenant's override if set, otherwise the platform-wide env
+     * default (AIPP_PRICING_MARGIN_PERCENT — see PricingService).
+     */
+    public function getMargin(): array {
+        return $this->request('GET', '/api/v1/wp/settings/margin');
+    }
+
+    /** Pass null to clear the tenant override and fall back to the platform-wide default. */
+    public function updateMargin(?float $marginPercent): array {
+        return $this->request('PUT', '/api/v1/wp/settings/margin', [
+            'marginPercent' => $marginPercent,
+        ]);
+    }
+
     public function testConnection(): array {
         $health = $this->request('GET', '/api/v1/health/live');
         if (!$health['success']) {

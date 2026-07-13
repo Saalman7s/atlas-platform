@@ -31,6 +31,8 @@ interface Config {
   apiKey: string;
   model: string | null;
   premiumModel: string | null;
+  costUsdStandard: number | null;
+  costUsdPremium: number | null;
   isEnabled: boolean;
 }
 
@@ -43,6 +45,8 @@ export function ProviderKeysTab({ tenantId, configs }: Props) {
   const [keys, setKeys] = useState<Record<string, string>>({});
   const [models, setModels] = useState<Record<string, string>>({});
   const [premiumModels, setPremiumModels] = useState<Record<string, string>>({});
+  const [costsStandard, setCostsStandard] = useState<Record<string, string>>({});
+  const [costsPremium, setCostsPremium] = useState<Record<string, string>>({});
   const [visible, setVisible] = useState<Record<string, boolean>>({});
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -62,12 +66,18 @@ export function ProviderKeysTab({ tenantId, configs }: Props) {
     setErrors((prev) => ({ ...prev, [provider]: '' }));
 
     startTransition(async () => {
+      const existing = configMap[provider];
+      const costStandardRaw = costsStandard[provider] ?? existing?.costUsdStandard?.toString() ?? '';
+      const costPremiumRaw = costsPremium[provider] ?? existing?.costUsdPremium?.toString() ?? '';
+
       await upsertProviderConfig(
         tenantId,
         provider,
         apiKey,
         models[provider] || undefined,
         premiumModels[provider] || undefined,
+        costStandardRaw ? Number(costStandardRaw) : undefined,
+        costPremiumRaw ? Number(costPremiumRaw) : undefined,
       );
       setKeys((prev) => ({ ...prev, [provider]: '' }));
       setSaved((prev) => ({ ...prev, [provider]: true }));
@@ -212,6 +222,49 @@ export function ProviderKeysTab({ tenantId, configs }: Props) {
                     </select>
                   </div>
                 </div>
+
+                {/* Cost per image (USD) — قیمت نهایی مشتری از همین × نرخ دلار محاسبه می‌شود */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-foreground">
+                      هزینه‌ی دلاری هر تصویر — استاندارد{' '}
+                      <span className="text-xs text-muted-foreground">(اختیاری)</span>
+                    </label>
+                    <Input
+                      type="number"
+                      step="0.001"
+                      min="0"
+                      value={costsStandard[entry.id] ?? existing?.costUsdStandard?.toString() ?? ''}
+                      onChange={(e) =>
+                        setCostsStandard((prev) => ({ ...prev, [entry.id]: e.target.value }))
+                      }
+                      placeholder="مثلا 0.04"
+                      dir="ltr"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-foreground">
+                      هزینه‌ی دلاری هر تصویر — حرفه‌ای{' '}
+                      <span className="text-xs text-muted-foreground">(اختیاری)</span>
+                    </label>
+                    <Input
+                      type="number"
+                      step="0.001"
+                      min="0"
+                      value={costsPremium[entry.id] ?? existing?.costUsdPremium?.toString() ?? ''}
+                      onChange={(e) =>
+                        setCostsPremium((prev) => ({ ...prev, [entry.id]: e.target.value }))
+                      }
+                      placeholder="مثلا 0.19"
+                      dir="ltr"
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  همان قیمتی که خود پرووایدر برای تولید یک تصویر با این مدل اعلام می‌کند؛
+                  قیمت نهایی به مشتری از این هزینه × نرخ دلار محاسبه می‌شود.
+                </p>
 
                 <div className="flex justify-between gap-2">
                   <div className="flex gap-2">

@@ -9,7 +9,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@atlas/ui';
 import { Card, CardHeader, CardHeading } from '@atlas/ui';
 import { TenantInfoTab } from './components/tenant-info-tab';
 import { ProviderKeysTab } from './components/provider-keys-tab';
+import { ExchangeRateTab } from './components/exchange-rate-tab';
 import { getTenant } from '../actions/tenant.actions';
+import { getExchangeRateConfig } from '../actions/exchange-rate.actions';
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -22,6 +24,7 @@ export default async function TenantDetailPage({ params }: Props) {
 
   const tenant = await getTenant(id).catch(() => null);
   if (!tenant) notFound();
+  const exchangeRateConfig = await getExchangeRateConfig(id);
 
   return (
     <>
@@ -39,6 +42,7 @@ export default async function TenantDetailPage({ params }: Props) {
           <TabsList className="mb-5">
             <TabsTrigger value="info">اطلاعات پایه</TabsTrigger>
             <TabsTrigger value="providers">کلیدهای AI Provider</TabsTrigger>
+            <TabsTrigger value="exchange-rate">نرخ ارز</TabsTrigger>
           </TabsList>
 
           <TabsContent value="info">
@@ -50,6 +54,10 @@ export default async function TenantDetailPage({ params }: Props) {
               tenantId={tenant.id}
               configs={tenant.providerConfigs}
             />
+          </TabsContent>
+
+          <TabsContent value="exchange-rate">
+            <ExchangeRateTab tenantId={tenant.id} config={exchangeRateConfig} />
           </TabsContent>
         </Tabs>
       </Container>

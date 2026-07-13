@@ -64,7 +64,6 @@ export function SidebarMenu() {
       title: 'مدیریت',
       icon: Settings,
       children: [
-        { title: 'Providerها', icon: Settings, path: '/dashboard/providers' },
         { title: 'Tenantها', icon: Users, path: '/dashboard/tenants' },
       ],
     },

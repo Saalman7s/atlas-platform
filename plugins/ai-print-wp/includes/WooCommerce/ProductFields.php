@@ -73,7 +73,35 @@ class ProductFields {
 
         // WooCommerce's default single-product cart form has no multipart
         // encoding; add it so the input-image file field below actually uploads.
-        echo '<script>document.addEventListener("DOMContentLoaded",function(){var f=document.querySelector("form.cart");if(f){f.setAttribute("enctype","multipart/form-data");}});</script>';
+        //
+        // Some themes (e.g. Woodmart, via addToCartAllTypes.js) hijack every
+        // `form.cart` submit with a delegated *bubble-phase* listener on
+        // document.body that AJAX-submits `form.serialize()` instead of a
+        // real page submit. jQuery's `.serialize()` silently drops
+        // `<input type="file">` values, so the uploaded image never reaches
+        // the server and `validateAddToCart()` always rejects it — from the
+        // shopper's perspective, "add to cart" just does nothing. A
+        // *capture-phase* listener on `document` always runs before any
+        // bubble-phase listener on an ancestor (including document.body)
+        // gets the event, so calling stopPropagation() here forces a real
+        // full multipart POST for this specific form, regardless of which
+        // theme (if any) tries to AJAX-ify add-to-cart.
+        echo <<<'HTML'
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    var f = document.querySelector("form.cart");
+    if (!f || !f.querySelector('input[name="aipp_input_image"]')) {
+        return;
+    }
+    f.setAttribute("enctype", "multipart/form-data");
+    document.addEventListener("submit", function (e) {
+        if (e.target === f) {
+            e.stopPropagation();
+        }
+    }, true);
+});
+</script>
+HTML;
     }
 
     public function renderFrontendFields(): void {

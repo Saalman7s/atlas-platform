@@ -1,5 +1,5 @@
 import { AiProvider } from '@aipp/core';
-import { IsBoolean, IsIn, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsIn, IsNumber, IsOptional, IsString } from 'class-validator';
 
 const ALLOWED_PROVIDERS = Object.values(AiProvider);
 
@@ -19,4 +19,9 @@ export class UpdateTenantDto {
   @IsOptional()
   @IsIn(ALLOWED_PROVIDERS)
   defaultProvider?: string;
+
+  /** Tenant override of the pricing margin percent. null clears it back to the env default. */
+  @IsOptional()
+  @IsNumber()
+  marginPercent?: number | null;
 }

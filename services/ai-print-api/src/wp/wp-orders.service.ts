@@ -141,11 +141,21 @@ export class WpOrdersService {
 
     const order = await this.ordersService.create(createOrderData);
 
+    const tenantSettings = await this.prisma.tenant.findUnique({
+      where: { id: order.tenantId },
+      select: { defaultProvider: true },
+    });
+    const provider = payload.provider ?? tenantSettings?.defaultProvider ?? 'gapgpt';
+
+    // پرووایدر باید همانی باشد که واقعاً job را اجرا می‌کند، وگرنه قیمت
+    // نمایش‌داده‌شده با هزینه‌ی واقعی generation (که بعداً از این پرووایدر
+    // کسر می‌شود) یکی نیست.
     const pricing = await this.pricingService.calculate({
       tenantId: order.tenantId,
       services: payload.services,
       priority: payload.priority,
       modelTier: payload.modelTier ?? 'standard',
+      provider,
       outputCount: payload.outputCount,
       includeHq: true,
     });
@@ -173,12 +183,6 @@ export class WpOrdersService {
       qualityTier,
       payload.inputFileId,
     );
-
-    const tenantSettings = await this.prisma.tenant.findUnique({
-      where: { id: order.tenantId },
-      select: { defaultProvider: true },
-    });
-    const provider = payload.provider ?? tenantSettings?.defaultProvider ?? 'gapgpt';
 
     const job = await this.jobsService.enqueue({
       orderId: order.id,

@@ -15,6 +15,7 @@ export class PricingController {
     @Query('services') services = '',
     @Query('priority') priority: Priority = Priority.NORMAL,
     @Query('modelTier') modelTier?: 'standard' | 'premium',
+    @Query('provider') provider?: string,
     @Query('outputCount') outputCount = '1',
     @Query('includeHq') includeHq = 'true',
   ) {
@@ -28,6 +29,7 @@ export class PricingController {
       services: serviceList,
       priority,
       modelTier,
+      provider,
       outputCount: Number(outputCount),
       includeHq: includeHq !== 'false',
     });

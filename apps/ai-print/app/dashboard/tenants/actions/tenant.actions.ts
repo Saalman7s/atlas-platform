@@ -33,7 +33,13 @@ export async function createTenant(data: {
 
 export async function updateTenant(
   id: string,
-  data: { name?: string; webhookUrl?: string; isActive?: boolean; defaultProvider?: string },
+  data: {
+    name?: string;
+    webhookUrl?: string;
+    isActive?: boolean;
+    defaultProvider?: string;
+    marginPercent?: number | null;
+  },
 ) {
   await aippAdminRequest<ApiEnvelope<AippTenantRow>>(`tenants/${id}`, {
     method: 'PATCH',

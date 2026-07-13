@@ -13,6 +13,7 @@ import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
 import { UpsertProviderConfigDto } from './dto/upsert-provider-config.dto';
+import { UpsertExchangeRateConfigDto } from './dto/upsert-exchange-rate-config.dto';
 import { TenantsService } from './tenants.service';
 
 @Controller('api/v1/tenants')
@@ -96,6 +97,44 @@ export class TenantsController {
     return {
       success: true,
       data: await this.tenantsService.deleteProviderConfig(id, provider),
+    };
+  }
+
+  @Get(':id/exchange-rate')
+  async getExchangeRateConfig(@Param('id') id: string) {
+    return {
+      success: true,
+      data: await this.tenantsService.getExchangeRateConfig(id),
+    };
+  }
+
+  @Put(':id/exchange-rate')
+  async upsertExchangeRateConfig(
+    @Param('id') id: string,
+    @Body() dto: UpsertExchangeRateConfigDto,
+  ) {
+    return {
+      success: true,
+      data: await this.tenantsService.upsertExchangeRateConfig(id, dto),
+    };
+  }
+
+  @Post(':id/exchange-rate/test')
+  async testExchangeRateConnection(
+    @Param('id') id: string,
+    @Body() dto: UpsertExchangeRateConfigDto,
+  ) {
+    return {
+      success: true,
+      data: await this.tenantsService.testExchangeRateConnection(id, dto),
+    };
+  }
+
+  @Delete(':id/exchange-rate')
+  async deleteExchangeRateConfig(@Param('id') id: string) {
+    return {
+      success: true,
+      data: await this.tenantsService.deleteExchangeRateConfig(id),
     };
   }
 }

@@ -134,6 +134,7 @@ export type AippTenantRow = {
   webhookSecret: string;
   webhookUrl: string | null;
   defaultProvider: string;
+  marginPercent: number | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -147,6 +148,8 @@ export type AippProviderConfigRow = {
   apiKey: string;
   model: string | null;
   premiumModel: string | null;
+  costUsdStandard: number | null;
+  costUsdPremium: number | null;
   isEnabled: boolean;
   createdAt: string;
   updatedAt: string;
@@ -159,6 +162,22 @@ export type AippTenantDetail = AippTenantRow & {
 export type AippProviderTestResult = {
   ok: boolean;
   message: string;
+};
+
+export type AippExchangeRateConfig = {
+  apiUrl: string | null;
+  apiKey: string | null;
+  /** Only set when a raw custom header (not a plain Bearer token) was saved. */
+  apiHeader: string | null;
+  jsonPath: string | null;
+  currentRateToman: number | null;
+  currentRateUpdatedAt: string | null;
+};
+
+export type AippExchangeRateTestResult = {
+  ok: boolean;
+  message: string;
+  rateToman?: number;
 };
 
 export type AippProviderConnectivity = {
