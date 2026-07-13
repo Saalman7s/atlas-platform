@@ -5,17 +5,22 @@ import { personnelVerifySchema } from '@/lib/validations/personnel-auth'
 
 /**
  * POST /api/auth/personnel/verify
- * مرحله‌ی ۱ ثبت‌نام پرسنل: بررسی وجود پرسنل با کد پرسنلی + کد ملی + موبایل
+ * مرحله‌ی ۱ ثبت‌نام پرسنل: بررسی وجود پرسنل
+ * - mode=CODE: کد پرسنلی + موبایل (رسمی/قراردادی)
+ * - mode=NATIONAL: کد ملی + موبایل (ارکان ثالث — معمولاً کد پرسنلی داخلی ندارند)
  */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null)
   const parsed = personnelVerifySchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
-  const { personnelCode, nationalCode, mobile } = parsed.data
+  const { mobile } = parsed.data
+  const identifierWhere = parsed.data.mode === 'CODE'
+    ? { personnelCode: parsed.data.personnelCode }
+    : { nationalCode: parsed.data.nationalCode }
 
   const personnel = await db.personnel.findFirst({
-    where: { personnelCode, nationalCode, mobile, deletedAt: null },
+    where: { ...identifierWhere, mobile, deletedAt: null },
     include: { organization: { select: { name: true } } },
   })
 

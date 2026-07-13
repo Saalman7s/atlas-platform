@@ -1,130 +1,358 @@
-"use client"
+'use client'
 
-import { useState, FormEvent } from "react"
-import { signIn } from "next-auth/react"
-import { useRouter } from "next/navigation"
-import Link from "next/link"
-import { Card, CardContent, CardHeader, CardTitle } from "@atlas/ui"
-import { Button } from "@atlas/ui"
-import { Input } from "@atlas/ui"
-import { Label } from "@atlas/ui"
-import { Alert, AlertIcon, AlertDescription } from "@atlas/ui"
-import { KeenIcon } from "@atlas/ui"
+// الگو: احراز هویت مبتنی بر شماره موبایل (مثل ~/projects/shaback/frontend/app/(auth)/signin)
+// با روال خودمون: OTP پیش‌فرض (رمز عبور فقط جایگزین برای زمان قطعی سرویس پیامک)،
+// و اگر شماره پیدا نشد، انتخاب پرسنل/فروشگاه به‌جای فرم آزاد.
+import { useEffect, useRef, useState } from 'react'
+import { signIn } from 'next-auth/react'
+import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { Button } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { Label } from '@atlas/ui'
+import { Alert, AlertIcon, AlertDescription } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
+import { InputOTP, InputOTPGroup, InputOTPSlot } from '@atlas/ui'
+
+type Step = 'phone' | 'choose-type' | 'otp' | 'password'
+const RESEND_SECONDS = 120
 
 export default function LoginPage() {
   const router = useRouter()
-  const [error, setError] = useState<string>("")
+  const [step, setStep] = useState<Step>('phone')
+  const [phone, setPhone] = useState('')
+  const [showSupplierNote, setShowSupplierNote] = useState(false)
+  const [hasPassword, setHasPassword] = useState(false)
+  const [otpCode, setOtpCode] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [resending, setResending] = useState(false)
+  const [countdown, setCountdown] = useState(RESEND_SECONDS)
+  const submittedRef = useRef(false)
 
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    setError("")
-    setLoading(true)
+  useEffect(() => {
+    if (step !== 'otp' || countdown <= 0) return
+    const timer = setTimeout(() => setCountdown((c) => c - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [step, countdown])
 
-    const fd = new FormData(e.currentTarget)
-    const identifier = fd.get("identifier") as string
-    const password = fd.get("password") as string
-
-    if (!identifier || !password) {
-      setError("ایمیل/موبایل و رمز عبور الزامی است")
-      setLoading(false)
-      return
-    }
-
-    const result = await signIn("password", {
-      identifier,
-      password,
-      redirect: false,
+  async function sendOtp(mobile: string) {
+    const res = await fetch('/api/auth/login-otp/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: mobile }),
     })
+    const data = await res.json()
+    if (!res.ok || !data.success) throw new Error(data.error ?? 'خطا در ارسال کد تایید')
+  }
 
-    setLoading(false)
-
-    if (result?.error) {
-      try {
-        const parsed = JSON.parse(result.error)
-        setError(parsed.message || "خطا در ورود")
-      } catch {
-        setError("ایمیل یا رمز عبور اشتباه است")
-      }
+  async function onPhoneSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    setError('')
+    if (!/^09\d{9}$/.test(phone)) {
+      setError('شماره موبایل باید با ۰۹ شروع شود و ۱۱ رقم باشد')
       return
     }
+    setLoading(true)
+    try {
+      const res = await fetch('/api/auth/identify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        setError(data.error ?? 'خطا در بررسی شماره موبایل')
+        return
+      }
 
-    router.push("/dashboard")
-    router.refresh()
+      if (!data.exists) {
+        setStep('choose-type')
+        return
+      }
+
+      setHasPassword(!!data.hasPassword)
+      await sendOtp(phone)
+      submittedRef.current = false
+      setOtpCode('')
+      setCountdown(RESEND_SECONDS)
+      setStep('otp')
+    } catch (err: any) {
+      setError(err.message ?? 'خطای سرور — لطفاً دوباره تلاش کنید')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function verifyOtp(code: string) {
+    setError('')
+    setLoading(true)
+    try {
+      const result = await signIn('otp', { phone, code, redirect: false })
+      if (result?.error) {
+        let message = 'کد تایید نامعتبر است'
+        try {
+          message = JSON.parse(result.error).message ?? message
+        } catch {}
+        setError(message)
+        setOtpCode('')
+        submittedRef.current = false
+        return
+      }
+      router.push('/dashboard')
+      router.refresh()
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (step === 'otp' && otpCode.length === 6 && !submittedRef.current) {
+      submittedRef.current = true
+      verifyOtp(otpCode)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- verifyOtp closes over phone; re-running on its change is not desired
+  }, [otpCode, step])
+
+  async function handleResend() {
+    setResending(true)
+    setError('')
+    try {
+      await sendOtp(phone)
+      setOtpCode('')
+      submittedRef.current = false
+      setCountdown(RESEND_SECONDS)
+    } catch (err: any) {
+      setError(err.message ?? 'خطا در ارسال مجدد کد')
+    } finally {
+      setResending(false)
+    }
+  }
+
+  async function onPasswordSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+    try {
+      const result = await signIn('password', { identifier: phone, password, redirect: false })
+      if (result?.error) {
+        let message = 'رمز عبور اشتباه است'
+        try {
+          message = JSON.parse(result.error).message ?? message
+        } catch {}
+        setError(message)
+        setPassword('')
+        return
+      }
+      router.push('/dashboard')
+      router.refresh()
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function backToPhone() {
+    setStep('phone')
+    setError('')
+    setOtpCode('')
+    setPassword('')
+    setShowSupplierNote(false)
+    submittedRef.current = false
+  }
+
+  function formatCountdown() {
+    const minutes = Math.floor(countdown / 60)
+    const seconds = countdown % 60
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`
   }
 
   return (
-    <Card className="w-full">
-      <CardHeader className="text-center pb-2">
-        <CardTitle className="text-xl">ورود به سامانه</CardTitle>
-        <p className="text-muted-foreground text-sm">اطلاعات حساب خود را وارد کنید</p>
-      </CardHeader>
-      <CardContent>
-        {error && (
-          <Alert variant="destructive" className="mb-4">
-            <AlertIcon>
-              <KeenIcon icon="information-2" className="text-base" />
-            </AlertIcon>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+    <div className="block w-full space-y-5">
+      <div className="space-y-1.5 pb-3">
+        <h1 className="text-2xl font-semibold tracking-tight text-center">ورود به سامانه</h1>
+        <p className="text-muted-foreground text-sm text-center">
+          {step === 'phone' && 'شماره موبایل خود را وارد کنید'}
+          {step === 'choose-type' && 'این شماره در سامانه یافت نشد'}
+          {step === 'otp' && (
+            <>
+              کد ۶ رقمی ارسال‌شده به{' '}
+              <span className="font-semibold" dir="ltr">{phone}</span>
+            </>
+          )}
+          {step === 'password' && (
+            <>
+              ورود با رمز عبور —{' '}
+              <span className="font-semibold" dir="ltr">{phone}</span>
+            </>
+          )}
+        </p>
+      </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+      {error && (
+        <Alert variant="destructive" className="mb-4">
+          <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      {step === 'phone' && (
+        <form onSubmit={onPhoneSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="identifier" variant="primary">ایمیل یا شماره موبایل</Label>
+            <Label htmlFor="phone" variant="primary">شماره موبایل</Label>
             <Input
-              id="identifier"
-              name="identifier"
-              type="text"
+              id="phone"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 11))}
+              maxLength={11}
+              inputMode="numeric"
               dir="ltr"
-              placeholder="email@example.com یا 09xxxxxxxxx"
+              placeholder="09xxxxxxxxx"
               className="text-left"
+              autoFocus
               required
             />
           </div>
+          <Button type="submit" variant="primary" className="w-full" disabled={loading}>
+            {loading ? 'در حال بررسی...' : 'ادامه'}
+          </Button>
+        </form>
+      )}
 
+      {step === 'choose-type' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Link
+              href={`/register/personnel/step-1?mobile=${phone}`}
+              className="flex flex-col gap-1 rounded-lg border border-input p-3.5 transition-colors hover:border-primary/50 hover:bg-primary/5"
+            >
+              <div className="flex items-center justify-center size-9 rounded-full bg-muted">
+                <KeenIcon icon="people" className="text-base text-primary" />
+              </div>
+              <span className="text-sm font-medium mt-1">پرسنل سازمان هستم</span>
+              <span className="text-xs text-muted-foreground">ثبت‌نام با کد پرسنلی یا کد ملی</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setShowSupplierNote(true)}
+              className="flex flex-col gap-1 rounded-lg border border-input p-3.5 text-start transition-colors hover:border-primary/50 hover:bg-primary/5"
+            >
+              <div className="flex items-center justify-center size-9 rounded-full bg-muted">
+                <KeenIcon icon="shop" className="text-base text-primary" />
+              </div>
+              <span className="text-sm font-medium mt-1">فروشگاه هستم</span>
+              <span className="text-xs text-muted-foreground">فروشگاه طرف قرارداد</span>
+            </button>
+          </div>
+
+          {showSupplierNote && (
+            <Alert variant="secondary">
+              <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
+              <AlertDescription>در حال حاضر، افزودن فروشگاه توسط مدیریت امکان‌پذیر است.</AlertDescription>
+            </Alert>
+          )}
+
+          <Button variant="outline" className="w-full" onClick={backToPhone}>
+            بازگشت
+          </Button>
+        </div>
+      )}
+
+      {step === 'otp' && (
+        <div className="space-y-5">
+          <div dir="ltr" className="flex flex-col items-center gap-4">
+            <InputOTP maxLength={6} value={otpCode} onChange={(v) => setOtpCode(v.replace(/\D/g, ''))} autoFocus disabled={loading}>
+              <InputOTPGroup>
+                <InputOTPSlot index={0} />
+                <InputOTPSlot index={1} />
+                <InputOTPSlot index={2} />
+                <InputOTPSlot index={3} />
+                <InputOTPSlot index={4} />
+                <InputOTPSlot index={5} />
+              </InputOTPGroup>
+            </InputOTP>
+
+            <p className="text-sm text-muted-foreground">
+              {countdown <= 0 ? (
+                <button
+                  type="button"
+                  onClick={handleResend}
+                  disabled={resending}
+                  className="text-primary hover:underline font-semibold disabled:opacity-50"
+                >
+                  {resending ? 'در حال ارسال...' : 'ارسال مجدد کد'}
+                </button>
+              ) : (
+                <>
+                  ارسال مجدد کد تا{' '}
+                  <span className="font-semibold" dir="ltr">{formatCountdown()}</span>
+                </>
+              )}
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            {hasPassword && (
+              <Button type="button" variant="outline" className="w-full" onClick={() => { setStep('password'); setError('') }}>
+                ورود با رمز عبور
+              </Button>
+            )}
+            <Button type="button" variant="ghost" className="w-full" onClick={backToPhone}>
+              بازگشت
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {step === 'password' && (
+        <form onSubmit={onPasswordSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="password" variant="primary">رمز عبور</Label>
             <Input
               id="password"
-              name="password"
               type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               dir="ltr"
-              placeholder="••••••••"
               className="text-left"
+              placeholder="••••••••"
+              autoFocus
               required
             />
           </div>
-
-          <div className="flex items-center gap-2 justify-end">
-            <label htmlFor="remember" className="text-sm text-muted-foreground cursor-pointer">
-              مرا به خاطر بسپار
-            </label>
-            <input
-              id="remember"
-              name="remember"
-              type="checkbox"
-              className="w-4 h-4 accent-primary"
-            />
-          </div>
-
-          <Button
-            type="submit"
-            variant="primary"
-            className="w-full"
-            disabled={loading}
-          >
-            {loading ? "در حال ورود..." : "ورود به سامانه"}
+          <Button type="submit" variant="primary" className="w-full" disabled={loading}>
+            {loading ? 'در حال ورود...' : 'ورود به سامانه'}
           </Button>
+          <div className="flex flex-col gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              disabled={loading}
+              onClick={async () => {
+                setError('')
+                setLoading(true)
+                try {
+                  await sendOtp(phone)
+                  setOtpCode('')
+                  submittedRef.current = false
+                  setCountdown(RESEND_SECONDS)
+                  setStep('otp')
+                } catch (err: any) {
+                  setError(err.message ?? 'خطا در ارسال کد تایید')
+                } finally {
+                  setLoading(false)
+                }
+              }}
+            >
+              ورود با کد پیامکی
+            </Button>
+            <Button type="button" variant="ghost" className="w-full" onClick={backToPhone}>
+              بازگشت
+            </Button>
+          </div>
         </form>
-
-        <p className="mt-5 text-center text-sm text-muted-foreground">
-          حساب کاربری ندارید؟{" "}
-          <Link href="/register" className="text-primary hover:underline font-medium">
-            ثبت‌نام کنید
-          </Link>
-        </p>
-      </CardContent>
-    </Card>
+      )}
+    </div>
   )
 }

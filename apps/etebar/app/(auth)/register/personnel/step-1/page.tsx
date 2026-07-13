@@ -1,34 +1,47 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { Input } from '@atlas/ui'
 import { Label } from '@atlas/ui'
 import { Alert, AlertIcon, AlertDescription } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
+import { RadioGroup, RadioGroupItem } from '@atlas/ui'
+import { cn } from '@/lib/utils'
 
 const STORAGE_KEY = 'etebar-personnel-signup'
 
-export default function PersonnelSignupStep1() {
+type Mode = 'CODE' | 'NATIONAL'
+
+const MODE_OPTIONS: Array<{ value: Mode; icon: string; title: string; description: string }> = [
+  { value: 'CODE', icon: 'badge', title: 'پرسنل رسمی یا قراردادی', description: 'ورود با کد پرسنلی سازمانی' },
+  { value: 'NATIONAL', icon: 'profile-circle', title: 'پرسنل ارکان ثالث', description: 'ورود با کد ملی' },
+]
+
+function PersonnelSignupStep1Content() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const [mode, setMode] = useState<Mode | null>(null)
   const [personnelCode, setPersonnelCode] = useState('')
   const [nationalCode, setNationalCode] = useState('')
-  const [mobile, setMobile] = useState('')
+  const [mobile, setMobile] = useState(() => searchParams.get('mobile') ?? '')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!mode) return
     setError('')
     setLoading(true)
     try {
       const verifyRes = await fetch('/api/auth/personnel/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ personnelCode, nationalCode, mobile }),
+        body: JSON.stringify(
+          mode === 'CODE' ? { mode, personnelCode, mobile } : { mode, nationalCode, mobile },
+        ),
       })
       const verifyData = await verifyRes.json()
       if (!verifyRes.ok || !verifyData.success) {
@@ -69,41 +82,84 @@ export default function PersonnelSignupStep1() {
   }
 
   return (
-    <Card className="w-full">
-      <CardHeader className="text-center pb-2">
-        <CardTitle className="text-xl">ثبت‌نام پرسنل</CardTitle>
-        <p className="text-muted-foreground text-sm">اطلاعات هویتی خود را طبق سوابق سازمانی وارد کنید</p>
-      </CardHeader>
-      <CardContent>
-        {error && (
-          <Alert variant="destructive" className="mb-4">
-            <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        <form onSubmit={onSubmit} className="space-y-4">
+    <div className="block w-full space-y-5">
+      <div className="space-y-1.5 pb-3">
+        <h1 className="text-2xl font-semibold tracking-tight text-center">ثبت‌نام پرسنل</h1>
+        <p className="text-muted-foreground text-sm text-center">اطلاعات هویتی خود را طبق سوابق سازمانی وارد کنید</p>
+      </div>
+
+      {error && (
+        <Alert variant="destructive" className="mb-4">
+          <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="personnelCode" variant="primary">کد پرسنلی</Label>
-            <Input id="personnelCode" value={personnelCode} onChange={(e) => setPersonnelCode(e.target.value)} placeholder="کد پرسنلی سازمانی" dir="ltr" className="text-left" />
+            <Label variant="primary">نوع همکاری شما با سازمان</Label>
+            <RadioGroup
+              value={mode ?? ''}
+              onValueChange={(v) => setMode(v as Mode)}
+              className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+            >
+              {MODE_OPTIONS.map((opt) => (
+                <label
+                  key={opt.value}
+                  htmlFor={`mode-${opt.value}`}
+                  className={cn(
+                    'relative flex flex-col gap-1 rounded-lg border border-input p-3.5 cursor-pointer transition-colors hover:border-primary/50',
+                    'has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5 has-[[data-state=checked]]:ring-1 has-[[data-state=checked]]:ring-primary',
+                  )}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-center size-9 rounded-full bg-muted">
+                      <KeenIcon icon={opt.icon} className="text-base text-primary" />
+                    </div>
+                    <RadioGroupItem value={opt.value} id={`mode-${opt.value}`} />
+                  </div>
+                  <span className="text-sm font-medium mt-1">{opt.title}</span>
+                  <span className="text-xs text-muted-foreground">{opt.description}</span>
+                </label>
+              ))}
+            </RadioGroup>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="nationalCode" variant="primary">کد ملی</Label>
-            <Input id="nationalCode" value={nationalCode} onChange={(e) => setNationalCode(e.target.value)} maxLength={10} placeholder="کد ملی ۱۰ رقمی" dir="ltr" className="text-left" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="mobile" variant="primary">شماره موبایل</Label>
-            <Input id="mobile" value={mobile} onChange={(e) => setMobile(e.target.value)} maxLength={11} placeholder="09xxxxxxxxx" dir="ltr" className="text-left" />
-            <p className="text-xs text-muted-foreground">باید با شماره موبایل ثبت‌شده در سوابق سازمانی یکسان باشد</p>
-          </div>
-          <Button type="submit" variant="primary" className="w-full" disabled={loading}>
-            {loading ? 'در حال بررسی...' : 'ادامه'}
-          </Button>
-        </form>
-        <p className="mt-5 text-center text-sm text-muted-foreground">
-          قبلاً ثبت‌نام کرده‌اید؟{' '}
-          <Link href="/login" className="text-primary hover:underline font-medium">وارد شوید</Link>
-        </p>
-      </CardContent>
-    </Card>
+
+          {mode && (
+            <>
+              {mode === 'CODE' ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor="personnelCode" variant="primary">کد پرسنلی</Label>
+                  <Input id="personnelCode" value={personnelCode} onChange={(e) => setPersonnelCode(e.target.value)} placeholder="کد پرسنلی سازمانی" dir="ltr" className="text-left" />
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <Label htmlFor="nationalCode" variant="primary">کد ملی</Label>
+                  <Input id="nationalCode" value={nationalCode} onChange={(e) => setNationalCode(e.target.value)} maxLength={10} placeholder="کد ملی ۱۰ رقمی" dir="ltr" className="text-left" />
+                </div>
+              )}
+              <div className="space-y-1.5">
+                <Label htmlFor="mobile" variant="primary">شماره موبایل</Label>
+                <Input id="mobile" value={mobile} onChange={(e) => setMobile(e.target.value)} maxLength={11} placeholder="09xxxxxxxxx" dir="ltr" className="text-left" />
+                <p className="text-xs text-muted-foreground">باید با شماره موبایل ثبت‌شده در سوابق سازمانی یکسان باشد</p>
+              </div>
+              <Button type="submit" variant="primary" className="w-full" disabled={loading}>
+                {loading ? 'در حال بررسی...' : 'ادامه'}
+              </Button>
+            </>
+          )}
+      </form>
+      <p className="text-center text-sm text-muted-foreground">
+        قبلاً ثبت‌نام کرده‌اید؟{' '}
+        <Link href="/login" className="text-primary hover:underline font-medium">وارد شوید</Link>
+      </p>
+    </div>
+  )
+}
+
+export default function PersonnelSignupStep1() {
+  return (
+    <Suspense fallback={null}>
+      <PersonnelSignupStep1Content />
+    </Suspense>
   )
 }
