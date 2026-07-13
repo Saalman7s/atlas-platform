@@ -26,6 +26,7 @@
 
 ### اولویت ۳ — مسدود، منتظر بیرون از کنترل ما
 - **ارتقای TypeScript به v7 (native/Go compiler)** — متوقف. `next build`/`eslint` هنوز به Compiler API کلاسیک وابسته‌اند. جزئیات کامل و شرط شروع دوباره در [`migration/TYPESCRIPT_7_UPGRADE.md`](./migration/TYPESCRIPT_7_UPGRADE.md).
+- **هشدار کنسول `next-themes` با React 19.2** — `"Encountered a script tag while rendering React component"` از داخل `ThemeProvider` (`packages/core/ui/providers/theme-provider.tsx`). کد ما با مرجع Metronic (`vendor/metronic/.../providers/theme-provider.tsx`) دقیقاً یکسانه — علت، خودِ next-themes است که برای جلوگیری از چشمک‌زدن تم یک `<script>` داخلی رندر می‌کنه و React 19.2 برای این الگو هشدار سخت‌گیرانه‌ی جدیدی اضافه کرده. آخرین نسخه‌ی next-themes (0.4.6) هنوز این مورد را رفع نکرده (نسخه‌ی 1.0.0-beta از 2022 متروک است). Metronic خودش با `react@19.1.1` پین شده (نه 19.2.4 مثل ما) و به همین دلیل این هشدار رو نمی‌بینه. فقط یک هشدار dev-only بدون تأثیر عملکردی است — تصمیم فعلی: نادیده گرفتن. اگر بعداً next-themes آپدیت شد یا خواستیم React رو به‌طور عمدی downgrade/pin کنیم، این‌جا برگردیم.
 
 ## 📚 مستندات تاریخی (فقط مرجع، اقدام لازم نیست)
 
@@ -34,4 +35,4 @@
 
 ---
 
-**آخرین به‌روزرسانی:** ۱۴۰۵/۰۴/۱۸
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۴/۲۲

@@ -1,8 +1,12 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { ApexOptions } from 'apexcharts';
-import ApexChart from 'react-apexcharts';
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
+
+// apexcharts reads `window` at module-evaluation time, which crashes Next.js
+// SSR for this client component — must load client-only.
+const ApexChart = dynamic(() => import('react-apexcharts'), { ssr: false });
 import { formatNumber } from '@/lib/utils/format';
 import { getJalaliYear, getJalaliMonth } from '@atlas/persian-date';
 
