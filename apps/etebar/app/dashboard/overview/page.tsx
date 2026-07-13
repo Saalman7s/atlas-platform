@@ -178,11 +178,23 @@ export default async function DashboardPage() {
               </div>
             </div>
             <div className="lg:col-span-2">
-              <EntryCallout 
+              <EntryCallout
                 className="h-full"
                 income={monthIncome}
                 expenses={monthExpenseTotal}
                 net={monthIncome - monthExpenseTotal}
+                {...(personnelRecord
+                  ? {
+                      description: (
+                        <>
+                          از همین‌جا اعتبار ماهانه، خریدهای اعتباری و اقساط خودتون رو پیگیری کنید. <br />
+                          اگه عضو تعاونی هستید، می‌تونید سهام خودتون رو مدیریت کنید یا سهم جدید بخرید.
+                        </>
+                      ),
+                      footerLabel: 'مدیریت و خرید سهام',
+                      footerHref: '/dashboard/my-shares',
+                    }
+                  : {})}
               />
             </div>
           </div>

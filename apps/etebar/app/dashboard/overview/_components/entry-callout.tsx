@@ -1,6 +1,5 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { toAbsoluteUrl } from '@/lib/helpers';
 import { Button } from '@atlas/ui';
 import { Card, CardContent, CardFooter } from '@atlas/ui';
@@ -10,9 +9,28 @@ interface IEntryCalloutProps {
   income: number;
   expenses: number;
   net: number;
+  title?: string;
+  titleHref?: string;
+  description?: ReactNode;
+  footerLabel?: string;
+  footerHref?: string;
 }
 
-const EntryCallout = ({ className, income, expenses, net }: IEntryCalloutProps) => {
+const EntryCallout = ({
+  className,
+  title = 'سامانه مدیریت اعتبارات',
+  titleHref = '/dashboard/credits',
+  description = (
+    <>
+      سامانه جامع مدیریت اعتبار سازمانی با <br />
+      امکانات کامل مدیریت پرسنل، تأمین‌کنندگان، <br />
+      قراردادها، درخواست‌های خرید، معرفی‌نامه‌ها، <br />
+      اقساط و هزینه‌ها برای کنترل بهتر منابع مالی.
+    </>
+  ),
+  footerLabel = 'مشاهده گزارش‌ها',
+  footerHref = '/dashboard/reports/financial',
+}: IEntryCalloutProps) => {
   return (
     <Fragment>
       <style>
@@ -32,21 +50,18 @@ const EntryCallout = ({ className, income, expenses, net }: IEntryCalloutProps) 
             <h2 className="text-xl font-semibold text-mono leading-relaxed">
               خوش آمدید به  <br />
               <Button mode="link" asChild className="text-xl font-semibold">
-              <Link href="/dashboard/credits">سامانه مدیریت اعتبارات</Link>
+              <Link href={titleHref}>{title}</Link>
               </Button><br />
             </h2>
 
             <p className="text-sm font-normal text-secondary-foreground leading-6">
-              سامانه جامع مدیریت اعتبار سازمانی با <br />
-              امکانات کامل مدیریت پرسنل، تأمین‌کنندگان، <br />
-              قراردادها، درخواست‌های خرید، معرفی‌نامه‌ها، <br />
-              اقساط و هزینه‌ها برای کنترل بهتر منابع مالی.
+              {description}
             </p>
           </div>
         </CardContent>
         <CardFooter className="justify-center">
           <Button mode="link" underlined="dashed" asChild>
-            <Link href="/dashboard/reports/financial">مشاهده گزارش‌ها</Link>
+            <Link href={footerHref}>{footerLabel}</Link>
           </Button>
         </CardFooter>
       </Card>

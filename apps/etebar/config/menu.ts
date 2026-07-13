@@ -25,17 +25,21 @@ export const sidebarMenu: MenuItem[] = [
   // خرید اعتباری
   { heading: "خرید اعتباری", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR", "SUPPLIER", "PERSONNEL"] },
   { title: "اعتبارات", path: "/dashboard/credits", icon: "wallet", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
+  { title: "اعتبارات", icon: "wallet", roles: ["PERSONNEL"], disabled: true },
   { title: "خریدهای اعتباری", path: "/dashboard/purchase-requests", icon: "document", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR", "SUPPLIER"] },
   { title: "خریدهای اعتباری", icon: "document", roles: ["PERSONNEL"], disabled: true },
   { title: "معرفی‌نامه‌ها", path: "/dashboard/introductions", icon: "document", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
+  { title: "معرفی‌نامه‌ها", icon: "document", roles: ["PERSONNEL"], disabled: true },
 
   // اقساط و تسویه (لینک مستقیم، بالای حسابداری)
   { title: "اقساط", path: "/dashboard/installments", icon: "calendar", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
+  { title: "اقساط", icon: "calendar", roles: ["PERSONNEL"], disabled: true },
   { title: "تسویه حساب", path: "/dashboard/settlements", icon: "calculator", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
 
   // فروشگاه‌ها و قراردادها
-  { heading: "فروشگاه‌ها و قراردادها", roles: ["SUPER_ADMIN", "ADMIN", "SUPPLIER"] },
+  { heading: "فروشگاه‌ها و قراردادها", roles: ["SUPER_ADMIN", "ADMIN", "SUPPLIER", "PERSONNEL"] },
   { title: "فروشگاه‌ها", path: "/dashboard/suppliers", icon: "shop", roles: ["SUPER_ADMIN", "ADMIN", "SUPPLIER"] },
+  { title: "فروشگاه‌ها", icon: "shop", roles: ["PERSONNEL"], disabled: true },
   { title: "قراردادها", path: "/dashboard/contracts", icon: "notepad", roles: ["SUPER_ADMIN", "ADMIN"] },
   { title: "تبلیغات", path: "/dashboard/promotions", icon: "abstract-14", roles: ["SUPER_ADMIN", "ADMIN"] },
 
