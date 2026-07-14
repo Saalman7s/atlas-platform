@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "SharePurchase" ADD COLUMN IF NOT EXISTS "feeAmount" DECIMAL(15,0) NOT NULL DEFAULT 0;

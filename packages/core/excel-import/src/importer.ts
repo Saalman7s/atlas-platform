@@ -1,5 +1,18 @@
+import { z } from 'zod';
 import type { ImportConfig, ImportResult, ColumnMapping } from './types';
 import { readExcelData } from './analyzer';
+
+// پیام‌های پیش‌فرض Zod (وقتی schema پیام سفارشی نداده) به فارسی — روی instance مشترک
+// zod در کل پروسه اعمال می‌شه (هر جای دیگه‌ی اپ هم که zod استفاده بشه، همین اثر رو داره)
+z.config(z.locales.fa());
+
+/**
+ * آیا این ردیف اکسل کاملاً خالیه؟ (همه‌ی سلول‌ها null/undefined/رشته‌ی خالی) — این ردیف‌ها
+ * معمولاً فرمت‌بندی اضافیِ بدون داده‌ی واقعی هستن، نه خطای کاربر، پس بی‌سروصدا رد می‌شن
+ */
+function isRowEmpty(row: any[]): boolean {
+  return row.every((cell) => cell == null || String(cell).trim() === '');
+}
 
 /**
  * اعمال نگاشت و تبدیل داده‌ها
@@ -9,13 +22,13 @@ function mapRowToObject(
   mappings: ColumnMapping[]
 ): Record<string, any> {
   const obj: Record<string, any> = {};
-  
+
   for (const mapping of mappings) {
     const value = row[mapping.excelColumnIndex];
     const transformedValue = mapping.transform ? mapping.transform(value) : value;
     obj[mapping.dbField] = transformedValue;
   }
-  
+
   return obj;
 }
 
@@ -38,19 +51,23 @@ export async function importExcelData<T = any>(
     successCount: 0,
     failureCount: 0,
     data: [],
+    rows: [],
     errors: []
   };
-  
+
   try {
     const rows = await readExcelData(file, startRow, maxRows, sheetName, sheetIndex);
-    
+
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       const rowNumber = startRow + i;
-      
+
+      if (isRowEmpty(row)) continue;
+
       try {
         const mappedData = mapRowToObject(row, mappings);
         result.data.push(mappedData as T);
+        result.rows.push(rowNumber);
         result.successCount++;
       } catch (error) {
         result.failureCount++;
@@ -77,28 +94,33 @@ export async function importAndValidateExcelData<T = any>(
   schema: any // zod schema
 ): Promise<ImportResult<T>> {
   const rawResult = await importExcelData<T>(file, config);
-  
+
   const validatedResult: ImportResult<T> = {
     successCount: 0,
     failureCount: 0,
     data: [],
+    rows: [],
     errors: [...rawResult.errors]
   };
-  
+
   for (let i = 0; i < rawResult.data.length; i++) {
     const item = rawResult.data[i];
-    const rowNumber = config.startRow! + i;
-    
+    const rowNumber = rawResult.rows[i];
+
     try {
       const validated = schema.parse(item);
       validatedResult.data.push(validated);
+      validatedResult.rows.push(rowNumber);
       validatedResult.successCount++;
     } catch (error: any) {
       validatedResult.failureCount++;
-      const errorMessage = error.errors
-        ? error.errors.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', ')
+      // Zod v4 نام پراپرتی issues رو از errors به issues تغییر داد — error.errors همیشه
+      // undefined هست، پس قبلاً همه‌ی خطاهای اعتبارسنجی بی‌جزئیات به «خطای اعتبارسنجی» می‌افتاد
+      const issues = error.issues ?? error.errors
+      const errorMessage = issues
+        ? issues.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', ')
         : 'خطای اعتبارسنجی';
-      
+
       validatedResult.errors.push({
         row: rowNumber,
         message: errorMessage,

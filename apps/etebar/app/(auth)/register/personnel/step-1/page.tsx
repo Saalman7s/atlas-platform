@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@atlas/ui'
@@ -12,6 +12,7 @@ import { RadioGroup, RadioGroupItem } from '@atlas/ui'
 import { cn } from '@/lib/utils'
 
 const STORAGE_KEY = 'etebar-personnel-signup'
+const MOBILE_REGEX = /^09\d{9}$/
 
 type Mode = 'CODE' | 'NATIONAL'
 
@@ -23,12 +24,18 @@ const MODE_OPTIONS: Array<{ value: Mode; icon: string; title: string; descriptio
 function PersonnelSignupStep1Content() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const mobile = searchParams.get('mobile') ?? ''
   const [mode, setMode] = useState<Mode | null>(null)
   const [personnelCode, setPersonnelCode] = useState('')
   const [nationalCode, setNationalCode] = useState('')
-  const [mobile, setMobile] = useState(() => searchParams.get('mobile') ?? '')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (!MOBILE_REGEX.test(mobile)) {
+      router.replace('/login')
+    }
+  }, [mobile, router])
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -139,10 +146,10 @@ function PersonnelSignupStep1Content() {
               )}
               <div className="space-y-1.5">
                 <Label htmlFor="mobile" variant="primary">شماره موبایل</Label>
-                <Input id="mobile" value={mobile} onChange={(e) => setMobile(e.target.value)} maxLength={11} placeholder="09xxxxxxxxx" dir="ltr" className="text-left" />
+                <Input id="mobile" value={mobile} disabled dir="ltr" className="text-left" />
                 <p className="text-xs text-muted-foreground">باید با شماره موبایل ثبت‌شده در سوابق سازمانی یکسان باشد</p>
               </div>
-              <Button type="submit" variant="primary" className="w-full" disabled={loading}>
+              <Button type="submit" variant="primary" className="w-full" disabled={loading || !MOBILE_REGEX.test(mobile)}>
                 {loading ? 'در حال بررسی...' : 'ادامه'}
               </Button>
             </>

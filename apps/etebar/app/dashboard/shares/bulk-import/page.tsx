@@ -20,6 +20,7 @@ import { analyzeExcelFile, type DetectedColumn, type SheetInfo } from '@atlas/ex
 import { Alert, AlertDescription } from '@atlas/ui'
 import { Label } from '@atlas/ui'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
+import { Checkbox } from '@atlas/ui'
 
 const SHARE_FIELDS = [
   { value: 'personnelCode', label: 'کد پرسنلی', required: false },
@@ -59,6 +60,7 @@ export default function SharesBulkImportPage() {
   } | null>(null)
 
   const [mappings, setMappings] = useState<Record<number, string>>({})
+  const [applyDividend, setApplyDividend] = useState(false)
   const [result, setResult] = useState<ImportResponse | null>(null)
 
   const handleFileSelect = (file: File) => {
@@ -148,6 +150,7 @@ export default function SharesBulkImportPage() {
       formData.append('file', selectedFile)
       formData.append('mappings', JSON.stringify(mappings))
       formData.append('startRow', String(analysisResult.dataStartRow))
+      formData.append('applyDividend', String(applyDividend))
 
       if (sheets.length > 1) {
         formData.append('sheetIndex', String(selectedSheetIndex))
@@ -308,6 +311,25 @@ export default function SharesBulkImportPage() {
                       — سهام پرسنل‌های تطبیق‌یافته با مقدار اکسل جایگزین می‌شود.
                     </AlertDescription>
                   </Alert>
+
+                  <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-dashed border-input p-3.5">
+                    <Checkbox
+                      id="apply-dividend"
+                      checked={applyDividend}
+                      onCheckedChange={(checked) => setApplyDividend(checked as boolean)}
+                      className="mt-0.5"
+                    />
+                    <Label htmlFor="apply-dividend" className="cursor-pointer font-normal">
+                      <span className="block font-medium text-foreground">دو برابرسازی هم‌زمان (سود سهام تا امروز)</span>
+                      <span className="block text-xs text-muted-foreground mt-1">
+                        این افراد سهامدار قدیمی تعاونی هستند — با فعال‌کردن این گزینه، عدد ستون «تعداد سهام»
+                        به‌عنوان موجودی اولیه ثبت می‌شود و هم‌زمان دو برابر می‌شود (مثل بقیه‌ی سهامداران که سود
+                        سهامشان تا امروز اعمال شده). عدد نهایی (تعداد × ۲) باید صحیح باشد — ردیف‌هایی که این‌طور
+                        نباشند (مثلاً کسری غیر از نیم) رد می‌شوند و باید دستی وارد شوند.
+                      </span>
+                    </Label>
+                  </div>
+
                   <PreviewTable
                     columns={analysisResult.columns}
                     sampleRows={analysisResult.sampleRows}

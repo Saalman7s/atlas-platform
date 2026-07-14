@@ -56,11 +56,13 @@ export const useMenu = (pathname: string): UseMenuReturn => {
     ): MenuItem[] => {
       for (const item of nodes) {
         const current = [...breadcrumb, item]
-        if (item.path && isActive(item.path)) return current
+        // فرزندان قبل از خودِ آیتم چک می‌شن — چون مسیر فرزند با startsWith روی مسیر والد هم match می‌کنه
+        // (مثلاً /dashboard/my-shares/transactions روی /dashboard/my-shares) و باید مسیر دقیق‌تر برنده بشه
         if (item.children && item.children.length > 0) {
           const child = findBreadcrumb(item.children, current)
           if (child.length > current.length) return child
         }
+        if (item.path && isActive(item.path)) return current
       }
       return breadcrumb
     }

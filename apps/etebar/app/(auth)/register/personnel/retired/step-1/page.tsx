@@ -2,7 +2,9 @@
 
 // پرسنل بازنشسته در لیست Personnel imported نیستن — به‌جای تطبیق (مثل
 // register/personnel/step-1)، خودشون اطلاعات پایه رو وارد می‌کنن.
-import { Suspense, useState } from 'react'
+// شماره موبایل قبلاً در صفحه‌ی /login گرفته شده و از طریق query param میاد اینجا —
+// دیگه فیلد قابل‌ویرایش برای اون نمی‌ذاریم چون باعث اشتباه (وارد کردن شماره‌ی متفاوت) می‌شد.
+import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@atlas/ui'
@@ -12,17 +14,24 @@ import { Alert, AlertIcon, AlertDescription } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 
 const STORAGE_KEY = 'etebar-personnel-signup'
+const MOBILE_REGEX = /^09\d{9}$/
 
 function RetiredSignupStep1Content() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const mobile = searchParams.get('mobile') ?? ''
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [nationalCode, setNationalCode] = useState('')
   const [personnelCode, setPersonnelCode] = useState('')
-  const [mobile, setMobile] = useState(() => searchParams.get('mobile') ?? '')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (!MOBILE_REGEX.test(mobile)) {
+      router.replace('/login')
+    }
+  }, [mobile, router])
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -91,9 +100,9 @@ function RetiredSignupStep1Content() {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="mobile" variant="primary">شماره موبایل</Label>
-          <Input id="mobile" value={mobile} onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 11))} maxLength={11} placeholder="09xxxxxxxxx" dir="ltr" className="text-left" />
+          <Input id="mobile" value={mobile} disabled dir="ltr" className="text-left" />
         </div>
-        <Button type="submit" variant="primary" className="w-full" disabled={loading}>
+        <Button type="submit" variant="primary" className="w-full" disabled={loading || !MOBILE_REGEX.test(mobile)}>
           {loading ? 'در حال ثبت...' : 'ادامه'}
         </Button>
       </form>

@@ -6,7 +6,7 @@ import { signIn } from 'next-auth/react'
 import { Button } from '@atlas/ui'
 import { Input } from '@atlas/ui'
 import { Label } from '@atlas/ui'
-import { Alert, AlertIcon, AlertDescription } from '@atlas/ui'
+import { Alert, AlertIcon, AlertContent, AlertTitle, AlertDescription } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 
 const STORAGE_KEY = 'etebar-personnel-signup'
@@ -93,9 +93,20 @@ export default function RetiredSignupStep3() {
       <div className="space-y-1.5 pb-3">
         <h1 className="text-2xl font-semibold tracking-tight text-center">تعیین رمز عبور</h1>
         <p className="text-muted-foreground text-sm text-center">
-          اختیاری — می‌تونید بعداً هم با کد پیامکی وارد بشید، بدون نیاز به رمز عبور
+          تعیین رمز عبور اختیاری است. در صورت عدم تعیین، ورود به سامانه صرفاً از طریق کد پیامکی امکان‌پذیر خواهد بود.
         </p>
       </div>
+
+      <Alert variant="info" className="mb-4">
+        <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
+        <AlertContent>
+          <AlertTitle>پیشنهاد می‌شود رمز عبور تعیین کنید</AlertTitle>
+          <AlertDescription>
+            در مواقعی که سامانه‌های پیامکی با اختلال مواجه می‌شوند، ورود با کد پیامکی امکان‌پذیر نخواهد بود.
+            تعیین رمز عبور تضمین می‌کند در چنین شرایطی نیز بدون مشکل به حساب کاربری خود دسترسی داشته باشید.
+          </AlertDescription>
+        </AlertContent>
+      </Alert>
 
       {error && (
         <Alert variant="destructive" className="mb-4">

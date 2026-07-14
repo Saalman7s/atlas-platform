@@ -2,79 +2,64 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { importAndValidateExcelData, type ColumnMapping } from '@atlas/excel-import'
+import { importAndValidateExcelData, normalizePersianText, type ColumnMapping } from '@atlas/excel-import'
+import { parseJalaliDateString } from '@/lib/utils/parse-jalali-date'
 import { z } from 'zod'
 import { EmploymentType, PermanentType, EmploymentStatus, Gender, ImportStatus } from '@prisma/etebar-client'
 
+// فیلدهای عددی/شناسه‌ای — نباید حروفشون نرمال بشه (چون اصلاً حرف ندارن، فقط رقم لاتین
+// که باید همون‌طور بمونه تا با regex/unique-constraint‌های موجود سازگار باشه)
+const textPreprocess = (val: unknown) => val != null ? normalizePersianText(String(val)) : null
+const idPreprocess = (val: unknown) => val != null ? String(val).trim() : null
+
+const MOBILE_REGEX = /^09\d{9}$/
+
+/**
+ * اکسل‌های واقعی گاهی به‌جای شماره موبایل، متن یادداشت‌گونه دارن (مثلاً «رسمی»، «بررسی»)
+ * — اگر مقدار الگوی موبایل معتبر نباشه، null برمی‌گردونیم؛ وگرنه با unique constraint
+ * (organizationId, mobile) این متن‌های تکراری چند پرسنل رو رد می‌کنه («اطلاعات تکراری»)
+ */
+const mobilePreprocess = (val: unknown): string | null => {
+  if (val == null) return null
+  let digits = String(val).trim().replace(/\D/g, '')
+  if (digits.length === 10 && digits.startsWith('9')) digits = '0' + digits
+  return MOBILE_REGEX.test(digits) ? digits : null
+}
+
 const personnelImportSchema = z.object({
-  personnelCode: z.preprocess(
-    (val) => val != null ? String(val) : null,
-    z.string().optional().nullable()
-  ),
-  nationalCode: z.preprocess(
-    (val) => val != null ? String(val) : null,
-    z.string().optional().nullable()
-  ),
+  personnelCode: z.preprocess(idPreprocess, z.string().optional().nullable()),
+  nationalCode: z.preprocess(idPreprocess, z.string().optional().nullable()),
+  serialNumber: z.preprocess(textPreprocess, z.string().optional().nullable()),
+  membershipNumber: z.preprocess(idPreprocess, z.string().optional().nullable()),
+  idBookletNumber: z.preprocess(idPreprocess, z.string().optional().nullable()),
   firstName: z.preprocess(
-    (val) => val != null ? String(val).trim() : '',
+    (val) => val != null ? normalizePersianText(String(val)) : '',
     z.string().min(1, 'نام الزامی است')
   ),
   lastName: z.preprocess(
-    (val) => val != null ? String(val).trim() : '',
+    (val) => val != null ? normalizePersianText(String(val)) : '',
     z.string().min(1, 'نام خانوادگی الزامی است')
   ),
-  fatherName: z.preprocess(
-    (val) => val != null ? String(val) : null,
-    z.string().optional().nullable()
+  fatherName: z.preprocess(textPreprocess, z.string().optional().nullable()),
+  birthDate: z.preprocess(
+    (val) => parseJalaliDateString(val),
+    z.date().optional().nullable()
   ),
-  mobile: z.preprocess(
-    (val) => val != null ? String(val) : null,
-    z.string().optional().nullable()
-  ),
-  phone: z.preprocess(
-    (val) => val != null ? String(val) : null,
-    z.string().optional().nullable()
-  ),
+  mobile: z.preprocess(mobilePreprocess, z.string().optional().nullable()),
+  phone: z.preprocess(idPreprocess, z.string().optional().nullable()),
   email: z.preprocess(
     (val) => (val === '' || val === null || val === undefined) ? null : val,
     z.string().email('ایمیل نامعتبر است').nullable().optional()
   ),
-  position: z.preprocess(
-    (val) => val != null ? String(val) : null,
-    z.string().optional().nullable()
-  ),
-  employmentType: z.preprocess(
-    (val) => val != null ? String(val) : null,
-    z.string().optional().nullable()
-  ),
-  permanentType: z.preprocess(
-    (val) => val != null ? String(val) : null,
-    z.string().optional().nullable()
-  ),
-  employmentStatus: z.preprocess(
-    (val) => val != null ? String(val) : null,
-    z.string().optional().nullable()
-  ),
-  workCity: z.preprocess(
-    (val) => val != null ? String(val) : null,
-    z.string().optional().nullable()
-  ),
-  bankName: z.preprocess(
-    (val) => val != null ? String(val) : null,
-    z.string().optional().nullable()
-  ),
-  bankAccount: z.preprocess(
-    (val) => val != null ? String(val) : null,
-    z.string().optional().nullable()
-  ),
-  shebaNumber: z.preprocess(
-    (val) => val != null ? String(val) : null,
-    z.string().optional().nullable()
-  ),
-  cardNumber: z.preprocess(
-    (val) => val != null ? String(val) : null,
-    z.string().optional().nullable()
-  ),
+  position: z.preprocess(textPreprocess, z.string().optional().nullable()),
+  employmentType: z.preprocess(idPreprocess, z.string().optional().nullable()),
+  permanentType: z.preprocess(idPreprocess, z.string().optional().nullable()),
+  employmentStatus: z.preprocess(idPreprocess, z.string().optional().nullable()),
+  workCity: z.preprocess(textPreprocess, z.string().optional().nullable()),
+  bankName: z.preprocess(textPreprocess, z.string().optional().nullable()),
+  bankAccount: z.preprocess(idPreprocess, z.string().optional().nullable()),
+  shebaNumber: z.preprocess(idPreprocess, z.string().optional().nullable()),
+  cardNumber: z.preprocess(idPreprocess, z.string().optional().nullable()),
 })
 
 export async function POST(req: NextRequest) {
@@ -191,7 +176,9 @@ export async function POST(req: NextRequest) {
     const updatedPersonnel = []
     const errors: Array<{ row: number; data: any; message: string }> = []
     
-    for (const data of result.data) {
+    for (let rowIdx = 0; rowIdx < result.data.length; rowIdx++) {
+      const data = result.data[rowIdx]
+      const rowNumber = result.rows[rowIdx]
       try {
         if (importMode === 'UPDATE' || importMode === 'UPSERT') {
           // جستجوی رکورد موجود با کد ملی یا کد پرسنلی
@@ -213,6 +200,19 @@ export async function POST(req: NextRequest) {
           for (const condition of whereConditions) {
             existingPersonnel = await db.personnel.findFirst({ where: condition })
             if (existingPersonnel) break
+          }
+
+          // اگر با کد ملی/کد پرسنلی پیدا نشد، بر اساس نام+نام‌خانوادگی (نرمال‌شده) هم چک می‌کنیم —
+          // جلوگیری از ایجاد رکورد تکراری وقتی کد ملی در اکسل با آنچه قبلاً ثبت شده مطابقت نداره
+          if (!existingPersonnel && data.firstName && data.lastName) {
+            existingPersonnel = await db.personnel.findFirst({
+              where: {
+                organizationId,
+                firstName: data.firstName,
+                lastName: data.lastName,
+                deletedAt: null,
+              },
+            })
           }
 
           if (existingPersonnel) {
@@ -256,9 +256,13 @@ export async function POST(req: NextRequest) {
                 organization: { connect: { id: organizationId } },
                 personnelCode: data.personnelCode,
                 nationalCode: data.nationalCode,
+                serialNumber: data.serialNumber,
+                membershipNumber: data.membershipNumber,
+                idBookletNumber: data.idBookletNumber,
                 firstName: data.firstName,
                 lastName: data.lastName,
                 fatherName: data.fatherName,
+                birthDate: data.birthDate,
                 mobile: data.mobile,
                 phone: data.phone,
                 email: data.email,
@@ -277,9 +281,9 @@ export async function POST(req: NextRequest) {
           } else {
             // حالت UPDATE و رکورد پیدا نشد
             errors.push({
-              row: result.data.indexOf(data) + startRow,
+              row: rowNumber,
               data,
-              message: 'رکورد با کد ملی یا کد پرسنلی مشخص شده یافت نشد',
+              message: 'رکورد با کد ملی، کد پرسنلی یا نام و نام‌خانوادگی مشخص‌شده یافت نشد',
             })
           }
         } else {
@@ -289,9 +293,13 @@ export async function POST(req: NextRequest) {
               organization: { connect: { id: organizationId } },
               personnelCode: data.personnelCode,
               nationalCode: data.nationalCode,
+              serialNumber: data.serialNumber,
+              membershipNumber: data.membershipNumber,
+              idBookletNumber: data.idBookletNumber,
               firstName: data.firstName,
               lastName: data.lastName,
               fatherName: data.fatherName,
+              birthDate: data.birthDate,
               mobile: data.mobile,
               phone: data.phone,
               email: data.email,
@@ -311,24 +319,34 @@ export async function POST(req: NextRequest) {
       } catch (error: any) {
         let errorMessage = 'خطا در ذخیره'
         
-        // بررسی خطای unique constraint
+        // بررسی خطای unique constraint — meta.target با آداپتور pg معمولاً نام constraint
+        // است (مثل "Personnel_organizationId_mobile_key")، نه دقیقاً نام فیلد؛ پس باید
+        // substring چک بشه، نه تطبیق دقیق عنصر آرایه
         if (error.code === 'P2002') {
-          const target = error.meta?.target
-          if (target?.includes('personnelCode')) {
+          const target: string[] | undefined = error.meta?.target
+          const targetHas = (field: string) => target?.some((t) => t.includes(field)) ?? false
+
+          if (targetHas('personnelCode')) {
             errorMessage = `کد پرسنلی تکراری: ${data.personnelCode}`
-          } else if (target?.includes('nationalCode')) {
+          } else if (targetHas('nationalCode')) {
             errorMessage = `کد ملی تکراری: ${data.nationalCode}`
-          } else if (target?.includes('mobile')) {
-            errorMessage = `موبایل تکراری: ${data.mobile}`
+          } else if (targetHas('mobile')) {
+            const owner = await db.personnel.findFirst({
+              where: { organizationId, mobile: data.mobile },
+              select: { firstName: true, lastName: true, nationalCode: true },
+            })
+            errorMessage = owner
+              ? `موبایل ${data.mobile} قبلاً برای «${owner.firstName} ${owner.lastName}» (کد ملی ${owner.nationalCode ?? '—'}) ثبت شده است`
+              : `موبایل تکراری: ${data.mobile}`
           } else {
-            errorMessage = 'اطلاعات تکراری'
+            errorMessage = `اطلاعات تکراری (${target?.join(', ') ?? 'نامشخص'})`
           }
         } else {
           errorMessage = error.message || 'خطای نامشخص'
         }
         
         errors.push({
-          row: result.data.indexOf(data) + startRow,
+          row: rowNumber,
           data,
           message: errorMessage,
         })

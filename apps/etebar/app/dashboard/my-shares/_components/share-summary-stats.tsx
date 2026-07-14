@@ -59,7 +59,7 @@ export function ShareSummaryStats({ purchases }: { purchases: Purchase[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>خلاصه خرید سهام</CardTitle>
+        <CardTitle>خلاصه تراکنش‌ها</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 lg:gap-5">

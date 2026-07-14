@@ -3,26 +3,37 @@ import { Prisma } from '@/lib/db'
 /** قیمت هر سهم (ریال) — منبع واحد، در هیچ جای دیگری هاردکد نشود */
 export const SHARE_UNIT_PRICE_RIAL = 1_000_000 // ۱۰۰ هزار تومان
 export const SHARE_ABSOLUTE_MAX = 20
+/** کارمزد صدور سهام (ریال) — طبق تصمیم هیئت‌مدیره، یک‌بار در هر فاکتور خرید اضافه می‌شود */
+export const SHARE_ISSUANCE_FEE_RIAL = 500_000 // ۵۰ هزار تومان
 
 /**
- * سقف مجاز خرید سهم: سهام فعلی ضربدر ۲، حداکثر تا ۲۰ سهم مطلق.
- * نکته: برای سهام صفر همیشه صفر می‌شود (فرض: تخصیص اولیه توسط مدیر انجام می‌شود).
+ * سقف مجاز خرید سهم: طبق تصمیم هیئت‌مدیره (۱۴۰۵/۰۴/۲۲)، بعد از واریز سود سهام به همه‌ی
+ * سهامداران (اسکریپت apps/etebar/scripts/apply-share-dividend.ts)، سقف مطلق برای همه ۲۰ سهم
+ * است — نه دیگر نسبت به موجودی فعلی (مدل قبلی «۲ برابر» حذف شد).
  */
 export function getMaxPurchasableShares(currentShares: number): number {
-  const maxAllowedTotal = Math.min(currentShares * 2, SHARE_ABSOLUTE_MAX)
-  return Math.max(0, maxAllowedTotal - currentShares)
+  return Math.max(0, SHARE_ABSOLUTE_MAX - currentShares)
 }
 
 /**
- * ثبت مستقیم تعداد سهام یک پرسنل توسط مدیر (بدون پرداخت) — یک SharePurchase با
- * paymentMethod=MANUAL_ADMIN می‌سازد تا در تاریخچه هم قابل ردیابی باشد، نه صرفاً overwrite.
- * توسط PATCH /api/shares/[personnelId] و ورود دسته‌ای اکسل هر دو استفاده می‌شود.
+ * ثبت مستقیم تعداد سهام یک پرسنل توسط مدیر (بدون پرداخت) — یک SharePurchase می‌سازد تا در
+ * تاریخچه هم قابل ردیابی باشد، نه صرفاً overwrite. پیش‌فرض paymentMethod، MANUAL_ADMIN
+ * (اصلاحیه‌ی دستی) است؛ برای موارد سود سهام (مثل ورود دسته‌ای سهامداران قدیمی با گزینه‌ی
+ * «دو برابرسازی») می‌توان DIVIDEND پاس داد تا در تاریخچه به‌عنوان «سود سهام شما تا به امروز»
+ * نمایش داده بشه. توسط PATCH /api/shares/[personnelId]، ورود دسته‌ای اکسل و
+ * apps/etebar/scripts/apply-share-dividend.ts استفاده می‌شود.
  */
 export async function setShareQuantity(
   tx: Prisma.TransactionClient,
-  params: { organizationId: string; personnelId: string; quantity: number; adminUserId: string },
+  params: {
+    organizationId: string
+    personnelId: string
+    quantity: number
+    adminUserId?: string
+    paymentMethod?: 'MANUAL_ADMIN' | 'DIVIDEND'
+  },
 ) {
-  const { organizationId, personnelId, quantity, adminUserId } = params
+  const { organizationId, personnelId, quantity, adminUserId, paymentMethod = 'MANUAL_ADMIN' } = params
 
   const existing = await tx.share.findUnique({ where: { personnelId } })
   const previousQuantity = existing?.quantity ?? 0
@@ -42,7 +53,7 @@ export async function setShareQuantity(
         unitPrice: 0,
         totalAmount: 0,
         status: 'PAID',
-        paymentMethod: 'MANUAL_ADMIN',
+        paymentMethod,
         createdById: adminUserId,
         paidAt: new Date(),
       },

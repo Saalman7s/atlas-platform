@@ -8,7 +8,6 @@ import { Container } from '@atlas/ui'
 import { Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { Skeleton } from '@atlas/ui'
 import { SharePlanCard } from './_components/share-plan-card'
-import { ShareSummaryStats } from './_components/share-summary-stats'
 import { SharePurchaseHistory } from './_components/share-purchase-history'
 import { ShareInfoCards } from './_components/share-info-cards'
 
@@ -16,11 +15,13 @@ interface ShareData {
   personnelId: string
   quantity: number
   unitPrice: number
+  issuanceFee: number
   totalValue: string
   maxPurchasable: number
   purchases: {
     id: string
     quantity: number
+    feeAmount: string
     totalAmount: string
     status: string
     paymentMethod: string
@@ -64,9 +65,8 @@ export default function MySharesPage() {
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 lg:gap-7.5">
             <div className="xl:col-span-2">
               <div className="flex flex-col gap-5 lg:gap-7.5">
-                <ShareSummaryStats purchases={share?.purchases ?? []} />
                 <SharePlanCard share={share} />
-                <SharePurchaseHistory purchases={share?.purchases ?? []} />
+                <SharePurchaseHistory purchases={share?.purchases ?? []} limit={5} showViewAllLink />
               </div>
             </div>
             <div className="xl:col-span-1">

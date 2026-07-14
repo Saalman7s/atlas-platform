@@ -89,6 +89,12 @@ export interface ImportResult<T = any> {
   failureCount: number;
   /** داده‌های پردازش شده */
   data: T[];
+  /**
+   * شماره‌ی ردیف واقعی اکسل برای هر عنصر data (هم‌اندیس با data) — چون data فیلترشده است
+   * (ردیف‌های ناموفق حذف شدن)، ایندکس آرایه‌ی data دیگر با شماره‌ی ردیف واقعی یکی نیست؛
+   * برای گزارش خطای دقیق روی ردیف درست، از rows[i] استفاده کنید نه startRow + i
+   */
+  rows: number[];
   /** خطاهای رخ داده */
   errors: Array<{
     row: number;

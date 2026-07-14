@@ -16,11 +16,13 @@ const shareImportSchema = z.object({
     (val) => (val != null ? String(val).trim() : null),
     z.string().optional().nullable(),
   ),
+  // اعشار (مثل 3.5 برای «نیم سهم») مجاز است — چون در حالت «دو برابرسازی» عدد نهایی
+  // (quantity * 2) باید صحیح بشه؛ این چک نهایی در حلقه‌ی پردازش ردیف‌ها انجام می‌شود، نه اینجا
   quantity: z.preprocess((val) => {
     if (val == null || val === '') return undefined
     const n = Number(String(val).replace(/,/g, ''))
     return Number.isNaN(n) ? val : n
-  }, z.number().int('تعداد سهام باید عدد صحیح باشد').min(0, 'تعداد سهام نمی‌تواند منفی باشد')),
+  }, z.number().min(0, 'تعداد سهام نمی‌تواند منفی باشد')),
 })
 
 /**
@@ -42,6 +44,9 @@ export async function POST(req: NextRequest) {
   const startRowStr = formData.get('startRow') as string | null
   const sheetName = formData.get('sheetName') as string | null
   const sheetIndexStr = formData.get('sheetIndex') as string | null
+  // «سهامداران قدیمی» که برای اولین بار وارد سامانه می‌شن: علاوه بر تخصیص تعداد سهام ستون
+  // اکسل، سود سهامشون تا امروز هم همزمان به‌عنوان یک تراکنش DIVIDEND ثبت می‌شه (quantity*2)
+  const applyDividend = formData.get('applyDividend') === 'true'
 
   if (!file) return jsonError('فایل یافت نشد', 400)
   if (!mappingsStr || !startRowStr) return jsonError('پارامترهای ورود ناقص است', 400)
@@ -75,7 +80,7 @@ export async function POST(req: NextRequest) {
 
   for (let i = 0; i < result.data.length; i++) {
     const row = result.data[i]
-    const rowNumber = startRow + i
+    const rowNumber = result.rows[i]
 
     if (!row.nationalCode && !row.personnelCode) {
       errors.push({ row: rowNumber, message: 'کد ملی یا کد پرسنلی الزامی است', data: row })
@@ -98,20 +103,35 @@ export async function POST(req: NextRequest) {
       continue
     }
 
+    // در حالت دو برابرسازی، «سود سهام تا امروز» هم همزمان به تعداد ستون اکسل اضافه می‌شه —
+    // عدد نهایی باید صحیح باشه (مثلاً ۳.۵ * ۲ = ۷ درسته، ولی ۳.۳ * ۲ = ۶.۶ رد می‌شه)
+    const effectiveQuantity = applyDividend ? row.quantity * 2 : row.quantity
+    if (!Number.isInteger(effectiveQuantity)) {
+      errors.push({
+        row: rowNumber,
+        message: applyDividend
+          ? `تعداد سهام (${row.quantity}) پس از دو برابرسازی صحیح نمی‌شود (${effectiveQuantity}) — این ردیف را دستی وارد کنید`
+          : `تعداد سهام باید عدد صحیح باشد: ${row.quantity}`,
+        data: row,
+      })
+      continue
+    }
+
     const { previousQuantity, diff } = await db.$transaction((tx) =>
       setShareQuantity(tx, {
         organizationId: personnel.organizationId,
         personnelId: personnel.id,
-        quantity: row.quantity,
+        quantity: effectiveQuantity,
         adminUserId: user.id,
+        paymentMethod: applyDividend ? 'DIVIDEND' : 'MANUAL_ADMIN',
       }),
     )
 
     const personnelName = `${personnel.firstName} ${personnel.lastName}`
     if (diff !== 0) {
-      updated.push({ personnelId: personnel.id, personnelName, previousQuantity, quantity: row.quantity })
+      updated.push({ personnelId: personnel.id, personnelName, previousQuantity, quantity: effectiveQuantity })
     } else {
-      unchanged.push({ personnelId: personnel.id, personnelName, quantity: row.quantity })
+      unchanged.push({ personnelId: personnel.id, personnelName, quantity: effectiveQuantity })
     }
   }
 

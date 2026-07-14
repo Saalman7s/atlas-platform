@@ -269,6 +269,9 @@ model Personnel {
   organizationId String
   personnelCode  String?
   nationalCode   String?
+  serialNumber   String?         // شماره مسلسل (فایل سهامداران)
+  membershipNumber String?       // شماره عضویت تعاونی
+  idBookletNumber String?        // شماره شناسنامه (ش‌ش) — با nationalCode متفاوت است
   firstName      String
   lastName       String
   fatherName     String?
@@ -596,9 +599,10 @@ model SharePurchase {
   shareId       String
   quantity      Int
   unitPrice     Decimal             @db.Decimal(15, 0)
+  feeAmount     Decimal             @default(0) @db.Decimal(15, 0) // کارمزد صدور سهام (فقط برای ZIBAL)
   totalAmount   Decimal             @db.Decimal(15, 0)
   status        SharePurchaseStatus @default(PENDING)
-  paymentMethod String              @default("ZIBAL") // ZIBAL یا MANUAL_ADMIN
+  paymentMethod String              @default("ZIBAL") // ZIBAL یا MANUAL_ADMIN یا DIVIDEND
   trackId       String?             @unique
   refNumber     String?
   createdById   String?             // فقط برای MANUAL_ADMIN — کدام مدیر تخصیص داده

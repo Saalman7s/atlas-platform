@@ -12,6 +12,7 @@ import { BuySharesDialog } from './buy-shares-dialog'
 interface ShareData {
   quantity: number
   unitPrice: number
+  issuanceFee: number
   totalValue: string
   maxPurchasable: number
 }
@@ -81,6 +82,12 @@ export function SharePlanCard({ share }: { share: ShareData | undefined }) {
               </span>
               <Progress value={usagePercent} />
             </div>
+
+            <div className="rounded-lg bg-accent/50 border border-dashed border-input px-4 py-3 text-sm text-secondary-foreground">
+              طبق تصمیم هیئت‌مدیره، سود سهام شما تا امروز به موجودی سهامتان اضافه شد و اکنون همه‌ی
+              پرسنل می‌توانند سهام خود را تا سقف ۲۰ سهم افزایش دهند. برای صدور سهام مبلغ ۵۰ هزار
+              تومان کارمزد در نظر گرفته می‌شود.
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -89,6 +96,7 @@ export function SharePlanCard({ share }: { share: ShareData | undefined }) {
         <BuySharesDialog
           maxPurchasable={maxPurchasable}
           unitPrice={share?.unitPrice ?? 1_000_000}
+          issuanceFee={share?.issuanceFee ?? 500_000}
           onClose={() => setShowBuy(false)}
         />
       )}

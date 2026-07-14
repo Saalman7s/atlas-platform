@@ -18,7 +18,7 @@ import { FileUploadZone, ColumnMappingTable, PreviewTable } from '@/components/s
 import { toast } from 'sonner'
 import { KeenIcon } from '@atlas/ui'
 import { analyzeExcelFile, type DetectedColumn, type SheetInfo } from '@atlas/excel-import'
-import { Alert, AlertDescription } from '@atlas/ui'
+import { Alert, AlertDescription, AlertIcon } from '@atlas/ui'
 import { Label } from '@atlas/ui'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import { Checkbox } from '@atlas/ui'
@@ -28,9 +28,13 @@ import { employmentTypeLabels } from '@/lib/constants/personnel'
 const PERSONNEL_FIELDS = [
   { value: 'personnelCode', label: 'کد پرسنلی', required: false },
   { value: 'nationalCode', label: 'کد ملی', required: false },
+  { value: 'serialNumber', label: 'شماره مسلسل', required: false },
+  { value: 'membershipNumber', label: 'شماره عضویت', required: false },
+  { value: 'idBookletNumber', label: 'شماره شناسنامه (ش‌ش)', required: false },
   { value: 'firstName', label: 'نام', required: true },
   { value: 'lastName', label: 'نام خانوادگی', required: true },
   { value: 'fatherName', label: 'نام پدر', required: false },
+  { value: 'birthDate', label: 'تاریخ تولد (شمسی، مثل 1359/09/18)', required: false },
   { value: 'mobile', label: 'موبایل', required: false },
   { value: 'phone', label: 'تلفن', required: false },
   { value: 'email', label: 'ایمیل', required: false },
@@ -354,7 +358,7 @@ export default function PersonnelBulkImportPage() {
                   <div className="flex items-center space-x-2 space-x-reverse mt-3">
                     <RadioGroupItem value="UPDATE" id="mode-update" />
                     <Label htmlFor="mode-update" className="cursor-pointer">
-                      آپدیت (UPDATE) — فقط رکوردهای موجود آپدیت شوند (با کد ملی یا کد پرسنلی)
+                      آپدیت (UPDATE) — فقط رکوردهای موجود آپدیت شوند (با کد ملی، کد پرسنلی یا نام و نام‌خانوادگی)
                     </Label>
                   </div>
                   <div className="flex items-center space-x-2 space-x-reverse mt-3">
@@ -381,8 +385,18 @@ export default function PersonnelBulkImportPage() {
                 <Alert className="mt-4">
                   <AlertDescription>
                     {importMode === 'CREATE' && 'رکوردهای جدید با اطلاعات اکسل ایجاد می‌شوند. اگر کد ملی یا کد پرسنلی تکراری باشد، خطا می‌دهد.'}
-                    {importMode === 'UPDATE' && 'رکوردهای موجود با کد ملی یا کد پرسنلی پیدا شده و فقط فیلدهای خالی پر می‌شوند (مگر اینکه جایگزینی اجباری فعال باشد).'}
-                    {importMode === 'UPSERT' && 'اگر رکورد با کد ملی یا کد پرسنلی پیدا شد آپدیت می‌شود، وگرنه رکورد جدید ایجاد می‌شود.'}
+                    {importMode === 'UPDATE' && 'رکورد موجود ابتدا با کد ملی یا کد پرسنلی، و در صورت نبود این‌ها با تطبیق نام و نام‌خانوادگی پیدا می‌شود و فقط فیلدهای خالی پر می‌شوند (مگر اینکه جایگزینی اجباری فعال باشد).'}
+                    {importMode === 'UPSERT' && 'رکورد موجود ابتدا با کد ملی یا کد پرسنلی، و در صورت نبود این‌ها با تطبیق نام و نام‌خانوادگی پیدا می‌شود؛ اگر پیدا شد آپدیت، وگرنه رکورد جدید ایجاد می‌شود.'}
+                  </AlertDescription>
+                </Alert>
+
+                <Alert className="mt-4" variant="info">
+                  <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
+                  <AlertDescription>
+                    نام، نام خانوادگی، نام پدر، سمت، شهر محل کار، نام بانک و شماره مسلسل به‌صورت خودکار
+                    نرمال‌سازی می‌شوند (حروف و ارقام عربی به فارسی تبدیل می‌شود) — پیش از تطبیق نام برای
+                    جلوگیری از رکورد تکراری، بهتر است از تب «ابزارها» در تنظیمات سامانه، دکمه‌ی «اصلاح
+                    حروف عربی همه‌ی پرسنل» را یک‌بار روی داده‌های موجود اجرا کنید.
                   </AlertDescription>
                 </Alert>
               </CardContent>

@@ -44,7 +44,7 @@ export default async function DashboardPage() {
   let teamsData: Array<{ id: string; name: string; amount: number; status: string; statusVariant: 'success' | 'warning' | 'destructive' | 'secondary'; date: Date }>
   let installmentsCount: number
   let remainingAmount: number
-  // نمودار «سود/زیان ماهانه» برای پرسنل فقط برای سهامداران تعاونی نشون داده
+  // نمودار «تراز مالی ماهانه» برای پرسنل فقط برای سهامداران تعاونی نشون داده
   // می‌شه؛ بقیه یک کاور با پیام «مخصوص سهامداران» می‌بینن. برای مدیر (دید
   // سازمانی) همیشه باز است.
   let showEarningsCover = false

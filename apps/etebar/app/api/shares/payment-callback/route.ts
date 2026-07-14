@@ -19,17 +19,27 @@ export async function GET(req: NextRequest) {
   const purchase = await db.sharePurchase.findUnique({ where: { trackId } })
   if (!purchase) return NextResponse.redirect(failUrl)
 
+  // خرید سهام و کارمزد صدور دو رکورد مجزا هستن ولی با یک پرداخت زیبال تسویه می‌شن
+  const feeTrackId = `${trackId}:fee`
+  const feePurchase = await db.sharePurchase.findUnique({ where: { trackId: feeTrackId } })
+
   // idempotency: اگر قبلاً موفق پردازش شده، دوباره verify نکن
   if (purchase.status === 'PAID') return NextResponse.redirect(successUrl)
 
   if (successParam != null && Number(successParam) !== 1) {
-    await db.sharePurchase.update({ where: { id: purchase.id }, data: { status: 'FAILED' } })
+    await db.sharePurchase.updateMany({
+      where: { id: { in: [purchase.id, feePurchase?.id].filter((id): id is string => !!id) } },
+      data: { status: 'FAILED' },
+    })
     return NextResponse.redirect(failUrl)
   }
 
   const verifyResult = await verifyZibalPayment(trackId)
   if (!verifyResult.paid) {
-    await db.sharePurchase.update({ where: { id: purchase.id }, data: { status: 'FAILED' } })
+    await db.sharePurchase.updateMany({
+      where: { id: { in: [purchase.id, feePurchase?.id].filter((id): id is string => !!id) } },
+      data: { status: 'FAILED' },
+    })
     return NextResponse.redirect(failUrl)
   }
 
@@ -42,6 +52,12 @@ export async function GET(req: NextRequest) {
       where: { id: purchase.shareId },
       data: { quantity: { increment: purchase.quantity } },
     })
+    if (feePurchase) {
+      await tx.sharePurchase.update({
+        where: { id: feePurchase.id },
+        data: { status: 'PAID', refNumber: verifyResult.refNumber, paidAt: new Date() },
+      })
+    }
   })
 
   return NextResponse.redirect(successUrl)

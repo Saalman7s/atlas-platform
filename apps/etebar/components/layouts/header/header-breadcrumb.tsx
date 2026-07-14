@@ -2,15 +2,30 @@
 
 import { Fragment, useMemo } from 'react'
 import { usePathname } from 'next/navigation'
-import { ChevronRight } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import { sidebarMenu, MenuItem } from '@/config/menu'
 import { useMenu } from '@/hooks/use-menu'
 import { cn } from '@/lib/utils'
 
+/** نام کوتاه سامانه — همون رشته‌ای که در متادیتای <title> صفحات استفاده می‌شود (layout.tsx) */
+const SYSTEM_NAME = 'اعتبار'
+
+/**
+ * زیرصفحاتی که در sidebarMenu نیستن (چون سرشون یک لینک مستقیمه، نه آکاردئون) ولی باید
+ * یک سگمنت آخر به breadcrumb اضافه کنن — کلید، pathname دقیق صفحه است.
+ */
+const EXTRA_BREADCRUMB_SEGMENTS: Record<string, string> = {
+  '/dashboard/my-shares/transactions': 'تراکنش‌ها',
+}
+
 export function HeaderBreadcrumb() {
   const pathname = usePathname()
   const { getBreadcrumb } = useMenu(pathname)
-  const items = useMemo(() => getBreadcrumb(sidebarMenu), [getBreadcrumb])
+  const items = useMemo(() => {
+    const base: MenuItem[] = [{ title: SYSTEM_NAME }, ...getBreadcrumb(sidebarMenu)]
+    const extra = EXTRA_BREADCRUMB_SEGMENTS[pathname]
+    return extra ? [...base, { title: extra }] : base
+  }, [getBreadcrumb, pathname])
 
   if (items.length === 0) return null
 
@@ -24,7 +39,7 @@ export function HeaderBreadcrumb() {
               {item.title}
             </span>
             {!last && (
-              <ChevronRight className="size-3.5 text-muted-foreground" />
+              <ChevronLeft className="size-3.5 text-muted-foreground" />
             )}
           </Fragment>
         )

@@ -69,8 +69,11 @@ export function toGregorian(jYear: number, jMonth: number, jDay: number): { year
   // این کتابخانه همان کتابخانه‌ای است که در JalaliDatePicker استفاده می‌شود
   try {
     // استفاده از import داینامیک در سمت سرور
+    // نکته: کالندرهای react-date-object (بر خلاف خودِ DateObject) با .default اکسپورت نمی‌شن —
+    // قبلاً اینجا `.default` اضافه اشتباهاً باعث می‌شد calendar همیشه undefined بشه و DateObject
+    // بی‌صدا به gregorian fallback کنه، یعنی عملاً هیچ تبدیلی انجام نمی‌شد (اعداد شمسی/میلادی قاطی می‌شدن)
     const DateObject = require('react-date-object').default
-    const persian = require('react-date-object/calendars/persian').default
+    const persian = require('react-date-object/calendars/persian')
     
     const jalaliDate = new DateObject({
       year: jYear,

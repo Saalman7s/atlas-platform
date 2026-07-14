@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
-import { getMaxPurchasableShares, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
+import { getMaxPurchasableShares, SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
 import { requestZibalPayment } from '@/lib/zibal'
 
 const purchaseSchema = z.object({
@@ -43,14 +43,30 @@ export async function POST(req: NextRequest) {
     data: { organizationId: personnel.organizationId, personnelId: personnel.id, quantity: 0 },
   })
 
-  const totalAmount = parsed.data.quantity * SHARE_UNIT_PRICE_RIAL
+  const sharesAmount = parsed.data.quantity * SHARE_UNIT_PRICE_RIAL
+  const totalAmount = sharesAmount + SHARE_ISSUANCE_FEE_RIAL
 
+  // دو رکورد مجزا: یکی برای خرید سهام، یکی برای کارمزد صدور — تا در تاریخچه‌ی تراکنش‌ها
+  // جدا از هم دیده بشن، هرچند هر دو با یک پرداخت زیبال تسویه می‌شن (به هم با trackId:fee لینک می‌شن)
   const purchase = await db.sharePurchase.create({
     data: {
       shareId: shareRecord.id,
       quantity: parsed.data.quantity,
       unitPrice: SHARE_UNIT_PRICE_RIAL,
-      totalAmount,
+      feeAmount: 0,
+      totalAmount: sharesAmount,
+      status: 'PENDING',
+      paymentMethod: 'ZIBAL',
+    },
+  })
+
+  const feePurchase = await db.sharePurchase.create({
+    data: {
+      shareId: shareRecord.id,
+      quantity: 0,
+      unitPrice: 0,
+      feeAmount: SHARE_ISSUANCE_FEE_RIAL,
+      totalAmount: SHARE_ISSUANCE_FEE_RIAL,
       status: 'PENDING',
       paymentMethod: 'ZIBAL',
     },
@@ -60,16 +76,20 @@ export async function POST(req: NextRequest) {
   const zibalResult = await requestZibalPayment({
     amountRial: totalAmount,
     callbackUrl,
-    description: `خرید ${parsed.data.quantity} سهم تعاونی`,
+    description: `خرید ${parsed.data.quantity} سهم تعاونی + کارمزد صدور`,
     orderId: purchase.id,
   })
 
   if (!zibalResult.ok || !zibalResult.trackId || !zibalResult.paymentUrl) {
-    await db.sharePurchase.update({ where: { id: purchase.id }, data: { status: 'FAILED' } })
+    await db.sharePurchase.updateMany({
+      where: { id: { in: [purchase.id, feePurchase.id] } },
+      data: { status: 'FAILED' },
+    })
     return jsonError(zibalResult.error ?? 'خطا در اتصال به درگاه پرداخت', 502)
   }
 
   await db.sharePurchase.update({ where: { id: purchase.id }, data: { trackId: zibalResult.trackId } })
+  await db.sharePurchase.update({ where: { id: feePurchase.id }, data: { trackId: `${zibalResult.trackId}:fee` } })
 
   return NextResponse.json({ success: true, data: { paymentUrl: zibalResult.paymentUrl } }, { status: 201 })
 }

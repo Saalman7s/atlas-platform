@@ -205,7 +205,7 @@ const EarningsChart = ({ monthsData }: IEarningsChartProps) => {
   return (
     <Card className="h-full">
       <CardHeader>
-        <CardTitle>سود/زیان ماهانه</CardTitle>
+        <CardTitle>تراز مالی ماهانه تعاونی</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col justify-end items-stretch grow px-3 py-1">
         <ApexChart

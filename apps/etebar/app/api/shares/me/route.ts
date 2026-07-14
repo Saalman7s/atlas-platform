@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
-import { getMaxPurchasableShares, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
+import { getMaxPurchasableShares, SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
 
 /** GET /api/shares/me — اطلاعات سهام کاربر لاگین‌کرده (پرسنل) */
 export async function GET() {
@@ -22,7 +22,7 @@ export async function GET() {
 
   const share = await db.share.findUnique({
     where: { personnelId: personnel.id },
-    include: { purchases: { orderBy: { createdAt: 'desc' }, take: 20 } },
+    include: { purchases: { orderBy: { createdAt: 'desc' }, take: 50 } },
   })
 
   const quantity = share?.quantity ?? 0
@@ -34,12 +34,14 @@ export async function GET() {
       personnelId: personnel.id,
       quantity,
       unitPrice: SHARE_UNIT_PRICE_RIAL,
+      issuanceFee: SHARE_ISSUANCE_FEE_RIAL,
       totalValue: toDecimalString(quantity * SHARE_UNIT_PRICE_RIAL),
       maxPurchasable,
       purchases: (share?.purchases ?? []).map((p) => ({
         id: p.id,
         quantity: p.quantity,
         unitPrice: toDecimalString(p.unitPrice),
+        feeAmount: toDecimalString(p.feeAmount),
         totalAmount: toDecimalString(p.totalAmount),
         status: p.status,
         paymentMethod: p.paymentMethod,
