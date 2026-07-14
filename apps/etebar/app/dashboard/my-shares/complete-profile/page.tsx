@@ -1,0 +1,259 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { Label } from '@atlas/ui'
+import { Textarea } from '@atlas/ui'
+import { FileUpload } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
+import { Alert, AlertDescription } from '@atlas/ui'
+import { JalaliDatePicker } from '@atlas/persian-date'
+
+interface ProfileData {
+  firstName: string
+  lastName: string
+  nationalCode: string | null
+  mobile: string | null
+  fatherName: string | null
+  birthDate: string | null
+  birthPlace: string | null
+  idBookletNumber: string | null
+  phone: string | null
+  emergencyPhone: string | null
+  address: string | null
+  postalCode: string | null
+  idBookletImageUrl: string | null
+  nationalCardImageUrl: string | null
+  profileComplete: boolean
+  missingFields: string[]
+}
+
+export default function CompleteProfilePage() {
+  const router = useRouter()
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [profile, setProfile] = useState<ProfileData | null>(null)
+
+  const [fatherName, setFatherName] = useState('')
+  const [birthDate, setBirthDate] = useState('')
+  const [birthPlace, setBirthPlace] = useState('')
+  const [idBookletNumber, setIdBookletNumber] = useState('')
+  const [phone, setPhone] = useState('')
+  const [emergencyPhone, setEmergencyPhone] = useState('')
+  const [address, setAddress] = useState('')
+  const [postalCode, setPostalCode] = useState('')
+  const [idBookletImageUrl, setIdBookletImageUrl] = useState('')
+  const [nationalCardImageUrl, setNationalCardImageUrl] = useState('')
+
+  useEffect(() => {
+    fetch('/api/personnel/me')
+      .then((r) => r.json())
+      .then((res) => {
+        if (!res.success) { toast.error(res.error ?? 'خطا در دریافت اطلاعات'); return }
+        const d = res.data as ProfileData
+        setProfile(d)
+        setFatherName(d.fatherName ?? '')
+        setBirthDate(d.birthDate ? d.birthDate.slice(0, 10) : '')
+        setBirthPlace(d.birthPlace ?? '')
+        setIdBookletNumber(d.idBookletNumber ?? '')
+        setPhone(d.phone ?? '')
+        setEmergencyPhone(d.emergencyPhone ?? '')
+        setAddress(d.address ?? '')
+        setPostalCode(d.postalCode ?? '')
+        setIdBookletImageUrl(d.idBookletImageUrl ?? '')
+        setNationalCardImageUrl(d.nationalCardImageUrl ?? '')
+      })
+      .catch(() => toast.error('خطا در دریافت اطلاعات'))
+      .finally(() => setLoading(false))
+  }, [])
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    setSaving(true)
+    try {
+      const res = await fetch('/api/personnel/me', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fatherName,
+          birthDate: birthDate || null,
+          birthPlace,
+          idBookletNumber,
+          phone: phone || null,
+          emergencyPhone,
+          address,
+          postalCode,
+          idBookletImageUrl: idBookletImageUrl || null,
+          nationalCardImageUrl: nationalCardImageUrl || null,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) throw new Error(data.error || 'خطا در ذخیره اطلاعات')
+
+      if (data.data.profileComplete) {
+        toast.success('اطلاعات شما تکمیل شد — اکنون می‌توانید سهم خریداری کنید')
+        router.push('/dashboard/my-shares')
+      } else {
+        toast.success('اطلاعات ذخیره شد')
+        toast.info(`فیلدهای باقی‌مانده: ${data.data.missingFields.join('، ')}`)
+      }
+    } catch (error: any) {
+      toast.error(error.message || 'خطا در ذخیره اطلاعات')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Container>
+      <Toolbar>
+        <ToolbarHeading>
+          <ToolbarTitle>تکمیل اطلاعات عضویت تعاونی</ToolbarTitle>
+        </ToolbarHeading>
+      </Toolbar>
+
+      <Container className="max-w-3xl">
+        {loading ? (
+          <div className="grid gap-5">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-64 w-full rounded-xl" />
+          </div>
+        ) : !profile ? (
+          <Alert variant="destructive">
+            <AlertDescription>اطلاعات پرسنلی شما یافت نشد — با مدیریت تماس بگیرید</AlertDescription>
+          </Alert>
+        ) : (
+          <>
+            <Alert variant="info" className="mb-5">
+              <AlertDescription>
+                طبق فرم درخواست عضویت در تعاونی، برای فعال‌شدن امکان خرید سهم باید این اطلاعات تکمیل شود.
+                فیلدهایی که از قبل در سامانه ثبت شده‌اند از قبل پر شده‌اند.
+              </AlertDescription>
+            </Alert>
+
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>مشخصات درخواست‌کننده</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label>نام</Label>
+                      <Input value={profile.firstName} disabled />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>نام خانوادگی</Label>
+                      <Input value={profile.lastName} disabled />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label>کد ملی</Label>
+                      <Input value={profile.nationalCode ?? ''} disabled dir="ltr" className="text-left" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>تلفن همراه</Label>
+                      <Input value={profile.mobile ?? ''} disabled dir="ltr" className="text-left" />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="fatherName" variant="primary">نام پدر</Label>
+                      <Input id="fatherName" value={fatherName} onChange={(e) => setFatherName(e.target.value)} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="idBookletNumber" variant="primary">شماره شناسنامه</Label>
+                      <Input id="idBookletNumber" value={idBookletNumber} onChange={(e) => setIdBookletNumber(e.target.value)} dir="ltr" className="text-left" />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label variant="primary">تاریخ تولد</Label>
+                      <JalaliDatePicker value={birthDate} onChange={setBirthDate} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="birthPlace" variant="primary">محل تولد</Label>
+                      <Input id="birthPlace" value={birthPlace} onChange={(e) => setBirthPlace(e.target.value)} />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="phone" variant="primary">تلفن ثابت (اختیاری)</Label>
+                      <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} dir="ltr" className="text-left" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="emergencyPhone" variant="primary">تلفن ضروری</Label>
+                      <Input id="emergencyPhone" value={emergencyPhone} onChange={(e) => setEmergencyPhone(e.target.value)} dir="ltr" className="text-left" />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="address" variant="primary">آدرس منزل</Label>
+                    <Textarea id="address" value={address} onChange={(e) => setAddress(e.target.value)} rows={3} />
+                  </div>
+
+                  <div className="space-y-1.5 max-w-56">
+                    <Label htmlFor="postalCode" variant="primary">کد پستی</Label>
+                    <Input id="postalCode" value={postalCode} onChange={(e) => setPostalCode(e.target.value)} dir="ltr" className="text-left" maxLength={10} />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>مدارک</CardTitle>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label variant="primary">تصویر شناسنامه</Label>
+                    <FileUpload
+                      bucket="personnel"
+                      folder="membership-docs"
+                      accept="image/*,application/pdf"
+                      maxSize={10}
+                      value={idBookletImageUrl}
+                      autoUpload
+                      onUploadComplete={(url) => setIdBookletImageUrl(url)}
+                      label="آپلود تصویر شناسنامه"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label variant="primary">تصویر کارت ملی</Label>
+                    <FileUpload
+                      bucket="personnel"
+                      folder="membership-docs"
+                      accept="image/*,application/pdf"
+                      maxSize={10}
+                      value={nationalCardImageUrl}
+                      autoUpload
+                      onUploadComplete={(url) => setNationalCardImageUrl(url)}
+                      label="آپلود تصویر کارت ملی"
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <div className="flex justify-end">
+                <Button type="submit" variant="primary" disabled={saving}>
+                  {saving ? <KeenIcon icon="loading" className="animate-spin" /> : null}
+                  ذخیره اطلاعات
+                </Button>
+              </div>
+            </form>
+          </>
+        )}
+      </Container>
+    </Container>
+  )
+}

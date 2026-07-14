@@ -2,10 +2,13 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { Badge } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { Card, CardContent } from '@atlas/ui'
 import { Progress } from '@atlas/ui'
+import { Alert, AlertDescription, AlertIcon } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { formatNumber } from '@/lib/utils/format'
 import { BuySharesDialog } from './buy-shares-dialog'
 
@@ -15,6 +18,8 @@ interface ShareData {
   issuanceFee: number
   totalValue: string
   maxPurchasable: number
+  profileComplete: boolean
+  missingProfileFields: string[]
 }
 
 export function SharePlanCard({ share }: { share: ShareData | undefined }) {
@@ -54,13 +59,26 @@ export function SharePlanCard({ share }: { share: ShareData | undefined }) {
               <div className="flex gap-2.5">
                 <Button
                   variant="primary"
-                  disabled={maxPurchasable === 0}
+                  disabled={maxPurchasable === 0 || !(share?.profileComplete ?? true)}
                   onClick={() => setShowBuy(true)}
                 >
                   خرید سهم
                 </Button>
               </div>
             </div>
+
+            {share && !share.profileComplete && (
+              <Alert variant="warning">
+                <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
+                <AlertDescription>
+                  برای فعال‌شدن امکان خرید سهم، ابتدا باید اطلاعات عضویت خود را تکمیل کنید
+                  (فیلدهای باقی‌مانده: {share.missingProfileFields.join('، ')}).{' '}
+                  <Link href="/dashboard/my-shares/complete-profile" className="font-medium underline">
+                    تکمیل اطلاعات
+                  </Link>
+                </AlertDescription>
+              </Alert>
+            )}
 
             <div className="flex items-center flex-wrap gap-2 lg:gap-5">
               {pills.map((pill, index) => (

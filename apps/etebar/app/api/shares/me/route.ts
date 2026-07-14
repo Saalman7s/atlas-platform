@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
 import { getMaxPurchasableShares, SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
+import { getMissingProfileFields, isProfileComplete } from '@/lib/utils/personnel-profile'
 
 /** GET /api/shares/me — اطلاعات سهام کاربر لاگین‌کرده (پرسنل) */
 export async function GET() {
@@ -16,7 +17,6 @@ export async function GET() {
       ],
       deletedAt: null,
     },
-    select: { id: true },
   })
   if (!personnel) return jsonError('رکورد پرسنلی برای حساب شما یافت نشد', 404)
 
@@ -37,6 +37,8 @@ export async function GET() {
       issuanceFee: SHARE_ISSUANCE_FEE_RIAL,
       totalValue: toDecimalString(quantity * SHARE_UNIT_PRICE_RIAL),
       maxPurchasable,
+      profileComplete: isProfileComplete(personnel),
+      missingProfileFields: getMissingProfileFields(personnel),
       purchases: (share?.purchases ?? []).map((p) => ({
         id: p.id,
         quantity: p.quantity,

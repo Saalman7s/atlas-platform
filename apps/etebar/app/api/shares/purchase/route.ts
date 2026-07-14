@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
 import { getMaxPurchasableShares, SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
+import { isProfileComplete } from '@/lib/utils/personnel-profile'
 import { requestZibalPayment } from '@/lib/zibal'
 
 const purchaseSchema = z.object({
@@ -27,6 +28,10 @@ export async function POST(req: NextRequest) {
     },
   })
   if (!personnel) return jsonError('رکورد پرسنلی برای حساب شما یافت نشد', 404)
+
+  if (!isProfileComplete(personnel)) {
+    return jsonError('برای خرید سهم ابتدا باید اطلاعات عضویت خود را تکمیل کنید', 400)
+  }
 
   const parsed = purchaseSchema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)

@@ -276,10 +276,14 @@ model Personnel {
   lastName       String
   fatherName     String?
   birthDate      DateTime?
+  birthPlace     String?         // محل تولد (فرم عضویت تعاونی)
   gender         Gender?
   mobile         String?
   phone          String?
+  emergencyPhone String?         // تلفن ضروری/اضطراری (فرم عضویت تعاونی)
   email          String?
+  idBookletImageUrl   String?    // تصویر شناسنامه (فرم عضویت تعاونی)
+  nationalCardImageUrl String?   // تصویر کارت ملی (فرم عضویت تعاونی)
   organizationalUnitId String?
   position       String?
   employmentType EmploymentType?

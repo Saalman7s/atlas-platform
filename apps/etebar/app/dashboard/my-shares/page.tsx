@@ -18,6 +18,8 @@ interface ShareData {
   issuanceFee: number
   totalValue: string
   maxPurchasable: number
+  profileComplete: boolean
+  missingProfileFields: string[]
   purchases: {
     id: string
     quantity: number
