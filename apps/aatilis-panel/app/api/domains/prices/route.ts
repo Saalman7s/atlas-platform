@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '../../auth/[...nextauth]/auth-options';
-import { iranServerClient } from '@/lib/apis/iranserver';
+import { iranServerClient } from '@aatilis/iranserver';
 
 export const runtime = 'nodejs';
 // Cache prices for 1 hour (they don't change often)

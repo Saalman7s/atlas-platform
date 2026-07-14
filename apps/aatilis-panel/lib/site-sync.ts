@@ -23,7 +23,7 @@ import {
   type AaPanelSite,
   type AaPanelWpSite,
   type AaPanelDatabase,
-} from '@/lib/aapanel-client';
+} from '@aatilis/aapanel';
 import { executeSSHCommand, resolvePrivateKey } from '@/lib/ssh-client';
 
 // ─── Constants ────────────────────────────────────────────────────────────────

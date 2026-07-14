@@ -328,9 +328,9 @@ importers:
       '@aatilis/monitoring':
         specifier: workspace:*
         version: link:../../packages/aatilis/monitoring
-      '@aatilis/sms':
+      '@aatilis/woocommerce':
         specifier: workspace:*
-        version: link:../../packages/aatilis/sms
+        version: link:../../packages/aatilis/woocommerce
       '@aatilis/zibal':
         specifier: workspace:*
         version: link:../../packages/aatilis/zibal
@@ -346,12 +346,15 @@ importers:
       '@atlas/s3':
         specifier: workspace:*
         version: link:../../packages/core/s3
+      '@atlas/sms':
+        specifier: workspace:*
+        version: link:../../packages/core/sms
       '@atlas/types':
         specifier: workspace:*
         version: link:../../packages/core/types
       '@atlas/ui':
         specifier: workspace:*
-        version: file:packages/core/ui(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(i18next@25.10.10(typescript@5.9.3))(react-date-object@2.1.9)(react-i18next@15.7.4(i18next@25.10.10(typescript@5.9.3))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3))(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))
+        version: link:../../packages/core/ui
       '@atlas/wp':
         specifier: workspace:*
         version: link:../../packages/core/wp
@@ -464,8 +467,8 @@ importers:
         specifier: ~13.0.3
         version: 13.0.6
       i18next:
-        specifier: ^25.2.1
-        version: 25.10.10(typescript@5.9.3)
+        specifier: ^26.0.10
+        version: 26.2.0(typescript@5.9.3)
       i18next-browser-languagedetector:
         specifier: ^8.2.1
         version: 8.2.1
@@ -527,8 +530,8 @@ importers:
         specifier: ~7.71.1
         version: 7.71.1(react@19.2.4)
       react-i18next:
-        specifier: ^15.5.3
-        version: 15.7.4(i18next@25.10.10(typescript@5.9.3))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3)
+        specifier: ^17.0.7
+        version: 17.0.8(i18next@26.2.0(typescript@5.9.3))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3)
       react-leaflet:
         specifier: ^5.0.0
         version: 5.0.0(leaflet@1.9.4)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -1438,11 +1441,7 @@ importers:
         specifier: ~6.0.3
         version: 6.0.3
 
-  packages/aatilis/sms:
-    dependencies:
-      axios:
-        specifier: ~1.13.5
-        version: 1.13.6
+  packages/aatilis/woocommerce:
     devDependencies:
       '@types/node':
         specifier: ^25.3.0
@@ -1570,7 +1569,7 @@ importers:
         specifier: ^0.18.5
         version: 0.18.5
       zod:
-        specifier: '>=3'
+        specifier: '>=4'
         version: 4.3.6
     devDependencies:
       '@types/node':

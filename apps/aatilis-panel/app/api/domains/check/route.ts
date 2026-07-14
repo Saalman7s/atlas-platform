@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { iranServerClient } from '@/lib/apis/iranserver';
+import { iranServerClient } from '@aatilis/iranserver';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/auth-options';
 

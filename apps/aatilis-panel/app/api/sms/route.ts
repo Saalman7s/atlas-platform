@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/auth-options';
 import prisma from '@/lib/prisma';
+import { sendSMS } from '@/lib/sms';
 
 export const runtime = 'nodejs';
 
@@ -89,21 +90,36 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Log SMS (TODO: integrate with SMS.ir)
     const smsLog = await prisma.sMSLog.create({
       data: {
         userId: session.user.id,
         phoneNumber,
         message: finalMessage,
-        status: 'PENDING', // Will be updated by payment/API
-        provider: 'sms-ir',
+        status: 'PENDING',
+        provider: 'SMS_IR',
       },
     });
 
+    const result = await sendSMS(phoneNumber, finalMessage);
+
+    const updatedLog = await prisma.sMSLog.update({
+      where: { id: smsLog.id },
+      data: result.success
+        ? { status: 'SENT', sentAt: new Date() }
+        : { status: 'FAILED' },
+    });
+
+    if (!result.success) {
+      return NextResponse.json(
+        { error: result.error || 'Failed to send SMS', smsLog: updatedLog },
+        { status: 502 },
+      );
+    }
+
     return NextResponse.json({
       success: true,
-      smsLog,
-      message: 'SMS queued for sending',
+      smsLog: updatedLog,
+      message: 'SMS sent',
     });
   } catch (error) {
     console.error('Send SMS error:', error);

@@ -12,11 +12,16 @@ port 3005)
 
 ## Current Status
 - **App Location**: `apps/aatilis-panel/`
-- **Database**: `aatilis_db` (18 tables created)
+- **Database**: `aatilis_db` (18 tables, واقعاً ساخته و migrate شد در فاز ۳ — قبلاً فقط ادعا شده بود، وجود نداشت)
 - **Prisma Client**: `@prisma/aatilis-client`
-- **Docker Container**: `atlas-aatilis-panel-dev` (Running, Ready in 934ms)
-- **URL**: http://localhost:3005 (redirects to /signin)
-- **No errors in logs**
+- **Docker Container**: `atlas-aatilis-panel-dev` (Running)
+- **URL**: http://localhost:3005 — signin/dashboard/signout تست شد و کار می‌کند
+- **Admin seed**: `admin@aatilis.ir` (`packages/core/database/prisma/aatilis/seed.ts`)
+- **No errors in logs**, hydration bug در `providers/i18n-provider.tsx` رفع شد
+
+## Completed Phases (به‌روزرسانی)
+- ✅ **Phase 3 (بخشی)**: Auth + env + hydration fix + i18next version bump — جزئیات کامل: [`docs/aatilis-panel/migration/PHASE_03_SUMMARY.md`](../migration/PHASE_03_SUMMARY.md)
+- ✅ **Zibal / SMS.ir / WooCommerce webhook**: پیاده‌سازی شد (پایین رو ببین) — بررسی کامل UI routes و Dockerfile production هنوز باز هستن.
 
 ## Documentation
 Read these files first:
@@ -26,22 +31,17 @@ Read these files first:
 4. `docs/etebar/` - الگوی مرجع برای پیاده‌سازی
 5. `docs/core/AGENT_TEMPLATE.md` - قوانین UI و Metronic
 
-## Next Tasks (Phase 3)
-1. **Authentication Setup**
-    - پیکربندی NextAuth با `@atlas/auth`
-    - ایجاد seed script برای admin user
-    - تست login flow
+## Next Tasks (باقی‌مانده از فاز ۳ + بعد)
+1. ✅ ~~Zibal / SMS.ir / WooCommerce webhook~~ — پیاده‌سازی شد:
+   - **Zibal**: `@aatilis/zibal` (الگو مشترک با `apps/etebar/lib/zibal.ts`) + `app/api/payment/zibal/{request,verify}` — روی `PluginPurchase`/`DesignOrder` کار می‌کنه (فیلدهای `zarinpalRef/zarinpalTrack` به `zibalTrackId/zibalRefNumber` تغییر نام دادن، migration `zibal_payment_fields`). با merchant sandbox رسمی `zibal` تست end-to-end شد (request واقعی trackId/paymentUrl گرفت، verify واقعی unpaid رو درست تشخیص داد).
+   - **SMS.ir**: به‌جای پکیج تکراری `@aatilis/sms` (که فقط placeholder بود و هیچ‌جا import نمی‌شد)، از پکیج مشترک موجود `@atlas/sms` استفاده شد (همون که etebar/payroll ازش استفاده می‌کنن) — `lib/sms-config.ts` + `lib/sms.ts` اضافه شد، `app/api/sms/route.ts` الان واقعاً پیامک می‌فرسته و `SMSLog` رو آپدیت می‌کنه. پکیج `@aatilis/sms` حذف شد (DRY).
+   - **WooCommerce webhook**: پکیج جدید `@aatilis/woocommerce` (تایید امضای HMAC-SHA256 base64 روی raw body، طبق مستندات رسمی WooCommerce) + `app/api/webhooks/woocommerce/route.ts` — `User.wooOrderId` رو لینک می‌کنه و با `systemLog` ثبت می‌کنه.
 
-2. **Environment Variables**
-    - ایجاد `.env.example` کامل
-    - مستندسازی متغیرها
+2. **بررسی کامل UI routes** — این پاس فقط `dashboard/sites` رو عمیق چک کرد.
 
-3. **API Integration Testing**
-    - تست `@aatilis/aapanel`, `@aatilis/iranserver`, `@aatilis/zibal`,
-`@aatilis/sms`
+3. **Dockerfile/دیپلوی production** — build ایمیج production و یکپارچه‌سازی با `docker-compose.prod.yml`.
 
-4. **UI Verification**
-    - تست routes و Metronic components
+4. ✅ ~~معماری @aatilis/\* packages~~ — منطق aaPanel (`aapanel-client.ts`) و IranServer (`iranserver.ts`) از لوکال اپ به `@aatilis/aapanel` و `@aatilis/iranserver` منتقل شدن (بدون تغییر رفتار)، طبق Rule 0 در `AGENT_TEMPLATE.md`. IranServer فعلاً فقط منتقل شده — پیاده‌سازی کامل ثبت دامنه فعلاً در اولویت نیست (احتمال مهاجرت به آروان‌کلود).
 
 ## Important Notes
 - همیشه از etebar به عنوان الگو استفاده کن
@@ -55,12 +55,11 @@ PHASE_03_SUMMARY.md`
 # View logs
 docker logs -f atlas-aatilis-panel-dev
 
-# Database
-export AATILIS_DATABASE_URL="postgresql://atlas:atlas@localhost:5432/
-aatilis_db"
-pnpm --filter @atlas/database db:push:aatilis
+# Database (migration واقعی، نه فقط db push — به docs/core/DATABASE_MIGRATIONS.md مراجعه کن)
+export AATILIS_DATABASE_URL="postgresql://atlas:atlas@localhost:5432/aatilis_db"
+pnpm --filter @atlas/database db:migrate:aatilis --name <change_name>
+pnpm --filter @atlas/database db:seed:aatilis
 
 # TypeScript check
 cd apps/aatilis-panel && npx tsc --noEmit
-
-شروع کن با Phase 3: Authentication Setup
+```

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { resolveAuthContext } from '@/lib/authz';
 import { prisma } from '@/lib/prisma';
 import { createToken, getTokenData } from '@/lib/db-manager-tokens';
-import { getAaPanelClient, isAaPanelConfigured } from '@/lib/aapanel-client';
+import { getAaPanelClient, isAaPanelConfigured } from '@aatilis/aapanel';
 
 export const runtime = 'nodejs';
 

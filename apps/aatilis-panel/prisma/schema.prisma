@@ -5,7 +5,6 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("AATILIS_DATABASE_URL")
 }
 
 // ─── Server Configuration (SSH/SFTP) ──────────────────────────────────────────
@@ -262,12 +261,12 @@ model PluginPurchase {
   plugin        Plugin        @relation(fields: [pluginId], references: [id])
   
   paidAmount    Int           // تومان
-  
-  // Payment
-  zarinpalRef   String?
-  zarinpalTrack String?
+
+  // Payment (Zibal)
+  zibalTrackId  String?       @unique
+  zibalRefNumber String?
   paymentStatus PaymentStatus @default(PENDING)
-  
+
   // Download
   downloadCount Int           @default(0)
   lastDownload  DateTime?
@@ -316,11 +315,11 @@ model DesignOrder {
   siteId        String?        // Target site (optional)
   
   status        OrderStatus    @default(PENDING)
-  
-  // Payment
+
+  // Payment (Zibal)
   paidAmount    Int
-  zarinpalRef   String?
-  zarinpalTrack String?
+  zibalTrackId  String?        @unique
+  zibalRefNumber String?
   paymentStatus PaymentStatus  @default(PENDING)
   
   // Delivery

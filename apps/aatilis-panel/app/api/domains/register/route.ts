@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Call IranServer API (real or mock)
-    const { iranServerClient } = await import('@/lib/apis/iranserver');
+    const { iranServerClient } = await import('@aatilis/iranserver');
     const result = await iranServerClient.registerDomain(domain, years);
 
     // Only hard-fail when real API key is set and registration explicitly failed

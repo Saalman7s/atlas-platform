@@ -1,16 +1,16 @@
 import { Client } from 'minio';
 
 function getMinioClient(): Client {
-  const endPoint = process.env.STORAGE_ENDPOINT || 'localhost';
-  const port = parseInt(process.env.STORAGE_PORT || '9000', 10);
-  const useSSL = process.env.STORAGE_USE_SSL === 'true';
+  const endPoint = process.env.MINIO_ENDPOINT || 'localhost';
+  const port = parseInt(process.env.MINIO_PORT || '9000', 10);
+  const useSSL = process.env.MINIO_USE_SSL === 'true';
 
   return new Client({
     endPoint,
     port,
     useSSL,
-    accessKey: process.env.STORAGE_ACCESS_KEY_ID || '',
-    secretKey: process.env.STORAGE_SECRET_ACCESS_KEY || '',
+    accessKey: process.env.MINIO_ACCESS_KEY || '',
+    secretKey: process.env.MINIO_SECRET_KEY || '',
   });
 }
 

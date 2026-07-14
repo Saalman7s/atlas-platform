@@ -3,11 +3,11 @@ import { getS3ClientInstance } from './s3-client';
 
 function getConfig() {
   return {
-    bucket: process.env.STORAGE_BUCKET || 'aatilis',
+    bucket: process.env.MINIO_BUCKET || 'aatilis',
     cdnUrl: process.env.STORAGE_CDN_URL?.replace(/\/$/, ''),
-    endpoint: process.env.STORAGE_ENDPOINT || 'localhost',
-    port: process.env.STORAGE_PORT || '9000',
-    useSSL: process.env.STORAGE_USE_SSL === 'true',
+    endpoint: process.env.MINIO_ENDPOINT || 'localhost',
+    port: process.env.MINIO_PORT || '9000',
+    useSSL: process.env.MINIO_USE_SSL === 'true',
   };
 }
 

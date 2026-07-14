@@ -4,7 +4,7 @@ import path from 'path'
 const DEFAULT_WWW_ROOT = '/www/wwwroot'
 
 export function getAaPanelWwwRoot(): string {
-  return process.env.AAPANEL_WWW_ROOT || DEFAULT_WWW_ROOT
+  return process.env.AAPANEL_WWWROOT || DEFAULT_WWW_ROOT
 }
 
 export function resolveSiteBasePath(site: Pick<Site, 'domain' | 'subdomain'>) {
