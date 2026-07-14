@@ -59,8 +59,9 @@ const updateSchema = z.object({
   emergencyPhone: z.string().min(1).optional().nullable(),
   address: z.preprocess((v) => (v != null ? normalizePersianText(String(v)) : null), z.string().min(1).optional().nullable()),
   postalCode: z.string().min(1).optional().nullable(),
-  idBookletImageUrl: z.string().url().optional().nullable(),
-  nationalCardImageUrl: z.string().url().optional().nullable(),
+  // خروجی /api/upload یک مسیر نسبی (/api/files/...) است، نه URL مطلق — z.string().url() ردش می‌کرد
+  idBookletImageUrl: z.string().min(1).optional().nullable(),
+  nationalCardImageUrl: z.string().min(1).optional().nullable(),
 })
 
 /** PATCH /api/personnel/me — تکمیل/ویرایش فیلدهای فرم عضویت توسط خود پرسنل */
