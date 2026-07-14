@@ -1,66 +1,105 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { getOrgFilter, jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
+import { jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
 import { ensureInstallmentSchemaCompat } from '@/lib/db-installment-compat'
 import { calcInstallmentBreakdown } from '@/lib/utils/installment-calc'
+import { parseJalaliDateString } from '@/lib/utils/parse-jalali-date'
+import { importAndValidateExcelData, type ColumnMapping } from '@atlas/excel-import'
+
+const numberPreprocess = (val: unknown) => {
+  if (val == null || val === '') return undefined
+  const n = Number(String(val).replace(/,/g, ''))
+  return Number.isNaN(n) ? val : n
+}
 
 const rowSchema = z.object({
-  personnelCode: z.string().min(1),
-  invoiceNumber: z.string().min(1),
-  invoiceDate: z.string().min(1),
-  totalAmount: z.number().min(0),
-  downPayment: z.number().min(0).default(0),
-  remainingAmount: z.number().min(0),
-  installmentCount: z.number().int().min(1),
-  description: z.string().optional(),
+  personnelCode: z.preprocess((val) => (val != null ? String(val).trim() : ''), z.string().min(1, 'کد پرسنلی الزامی است')),
+  invoiceNumber: z.preprocess((val) => (val != null ? String(val).trim() : ''), z.string().min(1, 'شماره فاکتور الزامی است')),
+  invoiceDate: z.preprocess(
+    (val) => parseJalaliDateString(val),
+    z.date({ error: 'تاریخ فاکتور نامعتبر است' }),
+  ),
+  totalAmount: z.preprocess(numberPreprocess, z.number().min(0, 'مبلغ کل فاکتور نمی‌تواند منفی باشد')),
+  downPayment: z.preprocess((val) => numberPreprocess(val) ?? 0, z.number().min(0).default(0)),
+  remainingAmount: z.preprocess(numberPreprocess, z.number().min(0, 'مانده حساب نمی‌تواند منفی باشد')),
+  installmentCount: z.preprocess(numberPreprocess, z.number().int('تعداد اقساط باید عدد صحیح باشد').min(1, 'تعداد اقساط باید حداقل ۱ باشد')),
+  description: z.preprocess((val) => (val != null ? String(val).trim() || null : null), z.string().nullable().optional()),
 })
 
-const schema = z.object({
-  supplierId: z.string().min(1),
-  period: z.string().min(1),
-  sourceFileName: z.string().min(1),
-  rows: z.array(rowSchema).default([]),
-})
-
+/**
+ * POST /api/supplier-import
+ * ورود دسته‌ای فاکتورهای خرید یک تأمین‌کننده از اکسل — الگوی نگاشت ستون مثل
+ * personnel/bulk-import و shares/bulk-import (آپلود فایل + نگاشت ستون‌ها، نه JSON آماده).
+ * برای هر ردیف، پرسنل با کد پرسنلی تطبیق داده می‌شود و یک Installment ساخته می‌شود.
+ */
 export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
   const organizationId = requireOrganizationId(user)
   if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
 
-  const parsed = schema.safeParse(await req.json())
-  if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
+  const formData = await req.formData()
+  const file = formData.get('file') as File | null
+  const mappingsStr = formData.get('mappings') as string | null
+  const startRowStr = formData.get('startRow') as string | null
+  const sheetName = formData.get('sheetName') as string | null
+  const sheetIndexStr = formData.get('sheetIndex') as string | null
+  const supplierId = formData.get('supplierId') as string | null
+  const period = formData.get('period') as string | null
 
-  const { supplierId, period, sourceFileName, rows } = parsed.data
+  if (!file) return jsonError('فایل یافت نشد', 400)
+  if (!mappingsStr || !startRowStr) return jsonError('پارامترهای ورود ناقص است', 400)
+  if (!supplierId) return jsonError('تأمین‌کننده مشخص نشده', 400)
+  if (!period) return jsonError('دوره مشخص نشده', 400)
 
-  const personnelCodes = [...new Set(rows.map((r) => r.personnelCode))]
+  const supplier = await db.supplier.findFirst({ where: { id: supplierId, organizationId } })
+  if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 404)
+
+  const mappings: Record<number, string> = JSON.parse(mappingsStr)
+  const startRow = parseInt(startRowStr, 10)
+  const sheetIndex = sheetIndexStr ? parseInt(sheetIndexStr, 10) : undefined
+
+  const columnMappings: ColumnMapping[] = Object.entries(mappings)
+    .filter(([, dbField]) => dbField && dbField !== '__SKIP__')
+    .map(([colIndex, dbField]) => ({ excelColumnIndex: parseInt(colIndex, 10), dbField }))
+
+  if (columnMappings.length === 0) return jsonError('هیچ ستونی نگاشت نشده است', 400)
+
+  const buffer = Buffer.from(await file.arrayBuffer())
+  const result = await importAndValidateExcelData(
+    buffer,
+    { mappings: columnMappings, startRow, sheetName: sheetName || undefined, sheetIndex },
+    rowSchema,
+  )
+
+  const personnelCodes = [...new Set(result.data.map((r) => r.personnelCode))]
   const personnelList = await db.personnel.findMany({
-    where: { ...(organizationId ? { organizationId } : {}), personnelCode: { in: personnelCodes } },
+    where: { organizationId, personnelCode: { in: personnelCodes } },
     select: { id: true, personnelCode: true },
   })
   const personnelMap = new Map(personnelList.map((p) => [p.personnelCode, p.id]))
 
   let successCount = 0
   let failureCount = 0
-  const failures: string[] = []
+  const errors: Array<{ row: number; message: string; data?: any }> = [...result.errors]
 
   await ensureInstallmentSchemaCompat()
 
   await db.$transaction(async (tx) => {
-    for (const row of rows) {
+    for (let i = 0; i < result.data.length; i++) {
+      const row = result.data[i]
+      const rowNumber = result.rows[i]
       const personnelId = personnelMap.get(row.personnelCode)
+
       if (!personnelId) {
         failureCount++
-        failures.push(`کد پرسنلی ${row.personnelCode} یافت نشد`)
+        errors.push({ row: rowNumber, message: `کد پرسنلی ${row.personnelCode} یافت نشد`, data: row })
         continue
       }
 
       try {
-        const { installmentValue, monthAmount } = calcInstallmentBreakdown(
-          row.remainingAmount,
-          row.installmentCount,
-        )
+        const { installmentValue, monthAmount } = calcInstallmentBreakdown(row.remainingAmount, row.installmentCount)
 
         await tx.installment.create({
           data: {
@@ -68,7 +107,7 @@ export async function POST(req: NextRequest) {
             personnelId,
             supplierId,
             invoiceNumber: row.invoiceNumber,
-            invoiceDate: new Date(row.invoiceDate),
+            invoiceDate: row.invoiceDate,
             totalAmount: row.totalAmount,
             downPayment: row.downPayment,
             remainingAmount: row.remainingAmount,
@@ -82,7 +121,7 @@ export async function POST(req: NextRequest) {
         successCount++
       } catch {
         failureCount++
-        failures.push(`فاکتور ${row.invoiceNumber} خطا داشت`)
+        errors.push({ row: rowNumber, message: `فاکتور ${row.invoiceNumber} خطا داشت`, data: row })
       }
     }
 
@@ -91,14 +130,17 @@ export async function POST(req: NextRequest) {
         organizationId,
         supplierId,
         period,
-        sourceFileName,
-        rowCount: rows.length,
+        sourceFileName: file.name,
+        rowCount: result.data.length,
         successCount,
         failureCount,
-        notes: failures.length ? failures.slice(0, 10).join(' | ') : null,
+        notes: errors.length ? errors.slice(0, 10).map((e) => e.message).join(' | ') : null,
       },
     })
   })
 
-  return NextResponse.json({ success: true, data: { rowCount: rows.length, successCount, failureCount, failures } }, { status: 201 })
+  return NextResponse.json(
+    { success: true, data: { rowCount: result.data.length, successCount, failureCount, errors } },
+    { status: 201 },
+  )
 }

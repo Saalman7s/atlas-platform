@@ -18,6 +18,12 @@ export default function SuppliersPage() {
             <p className="text-sm text-muted-foreground">لیست فروشگاه‌های طرف قرارداد</p>
           </ToolbarHeading>
           <ToolbarActions>
+            <Link href="/dashboard/suppliers/import">
+              <Button variant="secondary" size="sm">
+                <KeenIcon icon="file-up" className="me-2" />
+                ورود دسته‌ای فاکتور
+              </Button>
+            </Link>
             <Link href="/dashboard/suppliers/new">
               <Button variant="primary" size="sm">
                 <KeenIcon icon="plus" className="me-2" />
