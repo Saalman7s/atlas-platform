@@ -1,0 +1,36 @@
+// Source: apps/mizban/app/register/[tenantSlug]/page.tsx
+import { notFound } from 'next/navigation'
+import { Alert, AlertTitle, AlertDescription } from '@atlas/ui'
+import { db } from '@/lib/db'
+import { findTenantBySlug } from '@/lib/services/tenant-service'
+import { SurveyPanel } from './_components/survey-panel'
+
+export const metadata = { title: 'نظرسنجی' }
+
+interface PageProps {
+  params: Promise<{ tenantSlug: string }>
+  searchParams: Promise<{ ref?: string }>
+}
+
+export default async function SurveyPage({ params, searchParams }: PageProps) {
+  const { tenantSlug } = await params
+  const { ref } = await searchParams
+  const tenant = await findTenantBySlug(tenantSlug)
+  if (!tenant || !tenant.active) notFound()
+
+  const settings = await db.tenantSettings.findUnique({ where: { tenantId: tenant.id } })
+
+  return (
+    <div className="space-y-5">
+      <p className="text-center text-sm text-muted-foreground -mt-2">{tenant.name}</p>
+      {settings?.enableSurvey ? (
+        <SurveyPanel tenantSlug={tenantSlug} refCode={ref} />
+      ) : (
+        <Alert variant="warning">
+          <AlertTitle>نظرسنجی فعال نیست</AlertTitle>
+          <AlertDescription>در حال حاضر نظرسنجی برای این مجموعه فعال نیست.</AlertDescription>
+        </Alert>
+      )}
+    </div>
+  )
+}

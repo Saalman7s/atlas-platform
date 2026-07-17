@@ -1,10 +1,11 @@
 import { db } from '@/lib/db'
 import type { UpdateSettingsValues } from '@/lib/validations/settings'
+import type { UpdateSmsSettingsValues, UpdateSurveySettingsValues } from '@/lib/validations/sms'
 
 export async function getSettings(tenantId: string) {
   const settings = await db.tenantSettings.findUnique({
     where: { tenantId },
-    include: { tenant: { select: { venueType: true } } },
+    include: { tenant: { select: { venueType: true, slug: true } } },
   })
   if (!settings) throw new Error('NOT_FOUND: تنظیمات مستأجر یافت نشد')
   return settings
@@ -36,7 +37,25 @@ export async function updateSettings(tenantId: string, data: UpdateSettingsValue
         defaultDinnerStart: data.defaultDinnerStart,
         defaultDinnerEnd: data.defaultDinnerEnd,
       },
-      include: { tenant: { select: { venueType: true } } },
+      include: { tenant: { select: { venueType: true, slug: true } } },
     })
   })
+}
+
+export async function updateSmsSettings(tenantId: string, data: UpdateSmsSettingsValues) {
+  await getSettings(tenantId)
+  return db.tenantSettings.update({
+    where: { tenantId },
+    data: {
+      publicBaseUrl: data.publicBaseUrl || null,
+      smsApiKey: data.smsApiKey || null,
+      smsLineNumber: data.smsLineNumber || null,
+      smsTemplates: data.smsTemplates,
+    },
+  })
+}
+
+export async function updateSurveySettings(tenantId: string, data: UpdateSurveySettingsValues) {
+  await getSettings(tenantId)
+  return db.tenantSettings.update({ where: { tenantId }, data: { enableSurvey: data.enableSurvey } })
 }

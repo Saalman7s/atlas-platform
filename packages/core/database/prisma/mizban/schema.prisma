@@ -93,6 +93,39 @@ enum VehicleType {
   MOTORCYCLE
 }
 
+enum LinkKind {
+  REGISTER
+  SURVEY
+}
+
+enum LinkEventType {
+  CLICK
+  START
+  COMPLETE
+  FAIL
+}
+
+enum IssueCategory {
+  FACILITY
+  LOGISTICS
+  STAFF
+  IT_INFRA
+  SOFTWARE
+  OTHER
+}
+
+enum IssueSeverity {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum IssueStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
 model Tenant {
   id        String    @id @default(cuid())
   name      String
@@ -126,6 +159,14 @@ model TenantSettings {
   defaultLunchEnd       String @default("14:00")
   defaultDinnerStart    String @default("19:00")
   defaultDinnerEnd      String @default("21:00")
+
+  // BR-20/BR-22: منبع ساخت لینک‌های عمومی + کانفیگ پیامک per-tenant (نه env)
+  publicBaseUrl String?
+  smsApiKey     String?
+  smsLineNumber String?
+  // نگاشت پویا purpose→templateId؛ کلیدهای جدید بدون migration اضافه می‌شوند
+  smsTemplates  Json    @default("{}")
+  enableSurvey  Boolean @default(true)
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
 }
@@ -166,6 +207,11 @@ model Event {
   dinnerStart    String @default("19:00")
   dinnerEnd      String @default("21:00")
 
+  // زمان «اتمام دوره» — مرجع بستن بازه‌های حضورِ باز در گزارش (BR-17)
+  closedAt       DateTime?
+  // آرایه‌ی id بخش‌های تیک‌خورده‌ی گزارش؛ null = همه
+  reportSections Json?
+
   tenant   Tenant     @relation(fields: [tenantId], references: [id])
   groups   Group[]
   persons  Person[]
@@ -173,6 +219,12 @@ model Event {
   entries  EntryLog[]
   deposits Deposit[]
   vehicles Vehicle[]
+
+  surveyTopics    SurveyTopic[]
+  surveyResponses SurveyResponse[]
+  issues          EventIssue[]
+  shortLinks      ShortLink[]
+  smsCampaigns    SmsCampaign[]
 
   @@index([tenantId, status])
 }
@@ -227,6 +279,7 @@ model Person {
   supervisorOf Group?     @relation("GroupSupervisor")
   card         Card?
   entries      EntryLog[]
+  surveyResponses SurveyResponse[]
 
   @@unique([eventId, nationalCode])
   @@index([tenantId, eventId])
@@ -335,4 +388,122 @@ model DepositItem {
   note      String?
 
   deposit Deposit @relation(fields: [depositId], references: [id])
+}
+
+// موضوعات نظرسنجی — درختی، per-tenant (نه per-event)؛ seed پیش‌فرض در survey-service
+model SurveyTopic {
+  id       String  @id @default(cuid())
+  tenantId String
+  eventId  String? // null = سراسری tenant (حالت عادی)؛ رزرو برای موضوع مخصوص یک دوره
+  parentId String?
+  title    String
+  order    Int     @default(0)
+  active   Boolean @default(true)
+
+  parent   SurveyTopic?   @relation("TopicTree", fields: [parentId], references: [id])
+  children SurveyTopic[]  @relation("TopicTree")
+  answers  SurveyAnswer[]
+  event    Event?         @relation(fields: [eventId], references: [id])
+
+  @@index([tenantId, active, order])
+}
+
+model SurveyResponse {
+  id           String   @id @default(cuid())
+  tenantId     String
+  eventId      String
+  personId     String   // فقط افراد حاضرشده (BR-18)
+  overallScore Int?     // 1..5 رضایت کلی
+  npsScore     Int?     // 0..10 «به دیگران پیشنهاد می‌دهید؟»
+  wouldReturn  Boolean?
+  howHeard     String?  // نحوه‌ی آشنایی
+  comment      String?  // نظر آزاد برای بهترشدن
+  refCode      String?  // کد لینک کوتاه (اتصال به قیف رهگیری)
+  submittedAt  DateTime @default(now())
+
+  event   Event          @relation(fields: [eventId], references: [id])
+  person  Person         @relation(fields: [personId], references: [id])
+  answers SurveyAnswer[]
+
+  @@unique([eventId, personId]) // BR-19
+  @@index([tenantId, eventId])
+}
+
+model SurveyAnswer {
+  id         String @id @default(cuid())
+  responseId String
+  topicId    String
+  score      Int    // 1..5 — فقط موضوعات برگ امتیاز می‌گیرند
+
+  response SurveyResponse @relation(fields: [responseId], references: [id])
+  topic    SurveyTopic    @relation(fields: [topicId], references: [id])
+
+  @@unique([responseId, topicId])
+}
+
+model SmsCampaign {
+  id          String   @id @default(cuid())
+  tenantId    String
+  eventId     String
+  kind        LinkKind
+  totalCount  Int      @default(0)
+  sentCount   Int      @default(0)
+  failedCount Int      @default(0)
+  createdById String
+  createdAt   DateTime @default(now())
+
+  event Event       @relation(fields: [eventId], references: [id])
+  links ShortLink[]
+
+  @@index([tenantId, eventId])
+}
+
+model ShortLink {
+  id         String   @id @default(cuid())
+  tenantId   String
+  eventId    String
+  campaignId String?
+  personId   String?  // یکتا per-نفر در کمپین → رهگیری فردی
+  kind       LinkKind
+  code       String   @unique // ۸ کاراکتر URL-safe
+  createdAt  DateTime @default(now())
+
+  event    Event        @relation(fields: [eventId], references: [id])
+  campaign SmsCampaign? @relation(fields: [campaignId], references: [id])
+  events   LinkEvent[]
+
+  @@index([tenantId, eventId, kind])
+}
+
+model LinkEvent {
+  id       String        @id @default(cuid())
+  tenantId String
+  eventId  String
+  linkId   String?       // null = ورود مستقیم/QR بدون کد
+  kind     LinkKind
+  type     LinkEventType
+  meta     String?       // پیام خطا برای FAIL و…
+  at       DateTime      @default(now())
+
+  link ShortLink? @relation(fields: [linkId], references: [id])
+
+  @@index([tenantId, eventId, kind, type])
+}
+
+model EventIssue {
+  id          String        @id @default(cuid())
+  tenantId    String
+  eventId     String
+  category    IssueCategory
+  severity    IssueSeverity @default(MEDIUM)
+  status      IssueStatus   @default(OPEN)
+  title       String
+  description String?
+  createdById String
+  createdAt   DateTime      @default(now())
+  resolvedAt  DateTime?
+
+  event Event @relation(fields: [eventId], references: [id])
+
+  @@index([tenantId, status])
 }

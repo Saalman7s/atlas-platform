@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PersonStatus } from '@/lib/db'
+import { PersonStatus, LinkKind, LinkEventType } from '@/lib/db'
 import { registerGroupSchema } from '@/lib/validations/reception'
 import { findTenantBySlug } from '@/lib/services/tenant-service'
 import { getActiveEvent } from '@/lib/services/event-service'
 import { createGroupWithSupervisor, findGroupByNationalCode, addMemberToGroup } from '@/lib/services/group-service'
+import { resolveShortLink, recordLinkEvent } from '@/lib/services/link-service'
 
 const PUBLIC_REGISTRATION_ACTOR = 'public-registration'
 
@@ -24,11 +25,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
     return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
   }
 
-  const { members, ...supervisorData } = parsed.data
+  const { members, ref, ...supervisorData } = parsed.data
+  const link = ref ? await resolveShortLink(ref) : null
 
   // BR-02: کد ملی در هر دوره یکتاست.
   const existing = await findGroupByNationalCode(tenant.id, event.id, supervisorData.nationalCode)
   if (existing) {
+    if (link) await recordLinkEvent(tenant.id, event.id, LinkKind.REGISTER, LinkEventType.FAIL, link.id, 'already-registered')
     return NextResponse.json({ success: false, error: 'این کد ملی قبلاً در این دوره ثبت‌نام یا پذیرش شده است' }, { status: 409 })
   }
 
@@ -49,6 +52,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
       PersonStatus.REGISTERED
     )
   }
+
+  if (link) await recordLinkEvent(tenant.id, event.id, LinkKind.REGISTER, LinkEventType.COMPLETE, link.id)
 
   return NextResponse.json({ success: true, data: { groupCode: group.code } }, { status: 201 })
 }

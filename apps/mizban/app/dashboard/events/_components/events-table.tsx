@@ -2,6 +2,7 @@
 'use client'
 
 import { useMemo, useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import {
   ColumnDef,
   getCoreRowModel,
@@ -29,8 +30,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@atlas/ui'
+import {
+  AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
+} from '@atlas/ui'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
-import { useActivateEvent, useEventList } from '@/hooks/use-events'
+import { useActivateEvent, useCloseEvent, useEventList } from '@/hooks/use-events'
 import { eventStatusLabels } from '@/lib/constants/event'
 import { EventStatusBadge } from './event-status-badge'
 import { EventFormSheet, type EventFormValues } from './event-form-sheet'
@@ -52,13 +57,16 @@ interface EventRow {
 }
 
 export function EventsTable() {
+  const router = useRouter()
   const { data, isLoading } = useEventList()
   const activateMutation = useActivateEvent()
+  const closeMutation = useCloseEvent()
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [sorting, setSorting] = useState<SortingState>([{ id: 'startDate', desc: true }])
   const { search, debouncedSearch, setSearch } = useDebouncedSearch()
   const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({})
   const [editTarget, setEditTarget] = useState<EventFormValues | null>(null)
+  const [closeTarget, setCloseTarget] = useState<EventRow | null>(null)
 
   const statusFilter = activeFilters.status?.[0]
 
@@ -171,6 +179,16 @@ export function EventsTable() {
                   فعال‌سازی
                 </DropdownMenuItem>
               )}
+              {e.status === 'ACTIVE' && (
+                <DropdownMenuItem onClick={() => setCloseTarget(e)}>
+                  <KeenIcon icon="flag" className="me-2 size-4" />
+                  اتمام دوره
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onClick={() => router.push(`/dashboard/reports/${e.id}`)}>
+                <KeenIcon icon="chart-line" className="me-2 size-4" />
+                گزارش دوره
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         )
@@ -180,7 +198,7 @@ export function EventsTable() {
       enableHiding: false,
       enableResizing: false,
     },
-  ], [activateMutation])
+  ], [activateMutation, router])
 
   const [columnOrder, setColumnOrder] = useState<string[]>(() => columns.map((col) => col.id as string))
 
@@ -246,6 +264,31 @@ export function EventsTable() {
           </CardFooter>
         </Card>
       </DataGrid>
+      <AlertDialog open={!!closeTarget} onOpenChange={(open) => { if (!open) setCloseTarget(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>اتمام دوره «{closeTarget?.name}»</AlertDialogTitle>
+            <AlertDialogDescription>
+              ثبت‌نام‌های آنلاین پذیرش‌نشده NO_SHOW می‌شوند و دوره بسته خواهد شد. آیا مطمئنید؟
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>لغو</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={closeMutation.isPending}
+              onClick={async () => {
+                if (!closeTarget) return
+                await closeMutation.mutateAsync(closeTarget.id)
+                const id = closeTarget.id
+                setCloseTarget(null)
+                router.push(`/dashboard/reports/${id}`)
+              }}
+            >
+              اتمام دوره
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   )
 }

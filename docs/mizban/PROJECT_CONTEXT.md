@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md
 # سامانه میزبان (Mizban — Accommodation & Hospitality Management)
-# نسخه: 1.0.0 | تاریخ: 1405/04/01
+# نسخه: 1.1.0 | تاریخ: 1405/04/26
 
 ---
 
@@ -23,13 +23,13 @@
 `MOSQUE` مسجد · `HOSSEINIEH` حسینیه · `HOTEL` هتل · `GUESTHOUSE` مهمانسرا · `MOWKEB` موکب · `OTHER`
 
 ### 1.3 نقش‌ها (Roles)
+> بروزرسانی: نقش‌های عملیاتی دیگر role جدا نیستند؛ یک نقش واحد `OPERATOR` با `Module[]` واگذارشده (چندتایی، مستقل از نقش) — پیاده‌سازی واقعی schema.
+
 | نقش | دسترسی |
 |-----|--------|
 | `SUPERADMIN` | فرا-سازمانی؛ مدیریت همه‌ی مستأجرها/deployها (مالک محصول) |
-| `ADMIN` | مدیر یک مجموعه؛ کاربران، دوره‌ها، تنظیمات، گزارش‌ها |
-| `RECEPTION` | پذیرش و ثبت‌نام گروه/افراد، صدور کارت |
-| `GATE` | ثبت ورود با شماره کارت |
-| `DEPOSIT` | ثبت و بازگشت امانات |
+| `ADMIN` | مدیر یک مجموعه؛ کاربران، دوره‌ها، تنظیمات، گزارش‌ها، نظرسنجی، پیامک |
+| `OPERATOR` | اجرایی؛ دسترسی فقط به ماژول‌های واگذارشده از `Module[]` (`RECEPTION`/`GATE`/`DEPOSIT`) |
 
 ### 1.4 خلاصه‌ی فنی
 - **Next.js only** (بدون NestJS): Next.js 16 App Router + Route Handlers، NextAuth v4 (JWT)، Prisma 6، React Query، react-hook-form + zod، Zustand.
@@ -50,8 +50,12 @@
 | 3 | **دوره‌ها (Events)** | ۱ | تعریف دوره‌ی مناسبتی + بازه‌ی شماره‌کارت؛ scope همه‌ی داده‌ها |
 | 4 | **امانات (Deposits)** | ۲ | قبض امانت شماره‌دار؛ نگهداری و بازگشت کامل |
 | 5 | **خیرات (Charity)** | ۳ | امانت پتو/اقلام خیرین به مهمانان و بازگشت پس از دوره |
-| 6 | **تنظیمات (Settings)** | ۱→۴ | کانفیگ per-tenant (نوع مجموعه، بازه‌ی کارت پیش‌فرض، فعال/غیرفعال ماژول‌ها) |
+| 6 | **تنظیمات (Settings)** | ۱→۴ | کانفیگ per-tenant (نوع مجموعه، بازه‌ی کارت پیش‌فرض، فعال/غیرفعال ماژول‌ها، پیامک، نظرسنجی) |
 | 7 | **مدیریت مستأجر (SuperAdmin)** | ۴ | مدیریت چند deploy/مجموعه، کاربران، بکاپ |
+| 8 | **گزارش نهایی دوره (Event Report)** | ۶ | با «اتمام دوره» ساخته می‌شود، همیشه از منوی «گزارش دوره‌ها» (ADMIN) در دسترس؛ بخش‌های تیک‌خور، قالب مدیریتی (PDF/چاپ) و اجتماعی (PNG استوری/مربع)، خروجی‌های اکسل — جزئیات: [`EVENT_REPORT_SURVEY_SMS.md`](./features/EVENT_REPORT_SURVEY_SMS.md) |
+| 9 | **نظرسنجی میهمانان (Survey)** | ۶ | فرم عمومی `/survey/[tenantSlug]` بدون auth، احراز با کد ملی، فقط حاضرشده‌ها، موضوعات درختی مدیریت‌پذیر (seed پیش‌فرض)، پنل نتایج `/dashboard/survey` |
+| 10 | **پیامک + رهگیری لینک (SMS & Link Tracking)** | ۶ | تنظیمات SMS.ir per-tenant در DB (نه env)، قالب‌های پویا purpose→templateId، ارسال انبوه لینک با `ShortLink` یکتا per-نفر و قیف CLICK/START/COMPLETE/FAIL |
+| 11 | **کسری‌ها و مشکلات دوره (Event Issues)** | ۶ | ثبت مدیریتی از صفحه‌ی گزارش دوره؛ نمای بین‌دوره‌ای برای رجوع در دوره‌ی بعد |
 
 ---
 
@@ -166,6 +170,12 @@
 | BR-14 | خروج کامل = پایان چرخه‌ی حضور فرد در دوره (`PersonStatus.EXITED`) + ابطال کارت (`CardStatus.RETURNED`)؛ کارت باطل‌شده دیگر برای ورود در Gate پذیرفته نمی‌شود. خروج کامل می‌تواند برای یک نفر، کل گروه، یا زیرمجموعه‌ی انتخابی از اعضای گروه انجام شود. |
 | BR-15 | بازه‌ی سه وعده‌ی غذایی (صبحانه/ناهار/شام) **per-دوره** قابل تنظیم است (پیش‌فرض از تنظیمات مستأجر)؛ هشدار عدم‌رسیدن به وعده هنگام خروج موقت **غیرمسدودکننده** است (فقط اطلاع‌رسانی، مانع ثبت خروج نمی‌شود). |
 | BR-16 | حضور اعضای بدون کارت (`UNDER_10`) از وضعیت حضور سرپرست همان گروه در لحظه‌ی اسکن مشتق و هم‌زمان به‌روزرسانی می‌شود؛ حضور مستقل آن‌ها ردیابی نمی‌شود. |
+| BR-17 | گزارش نهایی per-دوره؛ برای دوره‌ی ACTIVE «میان‌دوره» و برای CLOSED نهایی. فقط ADMIN. بازه‌های حضورِ باز در `closedAt` بسته حساب می‌شوند. |
+| BR-18 | نظرسنجی فقط برای افراد همان دوره با `status ∈ {ADMITTED, EXITED}` (حاضرشده‌ها)؛ احراز با کد ملی. |
+| BR-19 | هر نفر در هر دوره حداکثر یک پاسخ نظرسنجی. |
+| BR-20 | همه‌ی لینک‌های عمومی از `TenantSettings.publicBaseUrl` ساخته می‌شوند؛ متن پیامک در سامانه‌ی پیامکی مشتری است و سامانه فقط پارامتر لینک را می‌فرستد. بدون `publicBaseUrl`، ارسال لینک پیامکی غیرفعال و دسترسی فقط LAN/QR است. |
+| BR-21 | هر ارسال انبوه = یک کمپین با لینک کوتاه یکتا per-گیرنده؛ قیف CLICK/START/COMPLETE/FAIL ثبت و گزارش می‌شود. |
+| BR-22 | تنظیمات پیامک (کلید/خط/قالب‌ها) per-tenant در DB است نه env؛ قالب‌ها نگاشت پویای purpose→templateId هستند. |
 
 ---
 
@@ -175,7 +185,8 @@
 > کپی ثانویه: `apps/mizban/prisma/schema.prisma`. الگوی Multi-Tenant: `tenantId` روی همه.
 
 ```prisma
-enum Role        { SUPERADMIN ADMIN RECEPTION GATE DEPOSIT }
+enum Role        { SUPERADMIN ADMIN OPERATOR }
+enum Module      { RECEPTION GATE DEPOSIT } // ماژول‌های قابل‌واگذاری به OPERATOR (چندتایی)
 enum VenueType   { MOSQUE HOSSEINIEH HOTEL GUESTHOUSE MOWKEB OTHER }
 enum Gender      { MALE FEMALE }
 enum AgeGroup    { UNDER_10 OVER_10 }
@@ -183,15 +194,21 @@ enum EventStatus { DRAFT ACTIVE CLOSED }
 enum CardStatus  { ASSIGNED LOST RETURNED } // RETURNED: خروج کامل، دیگر برای ورود معتبر نیست
 enum DepositStatus { STORED RETURNED }
 enum IdDocType   { NATIONAL_CARD BIRTH_CERT DRIVER_LICENSE VEHICLE_CARD OTHER }
-enum PersonStatus { REGISTERED ADMITTED EXITED NO_SHOW }
+enum VehicleType { CAR MOTORCYCLE }
+enum PersonStatus { REGISTERED ADMITTED EXITED NO_SHOW CANCELLED } // CANCELLED: ثبت اشتباه، لغو‌شده به‌جای حذف فیزیکی
 enum EntryDirection { IN OUT }
 enum ExitType       { TEMPORARY FULL }
 enum PresenceStatus { NOT_ENTERED INSIDE TEMP_OUT }
+enum LinkKind        { REGISTER SURVEY }
+enum LinkEventType   { CLICK START COMPLETE FAIL }
+enum IssueCategory   { FACILITY LOGISTICS STAFF IT_INFRA SOFTWARE OTHER }
+enum IssueSeverity   { LOW MEDIUM HIGH }
+enum IssueStatus     { OPEN IN_PROGRESS RESOLVED }
 
 model Tenant {
   id        String    @id @default(cuid())
   name      String
-  slug      String    @unique // مسیر ثبت‌نام آنلاین: /register/[slug]
+  slug      String    @unique // مسیر ثبت‌نام آنلاین: /register/[slug]، نظرسنجی: /survey/[slug]
   venueType VenueType @default(MOSQUE)
   city      String?
   active    Boolean   @default(true)
@@ -219,6 +236,12 @@ model TenantSettings {
   defaultLunchEnd       String @default("14:00")
   defaultDinnerStart    String @default("19:00")
   defaultDinnerEnd      String @default("21:00")
+  // BR-20/BR-22: منبع ساخت لینک‌های عمومی + کانفیگ پیامک per-tenant (نه env)
+  publicBaseUrl String?
+  smsApiKey     String?
+  smsLineNumber String?
+  smsTemplates  Json    @default("{}") // نگاشت پویا purpose→templateId
+  enableSurvey  Boolean @default(true)
   tenant           Tenant  @relation(fields: [tenantId], references: [id])
 }
 
@@ -228,7 +251,8 @@ model User {
   fullName     String
   username     String   @unique
   passwordHash String
-  role         Role     @default(RECEPTION)
+  role         Role     @default(OPERATOR)
+  modules      Module[] @default([]) // فقط برای role=OPERATOR معنا دارد
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
   tenant       Tenant?  @relation(fields: [tenantId], references: [id])
@@ -251,12 +275,21 @@ model Event {
   lunchEnd       String @default("14:00")
   dinnerStart    String @default("19:00")
   dinnerEnd      String @default("21:00")
+  // زمان «اتمام دوره» — مرجع بستن بازه‌های حضورِ باز در گزارش (BR-17)
+  closedAt       DateTime?
+  reportSections Json?     // آرایه‌ی id بخش‌های تیک‌خورده‌ی گزارش؛ null = همه
   tenant    Tenant      @relation(fields: [tenantId], references: [id])
   groups    Group[]
   persons   Person[]
   cards     Card[]
   entries   EntryLog[]
   deposits  Deposit[]
+  vehicles  Vehicle[]
+  surveyTopics    SurveyTopic[]
+  surveyResponses SurveyResponse[]
+  issues          EventIssue[]
+  shortLinks      ShortLink[]
+  smsCampaigns    SmsCampaign[]
   @@index([tenantId, status])
 }
 
@@ -272,6 +305,7 @@ model Group {
   event        Event    @relation(fields: [eventId], references: [id])
   supervisor   Person?  @relation("GroupSupervisor", fields: [supervisorId], references: [id])
   members      Person[] @relation("GroupMembers")
+  vehicles     Vehicle[]
   @@unique([eventId, code])
   @@index([tenantId, eventId])
 }
@@ -295,6 +329,7 @@ model Person {
   isSupervisor         Boolean   @default(false)
   status               PersonStatus @default(ADMITTED)
   exitedAt             DateTime?
+  cancelledAt          DateTime? // فقط وقتی status=CANCELLED
   presenceStatus       PresenceStatus @default(NOT_ENTERED) // BR-13/BR-16
   expectedReturnAt     DateTime? // فقط وقتی presenceStatus=TEMP_OUT معنا دارد
   createdById          String
@@ -304,10 +339,33 @@ model Person {
   supervisorOf         Group?     @relation("GroupSupervisor")
   card                 Card?
   entries              EntryLog[]
+  surveyResponses      SurveyResponse[]
   @@unique([eventId, nationalCode]) // NULL متعدد مجاز است (اعضای بی‌کدملی)
   @@index([tenantId, eventId])
   @@index([eventId, lastName])
   @@index([tenantId, eventId, status])
+}
+
+// یک گروه می‌تواند چند خودرو داشته باشد؛ فرمت پلاک بر اساس type فرق دارد (CAR/MOTORCYCLE).
+model Vehicle {
+  id               String      @id @default(cuid())
+  tenantId         String
+  eventId          String
+  groupId          String
+  type             VehicleType @default(CAR)
+  carLeftDigits    String?
+  carLetter        String?
+  carRightDigits   String?
+  carRegionCode    String?
+  motoTopDigits    String?
+  motoBottomDigits String?
+  note             String?
+  createdById      String
+  createdAt        DateTime    @default(now())
+  event Event @relation(fields: [eventId], references: [id])
+  group Group @relation(fields: [groupId], references: [id])
+  @@index([tenantId, eventId])
+  @@index([groupId])
 }
 
 model Card {
@@ -375,6 +433,110 @@ model DepositItem {
   note      String?
   deposit   Deposit @relation(fields: [depositId], references: [id])
 }
+
+// موضوعات نظرسنجی — درختی، per-tenant (نه per-event)؛ seed پیش‌فرض idempotent
+model SurveyTopic {
+  id       String  @id @default(cuid())
+  tenantId String
+  eventId  String? // null = سراسری tenant (حالت عادی)
+  parentId String?
+  title    String
+  order    Int     @default(0)
+  active   Boolean @default(true)
+  parent   SurveyTopic?   @relation("TopicTree", fields: [parentId], references: [id])
+  children SurveyTopic[]  @relation("TopicTree")
+  answers  SurveyAnswer[]
+  event    Event?         @relation(fields: [eventId], references: [id])
+  @@index([tenantId, active, order])
+}
+
+model SurveyResponse {
+  id           String   @id @default(cuid())
+  tenantId     String
+  eventId      String
+  personId     String   // فقط افراد حاضرشده (BR-18)
+  overallScore Int?     // 1..5
+  npsScore     Int?     // 0..10
+  wouldReturn  Boolean?
+  howHeard     String?
+  comment      String?
+  refCode      String?  // کد لینک کوتاه (اتصال به قیف رهگیری)
+  submittedAt  DateTime @default(now())
+  event   Event          @relation(fields: [eventId], references: [id])
+  person  Person         @relation(fields: [personId], references: [id])
+  answers SurveyAnswer[]
+  @@unique([eventId, personId]) // BR-19
+  @@index([tenantId, eventId])
+}
+
+model SurveyAnswer {
+  id         String @id @default(cuid())
+  responseId String
+  topicId    String
+  score      Int // 1..5 — فقط موضوعات برگ امتیاز می‌گیرند
+  response SurveyResponse @relation(fields: [responseId], references: [id])
+  topic    SurveyTopic    @relation(fields: [topicId], references: [id])
+  @@unique([responseId, topicId])
+}
+
+model SmsCampaign {
+  id          String   @id @default(cuid())
+  tenantId    String
+  eventId     String
+  kind        LinkKind
+  totalCount  Int      @default(0)
+  sentCount   Int      @default(0)
+  failedCount Int      @default(0)
+  createdById String
+  createdAt   DateTime @default(now())
+  event Event       @relation(fields: [eventId], references: [id])
+  links ShortLink[]
+  @@index([tenantId, eventId])
+}
+
+model ShortLink {
+  id         String   @id @default(cuid())
+  tenantId   String
+  eventId    String
+  campaignId String?
+  personId   String?  // یکتا per-نفر در کمپین → رهگیری فردی
+  kind       LinkKind
+  code       String   @unique // ۸ کاراکتر URL-safe
+  createdAt  DateTime @default(now())
+  event    Event        @relation(fields: [eventId], references: [id])
+  campaign SmsCampaign? @relation(fields: [campaignId], references: [id])
+  events   LinkEvent[]
+  @@index([tenantId, eventId, kind])
+}
+
+model LinkEvent {
+  id       String        @id @default(cuid())
+  tenantId String
+  eventId  String
+  linkId   String?       // null = ورود مستقیم/QR بدون کد
+  kind     LinkKind
+  type     LinkEventType
+  meta     String?
+  at       DateTime      @default(now())
+  link ShortLink? @relation(fields: [linkId], references: [id])
+  @@index([tenantId, eventId, kind, type])
+}
+
+model EventIssue {
+  id          String        @id @default(cuid())
+  tenantId    String
+  eventId     String
+  category    IssueCategory
+  severity    IssueSeverity @default(MEDIUM)
+  status      IssueStatus   @default(OPEN)
+  title       String
+  description String?
+  createdById String
+  createdAt   DateTime      @default(now())
+  resolvedAt  DateTime?
+  event Event @relation(fields: [eventId], references: [id])
+  @@index([tenantId, status])
+}
 ```
 
 > **فاز ۳ (خیرات)** بعداً افزوده می‌شود: `CharityAsset` (نوع، خیّر، تعداد) + `CharityLoan` (تخصیص به گروه/فرد، بازگشت پس از دوره). در MVP اسکیما اضافه نشود.
@@ -382,7 +544,7 @@ model DepositItem {
 ---
 
 ## 7. تنظیمات (Settings)
-- **per-tenant** (`TenantSettings`): نام و نوع مجموعه، لوگو، بازه‌ی کارت پیش‌فرض، فعال/غیرفعال ماژول‌ها (امانات/خیرات)، الزام موبایل، فعال‌سازی اسکن با دوربین، بازه‌ی پیش‌فرض سه وعده‌ی غذایی (`defaultBreakfastStart/End`, `defaultLunchStart/End`, `defaultDinnerStart/End`).
+- **per-tenant** (`TenantSettings`): نام و نوع مجموعه، لوگو، بازه‌ی کارت پیش‌فرض، فعال/غیرفعال ماژول‌ها (امانات/خیرات)، الزام موبایل، فعال‌سازی اسکن با دوربین، بازه‌ی پیش‌فرض سه وعده‌ی غذایی (`defaultBreakfastStart/End`, `defaultLunchStart/End`, `defaultDinnerStart/End`)، آدرس عمومی (`publicBaseUrl`)، کانفیگ پیامک (`smsApiKey`/`smsLineNumber`/`smsTemplates`)، فعال‌سازی نظرسنجی (`enableSurvey`).
 - **per-event** (`Event`): مناسبت، تاریخ‌ها، `cardStart` و `cardEnd`، بازه‌ی سه وعده‌ی غذایی همان دوره (`breakfastStart/End`, `lunchStart/End`, `dinnerStart/End` — پیش‌پرشده از تنظیمات مستأجر، قابل تغییر per-دوره، BR-15). هر دوره می‌تواند بازه‌های خودش را داشته باشد.
 - هدف: مشتری بدون کد، سامانه را متناسب با امکانات خودش کانفیگ کند.
 
@@ -416,6 +578,7 @@ model DepositItem {
 | ۳ | خیرات (پتو) | 🟡 اختیاری |
 | ۴ | SuperAdmin/Multi-tenant management + بکاپ + polish | 🟠 بالا |
 | ۵ | تردد ورود/خروج موقت + هشدار وعده‌ی غذایی + خروج کامل + آمار لحظه‌ای (جزئیات: [`GATE_TEMP_EXIT_AND_MEALS.md`](./GATE_TEMP_EXIT_AND_MEALS.md)) | 🟠 بالا |
+| ۶ | گزارش نهایی دوره + نظرسنجی میهمانان + پیامک و رهگیری لینک + کسری‌های دوره (جزئیات: [`EVENT_REPORT_SURVEY_SMS.md`](./features/EVENT_REPORT_SURVEY_SMS.md)) | 🟠 بالا |
 
 ---
 

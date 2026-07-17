@@ -59,12 +59,14 @@ export type AddMemberFormValues = z.infer<typeof addMemberFormSchema>
  */
 export const registerGroupSchema = createGroupSchema.extend({
   members: z.array(addMemberFormSchema),
+  ref: z.string().optional(),
 })
 
 export type RegisterGroupValues = z.infer<typeof registerGroupSchema>
 
 export const registerLookupSchema = z.object({
   nationalCode: nationalCodeSchema,
+  ref: z.string().optional(),
 })
 
 export type RegisterLookupValues = z.infer<typeof registerLookupSchema>
