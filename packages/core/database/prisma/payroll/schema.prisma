@@ -59,8 +59,10 @@ model PayrollPersonnel {
   id            String          @id @default(cuid())
   firstName     String
   lastName      String
-  nationalCode  String          @unique
-  mobile        String?         @unique
+  // یکتا بودن nationalCode/mobile با partial unique index (فقط رکوردهای غیرحذف‌شده) در migration اعمال می‌شود، نه اینجا —
+  // چون Prisma schema از partial unique پشتیبانی نمی‌کند؛ در غیر این صورت بازگردانی کد ملی بعد از soft-delete ممکن نبود.
+  nationalCode  String
+  mobile        String?
   personnelCode String
   contractId    String
   contract      PayrollContract @relation(fields: [contractId], references: [id])

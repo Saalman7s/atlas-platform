@@ -70,7 +70,7 @@ export default async function DashboardPage() {
       title: 'پیمان فعال',
       value: contractCount,
       icon: Building2,
-      badgeColor: 'primary' as const,
+      iconWrapClass: 'text-primary bg-primary/10',
       href: '/dashboard/contracts',
       change: null,
     },
@@ -78,7 +78,7 @@ export default async function DashboardPage() {
       title: 'پرسنل فعال',
       value: personnelCount,
       icon: Users,
-      badgeColor: 'success' as const,
+      iconWrapClass: 'text-success bg-success/10',
       href: '/dashboard/personnel',
       change: null,
     },
@@ -86,7 +86,7 @@ export default async function DashboardPage() {
       title: 'فیش حقوقی',
       value: personnelWithPayslipCount,
       icon: FileText,
-      badgeColor: 'warning' as const,
+      iconWrapClass: 'text-warning bg-warning/10',
       href: '/dashboard/monthly-payroll',
       change: null,
     },
@@ -94,7 +94,7 @@ export default async function DashboardPage() {
       title: 'لیست حقوق',
       value: monthlyPayrollCount,
       icon: ListChecks,
-      badgeColor: 'success' as const,
+      iconWrapClass: 'text-success bg-success/10',
       href: '/dashboard/monthly-payroll',
       change: null,
     },
@@ -123,7 +123,7 @@ export default async function DashboardPage() {
                 <Card className="h-full hover:shadow-md transition-shadow cursor-pointer">
                   <CardContent className="p-5 flex flex-col gap-3 h-full">
                     <div className="flex items-center justify-between gap-2">
-                      <div className={`size-10 rounded-xl flex items-center justify-center text-${item.badgeColor} bg-${item.badgeColor}/10`}>
+                      <div className={`size-10 rounded-xl flex items-center justify-center ${item.iconWrapClass}`}>
                         <item.icon className="size-5" />
                       </div>
                       <ArrowUpRight className="size-4 text-muted-foreground/40" />

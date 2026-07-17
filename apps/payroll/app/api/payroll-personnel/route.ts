@@ -73,7 +73,8 @@ export async function GET(req: NextRequest) {
       }
     : {}
 
-  const where = { ...contractFilter, ...statusFilter, ...searchFilter, deletedAt: null }
+  const deleted = searchParams.get('deleted') === 'true'
+  const where = { ...contractFilter, ...statusFilter, ...searchFilter, deletedAt: deleted ? { not: null } : null }
 
   const [personnel, total] = await Promise.all([
     prisma.payrollPersonnel.findMany({
@@ -140,8 +141,8 @@ export async function POST(req: NextRequest) {
   }
 
   const [existingNational, existingMobile, existingPersonnelCode] = await Promise.all([
-    prisma.payrollPersonnel.findUnique({ where: { nationalCode } }),
-    mobile ? prisma.payrollPersonnel.findUnique({ where: { mobile } }) : Promise.resolve(null),
+    prisma.payrollPersonnel.findFirst({ where: { nationalCode, deletedAt: null } }),
+    mobile ? prisma.payrollPersonnel.findFirst({ where: { mobile, deletedAt: null } }) : Promise.resolve(null),
     prisma.payrollPersonnel.findFirst({ where: { contractId, personnelCode, deletedAt: null } }),
   ])
 

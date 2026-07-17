@@ -328,8 +328,8 @@ export async function POST(req: NextRequest) {
             })
           } catch {
             // If creation fails (e.g. duplicate nationalCode), look up existing by nationalCode
-            const existing = await prisma.payrollPersonnel.findUnique({
-              where: { nationalCode: row.nationalCode.trim() },
+            const existing = await prisma.payrollPersonnel.findFirst({
+              where: { nationalCode: row.nationalCode.trim(), deletedAt: null },
               select: { id: true },
             })
             if (existing) {
