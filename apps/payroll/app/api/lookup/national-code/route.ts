@@ -14,8 +14,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'کد ملی الزامی است' }, { status: 400 })
   }
 
-  const personnel = await prisma.payrollPersonnel.findUnique({
-    where: { nationalCode: nationalCode.trim() },
+  const personnel = await prisma.payrollPersonnel.findFirst({
+    where: { nationalCode: nationalCode.trim(), deletedAt: null },
     include: {
       contract: {
         select: { id: true, name: true, city: true },

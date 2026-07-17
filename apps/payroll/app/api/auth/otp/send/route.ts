@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'کد ملی معتبر نیست (باید 10 رقم باشد)' }, { status: 400 })
   }
 
-  const personnel = await prisma.payrollPersonnel.findUnique({ where: { nationalCode } })
+  const personnel = await prisma.payrollPersonnel.findFirst({ where: { nationalCode, deletedAt: null } })
   if (!personnel) {
     return NextResponse.json({ error: 'پرسنلی با این کد ملی یافت نشد' }, { status: 404 })
   }

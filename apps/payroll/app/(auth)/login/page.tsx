@@ -4,7 +4,7 @@
 import { useState } from "react"
 import { signIn } from "next-auth/react"
 import { useRouter } from "next/navigation"
-import { Button, Input, Card, Tabs, TabsList, TabsTrigger, TabsContent } from "@atlas/ui"
+import { Button, Input, Card, Tabs, TabsList, TabsTrigger, TabsContent, InputOTP, InputOTPGroup, InputOTPSlot } from "@atlas/ui"
 import { Shield, UserCircle } from "lucide-react"
 
 type PersonnelStep = "national-code" | "register-mobile" | "otp"
@@ -387,20 +387,28 @@ export default function LoginPage() {
                   کد تأیید به شماره موبایل شما ارسال شد
                 </div>
 
-                <div className="flex flex-col gap-1">
-                  <label className="form-label font-normal text-mono">
+                <div className="flex flex-col items-center gap-1">
+                  <label className="form-label font-normal text-mono self-start">
                     کد تأیید
                   </label>
-                  <Input
-                    type="text"
-                    placeholder="کد 6 رقمی"
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
-                    disabled={personnelLoading}
-                    maxLength={6}
-                    className="text-left text-2xl tracking-widest text-center"
-                    dir="ltr"
-                  />
+                  <div dir="ltr">
+                    <InputOTP
+                      maxLength={6}
+                      value={otpCode}
+                      onChange={(v) => setOtpCode(v.replace(/\D/g, ""))}
+                      autoFocus
+                      disabled={personnelLoading}
+                    >
+                      <InputOTPGroup>
+                        <InputOTPSlot index={0} />
+                        <InputOTPSlot index={1} />
+                        <InputOTPSlot index={2} />
+                        <InputOTPSlot index={3} />
+                        <InputOTPSlot index={4} />
+                        <InputOTPSlot index={5} />
+                      </InputOTPGroup>
+                    </InputOTP>
+                  </div>
                   <div className="text-xs text-muted-foreground mt-1">
                     کد تأیید به مدت 5 دقیقه معتبر است
                   </div>

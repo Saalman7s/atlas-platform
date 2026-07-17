@@ -30,8 +30,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Find personnel by nationalCode
-    const personnel = await prisma.payrollPersonnel.findUnique({
-      where: { nationalCode },
+    const personnel = await prisma.payrollPersonnel.findFirst({
+      where: { nationalCode, deletedAt: null },
     })
 
     if (!personnel) {
@@ -64,9 +64,9 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Check if mobile is already used by another personnel
-    const existingMobile = await prisma.payrollPersonnel.findUnique({
-      where: { mobile },
+    // Check if mobile is already used by another (active) personnel
+    const existingMobile = await prisma.payrollPersonnel.findFirst({
+      where: { mobile, deletedAt: null },
     })
 
     if (existingMobile) {

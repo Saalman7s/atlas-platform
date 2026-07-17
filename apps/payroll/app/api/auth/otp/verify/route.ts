@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
     data: { isUsed: true },
   })
 
-  const personnel = await prisma.payrollPersonnel.findUnique({ where: { nationalCode } })
+  const personnel = await prisma.payrollPersonnel.findFirst({ where: { nationalCode, deletedAt: null } })
   if (!personnel) {
     return NextResponse.json({ error: 'پرسنل یافت نشد' }, { status: 404 })
   }

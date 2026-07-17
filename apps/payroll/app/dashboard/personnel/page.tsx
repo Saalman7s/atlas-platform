@@ -8,7 +8,7 @@ import {
   getPaginationRowModel, getSortedRowModel,
   PaginationState, SortingState, useReactTable,
 } from '@tanstack/react-table'
-import { Plus, Search, X, EllipsisVertical, UserCircle2, Upload, Trash2 } from 'lucide-react'
+import { Plus, Search, X, EllipsisVertical, UserCircle2, Upload, Trash2, RotateCcw } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
@@ -18,9 +18,11 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
   Input, ScrollArea, ScrollBar, Skeleton,
+  Tabs, TabsList, TabsTrigger,
 } from '@atlas/ui'
 import { Container } from '@atlas/ui'
 import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs, ToolbarActions } from '@atlas/ui'
+import { toJalali } from '@atlas/persian-date'
 import { MENU_SIDEBAR } from '@/config/menu.config'
 import { PersonnelFormSheet } from './components/personnel-form-sheet'
 import { PersonnelAvatar } from '@/components/common/personnel-avatar'
@@ -33,6 +35,7 @@ interface IPersonnel {
   mobile: string
   personnelCode: string
   isActive: boolean
+  deletedAt?: string | null
   contract?: { name: string; city: string; province?: string | null } | null
   _count?: { payrollItems: number }
 }
@@ -48,14 +51,20 @@ export default function PersonnelPage() {
   const [sorting, setSorting] = useState<SortingState>([])
   const [searchQuery, setSearchQuery] = useState('')
   const [inputValue, setInputValue] = useState('')
+  const [view, setView] = useState<'active' | 'deleted'>('active')
+  const [restoreDialogOpen, setRestoreDialogOpen] = useState(false)
+  const [restorePersonnelId, setRestorePersonnelId] = useState<string | undefined>()
+  const [permanentDeleteDialogOpen, setPermanentDeleteDialogOpen] = useState(false)
+  const [permanentDeletePersonnelId, setPermanentDeletePersonnelId] = useState<string | undefined>()
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['payroll-personnel', pagination, sorting, searchQuery],
+    queryKey: ['payroll-personnel', pagination, sorting, searchQuery, view],
     queryFn: async () => {
       const params = new URLSearchParams({
         page: String(pagination.pageIndex + 1),
         limit: String(pagination.pageSize),
         ...(searchQuery ? { search: searchQuery } : {}),
+        ...(view === 'deleted' ? { deleted: 'true' } : {}),
       })
       const res = await fetch(`/api/payroll-personnel?${params}`)
       return res.json()
@@ -93,6 +102,50 @@ export default function PersonnelPage() {
       refetch()
     } else {
       toast.error('خطا در حذف پرسنل')
+    }
+  }
+
+  const openRestoreDialog = (id: string) => {
+    setRestorePersonnelId(id)
+    setRestoreDialogOpen(true)
+  }
+
+  const handleRestore = async () => {
+    if (!restorePersonnelId) return
+
+    const res = await fetch(`/api/payroll-personnel/${restorePersonnelId}/restore`, {
+      method: 'PATCH',
+    })
+    const body = await res.json()
+
+    if (res.ok) {
+      toast.success('پرسنل با موفقیت بازگردانی شد')
+      setRestoreDialogOpen(false)
+      refetch()
+    } else {
+      toast.error(body.error || 'خطا در بازگردانی پرسنل')
+    }
+  }
+
+  const openPermanentDeleteDialog = (id: string) => {
+    setPermanentDeletePersonnelId(id)
+    setPermanentDeleteDialogOpen(true)
+  }
+
+  const handlePermanentDelete = async () => {
+    if (!permanentDeletePersonnelId) return
+
+    const res = await fetch(`/api/payroll-personnel/${permanentDeletePersonnelId}/permanent`, {
+      method: 'DELETE',
+    })
+    const body = await res.json()
+
+    if (res.ok) {
+      toast.success('پرسنل برای همیشه حذف شد')
+      setPermanentDeleteDialogOpen(false)
+      refetch()
+    } else {
+      toast.error(body.error || 'خطا در حذف قطعی پرسنل')
     }
   }
 
@@ -179,54 +232,91 @@ export default function PersonnelPage() {
       meta: { headerTitle: 'فیش‌ها', skeleton: <Skeleton className="h-6 w-14" /> },
       enableSorting: false,
     },
-    {
-      accessorKey: 'isActive',
-      id: 'isActive',
-      header: ({ column }) => <DataGridColumnHeader title="وضعیت" visibility column={column} />,
-      cell: ({ row }) => (
-        <Badge variant={row.original.isActive ? 'success' : 'secondary'} appearance="light" size="sm">
-          {row.original.isActive ? 'فعال' : 'غیرفعال'}
-        </Badge>
-      ),
-      size: 90,
-      meta: { headerTitle: 'وضعیت', skeleton: <Skeleton className="h-6 w-14" /> },
-      enableSorting: false,
-    },
+    view === 'deleted'
+      ? {
+          accessorKey: 'deletedAt',
+          id: 'deletedAt',
+          header: ({ column }) => <DataGridColumnHeader title="تاریخ حذف" visibility column={column} />,
+          cell: ({ row }) => (
+            <span className="text-sm text-muted-foreground">
+              {row.original.deletedAt ? toJalali(row.original.deletedAt) : '—'}
+            </span>
+          ),
+          size: 120,
+          meta: { headerTitle: 'تاریخ حذف', skeleton: <Skeleton className="h-4 w-24" /> },
+          enableSorting: false,
+        }
+      : {
+          accessorKey: 'isActive',
+          id: 'isActive',
+          header: ({ column }) => <DataGridColumnHeader title="وضعیت" visibility column={column} />,
+          cell: ({ row }) => (
+            <Badge variant={row.original.isActive ? 'success' : 'secondary'} appearance="light" size="sm">
+              {row.original.isActive ? 'فعال' : 'غیرفعال'}
+            </Badge>
+          ),
+          size: 90,
+          meta: { headerTitle: 'وضعیت', skeleton: <Skeleton className="h-6 w-14" /> },
+          enableSorting: false,
+        },
     {
       id: 'actions',
       header: '',
-      cell: ({ row }) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" mode="icon" size="sm" aria-label="عملیات">
-              <EllipsisVertical className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-36">
-            <DropdownMenuItem onClick={() => openEditSheet(row.original.id)}>
-              ویرایش پرسنل
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => toggleActive(row.original.id, row.original.isActive)}>
-              {row.original.isActive ? 'غیرفعال کردن' : 'فعال کردن'}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem 
-              onClick={() => openDeleteDialog(row.original.id)}
-              className="text-destructive focus:text-destructive"
-            >
-              <Trash2 className="size-4 me-2" />
-              حذف پرسنل
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ),
+      cell: ({ row }) =>
+        view === 'deleted' ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" mode="icon" size="sm" aria-label="عملیات">
+                <EllipsisVertical className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-36">
+              <DropdownMenuItem onClick={() => openRestoreDialog(row.original.id)}>
+                <RotateCcw className="size-4 me-2" />
+                بازگردانی
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => openPermanentDeleteDialog(row.original.id)}
+                className="text-destructive focus:text-destructive"
+              >
+                <Trash2 className="size-4 me-2" />
+                حذف قطعی
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" mode="icon" size="sm" aria-label="عملیات">
+                <EllipsisVertical className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-36">
+              <DropdownMenuItem onClick={() => openEditSheet(row.original.id)}>
+                ویرایش پرسنل
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => toggleActive(row.original.id, row.original.isActive)}>
+                {row.original.isActive ? 'غیرفعال کردن' : 'فعال کردن'}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => openDeleteDialog(row.original.id)}
+                className="text-destructive focus:text-destructive"
+              >
+                <Trash2 className="size-4 me-2" />
+                حذف پرسنل
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ),
       size: 60,
       meta: { skeleton: <Skeleton className="h-8 w-8" /> },
       enableSorting: false,
       enableHiding: false,
     },
-  ], [])
+  ], [view])
 
   const table = useReactTable({
     columns,
@@ -265,6 +355,41 @@ export default function PersonnelPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <AlertDialog open={restoreDialogOpen} onOpenChange={setRestoreDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>بازگردانی پرسنل</AlertDialogTitle>
+            <AlertDialogDescription>
+              آیا از بازگردانی این پرسنل اطمینان دارید؟ پرسنل مجدداً فعال و در لیست اصلی نمایش داده می‌شود.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
+            <AlertDialogAction onClick={handleRestore}>
+              بازگردانی
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={permanentDeleteDialogOpen} onOpenChange={setPermanentDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>حذف قطعی پرسنل</AlertDialogTitle>
+            <AlertDialogDescription>
+              این عملیات غیرقابل بازگشت است و تمام اطلاعات این پرسنل برای همیشه حذف می‌شود. آیا مطمئن هستید؟
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handlePermanentDelete}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              حذف قطعی
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <PersonnelFormSheet
         mode={sheetMode}
         open={sheetOpen}
@@ -291,13 +416,28 @@ export default function PersonnelPage() {
         </Toolbar>
       </Container>
       <Container>
+        <Tabs
+          value={view}
+          onValueChange={(v) => {
+            setView(v as 'active' | 'deleted')
+            setPagination((p) => ({ ...p, pageIndex: 0 }))
+          }}
+          className="mb-5"
+        >
+          <TabsList>
+            <TabsTrigger value="active">پرسنل فعال</TabsTrigger>
+            <TabsTrigger value="deleted">پرسنل حذف‌شده</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </Container>
+      <Container>
         <DataGrid table={table} recordCount={data?.pagination?.total || 0} isLoading={isLoading}
           tableLayout={{ columnsResizable: true, columnsPinnable: true, columnsMovable: true, columnsVisibility: true }}
           tableClassNames={{ edgeCell: 'px-5' }}>
           <Card>
             <CardHeader>
               <CardHeading>
-                <span className="text-base font-semibold">لیست پرسنل</span>
+                <span className="text-base font-semibold">{view === 'deleted' ? 'پرسنل حذف‌شده' : 'لیست پرسنل'}</span>
               </CardHeading>
               <CardToolbar>
                 <div className="relative">
