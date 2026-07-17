@@ -21,6 +21,13 @@ export function useShareList(params: ShareListParams = {}) {
   })
 }
 
+export function useShareStats() {
+  return useQuery({
+    queryKey: ['shares', 'stats'],
+    queryFn: () => apiFetch('/api/shares/stats'),
+  })
+}
+
 export function useUpdateShareQuantity() {
   const qc = useQueryClient()
   return useMutation({

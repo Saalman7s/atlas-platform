@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { Users, UserCheck, CreditCard, Award } from 'lucide-react'
+import { Users, UserCheck, CreditCard, FileText } from 'lucide-react'
 import { requireRole } from '@/lib/current-user'
 import { db } from '@/lib/db'
 import { Button } from '@atlas/ui'
@@ -57,11 +57,11 @@ export default async function PersonnelPage() {
   const orgId = user.organizationId
   const orgWhere = orgId ? { organizationId: orgId } : {}
 
-  const [total, active, creditCount, shareholderCount] = await Promise.all([
+  const [total, active, creditCount, activeIntroCount] = await Promise.all([
     db.personnel.count({ where: { deletedAt: null, ...orgWhere } }),
     db.personnel.count({ where: { deletedAt: null, status: 'ACTIVE', ...orgWhere } }),
     db.creditRequest.count({ where: { status: 'APPROVED', ...orgWhere } }),
-    db.personnel.count({ where: { deletedAt: null, isCooperativeMember: true, ...orgWhere } }),
+    db.introduction.count({ where: { status: 'ACTIVE', ...orgWhere } }),
   ])
 
   return (
@@ -118,11 +118,11 @@ export default async function PersonnelPage() {
             color="text-yellow-600 bg-yellow-500/10"
           />
           <StatCard
-            icon={Award}
-            label="اعضای تعاونی"
-            value={formatNum(shareholderCount)}
-            sub="پرسنل عضو تعاونی"
-            color="text-destructive bg-destructive/10"
+            icon={FileText}
+            label="معرفی‌نامه فعال"
+            value={formatNum(activeIntroCount)}
+            sub="معرفی‌نامه در جریان"
+            color="text-blue-600 bg-blue-500/10"
           />
         </div>
 

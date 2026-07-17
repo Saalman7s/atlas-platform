@@ -39,7 +39,6 @@ interface Props {
     permanentType?: string | null;
     employmentStatus?: string | null;
     workCity?: string | null;
-    isCooperativeMember?: boolean;
   };
 }
 
@@ -94,10 +93,6 @@ export function WorkExperienceCard({ personnel }: Props) {
                 <TableCell className="text-end">{personnel.workCity}</TableCell>
               </TableRow>
             )}
-            <TableRow>
-              <TableCell className="text-muted-foreground">عضو تعاونی</TableCell>
-              <TableCell className="text-end">{personnel.isCooperativeMember ? 'بله' : 'خیر'}</TableCell>
-            </TableRow>
           </TableBody>
         </Table>
       </CardContent>

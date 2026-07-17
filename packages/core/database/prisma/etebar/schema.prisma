@@ -290,7 +290,6 @@ model Personnel {
   permanentType  PermanentType?
   employmentDate DateTime?
   employmentStatus EmploymentStatus? @default(ACTIVE)
-  isCooperativeMember Boolean      @default(false)
   workCity       String?
   bankName       String?
   bankAccount    String?

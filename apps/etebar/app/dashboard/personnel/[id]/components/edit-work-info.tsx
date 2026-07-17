@@ -21,7 +21,7 @@ interface Props {
   personnel: {
     organizationalUnitId?: string | null; position?: string | null;
     employmentType: string; permanentType?: string | null; employmentDate?: string | null;
-    employmentStatus: string; isCooperativeMember: boolean; workCity?: string | null;
+    employmentStatus: string; workCity?: string | null;
     pxdCode?: string | null;
     monthlyLimit: unknown; currentDebt: unknown;
   };
@@ -309,19 +309,6 @@ export function EditWorkInfo({ personnel: p, onSave }: Props) {
                   </TableCell>
                 </>
               )}
-            </TableRow>
-            <TableRow>
-              <TableCell className="py-2.5 text-secondary-foreground font-normal">عضو تعاونی</TableCell>
-              <TableCell className="py-2.5 text-foreground font-normal">{p.isCooperativeMember ? 'بله' : 'خیر'}</TableCell>
-              <TableCell className="py-2.5 text-end">
-                <InlineEdit 
-                  field="isCooperativeMember" 
-                  current={String(p.isCooperativeMember)} 
-                  isBoolean
-                
-                    {...inlineEditProps}
-                  />
-              </TableCell>
             </TableRow>
             <TableRow>
               <TableCell className="py-2.5 text-secondary-foreground font-normal">واحد سازمانی</TableCell>

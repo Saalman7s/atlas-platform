@@ -67,7 +67,6 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       employmentStatus: data.employmentStatus || 'ACTIVE',
       workCity: data.workCity || null,
       pxdCode: data.pxdCode || null,
-      isCooperativeMember: data.isCooperativeMember || false,
       bankName: data.bankName || null,
       bankAccount: data.bankAccount || null,
       cardNumber: data.cardNumber || null,
@@ -107,7 +106,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const body = await req.json()
   const allowed = ['firstName','lastName','fatherName','birthDate','gender','mobile','phone',
     'email','organizationalUnitId','position','employmentType','permanentType','employmentDate','employmentStatus',
-    'isCooperativeMember','workCity','pxdCode','bankName','bankAccount','cardNumber',
+    'workCity','pxdCode','bankName','bankAccount','cardNumber',
     'shebaNumber','address','postalCode','city','province','status','monthlyLimit','personnelCode',
     'nationalCode']
 
@@ -118,8 +117,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         updateData[key] = new Date(body[key])
       } else if (key === 'monthlyLimit') {
         updateData[key] = Number(body[key]) || 0
-      } else if (key === 'isCooperativeMember') {
-        updateData[key] = body[key] === 'true' || body[key] === true
       } else {
         updateData[key] = body[key] === '' ? null : body[key]
       }

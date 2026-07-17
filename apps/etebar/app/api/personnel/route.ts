@@ -117,7 +117,6 @@ export async function POST(req: NextRequest) {
         employmentStatus: data.employmentStatus || 'ACTIVE',
         workCity: data.workCity || null,
         pxdCode: data.pxdCode || null,
-        isCooperativeMember: data.isCooperativeMember || false,
         bankName: data.bankName || null,
         bankAccount: data.bankAccount || null,
         cardNumber: data.cardNumber || null,

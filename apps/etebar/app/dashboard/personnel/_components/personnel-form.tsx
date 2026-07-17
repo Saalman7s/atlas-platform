@@ -265,15 +265,6 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
             </select>
             <FieldError name="status" />
           </div>
-          <div className="flex items-center gap-2 pt-2">
-            <input
-              type="checkbox"
-              id="isCooperativeMember"
-              {...register('isCooperativeMember')}
-              className="w-4 h-4 rounded border-input"
-            />
-            <Label htmlFor="isCooperativeMember" className="cursor-pointer">سهامدار تعاونی</Label>
-          </div>
         </div>
       )}
 
