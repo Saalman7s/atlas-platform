@@ -119,6 +119,7 @@ RUN cd packages/core/database && \
     npx prisma generate --config=prisma.config.payroll.ts && \
     npx prisma generate --config=prisma.config.ai-print.ts && \
     npx prisma generate --config=prisma.config.mizban.ts && \
+    npx prisma generate --config=prisma.config.aatilis.ts && \
     cd /app/apps/${APP_NAME} && \
     npx next build
 
@@ -181,6 +182,7 @@ COPY --from=builder /prisma-runtime/prisma.config.etebar.ts ./prisma.config.eteb
 COPY --from=builder /prisma-runtime/prisma.config.payroll.ts ./prisma.config.payroll.ts
 COPY --from=builder /prisma-runtime/prisma.config.ai-print.ts ./prisma.config.ai-print.ts
 COPY --from=builder /prisma-runtime/prisma.config.mizban.ts ./prisma.config.mizban.ts
+COPY --from=builder /prisma-runtime/prisma.config.aatilis.ts ./prisma.config.aatilis.ts
 
 # Copy the Prisma CLI + @prisma/adapter-pg + @prisma/client-runtime-utils for
 # runtime migrations. Next's standalone output only traces each app's own

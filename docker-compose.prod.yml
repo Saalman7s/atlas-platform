@@ -19,6 +19,8 @@ name: atlas-prod
 #     روی سرور مشتری on-prem: در .env این نصب، MIZBAN_BIND=0.0.0.0 ست شود
 #     (بدون nginx، مستقیم روی LAN)؛ نسخه‌ی خودکفا/بدون کلون مونوریپو برای این
 #     حالت در docs/mizban/deployment/deploy-kit/ است.
+#   docker compose -f docker-compose.prod.yml --profile aatilis-panel up -d
+#     → aatilis-panel + db + minio (بدون نیاز به redis)
 #
 # ⚠️ در حالت per-app هرگز از --remove-orphans استفاده نکنید؛ کانتینرهای اپ‌های
 #    دیگر که در profile فعال نیستند به‌عنوان orphan حذف می‌شوند.
@@ -319,6 +321,66 @@ services:
       interval: 30s
       timeout: 10s
       retries: 5
+      start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  aatilis-panel:
+    build:
+      context: .
+      dockerfile: docker/prod/Dockerfile
+      network: host
+      args:
+        APP_NAME: aatilis-panel
+    container_name: atlas-aatilis-panel-prod
+    image: registry.aatilis.ir/atlas/aatilis-panel:${IMAGE_TAG:-latest}
+    profiles: ["aatilis-panel"]
+    restart: always
+    ports:
+      - "127.0.0.1:3016:3000"
+    environment:
+      NODE_ENV: production
+      APP_NAME: aatilis-panel
+      DATABASE_URL: "${AATILIS_DATABASE_URL}"
+      AATILIS_DATABASE_URL: "${AATILIS_DATABASE_URL}"
+      NEXTAUTH_URL: "${AATILIS_NEXTAUTH_URL}"
+      NEXTAUTH_SECRET: "${NEXTAUTH_SECRET}"
+      NEXT_PUBLIC_APP_URL: "${AATILIS_NEXTAUTH_URL}"
+      NEXT_PUBLIC_MAIN_SITE_URL: "${AATILIS_MAIN_SITE_URL}"
+      MINIO_ENDPOINT: "minio"
+      MINIO_PORT: "9000"
+      MINIO_USE_SSL: "false"
+      MINIO_ACCESS_KEY: "${MINIO_ROOT_USER}"
+      MINIO_SECRET_KEY: "${MINIO_ROOT_PASSWORD}"
+      MINIO_BUCKET: "${AATILIS_MINIO_BUCKET:-aatilis-assets}"
+      STORAGE_CDN_URL: "${AATILIS_STORAGE_CDN_URL}"
+      AAPANEL_URL: "${AAPANEL_URL}"
+      AAPANEL_API_KEY: "${AAPANEL_API_KEY}"
+      AAPANEL_WWWROOT: "${AAPANEL_WWWROOT}"
+      IRANSERVER_API_KEY: "${IRANSERVER_API_KEY}"
+      IRANSERVER_API_URL: "${IRANSERVER_API_URL}"
+      ZIBAL_MERCHANT_ID: "${ZIBAL_MERCHANT_ID}"
+      ZIBAL_API_URL: "${ZIBAL_API_URL}"
+      SMS_IR_API_KEY: "${SMS_IR_API_KEY}"
+      SMS_IR_LINE_NUMBER: "${SMS_IR_LINE_NUMBER}"
+      WOO_WEBHOOK_SECRET: "${WOO_WEBHOOK_SECRET}"
+      ARCAPTCHA_SITE_KEY: "${ARCAPTCHA_SITE_KEY}"
+      PHPMYADMIN_URL: "${PHPMYADMIN_URL}"
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - atlas-prod-network
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/api/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
       start_period: 40s
     logging:
       driver: json-file

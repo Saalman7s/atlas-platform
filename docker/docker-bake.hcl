@@ -22,7 +22,7 @@ variable "NPM_REGISTRY" {
 
 # Build all services by default
 group "default" {
-  targets = ["etebar", "payroll", "ai-print", "ai-print-api", "mizban"]
+  targets = ["etebar", "payroll", "ai-print", "ai-print-api", "mizban", "aatilis-panel"]
 }
 
 # Common configuration for all targets
@@ -112,4 +112,19 @@ target "mizban" {
   }
   cache-from = ["type=local,src=.buildcache/mizban"]
   cache-to   = ["type=local,dest=.buildcache/mizban,mode=min"]
+}
+
+# Aatilis Panel Next.js app
+target "aatilis-panel" {
+  inherits   = ["common"]
+  dockerfile = "docker/prod/Dockerfile"
+  tags = [
+    "${REGISTRY}/aatilis-panel:${TAG}",
+    "${REGISTRY}/aatilis-panel:latest"
+  ]
+  args = {
+    APP_NAME = "aatilis-panel"
+  }
+  cache-from = ["type=local,src=.buildcache/aatilis-panel"]
+  cache-to   = ["type=local,dest=.buildcache/aatilis-panel,mode=min"]
 }
