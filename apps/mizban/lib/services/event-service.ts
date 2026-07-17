@@ -98,7 +98,7 @@ export async function closeEvent(tenantId: string, id: string) {
   await getEventOrThrow(tenantId, id)
 
   return db.$transaction(async (tx) => {
-    const event = await tx.event.update({ where: { id }, data: { status: EventStatus.CLOSED } })
+    const event = await tx.event.update({ where: { id }, data: { status: EventStatus.CLOSED, closedAt: new Date() } })
     // BR-11: میهمانانی که ثبت‌نام آنلاین کرده ولی پذیرش نشده‌اند، هنگام بسته‌شدن دوره «انصراف از حضور» می‌شوند.
     await tx.person.updateMany({
       where: { tenantId, eventId: id, status: PersonStatus.REGISTERED },

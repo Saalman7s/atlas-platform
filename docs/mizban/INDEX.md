@@ -32,7 +32,7 @@
 |------|-------|
 | [`GATE_TEMP_EXIT_AND_MEALS.md`](./features/GATE_TEMP_EXIT_AND_MEALS.md) | خروج موقت و وعده‌های غذایی |
 | [`GUEST_STATUS_REGISTRATION.md`](./features/GUEST_STATUS_REGISTRATION.md) | ثبت وضعیت مهمان |
-| [`EVENT_REPORT_SURVEY_SMS.md`](./features/EVENT_REPORT_SURVEY_SMS.md) | گزارش نهایی دوره + نظرسنجی + پیامک/رهگیری لینک (آماده‌ی پیاده‌سازی) |
+| [`EVENT_REPORT_SURVEY_SMS.md`](./features/EVENT_REPORT_SURVEY_SMS.md) | گزارش نهایی دوره + نظرسنجی میهمانان + پیامک و رهگیری لینک |
 
 ### 📋 tasks/
 

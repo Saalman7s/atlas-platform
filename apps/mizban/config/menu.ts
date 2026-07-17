@@ -28,6 +28,8 @@ export const sidebarMenu: MenuItem[] = [
 
   { heading: 'مدیریت', roles: ['ADMIN'] },
   { title: 'دوره‌ها', path: '/dashboard/events', icon: 'calendar', roles: ['ADMIN'] },
+  { title: 'گزارش دوره‌ها', path: '/dashboard/reports', icon: 'chart-line', roles: ['ADMIN'] },
+  { title: 'نظرسنجی', path: '/dashboard/survey', icon: 'message-question', roles: ['ADMIN'] },
   { title: 'کاربران', path: '/dashboard/users', icon: 'user-square', roles: ['ADMIN'] },
   { title: 'تنظیمات', path: '/dashboard/settings', icon: 'setting-2', roles: ['ADMIN'] },
 

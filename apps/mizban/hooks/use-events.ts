@@ -80,3 +80,19 @@ export function useActivateEvent() {
     onError: (e: Error) => toast.error(e.message),
   })
 }
+
+export function useCloseEvent() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/events/${id}/close`, { method: 'POST' })
+      if (!res.ok) { const e = await res.json(); throw new Error(e.error || 'خطا در اتمام دوره') }
+      return res.json()
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['events'] })
+      toast.success('دوره با موفقیت اتمام یافت')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}

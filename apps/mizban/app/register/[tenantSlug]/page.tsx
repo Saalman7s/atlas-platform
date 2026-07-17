@@ -8,10 +8,12 @@ export const metadata = { title: 'ثبت‌نام آنلاین' }
 
 interface PageProps {
   params: Promise<{ tenantSlug: string }>
+  searchParams: Promise<{ ref?: string }>
 }
 
-export default async function RegisterPage({ params }: PageProps) {
+export default async function RegisterPage({ params, searchParams }: PageProps) {
   const { tenantSlug } = await params
+  const { ref } = await searchParams
   const tenant = await findTenantBySlug(tenantSlug)
   if (!tenant || !tenant.active) notFound()
 
@@ -21,7 +23,7 @@ export default async function RegisterPage({ params }: PageProps) {
     <div className="space-y-5">
       <p className="text-center text-sm text-muted-foreground -mt-2">{tenant.name}</p>
       {event ? (
-        <RegisterPanel tenantSlug={tenantSlug} />
+        <RegisterPanel tenantSlug={tenantSlug} refCode={ref} />
       ) : (
         <Alert variant="warning">
           <AlertTitle>ثبت‌نام فعال نیست</AlertTitle>
