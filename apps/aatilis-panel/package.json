@@ -18,6 +18,7 @@
     "@atlas/auth": "workspace:*",
     "@atlas/config": "workspace:*",
     "@atlas/database": "workspace:*",
+    "@atlas/persian-date": "workspace:*",
     "@atlas/s3": "workspace:*",
     "@atlas/sms": "workspace:*",
     "@atlas/types": "workspace:*",

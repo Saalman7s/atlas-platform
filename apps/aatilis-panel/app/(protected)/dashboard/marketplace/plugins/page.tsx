@@ -31,20 +31,20 @@ export default function PluginsPage() {
       <Container>
         <div className="space-y-6">
           <div className="relative">
-            <Search className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
+            <Search className="absolute start-3 top-3 w-4 h-4 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="جستجو در افزونه‌ها..."
-              className="pl-10"
+              className="ps-10"
             />
           </div>
 
           {isLoading ? (
-            <p className="text-center text-gray-500">در حال بارگذاری...</p>
+            <p className="text-center text-muted-foreground">در حال بارگذاری...</p>
           ) : plugins.length === 0 ? (
             <Card>
-              <CardContent className="py-12 text-center text-gray-500">
+              <CardContent className="py-12 text-center text-muted-foreground">
                 نتیجه‌ای یافت نشد
               </CardContent>
             </Card>
@@ -64,17 +64,17 @@ export default function PluginsPage() {
                   )}
                   <CardHeader>
                     <CardTitle className="text-lg">{plugin.name}</CardTitle>
-                    <p className="text-sm text-gray-600 mt-1">
+                    <p className="text-sm text-muted-foreground mt-1">
                       {plugin.version && `نسخه ${plugin.version}`}
                     </p>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <p className="text-sm text-gray-600 line-clamp-2">
+                    <p className="text-sm text-muted-foreground line-clamp-2">
                       {plugin.description}
                     </p>
 
                     <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-500">
+                      <span className="text-sm text-muted-foreground">
                         {plugin.downloads} دانلود
                       </span>
                       <span className="text-xl font-bold">

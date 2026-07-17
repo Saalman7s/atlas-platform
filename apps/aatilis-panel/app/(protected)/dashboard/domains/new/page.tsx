@@ -121,13 +121,13 @@ export default function NewDomainPage() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     {checkResult.available ? (
-                      <CheckCircle2 className="w-6 h-6 text-green-600 shrink-0" />
+                      <CheckCircle2 className="w-6 h-6 text-success shrink-0" />
                     ) : (
-                      <XCircle className="w-6 h-6 text-red-500 shrink-0" />
+                      <XCircle className="w-6 h-6 text-destructive shrink-0" />
                     )}
                     <div>
                       <p className="font-semibold text-lg" dir="ltr">{searchedDomain}</p>
-                      <p className={`text-sm ${checkResult.available ? 'text-green-600' : 'text-red-500'}`}>
+                      <p className={`text-sm ${checkResult.available ? 'text-success' : 'text-destructive'}`}>
                         {checkResult.available
                           ? t('pages.domains.available')
                           : t('pages.domains.unavailable')}
@@ -135,7 +135,7 @@ export default function NewDomainPage() {
                     </div>
                   </div>
                   {checkResult.available && (
-                    <Badge className="bg-green-50 text-green-700 border-green-200 text-sm px-3 py-1">
+                    <Badge variant="success" className="text-sm px-3 py-1">
                       {(checkResult.price / 10).toLocaleString('fa-IR')} {t('pages.domains.toman')}
                     </Badge>
                   )}

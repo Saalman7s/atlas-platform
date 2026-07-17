@@ -23,19 +23,7 @@ import {
   TableRow,
 } from '@atlas/ui';
 import { Plus, Globe } from 'lucide-react';
-
-function toJalali(date: string | Date | null | undefined): string {
-  if (!date) return '—';
-  try {
-    return new Intl.DateTimeFormat('fa-IR', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    }).format(new Date(date));
-  } catch {
-    return String(date);
-  }
-}
+import { toJalali } from '@atlas/persian-date';
 
 const STATUS_VARIANT: Record<
   string,

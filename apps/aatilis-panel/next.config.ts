@@ -36,7 +36,7 @@ const nextConfig: NextConfig = {
     '@aatilis/iranserver',
     '@aatilis/woocommerce',
     '@aatilis/monitoring',
-    '@aatilis/sms',
+    '@atlas/sms',
     '@aatilis/zibal',
   ],
 

@@ -5,6 +5,14 @@ import { useSMSTemplates, useSendSMS } from '@/hooks/useAPI';
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 import { Button } from '@atlas/ui';
 import { Input } from '@atlas/ui';
+import { Textarea } from '@atlas/ui';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@atlas/ui';
 import { toast, Toaster } from 'sonner';
 import { Send } from 'lucide-react';
 import { Container } from '@atlas/ui';
@@ -77,27 +85,31 @@ export default function SMSPage() {
 
                 <div>
                   <label className="block text-sm font-medium mb-2">الگو</label>
-                  <select
-                    value={selectedTemplate || ''}
-                    onChange={(e) => setSelectedTemplate(e.target.value || null)}
-                    className="w-full px-3 py-2 border rounded-lg"
+                  <Select
+                    value={selectedTemplate ?? 'none'}
+                    onValueChange={(value) => setSelectedTemplate(value === 'none' ? null : value)}
                   >
-                    <option value="">-- الگویی انتخاب نشده --</option>
-                    {templates.map((t: any) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="-- الگویی انتخاب نشده --" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">-- الگویی انتخاب نشده --</SelectItem>
+                      {templates.map((t: any) => (
+                        <SelectItem key={t.id} value={t.id}>
+                          {t.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium mb-2">متن پیامک</label>
-                  <textarea
+                  <Textarea
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     placeholder="متن پیامک را وارد کنید"
-                    className="w-full px-3 py-2 border rounded-lg h-32 resize-none"
+                    className="h-32 resize-none"
                     disabled={!!selectedTemplate}
                   />
                 </div>
@@ -133,11 +145,11 @@ export default function SMSPage() {
                       className={`block w-full p-3 text-left text-sm rounded-lg border transition ${
                         selectedTemplate === t.id
                           ? 'border-primary bg-primary/5'
-                          : 'border-gray-200 hover:bg-gray-50'
+                          : 'border-border hover:bg-muted'
                       }`}
                     >
                       <p className="font-medium">{t.name}</p>
-                      <p className="text-xs text-gray-600 mt-1 line-clamp-2">{t.content}</p>
+                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{t.content}</p>
                     </button>
                   ))}
                 </div>

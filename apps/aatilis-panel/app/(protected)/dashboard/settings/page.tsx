@@ -20,9 +20,20 @@ export default function SettingsPage() {
     setIsSaving(true);
 
     try {
+      const res = await fetch('/api/user-management/account', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.message || 'خطا در ذخیره تنظیمات');
+      }
+
       toast.success('تنظیمات ذخیره شد');
-    } catch (error: any) {
-      toast.error(error.message || 'خطا در ذخیره تنظیمات');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'خطا در ذخیره تنظیمات');
     } finally {
       setIsSaving(false);
     }
@@ -59,8 +70,8 @@ export default function SettingsPage() {
 
                 <div>
                   <label className="block text-sm font-medium mb-2">ایمیل</label>
-                  <Input type="email" value={email} disabled className="bg-gray-50" />
-                  <p className="text-xs text-gray-500 mt-1">ایمیل قابل تغییر نیست</p>
+                  <Input type="email" value={email} disabled className="bg-muted" />
+                  <p className="text-xs text-muted-foreground mt-1">ایمیل قابل تغییر نیست</p>
                 </div>
 
                 <Button type="submit" disabled={isSaving}>
@@ -76,8 +87,8 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <Button variant="outline">تغییر رمز عبور</Button>
-              <p className="text-sm text-gray-600">• فعال‌سازی احراز هویت دو مرحله‌ای</p>
-              <p className="text-sm text-gray-600">• مدیریت دستگاه‌های متصل</p>
+              <p className="text-sm text-muted-foreground">• فعال‌سازی احراز هویت دو مرحله‌ای</p>
+              <p className="text-sm text-muted-foreground">• مدیریت دستگاه‌های متصل</p>
             </CardContent>
           </Card>
 
@@ -87,7 +98,7 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <p className="text-sm text-gray-600">پلان فعلی:</p>
+                <p className="text-sm text-muted-foreground">پلان فعلی:</p>
                 <p className="text-lg font-bold">پیشرفته</p>
               </div>
               <Button variant="outline">مدیریت اشتراک</Button>

@@ -95,7 +95,14 @@ export function useUpdateSite(id: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: any) => {
+    mutationFn: async (data: {
+      userId?: string;
+      status?: 'ACTIVE' | 'SUSPENDED' | 'DELETED';
+      domain?: string | null;
+      sslEnabled?: boolean;
+      litespeedCache?: boolean;
+      wpVersion?: string;
+    }) => {
       const res = await fetch(`/api/sites/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },

@@ -45,9 +45,9 @@ export default function DesignPage() {
       <Container>
         <div className="space-y-6">
           {isLoading ? (
-            <p className="text-center text-gray-500">در حال بارگذاری...</p>
+            <p className="text-center text-muted-foreground">در حال بارگذاری...</p>
           ) : packages.length === 0 ? (
-            <p className="text-center text-gray-500">هنوز بسته‌ای قابل‌دسترس نیست</p>
+            <p className="text-center text-muted-foreground">هنوز بسته‌ای قابل‌دسترس نیست</p>
           ) : (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
               {packages.map((pkg: any) => (
@@ -59,7 +59,7 @@ export default function DesignPage() {
                 >
                   <CardHeader>
                     <CardTitle className="text-lg">{pkg.name}</CardTitle>
-                    <p className="text-sm text-gray-600 mt-1">
+                    <p className="text-sm text-muted-foreground mt-1">
                       {pkg.deliveryDays} روز کاری
                     </p>
                   </CardHeader>
@@ -68,7 +68,7 @@ export default function DesignPage() {
                       <p className="text-3xl font-bold">
                         {(pkg.price / 1000000).toFixed(1)}M
                       </p>
-                      <p className="text-xs text-gray-600">تومان</p>
+                      <p className="text-xs text-muted-foreground">تومان</p>
                     </div>
 
                     {pkg.features && (
