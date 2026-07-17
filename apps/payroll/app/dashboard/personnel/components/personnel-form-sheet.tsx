@@ -27,6 +27,10 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  Alert,
+  AlertIcon,
+  AlertDescription,
+  KeenIcon,
 } from '@atlas/ui'
 import { JalaliDatePicker } from '@atlas/persian-date'
 
@@ -240,12 +244,17 @@ export function PersonnelFormSheet({
                         </p>
                       )}
                       {isEditMode && (
-                        <p className="text-xs text-info bg-info/10 px-3 py-2 rounded-lg">
-                          کد ملی بعد از ثبت قابل ویرایش نیست. برای اصلاح کد ملی اشتباه: این پرسنل را از منوی عملیات
-                          «حذف پرسنل» کنید، سپس با کد ملی صحیح یک پرسنل جدید بسازید. اگر تا کنون فیشی برای او ثبت
-                          نشده، می‌توانید از تب «پرسنل حذف‌شده» او را برای همیشه حذف کنید؛ در غیر این صورت رکورد
-                          قدیمی (همراه با فیش‌های ثبت‌شده) به‌صورت حذف‌شده باقی می‌ماند.
-                        </p>
+                        <Alert variant="info" appearance="light" size="sm">
+                          <AlertIcon>
+                            <KeenIcon icon="information-2" className="text-base" />
+                          </AlertIcon>
+                          <AlertDescription>
+                            کد ملی بعد از ثبت قابل ویرایش نیست. برای اصلاح کد ملی اشتباه: این پرسنل را از منوی
+                            عملیات «حذف پرسنل» کنید، سپس با کد ملی صحیح یک پرسنل جدید بسازید. اگر تا کنون فیشی
+                            برای او ثبت نشده، می‌توانید از تب «پرسنل حذف‌شده» او را برای همیشه حذف کنید؛ در غیر
+                            این صورت رکورد قدیمی (همراه با فیش‌های ثبت‌شده) به‌صورت حذف‌شده باقی می‌ماند.
+                          </AlertDescription>
+                        </Alert>
                       )}
                     </div>
 
