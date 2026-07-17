@@ -34,6 +34,7 @@ const nextConfig: NextConfig = {
     '@atlas/persian-date',
     '@aatilis/aapanel',
     '@aatilis/iranserver',
+    '@aatilis/woocommerce',
     '@aatilis/monitoring',
     '@aatilis/sms',
     '@aatilis/zibal',

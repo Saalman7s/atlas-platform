@@ -23,7 +23,7 @@ const nextConfig: NextConfig = {
     '@atlas/ui', '@atlas/print', '@atlas/persian-date', '@atlas/s3', '@atlas/sms',
     '@atlas/wp', '@atlas/excel-import', '@atlas/nestjs',
     '@aipp/core', '@aipp/ai-providers', '@aipp/image-pipeline', '@aipp/prompt-engine',
-    '@aatilis/aapanel', '@aatilis/iranserver', '@aatilis/monitoring', 
+    '@aatilis/aapanel', '@aatilis/iranserver' , '@aatilis/woocommerce', '@aatilis/monitoring', 
     '@aatilis/sms', '@aatilis/zibal'
   ],
 }

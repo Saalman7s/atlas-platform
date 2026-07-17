@@ -43,8 +43,8 @@ COPY packages/ai-print/prompt-engine/package.json packages/ai-print/prompt-engin
 COPY packages/aatilis/aapanel/package.json packages/aatilis/aapanel/
 COPY packages/aatilis/iranserver/package.json packages/aatilis/iranserver/
 COPY packages/aatilis/monitoring/package.json packages/aatilis/monitoring/
-COPY packages/aatilis/sms/package.json packages/aatilis/sms/
 COPY packages/aatilis/zibal/package.json packages/aatilis/zibal/
+COPY packages/aatilis/woocommerce/package.json packages/aatilis/woocommerce/
 COPY apps/etebar/package.json apps/etebar/
 COPY apps/payroll/package.json apps/payroll/
 COPY apps/ai-print/package.json apps/ai-print/

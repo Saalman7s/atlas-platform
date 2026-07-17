@@ -51,6 +51,11 @@ services:
       S3_USE_SSL: "false"
       S3_ACCESS_KEY: "${MINIO_ROOT_USER}"
       S3_SECRET_KEY: "${MINIO_ROOT_PASSWORD}"
+      ETEBAR_SMS_API_KEY: "${ETEBAR_SMS_API_KEY}"
+      ETEBAR_SMS_API_URL: "${ETEBAR_SMS_API_URL}"
+      ETEBAR_SMS_LINE_NUMBER: "${ETEBAR_SMS_LINE_NUMBER}"
+      ETEBAR_SMS_TEMPLATE_ID: "${ETEBAR_SMS_TEMPLATE_ID}"
+      ETEBAR_SMS_DEV_MODE: "${ETEBAR_SMS_DEV_MODE:-false}"
     depends_on:
       db:
         condition: service_healthy

@@ -75,37 +75,73 @@ pull_images() {
 
 run_migrations() {
   echo "🗄️  Running Prisma migrations for: $APPS"
+
   for a in $APPS; do
     case "$a" in
-      etebar)        migrate_one etebar        ./prisma/etebar/schema.prisma ;;
-      payroll)       migrate_one payroll       ./prisma/payroll/schema.prisma ;;
-      mizban)        migrate_one mizban        ./prisma/mizban/schema.prisma ;;
-      ai-print-api)  migrate_one ai-print-api  ./prisma/schema.prisma ;;
-      ai-print)      : ;;  # داشبورد ai-print مایگریشن مستقل ندارد (db از طریق api)
+      etebar)
+        migrate_one etebar prisma.config.etebar.ts
+        ;;
+
+      payroll)
+        migrate_one payroll prisma.config.payroll.ts
+        ;;
+
+      mizban)
+        migrate_one mizban prisma.config.mizban.ts
+        ;;
+
+      ai-print-api)
+        migrate_one ai-print-api prisma.config.ai-print.ts
+        ;;
+
+      ai-print)
+        : ;;  # داشبورد ai-print مایگریشن مستقل ندارد
+
     esac
   done
+
   echo "✅ Migrations done"
 }
 
 migrate_one() {
   local service="$1"
-  local schema="$2"
-  resolve_failed_migrations "$service" "$schema"
-  $COMPOSE run --rm "$service" node_modules/.bin/prisma migrate deploy --schema "$schema"
+  local config="$2"
+
+  resolve_failed_migrations "$service" "$config"
+
+  echo "▶ Migrating $service using $config"
+
+  $COMPOSE run --rm "$service" \
+    node_modules/.bin/prisma migrate deploy \
+    --config "$config"
 }
 
 resolve_failed_migrations() {
   local service="$1"
-  local schema="$2"
+  local config="$2"
   local status
   local failed
 
-  status=$($COMPOSE run --rm --entrypoint sh "$service" -lc "node_modules/.bin/prisma migrate status --schema '$schema' 2>&1" || true)
-  failed=$(printf '%s\n' "$status" | awk '/failed/ { while (match($0, /[0-9]{14}_[A-Za-z0-9_-]+/)) { print substr($0, RSTART, RLENGTH); $0 = substr($0, RSTART + RLENGTH) } }')
+  status=$(
+    $COMPOSE run --rm --entrypoint sh "$service" -lc \
+    "node_modules/.bin/prisma migrate status --config '$config' 2>&1" || true
+  )
+
+  failed=$(printf '%s\n' "$status" |
+    awk '/failed/ {
+      while (match($0, /[0-9]{14}_[A-Za-z0-9_-]+/)) {
+        print substr($0, RSTART, RLENGTH)
+        $0 = substr($0, RSTART + RLENGTH)
+      }
+    }')
 
   for name in $failed; do
-    echo "⚠️  Resolving failed migration for $service: $name"
-    $COMPOSE run --rm "$service" node_modules/.bin/prisma migrate resolve --rolled-back "$name" --schema "$schema"
+    echo "⚠️ Resolving failed migration for $service: $name"
+
+    $COMPOSE run --rm "$service" \
+      node_modules/.bin/prisma migrate resolve \
+      --rolled-back "$name" \
+      --config "$config"
   done
 }
 

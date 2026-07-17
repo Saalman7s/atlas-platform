@@ -34,6 +34,7 @@
       "@atlas/wp": ["../../packages/core/wp/src"],
       "@aatilis/aapanel": ["../../packages/aatilis/aapanel/src"],
       "@aatilis/iranserver": ["../../packages/aatilis/iranserver/src"],
+      "@aatilis/woocommerce": ["../../packages/aatilis/woocommerce/src"],
       "@aatilis/monitoring": ["../../packages/aatilis/monitoring/src"],
       "@aatilis/sms": ["../../packages/aatilis/sms/src"],
       "@aatilis/zibal": ["../../packages/aatilis/zibal/src"]
