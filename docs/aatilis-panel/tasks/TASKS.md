@@ -37,9 +37,9 @@ Read these files first:
    - **SMS.ir**: به‌جای پکیج تکراری `@aatilis/sms` (که فقط placeholder بود و هیچ‌جا import نمی‌شد)، از پکیج مشترک موجود `@atlas/sms` استفاده شد (همون که etebar/payroll ازش استفاده می‌کنن) — `lib/sms-config.ts` + `lib/sms.ts` اضافه شد، `app/api/sms/route.ts` الان واقعاً پیامک می‌فرسته و `SMSLog` رو آپدیت می‌کنه. پکیج `@aatilis/sms` حذف شد (DRY).
    - **WooCommerce webhook**: پکیج جدید `@aatilis/woocommerce` (تایید امضای HMAC-SHA256 base64 روی raw body، طبق مستندات رسمی WooCommerce) + `app/api/webhooks/woocommerce/route.ts` — `User.wooOrderId` رو لینک می‌کنه و با `systemLog` ثبت می‌کنه.
 
-2. **بررسی کامل UI routes** — این پاس فقط `dashboard/sites` رو عمیق چک کرد.
+2. **بررسی کامل UI routes (فاز ۴)** — در حال انجام. تا الان بررسی/اصلاح شده: `dashboard/sites` (پاس قبلی)، `dashboard/{domains,marketplace,sms,settings,db-manager}`, `file-manager`, `user-management/*` (commits `3a9ef4b1`, `53d4e0b5`). باقی‌مانده: `account/home/*` (پروفایل واقعی)، صفحات `(auth)/*`. صفحات دموی خالص Metronic (public-profile/network/store-admin/store-client/dark-sidebar/i18n-test) عمداً بررسی نمی‌شن. یک بدهی معماری بزرگ پیدا شد ولی رفع نشد: تکرار سه‌گانه‌ی `Toolbar` به‌جای `@atlas/ui` در ~۷۰ فایل — جزئیات در `docs/aatilis-panel/ROADMAP.md`.
 
-3. **Dockerfile/دیپلوی production** — build ایمیج production و یکپارچه‌سازی با `docker-compose.prod.yml`.
+3. ✅ ~~Dockerfile/دیپلوی production~~ — `docker-compose.prod.yml` (سرویس `aatilis-panel`، پورت ۳۰۱۶)، `docker/prod/Dockerfile` (Prisma generate + config copy که قبلاً کلاً جا افتاده بود)، `entrypoint.sh`, `docker-bake.hcl`, `turbo-build.sh`, `deploy.sh`, `init-databases.sh`, `.env.production.example` همه آپدیت شدن.
 
 4. ✅ ~~معماری @aatilis/\* packages~~ — منطق aaPanel (`aapanel-client.ts`) و IranServer (`iranserver.ts`) از لوکال اپ به `@aatilis/aapanel` و `@aatilis/iranserver` منتقل شدن (بدون تغییر رفتار)، طبق Rule 0 در `AGENT_TEMPLATE.md`. IranServer فعلاً فقط منتقل شده — پیاده‌سازی کامل ثبت دامنه فعلاً در اولویت نیست (احتمال مهاجرت به آروان‌کلود).
 
