@@ -14,3 +14,14 @@ export const MENU_SIDEBAR: MenuConfig = [
 export const MENU_MEGA: MenuConfig = []
 
 export const MENU_MEGA_MOBILE: MenuConfig = []
+
+// نسخه‌ی بدون icon برای breadcrumb — چون Server Component ها نمی‌توانند component reference (icon) را
+// به ToolbarBreadcrumbs (Client Component) پاس بدهند؛ ToolbarBreadcrumbs هم اصلاً به icon نیازی ندارد.
+function stripIcons(items: MenuConfig): MenuConfig {
+  return items.map(({ icon: _icon, children, ...rest }) => ({
+    ...rest,
+    ...(children ? { children: stripIcons(children) } : {}),
+  }))
+}
+
+export const MENU_SIDEBAR_BREADCRUMBS: MenuConfig = stripIcons(MENU_SIDEBAR)

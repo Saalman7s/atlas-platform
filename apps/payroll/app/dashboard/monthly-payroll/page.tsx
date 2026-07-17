@@ -2,7 +2,7 @@
 import { Metadata } from 'next'
 import { Container } from '@atlas/ui'
 import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs, ToolbarActions } from '@atlas/ui'
-import { MENU_SIDEBAR } from '@/config/menu.config'
+import { MENU_SIDEBAR_BREADCRUMBS } from '@/config/menu.config'
 import MonthlyPayrollList from './components/monthly-payroll-list'
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export default async function MonthlyPayrollPage() {
       <Container>
         <Toolbar>
           <ToolbarHeading>
-            <ToolbarBreadcrumbs items={MENU_SIDEBAR} />
+            <ToolbarBreadcrumbs items={MENU_SIDEBAR_BREADCRUMBS} />
           </ToolbarHeading>
           <ToolbarActions></ToolbarActions>
         </Toolbar>
