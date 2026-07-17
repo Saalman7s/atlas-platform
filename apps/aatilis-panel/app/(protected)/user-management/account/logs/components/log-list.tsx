@@ -12,7 +12,7 @@ import {
   SortingState,
   useReactTable,
 } from '@tanstack/react-table';
-import { format } from 'date-fns';
+import { toJalali } from '@atlas/persian-date';
 import { CalendarIcon, Search, X } from 'lucide-react';
 import { DateRange } from 'react-day-picker';
 import { formatDateTime } from '@/lib/helpers';
@@ -293,11 +293,11 @@ const LogList = () => {
                 {dateRange?.from ? (
                   dateRange.to ? (
                     <>
-                      {format(dateRange.from, 'LLL dd, y')} -{' '}
-                      {format(dateRange.to, 'LLL dd, y')}
+                      {toJalali(dateRange.from)} -{' '}
+                      {toJalali(dateRange.to)}
                     </>
                   ) : (
-                    format(dateRange.from, 'LLL dd, y')
+                    toJalali(dateRange.from)
                   )
                 ) : (
                   <span>Filter logs by date range</span>

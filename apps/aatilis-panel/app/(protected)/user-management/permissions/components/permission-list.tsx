@@ -14,6 +14,7 @@ import {
 } from '@tanstack/react-table';
 import { Ellipsis, Plus, Search, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { toJalaliDateTime } from '@atlas/persian-date';
 import { Badge } from '@atlas/ui';
 import { Button } from '@atlas/ui';
 import {
@@ -236,7 +237,7 @@ const PermissionList = () => {
         ),
         cell: (info) => {
           const value = info.getValue() as string;
-          return new Date(value).toLocaleString();
+          return toJalaliDateTime(value);
         },
         enableSorting: true,
         enableHiding: false,

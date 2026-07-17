@@ -1,3 +1,5 @@
+import { toJalali, toJalaliDateTime } from '@atlas/persian-date';
+
 export const throttle = (
   func: (...args: unknown[]) => void,
   limit: number,
@@ -96,22 +98,9 @@ export function timeAgo(date: Date | string): string {
 }
 
 export function formatDate(input: Date | string | number): string {
-  const date = new Date(input);
-  return date.toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  return toJalali(input instanceof Date ? input : new Date(input));
 }
 
 export function formatDateTime(input: Date | string | number): string {
-  const date = new Date(input);
-  return date.toLocaleString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-    hour12: true,
-  });
+  return toJalaliDateTime(input instanceof Date ? input : new Date(input));
 }
