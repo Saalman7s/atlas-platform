@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
-import { getMaxPurchasableShares, setShareQuantity, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
+import { getMaxPurchasableShares, setShareQuantity, SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
+import { getMissingProfileFields, isProfileComplete } from '@/lib/utils/personnel-profile'
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
 
@@ -31,6 +32,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ per
     if (!ownId || ownId !== personnelId) return jsonError('دسترسی غیرمجاز', 403)
   }
 
+  const personnel = await db.personnel.findUnique({ where: { id: personnelId } })
+  if (!personnel) return jsonError('پرسنل یافت نشد', 404)
+
   const share = await db.share.findUnique({
     where: { personnelId },
     include: { purchases: { orderBy: { createdAt: 'desc' }, take: 20 } },
@@ -45,8 +49,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ per
       personnelId,
       quantity,
       unitPrice: SHARE_UNIT_PRICE_RIAL,
+      issuanceFee: SHARE_ISSUANCE_FEE_RIAL,
       totalValue: toDecimalString(quantity * SHARE_UNIT_PRICE_RIAL),
       maxPurchasable,
+      profileComplete: isProfileComplete(personnel),
+      missingProfileFields: getMissingProfileFields(personnel),
       purchases: (share?.purchases ?? []).map((p) => ({
         id: p.id,
         quantity: p.quantity,

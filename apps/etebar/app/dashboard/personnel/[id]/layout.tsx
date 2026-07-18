@@ -5,6 +5,7 @@
 import { Fragment, use, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { useQuery } from '@tanstack/react-query';
 import { Container } from '@atlas/ui';
 import { Toolbar, ToolbarActions, ToolbarHeading } from '@atlas/ui';
@@ -27,6 +28,7 @@ export default function PersonnelLayout({
   const paramsResolved = use(params);
   const pathname = usePathname();
   const router = useRouter();
+  const { data: session } = useSession();
   
   // Extract id from params or pathname (fallback for race conditions during navigation)
   const id = paramsResolved?.id || pathname.split('/').filter(Boolean)[2] || '';
@@ -55,10 +57,15 @@ export default function PersonnelLayout({
         icon: 'calendar',
         path: `/dashboard/personnel/${id}/installments`,
       },
-      logs: {
-        title: 'تاریخچه فعالیت',
-        icon: 'time',
-        path: `/dashboard/personnel/${id}/logs`,
+      'purchase-requests': {
+        title: 'خریدهای اعتباری',
+        icon: 'shop',
+        path: `/dashboard/personnel/${id}/purchase-requests`,
+      },
+      shares: {
+        title: 'سهام',
+        icon: 'dollar',
+        path: `/dashboard/personnel/${id}/shares`,
       },
     }),
     [id]
@@ -119,6 +126,11 @@ export default function PersonnelLayout({
     ...(personnel.personnelCode ? [{ label: 'کد پرسنلی', value: personnel.personnelCode }] : []),
   ];
 
+  // تب سهام فقط برای نقش‌های غیر از پرسنل/فروشگاه و فقط اگر شخص سهامدار باشد نمایش داده می‌شود
+  const canViewShares = !!session?.user?.role && !['PERSONNEL', 'SUPPLIER'].includes(session.user.role as string);
+  const showSharesTab = canViewShares && (personnel.shareQuantity ?? 0) > 0;
+  const visibleRoutes = Object.entries(navRoutes).filter(([key]) => key !== 'shares' || showSharesTab);
+
   return (
     <PersonnelProvider personnel={personnel}>
       <Fragment>
@@ -143,7 +155,7 @@ export default function PersonnelLayout({
             <ToolbarHeading>
               <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value)}>
                 <TabsList>
-                  {Object.entries(navRoutes).map(([key, route]) => (
+                  {visibleRoutes.map(([key, route]) => (
                     <TabsTrigger key={key} value={key} asChild>
                       <Link href={route.path}>
                         <KeenIcon icon={route.icon} className="me-1.5" />

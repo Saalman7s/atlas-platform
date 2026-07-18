@@ -8,6 +8,8 @@ import { WorkExperienceCard } from './components/work-experience-card';
 import { BankInfoCard } from './components/bank-info-card';
 import { CreditSummaryCard } from './components/credit-summary-card';
 import { IntroductionSummaryCard } from './components/introduction-summary-card';
+import { PurchaseRequestSummaryCard } from './components/purchase-request-summary-card';
+import { InstallmentSummaryCard } from './components/installment-summary-card';
 import { usePersonnelContext } from './components/personnel-context';
 
 export default function PersonnelProfilePage() {
@@ -26,6 +28,8 @@ export default function PersonnelProfilePage() {
         <div className="flex flex-col gap-5 lg:gap-7.5">
           <CreditSummaryCard personnelId={personnel.id} />
           <IntroductionSummaryCard personnelId={personnel.id} />
+          <PurchaseRequestSummaryCard personnelId={personnel.id} />
+          <InstallmentSummaryCard personnelId={personnel.id} />
         </div>
       </div>
     </div>

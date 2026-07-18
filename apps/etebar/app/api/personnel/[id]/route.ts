@@ -27,10 +27,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const latestCredit = item.creditRequests[0]
   const creditStatus = latestCredit?.status ?? null
   const monthlyLimit = latestCredit?.status === 'APPROVED' ? latestCredit.monthlyLimit : item.monthlyLimit
+  const share = await db.share.findUnique({ where: { personnelId: id }, select: { quantity: true } })
   const { creditRequests: _cr, ...rest } = item
   return NextResponse.json({
     success: true,
-    data: { ...serialize({ ...rest, monthlyLimit }), creditStatus },
+    data: { ...serialize({ ...rest, monthlyLimit }), creditStatus, shareQuantity: share?.quantity ?? 0 },
   })
 }
 

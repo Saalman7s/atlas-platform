@@ -22,7 +22,13 @@ interface ShareData {
   missingProfileFields: string[]
 }
 
-export function SharePlanCard({ share }: { share: ShareData | undefined }) {
+interface SharePlanCardProps {
+  share: ShareData | undefined
+  /** حالت مشاهده‌ی مدیر روی پروفایل یک پرسنل دیگر — دکمه‌ی خرید و لینک تکمیل پروفایل مخفی می‌شود */
+  readOnly?: boolean
+}
+
+export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
   const [showBuy, setShowBuy] = useState(false)
 
   const quantity = share?.quantity ?? 0
@@ -56,18 +62,20 @@ export function SharePlanCard({ share }: { share: ShareData | undefined }) {
                     : 'برای عضویت در تعاونی، تخصیص سهام اولیه توسط مدیریت لازم است.'}
                 </p>
               </div>
-              <div className="flex gap-2.5">
-                <Button
-                  variant="primary"
-                  disabled={maxPurchasable === 0 || !(share?.profileComplete ?? true)}
-                  onClick={() => setShowBuy(true)}
-                >
-                  خرید سهم
-                </Button>
-              </div>
+              {!readOnly && (
+                <div className="flex gap-2.5">
+                  <Button
+                    variant="primary"
+                    disabled={maxPurchasable === 0 || !(share?.profileComplete ?? true)}
+                    onClick={() => setShowBuy(true)}
+                  >
+                    خرید سهم
+                  </Button>
+                </div>
+              )}
             </div>
 
-            {share && !share.profileComplete && (
+            {!readOnly && share && !share.profileComplete && (
               <Alert variant="warning">
                 <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
                 <AlertDescription>

@@ -17,6 +17,7 @@ export interface PurchaseRequestListParams {
   search?: string
   status?: string
   supplierId?: string
+  personnelId?: string
 }
 
 export function usePurchaseRequestList(params: PurchaseRequestListParams = {}) {

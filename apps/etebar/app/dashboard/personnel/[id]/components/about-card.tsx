@@ -20,6 +20,14 @@ const creditStatusLabel: Record<string, { label: string; variant: 'success' | 'w
 
 interface Props {
   personnel: {
+    fatherName?: string | null;
+    birthPlace?: string | null;
+    idBookletNumber?: string | null;
+    emergencyPhone?: string | null;
+    membershipNumber?: string | null;
+    serialNumber?: string | null;
+    idBookletImageUrl?: string | null;
+    nationalCardImageUrl?: string | null;
     gender?: string | null;
     birthDate?: Date | null;
     mobile: string;
@@ -83,10 +91,28 @@ export function AboutCard({ personnel }: Props) {
                 <TableCell className="text-end">{genderLabel[personnel.gender] ?? personnel.gender}</TableCell>
               </TableRow>
             )}
+            {personnel.fatherName && (
+              <TableRow>
+                <TableCell className="text-muted-foreground">نام پدر</TableCell>
+                <TableCell className="text-end">{personnel.fatherName}</TableCell>
+              </TableRow>
+            )}
             {personnel.birthDate && (
               <TableRow>
                 <TableCell className="text-muted-foreground">تاریخ تولد</TableCell>
                 <TableCell className="text-end">{toJalali(personnel.birthDate)}</TableCell>
+              </TableRow>
+            )}
+            {personnel.birthPlace && (
+              <TableRow>
+                <TableCell className="text-muted-foreground">محل تولد</TableCell>
+                <TableCell className="text-end">{personnel.birthPlace}</TableCell>
+              </TableRow>
+            )}
+            {personnel.idBookletNumber && (
+              <TableRow>
+                <TableCell className="text-muted-foreground">شماره شناسنامه</TableCell>
+                <TableCell className="text-end" dir="ltr">{personnel.idBookletNumber}</TableCell>
               </TableRow>
             )}
             <TableRow>
@@ -97,6 +123,12 @@ export function AboutCard({ personnel }: Props) {
               <TableRow>
                 <TableCell className="text-muted-foreground">تلفن</TableCell>
                 <TableCell className="text-end" dir="ltr">{personnel.phone}</TableCell>
+              </TableRow>
+            )}
+            {personnel.emergencyPhone && (
+              <TableRow>
+                <TableCell className="text-muted-foreground">تلفن ضروری</TableCell>
+                <TableCell className="text-end" dir="ltr">{personnel.emergencyPhone}</TableCell>
               </TableRow>
             )}
             {personnel.email && (
@@ -123,6 +155,47 @@ export function AboutCard({ personnel }: Props) {
               <TableRow>
                 <TableCell className="text-muted-foreground">آدرس</TableCell>
                 <TableCell className="text-end">{personnel.address}</TableCell>
+              </TableRow>
+            )}
+            {personnel.membershipNumber && (
+              <TableRow>
+                <TableCell className="text-muted-foreground">شماره عضویت تعاونی</TableCell>
+                <TableCell className="text-end" dir="ltr">{personnel.membershipNumber}</TableCell>
+              </TableRow>
+            )}
+            {personnel.serialNumber && (
+              <TableRow>
+                <TableCell className="text-muted-foreground">شماره مسلسل</TableCell>
+                <TableCell className="text-end" dir="ltr">{personnel.serialNumber}</TableCell>
+              </TableRow>
+            )}
+            {(personnel.idBookletImageUrl || personnel.nationalCardImageUrl) && (
+              <TableRow>
+                <TableCell className="text-muted-foreground">مدارک</TableCell>
+                <TableCell className="text-end">
+                  <div className="flex items-center justify-end gap-3 flex-wrap">
+                    {personnel.idBookletImageUrl && (
+                      <a
+                        href={personnel.idBookletImageUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-primary hover:underline"
+                      >
+                        تصویر شناسنامه
+                      </a>
+                    )}
+                    {personnel.nationalCardImageUrl && (
+                      <a
+                        href={personnel.nationalCardImageUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-primary hover:underline"
+                      >
+                        تصویر کارت ملی
+                      </a>
+                    )}
+                  </div>
+                </TableCell>
               </TableRow>
             )}
           </TableBody>

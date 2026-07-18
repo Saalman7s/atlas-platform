@@ -1,35 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 import { Table, TableBody, TableCell, TableRow } from '@atlas/ui';
 import { toJalali } from '@atlas/persian-date';
-
-const employmentTypeLabel: Record<string, string> = {
-  FULL_TIME: 'تمام وقت',
-  PART_TIME: 'پاره وقت',
-  CONTRACT: 'قراردادی',
-  TEMPORARY: 'موقت',
-  PERMANENT: 'رسمی',
-  CLAUSE_VAV: 'بند و',
-  CLAUSE_HE: 'بند ه',
-  CLAUSE_ALEF: 'بند الف',
-  CLAUSE_B: 'بند ب',
-};
-
-const permanentTypeLabel: Record<string, string> = {
-  PERMANENT: 'رسمی',
-  CONTRACTUAL: 'پیمانی',
-  TEMPORARY: 'موقت',
-  CLAUSE_VAV: 'بند و',
-  CLAUSE_HE: 'بند ه',
-  CLAUSE_ALEF: 'بند الف',
-  CLAUSE_B: 'بند ب',
-};
-
-const employmentStatusLabel: Record<string, string> = {
-  ACTIVE: 'فعال',
-  INACTIVE: 'غیرفعال',
-  SUSPENDED: 'تعلیق',
-  RETIRED: 'بازنشسته',
-};
+import { employmentTypeLabels, permanentTypeLabels, employmentStatusLabels } from '@/lib/constants/personnel';
 
 interface Props {
   personnel: {
@@ -61,7 +33,7 @@ export function WorkExperienceCard({ personnel }: Props) {
               <TableRow>
                 <TableCell className="text-muted-foreground">نوع استخدام</TableCell>
                 <TableCell className="text-end">
-                  {employmentTypeLabel[personnel.employmentType] ?? personnel.employmentType}
+                  {employmentTypeLabels[personnel.employmentType] ?? personnel.employmentType}
                 </TableCell>
               </TableRow>
             )}
@@ -69,7 +41,7 @@ export function WorkExperienceCard({ personnel }: Props) {
               <TableRow>
                 <TableCell className="text-muted-foreground">وضعیت استخدام</TableCell>
                 <TableCell className="text-end">
-                  {permanentTypeLabel[personnel.permanentType] ?? personnel.permanentType}
+                  {permanentTypeLabels[personnel.permanentType] ?? personnel.permanentType}
                 </TableCell>
               </TableRow>
             )}
@@ -83,7 +55,7 @@ export function WorkExperienceCard({ personnel }: Props) {
               <TableRow>
                 <TableCell className="text-muted-foreground">وضعیت اشتغال</TableCell>
                 <TableCell className="text-end">
-                  {employmentStatusLabel[personnel.employmentStatus] ?? personnel.employmentStatus}
+                  {employmentStatusLabels[personnel.employmentStatus] ?? personnel.employmentStatus}
                 </TableCell>
               </TableRow>
             )}

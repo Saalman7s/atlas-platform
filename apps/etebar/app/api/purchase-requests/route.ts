@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // For PERSONNEL role: auto-resolve their personnelId
+  // For PERSONNEL role: auto-resolve their personnelId (ignores personnelId query param — always own)
   let personnelFilter: { personnelId?: string } = {}
   if (user.role === PERSONNEL_ROLE) {
     const personnelRecord = await db.personnel.findFirst({
@@ -57,6 +57,9 @@ export async function GET(req: NextRequest) {
       select: { id: true },
     })
     if (personnelRecord) personnelFilter = { personnelId: personnelRecord.id }
+  } else {
+    const personnelIdParam = sp.get('personnelId') ?? ''
+    if (personnelIdParam) personnelFilter = { personnelId: personnelIdParam }
   }
 
   const where = {
