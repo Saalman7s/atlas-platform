@@ -1,6 +1,8 @@
 # Docker Production Build Issue - Workspace Packages Resolution
 
-## وضعیت فعلی
+> **✅ حل شد (بعد از این لاگ).** `docker/prod/Dockerfile.api` الان از `pnpm --filter=@atlas/ai-print-api deploy --prod /out` استفاده می‌کند (راه‌حل ۱ که در پایین این سند پیشنهاد شده بود) و build موفق است. این فایل فقط به عنوان لاگ تاریخیِ روند عیب‌یابی نگه داشته شده — برای مسائل مشابه در Dockerfile اصلی (Next.js apps)، به [`DOCKER_BUILD_CHECKLIST.md`](./DOCKER_BUILD_CHECKLIST.md) مراجعه کنید که به‌روز نگه داشته می‌شود.
+
+## وضعیت فعلی (تاریخی)
 
 **مشکل اصلی:** Production Docker build برای `ai-print-api` با خطای TypeScript مواجه می‌شود:
 ```

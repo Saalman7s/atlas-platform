@@ -1,6 +1,8 @@
 # Docker Production Build - Final Solution Attempt
 
-## مشکل اصلی
+> **✅ حل شد (بعد از این لاگ).** `docker/prod/Dockerfile.api` الان از `pnpm deploy --prod` استفاده می‌کند و build موفق است — نه esbuild bundling. این فایل فقط لاگ تاریخیِ روند عیب‌یابی است؛ برای Next.js apps (Dockerfile اصلی)، به [`DOCKER_BUILD_CHECKLIST.md`](./DOCKER_BUILD_CHECKLIST.md) مراجعه کنید.
+
+## مشکل اصلی (تاریخی)
 
 Production Docker build برای `ai-print-api` با خطای TypeScript مواجه می‌شود:
 ```
