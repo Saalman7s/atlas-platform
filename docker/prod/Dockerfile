@@ -80,21 +80,26 @@ ENV NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
 # Copy node_modules from deps stage
 COPY --from=deps /app/node_modules ./node_modules
 
-# Copy source code
-COPY . .
-
-# Re-copy the container-side .npmrc (registry=host.docker.internal) — the
-# root /.npmrc is excluded via .dockerignore, but re-asserting this
-# explicitly here means any later change to what `COPY . .` brings in can't
-# silently break registry resolution for the `pnpm build` / `npx prisma
-# generate` steps below (neither passes --registry explicitly).
+# The workspace root manifest/lockfile must be present before any `pnpm`
+# invocation below, even a directory-scoped `pnpm build` — without them
+# pnpm doesn't recognize this as a workspace member and falls back to
+# treating packages/core/sms as a standalone project, which makes it try to
+# verify/install its deps against the registry instead of just using what's
+# already in the copied node_modules (observed as registry timeouts under
+# concurrent builds).
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY docker/.npmrc .npmrc
 
-# Clean any existing .next directories to prevent cache pollution
-RUN find apps -name '.next' -type d -exec rm -rf {} + || true
-
-
-# Build @atlas/sms package
+# Copy and build @atlas/sms and @aipp/core *before* the bulk `COPY . .`
+# below, using only each package's own files. `COPY . .` hashes the whole
+# repo as one layer, so if it ran first, any unrelated change anywhere in
+# the monorepo (a different app, a doc, docker-compose.prod.yml, ...) would
+# bust the cache for these RUN steps too, forcing an unnecessary rebuild of
+# packages that didn't actually change. Scoping their COPY to just their own
+# directory keeps their build cache valid independent of everything else.
+COPY packages/core/sms/package.json packages/core/sms/package.json
+COPY packages/core/sms/tsconfig.json packages/core/sms/tsconfig.json
+COPY packages/core/sms/src packages/core/sms/src
 RUN cd packages/core/sms && pnpm build
 
 # Copy @atlas/sms to node_modules (replace symlink with actual files)
@@ -105,11 +110,30 @@ RUN rm -rf /app/node_modules/@atlas/sms && \
 # Build @aipp/core (source of truth for AI Print service/pricing constants,
 # consumed by apps/ai-print since T5-3) and copy to node_modules the same way
 # @atlas/sms is above, replacing the symlink with the built dist/ output.
+# Its tsconfig extends the loose shared base at packages/ root (not part of
+# any package.json, so turbo/pnpm don't carry it — copy it explicitly).
+COPY packages/tsconfig.base.json packages/tsconfig.base.json
+COPY packages/ai-print/core/package.json packages/ai-print/core/package.json
+COPY packages/ai-print/core/tsconfig.json packages/ai-print/core/tsconfig.json
+COPY packages/ai-print/core/src packages/ai-print/core/src
 RUN cd packages/ai-print/core && pnpm build
 
 RUN rm -rf /app/node_modules/@aipp/core && \
     mkdir -p /app/node_modules/@aipp && \
     cp -r /app/packages/ai-print/core /app/node_modules/@aipp/core
+
+# Copy the rest of the source code.
+COPY . .
+
+# Re-copy the container-side .npmrc (registry=host.docker.internal) — the
+# root /.npmrc is excluded via .dockerignore, but re-asserting this
+# explicitly here means any later change to what `COPY . .` brings in can't
+# silently break registry resolution for the `npx prisma generate` step
+# below (it doesn't pass --registry explicitly).
+COPY docker/.npmrc .npmrc
+
+# Clean any existing .next directories to prevent cache pollution
+RUN find apps -name '.next' -type d -exec rm -rf {} + || true
 
 # Generate Prisma clients and build. Prisma 7 moved the datasource url out
 # of the schema files and into prisma.config.<app>.ts, so generate needs
