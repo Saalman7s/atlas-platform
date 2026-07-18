@@ -1,5 +1,7 @@
 # Phase 1: Setup Infrastructure - تکمیل شد ✅
 
+> یادداشت sync ۱۴۰۵/۰۴/۲۸: این فایل historical است. در نسخه فعلی monorepo پکیج اختصاصی `@aatilis/sms` حذف/استفاده نمی‌شود و SMS.ir از `@atlas/sms` مسیر می‌گیرد. وضعیت فعال در [`../ROADMAP.md`](../ROADMAP.md) و [`../tasks/TASKS.md`](../tasks/TASKS.md) است.
+
 ## کارهای انجام شده
 
 ### 1. ساختار App

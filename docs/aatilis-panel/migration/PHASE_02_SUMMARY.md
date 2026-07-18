@@ -1,5 +1,7 @@
 # Phase 2: Build & Configuration - تکمیل شد ✅
 
+> یادداشت sync ۱۴۰۵/۰۴/۲۸: این فایل historical است. checklist «مراحل بعدی» وضعیت همان زمان Phase 2 را نشان می‌دهد و بعضی موارد بعداً انجام شده‌اند. وضعیت فعال فعلی در [`../ROADMAP.md`](../ROADMAP.md) و [`../tasks/TASKS.md`](../tasks/TASKS.md) است.
+
 ## کارهای انجام شده
 
 ### 1. Prisma Schema Migration

@@ -1,26 +1,60 @@
 # Aatilis Panel — فهرست مستندات
 
-## 📖 Quick Navigation
+## 📖 شروع سریع
 
 - **تازه وارد شدید؟** → [`README.md`](./README.md)
 - **آخرین وضعیت و کار بعدی؟** → [`ROADMAP.md`](./ROADMAP.md)
 - **task جدید می‌خواهید؟** → [`tasks/TASKS.md`](./tasks/TASKS.md)
+- **معماری سیستم؟** → [`architecture/OVERVIEW.md`](./architecture/OVERVIEW.md)
+- **ماژول‌ها و وضعیت فیچرها؟** → [`features/MODULES.md`](./features/MODULES.md)
+- **می‌خواهید deploy کنید؟** → [`deployment/CHECKLIST.md`](./deployment/CHECKLIST.md)
 - **تاریخچه migration از پروژه قدیمی؟** → [`migration/OVERVIEW.md`](./migration/OVERVIEW.md)
 - **کار با Prisma migrations؟** → [`../core/DATABASE_MIGRATIONS.md`](../core/DATABASE_MIGRATIONS.md)
 
 ## 📁 ساختار مستندات
 
-| فایل/پوشه | توضیح |
-|------|-------|
-| [`README.md`](./README.md) | معرفی، dev setup |
-| [`ROADMAP.md`](./ROADMAP.md) | خلاصه‌ی وضعیت پیاده‌سازی: تکمیل‌شده و کار بعدی |
-| [`tasks/TASKS.md`](./tasks/TASKS.md) | وضعیت جاری و تسک بعدی |
-| [`migration/OVERVIEW.md`](./migration/OVERVIEW.md) | نمای کلی migration از پروژه قدیمی |
-| [`migration/PHASE_01_SUMMARY.md`](./migration/PHASE_01_SUMMARY.md) | فاز ۱: Setup Infrastructure |
-| [`migration/PHASE_02_SUMMARY.md`](./migration/PHASE_02_SUMMARY.md) | فاز ۲: Build & Configuration |
+### 🎯 ریشه
 
-> ⚠️ این اپ کم‌مستندترین اپ پلتفرم است — `architecture/`, `deployment/`, `features/` هنوز ایجاد نشده‌اند؛ در صورت افزودن مستندات جدید، از همین ساختار (مشابه سایر اپ‌ها) پیروی کنید.
+| فایل | توضیح |
+|------|-------|
+| [`README.md`](./README.md) | معرفی، اجزا، dev setup، مسیرهای اصلی |
+| [`ROADMAP.md`](./ROADMAP.md) | خلاصه‌ی وضعیت فعلی: تکمیل‌شده و کار بعدی |
+
+### 🏗️ architecture/
+
+| فایل | توضیح |
+|------|-------|
+| [`OVERVIEW.md`](./architecture/OVERVIEW.md) | معماری فعلی داخل Atlas Platform، دیتابیس، API، پکیج‌ها |
+
+### 🚀 deployment/
+
+| فایل | توضیح |
+|------|-------|
+| [`CHECKLIST.md`](./deployment/CHECKLIST.md) | چک‌لیست dev/prod، env، migration و healthcheck |
+
+### 🎨 features/
+
+| فایل | توضیح |
+|------|-------|
+| [`MODULES.md`](./features/MODULES.md) | نقشه ماژول‌های محصول و وضعیت واقعی هرکدام |
+
+### 📋 tasks/
+
+| فایل | توضیح |
+|------|-------|
+| [`TASKS.md`](./tasks/TASKS.md) | منبع فعال برای sessionهای بعدی |
+
+### 📚 migration/
+
+| فایل | توضیح |
+|------|-------|
+| [`OVERVIEW.md`](./migration/OVERVIEW.md) | نمای کلی انتقال از `/home/saeed/projects/panel`؛ از این به بعد historical است |
+| [`PHASE_01_SUMMARY.md`](./migration/PHASE_01_SUMMARY.md) | فاز ۱: Setup Infrastructure |
+| [`PHASE_02_SUMMARY.md`](./migration/PHASE_02_SUMMARY.md) | فاز ۲: Build & Configuration |
+| [`PHASE_03_SUMMARY.md`](./migration/PHASE_03_SUMMARY.md) | فاز ۳: Auth + env + hydration + integrations audit |
+
+> منبع فعال وضعیت پیاده‌سازی `ROADMAP.md` و `tasks/TASKS.md` است. فایل‌های `migration/` تاریخچه‌ی تصمیمات و فازهای انجام‌شده‌اند و ممکن است شامل وضعیت قدیمی همان لحظه باشند.
 
 ---
 
-**آخرین به‌روزرسانی:** ۱۴۰۵/۰۴/۱۸
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۴/۲۸

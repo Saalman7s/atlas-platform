@@ -1,38 +1,58 @@
 # Aatilis Panel — نقشه‌راه (Roadmap)
 
-> منبع اصلی وضعیت: [`tasks/TASKS.md`](./tasks/TASKS.md). این اپ **قابل build و ساختاراً یکپارچه‌شده** است و از ۱۴۰۵/۰۴/۲۸ **دیپلوی production هم به `docker-compose.prod.yml` وصل شده** (بلوکر اولویت ۱ سابق رفع شد)؛ بازبینی کامل route‌های UI (فاز ۴) در حال انجام است — `dashboard/sites`, `dashboard/{domains,marketplace,sms,settings,db-manager}`, `file-manager`, و `user-management/*` تا الان بررسی و اصلاح شده‌اند.
->
-> ⚠️ این اپ کم‌مستندترین اپ پلتفرمه — `architecture/`, `deployment/`, `features/` هنوز ایجاد نشده‌اند (به `INDEX.md` مراجعه کنید).
+> منبع فعال وضعیت: [`tasks/TASKS.md`](./tasks/TASKS.md). این سند در ۱۴۰۵/۰۴/۲۸ با کد `apps/aatilis-panel` و پروژه مبدا `/home/saeed/projects/panel` تطبیق داده شد. فایل‌های `migration/` تاریخچه‌اند؛ برای تصمیم session بعدی از همین ROADMAP/TASKS استفاده کنید.
 
 ## ✅ تکمیل‌شده
 
 | بخش | جزئیات |
 |---|---|
-| زیرساخت و دیتابیس (فاز ۱–۲ migration) | ۱٬۱۱۱ فایل migrate شده؛ ۱۸ مدل Prisma (`servers`, `users`, `subscriptions`, `sites`, `domains`, `backups`, `plugins`, `payments`, `sms_templates`, `activity_logs`, ...)؛ Prisma client (`@aatilis-client`) ساخته شده؛ دیتابیس `aatilis_db` |
-| Docker/DevOps | کانتینر `atlas-aatilis-panel-dev` روی پورت ۳۰۰۵، healthy، در `docker-compose.dev.yml` |
-| پیکربندی build | Next.js config (TS، Turbopack root)، PostCSS4/Tailwind4 مطابق الگوی etebar، `tsc --noEmit` بدون خطا |
-| حذف تکرار UI (فاز ۴ از UI_CONSOLIDATION_PLAN) | ۵۱ فایل `components/ui` + ۳ فایل `common` حذف شد، ۶۲۶+ import به `@atlas/ui` ریدایرکت شد. `container.tsx` عمداً local موند (به `SettingsProvider` وابسته است که در root layout این اپ فعاله) |
-| استک UI | Metronic 9.3.4 (Demo1 Layout)، Tailwind 4، React 19 |
-| Authentication (فاز ۳) | NextAuth از قبل پیاده‌سازی شده بود؛ دیتابیس `aatilis_db` واقعاً ساخته و migrate شد (قبلاً فقط ادعا شده بود)؛ seed ادمین (`admin@aatilis.ir`) اضافه شد؛ جریان signin/middleware/signout تست شد. جزئیات: [`migration/PHASE_03_SUMMARY.md`](./migration/PHASE_03_SUMMARY.md) |
-| رفع باگ Hydration + آپدیت i18next | `providers/i18n-provider.tsx` به الگوی sync-init اثبات‌شده‌ی etebar/mizban تغییر کرد؛ نسخه‌ی i18next/react-i18next با بقیه‌ی اپ‌ها یکی شد (گپ اولویت ۲ سابق) |
-| Environment Variables | `.env.example` کامل و با استفاده‌ی واقعی کد هم‌راستا شد؛ چند باگ واقعی env-mismatch رفع شد (`STORAGE_*`→`MINIO_*`, `AAPANEL_WWW_ROOT`→`AAPANEL_WWWROOT`, `AAPANEL_KEY`→`AAPANEL_API_KEY`, `SMTP_PASSWORD`→`SMTP_PASS`) |
-| تست یکپارچگی API | aaPanel و IranServer پیاده‌سازی واقعی دارند و به env varهای درست وصل‌اند. |
-| Zibal / SMS.ir / WooCommerce webhook | **Zibal**: `@aatilis/zibal` + `app/api/payment/zibal/{request,verify}` روی `PluginPurchase`/`DesignOrder` — با merchant sandbox رسمی `zibal` end-to-end تست شد (request/verify واقعی). **SMS.ir**: به‌جای پکیج تکراری `@aatilis/sms` (حذف شد)، از پکیج مشترک `@atlas/sms` استفاده شد؛ `app/api/sms/route.ts` الان واقعاً پیامک می‌فرسته. **WooCommerce**: `@aatilis/woocommerce` با تایید امضای HMAC-SHA256 (base64) روی مستندات رسمی + `app/api/webhooks/woocommerce/route.ts` |
-| معماری @aatilis/\* packages | منطق aaPanel (`aapanel-client.ts`) و IranServer (`iranserver.ts`) از لوکال اپ به `@aatilis/aapanel`/`@aatilis/iranserver` منتقل شد (بدون تغییر رفتار)، مطابق Rule 0 در `AGENT_TEMPLATE.md` |
-| Dockerfile/دیپلوی production (۱۴۰۵/۰۴/۲۸) | سرویس `aatilis-panel` (پورت ۳۰۱۶، profile `aatilis-panel`) به `docker-compose.prod.yml` اضافه شد؛ `docker/prod/Dockerfile` حالا Prisma client اپ رو هم generate می‌کنه و `prisma.config.aatilis.ts` رو در ایمیج runner کپی می‌کنه (قبلاً کلاً از این pipeline جا افتاده بود)؛ `docker/prod/entrypoint.sh` مایگریشن پروداکشن رو اجرا می‌کنه؛ `docker-bake.hcl`/`turbo-build.sh`/`deploy.sh`/`init-databases.sh`/`.env.production.example` هم آپدیت شدن. `/api/health` اضافه شد (قبلاً نبود). |
-| فاز ۴ — بازبینی route های Hosting Panel (۱۴۰۵/۰۴/۲۸) | `dashboard/settings` دکمه‌ی ذخیره‌اش هیچ API واقعی صدا نمی‌زد (فقط toast موفقیت الکی) — الان به `PATCH /api/user-management/account` وصله. `dashboard/domains` تابع `toJalali` محلی داشت که اسم واقعی `@atlas/persian-date` رو shadow می‌کرد (و اصلاً از این پکیج در کل اپ استفاده نمی‌شد چون از `package.json`/`tsconfig.json` این اپ جا افتاده بود — الان اضافه شد). رنگ‌های هاردکد (`text-gray-*` و…) در `domains`, `marketplace/{plugins,design}`, `sms`, `settings` به design token تبدیل شدن؛ `select`/`textarea` خام در `sms` به کامپوننت `@atlas/ui` تبدیل شد؛ یک کلاس LTR اشتباه (`pl-10`) در `marketplace/plugins` رفع شد. جزئیات کامل commit `3a9ef4b1`. |
-| فاز ۴ — بازبینی route های User Management (۱۴۰۵/۰۴/۲۸) | مشکل سیستمیک Rule 7: `lib/helpers.ts#formatDate/formatDateTime` (استفاده‌شده در `user-management/*`, `file-manager`, کارت سایت‌ها) میلادی فرمت می‌کرد (`toLocaleDateString('en-US', ...)`) — الان از `@atlas/persian-date` استفاده می‌کنه. سه فایل `log-list.tsx` تقریباً تکراری (`user-management/logs`, `account/logs`, `users/[id]/logs`) لیبل بازه‌ی تاریخ رو با `date-fns` میلادی می‌ساختن — به `toJalali` تبدیل شدن. جزئیات کامل commit `53d4e0b5`. |
+| مهاجرت به monorepo | پروژه مستقل `/home/saeed/projects/panel` به `apps/aatilis-panel` منتقل شد؛ ساختار `src/` قدیمی با App Router مستقیم زیر `app/` هم‌راستا شد؛ assets/Metronic حفظ شدند. |
+| Workspace و packageها | `@atlas/aatilis-panel`، workspace `packages/aatilis/*` و dependencyهای shared (`@atlas/ui`, `@atlas/sms`, `@atlas/persian-date`, `@atlas/database`) وصل هستند. |
+| Prisma و دیتابیس | schema canonical در `packages/core/database/prisma/aatilis/schema.prisma`، secondary copy در app، client `@prisma/aatilis-client`، config Prisma 7 با `prisma.config.aatilis.ts`، migrationهای `init` و `zibal_payment_fields`. |
+| Docker dev/prod | dev service روی `3005`؛ production profile `aatilis-panel` روی `127.0.0.1:3016`; image `registry.aatilis.ir/atlas/aatilis-panel`; healthcheck `/api/health`; entrypoint production migrate deploy را برای aatilis اجرا می‌کند. |
+| Authentication | NextAuth v4 credentials/JWT، صفحات signin/signup/reset/change/verify، middleware، seed admin، signin/dashboard/signout تست شده. |
+| i18n/RTL پایه | i18next به الگوی sync-init اپ‌های دیگر نزدیک شده و hydration mismatch ScreenLoader رفع شده؛ فارسی default و RTL فعال است. |
+| Dashboard و API پایه | `GET /api/dashboard/overview`، سایت‌ها، دامنه‌ها، SMS، backups، file manager، monitoring، marketplace و user-management routeها وجود دارند. |
+| Site management پایه | list/create/detail و sync از filesystem/aaPanel موجود است؛ محدودیت پلن برای user غیر admin در create اعمال می‌شود. |
+| File manager backend | APIهای list/read/write/upload/download/move/copy/delete/chmod/compress/extract/search و سرویس SSH/SFTP در monorepo موجودند. |
+| Domain management پایه | check/whois/prices/register routeها وجود دارند و `@aatilis/iranserver` پیاده‌سازی واقعی با fallback mock دارد. |
+| Zibal | `@aatilis/zibal` و routeهای `app/api/payment/zibal/{request,verify}` برای `PluginPurchase` و `DesignOrder` پیاده‌سازی شده‌اند. |
+| SMS.ir | route `app/api/sms/route.ts` واقعاً `sendSMS` را صدا می‌زند و log وضعیت PENDING/SENT/FAILED می‌سازد؛ پکیج مشترک `@atlas/sms` استفاده می‌شود. |
+| WooCommerce webhook | `@aatilis/woocommerce` امضای HMAC-SHA256 base64 را روی raw body verify می‌کند و endpoint `app/api/webhooks/woocommerce/route.ts` موجود است. |
+| اصلاحات env | `.env.example` app با نام‌های واقعی (`AAPANEL_API_KEY`, `AAPANEL_WWWROOT`, `SMTP_PASS`, `MINIO_*`) هم‌راستا شده؛ `.env.production.example` ریشه متغیرهای aatilis را دارد. |
+| بخشی از UI consolidation | importهای زیادی به `@atlas/ui` منتقل شده‌اند؛ چند کامپوننت app-specific مثل `datefield`, `scrollspy`, `coming-soon-*` فعلاً local مانده‌اند. |
 
 ## 🔲 کار بعدی
 
-### اولویت ۱ — تکمیل فاز ۴ (بازبینی route های UI)
-- **بقیه‌ی route های واقعی محصول هنوز بررسی نشده‌اند** — `account/home/*` (پروفایل واقعی کاربر، نه دموی Metronic)، صفحات `(auth)/*` (signin/signup/reset-password/change-password). صفحات دموی خالص Metronic (`public-profile`, `network`, `store-admin`, `store-client`, `dark-sidebar`, `i18n-test`) عمداً بررسی نشدن — طبق Rule 2 دست‌نخورده می‌مونن تا وقتی محصول واقعاً بهشون نیاز داشته باشه.
-- **تکرار Toolbar — Rule 0 نقض شده در کل اپ**: سه پیاده‌سازی متفاوت از `Toolbar`/`ToolbarHeading` به‌صورت لوکال وجود داره (`layouts/main/components/toolbar.tsx`، `partials/common/toolbar.tsx`، و کپی‌های byte-identical‌شون زیر `app/components/...`) که هیچ‌کدوم از `@atlas/ui` استفاده نمی‌کنن (که خودش `Toolbar`/`ToolbarHeading`/`ToolbarTitle`/`ToolbarActions` رو export می‌کنه). این الگو در **~۷۰ فایل** import می‌شه (اکثراً صفحات دموی Metronic، ولی هم `dashboard/*` و هم `user-management`-adjacent هم توش هستن). طبق Rule 14 راه‌حل درست generic-کردن رفتار «عنوان خودکار از منوی فعال» در `@atlas/ui` است، نه کپی سوم؛ ولی migrate کردن importها در ~۷۰ فایل (اکثراً بی‌ربط به محصول واقعی) با توجه به ریسک و بدون امکان تست مرورگر در این پاس انجام نشد — نیاز به یک پاس جدا و تست دستی کامل داره.
-- **IranServer** — فایل منتقل شد ولی پیاده‌سازی کامل ثبت/تمدید دامنه فعلاً در اولویت نیست؛ احتمال مهاجرت پلتفرم دامنه به آروان‌کلود مطرح است.
+### اولویت ۱ — sync محصول با وضعیت واقعی و حذف ریسک‌های کاربری
 
-### اولویت ۳ — بدهی مستندات
-- ایجاد `architecture/`, `deployment/`, `features/` مطابق ساختار سایر اپ‌ها (طبق هشدار `INDEX.md`).
-- بررسی جداگانه‌ی near-duplicate بودن `app/components/layouts` در برابر `layouts/` و `app/components/partials` در برابر `partials/` (تأیید شده در `UI_CONSOLIDATION_PLAN.md`، ولی حذف نشده — نیاز به بررسی فایل‌به‌فایل جدا؛ همون مشکلی که در بند Toolbar بالا هم دیده می‌شه).
+- **Account product pages** — مسیرهای `account/home/*`, `account/billing/*`, `account/security/*`, `account/notifications`, `account/api-keys` هنوز ترکیبی از Metronic demo و داده واقعی‌اند. مسیرهای اصلی `account/home` و `account/billing` بخشی از داده واقعی را می‌خوانند، اما زیرصفحه‌های زیاد هنوز placeholder/demo هستند و باید یا محصولی شوند یا از منوی محصول خارج شوند.
+- **File manager frontend verification** — backend کامل‌تر از پروژه مبدا است، اما باید با مرورگر تست شود: save/upload/create/rename/delete/chmod/compress/extract/download/search، permission error، path traversal، و انتخاب serverId. مستند قدیمی مبدا هم frontend را "In Progress" نشان می‌داد.
+- **Site provisioning واقعی** — `POST /api/sites` فعلاً رکورد DB با status `PENDING` می‌سازد؛ باید مشخص شود provision واقعی WordPress/aaPanel در همین endpoint، job جدا، یا sync بعدی انجام می‌شود. checklist مبدا برای نصب WP/نمایش credential/redirect هنوز باز بود.
+- **Backup/restore واقعی** — `POST /api/backups` فعلاً backup record با path فرضی و size صفر می‌سازد؛ `restore` route هست، اما باید end-to-end با فایل واقعی/MinIO/aaPanel بررسی و تکمیل شود.
+- **Admin-only menu visibility** — `TODO.md` مبدا هم باز نشان داده بود: آیتم‌های admin باید برای USER role در render منو مخفی شوند، نه فقط middleware/API.
+
+### اولویت ۲ — استانداردهای monorepo و UI
+
+- **تاریخ جلالی استاندارد** — هنوز در مسیرهای محصول `toLocaleDateString('fa-IR')`/`toLocaleString('fa-IR')` دیده می‌شود: `components/sites/site-card.tsx`, `dashboard/sites/[id]/page.tsx`. باید با `@atlas/persian-date` جایگزین شود. `dashboard/overview` هم label ماه را با `en-US` می‌سازد.
+- **Toolbar duplication** — سه مسیر Toolbar/ToolbarHeading لوکال وجود دارد (`layouts/main/components/toolbar.tsx`, `partials/common/toolbar.tsx`, کپی‌های زیر `app/components/...`) و حدود ۷۰ import دارند. راه درست، generic کردن نیازهای aatilis در `@atlas/ui` و مهاجرت کنترل‌شده importهاست.
+- **Local UI components audit** — `apps/aatilis-panel/components/ui/datefield.tsx` و `scrollspy.tsx` محلی‌اند. باید تصمیم شود app-specific هستند یا باید به `@atlas/ui` منتقل شوند.
+- **Demo routes policy** — routeهای خالص Metronic (`public-profile`, `network`, `store-client`, بخش زیادی از `account/*`) هنوز در sidebar هستند. برای محصول production باید منوی محصول از دمو جدا شود یا routeهای demo پشت feature flag بمانند.
+- **i18n completeness** — auth/account/user-management هنوز placeholderهای انگلیسی و متن‌های demo زیاد دارند. اولویت با مسیرهای محصول و auth است.
+
+### اولویت ۳ — integration hardening
+
+- **Zibal end-to-end در محیط واقعی** — مسیر request/verify پیاده‌سازی شده، ولی باید با merchant sandbox/real و callback URL production تست شود؛ success/failure page محصولی هم لازم است (`/dashboard/marketplace?payment=...` مقصد فعلی است، نه صفحه اختصاصی).
+- **WooCommerce idempotency/business action** — webhook امضا و log دارد و `wooOrderId` را link می‌کند، اما ایجاد/تمدید subscription و mapping line item/sku به plan هنوز محصولی نشده است.
+- **IranServer lifecycle** — check/register وجود دارد؛ تمدید، status polling/inquiry، DNS/migration wizard، و تصمیم احتمالی مهاجرت به ArvanCloud هنوز باز است.
+- **Monitoring package** — `@aatilis/monitoring` هنوز placeholder است؛ monitoring فعلی داخل app/API مانده یا باید به package منتقل شود.
+- **Email/SMS operational tests** — SMTP و SMS.ir envها مستندند، ولی ارسال واقعی و error handling production باید تست و مستند شود.
+
+### اولویت ۴ — کیفیت و verification
+
+- اجرای دوباره `pnpm --filter @atlas/aatilis-panel typecheck` و `pnpm --filter @atlas/aatilis-panel lint` بعد از آخرین تغییرات agentهای دیگر.
+- smoke test مرورگر برای auth، dashboard، sites، domains، marketplace payment، sms، user-management.
+- مستندسازی نتیجه تست‌ها در `deployment/CHECKLIST.md`.
 
 ---
 

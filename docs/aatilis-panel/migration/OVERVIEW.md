@@ -1,5 +1,7 @@
 # پلن یکپارچه‌سازی Aatilis Panel در Atlas Platform
 
+> وضعیت این فایل: historical/reference. انتقال اصلی انجام شده و منبع فعال وضعیت فعلی [`../ROADMAP.md`](../ROADMAP.md) و [`../tasks/TASKS.md`](../tasks/TASKS.md) است. بخش‌های فازی پایین برای تاریخچه نگه داشته شده‌اند و نباید به‌عنوان task list فعال استفاده شوند.
+
 ## هدف کلی
 انتقال پروژه `aatilis-panel` (واقع در `/home/saeed/projects/panel`) به داخل monorepo هسته `atlas-platform` به عنوان یک app جدید، با رعایت ساختار و قوانین هسته و حفظ کامل Metronic UI.
 
@@ -11,7 +13,7 @@
 
 - **Frontend**: Next.js 16 (App Router) + React 19 + TypeScript 5.9
 - **UI**: Metronic 9.3.4 (Demo1 Layout) + ReUI Components + Tailwind CSS 4
-- **Database**: PostgreSQL 18 + Prisma 6.10
+- **Database**: PostgreSQL + Prisma 7 در monorepo (`prisma.config.aatilis.ts`)
 - **Auth**: NextAuth.js 4.24
 - **State**: Zustand + TanStack Query
 - **i18n**: react-i18next (فارسی/انگلیسی/عربی)
@@ -72,7 +74,7 @@ atlas-platform/
 │       ├── aapanel/             # @aatilis/aapanel — aaPanel API client
 │       ├── iranserver/          # @aatilis/iranserver — IranServer API
 │       ├── zibal/               # @aatilis/zibal — Zibal payment
-│       ├── sms/                 # @aatilis/sms — SMS.ir client
+│       ├── woocommerce/         # @aatilis/woocommerce — WooCommerce webhook verification
 │       └── monitoring/          # @aatilis/monitoring — System monitoring
 │
 ├── vendor/
@@ -150,7 +152,8 @@ atlas-platform/
   - Configuration files به‌روز شد
   - Container بالا آمد و آماده است
 
-- 🔄 **Phase 3**: در انتظار (API Routes & Authentication)
+- ✅ **Phase 3**: Auth/env/hydration انجام شد؛ Zibal، SMS.ir و WooCommerce webhook هم بعداً تکمیل شدند.
+- 🔄 **Phase 4+**: بازبینی routeهای UI و productization هنوز باز است؛ جزئیات فعال در [`../tasks/TASKS.md`](../tasks/TASKS.md).
 
 **سرور در حال اجرا**: http://localhost:3005  
 **دیتابیس**: aatilis_db (18 tables)  

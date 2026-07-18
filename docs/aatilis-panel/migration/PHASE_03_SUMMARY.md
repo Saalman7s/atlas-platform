@@ -1,5 +1,7 @@
 # Phase 3: Authentication & Environment - تکمیل بخشی ✅
 
+> یادداشت sync ۱۴۰۵/۰۴/۲۸: بخش «Zibal / SMS.ir / WooCommerce خالی‌اند» وضعیت همان زمان این فاز بود و بعداً رفع شده است. وضعیت فعال فعلی در [`../ROADMAP.md`](../ROADMAP.md) و [`../tasks/TASKS.md`](../tasks/TASKS.md) آمده: Zibal، SMS.ir و WooCommerce webhook در monorepo پیاده‌سازی شده‌اند، اما تست عملیاتی و تکمیل business flowها هنوز باز است.
+
 ## کارهای انجام شده
 
 ### 1. دیتابیس (بلوکر واقعی که کشف شد)
