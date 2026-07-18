@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   const { personnelId, mobile } = parsed.data
 
   const personnel = await db.personnel.findUnique({ where: { id: personnelId } })
-  if (!personnel || personnel.mobile !== mobile || personnel.deletedAt) {
+  if (!personnel || personnel.deletedAt || (personnel.mobile && personnel.mobile !== mobile)) {
     return jsonError('اطلاعات پرسنل مطابقت ندارد', 400)
   }
   if (personnel.userId) return jsonError('این پرسنل قبلاً ثبت‌نام کرده است', 409)

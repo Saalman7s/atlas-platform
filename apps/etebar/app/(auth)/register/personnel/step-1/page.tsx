@@ -28,6 +28,8 @@ function PersonnelSignupStep1Content() {
   const [mode, setMode] = useState<Mode | null>(null)
   const [personnelCode, setPersonnelCode] = useState('')
   const [nationalCode, setNationalCode] = useState('')
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -47,15 +49,18 @@ function PersonnelSignupStep1Content() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
-          mode === 'CODE' ? { mode, personnelCode, mobile } : { mode, nationalCode, mobile },
+          mode === 'CODE'
+            ? { mode, personnelCode, firstName, lastName, mobile }
+            : { mode, nationalCode, firstName, lastName, mobile },
         ),
       })
       const verifyData = await verifyRes.json()
       if (!verifyRes.ok || !verifyData.success) {
         const messages: Record<string, string> = {
-          PERSONNEL_NOT_FOUND: 'شما در لیست پرسنل یافت نشدید — با مدیریت تماس بگیرید',
+          PERSONNEL_NOT_FOUND: 'اطلاعات وارد شده با سوابق سازمانی مطابقت ندارد — کد و نام و نام‌خانوادگی را دقیق بررسی کنید',
           PERSONNEL_INACTIVE: 'حساب پرسنلی شما غیرفعال است — با مدیریت تماس بگیرید',
           ALREADY_REGISTERED: 'قبلاً برای این پرسنل ثبت‌نام انجام شده — وارد شوید',
+          MOBILE_MISMATCH: 'این کد قبلاً با شماره موبایل دیگری ثبت شده — با مدیریت تماس بگیرید',
         }
         setError(messages[verifyData.error] ?? 'اطلاعات وارد شده مطابقت ندارد')
         setLoading(false)
@@ -144,12 +149,27 @@ function PersonnelSignupStep1Content() {
                   <Input id="nationalCode" value={nationalCode} onChange={(e) => setNationalCode(e.target.value)} maxLength={10} placeholder="کد ملی ۱۰ رقمی" dir="ltr" className="text-left" />
                 </div>
               )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="firstName" variant="primary">نام</Label>
+                  <Input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="طبق سوابق سازمانی" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="lastName" variant="primary">نام‌خانوادگی</Label>
+                  <Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="طبق سوابق سازمانی" />
+                </div>
+              </div>
               <div className="space-y-1.5">
                 <Label htmlFor="mobile" variant="primary">شماره موبایل</Label>
                 <Input id="mobile" value={mobile} disabled dir="ltr" className="text-left" />
-                <p className="text-xs text-muted-foreground">باید با شماره موبایل ثبت‌شده در سوابق سازمانی یکسان باشد</p>
+                <p className="text-xs text-muted-foreground">این شماره به نام شما در سامانه ثبت خواهد شد — حتماً از موبایل شخصی خودتان استفاده کنید</p>
               </div>
-              <Button type="submit" variant="primary" className="w-full" disabled={loading || !MOBILE_REGEX.test(mobile)}>
+              <Button
+                type="submit"
+                variant="primary"
+                className="w-full"
+                disabled={loading || !MOBILE_REGEX.test(mobile) || !firstName.trim() || !lastName.trim()}
+              >
                 {loading ? 'در حال بررسی...' : 'ادامه'}
               </Button>
             </>

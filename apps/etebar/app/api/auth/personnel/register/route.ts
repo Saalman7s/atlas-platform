@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   const { personnelId, mobile, otpCode, password } = parsed.data
 
   const personnel = await db.personnel.findUnique({ where: { id: personnelId } })
-  if (!personnel || personnel.mobile !== mobile || personnel.deletedAt) {
+  if (!personnel || personnel.deletedAt || (personnel.mobile && personnel.mobile !== mobile)) {
     return jsonError('اطلاعات پرسنل مطابقت ندارد', 400)
   }
   if (personnel.userId) return jsonError('این پرسنل قبلاً ثبت‌نام کرده است', 409)
@@ -30,20 +30,29 @@ export async function POST(req: NextRequest) {
 
   const hashedPassword = await bcrypt.hash(password, 12)
 
-  const user = await db.$transaction(async (tx) => {
-    const created = await tx.user.create({
-      data: {
-        phone: mobile,
-        email: `personnel-${personnel.id}@placeholder.etebar`,
-        password: hashedPassword,
-        name: `${personnel.firstName} ${personnel.lastName}`,
-        role: 'PERSONNEL',
-        organizationId: personnel.organizationId,
-      },
+  let user
+  try {
+    user = await db.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          phone: mobile,
+          email: `personnel-${personnel.id}@placeholder.etebar`,
+          password: hashedPassword,
+          name: `${personnel.firstName} ${personnel.lastName}`,
+          role: 'PERSONNEL',
+          organizationId: personnel.organizationId,
+        },
+      })
+      // اگر رکورد پرسنل موقع ایمپورت موبایل نداشت، همین‌جا به رکورد متصل می‌شود
+      await tx.personnel.update({ where: { id: personnel.id }, data: { userId: created.id, mobile } })
+      return created
     })
-    await tx.personnel.update({ where: { id: personnel.id }, data: { userId: created.id } })
-    return created
-  })
+  } catch (err: unknown) {
+    if (err && typeof err === 'object' && 'code' in err && err.code === 'P2002') {
+      return jsonError('این شماره موبایل قبلاً برای پرسنل دیگری ثبت شده است', 409)
+    }
+    throw err
+  }
 
   return NextResponse.json({
     success: true,

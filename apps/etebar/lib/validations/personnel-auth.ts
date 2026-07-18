@@ -3,20 +3,30 @@ import { validateNationalCode } from './auth'
 
 const mobileField = z.string().regex(/^09\d{9}$/, 'شماره موبایل باید با ۰۹ شروع شود و ۱۱ رقم باشد')
 
+const nameField = z.string().min(1, 'نام و نام‌خانوادگی الزامی است').max(80)
+
 /**
  * دو حالت احراز هویت پرسنل:
- * - CODE: پرسنل رسمی/قراردادی — همیشه کد پرسنلی دارند → کد پرسنلی + موبایل
- * - NATIONAL: پرسنل ارکان ثالث — معمولاً کد پرسنلی داخلی ندارند → کد ملی + موبایل
+ * - CODE: پرسنل رسمی/قراردادی — همیشه کد پرسنلی دارند → کد پرسنلی + نام + موبایل
+ * - NATIONAL: پرسنل ارکان ثالث — معمولاً کد پرسنلی داخلی ندارند → کد ملی + نام + موبایل
+ *
+ * نام و نام‌خانوادگی به‌جای mobile به‌عنوان تاییدیه‌ی هویت استفاده می‌شود، چون بسیاری از
+ * رکوردهای Personnel موقع ایمپورت فقط کد پرسنلی/کد ملی داشته‌اند (بدون موبایل) — شماره‌
+ * موبایل وارد‌شده در همین فرآیند به رکورد متصل می‌شود، نه اینکه از قبل باید برابر باشد.
  */
 export const personnelVerifySchema = z.discriminatedUnion('mode', [
   z.object({
     mode: z.literal('CODE'),
     personnelCode: z.string().min(1, 'کد پرسنلی الزامی است').max(20),
+    firstName: nameField,
+    lastName: nameField,
     mobile: mobileField,
   }),
   z.object({
     mode: z.literal('NATIONAL'),
     nationalCode: z.string().regex(/^\d{10}$/, 'کد ملی باید ۱۰ رقم عددی باشد').refine(validateNationalCode, 'کد ملی نامعتبر است'),
+    firstName: nameField,
+    lastName: nameField,
     mobile: mobileField,
   }),
 ])
