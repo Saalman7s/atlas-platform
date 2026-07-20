@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
+import { ClipboardList } from 'lucide-react'
 import { Button } from '@atlas/ui'
 import { Input } from '@atlas/ui'
 import { Label } from '@atlas/ui'
@@ -15,6 +16,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetBody, SheetFooter } 
 import { issueCategoryLabels, issueSeverityLabels, issueSeverityVariants, issueStatusLabels, issueStatusVariants } from '@/lib/constants/issue'
 import { useCreateIssue, useEventIssues, useUpdateIssue } from '@/hooks/use-issues'
 import type { CreateIssueValues, UpdateIssueValues } from '@/lib/validations/issue'
+import { statColorClasses } from '@/components/common/stat-box'
 
 interface IssueRow {
   id: string
@@ -62,7 +64,12 @@ export function IssuesPanel({ eventId }: { eventId: string }) {
     <Card>
       <CardHeader>
         <CardHeading>
-          <CardTitle>کسری‌ها و پیشنهادها</CardTitle>
+          <div className="flex items-center gap-2.5">
+            <div className={`flex items-center justify-center size-8 rounded-lg shrink-0 ${statColorClasses.destructive}`}>
+              <ClipboardList className="size-4" />
+            </div>
+            <CardTitle>کسری‌ها و پیشنهادها</CardTitle>
+          </div>
         </CardHeading>
         <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
           <KeenIcon icon="plus" className="me-1 text-xs" />
