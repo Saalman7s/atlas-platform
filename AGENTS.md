@@ -151,9 +151,10 @@ docker compose -f docker-compose.prod.yml --env-file .env.production up -d
 ```
 
 **Dockerfiles:**
-- `docker/prod/Dockerfile` — Next.js apps (etebar, ai-print, payroll)
-- `docker/prod/Dockerfile.api` — NestJS ai-print-api service
+- `docker/prod/Dockerfile` — Next.js apps (etebar, payroll, ai-print, mizban, aatilis-panel), selected via `--build-arg APP_NAME=<app>`
+- `docker/prod/Dockerfile.api` — NestJS ai-print-api service (uses `turbo prune --docker`, unlike the Next.js Dockerfile — see below)
 - `docker/core/Dockerfile` — Shared dev base image (`atlas-core:dev`)
+- Builds are driven through `docker/docker-bake.hcl` + `scripts/deploy/turbo-build.sh <app|all>` (wraps `docker buildx bake`), not raw `docker build` — this is what sets per-target tags/build-args consistently. When editing `turbo-build.sh`'s tag handling, never use `--set "*.tags=..."`: the `*` wildcard applies to every target, so building `all` collapses every app's tags onto whichever image finishes last (this actually happened — an "etebar"-tagged image ended up containing payroll's build). Override the `TAG`/`REGISTRY` HCL *variables* instead (via matching env vars, since `--set` is for target attributes, not variables), and let each target's own `tags = [...]` in the bake file do the rest.
 
 **Production image naming** follows the standard OCI registry format for push to the private registry:
 ```
@@ -163,7 +164,17 @@ registry.aatilis.ir/atlas/<service>:latest
 ```
 Push with: `docker compose -f docker-compose.prod.yml --env-file .env.production push`
 
-**Registry & npm mirror:** Base images use `docker.arvancloud.ir/` and npm traffic goes through `https://hub.megan.ir/npm/`. Configured in `.npmrc` and Dockerfiles — do not change without coordinating with the infra team.
+**npm registry:** Switchable between a local Nexus mirror (`http://host.docker.internal:8081/repository/npm/`) and `https://registry.npmjs.org/` — single source of truth is `./scripts/dev/set-npm-registry.sh <url>`, which updates `.npmrc`, `docker/.npmrc`, `docker-bake.hcl`, and both Dockerfiles' `ARG NPM_REGISTRY` defaults together. Never hand-edit the registry in just one of those files — they'll drift. Nexus is faster on a fast connection close to the host but is itself a resource-constrained local JVM process; under heavy concurrent load (e.g. building all 6 apps at once) it can be just as slow as the public registry, so switching registries doesn't reliably fix concurrency-related timeouts — see the BuildKit cache mounts below for what actually helps.
+
+**BuildKit cache mounts (persist on this daemon across builds, wiped by `docker builder prune`/`docker system prune` but NOT by `docker image prune -a`/`docker container prune`):**
+- `pnpm-store` — pnpm's content-addressable package store (`--store-dir`). Populated incrementally; content is reused across all 6 apps regardless of which app downloads a given package first.
+- `corepack-cache`, `node-gyp-cache` — avoid re-fetching the pnpm binary / native-module Node headers on every layer.
+- `pnpm-metadata` (mounted with `sharing=locked`, target `/root/.cache/pnpm`) — pnpm's own registry-metadata cache. Required specifically because `pnpm deploy` (used to produce the Prisma CLI runtime closure) does **not** honor `--trust-lockfile`/`npm_config_trust_lockfile` at all and always re-verifies every lockfile entry's publish date against the registry; without this shared, serialized cache, all 6 apps' concurrent `pnpm deploy` steps stampede the registry at once (this caused a real ~85-minute failure, `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`). Plain `pnpm install` **does** honor `--trust-lockfile`, but pnpm silently ignores that same setting when placed in `.npmrc` and run as root (every RUN step here) — it has to be passed as the `--trust-lockfile` CLI flag or `npm_config_trust_lockfile` env var, never via `.npmrc`.
+- The `sms`/`ai-print/core` sub-package builds call `tsc` directly instead of `pnpm build` — `pnpm build` there triggers a full node_modules recreate + lockfile re-verification (~150s) purely because only a partial package.json subset is copied in at that point; since `node_modules` is already populated from the deps stage, invoking `tsc` directly skips pnpm entirely (~1-2s). Don't revert this to `pnpm build` without re-solving that problem.
+
+`.dockerignore` excludes `.buildcache/` (the local `docker-bake.hcl` layer-cache dir) — if it's ever missing from there, every build's context transfer silently balloons by several GB.
+
+**Sanity check:** `pnpm install`/`pnpm-lock.yaml`/`pnpm-workspace.yaml` are fragile — `pnpm-workspace.yaml`'s `packages:` glob is what makes this a 27-project workspace at all. If any `pnpm install` output ever says `Scope: all N workspace projects` with N far below 27 (or `turbo prune`/`pnpm --filter` can't find a package that's clearly on disk), suspect `pnpm-workspace.yaml` or `pnpm-lock.yaml` got overwritten rather than a real dependency bug — `git diff pnpm-workspace.yaml pnpm-lock.yaml` first, `git checkout` to restore if so, then `pnpm install --frozen-lockfile` to confirm it's clean before doing anything else.
 
 **Prisma engines:** Binary engines are not downloaded at build time. The pre-downloaded binaries live in `.prisma-engines/` and are COPY'd into images at build time. Both `schema-engine` (for `migrate deploy`/`generate`) and `libquery_engine` (for runtime queries) are needed — though with Prisma 7's driver adapters (see below), the query engine is no longer actually used at app runtime; it's kept around because the CLI/schema engine path still wants it configured.
 

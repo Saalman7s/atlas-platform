@@ -17,7 +17,7 @@ variable "REGISTRY" {
 }
 
 variable "NPM_REGISTRY" {
-  default = "https://registry.npmjs.org/"
+  default = "http://host.docker.internal:8081/repository/npm/"
 }
 
 # pnpm store cache: uses BuildKit `--mount=type=cache,id=pnpm-store` in each

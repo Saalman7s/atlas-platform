@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7-labs
 # Multi-stage build for Next.js apps in monorepo
-ARG NPM_REGISTRY=https://registry.npmjs.org/
+ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
 
 # ── deps ──────────────────────────────────────────────────
 FROM localhost:5001/node:22-bookworm AS deps
@@ -182,7 +182,15 @@ RUN find apps -name '.next' -type d -exec rm -rf {} + || true
 # Generate Prisma clients and build. Prisma 7 moved the datasource url out
 # of the schema files and into prisma.config.<app>.ts, so generate needs
 # --config instead of --schema.
-RUN cd packages/core/database && \
+# type=cache on .next/cache persists Next's own incremental build cache
+# (webpack/turbopack module cache, etc.) across builds on this daemon — every
+# build was previously starting from "No build cache found", recompiling
+# each app fully from scratch every time. id is keyed per APP_NAME so the
+# six apps' caches don't collide (each target builds with a different
+# APP_NAME build-arg, substituted here since --mount id/target support ARG
+# interpolation).
+RUN --mount=type=cache,id=next-cache-${APP_NAME},target=/app/apps/${APP_NAME}/.next/cache \
+    cd packages/core/database && \
     npx prisma generate --config=prisma.config.etebar.ts && \
     npx prisma generate --config=prisma.config.payroll.ts && \
     npx prisma generate --config=prisma.config.ai-print.ts && \
