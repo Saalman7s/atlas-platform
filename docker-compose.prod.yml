@@ -58,6 +58,7 @@ services:
       ETEBAR_SMS_LINE_NUMBER: "${ETEBAR_SMS_LINE_NUMBER}"
       ETEBAR_SMS_TEMPLATE_ID: "${ETEBAR_SMS_TEMPLATE_ID}"
       ETEBAR_SMS_DEV_MODE: "${ETEBAR_SMS_DEV_MODE:-false}"
+      ETEBAR_ZIBAL_MERCHANT: "${ETEBAR_ZIBAL_MERCHANT:-false}"
     depends_on:
       db:
         condition: service_healthy
