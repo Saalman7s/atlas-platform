@@ -142,6 +142,9 @@ target "aatilis-panel" {
   ]
   args = {
     APP_NAME = "aatilis-panel"
+    # aatilis-panel's Prisma schema lives at packages/core/database/prisma/aatilis
+    # (not .../aatilis-panel) — every other app's schema dir matches APP_NAME.
+    PRISMA_APP = "aatilis"
   }
   cache-from = ["type=local,src=.buildcache/aatilis-panel"]
   cache-to   = ["type=local,dest=.buildcache/aatilis-panel,mode=min"]

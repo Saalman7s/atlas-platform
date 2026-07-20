@@ -12,6 +12,7 @@
     "@aipp/core": "workspace:*",
     "@atlas/auth": "workspace:*",
     "@atlas/config": "workspace:*",
+    "@atlas/database": "workspace:*",
     "@atlas/persian-date": "workspace:*",
     "@atlas/types": "workspace:*",
     "@atlas/ui": "workspace:*",

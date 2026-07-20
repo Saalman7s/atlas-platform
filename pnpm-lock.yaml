@@ -734,6 +734,9 @@ importers:
       '@atlas/config':
         specifier: workspace:*
         version: link:../../packages/core/config
+      '@atlas/database':
+        specifier: workspace:*
+        version: link:../../packages/core/database
       '@atlas/persian-date':
         specifier: workspace:*
         version: link:../../packages/core/persian-date
@@ -867,6 +870,12 @@ importers:
 
   apps/etebar:
     dependencies:
+      '@atlas/auth':
+        specifier: workspace:*
+        version: link:../../packages/core/auth
+      '@atlas/database':
+        specifier: workspace:*
+        version: link:../../packages/core/database
       '@atlas/excel-import':
         specifier: workspace:*
         version: link:../../packages/core/excel-import
@@ -876,6 +885,9 @@ importers:
       '@atlas/print':
         specifier: workspace:*
         version: link:../../packages/core/print
+      '@atlas/s3':
+        specifier: workspace:*
+        version: link:../../packages/core/s3
       '@atlas/sms':
         specifier: workspace:*
         version: link:../../packages/core/sms
@@ -1120,6 +1132,9 @@ importers:
 
   apps/mizban:
     dependencies:
+      '@atlas/database':
+        specifier: workspace:*
+        version: link:../../packages/core/database
       '@atlas/persian-date':
         specifier: workspace:*
         version: link:../../packages/core/persian-date
@@ -1316,6 +1331,12 @@ importers:
 
   apps/payroll:
     dependencies:
+      '@atlas/auth':
+        specifier: workspace:*
+        version: link:../../packages/core/auth
+      '@atlas/database':
+        specifier: workspace:*
+        version: link:../../packages/core/database
       '@atlas/persian-date':
         specifier: workspace:*
         version: link:../../packages/core/persian-date

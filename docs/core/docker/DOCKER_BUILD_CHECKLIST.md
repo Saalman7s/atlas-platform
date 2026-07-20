@@ -2,15 +2,17 @@
 
 این مستند راهنمای کامل برای اضافه کردن package های جدید به monorepo و اطمینان از build موفق Docker است.
 
-> **⚠️ برنامه‌ی بازنویسی (هنوز انجام نشده):** بخش «۰» و «۱-الف» زیر — نیاز به اضافه‌کردن هر dependency به `package.json` ریشه و هر package جدید به لیست `COPY` در `docker/prod/Dockerfile` — ناشی از این است که آن Dockerfile کل مونوریپو را با `COPY . .` کپی می‌کند به‌جای اینکه فقط dependency closure واقعی هر اپ را ببرد. `docker/prod/Dockerfile.api` (برای ai-print-api) از قبل این مشکل را با `turbo prune --docker` ندارد. یک بازنویسی برنامه‌ریزی‌شده هست که همین الگو را برای Dockerfile اصلی (اپ‌های Next.js) هم پیاده کند تا این چک‌لیست عملاً کوتاه‌تر شود. تا وقتی آن انجام نشده، این چک‌لیست هنوز معتبر و لازم‌الاجراست.
+> **✅ حل شد در ۲۰۲۶-۰۷-۲۰:** بخش «۰» و «۱-الف» قبلی (نیاز به اضافه‌کردن هر dependency شخص‌ثالث به `package.json` ریشه، و هر package جدید به لیست `COPY` در `docker/prod/Dockerfile`) با بازنویسی آن Dockerfile روی الگوی `turbo prune --docker` (همان الگوی `docker/prod/Dockerfile.api`) واقعاً حل شدند — نه فقط دور زده شدند. هر اپ حالا فقط dependency closure واقعیِ خودش را می‌سازد، نه کل مونوریپو را. جزئیات و شرط لازم (اینکه هر package باید یک dependency واقعی در `package.json` باشد، نه فقط یک tsconfig path) در بخش «۰» زیر آمده. بخش‌های «۱-ب» (`transpilePackages`) و «۱-ج» (`tsconfig.json` paths) **حل نشدند** — این‌ها Next.js/TypeScript-level هستند، نه Docker-level، و همچنان باید دستی مدیریت شوند.
 
 ## مشکلات رایج و راه‌حل‌ها
 
-### 0. اضافه کردن Dependency شخص‌ثالث (npm) که فقط یک app استفاده می‌کند
+### 0. اضافه کردن Dependency شخص‌ثالث (npm) که فقط یک app استفاده می‌کند — حل شد
 
-این پروژه از `node-linker=isolated` در pnpm استفاده می‌کند. تحت این حالت، اگر یک پکیج فقط در `package.json` خودِ یک app (یا یک package داخل `packages/`) اعلام شده باشد — نه در `package.json` ریشه‌ی مونوریپو — pnpm آن را فقط داخل `node_modules` محلیِ همان app نصب می‌کند، نه در `node_modules` ریشه.
+از ۲۰۲۶-۰۷-۲۰، `docker/prod/Dockerfile` دیگر `node_modules` ریشه‌ی کل مونوریپو را کپی نمی‌کند؛ به‌جای آن هر build یک `turbo prune @atlas/<app> --docker` می‌زند که فقط بسته‌های واقعاً import‌شده (طبق دیپندنسی‌های `package.json`، نه tsconfig path) را با تمام third-party dependency هایشان می‌آورد. در نتیجه دیگر لازم نیست dependency شخص‌ثالث یک app به `package.json` ریشه هم اضافه شود — فقط باید در `package.json` خودِ همان app/package باشد، همان‌طور که پیش از این هم منطقاً باید می‌بود.
 
-`docker/prod/Dockerfile` فقط `node_modules` **ریشه** را کپی می‌کند (`COPY --from=deps /app/node_modules ./node_modules`)، پس هر dependency که فقط app-level باشد در build داکر گم می‌شود:
+**شرط لازم برای این‌که `turbo prune` کار کند:** پکیجی که import می‌شود باید یک dependency واقعی در `package.json` باشد (`"@atlas/x": "workspace:*"`)، نه فقط یک alias در `tsconfig.json`'s `paths` + `next.config.ts`'s `transpilePackages`. اگر فقط از طریق tsconfig path استفاده شود، `turbo prune` اصلاً متوجه وابستگی نمی‌شود و آن package را در closure نمی‌آورد (این باگ واقعی هنگام نوشتن Dockerfile جدید کشف و برای ۵ اپ فیکس شد — به تاریخچه‌ی زیر مراجعه کنید). **قبل از اضافه کردن یک package جدید که فقط از طریق tsconfig path import می‌شود، آن را هم به‌عنوان `workspace:*` dependency واقعی در `package.json` مصرف‌کننده اضافه کنید.**
+
+(بخش زیر برای مرجع تاریخی نگه داشته شده — قبل از فیکس، خطای زیر رخ می‌داد چون `docker/prod/Dockerfile` وقت آن فقط `node_modules` **ریشه** را کپی می‌کرد.)
 
 ```
 Module not found: Can't resolve 'fuzzball'
@@ -31,41 +33,26 @@ grep -n '"fuzzball"\|"adm-zip"' apps/payroll/package.json
 pnpm install
 ```
 
-**نکته:** این خطا معمولاً فقط زمانی خودش را نشان می‌دهد که `--no-cache` بزنید یا وقتی ترتیب مراحل Dockerfile تغییر کند (مثلاً بیلد `@atlas/sms`/`@aipp/core` قبل از `COPY . .`) — چون تا قبل از آن، مرحله‌ای که به `node_modules` ریشه نیاز داشته باشد اجرا نشده بود. برای پیدا کردن همه‌ی این نوع gapها یک‌جا:
+**اگر همچنان این خطا دیده شد (بعد از فیکس ۲۰۲۶-۰۷-۲۰) تقریباً همیشه یعنی:** آن package فقط از طریق tsconfig path alias مصرف می‌شود، نه یک `workspace:*` dependency واقعی — پس `turbo prune` آن را در closure نمی‌آورد. راه‌حل: dependency واقعی را به `package.json` app اضافه کنید (نه ریشه)، سپس `pnpm install` بزنید. برای پیدا کردن این نوع gapها یک‌جا (packageهایی که import می‌شوند ولی dependency واقعی نیستند):
 
 ```bash
-node -e '
-const fs=require("fs");
-const root=JSON.parse(fs.readFileSync("package.json"));
-const rootDeps={...root.dependencies, ...root.devDependencies};
-for (const app of ["apps/etebar","apps/payroll","apps/ai-print","apps/mizban","apps/aatilis-panel"]) {
-  const p=JSON.parse(fs.readFileSync(app+"/package.json"));
-  const deps={...p.dependencies, ...p.devDependencies};
-  const missing=Object.keys(deps).filter(d=>!d.startsWith("@atlas/")&&!d.startsWith("@aipp/")&&!d.startsWith("@aatilis/")&&!(d in rootDeps));
-  console.log(app, missing);
-}'
+# چک می‌کند آیا یک package در سورس یک app واقعاً import می‌شود اما در
+# package.json آن app به‌عنوان dependency واقعی اعلام نشده — یعنی turbo
+# prune آن را در closure نمی‌آورد و build داکر (اما نه build محلی، چون
+# ts-config path محلی هنوز کار می‌کند) شکست می‌خورد.
+PKG='@atlas/NEW_PACKAGE'
+for app in etebar payroll ai-print mizban aatilis-panel; do
+  used=$(grep -rlE "['\"]${PKG//\//\\/}(['\"/]|$)" apps/$app --include='*.ts' --include='*.tsx' 2>/dev/null | grep -v next.config.ts | wc -l)
+  declared=$(node -e "console.log(Object.keys({...require('./apps/$app/package.json').dependencies}).includes('$PKG'))")
+  [ "$used" -gt 0 ] && [ "$declared" = "false" ] && echo "⚠️  apps/$app uses $PKG but doesn't declare it"
+done
 ```
 
 ### 1. اضافه کردن Workspace Package جدید
 
-هنگامی که یک package جدید در `packages/` اضافه می‌کنید، باید در **سه جا** تغییرات لازم را اعمال کنید:
+هنگامی که یک package جدید در `packages/` اضافه می‌کنید، باید در **دو جا** تغییرات لازم را اعمال کنید (بخش «الف» قدیمی — کپی دستی در `docker/prod/Dockerfile` — دیگر لازم نیست؛ `turbo prune` این را خودکار انجام می‌دهد، به شرطی که package به‌عنوان `workspace:*` dependency واقعی در app اعلام شده باشد، طبق بخش «۰» بالا):
 
-#### الف) Dockerfile (`docker/prod/Dockerfile`)
-
-Package جدید را به لیست COPY ها اضافه کنید:
-
-```dockerfile
-# در deps stage
-COPY packages/core/NEW_PACKAGE/package.json packages/core/NEW_PACKAGE/
-```
-
-**مثال:**
-```dockerfile
-COPY packages/core/s3/package.json packages/core/s3/
-COPY packages/core/excel-import/package.json packages/core/excel-import/
-```
-
-#### ب) Next.js Config (`apps/APP_NAME/next.config.ts`)
+#### الف) Next.js Config (`apps/APP_NAME/next.config.ts`)
 
 Package را به `transpilePackages` اضافه کنید:
 
@@ -95,7 +82,7 @@ transpilePackages: [
 ],
 ```
 
-#### ج) TypeScript Config (`apps/APP_NAME/tsconfig.json`)
+#### ب) TypeScript Config (`apps/APP_NAME/tsconfig.json`)
 
 Path alias را در `compilerOptions.paths` اضافه کنید:
 
@@ -202,10 +189,9 @@ onlyBuiltDependencies:
 - [ ] Package در `packages/` ساخته شده
 - [ ] `package.json` با نام صحیح (`@atlas/NAME` یا `@aipp/NAME` یا `@aatilis/NAME`)
 - [ ] Entry point در `package.json` تعریف شده (`main` و `types`)
-- [ ] Package در `docker/prod/Dockerfile` کپی می‌شود
+- [ ] Package به‌عنوان `"@atlas/NAME": "workspace:*"` واقعی در `package.json` هر appای که آن را import می‌کند اضافه شده — **این تنها شرط لازم برای این‌که `turbo prune` آن را در Docker build ببیند** (دیگر نیازی به کپی دستی در Dockerfile نیست)
 - [ ] Package در `apps/*/next.config.ts` در `transpilePackages` اضافه شده
-- [ ] Path alias در `apps/*/tsconfig.json` تعریف شده — **مسیر واقعی سورس را چک کن، همه `src/` ندارند** (بخش ۰ و ۱-ج)
-- [ ] هر dependency شخص‌ثالث که این package یا app از آن استفاده می‌کند، در `package.json` **ریشه** هم هست (بخش ۰)
+- [ ] Path alias در `apps/*/tsconfig.json` تعریف شده — **مسیر واقعی سورس را چک کن، همه `src/` ندارند** (بخش ۱-ب)
 - [ ] Build موفق: `pnpm --filter APP_NAME build`
 - [ ] Docker build موفق (با `--no-cache` برای اطمینان از عدم اتکا به cache قدیمی): `bash scripts/deploy/turbo-build.sh APP_NAME`
 
@@ -254,42 +240,47 @@ grep -A 10 "transpilePackages" apps/etebar/next.config.ts
 
 ---
 
-## 6. ساختار Dockerfile فعلی
+## 6. ساختار Dockerfile فعلی (بازنویسی‌شده در ۲۰۲۶-۰۷-۲۰، الگوی `turbo prune --docker`)
 
 ```
-deps stage
-  ├─ Copy package.json files (همه‌ی apps/packages)
-  └─ pnpm install
+pruner stage
+  └─ turbo prune @atlas/${APP_NAME} --docker
+       ├─ out/json/ → فقط package.json‌های closure واقعی این app (لایه‌ی قابل‌کش)
+       └─ out/full/ → سورس کامل همان closure (شامل packages/core/database کامل،
+                       چون حالا یک workspace:* dependency واقعی هر ۵ appه)
 
 builder stage
   ├─ Copy Prisma engines
-  ├─ Copy node_modules from deps
-  ├─ Copy package.json + pnpm-lock.yaml + pnpm-workspace.yaml ریشه
-  ├─ Copy + build @atlas/sms (فقط فایل‌های خودش، قبل از COPY کامل)
-  ├─ Copy + build @aipp/core (فقط فایل‌های خودش، قبل از COPY کامل)
-  │   └─ symlink این دو در node_modules با فایل واقعی build-شده replace می‌شود
-  ├─ Copy بقیه‌ی کد (COPY . .)
-  ├─ Generate Prisma clients
-  └─ Next.js build (npx next build)
+  ├─ Copy --from=pruner out/json/  →  pnpm install --frozen-lockfile
+  ├─ Copy --from=pruner out/full/  (فقط سورس این app + وابستگی‌های واقعی‌اش)
+  ├─ Copy packages/tsconfig.base.json (فایل loose، خارج از هر package.json)
+  ├─ Generate Prisma client این app + pnpm turbo run build --filter=@atlas/${APP_NAME}...
+  └─ pnpm --filter=@atlas/database deploy --prod /prisma-runtime (Prisma CLI closure)
 
 runner stage (slim)
   ├─ Copy standalone output
-  ├─ Copy Prisma schemas
+  ├─ Copy فقط prisma schema/config همین app از /prisma-runtime
   ├─ Copy Prisma engines
   └─ Setup entrypoint
 ```
 
-**چرا `@atlas/sms` و `@aipp/core` قبل از `COPY . .` build می‌شوند؟** چون `COPY . .` کل مونوریپو را یک لایه‌ی داکر حساب می‌کند — اگر بیلد این دو پکیج بعد از آن باشد، هر تغییر بی‌ربط در هر جای ریپو (یک app دیگر، یک فایل مستند، `docker-compose.prod.yml`) کش این مرحله را باطل می‌کند و باعث rebuild غیرضروری می‌شود. با `COPY` محدود به فایل‌های خودشان، این دو مرحله فقط وقتی خودشان تغییر کنند دوباره اجرا می‌شوند.
+**چرا این تغییر مهم است:** قبلاً یک `COPY . .` از کل مونوریپو، لایه‌ی builder همه‌ی ۵ appای Next.js را با هم می‌شکست — تغییر کد در فقط یکی از appها (مثلاً payroll) کش ساخت هر ۵ اپ را باطل می‌کرد. حالا هر app فقط closure واقعی خودش را کپی می‌کند؛ تغییر در یک app دیگر هیچ لایه‌ای از این app را باطل نمی‌کند (تست‌شده: تغییر یک فایل در `apps/etebar`، rebuild کامل `mizban` را ۱۰۰٪ از cache گرفت).
+
+**`@atlas/sms`/`@aipp/core` build قبل از `COPY . .` دیگر لازم نیست** — آن workaround مخصوصِ مشکل `COPY . .`ی قدیمی بود (بیلد این دو پکیج با `tsc` مستقیم به‌جای `pnpm build`، برای دور زدن یک بازنصب کامل ۱۵۰ثانیه‌ای node_modules). چون حالا closure هر app از ابتدا کامل و منسجم است (نه یک subset ناقص از package.jsonها که بعداً کامل می‌شود)، `pnpm turbo run build --filter=@atlas/${APP_NAME}...` معمولی (دقیقاً مثل `docker/prod/Dockerfile.api`) بدون مشکل کار می‌کند و تمام وابستگی‌های workspace (شامل `@atlas/sms`/`@aipp/core`) را به ترتیب صحیح می‌سازد.
+
+**نکته‌ی مهم درباره‌ی `packages/core/database`:** این پکیج قبلاً برای etebar/payroll/ai-print/mizban فقط از طریق tsconfig path alias مصرف می‌شد (نه یک dependency واقعی) — یعنی `turbo prune` آن را نمی‌دید. چون این پکیج علاوه‌بر کدش، حاوی schema/migration/seed هر ۵ app **و** closure لازم برای دیپلوی Prisma CLI (بخش بعدی) است، به‌عنوان `"@atlas/database": "workspace:*"` واقعی به `package.json` هر ۴ app اضافه شد (aatilis-panel از قبل داشت). نتیجه: تمام دایرکتوری `packages/core/database` (شامل `prisma/` هر ۵ اپ) خودکار در closure هر app می‌آید — دیگر نیازی به COPY دستی این پوشه نیست.
+
+**نکته‌ی aatilis-panel:** پوشه‌ی schema آن `packages/core/database/prisma/aatilis` است، نه `.../aatilis-panel` — یک build-arg دوم به‌نام `PRISMA_APP` این mapping را حمل می‌کند (پیش‌فرض برابر `APP_NAME`، override شده روی `aatilis` فقط برای target aatilis-panel در `docker/docker-bake.hcl`).
 
 ---
 
 ## 7. نکات مهم
 
-1. **همیشه از pnpm 8 استفاده کنید** - pnpm 9+ مشکل build scripts دارد
-2. **Path alias ها باید به `src/index.ts` اشاره کنند** نه به root package
-3. **transpilePackages برای همه workspace packages الزامی است**
-4. **Dockerfile باید همه package.json ها را کپی کند** - حتی اگر app از آن استفاده نکند
-5. **`.dockerignore` باید `node_modules` را exclude کند** تا build سریع‌تر باشد
+1. **پروژه روی pnpm 11.5.0 است** (`packageManager` در `package.json` ریشه) — نیازی به pin کردن نسخه‌ی دیگری نیست.
+2. **مسیر path alias دقیقاً باید به محل واقعی سورس اشاره کند** — همه‌ی packageها زیرپوشه‌ی `src/` ندارند (بخش ۱-ب).
+3. **transpilePackages برای همه workspace packages مصرف‌شده الزامی است.**
+4. **هر package جدید باید یک `workspace:*` dependency واقعی در `package.json` app باشد** — دیگر لازم نیست دستی در Dockerfile کپی شود؛ `turbo prune` این را از روی گراف dependency واقعی خودکار انجام می‌دهد (بخش ۰).
+5. **`.dockerignore` باید `node_modules` را exclude کند** تا build سریع‌تر باشد.
 
 ---
 
@@ -319,11 +310,16 @@ cd packages/core/email
 export function sendEmail() { /* ... */ }
 ```
 
-### گام 2: Dockerfile
-```dockerfile
-# در deps stage، بعد از سایر packages
-COPY packages/core/email/package.json packages/core/email/
+### گام 2: اضافه کردن به عنوان dependency واقعی app (نه کپی دستی در Dockerfile)
+```json
+// apps/etebar/package.json
+{
+  "dependencies": {
+    "@atlas/email": "workspace:*"
+  }
+}
 ```
+سپس `pnpm install` بزنید تا `pnpm-lock.yaml` sync شود. این تنها قدم لازم برای این‌که `turbo prune` این package را در Docker build ببیند.
 
 ### گام 3: next.config.ts
 ```typescript
@@ -363,6 +359,7 @@ bash scripts/deploy/turbo-build.sh etebar
 
 ## تاریخچه تغییرات
 
+- **2026-07-20**: `docker/prod/Dockerfile` روی الگوی `turbo prune --docker` بازنویسی شد (همان الگوی `docker/prod/Dockerfile.api`). بخش «۰» و «۱-الف» قدیمی واقعاً حل شدند (نه فقط دور زده شدند) — به شرط این‌که هر package مصرف‌شده یک `workspace:*` dependency واقعی در `package.json` app باشد. در همین راستا `@atlas/database` به‌عنوان dependency واقعی به `package.json` اپ‌های etebar/payroll/ai-print/mizban اضافه شد (aatilis-panel از قبل داشت)، و `@atlas/auth`/`@atlas/s3` به etebar، `@atlas/auth` به payroll — این‌ها قبلاً فقط از طریق tsconfig path استفاده می‌شدند بدون این‌که در package.json اعلام شده باشند، که برای `turbo prune` نامرئی بود. workaround قدیمیِ build دستی `@atlas/sms`/`@aipp/core` با `tsc` مستقیم قبل از `COPY . .` حذف شد — دیگر لازم نیست، `pnpm turbo run build --filter=@atlas/<app>...` معمولی کار می‌کند. **حل‌نشده و همچنان دستی:** بخش «۱-ب» (`transpilePackages`) و «۱-ج» (`tsconfig.json` paths) — این‌ها Next.js/TypeScript-level هستند، نه Docker-level. تست‌شده: تمام ۵ اپ با `docker build` مستقیم build شدند؛ تغییر فایل در `apps/etebar` باعث نشد هیچ لایه‌ای از rebuild `mizban` از cache خارج شود.
 - **2026-07-18**: بخش ۰ اضافه شد (dependency شخص‌ثالث app-only که باید به `package.json` ریشه hoist شود، به‌خاطر `node-linker=isolated`)؛ قاعده‌ی غلط «همه‌ی path aliasها به `src/index.ts` اشاره می‌کنند» اصلاح شد؛ نکته‌ی pnpm 8 حذف شد (پروژه الان pnpm 11.5.0 + `onlyBuiltDependencies`)؛ دیاگرام Dockerfile بخش ۶ با ترتیب واقعی فعلی (`@atlas/sms`/`@aipp/core` قبل از `COPY . .`) sync شد.
 - **2025-01-12**: مستند اولیه - فیکس مشکلات radix-ui و workspace packages
 - مشکلات حل شده:

@@ -10,6 +10,7 @@
     "db:seed": "tsx ../../packages/core/database/prisma/mizban/seed.ts"
   },
   "dependencies": {
+    "@atlas/database": "workspace:*",
     "@atlas/persian-date": "workspace:*",
     "@atlas/sms": "workspace:*",
     "@atlas/ui": "workspace:*",

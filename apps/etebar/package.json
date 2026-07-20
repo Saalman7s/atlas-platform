@@ -11,9 +11,12 @@
     "shares:apply-dividend": "tsx scripts/apply-share-dividend.ts"
   },
   "dependencies": {
+    "@atlas/auth": "workspace:*",
+    "@atlas/database": "workspace:*",
     "@atlas/excel-import": "workspace:*",
     "@atlas/persian-date": "workspace:*",
     "@atlas/print": "workspace:*",
+    "@atlas/s3": "workspace:*",
     "@atlas/sms": "workspace:*",
     "@atlas/ui": "workspace:*",
     "@dnd-kit/core": "6.3.1",
