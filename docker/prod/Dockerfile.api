@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7-labs
 # ── Stage 1: pruner (turbo prune to the real dependency closure) ──
 FROM localhost:5001/node:22-bookworm AS pruner
-ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
+ARG NPM_REGISTRY=https://registry.npmjs.org/
 ENV npm_config_registry=${NPM_REGISTRY}
 RUN npm install -g turbo@2.9.14 --registry ${NPM_REGISTRY}
 WORKDIR /app
@@ -10,9 +10,10 @@ RUN turbo prune @atlas/ai-print-api --docker
 
 # ── Stage 2: builder (install + build only the pruned closure) ────
 FROM localhost:5001/node:22-bookworm AS builder
-ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
+ARG NPM_REGISTRY=https://registry.npmjs.org/
 ENV npm_config_registry=${NPM_REGISTRY}
-RUN npm install -g pnpm@11.5.0 --registry ${NPM_REGISTRY}
+RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
+    corepack enable && corepack prepare pnpm@11.5.0 --activate
 WORKDIR /app
 
 # Copy Prisma engines
@@ -29,11 +30,18 @@ ENV PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1
 ENV PRISMA_GENERATE_SKIP_AUTOINSTALL=true
 ENV PRISMA_SKIP_POSTINSTALL_GENERATE=true
 ENV CHECKPOINT_DISABLE=1
+# See docker/prod/Dockerfile for why: pnpm >=11's pre-run deps status check
+# needs a TTY to confirm touching node_modules unless CI=true is set.
+ENV CI=true
 
 # Install deps for the pruned closure only (manifests → cacheable layer)
 COPY --from=pruner /app/out/json/ .
 COPY docker/.npmrc .npmrc
-RUN pnpm install --frozen-lockfile --registry ${NPM_REGISTRY}
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    --mount=type=cache,id=node-gyp-cache,target=/root/.cache/node-gyp \
+    --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
+    --mount=type=cache,id=pnpm-metadata,target=/root/.cache/pnpm,sharing=locked \
+    pnpm install --frozen-lockfile --registry ${NPM_REGISTRY} --store-dir=/pnpm/store --trust-lockfile
 
 # Bring in the pruned source
 COPY --from=pruner /app/out/full/ .
@@ -61,13 +69,22 @@ RUN find packages services/ai-print-api -name "*.tsbuildinfo" -delete && \
     find packages/ai-print packages/core/wp services/ai-print-api -type d -name dist -prune -exec rm -rf {} +
 
 # Build only @atlas/ai-print-api and its workspace dependencies
-RUN pnpm turbo run build --filter=@atlas/ai-print-api...
+RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
+    npm_config_trust_lockfile=true pnpm turbo run build --filter=@atlas/ai-print-api...
 
 # Deploy the real production dependency closure of ai-print-api into /out.
 # Now that node-linker=isolated + injectWorkspacePackages are in effect
 # (pnpm-workspace.yaml / .npmrc), `pnpm deploy` can prune per-package instead
 # of copying the whole hoisted store — no more --legacy flag needed.
-RUN pnpm --filter=@atlas/ai-print-api deploy --prod /out
+# See docker/prod/Dockerfile for why the pnpm-metadata cache mount (with
+# sharing=locked) is here: `pnpm deploy` does not honor trust-lockfile at
+# all, and this RUN step runs concurrently across all 6 app images during
+# `docker buildx bake` — without a shared, serialized metadata cache, 6
+# simultaneous full-lockfile verifications against npmjs.org caused a real
+# failure (ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION after 85 minutes).
+RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
+    --mount=type=cache,id=pnpm-metadata,target=/root/.cache/pnpm,sharing=locked \
+    npm_config_trust_lockfile=true pnpm --filter=@atlas/ai-print-api deploy --prod /out
 
 # The generated Prisma client is not a package.json dependency (it is a
 # build artifact written into the workspace root node_modules), so

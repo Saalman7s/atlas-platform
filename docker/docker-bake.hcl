@@ -17,8 +17,26 @@ variable "REGISTRY" {
 }
 
 variable "NPM_REGISTRY" {
-  default = "http://host.docker.internal:8081/repository/npm/"
+  default = "https://registry.npmjs.org/"
 }
+
+# pnpm store cache: uses BuildKit `--mount=type=cache,id=pnpm-store` in each
+# Dockerfile's pnpm invocations (populated incrementally by pnpm itself, no
+# upfront bulk transfer). A host-directory bind-mount via named context was
+# tried and reverted — even though it isn't touched by `docker builder
+# prune`/`docker system prune`, BuildKit's local-context transport re-syncs
+# the ENTIRE directory through the client↔daemon session on every separate
+# `docker buildx bake` invocation (not just once ever — confirmed by testing:
+# a second, back-to-back invocation re-transferred the full 6.6GB store from
+# scratch). With ~180k small files in a real pnpm store that transfer alone
+# took 5+ minutes each time, which defeats the point of avoiding repeat cost.
+#
+# `type=cache` mounts DO get wiped by `docker builder prune` / `docker
+# system prune` (this repo's builder uses the default "docker" driver, so
+# its cache lives inside dockerd itself — confirmed via `docker buildx ls`).
+# If that matters, avoid those two specific commands for routine cleanup —
+# `docker image prune -a` and `docker container prune` leave the build cache
+# untouched and cover most disk-reclaim needs without losing it.
 
 # Build all services by default
 group "default" {

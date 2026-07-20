@@ -34,24 +34,26 @@ if [[ ! " ${VALID_SERVICES[@]} " =~ " ${SERVICE} " ]]; then
   exit 1
 fi
 
-# Build command
+# Build command. Tags come from docker-bake.hcl's own per-target
+# `tags = ["${REGISTRY}/<name>:${TAG}", "${REGISTRY}/<name>:latest"]` —
+# just override the TAG/REGISTRY HCL *variables* here, via env vars of the
+# same name (buildx bake reads env vars matching `variable` blocks the same
+# way Terraform does — `--set` is for target *attributes*, not variables,
+# and errors with "invalid override key ... expected target.name" if used
+# this way). Do NOT use `--set "*.tags=..."` for the "all" case either: the
+# `*` wildcard applies that single tag string to EVERY target, so by the
+# last --set every target ends up with the identical final tag list, and
+# whichever target's image is written to the local store last claims all 6
+# apps' tags — the other 5 builds' real output gets silently overwritten
+# (verified: an "etebar"-tagged image built this way actually had
+# APP_NAME=payroll baked in).
+export TAG
+export REGISTRY
 if [ "$SERVICE" = "all" ]; then
   echo "📦 Building all services..."
   docker buildx bake \
     --allow=network.host \
     -f docker/docker-bake.hcl \
-    --set "*.tags=$REGISTRY/etebar:$TAG" \
-    --set "*.tags=$REGISTRY/etebar:latest" \
-    --set "*.tags=$REGISTRY/payroll:$TAG" \
-    --set "*.tags=$REGISTRY/payroll:latest" \
-    --set "*.tags=$REGISTRY/ai-print:$TAG" \
-    --set "*.tags=$REGISTRY/ai-print:latest" \
-    --set "*.tags=$REGISTRY/ai-print-api:$TAG" \
-    --set "*.tags=$REGISTRY/ai-print-api:latest" \
-    --set "*.tags=$REGISTRY/mizban:$TAG" \
-    --set "*.tags=$REGISTRY/mizban:latest" \
-    --set "*.tags=$REGISTRY/aatilis-panel:$TAG" \
-    --set "*.tags=$REGISTRY/aatilis-panel:latest" \
     $PUSH_FLAG
 else
   echo "📦 Building $SERVICE..."
@@ -59,8 +61,6 @@ else
     --allow=network.host \
     -f docker/docker-bake.hcl \
     "$SERVICE" \
-    --set "$SERVICE.tags=$REGISTRY/$SERVICE:$TAG" \
-    --set "$SERVICE.tags=$REGISTRY/$SERVICE:latest" \
     $PUSH_FLAG
 fi
 

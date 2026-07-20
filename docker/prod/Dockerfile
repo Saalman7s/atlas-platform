@@ -1,5 +1,6 @@
+# syntax=docker/dockerfile:1.7-labs
 # Multi-stage build for Next.js apps in monorepo
-ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
+ARG NPM_REGISTRY=https://registry.npmjs.org/
 
 # ── deps ──────────────────────────────────────────────────
 FROM localhost:5001/node:22-bookworm AS deps
@@ -17,7 +18,10 @@ ENV PRISMA_GENERATE_SKIP_AUTOINSTALL=true
 ENV PRISMA_SKIP_POSTINSTALL_GENERATE=true
 ENV CHECKPOINT_DISABLE=1
 
-RUN npm install -g pnpm@11.5.0 --registry ${NPM_REGISTRY}
+# Cache mount avoids corepack re-fetching the pnpm@11.5.0 tarball from the
+# npm registry on every build where this layer isn't otherwise cached.
+RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
+    corepack enable && corepack prepare pnpm@11.5.0 --activate
 
 # Copy workspace files
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -51,8 +55,25 @@ COPY apps/ai-print/package.json apps/ai-print/
 COPY apps/aatilis-panel/package.json apps/aatilis-panel/
 COPY apps/mizban/package.json apps/mizban/
 
-# Install dependencies
-RUN pnpm install --registry ${NPM_REGISTRY}
+# Install dependencies. type=cache persists /pnpm/store across builds on
+# this daemon (populated incrementally by pnpm itself, no upfront bulk
+# transfer) — wiped only by `docker builder prune` / `docker system prune`,
+# not by routine `docker image prune -a` / `docker container prune` cleanup.
+# The node-gyp cache mount avoids re-downloading Node headers from
+# nodejs.org for every fresh native-module build (sharp, cpu-features, ssh2).
+# The corepack-cache mount here too — a RUN step that doesn't have it
+# attached loses the pnpm binary corepack just prepared in the earlier RUN
+# (cache mounts don't persist into the image layer between separate RUN
+# instructions) and silently re-downloads it from the registry.
+# --trust-lockfile skips pnpm's per-entry supply-chain re-verification
+# against the registry (~50s for this lockfile) — see docker/.npmrc for why
+# this can't just be set there: pnpm ignores that specific setting from a
+# project .npmrc when running as root (which every RUN step here does).
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    --mount=type=cache,id=node-gyp-cache,target=/root/.cache/node-gyp \
+    --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
+    --mount=type=cache,id=pnpm-metadata,target=/root/.cache/pnpm,sharing=locked \
+    pnpm install --registry ${NPM_REGISTRY} --store-dir=/pnpm/store --trust-lockfile
 
 # ── builder ───────────────────────────────────────────────
 FROM localhost:5001/node:22-bookworm AS builder
@@ -62,7 +83,8 @@ ENV npm_config_registry=${NPM_REGISTRY}
 ARG NEXT_PUBLIC_API_BASE_URL
 WORKDIR /app
 
-RUN npm install -g pnpm@11.5.0 --registry ${NPM_REGISTRY}
+RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
+    corepack enable && corepack prepare pnpm@11.5.0 --activate
 
 # Setup Prisma engines
 COPY .prisma-engines/schema-engine-debian-openssl-3.0.x    /prisma-engines/schema-engine
@@ -76,6 +98,13 @@ ENV PRISMA_GENERATE_SKIP_AUTOINSTALL=true
 ENV PRISMA_SKIP_POSTINSTALL_GENERATE=true
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
+# pnpm >=11's pre-run "deps status check" wants an interactive confirmation
+# before it will touch node_modules if it thinks the workspace state looks
+# incomplete (expected here — only a subset of package.json files are copied
+# in at this point, see comment below) — ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY
+# without a TTY. `confirmModulesPurge=false` in docker/.npmrc does not cover
+# this specific check; CI=true is pnpm's own documented bypass for it.
+ENV CI=true
 
 # Copy node_modules from deps stage
 COPY --from=deps /app/node_modules ./node_modules
@@ -100,7 +129,20 @@ COPY docker/.npmrc .npmrc
 COPY packages/core/sms/package.json packages/core/sms/package.json
 COPY packages/core/sms/tsconfig.json packages/core/sms/tsconfig.json
 COPY packages/core/sms/src packages/core/sms/src
-RUN cd packages/core/sms && pnpm build
+# `pnpm build` here triggers pnpm's own pre-run deps status check, which
+# reinstalls this package's deps from scratch (~150s: full lockfile
+# supply-chain re-verification + hundreds of packages re-fetched) purely
+# because only a subset of package.json files are copied in at this point
+# (see comment above) — pnpm sees the workspace as incomplete and wants to
+# purge+recreate node_modules, and no combination of --store-dir/
+# --trust-lockfile/--frozen-lockfile flags or npm_config_* env vars
+# reliably suppresses that for this specific run-shorthand-triggered
+# reinstall path (tried all of them). Since this package's build script is
+# just `tsc -p tsconfig.json` and node_modules (with typescript already in
+# it) is already copied in from the deps stage above, skip pnpm entirely
+# and invoke tsc directly — verified this produces an identical dist/ in
+# ~1s instead of ~150s, with no pnpm involvement at all.
+RUN cd packages/core/sms && rm -rf dist tsconfig.tsbuildinfo && /app/node_modules/.bin/tsc -p tsconfig.json
 
 # Copy @atlas/sms to node_modules (replace symlink with actual files)
 RUN rm -rf /app/node_modules/@atlas/sms && \
@@ -116,7 +158,9 @@ COPY packages/tsconfig.base.json packages/tsconfig.base.json
 COPY packages/ai-print/core/package.json packages/ai-print/core/package.json
 COPY packages/ai-print/core/tsconfig.json packages/ai-print/core/tsconfig.json
 COPY packages/ai-print/core/src packages/ai-print/core/src
-RUN cd packages/ai-print/core && pnpm build
+# Same reasoning as packages/core/sms above — bypass pnpm's costly
+# recreate-node_modules path entirely and invoke tsc directly.
+RUN cd packages/ai-print/core && rm -rf dist tsconfig.tsbuildinfo && /app/node_modules/.bin/tsc -p tsconfig.json
 
 RUN rm -rf /app/node_modules/@aipp/core && \
     mkdir -p /app/node_modules/@aipp && \
@@ -170,7 +214,26 @@ RUN cd packages/core/database && \
 # NOTE: this closure is ~290MB (not just a few MB) — @prisma/dev and
 # @prisma/studio-core add real weight as of 7.8.0; there is currently no
 # slimmer CLI-only distribution. Revisit if Prisma ships one.
-RUN pnpm --filter=@atlas/database deploy --prod /prisma-runtime
+#
+# `pnpm deploy` does NOT honor npm_config_trust_lockfile/--trust-lockfile at
+# all (unlike plain `pnpm install`) — it always re-verifies every lockfile
+# entry's publish date against the registry with its own dedicated code
+# path. `--legacy` skips that check entirely but produces a ~2.5x larger,
+# unpruned output (verified: 747MB/61k files vs 291MB/8k files for this
+# exact deploy), so it's not used here. Instead: mount pnpm's own registry
+# metadata + "already verified" cache (~/.cache/pnpm, separate from the
+# content-addressable store at /pnpm/store) with sharing=locked. Six of
+# these RUN steps (one per app image, each independently deploying the
+# same @atlas/database lockfile) run concurrently under `docker buildx
+# bake`; without this, all six hit registry.npmjs.org for the same ~1411
+# packages' metadata at once and the resulting rate-limiting/timeouts
+# caused a real failure once (ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION after
+# 85 minutes). `sharing=locked` forces them to take turns instead of
+# stampeding the registry together, and every run after the first hits the
+# warm metadata cache instead of the network.
+RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
+    --mount=type=cache,id=pnpm-metadata,target=/root/.cache/pnpm,sharing=locked \
+    npm_config_trust_lockfile=true pnpm --filter=@atlas/database deploy --prod /prisma-runtime
 
 # ── runner ────────────────────────────────────────────────
 FROM localhost:5001/node:22-bookworm-slim AS runner

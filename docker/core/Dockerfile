@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.7-labs
 # ── Atlas Core Dev Image ──────────────────────────────────────────────────────
 # base: node:22-bookworm (لوکال، از etebar-app:latest گرفته شده)
 # node_modules از host به صورت ro mount می‌شود — نیازی به pnpm install نیست.
@@ -12,8 +13,10 @@
 # docker/prod/*, docker/.npmrc, .npmrc ریشه, docker-bake.hcl) را یکجا عوض می‌کند.
 FROM docker.arvancloud.ir/node:22-bookworm
 
-ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
+ARG NPM_REGISTRY=https://registry.npmjs.org/
 ENV npm_config_registry=${NPM_REGISTRY}
-RUN npm install -g pnpm@11.5.0 typescript --registry ${NPM_REGISTRY} --silent
+RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
+    corepack enable && corepack prepare pnpm@11.5.0 --activate && \
+    npm install -g typescript --registry ${NPM_REGISTRY} --silent
 
 WORKDIR /app
