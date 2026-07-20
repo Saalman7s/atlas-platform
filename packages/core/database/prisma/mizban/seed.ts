@@ -32,6 +32,7 @@ async function main() {
   const tenant = await db.tenant.create({
     data: {
       name: 'مسجد نمونه',
+      slug: 'sample',
       venueType: VenueType.MOSQUE,
       city: 'مشهد',
       settings: {
