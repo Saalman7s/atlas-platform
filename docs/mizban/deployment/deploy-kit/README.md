@@ -91,7 +91,11 @@ deploy-kit/
 ├── .env.mizban.example
 ├── mizban-manage.sh             ← نصب/بروزرسانی/ریست‌پسورد/حذف — لینوکس
 ├── mizban-manage.ps1            ← همان، ویندوز
-└── scripts/
-    ├── mizban-backup.sh         ← اجراشونده داخل کانتینر backup (خودکار)
-    └── mizban-restore.sh        ← اجرا از هاست برای بازیابی دستی
+├── scripts/
+│   ├── mizban-backup.sh         ← اجراشونده داخل کانتینر backup (خودکار)
+│   └── mizban-restore.sh        ← اجرا از هاست برای بازیابی دستی
+└── native/                      ← بخش‌های قابل‌استفاده‌ی مجدد نصب بدون Docker (جزئیات: NATIVE_DEPLOYMENT.md)
+    ├── .env.mizban-native.example
+    ├── db-migrations/            ← همه‌ی migration‌های SQL، هم‌گام با packages/core/database/prisma/mizban/migrations
+    └── scripts/                  ← 1-init-database.ps1, 2-start-mizban.ps1, backup-mizban.ps1, restore-mizban.ps1, load-env.ps1
 ```

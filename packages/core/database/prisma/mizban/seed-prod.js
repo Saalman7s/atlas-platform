@@ -4,10 +4,12 @@
 // existing SUPERADMIN or resets its password. Runs as plain CommonJS
 // (no tsx) since the prod runtime image does not ship a TS toolchain.
 const { PrismaClient, Role } = require('@prisma/mizban-client')
+const { PrismaPg } = require('@prisma/adapter-pg')
 const bcrypt = require('bcryptjs')
 const crypto = require('crypto')
 
-const db = new PrismaClient()
+const adapter = new PrismaPg({ connectionString: process.env.MIZBAN_DATABASE_URL })
+const db = new PrismaClient({ adapter })
 
 function generatePassword(length = 14) {
   // excludes visually ambiguous chars (I, l, 1, O, 0)

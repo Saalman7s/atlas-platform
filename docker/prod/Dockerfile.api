@@ -12,6 +12,7 @@ RUN turbo prune @atlas/ai-print-api --docker
 FROM localhost:5001/node:22-bookworm AS builder
 ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
 ENV npm_config_registry=${NPM_REGISTRY}
+ENV COREPACK_NPM_REGISTRY=${NPM_REGISTRY}
 RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
     corepack enable && corepack prepare pnpm@11.5.0 --activate
 WORKDIR /app

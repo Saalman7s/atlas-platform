@@ -8,29 +8,33 @@
 
 ## پیش‌نیاز: بسته‌ی آماده
 
-این سند فرض می‌کند بسته‌ی build‌شده از قبل آماده شده (توسط توسعه‌دهنده، روی سیستمی با
-دسترسی به رجیستری npm داخلی شرکت — دقیقاً مثل build گرفتن ایمیج Docker). بسته شامل:
+بسته‌ی قابل‌ارسال به مشتری با یک دستور ساخته می‌شود (روی سیستم توسعه‌دهنده، با دسترسی به
+رجیستری npm داخلی شرکت):
+
+```bash
+pnpm build:mizban-native
+# یا مستقیم: ./scripts/deploy/build-mizban-native.sh
+```
+
+این اسکریپت خودش Prisma client را regenerate می‌کند، `@atlas/mizban` را build می‌کند (خروجی
+Next.js standalone)، closure لازم برای `@prisma/adapter-pg` را (همان روشی که
+`docker/prod/Dockerfile` هم استفاده می‌کند) اضافه می‌کند، migration‌های SQL را همیشه تازه از
+`packages/core/database/prisma/mizban/migrations/` می‌سازد (هرگز دستی/stale نمی‌ماند)، و
+اسکریپت‌های PowerShell + نمونه‌ی env را از همین `deploy-kit/native/` کپی می‌کند. خروجی:
+`dist/mizban-native/` + `dist/mizban-native.zip` — همین zip را برای مشتری بفرستید.
 
 ```
-mizban-native/
-├── app/                      ← خروجی Next.js standalone (self-contained؛ فقط node لازم دارد)
-│   └── apps/mizban/
-│       ├── server.js         ← نقطه‌ی ورود
-│       ├── seed-prod.js      ← ساخت SUPERADMIN اولیه
-│       └── .next/, public/
+dist/mizban-native/
+├── app/                      ← خروجی build (server.js, seed-prod.js, .next/, public/, node_modules)
 ├── db-migrations/            ← فایل‌های SQL به ترتیب اجرا (بدون نیاز به Prisma CLI)
-│   ├── 01_..._init_mizban.sql
-│   ├── 02_..._add_vehicle_and_person_photo.sql
-│   └── 03_..._add_person_status_and_tenant_slug.sql
 ├── scripts/                  ← اسکریپت‌های PowerShell (init، start، بکاپ، restore)
 └── .env.mizban-native.example
 ```
 
-⚠️ نکته‌ی فنی مهم: پرایسما برای هر پلتفرم یک باینری engine جدا دارد. اگر این بسته دوباره
-build شود، باید `binaryTargets` در `packages/core/database/prisma/mizban/schema.prisma`
-موقتاً شامل `"windows"` هم باشد (در کنار `"native"` برای build لینوکسی توسعه‌دهنده)، وگرنه
-اپ روی ویندوز مشتری با خطای «engine not found» بالا نمی‌آید. بسته‌ی فعلی از قبل شامل هر دو
-باینری است.
+هیچ patch دستی یا نگرانی مربوط به پلتفرم لازم نیست: از مهاجرت به Prisma 7، کلاینت تولیدشده از
+driver adapter (`@prisma/adapter-pg`) + یک WASM query compiler یکسان روی همه‌ی پلتفرم‌ها استفاده
+می‌کند (نه باینری native مخصوص هر سیستم‌عامل)، پس همین بسته‌ی build‌شده روی لینوکس، بدون هیچ
+تغییری، روی ویندوز مشتری هم درست اجرا می‌شود.
 
 ## ۱) نصب پیش‌نیازها روی سیستم مسجد (بدون Docker، بدون virtualization)
 
