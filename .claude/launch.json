@@ -21,6 +21,13 @@
       "runtimeArgs": ["--filter", "@atlas/payroll", "dev"],
       "port": 3007,
       "autoPort": true
+    },
+    {
+      "name": "etebar",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@atlas/etebar", "dev"],
+      "port": 3000,
+      "autoPort": true
     }
   ]
 }

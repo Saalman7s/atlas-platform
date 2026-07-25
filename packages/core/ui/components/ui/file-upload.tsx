@@ -3,6 +3,7 @@
 import { useState, useRef } from 'react'
 import { Button } from './button'
 import { KeenIcon } from './keenicons'
+import { Alert, AlertIcon, AlertDescription } from './alert'
 import { useS3FileUpload } from '../../hooks/use-s3-file-upload'
 import { toast } from 'sonner'
 
@@ -108,6 +109,15 @@ export function FileUpload({
         className="hidden"
         disabled={disabled || uploadMutation.isPending}
       />
+
+      <Alert variant="info" appearance="light" size="sm">
+        <AlertIcon>
+          <KeenIcon icon="information-2" />
+        </AlertIcon>
+        <AlertDescription>
+          حداکثر حجم مجاز فایل: {maxSize} مگابایت
+        </AlertDescription>
+      </Alert>
 
       <div className="flex items-center gap-2">
         <Button
