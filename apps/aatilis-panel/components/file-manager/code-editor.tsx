@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import type { OnMount } from '@monaco-editor/react';
 import { loader } from '@monaco-editor/react';
 
 loader.config({ paths: { vs: '/vs' } });
@@ -24,6 +25,19 @@ interface CodeEditorProps {
 }
 
 export function CodeEditor({ value, language = 'plaintext', onChange }: CodeEditorProps) {
+  // Monaco گاهی وقتی داخل یک Dialog با انیمیشن باز می‌شود، در لحظه‌ی mount
+  // ابعاد container را صفر می‌بیند و با همان اندازه (چند پیکسل) گیر می‌کند،
+  // چون بعد از تمام‌شدن انیمیشن هیچ رویداد resize جدیدی برای automaticLayout
+  // اتفاق نمی‌افتد. یک layout() دستی بعد از mount (و روی resize پنجره) این را رفع می‌کند.
+  const handleMount: OnMount = (editor) => {
+    requestAnimationFrame(() => editor.layout());
+    setTimeout(() => editor.layout(), 250);
+
+    const handleResize = () => editor.layout();
+    window.addEventListener('resize', handleResize);
+    editor.onDidDispose(() => window.removeEventListener('resize', handleResize));
+  };
+
   return (
     <div className="h-full border rounded-xl overflow-hidden" dir="ltr">
       <MonacoEditor
@@ -32,6 +46,7 @@ export function CodeEditor({ value, language = 'plaintext', onChange }: CodeEdit
         value={value}
         theme="vs-dark"
         onChange={(next) => onChange(next || '')}
+        onMount={handleMount}
         options={{
           minimap: { enabled: false },
           fontSize: 14,
