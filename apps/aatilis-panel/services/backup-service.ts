@@ -79,11 +79,15 @@ export async function createBackup(
       const sqlPath = remotePath.replace(/\.tar\.gz$/, '.sql');
       const dumpResult = await executeSSHCommand(
         ssh,
-        `mysqldump -u${site.dbUser} -p'${site.dbPassword}' ${site.dbName} > ${sqlPath} 2>&1`,
+        // مهم: 2>&1 اینجا نباید باشه — چون stdout به فایل ریدایرکت شده،
+        // "cmd > file 2>&1" باعث می‌شه stderr (شامل هشدار deprecation خود
+        // mysqldump) هم داخل فایل SQL نوشته بشه و dump رو خراب کنه. stderr
+        // به‌صورت جدا توسط executeSSHCommand capture می‌شه، نیازی به merge نیست.
+        `mysqldump -u${site.dbUser} -p'${site.dbPassword}' ${site.dbName} > ${sqlPath}`,
         { timeout: 120_000, retries: 1 },
       );
       if (dumpResult.exitCode !== 0) {
-        return { success: false, error: `mysqldump failed: ${dumpResult.stdout || dumpResult.stderr}` };
+        return { success: false, error: `mysqldump failed: ${dumpResult.stderr}` };
       }
       const gzResult = await executeSSHCommand(ssh, `gzip -f ${sqlPath} && mv ${sqlPath}.gz ${remotePath}`, {
         retries: 1,
@@ -96,11 +100,12 @@ export async function createBackup(
       const sqlName = `${site.id}-db-${timestamp}.sql`;
       const dumpResult = await executeSSHCommand(
         ssh,
-        `mysqldump -u${site.dbUser} -p'${site.dbPassword}' ${site.dbName} > ${REMOTE_TMP_DIR}/${sqlName} 2>&1`,
+        // همون دلیل نسخه‌ی DATABASE بالا: بدون 2>&1 تا stderr وارد فایل SQL نشه
+        `mysqldump -u${site.dbUser} -p'${site.dbPassword}' ${site.dbName} > ${REMOTE_TMP_DIR}/${sqlName}`,
         { timeout: 120_000, retries: 1 },
       );
       if (dumpResult.exitCode !== 0) {
-        return { success: false, error: `mysqldump failed: ${dumpResult.stdout || dumpResult.stderr}` };
+        return { success: false, error: `mysqldump failed: ${dumpResult.stderr}` };
       }
       const tarResult = await executeSSHCommand(
         ssh,

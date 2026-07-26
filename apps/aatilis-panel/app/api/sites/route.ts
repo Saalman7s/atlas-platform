@@ -210,6 +210,8 @@ export async function POST(request: NextRequest) {
             aaPanelSiteId: provisionResult.aaPanelSiteId || newSite.aaPanelSiteName,
             aaPanelSiteName: provisionResult.aaPanelSiteName || targetDomain,
             dbName: provisionResult.database || dbName,
+            dbUser: provisionResult.dbUser || dbUser,
+            dbPassword: provisionResult.dbPassword || dbPassword,
           },
           select: {
             id: true,

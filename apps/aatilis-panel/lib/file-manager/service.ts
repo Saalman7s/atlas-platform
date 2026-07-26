@@ -212,10 +212,19 @@ export class FileManagerService {
           ? Buffer.from(params.content, 'base64')
           : Buffer.from(params.content, 'utf8');
 
-      // SFTP write از SSH session (root) انجام میشه، بعدش chown می‌زنیم
-      await this.sftp.writeFile(safePath, buffer);
+      // نوشتن مستقیم با SFTP فرض می‌کرد کاربر SSH همیشه root است (کامنت قبلی
+      // اشتباه می‌گفت "SSH session (root)")؛ وقتی کاربر SSH فقط sudo دارد نه
+      // خودِ root (مثل این محیط dev)، نوشتن مستقیم روی مسیرهای متعلق به
+      // WEB_USER (رایج برای فایل‌های سایت واقعی) با Permission denied fail
+      // می‌شد. حالا مثل بقیه‌ی عملیات‌ها از execAsWebUser استفاده می‌کنیم؛
+      // محتوا به‌صورت base64 پاس داده می‌شود تا کاراکترهای خاص مشکلی نسازند.
       const escaped = escapeShellPath(safePath);
-      await this.exec(`chown ${WEB_USER}:${WEB_USER} ${escaped}`);
+      const base64Content = buffer.toString('base64');
+      const command = `echo '${base64Content}' | base64 -d | sudo -u ${WEB_USER} tee ${escaped} > /dev/null`;
+      const result = await this.exec(command, { timeout: 60000 });
+      if (result.exitCode !== 0) {
+        throw new Error(result.stderr || 'write failed');
+      }
     } catch (err) {
       throw new FileManagerError(
         `Failed to write file "${params.path}": ${(err as Error).message}`,

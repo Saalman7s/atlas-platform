@@ -32,9 +32,19 @@ interface RenameDialogProps {
 export function RenameDialog({ open, currentName, onClose, onConfirm }: RenameDialogProps) {
   const [value, setValue] = useState(currentName);
 
+  // useState فقط روی mount اول مقدار می‌گیرد؛ چون این دیالوگ‌ها همیشه mounted
+  // هستند (فقط `open` عوض می‌شود، نه mount/unmount)، باید هر بار که `open`
+  // واقعاً از بیرون true می‌شود دوباره از currentName سینک شود — onOpenChange
+  // برای این کافی نیست چون فقط برای تعامل‌های داخلی Radix صدا زده می‌شود،
+  // نه وقتی parent خودش prop `open` را true می‌کند.
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) setValue(currentName);
+  }
+
   const handleOpen = (isOpen: boolean) => {
-    if (isOpen) setValue(currentName);
-    else onClose();
+    if (!isOpen) onClose();
   };
 
   return (
@@ -75,9 +85,14 @@ interface NewFolderDialogProps {
 export function NewFolderDialog({ open, onClose, onConfirm }: NewFolderDialogProps) {
   const [value, setValue] = useState('');
 
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) setValue('');
+  }
+
   const handleOpen = (isOpen: boolean) => {
-    if (isOpen) setValue('');
-    else onClose();
+    if (!isOpen) onClose();
   };
 
   return (
@@ -119,9 +134,14 @@ interface NewFileDialogProps {
 export function NewFileDialog({ open, onClose, onConfirm }: NewFileDialogProps) {
   const [value, setValue] = useState('');
 
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) setValue('');
+  }
+
   const handleOpen = (isOpen: boolean) => {
-    if (isOpen) setValue('');
-    else onClose();
+    if (!isOpen) onClose();
   };
 
   return (
@@ -174,13 +194,17 @@ export function ChmodDialog({
   const [mode, setMode] = useState(currentMode || '644');
   const [recursive, setRecursive] = useState(false);
 
-  const handleOpen = (isOpen: boolean) => {
-    if (isOpen) {
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
       setMode(currentMode || '644');
       setRecursive(false);
-    } else {
-      onClose();
     }
+  }
+
+  const handleOpen = (isOpen: boolean) => {
+    if (!isOpen) onClose();
   };
 
   const presets = isDirectory
@@ -274,13 +298,17 @@ export function CompressDialog({
   const [name, setName] = useState('archive');
   const [format, setFormat] = useState('tar.gz');
 
-  const handleOpen = (isOpen: boolean) => {
-    if (isOpen) {
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
       setName('archive');
       setFormat('tar.gz');
-    } else {
-      onClose();
     }
+  }
+
+  const handleOpen = (isOpen: boolean) => {
+    if (!isOpen) onClose();
   };
 
   const destinationPath =
@@ -396,12 +424,14 @@ export function PathActionDialog({
 }: PathActionDialogProps) {
   const [destinationPath, setDestinationPath] = useState(defaultPath);
 
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) setDestinationPath(defaultPath);
+  }
+
   const handleOpen = (isOpen: boolean) => {
-    if (isOpen) {
-      setDestinationPath(defaultPath);
-    } else {
-      onClose();
-    }
+    if (!isOpen) onClose();
   };
 
   return (
@@ -413,7 +443,7 @@ export function PathActionDialog({
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">{description}</p>
           <div className="space-y-2">
-            <Label>مسیر مقصد</Label>
+            <Label>پوشه‌ی مقصد</Label>
             <Input
               value={destinationPath}
               onChange={(e) => setDestinationPath(e.target.value)}

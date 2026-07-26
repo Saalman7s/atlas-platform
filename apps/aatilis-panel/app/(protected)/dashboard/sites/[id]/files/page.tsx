@@ -6,5 +6,5 @@ export default async function SiteFilesPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  redirect(`/dashboard/file-manager?siteId=${encodeURIComponent(id)}`);
+  redirect(`/file-manager?siteId=${encodeURIComponent(id)}`);
 }

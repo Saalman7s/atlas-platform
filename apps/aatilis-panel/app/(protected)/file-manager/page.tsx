@@ -374,9 +374,10 @@ export default function FileManagerPage() {
 
   const handlePathAction = (mode: 'copy' | 'move', paths: string[]) => {
     if (!paths.length) return;
-    const last = paths[0]?.split('/').pop() ?? '';
-    const dest = currentPath === '/' ? `/${last}` : `${currentPath}/${last}`;
-    dialogs.setPathActionState({ open: true, mode, paths, destinationPath: dest });
+    // مقصد همیشه یک "پوشه" است — نام فایل مبدا خودش بعداً به این مسیر اضافه می‌شود
+    // (نه یک مسیر کامل شامل نام فایل)، وگرنه با تایپ مسیر کامل مسیر تودرتوی
+    // اشتباه ساخته می‌شود (مثل .../new-name.txt/old-name.txt).
+    dialogs.setPathActionState({ open: true, mode, paths, destinationPath: currentPath });
   };
 
   const handleDownload = (paths: string[]) => {
@@ -399,7 +400,7 @@ export default function FileManagerPage() {
     onExtract:   (path)  => dialogs.setExtractState({ open: true, archivePath: path }),
     onDownload:  handleDownload,
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [activeEntries, baseDir]);
+  }), [activeEntries, baseDir, currentPath]);
 
   const table = useReactTable({
     data: activeEntries,

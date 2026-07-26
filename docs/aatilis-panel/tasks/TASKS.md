@@ -72,26 +72,36 @@ Aatilis Panel از `/home/saeed/projects/panel` به Atlas Platform منتقل �
 - [x] اتصال profile/security به API واقعی موجود — `POST /api/user-management/account/profile` و `POST /api/auth/change-password-account` (تست end-to-end با ذخیره‌ی واقعی در DB)
 - [x] اتصال billing به داده‌ی واقعی — کارت پلن/مصرف از مدل `Subscription`
 - [x] فارسی‌سازی پیام‌ها و placeholderهای routeهای محصولی — هر سه صفحه فارسی و RTL
-- [ ] تست role USER (فقط با ADMIN seed تست شده)
+- [x] تست role USER — با یک کاربر واقعی و یک سایت واقعی اختصاص‌داده‌شده تست شد
 - [ ] **باقی‌مانده:** تاریخچه‌ی پرداخت/فاکتور در billing (از `PluginPurchase`+`DesignOrder`، نیاز به API جدید)
 - [ ] **باقی‌مانده:** «اعلان‌ها» و «کلیدهای API» — فیچر جدید (schema+migration+API+UI)، نه صرفاً واقعی‌سازی دمو
 - [ ] **باقی‌مانده:** routeهای فیزیکی دموی بی‌ربط زیر `account/*` (`members/*`, `integrations`, `invite-a-friend`, `appearance`, `activity`) هنوز در filesystem هستند، فقط از منو حذف شدند — تصمیم حذف/نگه‌داری باز است
 
-### AAT-02 — File manager end-to-end verification (انجام شد)
+### AAT-02 — File manager end-to-end verification (کاملاً انجام شد)
 
 **چرا:** backend تقریباً کامل است، اما frontend در مستندات مبدا "In Progress" بود و هنوز smoke test monorepo ثبت نشده است.
 
 **Checklist:**
 
-- [x] list/read با serverId واقعی — با SSH واقعی روی یک سرور dev تست شد
-- [x] mkdir/create — هم مسیر موفق (`/tmp`) هم مسیر fail واقعی (`/` با permission denied) تست شد
-- [x] delete — تست شد
+- [x] list/read/navigate با serverId واقعی
+- [x] mkdir/create — هم مسیر موفق هم fail واقعی با permission denied
+- [x] delete
+- [x] rename — تست شد، فایل واقعی روی دیسک rename شد
+- [x] chmod — تست شد، permission واقعی عوض شد
+- [x] download — تست شد (200 OK + browser download handoff)
+- [x] copy — **یک باگ منطقی پیدا و رفع شد** (مسیر مقصد همیشه به‌اشتباه با basename تودرتو می‌شد) + **یک باگ stale-closure پیدا و رفع شد** (`useMemo` بدون `currentPath` در deps)
+- [x] move — تست شد بعد از رفع باگ‌های بالا
+- [x] compress — تست شد روی یک سایت واقعی (www-owned)، آرشیو واقعی ساخته شد
+- [x] extract — تست شد، فایل واقعی استخراج شد
+- [x] upload — **باگ واقعی پیدا و رفع شد**: `writeFile` مستقیم با SFTP (کاربر SSH) می‌نوشت، روی فایل‌های www-owned fail می‌شد؛ به `sudo -u www tee` تغییر کرد
+- [x] Monaco edit+save — **دو باگ پیدا و رفع شد**: (۱) ادیتور ۴٫۷۵px بود (باگ layout)، (۲) همان باگ `writeFile` بالا
+- [x] search — تست شد، نتیجه‌ی واقعی و درست برگشت
 - [x] permission errors — پیام خطای واقعی و قابل‌فهم از SSH برمی‌گردد
-- [ ] upload/download، rename، copy/move/chmod، compress/extract/search — هنوز مستقیماً تست نشده (کد backend از قبل موجود بود، تست UI انجام نشده)
+- [x] **تست با کاربر USER واقعی روی سایت واقعی خودش** — از طریق لینک «فایل‌ها»ی صفحه‌ی سایت (که ۴۰۴ می‌داد، رفع شد)، فایل واقعی وردپرس باز/ویرایش/ذخیره شد
 - [ ] path traversal — تست امنیتی مشخص انجام نشده
-- [ ] نتیجه تست در `features/MODULES.md` و `deployment/CHECKLIST.md` ثبت نشده
+- [ ] نتیجه تست در `features/MODULES.md` ثبت نشده
 
-### AAT-03 — Site provisioning flow (پیاده‌سازی شد، تست تا مرز نصب)
+### AAT-03 — Site provisioning flow (کاملاً انجام و تست شد)
 
 **چرا:** `POST /api/sites` قبلاً فقط رکورد DB با status `PENDING` می‌ساخت.
 
@@ -107,7 +117,8 @@ Aatilis Panel از `/home/saeed/projects/panel` به Atlas Platform منتقل �
 - [x] ذخیره aaPanelSiteId/aaPanelSiteName واقعی (placeholder یکتا تا provisioning تمام شود، بعد overwrite)
 - [x] نمایش وضعیت provisioning و خطا — status `ACTIVE`/`FAILED`، پیام خطای واقعی در response
 - [x] رفع باگ placeholder غیر-یکتا (`aaPanelSiteId: ''` قبلاً باعث fail شدن دومین site می‌شد)
-- [ ] نصب واقعی WordPress روی یک سرور aaPanel سالم تست نشد (این dev machine مشکل MySQL از قبل دارد — بالای ROADMAP.md را ببینید)
+- [x] نصب واقعی WordPress — بعد از رفع کامل مشکل MySQL این ماشین (ROADMAP.md)، `POST /api/sites` واقعی تست شد: سایت با WordPress واقعی، ۳ پست پیش‌فرض، ۱ کاربر ادمین، credential واقعی دیتابیس ساخته شد
+- [x] رفع باگ **credential دیتابیس واقعی ذخیره نمی‌شد** — `create-site` فقط اسم دیتابیس را برمی‌گرداند نه یوزر/پسورد واقعی؛ یک فراخوانی `site-info` اضافه شد تا credential واقعی گرفته و ذخیره شود (بدونش backup/restore و db-manager کار نمی‌کردند)
 - [ ] redirect به detail و نمایش credential امن در UI (فعلاً فقط در response API برمی‌گردد)
 - [ ] تست plan limit برای USER واقعی
 
@@ -122,11 +133,13 @@ Aatilis Panel از `/home/saeed/projects/panel` به Atlas Platform منتقل �
 
 **Checklist:**
 
-- [x] create backup واقعی فایل (`tar`) — تست end-to-end با یک سایت واقعی، آرشیو ۸۹KB در MinIO تایید شد
-- [x] create backup واقعی DB (`mysqldump`) — کد پیاده شده، تست مستقیم نشده (به همان مشکل MySQL این ماشین برخورد می‌کند)
-- [x] upload به MinIO — تست شد (bucket باید از قبل وجود داشته باشد؛ در dev دستی ساخته شد، در production باید مطمئن شد بخشی از provisioning زیرساخت باشد)
-- [x] update size/status — واقعی، از `Backup.status` (`IN_PROGRESS`→`COMPLETED`/`FAILED`)
-- [x] restore واقعی — SSH/SFTP/دانلود از S3 تست شد؛ مرحله‌ی `tar -x` به محدودیت permission سطح یونیکس برخورد کرد چون کاربر SSH dev مالک فایل‌های سایت نیست (در production با کاربر root این مشکل نیست)
+- [x] create backup واقعی فایل (`tar`) — تست end-to-end با یک سایت واقعی، آرشیو در MinIO تایید شد
+- [x] create backup واقعی DB (`mysqldump`) — **باگ واقعی پیدا و رفع شد**: `2>&1` باعث می‌شد هشدار deprecation داخل خود فایل SQL نوشته بشه و dump خراب بشه؛ بعد از رفع، backup واقعی از دیتابیس یک سایت واقعی (با credential واقعی) تست شد
+- [x] upload به MinIO — تست شد
+- [x] update size/status — واقعی
+- [x] restore واقعی نوع FILES — تست شد؛ `tar -x` روی مسیر www-owned به محدودیت permission برخورد (چون کاربر SSH مالک نیست) — در production با SSH_USER=root این مشکل نیست
+- [x] restore واقعی نوع DATABASE — **کاملاً تست شد**: backup گرفته شد، restore شد، و محتوای دیتابیس (تعداد پست/کاربر وردپرس) بعد از restore صحیح تایید شد
+- [x] **تست با کاربر USER واقعی روی دیتابیس سایت واقعی خودش** — backup و restore هر دو از طریق API با session این کاربر تست شدند
 - [ ] retention policy — پیاده نشده
 - [ ] خطاهای partially failed — مدیریت خطای پایه هست، سناریوهای پیچیده‌ی partial-failure تست نشده
 

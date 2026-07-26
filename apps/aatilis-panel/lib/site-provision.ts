@@ -42,6 +42,8 @@ export interface ProvisionWordPressResult {
   aaPanelSiteName?: string;
   path?: string;
   database?: string;
+  dbUser?: string;
+  dbPassword?: string;
   adminUrl?: string;
   error?: string;
 }
@@ -131,12 +133,41 @@ export async function provisionWordPressSite(
       return { success: false, error: parsed.msg ?? 'Unknown provisioning error' };
     }
 
+    // create-site فقط نام دیتابیس رو برمی‌گردونه، نه یوزر/پسورد واقعی‌ای که
+    // aaPanel ساخته؛ بدون این‌ها backup/restore و phpMyAdmin روی این سایت کار
+    // نمی‌کنن (fallback به مقادیر placeholder تصادفی که واقعی نیستن). یک
+    // site-info اضافه می‌زنیم تا credential واقعی دیتابیس رو بگیریم.
+    let dbUser: string | undefined;
+    let dbPassword: string | undefined;
+    try {
+      const infoCommand = `sudo btpython ${WP_HELPER_SCRIPT} site-info '${JSON.stringify({
+        domain: parsed.domain ?? input.domain,
+      }).replace(/'/g, `'\\''`)}'`;
+      const infoResult = await executeSSHCommand(sshConfig, infoCommand, {
+        timeout: 30_000,
+        retries: 1,
+      });
+      const infoParsed = extractJson(infoResult.stdout) as {
+        status: boolean;
+        data?: { database?: { name?: string; username?: string; password?: string } };
+      };
+      if (infoParsed.status && infoParsed.data?.database) {
+        dbUser = infoParsed.data.database.username;
+        dbPassword = infoParsed.data.database.password;
+      }
+    } catch {
+      // اگر site-info fail بشه، سایت خودش با موفقیت ساخته شده؛ فقط credential
+      // دیتابیس ناقص می‌مونه (قابل تشخیص چون dbUser/dbPassword خالی برمی‌گردن)
+    }
+
     return {
       success: true,
       aaPanelSiteId: String(parsed.s_id ?? ''),
       aaPanelSiteName: parsed.domain ?? input.domain,
       path: parsed.path,
       database: parsed.database,
+      dbUser,
+      dbPassword,
       adminUrl: parsed.admin_url,
     };
   } catch (error) {

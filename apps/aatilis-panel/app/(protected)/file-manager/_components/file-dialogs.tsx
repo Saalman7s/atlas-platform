@@ -133,8 +133,8 @@ export function FileDialogs({
         title={pathActionState.mode === 'copy' ? 'کپی فایل/پوشه' : 'انتقال فایل/پوشه'}
         description={
           pathActionState.mode === 'copy'
-            ? 'مسیر مقصد برای کپی را مشخص کنید.'
-            : 'مسیر مقصد برای انتقال را مشخص کنید.'
+            ? 'پوشه‌ی مقصد برای کپی را مشخص کنید؛ نام فایل/پوشه‌ی مبدا حفظ می‌شود.'
+            : 'پوشه‌ی مقصد برای انتقال را مشخص کنید؛ نام فایل/پوشه‌ی مبدا حفظ می‌شود.'
         }
         defaultPath={pathActionState.destinationPath}
         confirmLabel={pathActionState.mode === 'copy' ? 'کپی' : 'انتقال'}
