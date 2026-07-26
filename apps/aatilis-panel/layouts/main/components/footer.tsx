@@ -13,11 +13,11 @@ export function Footer() {
           <div className="flex order-2 md:order-1  gap-2 font-normal text-sm">
             <span className="text-muted-foreground">{currentYear} &copy;</span>
             <a
-              href="https://keenthemes.com"
+              href="https://aatilis.ir"
               target="_blank"
               className="text-secondary-foreground hover:text-primary"
             >
-              Keenthemes Inc.
+              تیم حرفه ای آتیلیس
             </a>
           </div>
           <nav className="flex order-1 md:order-2 gap-4 font-normal text-sm text-muted-foreground">
@@ -26,35 +26,35 @@ export function Footer() {
               target="_blank"
               className="hover:text-primary"
             >
-              Docs
+              مستندات
             </a>
             <a
               href={generalSettings.purchaseLink}
               target="_blank"
               className="hover:text-primary"
             >
-              Purchase
+              پلن
             </a>
             <a
               href={generalSettings.faqLink}
               target="_blank"
               className="hover:text-primary"
             >
-              FAQ
+              سوالات متداول
             </a>
             <a
-              href="https://devs.keenthemes.com"
+              href="https://devs.aatilis.ir"
               target="_blank"
               className="hover:text-primary"
             >
-              Support
+              پشتیبانی
             </a>
             <a
               href={generalSettings.licenseLink}
               target="_blank"
               className="hover:text-primary"
             >
-              License
+              توافق نامه ها
             </a>
           </nav>
         </div>

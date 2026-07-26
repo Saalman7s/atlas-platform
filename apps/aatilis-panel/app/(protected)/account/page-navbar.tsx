@@ -8,7 +8,9 @@ import { Container } from '@atlas/ui';
 
 const PageNavbar = () => {
   const { settings } = useSettings();
-  const accountMenuConfig = MENU_SIDEBAR?.['3']?.children;
+  const accountMenuConfig = MENU_SIDEBAR.find(
+    (item) => item.title === 'حساب کاربری',
+  )?.children;
 
   if (accountMenuConfig && settings?.layout === 'main') {
     return (

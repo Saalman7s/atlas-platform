@@ -3,13 +3,10 @@
 import { Fragment } from 'react';
 import {
   Toolbar,
-  ToolbarActions,
-  ToolbarDescription,
   ToolbarHeading,
   ToolbarPageTitle,
 } from '@/partials/common/toolbar';
 import { useSettings } from '@atlas/ui';
-import { Button } from '@atlas/ui';
 import { Container } from '@atlas/ui';
 import { AccountBasicContent } from '@/app/(protected)/account/billing/basic/content';
 import { PageNavbar } from '@/app/(protected)/account/page-navbar';
@@ -25,13 +22,7 @@ export default function AccountBasicPage() {
           <Toolbar>
             <ToolbarHeading>
               <ToolbarPageTitle />
-              <ToolbarDescription>
-                Central Hub for Personal Customization
-              </ToolbarDescription>
             </ToolbarHeading>
-            <ToolbarActions>
-              <Button variant="outline">Order History</Button>
-            </ToolbarActions>
           </Toolbar>
         </Container>
       )}

@@ -1,10 +1,10 @@
 # Aatilis Panel — Tasks
 
-> منبع فعال sessionهای بعدی. آخرین sync: ۱۴۰۵/۰۴/۲۸، در برابر `apps/aatilis-panel` و `/home/saeed/projects/panel`.
+> منبع فعال sessionهای بعدی. آخرین sync: ۱۴۰۵/۰۵/۰۵، در برابر `apps/aatilis-panel`.
 
 ## Context
 
-Aatilis Panel از `/home/saeed/projects/panel` به Atlas Platform منتقل شده است. پروژه مبدا هنوز برای مقایسه مفید است، اما نسخه monorepo منبع اجراست و در چند بخش از مبدا جلوتر است.
+Aatilis Panel از `/home/saeed/projects/panel` به Atlas Platform منتقل شده بود؛ بعد از تایید کامل بودن migration (همه‌ی API routeها، صفحات، پکیج‌های مشترک) پروژه مبدا حذف شد. نسخه monorepo تنها منبع اجراست.
 
 ## وضعیت فعلی
 
@@ -40,10 +40,13 @@ Aatilis Panel از `/home/saeed/projects/panel` به Atlas Platform منتقل �
 - [x] dashboard overview API
 - [x] sites/domains/marketplace/user-management API skeletons and pages
 - [x] file manager backend routes
+- [x] رفع باگ layout duplicate — `app/(protected)/layout.tsx` به `layouts/main/` کانونیک وصل شد؛ کپی stale زیر `app/components/` (۱۴۴ فایل) حذف شد
+- [x] پاک‌سازی sidebar/header از دموی Metronic (بخشی از AAT-09، پایین را ببینید)
+- [x] `account/home/user-profile`, `account/security/overview`, `account/billing/basic` واقعی شدند (بخشی از AAT-01، پایین را ببینید)
 
 ## 🔴 اولویت ۱ — taskهای session بعدی
 
-### AAT-01 — Account routes audit/productization
+### AAT-01 — Account routes audit/productization (بخشی انجام شد)
 
 **چرا:** routeهای account در monorepo زیادتر از مبدا شده‌اند، ولی بخش مهمی هنوز Metronic demo است.
 
@@ -52,17 +55,21 @@ Aatilis Panel از `/home/saeed/projects/panel` به Atlas Platform منتقل �
 - `apps/aatilis-panel/app/(protected)/account/home/page.tsx`
 - `apps/aatilis-panel/app/(protected)/account/billing/page.tsx`
 - `apps/aatilis-panel/app/(protected)/account/security/page.tsx`
-- `apps/aatilis-panel/app/(protected)/account/notifications/page.tsx`
-- `apps/aatilis-panel/app/(protected)/account/api-keys/page.tsx`
+- ~~`apps/aatilis-panel/app/(protected)/account/notifications/page.tsx`~~ — از منو حذف شد، نیاز به مدل/API جدید دارد (پایین)
+- ~~`apps/aatilis-panel/app/(protected)/account/api-keys/page.tsx`~~ — از منو حذف شد، نیاز به مدل/API جدید دارد (پایین)
 - `apps/aatilis-panel/config/menu.config.ts`
 
 **Checklist:**
 
-- [ ] تعیین routeهای محصولی در برابر routeهای demo
-- [ ] حذف route demo از منوی محصول یا مخفی‌سازی پشت گروه template/demo
-- [ ] اتصال profile/billing/security به API واقعی موجود
-- [ ] فارسی‌سازی پیام‌ها و placeholderهای routeهای محصولی
-- [ ] تست role USER و ADMIN
+- [x] تعیین routeهای محصولی در برابر routeهای demo — سه‌تای واقعی نگه داشته شدند: `home/user-profile`, `security/overview`, `billing/basic`
+- [x] حذف route demo از منوی محصول — کل بخش‌های Public Profile/Network/Store/Template و «کلیدهای API»/«اعلان‌ها» از منو حذف شدند
+- [x] اتصال profile/security به API واقعی موجود — `POST /api/user-management/account/profile` و `POST /api/auth/change-password-account` (تست end-to-end با ذخیره‌ی واقعی در DB)
+- [x] اتصال billing به داده‌ی واقعی — کارت پلن/مصرف از مدل `Subscription`
+- [x] فارسی‌سازی پیام‌ها و placeholderهای routeهای محصولی — هر سه صفحه فارسی و RTL
+- [ ] تست role USER (فقط با ADMIN seed تست شده)
+- [ ] **باقی‌مانده:** تاریخچه‌ی پرداخت/فاکتور در billing (از `PluginPurchase`+`DesignOrder`، نیاز به API جدید)
+- [ ] **باقی‌مانده:** «اعلان‌ها» و «کلیدهای API» — فیچر جدید (schema+migration+API+UI)، نه صرفاً واقعی‌سازی دمو
+- [ ] **باقی‌مانده:** routeهای فیزیکی دموی بی‌ربط زیر `account/*` (`members/*`, `integrations`, `invite-a-friend`, `appearance`, `activity`) هنوز در filesystem هستند، فقط از منو حذف شدند — تصمیم حذف/نگه‌داری باز است
 
 ### AAT-02 — File manager end-to-end verification
 
@@ -130,7 +137,7 @@ Aatilis Panel از `/home/saeed/projects/panel` به Atlas Platform منتقل �
 - [ ] retention policy
 - [ ] خطاهای partially failed
 
-### AAT-05 — Admin-only menu visibility
+### AAT-05 — Admin-only menu visibility (انجام شد)
 
 **چرا:** middleware/API کافی نیست؛ آیتم‌های admin نباید برای USER در menu render شوند.
 
@@ -142,10 +149,10 @@ Aatilis Panel از `/home/saeed/projects/panel` به Atlas Platform منتقل �
 
 **Checklist:**
 
-- [ ] مدل role/permission برای menu item
-- [ ] مخفی‌سازی admin items برای USER
-- [ ] حفظ active state
-- [ ] تست route مستقیم با middleware/API
+- [x] مدل role/permission برای menu item — فیلد `adminOnly?: boolean` در `MenuItem` (از قبل تعریف شده بود، هیچ آیتمی استفاده نمی‌کرد)
+- [x] مخفی‌سازی admin items برای USER — «مدیریت کاربران» با `adminOnly: true` علامت خورد؛ فیلتر موجود در `sidebar-menu.tsx` الان واقعاً اعمال می‌شود
+- [x] حفظ active state — بدون تغییر در منطق active
+- [ ] تست route مستقیم با middleware/API با یک کاربر USER واقعی (فقط با ADMIN seed تست شده)
 
 ## 🟠 اولویت ۲ — استانداردسازی monorepo/UI
 
@@ -170,11 +177,12 @@ Aatilis Panel از `/home/saeed/projects/panel` به Atlas Platform منتقل �
 - [ ] اگر shared هستند انتقال به `@atlas/ui`
 - [ ] اگر app-specific هستند مستند کردن در `architecture/OVERVIEW.md`
 
-### AAT-09 — Demo route/menu separation
+### AAT-09 — Demo route/menu separation (بخشی انجام شد)
 
-- [ ] مشخص کردن routeهای demo: `public-profile`, `network`, `store-client`, بخش زیادی از `account/*`
-- [ ] منوی product-first برای production
-- [ ] نگه‌داشتن demoها فقط در گروه Template یا حذف از sidebar production
+- [x] مشخص کردن routeهای demo: `public-profile`, `network`, `store-client`, `store-admin`, بخش زیادی از `account/*`
+- [x] منوی product-first برای production — `MENU_SIDEBAR` الان فقط «مدیریت هاست»، «حساب کاربری» (۳ صفحه‌ی واقعی)، «مدیریت کاربران» دارد
+- [x] حذف کامپوننت‌های مرده‌ی دمو — `mega-menu.tsx`, `mega-menu-mobile.tsx`, `partials/mega-menu/*` (فقط توسط دمو استفاده می‌شدند) حذف شدند
+- [ ] **باقی‌مانده:** routeهای فیزیکی دمو (`app/(protected)/public-profile/*`, `network/*`, `store-client/*`, `store-admin/*` و زیرصفحه‌های حذف‌شده از `account/*`) هنوز در filesystem هستند و با URL مستقیم قابل دسترسی‌اند — تصمیم حذف کامل یا نگه‌داری به‌عنوان مرجع باز است
 
 ## 🟡 اولویت ۳ — integration hardening
 

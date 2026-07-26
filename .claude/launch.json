@@ -28,6 +28,13 @@
       "runtimeArgs": ["--filter", "@atlas/etebar", "dev"],
       "port": 3000,
       "autoPort": true
+    },
+    {
+      "name": "aatilis-panel",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@atlas/aatilis-panel", "dev"],
+      "port": 3005,
+      "autoPort": true
     }
   ]
 }

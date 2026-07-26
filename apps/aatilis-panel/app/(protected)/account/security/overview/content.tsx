@@ -1,117 +1,218 @@
 'use client';
 
-import { Fragment } from 'react';
+import { useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { LoaderCircleIcon } from 'lucide-react';
+import { toast } from 'sonner';
+import { z } from 'zod';
+import { toJalali } from '@atlas/persian-date';
+import { apiFetch } from '@/lib/api';
+import { Badge } from '@atlas/ui';
+import { Button } from '@atlas/ui';
 import {
-  HighlightedPosts,
-  HighlightedPostsItems,
-} from '@/partials/common/highlighted-posts';
-import { ShieldCheck, ShieldOff, ShieldQuestion } from 'lucide-react';
-import { toAbsoluteUrl } from '@/lib/helpers';
-import { FeaturesHighlight } from '@/app/(protected)/public-profile/profiles/creator/components/features-highlight';
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardHeading,
+  CardTitle,
+} from '@atlas/ui';
 import {
-  Authentification,
-  GeneralSettings,
-  LoginSessions,
-  ProductInsight,
-  QuickSettings,
-  TrustedDevices,
-} from './components';
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@atlas/ui';
+import { ContentLoader } from '@atlas/ui';
+import { Input } from '@atlas/ui';
+
+const PasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'رمز عبور فعلی الزامی است'),
+    newPassword: z.string().min(8, 'رمز عبور جدید باید حداقل ۸ کاراکتر باشد'),
+    confirmPassword: z.string().min(1, 'تکرار رمز عبور الزامی است'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'رمز عبور جدید و تکرار آن یکسان نیستند',
+    path: ['confirmPassword'],
+  });
+
+type PasswordSchemaType = z.infer<typeof PasswordSchema>;
+
+interface AccountUser {
+  email: string;
+  role: string;
+  isActive: boolean;
+  createdAt: string;
+}
 
 export function AccountOverviewContent() {
-  const posts: HighlightedPostsItems = [
-    {
-      icon: ShieldOff,
-      title: 'Enhancing Security Knowledge: Guides, Tips, and Documentation',
-      summary:
-        'Explore comprehensive resources to strengthen security understanding through detailed guides, expert tips, and documentation.',
-      path: '#',
+  const { data: user, isLoading } = useQuery<AccountUser>({
+    queryKey: ['account-profile'],
+    queryFn: async () => {
+      const response = await apiFetch('/api/user-management/account');
+      if (!response.ok) {
+        const { message } = await response.json();
+        throw new Error(message);
+      }
+      return response.json();
     },
-    {
-      icon: ShieldCheck,
-      title: 'Mastering Security Protocols: Learning Through Expert Guidance',
-      summary:
-        'Delve into the realm of security with specialized learning materials, expert guidance, and practical tips for implementation.',
-      path: '#',
+  });
+
+  const form = useForm<PasswordSchemaType>({
+    resolver: zodResolver(PasswordSchema),
+    defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
+  });
+
+  const [showForm, setShowForm] = useState(false);
+
+  const mutation = useMutation({
+    mutationFn: async (values: PasswordSchemaType) => {
+      const response = await apiFetch('/api/auth/change-password-account', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(values),
+      });
+
+      if (!response.ok) {
+        const { message } = await response.json();
+        throw new Error(message);
+      }
+
+      return response.json();
     },
-    {
-      icon: ShieldQuestion,
-      title: 'Navigating Digital Security: A Comprehensive Learning Journey',
-      summary:
-        'Embark on a journey of digital security enlightenment with our extensive collection of educational guides and practical advice..',
-      path: '#',
+    onSuccess: () => {
+      toast.success('رمز عبور با موفقیت تغییر یافت');
+      form.reset();
+      setShowForm(false);
     },
-  ];
+    onError: (error: Error) => {
+      toast.error(error.message || 'خطایی رخ داد');
+    },
+  });
+
+  const handleSubmit = (values: PasswordSchemaType) => {
+    mutation.mutate(values);
+  };
+
+  if (isLoading || !user) {
+    return <ContentLoader className="mt-[10%]" />;
+  }
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 lg:gap-7.5">
-      <div className="col-span-2">
-        <div className="flex flex-col gap-5 lg:gap-7.5">
-          <FeaturesHighlight
-            image={
-              <Fragment>
-                <img
-                  src={toAbsoluteUrl('/media/illustrations/5.svg')}
-                  className="dark:hidden max-h-36"
-                  alt="image"
+    <div className="flex flex-col gap-5 lg:gap-7.5 lg:w-[500px] mx-auto">
+      <Card>
+        <CardHeader className="py-4">
+          <CardHeading>
+            <CardTitle>اطلاعات حساب</CardTitle>
+            <CardDescription>خلاصه‌ی وضعیت حساب کاربری شما</CardDescription>
+          </CardHeading>
+        </CardHeader>
+        <CardContent className="py-6 space-y-4">
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-secondary-foreground">ایمیل</span>
+            <span className="font-medium">{user.email}</span>
+          </div>
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-secondary-foreground">نقش</span>
+            <Badge variant={user.role === 'ADMIN' ? 'primary' : 'secondary'}>
+              {user.role === 'ADMIN' ? 'مدیر' : 'کاربر'}
+            </Badge>
+          </div>
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-secondary-foreground">وضعیت</span>
+            <Badge variant={user.isActive ? 'success' : 'destructive'}>
+              {user.isActive ? 'فعال' : 'غیرفعال'}
+            </Badge>
+          </div>
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-secondary-foreground">عضویت از</span>
+            <span className="font-medium">{toJalali(new Date(user.createdAt))}</span>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="py-4">
+          <CardHeading>
+            <CardTitle>رمز عبور</CardTitle>
+            <CardDescription>برای امنیت بیشتر، رمز عبور خود را به‌روز نگه دارید</CardDescription>
+          </CardHeading>
+        </CardHeader>
+        <CardContent className="py-6">
+          {!showForm ? (
+            <Button variant="outline" onClick={() => setShowForm(true)}>
+              تغییر رمز عبور
+            </Button>
+          ) : (
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+                <FormField
+                  control={form.control}
+                  name="currentPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>رمز عبور فعلی</FormLabel>
+                      <FormControl>
+                        <Input type="password" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-                <img
-                  src={toAbsoluteUrl('/media/illustrations/5-dark.svg')}
-                  className="light:hidden max-h-36"
-                  alt="image"
+                <FormField
+                  control={form.control}
+                  name="newPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>رمز عبور جدید</FormLabel>
+                      <FormControl>
+                        <Input type="password" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-              </Fragment>
-            }
-            title={<>Essential Personal Security Tips for Enhanced Safety</>}
-            description="Transform your living space beautifully with our Restyle Your Space: Soft Goods Makeover Ideas tutorial"
-            more={{ title: 'Review Security Tips', url: '#' }}
-            features={[
-              ['Strong Passwords', 'Two-Factor Authentication'],
-              ['Budget-Friendly', 'Fresh Look'],
-            ]}
-          />
-          <GeneralSettings />
-          <Authentification />
-          <QuickSettings />
-          <LoginSessions />
-          <TrustedDevices />
-        </div>
-      </div>
-      <div className="col-span-1">
-        <div className="flex flex-col gap-5 lg:gap-7.5">
-          <ProductInsight
-            image={
-              <Fragment>
-                <img
-                  src={toAbsoluteUrl('/media/brand-logos/apple-black.svg')}
-                  className="dark:hidden h-5"
-                  alt="image"
+                <FormField
+                  control={form.control}
+                  name="confirmPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>تکرار رمز عبور جدید</FormLabel>
+                      <FormControl>
+                        <Input type="password" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-                <img
-                  src={toAbsoluteUrl('/media/brand-logos/apple-white.svg')}
-                  className="light:hidden h-5"
-                  alt="image"
-                />
-              </Fragment>
-            }
-            title="iOS"
-            description="Active Sessions"
-            number={24}
-          />
-          <ProductInsight
-            image={
-              <img
-                src={toAbsoluteUrl('/media/brand-logos/android.svg')}
-                className="h-5"
-                alt="image"
-              />
-            }
-            title="Android"
-            description="Active Sessions"
-            number={35}
-          />
-          <HighlightedPosts posts={posts} />
-        </div>
-      </div>
+                <div className="flex justify-end gap-2.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      form.reset();
+                      setShowForm(false);
+                    }}
+                  >
+                    انصراف
+                  </Button>
+                  <Button type="submit" disabled={mutation.status === 'pending'}>
+                    {mutation.status === 'pending' && (
+                      <LoaderCircleIcon className="animate-spin" />
+                    )}
+                    ذخیره
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
