@@ -8,7 +8,7 @@ export const MENU_SIDEBAR: MenuConfig = [
     children: [
       { title: 'سایت‌ها', path: '/dashboard/sites' },
       { title: 'دامنه‌ها', path: '/dashboard/domains' },
-      { title: 'فایل منیجر', path: '/dashboard/file-manager' },
+      { title: 'فایل منیجر', path: '/file-manager' },
       { title: 'مدیریت دیتابیس', path: '/dashboard/db-manager' },
       { title: 'مارکت‌پلیس افزونه‌ها', path: '/dashboard/marketplace/plugins' },
       { title: 'مارکت‌پلیس طراحی', path: '/dashboard/marketplace/design' },
