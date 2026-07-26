@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/auth-options';
 import prisma from '@/lib/prisma';
+import { createBackup } from '@/services/backup-service';
 
 export const runtime = 'nodejs';
 
@@ -104,20 +105,57 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create backup record
-    const backup = await prisma.backup.create({
+    const backupType = type as 'FULL' | 'FILES' | 'DATABASE';
+
+    // رکورد اولیه با وضعیت IN_PROGRESS
+    let backup = await prisma.backup.create({
       data: {
         siteId,
-        type: type as 'FULL' | 'FILES' | 'DATABASE',
-        path: `/backups/${siteId}/${Date.now()}.tar.gz`,
-        size: 0, // Will be updated after backup creation
+        type: backupType,
+        path: '',
+        size: 0,
+        status: 'IN_PROGRESS',
+      },
+    });
+
+    const result = await createBackup(
+      {
+        id: site.id,
+        aaPanelSiteName: site.aaPanelSiteName,
+        dbName: site.dbName,
+        dbUser: site.dbUser,
+        dbPassword: site.dbPassword,
+        serverId: site.serverId,
+      },
+      backupType,
+    );
+
+    if (!result.success) {
+      backup = await prisma.backup.update({
+        where: { id: backup.id },
+        data: { status: 'FAILED' },
+      });
+      return NextResponse.json(
+        { error: `پشتیبان‌گیری با خطا مواجه شد: ${result.error}`, backup },
+        { status: 502 },
+      );
+    }
+
+    backup = await prisma.backup.update({
+      where: { id: backup.id },
+      data: {
+        status: 'COMPLETED',
+        size: result.sizeMB ?? 0,
+        path: result.s3Key ?? '',
+        s3Key: result.s3Key,
+        s3Bucket: result.s3Bucket,
       },
     });
 
     return NextResponse.json({
       success: true,
       backup,
-      message: 'Backup creation started...',
+      message: 'پشتیبان با موفقیت ساخته شد',
     });
   } catch (error) {
     console.error('Create backup error:', error);

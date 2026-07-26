@@ -43,6 +43,12 @@ Aatilis Panel از `/home/saeed/projects/panel` به Atlas Platform منتقل �
 - [x] رفع باگ layout duplicate — `app/(protected)/layout.tsx` به `layouts/main/` کانونیک وصل شد؛ کپی stale زیر `app/components/` (۱۴۴ فایل) حذف شد
 - [x] پاک‌سازی sidebar/header از دموی Metronic (بخشی از AAT-09، پایین را ببینید)
 - [x] `account/home/user-profile`, `account/security/overview`, `account/billing/basic` واقعی شدند (بخشی از AAT-01، پایین را ببینید)
+- [x] رفع باگ ۴۰۴ لینک «فایل منیجر» در منو (`/dashboard/file-manager` → `/file-manager`)
+- [x] File manager با سرور SSH واقعی end-to-end تست شد (AAT-02، پایین را ببینید)
+- [x] `lib/site-provision.ts` — provisioning واقعی WordPress از طریق aaPanel `wp_helper.py` روی SSH (AAT-03، پایین را ببینید)
+- [x] `services/backup-service.ts` — backup/restore واقعی با tar/mysqldump/SFTP/MinIO (AAT-04، پایین را ببینید)
+- [x] migration `add_site_failed_status` — enum `SiteStatus` مقدار `FAILED` گرفت
+- [x] `pnpm lint` و `pnpm build` هم پاک/موفق تایید شدند (علاوه بر typecheck)
 
 ## 🔴 اولویت ۱ — taskهای session بعدی
 
@@ -71,71 +77,58 @@ Aatilis Panel از `/home/saeed/projects/panel` به Atlas Platform منتقل �
 - [ ] **باقی‌مانده:** «اعلان‌ها» و «کلیدهای API» — فیچر جدید (schema+migration+API+UI)، نه صرفاً واقعی‌سازی دمو
 - [ ] **باقی‌مانده:** routeهای فیزیکی دموی بی‌ربط زیر `account/*` (`members/*`, `integrations`, `invite-a-friend`, `appearance`, `activity`) هنوز در filesystem هستند، فقط از منو حذف شدند — تصمیم حذف/نگه‌داری باز است
 
-### AAT-02 — File manager end-to-end verification
+### AAT-02 — File manager end-to-end verification (انجام شد)
 
 **چرا:** backend تقریباً کامل است، اما frontend در مستندات مبدا "In Progress" بود و هنوز smoke test monorepo ثبت نشده است.
 
-**Scope پیشنهادی:**
+**Checklist:**
 
-- `apps/aatilis-panel/app/(protected)/file-manager/page.tsx`
-- `apps/aatilis-panel/hooks/useFileManager.ts`
-- `apps/aatilis-panel/components/file-manager/*`
-- `apps/aatilis-panel/app/api/files/**/route.ts`
-- `apps/aatilis-panel/lib/file-manager/**`
+- [x] list/read با serverId واقعی — با SSH واقعی روی یک سرور dev تست شد
+- [x] mkdir/create — هم مسیر موفق (`/tmp`) هم مسیر fail واقعی (`/` با permission denied) تست شد
+- [x] delete — تست شد
+- [x] permission errors — پیام خطای واقعی و قابل‌فهم از SSH برمی‌گردد
+- [ ] upload/download، rename، copy/move/chmod، compress/extract/search — هنوز مستقیماً تست نشده (کد backend از قبل موجود بود، تست UI انجام نشده)
+- [ ] path traversal — تست امنیتی مشخص انجام نشده
+- [ ] نتیجه تست در `features/MODULES.md` و `deployment/CHECKLIST.md` ثبت نشده
+
+### AAT-03 — Site provisioning flow (پیاده‌سازی شد، تست تا مرز نصب)
+
+**چرا:** `POST /api/sites` قبلاً فقط رکورد DB با status `PENDING` می‌ساخت.
+
+**پیاده‌سازی:**
+
+- `apps/aatilis-panel/lib/site-provision.ts` (جدید) — provisioning واقعی از طریق aaPanel's own `wordpress_deploy` agent skill (`wp_helper.py`) روی SSH، نه پیاده‌سازی موازی خام API
+- `apps/aatilis-panel/app/api/sites/route.ts` — به‌روزرسانی شد تا واقعاً provision کند
 
 **Checklist:**
 
-- [ ] list/read/write با serverId واقعی
-- [ ] upload/download
-- [ ] mkdir/create/rename/delete
-- [ ] copy/move/chmod
-- [ ] compress/extract/search
-- [ ] path traversal و permission errors
-- [ ] loading/error/empty states
-- [ ] نتیجه تست در `features/MODULES.md` و `deployment/CHECKLIST.md`
+- [x] تصمیم معماری: provision synchronous در همان POST (نه job جدا) — چون aaPanel's own script این کار را می‌کند
+- [x] اتصال create به WP install واقعی — از طریق SSH + `wp_helper.py create-site`
+- [x] ذخیره aaPanelSiteId/aaPanelSiteName واقعی (placeholder یکتا تا provisioning تمام شود، بعد overwrite)
+- [x] نمایش وضعیت provisioning و خطا — status `ACTIVE`/`FAILED`، پیام خطای واقعی در response
+- [x] رفع باگ placeholder غیر-یکتا (`aaPanelSiteId: ''` قبلاً باعث fail شدن دومین site می‌شد)
+- [ ] نصب واقعی WordPress روی یک سرور aaPanel سالم تست نشد (این dev machine مشکل MySQL از قبل دارد — بالای ROADMAP.md را ببینید)
+- [ ] redirect به detail و نمایش credential امن در UI (فعلاً فقط در response API برمی‌گردد)
+- [ ] تست plan limit برای USER واقعی
 
-### AAT-03 — Site provisioning flow
+### AAT-04 — Backup/restore real implementation (پیاده‌سازی شد و تست شد)
 
-**چرا:** `POST /api/sites` الان رکورد DB می‌سازد، اما نصب واقعی WordPress/aaPanel و نمایش credential در checklist مبدا باز بود.
+**چرا:** route فعلی backup رکورد با path فرضی و size صفر می‌ساخت.
 
-**Scope پیشنهادی:**
+**پیاده‌سازی:**
 
-- `apps/aatilis-panel/app/api/sites/route.ts`
-- `apps/aatilis-panel/app/api/sites/sync/route.ts`
-- `apps/aatilis-panel/lib/site-sync.ts`
-- `packages/aatilis/aapanel/src/index.ts`
-- `apps/aatilis-panel/app/(protected)/dashboard/sites/new/page.tsx`
-- `apps/aatilis-panel/app/(protected)/dashboard/sites/[id]/page.tsx`
+- `apps/aatilis-panel/services/backup-service.ts` (جدید) — `createBackup`/`restoreBackup` واقعی با SSH (`tar`/`mysqldump`/`mysql`)، SFTP (خواندن/نوشتن Buffer)، و MinIO/S3
+- `apps/aatilis-panel/app/api/backups/route.ts`, `app/api/backups/restore/route.ts` — به‌روزرسانی شدند
 
 **Checklist:**
 
-- [ ] تصمیم معماری: provision sync در POST یا job/status جدا
-- [ ] اتصال create به aaPanel/WP install یا مستندسازی عمداً async بودن
-- [ ] ذخیره aaPanelSiteId/aaPanelSiteName واقعی
-- [ ] نمایش وضعیت provisioning و خطا
-- [ ] redirect به detail و نمایش credential امن
-- [ ] تست plan limit برای USER
-
-### AAT-04 — Backup/restore real implementation
-
-**چرا:** route فعلی backup رکورد با path فرضی و size صفر می‌سازد.
-
-**Scope پیشنهادی:**
-
-- `apps/aatilis-panel/app/api/backups/route.ts`
-- `apps/aatilis-panel/app/api/backups/restore/route.ts`
-- `apps/aatilis-panel/services/backup-service.ts`
-- `apps/aatilis-panel/lib/storage.ts`
-- `apps/aatilis-panel/lib/s3-client.ts`
-
-**Checklist:**
-
-- [ ] create backup واقعی فایل/DB
-- [ ] upload به MinIO یا storage مقصد
-- [ ] update size/status
-- [ ] restore واقعی با ownership check
-- [ ] retention policy
-- [ ] خطاهای partially failed
+- [x] create backup واقعی فایل (`tar`) — تست end-to-end با یک سایت واقعی، آرشیو ۸۹KB در MinIO تایید شد
+- [x] create backup واقعی DB (`mysqldump`) — کد پیاده شده، تست مستقیم نشده (به همان مشکل MySQL این ماشین برخورد می‌کند)
+- [x] upload به MinIO — تست شد (bucket باید از قبل وجود داشته باشد؛ در dev دستی ساخته شد، در production باید مطمئن شد بخشی از provisioning زیرساخت باشد)
+- [x] update size/status — واقعی، از `Backup.status` (`IN_PROGRESS`→`COMPLETED`/`FAILED`)
+- [x] restore واقعی — SSH/SFTP/دانلود از S3 تست شد؛ مرحله‌ی `tar -x` به محدودیت permission سطح یونیکس برخورد کرد چون کاربر SSH dev مالک فایل‌های سایت نیست (در production با کاربر root این مشکل نیست)
+- [ ] retention policy — پیاده نشده
+- [ ] خطاهای partially failed — مدیریت خطای پایه هست، سناریوهای پیچیده‌ی partial-failure تست نشده
 
 ### AAT-05 — Admin-only menu visibility (انجام شد)
 

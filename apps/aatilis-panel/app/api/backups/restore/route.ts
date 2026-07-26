@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/api/auth/[...nextauth]/auth-options';
 import prisma from '@/lib/prisma';
+import { restoreBackup } from '@/services/backup-service';
 
 export const runtime = 'nodejs';
 
@@ -52,13 +53,40 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Start restoration (in background)
-    // TODO: Implement actual restoration logic
+    if (!backup.s3Key || !backup.s3Bucket) {
+      return NextResponse.json(
+        { error: 'این پشتیبان فایل واقعی ندارد و قابل بازیابی نیست' },
+        { status: 400 },
+      );
+    }
+
+    const result = await restoreBackup(
+      {
+        id: site.id,
+        aaPanelSiteName: site.aaPanelSiteName,
+        dbName: site.dbName,
+        dbUser: site.dbUser,
+        dbPassword: site.dbPassword,
+        serverId: site.serverId,
+      },
+      {
+        type: backup.type,
+        s3Key: backup.s3Key,
+        s3Bucket: backup.s3Bucket,
+      },
+    );
+
+    if (!result.success) {
+      return NextResponse.json(
+        { error: `بازیابی با خطا مواجه شد: ${result.error}` },
+        { status: 502 },
+      );
+    }
 
     return NextResponse.json({
       success: true,
       backup,
-      message: 'Backup restoration started...',
+      message: 'بازیابی با موفقیت انجام شد',
     });
   } catch (error) {
     console.error('Restore backup error:', error);

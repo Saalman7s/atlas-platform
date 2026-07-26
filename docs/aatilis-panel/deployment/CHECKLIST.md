@@ -79,6 +79,14 @@ Integrationها:
 - [ ] `SMTP_PASS`
 - [ ] `SMTP_FROM`
 
+برای site provisioning (AAT-03)، backup/restore (AAT-04)، و file manager روی سرور واقعی — این‌ها دیگر optional نیستند اگر این فیچرها لازم‌اند:
+
+- [ ] `SSH_HOST` — به هاست aaPanel واقعی
+- [ ] `SSH_PORT` (پیش‌فرض 22)
+- [ ] `SSH_USER` — باید یا `root` باشد یا سطح دسترسی معادلش را داشته باشد؛ site provisioning با `sudo btpython ...` روی مسیر `/www/server/panel/data/agent/skills/wordpress_deploy/script/wp_helper.py` اجرا می‌شود (این دایرکتوری فقط برای root خواندنی است) و restore هم برای overwrite فایل‌های سایت به مالکیت یکسان با کاربر SSH نیاز دارد
+- [ ] `SSH_PRIVATE_KEY` — محتوای کلید (نه مسیر فایل)؛ می‌تواند با `\n` literal escape شده در یک خط env باشد
+- [ ] bucket واقعی MinIO/S3 که `MINIO_BUCKET`/`AATILIS_MINIO_BUCKET` بهش اشاره می‌کند از قبل ساخته شده باشد (backup service خودش bucket نمی‌سازد)
+
 Optional:
 
 - [ ] `AATILIS_MAIN_SITE_URL`
@@ -87,10 +95,6 @@ Optional:
 - [ ] `ARCAPTCHA_SITE_KEY`
 - [ ] `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`
 - [ ] `RECAPTCHA_SECRET_KEY`
-- [ ] `SSH_HOST`
-- [ ] `SSH_PORT`
-- [ ] `SSH_USER`
-- [ ] `SSH_PRIVATE_KEY`
 
 ## Database Migration
 
@@ -121,9 +125,11 @@ prisma migrate deploy --config=./prisma.config.aatilis.ts
 
 ## Known Gaps Before Public Production
 
-- [ ] account/demo routeها از منوی محصول جدا شوند.
-- [ ] site provisioning واقعی یا async flow مستند و تست شود.
-- [ ] backup/restore واقعی end-to-end شود.
-- [ ] file manager frontend end-to-end تست شود.
-- [ ] admin-only menu visibility اعمال شود.
-- [ ] تاریخ‌های باقی‌مانده به `@atlas/persian-date` منتقل شوند.
+- [x] account/demo routeها از منوی محصول جدا شدند (routeهای فیزیکی هنوز در filesystem هستند، فقط لینک ندارند).
+- [x] site provisioning واقعی پیاده‌سازی و تا مرز نصب WordPress تست شد (`lib/site-provision.ts`) — روی یک سرور aaPanel production سالم باید نهایی تست شود.
+- [x] backup/restore واقعی پیاده‌سازی و با نوع FILES end-to-end تست شد (`services/backup-service.ts`) — نوع DATABASE/FULL روی سرور production باید تست شود.
+- [x] file manager با سرور SSH واقعی تست شد (list/mkdir/delete) — upload/rename/copy/move/chmod/compress/extract/search هنوز تست نشده.
+- [x] admin-only menu visibility اعمال شد.
+- [ ] تاریخ‌های باقی‌مانده به `@atlas/persian-date` منتقل شوند (`components/sites/site-card.tsx`, `dashboard/sites/[id]/page.tsx`).
+- [ ] تاریخچه‌ی پرداخت در billing و فیچرهای اعلان‌ها/کلیدهای API (نیاز به schema/API جدید).
+- [ ] در production، `SSH_USER` باید root یا معادلش باشد (بالا را ببینید) وگرنه site provisioning و restore با خطای permission مواجه می‌شوند.

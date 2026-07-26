@@ -144,6 +144,7 @@ model Site {
 enum SiteStatus {
   PENDING     // Being created
   ACTIVE      // Running
+  FAILED      // Provisioning failed
   SUSPENDED   // Temporarily disabled
   MIGRATING   // Moving from subdomain to domain
   DELETED     // Soft delete

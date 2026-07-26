@@ -1,0 +1,158 @@
+/**
+ * Site Provisioning Service
+ *
+ * ساخت واقعی سایت وردپرس روی سرور aaPanel از طریق اسکریپت رسمی
+ * `wordpress_deploy` که خود aaPanel با نصبش همراه میاد (agent skill).
+ *
+ * روش اجرا: SSH به هاست aaPanel و صدا زدن:
+ *   sudo btpython <SKILL_PATH> create-site '<json>'
+ *
+ * چرا SSH و نه aaPanel v2 API مستقیم؟
+ * پکیج `@aatilis/aapanel` فقط عملیات خواندن/مدیریت روی سایت‌های موجود داره
+ * (لیست، SSL، پلاگین، PHP version...) و هیچ متد ساخت سایت/نصب وردپرس نداره.
+ * ساخت درست یک سایت وردپرس (vhost + دیتابیس + wp-config.php + نصب WP-CLI)
+ * منطق نسبتاً پیچیده‌ایه که خود aaPanel در قالب این اسکریپت پیاده و نگه‌داری
+ * می‌کنه؛ به‌جای پیاده‌سازی موازی و شکننده، از همون استفاده می‌کنیم.
+ *
+ * نیازمندی‌های production:
+ * - SSH_HOST/SSH_USER/SSH_PORT/SSH_PRIVATE_KEY باید به هاست aaPanel واقعی اشاره کنن
+ * - کاربر SSH باید بتونه بدون پسورد `sudo btpython ...` را روی مسیر اسکریپت اجرا کنه
+ *   (چون دایرکتوری skill فقط برای root قابل خوندنه). ساده‌ترین حالت: کاربر SSH
+ *   خودش root باشه (رایج در دیپلوی‌های aaPanel)، یا یک sudoers rule محدود به
+ *   همین دستور اضافه بشه.
+ */
+
+import { executeSSHCommand, resolvePrivateKey } from '@/lib/ssh-client';
+
+const WP_HELPER_SCRIPT =
+  '/www/server/panel/data/agent/skills/wordpress_deploy/script/wp_helper.py';
+
+export interface ProvisionWordPressInput {
+  domain: string;
+  siteTitle: string;
+  adminUser: string;
+  adminEmail: string;
+  adminPassword: string;
+  phpVersion?: string;
+}
+
+export interface ProvisionWordPressResult {
+  success: boolean;
+  aaPanelSiteId?: string;
+  aaPanelSiteName?: string;
+  path?: string;
+  database?: string;
+  adminUrl?: string;
+  error?: string;
+}
+
+function getSshConfig() {
+  const host = process.env.SSH_HOST ?? process.env.DEV_SSH_HOST;
+  const username = process.env.SSH_USER ?? process.env.DEV_SSH_USER ?? 'root';
+  const port = parseInt(
+    process.env.SSH_PORT ?? process.env.DEV_SSH_PORT ?? '22',
+    10,
+  );
+
+  if (!host) {
+    throw new Error(
+      'SSH not configured. Set SSH_HOST/SSH_USER/SSH_PRIVATE_KEY to the aaPanel host.',
+    );
+  }
+
+  return { host, port, username, privateKey: resolvePrivateKey() };
+}
+
+/**
+ * خروجی wp_helper.py یک خط لاگ INFO داره و بعدش یک JSON تک‌خطی؛ این تابع
+ * فقط اولین JSON object معتبر رو از stdout استخراج می‌کنه.
+ */
+function extractJson(stdout: string): unknown {
+  const lines = stdout.split('\n');
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('{')) {
+      try {
+        return JSON.parse(trimmed);
+      } catch {
+        continue;
+      }
+    }
+  }
+  throw new Error(`No JSON found in wp_helper.py output: ${stdout.slice(0, 500)}`);
+}
+
+export function isSiteProvisioningConfigured(): boolean {
+  return !!(process.env.SSH_HOST ?? process.env.DEV_SSH_HOST);
+}
+
+export async function provisionWordPressSite(
+  input: ProvisionWordPressInput,
+): Promise<ProvisionWordPressResult> {
+  try {
+    const sshConfig = getSshConfig();
+
+    const payload = JSON.stringify({
+      domain: input.domain,
+      weblog_title: input.siteTitle,
+      user_name: input.adminUser,
+      admin_email: input.adminEmail,
+      admin_password: input.adminPassword,
+      ...(input.phpVersion ? { php_version: input.phpVersion } : {}),
+    });
+
+    // اسکیپ تک‌کوت داخل JSON برای shell (خود payload با تک‌کوت wrap میشه)
+    const escapedPayload = payload.replace(/'/g, `'\\''`);
+    const command = `sudo btpython ${WP_HELPER_SCRIPT} create-site '${escapedPayload}'`;
+
+    const result = await executeSSHCommand(sshConfig, command, {
+      timeout: 120_000,
+      retries: 1,
+    });
+
+    if (!result.stdout.trim() && result.exitCode !== 0) {
+      return {
+        success: false,
+        error: `SSH command exited ${result.exitCode}: ${result.stderr || '(no output)'}`,
+      };
+    }
+
+    const parsed = extractJson(result.stdout) as {
+      status: boolean;
+      msg?: string;
+      domain?: string;
+      path?: string;
+      s_id?: number;
+      database?: string;
+      admin_url?: string;
+    };
+
+    if (!parsed.status) {
+      return { success: false, error: parsed.msg ?? 'Unknown provisioning error' };
+    }
+
+    return {
+      success: true,
+      aaPanelSiteId: String(parsed.s_id ?? ''),
+      aaPanelSiteName: parsed.domain ?? input.domain,
+      path: parsed.path,
+      database: parsed.database,
+      adminUrl: parsed.admin_url,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown provisioning error',
+    };
+  }
+}
+
+export function generateAdminPassword(): string {
+  const chars =
+    'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+  let password = '';
+  for (let i = 0; i < 16; i++) {
+    password += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return password;
+}
