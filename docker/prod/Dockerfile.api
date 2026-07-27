@@ -109,9 +109,12 @@ ENV PORT=4010
 ENV HOSTNAME=0.0.0.0
 
 # openssl provides libssl3/libcrypto3 required by the Prisma engines;
-# curl is required by the HEALTHCHECK below
+# curl is required by the HEALTHCHECK below;
+# imagemagick provides the `convert` CLI used as a fallback CMYK/TIFF
+# conversion path in packages/ai-print/image-pipeline/src/cmyk-converter.ts
+# when sharp's own colourspace conversion doesn't tag output as CMYK
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    openssl ca-certificates curl \
+    openssl ca-certificates curl imagemagick \
     && rm -rf /var/lib/apt/lists/*
 
 # Create non-root user

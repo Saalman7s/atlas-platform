@@ -35,6 +35,12 @@ services:
       args:
         APP_NAME: etebar
     container_name: atlas-etebar-prod
+    # Reap orphaned/reparented child processes (tini as PID 1). Without this,
+    # Node.js as PID 1 never calls wait() on grandchildren whose immediate
+    # parent exits, so they accumulate as zombies indefinitely — found via
+    # 17-62 zombies per container after 8 days uptime across atlas + shaback
+    # containers, all sharing the same "exec node ..." entrypoint pattern.
+    init: true
     image: registry.aatilis.ir/atlas/etebar:${IMAGE_TAG:-latest}
     profiles: ["etebar"]
     restart: always
@@ -86,6 +92,7 @@ services:
       args:
         APP_NAME: payroll
     container_name: atlas-payroll-prod
+    init: true
     image: registry.aatilis.ir/atlas/payroll:${IMAGE_TAG:-latest}
     profiles: ["payroll"]
     restart: always
@@ -145,6 +152,7 @@ services:
       args:
         APP_NAME: mizban
     container_name: atlas-mizban-prod
+    init: true
     image: registry.aatilis.ir/atlas/mizban:${IMAGE_TAG:-latest}
     profiles: ["mizban"]
     restart: always
@@ -220,6 +228,7 @@ services:
       args:
         APP_NAME: ai-print
     container_name: atlas-ai-print-prod
+    init: true
     image: registry.aatilis.ir/atlas/ai-print:${IMAGE_TAG:-latest}
     profiles: ["ai-print"]
     restart: always
@@ -264,6 +273,7 @@ services:
       dockerfile: docker/prod/Dockerfile.api
       network: host
     container_name: atlas-ai-print-api-prod
+    init: true
     image: registry.aatilis.ir/atlas/ai-print-api:${IMAGE_TAG:-latest}
     profiles: ["ai-print", "ai-print-api"]
     restart: always
@@ -337,6 +347,7 @@ services:
       args:
         APP_NAME: aatilis-panel
     container_name: atlas-aatilis-panel-prod
+    init: true
     image: registry.aatilis.ir/atlas/aatilis-panel:${IMAGE_TAG:-latest}
     profiles: ["aatilis-panel"]
     restart: always

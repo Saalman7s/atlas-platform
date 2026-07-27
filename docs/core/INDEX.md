@@ -10,6 +10,7 @@
 - **آخرین وضعیت کارهای مشترک (core) و کار بعدی؟** → [`ROADMAP.md`](./ROADMAP.md)
 - **ارتقای TypeScript 7؟** → [`migration/TYPESCRIPT_7_UPGRADE.md`](./migration/TYPESCRIPT_7_UPGRADE.md) (🔲 متوقف، منتظر اکوسیستم)
 - **مشکل Docker build؟** → [`docker/`](./docker/)
+- **Zombie process / load سرور بالا بدون علت مشخص؟** → [`docker/PID1_ZOMBIE_REAPING.md`](./docker/PID1_ZOMBIE_REAPING.md)
 - **اتصال Gitea/CI؟** → [`ops/GITEA_SETUP.md`](./ops/GITEA_SETUP.md)
 
 ## 📁 ساختار
@@ -21,7 +22,7 @@
 | [`TEMPLATE.md`](./TEMPLATE.md) | راهنمای کامل پیاده‌سازی قالب Metronic |
 | [`AGENT_EFFICIENCY.md`](./AGENT_EFFICIENCY.md) | بهینه‌سازی توکن/کیفیت برای agent |
 | [`DATABASE_MIGRATIONS.md`](./DATABASE_MIGRATIONS.md) | راهنمای مشترک Prisma migrations برای همه‌ی اپ‌ها |
-| [`docker/`](./docker/) | مشکلات و راه‌حل‌های build داکر (checklist، root isolation، ...) |
+| [`docker/`](./docker/) | مشکلات و راه‌حل‌های build داکر (checklist، root isolation، PID 1 zombie reaping، ...) |
 | [`turborepo/`](./turborepo/) | تاریخچه و وضعیت پایپ‌لاین Turborepo (`TURBOREPO_SUMMARY.md` جدیدترین است) |
 | [`ops/`](./ops/) | مستندات عملیاتی جاری (Gitea/CI) |
 | [`migration/`](./migration/) | تاریخچه‌ی migration اولیه‌ی پروژه به معماری multi-app monorepo — فقط مرجع تاریخی |

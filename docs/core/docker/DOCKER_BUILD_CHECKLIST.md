@@ -357,8 +357,34 @@ bash scripts/deploy/turbo-build.sh etebar
 
 ---
 
+## ۲. Prisma client تولیدشده در `node_modules/@prisma/*` — پاک می‌شود وسط build داکر — حل شد ۲۰۲۶-۰۷-۲۷
+
+**علامت:** `docker build` روی `Dockerfile.api` (یا هر سرویسی که Prisma client را با یک `output` سفارشی در `prisma generate` تولید می‌کند) با ده‌ها خطای TypeScript شکست می‌خورد:
+```
+error TS2307: Cannot find module '@prisma/ai-print-client' or its corresponding type declarations.
+Property 'job' does not exist on type 'PrismaService'.
+```
+با این‌که همان `RUN npx prisma generate ...` **درست قبل از** `RUN pnpm turbo run build ...` در Dockerfile اجرا شده بود و client واقعاً روی دیسک بود.
+
+**علت واقعی:** `pnpm turbo run build ...` قبل از اجرای هر task، خودش یک بررسی یکپارچگی node_modules در برابر `pnpm-lock.yaml` انجام می‌دهد (رفتار خودکار pnpm ≥11 — همان چیزی که کامنت `ENV CI=true` در Dockerfile به آن اشاره می‌کند). چون `@prisma/ai-print-client` مستقیماً توسط `prisma generate` در `node_modules/@prisma/` نوشته می‌شود و هیچ‌جا به‌عنوان یک dependency واقعی در `package.json` اعلام نشده، pnpm آن را «extraneous» تشخیص می‌دهد و در همین بررسیِ یک‌باره — که فقط یک‌بار در ابتدای کل `pnpm turbo run ...` اجرا می‌شود، نه قبل از هر task — کل پوشه را حذف می‌کند. نتیجه: build تا الان همیشه از یک fresh checkout شکست می‌خورده؛ فقط چون builder-stage داکر معمولاً از cache لایه‌ی قبلی استفاده می‌کرد (و آن لایه‌ی cache از یک زمانی که کد واقعاً کامپایل شده بود مانده بود)، این باگ مخفی مانده بود. با اولین تغییر واقعی در سورس (که cache لایه‌ی builder را باطل می‌کند)، build خراب می‌شود.
+
+**راه‌حل:** به‌جای تکیه بر یک `RUN prisma generate` مستقل در Dockerfile (که قبل از relink خودکار pnpm اجرا می‌شود و بعد پاک می‌شود)، یک اسکریپت `prebuild` به `package.json` همان سرویس اضافه شد که client را **بعد از** relink pnpm، بلافاصله قبل از build خودِ آن پکیج، دوباره تولید می‌کند — چون turbo پکیج‌ها را به ترتیب توپولوژیک می‌سازد و pnpm فقط یک‌بار در همان ابتدای کل فراخوانی relink می‌زند، نه قبل از هر task:
+```jsonc
+// services/ai-print-api/package.json
+"scripts": {
+  "prebuild": "cd ../../packages/core/database && npx prisma generate --config=prisma.config.ai-print.ts",
+  "build": "nest build"
+}
+```
+`RUN npx prisma generate ...` مستقل در Dockerfile هم نگه داشته شد (لازم است چون `pnpm install --frozen-lockfile` قبل از هر `pnpm run`ی به client نیاز ندارد ولی مراحل بعدی مثل `docker cp` به `/out` به وجودش قبل از آن مرحله متکی‌اند) — نکته‌ی مهم این است که فقط **کپیِ نهایی** به `/out` است که باید تازه باشد، و آن از خروجیِ همین `prebuild` تغذیه می‌شود، نه از آن `RUN` مستقل.
+
+**قاعده‌ی کلی برای هر Prisma client با `output` سفارشی در یک monorepo با `node-linker=isolated`:** اگر client به‌عنوان یک dependency واقعی در هیچ `package.json`ی اعلام نشده، همیشه آن را در یک `prebuild`/`pretest` script تولید کنید، نه در یک مرحله‌ی جدای Dockerfile — وگرنه هر فراخوانی `pnpm turbo run ...`/`pnpm run ...` می‌تواند بی‌صدا پاکش کند.
+
+---
+
 ## تاریخچه تغییرات
 
+- **2026-07-27**: بخش «۲» اضافه شد — کشف و فیکس باگ حذف‌شدن `node_modules/@prisma/ai-print-client` توسط بررسی یکپارچگی خودکار pnpm ≥11 وسط `pnpm turbo run build`؛ این باگ از مدت‌ها قبل در fresh buildها وجود داشت ولی به‌خاطر cache لایه‌ی Docker مخفی مانده بود. جزئیات کامل بالا.
 - **2026-07-20**: `docker/prod/Dockerfile` روی الگوی `turbo prune --docker` بازنویسی شد (همان الگوی `docker/prod/Dockerfile.api`). بخش «۰» و «۱-الف» قدیمی واقعاً حل شدند (نه فقط دور زده شدند) — به شرط این‌که هر package مصرف‌شده یک `workspace:*` dependency واقعی در `package.json` app باشد. در همین راستا `@atlas/database` به‌عنوان dependency واقعی به `package.json` اپ‌های etebar/payroll/ai-print/mizban اضافه شد (aatilis-panel از قبل داشت)، و `@atlas/auth`/`@atlas/s3` به etebar، `@atlas/auth` به payroll — این‌ها قبلاً فقط از طریق tsconfig path استفاده می‌شدند بدون این‌که در package.json اعلام شده باشند، که برای `turbo prune` نامرئی بود. workaround قدیمیِ build دستی `@atlas/sms`/`@aipp/core` با `tsc` مستقیم قبل از `COPY . .` حذف شد — دیگر لازم نیست، `pnpm turbo run build --filter=@atlas/<app>...` معمولی کار می‌کند. **حل‌نشده و همچنان دستی:** بخش «۱-ب» (`transpilePackages`) و «۱-ج» (`tsconfig.json` paths) — این‌ها Next.js/TypeScript-level هستند، نه Docker-level. تست‌شده: تمام ۵ اپ با `docker build` مستقیم build شدند؛ تغییر فایل در `apps/etebar` باعث نشد هیچ لایه‌ای از rebuild `mizban` از cache خارج شود.
 - **2026-07-18**: بخش ۰ اضافه شد (dependency شخص‌ثالث app-only که باید به `package.json` ریشه hoist شود، به‌خاطر `node-linker=isolated`)؛ قاعده‌ی غلط «همه‌ی path aliasها به `src/index.ts` اشاره می‌کنند» اصلاح شد؛ نکته‌ی pnpm 8 حذف شد (پروژه الان pnpm 11.5.0 + `onlyBuiltDependencies`)؛ دیاگرام Dockerfile بخش ۶ با ترتیب واقعی فعلی (`@atlas/sms`/`@aipp/core` قبل از `COPY . .`) sync شد.
 - **2025-01-12**: مستند اولیه - فیکس مشکلات radix-ui و workspace packages

@@ -29,7 +29,7 @@ export function verifyAippWebhookSignature(
 }
 
 export interface SendAippWebhookOptions {
-  /** Per-attempt timeout in ms. Default 5000. */
+  /** Per-attempt timeout in ms. Default 15000. */
   timeoutMs?: number;
   /** Number of attempts including the first. Default 3. */
   attempts?: number;
@@ -55,7 +55,7 @@ export async function sendAippWebhook(
   secret: string,
   options: SendAippWebhookOptions = {},
 ): Promise<SendAippWebhookResult> {
-  const { timeoutMs = 5000, attempts = 3, backoffMs = 500 } = options;
+  const { timeoutMs = 15000, attempts = 3, backoffMs = 500 } = options;
   const body = JSON.stringify(payload);
   const signature = buildAippWebhookSignature(body, secret);
 

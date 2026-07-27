@@ -52,6 +52,18 @@ docker exec atlas-postgres-prod psql -U atlas -d aip_db -c \
 
 > chaapica.ir: مقدار `https://chaapica.ir/wp-json/aipp/v1/webhook` ست شده است ✅
 
+> ⚠️ **`webhookSecret` هم باید همینجا ست بشه، جدا از `webhookUrl`:** ستون `Tenant.webhookSecret` با seed اولیه مقدار پیش‌فرض `webhook-default` می‌گیرد که با `aipp_webhook_secret` واقعیِ پلاگین وردپرس (تنظیم‌شده در `chaapica.ir/wp-admin` → Settings → AI Print Platform) یکی نیست. تا وقتی این دو مقدار مچ نشوند، API webhookها را امضا می‌کند ولی وردپرس امضا را رد می‌کند (`HTTP 401` در لاگ `atlas-ai-print-api-prod`، بدون این‌که روی خودِ سفارش تأثیری بگذارد — سفارش کامل می‌شود ولی وردپرس هرگز مطلع نمی‌شود). قبل از هر first-time setup چک کن:
+> ```bash
+> docker exec atlas-postgres-prod psql -U atlas -d aip_db -c 'SELECT slug, "webhookSecret" FROM "Tenant";'
+> # باید دقیقاً برابر باشد با:
+> docker exec ... wp option get aipp_settings --allow-root   # فیلد webhook_secret
+> ```
+> اگر یکی نبودند:
+> ```bash
+> docker exec atlas-postgres-prod psql -U atlas -d aip_db -c \
+>   "UPDATE \"Tenant\" SET \"webhookSecret\"='<مقدار واقعی از wp-admin>' WHERE slug='default';"
+> ```
+
 ### ۳.۲ اجرای Seed (ایجاد کاربر admin)
 از T5-5/T-05 به بعد، این مرحله در `scripts/deploy.sh` هم اضافه شده (روی سرور، داخل `reset_and_seed()`؛ برخلاف etebar/payroll هیچ `TRUNCATE`ای برای ai-print زده نمی‌شود چون seed خودش idempotent است):
 ```bash
@@ -285,3 +297,17 @@ curl http://127.0.0.1:4010/api/v1/health/live
   را نداشته باشد و باگ auth روی `/api/health` بی‌سروصدا فعال بماند.
 - `docker compose up -d` به‌تنهایی ایمیج جدید را pull نمی‌کند؛ حتماً قبلش
   `docker compose pull <service>` بزن، وگرنه کانتینر با ایمیج قدیمی recreate می‌شود.
+
+---
+
+## ۹. دیپلوی ۲۰۲۶-۰۷-۲۷ — تست end-to-end واقعی روی چاپیکا، سه باگ production پیدا و فیکس شد
+
+اولین باری که یک سفارش واقعی (نه فقط health check) روی چاپیکای production تست شد، مشخص شد **هیچ سفارشی تا آن لحظه کامل نشده بود** (`SELECT COUNT(*) FROM "Order"` صفر بود). سه باگ مستقل پیدا و فیکس شد:
+
+1. **`spawn convert ENOENT` — همه‌ی سفارش‌ها FAILED می‌شدند.** استیج `runner` در `docker/prod/Dockerfile.api` از دیپلوی کاهش-حجم-ایمیج (۲۰۲۶-۰۷-۰۷، بخش ۸ بالا) دیگر `imagemagick` نصب نمی‌کرد، درحالی‌که [`cmyk-converter.ts`](../../../packages/ai-print/image-pipeline/src/cmyk-converter.ts) وقتی خروجی رنگ‌فضای `sharp` را CMYK تگ نمی‌کند (که همیشه همین‌طور بود) به باینری `convert` fallback می‌زند. فیکس: `imagemagick` به لیست `apt-get install` استیج runner اضافه شد.
+2. **build داکر از یک checkout تازه همیشه شکست می‌خورد** (فقط به‌خاطر cache لایه‌ی builder مخفی مانده بود) — `@prisma/ai-print-client` وسط `pnpm turbo run build` توسط relink خودکار pnpm پاک می‌شد. جزئیات کامل و راه‌حل: [`docs/core/docker/DOCKER_BUILD_CHECKLIST.md`](../../core/docker/DOCKER_BUILD_CHECKLIST.md#۲-prisma-client-تولیدشده-در-node_modulesprisma--پاک-می‌شود-وسط-build-داکر--حل-شد-۲۰۲۶-۰۷-۲۷).
+3. **Webhook همیشه `401`/timeout می‌گرفت.** دو علت جدا:
+   - `Tenant.webhookSecret` هنوز مقدار seed پیش‌فرض بود، نه سکرت واقعی پلاگین وردپرس (جزئیات و فیکس در بخش ۳.۱ بالا).
+   - سرور اشتراکی گاهی زیر بار سنگین کند می‌شد (تا ۱۳-۲۰ ثانیه response time) و timeout هر تلاش webhook فقط ۵ ثانیه بود؛ به ۱۵ ثانیه افزایش یافت (`packages/core/wp/src/index.ts`). علت خودِ بار سرور (نشتی zombie process، بی‌ربط به این تایم‌اوت) مستند شده در [`docs/core/docker/PID1_ZOMBIE_REAPING.md`](../../core/docker/PID1_ZOMBIE_REAPING.md).
+
+بعد از هر سه فیکس، یک سفارش تست کامل end-to-end (upload → order → processing → `PREVIEW_READY` با TIFF واقعی CMYK 300dpi → webhook دریافت‌شده در `aipp_last_webhook` وردپرس) با موفقیت تأیید شد.
