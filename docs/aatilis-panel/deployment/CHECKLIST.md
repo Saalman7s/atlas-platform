@@ -86,7 +86,11 @@ Integrationها:
 - [x] `SSH_USER=root` — یک کلید ed25519 اختصاصی (`aatilis-panel-prod`) additive به `root/.ssh/authorized_keys` روی سرور اضافه شد (کلیدهای قبلی `root@aatilis01`/`aatilis-app` دست‌نخورده ماندند)؛ لاگین root با کلید جدید تست و تایید شد
 - [x] `SSH_PRIVATE_KEY` — محتوای کلید با `\n` literal escape در `.env.production` ست شد؛ round-trip (`resolvePrivateKey` در `lib/ssh-client.ts`) با اسکریپت تست تایید شد که دقیقاً به کلید اصلی برمی‌گردد
 - [x] bucket واقعی MinIO — `aatilis-assets` روی `atlas-minio-prod` (MinIO مشترک production) با `mc mb` ساخته شد و در `AATILIS_MINIO_BUCKET` ست شد
-- [ ] هنوز باقی‌مانده: `AATILIS_DATABASE_URL` (دیتابیس `aatilis_db` روی `atlas-postgres-prod` هنوز ساخته نشده)، `AATILIS_NEXTAUTH_URL`، `AAPANEL_URL`/`AAPANEL_API_KEY` — این‌ها جدا از SSH/MinIO هستند و هنوز باید تکمیل شوند
+- [x] `AATILIS_DATABASE_URL` — دیتابیس `aatilis_db` روی `atlas-postgres-prod` ساخته شد (owner: atlas)
+- [x] `AATILIS_NEXTAUTH_URL=https://panel.aatilis.ir` — vhost از قبل با SSL واقعی وجود داشت؛ **باگ واقعی پیدا و رفع شد**: پروکسی nginx به پورت اشتباه (`3001`) اشاره داشت، به `3016` (پورت واقعی prod compose) اصلاح و nginx reload شد
+- [x] `AAPANEL_URL`/`AAPANEL_API_KEY`/`AAPANEL_WWWROOT` — کلید API قدیمی aaPanel قابل بازیابی نبود (فقط md5 آن ذخیره شده بود)؛ یک کلید تازه صادر و در `api.json` جایگزین شد، با فراخوانی واقعی API تست و تایید شد
+- [x] deploy واقعی end-to-end انجام شد: image تازه build+push شد (registry stale بود، migration `add_site_failed_status` و همه‌ی fixهای session قبل را نداشت)، `docker compose --profile aatilis-panel up -d` روی سرور اجرا شد، هر ۳ migration اعمال شد، healthcheck و `/signin` (HTTP 200) روی `https://panel.aatilis.ir` تایید شد
+- [x] admin seed شد (`admin@aatilis.ir` با پسورد تصادفی تازه، نه پسورد ثابت داخل `seed.ts` که در git است) — پسورد فقط در چت گزارش شد، جایی commit نشد
 
 Optional:
 
