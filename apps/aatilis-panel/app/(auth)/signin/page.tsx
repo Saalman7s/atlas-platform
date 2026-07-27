@@ -80,7 +80,7 @@ function SigninForm() {
       >
         <div className="space-y-1.5 pb-3">
           <h1 className="text-2xl font-semibold tracking-tight text-center">
-            ورود به پنل آتیلیس
+            ورود به یوزیفای
           </h1>
           <p className="text-sm text-muted-foreground text-center">
             برای ورود، اطلاعات حساب خود را وارد کنید

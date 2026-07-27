@@ -35,15 +35,12 @@ export function BrandedLayout({ children }: { children: ReactNode }) {
 
             <div className="flex flex-col gap-3">
               <h3 className="text-2xl font-semibold text-mono">
-                مدیریت یکپارچه سایت های شما در یک مکان
+                ساخت و میزبانی سایت با هوش مصنوعی
               </h3>
               <div className="text-base font-medium text-secondary-foreground">
-                از مدیریت حرفه ای فایل ها، تا آپدیت و مدیریت وردپرس، مدیریت افزونه ها و قالب ها
-                <br /> مدیریت پیامک ها&nbsp;
-                <span className="text-mono font-semibold">
-                  توسط پنل 
-                </span>
-                &nbsp;مدیریت آتیلیس
+                از طراحی سایت با کمک هوش مصنوعی، تا مدیریت حرفه‌ای فایل‌ها، وردپرس، افزونه‌ها و قالب‌ها
+                <br /> همه در یک پنل&nbsp;
+                <span className="text-mono font-semibold">یوزیفای</span>
                 <br /> اتفاقات خوبی در راه است...
               </div>
             </div>

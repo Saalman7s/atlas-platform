@@ -54,7 +54,7 @@
 
 ### اولویت ۱ — باقی‌مانده‌های شناخته‌شده
 
-- **AAT-01 (باقی‌مانده)** — تاریخچه‌ی پرداخت در billing، فیچر اعلان‌ها/کلیدهای API (نیاز به مدل جدید).
+- **AAT-01 (باقی‌مانده)** — فیچر اعلان‌ها/کلیدهای API (نیاز به مدل جدید). تاریخچه‌ی پرداخت انجام شد (`/api/user-management/account/billing-history` + کارت در `billing/basic`).
 - **AAT-09 (باقی‌مانده)** — routeهای فیزیکی دموی حذف‌شده از منو هنوز در filesystem هستند.
 - **retention policy برای backup** — پیاده نشده؛ الان backupها برای همیشه می‌مانند.
 - **SSH user برای production** — کاربر SSH باید `root` باشد یا sudoers محدود به `btpython`/`tee`/`mysqldump`/`mysql` داشته باشد؛ در `.env.production.example` مستند شده.

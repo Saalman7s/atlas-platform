@@ -14,10 +14,10 @@ import '@/components/keenicons/assets/styles.css';
 
 export const metadata: Metadata = {
   title: {
-    template: '%s | پنل آتیلیس',
-    default: 'پنل آتیلیس - سامانه مدیریت وب‌سایت',
+    template: '%s | یوزیفای',
+    default: 'یوزیفای - ساخت و میزبانی هوشمند وب‌سایت',
   },
-  description: 'سامانه تمام‌کار مدیریت وب‌سایت‌های WordPress',
+  description: 'سامانه تمام‌کار طراحی با هوش مصنوعی و مدیریت میزبانی وب‌سایت‌های وردپرسی',
 };
 
 export default async function RootLayout({

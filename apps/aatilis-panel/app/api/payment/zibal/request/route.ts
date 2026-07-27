@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
     const result = await requestZibalPayment({
       amountRial: amountToman * 10,
       callbackUrl,
-      description: type === 'plugin' ? 'خرید افزونه از فروشگاه آتیلیس' : 'سفارش طراحی آتیلیس',
+      description: type === 'plugin' ? 'خرید افزونه از فروشگاه یوزیفای' : 'سفارش طراحی یوزیفای',
       orderId: `${type}:${order.id}`,
     });
 

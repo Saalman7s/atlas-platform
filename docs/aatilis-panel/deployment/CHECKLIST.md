@@ -81,11 +81,12 @@ Integrationها:
 
 برای site provisioning (AAT-03)، backup/restore (AAT-04)، و file manager روی سرور واقعی — این‌ها دیگر optional نیستند اگر این فیچرها لازم‌اند:
 
-- [ ] `SSH_HOST` — به هاست aaPanel واقعی
-- [ ] `SSH_PORT` (پیش‌فرض 22)
-- [ ] `SSH_USER` — باید یا `root` باشد یا سطح دسترسی معادلش را داشته باشد؛ site provisioning با `sudo btpython ...` روی مسیر `/www/server/panel/data/agent/skills/wordpress_deploy/script/wp_helper.py` اجرا می‌شود (این دایرکتوری فقط برای root خواندنی است) و restore هم برای overwrite فایل‌های سایت به مالکیت یکسان با کاربر SSH نیاز دارد
-- [ ] `SSH_PRIVATE_KEY` — محتوای کلید (نه مسیر فایل)؛ می‌تواند با `\n` literal escape شده در یک خط env باشد
-- [ ] bucket واقعی MinIO/S3 که `MINIO_BUCKET`/`AATILIS_MINIO_BUCKET` بهش اشاره می‌کند از قبل ساخته شده باشد (backup service خودش bucket نمی‌سازد)
+- [x] `SSH_HOST` — ست شد در `.env.production` (`193.151.145.132`، همان سرور aaPanel واقعی)
+- [x] `SSH_PORT` — `2488`
+- [x] `SSH_USER=root` — یک کلید ed25519 اختصاصی (`aatilis-panel-prod`) additive به `root/.ssh/authorized_keys` روی سرور اضافه شد (کلیدهای قبلی `root@aatilis01`/`aatilis-app` دست‌نخورده ماندند)؛ لاگین root با کلید جدید تست و تایید شد
+- [x] `SSH_PRIVATE_KEY` — محتوای کلید با `\n` literal escape در `.env.production` ست شد؛ round-trip (`resolvePrivateKey` در `lib/ssh-client.ts`) با اسکریپت تست تایید شد که دقیقاً به کلید اصلی برمی‌گردد
+- [x] bucket واقعی MinIO — `aatilis-assets` روی `atlas-minio-prod` (MinIO مشترک production) با `mc mb` ساخته شد و در `AATILIS_MINIO_BUCKET` ست شد
+- [ ] هنوز باقی‌مانده: `AATILIS_DATABASE_URL` (دیتابیس `aatilis_db` روی `atlas-postgres-prod` هنوز ساخته نشده)، `AATILIS_NEXTAUTH_URL`، `AAPANEL_URL`/`AAPANEL_API_KEY` — این‌ها جدا از SSH/MinIO هستند و هنوز باید تکمیل شوند
 
 Optional:
 

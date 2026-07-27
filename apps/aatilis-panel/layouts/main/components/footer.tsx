@@ -13,11 +13,11 @@ export function Footer() {
           <div className="flex order-2 md:order-1  gap-2 font-normal text-sm">
             <span className="text-muted-foreground">{currentYear} &copy;</span>
             <a
-              href="https://aatilis.ir"
+              href="https://uzify.ir"
               target="_blank"
               className="text-secondary-foreground hover:text-primary"
             >
-              تیم حرفه ای آتیلیس
+              یوزیفای
             </a>
           </div>
           <nav className="flex order-1 md:order-2 gap-4 font-normal text-sm text-muted-foreground">

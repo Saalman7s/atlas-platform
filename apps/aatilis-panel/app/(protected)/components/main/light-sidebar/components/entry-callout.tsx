@@ -55,7 +55,7 @@ const EntryCallout = ({ className, summary }: IEntryCalloutProps) => {
               Control Your Hosting Stack <br />
               the{' '}
               <Button mode="link" asChild className="text-xl font-semibold">
-                <Link href="/dashboard/sites">Aatilis Panel</Link>
+                <Link href="/dashboard/sites">Uzify</Link>
               </Button>
             </h2>
             <p className="text-sm font-normal text-secondary-foreground leading-5.5">

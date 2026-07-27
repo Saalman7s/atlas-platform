@@ -23,7 +23,7 @@ export function Breadcrumb() {
           className={cn('text-secondary-foreground')}
           key={`base-item`}
         >
-          پنل آتیلیس
+          یوزیفای
         </span>
         <ChevronLeft
           className="size-3.5 text-muted-foreground"

@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from '@atlas/ui';
 import { ContentLoader } from '@atlas/ui';
+import { PaymentHistory } from './components/payment-history';
 
 const PLAN_LABELS: Record<string, string> = {
   BASIC: 'پایه',
@@ -87,22 +88,27 @@ export function AccountBasicContent() {
 
   if (!subscription) {
     return (
-      <Card>
-        <CardHeader className="py-4">
-          <CardHeading>
-            <CardTitle>صورت‌حساب</CardTitle>
-            <CardDescription>وضعیت پلن و مصرف شما</CardDescription>
-          </CardHeading>
-        </CardHeader>
-        <CardContent className="py-6 text-sm text-secondary-foreground">
-          هیچ پلن فعالی برای حساب شما ثبت نشده است.
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-5 lg:gap-7.5">
+        <Card>
+          <CardHeader className="py-4">
+            <CardHeading>
+              <CardTitle>صورت‌حساب</CardTitle>
+              <CardDescription>وضعیت پلن و مصرف شما</CardDescription>
+            </CardHeading>
+          </CardHeader>
+          <CardContent className="py-6 text-sm text-secondary-foreground">
+            هیچ پلن فعالی برای حساب شما ثبت نشده است.
+          </CardContent>
+        </Card>
+
+        <PaymentHistory />
+      </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-5 lg:gap-7.5 lg:w-[500px] mx-auto">
+    <div className="flex flex-col gap-5 lg:gap-7.5">
+      <div className="flex flex-col gap-5 lg:gap-7.5 lg:w-[500px] mx-auto w-full">
       <Card>
         <CardHeader className="py-4">
           <CardHeading>
@@ -166,6 +172,9 @@ export function AccountBasicContent() {
           />
         </CardContent>
       </Card>
+      </div>
+
+      <PaymentHistory />
     </div>
   );
 }

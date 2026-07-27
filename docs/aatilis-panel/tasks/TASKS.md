@@ -73,7 +73,7 @@ Aatilis Panel از `/home/saeed/projects/panel` به Atlas Platform منتقل �
 - [x] اتصال billing به داده‌ی واقعی — کارت پلن/مصرف از مدل `Subscription`
 - [x] فارسی‌سازی پیام‌ها و placeholderهای routeهای محصولی — هر سه صفحه فارسی و RTL
 - [x] تست role USER — با یک کاربر واقعی و یک سایت واقعی اختصاص‌داده‌شده تست شد
-- [ ] **باقی‌مانده:** تاریخچه‌ی پرداخت/فاکتور در billing (از `PluginPurchase`+`DesignOrder`، نیاز به API جدید)
+- [x] **تاریخچه‌ی پرداخت/فاکتور در billing** — `GET /api/user-management/account/billing-history` (self-scoped، ترکیب `PluginPurchase`+`DesignOrder`) اضافه شد؛ کارت «تاریخچه پرداخت» در `account/billing/basic/content.tsx` (هم در حالت بدون پلن فعال هم با پلن فعال) نمایش داده می‌شود. با داده‌ی تست end-to-end (populated + empty state) تایید شد.
 - [ ] **باقی‌مانده:** «اعلان‌ها» و «کلیدهای API» — فیچر جدید (schema+migration+API+UI)، نه صرفاً واقعی‌سازی دمو
 - [ ] **باقی‌مانده:** routeهای فیزیکی دموی بی‌ربط زیر `account/*` (`members/*`, `integrations`, `invite-a-friend`, `appearance`, `activity`) هنوز در filesystem هستند، فقط از منو حذف شدند — تصمیم حذف/نگه‌داری باز است
 

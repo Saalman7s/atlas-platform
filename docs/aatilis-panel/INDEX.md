@@ -3,6 +3,7 @@
 ## 📖 شروع سریع
 
 - **تازه وارد شدید؟** → [`README.md`](./README.md)
+- **چرا این پنل «Aatilis» و برندش «Uzify» است؟** → [`PRODUCT_STRATEGY.md`](./PRODUCT_STRATEGY.md)
 - **آخرین وضعیت و کار بعدی؟** → [`ROADMAP.md`](./ROADMAP.md)
 - **task جدید می‌خواهید؟** → [`tasks/TASKS.md`](./tasks/TASKS.md)
 - **معماری سیستم؟** → [`architecture/OVERVIEW.md`](./architecture/OVERVIEW.md)
@@ -18,6 +19,7 @@
 | فایل | توضیح |
 |------|-------|
 | [`README.md`](./README.md) | معرفی، اجزا، dev setup، مسیرهای اصلی |
+| [`PRODUCT_STRATEGY.md`](./PRODUCT_STRATEGY.md) | استراتژی محصول/برند: مرز بین پنل پایه (Aatilis) و برند بازار (Uzify) |
 | [`ROADMAP.md`](./ROADMAP.md) | خلاصه‌ی وضعیت فعلی: تکمیل‌شده و کار بعدی |
 
 ### 🏗️ architecture/
