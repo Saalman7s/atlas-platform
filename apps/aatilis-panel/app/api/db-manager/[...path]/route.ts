@@ -19,6 +19,18 @@ const SKIP_HEADERS = new Set([
 type Ctx = { params: Promise<{ path: string[] }> };
 
 async function proxyRequest(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
+  try {
+    return await doProxyRequest(req, ctx);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    return NextResponse.json(
+      { error: `اتصال به phpMyAdmin برقرار نشد: ${message}` },
+      { status: 502 },
+    );
+  }
+}
+
+async function doProxyRequest(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
   const { path } = await ctx.params;
   const pathStr = '/' + (path ?? []).join('/');
   const search = req.nextUrl.search ?? '';
