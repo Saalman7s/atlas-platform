@@ -4,23 +4,26 @@
 
 ## وضعیت فعلی
 
-هیچ‌کدام از تسک‌های زیر شروع نشده. تصمیمات معماری (بدون DB، CORS الگوی shaback، ساب‌دامین `panel.` نه `app.`) قبلاً گرفته شده و در `architecture/OVERVIEW.md` ثبت شده — سراغش نرو دوباره تصمیم بگیری، فقط پیاده‌سازی کن.
+**UZ-01 انجام شد** (۱۴۰۵/۰۵/۱۳). بقیه‌ی تسک‌ها هنوز شروع نشده. تصمیمات معماری (بدون DB، CORS الگوی shaback، ساب‌دامین `panel.` نه `app.`) قبلاً گرفته شده و در `architecture/OVERVIEW.md` ثبت شده — سراغش نرو دوباره تصمیم بگیری، فقط پیاده‌سازی کن.
 
 ## 🔴 اولویت ۱ — زیرساخت دامنه (پیش‌نیاز همه‌چیز)
 
-### UZ-01 — راه‌اندازی `panel.uzify.ir` (جایگزین `panel.aatilis.ir` حذف‌شده)
+### UZ-01 — راه‌اندازی `panel.uzify.ir` (جایگزین `panel.aatilis.ir` حذف‌شده) ✅ انجام شد
 
-**چرا:** `panel.aatilis.ir` قبلاً به‌عنوان یک vhost خام (بیرون از دیتابیس sites خود aaPanel) دستی ساخته شده بود و توسط پاک‌سازی خودکار aaPanel حذف شد. `uzify.ir` (و زیردامنه‌هاش) باید این بار **از طریق خود aaPanel** (site واقعی، نه فایل دستی) ثبت بشن تا دوباره پاک نشن.
+**چرا:** `panel.aatilis.ir` قبلاً به‌عنوان یک vhost خام (بیرون از دیتابیس sites خود aaPanel) دستی ساخته شده بود و توسط پاک‌سازی خودکار aaPanel حذف شد.
 
-**Checklist:**
+**چه کاری انجام شد:**
 
-- [ ] بررسی این‌که `uzify.ir` (site id=87 در aaPanel، از قبل ثبت‌شده) زیردامنه‌ی `panel.uzify.ir` رو هم پشتیبانی می‌کنه یا باید به‌عنوان site جدا (زیردامنه) در aaPanel اضافه بشه
-- [ ] صدور SSL واقعی برای `panel.uzify.ir` از طریق مکانیزم خود aaPanel (Let's Encrypt) — نه دستی مثل قبل
-- [ ] تنظیم reverse proxy روی `panel.uzify.ir` به `127.0.0.1:3016` (همون container فعلی `atlas-aatilis-panel-prod`) — **از طریق site management خود aaPanel**، نه فایل conf دستی
-- [ ] به‌روزرسانی `.env.production`: `AATILIS_NEXTAUTH_URL=https://panel.uzify.ir`، `NEXT_PUBLIC_APP_URL` (از طریق همین متغیر ست می‌شه)
-- [ ] redeploy `aatilis-panel` (فقط env عوض شده، نیاز به rebuild image نیست — فقط `docker compose up -d` با env جدید)
-- [ ] تست: `/api/health`، `/signin`، لاگین واقعی روی `https://panel.uzify.ir`
-- [ ] تصمیم: آیا لینکی از `panel.aatilis.ir` قدیم لازمه (اگر جایی bookmark/ایندکس شده) یا چون هیچ‌وقت واقعاً عمومی/ایندکس نشده، نیازی به redirect نیست
+- [x] `panel.uzify.ir` به‌عنوان site واقعی در aaPanel ثبت شد — از طریق API رسمی `site?action=AddSite` (`project_type=proxy`, siteId=88)، **نه فایل دستی** — پس این‌بار توسط پاک‌سازی خودکار حذف نمی‌شه.
+- [x] Reverse proxy به `127.0.0.1:3016` (container `atlas-aatilis-panel-prod`) هم از طریق API رسمی `site?action=CreateProxy` وصل شد. **نکته‌ی مهم برای API این عملیات:** پارامتر `type` باید `1` باشه نه `0` — با `0` فایل proxy خالی ساخته می‌شه (کد پایتون `SetProxy` فقط برای `type==1` بدنه‌ی nginx رو تولید می‌کنه؛ این پارامتر یک toggle «فعال/غیرفعال» است، نه نوع HTTP).
+- [x] SSL واقعی (Let's Encrypt) — کاربر شخصاً DNS (`uzify.ir` و `panel.uzify.ir` → `193.151.145.132`، از طریق آروان‌کلود) و صدور SSL رو انجام داد. تایید شد: `openssl s_client` نشون می‌ده issuer واقعی Let's Encrypt، معتبر تا ۲۰۲۶-۱۱-۰۱.
+- [x] `.env.production`: `AATILIS_NEXTAUTH_URL=https://panel.uzify.ir` (merge امن با env واقعی سرور، بدون overwrite کردن secretهای بقیه‌ی اپ‌ها)
+- [x] redeploy (فقط env عوض شد، بدون rebuild — `docker compose up -d` با env جدید، container recreate شد و healthy است)
+- [x] تست: `/api/health` → 200، `/signin` → 200، `POST /api/auth/callback/credentials` با پسورد seed-شده → 401 «ایمیل یا رمز اشتباه» (یعنی endpoint درست کار می‌کنه؛ پسورد seed شده توسط کاربر عوض شده، این یک باگ نیست)
+- [x] تصمیم: چون `panel.aatilis.ir` هیچ‌وقت واقعاً عمومی/ایندکس نشده بود، نیازی به redirect از دامنه‌ی قدیم نیست
+
+**درس مهم برای UZ-02 (چون همون الگو رو باید برای onboarding-uzify هم تکرار کنیم):**
+یک بار DNS رو با `dig` **روی خودِ سرور production** چک نکن — نتیجه‌ی گمراه‌کننده داد (یک override محلی، جواب درست نمی‌داد). همیشه از یک resolver عمومی واقعی چک کن: `dig +short <domain> @8.8.8.8`.
 
 ### UZ-02 — SSL + پروکسی برای `uzify.ir` (root، برای onboarding-uzify)
 

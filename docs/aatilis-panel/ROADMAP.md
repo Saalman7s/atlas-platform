@@ -54,7 +54,7 @@
 
 ### اولویت ۱ — باقی‌مانده‌های شناخته‌شده
 
-- **⚠️ فوری: مهاجرت دامنه production از `panel.aatilis.ir` به `panel.uzify.ir`** — `panel.aatilis.ir` به‌طور کامل از aaPanel پاک شد (چون هرگز به‌عنوان site واقعی در دیتابیس aaPanel ثبت نشده بود، فقط یک vhost دستی بود). جزئیات کامل و چک‌لیست در [`../onboarding-uzify/tasks/TASKS.md`](../onboarding-uzify/tasks/TASKS.md) (UZ-01).
+- **✅ مهاجرت دامنه production انجام شد** — `panel.uzify.ir` (جایگزین `panel.aatilis.ir` حذف‌شده) این‌بار از طریق API رسمی aaPanel ثبت شد، SSL واقعی دارد، و `AATILIS_NEXTAUTH_URL` به‌روزرسانی و redeploy شد. جزئیات در [`../onboarding-uzify/tasks/TASKS.md`](../onboarding-uzify/tasks/TASKS.md) (UZ-01).
 - **AAT-01 (باقی‌مانده)** — فیچر اعلان‌ها/کلیدهای API (نیاز به مدل جدید). تاریخچه‌ی پرداخت انجام شد (`/api/user-management/account/billing-history` + کارت در `billing/basic`).
 - **AAT-09 (باقی‌مانده)** — routeهای فیزیکی دموی حذف‌شده از منو هنوز در filesystem هستند.
 - **retention policy برای backup** — پیاده نشده؛ الان backupها برای همیشه می‌مانند.

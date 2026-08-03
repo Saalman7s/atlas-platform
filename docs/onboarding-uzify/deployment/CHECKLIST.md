@@ -4,14 +4,14 @@
 
 ## دامنه‌ها
 
-- [ ] `uzify.ir` — به‌عنوان site واقعی در aaPanel از قبل ثبت شده (id=87)؛ SSL و reverse proxy هنوز نه
-- [ ] `panel.uzify.ir` — باید از صفر در aaPanel ثبت بشه (زیردامنه یا site جدا، طبق UZ-01)
-- [ ] هر دو باید از طریق **site management خود aaPanel** ثبت بشن (نه فایل conf دستی) — درس گرفته‌شده از حذف خودکار `panel.aatilis.ir`
+- [x] `uzify.ir` — site واقعی در aaPanel (id=87)؛ DNS واقعی از طریق آروان‌کلود به `193.151.145.132` وصل شد
+- [x] `panel.uzify.ir` — از طریق API رسمی aaPanel ثبت شد (id=88, `project_type=proxy`)؛ SSL واقعی (Let's Encrypt) صادر شد
+- [x] هر دو از طریق **site management خود aaPanel** ثبت شدن (نه فایل conf دستی) — درس گرفته‌شده از حذف خودکار `panel.aatilis.ir` رعایت شد
 
 ## Env (aatilis-panel — فقط تغییرات لازم)
 
-- [ ] `AATILIS_NEXTAUTH_URL` از `https://panel.aatilis.ir` (دیگر معتبر نیست) به `https://panel.uzify.ir`
-- [ ] بعد از تغییر، فقط نیاز به `docker compose up -d` با env جدید — نیاز به rebuild image نیست
+- [x] `AATILIS_NEXTAUTH_URL` از `https://panel.aatilis.ir` (دیگر معتبر نبود) به `https://panel.uzify.ir` تغییر کرد
+- [x] بعد از تغییر، فقط `docker compose up -d` با env جدید انجام شد — بدون rebuild image
 
 ## Env (onboarding-uzify — وقتی ساخته شد)
 
@@ -32,8 +32,8 @@
 
 ## Smoke Test (بعد از هر مرحله)
 
-- [ ] `https://panel.uzify.ir/api/health` → 200
-- [ ] `https://panel.uzify.ir/signin` → لاگین واقعی کار کنه
+- [x] `https://panel.uzify.ir/api/health` → 200
+- [x] `https://panel.uzify.ir/signin` → 200 (فرم لاگین لود می‌شه؛ لاگین واقعی با پسورد فعلی کاربر تست نشده چون پسورد seed قدیمی دیگه معتبر نیست)
 - [ ] `https://uzify.ir` → صفحه‌ی مارکتینگ (بعد از UZ-04/UZ-05)
 - [ ] ثبت‌نام واقعی از `uzify.ir` → `User` واقعی در `aatilis_db` ساخته بشه
 - [ ] بعد از ثبت‌نام → redirect درست به `panel.uzify.ir`
