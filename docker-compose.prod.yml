@@ -385,6 +385,9 @@ services:
       WOO_WEBHOOK_SECRET: "${WOO_WEBHOOK_SECRET}"
       ARCAPTCHA_SITE_KEY: "${ARCAPTCHA_SITE_KEY}"
       PHPMYADMIN_URL: "${PHPMYADMIN_URL}"
+      # allowlist اضافه برای CORS در middleware.ts (comma-separated) — https://uzify.ir
+      # همیشه مجازه (هاردکد در کد)؛ این فقط برای origin های اضافه (مثل dev محلی onboarding-uzify)
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-}"
     depends_on:
       db:
         condition: service_healthy

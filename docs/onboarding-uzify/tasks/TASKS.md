@@ -43,10 +43,10 @@
 
 **Checklist:**
 
-- [ ] `apps/aatilis-panel/middleware.ts` (یا per-route handler) — اضافه کردن CORS برای allowlist صریح (`https://uzify.ir`, dev origin محلی)
-- [ ] `Access-Control-Allow-Credentials: true` + پاسخ صحیح به `OPTIONS` preflight
-- [ ] **هرگز `Access-Control-Allow-Origin: *`** — باید صریح باشه چون credentials رد و بدل می‌شه
-- [ ] تست واقعی: یک curl/فرانت تستی از origin دیگه (نه از خود پنل) به یکی از این endpointها
+- [x] `apps/aatilis-panel/middleware.ts` — اضافه شد. matcher قبلاً کل `/api/*` رو exclude می‌کرد؛ سه مسیر (`/api/auth/signup`, `/api/auth/register`, `/api/sites`, `/api/sites/:path*`) عمداً به matcher اضافه شدن تا CORS branch روشون اجرا بشه، بدون این‌که منطق auth/redirect صفحات دست بخوره (چون این branch قبل از اون منطق return می‌کنه)
+- [x] `Access-Control-Allow-Credentials: true` + پاسخ صحیح به `OPTIONS` preflight (204، با/بدون CORS header بسته به allowlist)
+- [x] **هرگز `Access-Control-Allow-Origin: *`** — رعایت شد؛ allowlist صریح (`https://uzify.ir` هاردکد + `CORS_ALLOWED_ORIGINS` env برای origin های اضافه مثل dev)
+- [x] تست واقعی روی dev (`localhost:3005`): `OPTIONS` با `Origin: https://uzify.ir` → 204 + هدرهای CORS کامل؛ همون `OPTIONS` با `Origin: https://evil.example` → 204 بدون هیچ CORS headeری (یعنی مرورگر بلاکش می‌کنه)؛ regression نداشت — صفحات محافظت‌شده هنوز redirect می‌کنن، `/api/sites` بدون Origin header هنوز عادی 200 می‌ده
 
 ## 🟡 اولویت ۳ — اسکلت اپ
 
