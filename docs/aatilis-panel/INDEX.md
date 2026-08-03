@@ -11,6 +11,7 @@
 - **می‌خواهید deploy کنید؟** → [`deployment/CHECKLIST.md`](./deployment/CHECKLIST.md)
 - **تاریخچه migration از پروژه قدیمی؟** → [`migration/OVERVIEW.md`](./migration/OVERVIEW.md)
 - **کار با Prisma migrations؟** → [`../core/DATABASE_MIGRATIONS.md`](../core/DATABASE_MIGRATIONS.md)
+- **استراتژی برند Uzify و اپ آنبوردینگ جدا؟** → [`PRODUCT_STRATEGY.md`](./PRODUCT_STRATEGY.md) و [`../onboarding-uzify/`](../onboarding-uzify/)
 
 ## 📁 ساختار مستندات
 
