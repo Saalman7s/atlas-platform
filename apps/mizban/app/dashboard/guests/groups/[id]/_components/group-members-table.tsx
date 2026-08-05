@@ -7,8 +7,9 @@ import { ColumnDef, getCoreRowModel, useReactTable } from '@tanstack/react-table
 import { toJalaliDateTime } from '@atlas/persian-date'
 import { Badge } from '@atlas/ui'
 import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { UserAvatar } from '@/components/ui/user-avatar'
-import { Card, CardHeader, CardHeading, CardTable, CardTitle } from '@atlas/ui'
+import { Card, CardContent, CardHeader, CardHeading, CardTable, CardTitle } from '@atlas/ui'
 import { DataGrid } from '@atlas/ui'
 import { DataGridColumnHeader } from '@atlas/ui'
 import { DataGridTable } from '@atlas/ui'
@@ -19,6 +20,7 @@ import { GuestEditSheet, type GuestEditData } from '@/components/common/guest-ed
 import { ExitPersonDialog } from '@/components/common/exit-person-dialog'
 import { CancelPersonDialog } from '@/components/common/cancel-person-dialog'
 import { DeletePersonDialog } from '@/components/common/delete-person-dialog'
+import { MemberForm } from '@/components/common/member-form'
 
 type CardInfo = { number: number } | null
 
@@ -45,12 +47,13 @@ function CardBadge({ card }: { card: CardInfo }) {
   return card ? <Badge variant="primary">کارت #{card.number}</Badge> : <Badge variant="outline">بدون کارت</Badge>
 }
 
-export function GroupMembersTable({ members }: { members: GroupMemberRow[] }) {
+export function GroupMembersTable({ groupId, members }: { groupId: string; members: GroupMemberRow[] }) {
   const router = useRouter()
   const [editingGuest, setEditingGuest] = useState<GuestEditData | null>(null)
   const [exitingId, setExitingId] = useState<string | null>(null)
   const [cancelingId, setCancelingId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [showAddForm, setShowAddForm] = useState(false)
 
   const columns = useMemo<ColumnDef<GroupMemberRow>[]>(() => [
     {
@@ -185,13 +188,33 @@ export function GroupMembersTable({ members }: { members: GroupMemberRow[] }) {
             <CardHeading>
               <CardTitle>اعضای گروه ({members.length} نفر)</CardTitle>
             </CardHeading>
+            {!showAddForm && (
+              <Button type="button" variant="outline" size="sm" onClick={() => setShowAddForm(true)}>
+                <KeenIcon icon="plus" className="me-1 text-xs" />
+                افزودن عضو
+              </Button>
+            )}
           </CardHeader>
-          <CardTable>
-            <ScrollArea>
-              <DataGridTable />
-              <ScrollBar orientation="horizontal" />
-            </ScrollArea>
-          </CardTable>
+          {members.length > 0 && (
+            <CardTable>
+              <ScrollArea>
+                <DataGridTable />
+                <ScrollBar orientation="horizontal" />
+              </ScrollArea>
+            </CardTable>
+          )}
+          {showAddForm && (
+            <CardContent>
+              <MemberForm
+                groupId={groupId}
+                onCancel={() => setShowAddForm(false)}
+                onAdded={() => {
+                  setShowAddForm(false)
+                  router.refresh()
+                }}
+              />
+            </CardContent>
+          )}
         </Card>
       </DataGrid>
 

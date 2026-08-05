@@ -13,7 +13,7 @@ import { VehiclePlate } from '@/components/common/vehicle-plate'
 import { PersonStatusBadge } from '@/components/common/person-status-badge'
 import { GuestEditSheet, type GuestEditData } from '@/components/common/guest-edit-sheet'
 import { useAssignCards, useReassignLostCard, useRemoveVehicle, useAdmitGroup, useExitPerson } from '@/hooks/use-reception'
-import { MemberForm } from './member-form'
+import { MemberForm } from '@/components/common/member-form'
 import { VehicleForm } from './vehicle-form'
 
 type CardInfo = { number: number; status: string } | null

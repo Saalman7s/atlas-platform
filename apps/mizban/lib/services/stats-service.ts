@@ -1,5 +1,5 @@
 import { db, CardStatus, Gender, AgeGroup, PersonStatus, PresenceStatus } from '@/lib/db'
-import { getMealWindows, parseHHMM } from '@/lib/services/meal-service'
+import { getMealWindows, parseHHMM, isGroupPresentForMeal, eachDay, type MealSlotName } from '@/lib/services/meal-service'
 
 export async function getEventStats(tenantId: string, eventId: string) {
   const todayStart = new Date()
@@ -109,6 +109,74 @@ export async function getMealCounts(tenantId: string, eventId: string) {
   }
 
   return result
+}
+
+export type PlannedGroupInfo = { groupId: string; code: number; supervisorName: string; personCount: number }
+export type PlannedMealBucket = { count: number; groups: PlannedGroupInfo[] }
+export type PlannedDayStats = { date: string; meals: Record<'BREAKFAST' | 'LUNCH' | 'DINNER', PlannedMealBucket> }
+
+/**
+ * آمار حضور «اعلامی» (نه واقعیِ گیت) بر اساس بازه‌ی ورود/خروجِ هر گروه — برای برنامه‌ریزی آشپزخانه
+ * و آمار روزانه، پیش از این‌که خودِ افراد واقعاً وارد شوند. فقط گروه‌هایی که بازه‌ی ورود/خروج ثبت
+ * کرده‌اند (عمدتاً از فرم ثبت‌نام آنلاین) در این آمار حساب می‌شوند.
+ */
+export async function getPlannedAttendance(tenantId: string, eventId: string): Promise<PlannedDayStats[]> {
+  const event = await db.event.findFirstOrThrow({ where: { id: eventId, tenantId } })
+  const groups = await db.group.findMany({
+    where: {
+      tenantId,
+      eventId,
+      entryDate: { not: null },
+      entrySlot: { not: null },
+      exitDate: { not: null },
+      exitSlot: { not: null },
+    },
+    include: {
+      supervisor: { select: { firstName: true, lastName: true } },
+      members: {
+        where: { status: { notIn: [PersonStatus.CANCELLED, PersonStatus.NO_SHOW] } },
+        select: { id: true },
+      },
+    },
+  })
+
+  const days = eachDay(event.startDate, event.endDate)
+  const meals: Array<'BREAKFAST' | 'LUNCH' | 'DINNER'> = ['BREAKFAST', 'LUNCH', 'DINNER']
+
+  return days.map((day) => {
+    const dayResult: PlannedDayStats = {
+      date: day.toISOString().slice(0, 10),
+      meals: {
+        BREAKFAST: { count: 0, groups: [] },
+        LUNCH: { count: 0, groups: [] },
+        DINNER: { count: 0, groups: [] },
+      },
+    }
+
+    for (const group of groups) {
+      const window = {
+        entryDate: group.entryDate!,
+        entrySlot: group.entrySlot! as MealSlotName,
+        exitDate: group.exitDate!,
+        exitSlot: group.exitSlot! as MealSlotName,
+      }
+      const personCount = group.members.length
+      if (personCount === 0 || !group.supervisor) continue
+
+      for (const meal of meals) {
+        if (!isGroupPresentForMeal(window, day, meal)) continue
+        dayResult.meals[meal].count += personCount
+        dayResult.meals[meal].groups.push({
+          groupId: group.id,
+          code: group.code,
+          supervisorName: `${group.supervisor.firstName} ${group.supervisor.lastName}`,
+          personCount,
+        })
+      }
+    }
+
+    return dayResult
+  })
 }
 
 const PERSON_SORT_FIELDS = ['createdAt', 'nationalCode', 'mobile', 'gender', 'ageGroup', 'status', 'name', 'group', 'card'] as const

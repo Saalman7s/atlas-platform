@@ -12,6 +12,17 @@ export function useDashboardStats() {
   })
 }
 
+export function usePlannedAttendance() {
+  return useQuery({
+    queryKey: ['dashboard', 'stats', 'planned-attendance'],
+    queryFn: async () => {
+      const res = await fetch('/api/dashboard/stats/planned-attendance')
+      if (!res.ok) throw new Error('خطا در دریافت آمار حضور اعلامی')
+      return res.json()
+    },
+  })
+}
+
 export function usePersonsList(params: {
   search: string
   status?: string
