@@ -70,7 +70,7 @@
 - [ ] `@atlas/ui` فقط برای توکن‌ها (رنگ/فونت/فاصله/دارک‌مود) و primitiveها؛ لوگو/فاویکون از `apps/aatilis-panel/public/media/app/*` به‌عنوان مرجع
 - [ ] RTL و فارسی از پایه (نه لایه‌ی اصلاحی)
 - [ ] `/api/health` ساده (چون healthcheck در `docker-compose.prod.yml` به آن نیاز دارد — الگوی بقیه‌ی اپ‌ها)
-- [ ] پورت dev: **`3007`** (پورت‌های dev اشغال‌شده در `docker-compose.dev.yml`: `3002`–`3006`)
+- [x] پورت dev: **`3008`** — نه `3007` (فرض اولیه‌ی پلن اشتباه بود: `docker-compose.dev.yml` نشون می‌داد `3002`–`3006` اشغاله، ولی `.claude/launch.json` از قبل `3007` رو برای `payroll` رزرو کرده بود، حتی با این‌که پورت واقعی docker-compose پی‌رول `3003`ه. برای جلوگیری از هر ابهامی، `3008` انتخاب شد)
 - [ ] target جدید در `docker/docker-bake.hcl` + profile در `docker-compose.prod.yml` (بدون db/redis)
 - [ ] `onboarding-uzify` به `scripts/deploy/turbo-build.sh` و `scripts/deploy/deploy.sh` اضافه شود (`VALID_SERVICES`/`case "$APP"`)
 - [ ] `.claude/launch.json` برای پیش‌نمایش local dev

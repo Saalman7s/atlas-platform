@@ -407,6 +407,37 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  onboarding-uzify:
+    build:
+      context: .
+      dockerfile: docker/prod/Dockerfile.static
+      network: host
+      args:
+        APP_NAME: onboarding-uzify
+    container_name: atlas-onboarding-uzify-prod
+    init: true
+    image: registry.aatilis.ir/atlas/onboarding-uzify:${IMAGE_TAG:-latest}
+    profiles: ["onboarding-uzify"]
+    restart: always
+    ports:
+      - "127.0.0.1:3017:3000"
+    environment:
+      NODE_ENV: production
+      APP_NAME: onboarding-uzify
+    networks:
+      - atlas-prod-network
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/api/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   db:
     image: docker.arvancloud.ir/postgres:18-alpine
     container_name: atlas-postgres-prod

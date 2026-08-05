@@ -1329,6 +1329,49 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
+  apps/onboarding-uzify:
+    dependencies:
+      '@atlas/ui':
+        specifier: workspace:*
+        version: file:packages/core/ui(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(i18next@25.10.10(typescript@5.9.3))(react-date-object@2.1.9)(react-i18next@15.7.4(i18next@25.10.10(typescript@5.9.3))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3))(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))
+      next:
+        specifier: '*'
+        version: 16.2.10(@babel/core@7.29.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      react:
+        specifier: ~19.2.4
+        version: 19.2.4
+      react-dom:
+        specifier: ~19.2.4
+        version: 19.2.4(react@19.2.4)
+    devDependencies:
+      '@tailwindcss/postcss':
+        specifier: ^4.2.1
+        version: 4.2.1
+      '@types/node':
+        specifier: ^25.3.0
+        version: 25.8.0
+      '@types/react':
+        specifier: ~19.2.14
+        version: 19.2.14
+      '@types/react-dom':
+        specifier: 19.2.3
+        version: 19.2.3(@types/react@19.2.14)
+      eslint:
+        specifier: ~9.39.2
+        version: 9.39.4(jiti@2.7.0)
+      eslint-config-next:
+        specifier: '*'
+        version: 16.2.10(eslint@9.39.4(jiti@2.7.0))(typescript@5.9.3)
+      tailwindcss:
+        specifier: ~4.2.1
+        version: 4.2.1
+      tw-animate-css:
+        specifier: ^1.4.0
+        version: 1.4.0
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+
   apps/payroll:
     dependencies:
       '@atlas/auth':

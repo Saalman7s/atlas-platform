@@ -38,7 +38,7 @@
 
 - [ ] target جدید در `docker/docker-bake.hcl`
 - [ ] profile جدید در `docker-compose.prod.yml` — بدون db/redis، bind به `127.0.0.1:3017:3000`
-- [ ] سرویس dev در `docker-compose.dev.yml` روی پورت **`3007`** (`3002`–`3006` اشغال است)
+- [x] سرویس dev در `docker-compose.dev.yml` روی پورت **`3008`** (نه `3007` — `.claude/launch.json` از قبل آن را برای `payroll` رزرو کرده بود)
 - [ ] `scripts/deploy/turbo-build.sh` و `scripts/deploy/deploy.sh` — افزودن `onboarding-uzify` به `VALID_SERVICES`/`case "$APP"`
 - [ ] `/api/health` در خود اپ (healthcheck در compose به آن نیاز دارد — الگوی بقیه‌ی اپ‌ها)
 

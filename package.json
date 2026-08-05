@@ -9,6 +9,7 @@
     "dev:aatilis": "pnpm --filter @atlas/aatilis-panel dev",
     "dev:ai-print-api": "pnpm --filter @atlas/ai-print-api start:dev",
     "dev:mizban": "pnpm --filter @atlas/mizban dev",
+    "dev:onboarding-uzify": "pnpm --filter @atlas/onboarding-uzify dev",
     "build:etebar": "pnpm --filter @atlas/etebar build",
     "build:payroll": "pnpm --filter @atlas/payroll build",
     "build:mizban": "pnpm --filter @atlas/mizban build",

@@ -35,6 +35,13 @@
       "runtimeArgs": ["--filter", "@atlas/aatilis-panel", "dev"],
       "port": 3005,
       "autoPort": true
+    },
+    {
+      "name": "onboarding-uzify",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@atlas/onboarding-uzify", "dev"],
+      "port": 3008,
+      "autoPort": true
     }
   ]
 }

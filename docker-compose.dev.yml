@@ -444,6 +444,34 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
+  onboarding-uzify:
+    build:
+      context: .
+      dockerfile: docker/dev/Dockerfile
+      args:
+        APP_NAME: onboarding-uzify
+    container_name: atlas-onboarding-uzify-dev
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      NODE_ENV: development
+      NEXT_TELEMETRY_DISABLED: "1"
+    volumes:
+      - ./apps:/app/apps:delegated
+      - ./packages:/app/packages:delegated
+      - ./node_modules:/app/node_modules
+      - ./package.json:/app/package.json:ro
+      - ./pnpm-lock.yaml:/app/pnpm-lock.yaml:ro
+      - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
+      - ./docker/.npmrc:/app/.npmrc:ro
+    ports:
+      - '3008:3000'
+    depends_on:
+      core:
+        condition: service_healthy
+    networks:
+      - atlas-dev-network
+
 volumes:
   postgres_dev_data:
   redis_dev_data:

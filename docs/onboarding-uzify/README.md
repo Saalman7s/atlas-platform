@@ -34,7 +34,7 @@
 
 | بخش | مسیر | تکنولوژی | Port | وضعیت |
 |-----|------|----------|------|-------|
-| اپلیکیشن | `apps/onboarding-uzify` | Next.js (سبک، بدون auth/DB خودش) | dev `3007` / prod `3017` | ساخته نشده |
+| اپلیکیشن | `apps/onboarding-uzify` | Next.js (سبک، بدون auth/DB خودش) | dev `3008` / prod `3017` | UZ-04 در حال ساخت |
 | Backend واقعی | همان API های `aatilis-panel` (instance روی `panel.uzify.ir`) | — | 3016 | موجود |
 | لایه‌ی AI | `packages/aatilis/ai-site` (mount شده در پنل، پشت feature flag) | — | — | ساخته نشده |
 
