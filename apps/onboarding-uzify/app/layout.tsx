@@ -9,12 +9,31 @@ const vazirmatn = Vazirmatn({
   variable: '--font-vazirmatn',
 });
 
+const SITE_URL = 'https://uzify.ir';
+const SITE_TITLE = 'یوزیفای - ساخت سایت با هوش مصنوعی';
+const SITE_DESCRIPTION =
+  'ساخت و میزبانی سایت با هوش مصنوعی — وردپرس، کدنویسی اختصاصی، یا انتقال سایت فعلی شما.';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     template: '%s | یوزیفای',
-    default: 'یوزیفای - ساخت سایت با هوش مصنوعی',
+    default: SITE_TITLE,
   },
-  description: 'ساخت و میزبانی سایت با هوش مصنوعی — وردپرس، کدنویسی اختصاصی، یا انتقال سایت فعلی شما.',
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    type: 'website',
+    locale: 'fa_IR',
+    url: SITE_URL,
+    siteName: 'یوزیفای',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
