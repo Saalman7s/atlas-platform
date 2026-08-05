@@ -4,6 +4,7 @@ import { nationalCodeSchema } from '@/lib/validations/reception'
 export const surveyLookupSchema = z.object({
   nationalCode: nationalCodeSchema,
   ref: z.string().optional(),
+  eventSlug: z.string().optional(),
 })
 
 export type SurveyLookupValues = z.infer<typeof surveyLookupSchema>
@@ -11,6 +12,7 @@ export type SurveyLookupValues = z.infer<typeof surveyLookupSchema>
 export const surveySubmitSchema = z.object({
   nationalCode: nationalCodeSchema,
   ref: z.string().optional(),
+  eventSlug: z.string().optional(),
   overallScore: z.number().int().min(1).max(5),
   npsScore: z.number().int().min(0).max(10),
   wouldReturn: z.boolean(),

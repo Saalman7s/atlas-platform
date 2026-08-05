@@ -4,10 +4,16 @@ import type { CreateSurveyTopicValues, UpdateSurveyTopicValues } from '@/lib/val
 import { resolveShortLink } from '@/lib/services/link-service'
 
 /**
- * تعیین دوره برای فرم عمومی نظرسنجی: `?ref=<code>` → دوره‌ی همان ShortLink؛ بدون ref → دوره‌ی
- * ACTIVE، وگرنه آخرین CLOSED (§۴.۲ سند). لینک هم برگردانده می‌شود تا LinkEvent با linkId ثبت شود.
+ * تعیین دوره برای فرم عمومی نظرسنجی: با eventSlug → همان دوره‌ی مشخص (لینک قابل‌اشتراک‌گذاری
+ * گزارش دوره)؛ با `?ref=<code>` → دوره‌ی همان ShortLink؛ بدون هیچ‌کدام → دوره‌ی ACTIVE، وگرنه
+ * آخرین CLOSED (§۴.۲ سند). لینک هم برگردانده می‌شود تا LinkEvent با linkId ثبت شود.
  */
-export async function resolveEventForSurvey(tenantId: string, refCode?: string) {
+export async function resolveEventForSurvey(tenantId: string, refCode?: string, eventSlug?: string) {
+  if (eventSlug) {
+    const event = await db.event.findFirst({ where: { tenantId, slug: eventSlug } })
+    if (event) return { event, link: null }
+  }
+
   if (refCode) {
     const link = await resolveShortLink(refCode)
     if (link && link.tenantId === tenantId) {

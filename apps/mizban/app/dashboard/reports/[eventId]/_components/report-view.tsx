@@ -48,6 +48,9 @@ import {
   type SocialWidgetId,
 } from '@/lib/constants/report'
 import { StatBox, statColorClasses, statTextClasses, statSolidClasses, statCssVar, type StatColor } from '@/components/common/stat-box'
+import { QrLinkBlock } from '@/components/common/qr-link-block'
+import { CopyTextBlock } from '@/components/common/copy-text-block'
+import { renderTemplate } from '@/lib/utils'
 import { SectionPicker } from './section-picker'
 import { SocialReportCard, socialWidgetHasData } from './social-report-card'
 import { IssuesPanel } from './issues-panel'
@@ -226,6 +229,9 @@ export function ReportView({ eventId }: { eventId: string }) {
   const publicBaseUrlSet = !!settingsData?.data?.publicBaseUrl
   const latestCampaign = campaignsData?.data?.[0] ?? null
 
+  const tenantSlug = settingsData?.data?.tenant?.slug as string | undefined
+  const publicBaseUrl = settingsData?.data?.publicBaseUrl as string | undefined
+
   const activeSections =
     sectionsOverride ?? (report?.event?.reportSections as ReportSectionId[] | null) ?? [...REPORT_SECTION_IDS]
 
@@ -250,6 +256,21 @@ export function ReportView({ eventId }: { eventId: string }) {
       </Container>
     )
   }
+
+  const eventSlug = (report.event.slug as string | null) ?? String(report.event.name ?? '').trim().replace(/\s+/g, '-')
+  const surveyUrl = tenantSlug
+    ? `${(publicBaseUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '')}/survey/${tenantSlug}?event=${encodeURIComponent(eventSlug)}`
+    : ''
+
+  const shareMessage = surveyUrl
+    ? renderTemplate(settingsData?.data?.surveyShareTemplate ?? '', {
+        tenantName: settingsData?.data?.venueName ?? '',
+        eventName: String(report.event.name ?? ''),
+        startDate: toJalali(String(report.event.startDate)),
+        endDate: toJalali(String(report.event.endDate)),
+        surveyUrl,
+      })
+    : ''
 
   const s = report.sections
   const availableSocialWidgets = SOCIAL_WIDGET_IDS.filter((id) => socialWidgetHasData(id, s))
@@ -340,6 +361,8 @@ export function ReportView({ eventId }: { eventId: string }) {
                 </Button>
               </CardContent>
             </Card>
+            {surveyUrl && <QrLinkBlock title="لینک عمومی نظرسنجی" url={surveyUrl} />}
+            {shareMessage && <CopyTextBlock title="متن اشتراک‌گذاری در شبکه‌های اجتماعی" text={shareMessage} />}
           </div>
         </Container>
       )}

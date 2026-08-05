@@ -57,5 +57,11 @@ export async function updateSmsSettings(tenantId: string, data: UpdateSmsSetting
 
 export async function updateSurveySettings(tenantId: string, data: UpdateSurveySettingsValues) {
   await getSettings(tenantId)
-  return db.tenantSettings.update({ where: { tenantId }, data: { enableSurvey: data.enableSurvey } })
+  return db.tenantSettings.update({
+    where: { tenantId },
+    data: {
+      ...(data.enableSurvey !== undefined && { enableSurvey: data.enableSurvey }),
+      ...(data.surveyShareTemplate !== undefined && { surveyShareTemplate: data.surveyShareTemplate }),
+    },
+  })
 }

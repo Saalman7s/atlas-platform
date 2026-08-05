@@ -12,7 +12,7 @@ import { useSurveyResults, downloadSurveyExport } from '@/hooks/use-survey-resul
 import { StatBox } from '@/components/common/stat-box'
 import { QrLinkBlock } from '@/components/common/qr-link-block'
 
-interface EventRow { id: string; name: string; status: string }
+interface EventRow { id: string; name: string; status: string; slug: string | null }
 
 export function SurveyResultsView() {
   const { data: eventsData, isLoading: eventsLoading } = useEventList()
@@ -26,10 +26,13 @@ export function SurveyResultsView() {
   const { data: resultsData, isLoading: resultsLoading } = useSurveyResults(eventId)
   const results = resultsData?.data
 
+  const selectedEvent = events.find((e) => e.id === eventId)
+  const eventSlug = selectedEvent ? (selectedEvent.slug ?? selectedEvent.name.trim().replace(/\s+/g, '-')) : ''
+
   const tenantSlug = settingsData?.data?.tenant?.slug as string | undefined
   const publicBaseUrl = settingsData?.data?.publicBaseUrl as string | undefined
-  const surveyUrl = tenantSlug
-    ? `${(publicBaseUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '')}/survey/${tenantSlug}`
+  const surveyUrl = tenantSlug && eventSlug
+    ? `${(publicBaseUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '')}/survey/${tenantSlug}?event=${encodeURIComponent(eventSlug)}`
     : ''
 
   if (eventsLoading) return <Skeleton className="h-96 w-full" />

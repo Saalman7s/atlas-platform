@@ -1,6 +1,22 @@
 import { db, EventStatus, PersonStatus } from '@/lib/db'
 import type { CreateEventValues, UpdateEventValues } from '@/lib/validations/event'
 
+/** شناسه‌ی خوانا برای لینک عمومی نظرسنجی/ثبت‌نام: نام دوره با فاصله→خط‌تیره (بدون حذف حروف فارسی) */
+function slugifyEventName(name: string): string {
+  return name.trim().replace(/\s+/g, '-')
+}
+
+async function generateUniqueEventSlug(tenantId: string, name: string, excludeId?: string): Promise<string> {
+  const base = slugifyEventName(name) || 'dore'
+  let slug = base
+  let i = 2
+  while (await db.event.findFirst({ where: { tenantId, slug, ...(excludeId ? { id: { not: excludeId } } : {}) } })) {
+    slug = `${base}-${i}`
+    i++
+  }
+  return slug
+}
+
 export async function listEvents(tenantId: string) {
   return db.event.findMany({
     where: { tenantId },
@@ -24,11 +40,13 @@ export async function createEvent(tenantId: string, data: CreateEventValues) {
   const settings = await db.tenantSettings.findUnique({ where: { tenantId } })
   const cardStart = data.cardStart ?? settings?.defaultCardStart ?? 100
   const cardCount = data.cardCount ?? settings?.defaultCardCount ?? 500
+  const slug = await generateUniqueEventSlug(tenantId, data.name)
 
   return db.event.create({
     data: {
       tenantId,
       name: data.name,
+      slug,
       startDate: new Date(data.startDate),
       endDate: new Date(data.endDate),
       cardStart,
@@ -45,11 +63,14 @@ export async function createEvent(tenantId: string, data: CreateEventValues) {
 }
 
 export async function updateEvent(tenantId: string, id: string, data: UpdateEventValues) {
-  await getEventOrThrow(tenantId, id)
+  const existing = await getEventOrThrow(tenantId, id)
+  const slug = data.name !== existing.name ? await generateUniqueEventSlug(tenantId, data.name, id) : undefined
+
   return db.event.update({
     where: { id },
     data: {
       name: data.name,
+      ...(slug && { slug }),
       startDate: new Date(data.startDate),
       endDate: new Date(data.endDate),
       cardStart: data.cardStart,

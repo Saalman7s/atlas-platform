@@ -22,7 +22,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
     return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
   }
 
-  const { event, link } = await resolveEventForSurvey(tenant.id, parsed.data.ref)
+  const { event, link } = await resolveEventForSurvey(tenant.id, parsed.data.ref, parsed.data.eventSlug)
   if (!event) {
     return NextResponse.json({ success: false, error: 'در حال حاضر نظرسنجی فعالی وجود ندارد' }, { status: 400 })
   }

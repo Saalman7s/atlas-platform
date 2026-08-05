@@ -178,6 +178,9 @@ model TenantSettings {
   smsTemplates  Json    @default("{}")
   enableSurvey  Boolean @default(true)
 
+  // قالب متن اشتراک‌گذاری لینک نظرسنجی در شبکه‌های اجتماعی؛ متغیرها: {tenantName} {eventName} {startDate} {endDate} {surveyUrl}
+  surveyShareTemplate String @default("نظر شما برای ما ارزشمند است 🙏\nلطفاً نظرسنجی دوره «{eventName}» {tenantName} را تکمیل کنید:\n{surveyUrl}")
+
   tenant Tenant @relation(fields: [tenantId], references: [id])
 }
 
@@ -202,6 +205,8 @@ model Event {
   id        String      @id @default(cuid())
   tenantId  String
   name      String
+  // شناسه‌ی خوانا برای لینک عمومی نظرسنجی؛ از نام دوره با فاصله→خط‌تیره ساخته می‌شود (یکتا در سطح tenant)
+  slug      String?
   startDate DateTime
   endDate   DateTime
   cardStart Int         @default(100)
@@ -236,6 +241,7 @@ model Event {
   shortLinks      ShortLink[]
   smsCampaigns    SmsCampaign[]
 
+  @@unique([tenantId, slug])
   @@index([tenantId, status])
 }
 

@@ -6,7 +6,8 @@ import { useForm, Controller } from 'react-hook-form'
 import { Button } from '@atlas/ui'
 import { Input } from '@atlas/ui'
 import { Label } from '@atlas/ui'
-import { Card, CardContent, CardHeader, CardHeading, CardTitle } from '@atlas/ui'
+import { Card, CardContent, CardFooter, CardHeader, CardHeading, CardTitle } from '@atlas/ui'
+import { Textarea } from '@atlas/ui'
 import { Switch, SwitchWrapper } from '@atlas/ui'
 import { Skeleton } from '@atlas/ui'
 import { Badge } from '@atlas/ui'
@@ -126,6 +127,40 @@ function TopicRow({ node, depth, onAddChild, onEdit, onDelete }: {
   )
 }
 
+function ShareTemplateCard({ initialValue }: { initialValue: string }) {
+  const [value, setValue] = useState(initialValue)
+  const updateMutation = useUpdateSurveySettings()
+
+  useEffect(() => setValue(initialValue), [initialValue])
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardHeading>
+          <CardTitle>قالب پیام اشتراک‌گذاری نظرسنجی</CardTitle>
+        </CardHeading>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-xs text-muted-foreground">
+          این متن در صفحه‌ی گزارش دوره، برای کپی و ارسال لینک نظرسنجی در شبکه‌های اجتماعی پیشنهاد داده می‌شود (مستقل از پیامک). متغیرهای قابل استفاده:{' '}
+          <span dir="ltr" className="font-mono">{'{tenantName} {eventName} {startDate} {endDate} {surveyUrl}'}</span>
+        </p>
+        <Textarea rows={4} dir="rtl" value={value} onChange={(e) => setValue(e.target.value)} />
+      </CardContent>
+      <CardFooter className="justify-end">
+        <Button
+          type="button"
+          variant="primary"
+          disabled={updateMutation.isPending || !value.trim()}
+          onClick={() => updateMutation.mutate({ surveyShareTemplate: value })}
+        >
+          {updateMutation.isPending ? 'در حال ذخیره...' : 'ذخیره تغییرات'}
+        </Button>
+      </CardFooter>
+    </Card>
+  )
+}
+
 export function SurveyTopicsManager() {
   const { data: settingsData, isLoading: settingsLoading } = useSystemSettings()
   const updateSurveySettings = useUpdateSurveySettings()
@@ -137,6 +172,7 @@ export function SurveyTopicsManager() {
 
   const tree: SurveyTopicNode[] = topicsData?.data ?? []
   const enableSurvey: boolean = settingsData?.data?.enableSurvey ?? true
+  const surveyShareTemplate: string = settingsData?.data?.surveyShareTemplate ?? ''
 
   if (settingsLoading || topicsLoading) return <Skeleton className="h-96 w-full" />
 
@@ -156,6 +192,8 @@ export function SurveyTopicsManager() {
           </SwitchWrapper>
         </CardContent>
       </Card>
+
+      <ShareTemplateCard initialValue={surveyShareTemplate} />
 
       <Card>
         <CardHeader>

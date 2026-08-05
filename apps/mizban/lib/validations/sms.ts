@@ -25,7 +25,8 @@ export const createSmsCampaignSchema = z.object({
 export type CreateSmsCampaignValues = z.infer<typeof createSmsCampaignSchema>
 
 export const updateSurveySettingsSchema = z.object({
-  enableSurvey: z.boolean(),
+  enableSurvey: z.boolean().optional(),
+  surveyShareTemplate: z.string().trim().min(1, 'قالب نمی‌تواند خالی باشد').optional(),
 })
 
 export type UpdateSurveySettingsValues = z.infer<typeof updateSurveySettingsSchema>

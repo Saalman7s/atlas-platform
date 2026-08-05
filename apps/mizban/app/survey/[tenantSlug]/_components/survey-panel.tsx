@@ -32,7 +32,7 @@ function StarRating({ value, onChange, max = 5 }: { value: number; onChange: (v:
   )
 }
 
-export function SurveyPanel({ tenantSlug, refCode }: { tenantSlug: string; refCode?: string }) {
+export function SurveyPanel({ tenantSlug, refCode, eventSlug }: { tenantSlug: string; refCode?: string; eventSlug?: string }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [nationalCode, setNationalCode] = useState('')
   const [inputError, setInputError] = useState<string | null>(null)
@@ -63,7 +63,7 @@ export function SurveyPanel({ tenantSlug, refCode }: { tenantSlug: string; refCo
       const res = await fetch(`/api/public/survey/${tenantSlug}/lookup`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nationalCode: parsed.data, ref: refCode }),
+        body: JSON.stringify({ nationalCode: parsed.data, ref: refCode, eventSlug }),
       })
       const json = await res.json()
       if (!res.ok) {
@@ -92,6 +92,7 @@ export function SurveyPanel({ tenantSlug, refCode }: { tenantSlug: string; refCo
         body: JSON.stringify({
           nationalCode,
           ref: refCode,
+          eventSlug,
           overallScore,
           npsScore,
           wouldReturn,

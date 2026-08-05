@@ -93,6 +93,16 @@ enum VehicleType {
   MOTORCYCLE
 }
 
+// بازه‌ی ورود/خروج اعلامی هر گروه: روز + موقعیت نسبت به وعده‌های همان روز.
+// ترتیب درون هر روز: BEFORE_BREAKFAST < AFTER_BREAKFAST < AFTER_LUNCH < AFTER_DINNER
+// (نگاه کنید به lib/services/meal-service.ts برای منطق محاسبه‌ی حضور در هر وعده از روی این مقادیر).
+enum MealSlot {
+  BEFORE_BREAKFAST
+  AFTER_BREAKFAST
+  AFTER_LUNCH
+  AFTER_DINNER
+}
+
 enum LinkKind {
   REGISTER
   SURVEY
@@ -168,6 +178,9 @@ model TenantSettings {
   smsTemplates  Json    @default("{}")
   enableSurvey  Boolean @default(true)
 
+  // قالب متن اشتراک‌گذاری لینک نظرسنجی در شبکه‌های اجتماعی؛ متغیرها: {tenantName} {eventName} {startDate} {endDate} {surveyUrl}
+  surveyShareTemplate String @default("نظر شما برای ما ارزشمند است 🙏\nلطفاً نظرسنجی دوره «{eventName}» {tenantName} را تکمیل کنید:\n{surveyUrl}")
+
   tenant Tenant @relation(fields: [tenantId], references: [id])
 }
 
@@ -192,6 +205,8 @@ model Event {
   id        String      @id @default(cuid())
   tenantId  String
   name      String
+  // شناسه‌ی خوانا برای لینک عمومی نظرسنجی؛ از نام دوره با فاصله→خط‌تیره ساخته می‌شود (یکتا در سطح tenant)
+  slug      String?
   startDate DateTime
   endDate   DateTime
   cardStart Int         @default(100)
@@ -226,6 +241,7 @@ model Event {
   shortLinks      ShortLink[]
   smsCampaigns    SmsCampaign[]
 
+  @@unique([tenantId, slug])
   @@index([tenantId, status])
 }
 
@@ -238,6 +254,13 @@ model Group {
   note         String?
   createdById  String
   createdAt    DateTime @default(now())
+
+  // بازه‌ی ورود/خروج اعلامی گروه (BR جدید) — برای آمار حضور در وعده‌های غذایی/روزانه؛ nullable
+  // چون گروه‌های قدیمی‌تر یا ساخته‌شده از پذیرش این مقادیر را ندارند.
+  entryDate DateTime?
+  entrySlot MealSlot?
+  exitDate  DateTime?
+  exitSlot  MealSlot?
 
   event      Event     @relation(fields: [eventId], references: [id])
   supervisor Person?   @relation("GroupSupervisor", fields: [supervisorId], references: [id])
