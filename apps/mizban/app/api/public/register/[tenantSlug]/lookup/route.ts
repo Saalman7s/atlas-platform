@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { LinkKind, LinkEventType } from '@/lib/db'
+import { PersonStatus, LinkKind, LinkEventType } from '@/lib/db'
 import { registerLookupSchema } from '@/lib/validations/reception'
 import { findTenantBySlug } from '@/lib/services/tenant-service'
 import { getActiveEvent } from '@/lib/services/event-service'
@@ -27,10 +27,73 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
 
   const existing = await findGroupByNationalCode(tenant.id, event.id, parsed.data.nationalCode)
   if (existing) {
-    if (link) await recordLinkEvent(tenant.id, event.id, LinkKind.REGISTER, LinkEventType.FAIL, link.id, 'already-registered')
+    const supervisor = existing.supervisor
+    const status = supervisor?.status ?? null
+    // BR: ویرایش با کد ملی فقط تا قبل از پذیرش در محل مجاز است (بعد از ADMITTED دیگر خودسرویس نیست).
+    const canEdit = status === PersonStatus.REGISTERED && !!supervisor
+
+    if (link) {
+      await recordLinkEvent(
+        tenant.id,
+        event.id,
+        LinkKind.REGISTER,
+        canEdit ? LinkEventType.START : LinkEventType.FAIL,
+        link.id,
+        canEdit ? undefined : 'already-registered'
+      )
+    }
+
     return NextResponse.json({
       success: true,
-      data: { alreadyRegistered: true, status: (existing.supervisor as { status: string } | null)?.status ?? null },
+      data: {
+        alreadyRegistered: true,
+        status,
+        canEdit,
+        edit: canEdit && supervisor
+          ? {
+              firstName: supervisor.firstName,
+              lastName: supervisor.lastName,
+              gender: supervisor.gender,
+              mobile: supervisor.mobile ?? '',
+              province: supervisor.province ?? '',
+              city: supervisor.city ?? '',
+              address: supervisor.address ?? '',
+              idDocType: supervisor.idDocType,
+              entryDate: existing.entryDate ? existing.entryDate.toISOString().slice(0, 10) : '',
+              entrySlot: existing.entrySlot ?? '',
+              exitDate: existing.exitDate ? existing.exitDate.toISOString().slice(0, 10) : '',
+              exitSlot: existing.exitSlot ?? '',
+              members: existing.members
+                .filter((m) => !m.isSupervisor)
+                .map((m) => ({
+                  firstName: m.firstName,
+                  lastName: m.lastName,
+                  gender: m.gender,
+                  ageGroup: m.ageGroup,
+                  relationToSupervisor: m.relationToSupervisor ?? '',
+                  mobile: m.mobile ?? '',
+                  nationalCode: m.nationalCode ?? '',
+                })),
+              vehicles: existing.vehicles.map((v) =>
+                v.type === 'CAR'
+                  ? {
+                      type: 'CAR' as const,
+                      carLeftDigits: v.carLeftDigits ?? '',
+                      carLetter: v.carLetter ?? '',
+                      carRightDigits: v.carRightDigits ?? '',
+                      carRegionCode: v.carRegionCode ?? '',
+                      note: v.note ?? '',
+                    }
+                  : {
+                      type: 'MOTORCYCLE' as const,
+                      motoTopDigits: v.motoTopDigits ?? '',
+                      motoBottomDigits: v.motoBottomDigits ?? '',
+                      note: v.note ?? '',
+                    }
+              ),
+            }
+          : null,
+      },
     })
   }
 
@@ -46,7 +109,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
             firstName: latest.firstName,
             lastName: latest.lastName,
             gender: latest.gender,
-            ageGroup: latest.ageGroup,
             mobile: latest.mobile ?? '',
             province: latest.province ?? '',
             city: latest.city ?? '',

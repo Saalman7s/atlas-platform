@@ -23,7 +23,12 @@ export default async function RegisterPage({ params, searchParams }: PageProps) 
     <div className="space-y-5">
       <p className="text-center text-sm text-muted-foreground -mt-2">{tenant.name}</p>
       {event ? (
-        <RegisterPanel tenantSlug={tenantSlug} refCode={ref} />
+        <RegisterPanel
+          tenantSlug={tenantSlug}
+          refCode={ref}
+          eventStartDate={event.startDate.toISOString().slice(0, 10)}
+          eventEndDate={event.endDate.toISOString().slice(0, 10)}
+        />
       ) : (
         <Alert variant="warning">
           <AlertTitle>ثبت‌نام فعال نیست</AlertTitle>

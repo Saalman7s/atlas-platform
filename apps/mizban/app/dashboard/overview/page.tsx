@@ -9,6 +9,7 @@ import { getActiveEvent } from '@/lib/services/event-service'
 import { getSettings } from '@/lib/services/settings-service'
 import { DashboardStats } from './_components/dashboard-stats'
 import { MealCountTable } from './_components/meal-count-table'
+import { PlannedAttendanceTable } from './_components/planned-attendance-table'
 
 export default async function DashboardPage() {
   const user = await requireAuth()
@@ -46,6 +47,9 @@ export default async function DashboardPage() {
             </Suspense>
             <Suspense fallback={<Skeleton className="h-48 w-full" />}>
               <MealCountTable />
+            </Suspense>
+            <Suspense fallback={<Skeleton className="h-48 w-full" />}>
+              <PlannedAttendanceTable />
             </Suspense>
           </>
         )}

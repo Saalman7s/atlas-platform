@@ -93,6 +93,16 @@ enum VehicleType {
   MOTORCYCLE
 }
 
+// بازه‌ی ورود/خروج اعلامی هر گروه: روز + موقعیت نسبت به وعده‌های همان روز.
+// ترتیب درون هر روز: BEFORE_BREAKFAST < AFTER_BREAKFAST < AFTER_LUNCH < AFTER_DINNER
+// (نگاه کنید به lib/services/meal-service.ts برای منطق محاسبه‌ی حضور در هر وعده از روی این مقادیر).
+enum MealSlot {
+  BEFORE_BREAKFAST
+  AFTER_BREAKFAST
+  AFTER_LUNCH
+  AFTER_DINNER
+}
+
 enum LinkKind {
   REGISTER
   SURVEY
@@ -238,6 +248,13 @@ model Group {
   note         String?
   createdById  String
   createdAt    DateTime @default(now())
+
+  // بازه‌ی ورود/خروج اعلامی گروه (BR جدید) — برای آمار حضور در وعده‌های غذایی/روزانه؛ nullable
+  // چون گروه‌های قدیمی‌تر یا ساخته‌شده از پذیرش این مقادیر را ندارند.
+  entryDate DateTime?
+  entrySlot MealSlot?
+  exitDate  DateTime?
+  exitSlot  MealSlot?
 
   event      Event     @relation(fields: [eventId], references: [id])
   supervisor Person?   @relation("GroupSupervisor", fields: [supervisorId], references: [id])

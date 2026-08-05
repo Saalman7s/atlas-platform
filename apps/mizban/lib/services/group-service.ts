@@ -1,5 +1,6 @@
 import { db, CardStatus, PersonStatus } from '@/lib/db'
-import type { AddMemberValues, CreateGroupValues, UpdatePersonValues } from '@/lib/validations/reception'
+import type { AddMemberValues, CreateGroupValues, RegisterMemberValues, UpdatePersonValues } from '@/lib/validations/reception'
+import type { AddVehicleValues } from '@/lib/validations/vehicle'
 import { returnDepositsForPersons } from '@/lib/services/deposit-service'
 
 /**
@@ -51,7 +52,16 @@ export async function createGroupWithSupervisor(
     const code = (last?.code ?? 0) + 1
 
     const group = await tx.group.create({
-      data: { tenantId, eventId, code, createdById },
+      data: {
+        tenantId,
+        eventId,
+        code,
+        createdById,
+        entryDate: data.entryDate ? new Date(data.entryDate) : null,
+        entrySlot: data.entrySlot ?? null,
+        exitDate: data.exitDate ? new Date(data.exitDate) : null,
+        exitSlot: data.exitSlot ?? null,
+      },
     })
 
     const supervisor = await tx.person.create({
@@ -86,6 +96,121 @@ export async function createGroupWithSupervisor(
     })
 
     return updated
+  })
+}
+
+/**
+ * جبرانِ شکست مراحل بعد از createGroupWithSupervisor (عکس/اعضا/خودرو) در فرم ثبت‌نام عمومی —
+ * چون آن مراحل خارج از تراکنش createGroupWithSupervisor اجرا می‌شوند، اگر یکی شکست بخورد باید
+ * گروهِ نیمه‌ساخته پاک شود وگرنه هم داده‌ی یتیم می‌ماند و هم کد ملی برای تلاش دوباره قفل می‌شود.
+ */
+export async function deleteGroupCompletely(tenantId: string, eventId: string, groupId: string) {
+  await db.$transaction(async (tx) => {
+    await tx.vehicle.deleteMany({ where: { tenantId, eventId, groupId } })
+    await tx.person.deleteMany({ where: { tenantId, eventId, groupId } })
+    await tx.group.deleteMany({ where: { id: groupId, tenantId, eventId } })
+  })
+}
+
+function vehicleCreateData(v: AddVehicleValues) {
+  return v.type === 'CAR'
+    ? {
+        type: 'CAR' as const,
+        carLeftDigits: v.carLeftDigits,
+        carLetter: v.carLetter,
+        carRightDigits: v.carRightDigits,
+        carRegionCode: v.carRegionCode,
+        note: v.note || null,
+      }
+    : {
+        type: 'MOTORCYCLE' as const,
+        motoTopDigits: v.motoTopDigits,
+        motoBottomDigits: v.motoBottomDigits,
+        note: v.note || null,
+      }
+}
+
+/**
+ * ویرایش یک ثبت‌نام آنلاین که هنوز REGISTERED است (پیش از پذیرش در محل) — فرم عمومی ثبت‌نام
+ * با زدن مجدد کد ملی. کد ملی سرپرست (کلید جست‌وجو) تغییر نمی‌کند. اعضا و خودروها به‌جای
+ * merge کردن، جایگزین می‌شوند چون در این مرحله (پیش از پذیرش) هنوز کارت/تردد/امانتی به آن‌ها
+ * متصل نشده و بازسازی کامل از روی فرم ساده‌ترین راه صحیح نگه‌داشتن لیست است.
+ */
+export async function updateRegisteredGroup(
+  tenantId: string,
+  eventId: string,
+  groupId: string,
+  createdById: string,
+  supervisorData: Omit<CreateGroupValues, 'nationalCode'>,
+  members: RegisterMemberValues[],
+  vehicles: AddVehicleValues[]
+) {
+  return db.$transaction(async (tx) => {
+    const group = await tx.group.findFirst({ where: { id: groupId, tenantId, eventId }, include: { supervisor: true } })
+    if (!group?.supervisorId || !group.supervisor) throw new Error('NOT_FOUND: ثبت‌نامی یافت نشد')
+    if (group.supervisor.status !== PersonStatus.REGISTERED) {
+      throw new Error('این ثبت‌نام قبلاً پذیرش شده و دیگر از این فرم قابل ویرایش نیست')
+    }
+
+    await tx.person.update({
+      where: { id: group.supervisorId },
+      data: {
+        firstName: supervisorData.firstName,
+        lastName: supervisorData.lastName,
+        gender: supervisorData.gender,
+        ageGroup: supervisorData.ageGroup,
+        mobile: supervisorData.mobile,
+        province: supervisorData.province || null,
+        city: supervisorData.city || null,
+        address: supervisorData.address || null,
+        idDocType: supervisorData.idDocType,
+      },
+    })
+
+    await tx.group.update({
+      where: { id: groupId },
+      data: {
+        entryDate: supervisorData.entryDate ? new Date(supervisorData.entryDate) : null,
+        entrySlot: supervisorData.entrySlot ?? null,
+        exitDate: supervisorData.exitDate ? new Date(supervisorData.exitDate) : null,
+        exitSlot: supervisorData.exitSlot ?? null,
+      },
+    })
+
+    await tx.person.deleteMany({ where: { tenantId, eventId, groupId, isSupervisor: false } })
+    for (const member of members) {
+      await tx.person.create({
+        data: {
+          tenantId,
+          eventId,
+          groupId,
+          firstName: member.firstName,
+          lastName: member.lastName,
+          nationalCode: member.nationalCode,
+          gender: member.gender,
+          ageGroup: member.ageGroup,
+          relationToSupervisor: member.relationToSupervisor || null,
+          mobile: member.mobile || null,
+          isSupervisor: false,
+          status: PersonStatus.REGISTERED,
+          createdById,
+        },
+      })
+    }
+
+    await tx.vehicle.deleteMany({ where: { tenantId, eventId, groupId } })
+    for (const vehicle of vehicles) {
+      await tx.vehicle.create({ data: { tenantId, eventId, groupId, createdById, ...vehicleCreateData(vehicle) } })
+    }
+
+    return tx.group.findFirst({
+      where: { id: groupId },
+      include: {
+        supervisor: { include: { card: true } },
+        members: { include: { card: true }, orderBy: { createdAt: 'asc' } },
+        vehicles: { orderBy: { createdAt: 'asc' } },
+      },
+    })
   })
 }
 

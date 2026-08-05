@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { isValidNationalCode } from '@/lib/national-code'
+import { addVehicleSchema } from '@/lib/validations/vehicle'
 
 export const nationalCodeSchema = z
   .string()
@@ -12,6 +13,10 @@ export const lookupSchema = z.object({
 
 export type LookupValues = z.infer<typeof lookupSchema>
 
+export const mealSlotSchema = z.enum(['BEFORE_BREAKFAST', 'AFTER_BREAKFAST', 'AFTER_LUNCH', 'AFTER_DINNER'], {
+  error: 'انتخاب موقعیت الزامی است',
+})
+
 export const createGroupSchema = z.object({
   nationalCode: nationalCodeSchema,
   firstName: z.string().trim().min(2, 'نام باید حداقل ۲ کاراکتر باشد').max(50),
@@ -23,6 +28,10 @@ export const createGroupSchema = z.object({
   city: z.string().trim().max(100).optional().or(z.literal('')),
   address: z.string().trim().max(300).optional().or(z.literal('')),
   idDocType: z.enum(['NATIONAL_CARD', 'BIRTH_CERT', 'DRIVER_LICENSE', 'VEHICLE_CARD', 'OTHER']),
+  entryDate: z.string().optional(),
+  entrySlot: mealSlotSchema.optional(),
+  exitDate: z.string().optional(),
+  exitSlot: mealSlotSchema.optional(),
 })
 
 export type CreateGroupValues = z.infer<typeof createGroupSchema>
@@ -55,14 +64,66 @@ export const addMemberFormSchema = addMemberSchema.omit({ groupId: true })
 export type AddMemberFormValues = z.infer<typeof addMemberFormSchema>
 
 /**
- * فرم ثبت‌نام آنلاین (عمومی): سرپرست + آرایه‌ی اعضای گروه، بدون بخش خودرو (MVP).
+ * برای فرم ثبت‌نام آنلاین (عمومی)، برخلاف افزودن عضو دستی در پذیرش، کد ملی عضو الزامی است.
  */
-export const registerGroupSchema = createGroupSchema.extend({
-  members: z.array(addMemberFormSchema),
+export const registerMemberSchema = addMemberFormSchema.extend({
+  nationalCode: nationalCodeSchema,
+})
+
+export type RegisterMemberValues = z.infer<typeof registerMemberSchema>
+
+const photoDataUrlSchema = z
+  .string({ error: 'عکس سرپرست الزامی است' })
+  .regex(/^data:image\/jpe?g;base64,/, 'فرمت عکس نامعتبر است')
+
+const MEAL_SLOT_ORDER: Record<string, number> = {
+  BEFORE_BREAKFAST: 0,
+  AFTER_BREAKFAST: 1,
+  AFTER_LUNCH: 2,
+  AFTER_DINNER: 3,
+}
+
+/** بازه‌ی خروج نباید زودتر از بازه‌ی ورود باشد (روز یکسان: با ترتیب اسلات‌های داخل روز مقایسه می‌شود). */
+function validateEntryExitOrder(
+  data: { entryDate: string; entrySlot: string; exitDate: string; exitSlot: string },
+  ctx: z.RefinementCtx
+) {
+  const entry = new Date(data.entryDate).getTime()
+  const exit = new Date(data.exitDate).getTime()
+  const valid = exit > entry || (exit === entry && MEAL_SLOT_ORDER[data.exitSlot] >= MEAL_SLOT_ORDER[data.entrySlot])
+  if (!valid) {
+    ctx.addIssue({ code: 'custom', message: 'بازه‌ی خروج نمی‌تواند قبل از بازه‌ی ورود باشد', path: ['exitDate'] })
+  }
+}
+
+/**
+ * فرم ثبت‌نام آنلاین (عمومی): سرپرست + آرایه‌ی اعضای گروه + آرایه‌ی خودروها + بازه‌ی ورود/خروج.
+ * سرپرست نمی‌تواند زیر ۱۰ سال باشد؛ کد ملی اعضا، عکس سرپرست، و بازه‌ی ورود/خروج الزامی است.
+ */
+const registerGroupBaseSchema = createGroupSchema.extend({
+  ageGroup: z.literal('OVER_10'),
+  photoDataUrl: photoDataUrlSchema,
+  entryDate: z.string().min(1, 'تاریخ ورود الزامی است'),
+  entrySlot: mealSlotSchema,
+  exitDate: z.string().min(1, 'تاریخ خروج الزامی است'),
+  exitSlot: mealSlotSchema,
+  members: z.array(registerMemberSchema),
+  vehicles: z.array(addVehicleSchema).default([]),
   ref: z.string().optional(),
 })
 
-export type RegisterGroupValues = z.infer<typeof registerGroupSchema>
+export const registerGroupSchema = registerGroupBaseSchema.superRefine(validateEntryExitOrder)
+
+export type RegisterGroupValues = z.infer<typeof registerGroupBaseSchema>
+
+/**
+ * برای ویرایش یک ثبت‌نام قبلی (هنوز پذیرش‌نشده): عکس اختیاری است، فقط در صورت ارسال جایگزین می‌شود.
+ */
+export const registerGroupUpdateSchema = registerGroupBaseSchema
+  .extend({ photoDataUrl: photoDataUrlSchema.optional() })
+  .superRefine(validateEntryExitOrder)
+
+export type RegisterGroupUpdateValues = z.infer<typeof registerGroupUpdateSchema>
 
 export const registerLookupSchema = z.object({
   nationalCode: nationalCodeSchema,
