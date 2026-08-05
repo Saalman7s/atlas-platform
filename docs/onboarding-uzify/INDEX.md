@@ -15,10 +15,10 @@
 |------|-------|
 | [`README.md`](./README.md) | معرفی، اجزا، نقشه‌ی دامنه |
 | [`ROADMAP.md`](./ROADMAP.md) | وضعیت فعلی و ترتیب کار |
-| [`architecture/OVERVIEW.md`](./architecture/OVERVIEW.md) | معماری cross-app، CORS (الگوی shaback)، session handoff |
-| [`tasks/TASKS.md`](./tasks/TASKS.md) | چک‌لیست دقیق UZ-01 تا UZ-07 |
+| [`architecture/OVERVIEW.md`](./architecture/OVERVIEW.md) | معماری cross-app، CORS (الگوی shaback)، session handoff، محل لایه‌ی AI، سه مسیر ساخت سایت |
+| [`tasks/TASKS.md`](./tasks/TASKS.md) | چک‌لیست دقیق UZ-01 تا UZ-30، در شش فاز |
 | [`deployment/CHECKLIST.md`](./deployment/CHECKLIST.md) | دامنه/SSL/env/docker/smoke test |
 
 ---
 
-**آخرین به‌روزرسانی:** ۱۴۰۵/۰۵/۱۲
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۵/۱۴

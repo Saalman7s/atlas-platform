@@ -1,6 +1,6 @@
 # Onboarding Uzify
 
-اپ ورودی/آنبوردینگ محصول Uzify (برند بازار aatilis-panel) — معرفی محصول، ثبت‌نام، انتخاب نوع سایت، و گرفتن اطلاعات اولیه، قبل از تحویل کاربر به `aatilis-panel` برای مدیریت مستمر.
+اپ ورودی/آنبوردینگ محصول Uzify (برند بازار aatilis-panel) — معرفی محصول، ثبت‌نام، انتخاب **مسیر ساخت سایت**، گرفتن brief کسب‌وکار، و تحویل کاربر به `aatilis-panel` برای ساخت و مدیریت مستمر.
 
 > این اپ هنوز ساخته نشده — این پوشه، مسیر پیاده‌سازی و تصمیمات معماری را *قبل از* شروع کد مستند می‌کند تا در چند session پیش برویم بدون از دست دادن context.
 
@@ -12,28 +12,48 @@
 
 پیشوند `onboarding-` برای همه‌ی این نوع appها استفاده می‌شود (نه `landing-`، چون فقط صفحه‌ی ثابت نیست — کل قیف ثبت‌نام تا تحویل به پنل را هم شامل می‌شود)، تا در آینده وکیل‌یار (`onboarding-vakilyar`) و مشابه همین الگو را دنبال کنند.
 
+## Scope — سه مسیر ساخت سایت
+
+قیف onboarding حول سه مسیر ساخته می‌شود. **هر سه در UI از روز اول دیده می‌شوند**، ولی فقط مسیر اول در MVP واقعاً کار می‌کند:
+
+| مسیر | زیرساخت | وضعیت MVP |
+|------|---------|-----------|
+| **۱. وردپرس** | provisioning واقعی aaPanel (`lib/site-provision.ts` — end-to-end تست‌شده) | ✅ کار می‌کند |
+| **۲. کدنویسی اختصاصی** | هاستینگ container ای (هنوز وجود ندارد — جهت‌گیری در [`architecture/OVERVIEW.md`](./architecture/OVERVIEW.md#مسیر-۲--کدنویسی-اختصاصی-جهت-گیری-نه-اسپک-کامل)) | 🕓 «به‌زودی» + فرم لید |
+| **۳. Migration** | بازاستفاده از backup/restore واقعی موجود (`services/backup-service.ts`) | 🕓 «به‌زودی» + فرم لید |
+
+روی مسیر ۱، لایه‌ی AI به‌صورت تدریجی اضافه می‌شود:
+
+1. **ساخت با AI** — کاربر نوع کسب‌وکارش را می‌گوید → AI ساختار صفحات + محتوای فارسی + انتخاب قالب را تولید می‌کند و روی همان وردپرس واقعی می‌نشاند.
+2. **ویرایش با AI** — بعد از ساخت، تغییر محتوا/چیدمان از طریق گفتگو، نه فقط ویرایشگر دستی وردپرس.
+3. **دستیار AI هر سایت** — چت اختصاصی برای سوال/تغییر/عیب‌یابی سایت.
+
+**نکته‌ی مهم معماری:** هیچ‌کدام از این سه در `onboarding-uzify` اجرا نمی‌شوند. onboarding فقط brief را جمع می‌کند؛ اجرای AI در `aatilis-panel` است (تنها جایی که DB، session، SSH و کلاینت aaPanel دارد). دلیل کامل در [`architecture/OVERVIEW.md`](./architecture/OVERVIEW.md#لایه-ی-ai-کجا-زندگی-می-کند).
+
 ## اجزا (برنامه‌ریزی‌شده)
 
 | بخش | مسیر | تکنولوژی | Port | وضعیت |
 |-----|------|----------|------|-------|
-| اپلیکیشن | `apps/onboarding-uzify` | Next.js (سبک، بدون auth/DB خودش) | TBD | ساخته نشده |
-| Backend واقعی | همان API های `aatilis-panel` (instance روی `panel.uzify.ir`) | — | — | موجود |
+| اپلیکیشن | `apps/onboarding-uzify` | Next.js (سبک، بدون auth/DB خودش) | dev `3007` / prod `3017` | ساخته نشده |
+| Backend واقعی | همان API های `aatilis-panel` (instance روی `panel.uzify.ir`) | — | 3016 | موجود |
+| لایه‌ی AI | `packages/aatilis/ai-site` (mount شده در پنل، پشت feature flag) | — | — | ساخته نشده |
 
-**هیچ دیتابیس/Prisma schema اختصاصی ندارد.** این اپ فقط رابط کاربری جلوی API های موجود `aatilis-panel` است (signup، ساخت سایت، پلن‌ها). داده‌ای تکراری ذخیره نمی‌شود.
+**هیچ دیتابیس/Prisma schema اختصاصی ندارد.** این اپ فقط رابط کاربری جلوی API های موجود `aatilis-panel` است (register، ساخت سایت، پلن‌ها). داده‌ای تکراری ذخیره نمی‌شود — از جمله state جاب‌های AI، که در دیتابیس پنل می‌ماند و onboarding فقط با token آن را poll می‌کند.
 
 ## نقشه‌ی دامنه
 
 | دامنه | نقش | وضعیت |
 |-------|-----|-------|
-| `uzify.ir` | این اپ (مارکتینگ + ثبت‌نام + wizard اولیه) | DNS/SSL واقعی آماده (UZ-01)؛ فعلاً موقتاً به همون `aatilis-panel` proxy می‌شه تا UZ-02/UZ-04 |
+| `uzify.ir` | این اپ (مارکتینگ + ثبت‌نام + wizard اولیه) | DNS/SSL واقعی آماده (UZ-01)؛ فعلاً موقتاً به همون `aatilis-panel` proxy می‌شه تا UZ-04 |
 | `panel.uzify.ir` | نمونه‌ی `aatilis-panel` برای مدیریت مستمر (جایگزین `panel.aatilis.ir` که حذف شده) | **راه‌اندازی شد** (UZ-01) — site واقعی در aaPanel، SSL واقعی، proxy به پورت 3016 |
+| `*.uzify.site` (پیشنهادی) | زیردامنه‌ی سایت‌های ساخته‌شده‌ی مشتری | **باز — بلاکر MVP** (UZ-05) |
 | `aatilis.ir` | آژانس/بلاگ قدیمی — کاملاً جدا، دست‌نخورده | فعال |
 
 ## مستندات
 
 | فایل | محتوا |
 |------|-------|
-| [`ROADMAP.md`](./ROADMAP.md) | وضعیت فعلی و ترتیب کار |
-| [`architecture/OVERVIEW.md`](./architecture/OVERVIEW.md) | معماری cross-app: CORS، session handoff، تصمیم‌های فنی |
-| [`tasks/TASKS.md`](./tasks/TASKS.md) | چک‌لیست دقیق برای session‌های بعدی |
+| [`ROADMAP.md`](./ROADMAP.md) | وضعیت فعلی و ترتیب فازها |
+| [`architecture/OVERVIEW.md`](./architecture/OVERVIEW.md) | معماری cross-app: CORS، session handoff، محل لایه‌ی AI، سه مسیر |
+| [`tasks/TASKS.md`](./tasks/TASKS.md) | چک‌لیست دقیق برای session‌های بعدی (UZ-01 …) |
 | [`deployment/CHECKLIST.md`](./deployment/CHECKLIST.md) | دامنه/SSL/env/docker |

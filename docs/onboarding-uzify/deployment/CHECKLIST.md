@@ -1,39 +1,54 @@
 # Onboarding Uzify — Deployment Checklist
 
-> این چک‌لیست هنوز اجرا نشده — همراه با [`../tasks/TASKS.md`](../tasks/TASKS.md) پیش برو.
+> همراه با [`../tasks/TASKS.md`](../tasks/TASKS.md) پیش برو. آیتم‌های ✅ واقعاً انجام و تایید شده‌اند.
 
 ## دامنه‌ها
 
 - [x] `uzify.ir` — site واقعی در aaPanel (id=87)؛ DNS واقعی از طریق آروان‌کلود به `193.151.145.132` وصل شد
 - [x] `panel.uzify.ir` — از طریق API رسمی aaPanel ثبت شد (id=88, `project_type=proxy`)؛ SSL واقعی (Let's Encrypt) صادر شد
 - [x] هر دو از طریق **site management خود aaPanel** ثبت شدن (نه فایل conf دستی) — درس گرفته‌شده از حذف خودکار `panel.aatilis.ir` رعایت شد
+- [ ] **retarget پروکسی `uzify.ir` از `127.0.0.1:3016` به `127.0.0.1:3017`** — فقط همراه با اولین deploy واقعی onboarding (UZ-04). با `site?action=CreateProxy` و **`type=1`** (نه `0` — با `0` فایل proxy خالی ساخته می‌شود)
+- [ ] **دامنه‌ی wildcard سایت‌های مشتری** (UZ-05) — `*.<domain>` → `193.151.145.132` + SSL wildcard از طریق DNS-01. بدون این، سایت تحویل‌شده به مشتری اصلاً باز نمی‌شود
+- [ ] هر DNS را با resolver عمومی چک کن: `dig +short <domain> @8.8.8.8` (چک روی خود سرور production نتیجه‌ی گمراه‌کننده می‌دهد — درس UZ-01)
 
-## Env (aatilis-panel — فقط تغییرات لازم)
+## Env (aatilis-panel)
 
 - [x] `AATILIS_NEXTAUTH_URL` از `https://panel.aatilis.ir` (دیگر معتبر نبود) به `https://panel.uzify.ir` تغییر کرد
 - [x] بعد از تغییر، فقط `docker compose up -d` با env جدید انجام شد — بدون rebuild image
+- [x] `CORS_ALLOWED_ORIGINS` (comma-separated) — برای origin های اضافه مثل dev؛ `https://uzify.ir` در کد هاردکد است و به این env نیاز ندارد
+- [ ] **`AATILIS_PANEL_BASE_DOMAIN`** (UZ-05) — پیش‌فرض کد `aatilis.ir` است. تا ست نشود، سایت مشتری روی دامنه‌ی آژانس قدیمی ساخته می‌شود
+- [ ] `SSH_HOST` / `SSH_USER` / `SSH_PORT` / `SSH_PRIVATE_KEY` — بدون این‌ها `POST /api/sites` فقط رکورد `PENDING` می‌سازد و نصب واقعی انجام نمی‌شود. کاربر SSH باید بتواند بدون پسورد `sudo btpython …` اجرا کند
+- [ ] (فاز ۲) `AATILIS_AI_SITE_ENABLED` — پیش‌فرض خاموش؛ فقط روی instance های Uzify روشن می‌شود
+- [ ] (فاز ۲) کلید/base URL provider مدل — **فقط سمت پنل**، هرگز با پیشوند `NEXT_PUBLIC_`
 
 ## Env (onboarding-uzify — وقتی ساخته شد)
 
-- [ ] `NEXT_PUBLIC_PANEL_API_BASE_URL=https://panel.uzify.ir` (یا نام مشابه) — برای این‌که فرانت بدونه API کجاست
-- [ ] بدون نیاز به `DATABASE_URL`، `NEXTAUTH_SECRET`، یا هر env مرتبط با auth/DB
+- [ ] `NEXT_PUBLIC_PANEL_API_BASE_URL=https://panel.uzify.ir` — برای این‌که فرانت بدونه API کجاست
+- [ ] بدون `DATABASE_URL`، `NEXTAUTH_SECRET`، یا هر env مرتبط با auth/DB
+- [ ] **هیچ کلید AI ای در این اپ نیست** — کل اجرای AI در پنل است (تصمیم `architecture/OVERVIEW.md`)
 
 ## CORS (روی aatilis-panel)
 
-- [ ] Origin مجاز: `https://uzify.ir` (prod)، `http://localhost:<port onboarding dev>` (dev)
-- [ ] `Access-Control-Allow-Credentials: true`
-- [ ] پاسخ صحیح به `OPTIONS` preflight برای `/api/auth/signup`, `/api/auth/register`, `/api/sites`
+- [x] Origin مجاز: `https://uzify.ir` (هاردکد) + `CORS_ALLOWED_ORIGINS` برای dev
+- [x] `Access-Control-Allow-Credentials: true`، هرگز `*`
+- [x] پاسخ صحیح به `OPTIONS` preflight برای `/api/auth/signup`, `/api/auth/register`, `/api/sites`
+- [ ] هر endpoint عمومی جدید (waitlist در UZ-09، وضعیت جاب در UZ-15، preview در UZ-20) باید **هم به `CORS_API_ROUTES` و هم به `matcher`** در `middleware.ts` اضافه شود — وگرنه preflight بی‌صدا fail می‌شود
 
-## Docker/Build (وقتی onboarding-uzify ساخته شد)
+## Docker/Build (UZ-04)
 
 - [ ] target جدید در `docker/docker-bake.hcl`
-- [ ] profile جدید در `docker-compose.prod.yml` (بدون db/redis — استاتیک)
-- [ ] `scripts/deploy/turbo-build.sh` و `scripts/deploy/deploy.sh` — اضافه کردن `onboarding-uzify` به لیست appهای معتبر (`VALID_SERVICES`/`case "$APP"`)
+- [ ] profile جدید در `docker-compose.prod.yml` — بدون db/redis، bind به `127.0.0.1:3017:3000`
+- [ ] سرویس dev در `docker-compose.dev.yml` روی پورت **`3007`** (`3002`–`3006` اشغال است)
+- [ ] `scripts/deploy/turbo-build.sh` و `scripts/deploy/deploy.sh` — افزودن `onboarding-uzify` به `VALID_SERVICES`/`case "$APP"`
+- [ ] `/api/health` در خود اپ (healthcheck در compose به آن نیاز دارد — الگوی بقیه‌ی اپ‌ها)
 
-## Smoke Test (بعد از هر مرحله)
+## Smoke Test
 
 - [x] `https://panel.uzify.ir/api/health` → 200
-- [x] `https://panel.uzify.ir/signin` → 200 (فرم لاگین لود می‌شه؛ لاگین واقعی با پسورد فعلی کاربر تست نشده چون پسورد seed قدیمی دیگه معتبر نیست)
-- [ ] `https://uzify.ir` → صفحه‌ی مارکتینگ (بعد از UZ-04/UZ-05)
-- [ ] ثبت‌نام واقعی از `uzify.ir` → `User` واقعی در `aatilis_db` ساخته بشه
-- [ ] بعد از ثبت‌نام → redirect درست به `panel.uzify.ir`
+- [x] `https://panel.uzify.ir/signin` → 200
+- [ ] `https://uzify.ir` → صفحه‌ی مارکتینگ onboarding (نه پنل) — بعد از UZ-04/UZ-06
+- [ ] ثبت‌نام واقعی از `uzify.ir` → `User` **و** `Subscription` در `aatilis_db` (اگر `Subscription` ساخته نشد یعنی به‌جای `register` از `signup` استفاده شده)
+- [ ] handoff → لاگین در `panel.uzify.ir` → صفحه‌ی ساخت سایت با فیلدهای پرشده
+- [ ] `Site` با `status = ACTIVE` (نه `PENDING` که یعنی SSH ست نیست، نه `FAILED`)
+- [ ] زیردامنه‌ی سایت ساخته‌شده در مرورگر با HTTPS باز شود
+- [ ] کل قیف روی موبایل واقعی (نه فقط devtools)
