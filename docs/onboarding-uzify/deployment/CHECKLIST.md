@@ -7,7 +7,7 @@
 - [x] `uzify.ir` — site واقعی در aaPanel (id=87)؛ DNS واقعی از طریق آروان‌کلود به `193.151.145.132` وصل شد
 - [x] `panel.uzify.ir` — از طریق API رسمی aaPanel ثبت شد (id=88, `project_type=proxy`)؛ SSL واقعی (Let's Encrypt) صادر شد
 - [x] هر دو از طریق **site management خود aaPanel** ثبت شدن (نه فایل conf دستی) — درس گرفته‌شده از حذف خودکار `panel.aatilis.ir` رعایت شد
-- [ ] **retarget پروکسی `uzify.ir` از `127.0.0.1:3016` به `127.0.0.1:3017`** — فقط همراه با اولین deploy واقعی onboarding (UZ-04). با `site?action=CreateProxy` و **`type=1`** (نه `0` — با `0` فایل proxy خالی ساخته می‌شود)
+- [x] **retarget پروکسی `uzify.ir` از `127.0.0.1:3016` به `127.0.0.1:3017`** — `site?action=CreateProxy` روی این site خاص HTTP 404 داد (site قدیمی‌تر با مکانیزم غیرمدولار پیکربندی شده بود، نه include-based مثل `panel.uzify.ir`)؛ به‌جاش `proxy_pass` مستقیماً در `uzify.ir.conf` با `sed` عوض شد — چون site خودش (id=87) از قبل درست در aaPanel ثبت شده، این کار ریسک حذف خودکار نداره
 - [ ] **دامنه‌ی wildcard سایت‌های مشتری** (UZ-05) — `*.<domain>` → `193.151.145.132` + SSL wildcard از طریق DNS-01. بدون این، سایت تحویل‌شده به مشتری اصلاً باز نمی‌شود
 - [ ] هر DNS را با resolver عمومی چک کن: `dig +short <domain> @8.8.8.8` (چک روی خود سرور production نتیجه‌ی گمراه‌کننده می‌دهد — درس UZ-01)
 
@@ -34,19 +34,19 @@
 - [x] پاسخ صحیح به `OPTIONS` preflight برای `/api/auth/signup`, `/api/auth/register`, `/api/sites`
 - [ ] هر endpoint عمومی جدید (waitlist در UZ-09، وضعیت جاب در UZ-15، preview در UZ-20) باید **هم به `CORS_API_ROUTES` و هم به `matcher`** در `middleware.ts` اضافه شود — وگرنه preflight بی‌صدا fail می‌شود
 
-## Docker/Build (UZ-04)
+## Docker/Build (UZ-04) ✅ انجام شد
 
-- [ ] target جدید در `docker/docker-bake.hcl`
-- [ ] profile جدید در `docker-compose.prod.yml` — بدون db/redis، bind به `127.0.0.1:3017:3000`
+- [x] `docker/prod/Dockerfile.static` (جدید، بدون Prisma) + target در `docker/docker-bake.hcl`
+- [x] profile در `docker-compose.prod.yml` — بدون db/redis، bind به `127.0.0.1:3017:3000`
 - [x] سرویس dev در `docker-compose.dev.yml` روی پورت **`3008`** (نه `3007` — `.claude/launch.json` از قبل آن را برای `payroll` رزرو کرده بود)
-- [ ] `scripts/deploy/turbo-build.sh` و `scripts/deploy/deploy.sh` — افزودن `onboarding-uzify` به `VALID_SERVICES`/`case "$APP"`
-- [ ] `/api/health` در خود اپ (healthcheck در compose به آن نیاز دارد — الگوی بقیه‌ی اپ‌ها)
+- [x] `scripts/deploy/turbo-build.sh` و `scripts/deploy/deploy.sh` — `onboarding-uzify` به `VALID_SERVICES`/`case "$APP"` اضافه شد
+- [x] `/api/health` در خود اپ
 
 ## Smoke Test
 
 - [x] `https://panel.uzify.ir/api/health` → 200
 - [x] `https://panel.uzify.ir/signin` → 200
-- [ ] `https://uzify.ir` → صفحه‌ی مارکتینگ onboarding (نه پنل) — بعد از UZ-04/UZ-06
+- [x] `https://uzify.ir` → صفحه‌ی مارکتینگ onboarding واقعی (نه پنل) — تایید شد با `curl`، هم `<title>` هم `/api/health` (`{"status":"ok","app":"onboarding-uzify"}`)
 - [ ] ثبت‌نام واقعی از `uzify.ir` → `User` **و** `Subscription` در `aatilis_db` (اگر `Subscription` ساخته نشد یعنی به‌جای `register` از `signup` استفاده شده)
 - [ ] handoff → لاگین در `panel.uzify.ir` → صفحه‌ی ساخت سایت با فیلدهای پرشده
 - [ ] `Site` با `status = ACTIVE` (نه `PENDING` که یعنی SSH ست نیست، نه `FAILED`)

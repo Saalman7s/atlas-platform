@@ -4,7 +4,7 @@
 
 ## وضعیت فعلی
 
-**UZ-01 و UZ-03 انجام شد، UZ-02 تقریباً کامل شد** (۱۴۰۵/۰۵/۱۳) — فقط یک آیتم عمداً به تعویق افتاده (retarget پروکسی `uzify.ir` به پورت `3017`، همراه با UZ-04 انجام می‌شه، نه زودتر). بقیه‌ی تسک‌ها هنوز شروع نشده. تصمیمات معماری (بدون DB، CORS الگوی shaback، ساب‌دامین `panel.` نه `app.`) قبلاً گرفته شده و در `architecture/OVERVIEW.md` ثبت شده — سراغش نرو دوباره تصمیم بگیری، فقط پیاده‌سازی کن.
+**UZ-01 تا UZ-04 انجام شد، UZ-06 بخشی انجام شد** (۱۴۰۵/۰۵/۱۵). `apps/onboarding-uzify` ساخته، deploy، و روی `uzify.ir` واقعی زنده است؛ `panel.uzify.ir` دست‌نخورده باقی مانده. تسک بعدی: **UZ-05 (دامنه‌ی wildcard سایت مشتری) — بلاکر واقعی MVP**، سپس UZ-07 (wizard ثبت‌نام). تصمیمات معماری (بدون DB، CORS الگوی shaback، ساب‌دامین `panel.` نه `app.`) قبلاً گرفته شده و در `architecture/OVERVIEW.md` ثبت شده — سراغش نرو دوباره تصمیم بگیری، فقط پیاده‌سازی کن.
 
 **بازنگری ۱۴۰۵/۰۵/۱۴:** scope از «لندینگ + ثبت‌نام» به «قیف سه‌مسیره با لایه‌ی AI» گسترش پیدا کرد. تسک‌های شروع‌نشده‌ی قبلی (مارکتینگ/wizard/handoff) شماره‌شان جابه‌جا شد تا یک بلاکر تازه‌کشف‌شده (UZ-05، دامنه‌ی سایت مشتری) جلوتر بیفتد. UZ-01 تا UZ-03 دست‌نخورده‌اند.
 
@@ -60,22 +60,22 @@
 
 ## 🟡 اولویت ۳ — اسکلت اپ و زیرساخت سایت مشتری
 
-### UZ-04 — ساخت و deploy واقعی `apps/onboarding-uzify`
+### UZ-04 — ساخت و deploy واقعی `apps/onboarding-uzify` ✅ انجام شد
 
 **چرا:** تا وقتی container روی 3017 بالا نیامده، نه retarget معنا دارد نه هیچ تست end-to-end ای ممکن است.
 
 **Checklist:**
 
-- [ ] Next.js پروژه‌ی سبک، بدون Prisma/دیتابیس اختصاصی، بدون NextAuth (فقط fetch به API های پنل)
-- [ ] `@atlas/ui` فقط برای توکن‌ها (رنگ/فونت/فاصله/دارک‌مود) و primitiveها؛ لوگو/فاویکون از `apps/aatilis-panel/public/media/app/*` به‌عنوان مرجع
-- [ ] RTL و فارسی از پایه (نه لایه‌ی اصلاحی)
-- [ ] `/api/health` ساده (چون healthcheck در `docker-compose.prod.yml` به آن نیاز دارد — الگوی بقیه‌ی اپ‌ها)
+- [x] Next.js پروژه‌ی سبک، بدون Prisma/دیتابیس اختصاصی، بدون NextAuth (فقط fetch به API های پنل)
+- [x] `@atlas/ui` فقط برای توکن‌ها (`css/config.reui.css` کپی‌شده از aatilis-panel) و primitiveها (Button/Card/Badge/Accordion)؛ لوگو/فاویکون از `apps/aatilis-panel/public/media/app/*`
+- [x] RTL و فارسی از پایه (`<html lang="fa" dir="rtl">` در layout، فونت Vazirmatn از `next/font/google`)
+- [x] `/api/health`
 - [x] پورت dev: **`3008`** — نه `3007` (فرض اولیه‌ی پلن اشتباه بود: `docker-compose.dev.yml` نشون می‌داد `3002`–`3006` اشغاله، ولی `.claude/launch.json` از قبل `3007` رو برای `payroll` رزرو کرده بود، حتی با این‌که پورت واقعی docker-compose پی‌رول `3003`ه. برای جلوگیری از هر ابهامی، `3008` انتخاب شد)
-- [ ] target جدید در `docker/docker-bake.hcl` + profile در `docker-compose.prod.yml` (بدون db/redis)
-- [ ] `onboarding-uzify` به `scripts/deploy/turbo-build.sh` و `scripts/deploy/deploy.sh` اضافه شود (`VALID_SERVICES`/`case "$APP"`)
-- [ ] `.claude/launch.json` برای پیش‌نمایش local dev
-- [ ] **deploy واقعی روی 3017، سپس retarget پروکسی `uzify.ir` از 3016 به 3017** (آیتم معوق UZ-02 — با `CreateProxy` و `type=1`)
-- [ ] تایید: `https://uzify.ir` صفحه‌ی اپ جدید را می‌دهد و `https://panel.uzify.ir` دست‌نخورده باقی مانده
+- [x] `docker/prod/Dockerfile.static` (جدید — چون Dockerfile مشترک همیشه Prisma می‌خواد) + target در `docker/docker-bake.hcl` + profile در `docker-compose.prod.yml` (بدون db/redis، پورت 3017) + سرویس dev در `docker-compose.dev.yml` (پورت 3008)
+- [x] `onboarding-uzify` به `scripts/deploy/turbo-build.sh` و `scripts/deploy/deploy.sh` اضافه شد (`VALID_SERVICES`/`case "$APP"`)
+- [x] `.claude/launch.json` برای پیش‌نمایش local dev
+- [x] **deploy واقعی روی 3017، سپس retarget پروکسی `uzify.ir` از 3016 به 3017** — با یک تفاوت نسبت به پلن اولیه: `site?action=CreateProxy` برای `uzify.ir` (برخلاف `panel.uzify.ir` در UZ-01) با HTTP 404 رد شد، چون این سایت قبلاً با یک مکانیزم دیگه (نه CreateProxy مدولار) پیکربندی شده بود — `proxy_pass` مستقیماً در `uzify.ir.conf` (که از قبل به‌عنوان site واقعی ثبت شده، id=87) با `sed` از 3016 به 3017 عوض شد؛ چون site خودش قبلاً درست ثبت شده بود (برخلاف `panel.aatilis.ir` قدیم)، این ویرایش مستقیم فایل ریسک «حذف خودکار» نداره
+- [x] تایید: `https://uzify.ir/api/health` → `{"status":"ok","app":"onboarding-uzify"}`، `https://panel.uzify.ir/api/health` دست‌نخورده و سالم مونده
 
 ### UZ-05 — دامنه‌ی سایت‌های مشتری (wildcard) — **بلاکر MVP**
 
