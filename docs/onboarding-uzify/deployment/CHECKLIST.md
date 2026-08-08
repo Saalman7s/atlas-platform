@@ -8,15 +8,15 @@
 - [x] `panel.uzify.ir` — از طریق API رسمی aaPanel ثبت شد (id=88, `project_type=proxy`)؛ SSL واقعی (Let's Encrypt) صادر شد
 - [x] هر دو از طریق **site management خود aaPanel** ثبت شدن (نه فایل conf دستی) — درس گرفته‌شده از حذف خودکار `panel.aatilis.ir` رعایت شد
 - [x] **retarget پروکسی `uzify.ir` از `127.0.0.1:3016` به `127.0.0.1:3017`** — `site?action=CreateProxy` روی این site خاص HTTP 404 داد (site قدیمی‌تر با مکانیزم غیرمدولار پیکربندی شده بود، نه include-based مثل `panel.uzify.ir`)؛ به‌جاش `proxy_pass` مستقیماً در `uzify.ir.conf` با `sed` عوض شد — چون site خودش (id=87) از قبل درست در aaPanel ثبت شده، این کار ریسک حذف خودکار نداره
-- [ ] **دامنه‌ی wildcard سایت‌های مشتری** (UZ-05) — `*.<domain>` → `193.151.145.132` + SSL wildcard از طریق DNS-01. بدون این، سایت تحویل‌شده به مشتری اصلاً باز نمی‌شود
-- [ ] هر DNS را با resolver عمومی چک کن: `dig +short <domain> @8.8.8.8` (چک روی خود سرور production نتیجه‌ی گمراه‌کننده می‌دهد — درس UZ-01)
+- [x] **دامنه‌ی wildcard سایت‌های مشتری** (UZ-05) — `*.uzify.ir` → `193.151.145.132` روی آروان‌کلود؛ تایید با `dig +short test123.uzify.ir @8.8.8.8`. **بدون SSL wildcard جداگانه** — هر سایت SSL خودش رو لحظه‌ی ساخت از طریق `wp_helper.py` می‌گیره (HTTP-01 عادی، چون هر زیردامنه جداگانه resolve می‌شه)
+- [x] هر DNS با resolver عمومی چک شد: `dig +short <domain> @8.8.8.8` (چک روی خود سرور production نتیجه‌ی گمراه‌کننده می‌دهد — درس UZ-01)
 
 ## Env (aatilis-panel)
 
 - [x] `AATILIS_NEXTAUTH_URL` از `https://panel.aatilis.ir` (دیگر معتبر نبود) به `https://panel.uzify.ir` تغییر کرد
 - [x] بعد از تغییر، فقط `docker compose up -d` با env جدید انجام شد — بدون rebuild image
 - [x] `CORS_ALLOWED_ORIGINS` (comma-separated) — برای origin های اضافه مثل dev؛ `https://uzify.ir` در کد هاردکد است و به این env نیاز ندارد
-- [ ] **`AATILIS_PANEL_BASE_DOMAIN`** (UZ-05) — پیش‌فرض کد `aatilis.ir` است. تا ست نشود، سایت مشتری روی دامنه‌ی آژانس قدیمی ساخته می‌شود
+- [x] **`AATILIS_PANEL_BASE_DOMAIN=uzify.ir`** (UZ-05) — در `.env.production` و `docker-compose.prod.yml` ست و تایید شد (`docker exec ... printenv`)
 - [ ] `SSH_HOST` / `SSH_USER` / `SSH_PORT` / `SSH_PRIVATE_KEY` — بدون این‌ها `POST /api/sites` فقط رکورد `PENDING` می‌سازد و نصب واقعی انجام نمی‌شود. کاربر SSH باید بتواند بدون پسورد `sudo btpython …` اجرا کند
 - [ ] (فاز ۲) `AATILIS_AI_SITE_ENABLED` — پیش‌فرض خاموش؛ فقط روی instance های Uzify روشن می‌شود
 - [ ] (فاز ۲) کلید/base URL provider مدل — **فقط سمت پنل**، هرگز با پیشوند `NEXT_PUBLIC_`
