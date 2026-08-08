@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import Link from 'next/link'
 import { toPng } from 'html-to-image'
 import { Bar, BarChart, CartesianGrid, XAxis, PieChart, Pie, Cell, RadialBarChart, RadialBar, PolarAngleAxis } from 'recharts'
 import {
@@ -495,7 +496,15 @@ export function ReportView({ eventId }: { eventId: string }) {
           <div id="report-print-area" className="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-7.5">
             {activeSections.includes('overview') && s.overview && (
               <Card className="h-full">
-                <CardHeader><SectionTitle icon={Users} color="primary" title={reportSectionLabels.overview} /></CardHeader>
+                <CardHeader>
+                  <SectionTitle icon={Users} color="primary" title={reportSectionLabels.overview} />
+                  <Button variant="outline" size="sm" className="no-print" asChild>
+                    <Link href={`/dashboard/guests?eventId=${eventId}`}>
+                      <Users className="me-1.5 size-3.5" />
+                      فهرست شرکت‌کنندگان
+                    </Link>
+                  </Button>
+                </CardHeader>
                 <CardContent className="space-y-5">
                   <div className="grid grid-cols-3 gap-3">
                     <StatBox label="کل میهمانان" value={Number(s.overview.totalPersons)} icon={Users} color="primary" />

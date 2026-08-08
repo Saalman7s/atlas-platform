@@ -24,6 +24,7 @@ export function usePlannedAttendance() {
 }
 
 export function usePersonsList(params: {
+  eventId?: string
   search: string
   status?: string
   gender?: string
@@ -42,6 +43,7 @@ export function usePersonsList(params: {
       const qs = new URLSearchParams({
         page: String(params.page),
         pageSize: String(params.pageSize),
+        ...(params.eventId ? { eventId: params.eventId } : {}),
         ...(params.search ? { search: params.search } : {}),
         ...(params.status ? { status: params.status } : {}),
         ...(params.gender ? { gender: params.gender } : {}),

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getTenantScope } from '@/lib/tenant-scope'
-import { getActiveEvent } from '@/lib/services/event-service'
+import { getActiveEvent, getEventOrThrow } from '@/lib/services/event-service'
 import { listPersons, isPersonSortField } from '@/lib/services/stats-service'
 import { PersonStatus, Gender, AgeGroup, PresenceStatus } from '@/lib/db'
 
@@ -8,10 +8,26 @@ export async function GET(req: NextRequest) {
   const { tenantId } = await getTenantScope()
   if (!tenantId) return NextResponse.json({ success: true, data: { items: [], total: 0 } })
 
-  const event = await getActiveEvent(tenantId)
-  if (!event) return NextResponse.json({ success: true, data: { items: [], total: 0 } })
-
   const { searchParams } = new URL(req.url)
+
+  // eventId=all یعنی افراد همه‌ی دوره‌ها؛ eventId=<id> یعنی همان دوره؛ بدون پارامتر یعنی دوره‌ی فعال (رفتار پیش‌فرض صفحه‌ی میهمانان)
+  const eventIdParam = searchParams.get('eventId')
+  let eventId: string | undefined
+  if (eventIdParam === 'all') {
+    eventId = undefined
+  } else if (eventIdParam) {
+    try {
+      const event = await getEventOrThrow(tenantId, eventIdParam)
+      eventId = event.id
+    } catch {
+      return NextResponse.json({ success: true, data: { items: [], total: 0 } })
+    }
+  } else {
+    const activeEvent = await getActiveEvent(tenantId)
+    if (!activeEvent) return NextResponse.json({ success: true, data: { items: [], total: 0 } })
+    eventId = activeEvent.id
+  }
+
   const search = searchParams.get('search') ?? undefined
   const statusParam = searchParams.get('status')
   const status = statusParam && statusParam in PersonStatus ? (statusParam as PersonStatus) : undefined
@@ -32,7 +48,7 @@ export async function GET(req: NextRequest) {
   const page = Math.max(1, Number(searchParams.get('page') ?? 1))
   const pageSize = Math.min(50, Math.max(1, Number(searchParams.get('pageSize') ?? 10)))
 
-  const result = await listPersons(tenantId, event.id, {
+  const result = await listPersons(tenantId, eventId, {
     search,
     status,
     gender,

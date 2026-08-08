@@ -199,9 +199,10 @@ function buildPersonOrderBy(sortBy: PersonSortField, sortOrder: 'asc' | 'desc') 
   }
 }
 
+/** eventId=undefined یعنی افراد همه‌ی دوره‌های این tenant (بدون محدودیت به یک دوره). */
 export async function listPersons(
   tenantId: string,
-  eventId: string,
+  eventId: string | undefined,
   params: {
     search?: string
     status?: PersonStatus
@@ -221,7 +222,7 @@ export async function listPersons(
 
   const where = {
     tenantId,
-    eventId,
+    ...(eventId ? { eventId } : {}),
     ...(status ? { status } : { status: { not: PersonStatus.CANCELLED } }),
     ...(gender ? { gender } : {}),
     ...(ageGroup ? { ageGroup } : {}),
@@ -244,7 +245,10 @@ export async function listPersons(
   const [items, total] = await Promise.all([
     db.person.findMany({
       where,
-      include: { group: { select: { id: true, code: true } }, card: { select: { number: true, status: true } } },
+      include: {
+        group: { select: { id: true, code: true, event: { select: { id: true, name: true } } } },
+        card: { select: { number: true, status: true } },
+      },
       orderBy: buildPersonOrderBy(sortBy, sortOrder),
       skip: (page - 1) * pageSize,
       take: pageSize,

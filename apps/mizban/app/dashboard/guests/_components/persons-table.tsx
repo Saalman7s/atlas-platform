@@ -63,7 +63,7 @@ interface PersonRow {
   idDocType: string | null
   createdAt: string
   photoUrl: string | null
-  group: { id: string; code: number }
+  group: { id: string; code: number; event?: { id: string; name: string } }
   card: { number: number } | null
   mobile: string | null
 }
@@ -108,7 +108,7 @@ function AdmitConfirmDialog({
 }
 
 
-export function PersonsTable() {
+export function PersonsTable({ eventId }: { eventId?: string } = {}) {
   const router = useRouter()
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [sorting, setSorting] = useState<SortingState>([{ id: 'createdAt', desc: true }])
@@ -130,6 +130,7 @@ export function PersonsTable() {
   }, [debouncedSearch, statusFilter, genderFilter, ageGroupFilter, cardFilter, supervisorFilter, presenceFilter])
 
   const { data, isLoading } = usePersonsList({
+    eventId,
     page: pagination.pageIndex + 1,
     pageSize: pagination.pageSize,
     search: debouncedSearch,
@@ -180,6 +181,18 @@ export function PersonsTable() {
       size: 80,
       enableSorting: true,
     },
+    ...(eventId === 'all'
+      ? [
+          {
+            id: 'event',
+            header: ({ column }) => <DataGridColumnHeader title="دوره" visibility column={column} />,
+            cell: ({ row }) => <span className="text-xs">{row.original.group.event?.name ?? '—'}</span>,
+            meta: { headerTitle: 'دوره', skeleton: <Skeleton className="h-4 w-24" /> },
+            size: 140,
+            enableSorting: false,
+          } satisfies ColumnDef<PersonRow>,
+        ]
+      : []),
     {
       accessorKey: 'mobile',
       id: 'mobile',
@@ -303,7 +316,7 @@ export function PersonsTable() {
       enableHiding: false,
       enableResizing: false,
     },
-  ], [router])
+  ], [router, eventId])
 
   const [columnOrder, setColumnOrder] = useState<string[]>(() => columns.map((col) => col.id as string))
 

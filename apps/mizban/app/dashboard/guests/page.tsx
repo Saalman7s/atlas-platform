@@ -5,22 +5,36 @@ import { Skeleton } from '@atlas/ui'
 import { Container } from '@atlas/ui'
 import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 import { Alert, AlertTitle, AlertDescription } from '@atlas/ui'
+import { EmptyState } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { requireAuth } from '@/lib/current-user'
-import { getActiveEvent } from '@/lib/services/event-service'
+import { getActiveEvent, getEventOrThrow } from '@/lib/services/event-service'
 import { getTenantOrThrow } from '@/lib/services/tenant-service'
 import { PersonsTable } from './_components/persons-table'
 
 export const metadata = { title: 'میهمانان' }
 
-export default async function GuestsPage() {
+interface PageProps {
+  searchParams: Promise<{ eventId?: string }>
+}
+
+export default async function GuestsPage({ searchParams }: PageProps) {
   const user = await requireAuth()
+  const { eventId: eventIdParam } = await searchParams
+
+  const showAllEvents = eventIdParam === 'all'
+  const specificEvent =
+    user.tenantId && eventIdParam && !showAllEvents ? await getEventOrThrow(user.tenantId, eventIdParam).catch(() => null) : null
 
   const [activeEvent, tenant] = await Promise.all([
-    user.tenantId ? getActiveEvent(user.tenantId) : null,
+    user.tenantId && !eventIdParam ? getActiveEvent(user.tenantId) : null,
     user.tenantId ? getTenantOrThrow(user.tenantId) : null,
   ])
+
+  const targetEvent = showAllEvents ? null : specificEvent ?? activeEvent
+  // برای eventId مشخص/all همیشه جدول را نشان بده؛ فقط حالت پیش‌فرض (بدون پارامتر) به دوره‌ی فعال نیاز دارد
+  const canShowTable = showAllEvents || (eventIdParam ? !!specificEvent : !!activeEvent)
 
   return (
     <>
@@ -29,10 +43,14 @@ export default async function GuestsPage() {
           <ToolbarHeading>
             <ToolbarTitle>میهمانان</ToolbarTitle>
             <p className="text-sm text-muted-foreground">
-              {activeEvent ? `فهرست افراد دوره‌ی جاری: ${activeEvent.name}` : 'خوش آمدید به سامانه میزبان'}
+              {showAllEvents
+                ? 'فهرست افراد همه‌ی دوره‌ها'
+                : targetEvent
+                  ? `فهرست افراد دوره‌ی: ${targetEvent.name}`
+                  : 'خوش آمدید به سامانه میزبان'}
             </p>
           </ToolbarHeading>
-          {user.tenantId && (
+          {user.tenantId && !eventIdParam && (
             <ToolbarActions>
               <Button variant="outline" size="sm" asChild>
                 <Link href="/dashboard/reception">
@@ -58,14 +76,17 @@ export default async function GuestsPage() {
             <AlertTitle>دسترسی به فهرست میهمانان</AlertTitle>
             <AlertDescription>فهرست میهمانان فقط برای کاربران یک مستأجر مشخص نمایش داده می‌شود.</AlertDescription>
           </Alert>
-        ) : !activeEvent ? (
-          <Alert variant="destructive">
-            <AlertTitle>دوره‌ی فعالی وجود ندارد</AlertTitle>
-            <AlertDescription>ابتدا از بخش «مدیریت دوره‌ها» یک دوره را فعال کنید.</AlertDescription>
-          </Alert>
+        ) : !canShowTable ? (
+          <EmptyState
+            illustration="2"
+            title="دوره‌ی فعالی وجود ندارد"
+            description="برای مشاهده‌ی فهرست میهمانان، ابتدا از بخش «مدیریت دوره‌ها» یک دوره را فعال کنید."
+            actionLabel="مدیریت دوره‌ها"
+            actionHref="/dashboard/events"
+          />
         ) : (
           <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-            <PersonsTable />
+            <PersonsTable eventId={showAllEvents ? 'all' : targetEvent?.id} />
           </Suspense>
         )}
       </Container>
