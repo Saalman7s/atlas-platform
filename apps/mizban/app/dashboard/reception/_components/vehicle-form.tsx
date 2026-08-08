@@ -92,7 +92,9 @@ export function VehicleForm({
       </div>
 
       <div className="space-y-1.5 max-w-sm">
-        <Label htmlFor="vehicleNote">توضیح (اختیاری)</Label>
+        <Label htmlFor="vehicleNote">
+          {type === 'CAR' ? 'نام خودرو' : 'مدل موتورسیکلت'} <span className="text-destructive">*</span>
+        </Label>
         <Input id="vehicleNote" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
 

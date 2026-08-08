@@ -1,14 +1,21 @@
 // Source: apps/mizban/app/dashboard/overview/_components/meal-count-table.tsx (همان الگو، برای آمار اعلامی گروه‌ها)
 'use client'
 
+import { useMemo } from 'react'
+import { ColumnDef, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import { toJalali } from '@atlas/persian-date'
-import { Card, CardContent, CardHeader, CardHeading, CardTitle } from '@atlas/ui'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@atlas/ui'
+import { Card, CardHeader, CardHeading, CardTitle, CardTable } from '@atlas/ui'
+import { DataGrid } from '@atlas/ui'
+import { DataGridColumnHeader } from '@atlas/ui'
+import { DataGridTable } from '@atlas/ui'
+import { ScrollArea, ScrollBar } from '@atlas/ui'
 import { Skeleton } from '@atlas/ui'
 import { usePlannedAttendance } from '@/hooks/use-dashboard'
 import type { PlannedDayStats } from '@/lib/services/stats-service'
 
-const MEAL_ORDER: { key: 'BREAKFAST' | 'LUNCH' | 'DINNER'; label: string }[] = [
+type MealKey = 'BREAKFAST' | 'LUNCH' | 'DINNER'
+
+const MEAL_ORDER: { key: MealKey; label: string }[] = [
   { key: 'BREAKFAST', label: 'صبحانه' },
   { key: 'LUNCH', label: 'ناهار' },
   { key: 'DINNER', label: 'شام' },
@@ -18,47 +25,64 @@ export function PlannedAttendanceTable() {
   const { data, isLoading } = usePlannedAttendance()
   const days: PlannedDayStats[] | undefined = data?.data
 
+  const columns = useMemo<ColumnDef<PlannedDayStats>[]>(
+    () => [
+      {
+        accessorKey: 'date',
+        id: 'date',
+        header: () => null,
+        cell: ({ row }) => <span className="font-medium">{toJalali(row.original.date)}</span>,
+        enableSorting: false,
+      },
+      ...MEAL_ORDER.map(
+        (m): ColumnDef<PlannedDayStats> => ({
+          id: m.key,
+          header: ({ column }) => <DataGridColumnHeader title={m.label} column={column} />,
+          cell: ({ row }) => {
+            const bucket = row.original.meals[m.key]
+            const groupList = bucket.groups.map((g) => `گروه ${g.code} (${g.supervisorName}): ${g.personCount} نفر`).join('\n')
+            return (
+              <span title={groupList || undefined}>
+                {bucket.count}
+                {bucket.groups.length > 0 && (
+                  <span className="text-muted-foreground text-xs"> ({bucket.groups.length} گروه)</span>
+                )}
+              </span>
+            )
+          },
+          meta: { headerClassName: 'text-center', cellClassName: 'text-center' },
+          enableSorting: false,
+        }),
+      ),
+    ],
+    [],
+  )
+
+  const table = useReactTable({
+    columns,
+    data: days ?? [],
+    getRowId: (row) => row.date,
+    getCoreRowModel: getCoreRowModel(),
+  })
+
   if (isLoading) return <Skeleton className="h-48 w-full" />
   if (!days || days.length === 0) return null
 
   return (
-    <Card>
-      <CardHeader>
-        <CardHeading>
-          <CardTitle>آمار روزانه‌ی حضور اعلامی (بر اساس بازه‌ی ورود/خروج گروه‌ها)</CardTitle>
-        </CardHeading>
-      </CardHeader>
-      <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>روز</TableHead>
-              {MEAL_ORDER.map((m) => (
-                <TableHead key={m.key} className="text-center">{m.label}</TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {days.map((day) => (
-              <TableRow key={day.date}>
-                <TableCell className="font-medium">{toJalali(day.date)}</TableCell>
-                {MEAL_ORDER.map((m) => {
-                  const bucket = day.meals[m.key]
-                  const groupList = bucket.groups.map((g) => `گروه ${g.code} (${g.supervisorName}): ${g.personCount} نفر`).join('\n')
-                  return (
-                    <TableCell key={m.key} className="text-center" title={groupList || undefined}>
-                      {bucket.count}
-                      {bucket.groups.length > 0 && (
-                        <span className="text-muted-foreground text-xs"> ({bucket.groups.length} گروه)</span>
-                      )}
-                    </TableCell>
-                  )
-                })}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+    <DataGrid table={table} recordCount={days.length}>
+      <Card>
+        <CardHeader>
+          <CardHeading>
+            <CardTitle>آمار روزانه‌ی حضور اعلامی (بر اساس بازه‌ی ورود/خروج گروه‌ها)</CardTitle>
+          </CardHeading>
+        </CardHeader>
+        <CardTable>
+          <ScrollArea>
+            <DataGridTable />
+            <ScrollBar orientation="horizontal" />
+          </ScrollArea>
+        </CardTable>
+      </Card>
+    </DataGrid>
   )
 }

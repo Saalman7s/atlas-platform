@@ -7,14 +7,14 @@ const carVehicleSchema = z.object({
   carLetter: z.enum(PLATE_LETTERS as [string, ...string[]], { message: 'حرف پلاک نامعتبر است' }),
   carRightDigits: z.string().regex(/^\d{3}$/, 'باید ۳ رقم باشد'),
   carRegionCode: z.string().regex(/^\d{2}$/, 'باید ۲ رقم باشد'),
-  note: z.string().trim().max(200).optional().or(z.literal('')),
+  note: z.string().trim().min(1, 'نام خودرو الزامی است').max(200),
 })
 
 const motorcycleVehicleSchema = z.object({
   type: z.literal('MOTORCYCLE'),
   motoTopDigits: z.string().regex(/^\d{3}$/, 'باید ۳ رقم باشد'),
   motoBottomDigits: z.string().regex(/^\d{5}$/, 'باید ۵ رقم باشد'),
-  note: z.string().trim().max(200).optional().or(z.literal('')),
+  note: z.string().trim().min(1, 'مدل موتورسیکلت الزامی است').max(200),
 })
 
 export const addVehicleSchema = z.discriminatedUnion('type', [carVehicleSchema, motorcycleVehicleSchema])

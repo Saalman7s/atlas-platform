@@ -164,9 +164,9 @@ export function VehiclesTable() {
     {
       accessorKey: 'note',
       id: 'note',
-      header: ({ column }) => <DataGridColumnHeader title="توضیح" visibility column={column} />,
+      header: ({ column }) => <DataGridColumnHeader title="نام / مدل" visibility column={column} />,
       cell: ({ row }) => <span className="text-xs text-muted-foreground">{row.original.note ?? '—'}</span>,
-      meta: { headerTitle: 'توضیح', skeleton: <Skeleton className="h-4 w-24" /> },
+      meta: { headerTitle: 'نام / مدل', skeleton: <Skeleton className="h-4 w-24" /> },
       size: 160,
       enableSorting: true,
     },

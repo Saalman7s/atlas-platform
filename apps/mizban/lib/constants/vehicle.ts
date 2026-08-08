@@ -1,6 +1,6 @@
 export const vehicleTypeLabels: Record<string, string> = {
   CAR: 'سواری',
-  MOTORCYCLE: 'موتورسیکلت',
+  MOTORCYCLE: 'موتور سیکلت',
 }
 
 /** حروف مجاز پلاک خودروی سواری ایران (به‌جز حروف اختصاصی دیپلمات/نظامی و غیره). */

@@ -11,6 +11,7 @@ import { Input } from '@atlas/ui'
 import { Label } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
+import { JalaliDatePicker } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { ProvinceCitySelect } from '@atlas/ui'
 import { CarPlateInput, MotorcyclePlateInput } from '@/components/common/plate-input'
@@ -482,13 +483,18 @@ export function RegisterPanel({
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="entryDate">روز ورود <span className="text-destructive">*</span></Label>
-                  <Input
-                    id="entryDate"
-                    type="date"
-                    dir="ltr"
-                    min={eventStartDate}
-                    max={eventEndDate}
-                    {...register('entryDate')}
+                  <Controller
+                    control={control}
+                    name="entryDate"
+                    render={({ field }) => (
+                      <JalaliDatePicker
+                        value={field.value}
+                        onChange={field.onChange}
+                        minDate={eventStartDate}
+                        maxDate={eventEndDate}
+                        error={!!errors.entryDate}
+                      />
+                    )}
                   />
                   <FieldError message={errors.entryDate?.message} />
                 </div>
@@ -514,13 +520,18 @@ export function RegisterPanel({
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="exitDate">روز خروج <span className="text-destructive">*</span></Label>
-                  <Input
-                    id="exitDate"
-                    type="date"
-                    dir="ltr"
-                    min={eventStartDate}
-                    max={eventEndDate}
-                    {...register('exitDate')}
+                  <Controller
+                    control={control}
+                    name="exitDate"
+                    render={({ field }) => (
+                      <JalaliDatePicker
+                        value={field.value}
+                        onChange={field.onChange}
+                        minDate={eventStartDate}
+                        maxDate={eventEndDate}
+                        error={!!errors.exitDate}
+                      />
+                    )}
                   />
                   <FieldError message={errors.exitDate?.message} />
                 </div>
@@ -551,181 +562,180 @@ export function RegisterPanel({
               <CardHeading>
                 <CardTitle>اعضای گروه</CardTitle>
               </CardHeading>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {fields.map((field, index) => (
+                <div key={field.id} className="space-y-3 rounded-md border border-border p-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm text-muted-foreground">عضو {index + 1}</p>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => remove(index)}>حذف</Button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <Label>نام</Label>
+                      <Input {...register(`members.${index}.firstName`)} />
+                      <FieldError message={errors.members?.[index]?.firstName?.message} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>نام‌خانوادگی</Label>
+                      <Input {...register(`members.${index}.lastName`)} />
+                      <FieldError message={errors.members?.[index]?.lastName?.message} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <Label>جنسیت</Label>
+                      <Controller
+                        control={control}
+                        name={`members.${index}.gender`}
+                        render={({ field }) => (
+                          <Select value={field.value} onValueChange={field.onChange}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {Object.entries(genderLabels).map(([value, label]) => (
+                                <SelectItem key={value} value={value}>{label}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>رده‌ی سنی</Label>
+                      <Controller
+                        control={control}
+                        name={`members.${index}.ageGroup`}
+                        render={({ field }) => (
+                          <Select value={field.value} onValueChange={field.onChange}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {Object.entries(ageGroupLabels).map(([value, label]) => (
+                                <SelectItem key={value} value={value}>{label}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <Label>نسبت با سرپرست</Label>
+                      <Input {...register(`members.${index}.relationToSupervisor`)} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>کد ملی <span className="text-destructive">*</span></Label>
+                      <Input inputMode="numeric" maxLength={10} dir="ltr" {...register(`members.${index}.nationalCode`)} />
+                      <FieldError message={errors.members?.[index]?.nationalCode?.message} />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>شماره تماس (اختیاری)</Label>
+                    <Input dir="ltr" placeholder="09xxxxxxxxx" {...register(`members.${index}.mobile`)} />
+                    <FieldError message={errors.members?.[index]?.mobile?.message} />
+                  </div>
+                </div>
+              ))}
               <Button type="button" variant="outline" size="sm" onClick={() => append(emptyMember)}>
                 <KeenIcon icon="plus" className="me-1 text-xs" />
                 افزودن عضو
               </Button>
-            </CardHeader>
-            {fields.length > 0 && (
-              <CardContent className="space-y-4">
-                {fields.map((field, index) => (
-                  <div key={field.id} className="space-y-3 rounded-md border border-border p-3">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm text-muted-foreground">عضو {index + 1}</p>
-                      <Button type="button" variant="ghost" size="sm" onClick={() => remove(index)}>حذف</Button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
-                        <Label>نام</Label>
-                        <Input {...register(`members.${index}.firstName`)} />
-                        <FieldError message={errors.members?.[index]?.firstName?.message} />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>نام‌خانوادگی</Label>
-                        <Input {...register(`members.${index}.lastName`)} />
-                        <FieldError message={errors.members?.[index]?.lastName?.message} />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
-                        <Label>جنسیت</Label>
-                        <Controller
-                          control={control}
-                          name={`members.${index}.gender`}
-                          render={({ field }) => (
-                            <Select value={field.value} onValueChange={field.onChange}>
-                              <SelectTrigger><SelectValue /></SelectTrigger>
-                              <SelectContent>
-                                {Object.entries(genderLabels).map(([value, label]) => (
-                                  <SelectItem key={value} value={value}>{label}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          )}
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>رده‌ی سنی</Label>
-                        <Controller
-                          control={control}
-                          name={`members.${index}.ageGroup`}
-                          render={({ field }) => (
-                            <Select value={field.value} onValueChange={field.onChange}>
-                              <SelectTrigger><SelectValue /></SelectTrigger>
-                              <SelectContent>
-                                {Object.entries(ageGroupLabels).map(([value, label]) => (
-                                  <SelectItem key={value} value={value}>{label}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          )}
-                        />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
-                        <Label>نسبت با سرپرست</Label>
-                        <Input {...register(`members.${index}.relationToSupervisor`)} />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>کد ملی <span className="text-destructive">*</span></Label>
-                        <Input inputMode="numeric" maxLength={10} dir="ltr" {...register(`members.${index}.nationalCode`)} />
-                        <FieldError message={errors.members?.[index]?.nationalCode?.message} />
-                      </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>شماره تماس (اختیاری)</Label>
-                      <Input dir="ltr" placeholder="09xxxxxxxxx" {...register(`members.${index}.mobile`)} />
-                      <FieldError message={errors.members?.[index]?.mobile?.message} />
-                    </div>
-                  </div>
-                ))}
-              </CardContent>
-            )}
+            </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
               <CardHeading>
-                <CardTitle>خودروها (اختیاری)</CardTitle>
+                <CardTitle>خودروها</CardTitle>
               </CardHeading>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {vehicleFields.map((field, index) => {
+                const vehicleType = watch(`vehicles.${index}.type`)
+                return (
+                  <div key={field.id} className="space-y-3 rounded-md border border-border p-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm text-muted-foreground">خودرو {index + 1}</p>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => removeVehicle(index)}>حذف</Button>
+                    </div>
+                    <div className="space-y-1.5 max-w-40">
+                      <Label>نوع خودرو</Label>
+                      <Select
+                        value={vehicleType}
+                        onValueChange={(v) =>
+                          setValue(
+                            `vehicles.${index}`,
+                            v === 'CAR'
+                              ? { type: 'CAR', carLeftDigits: '', carLetter: '', carRightDigits: '', carRegionCode: '', note: '' }
+                              : { type: 'MOTORCYCLE', motoTopDigits: '', motoBottomDigits: '', note: '' }
+                          )
+                        }
+                      >
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {Object.entries(vehicleTypeLabels).map(([value, label]) => (
+                            <SelectItem key={value} value={value}>{label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>شماره پلاک</Label>
+                      {vehicleType === 'CAR' ? (
+                        <Controller
+                          control={control}
+                          name={`vehicles.${index}`}
+                          render={({ field }) => {
+                            const v = field.value as Extract<EditVehicle, { type: 'CAR' }>
+                            return (
+                              <CarPlateInput
+                                leftDigits={v.carLeftDigits}
+                                letter={v.carLetter}
+                                rightDigits={v.carRightDigits}
+                                regionCode={v.carRegionCode}
+                                onChange={(next) => field.onChange({ type: 'CAR', ...next, note: v.note })}
+                              />
+                            )
+                          }}
+                        />
+                      ) : (
+                        <Controller
+                          control={control}
+                          name={`vehicles.${index}`}
+                          render={({ field }) => {
+                            const v = field.value as Extract<EditVehicle, { type: 'MOTORCYCLE' }>
+                            return (
+                              <MotorcyclePlateInput
+                                topDigits={v.motoTopDigits}
+                                bottomDigits={v.motoBottomDigits}
+                                onChange={(next) => field.onChange({ type: 'MOTORCYCLE', ...next, note: v.note })}
+                              />
+                            )
+                          }}
+                        />
+                      )}
+                      <FieldError
+                        message={
+                          (errors.vehicles?.[index] as unknown as { message?: string; carLeftDigits?: { message?: string } })
+                            ?.carLeftDigits?.message
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>
+                        {vehicleType === 'CAR' ? 'نام خودرو' : 'مدل موتورسیکلت'} <span className="text-destructive">*</span>
+                      </Label>
+                      <Input {...register(`vehicles.${index}.note`)} />
+                      <FieldError message={errors.vehicles?.[index]?.note?.message} />
+                    </div>
+                  </div>
+                )
+              })}
               <Button type="button" variant="outline" size="sm" onClick={() => appendVehicle(emptyCarVehicle)}>
                 <KeenIcon icon="plus" className="me-1 text-xs" />
                 افزودن خودرو
               </Button>
-            </CardHeader>
-            {vehicleFields.length > 0 && (
-              <CardContent className="space-y-4">
-                {vehicleFields.map((field, index) => {
-                  const vehicleType = watch(`vehicles.${index}.type`)
-                  return (
-                    <div key={field.id} className="space-y-3 rounded-md border border-border p-3">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm text-muted-foreground">خودرو {index + 1}</p>
-                        <Button type="button" variant="ghost" size="sm" onClick={() => removeVehicle(index)}>حذف</Button>
-                      </div>
-                      <div className="space-y-1.5 max-w-40">
-                        <Label>نوع خودرو</Label>
-                        <Select
-                          value={vehicleType}
-                          onValueChange={(v) =>
-                            setValue(
-                              `vehicles.${index}`,
-                              v === 'CAR'
-                                ? { type: 'CAR', carLeftDigits: '', carLetter: '', carRightDigits: '', carRegionCode: '', note: '' }
-                                : { type: 'MOTORCYCLE', motoTopDigits: '', motoBottomDigits: '', note: '' }
-                            )
-                          }
-                        >
-                          <SelectTrigger><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            {Object.entries(vehicleTypeLabels).map(([value, label]) => (
-                              <SelectItem key={value} value={value}>{label}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>شماره پلاک</Label>
-                        {vehicleType === 'CAR' ? (
-                          <Controller
-                            control={control}
-                            name={`vehicles.${index}`}
-                            render={({ field }) => {
-                              const v = field.value as Extract<EditVehicle, { type: 'CAR' }>
-                              return (
-                                <CarPlateInput
-                                  leftDigits={v.carLeftDigits}
-                                  letter={v.carLetter}
-                                  rightDigits={v.carRightDigits}
-                                  regionCode={v.carRegionCode}
-                                  onChange={(next) => field.onChange({ type: 'CAR', ...next, note: v.note })}
-                                />
-                              )
-                            }}
-                          />
-                        ) : (
-                          <Controller
-                            control={control}
-                            name={`vehicles.${index}`}
-                            render={({ field }) => {
-                              const v = field.value as Extract<EditVehicle, { type: 'MOTORCYCLE' }>
-                              return (
-                                <MotorcyclePlateInput
-                                  topDigits={v.motoTopDigits}
-                                  bottomDigits={v.motoBottomDigits}
-                                  onChange={(next) => field.onChange({ type: 'MOTORCYCLE', ...next, note: v.note })}
-                                />
-                              )
-                            }}
-                          />
-                        )}
-                        <FieldError
-                          message={
-                            (errors.vehicles?.[index] as unknown as { message?: string; carLeftDigits?: { message?: string } })
-                              ?.carLeftDigits?.message
-                          }
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>توضیح (اختیاری)</Label>
-                        <Input {...register(`vehicles.${index}.note`)} />
-                      </div>
-                    </div>
-                  )
-                })}
-              </CardContent>
-            )}
+            </CardContent>
           </Card>
 
           <div className="flex justify-end">
