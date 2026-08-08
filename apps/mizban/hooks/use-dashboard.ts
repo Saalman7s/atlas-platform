@@ -23,6 +23,17 @@ export function usePlannedAttendance() {
   })
 }
 
+export function useMealCountsByDay() {
+  return useQuery({
+    queryKey: ['dashboard', 'stats', 'meal-counts-by-day'],
+    queryFn: async () => {
+      const res = await fetch('/api/dashboard/stats/meal-counts-by-day')
+      if (!res.ok) throw new Error('خطا در دریافت آمار روزانه‌ی وعده‌های غذایی')
+      return res.json()
+    },
+  })
+}
+
 export function usePersonsList(params: {
   eventId?: string
   search: string

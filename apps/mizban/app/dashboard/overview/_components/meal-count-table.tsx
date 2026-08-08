@@ -1,17 +1,18 @@
-// Source: apps/mizban/app/dashboard/overview/_components/dashboard-stats.tsx (الگوی fetch از useDashboardStats)
+// Source: apps/mizban/app/dashboard/overview/_components/planned-attendance-table.tsx (همان الگو، برای آمار واقعیِ حضور بر اساس تردد گیت)
 'use client'
 
 import { useMemo } from 'react'
 import { ColumnDef, getCoreRowModel, useReactTable } from '@tanstack/react-table'
+import { toJalali } from '@atlas/persian-date'
 import { Card, CardHeader, CardHeading, CardTitle, CardTable } from '@atlas/ui'
 import { DataGrid } from '@atlas/ui'
 import { DataGridColumnHeader } from '@atlas/ui'
 import { DataGridTable } from '@atlas/ui'
 import { ScrollArea, ScrollBar } from '@atlas/ui'
 import { Skeleton } from '@atlas/ui'
-import { useDashboardStats } from '@/hooks/use-dashboard'
+import { useMealCountsByDay } from '@/hooks/use-dashboard'
+import type { MealCountDayStats } from '@/lib/services/stats-service'
 
-type MealBucket = { male: number; female: number; total: number }
 type MealKey = 'BREAKFAST' | 'LUNCH' | 'DINNER'
 
 const MEAL_ORDER: { key: MealKey; label: string }[] = [
@@ -20,45 +21,35 @@ const MEAL_ORDER: { key: MealKey; label: string }[] = [
   { key: 'DINNER', label: 'شام' },
 ]
 
-interface MealCountRow extends Record<MealKey, number> {
-  label: string
-  emphasize?: boolean
-}
-
 export function MealCountTable() {
-  const { data, isLoading } = useDashboardStats()
-  const mealCounts: Record<string, MealBucket> | undefined = data?.data?.mealCounts
+  const { data, isLoading } = useMealCountsByDay()
+  const days: MealCountDayStats[] | undefined = data?.data
 
-  const rows = useMemo<MealCountRow[]>(() => {
-    if (!mealCounts) return []
-    const forGender = (gender: 'male' | 'female' | 'total') =>
-      Object.fromEntries(MEAL_ORDER.map((m) => [m.key, mealCounts[m.key]?.[gender] ?? 0])) as Record<MealKey, number>
-    return [
-      { label: 'آقایان', ...forGender('male') },
-      { label: 'خانم‌ها', ...forGender('female') },
-      { label: 'جمع کل', emphasize: true, ...forGender('total') },
-    ]
-  }, [mealCounts])
-
-  const columns = useMemo<ColumnDef<MealCountRow>[]>(
+  const columns = useMemo<ColumnDef<MealCountDayStats>[]>(
     () => [
       {
-        accessorKey: 'label',
-        id: 'label',
+        accessorKey: 'date',
+        id: 'date',
         header: () => null,
-        cell: ({ row }) => (
-          <span className={row.original.emphasize ? 'font-semibold' : 'font-medium'}>{row.original.label}</span>
-        ),
+        cell: ({ row }) => <span className="font-medium">{toJalali(row.original.date)}</span>,
         enableSorting: false,
       },
       ...MEAL_ORDER.map(
-        (m): ColumnDef<MealCountRow> => ({
-          accessorKey: m.key,
+        (m): ColumnDef<MealCountDayStats> => ({
           id: m.key,
           header: ({ column }) => <DataGridColumnHeader title={m.label} column={column} />,
-          cell: ({ row }) => (
-            <span className={row.original.emphasize ? 'font-semibold' : undefined}>{row.original[m.key]}</span>
-          ),
+          cell: ({ row }) => {
+            const bucket = row.original.meals[m.key]
+            return (
+              <span title={`آقایان: ${bucket.male} | خانم‌ها: ${bucket.female}`}>
+                {bucket.total}
+                <span className="text-muted-foreground text-xs">
+                  {' '}
+                  ({bucket.male}/{bucket.female})
+                </span>
+              </span>
+            )
+          },
           meta: { headerClassName: 'text-center', cellClassName: 'text-center' },
           enableSorting: false,
         }),
@@ -69,16 +60,16 @@ export function MealCountTable() {
 
   const table = useReactTable({
     columns,
-    data: rows,
-    getRowId: (row) => row.label,
+    data: days ?? [],
+    getRowId: (row) => row.date,
     getCoreRowModel: getCoreRowModel(),
   })
 
   if (isLoading) return <Skeleton className="h-48 w-full" />
-  if (!mealCounts) return null
+  if (!days || days.length === 0) return null
 
   return (
-    <DataGrid table={table} recordCount={rows.length}>
+    <DataGrid table={table} recordCount={days.length}>
       <Card>
         <CardHeader>
           <CardHeading>

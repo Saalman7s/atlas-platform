@@ -1,5 +1,5 @@
-import { db, CardStatus, Gender, AgeGroup, PersonStatus, PresenceStatus } from '@/lib/db'
-import { getMealWindows, parseHHMM, isGroupPresentForMeal, eachDay, type MealSlotName } from '@/lib/services/meal-service'
+import { db, CardStatus, Gender, AgeGroup, PersonStatus, PresenceStatus, EntryDirection } from '@/lib/db'
+import { getMealWindows, parseHHMM, isGroupPresentForMeal, eachDay, type MealSlotName, type MealName } from '@/lib/services/meal-service'
 
 export async function getEventStats(tenantId: string, eventId: string) {
   const todayStart = new Date()
@@ -53,6 +53,7 @@ export async function getEventStats(tenantId: string, eventId: string) {
     admittedUnder10Count: byAdmittedAgeGroup.find((g) => g.ageGroup === AgeGroup.UNDER_10)?._count ?? 0,
     admittedOver10Count: byAdmittedAgeGroup.find((g) => g.ageGroup === AgeGroup.OVER_10)?._count ?? 0,
     registeredCount: byStatus.find((s) => s.status === PersonStatus.REGISTERED)?._count ?? 0,
+    tentativeCount: byStatus.find((s) => s.status === PersonStatus.TENTATIVE)?._count ?? 0,
     admittedCount: byStatus.find((s) => s.status === PersonStatus.ADMITTED)?._count ?? 0,
     exitedCount: byStatus.find((s) => s.status === PersonStatus.EXITED)?._count ?? 0,
     noShowCount: byStatus.find((s) => s.status === PersonStatus.NO_SHOW)?._count ?? 0,
@@ -72,43 +73,74 @@ export async function getEventStats(tenantId: string, eventId: string) {
 
 export type MealCountBucket = { male: number; female: number; total: number }
 
+export type MealCountDayStats = { date: string; meals: Record<MealName, MealCountBucket> }
+
 /**
- * تعداد لازم برای هر وعده به تفکیک جنسیت (برای برنامه‌ریزی آشپزخانه): فرد «حاضر در آن وعده»
- * حساب می‌شود اگر presenceStatus=INSIDE باشد یا presenceStatus=TEMP_OUT و expectedReturnAt
- * قبل از پایان بازه‌ی همان وعده (امروز) برگردد.
+ * آمار روزانه‌ی «واقعیِ» حضور در هر وعده (بر اساس تردد ثبت‌شده در گیت، نه اعلامِ ثبت‌نام) — برای
+ * برنامه‌ریزی آشپزخانه. presenceStatus/expectedReturnAt فقط وضعیت لحظه‌ی حاضر را نگه می‌دارند و
+ * برای روزهای گذشته کارایی ندارند؛ پس برای هر روزِ بازه‌ی دوره، حضورِ تاریخی از روی EntryLog
+ * بازسازی می‌شود. افرادی که بعداً EXITED شده‌اند هم لحاظ می‌شوند چون ممکن است در روزهای قبل از
+ * خروج نهایی حاضر بوده باشند.
  */
-export async function getMealCounts(tenantId: string, eventId: string) {
+export async function getMealCountsByDay(tenantId: string, eventId: string): Promise<MealCountDayStats[]> {
   const event = await db.event.findFirstOrThrow({ where: { id: eventId, tenantId } })
   const persons = await db.person.findMany({
-    where: { tenantId, eventId, status: PersonStatus.ADMITTED },
-    select: { gender: true, presenceStatus: true, expectedReturnAt: true },
+    where: { tenantId, eventId, status: { in: [PersonStatus.ADMITTED, PersonStatus.EXITED] } },
+    select: { id: true, gender: true },
   })
 
-  const windows = getMealWindows(event)
-  const now = new Date()
+  const entries = await db.entryLog.findMany({
+    where: { tenantId, eventId, personId: { in: persons.map((p) => p.id) } },
+    select: { personId: true, enteredAt: true, direction: true },
+    orderBy: { enteredAt: 'asc' },
+  })
 
-  const result: Record<'BREAKFAST' | 'LUNCH' | 'DINNER', MealCountBucket> = {
-    BREAKFAST: { male: 0, female: 0, total: 0 },
-    LUNCH: { male: 0, female: 0, total: 0 },
-    DINNER: { male: 0, female: 0, total: 0 },
+  // برای هر فرد، تاریخچه‌ی ورود/خروج به‌ترتیب زمانی (برای تعیین حضور در یک لحظه‌ی تاریخی مشخص).
+  const entriesByPerson = new Map<string, { enteredAt: Date; direction: EntryDirection }[]>()
+  for (const e of entries) {
+    if (!e.personId) continue
+    const list = entriesByPerson.get(e.personId)
+    if (list) list.push(e)
+    else entriesByPerson.set(e.personId, [e])
   }
 
-  for (const w of windows) {
-    const windowEnd = parseHHMM(w.end, now)
-    for (const person of persons) {
-      const present =
-        person.presenceStatus === PresenceStatus.INSIDE ||
-        (person.presenceStatus === PresenceStatus.TEMP_OUT &&
-          person.expectedReturnAt !== null &&
-          person.expectedReturnAt.getTime() <= windowEnd.getTime())
-      if (!present) continue
-      result[w.meal].total += 1
-      if (person.gender === Gender.MALE) result[w.meal].male += 1
-      else result[w.meal].female += 1
+  /** آیا فرد در لحظه‌ی `at` داخل مجموعه بوده؟ آخرین تردد قبل یا هم‌زمان با `at` را می‌یابد. */
+  function isPresentAt(personId: string, at: Date): boolean {
+    const list = entriesByPerson.get(personId)
+    if (!list) return false
+    let last: EntryDirection | null = null
+    for (const e of list) {
+      if (e.enteredAt.getTime() > at.getTime()) break
+      last = e.direction
     }
+    return last === EntryDirection.IN
   }
 
-  return result
+  const days = eachDay(event.startDate, event.endDate)
+  const windows = getMealWindows(event)
+
+  return days.map((day) => {
+    const dayResult: MealCountDayStats = {
+      date: day.toISOString().slice(0, 10),
+      meals: {
+        BREAKFAST: { male: 0, female: 0, total: 0 },
+        LUNCH: { male: 0, female: 0, total: 0 },
+        DINNER: { male: 0, female: 0, total: 0 },
+      },
+    }
+
+    for (const w of windows) {
+      const windowEnd = parseHHMM(w.end, day)
+      for (const person of persons) {
+        if (!isPresentAt(person.id, windowEnd)) continue
+        dayResult.meals[w.meal].total += 1
+        if (person.gender === Gender.MALE) dayResult.meals[w.meal].male += 1
+        else dayResult.meals[w.meal].female += 1
+      }
+    }
+
+    return dayResult
+  })
 }
 
 export type PlannedGroupInfo = { groupId: string; code: number; supervisorName: string; personCount: number }
