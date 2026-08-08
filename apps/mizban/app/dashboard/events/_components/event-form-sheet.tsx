@@ -2,7 +2,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   Sheet,
@@ -16,7 +16,9 @@ import { Button } from '@atlas/ui'
 import { Input } from '@atlas/ui'
 import { Label } from '@atlas/ui'
 import { JalaliDatePicker } from '@atlas/ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import { createEventSchema, type CreateEventValues } from '@/lib/validations/event'
+import { mealSlotLabels } from '@/lib/constants/meal'
 import { useCreateEvent, useUpdateEvent } from '@/hooks/use-events'
 
 function FieldError({ message }: { message?: string }) {
@@ -28,7 +30,9 @@ export type EventFormValues = {
   id?: string
   name: string
   startDate: string
+  startSlot: CreateEventValues['startSlot']
   endDate: string
+  endSlot: CreateEventValues['endSlot']
   cardStart: number
   cardCount: number
   breakfastStart: string
@@ -77,12 +81,14 @@ export function EventFormSheet({
   const isEdit = !!event?.id
   const meals = defaultMeals ?? FALLBACK_MEAL_DEFAULTS
 
-  const { register, handleSubmit, setValue, watch, reset, formState: { errors } } = useForm<CreateEventValues>({
+  const { register, handleSubmit, setValue, watch, reset, control, formState: { errors } } = useForm<CreateEventValues>({
     resolver: zodResolver(createEventSchema),
     defaultValues: {
       name: '',
       startDate: '',
+      startSlot: 'BEFORE_BREAKFAST',
       endDate: '',
+      endSlot: 'AFTER_DINNER',
       cardStart: defaultCardStart ?? 100,
       cardCount: defaultCardCount ?? 500,
       ...meals,
@@ -96,7 +102,9 @@ export function EventFormSheet({
           ? {
               name: event.name,
               startDate: event.startDate,
+              startSlot: event.startSlot,
               endDate: event.endDate,
+              endSlot: event.endSlot,
               cardStart: event.cardStart,
               cardCount: event.cardCount,
               breakfastStart: event.breakfastStart,
@@ -106,7 +114,16 @@ export function EventFormSheet({
               dinnerStart: event.dinnerStart,
               dinnerEnd: event.dinnerEnd,
             }
-          : { name: '', startDate: '', endDate: '', cardStart: defaultCardStart ?? 100, cardCount: defaultCardCount ?? 500, ...meals }
+          : {
+              name: '',
+              startDate: '',
+              startSlot: 'BEFORE_BREAKFAST',
+              endDate: '',
+              endSlot: 'AFTER_DINNER',
+              cardStart: defaultCardStart ?? 100,
+              cardCount: defaultCardCount ?? 500,
+              ...meals,
+            }
       )
     }
   }, [open, event, defaultCardStart, defaultCardCount, meals, reset])
@@ -135,15 +152,55 @@ export function EventFormSheet({
               <Input id="name" {...register('name')} placeholder="مثال: اربعین ۱۴۰۵" />
               <FieldError message={errors.name?.message} />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="startDate">تاریخ شروع <span className="text-destructive">*</span></Label>
-              <JalaliDatePicker value={watch('startDate')} onChange={(v) => setValue('startDate', v, { shouldValidate: true })} error={!!errors.startDate} />
-              <FieldError message={errors.startDate?.message} />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="startDate">تاریخ شروع <span className="text-destructive">*</span></Label>
+                <JalaliDatePicker value={watch('startDate')} onChange={(v) => setValue('startDate', v, { shouldValidate: true })} error={!!errors.startDate} />
+                <FieldError message={errors.startDate?.message} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="startSlot">موقعیت شروع <span className="text-destructive">*</span></Label>
+                <Controller
+                  control={control}
+                  name="startSlot"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(mealSlotLabels).map(([value, label]) => (
+                          <SelectItem key={value} value={value}>{label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                <FieldError message={errors.startSlot?.message} />
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="endDate">تاریخ پایان <span className="text-destructive">*</span></Label>
-              <JalaliDatePicker value={watch('endDate')} onChange={(v) => setValue('endDate', v, { shouldValidate: true })} error={!!errors.endDate} />
-              <FieldError message={errors.endDate?.message} />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="endDate">تاریخ پایان <span className="text-destructive">*</span></Label>
+                <JalaliDatePicker value={watch('endDate')} onChange={(v) => setValue('endDate', v, { shouldValidate: true })} error={!!errors.endDate} />
+                <FieldError message={errors.endDate?.message} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="endSlot">موقعیت پایان <span className="text-destructive">*</span></Label>
+                <Controller
+                  control={control}
+                  name="endSlot"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(mealSlotLabels).map(([value, label]) => (
+                          <SelectItem key={value} value={value}>{label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                <FieldError message={errors.endSlot?.message} />
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">

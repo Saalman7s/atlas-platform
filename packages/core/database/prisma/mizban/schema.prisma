@@ -208,7 +208,9 @@ model Event {
   // شناسه‌ی خوانا برای لینک عمومی نظرسنجی؛ از نام دوره با فاصله→خط‌تیره ساخته می‌شود (یکتا در سطح tenant)
   slug      String?
   startDate DateTime
+  startSlot MealSlot    @default(BEFORE_BREAKFAST)
   endDate   DateTime
+  endSlot   MealSlot    @default(AFTER_DINNER)
   cardStart Int         @default(100)
   cardEnd   Int
   status    EventStatus @default(DRAFT)

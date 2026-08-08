@@ -37,6 +37,7 @@ import {
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { useActivateEvent, useCloseEvent, useEventList } from '@/hooks/use-events'
 import { eventStatusLabels } from '@/lib/constants/event'
+import { mealSlotLabels } from '@/lib/constants/meal'
 import { EventStatusBadge } from './event-status-badge'
 import { EventFormSheet, type EventFormValues } from './event-form-sheet'
 
@@ -44,7 +45,9 @@ interface EventRow {
   id: string
   name: string
   startDate: string
+  startSlot: string
   endDate: string
+  endSlot: string
   cardStart: number
   cardEnd: number
   status: string
@@ -103,17 +106,25 @@ export function EventsTable() {
       accessorKey: 'startDate',
       id: 'startDate',
       header: ({ column }) => <DataGridColumnHeader title="شروع" visibility column={column} />,
-      cell: ({ row }) => <span className="text-xs text-muted-foreground">{toJalali(row.original.startDate)}</span>,
+      cell: ({ row }) => (
+        <span className="text-xs text-muted-foreground">
+          {toJalali(row.original.startDate)} — {mealSlotLabels[row.original.startSlot]}
+        </span>
+      ),
       meta: { headerTitle: 'شروع', skeleton: <Skeleton className="h-4 w-20" /> },
-      size: 110,
+      size: 160,
     },
     {
       accessorKey: 'endDate',
       id: 'endDate',
       header: ({ column }) => <DataGridColumnHeader title="پایان" visibility column={column} />,
-      cell: ({ row }) => <span className="text-xs text-muted-foreground">{toJalali(row.original.endDate)}</span>,
+      cell: ({ row }) => (
+        <span className="text-xs text-muted-foreground">
+          {toJalali(row.original.endDate)} — {mealSlotLabels[row.original.endSlot]}
+        </span>
+      ),
       meta: { headerTitle: 'پایان', skeleton: <Skeleton className="h-4 w-20" /> },
-      size: 110,
+      size: 160,
     },
     {
       accessorFn: (row) => row.cardStart,
@@ -155,7 +166,9 @@ export function EventsTable() {
                     id: e.id,
                     name: e.name,
                     startDate: e.startDate.slice(0, 10),
+                    startSlot: e.startSlot as EventFormValues['startSlot'],
                     endDate: e.endDate.slice(0, 10),
+                    endSlot: e.endSlot as EventFormValues['endSlot'],
                     cardStart: e.cardStart,
                     cardCount: e.cardEnd - e.cardStart + 1,
                     breakfastStart: e.breakfastStart,
