@@ -12,6 +12,7 @@ import { vehicleTypeLabels } from '@/lib/constants/vehicle'
 import { VehiclePlate } from '@/components/common/vehicle-plate'
 import { PersonStatusBadge } from '@/components/common/person-status-badge'
 import { GuestEditSheet, type GuestEditData } from '@/components/common/guest-edit-sheet'
+import { DeletePersonDialog } from '@/components/common/delete-person-dialog'
 import { useAssignCards, useReassignLostCard, useRemoveVehicle, useAdmitGroup, useExitPerson } from '@/hooks/use-reception'
 import { MemberForm } from '@/components/common/member-form'
 import { VehicleForm } from './vehicle-form'
@@ -119,6 +120,7 @@ export function ExistingGroupCard({
   const [showForm, setShowForm] = useState(false)
   const [showVehicleForm, setShowVehicleForm] = useState(false)
   const [editingGuest, setEditingGuest] = useState<GuestEditData | null>(null)
+  const [deletingMemberId, setDeletingMemberId] = useState<string | null>(null)
   const assignCards = useAssignCards(group.id)
   const removeVehicle = useRemoveVehicle()
   const admitGroup = useAdmitGroup(group.id)
@@ -302,6 +304,11 @@ export function ExistingGroupCard({
                     {m.relationToSupervisor && <span className="text-muted-foreground">{m.relationToSupervisor}</span>}
                     {m.nationalCode && <span className="font-mono text-muted-foreground">{m.nationalCode}</span>}
                     {m.ageGroup === 'OVER_10' && <PersonCardStatus person={m} onReassigned={reassignPersonCard} />}
+                    {m.status !== 'CANCELLED' && (
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setDeletingMemberId(m.id)}>
+                        حذف
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -320,6 +327,13 @@ export function ExistingGroupCard({
           </div>
         </CardContent>
       </Card>
+
+      <DeletePersonDialog
+        personId={deletingMemberId}
+        open={deletingMemberId !== null}
+        onOpenChange={(o) => !o && setDeletingMemberId(null)}
+        onDeleted={() => setMembers((prev) => prev.filter((m) => m.id !== deletingMemberId))}
+      />
     </div>
   )
 }
