@@ -7,6 +7,7 @@ export * from './factory'
 export * from './config-manager'
 export * from './helpers'
 export * from './providers/sms-ir'
+export * from './providers/melipayamak'
 
 // Re-export for convenience
 export { createSMSProvider } from './factory'

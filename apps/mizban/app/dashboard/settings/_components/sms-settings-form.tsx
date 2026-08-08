@@ -22,8 +22,14 @@ function FieldError({ message }: { message?: string }) {
   return <p className="text-destructive text-xs mt-1">{message}</p>
 }
 
+const smsProviderLabels: Record<string, string> = {
+  'sms-ir': 'sms.ir',
+  melipayamak: 'ملی‌پیامک',
+}
+
 type FormValues = {
   publicBaseUrl: string
+  smsProvider: 'sms-ir' | 'melipayamak'
   smsApiKey: string
   smsLineNumber: string
   templates: { purpose: string; templateId: string }[]
@@ -36,15 +42,17 @@ export function SmsSettingsForm() {
   const [testMobile, setTestMobile] = useState('')
   const [testPurpose, setTestPurpose] = useState('LOGIN_OTP')
 
-  const { register, control, handleSubmit, reset, formState: { errors } } = useForm<FormValues>({
+  const { register, control, handleSubmit, reset, watch, formState: { errors } } = useForm<FormValues>({
     defaultValues: {
       publicBaseUrl: '',
+      smsProvider: 'sms-ir',
       smsApiKey: '',
       smsLineNumber: '',
       templates: STANDARD_SMS_PURPOSES.map((purpose) => ({ purpose, templateId: '' })),
     },
   })
   const { fields, append, remove } = useFieldArray({ control, name: 'templates' })
+  const smsProvider = watch('smsProvider')
 
   useEffect(() => {
     const settings = data?.data
@@ -53,6 +61,7 @@ export function SmsSettingsForm() {
       const purposes = [...new Set([...STANDARD_SMS_PURPOSES, ...Object.keys(templates)])]
       reset({
         publicBaseUrl: settings.publicBaseUrl ?? '',
+        smsProvider: (settings.smsProvider as FormValues['smsProvider']) ?? 'sms-ir',
         smsApiKey: settings.smsApiKey ?? '',
         smsLineNumber: settings.smsLineNumber ?? '',
         templates: purposes.map((purpose) => ({ purpose, templateId: templates[purpose] ? String(templates[purpose]) : '' })),
@@ -69,6 +78,7 @@ export function SmsSettingsForm() {
     }
     const parsed = updateSmsSettingsSchema.safeParse({
       publicBaseUrl: values.publicBaseUrl,
+      smsProvider: values.smsProvider,
       smsApiKey: values.smsApiKey,
       smsLineNumber: values.smsLineNumber,
       smsTemplates,
@@ -105,10 +115,32 @@ export function SmsSettingsForm() {
             <Input id="publicBaseUrl" dir="ltr" placeholder="https://mizban.example.ir یا http://IP:3015" {...register('publicBaseUrl')} />
             <FieldError message={errors.publicBaseUrl?.message} />
           </div>
+          <div className="space-y-1.5 max-w-60">
+            <Label htmlFor="smsProvider">سرویس‌دهنده‌ی پیامک</Label>
+            <Controller
+              control={control}
+              name="smsProvider"
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger id="smsProvider"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(smsProviderLabels).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>{label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="smsApiKey">کلید API سامانه پیامکی (SMS.ir)</Label>
-              <Input id="smsApiKey" dir="ltr" type="password" {...register('smsApiKey')} />
+              <Label htmlFor="smsApiKey">
+                {smsProvider === 'melipayamak' ? 'نام‌کاربری:رمزعبور ملی‌پیامک' : 'کلید API سامانه پیامکی (SMS.ir)'}
+              </Label>
+              <Input id="smsApiKey" dir="ltr" type="password" placeholder={smsProvider === 'melipayamak' ? 'username:password' : undefined} {...register('smsApiKey')} />
+              {smsProvider === 'melipayamak' && (
+                <p className="text-xs text-muted-foreground">نام‌کاربری و رمزعبور پنل ملی‌پیامک را به‌شکل «نام‌کاربری:رمزعبور» وارد کنید.</p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="smsLineNumber">شماره خط</Label>

@@ -18,6 +18,8 @@ export interface TenantSMSConfig {
   lineNumber?: string
   templates: SMSTemplate[]
   isActive: boolean
+  /** Which provider this tenant uses. Defaults to 'sms-ir' when omitted. */
+  provider?: SMSConfig['provider']
 }
 
 export interface AppSMSConfig {
@@ -65,6 +67,7 @@ export class SMSConfigManager {
       apiKey: tenant.apiKey,
       apiUrl: tenant.apiUrl,
       lineNumber: tenant.lineNumber,
+      provider: tenant.provider,
       // Use first template as default
       templateId: tenant.templates[0]?.templateId.toString(),
     }

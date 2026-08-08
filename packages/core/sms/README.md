@@ -13,6 +13,7 @@ SMS Integration Package for Atlas Platform
 ## Supported Providers
 
 - ✅ **SMS.IR** - Full support for Verify API and Bulk SMS
+- ✅ **MeliPayamak** - Full support for pattern-based (BaseServiceNumber) and Bulk SMS
 - 🚧 **Kavenegar** - Coming soon
 - 🚧 **Custom** - Add your own provider
 
@@ -86,6 +87,27 @@ const result = await provider.sendVerify({
 })
 ```
 
+### MeliPayamak Setup
+
+MeliPayamak authenticates with a username/password pair instead of a single API key. Pass them combined as `username:password` in the `apiKey` field, and use the pattern (`bodyId`) as `templateId`:
+
+```typescript
+import { createSMSProvider } from '@atlas/sms'
+
+const smsProvider = createSMSProvider('melipayamak', {
+  apiKey: `${process.env.MELIPAYAMAK_USERNAME}:${process.env.MELIPAYAMAK_PASSWORD}`,
+  lineNumber: process.env.MELIPAYAMAK_LINE_NUMBER,
+  templateId: process.env.MELIPAYAMAK_BODY_ID,
+})
+
+const result = await smsProvider.sendOTP({
+  mobile: '09123456789',
+  code: '123456'
+})
+```
+
+> Note: MeliPayamak's pattern-based send (`BaseServiceNumber`) only supports one recipient per request, and template parameters are matched positionally (joined with `;`) rather than by name.
+
 ## Environment Variables
 
 ```bash
@@ -145,7 +167,7 @@ interface SMSResponse {
 
 ```typescript
 createSMSProvider(
-  provider: 'sms-ir' | 'kavenegar' | 'custom',
+  provider: 'sms-ir' | 'melipayamak' | 'kavenegar' | 'custom',
   config: SMSConfig
 ): SMSProvider
 ```
@@ -229,8 +251,9 @@ If you use IP whitelisting, add these IPs:
 
 ## Documentation
 
-For detailed SMS.IR API documentation, see:
-`docs/core/integrations/sms.ir/SMS.IR.md`
+For detailed API documentation, see:
+- SMS.IR: `docs/core/integrations/sms.ir/SMS.IR.md`
+- MeliPayamak: `docs/core/integrations/melipayamak/MELIPAYAMAK.md`
 
 ## License
 

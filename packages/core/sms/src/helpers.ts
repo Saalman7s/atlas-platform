@@ -15,7 +15,7 @@ export function createAppSMSProvider(appName: string): SMSProvider | null {
     return null
   }
 
-  return createSMSProvider('sms-ir', config)
+  return createSMSProvider(config.provider ?? 'sms-ir', config)
 }
 
 /**
@@ -28,7 +28,7 @@ export function createTenantSMSProvider(appName: string, tenantId: string): SMSP
     return null
   }
 
-  return createSMSProvider('sms-ir', config)
+  return createSMSProvider(config.provider ?? 'sms-ir', config)
 }
 
 /**
@@ -94,7 +94,7 @@ export async function sendTenantOTPWithTemplate(
   }
 
   // Create provider with custom template
-  const provider = createSMSProvider('sms-ir', {
+  const provider = createSMSProvider(config.provider ?? 'sms-ir', {
     ...config,
     templateId: templateId.toString()
   })

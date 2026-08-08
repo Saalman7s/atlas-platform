@@ -48,6 +48,7 @@ export async function updateSmsSettings(tenantId: string, data: UpdateSmsSetting
     where: { tenantId },
     data: {
       publicBaseUrl: data.publicBaseUrl || null,
+      smsProvider: data.smsProvider,
       smsApiKey: data.smsApiKey || null,
       smsLineNumber: data.smsLineNumber || null,
       smsTemplates: data.smsTemplates,

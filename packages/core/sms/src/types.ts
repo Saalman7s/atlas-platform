@@ -6,6 +6,8 @@ export interface SMSConfig {
   lineNumber?: string
   templateId?: string
   devMode?: boolean
+  /** Which provider this config targets. Defaults to 'sms-ir' when omitted, for backward compatibility. */
+  provider?: 'sms-ir' | 'melipayamak' | 'kavenegar' | 'custom'
 }
 
 export interface SMSResponse {

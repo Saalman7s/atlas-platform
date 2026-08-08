@@ -16,11 +16,14 @@
 ### Single-tenant (تک سازمانی)
 
 ```bash
+<APP_NAME>_SMS_PROVIDER=...         # اختیاری، sms-ir | melipayamak (پیش‌فرض: sms-ir)
 <APP_NAME>_SMS_API_KEY=...
 <APP_NAME>_SMS_API_URL=...          # اختیاری
 <APP_NAME>_SMS_LINE_NUMBER=...      # اختیاری
 <APP_NAME>_SMS_TEMPLATE_ID=...      # اختیاری
 ```
+
+> برای `melipayamak`، مقدار `<APP_NAME>_SMS_API_KEY` باید به‌صورت `username:password` تنظیم شود (چون این provider به‌جای یک کلید واحد، از نام کاربری و رمز عبور پنل استفاده می‌کند) و `<APP_NAME>_SMS_TEMPLATE_ID` معادل `bodyId` الگوی تعریف‌شده در پنل ملی پیامک است.
 
 ### Multi-tenant (چند سازمانی)
 
@@ -242,6 +245,7 @@ export function initYourAppSMSConfig() {
   smsConfigManager.registerApp({
     appName: 'your-app',
     defaultConfig: {
+      provider: (process.env.YOUR_APP_SMS_PROVIDER as 'sms-ir' | 'melipayamak') || 'sms-ir',
       apiKey: process.env.YOUR_APP_SMS_API_KEY || '',
       lineNumber: process.env.YOUR_APP_SMS_LINE_NUMBER,
       templateId: process.env.YOUR_APP_SMS_TEMPLATE_ID,

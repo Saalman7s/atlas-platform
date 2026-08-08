@@ -2,8 +2,9 @@
 
 import type { SMSConfig, SMSProvider } from './types'
 import { SMSIRProvider } from './providers/sms-ir'
+import { MeliPayamakProvider } from './providers/melipayamak'
 
-export type SMSProviderType = 'sms-ir' | 'kavenegar' | 'custom'
+export type SMSProviderType = 'sms-ir' | 'melipayamak' | 'kavenegar' | 'custom'
 
 /**
  * Create SMS provider instance
@@ -18,7 +19,10 @@ export function createSMSProvider(
   switch (provider) {
     case 'sms-ir':
       return new SMSIRProvider(config)
-    
+
+    case 'melipayamak':
+      return new MeliPayamakProvider(config)
+
     // Future providers can be added here
     // case 'kavenegar':
     //   return new KavenegarProvider(config)

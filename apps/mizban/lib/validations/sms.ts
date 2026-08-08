@@ -1,7 +1,10 @@
 import { z } from 'zod'
 
+export const smsProviderSchema = z.enum(['sms-ir', 'melipayamak'])
+
 export const updateSmsSettingsSchema = z.object({
   publicBaseUrl: z.string().trim().url('آدرس نامعتبر است').optional().or(z.literal('')),
+  smsProvider: smsProviderSchema.default('sms-ir'),
   smsApiKey: z.string().trim().optional().or(z.literal('')),
   smsLineNumber: z.string().trim().optional().or(z.literal('')),
   smsTemplates: z.record(z.string(), z.number().int()),

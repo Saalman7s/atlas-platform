@@ -1,4 +1,4 @@
-import { createSMSProvider, type SMSResponse } from '@atlas/sms'
+import { createSMSProvider, type SMSResponse, type SMSProviderType } from '@atlas/sms'
 import { db } from '@/lib/db'
 
 /**
@@ -9,7 +9,7 @@ export async function getTenantSmsProvider(tenantId: string) {
   const settings = await db.tenantSettings.findUnique({ where: { tenantId } })
   if (!settings?.smsApiKey) return null
 
-  return createSMSProvider('sms-ir', {
+  return createSMSProvider((settings.smsProvider as SMSProviderType) ?? 'sms-ir', {
     apiKey: settings.smsApiKey,
     lineNumber: settings.smsLineNumber ?? undefined,
     devMode: process.env.NODE_ENV === 'development',

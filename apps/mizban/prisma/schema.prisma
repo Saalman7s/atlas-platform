@@ -172,6 +172,8 @@ model TenantSettings {
 
   // BR-20/BR-22: منبع ساخت لینک‌های عمومی + کانفیگ پیامک per-tenant (نه env)
   publicBaseUrl String?
+  // مقدار باید یکی از SMSConfig['provider'] بسته‌ی @atlas/sms باشد (مثلاً "sms-ir"، "melipayamak")
+  smsProvider   String  @default("sms-ir")
   smsApiKey     String?
   smsLineNumber String?
   // نگاشت پویا purpose→templateId؛ کلیدهای جدید بدون migration اضافه می‌شوند
