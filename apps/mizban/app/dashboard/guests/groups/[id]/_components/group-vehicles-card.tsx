@@ -1,9 +1,16 @@
 // Source: vendor/metronic/.../account/members/team-info/components/team-info.tsx (الگوی کارت با Table درون‌کارتی)
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Badge } from '@atlas/ui'
-import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
+import { Card, CardContent, CardHeader, CardHeading, CardTitle } from '@atlas/ui'
 import { Table, TableBody, TableCell, TableRow } from '@atlas/ui'
 import { vehicleTypeLabels } from '@/lib/constants/vehicle'
 import { VehiclePlate } from '@/components/common/vehicle-plate'
+import { VehicleForm } from '@/app/dashboard/reception/_components/vehicle-form'
 
 export interface VehicleRow {
   id: string
@@ -17,16 +24,25 @@ export interface VehicleRow {
   note?: string | null
 }
 
-export function GroupVehiclesCard({ vehicles }: { vehicles: VehicleRow[] }) {
+export function GroupVehiclesCard({ groupId, vehicles }: { groupId: string; vehicles: VehicleRow[] }) {
+  const router = useRouter()
+  const [showVehicleForm, setShowVehicleForm] = useState(false)
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>وسایل نقلیه ({vehicles.length})</CardTitle>
+        <CardHeading>
+          <CardTitle>وسایل نقلیه ({vehicles.length})</CardTitle>
+        </CardHeading>
+        {!showVehicleForm && (
+          <Button type="button" variant="outline" size="sm" onClick={() => setShowVehicleForm(true)}>
+            <KeenIcon icon="plus" className="me-1 text-xs" />
+            افزودن خودرو
+          </Button>
+        )}
       </CardHeader>
-      <CardContent className="kt-scrollable-x-auto p-0">
-        {vehicles.length === 0 ? (
-          <p className="p-5 text-center text-sm text-secondary-foreground">وسیله‌ی نقلیه‌ای ثبت نشده است</p>
-        ) : (
+      {vehicles.length > 0 && (
+        <CardContent className="kt-scrollable-x-auto p-0">
           <Table className="align-middle text-sm">
             <TableBody>
               {vehicles.map((v) => (
@@ -52,8 +68,25 @@ export function GroupVehiclesCard({ vehicles }: { vehicles: VehicleRow[] }) {
               ))}
             </TableBody>
           </Table>
-        )}
-      </CardContent>
+        </CardContent>
+      )}
+      {vehicles.length === 0 && !showVehicleForm && (
+        <CardContent>
+          <p className="p-5 text-center text-sm text-secondary-foreground">وسیله‌ی نقلیه‌ای ثبت نشده است</p>
+        </CardContent>
+      )}
+      {showVehicleForm && (
+        <CardContent>
+          <VehicleForm
+            groupId={groupId}
+            onCancel={() => setShowVehicleForm(false)}
+            onAdded={() => {
+              setShowVehicleForm(false)
+              router.refresh()
+            }}
+          />
+        </CardContent>
+      )}
     </Card>
   )
 }

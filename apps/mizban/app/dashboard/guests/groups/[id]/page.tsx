@@ -11,6 +11,7 @@ import { getGroupDetail } from '@/lib/services/group-service'
 import { GroupSupervisorCard } from './_components/group-supervisor-card'
 import { GroupMembersTable } from './_components/group-members-table'
 import { GroupVehiclesCard } from './_components/group-vehicles-card'
+import { GroupDepositsCard } from './_components/group-deposits-card'
 import { GroupDetailActions } from './_components/group-detail-actions'
 
 interface PageProps {
@@ -72,7 +73,8 @@ export default async function GroupDetailPage({ params }: PageProps) {
           </div>
           <div className="col-span-1">
             <div className="flex flex-col gap-5 lg:gap-7.5">
-              <GroupVehiclesCard vehicles={group.vehicles} />
+              <GroupVehiclesCard groupId={group.id} vehicles={group.vehicles} />
+              <GroupDepositsCard groupId={group.id} />
             </div>
           </div>
         </div>

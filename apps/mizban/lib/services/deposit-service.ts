@@ -21,6 +21,19 @@ export async function getStoredDepositsByPersonIds(tenantId: string, eventId: st
 }
 
 /**
+ * تمام قبض‌های امانت (هر وضعیتی) این افراد — برای نمایش تاریخچه‌ی کامل امانات یک گروه در
+ * صفحه‌ی جزئیات گروه (برخلاف getStoredDepositsByPersonIds که فقط STORED را برای هشدار خروج می‌دهد).
+ */
+export async function getDepositsByPersonIds(tenantId: string, eventId: string, personIds: string[]) {
+  if (personIds.length === 0) return []
+  return db.deposit.findMany({
+    where: { tenantId, eventId, personId: { in: personIds } },
+    include: { items: true },
+    orderBy: { storedAt: 'desc' },
+  })
+}
+
+/**
  * BR-14 تکمیلی: هم‌زمان با خروج کامل فرد/گروه، امانات برجای‌مانده‌ی آن‌ها هم بازگشت‌خورده
  * علامت‌گذاری می‌شود (فرض بر تحویل فیزیکی هم‌زمان با خروج است). داخل همان تراکنش خروج فراخوانی می‌شود.
  */

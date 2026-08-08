@@ -26,10 +26,13 @@ export async function clearPersonPhoto(tenantId: string, eventId: string, person
 /**
  * جست‌وجوی میهمانان حاضر دوره‌ی جاری با نام/کد ملی/موبایل/شماره کارت — برای انتخاب سپارنده‌ی امانت
  * (به‌جای تایپ آزاد این فیلدها، BR جدید امانات: سپارنده باید از بین میهمانان حاضر انتخاب شود).
+ * با groupId اختیاری: نتایج به اعضای همان گروه محدود می‌شود (برای دیالوگ ثبت امانت در صفحه‌ی
+ * جزئیات گروه)؛ در این حالت حتی بدون متن جست‌وجو هم فهرست اعضای گروه برگردانده می‌شود چون
+ * گروه‌ها معمولاً کوچک‌اند و نیازی به تایپ نیست.
  */
-export async function searchPresentPersons(tenantId: string, eventId: string, query: string) {
+export async function searchPresentPersons(tenantId: string, eventId: string, query: string, groupId?: string) {
   const q = query.trim()
-  if (!q) return []
+  if (!q && !groupId) return []
   // طول ≤۹ رقم تا از overflow ستون Int (کد ملی ۱۰رقمی است و می‌تواند از سقف Int عبور کند) جلوگیری شود
   const cardNumberFilter = /^\d+$/.test(q) && q.length <= 9 ? Number(q) : undefined
 
@@ -38,13 +41,18 @@ export async function searchPresentPersons(tenantId: string, eventId: string, qu
       tenantId,
       eventId,
       status: { not: PersonStatus.CANCELLED },
-      OR: [
-        { firstName: { contains: q, mode: 'insensitive' } },
-        { lastName: { contains: q, mode: 'insensitive' } },
-        { nationalCode: { contains: q } },
-        { mobile: { contains: q } },
-        ...(cardNumberFilter !== undefined ? [{ card: { number: cardNumberFilter } }] : []),
-      ],
+      ...(groupId ? { groupId } : {}),
+      ...(q
+        ? {
+            OR: [
+              { firstName: { contains: q, mode: 'insensitive' } },
+              { lastName: { contains: q, mode: 'insensitive' } },
+              { nationalCode: { contains: q } },
+              { mobile: { contains: q } },
+              ...(cardNumberFilter !== undefined ? [{ card: { number: cardNumberFilter } }] : []),
+            ],
+          }
+        : {}),
     },
     select: {
       id: true,

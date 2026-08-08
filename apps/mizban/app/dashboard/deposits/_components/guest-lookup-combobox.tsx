@@ -10,11 +10,18 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { useDebounce } from '@/hooks/use-debounce'
 import { useSearchPresentPersons, type PresentPerson } from '@/hooks/use-deposits'
 
-export function GuestLookupCombobox({ onSelect }: { onSelect: (person: PresentPerson) => void }) {
+export function GuestLookupCombobox({
+  onSelect,
+  groupId,
+}: {
+  onSelect: (person: PresentPerson) => void
+  /** وقتی مقداردهی شود، جست‌وجو فقط بین اعضای همین گروه انجام می‌شود (نه کل مستأجر). */
+  groupId?: string
+}) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const debouncedQuery = useDebounce(query, 300)
-  const { data, isFetching } = useSearchPresentPersons(debouncedQuery)
+  const { data, isFetching } = useSearchPresentPersons(debouncedQuery, groupId)
   const results = data?.data ?? []
 
   return (
@@ -32,10 +39,10 @@ export function GuestLookupCombobox({ onSelect }: { onSelect: (person: PresentPe
           <CommandInput
             value={query}
             onValueChange={setQuery}
-            placeholder="حداقل ۲ حرف/رقم تایپ کنید..."
+            placeholder={groupId ? 'جست‌وجو در اعضای گروه...' : 'حداقل ۲ حرف/رقم تایپ کنید...'}
           />
           <CommandList>
-            {query.trim().length < 2 ? (
+            {!groupId && query.trim().length < 2 ? (
               <CommandEmpty>برای جست‌وجو حداقل ۲ کاراکتر وارد کنید.</CommandEmpty>
             ) : isFetching ? (
               <CommandEmpty>در حال جست‌وجو...</CommandEmpty>

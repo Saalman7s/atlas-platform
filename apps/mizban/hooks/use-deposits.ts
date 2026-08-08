@@ -74,14 +74,22 @@ export type PresentPerson = {
   card: { number: number } | null
 }
 
-export function useSearchPresentPersons(query: string) {
+/**
+ * groupId اختیاری: نتایج به اعضای همان گروه محدود می‌شود (استفاده در دیالوگ ثبت امانت روی
+ * صفحه‌ی جزئیات گروه). در این حالت چون گروه‌ها کوچک‌اند، حتی بدون تایپِ متن جست‌وجو هم query
+ * فعال است تا کاربر بتواند بدون تایپ، فهرست اعضا را ببیند.
+ */
+export function useSearchPresentPersons(query: string, groupId?: string) {
   return useQuery({
-    queryKey: ['deposits', 'persons-search', query],
+    queryKey: ['deposits', 'persons-search', query, groupId],
     queryFn: async (): Promise<{ success: boolean; data: PresentPerson[] }> => {
-      const res = await fetch(`/api/deposits/persons/search?q=${encodeURIComponent(query)}`)
+      const qs = new URLSearchParams()
+      if (query) qs.set('q', query)
+      if (groupId) qs.set('groupId', groupId)
+      const res = await fetch(`/api/deposits/persons/search?${qs.toString()}`)
       if (!res.ok) throw new Error('خطا در جست‌وجوی میهمان')
       return res.json()
     },
-    enabled: query.trim().length >= 2,
+    enabled: groupId ? true : query.trim().length >= 2,
   })
 }

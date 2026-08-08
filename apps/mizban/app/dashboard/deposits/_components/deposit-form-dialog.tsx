@@ -35,9 +35,12 @@ function FieldError({ message }: { message?: string }) {
 export function DepositFormDialog({
   open,
   onOpenChange,
+  groupId,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** وقتی مقداردهی شود، انتخاب سپارنده فقط بین اعضای همین گروه ممکن است (صفحه‌ی جزئیات گروه). */
+  groupId?: string
 }) {
   const [selectedPerson, setSelectedPerson] = useState<PresentPerson | null>(null)
   const createMutation = useCreateDeposit()
@@ -116,7 +119,7 @@ export function DepositFormDialog({
                   </Button>
                 </div>
               ) : (
-                <GuestLookupCombobox onSelect={handleSelectPerson} />
+                <GuestLookupCombobox onSelect={handleSelectPerson} groupId={groupId} />
               )}
               <FieldError message={errors.personId?.message} />
             </div>

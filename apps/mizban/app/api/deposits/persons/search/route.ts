@@ -21,7 +21,9 @@ export async function GET(req: NextRequest) {
   const event = await getActiveEvent(tenantId)
   if (!event) return NextResponse.json({ success: true, data: [] })
 
-  const q = new URL(req.url).searchParams.get('q') ?? ''
-  const items = await searchPresentPersons(tenantId, event.id, q)
+  const searchParams = new URL(req.url).searchParams
+  const q = searchParams.get('q') ?? ''
+  const groupId = searchParams.get('groupId') ?? undefined
+  const items = await searchPresentPersons(tenantId, event.id, q, groupId)
   return NextResponse.json({ success: true, data: items })
 }
