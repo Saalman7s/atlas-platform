@@ -13,6 +13,7 @@ import {
 import { addVehicleToGroup } from '@/lib/services/vehicle-service'
 import { setPersonPhoto } from '@/lib/services/person-service'
 import { resolveShortLink, recordLinkEvent } from '@/lib/services/link-service'
+import { sendTemplateSms } from '@/lib/services/sms-service'
 
 const PUBLIC_REGISTRATION_ACTOR = 'public-registration'
 
@@ -79,6 +80,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
 
   if (link) await recordLinkEvent(tenant.id, event.id, LinkKind.REGISTER, LinkEventType.COMPLETE, link.id)
 
+  if (supervisorData.mobile) {
+    await sendTemplateSms(tenant.id, 'REGISTRATION_CONFIRMED', supervisorData.mobile, {
+      NAME: `${supervisorData.firstName} ${supervisorData.lastName}`,
+      GROUP_CODE: String(group.code),
+    }).catch(() => {})
+  }
+
   return NextResponse.json({ success: true, data: { groupCode: group.code } }, { status: 201 })
 }
 
@@ -124,6 +132,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ te
 
     if (photoDataUrl && group.supervisorId) {
       await setPersonPhoto(tenant.id, event.id, group.supervisorId, photoDataUrl)
+    }
+
+    if (supervisorData.mobile) {
+      await sendTemplateSms(tenant.id, 'REGISTRATION_CONFIRMED', supervisorData.mobile, {
+        NAME: `${supervisorData.firstName} ${supervisorData.lastName}`,
+        GROUP_CODE: String(group.code),
+      }).catch(() => {})
     }
 
     return NextResponse.json({ success: true, data: { groupCode: group.code } })

@@ -1,8 +1,37 @@
 /** purposeهای استاندارد seed در UI — ادمین می‌تواند ردیف جدید با کلید دلخواه اضافه کند. */
-export const STANDARD_SMS_PURPOSES = ['LOGIN_OTP', 'REGISTER_LINK', 'SURVEY_LINK'] as const
+export const STANDARD_SMS_PURPOSES = [
+  'LOGIN_OTP',
+  'REGISTER_LINK',
+  'SURVEY_LINK',
+  'REGISTRATION_CONFIRMED',
+  'ADMISSION_CONFIRMED',
+  'GROUP_EXIT_CONFIRMED',
+] as const
 
 export const smsPurposeLabels: Record<string, string> = {
   LOGIN_OTP: 'ورود با کد یکبارمصرف',
   REGISTER_LINK: 'لینک ثبت‌نام',
   SURVEY_LINK: 'لینک نظرسنجی',
+  REGISTRATION_CONFIRMED: 'تأیید ثبت‌نام گروه',
+  ADMISSION_CONFIRMED: 'تأیید پذیرش گروه',
+  GROUP_EXIT_CONFIRMED: 'تأیید خروج کامل گروه',
+}
+
+/**
+ * متغیرهای هر purpose — در sms.ir با همین نام‌ها در قالب Verify تعریف می‌شوند (پارامترهای
+ * named)؛ در ملی‌پیامک به همین ترتیب (positional) در پترن BaseServiceNumber قرار می‌گیرند.
+ */
+export const smsPurposeVariables: Record<string, { name: string; description: string }[]> = {
+  REGISTRATION_CONFIRMED: [
+    { name: 'NAME', description: 'نام و نام‌خانوادگی سرپرست گروه' },
+    { name: 'GROUP_CODE', description: 'کد عددی گروه' },
+  ],
+  ADMISSION_CONFIRMED: [
+    { name: 'NAME', description: 'نام و نام‌خانوادگی سرپرست گروه' },
+    { name: 'GROUP_CODE', description: 'کد عددی گروه' },
+  ],
+  GROUP_EXIT_CONFIRMED: [
+    { name: 'NAME', description: 'نام و نام‌خانوادگی سرپرست گروه' },
+    { name: 'GROUP_CODE', description: 'کد عددی گروه' },
+  ],
 }

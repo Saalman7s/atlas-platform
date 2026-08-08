@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { Alert, AlertTitle, AlertDescription } from '@atlas/ui'
-import { STANDARD_SMS_PURPOSES, smsPurposeLabels } from '@/lib/constants/sms'
+import { STANDARD_SMS_PURPOSES, smsPurposeLabels, smsPurposeVariables } from '@/lib/constants/sms'
 import { updateSmsSettingsSchema, testSmsSchema, type UpdateSmsSettingsValues } from '@/lib/validations/sms'
 import { useSystemSettings } from '@/hooks/use-system-settings'
 import { useUpdateSmsSettings, useSendTestSms } from '@/hooks/use-sms-settings'
@@ -173,6 +173,13 @@ export function SmsSettingsForm() {
                   disabled={(STANDARD_SMS_PURPOSES as readonly string[]).includes(field.purpose)}
                 />
                 {smsPurposeLabels[field.purpose] && <p className="text-xs text-muted-foreground">{smsPurposeLabels[field.purpose]}</p>}
+      {smsPurposeVariables[field.purpose] && (
+        <p className="text-xs text-muted-foreground">
+          متغیرها: {smsPurposeVariables[field.purpose].map((v) => v.name).join('، ')} — در sms.ir با همین نام‌ها در
+          قالب Verify تعریف کنید؛ در ملی‌پیامک به همین ترتیب ({smsPurposeVariables[field.purpose].map((v) => v.name).join('، سپس ')}) در
+          پترن BaseServiceNumber قرار دهید.
+        </p>
+      )}
               </div>
               <div className="flex-1 space-y-1.5">
                 <Label>Template Id</Label>

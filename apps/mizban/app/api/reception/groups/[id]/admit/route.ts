@@ -7,6 +7,7 @@ import { getActiveEvent } from '@/lib/services/event-service'
 import { getSettings } from '@/lib/services/settings-service'
 import { admitGroup, getGroupDetail } from '@/lib/services/group-service'
 import { createIdDocDeposit } from '@/lib/services/deposit-service'
+import { sendTemplateSms } from '@/lib/services/sms-service'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { user, tenantId } = await getTenantScope()
@@ -31,7 +32,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   try {
     const before = await getGroupDetail(tenantId, event.id, id)
-    const wasRegistered = before?.supervisor?.status === PersonStatus.REGISTERED
+    const wasRegistered =
+      before?.supervisor?.status === PersonStatus.REGISTERED || before?.supervisor?.status === PersonStatus.TENTATIVE
 
     const group = await admitGroup(tenantId, event.id, id, supervisorUpdates)
 
@@ -43,6 +45,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         const deposit = await createIdDocDeposit(tenantId, event.id, user.id, group.supervisorId, idDocType)
         depositReceiptNumber = deposit.receiptNumber
       }
+    }
+
+    if (wasRegistered && group?.supervisor?.mobile) {
+      await sendTemplateSms(tenantId, 'ADMISSION_CONFIRMED', group.supervisor.mobile, {
+        NAME: `${group.supervisor.firstName} ${group.supervisor.lastName}`,
+        GROUP_CODE: String(group.code),
+      }).catch(() => {})
     }
 
     return NextResponse.json({ success: true, data: { group, depositReceiptNumber } })
