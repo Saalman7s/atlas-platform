@@ -1,19 +1,23 @@
 // Source: vendor/metronic/.../account/members/team-info/components/team-info.tsx (الگوی کارت اطلاعات با Table)
 'use client'
 
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Badge } from '@atlas/ui'
 import { Button } from '@atlas/ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import { Card, CardContent, CardHeader, CardHeading, CardTitle } from '@atlas/ui'
 import { Table, TableBody, TableCell, TableRow } from '@atlas/ui'
-import { genderLabels } from '@/lib/constants/person'
+import { genderLabels, registrationStatusLabels } from '@/lib/constants/person'
 import { PersonStatusBadge } from '@/components/common/person-status-badge'
 import { GuestEditSheet, type GuestEditData } from '@/components/common/guest-edit-sheet'
 import { ExitPersonDialog } from '@/components/common/exit-person-dialog'
 import { CancelPersonDialog } from '@/components/common/cancel-person-dialog'
 import { DeletePersonDialog } from '@/components/common/delete-person-dialog'
+import { useUpdateRegistrationStatus } from '@/hooks/use-reception'
 
 export interface SupervisorInfo {
   id: string
@@ -38,6 +42,9 @@ export function GroupSupervisorCard({ supervisor }: { supervisor: SupervisorInfo
   const [exiting, setExiting] = useState(false)
   const [canceling, setCanceling] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const updateRegistrationStatus = useUpdateRegistrationStatus()
+
+  const canChangeRegistrationStatus = supervisor.status === 'REGISTERED' || supervisor.status === 'TENTATIVE'
 
   return (
     <Card className="min-w-full">
@@ -45,8 +52,35 @@ export function GroupSupervisorCard({ supervisor }: { supervisor: SupervisorInfo
         <CardHeading>
           <CardTitle>سرپرست گروه</CardTitle>
         </CardHeading>
-        <div className="flex items-center gap-2">
-          <PersonStatusBadge status={supervisor.status} />
+        <div className="flex items-center gap-2 flex-wrap">
+          {canChangeRegistrationStatus ? (
+            <Select
+              value={supervisor.status}
+              onValueChange={(v) =>
+                updateRegistrationStatus.mutate(
+                  { personId: supervisor.id, status: v as 'REGISTERED' | 'TENTATIVE' },
+                  { onSuccess: () => router.refresh() }
+                )
+              }
+            >
+              <SelectTrigger className="w-28 h-8"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {Object.entries(registrationStatusLabels).map(([value, label]) => (
+                  <SelectItem key={value} value={value}>{label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <PersonStatusBadge status={supervisor.status} />
+          )}
+          {canChangeRegistrationStatus && supervisor.nationalCode && (
+            <Button variant="primary" size="sm" asChild>
+              <Link href={`/dashboard/reception?nationalCode=${supervisor.nationalCode}`}>
+                <KeenIcon icon="user-tick" className="me-1 text-xs" />
+                پذیرش
+              </Link>
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={() => setEditing(true)}>ویرایش</Button>
           {supervisor.status === 'ADMITTED' && (
             <Button variant="destructive" size="sm" onClick={() => setExiting(true)}>خروج</Button>

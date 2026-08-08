@@ -30,7 +30,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
     const supervisor = existing.supervisor
     const status = supervisor?.status ?? null
     // BR: ویرایش با کد ملی فقط تا قبل از پذیرش در محل مجاز است (بعد از ADMITTED دیگر خودسرویس نیست).
-    const canEdit = status === PersonStatus.REGISTERED && !!supervisor
+    const canEdit = (status === PersonStatus.REGISTERED || status === PersonStatus.TENTATIVE) && !!supervisor
 
     if (link) {
       await recordLinkEvent(

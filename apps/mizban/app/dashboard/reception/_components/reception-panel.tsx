@@ -1,7 +1,8 @@
 // Source: apps/etebar/app/dashboard/contracts/_components/contracts-table.tsx (ساختار Card + فرم)
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { Card, CardContent } from '@atlas/ui'
 import { Input } from '@atlas/ui'
 import { Label } from '@atlas/ui'
@@ -35,7 +36,8 @@ type LookupResult = {
 
 export function ReceptionPanel({ enableCameraScan }: { enableCameraScan: boolean }) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const [nationalCode, setNationalCode] = useState('')
+  const searchParams = useSearchParams()
+  const [nationalCode, setNationalCode] = useState(() => searchParams.get('nationalCode') ?? '')
   const [inputError, setInputError] = useState<string | null>(null)
   const [result, setResult] = useState<LookupResult | null>(null)
   const [scanOpen, setScanOpen] = useState(false)
@@ -48,8 +50,8 @@ export function ReceptionPanel({ enableCameraScan }: { enableCameraScan: boolean
     requestAnimationFrame(() => inputRef.current?.focus())
   }
 
-  async function handleSearch() {
-    const parsed = nationalCodeSchema.safeParse(nationalCode)
+  async function handleSearch(codeOverride?: string) {
+    const parsed = nationalCodeSchema.safeParse(codeOverride ?? nationalCode)
     if (!parsed.success) {
       setInputError(parsed.error.issues[0]?.message ?? 'کد ملی نامعتبر است')
       return
@@ -58,6 +60,13 @@ export function ReceptionPanel({ enableCameraScan }: { enableCameraScan: boolean
     const res = await lookupMutation.mutateAsync({ nationalCode: parsed.data })
     setResult(res.data)
   }
+
+  // ورود مستقیم از صفحه‌ی جزئیات گروه (دکمه‌ی «پذیرش»): ?nationalCode=... از پیش در state پر شده؛ فقط جست‌وجو را شروع می‌کند
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- کوئری فقط هنگام mount، بر اساس پارامتر URL خارجی اجرا می‌شود، نه در پاسخ به تغییر state داخلی
+    if (nationalCode) handleSearch(nationalCode)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   function handleScanned(text: string) {
     const digits = text.replace(/\D/g, '')
@@ -96,7 +105,7 @@ export function ReceptionPanel({ enableCameraScan }: { enableCameraScan: boolean
                 </Button>
               ) : (
                 <>
-                  <Button type="button" variant="primary" disabled={lookupMutation.isPending} onClick={handleSearch}>
+                  <Button type="button" variant="primary" disabled={lookupMutation.isPending} onClick={() => handleSearch()}>
                     <KeenIcon icon="search-list" className="me-1 text-xs" />
                     جست‌وجو
                   </Button>

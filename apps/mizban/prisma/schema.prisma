@@ -73,7 +73,8 @@ enum DepositStatus {
 }
 
 enum PersonStatus {
-  REGISTERED
+  REGISTERED // قطعی: ثبت‌نام تایید‌شده، در صف پذیرش
+  TENTATIVE // مردد: ثبت‌نام شده ولی هنوز قطعی نیست؛ مثل REGISTERED رفتار می‌کند (قابل ویرایش/پذیرش) فقط برچسب/وضعیت متفاوت است
   ADMITTED
   EXITED
   NO_SHOW

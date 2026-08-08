@@ -148,7 +148,7 @@ export async function updateRegisteredGroup(
   return db.$transaction(async (tx) => {
     const group = await tx.group.findFirst({ where: { id: groupId, tenantId, eventId }, include: { supervisor: true } })
     if (!group?.supervisorId || !group.supervisor) throw new Error('NOT_FOUND: ثبت‌نامی یافت نشد')
-    if (group.supervisor.status !== PersonStatus.REGISTERED) {
+    if (group.supervisor.status !== PersonStatus.REGISTERED && group.supervisor.status !== PersonStatus.TENTATIVE) {
       throw new Error('این ثبت‌نام قبلاً پذیرش شده و دیگر از این فرم قابل ویرایش نیست')
     }
 
@@ -295,12 +295,30 @@ export async function admitGroup(
     }
 
     await tx.person.updateMany({
-      where: { tenantId, eventId, groupId, status: PersonStatus.REGISTERED },
+      where: { tenantId, eventId, groupId, status: { in: [PersonStatus.REGISTERED, PersonStatus.TENTATIVE] } },
       data: { status: PersonStatus.ADMITTED },
     })
 
     return getGroupDetail(tenantId, eventId, groupId)
   })
+}
+
+/**
+ * تغییر «قطعی/مردد» بودن یک ثبت‌نام هنوز پذیرش‌نشده (برای سرپرست از صفحه‌ی جزئیات گروه).
+ * فقط بین REGISTERED و TENTATIVE مجاز است؛ بعد از پذیرش/خروج/لغو قابل تغییر نیست.
+ */
+export async function updateRegistrationStatus(
+  tenantId: string,
+  eventId: string,
+  personId: string,
+  status: typeof PersonStatus.REGISTERED | typeof PersonStatus.TENTATIVE
+) {
+  const person = await db.person.findFirst({ where: { id: personId, tenantId, eventId } })
+  if (!person) throw new Error('NOT_FOUND: میهمان یافت نشد')
+  if (person.status !== PersonStatus.REGISTERED && person.status !== PersonStatus.TENTATIVE) {
+    throw new Error('فقط برای ثبت‌نام‌های هنوز پذیرش‌نشده قابل تغییر است')
+  }
+  return db.person.update({ where: { id: personId }, data: { status } })
 }
 
 export async function exitPerson(tenantId: string, eventId: string, personId: string, returnedById: string) {

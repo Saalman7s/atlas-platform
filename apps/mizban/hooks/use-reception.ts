@@ -22,13 +22,16 @@ export function usePersonDeposits(personId: string | null) {
 }
 
 /**
- * قبض‌های امانت برجای‌مانده‌ی همه‌ی اعضای پذیرش‌شده‌ی یک گروه — برای هشدار قبل از خروج کامل گروه.
+ * قبض‌های امانت یک گروه. پیش‌فرض (بدون options.all): فقط STORED اعضای پذیرش‌شده — برای هشدار
+ * قبل از خروج کامل گروه (رفتار قبلی، بدون تغییر). با options.all=true: تاریخچه‌ی کامل امانات
+ * (هر وضعیت، صرف‌نظر از وضعیت پذیرش عضو) — برای کارت امانات صفحه‌ی جزئیات گروه.
  */
-export function useGroupDeposits(groupId: string | null) {
+export function useGroupDeposits(groupId: string | null, options?: { all?: boolean }) {
+  const all = options?.all ?? false
   return useQuery({
-    queryKey: ['reception', 'group-deposits', groupId],
+    queryKey: ['reception', 'group-deposits', groupId, all],
     queryFn: async () => {
-      const res = await fetch(`/api/reception/groups/${groupId}/deposits`)
+      const res = await fetch(`/api/reception/groups/${groupId}/deposits${all ? '?all=true' : ''}`)
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'خطا در دریافت امانات')
       return json
@@ -252,6 +255,28 @@ export function useCancelPerson() {
       qc.invalidateQueries({ queryKey: ['reception'] })
       qc.invalidateQueries({ queryKey: ['dashboard'] })
       toast.success('ثبت میهمان لغو شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useUpdateRegistrationStatus() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ personId, status }: { personId: string; status: 'REGISTERED' | 'TENTATIVE' }) => {
+      const res = await fetch(`/api/reception/persons/${personId}/registration-status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در تغییر وضعیت ثبت‌نام')
+      return json
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
+      toast.success('وضعیت ثبت‌نام تغییر کرد')
     },
     onError: (e: Error) => toast.error(e.message),
   })

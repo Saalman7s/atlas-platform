@@ -108,7 +108,7 @@ export async function activateEvent(tenantId: string, id: string) {
       })
       // BR-11: میهمانانی که ثبت‌نام آنلاین کرده ولی پذیرش نشده‌اند، هنگام بسته‌شدن دوره «انصراف از حضور» می‌شوند.
       await tx.person.updateMany({
-        where: { tenantId, eventId: { in: closing.map((e) => e.id) }, status: PersonStatus.REGISTERED },
+        where: { tenantId, eventId: { in: closing.map((e) => e.id) }, status: { in: [PersonStatus.REGISTERED, PersonStatus.TENTATIVE] } },
         data: { status: PersonStatus.NO_SHOW },
       })
     }
@@ -126,7 +126,7 @@ export async function closeEvent(tenantId: string, id: string) {
     const event = await tx.event.update({ where: { id }, data: { status: EventStatus.CLOSED, closedAt: new Date() } })
     // BR-11: میهمانانی که ثبت‌نام آنلاین کرده ولی پذیرش نشده‌اند، هنگام بسته‌شدن دوره «انصراف از حضور» می‌شوند.
     await tx.person.updateMany({
-      where: { tenantId, eventId: id, status: PersonStatus.REGISTERED },
+      where: { tenantId, eventId: id, status: { in: [PersonStatus.REGISTERED, PersonStatus.TENTATIVE] } },
       data: { status: PersonStatus.NO_SHOW },
     })
     return event

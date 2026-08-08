@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
             tenantId,
             eventId,
             mobile: { not: null },
-            status: PersonStatus.REGISTERED,
+            status: { in: [PersonStatus.REGISTERED, PersonStatus.TENTATIVE] },
             ...(audience === 'SUPERVISORS' ? { isSupervisor: true } : {}),
           },
           select: { id: true, mobile: true },

@@ -17,7 +17,8 @@ export const idDocTypeLabels: Record<string, string> = {
 }
 
 export const personStatusLabels: Record<string, string> = {
-  REGISTERED: 'ثبت‌نام شده',
+  REGISTERED: 'ثبت‌نام قطعی',
+  TENTATIVE: 'ثبت‌نام مردد',
   ADMITTED: 'پذیرفته‌شده',
   EXITED: 'خارج شده',
   NO_SHOW: 'انصراف از حضور',
@@ -26,10 +27,17 @@ export const personStatusLabels: Record<string, string> = {
 
 export const personStatusVariants: Record<string, 'primary' | 'secondary' | 'success' | 'warning' | 'destructive' | 'outline' | 'info'> = {
   REGISTERED: 'info',
+  TENTATIVE: 'warning',
   ADMITTED: 'success',
   EXITED: 'secondary',
   NO_SHOW: 'destructive',
   CANCELLED: 'outline',
+}
+
+/** برای گروه‌هایی که هنوز پذیرش نشده‌اند: وضعیت ثبت‌نام قابل‌تغییر توسط ادمین. */
+export const registrationStatusLabels: Record<string, string> = {
+  REGISTERED: 'قطعی',
+  TENTATIVE: 'مردد',
 }
 
 export const presenceStatusLabels: Record<string, string> = {

@@ -1,7 +1,9 @@
 // Source: apps/mizban/app/dashboard/events/page.tsx
+import { Suspense } from 'react'
 import { Container } from '@atlas/ui'
 import { Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { Alert, AlertTitle, AlertDescription } from '@atlas/ui'
+import { Skeleton } from '@atlas/ui'
 import { requireModule } from '@/lib/current-user'
 import { Module } from '@/lib/db'
 import { getActiveEvent } from '@/lib/services/event-service'
@@ -27,7 +29,9 @@ export default async function ReceptionPage() {
       </Container>
       <Container>
         {activeEvent ? (
-          <ReceptionPanel enableCameraScan={settings.enableCameraScan} />
+          <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+            <ReceptionPanel enableCameraScan={settings.enableCameraScan} />
+          </Suspense>
         ) : (
           <Alert variant="destructive">
             <AlertTitle>دوره‌ی فعالی وجود ندارد</AlertTitle>
