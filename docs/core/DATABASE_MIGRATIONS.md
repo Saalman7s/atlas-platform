@@ -45,6 +45,19 @@ apps/<app>/
     └── schema.prisma              # کپی برای prisma studio (باید sync بماند)
 ```
 
+## پیش‌نیاز: کانتینر dev بالاست؟
+
+روش ۱ («Migration خودکار») به `docker exec atlas-<app>-dev ...` نیاز دارد؛ اگر آن کانتینر بالا نباشد (مثلاً چون فقط بعضی سرویس‌های `docker-compose.dev.yml` اجرا شده‌اند)، این دستور fail می‌شود و تنها راه، «روش ۲: Migration دستی» است — که هنوز هم رسمی و مجاز است، صرفاً باید آگاهانه انتخاب شود، نه به‌خاطر نبود کانتینر.
+
+```bash
+docker compose -f docker-compose.dev.yml ps -a   # همه‌ی سرویس‌ها را چک کنید
+docker compose -f docker-compose.dev.yml up -d   # هرچه بالا نیست را بیاورید بالا
+```
+
+نکته‌ی مهم دیگر: برای چهار اپ (`mizban`، `ai-print`، `aatilis-panel`، `onboarding-uzify`) پورت host کانتینر Docker (`atlas-<app>-dev`) دقیقاً با پورت local dev در `.claude/launch.json` (که ابزار پیش‌نمایش مرورگر Claude Code با `pnpm --filter @atlas/<app> dev` اجرا می‌کند) یکی است — مثلاً mizban هر دو روی ۳۰۰۶. چون `.claude/launch.json` با `autoPort: true` تنظیم شده، اگر کانتینر Docker همان پورت را قبلاً گرفته باشد، اجرای local بی‌صدا روی یک پورت دیگر بالا می‌آید؛ چون `NEXTAUTH_URL` در `.env.local`/`.env.development` این اپ‌ها به همان پورت مستندشده (مثلاً `http://localhost:3006` برای mizban) hardcode شده، این جابه‌جایی خاموش می‌تواند لاگین را خراب کند. برای جلوگیری: قبل از اجرای local dev preview برای یکی از این چهار اپ، مطمئن شوید کانتینر `atlas-<app>-dev` متناظرش در حال اجرا نیست (`docker stop atlas-<app>-dev`)، یا برعکس.
+
+(`etebar` و `payroll` این تناقض را ندارند — پورت local dev آن‌ها از پورت host کانتینر Docker متفاوت است.)
+
 ## Workflow صحیح
 
 ### 1. تغییر Schema
