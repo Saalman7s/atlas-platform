@@ -693,7 +693,16 @@ export function RegisterPanel({
                                 letter={v.carLetter}
                                 rightDigits={v.carRightDigits}
                                 regionCode={v.carRegionCode}
-                                onChange={(next) => field.onChange({ type: 'CAR', ...next, note: v.note })}
+                                onChange={(next) =>
+                                  field.onChange({
+                                    type: 'CAR',
+                                    carLeftDigits: next.leftDigits,
+                                    carLetter: next.letter,
+                                    carRightDigits: next.rightDigits,
+                                    carRegionCode: next.regionCode,
+                                    note: v.note,
+                                  })
+                                }
                               />
                             )
                           }}
@@ -708,7 +717,14 @@ export function RegisterPanel({
                               <MotorcyclePlateInput
                                 topDigits={v.motoTopDigits}
                                 bottomDigits={v.motoBottomDigits}
-                                onChange={(next) => field.onChange({ type: 'MOTORCYCLE', ...next, note: v.note })}
+                                onChange={(next) =>
+                                  field.onChange({
+                                    type: 'MOTORCYCLE',
+                                    motoTopDigits: next.topDigits,
+                                    motoBottomDigits: next.bottomDigits,
+                                    note: v.note,
+                                  })
+                                }
                               />
                             )
                           }}

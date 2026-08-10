@@ -299,7 +299,16 @@ export async function admitGroup(
       data: { status: PersonStatus.ADMITTED },
     })
 
-    return getGroupDetail(tenantId, eventId, groupId)
+    // BUG FIX: باید از tx بخونیم نه db — چون db یک کانکشن جدا از تراکنش است و تا commit نشدن
+    // تراکنش، تغییرات بالا را نمی‌بیند (خروجی قبلاً همیشه وضعیت قدیم/pre-admit را برمی‌گرداند).
+    return tx.group.findFirst({
+      where: { id: groupId, tenantId, eventId },
+      include: {
+        supervisor: { include: { card: true } },
+        members: { include: { card: true }, orderBy: { createdAt: 'asc' } },
+        vehicles: { orderBy: { createdAt: 'asc' } },
+      },
+    })
   })
 }
 
