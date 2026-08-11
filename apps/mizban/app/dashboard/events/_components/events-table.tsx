@@ -50,6 +50,8 @@ interface EventRow {
   endSlot: string
   cardStart: number
   cardEnd: number
+  khademCardStart: number | null
+  khademCardEnd: number | null
   status: string
   breakfastStart: string
   breakfastEnd: string
@@ -171,6 +173,11 @@ export function EventsTable() {
                     endSlot: e.endSlot as EventFormValues['endSlot'],
                     cardStart: e.cardStart,
                     cardCount: e.cardEnd - e.cardStart + 1,
+                    khademCardStart: e.khademCardStart ?? undefined,
+                    khademCardCount:
+                      e.khademCardStart != null && e.khademCardEnd != null
+                        ? e.khademCardEnd - e.khademCardStart + 1
+                        : undefined,
                     breakfastStart: e.breakfastStart,
                     breakfastEnd: e.breakfastEnd,
                     lunchStart: e.lunchStart,

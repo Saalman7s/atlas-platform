@@ -32,6 +32,10 @@ export function SettingsForm() {
       logoUrl: '',
       defaultCardStart: 100,
       defaultCardCount: 500,
+      defaultKhademCardStart: 1000,
+      defaultKhademCardCount: 200,
+      maleCapacity: null,
+      femaleCapacity: null,
       requireMobile: true,
       enableDeposits: true,
       enableCharity: false,
@@ -54,6 +58,10 @@ export function SettingsForm() {
         logoUrl: settings.logoUrl ?? '',
         defaultCardStart: settings.defaultCardStart,
         defaultCardCount: settings.defaultCardCount,
+        defaultKhademCardStart: settings.defaultKhademCardStart,
+        defaultKhademCardCount: settings.defaultKhademCardCount,
+        maleCapacity: settings.maleCapacity ?? null,
+        femaleCapacity: settings.femaleCapacity ?? null,
         requireMobile: settings.requireMobile,
         enableDeposits: settings.enableDeposits,
         enableCharity: settings.enableCharity,
@@ -138,6 +146,66 @@ export function SettingsForm() {
             </div>
           </div>
           <p className="text-xs text-muted-foreground mt-2">این بازه فقط پیش‌فرض دوره‌های جدید است؛ هر دوره می‌تواند بازه‌ی خودش را داشته باشد.</p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardHeading>
+            <CardTitle>بازه‌ی پیش‌فرض کارت خادم</CardTitle>
+          </CardHeading>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="defaultKhademCardStart">شماره شروع کارت خادم <span className="text-destructive">*</span></Label>
+              <Input id="defaultKhademCardStart" type="number" min={1} {...register('defaultKhademCardStart', { valueAsNumber: true })} />
+              <FieldError message={errors.defaultKhademCardStart?.message} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="defaultKhademCardCount">تعداد کارت خادم <span className="text-destructive">*</span></Label>
+              <Input id="defaultKhademCardCount" type="number" min={1} {...register('defaultKhademCardCount', { valueAsNumber: true })} />
+              <FieldError message={errors.defaultKhademCardCount?.message} />
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground mt-2">این بازه کاملاً جدا از بازه‌ی کارت میهمانان است تا شماره‌ها با هم تداخل نکنند.</p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardHeading>
+            <CardTitle>ظرفیت مکان</CardTitle>
+          </CardHeading>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="maleCapacity">ظرفیت آقایان</Label>
+              <Input
+                id="maleCapacity"
+                type="number"
+                min={1}
+                placeholder="بدون سقف"
+                {...register('maleCapacity', { setValueAs: (v) => (v === '' ? null : Number(v)) })}
+              />
+              <FieldError message={errors.maleCapacity?.message} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="femaleCapacity">ظرفیت خانم‌ها</Label>
+              <Input
+                id="femaleCapacity"
+                type="number"
+                min={1}
+                placeholder="بدون سقف"
+                {...register('femaleCapacity', { setValueAs: (v) => (v === '' ? null : Number(v)) })}
+              />
+              <FieldError message={errors.femaleCapacity?.message} />
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground mt-2">
+            این ظرفیت برای همه‌ی دوره‌ها اعمال می‌شود؛ خالی‌گذاشتن به‌معنای بدون سقف است. هنگام تکمیل ظرفیت، ثبت‌نامِ جنسیتِ مربوطه مسدود می‌شود.
+          </p>
         </CardContent>
       </Card>
 

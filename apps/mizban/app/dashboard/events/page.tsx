@@ -27,6 +27,8 @@ export default async function EventsPage() {
             <NewEventButton
               defaultCardStart={settings?.defaultCardStart}
               defaultCardCount={settings?.defaultCardCount}
+              defaultKhademCardStart={settings?.defaultKhademCardStart}
+              defaultKhademCardCount={settings?.defaultKhademCardCount}
               defaultMeals={
                 settings
                   ? {

@@ -8,10 +8,14 @@ import { EventFormSheet, type EventMealDefaults } from './event-form-sheet'
 export function NewEventButton({
   defaultCardStart,
   defaultCardCount,
+  defaultKhademCardStart,
+  defaultKhademCardCount,
   defaultMeals,
 }: {
   defaultCardStart?: number
   defaultCardCount?: number
+  defaultKhademCardStart?: number
+  defaultKhademCardCount?: number
   defaultMeals?: EventMealDefaults
 }) {
   const [open, setOpen] = useState(false)
@@ -26,6 +30,8 @@ export function NewEventButton({
         onOpenChange={setOpen}
         defaultCardStart={defaultCardStart}
         defaultCardCount={defaultCardCount}
+        defaultKhademCardStart={defaultKhademCardStart}
+        defaultKhademCardCount={defaultKhademCardCount}
         defaultMeals={defaultMeals}
       />
     </>

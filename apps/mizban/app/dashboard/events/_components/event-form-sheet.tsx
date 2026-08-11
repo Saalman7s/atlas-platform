@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { createEventSchema, type CreateEventValues } from '@/lib/validations/event'
 import { mealSlotLabels } from '@/lib/constants/meal'
 import { useCreateEvent, useUpdateEvent } from '@/hooks/use-events'
+import { useSystemSettings } from '@/hooks/use-system-settings'
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null
@@ -35,6 +36,8 @@ export type EventFormValues = {
   endSlot: CreateEventValues['endSlot']
   cardStart: number
   cardCount: number
+  khademCardStart?: number
+  khademCardCount?: number
   breakfastStart: string
   breakfastEnd: string
   lunchStart: string
@@ -67,6 +70,8 @@ export function EventFormSheet({
   event,
   defaultCardStart,
   defaultCardCount,
+  defaultKhademCardStart,
+  defaultKhademCardCount,
   defaultMeals,
 }: {
   open: boolean
@@ -74,12 +79,17 @@ export function EventFormSheet({
   event?: EventFormValues | null
   defaultCardStart?: number
   defaultCardCount?: number
+  defaultKhademCardStart?: number
+  defaultKhademCardCount?: number
   defaultMeals?: EventMealDefaults
 }) {
   const createMutation = useCreateEvent()
   const updateMutation = useUpdateEvent(event?.id ?? '')
+  const { data: settingsData } = useSystemSettings()
   const isEdit = !!event?.id
   const meals = defaultMeals ?? FALLBACK_MEAL_DEFAULTS
+  const maleCapacity = settingsData?.data?.maleCapacity as number | null | undefined
+  const femaleCapacity = settingsData?.data?.femaleCapacity as number | null | undefined
 
   const { register, handleSubmit, setValue, watch, reset, control, formState: { errors } } = useForm<CreateEventValues>({
     resolver: zodResolver(createEventSchema),
@@ -91,6 +101,8 @@ export function EventFormSheet({
       endSlot: 'AFTER_DINNER',
       cardStart: defaultCardStart ?? 100,
       cardCount: defaultCardCount ?? 500,
+      khademCardStart: defaultKhademCardStart ?? 1000,
+      khademCardCount: defaultKhademCardCount ?? 200,
       ...meals,
     },
   })
@@ -107,6 +119,8 @@ export function EventFormSheet({
               endSlot: event.endSlot,
               cardStart: event.cardStart,
               cardCount: event.cardCount,
+              khademCardStart: event.khademCardStart ?? defaultKhademCardStart ?? 1000,
+              khademCardCount: event.khademCardCount ?? defaultKhademCardCount ?? 200,
               breakfastStart: event.breakfastStart,
               breakfastEnd: event.breakfastEnd,
               lunchStart: event.lunchStart,
@@ -122,11 +136,13 @@ export function EventFormSheet({
               endSlot: 'AFTER_DINNER',
               cardStart: defaultCardStart ?? 100,
               cardCount: defaultCardCount ?? 500,
+              khademCardStart: defaultKhademCardStart ?? 1000,
+              khademCardCount: defaultKhademCardCount ?? 200,
               ...meals,
             }
       )
     }
-  }, [open, event, defaultCardStart, defaultCardCount, meals, reset])
+  }, [open, event, defaultCardStart, defaultCardCount, defaultKhademCardStart, defaultKhademCardCount, meals, reset])
 
   async function onSubmit(values: CreateEventValues) {
     if (isEdit) {
@@ -151,6 +167,10 @@ export function EventFormSheet({
               <Label htmlFor="name">نام دوره / مناسبت <span className="text-destructive">*</span></Label>
               <Input id="name" {...register('name')} placeholder="مثال: اربعین ۱۴۰۵" />
               <FieldError message={errors.name?.message} />
+            </div>
+            <div className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+              ظرفیت این دوره: {maleCapacity ?? 'نامحدود'} آقا / {femaleCapacity ?? 'نامحدود'} خانم — طبق تنظیمات؛ برای
+              تغییر به تنظیمات {'>'} اطلاعات مجموعه مراجعه کنید.
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
@@ -216,6 +236,21 @@ export function EventFormSheet({
             </div>
             <p className="text-xs text-muted-foreground">
               بازه‌ی شماره کارت: {watch('cardStart') || 0} تا {(watch('cardStart') || 0) + (watch('cardCount') || 0) - 1}
+            </p>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="khademCardStart">شماره شروع کارت خادم</Label>
+                <Input id="khademCardStart" type="number" min={1} {...register('khademCardStart', { valueAsNumber: true })} />
+                <FieldError message={errors.khademCardStart?.message} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="khademCardCount">تعداد کارت خادم</Label>
+                <Input id="khademCardCount" type="number" min={1} {...register('khademCardCount', { valueAsNumber: true })} />
+                <FieldError message={errors.khademCardCount?.message} />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              بازه‌ی شماره کارت خادم: {watch('khademCardStart') || 0} تا {(watch('khademCardStart') || 0) + (watch('khademCardCount') || 0) - 1}
             </p>
             <div className="space-y-3">
               <Label>بازه‌ی وعده‌های غذایی این دوره</Label>
