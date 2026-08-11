@@ -7,6 +7,7 @@ import {
   AgeGroup,
   DepositStatus,
   CardStatus,
+  PersonType,
 } from '@/lib/db'
 import { getMealWindows, parseHHMM } from '@/lib/services/meal-service'
 import {
@@ -85,7 +86,7 @@ export async function getFinalReport(tenantId: string, eventId: string) {
   const [persons, entries, deposits, vehicleGroups, cardGroups, surveyResponses, surveyTopics, issues, siblingEvents] =
     await Promise.all([
       db.person.findMany({
-        where: { tenantId, eventId },
+        where: { tenantId, eventId, personType: PersonType.GUEST },
         select: {
           id: true,
           groupId: true,
@@ -134,7 +135,7 @@ export async function getFinalReport(tenantId: string, eventId: string) {
 
   const supervisorIdByGroup = new Map<string, string>()
   for (const p of persons) {
-    if (p.isSupervisor) supervisorIdByGroup.set(p.groupId, p.id)
+    if (p.isSupervisor) supervisorIdByGroup.set(p.groupId!, p.id)
   }
 
   const presenceByPerson = new Map<string, PersonPresence>()
@@ -147,7 +148,7 @@ export async function getFinalReport(tenantId: string, eventId: string) {
   // BR-16: اعضای بدون کارت (بدون EntryLog) بازه‌ی سرپرست گروه‌شان را ارث می‌برند.
   for (const p of persons) {
     if (presenceByPerson.has(p.id)) continue
-    const supervisorId = supervisorIdByGroup.get(p.groupId)
+    const supervisorId = supervisorIdByGroup.get(p.groupId!)
     if (supervisorId && supervisorId !== p.id) {
       const supervisorPresence = presenceByPerson.get(supervisorId)
       if (supervisorPresence) presenceByPerson.set(p.id, supervisorPresence)
@@ -341,6 +342,7 @@ export async function getFinalReport(tenantId: string, eventId: string) {
       ? await db.person.count({
           where: {
             tenantId,
+            personType: PersonType.GUEST,
             nationalCode: { in: nationalCodes },
             eventId: { in: siblingEvents.map((e) => e.id) },
           },

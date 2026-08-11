@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db, Role, PersonStatus } from '@/lib/db'
+import { db, Role, PersonStatus, PersonType } from '@/lib/db'
 import { getTenantScope } from '@/lib/tenant-scope'
 import { createSmsCampaignSchema } from '@/lib/validations/sms'
 import { listCampaigns, createShortLink } from '@/lib/services/link-service'
@@ -62,6 +62,7 @@ export async function POST(req: NextRequest) {
           where: {
             tenantId,
             eventId,
+            personType: PersonType.GUEST,
             mobile: { not: null },
             status: { in: [PersonStatus.ADMITTED, PersonStatus.EXITED] },
             ...(audience === 'SUPERVISORS' ? { isSupervisor: true } : {}),
@@ -73,6 +74,7 @@ export async function POST(req: NextRequest) {
           where: {
             tenantId,
             eventId,
+            personType: PersonType.GUEST,
             mobile: { not: null },
             status: { in: [PersonStatus.REGISTERED, PersonStatus.TENTATIVE] },
             ...(audience === 'SUPERVISORS' ? { isSupervisor: true } : {}),

@@ -53,7 +53,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
     data: {
       alreadySubmitted: false,
       eventId: event.id,
-      person: { firstName: person.firstName, lastName: person.lastName, groupCode: person.group.code },
+      // میهمانان همیشه عضو یک گروه‌اند (فقط خادمان groupId ندارند)؛ نظرسنجی فقط برای میهمانان است
+      person: { firstName: person.firstName, lastName: person.lastName, groupCode: person.group!.code },
       topics: topics.map((t) => ({ id: t.id, title: t.title, parentTitle: t.parentId ? (parentTitleById.get(t.parentId) ?? null) : null })),
     },
   })

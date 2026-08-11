@@ -110,7 +110,8 @@ export async function reassignLostCard(tenantId: string, eventId: string, person
       data: { status: CardStatus.LOST, personId: null },
     })
 
-    const [freeNumber] = await findFreeCardNumbers(tx, tenantId, eventId, event.cardStart, event.cardEnd, 1)
+    const [rangeStart, rangeEnd] = personCardRange(event, person.personType)
+    const [freeNumber] = await findFreeCardNumbers(tx, tenantId, eventId, rangeStart, rangeEnd, 1)
     if (!freeNumber) throw new RangeFullError()
 
     const newCard = await tx.card.create({
@@ -118,5 +119,40 @@ export async function reassignLostCard(tenantId: string, eventId: string, person
     })
 
     return newCard
+  })
+}
+
+function personCardRange(
+  event: { cardStart: number; cardEnd: number; khademCardStart: number | null; khademCardEnd: number | null },
+  personType: string
+): [number, number] {
+  if (personType !== 'KHADEM') return [event.cardStart, event.cardEnd]
+  if (event.khademCardStart == null || event.khademCardEnd == null) {
+    throw new Error('NOT_FOUND: بازه‌ی شماره کارت خادمان برای این دوره تنظیم نشده است')
+  }
+  return [event.khademCardStart, event.khademCardEnd]
+}
+
+/**
+ * صدور کارت برای یک خادم (کارت‌گذاری منفرد، برخلاف صدور گروهی میهمانان) — از بازه‌ی جدای
+ * خادمان (event.khademCardStart..khademCardEnd) استفاده می‌کند.
+ */
+export async function issueKhademCard(tenantId: string, eventId: string, personId: string) {
+  return db.$transaction(async (tx) => {
+    const event = await tx.event.findFirst({ where: { id: eventId, tenantId } })
+    if (!event) throw new Error('NOT_FOUND: دوره یافت نشد')
+
+    const person = await tx.person.findFirst({
+      where: { id: personId, tenantId, eventId, personType: 'KHADEM' },
+      include: { card: true },
+    })
+    if (!person) throw new Error('NOT_FOUND: خادم یافت نشد')
+    if (person.card) throw new Error('این خادم قبلاً کارت دارد')
+
+    const [rangeStart, rangeEnd] = personCardRange(event, person.personType)
+    const [freeNumber] = await findFreeCardNumbers(tx, tenantId, eventId, rangeStart, rangeEnd, 1)
+    if (!freeNumber) throw new RangeFullError()
+
+    return tx.card.create({ data: { tenantId, eventId, number: freeNumber, personId } })
   })
 }

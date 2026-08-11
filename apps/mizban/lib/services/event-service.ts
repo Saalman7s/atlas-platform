@@ -40,6 +40,8 @@ export async function createEvent(tenantId: string, data: CreateEventValues) {
   const settings = await db.tenantSettings.findUnique({ where: { tenantId } })
   const cardStart = data.cardStart ?? settings?.defaultCardStart ?? 100
   const cardCount = data.cardCount ?? settings?.defaultCardCount ?? 500
+  const khademCardStart = data.khademCardStart ?? settings?.defaultKhademCardStart ?? 1000
+  const khademCardCount = data.khademCardCount ?? settings?.defaultKhademCardCount ?? 200
   const slug = await generateUniqueEventSlug(tenantId, data.name)
 
   return db.event.create({
@@ -53,6 +55,8 @@ export async function createEvent(tenantId: string, data: CreateEventValues) {
       endSlot: data.endSlot,
       cardStart,
       cardEnd: cardStart + cardCount - 1,
+      khademCardStart,
+      khademCardEnd: khademCardStart + khademCardCount - 1,
       status: EventStatus.DRAFT,
       breakfastStart: data.breakfastStart ?? settings?.defaultBreakfastStart ?? '06:00',
       breakfastEnd: data.breakfastEnd ?? settings?.defaultBreakfastEnd ?? '08:00',
@@ -67,6 +71,11 @@ export async function createEvent(tenantId: string, data: CreateEventValues) {
 export async function updateEvent(tenantId: string, id: string, data: UpdateEventValues) {
   const existing = await getEventOrThrow(tenantId, id)
   const slug = data.name !== existing.name ? await generateUniqueEventSlug(tenantId, data.name, id) : undefined
+  const khademCardStart = data.khademCardStart ?? existing.khademCardStart ?? undefined
+  const khademCardEnd =
+    data.khademCardStart != null && data.khademCardCount != null
+      ? data.khademCardStart + data.khademCardCount - 1
+      : (existing.khademCardEnd ?? undefined)
 
   return db.event.update({
     where: { id },
@@ -79,6 +88,8 @@ export async function updateEvent(tenantId: string, id: string, data: UpdateEven
       endSlot: data.endSlot,
       cardStart: data.cardStart,
       cardEnd: data.cardStart + data.cardCount - 1,
+      khademCardStart,
+      khademCardEnd,
       breakfastStart: data.breakfastStart,
       breakfastEnd: data.breakfastEnd,
       lunchStart: data.lunchStart,

@@ -13,6 +13,8 @@ export const createEventSchema = z
     endSlot: mealSlotSchema,
     cardStart: z.number().int().min(1, 'شماره شروع کارت باید حداقل ۱ باشد'),
     cardCount: z.number().int().min(1, 'تعداد کارت باید حداقل ۱ باشد'),
+    khademCardStart: z.number().int().min(1, 'شماره شروع کارت خادم باید حداقل ۱ باشد').optional(),
+    khademCardCount: z.number().int().min(1, 'تعداد کارت خادم باید حداقل ۱ باشد').optional(),
     breakfastStart: hhmm,
     breakfastEnd: hhmm,
     lunchStart: hhmm,

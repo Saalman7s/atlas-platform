@@ -1,4 +1,4 @@
-import { db, EventStatus, PersonStatus, Prisma } from '@/lib/db'
+import { db, EventStatus, PersonStatus, PersonType, Prisma } from '@/lib/db'
 import { DEFAULT_SURVEY_TOPICS, type SurveyTopicSeed } from '@/lib/constants/survey'
 import type { CreateSurveyTopicValues, UpdateSurveyTopicValues } from '@/lib/validations/survey'
 import { resolveShortLink } from '@/lib/services/link-service'
@@ -126,7 +126,7 @@ export async function deleteSurveyTopic(tenantId: string, id: string) {
 /** BR-18: نظرسنجی فقط برای افراد همان دوره با status حاضرشده. */
 export async function findEligiblePersonForSurvey(tenantId: string, eventId: string, nationalCode: string) {
   return db.person.findFirst({
-    where: { tenantId, eventId, nationalCode, status: { in: [PersonStatus.ADMITTED, PersonStatus.EXITED] } },
+    where: { tenantId, eventId, personType: PersonType.GUEST, nationalCode, status: { in: [PersonStatus.ADMITTED, PersonStatus.EXITED] } },
     include: { group: { select: { code: true } } },
   })
 }
@@ -182,7 +182,7 @@ export async function submitSurveyResponse(
 /** برای پنل نتایج: مشارکت، میانگین کلی/NPS، میانگین per-موضوع، کامنت‌ها. */
 export async function getSurveyResults(tenantId: string, eventId: string) {
   const [eligibleCount, responses, topics] = await Promise.all([
-    db.person.count({ where: { tenantId, eventId, status: { in: [PersonStatus.ADMITTED, PersonStatus.EXITED] } } }),
+    db.person.count({ where: { tenantId, eventId, personType: PersonType.GUEST, status: { in: [PersonStatus.ADMITTED, PersonStatus.EXITED] } } }),
     db.surveyResponse.findMany({
       where: { tenantId, eventId },
       include: {
@@ -224,7 +224,7 @@ export async function getSurveyResults(tenantId: string, eventId: string) {
         id: r.id,
         comment: r.comment!,
         personName: `${r.person.firstName} ${r.person.lastName}`,
-        groupCode: r.person.group.code,
+        groupCode: r.person.group!.code,
         submittedAt: r.submittedAt,
       })),
   }

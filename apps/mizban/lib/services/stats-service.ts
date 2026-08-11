@@ -1,4 +1,4 @@
-import { db, CardStatus, Gender, AgeGroup, PersonStatus, PresenceStatus, EntryDirection } from '@/lib/db'
+import { db, CardStatus, Gender, AgeGroup, PersonStatus, PresenceStatus, EntryDirection, PersonType } from '@/lib/db'
 import { getMealWindows, parseHHMM, isGroupPresentForMeal, eachDay, type MealSlotName, type MealName } from '@/lib/services/meal-service'
 
 export async function getEventStats(tenantId: string, eventId: string) {
@@ -22,21 +22,21 @@ export async function getEventStats(tenantId: string, eventId: string) {
     byVehicleType,
   ] = await Promise.all([
     db.group.count({ where: { tenantId, eventId } }),
-    db.person.count({ where: { tenantId, eventId, status: { not: PersonStatus.CANCELLED } } }),
-    db.person.groupBy({ by: ['gender'], where: { tenantId, eventId, status: { not: PersonStatus.CANCELLED } }, _count: true }),
-    db.person.groupBy({ by: ['ageGroup'], where: { tenantId, eventId, status: { not: PersonStatus.CANCELLED } }, _count: true }),
-    db.person.groupBy({ by: ['gender'], where: { tenantId, eventId, status: PersonStatus.ADMITTED }, _count: true }),
-    db.person.groupBy({ by: ['ageGroup'], where: { tenantId, eventId, status: PersonStatus.ADMITTED }, _count: true }),
-    db.person.groupBy({ by: ['status'], where: { tenantId, eventId }, _count: true }),
+    db.person.count({ where: { tenantId, eventId, personType: PersonType.GUEST, status: { not: PersonStatus.CANCELLED } } }),
+    db.person.groupBy({ by: ['gender'], where: { tenantId, eventId, personType: PersonType.GUEST, status: { not: PersonStatus.CANCELLED } }, _count: true }),
+    db.person.groupBy({ by: ['ageGroup'], where: { tenantId, eventId, personType: PersonType.GUEST, status: { not: PersonStatus.CANCELLED } }, _count: true }),
+    db.person.groupBy({ by: ['gender'], where: { tenantId, eventId, personType: PersonType.GUEST, status: PersonStatus.ADMITTED }, _count: true }),
+    db.person.groupBy({ by: ['ageGroup'], where: { tenantId, eventId, personType: PersonType.GUEST, status: PersonStatus.ADMITTED }, _count: true }),
+    db.person.groupBy({ by: ['status'], where: { tenantId, eventId, personType: PersonType.GUEST }, _count: true }),
     db.person.groupBy({
       by: ['presenceStatus'],
-      where: { tenantId, eventId, status: PersonStatus.ADMITTED },
+      where: { tenantId, eventId, personType: PersonType.GUEST, status: PersonStatus.ADMITTED },
       _count: true,
     }),
-    db.card.count({ where: { tenantId, eventId, status: CardStatus.ASSIGNED } }),
-    db.entryLog.count({ where: { tenantId, eventId, enteredAt: { gte: todayStart } } }),
-    db.entryLog.count({ where: { tenantId, eventId } }),
-    db.entryLog.findMany({ where: { tenantId, eventId, personId: { not: null } }, distinct: ['personId'], select: { personId: true } }),
+    db.card.count({ where: { tenantId, eventId, status: CardStatus.ASSIGNED, person: { personType: PersonType.GUEST } } }),
+    db.entryLog.count({ where: { tenantId, eventId, enteredAt: { gte: todayStart }, person: { personType: PersonType.GUEST } } }),
+    db.entryLog.count({ where: { tenantId, eventId, person: { personType: PersonType.GUEST } } }),
+    db.entryLog.findMany({ where: { tenantId, eventId, personId: { not: null }, person: { personType: PersonType.GUEST } }, distinct: ['personId'], select: { personId: true } }),
     db.deposit.count({ where: { tenantId, eventId, status: 'STORED' } }),
     db.vehicle.groupBy({ by: ['type'], where: { tenantId, eventId }, _count: true }),
   ])
@@ -71,6 +71,79 @@ export async function getEventStats(tenantId: string, eventId: string) {
   }
 }
 
+export type GenderCapacityStatus = { used: number; capacity: number | null; isFull: boolean }
+export type CapacityStatus = { male: GenderCapacityStatus; female: GenderCapacityStatus }
+
+/**
+ * ظرفیت مکان به تفکیک جنسیت برای یک دوره. capacity از TenantSettings می‌آید (تنها منبع حقیقت،
+ * نه Event)؛ null یعنی بدون سقف. used = میهمانانی که واقعاً برای این دوره جا رزرو کرده‌اند
+ * (REGISTERED/TENTATIVE/ADMITTED/EXITED)؛ فقط CANCELLED و NO_SHOW حساب نمی‌شوند.
+ */
+export async function getCapacityStatus(tenantId: string, eventId: string): Promise<CapacityStatus> {
+  const [settings, counts] = await Promise.all([
+    db.tenantSettings.findUnique({ where: { tenantId }, select: { maleCapacity: true, femaleCapacity: true } }),
+    db.person.groupBy({
+      by: ['gender'],
+      where: {
+        tenantId,
+        eventId,
+        personType: PersonType.GUEST,
+        status: { notIn: [PersonStatus.CANCELLED, PersonStatus.NO_SHOW] },
+      },
+      _count: true,
+    }),
+  ])
+
+  const maleUsed = counts.find((c) => c.gender === Gender.MALE)?._count ?? 0
+  const femaleUsed = counts.find((c) => c.gender === Gender.FEMALE)?._count ?? 0
+  const maleCapacity = settings?.maleCapacity ?? null
+  const femaleCapacity = settings?.femaleCapacity ?? null
+
+  return {
+    male: { used: maleUsed, capacity: maleCapacity, isFull: maleCapacity != null && maleUsed >= maleCapacity },
+    female: { used: femaleUsed, capacity: femaleCapacity, isFull: femaleCapacity != null && femaleUsed >= femaleCapacity },
+  }
+}
+
+/**
+ * قبل از ثبت‌نام/افزودن عضو صدا زده می‌شود. `additions` تعداد نفراتی است که قرار است اضافه شوند.
+ * برای ویرایش یک ثبت‌نام موجود (بازسازی کامل اعضا)، excludeGroupId باید شناسه‌ی همان گروه باشد
+ * تا نفراتِ فعلیِ خودِ گروه از used کم شوند و رد نادرست (به‌خاطر شمردن دوباره‌ی خودشان) رخ ندهد.
+ */
+export async function assertCapacityAvailable(
+  tenantId: string,
+  eventId: string,
+  additions: { male: number; female: number },
+  excludeGroupId?: string
+) {
+  const status = await getCapacityStatus(tenantId, eventId)
+  let maleUsed = status.male.used
+  let femaleUsed = status.female.used
+
+  if (excludeGroupId) {
+    const existing = await db.person.groupBy({
+      by: ['gender'],
+      where: {
+        tenantId,
+        eventId,
+        groupId: excludeGroupId,
+        personType: PersonType.GUEST,
+        status: { notIn: [PersonStatus.CANCELLED, PersonStatus.NO_SHOW] },
+      },
+      _count: true,
+    })
+    maleUsed -= existing.find((c) => c.gender === Gender.MALE)?._count ?? 0
+    femaleUsed -= existing.find((c) => c.gender === Gender.FEMALE)?._count ?? 0
+  }
+
+  if (additions.male > 0 && status.male.capacity != null && maleUsed + additions.male > status.male.capacity) {
+    throw new Error('ظرفیت آقایان تکمیل شده، امکان ثبت‌نام برای این نفرات نیست')
+  }
+  if (additions.female > 0 && status.female.capacity != null && femaleUsed + additions.female > status.female.capacity) {
+    throw new Error('ظرفیت خانم‌ها تکمیل شده، امکان ثبت‌نام برای این نفرات نیست')
+  }
+}
+
 export type MealCountBucket = { male: number; female: number; total: number }
 
 export type MealCountDayStats = { date: string; meals: Record<MealName, MealCountBucket> }
@@ -85,7 +158,7 @@ export type MealCountDayStats = { date: string; meals: Record<MealName, MealCoun
 export async function getMealCountsByDay(tenantId: string, eventId: string): Promise<MealCountDayStats[]> {
   const event = await db.event.findFirstOrThrow({ where: { id: eventId, tenantId } })
   const persons = await db.person.findMany({
-    where: { tenantId, eventId, status: { in: [PersonStatus.ADMITTED, PersonStatus.EXITED] } },
+    where: { tenantId, eventId, personType: PersonType.GUEST, status: { in: [PersonStatus.ADMITTED, PersonStatus.EXITED] } },
     select: { id: true, gender: true },
   })
 
@@ -254,6 +327,7 @@ export async function listPersons(
 
   const where = {
     tenantId,
+    personType: PersonType.GUEST,
     ...(eventId ? { eventId } : {}),
     ...(status ? { status } : { status: { not: PersonStatus.CANCELLED } }),
     ...(gender ? { gender } : {}),

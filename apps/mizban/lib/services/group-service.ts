@@ -457,7 +457,7 @@ export async function deletePerson(tenantId: string, eventId: string, personId: 
   return db.$transaction(async (tx) => {
     await tx.person.delete({ where: { id: personId } })
     if (person.isSupervisor && otherMembersCount === 0) {
-      await tx.group.delete({ where: { id: person.groupId } })
+      await tx.group.delete({ where: { id: person.groupId! } })
     }
   })
 }

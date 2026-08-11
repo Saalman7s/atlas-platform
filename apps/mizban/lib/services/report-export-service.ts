@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx'
-import { db, PersonStatus } from '@/lib/db'
+import { db, PersonStatus, PersonType } from '@/lib/db'
 import { genderLabels, ageGroupLabels, personStatusLabels } from '@/lib/constants/person'
 
 function buildWorkbook(rows: Record<string, unknown>[], sheetName: string): Buffer {
@@ -42,7 +42,7 @@ export async function exportGroups(tenantId: string, eventId: string): Promise<B
 /** شماره‌های موبایل یکتا + اطلاعات کامل صاحبش — برای سامانه‌ی پیامکی خارجی. */
 export async function exportPhones(tenantId: string, eventId: string): Promise<Buffer> {
   const persons = await db.person.findMany({
-    where: { tenantId, eventId, mobile: { not: null }, status: { not: PersonStatus.CANCELLED } },
+    where: { tenantId, eventId, personType: PersonType.GUEST, mobile: { not: null }, status: { not: PersonStatus.CANCELLED } },
     include: { group: { select: { code: true } } },
     orderBy: { createdAt: 'asc' },
   })
@@ -58,7 +58,7 @@ export async function exportPhones(tenantId: string, eventId: string): Promise<B
       'نام‌خانوادگی': p.lastName,
       'کد ملی': p.nationalCode ?? '',
       جنسیت: genderLabels[p.gender] ?? p.gender,
-      'کد گروه': p.group.code,
+      'کد گروه': p.group!.code,
       وضعیت: personStatusLabels[p.status] ?? p.status,
     })
   }
@@ -81,7 +81,7 @@ export async function exportSurveyResponses(tenantId: string, eventId: string): 
     نام: r.person.firstName,
     'نام‌خانوادگی': r.person.lastName,
     موبایل: r.person.mobile ?? '',
-    'کد گروه': r.person.group.code,
+    'کد گروه': r.person.group!.code,
     'رضایت کلی': r.overallScore ?? '',
     NPS: r.npsScore ?? '',
     'باز هم می‌آید': r.wouldReturn === null ? '' : r.wouldReturn ? 'بله' : 'خیر',
