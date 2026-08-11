@@ -21,7 +21,9 @@ type EntryPerson = {
   lastName: string
   gender: string
   isSupervisor: boolean
+  personType: string
   group: { code: number } | null
+  khademDepartment: { id: string; name: string; parentId: string | null } | null
 } | null
 
 type EntryResult = {
@@ -179,6 +181,9 @@ export function GatePanel({ enableCameraScan }: { enableCameraScan: boolean }) {
                 — {lastEntry.person.firstName} {lastEntry.person.lastName}
                 {lastEntry.person.isSupervisor ? ' (سرپرست)' : ''}
                 {lastEntry.person.group ? ` — گروه شماره ${lastEntry.person.group.code}` : ''}
+                {lastEntry.person.personType === 'KHADEM' && lastEntry.person.khademDepartment
+                  ? ` — خادم بخش ${lastEntry.person.khademDepartment.name}`
+                  : ''}
               </span>
             )}
           </AlertTitle>

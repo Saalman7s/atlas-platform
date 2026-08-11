@@ -99,6 +99,7 @@ export async function scanCard(tenantId: string, eventId: string, cardNumber: nu
       person: {
         include: {
           group: { select: { code: true } },
+          khademDepartment: { select: { id: true, name: true, parentId: true } },
         },
       },
     },
@@ -107,7 +108,11 @@ export async function scanCard(tenantId: string, eventId: string, cardNumber: nu
   assertAdmitted(card.person)
 
   if (card.person?.presenceStatus === PresenceStatus.INSIDE) {
-    const group = await getGroupDetail(tenantId, eventId, card.person.groupId)
+    // خادمان به گروه وصل نیستند (groupId=null)؛ دیالوگ خروج برایشان فقط خروج خودشان است (بدون گزینه‌ی گروه)
+    const group =
+      card.person.personType === 'KHADEM' || !card.person.groupId
+        ? null
+        : await getGroupDetail(tenantId, eventId, card.person.groupId)
     return { action: 'EXIT_CHOICE' as const, person: card.person, card, group }
   }
 
@@ -131,6 +136,7 @@ export async function registerEntry(
       person: {
         include: {
           group: { select: { code: true } },
+          khademDepartment: { select: { id: true, name: true, parentId: true } },
         },
       },
     },
@@ -269,6 +275,8 @@ export async function registerFullExitFromGate(
   if (scope === 'PERSON') {
     return { group: null, person: await exitPerson(tenantId, eventId, card.person.id, operatorId) }
   }
+  // خادمان به گروه وصل نیستند؛ scope=GROUP/MEMBERS فقط برای میهمانان معنا دارد (UI هم برایشان ارائه نمی‌شود)
+  if (!card.person.groupId) throw new Error('NOT_FOUND: این فرد عضو گروهی نیست')
   if (scope === 'GROUP') {
     return { group: await exitGroup(tenantId, eventId, card.person.groupId, operatorId), person: null }
   }
