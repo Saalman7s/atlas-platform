@@ -94,6 +94,11 @@ enum VehicleType {
   MOTORCYCLE
 }
 
+enum PersonType {
+  GUEST
+  KHADEM
+}
+
 // بازه‌ی ورود/خروج اعلامی هر گروه: روز + موقعیت نسبت به وعده‌های همان روز.
 // ترتیب درون هر روز: BEFORE_BREAKFAST < AFTER_BREAKFAST < AFTER_LUNCH < AFTER_DINNER
 // (نگاه کنید به lib/services/meal-service.ts برای منطق محاسبه‌ی حضور در هر وعده از روی این مقادیر).
@@ -158,10 +163,17 @@ model TenantSettings {
   logoUrl          String?
   defaultCardStart Int     @default(100)
   defaultCardCount Int     @default(500)
+  // بازه‌ی پیش‌فرض شماره‌ی کارت خادمان — کاملاً جدا از بازه‌ی میهمانان بالا (BR جدید خادمان)
+  defaultKhademCardStart Int @default(1000)
+  defaultKhademCardCount Int @default(200)
   enableDeposits   Boolean @default(true)
   enableCharity    Boolean @default(false)
   requireMobile    Boolean @default(true)
   enableCameraScan Boolean @default(false)
+
+  // ظرفیت مکان به تفکیک جنسیت — منبع حقیقتِ ظرفیت (نه روی Event)؛ خالی = بدون سقف
+  maleCapacity   Int?
+  femaleCapacity Int?
 
   // پیش‌فرض بازه‌ی وعده‌های غذایی (برای پیش‌پرکردن فرم دوره‌ی جدید — دقیقاً الگوی defaultCardStart/defaultCardCount)
   defaultBreakfastStart String @default("06:00")
@@ -216,6 +228,9 @@ model Event {
   endSlot   MealSlot    @default(AFTER_DINNER)
   cardStart Int         @default(100)
   cardEnd   Int
+  // بازه‌ی شماره‌ی کارت خادمان این دوره — کاملاً جدا از بازه‌ی میهمانان بالا
+  khademCardStart Int?
+  khademCardEnd   Int?
   status    EventStatus @default(DRAFT)
   createdAt DateTime    @default(now())
 
@@ -280,7 +295,8 @@ model Person {
   id                    String    @id @default(cuid())
   tenantId              String
   eventId               String
-  groupId               String
+  // میهمانان همیشه groupId دارند؛ خادمان (personType=KHADEM) به‌جایش khademDepartmentId دارند
+  groupId               String?
   firstName             String
   lastName              String
   nationalCode          String?
@@ -302,18 +318,52 @@ model Person {
   createdById           String
   createdAt             DateTime  @default(now())
 
-  event        Event      @relation(fields: [eventId], references: [id])
-  group        Group      @relation("GroupMembers", fields: [groupId], references: [id])
-  supervisorOf Group?     @relation("GroupSupervisor")
-  card         Card?
-  entries      EntryLog[]
-  surveyResponses SurveyResponse[]
+  // فقط برای personType=KHADEM معنا دارد
+  personType         PersonType @default(GUEST)
+  isMinor            Boolean    @default(false)
+  khademDepartmentId String?
+
+  event            Event             @relation(fields: [eventId], references: [id])
+  group            Group?            @relation("GroupMembers", fields: [groupId], references: [id])
+  supervisorOf     Group?            @relation("GroupSupervisor")
+  khademDepartment KhademDepartment? @relation("DepartmentKhadems", fields: [khademDepartmentId], references: [id])
+  supervisorOfDepartment KhademDepartment? @relation("DepartmentSupervisor")
+  card             Card?
+  entries          EntryLog[]
+  surveyResponses  SurveyResponse[]
 
   @@unique([eventId, nationalCode])
   @@index([tenantId, eventId])
   @@index([eventId, lastName])
   @@index([tenantId, eventId, status])
   @@index([tenantId, eventId, status, presenceStatus])
+  @@index([tenantId, eventId, personType])
+  @@index([khademDepartmentId])
+}
+
+/**
+ * بخش/زیربخش خادمان — per-tenant (نه per-event)، بین دوره‌ها باقی می‌ماند. حذف فیزیکی وجود
+ * ندارد؛ فقط active=false (غیرفعال‌سازی). ساختار دو سطحی با parentId خودارجاع: بخش‌های مادر
+ * (parentId=null) دقیقاً یک سرپرست دارند؛ زیربخش‌ها سرپرست جدا ندارند.
+ */
+model KhademDepartment {
+  id           String   @id @default(cuid())
+  tenantId     String
+  parentId     String?
+  name         String
+  // فقط برای بخش‌های مادر (parentId=null) پر می‌شود؛ nullable چون سرپرست باید خودش یک خادمِ
+  // از پیش‌ساخته‌شده باشد و ترتیب ساخت بخش/خادم به‌هم وابسته است (الگوی Group.supervisorId).
+  supervisorId String?  @unique
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  parent     KhademDepartment?  @relation("DepartmentTree", fields: [parentId], references: [id])
+  children   KhademDepartment[] @relation("DepartmentTree")
+  supervisor Person?            @relation("DepartmentSupervisor", fields: [supervisorId], references: [id])
+  khadems    Person[]           @relation("DepartmentKhadems")
+
+  @@index([tenantId, active])
+  @@index([parentId])
 }
 
 /**
