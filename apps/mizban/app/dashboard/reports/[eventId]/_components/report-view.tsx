@@ -516,7 +516,7 @@ export function ReportView({ eventId }: { eventId: string }) {
                     centerValue={Number(s.overview.maleCount) + Number(s.overview.femaleCount)}
                     segments={[
                       { label: 'آقایان', value: Number(s.overview.maleCount), color: 'primary' },
-                      { label: 'بانوان', value: Number(s.overview.femaleCount), color: 'warning' },
+                      { label: 'خانم‌ها', value: Number(s.overview.femaleCount), color: 'warning' },
                     ]}
                   />
                   <div>

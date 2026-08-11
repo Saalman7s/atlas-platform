@@ -216,7 +216,7 @@ function renderWidget(id: SocialWidgetId, s: ReportData['sections']): ReactNode 
     }
     case 'gender': {
       const o = s.overview as { maleCount: number; femaleCount: number }
-      return <GlassDonut centerValue={o.maleCount + o.femaleCount} segments={[{ label: 'آقایان', value: o.maleCount }, { label: 'بانوان', value: o.femaleCount }]} />
+      return <GlassDonut centerValue={o.maleCount + o.femaleCount} segments={[{ label: 'آقایان', value: o.maleCount }, { label: 'خانم‌ها', value: o.femaleCount }]} />
     }
     case 'ageGroup': {
       const o = s.overview as { over10Count: number; under10Count: number }

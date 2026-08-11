@@ -1,6 +1,6 @@
 export const genderLabels: Record<string, string> = {
-  MALE: 'مرد',
-  FEMALE: 'زن',
+  MALE: 'آقا',
+  FEMALE: 'خانم',
 }
 
 export const ageGroupLabels: Record<string, string> = {

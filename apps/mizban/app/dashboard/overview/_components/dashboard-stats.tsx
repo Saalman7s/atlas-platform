@@ -75,14 +75,14 @@ export function DashboardStats({ enableDeposits }: { enableDeposits: boolean }) 
       <StatCard
         icon={UserCheck}
         label="افراد به تفکیک"
-        value={`${stats?.maleCount ?? 0} مرد / ${stats?.femaleCount ?? 0} زن`}
+        value={`${stats?.maleCount ?? 0} آقا / ${stats?.femaleCount ?? 0} خانم`}
         sub={`${stats?.over10Count ?? 0} بالای ۱۰ سال / ${stats?.under10Count ?? 0} زیر ۱۰ سال`}
         color="text-violet-600 bg-violet-500/10"
       />
       <StatCard
         icon={UserCheck}
         label="پذیرش‌شده‌ها به تفکیک"
-        value={`${stats?.admittedMaleCount ?? 0} مرد / ${stats?.admittedFemaleCount ?? 0} زن`}
+        value={`${stats?.admittedMaleCount ?? 0} آقا / ${stats?.admittedFemaleCount ?? 0} خانم`}
         sub={`${stats?.admittedOver10Count ?? 0} بالای ۱۰ سال / ${stats?.admittedUnder10Count ?? 0} زیر ۱۰ سال`}
         color="text-indigo-600 bg-indigo-500/10"
       />
