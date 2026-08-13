@@ -1,4 +1,4 @@
-import { db, CardStatus, EntryDirection, ExitType, PresenceStatus, Gender, PersonStatus } from '@/lib/db'
+import { db, CardStatus, EntryDirection, ExitType, PresenceStatus, Gender, PersonStatus, PersonType } from '@/lib/db'
 import { getMissedMeals } from '@/lib/services/meal-service'
 import { exitPerson, exitGroup, exitGroupMembers, getGroupDetail } from '@/lib/services/group-service'
 import { personStatusLabels } from '@/lib/constants/person'
@@ -31,13 +31,14 @@ export async function listEntries(
     search?: string
     direction?: EntryDirection
     gender?: Gender
+    personType?: PersonType
     sortBy?: EntrySortField
     sortOrder?: 'asc' | 'desc'
     page: number
     pageSize: number
   }
 ) {
-  const { search, direction, gender, sortBy = 'enteredAt', sortOrder = 'desc', page, pageSize } = params
+  const { search, direction, gender, personType, sortBy = 'enteredAt', sortOrder = 'desc', page, pageSize } = params
   const cardNumberFilter = search && /^\d+$/.test(search) && search.length <= 9 ? Number(search) : undefined
   const groupCodeFilter = search && /^\d+$/.test(search) ? Number(search) : undefined
 
@@ -46,6 +47,7 @@ export async function listEntries(
     eventId,
     ...(direction ? { direction } : {}),
     ...(gender ? { person: { gender } } : {}),
+    ...(personType ? { person: { personType } } : {}),
     ...(search
       ? {
           OR: [
@@ -72,7 +74,9 @@ export async function listEntries(
             nationalCode: true,
             isSupervisor: true,
             gender: true,
+            personType: true,
             group: { select: { id: true, code: true } },
+            khademDepartment: { select: { id: true, name: true, parentId: true } },
           },
         },
       },

@@ -33,7 +33,9 @@ interface EntryPersonRow {
   lastName: string
   nationalCode: string | null
   isSupervisor: boolean
+  personType: string
   group: { id: string; code: number } | null
+  khademDepartment: { id: string; name: string; parentId: string | null } | null
 }
 
 interface EntryRow {
@@ -54,10 +56,11 @@ export function EntriesTable() {
 
   const directionFilter = activeFilters.direction?.[0]
   const genderFilter = activeFilters.gender?.[0]
+  const personTypeFilter = activeFilters.personType?.[0]
 
   useEffect(() => {
     setPagination((p) => ({ ...p, pageIndex: 0 }))
-  }, [debouncedSearch, directionFilter, genderFilter])
+  }, [debouncedSearch, directionFilter, genderFilter, personTypeFilter])
 
   const { data, isLoading } = useEntriesList({
     page: pagination.pageIndex + 1,
@@ -65,6 +68,7 @@ export function EntriesTable() {
     search: debouncedSearch,
     direction: directionFilter,
     gender: genderFilter,
+    personType: personTypeFilter,
     sortBy: sorting[0]?.id,
     sortOrder: sorting[0]?.desc ? 'desc' : 'asc',
   })
@@ -107,17 +111,32 @@ export function EntriesTable() {
       enableHiding: false,
     },
     {
-      accessorKey: 'group',
-      id: 'group',
-      header: ({ column }) => <DataGridColumnHeader title="گروه" visibility column={column} />,
+      id: 'personType',
+      header: ({ column }) => <DataGridColumnHeader title="نوع" visibility column={column} />,
       cell: ({ row }) =>
-        row.original.person?.group ? (
-          <span className="font-mono text-xs">#{row.original.person.group.code}</span>
+        row.original.person ? (
+          <Badge variant={row.original.person.personType === 'KHADEM' ? 'info' : 'secondary'}>
+            {row.original.person.personType === 'KHADEM' ? 'خادم' : 'میهمان'}
+          </Badge>
         ) : (
           <span className="text-xs text-muted-foreground">—</span>
         ),
-      meta: { headerTitle: 'گروه', skeleton: <Skeleton className="h-4 w-12" /> },
-      size: 80,
+      meta: { headerTitle: 'نوع', skeleton: <Skeleton className="h-5 w-14" /> },
+      size: 90,
+      enableSorting: false,
+    },
+    {
+      accessorKey: 'group',
+      id: 'group',
+      header: ({ column }) => <DataGridColumnHeader title="گروه / بخش" visibility column={column} />,
+      cell: ({ row }) => {
+        const p = row.original.person
+        if (p?.group) return <span className="font-mono text-xs">#{p.group.code}</span>
+        if (p?.khademDepartment) return <span className="text-xs">{p.khademDepartment.name}</span>
+        return <span className="text-xs text-muted-foreground">—</span>
+      },
+      meta: { headerTitle: 'گروه / بخش', skeleton: <Skeleton className="h-4 w-12" /> },
+      size: 110,
       enableSorting: false,
     },
     {
@@ -215,6 +234,14 @@ export function EntriesTable() {
                 key: 'gender',
                 label: 'جنسیت',
                 options: Object.entries(genderLabels).map(([value, label]) => ({ value, label })),
+              },
+              {
+                key: 'personType',
+                label: 'نوع فرد',
+                options: [
+                  { value: 'GUEST', label: 'میهمان' },
+                  { value: 'KHADEM', label: 'خادم' },
+                ],
               },
             ]}
             activeFilters={activeFilters}

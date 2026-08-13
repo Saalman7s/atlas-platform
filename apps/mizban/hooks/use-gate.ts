@@ -7,6 +7,7 @@ export interface EntriesListParams {
   search?: string
   direction?: string
   gender?: string
+  personType?: string
   sortBy?: string
   sortOrder?: string
   page: number
@@ -21,6 +22,7 @@ export function useEntriesList(params: EntriesListParams) {
       if (params.search) qs.set('search', params.search)
       if (params.direction) qs.set('direction', params.direction)
       if (params.gender) qs.set('gender', params.gender)
+      if (params.personType) qs.set('personType', params.personType)
       if (params.sortBy) qs.set('sortBy', params.sortBy)
       if (params.sortOrder) qs.set('sortOrder', params.sortOrder)
       const res = await fetch(`/api/gate/entries?${qs}`)
