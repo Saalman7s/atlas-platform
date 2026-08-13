@@ -83,8 +83,8 @@ export function KhademFormDialog({
         <DialogHeader>
           <DialogTitle>{isEdit ? 'ویرایش خادم' : 'افزودن خادم'}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)}>
-          <DialogBody className="space-y-4">
+        <DialogBody>
+          <form id="khadem-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="firstName">نام <span className="text-destructive">*</span></Label>
@@ -140,8 +140,8 @@ export function KhademFormDialog({
               />
               <FieldError message={errors.khademDepartmentId?.message} />
             </div>
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
                 <Label>خادم کودک/نوجوان</Label>
                 <p className="text-xs text-muted-foreground">زیر نظر بزرگسالان خدمت می‌کند</p>
               </div>
@@ -149,18 +149,18 @@ export function KhademFormDialog({
                 control={control}
                 name="isMinor"
                 render={({ field }) => (
-                  <SwitchWrapper>
+                  <SwitchWrapper className="shrink-0">
                     <Switch checked={field.value} onCheckedChange={field.onChange} />
                   </SwitchWrapper>
                 )}
               />
             </div>
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>لغو</Button>
-            <Button type="submit" variant="primary" disabled={pending}>{pending ? 'در حال ذخیره...' : 'ذخیره'}</Button>
-          </DialogFooter>
-        </form>
+          </form>
+        </DialogBody>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>لغو</Button>
+          <Button form="khadem-form" type="submit" variant="primary" disabled={pending}>{pending ? 'در حال ذخیره...' : 'ذخیره'}</Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

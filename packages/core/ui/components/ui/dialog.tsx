@@ -111,7 +111,7 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
 }
 
 const DialogBody = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div data-slot="dialog-body" className={cn('min-h-0 grow overflow-y-auto', className)} {...props} />
+  <div data-slot="dialog-body" className={cn('min-h-0 grow overflow-y-auto overflow-x-hidden', className)} {...props} />
 );
 
 function DialogDescription({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) {
