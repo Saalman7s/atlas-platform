@@ -284,7 +284,7 @@ export async function getPlannedAttendance(tenantId: string, eventId: string): P
   })
 }
 
-const PERSON_SORT_FIELDS = ['createdAt', 'nationalCode', 'mobile', 'gender', 'ageGroup', 'status', 'name', 'group', 'card'] as const
+const PERSON_SORT_FIELDS = ['createdAt', 'exitedAt', 'nationalCode', 'mobile', 'gender', 'ageGroup', 'status', 'name', 'group', 'card'] as const
 type PersonSortField = (typeof PERSON_SORT_FIELDS)[number]
 
 export function isPersonSortField(value: string): value is PersonSortField {

@@ -62,6 +62,7 @@ interface PersonRow {
   address: string | null
   idDocType: string | null
   createdAt: string
+  exitedAt: string | null
   photoUrl: string | null
   group: { id: string; code: number; event?: { id: string; name: string } }
   card: { number: number } | null
@@ -263,6 +264,19 @@ export function PersonsTable({
       header: ({ column }) => <DataGridColumnHeader title="زمان ثبت" visibility column={column} />,
       cell: ({ row }) => <span className="text-xs text-muted-foreground">{toJalaliDateTime(row.original.createdAt)}</span>,
       meta: { headerTitle: 'زمان ثبت', skeleton: <Skeleton className="h-4 w-24" /> },
+      size: 150,
+      enableSorting: true,
+    },
+    {
+      accessorKey: 'exitedAt',
+      id: 'exitedAt',
+      header: ({ column }) => <DataGridColumnHeader title="زمان خروج" visibility column={column} />,
+      cell: ({ row }) => (
+        <span className="text-xs text-muted-foreground">
+          {row.original.exitedAt ? toJalaliDateTime(row.original.exitedAt) : '—'}
+        </span>
+      ),
+      meta: { headerTitle: 'زمان خروج', skeleton: <Skeleton className="h-4 w-24" /> },
       size: 150,
       enableSorting: true,
     },
