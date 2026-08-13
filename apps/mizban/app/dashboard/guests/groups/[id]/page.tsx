@@ -13,6 +13,7 @@ import { GroupMembersTable } from './_components/group-members-table'
 import { GroupVehiclesCard } from './_components/group-vehicles-card'
 import { GroupDepositsCard } from './_components/group-deposits-card'
 import { GroupDetailActions } from './_components/group-detail-actions'
+import { GroupScheduleCard } from './_components/group-schedule-card'
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -73,6 +74,14 @@ export default async function GroupDetailPage({ params }: PageProps) {
           </div>
           <div className="col-span-1">
             <div className="flex flex-col gap-5 lg:gap-7.5">
+              <GroupScheduleCard
+                groupId={group.id}
+                schedule={{ entryDate: group.entryDate, entrySlot: group.entrySlot, exitDate: group.exitDate, exitSlot: group.exitSlot }}
+                eventStartDate={event.startDate.toISOString().slice(0, 10)}
+                eventEndDate={event.endDate.toISOString().slice(0, 10)}
+                eventStartSlot={event.startSlot}
+                eventEndSlot={event.endSlot}
+              />
               <GroupVehiclesCard groupId={group.id} vehicles={group.vehicles} />
               <GroupDepositsCard groupId={group.id} />
             </div>

@@ -353,7 +353,17 @@ export async function listPersons(
     db.person.findMany({
       where,
       include: {
-        group: { select: { id: true, code: true, event: { select: { id: true, name: true } } } },
+        group: {
+          select: {
+            id: true,
+            code: true,
+            event: { select: { id: true, name: true } },
+            entryDate: true,
+            entrySlot: true,
+            exitDate: true,
+            exitSlot: true,
+          },
+        },
         card: { select: { number: true, status: true } },
       },
       orderBy: buildPersonOrderBy(sortBy, sortOrder),

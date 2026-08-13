@@ -11,3 +11,11 @@ export const mealSlotLabels: Record<string, string> = {
   AFTER_LUNCH: 'بعد از نهار',
   AFTER_DINNER: 'بعد از شام',
 }
+
+/** ترتیب عددی MealSlot برای مقایسه (کوچک‌تر = زودتر در روز). */
+export const mealSlotOrder: Record<string, number> = {
+  BEFORE_BREAKFAST: 0,
+  AFTER_BREAKFAST: 1,
+  AFTER_LUNCH: 2,
+  AFTER_DINNER: 3,
+}

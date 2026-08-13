@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { isValidNationalCode } from '@/lib/national-code'
 import { addVehicleSchema } from '@/lib/validations/vehicle'
+import { mealSlotOrder } from '@/lib/constants/meal'
 
 export const nationalCodeSchema = z
   .string()
@@ -76,13 +77,6 @@ const photoDataUrlSchema = z
   .string({ error: 'عکس سرپرست الزامی است' })
   .regex(/^data:image\/jpe?g;base64,/, 'فرمت عکس نامعتبر است')
 
-const MEAL_SLOT_ORDER: Record<string, number> = {
-  BEFORE_BREAKFAST: 0,
-  AFTER_BREAKFAST: 1,
-  AFTER_LUNCH: 2,
-  AFTER_DINNER: 3,
-}
-
 /** بازه‌ی خروج نباید زودتر از بازه‌ی ورود باشد (روز یکسان: با ترتیب اسلات‌های داخل روز مقایسه می‌شود). */
 function validateEntryExitOrder(
   data: { entryDate: string; entrySlot: string; exitDate: string; exitSlot: string },
@@ -90,7 +84,7 @@ function validateEntryExitOrder(
 ) {
   const entry = new Date(data.entryDate).getTime()
   const exit = new Date(data.exitDate).getTime()
-  const valid = exit > entry || (exit === entry && MEAL_SLOT_ORDER[data.exitSlot] >= MEAL_SLOT_ORDER[data.entrySlot])
+  const valid = exit > entry || (exit === entry && mealSlotOrder[data.exitSlot] >= mealSlotOrder[data.entrySlot])
   if (!valid) {
     ctx.addIssue({ code: 'custom', message: 'بازه‌ی خروج نمی‌تواند قبل از بازه‌ی ورود باشد', path: ['exitDate'] })
   }
@@ -161,3 +155,19 @@ export const updatePersonSchema = z.object({
 })
 
 export type UpdatePersonValues = z.infer<typeof updatePersonSchema>
+
+/**
+ * بازه‌ی ورود/خروجِ اعلامی گروه — قابل‌ویرایش از صفحه‌ی مدیریتِ گروه (مستقل از پذیرش/خروج واقعی
+ * که در گیت/پذیرش ثبت می‌شود؛ این فقط برای برنامه‌ریزی وعده‌های غذایی و آمار حضور اعلامی است).
+ * هر ۴ فیلد با هم یا خالی یا پر می‌شوند.
+ */
+export const groupScheduleBaseSchema = z.object({
+  entryDate: z.string().min(1, 'تاریخ ورود الزامی است'),
+  entrySlot: mealSlotSchema,
+  exitDate: z.string().min(1, 'تاریخ خروج الزامی است'),
+  exitSlot: mealSlotSchema,
+})
+
+export const groupScheduleSchema = groupScheduleBaseSchema.superRefine(validateEntryExitOrder)
+
+export type GroupScheduleValues = z.infer<typeof groupScheduleBaseSchema>

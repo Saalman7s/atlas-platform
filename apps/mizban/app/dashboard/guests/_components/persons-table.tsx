@@ -12,13 +12,14 @@ import {
   useReactTable,
 } from '@tanstack/react-table'
 import { MoreVertical } from 'lucide-react'
-import { toJalaliDateTime } from '@atlas/persian-date'
+import { toJalali, toJalaliDateTime } from '@atlas/persian-date'
 import { ListToolbar } from '@atlas/ui'
 import { EmptyState } from '@atlas/ui'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { usePersonsList } from '@/hooks/use-dashboard'
 import { useAdmitGroup } from '@/hooks/use-reception'
 import { genderLabels, ageGroupLabels, personStatusLabels, presenceStatusLabels } from '@/lib/constants/person'
+import { mealSlotLabels } from '@/lib/constants/meal'
 import { PersonStatusBadge } from '@/components/common/person-status-badge'
 import { GuestEditSheet, type GuestEditData } from '@/components/common/guest-edit-sheet'
 import { ExitPersonDialog } from '@/components/common/exit-person-dialog'
@@ -64,7 +65,15 @@ interface PersonRow {
   createdAt: string
   exitedAt: string | null
   photoUrl: string | null
-  group: { id: string; code: number; event?: { id: string; name: string } }
+  group: {
+    id: string
+    code: number
+    event?: { id: string; name: string }
+    entryDate: string | null
+    entrySlot: string | null
+    exitDate: string | null
+    exitSlot: string | null
+  }
   card: { number: number } | null
   mobile: string | null
 }
@@ -279,6 +288,36 @@ export function PersonsTable({
       meta: { headerTitle: 'زمان خروج', skeleton: <Skeleton className="h-4 w-24" /> },
       size: 150,
       enableSorting: true,
+    },
+    {
+      id: 'declaredEntry',
+      header: ({ column }) => <DataGridColumnHeader title="ورود اعلامی" visibility column={column} />,
+      cell: ({ row }) => {
+        const g = row.original.group
+        return (
+          <span className="text-xs text-muted-foreground">
+            {g.entryDate && g.entrySlot ? `${toJalali(g.entryDate)} — ${mealSlotLabels[g.entrySlot]}` : '—'}
+          </span>
+        )
+      },
+      meta: { headerTitle: 'ورود اعلامی', skeleton: <Skeleton className="h-4 w-28" /> },
+      size: 170,
+      enableSorting: false,
+    },
+    {
+      id: 'declaredExit',
+      header: ({ column }) => <DataGridColumnHeader title="خروج اعلامی" visibility column={column} />,
+      cell: ({ row }) => {
+        const g = row.original.group
+        return (
+          <span className="text-xs text-muted-foreground">
+            {g.exitDate && g.exitSlot ? `${toJalali(g.exitDate)} — ${mealSlotLabels[g.exitSlot]}` : '—'}
+          </span>
+        )
+      },
+      meta: { headerTitle: 'خروج اعلامی', skeleton: <Skeleton className="h-4 w-28" /> },
+      size: 170,
+      enableSorting: false,
     },
     {
       id: 'actions',

@@ -1,7 +1,7 @@
 // Source: apps/mizban/app/dashboard/reception/_components/{reception-panel,supervisor-form,member-form,vehicle-form}.tsx (آداپته برای فرم عمومی بدون auth)
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm, useFieldArray, Controller, type Resolver } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
@@ -23,7 +23,7 @@ import {
 } from '@/lib/validations/reception'
 import { ageGroupLabels, genderLabels, idDocTypeLabels } from '@/lib/constants/person'
 import { vehicleTypeLabels } from '@/lib/constants/vehicle'
-import { mealSlotLabels } from '@/lib/constants/meal'
+import { mealSlotLabels, mealSlotOrder } from '@/lib/constants/meal'
 
 const MOSQUE_LOCATION_LINKS = {
   neshan: 'https://nshn.ir/3f_b1Ok5yJFbBS',
@@ -153,11 +153,15 @@ export function RegisterPanel({
   refCode,
   eventStartDate,
   eventEndDate,
+  eventStartSlot,
+  eventEndSlot,
 }: {
   tenantSlug: string
   refCode?: string
   eventStartDate: string
   eventEndDate: string
+  eventStartSlot: string
+  eventEndSlot: string
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [nationalCode, setNationalCode] = useState('')
@@ -201,6 +205,34 @@ export function RegisterPanel({
 
   const { fields, append, remove } = useFieldArray({ control, name: 'members' })
   const { fields: vehicleFields, append: appendVehicle, remove: removeVehicle } = useFieldArray({ control, name: 'vehicles' })
+
+  // فقط در روز شروع/پایانِ خودِ دوره باید موقعیت‌های ورود/خروج به بازه‌ی رسمی دوره محدود شوند؛
+  // در روزهای میانی همه‌ی موقعیت‌ها معتبرند.
+  const entryDateValue = watch('entryDate')
+  const exitDateValue = watch('exitDate')
+  const entrySlotValue = watch('entrySlot')
+  const exitSlotValue = watch('exitSlot')
+
+  const entrySlotOptions = Object.entries(mealSlotLabels).filter(
+    ([value]) => entryDateValue !== eventStartDate || mealSlotOrder[value] >= mealSlotOrder[eventStartSlot]
+  )
+  const exitSlotOptions = Object.entries(mealSlotLabels).filter(
+    ([value]) => exitDateValue !== eventEndDate || mealSlotOrder[value] <= mealSlotOrder[eventEndSlot]
+  )
+
+  useEffect(() => {
+    if (entrySlotValue && !entrySlotOptions.some(([value]) => value === entrySlotValue)) {
+      setValue('entrySlot', undefined as never)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entryDateValue])
+
+  useEffect(() => {
+    if (exitSlotValue && !exitSlotOptions.some(([value]) => value === exitSlotValue)) {
+      setValue('exitSlot', undefined as never)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exitDateValue])
 
   async function handleCheck() {
     const parsed = nationalCodeSchema.safeParse(nationalCode)
@@ -507,7 +539,7 @@ export function RegisterPanel({
                       <Select value={field.value} onValueChange={field.onChange}>
                         <SelectTrigger><SelectValue placeholder="انتخاب کنید" /></SelectTrigger>
                         <SelectContent>
-                          {Object.entries(mealSlotLabels).map(([value, label]) => (
+                          {entrySlotOptions.map(([value, label]) => (
                             <SelectItem key={value} value={value}>{label}</SelectItem>
                           ))}
                         </SelectContent>
@@ -544,7 +576,7 @@ export function RegisterPanel({
                       <Select value={field.value} onValueChange={field.onChange}>
                         <SelectTrigger><SelectValue placeholder="انتخاب کنید" /></SelectTrigger>
                         <SelectContent>
-                          {Object.entries(mealSlotLabels).map(([value, label]) => (
+                          {exitSlotOptions.map(([value, label]) => (
                             <SelectItem key={value} value={value}>{label}</SelectItem>
                           ))}
                         </SelectContent>

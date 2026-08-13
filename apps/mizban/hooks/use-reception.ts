@@ -1,7 +1,7 @@
 // Source: apps/mizban/hooks/use-events.ts (الگوی react-query mutations)
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import type { AddMemberValues, CreateGroupValues, LookupValues, UpdatePersonValues } from '@/lib/validations/reception'
+import type { AddMemberValues, CreateGroupValues, GroupScheduleValues, LookupValues, UpdatePersonValues } from '@/lib/validations/reception'
 import type { AddVehicleValues } from '@/lib/validations/vehicle'
 
 /**
@@ -295,6 +295,28 @@ export function useCancelGroupRegistration() {
       qc.invalidateQueries({ queryKey: ['reception'] })
       qc.invalidateQueries({ queryKey: ['dashboard'] })
       toast.success('ثبت‌نام گروه لغو شد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useUpdateGroupSchedule(groupId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (data: GroupScheduleValues) => {
+      const res = await fetch(`/api/reception/groups/${groupId}/schedule`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در ذخیره‌ی بازه‌ی ورود/خروج')
+      return json
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
+      toast.success('بازه‌ی ورود/خروج گروه ذخیره شد')
     },
     onError: (e: Error) => toast.error(e.message),
   })

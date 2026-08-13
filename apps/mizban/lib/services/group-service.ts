@@ -1,4 +1,4 @@
-import { db, CardStatus, PersonStatus } from '@/lib/db'
+import { db, CardStatus, PersonStatus, MealSlot } from '@/lib/db'
 import type { AddMemberValues, CreateGroupValues, RegisterMemberValues, UpdatePersonValues } from '@/lib/validations/reception'
 import type { AddVehicleValues } from '@/lib/validations/vehicle'
 import { returnDepositsForPersons } from '@/lib/services/deposit-service'
@@ -233,6 +233,29 @@ export async function getGroupDetail(tenantId: string, eventId: string, groupId:
 
 export async function findPersonByNationalCode(tenantId: string, eventId: string, nationalCode: string) {
   return db.person.findFirst({ where: { tenantId, eventId, nationalCode } })
+}
+
+/**
+ * ویرایش بازه‌ی ورود/خروجِ اعلامیِ گروه از صفحه‌ی مدیریت — مستقل از وضعیت پذیرش (بر خلاف
+ * updateRegisteredGroup که فقط پیش از پذیرش قابل استفاده است، این تابع همیشه در دسترس ادمین است).
+ */
+export async function updateGroupSchedule(
+  tenantId: string,
+  eventId: string,
+  groupId: string,
+  data: { entryDate: string; entrySlot: MealSlot; exitDate: string; exitSlot: MealSlot }
+) {
+  await getGroupOrThrow(tenantId, eventId, groupId)
+  await db.group.update({
+    where: { id: groupId },
+    data: {
+      entryDate: new Date(data.entryDate),
+      entrySlot: data.entrySlot,
+      exitDate: new Date(data.exitDate),
+      exitSlot: data.exitSlot,
+    },
+  })
+  return getGroupDetail(tenantId, eventId, groupId)
 }
 
 /**
