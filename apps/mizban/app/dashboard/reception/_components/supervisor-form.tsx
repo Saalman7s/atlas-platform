@@ -10,11 +10,13 @@ import { Input } from '@atlas/ui'
 import { Label } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
+import { JalaliDatePicker } from '@atlas/ui'
 import { ProvinceCitySelect } from '@atlas/ui'
 import { PersonPhotoField } from '@/components/common/person-photo-field'
 import { createGroupSchema, type CreateGroupValues } from '@/lib/validations/reception'
 import { useCreateGroup, useUploadPersonPhoto } from '@/hooks/use-reception'
 import { ageGroupLabels, genderLabels, idDocTypeLabels } from '@/lib/constants/person'
+import { mealSlotLabels, mealSlotOrder } from '@/lib/constants/meal'
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null
@@ -36,11 +38,28 @@ type Prefill = {
 export function SupervisorForm({
   nationalCode,
   prefill = null,
+  eventStartDate,
+  eventEndDate,
+  eventStartSlot,
+  eventEndSlot,
   onSuccess,
 }: {
   nationalCode: string
   prefill?: Prefill
-  onSuccess: (group: { id: string; code: number; supervisor: unknown; members: unknown[] }) => void
+  eventStartDate: string
+  eventEndDate: string
+  eventStartSlot: string
+  eventEndSlot: string
+  onSuccess: (group: {
+    id: string
+    code: number
+    supervisor: unknown
+    members: unknown[]
+    entryDate: string | Date | null
+    entrySlot: string | null
+    exitDate: string | Date | null
+    exitSlot: string | null
+  }) => void
 }) {
   const createMutation = useCreateGroup()
   const uploadPhoto = useUploadPersonPhoto()
@@ -59,8 +78,38 @@ export function SupervisorForm({
       city: prefill?.city ?? '',
       address: prefill?.address ?? '',
       idDocType: (prefill?.idDocType as CreateGroupValues['idDocType']) ?? 'NATIONAL_CARD',
+      entryDate: '',
+      entrySlot: undefined,
+      exitDate: '',
+      exitSlot: undefined,
     },
   })
+
+  const entryDateValue = watch('entryDate')
+  const exitDateValue = watch('exitDate')
+  const entrySlotValue = watch('entrySlot')
+  const exitSlotValue = watch('exitSlot')
+
+  const entrySlotOptions = Object.entries(mealSlotLabels).filter(
+    ([value]) => entryDateValue !== eventStartDate || mealSlotOrder[value] >= mealSlotOrder[eventStartSlot]
+  )
+  const exitSlotOptions = Object.entries(mealSlotLabels).filter(
+    ([value]) => exitDateValue !== eventEndDate || mealSlotOrder[value] <= mealSlotOrder[eventEndSlot]
+  )
+
+  useEffect(() => {
+    if (entrySlotValue && !entrySlotOptions.some(([value]) => value === entrySlotValue)) {
+      setValue('entrySlot', undefined as never)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entryDateValue])
+
+  useEffect(() => {
+    if (exitSlotValue && !exitSlotOptions.some(([value]) => value === exitSlotValue)) {
+      setValue('exitSlot', undefined as never)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exitDateValue])
 
   useEffect(() => {
     reset((prev) => ({ ...prev, nationalCode }))
@@ -185,6 +234,83 @@ export function SupervisorForm({
           <div className="space-y-1.5">
             <Label htmlFor="address">آدرس</Label>
             <Input id="address" {...register('address')} />
+          </div>
+          <div className="space-y-3">
+            <Label>بازه‌ی ورود و خروج اعلامی (اختیاری)</Label>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="entryDate" className="text-xs font-normal">روز ورود</Label>
+                <Controller
+                  control={control}
+                  name="entryDate"
+                  render={({ field }) => (
+                    <JalaliDatePicker
+                      value={field.value}
+                      onChange={field.onChange}
+                      minDate={eventStartDate}
+                      maxDate={eventEndDate}
+                      error={!!errors.entryDate}
+                    />
+                  )}
+                />
+                <FieldError message={errors.entryDate?.message} />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-normal">موقعیت ورود</Label>
+                <Controller
+                  control={control}
+                  name="entrySlot"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger><SelectValue placeholder="انتخاب کنید" /></SelectTrigger>
+                      <SelectContent>
+                        {entrySlotOptions.map(([value, label]) => (
+                          <SelectItem key={value} value={value}>{label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                <FieldError message={errors.entrySlot?.message} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="exitDate" className="text-xs font-normal">روز خروج</Label>
+                <Controller
+                  control={control}
+                  name="exitDate"
+                  render={({ field }) => (
+                    <JalaliDatePicker
+                      value={field.value}
+                      onChange={field.onChange}
+                      minDate={eventStartDate}
+                      maxDate={eventEndDate}
+                      error={!!errors.exitDate}
+                    />
+                  )}
+                />
+                <FieldError message={errors.exitDate?.message} />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-normal">موقعیت خروج</Label>
+                <Controller
+                  control={control}
+                  name="exitSlot"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger><SelectValue placeholder="انتخاب کنید" /></SelectTrigger>
+                      <SelectContent>
+                        {exitSlotOptions.map(([value, label]) => (
+                          <SelectItem key={value} value={value}>{label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                <FieldError message={errors.exitSlot?.message} />
+              </div>
+            </div>
           </div>
           <div className="flex justify-end">
             <Button type="submit" variant="primary" disabled={createMutation.isPending || uploadPhoto.isPending}>

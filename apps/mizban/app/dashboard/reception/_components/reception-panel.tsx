@@ -29,12 +29,33 @@ type Prefill = {
 
 type LookupResult = {
   found: boolean
-  group: { id: string; code: number; supervisor: unknown; members: unknown[] } | null
+  group: {
+    id: string
+    code: number
+    supervisor: unknown
+    members: unknown[]
+    entryDate: string | Date | null
+    entrySlot: string | null
+    exitDate: string | Date | null
+    exitSlot: string | null
+  } | null
   prefill?: Prefill
   justCreated?: boolean
 }
 
-export function ReceptionPanel({ enableCameraScan }: { enableCameraScan: boolean }) {
+export function ReceptionPanel({
+  enableCameraScan,
+  eventStartDate,
+  eventEndDate,
+  eventStartSlot,
+  eventEndSlot,
+}: {
+  enableCameraScan: boolean
+  eventStartDate: string
+  eventEndDate: string
+  eventStartSlot: string
+  eventEndSlot: string
+}) {
   const inputRef = useRef<HTMLInputElement>(null)
   const searchParams = useSearchParams()
   const [nationalCode, setNationalCode] = useState(() => searchParams.get('nationalCode') ?? '')
@@ -133,13 +154,24 @@ export function ReceptionPanel({ enableCameraScan }: { enableCameraScan: boolean
       )}
 
       {result?.found && result.group && (
-        <ExistingGroupCard group={result.group} justCreated={result.justCreated} />
+        <ExistingGroupCard
+          group={result.group}
+          justCreated={result.justCreated}
+          eventStartDate={eventStartDate}
+          eventEndDate={eventEndDate}
+          eventStartSlot={eventStartSlot}
+          eventEndSlot={eventEndSlot}
+        />
       )}
 
       {result && !result.found && (
         <SupervisorForm
           nationalCode={nationalCode}
           prefill={result.prefill ?? null}
+          eventStartDate={eventStartDate}
+          eventEndDate={eventEndDate}
+          eventStartSlot={eventStartSlot}
+          eventEndSlot={eventEndSlot}
           onSuccess={(group) => setResult({ found: true, group, justCreated: true })}
         />
       )}

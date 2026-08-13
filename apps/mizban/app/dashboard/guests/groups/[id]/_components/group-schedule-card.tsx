@@ -35,6 +35,7 @@ export function GroupScheduleCard({
   eventEndDate,
   eventStartSlot,
   eventEndSlot,
+  onUpdated,
 }: {
   groupId: string
   schedule: GroupScheduleInfo
@@ -42,6 +43,8 @@ export function GroupScheduleCard({
   eventEndDate: string
   eventStartSlot: string
   eventEndSlot: string
+  /** برای صفحاتی که خودشان state محلی دارند (مثل پذیرش) و router.refresh() به‌تنهایی کافی نیست. */
+  onUpdated?: (schedule: GroupScheduleInfo) => void
 }) {
   const router = useRouter()
   const [editing, setEditing] = useState(false)
@@ -98,7 +101,13 @@ export function GroupScheduleCard({
   }, [exitDateValue])
 
   async function onSubmit(values: GroupScheduleValues) {
-    await updateSchedule.mutateAsync(values, { onSuccess: () => { setEditing(false); router.refresh() } })
+    await updateSchedule.mutateAsync(values, {
+      onSuccess: () => {
+        setEditing(false)
+        onUpdated?.(values)
+        router.refresh()
+      },
+    })
   }
 
   return (

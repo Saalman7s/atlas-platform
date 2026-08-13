@@ -30,7 +30,13 @@ export default async function ReceptionPage() {
       <Container>
         {activeEvent ? (
           <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-            <ReceptionPanel enableCameraScan={settings.enableCameraScan} />
+            <ReceptionPanel
+              enableCameraScan={settings.enableCameraScan}
+              eventStartDate={activeEvent.startDate.toISOString().slice(0, 10)}
+              eventEndDate={activeEvent.endDate.toISOString().slice(0, 10)}
+              eventStartSlot={activeEvent.startSlot}
+              eventEndSlot={activeEvent.endSlot}
+            />
           </Suspense>
         ) : (
           <Alert variant="destructive">

@@ -16,6 +16,7 @@ import { DeletePersonDialog } from '@/components/common/delete-person-dialog'
 import { useAssignCards, useReassignLostCard, useRemoveVehicle, useAdmitGroup, useExitPerson } from '@/hooks/use-reception'
 import { MemberForm } from '@/components/common/member-form'
 import { VehicleForm } from './vehicle-form'
+import { GroupScheduleCard, type GroupScheduleInfo } from '@/app/dashboard/guests/groups/[id]/_components/group-schedule-card'
 
 type CardInfo = { number: number; status: string } | null
 
@@ -109,14 +110,38 @@ function PersonCardStatus({
 export function ExistingGroupCard({
   group,
   justCreated = false,
+  eventStartDate,
+  eventEndDate,
+  eventStartSlot,
+  eventEndSlot,
 }: {
-  group: { id: string; code: number; supervisor: unknown; members: unknown[]; vehicles?: unknown[] }
+  group: {
+    id: string
+    code: number
+    supervisor: unknown
+    members: unknown[]
+    vehicles?: unknown[]
+    entryDate: string | Date | null
+    entrySlot: string | null
+    exitDate: string | Date | null
+    exitSlot: string | null
+  }
   justCreated?: boolean
+  eventStartDate: string
+  eventEndDate: string
+  eventStartSlot: string
+  eventEndSlot: string
 }) {
   const [supervisor, setSupervisor] = useState<Supervisor | null>(group.supervisor as Supervisor | null)
   const allMembers = (group.members as Member[]) ?? []
   const [members, setMembers] = useState<Member[]>(allMembers.filter((m) => !m.isSupervisor))
   const [vehicles, setVehicles] = useState<Vehicle[]>((group.vehicles as Vehicle[]) ?? [])
+  const [schedule, setSchedule] = useState<GroupScheduleInfo>({
+    entryDate: group.entryDate,
+    entrySlot: group.entrySlot,
+    exitDate: group.exitDate,
+    exitSlot: group.exitSlot,
+  })
   const [showForm, setShowForm] = useState(false)
   const [showVehicleForm, setShowVehicleForm] = useState(false)
   const [editingGuest, setEditingGuest] = useState<GuestEditData | null>(null)
@@ -223,6 +248,16 @@ export function ExistingGroupCard({
               <PersonCardStatus person={supervisor} onReassigned={reassignPersonCard} />
             </div>
           )}
+
+          <GroupScheduleCard
+            groupId={group.id}
+            schedule={schedule}
+            eventStartDate={eventStartDate}
+            eventEndDate={eventEndDate}
+            eventStartSlot={eventStartSlot}
+            eventEndSlot={eventEndSlot}
+            onUpdated={setSchedule}
+          />
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
