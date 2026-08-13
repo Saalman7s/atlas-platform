@@ -260,11 +260,11 @@ export function useCancelPerson() {
   })
 }
 
-export function useUpdateRegistrationStatus() {
+export function useUpdateGroupRegistrationStatus() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ personId, status }: { personId: string; status: 'REGISTERED' | 'TENTATIVE' }) => {
-      const res = await fetch(`/api/reception/persons/${personId}/registration-status`, {
+    mutationFn: async ({ groupId, status }: { groupId: string; status: 'REGISTERED' | 'TENTATIVE' }) => {
+      const res = await fetch(`/api/reception/groups/${groupId}/registration-status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status }),
@@ -276,7 +276,25 @@ export function useUpdateRegistrationStatus() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['reception'] })
       qc.invalidateQueries({ queryKey: ['dashboard'] })
-      toast.success('وضعیت ثبت‌نام تغییر کرد')
+      toast.success('وضعیت ثبت‌نام گروه تغییر کرد')
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+}
+
+export function useCancelGroupRegistration() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (groupId: string) => {
+      const res = await fetch(`/api/reception/groups/${groupId}/cancel`, { method: 'PATCH' })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در لغو ثبت‌نام گروه')
+      return json
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
+      toast.success('ثبت‌نام گروه لغو شد')
     },
     onError: (e: Error) => toast.error(e.message),
   })

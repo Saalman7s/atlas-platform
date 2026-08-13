@@ -313,21 +313,45 @@ export async function admitGroup(
 }
 
 /**
- * تغییر «قطعی/مردد» بودن یک ثبت‌نام هنوز پذیرش‌نشده (برای سرپرست از صفحه‌ی جزئیات گروه).
- * فقط بین REGISTERED و TENTATIVE مجاز است؛ بعد از پذیرش/خروج/لغو قابل تغییر نیست.
+ * تغییر «قطعی/مردد» بودن ثبت‌نامِ هنوز پذیرش‌نشده — روی کل گروه اعمال می‌شود (سرپرست + همه‌ی
+ * اعضایی که هنوز REGISTERED/TENTATIVE‌اند)، نه فقط سرپرست؛ چون ورود/خروج و ظرفیت مکان به‌صورت
+ * گروهی رزرو می‌شود، مردد/قطعی‌بودن هم باید یک‌دست روی کل گروه باشد.
  */
-export async function updateRegistrationStatus(
+export async function updateGroupRegistrationStatus(
   tenantId: string,
   eventId: string,
-  personId: string,
+  groupId: string,
   status: typeof PersonStatus.REGISTERED | typeof PersonStatus.TENTATIVE
 ) {
-  const person = await db.person.findFirst({ where: { id: personId, tenantId, eventId } })
-  if (!person) throw new Error('NOT_FOUND: میهمان یافت نشد')
-  if (person.status !== PersonStatus.REGISTERED && person.status !== PersonStatus.TENTATIVE) {
-    throw new Error('فقط برای ثبت‌نام‌های هنوز پذیرش‌نشده قابل تغییر است')
-  }
-  return db.person.update({ where: { id: personId }, data: { status } })
+  await getGroupOrThrow(tenantId, eventId, groupId)
+  await db.person.updateMany({
+    where: { tenantId, eventId, groupId, status: { in: [PersonStatus.REGISTERED, PersonStatus.TENTATIVE] } },
+    data: { status },
+  })
+  return getGroupDetail(tenantId, eventId, groupId)
+}
+
+/**
+ * لغو کامل ثبت‌نامِ یک گروهِ هنوز پذیرش‌نشده (سرپرست + همه‌ی اعضای REGISTERED/TENTATIVE) —
+ * نسخه‌ی گروهی cancelPerson، برای وقتی کل گروه (نه یک عضو خاص) باید از لیست ثبت‌نامی‌ها و
+ * ظرفیت مکان خارج شود. کد ملی همه پاک می‌شود تا امکان ثبت‌نام دوباره با همان کد ملی باشد.
+ */
+export async function cancelGroupRegistration(tenantId: string, eventId: string, groupId: string) {
+  await getGroupOrThrow(tenantId, eventId, groupId)
+  const members = await db.person.findMany({
+    where: { tenantId, eventId, groupId, status: { in: [PersonStatus.REGISTERED, PersonStatus.TENTATIVE] } },
+    select: { id: true },
+  })
+  if (members.length === 0) throw new Error('این گروه ثبت‌نام قابل‌لغوی ندارد')
+
+  await db.$transaction(async (tx) => {
+    await tx.person.updateMany({
+      where: { id: { in: members.map((m) => m.id) } },
+      data: { status: PersonStatus.CANCELLED, cancelledAt: new Date(), nationalCode: null },
+    })
+    await releaseCardsForPersons(tx, members.map((m) => m.id))
+  })
+  return getGroupDetail(tenantId, eventId, groupId)
 }
 
 export async function exitPerson(tenantId: string, eventId: string, personId: string, returnedById: string) {

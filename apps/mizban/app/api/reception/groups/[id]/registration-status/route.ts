@@ -3,7 +3,7 @@ import { Module, PersonStatus } from '@/lib/db'
 import { hasModuleAccess } from '@/lib/current-user'
 import { getTenantScope } from '@/lib/tenant-scope'
 import { getActiveEvent } from '@/lib/services/event-service'
-import { updateRegistrationStatus } from '@/lib/services/group-service'
+import { updateGroupRegistrationStatus } from '@/lib/services/group-service'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { user, tenantId } = await getTenantScope()
@@ -22,8 +22,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   try {
-    const person = await updateRegistrationStatus(tenantId, event.id, id, body.status)
-    return NextResponse.json({ success: true, data: { person } })
+    const group = await updateGroupRegistrationStatus(tenantId, event.id, id, body.status)
+    return NextResponse.json({ success: true, data: { group } })
   } catch (e) {
     const message = e instanceof Error ? e.message.replace(/^NOT_FOUND:\s*/, '') : 'خطا در تغییر وضعیت ثبت‌نام'
     return NextResponse.json({ success: false, error: message }, { status: 400 })

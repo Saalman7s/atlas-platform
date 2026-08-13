@@ -77,7 +77,8 @@ export type CapacityStatus = { male: GenderCapacityStatus; female: GenderCapacit
 /**
  * ظرفیت مکان به تفکیک جنسیت برای یک دوره. capacity از TenantSettings می‌آید (تنها منبع حقیقت،
  * نه Event)؛ null یعنی بدون سقف. used = میهمانانی که واقعاً برای این دوره جا رزرو کرده‌اند
- * (REGISTERED/TENTATIVE/ADMITTED/EXITED)؛ فقط CANCELLED و NO_SHOW حساب نمی‌شوند.
+ * (REGISTERED/ADMITTED/EXITED)؛ CANCELLED، NO_SHOW و TENTATIVE (ثبت‌نام مردد، هنوز قطعی نشده)
+ * حساب نمی‌شوند.
  */
 export async function getCapacityStatus(tenantId: string, eventId: string): Promise<CapacityStatus> {
   const [settings, counts] = await Promise.all([
@@ -88,7 +89,7 @@ export async function getCapacityStatus(tenantId: string, eventId: string): Prom
         tenantId,
         eventId,
         personType: PersonType.GUEST,
-        status: { notIn: [PersonStatus.CANCELLED, PersonStatus.NO_SHOW] },
+        status: { notIn: [PersonStatus.CANCELLED, PersonStatus.NO_SHOW, PersonStatus.TENTATIVE] },
       },
       _count: true,
     }),
@@ -128,7 +129,7 @@ export async function assertCapacityAvailable(
         eventId,
         groupId: excludeGroupId,
         personType: PersonType.GUEST,
-        status: { notIn: [PersonStatus.CANCELLED, PersonStatus.NO_SHOW] },
+        status: { notIn: [PersonStatus.CANCELLED, PersonStatus.NO_SHOW, PersonStatus.TENTATIVE] },
       },
       _count: true,
     })

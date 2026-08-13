@@ -67,7 +67,7 @@ export default async function GroupDetailPage({ params }: PageProps) {
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 lg:gap-7.5">
           <div className="col-span-1 xl:col-span-2">
             <div className="flex flex-col gap-5 lg:gap-7.5">
-              {group.supervisor && <GroupSupervisorCard supervisor={group.supervisor} />}
+              {group.supervisor && <GroupSupervisorCard groupId={group.id} supervisor={group.supervisor} />}
               <GroupMembersTable groupId={group.id} members={members} />
             </div>
           </div>

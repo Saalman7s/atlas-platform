@@ -34,10 +34,11 @@ export const personStatusVariants: Record<string, 'primary' | 'secondary' | 'suc
   CANCELLED: 'outline',
 }
 
-/** برای گروه‌هایی که هنوز پذیرش نشده‌اند: وضعیت ثبت‌نام قابل‌تغییر توسط ادمین. */
+/** برای گروه‌هایی که هنوز پذیرش نشده‌اند: وضعیت ثبت‌نام قابل‌تغییر توسط ادمین (روی کل گروه). */
 export const registrationStatusLabels: Record<string, string> = {
   REGISTERED: 'قطعی',
   TENTATIVE: 'مردد',
+  CANCELLED: 'لغو ثبت‌نام',
 }
 
 export const presenceStatusLabels: Record<string, string> = {

@@ -8,6 +8,10 @@ import { Badge } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@atlas/ui'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import { Card, CardContent, CardHeader, CardHeading, CardTitle } from '@atlas/ui'
 import { Table, TableBody, TableCell, TableRow } from '@atlas/ui'
@@ -17,7 +21,7 @@ import { GuestEditSheet, type GuestEditData } from '@/components/common/guest-ed
 import { ExitPersonDialog } from '@/components/common/exit-person-dialog'
 import { CancelPersonDialog } from '@/components/common/cancel-person-dialog'
 import { DeletePersonDialog } from '@/components/common/delete-person-dialog'
-import { useUpdateRegistrationStatus } from '@/hooks/use-reception'
+import { useUpdateGroupRegistrationStatus, useCancelGroupRegistration } from '@/hooks/use-reception'
 
 export interface SupervisorInfo {
   id: string
@@ -36,15 +40,28 @@ export interface SupervisorInfo {
   idDocType?: string | null
 }
 
-export function GroupSupervisorCard({ supervisor }: { supervisor: SupervisorInfo }) {
+export function GroupSupervisorCard({ groupId, supervisor }: { groupId: string; supervisor: SupervisorInfo }) {
   const router = useRouter()
   const [editing, setEditing] = useState(false)
   const [exiting, setExiting] = useState(false)
   const [canceling, setCanceling] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const updateRegistrationStatus = useUpdateRegistrationStatus()
+  const [confirmingGroupCancel, setConfirmingGroupCancel] = useState(false)
+  const updateGroupRegistrationStatus = useUpdateGroupRegistrationStatus()
+  const cancelGroupRegistration = useCancelGroupRegistration()
 
   const canChangeRegistrationStatus = supervisor.status === 'REGISTERED' || supervisor.status === 'TENTATIVE'
+
+  function handleRegistrationStatusChange(v: string) {
+    if (v === 'CANCELLED') {
+      setConfirmingGroupCancel(true)
+      return
+    }
+    updateGroupRegistrationStatus.mutate(
+      { groupId, status: v as 'REGISTERED' | 'TENTATIVE' },
+      { onSuccess: () => router.refresh() }
+    )
+  }
 
   return (
     <Card className="min-w-full">
@@ -54,15 +71,7 @@ export function GroupSupervisorCard({ supervisor }: { supervisor: SupervisorInfo
         </CardHeading>
         <div className="flex items-center gap-2 flex-wrap">
           {canChangeRegistrationStatus ? (
-            <Select
-              value={supervisor.status}
-              onValueChange={(v) =>
-                updateRegistrationStatus.mutate(
-                  { personId: supervisor.id, status: v as 'REGISTERED' | 'TENTATIVE' },
-                  { onSuccess: () => router.refresh() }
-                )
-              }
-            >
+            <Select value={supervisor.status} onValueChange={handleRegistrationStatusChange}>
               <SelectTrigger className="w-28 h-8"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {Object.entries(registrationStatusLabels).map(([value, label]) => (
@@ -184,6 +193,27 @@ export function GroupSupervisorCard({ supervisor }: { supervisor: SupervisorInfo
         onOpenChange={(o) => !o && setDeleting(false)}
         onDeleted={() => router.push('/dashboard/guests/groups')}
       />
+      <AlertDialog open={confirmingGroupCancel} onOpenChange={setConfirmingGroupCancel}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>لغو ثبت‌نام کل گروه</AlertDialogTitle>
+            <AlertDialogDescription>
+              سرپرست و همه‌ی اعضای این گروه که هنوز پذیرش نشده‌اند (قطعی/مردد) لغو می‌شوند و از ظرفیت مکان خارج می‌شوند. آیا مطمئنید؟
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmingGroupCancel(false)
+                cancelGroupRegistration.mutate(groupId, { onSuccess: () => router.refresh() })
+              }}
+            >
+              تایید و لغو ثبت‌نام گروه
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   )
 }
