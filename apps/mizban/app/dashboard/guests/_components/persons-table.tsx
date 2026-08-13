@@ -108,12 +108,17 @@ function AdmitConfirmDialog({
 }
 
 
-export function PersonsTable({ eventId }: { eventId?: string } = {}) {
+export function PersonsTable({
+  eventId,
+  initialPresenceFilter,
+}: { eventId?: string; initialPresenceFilter?: string } = {}) {
   const router = useRouter()
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [sorting, setSorting] = useState<SortingState>([{ id: 'createdAt', desc: true }])
   const { search, debouncedSearch, setSearch } = useDebouncedSearch()
-  const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({})
+  const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>(() =>
+    initialPresenceFilter ? { presence: [initialPresenceFilter] } : ({} as Record<string, string[]>)
+  )
   const [admitGroupId, setAdmitGroupId] = useState<string | null>(null)
   const [exitPersonId, setExitPersonId] = useState<string | null>(null)
   const [editingGuest, setEditingGuest] = useState<GuestEditData | null>(null)
@@ -407,6 +412,7 @@ export function PersonsTable({ eventId }: { eventId?: string } = {}) {
                   options: [
                     { value: 'INSIDE', label: presenceStatusLabels.INSIDE },
                     { value: 'TEMP_OUT', label: presenceStatusLabels.TEMP_OUT },
+                    { value: 'NOT_ENTERED', label: presenceStatusLabels.NOT_ENTERED },
                   ],
                 },
               ]}

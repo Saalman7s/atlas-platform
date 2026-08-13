@@ -16,12 +16,12 @@ import { PersonsTable } from './_components/persons-table'
 export const metadata = { title: 'میهمانان' }
 
 interface PageProps {
-  searchParams: Promise<{ eventId?: string }>
+  searchParams: Promise<{ eventId?: string; presenceStatus?: string }>
 }
 
 export default async function GuestsPage({ searchParams }: PageProps) {
   const user = await requireAuth()
-  const { eventId: eventIdParam } = await searchParams
+  const { eventId: eventIdParam, presenceStatus: presenceStatusParam } = await searchParams
 
   const showAllEvents = eventIdParam === 'all'
   const specificEvent =
@@ -86,7 +86,7 @@ export default async function GuestsPage({ searchParams }: PageProps) {
           />
         ) : (
           <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-            <PersonsTable eventId={showAllEvents ? 'all' : targetEvent?.id} />
+            <PersonsTable eventId={showAllEvents ? 'all' : targetEvent?.id} initialPresenceFilter={presenceStatusParam} />
           </Suspense>
         )}
       </Container>

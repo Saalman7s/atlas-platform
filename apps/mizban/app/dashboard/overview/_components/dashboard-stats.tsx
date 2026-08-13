@@ -1,11 +1,10 @@
 // Source: apps/etebar/app/dashboard/expenses/_components/expenses-stats.tsx
 'use client'
 
-import { useState } from 'react'
-import { Users, IdCard, DoorOpen, UserCheck, Archive, Car, ClipboardList, Home, LogOut } from 'lucide-react'
+import Link from 'next/link'
+import { Users, IdCard, DoorOpen, UserCheck, Archive, Car, ClipboardList, Home, LogOut, Gauge } from 'lucide-react'
 import { useDashboardStats } from '@/hooks/use-dashboard'
 import { Card, CardContent } from '@atlas/ui'
-import { NotEnteredDialog } from './not-entered-dialog'
 
 interface StatCardProps {
   icon: React.ComponentType<{ className?: string }>
@@ -13,10 +12,10 @@ interface StatCardProps {
   value: string
   sub?: string
   color: string
-  onSubClick?: () => void
+  subHref?: string
 }
 
-function StatCard({ icon: Icon, label, value, sub, color, onSubClick }: StatCardProps) {
+function StatCard({ icon: Icon, label, value, sub, color, subHref }: StatCardProps) {
   return (
     <Card>
       <CardContent className="p-5 flex flex-col gap-3.5">
@@ -29,14 +28,10 @@ function StatCard({ icon: Icon, label, value, sub, color, onSubClick }: StatCard
           <p className="text-sm text-muted-foreground mb-1">{label}</p>
           <p className="text-2xl font-semibold text-mono">{value}</p>
           {sub && (
-            onSubClick ? (
-              <button
-                type="button"
-                onClick={onSubClick}
-                className="text-xs text-primary hover:underline mt-0.5"
-              >
+            subHref ? (
+              <Link href={subHref} className="text-xs text-primary hover:underline mt-0.5 block">
                 {sub}
-              </button>
+              </Link>
             ) : (
               <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>
             )
@@ -47,11 +42,16 @@ function StatCard({ icon: Icon, label, value, sub, color, onSubClick }: StatCard
   )
 }
 
+function formatCapacity(used: number, capacity: number | null) {
+  return capacity == null ? `${used} نفر` : `${used} از ${capacity}`
+}
+
 export function DashboardStats({ enableDeposits }: { enableDeposits: boolean }) {
   const { data, isLoading } = useDashboardStats()
   const stats = data?.data
-  const [notEnteredOpen, setNotEnteredOpen] = useState(false)
-
+  const capacity = stats?.capacity as
+    | { male: { used: number; capacity: number | null; isFull: boolean }; female: { used: number; capacity: number | null; isFull: boolean } }
+    | undefined
   if (isLoading) {
     return (
       <div className="grid grid-cols-2 gap-4 lg:gap-5 lg:grid-cols-4">
@@ -79,6 +79,19 @@ export function DashboardStats({ enableDeposits }: { enableDeposits: boolean }) 
         sub={`${stats?.over10Count ?? 0} بالای ۱۰ سال / ${stats?.under10Count ?? 0} زیر ۱۰ سال`}
         color="text-violet-600 bg-violet-500/10"
       />
+      {capacity && (
+        <StatCard
+          icon={Gauge}
+          label="ظرفیت مکان"
+          value={`آقایان: ${formatCapacity(capacity.male.used, capacity.male.capacity)}`}
+          sub={`خانم‌ها: ${formatCapacity(capacity.female.used, capacity.female.capacity)}`}
+          color={
+            capacity.male.isFull || capacity.female.isFull
+              ? 'text-destructive bg-destructive/10'
+              : 'text-teal-600 bg-teal-500/10'
+          }
+        />
+      )}
       <StatCard
         icon={UserCheck}
         label="پذیرش‌شده‌ها به تفکیک"
@@ -112,7 +125,7 @@ export function DashboardStats({ enableDeposits }: { enableDeposits: boolean }) 
         value={String(stats?.insideCount ?? 0)}
         sub={`${stats?.notEnteredCount ?? 0} نفر هنوز وارد نشده`}
         color="text-emerald-600 bg-emerald-500/10"
-        onSubClick={stats?.notEnteredCount ? () => setNotEnteredOpen(true) : undefined}
+        subHref={stats?.notEnteredCount ? '/dashboard/guests?presenceStatus=NOT_ENTERED' : undefined}
       />
       <StatCard
         icon={LogOut}
@@ -135,7 +148,6 @@ export function DashboardStats({ enableDeposits }: { enableDeposits: boolean }) 
         color="text-sky-600 bg-sky-500/10"
       />
     </div>
-    <NotEnteredDialog open={notEnteredOpen} onOpenChange={setNotEnteredOpen} />
     </>
   )
 }
