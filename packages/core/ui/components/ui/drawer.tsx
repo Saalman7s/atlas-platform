@@ -50,7 +50,7 @@ function DrawerContent({ className, children, ...props }: React.ComponentProps<t
 }
 
 const DrawerHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div data-slot="drawer-header" className={cn('grid gap-1.5 p-4 text-center sm:text-left', className)} {...props} />
+  <div data-slot="drawer-header" className={cn('grid gap-1.5 p-4 text-center sm:text-start', className)} {...props} />
 );
 
 const DrawerFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
