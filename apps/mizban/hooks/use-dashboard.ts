@@ -38,6 +38,7 @@ export function usePersonsList(params: {
   eventId?: string
   search: string
   status?: string
+  registrationStatus?: string
   gender?: string
   ageGroup?: string
   hasCard?: string
@@ -57,6 +58,7 @@ export function usePersonsList(params: {
         ...(params.eventId ? { eventId: params.eventId } : {}),
         ...(params.search ? { search: params.search } : {}),
         ...(params.status ? { status: params.status } : {}),
+        ...(params.registrationStatus ? { registrationStatus: params.registrationStatus } : {}),
         ...(params.gender ? { gender: params.gender } : {}),
         ...(params.ageGroup ? { ageGroup: params.ageGroup } : {}),
         ...(params.hasCard ? { hasCard: params.hasCard } : {}),

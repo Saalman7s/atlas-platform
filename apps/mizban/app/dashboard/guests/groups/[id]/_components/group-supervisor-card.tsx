@@ -21,7 +21,7 @@ import { GuestEditSheet, type GuestEditData } from '@/components/common/guest-ed
 import { ExitPersonDialog } from '@/components/common/exit-person-dialog'
 import { CancelPersonDialog } from '@/components/common/cancel-person-dialog'
 import { DeletePersonDialog } from '@/components/common/delete-person-dialog'
-import { useUpdateGroupRegistrationStatus, useCancelGroupRegistration } from '@/hooks/use-reception'
+import { useUpdateGroupRegistrationStatus } from '@/hooks/use-reception'
 
 export interface SupervisorInfo {
   id: string
@@ -46,15 +46,14 @@ export function GroupSupervisorCard({ groupId, supervisor }: { groupId: string; 
   const [exiting, setExiting] = useState(false)
   const [canceling, setCanceling] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [confirmingGroupCancel, setConfirmingGroupCancel] = useState(false)
+  const [confirmingNoShow, setConfirmingNoShow] = useState(false)
   const updateGroupRegistrationStatus = useUpdateGroupRegistrationStatus()
-  const cancelGroupRegistration = useCancelGroupRegistration()
 
   const canChangeRegistrationStatus = supervisor.status === 'REGISTERED' || supervisor.status === 'TENTATIVE'
 
   function handleRegistrationStatusChange(v: string) {
-    if (v === 'CANCELLED') {
-      setConfirmingGroupCancel(true)
+    if (v === 'NO_SHOW') {
+      setConfirmingNoShow(true)
       return
     }
     updateGroupRegistrationStatus.mutate(
@@ -193,23 +192,23 @@ export function GroupSupervisorCard({ groupId, supervisor }: { groupId: string; 
         onOpenChange={(o) => !o && setDeleting(false)}
         onDeleted={() => router.push('/dashboard/guests/groups')}
       />
-      <AlertDialog open={confirmingGroupCancel} onOpenChange={setConfirmingGroupCancel}>
+      <AlertDialog open={confirmingNoShow} onOpenChange={setConfirmingNoShow}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>لغو ثبت‌نام کل گروه</AlertDialogTitle>
+            <AlertDialogTitle>انصراف از حضور کل گروه</AlertDialogTitle>
             <AlertDialogDescription>
-              سرپرست و همه‌ی اعضای این گروه که هنوز پذیرش نشده‌اند (قطعی/مردد) لغو می‌شوند و از ظرفیت مکان خارج می‌شوند. آیا مطمئنید؟
+              سرپرست و همه‌ی اعضای این گروه که هنوز پذیرش نشده‌اند (قطعی/مردد) به «انصراف از حضور» تغییر می‌کنند و از ظرفیت مکان و لیست ثبت‌نامی‌ها خارج می‌شوند. آیا مطمئنید؟
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>انصراف</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                setConfirmingGroupCancel(false)
-                cancelGroupRegistration.mutate(groupId, { onSuccess: () => router.refresh() })
+                setConfirmingNoShow(false)
+                updateGroupRegistrationStatus.mutate({ groupId, status: 'NO_SHOW' }, { onSuccess: () => router.refresh() })
               }}
             >
-              تایید و لغو ثبت‌نام گروه
+              تایید و انصراف از حضور کل گروه
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

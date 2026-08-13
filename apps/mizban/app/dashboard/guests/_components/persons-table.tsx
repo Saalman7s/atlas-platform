@@ -18,7 +18,7 @@ import { EmptyState } from '@atlas/ui'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { usePersonsList } from '@/hooks/use-dashboard'
 import { useAdmitGroup } from '@/hooks/use-reception'
-import { genderLabels, ageGroupLabels, personStatusLabels, presenceStatusLabels } from '@/lib/constants/person'
+import { genderLabels, ageGroupLabels, personStatusLabels, presenceStatusLabels, registrationStatusLabels } from '@/lib/constants/person'
 import { mealSlotLabels } from '@/lib/constants/meal'
 import { PersonStatusBadge } from '@/components/common/person-status-badge'
 import { GuestEditSheet, type GuestEditData } from '@/components/common/guest-edit-sheet'
@@ -134,6 +134,7 @@ export function PersonsTable({
   const [editingGuest, setEditingGuest] = useState<GuestEditData | null>(null)
 
   const statusFilter = activeFilters.status?.[0]
+  const registrationStatusFilter = activeFilters.registrationStatus?.[0]
   const genderFilter = activeFilters.gender?.[0]
   const ageGroupFilter = activeFilters.ageGroup?.[0]
   const cardFilter = activeFilters.card?.[0]
@@ -142,7 +143,7 @@ export function PersonsTable({
 
   useEffect(() => {
     setPagination((p) => ({ ...p, pageIndex: 0 }))
-  }, [debouncedSearch, statusFilter, genderFilter, ageGroupFilter, cardFilter, supervisorFilter, presenceFilter])
+  }, [debouncedSearch, statusFilter, registrationStatusFilter, genderFilter, ageGroupFilter, cardFilter, supervisorFilter, presenceFilter])
 
   const { data, isLoading } = usePersonsList({
     eventId,
@@ -150,6 +151,7 @@ export function PersonsTable({
     pageSize: pagination.pageSize,
     search: debouncedSearch,
     status: statusFilter,
+    registrationStatus: registrationStatusFilter,
     gender: genderFilter,
     ageGroup: ageGroupFilter,
     hasCard: cardFilter === 'has' ? 'true' : cardFilter === 'none' ? 'false' : undefined,
@@ -431,7 +433,17 @@ export function PersonsTable({
                 {
                   key: 'status',
                   label: 'وضعیت',
-                  options: Object.entries(personStatusLabels).map(([value, label]) => ({ value, label })),
+                  options: [
+                    { value: 'REGISTRATION', label: 'ثبت‌نامی' },
+                    { value: 'ADMITTED', label: personStatusLabels.ADMITTED },
+                    { value: 'EXITED', label: personStatusLabels.EXITED },
+                    { value: 'CANCELLED', label: personStatusLabels.CANCELLED },
+                  ],
+                },
+                {
+                  key: 'registrationStatus',
+                  label: 'وضعیت ثبت‌نام',
+                  options: Object.entries(registrationStatusLabels).map(([value, label]) => ({ value, label })),
                 },
                 {
                   key: 'gender',

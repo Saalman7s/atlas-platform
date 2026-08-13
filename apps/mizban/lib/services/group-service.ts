@@ -340,39 +340,32 @@ export async function admitGroup(
  * اعضایی که هنوز REGISTERED/TENTATIVE‌اند)، نه فقط سرپرست؛ چون ورود/خروج و ظرفیت مکان به‌صورت
  * گروهی رزرو می‌شود، مردد/قطعی‌بودن هم باید یک‌دست روی کل گروه باشد.
  */
+/**
+ * NO_SHOW یعنی «انصراف از حضور»: فقط ثبت‌نام لغو می‌شود (نه لغوِ ثبت‌اشتباه/CANCELLED) — کد ملی
+ * پاک نمی‌شود چون این افراد واقعاً ثبت‌نام کرده بودند، فقط منصرف شدند؛ دقیقاً همان وضعیتی که
+ * BR-11 موقع بسته‌شدن خودکار دوره به REGISTERED/TENTATIVEِ باقی‌مانده می‌دهد. اگر عضوی کارتی
+ * داشته باشد (بعید برای هنوز-پذیرش‌نشده‌ها، ولی برای اطمینان) آزاد می‌شود.
+ */
 export async function updateGroupRegistrationStatus(
   tenantId: string,
   eventId: string,
   groupId: string,
-  status: typeof PersonStatus.REGISTERED | typeof PersonStatus.TENTATIVE
+  status: typeof PersonStatus.REGISTERED | typeof PersonStatus.TENTATIVE | typeof PersonStatus.NO_SHOW
 ) {
-  await getGroupOrThrow(tenantId, eventId, groupId)
-  await db.person.updateMany({
-    where: { tenantId, eventId, groupId, status: { in: [PersonStatus.REGISTERED, PersonStatus.TENTATIVE] } },
-    data: { status },
-  })
-  return getGroupDetail(tenantId, eventId, groupId)
-}
-
-/**
- * لغو کامل ثبت‌نامِ یک گروهِ هنوز پذیرش‌نشده (سرپرست + همه‌ی اعضای REGISTERED/TENTATIVE) —
- * نسخه‌ی گروهی cancelPerson، برای وقتی کل گروه (نه یک عضو خاص) باید از لیست ثبت‌نامی‌ها و
- * ظرفیت مکان خارج شود. کد ملی همه پاک می‌شود تا امکان ثبت‌نام دوباره با همان کد ملی باشد.
- */
-export async function cancelGroupRegistration(tenantId: string, eventId: string, groupId: string) {
   await getGroupOrThrow(tenantId, eventId, groupId)
   const members = await db.person.findMany({
     where: { tenantId, eventId, groupId, status: { in: [PersonStatus.REGISTERED, PersonStatus.TENTATIVE] } },
     select: { id: true },
   })
-  if (members.length === 0) throw new Error('این گروه ثبت‌نام قابل‌لغوی ندارد')
 
   await db.$transaction(async (tx) => {
     await tx.person.updateMany({
       where: { id: { in: members.map((m) => m.id) } },
-      data: { status: PersonStatus.CANCELLED, cancelledAt: new Date(), nationalCode: null },
+      data: { status },
     })
-    await releaseCardsForPersons(tx, members.map((m) => m.id))
+    if (status === PersonStatus.NO_SHOW) {
+      await releaseCardsForPersons(tx, members.map((m) => m.id))
+    }
   })
   return getGroupDetail(tenantId, eventId, groupId)
 }

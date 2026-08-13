@@ -305,13 +305,19 @@ function buildPersonOrderBy(sortBy: PersonSortField, sortOrder: 'asc' | 'desc') 
   }
 }
 
+/** «ثبت‌نامی»: افرادی که هنوز پذیرش نشده‌اند (قطعی/مردد/منصرف) — یک گزینه‌ی ترکیبی در فیلتر «وضعیت». */
+const REGISTRATION_STATUSES = [PersonStatus.REGISTERED, PersonStatus.TENTATIVE, PersonStatus.NO_SHOW]
+
 /** eventId=undefined یعنی افراد همه‌ی دوره‌های این tenant (بدون محدودیت به یک دوره). */
 export async function listPersons(
   tenantId: string,
   eventId: string | undefined,
   params: {
     search?: string
-    status?: PersonStatus
+    /** 'REGISTRATION' = هر سه‌ی قطعی/مردد/منصرف با هم (گزینه‌ی ترکیبی فیلتر وضعیت) */
+    status?: PersonStatus | 'REGISTRATION'
+    /** فیلتر دقیق‌تر وضعیت ثبت‌نام (قطعی/مردد/منصرف) — مستقل از status */
+    registrationStatus?: typeof PersonStatus.REGISTERED | typeof PersonStatus.TENTATIVE | typeof PersonStatus.NO_SHOW
     gender?: Gender
     ageGroup?: AgeGroup
     hasCard?: boolean
@@ -323,14 +329,22 @@ export async function listPersons(
     pageSize: number
   }
 ) {
-  const { search, status, gender, ageGroup, hasCard, isSupervisor, presenceStatus, sortBy = 'createdAt', sortOrder = 'desc', page, pageSize } = params
+  const { search, status, registrationStatus, gender, ageGroup, hasCard, isSupervisor, presenceStatus, sortBy = 'createdAt', sortOrder = 'desc', page, pageSize } = params
   const cardNumberFilter = search && /^\d+$/.test(search) && search.length <= 9 ? Number(search) : undefined
+
+  const statusWhere = registrationStatus
+    ? registrationStatus
+    : status === 'REGISTRATION'
+      ? { in: REGISTRATION_STATUSES }
+      : status
+        ? status
+        : undefined
 
   const where = {
     tenantId,
     personType: PersonType.GUEST,
     ...(eventId ? { eventId } : {}),
-    ...(status ? { status } : { status: { not: PersonStatus.CANCELLED } }),
+    ...(statusWhere !== undefined ? { status: statusWhere } : {}),
     ...(gender ? { gender } : {}),
     ...(ageGroup ? { ageGroup } : {}),
     ...(isSupervisor !== undefined ? { isSupervisor } : {}),

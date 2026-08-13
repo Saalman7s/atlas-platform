@@ -30,7 +30,14 @@ export async function GET(req: NextRequest) {
 
   const search = searchParams.get('search') ?? undefined
   const statusParam = searchParams.get('status')
-  const status = statusParam && statusParam in PersonStatus ? (statusParam as PersonStatus) : undefined
+  const status =
+    statusParam === 'REGISTRATION' ? 'REGISTRATION' : statusParam && statusParam in PersonStatus ? (statusParam as PersonStatus) : undefined
+  const registrationStatusParam = searchParams.get('registrationStatus')
+  const REGISTRATION_STATUS_VALUES = [PersonStatus.REGISTERED, PersonStatus.TENTATIVE, PersonStatus.NO_SHOW] as string[]
+  const registrationStatus =
+    registrationStatusParam && REGISTRATION_STATUS_VALUES.includes(registrationStatusParam)
+      ? (registrationStatusParam as typeof PersonStatus.REGISTERED | typeof PersonStatus.TENTATIVE | typeof PersonStatus.NO_SHOW)
+      : undefined
   const genderParam = searchParams.get('gender')
   const gender = genderParam && genderParam in Gender ? (genderParam as Gender) : undefined
   const ageGroupParam = searchParams.get('ageGroup')
@@ -51,6 +58,7 @@ export async function GET(req: NextRequest) {
   const result = await listPersons(tenantId, eventId, {
     search,
     status,
+    registrationStatus,
     gender,
     ageGroup,
     hasCard,

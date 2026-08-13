@@ -38,7 +38,7 @@ export const personStatusVariants: Record<string, 'primary' | 'secondary' | 'suc
 export const registrationStatusLabels: Record<string, string> = {
   REGISTERED: 'قطعی',
   TENTATIVE: 'مردد',
-  CANCELLED: 'لغو ثبت‌نام',
+  NO_SHOW: 'انصراف از حضور',
 }
 
 export const presenceStatusLabels: Record<string, string> = {

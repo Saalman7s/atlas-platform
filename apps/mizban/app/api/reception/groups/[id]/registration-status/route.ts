@@ -17,7 +17,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!event) return NextResponse.json({ success: false, error: 'دوره‌ی فعالی وجود ندارد' }, { status: 400 })
 
   const body = await req.json().catch(() => ({}))
-  if (body?.status !== PersonStatus.REGISTERED && body?.status !== PersonStatus.TENTATIVE) {
+  const validStatuses: string[] = [PersonStatus.REGISTERED, PersonStatus.TENTATIVE, PersonStatus.NO_SHOW]
+  if (!validStatuses.includes(body?.status)) {
     return NextResponse.json({ success: false, error: 'وضعیت نامعتبر است' }, { status: 422 })
   }
 
