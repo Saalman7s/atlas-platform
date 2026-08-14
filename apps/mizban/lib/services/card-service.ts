@@ -9,6 +9,12 @@ export class RangeFullError extends Error {
   }
 }
 
+export class CardInUseError extends Error {
+  constructor(public readonly holderName: string) {
+    super(`CARD_IN_USE: این کارت مال ${holderName} است و قابل تخصیص نیست؛ در صورت نیاز ابتدا او را خارج کنید.`)
+  }
+}
+
 /**
  * BR-04: کوچک‌ترین شماره‌های آزاد در بازه‌ی [cardStart..cardEnd] دوره را برمی‌گرداند.
  * اگر تعداد کافی شماره‌ی آزاد نبود، آرایه‌ای کوتاه‌تر از count برمی‌گرداند.
@@ -85,6 +91,56 @@ export async function assignCardsForGroup(tenantId: string, eventId: string, gro
     })
 
     return { cards, group: updatedGroup }
+  })
+}
+
+/**
+ * صدور دستی: اپراتور شماره‌ی کارت فیزیکی روی‌میز را وارد می‌کند (به‌جای کوچک‌ترین شماره‌ی
+ * آزاد خودکار). برای استفاده از کارت‌های برگشتی/گم‌شده‌ی پراکنده که شماره‌شان لزوماً
+ * کوچک‌ترین آزاد نیست.
+ */
+export async function assignManualCard(
+  tenantId: string,
+  eventId: string,
+  personId: string,
+  cardNumber: number
+) {
+  return db.$transaction(async (tx) => {
+    const event = await tx.event.findFirst({ where: { id: eventId, tenantId } })
+    if (!event) throw new Error('NOT_FOUND: دوره یافت نشد')
+
+    const person = await tx.person.findFirst({
+      where: { id: personId, tenantId, eventId },
+      include: { card: true },
+    })
+    if (!person) throw new Error('NOT_FOUND: فرد یافت نشد')
+    if (person.card) throw new Error('این فرد قبلاً کارت دارد')
+
+    if (cardNumber < event.cardStart || cardNumber > event.cardEnd) {
+      throw new Error('NOT_FOUND: این شماره در بازه‌ی کارت این دوره نیست')
+    }
+
+    const existing = await tx.card.findUnique({
+      where: { eventId_number: { eventId, number: cardNumber } },
+      include: { person: true },
+    })
+
+    if (existing && existing.status === CardStatus.ASSIGNED) {
+      const holder = existing.person
+      const holderName = holder ? `${holder.firstName} ${holder.lastName}` : 'فرد دیگری'
+      throw new CardInUseError(holderName)
+    }
+
+    if (existing) {
+      return tx.card.update({
+        where: { id: existing.id },
+        data: { personId, status: CardStatus.ASSIGNED, assignedAt: new Date(), returnedAt: null },
+      })
+    }
+
+    return tx.card.create({
+      data: { tenantId, eventId, number: cardNumber, personId },
+    })
   })
 }
 

@@ -121,6 +121,21 @@ export function useAssignCards(groupId: string) {
   })
 }
 
+export function useAssignManualCard() {
+  return useMutation({
+    mutationFn: async ({ personId, cardNumber }: { personId: string; cardNumber: number }) => {
+      const res = await fetch(`/api/reception/persons/${personId}/assign-card`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cardNumber }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'خطا در تخصیص کارت')
+      return json
+    },
+  })
+}
+
 export function useReassignLostCard() {
   const qc = useQueryClient()
   return useMutation({
