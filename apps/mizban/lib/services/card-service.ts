@@ -1,7 +1,26 @@
-import { db, CardStatus } from '@/lib/db'
+import { db, CardStatus, PersonStatus, PresenceStatus } from '@/lib/db'
 import type { Prisma } from '@prisma/mizban-client'
 
 type Tx = Prisma.TransactionClient
+
+/**
+ * صدور کارت جدید ممکن است به فردی برسد که قبلاً خروج کامل داشته (status=EXITED، کارتش
+ * RETURNED شده) — مثلاً میهمان/خادمی که دوباره برمی‌گردد و کارت جدید می‌گیرد. اگر status را
+ * ADMITTED برنگردانیم، ثبت تردد بعدی در گیت رد می‌شود («وضعیت این فرد «خارج شده» است»)
+ * با اینکه او الان یک کارت معتبر در دست دارد.
+ */
+async function reactivateExitedPersons(tx: Tx, personIds: string[]) {
+  if (personIds.length === 0) return
+  await tx.person.updateMany({
+    where: { id: { in: personIds }, status: PersonStatus.EXITED },
+    data: {
+      status: PersonStatus.ADMITTED,
+      exitedAt: null,
+      presenceStatus: PresenceStatus.NOT_ENTERED,
+      expectedReturnAt: null,
+    },
+  })
+}
 
 export class RangeFullError extends Error {
   constructor() {
@@ -85,6 +104,8 @@ export async function assignCardsForGroup(tenantId: string, eventId: string, gro
       cards.push(card)
     }
 
+    await reactivateExitedPersons(tx, uniqueCandidates.map((p) => p.id))
+
     const updatedGroup = await tx.group.findFirst({
       where: { id: groupId, tenantId, eventId },
       include: { supervisor: { include: { card: true } }, members: { include: { card: true } } },
@@ -131,16 +152,18 @@ export async function assignManualCard(
       throw new CardInUseError(holderName)
     }
 
-    if (existing) {
-      return tx.card.update({
-        where: { id: existing.id },
-        data: { personId, status: CardStatus.ASSIGNED, assignedAt: new Date(), returnedAt: null },
-      })
-    }
+    const card = existing
+      ? await tx.card.update({
+          where: { id: existing.id },
+          data: { personId, status: CardStatus.ASSIGNED, assignedAt: new Date(), returnedAt: null },
+        })
+      : await tx.card.create({
+          data: { tenantId, eventId, number: cardNumber, personId },
+        })
 
-    return tx.card.create({
-      data: { tenantId, eventId, number: cardNumber, personId },
-    })
+    await reactivateExitedPersons(tx, [personId])
+
+    return card
   })
 }
 
@@ -209,6 +232,8 @@ export async function issueKhademCard(tenantId: string, eventId: string, personI
     const [freeNumber] = await findFreeCardNumbers(tx, tenantId, eventId, rangeStart, rangeEnd, 1)
     if (!freeNumber) throw new RangeFullError()
 
-    return tx.card.create({ data: { tenantId, eventId, number: freeNumber, personId } })
+    const card = await tx.card.create({ data: { tenantId, eventId, number: freeNumber, personId } })
+    await reactivateExitedPersons(tx, [personId])
+    return card
   })
 }
