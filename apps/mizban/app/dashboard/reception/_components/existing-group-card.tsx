@@ -16,6 +16,7 @@ import { DeletePersonDialog } from '@/components/common/delete-person-dialog'
 import { useAssignCards, useReassignLostCard, useRemoveVehicle, useAdmitGroup, useExitPerson } from '@/hooks/use-reception'
 import { MemberForm } from '@/components/common/member-form'
 import { VehicleForm } from './vehicle-form'
+import { ManualCardIssueDialog } from './manual-card-issue-dialog'
 import { GroupScheduleCard, type GroupScheduleInfo } from '@/app/dashboard/guests/groups/[id]/_components/group-schedule-card'
 
 type CardInfo = { number: number; status: string } | null
@@ -146,6 +147,7 @@ export function ExistingGroupCard({
   const [showVehicleForm, setShowVehicleForm] = useState(false)
   const [editingGuest, setEditingGuest] = useState<GuestEditData | null>(null)
   const [deletingMemberId, setDeletingMemberId] = useState<string | null>(null)
+  const [manualIssueOpen, setManualIssueOpen] = useState(false)
   const assignCards = useAssignCards(group.id)
   const removeVehicle = useRemoveVehicle()
   const admitGroup = useAdmitGroup(group.id)
@@ -169,6 +171,11 @@ export function ExistingGroupCard({
   const pendingCardCount =
     (supervisor && supervisor.ageGroup === 'OVER_10' && !supervisor.card ? 1 : 0) +
     members.filter((m) => m.ageGroup === 'OVER_10' && !m.card).length
+
+  const pendingCardCandidates = [
+    ...(supervisor ? [supervisor] : []),
+    ...members,
+  ].filter((p): p is Supervisor | Member => p.ageGroup === 'OVER_10' && !p.card)
 
   const isRegistered = supervisor?.status === 'REGISTERED'
 
@@ -221,20 +228,26 @@ export function ExistingGroupCard({
               تایید و پذیرش
             </Button>
           ) : pendingCardCount > 0 && (
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              disabled={assignCards.isPending}
-              onClick={() =>
-                assignCards.mutate(undefined, {
-                  onSuccess: (res) => applyAssignedGroup(res.data.group),
-                })
-              }
-            >
-              <KeenIcon icon="tag" className="me-1 text-xs" />
-              صدور کارت ({pendingCardCount} نفر)
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={assignCards.isPending}
+                onClick={() =>
+                  assignCards.mutate(undefined, {
+                    onSuccess: (res) => applyAssignedGroup(res.data.group),
+                  })
+                }
+              >
+                <KeenIcon icon="tag" className="me-1 text-xs" />
+                صدور خودکار ({pendingCardCount} نفر)
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => setManualIssueOpen(true)}>
+                <KeenIcon icon="scan-barcode" className="me-1 text-xs" />
+                صدور دستی
+              </Button>
+            </div>
           )}
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
@@ -362,6 +375,13 @@ export function ExistingGroupCard({
           </div>
         </CardContent>
       </Card>
+
+      <ManualCardIssueDialog
+        open={manualIssueOpen}
+        onOpenChange={setManualIssueOpen}
+        candidates={pendingCardCandidates}
+        onAssigned={reassignPersonCard}
+      />
 
       <DeletePersonDialog
         personId={deletingMemberId}
