@@ -38,10 +38,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const group = await admitGroup(tenantId, event.id, id, supervisorUpdates)
 
     let depositReceiptNumber: number | undefined
-    if (wasRegistered && group?.supervisorId) {
-      const settings = await getSettings(tenantId)
+    let settings: Awaited<ReturnType<typeof getSettings>> | undefined
+    if (wasRegistered) {
+      settings = await getSettings(tenantId)
       const idDocType = supervisorUpdates?.idDocType ?? before?.supervisor?.idDocType
-      if (settings.enableDeposits && idDocType) {
+      if (group?.supervisorId && settings.enableDeposits && idDocType) {
         const deposit = await createIdDocDeposit(tenantId, event.id, user.id, group.supervisorId, idDocType)
         depositReceiptNumber = deposit.receiptNumber
       }
@@ -51,6 +52,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       await sendTemplateSms(tenantId, 'ADMISSION_CONFIRMED', group.supervisor.mobile, {
         NAME: `${group.supervisor.firstName} ${group.supervisor.lastName}`,
         GROUP_CODE: String(group.code),
+        EVENT_NAME: event.name,
+        VENUE_NAME: settings?.venueName ?? '',
       }).catch(() => {})
     }
 

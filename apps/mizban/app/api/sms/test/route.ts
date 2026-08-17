@@ -2,12 +2,17 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Role } from '@/lib/db'
 import { getTenantScope } from '@/lib/tenant-scope'
 import { testSmsSchema } from '@/lib/validations/sms'
+import { smsPurposeVariables } from '@/lib/constants/sms'
 import { sendTemplateSms } from '@/lib/services/sms-service'
 
-const TEST_PARAM_NAME_BY_PURPOSE: Record<string, string> = {
-  LOGIN_OTP: 'CODE',
-  REGISTER_LINK: 'LINK',
-  SURVEY_LINK: 'LINK',
+/** مقدار نمونه برای ارسال تست — کافی است پترن با تعداد درست پارامتر پر شود، محتوا مهم نیست. */
+const SAMPLE_VALUE_BY_VAR: Record<string, string> = {
+  CODE: '12345',
+  LINK: 'https://example.ir/l/test',
+  NAME: 'علی رضایی',
+  GROUP_CODE: '1',
+  VENUE_NAME: 'مسجد نمونه',
+  EVENT_NAME: 'دوره‌ی آزمایشی',
 }
 
 export async function POST(req: NextRequest) {
@@ -22,8 +27,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
   }
 
-  const paramName = TEST_PARAM_NAME_BY_PURPOSE[parsed.data.purpose] ?? 'VALUE'
-  const result = await sendTemplateSms(tenantId, parsed.data.purpose, parsed.data.mobile, { [paramName]: '12345' })
+  const variables = smsPurposeVariables[parsed.data.purpose] ?? [{ name: 'VALUE', description: '' }]
+  const params = Object.fromEntries(variables.map((v) => [v.name, SAMPLE_VALUE_BY_VAR[v.name] ?? '12345']))
+  const result = await sendTemplateSms(tenantId, parsed.data.purpose, parsed.data.mobile, params)
   if (!result.success) {
     return NextResponse.json({ success: false, error: result.error ?? 'ارسال ناموفق بود' }, { status: 400 })
   }

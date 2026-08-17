@@ -40,8 +40,9 @@ export async function POST(req: NextRequest) {
   }
   const { eventId, kind, audience } = parsed.data
 
+  let event: Awaited<ReturnType<typeof getEventOrThrow>>
   try {
-    await getEventOrThrow(tenantId, eventId)
+    event = await getEventOrThrow(tenantId, eventId)
   } catch {
     return NextResponse.json({ success: false, error: 'دوره یافت نشد' }, { status: 404 })
   }
@@ -96,7 +97,11 @@ export async function POST(req: NextRequest) {
     if (!recipient.mobile) continue
     const link = await createShortLink(tenantId, eventId, kind, campaign.id, recipient.id)
     const url = `${settings.publicBaseUrl!.replace(/\/$/, '')}/l/${link.code}`
-    const result = await sendTemplateSms(tenantId, purpose, recipient.mobile, { LINK: url })
+    const result = await sendTemplateSms(tenantId, purpose, recipient.mobile, {
+      VENUE_NAME: settings.venueName,
+      EVENT_NAME: event.name,
+      LINK: url,
+    })
     if (result.success) sentCount += 1
     else failedCount += 1
   }

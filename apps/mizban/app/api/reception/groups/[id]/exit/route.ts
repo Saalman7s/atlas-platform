@@ -3,6 +3,7 @@ import { Module } from '@/lib/db'
 import { hasModuleAccess } from '@/lib/current-user'
 import { getTenantScope } from '@/lib/tenant-scope'
 import { getActiveEvent } from '@/lib/services/event-service'
+import { getSettings } from '@/lib/services/settings-service'
 import { exitGroup } from '@/lib/services/group-service'
 import { sendTemplateSms } from '@/lib/services/sms-service'
 
@@ -21,10 +22,16 @@ export async function PATCH(_req: Request, { params }: { params: Promise<{ id: s
     const group = await exitGroup(tenantId, event.id, id, user.id)
 
     if (group?.supervisor?.mobile) {
-      await sendTemplateSms(tenantId, 'GROUP_EXIT_CONFIRMED', group.supervisor.mobile, {
-        NAME: `${group.supervisor.firstName} ${group.supervisor.lastName}`,
-        GROUP_CODE: String(group.code),
-      }).catch(() => {})
+      await getSettings(tenantId)
+        .then((settings) =>
+          sendTemplateSms(tenantId, 'GROUP_EXIT_CONFIRMED', group.supervisor!.mobile!, {
+            NAME: `${group.supervisor!.firstName} ${group.supervisor!.lastName}`,
+            GROUP_CODE: String(group.code),
+            EVENT_NAME: event.name,
+            VENUE_NAME: settings.venueName,
+          })
+        )
+        .catch(() => {})
     }
 
     return NextResponse.json({ success: true, data: { group } })

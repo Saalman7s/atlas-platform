@@ -51,5 +51,6 @@ export async function sendTemplateSms(
 }
 
 export async function sendOtp(tenantId: string, mobile: string, code: string): Promise<SMSResponse> {
-  return sendTemplateSms(tenantId, 'LOGIN_OTP', mobile, { CODE: code })
+  const settings = await db.tenantSettings.findUnique({ where: { tenantId }, select: { venueName: true } })
+  return sendTemplateSms(tenantId, 'LOGIN_OTP', mobile, { CODE: code, VENUE_NAME: settings?.venueName ?? '' })
 }

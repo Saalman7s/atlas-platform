@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { PersonStatus, LinkKind, LinkEventType } from '@/lib/db'
 import { registerGroupSchema, registerGroupUpdateSchema } from '@/lib/validations/reception'
 import { findTenantBySlug } from '@/lib/services/tenant-service'
+import { getSettings } from '@/lib/services/settings-service'
 import { getActiveEvent } from '@/lib/services/event-service'
 import {
   createGroupWithSupervisor,
@@ -14,6 +15,15 @@ import { addVehicleToGroup } from '@/lib/services/vehicle-service'
 import { setPersonPhoto } from '@/lib/services/person-service'
 import { resolveShortLink, recordLinkEvent } from '@/lib/services/link-service'
 import { sendTemplateSms } from '@/lib/services/sms-service'
+import { assertCapacityAvailable } from '@/lib/services/stats-service'
+
+/** جمع نفرات هر جنسیت در سرپرست + اعضا — برای چک ظرفیت قبل از ثبت‌نام. */
+function countGenders(people: { gender: 'MALE' | 'FEMALE' }[]) {
+  return {
+    male: people.filter((p) => p.gender === 'MALE').length,
+    female: people.filter((p) => p.gender === 'FEMALE').length,
+  }
+}
 
 const PUBLIC_REGISTRATION_ACTOR = 'public-registration'
 
@@ -42,6 +52,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
   if (existing) {
     if (link) await recordLinkEvent(tenant.id, event.id, LinkKind.REGISTER, LinkEventType.FAIL, link.id, 'already-registered')
     return NextResponse.json({ success: false, error: 'این کد ملی قبلاً در این دوره ثبت‌نام یا پذیرش شده است' }, { status: 409 })
+  }
+
+  try {
+    await assertCapacityAvailable(tenant.id, event.id, countGenders([{ gender: supervisorData.gender }, ...members]))
+  } catch (e) {
+    return NextResponse.json({ success: false, error: e instanceof Error ? e.message : 'ظرفیت تکمیل شده است' }, { status: 409 })
   }
 
   const group = await createGroupWithSupervisor(
@@ -81,10 +97,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
   if (link) await recordLinkEvent(tenant.id, event.id, LinkKind.REGISTER, LinkEventType.COMPLETE, link.id)
 
   if (supervisorData.mobile) {
-    await sendTemplateSms(tenant.id, 'REGISTRATION_CONFIRMED', supervisorData.mobile, {
-      NAME: `${supervisorData.firstName} ${supervisorData.lastName}`,
-      GROUP_CODE: String(group.code),
-    }).catch(() => {})
+    await getSettings(tenant.id)
+      .then((settings) =>
+        sendTemplateSms(tenant.id, 'REGISTRATION_CONFIRMED', supervisorData.mobile!, {
+          NAME: `${supervisorData.firstName} ${supervisorData.lastName}`,
+          GROUP_CODE: String(group.code),
+          EVENT_NAME: event.name,
+          VENUE_NAME: settings.venueName,
+        })
+      )
+      .catch(() => {})
   }
 
   return NextResponse.json({ success: true, data: { groupCode: group.code } }, { status: 201 })
@@ -119,6 +141,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ te
   }
 
   try {
+    await assertCapacityAvailable(
+      tenant.id,
+      event.id,
+      countGenders([{ gender: supervisorData.gender }, ...members]),
+      existing.id
+    )
+  } catch (e) {
+    return NextResponse.json({ success: false, error: e instanceof Error ? e.message : 'ظرفیت تکمیل شده است' }, { status: 409 })
+  }
+
+  try {
     const group = await updateRegisteredGroup(
       tenant.id,
       event.id,
@@ -135,10 +168,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ te
     }
 
     if (supervisorData.mobile) {
-      await sendTemplateSms(tenant.id, 'REGISTRATION_CONFIRMED', supervisorData.mobile, {
-        NAME: `${supervisorData.firstName} ${supervisorData.lastName}`,
-        GROUP_CODE: String(group.code),
-      }).catch(() => {})
+      await getSettings(tenant.id)
+        .then((settings) =>
+          sendTemplateSms(tenant.id, 'REGISTRATION_CONFIRMED', supervisorData.mobile!, {
+            NAME: `${supervisorData.firstName} ${supervisorData.lastName}`,
+            GROUP_CODE: String(group.code),
+            EVENT_NAME: event.name,
+            VENUE_NAME: settings.venueName,
+          })
+        )
+        .catch(() => {})
     }
 
     return NextResponse.json({ success: true, data: { groupCode: group.code } })

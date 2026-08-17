@@ -5,6 +5,7 @@ import { getTenantScope } from '@/lib/tenant-scope'
 import { addMemberSchema } from '@/lib/validations/reception'
 import { getActiveEvent } from '@/lib/services/event-service'
 import { addMemberToGroup, findPersonByNationalCode, getGroupOrThrow } from '@/lib/services/group-service'
+import { assertCapacityAvailable } from '@/lib/services/stats-service'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { user, tenantId } = await getTenantScope()
@@ -35,6 +36,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (existing) {
       return NextResponse.json({ success: false, error: 'این کد ملی قبلاً در این دوره ثبت شده است' }, { status: 409 })
     }
+  }
+
+  try {
+    const additions = { male: parsed.data.gender === 'MALE' ? 1 : 0, female: parsed.data.gender === 'FEMALE' ? 1 : 0 }
+    await assertCapacityAvailable(tenantId, event.id, additions)
+  } catch (e) {
+    return NextResponse.json({ success: false, error: e instanceof Error ? e.message : 'ظرفیت تکمیل شده است' }, { status: 409 })
   }
 
   const member = await addMemberToGroup(tenantId, event.id, user.id, parsed.data)
