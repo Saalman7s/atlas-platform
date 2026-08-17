@@ -12,6 +12,7 @@
 - **مشکل Docker build؟** → [`docker/`](./docker/)
 - **Zombie process / load سرور بالا بدون علت مشخص؟** → [`docker/PID1_ZOMBIE_REAPING.md`](./docker/PID1_ZOMBIE_REAPING.md)
 - **اتصال Gitea/CI؟** → [`ops/GITEA_SETUP.md`](./ops/GITEA_SETUP.md)
+- **دسترسی/مدیریت سرور on-premise Etebar؟** → [`ops/ETEBAR_ONPREM.md`](./ops/ETEBAR_ONPREM.md)
 
 ## 📁 ساختار
 
