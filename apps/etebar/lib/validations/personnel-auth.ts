@@ -78,6 +78,26 @@ export const loginOtpVerifySchema = z.object({
   otpCode: z.string().regex(/^\d{6}$/, 'کد تایید باید ۶ رقم باشد'),
 })
 
+export const forgotPasswordSendOtpSchema = z.object({
+  phone: mobileField,
+})
+
+export const forgotPasswordVerifyOtpSchema = z.object({
+  phone: mobileField,
+  otpCode: z.string().regex(/^\d{6}$/, 'کد تایید باید ۶ رقم باشد'),
+})
+
+export const forgotPasswordResetSchema = z.object({
+  phone: mobileField,
+  resetToken: z.string().min(1, 'توکن تایید نامعتبر است'),
+  password: z
+    .string()
+    .min(8, 'رمز عبور باید حداقل ۸ کاراکتر باشد')
+    .regex(/[A-Z]/, 'رمز عبور باید شامل حداقل یک حرف بزرگ باشد')
+    .regex(/[a-z]/, 'رمز عبور باید شامل حداقل یک حرف کوچک باشد')
+    .regex(/[0-9]/, 'رمز عبور باید شامل حداقل یک عدد باشد'),
+})
+
 export type PersonnelVerifyInput = z.infer<typeof personnelVerifySchema>
 export type PersonnelSendOtpInput = z.infer<typeof personnelSendOtpSchema>
 export type PersonnelRegisterInput = z.infer<typeof personnelRegisterSchema>

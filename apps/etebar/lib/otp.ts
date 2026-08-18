@@ -1,9 +1,11 @@
+import { createHmac, timingSafeEqual } from 'crypto'
 import { db } from '@/lib/db'
 import { sendOTPSMS } from '@/lib/sms'
 
 const OTP_EXPIRY_MINUTES = 5
 const MAX_ATTEMPTS = 3
 const MAX_REQUESTS_PER_HOUR = 5
+const RESET_TOKEN_EXPIRY_MINUTES = 10
 
 function generateOTPCode(): string {
   return Math.floor(100000 + Math.random() * 900000).toString()
@@ -57,4 +59,39 @@ export async function verifyOTP(mobile: string, code: string): Promise<VerifyOtp
 
   await db.oTP.update({ where: { id: otp.id }, data: { isUsed: true } })
   return { ok: true }
+}
+
+function resetTokenSecret(): string {
+  const secret = process.env.NEXTAUTH_SECRET
+  if (!secret) throw new Error('NEXTAUTH_SECRET تنظیم نشده است')
+  return secret
+}
+
+/**
+ * پس از تایید موفق OTP یک توکن کوتاه‌مدت برای مرحله‌ی تعیین رمز جدید صادر می‌کند —
+ * چون verifyOTP کد را یک‌بارمصرف می‌کند و نمی‌توان همان کد را در مرحله‌ی بعد دوباره فرستاد.
+ */
+export function issueResetToken(mobile: string): string {
+  const expiresAt = Date.now() + RESET_TOKEN_EXPIRY_MINUTES * 60 * 1000
+  const payload = Buffer.from(`${mobile}:${expiresAt}`).toString('base64url')
+  const signature = createHmac('sha256', resetTokenSecret()).update(payload).digest('base64url')
+  return `${payload}.${signature}`
+}
+
+export function verifyResetToken(mobile: string, token: string): boolean {
+  const [payload, signature] = (token ?? '').split('.')
+  if (!payload || !signature) return false
+
+  const expectedSignature = createHmac('sha256', resetTokenSecret()).update(payload).digest('base64url')
+  const sigBuf = Buffer.from(signature)
+  const expectedBuf = Buffer.from(expectedSignature)
+  if (sigBuf.length !== expectedBuf.length || !timingSafeEqual(sigBuf, expectedBuf)) return false
+
+  const decoded = Buffer.from(payload, 'base64url').toString('utf-8')
+  const [tokenMobile, expiresAtStr] = decoded.split(':')
+  const expiresAt = Number(expiresAtStr)
+  if (tokenMobile !== mobile) return false
+  if (!Number.isFinite(expiresAt) || expiresAt < Date.now()) return false
+
+  return true
 }

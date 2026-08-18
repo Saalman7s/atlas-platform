@@ -216,6 +216,11 @@ export default function LoginPage() {
           <Button type="submit" variant="primary" className="w-full" disabled={loading}>
             {loading ? 'در حال بررسی...' : 'ادامه'}
           </Button>
+          <div className="text-center">
+            <Link href="/reset-password" className="text-sm text-primary hover:underline">
+              فراموشی رمز عبور
+            </Link>
+          </div>
         </form>
       )}
 
@@ -360,6 +365,11 @@ export default function LoginPage() {
             <Button type="button" variant="ghost" className="w-full" onClick={backToPhone}>
               بازگشت
             </Button>
+          </div>
+          <div className="text-center">
+            <Link href={`/reset-password?phone=${phone}`} className="text-sm text-primary hover:underline">
+              فراموشی رمز عبور
+            </Link>
           </div>
         </form>
       )}
