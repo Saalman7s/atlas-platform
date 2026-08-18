@@ -10,6 +10,10 @@ This is a **pnpm monorepo** managed with `pnpm workspaces`.
 atlas-platform/
 ├── apps/
 │   ├── etebar/          # Next.js 16 – deduction management system
+│   ├── mizban/          # Next.js 16 – event/venue management (multi-tenant reference)
+│   ├── vakil-yar/       # Next.js 16 – law-office platform (contracted, sprint 1)
+│   ├── aatilis-panel/   # Next.js – WordPress hosting panel
+│   ├── onboarding-uzify/# Next.js – onboarding funnel (public SEO pages reference)
 │   ├── ai-print/        # Next.js – AI print frontend
 │   └── payroll/         # Next.js – payroll slip app (in development)
 ├── services/
@@ -22,7 +26,8 @@ atlas-platform/
 ├── scripts/             # Bash utility scripts (backup, restore, cron)
 ├── docs/                # Project documentation per app
 │   ├── core/            # AGENT_TEMPLATE.md, TEMPLATE.md (Metronic guidelines)
-│   └── etebar/          # Etebar app documentation
+│   ├── etebar/          # Etebar app documentation
+│   └── vakil-yar/       # Vakil-Yar docs — start at docs/vakil-yar/INDEX.md
 └── vendor/metronic/     # Vendored Metronic UI theme (do not edit)
 ```
 
