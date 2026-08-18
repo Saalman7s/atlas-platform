@@ -1,0 +1,152 @@
+name: atlas-prod
+
+# ─────────────────────────────────────────────────────────────────────────────
+# فقط برای دیپلوی روی سرور on-premise تعاونی اعتبار (server01-tavonigas).
+#
+# نسخه‌ی کوچک‌شده‌ی docker-compose.prod.yml — فقط etebar + زیرساخت مستقیمش
+# (db, redis, minio). سرویس‌های اپ‌های دیگر (payroll, mizban, ai-print,
+# aatilis-panel, onboarding-uzify) عمداً این‌جا نیستند: این سرور هرگز میزبان
+# آن‌ها نبوده و نباید باشد — نبودن سرویس یعنی نبودن ارجاع به env varهای آن
+# اپ‌ها، پس دیگر warning «variable is not set» برای متغیرهای بی‌ربط دیده
+# نمی‌شود، و اگر یک متغیر واقعاً لازمِ etebar گم باشد همچنان warning می‌بینی
+# (برخلاف راه‌حل نادرستِ default-خالی‌کردن همه‌ی متغیرها در فایل مشترک،
+# که آن هشدار واقعی را هم خاموش می‌کرد).
+#
+# جزئیات در docs/core/ops/ETEBAR_ONPREM.md
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  etebar:
+    build:
+      context: .
+      dockerfile: docker/prod/Dockerfile
+      network: host
+      args:
+        APP_NAME: etebar
+    container_name: atlas-etebar-prod
+    # Reap orphaned/reparented child processes (tini as PID 1). Without this,
+    # Node.js as PID 1 never calls wait() on grandchildren whose immediate
+    # parent exits, so they accumulate as zombies indefinitely — found via
+    # 17-62 zombies per container after 8 days uptime across atlas + shaback
+    # containers, all sharing the same "exec node ..." entrypoint pattern.
+    init: true
+    image: registry.aatilis.ir/atlas/etebar:${IMAGE_TAG:-latest}
+    restart: always
+    ports:
+      - "127.0.0.1:3012:3000"
+    environment:
+      NODE_ENV: production
+      APP_NAME: etebar
+      DATABASE_URL: "${ETEBAR_DATABASE_URL}"
+      ETEBAR_DATABASE_URL: "${ETEBAR_DATABASE_URL}"
+      NEXTAUTH_URL: "${ETEBAR_NEXTAUTH_URL}"
+      NEXTAUTH_SECRET: "${NEXTAUTH_SECRET}"
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379"
+      S3_ENDPOINT: "minio"
+      S3_PORT: "9000"
+      S3_USE_SSL: "false"
+      S3_ACCESS_KEY: "${MINIO_ROOT_USER}"
+      S3_SECRET_KEY: "${MINIO_ROOT_PASSWORD}"
+      ETEBAR_SMS_API_KEY: "${ETEBAR_SMS_API_KEY}"
+      ETEBAR_SMS_API_URL: "${ETEBAR_SMS_API_URL}"
+      ETEBAR_SMS_LINE_NUMBER: "${ETEBAR_SMS_LINE_NUMBER}"
+      ETEBAR_SMS_TEMPLATE_ID: "${ETEBAR_SMS_TEMPLATE_ID}"
+      ETEBAR_SMS_DEV_MODE: "${ETEBAR_SMS_DEV_MODE:-false}"
+      ETEBAR_ZIBAL_MERCHANT: "${ETEBAR_ZIBAL_MERCHANT:-false}"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - atlas-prod-network
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/api/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  db:
+    image: docker.arvancloud.ir/postgres:18-alpine
+    container_name: atlas-postgres-prod
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres_prod_data:/var/lib/postgresql
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d postgres']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - atlas-prod-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  redis:
+    image: docker.arvancloud.ir/redis:7-alpine
+    container_name: atlas-redis-prod
+    restart: always
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redis_prod_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', '${REDIS_PASSWORD}', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - atlas-prod-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  minio:
+    image: docker.arvancloud.ir/minio/minio
+    container_name: atlas-minio-prod
+    restart: always
+    ports:
+      - "127.0.0.1:9011:9001"
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD}"
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_prod_data:/data
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/live']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks:
+      - atlas-prod-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  postgres_prod_data:
+  redis_prod_data:
+  minio_prod_data:
+
+networks:
+  atlas-prod-network:
+    driver: bridge
