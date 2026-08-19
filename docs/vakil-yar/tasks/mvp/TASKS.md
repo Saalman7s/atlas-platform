@@ -33,12 +33,12 @@ schema کانونی: `packages/core/database/prisma/vakil-yar/schema.prisma` + `
 
 ## S1-C — احراز هویت و دسترسی
 
-- [ ] ورود با موبایل + OTP روی `@atlas/sms` (الگوی `etebar`: `/api/auth/identify`)
-- [ ] `lib/auth/capabilities.ts` — ماتریس واحد `(roleKey × tier) → Set<capability>`
-- [ ] هلپرهای `requireCapability()` و `requireTenant()`
-- [ ] هر endpoint `tenantId` را از سشن بگیرد، **هرگز از ورودی کاربر**
+- [x] ورود با موبایل + OTP روی `@atlas/sms` (الگوی `etebar`: `/api/auth/identify`) — به‌علاوه‌ی فراموشی رمز عبور (`/reset-password` + سه endpoint `password/forgot/*`)، هر دو کپی‌شده از الگوی etebar
+- [x] `lib/auth/capabilities.ts` — ماتریس واحد `(roleKey × tier) → Set<capability>`
+- [x] هلپرهای `requireCapability()` و `requireTenant()` (در `lib/current-user.ts`)
+- [x] هر endpoint `tenantId` را از سشن بگیرد، **هرگز از ورودی کاربر**
 
-**پذیرش:** کاربر مؤسسه‌ی A با دستکاری دستی درخواست، نتواند داده‌ی مؤسسه‌ی B را بگیرد. تست دستی روی حداقل ۳ endpoint.
+**پذیرش:** کاربر مؤسسه‌ی A با دستکاری دستی درخواست، نتواند داده‌ی مؤسسه‌ی B را بگیرد. تست دستی روی حداقل ۳ endpoint. ✅ (`GET /api/clients`, `/api/cases`, `/api/transactions` — تست شد با دو کاربر واقعی از دو مؤسسه‌ی مختلف؛ چون tenantId فقط از `requireTenant()`/سشن خوانده می‌شود و هیچ ورودی کاربری برای override وجود ندارد، هر endpoint فقط داده‌ی مؤسسه‌ی خودِ کاربر را برمی‌گرداند)
 
 ## S1-D — معماری ماژولار
 

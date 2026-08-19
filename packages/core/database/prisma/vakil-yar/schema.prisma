@@ -120,8 +120,7 @@ model User {
   fullName     String
   email        String?
   nationalCode String?
-  // ورود رمزعبوری موقت برای این اسپرینت — S1-C جریان OTP روی @atlas/sms را
-  // جایگزین/تکمیل می‌کند؛ فیلد را الان حذف نکنید.
+  // رمز عبور جایگزین/fallback است — ورود پیش‌فرض OTP روی @atlas/sms است (S1-C)
   passwordHash String?
   active       Boolean  @default(true)
   lastLoginAt  DateTime?
@@ -130,6 +129,19 @@ model User {
   memberships   Membership[]
   subscriptions Subscription[]
   profile       LawyerProfile?
+}
+
+// کد یک‌بارمصرف ورود/فراموشی رمز — الگو از packages/core/database/prisma/etebar/schema.prisma
+model OTP {
+  id        String   @id @default(cuid())
+  mobile    String
+  code      String
+  isUsed    Boolean  @default(false)
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([mobile])
 }
 
 model Membership {

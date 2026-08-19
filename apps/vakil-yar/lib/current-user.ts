@@ -1,7 +1,8 @@
 import { getServerSession } from 'next-auth/next'
 import { redirect } from 'next/navigation'
 import { authOptions } from '@/lib/auth'
-import { RoleKey } from '@/lib/db'
+import { db, RoleKey, Tier } from '@/lib/db'
+import { type Capability, roleCapabilities } from '@/lib/auth/capabilities'
 
 export type CurrentUser = {
   id: string
@@ -10,7 +11,7 @@ export type CurrentUser = {
   tenantId: string
   membershipId: string
   roleKey: RoleKey
-  tier: string
+  tier: Tier
 }
 
 export async function currentUser(): Promise<CurrentUser | null> {
@@ -29,4 +30,33 @@ export async function requireRole(roles: RoleKey[]): Promise<CurrentUser> {
   const user = await requireAuth()
   if (!roles.includes(user.roleKey)) throw new Error('FORBIDDEN')
   return user
+}
+
+/**
+ * برای STAFF از PermissionGrant دیتابیس می‌خواند (دسترسی سفارشی سرپرست)؛ برای سه نقش
+ * دیگر از ماتریس ثابت lib/auth/capabilities.ts — هیچ‌جای دیگری نباید `tier === 'PRO'` بنویسد.
+ */
+export async function can(user: CurrentUser, capability: Capability): Promise<boolean> {
+  if (user.roleKey === RoleKey.STAFF) {
+    const grant = await db.permissionGrant.findUnique({
+      where: { membershipId_capability: { membershipId: user.membershipId, capability } },
+    })
+    return !!grant
+  }
+  return roleCapabilities(user.roleKey, user.tier).has(capability)
+}
+
+export async function requireCapability(capability: Capability): Promise<CurrentUser> {
+  const user = await requireAuth()
+  if (!(await can(user, capability))) throw new Error('FORBIDDEN')
+  return user
+}
+
+/**
+ * برای Route Handlerها: کاربر را احراز هویت می‌کند و tenantId را همیشه از سشن برمی‌گرداند —
+ * هیچ endpointی حق ندارد tenantId را از body/query بخواند (PROJECT_CONTEXT §۶، قاعده‌ی ۱).
+ */
+export async function requireTenant(): Promise<{ user: CurrentUser; tenantId: string }> {
+  const user = await requireAuth()
+  return { user, tenantId: user.tenantId }
 }

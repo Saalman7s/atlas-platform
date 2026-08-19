@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs'
 import { PrismaPg } from '@prisma/adapter-pg'
-import { PrismaClient, RoleKey, Tier } from '@prisma/vakil-yar-client'
+import { PrismaClient, RoleKey, Tier, CaseStatus, CaseType } from '@prisma/vakil-yar-client'
 
 const adapter = new PrismaPg({ connectionString: process.env.VAKIL_YAR_DATABASE_URL })
 const db = new PrismaClient({ adapter })
@@ -19,17 +19,29 @@ async function main() {
 
   const password = await bcrypt.hash('123456', 10)
 
-  // ── مؤسسه‌ی نمونه ───────────────────────────────────────────
+  // ── مؤسسه‌ی نمونه (A) ────────────────────────────────────────
+  // smsApiKey یک مقدار جانمایی است — provider در dev mode (NODE_ENV=development) واقعاً به آن
+  // متصل نمی‌شود، فقط کد OTP را در کنسول لاگ می‌کند (رجوع کنید به lib/sms-service.ts)
   const tenant = await db.tenant.create({
     data: {
       name: 'مؤسسه‌ی حقوقی نمونه',
       slug: 'sample',
       isSolo: false,
-      settings: { create: {} },
+      settings: { create: { smsApiKey: 'dev-mode', smsProvider: 'sms-ir' } },
     },
   })
 
-  // ── شش ترکیب roleKey × tier ─────────────────────────────────
+  // ── مؤسسه‌ی دوم (B) — فقط برای تست ایزوله‌بودن داده‌ی چندمستأجری ─────
+  const tenantB = await db.tenant.create({
+    data: {
+      name: 'مؤسسه‌ی حقوقی دیگر',
+      slug: 'other',
+      isSolo: false,
+      settings: { create: { smsApiKey: 'dev-mode', smsProvider: 'sms-ir' } },
+    },
+  })
+
+  // ── شش ترکیب roleKey × tier (مؤسسه‌ی A) ──────────────────────
   const combos: { mobile: string; fullName: string; roleKey: RoleKey; tier: Tier }[] = [
     { mobile: '09120000001', fullName: 'کارآموز پایه', roleKey: RoleKey.TRAINEE, tier: Tier.BASIC },
     { mobile: '09120000002', fullName: 'کارآموز حرفه‌ای', roleKey: RoleKey.TRAINEE, tier: Tier.PRO },
@@ -39,17 +51,65 @@ async function main() {
     { mobile: '09120000006', fullName: 'سرپرست حرفه‌ای', roleKey: RoleKey.SUPERVISOR, tier: Tier.PRO },
   ]
 
+  let supervisorMembershipId = ''
   for (const c of combos) {
     const user = await db.user.create({
       data: { mobile: c.mobile, fullName: c.fullName, passwordHash: password },
     })
-    await db.membership.create({
+    const membership = await db.membership.create({
       data: { userId: user.id, tenantId: tenant.id, roleKey: c.roleKey },
     })
     await db.subscription.create({
       data: { userId: user.id, tier: c.tier },
     })
+    if (c.mobile === '09120000005') supervisorMembershipId = membership.id
   }
+
+  // ── یک کاربر مؤسسه‌ی B — برای تست دستی ایزوله‌بودن ─────────────
+  const userB = await db.user.create({
+    data: { mobile: '09129999999', fullName: 'سرپرست مؤسسه‌ی دیگر', passwordHash: password },
+  })
+  const membershipB = await db.membership.create({
+    data: { userId: userB.id, tenantId: tenantB.id, roleKey: RoleKey.SUPERVISOR },
+  })
+  await db.subscription.create({ data: { userId: userB.id, tier: Tier.BASIC } })
+
+  // ── داده‌ی نمونه در هر دو مؤسسه — برای تست ۳ endpoint چندمستأجری (S1-C) ─
+  const clientA = await db.client.create({
+    data: { tenantId: tenant.id, fullName: 'موکل نمونه A', mobile: '09121110001' },
+  })
+  await db.case.create({
+    data: {
+      tenantId: tenant.id,
+      clientId: clientA.id,
+      ownerMembershipId: supervisorMembershipId,
+      caseNumber: 'A-1404-001',
+      caseType: CaseType.CIVIL,
+      subject: 'مطالبه وجه — پرونده‌ی نمونه‌ی مؤسسه‌ی A',
+      status: CaseStatus.OPEN,
+    },
+  })
+  await db.transaction.create({
+    data: { tenantId: tenant.id, membershipId: supervisorMembershipId, type: 'INCOME', amount: 5_000_000, description: 'حق‌الوکاله نمونه' },
+  })
+
+  const clientB = await db.client.create({
+    data: { tenantId: tenantB.id, fullName: 'موکل نمونه B', mobile: '09122220002' },
+  })
+  await db.case.create({
+    data: {
+      tenantId: tenantB.id,
+      clientId: clientB.id,
+      ownerMembershipId: membershipB.id,
+      caseNumber: 'B-1404-001',
+      caseType: CaseType.COMMERCIAL,
+      subject: 'پرونده‌ی نمونه‌ی مؤسسه‌ی B — نباید از مؤسسه‌ی A قابل مشاهده باشد',
+      status: CaseStatus.OPEN,
+    },
+  })
+  await db.transaction.create({
+    data: { tenantId: tenantB.id, membershipId: membershipB.id, type: 'INCOME', amount: 1_000_000, description: 'حق‌الوکاله نمونه‌ی B' },
+  })
 
   // ── taxonomy ثابت تخصص‌ها (برای رزومه، S1-E) ──────────────────
   await db.specialty.createMany({
@@ -62,7 +122,7 @@ async function main() {
     ],
   })
 
-  console.log('✅ Seed کامل شد — ۶ کاربر (roleKey×tier) با رمز عبور 123456')
+  console.log('✅ Seed کامل شد — ۶ کاربر مؤسسه‌ی A (roleKey×tier) + ۱ کاربر مؤسسه‌ی B، رمز عبور 123456')
 }
 
 main()

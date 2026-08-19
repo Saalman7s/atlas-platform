@@ -7,11 +7,11 @@ export async function middleware(req: NextRequest) {
   const isLoggedIn = !!token
 
   const { pathname } = req.nextUrl
-  const isAuthPage = pathname.startsWith('/login')
+  const isAuthPage = pathname.startsWith('/login') || pathname.startsWith('/reset-password')
   const isDashboard = pathname.startsWith('/dashboard')
   const isApiRoute = pathname.startsWith('/api')
+  // /api/auth/** شامل NextAuth + identify/login-otp/forgot-password می‌شود — همه بدون session لازمند
   const isApiAuth = pathname.startsWith('/api/auth')
-  // ثبت‌نام آنلاین بدون auth مجاز است (BR-12) — /register/[tenantSlug] از این API استفاده می‌کند.
   const isPublicApi = pathname.startsWith('/api/public')
 
   if (isAuthPage && isLoggedIn) return NextResponse.redirect(new URL('/dashboard', req.nextUrl))

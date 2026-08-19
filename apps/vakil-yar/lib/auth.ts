@@ -1,18 +1,85 @@
-// ورود رمزعبوری موقت برای S1-A/S1-B — فقط برای تأیید اینکه شش ترکیب
-// roleKey×tier قابل ورودند. جریان OTP روی @atlas/sms، lib/auth/capabilities.ts
-// و هلپرهای requireCapability()/requireTenant() در S1-C جایگزین/تکمیلش می‌کنند.
+// Source: apps/etebar/lib/auth.ts pattern (via @atlas/auth) — بازنویسی مستقیم چون شکل
+// AuthDbUser بسته‌ی @atlas/auth یک role تخت روی User فرض می‌کند، ولی این اپ roleKey را از
+// Membership می‌گیرد (چند مؤسسه/چند نقش per کاربر). OTP پیش‌فرض است، رمز عبور جایگزین است —
+// دقیقاً رفتار etebar.
 import NextAuth, { type NextAuthOptions, type Session } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
 import type { JWT } from 'next-auth/jwt'
 import { db, RoleKey, Tier } from '@/lib/db'
+import { verifyOTP } from '@/lib/otp'
 
 function err(message: string): never {
   throw new Error(message)
 }
 
+type SessionUser = {
+  id: string
+  name: string
+  mobile: string
+  tenantId: string
+  membershipId: string
+  roleKey: RoleKey
+  tier: Tier
+}
+
+async function loadSessionUser(mobile: string): Promise<
+  | { user: SessionUser; passwordHash: string | null; active: boolean }
+  | null
+> {
+  const user = await db.user.findUnique({
+    where: { mobile },
+    include: {
+      memberships: { take: 1, orderBy: { createdAt: 'asc' } },
+      subscriptions: { take: 1, orderBy: { startsAt: 'desc' } },
+    },
+  })
+  if (!user) return null
+
+  const membership = user.memberships[0]
+  if (!membership) err('این کاربر عضو هیچ مؤسسه‌ای نیست')
+  const subscription = user.subscriptions[0]
+
+  return {
+    active: user.active,
+    passwordHash: user.passwordHash,
+    user: {
+      id: user.id,
+      name: user.fullName,
+      mobile: user.mobile,
+      tenantId: membership.tenantId,
+      membershipId: membership.id,
+      roleKey: membership.roleKey,
+      tier: subscription?.tier ?? Tier.BASIC,
+    },
+  }
+}
+
 export const authOptions: NextAuthOptions = {
   providers: [
+    // ── OTP (پیش‌فرض) ────────────────────────────────────────
+    CredentialsProvider({
+      id: 'otp',
+      name: 'OTP',
+      credentials: {
+        mobile: { label: 'موبایل', type: 'text' },
+        code: { label: 'کد تأیید', type: 'text' },
+      },
+      async authorize(credentials) {
+        if (!credentials?.mobile || !credentials?.code) err('موبایل و کد تأیید الزامی است')
+
+        const result = await verifyOTP(credentials.mobile, credentials.code)
+        if (!result.ok) err(result.error)
+
+        const found = await loadSessionUser(credentials.mobile)
+        if (!found) err('کاربر یافت نشد')
+        if (!found.active) err('حساب کاربری غیرفعال است')
+
+        await db.user.update({ where: { id: found.user.id }, data: { lastLoginAt: new Date() } })
+        return found.user
+      },
+    }),
+    // ── رمز عبور (جایگزین) ──────────────────────────────────
     CredentialsProvider({
       id: 'password',
       name: 'Password',
@@ -23,35 +90,16 @@ export const authOptions: NextAuthOptions = {
       async authorize(credentials) {
         if (!credentials?.mobile || !credentials?.password) err('موبایل و رمز عبور الزامی است')
 
-        const user = await db.user.findUnique({
-          where: { mobile: credentials.mobile },
-          include: {
-            memberships: { take: 1, orderBy: { createdAt: 'asc' } },
-            subscriptions: { take: 1, orderBy: { startsAt: 'desc' } },
-          },
-        })
-        if (!user) err('کاربر یافت نشد')
-        if (!user.active) err('حساب کاربری غیرفعال است')
-        if (!user.passwordHash) err('این حساب از رمز عبور پشتیبانی نمی‌کند')
+        const found = await loadSessionUser(credentials.mobile)
+        if (!found) err('کاربر یافت نشد')
+        if (!found.active) err('حساب کاربری غیرفعال است')
+        if (!found.passwordHash) err('این حساب از رمز عبور پشتیبانی نمی‌کند')
 
-        const isValid = await bcrypt.compare(credentials.password, user.passwordHash)
+        const isValid = await bcrypt.compare(credentials.password, found.passwordHash)
         if (!isValid) err('رمز عبور اشتباه است')
 
-        const membership = user.memberships[0]
-        if (!membership) err('این کاربر عضو هیچ مؤسسه‌ای نیست')
-        const subscription = user.subscriptions[0]
-
-        await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
-
-        return {
-          id: user.id,
-          name: user.fullName,
-          mobile: user.mobile,
-          tenantId: membership.tenantId,
-          membershipId: membership.id,
-          roleKey: membership.roleKey,
-          tier: subscription?.tier ?? Tier.BASIC,
-        }
+        await db.user.update({ where: { id: found.user.id }, data: { lastLoginAt: new Date() } })
+        return found.user
       },
     }),
   ],
@@ -59,15 +107,7 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async jwt({ token, user }: { token: JWT; user?: unknown }) {
       if (user) {
-        const u = user as {
-          id: string
-          name: string
-          mobile: string
-          tenantId: string
-          membershipId: string
-          roleKey: RoleKey
-          tier: Tier
-        }
+        const u = user as SessionUser
         token.id = u.id
         token.mobile = u.mobile
         token.tenantId = u.tenantId
@@ -79,14 +119,7 @@ export const authOptions: NextAuthOptions = {
     },
     async session({ session, token }: { session: Session; token: JWT }) {
       if (session.user) {
-        const s = session.user as Session['user'] & {
-          id: string
-          mobile: string
-          tenantId: string
-          membershipId: string
-          roleKey: RoleKey
-          tier: Tier
-        }
+        const s = session.user as Session['user'] & SessionUser
         s.id = token.id as string
         s.mobile = token.mobile as string
         s.tenantId = token.tenantId as string
