@@ -7,11 +7,13 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-E
   SELECT 'CREATE DATABASE aip_db'    WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'aip_db')\gexec
   SELECT 'CREATE DATABASE mizban_db' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'mizban_db')\gexec
   SELECT 'CREATE DATABASE aatilis_db' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'aatilis_db')\gexec
+  SELECT 'CREATE DATABASE vakil_yar_db' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'vakil_yar_db')\gexec
   GRANT ALL PRIVILEGES ON DATABASE etebar_db TO $POSTGRES_USER;
   GRANT ALL PRIVILEGES ON DATABASE payroll_db TO $POSTGRES_USER;
   GRANT ALL PRIVILEGES ON DATABASE aip_db TO $POSTGRES_USER;
   GRANT ALL PRIVILEGES ON DATABASE mizban_db TO $POSTGRES_USER;
   GRANT ALL PRIVILEGES ON DATABASE aatilis_db TO $POSTGRES_USER;
+  GRANT ALL PRIVILEGES ON DATABASE vakil_yar_db TO $POSTGRES_USER;
 EOSQL
 
-echo "✅ Databases etebar_db, payroll_db, aip_db, mizban_db, aatilis_db ready."
+echo "✅ Databases etebar_db, payroll_db, aip_db, mizban_db, aatilis_db, vakil_yar_db ready."

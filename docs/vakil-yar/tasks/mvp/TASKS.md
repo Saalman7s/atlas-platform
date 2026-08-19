@@ -5,29 +5,29 @@
 
 ## S1-A — Scaffold اپ
 
-- [ ] `apps/vakil-yar` با ساختار `apps/etebar` (`app/`، `components/`، `lib/`، `hooks/`، `providers/`، `prisma/`)
-- [ ] `package.json` با نام `@atlas/vakil-yar` + وابستگی‌های استاندارد مونوریپو
-- [ ] اسکریپت `dev:vakil-yar` در `package.json` ریشه
-- [ ] `.env.example`
-- [ ] docker compose dev هم‌راستا با بقیه‌ی اپ‌ها
+- [x] `apps/vakil-yar` با ساختار `apps/etebar` (`app/`، `components/`، `lib/`، `hooks/`، `providers/`، `prisma/`) — عملاً از روی `apps/mizban` (به‌روزتر، الگوی چندمستأجری ساده‌تر) کپی و برای برندینگ/فیلد `mobile` تطبیق داده شد
+- [x] `package.json` با نام `@atlas/vakil-yar` + وابستگی‌های استاندارد مونوریپو
+- [x] اسکریپت `dev:vakil-yar` در `package.json` ریشه
+- [x] `.env.example`
+- [x] docker compose dev هم‌راستا با بقیه‌ی اپ‌ها (سرویس `atlas-vakil-yar-dev`، پورت میزبان ۳۰۰۹)
 
-**پذیرش:** `pnpm dev:vakil-yar` بالا می‌آید و `pnpm build` کل مونوریپو سبز می‌ماند.
+**پذیرش:** `pnpm dev:vakil-yar` بالا می‌آید و `pnpm build` کل مونوریپو سبز می‌ماند. ✅ (دو-تایید‌شده: کانتینر `atlas-vakil-yar-dev` بالاست و `pnpm build` کل مونوریپو سبز است)
 
 ## S1-B — مدل داده
 
 schema کانونی: `packages/core/database/prisma/vakil-yar/schema.prisma` + `prisma.config.vakil-yar.ts`
 
-- [ ] `Tenant`, `TenantSettings` — الگو از `prisma/mizban/schema.prisma`
-- [ ] `User`, `Membership { userId, tenantId, roleKey }`
-- [ ] `Subscription { userId, tier, startsAt, expiresAt, paidByTenantId? }`
-- [ ] `PermissionGrant { membershipId, capability }`
-- [ ] **`Client` (موکل)** — از همین اسپرینت، نه بعداً
-- [ ] `Case` با فیلدهای واقعی: شماره پرونده، شعبه، دادگاه، نوع دعوا، طرف مقابل، موضوع، وضعیت، تاریخ‌های کلیدی
-- [ ] `CourtSession`, `Transaction`, `Letterhead`, `ChecklistItem`, `LawReference`
-- [ ] `LawyerProfile`, `Specialty` (taxonomy ثابت), `ProfileReviewLog`
-- [ ] migration + seed: یک مؤسسه‌ی نمونه، هر سه نقش، هر دو طرح
+- [x] `Tenant`, `TenantSettings` — الگو از `prisma/mizban/schema.prisma`
+- [x] `User`, `Membership { userId, tenantId, roleKey }`
+- [x] `Subscription { userId, tier, startsAt, expiresAt, paidByTenantId? }`
+- [x] `PermissionGrant { membershipId, capability }`
+- [x] **`Client` (موکل)** — از همین اسپرینت، نه بعداً
+- [x] `Case` با فیلدهای واقعی: شماره پرونده، شعبه، دادگاه، نوع دعوا، طرف مقابل، موضوع، وضعیت، تاریخ‌های کلیدی
+- [x] `CourtSession`, `Transaction`, `Letterhead`, `ChecklistItem`, `LawReference`
+- [x] `LawyerProfile`, `Specialty` (taxonomy ثابت), `ProfileReviewLog`
+- [x] migration + seed: یک مؤسسه‌ی نمونه، هر سه نقش، هر دو طرح
 
-**پذیرش:** seed اجرا می‌شود و هر شش ترکیب نقش×طرح قابل ورود است.
+**پذیرش:** seed اجرا می‌شود و هر شش ترکیب نقش×طرح قابل ورود است. ✅ (با ورود رمزعبوری موقت — جریان OTP واقعی در S1-C)
 
 > ⚠️ Prisma ۷: `datasource` بدون `url`. همه‌ی دستورها `--config` می‌خواهند نه `--schema`. schema کانونی را ویرایش کن، نه کپی داخل `apps/`.
 

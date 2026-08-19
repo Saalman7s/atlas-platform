@@ -1,0 +1,384 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../../../../node_modules/@prisma/vakil-yar-client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────
+// نقش‌ها، طرح‌ها، دسترسی
+// ─────────────────────────────────────────────────────────
+
+enum RoleKey {
+  TRAINEE     // وکیل کارآموز
+  INDEPENDENT // وکیل پایه یک (مستقل)
+  SUPERVISOR  // وکیل سرپرست (مدیر مؤسسه)
+  STAFF       // کارمند غیروکیل — دسترسی از PermissionGrant
+}
+
+enum Tier {
+  BASIC
+  PRO
+}
+
+// ─────────────────────────────────────────────────────────
+// پرونده
+// ─────────────────────────────────────────────────────────
+
+enum CaseType {
+  CIVIL         // حقوقی
+  CRIMINAL      // کیفری
+  FAMILY        // خانواده
+  COMMERCIAL    // تجاری
+  ADMINISTRATIVE// اداری
+  LABOR         // کار
+  OTHER
+}
+
+enum CaseStatus {
+  OPEN            // در جریان بررسی
+  IN_PROGRESS     // در حال پیگیری
+  IN_COURT        // در دادگاه
+  ON_HOLD         // متوقف
+  CLOSED_WON      // مختومه به نفع موکل
+  CLOSED_LOST     // مختومه به ضرر موکل
+  CLOSED_SETTLED  // مختومه با سازش
+  ARCHIVED        // بایگانی
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+// ─────────────────────────────────────────────────────────
+// رزومه‌ی عمومی
+// ─────────────────────────────────────────────────────────
+
+enum ProfileStatus {
+  DRAFT           // پیش‌نویس
+  SUBMITTED       // ارسال‌شده برای بررسی
+  APPROVED        // تأییدشده — هنوز منتشرنشده
+  REJECTED        // ردشده
+  PUBLISHED       // منتشرشده و قابل ایندکس
+}
+
+enum ProfileReviewAction {
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+// ─────────────────────────────────────────────────────────
+// مؤسسه — مرز داده. وکیل مستقلِ بدون مؤسسه هم یک Tenant تک‌نفره است.
+// ─────────────────────────────────────────────────────────
+
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  // مؤسسه‌ی واقعی (چند عضوی) یا تنانت تک‌نفره‌ی وکیل مستقل — هیچ شاخه‌ی
+  // کدی روی این مقدار شرط نمی‌زند، صرفاً برای نمایش در UI است.
+  isSolo    Boolean  @default(false)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  settings           TenantSettings?
+  memberships        Membership[]
+  clients            Client[]
+  cases              Case[]
+  transactions       Transaction[]
+  letterheads        Letterhead[]
+  checklistItems     ChecklistItem[]
+  subscriptionsPaid  Subscription[] @relation("SubscriptionPaidByTenant")
+}
+
+model TenantSettings {
+  id        String  @id @default(cuid())
+  tenantId  String  @unique
+  logoUrl   String?
+  // پیش‌فرض یادآوری پیامکی جلسه (دقیقه پیش از جلسه)
+  sessionReminderMinutesBefore Int @default(1440)
+  // مقدار باید یکی از SMSConfig['provider'] بسته‌ی @atlas/sms باشد
+  smsProvider   String  @default("sms-ir")
+  smsApiKey     String?
+  smsLineNumber String?
+  smsTemplates  Json    @default("{}")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+}
+
+// ─────────────────────────────────────────────────────────
+// کاربر و عضویت
+// ─────────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  mobile       String   @unique
+  fullName     String
+  email        String?
+  nationalCode String?
+  // ورود رمزعبوری موقت برای این اسپرینت — S1-C جریان OTP روی @atlas/sms را
+  // جایگزین/تکمیل می‌کند؛ فیلد را الان حذف نکنید.
+  passwordHash String?
+  active       Boolean  @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime @default(now())
+
+  memberships   Membership[]
+  subscriptions Subscription[]
+  profile       LawyerProfile?
+}
+
+model Membership {
+  id        String   @id @default(cuid())
+  userId    String
+  tenantId  String
+  roleKey   RoleKey
+  createdAt DateTime @default(now())
+
+  user  User   @relation(fields: [userId], references: [id])
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  permissionGrants     PermissionGrant[]
+  ownedCases           Case[]            @relation("CaseOwner")
+  assignedCases        Case[]            @relation("CaseAssignee")
+  transactions         Transaction[]
+  letterheads          Letterhead[]
+  checklistItems       ChecklistItem[]
+
+  @@unique([userId, tenantId])
+  @@index([tenantId, roleKey])
+}
+
+// فقط برای roleKey=STAFF معنا دارد — «دسترسی سفارشی» طرح حرفه‌ای سرپرست.
+// لیست مقادیر مجاز capability در lib/auth/capabilities.ts (S1-C) تعریف می‌شود؛
+// اینجا عمداً String است تا افزودن قابلیت جدید نیازی به migration نداشته باشد.
+model PermissionGrant {
+  id           String   @id @default(cuid())
+  membershipId String
+  capability   String
+  createdAt    DateTime @default(now())
+
+  membership Membership @relation(fields: [membershipId], references: [id])
+
+  @@unique([membershipId, capability])
+}
+
+// اشتراک به کاربر تعلق می‌گیرد، نه به مؤسسه.
+model Subscription {
+  id               String    @id @default(cuid())
+  userId           String
+  tier             Tier
+  startsAt         DateTime  @default(now())
+  expiresAt        DateTime?
+  // اگر مؤسسه اشتراک را برای عضو خریده باشد (نه خودِ کاربر)
+  paidByTenantId   String?
+  createdAt        DateTime  @default(now())
+
+  user           User    @relation(fields: [userId], references: [id])
+  paidByTenant   Tenant? @relation("SubscriptionPaidByTenant", fields: [paidByTenantId], references: [id])
+
+  @@index([userId])
+}
+
+// ─────────────────────────────────────────────────────────
+// موکل
+// ─────────────────────────────────────────────────────────
+
+model Client {
+  id           String   @id @default(cuid())
+  tenantId     String
+  fullName     String
+  mobile       String?
+  nationalCode String?
+  email        String?
+  address      String?
+  note         String?
+  createdAt    DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  cases  Case[]
+
+  @@index([tenantId])
+}
+
+// ─────────────────────────────────────────────────────────
+// پرونده و جلسات دادگاه
+// ─────────────────────────────────────────────────────────
+
+model Case {
+  id                  String     @id @default(cuid())
+  tenantId            String
+  clientId            String?
+  // وکیل صاحب/مسئول پرونده (مستقل یا سرپرست)
+  ownerMembershipId   String
+  // کارآموزی که پرونده به او ارجاع شده — nullable
+  assignedMembershipId String?
+
+  caseNumber    String   // شماره پرونده
+  branch        String?  // شعبه
+  court         String?  // دادگاه
+  caseType      CaseType @default(OTHER) // نوع دعوا
+  opposingParty String?  // طرف مقابل
+  subject       String   // موضوع
+  status        CaseStatus @default(OPEN) // وضعیت
+
+  // تاریخ‌های کلیدی
+  filedAt       DateTime?
+  nextSessionAt DateTime?
+  closedAt      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant             Tenant      @relation(fields: [tenantId], references: [id])
+  client             Client?     @relation(fields: [clientId], references: [id])
+  ownerMembership    Membership  @relation("CaseOwner", fields: [ownerMembershipId], references: [id])
+  assignedMembership Membership? @relation("CaseAssignee", fields: [assignedMembershipId], references: [id])
+
+  courtSessions CourtSession[]
+  transactions  Transaction[]
+
+  @@index([tenantId, status])
+  @@index([tenantId, caseNumber])
+  @@index([assignedMembershipId])
+}
+
+model CourtSession {
+  id            String   @id @default(cuid())
+  tenantId      String
+  caseId        String
+  sessionAt     DateTime
+  location      String?
+  note          String?
+  reminderSent  Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  case Case @relation(fields: [caseId], references: [id])
+
+  @@index([tenantId, sessionAt])
+  @@index([caseId])
+}
+
+// ─────────────────────────────────────────────────────────
+// مالی ساده
+// ─────────────────────────────────────────────────────────
+
+model Transaction {
+  id           String          @id @default(cuid())
+  tenantId     String
+  membershipId String
+  caseId       String?
+  type         TransactionType
+  amount       Int             // ریال
+  description  String?
+  occurredAt   DateTime        @default(now())
+  createdAt    DateTime        @default(now())
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  membership Membership @relation(fields: [membershipId], references: [id])
+  case       Case?      @relation(fields: [caseId], references: [id])
+
+  @@index([tenantId, occurredAt])
+}
+
+// ─────────────────────────────────────────────────────────
+// سربرگ، چک‌لیست، بانک قوانین
+// ─────────────────────────────────────────────────────────
+
+model Letterhead {
+  id           String   @id @default(cuid())
+  tenantId     String
+  membershipId String
+  name         String
+  fileUrl      String
+  isDefault    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  membership Membership @relation(fields: [membershipId], references: [id])
+
+  @@index([tenantId])
+}
+
+model ChecklistItem {
+  id           String    @id @default(cuid())
+  tenantId     String
+  membershipId String
+  title        String
+  dueDate      DateTime?
+  done         Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  membership Membership @relation(fields: [membershipId], references: [id])
+
+  @@index([tenantId, membershipId, done])
+}
+
+// محتوای بانک قوانین — سراسری (نه per-tenant). منبع داده هنوز از کارفرما
+// نرسیده (PROJECT_CONTEXT §۷)؛ این فقط جدول جست‌وجوست.
+model LawReference {
+  id        String   @id @default(cuid())
+  title     String
+  code      String?  // شماره ماده/بند
+  category  String?
+  content   String
+  sourceUrl String?
+  createdAt DateTime @default(now())
+
+  @@index([category])
+}
+
+// ─────────────────────────────────────────────────────────
+// رزومه‌ی عمومی وکیل — وجه تمایز محصول (S1-E)
+// ─────────────────────────────────────────────────────────
+
+// taxonomy ثابت — seed مقادیر اولیه را می‌سازد
+model Specialty {
+  id    String @id @default(cuid())
+  key   String @unique
+  label String
+
+  profiles LawyerProfile[]
+}
+
+model LawyerProfile {
+  id              String        @id @default(cuid())
+  userId          String        @unique
+  slug            String        @unique // مسیر /vakil/[slug] — نه ساب‌دامین
+  bio             String?
+  photoUrl        String?
+  city            String?
+  licenseNumber   String?       // شماره پروانه وکالت
+  licenseVerified Boolean       @default(false)
+  yearsOfExperience Int?
+  status          ProfileStatus @default(DRAFT)
+  publishedAt     DateTime?
+  rejectedReason  String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  user        User            @relation(fields: [userId], references: [id])
+  specialties Specialty[]
+  reviewLogs  ProfileReviewLog[]
+
+  @@index([status])
+}
+
+model ProfileReviewLog {
+  id                String               @id @default(cuid())
+  profileId         String
+  action            ProfileReviewAction
+  reason            String?
+  // شناسه‌ی کاربرِ مدیر سامانه که بررسی کرده — مدل مدیریت پلتفرم در S1-E دقیق می‌شود
+  reviewedByUserId  String?
+  createdAt         DateTime             @default(now())
+
+  profile LawyerProfile @relation(fields: [profileId], references: [id])
+
+  @@index([profileId])
+}

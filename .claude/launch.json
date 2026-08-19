@@ -42,6 +42,13 @@
       "runtimeArgs": ["--filter", "@atlas/onboarding-uzify", "dev"],
       "port": 3008,
       "autoPort": true
+    },
+    {
+      "name": "vakil-yar",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@atlas/vakil-yar", "dev"],
+      "port": 3010,
+      "autoPort": true
     }
   ]
 }

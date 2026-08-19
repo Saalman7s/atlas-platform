@@ -1,0 +1,33 @@
+import type { NextConfig } from 'next'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const currentDir = dirname(fileURLToPath(import.meta.url))
+
+const nextConfig: NextConfig = {
+ output: 'standalone',
+ outputFileTracingRoot: resolve(currentDir, '../..'),
+ // Next's file tracer misses the generated Prisma client (it lives outside
+ // this app's own directory tree, in the monorepo-root node_modules, and
+ // its real entrypoint isn't reachable via static analysis) — force-include
+ // it so `standalone` output actually has it. @prisma/adapter-pg and
+ // @prisma/client-runtime-utils are handled separately in
+ // docker/prod/Dockerfile via `pnpm deploy` (NOT included here — Next's
+ // partial trace of them collides with that deploy's copy at build time).
+ outputFileTracingIncludes: {
+   '/**': ['../../node_modules/@prisma/vakil-yar-client/**/*'],
+ },
+ images: {},
+ transpilePackages: [
+   '@atlas/database', '@atlas/auth', '@atlas/types', '@atlas/config',
+    '@atlas/ui', '@atlas/persian-date', '@atlas/s3', '@atlas/sms'
+  ],
+  turbopack: {
+    // بدون این، Turbopack وقتی این اپ داخل یک git worktree اجرا می‌شود چون هم worktree و هم
+    // چک‌اوت اصلی pnpm-lock.yaml دارند، به‌اشتباه چک‌اوت اصلی را به‌عنوان workspace root انتخاب
+    // می‌کند و در نتیجه .env.local/.env.development از مسیر غلط خوانده می‌شوند.
+    root: resolve(currentDir, '../..'),
+  },
+}
+
+export default nextConfig
