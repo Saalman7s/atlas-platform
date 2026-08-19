@@ -5,13 +5,15 @@ import { Fragment, useMemo } from 'react'
 import { usePathname } from 'next/navigation'
 import { ChevronRight } from 'lucide-react'
 import { sidebarMenu, MenuItem } from '@/config/menu'
+import { getModuleMenuItems } from '@/lib/modules/registry'
 import { useMenu } from '@/hooks/use-menu'
 import { cn } from '@/lib/utils'
 
 export function HeaderBreadcrumb() {
   const pathname = usePathname()
   const { getBreadcrumb } = useMenu(pathname)
-  const items = useMemo(() => getBreadcrumb(sidebarMenu), [getBreadcrumb])
+  const menuItems = useMemo<MenuItem[]>(() => [...sidebarMenu, ...getModuleMenuItems()], [])
+  const items = useMemo(() => getBreadcrumb(menuItems), [getBreadcrumb, menuItems])
 
   if (items.length === 0) return null
 

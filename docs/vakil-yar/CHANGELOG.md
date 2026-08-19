@@ -17,7 +17,14 @@
   - سه endpoint حداقلی تنانت-محدود برای اثبات معیار پذیرش (نه CRUD کامل — آن در S1-F می‌آید): `GET /api/clients`, `/api/cases`, `/api/transactions`. تست دستی با دو کاربر واقعی از دو مؤسسه‌ی جدا (seed یک مؤسسه‌ی B هم می‌سازد) تأیید کرد هر کاربر فقط داده‌ی مؤسسه‌ی خودش را می‌بیند؛ درخواست بدون session هم ۴۰۱ می‌گیرد (`proxy.ts`).
   - جریان کامل (identify → OTP → dashboard، و forgot-password → OTP → رمز جدید → ورود با رمز جدید) در مرورگر تا انتها تست و تأیید شد.
 
-### یادداشت برای S1-D
-- منوی سایدبار (`config/menu.ts`) فعلاً فقط یک آیتم «داشبورد» دارد؛ ماژول‌های پرونده/تقویم/مالی/رزومه در S1-D..S1-F اضافه می‌شوند.
+- **S1-D**: معماری ماژولار — `lib/modules/{types.ts,registry.ts}` + ماژول نمونه `lib/modules/hello-module/{capabilities,menu,widgets.tsx,index}.ts`. `registry.ts` سه تابع صادر می‌کند (`getModuleMenuItems`/`getModuleWidgets`/`getModuleCapabilities`) که تنها فایل هسته‌ای است که با افزودن/حذف ماژول ویرایش می‌شود.
+  - سایدبار (`sidebar-menu.tsx`) و breadcrumb (`header-breadcrumb.tsx`) حالا منو را از `[...sidebarMenu (core), ...getModuleMenuItems()]` می‌سازند، نه فقط از `config/menu.ts` ثابت؛ داشبورد (`app/dashboard/page.tsx`) ویجت‌های `getModuleWidgets()` را رندر می‌کند و در همین قدم به الگوی Container/Card از `@atlas/ui` بازنویسی شد (به‌جای divهای خام قبلی S1-A).
+  - Next.js صفحات را فقط از `app/` می‌خواند، پس صفحه‌ی مسیردار ماژول (`/dashboard/hello`) نمی‌تواند داخل `lib/modules/hello-module/` باشد — یک فایل نازک `app/dashboard/hello/page.tsx` اضافه شد که فقط `requireAuth()` صدا می‌زند؛ این فایل جزو ردپای ماژول است نه هسته (مستند شده در `MODULES.md`).
+  - `widgets.tsx` (نه `widgets.ts` طبق نمودار مستندات) چون JSX دارد — تنها اختلاف با ساختار مستندشده، در `MODULES.md` توضیح داده شد.
+  - معیار پذیرش واقعاً تست شد: ثبت `hello-module` موقتاً از `registry.ts` حذف شد → `npx tsc --noEmit` پاک ماند و در مرورگر سایدبار/breadcrumb/داشبورد بدون آیتم/ویجت ماژول، بدون خطا رندر شدند، `/dashboard/hello` مستقیم هنوز کار می‌کرد → سپس ثبت برگردانده شد. `docs/vakil-yar/architecture/MODULES.md` با این مثال واقعی تکمیل شد.
+  - `pnpm build` کل مونوریپو (۱۶/۱۶) و typecheck اپ پس از این تغییر هم سبز ماندند.
+
+### یادداشت برای S1-E
+- منوی سایدبار (`config/menu.ts`) فعلاً فقط یک آیتم «داشبورد» دارد؛ ماژول‌های پرونده/تقویم/مالی/رزومه در S1-E/S1-F به‌صورت ماژول واقعی (طبق الگوی `hello-module`) اضافه می‌شوند.
 - production Docker (bake/Dockerfile) برای vakil-yar هنوز سیم‌کشی نشده — dev-only در این اسپرینت.
 - self-registration عمومی (ثبت‌نام وکیل جدید بدون دخالت سرپرست) در دامنه‌ی S1-C نبود و ساخته نشد؛ اگر لازم شود باید جداگانه طرح‌ریزی شود.

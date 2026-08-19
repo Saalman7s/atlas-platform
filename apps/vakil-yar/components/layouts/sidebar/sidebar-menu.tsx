@@ -1,10 +1,11 @@
 // Source: apps/etebar/components/layouts/sidebar/sidebar-menu.tsx
 'use client'
 
-import { JSX, useCallback } from 'react'
+import { JSX, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { sidebarMenu, MenuItem } from '@/config/menu'
+import { getModuleMenuItems } from '@/lib/modules/registry'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { cn } from '@/lib/utils'
 import {
@@ -23,6 +24,13 @@ import { KeenIcon } from '@atlas/ui'
 export function SidebarMenu() {
   const pathname = usePathname()
   const { user } = useCurrentUser()
+
+  // منو از core (config/menu.ts) + registry ماژول‌ها ساخته می‌شود — نه یک آرایه‌ی
+  // ثابت مرکزی. افزودن ماژول جدید فقط lib/modules/registry.ts را تغییر می‌دهد.
+  const menuItems = useMemo<MenuItem[]>(
+    () => [...sidebarMenu, ...getModuleMenuItems()],
+    []
+  )
 
   const matchPath = useCallback(
     (path: string): boolean =>
@@ -138,7 +146,7 @@ export function SidebarMenu() {
         collapsible
         classNames={classNames}
       >
-        {buildMenu(sidebarMenu)}
+        {buildMenu(menuItems)}
       </AccordionMenu>
     </div>
   )

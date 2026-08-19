@@ -42,11 +42,11 @@ schema کانونی: `packages/core/database/prisma/vakil-yar/schema.prisma` + `
 
 ## S1-D — معماری ماژولار
 
-- [ ] registry منو / ویجت داشبورد / قابلیت
-- [ ] ماژول نمونه‌ی `hello-module` به‌عنوان اثبات معماری
-- [ ] `docs/vakil-yar/architecture/MODULES.md` تکمیل شود با مثال واقعی
+- [x] registry منو / ویجت داشبورد / قابلیت (`lib/modules/registry.ts` — `getModuleMenuItems()`/`getModuleWidgets()`/`getModuleCapabilities()`)
+- [x] ماژول نمونه‌ی `hello-module` به‌عنوان اثبات معماری
+- [x] `docs/vakil-yar/architecture/MODULES.md` تکمیل شود با مثال واقعی
 
-**پذیرش:** حذف `hello-module` از registry هیچ فایل هسته‌ای را نمی‌شکند.
+**پذیرش:** حذف `hello-module` از registry هیچ فایل هسته‌ای را نمی‌شکند. ✅ (تست واقعی: import + آیتم آرایه‌ی `MODULES` موقتاً حذف شد، `npx tsc --noEmit` پاک ماند، سایدبار/breadcrumb/داشبورد بدون خطا فقط موارد core را نشان دادند، `/dashboard/hello` مستقیم هنوز کار می‌کرد؛ سپس ثبت برگردانده شد)
 
 ## S1-E — رزومه، نسخه‌ی MVP ⭐
 

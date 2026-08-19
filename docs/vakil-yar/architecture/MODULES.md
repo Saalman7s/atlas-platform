@@ -34,17 +34,44 @@ apps/vakil-yar/lib/modules/<feature>/
 
 **اگر حذف `hello-module` از registry هیچ فایل دیگری را نشکند، معماری درست است.** اگر شکست، هنوز ماژولار نشده‌ایم.
 
-## افزودن یک ماژول جدید
+## پیاده‌سازی واقعی (S1-D)
 
-> این بخش پس از پیاده‌سازی `S1-D` با مثال واقعی تکمیل می‌شود.
+```
+apps/vakil-yar/lib/modules/
+├── types.ts              ← قرارداد مشترک: ModuleDefinition/ModuleMenuItem/ModuleWidget/ModuleCapability
+├── registry.ts            ← تنها فایل هسته‌ای که با افزودن/حذف ماژول ویرایش می‌شود
+└── hello-module/
+    ├── capabilities.ts
+    ├── menu.ts
+    ├── widgets.tsx         ← نه widgets.ts — چون JSX دارد (تنها اختلاف با نمودار بالا)
+    └── index.ts
+```
+
+`registry.ts` سه تابع صادر می‌کند: `getModuleMenuItems()`, `getModuleWidgets()`, `getModuleCapabilities()`. این توابع از دو جای هسته مصرف می‌شوند:
+
+- `components/layouts/sidebar/sidebar-menu.tsx` و `components/layouts/header/header-breadcrumb.tsx`: منو را از `[...sidebarMenu (core, config/menu.ts), ...getModuleMenuItems()]` می‌سازند — نه از یک آرایه‌ی ثابت.
+- `app/dashboard/page.tsx`: ویجت‌های `getModuleWidgets()` را بعد از کارت خوش‌آمد رندر می‌کند.
+
+### نکته‌ی معماری: صفحه‌ی Next.js ماژول کجا زندگی می‌کند؟
+
+Next.js صفحات را فقط از `app/` می‌خواند، پس `hello-module` نمی‌تواند صفحه‌ی مسیر `/dashboard/hello` را داخل پوشه‌ی خودش نگه دارد. راه‌حل: یک فایل نازک `app/dashboard/hello/page.tsx` که فقط `requireAuth()` را صدا می‌زند و UI ساده‌ای رندر می‌کند — این فایل جزو **ردپای ماژول** است (وقتی ماژول را واقعاً حذف می‌کنید، این فایل را هم حذف می‌کنید)، نه جزو هسته. حذف *ثبت* ماژول از `registry.ts` این فایل را نمی‌شکند؛ فقط دیگر در منو ظاهر نمی‌شود و مستقیم (با URL) هنوز قابل‌بازدید است — دقیقاً رفتاری که معیار پذیرش می‌خواهد.
+
+### تست واقعی معیار پذیرش
+
+`hello-module` از `registry.ts` موقتاً حذف شد: `npx tsc --noEmit` پاک ماند، سایدبار/breadcrumb فقط «داشبورد» نشان دادند (بدون خطا)، و `/dashboard/hello` مستقیم هنوز کار می‌کرد. سپس ثبت آن برگردانده شد.
+
+## افزودن یک ماژول جدید
 
 ```
 ۱. پوشه‌ی lib/modules/<name>/ را بساز
-۲. capabilities.ts — قابلیت‌های جدید را تعریف کن
-۳. menu.ts — آیتم منو (با قید capability لازم)
-۴. widgets.ts — در صورت نیاز
-۵. index.ts — فقط چیزهایی که بیرون لازم است
-۶. ثبت در registry
+۲. capabilities.ts — قابلیت‌های جدید را تعریف کن (فقط توصیفی/metadata؛ اجرای واقعی
+   دسترسی هر صفحه/route با requireAuth()/can() از lib/current-user.ts است، نه این فایل)
+۳. menu.ts — آیتم(های) منو
+۴. widgets.tsx — در صورت نیاز (پسوند .tsx اگر JSX دارد)
+۵. index.ts — فقط چیزهایی که بیرون لازم است (ModuleDefinition کامل)
+۶. اگر ماژول صفحه‌ی مسیردار دارد: یک فایل نازک زیر app/dashboard/<name>/page.tsx
+   بساز که فقط از index.ts یا اجزای ماژول استفاده می‌کند
+۷. در lib/modules/registry.ts: import + افزودن به آرایه‌ی MODULES
 ```
 
 هیچ قدم دیگری نباید لازم باشد. اگر شد، معماری نشت دارد.
