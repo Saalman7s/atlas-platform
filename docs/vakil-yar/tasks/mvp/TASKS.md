@@ -52,18 +52,21 @@ schema کانونی: `packages/core/database/prisma/vakil-yar/schema.prisma` + `
 
 گران‌ترین بخش پروژه. مشخصات کامل: [`../../features/RESUME_SEO.md`](../../features/RESUME_SEO.md)
 
-- [ ] فرم ویرایش پروفایل در پنل وکیل — همه‌ی فیلدهای بخش «اطلاعات پروفایل»
-- [ ] آپلود عکس پرسنلی روی `@atlas/s3`
-- [ ] جریان تأیید: پیش‌نویس ← ارسال ← تأیید/رد مدیر با ثبت دلیل ← انتشار
-- [ ] صفحه‌ی عمومی `/vakil/[slug]` — Server Component
-- [ ] `generateMetadata` اختصاصی هر صفحه
-- [ ] JSON-LD نوع `Attorney` / `Person`
-- [ ] `canonical` صریح
-- [ ] `app/sitemap.ts` داینامیک (فقط پروفایل‌های منتشرشده) — الگو: `apps/onboarding-uzify/app/sitemap.ts`
-- [ ] `app/robots.ts` — داشبورد و پروفایل تأییدنشده `noindex`
-- [ ] نشان «پروانه‌ی تأییدشده»
+- [x] فرم ویرایش پروفایل در پنل وکیل — همه‌ی فیلدهای بخش «اطلاعات پروفایل» (`app/dashboard/resume/`، ماژول `lib/modules/resume/`)
+- [x] آپلود عکس پرسنلی روی `@atlas/s3` (bucket `lawyer-photos`، از طریق `/api/upload` مشترک + `useS3FileUpload`)
+- [x] جریان تأیید: پیش‌نویس ← ارسال ← تأیید (انتشار فوری) / رد (بازگشت به پیش‌نویس + دلیل، بدون وضعیت جدای «ردشده») — `lib/resume/profile-service.ts`
+- [x] نقش مدیریت پلتفرم مستقل از Tenant (`PlatformAdmin`/`PlatformPermissionGrant`، نقش‌های SUPER_ADMIN/ADMIN/SUPPORT) + صف بررسی در `app/dashboard/admin/resume-review/`
+- [x] صفحه‌ی عمومی `/vakil/[slug]` — Server Component
+- [x] `generateMetadata` اختصاصی هر صفحه
+- [x] JSON-LD نوع `Attorney` (+ `LegalService`) / `Person`
+- [x] `canonical` صریح
+- [x] `app/sitemap.ts` داینامیک (فقط پروفایل‌های منتشرشده)
+- [x] `app/robots.ts` — داشبورد و مسیرهای مدیریتی `disallow` (پروفایل تأییدنشده هم `notFound()` می‌شود، هرگز رندر عمومی نمی‌گیرد)
+- [x] نشان «پروانه‌ی تأییدشده» (`licenseVerified`، هنگام تأیید مدیر `true` می‌شود)
 
-**پذیرش:** وکیل نمونه ثبت‌نام می‌کند، پروفایل را پر می‌کند، مدیر تأیید می‌کند، صفحه عمومی می‌شود، و خروجی در Google Rich Results Test بدون خطا پارس می‌شود.
+**پذیرش:** ✅ دستی تست شد — وکیل نمونه (۰۹۱۲۰۰۰۰۰۰۳) پروفایل را پر و ارسال کرد، مدیر سامانه (۰۹۱۲۰۰۰۰۰۰۰) تأیید کرد، `/vakil/وکیل-مستقل-پایه` منتشر شد با JSON-LD/canonical/badge صحیح، و در `sitemap.xml` ظاهر شد. تست خودکار Google Rich Results انجام نشده (نیاز به دامنه‌ی عمومی دارد) — ساختار JSON-LD دستی در برابر schema.org Attorney/Person بررسی شد.
+
+> نکته‌ی فنی مهم: Next.js 16.2.10 با Turbopack گاهی segment داینامیک غیرلاتین (اسلاگ فارسی) را در `generateMetadata` به‌درستی decode نمی‌کند و رشته‌ی خام percent-encoded برمی‌گرداند، در حالی که کامپوننت صفحه رشته‌ی decode‌شده‌ی درست را می‌گیرد — همین ناهم‌خوانی باعث ۴۰۴ کاذب می‌شد. راه‌حل: `findProfileByRawOrDecodedSlug` در `app/vakil/[slug]/page.tsx` هر دو حالت را امتحان می‌کند.
 
 ## S1-F — پرونده و تقویم (طرح پایه، هر سه نقش)
 

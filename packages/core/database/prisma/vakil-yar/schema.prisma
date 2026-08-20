@@ -57,18 +57,31 @@ enum TransactionType {
 // رزومه‌ی عمومی
 // ─────────────────────────────────────────────────────────
 
+// عمداً فقط سه مقدار — بدون APPROVED/REJECTED جدا (تصمیم S1-E): تأیید بلافاصله
+// یعنی انتشار، و رد یعنی بازگشت به DRAFT + rejectedReason (بدون برچسب منفی «ردشده»
+// روی وضعیت خودِ پروفایل). تاریخچه‌ی واقعی رد/تأیید در ProfileReviewLog می‌ماند.
 enum ProfileStatus {
-  DRAFT           // پیش‌نویس
-  SUBMITTED       // ارسال‌شده برای بررسی
-  APPROVED        // تأییدشده — هنوز منتشرنشده
-  REJECTED        // ردشده
-  PUBLISHED       // منتشرشده و قابل ایندکس
+  DRAFT           // پیش‌نویس — قابل ویرایش توسط وکیل
+  SUBMITTED       // ارسال‌شده برای بررسی — در صف مدیر سامانه
+  PUBLISHED       // تأییدشده، منتشر و قابل ایندکس
 }
 
 enum ProfileReviewAction {
   SUBMITTED
   APPROVED
   REJECTED
+}
+
+// ─────────────────────────────────────────────────────────
+// مدیریت پلتفرم — مستقل از Tenant/Membership. طبق تصمیم S1-E: یک superadmin اولیه
+// (seed) می‌تواند ADMIN تعریف کند؛ ADMIN می‌تواند SUPPORT با دسترسی سفارشی تعریف کند.
+// این نقش‌ها به هیچ مؤسسه‌ای تعلق ندارند — کارفرما/وکلا اینجا نیستند.
+// ─────────────────────────────────────────────────────────
+
+enum PlatformRole {
+  SUPER_ADMIN // فقط seed اولیه — می‌تواند ADMIN تعریف کند
+  ADMIN       // مدیر سامانه — بررسی و تأیید/رد رزومه به‌صورت پیش‌فرض
+  SUPPORT     // دسترسی فقط از PlatformPermissionGrant (دستی)
 }
 
 // ─────────────────────────────────────────────────────────
@@ -129,6 +142,32 @@ model User {
   memberships   Membership[]
   subscriptions Subscription[]
   profile       LawyerProfile?
+  platformAdmin PlatformAdmin?
+}
+
+// نقش مدیریتی پلتفرم — مستقل از هر Tenant. رجوع به PROJECT_CONTEXT §۹ و RESUME_SEO.md.
+model PlatformAdmin {
+  id              String       @id @default(cuid())
+  userId          String       @unique
+  role            PlatformRole
+  // کاربری که این ادمین را تعریف کرده (SUPER_ADMIN → ADMIN را، ADMIN → SUPPORT را)
+  grantedByUserId String?
+  createdAt       DateTime     @default(now())
+
+  user             User                      @relation(fields: [userId], references: [id])
+  permissionGrants PlatformPermissionGrant[]
+}
+
+// دسترسی سفارشی برای PlatformAdmin با role=SUPPORT (یا هر افزونه‌ی دستی روی ADMIN)
+model PlatformPermissionGrant {
+  id              String   @id @default(cuid())
+  platformAdminId String
+  capability      String
+  createdAt       DateTime @default(now())
+
+  platformAdmin PlatformAdmin @relation(fields: [platformAdminId], references: [id])
+
+  @@unique([platformAdminId, capability])
 }
 
 // کد یک‌بارمصرف ورود/فراموشی رمز — الگو از packages/core/database/prisma/etebar/schema.prisma
@@ -359,26 +398,122 @@ model Specialty {
 }
 
 model LawyerProfile {
-  id              String        @id @default(cuid())
-  userId          String        @unique
-  slug            String        @unique // مسیر /vakil/[slug] — نه ساب‌دامین
-  bio             String?
-  photoUrl        String?
-  city            String?
-  licenseNumber   String?       // شماره پروانه وکالت
-  licenseVerified Boolean       @default(false)
-  yearsOfExperience Int?
-  status          ProfileStatus @default(DRAFT)
-  publishedAt     DateTime?
-  rejectedReason  String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  id                String        @id @default(cuid())
+  userId            String        @unique
+  slug              String        @unique // مسیر /vakil/[slug] — نه ساب‌دامین
+  bio               String?       // «درباره‌ی من»
+  photoUrl          String?
+  city              String?
+  province          String?       // استان
+  barAssociation    String?       // کانون عضویت
+  licenseNumber     String?       // شماره پروانه وکالت
+  licenseVerified   Boolean       @default(false)
+  practiceStartYear Int?          // سال شروع فعالیت (شمسی)
+  // نحوه‌ی ارائه‌ی خدمت — مقادیر مجاز در lib/resume/constants.ts: IN_PERSON | PHONE | ONLINE
+  serviceMethods    String[]      @default([])
+  officeAddress     String?
+  officeMapUrl      String?
+  workingHours      String?
+  contactPhone      String?
+  contactEmail      String?
+  // نمونه پرونده‌های موفق — بدون هیچ اطلاعات هویتی موکل (تذکر UI + قواعد تأیید مدیر)
+  caseHighlights    String?
+  status            ProfileStatus @default(DRAFT)
+  publishedAt       DateTime?
+  rejectedReason    String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
-  user        User            @relation(fields: [userId], references: [id])
-  specialties Specialty[]
-  reviewLogs  ProfileReviewLog[]
+  user               User                       @relation(fields: [userId], references: [id])
+  specialties        Specialty[]
+  reviewLogs         ProfileReviewLog[]
+  educations         LawyerEducation[]
+  workExperiences    LawyerWorkExperience[]
+  certifications     LawyerCertification[]
+  publications       LawyerPublication[]
+  languages          LawyerLanguage[]
+  associationMemberships LawyerAssociationMembership[]
 
   @@index([status])
+}
+
+model LawyerEducation {
+  id              String   @id @default(cuid())
+  profileId       String
+  degree          String   // مقطع
+  fieldOfStudy    String?  // رشته
+  institution     String   // دانشگاه/مؤسسه
+  graduationYear  Int?
+  createdAt       DateTime @default(now())
+
+  profile LawyerProfile @relation(fields: [profileId], references: [id])
+
+  @@index([profileId])
+}
+
+model LawyerWorkExperience {
+  id           String   @id @default(cuid())
+  profileId    String
+  title        String   // سمت
+  organization String
+  startYear    Int?
+  endYear      Int?
+  description  String?
+  createdAt    DateTime @default(now())
+
+  profile LawyerProfile @relation(fields: [profileId], references: [id])
+
+  @@index([profileId])
+}
+
+model LawyerCertification {
+  id        String   @id @default(cuid())
+  profileId String
+  title     String
+  issuer    String?
+  year      Int?
+  createdAt DateTime @default(now())
+
+  profile LawyerProfile @relation(fields: [profileId], references: [id])
+
+  @@index([profileId])
+}
+
+model LawyerPublication {
+  id        String   @id @default(cuid())
+  profileId String
+  title     String
+  url       String?
+  year      Int?
+  createdAt DateTime @default(now())
+
+  profile LawyerProfile @relation(fields: [profileId], references: [id])
+
+  @@index([profileId])
+}
+
+model LawyerLanguage {
+  id        String   @id @default(cuid())
+  profileId String
+  name      String
+  level     String?
+  createdAt DateTime @default(now())
+
+  profile LawyerProfile @relation(fields: [profileId], references: [id])
+
+  @@index([profileId])
+}
+
+model LawyerAssociationMembership {
+  id        String   @id @default(cuid())
+  profileId String
+  name      String
+  role      String?
+  createdAt DateTime @default(now())
+
+  profile LawyerProfile @relation(fields: [profileId], references: [id])
+
+  @@index([profileId])
 }
 
 model ProfileReviewLog {

@@ -72,11 +72,22 @@ export default function LoginPage() {
       }
 
       setHasPassword(!!data.hasPassword)
-      await sendOtp(mobile)
-      submittedRef.current = false
-      setOtpCode('')
-      setCountdown(RESEND_SECONDS)
-      setStep('otp')
+      try {
+        await sendOtp(mobile)
+        submittedRef.current = false
+        setOtpCode('')
+        setCountdown(RESEND_SECONDS)
+        setStep('otp')
+      } catch (otpErr: unknown) {
+        // برای کاربر بدون Tenant (مثلاً مدیر پلتفرم) ارسال OTP اصولاً معنا ندارد — اگر
+        // رمز عبور دارد، مستقیم به آن مرحله برو به‌جای نمایش خطا. رجوع به کامنت بالای فایل.
+        if (data.hasPassword) {
+          setError('')
+          setStep('password')
+        } else {
+          throw otpErr
+        }
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'خطای سرور — لطفاً دوباره تلاش کنید')
     } finally {

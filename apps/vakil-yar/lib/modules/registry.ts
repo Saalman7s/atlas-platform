@@ -2,9 +2,11 @@
 // docs/vakil-yar/architecture/MODULES.md قاعده‌ی ۳. هیچ فایل دیگری نباید تغییر کند.
 import type { ModuleCapability, ModuleDefinition, ModuleMenuItem, ModuleWidget } from './types'
 import { helloModule } from './hello-module'
+import { resumeModule } from './resume'
 
 const MODULES: ModuleDefinition[] = [
   helloModule,
+  resumeModule,
 ]
 
 export function getModuleMenuItems(): ModuleMenuItem[] {

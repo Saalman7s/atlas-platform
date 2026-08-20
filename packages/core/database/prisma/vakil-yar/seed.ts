@@ -10,10 +10,13 @@ async function main() {
 
   await db.$executeRawUnsafe(`
     TRUNCATE TABLE
-      "ProfileReviewLog","LawyerProfile","_LawyerProfileToSpecialty","Specialty",
+      "ProfileReviewLog",
+      "LawyerEducation","LawyerWorkExperience","LawyerCertification",
+      "LawyerPublication","LawyerLanguage","LawyerAssociationMembership",
+      "LawyerProfile","_LawyerProfileToSpecialty","Specialty",
       "LawReference","ChecklistItem","Letterhead","Transaction","CourtSession","Case",
-      "Client","PermissionGrant","Subscription","Membership","User",
-      "TenantSettings","Tenant"
+      "Client","PermissionGrant","PlatformPermissionGrant","PlatformAdmin",
+      "Subscription","Membership","User","TenantSettings","Tenant"
     RESTART IDENTITY CASCADE
   `)
 
@@ -111,18 +114,36 @@ async function main() {
     data: { tenantId: tenantB.id, membershipId: membershipB.id, type: 'INCOME', amount: 1_000_000, description: 'حق‌الوکاله نمونه‌ی B' },
   })
 
-  // ── taxonomy ثابت تخصص‌ها (برای رزومه، S1-E) ──────────────────
+  // ── taxonomy ثابت تخصص‌ها (برای رزومه، S1-E) — دقیقاً از RESUME_SEO.md §اطلاعات پروفایل ──
   await db.specialty.createMany({
     data: [
-      { key: 'family', label: 'حقوق خانواده' },
-      { key: 'criminal', label: 'حقوق کیفری' },
-      { key: 'commercial', label: 'حقوق تجاری' },
-      { key: 'labor', label: 'حقوق کار' },
-      { key: 'administrative', label: 'حقوق اداری' },
+      { key: 'civil', label: 'حقوقی' },
+      { key: 'criminal', label: 'کیفری' },
+      { key: 'family', label: 'خانواده' },
+      { key: 'real_estate', label: 'ملکی' },
+      { key: 'commercial_corporate', label: 'تجاری و شرکت‌ها' },
+      { key: 'registration', label: 'ثبتی' },
+      { key: 'labor_social_security', label: 'کار و تأمین اجتماعی' },
+      { key: 'tax', label: 'مالیاتی' },
+      { key: 'check_commercial_instruments', label: 'چک و اسناد تجاری' },
+      { key: 'inheritance', label: 'ارث و انحصار وراثت' },
+      { key: 'administrative_court', label: 'دیوان عدالت اداری' },
+      { key: 'arbitration', label: 'داوری' },
+      { key: 'international_immigration', label: 'بین‌الملل و مهاجرت' },
     ],
   })
 
-  console.log('✅ Seed کامل شد — ۶ کاربر مؤسسه‌ی A (roleKey×tier) + ۱ کاربر مؤسسه‌ی B، رمز عبور 123456')
+  // ── مدیر سامانه‌ی اولیه (S1-E) — پلتفرم‌ادمین، مستقل از هر Tenant. رجوع به
+  // docs/vakil-yar/features/RESUME_SEO.md (جریان تأیید) و PROJECT_CONTEXT §۹.
+  // موبایل/رمز فقط برای dev — در production باید دستی و امن جایگزین شود.
+  const superAdminUser = await db.user.create({
+    data: { mobile: '09120000000', fullName: 'مدیر سامانه (Super Admin)', passwordHash: password },
+  })
+  await db.platformAdmin.create({
+    data: { userId: superAdminUser.id, role: 'SUPER_ADMIN' },
+  })
+
+  console.log('✅ Seed کامل شد — ۶ کاربر مؤسسه‌ی A (roleKey×tier) + ۱ کاربر مؤسسه‌ی B + ۱ مدیر سامانه (09120000000)، رمز عبور 123456')
 }
 
 main()

@@ -4,14 +4,19 @@ import { authOptions } from '@/lib/auth'
 import { db, RoleKey, Tier } from '@/lib/db'
 import { type Capability, roleCapabilities } from '@/lib/auth/capabilities'
 
+export type PlatformRole = 'SUPER_ADMIN' | 'ADMIN' | 'SUPPORT'
+
 export type CurrentUser = {
   id: string
   name: string
   mobile: string
-  tenantId: string
-  membershipId: string
-  roleKey: RoleKey
-  tier: Tier
+  // کاربر مدیریت پلتفرم (PlatformAdmin) عضو هیچ Tenantی نیست — این فیلدها nullable هستند.
+  tenantId?: string
+  membershipId?: string
+  roleKey?: RoleKey
+  tier?: Tier
+  isPlatformAdmin: boolean
+  platformRole?: PlatformRole
 }
 
 export async function currentUser(): Promise<CurrentUser | null> {
@@ -28,7 +33,14 @@ export async function requireAuth(): Promise<CurrentUser> {
 
 export async function requireRole(roles: RoleKey[]): Promise<CurrentUser> {
   const user = await requireAuth()
-  if (!roles.includes(user.roleKey)) throw new Error('FORBIDDEN')
+  if (!user.roleKey || !roles.includes(user.roleKey)) throw new Error('FORBIDDEN')
+  return user
+}
+
+/** فقط برای PlatformAdmin (مستقل از Tenant) — رجوع به lib/auth/platform-admin.ts */
+export async function requirePlatformAdmin(): Promise<CurrentUser> {
+  const user = await requireAuth()
+  if (!user.isPlatformAdmin) throw new Error('FORBIDDEN')
   return user
 }
 
@@ -37,9 +49,10 @@ export async function requireRole(roles: RoleKey[]): Promise<CurrentUser> {
  * دیگر از ماتریس ثابت lib/auth/capabilities.ts — هیچ‌جای دیگری نباید `tier === 'PRO'` بنویسد.
  */
 export async function can(user: CurrentUser, capability: Capability): Promise<boolean> {
+  if (!user.roleKey || !user.tier) return false // PlatformAdmin بدون Tenant — ماتریس تنانتی برایش معنا ندارد
   if (user.roleKey === RoleKey.STAFF) {
     const grant = await db.permissionGrant.findUnique({
-      where: { membershipId_capability: { membershipId: user.membershipId, capability } },
+      where: { membershipId_capability: { membershipId: user.membershipId!, capability } },
     })
     return !!grant
   }
@@ -58,5 +71,6 @@ export async function requireCapability(capability: Capability): Promise<Current
  */
 export async function requireTenant(): Promise<{ user: CurrentUser; tenantId: string }> {
   const user = await requireAuth()
+  if (!user.tenantId) throw new Error('FORBIDDEN') // PlatformAdmin عضو هیچ Tenantی نیست
   return { user, tenantId: user.tenantId }
 }

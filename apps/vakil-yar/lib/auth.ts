@@ -17,10 +17,14 @@ type SessionUser = {
   id: string
   name: string
   mobile: string
-  tenantId: string
-  membershipId: string
-  roleKey: RoleKey
-  tier: Tier
+  // برای کاربر مدیریت پلتفرم (PlatformAdmin) این فیلدها وجود ندارند — او عضو هیچ
+  // Tenantی نیست. رجوع به docs/vakil-yar/features/RESUME_SEO.md (جریان تأیید، S1-E).
+  tenantId?: string
+  membershipId?: string
+  roleKey?: RoleKey
+  tier?: Tier
+  isPlatformAdmin: boolean
+  platformRole?: 'SUPER_ADMIN' | 'ADMIN' | 'SUPPORT'
 }
 
 async function loadSessionUser(mobile: string): Promise<
@@ -32,12 +36,13 @@ async function loadSessionUser(mobile: string): Promise<
     include: {
       memberships: { take: 1, orderBy: { createdAt: 'asc' } },
       subscriptions: { take: 1, orderBy: { startsAt: 'desc' } },
+      platformAdmin: true,
     },
   })
   if (!user) return null
 
   const membership = user.memberships[0]
-  if (!membership) err('این کاربر عضو هیچ مؤسسه‌ای نیست')
+  if (!membership && !user.platformAdmin) err('این کاربر عضو هیچ مؤسسه‌ای نیست')
   const subscription = user.subscriptions[0]
 
   return {
@@ -47,10 +52,12 @@ async function loadSessionUser(mobile: string): Promise<
       id: user.id,
       name: user.fullName,
       mobile: user.mobile,
-      tenantId: membership.tenantId,
-      membershipId: membership.id,
-      roleKey: membership.roleKey,
-      tier: subscription?.tier ?? Tier.BASIC,
+      tenantId: membership?.tenantId,
+      membershipId: membership?.id,
+      roleKey: membership?.roleKey,
+      tier: membership ? (subscription?.tier ?? Tier.BASIC) : undefined,
+      isPlatformAdmin: !!user.platformAdmin,
+      platformRole: user.platformAdmin?.role,
     },
   }
 }
@@ -114,6 +121,8 @@ export const authOptions: NextAuthOptions = {
         token.membershipId = u.membershipId
         token.roleKey = u.roleKey
         token.tier = u.tier
+        token.isPlatformAdmin = u.isPlatformAdmin
+        token.platformRole = u.platformRole
       }
       return token
     },
@@ -122,10 +131,12 @@ export const authOptions: NextAuthOptions = {
         const s = session.user as Session['user'] & SessionUser
         s.id = token.id as string
         s.mobile = token.mobile as string
-        s.tenantId = token.tenantId as string
-        s.membershipId = token.membershipId as string
-        s.roleKey = token.roleKey as RoleKey
-        s.tier = token.tier as Tier
+        s.tenantId = token.tenantId as string | undefined
+        s.membershipId = token.membershipId as string | undefined
+        s.roleKey = token.roleKey as RoleKey | undefined
+        s.tier = token.tier as Tier | undefined
+        s.isPlatformAdmin = !!token.isPlatformAdmin
+        s.platformRole = token.platformRole as SessionUser['platformRole']
       }
       return session
     },

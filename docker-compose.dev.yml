@@ -405,6 +405,7 @@ services:
       NODE_ENV: development
       VAKIL_YAR_DATABASE_URL: "postgresql://atlas:atlas@db:5432/vakil_yar_db"
       NEXTAUTH_URL: "http://localhost:3009"
+      NEXT_PUBLIC_APP_URL: "http://localhost:3009"
       REDIS_URL: "redis://redis:6379"
       S3_ENDPOINT: "minio"
       S3_PORT: "9000"
