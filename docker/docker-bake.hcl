@@ -20,6 +20,14 @@ variable "NPM_REGISTRY" {
   default = "http://host.docker.internal:8081/repository/npm/"
 }
 
+# aatilis-panel only: client-visible base domain baked into the build (Next
+# inlines NEXT_PUBLIC_* vars at build time, so this must match whatever
+# AATILIS_PANEL_BASE_DOMAIN the image will run with — see
+# scripts/deploy/turbo-build.sh, which exports this before invoking bake).
+variable "NEXT_PUBLIC_PANEL_BASE_DOMAIN" {
+  default = "aatilis.ir"
+}
+
 # pnpm store cache: uses BuildKit `--mount=type=cache,id=pnpm-store` in each
 # Dockerfile's pnpm invocations (populated incrementally by pnpm itself, no
 # upfront bulk transfer). A host-directory bind-mount via named context was
@@ -145,6 +153,7 @@ target "aatilis-panel" {
     # aatilis-panel's Prisma schema lives at packages/core/database/prisma/aatilis
     # (not .../aatilis-panel) — every other app's schema dir matches APP_NAME.
     PRISMA_APP = "aatilis"
+    NEXT_PUBLIC_PANEL_BASE_DOMAIN = "${NEXT_PUBLIC_PANEL_BASE_DOMAIN}"
   }
   cache-from = ["type=local,src=.buildcache/aatilis-panel"]
   cache-to   = ["type=local,dest=.buildcache/aatilis-panel,mode=min"]

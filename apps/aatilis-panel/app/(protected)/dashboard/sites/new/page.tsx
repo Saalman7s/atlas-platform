@@ -80,9 +80,15 @@ export default function NewSitePage() {
     }
   };
 
+  // Client bundles can only see NEXT_PUBLIC_* vars — this must be kept in
+  // sync with the server-side AATILIS_PANEL_BASE_DOMAIN (see
+  // app/api/sites/route.ts) so the preview shown here matches the domain
+  // the site is actually created under.
+  const panelBaseDomain = process.env.NEXT_PUBLIC_PANEL_BASE_DOMAIN ?? 'aatilis.ir';
+
   const previewDomain = subdomainValue
-    ? `${subdomainValue.toLowerCase()}.aatilis.ir`
-    : 'your-site.aatilis.ir';
+    ? `${subdomainValue.toLowerCase()}.${panelBaseDomain}`
+    : `your-site.${panelBaseDomain}`;
 
   return (
     <Fragment>
@@ -91,7 +97,7 @@ export default function NewSitePage() {
         <Toolbar>
           <ToolbarHeading
             title="ساخت سایت جدید"
-            description="یک زیردامنه رایگان روی aatilis.ir بسازید"
+            description={`یک زیردامنه رایگان روی ${panelBaseDomain} بسازید`}
           />
           <ToolbarActions>
             <Link href="/dashboard/sites">
@@ -136,7 +142,7 @@ export default function NewSitePage() {
                       spellCheck={false}
                     />
                     <span className="flex items-center px-3 rounded-e-md border border-input bg-muted text-muted-foreground text-sm select-none whitespace-nowrap">
-                      .aatilis.ir
+                      .{panelBaseDomain}
                     </span>
                   </div>
                   {errors.subdomain ? (

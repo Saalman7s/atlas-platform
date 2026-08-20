@@ -5,6 +5,10 @@ import prisma from '@/lib/prisma';
 
 export const runtime = 'nodejs';
 
+// Kept in sync with app/api/sites/route.ts's PANEL_BASE_DOMAIN — this is
+// only a display fallback for sites without a custom domain yet.
+const PANEL_BASE_DOMAIN = process.env.AATILIS_PANEL_BASE_DOMAIN ?? 'aatilis.ir';
+
 type MonthPoint = {
   label: string;
   value: number;
@@ -145,7 +149,7 @@ export async function GET() {
 
       return {
         id: site.id,
-        name: site.domain || `${site.subdomain}.aatilis.ir`,
+        name: site.domain || `${site.subdomain}.${PANEL_BASE_DOMAIN}`,
         description:
           site.status === 'ACTIVE'
             ? 'Operational WordPress instance'

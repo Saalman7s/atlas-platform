@@ -346,6 +346,7 @@ services:
       network: host
       args:
         APP_NAME: aatilis-panel
+        NEXT_PUBLIC_PANEL_BASE_DOMAIN: "${NEXT_PUBLIC_PANEL_BASE_DOMAIN:-aatilis.ir}"
     container_name: atlas-aatilis-panel-prod
     init: true
     image: registry.aatilis.ir/atlas/aatilis-panel:${IMAGE_TAG:-latest}
@@ -363,6 +364,7 @@ services:
       NEXT_PUBLIC_APP_URL: "${AATILIS_NEXTAUTH_URL}"
       NEXT_PUBLIC_MAIN_SITE_URL: "${AATILIS_MAIN_SITE_URL}"
       AATILIS_PANEL_BASE_DOMAIN: "${AATILIS_PANEL_BASE_DOMAIN:-aatilis.ir}"
+      NEXT_PUBLIC_PANEL_BASE_DOMAIN: "${NEXT_PUBLIC_PANEL_BASE_DOMAIN:-aatilis.ir}"
       MINIO_ENDPOINT: "minio"
       MINIO_PORT: "9000"
       MINIO_USE_SSL: "false"

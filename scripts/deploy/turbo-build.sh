@@ -47,8 +47,17 @@ fi
 # apps' tags — the other 5 builds' real output gets silently overwritten
 # (verified: an "etebar"-tagged image built this way actually had
 # APP_NAME=payroll baked in).
+# aatilis-panel only: client-visible base domain, inlined at build time.
+# Override per-deployment, e.g.:
+#   NEXT_PUBLIC_PANEL_BASE_DOMAIN=uzify.ir ./scripts/deploy/turbo-build.sh aatilis-panel --push
+# Must match the AATILIS_PANEL_BASE_DOMAIN the built image will be deployed
+# with (see .env.production on the target server), or the site-creation UI
+# will silently show the wrong domain again.
+NEXT_PUBLIC_PANEL_BASE_DOMAIN="${NEXT_PUBLIC_PANEL_BASE_DOMAIN:-aatilis.ir}"
+
 export TAG
 export REGISTRY
+export NEXT_PUBLIC_PANEL_BASE_DOMAIN
 if [ "$SERVICE" = "all" ]; then
   echo "📦 Building all services..."
   docker buildx bake \

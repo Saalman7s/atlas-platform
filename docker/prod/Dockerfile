@@ -27,6 +27,11 @@ ARG NPM_REGISTRY
 ENV npm_config_registry=${NPM_REGISTRY}
 ENV COREPACK_NPM_REGISTRY=${NPM_REGISTRY}
 ARG NEXT_PUBLIC_API_BASE_URL
+# aatilis-panel only: client-visible base domain for site preview/labels,
+# must match the AATILIS_PANEL_BASE_DOMAIN this image is deployed with
+# (docker/docker-bake.hcl's aatilis-panel target sets this build-arg; other
+# apps just get an empty/unused env var).
+ARG NEXT_PUBLIC_PANEL_BASE_DOMAIN
 WORKDIR /app
 
 RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
@@ -47,6 +52,7 @@ ENV PRISMA_GENERATE_SKIP_AUTOINSTALL=true
 ENV PRISMA_SKIP_POSTINSTALL_GENERATE=true
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
+ENV NEXT_PUBLIC_PANEL_BASE_DOMAIN=${NEXT_PUBLIC_PANEL_BASE_DOMAIN}
 # See docker/prod/Dockerfile.api for why: pnpm >=11's pre-run deps status
 # check needs a TTY to confirm touching node_modules unless CI=true is set.
 ENV CI=true

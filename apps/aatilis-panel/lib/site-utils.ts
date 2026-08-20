@@ -16,7 +16,13 @@ export function getSiteDisplayName(site: {
 
 /**
  * آدرس کامل سایت برای لینک‌ها (WP Admin و غیره)
- * اولویت: domain > aaPanelSiteName > subdomain.aatilis.ir
+ * اولویت: domain > aaPanelSiteName > subdomain.baseDomain
+ *
+ * Both current call sites (components/sites/site-card.tsx and
+ * app/(protected)/dashboard/sites/[id]/page.tsx) are client components, so
+ * the default reads NEXT_PUBLIC_PANEL_BASE_DOMAIN — the client-visible
+ * counterpart of the server-side AATILIS_PANEL_BASE_DOMAIN (see
+ * app/api/sites/route.ts) — rather than hardcoding a tenant's domain here.
  */
 export function getSiteUrl(
   site: {
@@ -24,7 +30,7 @@ export function getSiteUrl(
     aaPanelSiteName?: string | null;
     subdomain: string;
   },
-  baseDomain = 'aatilis.ir',
+  baseDomain = process.env.NEXT_PUBLIC_PANEL_BASE_DOMAIN ?? 'aatilis.ir',
 ): string {
   if (site.domain) return `https://${site.domain}`;
   if (site.aaPanelSiteName) return `https://${site.aaPanelSiteName}`;
