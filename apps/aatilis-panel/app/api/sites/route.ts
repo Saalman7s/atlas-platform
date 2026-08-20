@@ -237,6 +237,7 @@ export async function POST(request: NextRequest) {
               dbName: provisionResult.database || dbName,
               dbUser: provisionResult.dbUser || dbUser,
               dbPassword: provisionResult.dbPassword || dbPassword,
+              sslEnabled: !!provisionResult.sslEnabled,
             },
           });
 

@@ -45,6 +45,7 @@ export interface ProvisionWordPressResult {
   dbUser?: string;
   dbPassword?: string;
   adminUrl?: string;
+  sslEnabled?: boolean;
   error?: string;
 }
 
@@ -164,6 +165,27 @@ export async function provisionWordPressSite(
       // دیتابیس ناقص می‌مونه (قابل تشخیص چون dbUser/dbPassword خالی برمی‌گردن)
     }
 
+    // create-site خودش SSL درخواست نمی‌کنه (مسیر داخلی متفاوتی از AddSite
+    // استاندارد aaPanel داره که تنها جایی‌ست که set_ssl=1 رو پشتیبانی می‌کنه).
+    // یک دستور apply-ssl جداگانه (اضافه‌شده به wp_helper.py) گواهی Let's
+    // Encrypt واقعی رو با چالش HTTP-01 می‌گیره و روی vhost بایند می‌کنه.
+    // اگر fail بشه (مثلاً rate-limit یا تأخیر DNS)، سایت خودش ACTIVE می‌مونه،
+    // فقط sslEnabled=false باقی می‌مونه - قابل retry دستی بعداً.
+    let sslEnabled = false;
+    try {
+      const sslCommand = `sudo btpython ${WP_HELPER_SCRIPT} apply-ssl '${JSON.stringify({
+        domain: parsed.domain ?? input.domain,
+      }).replace(/'/g, `'\\''`)}'`;
+      const sslResult = await executeSSHCommand(sshConfig, sslCommand, {
+        timeout: 90_000,
+        retries: 1,
+      });
+      const sslParsed = extractJson(sslResult.stdout) as { status: boolean; msg?: string };
+      sslEnabled = !!sslParsed.status;
+    } catch (sslErr) {
+      console.error('[site-provision] apply-ssl failed:', sslErr);
+    }
+
     return {
       success: true,
       aaPanelSiteId: String(parsed.s_id ?? ''),
@@ -172,7 +194,10 @@ export async function provisionWordPressSite(
       database: parsed.database,
       dbUser,
       dbPassword,
-      adminUrl: parsed.admin_url,
+      adminUrl: sslEnabled
+        ? `https://${parsed.domain ?? input.domain}/wp-admin`
+        : parsed.admin_url,
+      sslEnabled,
     };
   } catch (error) {
     return {
