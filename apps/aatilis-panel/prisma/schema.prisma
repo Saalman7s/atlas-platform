@@ -118,7 +118,14 @@ model Site {
   dbName          String
   dbUser          String
   dbPassword      String
-  
+
+  // ── کاربر ادمین وردپرس ──
+  // username همیشه از پنل قابل مشاهده‌ست؛ رمز فقط یک‌بار (بلافاصله بعد از
+  // ساخت) نمایش داده می‌شه و بعد از اولین GET روی /api/sites/[id]/credentials
+  // در دیتابیس null می‌شه - دیگه هیچ‌جا قابل بازیابی نیست.
+  wpAdminUser         String?
+  wpAdminPasswordOnce String?
+
   sslEnabled      Boolean    @default(false)
   sslExpiresAt    DateTime?
   litespeedCache  Boolean    @default(true)

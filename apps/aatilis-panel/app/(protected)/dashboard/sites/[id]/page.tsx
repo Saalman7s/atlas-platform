@@ -1,15 +1,24 @@
 // src/app/(protected)/dashboard/sites/[id]/page.tsx
 'use client';
 
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { BarChart3, FileText, Globe, ShieldCheck, Database, Calendar } from 'lucide-react';
+import { BarChart3, FileText, Globe, ShieldCheck, Database, Calendar, KeyRound, Copy, Check } from 'lucide-react';
+import { toast, Toaster } from 'sonner';
 import { Container } from '@atlas/ui';
 import { Toolbar, ToolbarActions, ToolbarHeading } from '@/layouts/main/components/toolbar';
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 import { Button } from '@atlas/ui';
-import { useSite } from '@/hooks/useAPI';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@atlas/ui';
+import { useSite, useSiteCredentials } from '@/hooks/useAPI';
 import { getSiteDisplayName, getSiteUrl } from '@/lib/site-utils';
 
 const statusLabel = (status: string) => {
@@ -26,6 +35,31 @@ export default function SiteDetailsPage() {
   const { data, isLoading, error } = useSite(siteId);
   const site = data?.site;
 
+  const credentials = useSiteCredentials();
+  const [credentialsOpen, setCredentialsOpen] = useState(false);
+  const [revealedPassword, setRevealedPassword] = useState<string | null>(null);
+  const [alreadyViewed, setAlreadyViewed] = useState(false);
+  const [copied, setCopied] = useState<'user' | 'pass' | null>(null);
+
+  const handleShowCredentials = async () => {
+    if (!siteId) return;
+    try {
+      const result = await credentials.mutateAsync(siteId);
+      setRevealedPassword(result.password);
+      setAlreadyViewed(result.alreadyViewed);
+      setCredentialsOpen(true);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'خطا در دریافت اطلاعات ورود';
+      toast.error(message);
+    }
+  };
+
+  const copyToClipboard = (text: string, which: 'user' | 'pass') => {
+    navigator.clipboard.writeText(text);
+    setCopied(which);
+    setTimeout(() => setCopied(null), 1500);
+  };
+
   // ── عنوان نمایشی و URL ──────────────────────────────────────────────────
   const displayName  = site ? getSiteDisplayName(site) : '';
   const siteUrl      = site ? getSiteUrl(site) : '';
@@ -33,6 +67,7 @@ export default function SiteDetailsPage() {
 
   return (
     <Fragment>
+      <Toaster />
       <Container>
         <Toolbar>
           <ToolbarHeading
@@ -152,6 +187,26 @@ export default function SiteDetailsPage() {
                         {wpAdminUrl}
                       </a>
                     </p>
+                    {/* یوزرنیم ادمین وردپرس - همیشه قابل مشاهده */}
+                    {site.wpAdminUser && (
+                      <p dir="ltr">
+                        <span className="text-muted-foreground">WP Admin User: </span>
+                        {site.wpAdminUser}
+                      </p>
+                    )}
+                    {site.status === 'ACTIVE' && site.wpAdminUser && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="gap-2 mt-2"
+                        disabled={credentials.isPending}
+                        onClick={handleShowCredentials}
+                      >
+                        <KeyRound className="w-4 h-4" />
+                        نمایش اطلاعات ورود
+                      </Button>
+                    )}
                   </CardContent>
                 </Card>
 
@@ -182,6 +237,61 @@ export default function SiteDetailsPage() {
           )}
         </div>
       </Container>
+
+      {/* دیالوگ نمایش یک‌باره‌ی اطلاعات ورود */}
+      <Dialog open={credentialsOpen} onOpenChange={setCredentialsOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>اطلاعات ورود وردپرس</DialogTitle>
+            <DialogDescription>
+              {alreadyViewed
+                ? 'رمز عبور قبلاً یک‌بار نمایش داده شده و دیگر قابل بازیابی نیست. در صورت فراموشی، باید از طریق وردپرس بازنشانی شود.'
+                : 'این رمز عبور فقط همین یک‌بار نمایش داده می‌شود. حتماً همین الان آن را در جای امنی ذخیره کنید.'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">نام کاربری</p>
+              <div className="flex items-center gap-2">
+                <code dir="ltr" className="flex-1 rounded-md border bg-muted px-3 py-2 text-sm">
+                  {site?.wpAdminUser}
+                </code>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => site?.wpAdminUser && copyToClipboard(site.wpAdminUser, 'user')}
+                >
+                  {copied === 'user' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                </Button>
+              </div>
+            </div>
+            {revealedPassword && (
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">رمز عبور</p>
+                <div className="flex items-center gap-2">
+                  <code dir="ltr" className="flex-1 rounded-md border bg-muted px-3 py-2 text-sm">
+                    {revealedPassword}
+                  </code>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => copyToClipboard(revealedPassword, 'pass')}
+                  >
+                    {copied === 'pass' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button type="button" onClick={() => setCredentialsOpen(false)}>
+              متوجه شدم، ذخیره کردم
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Fragment>
   );
 }

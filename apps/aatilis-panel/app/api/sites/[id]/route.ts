@@ -42,6 +42,7 @@ export async function GET(
         aaPanelSiteName: true,   // ← اضافه شد
         aaPanelSiteId: true,
         wpVersion: true,
+        wpAdminUser: true,
         status: true,
         sslEnabled: true,
         sslExpiresAt: true,

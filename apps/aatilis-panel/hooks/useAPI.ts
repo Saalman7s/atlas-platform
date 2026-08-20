@@ -75,7 +75,11 @@ export function useSite(id: string | null) {
 export function useCreateSite() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (data: { subdomain: string; domain?: string }) => {
+    mutationFn: async (data: {
+      subdomain: string;
+      domain?: string;
+      language?: string;
+    }) => {
       const res = await fetch('/api/sites', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -87,6 +91,26 @@ export function useCreateSite() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sites'] });
+    },
+  });
+}
+
+// نمایش یک‌باره‌ی اطلاعات ورود ادمین وردپرس - هر بار فراخوانی، نتیجه‌ی متفاوت
+// ممکنه بده (اولین بار password واقعی، بارهای بعد null)، پس mutation درسته
+// نه query کش‌شونده
+export function useSiteCredentials() {
+  return useMutation({
+    mutationFn: async (siteId: string) => {
+      const res = await fetch(`/api/sites/${siteId}/credentials`);
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'خطا در دریافت اطلاعات ورود');
+      return json as {
+        success: boolean;
+        username: string | null;
+        password: string | null;
+        alreadyViewed: boolean;
+        message?: string;
+      };
     },
   });
 }

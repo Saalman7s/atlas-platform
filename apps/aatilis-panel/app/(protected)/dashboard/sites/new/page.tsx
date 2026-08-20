@@ -2,7 +2,7 @@
 
 import { Fragment } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast, Toaster } from 'sonner';
@@ -18,7 +18,21 @@ import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 import { Button } from '@atlas/ui';
 import { Input } from '@atlas/ui';
 import { Label } from '@atlas/ui';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@atlas/ui';
 import { useCreateSite } from '@/hooks/useAPI';
+
+const WP_LANGUAGES = [
+  { value: 'fa_IR', label: 'فارسی' },
+  { value: 'en_US', label: 'English' },
+  { value: 'ar', label: 'العربية' },
+  { value: 'tr_TR', label: 'Türkçe' },
+] as const;
 
 const CreateSiteSchema = z.object({
   subdomain: z
@@ -29,6 +43,7 @@ const CreateSiteSchema = z.object({
       /^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]{1,2}$/,
       'فقط حروف انگلیسی کوچک، اعداد و خط‌تیره مجاز است',
     ),
+  language: z.enum(['fa_IR', 'en_US', 'ar', 'tr_TR']),
 });
 
 type CreateSiteFormData = z.infer<typeof CreateSiteSchema>;
@@ -41,18 +56,22 @@ export default function NewSitePage() {
     register,
     handleSubmit,
     watch,
+    control,
     formState: { errors },
   } = useForm<CreateSiteFormData>({
     resolver: zodResolver(CreateSiteSchema),
-    defaultValues: { subdomain: '' },
+    defaultValues: { subdomain: '', language: 'fa_IR' },
   });
 
   const subdomainValue = watch('subdomain');
 
   const onSubmit = async (data: CreateSiteFormData) => {
     try {
-      await createSite.mutateAsync({ subdomain: data.subdomain.toLowerCase() });
-      toast.success('سایت با موفقیت ساخته شد');
+      await createSite.mutateAsync({
+        subdomain: data.subdomain.toLowerCase(),
+        language: data.language,
+      });
+      toast.success('ساخت سایت آغاز شد؛ نصب روی سرور چند دقیقه طول می‌کشد');
       // Brief pause so the user sees the toast, then redirect
       setTimeout(() => router.push('/dashboard/sites'), 1200);
     } catch (error: unknown) {
@@ -127,6 +146,32 @@ export default function NewSitePage() {
                       فقط حروف انگلیسی کوچک، اعداد و خط‌تیره مجاز است (۳ تا ۳۰ کاراکتر)
                     </p>
                   )}
+                </div>
+
+                {/* Language select */}
+                <div className="space-y-2">
+                  <Label htmlFor="language">زبان وردپرس</Label>
+                  <Controller
+                    name="language"
+                    control={control}
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger id="language" className="w-full">
+                          <SelectValue placeholder="انتخاب زبان" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {WP_LANGUAGES.map((lang) => (
+                            <SelectItem key={lang.value} value={lang.value}>
+                              {lang.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    زبان پیش‌فرض محتوا و پنل مدیریت وردپرس سایت شما
+                  </p>
                 </div>
 
                 {/* Live preview */}

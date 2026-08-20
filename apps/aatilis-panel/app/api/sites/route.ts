@@ -6,6 +6,7 @@ import { syncAdminSitesFromFilesystem } from '@/lib/site-sync';
 import { resolveAuthContext } from '@/lib/authz';
 import {
   generateAdminPassword,
+  generateWpUsername,
   isSiteProvisioningConfigured,
   provisionWordPressSite,
 } from '@/lib/site-provision';
@@ -14,6 +15,10 @@ import { systemLog } from '@/services/system-log';
 const PANEL_BASE_DOMAIN = process.env.AATILIS_PANEL_BASE_DOMAIN ?? 'aatilis.ir';
 
 export const runtime = 'nodejs';
+
+// لیست locale های پشتیبانی‌شده برای wp-cli core download --locale=
+// پیش‌فرض فارسی؛ کاربر می‌تونه در فرم ساخت سایت تغییرش بده
+const SUPPORTED_WP_LOCALES = ['fa_IR', 'en_US', 'ar', 'tr_TR'] as const;
 
 const CreateSiteSchema = z.object({
   subdomain: z
@@ -24,6 +29,7 @@ const CreateSiteSchema = z.object({
     .transform((v) => v.toLowerCase()),
   domain: z.string().optional(),
   wpVersion: z.string().optional().default('6.7'),
+  language: z.enum(SUPPORTED_WP_LOCALES).optional().default('fa_IR'),
 });
 
 const PLAN_LIMITS: Record<string, number> = {
@@ -119,7 +125,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { subdomain, domain, wpVersion } = parseResult.data;
+    const { subdomain, domain, wpVersion, language } = parseResult.data;
 
     if (!auth.isAdmin) {
       const subscription = await prisma.subscription.findUnique({
@@ -215,6 +221,7 @@ export async function POST(request: NextRequest) {
     // پیدا می‌کنه؛ نتیجه‌ش یا از همینجا (وقتی پرامیس resolve بشه) یا به‌عنوان
     // fallback توسط sync دوره‌ای در DB آپدیت می‌شه.
     const adminPassword = generateAdminPassword();
+    const adminUser = generateWpUsername();
     const siteId = newSite.id;
 
     void (async () => {
@@ -222,9 +229,10 @@ export async function POST(request: NextRequest) {
         const provisionResult = await provisionWordPressSite({
           domain: targetDomain,
           siteTitle: subdomain,
-          adminUser: 'admin',
+          adminUser,
           adminEmail: auth.email ?? 'admin@example.com',
           adminPassword,
+          language,
         });
 
         if (provisionResult.success) {
@@ -238,6 +246,10 @@ export async function POST(request: NextRequest) {
               dbUser: provisionResult.dbUser || dbUser,
               dbPassword: provisionResult.dbPassword || dbPassword,
               sslEnabled: !!provisionResult.sslEnabled,
+              // username همیشه از پنل قابل مشاهده‌ست؛ رمز فقط تا اولین GET
+              // روی /api/sites/[id]/credentials زنده می‌مونه و بعدش null می‌شه
+              wpAdminUser: adminUser,
+              wpAdminPasswordOnce: adminPassword,
             },
           });
 

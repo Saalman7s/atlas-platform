@@ -34,6 +34,8 @@ export interface ProvisionWordPressInput {
   adminEmail: string;
   adminPassword: string;
   phpVersion?: string;
+  /** کد locale وردپرس (مثلاً fa_IR، en_US) - پیش‌فرض fa_IR در route.ts */
+  language?: string;
 }
 
 export interface ProvisionWordPressResult {
@@ -101,6 +103,7 @@ export async function provisionWordPressSite(
       user_name: input.adminUser,
       admin_email: input.adminEmail,
       admin_password: input.adminPassword,
+      language: input.language || 'fa_IR',
       ...(input.phpVersion ? { php_version: input.phpVersion } : {}),
     });
 
@@ -186,6 +189,26 @@ export async function provisionWordPressSite(
       console.error('[site-provision] apply-ssl failed:', sslErr);
     }
 
+    // create-site همیشه سایت رو با nginx می‌سازه. روی سرورهایی که چند-وب‌سرویسی
+    // فعاله (nginx جلو + LiteSpeed/Apache پشت)، سایت‌های وردپرسی باید نهایتاً با
+    // LiteSpeed اجرا بشن (کش/سرعت بهتر). اگر سرور چند-وب‌سرویسی نباشه، دستور
+    // خودش با یک خطای مشخص برمی‌گرده که اینجا فقط لاگ می‌شه، fail کلی نمی‌شه.
+    try {
+      const switchCommand = `sudo btpython ${WP_HELPER_SCRIPT} switch-litespeed '${JSON.stringify({
+        domain: parsed.domain ?? input.domain,
+      }).replace(/'/g, `'\\''`)}'`;
+      const switchResult = await executeSSHCommand(sshConfig, switchCommand, {
+        timeout: 60_000,
+        retries: 1,
+      });
+      const switchParsed = extractJson(switchResult.stdout) as { status: boolean; msg?: unknown };
+      if (!switchParsed.status) {
+        console.warn('[site-provision] switch-litespeed skipped/failed:', switchParsed.msg);
+      }
+    } catch (switchErr) {
+      console.error('[site-provision] switch-litespeed failed:', switchErr);
+    }
+
     return {
       success: true,
       aaPanelSiteId: String(parsed.s_id ?? ''),
@@ -205,6 +228,21 @@ export async function provisionWordPressSite(
       error: error instanceof Error ? error.message : 'Unknown provisioning error',
     };
   }
+}
+
+/**
+ * یوزرنیم تصادفی ۵ تا ۸ کاراکتری برای کاربر ادمین وردپرس (مشابه الگوی خودِ
+ * aaPanel برای dbUser)، به‌جای هاردکد کردن "admin" - هدف کاهش سطح حمله
+ * brute-force روی wp-login.php.
+ */
+export function generateWpUsername(): string {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  const length = 5 + Math.floor(Math.random() * 4); // 5..8
+  let username = 'u'; // همیشه با حرف شروع بشه
+  for (let i = 1; i < length; i++) {
+    username += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return username;
 }
 
 export function generateAdminPassword(): string {
