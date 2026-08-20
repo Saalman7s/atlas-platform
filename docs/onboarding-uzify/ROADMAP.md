@@ -34,10 +34,11 @@ UZ-01 (دامنه‌ی `panel.uzify.ir`) و UZ-03 (CORS) انجام و تایی�
 - session handoff نسخه‌ی اول (redirect ساده به `/signin`) یک قدم اضافه برای کاربره (دوباره پسورد وارد کردن) — قابل قبول برای MVP، ولی باید مستند بمونه که یک بهبود بعدی لازم داره (token-based handoff).
 - CORS با `allow_credentials: true` باید حتماً allowlist صریح باشه — اشتباه رایج استفاده از `*` هست که با credentials کار نمی‌کنه (مرورگر رد می‌کنه).
 - ثبت site جدید در aaPanel (`uzify.ir` زیردامنه یا site جدا) باید از طریق مکانیزم رسمی خود aaPanel باشه، نه فایل دستی — همون اشتباهی که باعث حذف `panel.aatilis.ir` شد نباید تکرار بشه.
-- **دامنه‌ی سایت مشتری هنوز وجود نداره** (UZ-05) — `AATILIS_PANEL_BASE_DOMAIN` پیش‌فرضش `aatilis.ir` است و wildcard DNS/SSL ست نشده. تا این حل نشه، سایتی که به مشتری تحویل داده می‌شه در مرورگر باز نمی‌شه. جدی‌ترین بلاکر MVP.
+- ~~دامنه‌ی سایت مشتری هنوز وجود نداره (UZ-05)~~ — **انجام شد** (۱۴۰۵/۰۵/۳۰): `AATILIS_PANEL_BASE_DOMAIN=uzify.ir`، wildcard DNS/SSL، provisioning async (بدون 504 گیت‌وی)، SSL خودکار (Let's Encrypt via `apply-ssl`)، سوییچ خودکار به LiteSpeed، انتخاب زبان وردپرس، یوزرنیم رندوم به‌جای `admin`، نمایش یک‌باره‌ی credentials — همه با تست end-to-end واقعی روی سرور تأیید شدند. جزئیات در [`tasks/TASKS.md`](./tasks/TASKS.md#uz-05).
+- **دامنه‌ی سفارشی مشتری (فراتر از زیردامنه‌ی `uzify.ir`) هنوز طراحی نشده** — نیاز به یکپارچگی کامل با API آروان‌کلود (ثبت دامنه در CDN، هدایت کاربر برای تنظیم DNS، و پس از فعال‌شدن CDN: تنظیم خودکار origin IP/کش/DDoS/SSL). بررسی فنی اولیه (endpoints، state machine پیشنهادی، سوالات محصولی باز) در [`architecture/ARVANCLOUD_INTEGRATION.md`](./architecture/ARVANCLOUD_INTEGRATION.md) — **فقط تحقیق، هنوز پیاده‌سازی نشده**. این تصفیه‌ای روی تصمیم UZ-23 («DNS cutover دستی») است.
 - **قیف باید `register` صدا بزنه نه `signup`** — فقط `register` اشتراک `BASIC` می‌سازه؛ بدونش اولین `POST /api/sites` با ۴۰۳ رد می‌شه. اشتباه سختی برای دیباگ، چون هر دو endpoint «موفق» جواب می‌دن.
 - **مسیر کدنویسی اختصاصی، اجرای کد دلخواه multi-tenant است** — تا isolation و سقف منابع (UZ-26) تست نشده، این مسیر نباید عمومی بشه؛ فقط «به‌زودی» بمونه.
 
 ---
 
-**آخرین به‌روزرسانی:** ۱۴۰۵/۰۵/۱۴
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۵/۳۰
