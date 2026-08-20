@@ -163,21 +163,17 @@ async function buildUniqueSubdomain(base: string): Promise<string> {
 async function findExistingSite(
   aaPanelSiteId: string | null,
   aaPanelSiteName: string,
-): Promise<{ id: string } | null> {
+): Promise<{ id: string; status: string; aaPanelSiteId: string } | null> {
+  const select = { id: true, status: true, aaPanelSiteId: true } as const;
+
   // اول با ID
   if (aaPanelSiteId) {
-    const byId = await prisma.site.findUnique({
-      where: { aaPanelSiteId },
-      select: { id: true },
-    });
+    const byId = await prisma.site.findUnique({ where: { aaPanelSiteId }, select });
     if (byId) return byId;
   }
 
   // بعد با name دقیق
-  return await prisma.site.findUnique({
-    where: { aaPanelSiteName },
-    select: { id: true },
-  });
+  return await prisma.site.findUnique({ where: { aaPanelSiteName }, select });
 }
 
 // ─── Core Logic ───────────────────────────────────────────────────────────────
@@ -202,6 +198,33 @@ async function processSiteEntry(
   // چک وجود - فقط با ID یا name دقیق
   const existing = await findExistingSite(aaPanelSiteId, siteName);
   if (existing) {
+    // سایتی که از POST /api/sites با status=PENDING ساخته شده (provisioning
+    // در پس‌زمینه، fire-and-forget) و aaPanelSiteId هنوز واقعی نیست: حالا که
+    // خودِ aaPanel این دامنه رو برگردونده یعنی ساخت واقعاً تمام شده - این همون
+    // "چک اتمام" است که به‌جای یک polling جداگانه، از همین sync دوره‌ای انجام
+    // می‌شه (fallback برای وقتی که فرایند اصلی بین راه ری‌استارت شده باشه).
+    const isUnresolvedPending =
+      (existing.status === 'PENDING' || existing.status === 'FAILED') &&
+      existing.aaPanelSiteId.startsWith('pending-');
+
+    if (isUnresolvedPending) {
+      await prisma.site.update({
+        where: { id: existing.id },
+        data: {
+          status: 'ACTIVE',
+          aaPanelSiteId: aaPanelSiteId ?? `fs-${siteName}`,
+          wpVersion: site.wpVersion ?? undefined,
+          sslEnabled: site.sslEnabled,
+          sslExpiresAt: site.sslExpiresAt,
+          ...(site.dbName && site.dbUser && site.dbPassword
+            ? { dbName: site.dbName, dbUser: site.dbUser, dbPassword: site.dbPassword }
+            : {}),
+        },
+      });
+      console.log(`[site-sync] ✅ Reconciled pending site → ACTIVE: ${siteName}`);
+      return 'skipped';
+    }
+
     // اگر credentials دیتابیس وجود دارد ولی ثبت نشده، آپدیت کن
     if (site.dbName && site.dbUser && site.dbPassword) {
       const current = await prisma.site.findUnique({

@@ -107,8 +107,12 @@ export async function provisionWordPressSite(
     const escapedPayload = payload.replace(/'/g, `'\\''`);
     const command = `sudo btpython ${WP_HELPER_SCRIPT} create-site '${escapedPayload}'`;
 
+    // wp_helper.py create-site می‌تواند بیش از ۱۲۰ ثانیه طول بکشد (نصب واقعی
+    // وردپرس + پلاگین‌ها روی سرور)؛ چون این تابع دیگر داخل چرخه‌ی request/response
+    // اجرا نمی‌شود (فراخوانی fire-and-forget از route.ts)، محدودیت گیت‌وی
+    // (ArvanCloud) دیگر مطرح نیست و می‌توانیم timeout سخاوتمندانه‌تری بدهیم.
     const result = await executeSSHCommand(sshConfig, command, {
-      timeout: 120_000,
+      timeout: 300_000,
       retries: 1,
     });
 

@@ -160,7 +160,16 @@ export async function POST(request: NextRequest) {
       Math.random().toString(36).substring(2, 15) +
       Math.random().toString(36).substring(2, 15);
 
-    let newSite = await prisma.site.create({
+    const provisioningEnabled = isSiteProvisioningConfigured();
+    const targetDomain = domain || `${subdomain}.${PANEL_BASE_DOMAIN}`;
+
+    // aaPanelSiteName را از همین ابتدا برابر دامنه‌ی نهایی می‌گذاریم (نه یک
+    // placeholder بی‌معنی) چون این فیلد @unique کلید تطابقیه که site-sync.ts
+    // برای پیدا کردن سایت‌های واقعاً ساخته‌شده روی aaPanel استفاده می‌کند؛ به
+    // این ترتیب همان sync دوره‌ای (هر ۵ دقیقه، در services/monitoring-service.ts)
+    // خودش تشخیص می‌ده سایت روی سرور آماده شده و رکورد را PENDING→ACTIVE می‌کند،
+    // حتی اگر فرایند Node.js بین راه ری‌استارت بشه.
+    const newSite = await prisma.site.create({
       data: {
         userId: auth.id,
         subdomain,
@@ -171,7 +180,7 @@ export async function POST(request: NextRequest) {
         dbPassword,
         status: 'PENDING',
         aaPanelSiteId: `pending-${placeholderId}`,
-        aaPanelSiteName: `pending-${placeholderId}`,
+        aaPanelSiteName: provisioningEnabled ? targetDomain : `pending-${placeholderId}`,
         litespeedCache: true,
         sslEnabled: false,
       },
@@ -189,105 +198,82 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // ── Provisioning واقعی روی aaPanel (اگر SSH تنظیم شده باشد) ──
-    if (isSiteProvisioningConfigured()) {
-      const targetDomain = domain || `${subdomain}.${PANEL_BASE_DOMAIN}`;
-      const adminPassword = generateAdminPassword();
-
-      const provisionResult = await provisionWordPressSite({
-        domain: targetDomain,
-        siteTitle: subdomain,
-        adminUser: 'admin',
-        adminEmail: auth.email ?? 'admin@example.com',
-        adminPassword,
+    if (!provisioningEnabled) {
+      // SSH تنظیم نشده → فقط رکورد PENDING می‌ماند (مثل رفتار قبلی)
+      return NextResponse.json({
+        success: true,
+        site: newSite,
+        message: 'سایت ثبت شد؛ نصب روی سرور به دلیل عدم تنظیم SSH انجام نشد',
       });
+    }
 
-      if (provisionResult.success) {
-        newSite = await prisma.site.update({
-          where: { id: newSite.id },
-          data: {
-            status: 'ACTIVE',
-            aaPanelSiteId: provisionResult.aaPanelSiteId || newSite.aaPanelSiteName,
-            aaPanelSiteName: provisionResult.aaPanelSiteName || targetDomain,
-            dbName: provisionResult.database || dbName,
-            dbUser: provisionResult.dbUser || dbUser,
-            dbPassword: provisionResult.dbPassword || dbPassword,
-          },
-          select: {
-            id: true,
-            userId: true,
-            domain: true,
-            subdomain: true,
-            aaPanelSiteName: true,
-            wpVersion: true,
-            status: true,
-            sslEnabled: true,
-            litespeedCache: true,
-            createdAt: true,
-          },
+    // ── Provisioning واقعی روی aaPanel، به‌صورت fire-and-forget ──
+    // این کار می‌تونه تا چند دقیقه طول بکشه (SSH + نصب واقعی وردپرس). قبلاً
+    // request اینجا await می‌شد و همین باعث می‌شد پروکسی جلوی سایت (ArvanCloud)
+    // با gateway timeout کوتاه‌ترش قبل از تمام‌شدن کار، 504 برگردونه. حالا
+    // response فوراً با status=PENDING برمی‌گرده و ساخت واقعی در پس‌زمینه ادامه
+    // پیدا می‌کنه؛ نتیجه‌ش یا از همینجا (وقتی پرامیس resolve بشه) یا به‌عنوان
+    // fallback توسط sync دوره‌ای در DB آپدیت می‌شه.
+    const adminPassword = generateAdminPassword();
+    const siteId = newSite.id;
+
+    void (async () => {
+      try {
+        const provisionResult = await provisionWordPressSite({
+          domain: targetDomain,
+          siteTitle: subdomain,
+          adminUser: 'admin',
+          adminEmail: auth.email ?? 'admin@example.com',
+          adminPassword,
+        });
+
+        if (provisionResult.success) {
+          await prisma.site.update({
+            where: { id: siteId },
+            data: {
+              status: 'ACTIVE',
+              aaPanelSiteId: provisionResult.aaPanelSiteId || targetDomain,
+              aaPanelSiteName: provisionResult.aaPanelSiteName || targetDomain,
+              dbName: provisionResult.database || dbName,
+              dbUser: provisionResult.dbUser || dbUser,
+              dbPassword: provisionResult.dbPassword || dbPassword,
+            },
+          });
+
+          await systemLog({
+            event: 'create',
+            userId: auth.id,
+            entityId: siteId,
+            entityType: 'site',
+            description: `WordPress site provisioned: ${targetDomain}`,
+          });
+          return;
+        }
+
+        // provisioning واقعی fail شد → رکورد را FAILED می‌کنیم، نه اینکه پنهانش کنیم
+        await prisma.site.update({
+          where: { id: siteId },
+          data: { status: 'FAILED' },
         });
 
         await systemLog({
           event: 'create',
           userId: auth.id,
-          entityId: newSite.id,
+          entityId: siteId,
           entityType: 'site',
-          description: `WordPress site provisioned: ${targetDomain}`,
+          description: `WordPress provisioning failed: ${provisionResult.error}`,
         });
-
-        return NextResponse.json({
-          success: true,
-          site: newSite,
-          credentials: {
-            adminUrl: provisionResult.adminUrl,
-            adminUser: 'admin',
-            adminPassword,
-          },
-          message: 'سایت با موفقیت ساخته و روی سرور نصب شد',
-        });
+      } catch (err) {
+        // خطای غیرمنتظره (مثلاً fail شدن خود کوئری DB) - رکورد PENDING می‌ماند
+        // و sync دوره‌ای بعداً وضعیتش رو اصلاح می‌کنه
+        console.error('[site-provision] background provisioning error:', err);
       }
+    })();
 
-      // provisioning واقعی fail شد → رکورد را FAILED می‌کنیم، نه اینکه پنهانش کنیم
-      newSite = await prisma.site.update({
-        where: { id: newSite.id },
-        data: { status: 'FAILED' },
-        select: {
-          id: true,
-          userId: true,
-          domain: true,
-          subdomain: true,
-          aaPanelSiteName: true,
-          wpVersion: true,
-          status: true,
-          sslEnabled: true,
-          litespeedCache: true,
-          createdAt: true,
-        },
-      });
-
-      await systemLog({
-        event: 'create',
-        userId: auth.id,
-        entityId: newSite.id,
-        entityType: 'site',
-        description: `WordPress provisioning failed: ${provisionResult.error}`,
-      });
-
-      return NextResponse.json(
-        {
-          success: false,
-          site: newSite,
-          error: `ساخت سایت روی سرور با خطا مواجه شد: ${provisionResult.error}`,
-        },
-        { status: 502 },
-      );
-    }
-
-    // SSH تنظیم نشده → فقط رکورد PENDING می‌ماند (مثل رفتار قبلی)
     return NextResponse.json({
       success: true,
       site: newSite,
-      message: 'سایت ثبت شد؛ نصب روی سرور به دلیل عدم تنظیم SSH انجام نشد',
+      message: 'ساخت سایت آغاز شد؛ نصب واقعی روی سرور چند دقیقه طول می‌کشد',
     });
   } catch (error) {
     console.error('Create site error:', error);
