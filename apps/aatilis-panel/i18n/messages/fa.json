@@ -270,6 +270,7 @@
       "billing": "اشتراک",
       "billingDescription": "اطلاعات اشتراک و پلن فعلی شما",
       "currentPlan": "پلن فعلی",
+      "price": "قیمت",
       "planExpiry": "تاریخ انقضا",
       "planStatus": "وضعیت",
       "planActive": "فعال",

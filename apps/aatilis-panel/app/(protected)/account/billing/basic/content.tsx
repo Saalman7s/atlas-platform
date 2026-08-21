@@ -15,6 +15,7 @@ import {
 import { ContentLoader } from '@atlas/ui';
 import { PaymentHistory } from './components/payment-history';
 
+// برچسب fallback؛ نام واقعی از /api/plans (جدول pricing_plans) خوانده می‌شود
 const PLAN_LABELS: Record<string, string> = {
   BASIC: 'پایه',
   GROWTH: 'رشد',
@@ -39,11 +40,26 @@ interface AccountUser {
   subscription: Subscription | null;
 }
 
+interface PricingPlan {
+  plan: string;
+  nameFa: string;
+  descriptionFa: string | null;
+  priceTomanAnnual: number | null;
+  diskQuotaMb: number;
+  bandwidthMb: number;
+  sitesLimit: number;
+}
+
 function formatMB(mb: number): string {
   if (mb >= 1024) {
     return `${(mb / 1024).toFixed(1)} گیگابایت`;
   }
   return `${mb} مگابایت`;
+}
+
+function formatPriceToman(price: number | null): string {
+  if (price === null) return 'تماس بگیرید';
+  return `${price.toLocaleString('fa-IR')} تومان / سال`;
 }
 
 function UsageRow({
@@ -80,11 +96,23 @@ export function AccountBasicContent() {
     },
   });
 
+  const { data: plansData } = useQuery<{ plans: PricingPlan[] }>({
+    queryKey: ['pricing-plans'],
+    queryFn: async () => {
+      const response = await apiFetch('/api/plans');
+      if (!response.ok) {
+        throw new Error('خطا در دریافت پلن‌ها');
+      }
+      return response.json();
+    },
+  });
+
   if (isLoading || !user) {
     return <ContentLoader className="mt-[10%]" />;
   }
 
   const subscription = user.subscription;
+  const currentPricing = plansData?.plans.find((p) => p.plan === subscription?.plan) ?? null;
 
   if (!subscription) {
     return (
@@ -120,8 +148,14 @@ export function AccountBasicContent() {
           <div className="flex items-center justify-between text-sm">
             <span className="text-secondary-foreground">پلن</span>
             <Badge variant="primary">
-              {PLAN_LABELS[subscription.plan] ?? subscription.plan}
+              {currentPricing?.nameFa ?? PLAN_LABELS[subscription.plan] ?? subscription.plan}
             </Badge>
+          </div>
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-secondary-foreground">قیمت</span>
+            <span className="font-medium">
+              {currentPricing ? formatPriceToman(currentPricing.priceTomanAnnual) : '—'}
+            </span>
           </div>
           <div className="flex items-center justify-between text-sm">
             <span className="text-secondary-foreground">وضعیت</span>

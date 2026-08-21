@@ -1,315 +1,125 @@
 'use client';
 
-import { Fragment, useState } from 'react';
 import { Check } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { apiFetch } from '@/lib/api';
+import { useAccount } from '@/hooks/useAPI';
 import { Badge } from '@atlas/ui';
 import { Button } from '@atlas/ui';
-import { Label } from '@atlas/ui';
-import { Switch } from '@atlas/ui';
-import { Table, TableBody, TableCell, TableRow } from '@atlas/ui';
+import { ContentLoader } from '@atlas/ui';
 
-interface IPlanPrice {
-  regular: string;
-  annual?: string;
+interface PricingPlan {
+  plan: string;
+  nameFa: string;
+  descriptionFa: string | null;
+  priceTomanAnnual: number | null;
+  diskQuotaMb: number;
+  bandwidthMb: number;
+  sitesLimit: number;
+  features: string[] | null;
 }
 
-interface IPlanInfo {
-  title: string;
-  description: string;
-  free?: boolean;
-  price?: IPlanPrice;
+function formatMB(mb: number): string {
+  if (mb >= 1024) {
+    return `${(mb / 1024).toFixed(0)} گیگابایت`;
+  }
+  return `${mb} مگابایت`;
 }
 
-interface IFeaturePlans {
-  basic: string | boolean;
-  pro: string | boolean;
-  premium: string | boolean;
-  enterprise: string | boolean;
-}
-
-interface IFeature {
-  title: string;
-  plans: IFeaturePlans;
-}
-
-interface IPlansInfo {
-  basic: IPlanInfo;
-  pro: IPlanInfo;
-  premium: IPlanInfo;
-  enterprise: IPlanInfo;
-}
-
-interface IPlansItem {
-  title: string;
-  plans: IFeaturePlans;
-}
-
-interface IPlansItems {
-  info: IPlansInfo;
-  features: IFeature[];
+function formatPriceToman(price: number | null): string {
+  if (price === null) return 'تماس بگیرید';
+  return `${price.toLocaleString('fa-IR')} تومان`;
 }
 
 const Plans = () => {
-  const [isAnnual, setIsAnnual] = useState(true);
-
-  const handleToggleBilling = () => {
-    setIsAnnual(!isAnnual);
-  };
-
-  const plans: IPlansItems = {
-    info: {
-      basic: {
-        title: 'Basic',
-        description: 'Essential features for startups individuals',
-        free: true,
-      },
-      pro: {
-        title: 'Pro',
-        description: 'Advanced tools for growing businesses',
-        price: {
-          regular: '$99',
-          annual: '$79',
-        },
-      },
-      premium: {
-        title: 'Premium',
-        description: 'Comprehensive suite for large-scale operations',
-        price: {
-          regular: '$199',
-          annual: '$179',
-        },
-      },
-      enterprise: {
-        title: 'Enterprise',
-        description: 'Tailored solutions for enterprise needs',
-        price: {
-          regular: '$1,299',
-          annual: '$1,079',
-        },
-      },
+  const { data: plansData, isLoading } = useQuery<{ plans: PricingPlan[] }>({
+    queryKey: ['pricing-plans'],
+    queryFn: async () => {
+      const response = await apiFetch('/api/plans');
+      if (!response.ok) throw new Error('خطا در دریافت پلن‌ها');
+      return response.json();
     },
-    features: [
-      {
-        title: 'User Accounts',
-        plans: {
-          basic: 'Up to 5',
-          pro: 'Up to 20',
-          premium: 'Up to 50',
-          enterprise: 'Unlimited',
-        },
-      },
-      {
-        title: 'Data Storage',
-        plans: {
-          basic: '10 GB',
-          pro: '50 GB',
-          premium: '200 GB',
-          enterprise: 'Custom',
-        },
-      },
-      {
-        title: 'CAPI Calls',
-        plans: {
-          basic: '1,000/month',
-          pro: '10,000/month',
-          premium: '50,000/month',
-          enterprise: 'Unlimited',
-        },
-      },
-      {
-        title: 'Support',
-        plans: {
-          basic: 'Email',
-          pro: 'Email + Chat',
-          premium: 'Priority',
-          enterprise: '24/7 Live Support',
-        },
-      },
-      {
-        title: 'Data Backup',
-        plans: {
-          basic: 'Weekly',
-          pro: 'Daily',
-          premium: 'Hourly',
-          enterprise: 'Real-time',
-        },
-      },
-      {
-        title: 'Analytics Tools',
-        plans: {
-          basic: 'Basic',
-          pro: 'Advanced',
-          premium: 'Comprehensive',
-          enterprise: 'Custom',
-        },
-      },
-      {
-        title: 'Integration Options',
-        plans: {
-          basic: 'Limited',
-          pro: 'Standard',
-          premium: 'Extended',
-          enterprise: 'Full Suite',
-        },
-      },
-      {
-        title: 'Uptime Guarantee',
-        plans: {
-          basic: '99%',
-          pro: '99.9%',
-          premium: '99.99%',
-          enterprise: '99.999%',
-        },
-      },
-      {
-        title: 'Custom Reports',
-        plans: {
-          basic: false,
-          pro: true,
-          premium: true,
-          enterprise: true,
-        },
-      },
-      {
-        title: 'Mobile Access',
-        plans: {
-          basic: false,
-          pro: false,
-          premium: true,
-          enterprise: true,
-        },
-      },
-      {
-        title: 'Custom Branding',
-        plans: {
-          basic: false,
-          pro: false,
-          premium: false,
-          enterprise: true,
-        },
-      },
-    ],
-  };
+  });
 
-  const renderPlanInfo = (type: string, info: IPlanInfo) => (
-    <Fragment>
-      <h3 className="text-lg text-mono font-medium pb-2">{info.title}</h3>
-      <div className="text-secondary-foreground text-sm">
-        {info.description}
-      </div>
-      <div className="py-4">
-        {info.free ? (
-          <h4 className="text-2xl text-mono font-semibold leading-none">
-            Free
-          </h4>
-        ) : (
-          <div className="flex items-end gap-1.5" data-plan-type={type}>
-            <div
-              className="text-2xl text-mono font-semibold leading-none"
-              data-plan-price-regular={info.price?.regular}
-              data-plan-price-annual={info.price?.annual}
-            >
-              {isAnnual ? info.price?.regular : info.price?.annual}
-            </div>
-            <div className="text-secondary-foreground text-xs">
-              {isAnnual ? 'per month' : 'per year'}
-            </div>
-          </div>
-        )}
-      </div>
-      <div>
-        <Button
-          variant={info.free ? 'outline' : 'primary'}
-          className="w-full justify-center"
-        >
-          {info.free ? 'Switch to Team' : 'Upgrade'}
-        </Button>
-      </div>
-    </Fragment>
-  );
+  const { data: account } = useAccount();
+  const currentPlan: string | undefined = account?.subscription?.plan;
 
-  const renderFeatureDetail = (detail: string | boolean) => {
-    if (typeof detail === 'boolean') {
-      return detail ? <Check className="text-green-500 text-lg" /> : null;
-    }
-    return <div className="text-foreground text-sm">{detail}</div>;
-  };
+  if (isLoading || !plansData) {
+    return <ContentLoader className="mt-[10%]" />;
+  }
 
-  const renderItem = (feature: IPlansItem, index: number) => {
-    return (
-      <TableRow key={index} className="*:border-border hover:bg-transparent">
-        <TableCell className="border-s border-b px-5! py-3.5!">
-          <div className="text-mono text-sm leading-none font-medium">
-            {feature.title}
-          </div>
-        </TableCell>
-        <TableCell className="bg-muted/40 border-b border-s px-5! py-3.5!">
-          <div className="text-mono text-sm">
-            {renderFeatureDetail(feature.plans.basic)}
-          </div>
-        </TableCell>
-        <TableCell className="border-b border-s px-5! py-3.5!">
-          {renderFeatureDetail(feature.plans.pro)}
-        </TableCell>
-        <TableCell className="border-b border-s px-5! py-3.5!">
-          {renderFeatureDetail(feature.plans.premium)}
-        </TableCell>
-        <TableCell className="border-b border-s border-e px-5! py-3.5!">
-          {renderFeatureDetail(feature.plans.enterprise)}
-        </TableCell>
-      </TableRow>
-    );
-  };
+  const plans = plansData.plans;
 
   return (
-    <Table
-      className="table-fixed border-separate border-spacing-0 mt-3 min-w-[1000px] rounded-xl 
-      rtl:[&_tr:nth-of-type(12)>td:last-child]:rounded-bl-xl 
-      [&_tr:nth-of-type(2)>td]:border-t 
-      ltr:[&_tr:nth-of-type(12)>td:last-child]:rounded-br-xl 
-      ltr:[&_tr:nth-of-type(12)>td:first-child]:rounded-bl-xl 
-      rtl:[&_tr:nth-of-type(12)>td:first-child]:rounded-br-xl 
-      ltr:[&_tr:nth-of-type(2)>td:first-child]:rounded-tl-xl
-      rtl:[&_tr:nth-of-type(2)>td:first-child]:rounded-tr-xl"
-    >
-      <TableBody>
-        <TableRow className="*:border-border [&:has(td):hover]:bg-transparent">
-          <TableCell className="border-b-0! align-bottom p-5! pt-7.5! pb-6!">
-            <div className="flex items-center space-x-2">
-              <Switch
-                size="sm"
-                defaultChecked={isAnnual}
-                onCheckedChange={handleToggleBilling}
-              />
-              <Label className="text-sm">Annual Billing</Label>
+    <div className="grid gap-5 lg:gap-7.5 lg:grid-cols-4">
+      {plans.map((plan) => {
+        const isCurrent = plan.plan === currentPlan;
+        return (
+          <div
+            key={plan.plan}
+            className="relative flex flex-col gap-4 rounded-xl border border-border bg-background p-5"
+          >
+            {isCurrent && (
+              <Badge
+                variant="success"
+                appearance="light"
+                className="absolute top-0 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2"
+              >
+                پلن فعلی
+              </Badge>
+            )}
+
+            <div>
+              <h3 className="text-lg text-mono font-medium pb-2">{plan.nameFa}</h3>
+              <div className="text-secondary-foreground text-sm">
+                {plan.descriptionFa}
+              </div>
             </div>
-          </TableCell>
-          <TableCell className="relative! border-b-0! border-t ltr:border-l rtl:border-s ltr:rounded-tl-xl rtl:rounded-tr-xl bg-muted/40 dark:bg-coal-100 p-5! pt-7.5!">
-            <Badge
-              variant="success"
-              appearance="light"
-              className="absolute top-0 start-1/2 rtl:translate-x-1/2 -translate-x-1/2 -translate-y-1/2"
-            >
-              Current Plan
-            </Badge>
-            {renderPlanInfo('basic', plans.info.basic)}
-          </TableCell>
-          <TableCell className="border-b-0! border-t ltr:border-l rtl:border-s p-5! pt-7.5!">
-            {renderPlanInfo('pro', plans.info.pro)}
-          </TableCell>
-          <TableCell className="border-b-0! border-t ltr:border-l rtl:border-s p-5! pt-7.5!">
-            {renderPlanInfo('premium', plans.info.premium)}
-          </TableCell>
-          <TableCell className="border-b-0! border-t ltr:border-l rtl:border-s ltr:rounded-tr-xl rtl:rounded-tl-xl border-e p-5! pt-7.5!">
-            {renderPlanInfo('enterprise', plans.info.enterprise)}
-          </TableCell>
-        </TableRow>
-        {plans.features.map((feature: IPlansItem, index: number) =>
-          renderItem(feature, index),
-        )}
-      </TableBody>
-    </Table>
+
+            <div className="py-2">
+              <h4 className="text-2xl text-mono font-semibold leading-none">
+                {formatPriceToman(plan.priceTomanAnnual)}
+              </h4>
+              {plan.priceTomanAnnual !== null && (
+                <div className="text-secondary-foreground text-xs mt-1">در سال</div>
+              )}
+            </div>
+
+            <ul className="flex flex-col gap-2 text-sm text-foreground">
+              <li className="flex items-center gap-2">
+                <Check className="text-green-500 w-4 h-4 shrink-0" />
+                فضای هاست {formatMB(plan.diskQuotaMb)}
+              </li>
+              <li className="flex items-center gap-2">
+                <Check className="text-green-500 w-4 h-4 shrink-0" />
+                پهنای باند {formatMB(plan.bandwidthMb)} در ماه
+              </li>
+              <li className="flex items-center gap-2">
+                <Check className="text-green-500 w-4 h-4 shrink-0" />
+                {plan.sitesLimit >= 999999 ? 'تعداد سایت نامحدود' : `تا ${plan.sitesLimit.toLocaleString('fa-IR')} سایت`}
+              </li>
+              {(plan.features ?? []).map((feature) => (
+                <li key={feature} className="flex items-center gap-2">
+                  <Check className="text-green-500 w-4 h-4 shrink-0" />
+                  {feature}
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-auto pt-2">
+              <Button
+                variant={isCurrent ? 'outline' : 'primary'}
+                className="w-full justify-center"
+                disabled={isCurrent}
+              >
+                {isCurrent ? 'پلن فعلی شما' : 'ارتقا'}
+              </Button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 };
 
-export { Plans, type IPlansItem, type IPlansItems };
+export { Plans };

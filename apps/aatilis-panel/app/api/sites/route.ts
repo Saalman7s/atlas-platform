@@ -4,6 +4,7 @@ import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import { syncAdminSitesFromFilesystem } from '@/lib/site-sync';
 import { resolveAuthContext } from '@/lib/authz';
+import { getSitesLimitForPlan } from '@/lib/pricing';
 import {
   generateAdminPassword,
   generateWpUsername,
@@ -31,13 +32,6 @@ const CreateSiteSchema = z.object({
   wpVersion: z.string().optional().default('6.7'),
   language: z.enum(SUPPORTED_WP_LOCALES).optional().default('fa_IR'),
 });
-
-const PLAN_LIMITS: Record<string, number> = {
-  BASIC: 1,
-  GROWTH: 3,
-  PRO: 10,
-  ENTERPRISE: 999999,
-};
 
 export async function GET(request: NextRequest) {
   try {
@@ -141,7 +135,7 @@ export async function POST(request: NextRequest) {
         where: { userId: auth.id, status: { not: 'DELETED' } },
       });
 
-      const limit = subscription.sitesLimit ?? PLAN_LIMITS[subscription.plan] ?? 1;
+      const limit = subscription.sitesLimit ?? (await getSitesLimitForPlan(subscription.plan));
       if (currentSiteCount >= limit) {
         return NextResponse.json(
           { error: 'سقف تعداد سایت‌های پلن شما پر شده' },

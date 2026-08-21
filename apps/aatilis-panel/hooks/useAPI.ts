@@ -13,6 +13,17 @@ export function useAccount() {
   });
 }
 
+export function usePricingPlans() {
+  return useQuery({
+    queryKey: ['pricing-plans'],
+    queryFn: async () => {
+      const res = await fetch('/api/plans');
+      if (!res.ok) throw new Error('Failed to fetch pricing plans');
+      return res.json();
+    },
+  });
+}
+
 export function useUpdateAccount() {
   const queryClient = useQueryClient();
   return useMutation({

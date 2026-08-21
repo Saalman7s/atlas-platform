@@ -96,6 +96,36 @@ enum PlanType {
   ENTERPRISE
 }
 
+// Pricing Plans — قیمت و محدودیت‌های واقعی هر پلن (یک ردیف به‌ازای هر PlanType)
+// منبع: سند فروش «پلن‌های تمدید میزبانی و پشتیبانی سایت» — قیمت‌ها سالانه‌اند
+// این مدل تنها منبع صحت قیمت/محدودیت پلن‌هاست؛ کد اپلیکیشن نباید عدد hardcode کند
+model PricingPlan {
+  id                String   @id @default(cuid())
+  plan              PlanType @unique
+
+  nameFa            String   // نام نمایشی فارسی، مثلاً «پایه»، «رشد»، «حرفه‌ای»
+  descriptionFa     String?  @db.Text
+
+  // null یعنی «تماس بگیرید» (پلن ENTERPRISE قیمت ثابت ندارد)
+  priceTomanAnnual  Int?
+
+  diskQuotaMb       Int      // فضای هاست (MB)
+  bandwidthMb       Int      // پهنای باند ماهانه (MB)
+  sitesLimit        Int      // تعداد سایت مجاز
+
+  // فهرست ویژگی‌های قابل‌نمایش در صفحه‌ی قیمت‌گذاری (ساده و قابل‌ویرایش از پنل ادمین آینده)
+  // مثال: ["بک‌آپ روزانه", "SSL رایگان", "پاسخ‌گویی تا ۲۴ ساعت"]
+  features          Json?
+
+  isActive          Boolean  @default(true)
+  sortOrder         Int      @default(0)
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@map("pricing_plans")
+}
+
 // WordPress Sites
 model Site {
   id              String     @id @default(cuid())

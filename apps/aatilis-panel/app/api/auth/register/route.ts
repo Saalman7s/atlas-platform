@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import prisma from '@/lib/prisma';
+import { getPricingPlan } from '@/lib/pricing';
 import { z } from 'zod';
 
 const registerSchema = z.object({
@@ -51,13 +52,18 @@ export async function POST(request: NextRequest) {
     });
 
     // Create default subscription (BASIC plan, 30-day trial)
+    // محدودیت‌ها از pricing_plans خوانده می‌شوند نه hardcode — تا با ویرایش
+    // آینده از پنل ادمین هم‌راستا بمانند. اگر به هر دلیلی ردیف BASIC در دیتابیس
+    // نبود (وضعیت غیرمنتظره)، به مقادیر فعلی سند فروش به‌عنوان fallback برمی‌گردیم.
+    const basicPlan = await getPricingPlan('BASIC');
+
     await prisma.subscription.create({
       data: {
         userId: user.id,
         plan: 'BASIC',
-        diskQuota: 2048,      // 2 GB
-        bandwidth: 10240,     // 10 GB/month
-        sitesLimit: 1,
+        diskQuota: basicPlan?.diskQuotaMb ?? 2048,      // 2 GB
+        bandwidth: basicPlan?.bandwidthMb ?? 10240,     // 10 GB/month
+        sitesLimit: basicPlan?.sitesLimit ?? 1,
         isActive: true,
         expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days
       },
