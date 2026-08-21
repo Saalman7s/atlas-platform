@@ -12,6 +12,8 @@ export type ModuleMenuItem = {
   title: string
   path: string
   icon?: string
+  /** اگر خالی/نامشخص باشد آیتم برای همه‌ی نقش‌ها نمایش داده می‌شود (مثل sidebarMenu هسته) */
+  roles?: string[]
 }
 
 export type ModuleWidget = {

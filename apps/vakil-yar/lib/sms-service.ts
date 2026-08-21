@@ -23,3 +23,13 @@ export async function sendLoginOtpSms(tenantId: string, mobile: string, code: st
   }
   return provider.sendOTP({ mobile, code })
 }
+
+// برای متن آزاد (مثل یادآوری جلسه‌ی دادگاه) از sendBulk استفاده می‌شود، نه sendOTP —
+// همان دلیل dev-mode فوق برایش هم صدق می‌کند (رجوع به lib/jobs/session-reminders.ts).
+export async function sendReminderSms(tenantId: string, mobile: string, message: string): Promise<SMSResponse> {
+  const provider = await getTenantSmsProvider(tenantId)
+  if (!provider) {
+    return { success: false, error: 'تنظیمات پیامک این مؤسسه کامل نیست' }
+  }
+  return provider.sendBulk({ mobiles: [mobile], message })
+}
