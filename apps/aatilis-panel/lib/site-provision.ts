@@ -36,6 +36,13 @@ export interface ProvisionWordPressInput {
   phpVersion?: string;
   /** کد locale وردپرس (مثلاً fa_IR، en_US) - پیش‌فرض fa_IR در route.ts */
   language?: string;
+  /**
+   * سیاست موقت UZ-05: اگر true، بلافاصله بعد از `wp core install` دستور
+   * `wp option update blog_public 0` اجرا می‌شه (noindex سایت). محاسبه‌ی
+   * این‌که چه سایتی باید noindex بشه (سایت‌های روی زیردامنه‌ی مشترک، نه
+   * دامنه‌ی اختصاصی) در route.ts انجام می‌شه، نه اینجا.
+   */
+  noindex?: boolean;
 }
 
 export interface ProvisionWordPressResult {
@@ -105,6 +112,7 @@ export async function provisionWordPressSite(
       admin_password: input.adminPassword,
       language: input.language || 'fa_IR',
       ...(input.phpVersion ? { php_version: input.phpVersion } : {}),
+      ...(input.noindex ? { noindex: true } : {}),
     });
 
     // اسکیپ تک‌کوت داخل JSON برای shell (خود payload با تک‌کوت wrap میشه)

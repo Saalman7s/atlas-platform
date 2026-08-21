@@ -169,6 +169,13 @@ export async function POST(request: NextRequest) {
     const provisioningEnabled = isSiteProvisioningConfigured();
     const targetDomain = domain || `${subdomain}.${PANEL_BASE_DOMAIN}`;
 
+    // سیاست موقت (تصمیم محصولی UZ-05): هر سایتی که روی زیردامنه‌ی مشترک
+    // uzify.ir ساخته می‌شه (یعنی دامنه‌ی واقعی جداگانه‌ای توسط ادمین وصل نشده)
+    // باید noindex پیش‌فرض باشه تا سئوی برند اصلی uzify.ir با محتوای صدها
+    // زیردامنه‌ی مشتری رقیق نشه. عمداً این تصمیم اینجا (TypeScript) نگه
+    // داشته می‌شه نه هاردکد در wp_helper.py، چون تصمیم موقته و ممکنه عوض بشه.
+    const noindex = !domain;
+
     // aaPanelSiteName را از همین ابتدا برابر دامنه‌ی نهایی می‌گذاریم (نه یک
     // placeholder بی‌معنی) چون این فیلد @unique کلید تطابقیه که site-sync.ts
     // برای پیدا کردن سایت‌های واقعاً ساخته‌شده روی aaPanel استفاده می‌کند؛ به
@@ -233,6 +240,7 @@ export async function POST(request: NextRequest) {
           adminEmail: auth.email ?? 'admin@example.com',
           adminPassword,
           language,
+          noindex,
         });
 
         if (provisionResult.success) {
