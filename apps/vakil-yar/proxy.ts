@@ -13,6 +13,9 @@ export async function middleware(req: NextRequest) {
   // /api/auth/** شامل NextAuth + identify/login-otp/forgot-password می‌شود — همه بدون session لازمند
   const isApiAuth = pathname.startsWith('/api/auth')
   const isPublicApi = pathname.startsWith('/api/public')
+  // /api/cron خودش با CRON_SECRET (رجوع به @atlas/scheduler) احراز هویت می‌شود، نه session کاربر —
+  // فراخوانی از کرون سطح سرور، بدون کوکی
+  const isCronApi = pathname.startsWith('/api/cron')
 
   if (isAuthPage && isLoggedIn) return NextResponse.redirect(new URL('/dashboard', req.nextUrl))
   if (isDashboard && !isLoggedIn) {
@@ -20,7 +23,7 @@ export async function middleware(req: NextRequest) {
     loginUrl.searchParams.set('callbackUrl', pathname)
     return NextResponse.redirect(loginUrl)
   }
-  if (isApiRoute && !isApiAuth && !isPublicApi && !isLoggedIn) {
+  if (isApiRoute && !isApiAuth && !isPublicApi && !isCronApi && !isLoggedIn) {
     return new NextResponse(JSON.stringify({ success: false, error: 'unauthorized' }), {
       status: 401,
       headers: { 'Content-Type': 'application/json' },

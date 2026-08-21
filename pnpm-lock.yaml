@@ -1685,6 +1685,9 @@ importers:
       '@atlas/s3':
         specifier: workspace:*
         version: link:../../packages/core/s3
+      '@atlas/scheduler':
+        specifier: workspace:*
+        version: link:../../packages/core/scheduler
       '@atlas/sms':
         specifier: workspace:*
         version: link:../../packages/core/sms
@@ -2122,6 +2125,8 @@ importers:
       minio:
         specifier: ^8.0.7
         version: 8.0.7
+
+  packages/core/scheduler: {}
 
   packages/core/sms:
     dependencies:

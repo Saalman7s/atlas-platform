@@ -49,6 +49,9 @@
       ],
       "@atlas/sms": [
         "../../packages/core/sms/src/index.ts"
+      ],
+      "@atlas/scheduler": [
+        "../../packages/core/scheduler/src/index.ts"
       ]
     }
   },

@@ -3,10 +3,12 @@
 import type { ModuleCapability, ModuleDefinition, ModuleMenuItem, ModuleWidget } from './types'
 import { helloModule } from './hello-module'
 import { resumeModule } from './resume'
+import { caseModule } from './case'
 
 const MODULES: ModuleDefinition[] = [
   helloModule,
   resumeModule,
+  caseModule,
 ]
 
 export function getModuleMenuItems(): ModuleMenuItem[] {
