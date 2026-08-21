@@ -14,7 +14,8 @@
     "db:generate:aatilis": "prisma generate --config prisma.config.aatilis.ts",
     "db:generate:mizban": "prisma generate --config prisma.config.mizban.ts",
     "db:generate:vakil-yar": "prisma generate --config prisma.config.vakil-yar.ts",
-    "db:generate:all": "pnpm db:generate:etebar && pnpm db:generate:payroll && pnpm db:generate:ai-print && pnpm db:generate:aatilis && pnpm db:generate:mizban && pnpm db:generate:vakil-yar",
+    "db:generate:kalapix": "prisma generate --config prisma.config.kalapix.ts",
+    "db:generate:all": "pnpm db:generate:etebar && pnpm db:generate:payroll && pnpm db:generate:ai-print && pnpm db:generate:aatilis && pnpm db:generate:mizban && pnpm db:generate:vakil-yar && pnpm db:generate:kalapix",
     "db:migrate:etebar": "prisma migrate dev --config prisma.config.etebar.ts --name",
     "db:migrate:payroll": "prisma migrate dev --config prisma.config.payroll.ts --name",
     "db:migrate:mizban": "prisma migrate dev --config prisma.config.mizban.ts --name",
@@ -34,7 +35,9 @@
     "db:seed:vakil-yar": "tsx prisma/vakil-yar/seed.ts",
     "db:migrate:aatilis": "prisma migrate dev --config prisma.config.aatilis.ts --name",
     "db:push:aatilis": "prisma db push --config prisma.config.aatilis.ts",
-    "db:seed:aatilis": "tsx prisma/aatilis/seed.ts"
+    "db:seed:aatilis": "tsx prisma/aatilis/seed.ts",
+    "db:push:kalapix": "prisma db push --config prisma.config.kalapix.ts",
+    "db:migrate:kalapix": "prisma migrate dev --config prisma.config.kalapix.ts --name"
   },
   "dependencies": {
     "@prisma/adapter-pg": "*",

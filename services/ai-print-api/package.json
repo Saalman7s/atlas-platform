@@ -21,6 +21,8 @@
     "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "dependencies": {
+    "@atlas/nestjs": "workspace:*",
+    "@atlas/crypto": "workspace:*",
     "@aipp/ai-providers": "workspace:*",
     "@aipp/core": "workspace:*",
     "@aipp/image-pipeline": "workspace:*",

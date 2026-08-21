@@ -2,8 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
-import { createRateLimitMiddleware } from './common/rate-limit.middleware';
-import { StructuredLoggerService } from './common/structured-logger.service';
+import { createRateLimitMiddleware, StructuredLoggerService } from '@atlas/nestjs';
 import { loadEnvironmentVariables } from './env.loader';
 
 async function bootstrap(): Promise<void> {
