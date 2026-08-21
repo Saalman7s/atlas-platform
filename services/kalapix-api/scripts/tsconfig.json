@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "target": "ES2023",
+    "skipLibCheck": true,
+    "strictNullChecks": true,
+    "noEmit": true
+  },
+  "include": ["migrate-from-sqlite.ts", "verify-migration.ts"],
+  "exclude": ["../node_modules"]
+}

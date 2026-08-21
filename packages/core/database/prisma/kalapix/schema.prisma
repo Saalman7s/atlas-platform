@@ -6,3 +6,354 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// ---------------------------------------------------------------------------
+// زیرسیستم تاکسونومی — جایگزین category_tree/category_map با مدل عمومی
+// ---------------------------------------------------------------------------
+
+model TaxonomyTerm {
+  id        Int      @id @default(autoincrement())
+  tenantId  String   @default("default")
+  kind      String   // 'category' | 'brand' | ...
+  parentId  Int?
+  nameFa    String   @default("")
+  rawTitle  String   @default("")
+  slug      String   @default("")
+  fullPath  String   @default("")
+  level     Int      @default(0)
+  source    String   @default("") // 'wecobox' | 'manual' | 'snapp'
+  sourceUrl String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  parent       TaxonomyTerm?  @relation("termChildren", fields: [parentId], references: [id])
+  children     TaxonomyTerm[] @relation("termChildren")
+  taxonomyMaps TaxonomyMap[]
+  productTerms ProductTerm[]
+
+  @@index([tenantId, kind])
+  @@index([kind, parentId])
+  @@map("taxonomy_terms")
+}
+
+model TaxonomyMap {
+  id             Int      @id @default(autoincrement())
+  siteId         Int
+  kind           String   // باید با TaxonomyTerm.kind یکسان باشد
+  wcTermId       Int      @default(0)
+  wcTermName     String   @default("")
+  taxonomyTermId Int
+  createdAt      DateTime @default(now())
+
+  site         Site         @relation(fields: [siteId], references: [id])
+  taxonomyTerm TaxonomyTerm @relation(fields: [taxonomyTermId], references: [id])
+
+  @@unique([siteId, kind, taxonomyTermId])
+  @@map("taxonomy_maps")
+}
+
+// انتساب چندبه‌چند محصول به نود تاکسونومی
+model ProductTerm {
+  productId      Int
+  taxonomyTermId Int
+
+  product      Product      @relation(fields: [productId], references: [id])
+  taxonomyTerm TaxonomyTerm @relation(fields: [taxonomyTermId], references: [id])
+
+  @@id([productId, taxonomyTermId])
+  @@map("product_terms")
+}
+
+// ---------------------------------------------------------------------------
+// جداول اصلی
+// ---------------------------------------------------------------------------
+
+model Site {
+  id              Int      @id @default(autoincrement())
+  tenantId        String   @default("default")
+  name            String   @unique
+  domain          String
+  wpUrl           String
+  wcKey           String   @default("")
+  wcSecret        String   @default("") // رمزنگاری‌شده با @atlas/crypto (پیشوند encv1:)
+  wpUser          String   @default("")
+  wpAppPassword   String   @default("") // رمزنگاری‌شده با @atlas/crypto (پیشوند encv1:)
+  skuSource       String   @default("code")
+  storeExcel      String   @default("")
+  active          Boolean  @default(true)
+  wcProductCount  Int      @default(0)
+  wcNoBarcode     Int      @default(0)
+  snappLat        String   @default("36.288779")
+  snappLong       String   @default("59.572792")
+  placeholderPath String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  storeProducts StoreProduct[]
+  syncStatuses  SyncStatus[]
+  taxonomyMaps  TaxonomyMap[]
+
+  @@index([tenantId])
+  @@map("sites")
+}
+
+model Product {
+  id               Int      @id @default(autoincrement())
+  tenantId         String   @default("default")
+  barcode          String
+  name             String   @default("")
+  nameNormalized   String   @default("")
+  rawCategory      String   @default("") // متن آزاد اصلی — FK واقعی در product_terms
+  subcategory      String   @default("")
+  rawBrand         String   @default("") // متن آزاد اصلی — FK واقعی در product_terms
+  version          String   @default("") // ادغام: version + source_version
+  sourceFile       String   @default("")
+  rawData          Json     @default("{}")
+  isDuplicate      Boolean  @default(false)
+  description      String   @default("")
+  snappCategory    String   @default("")
+  snappSubcategory String   @default("")
+  snappEntity      String   @default("")
+  snappId          Int      @default(0)
+  snappConfirmed   Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  matches      Match[]
+  productTerms ProductTerm[]
+
+  @@unique([barcode, tenantId])
+  @@index([tenantId])
+  @@index([barcode])
+  @@map("products")
+}
+
+model Image {
+  id             Int      @id @default(autoincrement())
+  tenantId       String   @default("default")
+  filename       String
+  filepath       String   @unique // نگه داشته می‌شود تا فاز ۲ (rollback)
+  storageKey     String   @default("") // کلید MinIO — پر می‌شود در فاز ۲
+  folder         String   @default("")
+  version        String   @default("")
+  category       String   @default("")
+  fileSize       Int      @default(0)
+  width          Int      @default(0)
+  height         Int      @default(0)
+  sha256Hash     String   @default("") // ادغام: sha256_hash + file_hash
+  perceptualHash String   @default("") // فاز ۶
+  extension      String   @default("")
+  barcode        String   @default("")
+  source         String   @default("local")
+  verified       Boolean  @default(true)
+  imageVersion   Int      @default(1)
+  isDuplicate    Boolean  @default(false)
+  duplicateOf    Int?
+  optimizedPath  String   @default("")
+  webpPath       String   @default("")
+  thumbPath      String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  matches      Match[]
+  syncStatuses SyncStatus[]
+  candidates   ImageCandidate[]
+
+  @@index([tenantId])
+  @@index([barcode])
+  @@map("images")
+}
+
+model Match {
+  id         Int      @id @default(autoincrement())
+  productId  Int
+  imageId    Int
+  method     String   @default("") // ادغام: method + match_method
+  confidence Float    @default(0.0)
+  slot       Int      @default(1)
+  isVerified Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id])
+  image   Image   @relation(fields: [imageId], references: [id])
+
+  @@unique([productId, imageId])
+  @@map("matches")
+}
+
+model Issue {
+  id        Int      @id @default(autoincrement())
+  severity  String   @default("WARNING")
+  category  String   @default("")
+  message   String   @default("")
+  barcode   String   @default("") // ادغام: barcode + related_barcode
+  details   String   @default("") // ادغام: data + details (JSON string)
+  resolved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([barcode])
+  @@map("issues")
+}
+
+model StoreProduct {
+  id            Int       @id @default(autoincrement())
+  siteId        Int
+  sku           String
+  barcode       String
+  name          String    @default("")
+  price         String    @default("")
+  wpProductId   Int       @default(0)
+  customImage   String    @default("")
+  livePrice     Int       @default(0)
+  livePriceAt   DateTime?
+  mahakCreated  String    @default("")
+  mahakModified String    @default("")
+  createdAt     DateTime  @default(now())
+
+  site         Site         @relation(fields: [siteId], references: [id])
+  syncStatuses SyncStatus[]
+  snappMatch   SnappMatch?
+
+  @@unique([siteId, sku])
+  @@index([barcode])
+  @@map("store_products")
+}
+
+model SyncStatus {
+  id             Int       @id @default(autoincrement())
+  siteId         Int
+  storeProductId Int
+  imageId        Int?
+  wpMediaId      Int       @default(0)
+  slot           Int       @default(1)
+  syncedVersion  Int       @default(0)
+  status         String    @default("pending")
+  lastSynced     DateTime?
+  errorMessage   String    @default("")
+  createdAt      DateTime  @default(now())
+
+  site         Site         @relation(fields: [siteId], references: [id])
+  storeProduct StoreProduct @relation(fields: [storeProductId], references: [id])
+  image        Image?       @relation(fields: [imageId], references: [id])
+
+  @@unique([siteId, storeProductId, slot])
+  @@map("sync_statuses")
+}
+
+model SkuMap {
+  id             Int      @id @default(autoincrement())
+  tenantId       String   @default("default")
+  sku            String
+  barcode        String
+  name           String   @default("")
+  price          String   @default("")
+  hasImage       Boolean  @default(false)
+  imageCount     Int      @default(0)
+  wpSynced       Boolean  @default(false)
+  snappProductId Int?
+  createdAt      DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([barcode])
+  @@map("sku_map")
+}
+
+model SnappProduct {
+  id               Int      @id @default(autoincrement())
+  snappId          Int      @unique
+  title            String   @default("")
+  brandId          Int      @default(0)
+  brandTitle       String   @default("")
+  categoryId       Int      @default(0)
+  categoryTitle    String   @default("")
+  categorySlug     String   @default("")
+  subcategoryId    Int      @default(0)
+  subcategoryTitle String   @default("")
+  subcategorySlug  String   @default("")
+  productEntity    String   @default("")
+  description      String   @default("")
+  imageUrl         String   @default("")
+  imageThumbUrl    String   @default("")
+  minPrice         Int      @default(0)
+  vendorCode       String   @default("")
+  rawJson          Json     @default("{}")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  snappMatches SnappMatch[]
+
+  @@map("snapp_products")
+}
+
+model SnappMatch {
+  id             Int       @id @default(autoincrement())
+  storeProductId Int       @unique
+  snappProductId Int
+  matchScore     Float     @default(0.0)
+  matchMethod    String    @default("manual")
+  status         String    @default("pending")
+  confirmedAt    DateTime?
+  rejectedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  storeProduct StoreProduct @relation(fields: [storeProductId], references: [id])
+  snappProduct SnappProduct @relation(fields: [snappProductId], references: [id])
+
+  @@map("snapp_matches")
+}
+
+model ImageCandidate {
+  id           Int       @id @default(autoincrement())
+  barcode      String
+  rank         Int
+  sourceType   String    @default("top3")
+  url          String    @default("")
+  filepath     String    @default("")
+  storageKey   String    @default("") // کلید MinIO — پر می‌شود در فاز ۲
+  width        Int       @default(0)
+  height       Int       @default(0)
+  status       String    @default("pending")
+  selectable   Boolean   @default(true)
+  approvedAt   DateTime?
+  snappMatchId Int       @default(0)
+  imageId      Int?
+  createdAt    DateTime  @default(now())
+
+  image Image? @relation(fields: [imageId], references: [id])
+
+  @@index([barcode])
+  @@map("image_candidates")
+}
+
+model OperationLog {
+  id        Int      @id @default(autoincrement())
+  siteId    Int      @default(0) // ۰ = بدون سایت مشخص؛ FK عمداً ندارد چون داده‌های قدیمی siteId=0 دارند
+  action    String
+  target    String   @default("")
+  status    String   @default("")
+  details   String   @default("")
+  createdAt DateTime @default(now())
+
+  @@map("operation_logs")
+}
+
+model ProcessingState {
+  key       String   @id
+  value     String   @default("")
+  updatedAt DateTime @updatedAt
+
+  @@map("processing_state")
+}
+
+model WpSyncLog {
+  id          Int      @id @default(autoincrement())
+  barcode     String   @default("")
+  wpProductId Int      @default(0)
+  wpImageId   Int      @default(0)
+  action      String   @default("")
+  status      String   @default("")
+  details     String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@map("wp_sync_log")
+}

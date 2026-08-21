@@ -9,6 +9,7 @@ allowBuilds:
   '@nestjs/core': true
   '@prisma/client': true
   '@prisma/engines': false
+  better-sqlite3: true
   cpu-features: true
   esbuild: true
   msgpackr-extract: true
@@ -27,6 +28,7 @@ allowBuilds:
 # postinstall has nothing useful to do — skip it entirely.
 onlyBuiltDependencies:
   - '@prisma/client'
+  - better-sqlite3
   - esbuild
   - prisma
   - sharp

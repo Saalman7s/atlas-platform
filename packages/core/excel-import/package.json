@@ -8,6 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@atlas/persian-text": "workspace:*",
     "xlsx": "^0.18.5"
   },
   "peerDependencies": {
