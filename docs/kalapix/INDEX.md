@@ -1,0 +1,23 @@
+# KalaPix — فهرست مستندات
+
+## 📖 شروع سریع
+
+- **معرفی و tech stack؟** → [`README.md`](./README.md)
+- **الان کجا هستیم و کار بعدی چیست؟** → [`ROADMAP.md`](./ROADMAP.md)
+- **چرا این معماری؟ تصمیمات؟** → [`MIGRATION_PLAN.md`](./MIGRATION_PLAN.md)
+- **چه چیزی ساخته شده؟ (جزئیات فنی)** → [`CHANGELOG.md`](./CHANGELOG.md)
+- **Prisma migrations** → [`../core/DATABASE_MIGRATIONS.md`](../core/DATABASE_MIGRATIONS.md)
+
+## 📁 ساختار مستندات
+
+| فایل | توضیح |
+|---|---|
+| [`README.md`](./README.md) | معرفی، tech stack، شروع سریع، جدول وضعیت فازها |
+| [`ROADMAP.md`](./ROADMAP.md) | وضعیت هر فاز: تکمیل‌شده، در جریان، بعدی |
+| [`MIGRATION_PLAN.md`](./MIGRATION_PLAN.md) | پلن کامل مهاجرت — معماری، نگاشت ماژول‌ها، پاک‌سازی اسکیما، ریسک‌ها |
+| [`CHANGELOG.md`](./CHANGELOG.md) | تاریخچهٔ تغییرات با جزئیات فنی هر فاز |
+| [`PHASE0_PROMPT.md`](./PHASE0_PROMPT.md) | پرامپت راه‌اندازی فاز ۰ (مرجع) |
+
+---
+
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۵/۳۰

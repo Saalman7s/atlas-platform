@@ -15,7 +15,8 @@
     "lint": "eslint \"{src}/**/*.ts\" --fix",
     "typecheck": "tsc --noEmit",
     "migrate:sqlite": "tsx scripts/migrate-from-sqlite.ts",
-    "verify:sqlite": "tsx scripts/verify-migration.ts"
+    "verify:sqlite": "tsx scripts/verify-migration.ts",
+    "upload:images": "tsx scripts/upload-images-to-minio.ts"
   },
   "dependencies": {
     "@atlas/nestjs": "workspace:*",
@@ -23,6 +24,8 @@
     "@atlas/jobs": "workspace:*",
     "@atlas/database": "workspace:*",
     "@atlas/persian-text": "workspace:*",
+    "@atlas/s3": "workspace:*",
+    "@atlas/images": "workspace:*",
     "better-sqlite3": "^11.10.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/core": "^11.0.1",

@@ -18,6 +18,7 @@ import Database from 'better-sqlite3'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/kalapix-client'
 import { AesGcmService } from '@atlas/crypto'
+import pg from 'pg'
 import 'dotenv/config'
 
 const SQLITE_PATH = process.env['SQLITE_PATH'] ?? '/home/saeed/projects/kalapix/kalapix_output/kalapix_backup_pre_bulk_reject_20260720_210420.db'
@@ -64,6 +65,43 @@ async function resetSequence(prisma: PrismaClient, tableName: string, idColumn =
   )
 }
 
+/**
+ * bulk insert با raw SQL — INSERT ... ON CONFLICT DO NOTHING
+ * برای جداول سنگین جایگزین prisma.$transaction([upsert, ...]) می‌شود.
+ * cols: نام ستون‌ها
+ * casts: cast اختیاری per-column مثل '::jsonb' (رشتهٔ خالی = بدون cast)
+ * rowFn: تبدیل هر ردیف SQLite به آرایه مقادیر با همان ترتیب cols
+ */
+async function bulkInsert<T>(
+  pool: pg.Pool,
+  table: string,
+  cols: string[],
+  casts: string[],
+  rows: T[],
+  rowFn: (r: T) => unknown[],
+  batchSize = 500,
+  label = table,
+): Promise<void> {
+  if (!rows.length) return
+  const colList = cols.map((c) => `"${c}"`).join(', ')
+  for (let i = 0; i < rows.length; i += batchSize) {
+    const batch = rows.slice(i, i + batchSize)
+    const values: unknown[] = []
+    const placeholders = batch.map((r) => {
+      const vals = rowFn(r)
+      const start = values.length + 1
+      values.push(...vals)
+      return `(${vals.map((_, j) => `$${start + j}${casts[j] ?? ''}`).join(', ')})`
+    })
+    await pool.query(
+      `INSERT INTO "${table}" (${colList}) VALUES ${placeholders.join(', ')} ON CONFLICT DO NOTHING`,
+      values,
+    )
+    process.stdout.write(`  ${label}: ${Math.min(i + batchSize, rows.length)}/${rows.length}\r`)
+  }
+  console.log()
+}
+
 // ---------------------------------------------------------------------------
 // main
 // ---------------------------------------------------------------------------
@@ -74,32 +112,34 @@ async function main() {
   console.log()
 
   const sqlite = new Database(SQLITE_PATH, { readonly: true })
+  const pool = new pg.Pool({ connectionString: DB_URL! })
   const prisma = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: DB_URL! }),
+    adapter: new PrismaPg(pool),
   })
 
   try {
     await migrateSites(sqlite, prisma)
-    await migrateProducts(sqlite, prisma)
-    await migrateImages(sqlite, prisma)
+    const productIdRemap = await migrateProducts(sqlite, prisma, pool)
+    await migrateImages(sqlite, pool, prisma)
     await migrateSnappProducts(sqlite, prisma)
-    await migrateStoreProducts(sqlite, prisma)
+    await migrateStoreProducts(sqlite, pool, prisma)
     await migrateSkuMap(sqlite, prisma)
-    await migrateMatches(sqlite, prisma)
-    await migrateSyncStatuses(sqlite, prisma)
+    await migrateMatches(sqlite, pool, prisma, productIdRemap)
+    await migrateSyncStatuses(sqlite, pool, prisma)
     await migrateSnappMatches(sqlite, prisma)
-    await migrateImageCandidates(sqlite, prisma)
+    await migrateImageCandidates(sqlite, pool, prisma)
     await migrateIssues(sqlite, prisma)
     await migrateOperationLogs(sqlite, prisma)
     await migrateProcessingState(sqlite, prisma)
     await migrateWpSyncLog(sqlite, prisma)
     await migrateCategoryTree(sqlite, prisma)
-    await normalizeBrands(sqlite, prisma)
+    await normalizeBrands(sqlite, prisma, productIdRemap)
 
     console.log('\n✅ مهاجرت کامل شد.')
   } finally {
     sqlite.close()
     await prisma.$disconnect()
+    await pool.end()
   }
 }
 
@@ -144,99 +184,109 @@ async function migrateSites(db: Database.Database, prisma: PrismaClient) {
   await resetSequence(prisma as unknown as PrismaClient, 'sites')
 }
 
-async function migrateProducts(db: Database.Database, prisma: PrismaClient) {
-  const rows = db.prepare('SELECT * FROM products').all() as Record<string, unknown>[]
-  console.log(`products: ${rows.length} ردیف`)
-  if (!rows.length) return
+async function migrateProducts(
+  db: Database.Database,
+  prisma: PrismaClient,
+  pool: pg.Pool,
+): Promise<Map<number, number>> {
+  const allRows = db.prepare('SELECT * FROM products ORDER BY id ASC').all() as Record<string, unknown>[]
+  console.log(`products: ${allRows.length} ردیف`)
 
-  const BATCH = 500
-  for (let i = 0; i < rows.length; i += BATCH) {
-    const batch = rows.slice(i, i + BATCH)
-    await prisma.$transaction(
-      batch.map((r) => {
-        // ادغام version/source_version — هر کدام که پر است
-        const version = nullStr(r['version']) || nullStr(r['source_version'])
-        let rawData = {}
-        try { rawData = JSON.parse(nullStr(r['raw_data']) || '{}') } catch { /* */ }
+  // dedup: بارکدهای تکراری در SQLite — اولین (کمترین id) را نگه می‌داریم
+  // Map: barcode → surviving product id
+  const barcodeToSurvivor = new Map<string, number>()
+  // Map: removed product id → surviving product id (برای رمپ FK ها)
+  const productIdRemap = new Map<number, number>()
 
-        return prisma.product.upsert({
-          where: { id: Number(r['id']) },
-          create: {
-            id: Number(r['id']),
-            barcode: nullStr(r['barcode']),
-            name: nullStr(r['name']),
-            nameNormalized: nullStr(r['name_normalized']),
-            rawCategory: nullStr(r['category']),
-            subcategory: nullStr(r['subcategory']),
-            rawBrand: nullStr(r['brand']),
-            version,
-            sourceFile: nullStr(r['source_file']),
-            rawData: rawData as never,
-            isDuplicate: nullBool(r['is_duplicate']),
-            description: nullStr(r['description']),
-            // snapp_brand حذف می‌شود (یکسان با brand)
-            snappCategory: nullStr(r['snapp_category']),
-            snappSubcategory: nullStr(r['snapp_subcategory']),
-            snappEntity: nullStr(r['snapp_entity']),
-            snappId: nullInt(r['snapp_id']),
-            snappConfirmed: nullBool(r['snapp_confirmed']),
-            createdAt: nullDateTime(r['created_at']) ?? new Date(),
-            updatedAt: nullDateTime(r['updated_at']) ?? new Date(),
-          },
-          update: {},
-        })
-      })
-    )
-    process.stdout.write(`  products: ${Math.min(i + BATCH, rows.length)}/${rows.length}\r`)
+  const rows: Record<string, unknown>[] = []
+  for (const r of allRows) {
+    const barcode = nullStr(r['barcode'])
+    const id = Number(r['id'])
+    if (barcodeToSurvivor.has(barcode)) {
+      productIdRemap.set(id, barcodeToSurvivor.get(barcode)!)
+    } else {
+      barcodeToSurvivor.set(barcode, id)
+      rows.push(r)
+    }
   }
-  console.log()
+  if (rows.length < allRows.length) {
+    console.log(`  ⚠ ${allRows.length - rows.length} ردیف تکراری barcode حذف شد (رمپ FK ها ساخته شد)`)
+  }
+
+  if (!rows.length) return productIdRemap
+
+  const cols = ['id','tenantId','barcode','name','nameNormalized','rawCategory','subcategory','rawBrand','version','sourceFile','rawData','isDuplicate','description','snappCategory','snappSubcategory','snappEntity','snappId','snappConfirmed','createdAt','updatedAt']
+  const casts = Array(cols.length).fill('')
+  casts[10] = '::jsonb' // rawData
+
+  await bulkInsert(pool, 'products', cols, casts, rows, (r) => {
+    const version = nullStr(r['version']) || nullStr(r['source_version'])
+    let rawData = '{}'
+    try { rawData = JSON.stringify(JSON.parse(nullStr(r['raw_data']) || '{}')) } catch { /* */ }
+    return [
+      Number(r['id']),
+      'default',
+      nullStr(r['barcode']),
+      nullStr(r['name']),
+      nullStr(r['name_normalized']),
+      nullStr(r['category']),
+      nullStr(r['subcategory']),
+      nullStr(r['brand']),
+      version,
+      nullStr(r['source_file']),
+      rawData,
+      nullBool(r['is_duplicate']),
+      nullStr(r['description']),
+      nullStr(r['snapp_category']),
+      nullStr(r['snapp_subcategory']),
+      nullStr(r['snapp_entity']),
+      nullInt(r['snapp_id']),
+      nullBool(r['snapp_confirmed']),
+      nullDateTime(r['created_at']) ?? new Date(),
+      nullDateTime(r['updated_at']) ?? new Date(),
+    ]
+  }, 500, 'products')
+
   await resetSequence(prisma as unknown as PrismaClient, 'products')
+  return productIdRemap
 }
 
-async function migrateImages(db: Database.Database, prisma: PrismaClient) {
+async function migrateImages(db: Database.Database, pool: pg.Pool, prisma: PrismaClient) {
   const rows = db.prepare('SELECT * FROM images').all() as Record<string, unknown>[]
   console.log(`images: ${rows.length} ردیف`)
   if (!rows.length) return
 
-  const BATCH = 500
-  for (let i = 0; i < rows.length; i += BATCH) {
-    const batch = rows.slice(i, i + BATCH)
-    await prisma.$transaction(
-      batch.map((r) =>
-        prisma.image.upsert({
-          where: { id: Number(r['id']) },
-          create: {
-            id: Number(r['id']),
-            filename: nullStr(r['filename']),
-            filepath: nullStr(r['filepath']),
-            folder: nullStr(r['folder']),
-            version: nullStr(r['version']),
-            category: nullStr(r['category']),
-            fileSize: nullInt(r['file_size']),
-            width: nullInt(r['width']),
-            height: nullInt(r['height']),
-            // ادغام: sha256_hash مقدم؛ اگر خالی بود file_hash را بگیر
-            sha256Hash: nullStr(r['sha256_hash']) || nullStr(r['file_hash']),
-            extension: nullStr(r['extension']),
-            barcode: nullStr(r['barcode']),
-            source: nullStr(r['source']) || 'local',
-            verified: nullBool(r['verified']),
-            imageVersion: nullInt(r['image_version']) || 1,
-            isDuplicate: nullBool(r['is_duplicate']),
-            duplicateOf: r['duplicate_of'] ? Number(r['duplicate_of']) : null,
-            optimizedPath: nullStr(r['optimized_path']),
-            webpPath: nullStr(r['webp_path']),
-            thumbPath: nullStr(r['thumb_path']),
-            createdAt: nullDateTime(r['created_at']) ?? new Date(),
-            updatedAt: nullDateTime(r['updated_at']) ?? new Date(),
-          },
-          update: {},
-        })
-      )
-    )
-    process.stdout.write(`  images: ${Math.min(i + BATCH, rows.length)}/${rows.length}\r`)
-  }
-  console.log()
+  const cols = ['id','tenantId','filename','filepath','storageKey','folder','version','category','fileSize','width','height','sha256Hash','perceptualHash','extension','barcode','source','verified','imageVersion','isDuplicate','duplicateOf','optimizedPath','webpPath','thumbPath','createdAt','updatedAt']
+  const casts = Array(cols.length).fill('')
+
+  await bulkInsert(pool, 'images', cols, casts, rows, (r) => [
+    Number(r['id']),
+    'default',
+    nullStr(r['filename']),
+    nullStr(r['filepath']),
+    '', // storageKey — فاز ۲ پر می‌کند
+    nullStr(r['folder']),
+    nullStr(r['version']),
+    nullStr(r['category']),
+    nullInt(r['file_size']),
+    nullInt(r['width']),
+    nullInt(r['height']),
+    nullStr(r['sha256_hash']) || nullStr(r['file_hash']),
+    '', // perceptualHash — فاز ۶
+    nullStr(r['extension']),
+    nullStr(r['barcode']),
+    nullStr(r['source']) || 'local',
+    nullBool(r['verified']),
+    nullInt(r['image_version']) || 1,
+    nullBool(r['is_duplicate']),
+    r['duplicate_of'] ? Number(r['duplicate_of']) : null,
+    nullStr(r['optimized_path']),
+    nullStr(r['webp_path']),
+    nullStr(r['thumb_path']),
+    nullDateTime(r['created_at']) ?? new Date(),
+    nullDateTime(r['updated_at']) ?? new Date(),
+  ], 500, 'images')
+
   await resetSequence(prisma as unknown as PrismaClient, 'images')
 }
 
@@ -284,40 +334,30 @@ async function migrateSnappProducts(db: Database.Database, prisma: PrismaClient)
   await resetSequence(prisma as unknown as PrismaClient, 'snapp_products')
 }
 
-async function migrateStoreProducts(db: Database.Database, prisma: PrismaClient) {
+async function migrateStoreProducts(db: Database.Database, pool: pg.Pool, prisma: PrismaClient) {
   const rows = db.prepare('SELECT * FROM store_products').all() as Record<string, unknown>[]
   console.log(`store_products: ${rows.length} ردیف`)
   if (!rows.length) return
 
-  const BATCH = 500
-  for (let i = 0; i < rows.length; i += BATCH) {
-    const batch = rows.slice(i, i + BATCH)
-    await prisma.$transaction(
-      batch.map((r) =>
-        prisma.storeProduct.upsert({
-          where: { id: Number(r['id']) },
-          create: {
-            id: Number(r['id']),
-            siteId: nullInt(r['site_id']),
-            sku: nullStr(r['sku']),
-            barcode: nullStr(r['barcode']),
-            name: nullStr(r['name']),
-            price: nullStr(r['price']),
-            wpProductId: nullInt(r['wp_product_id']),
-            customImage: nullStr(r['custom_image']),
-            livePrice: nullInt(r['live_price']),
-            livePriceAt: nullDateTime(r['live_price_at']),
-            mahakCreated: nullStr(r['mahak_created']),
-            mahakModified: nullStr(r['mahak_modified']),
-            createdAt: nullDateTime(r['created_at']) ?? new Date(),
-          },
-          update: {},
-        })
-      )
-    )
-    process.stdout.write(`  store_products: ${Math.min(i + BATCH, rows.length)}/${rows.length}\r`)
-  }
-  console.log()
+  const cols = ['id','siteId','sku','barcode','name','price','wpProductId','customImage','livePrice','livePriceAt','mahakCreated','mahakModified','createdAt']
+  const casts = Array(cols.length).fill('')
+
+  await bulkInsert(pool, 'store_products', cols, casts, rows, (r) => [
+    Number(r['id']),
+    nullInt(r['site_id']),
+    nullStr(r['sku']),
+    nullStr(r['barcode']),
+    nullStr(r['name']),
+    nullStr(r['price']),
+    nullInt(r['wp_product_id']),
+    nullStr(r['custom_image']),
+    nullInt(r['live_price']),
+    nullDateTime(r['live_price_at']),
+    nullStr(r['mahak_created']),
+    nullStr(r['mahak_modified']),
+    nullDateTime(r['created_at']) ?? new Date(),
+  ], 500, 'store_products')
+
   await resetSequence(prisma as unknown as PrismaClient, 'store_products')
 }
 
@@ -354,71 +394,89 @@ async function migrateSkuMap(db: Database.Database, prisma: PrismaClient) {
   await resetSequence(prisma as unknown as PrismaClient, 'sku_map')
 }
 
-async function migrateMatches(db: Database.Database, prisma: PrismaClient) {
-  const rows = db.prepare('SELECT * FROM matches').all() as Record<string, unknown>[]
-  console.log(`matches: ${rows.length} ردیف`)
-  if (!rows.length) return
+async function migrateMatches(
+  db: Database.Database,
+  pool: pg.Pool,
+  prisma: PrismaClient,
+  productIdRemap: Map<number, number>,
+) {
+  const allRows = db.prepare('SELECT * FROM matches').all() as Record<string, unknown>[]
+  console.log(`matches: ${allRows.length} ردیف`)
+  if (!allRows.length) return
 
-  const BATCH = 1000
-  for (let i = 0; i < rows.length; i += BATCH) {
-    const batch = rows.slice(i, i + BATCH)
-    await prisma.$transaction(
-      batch.map((r) =>
-        prisma.match.upsert({
-          where: { id: Number(r['id']) },
-          create: {
-            id: Number(r['id']),
-            productId: nullInt(r['product_id']),
-            imageId: nullInt(r['image_id']),
-            // ادغام method/match_method — هر کدام پر باشد
-            method: nullStr(r['method']) || nullStr(r['match_method']),
-            confidence: Number(r['confidence']) || 0,
-            slot: nullInt(r['slot']) || 1,
-            isVerified: nullBool(r['is_verified']),
-            createdAt: nullDateTime(r['created_at']) ?? new Date(),
-          },
-          update: {},
-        })
-      )
-    )
-    process.stdout.write(`  matches: ${Math.min(i + BATCH, rows.length)}/${rows.length}\r`)
-  }
-  console.log()
+  // ساخت Set از image_id های معتبر در SQLite
+  const validImageIds = new Set<number>(
+    (db.prepare('SELECT id FROM images').all() as { id: number }[]).map((r) => r.id)
+  )
+  // ساخت Set از product_id های معتبر (بازمانده‌ها)
+  const validProductIds = new Set<number>(
+    (db.prepare('SELECT id FROM products ORDER BY id ASC').all() as { id: number }[])
+      .filter((r) => !productIdRemap.has(r.id))
+      .map((r) => r.id)
+  )
+  // همهٔ productId هایی که رمپ شده‌اند را هم به لیست معتبر اضافه می‌کنیم (survivor ها)
+  for (const survivorId of productIdRemap.values()) validProductIds.add(survivorId)
+
+  // رمپ product_id های حذف‌شده به product_id بازمانده
+  // از createMany با skipDuplicates استفاده می‌کنیم تا unique(productId,imageId) تداخل نکند
+  let skipped = 0
+  const remapped = allRows
+    .map((r) => {
+      const origProductId = nullInt(r['product_id'])
+      const productId = productIdRemap.get(origProductId) ?? origProductId
+      const imageId = nullInt(r['image_id'])
+      if (!validImageIds.has(imageId) || !validProductIds.has(productId)) {
+        skipped++
+        return null
+      }
+      return {
+        id: Number(r['id']),
+        productId,
+        imageId,
+        method: nullStr(r['method']) || nullStr(r['match_method']),
+        confidence: Number(r['confidence']) || 0,
+        slot: nullInt(r['slot']) || 1,
+        isVerified: nullBool(r['is_verified']),
+        createdAt: nullDateTime(r['created_at']) ?? new Date(),
+      }
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null)
+
+  if (skipped > 0) console.log(`  ⚠ ${skipped} match با FK غیرمعتبر حذف شد`)
+
+  const cols = ['id','productId','imageId','method','confidence','slot','isVerified','createdAt']
+  const casts = Array(cols.length).fill('')
+
+  await bulkInsert(pool, 'matches', cols, casts, remapped, (r) => [
+    r.id, r.productId, r.imageId, r.method, r.confidence, r.slot, r.isVerified, r.createdAt,
+  ], 1000, 'matches')
+  // ON CONFLICT DO NOTHING مراقب تکراری‌های (productId,imageId) است
+
   await resetSequence(prisma as unknown as PrismaClient, 'matches')
 }
 
-async function migrateSyncStatuses(db: Database.Database, prisma: PrismaClient) {
+async function migrateSyncStatuses(db: Database.Database, pool: pg.Pool, prisma: PrismaClient) {
   const rows = db.prepare('SELECT * FROM sync_status').all() as Record<string, unknown>[]
   console.log(`sync_status: ${rows.length} ردیف`)
   if (!rows.length) return
 
-  const BATCH = 500
-  for (let i = 0; i < rows.length; i += BATCH) {
-    const batch = rows.slice(i, i + BATCH)
-    await prisma.$transaction(
-      batch.map((r) =>
-        prisma.syncStatus.upsert({
-          where: { id: Number(r['id']) },
-          create: {
-            id: Number(r['id']),
-            siteId: nullInt(r['site_id']),
-            storeProductId: nullInt(r['store_product_id']),
-            imageId: r['image_id'] ? Number(r['image_id']) : null,
-            wpMediaId: nullInt(r['wp_media_id']),
-            slot: nullInt(r['slot']) || 1,
-            syncedVersion: nullInt(r['synced_version']),
-            status: nullStr(r['status']) || 'pending',
-            lastSynced: nullDateTime(r['last_synced']),
-            errorMessage: nullStr(r['error_message']),
-            createdAt: nullDateTime(r['created_at']) ?? new Date(),
-          },
-          update: {},
-        })
-      )
-    )
-    process.stdout.write(`  sync_statuses: ${Math.min(i + BATCH, rows.length)}/${rows.length}\r`)
-  }
-  console.log()
+  const cols = ['id','siteId','storeProductId','imageId','wpMediaId','slot','syncedVersion','status','lastSynced','errorMessage','createdAt']
+  const casts = Array(cols.length).fill('')
+
+  await bulkInsert(pool, 'sync_statuses', cols, casts, rows, (r) => [
+    Number(r['id']),
+    nullInt(r['site_id']),
+    nullInt(r['store_product_id']),
+    r['image_id'] ? Number(r['image_id']) : null,
+    nullInt(r['wp_media_id']),
+    nullInt(r['slot']) || 1,
+    nullInt(r['synced_version']),
+    nullStr(r['status']) || 'pending',
+    nullDateTime(r['last_synced']),
+    nullStr(r['error_message']),
+    nullDateTime(r['created_at']) ?? new Date(),
+  ], 500, 'sync_statuses')
+
   await resetSequence(prisma as unknown as PrismaClient, 'sync_statuses')
 }
 
@@ -453,40 +511,31 @@ async function migrateSnappMatches(db: Database.Database, prisma: PrismaClient) 
   await resetSequence(prisma as unknown as PrismaClient, 'snapp_matches')
 }
 
-async function migrateImageCandidates(db: Database.Database, prisma: PrismaClient) {
+async function migrateImageCandidates(db: Database.Database, pool: pg.Pool, prisma: PrismaClient) {
   const rows = db.prepare('SELECT * FROM image_candidates').all() as Record<string, unknown>[]
   console.log(`image_candidates: ${rows.length} ردیف`)
   if (!rows.length) return
 
-  const BATCH = 500
-  for (let i = 0; i < rows.length; i += BATCH) {
-    const batch = rows.slice(i, i + BATCH)
-    await prisma.$transaction(
-      batch.map((r) =>
-        prisma.imageCandidate.upsert({
-          where: { id: Number(r['id']) },
-          create: {
-            id: Number(r['id']),
-            barcode: nullStr(r['barcode']),
-            rank: nullInt(r['rank']),
-            sourceType: nullStr(r['source_type']) || 'top3',
-            url: nullStr(r['url']),
-            filepath: nullStr(r['filepath']),
-            width: nullInt(r['width']),
-            height: nullInt(r['height']),
-            status: nullStr(r['status']) || 'pending',
-            selectable: r['selectable'] !== null && r['selectable'] !== undefined ? nullBool(r['selectable']) : true,
-            approvedAt: nullDateTime(r['approved_at']),
-            snappMatchId: nullInt(r['snapp_match_id']),
-            createdAt: nullDateTime(r['created_at']) ?? new Date(),
-          },
-          update: {},
-        })
-      )
-    )
-    process.stdout.write(`  image_candidates: ${Math.min(i + BATCH, rows.length)}/${rows.length}\r`)
-  }
-  console.log()
+  const cols = ['id','barcode','rank','sourceType','url','filepath','storageKey','width','height','status','selectable','approvedAt','snappMatchId','createdAt']
+  const casts = Array(cols.length).fill('')
+
+  await bulkInsert(pool, 'image_candidates', cols, casts, rows, (r) => [
+    Number(r['id']),
+    nullStr(r['barcode']),
+    nullInt(r['rank']),
+    nullStr(r['source_type']) || 'top3',
+    nullStr(r['url']),
+    nullStr(r['filepath']),
+    '', // storageKey — فاز ۲ پر می‌کند
+    nullInt(r['width']),
+    nullInt(r['height']),
+    nullStr(r['status']) || 'pending',
+    r['selectable'] !== null && r['selectable'] !== undefined ? nullBool(r['selectable']) : true,
+    nullDateTime(r['approved_at']),
+    nullInt(r['snapp_match_id']),
+    nullDateTime(r['created_at']) ?? new Date(),
+  ], 500, 'image_candidates')
+
   await resetSequence(prisma as unknown as PrismaClient, 'image_candidates')
 }
 
@@ -618,9 +667,9 @@ interface CategoryTreeRow {
 interface CategoryMapRow {
   id: number
   site_id: number
-  category_id: number
-  wc_term_id: number
-  wc_term_name: string
+  category_tree_id: number  // نام واقعی ستون در SQLite
+  wc_category_id: number    // نام واقعی ستون در SQLite
+  wc_category_name: string  // نام واقعی ستون در SQLite
 }
 
 async function migrateCategoryTree(db: Database.Database, prisma: PrismaClient) {
@@ -655,20 +704,17 @@ async function migrateCategoryTree(db: Database.Database, prisma: PrismaClient) 
   const mapRows = db.prepare('SELECT * FROM category_map').all() as CategoryMapRow[]
   console.log(`category_map: ${mapRows.length} ردیف → taxonomy_maps (kind=category)`)
 
-  for (const r of mapRows) {
-    await prisma.taxonomyMap.upsert({
-      where: { id: r.id },
-      create: {
-        id: r.id,
-        siteId: r.site_id,
-        kind: 'category',
-        wcTermId: r.wc_term_id,
-        wcTermName: r.wc_term_name ?? '',
-        taxonomyTermId: r.category_id,
-      },
-      update: {},
-    })
-  }
+  await prisma.taxonomyMap.createMany({
+    data: mapRows.map((r) => ({
+      id: r.id,
+      siteId: r.site_id,
+      kind: 'category',
+      wcTermId: r.wc_category_id,
+      wcTermName: r.wc_category_name ?? '',
+      taxonomyTermId: r.category_tree_id,
+    })),
+    skipDuplicates: true,
+  })
   await resetSequence(prisma as unknown as PrismaClient, 'taxonomy_maps')
 }
 
@@ -676,7 +722,11 @@ async function migrateCategoryTree(db: Database.Database, prisma: PrismaClient) 
 // نرمال‌سازی ۲۵۰ برند متن‌آزاد → نودهای kind='brand' + product_term
 // ---------------------------------------------------------------------------
 
-async function normalizeBrands(db: Database.Database, prisma: PrismaClient) {
+async function normalizeBrands(
+  db: Database.Database,
+  prisma: PrismaClient,
+  productIdRemap: Map<number, number>,
+) {
   const rows = db.prepare(
     "SELECT DISTINCT brand FROM products WHERE brand IS NOT NULL AND brand != '' ORDER BY brand"
   ).all() as { brand: string }[]
@@ -700,7 +750,7 @@ async function normalizeBrands(db: Database.Database, prisma: PrismaClient) {
     brandIdMap.set(brand, term.id)
   }
 
-  // ساخت product_term برای هر محصول
+  // ساخت product_term برای هر محصول — رمپ product_id های حذف‌شده
   const products = db.prepare(
     "SELECT id, brand FROM products WHERE brand IS NOT NULL AND brand != ''"
   ).all() as { id: number; brand: string }[]
@@ -710,7 +760,8 @@ async function normalizeBrands(db: Database.Database, prisma: PrismaClient) {
     .map((p) => {
       const termId = brandIdMap.get(p.brand.trim())
       if (!termId) return null
-      return { productId: p.id, taxonomyTermId: termId }
+      const productId = productIdRemap.get(p.id) ?? p.id
+      return { productId, taxonomyTermId: termId }
     })
     .filter(Boolean) as { productId: number; taxonomyTermId: number }[]
 
