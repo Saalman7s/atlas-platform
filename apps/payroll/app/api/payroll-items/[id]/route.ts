@@ -80,3 +80,41 @@ export async function PATCH(
     return NextResponse.json({ error: 'Failed to update' }, { status: 500 })
   }
 }
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await getServerSession(authOptions)
+    if (!session?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    if (!['SUPER_ADMIN', 'ADMIN'].includes(session.user.role)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    const { id } = await params
+
+    const item = await prisma.payrollItem.findUnique({
+      where: { id },
+      select: { monthlyPayroll: { select: { status: true } } },
+    })
+
+    if (!item) {
+      return NextResponse.json({ error: 'فیش حقوقی یافت نشد' }, { status: 404 })
+    }
+
+    if (item.monthlyPayroll.status !== 'draft') {
+      return NextResponse.json({ error: 'حذف فیش فقط در وضعیت پیش‌نویس امکان‌پذیر است' }, { status: 400 })
+    }
+
+    await prisma.payrollItem.delete({ where: { id } })
+
+    return NextResponse.json({ success: true, message: 'فیش حقوقی حذف شد' })
+  } catch (error) {
+    console.error('Delete payroll item error:', error)
+    return NextResponse.json({ error: 'Failed to delete' }, { status: 500 })
+  }
+}

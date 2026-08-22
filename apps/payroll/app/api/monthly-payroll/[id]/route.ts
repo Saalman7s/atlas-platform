@@ -64,21 +64,71 @@ export async function PATCH(
 
   const { id } = await params
   const body = await req.json()
-  const { status } = body
+  const { status, month, year } = body
 
+  const existing = await prisma.monthlyPayroll.findUnique({
+    where: { id },
+    select: { status: true, contractId: true, month: true, year: true },
+  })
+
+  if (!existing) {
+    return NextResponse.json({ error: 'حقوق ماهانه یافت نشد' }, { status: 404 })
+  }
+
+  // Handle month/year edit — only allowed when draft
+  if (month !== undefined || year !== undefined) {
+    if (existing.status !== 'draft') {
+      return NextResponse.json({ error: 'ویرایش ماه/سال فقط در وضعیت پیش‌نویس امکان‌پذیر است' }, { status: 400 })
+    }
+
+    const newMonth = month ?? existing.month
+    const newYear = year ?? existing.year
+
+    if (!Number.isInteger(newMonth) || newMonth < 1 || newMonth > 12) {
+      return NextResponse.json({ error: 'ماه نامعتبر است (۱ تا ۱۲)' }, { status: 400 })
+    }
+    if (!Number.isInteger(newYear) || newYear < 1390 || newYear > 1420) {
+      return NextResponse.json({ error: 'سال نامعتبر است' }, { status: 400 })
+    }
+
+    // Check unique constraint (contractId, month, year) — exclude self
+    const duplicate = await prisma.monthlyPayroll.findFirst({
+      where: { contractId: existing.contractId, month: newMonth, year: newYear, id: { not: id } },
+    })
+    if (duplicate) {
+      return NextResponse.json({ error: 'حقوق این ماه/سال برای این پیمان قبلاً ثبت شده است' }, { status: 409 })
+    }
+
+    const updated = await prisma.monthlyPayroll.update({
+      where: { id },
+      data: { month: newMonth, year: newYear },
+      include: {
+        contract: { select: { id: true, name: true, contractNumber: true, province: true, city: true } },
+        _count: { select: { payrollItems: true } },
+      },
+    })
+    return NextResponse.json({ data: updated })
+  }
+
+  // Handle status change
   if (!status || !['draft', 'finalized', 'paid'].includes(status)) {
     return NextResponse.json({ error: 'وضعیت نامعتبر است' }, { status: 400 })
   }
 
+  const updateData: Record<string, unknown> = { status }
+  if (status === 'finalized') {
+    updateData.finalizedAt = new Date()
+    updateData.finalizedBy = session.user.id
+  }
+  // Reverting to draft clears finalization info
+  if (status === 'draft') {
+    updateData.finalizedAt = null
+    updateData.finalizedBy = null
+  }
+
   const monthlyPayroll = await prisma.monthlyPayroll.update({
     where: { id },
-    data: {
-      status,
-      ...(status === 'finalized' && {
-        finalizedAt: new Date(),
-        finalizedBy: session.user.id,
-      }),
-    },
+    data: updateData,
     include: {
       contract: {
         select: { id: true, name: true, contractNumber: true, province: true, city: true },
