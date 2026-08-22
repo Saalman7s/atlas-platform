@@ -12,6 +12,10 @@
 | Import تصویری حقوق (Task 2E) | استخراج ZIP، ردیابی فایل‌های ناهم‌خوان، قواعد نمایش | `tasks/V2.md` تسک 2E، `tasks/todo/PHASE2_COMPLETE.md` |
 | بک‌اند مدیریت ستون سفارشی | مدل `PayrollColumnConfig`، نمایش per-MonthlyPayroll، API | `tasks/todo/PHASE2_COMPLETE.md`، `tasks/todo/SESSION3_PROGRESS.md` (۸۵٪ تکمیل) |
 | لاگین پورتال + OTP | فعال ولی هنوز با موبایل (تغییر به کد ملی هنوز پابرجاست — پایین را ببینید) | `tasks/MVP_PLAN.md` |
+| حذف فیش یک پرسنل / کل دوره | `DELETE /api/payroll-items/[id]`، UI با دیالوگ تأیید، فقط در `draft` | `CHANGELOG.md` [2026-08-22] |
+| افزودن پرسنل به ماه موجود | `POST /api/payroll-items`، دیالوگ انتخاب پرسنل + فیلدهای مالی، فقط در `draft` | `CHANGELOG.md` [2026-08-22] |
+| ویرایش ماه/سال دوره | `PATCH /api/monthly-payroll/[id]` با بررسی یکتایی، فقط در `draft` | `CHANGELOG.md` [2026-08-22] |
+| برگشت به پیش‌نویس | تغییر وضعیت از `finalized`/`paid` به `draft` از پنل عملیات | `CHANGELOG.md` [2026-08-22] |
 
 ## 🔲 کار بعدی
 
@@ -33,4 +37,4 @@
 
 ---
 
-**آخرین به‌روزرسانی:** ۱۴۰۵/۰۴/۱۸
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۶/۰۱
