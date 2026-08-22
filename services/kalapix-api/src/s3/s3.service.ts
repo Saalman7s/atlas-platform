@@ -36,4 +36,17 @@ export class KalapixS3Service {
       expirySeconds: 3600,
     });
   }
+
+  async uploadBuffer(
+    storageKey: string,
+    buffer: Buffer,
+    contentType?: string,
+  ): Promise<void> {
+    await this.client.upload({
+      bucket: KALAPIX_IMAGES_BUCKET,
+      fileName: storageKey,
+      file: buffer,
+      contentType,
+    });
+  }
 }

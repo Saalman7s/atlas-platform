@@ -9,4 +9,5 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'محصولات', path: '/products', icon: 'barcode' },
   { title: 'تصاویر', path: '/images', icon: 'picture' },
   { title: 'کاندیداها', path: '/candidates', icon: 'file-search' },
+  { title: 'تطبیق‌های اسنپ', path: '/snapp-matches', icon: 'check-circle' },
 ]

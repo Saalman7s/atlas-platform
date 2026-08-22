@@ -117,3 +117,26 @@ export interface KalapixCandidate {
   productName: string | null
   imageUrl: string | null
 }
+
+export interface KalapixSnappMatch {
+  id: number
+  matchScore: number
+  matchMethod: string
+  status: string
+  createdAt: string
+  storeProductId: number
+  sku: string
+  barcode: string
+  wcName: string
+  siteId: number
+  snappId: number
+  snappTitle: string
+  brandTitle: string
+  categoryTitle: string
+  subcategoryTitle: string
+  productEntity: string
+  description: string
+  imageUrl: string
+  minPrice: number
+  vendorCode: string
+}

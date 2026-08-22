@@ -5,6 +5,11 @@ import { KalapixS3Service } from '../s3/s3.service';
 import { toSkipTake } from '../common/pagination-query.dto';
 import { CandidatesQueryDto } from './dto/candidates-query.dto';
 import { PaginationQueryDto } from '../common/pagination-query.dto';
+import { downloadImage } from '../common/download-image';
+import { enqueueSyncForBarcode } from '../common/enqueue-sync';
+import { confirmSnappMatchCore } from '../snapp-matches/snapp-match.util';
+
+type Tx = Prisma.TransactionClient;
 
 @Injectable()
 export class CandidatesService {
@@ -63,5 +68,189 @@ export class CandidatesService {
     );
 
     return { items, total, page, limit };
+  }
+
+  /** Port of Python's approve_candidates() + _enqueue_sync_for_barcode(). */
+  async approve(barcode: string, rawCandidateIds: number[]): Promise<{ ok: boolean; imageIds: number[]; error?: string }> {
+    const candidateIds = rawCandidateIds.slice(0, 2);
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      await tx.imageCandidate.updateMany({
+        where: { barcode, status: 'pending' },
+        data: { status: 'rejected' },
+      });
+      await tx.imageCandidate.updateMany({
+        where: { id: { in: candidateIds } },
+        data: { status: 'approved', approvedAt: new Date() },
+      });
+
+      const approved = await tx.imageCandidate.findMany({
+        where: { barcode, status: 'approved', id: { in: candidateIds } },
+        orderBy: { rank: 'asc' },
+      });
+
+      if (approved.length === 0) {
+        // fallback: candidateIds refer directly to unverified images (no
+        // real ImageCandidate rows) — the "fake candidate" case from
+        // ImageCandidateRepo.get_pending()'s synthesized fallback rows.
+        const imgRows = await tx.image.findMany({
+          where: { id: { in: candidateIds }, barcode, verified: false },
+          select: { id: true },
+        });
+        if (imgRows.length === 0) {
+          return { ok: false, imageIds: [], error: 'کاندیدا یافت نشد' };
+        }
+        const imageIds = imgRows.map((r) => r.id);
+        await tx.image.updateMany({
+          where: { id: { in: imageIds } },
+          data: { verified: true, updatedAt: new Date() },
+        });
+        return { ok: true, imageIds };
+      }
+
+      const imageIds: number[] = [];
+      for (let slotIdx = 0; slotIdx < approved.length; slotIdx++) {
+        const cand = approved[slotIdx];
+        const slot = slotIdx + 1;
+        const imageId = await this.materializeCandidate(tx, barcode, cand, slot);
+        if (imageId) imageIds.push(imageId);
+      }
+
+      if (imageIds.length > 0) {
+        await tx.image.updateMany({
+          where: { id: { in: imageIds } },
+          data: { verified: true, updatedAt: new Date() },
+        });
+      }
+
+      if (imageIds.length > 0) {
+        await enqueueSyncForBarcode(tx, barcode, imageIds);
+      }
+
+      return { ok: imageIds.length > 0, imageIds };
+    });
+
+    return result;
+  }
+
+  /** One candidate slot → an images row (+ match), downloading snapp URL-only
+   * candidates first. Mirrors _save_to_db() plus the snapp-download branch
+   * inside approve_candidates(). */
+  private async materializeCandidate(
+    tx: Tx,
+    barcode: string,
+    cand: { id: number; sourceType: string; url: string; filepath: string; storageKey: string; width: number; height: number; snappMatchId: number },
+    slot: number,
+  ): Promise<number | null> {
+    let storageKey = cand.storageKey;
+    let width = cand.width;
+    let height = cand.height;
+    const isSnapp = cand.sourceType === 'snapp';
+    const source = isSnapp ? 'snapp' : cand.sourceType === 'local_similarity' ? 'local' : 'google';
+
+    let fileSize = 0;
+    let sha256Hash = '';
+    let extension = storageKey ? (storageKey.split('.').pop() ?? '') : '';
+    let downloadedBuffer: Buffer | null = null;
+
+    if (!storageKey && !cand.filepath && cand.url) {
+      const downloaded = await downloadImage(cand.url);
+      if (!downloaded) return null;
+      downloadedBuffer = downloaded.buffer;
+      extension = downloaded.extension;
+      sha256Hash = downloaded.sha256Hash;
+      fileSize = downloaded.buffer.length;
+    } else if (!storageKey) {
+      // no filepath/url/storageKey at all — nothing to materialize
+      return null;
+    }
+
+    const image = await tx.image.create({
+      data: {
+        filename: '',
+        filepath: cand.filepath || `candidate:${cand.id}`,
+        storageKey: '',
+        barcode,
+        width,
+        height,
+        fileSize,
+        sha256Hash,
+        extension,
+        source,
+        verified: false,
+      },
+    });
+
+    if (downloadedBuffer) {
+      storageKey = `${barcode}/${image.id}.${extension}`;
+      await this.s3.uploadBuffer(storageKey, downloadedBuffer, `image/${extension === 'jpg' ? 'jpeg' : extension}`);
+    }
+
+    const filename = storageKey.split('/').pop() ?? storageKey;
+    await tx.image.update({
+      where: { id: image.id },
+      data: { storageKey, filename },
+    });
+
+    const product = await tx.product.findFirst({ where: { barcode } });
+    if (product) {
+      await tx.match.create({
+        data: { productId: product.id, imageId: image.id, method: source, confidence: 0.5, slot },
+      });
+    }
+
+    if (isSnapp && cand.snappMatchId && slot === 1) {
+      await confirmSnappMatchCore(tx, cand.snappMatchId);
+    }
+
+    return image.id;
+  }
+
+  /** Port of ImageCandidateRepo.mark_all_rejected(). */
+  async rejectAll(barcode: string): Promise<{ ok: boolean }> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.imageCandidate.deleteMany({
+        where: { barcode, status: { in: ['pending', 'approved'] } },
+      });
+      const unverifiedImages = await tx.image.findMany({
+        where: { barcode, verified: false },
+        select: { id: true },
+      });
+      const unverifiedIds = unverifiedImages.map((i) => i.id);
+      if (unverifiedIds.length > 0) {
+        await tx.match.deleteMany({ where: { imageId: { in: unverifiedIds } } });
+        await tx.image.deleteMany({ where: { id: { in: unverifiedIds } } });
+      }
+    });
+    return { ok: true };
+  }
+
+  /** Port of ImageCandidateRepo.revoke_approved(). */
+  async revoke(candidateId: number): Promise<{ ok: boolean }> {
+    await this.prisma.$transaction(async (tx) => {
+      const row = await tx.imageCandidate.findFirst({
+        where: { id: candidateId, status: 'approved' },
+      });
+      if (!row) return;
+
+      await tx.imageCandidate.delete({ where: { id: candidateId } });
+
+      if (row.filepath) {
+        const image = await tx.image.findFirst({
+          where: { barcode: row.barcode, filepath: row.filepath, source: { in: ['google', 'iranian'] }, verified: true },
+        });
+        if (image) {
+          await tx.match.deleteMany({ where: { imageId: image.id } });
+          await tx.image.delete({ where: { id: image.id } });
+        }
+      }
+    });
+    return { ok: true };
+  }
+
+  /** Port of ImageCandidateRepo.clear_rejected(). */
+  async clearRejected(barcode: string): Promise<{ ok: boolean; message: string }> {
+    await this.prisma.imageCandidate.deleteMany({ where: { barcode, status: 'rejected' } });
+    return { ok: true, message: 'رکوردهای رد شده پاک شد. می‌توانید دوباره جستجو کنید.' };
   }
 }

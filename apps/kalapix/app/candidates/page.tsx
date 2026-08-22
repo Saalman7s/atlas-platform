@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { useQuery, keepPreviousData } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import {
   Card,
   CardHeader,
@@ -28,10 +29,18 @@ function CandidateGrid({
   items,
   isLoading,
   isError,
+  onApprove,
+  onReject,
+  onRevoke,
+  isPending,
 }: {
   items: KalapixCandidate[]
   isLoading: boolean
   isError: boolean
+  onApprove?: (candidate: KalapixCandidate) => void
+  onReject?: (candidate: KalapixCandidate) => void
+  onRevoke?: (candidate: KalapixCandidate) => void
+  isPending: boolean
 }) {
   if (isLoading) {
     return (
@@ -63,7 +72,7 @@ function CandidateGrid({
               <KeenIcon icon="picture" className="text-3xl text-muted-foreground" />
             )}
           </div>
-          <CardContent className="flex flex-col gap-1 p-3">
+          <CardContent className="flex flex-col gap-2 p-3">
             <span className="font-mono text-xs text-foreground truncate">{candidate.barcode}</span>
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-muted-foreground truncate">{candidate.productName ?? '—'}</span>
@@ -71,6 +80,33 @@ function CandidateGrid({
                 رتبه {candidate.rank}
               </Badge>
             </div>
+            {onApprove && onReject && (
+              <div className="flex items-center gap-2 mt-1">
+                <Button size="sm" className="flex-1" disabled={isPending} onClick={() => onApprove(candidate)}>
+                  تأیید
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="flex-1"
+                  disabled={isPending}
+                  onClick={() => onReject(candidate)}
+                >
+                  رد همه
+                </Button>
+              </div>
+            )}
+            {onRevoke && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-1"
+                disabled={isPending}
+                onClick={() => onRevoke(candidate)}
+              >
+                لغو تأیید
+              </Button>
+            )}
           </CardContent>
         </Card>
       ))}
@@ -82,6 +118,7 @@ export default function CandidatesPage() {
   const [tab, setTab] = useState<'pending' | 'approved'>('pending')
   const [page, setPage] = useState(1)
   const { search, debouncedSearch, setSearch, resetSearch } = useDebouncedSearch()
+  const queryClient = useQueryClient()
 
   const pendingQuery = useQuery({
     queryKey: ['kalapix', 'candidates', 'pending', page, debouncedSearch],
@@ -101,9 +138,60 @@ export default function CandidatesPage() {
     placeholderData: keepPreviousData,
   })
 
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: ['kalapix', 'candidates'] })
+  }
+
+  const approveMutation = useMutation({
+    mutationFn: (candidate: KalapixCandidate) =>
+      kalapixRequest<{ ok: boolean; error?: string }>('candidates/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ barcode: candidate.barcode, candidateIds: [candidate.id] }),
+      }),
+    onSuccess: (result) => {
+      if (result.ok) {
+        toast.success('تصویر تأیید شد')
+        invalidateAll()
+      } else {
+        toast.error(result.error ?? 'تأیید ناموفق بود')
+      }
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const rejectMutation = useMutation({
+    mutationFn: (candidate: KalapixCandidate) =>
+      kalapixRequest<{ ok: boolean }>('candidates/reject', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ barcode: candidate.barcode }),
+      }),
+    onSuccess: () => {
+      toast.success('کاندیداهای این بارکد رد شدند')
+      invalidateAll()
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const revokeMutation = useMutation({
+    mutationFn: (candidate: KalapixCandidate) =>
+      kalapixRequest<{ ok: boolean }>('candidates/revoke', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ candidateId: candidate.id }),
+      }),
+    onSuccess: () => {
+      toast.success('تأیید تصویر لغو شد')
+      invalidateAll()
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
   const activeQuery = tab === 'pending' ? pendingQuery : approvedQuery
   const total = activeQuery.data?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const isMutating = approveMutation.isPending || rejectMutation.isPending || revokeMutation.isPending
 
   return (
     <div className="container-fixed flex flex-col gap-5">
@@ -156,6 +244,10 @@ export default function CandidatesPage() {
             items={activeQuery.data?.items ?? []}
             isLoading={activeQuery.isLoading}
             isError={activeQuery.isError}
+            isPending={isMutating}
+            onApprove={tab === 'pending' ? (c) => approveMutation.mutate(c) : undefined}
+            onReject={tab === 'pending' ? (c) => rejectMutation.mutate(c) : undefined}
+            onRevoke={tab === 'approved' ? (c) => revokeMutation.mutate(c) : undefined}
           />
 
           {totalPages > 1 && (

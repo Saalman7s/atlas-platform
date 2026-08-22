@@ -17,12 +17,16 @@ function buildUpstreamUrl(req: NextRequest, path: string[]): string {
   return `${sanitizedBase}/api/v1/${path.join('/')}${query}`
 }
 
-async function proxy(req: NextRequest, params: { path: string[] }): Promise<Response> {
+async function proxy(req: NextRequest, params: { path: string[] }, method: string): Promise<Response> {
   const upstreamUrl = buildUpstreamUrl(req, params.path)
 
+  const hasBody = method !== 'GET' && method !== 'HEAD'
   const upstreamResponse = await fetch(upstreamUrl, {
-    method: 'GET',
+    method,
     cache: 'no-store',
+    ...(hasBody
+      ? { headers: { 'Content-Type': 'application/json' }, body: await req.text() }
+      : {}),
   })
 
   const responseHeaders = new Headers()
@@ -42,5 +46,12 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ path: string[] }> },
 ): Promise<Response> {
-  return proxy(req, await params)
+  return proxy(req, await params, 'GET')
+}
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ path: string[] }> },
+): Promise<Response> {
+  return proxy(req, await params, 'POST')
 }
