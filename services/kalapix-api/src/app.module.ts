@@ -3,9 +3,23 @@ import { StructuredLoggerService } from '@atlas/nestjs';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { QueuesModule } from './queues/queues.module';
+import { S3Module } from './s3/s3.module';
+import { StatsModule } from './stats/stats.module';
+import { ProductsModule } from './products/products.module';
+import { ImagesModule } from './images/images.module';
+import { CandidatesModule } from './candidates/candidates.module';
 
 @Module({
-  imports: [PrismaModule, HealthModule, QueuesModule],
+  imports: [
+    PrismaModule,
+    S3Module,
+    HealthModule,
+    QueuesModule,
+    StatsModule,
+    ProductsModule,
+    ImagesModule,
+    CandidatesModule,
+  ],
   providers: [StructuredLoggerService],
 })
 export class AppModule {}

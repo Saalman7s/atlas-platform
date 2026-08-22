@@ -1,0 +1,12 @@
+export interface MenuItem {
+  title: string
+  path: string
+  icon: string
+}
+
+export const sidebarMenu: MenuItem[] = [
+  { title: 'داشبورد', path: '/dashboard', icon: 'home-2' },
+  { title: 'محصولات', path: '/products', icon: 'barcode' },
+  { title: 'تصاویر', path: '/images', icon: 'picture' },
+  { title: 'کاندیداها', path: '/candidates', icon: 'file-search' },
+]

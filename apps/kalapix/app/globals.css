@@ -7,3 +7,34 @@
 @source "../../../packages/core/ui/components";
 @source "../components";
 @source "../config";
+@import "../styles/metronic/config.reui.css";
+@import "../styles/metronic/demo1.css";
+@import "../styles/metronic/keenicons/styles.css";
+@import "../styles/metronic/scrollable.css";
+
+@layer base {
+  * {
+    box-sizing: border-box;
+    @apply border-border;
+  }
+
+  *:focus-visible {
+    @apply outline-ring rounded-xs shadow-none outline-2 outline-offset-3 transition-none!;
+  }
+}
+
+:root {
+  --mono: var(--color-zinc-900);
+  --mono-foreground: var(--color-white);
+}
+
+.dark {
+  --mono: var(--color-zinc-100);
+  --mono-foreground: var(--color-zinc-900);
+}
+
+[dir="rtl"] code,
+[dir="rtl"] [dir="ltr"] {
+  direction: ltr;
+  text-align: start;
+}
