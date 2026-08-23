@@ -26,6 +26,7 @@
     "@atlas/persian-text": "workspace:*",
     "@atlas/s3": "workspace:*",
     "@atlas/images": "workspace:*",
+    "@atlas/woocommerce": "workspace:*",
     "better-sqlite3": "^11.10.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/core": "^11.0.1",

@@ -262,6 +262,7 @@ services:
     environment:
       NODE_ENV: development
       KALAPIX_DATABASE_URL: "postgresql://atlas:atlas@db:5432/kalapix_db"
+      KALAPIX_API_BASE_URL: "http://kalapix-api:4020"
       NEXT_TELEMETRY_DISABLED: "1"
       PRISMA_QUERY_ENGINE_LIBRARY: "/app/.prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node"
       PRISMA_SCHEMA_ENGINE_BINARY: "/app/.prisma-engines/schema-engine-debian-openssl-3.0.x"
@@ -278,12 +279,14 @@ services:
       - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
       - ./docker/.npmrc:/app/.npmrc:ro
     ports:
-      - '3009:3009'
+      - '3011:3000'
     depends_on:
       core:
         condition: service_healthy
       db:
         condition: service_healthy
+      kalapix-api:
+        condition: service_started
     networks:
       - atlas-dev-network
     extra_hosts:
@@ -364,6 +367,14 @@ services:
       QUEUE_PREFIX: kalapix
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      KALAPIX_DATABASE_URL: "postgresql://atlas:atlas@db:5432/kalapix_db"
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+      MINIO_USE_SSL: "false"
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      PRISMA_QUERY_ENGINE_LIBRARY: "/app/.prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node"
+      PRISMA_SCHEMA_ENGINE_BINARY: "/app/.prisma-engines/schema-engine-debian-openssl-3.0.x"
       PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING: "1"
       CHECKPOINT_DISABLE: "1"
     volumes:
@@ -376,8 +387,11 @@ services:
       - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
       - ./docker/.npmrc:/app/.npmrc:ro
       - ./turbo.json:/app/turbo.json:ro
+      - ./.prisma-engines:/app/.prisma-engines:ro
     depends_on:
       core:
+        condition: service_healthy
+      db:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -389,6 +403,9 @@ services:
       - |
         cd /app && \
         pnpm install --frozen-lockfile && \
+        cd /app/packages/core/database && \
+        /app/node_modules/.bin/prisma generate --config=prisma.config.kalapix.ts && \
+        cd /app && \
         /app/node_modules/.bin/turbo run build --filter=@atlas/kalapix-worker && \
         cd /app/services/kalapix-worker && \
         node dist/main.js

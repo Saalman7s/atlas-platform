@@ -52,10 +52,7 @@
     },
     {
       "name": "kalapix",
-      "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@atlas/kalapix", "dev"],
-      "port": 3009,
-      "autoPort": true
+      "url": "http://localhost:3011"
     }
   ]
 }

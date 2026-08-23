@@ -21,11 +21,15 @@ async function proxy(req: NextRequest, params: { path: string[] }, method: strin
   const upstreamUrl = buildUpstreamUrl(req, params.path)
 
   const hasBody = method !== 'GET' && method !== 'HEAD'
+  // Forward the incoming Content-Type as-is (including multipart boundaries)
+  // instead of assuming JSON — file uploads (e.g. site placeholder) go
+  // through this same proxy.
+  const contentType = req.headers.get('content-type')
   const upstreamResponse = await fetch(upstreamUrl, {
     method,
     cache: 'no-store',
     ...(hasBody
-      ? { headers: { 'Content-Type': 'application/json' }, body: await req.text() }
+      ? { headers: contentType ? { 'Content-Type': contentType } : {}, body: await req.arrayBuffer() }
       : {}),
   })
 
@@ -54,4 +58,11 @@ export async function POST(
   { params }: { params: Promise<{ path: string[] }> },
 ): Promise<Response> {
   return proxy(req, await params, 'POST')
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ path: string[] }> },
+): Promise<Response> {
+  return proxy(req, await params, 'PATCH')
 }

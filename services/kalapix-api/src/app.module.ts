@@ -9,6 +9,7 @@ import { ProductsModule } from './products/products.module';
 import { ImagesModule } from './images/images.module';
 import { CandidatesModule } from './candidates/candidates.module';
 import { SnappMatchesModule } from './snapp-matches/snapp-matches.module';
+import { SitesModule } from './sites/sites.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { SnappMatchesModule } from './snapp-matches/snapp-matches.module';
     ImagesModule,
     CandidatesModule,
     SnappMatchesModule,
+    SitesModule,
   ],
   providers: [StructuredLoggerService],
 })

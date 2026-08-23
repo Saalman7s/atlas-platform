@@ -1,0 +1,371 @@
+'use client'
+
+import { useRef, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardHeading,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  EmptyState,
+  Input,
+  KeenIcon,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Skeleton,
+} from '@atlas/ui'
+import { kalapixRequest } from '@/lib/kalapix-client'
+import type { KalapixSite, KalapixSiteTestResult } from '@/lib/types'
+
+type SiteFormState = {
+  name: string
+  domain: string
+  wpUrl: string
+  wcKey: string
+  wcSecret: string
+  wpUser: string
+  wpAppPassword: string
+  skuSource: string
+}
+
+const EMPTY_FORM: SiteFormState = {
+  name: '',
+  domain: '',
+  wpUrl: '',
+  wcKey: '',
+  wcSecret: '',
+  wpUser: '',
+  wpAppPassword: '',
+  skuSource: 'code',
+}
+
+function SiteFormFields({ form, onChange }: { form: SiteFormState; onChange: (patch: Partial<SiteFormState>) => void }) {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="flex flex-col gap-1.5">
+        <Label>نام فروشگاه</Label>
+        <Input value={form.name} onChange={(e) => onChange({ name: e.target.value })} placeholder="اکسیژن" />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label>دامنه</Label>
+        <Input value={form.domain} onChange={(e) => onChange({ domain: e.target.value })} placeholder="example.com" />
+      </div>
+      <div className="flex flex-col gap-1.5 sm:col-span-2">
+        <Label>آدرس وردپرس</Label>
+        <Input value={form.wpUrl} onChange={(e) => onChange({ wpUrl: e.target.value })} placeholder="https://example.com" />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label>WooCommerce Consumer Key</Label>
+        <Input value={form.wcKey} onChange={(e) => onChange({ wcKey: e.target.value })} />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label>WooCommerce Consumer Secret</Label>
+        <Input
+          type="password"
+          value={form.wcSecret}
+          onChange={(e) => onChange({ wcSecret: e.target.value })}
+          placeholder="برای عدم تغییر خالی بگذارید"
+        />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label>نام کاربری وردپرس</Label>
+        <Input value={form.wpUser} onChange={(e) => onChange({ wpUser: e.target.value })} />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label>WordPress Application Password</Label>
+        <Input
+          type="password"
+          value={form.wpAppPassword}
+          onChange={(e) => onChange({ wpAppPassword: e.target.value })}
+          placeholder="برای عدم تغییر خالی بگذارید"
+        />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label>منبع SKU</Label>
+        <Select value={form.skuSource} onValueChange={(v) => onChange({ skuSource: v })}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="code">کد کالا</SelectItem>
+            <SelectItem value="barcode">بارکد</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
+  )
+}
+
+export default function SitesPage() {
+  const queryClient = useQueryClient()
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createForm, setCreateForm] = useState<SiteFormState>(EMPTY_FORM)
+  const [editSite, setEditSite] = useState<KalapixSite | null>(null)
+  const [editForm, setEditForm] = useState<SiteFormState>(EMPTY_FORM)
+  const [testResults, setTestResults] = useState<Record<number, KalapixSiteTestResult>>({})
+  const fileInputRefs = useRef<Record<number, HTMLInputElement | null>>({})
+
+  const sitesQuery = useQuery({
+    queryKey: ['kalapix', 'sites'],
+    queryFn: () => kalapixRequest<KalapixSite[]>('sites'),
+  })
+
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['kalapix', 'sites'] })
+
+  const createMutation = useMutation({
+    mutationFn: (form: SiteFormState) =>
+      kalapixRequest<KalapixSite>('sites', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      }),
+    onSuccess: () => {
+      toast.success('فروشگاه اضافه شد')
+      setCreateOpen(false)
+      setCreateForm(EMPTY_FORM)
+      invalidate()
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, form }: { id: number; form: SiteFormState }) =>
+      kalapixRequest<KalapixSite>(`sites/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...form,
+          wcSecret: form.wcSecret || undefined,
+          wpAppPassword: form.wpAppPassword || undefined,
+        }),
+      }),
+    onSuccess: () => {
+      toast.success('فروشگاه به‌روزرسانی شد')
+      setEditSite(null)
+      invalidate()
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const testMutation = useMutation({
+    mutationFn: (id: number) => kalapixRequest<KalapixSiteTestResult>(`sites/${id}/test`, { method: 'POST' }),
+    onSuccess: (result, id) => {
+      setTestResults((prev) => ({ ...prev, [id]: result }))
+      if (result.wc.ok || result.wp.ok) toast.success('نتیجه تست دریافت شد')
+      else toast.error('اتصال ناموفق بود')
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const syncMutation = useMutation({
+    mutationFn: (id: number) => kalapixRequest<{ ok: boolean; jobId?: string }>(`sites/${id}/sync`, { method: 'POST' }),
+    onSuccess: () => toast.success('همگام‌سازی در صف قرار گرفت'),
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const preCheckMutation = useMutation({
+    mutationFn: (id: number) =>
+      kalapixRequest<{ ok: boolean; jobId?: string }>(`sites/${id}/sync/pre-check`, { method: 'POST' }),
+    onSuccess: () => toast.success('بررسی تصاویر ووکامرس در صف قرار گرفت'),
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const outdatedMutation = useMutation({
+    mutationFn: (id: number) =>
+      kalapixRequest<{ ok: boolean; marked: number }>(`sites/${id}/sync/outdated`, { method: 'POST' }),
+    onSuccess: (result) => toast.success(`${result.marked} مورد به‌روزرسانی علامت خورد`),
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const resetTimeoutsMutation = useMutation({
+    mutationFn: (id: number) =>
+      kalapixRequest<{ ok: boolean; reset: number }>(`sites/${id}/sync/reset-timeouts`, { method: 'POST' }),
+    onSuccess: (result) => toast.success(`${result.reset} مورد برای تلاش مجدد بازنشانی شد`),
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const placeholderMutation = useMutation({
+    mutationFn: async ({ id, file }: { id: number; file: File }) => {
+      const body = new FormData()
+      body.append('file', file)
+      const response = await fetch(`/api/kalapix/sites/${id}/placeholder`, { method: 'POST', body })
+      const payload = (await response.json()) as { ok: boolean; error?: string }
+      if (!response.ok || !payload.ok) throw new Error(payload.error ?? 'آپلود ناموفق بود')
+      return payload
+    },
+    onSuccess: () => {
+      toast.success('عکس پیش‌فرض تنظیم شد')
+      invalidate()
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const openEdit = (site: KalapixSite) => {
+    setEditSite(site)
+    setEditForm({
+      name: site.name,
+      domain: site.domain,
+      wpUrl: site.wpUrl,
+      wcKey: site.wcKey,
+      wcSecret: '',
+      wpUser: site.wpUser,
+      wpAppPassword: '',
+      skuSource: site.skuSource,
+    })
+  }
+
+  return (
+    <div className="container-fixed flex flex-col gap-5">
+      <Card>
+        <CardHeader>
+          <CardHeading>فروشگاه‌ها</CardHeading>
+          <Button size="sm" onClick={() => setCreateOpen(true)}>
+            <KeenIcon icon="plus" /> افزودن فروشگاه
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {sitesQuery.isLoading ? (
+            <div className="flex flex-col gap-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <Skeleton key={i} className="h-24 w-full rounded-lg" />
+              ))}
+            </div>
+          ) : sitesQuery.isError ? (
+            <EmptyState title="دریافت فروشگاه‌ها ناموفق بود" description="لطفاً بعداً دوباره تلاش کنید." />
+          ) : (sitesQuery.data?.length ?? 0) === 0 ? (
+            <EmptyState title="هنوز فروشگاهی اضافه نشده" />
+          ) : (
+            <div className="flex flex-col gap-4">
+              {sitesQuery.data!.map((site) => {
+                const result = testResults[site.id]
+                return (
+                  <Card key={site.id}>
+                    <CardContent className="flex flex-col gap-3 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium text-foreground">{site.name}</span>
+                          <span className="text-sm text-muted-foreground">{site.domain}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Badge variant={site.wcKey ? 'success' : 'secondary'} className="text-[10px]">
+                            WooCommerce {site.wcKey ? 'تنظیم شده' : 'تنظیم نشده'}
+                          </Badge>
+                          <Badge variant={site.wpUser ? 'success' : 'secondary'} className="text-[10px]">
+                            WordPress {site.wpUser ? 'تنظیم شده' : 'تنظیم نشده'}
+                          </Badge>
+                        </div>
+                      </div>
+
+                      {result && (
+                        <div className="flex flex-col gap-1 text-xs">
+                          <span className={result.wc.ok ? 'text-success' : 'text-destructive'}>WC: {result.wc.msg}</span>
+                          <span className={result.wp.ok ? 'text-success' : 'text-destructive'}>WP: {result.wp.msg}</span>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button size="sm" variant="outline" disabled={testMutation.isPending} onClick={() => testMutation.mutate(site.id)}>
+                          تست اتصال
+                        </Button>
+                        <Button size="sm" disabled={syncMutation.isPending} onClick={() => syncMutation.mutate(site.id)}>
+                          همگام‌سازی
+                        </Button>
+                        <Button size="sm" variant="outline" disabled={preCheckMutation.isPending} onClick={() => preCheckMutation.mutate(site.id)}>
+                          بررسی ووکامرس
+                        </Button>
+                        <Button size="sm" variant="outline" disabled={outdatedMutation.isPending} onClick={() => outdatedMutation.mutate(site.id)}>
+                          علامت‌گذاری قدیمی‌ها
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={resetTimeoutsMutation.isPending}
+                          onClick={() => resetTimeoutsMutation.mutate(site.id)}
+                        >
+                          بازنشانی timeout
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={placeholderMutation.isPending}
+                          onClick={() => fileInputRefs.current[site.id]?.click()}
+                        >
+                          عکس پیش‌فرض
+                        </Button>
+                        <input
+                          ref={(el) => {
+                            fileInputRefs.current[site.id] = el
+                          }}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0]
+                            if (file) placeholderMutation.mutate({ id: site.id, file })
+                            e.target.value = ''
+                          }}
+                        />
+                        <Button size="sm" variant="ghost" onClick={() => openEdit(site)}>
+                          ویرایش
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>افزودن فروشگاه</DialogTitle>
+          </DialogHeader>
+          <SiteFormFields form={createForm} onChange={(patch) => setCreateForm((prev) => ({ ...prev, ...patch }))} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+              انصراف
+            </Button>
+            <Button disabled={createMutation.isPending} onClick={() => createMutation.mutate(createForm)}>
+              افزودن
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!editSite} onOpenChange={(open) => !open && setEditSite(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>ویرایش {editSite?.name}</DialogTitle>
+          </DialogHeader>
+          <SiteFormFields form={editForm} onChange={(patch) => setEditForm((prev) => ({ ...prev, ...patch }))} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditSite(null)}>
+              انصراف
+            </Button>
+            <Button
+              disabled={updateMutation.isPending}
+              onClick={() => editSite && updateMutation.mutate({ id: editSite.id, form: editForm })}
+            >
+              ذخیره
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

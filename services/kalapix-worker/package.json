@@ -15,12 +15,20 @@
   "dependencies": {
     "@atlas/jobs": "workspace:*",
     "@atlas/database": "workspace:*",
+    "@atlas/crypto": "workspace:*",
+    "@atlas/s3": "workspace:*",
+    "@atlas/woocommerce": "workspace:*",
+    "@prisma/adapter-pg": "*",
+    "@prisma/client": "*",
     "bullmq": "^5.69.3",
     "dotenv": "^17.3.1",
-    "ioredis": "^5.9.3"
+    "ioredis": "^5.9.3",
+    "pg": "^8.18.0",
+    "prisma": "*"
   },
   "devDependencies": {
     "@types/node": "^22.10.7",
+    "@types/pg": "^8.15.6",
     "tsx": "4.21.0",
     "typescript": "^5.7.3"
   }

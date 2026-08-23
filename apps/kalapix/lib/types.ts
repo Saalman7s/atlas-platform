@@ -140,3 +140,31 @@ export interface KalapixSnappMatch {
   minPrice: number
   vendorCode: string
 }
+
+export interface KalapixSite {
+  id: number
+  name: string
+  domain: string
+  wpUrl: string
+  wcKey: string
+  wpUser: string
+  skuSource: string
+  active: boolean
+  wcProductCount: number
+  wcNoBarcode: number
+  placeholderPath: string | null
+  wcSecretMasked: string
+  wpAppPasswordMasked: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface KalapixConnectionCheck {
+  ok: boolean
+  msg: string
+}
+
+export interface KalapixSiteTestResult {
+  wc: KalapixConnectionCheck
+  wp: KalapixConnectionCheck
+}
