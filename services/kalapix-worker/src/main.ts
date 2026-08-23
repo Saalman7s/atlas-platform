@@ -2,7 +2,8 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { config } from 'dotenv';
 import { Job, Queue, Worker } from 'bullmq';
-import { buildRedisConnection, createQueue } from '@atlas/jobs';
+import { buildRedisConnection, createQueue, registerRepeatable } from '@atlas/jobs';
+import { closeBrowser } from '@atlas/scraper';
 import { fanOutSiteSync } from './sync/sync-site';
 import { syncStoreProduct } from './sync/sync-product';
 import { preCheckSite } from './sync/pre-check-site';
@@ -10,6 +11,9 @@ import { processExcel } from './ingest/process-excel';
 import { runMatcher } from './ingest/matcher';
 import { optimizeImageById } from './ingest/optimize';
 import { detectDuplicates } from './ingest/deduplicate';
+import { fetchCandidatesForBarcode } from './dispatcher/dispatcher';
+import { fetchForBarcode, searchAndMatch, bulkCacheWcPrices, syncSnappProducts } from './fetchers/snapp';
+import { prisma } from './prisma';
 
 const envCandidates = [
   resolve(process.cwd(), '.env'),
@@ -111,10 +115,81 @@ async function processSyncJob(job: Job): Promise<unknown> {
   throw new Error(`Unknown job name for sync queue: ${job.name}`);
 }
 
+/**
+ * صف kalapix:fetch — جایگزین run_image_fetch/image_fetch_watcher.py.
+ * 'fetch-barcode' جستجوی چند-کاندیدا (پورت GoogleImageFetcher.fetch_for_barcode)
+ * را اجرا و در image_candidates ذخیره می‌کند — تایید نهایی همان endpointهای
+ * فاز ۴ (approve/reject) است.
+ */
+async function processFetchJob(job: Job): Promise<unknown> {
+  if (job.name === 'fetch-barcode') {
+    const { barcode, productName } = job.data as { barcode: string; productName?: string };
+    return fetchCandidatesForBarcode(barcode, productName ?? '');
+  }
+  if (job.name === 'fetch-missing-images') {
+    // Fan-out — port of fetch_missing_images()'s product-selection query,
+    // replacing its inline download loop with one 'fetch-barcode' job per
+    // barcode (same fan-out shape as sync-site → sync-product).
+    const rows = await prisma.storeProduct.findMany({
+      where: { barcode: { not: '' } },
+      select: { barcode: true, name: true },
+      distinct: ['barcode'],
+    });
+    const withoutImage: { barcode: string; name: string }[] = [];
+    for (const row of rows) {
+      if (row.barcode.length < 8) continue;
+      const hasVerifiedImage = await prisma.image.findFirst({
+        where: { barcode: row.barcode, verified: true, isDuplicate: false, source: { in: ['local', 'google', 'snapp'] } },
+      });
+      if (!hasVerifiedImage) withoutImage.push(row);
+    }
+    for (const row of withoutImage) {
+      await fetchQueue.add('fetch-barcode', { barcode: row.barcode, productName: row.name }, { jobId: `fetch-barcode-${row.barcode}` });
+    }
+    return { queued: withoutImage.length };
+  }
+  throw new Error(`Unknown job name for fetch queue: ${job.name}`);
+}
+
+/**
+ * صف kalapix:snapp — جایگزین run_snapp_fetch/run_wecobox_bulk_approval.
+ * پورت snapp_fetcher.py (بخش fetch/scrape/price-sync — process_search_json
+ * و confirm_and_download در services/kalapix-api هستند، طبق ROADMAP فاز ۷).
+ */
+async function processSnappJob(job: Job): Promise<unknown> {
+  if (job.name === 'fetch-for-barcode') {
+    const { barcode, snappProductId } = job.data as { barcode: string; snappProductId?: number };
+    return fetchForBarcode(barcode, snappProductId);
+  }
+  if (job.name === 'search-and-match') {
+    const { wcName, wcPrice, lat, long } = job.data as { wcName: string; wcPrice: number; lat?: string; long?: string };
+    return searchAndMatch(wcName, wcPrice, lat, long);
+  }
+  if (job.name === 'bulk-cache-prices') {
+    const { siteId, limit } = job.data as { siteId: number; limit?: number };
+    return bulkCacheWcPrices(siteId, limit ?? 500);
+  }
+  if (job.name === 'sync-snapp-products') {
+    const { siteId } = job.data as { siteId: number };
+    return syncSnappProducts(siteId);
+  }
+  if (job.name === 'sync-snapp-products-all-sites') {
+    // Fan-out for the repeatable watcher — one 'sync-snapp-products' job per active site.
+    const sites = await prisma.site.findMany({ where: { active: true }, select: { id: true } });
+    for (const site of sites) {
+      await snappQueueForRepeat.add('sync-snapp-products', { siteId: site.id }, { jobId: `sync-snapp-products-${site.id}` });
+    }
+    return { queued: sites.length };
+  }
+  throw new Error(`Unknown job name for snapp queue: ${job.name}`);
+}
+
 const JOB_PROCESSORS: Partial<Record<(typeof QUEUE_NAMES)[number], (job: Job) => Promise<unknown>>> = {
   sync: processSyncJob,
   ingest: processIngestJob,
   optimize: processOptimizeJob,
+  fetch: processFetchJob,
+  snapp: processSnappJob,
 };
 
 for (const name of QUEUE_NAMES) {
@@ -135,9 +210,46 @@ for (const name of QUEUE_NAMES) {
   log('KalaPix Worker', `Worker listening on ${QUEUE_PREFIX}:${name}`);
 }
 
+// جایگزین image_fetch_watcher.py / wecobox_bulk_watcher.py — این دو Queue
+// handle همیشه ساخته می‌شوند (فقط یک شیء BullMQ، بدون I/O) چون
+// processFetchJob/processSnappJob برای fan-out به آن‌ها نیاز دارند؛ فقط
+// *ثبت خودکار* repeatable job پایین‌تر گیت می‌شود.
+const fetchQueue = createQueue({ name: 'fetch', prefix: QUEUE_PREFIX });
+const snappQueueForRepeat = createQueue({ name: 'snapp', prefix: QUEUE_PREFIX });
+queues.push(fetchQueue, snappQueueForRepeat);
+
+// ⚠️ SAFETY GATE — both repeatable jobs below trigger real live external
+// action (fetch-missing-images hits real third-party sites at volume;
+// sync-snapp-products-all-sites writes directly to a live production
+// WooCommerce store) — exactly the class of action that needs explicit
+// go-ahead per the migration's guardrails, not just "worker boots". They
+// are OFF unless ENABLE_KALAPIX_WATCHERS=true is explicitly set — it is
+// NOT set in docker-compose.dev.yml and must not be enabled without
+// explicit coordination/permission.
+if (process.env['ENABLE_KALAPIX_WATCHERS'] === 'true') {
+  const FETCH_WATCHER_INTERVAL_MS = Number(process.env['FETCH_WATCHER_INTERVAL_MS'] ?? 15 * 60_000);
+  const SNAPP_WATCHER_INTERVAL_MS = Number(process.env['SNAPP_WATCHER_INTERVAL_MS'] ?? 15 * 60_000);
+
+  Promise.all([
+    registerRepeatable(fetchQueue, {
+      schedulerId: 'image-fetch-watcher',
+      jobName: 'fetch-missing-images',
+      everyMs: FETCH_WATCHER_INTERVAL_MS,
+    }),
+    registerRepeatable(snappQueueForRepeat, {
+      schedulerId: 'wecobox-bulk-watcher',
+      jobName: 'sync-snapp-products-all-sites',
+      everyMs: SNAPP_WATCHER_INTERVAL_MS,
+    }),
+  ]).catch((err) => logError('KalaPix Worker', 'failed to register repeatable jobs', { error: String(err) }));
+} else {
+  log('KalaPix Worker', 'repeatable watchers disabled (ENABLE_KALAPIX_WATCHERS!=true) — live external action needs explicit go-ahead first');
+}
+
 async function shutdown() {
   for (const w of workers) await w.close();
   for (const q of queues) await q.close();
+  await closeBrowser();
   process.exit(0);
 }
 

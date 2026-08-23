@@ -1,0 +1,51 @@
+# ── KalaPix Worker Dev Image (Playwright) ────────────────────────────────────
+# base: mcr.microsoft.com/playwright — Ubuntu Noble + Node + browsers + all OS
+# deps for headless Chromium/Firefox/WebKit preinstalled. Dedicated to
+# kalapix-worker only — every other service still runs on the much lighter
+# atlas-core:dev (docker/core/Dockerfile). Do not point any other service at
+# this image; it exists solely because kalapix-worker is the first service
+# that needs a real browser.
+#
+# The playwright npm package version (packages/core/scraper/package.json)
+# and this image tag MUST match exactly — Playwright ties the npm package to
+# the browser binaries baked into its Docker image; a mismatch fails at
+# browser launch, not at install time.
+#
+#   docker build --network=host --add-host=host.docker.internal:host-gateway \
+#     -t atlas-kalapix-worker:dev -f docker/dev/Dockerfile.kalapix-worker .
+FROM mcr.microsoft.com/playwright:v1.49.0-noble
+
+ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
+ENV npm_config_registry=${NPM_REGISTRY}
+
+# Browsers already exist at PLAYWRIGHT_BROWSERS_PATH (set by the base image)
+# for the exact pinned version above — skip playwright's postinstall
+# download entirely so `pnpm install` doesn't reach out to a CDN the private
+# registry mirror doesn't proxy.
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+
+# The pinned Playwright image ships Node v22.11.0, but the monorepo's
+# pinned pnpm (package.json "packageManager": "pnpm@11.5.0" — must stay in
+# sync repo-wide with every other service's lockfile, so downgrading pnpm
+# instead of Node is not an option) requires Node >=22.13. Swap in a current
+# Node 22.x via NodeSource — this only replaces the `node`/`npm` binaries,
+# it does not touch Playwright's browser binaries under
+# PLAYWRIGHT_BROWSERS_PATH, which are what actually have to match the image
+# tag's pinned browser version.
+RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
+    apt-get install -y --no-install-recommends nodejs && \
+    rm -rf /var/lib/apt/lists/*
+
+# Installed as a plain global npm package, NOT via `corepack prepare
+# --activate`: corepack's shim lazily (re-)downloads/activates the package
+# manager the first time it's actually invoked, and BuildKit's
+# `--mount=type=cache` content (where corepack would cache that download)
+# does not persist into the final image layer — so every container start
+# re-triggered corepack's activation path fresh. That path hit a real
+# Node/corepack incompatibility on the image's original bundled Node
+# (v22.11.0): pnpm's shim script uses a dynamic `import()` inside a `vm`
+# context that throws `ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING` there. A
+# plain global install has no such shim, sidestepping that bug too.
+RUN npm install -g pnpm@11.5.0 typescript --registry ${NPM_REGISTRY} --silent
+
+WORKDIR /app

@@ -18,6 +18,7 @@
     "@atlas/database": "workspace:*",
     "@atlas/crypto": "workspace:*",
     "@atlas/s3": "workspace:*",
+    "@atlas/scraper": "workspace:*",
     "@atlas/woocommerce": "workspace:*",
     "@atlas/persian-text": "workspace:*",
     "@atlas/images": "workspace:*",
@@ -28,6 +29,7 @@
     "dotenv": "^17.3.1",
     "ioredis": "^5.9.3",
     "pg": "^8.18.0",
+    "playwright": "1.49.0",
     "prisma": "*"
   },
   "devDependencies": {

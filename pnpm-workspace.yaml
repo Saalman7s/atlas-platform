@@ -13,6 +13,8 @@ allowBuilds:
   cpu-features: true
   esbuild: true
   msgpackr-extract: true
+  playwright: true
+  playwright-core: true
   prisma: true
   sharp: true
   ssh2: true
@@ -30,6 +32,8 @@ onlyBuiltDependencies:
   - '@prisma/client'
   - better-sqlite3
   - esbuild
+  - playwright
+  - playwright-core
   - prisma
   - sharp
   - unrs-resolver

@@ -358,7 +358,17 @@ services:
       - atlas-dev-network
 
   kalapix-worker:
-    image: atlas-core:dev
+    build:
+      context: .
+      dockerfile: docker/dev/Dockerfile.kalapix-worker
+      # Unlike docker/dev/Dockerfile (FROM atlas-core:dev, no registry calls
+      # of its own), this Dockerfile is FROM the raw Playwright base image
+      # and runs its own corepack/npm install — so, unlike every other
+      # `build:` block in this file, it needs host.docker.internal to
+      # resolve during the BUILD itself, not just at container runtime.
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
+    image: atlas-kalapix-worker:dev
     container_name: atlas-kalapix-worker-dev
     restart: unless-stopped
     working_dir: /app
@@ -377,6 +387,8 @@ services:
       PRISMA_SCHEMA_ENGINE_BINARY: "/app/.prisma-engines/schema-engine-debian-openssl-3.0.x"
       PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING: "1"
       CHECKPOINT_DISABLE: "1"
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      SCRAPER_ENABLE_DIGIKALA: "false"
     volumes:
       - ./services/kalapix-worker:/app/services/kalapix-worker:delegated
       - ./packages:/app/packages:delegated

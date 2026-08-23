@@ -357,3 +357,20 @@ model WpSyncLog {
 
   @@map("wp_sync_log")
 }
+
+// جایگزین mount کردن cookies.sqlite هاست (فاز ۷) — کوکی/هدر هر دامنه
+// رمزنگاری‌شده با @atlas/crypto (پیشوند encv1:) ذخیره و از UI/endpoint ادمین
+// قابل بازنشانی است.
+model ScraperSession {
+  id         Int       @id @default(autoincrement())
+  tenantId   String    @default("default")
+  domain     String    // مثل "google.com"، "bertina.ir"
+  cookiesEnc String    @default("") // encv1:... — بلاب JSON کوکی/هدر رمزنگاری‌شده
+  status     String    @default("active") // active | expired | revoked
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([domain, tenantId])
+  @@map("scraper_sessions")
+}
