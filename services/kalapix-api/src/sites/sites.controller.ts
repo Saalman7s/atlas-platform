@@ -77,4 +77,15 @@ export class SitesController {
     if (!file) throw new BadRequestException('File field is required');
     return this.sitesService.setPlaceholder(id, file);
   }
+
+  @Post(':id/import')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: Number(process.env['UPLOAD_MAX_FILE_BYTES'] ?? 20 * 1024 * 1024) },
+    }),
+  )
+  async importExcel(@Param('id', ParseIntPipe) id: number, @UploadedFile() file?: UploadedImageFile) {
+    if (!file) throw new BadRequestException('File field is required');
+    return this.sitesService.importExcel(id, file);
+  }
 }

@@ -16,7 +16,11 @@
     "typecheck": "tsc --noEmit",
     "migrate:sqlite": "tsx scripts/migrate-from-sqlite.ts",
     "verify:sqlite": "tsx scripts/verify-migration.ts",
-    "upload:images": "tsx scripts/upload-images-to-minio.ts"
+    "upload:images": "tsx scripts/upload-images-to-minio.ts",
+    "golden:matcher": "tsx scripts/golden-test-matcher.ts",
+    "scan:folder": "tsx scripts/scan-folder.ts",
+    "export:sku-images": "tsx scripts/export-sku-images.ts",
+    "reports:generate": "tsx scripts/generate-reports.ts"
   },
   "dependencies": {
     "@atlas/nestjs": "workspace:*",
@@ -27,6 +31,7 @@
     "@atlas/s3": "workspace:*",
     "@atlas/images": "workspace:*",
     "@atlas/woocommerce": "workspace:*",
+    "@atlas/excel-import": "workspace:*",
     "better-sqlite3": "^11.10.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/core": "^11.0.1",

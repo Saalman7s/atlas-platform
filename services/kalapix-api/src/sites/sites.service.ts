@@ -6,6 +6,7 @@ import { QUEUE_SYNC } from '../queues/queues.constants';
 import { CreateSiteDto } from './dto/create-site.dto';
 import { UpdateSiteDto } from './dto/update-site.dto';
 import { decryptSecret, encryptSecret, toSitePublic } from './site-credentials.util';
+import { importStoreExcel } from './import-store-excel';
 
 type UploadedImageFile = { buffer: Buffer; mimetype: string; originalname: string };
 
@@ -223,6 +224,12 @@ export class SitesService {
       },
     });
     return result;
+  }
+
+  /** Port of site_manager.py's import_store_excel() — see import-store-excel.ts. */
+  async importExcel(siteId: number, file: UploadedImageFile) {
+    await this.getSiteOrThrow(siteId);
+    return importStoreExcel(this.prisma, siteId, file.buffer);
   }
 
   private async getSiteOrThrow(id: number) {

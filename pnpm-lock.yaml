@@ -2064,6 +2064,9 @@ importers:
       '@types/node':
         specifier: ^25.6.2
         version: 25.8.0
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
 
   packages/core/images:
     dependencies:
@@ -2128,7 +2131,11 @@ importers:
         specifier: '>=2'
         version: 3.4.0
 
-  packages/core/persian-text: {}
+  packages/core/persian-text:
+    devDependencies:
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
 
   packages/core/print:
     dependencies:
@@ -2433,6 +2440,9 @@ importers:
       '@atlas/database':
         specifier: workspace:*
         version: link:../../packages/core/database
+      '@atlas/excel-import':
+        specifier: workspace:*
+        version: link:../../packages/core/excel-import
       '@atlas/images':
         specifier: workspace:*
         version: link:../../packages/core/images
@@ -2569,9 +2579,18 @@ importers:
       '@atlas/database':
         specifier: workspace:*
         version: link:../../packages/core/database
+      '@atlas/excel-import':
+        specifier: workspace:*
+        version: link:../../packages/core/excel-import
+      '@atlas/images':
+        specifier: workspace:*
+        version: link:../../packages/core/images
       '@atlas/jobs':
         specifier: workspace:*
         version: link:../../packages/core/jobs
+      '@atlas/persian-text':
+        specifier: workspace:*
+        version: link:../../packages/core/persian-text
       '@atlas/s3':
         specifier: workspace:*
         version: link:../../packages/core/s3
@@ -2600,12 +2619,21 @@ importers:
         specifier: '*'
         version: 7.8.0(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(better-sqlite3@11.10.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3)
     devDependencies:
+      '@types/jest':
+        specifier: ^29.5.14
+        version: 29.5.14
       '@types/node':
         specifier: ^22.10.7
         version: 22.19.19
       '@types/pg':
         specifier: ^8.15.6
         version: 8.20.0
+      jest:
+        specifier: ^30.0.0
+        version: 30.4.2(@types/node@22.19.19)(ts-node@10.9.2(@types/node@22.19.19)(typescript@5.9.3))
+      ts-jest:
+        specifier: ^29.2.5
+        version: 29.4.9(@babel/core@7.29.0)(@jest/transform@30.4.1)(@jest/types@30.4.1)(babel-jest@30.4.1(@babel/core@7.29.0))(jest-util@30.4.1)(jest@30.4.2(@types/node@22.19.19)(ts-node@10.9.2(@types/node@22.19.19)(typescript@5.9.3)))(typescript@5.9.3)
       tsx:
         specifier: 4.21.0
         version: 4.21.0

@@ -15,7 +15,7 @@
 | **۳** | API/UI خواندنی | ✅ تکمیل | `7daeedf0` | ۱۴۰۵/۰۶/۰۱ |
 | **۴** | جریان تأیید تصویر | ✅ تکمیل | `979a8289` | ۱۴۰۵/۰۶/۰۱ |
 | **۵** | موتور همگام‌سازی ووکامرس | 🚧 پیاده‌سازی کامل — تست پذیرش باقی‌مانده | — | — |
-| **۶** | Pipeline محلی | ⏳ | — | — |
+| **۶** | Pipeline محلی | 🚧 پیاده‌سازی کامل — تست پذیرش (اجرای کامل روی نسخه‌ی واقعی) باقی‌مانده | — | — |
 | **۷** | Worker اسکرپینگ | ⏳ | — | — |
 | **۸** | پروداکشن و بازنشستگی | ⏳ | — | — |
 
@@ -68,6 +68,51 @@
 **تست‌شده:** typecheck تمام سرویس‌ها/بسته‌ها/اپ سبز؛ `POST /sites/1/test` روی سایت واقعی (اکسیژن مارکت) پاسخ زندهٔ WooCommerce برگرداند؛ job pipeline کامل (`sync-site`→fan-out، `pre-check`) روی سایت آزمایشی از طریق worker واقعی تأیید شد؛ UI صفحهٔ `/sites` در مرورگر با داده‌های واقعی و بدون خطای console تأیید شد.
 
 **باقی‌مانده تا ✅:** معیار پذیرش این فاز طبق `MIGRATION_PLAN.md §۷` اجرای واقعی sync روی ۲۰ محصول و مقایسه با خروجی پایتون روی همان محصولات است — این کار عمداً روی سایت پروداکشن (اکسیژن مارکت) اجرا نشد چون تصاویر واقعی WooCommerce را تغییر می‌دهد؛ نیاز به هماهنگی/مجوز صریح قبل از اجرا دارد.
+
+---
+
+## فاز ۶ — Pipeline محلی 🚧
+
+**تحویل:**
+- `packages/core/images` تکمیل شد: `optimizeImage` (ریسایز LANCZOS + تبدیل RGBA→RGB + JPEG کیفیت‌دار، پورت `optimizer.py`)، `toWebp`، `generateThumbnail`، و `perceptualHash`/`hammingDistance` (هش dHash ۶۴بیتی — قابلیتی که پایتون هرگز نداشت، فقط MD5 دقیق).
+- `packages/core/excel-import`: جدول فارسی/انگلیسی `COLUMN_ALIASES` (پورت مستقیم `config.py`، شامل کلیدهای اضافه‌ی `price`/`created`/`modified` برای اکسل فروشگاه)، `detectColumn()` (پورت `_detect_column`)، `readExcelRowsAsObjects()` (خواندن هدر-کلید، معادل TS برای الگوی `openpyxl.iter_rows` پایتون)، و `normalizeExcelBarcode()` (پورت `normalize_barcode` — رفع artifact اعشاری pandas/اکسل).
+- `services/kalapix-worker/src/ingest/`:
+  - `matcher-core.ts` (تابع خالص `computeMatches`) + `matcher.ts` (`runMatcher` — پورت دقیق `match_images()` از matcher.py، شامل روش‌های بارکد/ارجاع‌اکسل/شباهت‌نام به همان ترتیب و آستانه؛ عمداً از فرمول `fuzzySimilarity` موجود در `@atlas/persian-text` استفاده نمی‌کند چون فرمول متفاوتی دارد — برای وفاداری golden test، `similarityScore` محلی دقیقاً فرمول پایتون (max از Jaccard کلمه‌ای/Containment/Bigram) را پیاده می‌کند).
+  - `deduplicate.ts` — پورت `detect_duplicates()`: تصاویر تکراری دقیق بر اساس `sha256Hash`، بارکدهای تکراری (Issue)، + شناسایی near-duplicate بصری با `perceptualHash` در محدوده‌ی هر بارکد (مقایسه‌ی سراسری O(n²) روی ده‌ها هزار تصویر عملی نبود، پس به داخل گروه بارکد محدود شد).
+  - `optimize.ts` — پورت `optimize_images()` به مدل per-image job: دانلود از MinIO، تولید optimized/webp/thumbnail، آپلود مجدد، نوشتن `optimizedPath`/`webpPath`/`thumbPath` (ستون‌های از پیش آماده در schema).
+  - `process-excel.ts` — پورت `process_excel()` برای اکسل کاتالوگ، با `COLUMN_ALIASES` مشترک.
+  - `filename-barcode.ts` — کمکی‌های خالص: `extractBarcodeFromFilename`، `normalizeFilename`، `similarityScore` (پورت‌های `normalizer.py`).
+- `services/kalapix-worker/src/taxonomy/clean-category-name.ts` — فقط `clean_category_name()` از `category_tree.py` پورت شد؛ بقیه‌ی رفتارهای آن فایل (اسکرپ sitemap ووکوباکس → فاز ۷، `sync_category_tree_to_wc`/`map_site_categories` → فاز ۵) طبق `MIGRATION_PLAN.md §۵.۲` عمداً اینجا پورت نشدند. تست jest (۷ مورد) با عنوان‌های نمونه‌ی سبک ووکوباکس — چون `category_tree` هنوز در دیتابیس اطلس مهاجرت نشده (دسته‌بندی هنوز در پایتون در حال توسعه است)، مقایسه‌ی مستقیم با `raw_title`های واقعی پایتون ممکن نبود؛ وقتی مهاجرت شد این تست باید تکمیل شود.
+- `services/kalapix-worker/src/main.ts`: صف‌های `kalapix:ingest` (`process-excel`, `match`) و `kalapix:optimize` (`optimize-image`, `detect-duplicates`) از حالت no-op استاب به job handler واقعی وصل شدند.
+- `services/kalapix-api/src/sites/import-store-excel.ts` + endpoint جدید `POST /api/v1/sites/:id/import` (multipart) — پورت `import_store_excel()` از `site_manager.py` (نه کل `sku_bridge.py`؛ `run_mahak_import` فرمت خاص و `get_bridge_report` پورت نشدند — گپ مستند).
+- اسکریپت‌های host-side در `services/kalapix-api/scripts/` (طبق همان الگوی فاز ۱/۲ — چون مسیر فایل هاست را کانتینر worker mount نمی‌کند):
+  - `scan-folder.ts` — پورت `scan_folder()` از `scanner.py`؛ برخلاف پایتون مستقیم به MinIO آپلود می‌کند و از sha256 (نه MD5) استفاده می‌کند.
+  - `export-sku-images.ts` — پورت `export_sku_images()` از `exporter.py`؛ از MinIO دانلود می‌کند نه دیسک.
+  - `generate-reports.ts` — پورت `generate_all_reports()` از `reporter.py` (CSV تمیز، بدون‌تصویر، تصاویر‌اضافی، تکراری‌ها، ووکامرس CSV، issues JSON، خلاصه‌ی متنی).
+  - `golden-test-matcher.ts` — golden test زیر.
+
+**golden test matcher (طبق معیار پذیرش پلن، بخش ۸ — ریسک بالا):**
+- روش: جدول موجود `matches` (تولیدشده توسط matcher.py پایتون در طول عمر پروژه) به‌عنوان fixture در نظر گرفته شد؛ `computeMatches` جدید روی همان products/images زنده‌ی `kalapix_db` اجرا (بدون نوشتن چیزی) و با ردیف‌های موجود مقایسه شد — کاملاً read-only، بدون دست‌زدن به هیچ سایت/ووکامرس. جدول `matches` علاوه بر matcher.py حاوی ردیف‌های زیرسیستم‌های دیگر هم هست (`google`=۳۱۶۴، `snapp`=۹۳۵، `wecobox`=۶۶۰، `local`=۱۰۴، …) که هرگز کار matcher.py نبوده‌اند (تأیید کاندیدای گوگل/اسنپ، فاز ۴/۷) — این‌ها از مقایسه کنار گذاشته شدند.
+- **عملکرد:** اجرای اولیه‌ی golden test روی ~۲۲هزار محصول × ~۵۰هزار نام‌فایل بیش از ۲۰ دقیقه بدون نتیجه اجرا شد (بازمحاسبه‌ی تکراری normalize/bigram برای هر جفت). با دو بهینه‌سازی درست‌محور (نه رفتاری) در `matcher-core.ts` — cache کردن امضای هر نام‌فایل/محصول به‌جای بازمحاسبه، و یک کران بالای ریاضی اثبات‌شده (`upperBoundScore`) برای رد سریع جفت‌های آشکارا نامرتبط بدون محاسبه‌ی intersection/union — زمان اجرا به کمتر از دو دقیقه رسید؛ خروجی برای هر جفت دقیقاً یکسان با نسخه‌ی بدون بهینه‌سازی است (تست jest جداگانه این را قفل می‌کند).
+- **نتیجه (روی matcher.py-تولیدشده‌ها، ۳۱٬۴۷۲ ردیف):**
+
+  | روش | تعداد پایتون | بازتولیدشده در TS | نرخ |
+  |---|---|---|---|
+  | `barcode` | ۱۶٬۲۰۶ | ۱۶٬۰۶۲ | **۹۹.۱۱٪** |
+  | `excel_ref` | ۱۳٬۲۲۸ | ۰ | **۰٪** — توضیح‌پذیر، پایین ببینید |
+  | `similarity:*` | ۲٬۰۳۸ | ۱٬۵۵۳ | **۷۶.۲۴٪** |
+
+- **توضیح `excel_ref`=۰٪ (علت اصلی فاصله تا ۹۹٪ هدف پلن):** بررسی چند جفت «فقط در پایتون» نشان داد `images.filepath` فعلی به مسیرهایی مثل `.../media/originals/{barcode}_{slot}.ext` اشاره می‌کند — یعنی رکوردهای فعلی جدول `images` از یک اسکن *بعدی* روی خروجی استانداردشده‌ی `optimizer.py` می‌آیند، نه از فایل‌های خام اصلی که matcher.py وقتی matches تاریخی را تولید کرد می‌دید (مثلاً `raw_data.image_refs=["1472996382.jpg"]` ولی نام فایل فعلی `1472996382_1.jpg` است). یعنی fixture (`matches`) و ورودی فعلی (`images`) از دو نقطه‌ی زمانی متفاوت در تکامل چندباره‌ی پایپلاین پایتون هستند — این محدودیت خودِ داده است، نه اختلاف رفتار الگوریتم. منطق TS با ورودی مصنوعی (تست jest `matcher-core.spec.ts`) رفتار درست ref-lookup را نشان می‌دهد؛ مشکل فقط زمانی رخ می‌دهد که تاریخچه‌ی نام‌گذاری فایل عوض شده باشد.
+- **توضیح `barcode`≈۹۹٪:** فاصله‌ی کوچک (۱۴۴ ردیف) قابل انتظار است — تصاویری که از زمان تولید match تاریخی، بعداً isDuplicate شده‌اند (پرس‌وجوی TS آن‌ها را از images حذف می‌کند، دقیقاً مثل `WHERE is_duplicate=0` پایتون) از این محاسبه‌ی مجدد بیرون می‌مانند.
+- **تنها گروهی که واقعاً به بازبینی نیاز دارد:** `similarity:*` (۷۶٪) — بخشی از همان اثر جابه‌جایی نام‌فایل excel_ref را هم اینجا دارد (nameIndex کوچک‌تر/متفاوت از زمان اجرای اصلی)؛ تحلیل دقیق‌تر ردیف‌به‌ردیف انجام نشد.
+
+**باقی‌مانده تا ✅:**
+- معیار پذیرش رسمی پلن (اجرای کامل pipeline روی یک نسخه‌ی واقعی مثل V07 و مقایسه‌ی ≥۹۹٪ با خروجی پایتون) اجرا **نشد** — این نیاز به دسترسی به دیتاست تصاویر خام V07 (نه خروجی already-optimized) دارد که خارج از این نشست است؛ عدد ۹۹٪ فعلاً فقط برای روش `barcode` (غالب‌ترین روش، ۵۱٪ از matches) واقعاً محقق شده، نه برای `excel_ref`.
+- `run_mahak_import` (فرمت خاص محک) و `get_bridge_report` از `sku_bridge.py` پورت نشدند.
+- تست jest برای `clean_category_name` روی داده‌ی نمونه است، نه `raw_title` واقعی (چون `category_tree` هنوز مهاجرت نشده).
+- **`@atlas/images` هنوز `main`/`types` مستقیم به `src/index.ts` دارد (بدون build)** — فعلاً چون تک‌فایلی است (بدون import نسبی) در `node dist/main.js` مشکلی ایجاد نمی‌کند، اما همان کلاس باگ زیر را در اولین فایل دومش تکرار می‌کند؛ اگر فاز بعد فایل جدیدی به آن اضافه کرد، باید همین build/dist اضافه شود.
+
+**باگ بسته‌بندی واقعی که این فاز کشف و رفع کرد:** `@atlas/persian-text` و `@atlas/excel-import` قبلاً `main`/`types` مستقیم به `src/index.ts` (چندفایلی، بدون build) داشتند. این زیر tsx/webpack (اسکریپت‌های migrate، اپ‌های Next) کار می‌کرد، ولی در dev-container واقعی kalapix-worker/kalapix-api (`node dist/main.js`، بدون هیچ TS-loader) با `ERR_MODULE_NOT_FOUND` کرش می‌کرد چون Node پسوند `.ts` را در importهای نسبی (`export * from './types'`) حل نمی‌کند — تا این فاز هیچ سرویسی این دو بسته را در runtime واقعی import نمی‌کرد، پس بروز نکرده بود. هر دو بسته حالا build واقعی (`tsc` → `dist/`) دارند، هم‌شکل با `@atlas/woocommerce`/`@atlas/crypto`. تأیید: با restart واقعی `kalapix-worker`/`kalapix-api`، یک job واقعی `optimize-image` (دانلود از MinIO → ریسایز/WebP/thumbnail → آپلود → نوشتن `perceptualHash`) و یک import واقعی اکسل فروشگاه از طریق `POST /sites/1/import` هر دو end-to-end روی داده‌ی زنده اجرا و صحت‌سنجی شدند (و بعد پاک‌سازی شدند).
 
 ---
 
