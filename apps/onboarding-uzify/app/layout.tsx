@@ -1,6 +1,10 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Vazirmatn } from 'next/font/google';
+import { ThemeProvider } from '@atlas/ui';
+
+import { SiteFooter } from '@/components/site-footer';
+import { SiteHeader } from '@/components/site-header';
 
 import './globals.css';
 
@@ -39,7 +43,15 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning className={vazirmatn.variable}>
-      <body className="antialiased min-h-full">{children}</body>
+      <body className="antialiased min-h-full">
+        <ThemeProvider storageKey="uzify-theme">
+          <div className="flex min-h-full flex-col">
+            <SiteHeader />
+            {children}
+            <SiteFooter />
+          </div>
+        </ThemeProvider>
+      </body>
     </html>
   );
 }
