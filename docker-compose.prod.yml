@@ -21,6 +21,11 @@ name: atlas-prod
 #     حالت در docs/mizban/deployment/deploy-kit/ است.
 #   docker compose -f docker-compose.prod.yml --profile aatilis-panel up -d
 #     → aatilis-panel + db + minio (بدون نیاز به redis)
+#   docker compose -f docker-compose.prod.yml --profile kalapix up -d
+#     → kalapix + kalapix-api + kalapix-worker + db + redis + minio
+#     ⚠️ kalapix-worker's ENABLE_KALAPIX_WATCHERS defaults to false — روشن
+#     کردنش تصمیمی جداست، نه بخشی از دیپلوی معمولی (نکتهٔ بالای بلوک
+#     kalapix-worker را ببینید).
 #
 # ⚠️ در حالت per-app هرگز از --remove-orphans استفاده نکنید؛ کانتینرهای اپ‌های
 #    دیگر که در profile فعال نیستند به‌عنوان orphan حذف می‌شوند.
@@ -435,6 +440,157 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  kalapix:
+    build:
+      context: .
+      dockerfile: docker/prod/Dockerfile
+      network: host
+      args:
+        APP_NAME: kalapix
+    container_name: atlas-kalapix-prod
+    init: true
+    image: registry.aatilis.ir/atlas/kalapix:${IMAGE_TAG:-latest}
+    profiles: ["kalapix"]
+    restart: always
+    ports:
+      - "127.0.0.1:3018:3000"
+    environment:
+      NODE_ENV: production
+      APP_NAME: kalapix
+      DATABASE_URL: "${KALAPIX_DATABASE_URL}"
+      KALAPIX_DATABASE_URL: "${KALAPIX_DATABASE_URL}"
+      NEXTAUTH_URL: "${KALAPIX_NEXTAUTH_URL}"
+      NEXTAUTH_SECRET: "${NEXTAUTH_SECRET}"
+      KALAPIX_API_BASE_URL: "http://kalapix-api:4020"
+    depends_on:
+      db:
+        condition: service_healthy
+      kalapix-api:
+        condition: service_healthy
+    networks:
+      - atlas-prod-network
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/api/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  kalapix-api:
+    build:
+      context: .
+      dockerfile: docker/prod/Dockerfile.api
+      network: host
+      args:
+        SERVICE_NAME: kalapix-api
+        PRISMA_APP: kalapix
+        SERVICE_PORT: "4020"
+        SERVICE_HEALTH_PATH: "/health"
+    container_name: atlas-kalapix-api-prod
+    init: true
+    image: registry.aatilis.ir/atlas/kalapix-api:${IMAGE_TAG:-latest}
+    profiles: ["kalapix", "kalapix-api"]
+    restart: always
+    ports:
+      - "127.0.0.1:4020:4020"
+    environment:
+      NODE_ENV: production
+      PORT: 4020
+      API_HOST: 0.0.0.0
+      KALAPIX_DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${KALAPIX_DB_NAME:-kalapix_db}"
+      QUEUE_PREFIX: kalapix
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: "${REDIS_PASSWORD}"
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+      MINIO_USE_SSL: "false"
+      MINIO_ACCESS_KEY: "${MINIO_ROOT_USER}"
+      MINIO_SECRET_KEY: "${MINIO_ROOT_PASSWORD}"
+      MINIO_BUCKET: "${KALAPIX_MINIO_BUCKET:-kalapix-images}"
+      MINIO_PUBLIC_ENDPOINT: "${KALAPIX_MINIO_PUBLIC_ENDPOINT}"
+      MINIO_PUBLIC_PORT: "${KALAPIX_MINIO_PUBLIC_PORT:-443}"
+      MINIO_PUBLIC_USE_SSL: "${KALAPIX_MINIO_PUBLIC_USE_SSL:-true}"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - atlas-prod-network
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:4020/health', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # No `ports:`/HEALTHCHECK — kalapix-worker is a background BullMQ worker
+  # with no HTTP surface, same shape as the mizban-backup service below.
+  #
+  # ⚠️ ENABLE_KALAPIX_WATCHERS defaults to "false" here deliberately. Setting
+  # it "true" live-enables two repeatable BullMQ jobs (image-fetch-watcher,
+  # wecobox-bulk-watcher) that fetch from real third-party sites and write to
+  # the real o2-market.ir WooCommerce store on a timer — see the phase 7
+  # incident write-up in docs/kalapix/ROADMAP.md. Only set this in the real
+  # deployed .env.production when that's an explicit, separately-confirmed
+  # decision — do not flip it as part of a routine deploy.
+  kalapix-worker:
+    build:
+      context: .
+      dockerfile: docker/prod/Dockerfile.kalapix-worker
+      network: host
+      args:
+        SERVICE_NAME: kalapix-worker
+        PRISMA_APP: kalapix
+    container_name: atlas-kalapix-worker-prod
+    init: true
+    image: registry.aatilis.ir/atlas/kalapix-worker:${IMAGE_TAG:-latest}
+    profiles: ["kalapix", "kalapix-worker"]
+    restart: always
+    environment:
+      NODE_ENV: production
+      KALAPIX_DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${KALAPIX_DB_NAME:-kalapix_db}"
+      QUEUE_PREFIX: kalapix
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: "${REDIS_PASSWORD}"
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+      MINIO_USE_SSL: "false"
+      MINIO_ACCESS_KEY: "${MINIO_ROOT_USER}"
+      MINIO_SECRET_KEY: "${MINIO_ROOT_PASSWORD}"
+      MINIO_BUCKET: "${KALAPIX_MINIO_BUCKET:-kalapix-images}"
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      SCRAPER_ENABLE_DIGIKALA: "false"
+      ENABLE_KALAPIX_WATCHERS: "${ENABLE_KALAPIX_WATCHERS:-false}"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - atlas-prod-network
     logging:
       driver: json-file
       options:

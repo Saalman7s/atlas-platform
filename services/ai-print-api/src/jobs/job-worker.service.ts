@@ -7,6 +7,7 @@ import {
 import { ProcessImageInput } from '@aipp/ai-providers';
 import { rasterizeSvg, runImagePipeline } from '@aipp/image-pipeline';
 import { sendAippWebhook } from '@atlas/wp';
+import { buildRedisConnection } from '@atlas/jobs';
 import { FileType, JobStatus, OrderStatus } from '@prisma/ai-print-client';
 import { Job, QueueEvents, Worker } from 'bullmq';
 import { AiFallbackService } from '../ai/ai-fallback.service';
@@ -49,12 +50,7 @@ export class JobWorkerService implements OnModuleInit, OnApplicationShutdown {
   ) {}
 
   async onModuleInit(): Promise<void> {
-    const connection = {
-      host: process.env['REDIS_HOST'] ?? 'localhost',
-      port: Number(process.env['REDIS_PORT'] ?? 6379),
-      password: process.env['REDIS_PASSWORD'] || undefined,
-      maxRetriesPerRequest: null,
-    };
+    const connection = buildRedisConnection();
 
     this.queueEvents = new QueueEvents(IMAGE_JOB_QUEUE_NAME, {
       connection,

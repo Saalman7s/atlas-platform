@@ -1,0 +1,149 @@
+# syntax=docker/dockerfile:1.7-labs
+# ── KalaPix Worker (production) ──────────────────────────────────────────
+# Same pruner→builder→runner shape as docker/prod/Dockerfile.api, except the
+# runner stage is the Playwright base image instead of node:22-bookworm-slim
+# (the worker launches real headless browsers at runtime).
+#
+# Pruner/builder deliberately stay on plain node:22-bookworm, NOT the
+# Playwright image: compiling TypeScript never launches a browser (postinstall
+# browser download is skipped via PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 below),
+# so pnpm only ever runs on a normal, current Node here — the Node/pnpm
+# incompatibility docker/dev/Dockerfile.kalapix-worker had to work around
+# (Playwright v1.49.0-noble bundles Node v22.11.0, but this repo's pinned
+# pnpm@11.5.0 needs Node >=22.13) does not apply in this stage. It only
+# mattered in dev because the dev image is single-stage and runs pnpm
+# directly on top of Playwright's bundled Node. Here, the Playwright-based
+# runner stage never invokes pnpm at all (the deployed /out closure just runs
+# `node dist/main.js`), so that fix isn't needed here — confirmed by an
+# actual `docker buildx bake kalapix-worker` build + a runtime shell check
+# (node --version reports the base image's bundled v22.11.0, unmodified;
+# `require('playwright')` and the browser dirs under /ms-playwright both
+# resolve fine) — see docs/kalapix/ROADMAP.md phase 8 section.
+#
+# The playwright npm package version (packages/core/scraper/package.json)
+# and the FROM tag below MUST match exactly — Playwright ties the npm
+# package to the browser binaries baked into its Docker image.
+ARG SERVICE_NAME=kalapix-worker
+ARG PRISMA_APP=kalapix
+
+# ── Stage 1: pruner (turbo prune to the real dependency closure) ──
+FROM localhost:5001/node:22-bookworm AS pruner
+ARG NPM_REGISTRY=https://registry.npmjs.org/
+ENV npm_config_registry=${NPM_REGISTRY}
+ARG SERVICE_NAME
+RUN npm install -g turbo@2.9.14 --registry ${NPM_REGISTRY}
+WORKDIR /app
+COPY . .
+RUN turbo prune @atlas/${SERVICE_NAME} --docker
+
+# ── Stage 2: builder (install + build only the pruned closure) ────
+FROM localhost:5001/node:22-bookworm AS builder
+ARG SERVICE_NAME
+ARG PRISMA_APP
+ARG NPM_REGISTRY=https://registry.npmjs.org/
+ENV npm_config_registry=${NPM_REGISTRY}
+ENV COREPACK_NPM_REGISTRY=${NPM_REGISTRY}
+RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
+    corepack enable && corepack prepare pnpm@11.5.0 --activate
+WORKDIR /app
+
+# Copy Prisma engines
+COPY .prisma-engines/schema-engine-debian-openssl-3.0.x    /prisma-engines/schema-engine
+COPY .prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node /prisma-engines/libquery_engine.so.node
+RUN chmod +x /prisma-engines/schema-engine
+
+ENV PRISMA_SCHEMA_ENGINE_BINARY=/prisma-engines/schema-engine
+ENV PRISMA_QUERY_ENGINE_LIBRARY=/prisma-engines/libquery_engine.so.node
+ENV PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1
+ENV PRISMA_GENERATE_SKIP_AUTOINSTALL=true
+ENV PRISMA_SKIP_POSTINSTALL_GENERATE=true
+ENV CHECKPOINT_DISABLE=1
+# See docker/prod/Dockerfile for why: pnpm >=11's pre-run deps status check
+# needs a TTY to confirm touching node_modules unless CI=true is set.
+ENV CI=true
+# Skip Playwright's postinstall browser download during `pnpm install` below
+# — this stage never launches a browser, and the private registry mirror
+# doesn't proxy Playwright's own CDN anyway.
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+
+# Install deps for the pruned closure only (manifests → cacheable layer)
+COPY --from=pruner /app/out/json/ .
+COPY docker/.npmrc .npmrc
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    --mount=type=cache,id=node-gyp-cache,target=/root/.cache/node-gyp \
+    --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
+    --mount=type=cache,id=pnpm-metadata,target=/root/.cache/pnpm,sharing=locked \
+    pnpm install --frozen-lockfile --registry ${NPM_REGISTRY} --store-dir=/pnpm/store --trust-lockfile
+
+# Bring in the pruned source
+COPY --from=pruner /app/out/full/ .
+
+# Shared tsconfig base is a loose file at packages/ root (not part of any
+# package.json), so turbo prune's package-graph walk does not copy it.
+COPY packages/tsconfig.base.json packages/tsconfig.base.json
+
+# Canonical Prisma schema — copy explicitly (idempotent even though
+# kalapix-worker already carries packages/core/database via turbo prune).
+COPY packages/core/database/prisma/${PRISMA_APP} packages/core/database/prisma/${PRISMA_APP}
+COPY packages/core/database/prisma.config.${PRISMA_APP}.ts packages/core/database/prisma.config.${PRISMA_APP}.ts
+
+RUN cd packages/core/database && npx prisma generate --config=prisma.config.${PRISMA_APP}.ts
+
+# Avoid stale TypeScript incremental metadata from the build context making tsc
+# skip emits while dist output is absent inside the image.
+RUN find packages services/${SERVICE_NAME} -name "*.tsbuildinfo" -delete && \
+    find packages services/${SERVICE_NAME} -type d -name dist -prune -exec rm -rf {} +
+
+RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
+    npm_config_trust_lockfile=true pnpm turbo run build --filter=@atlas/${SERVICE_NAME}...
+
+RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
+    --mount=type=cache,id=pnpm-metadata,target=/root/.cache/pnpm,sharing=locked \
+    npm_config_trust_lockfile=true pnpm --filter=@atlas/${SERVICE_NAME} deploy --prod /out
+
+RUN mkdir -p /out/node_modules/@prisma && \
+    cp -r node_modules/@prisma/${PRISMA_APP}-client /out/node_modules/@prisma/${PRISMA_APP}-client
+
+RUN cp -r services/${SERVICE_NAME}/dist /out/dist && \
+    cp -r services/${SERVICE_NAME}/prisma /out/prisma && \
+    cp services/${SERVICE_NAME}/prisma.config.ts /out/prisma.config.ts
+
+# ── Stage 3: runner (Playwright base — worker launches real browsers) ────
+FROM mcr.microsoft.com/playwright:v1.49.0-noble AS runner
+ARG SERVICE_NAME
+WORKDIR /app
+ENV NODE_ENV=production
+ENV SERVICE_NAME=${SERVICE_NAME}
+# kalapix-worker owns no HTTP port and applies no migrations of its own —
+# kalapix-api (same database) is the sole migration runner, see
+# docker/prod/entrypoint.api.sh's SKIP_MIGRATIONS gate.
+ENV SKIP_MIGRATIONS=true
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+
+# openssl provides libssl3/libcrypto3 required by the Prisma engines;
+# curl is used for container-level debugging (no HTTP healthcheck exists —
+# this is a background worker, same as the mizban-backup prod service).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openssl ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Non-root user: reuse the image's own `pwuser` (uid/gid 1001) rather than
+# creating a new one — Playwright's base image already sets this account up
+# with the right permissions to launch the bundled browsers; a freshly
+# created user at the same uid/gid would collide with it anyway.
+COPY --from=builder --chown=pwuser:pwuser /out/ ./
+
+# Copy Prisma engines for runtime
+COPY --from=builder --chown=pwuser:pwuser /prisma-engines/libquery_engine.so.node /prisma-engines/libquery_engine.so.node
+COPY --from=builder --chown=pwuser:pwuser /prisma-engines/schema-engine           /prisma-engines/schema-engine
+ENV PRISMA_QUERY_ENGINE_LIBRARY=/prisma-engines/libquery_engine.so.node
+ENV PRISMA_SCHEMA_ENGINE_BINARY=/prisma-engines/schema-engine
+ENV PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1
+ENV CHECKPOINT_DISABLE=1
+
+COPY docker/prod/entrypoint.api.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+USER pwuser
+
+ENTRYPOINT ["/entrypoint.sh"]

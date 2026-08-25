@@ -1,9 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { JobStatus, Priority } from '@prisma/ai-print-client';
 import { Queue } from 'bullmq';
+import { createDeadLetterQueue, createQueue, sendToDeadLetterQueue } from '@atlas/jobs';
 import { PrismaService } from '../prisma/prisma.service';
 import {
-  IMAGE_JOB_DEAD_LETTER_QUEUE_NAME,
   IMAGE_JOB_QUEUE_PREFIX,
   IMAGE_JOB_QUEUE_NAME,
   PROCESS_JOB_NAME,
@@ -23,35 +23,8 @@ export class JobsService {
   private readonly deadLetterQueue: Queue;
 
   constructor(private readonly prisma: PrismaService) {
-    const connection = {
-      host: process.env['REDIS_HOST'] ?? 'localhost',
-      port: Number(process.env['REDIS_PORT'] ?? 6379),
-      password: process.env['REDIS_PASSWORD'] || undefined,
-      maxRetriesPerRequest: null,
-    };
-
-    this.queue = new Queue(IMAGE_JOB_QUEUE_NAME, {
-      connection,
-      prefix: IMAGE_JOB_QUEUE_PREFIX,
-      defaultJobOptions: {
-        attempts: Number(process.env['JOB_ATTEMPTS'] ?? 3),
-        backoff: {
-          type: 'exponential',
-          delay: Number(process.env['JOB_BACKOFF_MS'] ?? 2000),
-        },
-        removeOnComplete: 100,
-        removeOnFail: 500,
-      },
-    });
-
-    this.deadLetterQueue = new Queue(IMAGE_JOB_DEAD_LETTER_QUEUE_NAME, {
-      connection,
-      prefix: IMAGE_JOB_QUEUE_PREFIX,
-      defaultJobOptions: {
-        removeOnComplete: 1_000,
-        removeOnFail: false,
-      },
-    });
+    this.queue = createQueue({ name: IMAGE_JOB_QUEUE_NAME, prefix: IMAGE_JOB_QUEUE_PREFIX });
+    this.deadLetterQueue = createDeadLetterQueue({ name: IMAGE_JOB_QUEUE_NAME, prefix: IMAGE_JOB_QUEUE_PREFIX });
   }
 
   async enqueue(input: EnqueueJobInput) {
@@ -107,9 +80,7 @@ export class JobsService {
     payload: Record<string, unknown>,
     opts: { jobId: string },
   ): Promise<void> {
-    await this.deadLetterQueue.add('dead-letter', payload, {
-      jobId: `${opts.jobId}-dlq`,
-    });
+    await sendToDeadLetterQueue(this.deadLetterQueue, payload, opts.jobId);
   }
 
   getDeadLetterQueue() {

@@ -1,16 +1,28 @@
 # syntax=docker/dockerfile:1.7-labs
+# Generic prod Dockerfile for NestJS services in the monorepo. SERVICE_NAME
+# selects the workspace package (@atlas/${SERVICE_NAME}) and its directory
+# (services/${SERVICE_NAME} — the two always match for every real target, no
+# separate path arg needed). PRISMA_APP selects the Prisma schema dir under
+# packages/core/database/prisma/${PRISMA_APP} when it doesn't match
+# SERVICE_NAME (kalapix-api/kalapix-worker → PRISMA_APP=kalapix, same
+# one-schema-two-services split aatilis-panel already uses for APP_NAME vs
+# PRISMA_APP in docker/prod/Dockerfile). See docker/docker-bake.hcl for the
+# per-target arg values.
 # ── Stage 1: pruner (turbo prune to the real dependency closure) ──
 FROM localhost:5001/node:22-bookworm AS pruner
-ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
+ARG NPM_REGISTRY=https://registry.npmjs.org/
 ENV npm_config_registry=${NPM_REGISTRY}
+ARG SERVICE_NAME=ai-print-api
 RUN npm install -g turbo@2.9.14 --registry ${NPM_REGISTRY}
 WORKDIR /app
 COPY . .
-RUN turbo prune @atlas/ai-print-api --docker
+RUN turbo prune @atlas/${SERVICE_NAME} --docker
 
 # ── Stage 2: builder (install + build only the pruned closure) ────
 FROM localhost:5001/node:22-bookworm AS builder
-ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
+ARG SERVICE_NAME=ai-print-api
+ARG PRISMA_APP=${SERVICE_NAME}
+ARG NPM_REGISTRY=https://registry.npmjs.org/
 ENV npm_config_registry=${NPM_REGISTRY}
 ENV COREPACK_NPM_REGISTRY=${NPM_REGISTRY}
 RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
@@ -51,29 +63,32 @@ COPY --from=pruner /app/out/full/ .
 # package.json), so turbo prune's package-graph walk does not copy it.
 COPY packages/tsconfig.base.json packages/tsconfig.base.json
 
-# The canonical Prisma schema lives outside the ai-print-api dependency
-# graph (packages/core/database is not a package.json dependency of
-# @atlas/ai-print-api — it is only used as the source-of-truth schema
-# location), so turbo prune does not include it. Copy it explicitly.
-COPY packages/core/database/prisma/ai-print packages/core/database/prisma/ai-print
-COPY packages/core/database/prisma.config.ai-print.ts packages/core/database/prisma.config.ai-print.ts
+# The canonical Prisma schema lives outside most services' dependency graph
+# (packages/core/database is not necessarily a package.json dependency —
+# e.g. @atlas/ai-print-api doesn't declare it — so turbo prune may not
+# include it). Copy it explicitly; harmless/idempotent for services that do
+# already carry it via turbo prune (kalapix-api, kalapix-worker).
+COPY packages/core/database/prisma/${PRISMA_APP} packages/core/database/prisma/${PRISMA_APP}
+COPY packages/core/database/prisma.config.${PRISMA_APP}.ts packages/core/database/prisma.config.${PRISMA_APP}.ts
 
 # Generate the Prisma client (output path is defined in the schema's
-# generator block, resolving into node_modules/@prisma/ai-print-client).
+# generator block, resolving into node_modules/@prisma/${PRISMA_APP}-client).
 # Prisma 7 moved the datasource url out of the schema file and into
-# prisma.config.ai-print.ts, so generate needs --config instead of --schema.
-RUN cd packages/core/database && npx prisma generate --config=prisma.config.ai-print.ts
+# prisma.config.<app>.ts, so generate needs --config instead of --schema.
+RUN cd packages/core/database && npx prisma generate --config=prisma.config.${PRISMA_APP}.ts
 
 # Avoid stale TypeScript incremental metadata from the build context making tsc
-# skip emits while dist output is absent inside the image.
-RUN find packages services/ai-print-api -name "*.tsbuildinfo" -delete && \
-    find packages/ai-print packages/core/wp services/ai-print-api -type d -name dist -prune -exec rm -rf {} +
+# skip emits while dist output is absent inside the image. Scans all of
+# packages/ (not just this service's known deps) — simpler and safer than
+# hand-listing which core packages each service touches.
+RUN find packages services/${SERVICE_NAME} -name "*.tsbuildinfo" -delete && \
+    find packages services/${SERVICE_NAME} -type d -name dist -prune -exec rm -rf {} +
 
-# Build only @atlas/ai-print-api and its workspace dependencies
+# Build only this service and its workspace dependencies
 RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
-    npm_config_trust_lockfile=true pnpm turbo run build --filter=@atlas/ai-print-api...
+    npm_config_trust_lockfile=true pnpm turbo run build --filter=@atlas/${SERVICE_NAME}...
 
-# Deploy the real production dependency closure of ai-print-api into /out.
+# Deploy the real production dependency closure of this service into /out.
 # Now that node-linker=isolated + injectWorkspacePackages are in effect
 # (pnpm-workspace.yaml / .npmrc), `pnpm deploy` can prune per-package instead
 # of copying the whole hoisted store — no more --legacy flag needed.
@@ -85,34 +100,40 @@ RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
 # failure (ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION after 85 minutes).
 RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
     --mount=type=cache,id=pnpm-metadata,target=/root/.cache/pnpm,sharing=locked \
-    npm_config_trust_lockfile=true pnpm --filter=@atlas/ai-print-api deploy --prod /out
+    npm_config_trust_lockfile=true pnpm --filter=@atlas/${SERVICE_NAME} deploy --prod /out
 
 # The generated Prisma client is not a package.json dependency (it is a
 # build artifact written into the workspace root node_modules), so
 # `pnpm deploy` does not carry it over — copy it in explicitly.
 RUN mkdir -p /out/node_modules/@prisma && \
-    cp -r node_modules/@prisma/ai-print-client /out/node_modules/@prisma/ai-print-client
+    cp -r node_modules/@prisma/${PRISMA_APP}-client /out/node_modules/@prisma/${PRISMA_APP}-client
 
 # Built output + schema/migrations (belt-and-suspenders: `pnpm deploy`
 # packing may not include gitignored dist/ or the prisma dir on its own).
 # prisma.config.ts is also copied in explicitly — it is a loose file, not a
 # package.json dependency, so `pnpm deploy` would not carry it over.
-RUN cp -r services/ai-print-api/dist /out/dist && \
-    cp -r services/ai-print-api/prisma /out/prisma && \
-    cp services/ai-print-api/prisma.config.ts /out/prisma.config.ts
+RUN cp -r services/${SERVICE_NAME}/dist /out/dist && \
+    cp -r services/${SERVICE_NAME}/prisma /out/prisma && \
+    cp services/${SERVICE_NAME}/prisma.config.ts /out/prisma.config.ts
 
 # ── Stage 3: runner (minimal production image) ────────────
 FROM localhost:5001/node:22-bookworm-slim AS runner
+ARG SERVICE_NAME=ai-print-api
+ARG SERVICE_PORT=4010
+ARG SERVICE_HEALTH_PATH=/api/v1/health/live
 WORKDIR /app
 ENV NODE_ENV=production
-ENV PORT=4010
+ENV SERVICE_NAME=${SERVICE_NAME}
+ENV PORT=${SERVICE_PORT}
+ENV HEALTH_PATH=${SERVICE_HEALTH_PATH}
 ENV HOSTNAME=0.0.0.0
 
 # openssl provides libssl3/libcrypto3 required by the Prisma engines;
 # curl is required by the HEALTHCHECK below;
 # imagemagick provides the `convert` CLI used as a fallback CMYK/TIFF
 # conversion path in packages/ai-print/image-pipeline/src/cmyk-converter.ts
-# when sharp's own colourspace conversion doesn't tag output as CMYK
+# when sharp's own colourspace conversion doesn't tag output as CMYK —
+# ai-print-api-specific, harmless (small) to install on other services too
 RUN apt-get update && apt-get install -y --no-install-recommends \
     openssl ca-certificates curl imagemagick \
     && rm -rf /var/lib/apt/lists/*
@@ -136,9 +157,12 @@ COPY docker/prod/entrypoint.api.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
 USER nestjs
-EXPOSE 4010
+EXPOSE ${SERVICE_PORT}
 
+# Health path differs per service (ai-print-api: /api/v1/health/live,
+# kalapix-api: /health) — ARG isn't available in HEALTHCHECK CMD directly,
+# so bake it in via a shell var expanded from the ENV set above.
 HEALTHCHECK --interval=30s --timeout=10s --retries=5 \
-  CMD curl -f http://localhost:4010/api/v1/health/live || exit 1
+  CMD sh -c "curl -f http://localhost:${PORT}${HEALTH_PATH} || exit 1"
 
 ENTRYPOINT ["/entrypoint.sh"]

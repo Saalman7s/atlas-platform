@@ -23,6 +23,7 @@
   "dependencies": {
     "@atlas/nestjs": "workspace:*",
     "@atlas/crypto": "workspace:*",
+    "@atlas/jobs": "workspace:*",
     "@aipp/ai-providers": "workspace:*",
     "@aipp/core": "workspace:*",
     "@aipp/image-pipeline": "workspace:*",

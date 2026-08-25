@@ -17,7 +17,7 @@ variable "REGISTRY" {
 }
 
 variable "NPM_REGISTRY" {
-  default = "http://host.docker.internal:8081/repository/npm/"
+  default = "https://registry.npmjs.org/"
 }
 
 # aatilis-panel only: client-visible base domain baked into the build (Next
@@ -48,7 +48,7 @@ variable "NEXT_PUBLIC_PANEL_BASE_DOMAIN" {
 
 # Build all services by default
 group "default" {
-  targets = ["etebar", "payroll", "ai-print", "ai-print-api", "mizban", "aatilis-panel", "onboarding-uzify"]
+  targets = ["etebar", "payroll", "ai-print", "ai-print-api", "mizban", "aatilis-panel", "onboarding-uzify", "kalapix", "kalapix-api", "kalapix-worker"]
 }
 
 # Common configuration for all targets
@@ -121,6 +121,11 @@ target "ai-print-api" {
     "${REGISTRY}/ai-print-api:${TAG}",
     "${REGISTRY}/ai-print-api:latest"
   ]
+  args = {
+    SERVICE_NAME = "ai-print-api"
+    PRISMA_APP   = "ai-print"
+    SERVICE_PORT = "4010"
+  }
   cache-from = ["type=local,src=.buildcache/ai-print-api"]
   cache-to   = ["type=local,dest=.buildcache/ai-print-api,mode=min"]
 }
@@ -173,4 +178,53 @@ target "onboarding-uzify" {
   }
   cache-from = ["type=local,src=.buildcache/onboarding-uzify"]
   cache-to   = ["type=local,dest=.buildcache/onboarding-uzify,mode=min"]
+}
+
+# KalaPix Next.js frontend
+target "kalapix" {
+  inherits   = ["common"]
+  dockerfile = "docker/prod/Dockerfile"
+  tags = [
+    "${REGISTRY}/kalapix:${TAG}",
+    "${REGISTRY}/kalapix:latest"
+  ]
+  args = {
+    APP_NAME = "kalapix"
+  }
+  cache-from = ["type=local,src=.buildcache/kalapix"]
+  cache-to   = ["type=local,dest=.buildcache/kalapix,mode=min"]
+}
+
+# KalaPix API NestJS service
+target "kalapix-api" {
+  inherits   = ["common"]
+  dockerfile = "docker/prod/Dockerfile.api"
+  tags = [
+    "${REGISTRY}/kalapix-api:${TAG}",
+    "${REGISTRY}/kalapix-api:latest"
+  ]
+  args = {
+    SERVICE_NAME        = "kalapix-api"
+    PRISMA_APP          = "kalapix"
+    SERVICE_PORT        = "4020"
+    SERVICE_HEALTH_PATH = "/health"
+  }
+  cache-from = ["type=local,src=.buildcache/kalapix-api"]
+  cache-to   = ["type=local,dest=.buildcache/kalapix-api,mode=min"]
+}
+
+# KalaPix BullMQ scraping/sync worker (Playwright-based runner)
+target "kalapix-worker" {
+  inherits   = ["common"]
+  dockerfile = "docker/prod/Dockerfile.kalapix-worker"
+  tags = [
+    "${REGISTRY}/kalapix-worker:${TAG}",
+    "${REGISTRY}/kalapix-worker:latest"
+  ]
+  args = {
+    SERVICE_NAME = "kalapix-worker"
+    PRISMA_APP   = "kalapix"
+  }
+  cache-from = ["type=local,src=.buildcache/kalapix-worker"]
+  cache-to   = ["type=local,dest=.buildcache/kalapix-worker,mode=min"]
 }
