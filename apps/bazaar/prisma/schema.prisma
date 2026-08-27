@@ -1,0 +1,79 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../../../../node_modules/@prisma/bazaar-client"
+}
+
+// Prisma 7: عمداً بدون url — آدرس در prisma.config.bazaar.ts است
+datasource db {
+  provider = "postgresql"
+}
+
+// مقادیر باید زیرمجموعهٔ AtlasRole در packages/core/auth/lib/types.ts بمانند
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  OPERATOR
+}
+
+model Organization {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users     User[]
+  products  Product[]
+}
+
+// شکل این مدل توسط AuthDbUser در packages/core/auth/lib/types.ts تحمیل می‌شود —
+// createAuthOptions به id/email/phone/password/name/role/organizationId/isActive/lastLoginAt نیاز دارد
+model User {
+  id             String    @id @default(uuid())
+  email          String    @unique
+  phone          String?   @unique
+  password       String
+  name           String
+  role           Role      @default(OPERATOR)
+  organizationId String?
+  isActive       Boolean   @default(true)
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+}
+
+model Product {
+  id             String   @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  name           String
+  price          Int?     // تومان — عمداً Int نه Decimal
+  categoryName   String?  // فاز ۰ متن آزاد؛ فاز ۱ به FK تبدیل می‌شود
+  brandName      String?  // فاز ۰ متن آزاد؛ فاز ۱ به FK تبدیل می‌شود
+  trackInventory Boolean  @default(false)
+  stockQty       Int?
+  isAvailable    Boolean  @default(true)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  barcodes       ProductBarcode[]
+
+  @@index([organizationId])
+  @@index([organizationId, name])
+}
+
+model ProductBarcode {
+  id             String   @id @default(uuid())
+  organizationId String   // denormalize عمدی: یکتایی و کوئری اسکن هر دو در بستر سازمان‌اند
+  productId      String
+  product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  barcode        String
+  createdAt      DateTime @default(now())
+
+  @@unique([organizationId, barcode])
+  @@index([productId])
+}
