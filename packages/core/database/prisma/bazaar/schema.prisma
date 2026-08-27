@@ -15,6 +15,12 @@ enum Role {
   OPERATOR
 }
 
+enum InvoiceStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+}
+
 model Organization {
   id        String   @id @default(uuid())
   name      String
@@ -23,8 +29,12 @@ model Organization {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users     User[]
-  products  Product[]
+  users        User[]
+  products     Product[]
+  categories   Category[]
+  brands       Brand[]
+  exhibitions  Exhibition[]
+  invoices     Invoice[]
 }
 
 // شکل این مدل توسط AuthDbUser در packages/core/auth/lib/types.ts تحمیل می‌شود —
@@ -43,6 +53,41 @@ model User {
   updatedAt      DateTime  @updatedAt
 
   organization   Organization? @relation(fields: [organizationId], references: [id])
+  createdInvoices Invoice[]
+}
+
+model Category {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  slug           String
+  parentId       String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  parent         Category?  @relation("CategoryToParent", fields: [parentId], references: [id])
+  children       Category[] @relation("CategoryToParent")
+  products       Product[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId])
+  @@index([parentId])
+}
+
+model Brand {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  slug           String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  products       Product[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId])
 }
 
 model Product {
@@ -51,8 +96,12 @@ model Product {
   organization   Organization @relation(fields: [organizationId], references: [id])
   name           String
   price          Int?     // تومان — عمداً Int نه Decimal
-  categoryName   String?  // فاز ۰ متن آزاد؛ فاز ۱ به FK تبدیل می‌شود
-  brandName      String?  // فاز ۰ متن آزاد؛ فاز ۱ به FK تبدیل می‌شود
+  categoryName   String?  // فاز ۰ متن آزاد؛ منبع backfill برای Category — نگه‌داشته می‌شود
+  brandName      String?  // فاز ۰ متن آزاد؛ منبع backfill برای Brand — نگه‌داشته می‌شود
+  categoryId     String?
+  category       Category? @relation(fields: [categoryId], references: [id])
+  brandId        String?
+  brand          Brand?    @relation(fields: [brandId], references: [id])
   trackInventory Boolean  @default(false)
   stockQty       Int?
   isAvailable    Boolean  @default(true)
@@ -61,9 +110,12 @@ model Product {
   updatedAt      DateTime @updatedAt
 
   barcodes       ProductBarcode[]
+  invoiceItems   InvoiceItem[]
 
   @@index([organizationId])
   @@index([organizationId, name])
+  @@index([categoryId])
+  @@index([brandId])
 }
 
 model ProductBarcode {
@@ -75,5 +127,66 @@ model ProductBarcode {
   createdAt      DateTime @default(now())
 
   @@unique([organizationId, barcode])
+  @@index([productId])
+}
+
+model Exhibition {
+  id             String   @id @default(uuid())
+  organizationId String
+  title          String
+  startDate      DateTime
+  endDate        DateTime
+  location       String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  invoices       Invoice[]
+
+  @@index([organizationId])
+}
+
+model Invoice {
+  id             String        @id @default(uuid())
+  organizationId String
+  exhibitionId   String?
+  number         String        // شمارهٔ خوانا، یکتا در هر سازمان
+  status         InvoiceStatus @default(DRAFT)
+  customerName   String?
+  customerPhone  String?
+  subtotal       Int           // تومان
+  discount       Int           // تومان
+  total          Int           // تومان
+  createdById    String
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  confirmedAt    DateTime?
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  exhibition     Exhibition?  @relation(fields: [exhibitionId], references: [id])
+  createdBy      User         @relation(fields: [createdById], references: [id])
+  items          InvoiceItem[]
+
+  @@unique([organizationId, number])
+  @@index([organizationId])
+  @@index([exhibitionId])
+  @@index([createdById])
+}
+
+model InvoiceItem {
+  id              String  @id @default(uuid())
+  invoiceId       String
+  productId       String
+  barcodeScanned  String? // بارکدی که واقعاً در لحظهٔ فروش اسکن شد
+  productName     String  // اسنپ‌شات نام محصول در لحظهٔ فروش — نام محصول ممکن است بعداً عوض شود
+  unitPrice       Int     // تومان
+  qty             Int
+  lineTotal       Int     // تومان
+
+  invoice         Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  product         Product @relation(fields: [productId], references: [id])
+
+  @@index([invoiceId])
   @@index([productId])
 }
