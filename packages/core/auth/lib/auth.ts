@@ -1,4 +1,4 @@
-import NextAuth, { NextAuthOptions, Session } from "next-auth"
+import NextAuth, { NextAuthOptions, Session, User } from "next-auth"
 import CredentialsProvider from "next-auth/providers/credentials"
 import bcrypt from "bcryptjs"
 import { JWT } from "next-auth/jwt"
@@ -6,6 +6,20 @@ import { AtlasRole, AtlasUserShape, AtlasAuthConfig } from "./types"
 
 function err(code: number, message: string): never {
   throw new Error(JSON.stringify({ code, message }))
+}
+
+/**
+ * هر اپ در `types/next-auth.d.ts` خودش `User['role']` را با انومِ `Role` مخصوص خودش
+ * (`@prisma/<app>-client`) تعریف می‌کند. این بسته آن انوم‌ها را نمی‌شناسد و `role` را
+ * به‌صورت `string` از دیتابیس می‌خواند (`AuthDbUser`)، پس این cast اجتناب‌ناپذیر است.
+ *
+ * چرا تا امروز لازم نبود: `etebar` تنها مصرف‌کنندهٔ این بسته بود و `Role` را از
+ * `@atlas/database` ایمپورت می‌کند که `src/index.ts`‌اش فقط `export {}` است — یعنی
+ * `Role` آنجا عملاً `any` می‌شد و ناسازگاری پنهان می‌ماند. `bazaar` که `Role` واقعی را
+ * از `@prisma/bazaar-client` ایمپورت کرد، این شکاف را آشکار کرد.
+ */
+function toAuthUser(user: AtlasUserShape): User {
+  return user as unknown as User
 }
 
 export function createAuthOptions(config: AtlasAuthConfig): NextAuthOptions {
@@ -39,12 +53,12 @@ export function createAuthOptions(config: AtlasAuthConfig): NextAuthOptions {
           if (!user.isActive) err(403, "حساب کاربری غیرفعال است")
 
           await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
-          return {
+          return toAuthUser({
             id: user.id, name: user.name, email: user.email ?? "",
-            phone: user.phone ?? undefined, role: user.role,
+            phone: user.phone ?? undefined, role: user.role as AtlasRole,
             organizationId: user.organizationId ?? undefined,
             lastLoginAt: new Date().toISOString(),
-          }
+          })
         },
       }),
 
@@ -72,12 +86,12 @@ export function createAuthOptions(config: AtlasAuthConfig): NextAuthOptions {
           if (!isValid) err(401, "رمز عبور اشتباه است")
 
           await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
-          return {
+          return toAuthUser({
             id: user.id, name: user.name, email: user.email ?? "",
-            phone: user.phone ?? undefined, role: user.role,
+            phone: user.phone ?? undefined, role: user.role as AtlasRole,
             organizationId: user.organizationId ?? undefined,
             lastLoginAt: new Date().toISOString(),
-          }
+          })
         },
       }),
     ],
@@ -97,8 +111,10 @@ export function createAuthOptions(config: AtlasAuthConfig): NextAuthOptions {
         if (user) {
           const u = user as AtlasUserShape
           token.id = u.id
-          token.actualRole = u.role
-          token.role = u.role
+          // role در تایپ augment‌شدهٔ هر اپ انومِ خودِ آن اپ است؛ این بسته فقط string
+          // می‌شناسد، پس cast به تایپ همان اپ (JWT['role']) اجتناب‌ناپذیر است.
+          token.actualRole = u.role as JWT['actualRole']
+          token.role = u.role as JWT['role']
           token.organizationId = u.organizationId
           token.phone = u.phone
           token.lastLoginAt = u.lastLoginAt
@@ -114,16 +130,30 @@ export function createAuthOptions(config: AtlasAuthConfig): NextAuthOptions {
           // همین جابه‌جایی role کافیه تا داده‌ی خودِ همون پرسنل نشون داده بشه،
           // بدون نیاز به تغییر هیچ API دیگه‌ای.
           token.viewMode = session.viewMode
-          token.role = session.viewMode === "personal" ? "PERSONNEL" : ((token.actualRole as AtlasRole) ?? token.role)
+          // "PERSONNEL" فقط در اپ‌هایی که این نقش را دارند (etebar) معنا دارد؛ اپ‌های
+          // دیگر این شاخه را هرگز trigger نمی‌کنند چون viewMode را ست نمی‌کنند.
+          token.role =
+            session.viewMode === "personal"
+              ? ("PERSONNEL" as JWT['role'])
+              : (token.actualRole ?? token.role)
         }
         return token
       },
       async session({ session, token }: { session: Session; token: JWT }) {
         if (session.user) {
-          const s = session.user as Session['user'] & AtlasUserShape & { actualRole?: AtlasRole; viewMode?: "admin" | "personal" }
+          // عمداً با AtlasUserShape تلاقی داده نمی‌شود: آن role را AtlasRole (اتحاد ۶ مقداری)
+          // می‌داند و اپ‌ها انوم باریک‌تر خودشان را — تلاقیِ این دو، نوعِ غیرقابل‌انتساب می‌سازد.
+          const s = session.user as Session['user'] & {
+            id: string
+            actualRole?: Session['user']['role']
+            viewMode?: "admin" | "personal"
+            organizationId?: string
+            phone?: string
+            lastLoginAt?: string
+          }
           s.id = token.id as string
-          s.role = token.role as AtlasRole
-          s.actualRole = (token.actualRole as AtlasRole) ?? (token.role as AtlasRole)
+          s.role = token.role
+          s.actualRole = token.actualRole ?? token.role
           s.viewMode = (token.viewMode as "admin" | "personal" | undefined) ?? "admin"
           s.organizationId = token.organizationId as string | undefined
           s.phone = token.phone as string | undefined

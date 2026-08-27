@@ -77,7 +77,14 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const existing = await db.product.findFirst({ where: { id, organizationId } })
   if (!existing) return jsonError('محصول یافت نشد', 404)
 
-  // soft delete — مثل بقیهٔ مدل‌های پلتفرم (Organization/User)، برای قابل‌بازگشت ماندن
-  await db.product.update({ where: { id }, data: { isActive: false } })
+  // خود محصول soft delete می‌شود (قابل‌بازگشت، مثل بقیهٔ مدل‌های پلتفرم)، ولی بارکدهایش
+  // hard delete می‌شوند. دلیل: قید @@unique([organizationId, barcode]) در سطح دیتابیس مطلق
+  // است و به isActive کاری ندارد. اگر ردیف بارکد باقی می‌ماند، آن بارکد برای همیشه
+  // غیرقابل‌استفاده می‌شد در حالی که محصولش در هیچ لیستی دیده نمی‌شود (GET فیلتر
+  // isActive:true دارد) — یعنی «این بارکد قبلاً ثبت شده» برای محصولی که کاربر نمی‌بیند.
+  await db.$transaction(async (tx) => {
+    await tx.productBarcode.deleteMany({ where: { productId: id } })
+    await tx.product.update({ where: { id }, data: { isActive: false } })
+  })
   return NextResponse.json({ success: true })
 }
