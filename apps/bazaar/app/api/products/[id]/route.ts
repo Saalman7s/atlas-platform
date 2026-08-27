@@ -1,0 +1,83 @@
+// Source: apps/etebar/app/api/expenses/[id]/route.ts (الگوی PATCH/DELETE با محدودهٔ organizationId)
+import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+import { normalizeBarcode } from '@atlas/persian-text'
+import { productApiSchema } from '../../../products/lib/validation'
+import { jsonError, requireSession } from '../_helpers'
+
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+
+  const organizationId = user.organizationId ?? null
+  if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
+
+  const { id } = await params
+  const existing = await db.product.findFirst({ where: { id, organizationId } })
+  if (!existing) return jsonError('محصول یافت نشد', 404)
+
+  let body: unknown
+  try {
+    body = await req.json()
+  } catch {
+    return jsonError('بدنهٔ درخواست نامعتبر است', 400)
+  }
+
+  const parsed = productApiSchema.safeParse(body)
+  if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
+  const data = parsed.data
+
+  const barcodes = Array.from(new Set(data.barcodes.map((b) => normalizeBarcode(b))))
+
+  // پیش‌بررسی تکراری بودن نزد سایر محصولات همین سازمان (به‌جز خود این محصول)
+  const conflicting = await db.productBarcode.findMany({
+    where: { organizationId, barcode: { in: barcodes }, productId: { not: id } },
+    select: { barcode: true },
+  })
+  if (conflicting.length > 0) {
+    const list = conflicting.map((c) => c.barcode).join('، ')
+    return jsonError(`بارکد ${list} قبلاً برای این سازمان ثبت شده است`, 409)
+  }
+
+  try {
+    const product = await db.$transaction(async (tx) => {
+      await tx.productBarcode.deleteMany({ where: { productId: id } })
+      return tx.product.update({
+        where: { id },
+        data: {
+          name: data.name,
+          price: data.price,
+          categoryName: data.categoryName || null,
+          brandName: data.brandName || null,
+          trackInventory: data.trackInventory,
+          stockQty: data.trackInventory ? data.stockQty : null,
+          isAvailable: data.trackInventory ? true : data.isAvailable,
+          barcodes: { create: barcodes.map((barcode) => ({ organizationId, barcode })) },
+        },
+        include: { barcodes: true },
+      })
+    })
+    return NextResponse.json({ success: true, data: product })
+  } catch (error: any) {
+    if (error.code === 'P2002') {
+      return jsonError('یکی از بارکدها تکراری است و قبلاً برای این سازمان ثبت شده است', 409)
+    }
+    throw error
+  }
+}
+
+export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+
+  const organizationId = user.organizationId ?? null
+  if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
+
+  const { id } = await params
+  const existing = await db.product.findFirst({ where: { id, organizationId } })
+  if (!existing) return jsonError('محصول یافت نشد', 404)
+
+  // soft delete — مثل بقیهٔ مدل‌های پلتفرم (Organization/User)، برای قابل‌بازگشت ماندن
+  await db.product.update({ where: { id }, data: { isActive: false } })
+  return NextResponse.json({ success: true })
+}

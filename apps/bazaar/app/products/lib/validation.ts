@@ -1,0 +1,78 @@
+import { z } from 'zod'
+import { isValidBarcode } from '@atlas/persian-text'
+
+export const barcodeFieldSchema = z
+  .string()
+  .min(1, 'بارکد نمی‌تواند خالی باشد')
+  .refine((v) => isValidBarcode(v), 'بارکد نامعتبر است (باید ۸ تا ۱۴ رقم باشد)')
+
+const productScalarFields = {
+  name: z.string().trim().min(1, 'نام محصول الزامی است'),
+  price: z.number().int('قیمت باید عدد صحیح باشد').min(0, 'قیمت نمی‌تواند منفی باشد').nullable(),
+  // nullable چون toProductPayload مقدار خالی را به null تبدیل می‌کند (سازگار با ستون nullable پریزما)
+  categoryName: z.string().trim().nullable().optional(),
+  brandName: z.string().trim().nullable().optional(),
+  trackInventory: z.boolean(),
+  stockQty: z.number().int('تعداد باید عدد صحیح باشد').min(0, 'تعداد نمی‌تواند منفی باشد').nullable(),
+  isAvailable: z.boolean(),
+}
+
+// فرم سمت کلاینت — useFieldArray برای key‌گذاری پایدار به آرایه‌ای از اشیاء نیاز دارد، نه string خام
+export const productFormSchema = z
+  .object({
+    ...productScalarFields,
+    barcodes: z.array(z.object({ value: barcodeFieldSchema })).min(1, 'حداقل یک بارکد لازم است'),
+  })
+  .refine((data) => !data.trackInventory || data.stockQty !== null, {
+    message: 'برای محصولات دارای مدیریت موجودی، تعداد الزامی است',
+    path: ['stockQty'],
+  })
+  .refine(
+    (data) => {
+      const values = data.barcodes.map((b) => b.value)
+      return new Set(values).size === values.length
+    },
+    { message: 'بارکدهای وارد شده تکراری‌اند', path: ['barcodes'] },
+  )
+
+export type ProductFormValues = z.infer<typeof productFormSchema>
+
+export const defaultProductFormValues: ProductFormValues = {
+  name: '',
+  price: null,
+  categoryName: '',
+  brandName: '',
+  trackInventory: false,
+  stockQty: null,
+  isAvailable: true,
+  barcodes: [{ value: '' }],
+}
+
+/** برای ارسال به API — شکل ساده‌ی { name, price, ..., barcodes: string[] } */
+export function toProductPayload(values: ProductFormValues) {
+  return {
+    ...values,
+    categoryName: values.categoryName || null,
+    brandName: values.brandName || null,
+    barcodes: values.barcodes.map((b) => b.value),
+  }
+}
+
+export type ProductApiPayload = ReturnType<typeof toProductPayload>
+
+// قرارداد API — بدنهٔ HTTP واقعی، barcodes به شکل ساده‌ی string[] (نه {value} مثل فرم)
+export const productApiSchema = z
+  .object({
+    ...productScalarFields,
+    barcodes: z.array(barcodeFieldSchema).min(1, 'حداقل یک بارکد لازم است'),
+  })
+  .refine((data) => !data.trackInventory || data.stockQty !== null, {
+    message: 'برای محصولات دارای مدیریت موجودی، تعداد الزامی است',
+    path: ['stockQty'],
+  })
+  .refine(
+    (data) => new Set(data.barcodes).size === data.barcodes.length,
+    { message: 'بارکدهای وارد شده تکراری‌اند', path: ['barcodes'] },
+  )
+
+export type ProductApiInput = z.infer<typeof productApiSchema>
