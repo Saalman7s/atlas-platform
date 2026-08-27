@@ -1,0 +1,87 @@
+{
+  "common": {
+    "buttons": {
+      "save": "ذخیره",
+      "cancel": "انصراف",
+      "delete": "حذف",
+      "edit": "ویرایش",
+      "add": "افزودن",
+      "remove": "حذف",
+      "submit": "ارسال",
+      "close": "بستن",
+      "back": "بازگشت",
+      "next": "بعدی",
+      "previous": "قبلی",
+      "search": "جستجو",
+      "filter": "فیلتر",
+      "export": "خروجی",
+      "import": "ورودی",
+      "print": "چاپ",
+      "download": "دانلود",
+      "upload": "آپلود",
+      "approve": "تأیید",
+      "reject": "رد",
+      "view": "مشاهده"
+    },
+    "labels": {
+      "name": "نام",
+      "email": "ایمیل",
+      "password": "رمز عبور",
+      "username": "نام کاربری",
+      "phone": "تلفن",
+      "mobile": "موبایل",
+      "address": "آدرس",
+      "description": "توضیحات",
+      "status": "وضعیت",
+      "date": "تاریخ",
+      "actions": "عملیات"
+    },
+    "messages": {
+      "welcome": "خوش آمدید",
+      "loading": "در حال بارگذاری...",
+      "error": "خطا رخ داده است",
+      "success": "عملیات با موفقیت انجام شد",
+      "confirm": "آیا مطمئن هستید؟",
+      "no_data": "داده‌ای یافت نشد",
+      "unauthorized": "دسترسی غیرمجاز",
+      "not_found": "یافت نشد"
+    },
+    "status": {
+      "active": "فعال",
+      "inactive": "غیرفعال",
+      "pending": "در انتظار",
+      "approved": "تأیید شده",
+      "rejected": "رد شده",
+      "cancelled": "لغو شده"
+    }
+  },
+  "navigation": {
+    "dashboard": "پیشخوان",
+    "reception": "پذیرش",
+    "gate": "تردد",
+    "deposits": "امانات",
+    "events": "دوره‌ها",
+    "settings": "تنظیمات",
+    "profile": "پروفایل",
+    "notifications": "اعلان‌ها"
+  },
+  "atlasUi": {
+    "dataGrid": {
+      "asc": "صعودی",
+      "desc": "نزولی",
+      "pinToLeft": "سنجاق به چپ",
+      "pinToRight": "سنجاق به راست",
+      "moveToLeft": "انتقال به چپ",
+      "moveToRight": "انتقال به راست",
+      "columns": "ستون‌ها",
+      "unpinColumn": "حذف سنجاق ستون {{title}}",
+      "rowsPerPage": "ردیف در صفحه",
+      "goToPreviousPage": "صفحه قبل",
+      "goToNextPage": "صفحه بعد",
+      "paginationInfo": "{from} - {to} از {count}",
+      "of": "از",
+      "noDataAvailable": "داده‌ای یافت نشد"
+    },
+    "loading": "در حال بارگذاری..."
+  }
+}

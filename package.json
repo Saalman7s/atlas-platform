@@ -6,6 +6,7 @@
     "dev:etebar": "pnpm --filter @atlas/etebar dev",
     "dev:payroll": "pnpm --filter @atlas/payroll dev",
     "dev:ai-print": "pnpm --filter @atlas/ai-print dev",
+    "dev:bazaar": "pnpm --filter @atlas/bazaar dev",
     "dev:aatilis": "pnpm --filter @atlas/aatilis-panel dev",
     "dev:ai-print-api": "pnpm --filter @atlas/ai-print-api start:dev",
     "dev:kalapix": "pnpm --filter @atlas/kalapix dev",

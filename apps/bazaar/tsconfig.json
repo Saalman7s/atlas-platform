@@ -1,0 +1,63 @@
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": [
+        "./*"
+      ],
+      "@atlas/database": [
+        "../../packages/core/database/src/index.ts"
+      ],
+      "@atlas/auth": [
+        "../../packages/core/auth/index.ts"
+      ],
+      "@atlas/types": [
+        "../../packages/core/types/index.ts"
+      ],
+      "@atlas/config": [
+        "../../packages/core/config/index.ts"
+      ],
+      "@atlas/ui": [
+        "../../packages/core/ui/index.ts"
+      ],
+      "@atlas/persian-text": [
+        "../../packages/core/persian-text/src/index.ts"
+      ],
+      "@atlas/persian-date": [
+        "../../packages/core/persian-date/src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    ".next"
+  ]
+}
