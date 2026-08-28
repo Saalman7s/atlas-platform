@@ -1,0 +1,24 @@
+// شکل داده بر اساس تعریف فاز ۱ در docs/bazaar/PLAN.md — Invoice(status: DRAFT|CONFIRMED|CANCELLED)
+// + InvoiceItem(productId, barcodeScanned?, unitPrice, qty, lineTotal). unitPrice/productName
+// هرگز از کلاینت پذیرفته نمی‌شوند؛ فقط برای اعتبارسنجی qty/productId/barcodeScanned استفاده می‌شود.
+import { z } from 'zod'
+
+export const invoiceItemInputSchema = z.object({
+  productId: z.string().min(1, 'شناسهٔ محصول الزامی است'),
+  qty: z.number().int('تعداد باید عدد صحیح باشد').min(1, 'تعداد باید حداقل ۱ باشد'),
+  barcodeScanned: z.string().trim().nullable().optional(),
+})
+
+export const invoiceCreateSchema = z.object({
+  status: z.enum(['DRAFT', 'CONFIRMED']),
+  exhibitionId: z.string().trim().nullable().optional(),
+  customerName: z.string().trim().nullable().optional(),
+  customerPhone: z.string().trim().nullable().optional(),
+  discount: z.number().int('تخفیف باید عدد صحیح باشد').min(0, 'تخفیف نمی‌تواند منفی باشد').optional(),
+  items: z.array(invoiceItemInputSchema).min(1, 'حداقل یک قلم لازم است'),
+})
+
+export type InvoiceCreateInput = z.infer<typeof invoiceCreateSchema>
+
+export const invoiceStatusValues = ['DRAFT', 'CONFIRMED', 'CANCELLED'] as const
+export type InvoiceStatusValue = (typeof invoiceStatusValues)[number]
