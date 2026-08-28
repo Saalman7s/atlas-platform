@@ -96,6 +96,14 @@ model Category {
   name           String
   slug           String
   parentId       String?
+  // فاز ۴ بند ۳: پیشوند فارسی معنادار SKU per-دسته («تحریر»، «سالم») — از نام حدس زده
+  // نمی‌شود، انتخاب انسانی و قابل‌ویرایش است. یکتا در سازمان.
+  skuPrefix      String
+  // فاز ۴ بند ۳: کد عددی دو‌رقمی دسته برای پیشوند بارکد محلی EAN-13 (CC در «۲│CC│…│D»). یکتا در سازمان.
+  numericCode    Int
+  // شمارندهٔ ۹رقمی بارکد محلی، per-دسته — با UPDATE اتمیک (col = col + 1) افزایش می‌یابد،
+  // نه با MAX+۱، پس نیازی به pg_advisory_xact_lock ندارد (خودِ UPDATE قفل ردیف می‌گیرد)
+  localBarcodeSeq Int     @default(0)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -103,8 +111,11 @@ model Category {
   parent         Category?  @relation("CategoryToParent", fields: [parentId], references: [id])
   children       Category[] @relation("CategoryToParent")
   products       Product[]
+  importBatches  ImportBatch[] // فاز ۴ بند ۲: دسته‌بندی انتخاب‌شده برای هر batch وارداتی
 
   @@unique([organizationId, slug])
+  @@unique([organizationId, skuPrefix])
+  @@unique([organizationId, numericCode])
   @@index([organizationId])
   @@index([parentId])
 }
@@ -137,10 +148,18 @@ model Product {
   noBarcode      Boolean  @default(false) // عمداً بدون بارکد — از صف بارکدزنی خارج
   categoryName   String?  // فاز ۰ متن آزاد؛ منبع backfill برای Category — نگه‌داشته می‌شود
   brandName      String?  // فاز ۰ متن آزاد؛ منبع backfill برای Brand — نگه‌داشته می‌شود
-  categoryId     String?
-  category       Category? @relation(fields: [categoryId], references: [id])
+  // فاز ۴ بند ۲: هر کالا مختص یک دسته و یک تأمین‌کننده — از nullable به اجباری تغییر کرد،
+  // چون SKU و بارکد محلی بر مبنای دسته تولید می‌شوند و تسویه بر مبنای تأمین‌کننده است
+  categoryId     String
+  category       Category @relation(fields: [categoryId], references: [id])
   brandId        String?
   brand          Brand?    @relation(fields: [brandId], references: [id])
+  // فاز ۴ بند ۲: تأمین‌کنندهٔ همین کالا (نه فقط کد حسابداری‌اش — ProductSupplierCode برای آن می‌ماند)
+  supplierId     String
+  supplier       Supplier @relation(fields: [supplierId], references: [id])
+  // فاز ۴ بند ۳: مقدار شمارندهٔ عددیِ SKU همین کالا در بستر (organizationId, categoryId) —
+  // در ستون جدا نگه داشته می‌شود تا تولید SKU بعدی از MAX این ستون بیاید، نه parse رشتهٔ sku
+  skuSeq         Int
   trackInventory Boolean  @default(false)
   stockQty       Int?
   isAvailable    Boolean  @default(true)
@@ -160,6 +179,8 @@ model Product {
   @@index([organizationId, name])
   @@index([categoryId])
   @@index([brandId])
+  @@index([organizationId, supplierId])
+  @@index([organizationId, categoryId, skuSeq])
 }
 
 // پیوست ۱-۱: کد حسابداری فروشنده فقط در بستر همان فروشنده یکتاست، نه سراسری —
@@ -175,6 +196,8 @@ model Supplier {
 
   productCodes   ProductSupplierCode[]
   importBatches  ImportBatch[]
+  products       Product[]      // فاز ۴ بند ۲: هر کالا مختص یک تأمین‌کننده
+  invoiceItems   InvoiceItem[]  // فاز ۴ بند ۴: اسنپ‌شات تأمین‌کننده روی هر قلم فروش
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -214,6 +237,9 @@ model ImportBatch {
   id             String            @id @default(uuid())
   organizationId String
   supplierId     String            // فروشندهٔ این فاکتور — پیش از آپلود انتخاب/ساخته می‌شود (پیوست ۱-۱)
+  // فاز ۴ بند ۲: دسته‌بندی هم مثل تأمین‌کننده پیش از آپلود انتخاب می‌شود و به همهٔ ردیف‌های
+  // این فاکتور اعمال می‌شود — Product.categoryId اجباری شد، پس import هم باید معلوم کند
+  categoryId     String
   fileName       String
   fileSize       Int
   currency       ImportBatchCurrency @default(RIAL) // واحد پول متن فاکتور، پیش از تبدیل به تومان
@@ -229,12 +255,14 @@ model ImportBatch {
 
   organization   Organization      @relation(fields: [organizationId], references: [id])
   supplier       Supplier          @relation(fields: [supplierId], references: [id])
+  category       Category          @relation(fields: [categoryId], references: [id])
   uploadedBy     User              @relation(fields: [uploadedById], references: [id])
   items          ImportBatchItem[]
 
   @@index([organizationId])
   @@index([uploadedById])
   @@index([supplierId])
+  @@index([categoryId])
 }
 
 model ImportBatchItem {
@@ -389,10 +417,16 @@ model InvoiceItem {
   unitPrice       Int     // تومان
   qty             Int
   lineTotal       Int     // تومان
+  // فاز ۴ بند ۴: اسنپ‌شات تأمین‌کننده و قیمت خرید در لحظهٔ فروش — بدون این، import بعدی که
+  // purchasePrice محصول را عوض می‌کند، تسویهٔ فاکتورهای گذشته را هم عوض می‌کرد
+  supplierId       String
+  purchaseUnitCost Int    // تومان
 
-  invoice         Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  product         Product @relation(fields: [productId], references: [id])
+  invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  product         Product  @relation(fields: [productId], references: [id])
+  supplier        Supplier @relation(fields: [supplierId], references: [id])
 
   @@index([invoiceId])
   @@index([productId])
+  @@index([supplierId])
 }

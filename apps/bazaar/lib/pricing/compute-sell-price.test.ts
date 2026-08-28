@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest'
 import { computeSellPrice } from './compute-sell-price'
 
 // داده‌های واقعی فاکتور «شرکت گاز»، قیمت فروش تأییدشده توسط سعید (۱۴۰۵/۰۶/۰۶)
