@@ -15,4 +15,6 @@ export interface MenuItem {
 
 export const sidebarMenu: MenuItem[] = [
   { title: 'محصولات', path: '/products', icon: 'category' },
+  { title: 'دسته‌بندی‌ها', path: '/categories', icon: 'row-horizontal' },
+  { title: 'برندها', path: '/brands', icon: 'tag' },
 ]

@@ -1,0 +1,72 @@
+// Source: apps/bazaar/app/api/products/route.ts (الگوی GET/POST + محدودهٔ سازمانی)
+import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+import { categoryApiSchema } from '../../categories/lib/validation'
+import { getOrgFilter, jsonError, requireSession, slugify } from './_helpers'
+
+export async function GET(_req: NextRequest) {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+
+  const organizationId = getOrgFilter(user)
+  if (user.role !== 'SUPER_ADMIN' && !organizationId) {
+    return jsonError('کاربر به سازمانی متصل نیست', 403)
+  }
+
+  // بدون صفحه‌بندی و بدون جستجوی سمت سرور — تعداد دسته‌بندی‌های هر سازمان کم است و
+  // ساختار درختی (parentId) با صفحه‌بندی شکسته می‌شود (والد ممکن است در صفحه‌ای دیگر باشد).
+  // فیلتر/جستجو سمت کلاینت روی همین لیست کامل انجام می‌شود.
+  const items = await db.category.findMany({
+    where: organizationId ? { organizationId } : {},
+    orderBy: { name: 'asc' },
+  })
+
+  return NextResponse.json({ success: true, data: { items } })
+}
+
+export async function POST(req: NextRequest) {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+
+  // مرز چندمستأجری: organizationId همیشه از سشن می‌آید، هرگز از بدنهٔ درخواست
+  const organizationId = user.organizationId ?? null
+  if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
+
+  let body: unknown
+  try {
+    body = await req.json()
+  } catch {
+    return jsonError('بدنهٔ درخواست نامعتبر است', 400)
+  }
+
+  const parsed = categoryApiSchema.safeParse(body)
+  if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
+  const data = parsed.data
+
+  if (data.parentId) {
+    const parent = await db.category.findFirst({ where: { id: data.parentId, organizationId } })
+    if (!parent) return jsonError('دستهٔ والد یافت نشد', 422)
+  }
+
+  // بررسی تکراری بودن بر اساس نام، نه اسلاگ — نام‌های فارسی چون ASCII ندارند به یک اسلاگ
+  // تصادفی متفاوت می‌افتند (نگاه کنید به slugify در _helpers.ts)، پس دو دستهٔ هم‌نام فارسی
+  // هرگز در اسلاگ برخورد نمی‌کنند و این تنها راه واقعی تشخیص تکراری بودن است.
+  const existing = await db.category.findFirst({
+    where: { organizationId, name: { equals: data.name, mode: 'insensitive' } },
+  })
+  if (existing) return jsonError(`دسته‌بندی با نام «${data.name}» قبلاً برای این سازمان ثبت شده است`, 409)
+
+  const slug = slugify(data.name)
+
+  try {
+    const category = await db.category.create({
+      data: { organizationId, name: data.name, slug, parentId: data.parentId ?? null },
+    })
+    return NextResponse.json({ success: true, data: category }, { status: 201 })
+  } catch (error: any) {
+    if (error.code === 'P2002') {
+      return jsonError(`دسته‌بندی با نام «${data.name}» قبلاً برای این سازمان ثبت شده است`, 409)
+    }
+    throw error
+  }
+}
