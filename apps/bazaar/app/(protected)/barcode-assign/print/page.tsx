@@ -1,6 +1,7 @@
 // Source: apps/mizban/app/dashboard/deposits/[id]/print/page.tsx (الگوی CSS چاپ)
 'use client'
 
+import { Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Button, KeenIcon } from '@atlas/ui'
 import { formatToman } from '../../products/lib/format'
@@ -8,6 +9,14 @@ import { useLabels } from '../hooks/use-barcode-assign'
 import { BarcodeSvg } from '../components/barcode-svg'
 
 export default function PrintLabelsPage() {
+  return (
+    <Suspense fallback={null}>
+      <PrintLabelsContent />
+    </Suspense>
+  )
+}
+
+function PrintLabelsContent() {
   const searchParams = useSearchParams()
   const ids = (searchParams.get('ids') ?? '').split(',').map((s) => s.trim()).filter(Boolean)
   const { data, isLoading } = useLabels(ids)
