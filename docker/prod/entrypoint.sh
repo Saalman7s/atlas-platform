@@ -61,6 +61,16 @@ if [ "$APP_NAME" = "aatilis-panel" ]; then
     --config=./prisma.config.aatilis.ts
 fi
 
+if [ "$APP_NAME" = "bazaar" ]; then
+  resolve_failed_migrations ./prisma.config.bazaar.ts
+  echo "⏳ Running bazaar migrations..."
+  node_modules/.bin/prisma migrate deploy \
+    --config=./prisma.config.bazaar.ts
+
+  echo "🔍 Ensuring bazaar SuperAdmin exists..."
+  BAZAAR_DATABASE_URL="$BAZAAR_DATABASE_URL" node ./prisma/bazaar/seed-prod.js
+fi
+
 echo "▶ Starting server..."
 cd /app/apps/${APP_NAME}
 exec node server.js
