@@ -50,6 +50,12 @@ function ProductStatus({ product }: { product: ProductRow }) {
   )
 }
 
+function barcodeSummary(product: ProductRow): string {
+  if (product.barcodes.length > 0) return `${product.barcodes.length} بارکد`
+  if (product.noBarcode) return 'بدون بارکد (عمدی)'
+  return 'در صف بارکدزنی'
+}
+
 function ProductCategoryBrand({ product }: { product: ProductRow }) {
   const parts = [product.categoryName, product.brandName].filter(Boolean)
   if (parts.length === 0) return <span className="text-muted-foreground">—</span>
@@ -86,7 +92,9 @@ export function ProductList() {
         cell: ({ row }) => (
           <div className="flex flex-col">
             <span className="font-medium text-sm text-foreground">{row.original.name}</span>
-            <span className="text-xs text-muted-foreground">{row.original.barcodes.length} بارکد</span>
+            <span className="text-xs text-muted-foreground font-mono" dir="ltr">
+              {row.original.sku} · {barcodeSummary(row.original)}
+            </span>
           </div>
         ),
         size: 260,
@@ -99,6 +107,16 @@ export function ProductList() {
         cell: ({ row }) => <span className="text-sm font-mono">{formatToman(row.original.price)}</span>,
         size: 140,
         meta: { headerTitle: 'قیمت', skeleton: <Skeleton className="h-5 w-24" /> },
+        enableSorting: false,
+      },
+      {
+        id: 'unit',
+        header: ({ column }) => <DataGridColumnHeader title="واحد" visibility column={column} />,
+        cell: ({ row }) => (
+          <span className="text-sm text-muted-foreground">{row.original.unit ?? '—'}</span>
+        ),
+        size: 90,
+        meta: { headerTitle: 'واحد', skeleton: <Skeleton className="h-4 w-12" /> },
         enableSorting: false,
       },
       {
@@ -254,7 +272,9 @@ export function ProductList() {
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex flex-col gap-1">
                           <span className="font-medium text-sm text-foreground">{product.name}</span>
-                          <span className="text-xs text-muted-foreground">{product.barcodes.length} بارکد</span>
+                          <span className="text-xs text-muted-foreground font-mono" dir="ltr">
+                            {product.sku} · {barcodeSummary(product)}
+                          </span>
                         </div>
                         <Button
                           variant="outline"
@@ -268,6 +288,9 @@ export function ProductList() {
                       </div>
                       <div className="flex items-center justify-between mt-3 pt-3 border-t border-border">
                         <span className="text-sm font-mono">{formatToman(product.price)}</span>
+                        {product.unit && (
+                          <span className="text-xs text-muted-foreground">{product.unit}</span>
+                        )}
                         <ProductStatus product={product} />
                       </div>
                     </Card>

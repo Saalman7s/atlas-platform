@@ -14,7 +14,10 @@ export interface MenuItem {
 }
 
 export const sidebarMenu: MenuItem[] = [
+  { title: 'فروش', path: '/pos', icon: 'shop' },
   { title: 'محصولات', path: '/products', icon: 'category' },
+  { title: 'تخصیص بارکد', path: '/barcode-assign', icon: 'barcode' },
+  { title: 'ورود از فاکتور', path: '/import', icon: 'file-up' },
   { title: 'دسته‌بندی‌ها', path: '/categories', icon: 'row-horizontal' },
   { title: 'برندها', path: '/brands', icon: 'tag' },
 ]

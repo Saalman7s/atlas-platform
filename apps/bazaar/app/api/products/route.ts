@@ -1,8 +1,9 @@
 // Source: apps/etebar/app/api/credits/route.ts (الگوی GET صفحه‌بندی‌شده + POST تراکنشی)
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { normalizeBarcode } from '@atlas/persian-text'
-import { productApiSchema } from '../../products/lib/validation'
+import { normalizeBarcode, normalizePersianText } from '@atlas/persian-text'
+import { generateSku } from '@/lib/generate-sku'
+import { productApiSchema } from '../../(protected)/products/lib/validation'
 import { getOrgFilter, jsonError, requireSession } from './_helpers'
 
 export async function GET(req: NextRequest) {
@@ -72,6 +73,7 @@ export async function POST(req: NextRequest) {
   const data = parsed.data
 
   const barcodes = Array.from(new Set(data.barcodes.map((b) => normalizeBarcode(b))))
+  const nameNormalized = normalizePersianText(data.name)
 
   // پیش‌بررسی تکراری بودن — پیام دقیق‌تر از خطای P2002 خام می‌دهد
   const existing = await db.productBarcode.findMany({
@@ -83,23 +85,35 @@ export async function POST(req: NextRequest) {
     return jsonError(`بارکد ${list} قبلاً برای این سازمان ثبت شده است`, 409)
   }
 
+  const duplicateName = await db.product.findFirst({
+    where: { organizationId, nameNormalized, isActive: true },
+    select: { name: true },
+  })
+  if (duplicateName) {
+    return jsonError(`کالایی با نام «${duplicateName.name}» قبلاً ثبت شده است`, 409)
+  }
+
   try {
-    const product = await db.$transaction((tx) =>
-      tx.product.create({
+    const product = await db.$transaction(async (tx) => {
+      const sku = await generateSku(tx, organizationId)
+      return tx.product.create({
         data: {
           organizationId,
           name: data.name,
+          nameNormalized,
+          sku,
           price: data.price,
           categoryName: data.categoryName || null,
           brandName: data.brandName || null,
+          unit: data.unit || null,
           trackInventory: data.trackInventory,
           stockQty: data.trackInventory ? data.stockQty : null,
           isAvailable: data.trackInventory ? true : data.isAvailable,
           barcodes: { create: barcodes.map((barcode) => ({ organizationId, barcode })) },
         },
         include: { barcodes: true },
-      }),
-    )
+      })
+    })
     return NextResponse.json({ success: true, data: product }, { status: 201 })
   } catch (error: any) {
     if (error.code === 'P2002') {

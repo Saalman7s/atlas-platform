@@ -1,7 +1,7 @@
 // Source: apps/bazaar/app/api/categories/[id]/route.ts (همان الگو، بدون بررسی درخت)
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { brandApiSchema } from '../../../brands/lib/validation'
+import { brandApiSchema } from '../../../(protected)/brands/lib/validation'
 import { jsonError, requireSession, slugify } from '../_helpers'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

@@ -40,12 +40,12 @@ function productToFormValues(product: ProductRow): ProductFormValues {
     price: product.price,
     categoryName: product.categoryName ?? '',
     brandName: product.brandName ?? '',
+    unit: product.unit ?? '',
     trackInventory: product.trackInventory,
     stockQty: product.stockQty,
     isAvailable: product.isAvailable,
-    barcodes: product.barcodes.length > 0
-      ? product.barcodes.map((b) => ({ value: b.barcode }))
-      : [{ value: '' }],
+    // بارکدهای PACK/LOCAL از این فرم مدیریت نمی‌شوند — مال /barcode-assign هستند
+    barcodes: product.barcodes.filter((b) => b.kind === 'UNIT').map((b) => ({ value: b.barcode })),
   }
 }
 
@@ -118,6 +118,9 @@ export function ProductFormSheet({
         </SheetHeader>
         <SheetBody>
           <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+            {!isNewMode && product?.sku && (
+              <p className="text-xs text-muted-foreground font-mono" dir="ltr">SKU: {product.sku}</p>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor={`${formId}-name`}>
                 نام محصول <span className="text-destructive">*</span>
@@ -150,9 +153,15 @@ export function ProductFormSheet({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor={`${formId}-brand`}>برند</Label>
-              <Input id={`${formId}-brand`} {...register('brandName')} />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor={`${formId}-brand`}>برند</Label>
+                <Input id={`${formId}-brand`} {...register('brandName')} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${formId}-unit`}>واحد</Label>
+                <Input id={`${formId}-unit`} placeholder="عدد / بسته / جلد" {...register('unit')} />
+              </div>
             </div>
 
             <div className="flex items-center gap-2.5 rounded-md border border-border p-3">
@@ -215,9 +224,7 @@ export function ProductFormSheet({
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label>
-                  بارکد(ها) <span className="text-destructive">*</span>
-                </Label>
+                <Label>بارکد(ها)</Label>
                 <Button
                   type="button"
                   variant="outline"
@@ -229,6 +236,11 @@ export function ProductFormSheet({
                 </Button>
               </div>
               <FieldError message={errors.barcodes?.message as string | undefined} />
+              {fields.length === 0 && (
+                <p className="text-muted-foreground text-xs">
+                  بدون بارکد — از صفحهٔ «تخصیص بارکد» تخصیص بده
+                </p>
+              )}
 
               <div className="space-y-2.5">
                 {fields.map((field, index) => (
@@ -242,13 +254,7 @@ export function ProductFormSheet({
                       />
                       <FieldError message={errors.barcodes?.[index]?.value?.message} />
                     </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={fields.length === 1}
-                      onClick={() => remove(index)}
-                    >
+                    <Button type="button" variant="outline" size="sm" onClick={() => remove(index)}>
                       <KeenIcon icon="trash" className="text-xs" />
                     </Button>
                   </div>

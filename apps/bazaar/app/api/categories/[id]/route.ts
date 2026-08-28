@@ -1,7 +1,7 @@
 // Source: apps/bazaar/app/api/products/[id]/route.ts (الگوی PATCH/DELETE با محدودهٔ organizationId)
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { categoryApiSchema } from '../../../categories/lib/validation'
+import { categoryApiSchema } from '../../../(protected)/categories/lib/validation'
 import { getOrgFilter, jsonError, requireSession, slugify } from '../_helpers'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

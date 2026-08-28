@@ -1,13 +1,23 @@
+export type BarcodeKind = 'UNIT' | 'PACK' | 'LOCAL'
+
 export interface ProductBarcodeRow {
   id: string
   barcode: string
+  kind: BarcodeKind
+  packQty: number
+  label: string | null
 }
 
 export interface ProductRow {
   id: string
   organizationId: string
   name: string
+  nameNormalized: string
+  sku: string
   price: number | null
+  purchasePrice: number | null
+  unit: string | null
+  noBarcode: boolean
   categoryName: string | null
   brandName: string | null
   trackInventory: boolean

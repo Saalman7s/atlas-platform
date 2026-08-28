@@ -12,6 +12,7 @@ const productScalarFields = {
   // nullable چون toProductPayload مقدار خالی را به null تبدیل می‌کند (سازگار با ستون nullable پریزما)
   categoryName: z.string().trim().nullable().optional(),
   brandName: z.string().trim().nullable().optional(),
+  unit: z.string().trim().nullable().optional(),
   trackInventory: z.boolean(),
   stockQty: z.number().int('تعداد باید عدد صحیح باشد').min(0, 'تعداد نمی‌تواند منفی باشد').nullable(),
   isAvailable: z.boolean(),
@@ -21,7 +22,9 @@ const productScalarFields = {
 export const productFormSchema = z
   .object({
     ...productScalarFields,
-    barcodes: z.array(z.object({ value: barcodeFieldSchema })).min(1, 'حداقل یک بارکد لازم است'),
+    // بارکد اینجا اختیاری است — محصولات وارد‌شده از فاکتور PDF بدون بارکد ساخته می‌شوند
+    // و در «صف بارکدزنی» (/barcode-assign) تخصیص می‌گیرند، نه لزوماً از این فرم
+    barcodes: z.array(z.object({ value: barcodeFieldSchema })),
   })
   .refine((data) => !data.trackInventory || data.stockQty !== null, {
     message: 'برای محصولات دارای مدیریت موجودی، تعداد الزامی است',
@@ -42,6 +45,7 @@ export const defaultProductFormValues: ProductFormValues = {
   price: null,
   categoryName: '',
   brandName: '',
+  unit: '',
   trackInventory: false,
   stockQty: null,
   isAvailable: true,
@@ -54,6 +58,7 @@ export function toProductPayload(values: ProductFormValues) {
     ...values,
     categoryName: values.categoryName || null,
     brandName: values.brandName || null,
+    unit: values.unit || null,
     barcodes: values.barcodes.map((b) => b.value),
   }
 }
@@ -64,7 +69,7 @@ export type ProductApiPayload = ReturnType<typeof toProductPayload>
 export const productApiSchema = z
   .object({
     ...productScalarFields,
-    barcodes: z.array(barcodeFieldSchema).min(1, 'حداقل یک بارکد لازم است'),
+    barcodes: z.array(barcodeFieldSchema),
   })
   .refine((data) => !data.trackInventory || data.stockQty !== null, {
     message: 'برای محصولات دارای مدیریت موجودی، تعداد الزامی است',

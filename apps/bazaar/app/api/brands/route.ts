@@ -1,7 +1,7 @@
 // Source: apps/bazaar/app/api/categories/route.ts (همان الگو، بدون درخت)
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { brandApiSchema } from '../../brands/lib/validation'
+import { brandApiSchema } from '../../(protected)/brands/lib/validation'
 import { getOrgFilter, jsonError, requireSession, slugify } from './_helpers'
 
 export async function GET(_req: NextRequest) {

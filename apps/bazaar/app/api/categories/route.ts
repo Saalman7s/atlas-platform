@@ -1,7 +1,7 @@
 // Source: apps/bazaar/app/api/products/route.ts (الگوی GET/POST + محدودهٔ سازمانی)
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { categoryApiSchema } from '../../categories/lib/validation'
+import { categoryApiSchema } from '../../(protected)/categories/lib/validation'
 import { getOrgFilter, jsonError, requireSession, slugify } from './_helpers'
 
 export async function GET(_req: NextRequest) {

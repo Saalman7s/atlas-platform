@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start -p 3007",
     "lint": "eslint .",
-    "db:seed": "tsx ../../packages/core/database/prisma/bazaar/seed.ts"
+    "db:seed": "tsx ../../packages/core/database/prisma/bazaar/seed.ts",
+    "verify:pdf-import": "tsx lib/pdf-invoice/verify.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@atlas/auth": "workspace:*",
@@ -45,10 +47,12 @@
     "cmdk": "1.1.1",
     "i18next": "^26.0.10",
     "i18next-browser-languagedetector": "^8.2.1",
+    "jsbarcode": "^3.12.1",
     "lucide-react": "0.563.0",
     "next": "*",
     "next-auth": "4.24.13",
     "next-themes": "0.4.6",
+    "pdf-lib": "^1.17.1",
     "radix-ui": "^1.4.3",
     "react": "19.2.4",
     "react-date-object": "^2.1.9",
@@ -73,6 +77,7 @@
     "react-dom": "19.2.4",
     "tailwindcss": "4.2.1",
     "tsx": "4.21.0",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "^4.1.11"
   }
 }

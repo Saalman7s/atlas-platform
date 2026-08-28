@@ -1,0 +1,60 @@
+// Source: apps/mizban/app/dashboard/deposits/[id]/print/page.tsx (الگوی CSS چاپ)
+'use client'
+
+import { useSearchParams } from 'next/navigation'
+import { Button, KeenIcon } from '@atlas/ui'
+import { formatToman } from '../../products/lib/format'
+import { useLabels } from '../hooks/use-barcode-assign'
+import { BarcodeSvg } from '../components/barcode-svg'
+
+export default function PrintLabelsPage() {
+  const searchParams = useSearchParams()
+  const ids = (searchParams.get('ids') ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+  const { data, isLoading } = useLabels(ids)
+  const products = data?.data ?? []
+
+  return (
+    <>
+      <style
+        dangerouslySetInnerHTML={{
+          __html: `
+        @media print {
+          @page { size: A4; margin: 8mm; }
+          .print-hidden { display: none !important; }
+          header, nav, aside, footer { display: none !important; }
+          .sidebar, .sidebar-header { display: none !important; }
+          .wrapper, body, main { margin: 0 !important; padding: 0 !important; }
+        }
+      `,
+        }}
+      />
+
+      <div className="print-hidden flex items-center justify-between p-4">
+        <h1 className="text-lg font-semibold text-foreground">چاپ برچسب</h1>
+        <Button variant="primary" onClick={() => window.print()}>
+          <KeenIcon icon="printer" className="me-2 size-4" />
+          چاپ
+        </Button>
+      </div>
+
+      {isLoading ? (
+        <p className="print-hidden p-4 text-sm text-muted-foreground">در حال بارگذاری...</p>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 print:p-0 print:gap-2">
+          {products.flatMap((product) =>
+            product.barcodes.map((barcode) => (
+              <div
+                key={barcode.id}
+                className="flex flex-col items-center justify-center gap-1 rounded-md border border-border p-2 text-center print:border-black"
+              >
+                <span className="text-xs font-medium text-foreground">{product.name}</span>
+                <BarcodeSvg value={barcode.barcode} height={36} />
+                <span className="text-xs font-mono">{formatToman(product.price)}</span>
+              </div>
+            )),
+          )}
+        </div>
+      )}
+    </>
+  )
+}

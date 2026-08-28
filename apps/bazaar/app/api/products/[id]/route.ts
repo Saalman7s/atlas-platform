@@ -1,8 +1,8 @@
 // Source: apps/etebar/app/api/expenses/[id]/route.ts (الگوی PATCH/DELETE با محدودهٔ organizationId)
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { normalizeBarcode } from '@atlas/persian-text'
-import { productApiSchema } from '../../../products/lib/validation'
+import { normalizeBarcode, normalizePersianText } from '@atlas/persian-text'
+import { productApiSchema } from '../../../(protected)/products/lib/validation'
 import { jsonError, requireSession } from '../_helpers'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -28,6 +28,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const data = parsed.data
 
   const barcodes = Array.from(new Set(data.barcodes.map((b) => normalizeBarcode(b))))
+  const nameNormalized = normalizePersianText(data.name)
 
   // پیش‌بررسی تکراری بودن نزد سایر محصولات همین سازمان (به‌جز خود این محصول)
   const conflicting = await db.productBarcode.findMany({
@@ -39,20 +40,31 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return jsonError(`بارکد ${list} قبلاً برای این سازمان ثبت شده است`, 409)
   }
 
+  const duplicateName = await db.product.findFirst({
+    where: { organizationId, nameNormalized, isActive: true, id: { not: id } },
+    select: { name: true },
+  })
+  if (duplicateName) {
+    return jsonError(`کالایی با نام «${duplicateName.name}» قبلاً ثبت شده است`, 409)
+  }
+
   try {
     const product = await db.$transaction(async (tx) => {
-      await tx.productBarcode.deleteMany({ where: { productId: id } })
+      // فقط بارکدهای UNIT مال این فرم‌اند — PACK/LOCAL را /barcode-assign مدیریت می‌کند
+      await tx.productBarcode.deleteMany({ where: { productId: id, kind: 'UNIT' } })
       return tx.product.update({
         where: { id },
         data: {
           name: data.name,
+          nameNormalized,
           price: data.price,
           categoryName: data.categoryName || null,
           brandName: data.brandName || null,
+          unit: data.unit || null,
           trackInventory: data.trackInventory,
           stockQty: data.trackInventory ? data.stockQty : null,
           isAvailable: data.trackInventory ? true : data.isAvailable,
-          barcodes: { create: barcodes.map((barcode) => ({ organizationId, barcode })) },
+          barcodes: { create: barcodes.map((barcode) => ({ organizationId, barcode, kind: 'UNIT' as const })) },
         },
         include: { barcodes: true },
       })

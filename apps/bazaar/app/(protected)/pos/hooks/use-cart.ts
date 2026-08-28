@@ -1,15 +1,41 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import type { CartItem, ProductLookupResult } from '../types'
+import type { CartItem, NoBarcodeProduct, ProductLookupResult } from '../types'
 
 export function useCart() {
   const [items, setItems] = useState<CartItem[]>([])
 
   // اگر همان محصول (بر اساس productId، نه بارکد) دوباره اسکن شود، ردیف موجود تجمیع می‌شود
+  // اسکن بارکد PACK باید packQty عدد اضافه کند، نه یکی
   const addItem = useCallback((product: ProductLookupResult) => {
+    const qtyToAdd = product.packQty > 0 ? product.packQty : 1
     setItems((prev) => {
       const idx = prev.findIndex((i) => i.productId === product.productId)
+      if (idx >= 0) {
+        const next = [...prev]
+        next[idx] = { ...next[idx], qty: next[idx].qty + qtyToAdd }
+        return next
+      }
+      return [
+        ...prev,
+        {
+          productId: product.productId,
+          productName: product.name,
+          sku: product.sku,
+          unitPrice: product.price ?? 0,
+          unit: product.unit,
+          qty: qtyToAdd,
+          barcodeScanned: product.barcodeScanned,
+        },
+      ]
+    })
+  }, [])
+
+  // افزودن کالای بدون بارکد از طریق جست‌وجوی نام — همیشه با تعداد ۱ شروع می‌شود
+  const addNoBarcodeItem = useCallback((product: NoBarcodeProduct) => {
+    setItems((prev) => {
+      const idx = prev.findIndex((i) => i.productId === product.id)
       if (idx >= 0) {
         const next = [...prev]
         next[idx] = { ...next[idx], qty: next[idx].qty + 1 }
@@ -18,11 +44,13 @@ export function useCart() {
       return [
         ...prev,
         {
-          productId: product.productId,
+          productId: product.id,
           productName: product.name,
+          sku: product.sku,
           unitPrice: product.price ?? 0,
+          unit: product.unit,
           qty: 1,
-          barcodeScanned: product.barcodeScanned,
+          barcodeScanned: null,
         },
       ]
     })
@@ -40,5 +68,5 @@ export function useCart() {
 
   const total = useMemo(() => items.reduce((sum, i) => sum + i.unitPrice * i.qty, 0), [items])
 
-  return { items, addItem, setQty, removeItem, clear, total }
+  return { items, addItem, addNoBarcodeItem, setQty, removeItem, clear, total }
 }

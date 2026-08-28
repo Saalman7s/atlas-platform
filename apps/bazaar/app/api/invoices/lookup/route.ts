@@ -30,8 +30,12 @@ export async function GET(req: NextRequest) {
     data: {
       productId: match.product.id,
       name: match.product.name,
+      sku: match.product.sku,
       price: match.product.price,
+      unit: match.product.unit,
       barcodeScanned: match.barcode,
+      // بارکد LOCAL دقیقاً مثل UNIT رفتار می‌کند (packQty=1 برای هر دو)؛ فقط PACK تعداد واقعی دارد
+      packQty: match.packQty,
     },
   })
 }

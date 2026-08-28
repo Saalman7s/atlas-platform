@@ -6,12 +6,13 @@ import { Button, Card, Container, KeenIcon, Toolbar, ToolbarHeading, ToolbarTitl
 import { formatToman } from '../products/lib/format'
 import { BarcodeScannerInput } from './components/barcode-scanner-input'
 import { CartTable } from './components/cart-table'
+import { NoBarcodeSearch } from './components/no-barcode-search'
 import { useCart } from './hooks/use-cart'
 import { useCreateInvoice, useProductLookup } from './hooks/use-pos'
 import type { InvoiceStatus } from './types'
 
 export default function PosPage() {
-  const { items, addItem, setQty, removeItem, clear, total } = useCart()
+  const { items, addItem, addNoBarcodeItem, setQty, removeItem, clear, total } = useCart()
   const [scanError, setScanError] = useState<string | null>(null)
   const lookup = useProductLookup()
   const createInvoice = useCreateInvoice()
@@ -48,8 +49,9 @@ export default function PosPage() {
 
       <Container>
         <div className="space-y-4">
-          <Card className="p-4">
+          <Card className="p-4 space-y-3">
             <BarcodeScannerInput onScan={handleScan} disabled={lookup.isPending} errorMessage={scanError} />
+            <NoBarcodeSearch onSelect={addNoBarcodeItem} />
           </Card>
 
           <CartTable items={items} onQtyChange={setQty} onRemove={removeItem} />

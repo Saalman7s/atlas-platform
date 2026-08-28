@@ -1,0 +1,137 @@
+// Source: apps/bazaar/app/pos/page.tsx (Container + Toolbar + الگوی اسکن)
+'use client'
+
+import { useState } from 'react'
+import { Container, Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { AssignPanel } from './components/assign-panel'
+import { QueueList } from './components/queue-list'
+import { useAssignBarcode, useGenerateLocalBarcode, useQueue, useSetNoBarcode } from './hooks/use-barcode-assign'
+import { useDebouncedSearch } from '../products/hooks/use-debounced-search'
+import type { QueueProduct, SelectedProduct } from './types'
+
+function toSelectedProduct(product: SelectedProduct | QueueProduct): SelectedProduct {
+  if ('barcodes' in product) return product
+  return { id: product.id, name: product.name, sku: product.sku, price: product.price, unit: product.unit, noBarcode: false, barcodes: [] }
+}
+
+export default function BarcodeAssignPage() {
+  const { search, debouncedSearch, setSearch } = useDebouncedSearch()
+  const { data, isLoading } = useQueue(debouncedSearch)
+  const items: QueueProduct[] = data?.data ?? []
+
+  const [selectedProduct, setSelectedProduct] = useState<SelectedProduct | null>(null)
+  const [pendingBarcode, setPendingBarcode] = useState<string | null>(null)
+  const [scanError, setScanError] = useState<string | null>(null)
+  const [kind, setKind] = useState<'UNIT' | 'PACK'>('UNIT')
+  const [packQty, setPackQty] = useState('1')
+  const [label, setLabel] = useState('')
+
+  const assignMutation = useAssignBarcode()
+  const localMutation = useGenerateLocalBarcode()
+  const noBarcodeMutation = useSetNoBarcode()
+
+  function resetKind() {
+    setKind('UNIT')
+    setPackQty('1')
+    setLabel('')
+  }
+
+  async function assign(productId: string, barcode: string) {
+    try {
+      const res = await assignMutation.mutateAsync({
+        productId,
+        barcode,
+        kind,
+        packQty: kind === 'PACK' ? parseInt(packQty, 10) || 1 : undefined,
+        label: label || undefined,
+      })
+      setSelectedProduct(res.data)
+      setPendingBarcode(null)
+      setScanError(null)
+      resetKind()
+    } catch (err) {
+      setScanError(err instanceof Error ? err.message : 'تخصیص بارکد ناموفق بود')
+    }
+  }
+
+  function handleScan(barcode: string) {
+    if (selectedProduct) {
+      void assign(selectedProduct.id, barcode)
+    } else {
+      setPendingBarcode(barcode)
+      setScanError(null)
+    }
+  }
+
+  function handleSelectFromQueue(product: QueueProduct) {
+    const selected = toSelectedProduct(product)
+    setSelectedProduct(selected)
+    setScanError(null)
+    if (pendingBarcode) {
+      void assign(product.id, pendingBarcode)
+    }
+  }
+
+  async function handleNoBarcode() {
+    if (!selectedProduct) return
+    await noBarcodeMutation.mutateAsync({ productId: selectedProduct.id, noBarcode: true })
+    setSelectedProduct(null)
+    setPendingBarcode(null)
+  }
+
+  async function handleGenerateLocal() {
+    if (!selectedProduct) return
+    const res = await localMutation.mutateAsync({ productId: selectedProduct.id, label: label || undefined })
+    setSelectedProduct(res.data)
+  }
+
+  return (
+    <>
+      <Container>
+        <Toolbar>
+          <ToolbarHeading>
+            <ToolbarTitle>تخصیص بارکد</ToolbarTitle>
+            <p className="text-sm text-muted-foreground">
+              بارکد را اسکن کنید، بعد کالای متناظر را از صف انتخاب کنید
+            </p>
+          </ToolbarHeading>
+        </Toolbar>
+      </Container>
+
+      <Container>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          <AssignPanel
+            selectedProduct={selectedProduct}
+            pendingBarcode={pendingBarcode}
+            scanError={scanError}
+            isAssigning={assignMutation.isPending}
+            isGeneratingLocal={localMutation.isPending}
+            isTogglingNoBarcode={noBarcodeMutation.isPending}
+            kind={kind}
+            onKindChange={setKind}
+            packQty={packQty}
+            onPackQtyChange={setPackQty}
+            label={label}
+            onLabelChange={setLabel}
+            onScan={handleScan}
+            onAssignPending={() => {
+              if (selectedProduct && pendingBarcode) void assign(selectedProduct.id, pendingBarcode)
+            }}
+            onGenerateLocal={handleGenerateLocal}
+            onNoBarcode={handleNoBarcode}
+            onClearSelection={() => setSelectedProduct(null)}
+          />
+
+          <QueueList
+            search={search}
+            onSearchChange={setSearch}
+            items={items}
+            isLoading={isLoading}
+            selectedProductId={selectedProduct?.id ?? null}
+            onSelect={handleSelectFromQueue}
+          />
+        </div>
+      </Container>
+    </>
+  )
+}

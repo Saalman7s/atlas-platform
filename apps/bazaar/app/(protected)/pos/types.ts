@@ -1,7 +1,9 @@
 export interface CartItem {
   productId: string
   productName: string
+  sku: string
   unitPrice: number
+  unit: string | null
   qty: number
   barcodeScanned: string | null
 }
@@ -9,8 +11,20 @@ export interface CartItem {
 export interface ProductLookupResult {
   productId: string
   name: string
+  sku: string
   price: number | null
+  unit: string | null
   barcodeScanned: string
+  /** اگر بارکد اسکن‌شده از نوع PACK بود، تعداد داخل بسته — باید همین تعداد به سبد اضافه شود */
+  packQty: number
+}
+
+export interface NoBarcodeProduct {
+  id: string
+  name: string
+  sku: string
+  price: number | null
+  unit: string | null
 }
 
 export type InvoiceStatus = 'DRAFT' | 'CONFIRMED' | 'CANCELLED'

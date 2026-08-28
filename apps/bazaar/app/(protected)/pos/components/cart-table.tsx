@@ -72,10 +72,18 @@ export function CartTable({ items, onQtyChange, onRemove }: CartTableProps) {
                 <TableBody>
                   {items.map((item) => (
                     <TableRow key={item.productId}>
-                      <TableCell className="font-medium text-sm">{item.productName}</TableCell>
+                      <TableCell className="text-sm">
+                        <div className="flex flex-col">
+                          <span className="font-medium">{item.productName}</span>
+                          <span className="text-xs text-muted-foreground font-mono" dir="ltr">{item.sku}</span>
+                        </div>
+                      </TableCell>
                       <TableCell className="font-mono text-sm">{formatToman(item.unitPrice)}</TableCell>
                       <TableCell>
-                        <QtyInput item={item} onQtyChange={onQtyChange} />
+                        <div className="flex items-center gap-1.5">
+                          <QtyInput item={item} onQtyChange={onQtyChange} />
+                          {item.unit && <span className="text-xs text-muted-foreground">{item.unit}</span>}
+                        </div>
                       </TableCell>
                       <TableCell className="font-mono text-sm">
                         {formatToman(item.unitPrice * item.qty)}
@@ -106,7 +114,10 @@ export function CartTable({ items, onQtyChange, onRemove }: CartTableProps) {
         {items.map((item) => (
           <Card key={item.productId} className="p-4">
             <div className="flex items-start justify-between gap-2">
-              <span className="font-medium text-sm text-foreground">{item.productName}</span>
+              <div className="flex flex-col">
+                <span className="font-medium text-sm text-foreground">{item.productName}</span>
+                <span className="text-xs text-muted-foreground font-mono" dir="ltr">{item.sku}</span>
+              </div>
               <Button
                 variant="outline"
                 mode="icon"
@@ -119,7 +130,10 @@ export function CartTable({ items, onQtyChange, onRemove }: CartTableProps) {
             </div>
             <div className="flex items-center justify-between mt-3 pt-3 border-t border-border">
               <span className="text-sm font-mono text-muted-foreground">{formatToman(item.unitPrice)}</span>
-              <QtyInput item={item} onQtyChange={onQtyChange} />
+              <div className="flex items-center gap-1.5">
+                <QtyInput item={item} onQtyChange={onQtyChange} />
+                {item.unit && <span className="text-xs text-muted-foreground">{item.unit}</span>}
+              </div>
               <span className="text-sm font-mono font-medium">{formatToman(item.unitPrice * item.qty)}</span>
             </div>
           </Card>

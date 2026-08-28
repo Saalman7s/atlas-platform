@@ -1,9 +1,9 @@
 // Source: apps/bazaar/app/products/hooks/use-products.ts (الگوی useMutation + apiFetch محلی)
 'use client'
 
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import type { InvoiceRow, InvoiceStatus, ProductLookupResult } from '../types'
+import type { InvoiceRow, InvoiceStatus, NoBarcodeProduct, ProductLookupResult } from '../types'
 
 // apps/bazaar/lib/api-fetch.ts هنوز مشترک نیست — نسخهٔ محلی، مطابق use-products.ts
 async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
@@ -28,6 +28,17 @@ export function useProductLookup() {
       apiFetch<{ success: true; data: ProductLookupResult }>(
         `/api/invoices/lookup?barcode=${encodeURIComponent(barcode)}`,
       ),
+  })
+}
+
+export function useNoBarcodeProductSearch(query: string) {
+  return useQuery({
+    queryKey: ['bazaar-pos-no-barcode-search', query],
+    queryFn: () =>
+      apiFetch<{ success: true; data: NoBarcodeProduct[] }>(
+        `/api/pos/product-search?q=${encodeURIComponent(query)}`,
+      ),
+    enabled: query.trim().length > 0,
   })
 }
 

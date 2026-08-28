@@ -34,7 +34,7 @@ export default function LoginPage() {
         setPassword('')
         return
       }
-      router.push('/dashboard')
+      router.push('/pos')
       router.refresh()
     } finally {
       setLoading(false)
