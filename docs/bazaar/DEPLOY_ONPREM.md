@@ -1,6 +1,9 @@
 # دیپلوی bazaar روی سرور on-premise تعاونی
 
 > دستور کار کامل و خودبسنده. قبل از هر کاری کل این فایل را بخوان.
+> **به‌روزرسانی ۱۴۰۵/۰۶/۰۶:** دیپلوی انجام و تأیید شد. سرور اکنون فایل ردیابی‌شدهٔ
+> `docker-compose.etebar-onprem.yml` را اجرا می‌کند (قبلاً یک نسخهٔ محلیِ خارج از گیت بود).
+>
 > وضعیت سرور در ۱۴۰۵/۰۶/۰۶ (2026-08-28) بررسی شده — فرض نکن عوض شده، ولی
 > چیزی که اینجا «انجام شده ✅» علامت خورده را دوباره انجام نده.
 
@@ -58,7 +61,7 @@
 `profiles:` هم ندارد. اول بخوانش:
 
 ```bash
-ssh etebar-onprem 'cat /home/atlas/projects/atlas-platform/docker-compose.prod.yml'
+ssh etebar-onprem 'cat /home/atlas/projects/atlas-platform/docker-compose.etebar-onprem.yml'
 ```
 
 بلاک `bazaar` را هم‌شکل بلاک `etebar` همان فایل بنویس، با این تفاوت‌ها:
@@ -97,7 +100,7 @@ ssh etebar-onprem 'docker images | grep bazaar'
 
 ### ۶. کپی فایل‌های تغییرکرده به سرور
 
-`docker-compose.prod.yml` به‌روزشده و پوشهٔ `docker/` را به
+`docker-compose.etebar-onprem.yml` به‌روزشده و پوشهٔ `docker/` را به
 `/home/atlas/projects/atlas-platform/` کپی کن.
 **قبل از رونویسی حتماً از فایل فعلی سرور بک‌آپ بگیر** (الگوی `.bak-<تاریخ>` که سرور از قبل دارد).
 `.env.production` را دست نزن.
@@ -105,7 +108,7 @@ ssh etebar-onprem 'docker images | grep bazaar'
 ### ۷. بالا آوردن
 
 ```bash
-ssh etebar-onprem 'cd /home/atlas/projects/atlas-platform && docker compose -f docker-compose.prod.yml --env-file .env.production up -d --no-build bazaar'
+ssh etebar-onprem 'cd /home/atlas/projects/atlas-platform && docker compose -f docker-compose.etebar-onprem.yml --env-file .env.production up -d --no-build bazaar'
 ```
 
 ⚠️ `--remove-orphans` نزن، و `up` را بدون نام سرویس نزن — هر دو etebar را می‌خوابانند.
@@ -128,7 +131,7 @@ ssh etebar-onprem 'cd /home/atlas/projects/atlas-platform && docker compose -f d
 ## قواعد
 
 - فقط فایل‌های خودت را کامیت کن: `docker/prod/entrypoint.sh`،
-  `packages/core/database/prisma/bazaar/seed-prod.js`، `docker-compose.prod.yml`.
+  `packages/core/database/prisma/bazaar/seed-prod.js`، `docker-compose.etebar-onprem.yml`.
   درخت کاری این مخزن پر از تغییرات ناتمام نامرتبط است — قبل از stage حتماً `git status` بزن.
   `pnpm-lock.yaml` را دست نزن. کامیت اضافی یا تمیزکاری نزن.
 - **سرور پروداکشن است.** هر دستوری که ممکن است etebar را قطع کند، اول از کاربر اجازه بگیر.
