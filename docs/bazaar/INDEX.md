@@ -19,6 +19,7 @@
 | [`features/sales-pricing-and-sponsor.md`](./features/sales-pricing-and-sponsor.md) | فاز ۳ — قیمت فروش، تقسیم پرداخت با شرکت پشتیبان |
 | [`features/suppliers-and-settlement.md`](./features/suppliers-and-settlement.md) | فاز ۴ — تأمین‌کنندگان، دسته‌بندی، تسویه |
 | [`features/returns.md`](./features/returns.md) | فاز ۵ — مرجوعی و ابطال فاکتور |
+| [`features/users-and-permissions.md`](./features/users-and-permissions.md) | فاز ۶ — مدیریت کاربر و دسترسی |
 | [`features/card-reader.md`](./features/card-reader.md) | فاز ۱۱ — کارتخوان شبکه‌ای |
 | [`deployment/ONPREM.md`](./deployment/ONPREM.md) | استقرار on-premise |
 | [`notes/pdf-glyph-decoding.md`](./notes/pdf-glyph-decoding.md) | جدول رمزگشایی PDF فروشنده — دانش سخت‌به‌دست‌آمده |

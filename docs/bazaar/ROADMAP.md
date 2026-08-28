@@ -8,10 +8,10 @@
 | **۰** | ثبت محصول + بارکد | [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) | ✅ تکمیل |
 | **۱** | فاکتور/POS + دسته‌بندی و برند | [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) | ✅ تکمیل |
 | **۲** | بارکدزنی، انواع بارکد، import فاکتور PDF | [`features/barcodes-and-import.md`](./features/barcodes-and-import.md) | ✅ تکمیل |
-| **۳** | قیمت فروش + تقسیم پرداخت با شرکت پشتیبان | [`features/sales-pricing-and-sponsor.md`](./features/sales-pricing-and-sponsor.md) | 🚧 در حال اجرا |
-| **۴** | دسته‌بندی، تأمین‌کنندگان، و تسویه با آن‌ها | [`features/suppliers-and-settlement.md`](./features/suppliers-and-settlement.md) | 🚧 در حال اجرا |
+| **۳** | قیمت فروش + تقسیم پرداخت با شرکت پشتیبان | [`features/sales-pricing-and-sponsor.md`](./features/sales-pricing-and-sponsor.md) | ✅ تکمیل |
+| **۴** | دسته‌بندی، تأمین‌کنندگان، و تسویه با آن‌ها | [`features/suppliers-and-settlement.md`](./features/suppliers-and-settlement.md) | ✅ تکمیل |
 | **۵** | **مرجوعی و ابطال فاکتور** | [`features/returns.md`](./features/returns.md) | 📋 آمادهٔ اجرا |
-| **۶** | **مدیریت کاربر و سطوح دسترسی** | — | ⬜ تعریف نشده |
+| **۶** | **مدیریت کاربر و سطوح دسترسی** | [`features/users-and-permissions.md`](./features/users-and-permissions.md) | 📋 آمادهٔ اجرا |
 | **۷** | **بستن صندوق و گزارش شیفت** | — | ⬜ تعریف نشده |
 | **۸** | **مدیریت مشتریان و CRM** | — | ⬜ تعریف نشده |
 | **۹** | **داشبورد و گزارش فروش** | — | ⬜ تعریف نشده |
