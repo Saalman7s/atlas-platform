@@ -4,7 +4,7 @@ import { isValidBarcode } from '@atlas/persian-text'
 export const barcodeFieldSchema = z
   .string()
   .min(1, 'بارکد نمی‌تواند خالی باشد')
-  .refine((v) => isValidBarcode(v), 'بارکد نامعتبر است (باید ۸ تا ۱۴ رقم باشد)')
+  .refine((v) => isValidBarcode(v), 'بارکد نامعتبر است (باید ۸ تا ۳۰ رقم باشد)')
 
 const productScalarFields = {
   name: z.string().trim().min(1, 'نام محصول الزامی است'),

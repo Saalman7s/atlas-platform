@@ -21,8 +21,9 @@ export function normalizeBarcode(raw: string): string {
 
 /**
  * بررسی می‌کند که آیا رشته‌ی داده‌شده می‌تواند بارکد معتبر باشد
- * (فقط ارقام لاتین، ۸ تا ۱۴ کاراکتر — EAN-8، EAN-13 و GTIN-14).
+ * (فقط ارقام لاتین، ۸ تا ۳۰ کاراکتر — EAN-8/EAN-13/GTIN-14 معمول‌اند، ولی بعضی
+ * کالاها بارکد داخلی/GS1-128 تا ۱۷ رقم یا بیشتر دارند).
  */
 export function isValidBarcode(value: string): boolean {
-  return /^\d{8,14}$/.test(normalizeBarcode(value))
+  return /^\d{8,30}$/.test(normalizeBarcode(value))
 }

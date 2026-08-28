@@ -8,7 +8,7 @@ import { jsonError, requireSession } from '../products/_helpers'
 const bodySchema = z
   .object({
     productId: z.string().min(1),
-    barcode: z.string().refine((v) => isValidBarcode(v), 'بارکد نامعتبر است (باید ۸ تا ۱۴ رقم باشد)'),
+    barcode: z.string().refine((v) => isValidBarcode(v), 'بارکد نامعتبر است (باید ۸ تا ۳۰ رقم باشد)'),
     kind: z.enum(['UNIT', 'PACK']),
     packQty: z.number().int().min(1).optional(),
     label: z.string().trim().optional(),
