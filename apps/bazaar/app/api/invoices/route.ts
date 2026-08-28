@@ -98,38 +98,64 @@ export async function POST(req: NextRequest) {
   const total = subtotal - discount
   const now = new Date()
 
-  try {
-    const invoice = await db.$transaction(async (tx) => {
-      // شمارهٔ فاکتور در همان تراکنش تولید می‌شود: بزرگ‌ترین شمارهٔ فعلی همین سازمان + ۱ —
-      // number روی مدل String است، پس مقایسه باید عددی باشد نه lexicographic
-      const existing = await tx.invoice.findMany({ where: { organizationId }, select: { number: true } })
-      const maxNumber = existing.reduce((max, inv) => Math.max(max, parseInt(inv.number, 10) || 0), 0)
-      const number = String(maxNumber + 1)
+  // تولید شمارهٔ فاکتور با تلاش مجدد. دو نکته:
+  // ۱) MAX را دیتابیس حساب می‌کند نه جاوااسکریپت — خواندن همهٔ فاکتورهای سازمان برای
+  //    گرفتن بیشینه، سر نمایشگاه با هزاران فاکتور یعنی اسکن کل جدول در هر فروش.
+  //    number روی مدل String است پس CAST عددی لازم است (ترتیب لغوی «۱۰» را کوچک‌تر از «۹» می‌داند).
+  // ۲) ایزولاسیون پیش‌فرض پستگرس Read Committed است، پس دو فروش هم‌زمان می‌توانند یک
+  //    بیشینه بخوانند و هر دو شمارهٔ یکسان بسازند؛ قید @@unique([organizationId, number])
+  //    یکی را با P2002 رد می‌کند. قبلاً این خطا به اپراتور برگردانده می‌شد («دوباره تلاش کنید») —
+  //    یعنی کار دستی سر شلوغی. حالا خودِ سرور تا ۵ بار دوباره تلاش می‌کند.
+  const MAX_ATTEMPTS = 5
+  let lastConflict: unknown = null
 
-      return tx.invoice.create({
-        data: {
-          organizationId,
-          number,
-          status: data.status,
-          exhibitionId: data.exhibitionId || null,
-          customerName: data.customerName || null,
-          customerPhone: data.customerPhone || null,
-          subtotal,
-          discount,
-          total,
-          createdById: user.id,
-          confirmedAt: data.status === 'CONFIRMED' ? now : null,
-          items: { create: items },
-        },
-        include: { items: true },
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    try {
+      const invoice = await db.$transaction(async (tx) => {
+        // قفل مشورتی پستگرس، محدود به همین سازمان: تا پایان تراکنش نگه داشته می‌شود،
+        // پس تولید شماره واقعاً سریالایز می‌شود. بدون این، تلاش مجددِ تنها کافی نبود —
+        // در تست واقعی با ۸ فروش هم‌زمان، ۲ مورد حتی بعد از ۵ بار تلاش هم شکست می‌خورد،
+        // چون همهٔ رقبا مدام همان MAX را می‌خوانند و دوباره به هم می‌خورند.
+        // سازمان‌های مختلف روی قفل هم بند نمی‌آیند (کلید قفل از organizationId می‌آید).
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${organizationId}))`
+
+        const rows = await tx.$queryRaw<{ max: bigint | null }[]>`
+          SELECT MAX(CAST("number" AS BIGINT)) AS max
+          FROM "Invoice"
+          WHERE "organizationId" = ${organizationId}
+            AND "number" ~ '^[0-9]+$'
+        `
+        const number = String(Number(rows[0]?.max ?? 0) + 1)
+
+        return tx.invoice.create({
+          data: {
+            organizationId,
+            number,
+            status: data.status,
+            exhibitionId: data.exhibitionId || null,
+            customerName: data.customerName || null,
+            customerPhone: data.customerPhone || null,
+            subtotal,
+            discount,
+            total,
+            createdById: user.id,
+            confirmedAt: data.status === 'CONFIRMED' ? now : null,
+            items: { create: items },
+          },
+          include: { items: true },
+        })
       })
-    })
 
-    return NextResponse.json({ success: true, data: invoice }, { status: 201 })
-  } catch (error: any) {
-    if (error.code === 'P2002') {
-      return jsonError('برخورد در شمارهٔ فاکتور رخ داد، دوباره تلاش کنید', 409)
+      return NextResponse.json({ success: true, data: invoice }, { status: 201 })
+    } catch (error: any) {
+      if (error.code === 'P2002') {
+        lastConflict = error
+        continue
+      }
+      throw error
     }
-    throw error
   }
+
+  console.error('[invoices] شمارهٔ یکتا پس از %d تلاش تولید نشد', MAX_ATTEMPTS, lastConflict)
+  return jsonError('ثبت فاکتور به‌دلیل تراکم هم‌زمان ناموفق بود، دوباره تلاش کنید', 409)
 }
