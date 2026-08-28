@@ -15,6 +15,10 @@ export const invoiceCreateSchema = z.object({
   customerName: z.string().trim().nullable().optional(),
   customerPhone: z.string().trim().nullable().optional(),
   discount: z.number().int('تخفیف باید عدد صحیح باشد').min(0, 'تخفیف نمی‌تواند منفی باشد').optional(),
+  // تقسیم پرداخت با شرکت پشتیبان (فاز ۳ بخش ب) — هر دو اختیاری‌اند و فقط وقتی فاکتور
+  // مستقیم CONFIRMED ثبت شود اثر دارند (بند ب-۳: فقط فاکتور CONFIRMED سقف مصرف می‌کند)
+  sponsorCompanyId: z.string().trim().nullable().optional(),
+  nationalId: z.string().trim().nullable().optional(),
   items: z.array(invoiceItemInputSchema).min(1, 'حداقل یک قلم لازم است'),
 })
 

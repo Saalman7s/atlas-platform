@@ -21,6 +21,31 @@ enum InvoiceStatus {
   CANCELLED
 }
 
+enum BarcodeKind {
+  UNIT   // بارکد روی خود کالا
+  PACK   // بارکد روی جعبه/بسته — packQty تعداد داخل آن
+  LOCAL  // بارکد تولیدشده و چاپ‌شدهٔ خودمان
+}
+
+enum ImportBatchStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+// فاکتور فروشنده معمولاً ریال است (پیوست الف-۱ فاز ۳)؛ بعضی فروشنده‌ها تومانی می‌دهند —
+// این‌جا ذخیره می‌شود تا تبدیل واحد در یک نقطه (parse-invoice.ts) و آگاهانه انجام شود
+enum ImportBatchCurrency {
+  RIAL
+  TOMAN
+}
+
+enum ImportRowStatus {
+  NEW
+  DUPLICATE
+  PROBLEM
+}
+
 model Organization {
   id        String   @id @default(uuid())
   name      String
@@ -35,6 +60,14 @@ model Organization {
   brands       Brand[]
   exhibitions  Exhibition[]
   invoices     Invoice[]
+  importBatches ImportBatch[]
+  suppliers     Supplier[]
+  productSupplierCodes ProductSupplierCode[]
+  sponsorCompanies SponsorCompany[]
+  sponsorAgreements SponsorAgreement[]
+  sponsorBeneficiaries SponsorBeneficiary[]
+  // پیشوند SKU خودکار برای این سازمان — پیوست ۱: «قابل‌تنظیم به‌ازای هر سازمان»
+  skuPrefix     String   @default("BZ-")
 }
 
 // شکل این مدل توسط AuthDbUser در packages/core/auth/lib/types.ts تحمیل می‌شود —
@@ -54,6 +87,7 @@ model User {
 
   organization   Organization? @relation(fields: [organizationId], references: [id])
   createdInvoices Invoice[]
+  importBatches   ImportBatch[]
 }
 
 model Category {
@@ -95,7 +129,12 @@ model Product {
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id])
   name           String
-  price          Int?     // تومان — عمداً Int نه Decimal
+  nameNormalized String   // خروجی normalizePersianText(name) — کلید تطبیق دستی/جست‌وجو (پیوست ۱: کلید اول import، کد فروشنده است)
+  sku            String   // شناسهٔ داخلی پایدار، مستقل از فروشنده — مثل BZ-00001 (پیوست ۱-۳)
+  price          Int?     // تومان — عمداً Int نه Decimal — قیمت فروش
+  purchasePrice  Int?     // تومان — قیمت خرید، از آخرین فاکتور ورودی
+  unit           String?  // واحد کالا: «عدد» / «بسته» / «جلد» / ...
+  noBarcode      Boolean  @default(false) // عمداً بدون بارکد — از صف بارکدزنی خارج
   categoryName   String?  // فاز ۰ متن آزاد؛ منبع backfill برای Category — نگه‌داشته می‌شود
   brandName      String?  // فاز ۰ متن آزاد؛ منبع backfill برای Brand — نگه‌داشته می‌شود
   categoryId     String?
@@ -111,23 +150,115 @@ model Product {
 
   barcodes       ProductBarcode[]
   invoiceItems   InvoiceItem[]
+  importBatchItems ImportBatchItem[]
+  supplierCodes  ProductSupplierCode[]
 
+  // وضعیت «در صف بارکدزنی» ذخیره نمی‌شود — مشتق است: noBarcode=false && بدون هیچ ردیف barcodes
+  @@unique([organizationId, nameNormalized])
+  @@unique([organizationId, sku])
   @@index([organizationId])
   @@index([organizationId, name])
   @@index([categoryId])
   @@index([brandId])
 }
 
-model ProductBarcode {
+// پیوست ۱-۱: کد حسابداری فروشنده فقط در بستر همان فروشنده یکتاست، نه سراسری —
+// نباید مستقیم روی Product باشد وگرنه با دومین عمده‌فروش تصادم می‌کند
+model Supplier {
   id             String   @id @default(uuid())
-  organizationId String   // denormalize عمدی: یکتایی و کوئری اسکن هر دو در بستر سازمان‌اند
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  name           String   // «عمده‌فروش لوازم‌التحریر خیام»
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  productCodes   ProductSupplierCode[]
+  importBatches  ImportBatch[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+model ProductSupplierCode {
+  id             String   @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  supplierId     String
+  supplier       Supplier @relation(fields: [supplierId], references: [id])
   productId      String
   product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  barcode        String
+  code           String   // کد حسابداری همان فروشنده — کلید تطبیق import (پیوست ۱-۲)
   createdAt      DateTime @default(now())
+
+  @@unique([organizationId, supplierId, code])
+  @@index([productId])
+}
+
+model ProductBarcode {
+  id             String      @id @default(uuid())
+  organizationId String      // denormalize عمدی: یکتایی و کوئری اسکن هر دو در بستر سازمان‌اند
+  productId      String
+  product        Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  barcode        String
+  kind           BarcodeKind @default(UNIT)
+  packQty        Int         @default(1) // برای UNIT و LOCAL همیشه ۱؛ برای PACK تعداد داخل بسته
+  label          String?     // «بین‌المللی» / «داخلی» / «جعبه ۱۲تایی»
+  createdAt      DateTime    @default(now())
 
   @@unique([organizationId, barcode])
   @@index([productId])
+}
+
+model ImportBatch {
+  id             String            @id @default(uuid())
+  organizationId String
+  supplierId     String            // فروشندهٔ این فاکتور — پیش از آپلود انتخاب/ساخته می‌شود (پیوست ۱-۱)
+  fileName       String
+  fileSize       Int
+  currency       ImportBatchCurrency @default(RIAL) // واحد پول متن فاکتور، پیش از تبدیل به تومان
+  status         ImportBatchStatus @default(PENDING)
+  invoiceDate    String?           // تاریخ فاکتور فروشنده به‌صورت خام شمسی، مثل «۱۴۰۵/۰۶/۰۳»
+  uploadedById   String
+  uploadedAt     DateTime          @default(now())
+  confirmedAt    DateTime?
+  totalRows      Int               @default(0)
+  newCount       Int               @default(0)
+  duplicateCount Int               @default(0)
+  problemCount   Int               @default(0)
+
+  organization   Organization      @relation(fields: [organizationId], references: [id])
+  supplier       Supplier          @relation(fields: [supplierId], references: [id])
+  uploadedBy     User              @relation(fields: [uploadedById], references: [id])
+  items          ImportBatchItem[]
+
+  @@index([organizationId])
+  @@index([uploadedById])
+  @@index([supplierId])
+}
+
+model ImportBatchItem {
+  id               String          @id @default(uuid())
+  importBatchId    String
+  rowIndex         Int
+  supplierCode     String?         // کد حسابداری فروشنده از متن فاکتور — کلید تطبیق (پیوست ۱-۲)
+  rawName          String
+  nameNormalized   String
+  unit             String?
+  qty              Int
+  unitPrice        Int
+  amount           Int             // مقدار × قیمت واحد، مبنای تخفیف
+  discountAmount   Int             @default(0)
+  netAmount        Int
+  packQty          Int?            // اگر واحد «بسته» بود و از نام استخراج شد
+  status           ImportRowStatus
+  problemReason    String?
+  productId        String?         // محصول شناسایی/ساخته‌شده — در پیش‌نمایش پر می‌شود، در تأیید نهایی می‌شود
+  product          Product?        @relation(fields: [productId], references: [id])
+
+  importBatch      ImportBatch     @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+
+  @@index([importBatchId])
 }
 
 model Exhibition {
@@ -143,6 +274,8 @@ model Exhibition {
 
   organization   Organization @relation(fields: [organizationId], references: [id])
   invoices       Invoice[]
+  sponsorAgreements    SponsorAgreement[]
+  sponsorBeneficiaries SponsorBeneficiary[]
 
   @@index([organizationId])
 }
@@ -163,15 +296,88 @@ model Invoice {
   updatedAt      DateTime      @updatedAt
   confirmedAt    DateTime?
 
+  // تقسیم پرداخت با شرکت پشتیبان (فاز ۳ بخش ب) — beneficiaryId فقط وقتی پر می‌شود که
+  // مشتری کد ملی/پرسنلی داده و قرارداد فعالی برای این نمایشگاه پیدا شده باشد
+  beneficiaryId  String?
+  sponsorAmount  Int           @default(0) // تومان — سهم شرکت
+  customerAmount Int           @default(0) // تومان — سهم مشتری
+  discountAmount Int           @default(0) // تومان — تخفیف ما
+  // مبلغ مشمولی که این فاکتور از سقف شخص مصرف کرد (eligibleAmount خروجی computeSponsorSplit).
+  // منبع حقیقت واقعیِ SponsorBeneficiary.usedCeiling همین مجموع است، نه sponsorAmount —
+  // چون سهم شرکت با ضرب درصد گرد می‌شود و برای بازسازی/لغو دقیق قابل‌برگشت نیست.
+  eligibleAmount Int           @default(0)
+
   organization   Organization @relation(fields: [organizationId], references: [id])
   exhibition     Exhibition?  @relation(fields: [exhibitionId], references: [id])
   createdBy      User         @relation(fields: [createdById], references: [id])
+  beneficiary    SponsorBeneficiary? @relation(fields: [beneficiaryId], references: [id])
   items          InvoiceItem[]
 
   @@unique([organizationId, number])
   @@index([organizationId])
   @@index([exhibitionId])
   @@index([createdById])
+  @@index([beneficiaryId])
+}
+
+// توافق تقسیم پرداخت با یک شرکت پشتیبان (پیوست ب-۳ فاز ۳). قاعده هاردکد نیست چون هر
+// نمایشگاه/شرکت درصد و سقف خودش را دارد.
+model SponsorCompany {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String   // «شرکت گاز»
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization   Organization         @relation(fields: [organizationId], references: [id])
+  agreements     SponsorAgreement[]
+  beneficiaries  SponsorBeneficiary[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+model SponsorAgreement {
+  id               String   @id @default(uuid())
+  organizationId   String
+  sponsorCompanyId String
+  exhibitionId     String?  // اگر null باشد، قاعدهٔ پیش‌فرض همان شرکت است
+  companyPercent   Int      @default(40)
+  discountPercent  Int      @default(20)
+  ceilingPerPerson Int      @default(5000000) // تومان، مجموع در کل رویداد
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  organization     Organization   @relation(fields: [organizationId], references: [id])
+  sponsorCompany   SponsorCompany @relation(fields: [sponsorCompanyId], references: [id])
+  exhibition       Exhibition?    @relation(fields: [exhibitionId], references: [id])
+
+  @@index([organizationId, exhibitionId])
+  @@index([sponsorCompanyId])
+}
+
+// سقف مصرفی هر کد ملی/پرسنلی در کل یک نمایشگاه (نه هر فاکتور). usedCeiling یک کش
+// بازساختنی است — منبع حقیقت مجموع Invoice.sponsorAmount فاکتورهای CONFIRMED همین ردیف است.
+model SponsorBeneficiary {
+  id               String   @id @default(uuid())
+  organizationId   String
+  sponsorCompanyId String
+  exhibitionId     String
+  nationalId       String   // کد ملی یا کد پرسنلی
+  fullName         String?
+  usedCeiling      Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  organization     Organization   @relation(fields: [organizationId], references: [id])
+  sponsorCompany   SponsorCompany @relation(fields: [sponsorCompanyId], references: [id])
+  exhibition       Exhibition     @relation(fields: [exhibitionId], references: [id])
+  invoices         Invoice[]
+
+  @@unique([organizationId, exhibitionId, nationalId])
+  @@index([sponsorCompanyId])
 }
 
 model InvoiceItem {

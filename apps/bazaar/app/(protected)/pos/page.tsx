@@ -7,6 +7,7 @@ import { formatToman } from '../products/lib/format'
 import { BarcodeScannerInput } from './components/barcode-scanner-input'
 import { CartTable } from './components/cart-table'
 import { NoBarcodeSearch } from './components/no-barcode-search'
+import { SponsorPanel } from './components/sponsor-panel'
 import { useCart } from './hooks/use-cart'
 import { useCreateInvoice, useProductLookup } from './hooks/use-pos'
 import type { InvoiceStatus } from './types'
@@ -14,6 +15,9 @@ import type { InvoiceStatus } from './types'
 export default function PosPage() {
   const { items, addItem, addNoBarcodeItem, setQty, removeItem, clear, total } = useCart()
   const [scanError, setScanError] = useState<string | null>(null)
+  const [exhibitionId, setExhibitionId] = useState<string | null>(null)
+  const [sponsorCompanyId, setSponsorCompanyId] = useState<string | null>(null)
+  const [nationalId, setNationalId] = useState('')
   const lookup = useProductLookup()
   const createInvoice = useCreateInvoice()
 
@@ -32,8 +36,12 @@ export default function PosPage() {
     await createInvoice.mutateAsync({
       status,
       items: items.map((i) => ({ productId: i.productId, qty: i.qty, barcodeScanned: i.barcodeScanned })),
+      exhibitionId,
+      sponsorCompanyId,
+      nationalId: nationalId.trim() || null,
     })
     clear()
+    setNationalId('')
   }
 
   return (
@@ -60,6 +68,16 @@ export default function PosPage() {
             <span className="text-sm text-muted-foreground">جمع کل</span>
             <span className="text-lg font-mono font-semibold">{formatToman(total)}</span>
           </Card>
+
+          <SponsorPanel
+            cartTotal={total}
+            exhibitionId={exhibitionId}
+            onExhibitionChange={setExhibitionId}
+            sponsorCompanyId={sponsorCompanyId}
+            onSponsorCompanyChange={setSponsorCompanyId}
+            nationalId={nationalId}
+            onNationalIdChange={setNationalId}
+          />
 
           <div className="flex items-center justify-end gap-2">
             <Button

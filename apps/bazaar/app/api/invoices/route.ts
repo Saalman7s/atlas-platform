@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireSession } from '../products/_helpers'
 import { invoiceCreateSchema, invoiceStatusValues } from './validation'
+import { applySponsorSplitAndConsume, defaultSplitWithoutSponsor } from '@/lib/sponsor/apply-split'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
@@ -98,6 +99,14 @@ export async function POST(req: NextRequest) {
   const total = subtotal - discount
   const now = new Date()
 
+  // تقسیم پرداخت با شرکت پشتیبان (فاز ۳ بخش ب) — مبنا `total` است: مبلغ فاکتور پس از
+  // تخفیف دستی اپراتور (فیلد discount)، پیش از تخفیف ۲۰٪ ما. فقط وقتی فاکتور مستقیم
+  // CONFIRMED ثبت شود اعمال می‌شود؛ پیش‌فاکتور (DRAFT) دست‌نخورده می‌ماند (بند ب-۳).
+  const exhibitionId = data.exhibitionId || null
+  const sponsorCompanyId = data.sponsorCompanyId || null
+  const nationalId = data.nationalId || null
+  const wantsSponsorSplit = data.status === 'CONFIRMED' && Boolean(exhibitionId) && Boolean(sponsorCompanyId)
+
   // تولید شمارهٔ فاکتور با تلاش مجدد. دو نکته:
   // ۱) MAX را دیتابیس حساب می‌کند نه جاوااسکریپت — خواندن همهٔ فاکتورهای سازمان برای
   //    گرفتن بیشینه، سر نمایشگاه با هزاران فاکتور یعنی اسکن کل جدول در هر فروش.
@@ -127,12 +136,44 @@ export async function POST(req: NextRequest) {
         `
         const number = String(Number(rows[0]?.max ?? 0) + 1)
 
+        // بند ب-۴: قفل هم‌زمانی روی (نمایشگاه، کد ملی) — نه سازمان — داخل همین تراکنش،
+        // بعد از قفل شمارهٔ فاکتور. هر دو تراکنش همیشه به همین ترتیب قفل می‌گیرند، پس ددلاک
+        // ممکن نیست. اگر کد ملی داده نشده، شرکت شریک نیست ولی تخفیف ما طبق تصمیم سعید
+        // همچنان روی همان قرارداد اعمال می‌شود (defaultSplitWithoutSponsor).
+        let sponsorFields = { beneficiaryId: null as string | null, sponsorAmount: 0, customerAmount: total, discountAmount: 0, eligibleAmount: 0 }
+        if (wantsSponsorSplit && exhibitionId && sponsorCompanyId) {
+          if (nationalId) {
+            const split = await applySponsorSplitAndConsume(tx, {
+              organizationId,
+              exhibitionId,
+              sponsorCompanyId,
+              nationalId,
+              invoiceTotal: total,
+            })
+            if (split) sponsorFields = split
+          } else {
+            const agreement = await tx.sponsorAgreement.findFirst({
+              where: {
+                organizationId,
+                sponsorCompanyId,
+                isActive: true,
+                OR: [{ exhibitionId }, { exhibitionId: null }],
+              },
+              orderBy: [{ exhibitionId: 'desc' }],
+            })
+            if (agreement) {
+              const noSponsor = defaultSplitWithoutSponsor(total, agreement.discountPercent)
+              sponsorFields = { beneficiaryId: null, sponsorAmount: 0, eligibleAmount: 0, ...noSponsor }
+            }
+          }
+        }
+
         return tx.invoice.create({
           data: {
             organizationId,
             number,
             status: data.status,
-            exhibitionId: data.exhibitionId || null,
+            exhibitionId,
             customerName: data.customerName || null,
             customerPhone: data.customerPhone || null,
             subtotal,
@@ -140,6 +181,11 @@ export async function POST(req: NextRequest) {
             total,
             createdById: user.id,
             confirmedAt: data.status === 'CONFIRMED' ? now : null,
+            beneficiaryId: sponsorFields.beneficiaryId,
+            sponsorAmount: sponsorFields.sponsorAmount,
+            customerAmount: sponsorFields.customerAmount,
+            discountAmount: sponsorFields.discountAmount,
+            eligibleAmount: sponsorFields.eligibleAmount,
             items: { create: items },
           },
           include: { items: true },

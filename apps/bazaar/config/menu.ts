@@ -20,4 +20,6 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'ورود از فاکتور', path: '/import', icon: 'file-up' },
   { title: 'دسته‌بندی‌ها', path: '/categories', icon: 'row-horizontal' },
   { title: 'برندها', path: '/brands', icon: 'tag' },
+  { title: 'شرکای پشتیبان', path: '/sponsors', icon: 'bank' },
+  { title: 'تسویه با پشتیبان', path: '/settlement', icon: 'receipt-square' },
 ]

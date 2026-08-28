@@ -29,6 +29,22 @@ export interface NoBarcodeProduct {
 
 export type InvoiceStatus = 'DRAFT' | 'CONFIRMED' | 'CANCELLED'
 
+export interface ActiveSponsorAgreement {
+  agreementId: string
+  sponsorCompanyId: string
+  sponsorCompanyName: string
+  companyPercent: number
+  discountPercent: number
+  ceilingPerPerson: number
+}
+
+export interface BeneficiaryLookupResult {
+  fullName: string | null
+  usedCeiling: number
+  remainingCeiling: number
+  terms: { companyPercent: number; discountPercent: number; ceilingPerPerson: number }
+}
+
 export interface InvoiceItemRow {
   id: string
   productId: string
@@ -50,6 +66,10 @@ export interface InvoiceRow {
   subtotal: number
   discount: number
   total: number
+  beneficiaryId: string | null
+  sponsorAmount: number
+  customerAmount: number
+  discountAmount: number
   createdById: string
   createdAt: string
   updatedAt: string

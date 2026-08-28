@@ -3,7 +3,14 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import type { InvoiceRow, InvoiceStatus, NoBarcodeProduct, ProductLookupResult } from '../types'
+import type {
+  ActiveSponsorAgreement,
+  BeneficiaryLookupResult,
+  InvoiceRow,
+  InvoiceStatus,
+  NoBarcodeProduct,
+  ProductLookupResult,
+} from '../types'
 
 // apps/bazaar/lib/api-fetch.ts هنوز مشترک نیست — نسخهٔ محلی، مطابق use-products.ts
 async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
@@ -45,6 +52,32 @@ export function useNoBarcodeProductSearch(query: string) {
 export interface CreateInvoicePayload {
   status: Extract<InvoiceStatus, 'DRAFT' | 'CONFIRMED'>
   items: Array<{ productId: string; qty: number; barcodeScanned: string | null }>
+  exhibitionId?: string | null
+  sponsorCompanyId?: string | null
+  nationalId?: string | null
+}
+
+export function useActiveSponsors(exhibitionId: string | null) {
+  return useQuery({
+    queryKey: ['bazaar-pos-active-sponsors', exhibitionId],
+    queryFn: () =>
+      apiFetch<{ success: true; data: { items: ActiveSponsorAgreement[] } }>(
+        `/api/sponsors/active?exhibitionId=${encodeURIComponent(exhibitionId!)}`,
+      ),
+    enabled: Boolean(exhibitionId),
+  })
+}
+
+export function useBeneficiaryLookup(exhibitionId: string | null, sponsorCompanyId: string | null, nationalId: string) {
+  return useQuery({
+    queryKey: ['bazaar-pos-beneficiary-lookup', exhibitionId, sponsorCompanyId, nationalId],
+    queryFn: () =>
+      apiFetch<{ success: true; data: BeneficiaryLookupResult }>(
+        `/api/sponsors/beneficiary-lookup?exhibitionId=${encodeURIComponent(exhibitionId!)}&sponsorCompanyId=${encodeURIComponent(sponsorCompanyId!)}&nationalId=${encodeURIComponent(nationalId)}`,
+      ),
+    enabled: Boolean(exhibitionId) && Boolean(sponsorCompanyId) && nationalId.trim().length > 0,
+    retry: false,
+  })
 }
 
 export function useCreateInvoice() {

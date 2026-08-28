@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '../../products/_helpers'
+import { releaseSponsorSplit } from '@/lib/sponsor/apply-split'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
@@ -61,10 +62,22 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     return jsonError('این فاکتور قبلاً لغو شده است', 409)
   }
 
-  const invoice = await db.invoice.update({
-    where: { id },
-    data: { status: 'CANCELLED' },
-    include: { items: true },
+  // اگر این فاکتور از سقف شرکت پشتیبان مصرف کرده بود (فقط CONFIRMED می‌تواند)، سهمش باید
+  // به سقف برگردد (بند ب-۳) — زیر همان قفل هم‌زمانی، داخل همان تراکنش لغو
+  const invoice = await db.$transaction(async (tx) => {
+    if (existing.status === 'CONFIRMED' && existing.beneficiaryId && existing.exhibitionId) {
+      const beneficiary = await tx.sponsorBeneficiary.findUnique({ where: { id: existing.beneficiaryId } })
+      if (beneficiary) {
+        await releaseSponsorSplit(tx, {
+          organizationId,
+          exhibitionId: existing.exhibitionId,
+          nationalId: beneficiary.nationalId,
+          beneficiaryId: existing.beneficiaryId,
+          eligibleAmount: existing.eligibleAmount,
+        })
+      }
+    }
+    return tx.invoice.update({ where: { id }, data: { status: 'CANCELLED' }, include: { items: true } })
   })
 
   return NextResponse.json({ success: true, data: invoice })
