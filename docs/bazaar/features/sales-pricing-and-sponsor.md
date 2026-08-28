@@ -12,7 +12,7 @@
 
 ## بخش الف — تکمیل قیمت فروش
 
-قاعدهٔ محاسبه در `docs/bazaar/PHASE2.md` پیوست ۲ آمده و در
+قاعدهٔ محاسبه در `docs/bazaar/features/barcodes-and-import.md` پیوست ۲ آمده و در
 `apps/bazaar/lib/pricing/compute-sell-price.ts` پیاده و تست شده. **آن را دوباره ننویس.**
 دو چیز باقی مانده که هر دو در بند ۲-۳ همان سند ثبت شده‌اند:
 
