@@ -101,8 +101,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       }
 
       // مرحلهٔ ۲ — SKU لازم برای همهٔ کالاهای واقعاً جدید را یک‌جا و با یک قفل تولید کن
-      // (پیوست ۱-۳: تلهٔ هم‌زمانی شماره‌گذاری — یکی‌یکی داخل حلقه نه)
-      const newSkus = await generateSkuBatch(tx, organizationId, newCount)
+      // (پیوست ۱-۳: تلهٔ هم‌زمانی شماره‌گذاری — یکی‌یکی داخل حلقه نه). SKU حالا per-دسته است
+      // و همهٔ ردیف‌های یک batch به همان یک دسته (batch.categoryId) تعلق دارند.
+      const newSkus = await generateSkuBatch(tx, organizationId, batch.categoryId, newCount)
 
       // مرحلهٔ ۳ — اعمال، به همان ترتیب rowIndex. چون «newFirst» همیشه پیش از
       // «newDuplicateOf» متناظرش در این ترتیب می‌آید، وقتی به یک duplicate می‌رسیم
@@ -115,7 +116,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         let productId: string
 
         if (resolution.kind === 'newFirst') {
-          const sku = newSkus.shift()!
+          const { sku, skuSeq } = newSkus.shift()!
           const sellPrice = priceOverrides[item.id] ?? computeSellPrice(item.unitPrice, null).sellPrice
           const created = await tx.product.create({
             data: {
@@ -123,6 +124,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
               name: item.rawName,
               nameNormalized: item.nameNormalized,
               sku,
+              skuSeq,
+              categoryId: batch.categoryId,
+              supplierId: batch.supplierId,
               unit: item.unit,
               purchasePrice: item.unitPrice,
               price: sellPrice,
@@ -175,7 +179,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           newCount,
           duplicateCount,
         },
-        include: { items: { orderBy: { rowIndex: 'asc' } }, supplier: true },
+        include: { items: { orderBy: { rowIndex: 'asc' } }, supplier: true, category: true },
       })
     })
 

@@ -4,6 +4,8 @@ export interface CategoryRow {
   name: string
   slug: string
   parentId: string | null
+  skuPrefix: string
+  numericCode: number
   createdAt: string
   updatedAt: string
 }

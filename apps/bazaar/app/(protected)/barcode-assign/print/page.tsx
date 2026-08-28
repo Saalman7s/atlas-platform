@@ -57,7 +57,14 @@ function PrintLabelsContent() {
                 className="flex flex-col items-center justify-center gap-1 rounded-md border border-border p-2 text-center print:border-black"
               >
                 <span className="text-xs font-medium text-foreground">{product.name}</span>
-                <BarcodeSvg value={barcode.barcode} height={36} />
+                <BarcodeSvg
+                  value={barcode.barcode}
+                  height={36}
+                  format={barcode.kind === 'LOCAL' ? 'EAN13' : 'CODE128'}
+                />
+                {barcode.kind === 'LOCAL' && (
+                  <span className="text-xs font-mono text-muted-foreground" dir="ltr">{product.sku}</span>
+                )}
                 <span className="text-xs font-mono">{formatToman(product.price)}</span>
               </div>
             )),

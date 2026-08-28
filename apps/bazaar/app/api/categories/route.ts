@@ -56,11 +56,32 @@ export async function POST(req: NextRequest) {
   })
   if (existing) return jsonError(`دسته‌بندی با نام «${data.name}» قبلاً برای این سازمان ثبت شده است`, 409)
 
+  // یکتایی skuPrefix/numericCode پیش از create چک می‌شود تا پیام خطا دقیق‌تر از P2002 خام باشد
+  const conflictingPrefix = await db.category.findFirst({
+    where: { organizationId, skuPrefix: data.skuPrefix },
+  })
+  if (conflictingPrefix) {
+    return jsonError(`پیشوند SKU «${data.skuPrefix}» قبلاً برای دستهٔ «${conflictingPrefix.name}» استفاده شده است`, 409)
+  }
+  const conflictingCode = await db.category.findFirst({
+    where: { organizationId, numericCode: data.numericCode },
+  })
+  if (conflictingCode) {
+    return jsonError(`کد عددی «${data.numericCode}» قبلاً برای دستهٔ «${conflictingCode.name}» استفاده شده است`, 409)
+  }
+
   const slug = slugify(data.name)
 
   try {
     const category = await db.category.create({
-      data: { organizationId, name: data.name, slug, parentId: data.parentId ?? null },
+      data: {
+        organizationId,
+        name: data.name,
+        slug,
+        parentId: data.parentId ?? null,
+        skuPrefix: data.skuPrefix,
+        numericCode: data.numericCode,
+      },
     })
     return NextResponse.json({ success: true, data: category }, { status: 201 })
   } catch (error: any) {

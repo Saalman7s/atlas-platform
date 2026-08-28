@@ -80,7 +80,9 @@ export async function POST(req: NextRequest) {
   }
 
   // اسنپ‌شات: unitPrice و productName همین‌جا از Product کپی می‌شوند، نه در لحظهٔ نمایش —
-  // چون قیمت/نام محصول بعداً تغییر می‌کند و فاکتور قدیمی نباید عوض شود
+  // چون قیمت/نام محصول بعداً تغییر می‌کند و فاکتور قدیمی نباید عوض شود. فاز ۴ بند ۴:
+  // supplierId و purchaseUnitCost هم همین‌جا اسنپ‌شات می‌شوند — بدون این، import بعدی که
+  // purchasePrice محصول را عوض می‌کند، تسویهٔ فاکتورهای گذشته را هم عوض می‌کرد.
   const items = data.items.map((item) => {
     const product = productMap.get(item.productId)!
     const unitPrice = product.price ?? 0
@@ -91,6 +93,8 @@ export async function POST(req: NextRequest) {
       unitPrice,
       qty: item.qty,
       lineTotal: unitPrice * item.qty,
+      supplierId: product.supplierId,
+      purchaseUnitCost: product.purchasePrice ?? 0,
     }
   })
 

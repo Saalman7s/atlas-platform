@@ -57,7 +57,7 @@ function barcodeSummary(product: ProductRow): string {
 }
 
 function ProductCategoryBrand({ product }: { product: ProductRow }) {
-  const parts = [product.categoryName, product.brandName].filter(Boolean)
+  const parts = [product.category?.name, product.brandName].filter(Boolean)
   if (parts.length === 0) return <span className="text-muted-foreground">—</span>
   return <span className="text-sm text-muted-foreground">{parts.join(' · ')}</span>
 }
@@ -125,6 +125,16 @@ export function ProductList() {
         cell: ({ row }) => <ProductCategoryBrand product={row.original} />,
         size: 180,
         meta: { headerTitle: 'دسته/برند', skeleton: <Skeleton className="h-4 w-28" /> },
+        enableSorting: false,
+      },
+      {
+        id: 'supplier',
+        header: ({ column }) => <DataGridColumnHeader title="تأمین‌کننده" visibility column={column} />,
+        cell: ({ row }) => (
+          <span className="text-sm text-muted-foreground">{row.original.supplier?.name ?? '—'}</span>
+        ),
+        size: 150,
+        meta: { headerTitle: 'تأمین‌کننده', skeleton: <Skeleton className="h-4 w-24" /> },
         enableSorting: false,
       },
       {

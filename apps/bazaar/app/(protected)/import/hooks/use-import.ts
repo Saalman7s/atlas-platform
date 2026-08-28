@@ -3,7 +3,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import type { ImportBatchCurrency, ImportBatchDetail, Supplier } from '../types'
+import type { CategoryOption, ImportBatchCurrency, ImportBatchDetail, Supplier } from '../types'
 
 async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, options)
@@ -28,20 +28,31 @@ export function useSuppliers() {
   })
 }
 
+// فاز ۴ بند ۲: دسته‌بندی هم مثل تأمین‌کننده پیش از آپلود انتخاب می‌شود
+export function useImportCategories() {
+  return useQuery({
+    queryKey: ['bazaar-categories'],
+    queryFn: () => apiFetch<{ success: true; data: { items: CategoryOption[] } }>('/api/categories'),
+  })
+}
+
 export function useParsePdfInvoice() {
   return useMutation({
     mutationFn: async ({
       file,
       supplierName,
+      categoryId,
       currency,
     }: {
       file: File
       supplierName: string
+      categoryId: string
       currency: ImportBatchCurrency
     }) => {
       const form = new FormData()
       form.append('file', file)
       form.append('supplierName', supplierName)
+      form.append('categoryId', categoryId)
       form.append('currency', currency)
       return apiFetch<{ success: true; data: { batch: ImportBatchDetail } }>(
         '/api/import/pdf/parse',

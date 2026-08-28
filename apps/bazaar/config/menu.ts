@@ -22,4 +22,5 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'برندها', path: '/brands', icon: 'tag' },
   { title: 'شرکای پشتیبان', path: '/sponsors', icon: 'bank' },
   { title: 'تسویه با پشتیبان', path: '/settlement', icon: 'receipt-square' },
+  { title: 'تسویه با تأمین‌کننده', path: '/settlement/suppliers', icon: 'wallet' },
 ]

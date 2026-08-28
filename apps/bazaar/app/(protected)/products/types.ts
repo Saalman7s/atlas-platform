@@ -20,6 +20,11 @@ export interface ProductRow {
   noBarcode: boolean
   categoryName: string | null
   brandName: string | null
+  // فاز ۴ بند ۲: دسته‌بندی و تأمین‌کننده اجباری‌اند
+  categoryId: string
+  category: { id: string; name: string } | null
+  supplierId: string
+  supplier: { id: string; name: string } | null
   trackInventory: boolean
   stockQty: number | null
   isAvailable: boolean

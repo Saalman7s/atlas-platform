@@ -9,8 +9,10 @@ export const barcodeFieldSchema = z
 const productScalarFields = {
   name: z.string().trim().min(1, 'نام محصول الزامی است'),
   price: z.number().int('قیمت باید عدد صحیح باشد').min(0, 'قیمت نمی‌تواند منفی باشد').nullable(),
-  // nullable چون toProductPayload مقدار خالی را به null تبدیل می‌کند (سازگار با ستون nullable پریزما)
-  categoryName: z.string().trim().nullable().optional(),
+  // فاز ۴ بند ۲: دسته‌بندی و تأمین‌کننده اجباری شدند — categoryName متنی جای خود را به
+  // categoryId واقعی داد (فقط منبع backfill قدیمی روی مدل باقی مانده، در فرم استفاده نمی‌شود)
+  categoryId: z.string().trim().min(1, 'دسته‌بندی الزامی است'),
+  supplierId: z.string().trim().min(1, 'تأمین‌کننده الزامی است'),
   brandName: z.string().trim().nullable().optional(),
   unit: z.string().trim().nullable().optional(),
   trackInventory: z.boolean(),
@@ -43,7 +45,8 @@ export type ProductFormValues = z.infer<typeof productFormSchema>
 export const defaultProductFormValues: ProductFormValues = {
   name: '',
   price: null,
-  categoryName: '',
+  categoryId: '',
+  supplierId: '',
   brandName: '',
   unit: '',
   trackInventory: false,
@@ -56,7 +59,6 @@ export const defaultProductFormValues: ProductFormValues = {
 export function toProductPayload(values: ProductFormValues) {
   return {
     ...values,
-    categoryName: values.categoryName || null,
     brandName: values.brandName || null,
     unit: values.unit || null,
     barcodes: values.barcodes.map((b) => b.value),

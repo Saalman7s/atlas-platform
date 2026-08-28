@@ -23,6 +23,19 @@ async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
   return json as T
 }
 
+export interface SupplierOption {
+  id: string
+  name: string
+}
+
+// فاز ۴ بند ۲: تأمین‌کننده اجباری روی فرم محصول — همان /api/suppliers که import هم استفاده می‌کند
+export function useSupplierOptions() {
+  return useQuery({
+    queryKey: ['bazaar-suppliers'],
+    queryFn: () => apiFetch<{ success: true; data: SupplierOption[] }>('/api/suppliers'),
+  })
+}
+
 export interface ProductListParams {
   page: number
   limit: number

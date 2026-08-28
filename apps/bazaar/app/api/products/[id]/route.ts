@@ -48,6 +48,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return jsonError(`کالایی با نام «${duplicateName.name}» قبلاً ثبت شده است`, 409)
   }
 
+  const category = await db.category.findFirst({ where: { id: data.categoryId, organizationId } })
+  if (!category) return jsonError('دسته‌بندی یافت نشد', 422)
+  const supplier = await db.supplier.findFirst({ where: { id: data.supplierId, organizationId } })
+  if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 422)
+
   try {
     const product = await db.$transaction(async (tx) => {
       // فقط بارکدهای UNIT مال این فرم‌اند — PACK/LOCAL را /barcode-assign مدیریت می‌کند
@@ -58,7 +63,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           name: data.name,
           nameNormalized,
           price: data.price,
-          categoryName: data.categoryName || null,
+          categoryId: data.categoryId,
+          supplierId: data.supplierId,
           brandName: data.brandName || null,
           unit: data.unit || null,
           trackInventory: data.trackInventory,
@@ -66,7 +72,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           isAvailable: data.trackInventory ? true : data.isAvailable,
           barcodes: { create: barcodes.map((barcode) => ({ organizationId, barcode, kind: 'UNIT' as const })) },
         },
-        include: { barcodes: true },
+        include: {
+          barcodes: true,
+          category: { select: { id: true, name: true } },
+          supplier: { select: { id: true, name: true } },
+        },
       })
     })
     return NextResponse.json({ success: true, data: product })

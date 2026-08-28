@@ -2,6 +2,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { toJalali } from '@atlas/persian-date'
 import {
   Card,
@@ -77,7 +78,10 @@ export default function SettlementPage() {
           <ToolbarHeading>
             <ToolbarTitle>تسویه با شرکت پشتیبان</ToolbarTitle>
             <p className="text-sm text-muted-foreground">
-              مجموع بدهی شرکت، تفکیک‌شده به کد ملی/پرسنلی و فاکتور — فقط فاکتورهای ثبت‌شده
+              مجموع بدهی شرکت، تفکیک‌شده به کد ملی/پرسنلی و فاکتور — فقط فاکتورهای ثبت‌شده ·{' '}
+              <Link href="/settlement/suppliers" className="text-primary hover:underline">
+                تسویه با تأمین‌کننده →
+              </Link>
             </p>
           </ToolbarHeading>
         </Toolbar>

@@ -28,6 +28,9 @@ export interface ImportBatchDetail {
   organizationId: string
   supplierId: string
   supplier: { id: string; name: string }
+  // فاز ۴ بند ۲: دسته‌بندی هم مثل تأمین‌کننده پیش از آپلود انتخاب می‌شود
+  categoryId: string
+  category: { id: string; name: string }
   fileName: string
   fileSize: number
   currency: ImportBatchCurrency
@@ -43,6 +46,11 @@ export interface ImportBatchDetail {
 }
 
 export interface Supplier {
+  id: string
+  name: string
+}
+
+export interface CategoryOption {
   id: string
   name: string
 }

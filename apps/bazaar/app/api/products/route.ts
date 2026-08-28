@@ -36,7 +36,11 @@ export async function GET(req: NextRequest) {
   const [items, total] = await Promise.all([
     db.product.findMany({
       where,
-      include: { barcodes: { orderBy: { createdAt: 'asc' } } },
+      include: {
+        barcodes: { orderBy: { createdAt: 'asc' } },
+        category: { select: { id: true, name: true } },
+        supplier: { select: { id: true, name: true } },
+      },
       orderBy: { createdAt: 'desc' },
       skip: (page - 1) * limit,
       take: limit,
@@ -93,17 +97,24 @@ export async function POST(req: NextRequest) {
     return jsonError(`کالایی با نام «${duplicateName.name}» قبلاً ثبت شده است`, 409)
   }
 
+  const category = await db.category.findFirst({ where: { id: data.categoryId, organizationId } })
+  if (!category) return jsonError('دسته‌بندی یافت نشد', 422)
+  const supplier = await db.supplier.findFirst({ where: { id: data.supplierId, organizationId } })
+  if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 422)
+
   try {
     const product = await db.$transaction(async (tx) => {
-      const sku = await generateSku(tx, organizationId)
+      const { sku, skuSeq } = await generateSku(tx, organizationId, data.categoryId)
       return tx.product.create({
         data: {
           organizationId,
           name: data.name,
           nameNormalized,
           sku,
+          skuSeq,
           price: data.price,
-          categoryName: data.categoryName || null,
+          categoryId: data.categoryId,
+          supplierId: data.supplierId,
           brandName: data.brandName || null,
           unit: data.unit || null,
           trackInventory: data.trackInventory,
@@ -111,7 +122,11 @@ export async function POST(req: NextRequest) {
           isAvailable: data.trackInventory ? true : data.isAvailable,
           barcodes: { create: barcodes.map((barcode) => ({ organizationId, barcode })) },
         },
-        include: { barcodes: true },
+        include: {
+          barcodes: true,
+          category: { select: { id: true, name: true } },
+          supplier: { select: { id: true, name: true } },
+        },
       })
     })
     return NextResponse.json({ success: true, data: product }, { status: 201 })

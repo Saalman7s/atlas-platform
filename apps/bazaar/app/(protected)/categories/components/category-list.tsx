@@ -73,6 +73,32 @@ export function CategoryList() {
         enableSorting: false,
       },
       {
+        accessorKey: 'skuPrefix',
+        id: 'skuPrefix',
+        header: ({ column }) => <DataGridColumnHeader title="پیشوند SKU" visibility column={column} />,
+        cell: ({ row }) => (
+          <span className="font-mono text-sm text-muted-foreground" dir="ltr">
+            {row.original.skuPrefix}-00001
+          </span>
+        ),
+        size: 140,
+        meta: { headerTitle: 'پیشوند SKU', skeleton: <Skeleton className="h-4 w-16" /> },
+        enableSorting: false,
+      },
+      {
+        accessorKey: 'numericCode',
+        id: 'numericCode',
+        header: ({ column }) => <DataGridColumnHeader title="کد بارکد" visibility column={column} />,
+        cell: ({ row }) => (
+          <span className="font-mono text-sm text-muted-foreground" dir="ltr">
+            {String(row.original.numericCode).padStart(2, '0')}
+          </span>
+        ),
+        size: 100,
+        meta: { headerTitle: 'کد بارکد', skeleton: <Skeleton className="h-4 w-10" /> },
+        enableSorting: false,
+      },
+      {
         id: 'createdAt',
         header: ({ column }) => <DataGridColumnHeader title="تاریخ ثبت" visibility column={column} />,
         cell: ({ row }) => (

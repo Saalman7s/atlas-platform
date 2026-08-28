@@ -48,6 +48,15 @@ export async function POST(req: NextRequest) {
     return jsonError('فروشنده الزامی است — یکی را انتخاب کنید یا نام فروشندهٔ جدید را بنویسید', 400)
   }
 
+  // فاز ۴ بند ۲: دسته‌بندی هم مثل تأمین‌کننده پیش از پردازش انتخاب می‌شود — روی همهٔ
+  // ردیف‌های این فایل اعمال می‌شود (Product.categoryId اجباری است)
+  const categoryIdRaw = form.get('categoryId')
+  if (typeof categoryIdRaw !== 'string' || !categoryIdRaw) {
+    return jsonError('دسته‌بندی الزامی است', 400)
+  }
+  const category = await db.category.findFirst({ where: { id: categoryIdRaw, organizationId }, select: { id: true } })
+  if (!category) return jsonError('دسته‌بندی یافت نشد', 404)
+
   const buffer = Buffer.from(await file.arrayBuffer())
   if (buffer.subarray(0, 5).toString('latin1') !== '%PDF-') {
     return jsonError('فایل PDF معتبر نیست', 400)
@@ -145,6 +154,7 @@ export async function POST(req: NextRequest) {
       data: {
         organizationId,
         supplierId: supplier.id,
+        categoryId: category.id,
         fileName: file.name,
         fileSize: file.size,
         currency,
@@ -156,7 +166,7 @@ export async function POST(req: NextRequest) {
         problemCount,
         items: { create: itemsData },
       },
-      include: { items: { orderBy: { rowIndex: 'asc' } }, supplier: true },
+      include: { items: { orderBy: { rowIndex: 'asc' } }, supplier: true, category: true },
     }),
   ])
 

@@ -55,12 +55,31 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   })
   if (conflicting) return jsonError(`دسته‌بندی با نام «${data.name}» قبلاً برای این سازمان ثبت شده است`, 409)
 
+  const conflictingPrefix = await db.category.findFirst({
+    where: { organizationId, skuPrefix: data.skuPrefix, id: { not: id } },
+  })
+  if (conflictingPrefix) {
+    return jsonError(`پیشوند SKU «${data.skuPrefix}» قبلاً برای دستهٔ «${conflictingPrefix.name}» استفاده شده است`, 409)
+  }
+  const conflictingCode = await db.category.findFirst({
+    where: { organizationId, numericCode: data.numericCode, id: { not: id } },
+  })
+  if (conflictingCode) {
+    return jsonError(`کد عددی «${data.numericCode}» قبلاً برای دستهٔ «${conflictingCode.name}» استفاده شده است`, 409)
+  }
+
   const slug = slugify(data.name)
 
   try {
     const category = await db.category.update({
       where: { id },
-      data: { name: data.name, slug, parentId: data.parentId ?? null },
+      data: {
+        name: data.name,
+        slug,
+        parentId: data.parentId ?? null,
+        skuPrefix: data.skuPrefix,
+        numericCode: data.numericCode,
+      },
     })
     return NextResponse.json({ success: true, data: category })
   } catch (error: any) {

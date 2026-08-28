@@ -18,8 +18,10 @@ import { Label } from '@atlas/ui'
 import { Checkbox } from '@atlas/ui'
 import { Switch } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import { normalizeBarcode } from '@atlas/persian-text'
-import { useCreateProduct, useUpdateProduct } from '../hooks/use-products'
+import { useCreateProduct, useSupplierOptions, useUpdateProduct } from '../hooks/use-products'
+import { useCategoryList } from '../../categories/hooks/use-categories'
 import {
   defaultProductFormValues,
   productFormSchema,
@@ -38,7 +40,8 @@ function productToFormValues(product: ProductRow): ProductFormValues {
   return {
     name: product.name,
     price: product.price,
-    categoryName: product.categoryName ?? '',
+    categoryId: product.categoryId,
+    supplierId: product.supplierId,
     brandName: product.brandName ?? '',
     unit: product.unit ?? '',
     trackInventory: product.trackInventory,
@@ -67,6 +70,8 @@ export function ProductFormSheet({
   const createMutation = useCreateProduct()
   const updateMutation = useUpdateProduct(product?.id ?? '')
   const isSaving = createMutation.isPending || updateMutation.isPending
+  const categories = useCategoryList()
+  const suppliers = useSupplierOptions()
 
   const {
     register,
@@ -148,20 +153,61 @@ export function ProductFormSheet({
                 <FieldError message={errors.price?.message} />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor={`${formId}-category`}>دسته‌بندی</Label>
-                <Input id={`${formId}-category`} {...register('categoryName')} />
+                <Label htmlFor={`${formId}-category`}>
+                  دسته‌بندی <span className="text-destructive">*</span>
+                </Label>
+                <Controller
+                  control={control}
+                  name="categoryId"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger id={`${formId}-category`}>
+                        <SelectValue placeholder="انتخاب دسته‌بندی" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(categories.data?.data.items ?? []).map((c) => (
+                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                <FieldError message={errors.categoryId?.message} />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
+                <Label htmlFor={`${formId}-supplier`}>
+                  تأمین‌کننده <span className="text-destructive">*</span>
+                </Label>
+                <Controller
+                  control={control}
+                  name="supplierId"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger id={`${formId}-supplier`}>
+                        <SelectValue placeholder="انتخاب تأمین‌کننده" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(suppliers.data?.data ?? []).map((s) => (
+                          <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                <FieldError message={errors.supplierId?.message} />
+              </div>
+              <div className="space-y-1.5">
                 <Label htmlFor={`${formId}-brand`}>برند</Label>
                 <Input id={`${formId}-brand`} {...register('brandName')} />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor={`${formId}-unit`}>واحد</Label>
-                <Input id={`${formId}-unit`} placeholder="عدد / بسته / جلد" {...register('unit')} />
-              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor={`${formId}-unit`}>واحد</Label>
+              <Input id={`${formId}-unit`} placeholder="عدد / بسته / جلد" {...register('unit')} />
             </div>
 
             <div className="flex items-center gap-2.5 rounded-md border border-border p-3">

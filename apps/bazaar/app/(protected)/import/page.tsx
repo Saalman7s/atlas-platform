@@ -17,8 +17,8 @@ export default function ImportPage() {
   const parseMutation = useParsePdfInvoice()
   const confirmMutation = useConfirmImportBatch()
 
-  async function handleUpload(file: File, supplierName: string, currency: ImportBatchCurrency) {
-    const res = await parseMutation.mutateAsync({ file, supplierName, currency })
+  async function handleUpload(file: File, supplierName: string, categoryId: string, currency: ImportBatchCurrency) {
+    const res = await parseMutation.mutateAsync({ file, supplierName, categoryId, currency })
     setBatch(res.data.batch)
     setPriceOverrides({})
   }
@@ -71,7 +71,7 @@ export default function ImportPage() {
                 <div>
                   <p className="text-sm font-medium text-foreground">{batch.fileName}</p>
                   <p className="text-xs text-muted-foreground">
-                    فروشنده: {batch.supplier.name}
+                    فروشنده: {batch.supplier.name} · دسته‌بندی: {batch.category.name}
                     {batch.invoiceDate && ` · تاریخ فاکتور: ${batch.invoiceDate}`}
                     {' · '}
                     {toJalali(batch.uploadedAt)}

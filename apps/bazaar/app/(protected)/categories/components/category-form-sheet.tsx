@@ -72,7 +72,12 @@ export function CategoryFormSheet({
     reset(
       isNewMode || !category
         ? defaultCategoryFormValues
-        : { name: category.name, parentId: category.parentId },
+        : {
+            name: category.name,
+            parentId: category.parentId,
+            skuPrefix: category.skuPrefix,
+            numericCode: category.numericCode,
+          },
     )
   }, [open, isNewMode, category, reset])
 
@@ -134,6 +139,37 @@ export function CategoryFormSheet({
                 )}
               />
               <FieldError message={errors.parentId?.message} />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor={`${formId}-skuPrefix`}>
+                  پیشوند SKU <span className="text-destructive">*</span>
+                </Label>
+                <Input id={`${formId}-skuPrefix`} placeholder="مثل «تحریر»" {...register('skuPrefix')} />
+                <FieldError message={errors.skuPrefix?.message} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${formId}-numericCode`}>
+                  کد عددی بارکد (۰۰–۹۹) <span className="text-destructive">*</span>
+                </Label>
+                <Controller
+                  control={control}
+                  name="numericCode"
+                  render={({ field }) => (
+                    <Input
+                      id={`${formId}-numericCode`}
+                      type="number"
+                      min={0}
+                      max={99}
+                      dir="ltr"
+                      value={field.value}
+                      onChange={(e) => field.onChange(e.target.value === '' ? 0 : Number(e.target.value))}
+                    />
+                  )}
+                />
+                <FieldError message={errors.numericCode?.message} />
+              </div>
             </div>
           </form>
         </SheetBody>

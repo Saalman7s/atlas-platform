@@ -1,24 +1,39 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Button, Input, KeenIcon, Label, RadioGroup, RadioGroupItem } from '@atlas/ui'
-import { useSuppliers } from '../hooks/use-import'
+import {
+  Button,
+  Input,
+  KeenIcon,
+  Label,
+  RadioGroup,
+  RadioGroupItem,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@atlas/ui'
+import { useImportCategories, useSuppliers } from '../hooks/use-import'
 import type { ImportBatchCurrency } from '../types'
 
 interface UploadFormProps {
-  onSubmit: (file: File, supplierName: string, currency: ImportBatchCurrency) => void
+  onSubmit: (file: File, supplierName: string, categoryId: string, currency: ImportBatchCurrency) => void
   isSubmitting: boolean
 }
 
 export function UploadForm({ onSubmit, isSubmitting }: UploadFormProps) {
   const { data } = useSuppliers()
   const suppliers = data?.data ?? []
+  const categoriesQuery = useImportCategories()
+  const categories = categoriesQuery.data?.data.items ?? []
   const [supplierName, setSupplierName] = useState('')
+  const [categoryId, setCategoryId] = useState('')
   const [currency, setCurrency] = useState<ImportBatchCurrency>('RIAL')
   const [file, setFile] = useState<File | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const canSubmit = Boolean(file) && supplierName.trim().length > 0 && !isSubmitting
+  const canSubmit = Boolean(file) && supplierName.trim().length > 0 && Boolean(categoryId) && !isSubmitting
 
   return (
     <div className="space-y-4">
@@ -36,6 +51,22 @@ export function UploadForm({ onSubmit, isSubmitting }: UploadFormProps) {
             <option key={s.id} value={s.name} />
           ))}
         </datalist>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="import-category">
+          دسته‌بندی — روی همهٔ ردیف‌های این فاکتور اعمال می‌شود
+        </Label>
+        <Select value={categoryId} onValueChange={setCategoryId}>
+          <SelectTrigger id="import-category">
+            <SelectValue placeholder="انتخاب دسته‌بندی" />
+          </SelectTrigger>
+          <SelectContent>
+            {categories.map((c) => (
+              <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="space-y-2 rounded-md border border-border p-3">
@@ -77,7 +108,7 @@ export function UploadForm({ onSubmit, isSubmitting }: UploadFormProps) {
       <Button
         variant="primary"
         disabled={!canSubmit}
-        onClick={() => file && onSubmit(file, supplierName.trim(), currency)}
+        onClick={() => file && onSubmit(file, supplierName.trim(), categoryId, currency)}
       >
         {isSubmitting ? 'در حال استخراج...' : 'استخراج و پیش‌نمایش'}
       </Button>

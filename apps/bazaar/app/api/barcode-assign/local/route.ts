@@ -1,9 +1,10 @@
-// بارکد محلی = SKU همان کالا، به‌صورت Code128 (پیوست ۱-۴ در docs/bazaar/PHASE2.md).
-// هر کالا از قبل SKU دارد (در همهٔ مسیرهای ساخت تولید می‌شود)، پس اینجا کد تازه‌ای
-// ساخته نمی‌شود — فقط یک ردیف ProductBarcode با kind=LOCAL و barcode=sku اضافه می‌شود.
+// بارکد محلی — فاز ۴ بند ۳ (docs/bazaar/features/suppliers-and-settlement.md). تصمیم قبلی
+// («بارکد محلی = SKU روی Code128») باطل شد: SKU حالا فارسی است و Code128 فقط ASCII را
+// رمزگذاری می‌کند. فرمت جدید: EAN-13 فقط عددی با پیشوند ۲ (GS1 مصرف داخلی)، مستقل از SKU.
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
+import { generateLocalBarcode } from '@/lib/barcode/ean13'
 import { jsonError, requireSession } from '../../products/_helpers'
 
 const bodySchema = z.object({
@@ -42,19 +43,22 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    await db.productBarcode.create({
-      data: {
-        organizationId,
-        productId: data.productId,
-        barcode: product.sku,
-        kind: 'LOCAL',
-        packQty: 1,
-        label: data.label || null,
-      },
+    await db.$transaction(async (tx) => {
+      const barcode = await generateLocalBarcode(tx, organizationId, product.categoryId)
+      await tx.productBarcode.create({
+        data: {
+          organizationId,
+          productId: data.productId,
+          barcode,
+          kind: 'LOCAL',
+          packQty: 1,
+          label: data.label || null,
+        },
+      })
     })
   } catch (error: any) {
     if (error.code === 'P2002') {
-      return jsonError('بارکدی برابر با SKU این کالا از قبل ثبت شده است', 409)
+      return jsonError('این بارکد محلی از قبل ثبت شده است — دوباره تلاش کنید', 409)
     }
     throw error
   }

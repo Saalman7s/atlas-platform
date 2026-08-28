@@ -1,43 +1,58 @@
-// Source: apps/bazaar/app/api/invoices/route.ts (الگوی pg_advisory_xact_lock تثبیت‌شده
-// برای شماره‌گذاری هم‌زمان — پیوست ۱-۳ در docs/bazaar/PHASE2.md صراحتاً همین را می‌خواهد،
-// نه راه‌حل تازه). «بیشینهٔ فعلی + ۱» بدون قفل زیر بار هم‌زمان می‌شکند.
+// فاز ۴ بند ۳ (docs/bazaar/features/suppliers-and-settlement.md): SKU دیگر پیشوند سراسری
+// «BZ-» ندارد — به‌ازای هر (organizationId, categoryId) شمارنده و پیشوند فارسی جداست
+// (Category.skuPrefix)، صفرگذاری تا ۵ رقم. الگوی قفل هم‌زمانی از همین فایل (نسخهٔ فاز ۲)
+// کپی شده — pg_advisory_xact_lock، چهارمین‌بار در این پروژه، «بیشینه + ۱» بدون قفل زیر بار
+// هم‌زمان می‌شکند.
+//
+// ⚠️ برخلاف نسخهٔ قبلی، بیشینه دیگر با regexp از رشتهٔ sku پارس نمی‌شود — از ستون عددی
+// Product.skuSeq خوانده می‌شود. دلیل: بعد از عبور از ۹۹۹۹۹، padStart(5,'0') روی ۱۰۰۰۰۰
+// درست کار می‌کند ولی مرتب‌سازی متنی رشتهٔ SKU به‌هم می‌ریزد؛ ستون عددی این مشکل را ندارد.
 import type { Prisma } from '@prisma/bazaar-client'
 
 type Tx = Prisma.TransactionClient
 
+export interface GeneratedSku {
+  sku: string
+  skuSeq: number
+}
+
 /**
  * باید داخل یک $transaction صدا زده شود. قفل مشورتی را خودش می‌گیرد و تا پایان تراکنش
- * نگه می‌دارد، پس تولید چند Sم (مثل ت سر هم (مثل ۱۶۳ ردیف یک import) با یک قفل و یک
- * SELECT MAX انجام می‌شود، نه یکی به‌ازای هر ردیف.
+ * نگه می‌دارد، پس تولید چند SKU سر هم (مثل ۱۶۳ ردیف یک import از همان دسته) با یک قفل و
+ * یک SELECT MAX انجام می‌شود، نه یکی به‌ازای هر ردیف.
  */
-export async function generateSkuBatch(tx: Tx, organizationId: string, count: number): Promise<string[]> {
+export async function generateSkuBatch(
+  tx: Tx,
+  organizationId: string,
+  categoryId: string,
+  count: number,
+): Promise<GeneratedSku[]> {
   if (count === 0) return []
 
-  // کلید قفل جدا از شماره‌گذاری فاکتور (hashtext(organizationId) در invoices/route.ts) تا
-  // فروش و import سازمان یکسان بی‌دلیل پشت سر هم قفل نشوند
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${organizationId} || '-sku'))`
+  // کلید قفل per-(سازمان، دسته) — دو دستهٔ مختلف همان سازمان پشت سر هم قفل نمی‌شوند
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${organizationId} || '-' || ${categoryId} || '-sku'))`
 
-  const org = await tx.organization.findUniqueOrThrow({
-    where: { id: organizationId },
+  const category = await tx.category.findUniqueOrThrow({
+    where: { id: categoryId },
     select: { skuPrefix: true },
   })
 
-  const rows = await tx.$queryRaw<{ max: bigint | null }[]>`
-    SELECT MAX(CAST(regexp_replace("sku", '^.*-([0-9]+)$', '\\1') AS BIGINT)) AS max
+  const rows = await tx.$queryRaw<{ max: number | null }[]>`
+    SELECT MAX("skuSeq") AS max
     FROM "Product"
-    WHERE "organizationId" = ${organizationId} AND "sku" ~ '-[0-9]+$'
+    WHERE "organizationId" = ${organizationId} AND "categoryId" = ${categoryId}
   `
-  let next = Number(rows[0]?.max ?? 0)
+  let next = rows[0]?.max ?? 0
 
-  const skus: string[] = []
+  const result: GeneratedSku[] = []
   for (let i = 0; i < count; i++) {
     next += 1
-    skus.push(`${org.skuPrefix}${String(next).padStart(5, '0')}`)
+    result.push({ sku: `${category.skuPrefix}-${String(next).padStart(5, '0')}`, skuSeq: next })
   }
-  return skus
+  return result
 }
 
-export async function generateSku(tx: Tx, organizationId: string): Promise<string> {
-  const [sku] = await generateSkuBatch(tx, organizationId, 1)
+export async function generateSku(tx: Tx, organizationId: string, categoryId: string): Promise<GeneratedSku> {
+  const [sku] = await generateSkuBatch(tx, organizationId, categoryId, 1)
   return sku
 }
