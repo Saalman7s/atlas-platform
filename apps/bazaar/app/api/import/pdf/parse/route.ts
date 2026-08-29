@@ -6,13 +6,15 @@ import { normalizePersianText } from '@atlas/persian-text'
 import { parseInvoicePdf } from '@/lib/pdf-invoice/parse-invoice'
 import { computeSellPrice } from '@/lib/pricing/compute-sell-price'
 import { matchProduct } from '@/lib/import/match-product'
-import { jsonError, requireSession } from '../../../products/_helpers'
+import { jsonError, requireAdmin, requireSession } from '../../../products/_helpers'
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024
 
 export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const deny = requireAdmin(user)
+  if (deny) return deny
 
   const organizationId = user.organizationId ?? null
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)

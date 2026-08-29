@@ -29,6 +29,13 @@ export function getOrgFilter(user: BrandsApiUser): string | null {
   return user.organizationId ?? null
 }
 
+export function requireAdmin(user: BrandsApiUser): ReturnType<typeof jsonError> | null {
+  if (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
+    return jsonError('دسترسی ممنوع — این عملیات نیاز به نقش مدیر دارد', 403)
+  }
+  return null
+}
+
 const SLUG_ASCII_REGEX = /[^a-z0-9]+/g
 
 /**

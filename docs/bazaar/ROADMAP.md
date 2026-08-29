@@ -11,7 +11,7 @@
 | **۳** | قیمت فروش + تقسیم پرداخت با شرکت پشتیبان | [`features/sales-pricing-and-sponsor.md`](./features/sales-pricing-and-sponsor.md) | ✅ تکمیل |
 | **۴** | دسته‌بندی، تأمین‌کنندگان، و تسویه با آن‌ها | [`features/suppliers-and-settlement.md`](./features/suppliers-and-settlement.md) | ✅ تکمیل |
 | **۵** | **مرجوعی و ابطال فاکتور** | [`features/returns.md`](./features/returns.md) | 🚧 در حال اجرا |
-| **۶** | **مدیریت کاربر و سطوح دسترسی** | [`features/users-and-permissions.md`](./features/users-and-permissions.md) | 📋 آمادهٔ اجرا |
+| **۶** | **مدیریت کاربر و سطوح دسترسی** | [`features/users-and-permissions.md`](./features/users-and-permissions.md) | ✅ تکمیل |
 | **۷** | **روش‌های پرداخت، بستن صندوق و شیفت** | [`features/payments-and-shift.md`](./features/payments-and-shift.md) | 📋 آمادهٔ اجرا |
 | **۸** | **مدیریت مشتریان و CRM** | — | ⬜ تعریف نشده |
 | **۹** | **داشبورد و گزارش فروش** | — | ⬜ تعریف نشده |

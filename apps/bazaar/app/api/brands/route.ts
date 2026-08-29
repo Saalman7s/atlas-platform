@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { brandApiSchema } from '../../(protected)/brands/lib/validation'
-import { getOrgFilter, jsonError, requireSession, slugify } from './_helpers'
+import { getOrgFilter, jsonError, requireAdmin, requireSession, slugify } from './_helpers'
 
 export async function GET(_req: NextRequest) {
   const user = await requireSession()
@@ -25,6 +25,8 @@ export async function GET(_req: NextRequest) {
 export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const deny = requireAdmin(user)
+  if (deny) return deny
 
   // مرز چندمستأجری: organizationId همیشه از سشن می‌آید، هرگز از بدنهٔ درخواست
   const organizationId = user.organizationId ?? null

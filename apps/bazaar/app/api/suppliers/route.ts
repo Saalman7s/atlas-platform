@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '../products/_helpers'
+import { jsonError, requireAdmin, requireSession } from '../products/_helpers'
 
 export async function GET() {
   const user = await requireSession()
@@ -25,6 +25,8 @@ const bodySchema = z.object({ name: z.string().trim().min(1, 'نام فروشن�
 export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const deny = requireAdmin(user)
+  if (deny) return deny
 
   const organizationId = user.organizationId ?? null
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)

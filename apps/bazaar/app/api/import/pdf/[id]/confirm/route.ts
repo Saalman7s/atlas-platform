@@ -7,7 +7,7 @@ import { db } from '@/lib/db'
 import { generateSkuBatch } from '@/lib/generate-sku'
 import { matchProduct } from '@/lib/import/match-product'
 import { computeSellPrice } from '@/lib/pricing/compute-sell-price'
-import { jsonError, requireSession } from '../../../../products/_helpers'
+import { jsonError, requireAdmin, requireSession } from '../../../../products/_helpers'
 import type { Prisma } from '@prisma/bazaar-client'
 
 /**
@@ -35,6 +35,8 @@ async function linkSupplierCodeIfFree(
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const deny = requireAdmin(user)
+  if (deny) return deny
 
   const organizationId = user.organizationId ?? null
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)

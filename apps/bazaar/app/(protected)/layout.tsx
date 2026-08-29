@@ -4,12 +4,19 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { signOut } from 'next-auth/react'
+import { signOut, useSession } from 'next-auth/react'
 import { Button, Container, KeenIcon } from '@atlas/ui'
 import { sidebarMenu } from '@/config/menu'
 
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  const { data: session } = useSession()
+  const role = (session?.user as { role?: string } | undefined)?.role ?? ''
+
+  const visibleMenu = sidebarMenu.filter((item) => {
+    if (!item.roles || item.roles.length === 0) return true
+    return item.roles.includes(role)
+  })
 
   return (
     <div className="flex min-h-full w-full flex-col">
@@ -19,7 +26,7 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
             <div className="flex items-center gap-6 overflow-x-auto">
               <span className="shrink-0 text-lg font-bold text-primary">بازار</span>
               <nav className="flex items-center gap-1">
-                {sidebarMenu.map((item) => {
+                {visibleMenu.map((item) => {
                   const active =
                     !!item.path && (pathname === item.path || pathname?.startsWith(`${item.path}/`))
                   return (

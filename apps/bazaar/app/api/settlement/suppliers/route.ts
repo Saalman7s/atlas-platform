@@ -5,11 +5,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { computeSupplierSettlementForInvoice, mergeSupplierSettlements } from '@/lib/settlement/compute-supplier-settlement'
-import { jsonError, requireSession } from '../../products/_helpers'
+import { jsonError, requireAdmin, requireSession } from '../../products/_helpers'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const deny = requireAdmin(user)
+  if (deny) return deny
 
   const organizationId = user.organizationId ?? null
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
