@@ -8,14 +8,14 @@
 | **۰** | ثبت محصول + بارکد | [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) | ✅ تکمیل |
 | **۱** | فاکتور/POS + دسته‌بندی و برند | [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) | ✅ تکمیل |
 | **۲** | بارکدزنی، انواع بارکد، import فاکتور PDF | [`features/barcodes-and-import.md`](./features/barcodes-and-import.md) | ✅ تکمیل |
-| **۳** | قیمت فروش + تقسیم پرداخت با شرکت پشتیبان | [`features/sales-pricing-and-sponsor.md`](./features/sales-pricing-and-sponsor.md) | ⚠️ نیاز به تکمیل — پیوست ۱ |
+| **۳** | قیمت فروش + تقسیم پرداخت با شرکت پشتیبان | [`features/sales-pricing-and-sponsor.md`](./features/sales-pricing-and-sponsor.md) | ✅ تکمیل (پیوست ۱ هم پیاده و تست شد — `fec79d90`) |
 | **۴** | دسته‌بندی، تأمین‌کنندگان، و تسویه با آن‌ها | [`features/suppliers-and-settlement.md`](./features/suppliers-and-settlement.md) | ✅ تکمیل |
 | **۵** | **مرجوعی و ابطال فاکتور** | [`features/returns.md`](./features/returns.md) | ✅ تکمیل |
 | **۶** | **مدیریت کاربر و سطوح دسترسی** | [`features/users-and-permissions.md`](./features/users-and-permissions.md) | ✅ تکمیل |
-| **۷** | **روش‌های پرداخت، بستن صندوق و شیفت** | [`features/payments-and-shift.md`](./features/payments-and-shift.md) | 📋 آمادهٔ اجرا |
-| **۸** | **مدیریت مشتریان و CRM** | — | ⬜ تعریف نشده |
-| **۹** | **داشبورد و گزارش فروش** | — | ⬜ تعریف نشده |
-| **۱۰** | **انبار و انبارداری** | [`features/inventory.md`](./features/inventory.md) | 📋 آمادهٔ اجرا |
+| **۷** | **روش‌های پرداخت، بستن صندوق و شیفت** | [`features/payments-and-shift.md`](./features/payments-and-shift.md) | ✅ تکمیل (`6b5493b4`) |
+| **۸** | **مدیریت مشتریان و CRM** | — | ⬜ تعریف نشده — کم‌اولویت برای نمایشگاه |
+| **۹** | **داشبورد و گزارش فروش** | — | ⬜ تعریف نشده — کم‌اولویت برای نمایشگاه |
+| **۱۰** | **انبار و انبارداری** | [`features/inventory.md`](./features/inventory.md) | ✅ تکمیل (`fd49d766`) |
 | **۱۱** | اتصال به کارتخوان شبکه‌ای | [`features/card-reader.md`](./features/card-reader.md) | 📝 پیش‌نویس |
 | **۱۲** | چاپ فیش ۸ اینچی | — | ⬜ تعریف نشده |
 | **۱۳** | ارائه به مشتریان دیگر (vakil-yar، etebar) | — | ⬜ اولویت پایین |
