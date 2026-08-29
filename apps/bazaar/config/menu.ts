@@ -18,6 +18,7 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'شیفت‌ها', path: '/shifts', icon: 'time' },
   { title: 'محصولات', path: '/products', icon: 'category' },
   { title: 'تخصیص بارکد', path: '/barcode-assign', icon: 'barcode' },
+  { title: 'ثبت سریع هایپرمارکت', path: '/products/hypermarket-quick-add', icon: 'basket' },
   { title: 'ورود از فاکتور', path: '/import', icon: 'file-up', roles: ['ADMIN', 'SUPER_ADMIN'] },
   { title: 'دسته‌بندی‌ها', path: '/categories', icon: 'row-horizontal', roles: ['ADMIN', 'SUPER_ADMIN'] },
   { title: 'برندها', path: '/brands', icon: 'tag', roles: ['ADMIN', 'SUPER_ADMIN'] },
