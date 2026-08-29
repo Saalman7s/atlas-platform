@@ -10,6 +10,7 @@
     "db:seed": "tsx ../../packages/core/database/prisma/bazaar/seed.ts",
     "verify:pdf-import": "tsx lib/pdf-invoice/verify.ts",
     "rebuild:sponsor-ceiling": "tsx lib/sponsor/rebuild-used-ceiling.ts",
+    "rebuild:stock-qty": "tsx lib/inventory/rebuild-stock-qty.ts",
     "test": "vitest run"
   },
   "dependencies": {

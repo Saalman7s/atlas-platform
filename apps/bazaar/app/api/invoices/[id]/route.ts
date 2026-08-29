@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireSession } from '../../products/_helpers'
 import { releaseSponsorSplit } from '@/lib/sponsor/apply-split'
+import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
@@ -41,10 +42,27 @@ export async function PATCH(_req: NextRequest, { params }: { params: Promise<{ i
     return jsonError('فقط پیش‌فاکتور را می‌توان به فاکتور تبدیل کرد', 409)
   }
 
-  const invoice = await db.invoice.update({
-    where: { id },
-    data: { status: 'CONFIRMED', confirmedAt: new Date() },
-    include: { items: true },
+  // فاز ۱۰ بند ۳: تبدیل پیش‌فاکتور به فاکتور همان لحظه‌ای است که فروش واقعاً موجودی را
+  // کم می‌کند — تا این‌جا پیش‌فاکتور هنوز حرکتی نساخته بود.
+  const invoice = await db.$transaction(async (tx) => {
+    const updated = await tx.invoice.update({
+      where: { id },
+      data: { status: 'CONFIRMED', confirmedAt: new Date() },
+      include: { items: true },
+    })
+
+    for (const item of updated.items) {
+      await applyStockMove(tx, {
+        organizationId,
+        productId: item.productId,
+        type: 'SALE',
+        qty: -item.qty,
+        invoiceId: updated.id,
+        createdById: user.id,
+      })
+    }
+
+    return updated
   })
 
   return NextResponse.json({ success: true, data: invoice })
@@ -83,7 +101,30 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
         })
       }
     }
-    return tx.invoice.update({ where: { id }, data: { status: 'CANCELLED' }, include: { items: true } })
+
+    const updated = await tx.invoice.update({
+      where: { id },
+      data: { status: 'CANCELLED' },
+      include: { items: true },
+    })
+
+    // فاز ۱۰ بند ۳: ابطال فاکتور حرکت معکوس می‌سازد، حرکت SALE قبلی حذف نمی‌شود — فقط
+    // اگر واقعاً CONFIRMED بود موجودی کم شده بود؛ ابطال یک DRAFT چیزی برای برگرداندن ندارد.
+    if (existing.status === 'CONFIRMED') {
+      for (const item of updated.items) {
+        await applyStockMove(tx, {
+          organizationId,
+          productId: item.productId,
+          type: 'SALE',
+          qty: item.qty,
+          invoiceId: updated.id,
+          note: 'ابطال فاکتور — حرکت معکوس',
+          createdById: user.id,
+        })
+      }
+    }
+
+    return updated
   })
 
   return NextResponse.json({ success: true, data: invoice })

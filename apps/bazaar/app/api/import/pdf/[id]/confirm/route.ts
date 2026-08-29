@@ -7,8 +7,24 @@ import { db } from '@/lib/db'
 import { generateSkuBatch } from '@/lib/generate-sku'
 import { matchProduct } from '@/lib/import/match-product'
 import { computeSellPrice } from '@/lib/pricing/compute-sell-price'
+import { applyStockMove } from '@/lib/inventory/apply-stock-move'
+import { computeRepresentativeUnitCost } from '@/lib/inventory/unpack-cost'
 import { jsonError, requireAdmin, requireSession } from '../../../../products/_helpers'
-import type { Prisma } from '@prisma/bazaar-client'
+import type { ImportBatchItem, Prisma } from '@prisma/bazaar-client'
+
+/**
+ * فاز ۱۰ بند ۴ (تصمیم سعید: مدل «الف» — یک کالا، دو واحد، همیشه یک قیمت): وقتی واحد
+ * ردیف فاکتور «بسته» است و packQty از نام استخراج شده، موجودی همیشه بر حسب تکی نگه
+ * داشته می‌شود — مقدار واقعی ورودی qty×packQty عدد است، نه qty بسته. قیمت خرید هم
+ * به‌ازای هر تکی ذخیره می‌شود (رند‌شده — جمع دقیق در lib/inventory/unpack-cost تست شده،
+ * ولی Product.purchasePrice مثل همیشهٔ این پروژه فقط «آخرین قیمت» تک‌مقداری است).
+ */
+function resolvePurchaseUnits(item: ImportBatchItem): { qty: number; unitCost: number } {
+  if (item.unit === 'بسته' && item.packQty && item.packQty > 1) {
+    return { qty: item.qty * item.packQty, unitCost: computeRepresentativeUnitCost(item.unitPrice, item.packQty) }
+  }
+  return { qty: item.qty, unitCost: item.unitPrice }
+}
 
 /**
  * کد فروشنده «باید» در بستر فروشنده یکتا باشد (پیوست ۱-۱)، ولی داده‌های واقعی فاکتور
@@ -117,9 +133,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         const resolution = resolutions.get(item.id)!
         let productId: string
 
+        const { qty: purchaseUnits, unitCost: purchaseUnitCost } = resolvePurchaseUnits(item)
+
         if (resolution.kind === 'newFirst') {
           const { sku, skuSeq } = newSkus.shift()!
-          const sellPrice = priceOverrides[item.id] ?? computeSellPrice(item.unitPrice, null).sellPrice
+          const sellPrice = priceOverrides[item.id] ?? computeSellPrice(purchaseUnitCost, null).sellPrice
+          // فاز ۱۰: stockQty با ۰ ساخته می‌شود و بلافاصله با applyStockMove اتمیک بالا می‌رود
+          // تا از همان لحظهٔ تولد کالا، کش با کاردکس هم‌خوان باشد (نه یک مقدار اولیهٔ بی‌سند).
           const created = await tx.product.create({
             data: {
               organizationId,
@@ -130,21 +150,38 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
               categoryId: batch.categoryId,
               supplierId: batch.supplierId,
               unit: item.unit,
-              purchasePrice: item.unitPrice,
+              purchasePrice: purchaseUnitCost,
               price: sellPrice,
-              stockQty: item.qty,
+              stockQty: 0,
               noBarcode: false,
             },
           })
           productId = created.id
           createdProductIdByName.set(item.nameNormalized, productId)
+          await applyStockMove(tx, {
+            organizationId,
+            productId,
+            type: 'PURCHASE',
+            qty: purchaseUnits,
+            unitCost: purchaseUnitCost,
+            importBatchId: batch.id,
+            createdById: user.id,
+          })
           if (item.supplierCode) {
             await linkSupplierCodeIfFree(tx, organizationId, batch.supplierId, item.supplierCode, productId)
           }
         } else if (resolution.kind === 'newDuplicateOf') {
           // همان محصولی که چند سطر بالاتر در همین بچ ساخته شد — فقط موجودی جمع می‌شود
           productId = createdProductIdByName.get(resolution.nameNormalized)!
-          await tx.product.update({ where: { id: productId }, data: { stockQty: { increment: item.qty } } })
+          await applyStockMove(tx, {
+            organizationId,
+            productId,
+            type: 'PURCHASE',
+            qty: purchaseUnits,
+            unitCost: purchaseUnitCost,
+            importBatchId: batch.id,
+            createdById: user.id,
+          })
           if (item.supplierCode) {
             await linkSupplierCodeIfFree(tx, organizationId, batch.supplierId, item.supplierCode, productId)
           }
@@ -152,15 +189,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           duplicateCount += 1
           productId = resolution.productId
           const existing = await tx.product.findUniqueOrThrow({ where: { id: productId } })
-          const sellPrice = priceOverrides[item.id] ?? computeSellPrice(item.unitPrice, existing).sellPrice
+          const sellPrice = priceOverrides[item.id] ?? computeSellPrice(purchaseUnitCost, existing).sellPrice
           await tx.product.update({
             where: { id: existing.id },
             data: {
-              purchasePrice: item.unitPrice,
-              stockQty: (existing.stockQty ?? 0) + item.qty,
+              purchasePrice: purchaseUnitCost,
               unit: existing.unit ?? item.unit,
               ...(sellPrice !== null ? { price: sellPrice } : {}),
             },
+          })
+          await applyStockMove(tx, {
+            organizationId,
+            productId,
+            type: 'PURCHASE',
+            qty: purchaseUnits,
+            unitCost: purchaseUnitCost,
+            importBatchId: batch.id,
+            createdById: user.id,
           })
           if (resolution.needsSupplierCodeLink && item.supplierCode) {
             await linkSupplierCodeIfFree(tx, organizationId, batch.supplierId, item.supplierCode, productId)

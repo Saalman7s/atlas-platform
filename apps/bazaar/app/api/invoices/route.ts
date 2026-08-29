@@ -6,6 +6,7 @@ import { getOrgFilter, jsonError, requireSession } from '../products/_helpers'
 import { invoiceCreateSchema, invoiceStatusValues } from './validation'
 import { applySponsorSplitAndConsume } from '@/lib/sponsor/apply-split'
 import { computeCategoryDiscount, resolveItemDiscountPercent } from '@/lib/pricing/compute-sponsor-split'
+import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
@@ -176,7 +177,7 @@ export async function POST(req: NextRequest) {
         }
         const customerAmount = total - categoryDiscountTotal - sponsorFields.sponsorAmount
 
-        return tx.invoice.create({
+        const created = await tx.invoice.create({
           data: {
             organizationId,
             number,
@@ -198,6 +199,24 @@ export async function POST(req: NextRequest) {
           },
           include: { items: true },
         })
+
+        // فاز ۱۰ بند ۳: فروش موجودی را کم می‌کند — فقط وقتی فاکتور مستقیم CONFIRMED ثبت
+        // می‌شود (پیش‌فاکتور DRAFT هنوز چیزی را کم نمی‌کند، تا تبدیل بعدی در PATCH).
+        // فروش هرگز به‌خاطر موجودی بلاک نمی‌شود — moveی به‌ازای هر قلم، بدون هیچ چک موجودی.
+        if (data.status === 'CONFIRMED') {
+          for (const item of created.items) {
+            await applyStockMove(tx, {
+              organizationId,
+              productId: item.productId,
+              type: 'SALE',
+              qty: -item.qty,
+              invoiceId: created.id,
+              createdById: user.id,
+            })
+          }
+        }
+
+        return created
       })
 
       return NextResponse.json({ success: true, data: invoice }, { status: 201 })

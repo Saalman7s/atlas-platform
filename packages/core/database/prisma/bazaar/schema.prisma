@@ -72,6 +72,16 @@ enum ShiftStatus {
   CLOSED
 }
 
+// فاز ۱۰ (docs/bazaar/features/inventory.md بند ۲): دفتر حرکت انبار — منبع حقیقت موجودی.
+// Product.stockQty یک کش بازساختنی از مجموع qty همین حرکت‌هاست، نه خودش منبع حقیقت.
+enum StockMoveType {
+  PURCHASE    // ورود از فاکتور خرید (import)
+  SALE        // خروج بابت فروش
+  RETURN      // ورود بابت مرجوعی
+  ADJUSTMENT  // اصلاح دستی پس از شمارش
+  UNPACK      // تبدیل بسته به تکی — بند ۴ (فعلاً بدون استفاده؛ تصمیم سعید مدل «الف» بود)
+}
+
 model Organization {
   id        String   @id @default(uuid())
   name      String
@@ -211,6 +221,7 @@ model Product {
   importBatchItems ImportBatchItem[]
   supplierCodes  ProductSupplierCode[]
   salesReturnItems SalesReturnItem[]
+  stockMoves     StockMove[]
 
   // وضعیت «در صف بارکدزنی» ذخیره نمی‌شود — مشتق است: noBarcode=false && بدون هیچ ردیف barcodes
   @@unique([organizationId, nameNormalized])
@@ -577,4 +588,27 @@ model Payment {
   @@index([organizationId, method])
   @@index([invoiceId])
   @@index([shiftId])
+}
+
+// فاز ۱۰ (docs/bazaar/features/inventory.md بند ۲): کاردکس — دفتر حرکت انبار.
+// invoiceId/salesReturnId/importBatchId عمداً بدون @relation‌اند: فقط ارجاع سبک به سند
+// مبدأ برای نمایش لینک در کاردکس‌اند، نه رابطهٔ اجباری Prisma به آن مدل‌ها.
+model StockMove {
+  id             String        @id @default(uuid())
+  organizationId String
+  productId      String
+  product        Product       @relation(fields: [productId], references: [id])
+  type           StockMoveType
+  qty            Int           // مثبت = ورود، منفی = خروج
+  unitCost       Int?          // تومان — برای ورودی‌ها
+  // ارجاع به سند مبدأ، هر کدام که مربوط است
+  invoiceId      String?
+  salesReturnId  String?
+  importBatchId  String?
+  note           String?
+  createdById    String
+  createdAt      DateTime      @default(now())
+
+  @@index([organizationId, productId, createdAt])
+  @@index([invoiceId])
 }

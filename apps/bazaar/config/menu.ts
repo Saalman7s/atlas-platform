@@ -25,6 +25,7 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'تسویه با پشتیبان', path: '/settlement', icon: 'receipt-square', roles: ['ADMIN', 'SUPER_ADMIN'] },
   { title: 'تسویه با تأمین‌کننده', path: '/settlement/suppliers', icon: 'wallet', roles: ['ADMIN', 'SUPER_ADMIN'] },
   { title: 'مرجوعی و ابطال', path: '/returns', icon: 'arrow-circle-left', roles: ['ADMIN', 'SUPER_ADMIN'] },
+  { title: 'انبار', path: '/inventory', icon: 'archive', roles: ['ADMIN', 'SUPER_ADMIN'] },
   { title: 'کاربران', path: '/users', icon: 'people', roles: ['SUPER_ADMIN'] },
   { title: 'پروفایل', path: '/profile', icon: 'user' },
 ]

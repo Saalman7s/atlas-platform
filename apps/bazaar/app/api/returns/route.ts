@@ -5,6 +5,7 @@ import { db } from '@/lib/db'
 import { jsonError, requireSession } from '../products/_helpers'
 import { releaseSponsorSplit } from '@/lib/sponsor/apply-split'
 import { computeReturnSplit } from '@/lib/returns/compute-return-split'
+import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 
 const returnItemSchema = z.object({
   invoiceItemId: z.string().min(1),
@@ -193,7 +194,7 @@ export async function POST(req: NextRequest) {
           }
         }
 
-        return tx.salesReturn.create({
+        const created = await tx.salesReturn.create({
           data: {
             organizationId,
             number,
@@ -211,6 +212,22 @@ export async function POST(req: NextRequest) {
           },
           include: { items: true },
         })
+
+        // فاز ۱۰ بند ۳: مرجوعی موجودی را زیاد می‌کند — قیمت خرید اسنپ‌شات همان قلم به‌عنوان
+        // unitCost ثبت می‌شود (ورودی است، مثل خرید).
+        for (const ri of created.items) {
+          await applyStockMove(tx, {
+            organizationId,
+            productId: ri.productId,
+            type: 'RETURN',
+            qty: ri.qty,
+            unitCost: ri.purchaseUnitCost,
+            salesReturnId: created.id,
+            createdById: user.id,
+          })
+        }
+
+        return created
       })
 
       return NextResponse.json({ success: true, data: result }, { status: 201 })
