@@ -52,6 +52,26 @@ enum ImportRowStatus {
   PROBLEM
 }
 
+enum PaymentMethod {
+  CARD_READER    // کارتخوان
+  CARD_TRANSFER  // کارت به کارت
+  CASH           // نقدی
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  CANCELLED
+  TIMEOUT
+  UNKNOWN
+}
+
+enum ShiftStatus {
+  OPEN
+  CLOSED
+}
+
 model Organization {
   id        String   @id @default(uuid())
   name      String
@@ -73,6 +93,8 @@ model Organization {
   sponsorAgreements SponsorAgreement[]
   sponsorBeneficiaries SponsorBeneficiary[]
   salesReturns SalesReturn[]
+  shifts       Shift[]
+  payments     Payment[]
   // پیشوند SKU خودکار برای این سازمان — پیوست ۱: «قابل‌تنظیم به‌ازای هر سازمان»
   skuPrefix     String   @default("BZ-")
 }
@@ -96,6 +118,9 @@ model User {
   createdInvoices Invoice[]
   importBatches   ImportBatch[]
   createdReturns  SalesReturn[]
+  openedShifts   Shift[]      @relation("ShiftOpenedBy")
+  closedShifts   Shift[]      @relation("ShiftClosedBy")
+  payments       Payment[]
 }
 
 model Category {
@@ -357,6 +382,7 @@ model Invoice {
   beneficiary    SponsorBeneficiary? @relation(fields: [beneficiaryId], references: [id])
   items          InvoiceItem[]
   salesReturns   SalesReturn[]
+  payments       Payment[]
 
   @@unique([organizationId, number])
   @@index([organizationId])
@@ -498,4 +524,57 @@ model SalesReturnItem {
 
   @@index([salesReturnId])
   @@index([invoiceItemId])
+}
+
+// فاز ۷ (docs/bazaar/features/payments-and-shift.md): شیفت — چارچوب زمانی فروش یک اپراتور.
+// expectedCash: محاسبه‌شده از computeExpectedCash (lib/shift) هنگام بستن شیفت.
+// difference: countedCash − expectedCash — اگر صفر نبود، note اجباری است.
+model Shift {
+  id             String      @id @default(uuid())
+  organizationId String
+  openedById     String
+  openedAt       DateTime    @default(now())
+  closedById     String?
+  closedAt       DateTime?
+  status         ShiftStatus @default(OPEN)
+  openingCash    Int         @default(0)
+  countedCash    Int?
+  expectedCash   Int?
+  difference     Int?
+  note           String?
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  openedBy       User         @relation("ShiftOpenedBy", fields: [openedById], references: [id])
+  closedBy       User?        @relation("ShiftClosedBy", fields: [closedById], references: [id])
+  payments       Payment[]
+
+  @@index([organizationId, status])
+}
+
+// فاز ۷: هر پرداخت یک روش و یک مبلغ. یک فاکتور می‌تواند چند Payment داشته باشد (ترکیبی).
+// قید: Σ amount پرداخت‌های SUCCESS یک فاکتور CONFIRMED = Invoice.customerAmount (سهم مشتری).
+// فاز ۱۱ (کارتخوان) فقط terminalRef/cardMask/rawResponse را پر می‌کند — مدل جدا نمی‌سازد.
+model Payment {
+  id             String        @id @default(uuid())
+  organizationId String
+  invoiceId      String
+  method         PaymentMethod
+  amount         Int           // تومان
+  status         PaymentStatus @default(SUCCESS)
+  // فقط برای CARD_READER (فاز ۱۱) و CARD_TRANSFER
+  terminalRef    String?       // شمارهٔ پیگیری
+  cardMask       String?       // چهار رقم آخر کارت
+  rawResponse    Json?         // پاسخ خام دستگاه — عیب‌یابی
+  shiftId        String?
+  createdById    String
+  createdAt      DateTime      @default(now())
+
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  invoice        Invoice       @relation(fields: [invoiceId], references: [id])
+  shift          Shift?        @relation(fields: [shiftId], references: [id])
+  createdBy      User          @relation(fields: [createdById], references: [id])
+
+  @@index([organizationId, method])
+  @@index([invoiceId])
+  @@index([shiftId])
 }

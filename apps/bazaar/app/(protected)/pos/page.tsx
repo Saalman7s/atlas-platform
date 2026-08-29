@@ -2,15 +2,18 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { Button, Card, Container, KeenIcon, Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { formatToman } from '../products/lib/format'
 import { BarcodeScannerInput } from './components/barcode-scanner-input'
 import { CartTable } from './components/cart-table'
 import { NoBarcodeSearch } from './components/no-barcode-search'
 import { SponsorPanel } from './components/sponsor-panel'
+import { PaymentDialog } from './components/payment-dialog'
 import { useCart } from './hooks/use-cart'
 import { useCreateInvoice, useProductLookup } from './hooks/use-pos'
-import type { InvoiceStatus } from './types'
+import { useActiveShift } from './hooks/use-shift'
+import type { InvoiceRow, InvoiceStatus } from './types'
 
 export default function PosPage() {
   const { items, addItem, addNoBarcodeItem, setQty, removeItem, clear, total } = useCart()
@@ -18,8 +21,13 @@ export default function PosPage() {
   const [exhibitionId, setExhibitionId] = useState<string | null>(null)
   const [sponsorCompanyId, setSponsorCompanyId] = useState<string | null>(null)
   const [nationalId, setNationalId] = useState('')
+  const [paymentInvoice, setPaymentInvoice] = useState<InvoiceRow | null>(null)
+
   const lookup = useProductLookup()
   const createInvoice = useCreateInvoice()
+  const { data: shiftData, isLoading: shiftLoading } = useActiveShift()
+  const activeShift = shiftData?.data ?? null
+  const noShift = !shiftLoading && !activeShift
 
   const handleScan = async (barcode: string) => {
     try {
@@ -33,7 +41,7 @@ export default function PosPage() {
 
   const submit = async (status: Extract<InvoiceStatus, 'DRAFT' | 'CONFIRMED'>) => {
     if (items.length === 0) return
-    await createInvoice.mutateAsync({
+    const res = await createInvoice.mutateAsync({
       status,
       items: items.map((i) => ({ productId: i.productId, qty: i.qty, barcodeScanned: i.barcodeScanned })),
       exhibitionId,
@@ -42,6 +50,10 @@ export default function PosPage() {
     })
     clear()
     setNationalId('')
+    // پس از ثبت فاکتور تأییدشده، دیالوگ پرداخت باز می‌شود
+    if (status === 'CONFIRMED') {
+      setPaymentInvoice(res.data)
+    }
   }
 
   return (
@@ -56,9 +68,22 @@ export default function PosPage() {
       </Container>
 
       <Container>
+        {/* هشدار نداشتن شیفت باز */}
+        {noShift && (
+          <Card className="mb-4 p-4 flex items-center justify-between border-warning/40 bg-warning/5">
+            <div className="flex items-center gap-2 text-warning text-sm font-medium">
+              <KeenIcon icon="information-2" className="size-4 shrink-0" />
+              برای ثبت فاکتور باید ابتدا یک شیفت باز کنید.
+            </div>
+            <Link href="/shifts">
+              <Button variant="outline" size="sm">رفتن به شیفت‌ها</Button>
+            </Link>
+          </Card>
+        )}
+
         <div className="space-y-4">
           <Card className="p-4 space-y-3">
-            <BarcodeScannerInput onScan={handleScan} disabled={lookup.isPending} errorMessage={scanError} />
+            <BarcodeScannerInput onScan={handleScan} disabled={lookup.isPending || noShift} errorMessage={scanError} />
             <NoBarcodeSearch onSelect={addNoBarcodeItem} />
           </Card>
 
@@ -82,14 +107,14 @@ export default function PosPage() {
           <div className="flex items-center justify-end gap-2">
             <Button
               variant="outline"
-              disabled={items.length === 0 || createInvoice.isPending}
+              disabled={items.length === 0 || createInvoice.isPending || noShift}
               onClick={() => submit('DRAFT')}
             >
               ثبت پیش‌فاکتور
             </Button>
             <Button
               variant="primary"
-              disabled={items.length === 0 || createInvoice.isPending}
+              disabled={items.length === 0 || createInvoice.isPending || noShift}
               onClick={() => submit('CONFIRMED')}
             >
               <KeenIcon icon="check" className="me-2 size-4" />
@@ -98,6 +123,12 @@ export default function PosPage() {
           </div>
         </div>
       </Container>
+
+      <PaymentDialog
+        invoice={paymentInvoice}
+        open={Boolean(paymentInvoice)}
+        onClose={() => setPaymentInvoice(null)}
+      />
     </>
   )
 }

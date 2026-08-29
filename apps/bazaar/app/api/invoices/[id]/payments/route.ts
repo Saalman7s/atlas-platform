@@ -1,0 +1,88 @@
+// POST /api/invoices/[id]/payments — ثبت پرداخت(ها) برای یک فاکتور تأییدشده
+// GET  /api/invoices/[id]/payments — خواندن پرداخت‌های ثبت‌شده
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
+import { db } from '@/lib/db'
+import { jsonError, requireSession } from '../../../products/_helpers'
+
+const paymentRowSchema = z.object({
+  method:      z.enum(['CASH', 'CARD_READER', 'CARD_TRANSFER']),
+  amount:      z.number().int().positive('مبلغ پرداخت باید مثبت باشد'),
+  terminalRef: z.string().trim().optional(),
+  cardMask:    z.string().trim().optional(),
+})
+
+const paymentsCreateSchema = z.object({
+  payments: z.array(paymentRowSchema).min(1, 'حداقل یک پرداخت الزامی است'),
+})
+
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!user.organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
+
+  const invoice = await db.invoice.findUnique({ where: { id } })
+  if (!invoice || invoice.organizationId !== user.organizationId) return jsonError('فاکتور یافت نشد', 404)
+
+  const payments = await db.payment.findMany({
+    where: { invoiceId: id },
+    orderBy: { createdAt: 'asc' },
+  })
+
+  return NextResponse.json({ success: true, data: payments })
+}
+
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+
+  const organizationId = user.organizationId ?? null
+  if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
+
+  const invoice = await db.invoice.findUnique({ where: { id } })
+  if (!invoice || invoice.organizationId !== organizationId) return jsonError('فاکتور یافت نشد', 404)
+  if (invoice.status !== 'CONFIRMED') return jsonError('فقط فاکتور تأییدشده پرداخت می‌پذیرد', 422)
+
+  // قید: شیفت باز لازم است
+  const activeShift = await db.shift.findFirst({
+    where: { openedById: user.id, organizationId, status: 'OPEN' },
+  })
+  if (!activeShift) return jsonError('برای ثبت پرداخت باید شیفت باز داشته باشید', 422)
+
+  // جلوگیری از پرداخت دوگانه
+  const existing = await db.payment.count({ where: { invoiceId: id, status: 'SUCCESS' } })
+  if (existing > 0) return jsonError('این فاکتور قبلاً پرداخت شده است', 409)
+
+  let body: unknown
+  try { body = await req.json() } catch { return jsonError('بدنهٔ درخواست نامعتبر است', 400) }
+
+  const parsed = paymentsCreateSchema.safeParse(body)
+  if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
+
+  // قید اصلی: مجموع پرداخت‌ها = سهم مشتری (Invoice.customerAmount)
+  const total = parsed.data.payments.reduce((s, p) => s + p.amount, 0)
+  if (total !== invoice.customerAmount) {
+    return jsonError(
+      `مجموع پرداخت‌ها (${total.toLocaleString('fa')} تومان) باید برابر سهم مشتری (${invoice.customerAmount.toLocaleString('fa')} تومان) باشد`,
+      422,
+    )
+  }
+
+  const created = await db.payment.createMany({
+    data: parsed.data.payments.map((p) => ({
+      organizationId,
+      invoiceId: id,
+      method:      p.method,
+      amount:      p.amount,
+      status:      'SUCCESS' as const,
+      terminalRef: p.terminalRef || null,
+      cardMask:    p.cardMask    || null,
+      shiftId:     activeShift.id,
+      createdById: user.id,
+    })),
+  })
+
+  return NextResponse.json({ success: true, data: { count: created.count } }, { status: 201 })
+}

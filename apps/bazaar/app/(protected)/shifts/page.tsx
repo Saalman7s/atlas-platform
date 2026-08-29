@@ -1,0 +1,91 @@
+'use client'
+
+import { useState } from 'react'
+import { Button, Card, Container, KeenIcon, Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { useActiveShift } from './hooks/use-shifts'
+import { OpenShiftDialog } from './components/open-shift-dialog'
+import { CloseShiftDialog } from './components/close-shift-dialog'
+import { ShiftList } from './components/shift-list'
+import { ShiftReport } from './components/shift-report'
+import { formatToman } from '../products/lib/format'
+
+function formatDateTime(iso: string) {
+  return new Date(iso).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' })
+}
+
+export default function ShiftsPage() {
+  const [openDialog, setOpenDialog]   = useState(false)
+  const [closeDialog, setCloseDialog] = useState(false)
+  const { data: activeData, isLoading } = useActiveShift()
+  const activeShift = activeData?.data ?? null
+
+  return (
+    <>
+      <Container>
+        <Toolbar>
+          <ToolbarHeading>
+            <ToolbarTitle>شیفت‌ها</ToolbarTitle>
+            <p className="text-sm text-muted-foreground">مدیریت شیفت کاری و بستن صندوق</p>
+          </ToolbarHeading>
+          <ToolbarActions>
+            {activeShift ? (
+              <Button variant="destructive" size="sm" onClick={() => setCloseDialog(true)}>
+                <KeenIcon icon="lock" className="me-2 size-4" />
+                بستن شیفت
+              </Button>
+            ) : (
+              <Button variant="primary" size="sm" onClick={() => setOpenDialog(true)}>
+                <KeenIcon icon="exit-right-corner" className="me-2 size-4" />
+                باز کردن شیفت
+              </Button>
+            )}
+          </ToolbarActions>
+        </Toolbar>
+      </Container>
+
+      <Container>
+        <div className="space-y-6">
+          {/* وضعیت شیفت جاری */}
+          {isLoading ? (
+            <p className="text-sm text-muted-foreground">در حال بارگذاری...</p>
+          ) : activeShift ? (
+            <Card className="p-4 border-success/30 bg-success/5">
+              <div className="flex items-center gap-2 text-success font-semibold mb-2">
+                <KeenIcon icon="check-circle" className="size-4" />
+                شیفت باز است
+              </div>
+              <div className="text-sm text-muted-foreground space-y-1">
+                <p>باز شده: <span className="text-foreground font-mono">{formatDateTime(activeShift.openedAt)}</span></p>
+                <p>موجودی ابتدایی: <span className="text-foreground font-mono">{formatToman(activeShift.openingCash)}</span></p>
+              </div>
+              <div className="mt-3">
+                <ShiftReport shiftId={activeShift.id} />
+              </div>
+            </Card>
+          ) : (
+            <Card className="p-4 border-warning/30 bg-warning/5">
+              <div className="flex items-center gap-2 text-warning font-semibold mb-1">
+                <KeenIcon icon="information" className="size-4" />
+                شیفتی باز نیست
+              </div>
+              <p className="text-sm text-muted-foreground">
+                برای ثبت فاکتور ابتدا یک شیفت باز کنید.
+              </p>
+            </Card>
+          )}
+
+          {/* تاریخچه */}
+          <div>
+            <h2 className="text-sm font-semibold text-muted-foreground mb-3">تاریخچهٔ شیفت‌ها</h2>
+            <ShiftList />
+          </div>
+        </div>
+      </Container>
+
+      <OpenShiftDialog open={openDialog} onOpenChange={setOpenDialog} />
+      {activeShift && (
+        <CloseShiftDialog shift={activeShift} open={closeDialog} onOpenChange={setCloseDialog} />
+      )}
+    </>
+  )
+}
