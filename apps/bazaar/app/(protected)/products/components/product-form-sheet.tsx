@@ -42,6 +42,7 @@ function productToFormValues(product: ProductRow): ProductFormValues {
     price: product.price,
     categoryId: product.categoryId,
     supplierId: product.supplierId,
+    discountPercent: product.discountPercent,
     brandName: product.brandName ?? '',
     unit: product.unit ?? '',
     trackInventory: product.trackInventory,
@@ -205,9 +206,32 @@ export function ProductFormSheet({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor={`${formId}-unit`}>واحد</Label>
-              <Input id={`${formId}-unit`} placeholder="عدد / بسته / جلد" {...register('unit')} />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor={`${formId}-unit`}>واحد</Label>
+                <Input id={`${formId}-unit`} placeholder="عدد / بسته / جلد" {...register('unit')} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${formId}-discountPercent`}>تخفیف مخصوص این کالا (٪)</Label>
+                <Controller
+                  control={control}
+                  name="discountPercent"
+                  render={({ field }) => (
+                    <Input
+                      id={`${formId}-discountPercent`}
+                      type="number"
+                      min={0}
+                      max={100}
+                      dir="ltr"
+                      placeholder="از دسته‌بندی"
+                      value={field.value ?? ''}
+                      onChange={(e) => field.onChange(e.target.value === '' ? null : Number(e.target.value))}
+                    />
+                  )}
+                />
+                <p className="text-xs text-muted-foreground">خالی یعنی تنظیم تخفیف از دسته‌بندی</p>
+                <FieldError message={errors.discountPercent?.message} />
+              </div>
             </div>
 
             <div className="flex items-center gap-2.5 rounded-md border border-border p-3">

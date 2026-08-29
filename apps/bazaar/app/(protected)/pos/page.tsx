@@ -70,7 +70,7 @@ export default function PosPage() {
           </Card>
 
           <SponsorPanel
-            cartTotal={total}
+            items={items}
             exhibitionId={exhibitionId}
             onExhibitionChange={setExhibitionId}
             sponsorCompanyId={sponsorCompanyId}

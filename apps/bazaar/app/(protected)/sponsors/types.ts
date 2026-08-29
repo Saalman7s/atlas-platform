@@ -3,7 +3,6 @@ export interface SponsorAgreementRow {
   exhibitionId: string | null
   exhibition: { id: string; title: string } | null
   companyPercent: number
-  discountPercent: number
   ceilingPerPerson: number
   isActive: boolean
   createdAt: string

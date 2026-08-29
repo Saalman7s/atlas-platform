@@ -63,7 +63,6 @@ export function useToggleSponsorCompany() {
 export interface AgreementPayload {
   exhibitionId: string | null
   companyPercent: number
-  discountPercent: number
   ceilingPerPerson: number
 }
 

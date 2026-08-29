@@ -81,8 +81,13 @@ export function ReturnForm({ onSuccess }: ReturnFormProps) {
       const thisRet = qtys[invItem.id] ?? 0
       return alreadyRet + thisRet >= invItem.qty
     })
+    // پیوست ۱ بند ۱-۲: تخفیف هر ردیف برگشتی، به همان نسبت qty از discountAmount قلم اصلی
+    const returnItems = selectedItems.map((item) => ({
+      lineTotal: item.unitPrice * item.returnQty,
+      discountAmount: Math.round((item.discountAmount * item.returnQty) / item.qty),
+    }))
     return computeReturnSplit(
-      returnLineTotal,
+      returnItems,
       { total: invoice.total, customerAmount: invoice.customerAmount, sponsorAmount: invoice.sponsorAmount, discountAmount: invoice.discountAmount, eligibleAmount: invoice.eligibleAmount },
       prevTotals,
       isExhausting,

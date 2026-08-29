@@ -41,7 +41,6 @@ export async function GET(req: NextRequest) {
     sponsorCompanyId: a.sponsorCompanyId,
     sponsorCompanyName: a.sponsorCompany.name,
     companyPercent: a.companyPercent,
-    discountPercent: a.discountPercent,
     ceilingPerPerson: a.ceilingPerPerson,
   }))
 

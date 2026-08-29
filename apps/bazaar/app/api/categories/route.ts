@@ -83,6 +83,7 @@ export async function POST(req: NextRequest) {
         parentId: data.parentId ?? null,
         skuPrefix: data.skuPrefix,
         numericCode: data.numericCode,
+        discountPercent: data.discountPercent,
       },
     })
     return NextResponse.json({ success: true, data: category }, { status: 201 })

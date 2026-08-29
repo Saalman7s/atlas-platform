@@ -4,7 +4,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireSession } from '../products/_helpers'
 import { invoiceCreateSchema, invoiceStatusValues } from './validation'
-import { applySponsorSplitAndConsume, defaultSplitWithoutSponsor } from '@/lib/sponsor/apply-split'
+import { applySponsorSplitAndConsume } from '@/lib/sponsor/apply-split'
+import { computeCategoryDiscount, resolveItemDiscountPercent } from '@/lib/pricing/compute-sponsor-split'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
@@ -70,8 +71,12 @@ export async function POST(req: NextRequest) {
   const productIds = Array.from(new Set(data.items.map((i) => i.productId)))
 
   // محصولات را بیرون از تراکنش می‌خوانیم (فقط خواندنی)، محدود به همین سازمان —
-  // فروش هرگز به‌خاطر موجودی بلاک نمی‌شود، پس اینجا فقط وجود محصول بررسی می‌شود، نه stockQty
-  const products = await db.product.findMany({ where: { id: { in: productIds }, organizationId } })
+  // فروش هرگز به‌خاطر موجودی بلاک نمی‌شود، پس اینجا فقط وجود محصول بررسی می‌شود، نه stockQty.
+  // دستهٔ محصول هم لازم است — پیوست ۱ بند ۱-۲: تخفیف فروشگاهی از Category.discountPercent می‌آید.
+  const products = await db.product.findMany({
+    where: { id: { in: productIds }, organizationId },
+    include: { category: { select: { discountPercent: true } } },
+  })
   const productMap = new Map(products.map((p) => [p.id, p]))
 
   const missing = productIds.filter((id) => !productMap.has(id))
@@ -81,35 +86,49 @@ export async function POST(req: NextRequest) {
 
   // اسنپ‌شات: unitPrice و productName همین‌جا از Product کپی می‌شوند، نه در لحظهٔ نمایش —
   // چون قیمت/نام محصول بعداً تغییر می‌کند و فاکتور قدیمی نباید عوض شود. فاز ۴ بند ۴:
-  // supplierId و purchaseUnitCost هم همین‌جا اسنپ‌شات می‌شوند — بدون این، import بعدی که
-  // purchasePrice محصول را عوض می‌کند، تسویهٔ فاکتورهای گذشته را هم عوض می‌کرد.
+  // supplierId و purchaseUnitCost هم همین‌جا اسنپ‌شات می‌شوند. پیوست ۱ بند ۱-۲: discountAmount
+  // هم اسنپ‌شات همین قلم است، از درصد دستهٔ آن — بدون این، تغییر بعدی درصد دسته تسویهٔ
+  // فاکتورهای گذشته را هم عوض می‌کرد.
   const items = data.items.map((item) => {
     const product = productMap.get(item.productId)!
     const unitPrice = product.price ?? 0
+    const lineTotal = unitPrice * item.qty
+    // ترتیب حل‌شدن تخفیف: درصد خودِ محصول اگر تنظیم شده، وگرنه درصد دستهٔ آن (کارت اضافه‌شده)
+    const effectivePercent = resolveItemDiscountPercent(product.discountPercent, product.category.discountPercent)
     return {
       productId: product.id,
       productName: product.name,
       barcodeScanned: item.barcodeScanned || null,
       unitPrice,
       qty: item.qty,
-      lineTotal: unitPrice * item.qty,
+      lineTotal,
+      discountAmount: computeCategoryDiscount(lineTotal, effectivePercent),
       supplierId: product.supplierId,
       purchaseUnitCost: product.purchasePrice ?? 0,
+      // پایهٔ مشمول طرح فقط اقلام دارای تخفیف — گام ۲ پیوست ۱ بند ۱-۳. از درصد مؤثر
+      // (effectivePercent)، نه خودِ دسته، تا با پیش‌نمایش سمت کلاینت (که فقط درصد نهایی
+      // را می‌بیند، نه این‌که از محصول آمده یا دسته) دقیقاً یکی بماند.
+      planEligible: effectivePercent > 0,
     }
   })
 
   const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0)
   const discount = Math.min(data.discount ?? 0, subtotal)
   const total = subtotal - discount
+
+  // تخفیف فروشگاهی (پیوست ۱ بند ۱-۱): مستقل از طرح شرکت پشتیبان است — مشتری آزاد هم
+  // می‌گیرد، همیشه اعمال می‌شود، نه فقط برای فروش‌های مرتبط با نمایشگاه.
+  const categoryDiscountTotal = items.reduce((sum, item) => sum + item.discountAmount, 0)
+  const planEligibleBase = items.filter((item) => item.planEligible).reduce((sum, item) => sum + item.lineTotal, 0)
   const now = new Date()
 
-  // تقسیم پرداخت با شرکت پشتیبان (فاز ۳ بخش ب) — مبنا `total` است: مبلغ فاکتور پس از
-  // تخفیف دستی اپراتور (فیلد discount)، پیش از تخفیف ۲۰٪ ما. فقط وقتی فاکتور مستقیم
-  // CONFIRMED ثبت شود اعمال می‌شود؛ پیش‌فاکتور (DRAFT) دست‌نخورده می‌ماند (بند ب-۳).
+  // بند ب-۳: فقط وقتی فاکتور مستقیم CONFIRMED ثبت شود و نمایشگاه/شرکت/کد ملی هر سه معلوم
+  // باشند سهم شرکت مصرف می‌شود؛ پیش‌فاکتور (DRAFT) دست‌نخورده می‌ماند.
   const exhibitionId = data.exhibitionId || null
   const sponsorCompanyId = data.sponsorCompanyId || null
   const nationalId = data.nationalId || null
-  const wantsSponsorSplit = data.status === 'CONFIRMED' && Boolean(exhibitionId) && Boolean(sponsorCompanyId)
+  const wantsSponsorConsumption =
+    data.status === 'CONFIRMED' && Boolean(exhibitionId) && Boolean(sponsorCompanyId) && Boolean(nationalId)
 
   // تولید شمارهٔ فاکتور با تلاش مجدد. دو نکته:
   // ۱) MAX را دیتابیس حساب می‌کند نه جاوااسکریپت — خواندن همهٔ فاکتورهای سازمان برای
@@ -142,35 +161,20 @@ export async function POST(req: NextRequest) {
 
         // بند ب-۴: قفل هم‌زمانی روی (نمایشگاه، کد ملی) — نه سازمان — داخل همین تراکنش،
         // بعد از قفل شمارهٔ فاکتور. هر دو تراکنش همیشه به همین ترتیب قفل می‌گیرند، پس ددلاک
-        // ممکن نیست. اگر کد ملی داده نشده، شرکت شریک نیست ولی تخفیف ما طبق تصمیم سعید
-        // همچنان روی همان قرارداد اعمال می‌شود (defaultSplitWithoutSponsor).
-        let sponsorFields = { beneficiaryId: null as string | null, sponsorAmount: 0, customerAmount: total, discountAmount: 0, eligibleAmount: 0 }
-        if (wantsSponsorSplit && exhibitionId && sponsorCompanyId) {
-          if (nationalId) {
-            const split = await applySponsorSplitAndConsume(tx, {
-              organizationId,
-              exhibitionId,
-              sponsorCompanyId,
-              nationalId,
-              invoiceTotal: total,
-            })
-            if (split) sponsorFields = split
-          } else {
-            const agreement = await tx.sponsorAgreement.findFirst({
-              where: {
-                organizationId,
-                sponsorCompanyId,
-                isActive: true,
-                OR: [{ exhibitionId }, { exhibitionId: null }],
-              },
-              orderBy: [{ exhibitionId: 'desc' }],
-            })
-            if (agreement) {
-              const noSponsor = defaultSplitWithoutSponsor(total, agreement.discountPercent)
-              sponsorFields = { beneficiaryId: null, sponsorAmount: 0, eligibleAmount: 0, ...noSponsor }
-            }
-          }
+        // ممکن نیست. تخفیف دستهٔ کالا (categoryDiscountTotal) مستقل از طرح همیشه اعمال
+        // شده؛ این‌جا فقط سهم شرکت (اگر کد ملی/شرکت/نمایشگاه هر سه بود) اضافه می‌شود.
+        let sponsorFields = { beneficiaryId: null as string | null, sponsorAmount: 0, eligibleAmount: 0 }
+        if (wantsSponsorConsumption && exhibitionId && sponsorCompanyId && nationalId) {
+          const split = await applySponsorSplitAndConsume(tx, {
+            organizationId,
+            exhibitionId,
+            sponsorCompanyId,
+            nationalId,
+            invoice: { total, discountAmount: categoryDiscountTotal, planEligibleBase },
+          })
+          if (split) sponsorFields = split
         }
+        const customerAmount = total - categoryDiscountTotal - sponsorFields.sponsorAmount
 
         return tx.invoice.create({
           data: {
@@ -187,10 +191,10 @@ export async function POST(req: NextRequest) {
             confirmedAt: data.status === 'CONFIRMED' ? now : null,
             beneficiaryId: sponsorFields.beneficiaryId,
             sponsorAmount: sponsorFields.sponsorAmount,
-            customerAmount: sponsorFields.customerAmount,
-            discountAmount: sponsorFields.discountAmount,
+            customerAmount,
+            discountAmount: categoryDiscountTotal,
             eligibleAmount: sponsorFields.eligibleAmount,
-            items: { create: items },
+            items: { create: items.map(({ planEligible: _planEligible, ...item }) => item) },
           },
           include: { items: true },
         })

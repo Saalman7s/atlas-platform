@@ -47,7 +47,6 @@ export async function GET(req: NextRequest) {
       remainingCeiling,
       terms: {
         companyPercent: agreement.companyPercent,
-        discountPercent: agreement.discountPercent,
         ceilingPerPerson: agreement.ceilingPerPerson,
       },
     },

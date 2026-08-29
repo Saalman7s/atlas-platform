@@ -6,6 +6,8 @@ export interface CartItem {
   unit: string | null
   qty: number
   barcodeScanned: string | null
+  /** درصد تخفیف دستهٔ این کالا — پیوست ۱ بند ۱-۲: تخفیف روی دسته می‌نشیند، نه روی طرح */
+  discountPercent: number
 }
 
 export interface ProductLookupResult {
@@ -14,6 +16,7 @@ export interface ProductLookupResult {
   sku: string
   price: number | null
   unit: string | null
+  discountPercent: number
   barcodeScanned: string
   /** اگر بارکد اسکن‌شده از نوع PACK بود، تعداد داخل بسته — باید همین تعداد به سبد اضافه شود */
   packQty: number
@@ -25,6 +28,7 @@ export interface NoBarcodeProduct {
   sku: string
   price: number | null
   unit: string | null
+  discountPercent: number
 }
 
 export type InvoiceStatus = 'DRAFT' | 'CONFIRMED' | 'CANCELLED'
@@ -34,7 +38,6 @@ export interface ActiveSponsorAgreement {
   sponsorCompanyId: string
   sponsorCompanyName: string
   companyPercent: number
-  discountPercent: number
   ceilingPerPerson: number
 }
 
@@ -42,7 +45,7 @@ export interface BeneficiaryLookupResult {
   fullName: string | null
   usedCeiling: number
   remainingCeiling: number
-  terms: { companyPercent: number; discountPercent: number; ceilingPerPerson: number }
+  terms: { companyPercent: number; ceilingPerPerson: number }
 }
 
 export interface InvoiceItemRow {

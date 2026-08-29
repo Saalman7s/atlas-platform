@@ -15,7 +15,6 @@ function AgreementRow({ companyId, agreement }: { companyId: string; agreement: 
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-muted-foreground">{agreement.exhibition?.title ?? 'پیش‌فرض (همهٔ نمایشگاه‌ها)'}</span>
         <Badge variant="info" appearance="light" size="sm">شرکت {agreement.companyPercent}٪</Badge>
-        <Badge variant="success" appearance="light" size="sm">تخفیف {agreement.discountPercent}٪</Badge>
         <Badge variant="warning" appearance="light" size="sm">سقف {formatToman(agreement.ceilingPerPerson)}</Badge>
       </div>
       <div className="flex items-center gap-2">

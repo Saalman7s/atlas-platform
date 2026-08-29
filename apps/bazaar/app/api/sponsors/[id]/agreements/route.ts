@@ -39,11 +39,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   const companyPercent = toInt(raw.companyPercent, 40)
-  const discountPercent = toInt(raw.discountPercent, 20)
   const ceilingPerPerson = toInt(raw.ceilingPerPerson, 5_000_000)
 
   if (companyPercent === null || companyPercent > 100) return jsonError('درصد سهم شرکت نامعتبر است', 422)
-  if (discountPercent === null || discountPercent > 100) return jsonError('درصد تخفیف نامعتبر است', 422)
   if (ceilingPerPerson === null) return jsonError('سقف نامعتبر است', 422)
 
   const agreement = await db.sponsorAgreement.create({
@@ -52,7 +50,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       sponsorCompanyId,
       exhibitionId,
       companyPercent,
-      discountPercent,
       ceilingPerPerson,
     },
     include: { exhibition: { select: { id: true, title: true } } },

@@ -92,7 +92,12 @@ export function useCreateInvoice() {
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['bazaar-invoices'] })
       const label = res.data.status === 'DRAFT' ? 'پیش‌فاکتور' : 'فاکتور'
-      toast.success(`${label} شمارهٔ ${res.data.number} ثبت شد`)
+      // پیوست ۱ بند ۱-۵: یادآوری امضای فرم کاغذی، تکرارشده در پیام موفقیت
+      if (res.data.sponsorAmount > 0) {
+        toast.success(`${label} شمارهٔ ${res.data.number} ثبت شد — فرم کاغذی طرح را امضا بگیرید`)
+      } else {
+        toast.success(`${label} شمارهٔ ${res.data.number} ثبت شد`)
+      }
     },
     onError: (err: Error) => toast.error(err.message),
   })

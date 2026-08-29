@@ -39,7 +39,7 @@ describe('applySponsorSplitAndConsume — تلهٔ هم‌زمانی سقف (ب�
     sponsorCompanyId = company.id
 
     await db.sponsorAgreement.create({
-      data: { organizationId, sponsorCompanyId, exhibitionId: null, companyPercent, discountPercent: 20, ceilingPerPerson },
+      data: { organizationId, sponsorCompanyId, exhibitionId: null, companyPercent, ceilingPerPerson },
     })
   })
 
@@ -54,12 +54,13 @@ describe('applySponsorSplitAndConsume — تلهٔ هم‌زمانی سقف (ب�
   })
 
   it('۱۰ فاکتور هم‌زمان یک میلیونی برای یک کد ملی — مجموع سهم شرکت هرگز از ۴۰٪×سقف رد نمی‌شود', async () => {
-    const invoiceTotal = 1_000_000 // ۱۰ فاکتور × ۱ میلیون = ۱۰ میلیون، دو برابر سقف ۵ میلیونی
+    // هر فاکتور تماماً لوازم‌التحریر است — پایهٔ مشمول = کل فاکتور
+    const invoice = { total: 1_000_000, discountAmount: 200_000, planEligibleBase: 1_000_000 }
 
     const results = await Promise.all(
       Array.from({ length: 10 }, () =>
         db.$transaction(
-          (tx) => applySponsorSplitAndConsume(tx, { organizationId, exhibitionId, sponsorCompanyId, nationalId, invoiceTotal }),
+          (tx) => applySponsorSplitAndConsume(tx, { organizationId, exhibitionId, sponsorCompanyId, nationalId, invoice }),
           { timeout: 20_000 },
         ),
       ),

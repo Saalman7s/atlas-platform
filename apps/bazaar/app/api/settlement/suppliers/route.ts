@@ -1,7 +1,7 @@
 // گزارش تسویه با تأمین‌کننده — فاز ۴ بند ۴ (docs/bazaar/features/suppliers-and-settlement.md).
 // «کنار گزارش تسویهٔ شرکت پشتیبان (app/api/settlement/route.ts) قرار بگیرد — دو روی یک سکه‌اند.»
-// فقط فاکتورهای CONFIRMED؛ تخفیف فاکتور (discountAmount) به نسبت مبلغ قلم بین اقلام هر
-// تأمین‌کننده سرشکن می‌شود (lib/settlement/compute-supplier-settlement.ts).
+// فقط فاکتورهای CONFIRMED؛ تخفیف هر قلم اسنپ‌شات واقعی خودش را دارد (InvoiceItem.discountAmount،
+// از درصد دستهٔ همان قلم — پیوست ۱ بند ۱-۲)، پس دیگر لازم نیست بین اقلام سرشکن شود.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { computeSupplierSettlementForInvoice, mergeSupplierSettlements } from '@/lib/settlement/compute-supplier-settlement'
@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
       ...(supplierId ? { items: { some: { supplierId } } } : {}),
     },
     include: {
-      items: { select: { supplierId: true, qty: true, lineTotal: true, purchaseUnitCost: true } },
+      items: { select: { supplierId: true, qty: true, lineTotal: true, purchaseUnitCost: true, discountAmount: true } },
       exhibition: { select: { id: true, title: true } },
     },
     orderBy: { confirmedAt: 'desc' },
@@ -67,7 +67,7 @@ export async function GET(req: NextRequest) {
   const perInvoiceShares = []
 
   for (const invoice of invoices) {
-    const shares = computeSupplierSettlementForInvoice(invoice.items, invoice.discountAmount)
+    const shares = computeSupplierSettlementForInvoice(invoice.items)
     const filtered = supplierId ? shares.filter((s) => s.supplierId === supplierId) : shares
     if (filtered.length === 0) continue
     perInvoiceShares.push(filtered)

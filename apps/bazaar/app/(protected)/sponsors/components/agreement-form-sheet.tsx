@@ -15,19 +15,16 @@ interface AgreementFormSheetProps {
 export function AgreementFormSheet({ open, onOpenChange, company }: AgreementFormSheetProps) {
   const [exhibitionId, setExhibitionId] = useState<string | null>(null)
   const [companyPercent, setCompanyPercent] = useState('40')
-  const [discountPercent, setDiscountPercent] = useState('20')
   const [ceilingPerPerson, setCeilingPerPerson] = useState('5000000')
   const createMutation = useCreateAgreement(company?.id ?? '')
 
-  const canSubmit =
-    companyPercent !== '' && discountPercent !== '' && ceilingPerPerson !== '' && !createMutation.isPending
+  const canSubmit = companyPercent !== '' && ceilingPerPerson !== '' && !createMutation.isPending
 
   async function handleSubmit() {
     if (!company) return
     await createMutation.mutateAsync({
       exhibitionId,
       companyPercent: Number(companyPercent),
-      discountPercent: Number(discountPercent),
       ceilingPerPerson: Number(ceilingPerPerson),
     })
     onOpenChange(false)
@@ -44,15 +41,9 @@ export function AgreementFormSheet({ open, onOpenChange, company }: AgreementFor
             <Label>نمایشگاه (اختیاری — خالی یعنی قاعدهٔ پیش‌فرض این شرکت)</Label>
             <ExhibitionPicker value={exhibitionId} onChange={setExhibitionId} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label>سهم شرکت (٪)</Label>
-              <Input type="number" min={0} max={100} dir="ltr" value={companyPercent} onChange={(e) => setCompanyPercent(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>تخفیف ما (٪)</Label>
-              <Input type="number" min={0} max={100} dir="ltr" value={discountPercent} onChange={(e) => setDiscountPercent(e.target.value)} />
-            </div>
+          <div className="space-y-1.5">
+            <Label>سهم شرکت (٪)</Label>
+            <Input type="number" min={0} max={100} dir="ltr" value={companyPercent} onChange={(e) => setCompanyPercent(e.target.value)} />
           </div>
           <div className="space-y-1.5">
             <Label>سقف مشمول به‌ازای هر نفر (تومان، در کل نمایشگاه)</Label>

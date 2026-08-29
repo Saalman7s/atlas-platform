@@ -13,6 +13,13 @@ const productScalarFields = {
   // categoryId واقعی داد (فقط منبع backfill قدیمی روی مدل باقی مانده، در فرم استفاده نمی‌شود)
   categoryId: z.string().trim().min(1, 'دسته‌بندی الزامی است'),
   supplierId: z.string().trim().min(1, 'تأمین‌کننده الزامی است'),
+  // پیوست ۱ بند ۱-۲ (کارت اضافه‌شده): تخفیف مخصوص همین کالا — خالی یعنی از دسته ارث می‌برد
+  discountPercent: z
+    .number()
+    .int('درصد تخفیف باید عدد صحیح باشد')
+    .min(0, 'درصد تخفیف باید بین ۰ و ۱۰۰ باشد')
+    .max(100, 'درصد تخفیف باید بین ۰ و ۱۰۰ باشد')
+    .nullable(),
   brandName: z.string().trim().nullable().optional(),
   unit: z.string().trim().nullable().optional(),
   trackInventory: z.boolean(),
@@ -47,6 +54,7 @@ export const defaultProductFormValues: ProductFormValues = {
   price: null,
   categoryId: '',
   supplierId: '',
+  discountPercent: null,
   brandName: '',
   unit: '',
   trackInventory: false,

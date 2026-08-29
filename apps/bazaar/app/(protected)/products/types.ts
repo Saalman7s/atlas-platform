@@ -23,6 +23,8 @@ export interface ProductRow {
   // فاز ۴ بند ۲: دسته‌بندی و تأمین‌کننده اجباری‌اند
   categoryId: string
   category: { id: string; name: string } | null
+  // پیوست ۱ بند ۱-۲ (کارت اضافه‌شده): null یعنی تخفیف از دسته‌بندی ارث می‌برد
+  discountPercent: number | null
   supplierId: string
   supplier: { id: string; name: string } | null
   trackInventory: boolean

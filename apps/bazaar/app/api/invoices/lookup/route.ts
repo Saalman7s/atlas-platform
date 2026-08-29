@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { normalizeBarcode } from '@atlas/persian-text'
 import { jsonError, requireSession } from '../../products/_helpers'
+import { resolveItemDiscountPercent } from '@/lib/pricing/compute-sponsor-split'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
 
   const match = await db.productBarcode.findFirst({
     where: { organizationId, barcode },
-    include: { product: true },
+    include: { product: { include: { category: { select: { discountPercent: true } } } } },
   })
 
   if (!match || !match.product.isActive) {
@@ -33,6 +34,8 @@ export async function GET(req: NextRequest) {
       sku: match.product.sku,
       price: match.product.price,
       unit: match.product.unit,
+      // ترتیب حل‌شدن: درصد خودِ محصول اگر تنظیم شده، وگرنه درصد دستهٔ آن (پیوست ۱ بند ۱-۲)
+      discountPercent: resolveItemDiscountPercent(match.product.discountPercent, match.product.category.discountPercent),
       barcodeScanned: match.barcode,
       // بارکد LOCAL دقیقاً مثل UNIT رفتار می‌کند (packQty=1 برای هر دو)؛ فقط PACK تعداد واقعی دارد
       packQty: match.packQty,

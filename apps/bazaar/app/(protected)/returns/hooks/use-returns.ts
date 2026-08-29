@@ -53,6 +53,7 @@ export interface InvoiceItemRow {
   unitPrice: number
   qty: number
   lineTotal: number
+  discountAmount: number
   supplierId: string
   purchaseUnitCost: number
 }

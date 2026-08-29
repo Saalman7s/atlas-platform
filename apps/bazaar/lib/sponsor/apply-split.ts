@@ -1,4 +1,4 @@
-// تقسیم پرداخت با شرکت پشتیبان، زیر قفل هم‌زمانی — فاز ۳ بخش ب-۴.
+// تقسیم پرداخت با شرکت پشتیبان، زیر قفل هم‌زمانی — فاز ۳ بخش ب-۴، اصلاح‌شده طبق پیوست ۱.
 // همان الگوی قفل شمارهٔ فاکتور در apps/bazaar/app/api/invoices/route.ts: این‌جا کلید قفل
 // (organizationId, exhibitionId, nationalId) است، نه organizationId تنها — چون رقابت واقعی
 // روی سقف یک نفر است، نه کل سازمان؛ قفل گسترده‌تر از لازم توان هم‌زمانی را بی‌خودی می‌کشد.
@@ -7,7 +7,7 @@
 // همان «مصرف‌شدهٔ قبلی» را می‌خوانند و هر دو زیر سقف حساب می‌کنند. pg_advisory_xact_lock
 // سریال‌سازی واقعی ایجاد می‌کند: دومی تا پایان تراکنش اولی معطل می‌ماند و مقدار به‌روز را می‌خواند.
 import type { Prisma } from '@prisma/bazaar-client'
-import { computeSponsorSplit, type SponsorTerms } from '../pricing/compute-sponsor-split'
+import { computeSponsorSplit, type InvoiceTotals, type SponsorTerms } from '../pricing/compute-sponsor-split'
 
 export interface SponsorSplitResult {
   beneficiaryId: string
@@ -23,9 +23,15 @@ export interface SponsorSplitResult {
  */
 export async function applySponsorSplitAndConsume(
   tx: Prisma.TransactionClient,
-  params: { organizationId: string; exhibitionId: string; sponsorCompanyId: string; nationalId: string; invoiceTotal: number },
+  params: {
+    organizationId: string
+    exhibitionId: string
+    sponsorCompanyId: string
+    nationalId: string
+    invoice: InvoiceTotals
+  },
 ): Promise<SponsorSplitResult | null> {
-  const { organizationId, exhibitionId, sponsorCompanyId, nationalId, invoiceTotal } = params
+  const { organizationId, exhibitionId, sponsorCompanyId, nationalId, invoice } = params
 
   const lockKey = `sponsor:${organizationId}:${exhibitionId}:${nationalId}`
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
@@ -49,10 +55,9 @@ export async function applySponsorSplitAndConsume(
 
   const terms: SponsorTerms = {
     companyPercent: agreement.companyPercent,
-    discountPercent: agreement.discountPercent,
     ceilingPerPerson: agreement.ceilingPerPerson,
   }
-  const split = computeSponsorSplit(invoiceTotal, beneficiary.usedCeiling, terms)
+  const split = computeSponsorSplit(invoice, beneficiary.usedCeiling, terms)
 
   await tx.sponsorBeneficiary.update({
     where: { id: beneficiary.id },
@@ -83,19 +88,4 @@ export async function releaseSponsorSplit(
     where: { id: beneficiaryId },
     data: { usedCeiling: { decrement: eligibleAmount } },
   })
-}
-
-/**
- * مشتری در همین نمایشگاهِ دارای قرارداد فعال خرید کرده ولی کد ملی نداده — شرکت شریک نیست
- * (سهم شرکت صفر)، ولی تخفیف ما طبق تصمیم سعید همچنان اعمال می‌شود. درصد از همان قرارداد
- * انتخاب‌شده می‌آید، نه هاردکد — اگر اصلاً نمایشگاه/قراردادی انتخاب نشده، این تابع صدا زده
- * نمی‌شود و فروش کاملاً عادی (بدون هیچ تخفیف خودکاری) ثبت می‌شود.
- */
-export function defaultSplitWithoutSponsor(
-  invoiceTotal: number,
-  discountPercent: number,
-): { discountAmount: number; customerAmount: number } {
-  const total = Math.max(0, Math.round(invoiceTotal))
-  const discountAmount = Math.round((discountPercent / 100) * total)
-  return { discountAmount, customerAmount: total - discountAmount }
 }

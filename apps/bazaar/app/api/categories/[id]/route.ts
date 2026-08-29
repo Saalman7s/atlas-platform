@@ -81,6 +81,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         parentId: data.parentId ?? null,
         skuPrefix: data.skuPrefix,
         numericCode: data.numericCode,
+        discountPercent: data.discountPercent,
       },
     })
     return NextResponse.json({ success: true, data: category })

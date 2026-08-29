@@ -12,6 +12,12 @@ const categoryScalarFields = {
     .int('کد عددی باید عدد صحیح باشد')
     .min(0, 'کد عددی باید بین ۰۰ و ۹۹ باشد')
     .max(99, 'کد عددی باید بین ۰۰ و ۹۹ باشد'),
+  // پیوست ۱ بند ۱-۲ (بازنویسی ۱۴۰۵/۰۶/۰۷): تخفیف فروشگاهی روی دسته — مستقل از طرح شرکت پشتیبان
+  discountPercent: z
+    .number()
+    .int('درصد تخفیف باید عدد صحیح باشد')
+    .min(0, 'درصد تخفیف باید بین ۰ و ۱۰۰ باشد')
+    .max(100, 'درصد تخفیف باید بین ۰ و ۱۰۰ باشد'),
 }
 
 export const categoryFormSchema = z.object(categoryScalarFields)
@@ -22,6 +28,7 @@ export const defaultCategoryFormValues: CategoryFormValues = {
   parentId: null,
   skuPrefix: '',
   numericCode: 0,
+  discountPercent: 0,
 }
 
 export function toCategoryPayload(values: CategoryFormValues) {
@@ -30,6 +37,7 @@ export function toCategoryPayload(values: CategoryFormValues) {
     parentId: values.parentId || null,
     skuPrefix: values.skuPrefix,
     numericCode: values.numericCode,
+    discountPercent: values.discountPercent,
   }
 }
 

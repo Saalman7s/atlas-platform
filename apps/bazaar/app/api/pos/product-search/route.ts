@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '../../products/_helpers'
+import { resolveItemDiscountPercent } from '@/lib/pricing/compute-sponsor-split'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
@@ -21,10 +22,27 @@ export async function GET(req: NextRequest) {
       noBarcode: true,
       name: { contains: q, mode: 'insensitive' },
     },
-    select: { id: true, name: true, sku: true, price: true, unit: true },
+    select: {
+      id: true,
+      name: true,
+      sku: true,
+      price: true,
+      unit: true,
+      discountPercent: true,
+      category: { select: { discountPercent: true } },
+    },
     orderBy: { name: 'asc' },
     take: 10,
   })
 
-  return NextResponse.json({ success: true, data: items })
+  const data = items.map((item) => ({
+    id: item.id,
+    name: item.name,
+    sku: item.sku,
+    price: item.price,
+    unit: item.unit,
+    discountPercent: resolveItemDiscountPercent(item.discountPercent, item.category.discountPercent),
+  }))
+
+  return NextResponse.json({ success: true, data })
 }

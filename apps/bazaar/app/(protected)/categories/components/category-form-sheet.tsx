@@ -77,6 +77,7 @@ export function CategoryFormSheet({
             parentId: category.parentId,
             skuPrefix: category.skuPrefix,
             numericCode: category.numericCode,
+            discountPercent: category.discountPercent,
           },
     )
   }, [open, isNewMode, category, reset])
@@ -170,6 +171,31 @@ export function CategoryFormSheet({
                 />
                 <FieldError message={errors.numericCode?.message} />
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor={`${formId}-discountPercent`}>
+                تخفیف فروشگاهی این دسته (٪) <span className="text-destructive">*</span>
+              </Label>
+              <Controller
+                control={control}
+                name="discountPercent"
+                render={({ field }) => (
+                  <Input
+                    id={`${formId}-discountPercent`}
+                    type="number"
+                    min={0}
+                    max={100}
+                    dir="ltr"
+                    value={field.value}
+                    onChange={(e) => field.onChange(e.target.value === '' ? 0 : Number(e.target.value))}
+                  />
+                )}
+              />
+              <p className="text-xs text-muted-foreground">
+                مستقل از طرح شرکت پشتیبان — به همهٔ مشتری‌ها، حتی بدون کد ملی، اعمال می‌شود
+              </p>
+              <FieldError message={errors.discountPercent?.message} />
             </div>
           </form>
         </SheetBody>

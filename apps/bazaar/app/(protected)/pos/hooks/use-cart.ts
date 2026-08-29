@@ -27,6 +27,7 @@ export function useCart() {
           unit: product.unit,
           qty: qtyToAdd,
           barcodeScanned: product.barcodeScanned,
+          discountPercent: product.discountPercent,
         },
       ]
     })
@@ -51,6 +52,7 @@ export function useCart() {
           unit: product.unit,
           qty: 1,
           barcodeScanned: null,
+          discountPercent: product.discountPercent,
         },
       ]
     })

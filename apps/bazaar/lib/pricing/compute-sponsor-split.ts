@@ -1,13 +1,19 @@
 /**
- * تقسیم پرداخت فاکتور بین شرکت پشتیبان، مشتری، و تخفیف ما.
- * قاعده و اعداد تأییدشده: docs/bazaar/PHASE3.md بخش ب (۱۴۰۵/۰۶/۰۶).
+ * تقسیم پرداخت فاکتور بین شرکت پشتیبان، مشتری، و تخفیف فروشگاه.
+ * قاعدهٔ نهایی: docs/bazaar/features/sales-pricing-and-sponsor.md پیوست ۱ (بازنویسی ۱۴۰۵/۰۶/۰۷).
+ * ⚠️ این پیوست جایگزین قاعدهٔ قدیمی «تخفیف ۲۰٪ روی کل فاکتور، وابسته به طرح» شد.
  *
- *   تا سقف (پیش‌فرض ۵٬۰۰۰٬۰۰۰ تومان):  شرکت ۴۰٪ | مشتری ۴۰٪ | تخفیف ما ۲۰٪
- *   مازاد بر سقف:                       شرکت  ۰٪ | مشتری ۸۰٪ | تخفیف ما ۲۰٪
+ *   تخفیف فروشگاهی روی دستهٔ کالاست (Category.discountPercent)، نه امتیاز طرح — مشتری
+ *   آزاد هم می‌گیرد. طرح شرکت پشتیبان فقط سهم شرکت (companyPercent) را روی «پایهٔ مشمول»
+ *   (مجموع مبلغ اقلام دسته‌های دارای تخفیف، پیش از تخفیف) تا سقف باقی‌مانده حساب می‌کند.
  *
- * ⚠️ سقف **مجموع خریدهای هر کد ملی در کل نمایشگاه** است، نه هر فاکتور جدا.
- * ⚠️ مبنا **مبلغ کل فاکتور پیش از تخفیف ۲۰٪** است.
- * ⚠️ رفتار سقف پله‌ای است نه پرتگاهی: فاکتور بالای سقف، بخش زیر سقفش را از دست نمی‌دهد.
+ *   گام ۱ — تخفیف هر قلم از دستهٔ خودش (بیرون از این فایل حساب می‌شود، در Invoice.discountAmount جمع می‌شود)
+ *   گام ۲ — پایهٔ مشمول طرح = Σ مبلغ اقلام دسته‌های دارای تخفیف (پیش از تخفیف)
+ *   گام ۳ — مشمول = min(باقیماندهٔ سقف، پایهٔ مشمول)؛ سهم شرکت = companyPercent% × مشمول
+ *   گام ۴ — سهم مشتری = مبلغ کل فاکتور − تخفیف کل − سهم شرکت
+ *
+ * ⚠️ سهم مشتری عمداً از تفریق به‌دست می‌آید، نه ضرب مستقیم، تا جمع سه سهم همیشه دقیقاً
+ * برابر مبلغ فاکتور بماند (همان درسِ فاز ۳: گرد‌کردن مستقل روی هرکدام فاکتور را ناتراز می‌کند).
  *
  * همهٔ مبالغ تومان و صحیح‌اند.
  */
@@ -15,24 +21,31 @@
 export interface SponsorTerms {
   /** درصد سهم شرکت در بخش مشمول */
   companyPercent: number
-  /** درصد تخفیف ما، روی کل فاکتور */
-  discountPercent: number
   /** سقف مبلغ مشمول به‌ازای هر شخص، در کل رویداد */
   ceilingPerPerson: number
 }
 
 export const DEFAULT_TERMS: SponsorTerms = {
   companyPercent: 40,
-  discountPercent: 20,
   ceilingPerPerson: 5_000_000,
 }
 
+/** مبالغ فاکتور، از بیرون (سطح فاکتور/اقلام) محاسبه و به این ماژول پاس داده می‌شوند. */
+export interface InvoiceTotals {
+  /** مبلغ کل فاکتور — پس از تخفیف دستی اپراتور اگر بود، پیش از تخفیف دستهٔ کالا */
+  total: number
+  /** Σ تخفیف اقلام، هرکدام از درصد دستهٔ خودش (computeCategoryDiscount) */
+  discountAmount: number
+  /** Σ مبلغ اقلامی که دسته‌شان تخفیف دارد (پیش از تخفیف) — پایهٔ گام ۲ */
+  planEligibleBase: number
+}
+
 export interface SponsorSplit {
-  /** بخشی از فاکتور که زیر سقف قرار گرفت و شرکت در آن شریک است */
+  /** بخشی از پایهٔ مشمول طرح که زیر سقف قرار گرفت و شرکت در آن شریک است */
   eligibleAmount: number
-  /** بخشی که از سقف بیرون ماند */
+  /** بخشی از پایهٔ مشمول طرح که از سقف بیرون ماند — مشتری خودش می‌پردازد */
   excessAmount: number
-  /** تخفیف ما */
+  /** تخفیف فروشگاه (ورودی، بدون تغییر برگردانده می‌شود تا فراخوان یک شیء کامل داشته باشد) */
   discountAmount: number
   /** سهم شرکت پشتیبان */
   sponsorAmount: number
@@ -42,19 +55,36 @@ export interface SponsorSplit {
   remainingCeiling: number
 }
 
+/**
+ * درصد تخفیف مؤثر یک محصول: اول تخفیف خودِ محصول (اگر تنظیم شده)، وگرنه تخفیف دستهٔ آن —
+ * برای استثناهای موردی (تخلیهٔ انبار، پروموشن یک برند) بدون نیاز به تغییر دستهٔ محصول.
+ */
+export function resolveItemDiscountPercent(
+  productDiscountPercent: number | null,
+  categoryDiscountPercent: number,
+): number {
+  return productDiscountPercent ?? categoryDiscountPercent
+}
+
+/** تخفیف یک قلم، از درصد مؤثر آن (resolveItemDiscountPercent) — گام ۱ پیوست ۱. */
+export function computeCategoryDiscount(lineTotal: number, effectiveDiscountPercent: number): number {
+  return Math.round((effectiveDiscountPercent / 100) * Math.max(0, lineTotal))
+}
+
 export function computeSponsorSplit(
-  invoiceTotal: number,
+  invoice: InvoiceTotals,
   alreadyUsedCeiling = 0,
-  terms: SponsorTerms = DEFAULT_TERMS
+  terms: SponsorTerms = DEFAULT_TERMS,
 ): SponsorSplit {
-  const total = Math.max(0, Math.round(invoiceTotal))
+  const total = Math.max(0, Math.round(invoice.total))
+  const discountAmount = Math.max(0, Math.round(invoice.discountAmount))
+  const planEligibleBase = Math.max(0, Math.round(invoice.planEligibleBase))
   const used = Math.max(0, Math.round(alreadyUsedCeiling))
 
   const remainingBefore = Math.max(0, terms.ceilingPerPerson - used)
-  const eligibleAmount = Math.min(remainingBefore, total)
-  const excessAmount = total - eligibleAmount
+  const eligibleAmount = Math.min(remainingBefore, planEligibleBase)
+  const excessAmount = planEligibleBase - eligibleAmount
 
-  const discountAmount = Math.round((terms.discountPercent / 100) * total)
   const sponsorAmount = Math.round((terms.companyPercent / 100) * eligibleAmount)
 
   // عمداً از تفریق، نه ضرب مستقیم: تضمین می‌کند جمع سه سهم دقیقاً برابر مبلغ فاکتور
@@ -71,22 +101,16 @@ export function computeSponsorSplit(
   }
 }
 
-/** فاکتور بدون کد ملی — شرکت شریک نیست. تخفیف ما طبق تصمیم باز سند فاز ۳ اعمال می‌شود. */
+/**
+ * بدون طرح شرکت پشتیبان — نه به این معنی که مشتری کد ملی نداده، بلکه هر حالتی که سهم
+ * شرکت اصلاً محاسبه نمی‌شود (نمایشگاه/شرکت انتخاب نشده، یا کد ملی نداد). طبق پیوست ۱
+ * بند ۱-۳: «مشتری آزاد: گام ۳ حذف می‌شود؛ تخفیف دسته سر جایش می‌ماند» — یعنی تخفیف
+ * فروشگاهی مستقل از طرح همیشه اعمال می‌شود، فقط سهم شرکت صفر است.
+ */
 export function computeSplitWithoutSponsor(
-  invoiceTotal: number,
-  applyOurDiscount: boolean,
-  terms: SponsorTerms = DEFAULT_TERMS
-): SponsorSplit {
-  const total = Math.max(0, Math.round(invoiceTotal))
-  const discountAmount = applyOurDiscount
-    ? Math.round((terms.discountPercent / 100) * total)
-    : 0
-  return {
-    eligibleAmount: 0,
-    excessAmount: total,
-    discountAmount,
-    sponsorAmount: 0,
-    customerAmount: total - discountAmount,
-    remainingCeiling: Math.max(0, terms.ceilingPerPerson),
-  }
+  invoice: Pick<InvoiceTotals, 'total' | 'discountAmount'>,
+): { discountAmount: number; customerAmount: number } {
+  const total = Math.max(0, Math.round(invoice.total))
+  const discountAmount = Math.max(0, Math.round(invoice.discountAmount))
+  return { discountAmount, customerAmount: total - discountAmount }
 }

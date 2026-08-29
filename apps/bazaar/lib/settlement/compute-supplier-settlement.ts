@@ -1,14 +1,14 @@
 /**
- * تسویه با تأمین‌کننده — فاز ۴ بند ۴ (docs/bazaar/features/suppliers-and-settlement.md).
+ * تسویه با تأمین‌کننده — فاز ۴ بند ۴ (docs/bazaar/features/suppliers-and-settlement.md)،
+ * اصلاح‌شده طبق پیوست ۱ بند ۱-۲ سند sales-pricing-and-sponsor.md (بازنویسی ۱۴۰۵/۰۶/۰۷).
  *
  *   بدهی به تأمین‌کننده = Σ (purchaseUnitCost × qty)  روی اقلام فاکتورهای CONFIRMED
  *   درآمد ناخالص همان اقلام = Σ (unitPrice × qty)
  *   سود ناخالص ما = درآمد ناخالص − بدهی به تأمین‌کننده − سهم تخفیف ما
  *
- * ⚠️ تخفیف ما (Invoice.discountAmount) در سطح فاکتور است، نه قلم. برای تفکیک به
- * تأمین‌کننده باید به نسبت مبلغ قلم (lineTotal) بین اقلام سرشکن شود، طوری که مجموع
- * سهم‌ها دقیقاً برابر مبلغ تخفیف بماند — همان الگوی compute-sponsor-split.ts
- * (تفریق برای آخرین سهم، نه ضرب مستقیم روی همه؛ وگرنه گرد‌کردن جمع را به‌هم می‌زند).
+ * ⚠️ قبلاً تخفیف در سطح فاکتور بود و باید به نسبت مبلغ قلم بین اقلام سرشکن می‌شد
+ * (prorateAcrossLines). حالا هر InvoiceItem اسنپ‌شات تخفیف واقعی خودش را دارد
+ * (discountAmount، از درصد دستهٔ همان قلم) — دیگر سرشکن‌سازی لازم نیست، فقط جمع مستقیم.
  */
 
 export interface SettlementLineItem {
@@ -16,6 +16,7 @@ export interface SettlementLineItem {
   qty: number
   lineTotal: number // تومان = unitPrice × qty
   purchaseUnitCost: number // تومان — اسنپ‌شات لحظهٔ فروش
+  discountAmount: number // تومان — اسنپ‌شات تخفیف واقعی همین قلم
 }
 
 export interface SupplierSettlementShare {
@@ -24,38 +25,14 @@ export interface SupplierSettlementShare {
   qty: number
   debtToSupplier: number // بدهی ما به این تأمین‌کننده
   grossRevenue: number // درآمد ناخالص این اقلام
-  discountShare: number // سهم این تأمین‌کننده از «تخفیف ما»‌ی فاکتور، سرشکن‌شده
+  discountShare: number // مجموع تخفیف واقعی اقلام این تأمین‌کننده
   netMargin: number // grossRevenue − debtToSupplier − discountShare
 }
 
-/**
- * سرشکن‌کردن یک مبلغ سطح‌فاکتور بین چند قلم، به نسبت وزن هر قلم — با تضمین اینکه مجموع
- * خروجی دقیقاً برابر amount بماند. باقیماندهٔ گردکردن به آخرین قلم می‌رود، نه اینکه هرکدام
- * جدا گرد شوند (همان درسِ compute-sponsor-split.ts).
- */
-export function prorateAcrossLines(weights: number[], amount: number): number[] {
-  if (weights.length === 0) return []
-  const total = weights.reduce((sum, w) => sum + w, 0)
-  if (total <= 0 || amount === 0) return weights.map(() => 0)
-
-  const shares = weights.map((w) => Math.round((w / total) * amount))
-  const allocated = shares.reduce((sum, s) => sum + s, 0)
-  shares[shares.length - 1] += amount - allocated
-  return shares
-}
-
 /** تسویهٔ اقلام یک فاکتور CONFIRMED با تأمین‌کنندگانش — می‌تواند چند تأمین‌کننده در یک فاکتور باشد. */
-export function computeSupplierSettlementForInvoice(
-  items: SettlementLineItem[],
-  invoiceDiscountAmount: number,
-): SupplierSettlementShare[] {
-  const discountShares = prorateAcrossLines(
-    items.map((i) => i.lineTotal),
-    invoiceDiscountAmount,
-  )
-
+export function computeSupplierSettlementForInvoice(items: SettlementLineItem[]): SupplierSettlementShare[] {
   const bySupplier = new Map<string, SupplierSettlementShare>()
-  items.forEach((item, index) => {
+  for (const item of items) {
     let group = bySupplier.get(item.supplierId)
     if (!group) {
       group = {
@@ -73,8 +50,8 @@ export function computeSupplierSettlementForInvoice(
     group.qty += item.qty
     group.debtToSupplier += item.purchaseUnitCost * item.qty
     group.grossRevenue += item.lineTotal
-    group.discountShare += discountShares[index]
-  })
+    group.discountShare += item.discountAmount
+  }
 
   for (const group of bySupplier.values()) {
     group.netMargin = group.grossRevenue - group.debtToSupplier - group.discountShare

@@ -67,6 +67,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           price: data.price,
           categoryId: data.categoryId,
           supplierId: data.supplierId,
+          discountPercent: data.discountPercent,
           brandName: data.brandName || null,
           unit: data.unit || null,
           trackInventory: data.trackInventory,

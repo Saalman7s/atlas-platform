@@ -99,6 +99,19 @@ export function CategoryList() {
         enableSorting: false,
       },
       {
+        accessorKey: 'discountPercent',
+        id: 'discountPercent',
+        header: ({ column }) => <DataGridColumnHeader title="تخفیف فروشگاهی" visibility column={column} />,
+        cell: ({ row }) => (
+          <span className="font-mono text-sm text-muted-foreground" dir="ltr">
+            {row.original.discountPercent > 0 ? `${row.original.discountPercent}٪` : '—'}
+          </span>
+        ),
+        size: 110,
+        meta: { headerTitle: 'تخفیف فروشگاهی', skeleton: <Skeleton className="h-4 w-10" /> },
+        enableSorting: false,
+      },
+      {
         id: 'createdAt',
         header: ({ column }) => <DataGridColumnHeader title="تاریخ ثبت" visibility column={column} />,
         cell: ({ row }) => (

@@ -115,7 +115,8 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // ساخت اقلام برگشتی با اسنپ‌شات از قلم فاکتور اصلی
+  // ساخت اقلام برگشتی با اسنپ‌شات از قلم فاکتور اصلی — پیوست ۱ بند ۱-۲: تخفیف این ردیف
+  // هم به همان نسبت qty از discountAmount قلم اصلی سهم می‌گیرد (نه سرشکن‌سازی سطح‌فاکتور)
   const returnItems = data.items.map((ri) => {
     const inv = invoiceItemMap.get(ri.invoiceItemId)!
     return {
@@ -124,12 +125,11 @@ export async function POST(req: NextRequest) {
       qty: ri.qty,
       unitPrice: inv.unitPrice,
       lineTotal: inv.unitPrice * ri.qty,
+      discountAmount: Math.round((inv.discountAmount * ri.qty) / inv.qty),
       supplierId: inv.supplierId,
       purchaseUnitCost: inv.purchaseUnitCost,
     }
   })
-
-  const returnLineTotal = returnItems.reduce((s, i) => s + i.lineTotal, 0)
 
   // آیا این مرجوعی تمام موجودی فاکتور را تخلیه می‌کند؟
   const allItemsExhausted = invoice.items.every((invItem) => {
@@ -147,7 +147,7 @@ export async function POST(req: NextRequest) {
   }
 
   const split = computeReturnSplit(
-    returnLineTotal,
+    returnItems,
     {
       total: invoice.total,
       customerAmount: invoice.customerAmount,
