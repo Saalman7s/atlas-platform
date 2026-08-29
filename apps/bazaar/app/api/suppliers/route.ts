@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireAdmin, requireSession } from '../products/_helpers'
+import { jsonError, requireSession } from '../products/_helpers'
 
 export async function GET() {
   const user = await requireSession()
@@ -22,11 +22,12 @@ export async function GET() {
 const bodySchema = z.object({ name: z.string().trim().min(1, 'نام فروشنده الزامی است') })
 
 // پیوست ۱-۱: «هنگام import، فروشنده باید انتخاب یا ساخته شود» — findOrCreate بر اساس نام
+// عمداً requireAdmin ندارد: اپراتور غرفهٔ نمایشگاه (نقش OPERATOR) هم باید بتواند تأمین‌کنندهٔ
+// جدید بسازد، چون هایپرمارکت‌ها اغلب تأمین‌کنندهٔ جدید در همان روز نمایشگاه‌اند — هر کاربر
+// واردشده به سازمان کافی است.
 export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const deny = requireAdmin(user)
-  if (deny) return deny
 
   const organizationId = user.organizationId ?? null
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
