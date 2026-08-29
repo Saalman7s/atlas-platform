@@ -40,6 +40,11 @@ interface CardReader {
 
 ### تراکنش پرداخت باید در دیتابیس ثبت شود، جدا از فاکتور
 
+⚠️ **مدل `Payment` مال فاز ۷ است، این‌جا ساخته نمی‌شود.** بلاک زیر پیش‌نویس اولیه بود؛
+نسخهٔ معتبر در [`payments-and-shift.md`](./payments-and-shift.md) بند ۲ است. این فاز فقط
+یک `Payment` با `method = CARD_READER` می‌سازد و فیلدهای `terminalRef`/`cardMask`/
+`rawResponse` را پر می‌کند.
+
 ```prisma
 enum PaymentStatus { PENDING SUCCESS FAILED CANCELLED TIMEOUT UNKNOWN }
 
