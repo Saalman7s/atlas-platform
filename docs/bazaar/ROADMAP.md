@@ -17,7 +17,7 @@
 | **۹** | **داشبورد و گزارش فروش** | [`features/dashboard-and-reports.md`](./features/dashboard-and-reports.md) | 📋 آمادهٔ اجرا |
 | **۱۰** | **انبار و انبارداری** | [`features/inventory.md`](./features/inventory.md) | ✅ تکمیل (`fd49d766`) |
 | **۱۱** | اتصال به کارتخوان شبکه‌ای | [`features/card-reader.md`](./features/card-reader.md) | 📝 پیش‌نویس |
-| **۱۲** | چاپ فیش (نسخهٔ اولیه، بدون کارتخوان) | [`features/receipt-printing.md`](./features/receipt-printing.md) | 📋 آمادهٔ اجرا — دامنه عمداً از فیش ۸ اینچی اصلی کوچک‌تر شد، بند ۱ سند را بخوان |
+| **۱۲** | چاپ فیش — چهار قالب کاغذ (۸ اینچی/۶ اینچی/A5/A4)، اولویت ۸ اینچی | [`features/receipt-printing.md`](./features/receipt-printing.md) | 📋 آمادهٔ اجرا — بدون کارتخوان واقعی (فاز ۱۱)، بند مقدمهٔ سند را بخوان |
 | **۱۳** | ارائه به مشتریان دیگر (vakil-yar، etebar) | — | ⬜ اولویت پایین |
 | **۱۴** | ثبت سریع کالای هایپرمارکت با استعلام از کالاپیکس | [`features/hypermarket-kalapix-lookup.md`](./features/hypermarket-kalapix-lookup.md) | 📋 آمادهٔ اجرا |
 
