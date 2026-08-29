@@ -21,6 +21,12 @@ enum InvoiceStatus {
   CANCELLED
 }
 
+enum ReturnStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+}
+
 enum BarcodeKind {
   UNIT   // بارکد روی خود کالا
   PACK   // بارکد روی جعبه/بسته — packQty تعداد داخل آن
@@ -66,6 +72,7 @@ model Organization {
   sponsorCompanies SponsorCompany[]
   sponsorAgreements SponsorAgreement[]
   sponsorBeneficiaries SponsorBeneficiary[]
+  salesReturns SalesReturn[]
   // پیشوند SKU خودکار برای این سازمان — پیوست ۱: «قابل‌تنظیم به‌ازای هر سازمان»
   skuPrefix     String   @default("BZ-")
 }
@@ -88,6 +95,7 @@ model User {
   organization   Organization? @relation(fields: [organizationId], references: [id])
   createdInvoices Invoice[]
   importBatches   ImportBatch[]
+  createdReturns  SalesReturn[]
 }
 
 model Category {
@@ -171,6 +179,7 @@ model Product {
   invoiceItems   InvoiceItem[]
   importBatchItems ImportBatchItem[]
   supplierCodes  ProductSupplierCode[]
+  salesReturnItems SalesReturnItem[]
 
   // وضعیت «در صف بارکدزنی» ذخیره نمی‌شود — مشتق است: noBarcode=false && بدون هیچ ردیف barcodes
   @@unique([organizationId, nameNormalized])
@@ -198,6 +207,7 @@ model Supplier {
   importBatches  ImportBatch[]
   products       Product[]      // فاز ۴ بند ۲: هر کالا مختص یک تأمین‌کننده
   invoiceItems   InvoiceItem[]  // فاز ۴ بند ۴: اسنپ‌شات تأمین‌کننده روی هر قلم فروش
+  salesReturnItems SalesReturnItem[]
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -340,6 +350,7 @@ model Invoice {
   createdBy      User         @relation(fields: [createdById], references: [id])
   beneficiary    SponsorBeneficiary? @relation(fields: [beneficiaryId], references: [id])
   items          InvoiceItem[]
+  salesReturns   SalesReturn[]
 
   @@unique([organizationId, number])
   @@index([organizationId])
@@ -425,8 +436,55 @@ model InvoiceItem {
   invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   product         Product  @relation(fields: [productId], references: [id])
   supplier        Supplier @relation(fields: [supplierId], references: [id])
+  salesReturnItems SalesReturnItem[]
 
   @@index([invoiceId])
   @@index([productId])
   @@index([supplierId])
+}
+
+model SalesReturn {
+  id               String       @id @default(uuid())
+  organizationId   String
+  number           String
+  invoiceId        String
+  status           ReturnStatus @default(DRAFT)
+  reason           String?
+  refundCustomer   Int          @default(0)
+  refundSponsor    Int          @default(0)
+  reversedDiscount Int          @default(0)
+  eligibleAmount   Int          @default(0)
+  totalAmount      Int          @default(0)
+  createdById      String
+  createdAt        DateTime     @default(now())
+  confirmedAt      DateTime?
+
+  organization     Organization    @relation(fields: [organizationId], references: [id])
+  invoice          Invoice         @relation(fields: [invoiceId], references: [id])
+  createdBy        User            @relation(fields: [createdById], references: [id])
+  items            SalesReturnItem[]
+
+  @@unique([organizationId, number])
+  @@index([invoiceId])
+  @@index([organizationId])
+}
+
+model SalesReturnItem {
+  id               String @id @default(uuid())
+  salesReturnId    String
+  invoiceItemId    String
+  productId        String
+  qty              Int
+  unitPrice        Int
+  lineTotal        Int
+  supplierId       String
+  purchaseUnitCost Int
+
+  salesReturn      SalesReturn @relation(fields: [salesReturnId], references: [id], onDelete: Cascade)
+  invoiceItem      InvoiceItem @relation(fields: [invoiceItemId], references: [id])
+  product          Product     @relation(fields: [productId], references: [id])
+  supplier         Supplier    @relation(fields: [supplierId], references: [id])
+
+  @@index([salesReturnId])
+  @@index([invoiceItemId])
 }
