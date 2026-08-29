@@ -23,7 +23,9 @@
 | [`features/inventory.md`](./features/inventory.md) | فاز ۱۰ — انبار و انبارداری |
 | [`features/hypermarket-kalapix-lookup.md`](./features/hypermarket-kalapix-lookup.md) | فاز ۱۴ — ثبت سریع کالای هایپرمارکت از کالاپیکس |
 | [`features/users-and-permissions.md`](./features/users-and-permissions.md) | فاز ۶ — مدیریت کاربر و دسترسی |
+| [`features/dashboard-and-reports.md`](./features/dashboard-and-reports.md) | فاز ۹ — داشبورد و گزارش فروش، سود ناخالص |
 | [`features/card-reader.md`](./features/card-reader.md) | فاز ۱۱ — کارتخوان شبکه‌ای |
+| [`features/receipt-printing.md`](./features/receipt-printing.md) | فاز ۱۲ — چاپ فیش (نسخهٔ اولیه، بدون کارتخوان) |
 | [`deployment/ONPREM.md`](./deployment/ONPREM.md) | استقرار on-premise |
 | [`notes/pdf-glyph-decoding.md`](./notes/pdf-glyph-decoding.md) | جدول رمزگشایی PDF فروشنده — دانش سخت‌به‌دست‌آمده |
 | [`file-samples/`](./file-samples/) | فاکتورهای نمونهٔ عمده‌فروش |
