@@ -14,7 +14,7 @@
 | **۶** | **مدیریت کاربر و سطوح دسترسی** | [`features/users-and-permissions.md`](./features/users-and-permissions.md) | ✅ تکمیل |
 | **۷** | **روش‌های پرداخت، بستن صندوق و شیفت** | [`features/payments-and-shift.md`](./features/payments-and-shift.md) | ✅ تکمیل (`6b5493b4`) |
 | **۸** | **مدیریت مشتریان و CRM** | — | ⬜ تعریف نشده — کم‌اولویت برای نمایشگاه |
-| **۹** | **داشبورد و گزارش فروش** | [`features/dashboard-and-reports.md`](./features/dashboard-and-reports.md) | 📋 آمادهٔ اجرا |
+| **۹** | **داشبورد و گزارش فروش** | [`features/dashboard-and-reports.md`](./features/dashboard-and-reports.md) | ✅ تکمیل |
 | **۱۰** | **انبار و انبارداری** | [`features/inventory.md`](./features/inventory.md) | ✅ تکمیل (`fd49d766`) |
 | **۱۱** | اتصال به کارتخوان شبکه‌ای | [`features/card-reader.md`](./features/card-reader.md) | 📝 پیش‌نویس |
 | **۱۲** | چاپ فیش — چهار قالب کاغذ (۸ اینچی/۶ اینچی/A5/A4)، اولویت ۸ اینچی | [`features/receipt-printing.md`](./features/receipt-printing.md) | 📋 آمادهٔ اجرا — بدون کارتخوان واقعی (فاز ۱۱)، بند مقدمهٔ سند را بخوان |

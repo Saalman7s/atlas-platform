@@ -16,6 +16,7 @@ export interface MenuItem {
 export const sidebarMenu: MenuItem[] = [
   { title: 'فروش', path: '/pos', icon: 'shop' },
   { title: 'شیفت‌ها', path: '/shifts', icon: 'time' },
+  { title: 'گزارش‌ها', path: '/reports', icon: 'chart-line', roles: ['ADMIN', 'SUPER_ADMIN'] },
   { title: 'محصولات', path: '/products', icon: 'category' },
   { title: 'تخصیص بارکد', path: '/barcode-assign', icon: 'barcode' },
   { title: 'ثبت سریع هایپرمارکت', path: '/products/hypermarket-quick-add', icon: 'basket' },
