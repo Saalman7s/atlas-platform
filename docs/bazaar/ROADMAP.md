@@ -19,6 +19,7 @@
 | **۱۱** | اتصال به کارتخوان شبکه‌ای | [`features/card-reader.md`](./features/card-reader.md) | 📝 پیش‌نویس |
 | **۱۲** | چاپ فیش ۸ اینچی | — | ⬜ تعریف نشده |
 | **۱۳** | ارائه به مشتریان دیگر (vakil-yar، etebar) | — | ⬜ اولویت پایین |
+| **۱۴** | ثبت سریع کالای هایپرمارکت با استعلام از کالاپیکس | [`features/hypermarket-kalapix-lookup.md`](./features/hypermarket-kalapix-lookup.md) | 📋 آمادهٔ اجرا |
 
 ## دامنهٔ فازهای تعریف‌نشده
 
