@@ -19,6 +19,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       items: true,
       // فاز ۵: برگشتی‌های قبلی برای محاسبهٔ موجودی قابل‌برگشت و سهم‌های باقیمانده
       salesReturns: { include: { items: true } },
+      // فاز ۱۲: صفحهٔ چاپ فیش به روش‌های پرداخت نیاز دارد
+      payments: true,
     },
   })
   if (!invoice) return jsonError('فاکتور یافت نشد', 404)
