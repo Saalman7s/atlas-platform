@@ -10,7 +10,7 @@
 | **۲** | بارکدزنی، انواع بارکد، import فاکتور PDF | [`features/barcodes-and-import.md`](./features/barcodes-and-import.md) | ✅ تکمیل |
 | **۳** | قیمت فروش + تقسیم پرداخت با شرکت پشتیبان | [`features/sales-pricing-and-sponsor.md`](./features/sales-pricing-and-sponsor.md) | ✅ تکمیل |
 | **۴** | دسته‌بندی، تأمین‌کنندگان، و تسویه با آن‌ها | [`features/suppliers-and-settlement.md`](./features/suppliers-and-settlement.md) | ✅ تکمیل |
-| **۵** | **مرجوعی و ابطال فاکتور** | [`features/returns.md`](./features/returns.md) | 🚧 در حال اجرا |
+| **۵** | **مرجوعی و ابطال فاکتور** | [`features/returns.md`](./features/returns.md) | ✅ تکمیل |
 | **۶** | **مدیریت کاربر و سطوح دسترسی** | [`features/users-and-permissions.md`](./features/users-and-permissions.md) | ✅ تکمیل |
 | **۷** | **روش‌های پرداخت، بستن صندوق و شیفت** | [`features/payments-and-shift.md`](./features/payments-and-shift.md) | 📋 آمادهٔ اجرا |
 | **۸** | **مدیریت مشتریان و CRM** | — | ⬜ تعریف نشده |
