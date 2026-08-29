@@ -10,6 +10,9 @@ import { ImagesModule } from './images/images.module';
 import { CandidatesModule } from './candidates/candidates.module';
 import { SnappMatchesModule } from './snapp-matches/snapp-matches.module';
 import { SitesModule } from './sites/sites.module';
+import { ScraperSessionsModule } from './scraper-sessions/scraper-sessions.module';
+import { IssuesModule } from './issues/issues.module';
+import { JobsModule } from './jobs/jobs.module';
 
 @Module({
   imports: [
@@ -23,6 +26,9 @@ import { SitesModule } from './sites/sites.module';
     CandidatesModule,
     SnappMatchesModule,
     SitesModule,
+    ScraperSessionsModule,
+    IssuesModule,
+    JobsModule,
   ],
   providers: [StructuredLoggerService],
 })

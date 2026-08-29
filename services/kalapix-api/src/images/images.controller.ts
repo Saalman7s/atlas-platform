@@ -1,13 +1,36 @@
-import { Controller, Get, Post, Body, Query, Res, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  ParseIntPipe,
+  Post,
+  Query,
+  Res,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { ImagesQueryDto } from './dto/images-query.dto';
 import { FetchUrlDto } from './dto/fetch-url.dto';
 import { FetchUrlImgQueryDto } from './dto/fetch-url-img-query.dto';
+import { UnverifiedImagesQueryDto } from './dto/unverified-query.dto';
+import { VerifyImageDto } from './dto/verify-image.dto';
 import { ImagesService } from './images.service';
+
+type UploadedImageFile = { buffer: Buffer; mimetype: string; originalname: string };
 
 @Controller('api/v1/images')
 export class ImagesController {
   constructor(private readonly imagesService: ImagesService) {}
+
+  @Get('unverified')
+  async unverified(@Query() query: UnverifiedImagesQueryDto) {
+    return this.imagesService.listUnverified(query);
+  }
 
   @Get()
   async list(@Query() query: ImagesQueryDto) {
@@ -25,5 +48,25 @@ export class ImagesController {
     if (!result) throw new NotFoundException('دریافت تصویر ناموفق بود');
     res.setHeader('Content-Type', result.mime);
     res.send(result.buffer);
+  }
+
+  @Post(':id/verify')
+  async verify(@Param('id', ParseIntPipe) id: number, @Body() dto: VerifyImageDto) {
+    return this.imagesService.verify(id, dto.action ?? 'verify', dto.barcode);
+  }
+
+  @Post(':id/replace')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: Number(process.env['UPLOAD_MAX_FILE_BYTES'] ?? 10 * 1024 * 1024) },
+    }),
+  )
+  async replace(
+    @Param('id', ParseIntPipe) id: number,
+    @Body('slot') slot: string,
+    @UploadedFile() file?: UploadedImageFile,
+  ) {
+    if (!file) throw new BadRequestException('File field is required');
+    return this.imagesService.replace(id, file, slot ?? '1');
   }
 }

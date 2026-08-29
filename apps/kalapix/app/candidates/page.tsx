@@ -21,109 +21,186 @@ import {
 } from '@atlas/ui'
 import { kalapixRequest } from '@/lib/kalapix-client'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
-import type { KalapixCandidate, PaginatedResult } from '@/lib/types'
+import { ImageZoomDialog } from '@/components/image-zoom-dialog'
+import type { KalapixCandidateGroup, KalapixCandidateItem, PaginatedResult } from '@/lib/types'
 
 const PAGE_SIZE = 24
+const MAX_SELECTED = 2
 
-function CandidateGrid({
-  items,
-  isLoading,
-  isError,
+/** Port of `ui.py`'s `_srcBadge` — classifies a candidate's `sourceType`
+ * into the same three operator-facing buckets Python showed as emoji
+ * badges. Non-selectable rows (`selectable=false`) are the "foreign
+ * sample" preview thumbnails — never a real pick, shown for context only. */
+function classifySource(item: KalapixCandidateItem): { label: string; emoji: string } {
+  if (!item.selectable) return { label: 'نمونه خارجی', emoji: '🌍' }
+  if (item.sourceType === 'snapp') return { label: 'اسنپ', emoji: '🛒' }
+  if (item.sourceType === 'google') return { label: 'گوگل', emoji: '🔍' }
+  return { label: 'ایرانی', emoji: '🇮🇷' }
+}
+
+function googleSearchUrl(barcode: string, productName: string | null): string {
+  const q = productName ? `${barcode} ${productName}` : barcode
+  return `https://www.google.com/search?udm=2&q=${encodeURIComponent(q)}`
+}
+
+function CandidateThumb({
+  item,
+  selected,
+  onToggle,
+  onZoom,
+}: {
+  item: KalapixCandidateItem
+  selected: boolean
+  onToggle?: () => void
+  onZoom: () => void
+}) {
+  const { emoji } = classifySource(item)
+  return (
+    <div
+      className={[
+        'group relative aspect-square rounded-md overflow-hidden bg-muted border-2 transition-colors',
+        onToggle ? 'cursor-pointer' : '',
+        selected ? 'border-primary' : 'border-transparent',
+      ].join(' ')}
+      onClick={onToggle}
+    >
+      {item.imageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={item.imageUrl} alt="" className="size-full object-cover" />
+      ) : (
+        <div className="flex size-full items-center justify-center">
+          <KeenIcon icon="picture" className="text-2xl text-muted-foreground" />
+        </div>
+      )}
+      <span className="absolute top-1 right-1 text-sm leading-none drop-shadow" title={classifySource(item).label}>
+        {emoji}
+      </span>
+      {selected && (
+        <span className="absolute inset-0 flex items-center justify-center bg-primary/20">
+          <KeenIcon icon="verify" className="text-2xl text-primary drop-shadow" />
+        </span>
+      )}
+      <button
+        type="button"
+        className="absolute bottom-1 left-1 rounded bg-black/50 px-1.5 py-0.5 text-[10px] text-white opacity-0 transition-opacity group-hover:opacity-100"
+        onClick={(e) => {
+          e.stopPropagation()
+          onZoom()
+        }}
+      >
+        بزرگ‌نمایی
+      </button>
+    </div>
+  )
+}
+
+function CandidateBlock({
+  group,
+  mode,
+  selected,
+  onToggleSelect,
   onApprove,
   onReject,
   onRevoke,
+  onZoom,
   isPending,
 }: {
-  items: KalapixCandidate[]
-  isLoading: boolean
-  isError: boolean
-  onApprove?: (candidate: KalapixCandidate) => void
-  onReject?: (candidate: KalapixCandidate) => void
-  onRevoke?: (candidate: KalapixCandidate) => void
+  group: KalapixCandidateGroup
+  mode: 'pending' | 'approved'
+  selected: Set<number>
+  onToggleSelect: (barcode: string, item: KalapixCandidateItem) => void
+  onApprove: (barcode: string) => void
+  onReject: (barcode: string) => void
+  onRevoke: (candidateId: number) => void
+  onZoom: (url: string) => void
   isPending: boolean
 }) {
-  if (isLoading) {
-    return (
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="aspect-square w-full rounded-lg" />
-        ))}
-      </div>
-    )
-  }
-
-  if (isError) {
-    return <EmptyState title="دریافت کاندیداها ناموفق بود" description="لطفاً بعداً دوباره تلاش کنید." />
-  }
-
-  if (items.length === 0) {
-    return <EmptyState title="کاندیدایی یافت نشد" />
-  }
+  const counts = group.candidates.reduce(
+    (acc, c) => {
+      const { label } = classifySource(c)
+      acc[label] = (acc[label] ?? 0) + 1
+      return acc
+    },
+    {} as Record<string, number>,
+  )
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-      {items.map((candidate) => (
-        <Card key={candidate.id} className="overflow-hidden">
-          <div className="aspect-square bg-muted flex items-center justify-center overflow-hidden">
-            {candidate.imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={candidate.imageUrl} alt={candidate.barcode} className="size-full object-cover" />
-            ) : (
-              <KeenIcon icon="picture" className="text-3xl text-muted-foreground" />
-            )}
+    <Card className="overflow-hidden">
+      <CardContent className="flex flex-col gap-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <a
+              href={googleSearchUrl(group.barcode, group.productName)}
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono text-sm text-primary hover:underline truncate"
+            >
+              {group.barcode}
+            </a>
+            <span className="text-xs text-muted-foreground truncate">{group.productName ?? '—'}</span>
           </div>
-          <CardContent className="flex flex-col gap-2 p-3">
-            <span className="font-mono text-xs text-foreground truncate">{candidate.barcode}</span>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-muted-foreground truncate">{candidate.productName ?? '—'}</span>
-              <Badge variant="secondary" className="text-[10px] shrink-0">
-                رتبه {candidate.rank}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {Object.entries(counts).map(([label, count]) => (
+              <Badge key={label} variant="secondary" className="text-[10px]">
+                {label}: {count}
               </Badge>
-            </div>
-            {onApprove && onReject && (
-              <div className="flex items-center gap-2 mt-1">
-                <Button size="sm" className="flex-1" disabled={isPending} onClick={() => onApprove(candidate)}>
-                  تأیید
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="flex-1"
-                  disabled={isPending}
-                  onClick={() => onReject(candidate)}
-                >
-                  رد همه
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+          {group.candidates.map((item) =>
+            mode === 'pending' ? (
+              <CandidateThumb
+                key={item.id}
+                item={item}
+                selected={selected.has(item.id)}
+                onToggle={item.selectable ? () => onToggleSelect(group.barcode, item) : undefined}
+                onZoom={() => item.imageUrl && onZoom(item.imageUrl)}
+              />
+            ) : (
+              <div key={item.id} className="flex flex-col gap-1">
+                <CandidateThumb item={item} selected={false} onZoom={() => item.imageUrl && onZoom(item.imageUrl)} />
+                <Button size="sm" variant="outline" disabled={isPending} onClick={() => onRevoke(item.id)}>
+                  لغو تأیید
                 </Button>
               </div>
-            )}
-            {onRevoke && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="mt-1"
-                disabled={isPending}
-                onClick={() => onRevoke(candidate)}
-              >
-                لغو تأیید
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-      ))}
-    </div>
+            ),
+          )}
+        </div>
+
+        {mode === 'pending' && (
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              className="flex-1"
+              disabled={isPending || selected.size === 0}
+              onClick={() => onApprove(group.barcode)}
+            >
+              تأیید ({selected.size}/{MAX_SELECTED})
+            </Button>
+            <Button size="sm" variant="outline" className="flex-1" disabled={isPending} onClick={() => onReject(group.barcode)}>
+              رد همه
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 
 export default function CandidatesPage() {
   const [tab, setTab] = useState<'pending' | 'approved'>('pending')
   const [page, setPage] = useState(1)
+  const [zoomUrl, setZoomUrl] = useState<string | null>(null)
+  const [selections, setSelections] = useState<Record<string, Set<number>>>({})
   const { search, debouncedSearch, setSearch, resetSearch } = useDebouncedSearch()
   const queryClient = useQueryClient()
 
   const pendingQuery = useQuery({
     queryKey: ['kalapix', 'candidates', 'pending', page, debouncedSearch],
     queryFn: () =>
-      kalapixRequest<PaginatedResult<KalapixCandidate>>(
+      kalapixRequest<PaginatedResult<KalapixCandidateGroup>>(
         `candidates?page=${page}&limit=${PAGE_SIZE}${debouncedSearch ? `&search=${encodeURIComponent(debouncedSearch)}` : ''}`,
       ),
     enabled: tab === 'pending',
@@ -133,7 +210,7 @@ export default function CandidatesPage() {
   const approvedQuery = useQuery({
     queryKey: ['kalapix', 'candidates', 'approved', page],
     queryFn: () =>
-      kalapixRequest<PaginatedResult<KalapixCandidate>>(`candidates/approved?page=${page}&limit=${PAGE_SIZE}`),
+      kalapixRequest<PaginatedResult<KalapixCandidateGroup>>(`candidates/approved?page=${page}&limit=${PAGE_SIZE}`),
     enabled: tab === 'approved',
     placeholderData: keepPreviousData,
   })
@@ -142,16 +219,37 @@ export default function CandidatesPage() {
     queryClient.invalidateQueries({ queryKey: ['kalapix', 'candidates'] })
   }
 
+  const toggleSelect = (barcode: string, item: KalapixCandidateItem) => {
+    setSelections((prev) => {
+      const current = new Set(prev[barcode] ?? [])
+      if (current.has(item.id)) {
+        current.delete(item.id)
+      } else {
+        if (current.size >= MAX_SELECTED) {
+          toast.error(`حداکثر ${MAX_SELECTED} تصویر قابل انتخاب است`)
+          return prev
+        }
+        current.add(item.id)
+      }
+      return { ...prev, [barcode]: current }
+    })
+  }
+
   const approveMutation = useMutation({
-    mutationFn: (candidate: KalapixCandidate) =>
+    mutationFn: (barcode: string) =>
       kalapixRequest<{ ok: boolean; error?: string }>('candidates/approve', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ barcode: candidate.barcode, candidateIds: [candidate.id] }),
+        body: JSON.stringify({ barcode, candidateIds: [...(selections[barcode] ?? [])] }),
       }),
-    onSuccess: (result) => {
+    onSuccess: (result, barcode) => {
       if (result.ok) {
         toast.success('تصویر تأیید شد')
+        setSelections((prev) => {
+          const next = { ...prev }
+          delete next[barcode]
+          return next
+        })
         invalidateAll()
       } else {
         toast.error(result.error ?? 'تأیید ناموفق بود')
@@ -161,11 +259,11 @@ export default function CandidatesPage() {
   })
 
   const rejectMutation = useMutation({
-    mutationFn: (candidate: KalapixCandidate) =>
+    mutationFn: (barcode: string) =>
       kalapixRequest<{ ok: boolean }>('candidates/reject', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ barcode: candidate.barcode }),
+        body: JSON.stringify({ barcode }),
       }),
     onSuccess: () => {
       toast.success('کاندیداهای این بارکد رد شدند')
@@ -175,11 +273,11 @@ export default function CandidatesPage() {
   })
 
   const revokeMutation = useMutation({
-    mutationFn: (candidate: KalapixCandidate) =>
+    mutationFn: (candidateId: number) =>
       kalapixRequest<{ ok: boolean }>('candidates/revoke', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ candidateId: candidate.id }),
+        body: JSON.stringify({ candidateId }),
       }),
     onSuccess: () => {
       toast.success('تأیید تصویر لغو شد')
@@ -189,6 +287,7 @@ export default function CandidatesPage() {
   })
 
   const activeQuery = tab === 'pending' ? pendingQuery : approvedQuery
+  const groups = activeQuery.data?.items ?? []
   const total = activeQuery.data?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const isMutating = approveMutation.isPending || rejectMutation.isPending || revokeMutation.isPending
@@ -240,15 +339,34 @@ export default function CandidatesPage() {
           </CardToolbar>
         </CardHeader>
         <CardContent>
-          <CandidateGrid
-            items={activeQuery.data?.items ?? []}
-            isLoading={activeQuery.isLoading}
-            isError={activeQuery.isError}
-            isPending={isMutating}
-            onApprove={tab === 'pending' ? (c) => approveMutation.mutate(c) : undefined}
-            onReject={tab === 'pending' ? (c) => rejectMutation.mutate(c) : undefined}
-            onRevoke={tab === 'approved' ? (c) => revokeMutation.mutate(c) : undefined}
-          />
+          {activeQuery.isLoading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-56 w-full rounded-lg" />
+              ))}
+            </div>
+          ) : activeQuery.isError ? (
+            <EmptyState title="دریافت کاندیداها ناموفق بود" description="لطفاً بعداً دوباره تلاش کنید." />
+          ) : groups.length === 0 ? (
+            <EmptyState title="کاندیدایی یافت نشد" />
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {groups.map((group) => (
+                <CandidateBlock
+                  key={group.barcode}
+                  group={group}
+                  mode={tab}
+                  selected={selections[group.barcode] ?? new Set()}
+                  onToggleSelect={toggleSelect}
+                  onApprove={(barcode) => approveMutation.mutate(barcode)}
+                  onReject={(barcode) => rejectMutation.mutate(barcode)}
+                  onRevoke={(candidateId) => revokeMutation.mutate(candidateId)}
+                  onZoom={setZoomUrl}
+                  isPending={isMutating}
+                />
+              ))}
+            </div>
+          )}
 
           {totalPages > 1 && (
             <div className="flex items-center justify-center gap-2 mt-5">
@@ -275,6 +393,8 @@ export default function CandidatesPage() {
           )}
         </CardContent>
       </Card>
+
+      <ImageZoomDialog src={zoomUrl} onOpenChange={(open) => !open && setZoomUrl(null)} />
     </div>
   )
 }

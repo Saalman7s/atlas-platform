@@ -17,6 +17,7 @@ import {
   Button,
 } from '@atlas/ui'
 import { kalapixRequest } from '@/lib/kalapix-client'
+import { ImageZoomDialog } from '@/components/image-zoom-dialog'
 import type { KalapixImage, PaginatedResult } from '@/lib/types'
 
 const PAGE_SIZE = 24
@@ -25,6 +26,7 @@ export default function ImagesPage() {
   const [page, setPage] = useState(1)
   const [source, setSource] = useState<'all' | 'local' | 'google' | 'snapp'>('all')
   const [verifiedOnly, setVerifiedOnly] = useState(false)
+  const [zoomUrl, setZoomUrl] = useState<string | null>(null)
 
   const query = useQuery({
     queryKey: ['kalapix', 'images', page, source, verifiedOnly],
@@ -96,7 +98,10 @@ export default function ImagesPage() {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
           {items.map((image) => (
             <Card key={image.id} className="overflow-hidden">
-              <div className="aspect-square bg-muted flex items-center justify-center overflow-hidden">
+              <div
+                className="aspect-square bg-muted flex items-center justify-center overflow-hidden cursor-zoom-in"
+                onClick={() => image.imageUrl && setZoomUrl(image.imageUrl)}
+              >
                 {image.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={image.imageUrl} alt={image.barcode} className="size-full object-cover" />
@@ -138,6 +143,8 @@ export default function ImagesPage() {
           </Button>
         </div>
       )}
+
+      <ImageZoomDialog src={zoomUrl} onOpenChange={(open) => !open && setZoomUrl(null)} />
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import type { Page } from 'playwright';
 import { withPage, DEFAULT_USER_AGENT } from '@atlas/scraper';
 import { parseBertinaWebUrls, parseBertinaImages, isBlacklistedImageSrc, type BertinaImageResult } from './bertina-core';
+import { scraperSessionStore } from '../scraper-sessions';
 
 const HEADERS: Record<string, string> = {
   'User-Agent': DEFAULT_USER_AGENT,
@@ -14,10 +15,15 @@ async function fetchBertinaSearch(query: string, type?: 'images'): Promise<strin
     const url = new URL('https://search.bertina.ir/search');
     url.searchParams.set('q', query);
     if (type) url.searchParams.set('type', type);
+    const headers = { ...HEADERS };
+    const cookies = await scraperSessionStore.load('bertina.ir').catch(() => null);
+    if (cookies?.length) {
+      headers['Cookie'] = cookies.map((c) => `${c.name}=${c.value}`).join('; ');
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), SEARCH_TIMEOUT_MS);
     try {
-      const resp = await fetch(url.toString(), { headers: HEADERS, signal: controller.signal });
+      const resp = await fetch(url.toString(), { headers, signal: controller.signal });
       if (resp.status !== 200) return null;
       return await resp.text();
     } finally {
@@ -35,7 +41,12 @@ export async function searchBertinaWeb(query: string, maxResults = 10): Promise<
   return parseBertinaWebUrls(html, maxResults);
 }
 
-/** Image search (needs an authenticated Bertina session — falls back to `[]`, not to web search). Port of `search_bertina_images`. */
+/**
+ * Image search — needs an authenticated Bertina session, seeded into
+ * `scraperSessionStore` for domain `bertina.ir` via kalapix-api's admin
+ * reset/reseed endpoint; falls back to `[]` (not to web search) if no
+ * session is stored, same as Python. Port of `search_bertina_images`.
+ */
 export async function searchBertinaImages(query: string, maxResults = 10): Promise<BertinaImageResult[]> {
   const html = await fetchBertinaSearch(query, 'images');
   if (!html) return [];

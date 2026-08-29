@@ -1,6 +1,7 @@
 import type { Page } from 'playwright';
 import { withPage } from '@atlas/scraper';
 import { isValidImageUrl } from './google-images-core';
+import { scraperSessionStore } from '../scraper-sessions';
 
 const BLOCKED_ROUTE_DOMAINS = [
   'doubleclick.net', 'google-analytics.com', 'googletagmanager.com', 'facebook.com', 'twitter.com',
@@ -45,11 +46,13 @@ async function extractGoogleImageUrls(page: Page): Promise<string[]> {
  * `playwright_fetcher.search_google_images_playwright`, the only path
  * `image_dispatcher.py` actually calls (the plain-`requests` fallback that
  * used to live alongside it in `image_dispatcher._get_session()` relied on
- * a mounted Firefox cookie jar, which this migration deliberately does not
- * replicate — see `@atlas/scraper`'s SessionStore for the replacement).
+ * a mounted Firefox cookie jar, which this migration replaces with
+ * `scraperSessionStore` — seeded via kalapix-api's admin reset/reseed
+ * endpoint if Google starts blocking cookie-less requests).
  */
 export async function searchGoogleImagesPlaywright(query: string, maxResults = 10): Promise<string[]> {
   try {
+    const cookies = (await scraperSessionStore.load('google.com').catch(() => null)) ?? undefined;
     return await withPage(
       async (page) => {
         await page.route('**/*', (route) => {
@@ -72,6 +75,7 @@ export async function searchGoogleImagesPlaywright(query: string, maxResults = 1
       {
         userAgent:
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        cookies,
       },
     );
   } catch {

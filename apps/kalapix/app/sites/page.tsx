@@ -116,10 +116,12 @@ export default function SitesPage() {
   const [editForm, setEditForm] = useState<SiteFormState>(EMPTY_FORM)
   const [testResults, setTestResults] = useState<Record<number, KalapixSiteTestResult>>({})
   const fileInputRefs = useRef<Record<number, HTMLInputElement | null>>({})
+  const importFileInputRefs = useRef<Record<number, HTMLInputElement | null>>({})
 
   const sitesQuery = useQuery({
     queryKey: ['kalapix', 'sites'],
     queryFn: () => kalapixRequest<KalapixSite[]>('sites'),
+    refetchInterval: 30_000,
   })
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['kalapix', 'sites'] })
@@ -207,6 +209,24 @@ export default function SitesPage() {
     },
     onSuccess: () => {
       toast.success('عکس پیش‌فرض تنظیم شد')
+      invalidate()
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const importExcelMutation = useMutation({
+    mutationFn: async ({ id, file }: { id: number; file: File }) => {
+      const body = new FormData()
+      body.append('file', file)
+      const response = await fetch(`/api/kalapix/sites/${id}/import`, { method: 'POST', body })
+      const payload = (await response.json()) as
+        | { error: string }
+        | { added: number; updated: number; skipped: number; errors: string[] }
+      if (!response.ok || 'error' in payload) throw new Error('error' in payload ? payload.error : 'وارد کردن ناموفق بود')
+      return payload
+    },
+    onSuccess: (result) => {
+      toast.success(`اکسل وارد شد: ${result.added} جدید، ${result.updated} به‌روزرسانی${result.errors.length ? `، ${result.errors.length} خطا` : ''}`)
       invalidate()
     },
     onError: (error: Error) => toast.error(error.message),
@@ -314,6 +334,27 @@ export default function SitesPage() {
                           onChange={(e) => {
                             const file = e.target.files?.[0]
                             if (file) placeholderMutation.mutate({ id: site.id, file })
+                            e.target.value = ''
+                          }}
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={importExcelMutation.isPending}
+                          onClick={() => importFileInputRefs.current[site.id]?.click()}
+                        >
+                          وارد کردن اکسل فروشگاه
+                        </Button>
+                        <input
+                          ref={(el) => {
+                            importFileInputRefs.current[site.id] = el
+                          }}
+                          type="file"
+                          accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0]
+                            if (file) importExcelMutation.mutate({ id: site.id, file })
                             e.target.value = ''
                           }}
                         />

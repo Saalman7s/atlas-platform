@@ -12,7 +12,9 @@ import { runMatcher } from './ingest/matcher';
 import { optimizeImageById } from './ingest/optimize';
 import { detectDuplicates } from './ingest/deduplicate';
 import { fetchCandidatesForBarcode } from './dispatcher/dispatcher';
-import { fetchForBarcode, searchAndMatch, bulkCacheWcPrices, syncSnappProducts } from './fetchers/snapp';
+import { fetchForBarcode, searchAndMatch, bulkCacheWcPrices, syncSnappProducts, fetchMissingSnappImages } from './fetchers/snapp';
+import { runImageFetchForSite, runWecoboxBulkApproval } from './fetchers/image-fetch-site';
+import { categorizeSiteProducts } from './taxonomy/categorization';
 import { prisma } from './prisma';
 
 const envCandidates = [
@@ -112,6 +114,16 @@ async function processSyncJob(job: Job): Promise<unknown> {
     log('Worker:sync', 'pre-check complete', { jobId: job.id, siteId, ...result });
     return result;
   }
+  if (job.name === 'categorize-products') {
+    // Port of the on-demand categorization trigger (product_categorizer.py's
+    // categorize_site_products) — see taxonomy/categorization.ts. WRITES
+    // live product categories to WooCommerce; only enqueued when the API
+    // endpoint that starts it is called with explicit user go-ahead.
+    const { siteId, limit } = job.data as { siteId: number; limit?: number };
+    const result = await categorizeSiteProducts(siteId, limit ?? 0);
+    log('Worker:sync', 'categorization complete', { jobId: job.id, siteId, ...result });
+    return result;
+  }
   throw new Error(`Unknown job name for sync queue: ${job.name}`);
 }
 
@@ -148,6 +160,29 @@ async function processFetchJob(job: Job): Promise<unknown> {
     }
     return { queued: withoutImage.length };
   }
+  if (job.name === 'fetch-missing-for-site') {
+    // Port of the on-demand `POST /api/sync/{id}/image-fetch` trigger
+    // (dashboard/api.py) — site-scoped version of 'fetch-missing-images'
+    // above, with force/iranianOnly/maxProducts support. See
+    // fetchers/image-fetch-site.ts for the product-selection queries.
+    const { siteId, maxProducts, force, iranianOnly } = job.data as {
+      siteId: number;
+      maxProducts?: number;
+      force?: boolean;
+      iranianOnly?: boolean;
+    };
+    const result = await runImageFetchForSite(fetchQueue, siteId, { maxProducts, force, iranianOnly });
+    log('Worker:fetch', 'site image-fetch complete', { jobId: job.id, siteId, ...result });
+    return result;
+  }
+  if (job.name === 'wecobox-bulk-approve') {
+    // Port of the on-demand `POST /api/sync/{id}/wecobox-bulk-approval`
+    // trigger — see fetchers/image-fetch-site.ts's runWecoboxBulkApproval.
+    const { siteId, limit } = job.data as { siteId: number; limit?: number };
+    const result = await runWecoboxBulkApproval(siteId, limit ?? 0);
+    log('Worker:fetch', 'wecobox bulk approval complete', { jobId: job.id, siteId, ...result });
+    return result;
+  }
   throw new Error(`Unknown job name for fetch queue: ${job.name}`);
 }
 
@@ -172,6 +207,15 @@ async function processSnappJob(job: Job): Promise<unknown> {
   if (job.name === 'sync-snapp-products') {
     const { siteId } = job.data as { siteId: number };
     return syncSnappProducts(siteId);
+  }
+  if (job.name === 'fetch-missing-for-site') {
+    // Port of the on-demand `POST /api/sync/{id}/snapp-fetch` trigger —
+    // site-scoped name+price bulk match, see fetchers/snapp.ts's
+    // fetchMissingSnappImages (port of snapp_fetcher.fetch_missing_images).
+    const { siteId, limit } = job.data as { siteId: number; limit?: number };
+    const result = await fetchMissingSnappImages(siteId, { limit: limit ?? 0 });
+    log('Worker:snapp', 'site snapp-fetch complete', { jobId: job.id, siteId, ...result });
+    return result;
   }
   if (job.name === 'sync-snapp-products-all-sites') {
     // Fan-out for the repeatable watcher — one 'sync-snapp-products' job per active site.

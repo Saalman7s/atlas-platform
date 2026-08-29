@@ -25,6 +25,7 @@
   "dependencies": {
     "@atlas/nestjs": "workspace:*",
     "@atlas/crypto": "workspace:*",
+    "@atlas/scraper": "workspace:*",
     "@atlas/jobs": "workspace:*",
     "@atlas/database": "workspace:*",
     "@atlas/persian-text": "workspace:*",

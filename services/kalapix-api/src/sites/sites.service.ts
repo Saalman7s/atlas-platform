@@ -2,11 +2,19 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { WooCommerceClient, WordPressClient } from '@atlas/woocommerce';
 import { PrismaService } from '../prisma/prisma.service';
 import { QueuesService } from '../queues/queues.service';
-import { QUEUE_SYNC } from '../queues/queues.constants';
+import { QUEUE_SYNC, QUEUE_FETCH, QUEUE_SNAPP } from '../queues/queues.constants';
 import { CreateSiteDto } from './dto/create-site.dto';
 import { UpdateSiteDto } from './dto/update-site.dto';
+import { TestConnectionDto } from './dto/test-connection.dto';
+import { ImageFetchDto } from './dto/image-fetch.dto';
+import { LimitDto } from './dto/limit-query.dto';
 import { decryptSecret, encryptSecret, toSitePublic } from './site-credentials.util';
 import { importStoreExcel } from './import-store-excel';
+
+const IMAGE_FETCH_JOB_ID = (siteId: number) => `image-fetch-site-${siteId}`;
+const SNAPP_FETCH_JOB_ID = (siteId: number) => `snapp-fetch-site-${siteId}`;
+const WECOBOX_APPROVE_JOB_ID = (siteId: number) => `wecobox-approve-site-${siteId}`;
+const CATEGORIZE_JOB_ID = (siteId: number) => `categorize-products-site-${siteId}`;
 
 type UploadedImageFile = { buffer: Buffer; mimetype: string; originalname: string };
 
@@ -108,14 +116,53 @@ export class SitesService {
     return result;
   }
 
+  /**
+   * Port of `_test_conn_direct` (dashboard/api.py) — tests WC/WP
+   * credentials straight from the add-site form fields, before any site
+   * row exists yet (distinct from `testConnection(id)` above, which needs
+   * a persisted site). Nothing is written to `operation_logs` since there
+   * is no site to attribute it to.
+   */
+  async testConnectionForm(dto: TestConnectionDto) {
+    let wpUrl = dto.wpUrl.replace(/\/+$/, '');
+    if (!/^https?:\/\//.test(wpUrl)) wpUrl = `https://${wpUrl}`;
+
+    const result = {
+      wc: { ok: false, msg: 'تنظیم نشده' },
+      wp: { ok: false, msg: 'تنظیم نشده' },
+    };
+
+    if (dto.wcKey && dto.wcSecret) {
+      const wc = new WooCommerceClient({ wpUrl, wcKey: dto.wcKey, wcSecret: dto.wcSecret });
+      result.wc = await wc.testConnection();
+    }
+
+    if (dto.wpUser && dto.wpAppPassword) {
+      const wp = new WordPressClient({ wpUrl, wpUser: dto.wpUser, wpAppPassword: dto.wpAppPassword });
+      result.wp = await wp.testConnection();
+    }
+
+    return result;
+  }
+
+  /** Port of `GET /api/log/{site_id}` — last N operation-log rows for one site. */
+  async getLog(siteId: number, limit = 50) {
+    await this.getSiteOrThrow(siteId);
+    return this.prisma.operationLog.findMany({
+      where: { siteId },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+    });
+  }
+
   /** Enqueues a full-site sync — the 'sync-site' job fans out one
    * 'sync-product' job per store_product in services/kalapix-worker. */
-  async enqueueSiteSync(siteId: number): Promise<{ ok: boolean; jobId: string | undefined }> {
+  async enqueueSiteSync(siteId: number): Promise<{ ok: boolean; jobId: string | undefined; queue: string }> {
     await this.getSiteOrThrow(siteId);
     const job = await this.queues
       .getQueue(QUEUE_SYNC)
       .add('sync-site', { siteId }, { jobId: `sync-site-${siteId}-${Date.now()}` });
-    return { ok: true, jobId: job.id };
+    return { ok: true, jobId: job.id, queue: QUEUE_SYNC };
   }
 
   /** Port of sync_engine.py's detect_outdated() — marks 'uploaded' rows
@@ -155,12 +202,159 @@ export class SitesService {
   /** Enqueues a WooCommerce reconciliation pass — pages through every WC
    * product, so it runs in services/kalapix-worker rather than blocking
    * the API request (port of sync_engine.py's pre_check_wc_images()). */
-  async enqueuePreCheck(siteId: number): Promise<{ ok: boolean; jobId: string | undefined }> {
+  async enqueuePreCheck(siteId: number): Promise<{ ok: boolean; jobId: string | undefined; queue: string }> {
     await this.getSiteOrThrow(siteId);
     const job = await this.queues
       .getQueue(QUEUE_SYNC)
       .add('pre-check', { siteId }, { jobId: `pre-check-${siteId}-${Date.now()}` });
-    return { ok: true, jobId: job.id };
+    return { ok: true, jobId: job.id, queue: QUEUE_SYNC };
+  }
+
+  /**
+   * Port of `POST /api/sync/{id}/image-fetch` — enqueues the site-scoped
+   * fetch job (see kalapix-worker's `fetch` queue, job name
+   * 'fetch-missing-for-site' / `runImageFetchForSite`). Uses a deterministic
+   * jobId (no timestamp) so a repeat call while one is still running just
+   * returns the same in-flight job instead of double-processing, and so
+   * `cancelFetchJobs` below can find it without needing a separate
+   * site→job registry.
+   */
+  async enqueueImageFetch(siteId: number, dto: ImageFetchDto): Promise<{ ok: boolean; jobId: string | undefined; queue: string }> {
+    await this.getSiteOrThrow(siteId);
+    const job = await this.queues.getQueue(QUEUE_FETCH).add(
+      'fetch-missing-for-site',
+      { siteId, maxProducts: dto.maxProducts ?? 0, force: dto.force ?? false, iranianOnly: dto.iranianOnly ?? false },
+      { jobId: IMAGE_FETCH_JOB_ID(siteId) },
+    );
+    return { ok: true, jobId: job.id, queue: QUEUE_FETCH };
+  }
+
+  /** Port of `POST /api/sync/{id}/snapp-fetch` — see kalapix-worker's `snapp`
+   * queue, job name 'fetch-missing-for-site' / `fetchMissingSnappImages`. */
+  async enqueueSnappFetch(siteId: number, dto: LimitDto): Promise<{ ok: boolean; jobId: string | undefined; queue: string }> {
+    await this.getSiteOrThrow(siteId);
+    const job = await this.queues
+      .getQueue(QUEUE_SNAPP)
+      .add('fetch-missing-for-site', { siteId, limit: dto.limit ?? 0 }, { jobId: SNAPP_FETCH_JOB_ID(siteId) });
+    return { ok: true, jobId: job.id, queue: QUEUE_SNAPP };
+  }
+
+  /** Port of `POST /api/sync/{id}/wecobox-bulk-approval` — see
+   * kalapix-worker's `fetch` queue, job name 'wecobox-bulk-approve' /
+   * `runWecoboxBulkApproval`. */
+  async enqueueWecoboxBulkApproval(siteId: number, dto: LimitDto): Promise<{ ok: boolean; jobId: string | undefined; queue: string }> {
+    await this.getSiteOrThrow(siteId);
+    const job = await this.queues
+      .getQueue(QUEUE_FETCH)
+      .add('wecobox-bulk-approve', { siteId, limit: dto.limit ?? 0 }, { jobId: WECOBOX_APPROVE_JOB_ID(siteId) });
+    return { ok: true, jobId: job.id, queue: QUEUE_FETCH };
+  }
+
+  /**
+   * Port of `product_categorizer.py`'s `categorize_site_products` trigger —
+   * see kalapix-worker's `sync` queue, job name 'categorize-products'.
+   * ⚠️ WRITES live product categories to WooCommerce (rate-limited,
+   * retried) — this must only ever be invoked with the user's explicit
+   * go-ahead for that specific run, same as `sync_category_tree_to_wc`
+   * would be. Building/exposing this endpoint is not itself permission to
+   * call it against a real site.
+   */
+  async enqueueCategorizeProducts(siteId: number, dto: LimitDto): Promise<{ ok: boolean; jobId: string | undefined; queue: string }> {
+    await this.getSiteOrThrow(siteId);
+    const job = await this.queues
+      .getQueue(QUEUE_SYNC)
+      .add('categorize-products', { siteId, limit: dto.limit ?? 0 }, { jobId: CATEGORIZE_JOB_ID(siteId) });
+    return { ok: true, jobId: job.id, queue: QUEUE_SYNC };
+  }
+
+  /**
+   * Read-only dry-run coverage estimate — port of the spirit of
+   * `plan_wc_sync` (no writes anywhere, local DB only): for a site's
+   * WC-published products (`wpProductId > 0`), how many barcodes already
+   * have a resolved+mappable category in `product_sources`/`taxonomy_maps`
+   * from a previous categorization run, without querying any external
+   * site or WooCommerce live.
+   */
+  async categorizationCoverage(siteId: number): Promise<{ eligible: number; alreadyResolved: number; mappable: number }> {
+    await this.getSiteOrThrow(siteId);
+
+    const eligible = await this.prisma.storeProduct.count({ where: { siteId, wpProductId: { gt: 0 } } });
+
+    const rows = await this.prisma.$queryRaw<{ count: bigint }[]>`
+      SELECT COUNT(DISTINCT sp.barcode) AS count
+      FROM store_products sp
+      WHERE sp."siteId" = ${siteId} AND sp."wpProductId" > 0
+        AND EXISTS (
+          SELECT 1 FROM product_sources ps
+          WHERE ps.barcode = sp.barcode AND ps."categoryPath" != ''
+        )
+    `;
+    const alreadyResolved = Number(rows[0]?.count ?? 0);
+
+    const mappableRows = await this.prisma.$queryRaw<{ count: bigint }[]>`
+      SELECT COUNT(DISTINCT sp.barcode) AS count
+      FROM store_products sp
+      JOIN product_sources ps ON ps.barcode = sp.barcode AND ps."categoryPath" != ''
+      JOIN taxonomy_terms tt ON tt."fullPath" = ps."categoryPath" AND tt.kind = 'category'
+      JOIN taxonomy_maps tm ON tm."taxonomyTermId" = tt.id AND tm."siteId" = ${siteId} AND tm.kind = 'category'
+      WHERE sp."siteId" = ${siteId} AND sp."wpProductId" > 0
+    `;
+    const mappable = Number(mappableRows[0]?.count ?? 0);
+
+    return { eligible, alreadyResolved, mappable };
+  }
+
+  /**
+   * Port of `POST /api/sync/{id}/cancel` — Python's version cancelled
+   * whatever single job its in-process job_manager currently had running
+   * for this site_id (any type). BullMQ jobs here aren't tracked by a
+   * central per-site registry, so this cancels specifically the three
+   * deterministic-jobId bulk fetch triggers above (the ones this
+   * cancel endpoint's siblings in Python's same code block start) — not
+   * an arbitrary job for the site. `sync`/`pre-check` jobs (timestamped
+   * jobIds) are cancelled individually via `POST /api/v1/jobs/:queue/:id/cancel`.
+   */
+  async cancelFetchJobs(
+    siteId: number,
+  ): Promise<{ cancelled: string[]; stillRunning: string[]; alreadyFinished: string[]; notFound: string[] }> {
+    await this.getSiteOrThrow(siteId);
+    const candidates: { label: string; queue: string; jobId: string }[] = [
+      { label: 'image-fetch', queue: QUEUE_FETCH, jobId: IMAGE_FETCH_JOB_ID(siteId) },
+      { label: 'snapp-fetch', queue: QUEUE_SNAPP, jobId: SNAPP_FETCH_JOB_ID(siteId) },
+      { label: 'wecobox-bulk-approval', queue: QUEUE_FETCH, jobId: WECOBOX_APPROVE_JOB_ID(siteId) },
+      { label: 'categorize-products', queue: QUEUE_SYNC, jobId: CATEGORIZE_JOB_ID(siteId) },
+    ];
+
+    const cancelled: string[] = [];
+    const stillRunning: string[] = [];
+    const alreadyFinished: string[] = [];
+    const notFound: string[] = [];
+
+    for (const c of candidates) {
+      const job = await this.queues.getQueue(c.queue).getJob(c.jobId);
+      if (!job) {
+        notFound.push(c.label);
+        continue;
+      }
+      const state = await job.getState();
+      if (state === 'active') {
+        stillRunning.push(c.label);
+        continue;
+      }
+      // Only 'waiting'/'delayed' jobs are meaningfully cancellable — a
+      // completed/failed job's record is left alone (a client may still
+      // want to poll its result via GET /api/v1/jobs/:queue/:id) rather
+      // than being silently deleted just because it matched this site's
+      // deterministic jobId.
+      if (state === 'completed' || state === 'failed') {
+        alreadyFinished.push(c.label);
+        continue;
+      }
+      await job.remove();
+      cancelled.push(c.label);
+    }
+
+    return { cancelled, stillRunning, alreadyFinished, notFound };
   }
 
   /** Port of placeholder_manager.py's set_site_placeholder_bytes(). */

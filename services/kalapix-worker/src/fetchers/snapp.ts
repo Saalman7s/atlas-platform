@@ -320,6 +320,79 @@ export async function bulkCacheWcPrices(siteId: number, limit = 500): Promise<{ 
   return { cached, total: storeProducts.length };
 }
 
+export type SnappBulkFetchOptions = { limit?: number; delayMs?: number; minScore?: number };
+export type SnappBulkFetchResult = { total: number; matched: number; notFound: number; error: number };
+
+/**
+ * Bulk name+price match for a site's still-unmatched products — port of
+ * `snapp_fetcher.fetch_missing_images` (the `search_and_match` strategy
+ * branch; the dry_run/CLI-preview branch is not ported, this always writes).
+ * Runs sequentially with a delay between requests (matching Python's
+ * `time.sleep(delay)`) rather than fanning out in parallel, since Snapp's
+ * search API is the same one `fetchForBarcode`/UI matching hit — bursting
+ * it in parallel risks rate-limiting the shared endpoint.
+ */
+export async function fetchMissingSnappImages(siteId: number, opts: SnappBulkFetchOptions = {}): Promise<SnappBulkFetchResult> {
+  const { limit = 0, delayMs = 800, minScore = 0.45 } = opts;
+
+  const site = await prisma.site.findUnique({ where: { id: siteId } });
+  const lat = site?.snappLat || DEFAULT_LAT;
+  const long = site?.snappLong || DEFAULT_LONG;
+
+  const rows = await prisma.$queryRaw<{ id: number; barcode: string; name: string; livePrice: number }[]>`
+    SELECT sp.id, sp.barcode, sp.name, COALESCE(sp."livePrice", 0) as "livePrice"
+    FROM store_products sp
+    WHERE LENGTH(sp.barcode) = 13
+      AND sp."livePrice" BETWEEN 5000 AND 5000000
+      AND sp."siteId" = ${siteId}
+      AND NOT EXISTS (SELECT 1 FROM snapp_matches sm WHERE sm."storeProductId" = sp.id)
+      AND sp.name NOT LIKE '%سیگار%' AND sp.name NOT LIKE '%سيگار%'
+      AND sp.name NOT LIKE '%کابل%' AND sp.name NOT LIKE '%جوراب%'
+    ORDER BY
+      (CASE WHEN EXISTS (
+        SELECT 1 FROM images i WHERE i.barcode = sp.barcode AND i.verified = true AND i."isDuplicate" = false
+      ) THEN 1 ELSE 0 END) ASC,
+      RANDOM()
+  `;
+
+  const total = rows.length;
+  const picked = limit > 0 ? rows.slice(0, limit) : rows;
+  if (!picked.length) return { total: 0, matched: 0, notFound: 0, error: 0 };
+
+  let matched = 0;
+  let notFound = 0;
+  let error = 0;
+
+  for (let i = 0; i < picked.length; i++) {
+    const row = picked[i]!;
+    try {
+      const snapp = await searchAndMatch(row.name, row.livePrice, lat, long);
+      if (!snapp || snapp.matchScore < minScore) {
+        notFound++;
+      } else {
+        await saveSnappMatch(
+          row.barcode,
+          {
+            id: snapp.id,
+            title: snapp.title,
+            brand_title: snapp.brandTitle,
+            category_title: snapp.categoryTitle,
+            images: [{ main: snapp.imageUrl }],
+          },
+          snapp.matchScore,
+          'search_api',
+        );
+        matched++;
+      }
+    } catch {
+      error++;
+    }
+    if (i < picked.length - 1 && delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+
+  return { total, matched, notFound, error };
+}
+
 /**
  * Syncs WooCommerce for store products whose (verified) image came from
  * Snapp — port of `sync_snapp_products`, delegating to the already-ported

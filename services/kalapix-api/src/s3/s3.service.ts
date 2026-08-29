@@ -49,4 +49,19 @@ export class KalapixS3Service {
       contentType,
     });
   }
+
+  /** Reads an existing object back into memory — used when an image is copied to a new slot (e.g. the replace "swap" path). */
+  async downloadBuffer(storageKey: string): Promise<Buffer | null> {
+    if (!storageKey || storageKey === 'MISSING') return null;
+    try {
+      const stream = await this.client.download(KALAPIX_IMAGES_BUCKET, storageKey);
+      const chunks: Buffer[] = [];
+      for await (const chunk of stream) {
+        chunks.push(chunk as Buffer);
+      }
+      return Buffer.concat(chunks);
+    } catch {
+      return null;
+    }
+  }
 }

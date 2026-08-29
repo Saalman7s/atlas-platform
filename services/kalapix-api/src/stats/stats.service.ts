@@ -26,6 +26,7 @@ export class StatsService {
       issues,
       recentLog,
       sites,
+      snappStats,
     ] = await Promise.all([
       this.prisma.image.count({ where: { isDuplicate: false } }),
       this.prisma.image.count({ where: { isDuplicate: false, source: 'local' } }),
@@ -57,6 +58,7 @@ export class StatsService {
         take: 30,
       }),
       this.getSites(),
+      this.getSnappStats(),
     ]);
 
     const totalProducts = Number(totalProductsRows[0]?.count ?? 0);
@@ -78,7 +80,20 @@ export class StatsService {
       issues,
       recentLog,
       imageCandidatesPending,
+      snappPending: snappStats.pending,
+      snappConfirmed: snappStats.confirmed,
+      snappTotal: snappStats.total,
     };
+  }
+
+  /** Port of `SnappMatchRepo.get_stats()` (database.py) — folded into `/api/v1/stats` like the Python `_dash_data()` did, rather than kept as the dead standalone `/api/snapp/stats` route. */
+  private async getSnappStats() {
+    const [total, pending, confirmed] = await Promise.all([
+      this.prisma.snappMatch.count(),
+      this.prisma.snappMatch.count({ where: { status: 'pending' } }),
+      this.prisma.snappMatch.count({ where: { status: 'confirmed' } }),
+    ]);
+    return { total, pending, confirmed };
   }
 
   /**

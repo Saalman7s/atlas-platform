@@ -133,6 +133,7 @@ async function main() {
     await migrateProcessingState(sqlite, prisma)
     await migrateWpSyncLog(sqlite, prisma)
     await migrateCategoryTree(sqlite, prisma)
+    await migrateProductSources(sqlite, prisma)
     await normalizeBrands(sqlite, prisma, productIdRemap)
 
     console.log('\n✅ مهاجرت کامل شد.')
@@ -656,12 +657,14 @@ async function migrateWpSyncLog(db: Database.Database, prisma: PrismaClient) {
 
 interface CategoryTreeRow {
   id: number
-  title: string
+  name_fa: string
+  raw_title: string
   slug: string
+  full_path: string
   parent_id: number | null
   level: number
+  source: string
   source_url: string
-  raw_title?: string
 }
 
 interface CategoryMapRow {
@@ -672,7 +675,7 @@ interface CategoryMapRow {
   wc_category_name: string  // نام واقعی ستون در SQLite
 }
 
-async function migrateCategoryTree(db: Database.Database, prisma: PrismaClient) {
+export async function migrateCategoryTree(db: Database.Database, prisma: PrismaClient) {
   if (!tableExists(db, 'category_tree')) {
     console.log('category_tree: جدول موجود نیست، رد شد (بعداً از ووکوباکس import می‌شود)')
     return
@@ -682,20 +685,21 @@ async function migrateCategoryTree(db: Database.Database, prisma: PrismaClient) 
   console.log(`category_tree: ${treeRows.length} ردیف → taxonomy_terms (kind=category)`)
 
   for (const r of treeRows) {
+    const data = {
+      kind: 'category',
+      parentId: r.parent_id ?? null,
+      nameFa: r.name_fa,
+      rawTitle: r.raw_title || r.name_fa,
+      slug: r.slug,
+      fullPath: r.full_path,
+      level: r.level,
+      source: r.source || 'wecobox',
+      sourceUrl: r.source_url ?? '',
+    }
     await prisma.taxonomyTerm.upsert({
       where: { id: r.id },
-      create: {
-        id: r.id,
-        kind: 'category',
-        parentId: r.parent_id ?? null,
-        nameFa: r.title,
-        rawTitle: r.raw_title ?? r.title,
-        slug: r.slug,
-        level: r.level,
-        source: 'wecobox',
-        sourceUrl: r.source_url ?? '',
-      },
-      update: {},
+      create: { id: r.id, ...data },
+      update: data,
     })
   }
   await resetSequence(prisma as unknown as PrismaClient, 'taxonomy_terms')
@@ -716,6 +720,54 @@ async function migrateCategoryTree(db: Database.Database, prisma: PrismaClient) 
     skipDuplicates: true,
   })
   await resetSequence(prisma as unknown as PrismaClient, 'taxonomy_maps')
+}
+
+// ---------------------------------------------------------------------------
+// product_sources → ProductSource (کش provenance خام هر بارکد/منبع مستقیم —
+// عمداً مستقل از تاکسونومی، طبق یادداشت ROADMAP.md)
+// ---------------------------------------------------------------------------
+
+interface ProductSourceRow {
+  id: number
+  barcode: string
+  site: string
+  raw_name: string
+  raw_category: string
+  category_path: string
+  brand: string
+  image_url: string
+  product_url: string
+  fetched_at: string
+}
+
+export async function migrateProductSources(db: Database.Database, prisma: PrismaClient) {
+  if (!tableExists(db, 'product_sources')) {
+    console.log('product_sources: جدول موجود نیست، رد شد')
+    return
+  }
+
+  const rows = db.prepare('SELECT * FROM product_sources').all() as ProductSourceRow[]
+  console.log(`product_sources: ${rows.length} ردیف → product_sources`)
+
+  for (const r of rows) {
+    const data = {
+      barcode: r.barcode,
+      site: r.site,
+      rawName: r.raw_name ?? '',
+      rawCategory: r.raw_category ?? '',
+      categoryPath: r.category_path ?? '',
+      brand: r.brand ?? '',
+      imageUrl: r.image_url ?? '',
+      productUrl: r.product_url ?? '',
+      fetchedAt: nullDateTime(r.fetched_at) ?? new Date(),
+    }
+    await prisma.productSource.upsert({
+      where: { barcode_site: { barcode: r.barcode, site: r.site } },
+      create: { id: r.id, ...data },
+      update: data,
+    })
+  }
+  await resetSequence(prisma as unknown as PrismaClient, 'product_sources')
 }
 
 // ---------------------------------------------------------------------------
@@ -778,7 +830,15 @@ async function normalizeBrands(
 // اجرا
 // ---------------------------------------------------------------------------
 
-main().catch((err) => {
-  console.error('خطا در مهاجرت:', err)
-  process.exit(1)
-})
+// فقط وقتی این فایل مستقیم اجرا شود main() را صدا بزن — نه وقتی یک اسکریپت
+// دیگر (مثل migrate-category-tree-only.ts) فقط برای reuse یک تابع منفرد
+// (migrateCategoryTree/migrateProductSources) آن را import می‌کند. قبل از
+// این guard، همان import به‌تنهایی کل مهاجرت را (روی همه‌ی جدول‌ها) اجرا
+// می‌کرد — چون در ماژول‌های JS/TS کد top-level حین import هم اجرا می‌شود.
+const isDirectRun = process.argv[1] && import.meta.url === `file://${process.argv[1]}`
+if (isDirectRun) {
+  main().catch((err) => {
+    console.error('خطا در مهاجرت:', err)
+    process.exit(1)
+  })
+}

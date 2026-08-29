@@ -7,6 +7,7 @@
 - **چرا این معماری؟ تصمیمات؟** → [`MIGRATION_PLAN.md`](./MIGRATION_PLAN.md)
 - **چه چیزی ساخته شده؟ (جزئیات فنی)** → [`CHANGELOG.md`](./CHANGELOG.md)
 - **Prisma migrations** → [`../core/DATABASE_MIGRATIONS.md`](../core/DATABASE_MIGRATIONS.md)
+- **بک‌لاگ مدیریت محصول و سئو (فیچر جدید، هنوز پیاده‌سازی نشده)** → [`PRODUCT_SEO_BACKLOG.md`](./PRODUCT_SEO_BACKLOG.md)
 
 ## 📁 ساختار مستندات
 
@@ -16,7 +17,9 @@
 | [`ROADMAP.md`](./ROADMAP.md) | وضعیت هر فاز: تکمیل‌شده، در جریان، بعدی |
 | [`MIGRATION_PLAN.md`](./MIGRATION_PLAN.md) | پلن کامل مهاجرت — معماری، نگاشت ماژول‌ها، پاک‌سازی اسکیما، ریسک‌ها |
 | [`CHANGELOG.md`](./CHANGELOG.md) | تاریخچهٔ تغییرات با جزئیات فنی هر فاز |
+| [`CATEGORIZATION_PLAN.md`](./CATEGORIZATION_PLAN.md) | پلن ادامه‌ی دسته‌بندی محصولات — روی اطلس، بعد از حذف کالاپیکس پایتون |
 | [`PHASE0_PROMPT.md`](./PHASE0_PROMPT.md) | پرامپت راه‌اندازی فاز ۰ (مرجع) |
+| [`PRODUCT_SEO_BACKLOG.md`](./PRODUCT_SEO_BACKLOG.md) | بک‌لاگ فیچر جدید: نام‌گذاری یکدست/دسته‌بندی/سئو/ویژگی فیلترپذیر (مشخصات پیشنهادی، بدون کد) |
 
 ---
 

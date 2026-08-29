@@ -112,6 +112,15 @@ export async function getImageDimensions(filePath: string): Promise<ImageDimensi
 }
 
 /**
+ * مثل getImageDimensions ولی از Buffer در حافظه، بدون نوشتن فایل موقت —
+ * برای مسیرهایی که تصویر از شبکه دانلود شده و فقط نیاز به بررسی سریع ابعاد دارند.
+ */
+export async function getImageDimensionsFromBuffer(buffer: Buffer): Promise<ImageDimensions> {
+  const meta = await sharp(buffer).metadata()
+  return { width: meta.width ?? 0, height: meta.height ?? 0 }
+}
+
+/**
  * هش SHA-256 + ابعاد تصویر در یک پاس
  * (فایل یک بار خوانده می‌شود)
  */

@@ -15,12 +15,18 @@ import {
   KeenIcon,
 } from '@atlas/ui'
 import { kalapixRequest } from '@/lib/kalapix-client'
+import { ImageZoomDialog } from '@/components/image-zoom-dialog'
 import type { KalapixSnappMatch, PaginatedResult } from '@/lib/types'
 
 const PAGE_SIZE = 20
 
+function snappProductUrl(snappId: number): string {
+  return `https://snapp.market/product/${snappId}`
+}
+
 export default function SnappMatchesPage() {
   const [page, setPage] = useState(1)
+  const [zoomUrl, setZoomUrl] = useState<string | null>(null)
   const queryClient = useQueryClient()
 
   const pendingQuery = useQuery({
@@ -89,7 +95,10 @@ export default function SnappMatchesPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {pendingQuery.data!.items.map((match) => (
                 <Card key={match.id} className="overflow-hidden">
-                  <div className="aspect-video bg-muted flex items-center justify-center overflow-hidden">
+                  <div
+                    className="aspect-video bg-muted flex items-center justify-center overflow-hidden cursor-zoom-in"
+                    onClick={() => match.imageUrl && setZoomUrl(match.imageUrl)}
+                  >
                     {match.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={match.imageUrl} alt={match.snappTitle} className="size-full object-cover" />
@@ -101,11 +110,34 @@ export default function SnappMatchesPage() {
                     <span className="font-mono text-xs text-foreground truncate">{match.barcode}</span>
                     <span className="text-sm text-foreground truncate">{match.wcName || '—'}</span>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs text-muted-foreground truncate">{match.snappTitle}</span>
+                      <a
+                        href={snappProductUrl(match.snappId)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs text-primary hover:underline truncate"
+                      >
+                        🔗 {match.snappTitle}
+                      </a>
                       <Badge variant="secondary" className="text-[10px] shrink-0">
                         امتیاز {match.matchScore.toFixed(2)}
                       </Badge>
                     </div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                      {match.brandTitle && <span>🏷 {match.brandTitle}</span>}
+                      {match.categoryTitle && <span>📂 {match.categoryTitle}</span>}
+                      {match.subcategoryTitle && <span>└ {match.subcategoryTitle}</span>}
+                      {match.productEntity && <span>📦 {match.productEntity}</span>}
+                    </div>
+                    {match.description && (
+                      <p className="rounded border border-border p-2 text-[11px] text-muted-foreground line-clamp-3">
+                        {match.description}
+                      </p>
+                    )}
+                    {match.minPrice > 0 && (
+                      <span className="text-xs font-medium text-foreground">
+                        {match.minPrice.toLocaleString('fa-IR')} تومان
+                      </span>
+                    )}
                     <div className="flex items-center gap-2 mt-1">
                       <Button
                         size="sm"
@@ -156,6 +188,8 @@ export default function SnappMatchesPage() {
           )}
         </CardContent>
       </Card>
+
+      <ImageZoomDialog src={zoomUrl} onOpenChange={(open) => !open && setZoomUrl(null)} />
     </div>
   )
 }

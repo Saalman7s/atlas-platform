@@ -30,41 +30,73 @@ export class CandidatesService {
     return this.listByWhere({ status: 'approved' }, query);
   }
 
+  /**
+   * Groups candidate rows by barcode — port of `ui.py`'s `renderGcandBlock`
+   * layout (one block per barcode, showing every candidate thumbnail for
+   * it together) rather than the phase-4 port's original one-card-per-row
+   * flat grid. Pagination is over distinct barcodes (moderate scale — low
+   * thousands per status, see `image_candidates` row counts — so fetching
+   * the full distinct-barcode list and slicing in JS is cheap enough,
+   * matching the fetch-everything-then-slice pattern already used
+   * elsewhere in this port, e.g. `sites.service.ts`'s pre-check).
+   */
   private async listByWhere(
     where: Prisma.ImageCandidateWhereInput,
     query: PaginationQueryDto,
   ) {
     const { page, limit, skip, take } = toSkipTake(query);
 
-    const [rows, total] = await Promise.all([
-      this.prisma.imageCandidate.findMany({
-        where,
-        orderBy: { id: 'desc' },
-        skip,
-        take,
-      }),
-      this.prisma.imageCandidate.count({ where }),
-    ]);
+    const distinctBarcodeRows = await this.prisma.imageCandidate.findMany({
+      where,
+      distinct: ['barcode'],
+      select: { barcode: true },
+      orderBy: { id: 'desc' },
+    });
+    const total = distinctBarcodeRows.length;
+    const pageBarcodes = distinctBarcodeRows.slice(skip, skip + take).map((b) => b.barcode);
 
-    const barcodes = [...new Set(rows.map((row) => row.barcode))];
-    const products = barcodes.length
-      ? await this.prisma.product.findMany({
-          where: { barcode: { in: barcodes } },
-          select: { barcode: true, name: true },
-        })
-      : [];
+    if (!pageBarcodes.length) return { items: [], total, page, limit };
+
+    const [rows, products] = await Promise.all([
+      this.prisma.imageCandidate.findMany({
+        where: { ...where, barcode: { in: pageBarcodes } },
+        orderBy: [{ id: 'desc' }, { rank: 'asc' }],
+      }),
+      this.prisma.product.findMany({
+        where: { barcode: { in: pageBarcodes } },
+        select: { barcode: true, name: true },
+      }),
+    ]);
     const productByBarcode = new Map(products.map((p) => [p.barcode, p.name]));
 
+    const rowsByBarcode = new Map<string, typeof rows>();
+    for (const row of rows) {
+      const list = rowsByBarcode.get(row.barcode) ?? [];
+      list.push(row);
+      rowsByBarcode.set(row.barcode, list);
+    }
+
     const items = await Promise.all(
-      rows.map(async (candidate) => ({
-        id: candidate.id,
-        barcode: candidate.barcode,
-        rank: candidate.rank,
-        status: candidate.status,
-        productName: productByBarcode.get(candidate.barcode) ?? null,
-        imageUrl:
-          (await this.s3.getPresignedUrl(candidate.storageKey)) ?? candidate.url ?? null,
-      })),
+      pageBarcodes.map(async (barcode) => {
+        const candidateRows = rowsByBarcode.get(barcode) ?? [];
+        const candidates = await Promise.all(
+          candidateRows.map(async (candidate) => ({
+            id: candidate.id,
+            rank: candidate.rank,
+            status: candidate.status,
+            sourceType: candidate.sourceType,
+            selectable: candidate.selectable,
+            width: candidate.width,
+            height: candidate.height,
+            imageUrl: (await this.s3.getPresignedUrl(candidate.storageKey)) ?? candidate.url ?? null,
+          })),
+        );
+        return {
+          barcode,
+          productName: productByBarcode.get(barcode) ?? null,
+          candidates,
+        };
+      }),
     );
 
     return { items, total, page, limit };

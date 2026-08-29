@@ -14,6 +14,9 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { SitesService } from './sites.service';
 import { CreateSiteDto } from './dto/create-site.dto';
 import { UpdateSiteDto } from './dto/update-site.dto';
+import { TestConnectionDto } from './dto/test-connection.dto';
+import { ImageFetchDto } from './dto/image-fetch.dto';
+import { LimitDto } from './dto/limit-query.dto';
 
 type UploadedImageFile = { buffer: Buffer; mimetype: string; originalname: string };
 
@@ -31,9 +34,19 @@ export class SitesController {
     return this.sitesService.list();
   }
 
+  @Post('test-connection')
+  async testConnectionForm(@Body() dto: TestConnectionDto) {
+    return this.sitesService.testConnectionForm(dto);
+  }
+
   @Get(':id')
   async findOne(@Param('id', ParseIntPipe) id: number) {
     return this.sitesService.findOne(id);
+  }
+
+  @Get(':id/log')
+  async log(@Param('id', ParseIntPipe) id: number) {
+    return this.sitesService.getLog(id);
   }
 
   @Patch(':id')
@@ -64,6 +77,36 @@ export class SitesController {
   @Post(':id/sync/pre-check')
   async preCheck(@Param('id', ParseIntPipe) id: number) {
     return this.sitesService.enqueuePreCheck(id);
+  }
+
+  @Post(':id/sync/image-fetch')
+  async imageFetch(@Param('id', ParseIntPipe) id: number, @Body() dto: ImageFetchDto) {
+    return this.sitesService.enqueueImageFetch(id, dto);
+  }
+
+  @Post(':id/sync/snapp-fetch')
+  async snappFetch(@Param('id', ParseIntPipe) id: number, @Body() dto: LimitDto) {
+    return this.sitesService.enqueueSnappFetch(id, dto);
+  }
+
+  @Post(':id/sync/wecobox-bulk-approval')
+  async wecoboxBulkApproval(@Param('id', ParseIntPipe) id: number, @Body() dto: LimitDto) {
+    return this.sitesService.enqueueWecoboxBulkApproval(id, dto);
+  }
+
+  @Post(':id/sync/cancel')
+  async cancelFetchJobs(@Param('id', ParseIntPipe) id: number) {
+    return this.sitesService.cancelFetchJobs(id);
+  }
+
+  @Post(':id/sync/categorize-products')
+  async categorizeProducts(@Param('id', ParseIntPipe) id: number, @Body() dto: LimitDto) {
+    return this.sitesService.enqueueCategorizeProducts(id, dto);
+  }
+
+  @Get(':id/sync/categorization-coverage')
+  async categorizationCoverage(@Param('id', ParseIntPipe) id: number) {
+    return this.sitesService.categorizationCoverage(id);
   }
 
   @Post(':id/placeholder')

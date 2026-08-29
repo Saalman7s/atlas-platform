@@ -2,18 +2,20 @@
 
 // Source: apps/ai-print/app/dashboard/orders/[id]/layout.tsx + page.tsx (pattern)
 
-import { use } from 'react'
+import { use, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { Container, Card, CardHeader, CardTitle, CardContent, Badge, Button, KeenIcon, Skeleton } from '@atlas/ui'
 import { Toolbar, ToolbarActions, ToolbarHeading } from '@/components/layout/toolbar'
 import { kalapixRequest } from '@/lib/kalapix-client'
+import { ImageZoomDialog } from '@/components/image-zoom-dialog'
 import type { KalapixProductDetail } from '@/lib/types'
 
 export default function ProductDetailPage({ params }: { params: Promise<{ barcode: string }> }) {
   const { barcode } = use(params)
   const router = useRouter()
+  const [zoomUrl, setZoomUrl] = useState<string | null>(null)
 
   const query = useQuery({
     queryKey: ['kalapix', 'products', barcode],
@@ -123,7 +125,10 @@ export default function ProductDetailPage({ params }: { params: Promise<{ barcod
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                 {product.matches.map((match) => (
                   <div key={match.id} className="flex flex-col gap-2 rounded-lg border border-border p-2">
-                    <div className="aspect-square rounded-md bg-muted overflow-hidden flex items-center justify-center">
+                    <div
+                      className="aspect-square rounded-md bg-muted overflow-hidden flex items-center justify-center cursor-zoom-in"
+                      onClick={() => match.image.imageUrl && setZoomUrl(match.image.imageUrl)}
+                    >
                       {match.image.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -150,6 +155,8 @@ export default function ProductDetailPage({ params }: { params: Promise<{ barcod
           </CardContent>
         </Card>
       </Container>
+
+      <ImageZoomDialog src={zoomUrl} onOpenChange={(open) => !open && setZoomUrl(null)} />
     </>
   )
 }

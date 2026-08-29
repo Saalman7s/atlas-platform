@@ -48,7 +48,12 @@ model TaxonomyMap {
   site         Site         @relation(fields: [siteId], references: [id])
   taxonomyTerm TaxonomyTerm @relation(fields: [taxonomyTermId], references: [id])
 
-  @@unique([siteId, kind, taxonomyTermId])
+  // پورت `UNIQUE(site_id, wc_category_id)` پایتون — عمداً روی wcTermId، نه
+  // taxonomyTermId، چون چند دسته‌ی قدیمی WC می‌توانند روی یک نود تاکسونومی
+  // ادغام شوند (مثلاً «لبنیات و بستنی» + «صبحانه» → breakfast-and-dairy-products)؛
+  // این fan-in واقعی است، نه داده‌ی تکراری — قبل از این fix دو ردیف واقعی
+  // به همین دلیل حین migrate از دست رفته بودند (id=7,13 در category_map پایتون).
+  @@unique([siteId, kind, wcTermId])
   @@map("taxonomy_maps")
 }
 
@@ -62,6 +67,29 @@ model ProductTerm {
 
   @@id([productId, taxonomyTermId])
   @@map("product_terms")
+}
+
+// پورت `product_sources` پایتون — کش/رجیستری provenance خام هر بارکد از هر
+// منبع مستقیم ایرانی (اسم، دسته، برند، عکس، لینک). عمداً مستقل از
+// TaxonomyTerm/ProductTerm نگه داشته شده (نه بخشی از تاکسونومی) — طبق
+// توصیه‌ی ثبت‌شده در ROADMAP.md، چون این داده به همان اندازه که برای
+// دسته‌بندی (categoryPath) مربوط است برای فاز اسکرپینگ تصویر هم مربوط است.
+model ProductSource {
+  id           Int      @id @default(autoincrement())
+  barcode      String
+  site         String
+  rawName      String   @default("")
+  rawCategory  String   @default("")
+  categoryPath String   @default("")
+  brand        String   @default("")
+  imageUrl     String   @default("")
+  productUrl   String   @default("")
+  fetchedAt    DateTime @default(now())
+
+  @@unique([barcode, site])
+  @@index([barcode])
+  @@index([site])
+  @@map("product_sources")
 }
 
 // ---------------------------------------------------------------------------

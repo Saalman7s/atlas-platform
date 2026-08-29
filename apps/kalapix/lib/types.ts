@@ -109,13 +109,21 @@ export interface KalapixImage {
   imageUrl: string | null
 }
 
-export interface KalapixCandidate {
+export interface KalapixCandidateItem {
   id: number
-  barcode: string
   rank: number
   status: string
-  productName: string | null
+  sourceType: string
+  selectable: boolean
+  width: number
+  height: number
   imageUrl: string | null
+}
+
+export interface KalapixCandidateGroup {
+  barcode: string
+  productName: string | null
+  candidates: KalapixCandidateItem[]
 }
 
 export interface KalapixSnappMatch {

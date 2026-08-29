@@ -117,6 +117,48 @@ async function searchWcStoreApi(domain: string, barcode: string): Promise<ImageR
   }
 }
 
+export type WcStoreApiProduct = {
+  name: string;
+  permalink: string;
+  categories: { id: number; name: string; link: string }[];
+  brands: { name: string }[];
+  images: { src?: string }[];
+};
+
+/**
+ * Full WooCommerce Store API product lookup by SKU — port of
+ * `product_categorizer.py`'s `_query_store_api`, sibling to
+ * `searchWcStoreApi` above (which only extracts `images`, for the image
+ * fetcher). Categorization needs `categories`/`brands`/`name`/`permalink`
+ * too, so this returns the whole shape instead of duplicating the HTTP
+ * plumbing per caller.
+ */
+export async function fetchWcStoreApiProduct(domain: string, barcode: string): Promise<WcStoreApiProduct | null> {
+  const text = await fetchText(`https://${domain}/wp-json/wc/store/v1/products`, { sku: barcode });
+  if (!text) return null;
+  try {
+    const products = JSON.parse(text) as {
+      sku?: unknown;
+      name?: string;
+      permalink?: string;
+      categories?: { id?: number; name?: string; link?: string }[];
+      brands?: { name?: string }[];
+      images?: { src?: string }[];
+    }[];
+    const match = products.find((p) => String(p.sku ?? '') === String(barcode));
+    if (!match) return null;
+    return {
+      name: match.name ?? '',
+      permalink: match.permalink ?? `https://${domain}`,
+      categories: (match.categories ?? []).map((c) => ({ id: c.id ?? 0, name: c.name ?? '', link: c.link ?? '' })),
+      brands: (match.brands ?? []).map((b) => ({ name: b.name ?? '' })),
+      images: match.images ?? [],
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function fetchOgImageFromProductPage(productUrl: string): Promise<string | null> {
   try {
     const controller = new AbortController();
@@ -206,7 +248,7 @@ export type DownloadedIranianImage = {
   productUrl: string;
 };
 
-async function downloadImage(url: string): Promise<Buffer | null> {
+export async function downloadIranianImage(url: string): Promise<Buffer | null> {
   try {
     return await withRetry(
       async () => {
@@ -236,7 +278,7 @@ export async function fetchAndDownload(barcode: string, name: string, maxResults
 
   const downloaded: DownloadedIranianImage[] = [];
   const settled = await Promise.allSettled(
-    candidates.slice(0, maxResults * 2).map(async (c) => ({ candidate: c, buffer: await downloadImage(c.url) })),
+    candidates.slice(0, maxResults * 2).map(async (c) => ({ candidate: c, buffer: await downloadIranianImage(c.url) })),
   );
   for (const s of settled) {
     if (s.status !== 'fulfilled' || !s.value.buffer) continue;
