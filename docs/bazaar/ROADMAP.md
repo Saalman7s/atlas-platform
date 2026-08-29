@@ -8,7 +8,7 @@
 | **۰** | ثبت محصول + بارکد | [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) | ✅ تکمیل |
 | **۱** | فاکتور/POS + دسته‌بندی و برند | [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) | ✅ تکمیل |
 | **۲** | بارکدزنی، انواع بارکد، import فاکتور PDF | [`features/barcodes-and-import.md`](./features/barcodes-and-import.md) | ✅ تکمیل |
-| **۳** | قیمت فروش + تقسیم پرداخت با شرکت پشتیبان | [`features/sales-pricing-and-sponsor.md`](./features/sales-pricing-and-sponsor.md) | ✅ تکمیل |
+| **۳** | قیمت فروش + تقسیم پرداخت با شرکت پشتیبان | [`features/sales-pricing-and-sponsor.md`](./features/sales-pricing-and-sponsor.md) | ⚠️ نیاز به تکمیل — پیوست ۱ |
 | **۴** | دسته‌بندی، تأمین‌کنندگان، و تسویه با آن‌ها | [`features/suppliers-and-settlement.md`](./features/suppliers-and-settlement.md) | ✅ تکمیل |
 | **۵** | **مرجوعی و ابطال فاکتور** | [`features/returns.md`](./features/returns.md) | ✅ تکمیل |
 | **۶** | **مدیریت کاربر و سطوح دسترسی** | [`features/users-and-permissions.md`](./features/users-and-permissions.md) | ✅ تکمیل |
