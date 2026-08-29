@@ -57,3 +57,4 @@
 | [`architecture/OVERVIEW.md`](./architecture/OVERVIEW.md) | معماری cross-app: CORS، session handoff، محل لایه‌ی AI، سه مسیر |
 | [`tasks/TASKS.md`](./tasks/TASKS.md) | چک‌لیست دقیق برای session‌های بعدی (UZ-01 …) |
 | [`deployment/CHECKLIST.md`](./deployment/CHECKLIST.md) | دامنه/SSL/env/docker |
+| [`features/SITE_INTAKE_FORM.md`](./features/SITE_INTAKE_FORM.md) | فرم برداشت نیاز سایت — دیتامدل `SiteBrief`، منطق دکان لایت/پرو، برای هر خرید پلن (نه فقط مسیر AI) |

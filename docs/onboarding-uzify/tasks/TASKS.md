@@ -127,7 +127,7 @@
 **Checklist:**
 
 - [ ] گام ۱ — انتخاب مسیر (سه کارت؛ دو مسیر غیرفعال به UZ-09 می‌روند)
-- [ ] گام ۲ — brief کسب‌وکار (نوع کسب‌وکار، نام، توضیح کوتاه، صفحات موردنیاز). **در MVP فقط ذخیره و انتقال می‌شود؛ مصرف‌کننده‌اش فاز ۲ است**
+- [ ] گام ۲ — brief کسب‌وکار (نوع کسب‌وکار، نام، توضیح کوتاه، صفحات موردنیاز). **در MVP فقط ذخیره و انتقال می‌شود؛ مصرف‌کننده‌اش فاز ۲ است**. **تصمیم ۱۴۰۵/۰۶:** این گام باید قبل از پیاده‌سازی نهایی، از brief سبک ۴فیلدی به فرم کامل «برداشت نیاز سایت» گسترش پیدا کند — دیتامدل، منطق تصمیم دکان لایت/پرو، و محل دقیق آن در قیف در [`../features/SITE_INTAKE_FORM.md`](../features/SITE_INTAKE_FORM.md) مستند شده؛ قبل از شروع این تسک همان سند را بخوان
 - [ ] گام ۳ — انتخاب زیردامنه با اعتبارسنجی مطابق `CreateSiteSchema` (۳–۳۰ کاراکتر، `^[a-z0-9][a-z0-9-]*[a-z0-9]$`) تا خطا قبل از ثبت‌نام دیده شود نه بعدش
 - [ ] گام ۴ — حساب کاربری → `POST /api/auth/register` روی `panel.uzify.ir` با `credentials: 'include'`. **`register` نه `signup`** — فقط register اشتراک `BASIC` می‌سازد و بدون آن `POST /api/sites` با ۴۰۳ رد می‌شود (دلیل کامل در OVERVIEW)
 - [ ] فرمت ورودی‌ها دقیقاً مطابق `registerSchema` پنل: `name ≥ 3`, `phone` ۱۰ یا ۱۱ رقم, `password ≥ 6`
@@ -199,7 +199,7 @@
 
 **Checklist:**
 
-- [ ] مدل‌های `SiteBrief`, `AiJob`, `AiConversation`, `AiMessage` در `packages/core/database/prisma/aatilis/schema.prisma`
+- [ ] مدل‌های `SiteBrief`, `AiJob`, `AiConversation`, `AiMessage` در `packages/core/database/prisma/aatilis/schema.prisma` — شکل کامل `SiteBrief` (نه ۴ فیلد MVP) در [`../features/SITE_INTAKE_FORM.md`](../features/SITE_INTAKE_FORM.md) از قبل مشخص شده؛ همان را پیاده کن تا بعداً migration اضافه لازم نشود
 - [ ] scope شدن همه به `userId` (و `siteId` هرجا مربوط است)
 - [ ] migration **فقط از طریق اسکریپت‌های `packages/core/database`** طبق `DATABASE_MIGRATIONS.md` — نه `prisma` خام
 - [ ] ثبت مصرف توکن/هزینه‌ی هر جاب (پیش‌نیاز quota در UZ-29)
