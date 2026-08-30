@@ -15,6 +15,9 @@ const IMAGE_FETCH_JOB_ID = (siteId: number) => `image-fetch-site-${siteId}`;
 const SNAPP_FETCH_JOB_ID = (siteId: number) => `snapp-fetch-site-${siteId}`;
 const WECOBOX_APPROVE_JOB_ID = (siteId: number) => `wecobox-approve-site-${siteId}`;
 const CATEGORIZE_JOB_ID = (siteId: number) => `categorize-products-site-${siteId}`;
+const FETCH_WP_IDS_JOB_ID = (siteId: number) => `fetch-wp-ids-site-${siteId}`;
+const MAP_CATEGORIES_JOB_ID = (siteId: number) => `map-categories-site-${siteId}`;
+const SYNC_CATEGORY_TREE_JOB_ID = (siteId: number) => `sync-category-tree-site-${siteId}`;
 
 type UploadedImageFile = { buffer: Buffer; mimetype: string; originalname: string };
 
@@ -251,6 +254,22 @@ export class SitesService {
   }
 
   /**
+   * Port of `site_manager.py`'s `fetch_wp_product_ids` trigger — see
+   * kalapix-worker's `sync` queue, job name 'fetch-wp-ids'. Read-only
+   * against WooCommerce (matches SKUs against the live catalog); writes
+   * only local `store_products.wpProductId`. Should be run after every
+   * store-Excel import — new rows stay ineligible for sync/categorization
+   * (`wpProductId > 0` is the gate both filter on) until this runs.
+   */
+  async enqueueFetchWpProductIds(siteId: number): Promise<{ ok: boolean; jobId: string | undefined; queue: string }> {
+    await this.getSiteOrThrow(siteId);
+    const job = await this.queues
+      .getQueue(QUEUE_SYNC)
+      .add('fetch-wp-ids', { siteId }, { jobId: FETCH_WP_IDS_JOB_ID(siteId) });
+    return { ok: true, jobId: job.id, queue: QUEUE_SYNC };
+  }
+
+  /**
    * Port of `product_categorizer.py`'s `categorize_site_products` trigger —
    * see kalapix-worker's `sync` queue, job name 'categorize-products'.
    * ⚠️ WRITES live product categories to WooCommerce (rate-limited,
@@ -265,6 +284,56 @@ export class SitesService {
       .getQueue(QUEUE_SYNC)
       .add('categorize-products', { siteId, limit: dto.limit ?? 0 }, { jobId: CATEGORIZE_JOB_ID(siteId) });
     return { ok: true, jobId: job.id, queue: QUEUE_SYNC };
+  }
+
+  /**
+   * Port of `category_tree.py`'s `map_site_categories` trigger — see
+   * kalapix-worker's `sync` queue, job name 'map-site-categories'.
+   * Read-only against WooCommerce; writes only local `taxonomy_maps`, so
+   * (unlike `sync-category-tree`/`categorize-products`) this is safe to
+   * run live without special gating.
+   */
+  async enqueueMapSiteCategories(siteId: number): Promise<{ ok: boolean; jobId: string | undefined; queue: string }> {
+    await this.getSiteOrThrow(siteId);
+    const job = await this.queues
+      .getQueue(QUEUE_SYNC)
+      .add('map-site-categories', { siteId }, { jobId: MAP_CATEGORIES_JOB_ID(siteId) });
+    return { ok: true, jobId: job.id, queue: QUEUE_SYNC };
+  }
+
+  /**
+   * Port of `category_tree.py`'s `sync_category_tree_to_wc` trigger — see
+   * kalapix-worker's `sync` queue, job name 'sync-category-tree-to-wc'.
+   * ⚠️ WRITES new product categories to the real WooCommerce store — must
+   * only ever be invoked with the user's explicit go-ahead for that
+   * specific run, same as `categorize-products`.
+   */
+  async enqueueSyncCategoryTreeToWc(siteId: number): Promise<{ ok: boolean; jobId: string | undefined; queue: string }> {
+    await this.getSiteOrThrow(siteId);
+    const job = await this.queues
+      .getQueue(QUEUE_SYNC)
+      .add('sync-category-tree-to-wc', { siteId }, { jobId: SYNC_CATEGORY_TREE_JOB_ID(siteId) });
+    return { ok: true, jobId: job.id, queue: QUEUE_SYNC };
+  }
+
+  /**
+   * Port of `category_tree.py`'s `plan_wc_sync` — read-only, local DB
+   * only: how many category nodes `sync-category-tree` would create vs.
+   * reuse for this site, without touching WooCommerce or scraping anything.
+   */
+  async planWcSync(siteId: number): Promise<{ totalNodes: number; alreadyMapped: number; toCreate: number }> {
+    await this.getSiteOrThrow(siteId);
+    const totalNodes = await this.prisma.taxonomyTerm.count({ where: { kind: 'category' } });
+    // Distinct taxonomyTermId, not row count — several old wc_category_ids
+    // can legitimately map onto one taxonomy node (fan-in merge), so
+    // counting rows would overcount "already mapped" nodes.
+    const distinctMapped = await this.prisma.taxonomyMap.findMany({
+      where: { siteId, kind: 'category' },
+      distinct: ['taxonomyTermId'],
+      select: { taxonomyTermId: true },
+    });
+    const alreadyMapped = distinctMapped.length;
+    return { totalNodes, alreadyMapped, toCreate: totalNodes - alreadyMapped };
   }
 
   /**
@@ -323,6 +392,9 @@ export class SitesService {
       { label: 'snapp-fetch', queue: QUEUE_SNAPP, jobId: SNAPP_FETCH_JOB_ID(siteId) },
       { label: 'wecobox-bulk-approval', queue: QUEUE_FETCH, jobId: WECOBOX_APPROVE_JOB_ID(siteId) },
       { label: 'categorize-products', queue: QUEUE_SYNC, jobId: CATEGORIZE_JOB_ID(siteId) },
+      { label: 'fetch-wp-ids', queue: QUEUE_SYNC, jobId: FETCH_WP_IDS_JOB_ID(siteId) },
+      { label: 'map-categories', queue: QUEUE_SYNC, jobId: MAP_CATEGORIES_JOB_ID(siteId) },
+      { label: 'sync-category-tree', queue: QUEUE_SYNC, jobId: SYNC_CATEGORY_TREE_JOB_ID(siteId) },
     ];
 
     const cancelled: string[] = [];

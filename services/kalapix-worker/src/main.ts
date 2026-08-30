@@ -15,6 +15,9 @@ import { fetchCandidatesForBarcode } from './dispatcher/dispatcher';
 import { fetchForBarcode, searchAndMatch, bulkCacheWcPrices, syncSnappProducts, fetchMissingSnappImages } from './fetchers/snapp';
 import { runImageFetchForSite, runWecoboxBulkApproval } from './fetchers/image-fetch-site';
 import { categorizeSiteProducts } from './taxonomy/categorization';
+import { importWecoboxTaxonomy } from './taxonomy/import-wecobox-taxonomy';
+import { syncCategoryTreeToWc, mapSiteCategories } from './taxonomy/wc-taxonomy-sync';
+import { fetchWpProductIds } from './sync/fetch-wp-product-ids';
 import { prisma } from './prisma';
 
 const envCandidates = [
@@ -114,6 +117,14 @@ async function processSyncJob(job: Job): Promise<unknown> {
     log('Worker:sync', 'pre-check complete', { jobId: job.id, siteId, ...result });
     return result;
   }
+  if (job.name === 'fetch-wp-ids') {
+    // Port of site_manager.py's fetch_wp_product_ids trigger — read-only
+    // against WooCommerce, writes only local store_products.wpProductId.
+    const { siteId } = job.data as { siteId: number };
+    const result = await fetchWpProductIds(siteId);
+    log('Worker:sync', 'fetch-wp-ids complete', { jobId: job.id, siteId, ...result });
+    return result;
+  }
   if (job.name === 'categorize-products') {
     // Port of the on-demand categorization trigger (product_categorizer.py's
     // categorize_site_products) — see taxonomy/categorization.ts. WRITES
@@ -122,6 +133,23 @@ async function processSyncJob(job: Job): Promise<unknown> {
     const { siteId, limit } = job.data as { siteId: number; limit?: number };
     const result = await categorizeSiteProducts(siteId, limit ?? 0);
     log('Worker:sync', 'categorization complete', { jobId: job.id, siteId, ...result });
+    return result;
+  }
+  if (job.name === 'map-site-categories') {
+    // Port of category_tree.py's map_site_categories — read-only against
+    // WooCommerce, writes only local taxonomy_maps.
+    const { siteId, categoryMap } = job.data as { siteId: number; categoryMap?: Record<string, string> };
+    const result = await mapSiteCategories(siteId, categoryMap);
+    log('Worker:sync', 'map-site-categories complete', { jobId: job.id, siteId, ...result });
+    return result;
+  }
+  if (job.name === 'sync-category-tree-to-wc') {
+    // Port of category_tree.py's sync_category_tree_to_wc. ⚠️ WRITES new
+    // product categories to the real WooCommerce store — only enqueued
+    // with explicit user go-ahead for that specific run.
+    const { siteId } = job.data as { siteId: number };
+    const result = await syncCategoryTreeToWc(siteId);
+    log('Worker:sync', 'sync-category-tree-to-wc complete', { jobId: job.id, siteId, ...result });
     return result;
   }
   throw new Error(`Unknown job name for sync queue: ${job.name}`);
@@ -181,6 +209,14 @@ async function processFetchJob(job: Job): Promise<unknown> {
     const { siteId, limit } = job.data as { siteId: number; limit?: number };
     const result = await runWecoboxBulkApproval(siteId, limit ?? 0);
     log('Worker:fetch', 'wecobox bulk approval complete', { jobId: job.id, siteId, ...result });
+    return result;
+  }
+  if (job.name === 'import-wecobox-taxonomy') {
+    // Port of category_tree.py's import_wecobox_taxonomy — reads
+    // wecobox.com's own sitemap (a third-party site, not a customer
+    // store), writes only our own taxonomy_terms. Not site-scoped.
+    const result = await importWecoboxTaxonomy();
+    log('Worker:fetch', 'import-wecobox-taxonomy complete', { jobId: job.id, ...result });
     return result;
   }
   throw new Error(`Unknown job name for fetch queue: ${job.name}`);

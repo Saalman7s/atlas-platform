@@ -10,7 +10,10 @@ export const SLUG_OVERRIDES: Record<string, string> = {
   'لوازم-خانگی': 'household-appliances',
 };
 
-/** https://site/product-category/a/b/ -> "a/b". Port of `_decode_link_path`. */
+/** https://site/product-category/a/b/ -> "a/b". Port of `_decode_link_path`
+ * (also doubles as `_decode_slug_path`, used for wecobox sitemap URLs —
+ * both strip the same `/product-category/` base and apply the same
+ * per-segment overrides, just with a different literal base string). */
 export function decodeLinkPath(link: string, applyWecoboxOverrides = false): string {
   const path = decodeURIComponent(link.split('/product-category/').pop()?.replace(/\/+$/, '') ?? '');
   if (!applyWecoboxOverrides) return path;
@@ -19,6 +22,51 @@ export function decodeLinkPath(link: string, applyWecoboxOverrides = false): str
     .map((seg) => SLUG_OVERRIDES[seg] ?? seg)
     .join('/');
 }
+
+const REVERSE_SLUG_OVERRIDES: Record<string, string> = Object.fromEntries(
+  Object.entries(SLUG_OVERRIDES).map(([k, v]) => [v, k]),
+);
+
+/** Reverses SLUG_OVERRIDES — builds the real wecobox URL path for an
+ * (overridden) internal full_path. Port of `_original_url_path`. */
+export function originalUrlPath(path: string): string {
+  return path
+    .split('/')
+    .map((seg) => REVERSE_SLUG_OVERRIDES[seg] ?? seg)
+    .join('/');
+}
+
+// Categories wecobox doesn't have but our supermarkets need — port of
+// category_tree.py's CUSTOM_TOP_LEVEL.
+export const CUSTOM_TOP_LEVEL: { slug: string; nameFa: string }[] = [
+  { slug: 'baby-and-infant', nameFa: 'کودک و نوزاد' },
+  { slug: 'tobacco', nameFa: 'دخانیات' },
+  { slug: 'fashion-and-clothing', nameFa: 'مد و پوشاک' },
+];
+
+// Port of category_tree.py's OXYGEN_CATEGORY_MAP — maps oxygen market's
+// pre-existing WC category names to internal taxonomy full_paths. Oxygen-
+// specific (not a general per-site default), same as Python; kept as the
+// default `map_site_categories` falls back to, matching Python exactly.
+export const OXYGEN_CATEGORY_MAP: Record<string, string> = {
+  'لبنیات و بستنی': 'breakfast-and-dairy-products',
+  'خواربار و نان': 'basic-goods-and-groceries',
+  'کودک و نوزاد': 'baby-and-infant',
+  'چاشنی و افزودنی': 'seasoning-and-additive',
+  'خشکبار، دسر و شیرینی': 'snacks',
+  'میوه و سبزیجات': 'fruits-and-vegetables',
+  'روشنایی و الکتریکی': 'household-appliances',
+  'تنقلات': 'snacks',
+  'دخانیات': 'tobacco',
+  'کنسرو، غذای آماده و منجمد': 'canned-and-frozen-ready-meals',
+  'دستمال و شوینده': 'detergent-and-hygiene',
+  'نوشیدنی': 'beverages',
+  'آرایشی و بهداشتی': 'cosmetics',
+  'صبحانه': 'breakfast-and-dairy-products',
+  'پروتیین و تخم مرغ': 'protein-material',
+  'خانه و سبک زندگی': 'daily-needs',
+  'مد و پوشاک': 'fashion-and-clothing',
+};
 
 // Port of source_sites.py's PARDISMARKETS_CATEGORY_MAP — maps the first
 // slug segment of a pardismarkets category link to our internal taxonomy

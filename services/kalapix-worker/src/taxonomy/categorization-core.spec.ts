@@ -1,4 +1,4 @@
-import { decodeLinkPath, resolveCategoryPath, SOURCE_SITES, PARDISMARKETS_CATEGORY_MAP } from './categorization-core';
+import { decodeLinkPath, originalUrlPath, resolveCategoryPath, SOURCE_SITES, PARDISMARKETS_CATEGORY_MAP } from './categorization-core';
 
 describe('decodeLinkPath', () => {
   it('decodes a plain wecobox category link', () => {
@@ -11,6 +11,16 @@ describe('decodeLinkPath', () => {
 
   it('leaves the slug untouched when overrides are not requested', () => {
     expect(decodeLinkPath('https://wecobox.com/product-category/لوازم-خانگی/', false)).toBe('لوازم-خانگی');
+  });
+});
+
+describe('originalUrlPath', () => {
+  it('reverses SLUG_OVERRIDES back to the real wecobox slug', () => {
+    expect(originalUrlPath('household-appliances')).toBe('لوازم-خانگی');
+  });
+
+  it('leaves already-English paths untouched', () => {
+    expect(originalUrlPath('snacks/nuts')).toBe('snacks/nuts');
   });
 });
 

@@ -428,6 +428,18 @@ job آینده‌ای باشد که می‌تواند اکشن خارجی انج
 
 **قدم بعدی (طبق CATEGORIZATION_PLAN.md، هنوز انجام نشده):** جست‌وجوی گوگل برای سایت‌های ایرانی جدید که بیشترین هم‌پوشانی را با بارکدهای هنوز دسته‌بندی‌نشده دارند (قدم ۲ کاربر در آن سند) — این یک کار اکتشافی/تعاملی است، نه یک BullMQ job.
 
+## گپ‌های واقعی باقی‌مانده پورت شدند — نشست ۱۴۰۵/۰۶/۰۸ (2026-08-30)
+
+بعد از بررسی کامل کد پایتون (نه فقط تکرار سندهای قبلی)، چهار گپ واقعی و مشخص پیدا و همگی پورت و زنده تأیید شدند:
+
+**۱. `fetch_wp_product_ids`** (`services/kalapix-worker/src/sync/fetch-wp-product-ids.ts`, endpoint `POST /sites/:id/sync/fetch-wp-ids`) — فقط‌خواندنی روی ووکامرس، نوشتن فقط روی `store_products.wpProductId` محلی. **تأیید زنده:** `{matched: 5208, notFound: 23064}` — دقیقاً همان عددی که از قبل (از اجرای پایتون) در دیتابیس بود؛ یعنی اجرای مجدد هیچ drift نداشت و صحت داده‌ی مهاجرت‌شده را هم تأیید کرد.
+
+**۲. `import_wecobox_taxonomy`** (`services/kalapix-worker/src/taxonomy/import-wecobox-taxonomy.ts`, endpoint `POST /api/v1/taxonomy/import-wecobox`، نه site-scoped) — اسکرپ فقط‌خواندنی از خودِ wecobox.com (نه فروشگاه مشتری)، نوشتن فقط روی `taxonomy_terms`. **تأیید زنده:** `{wecoboxNodes: 182, customNodes: 3}` — از ۱۷۹ به ۱۸۲ گره رسید؛ دقیقاً همان ۳ زیردسته‌ی چای (`beverages/teas/aromatic-tea`, `green-tea`, `masala-tea`) که در نشست قبلی به‌عنوان علت گیر‌کردن ۵ بارکد پیدا شده بود، حالا در `taxonomy_terms` وجود دارند.
+
+**۳. `sync_category_tree_to_wc` + `map_site_categories` + `plan_wc_sync`** (`services/kalapix-worker/src/taxonomy/wc-taxonomy-sync.ts`) — سه endpoint جدید: `POST /sites/:id/sync/map-categories` (فقط‌خواندنی WC + نوشتن محلی، امن)، `POST /sites/:id/sync/sync-category-tree` (⚠️ نوشتن دسته‌ی جدید روی ووکامرس زنده — مثل categorize-products نیاز به مجوز صریح دارد، **هنوز اجرا نشده**)، `GET /sites/:id/sync/plan-wc-sync` (فقط‌خواندنی محلی). **تأیید زنده:** `map-categories` → `{mapped: 17, unmapped: [...164 نام]}` — دقیقاً همان ۱۷ دسته‌ی قدیمی اکسیژن قبل از هر sync، ۱۶۴ مورد باقی همان دسته‌های جدیدی‌ان که خودِ `sync_category_tree_to_wc` قبلاً (در پایتون) ساخته و مستقیم مپ کرده، نه از طریق نگاشت اسمی. `plan-wc-sync` بعد از قدم ۲ بالا → `{totalNodes: 185, alreadyMapped: 179, toCreate: 6}` — یعنی برای رفع کامل گپ ۵ بارکد چای، فقط اجرای `sync-category-tree` (با مجوز صریح) باقی مانده.
+
+هر سه فایل جدید تست jest دارند (`categorization-core.spec.ts` گسترش یافت با `originalUrlPath`). Typecheck هر دو سرویس و کل تست‌suite پس از این تغییرات پاک است.
+
 ## نکته‌های جاری (هدف متحرک)
 
 - دسته‌بندی هنوز در کالاپیکس Python در حال توسعه است — طبق بالا، هدف کاربر ۹۰٪ پوشش است، نه همین نقطه. اگر `category_tree`/`product_sources` باز هم تغییر کرد، `scripts/migrate-from-sqlite.ts` باید به‌روز شود — این تنها نقطه‌ی اتصال شکننده است.

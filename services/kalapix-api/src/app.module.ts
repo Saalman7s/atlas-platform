@@ -13,6 +13,7 @@ import { SitesModule } from './sites/sites.module';
 import { ScraperSessionsModule } from './scraper-sessions/scraper-sessions.module';
 import { IssuesModule } from './issues/issues.module';
 import { JobsModule } from './jobs/jobs.module';
+import { TaxonomyModule } from './taxonomy/taxonomy.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { JobsModule } from './jobs/jobs.module';
     ScraperSessionsModule,
     IssuesModule,
     JobsModule,
+    TaxonomyModule,
   ],
   providers: [StructuredLoggerService],
 })

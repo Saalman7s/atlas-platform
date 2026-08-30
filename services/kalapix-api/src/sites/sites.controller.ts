@@ -99,6 +99,11 @@ export class SitesController {
     return this.sitesService.cancelFetchJobs(id);
   }
 
+  @Post(':id/sync/fetch-wp-ids')
+  async fetchWpProductIds(@Param('id', ParseIntPipe) id: number) {
+    return this.sitesService.enqueueFetchWpProductIds(id);
+  }
+
   @Post(':id/sync/categorize-products')
   async categorizeProducts(@Param('id', ParseIntPipe) id: number, @Body() dto: LimitDto) {
     return this.sitesService.enqueueCategorizeProducts(id, dto);
@@ -107,6 +112,21 @@ export class SitesController {
   @Get(':id/sync/categorization-coverage')
   async categorizationCoverage(@Param('id', ParseIntPipe) id: number) {
     return this.sitesService.categorizationCoverage(id);
+  }
+
+  @Post(':id/sync/map-categories')
+  async mapSiteCategories(@Param('id', ParseIntPipe) id: number) {
+    return this.sitesService.enqueueMapSiteCategories(id);
+  }
+
+  @Post(':id/sync/sync-category-tree')
+  async syncCategoryTreeToWc(@Param('id', ParseIntPipe) id: number) {
+    return this.sitesService.enqueueSyncCategoryTreeToWc(id);
+  }
+
+  @Get(':id/sync/plan-wc-sync')
+  async planWcSync(@Param('id', ParseIntPipe) id: number) {
+    return this.sitesService.planWcSync(id);
   }
 
   @Post(':id/placeholder')
