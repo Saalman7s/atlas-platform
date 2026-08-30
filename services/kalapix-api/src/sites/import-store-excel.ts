@@ -53,6 +53,7 @@ export async function importStoreExcel(
   if (site.skuSource === 'code' && !skuCol) return { error: "sku_source=code اما ستون 'کد کالا' پیدا نشد" };
 
   const stats = { added: 0, updated: 0, skipped: 0, errors: [] as string[] };
+  const touchedBarcodes = new Map<string, string>(); // barcode -> a name seen for it, for the missing-Product backfill below
 
   for (const row of rows) {
     try {
@@ -78,6 +79,8 @@ export async function importStoreExcel(
       const mahakCreated = createdCol ? safeStr(row[createdCol]) : '';
       const mahakModified = modifiedCol ? safeStr(row[modifiedCol]) : '';
 
+      touchedBarcodes.set(barcode, name || touchedBarcodes.get(barcode) || '');
+
       const existing = await prisma.storeProduct.findUnique({ where: { siteId_sku: { siteId, sku } } });
       const data = { barcode, name, price, mahakCreated, mahakModified };
 
@@ -96,6 +99,29 @@ export async function importStoreExcel(
     } catch (e) {
       stats.errors.push((e instanceof Error ? e.message : String(e)).slice(0, 100));
       if (stats.errors.length > 20) break;
+    }
+  }
+
+  // Port of db_repair.py's `_insert_missing_products_from_store`, applied
+  // incrementally to just this import's barcodes instead of a periodic
+  // repair pass — a store_product with no matching Product row is
+  // invisible on /products (findByBarcode/list both query Product
+  // directly), and no code path in this port ever creates a Product row
+  // otherwise. Doing this here means the gap can't reaccumulate on future
+  // imports; a one-off migration script backfills whatever already
+  // accumulated before this fix existed.
+  if (touchedBarcodes.size > 0) {
+    const existingProducts = await prisma.product.findMany({
+      where: { barcode: { in: [...touchedBarcodes.keys()] } },
+      select: { barcode: true },
+    });
+    const existingSet = new Set(existingProducts.map((p) => p.barcode));
+    const missing = [...touchedBarcodes.entries()].filter(([barcode]) => !existingSet.has(barcode));
+    if (missing.length > 0) {
+      await prisma.product.createMany({
+        data: missing.map(([barcode, name]) => ({ barcode, name, version: 'wc', sourceFile: 'store_products_import' })),
+        skipDuplicates: true,
+      });
     }
   }
 
