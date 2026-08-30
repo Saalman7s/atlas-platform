@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { isValidBarcode, normalizeBarcode } from '@atlas/persian-text'
-import { jsonError, requireSession } from '../products/_helpers'
+import { jsonError, requireSession } from '@/lib/api-helpers'
 
 const bodySchema = z
   .object({

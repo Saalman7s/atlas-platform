@@ -3,7 +3,7 @@
 // همان قاعدهٔ زمان ثبت خودشان را نگه دارند.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '../../_helpers'
+import { jsonError, requireSession } from '@/lib/api-helpers'
 
 function toInt(value: unknown, fallback: number): number | null {
   if (value === undefined || value === null || value === '') return fallback

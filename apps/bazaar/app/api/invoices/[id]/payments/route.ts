@@ -3,7 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '../../../products/_helpers'
+import { jsonError, requireSession } from '@/lib/api-helpers'
 
 const paymentRowSchema = z.object({
   method:      z.enum(['CASH', 'CARD_READER', 'CARD_TRANSFER']),

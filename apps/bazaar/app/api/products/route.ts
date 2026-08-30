@@ -4,7 +4,7 @@ import { db } from '@/lib/db'
 import { normalizeBarcode, normalizePersianText } from '@atlas/persian-text'
 import { generateSku } from '@/lib/generate-sku'
 import { productApiSchema } from '../../(protected)/products/lib/validation'
-import { getOrgFilter, jsonError, requireAdmin, requireSession } from './_helpers'
+import { getOrgFilter, jsonError, requireAdmin, requireSession } from '@/lib/api-helpers'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()

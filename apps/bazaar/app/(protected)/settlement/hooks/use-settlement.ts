@@ -2,22 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import type { SettlementResponse } from '../types'
-
-async function apiFetch<T>(url: string): Promise<T> {
-  const res = await fetch(url)
-  const text = await res.text()
-  let json: unknown
-  try {
-    json = text ? JSON.parse(text) : {}
-  } catch {
-    throw new Error(`پاسخ نامعتبر از سرور (${res.status})`)
-  }
-  if (!res.ok) {
-    const message = (json as { error?: string } | null)?.error ?? `خطای سرور (${res.status})`
-    throw new Error(message)
-  }
-  return json as T
-}
+import { apiFetch } from '@/lib/api-fetch'
 
 export interface SettlementFilters {
   sponsorCompanyId: string | null

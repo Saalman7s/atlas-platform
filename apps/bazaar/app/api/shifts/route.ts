@@ -3,7 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { getOrgFilter, jsonError, requireSession } from '../products/_helpers'
+import { getOrgFilter, jsonError, requireSession } from '@/lib/api-helpers'
 
 const openShiftSchema = z.object({
   openingCash: z.number().int().min(0, 'موجودی ابتدایی نمی‌تواند منفی باشد'),

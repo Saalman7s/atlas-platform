@@ -5,22 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import type { SupplierOption } from '../../hooks/use-products'
 import type { QuickAddedProduct, QuickAddLookupResult, QuickAddPayload } from '../types'
-
-async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(url, options)
-  const text = await res.text()
-  let json: unknown
-  try {
-    json = text ? JSON.parse(text) : {}
-  } catch {
-    throw new Error(`پاسخ نامعتبر از سرور (${res.status})`)
-  }
-  if (!res.ok) {
-    const message = (json as { error?: string } | null)?.error ?? `خطای سرور (${res.status})`
-    throw new Error(message)
-  }
-  return json as T
-}
+import { apiFetch } from '@/lib/api-fetch'
 
 export function useQuickAddLookup() {
   return useMutation({

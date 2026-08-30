@@ -4,6 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import type { AssignedBarcode, QueueProduct, SelectedProduct } from '../types'
+import { apiFetch } from '@/lib/api-fetch'
 
 export interface LabelProduct {
   id: string
@@ -11,22 +12,6 @@ export interface LabelProduct {
   sku: string
   price: number | null
   barcodes: AssignedBarcode[]
-}
-
-async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(url, options)
-  const text = await res.text()
-  let json: unknown
-  try {
-    json = text ? JSON.parse(text) : {}
-  } catch {
-    throw new Error(`پاسخ نامعتبر از سرور (${res.status})`)
-  }
-  if (!res.ok) {
-    const message = (json as { error?: string } | null)?.error ?? `خطای سرور (${res.status})`
-    throw new Error(message)
-  }
-  return json as T
 }
 
 const QUEUE_KEY = ['bazaar-barcode-assign-queue']

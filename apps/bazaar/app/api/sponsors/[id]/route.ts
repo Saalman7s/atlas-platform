@@ -2,7 +2,7 @@
 // SponsorAgreement/SponsorBeneficiary/Invoice به این ردیف ارجاع می‌دهند)
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '../_helpers'
+import { jsonError, requireSession } from '@/lib/api-helpers'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()

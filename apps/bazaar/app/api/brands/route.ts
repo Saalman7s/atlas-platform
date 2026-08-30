@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { brandApiSchema } from '../../(protected)/brands/lib/validation'
-import { getOrgFilter, jsonError, requireAdmin, requireSession, slugify } from './_helpers'
+import { getOrgFilter, jsonError, requireAdmin, requireSession, slugify } from '@/lib/api-helpers'
 
 export async function GET(_req: NextRequest) {
   const user = await requireSession()
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
   const data = parsed.data
 
   // بررسی تکراری بودن بر اساس نام، نه اسلاگ — نام‌های فارسی چون ASCII ندارند به یک اسلاگ
-  // تصادفی متفاوت می‌افتند (نگاه کنید به slugify در _helpers.ts)، پس دو برند هم‌نام فارسی
+  // تصادفی متفاوت می‌افتند (نگاه کنید به slugify در lib/api-helpers.ts)، پس دو برند هم‌نام فارسی
   // هرگز در اسلاگ برخورد نمی‌کنند و این تنها راه واقعی تشخیص تکراری بودن است.
   const existing = await db.brand.findFirst({
     where: { organizationId, name: { equals: data.name, mode: 'insensitive' } },

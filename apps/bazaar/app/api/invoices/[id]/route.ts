@@ -1,7 +1,7 @@
 // Source: apps/bazaar/app/api/products/[id]/route.ts (الگوی PATCH/DELETE با محدودهٔ organizationId)
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireAdmin, requireSession } from '../../products/_helpers'
+import { jsonError, requireAdmin, requireSession } from '@/lib/api-helpers'
 import { releaseSponsorSplit } from '@/lib/sponsor/apply-split'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 

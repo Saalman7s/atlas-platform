@@ -5,7 +5,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { computeSupplierSettlementForInvoice, mergeSupplierSettlements } from '@/lib/settlement/compute-supplier-settlement'
-import { jsonError, requireAdmin, requireSession } from '../../products/_helpers'
+import { jsonError, requireAdmin, requireSession } from '@/lib/api-helpers'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()

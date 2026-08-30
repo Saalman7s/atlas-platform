@@ -3,7 +3,7 @@
 // چون ساخت SponsorBeneficiary باید زیر قفل هم‌زمانی و داخل تراکنش ثبت فاکتور باشد (بند ب-۴).
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '../_helpers'
+import { jsonError, requireSession } from '@/lib/api-helpers'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()

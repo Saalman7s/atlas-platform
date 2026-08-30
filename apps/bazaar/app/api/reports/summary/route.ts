@@ -4,7 +4,7 @@
 // جاوااسکریپت کافی است، دنبال groupBy پیچیدهٔ Prisma یا SQL خام نرو.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireAdmin, requireSession } from '../../products/_helpers'
+import { jsonError, requireAdmin, requireSession } from '@/lib/api-helpers'
 import { computeGrossProfit, sumItemsProfit, type ReportLineItem } from '@/lib/reports/compute-gross-profit'
 import { tehranDateRangeToUtc, tehranDayKey } from '@/lib/reports/date-range'
 

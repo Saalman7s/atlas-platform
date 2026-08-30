@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '../../../products/_helpers'
+import { jsonError, requireSession } from '@/lib/api-helpers'
 import { computeExpectedCash } from '@/lib/shift/compute-expected-cash'
 
 const closeShiftSchema = z.object({

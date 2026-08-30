@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { brandApiSchema } from '../../../(protected)/brands/lib/validation'
-import { jsonError, requireAdmin, requireSession, slugify } from '../_helpers'
+import { jsonError, requireAdmin, requireSession, slugify } from '@/lib/api-helpers'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()

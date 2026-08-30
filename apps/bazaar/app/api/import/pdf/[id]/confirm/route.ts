@@ -9,7 +9,7 @@ import { matchProduct } from '@/lib/import/match-product'
 import { computeSellPrice } from '@/lib/pricing/compute-sell-price'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 import { computeRepresentativeUnitCost } from '@/lib/inventory/unpack-cost'
-import { jsonError, requireAdmin, requireSession } from '../../../../products/_helpers'
+import { jsonError, requireAdmin, requireSession } from '@/lib/api-helpers'
 import type { ImportBatchItem, Prisma } from '@prisma/bazaar-client'
 
 /**

@@ -72,6 +72,24 @@ enum ShiftStatus {
   CLOSED
 }
 
+// واحد پول در مرزهای بیرونی (کارتخوان). داخل سیستم همه‌چیز تومان است — این enum فقط
+// می‌گوید موقع حرف‌زدن با یک دستگاه بیرونی باید ×۱۰ شود یا نه. تلهٔ ۱۰ برابری ریال/تومان
+// در همین پروژه یک بار سر فاکتورهای import رخ داده (ImportBatchCurrency)، تکرارش نکنیم.
+enum MoneyUnit {
+  RIAL
+  TOMAN
+}
+
+// فاز ۱۱ (docs/bazaar/features/card-reader.md): درایور کارتخوان.
+// MANUAL پیش‌فرض عمدی است — تا وقتی مشخصات دستگاه واقعی تأیید نشده، هیچ فروشگاهی
+// ناخواسته به شبکه وصل نمی‌شود؛ اپراتور شمارهٔ پیگیری را دستی می‌زند (رفتار امروز).
+enum CardReaderDriver {
+  MANUAL     // بدون اتصال — ورود دستی شمارهٔ پیگیری و چهار رقم آخر کارت
+  MOCK       // شبیه‌ساز؛ فقط dev — هرگز پول واقعی جابه‌جا نمی‌کند
+  HTTP_JSON  // درگاه REST/JSON روی شبکهٔ محلی
+  TCP_RAW    // سوکت TCP خام (بعضی PSPها فقط این را دارند)
+}
+
 // فاز ۱۰ (docs/bazaar/features/inventory.md بند ۲): دفتر حرکت انبار — منبع حقیقت موجودی.
 // Product.stockQty یک کش بازساختنی از مجموع qty همین حرکت‌هاست، نه خودش منبع حقیقت.
 enum StockMoveType {
@@ -107,6 +125,58 @@ model Organization {
   payments     Payment[]
   // پیشوند SKU خودکار برای این سازمان — پیوست ۱: «قابل‌تنظیم به‌ازای هر سازمان»
   skuPrefix     String   @default("BZ-")
+
+  // ─── تنظیمات فروشگاه (فاز ۱۵) ────────────────────────────────────────────────
+  // محرک: نصب دوم روی یک فروشگاه لوازم‌التحریر که طرح شرکت پشتیبان و نمایشگاه ندارد و
+  // فقط با تخفیف کالا می‌فروشد. بدون این‌ها هر نصب جدید نیاز به تغییر کد داشت.
+
+  // سرصفحهٔ فیش و عنوان بالای صفحه — اگر خالی باشد از name استفاده می‌شود
+  storeDisplayName String?
+  storePhone       String?
+  storeAddress     String?
+  receiptFooter    String? // متن پایین فیش؛ خالی یعنی متن پیش‌فرض
+  receiptLogoUrl   String? // آدرس یا data URI لوگو — چاپ فیش حرارتی
+
+  // ماژول‌های اختیاری. فروشگاه بدون طرح پشتیبان این دو را خاموش می‌کند و آن‌وقت نه منو،
+  // نه پنل صفحهٔ فروش، نه صفحهٔ تسویه با پشتیبان دیده می‌شود.
+  featureSponsor    Boolean @default(true)
+  featureExhibition Boolean @default(true)
+
+  // گرد کردن مبلغ دریافتی نقدی به نزدیک‌ترین مضرب (تومان). ۰ = خاموش.
+  // در ایران عملاً هیچ فروشگاهی زیر ۱۰۰۰ تومان خرد نمی‌دهد؛ ولی پیش‌فرض عمداً خاموش
+  // است تا نصب موجود (تعاونی) رفتارش تغییر نکند.
+  cashRoundingStep Int @default(0)
+
+  cardReaderTerminals CardReaderTerminal[]
+}
+
+// فاز ۱۱: یک ردیف به‌ازای هر دستگاه کارتخوان. چند صندوق در یک فروشگاه یعنی چند ترمینال،
+// پس این نمی‌تواند فیلدی روی Organization باشد.
+model CardReaderTerminal {
+  id             String           @id @default(uuid())
+  organizationId String
+  name           String           // «صندوق ۱ — سامان»
+  driver         CardReaderDriver @default(MANUAL)
+  host           String?          // IP دستگاه در شبکهٔ محلی
+  port           Int?
+  // شناسهٔ ترمینال/پذیرنده که PSP می‌دهد
+  terminalCode   String?
+  merchantCode   String?
+  // توکن/کلید مشترک. ⚠️ رمزنگاری‌نشده ذخیره می‌شود — تصمیم باز، در NOTES مستند شده
+  authToken      String?
+  // دستگاه ریالی است یا تومانی — تلهٔ ۱۰ برابری
+  amountUnit     MoneyUnit        @default(RIAL)
+  timeoutSeconds Int              @default(90)
+  isActive       Boolean          @default(true)
+  isDefault      Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization   Organization     @relation(fields: [organizationId], references: [id])
+  payments       Payment[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
 }
 
 // شکل این مدل توسط AuthDbUser در packages/core/auth/lib/types.ts تحمیل می‌شود —
@@ -576,6 +646,11 @@ model Payment {
   terminalRef    String?       // شمارهٔ پیگیری
   cardMask       String?       // چهار رقم آخر کارت
   rawResponse    Json?         // پاسخ خام دستگاه — عیب‌یابی
+  // فاز ۱۱: شناسهٔ یکتای همین «تلاش پرداخت». پیش از تماس با دستگاه ساخته می‌شود تا اگر
+  // پاسخ دیر رسید یا برق رفت، بشود تراکنش دستگاه را با رکورد ما تطبیق داد.
+  refId               String?  @unique
+  cardReaderTerminalId String?
+  settledAt           DateTime?
   shiftId        String?
   createdById    String
   createdAt      DateTime      @default(now())
@@ -584,10 +659,12 @@ model Payment {
   invoice        Invoice       @relation(fields: [invoiceId], references: [id])
   shift          Shift?        @relation(fields: [shiftId], references: [id])
   createdBy      User          @relation(fields: [createdById], references: [id])
+  cardReaderTerminal CardReaderTerminal? @relation(fields: [cardReaderTerminalId], references: [id])
 
   @@index([organizationId, method])
   @@index([invoiceId])
   @@index([shiftId])
+  @@index([organizationId, status])
 }
 
 // فاز ۱۰ (docs/bazaar/features/inventory.md بند ۲): کاردکس — دفتر حرکت انبار.

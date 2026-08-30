@@ -2,7 +2,7 @@
 // جست‌وجوی نام برای کالاهای noBarcode=true — برای افزودن به سبد /pos بدون اسکن بارکد
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '../../products/_helpers'
+import { jsonError, requireSession } from '@/lib/api-helpers'
 import { resolveItemDiscountPercent } from '@/lib/pricing/compute-sponsor-split'
 
 export async function GET(req: NextRequest) {

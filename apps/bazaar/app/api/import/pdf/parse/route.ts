@@ -6,7 +6,7 @@ import { normalizePersianText } from '@atlas/persian-text'
 import { parseInvoicePdf } from '@/lib/pdf-invoice/parse-invoice'
 import { computeSellPrice } from '@/lib/pricing/compute-sell-price'
 import { matchProduct } from '@/lib/import/match-product'
-import { jsonError, requireAdmin, requireSession } from '../../../products/_helpers'
+import { jsonError, requireAdmin, requireSession } from '@/lib/api-helpers'
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024
 

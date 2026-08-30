@@ -4,7 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isValidBarcode, normalizeBarcode } from '@atlas/persian-text'
 import { lookupKalapixProduct } from '@/lib/kalapix-lookup'
-import { jsonError, requireSession } from '../../products/_helpers'
+import { jsonError, requireSession } from '@/lib/api-helpers'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()

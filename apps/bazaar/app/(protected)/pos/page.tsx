@@ -22,6 +22,9 @@ export default function PosPage() {
   const [sponsorCompanyId, setSponsorCompanyId] = useState<string | null>(null)
   const [nationalId, setNationalId] = useState('')
   const [paymentInvoice, setPaymentInvoice] = useState<InvoiceRow | null>(null)
+  // هر بار زیاد شود فوکوس به فیلد بارکد برمی‌گردد — بعد از هر اسکن و بعد از بستن دیالوگ پرداخت
+  const [refocusKey, setRefocusKey] = useState(0)
+  const refocusBarcode = () => setRefocusKey((k) => k + 1)
 
   const lookup = useProductLookup()
   const createInvoice = useCreateInvoice()
@@ -36,6 +39,9 @@ export default function PosPage() {
       setScanError(null)
     } catch (err) {
       setScanError(err instanceof Error ? err.message : `محصولی با بارکد «${barcode}» یافت نشد`)
+    } finally {
+      // چه پیدا شد چه نشد، اپراتور باید بدون کلیک اضافه بتواند کالای بعدی را بزند
+      refocusBarcode()
     }
   }
 
@@ -83,7 +89,13 @@ export default function PosPage() {
 
         <div className="space-y-4">
           <Card className="p-4 space-y-3">
-            <BarcodeScannerInput onScan={handleScan} disabled={lookup.isPending || noShift} errorMessage={scanError} />
+            <BarcodeScannerInput
+              onScan={handleScan}
+              disabled={noShift}
+              pending={lookup.isPending}
+              errorMessage={scanError}
+              refocusKey={refocusKey}
+            />
             <NoBarcodeSearch onSelect={addNoBarcodeItem} />
           </Card>
 
@@ -127,7 +139,10 @@ export default function PosPage() {
       <PaymentDialog
         invoice={paymentInvoice}
         open={Boolean(paymentInvoice)}
-        onClose={() => setPaymentInvoice(null)}
+        onClose={() => {
+          setPaymentInvoice(null)
+          refocusBarcode()
+        }}
       />
     </>
   )

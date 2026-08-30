@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '../../../_helpers'
+import { jsonError, requireSession } from '@/lib/api-helpers'
 
 export async function PATCH(
   req: NextRequest,

@@ -3,7 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { normalizePersianText } from '@atlas/persian-text'
-import { jsonError, requireSession } from '../../products/_helpers'
+import { jsonError, requireSession } from '@/lib/api-helpers'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()

@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '../../_helpers'
+import { jsonError, requireSession } from '@/lib/api-helpers'
 
 const bodySchema = z.object({ noBarcode: z.boolean() })
 

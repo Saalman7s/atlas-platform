@@ -4,7 +4,7 @@
 // join می‌شود، و سند مبدأ فقط به‌صورت نوع + شناسه نمایش داده می‌شود، نه لینک واقعی.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getOrgFilter, jsonError, requireAdmin, requireSession } from '../../products/_helpers'
+import { getOrgFilter, jsonError, requireAdmin, requireSession } from '@/lib/api-helpers'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()

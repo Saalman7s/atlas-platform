@@ -40,10 +40,13 @@ ALTER TABLE "Shift"
     FOREIGN KEY ("openedById") REFERENCES "User"("id")
       ON DELETE RESTRICT ON UPDATE CASCADE;
 
+-- closedById در اسکیما اختیاری است، پس SET NULL درست است. قبلاً این‌جا RESTRICT بود و
+-- migration خودکار `20260829103928` بعداً اصلاحش می‌کرد؛ ولی نام آن migration زودتر
+-- مرتب می‌شود و روی نصب تازه پیش از ساخته‌شدن این جدول اجرا می‌شد. حالا از همان اول درست است.
 ALTER TABLE "Shift"
   ADD CONSTRAINT "Shift_closedById_fkey"
     FOREIGN KEY ("closedById") REFERENCES "User"("id")
-      ON DELETE RESTRICT ON UPDATE CASCADE;
+      ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- ============================================================================
 -- ۳) جدول Payment

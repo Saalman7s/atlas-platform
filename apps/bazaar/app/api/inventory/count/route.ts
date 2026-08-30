@@ -4,7 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { getOrgFilter, jsonError, requireAdmin, requireSession } from '../../products/_helpers'
+import { getOrgFilter, jsonError, requireAdmin, requireSession } from '@/lib/api-helpers'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 import { computeAdjustment } from '@/lib/inventory/compute-adjustment'
 

@@ -8,6 +8,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFoo
 import { ACTIVE_SHIFT_KEY } from '../../shifts/hooks/use-shifts'
 import { formatToman } from '../../products/lib/format'
 import type { InvoiceRow } from '../types'
+import { apiFetch } from '@/lib/api-fetch'
 
 type PaymentMethod = 'CASH' | 'CARD_READER' | 'CARD_TRANSFER'
 
@@ -22,15 +23,6 @@ const METHOD_LABEL: Record<PaymentMethod, string> = {
   CASH:          'نقدی',
   CARD_READER:   'کارتخوان',
   CARD_TRANSFER: 'کارت به کارت',
-}
-
-async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(url, options)
-  const text = await res.text()
-  let json: unknown
-  try { json = text ? JSON.parse(text) : {} } catch { throw new Error(`پاسخ نامعتبر (${res.status})`) }
-  if (!res.ok) throw new Error((json as { error?: string })?.error ?? `خطای سرور (${res.status})`)
-  return json as T
 }
 
 function useRecordPayments(invoiceId: string) {

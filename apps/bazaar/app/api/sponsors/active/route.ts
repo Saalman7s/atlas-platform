@@ -3,7 +3,7 @@
 // قرارداد مختص همین نمایشگاه (اگر باشد) بر قرارداد پیش‌فرض شرکت (exhibitionId=null) اولویت دارد.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '../_helpers'
+import { jsonError, requireSession } from '@/lib/api-helpers'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()

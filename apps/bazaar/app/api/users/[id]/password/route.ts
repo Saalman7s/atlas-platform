@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireSession, requireSuperAdmin } from '../../../products/_helpers'
+import { jsonError, requireSession, requireSuperAdmin } from '@/lib/api-helpers'
 
 const schema = z.object({ password: z.string().min(6, 'رمز عبور حداقل ۶ کاراکتر') })
 

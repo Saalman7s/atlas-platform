@@ -2,15 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import type { ReportSummaryResponse } from '../types'
-
-async function apiFetch<T>(url: string): Promise<T> {
-  const res = await fetch(url)
-  const text = await res.text()
-  let json: unknown
-  try { json = text ? JSON.parse(text) : {} } catch { throw new Error(`پاسخ نامعتبر از سرور (${res.status})`) }
-  if (!res.ok) throw new Error((json as { error?: string })?.error ?? `خطای سرور (${res.status})`)
-  return json as T
-}
+import { apiFetch } from '@/lib/api-fetch'
 
 export interface ReportRangeFilter {
   from: string

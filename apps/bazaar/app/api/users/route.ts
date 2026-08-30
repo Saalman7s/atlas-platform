@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireSession, requireSuperAdmin } from '../products/_helpers'
+import { jsonError, requireSession, requireSuperAdmin } from '@/lib/api-helpers'
 
 const createUserSchema = z.object({
   name: z.string().trim().min(2, 'نام حداقل ۲ کاراکتر'),

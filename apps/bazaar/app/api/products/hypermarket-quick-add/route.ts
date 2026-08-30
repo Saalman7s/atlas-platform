@@ -12,7 +12,7 @@ import { db } from '@/lib/db'
 import { normalizeBarcode, normalizePersianText } from '@atlas/persian-text'
 import { generateSku } from '@/lib/generate-sku'
 import { barcodeFieldSchema } from '../../../(protected)/products/lib/validation'
-import { jsonError, requireSession } from '../_helpers'
+import { jsonError, requireSession } from '@/lib/api-helpers'
 
 const bodySchema = z.object({
   barcode: barcodeFieldSchema,

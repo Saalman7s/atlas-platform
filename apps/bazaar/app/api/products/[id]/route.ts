@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { normalizeBarcode, normalizePersianText } from '@atlas/persian-text'
 import { productApiSchema } from '../../../(protected)/products/lib/validation'
-import { jsonError, requireAdmin, requireSession } from '../_helpers'
+import { jsonError, requireAdmin, requireSession } from '@/lib/api-helpers'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()

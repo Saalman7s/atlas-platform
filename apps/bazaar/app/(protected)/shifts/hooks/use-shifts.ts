@@ -3,15 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import type { ShiftDetail, ShiftRow } from '../types'
-
-async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(url, options)
-  const text = await res.text()
-  let json: unknown
-  try { json = text ? JSON.parse(text) : {} } catch { throw new Error(`پاسخ نامعتبر (${res.status})`) }
-  if (!res.ok) throw new Error((json as { error?: string })?.error ?? `خطای سرور (${res.status})`)
-  return json as T
-}
+import { apiFetch } from '@/lib/api-fetch'
 
 export const ACTIVE_SHIFT_KEY = ['bazaar-shift-active']
 
