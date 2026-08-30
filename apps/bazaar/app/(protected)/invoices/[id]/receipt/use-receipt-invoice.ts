@@ -23,9 +23,16 @@ export interface ReceiptPayment {
 
 export interface ReceiptInvoice {
   number: string
+  status: 'DRAFT' | 'CONFIRMED' | 'CANCELLED'
+  createdAt: string
   confirmedAt: string | null
+  customerName: string | null
+  customerPhone: string | null
   subtotal: number
+  /** تخفیف دستی اپراتور روی کل فاکتور */
   discount: number
+  /** Σ تخفیف کالاها (از درصد دسته/محصول) — تا ۱۴۰۵/۰۶/۰۹ روی فیش اصلاً چاپ نمی‌شد */
+  discountAmount: number
   sponsorAmount: number
   customerAmount: number
   items: ReceiptInvoiceItem[]

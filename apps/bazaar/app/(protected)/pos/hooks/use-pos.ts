@@ -36,6 +36,8 @@ export function useNoBarcodeProductSearch(query: string) {
 export interface CreateInvoicePayload {
   status: Extract<InvoiceStatus, 'DRAFT' | 'CONFIRMED'>
   items: Array<{ productId: string; qty: number; barcodeScanned: string | null }>
+  /** تخفیف دستی اپراتور روی کل فاکتور، تومان — فقط مدیر می‌تواند بفرستد */
+  discount?: number
   exhibitionId?: string | null
   sponsorCompanyId?: string | null
   nationalId?: string | null

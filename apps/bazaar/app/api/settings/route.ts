@@ -1,0 +1,74 @@
+// فاز ۱۵: تنظیمات فروشگاه — خواندن برای همه (منو و صفحهٔ فروش به فلگ ماژول‌ها نیاز
+// دارند)، نوشتن فقط برای مدیر.
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
+import { db } from '@/lib/db'
+import { jsonError, requireAdmin, requireSession } from '@/lib/api-helpers'
+import { STORE_SETTINGS_SELECT, toStoreSettings } from '@/lib/store-settings'
+
+export async function GET() {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!user.organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
+
+  const org = await db.organization.findUnique({
+    where: { id: user.organizationId },
+    select: STORE_SETTINGS_SELECT,
+  })
+  if (!org) return jsonError('سازمان یافت نشد', 404)
+
+  return NextResponse.json({ success: true, data: toStoreSettings(org) })
+}
+
+// رشته‌های خالی از فرم به null تبدیل می‌شوند — وگرنه «نام نمایشی» با یک رشتهٔ خالی پر
+// می‌شد و storeTitle() به‌جای نام سازمان، هیچ برنمی‌گرداند.
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => (v === '' ? null : v))
+    .nullable()
+    .optional()
+
+const settingsUpdateSchema = z.object({
+  storeDisplayName: optionalText(120),
+  storePhone: optionalText(40),
+  storeAddress: optionalText(300),
+  receiptFooter: optionalText(300),
+  receiptLogoUrl: optionalText(4000),
+  featureSponsor: z.boolean().optional(),
+  featureExhibition: z.boolean().optional(),
+  cashRoundingStep: z
+    .number()
+    .int('مضرب گرد کردن باید عدد صحیح باشد')
+    .min(0, 'مضرب گرد کردن نمی‌تواند منفی باشد')
+    .max(100000, 'مضرب گرد کردن بیش از حد بزرگ است')
+    .optional(),
+})
+
+export async function PATCH(req: NextRequest) {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const deny = requireAdmin(user)
+  if (deny) return deny
+  if (!user.organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
+
+  let body: unknown
+  try {
+    body = await req.json()
+  } catch {
+    return jsonError('بدنهٔ درخواست نامعتبر است', 400)
+  }
+
+  const parsed = settingsUpdateSchema.safeParse(body)
+  if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
+
+  const org = await db.organization.update({
+    where: { id: user.organizationId },
+    data: parsed.data,
+    select: STORE_SETTINGS_SELECT,
+  })
+
+  return NextResponse.json({ success: true, data: toStoreSettings(org) })
+}

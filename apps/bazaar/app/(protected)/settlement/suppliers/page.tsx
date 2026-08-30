@@ -2,7 +2,7 @@
 // دو روی یک سکه‌اند (docs/bazaar/features/suppliers-and-settlement.md بند ۴).
 'use client'
 
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import Link from 'next/link'
 import { toJalali } from '@atlas/persian-date'
 import {
@@ -178,9 +178,9 @@ export default function SupplierSettlementPage() {
                     </TableHeader>
                     <TableBody>
                       {suppliers.map((supplier) => (
-                        <>
+                        // ⚠️ کلید باید روی خودِ عنصر map باشد، نه روی <TableRow> داخلش
+                        <Fragment key={supplier.supplierId}>
                           <TableRow
-                            key={supplier.supplierId}
                             className="cursor-pointer"
                             onClick={() => setExpanded(expanded === supplier.supplierId ? null : supplier.supplierId)}
                           >
@@ -210,7 +210,7 @@ export default function SupplierSettlementPage() {
                                 <TableCell className="font-mono text-xs">{formatToman(invoice.netMargin)}</TableCell>
                               </TableRow>
                             ))}
-                        </>
+                        </Fragment>
                       ))}
                     </TableBody>
                   </Table>

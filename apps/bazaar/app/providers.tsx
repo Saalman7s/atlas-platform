@@ -6,6 +6,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { AuthSessionProvider } from "@/components/providers/session-provider"
 import { I18nProvider } from "@/providers/i18n-provider"
+import { StoreSettingsProvider } from "@/providers/store-settings-provider"
 import { SettingsProvider, ThemeProvider } from "@atlas/ui"
 import { APP_SETTINGS } from "@/config/settings.config"
 
@@ -28,7 +29,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <SettingsProvider initialSettings={APP_SETTINGS}>
           <ThemeProvider storageKey="bazaar-theme">
             <QueryClientProvider client={queryClient}>
-              {children}
+              <StoreSettingsProvider>{children}</StoreSettingsProvider>
             </QueryClientProvider>
           </ThemeProvider>
         </SettingsProvider>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Card, KeenIcon } from '@atlas/ui'
 import { useShifts } from '../hooks/use-shifts'
 import { ShiftReport } from './shift-report'
@@ -37,9 +37,10 @@ export function ShiftList() {
           </thead>
           <tbody>
             {items.map((s) => (
-              <>
+              // ⚠️ کلید باید روی خودِ عنصر map باشد، نه روی <tr> داخلش. قبلاً یک <> بدون
+              // کلید بیرونی بود و React در هر رندر این جدول اخطار «unique key» می‌داد.
+              <Fragment key={s.id}>
                 <tr
-                  key={s.id}
                   className="border-b hover:bg-accent/50 cursor-pointer"
                   onClick={() => setSelectedId(selectedId === s.id ? null : s.id)}
                 >
@@ -59,13 +60,13 @@ export function ShiftList() {
                   </td>
                 </tr>
                 {selectedId === s.id && (
-                  <tr key={`${s.id}-report`}>
+                  <tr>
                     <td colSpan={6} className="pb-3 pt-1 px-0">
                       <ShiftReport shiftId={s.id} />
                     </td>
                   </tr>
                 )}
-              </>
+              </Fragment>
             ))}
           </tbody>
         </table>

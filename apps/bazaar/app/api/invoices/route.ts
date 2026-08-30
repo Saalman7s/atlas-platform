@@ -7,6 +7,7 @@ import { invoiceCreateSchema, invoiceStatusValues } from './validation'
 import { applySponsorSplitAndConsume } from '@/lib/sponsor/apply-split'
 import { computeCategoryDiscount, resolveItemDiscountPercent } from '@/lib/pricing/compute-sponsor-split'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
+import { endOfTehranDay, startOfTehranDay, tehranDateRangeToUtc } from '@/lib/reports/date-range'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
@@ -25,15 +26,47 @@ export async function GET(req: NextRequest) {
     ? (statusParam as (typeof invoiceStatusValues)[number])
     : undefined
 
+  // صفحهٔ فاکتورها: جست‌وجو روی شمارهٔ فاکتور، نام و موبایل مشتری. اپراتور معمولاً
+  // شمارهٔ روی فیش را دارد، ولی گاهی فقط اسم یا شمارهٔ مشتری.
+  const q = (sp.get('q') ?? '').trim()
+  // بازهٔ تاریخ به شکل YYYY-MM-DD می‌آید (خروجی JalaliDatePicker). تبدیل به UTC این‌جا
+  // انجام می‌شود، نه در کلاینت — تلهٔ تایم‌زون تهران یک بار در lib/reports/date-range.ts
+  // حل شده و نباید در دو جا تکرار شود.
+  const from = sp.get('from')
+  const to = sp.get('to')
+  const createdAt =
+    from && to
+      ? tehranDateRangeToUtc(from, to)
+      : from
+        ? { gte: startOfTehranDay(new Date(from)) }
+        : to
+          ? { lte: endOfTehranDay(new Date(to)) }
+          : undefined
+
   const where = {
     ...(organizationId ? { organizationId } : {}),
     ...(status ? { status } : {}),
+    ...(createdAt ? { createdAt } : {}),
+    ...(q
+      ? {
+          OR: [
+            { number: { contains: q } },
+            { customerName: { contains: q, mode: 'insensitive' as const } },
+            { customerPhone: { contains: q } },
+          ],
+        }
+      : {}),
   }
 
   const [items, total] = await Promise.all([
     db.invoice.findMany({
       where,
-      include: { items: true },
+      include: {
+        items: true,
+        // فهرست باید نشان دهد پرداخت شده یا نه — بدون این، اپراتور باید هر فاکتور را باز کند
+        payments: { select: { id: true, method: true, amount: true, status: true } },
+        createdBy: { select: { name: true } },
+      },
       orderBy: { createdAt: 'desc' },
       skip: (page - 1) * limit,
       take: limit,
@@ -114,7 +147,15 @@ export async function POST(req: NextRequest) {
   })
 
   const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0)
-  const discount = Math.min(data.discount ?? 0, subtotal)
+  // فاز ۶ (users-and-permissions): «اپراتور نتواند قیمت را تغییر دهد». تخفیف دستی روی کل
+  // فاکتور عملاً تغییر قیمت است. صفحهٔ فروش این فیلد را برای اپراتور اصلاً نشان نمی‌دهد،
+  // ولی پنهان‌کردن در UI کنترل دسترسی نیست — یک POST مستقیم هم باید رد شود.
+  const isManager = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN'
+  const requestedDiscount = data.discount ?? 0
+  if (requestedDiscount > 0 && !isManager) {
+    return jsonError('اعمال تخفیف دستی روی فاکتور فقط با نقش مدیر ممکن است', 403)
+  }
+  const discount = Math.min(requestedDiscount, subtotal)
   const total = subtotal - discount
 
   // تخفیف فروشگاهی (پیوست ۱ بند ۱-۱): مستقل از طرح شرکت پشتیبان است — مشتری آزاد هم

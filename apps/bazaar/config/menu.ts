@@ -8,26 +8,42 @@ export interface MenuItem {
   children?: MenuItem[]
   roles?: string[]
   permissions?: string[]
+  /**
+   * فاز ۱۵: این آیتم فقط وقتی دیده می‌شود که ماژول مربوطه در تنظیمات فروشگاه روشن باشد.
+   * فروشگاهی که طرح شرکت پشتیبان ندارد نباید «شرکای پشتیبان» و «تسویه با پشتیبان» را
+   * در منو ببیند — منوی پر از گزینه‌های بی‌ربط، اپراتور را کند و گیج می‌کند.
+   */
+  feature?: 'sponsor' | 'exhibition'
+  /**
+   * فاز ۱۵: آیتم‌های `primary` همیشه در نوار بالا دیده می‌شوند، بقیه زیر منوی «بیشتر».
+   * دلیل: فهرست صفحه‌ها به ۱۸ تا رسیده و روی نمایشگر یک صندوق (۱۳۶۶ پیکسل) نوار افقی
+   * سرریز می‌کرد؛ اپراتور برای رسیدن به «فروش» باید اسکرول می‌کرد.
+   */
+  primary?: boolean
+  /** عنوان گروه در منوی «بیشتر» — فقط برای دسته‌بندی بصری */
+  group?: string
   disabled?: boolean
   separator?: boolean
   heading?: string
 }
 
 export const sidebarMenu: MenuItem[] = [
-  { title: 'فروش', path: '/pos', icon: 'shop' },
-  { title: 'شیفت‌ها', path: '/shifts', icon: 'time' },
-  { title: 'گزارش‌ها', path: '/reports', icon: 'chart-line', roles: ['ADMIN', 'SUPER_ADMIN'] },
-  { title: 'محصولات', path: '/products', icon: 'category' },
-  { title: 'تخصیص بارکد', path: '/barcode-assign', icon: 'barcode' },
-  { title: 'ثبت سریع هایپرمارکت', path: '/products/hypermarket-quick-add', icon: 'basket' },
-  { title: 'ورود از فاکتور', path: '/import', icon: 'file-up', roles: ['ADMIN', 'SUPER_ADMIN'] },
-  { title: 'دسته‌بندی‌ها', path: '/categories', icon: 'row-horizontal', roles: ['ADMIN', 'SUPER_ADMIN'] },
-  { title: 'برندها', path: '/brands', icon: 'tag', roles: ['ADMIN', 'SUPER_ADMIN'] },
-  { title: 'شرکای پشتیبان', path: '/sponsors', icon: 'bank', roles: ['ADMIN', 'SUPER_ADMIN'] },
-  { title: 'تسویه با پشتیبان', path: '/settlement', icon: 'receipt-square', roles: ['ADMIN', 'SUPER_ADMIN'] },
-  { title: 'تسویه با تأمین‌کننده', path: '/settlement/suppliers', icon: 'wallet', roles: ['ADMIN', 'SUPER_ADMIN'] },
-  { title: 'مرجوعی و ابطال', path: '/returns', icon: 'arrow-circle-left', roles: ['ADMIN', 'SUPER_ADMIN'] },
-  { title: 'انبار', path: '/inventory', icon: 'archive', roles: ['ADMIN', 'SUPER_ADMIN'] },
-  { title: 'کاربران', path: '/users', icon: 'people', roles: ['SUPER_ADMIN'] },
-  { title: 'پروفایل', path: '/profile', icon: 'user' },
+  { title: 'فروش', path: '/pos', icon: 'shop', primary: true },
+  { title: 'شیفت‌ها', path: '/shifts', icon: 'time', primary: true },
+  { title: 'گزارش‌ها', path: '/reports', icon: 'chart-line', roles: ['ADMIN', 'SUPER_ADMIN'], primary: true },
+  { title: 'محصولات', path: '/products', icon: 'category', primary: true },
+  { title: 'تخصیص بارکد', path: '/barcode-assign', icon: 'barcode', group: 'کالا' },
+  { title: 'ثبت سریع هایپرمارکت', path: '/products/hypermarket-quick-add', icon: 'basket', group: 'کالا' },
+  { title: 'ورود از فاکتور', path: '/import', icon: 'file-up', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
+  { title: 'دسته‌بندی‌ها', path: '/categories', icon: 'row-horizontal', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
+  { title: 'برندها', path: '/brands', icon: 'tag', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
+  { title: 'شرکای پشتیبان', path: '/sponsors', icon: 'bank', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'sponsor', group: 'مالی' },
+  { title: 'تسویه با پشتیبان', path: '/settlement', icon: 'receipt-square', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'sponsor', group: 'مالی' },
+  { title: 'تسویه با تأمین‌کننده', path: '/settlement/suppliers', icon: 'wallet', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالی' },
+  { title: 'مرجوعی و ابطال', path: '/returns', icon: 'arrow-circle-left', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'فروش' },
+  { title: 'انبار', path: '/inventory', icon: 'archive', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
+  { title: 'فاکتورها', path: '/invoices', icon: 'document', primary: true },
+  { title: 'کاربران', path: '/users', icon: 'people', roles: ['SUPER_ADMIN'], group: 'مدیریت' },
+  { title: 'تنظیمات فروشگاه', path: '/settings', icon: 'setting-2', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مدیریت' },
+  { title: 'پروفایل', path: '/profile', icon: 'user', group: 'مدیریت' },
 ]

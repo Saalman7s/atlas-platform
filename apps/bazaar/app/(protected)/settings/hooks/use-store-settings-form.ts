@@ -1,0 +1,33 @@
+'use client'
+
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { apiFetch, jsonBody } from '@/lib/api-fetch'
+import { STORE_SETTINGS_KEY } from '@/providers/store-settings-provider'
+import type { StoreSettings } from '@/lib/store-settings'
+
+export interface StoreSettingsPayload {
+  storeDisplayName: string | null
+  storePhone: string | null
+  storeAddress: string | null
+  receiptFooter: string | null
+  receiptLogoUrl: string | null
+  featureSponsor: boolean
+  featureExhibition: boolean
+  cashRoundingStep: number
+}
+
+export function useUpdateStoreSettings() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: StoreSettingsPayload) =>
+      apiFetch<{ success: true; data: StoreSettings }>('/api/settings', jsonBody('PATCH', payload)),
+    onSuccess: (res) => {
+      // کش را مستقیم می‌نویسیم تا نام فروشگاه بالای صفحه بدون رفت‌وبرگشت اضافه عوض شود
+      qc.setQueryData(STORE_SETTINGS_KEY, res)
+      qc.invalidateQueries({ queryKey: STORE_SETTINGS_KEY })
+      toast.success('تنظیمات فروشگاه ذخیره شد')
+    },
+    onError: (err: Error) => toast.error(err.message),
+  })
+}

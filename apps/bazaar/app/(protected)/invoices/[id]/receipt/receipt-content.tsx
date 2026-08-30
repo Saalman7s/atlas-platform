@@ -1,4 +1,5 @@
 import { toJalaliDateTime } from '@atlas/persian-date'
+import { DEFAULT_RECEIPT_FOOTER, storeTitle, type StoreSettings } from '@/lib/store-settings'
 import { formatToman } from '../../../products/lib/format'
 import type { ReceiptInvoice, ReceiptPaymentMethod } from './use-receipt-invoice'
 
@@ -15,12 +16,21 @@ const DEFAULT_COLUMN_WIDTH_MM = 80
 
 interface Props {
   invoice: ReceiptInvoice
-  organizationName: string
+  settings: StoreSettings
   columnWidthMm: number | null
 }
 
-export function ReceiptContent({ invoice, organizationName, columnWidthMm }: Props) {
+export function ReceiptContent({ invoice, settings, columnWidthMm }: Props) {
   const width = `${columnWidthMm ?? DEFAULT_COLUMN_WIDTH_MM}mm`
+
+  // ⚠️ باگ تا ۱۴۰۵/۰۶/۰۹: این بلاک فقط `invoice.discount` (تخفیف دستی، که عملاً همیشه
+  // صفر بود) را چاپ می‌کرد و `discountAmount` (تخفیف کالاها، تنها تخفیفی که واقعاً
+  // اعمال می‌شد) را نه. نتیجه فیشی بود که جمعش درنمی‌آمد: «جمع کل ۷۳۰,۰۰۰ / تخفیف ۰ /
+  // قابل پرداخت ۵۸۴,۰۰۰». برای فروشگاهی که کل مدل فروشش تخفیف کالاست، این یعنی مشتری
+  // اصلاً نمی‌دید چقدر تخفیف گرفته.
+  const totalDiscount = invoice.discountAmount + invoice.discount
+  const footer = settings.receiptFooter?.trim() || DEFAULT_RECEIPT_FOOTER
+  const printedAt = invoice.confirmedAt ?? invoice.createdAt
 
   return (
     <div
@@ -28,10 +38,32 @@ export function ReceiptContent({ invoice, organizationName, columnWidthMm }: Pro
       style={{ width, overflowWrap: 'break-word' }}
     >
       <div className="border-y-2 border-double border-black py-2 text-center space-y-0.5">
-        <div className="font-semibold">{organizationName}</div>
-        <div>فیش فروش — شمارهٔ {invoice.number}</div>
-        <div>{toJalaliDateTime(invoice.confirmedAt)}</div>
+        {settings.receiptLogoUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={settings.receiptLogoUrl}
+            alt=""
+            className="mx-auto mb-1 max-h-16 object-contain"
+          />
+        )}
+        <div className="text-sm font-bold">{storeTitle(settings)}</div>
+        {settings.storeAddress && <div>{settings.storeAddress}</div>}
+        {settings.storePhone && <div dir="ltr">{settings.storePhone}</div>}
+        <div className="pt-1">
+          {invoice.status === 'DRAFT' ? 'پیش‌فاکتور' : 'فیش فروش'} — شمارهٔ {invoice.number}
+        </div>
+        <div>{toJalaliDateTime(printedAt)}</div>
+        {invoice.status === 'CANCELLED' && (
+          <div className="font-bold">— این فاکتور ابطال شده است —</div>
+        )}
       </div>
+
+      {(invoice.customerName || invoice.customerPhone) && (
+        <div className="border-b border-dashed border-black py-2">
+          {invoice.customerName && <div>مشتری: {invoice.customerName}</div>}
+          {invoice.customerPhone && <div dir="ltr">{invoice.customerPhone}</div>}
+        </div>
+      )}
 
       <div className="border-b border-dashed border-black py-2 space-y-2">
         {invoice.items.map((item) => (
@@ -43,7 +75,8 @@ export function ReceiptContent({ invoice, organizationName, columnWidthMm }: Pro
             </div>
             {item.discountAmount > 0 && (
               <div className="flex justify-between">
-                <span>(تخفیف: {formatToman(item.discountAmount)})</span>
+                <span>تخفیف</span>
+                <span className="font-mono">−{formatToman(item.discountAmount)}</span>
               </div>
             )}
           </div>
@@ -55,23 +88,37 @@ export function ReceiptContent({ invoice, organizationName, columnWidthMm }: Pro
           <span>جمع کل:</span>
           <span className="font-mono">{formatToman(invoice.subtotal)}</span>
         </div>
-        <div className="flex justify-between">
-          <span>تخفیف:</span>
-          <span className="font-mono">{formatToman(invoice.discount)}</span>
-        </div>
+        {invoice.discountAmount > 0 && (
+          <div className="flex justify-between">
+            <span>تخفیف کالاها:</span>
+            <span className="font-mono">−{formatToman(invoice.discountAmount)}</span>
+          </div>
+        )}
+        {invoice.discount > 0 && (
+          <div className="flex justify-between">
+            <span>تخفیف فاکتور:</span>
+            <span className="font-mono">−{formatToman(invoice.discount)}</span>
+          </div>
+        )}
         {invoice.sponsorAmount > 0 && (
           <div className="flex justify-between">
             <span>سهم شرکت پشتیبان:</span>
-            <span className="font-mono">{formatToman(invoice.sponsorAmount)}</span>
+            <span className="font-mono">−{formatToman(invoice.sponsorAmount)}</span>
           </div>
         )}
       </div>
 
       <div className="border-b border-dashed border-black py-2">
         <div className="flex justify-between text-sm font-bold">
-          <span>سهم مشتری (قابل‌پرداخت):</span>
+          <span>قابل پرداخت:</span>
           <span className="font-mono">{formatToman(invoice.customerAmount)}</span>
         </div>
+        {totalDiscount > 0 && (
+          <div className="flex justify-between pt-1">
+            <span>مجموع تخفیف شما:</span>
+            <span className="font-mono">{formatToman(totalDiscount)}</span>
+          </div>
+        )}
       </div>
 
       <div className="border-b border-dashed border-black py-2 space-y-2">
@@ -92,8 +139,7 @@ export function ReceiptContent({ invoice, organizationName, columnWidthMm }: Pro
       </div>
 
       <div className="border-t-2 border-double border-black py-2 text-center space-y-0.5">
-        <div>این فیش داخلی است.</div>
-        <div>نگه‌دارید — برای مرجوعی لازم است.</div>
+        <div>{footer}</div>
       </div>
     </div>
   )

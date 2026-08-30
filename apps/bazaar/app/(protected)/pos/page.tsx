@@ -1,36 +1,68 @@
 // Source: apps/bazaar/app/products/page.tsx (Container + Toolbar)
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Button, Card, Container, KeenIcon, Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
-import { formatToman } from '../products/lib/format'
+import { useSession } from 'next-auth/react'
+import {
+  Button,
+  Card,
+  Container,
+  KeenIcon,
+  Toolbar,
+  ToolbarHeading,
+  ToolbarTitle,
+} from '@atlas/ui'
+import { computeCartTotals } from '@/lib/pricing/compute-cart-totals'
+import { useStoreSettings } from '@/providers/store-settings-provider'
 import { BarcodeScannerInput } from './components/barcode-scanner-input'
 import { CartTable } from './components/cart-table'
 import { NoBarcodeSearch } from './components/no-barcode-search'
+import { PosTotals } from './components/pos-totals'
 import { SponsorPanel } from './components/sponsor-panel'
 import { PaymentDialog } from './components/payment-dialog'
 import { useCart } from './hooks/use-cart'
 import { useCreateInvoice, useProductLookup } from './hooks/use-pos'
+import { useSponsorSplit } from './hooks/use-sponsor-split'
 import { useActiveShift } from './hooks/use-shift'
 import type { InvoiceRow, InvoiceStatus } from './types'
 
 export default function PosPage() {
-  const { items, addItem, addNoBarcodeItem, setQty, removeItem, clear, total } = useCart()
+  const { items, addItem, addNoBarcodeItem, setQty, removeItem, clear } = useCart()
   const [scanError, setScanError] = useState<string | null>(null)
   const [exhibitionId, setExhibitionId] = useState<string | null>(null)
   const [sponsorCompanyId, setSponsorCompanyId] = useState<string | null>(null)
   const [nationalId, setNationalId] = useState('')
+  const [manualDiscount, setManualDiscount] = useState('')
   const [paymentInvoice, setPaymentInvoice] = useState<InvoiceRow | null>(null)
   // هر بار زیاد شود فوکوس به فیلد بارکد برمی‌گردد — بعد از هر اسکن و بعد از بستن دیالوگ پرداخت
   const [refocusKey, setRefocusKey] = useState(0)
   const refocusBarcode = () => setRefocusKey((k) => k + 1)
+
+  const { data: session } = useSession()
+  const role = (session?.user as { role?: string } | undefined)?.role ?? ''
+  // فاز ۶ (users-and-permissions): «اپراتور نتواند قیمت را تغییر دهد» — تخفیف دستی روی
+  // کل فاکتور عملاً تغییر قیمت است، پس فقط مدیر می‌بیندش.
+  const canApplyManualDiscount = role === 'ADMIN' || role === 'SUPER_ADMIN'
+
+  const { settings } = useStoreSettings()
 
   const lookup = useProductLookup()
   const createInvoice = useCreateInvoice()
   const { data: shiftData, isLoading: shiftLoading } = useActiveShift()
   const activeShift = shiftData?.data ?? null
   const noShift = !shiftLoading && !activeShift
+
+  const manualDiscountValue = canApplyManualDiscount ? parseInt(manualDiscount || '0', 10) || 0 : 0
+  const totals = useMemo(() => computeCartTotals(items, manualDiscountValue), [items, manualDiscountValue])
+
+  const split = useSponsorSplit({
+    enabled: settings.featureSponsor,
+    exhibitionId,
+    sponsorCompanyId,
+    nationalId,
+    totals,
+  })
 
   const handleScan = async (barcode: string) => {
     try {
@@ -45,22 +77,34 @@ export default function PosPage() {
     }
   }
 
+  const resetSale = () => {
+    clear()
+    setNationalId('')
+    setManualDiscount('')
+    refocusBarcode()
+  }
+
   const submit = async (status: Extract<InvoiceStatus, 'DRAFT' | 'CONFIRMED'>) => {
     if (items.length === 0) return
     const res = await createInvoice.mutateAsync({
       status,
       items: items.map((i) => ({ productId: i.productId, qty: i.qty, barcodeScanned: i.barcodeScanned })),
-      exhibitionId,
-      sponsorCompanyId,
-      nationalId: nationalId.trim() || null,
+      discount: manualDiscountValue,
+      exhibitionId: settings.featureExhibition ? exhibitionId : null,
+      sponsorCompanyId: settings.featureSponsor ? sponsorCompanyId : null,
+      nationalId: settings.featureSponsor ? nationalId.trim() || null : null,
     })
-    clear()
-    setNationalId('')
+    resetSale()
     // پس از ثبت فاکتور تأییدشده، دیالوگ پرداخت باز می‌شود
     if (status === 'CONFIRMED') {
       setPaymentInvoice(res.data)
     }
   }
+
+  const busy = createInvoice.isPending
+  const canSubmit = items.length > 0 && !busy && !noShift
+  // پنل پشتیبان فقط وقتی معنی دارد که یکی از دو ماژولش روشن باشد
+  const showSponsorPanel = settings.featureSponsor || settings.featureExhibition
 
   return (
     <>
@@ -70,6 +114,12 @@ export default function PosPage() {
             <ToolbarTitle>فروش</ToolbarTitle>
             <p className="text-sm text-muted-foreground">بارکد را با دستگاه اسکن کنید یا تایپ و Enter بزنید</p>
           </ToolbarHeading>
+          {items.length > 0 && (
+            <Button variant="outline" size="sm" onClick={resetSale} disabled={busy}>
+              <KeenIcon icon="trash" className="me-1.5 size-3.5" />
+              خالی کردن سبد
+            </Button>
+          )}
         </Toolbar>
       </Container>
 
@@ -101,36 +151,36 @@ export default function PosPage() {
 
           <CartTable items={items} onQtyChange={setQty} onRemove={removeItem} />
 
-          <Card className="p-4 flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">جمع کل</span>
-            <span className="text-lg font-mono font-semibold">{formatToman(total)}</span>
-          </Card>
-
-          <SponsorPanel
-            items={items}
-            exhibitionId={exhibitionId}
-            onExhibitionChange={setExhibitionId}
-            sponsorCompanyId={sponsorCompanyId}
-            onSponsorCompanyChange={setSponsorCompanyId}
-            nationalId={nationalId}
-            onNationalIdChange={setNationalId}
+          <PosTotals
+            totals={totals}
+            sponsorAmount={split.sponsorAmount}
+            sponsorLabel={split.selected?.sponsorCompanyName ?? null}
+            canApplyManualDiscount={canApplyManualDiscount}
+            manualDiscountInput={manualDiscount}
+            onManualDiscountChange={setManualDiscount}
           />
 
+          {showSponsorPanel && (
+            <SponsorPanel
+              totals={totals}
+              split={split}
+              showExhibitionPicker={settings.featureExhibition}
+              exhibitionId={exhibitionId}
+              onExhibitionChange={setExhibitionId}
+              sponsorCompanyId={sponsorCompanyId}
+              onSponsorCompanyChange={setSponsorCompanyId}
+              nationalId={nationalId}
+              onNationalIdChange={setNationalId}
+            />
+          )}
+
           <div className="flex items-center justify-end gap-2">
-            <Button
-              variant="outline"
-              disabled={items.length === 0 || createInvoice.isPending || noShift}
-              onClick={() => submit('DRAFT')}
-            >
+            <Button variant="outline" disabled={!canSubmit} onClick={() => submit('DRAFT')}>
               ثبت پیش‌فاکتور
             </Button>
-            <Button
-              variant="primary"
-              disabled={items.length === 0 || createInvoice.isPending || noShift}
-              onClick={() => submit('CONFIRMED')}
-            >
+            <Button variant="primary" disabled={!canSubmit} onClick={() => submit('CONFIRMED')}>
               <KeenIcon icon="check" className="me-2 size-4" />
-              ثبت فاکتور
+              {busy ? 'در حال ثبت...' : 'ثبت فاکتور'}
             </Button>
           </div>
         </div>

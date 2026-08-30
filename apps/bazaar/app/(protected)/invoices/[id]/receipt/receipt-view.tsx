@@ -1,9 +1,10 @@
 // Source: apps/bazaar/app/(protected)/barcode-assign/print/page.tsx (الگوی اسکلت چاپ)
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import { Button, KeenIcon, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import { RECEIPT_TEMPLATES, type ReceiptTemplateId } from '@/lib/receipt/templates'
+import { useStoreSettings } from '@/providers/store-settings-provider'
 import { ReceiptContent } from './receipt-content'
 import { useReceiptInvoice } from './use-receipt-invoice'
 
@@ -13,24 +14,43 @@ const DEFAULT_TEMPLATE_ID: ReceiptTemplateId = 'thermal-8in'
 
 interface Props {
   invoiceId: string
-  organizationName: string
 }
 
-export function ReceiptView({ invoiceId, organizationName }: Props) {
-  const [templateId, setTemplateId] = useState<ReceiptTemplateId>(DEFAULT_TEMPLATE_ID)
-  const { data, isLoading, error } = useReceiptInvoice(invoiceId)
-
-  useEffect(() => {
+// قالب انتخاب‌شده در localStorage می‌ماند (اپراتور هر بار همان چاپگر را دارد). عمداً با
+// useSyncExternalStore خوانده می‌شود نه useEffect+setState: نسخهٔ قبلی داخل افکت
+// setState می‌زد که یک رندر آبشاری اضافه می‌ساخت — روی صفحهٔ چاپ یعنی یک پرش دیداری
+// از قالب پیش‌فرض به قالب ذخیره‌شده.
+const templateStore = {
+  subscribe(onChange: () => void) {
+    window.addEventListener('storage', onChange)
+    return () => window.removeEventListener('storage', onChange)
+  },
+  getSnapshot(): ReceiptTemplateId {
     const saved = window.localStorage.getItem(STORAGE_KEY)
-    if (saved && TEMPLATE_IDS.includes(saved as ReceiptTemplateId)) {
-      setTemplateId(saved as ReceiptTemplateId)
-    }
-  }, [])
+    return saved && TEMPLATE_IDS.includes(saved as ReceiptTemplateId)
+      ? (saved as ReceiptTemplateId)
+      : DEFAULT_TEMPLATE_ID
+  },
+  getServerSnapshot(): ReceiptTemplateId {
+    return DEFAULT_TEMPLATE_ID
+  },
+}
+
+export function ReceiptView({ invoiceId }: Props) {
+  const templateId = useSyncExternalStore(
+    templateStore.subscribe,
+    templateStore.getSnapshot,
+    templateStore.getServerSnapshot,
+  )
+  const { data, isLoading, error } = useReceiptInvoice(invoiceId)
+  const { settings } = useStoreSettings()
 
   const handleTemplateChange = (value: string) => {
     const id = value as ReceiptTemplateId
-    setTemplateId(id)
     window.localStorage.setItem(STORAGE_KEY, id)
+    // useSyncExternalStore فقط به رویداد `storage` گوش می‌دهد که در همین تب شلیک نمی‌شود،
+    // پس خودمان یکی می‌سازیم
+    window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY, newValue: id }))
   }
 
   const template = RECEIPT_TEMPLATES[templateId]
@@ -82,7 +102,7 @@ export function ReceiptView({ invoiceId, organizationName }: Props) {
             {error instanceof Error ? error.message : 'فاکتور یافت نشد.'}
           </p>
         ) : (
-          <ReceiptContent invoice={data} organizationName={organizationName} columnWidthMm={template.columnWidthMm} />
+          <ReceiptContent invoice={data} settings={settings} columnWidthMm={template.columnWidthMm} />
         )}
       </div>
     </>
