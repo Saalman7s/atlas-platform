@@ -30,6 +30,9 @@ export function ReceiptContent({ invoice, settings, columnWidthMm }: Props) {
   // اصلاً نمی‌دید چقدر تخفیف گرفته.
   const totalDiscount = invoice.discountAmount + invoice.discount
   const footer = settings.receiptFooter?.trim() || DEFAULT_RECEIPT_FOOTER
+  // مجموع پرداخت‌های ثبت‌شده می‌تواند به‌خاطر گرد کردن نقدی با «قابل پرداخت» فرق کند
+  const paidTotal = invoice.payments.reduce((sum, p) => sum + p.amount, 0)
+  const roundingDelta = invoice.payments.length > 0 ? paidTotal - invoice.customerAmount : 0
   const printedAt = invoice.confirmedAt ?? invoice.createdAt
 
   return (
@@ -122,6 +125,16 @@ export function ReceiptContent({ invoice, settings, columnWidthMm }: Props) {
       </div>
 
       <div className="border-b border-dashed border-black py-2 space-y-2">
+        {/* اختلاف گرد کردن نقدی (فاز ۱۵). بدون این خط، فیش «قابل پرداخت ۲۱۲,۵۰۰» و
+            «نقدی ۲۱۳,۰۰۰» را کنار هم نشان می‌داد و مشتری دلیلش را نمی‌فهمید. */}
+        {roundingDelta !== 0 && (
+          <div className="flex justify-between">
+            <span>گرد کردن:</span>
+            <span className="font-mono">
+              {roundingDelta > 0 ? '+' : '−'}{formatToman(Math.abs(roundingDelta))}
+            </span>
+          </div>
+        )}
         {invoice.payments.length === 0 ? (
           <div className="text-center">بدون پرداخت ثبت‌شده</div>
         ) : (

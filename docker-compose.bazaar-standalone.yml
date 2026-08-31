@@ -1,0 +1,97 @@
+# بازار — استقرار مستقل روی یک ماشین تازه.
+#
+# چرا این فایل جدا از docker-compose.etebar-onprem.yml است: آن فایل مخصوص سرور
+# تعاونی است و به سرویس‌های مشترک همان‌جا (postgres/redis/minio پروداکشن که از قبل
+# برای etebar بالا بودند) وصل می‌شود. یک فروشگاه جدید هیچ‌کدام را ندارد؛ این فایل
+# خودبسنده است — فقط Docker لازم دارد و پستگرس خودش را می‌آورد.
+#
+# اجرا با اسکریپت (توصیه‌شده):
+#   ./scripts/deploy/install-bazaar.sh --help
+#
+# اجرای دستی:
+#   docker compose -f docker-compose.bazaar-standalone.yml --env-file .env.bazaar up -d
+
+name: bazaar
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: bazaar-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:-bazaar}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD لازم است}"
+      POSTGRES_DB: "${POSTGRES_DB:-bazaar_db}"
+      # بدون این، پیام‌های خطای پستگرس با ترتیب مرتب‌سازی پیش‌فرض C می‌آیند
+      LANG: fa_IR.utf8
+    volumes:
+      - bazaar-db-data:/var/lib/postgresql/data
+    # ⚠️ عمداً روی 127.0.0.1 بسته می‌شود، نه 0.0.0.0 — دیتابیس نباید از شبکهٔ محلی
+    # فروشگاه در دسترس باشد. فقط خود اپ (از راه شبکهٔ داخلی داکر) به آن می‌رسد.
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-55432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bazaar} -d ${POSTGRES_DB:-bazaar_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - bazaar-net
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  bazaar:
+    image: "${BAZAAR_IMAGE:-atlas/bazaar:local}"
+    # ایمیج از لپ‌تاپ منتقل می‌شود (docker save | ssh | docker load) — رجیستری
+    # registry.aatilis.ir در دسترس نیست و هر تلاش برای pull شکست می‌خورد.
+    pull_policy: never
+    container_name: bazaar-app
+    init: true
+    restart: always
+    ports:
+      # ⚠️ برخلاف دیتابیس، خود اپ باید از شبکهٔ محلی فروشگاه در دسترس باشد
+      # (گوشی/تبلت اپراتور، صندوق دوم) — پس 0.0.0.0.
+      - "0.0.0.0:${BAZAAR_PORT:-3007}:3000"
+    environment:
+      NODE_ENV: production
+      APP_NAME: bazaar
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-bazaar}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-bazaar_db}"
+      BAZAAR_DATABASE_URL: "postgresql://${POSTGRES_USER:-bazaar}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-bazaar_db}"
+      # ⚠️ تلهٔ شمارهٔ ۱ در PROJECT_CONTEXT.md: اگر این localhost بماند، ورود از گوشی
+      # می‌شکند چون NextAuth کاربر را به localhost خودِ گوشی ریدایرکت می‌کند.
+      # باید IP واقعی این ماشین در شبکهٔ محلی فروشگاه باشد.
+      NEXTAUTH_URL: "${BAZAAR_NEXTAUTH_URL:?BAZAAR_NEXTAUTH_URL لازم است — باید IP این ماشین باشد، نه localhost}"
+      NEXTAUTH_SECRET: "${NEXTAUTH_SECRET:?NEXTAUTH_SECRET لازم است}"
+      # بوت‌استرپ اولین اجرا (seed-prod.js). بعد از ساخته‌شدن ادمین بی‌اثر می‌شوند.
+      BAZAAR_ORG_NAME: "${BAZAAR_ORG_NAME:-آتیلیس}"
+      BAZAAR_ORG_SLUG: "${BAZAAR_ORG_SLUG:-aatilis}"
+      BAZAAR_ADMIN_EMAIL: "${BAZAAR_ADMIN_EMAIL:-admin@bazaar.local}"
+      BAZAAR_ADMIN_NAME: "${BAZAAR_ADMIN_NAME:-مدیر}"
+      BAZAAR_FEATURE_SPONSOR: "${BAZAAR_FEATURE_SPONSOR:-1}"
+      BAZAAR_FEATURE_EXHIBITION: "${BAZAAR_FEATURE_EXHIBITION:-1}"
+      BAZAAR_SEED_CATEGORY: "${BAZAAR_SEED_CATEGORY:-عمومی}"
+      BAZAAR_SEED_SUPPLIER: "${BAZAAR_SEED_SUPPLIER:-تأمین‌کنندهٔ عمومی}"
+      # فاز ۱۱ — اتصال شبکه‌ای کارتخوان. پیش‌فرض خاموش؛ فقط وقتی دستگاه واقعی
+      # تنظیم و تأیید شد روی "1" بگذارید.
+      BAZAAR_CARD_READER_NETWORK: "${BAZAAR_CARD_READER_NETWORK:-0}"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - bazaar-net
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/api/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  bazaar-db-data:
+
+networks:
+  bazaar-net:

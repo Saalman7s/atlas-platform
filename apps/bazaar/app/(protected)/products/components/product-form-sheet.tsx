@@ -20,7 +20,8 @@ import { Switch } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import { normalizeBarcode } from '@atlas/persian-text'
-import { useCreateProduct, useSupplierOptions, useUpdateProduct } from '../hooks/use-products'
+import { useCreateProduct, useUpdateProduct } from '../hooks/use-products'
+import { SupplierSelect } from './supplier-select'
 import { useCategoryList } from '../../categories/hooks/use-categories'
 import {
   defaultProductFormValues,
@@ -72,7 +73,6 @@ export function ProductFormSheet({
   const updateMutation = useUpdateProduct(product?.id ?? '')
   const isSaving = createMutation.isPending || updateMutation.isPending
   const categories = useCategoryList()
-  const suppliers = useSupplierOptions()
 
   const {
     register,
@@ -186,16 +186,11 @@ export function ProductFormSheet({
                   control={control}
                   name="supplierId"
                   render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger id={`${formId}-supplier`}>
-                        <SelectValue placeholder="انتخاب تأمین‌کننده" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(suppliers.data?.data ?? []).map((s) => (
-                          <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <SupplierSelect
+                      id={`${formId}-supplier`}
+                      value={field.value}
+                      onChange={field.onChange}
+                    />
                   )}
                 />
                 <FieldError message={errors.supplierId?.message} />

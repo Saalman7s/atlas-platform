@@ -169,7 +169,8 @@ model Site {
   updatedAt       DateTime   @updatedAt
   
   backups         Backup[]
-  
+  domainConnections Domain[]
+
   @@index([userId])
   @@index([serverId])
   @@index([domain])
@@ -208,12 +209,30 @@ model Domain {
   // DNS & Migration
   dnsPointedAt      DateTime?    // When DNS was pointed to our server
   migratedAt        DateTime?    // When site was migrated to this domain
-  
+
+  // ── ArvanCloud CDN connection (custom domain → CDN → WordPress site) ──
+  // Independent of `status`/registrar above, which track domain *purchase*.
+  // A domain can be owned elsewhere (registrar="OTHER") and still go through
+  // this whole CDN-connection state machine. See docs/onboarding-uzify/
+  // architecture/ARVANCLOUD_INTEGRATION.md for the full design.
+  siteId            String?
+  site              Site?          @relation(fields: [siteId], references: [id], onDelete: SetNull)
+
+  cdnStatus         ArvanCdnStatus @default(NOT_CONNECTED)
+  arvanDomainId     String?        @unique // ArvanCloud's internal domain UUID
+  nsRecords         Json?          // NS values ArvanCloud gave us to show the customer
+  currentNs         Json?          // last-observed NS from GET .../ns-keys/check polling
+  dnsCloud          Boolean?       // last known dns_cloud flag from GET /domains/{domain}
+  cdnCheckedAt      DateTime?      // last time we polled ArvanCloud for this domain
+  cdnFailureReason  String?        @db.Text
+
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
-  
+
   @@index([userId])
   @@index([domain])
+  @@index([siteId])
+  @@index([cdnStatus])
   @@map("domains")
 }
 
@@ -224,6 +243,18 @@ enum DomainStatus {
   ACTIVE           // Registered and active
   EXPIRED          // Needs renewal
   FAILED           // Registration failed
+}
+
+// State machine for connecting a customer's own domain to ArvanCloud CDN and
+// ultimately a WordPress Site. See ARVANCLOUD_INTEGRATION.md for the full
+// design/rationale.
+enum ArvanCdnStatus {
+  NOT_CONNECTED    // Customer hasn't started connecting this domain yet
+  CDN_REGISTERED   // POST /domains/dns-service done; NS values shown to customer
+  CDN_ACTIVE       // Customer's DNS verified pointed at ArvanCloud
+  ORIGIN_CONFIGURED // Origin A-record + DDoS/caching/SSL auto-configured on ArvanCloud
+  LIVE             // aaPanel vhost/SSL bound; site reachable on the custom domain
+  FAILED           // Any step failed — see cdnFailureReason
 }
 
 // Backups

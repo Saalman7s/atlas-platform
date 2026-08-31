@@ -365,6 +365,24 @@ model OperationLog {
   @@map("operation_logs")
 }
 
+// اقدامات قابل‌بازگشت روی داده‌ی زنده (verify/reject/replace تصویر، resolve مشکل،
+// repair-wecobox) — پیش از mutate، وضعیت قبلی + کلید بکاپ فایل‌های آبجکت‌استوریج
+// (در صورت overwrite شدن) در beforeState ذخیره می‌شود تا بشود از فرانت یک اقدام
+// را دقیقاً به حالت قبل برگرداند.
+model UndoLog {
+  id          Int       @id @default(autoincrement())
+  entity      String // 'image' | 'issue' | 'candidate'
+  entityId    Int
+  action      String // 'verify' | 'reject' | 'replace' | 'resolve' | 'repair-wecobox'
+  beforeState Json
+  undone      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  undoneAt    DateTime?
+
+  @@index([entity, entityId])
+  @@map("undo_logs")
+}
+
 model ProcessingState {
   key       String   @id
   value     String   @default("")
