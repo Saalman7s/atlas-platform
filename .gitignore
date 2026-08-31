@@ -131,3 +131,6 @@ public/uploads/
 
 # Local docker buildx cache (docker/docker-bake.hcl)
 .buildcache/
+
+# baste-haye baynari-ye app-e terminal-e PAX (PSP) - ~4.3MB, nabayad vared-e tarikhche-ye git shavand
+docs/bazaar/temp/

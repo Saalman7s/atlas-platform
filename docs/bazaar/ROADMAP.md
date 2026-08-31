@@ -16,7 +16,7 @@
 | **۸** | **مدیریت مشتریان و CRM** | — | ⬜ تعریف نشده — کم‌اولویت برای نمایشگاه |
 | **۹** | **داشبورد و گزارش فروش** | [`features/dashboard-and-reports.md`](./features/dashboard-and-reports.md) | ✅ تکمیل |
 | **۱۰** | **انبار و انبارداری** | [`features/inventory.md`](./features/inventory.md) | ✅ تکمیل (`fd49d766`) |
-| **۱۱** | اتصال به کارتخوان شبکه‌ای | [`features/card-reader.md`](./features/card-reader.md) | ✅ چارچوب کامل (`c811e53e`) — منتظر مشخصات دستگاه واقعی، [`NOTES.md`](./NOTES.md) بند ۱ |
+| **۱۱** | اتصال به کارتخوان شبکه‌ای | [`features/card-reader.md`](./features/card-reader.md) | ✅ چارچوب کامل (`c811e53e`) — 🔴 **مسدود**: دستگاه PAX پرداخت نوین شناسایی شد (پورت ECR ‏`1362`) ولی حالت اترنت روی آن **«غیرمجاز»** است و باید PSP بازش کند. [`NOTES.md`](./NOTES.md) بند ۱ |
 | **۱۲** | چاپ فیش — چهار قالب کاغذ (۸ اینچی/۶ اینچی/A5/A4)، اولویت ۸ اینچی | [`features/receipt-printing.md`](./features/receipt-printing.md) | ✅ تکمیل (`9b1e8471`) — قالب ۸ اینچی کامل، بقیه placeholder طبق سند |
 | **۱۳** | ارائه به مشتریان دیگر (vakil-yar، etebar) | — | ⬜ اولویت پایین |
 | **۱۴** | ثبت سریع کالای هایپرمارکت با استعلام از کالاپیکس | [`features/hypermarket-kalapix-lookup.md`](./features/hypermarket-kalapix-lookup.md) | ✅ تکمیل (`ef08f343`) |
