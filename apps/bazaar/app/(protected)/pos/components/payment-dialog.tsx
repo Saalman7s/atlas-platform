@@ -1,14 +1,32 @@
+// دیالوگ دریافت پرداخت.
+//
+// ۱۴۰۵/۰۶/۰۹ — سه تغییر:
+//  ۱. کارتخوان شبکه‌ای (فاز ۱۱) از راه CardReaderPanel وصل شد.
+//  ۲. گرد کردن مبلغ نقدی (فاز ۱۵) — مبلغ دریافتی نقدی به مضرب تنظیم‌شده گرد می‌شود و
+//     اختلافش صریح نشان داده می‌شود، نه این‌که بی‌صدا در جیب کسی برود.
+//  ۳. حالت داخلی دیگر با useEffect ری‌ست نمی‌شود؛ خودِ دیالوگ با `key` از نو mount
+//     می‌شود. افکت قبلی یک setState همزمان بود که رندر آبشاری می‌ساخت (خطای eslint).
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Button, Input, KeenIcon } from '@atlas/ui'
-import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@atlas/ui'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@atlas/ui'
 import { ACTIVE_SHIFT_KEY } from '../../shifts/hooks/use-shifts'
 import { formatToman } from '../../products/lib/format'
+import { apiFetch, jsonBody } from '@/lib/api-fetch'
+import { roundCash } from '@/lib/store-settings'
+import { useStoreSettings } from '@/providers/store-settings-provider'
+import { CardReaderPanel } from './card-reader-panel'
 import type { InvoiceRow } from '../types'
-import { apiFetch } from '@/lib/api-fetch'
 
 type PaymentMethod = 'CASH' | 'CARD_READER' | 'CARD_TRANSFER'
 
@@ -25,17 +43,20 @@ const METHOD_LABEL: Record<PaymentMethod, string> = {
   CARD_TRANSFER: 'کارت به کارت',
 }
 
+const METHOD_ICON: Record<PaymentMethod, string> = {
+  CASH:          'dollar',
+  CARD_READER:   'credit-cart',
+  CARD_TRANSFER: 'two-credit-cart',
+}
+
 function useRecordPayments(invoiceId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (payments: { method: PaymentMethod; amount: number; terminalRef?: string; cardMask?: string }[]) =>
-      apiFetch<{ success: true }>(`/api/invoices/${invoiceId}/payments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ payments }),
-      }),
+      apiFetch<{ success: true }>(`/api/invoices/${invoiceId}/payments`, jsonBody('POST', { payments })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ACTIVE_SHIFT_KEY })
+      qc.invalidateQueries({ queryKey: ['bazaar-invoices'] })
       toast.success('پرداخت ثبت شد')
     },
     onError: (err: Error) => toast.error(err.message),
@@ -49,7 +70,14 @@ interface Props {
 }
 
 export function PaymentDialog({ invoice, open, onClose }: Props) {
-  const [mode, setMode] = useState<'single' | 'split'>('single')
+  if (!invoice) return null
+  // ری‌ست حالت با remount، نه با افکت — هر فاکتور دیالوگ تازهٔ خودش را می‌گیرد
+  return <PaymentDialogInner key={invoice.id} invoice={invoice} open={open} onClose={onClose} />
+}
+
+function PaymentDialogInner({ invoice, open, onClose }: Props & { invoice: InvoiceRow }) {
+  const { settings } = useStoreSettings()
+  const [mode, setMode] = useState<'single' | 'split' | 'card'>('single')
   const [rows, setRows] = useState<PaymentRow[]>([
     { method: 'CASH', amount: '' },
     { method: 'CARD_READER', amount: '' },
@@ -58,87 +86,83 @@ export function PaymentDialog({ invoice, open, onClose }: Props) {
   const [singleTerminalRef, setSingleTerminalRef] = useState('')
   const [singleCardMask, setSingleCardMask] = useState('')
   const [paid, setPaid] = useState(false)
-  const record = useRecordPayments(invoice?.id ?? '')
-
-  // هر بار دیالوگ برای فاکتور تازه‌ای باز می‌شود، حالت قبلی (روش انتخاب‌شده، فیلدها،
-  // پیام موفقیت) نباید بماند
-  useEffect(() => {
-    if (open) {
-      setMode('single')
-      setRows([{ method: 'CASH', amount: '' }, { method: 'CARD_READER', amount: '' }])
-      setSingleMethod(null)
-      setSingleTerminalRef('')
-      setSingleCardMask('')
-      setPaid(false)
-    }
-  }, [open, invoice?.id])
-
-  if (!invoice) return null
+  const record = useRecordPayments(invoice.id)
 
   const customerAmount = invoice.customerAmount
-  const hasSponsor     = invoice.sponsorAmount > 0
+  const hasSponsor = invoice.sponsorAmount > 0
 
-  // مبلغ واقعی هر ردیف
+  // گرد کردن فقط روی نقدی. مبلغ خود فاکتور دست‌نخورده می‌ماند.
+  const roundedCash = roundCash(customerAmount, settings.cashRoundingStep)
+  const roundingDelta = roundedCash - customerAmount
+
   const toNum = (s: string) => parseInt(s.replace(/[^\d]/g, ''), 10) || 0
-  const totalEntered = mode === 'single'
-    ? customerAmount
-    : rows.reduce((s, r) => s + toNum(r.amount), 0)
-
+  const totalEntered = rows.reduce((s, r) => s + toNum(r.amount), 0)
   const remaining = customerAmount - totalEntered
-  const isValid   = mode === 'single' || (remaining === 0 && rows.every((r) => toNum(r.amount) > 0))
+  const splitValid = remaining === 0 && rows.every((r) => toNum(r.amount) > 0)
 
-  const handleSingleMethod = async (method: PaymentMethod, extra?: { terminalRef?: string; cardMask?: string }) => {
-    await record.mutateAsync([{
-      method,
-      amount: customerAmount,
-      terminalRef: extra?.terminalRef,
-      cardMask: extra?.cardMask,
-    }])
+  const submitPayments = async (
+    payments: { method: PaymentMethod; amount: number; terminalRef?: string; cardMask?: string }[],
+  ) => {
+    await record.mutateAsync(payments)
     setPaid(true)
   }
 
-  const handleSplitSubmit = async () => {
-    if (!isValid) return
-    await record.mutateAsync(rows.map((r) => ({
-      method: r.method,
-      amount: toNum(r.amount),
-      terminalRef: r.terminalRef?.trim() || undefined,
-      cardMask: r.cardMask?.trim() || undefined,
-    })))
-    setPaid(true)
+  const handleSingleMethod = async (method: PaymentMethod, extra?: { terminalRef?: string; cardMask?: string }) => {
+    await submitPayments([
+      {
+        method,
+        amount: method === 'CASH' ? roundedCash : customerAmount,
+        terminalRef: extra?.terminalRef,
+        cardMask: extra?.cardMask,
+      },
+    ])
   }
 
   const updateRow = (idx: number, field: Partial<PaymentRow>) => {
     setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, ...field } : r)))
   }
 
-  const handleOpenChange = (v: boolean) => {
-    if (!v) onClose()
+  const chooseMethod = (m: PaymentMethod) => {
+    if (m === 'CASH') return handleSingleMethod('CASH')
+    if (m === 'CARD_READER') return setMode('card')
+    setSingleMethod(m)
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={handleOpenChange}>
+    <AlertDialog open={open} onOpenChange={(v) => !v && onClose()}>
       <AlertDialogContent className="max-w-sm">
         <AlertDialogHeader>
           <AlertDialogTitle>دریافت پرداخت — فاکتور #{invoice.number}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-1 text-sm">
               {hasSponsor && (
-                <div className="flex justify-between text-muted-foreground">
-                  <span>تخفیف فروشگاهی</span>
-                  <span className="font-mono text-success">{formatToman(invoice.discountAmount)}</span>
-                </div>
-              )}
-              {hasSponsor && (
-                <div className="flex justify-between text-muted-foreground">
-                  <span>سهم شرکت پشتیبان</span>
-                  <span className="font-mono text-success">{formatToman(invoice.sponsorAmount)}</span>
-                </div>
+                <>
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>تخفیف فروشگاهی</span>
+                    <span className="font-mono text-success">{formatToman(invoice.discountAmount)}</span>
+                  </div>
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>سهم شرکت پشتیبان</span>
+                    <span className="font-mono text-success">{formatToman(invoice.sponsorAmount)}</span>
+                  </div>
+                </>
               )}
               <div className="flex justify-between font-semibold text-foreground">
                 <span>سهم مشتری (مبلغ دریافتی)</span>
                 <span className="font-mono">{formatToman(customerAmount)}</span>
               </div>
+              {roundingDelta !== 0 && (
+                <div className="flex justify-between text-muted-foreground">
+                  <span>نقدی پس از گرد کردن</span>
+                  <span className="font-mono">
+                    {formatToman(roundedCash)}
+                    <span className="ms-1 text-xs">
+                      ({roundingDelta > 0 ? '+' : '−'}
+                      {formatToman(Math.abs(roundingDelta))})
+                    </span>
+                  </span>
+                </div>
+              )}
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -159,6 +183,14 @@ export function PaymentDialog({ invoice, open, onClose }: Props) {
                 چاپ فیش
               </Button>
             </div>
+          ) : mode === 'card' ? (
+            <CardReaderPanel
+              invoiceId={invoice.id}
+              amount={customerAmount}
+              onPaid={() => setPaid(true)}
+              onFallbackToManual={(extra) => handleSingleMethod('CARD_READER', extra)}
+              onBack={() => setMode('single')}
+            />
           ) : mode === 'single' ? (
             singleMethod ? (
               <>
@@ -191,9 +223,15 @@ export function PaymentDialog({ invoice, open, onClose }: Props) {
                       variant="outline"
                       className="justify-start h-11"
                       disabled={record.isPending}
-                      onClick={() => (m === 'CASH' ? handleSingleMethod('CASH') : setSingleMethod(m))}
+                      onClick={() => chooseMethod(m)}
                     >
+                      <KeenIcon icon={METHOD_ICON[m]} className="me-2 size-4" />
                       {METHOD_LABEL[m]}
+                      {m === 'CASH' && roundingDelta !== 0 && (
+                        <span className="ms-auto font-mono text-xs text-muted-foreground">
+                          {formatToman(roundedCash)}
+                        </span>
+                      )}
                     </Button>
                   ))}
                 </div>
@@ -283,8 +321,17 @@ export function PaymentDialog({ invoice, open, onClose }: Props) {
               {mode === 'split' && (
                 <Button
                   variant="primary"
-                  disabled={!isValid || record.isPending}
-                  onClick={handleSplitSubmit}
+                  disabled={!splitValid || record.isPending}
+                  onClick={() =>
+                    submitPayments(
+                      rows.map((r) => ({
+                        method: r.method,
+                        amount: toNum(r.amount),
+                        terminalRef: r.terminalRef?.trim() || undefined,
+                        cardMask: r.cardMask?.trim() || undefined,
+                      })),
+                    )
+                  }
                 >
                   {record.isPending ? 'در حال ثبت...' : 'ثبت پرداخت'}
                 </Button>

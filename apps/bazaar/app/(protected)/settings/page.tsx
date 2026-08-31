@@ -23,6 +23,7 @@ import {
 import { useStoreSettings } from '@/providers/store-settings-provider'
 import { DEFAULT_RECEIPT_FOOTER, roundCash } from '@/lib/store-settings'
 import { formatToman } from '../products/lib/format'
+import { CardReaderTerminals } from './components/card-reader-terminals'
 import { useUpdateStoreSettings, type StoreSettingsPayload } from './hooks/use-store-settings-form'
 
 interface FormValues {
@@ -239,6 +240,11 @@ export default function SettingsPage() {
             </div>
           </div>
         </form>
+
+        {/* فاز ۱۱ — بیرون از فرم بالا چون ذخیرهٔ خودش را دارد (فهرست است، نه یک فرم تکی) */}
+        <div className="mt-4 grid gap-4 lg:grid-cols-2 items-start">
+          <CardReaderTerminals />
+        </div>
       </Container>
     </>
   )

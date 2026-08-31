@@ -55,15 +55,39 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const existing = await db.payment.count({ where: { invoiceId: id, status: 'SUCCESS' } })
   if (existing > 0) return jsonError('این فاکتور قبلاً پرداخت شده است', 409)
 
+  // فاز ۱۱: تراکنش کارتخوانی که هنوز نتیجه‌اش معلوم نیست نباید با یک پرداخت دستی
+  // پوشانده شود — ممکن است پول واقعاً کسر شده باشد. تصمیمش با آدم است.
+  const unresolved = await db.payment.count({
+    where: { invoiceId: id, status: { in: ['PENDING', 'UNKNOWN', 'TIMEOUT'] } },
+  })
+  if (unresolved > 0) {
+    return jsonError(
+      'این فاکتور یک تراکنش کارتخوان با نتیجهٔ نامعلوم دارد. اول وضعیت آن را روی دستگاه بررسی و در صفحهٔ فاکتور تعیین تکلیف کنید.',
+      409,
+    )
+  }
+
   let body: unknown
   try { body = await req.json() } catch { return jsonError('بدنهٔ درخواست نامعتبر است', 400) }
 
   const parsed = paymentsCreateSchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
 
-  // قید اصلی: مجموع پرداخت‌ها = سهم مشتری (Invoice.customerAmount)
+  // قید اصلی: مجموع پرداخت‌ها = سهم مشتری (Invoice.customerAmount).
+  //
+  // فاز ۱۵ — استثنای گرد کردن نقدی: اگر فروشگاه گرد کردن را روشن کرده باشد و یکی از
+  // پرداخت‌ها نقدی باشد، اختلاف تا نصف مضرب پذیرفته می‌شود (همان «سرک» واقعی صندوق).
+  // مبلغ خود فاکتور دست‌نخورده می‌ماند؛ فقط مبلغ نقدِ دریافتی گرد شده است.
+  const org = await db.organization.findUnique({
+    where: { id: organizationId },
+    select: { cashRoundingStep: true },
+  })
+  const step = org?.cashRoundingStep ?? 0
+  const hasCash = parsed.data.payments.some((p) => p.method === 'CASH')
+  const tolerance = hasCash && step > 1 ? Math.floor(step / 2) : 0
+
   const total = parsed.data.payments.reduce((s, p) => s + p.amount, 0)
-  if (total !== invoice.customerAmount) {
+  if (Math.abs(total - invoice.customerAmount) > tolerance) {
     return jsonError(
       `مجموع پرداخت‌ها (${total.toLocaleString('fa')} تومان) باید برابر سهم مشتری (${invoice.customerAmount.toLocaleString('fa')} تومان) باشد`,
       422,
