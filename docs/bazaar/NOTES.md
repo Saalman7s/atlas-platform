@@ -105,6 +105,46 @@ BAZAAR_CARD_READER_NETWORK=1
 
 ---
 
+## 🔴 الگوی سیستماتیک: پکیج‌های core که فقط در پروداکشن می‌شکنند
+
+در دیپلوی کالاپیکس روی سرور تعاونی (۱۴۰۵/۰۶/۰۹) **پنج** کرش پشت سر هم رخ داد که
+همه یک ریشه داشتند: پکیج‌های `packages/core` در dev به‌خاطر hoisting و transpile
+شدن توسط Next کار می‌کنند، ولی ایمیج پروداکشن با `node-linker=isolated` و Node
+خالی فقط چیزی را می‌بیند که صریحاً اعلام و build شده.
+
+| # | مورد | کشف |
+|---|---|---|
+| ۱ | `@atlas/s3` — `main` به سورس TS، `build` بدون emit | کرش kalapix-api |
+| ۲ | `apps/kalapix` — نبود `/api/health` | healthcheck ۴۰۴ |
+| ۳ | `kalapix-worker` — `@nestjs/common` اعلام‌نشده (peer از `@atlas/crypto`) | کرش ورکر |
+| ۴ | `kalapix-worker` — `@prisma/client-runtime-utils` اعلام‌نشده | کرش ورکر |
+| ۵ | `kalapix-worker` — `zod` اعلام‌نشده (peer از `@atlas/excel-import`) | **ممیزی استاتیک، پیش از کرش** |
+| ۶ | `@atlas/images` — `main` به سورس TS، بدون tsconfig و build | کرش ورکر |
+
+### پکیج‌هایی که هنوز همین مشکل را دارند
+
+این‌ها `main` را به `.ts` می‌دهند و **الان نمی‌شکنند** چون فقط اپ‌های Next
+مصرفشان می‌کنند (و `transpilePackages` دارند). ولی اولین سرویس Node خالی که یکی
+از این‌ها را import کند، دقیقاً همان‌جا می‌ایستد:
+
+`@atlas/auth`، `@atlas/config`، `@atlas/database`، `@atlas/persian-date`،
+`@atlas/print`، `@atlas/scheduler`، `@atlas/types`، `@atlas/ui`
+
+**تصمیم لازم:** یا همه یک‌بار مثل `s3`/`images` به `dist` build شوند، یا آگاهانه
+پذیرفته شود که «فقط برای مصرف Next» هستند و در README هر کدام نوشته شود.
+
+### دو ممیزی که باید قبل از هر دیپلوی سرویس Node خالی اجرا شود
+
+```bash
+# ۱) کدام پکیج به سورس TS اشاره می‌کند؟
+for f in packages/core/*/package.json; do node -e "
+  const j=require('./$f'); const m=j.main||'';
+  if (m.endsWith('.ts')) console.log('❌', j.name, m)"; done
+
+# ۲) کدام import اعلام نشده؟ (شامل peerهایی که مصرف‌کننده باید تأمین کند)
+# اسکریپت کامل در تاریخچهٔ همین نشست
+```
+
 ## یادداشت‌های عملیاتی
 
 ### خطای کنسول در همهٔ صفحه‌ها — بی‌خطر
