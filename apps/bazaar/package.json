@@ -11,7 +11,8 @@
     "verify:pdf-import": "tsx lib/pdf-invoice/verify.ts",
     "rebuild:sponsor-ceiling": "tsx lib/sponsor/rebuild-used-ceiling.ts",
     "rebuild:stock-qty": "tsx lib/inventory/rebuild-stock-qty.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "migrate:sku": "tsx lib/migrate-sku-to-category-prefix.ts"
   },
   "dependencies": {
     "@atlas/auth": "workspace:*",

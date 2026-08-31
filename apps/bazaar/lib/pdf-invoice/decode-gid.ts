@@ -42,16 +42,39 @@ const PERSIAN_PRIVATE_GLYPHS: Record<number, string> = {
   814: 'ک',
   815: 'ک',
   816: 'ک',
+  811: 'ژ', // ۱۴۰۵/۰۶/۰۹ — از دو بافت مستقل: «ما‹۸۱۱›یک»=ماژیک و «‹۸۱۱›له ای»=ژله‌ای
   817: 'گ',
   818: 'گ', // شکل دیگر گ — از بافت «آبرنگ ۶رنگ» کشف شد
   819: 'گ',
   820: 'گ',
 }
 
+/**
+ * حروف لاتین — کشف‌شده در ۱۴۰۵/۰۶/۰۹.
+ *
+ * تا آن روز هر حرف لاتین به `�` تبدیل می‌شد و ۱۸ ردیف از ۱۷۳ ردیف نمونه نامشان
+ * ناقص می‌آمد («قمقمه نشکن ���� ���»). GIDها ترتیب استاندارد گلیف مکینتاش را
+ * دنبال می‌کنند — همان ترتیبی که ۱۹..۲۸ را ارقام ۰..۹ و ۲۹ را «:» می‌کند و از قبل
+ * در همین فایل تأیید شده بود. ادامه‌اش: ۳۶..۶۱ = A..Z و ۶۸..۹۳ = a..z.
+ *
+ * راستی‌آزمایی روی خود فاکتورها، نه حدس: «ام کیو ‹۵۲›‹۴۸›» دقیقاً «MQ» درمی‌آید
+ * (همان چیزی که متن فارسی کنارش تلفظ کرده)، و «قمقمه نشکن ‹۸۵›‹۶۸›‹۸۷›‹۵۴›
+ * ‹۸۰›‹۸۵›‹۳۶›» دقیقاً «Star Arm» — یک برند واقعی قمقمه.
+ */
+function decodeLatin(gid: number): string | null {
+  if (gid >= 36 && gid <= 61) return String.fromCharCode(65 + (gid - 36))  // A..Z
+  if (gid >= 68 && gid <= 93) return String.fromCharCode(97 + (gid - 68))  // a..z
+  // چند نشانهٔ بین دو بازه، طبق همان ترتیب استاندارد
+  const between: Record<number, string> = { 62: '[', 63: '\\', 64: ']', 65: '^', 66: '_', 67: '`' }
+  return between[gid] ?? null
+}
+
 function decodeGid(gid: number): string {
   if (gid in PERSIAN_PRIVATE_GLYPHS) return PERSIAN_PRIVATE_GLYPHS[gid]
   if (gid in FIXED_GLYPHS) return FIXED_GLYPHS[gid]
   if (gid >= 19 && gid <= 28) return String(gid - 19)
+  const latin = decodeLatin(gid)
+  if (latin !== null) return latin
   if (gid >= 0x370) {
     // Arabic Presentation Forms-B — بعداً NFKC + normalizePersianText حروف را یکسان می‌کند
     return String.fromCharCode(gid + 0xfb00)
@@ -68,21 +91,35 @@ export function decodeHexRun(hex: string): string {
   return out
 }
 
-const BIDI_NEUTRAL = new Set('0123456789/.,:;-'.split(''))
+/**
+ * کاراکترهایی که در متن راست‌به‌چپ یک «جزیرهٔ چپ‌به‌راست» می‌سازند: ارقام، جداکننده‌ها،
+ * و — از ۱۴۰۵/۰۶/۰۹ — حروف لاتین.
+ *
+ * ⚠️ تا آن روز حروف لاتین این‌جا نبودند، پس معکوس‌سازی سراسری آن‌ها را هم برمی‌گرداند
+ * و نام‌ها وارونه ثبت می‌شد: «قمقمه نشکن ratS mrA» به‌جای «Star Arm»، و
+ * «ماشین حساب orp-821ZR» به‌جای «pro-821RZ». تا وقتی رمزگشای لاتین وجود نداشت این
+ * دیده نمی‌شد چون همهٔ آن حروف به `�` تبدیل می‌شدند.
+ */
+const LTR_RUN_CHARS = new Set(
+  '0123456789/.,:;-_[]^`\\'.split('').concat(
+    Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i)), // A..Z
+    Array.from({ length: 26 }, (_, i) => String.fromCharCode(97 + i)), // a..z
+  ),
+)
 
 /**
  * متن فارسی در این PDF به ترتیب دیداری (راست‌به‌چپ، معکوسِ ترتیب خواندن) نوشته
- * شده. کل رشته را معکوس می‌کنیم، بعد هر بازهٔ پیوستهٔ رقم/جداکننده را دوباره
- * معکوس می‌کنیم تا اعداد (که نباید معکوس شوند) به ترتیب درست برگردند.
+ * شده. کل رشته را معکوس می‌کنیم، بعد هر بازهٔ پیوستهٔ چپ‌به‌راست (رقم/لاتین/جداکننده)
+ * را دوباره معکوس می‌کنیم تا به ترتیب خواندن درست برگردد.
  */
 export function fixBidi(raw: string): string {
   const rev = Array.from(raw).reverse()
   const out: string[] = []
   let i = 0
   while (i < rev.length) {
-    if (BIDI_NEUTRAL.has(rev[i])) {
+    if (LTR_RUN_CHARS.has(rev[i])) {
       let j = i
-      while (j < rev.length && BIDI_NEUTRAL.has(rev[j])) j++
+      while (j < rev.length && LTR_RUN_CHARS.has(rev[j])) j++
       out.push(...rev.slice(i, j).reverse())
       i = j
     } else {

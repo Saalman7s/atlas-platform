@@ -1,10 +1,14 @@
 // Source: apps/bazaar/app/products/hooks/use-debounced-search.ts (دیبانس) + packages/core/ui Command/Popover
-// افزودن کالای بدون بارکد (noBarcode=true) به سبد از طریق جست‌وجوی نام — این کالاها را
-// نمی‌شود اسکن کرد، پس مسیر ورودشان به سبد جدا از BarcodeScannerInput است
+//
+// افزودن دستی کالا به سبد وقتی اسکن ممکن نیست. تا ۱۴۰۵/۰۶/۰۹ فقط کالاهای
+// `noBarcode=true` را نشان می‌داد؛ ولی حالت شایع‌تر «بارکد دارد و اسکن نمی‌شود» است
+// (برچسب کنده شده، بارکد هنوز ثبت نشده، بارکدخوان نمی‌خواند). حالا همهٔ کالاهای فعال
+// می‌آیند و وضعیت بارکد هر کدام نشان داده می‌شود.
 'use client'
 
 import { useState } from 'react'
 import {
+  Badge,
   Button,
   Command,
   CommandEmpty,
@@ -33,18 +37,20 @@ export function NoBarcodeSearch({ onSelect }: { onSelect: (product: NoBarcodePro
       <PopoverTrigger asChild>
         <Button variant="outline" className="w-full justify-start sm:w-auto">
           <KeenIcon icon="magnifier" className="me-2 size-4" />
-          افزودن کالای بدون بارکد با نام
+          افزودن کالا با نام
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 p-0" align="start">
+      <PopoverContent className="w-96 p-0" align="start">
         <Command shouldFilter={false}>
           <CommandInput
-            placeholder="نام کالای بدون بارکد..."
+            placeholder="نام کالا، SKU یا بارکد..."
             value={search}
             onValueChange={setSearch}
           />
           <CommandList>
-            {isFetching && <div className="py-6 text-center text-sm text-muted-foreground">در حال جست‌وجو...</div>}
+            {isFetching && (
+              <div className="py-6 text-center text-sm text-muted-foreground">در حال جست‌وجو...</div>
+            )}
             {!isFetching && debouncedSearch && items.length === 0 && (
               <CommandEmpty>کالایی با این نام یافت نشد</CommandEmpty>
             )}
@@ -61,11 +67,21 @@ export function NoBarcodeSearch({ onSelect }: { onSelect: (product: NoBarcodePro
                   className="cursor-pointer"
                 >
                   <div className="flex w-full items-center justify-between gap-2">
-                    <div className="flex flex-col">
-                      <span>{product.name}</span>
-                      <span className="text-xs text-muted-foreground font-mono" dir="ltr">{product.sku}</span>
+                    <div className="flex min-w-0 flex-col">
+                      <span className="truncate">{product.name}</span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="text-xs text-muted-foreground font-mono" dir="ltr">
+                          {product.sku}
+                        </span>
+                        {/* اپراتور باید بداند چرا این کالا اسکن نشد */}
+                        {product.noBarcode ? (
+                          <Badge variant="secondary" appearance="light" size="sm">بدون بارکد</Badge>
+                        ) : !product.hasBarcode ? (
+                          <Badge variant="warning" appearance="light" size="sm">بارکد ثبت نشده</Badge>
+                        ) : null}
+                      </span>
                     </div>
-                    <span className="text-xs text-muted-foreground font-mono">
+                    <span className="shrink-0 text-xs text-muted-foreground font-mono">
                       {formatToman(product.price)}
                     </span>
                   </div>

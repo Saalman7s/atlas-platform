@@ -1,9 +1,23 @@
 // Source: apps/bazaar/app/api/products/route.ts (الگوی GET با محدودهٔ سازمان + جست‌وجو)
-// جست‌وجوی نام برای کالاهای noBarcode=true — برای افزودن به سبد /pos بدون اسکن بارکد
+// جست‌وجوی کالا برای افزودن دستی به سبد /pos، وقتی اسکن ممکن نیست.
+//
+// ⚠️ باگ تا ۱۴۰۵/۰۶/۰۹: این‌جا `noBarcode: true` فیلتر می‌شد، یعنی فقط کالاهایی که
+// **عمداً** «بدون بارکد» علامت خورده بودند پیدا می‌شدند. ولی حالت واقعی و شایع‌تر این
+// است که کالا بارکد دارد و فقط اسکنش کار نمی‌کند: بارکد پاک شده، برچسب کنده شده،
+// بارکدخوان آن یکی را نمی‌خواند، یا اصلاً هنوز بارکدش ثبت نشده (`noBarcode=false` و
+// بدون هیچ ردیف barcodes). آن کالاها در جست‌وجو اصلاً نمی‌آمدند و اپراتور سر صندوق
+// راهی برای فروششان نداشت.
+//
+// حالا همهٔ کالاهای فعال جست‌وجو می‌شوند و وضعیت بارکد هر کدام برگردانده می‌شود تا
+// اپراتور بداند با چه چیزی طرف است.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
 import { resolveItemDiscountPercent } from '@/lib/pricing/compute-sponsor-split'
+import { normalizeBarcode } from '@atlas/persian-text'
+
+/** سر نمایشگاه فهرست بلند کمکی نمی‌کند؛ ولی ۱۰ تا هم کم بود وقتی چند کالا نام مشابه دارند */
+const MAX_RESULTS = 25
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
@@ -15,12 +29,21 @@ export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams.get('q')?.trim() ?? ''
   if (q.length < 1) return NextResponse.json({ success: true, data: [] })
 
+  // اپراتور ممکن است نام بزند، یا SKU، یا حتی بارکدی که بارکدخوان نخوانده و دستی
+  // تایپش می‌کند — هر سه باید کار کند. ارقام فارسی/عربی بارکد هم نرمال می‌شوند.
+  const normalizedBarcode = normalizeBarcode(q)
+
   const items = await db.product.findMany({
     where: {
       organizationId,
       isActive: true,
-      noBarcode: true,
-      name: { contains: q, mode: 'insensitive' },
+      OR: [
+        { name: { contains: q, mode: 'insensitive' } },
+        { sku: { contains: q, mode: 'insensitive' } },
+        ...(normalizedBarcode
+          ? [{ barcodes: { some: { barcode: { contains: normalizedBarcode } } } }]
+          : []),
+      ],
     },
     select: {
       id: true,
@@ -29,10 +52,13 @@ export async function GET(req: NextRequest) {
       price: true,
       unit: true,
       discountPercent: true,
+      noBarcode: true,
       category: { select: { discountPercent: true } },
+      // فقط برای این‌که بدانیم بارکد دارد یا نه — کل ردیف‌ها لازم نیست
+      barcodes: { select: { id: true }, take: 1 },
     },
     orderBy: { name: 'asc' },
-    take: 10,
+    take: MAX_RESULTS,
   })
 
   const data = items.map((item) => ({
@@ -42,6 +68,9 @@ export async function GET(req: NextRequest) {
     price: item.price,
     unit: item.unit,
     discountPercent: resolveItemDiscountPercent(item.discountPercent, item.category.discountPercent),
+    /** «عمداً بدون بارکد» — با «بارکد دارد ولی هنوز ثبت نشده» فرق دارد */
+    noBarcode: item.noBarcode,
+    hasBarcode: item.barcodes.length > 0,
   }))
 
   return NextResponse.json({ success: true, data })

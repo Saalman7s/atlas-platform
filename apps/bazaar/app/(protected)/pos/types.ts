@@ -22,6 +22,10 @@ export interface ProductLookupResult {
   packQty: number
 }
 
+/**
+ * نتیجهٔ جست‌وجوی دستی کالا در صفحهٔ فروش. نامش تاریخی است — تا ۱۴۰۵/۰۶/۰۹ فقط
+ * کالاهای `noBarcode=true` را برمی‌گرداند؛ حالا همهٔ کالاهای فعال را.
+ */
 export interface NoBarcodeProduct {
   id: string
   name: string
@@ -29,6 +33,10 @@ export interface NoBarcodeProduct {
   price: number | null
   unit: string | null
   discountPercent: number
+  /** «عمداً بدون بارکد» علامت خورده */
+  noBarcode: boolean
+  /** دست‌کم یک بارکد ثبت‌شده دارد */
+  hasBarcode: boolean
 }
 
 export type InvoiceStatus = 'DRAFT' | 'CONFIRMED' | 'CANCELLED'
