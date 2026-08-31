@@ -13,7 +13,7 @@
 # docker/prod/*, docker/.npmrc, .npmrc ریشه, docker-bake.hcl) را یکجا عوض می‌کند.
 FROM docker.arvancloud.ir/node:22-bookworm
 
-ARG NPM_REGISTRY=https://registry.npmjs.org/
+ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
 ENV npm_config_registry=${NPM_REGISTRY}
 ENV COREPACK_NPM_REGISTRY=${NPM_REGISTRY}
 RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \

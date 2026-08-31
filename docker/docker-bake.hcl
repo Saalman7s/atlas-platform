@@ -17,7 +17,7 @@ variable "REGISTRY" {
 }
 
 variable "NPM_REGISTRY" {
-  default = "https://registry.npmjs.org/"
+  default = "http://host.docker.internal:8081/repository/npm/"
 }
 
 # aatilis-panel only: client-visible base domain baked into the build (Next

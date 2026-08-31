@@ -3,7 +3,7 @@
 # (same pattern as docker/prod/Dockerfile.api) so each app only installs/builds
 # its own real dependency closure instead of copying the whole monorepo —
 # an unrelated change in any other app can no longer bust this app's cache.
-ARG NPM_REGISTRY=https://registry.npmjs.org/
+ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
 
 # ── pruner: turbo prune to the real per-app dependency closure ────
 FROM localhost:5001/node:22-bookworm AS pruner
