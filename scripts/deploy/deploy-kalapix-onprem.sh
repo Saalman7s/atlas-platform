@@ -1,0 +1,235 @@
+#!/bin/bash
+# دیپلوی KalaPix روی سرور on-premise تعاونی (etebar-onprem).
+# روی **لپ‌تاپ** اجرا می‌شود، نه روی سرور.
+#
+# چرا این اسکریپت جدا از deploy-bazaar-onprem.sh است: کالاپیکس سه سرویس دارد
+# (داشبورد، API، worker) نه یکی، و ترتیب بالا آوردن مهم است — فقط `kalapix-api`
+# مالک `migrate deploy` است و worker با SKIP_MIGRATIONS=true بالا می‌آید تا دو
+# کانتینر روی یک دیتابیس رقابت نکنند.
+#
+# روایت کامل و تصمیم‌های امنیتی: docs/kalapix/deployment/ONPREM.md
+#
+# 🔴 دو چیزی که این اسکریپت عمداً انجام نمی‌دهد:
+#   ۱. داشبورد را روی شبکهٔ محلی باز نمی‌کند (apps/kalapix احراز هویت ندارد)
+#   ۲. ENABLE_KALAPIX_WATCHERS را روشن نمی‌کند (دو job زنده روی o2-market.ir)
+#
+# استفاده:
+#   ./scripts/deploy/deploy-kalapix-onprem.sh             # build + انتقال + دیپلوی + تأیید
+#   ./scripts/deploy/deploy-kalapix-onprem.sh --no-build  # ایمیج‌های محلی موجود
+#   ./scripts/deploy/deploy-kalapix-onprem.sh --yes       # بدون پرسش
+
+set -euo pipefail
+
+PROJECT_DIR="${ATLAS_DIR:-$HOME/projects/atlas-platform}"
+SSH_HOST="etebar-onprem"
+REMOTE_DIR="/home/atlas/projects/atlas-platform"
+SERVICES=(kalapix-api kalapix-worker kalapix)
+IMAGES=(atlas/kalapix:local atlas/kalapix-api:local atlas/kalapix-worker:local)
+
+DO_BUILD=1
+ASSUME_YES=0
+for arg in "$@"; do
+  case "$arg" in
+    --no-build) DO_BUILD=0 ;;
+    --yes|-y)   ASSUME_YES=1 ;;
+    -h|--help)  grep -E '^#( |$)' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "❌ گزینهٔ ناشناخته: $arg"; exit 1 ;;
+  esac
+done
+
+cd "$PROJECT_DIR"
+
+echo "🚀 دیپلوی KalaPix — $SSH_HOST"
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+build_images() {
+  echo ""
+  echo "🧹 بررسی فضای دیسک (build ورکر با مرورگرها کش را بزرگ می‌کند)..."
+  local avail
+  avail=$(df -BG --output=avail / | tail -1 | tr -dc '0-9')
+  echo "   فضای آزاد: ${avail}G"
+  if [ "$avail" -lt 25 ]; then
+    echo "   ⚠️ کمتر از ۲۵ گیگ آزاد است. کش build داکر پاک می‌شود (به ایمیج‌ها و volumeها دست نمی‌خورد):"
+    docker builder prune -af >/dev/null
+    echo "   فضای آزاد پس از پاک‌سازی: $(df -BG --output=avail / | tail -1 | tr -dc '0-9')G"
+  fi
+
+  # ایمیج پایهٔ Playwright از ایران اغلب رد می‌شود؛ جدا کشیدنش خطا را خواناتر می‌کند
+  if ! docker image inspect mcr.microsoft.com/playwright:v1.49.0-noble >/dev/null 2>&1; then
+    echo ""
+    echo "📥 ایمیج پایهٔ Playwright محلی نیست — کشیدنش..."
+    if ! docker pull mcr.microsoft.com/playwright:v1.49.0-noble; then
+      echo "❌ ایمیج پایهٔ Playwright دریافت نشد (mcr.microsoft.com از ایران اغلب بسته است)."
+      echo "   وقتی اینترنت پایدار شد دوباره تلاش کنید، یا ایمیج را از جای دیگری بیاورید."
+      exit 1
+    fi
+  fi
+
+  echo ""
+  echo "📦 build داشبورد..."
+  docker build -f docker/prod/Dockerfile --build-arg APP_NAME=kalapix -t atlas/kalapix:local .
+
+  echo ""
+  echo "📦 build API..."
+  docker build -f docker/prod/Dockerfile.api \
+    --build-arg SERVICE_NAME=kalapix-api --build-arg PRISMA_APP=kalapix \
+    --build-arg SERVICE_PORT=4020 --build-arg SERVICE_HEALTH_PATH=/health \
+    -t atlas/kalapix-api:local .
+
+  echo ""
+  echo "📦 build worker..."
+  docker build -f docker/prod/Dockerfile.kalapix-worker \
+    --build-arg SERVICE_NAME=kalapix-worker --build-arg PRISMA_APP=kalapix \
+    -t atlas/kalapix-worker:local .
+}
+
+transfer_images() {
+  for img in "${IMAGES[@]}"; do
+    echo ""
+    echo "📤 انتقال $img ..."
+    docker save "$img" | gzip | ssh "$SSH_HOST" 'gunzip | docker load'
+
+    local remote_id local_id
+    remote_id=$(ssh "$SSH_HOST" "docker images -q $img")
+    local_id=$(docker images -q "$img")
+    if [ -z "$remote_id" ] || [ "$remote_id" != "$local_id" ]; then
+      echo "❌ تأیید انتقال شکست خورد ($img: local=$local_id remote=$remote_id)"
+      exit 1
+    fi
+    echo "✅ روی سرور تأیید شد: $img ($remote_id)"
+  done
+}
+
+capture_baseline() {
+  # زمان شروع سرویس‌های زندهٔ موجود، تا بعداً ثابت کنیم ری‌استارت نشده‌اند
+  ETEBAR_BASELINE=$(ssh "$SSH_HOST" 'docker inspect atlas-etebar-prod --format "{{.State.StartedAt}}"' 2>/dev/null || echo "")
+  BAZAAR_BASELINE=$(ssh "$SSH_HOST" 'docker inspect atlas-bazaar-prod --format "{{.State.StartedAt}}"' 2>/dev/null || echo "")
+}
+
+preflight() {
+  echo ""
+  echo "🔍 پیش‌نیازهای سمت سرور..."
+  local missing=0
+
+  if ! ssh "$SSH_HOST" "grep -q '^KALAPIX_DATABASE_URL=' $REMOTE_DIR/.env.production"; then
+    echo "   ❌ KALAPIX_DATABASE_URL در .env.production سرور نیست"
+    missing=1
+  else
+    echo "   ✅ متغیرهای KALAPIX_* موجودند"
+  fi
+
+  if ssh "$SSH_HOST" "docker exec atlas-postgres-prod psql -U atlas -d postgres -tAc \"SELECT 1 FROM pg_database WHERE datname='kalapix_db'\"" | grep -q 1; then
+    echo "   ✅ دیتابیس kalapix_db موجود است"
+  else
+    echo "   ❌ دیتابیس kalapix_db وجود ندارد. بسازیدش:"
+    echo "      ssh $SSH_HOST 'docker exec atlas-postgres-prod psql -U atlas -d postgres -c \"CREATE DATABASE kalapix_db;\"'"
+    missing=1
+  fi
+
+  # 🔴 محافظ: watcher باید خاموش باشد مگر تصمیم صریح و جدا
+  local watchers
+  watchers=$(ssh "$SSH_HOST" "grep '^ENABLE_KALAPIX_WATCHERS=' $REMOTE_DIR/.env.production || echo 'ENABLE_KALAPIX_WATCHERS=<missing>'")
+  echo "   ℹ️  $watchers"
+  if echo "$watchers" | grep -q 'true'; then
+    echo "   ⚠️  watcherها روشن‌اند — این دیپلوی دو job زنده روی o2-market.ir را فعال نگه می‌دارد."
+    echo "      اگر عمدی نیست، همین حالا متوقف شوید."
+  fi
+
+  [ "$missing" -eq 0 ] || { echo "❌ پیش‌نیازها کامل نیست."; exit 1; }
+}
+
+sync_files() {
+  local ts
+  ts=$(date +%Y%m%d_%H%M%S)
+
+  echo ""
+  echo "💾 بک‌آپ docker-compose.prod.yml و docker/ روی سرور (برچسب: kalapix-deploy-$ts)..."
+  ssh "$SSH_HOST" "cd $REMOTE_DIR && \
+    cp docker-compose.prod.yml docker-compose.prod.yml.bak-kalapix-deploy-${ts} && \
+    tar -czf docker.dir.bak-kalapix-deploy-${ts}.tar.gz docker/"
+
+  echo "📁 کپی docker-compose.etebar-onprem.yml → docker-compose.prod.yml ..."
+  scp docker-compose.etebar-onprem.yml "$SSH_HOST:$REMOTE_DIR/docker-compose.prod.yml"
+
+  echo "📁 همگام‌سازی docker/ ..."
+  rsync -az --delete docker/ "$SSH_HOST:$REMOTE_DIR/docker/"
+}
+
+bring_up() {
+  echo ""
+  echo "🐳 بالا آوردن ${SERVICES[*]} (scope شده — etebar و bazaar دست‌نخورده)..."
+  # ⚠️ بدون --remove-orphans و همیشه با نام سرویس
+  ssh "$SSH_HOST" "cd $REMOTE_DIR && \
+    docker compose -f docker-compose.prod.yml --env-file .env.production \
+    up -d --no-build ${SERVICES[*]}"
+}
+
+verify() {
+  echo ""
+  echo "🔍 تأیید..."
+
+  echo "— لاگ API (migration باید اجرا شده باشد) —"
+  ssh "$SSH_HOST" "docker logs atlas-kalapix-api-prod --tail 25" || true
+
+  echo ""
+  echo "— جدول‌های kalapix_db —"
+  local tables
+  tables=$(ssh "$SSH_HOST" "docker exec atlas-postgres-prod psql -U atlas -d kalapix_db -tAc \"select count(*) from information_schema.tables where table_schema='public'\"" || echo 0)
+  echo "  تعداد جدول: $tables"
+
+  echo ""
+  local api_code dash_code
+  api_code=$(ssh "$SSH_HOST" "curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:4020/health" || echo 000)
+  dash_code=$(ssh "$SSH_HOST" "curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:3018/api/health" || echo 000)
+  echo "— سلامت API: $api_code —"
+  echo "— سلامت داشبورد: $dash_code —"
+
+  echo ""
+  echo "— worker —"
+  ssh "$SSH_HOST" "docker logs atlas-kalapix-worker-prod --tail 15" || true
+
+  echo ""
+  echo "— سرویس‌های موجود دست‌نخورده‌اند؟ —"
+  local etebar_now bazaar_now untouched=1
+  etebar_now=$(ssh "$SSH_HOST" 'docker inspect atlas-etebar-prod --format "{{.State.StartedAt}}"' 2>/dev/null || echo "")
+  bazaar_now=$(ssh "$SSH_HOST" 'docker inspect atlas-bazaar-prod --format "{{.State.StartedAt}}"' 2>/dev/null || echo "")
+  if [ "$etebar_now" = "$ETEBAR_BASELINE" ]; then
+    echo "  ✅ atlas-etebar-prod ری‌استارت نشده"
+  else
+    echo "  ⚠️  atlas-etebar-prod عوض شد! before=$ETEBAR_BASELINE after=$etebar_now"; untouched=0
+  fi
+  if [ "$bazaar_now" = "$BAZAAR_BASELINE" ]; then
+    echo "  ✅ atlas-bazaar-prod ری‌استارت نشده"
+  else
+    echo "  ⚠️  atlas-bazaar-prod عوض شد! before=$BAZAAR_BASELINE after=$bazaar_now"; untouched=0
+  fi
+
+  echo ""
+  if [ "$api_code" = "200" ] && [ "$dash_code" = "200" ] && [ "$tables" -gt 10 ] && [ "$untouched" -eq 1 ]; then
+    echo "🎉 دیپلوی تأیید شد."
+    echo ""
+    echo "دسترسی به داشبورد (بدون auth است، پس فقط از راه تونل):"
+    echo "  ssh -L 3018:127.0.0.1:3018 $SSH_HOST"
+    echo "  سپس: http://localhost:3018"
+  else
+    echo "❌ چیزی طبق انتظار پیش نرفت — خروجی بالا را بخوانید. «انجام شد» گزارش نکنید."
+    exit 1
+  fi
+}
+
+[ "$DO_BUILD" -eq 1 ] && build_images
+preflight
+transfer_images
+capture_baseline
+
+echo ""
+echo "⚠️  در شرف تغییر سرور پروداکشن: بک‌آپ + رونویسی docker-compose.prod.yml و docker/،"
+echo "    سپس بالا آوردن ${SERVICES[*]}. سرویس‌های موجود scope نمی‌شوند."
+if [ "$ASSUME_YES" -ne 1 ]; then
+  read -r -p "ادامه؟ [y/N] " confirm
+  [ "$confirm" = "y" ] || [ "$confirm" = "Y" ] || { echo "لغو شد."; exit 1; }
+fi
+
+sync_files
+bring_up
+verify

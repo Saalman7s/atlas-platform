@@ -110,6 +110,156 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # ───────────────────────────────────────────────────────────────────────────
+  # KalaPix — سرویس مدیریت تصویر محصول (فاز ۸: پروداکشن).
+  #
+  # ۱۴۰۵/۰۶/۰۹ — مقصد پروداکشن از «بنیاد رشد» به همین سرور تعاونی تغییر کرد
+  # (تصمیم سعید). سه سرویس: داشبورد Next.js، API نست‌جی‌اس، و worker پس‌زمینه.
+  # هر سه از همان db/redis/minio که از قبل این‌جا بودند استفاده می‌کنند — هیچ
+  # زیرساخت جدیدی اضافه نمی‌شود و هیچ سرویس موجودی دست نمی‌خورد.
+  #
+  # 🔴 دو تصمیم امنیتی که عمداً محافظه‌کارانه گرفته شده‌اند:
+  #
+  # ۱) داشبورد روی 127.0.0.1 بسته می‌شود، نه 0.0.0.0 — برخلاف bazaar.
+  #    دلیل: apps/kalapix **هیچ احراز هویتی ندارد** (نه NextAuth، نه صفحهٔ ورود،
+  #    نه /api/auth). باز کردنش روی شبکهٔ محلی یعنی هر کسی در شبکهٔ تعاونی به یک
+  #    پنل مدیریت بدون رمز می‌رسد که خط لولهٔ تصاویر و اتصال ووکامرس را کنترل
+  #    می‌کند. تا وقتی auth اضافه نشده، دسترسی از راه تونل SSH:
+  #      ssh -L 3018:127.0.0.1:3018 etebar-onprem
+  #    بعد در مرورگر: http://localhost:3018
+  #
+  # ۲) ENABLE_KALAPIX_WATCHERS روی false می‌ماند. روشن‌کردنش دو job تکرارشوندهٔ
+  #    زندهٔ BullMQ را فعال می‌کند که به سایت‌های شخص‌ثالث fetch می‌زنند و روی
+  #    فروشگاه واقعی o2-market.ir می‌نویسند — همان کلاس اکشنی که حادثهٔ فاز ۷ را
+  #    ساخت (docs/kalapix/ROADMAP.md). این یک تصمیم جداست، نه بخشی از دیپلوی.
+  # ───────────────────────────────────────────────────────────────────────────
+  kalapix:
+    image: atlas/kalapix:local
+    pull_policy: never
+    container_name: atlas-kalapix-prod
+    init: true
+    restart: always
+    ports:
+      - "127.0.0.1:3018:3000"
+    environment:
+      NODE_ENV: production
+      APP_NAME: kalapix
+      DATABASE_URL: "${KALAPIX_DATABASE_URL}"
+      KALAPIX_DATABASE_URL: "${KALAPIX_DATABASE_URL}"
+      NEXTAUTH_URL: "${KALAPIX_NEXTAUTH_URL}"
+      NEXTAUTH_SECRET: "${NEXTAUTH_SECRET}"
+      KALAPIX_API_BASE_URL: "http://kalapix-api:4020"
+    depends_on:
+      db:
+        condition: service_healthy
+      kalapix-api:
+        condition: service_healthy
+    networks:
+      - atlas-prod-network
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/api/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  kalapix-api:
+    image: atlas/kalapix-api:local
+    pull_policy: never
+    container_name: atlas-kalapix-api-prod
+    init: true
+    restart: always
+    ports:
+      - "127.0.0.1:4020:4020"
+    environment:
+      NODE_ENV: production
+      PORT: 4020
+      API_HOST: 0.0.0.0
+      KALAPIX_DATABASE_URL: "${KALAPIX_DATABASE_URL}"
+      QUEUE_PREFIX: kalapix
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: "${REDIS_PASSWORD}"
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+      MINIO_USE_SSL: "false"
+      MINIO_ACCESS_KEY: "${MINIO_ROOT_USER}"
+      MINIO_SECRET_KEY: "${MINIO_ROOT_PASSWORD}"
+      MINIO_BUCKET: "${KALAPIX_MINIO_BUCKET:-kalapix-images}"
+      # ⚠️ پورت ۹۰۰۰ مینیو روی این سرور اصلاً به هاست publish نشده (فقط کنسولش
+      # روی 127.0.0.1:9011). یعنی URL عمومی تصاویر از مرورگر باز نمی‌شود. فعلاً
+      # مشکلی نیست چون فاز ۲ (انتقال تصاویر به MinIO) هنوز اجرا نشده و باکت خالی
+      # است. پیش از فاز ۲ باید تصمیم گرفته شود — در NOTES ثبت شده.
+      MINIO_PUBLIC_ENDPOINT: "${KALAPIX_MINIO_PUBLIC_ENDPOINT:-minio}"
+      MINIO_PUBLIC_PORT: "${KALAPIX_MINIO_PUBLIC_PORT:-9000}"
+      MINIO_PUBLIC_USE_SSL: "${KALAPIX_MINIO_PUBLIC_USE_SSL:-false}"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - atlas-prod-network
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:4020/health', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # بدون ports و healthcheck — worker پس‌زمینهٔ BullMQ است و هیچ سطح HTTP ندارد.
+  kalapix-worker:
+    image: atlas/kalapix-worker:local
+    pull_policy: never
+    container_name: atlas-kalapix-worker-prod
+    init: true
+    restart: always
+    environment:
+      NODE_ENV: production
+      KALAPIX_DATABASE_URL: "${KALAPIX_DATABASE_URL}"
+      QUEUE_PREFIX: kalapix
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: "${REDIS_PASSWORD}"
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+      MINIO_USE_SSL: "false"
+      MINIO_ACCESS_KEY: "${MINIO_ROOT_USER}"
+      MINIO_SECRET_KEY: "${MINIO_ROOT_PASSWORD}"
+      MINIO_BUCKET: "${KALAPIX_MINIO_BUCKET:-kalapix-images}"
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      SCRAPER_ENABLE_DIGIKALA: "false"
+      # 🔴 روشن نکن مگر تصمیم صریح و جدا — بالای این بلاک توضیح داده شده
+      ENABLE_KALAPIX_WATCHERS: "${ENABLE_KALAPIX_WATCHERS:-false}"
+      # فقط api مالک migrate deploy است؛ دو کانتینر نباید روی یک دیتابیس رقابت کنند
+      SKIP_MIGRATIONS: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - atlas-prod-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   db:
     image: docker.arvancloud.ir/postgres:18-alpine
     container_name: atlas-postgres-prod

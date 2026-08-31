@@ -2,7 +2,7 @@
 // مدل‌های Invoice/InvoiceItem بر اساس فاز ۱ در docs/bazaar/PLAN.md — نشست دیگری هم‌زمان به اسکیما اضافه می‌کند.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getOrgFilter, jsonError, requireSession } from '@/lib/api-helpers'
+import { jsonError, requireSession } from '@/lib/api-helpers'
 import { invoiceCreateSchema, invoiceStatusValues } from './validation'
 import { applySponsorSplitAndConsume } from '@/lib/sponsor/apply-split'
 import { computeCategoryDiscount, resolveItemDiscountPercent } from '@/lib/pricing/compute-sponsor-split'
@@ -13,8 +13,16 @@ export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  const organizationId = getOrgFilter(user)
-  if (user.role !== 'SUPER_ADMIN' && !organizationId) {
+  // ⚠️ عمداً `getOrgFilter` استفاده نمی‌شود.
+  // `getOrgFilter` برای SUPER_ADMIN مقدار null (یعنی «همهٔ سازمان‌ها») برمی‌گرداند، ولی
+  // همهٔ مسیرهای *نوشتن* (ثبت پرداخت، مرجوعی، تأیید پیش‌فاکتور) به `user.organizationId`
+  // مقید‌اند. تا وقتی یک سازمان بیشتر نبود این تفاوت دیده نمی‌شد؛ با آمدن فروشگاه دوم
+  // (۱۴۰۵/۰۶/۰۹) نتیجه‌اش این شد که فرم مرجوعی و فهرست فاکتورها، فاکتورهای فروشگاه
+  // دیگر را هم نشان می‌دادند و انتخابشان به بن‌بست «فاکتور یافت نشد» می‌رسید.
+  // خواندن حالا با نوشتن هم‌مرز است. دیدن چندسازمانی به یک سوییچگر صریح سازمان نیاز
+  // دارد (فاز ۱۳)، نه به بازتر بودن خاموشِ خواندن.
+  const organizationId = user.organizationId ?? null
+  if (!organizationId) {
     return jsonError('کاربر به سازمانی متصل نیست', 403)
   }
 
@@ -44,7 +52,7 @@ export async function GET(req: NextRequest) {
           : undefined
 
   const where = {
-    ...(organizationId ? { organizationId } : {}),
+    organizationId,
     ...(status ? { status } : {}),
     ...(createdAt ? { createdAt } : {}),
     ...(q
