@@ -83,6 +83,29 @@ build_images() {
     -t atlas/kalapix-worker:local .
 }
 
+# ⚠️ درس پنج دور شکست‌خوردهٔ ۱۴۰۵/۰۶/۰۹: هر چرخهٔ «build → انتقال ۱ گیگ → کرش» حدود
+# ۴۵ دقیقه است، و پنج بار پشت سر هم با یک وابستگی گم‌شدهٔ جدید شکست خورد
+# (@atlas/s3، @nestjs/common، @prisma/client-runtime-utils، zod، @atlas/images).
+# همهٔ آن‌ها را می‌شد در ۳۰ ثانیه و پیش از انتقال گرفت. حالا می‌گیریم.
+smoke_test_worker() {
+  echo ""
+  echo "🧪 تست محلی ایمیج ورکر پیش از انتقال..."
+  if ! docker run --rm --entrypoint sh atlas/kalapix-worker:local -c 'cd /app && node -e "
+    const pkgs = [\"@atlas/images\",\"@atlas/crypto\",\"@atlas/scraper\",\"@atlas/s3\",
+                  \"@atlas/excel-import\",\"@atlas/persian-text\",\"@atlas/woocommerce\",
+                  \"@atlas/jobs\",\"@prisma/kalapix-client\",\"@nestjs/common\",\"zod\",
+                  \"@prisma/client-runtime-utils\"];
+    let bad=0;
+    for (const p of pkgs) { try { require(p) } catch(e) { bad++; console.log(\"❌\", p, e.code||e.name) } }
+    if (bad) process.exit(1); else console.log(\"همهٔ ماژول‌ها بار شدند\")
+  "'; then
+    echo "❌ ایمیج ورکر ماژول‌هایش را بار نمی‌کند — انتقال انجام نشد."
+    echo "   package.json سرویس یا پکیج core مربوطه را درست کنید و دوباره build بزنید."
+    exit 1
+  fi
+  echo "✅ تست محلی ورکر پاس شد"
+}
+
 transfer_images() {
   for img in "${IMAGES[@]}"; do
     echo ""
@@ -218,6 +241,7 @@ verify() {
 }
 
 [ "$DO_BUILD" -eq 1 ] && build_images
+smoke_test_worker
 preflight
 transfer_images
 capture_baseline
