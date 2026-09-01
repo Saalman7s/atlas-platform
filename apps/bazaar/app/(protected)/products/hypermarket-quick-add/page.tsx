@@ -1,8 +1,8 @@
-// Source: apps/bazaar/app/(protected)/barcode-assign/page.tsx (Container + Toolbar + جریان اسکن)
+// Source: vendor/metronic/metronic-tailwind-react-concepts/app/store-inventory/create-product/page.tsx (container-fluid)
 'use client'
 
 import { useState } from 'react'
-import { Container, Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { Container } from '@atlas/ui'
 import { toast } from 'sonner'
 import { useSupplierOptions } from '../hooks/use-products'
 import { QuickAddPanel } from './components/quick-add-panel'
@@ -88,43 +88,37 @@ export default function HypermarketQuickAddPage() {
   }
 
   return (
-    <>
-      <Container>
-        <Toolbar>
-          <ToolbarHeading>
-            <ToolbarTitle>ثبت سریع کالای هایپرمارکت</ToolbarTitle>
-            <p className="text-sm text-muted-foreground">
-              بارکد را اسکن کنید — نام و برند در صورت وجود از کالاپیکس پر می‌شود
-            </p>
-          </ToolbarHeading>
-        </Toolbar>
-      </Container>
+    <Container width="fluid" className="space-y-5 lg:space-y-9">
+      <div className="flex flex-col">
+        <h3 className="text-xl font-semibold text-foreground">ثبت سریع کالای هایپرمارکت</h3>
+        <span className="text-sm text-muted-foreground">
+          بارکد را اسکن کنید — نام و برند در صورت وجود از کالاپیکس پر می‌شود
+        </span>
+      </div>
 
-      <Container>
-        <div className="max-w-xl">
-          <QuickAddPanel
-            scanMessage={scanMessage}
-            isLookingUp={lookupMutation.isPending}
-            hasPendingItem={hasPendingItem}
-            isFromKalapix={isFromKalapix}
-            name={name}
-            onNameChange={setName}
-            brandName={brandName}
-            onBrandNameChange={setBrandName}
-            description={description}
-            price={price}
-            onPriceChange={setPrice}
-            supplierName={supplierName}
-            onSupplierNameChange={setSupplierName}
-            supplierNames={supplierNames}
-            isSubmitting={findOrCreateSupplier.isPending || createMutation.isPending}
-            canSubmit={canSubmit}
-            onScan={handleScan}
-            onSubmit={handleSubmit}
-            onCancel={resetForm}
-          />
-        </div>
-      </Container>
-    </>
+      <div className="max-w-xl">
+        <QuickAddPanel
+          scanMessage={scanMessage}
+          isLookingUp={lookupMutation.isPending}
+          hasPendingItem={hasPendingItem}
+          isFromKalapix={isFromKalapix}
+          name={name}
+          onNameChange={setName}
+          brandName={brandName}
+          onBrandNameChange={setBrandName}
+          description={description}
+          price={price}
+          onPriceChange={setPrice}
+          supplierName={supplierName}
+          onSupplierNameChange={setSupplierName}
+          supplierNames={supplierNames}
+          isSubmitting={findOrCreateSupplier.isPending || createMutation.isPending}
+          canSubmit={canSubmit}
+          onScan={handleScan}
+          onSubmit={handleSubmit}
+          onCancel={resetForm}
+        />
+      </div>
+    </Container>
   )
 }

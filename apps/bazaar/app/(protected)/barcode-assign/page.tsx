@@ -1,8 +1,11 @@
-// Source: apps/bazaar/app/pos/page.tsx (Container + Toolbar + الگوی اسکن)
+// Source: vendor/metronic/metronic-tailwind-react-concepts/app/store-inventory/all-stock/page.tsx (container-fluid + grid)
+// انحراف عمدی: all-stock عنوان ندارد (فقط کارت‌های موجودی + جدول)؛ عنوان از الگوی سایر
+// صفحه‌های concepts (مثل category-list) اضافه شد چون این صفحه در ToolbarMenu نیست و
+// بدون عنوان اپراتور نمی‌فهمد کجاست
 'use client'
 
 import { useState } from 'react'
-import { Container, Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { Container } from '@atlas/ui'
 import { AssignPanel } from './components/assign-panel'
 import { QueueList } from './components/queue-list'
 import { useAssignBarcode, useGenerateLocalBarcode, useQueue, useSetNoBarcode } from './hooks/use-barcode-assign'
@@ -86,52 +89,46 @@ export default function BarcodeAssignPage() {
   }
 
   return (
-    <>
-      <Container>
-        <Toolbar>
-          <ToolbarHeading>
-            <ToolbarTitle>تخصیص بارکد</ToolbarTitle>
-            <p className="text-sm text-muted-foreground">
-              بارکد را اسکن کنید، بعد کالای متناظر را از صف انتخاب کنید
-            </p>
-          </ToolbarHeading>
-        </Toolbar>
-      </Container>
+    <Container width="fluid" className="space-y-5 lg:space-y-9">
+      <div className="flex flex-col">
+        <h3 className="text-xl font-semibold text-foreground">تخصیص بارکد</h3>
+        <span className="text-sm text-muted-foreground">
+          بارکد را اسکن کنید، بعد کالای متناظر را از صف انتخاب کنید
+        </span>
+      </div>
 
-      <Container>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-          <AssignPanel
-            selectedProduct={selectedProduct}
-            pendingBarcode={pendingBarcode}
-            scanError={scanError}
-            isAssigning={assignMutation.isPending}
-            isGeneratingLocal={localMutation.isPending}
-            isTogglingNoBarcode={noBarcodeMutation.isPending}
-            kind={kind}
-            onKindChange={setKind}
-            packQty={packQty}
-            onPackQtyChange={setPackQty}
-            label={label}
-            onLabelChange={setLabel}
-            onScan={handleScan}
-            onAssignPending={() => {
-              if (selectedProduct && pendingBarcode) void assign(selectedProduct.id, pendingBarcode)
-            }}
-            onGenerateLocal={handleGenerateLocal}
-            onNoBarcode={handleNoBarcode}
-            onClearSelection={() => setSelectedProduct(null)}
-          />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-7.5 items-start">
+        <AssignPanel
+          selectedProduct={selectedProduct}
+          pendingBarcode={pendingBarcode}
+          scanError={scanError}
+          isAssigning={assignMutation.isPending}
+          isGeneratingLocal={localMutation.isPending}
+          isTogglingNoBarcode={noBarcodeMutation.isPending}
+          kind={kind}
+          onKindChange={setKind}
+          packQty={packQty}
+          onPackQtyChange={setPackQty}
+          label={label}
+          onLabelChange={setLabel}
+          onScan={handleScan}
+          onAssignPending={() => {
+            if (selectedProduct && pendingBarcode) void assign(selectedProduct.id, pendingBarcode)
+          }}
+          onGenerateLocal={handleGenerateLocal}
+          onNoBarcode={handleNoBarcode}
+          onClearSelection={() => setSelectedProduct(null)}
+        />
 
-          <QueueList
-            search={search}
-            onSearchChange={setSearch}
-            items={items}
-            isLoading={isLoading}
-            selectedProductId={selectedProduct?.id ?? null}
-            onSelect={handleSelectFromQueue}
-          />
-        </div>
-      </Container>
-    </>
+        <QueueList
+          search={search}
+          onSearchChange={setSearch}
+          items={items}
+          isLoading={isLoading}
+          selectedProductId={selectedProduct?.id ?? null}
+          onSelect={handleSelectFromQueue}
+        />
+      </div>
+    </Container>
   )
 }

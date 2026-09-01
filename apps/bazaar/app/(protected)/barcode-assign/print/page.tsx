@@ -1,9 +1,10 @@
 // Source: apps/mizban/app/dashboard/deposits/[id]/print/page.tsx (الگوی CSS چاپ)
+// چاپی — طبق سند فاز ۱۶ (§۴) فقط Container/Toolbar استاندارد شود، نه کپی از Metronic
 'use client'
 
 import { Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Button, KeenIcon } from '@atlas/ui'
+import { Button, Container, KeenIcon, Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { formatToman } from '../../products/lib/format'
 import { useLabels } from '../hooks/use-barcode-assign'
 import { BarcodeSvg } from '../components/barcode-svg'
@@ -38,12 +39,20 @@ function PrintLabelsContent() {
         }}
       />
 
-      <div className="print-hidden flex items-center justify-between p-4">
-        <h1 className="text-lg font-semibold text-foreground">چاپ برچسب</h1>
-        <Button variant="primary" onClick={() => window.print()}>
-          <KeenIcon icon="printer" className="me-2 size-4" />
-          چاپ
-        </Button>
+      <div className="print-hidden">
+        <Container>
+          <Toolbar>
+            <ToolbarHeading>
+              <ToolbarTitle>چاپ برچسب</ToolbarTitle>
+            </ToolbarHeading>
+            <ToolbarActions>
+              <Button variant="primary" onClick={() => window.print()}>
+                <KeenIcon icon="printer" className="me-2 size-4" />
+                چاپ
+              </Button>
+            </ToolbarActions>
+          </Toolbar>
+        </Container>
       </div>
 
       {isLoading ? (
