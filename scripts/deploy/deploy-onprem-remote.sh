@@ -147,10 +147,28 @@ bring_up() {
     up -d --no-build --force-recreate $SERVICE"
 }
 
+# ⚠️ این تابع یک بار اشتباه نوشته شد و خودش build بعدی را شکست: `docker builder
+# prune -af` علاوه بر لایه‌های build، **کش mount شدهٔ pnpm store** را هم پاک می‌کند.
+# نتیجه: build بعدی «reused 0» شد و مجبور شد هر ۹۳۲ پکیج را دوباره از npmjs بکشد —
+# روی لینک کند سرور (۱۵ تا ۲۵ کیلوبایت بر ثانیه) به timeout خورد.
+#
+# حالا کش build فقط وقتی پاک می‌شود که دیسک واقعاً کم باشد. در حالت عادی فقط
+# ایمیج‌های dangling پاک می‌شوند که به هیچ کشی دست نمی‌زنند.
 cleanup_cache() {
   echo ""
-  echo "🧹 پاک‌سازی کش build روی سرور (دیسک محدود است)..."
-  ssh "$SSH_HOST" 'docker builder prune -af >/dev/null 2>&1; docker image prune -f >/dev/null 2>&1; df -h / | tail -1'
+  echo "🧹 پاک‌سازی سبک (ایمیج‌های بلااستفاده)..."
+  ssh "$SSH_HOST" 'docker image prune -f >/dev/null 2>&1 || true'
+
+  local avail
+  avail=$(ssh "$SSH_HOST" "df -BG --output=avail / | tail -1 | tr -dc '0-9'")
+  if [ "$avail" -lt 20 ]; then
+    echo "⚠️  فقط ${avail}G آزاد مانده — کش build هم پاک می‌شود."
+    echo "   (build بعدی کندتر خواهد بود چون کش pnpm هم می‌رود)"
+    ssh "$SSH_HOST" 'docker builder prune -af >/dev/null 2>&1 || true'
+  else
+    echo "   ${avail}G آزاد — کش build نگه داشته شد تا build بعدی سریع باشد."
+  fi
+  ssh "$SSH_HOST" 'df -h / | tail -1'
 }
 
 verify() {
