@@ -25,6 +25,7 @@ import { useCart } from './hooks/use-cart'
 import { useCreateInvoice, useProductLookup } from './hooks/use-pos'
 import { useSponsorSplit } from './hooks/use-sponsor-split'
 import { useActiveShift } from './hooks/use-shift'
+import { isStaleShift, staleShiftDays } from '@/lib/shift/is-stale-shift'
 import type { InvoiceRow, InvoiceStatus } from './types'
 
 export default function PosPage() {
@@ -61,6 +62,10 @@ export default function PosPage() {
   const { data: shiftData, isLoading: shiftLoading } = useActiveShift()
   const activeShift = shiftData?.data ?? null
   const noShift = !shiftLoading && !activeShift
+  // ⚠️ شیفتی که از روز قبل باز مانده. فروش این‌جا **متوقف نمی‌شود** — سر صندوق
+  // شلوغ، قفل‌کردن فروش بدتر از ثبت در شیفت اشتباه است — ولی صریحاً هشدار می‌دهد،
+  // چون تا امروز بی‌صدا اتفاق می‌افتاد.
+  const staleShift = activeShift ? isStaleShift(activeShift.openedAt) : false
 
   const manualDiscountValue = canApplyManualDiscount ? parseInt(manualDiscount || '0', 10) || 0 : 0
   const totals = useMemo(() => computeCartTotals(items, manualDiscountValue), [items, manualDiscountValue])
@@ -136,6 +141,31 @@ export default function PosPage() {
       </Container>
 
       <Container>
+        {/* شیفت از روز قبل باز مانده — فروش امروز به آن ثبت می‌شود */}
+        {staleShift && activeShift && (
+          <Card
+            className="mb-4 p-4 flex items-center justify-between border-warning/40 bg-warning/5"
+            data-testid="pos-stale-shift"
+          >
+            <div className="flex items-start gap-2 text-warning text-sm font-medium">
+              <KeenIcon icon="information-2" className="size-4 shrink-0 mt-0.5" />
+              <span>
+                شیفت باز شما از {new Date(activeShift.openedAt).toLocaleDateString('fa-IR', { dateStyle: 'full' })} است
+                {staleShiftDays(activeShift.openedAt) > 0 &&
+                  ` (${staleShiftDays(activeShift.openedAt).toLocaleString('fa-IR')} روز پیش)`}
+                .
+                <span className="mt-1 block text-xs font-normal">
+                  فروش‌های امروز به همین شیفت ثبت می‌شود. برای درست درآمدن شمارش کشو، آن را
+                  ببندید و شیفت امروز را باز کنید.
+                </span>
+              </span>
+            </div>
+            <Link href="/shifts">
+              <Button variant="outline" size="sm">بستن شیفت</Button>
+            </Link>
+          </Card>
+        )}
+
         {/* هشدار نداشتن شیفت باز */}
         {noShift && (
           <Card className="mb-4 p-4 flex items-center justify-between border-warning/40 bg-warning/5">

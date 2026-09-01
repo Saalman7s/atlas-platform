@@ -1,12 +1,14 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button, Card, Container, KeenIcon, Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { useActiveShift } from './hooks/use-shifts'
 import { OpenShiftDialog } from './components/open-shift-dialog'
 import { CloseShiftDialog } from './components/close-shift-dialog'
 import { ShiftList } from './components/shift-list'
 import { ShiftReport } from './components/shift-report'
+import { StaleShiftNotice } from './components/stale-shift-notice'
+import { isStaleShift } from '@/lib/shift/is-stale-shift'
 import { formatToman } from '../products/lib/format'
 
 function formatDateTime(iso: string) {
@@ -18,6 +20,20 @@ export default function ShiftsPage() {
   const [closeDialog, setCloseDialog] = useState(false)
   const { data: activeData, isLoading } = useActiveShift()
   const activeShift = activeData?.data ?? null
+
+  // شیفتی که از روز قبل باز مانده. تا بسته نشود فروش امروز به آن می‌چسبد.
+  const stale = activeShift ? isStaleShift(activeShift.openedAt) : false
+
+  // دیالوگ بستن یک بار خودکار باز می‌شود — همان کاری که اپراتور باید بکند. اگر
+  // ببندد و صرف‌نظر کند دوباره باز نمی‌شود (هشدار روی صفحه می‌ماند)، وگرنه صفحه
+  // عملاً قفل می‌شد.
+  const autoPrompted = useRef(false)
+  useEffect(() => {
+    if (stale && !autoPrompted.current) {
+      autoPrompted.current = true
+      setCloseDialog(true)
+    }
+  }, [stale])
 
   return (
     <>
@@ -45,6 +61,10 @@ export default function ShiftsPage() {
 
       <Container>
         <div className="space-y-6">
+          {activeShift && stale && (
+            <StaleShiftNotice openedAt={activeShift.openedAt} onClose={() => setCloseDialog(true)} />
+          )}
+
           {/* وضعیت شیفت جاری */}
           {isLoading ? (
             <p className="text-sm text-muted-foreground">در حال بارگذاری...</p>
