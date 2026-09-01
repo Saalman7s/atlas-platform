@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/kalapix-client';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { Prisma, UndoLog } from '@prisma/kalapix-client';
 import { PrismaService } from '../prisma/prisma.service';
 import { KalapixS3Service } from '../s3/s3.service';
+import { UndoLogService } from '../common/undo-log.service';
 import { toSkipTake } from '../common/pagination-query.dto';
 import { CandidatesQueryDto } from './dto/candidates-query.dto';
 import { PaginationQueryDto } from '../common/pagination-query.dto';
@@ -16,6 +17,7 @@ export class CandidatesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly s3: KalapixS3Service,
+    private readonly undoLog: UndoLogService,
   ) {}
 
   async listPending(query: CandidatesQueryDto) {
@@ -284,5 +286,91 @@ export class CandidatesService {
   async clearRejected(barcode: string): Promise<{ ok: boolean; message: string }> {
     await this.prisma.imageCandidate.deleteMany({ where: { barcode, status: 'rejected' } });
     return { ok: true, message: 'رکوردهای رد شده پاک شد. می‌توانید دوباره جستجو کنید.' };
+  }
+
+  /**
+   * Port of `repair_wecobox_approved_images()` (image_dispatcher.py) — a
+   * one-off backfill button for barcodes whose wecobox candidate got
+   * approved (`image_candidates.source_type='wecobox' AND status='approved'`)
+   * while their Google-sourced images stayed `verified=false`, plus any
+   * leftover `pending` wecobox candidates for that barcode.
+   *
+   * Unlike the Python original — which only flipped `images.verified` and
+   * left `sync_status` untouched, requiring two *more* dashboard buttons
+   * (`repair-wecobox-sync`, `repair-sync-status-image-ids`) to fully fix
+   * the same barcodes — this folds the sync_status fix into the same
+   * transaction via `enqueueSyncForBarcode`, so this one action is a
+   * complete repair rather than the first of three.
+   *
+   * Idempotent: running it again with nothing left to fix returns
+   * `fixed: 0` and no undo log (nothing to undo).
+   */
+  async repairWecobox(): Promise<{
+    ok: boolean;
+    fixed: number;
+    barcodes: { barcode: string; count: number }[];
+    undoLogId: number | null;
+  }> {
+    const wecoboxApprovedBarcodes = await this.prisma.imageCandidate.findMany({
+      where: { sourceType: 'wecobox', status: 'approved' },
+      distinct: ['barcode'],
+      select: { barcode: true },
+    });
+
+    const fixedBarcodes: { barcode: string; count: number }[] = [];
+    const verifiedImageIds: number[] = [];
+    const flippedCandidateIds: number[] = [];
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const { barcode } of wecoboxApprovedBarcodes) {
+        const toVerify = await tx.image.findMany({
+          where: { barcode, source: 'google', verified: false, isDuplicate: false },
+          select: { id: true },
+        });
+        if (toVerify.length > 0) {
+          const ids = toVerify.map((i) => i.id);
+          await tx.image.updateMany({ where: { id: { in: ids } }, data: { verified: true } });
+          await enqueueSyncForBarcode(tx, barcode, ids);
+          verifiedImageIds.push(...ids);
+          fixedBarcodes.push({ barcode, count: ids.length });
+        }
+
+        const toFlip = await tx.imageCandidate.findMany({
+          where: { barcode, status: 'pending' },
+          select: { id: true },
+        });
+        if (toFlip.length > 0) {
+          const ids = toFlip.map((c) => c.id);
+          await tx.imageCandidate.updateMany({ where: { id: { in: ids } }, data: { status: 'approved', approvedAt: new Date() } });
+          flippedCandidateIds.push(...ids);
+        }
+      }
+    });
+
+    const undoLogId =
+      verifiedImageIds.length > 0 || flippedCandidateIds.length > 0
+        ? await this.undoLog.record('candidate', 0, 'repair-wecobox', { verifiedImageIds, flippedCandidateIds })
+        : null;
+
+    return { ok: true, fixed: verifiedImageIds.length, barcodes: fixedBarcodes, undoLogId };
+  }
+
+  /** Reverses `repairWecobox()` — re-hides the images and candidates it touched. */
+  async applyUndo(log: UndoLog): Promise<void> {
+    if (log.action !== 'repair-wecobox') {
+      throw new BadRequestException(`بازگردانی برای اقدام «${log.action}» پشتیبانی نمی‌شود`);
+    }
+    const state = log.beforeState as { verifiedImageIds: number[]; flippedCandidateIds: number[] };
+    await this.prisma.$transaction(async (tx) => {
+      if (state.verifiedImageIds.length > 0) {
+        await tx.image.updateMany({ where: { id: { in: state.verifiedImageIds } }, data: { verified: false } });
+      }
+      if (state.flippedCandidateIds.length > 0) {
+        await tx.imageCandidate.updateMany({
+          where: { id: { in: state.flippedCandidateIds } },
+          data: { status: 'pending', approvedAt: null },
+        });
+      }
+    });
   }
 }

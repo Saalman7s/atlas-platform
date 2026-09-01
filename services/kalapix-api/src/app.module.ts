@@ -4,6 +4,7 @@ import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { QueuesModule } from './queues/queues.module';
 import { S3Module } from './s3/s3.module';
+import { UndoLogModule } from './common/undo-log.module';
 import { StatsModule } from './stats/stats.module';
 import { ProductsModule } from './products/products.module';
 import { ImagesModule } from './images/images.module';
@@ -14,11 +15,13 @@ import { ScraperSessionsModule } from './scraper-sessions/scraper-sessions.modul
 import { IssuesModule } from './issues/issues.module';
 import { JobsModule } from './jobs/jobs.module';
 import { TaxonomyModule } from './taxonomy/taxonomy.module';
+import { UndoModule } from './undo/undo.module';
 
 @Module({
   imports: [
     PrismaModule,
     S3Module,
+    UndoLogModule,
     HealthModule,
     QueuesModule,
     StatsModule,
@@ -31,6 +34,7 @@ import { TaxonomyModule } from './taxonomy/taxonomy.module';
     IssuesModule,
     JobsModule,
     TaxonomyModule,
+    UndoModule,
   ],
   providers: [StructuredLoggerService],
 })

@@ -1,8 +1,9 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { createHash } from 'crypto';
-import { Prisma } from '@prisma/kalapix-client';
+import { Prisma, UndoLog } from '@prisma/kalapix-client';
 import { PrismaService } from '../prisma/prisma.service';
 import { KalapixS3Service } from '../s3/s3.service';
+import { UndoLogService } from '../common/undo-log.service';
 import { toSkipTake } from '../common/pagination-query.dto';
 import { downloadImage } from '../common/download-image';
 import { enqueueSyncForBarcode } from '../common/enqueue-sync';
@@ -21,6 +22,21 @@ const ALLOWED_REPLACE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif',
 type Tx = Prisma.TransactionClient;
 type UploadedImageFile = { buffer: Buffer; mimetype: string; originalname: string };
 
+/** Snapshot of an images row's identity-bearing columns — enough to point
+ * a row back at its previous file + metadata. */
+interface ImageSnapshot {
+  storageKey: string;
+  filename: string;
+  extension: string;
+  fileSize: number;
+  sha256Hash: string;
+  imageVersion: number;
+}
+
+type SecondarySlotResult =
+  | { mode: 'updated'; imageId: number; before: ImageSnapshot; backupStorageKey: string | null }
+  | { mode: 'created'; imageId: number; matchId: number | null };
+
 function extensionFromFilename(name: string): string {
   const ext = (name.split('.').pop() ?? '').toLowerCase();
   return ALLOWED_REPLACE_EXTENSIONS.has(ext) ? ext : 'jpg';
@@ -31,6 +47,7 @@ export class ImagesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly s3: KalapixS3Service,
+    private readonly undoLog: UndoLogService,
   ) {}
 
   /**
@@ -97,6 +114,13 @@ export class ImagesService {
    * `skuSource='code'` site and has no verified snapp image yet. This is
    * the manual single-image QA queue, distinct from the bulk
    * candidate-approve flow in `candidates.service.ts`.
+   *
+   * Unlike the Python original's per-row `mahak_code` subquery — which
+   * grouped by barcode with a non-aggregated, unscoped `sp.id` reference
+   * (undefined row-selection when a barcode spans multiple sites) — this
+   * uses a well-defined `MAX(...)` aggregate instead, so results are at
+   * least deterministic even though (like the original) they aren't
+   * scoped to a specific site when a barcode spans more than one.
    */
   async listUnverified(query: UnverifiedImagesQueryDto) {
     const page = query.page ?? 1;
@@ -171,29 +195,59 @@ export class ImagesService {
 
   /**
    * Port of the `POST /api/images/{id}/verify` handler — marks or rejects
-   * one specific unverified image (the Python version picked "the first
-   * unverified image for this barcode"; operating on the given `id`
-   * directly is more precise now that the QA grid always supplies it).
+   * one specific unverified image. Unlike the Python original (which
+   * ignored the id in the URL and picked "the first unverified image for
+   * this barcode" with no `ORDER BY`, silently verifying/rejecting a
+   * different row than the one the operator saw), this always targets the
+   * exact `id` supplied.
    */
-  async verify(id: number, action: 'verify' | 'reject', barcode: string): Promise<{ ok: boolean }> {
+  async verify(id: number, action: 'verify' | 'reject', barcode: string): Promise<{ ok: boolean; undoLogId?: number }> {
     const image = await this.prisma.image.findUnique({ where: { id } });
     if (!image || image.barcode !== barcode || image.source !== 'google' || image.verified) {
       return { ok: false };
     }
 
     if (action === 'reject') {
+      const matchesBefore = await this.prisma.match.findMany({ where: { imageId: id } });
+      const undoLogId = await this.undoLog.record('image', id, 'reject', {
+        isDuplicate: image.isDuplicate,
+        matches: matchesBefore.map((m) => ({
+          productId: m.productId,
+          method: m.method,
+          confidence: m.confidence,
+          slot: m.slot,
+          isVerified: m.isVerified,
+        })),
+      });
       await this.prisma.$transaction(async (tx) => {
         await tx.match.deleteMany({ where: { imageId: id } });
         await tx.image.update({ where: { id }, data: { isDuplicate: true } });
       });
-      return { ok: true };
+      return { ok: true, undoLogId };
     }
 
+    const undoLogId = await this.undoLog.record('image', id, 'verify', { verified: image.verified });
     await this.prisma.$transaction(async (tx) => {
       await tx.image.update({ where: { id }, data: { verified: true } });
       await enqueueSyncForBarcode(tx, barcode);
     });
-    return { ok: true };
+    return { ok: true, undoLogId };
+  }
+
+  /** Backs up the object at `oldStorageKey` before it gets overwritten by a
+   * new upload to the *same* key (happens when the replacement file has the
+   * same extension as the original) — without this, replacing an image
+   * with another of the same extension destroys the original bytes
+   * irrecoverably (a real risk in the Python original this is ported
+   * from, which had no backup at all before overwriting). Returns null
+   * when no backup was needed (different key, or nothing to back up). */
+  private async backupIfSameKey(oldStorageKey: string, newStorageKey: string): Promise<string | null> {
+    if (!oldStorageKey || oldStorageKey !== newStorageKey) return null;
+    const oldBytes = await this.s3.downloadBuffer(oldStorageKey);
+    if (!oldBytes) return null;
+    const backupKey = `undo-backups/${oldStorageKey}.${Date.now()}.bak`;
+    await this.s3.uploadBuffer(backupKey, oldBytes);
+    return backupKey;
   }
 
   /**
@@ -203,8 +257,14 @@ export class ImagesService {
    *   'swap' → the uploaded file becomes primary; the old primary is kept
    *            as the secondary image instead of being discarded.
    * Adapted from Python's local-filesystem paths to MinIO storage keys.
+   * Every mode backs up any object it's about to overwrite and records an
+   * UndoLog entry so the caller can revert via `applyUndo`.
    */
-  async replace(id: number, file: UploadedImageFile, slotRaw: string): Promise<{ ok: boolean; slot: number | 'swap'; barcode: string }> {
+  async replace(
+    id: number,
+    file: UploadedImageFile,
+    slotRaw: string,
+  ): Promise<{ ok: boolean; slot: number | 'swap'; barcode: string; undoLogId: number }> {
     const image = await this.prisma.image.findUnique({ where: { id } });
     if (!image) throw new NotFoundException('تصویر پیدا نشد');
 
@@ -219,7 +279,18 @@ export class ImagesService {
 
     if (slot === 1) {
       const storageKey = `${barcode}/${id}.${extension}`;
+      const before: ImageSnapshot = {
+        storageKey: image.storageKey,
+        filename: image.filename,
+        extension: image.extension,
+        fileSize: image.fileSize,
+        sha256Hash: image.sha256Hash,
+        imageVersion: image.imageVersion,
+      };
+      const backupStorageKey = await this.backupIfSameKey(image.storageKey, storageKey);
       await this.s3.uploadBuffer(storageKey, file.buffer, file.mimetype);
+
+      const undoLogId = await this.undoLog.record('image', id, 'replace', { slot: 1, before, backupStorageKey });
       await this.prisma.$transaction(async (tx) => {
         await tx.image.update({
           where: { id },
@@ -234,14 +305,34 @@ export class ImagesService {
         });
         await enqueueSyncForBarcode(tx, barcode);
       });
-      return { ok: true, slot: 1, barcode };
+      return { ok: true, slot: 1, barcode, undoLogId };
     }
 
     if (slot === 'swap') {
       const oldBuffer = await this.s3.downloadBuffer(image.storageKey);
       const oldExtension = image.extension || 'jpg';
       const newStorageKey = `${barcode}/${id}.${extension}`;
+      const primaryBefore: ImageSnapshot = {
+        storageKey: image.storageKey,
+        filename: image.filename,
+        extension: image.extension,
+        fileSize: image.fileSize,
+        sha256Hash: image.sha256Hash,
+        imageVersion: image.imageVersion,
+      };
+      const primaryBackupStorageKey = await this.backupIfSameKey(image.storageKey, newStorageKey);
       await this.s3.uploadBuffer(newStorageKey, file.buffer, file.mimetype);
+
+      let secondary: SecondarySlotResult | null = null;
+      const undoLogId = await this.undoLog.record('image', id, 'replace', {
+        slot: 'swap',
+        primaryBefore,
+        primaryBackupStorageKey,
+        // filled in after the transaction below, once we know which
+        // secondary-slot path ran — Prisma JSON updates are cheap and this
+        // keeps the whole swap in one before/after pair.
+        secondary: null as SecondarySlotResult | null,
+      });
 
       await this.prisma.$transaction(async (tx) => {
         await tx.image.update({
@@ -259,22 +350,35 @@ export class ImagesService {
         });
 
         if (oldBuffer) {
-          await this.upsertSecondarySlot(tx, barcode, oldBuffer, oldExtension, image.source);
+          secondary = await this.upsertSecondarySlot(tx, barcode, oldBuffer, oldExtension, image.source);
         }
         await enqueueSyncForBarcode(tx, barcode);
       });
-      return { ok: true, slot: 'swap', barcode };
+
+      await this.prisma.undoLog.update({
+        where: { id: undoLogId },
+        data: { beforeState: { slot: 'swap', primaryBefore, primaryBackupStorageKey, secondary } as unknown as Prisma.InputJsonValue },
+      });
+      return { ok: true, slot: 'swap', barcode, undoLogId };
     }
 
     // slot === 2
+    let secondary: SecondarySlotResult;
     await this.prisma.$transaction(async (tx) => {
-      await this.upsertSecondarySlot(tx, barcode, file.buffer, extension, 'local');
+      secondary = await this.upsertSecondarySlot(tx, barcode, file.buffer, extension, 'local');
     });
-    return { ok: true, slot: 2, barcode };
+    const undoLogId = await this.undoLog.record('image', id, 'replace', { slot: 2, secondary: secondary! });
+    return { ok: true, slot: 2, barcode, undoLogId };
   }
 
   /** Creates or updates the slot-2 image row + match for a barcode, uploading `buffer` under a fresh storage key. */
-  private async upsertSecondarySlot(tx: Tx, barcode: string, buffer: Buffer, extension: string, source: string): Promise<void> {
+  private async upsertSecondarySlot(
+    tx: Tx,
+    barcode: string,
+    buffer: Buffer,
+    extension: string,
+    source: string,
+  ): Promise<SecondarySlotResult> {
     const existing = await tx.match.findFirst({
       where: { slot: 2, image: { barcode } },
       select: { imageId: true },
@@ -283,7 +387,17 @@ export class ImagesService {
     const sha256Hash = createHash('sha256').update(buffer).digest('hex');
 
     if (existing) {
+      const existingImage = await tx.image.findUniqueOrThrow({ where: { id: existing.imageId } });
+      const before: ImageSnapshot = {
+        storageKey: existingImage.storageKey,
+        filename: existingImage.filename,
+        extension: existingImage.extension,
+        fileSize: existingImage.fileSize,
+        sha256Hash: existingImage.sha256Hash,
+        imageVersion: existingImage.imageVersion,
+      };
       const storageKey = `${barcode}/${existing.imageId}_2.${extension}`;
+      const backupStorageKey = await this.backupIfSameKey(existingImage.storageKey, storageKey);
       await this.s3.uploadBuffer(storageKey, buffer);
       await tx.image.update({
         where: { id: existing.imageId },
@@ -296,7 +410,7 @@ export class ImagesService {
           imageVersion: { increment: 1 },
         },
       });
-      return;
+      return { mode: 'updated', imageId: existing.imageId, before, backupStorageKey };
     }
 
     const image = await tx.image.create({
@@ -320,11 +434,94 @@ export class ImagesService {
       data: { storageKey, filename: storageKey.split('/').pop() ?? storageKey },
     });
 
+    let matchId: number | null = null;
     const product = await tx.product.findFirst({ where: { barcode } });
     if (product) {
-      await tx.match.create({
+      const match = await tx.match.create({
         data: { productId: product.id, imageId: image.id, slot: 2, confidence: 1.0, method: 'manual_secondary' },
       });
+      matchId = match.id;
     }
+    return { mode: 'created', imageId: image.id, matchId };
+  }
+
+  /** Restores a single image row from an `ImageSnapshot`, re-uploading its
+   * backed-up bytes first if the overwrite landed on the same storage key. */
+  private async restoreSnapshot(tx: Tx, imageId: number, before: ImageSnapshot, backupStorageKey: string | null): Promise<void> {
+    if (backupStorageKey) {
+      const bytes = await this.s3.downloadBuffer(backupStorageKey);
+      if (bytes) await this.s3.uploadBuffer(before.storageKey, bytes);
+    }
+    await tx.image.update({
+      where: { id: imageId },
+      data: {
+        storageKey: before.storageKey,
+        filename: before.filename,
+        extension: before.extension,
+        fileSize: before.fileSize,
+        sha256Hash: before.sha256Hash,
+        imageVersion: before.imageVersion,
+      },
+    });
+  }
+
+  private async undoSecondarySlot(tx: Tx, secondary: SecondarySlotResult | null): Promise<void> {
+    if (!secondary) return;
+    if (secondary.mode === 'created') {
+      if (secondary.matchId) await tx.match.deleteMany({ where: { id: secondary.matchId } });
+      await tx.image.deleteMany({ where: { id: secondary.imageId } });
+      return;
+    }
+    await this.restoreSnapshot(tx, secondary.imageId, secondary.before, secondary.backupStorageKey);
+  }
+
+  /** Reverses one `UndoLog` row recorded by `verify`/`replace` above. */
+  async applyUndo(log: UndoLog): Promise<void> {
+    const state = log.beforeState as Record<string, unknown>;
+
+    if (log.action === 'verify') {
+      await this.prisma.image.updateMany({ where: { id: log.entityId }, data: { verified: state.verified as boolean } });
+      return;
+    }
+
+    if (log.action === 'reject') {
+      const matches = (state.matches as Array<{ productId: number; method: string; confidence: number; slot: number; isVerified: boolean }>) ?? [];
+      await this.prisma.$transaction(async (tx) => {
+        await tx.image.updateMany({ where: { id: log.entityId }, data: { isDuplicate: state.isDuplicate as boolean } });
+        for (const m of matches) {
+          await tx.match.upsert({
+            where: { productId_imageId: { productId: m.productId, imageId: log.entityId } },
+            create: { productId: m.productId, imageId: log.entityId, method: m.method, confidence: m.confidence, slot: m.slot, isVerified: m.isVerified },
+            update: { method: m.method, confidence: m.confidence, slot: m.slot, isVerified: m.isVerified },
+          });
+        }
+      });
+      return;
+    }
+
+    if (log.action === 'replace') {
+      const slot = state.slot as number | 'swap';
+      await this.prisma.$transaction(async (tx) => {
+        if (slot === 1) {
+          await this.restoreSnapshot(tx, log.entityId, state.before as ImageSnapshot, (state.backupStorageKey as string | null) ?? null);
+          return;
+        }
+        if (slot === 2) {
+          await this.undoSecondarySlot(tx, (state.secondary as SecondarySlotResult | null) ?? null);
+          return;
+        }
+        // swap
+        await this.restoreSnapshot(
+          tx,
+          log.entityId,
+          state.primaryBefore as ImageSnapshot,
+          (state.primaryBackupStorageKey as string | null) ?? null,
+        );
+        await this.undoSecondarySlot(tx, (state.secondary as SecondarySlotResult | null) ?? null);
+      });
+      return;
+    }
+
+    throw new BadRequestException(`بازگردانی برای اقدام «${log.action}» پشتیبانی نمی‌شود`);
   }
 }

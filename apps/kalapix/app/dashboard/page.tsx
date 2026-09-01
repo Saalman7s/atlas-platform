@@ -1,7 +1,14 @@
 'use client'
 
-import { Card, CardContent, CardHeader, CardHeading, CardTable, Badge, Skeleton, EmptyState } from '@atlas/ui'
+import { Card, CardContent, CardHeader, CardHeading, CardTable, Badge, Skeleton, EmptyState, Button, KeenIcon } from '@atlas/ui'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { useStats } from '@/hooks/use-stats'
+import { useUndoToast } from '@/hooks/use-undo-toast'
+import { kalapixRequest } from '@/lib/kalapix-client'
+import type { KalapixIssue } from '@/lib/types'
+
+type ResolveIssueResult = KalapixIssue & { undoLogId: number }
 
 function formatNumber(value: number): string {
   return new Intl.NumberFormat('fa-IR').format(value)
@@ -31,6 +38,20 @@ const SEVERITY_VARIANT: Record<string, 'destructive' | 'warning' | 'secondary'> 
 
 export default function DashboardPage() {
   const { data: stats, isLoading, isError } = useStats()
+  const queryClient = useQueryClient()
+  const { notifyWithUndo } = useUndoToast()
+
+  const invalidateStats = () => queryClient.invalidateQueries({ queryKey: ['kalapix', 'stats'] })
+
+  const resolveMutation = useMutation({
+    mutationFn: (issueId: number) =>
+      kalapixRequest<ResolveIssueResult>(`issues/${issueId}/resolve`, { method: 'POST' }),
+    onSuccess: (result) => {
+      notifyWithUndo('مشکل حل شد', result.undoLogId, invalidateStats)
+      invalidateStats()
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
 
   if (isError) {
     return (
@@ -72,13 +93,31 @@ export default function DashboardPage() {
                   <p className="font-medium text-mono">{site.name}</p>
                   <p className="text-xs text-muted-foreground">{site.domain}</p>
                 </div>
-                <div className="flex flex-wrap gap-2 text-xs">
-                  <Badge variant="secondary">کل: {formatNumber(site.total)}</Badge>
-                  <Badge variant="secondary">آماده: {formatNumber(site.pendingReady)}</Badge>
-                  <Badge variant="secondary">در انتظار گوگل: {formatNumber(site.pendingGoogle)}</Badge>
-                  <Badge variant="secondary">بدون تصویر: {formatNumber(site.pendingNoImage)}</Badge>
-                  <Badge variant="secondary">همگام‌شده: {formatNumber(site.synced)}</Badge>
-                  {site.failed > 0 && <Badge variant="destructive">ناموفق: {formatNumber(site.failed)}</Badge>}
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    <Badge variant="secondary">کل: {formatNumber(site.total)}</Badge>
+                    <Badge variant="secondary">آماده: {formatNumber(site.pendingReady)}</Badge>
+                    <Badge variant="secondary">در انتظار گوگل: {formatNumber(site.pendingGoogle)}</Badge>
+                    <Badge variant="secondary">بدون تصویر: {formatNumber(site.pendingNoImage)}</Badge>
+                    <Badge variant="secondary">همگام‌شده: {formatNumber(site.synced)}</Badge>
+                    {site.failed > 0 && <Badge variant="destructive">ناموفق: {formatNumber(site.failed)}</Badge>}
+                    {site.outdatedReady > 0 && (
+                      <Badge variant="warning">قدیمی آماده: {formatNumber(site.outdatedReady)}</Badge>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
+                    <Badge variant="secondary" appearance="outline" size="sm">
+                      محصولات ووکامرس: {formatNumber(site.wcProductCount)}
+                    </Badge>
+                    <Badge variant="secondary" appearance="outline" size="sm">
+                      دارای تصویر در ووکامرس: {formatNumber(site.hasImage)}
+                    </Badge>
+                    {site.notInWc > 0 && (
+                      <Badge variant="warning" appearance="outline" size="sm">
+                        خارج از ووکامرس: {formatNumber(site.notInWc)}
+                      </Badge>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
@@ -101,12 +140,22 @@ export default function DashboardPage() {
                   <Badge variant={SEVERITY_VARIANT[issue.severity] ?? 'secondary'} className="shrink-0">
                     {issue.severity}
                   </Badge>
-                  <div className="flex flex-col">
+                  <div className="flex flex-col flex-1">
                     <span className="text-mono">{issue.message || issue.category}</span>
                     {issue.barcode && (
                       <span className="text-xs text-muted-foreground font-mono">{issue.barcode}</span>
                     )}
                   </div>
+                  <Button
+                    mode="icon"
+                    variant="ghost"
+                    className="h-6 w-6 shrink-0"
+                    title="حل مشکل"
+                    disabled={resolveMutation.isPending}
+                    onClick={() => resolveMutation.mutate(issue.id)}
+                  >
+                    <KeenIcon icon="check" className="text-xs" />
+                  </Button>
                 </div>
               ))}
           </CardTable>

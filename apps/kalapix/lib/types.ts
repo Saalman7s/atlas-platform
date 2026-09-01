@@ -176,3 +176,87 @@ export interface KalapixSiteTestResult {
   wc: KalapixConnectionCheck
   wp: KalapixConnectionCheck
 }
+
+export interface KalapixJobStatus {
+  id: string | number
+  queue: string
+  name: string
+  state: string
+  progress: number | Record<string, unknown> | null
+  data: unknown
+  returnvalue: unknown
+  failedReason: string | null
+  attemptsMade: number
+  timestamp: number
+  processedOn: number | null
+  finishedOn: number | null
+}
+
+export interface KalapixJobRef {
+  jobId: string
+  queue: string
+}
+
+export interface KalapixEnqueueResult {
+  ok: boolean
+  jobId?: string
+  queue: string
+}
+
+export interface KalapixCancelResult {
+  ok: boolean
+  state: string
+  message?: string
+}
+
+export interface KalapixCancelSyncResult {
+  cancelled: string[]
+  stillRunning: string[]
+  alreadyFinished: string[]
+  notFound: string[]
+}
+
+export interface KalapixPlanWcSync {
+  totalNodes: number
+  alreadyMapped: number
+  toCreate: number
+}
+
+export interface KalapixCategorizationCoverage {
+  eligible: number
+  alreadyResolved: number
+  mappable: number
+}
+
+export interface KalapixUnverifiedImage {
+  id: number
+  barcode: string
+  productName: string | null
+  width: number
+  height: number
+  createdAt: string
+  imageUrl: string | null
+  mahakCode: number | null
+  wcSyncStatus: string | null
+}
+
+export interface KalapixUnverifiedImagesResult {
+  items: KalapixUnverifiedImage[]
+  total: number
+  page: number
+  perPage: number
+}
+
+export interface KalapixReplaceResult {
+  ok: boolean
+  slot: number | 'swap'
+  barcode: string
+  undoLogId: number
+}
+
+export interface KalapixRepairWecoboxResult {
+  ok: boolean
+  fixed: number
+  barcodes: { barcode: string; count: number }[]
+  undoLogId: number | null
+}

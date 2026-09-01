@@ -21,8 +21,9 @@ import {
 } from '@atlas/ui'
 import { kalapixRequest } from '@/lib/kalapix-client'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
+import { useUndoToast } from '@/hooks/use-undo-toast'
 import { ImageZoomDialog } from '@/components/image-zoom-dialog'
-import type { KalapixCandidateGroup, KalapixCandidateItem, PaginatedResult } from '@/lib/types'
+import type { KalapixCandidateGroup, KalapixCandidateItem, KalapixRepairWecoboxResult, PaginatedResult } from '@/lib/types'
 
 const PAGE_SIZE = 24
 const MAX_SELECTED = 2
@@ -196,6 +197,7 @@ export default function CandidatesPage() {
   const [selections, setSelections] = useState<Record<string, Set<number>>>({})
   const { search, debouncedSearch, setSearch, resetSearch } = useDebouncedSearch()
   const queryClient = useQueryClient()
+  const { notifyWithUndo } = useUndoToast()
 
   const pendingQuery = useQuery({
     queryKey: ['kalapix', 'candidates', 'pending', page, debouncedSearch],
@@ -286,6 +288,19 @@ export default function CandidatesPage() {
     onError: (error: Error) => toast.error(error.message),
   })
 
+  const repairWecoboxMutation = useMutation({
+    mutationFn: () => kalapixRequest<KalapixRepairWecoboxResult>('candidates/repair-wecobox', { method: 'POST' }),
+    onSuccess: (result) => {
+      const message =
+        result.fixed > 0
+          ? `${result.fixed} تصویر روی ${result.barcodes.length} بارکد تعمیر شد`
+          : 'مورد ناهماهنگی برای تعمیر یافت نشد'
+      notifyWithUndo(message, result.undoLogId, invalidateAll)
+      invalidateAll()
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
   const activeQuery = tab === 'pending' ? pendingQuery : approvedQuery
   const groups = activeQuery.data?.items ?? []
   const total = activeQuery.data?.total ?? 0
@@ -335,6 +350,17 @@ export default function CandidatesPage() {
                   </Button>
                 )}
               </div>
+            )}
+            {tab === 'approved' && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={repairWecoboxMutation.isPending}
+                onClick={() => repairWecoboxMutation.mutate()}
+              >
+                <KeenIcon icon="setting-4" className="me-1.5" />
+                {repairWecoboxMutation.isPending ? 'در حال تعمیر…' : 'تعمیر ناهماهنگی‌های wecobox'}
+              </Button>
             )}
           </CardToolbar>
         </CardHeader>

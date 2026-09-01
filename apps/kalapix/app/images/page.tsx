@@ -15,14 +15,19 @@ import {
   SelectTrigger,
   SelectValue,
   Button,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
 } from '@atlas/ui'
 import { kalapixRequest } from '@/lib/kalapix-client'
 import { ImageZoomDialog } from '@/components/image-zoom-dialog'
+import { UnverifiedImageReview } from '@/components/images/unverified-review'
 import type { KalapixImage, PaginatedResult } from '@/lib/types'
 
 const PAGE_SIZE = 24
 
-export default function ImagesPage() {
+function ImageGallery() {
   const [page, setPage] = useState(1)
   const [source, setSource] = useState<'all' | 'local' | 'google' | 'snapp'>('all')
   const [verifiedOnly, setVerifiedOnly] = useState(false)
@@ -44,7 +49,7 @@ export default function ImagesPage() {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   return (
-    <div className="container-fixed flex flex-col gap-5">
+    <div className="flex flex-col gap-5">
       <Card>
         <CardContent className="flex flex-wrap items-center gap-3">
           <Select
@@ -145,6 +150,25 @@ export default function ImagesPage() {
       )}
 
       <ImageZoomDialog src={zoomUrl} onOpenChange={(open) => !open && setZoomUrl(null)} />
+    </div>
+  )
+}
+
+export default function ImagesPage() {
+  return (
+    <div className="container-fixed flex flex-col gap-5">
+      <Tabs defaultValue="gallery">
+        <TabsList>
+          <TabsTrigger value="gallery">گالری</TabsTrigger>
+          <TabsTrigger value="unverified">بررسی دستی</TabsTrigger>
+        </TabsList>
+        <TabsContent value="gallery" className="mt-5">
+          <ImageGallery />
+        </TabsContent>
+        <TabsContent value="unverified" className="mt-5">
+          <UnverifiedImageReview />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

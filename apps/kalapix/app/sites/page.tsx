@@ -27,7 +27,11 @@ import {
   Skeleton,
 } from '@atlas/ui'
 import { kalapixRequest } from '@/lib/kalapix-client'
-import type { KalapixSite, KalapixSiteTestResult } from '@/lib/types'
+import { toJalaliDateTime } from '@atlas/persian-date'
+import type { KalapixEnqueueResult, KalapixJobRef, KalapixLogEntry, KalapixSite, KalapixSiteTestResult } from '@/lib/types'
+import { JobProgress } from '@/components/sync/job-progress'
+import { SiteAdvancedPanel, type SiteAdvancedPanelHandle } from '@/components/sync/site-advanced-panel'
+import { TaxonomyCard } from '@/components/sync/taxonomy-card'
 
 type SiteFormState = {
   name: string
@@ -51,58 +55,113 @@ const EMPTY_FORM: SiteFormState = {
   skuSource: 'code',
 }
 
+const LOG_STATUS_VARIANT: Record<string, 'success' | 'destructive' | 'warning' | 'secondary'> = {
+  ok: 'success',
+  fail: 'destructive',
+  partial: 'warning',
+}
+
 function SiteFormFields({ form, onChange }: { form: SiteFormState; onChange: (patch: Partial<SiteFormState>) => void }) {
+  const [testConnectionResult, setTestConnectionResult] = useState<KalapixSiteTestResult | null>(null)
+
+  const testConnectionMutation = useMutation({
+    mutationFn: () =>
+      kalapixRequest<KalapixSiteTestResult>('sites/test-connection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          wpUrl: form.wpUrl,
+          wcKey: form.wcKey || undefined,
+          wcSecret: form.wcSecret || undefined,
+          wpUser: form.wpUser || undefined,
+          wpAppPassword: form.wpAppPassword || undefined,
+        }),
+      }),
+    onSuccess: (result) => {
+      setTestConnectionResult(result)
+      if (result.wc.ok || result.wp.ok) toast.success('نتیجه تست دریافت شد')
+      else toast.error('اتصال ناموفق بود')
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <div className="flex flex-col gap-1.5">
-        <Label>نام فروشگاه</Label>
-        <Input value={form.name} onChange={(e) => onChange({ name: e.target.value })} placeholder="اکسیژن" />
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="flex flex-col gap-1.5">
+          <Label>نام فروشگاه</Label>
+          <Input value={form.name} onChange={(e) => onChange({ name: e.target.value })} placeholder="اکسیژن" />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>دامنه</Label>
+          <Input value={form.domain} onChange={(e) => onChange({ domain: e.target.value })} placeholder="example.com" />
+        </div>
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <Label>آدرس وردپرس</Label>
+          <Input value={form.wpUrl} onChange={(e) => onChange({ wpUrl: e.target.value })} placeholder="https://example.com" />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>WooCommerce Consumer Key</Label>
+          <Input value={form.wcKey} onChange={(e) => onChange({ wcKey: e.target.value })} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>WooCommerce Consumer Secret</Label>
+          <Input
+            type="password"
+            value={form.wcSecret}
+            onChange={(e) => onChange({ wcSecret: e.target.value })}
+            placeholder="برای عدم تغییر خالی بگذارید"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>نام کاربری وردپرس</Label>
+          <Input value={form.wpUser} onChange={(e) => onChange({ wpUser: e.target.value })} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>WordPress Application Password</Label>
+          <Input
+            type="password"
+            value={form.wpAppPassword}
+            onChange={(e) => onChange({ wpAppPassword: e.target.value })}
+            placeholder="برای عدم تغییر خالی بگذارید"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>منبع SKU</Label>
+          <Select value={form.skuSource} onValueChange={(v) => onChange({ skuSource: v })}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="code">کد کالا</SelectItem>
+              <SelectItem value="barcode">بارکد</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Label>دامنه</Label>
-        <Input value={form.domain} onChange={(e) => onChange({ domain: e.target.value })} placeholder="example.com" />
-      </div>
-      <div className="flex flex-col gap-1.5 sm:col-span-2">
-        <Label>آدرس وردپرس</Label>
-        <Input value={form.wpUrl} onChange={(e) => onChange({ wpUrl: e.target.value })} placeholder="https://example.com" />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label>WooCommerce Consumer Key</Label>
-        <Input value={form.wcKey} onChange={(e) => onChange({ wcKey: e.target.value })} />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label>WooCommerce Consumer Secret</Label>
-        <Input
-          type="password"
-          value={form.wcSecret}
-          onChange={(e) => onChange({ wcSecret: e.target.value })}
-          placeholder="برای عدم تغییر خالی بگذارید"
-        />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label>نام کاربری وردپرس</Label>
-        <Input value={form.wpUser} onChange={(e) => onChange({ wpUser: e.target.value })} />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label>WordPress Application Password</Label>
-        <Input
-          type="password"
-          value={form.wpAppPassword}
-          onChange={(e) => onChange({ wpAppPassword: e.target.value })}
-          placeholder="برای عدم تغییر خالی بگذارید"
-        />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label>منبع SKU</Label>
-        <Select value={form.skuSource} onValueChange={(v) => onChange({ skuSource: v })}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="code">کد کالا</SelectItem>
-            <SelectItem value="barcode">بارکد</SelectItem>
-          </SelectContent>
-        </Select>
+
+      <div className="flex flex-col gap-2">
+        <div>
+          <Button
+            size="sm"
+            variant="outline"
+            type="button"
+            disabled={testConnectionMutation.isPending}
+            onClick={() => testConnectionMutation.mutate()}
+          >
+            تست اتصال
+          </Button>
+        </div>
+        {testConnectionResult && (
+          <div className="flex flex-col gap-1 text-xs">
+            <span className={testConnectionResult.wc.ok ? 'text-success' : 'text-destructive'}>
+              WC: {testConnectionResult.wc.msg}
+            </span>
+            <span className={testConnectionResult.wp.ok ? 'text-success' : 'text-destructive'}>
+              WP: {testConnectionResult.wp.msg}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -114,9 +173,20 @@ export default function SitesPage() {
   const [createForm, setCreateForm] = useState<SiteFormState>(EMPTY_FORM)
   const [editSite, setEditSite] = useState<KalapixSite | null>(null)
   const [editForm, setEditForm] = useState<SiteFormState>(EMPTY_FORM)
+  const [logSite, setLogSite] = useState<KalapixSite | null>(null)
   const [testResults, setTestResults] = useState<Record<number, KalapixSiteTestResult>>({})
+  const [siteJobs, setSiteJobs] = useState<Record<number, { sync?: KalapixJobRef; preCheck?: KalapixJobRef }>>({})
   const fileInputRefs = useRef<Record<number, HTMLInputElement | null>>({})
   const importFileInputRefs = useRef<Record<number, HTMLInputElement | null>>({})
+  const advancedPanelRefs = useRef<Record<number, SiteAdvancedPanelHandle | null>>({})
+
+  const clearSiteJob = (id: number, key: 'sync' | 'preCheck') => {
+    setSiteJobs((prev) => {
+      const site = { ...prev[id] }
+      delete site[key]
+      return { ...prev, [id]: site }
+    })
+  }
 
   const sitesQuery = useQuery({
     queryKey: ['kalapix', 'sites'],
@@ -125,6 +195,12 @@ export default function SitesPage() {
   })
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['kalapix', 'sites'] })
+
+  const siteLogQuery = useQuery({
+    queryKey: ['kalapix', 'site-log', logSite?.id],
+    queryFn: () => kalapixRequest<KalapixLogEntry[]>(`sites/${logSite!.id}/log`),
+    enabled: logSite !== null,
+  })
 
   const createMutation = useMutation({
     mutationFn: (form: SiteFormState) =>
@@ -172,15 +248,28 @@ export default function SitesPage() {
   })
 
   const syncMutation = useMutation({
-    mutationFn: (id: number) => kalapixRequest<{ ok: boolean; jobId?: string }>(`sites/${id}/sync`, { method: 'POST' }),
-    onSuccess: () => toast.success('همگام‌سازی در صف قرار گرفت'),
+    mutationFn: (id: number) => kalapixRequest<KalapixEnqueueResult>(`sites/${id}/sync`, { method: 'POST' }),
+    onSuccess: (result, id) => {
+      if (result.jobId) {
+        setSiteJobs((prev) => ({ ...prev, [id]: { ...prev[id], sync: { jobId: result.jobId!, queue: result.queue } } }))
+      }
+      toast.success('همگام‌سازی در صف قرار گرفت')
+    },
     onError: (error: Error) => toast.error(error.message),
   })
 
   const preCheckMutation = useMutation({
     mutationFn: (id: number) =>
-      kalapixRequest<{ ok: boolean; jobId?: string }>(`sites/${id}/sync/pre-check`, { method: 'POST' }),
-    onSuccess: () => toast.success('بررسی تصاویر ووکامرس در صف قرار گرفت'),
+      kalapixRequest<KalapixEnqueueResult>(`sites/${id}/sync/pre-check`, { method: 'POST' }),
+    onSuccess: (result, id) => {
+      if (result.jobId) {
+        setSiteJobs((prev) => ({
+          ...prev,
+          [id]: { ...prev[id], preCheck: { jobId: result.jobId!, queue: result.queue } },
+        }))
+      }
+      toast.success('بررسی تصاویر ووکامرس در صف قرار گرفت')
+    },
     onError: (error: Error) => toast.error(error.message),
   })
 
@@ -225,9 +314,12 @@ export default function SitesPage() {
       if (!response.ok || 'error' in payload) throw new Error('error' in payload ? payload.error : 'وارد کردن ناموفق بود')
       return payload
     },
-    onSuccess: (result) => {
+    onSuccess: (result, { id }) => {
       toast.success(`اکسل وارد شد: ${result.added} جدید، ${result.updated} به‌روزرسانی${result.errors.length ? `، ${result.errors.length} خطا` : ''}`)
       invalidate()
+      if (result.added > 0) {
+        advancedPanelRefs.current[id]?.triggerFetchWpIds()
+      }
     },
     onError: (error: Error) => toast.error(error.message),
   })
@@ -358,10 +450,41 @@ export default function SitesPage() {
                             e.target.value = ''
                           }}
                         />
+                        <Button size="sm" variant="ghost" onClick={() => setLogSite(site)}>
+                          <KeenIcon icon="note-2" /> لاگ
+                        </Button>
                         <Button size="sm" variant="ghost" onClick={() => openEdit(site)}>
                           ویرایش
                         </Button>
                       </div>
+
+                      {(siteJobs[site.id]?.sync || siteJobs[site.id]?.preCheck) && (
+                        <div className="flex flex-col gap-1.5">
+                          {siteJobs[site.id]?.sync && (
+                            <JobProgress
+                              job={siteJobs[site.id]!.sync!}
+                              label="همگام‌سازی"
+                              onRetry={() => syncMutation.mutate(site.id)}
+                              onDismiss={() => clearSiteJob(site.id, 'sync')}
+                            />
+                          )}
+                          {siteJobs[site.id]?.preCheck && (
+                            <JobProgress
+                              job={siteJobs[site.id]!.preCheck!}
+                              label="بررسی ووکامرس"
+                              onRetry={() => preCheckMutation.mutate(site.id)}
+                              onDismiss={() => clearSiteJob(site.id, 'preCheck')}
+                            />
+                          )}
+                        </div>
+                      )}
+
+                      <SiteAdvancedPanel
+                        ref={(handle) => {
+                          advancedPanelRefs.current[site.id] = handle
+                        }}
+                        siteId={site.id}
+                      />
                     </CardContent>
                   </Card>
                 )
@@ -370,6 +493,8 @@ export default function SitesPage() {
           )}
         </CardContent>
       </Card>
+
+      <TaxonomyCard />
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
@@ -403,6 +528,50 @@ export default function SitesPage() {
               onClick={() => editSite && updateMutation.mutate({ id: editSite.id, form: editForm })}
             >
               ذخیره
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!logSite} onOpenChange={(open) => !open && setLogSite(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>لاگ عملیات {logSite?.name}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-2 max-h-[60vh] overflow-y-auto">
+            {siteLogQuery.isLoading ? (
+              <div className="flex flex-col gap-2">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-12 w-full rounded-lg" />
+                ))}
+              </div>
+            ) : siteLogQuery.isError ? (
+              <EmptyState title="دریافت لاگ ناموفق بود" description="لطفاً بعداً دوباره تلاش کنید." />
+            ) : (siteLogQuery.data?.length ?? 0) === 0 ? (
+              <EmptyState title="لاگی ثبت نشده است" />
+            ) : (
+              siteLogQuery.data!.map((log) => (
+                <div key={log.id} className="flex flex-col gap-1 border-b border-border last:border-0 pb-2 last:pb-0 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-mono">{log.action}</span>
+                      {log.target && <span className="text-xs text-muted-foreground">{log.target}</span>}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={LOG_STATUS_VARIANT[log.status] ?? 'secondary'} className="text-[10px]">
+                        {log.status}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">{toJalaliDateTime(log.createdAt)}</span>
+                    </div>
+                  </div>
+                  {log.details && <span className="text-xs text-muted-foreground break-all">{log.details}</span>}
+                </div>
+              ))
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setLogSite(null)}>
+              بستن
             </Button>
           </DialogFooter>
         </DialogContent>

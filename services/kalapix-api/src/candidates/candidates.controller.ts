@@ -39,4 +39,9 @@ export class CandidatesController {
   async clearRejected(@Body() dto: BarcodeDto) {
     return this.candidatesService.clearRejected(dto.barcode);
   }
+
+  @Post('repair-wecobox')
+  async repairWecobox() {
+    return this.candidatesService.repairWecobox();
+  }
 }
