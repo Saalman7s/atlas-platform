@@ -1,4 +1,10 @@
 # syntax=docker/dockerfile:1.7-labs
+# ⚠️ رجیستری ایمیج پایه build-arg است، نه ثابت. لپ‌تاپ از nexus محلی
+# (`localhost:5001`) می‌کشد، ولی سرور تعاونی به آن دسترسی ندارد و Docker Hub هم از
+# ایران ۴۰۳ می‌دهد — آن‌جا باید `docker.arvancloud.ir` باشد (همان میرری که
+# docker-compose.etebar-onprem.yml از قبل برای postgres/redis/minio استفاده می‌کند).
+# بدون این، build روی سرور در همان خط اول FROM می‌ماند.
+ARG BASE_IMAGE_REGISTRY=localhost:5001
 # Multi-stage build for Next.js apps in monorepo. Uses `turbo prune --docker`
 # (same pattern as docker/prod/Dockerfile.api) so each app only installs/builds
 # its own real dependency closure instead of copying the whole monorepo —
@@ -6,7 +12,7 @@
 ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
 
 # ── pruner: turbo prune to the real per-app dependency closure ────
-FROM localhost:5001/node:22-bookworm AS pruner
+FROM ${BASE_IMAGE_REGISTRY}/node:22-bookworm AS pruner
 ARG NPM_REGISTRY
 ENV npm_config_registry=${NPM_REGISTRY}
 ARG APP_NAME=etebar
@@ -16,7 +22,7 @@ COPY . .
 RUN turbo prune @atlas/${APP_NAME} --docker
 
 # ── builder: install the pruned closure, generate Prisma, build ───
-FROM localhost:5001/node:22-bookworm AS builder
+FROM ${BASE_IMAGE_REGISTRY}/node:22-bookworm AS builder
 ARG APP_NAME=etebar
 # aatilis-panel's app dir/package name doesn't match its Prisma schema dir
 # (packages/core/database/prisma/aatilis, not .../aatilis-panel) — every
@@ -60,6 +66,12 @@ ENV CI=true
 # Install deps for the pruned closure only (manifests → cacheable layer)
 COPY --from=pruner /app/out/json/ .
 COPY docker/.npmrc .npmrc
+# ⚠️ رجیستری داخل .npmrc ثابت است، ولی build-arg باید حاکم باشد — وگرنه مرحلهٔ
+# `pnpm deploy` (که برخلاف `pnpm install` فلگ --registry نمی‌گیرد) همیشه سراغ
+# مقدار داخل فایل می‌رود. این دقیقاً دو بار build را شکست: یک بار وقتی .npmrc روی
+# npmjs.org بود و شبکه EAI_AGAIN می‌داد، و یک بار وقتی روی nexus لپ‌تاپ بود و build
+# روی سرور تعاونی اجرا می‌شد (که host.docker.internal آن‌جا nexus ندارد).
+RUN sed -i "s|^registry=.*|registry=${NPM_REGISTRY}|" .npmrc
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     --mount=type=cache,id=node-gyp-cache,target=/root/.cache/node-gyp \
     --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
@@ -80,6 +92,12 @@ COPY packages/tsconfig.base.json packages/tsconfig.base.json
 # way), so re-assert the container one explicitly before any pnpm/prisma step
 # below that doesn't pass --registry.
 COPY docker/.npmrc .npmrc
+# ⚠️ رجیستری داخل .npmrc ثابت است، ولی build-arg باید حاکم باشد — وگرنه مرحلهٔ
+# `pnpm deploy` (که برخلاف `pnpm install` فلگ --registry نمی‌گیرد) همیشه سراغ
+# مقدار داخل فایل می‌رود. این دقیقاً دو بار build را شکست: یک بار وقتی .npmrc روی
+# npmjs.org بود و شبکه EAI_AGAIN می‌داد، و یک بار وقتی روی nexus لپ‌تاپ بود و build
+# روی سرور تعاونی اجرا می‌شد (که host.docker.internal آن‌جا nexus ندارد).
+RUN sed -i "s|^registry=.*|registry=${NPM_REGISTRY}|" .npmrc
 
 # Clean any existing .next directories to prevent cache pollution
 RUN find apps -name '.next' -type d -exec rm -rf {} + || true
@@ -123,7 +141,7 @@ RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
     npm_config_trust_lockfile=true pnpm --filter=@atlas/database deploy --prod /prisma-runtime
 
 # ── runner ────────────────────────────────────────────────
-FROM localhost:5001/node:22-bookworm-slim AS runner
+FROM ${BASE_IMAGE_REGISTRY}/node:22-bookworm-slim AS runner
 ARG APP_NAME=etebar
 ARG PRISMA_APP=${APP_NAME}
 WORKDIR /app

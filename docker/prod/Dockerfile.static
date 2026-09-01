@@ -1,4 +1,10 @@
 # syntax=docker/dockerfile:1.7-labs
+# ⚠️ رجیستری ایمیج پایه build-arg است، نه ثابت. لپ‌تاپ از nexus محلی
+# (`localhost:5001`) می‌کشد، ولی سرور تعاونی به آن دسترسی ندارد و Docker Hub هم از
+# ایران ۴۰۳ می‌دهد — آن‌جا باید `docker.arvancloud.ir` باشد (همان میرری که
+# docker-compose.etebar-onprem.yml از قبل برای postgres/redis/minio استفاده می‌کند).
+# بدون این، build روی سرور در همان خط اول FROM می‌ماند.
+ARG BASE_IMAGE_REGISTRY=localhost:5001
 # Multi-stage build for Next.js apps with NO database (no Prisma schema, no
 # migrations) — e.g. apps/onboarding-uzify. See docker/prod/Dockerfile for
 # the full comments on each stage; this is that file with every
@@ -8,7 +14,7 @@
 ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
 
 # ── pruner: turbo prune to the real per-app dependency closure ────
-FROM localhost:5001/node:22-bookworm AS pruner
+FROM ${BASE_IMAGE_REGISTRY}/node:22-bookworm AS pruner
 ARG NPM_REGISTRY
 ENV npm_config_registry=${NPM_REGISTRY}
 ARG APP_NAME
@@ -18,7 +24,7 @@ COPY . .
 RUN turbo prune @atlas/${APP_NAME} --docker
 
 # ── builder: install the pruned closure, build ───
-FROM localhost:5001/node:22-bookworm AS builder
+FROM ${BASE_IMAGE_REGISTRY}/node:22-bookworm AS builder
 ARG APP_NAME
 ARG NPM_REGISTRY
 ENV npm_config_registry=${NPM_REGISTRY}
@@ -59,7 +65,7 @@ RUN --mount=type=cache,id=next-cache-${APP_NAME},target=/app/apps/${APP_NAME}/.n
     npm_config_trust_lockfile=true pnpm turbo run build --filter=@atlas/${APP_NAME}...
 
 # ── runner ────────────────────────────────────────────────
-FROM localhost:5001/node:22-bookworm-slim AS runner
+FROM ${BASE_IMAGE_REGISTRY}/node:22-bookworm-slim AS runner
 ARG APP_NAME
 WORKDIR /app
 

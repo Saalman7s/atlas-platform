@@ -69,6 +69,12 @@ ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 # Install deps for the pruned closure only (manifests → cacheable layer)
 COPY --from=pruner /app/out/json/ .
 COPY docker/.npmrc .npmrc
+# ⚠️ رجیستری داخل .npmrc ثابت است، ولی build-arg باید حاکم باشد — وگرنه مرحلهٔ
+# `pnpm deploy` (که برخلاف `pnpm install` فلگ --registry نمی‌گیرد) همیشه سراغ
+# مقدار داخل فایل می‌رود. این دقیقاً دو بار build را شکست: یک بار وقتی .npmrc روی
+# npmjs.org بود و شبکه EAI_AGAIN می‌داد، و یک بار وقتی روی nexus لپ‌تاپ بود و build
+# روی سرور تعاونی اجرا می‌شد (که host.docker.internal آن‌جا nexus ندارد).
+RUN sed -i "s|^registry=.*|registry=${NPM_REGISTRY}|" .npmrc
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     --mount=type=cache,id=node-gyp-cache,target=/root/.cache/node-gyp \
     --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \

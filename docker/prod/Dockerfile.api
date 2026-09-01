@@ -1,4 +1,10 @@
 # syntax=docker/dockerfile:1.7-labs
+# ⚠️ رجیستری ایمیج پایه build-arg است، نه ثابت. لپ‌تاپ از nexus محلی
+# (`localhost:5001`) می‌کشد، ولی سرور تعاونی به آن دسترسی ندارد و Docker Hub هم از
+# ایران ۴۰۳ می‌دهد — آن‌جا باید `docker.arvancloud.ir` باشد (همان میرری که
+# docker-compose.etebar-onprem.yml از قبل برای postgres/redis/minio استفاده می‌کند).
+# بدون این، build روی سرور در همان خط اول FROM می‌ماند.
+ARG BASE_IMAGE_REGISTRY=localhost:5001
 # Generic prod Dockerfile for NestJS services in the monorepo. SERVICE_NAME
 # selects the workspace package (@atlas/${SERVICE_NAME}) and its directory
 # (services/${SERVICE_NAME} — the two always match for every real target, no
@@ -9,7 +15,7 @@
 # PRISMA_APP in docker/prod/Dockerfile). See docker/docker-bake.hcl for the
 # per-target arg values.
 # ── Stage 1: pruner (turbo prune to the real dependency closure) ──
-FROM localhost:5001/node:22-bookworm AS pruner
+FROM ${BASE_IMAGE_REGISTRY}/node:22-bookworm AS pruner
 ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
 ENV npm_config_registry=${NPM_REGISTRY}
 ARG SERVICE_NAME=ai-print-api
@@ -19,7 +25,7 @@ COPY . .
 RUN turbo prune @atlas/${SERVICE_NAME} --docker
 
 # ── Stage 2: builder (install + build only the pruned closure) ────
-FROM localhost:5001/node:22-bookworm AS builder
+FROM ${BASE_IMAGE_REGISTRY}/node:22-bookworm AS builder
 ARG SERVICE_NAME=ai-print-api
 ARG PRISMA_APP=${SERVICE_NAME}
 ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
@@ -50,6 +56,12 @@ ENV CI=true
 # Install deps for the pruned closure only (manifests → cacheable layer)
 COPY --from=pruner /app/out/json/ .
 COPY docker/.npmrc .npmrc
+# ⚠️ رجیستری داخل .npmrc ثابت است، ولی build-arg باید حاکم باشد — وگرنه مرحلهٔ
+# `pnpm deploy` (که برخلاف `pnpm install` فلگ --registry نمی‌گیرد) همیشه سراغ
+# مقدار داخل فایل می‌رود. این دقیقاً دو بار build را شکست: یک بار وقتی .npmrc روی
+# npmjs.org بود و شبکه EAI_AGAIN می‌داد، و یک بار وقتی روی nexus لپ‌تاپ بود و build
+# روی سرور تعاونی اجرا می‌شد (که host.docker.internal آن‌جا nexus ندارد).
+RUN sed -i "s|^registry=.*|registry=${NPM_REGISTRY}|" .npmrc
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     --mount=type=cache,id=node-gyp-cache,target=/root/.cache/node-gyp \
     --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
@@ -117,7 +129,7 @@ RUN cp -r services/${SERVICE_NAME}/dist /out/dist && \
     cp services/${SERVICE_NAME}/prisma.config.ts /out/prisma.config.ts
 
 # ── Stage 3: runner (minimal production image) ────────────
-FROM localhost:5001/node:22-bookworm-slim AS runner
+FROM ${BASE_IMAGE_REGISTRY}/node:22-bookworm-slim AS runner
 ARG SERVICE_NAME=ai-print-api
 ARG SERVICE_PORT=4010
 ARG SERVICE_HEALTH_PATH=/api/v1/health/live
