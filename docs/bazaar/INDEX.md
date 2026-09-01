@@ -26,6 +26,7 @@
 | [`features/dashboard-and-reports.md`](./features/dashboard-and-reports.md) | فاز ۹ — داشبورد و گزارش فروش، سود ناخالص |
 | [`features/card-reader.md`](./features/card-reader.md) | فاز ۱۱ — کارتخوان شبکه‌ای |
 | [`features/receipt-printing.md`](./features/receipt-printing.md) | فاز ۱۲ — چاپ فیش (نسخهٔ اولیه، بدون کارتخوان) |
+| [`features/metronic-frontend.md`](./features/metronic-frontend.md) | فاز ۱۶ — بازسازی کامل فرانت طبق Metronic روی layout-14 |
 | [`deployment/ONPREM.md`](./deployment/ONPREM.md) | استقرار on-premise |
 | [`notes/pdf-glyph-decoding.md`](./notes/pdf-glyph-decoding.md) | جدول رمزگشایی PDF فروشنده — دانش سخت‌به‌دست‌آمده |
 | [`file-samples/`](./file-samples/) | فاکتورهای نمونهٔ عمده‌فروش |

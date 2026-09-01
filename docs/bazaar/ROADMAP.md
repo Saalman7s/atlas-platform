@@ -21,6 +21,7 @@
 | **۱۳** | ارائه به مشتریان دیگر (vakil-yar، etebar) | — | ⬜ اولویت پایین |
 | **۱۴** | ثبت سریع کالای هایپرمارکت با استعلام از کالاپیکس | [`features/hypermarket-kalapix-lookup.md`](./features/hypermarket-kalapix-lookup.md) | ✅ تکمیل (`ef08f343`) |
 | **۱۵** | **تنظیمات فروشگاه + بستهٔ نصب چندفروشگاهی** | [`NOTES.md`](./NOTES.md) | ✅ تکمیل (`42cefa5f`, `e7ed1933`) |
+| **۱۶** | **پیاده‌سازی کامل فرانت طبق Metronic (layout-14)** | [`features/metronic-frontend.md`](./features/metronic-frontend.md) | 📋 آمادهٔ اجرا |
 
 ## فاز ۱۵ — تنظیمات فروشگاه و نصب چندفروشگاهی
 
