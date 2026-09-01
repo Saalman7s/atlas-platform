@@ -1,7 +1,9 @@
 // Source: apps/bazaar/app/products/components/product-list.tsx (دو رندرر از یک state/منبع داده)
+//       + vendor/metronic/.../store-client/components/sheets/cart-sheet.tsx (باکس آیکون کالا + نشان تخفیف)
 'use client'
 
 import {
+  Badge,
   Button,
   Card,
   CardTable,
@@ -73,9 +75,21 @@ export function CartTable({ items, onQtyChange, onRemove }: CartTableProps) {
                   {items.map((item) => (
                     <TableRow key={item.productId}>
                       <TableCell className="text-sm">
-                        <div className="flex flex-col">
-                          <span className="font-medium">{item.productName}</span>
-                          <span className="text-xs text-muted-foreground font-mono" dir="ltr">{item.sku}</span>
+                        <div className="flex items-center gap-3">
+                          <div className="flex items-center justify-center shrink-0 size-10 rounded-md bg-accent/50">
+                            <KeenIcon icon="basket" className="size-4 text-muted-foreground" />
+                          </div>
+                          <div className="flex flex-col">
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium">{item.productName}</span>
+                              {item.discountPercent > 0 && (
+                                <Badge size="sm" variant="destructive" appearance="light">
+                                  {item.discountPercent}٪ تخفیف
+                                </Badge>
+                              )}
+                            </div>
+                            <span className="text-xs text-muted-foreground font-mono" dir="ltr">{item.sku}</span>
+                          </div>
                         </div>
                       </TableCell>
                       <TableCell className="font-mono text-sm">{formatToman(item.unitPrice)}</TableCell>
@@ -114,9 +128,21 @@ export function CartTable({ items, onQtyChange, onRemove }: CartTableProps) {
         {items.map((item) => (
           <Card key={item.productId} className="p-4">
             <div className="flex items-start justify-between gap-2">
-              <div className="flex flex-col">
-                <span className="font-medium text-sm text-foreground">{item.productName}</span>
-                <span className="text-xs text-muted-foreground font-mono" dir="ltr">{item.sku}</span>
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center shrink-0 size-10 rounded-md bg-accent/50">
+                  <KeenIcon icon="basket" className="size-4 text-muted-foreground" />
+                </div>
+                <div className="flex flex-col">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-sm text-foreground">{item.productName}</span>
+                    {item.discountPercent > 0 && (
+                      <Badge size="sm" variant="destructive" appearance="light">
+                        {item.discountPercent}٪
+                      </Badge>
+                    )}
+                  </div>
+                  <span className="text-xs text-muted-foreground font-mono" dir="ltr">{item.sku}</span>
+                </div>
               </div>
               <Button
                 variant="outline"

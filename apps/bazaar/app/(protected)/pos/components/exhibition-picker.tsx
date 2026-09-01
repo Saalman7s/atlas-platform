@@ -4,8 +4,22 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, Input, KeenIcon, Label } from '@atlas/ui'
+import {
+  Button,
+  Input,
+  KeenIcon,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@atlas/ui'
 import { useCreateExhibition, useExhibitionList } from '../../sponsors/hooks/use-sponsors'
+
+// Radix Select آیتم با value="" را نمی‌پذیرد — پس گزینهٔ «بدون نمایشگاه» یک مقدار
+// نگهبان (sentinel) دارد و در onChange دوباره به null نگاشت می‌شود
+const NONE_VALUE = '__none__'
 
 interface ExhibitionPickerProps {
   value: string | null
@@ -62,18 +76,22 @@ export function ExhibitionPicker({ value, onChange }: ExhibitionPickerProps) {
 
   return (
     <div className="flex items-center gap-2">
-      <select
-        className="border-input bg-background flex h-9 w-full rounded-md border px-3 text-sm"
-        value={value ?? ''}
-        onChange={(e) => onChange(e.target.value || null)}
+      <Select
+        value={value ?? NONE_VALUE}
+        onValueChange={(v) => onChange(v === NONE_VALUE ? null : v)}
       >
-        <option value="">بدون نمایشگاه — فروش عادی</option>
-        {exhibitions.map((ex) => (
-          <option key={ex.id} value={ex.id}>
-            {ex.title}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger className="w-full">
+          <SelectValue placeholder="بدون نمایشگاه — فروش عادی" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NONE_VALUE}>بدون نمایشگاه — فروش عادی</SelectItem>
+          {exhibitions.map((ex) => (
+            <SelectItem key={ex.id} value={ex.id}>
+              {ex.title}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <Button type="button" variant="outline" size="sm" mode="icon" aria-label="نمایشگاه جدید" onClick={() => setIsCreating(true)}>
         <KeenIcon icon="plus" className="size-3.5" />
       </Button>

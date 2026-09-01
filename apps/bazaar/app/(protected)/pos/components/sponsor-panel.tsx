@@ -8,8 +8,23 @@
 'use client'
 
 import { useEffect } from 'react'
-import { Badge, Card, Input, KeenIcon, Label } from '@atlas/ui'
+import {
+  Badge,
+  Card,
+  Input,
+  KeenIcon,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@atlas/ui'
 import { isValidIranianNationalId } from '@/lib/national-id'
+
+// Radix Select آیتم با value="" را نمی‌پذیرد — پس گزینهٔ «بدون شرکت پشتیبان» یک مقدار
+// نگهبان (sentinel) دارد و در onChange دوباره به null نگاشت می‌شود
+const NONE_SPONSOR = '__none__'
 import { formatToman } from '../../products/lib/format'
 import { ExhibitionPicker } from './exhibition-picker'
 import type { CartTotals } from '@/lib/pricing/compute-cart-totals'
@@ -68,18 +83,22 @@ export function SponsorPanel({
       {exhibitionId && active.length > 1 && (
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">شرکت پشتیبان</Label>
-          <select
-            className="border-input bg-background flex h-9 w-full rounded-md border px-3 text-sm"
-            value={sponsorCompanyId ?? ''}
-            onChange={(e) => onSponsorCompanyChange(e.target.value || null)}
+          <Select
+            value={sponsorCompanyId ?? NONE_SPONSOR}
+            onValueChange={(v) => onSponsorCompanyChange(v === NONE_SPONSOR ? null : v)}
           >
-            <option value="">بدون شرکت پشتیبان</option>
-            {active.map((i) => (
-              <option key={i.sponsorCompanyId} value={i.sponsorCompanyId}>
-                {i.sponsorCompanyName}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="بدون شرکت پشتیبان" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE_SPONSOR}>بدون شرکت پشتیبان</SelectItem>
+              {active.map((i) => (
+                <SelectItem key={i.sponsorCompanyId} value={i.sponsorCompanyId}>
+                  {i.sponsorCompanyName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       )}
 

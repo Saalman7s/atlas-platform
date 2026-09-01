@@ -1,5 +1,7 @@
 // Source: vendor/metronic/metronic-tailwind-react-concepts/app/store-inventory (الگوی هدر container-fluid)
-//       + vendor/metronic/metronic-tailwind-react-demos/.../store-client/components/sheets/cart-sheet.tsx (سبد + جمع)
+//       + vendor/metronic/.../store-client/checkout/order-summary/content.tsx (چیدمان ۲ ستونه:
+//         اقلام xl:col-span-2 + جمع فاکتور xl:col-span-1، دقیقاً همان grid-cols-1 xl:grid-cols-3)
+//       + vendor/metronic/.../store-client/components/sheets/cart-sheet.tsx (باکس آیکون کالا)
 'use client'
 
 import { useMemo, useState } from 'react'
@@ -10,7 +12,6 @@ import { computeCartTotals } from '@/lib/pricing/compute-cart-totals'
 import { useStoreSettings } from '@/providers/store-settings-provider'
 import { BarcodeScannerInput } from './components/barcode-scanner-input'
 import { CartTable } from './components/cart-table'
-import { NoBarcodeSearch } from './components/no-barcode-search'
 import { PosTotals } from './components/pos-totals'
 import { SponsorPanel } from './components/sponsor-panel'
 import { PaymentDialog } from './components/payment-dialog'
@@ -170,51 +171,59 @@ export default function PosPage() {
           </Card>
         )}
 
-        <div className="space-y-4">
-          <Card className="p-4 space-y-3">
-            <BarcodeScannerInput
-              onScan={handleScan}
-              disabled={noShift}
-              pending={lookup.isPending}
-              errorMessage={scanError}
-              refocusKey={refocusKey}
-            />
-            <NoBarcodeSearch onSelect={addNoBarcodeItem} />
-          </Card>
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 lg:gap-9">
+          {/* اقلام — ستون بزرگ‌تر، مثل Metronic order-summary */}
+          <div className="xl:col-span-2 space-y-5">
+            <Card className="p-4">
+              <BarcodeScannerInput
+                onScan={handleScan}
+                onSelectProduct={addNoBarcodeItem}
+                disabled={noShift}
+                pending={lookup.isPending}
+                errorMessage={scanError}
+                refocusKey={refocusKey}
+              />
+            </Card>
 
-          <CartTable items={items} onQtyChange={setQty} onRemove={removeItem} />
+            <CartTable items={items} onQtyChange={setQty} onRemove={removeItem} />
 
-          <PosTotals
-            totals={totals}
-            sponsorAmount={split.sponsorAmount}
-            sponsorLabel={split.selected?.sponsorCompanyName ?? null}
-            canApplyManualDiscount={canApplyManualDiscount}
-            manualDiscountInput={manualDiscount}
-            onManualDiscountChange={setManualDiscount}
-          />
+            <div className="flex justify-end items-center flex-wrap gap-3">
+              <Button variant="outline" disabled={!canSubmit} onClick={() => submit('DRAFT')}>
+                ثبت پیش‌فاکتور
+              </Button>
+              <Button variant="primary" disabled={!canSubmit} onClick={() => submit('CONFIRMED')}>
+                <KeenIcon icon="check" className="me-2 size-4" />
+                {busy ? 'در حال ثبت...' : 'ثبت فاکتور'}
+              </Button>
+            </div>
+          </div>
 
-          {showSponsorPanel && (
-            <SponsorPanel
-              totals={totals}
-              split={split}
-              showExhibitionPicker={settings.featureExhibition}
-              exhibitionId={exhibitionId}
-              onExhibitionChange={setExhibitionIdOverride}
-              sponsorCompanyId={sponsorCompanyId}
-              onSponsorCompanyChange={setSponsorCompanyId}
-              nationalId={nationalId}
-              onNationalIdChange={setNationalId}
-            />
-          )}
+          {/* جمع فاکتور — نوار کناری، مثل Order.tsx در Metronic */}
+          <div className="xl:col-span-1">
+            <div className="space-y-5 xl:sticky xl:top-(--header-height)">
+              <PosTotals
+                totals={totals}
+                sponsorAmount={split.sponsorAmount}
+                sponsorLabel={split.selected?.sponsorCompanyName ?? null}
+                canApplyManualDiscount={canApplyManualDiscount}
+                manualDiscountInput={manualDiscount}
+                onManualDiscountChange={setManualDiscount}
+              />
 
-          <div className="flex items-center justify-end gap-2">
-            <Button variant="outline" disabled={!canSubmit} onClick={() => submit('DRAFT')}>
-              ثبت پیش‌فاکتور
-            </Button>
-            <Button variant="primary" disabled={!canSubmit} onClick={() => submit('CONFIRMED')}>
-              <KeenIcon icon="check" className="me-2 size-4" />
-              {busy ? 'در حال ثبت...' : 'ثبت فاکتور'}
-            </Button>
+              {showSponsorPanel && (
+                <SponsorPanel
+                  totals={totals}
+                  split={split}
+                  showExhibitionPicker={settings.featureExhibition}
+                  exhibitionId={exhibitionId}
+                  onExhibitionChange={setExhibitionIdOverride}
+                  sponsorCompanyId={sponsorCompanyId}
+                  onSponsorCompanyChange={setSponsorCompanyId}
+                  nationalId={nationalId}
+                  onNationalIdChange={setNationalId}
+                />
+              )}
+            </div>
           </div>
         </div>
       </Container>
