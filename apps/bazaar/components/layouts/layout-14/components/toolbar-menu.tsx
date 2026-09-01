@@ -21,8 +21,8 @@ export function ToolbarMenu() {
   );
 
   return (
-    <div className="flex items-stretch">
-      <nav className="list-none flex items-stretch gap-1">
+    <div className="flex items-center shrink-0">
+      <nav className="list-none flex items-center gap-1">
         {visible.map((item) => {
           const active = isActive(item.path);
           return (
