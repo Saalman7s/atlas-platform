@@ -1,7 +1,8 @@
+// Source: vendor/metronic/metronic-tailwind-react-concepts (الگوی هدر container-fluid)
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Button, Card, Container, KeenIcon, Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { Button, Card, Container, KeenIcon } from '@atlas/ui'
 import { useActiveShift } from './hooks/use-shifts'
 import { OpenShiftDialog } from './components/open-shift-dialog'
 import { CloseShiftDialog } from './components/close-shift-dialog'
@@ -37,29 +38,25 @@ export default function ShiftsPage() {
 
   return (
     <>
-      <Container>
-        <Toolbar>
-          <ToolbarHeading>
-            <ToolbarTitle>شیفت‌ها</ToolbarTitle>
-            <p className="text-sm text-muted-foreground">مدیریت شیفت کاری و بستن صندوق</p>
-          </ToolbarHeading>
-          <ToolbarActions>
-            {activeShift ? (
-              <Button variant="destructive" size="sm" onClick={() => setCloseDialog(true)}>
-                <KeenIcon icon="lock" className="me-2 size-4" />
-                بستن شیفت
-              </Button>
-            ) : (
-              <Button variant="primary" size="sm" onClick={() => setOpenDialog(true)}>
-                <KeenIcon icon="exit-right-corner" className="me-2 size-4" />
-                باز کردن شیفت
-              </Button>
-            )}
-          </ToolbarActions>
-        </Toolbar>
-      </Container>
+      <Container width="fluid" className="space-y-5 lg:space-y-9">
+        <div className="flex items-center flex-wrap gap-2.5 justify-between">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-xl font-bold text-foreground">شیفت‌ها</h1>
+            <span className="text-sm text-muted-foreground">مدیریت شیفت کاری و بستن صندوق</span>
+          </div>
+          {activeShift ? (
+            <Button variant="destructive" onClick={() => setCloseDialog(true)}>
+              <KeenIcon icon="lock" className="size-4" />
+              بستن شیفت
+            </Button>
+          ) : (
+            <Button variant="mono" onClick={() => setOpenDialog(true)}>
+              <KeenIcon icon="exit-right-corner" className="size-4" />
+              باز کردن شیفت
+            </Button>
+          )}
+        </div>
 
-      <Container>
         <div className="space-y-6">
           {activeShift && stale && (
             <StaleShiftNotice openedAt={activeShift.openedAt} onClose={() => setCloseDialog(true)} />

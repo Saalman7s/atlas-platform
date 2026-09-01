@@ -1,18 +1,11 @@
-// Source: apps/bazaar/app/products/page.tsx (Container + Toolbar)
+// Source: vendor/metronic/metronic-tailwind-react-concepts/app/store-inventory (الگوی هدر container-fluid)
+//       + vendor/metronic/metronic-tailwind-react-demos/.../store-client/components/sheets/cart-sheet.tsx (سبد + جمع)
 'use client'
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
-import {
-  Button,
-  Card,
-  Container,
-  KeenIcon,
-  Toolbar,
-  ToolbarHeading,
-  ToolbarTitle,
-} from '@atlas/ui'
+import { Button, Card, Container, KeenIcon } from '@atlas/ui'
 import { computeCartTotals } from '@/lib/pricing/compute-cart-totals'
 import { useStoreSettings } from '@/providers/store-settings-provider'
 import { BarcodeScannerInput } from './components/barcode-scanner-input'
@@ -125,22 +118,20 @@ export default function PosPage() {
 
   return (
     <>
-      <Container>
-        <Toolbar>
-          <ToolbarHeading>
-            <ToolbarTitle>فروش</ToolbarTitle>
-            <p className="text-sm text-muted-foreground">بارکد را با دستگاه اسکن کنید یا تایپ و Enter بزنید</p>
-          </ToolbarHeading>
+      <Container width="fluid" className="space-y-5 lg:space-y-9">
+        <div className="flex items-center flex-wrap gap-2.5 justify-between">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-xl font-bold text-foreground">فروش</h1>
+            <span className="text-sm text-muted-foreground">بارکد را با دستگاه اسکن کنید یا تایپ و Enter بزنید</span>
+          </div>
           {items.length > 0 && (
             <Button variant="outline" size="sm" onClick={resetSale} disabled={busy}>
               <KeenIcon icon="trash" className="me-1.5 size-3.5" />
               خالی کردن سبد
             </Button>
           )}
-        </Toolbar>
-      </Container>
+        </div>
 
-      <Container>
         {/* شیفت از روز قبل باز مانده — فروش امروز به آن ثبت می‌شود */}
         {staleShift && activeShift && (
           <Card

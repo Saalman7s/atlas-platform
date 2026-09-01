@@ -1,32 +1,29 @@
+// Source: vendor/metronic/metronic-tailwind-react-concepts/app/store-inventory/order-list/page.tsx
 'use client'
 
 import Link from 'next/link'
-import { Button, Container, KeenIcon, Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { Button, Container, KeenIcon } from '@atlas/ui'
 import { InvoiceList } from './components/invoice-list'
 
 export default function InvoicesPage() {
   return (
-    <>
-      <Container>
-        <Toolbar>
-          <ToolbarHeading>
-            <ToolbarTitle>فاکتورها</ToolbarTitle>
-            <p className="text-sm text-muted-foreground">
-              فاکتورها و پیش‌فاکتورهای ثبت‌شده — چاپ دوبارهٔ فیش و تأیید پیش‌فاکتور
-            </p>
-          </ToolbarHeading>
+    <Container width="fluid" className="space-y-5 lg:space-y-9">
+      <div className="flex items-center flex-wrap gap-2.5 justify-between">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-xl font-bold text-foreground">فاکتورها</h1>
+          <span className="text-sm text-muted-foreground">
+            فاکتورها و پیش‌فاکتورهای ثبت‌شده — چاپ دوبارهٔ فیش و تأیید پیش‌فاکتور
+          </span>
+        </div>
+        <Button variant="mono" asChild>
           <Link href="/pos">
-            <Button variant="primary" size="sm">
-              <KeenIcon icon="shop" className="me-1.5 size-4" />
-              فروش جدید
-            </Button>
+            <KeenIcon icon="shop" className="size-4" />
+            فروش جدید
           </Link>
-        </Toolbar>
-      </Container>
+        </Button>
+      </div>
 
-      <Container>
-        <InvoiceList />
-      </Container>
-    </>
+      <InvoiceList />
+    </Container>
   )
 }
