@@ -1,5 +1,6 @@
 // گزارش تسویه با تأمین‌کننده — فاز ۴ بند ۴. کنار گزارش تسویهٔ شرکت پشتیبان (/settlement) —
 // دو روی یک سکه‌اند (docs/bazaar/features/suppliers-and-settlement.md بند ۴).
+// Source: vendor/metronic/metronic-tailwind-react-concepts/app/store-inventory/order-list-products/page.tsx (الگوی هدر container-fluid)
 'use client'
 
 import { Fragment, useState } from 'react'
@@ -19,9 +20,6 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  Toolbar,
-  ToolbarHeading,
-  ToolbarTitle,
 } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { formatToman } from '../../products/lib/format'
@@ -75,23 +73,18 @@ export default function SupplierSettlementPage() {
   const suppliers = data?.data.suppliers ?? []
 
   return (
-    <>
-      <Container>
-        <Toolbar>
-          <ToolbarHeading>
-            <ToolbarTitle>تسویه با تأمین‌کننده</ToolbarTitle>
-            <p className="text-sm text-muted-foreground">
-              بدهی ما به هر تأمین‌کننده، درآمد ناخالص و سود ناخالص — فقط فاکتورهای ثبت‌شده ·{' '}
-              <Link href="/settlement" className="text-primary hover:underline">
-                تسویه با شرکت پشتیبان →
-              </Link>
-            </p>
-          </ToolbarHeading>
-        </Toolbar>
-      </Container>
+    <Container width="fluid" className="space-y-5 lg:space-y-9">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-xl font-bold text-foreground">تسویه با تأمین‌کننده</h1>
+        <span className="text-sm text-muted-foreground">
+          بدهی ما به هر تأمین‌کننده، درآمد ناخالص و سود ناخالص — فقط فاکتورهای ثبت‌شده ·{' '}
+          <Link href="/settlement" className="text-primary hover:underline">
+            تسویه با شرکت پشتیبان →
+          </Link>
+        </span>
+      </div>
 
-      <Container>
-        <div className="space-y-4">
+      <div className="space-y-4">
           <Card className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs text-muted-foreground">تأمین‌کننده</Label>
@@ -233,8 +226,7 @@ export default function SupplierSettlementPage() {
               </div>
             </>
           )}
-        </div>
-      </Container>
-    </>
+      </div>
+    </Container>
   )
 }

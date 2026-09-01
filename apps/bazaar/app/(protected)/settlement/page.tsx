@@ -1,4 +1,5 @@
 // گزارش تسویه با شرکت پشتیبان — بند ب-۶ فاز ۳
+// Source: vendor/metronic/metronic-tailwind-react-concepts/app/store-inventory/order-list-products/page.tsx (الگوی هدر container-fluid)
 'use client'
 
 import { useState } from 'react'
@@ -18,9 +19,6 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  Toolbar,
-  ToolbarHeading,
-  ToolbarTitle,
 } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { formatToman } from '../products/lib/format'
@@ -72,23 +70,18 @@ export default function SettlementPage() {
   const people = data?.data.people ?? []
 
   return (
-    <>
-      <Container>
-        <Toolbar>
-          <ToolbarHeading>
-            <ToolbarTitle>تسویه با شرکت پشتیبان</ToolbarTitle>
-            <p className="text-sm text-muted-foreground">
-              مجموع بدهی شرکت، تفکیک‌شده به کد ملی/پرسنلی و فاکتور — فقط فاکتورهای ثبت‌شده ·{' '}
-              <Link href="/settlement/suppliers" className="text-primary hover:underline">
-                تسویه با تأمین‌کننده →
-              </Link>
-            </p>
-          </ToolbarHeading>
-        </Toolbar>
-      </Container>
+    <Container width="fluid" className="space-y-5 lg:space-y-9">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-xl font-bold text-foreground">تسویه با شرکت پشتیبان</h1>
+        <span className="text-sm text-muted-foreground">
+          مجموع بدهی شرکت، تفکیک‌شده به کد ملی/پرسنلی و فاکتور — فقط فاکتورهای ثبت‌شده ·{' '}
+          <Link href="/settlement/suppliers" className="text-primary hover:underline">
+            تسویه با تأمین‌کننده →
+          </Link>
+        </span>
+      </div>
 
-      <Container>
-        <div className="space-y-4">
+      <div className="space-y-4">
           <Card className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs text-muted-foreground">شرکت پشتیبان</Label>
@@ -186,8 +179,7 @@ export default function SettlementPage() {
               </div>
             </>
           )}
-        </div>
-      </Container>
-    </>
+      </div>
+    </Container>
   )
 }
