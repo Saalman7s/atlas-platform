@@ -21,7 +21,7 @@ export function ToolbarMenu() {
   );
 
   return (
-    <div className="flex items-center shrink-0">
+    <div className="flex items-center min-w-0 overflow-x-auto">
       <nav className="list-none flex items-center gap-1">
         {visible.map((item) => {
           const active = isActive(item.path);
@@ -31,7 +31,7 @@ export function ToolbarMenu() {
               size="sm"
               variant="ghost"
               className={cn(
-                'inline-flex items-center gap-1.5 text-sm font-medium',
+                'inline-flex items-center gap-1.5 text-sm font-medium shrink-0',
                 active
                   ? 'bg-muted text-foreground'
                   : 'text-secondary-foreground hover:text-primary',
