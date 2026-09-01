@@ -16,7 +16,8 @@ export type CaseFilters = {
  * دیدپذیری پرونده بر اساس نقش:
  * - سرپرست با case.view.office: همه‌ی پرونده‌های مؤسسه
  * - وکیل با case.manage.own: پرونده‌هایی که مالک آن‌هاست (ownerMembershipId = خودش)
- * - کارآموز با case.view.assigned: فقط پرونده‌هایی که به او تخصیص داده شده
+ * - کارآموز: هم case.manage.own (پرونده‌های خودش) و هم case.view.assigned (پرونده‌های
+ *   تخصیص‌داده‌شده) دارد — این دو با OR ترکیب می‌شوند، نه اولویت‌بندی یکی روی دیگری
  * (رجوع به PROJECT_CONTEXT §۴ و دستورالعمل نشست: با can() نه شرط دستی روی roleKey)
  */
 export async function listCasesForUser(user: CurrentUser, tenantId: string, filters: CaseFilters = {}) {
@@ -32,12 +33,15 @@ export async function listCasesForUser(user: CurrentUser, tenantId: string, filt
 
   if (await can(user, 'case.view.office')) {
     // سرپرست — کل پرونده‌های دفتر
-  } else if (await can(user, 'case.manage.own')) {
-    where.ownerMembershipId = user.membershipId
-  } else if (await can(user, 'case.view.assigned')) {
-    where.assignedMembershipId = user.membershipId
   } else {
-    return []
+    // کارآموز می‌تواند هم مالک پرونده‌ی خودش باشد (case.manage.own) و هم پرونده‌ای
+    // تخصیص‌داده‌شده ببیند (case.view.assigned) — این دو باید OR شوند، نه اولویت‌بندی
+    // یکی روی دیگری (وگرنه با گرفتن case.manage.own، دید پرونده‌های تخصیصی‌اش را از دست می‌دهد).
+    const visibility: Record<string, unknown>[] = []
+    if (await can(user, 'case.manage.own')) visibility.push({ ownerMembershipId: user.membershipId })
+    if (await can(user, 'case.view.assigned')) visibility.push({ assignedMembershipId: user.membershipId })
+    if (visibility.length === 0) return []
+    where.AND = [{ OR: visibility }]
   }
 
   return db.case.findMany({
@@ -64,8 +68,9 @@ export type CreateCaseInput = {
 }
 
 /**
- * ایجاد پرونده — هم برای وکیل مستقل (case.manage.own) و هم سرپرست (case.assign، چون
- * سرپرست پرونده را می‌سازد و بعد به کارآموز تخصیص می‌دهد؛ رجوع به تست دود پایان اسپرینت).
+ * ایجاد پرونده — برای هر کسی که case.manage.own دارد (وکیل مستقل، کارآموز) و هم سرپرست
+ * (case.assign، چون سرپرست پرونده را می‌سازد و بعد به کارآموز تخصیص می‌دهد؛ رجوع به تست
+ * دود پایان اسپرینت).
  * پرونده همیشه با ownerMembershipId = سازنده ایجاد می‌شود.
  */
 export async function createCase(user: CurrentUser, tenantId: string, input: CreateCaseInput) {

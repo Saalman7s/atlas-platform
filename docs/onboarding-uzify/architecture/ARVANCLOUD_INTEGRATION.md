@@ -1,6 +1,11 @@
-# یکپارچه‌سازی با API آروان‌کلود — بررسی فنی (پیاده‌سازی نشده)
+# یکپارچه‌سازی با API آروان‌کلود — بررسی فنی + پیاده‌سازی
 
-**وضعیت:** فقط تحقیق/مستندسازی. هیچ کدی نوشته نشده. این سند مرجع طراحی برای پیاده‌سازی آینده است.
+**وضعیت:** پیاده‌سازی شد و end-to-end تست شد (۱۴۰۵/۰۶/۰۷، روی محیط تست local — رجوع کن به «محیط تست local» پایین همین سند). کد اصلی:
+- [`apps/aatilis-panel/lib/arvancloud.ts`](../../../apps/aatilis-panel/lib/arvancloud.ts) — کلاینت خام API آروان
+- [`apps/aatilis-panel/lib/domain-connect.ts`](../../../apps/aatilis-panel/lib/domain-connect.ts) — state machine (`startDomainConnection`, `pollDomainConnection`, `bindDomainToSite`)
+- [`apps/aatilis-panel/app/api/sites/[id]/custom-domain/route.ts`](../../../apps/aatilis-panel/app/api/sites/[id]/custom-domain/route.ts) — API عمومی (GET وضعیت + POST شروع اتصال)
+- [`apps/aatilis-panel/services/domain-connect-poller.ts`](../../../apps/aatilis-panel/services/domain-connect-poller.ts) — پولینگ پس‌زمینه (هر اتصال در حال پیشرفت، مستقل از باز بودن تب کاربر)
+- [`apps/aatilis-panel/components/sites/custom-domain-card.tsx`](../../../apps/aatilis-panel/components/sites/custom-domain-card.tsx) — UI در صفحه‌ی جزئیات سایت
 
 **چرا این سند:** در جریان دیباگ UZ-05 (SSL خودکار سایت‌های وردپرسی) مشخص شد ArvanCloud CDN جلوی `panel.uzify.ir` قرار داره و کش لبه‌اش می‌تونه محتوای قدیمی رو حتی بعد از دیپلوی صحیح serve کنه — و برای رفعش نیاز به purge از طریق API آروان بود. همون‌جا این بحث بزرگ‌تر مطرح شد: چون **دامنه‌های سفارشی مشتری هم قراره از طریق آروان‌کلود مدیریت بشن**، باید یکپارچگی کامل با API آروان طراحی و مستند بشه تا بعداً پیاده‌سازی شود.
 
@@ -49,7 +54,7 @@
 |---|---|
 | لیست رکوردها | `GET /domains/{domain}/dns-records` |
 | ساخت رکورد جدید (مثلاً A-Record برای origin) | `POST /domains/{domain}/dns-records` — body شامل `type: "a"`, `name`, `value: [...]`, `ttl`, **`cloud: true/false`** (پروکسی از طریق آروان یا نه) |
-| آپدیت رکورد | `PUT /domains/{domain}/dns-records/{id}` |
+| آپدیت رکورد | `PUT /domains/{domain}/dns-records/{id}` — **نکته‌ی مهم (تأیید شده با تست واقعی):** این PUT کل رکورد رو جایگزین می‌کنه، نه فقط فیلدهای داده‌شده. اگر `type`/`name` رو نفرستی، API به‌جای خطای واضح یه **302 redirect به `/` برمی‌گردونه** که باعث `fetch failed (redirect count exceeded)` تو Node می‌شه — گیج‌کننده و دیباگش وقت‌گیره. همیشه رکورد کامل (`type`, `name`, `value`, `ttl`, `cloud`) بفرست، نه partial. |
 | **تغییر وضعیت "نماد ابر" روی رکورد موجود** | `PUT /domains/{domain}/dns-records/{id}/cloud` — body: `{cloud: true\|false}` — این دقیقاً همون toggle-ای هست که کاربر در پیام خودش بهش اشاره کرد |
 | حذف رکورد | `DELETE /domains/{domain}/dns-records/{id}` |
 
@@ -111,6 +116,23 @@ LIVE                   — سایت از طریق دامنه‌ی سفارشی �
 - **سطح پشتیبانی و تنظیم دستی DNS:** باید مشخص بشه کدوم پلن‌های پشتیبانی شامل «ما DNS رو براتون تنظیم می‌کنیم» می‌شن، و این فرایند (نیاز به گرفتن دسترسی موقت به پنل ثبت‌کننده‌ی دامنه‌ی کاربر) چطور و کجا مستند و تأیید بشه (امنیتی/مسئولیتی).
 - ~~فرمت دقیق هدر Authorization~~ — تأیید شد، بالا مستند شد.
 - ~~Purge cache endpoint جدید~~ — تأیید شد، بالا مستند شد.
+
+## مرحله‌ی ۶: bind کردن دامنه به سایت روی aaPanel (`bind-domain`)
+
+مرحله‌ی `ORIGIN_CONFIGURED → LIVE`. یک دستور جدید به `wp_helper.py` (اسکریپت skill `wordpress_deploy` روی خود سرور aaPanel، نه در این ریپو — رجوع کن به «محیط تست local» پایین) اضافه شد: `bind-domain`، ورودی `{s_id, new_domain, set_primary}`.
+
+به‌جای دستکاری دستی nginx conf، از متد خودِ aaPanel استفاده می‌کنه — دقیقاً همون مسیری که دکمه‌ی «افزودن دامنه» در پنل aaPanel صدا می‌زنه:
+- `panelSite.panelSite().AddDomain(get)` (`/www/server/panel/class/panelSite.py`) — `server_name` رو در nginx conf سایت اضافه می‌کنه، رکورد `domain` رو در دیتابیس پنل ثبت می‌کنه، nginx/apache/OLS رو reload می‌کنه.
+- بعدش گواهی SSL برای `new_domain` با همون الگوی `apply-ssl` موجود (HTTP-01 از طریق `acme_v2` + `panelSite().SetSSL()`) گرفته می‌شه — این مرحله best-effort است؛ اگه fail بشه (مثلاً چون DNS/CDN هنوز واقعاً به این سرور نمی‌رسه) کل عملیات fail نمی‌شه، فقط `ssl_applied: false` برمی‌گرده.
+- اگه `set_primary: true`، از طریق wp-cli مقادیر `siteurl`/`home` وردپرس به دامنه‌ی جدید تغییر می‌کنه.
+
+## محیط تست local (این همون laptop است، نه یک سرور جدا)
+
+**تصمیم صاحب پروژه (۱۴۰۵/۰۶/۰۷):** همین لپ‌تاپ dev، یک نصب aaPanel واقعی و مشابه production داره که مخصوص تست Claude ساخته شده — قبل از هر تغییری روی سرور production واقعی (`193.151.145.132` / `cloud-jump` در `~/.ssh/config`)، باید کامل روی این محیط تست بشه. **کاملاً فضای تستیه، هیچ داده‌ی واقعی مشتری روش نیست، نصب/کانفیگ هرچی لازم باشه آزاده.**
+
+- از داخل کانتینر dev (`atlas-aatilis-panel-dev`)، `SSH_HOST=host.docker.internal` → همین لپ‌تاپ (`saeed@localhost`، پورت ۲۲).
+- `bind-domain`/`apply-ssl`/`switch-litespeed` روی `wp_helper.py` این سرور دستی sync شدن (۱۴۰۵/۰۶/۰۷) — نسخه‌ی مبنا از بکاپ production (`wp_helper.py.bak-20260825175800`) گرفته شد و `cmd_bind_domain` بهش اضافه شد. فایل خود لپ‌تاپ: `/www/server/panel/data/agent/skills/wordpress_deploy/script/wp_helper.py`.
+- **یافته‌ی مهم حین دیباگ:** روی production، دستورهای دستی‌اضافه‌شده به `wp_helper.py` (`apply-ssl`, `switch-litespeed`, `bind-domain`) در جریان همین session **ناپدید شدن** — فایل زنده از ۸۴۶ خط (نسخه‌ی ۲۵ مرداد با apply-ssl+switch-litespeed) به ۷۰۷ خط (نسخه‌ی قدیم‌تر ۲۰ مرداد، بدون هیچ‌کدوم) برگشت، در حالی‌که mtime فایل و بکاپ‌های موجود نشون می‌ده این یه rollback خودکاره (احتمالاً مکانیزم sync/self-heal اسکیل‌های aaPanel که فایل رو در برابر تغییر دستی «تعمیر» می‌کنه)، نه یه edit تصادفی. **یعنی هر سفارشی‌سازی دستی `wp_helper.py` روی production ناپایداره و می‌تونه بی‌خبر برگرده.** قبل از فعال‌کردن `bind-domain` روی production واقعی، این مکانیزم باید شناسایی و یا غیرفعال بشه، یا یک راه دیپلوی پایدارتر (مثلاً یک اسکریپت جدا که خودِ aaPanel بهش دست نمی‌زنه، به‌جای ادیت مستقیم فایل vendor) پیدا بشه. بکاپ‌های production فعلاً دست‌نخورده باقی موندن (`wp_helper.py.bak-*` کنار فایل اصلی).
 
 ## ارتباط با کارهای موجود
 

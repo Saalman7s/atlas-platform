@@ -22,6 +22,11 @@ export type CurrentUser = {
 export async function currentUser(): Promise<CurrentUser | null> {
   const session = await getServerSession(authOptions)
   if (!session?.user?.id) return null
+  // JWT سشن تا ۳۰ روز معتبر می‌ماند؛ اگر کاربر از دیتابیس حذف/ری‌سید شده باشد (مثلاً در dev)
+  // شناسه‌ی داخل توکن دیگر معتبر نیست. بدون این چک، اولین write که userId را FK می‌کند
+  // (مثل ساخت پیش‌نویس رزومه) با PrismaClientKnownRequestError کرش می‌کند.
+  const exists = await db.user.findUnique({ where: { id: session.user.id }, select: { id: true } })
+  if (!exists) return null
   return session.user as unknown as CurrentUser
 }
 

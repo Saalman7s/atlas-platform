@@ -40,9 +40,11 @@ export type Capability =
 
 const CAPABILITIES: Record<RoleKey, Record<Tier, Set<Capability>>> = {
   TRAINEE: {
-    BASIC: new Set(['case.view.assigned', 'session.view', 'checklist.manage', 'lawreference.search']),
+    BASIC: new Set([
+      'case.view.assigned', 'case.manage.own', 'session.view', 'checklist.manage', 'lawreference.search',
+    ]),
     PRO: new Set([
-      'case.view.assigned', 'session.view', 'checklist.manage', 'lawreference.search',
+      'case.view.assigned', 'case.manage.own', 'session.view', 'checklist.manage', 'lawreference.search',
       'case.report.personal', 'barcode.scan', 'voice.note.use',
     ]),
   },
