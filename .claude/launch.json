@@ -53,6 +53,13 @@
     {
       "name": "kalapix",
       "url": "http://localhost:3011"
+    },
+    {
+      "name": "bazaar",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@atlas/bazaar", "dev"],
+      "port": 3007,
+      "autoPort": true
     }
   ]
 }
