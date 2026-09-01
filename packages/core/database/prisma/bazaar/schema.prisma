@@ -147,6 +147,21 @@ model Organization {
   // است تا نصب موجود (تعاونی) رفتارش تغییر نکند.
   cashRoundingStep Int @default(0)
 
+  // ─── دورهٔ جاری فروش (فاز ۱۵، افزودهٔ ۱۴۰۵/۰۶/۱۱) ────────────────────────────
+  // محرک از میدان: در نمایشگاه، اپراتور باید سر **هر فاکتور** نمایشگاه را از کشو
+  // انتخاب می‌کرد وگرنه پنل شرکت پشتیبان اصلاً پر نمی‌شد — چون فهرست شرکت‌ها بدون
+  // exhibitionId خالی برمی‌گردد. سر صندوق شلوغ این کار عملاً انجام نمی‌شد.
+  //
+  // حالا دوره یک بار در /settings تنظیم می‌شود:
+  //   • مقدار NULL  → «فروش عادی»: بدون شرکت پشتیبان، فروش کاملاً معمولی
+  //   • یک نمایشگاه → پنل پشتیبان روی هر فاکتور خودکار فعال است
+  //
+  // پایان نمایشگاه یعنی برگرداندن این به NULL — فروش بدون هیچ تغییر دیگری ادامه
+  // می‌یابد و فقط مشارکت شرکت از مبلغ خارج می‌شود. اپراتور همچنان می‌تواند سر یک
+  // فاکتور خاص دستی تغییرش دهد.
+  activeExhibitionId String?
+  activeExhibition   Exhibition? @relation("ActiveExhibition", fields: [activeExhibitionId], references: [id])
+
   cardReaderTerminals CardReaderTerminal[]
 }
 
@@ -426,6 +441,8 @@ model Exhibition {
   invoices       Invoice[]
   sponsorAgreements    SponsorAgreement[]
   sponsorBeneficiaries SponsorBeneficiary[]
+  // سازمان‌هایی که این نمایشگاه را «دورهٔ جاری» خود گذاشته‌اند
+  activeForOrganizations Organization[] @relation("ActiveExhibition")
 
   @@index([organizationId])
 }

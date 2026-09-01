@@ -45,6 +45,14 @@ const settingsUpdateSchema = z.object({
     .min(0, 'مضرب گرد کردن نمی‌تواند منفی باشد')
     .max(100000, 'مضرب گرد کردن بیش از حد بزرگ است')
     .optional(),
+  // دورهٔ جاری: null یعنی «فروش عادی». رشتهٔ خالی هم به null تبدیل می‌شود چون
+  // <select> مقدار خالی می‌فرستد.
+  activeExhibitionId: z
+    .string()
+    .trim()
+    .transform((v) => (v === '' ? null : v))
+    .nullable()
+    .optional(),
 })
 
 export async function PATCH(req: NextRequest) {
@@ -63,6 +71,16 @@ export async function PATCH(req: NextRequest) {
 
   const parsed = settingsUpdateSchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
+
+  // ⚠️ نمایشگاه باید مال همین سازمان باشد — بدون این چک، یک مدیر می‌توانست با فرستادن
+  // شناسهٔ نمایشگاه سازمان دیگر، فاکتورهایش را به آن ببندد.
+  if (parsed.data.activeExhibitionId) {
+    const exhibition = await db.exhibition.findFirst({
+      where: { id: parsed.data.activeExhibitionId, organizationId: user.organizationId },
+      select: { id: true },
+    })
+    if (!exhibition) return jsonError('نمایشگاه یافت نشد', 422)
+  }
 
   const org = await db.organization.update({
     where: { id: user.organizationId },

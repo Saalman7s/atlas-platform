@@ -30,7 +30,10 @@ import type { InvoiceRow, InvoiceStatus } from './types'
 export default function PosPage() {
   const { items, addItem, addNoBarcodeItem, setQty, removeItem, clear } = useCart()
   const [scanError, setScanError] = useState<string | null>(null)
-  const [exhibitionId, setExhibitionId] = useState<string | null>(null)
+  // ⚠️ `undefined` یعنی «هنوز از تنظیمات پر نشده»، که با `null` («فروش عادی» که
+  // اپراتور عمداً انتخاب کرده) فرق دارد. بدون این تفکیک، افکتِ زیر هر بار انتخاب
+  // دستی اپراتور را با مقدار تنظیمات بازمی‌نوشت.
+  const [exhibitionIdOverride, setExhibitionIdOverride] = useState<string | null | undefined>(undefined)
   const [sponsorCompanyId, setSponsorCompanyId] = useState<string | null>(null)
   const [nationalId, setNationalId] = useState('')
   const [manualDiscount, setManualDiscount] = useState('')
@@ -46,6 +49,12 @@ export default function PosPage() {
   const canApplyManualDiscount = role === 'ADMIN' || role === 'SUPER_ADMIN'
 
   const { settings } = useStoreSettings()
+
+  // دورهٔ جاری فروش از تنظیمات فروشگاه می‌آید — اپراتور دیگر لازم نیست سر هر فاکتور
+  // نمایشگاه را انتخاب کند. انتخاب دستی (اگر انجام شود) بر تنظیمات اولویت دارد و تا
+  // پایان همان فاکتور می‌ماند؛ `clearAfterInvoice` دوباره به تنظیمات برش می‌گرداند.
+  const exhibitionId =
+    exhibitionIdOverride !== undefined ? exhibitionIdOverride : settings.activeExhibitionId
 
   const lookup = useProductLookup()
   const createInvoice = useCreateInvoice()
@@ -81,6 +90,9 @@ export default function PosPage() {
     clear()
     setNationalId('')
     setManualDiscount('')
+    // انتخاب دستی نمایشگاه فقط برای همان فاکتور بود؛ فاکتور بعدی دوباره از دورهٔ
+    // جاریِ تنظیمات پیروی می‌کند تا یک استثنای موردی به‌اشتباه چسبنده نشود.
+    setExhibitionIdOverride(undefined)
     refocusBarcode()
   }
 
@@ -166,7 +178,7 @@ export default function PosPage() {
               split={split}
               showExhibitionPicker={settings.featureExhibition}
               exhibitionId={exhibitionId}
-              onExhibitionChange={setExhibitionId}
+              onExhibitionChange={setExhibitionIdOverride}
               sponsorCompanyId={sponsorCompanyId}
               onSponsorCompanyChange={setSponsorCompanyId}
               nationalId={nationalId}

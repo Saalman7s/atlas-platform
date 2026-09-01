@@ -22,6 +22,17 @@ export interface StoreSettings {
   featureExhibition: boolean
   /** گرد کردن مبلغ نقدی به نزدیک‌ترین مضرب، تومان. ۰ = خاموش */
   cashRoundingStep: number
+  /**
+   * دورهٔ جاری فروش. `null` = فروش عادی بدون شرکت پشتیبان؛ مقدار = آن نمایشگاه روی
+   * هر فاکتور پیش‌فرض است و پنل پشتیبان خودکار فعال می‌شود.
+   *
+   * پیش از این (تا ۱۴۰۵/۰۶/۱۱) اپراتور باید سر **هر فاکتور** نمایشگاه را از کشو
+   * انتخاب می‌کرد وگرنه فهرست شرکت‌های پشتیبان خالی می‌ماند — سر صندوق شلوغ نمایشگاه
+   * عملاً انجام نمی‌شد و شرکتِ تعریف‌شده هیچ‌وقت دیده نمی‌شد.
+   */
+  activeExhibitionId: string | null
+  /** عنوان نمایشگاه جاری، برای نمایش بدون یک fetch جدا */
+  activeExhibitionTitle: string | null
 }
 
 /** ستون‌هایی که از Organization خوانده می‌شوند — یک جا تعریف شده تا select‌ها از هم درنروند */
@@ -35,6 +46,8 @@ export const STORE_SETTINGS_SELECT = {
   featureSponsor: true,
   featureExhibition: true,
   cashRoundingStep: true,
+  activeExhibitionId: true,
+  activeExhibition: { select: { title: true } },
 } as const
 
 type OrganizationSettingsRow = {
@@ -47,6 +60,8 @@ type OrganizationSettingsRow = {
   featureSponsor: boolean
   featureExhibition: boolean
   cashRoundingStep: number
+  activeExhibitionId: string | null
+  activeExhibition: { title: string } | null
 }
 
 export function toStoreSettings(org: OrganizationSettingsRow): StoreSettings {
@@ -60,6 +75,8 @@ export function toStoreSettings(org: OrganizationSettingsRow): StoreSettings {
     featureSponsor: org.featureSponsor,
     featureExhibition: org.featureExhibition,
     cashRoundingStep: org.cashRoundingStep,
+    activeExhibitionId: org.activeExhibitionId,
+    activeExhibitionTitle: org.activeExhibition?.title ?? null,
   }
 }
 
@@ -77,6 +94,10 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   featureSponsor: true,
   featureExhibition: true,
   cashRoundingStep: 0,
+  // ⚠️ پیش‌فرض «فروش عادی» است تا در آن چند صد میلی‌ثانیهٔ اول، فاکتوری به‌اشتباه
+  // به نمایشگاه بسته نشود. مقدار واقعی به‌محض رسیدن تنظیمات جای این را می‌گیرد.
+  activeExhibitionId: null,
+  activeExhibitionTitle: null,
 }
 
 export function storeTitle(settings: StoreSettings): string {

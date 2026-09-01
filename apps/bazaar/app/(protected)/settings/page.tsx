@@ -20,6 +20,7 @@ import {
   ToolbarHeading,
   ToolbarTitle,
 } from '@atlas/ui'
+import { SalesPeriodCard } from './components/sales-period-card'
 import { useStoreSettings } from '@/providers/store-settings-provider'
 import { DEFAULT_RECEIPT_FOOTER, roundCash } from '@/lib/store-settings'
 import { formatToman } from '../products/lib/format'
@@ -35,6 +36,7 @@ interface FormValues {
   featureSponsor: boolean
   featureExhibition: boolean
   cashRoundingStep: string
+  activeExhibitionId: string | null
 }
 
 const ROUNDING_OPTIONS = [0, 500, 1000, 5000]
@@ -53,6 +55,7 @@ export default function SettingsPage() {
       featureSponsor: true,
       featureExhibition: true,
       cashRoundingStep: '0',
+      activeExhibitionId: null,
     },
   })
 
@@ -68,11 +71,13 @@ export default function SettingsPage() {
       featureSponsor: settings.featureSponsor,
       featureExhibition: settings.featureExhibition,
       cashRoundingStep: String(settings.cashRoundingStep),
+      activeExhibitionId: settings.activeExhibitionId,
     })
   }, [isLoading, settings, reset])
 
   const featureSponsor = watch('featureSponsor')
   const featureExhibition = watch('featureExhibition')
+  const activeExhibitionId = watch('activeExhibitionId')
   const roundingStep = parseInt(watch('cashRoundingStep') || '0', 10) || 0
 
   const onSubmit = (values: FormValues) => {
@@ -85,6 +90,7 @@ export default function SettingsPage() {
       featureSponsor: values.featureSponsor,
       featureExhibition: values.featureExhibition,
       cashRoundingStep: parseInt(values.cashRoundingStep || '0', 10) || 0,
+      activeExhibitionId: values.activeExhibitionId,
     }
     update.mutate(payload)
   }
@@ -199,6 +205,15 @@ export default function SettingsPage() {
                 </p>
               )}
             </Card>
+
+            {/* دورهٔ جاری فقط وقتی معنا دارد که ماژول نمایشگاه روشن باشد */}
+            {featureExhibition && (
+              <SalesPeriodCard
+                value={activeExhibitionId}
+                onChange={(id) => setValue('activeExhibitionId', id, { shouldDirty: true })}
+                sponsorEnabled={featureSponsor}
+              />
+            )}
 
             <Card className="p-5 space-y-4">
               <CardHeader className="px-0 pt-0">

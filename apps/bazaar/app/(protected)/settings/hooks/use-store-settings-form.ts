@@ -15,6 +15,8 @@ export interface StoreSettingsPayload {
   featureSponsor: boolean
   featureExhibition: boolean
   cashRoundingStep: number
+  /** دورهٔ جاری فروش — null یعنی «فروش عادی» بدون شرکت پشتیبان */
+  activeExhibitionId: string | null
 }
 
 export function useUpdateStoreSettings() {
