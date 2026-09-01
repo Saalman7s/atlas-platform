@@ -221,6 +221,18 @@ Aatilis Panel از `/home/saeed/projects/panel` به Atlas Platform منتقل �
 - [ ] انتقال منطق reusable به `@aatilis/monitoring`
 - [ ] تست CPU/RAM/Disk و per-site disk
 
+### AAT-14 — Server hardening/security dashboard (پلن آماده، پیاده نشده)
+
+**چرا:** یک incident امنیتی واقعی روی سرور `mail.aatilis.ir` (چند سایت وردپرسی هک‌شده) منجر به یک اسکریپت شبانه‌ی سخت‌سازی/sync/auto-update شد (`/www/scripts/nightly_wp_hardening.py`، مخزن `aatilis_ops`) که فقط از طریق SSH دستی قابل دیدن/کنترله. باید در پنل هم قابل مشاهده، گزارش‌گیری، و اجرای دستی باشه — از جمله یک سوییچ فوری برای «حالت قطعی اینترنت/تحریم» (بلاک دامنه‌های wp.com که سرعت wp-admin رو می‌خوره).
+
+**پلن کامل:** [`features/SERVER_HARDENING.md`](../features/SERVER_HARDENING.md) — معماری، مدل Prisma پیشنهادی، API routeها، UI، و فازبندی (۳ فاز) اونجا نوشته شده.
+
+**پیش‌نیاز خارج از این مخزن:** دو تغییر کوچک روی خود اسکریپت (`hardening-status.json` + آرگومان `--site=`) در مخزن `aatilis_ops` باید قبل از فاز ۱ اضافه بشه — بدون اون‌ها پنل چیزی برای خوندن نداره.
+
+- [ ] فاز ۱: `hardening-status.json` + `--site=` روی اسکریپت، `GET /api/servers/[id]/hardening`، کارت وضعیت در UI (فقط خواندن)
+- [ ] فاز ۲: سوییچ «حالت قطعی اینترنت» (global سرور + override تک‌سایت)
+- [ ] فاز ۳: دکمه‌ی اجرای دستی (کامل/تک‌سایت) + تاریخچه‌ی کامل `HardeningRun` — نیاز به background job چون یک اجرای کامل ~۲۰ دقیقه طول می‌کشه
+
 ## Verification Commands
 
 ```bash

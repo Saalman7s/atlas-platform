@@ -4,11 +4,13 @@
  */
 import { NextResponse } from 'next/server';
 import { startBackgroundSync } from '@/services/monitoring-service';
+import { startDomainConnectPoller } from '@/services/domain-connect-poller';
 
 export const runtime = 'nodejs';
 
 // یک بار در module load اجرا می‌شود
 startBackgroundSync();
+startDomainConnectPoller();
 
 export async function GET() {
   return NextResponse.json({ status: 'ok' });

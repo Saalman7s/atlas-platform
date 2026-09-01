@@ -24,7 +24,7 @@
 
 import { executeSSHCommand, resolvePrivateKey } from '@/lib/ssh-client';
 
-const WP_HELPER_SCRIPT =
+export const WP_HELPER_SCRIPT =
   '/www/server/panel/data/agent/skills/wordpress_deploy/script/wp_helper.py';
 
 export interface ProvisionWordPressInput {
@@ -58,7 +58,7 @@ export interface ProvisionWordPressResult {
   error?: string;
 }
 
-function getSshConfig() {
+export function getSshConfig() {
   const host = process.env.SSH_HOST ?? process.env.DEV_SSH_HOST;
   const username = process.env.SSH_USER ?? process.env.DEV_SSH_USER ?? 'root';
   const port = parseInt(
@@ -79,7 +79,7 @@ function getSshConfig() {
  * خروجی wp_helper.py یک خط لاگ INFO داره و بعدش یک JSON تک‌خطی؛ این تابع
  * فقط اولین JSON object معتبر رو از stdout استخراج می‌کنه.
  */
-function extractJson(stdout: string): unknown {
+export function extractJson(stdout: string): unknown {
   const lines = stdout.split('\n');
   for (const line of lines) {
     const trimmed = line.trim();

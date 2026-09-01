@@ -20,6 +20,12 @@
 # across the 6 services' .buildcache/<service> subdirs over this session).
 .buildcache
 
+# ── Documentation ─────────────────────────────────────────
+# هیچ Dockerfileای docs را COPY نمی‌کند (بررسی شد)، ولی تا ۱۴۰۵/۰۶/۰۹ در context
+# هر build هر اپ فرستاده می‌شد — ۲۷۸ مگ، که ۲۷۰ مگش پروژه‌های نمونهٔ POS در
+# docs/bazaar/templates است. همان کلاس اشکال .buildcache بالا.
+docs
+
 # ── Env files ─────────────────────────────────────────────
 .env*
 !.env.example

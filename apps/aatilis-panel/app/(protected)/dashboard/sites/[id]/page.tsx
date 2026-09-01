@@ -20,6 +20,7 @@ import {
 } from '@atlas/ui';
 import { useSite, useSiteCredentials } from '@/hooks/useAPI';
 import { getSiteDisplayName, getSiteUrl } from '@/lib/site-utils';
+import { CustomDomainCard } from '@/components/sites/custom-domain-card';
 
 const statusLabel = (status: string) => {
   if (status === 'ACTIVE') return 'فعال';
@@ -233,6 +234,8 @@ export default function SiteDetailsPage() {
                   </CardContent>
                 </Card>
               </div>
+
+              <CustomDomainCard siteId={site.id} />
             </>
           )}
         </div>

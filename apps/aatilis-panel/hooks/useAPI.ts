@@ -447,3 +447,63 @@ export function useSendSMS() {
     },
   });
 }
+
+// ============ CUSTOM DOMAIN (ArvanCloud CDN) HOOKS ============
+
+export type CdnStatus =
+  | 'NOT_CONNECTED'
+  | 'CDN_REGISTERED'
+  | 'CDN_ACTIVE'
+  | 'ORIGIN_CONFIGURED'
+  | 'LIVE'
+  | 'FAILED';
+
+export interface CustomDomainConnection {
+  id: string;
+  domain: string;
+  cdnStatus: CdnStatus;
+  nsRecords: string[] | null;
+  currentNs: string[] | null;
+  dnsCloud: boolean | null;
+  cdnCheckedAt: string | null;
+  cdnFailureReason: string | null;
+}
+
+// در حالت‌های میانی (نه LIVE، نه FAILED) هر بار GET خودش یک قدم state machine
+// را جلو می‌برد (سمت سرور)، پس polling دوره‌ای هم UI را به‌روز نگه می‌دارد و هم
+// پیشرفت واقعی اتصال را trigger می‌کند - نیازی به cron جدا در کلاینت نیست.
+export function useCustomDomainConnection(siteId: string | null) {
+  return useQuery({
+    queryKey: ['custom-domain', siteId],
+    queryFn: async () => {
+      const res = await fetch(`/api/sites/${siteId}/custom-domain`);
+      if (!res.ok) throw new Error('خطا در دریافت وضعیت اتصال دامنه');
+      return res.json() as Promise<{ connection: CustomDomainConnection | null }>;
+    },
+    enabled: !!siteId,
+    refetchInterval: (query) => {
+      const status = query.state.data?.connection?.cdnStatus;
+      if (!status || status === 'LIVE' || status === 'FAILED') return false;
+      return 15000;
+    },
+  });
+}
+
+export function useStartCustomDomain(siteId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (domain: string) => {
+      const res = await fetch(`/api/sites/${siteId}/custom-domain`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ domain }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'خطا در شروع اتصال دامنه');
+      return json;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['custom-domain', siteId] });
+    },
+  });
+}
