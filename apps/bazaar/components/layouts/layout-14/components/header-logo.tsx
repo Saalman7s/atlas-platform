@@ -1,6 +1,7 @@
 // Source: vendor/metronic/metronic-tailwind-react-starter-kit/components/layouts/layout-14/components/header-logo.tsx
 // انحراف عمدی (به درخواست سعید): team dropdown حذف شده (TODO)؛ لوگوی «ب» دیگر در
-// جعبهٔ جدا با border/bg-muted نیست — کنار عنوان فروشگاه، در یک ردیف
+// جعبهٔ جدا با border/bg-muted نیست — کنار عنوان فروشگاه، در یک ردیف؛ خط جداکنندهٔ
+// عمودی بین این بلوک و منوی هدر هم حذف شد
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -31,7 +32,7 @@ export function HeaderLogo() {
   }, [pathname]);
 
   return (
-    <div className="flex items-center gap-2 lg:w-(--sidebar-width) px-4 border-e border-border">
+    <div className="flex items-center gap-2 lg:w-(--sidebar-width) px-4">
       {/* موبایل: دکمهٔ باز کردن sheet سایدبار */}
       {isMobile && (
         <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
