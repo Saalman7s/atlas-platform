@@ -4,7 +4,7 @@ import { db } from '@/lib/db'
 import { normalizeBarcode, normalizePersianText } from '@atlas/persian-text'
 import { generateSku } from '@/lib/generate-sku'
 import { productApiSchema } from '../../(protected)/products/lib/validation'
-import { getOrgFilter, jsonError, requireAdmin, requireSession } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireSession, requireStaff } from '@/lib/api-helpers'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  const deny = requireAdmin(user)
+  const deny = requireStaff(user)
   if (deny) return deny
 
   // مرز چندمستأجری: organizationId همیشه از سشن می‌آید، هرگز از بدنهٔ درخواست

@@ -34,7 +34,8 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'محصولات', path: '/products', icon: 'category', primary: true },
   { title: 'تخصیص بارکد', path: '/barcode-assign', icon: 'barcode', group: 'کالا' },
   { title: 'ثبت سریع هایپرمارکت', path: '/products/hypermarket-quick-add', icon: 'basket', group: 'کالا' },
-  { title: 'ورود از فاکتور', path: '/import', icon: 'file-up', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
+  // ۱۴۰۵/۰۶/۱۱ به تصمیم سعید: import فاکتور برای اپراتور هم باز شد (roles حذف شد)
+  { title: 'ورود از فاکتور', path: '/import', icon: 'file-up', group: 'کالا' },
   { title: 'دسته‌بندی‌ها', path: '/categories', icon: 'row-horizontal', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   { title: 'برندها', path: '/brands', icon: 'tag', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   { title: 'شرکای پشتیبان', path: '/sponsors', icon: 'bank', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'sponsor', group: 'مالی' },

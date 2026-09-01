@@ -3,6 +3,20 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { CartItem, NoBarcodeProduct, ProductLookupResult } from '../types'
 
+/**
+ * ⚠️ ترتیب سبد: تازه‌ترین کالا **بالای** فهرست است (۱۴۰۵/۰۶/۱۱).
+ *
+ * محرک از میدان: سر صندوق، هر اسکن ردیف را ته فهرست اضافه می‌کرد. با سبد بلند،
+ * چیزی که همین الان اسکن شده زیر خط دید می‌افتاد و اپراتور برای اطمینان از درست
+ * خوانده‌شدنش باید اسکرول می‌کرد.
+ *
+ * همین منطق برای اسکن دوبارهٔ کالای موجود هم اعمال می‌شود: ردیف با تعداد به‌روزشده
+ * به بالا می‌آید، نه اینکه سر جای قدیمی‌اش زیاد شود. معیار «آخرین چیزی که لمس شد
+ * بالاست» است، نه «آخرین چیزی که تازه بود».
+ *
+ * ترتیب نمایش و ترتیب داده عمداً یکی نگه داشته شده‌اند — فیش هم به همان ترتیبی چاپ
+ * می‌شود که اپراتور روی صفحه دید، پس هنگام تطبیق فیش با صفحه سردرگمی پیش نمی‌آید.
+ */
 export function useCart() {
   const [items, setItems] = useState<CartItem[]>([])
 
@@ -13,12 +27,11 @@ export function useCart() {
     setItems((prev) => {
       const idx = prev.findIndex((i) => i.productId === product.productId)
       if (idx >= 0) {
-        const next = [...prev]
-        next[idx] = { ...next[idx], qty: next[idx].qty + qtyToAdd }
-        return next
+        // ردیف موجود: تعداد زیاد می‌شود و ردیف به بالای فهرست می‌آید
+        const updated = { ...prev[idx], qty: prev[idx].qty + qtyToAdd }
+        return [updated, ...prev.slice(0, idx), ...prev.slice(idx + 1)]
       }
       return [
-        ...prev,
         {
           productId: product.productId,
           productName: product.name,
@@ -29,6 +42,7 @@ export function useCart() {
           barcodeScanned: product.barcodeScanned,
           discountPercent: product.discountPercent,
         },
+        ...prev,
       ]
     })
   }, [])
@@ -38,12 +52,10 @@ export function useCart() {
     setItems((prev) => {
       const idx = prev.findIndex((i) => i.productId === product.id)
       if (idx >= 0) {
-        const next = [...prev]
-        next[idx] = { ...next[idx], qty: next[idx].qty + 1 }
-        return next
+        const updated = { ...prev[idx], qty: prev[idx].qty + 1 }
+        return [updated, ...prev.slice(0, idx), ...prev.slice(idx + 1)]
       }
       return [
-        ...prev,
         {
           productId: product.id,
           productName: product.name,
@@ -54,6 +66,7 @@ export function useCart() {
           barcodeScanned: null,
           discountPercent: product.discountPercent,
         },
+        ...prev,
       ]
     })
   }, [])

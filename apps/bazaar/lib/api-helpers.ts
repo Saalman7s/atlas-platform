@@ -55,6 +55,27 @@ export function requireAdmin(user: ApiUser): ReturnType<typeof jsonError> | null
 }
 
 /**
+ * هر کاربر کارمندِ فروشگاه — OPERATOR، ADMIN یا SUPER_ADMIN.
+ *
+ * ۱۴۰۵/۰۶/۱۱ به تصمیم سعید: افزودن و ویرایش محصول و import فاکتور PDF از انحصار
+ * مدیر درآمد و به اپراتور هم داده شد. جدول فاز ۶
+ * (docs/bazaar/features/users-and-permissions.md) به‌روز شد.
+ *
+ * ⚠️ عمداً یک helper نام‌دار است، نه «حذف کردن نگهبان». اگر فردا نقش تازه‌ای اضافه
+ * شود (مثلاً VIEWER فقط-خواندنی)، نبودِ چک یعنی آن نقش هم بی‌سر‌و‌صدا اجازه پیدا
+ * می‌کرد؛ این‌طوری فهرست مجاز صریح و قابل grep است.
+ *
+ * این‌ها همچنان فقط مدیر می‌توانند: حذف محصول، ابطال فاکتور و مرجوعی، تغییر
+ * دسته/برند، گزارش تسویه، و مدیریت کاربر.
+ */
+export function requireStaff(user: ApiUser): ReturnType<typeof jsonError> | null {
+  if (user.role !== 'OPERATOR' && user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
+    return jsonError('دسترسی ممنوع', 403)
+  }
+  return null
+}
+
+/**
  * فقط SUPER_ADMIN مجاز است.
  */
 export function requireSuperAdmin(user: ApiUser): ReturnType<typeof jsonError> | null {
