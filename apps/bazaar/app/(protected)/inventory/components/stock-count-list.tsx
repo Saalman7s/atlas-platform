@@ -3,7 +3,25 @@
 
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import { Badge, Button, Card, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea } from '@atlas/ui'
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardHeading,
+  CardTitle,
+  CardToolbar,
+  Input,
+  ListToolbar,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea,
+} from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { useDebouncedSearch } from '../../products/hooks/use-debounced-search'
 import { useSupplierOptions } from '../../products/hooks/use-products'
@@ -68,14 +86,18 @@ export function StockCountList() {
 
   return (
     <div className="space-y-4">
-      <Card className="p-4 space-y-3">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <Input
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-            placeholder="جستجو: نام کالا"
-            className="w-full sm:w-64"
+      {/* Source: vendor/metronic/metronic-tailwind-react-concepts/app/store-inventory/tables/current-stock.tsx
+          یک کارت واحد: CardHeader (فیلترها) + CardContent (جدول/کارت‌ها) + CardFooter (صفحه‌بندی).
+          پیش از این فیلترها یک کارت جدا بالای کارت جدول بودند که الگوی Metronic نیست. */}
+      <Card>
+        <CardHeader className="flex-wrap gap-3 py-3.5">
+          <ListToolbar
+            search={search}
+            onSearch={(value) => { setSearch(value); setPage(1) }}
+            searchPlaceholder="جستجو: نام کالا"
+            searchClassName="ps-9 w-full sm:w-64"
           />
+          <CardToolbar className="flex flex-col sm:flex-row gap-3">
           <Select value={categoryId} onValueChange={(v) => { setCategoryId(v); setPage(1) }}>
             <SelectTrigger className="w-full sm:w-48">
               <SelectValue placeholder="همهٔ دسته‌بندی‌ها" />
@@ -98,10 +120,10 @@ export function StockCountList() {
               ))}
             </SelectContent>
           </Select>
-        </div>
-      </Card>
+          </CardToolbar>
+        </CardHeader>
 
-      <Card className="p-4 space-y-3">
+        <CardContent className="space-y-3">
         {isLoading ? (
           <p className="text-sm text-muted-foreground">در حال بارگذاری...</p>
         ) : items.length === 0 ? (
@@ -196,20 +218,27 @@ export function StockCountList() {
               })}
             </div>
 
-            {totalPages > 1 && (
-              <div className="flex items-center justify-center gap-2 pt-2">
-                <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>قبلی</Button>
-                <span className="text-xs text-muted-foreground">صفحهٔ {page} از {totalPages}</span>
-                <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>بعدی</Button>
-              </div>
-            )}
           </>
+        )}
+        </CardContent>
+
+        {totalPages > 1 && (
+          <CardFooter className="justify-center gap-2">
+            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>قبلی</Button>
+            <span className="text-xs text-muted-foreground">صفحهٔ {page} از {totalPages}</span>
+            <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>بعدی</Button>
+          </CardFooter>
         )}
       </Card>
 
       {pendingItems.length > 0 && (
-        <Card className="p-4 space-y-3">
-          <p className="text-sm font-medium">{pendingItems.length} کالا اختلاف موجودی دارد</p>
+        <Card>
+          <CardHeader>
+            <CardHeading>
+              <CardTitle>{pendingItems.length} کالا اختلاف موجودی دارد</CardTitle>
+            </CardHeading>
+          </CardHeader>
+          <CardContent className="space-y-3">
           <div>
             <label className="text-sm text-muted-foreground block mb-1">توضیح اصلاح (اجباری)</label>
             <Textarea
@@ -226,6 +255,7 @@ export function StockCountList() {
           >
             {submitAdjustment.isPending ? 'در حال ثبت...' : `ثبت اصلاح (${pendingItems.length} کالا)`}
           </Button>
+          </CardContent>
         </Card>
       )}
     </div>

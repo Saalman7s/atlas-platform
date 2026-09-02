@@ -39,6 +39,9 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'دسته‌بندی‌ها', path: '/categories', icon: 'row-horizontal', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   { title: 'برندها', path: '/brands', icon: 'tag', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   { title: 'شرکای پشتیبان', path: '/sponsors', icon: 'bank', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'sponsor', group: 'مالی' },
+  // ۱۴۰۵/۰۶/۱۲: انتخابگر نمایشگاه از صفحهٔ فروش برداشته شد (دورهٔ جاری از تنظیمات می‌آید)،
+  // پس مدیریت نمایشگاه‌ها به صفحهٔ خودش آمد — کنار «شرکای پشتیبان»، با همان گیت feature
+  { title: 'نمایشگاه‌ها', path: '/exhibitions', icon: 'calendar', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'exhibition', group: 'مالی' },
   { title: 'تسویه با پشتیبان', path: '/settlement', icon: 'receipt-square', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'sponsor', group: 'مالی' },
   { title: 'تسویه با تأمین‌کننده', path: '/settlement/suppliers', icon: 'wallet', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالی' },
   { title: 'مرجوعی و ابطال', path: '/returns', icon: 'arrow-circle-left', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'فروش' },

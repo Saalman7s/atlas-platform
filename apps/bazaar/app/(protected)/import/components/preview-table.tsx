@@ -1,4 +1,4 @@
-// Source: apps/bazaar/app/pos/components/cart-table.tsx (الگوی دو رندرر از یک state)
+// Source: apps/bazaar/app/(protected)/pos/components/cart-items.tsx (الگوی رندر از یک state)
 'use client'
 
 import {

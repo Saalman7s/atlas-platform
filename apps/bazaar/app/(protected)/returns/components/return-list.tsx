@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Badge, Card, CardFooter, CardTable, DataGrid, DataGridPagination, DataGridTable, EmptyState, ListToolbar, ScrollArea, ScrollBar, Skeleton } from '@atlas/ui'
+import { Badge, Card, CardFooter, CardHeader, CardTable, DataGrid, DataGridPagination, DataGridTable, EmptyState, ListToolbar, ScrollArea, ScrollBar, Skeleton } from '@atlas/ui'
 import { ColumnDef, PaginationState, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import { DataGridColumnHeader } from '@atlas/ui'
 import { toJalali } from '@atlas/persian-date'
@@ -97,17 +97,23 @@ export function ReturnList() {
 
   return (
     <DataGrid table={table} recordCount={total} isLoading={query.isFetching}>
-      <div className="space-y-4">
-        <ListToolbar
-          search={search}
-          onSearch={setSearch}
-          searchPlaceholder="جستجو: شماره یا نام مشتری"
-          searchClassName="ps-9 w-full sm:w-72"
-        />
+      {/* Source: vendor/metronic/metronic-tailwind-react-concepts/app/store-inventory/tables/order-list.tsx
+          یک کارت واحد: CardHeader (نوار ابزار) + CardTable + CardFooter — نه نوار جدا بالای کارت */}
+      <Card>
+        <CardHeader className="py-3.5 flex-nowrap">
+          <ListToolbar
+            search={search}
+            onSearch={setSearch}
+            searchPlaceholder="جستجو: شماره یا نام مشتری"
+            searchClassName="ps-9 w-full sm:w-72"
+          />
+        </CardHeader>
         {filteredItems.length === 0 ? (
-          <EmptyState title="مرجوعی‌ای یافت نشد" description="با دکمهٔ «مرجوعی جدید» اولین مرجوعی را ثبت کنید." illustration="1" />
+          <div className="p-4">
+            <EmptyState title="مرجوعی‌ای یافت نشد" description="با دکمهٔ «مرجوعی جدید» اولین مرجوعی را ثبت کنید." illustration="1" />
+          </div>
         ) : (
-          <Card>
+          <>
             <CardTable>
               <ScrollArea>
                 <DataGridTable />
@@ -117,9 +123,9 @@ export function ReturnList() {
             <CardFooter>
               <DataGridPagination />
             </CardFooter>
-          </Card>
+          </>
         )}
-      </div>
+      </Card>
     </DataGrid>
   )
 }

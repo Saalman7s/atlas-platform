@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
+import { ensureOpenShift } from '@/lib/shift/ensure-open-shift'
 
 const paymentRowSchema = z.object({
   method:      z.enum(['CASH', 'CARD_READER', 'CARD_TRANSFER']),
@@ -45,11 +46,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!invoice || invoice.organizationId !== organizationId) return jsonError('فاکتور یافت نشد', 404)
   if (invoice.status !== 'CONFIRMED') return jsonError('فقط فاکتور تأییدشده پرداخت می‌پذیرد', 422)
 
-  // قید: شیفت باز لازم است
-  const activeShift = await db.shift.findFirst({
-    where: { openedById: user.id, organizationId, status: 'OPEN' },
-  })
-  if (!activeShift) return jsonError('برای ثبت پرداخت باید شیفت باز داشته باشید', 422)
+  // شیفت خودکار است (۱۴۰۵/۰۶/۱۲): اگر باز نبود همین‌جا باز می‌شود و شیفت جامانده از
+  // روز قبل در پایان روزِ خودش بسته می‌شود. پرداخت دیگر به‌خاطر نبودِ شیفت رد نمی‌شود —
+  // سر صندوق، رد کردن پول مشتری بدترین حالت ممکن است.
+  const activeShift = await db.$transaction((tx) =>
+    ensureOpenShift(tx, { organizationId, userId: user.id }),
+  )
 
   // جلوگیری از پرداخت دوگانه
   const existing = await db.payment.count({ where: { invoiceId: id, status: 'SUCCESS' } })

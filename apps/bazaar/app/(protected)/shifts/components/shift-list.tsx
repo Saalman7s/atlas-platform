@@ -1,7 +1,20 @@
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/store-admin/dashboard/components/sales-activity.tsx
+//         (نگاشت فاز ۱۶ برای صفحهٔ شیفت‌ها) + آناتومی کارت Metronic:
+//         Card > CardHeader/CardHeading/CardTitle + CardTable | CardContent
 'use client'
 
 import { Fragment, useState } from 'react'
-import { Card, KeenIcon } from '@atlas/ui'
+import {
+  Badge,
+  Card,
+  CardContent,
+  CardHeader,
+  CardHeading,
+  CardTable,
+  CardTitle,
+  EmptyState,
+  KeenIcon,
+} from '@atlas/ui'
 import { useShifts } from '../hooks/use-shifts'
 import { ShiftReport } from './shift-report'
 import { formatToman } from '../../products/lib/format'
@@ -18,12 +31,27 @@ export function ShiftList() {
   if (isLoading) return <p className="text-sm text-muted-foreground">در حال بارگذاری...</p>
 
   const items: ShiftRow[] = data?.data?.items ?? []
-  if (items.length === 0) return <p className="text-sm text-muted-foreground">هیچ شیفتی ثبت نشده است.</p>
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        title="هیچ شیفتی ثبت نشده"
+        description="شیفت با اولین فاکتور هر روز خودکار باز می‌شود"
+        illustration="1"
+      />
+    )
+  }
 
   return (
-    <div className="space-y-3">
+    <Card>
+      <CardHeader>
+        <CardHeading>
+          <CardTitle>شیفت‌ها</CardTitle>
+          <Badge variant="secondary" appearance="light" size="sm">{items.length}</Badge>
+        </CardHeading>
+      </CardHeader>
+
       {/* دسکتاپ: جدول */}
-      <div className="hidden md:block overflow-x-auto">
+      <CardTable className="hidden md:grid overflow-x-auto">
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b text-muted-foreground text-start">
@@ -70,10 +98,10 @@ export function ShiftList() {
             ))}
           </tbody>
         </table>
-      </div>
+      </CardTable>
 
       {/* موبایل: کارت */}
-      <div className="md:hidden space-y-2">
+      <CardContent className="md:hidden space-y-2">
         {items.map((s) => (
           <Card
             key={s.id}
@@ -102,7 +130,7 @@ export function ShiftList() {
             )}
           </Card>
         ))}
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   )
 }

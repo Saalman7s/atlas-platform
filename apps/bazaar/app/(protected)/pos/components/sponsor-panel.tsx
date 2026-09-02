@@ -1,16 +1,35 @@
-// جریان کاربر بند ب-۵ فاز ۳ + پیوست ۱ بند ۱-۴ (بازنویسی ۱۴۰۵/۰۶/۰۷): انتخاب نمایشگاه →
-// (اگر قرارداد فعالی داشت) کد ملی/پرسنلی اختیاری → تفکیک اقلام مشمول/سایر، تخفیف فروشگاه،
-// سهم شرکت، و باقیماندهٔ اعتبار — پیش از تأیید و به‌محض واردکردن کد ملی، نه فقط موقع تأیید.
+// کارت «مشتری» صفحهٔ فروش — پیوست ۱ بند ۱-۴: کد ملی اختیاری → تفکیک اقلام مشمول/سایر،
+// تخفیف فروشگاه، سهم شرکت، و باقیماندهٔ اعتبار — پیش از تأیید و به‌محض واردکردن کد ملی،
+// نه فقط موقع تأیید.
 //
 // ۱۴۰۵/۰۶/۰۹: خودِ محاسبه از این‌جا به `hooks/use-sponsor-split.ts` منتقل شد تا کارت جمع
 // فاکتور هم به همان اعداد دسترسی داشته باشد. این کامپوننت حالا فقط نمایشی است. عدد نهایی
 // و مصرف واقعی سقف همچنان فقط داخل تراکنش ثبت فاکتور، زیر قفل هم‌زمانی، دوباره محاسبه می‌شود.
+//
+// ۱۴۰۵/۰۶/۱۲ — سه تغییر، همه از بازخورد سعید:
+//  ۱) «هر کاراکتری که در کد ملی می‌زنی کل UI تکان می‌خورد»: استعلام فقط با کد ۱۰رقمیِ
+//     کامل انجام می‌شود (`use-pos.ts`)، پس بلوک‌های شرطی سر هر کلید ظاهر/ناپدید نمی‌شوند.
+//  ۲) «فهمش مشکله»: عبارت‌های کارت اعتبار ساده شدند و ردیف پررنگ حالا سهم شرکت در همین
+//     فاکتور است — نه درصدی از باقیماندهٔ سقف، که عدد بی‌مصرفی بود و گیج می‌کرد.
+//  ۳) «در حالت عادی این عدد و رقم‌ها اذیت‌کننده است»: کارت اعتبار و تفکیک اقلام رفتند
+//     داخل یک بازشوی بستهٔ پیش‌فرض. فقط هشدار رقم کنترلی بیرون ماند، چون اپراتور باید
+//     بدون بازکردن چیزی بفهمد کد را اشتباه زده.
+//  ۴) انتخابگر نمایشگاه کلاً حذف شد: «بدون کد ملی عادی می‌شود، با کد ملی نمایشگاهی» —
+//     پس دورهٔ جاری فقط از تنظیمات فروشگاه می‌آید و اپراتور سر صندوق چیزی انتخاب نمی‌کند.
+//     مدیریت خودِ نمایشگاه‌ها رفت به `/exhibitions`. کد ملی آمد بالا و زیرش شمارهٔ موبایل
+//     مشتری اضافه شد (`Invoice.customerPhone` از قبل در اسکیما و API بود، فقط UI نداشت).
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Badge,
   Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
   Input,
   KeenIcon,
   Label,
@@ -26,34 +45,52 @@ import { isValidIranianNationalId } from '@/lib/national-id'
 // نگهبان (sentinel) دارد و در onChange دوباره به null نگاشت می‌شود
 const NONE_SPONSOR = '__none__'
 import { formatToman } from '../../products/lib/format'
-import { ExhibitionPicker } from './exhibition-picker'
 import type { CartTotals } from '@/lib/pricing/compute-cart-totals'
 import type { SponsorSplitPreview } from '../hooks/use-sponsor-split'
+
+/** طول کد ملی که استعلام با آن انجام می‌شود — با `use-pos.ts` یکی است */
+const LOOKUP_MIN_LENGTH = 10
 
 interface SponsorPanelProps {
   totals: CartTotals
   split: SponsorSplitPreview
-  showExhibitionPicker: boolean
+  /** برای افکتِ انتخاب خودکار شرکت پشتیبان — از تنظیمات فروشگاه می‌آید، نه از انتخاب اپراتور */
   exhibitionId: string | null
-  onExhibitionChange: (id: string | null) => void
   sponsorCompanyId: string | null
   onSponsorCompanyChange: (id: string | null) => void
   nationalId: string
   onNationalIdChange: (value: string) => void
+  customerPhone: string
+  onCustomerPhoneChange: (value: string) => void
+}
+
+/** ردیف «برچسب … عدد» — تکرارش در چند جای این پنل بود، یک بار نوشته شد */
+function DetailRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className={strong ? 'text-sm text-mono font-medium' : 'text-sm text-secondary-foreground'}>
+        {label}
+      </span>
+      <span className={`font-mono text-sm ${strong ? 'font-semibold text-mono' : 'text-foreground'}`}>
+        {value}
+      </span>
+    </div>
+  )
 }
 
 export function SponsorPanel({
   totals,
   split,
-  showExhibitionPicker,
   exhibitionId,
-  onExhibitionChange,
   sponsorCompanyId,
   onSponsorCompanyChange,
   nationalId,
   onNationalIdChange,
+  customerPhone,
+  onCustomerPhoneChange,
 }: SponsorPanelProps) {
   const { active, selected, lookup } = split
+  const [detailsOpen, setDetailsOpen] = useState(false)
 
   // اگر دقیقاً یک شرکت پشتیبان فعال برای این نمایشگاه بود، خودکار انتخاب شود — اپراتور
   // معمولاً نیازی به انتخاب دستی ندارد چون در عمل یک نمایشگاه معمولاً یک اسپانسر دارد
@@ -68,127 +105,164 @@ export function SponsorPanel({
   }, [active.length, exhibitionId])
 
   const trimmedNationalId = nationalId.trim()
-  const nationalIdLooksValid = trimmedNationalId === '' || isValidIranianNationalId(trimmedNationalId)
+  const isComplete = trimmedNationalId.length >= LOOKUP_MIN_LENGTH
+  // ⚠️ اعتبارسنجی فقط روی کد کامل — با کد نیمه‌تمام همیشه «نامعتبر» است و هشدارش
+  // بی‌خود سر هر کلید بالا و پایین می‌رفت
+  const showChecksumWarning = isComplete && !isValidIranianNationalId(trimmedNationalId)
   const planUsed = split.sponsorAmount > 0
+  const hasDetails = Boolean(selected) || totals.subtotal > 0
 
   return (
-    <Card className="p-4 space-y-3">
-      {showExhibitionPicker && (
-        <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">نمایشگاه</Label>
-          <ExhibitionPicker value={exhibitionId} onChange={onExhibitionChange} />
-        </div>
-      )}
+    <Card>
+      <CardHeader className="px-5">
+        <CardTitle>مشتری</CardTitle>
+      </CardHeader>
 
-      {exhibitionId && active.length > 1 && (
-        <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">شرکت پشتیبان</Label>
-          <Select
-            value={sponsorCompanyId ?? NONE_SPONSOR}
-            onValueChange={(v) => onSponsorCompanyChange(v === NONE_SPONSOR ? null : v)}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="بدون شرکت پشتیبان" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE_SPONSOR}>بدون شرکت پشتیبان</SelectItem>
-              {active.map((i) => (
-                <SelectItem key={i.sponsorCompanyId} value={i.sponsorCompanyId}>
-                  {i.sponsorCompanyName}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
-
-      {selected && (
-        <>
-          <div className="flex items-center gap-2">
-            <Badge variant="info" appearance="light" size="sm">{selected.sponsorCompanyName}</Badge>
-          </div>
-
+      <CardContent className="px-5 py-4 space-y-4">
+        {selected && (
           <div className="space-y-1.5">
-            <Label htmlFor="pos-national-id" className="text-xs text-muted-foreground">
-              کد ملی یا کد پرسنلی مشتری (اختیاری)
+            {/* TODO: نشان نام شرکت پشتیبان کنار این برچسب بود؛ به درخواست سعید
+                (۱۴۰۵/۰۶/۱۲) برداشته شد — نامش در همان کارت جمع فاکتور، روی ردیف
+                «سهم …»، دیده می‌شود:
+                <Badge variant="info" appearance="light" size="sm">{selected.sponsorCompanyName}</Badge> */}
+            <Label htmlFor="pos-national-id" className="text-xs text-secondary-foreground">
+              کد ملی (اختیاری)
             </Label>
             <Input
               id="pos-national-id"
               dir="ltr"
+              inputMode="numeric"
+              className="font-mono"
               placeholder="بدون آن فاکتور عادی است"
               value={nationalId}
               onChange={(e) => onNationalIdChange(e.target.value)}
             />
-            {!nationalIdLooksValid && (
-              <p className="text-xs text-warning flex items-center gap-1">
-                <KeenIcon icon="information-2" className="size-3.5" />
-                رقم کنترلی این کد ملی درست به‌نظر نمی‌رسد — اگر کد پرسنلی است مشکلی نیست
-              </p>
-            )}
           </div>
+        )}
 
-          {trimmedNationalId && lookup.isLoading && (
-            <p className="text-xs text-muted-foreground">در حال بررسی سقف...</p>
-          )}
+        <div className="space-y-1.5">
+          <Label htmlFor="pos-customer-phone" className="text-xs text-secondary-foreground">
+            شمارهٔ موبایل مشتری (اختیاری)
+          </Label>
+          <Input
+            id="pos-customer-phone"
+            dir="ltr"
+            type="tel"
+            inputMode="numeric"
+            autoComplete="off"
+            className="font-mono"
+            placeholder="۰۹…"
+            value={customerPhone}
+            onChange={(e) => onCustomerPhoneChange(e.target.value)}
+          />
+        </div>
 
-          {/* اعتبار این کد ملی — بند ۱-۴: هم به‌محض واردکردن کد ملی، هم پیش از تأیید */}
-          {trimmedNationalId && lookup.data && (
-            <div className="rounded-md border border-border p-3 space-y-1 text-sm">
-              <p className="text-xs font-medium text-muted-foreground">
-                اعتبار این کد ملی {lookup.data.fullName && `· ${lookup.data.fullName}`}
-              </p>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">مصرف‌شده تا کنون</span>
-                <span className="font-mono">
-                  {formatToman(lookup.data.usedCeiling)} از {formatToman(lookup.data.terms.ceilingPerPerson)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">با این فاکتور</span>
-                <span className="font-mono">{formatToman(split.eligibleAmount)}</span>
-              </div>
-              <div className="flex items-center justify-between font-medium">
-                <span>باقیمانده</span>
-                <span className="font-mono">
-                  {formatToman(split.remainingCeiling)}
-                  {' '}
-                  (سهم شرکت: {formatToman(Math.round((selected.companyPercent / 100) * split.remainingCeiling))})
-                </span>
-              </div>
-              {split.excessAmount > 0 && (
-                <p className="text-xs text-warning flex items-center gap-1 pt-1">
-                  <KeenIcon icon="information-2" className="size-3.5" />
-                  {formatToman(split.excessAmount)} از اقلام مشمول طرح، مازاد بر سقف است — مشتری خودش می‌پردازد
-                </p>
+        {exhibitionId && active.length > 1 && (
+          <div className="space-y-1.5">
+            <Label className="text-xs text-secondary-foreground">شرکت پشتیبان</Label>
+            <Select
+              value={sponsorCompanyId ?? NONE_SPONSOR}
+              onValueChange={(v) => onSponsorCompanyChange(v === NONE_SPONSOR ? null : v)}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="بدون شرکت پشتیبان" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE_SPONSOR}>بدون شرکت پشتیبان</SelectItem>
+                {active.map((i) => (
+                  <SelectItem key={i.sponsorCompanyId} value={i.sponsorCompanyId}>
+                    {i.sponsorCompanyName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+
+        {/* بیرون از بازشو: اپراتور باید بی‌آنکه چیزی باز کند بفهمد کد را اشتباه زده */}
+        {showChecksumWarning && (
+          <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/5 p-3">
+            <KeenIcon icon="information-2" className="size-4 shrink-0 mt-0.5 text-warning" />
+            <p className="text-xs text-warning">
+              رقم کنترلی این کد ملی درست به‌نظر نمی‌رسد — دوباره بررسی کنید
+            </p>
+          </div>
+        )}
+
+        {hasDetails && (
+          <Collapsible open={detailsOpen} onOpenChange={setDetailsOpen}>
+            <CollapsibleTrigger className="flex w-full items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-start transition-colors hover:bg-accent/50">
+              <span className="text-xs font-medium text-secondary-foreground">
+                مانده اعتبار و تفکیک اقلام
+              </span>
+              <KeenIcon
+                icon={detailsOpen ? 'up' : 'down'}
+                className="size-3 shrink-0 text-muted-foreground"
+              />
+            </CollapsibleTrigger>
+
+            <CollapsibleContent className="space-y-3 pt-3">
+              {/* اعتبار این کد ملی — بند ۱-۴: هم به‌محض واردکردن کد ملی، هم پیش از تأیید */}
+              {selected &&
+                (lookup.isLoading ? (
+                  <div className="flex items-center gap-2 rounded-lg border border-border p-3">
+                    <span
+                      aria-hidden
+                      className="size-3.5 rounded-full border-2 border-muted-foreground/30 border-t-primary animate-spin"
+                    />
+                    <span className="text-xs text-secondary-foreground">در حال بررسی سقف…</span>
+                  </div>
+                ) : lookup.data ? (
+                  <div className="rounded-lg border border-border bg-card p-3 space-y-2">
+                    <p className="text-xs font-medium text-secondary-foreground">
+                      سقف این مشتری {lookup.data.fullName && `· ${lookup.data.fullName}`}
+                    </p>
+                    <DetailRow label="سقف کل" value={formatToman(lookup.data.terms.ceilingPerPerson)} />
+                    <DetailRow label="قبلاً خرج شده" value={formatToman(lookup.data.usedCeiling)} />
+                    <DetailRow label="این خرید" value={formatToman(split.eligibleAmount)} />
+                    <DetailRow
+                      label="از این خرید، شرکت می‌دهد"
+                      value={formatToman(split.sponsorAmount)}
+                      strong
+                    />
+                    <DetailRow label="سقف باقیمانده" value={formatToman(split.remainingCeiling)} />
+                    {split.excessAmount > 0 && (
+                      <p className="flex items-center gap-1 pt-1 text-xs text-warning">
+                        <KeenIcon icon="information-2" className="size-3.5 shrink-0" />
+                        {formatToman(split.excessAmount)} از سقف بیشتر است — این مقدار را مشتری خودش
+                        می‌پردازد
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-dashed border-border p-3">
+                    <p className="text-xs text-secondary-foreground text-center">
+                      با واردکردن کد ملی ۱۰رقمی، سقف و سهم شرکت همین‌جا نشان داده می‌شود
+                    </p>
+                  </div>
+                ))}
+
+              {/* تفکیک اقلام — بند ۱-۴، مستقل از انتخاب شرکت پشتیبان */}
+              {totals.subtotal > 0 && (
+                <div className="rounded-lg border border-border p-3 space-y-2">
+                  <DetailRow label="اقلام مشمول طرح تخفیف" value={formatToman(totals.planEligibleBase)} />
+                  <DetailRow label="سایر اقلام" value={formatToman(totals.otherItemsTotal)} />
+                </div>
               )}
-            </div>
-          )}
-        </>
-      )}
+            </CollapsibleContent>
+          </Collapsible>
+        )}
 
-      {/* تفکیک اقلام — بند ۱-۴، مستقل از انتخاب شرکت پشتیبان */}
-      {totals.subtotal > 0 && (
-        <div className="rounded-md border border-border p-3 space-y-1 text-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-muted-foreground">اقلام مشمول طرح تخفیف</span>
-            <span className="font-mono">{formatToman(totals.planEligibleBase)}</span>
+        {/* یادآوری امضای فرم — بند ۱-۵: واضح، نه کم‌رنگ. عمداً بیرون از بازشو. */}
+        {planUsed && (
+          <div className="rounded-lg border-2 border-warning bg-warning/10 p-3 flex items-start gap-2">
+            <KeenIcon icon="information-5" className="size-5 text-warning shrink-0 mt-0.5" />
+            <p className="text-sm font-medium text-warning-foreground">
+              حتماً فرم کاغذی روی میز را امضا بگیرید.
+            </p>
           </div>
-          <div className="flex items-center justify-between">
-            <span className="text-muted-foreground">سایر اقلام</span>
-            <span className="font-mono">{formatToman(totals.otherItemsTotal)}</span>
-          </div>
-        </div>
-      )}
-
-      {/* یادآوری امضای فرم — بند ۱-۵: واضح، نه کم‌رنگ */}
-      {planUsed && (
-        <div className="rounded-md border-2 border-warning bg-warning/10 p-3 flex items-start gap-2">
-          <KeenIcon icon="information-5" className="size-5 text-warning shrink-0 mt-0.5" />
-          <p className="text-sm font-medium text-warning-foreground">
-            این خرید از طرح شرکت پشتیبان استفاده می‌کند — حتماً فرم کاغذی روی میز را امضا بگیرید.
-          </p>
-        </div>
-      )}
+        )}
+      </CardContent>
     </Card>
   )
 }

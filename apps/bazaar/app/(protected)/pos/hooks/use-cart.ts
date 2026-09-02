@@ -81,7 +81,17 @@ export function useCart() {
 
   const clear = useCallback(() => setItems([]), [])
 
+  /**
+   * جایگزینی کل سبد با اقلام یک پیش‌فاکتور — «اصلاح/ادامه خرید» در فهرست فاکتورها و
+   * بازیابی پیش‌نویسِ ذخیرهٔ خودکار بعد از قطعی برق (۱۴۰۵/۰۶/۱۲).
+   *
+   * ⚠️ ترتیب ورودی دست‌نخورده می‌ماند: اقلام همان‌طور که در فاکتور ذخیره شده‌اند برمی‌گردند،
+   * چون همان ترتیبی است که اپراتور موقع اسکن دیده بود. اسکن بعدی طبق قاعدهٔ همیشگی
+   * ردیفش را می‌برد بالای همین فهرست.
+   */
+  const loadItems = useCallback((next: CartItem[]) => setItems(next), [])
+
   const total = useMemo(() => items.reduce((sum, i) => sum + i.unitPrice * i.qty, 0), [items])
 
-  return { items, addItem, addNoBarcodeItem, setQty, removeItem, clear, total }
+  return { items, addItem, addNoBarcodeItem, setQty, removeItem, clear, loadItems, total }
 }

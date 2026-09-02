@@ -13,7 +13,7 @@ import {
 import { toJalali } from '@atlas/persian-date'
 import { Badge } from '@atlas/ui'
 import { Button } from '@atlas/ui'
-import { Card, CardFooter, CardTable } from '@atlas/ui'
+import { Card, CardFooter, CardHeader, CardTable } from '@atlas/ui'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -245,36 +245,39 @@ export function ProductList() {
         isLoading={isLoading}
         tableLayout={{ cellBorder: true }}
       >
-        <div className="space-y-4">
-          <ListToolbar
-            search={search}
-            onSearch={setSearch}
-            searchPlaceholder="جستجو: نام محصول یا بارکد"
-            searchClassName="ps-9 w-full sm:w-80"
-          />
+        {/* Source: vendor/metronic/metronic-tailwind-react-concepts/app/store-inventory/tables/product-list.tsx
+            ساختار Metronic یک کارت واحد است: CardHeader (نوار ابزار) + CardTable + CardFooter.
+            پیش از این نوار جست‌وجو و جدول دو بلوک جدا بودند و کارت فقط دور جدول بود. */}
+        <Card>
+          <CardHeader className="py-3.5 flex-nowrap">
+            <ListToolbar
+              search={search}
+              onSearch={setSearch}
+              searchPlaceholder="جستجو: نام محصول یا بارکد"
+              searchClassName="ps-9 w-full sm:w-80"
+            />
+          </CardHeader>
 
           {!isLoading && items.length === 0 ? (
-            <EmptyState
-              title="هیچ محصولی یافت نشد"
-              description="اولین محصول را با نام، قیمت و بارکد ثبت کنید"
-              illustration="1"
-            />
+            <div className="p-4">
+              <EmptyState
+                title="هیچ محصولی یافت نشد"
+                description="اولین محصول را با نام، قیمت و بارکد ثبت کنید"
+                illustration="1"
+              />
+            </div>
           ) : (
             <>
               {/* دسکتاپ — جدول */}
-              <div className="hidden lg:block">
-                <Card>
-                  <CardTable>
-                    <ScrollArea>
-                      <DataGridTable />
-                      <ScrollBar orientation="horizontal" />
-                    </ScrollArea>
-                  </CardTable>
-                </Card>
-              </div>
+              <CardTable className="hidden lg:grid">
+                <ScrollArea>
+                  <DataGridTable />
+                  <ScrollBar orientation="horizontal" />
+                </ScrollArea>
+              </CardTable>
 
-              {/* موبایل — گرید کارت */}
-              <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* موبایل — گرید کارت (افزودهٔ بازار؛ Metronic فقط جدول اسکرول‌شونده دارد) */}
+              <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-4 p-4">
                 {rows.map((row) => {
                   const product = row.original
                   return (
@@ -308,12 +311,12 @@ export function ProductList() {
                 })}
               </div>
 
-              <CardFooter className="border-0 px-0">
+              <CardFooter>
                 <DataGridPagination />
               </CardFooter>
             </>
           )}
-        </div>
+        </Card>
       </DataGrid>
     </>
   )

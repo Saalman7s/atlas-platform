@@ -27,7 +27,7 @@ import { useSettlement } from './hooks/use-settlement'
 import type { SettlementPersonRow } from './types'
 
 function exportCsv(people: SettlementPersonRow[]) {
-  const rows = [['کد ملی/پرسنلی', 'نام', 'شرکت پشتیبان', 'شمارهٔ فاکتور', 'نمایشگاه', 'تاریخ', 'مبلغ فاکتور', 'سهم شرکت']]
+  const rows = [['کد ملی', 'نام', 'شرکت پشتیبان', 'شمارهٔ فاکتور', 'نمایشگاه', 'تاریخ', 'مبلغ فاکتور', 'سهم شرکت']]
   for (const person of people) {
     for (const invoice of person.invoices) {
       rows.push([
@@ -74,7 +74,7 @@ export default function SettlementPage() {
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-bold text-foreground">تسویه با شرکت پشتیبان</h1>
         <span className="text-sm text-muted-foreground">
-          مجموع بدهی شرکت، تفکیک‌شده به کد ملی/پرسنلی و فاکتور — فقط فاکتورهای ثبت‌شده ·{' '}
+          مجموع بدهی شرکت، تفکیک‌شده به کد ملی و فاکتور — فقط فاکتورهای ثبت‌شده ·{' '}
           <Link href="/settlement/suppliers" className="text-primary hover:underline">
             تسویه با تأمین‌کننده →
           </Link>
@@ -142,7 +142,7 @@ export default function SettlementPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>کد ملی/پرسنلی</TableHead>
+                        <TableHead>کد ملی</TableHead>
                         <TableHead>نام</TableHead>
                         <TableHead>شرکت</TableHead>
                         <TableHead>تعداد فاکتور</TableHead>

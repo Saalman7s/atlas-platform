@@ -41,6 +41,8 @@ export interface CreateInvoicePayload {
   exhibitionId?: string | null
   sponsorCompanyId?: string | null
   nationalId?: string | null
+  /** شمارهٔ موبایل مشتری — اختیاری، فقط برای پیدا کردن مشتری روی فاکتورهای بعدی */
+  customerPhone?: string | null
 }
 
 export function useActiveSponsors(exhibitionId: string | null) {
@@ -61,7 +63,67 @@ export function useBeneficiaryLookup(exhibitionId: string | null, sponsorCompany
       apiFetch<{ success: true; data: BeneficiaryLookupResult }>(
         `/api/sponsors/beneficiary-lookup?exhibitionId=${encodeURIComponent(exhibitionId!)}&sponsorCompanyId=${encodeURIComponent(sponsorCompanyId!)}&nationalId=${encodeURIComponent(nationalId)}`,
       ),
-    enabled: Boolean(exhibitionId) && Boolean(sponsorCompanyId) && nationalId.trim().length > 0,
+    // ⚠️ فقط با کدِ کامل (۱۰ رقم) استعلام می‌شود، نه با هر کاراکتر (۱۴۰۵/۰۶/۱۲).
+    // قبلاً هر کلید یک درخواست می‌فرستاد و کارت «اعتبار این کد ملی» با هر حرف
+    // ظاهر/ناپدید می‌شد — همان تکان‌خوردن کل UI که سعید گزارش داد. کد ملی همیشه
+    // ۱۰ رقمی است؛ کوتاه‌ترش هرگز نتیجه نمی‌داد، فقط ۴۰۴ می‌گرفت.
+    enabled:
+      Boolean(exhibitionId) && Boolean(sponsorCompanyId) && nationalId.trim().length >= 10,
+    retry: false,
+  })
+}
+
+/** بدنهٔ ذخیرهٔ خودکار — همان شکل CreateInvoicePayload منهای status، به‌علاوهٔ شناسهٔ تب */
+export interface AutosavePayload extends Omit<CreateInvoicePayload, 'status'> {
+  tabId: string
+  customerPhone?: string | null
+}
+
+/**
+ * ذخیرهٔ خودکار سبد (هر دقیقه). عمداً ساکت است: نه toast موفقیت، نه toast خطا — این کار
+ * پس‌زمینه است و اپراتورِ وسط فروش نباید با پیام شبکه حواسش پرت شود. خطا فقط در کنسول.
+ */
+export function useAutosaveDraft() {
+  return useMutation({
+    mutationFn: (payload: AutosavePayload) =>
+      apiFetch<{ success: true; data: InvoiceRow }>('/api/invoices/autosave', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }),
+    onError: (err: Error) => console.warn('[pos] ذخیرهٔ خودکار ناموفق بود:', err.message),
+  })
+}
+
+/** پاک کردن پیش‌نویسِ ذخیرهٔ خودکارِ این تب — بعد از ثبت واقعی فاکتور */
+export function useClearAutosaveDraft() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (tabId: string) =>
+      apiFetch(`/api/invoices/autosave?tabId=${encodeURIComponent(tabId)}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['bazaar-invoices'] }),
+    onError: (err: Error) => console.warn('[pos] پاک‌کردن پیش‌نویس ناموفق بود:', err.message),
+  })
+}
+
+/** حذف پیش‌فاکتوری که در صفحهٔ فروش «ادامه» داده شد، بعد از ثبت مجددش */
+export function useDiscardDraft() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (invoiceId: string) =>
+      apiFetch(`/api/invoices/${invoiceId}/discard`, { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['bazaar-invoices'] }),
+    onError: (err: Error) => console.warn('[pos] حذف پیش‌فاکتور قبلی ناموفق بود:', err.message),
+  })
+}
+
+/** یک فاکتور کامل — برای «ادامه خرید» که اقلامش باید به سبد برگردد */
+export function useInvoiceForResume(invoiceId: string | null) {
+  return useQuery({
+    queryKey: ['bazaar-invoice-resume', invoiceId],
+    queryFn: () => apiFetch<{ success: true; data: InvoiceRow }>(`/api/invoices/${invoiceId!}`),
+    enabled: Boolean(invoiceId),
+    staleTime: Infinity,
     retry: false,
   })
 }

@@ -23,7 +23,7 @@ export function SponsorStatusTable({ rows }: Props) {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>کد ملی/پرسنلی</TableHead>
+                <TableHead>کد ملی</TableHead>
                 <TableHead>نام</TableHead>
                 <TableHead>شرکت پشتیبان</TableHead>
                 <TableHead className="text-end">مصرف‌شده</TableHead>

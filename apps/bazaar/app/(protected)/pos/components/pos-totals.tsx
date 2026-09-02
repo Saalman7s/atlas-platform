@@ -2,6 +2,10 @@
 // کل کارت با bg-accent/50، CardHeader/CardTitle «جمع فاکتور»، CardContent با زیرعنوان
 // «جزئیات قیمت» و ردیف‌های تفکیک، CardFooter برای «قابل پرداخت» پررنگ — دقیقاً همان
 // ساختار Order.tsx بالا. عدد برجستهٔ صفحه باید همان عددی باشد که اپراتور به مشتری می‌گوید.
+//
+// ۱۴۰۵/۰۶/۱۲ (به درخواست سعید): خط «… صرفه‌جویی» برداشته شد — صرفه‌جویی روی فیش چاپیِ
+// مشتری می‌آید و همین کافی است. تخفیف دستی هم به آخر فهرست، زیر «سهم شرکت»، منتقل شد
+// تا ردیف‌های محاسبه‌شده بالا و ردیفِ ورودیِ اپراتور پایین باشد.
 'use client'
 
 import { Button, Card, CardContent, CardFooter, CardHeader, CardTitle, Input, KeenIcon, Label } from '@atlas/ui'
@@ -13,6 +17,8 @@ interface Props {
   /** سهم شرکت پشتیبان از پیش‌نمایش پنل پشتیبان — ۰ یعنی بدون طرح */
   sponsorAmount: number
   sponsorLabel: string | null
+  /** مبلغ نهایی دریافتی از مشتری — در صفحهٔ فروش یک بار حساب می‌شود (نوار پایین هم همان را می‌خواند) */
+  customerAmount: number
   /** تخفیف دستی: فقط برای مدیر. برای اپراتور اصلاً نشان داده نمی‌شود. */
   canApplyManualDiscount: boolean
   manualDiscountInput: string
@@ -23,29 +29,26 @@ export function PosTotals({
   totals,
   sponsorAmount,
   sponsorLabel,
+  customerAmount,
   canApplyManualDiscount,
   manualDiscountInput,
   onManualDiscountChange,
 }: Props) {
-  const customerAmount = Math.max(0, totals.payable - sponsorAmount)
-  const savings = totals.itemDiscount + totals.manualDiscount
-
   return (
     <Card className="bg-accent/50">
       <CardHeader className="px-5">
         <CardTitle>جمع فاکتور</CardTitle>
+        {/* عدد جمع کل از فهرست ردیف‌ها به کنار عنوان آمد (به درخواست سعید ۱۴۰۵/۰۶/۱۲)،
+            با همان قالبِ «قابل پرداخت» — دو عدد اصلی کارت حالا هم‌شکل‌اند */}
+        <span className="font-mono text-2xl font-bold tabular-nums text-mono">
+          {formatToman(totals.subtotal)}
+        </span>
       </CardHeader>
 
       <CardContent className="px-5 py-4 space-y-2">
-        <h4 className="text-sm font-medium text-mono mb-3.5">
-          {totals.subtotal > 0 ? 'جزئیات قیمت' : 'سبد خالی'}
-        </h4>
-
-        <div className="flex justify-between items-center">
-          <span className="text-sm font-normal text-secondary-foreground">جمع کل</span>
-          <span className="text-sm font-medium text-mono">{formatToman(totals.subtotal)}</span>
-        </div>
-
+        {/* TODO: زیرعنوان Metronic («Price Details») — به درخواست سعید ۱۴۰۵/۰۶/۱۲ حذف شد،
+            چون عنوان کارت و خودِ ردیف‌ها گویا هستند:
+            <h4 className="text-sm font-medium text-mono mb-3.5">جزئیات قیمت</h4> */}
         {totals.itemDiscount > 0 && (
           <div className="flex justify-between items-center">
             <span className="text-sm font-normal text-secondary-foreground">تخفیف کالاها</span>
@@ -53,8 +56,15 @@ export function PosTotals({
           </div>
         )}
 
+        {sponsorAmount > 0 && (
+          <div className="flex justify-between items-center">
+            <span className="text-sm font-normal text-secondary-foreground">سهم {sponsorLabel ?? 'شرکت پشتیبان'}</span>
+            <span className="text-sm font-medium text-success">−{formatToman(sponsorAmount)}</span>
+          </div>
+        )}
+
         {canApplyManualDiscount && (
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3 pt-1">
             <Label htmlFor="pos-manual-discount" className="text-sm font-normal text-secondary-foreground shrink-0">
               تخفیف دستی
             </Label>
@@ -84,24 +94,10 @@ export function PosTotals({
             </div>
           </div>
         )}
-
-        {sponsorAmount > 0 && (
-          <div className="flex justify-between items-center">
-            <span className="text-sm font-normal text-secondary-foreground">سهم {sponsorLabel ?? 'شرکت پشتیبان'}</span>
-            <span className="text-sm font-medium text-success">−{formatToman(sponsorAmount)}</span>
-          </div>
-        )}
       </CardContent>
 
-      <CardFooter className="flex items-end justify-between px-5">
-        <div>
-          <span className="text-sm font-normal text-secondary-foreground">قابل پرداخت</span>
-          {savings + sponsorAmount > 0 && (
-            <p className="text-xs text-success mt-0.5">
-              {formatToman(savings + sponsorAmount)} صرفه‌جویی
-            </p>
-          )}
-        </div>
+      <CardFooter className="flex items-center justify-between px-5">
+        <span className="text-sm font-normal text-secondary-foreground">قابل پرداخت</span>
         <span className="font-mono text-2xl font-bold tabular-nums text-mono" data-testid="pos-payable">
           {formatToman(customerAmount)}
         </span>

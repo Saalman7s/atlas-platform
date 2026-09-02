@@ -81,12 +81,10 @@ export function BarcodeScannerInput({
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="relative flex flex-col gap-1.5">
       <div className="relative">
-        <KeenIcon
-          icon="barcode"
-          className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3 size-4 text-muted-foreground"
-        />
+        {/* TODO: آیکون بارکد (KeenIcon icon="barcode") — به درخواست سعید حذف شد، چون این
+            فیلد حالا خودش عنوان کارت اصلی است و آیکون فقط شلوغش می‌کرد. */}
         <Input
           ref={inputRef}
           variant="lg"
@@ -97,7 +95,11 @@ export function BarcodeScannerInput({
               ? 'بارکد را اسکن کنید یا نام کالا را تایپ کنید...'
               : 'بارکد را اسکن یا تایپ کنید و Enter بزنید'
           }
-          className="ps-9 pe-9"
+          // چشمِ کم‌سو باید بدون گشتن بفهمد کجا باید تایپ کند (به درخواست سعید ۱۴۰۵/۰۶/۱۲):
+          // بلندتر و درشت‌تر از variant=lg، با قاب پررنگِ primary در حالت عادی و حلقهٔ
+          // ضخیم‌تر موقع فوکوس. این فیلد عملاً همیشه فوکوس است، پس قابِ همیشگی هم لازم
+          // است، نه فقط حالت focus.
+          className="h-12 pe-10 text-base font-medium border-2 border-primary/50 placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/25 focus-visible:ring-4"
           autoFocus
           data-testid="pos-barcode-input"
           onChange={(e) => setSearch(e.target.value)}
@@ -116,14 +118,17 @@ export function BarcodeScannerInput({
         {pending && (
           <span
             aria-hidden
-            className="absolute top-1/2 -translate-y-1/2 end-3 size-4 rounded-full border-2 border-muted-foreground/30 border-t-primary animate-spin"
+            className="absolute top-1/2 -translate-y-1/2 end-3.5 size-5 rounded-full border-2 border-muted-foreground/30 border-t-primary animate-spin"
           />
         )}
       </div>
       {errorMessage && <span className="text-xs text-destructive">{errorMessage}</span>}
 
+      {/* شناور (absolute) و نه در جریان صفحه: با هر حرفِ جست‌وجو ارتفاع این فهرست عوض
+          می‌شود و اگر در جریان باشد کل چیدمان زیرش می‌پرد — همان تکان‌خوردنی که سر
+          صندوق آزاردهنده است. */}
       {isSearchMode && (
-        <div className="rounded-md border border-border bg-popover shadow-md shadow-black/5 overflow-hidden">
+        <div className="absolute top-full start-0 end-0 z-30 mt-1.5 rounded-md border border-border bg-popover shadow-md shadow-black/5 overflow-hidden">
           {isFetching ? (
             <div className="py-6 text-center text-sm text-muted-foreground">در حال جست‌وجو...</div>
           ) : results.length === 0 ? (

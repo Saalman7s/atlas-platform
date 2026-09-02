@@ -5,15 +5,21 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
 
-export async function GET(_req: NextRequest) {
+export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
   const organizationId = user.organizationId ?? null
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
+  // ⚠️ پیش‌فرض فقط نمایشگاه‌های فعال — همان رفتار قبلی، چون همهٔ فراخوان‌های موجود
+  // (انتخاب نمایشگاه در تنظیمات و در قرارداد پشتیبان) فقط فعال‌ها را می‌خواهند.
+  // صفحهٔ مدیریت نمایشگاه‌ها با `?all=1` غیرفعال‌ها را هم می‌گیرد تا بشود دوباره
+  // فعال‌شان کرد؛ بدون این پارامتر یک نمایشگاه غیرفعال از UI ناپدید و بازگشت‌ناپذیر می‌شد.
+  const includeInactive = req.nextUrl.searchParams.get('all') === '1'
+
   const items = await db.exhibition.findMany({
-    where: { organizationId, isActive: true },
+    where: { organizationId, ...(includeInactive ? {} : { isActive: true }) },
     orderBy: { startDate: 'desc' },
   })
 

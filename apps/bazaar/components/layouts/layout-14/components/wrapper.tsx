@@ -3,6 +3,8 @@
 // زیر sm) — دیگر نه ردیف Toolbar جدا لازم است، نه breadcrumb؛ main فقط به‌اندازهٔ
 // ارتفاع واقعی هدر (یک یا دو ردیف، بسته به breakpoint) padding می‌گیرد؛
 // ToolbarActions (Sort/View/Filter/Search) بازار ندارد — TODO شدند
+// ۱۴۰۵/۰۶/۱۲: هدر از حالت fixed درآمد و به داخل ظرف اسکرول منتقل شد، پس دیگر
+// padding-top جبرانی لازم نیست؛ خودِ هدر جای خودش را در جریان صفحه می‌گیرد.
 'use client';
 
 import { useLayout } from '../context';
@@ -22,15 +24,15 @@ export function Wrapper({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <Header />
       {!isMobile && <Sidebar />}
 
       <div
         className={cn(
-          'grow overflow-y-auto pt-[calc(var(--header-height-mobile)+var(--toolbar-height))] sm:pt-(--header-height) lg:ps-(--sidebar-width) lg:in-data-[sidebar-open=false]:ps-(--sidebar-collapsed-width) duration-300',
+          'grow overflow-y-auto lg:ps-(--sidebar-width) lg:in-data-[sidebar-open=false]:ps-(--sidebar-collapsed-width) duration-300',
           enableTransitions ? 'transition-all duration-300' : 'transition-none',
         )}
       >
+        <Header />
         <main className="grow p-5" role="content">
           {children}
         </main>

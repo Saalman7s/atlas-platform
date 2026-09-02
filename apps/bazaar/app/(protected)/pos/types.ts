@@ -64,6 +64,8 @@ export interface InvoiceItemRow {
   unitPrice: number
   qty: number
   lineTotal: number
+  /** تخفیف اسنپ‌شات‌شدهٔ همین قلم — «ادامه خرید» درصدش را از همین برمی‌گرداند */
+  discountAmount: number
 }
 
 export interface InvoiceRow {

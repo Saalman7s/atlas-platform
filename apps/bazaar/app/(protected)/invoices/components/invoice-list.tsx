@@ -13,22 +13,30 @@ import {
   Button,
   Card,
   CardFooter,
+  CardHeader,
   CardTable,
+  CardToolbar,
   DataGrid,
   DataGridColumnHeader,
   DataGridPagination,
   DataGridTable,
   EmptyState,
   KeenIcon,
+  ListToolbar,
   ScrollArea,
   ScrollBar,
   Skeleton,
+  Tabs,
+  TabsList,
+  TabsTrigger,
 } from '@atlas/ui'
 import { ColumnDef, PaginationState, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import { toJalaliDateTime } from '@atlas/persian-date'
 import { formatToman } from '../../products/lib/format'
 import { useConfirmInvoice, useInvoiceList } from '../hooks/use-invoices'
+import { PaymentDialog } from '../../pos/components/payment-dialog'
 import { paidAmount, type InvoiceListRow, type InvoiceStatus } from '../types'
+import type { InvoiceRow } from '../../pos/types'
 
 const STATUS_LABEL: Record<InvoiceStatus, string> = {
   CONFIRMED: 'فاکتور',
@@ -70,6 +78,8 @@ export function InvoiceList() {
   const [status, setStatus] = useState<InvoiceStatus | null>(null)
 
   const confirm = useConfirmInvoice()
+  // فاکتوری که دیالوگ پرداختش باز است — همان دیالوگ صفحهٔ فروش، بدون نسخهٔ دوم
+  const [paymentInvoice, setPaymentInvoice] = useState<InvoiceRow | null>(null)
 
   const query = useInvoiceList({
     page: pageIndex + 1,
@@ -87,11 +97,13 @@ export function InvoiceList() {
   const columns: ColumnDef<InvoiceListRow>[] = [
     {
       accessorKey: 'number',
+      size: 110,
       header: ({ column }) => <DataGridColumnHeader column={column} title="شماره" />,
       cell: ({ row }) => <span className="font-mono font-semibold">#{row.original.number}</span>,
     },
     {
       accessorKey: 'createdAt',
+      size: 140,
       header: ({ column }) => <DataGridColumnHeader column={column} title="تاریخ" />,
       cell: ({ row }) => (
         <span className="text-xs">
@@ -101,6 +113,7 @@ export function InvoiceList() {
     },
     {
       id: 'items',
+      size: 150,
       header: ({ column }) => <DataGridColumnHeader column={column} title="اقلام" />,
       cell: ({ row }) => (
         <span className="text-xs text-muted-foreground">
@@ -112,21 +125,25 @@ export function InvoiceList() {
     },
     {
       id: 'customer',
+      size: 110,
       header: ({ column }) => <DataGridColumnHeader column={column} title="مشتری" />,
       cell: ({ row }) => row.original.customerName ?? <span className="text-muted-foreground">—</span>,
     },
     {
       accessorKey: 'customerAmount',
+      size: 130,
       header: ({ column }) => <DataGridColumnHeader column={column} title="قابل پرداخت" />,
       cell: ({ row }) => <span className="font-mono">{formatToman(row.original.customerAmount)}</span>,
     },
     {
       id: 'paid',
+      size: 130,
       header: ({ column }) => <DataGridColumnHeader column={column} title="پرداخت" />,
       cell: ({ row }) => <PaymentBadge row={row.original} />,
     },
     {
       accessorKey: 'status',
+      size: 100,
       header: ({ column }) => <DataGridColumnHeader column={column} title="وضعیت" />,
       cell: ({ row }) => (
         <Badge variant={STATUS_VARIANT[row.original.status]} appearance="light" size="sm">
@@ -136,18 +153,39 @@ export function InvoiceList() {
     },
     {
       id: 'actions',
+      // ⚠️ جدول table-fixed است و پهنای پیش‌فرض هر ستون ۱۵۰px بود؛ سه دکمهٔ پیش‌فاکتور
+      // در آن جا نمی‌شدند و چون سلول overflow: visible دارد، روی ستون‌های «وضعیت» و
+      // «پرداخت» می‌افتادند. اندازه‌ها این‌جا صریح شدند تا هر ستون جای خودش را بگیرد.
+      // ۳۴۰ = مجموع سه دکمه (۲۹۶px) + گپ‌ها + padding افقی خودِ سلول
+      size: 340,
       header: () => null,
       cell: ({ row }) => (
-        <div className="flex items-center justify-end gap-1.5">
+        <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+          {/* پیش‌فاکتور دو راه دارد (۱۴۰۵/۰۶/۱۲، به درخواست سعید): یا همین‌جا پول
+              گرفته می‌شود، یا برمی‌گردد به صفحهٔ فروش تا اقلامش اصلاح/تکمیل شود.
+              دکمهٔ تک‌کاره‌ی «تأیید» قبلی هیچ‌کدام را کامل انجام نمی‌داد. */}
           {row.original.status === 'DRAFT' && (
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={confirm.isPending}
-              onClick={() => confirm.mutate(row.original.id)}
-            >
-              تأیید
-            </Button>
+            <>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={confirm.isPending}
+                onClick={async () => {
+                  // پرداخت روی فاکتور تأییدشده ثبت می‌شود، پس اول تبدیل، بعد دیالوگ
+                  const res = await confirm.mutateAsync(row.original.id)
+                  setPaymentInvoice(res.data)
+                }}
+              >
+                <KeenIcon icon="dollar" className="me-1.5 size-3.5" />
+                پرداخت
+              </Button>
+              <Link href={`/pos?resume=${row.original.id}`}>
+                <Button variant="outline" size="sm">
+                  <KeenIcon icon="pencil" className="me-1.5 size-3.5" />
+                  اصلاح/ادامه خرید
+                </Button>
+              </Link>
+            </>
           )}
           <Link href={`/invoices/${row.original.id}/receipt`} target="_blank">
             <Button variant="outline" size="sm">
@@ -171,65 +209,95 @@ export function InvoiceList() {
   })
 
   return (
+    <>
+    <PaymentDialog
+      invoice={paymentInvoice}
+      open={Boolean(paymentInvoice)}
+      onClose={() => setPaymentInvoice(null)}
+    />
     <DataGrid table={table} recordCount={total} isLoading={query.isFetching}>
-      <div className="space-y-4">
-        <Card className="p-3 flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1 rounded-md border border-border p-1">
-            {STATUS_TABS.map((tab) => (
-              <button
-                key={tab.label}
-                type="button"
-                onClick={() => {
-                  setStatus(tab.key)
-                  setPagination((p) => ({ ...p, pageIndex: 0 }))
-                }}
-                className={`rounded px-3 py-1.5 text-sm transition-colors ${
-                  status === tab.key
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:bg-accent'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-          <div className="relative min-w-56 flex-1">
-            <KeenIcon
-              icon="magnifier"
-              className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3 size-4 text-muted-foreground"
-            />
-            <input
-              className="border-input bg-background h-9 w-full rounded-md border ps-9 pe-3 text-sm"
-              placeholder="جست‌وجو: شمارهٔ فاکتور، نام یا موبایل مشتری"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
+      {/* Source: vendor/metronic/metronic-tailwind-react-concepts/app/store-inventory/tables/order-list.tsx
+          تب‌های وضعیت و جست‌وجو داخل همان کارتِ جدول‌اند (CardHeader + CardToolbar)، نه
+          یک کارت جدا بالای آن — کارت جدا الگوی Metronic نبود و به‌هم‌ریخته دیده می‌شد. */}
+      <Card>
+        <CardHeader className="py-3.5 flex-nowrap">
+          <Tabs
+            value={status ?? 'all'}
+            onValueChange={(value) => {
+              setStatus(value === 'all' ? null : (value as InvoiceStatus))
+              setPagination((p) => ({ ...p, pageIndex: 0 }))
+            }}
+            className="m-0 p-0 w-full"
+          >
+            <TabsList className="h-auto p-0 bg-transparent border-b-0 border-border rounded-none -ms-[3px] w-full">
+              <div className="flex items-center gap-1 min-w-max">
+                {STATUS_TABS.map((tab) => {
+                  const value = tab.key ?? 'all'
+                  const isActive = (status ?? 'all') === value
+                  return (
+                    <TabsTrigger
+                      key={value}
+                      value={value}
+                      className={`relative text-foreground px-2 hover:text-primary data-[state=active]:text-primary data-[state=active]:shadow-none ${
+                        isActive ? 'font-medium' : 'font-normal'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        {tab.label}
+                        {/* TODO: Metronic روی هر تب تعداد همان وضعیت را نشان می‌دهد؛
+                            API فهرست فقط تعداد فیلترِ جاری را برمی‌گرداند، پس فعلاً
+                            نشان فقط روی تب فعال است — نه عدد ساختگی روی بقیه. */}
+                        {isActive && (
+                          <Badge size="sm" variant="primary" appearance="outline" className="rounded-full">
+                            {total.toLocaleString('fa-IR')}
+                          </Badge>
+                        )}
+                      </div>
+                      {isActive && (
+                        <div className="absolute bottom-0 left-0 right-0 h-px bg-primary -mb-[14px]" />
+                      )}
+                    </TabsTrigger>
+                  )
+                })}
+              </div>
+            </TabsList>
+          </Tabs>
+
+          {/* ⚠️ جست‌وجو دستی ساخته نمی‌شود: `ListToolbar` مشترکِ `@atlas/ui` — همان که
+              اعتبار و میزبان استفاده می‌کنند — آیکون داخل فیلد و دکمهٔ پاک‌کردن را
+              درست جانمایی می‌کند. نسخهٔ دست‌ساز قبلی ذره‌بین را بیرون فیلد می‌انداخت. */}
+          <CardToolbar>
+            <ListToolbar
+              search={search}
+              onSearch={(value) => {
+                setSearch(value)
                 setPagination((p) => ({ ...p, pageIndex: 0 }))
               }}
+              searchPlaceholder="شمارهٔ فاکتور، نام یا موبایل"
             />
-          </div>
-        </Card>
+          </CardToolbar>
+        </CardHeader>
 
         {query.isLoading ? (
-          <Card>
-            <div className="p-4 space-y-3">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
-              ))}
-            </div>
-          </Card>
+          <div className="p-4 space-y-3">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} className="h-10 w-full" />
+            ))}
+          </div>
         ) : items.length === 0 ? (
-          <EmptyState
-            title="فاکتوری یافت نشد"
-            description={
-              search.trim()
-                ? 'با این جست‌وجو چیزی پیدا نشد — شمارهٔ فاکتور را بررسی کنید.'
-                : 'هنوز فاکتوری ثبت نشده. از صفحهٔ «فروش» شروع کنید.'
-            }
-            illustration="1"
-          />
+          <div className="p-4">
+            <EmptyState
+              title="فاکتوری یافت نشد"
+              description={
+                search.trim()
+                  ? 'با این جست‌وجو چیزی پیدا نشد — شمارهٔ فاکتور را بررسی کنید.'
+                  : 'هنوز فاکتوری ثبت نشده. از صفحهٔ «فروش» شروع کنید.'
+              }
+              illustration="1"
+            />
+          </div>
         ) : (
-          <Card>
+          <>
             <CardTable>
               <ScrollArea>
                 <DataGridTable />
@@ -239,9 +307,10 @@ export function InvoiceList() {
             <CardFooter>
               <DataGridPagination />
             </CardFooter>
-          </Card>
+          </>
         )}
-      </div>
+      </Card>
     </DataGrid>
+    </>
   )
 }

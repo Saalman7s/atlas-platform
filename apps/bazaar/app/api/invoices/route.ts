@@ -8,6 +8,7 @@ import { applySponsorSplitAndConsume } from '@/lib/sponsor/apply-split'
 import { computeCategoryDiscount, resolveItemDiscountPercent } from '@/lib/pricing/compute-sponsor-split'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 import { endOfTehranDay, startOfTehranDay, tehranDateRangeToUtc } from '@/lib/reports/date-range'
+import { ensureOpenShift } from '@/lib/shift/ensure-open-shift'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
@@ -200,6 +201,11 @@ export async function POST(req: NextRequest) {
         // چون همهٔ رقبا مدام همان MAX را می‌خوانند و دوباره به هم می‌خورند.
         // سازمان‌های مختلف روی قفل هم بند نمی‌آیند (کلید قفل از organizationId می‌آید).
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${organizationId}))`
+
+        // شیفت دیگر دستی باز نمی‌شود (۱۴۰۵/۰۶/۱۲): همین اولین فاکتور/پیش‌فاکتور روز آن را
+        // باز می‌کند و شیفتِ جامانده از روز قبل را در پایان روزِ خودش می‌بندد. پرداخت‌های
+        // بعدیِ همین فاکتور به همین شیفت می‌چسبند.
+        await ensureOpenShift(tx, { organizationId, userId: user.id, now })
 
         const rows = await tx.$queryRaw<{ max: bigint | null }[]>`
           SELECT MAX(CAST("number" AS BIGINT)) AS max

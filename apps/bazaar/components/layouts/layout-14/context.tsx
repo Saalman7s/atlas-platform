@@ -23,7 +23,9 @@ interface LayoutProviderProps {
 
 export function LayoutProvider({ children, style: customStyle, bodyClassName = '' }: LayoutProviderProps) {
   const isMobile = useIsMobile();
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  // به درخواست سعید: سایدبار به‌صورت پیش‌فرض بسته باشد — اپراتور معمولاً فقط با
+  // ToolbarMenu کار می‌کند و سایدبار (ابزارهای مدیریتی) را کمتر لازم دارد
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   const defaultStyle: React.CSSProperties = {
     '--sidebar-width': '260px',

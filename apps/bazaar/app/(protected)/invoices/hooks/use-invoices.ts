@@ -5,6 +5,8 @@ import { toast } from 'sonner'
 import { apiFetch } from '@/lib/api-fetch'
 import { ACTIVE_SHIFT_KEY } from '../../shifts/hooks/use-shifts'
 import type { InvoiceListResponse, InvoiceStatus } from '../types'
+// شکل کامل فاکتور یک بار در ماژول فروش تعریف شده؛ دیالوگ پرداخت هم همان را می‌گیرد
+import type { InvoiceRow } from '../../pos/types'
 
 export const INVOICES_KEY = 'bazaar-invoices'
 
@@ -41,8 +43,10 @@ export function useInvoiceList(filters: InvoiceListFilters) {
 export function useConfirmInvoice() {
   const qc = useQueryClient()
   return useMutation({
+    // پاسخ کاملِ فاکتور برمی‌گردد، نه فقط شماره — دکمهٔ «پرداخت» فهرست، بلافاصله بعد از
+    // تأیید همین شیء را به دیالوگ پرداخت می‌دهد
     mutationFn: (id: string) =>
-      apiFetch<{ success: true; data: { id: string; number: string } }>(`/api/invoices/${id}`, {
+      apiFetch<{ success: true; data: InvoiceRow }>(`/api/invoices/${id}`, {
         method: 'PATCH',
       }),
     onSuccess: (res) => {

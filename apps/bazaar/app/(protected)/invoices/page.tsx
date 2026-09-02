@@ -15,7 +15,7 @@ export default function InvoicesPage() {
             فاکتورها و پیش‌فاکتورهای ثبت‌شده — چاپ دوبارهٔ فیش و تأیید پیش‌فاکتور
           </span>
         </div>
-        <Button variant="mono" asChild>
+        <Button variant="primary" asChild>
           <Link href="/pos">
             <KeenIcon icon="shop" className="size-4" />
             فروش جدید
