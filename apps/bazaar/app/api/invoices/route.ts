@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
 import { invoiceCreateSchema, invoiceStatusValues } from './validation'
-import { applySponsorSplitAndConsume } from '@/lib/sponsor/apply-split'
+import { applySponsorSplitAndConsume, linkBeneficiaryWithoutConsuming } from '@/lib/sponsor/apply-split'
 import { computeCategoryDiscount, resolveItemDiscountPercent } from '@/lib/pricing/compute-sponsor-split'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 import { endOfTehranDay, startOfTehranDay, tehranDateRangeToUtc } from '@/lib/reports/date-range'
@@ -229,6 +229,15 @@ export async function POST(req: NextRequest) {
             invoice: { total, discountAmount: categoryDiscountTotal, planEligibleBase },
           })
           if (split) sponsorFields = split
+        } else if (data.status === 'DRAFT' && exhibitionId && sponsorCompanyId && nationalId) {
+          // پیش‌فاکتور: کد ملی فقط **ثبت** می‌شود تا «اصلاح/ادامه خرید» بتواند برش گرداند.
+          // سقف مصرف نمی‌شود — بند ب-۳ دست‌نخورده است (۱۴۰۵/۰۶/۱۲).
+          sponsorFields.beneficiaryId = await linkBeneficiaryWithoutConsuming(tx, {
+            organizationId,
+            exhibitionId,
+            sponsorCompanyId,
+            nationalId,
+          })
         }
         const customerAmount = total - categoryDiscountTotal - sponsorFields.sponsorAmount
 

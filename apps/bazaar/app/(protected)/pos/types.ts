@@ -84,6 +84,8 @@ export interface InvoiceRow {
   customerAmount: number
   discountAmount: number
   createdById: string
+  /** کد ملی و شرکت پشتیبانِ ثبت‌شده روی فاکتور — فقط در GET تکی می‌آید */
+  beneficiary?: { nationalId: string; sponsorCompanyId: string; fullName: string | null } | null
   createdAt: string
   updatedAt: string
   confirmedAt: string | null

@@ -21,7 +21,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   const { id } = await params
   const existing = await db.invoice.findFirst({
     where: { id, organizationId },
-    select: { id: true, status: true, beneficiaryId: true, _count: { select: { payments: true } } },
+    select: { id: true, status: true, eligibleAmount: true, sponsorAmount: true, _count: { select: { payments: true } } },
   })
   if (!existing) return jsonError('فاکتور یافت نشد', 404)
 
@@ -31,10 +31,13 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   if (existing._count.payments > 0) {
     return jsonError('این پیش‌فاکتور پرداخت ثبت‌شده دارد و حذف نمی‌شود', 409)
   }
-  // شرط سوم برای احتیاط: DRAFT هرگز سقف مصرف نمی‌کند (بند ب-۳)، ولی اگر روزی این قاعده
-  // عوض شد بهتر است این‌جا صریح شکست بخورد تا بی‌صدا سقف کسی را نگه دارد
-  if (existing.beneficiaryId) {
-    return jsonError('این پیش‌فاکتور به سقف شرکت پشتیبان گره خورده و حذف نمی‌شود', 409)
+  // ⚠️ معیار «مصرف واقعی سقف» است، نه صرفِ داشتن beneficiaryId. از ۱۴۰۵/۰۶/۱۲ پیش‌فاکتور
+  // هم beneficiaryId دارد — ولی فقط برای نگه‌داشتن کد ملی، بدون مصرف سقف. اگر این‌جا روی
+  // خودِ beneficiaryId شرط بگذاریم، «ادامه خرید» دیگر نمی‌تواند پیش‌فاکتور قبلی را حذف کند
+  // و در فهرست دو ردیف تکراری می‌ماند. DRAFT هرگز سقف مصرف نمی‌کند (بند ب-۳)، پس این شرط
+  // در عمل هرگز نباید بگیرد — و اگر گرفت یعنی جایی قاعده شکسته و باید صریح شکست بخورد.
+  if (existing.eligibleAmount > 0 || existing.sponsorAmount > 0) {
+    return jsonError('این پیش‌فاکتور از سقف شرکت پشتیبان مصرف کرده و حذف نمی‌شود', 409)
   }
 
   // InvoiceItem با onDelete: Cascade پاک می‌شود

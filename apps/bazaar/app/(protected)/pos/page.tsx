@@ -120,12 +120,14 @@ function PosPageContent() {
   // چسبان پایین (موبایل/تبلت) همین عدد را نشان می‌دهند و نباید از هم جدا بیفتند
   const customerAmount = Math.max(0, totals.payable - split.sponsorAmount)
 
-  // بارگذاری اقلام پیش‌فاکتورِ «ادامه» — یک بار، وقتی پاسخ رسید
-  const resumeLoadedRef = useRef<string | null>(null)
-  useEffect(() => {
-    const invoice = resumeQuery.data?.data
-    if (!invoice || resumeLoadedRef.current === invoice.id) return
-    resumeLoadedRef.current = invoice.id
+  // بارگذاری پیش‌فاکتورِ «ادامه» — یک بار، وقتی پاسخ رسید.
+  // ⚠️ تنظیم حین رندر (الگوی رسمی React برای هم‌ترازکردن state با داده‌ای که تازه رسیده)،
+  // نه useEffect — با افکت یک رندر اضافه می‌شد و eslint هم setState داخل افکت را رد می‌کند.
+  const [resumeLoadedId, setResumeLoadedId] = useState<string | null>(null)
+  const resumeInvoice = resumeQuery.data?.data ?? null
+  if (resumeInvoice && resumeLoadedId !== resumeInvoice.id) {
+    const invoice = resumeInvoice
+    setResumeLoadedId(invoice.id)
     loadItems(
       invoice.items.map<CartItem>((item) => ({
         productId: item.productId,
@@ -144,10 +146,18 @@ function PosPageContent() {
           item.lineTotal > 0 ? Math.round((item.discountAmount / item.lineTotal) * 100) : 0,
       })),
     )
+    // ⚠️ همهٔ فیلدهای فرم برمی‌گردند، نه فقط اقلام (گزارش سعید ۱۴۰۵/۰۶/۱۲: کد ملی
+    // برنمی‌گشت). کد ملی و شرکت پشتیبان ستون مستقل ندارند و از رابطهٔ beneficiary
+    // می‌آیند؛ تخفیف دستی از خودِ فاکتور.
     setCustomerPhone(invoice.customerPhone ?? '')
+    setNationalId(invoice.beneficiary?.nationalId ?? '')
+    if (invoice.beneficiary?.sponsorCompanyId) {
+      setSponsorCompanyId(invoice.beneficiary.sponsorCompanyId)
+    }
+    setManualDiscount(invoice.discount > 0 ? String(invoice.discount) : '')
     setResumedInvoiceId(invoice.id)
     refocusBarcode()
-  }, [resumeQuery.data, loadItems])
+  }
 
   // ⚠️ بیمهٔ قطعی برق: هر یک دقیقه سبد جاری روی سرور ذخیره می‌شود (بدون خوردن شمارهٔ
   // فاکتور). عمداً با interval و نه با هر تغییرِ سبد — سر صندوق شلوغ، هر اسکن یک
@@ -236,7 +246,6 @@ function PosPageContent() {
     if (resumedInvoiceId) {
       discardDraft.mutate(resumedInvoiceId)
       setResumedInvoiceId(null)
-      resumeLoadedRef.current = null
     }
     resetSale()
     // پس از ثبت فاکتور تأییدشده، دیالوگ پرداخت باز می‌شود

@@ -19,6 +19,7 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
 import { computeCategoryDiscount, resolveItemDiscountPercent } from '@/lib/pricing/compute-sponsor-split'
+import { linkBeneficiaryWithoutConsuming } from '@/lib/sponsor/apply-split'
 import { invoiceItemInputSchema } from '../validation'
 
 /** شمارهٔ ردیفِ ذخیرهٔ خودکار — عمداً غیرعددی تا در تولید شمارهٔ فاکتور دیده نشود */
@@ -109,6 +110,19 @@ export async function POST(req: NextRequest) {
   }
 
   const invoice = await db.$transaction(async (tx) => {
+    // کد ملی و شرکت پشتیبان هم ذخیره می‌شوند (از راه beneficiaryId، چون Invoice ستون
+    // nationalId ندارد) تا بازیابیِ بعد از قطعی برق همهٔ فیلدها را برگرداند، نه فقط اقلام.
+    // سقف مصرف نمی‌شود.
+    const beneficiaryId =
+      data.exhibitionId && data.sponsorCompanyId && data.nationalId
+        ? await linkBeneficiaryWithoutConsuming(tx, {
+            organizationId,
+            exhibitionId: data.exhibitionId,
+            sponsorCompanyId: data.sponsorCompanyId,
+            nationalId: data.nationalId,
+          })
+        : null
+
     const existing = await tx.invoice.findFirst({
       where: { organizationId, number },
       select: { id: true, status: true },
@@ -123,7 +137,7 @@ export async function POST(req: NextRequest) {
       await tx.invoiceItem.deleteMany({ where: { invoiceId: existing.id } })
       return tx.invoice.update({
         where: { id: existing.id },
-        data: { ...shared, items: { create: items } },
+        data: { ...shared, beneficiaryId, items: { create: items } },
         include: { items: true },
       })
     }
@@ -134,6 +148,7 @@ export async function POST(req: NextRequest) {
         number,
         createdById: user.id,
         ...shared,
+        beneficiaryId,
         items: { create: items },
       },
       include: { items: true },

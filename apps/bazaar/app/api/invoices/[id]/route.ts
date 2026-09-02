@@ -21,6 +21,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       salesReturns: { include: { items: true } },
       // فاز ۱۲: صفحهٔ چاپ فیش به روش‌های پرداخت نیاز دارد
       payments: true,
+      // «اصلاح/ادامه خرید» کد ملی و شرکت پشتیبان را از این‌جا برمی‌گرداند — Invoice
+      // ستون nationalId ندارد و تنها مرجعش همین رابطه است (۱۴۰۵/۰۶/۱۲)
+      beneficiary: { select: { nationalId: true, sponsorCompanyId: true, fullName: true } },
     },
   })
   if (!invoice) return jsonError('فاکتور یافت نشد', 404)

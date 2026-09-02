@@ -89,3 +89,48 @@ export async function releaseSponsorSplit(
     data: { usedCeiling: { decrement: eligibleAmount } },
   })
 }
+
+/**
+ * فقط **ثبت** کد ملی روی یک پیش‌فاکتور/پیش‌نویس — بدون مصرف سقف.
+ *
+ * چرا لازم شد (۱۴۰۵/۰۶/۱۲، گزارش سعید): مدل Invoice ستون `nationalId` ندارد؛ کد ملی
+ * فقط از راه `beneficiaryId` به فاکتور وصل است و آن هم تا امروز فقط در مسیر CONFIRMED
+ * پر می‌شد. نتیجه این بود که «اصلاح/ادامه خرید» روی یک پیش‌فاکتور، کد ملی و شرکت
+ * پشتیبان را برنمی‌گرداند — چون اصلاً جایی ذخیره نشده بود.
+ *
+ * ⚠️ عمداً `usedCeiling` را دست نمی‌زند. بند ب-۳ سرِ جایش می‌ماند: سقف فقط با فاکتور
+ * CONFIRMED مصرف می‌شود. این‌جا صرفاً همان ردیف مرجع (سازمان، نمایشگاه، کد ملی) ساخته
+ * یا پیدا می‌شود تا پیش‌فاکتور بتواند به آن اشاره کند.
+ */
+export async function linkBeneficiaryWithoutConsuming(
+  tx: Prisma.TransactionClient,
+  params: {
+    organizationId: string
+    exhibitionId: string
+    sponsorCompanyId: string
+    nationalId: string
+  },
+): Promise<string | null> {
+  const { organizationId, exhibitionId, sponsorCompanyId, nationalId } = params
+
+  // بدون قرارداد فعال، ثبت کد ملی روی پیش‌فاکتور معنی ندارد — همان شرطی که مسیر
+  // مصرف سقف هم می‌گذارد، تا پیش‌نمایش و ثبت نهایی یک رفتار داشته باشند
+  const agreement = await tx.sponsorAgreement.findFirst({
+    where: {
+      organizationId,
+      sponsorCompanyId,
+      isActive: true,
+      OR: [{ exhibitionId }, { exhibitionId: null }],
+    },
+    orderBy: [{ exhibitionId: 'desc' }],
+  })
+  if (!agreement) return null
+
+  const beneficiary = await tx.sponsorBeneficiary.upsert({
+    where: { organizationId_exhibitionId_nationalId: { organizationId, exhibitionId, nationalId } },
+    update: {},
+    create: { organizationId, exhibitionId, nationalId, sponsorCompanyId, usedCeiling: 0 },
+  })
+
+  return beneficiary.id
+}
