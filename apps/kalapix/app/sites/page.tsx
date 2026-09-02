@@ -303,6 +303,22 @@ export default function SitesPage() {
     onError: (error: Error) => toast.error(error.message),
   })
 
+  /**
+   * The bundled KalaPix placeholder (public/media/placeholder.png) — carried over
+   * from the Python repo's kalapix/assets/placeholder.png, which was the image the
+   * `set-placeholder --image` CLI was always pointed at. Kept as a static asset so
+   * the flow survives that repo being deleted.
+   */
+  const defaultPlaceholderMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const asset = await fetch('/media/placeholder.png')
+      if (!asset.ok) throw new Error('فایل پیش‌فرض پیدا نشد')
+      const file = new File([await asset.blob()], 'placeholder.png', { type: 'image/png' })
+      return placeholderMutation.mutateAsync({ id, file })
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
   const importExcelMutation = useMutation({
     mutationFn: async ({ id, file }: { id: number; file: File }) => {
       const body = new FormData()
@@ -415,6 +431,14 @@ export default function SitesPage() {
                           onClick={() => fileInputRefs.current[site.id]?.click()}
                         >
                           عکس پیش‌فرض
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={placeholderMutation.isPending}
+                          onClick={() => defaultPlaceholderMutation.mutate(site.id)}
+                        >
+                          پیش‌فرض کالاپیکس
                         </Button>
                         <input
                           ref={(el) => {
