@@ -29,7 +29,10 @@
 set -euo pipefail
 
 PROJECT_DIR="${ATLAS_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
-SSH_HOST="etebar-onprem"
+# ⚠️ ۱۴۰۵/۰۶/۱۲: میزبان جابه‌جا شد. `etebar-onprem` (192.168.100.70) دیگر جواب نمی‌دهد؛
+# سرور روی `etebar-tavonigas` (10.0.1.1، هاست‌نیم server01-tavonigas) است. با متغیر
+# محیطی قابل تغییر است تا اگر دوباره جابه‌جا شد لازم نباشد اسکریپت عوض شود.
+SSH_HOST="${ATLAS_ONPREM_SSH_HOST:-etebar-tavonigas}"
 REMOTE_DIR="/home/atlas/projects/atlas-platform"
 
 # ایمیج پایه و رجیستری npm، **از دید سرور**: nexus لپ‌تاپ آن‌جا نیست و Docker Hub
