@@ -1,0 +1,240 @@
+[
+    {
+        "id": "3a1e9b2",
+        "elType": "container",
+        "settings": {
+            "flex_direction": "row"
+        },
+        "elements": [
+            {
+                "id": "467ee15",
+                "elType": "container",
+                "settings": {
+                    "flex_direction": "column",
+                    "padding": {
+                        "unit": "px",
+                        "top": "60",
+                        "right": "15",
+                        "bottom": "20",
+                        "left": "15",
+                        "isLinked": ""
+                    }
+                },
+                "elements": [
+                    {
+                        "id": "ce9e402",
+                        "elType": "widget",
+                        "settings": {
+                            "subtitle": "تماس با ما",
+                            "title": "تماس با آرکا",
+                            "after_title": "",
+                            "_animation": "fadeInUp"
+                        },
+                        "elements": [],
+                        "widgetType": "wd_title"
+                    },
+                    {
+                        "id": "6a0a50",
+                        "elType": "widget",
+                        "settings": {
+                            "text": "برای مشاوره، همکاری یا هر پرسشی درباره‌ی خدمات مالی، حسابداری و مالیاتی با ما در تماس باشید. کارشناسان آرکا آماده‌ی پاسخ‌گویی هستند.",
+                            "_animation": "fadeIn",
+                            "_animation_delay": 80
+                        },
+                        "elements": [],
+                        "widgetType": "wd_text_block"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "id": "e133062",
+        "elType": "container",
+        "settings": {
+            "flex_direction": "row",
+            "flex_gap": {
+                "unit": "px",
+                "column": "30",
+                "row": "30"
+            },
+            "margin": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "80",
+                "left": "0",
+                "isLinked": ""
+            }
+        },
+        "elements": [
+            {
+                "id": "4463a07",
+                "elType": "container",
+                "settings": {
+                    "width": {
+                        "unit": "%",
+                        "size": "45"
+                    },
+                    "padding": {
+                        "unit": "px",
+                        "top": "15",
+                        "right": "0",
+                        "bottom": "15",
+                        "left": "50",
+                        "isLinked": ""
+                    }
+                },
+                "elements": [
+                    {
+                        "id": "c1cbc15",
+                        "elType": "widget",
+                        "settings": {
+                            "subtitle": "راه‌های ارتباطی",
+                            "title": "با کارشناسان آرکا در تماس باشید",
+                            "after_title": "",
+                            "_animation": "fadeInUp"
+                        },
+                        "elements": [],
+                        "widgetType": "wd_title"
+                    },
+                    {
+                        "id": "b2c0c2b",
+                        "elType": "widget",
+                        "settings": {
+                            "list_items": [
+                                {
+                                    "list_content": "تلفن: ۰۹۰۵ ۵۲۸ ۷۴۰۳",
+                                    "_id": "986cd3d",
+                                    "link": {
+                                        "url": "tel:+989055287403",
+                                        "is_external": "",
+                                        "nofollow": "",
+                                        "custom_attributes": ""
+                                    }
+                                },
+                                {
+                                    "list_content": "تلفن: ۰۹۹۳ ۵۲۹ ۲۷۳۴",
+                                    "_id": "b39bd3a",
+                                    "link": {
+                                        "url": "tel:+989935292734",
+                                        "is_external": "",
+                                        "nofollow": "",
+                                        "custom_attributes": ""
+                                    }
+                                },
+                                {
+                                    "list_content": "اینستاگرام: FinancialArca@",
+                                    "_id": "d2c64b",
+                                    "link": {
+                                        "url": "https://instagram.com/FinancialArca",
+                                        "is_external": "1",
+                                        "nofollow": "",
+                                        "custom_attributes": ""
+                                    }
+                                },
+                                {
+                                    "list_content": "تلگرام: FinancialArca@",
+                                    "_id": "d946d0a",
+                                    "link": {
+                                        "url": "https://t.me/FinancialArca",
+                                        "is_external": "1",
+                                        "nofollow": "",
+                                        "custom_attributes": ""
+                                    }
+                                },
+                                {
+                                    "list_content": "روبیکا: FinancialArca@",
+                                    "_id": "f2d95df",
+                                    "link": {
+                                        "url": "",
+                                        "is_external": "",
+                                        "nofollow": "",
+                                        "custom_attributes": ""
+                                    }
+                                }
+                            ],
+                            "icon": {
+                                "value": "fas fa-check",
+                                "library": "fa-solid"
+                            },
+                            "icons_color": "#16233A",
+                            "scroll_y": "-80",
+                            "size": "medium",
+                            "list_type": "image",
+                            "image": {
+                                "url": "http://localhost:8008/wp-content/uploads/2023/11/arka-checked.svg",
+                                "id": "21235",
+                                "size": "",
+                                "alt": "",
+                                "source": "library"
+                            },
+                            "image_size": "custom",
+                            "image_custom_dimension": {
+                                "width": "16",
+                                "height": "16"
+                            },
+                            "_animation": "fadeInUp",
+                            "_animation_delay": 80
+                        },
+                        "elements": [],
+                        "widgetType": "wd_list"
+                    },
+                    {
+                        "id": "289a799",
+                        "elType": "widget",
+                        "settings": {
+                            "text": "<p>ساعات پاسخ‌گویی: شنبه تا چهارشنبه، ۹ تا ۱۷.</p>",
+                            "_animation": "fadeIn",
+                            "_animation_delay": 160
+                        },
+                        "elements": [],
+                        "widgetType": "wd_text_block"
+                    }
+                ]
+            },
+            {
+                "id": "ef5b79f",
+                "elType": "container",
+                "settings": {
+                    "width": {
+                        "unit": "%",
+                        "size": "55"
+                    },
+                    "padding": {
+                        "unit": "px",
+                        "top": "15",
+                        "right": "50",
+                        "bottom": "15",
+                        "left": "0",
+                        "isLinked": ""
+                    }
+                },
+                "elements": [
+                    {
+                        "id": "cb9b490",
+                        "elType": "widget",
+                        "settings": {
+                            "subtitle": "",
+                            "title": "فرم تماس",
+                            "after_title": "",
+                            "_animation": "fadeInUp"
+                        },
+                        "elements": [],
+                        "widgetType": "wd_title"
+                    },
+                    {
+                        "id": "90d8ea5",
+                        "elType": "widget",
+                        "settings": {
+                            "form_id": "29043",
+                            "scroll_y": "-80"
+                        },
+                        "elements": [],
+                        "widgetType": "wd_contact_form_7"
+                    }
+                ]
+            }
+        ]
+    }
+]

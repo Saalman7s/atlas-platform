@@ -1,0 +1,105 @@
+[
+  {
+    "id": "780988f",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "flex_align_items": "center",
+      "padding": {
+        "unit": "px",
+        "top": "48",
+        "right": "32",
+        "bottom": "48",
+        "left": "32",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "5469e0c",
+        "elType": "widget",
+        "widgetType": "wd_image_or_svg",
+        "settings": {
+          "image": {
+            "id": 29055,
+            "url": "http://localhost:8008/wp-content/uploads/2026/07/logo-header.png"
+          },
+          "image_custom_dimension": {
+            "width": "160",
+            "height": "54"
+          },
+          "_margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "24",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": []
+      },
+      {
+        "id": "51fd67b",
+        "elType": "widget",
+        "widgetType": "wd_title",
+        "settings": {
+          "title": "{{content.site__popup.f0}}",
+          "align": "center",
+          "title_color": "#FFFFFF",
+          "title_typography_typography": "custom",
+          "title_typography_font_size": {
+            "unit": "px",
+            "size": "28",
+            "sizes": []
+          },
+          "subtitle": "",
+          "after_title": "",
+          "_margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "12",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": []
+      },
+      {
+        "id": "60d03b6",
+        "elType": "widget",
+        "widgetType": "wd_text_block",
+        "settings": {
+          "text": "{{content.site__popup.f1}}",
+          "text_color": "custom",
+          "custom_text_color": "rgba(255,255,255,0.75)",
+          "typography_typography": "custom",
+          "typography_font_size": {
+            "unit": "px",
+            "size": "15",
+            "sizes": []
+          },
+          "_margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "24",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": []
+      },
+      {
+        "id": "9d66a28",
+        "elType": "widget",
+        "widgetType": "html",
+        "settings": {
+          "html": "<div style=\"display:flex;justify-content:center;\"><div style=\"display:flex;gap:10px;margin-top:4px;\"><a href=\"https://instagram.com/FinancialArca\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"اینستاگرام آرکا\" style=\"display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#16233A;flex-shrink:0;\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" rx=\"5\" stroke=\"#FFFFFF\" stroke-width=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"4\" stroke=\"#FFFFFF\" stroke-width=\"2\"/><circle cx=\"17.5\" cy=\"6.5\" r=\"1.2\" fill=\"#FFFFFF\"/></svg></a><a href=\"https://t.me/FinancialArca\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"تلگرام آرکا\" style=\"display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#16233A;flex-shrink:0;\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M21 4L2.5 11.5L9 13.5M21 4L17.5 20L9 13.5M21 4L9 13.5\" stroke=\"#FFFFFF\" stroke-width=\"2\" stroke-linejoin=\"round\"/></svg></a><a href=\"https://rubika.ir/FinancialArca\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"روبیکا آرکا\" style=\"display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#16233A;flex-shrink:0;\"><span style=\"color:#FFFFFF;font-size:14px;font-weight:700;\">R</span></a></div></div>"
+        },
+        "elements": []
+      }
+    ]
+  }
+]

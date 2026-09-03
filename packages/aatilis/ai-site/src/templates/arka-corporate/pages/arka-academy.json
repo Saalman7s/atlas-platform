@@ -1,0 +1,1558 @@
+[
+  {
+    "id": "56c7230",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "row",
+      "flex_direction_mobile": "column-reverse",
+      "flex_gap": {
+        "column": "40",
+        "row": "40",
+        "isLinked": true,
+        "unit": "px",
+        "size": 40
+      },
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "100",
+        "right": "20",
+        "bottom": "70",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "9f19c02",
+        "elType": "container",
+        "settings": {
+          "_column_size": 40,
+          "width": {
+            "unit": "%",
+            "size": 40,
+            "sizes": []
+          },
+          "content_width": "full"
+        },
+        "elements": [
+          {
+            "id": "2945386",
+            "elType": "widget",
+            "widgetType": "wd_image_or_svg",
+            "settings": {
+              "image": {
+                "id": "{{media.sectionImage2.id}}",
+                "url": "{{media.sectionImage2.url}}"
+              },
+              "image_size": "full",
+              "image_border_radius": {
+                "unit": "px",
+                "top": "16",
+                "right": "16",
+                "bottom": "16",
+                "left": "16",
+                "isLinked": true
+              }
+            },
+            "elements": []
+          }
+        ]
+      },
+      {
+        "id": "170bb12",
+        "elType": "container",
+        "settings": {
+          "_column_size": 60,
+          "width": {
+            "unit": "%",
+            "size": 60,
+            "sizes": []
+          },
+          "content_width": "full"
+        },
+        "elements": [
+          {
+            "id": "49a955e",
+            "elType": "widget",
+            "widgetType": "wd_title",
+            "settings": {
+              "title": "{{content.page__arka-academy.f0}}",
+              "align": "right",
+              "subtitle": "",
+              "after_title": "",
+              "title_color": "{{brand.colors.matteGold}}",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "15",
+                "sizes": []
+              },
+              "_animation": "fadeInUp",
+              "_margin": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "12",
+                "left": "0",
+                "isLinked": ""
+              }
+            },
+            "elements": []
+          },
+          {
+            "id": "7cdc944",
+            "elType": "widget",
+            "widgetType": "wd_title",
+            "settings": {
+              "title": "{{content.page__arka-academy.f1}}",
+              "align": "right",
+              "subtitle": "",
+              "after_title": "",
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "40",
+                "sizes": []
+              },
+              "_animation": "fadeInUp",
+              "title_typography_font_size_mobile": {
+                "unit": "px",
+                "size": "26",
+                "sizes": []
+              },
+              "_margin": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "20",
+                "left": "0",
+                "isLinked": ""
+              }
+            },
+            "elements": []
+          },
+          {
+            "id": "3fdba05",
+            "elType": "widget",
+            "widgetType": "wd_text_block",
+            "settings": {
+              "text": "{{content.page__arka-academy.f2}}",
+              "text_color": "custom",
+              "custom_text_color": "rgba(255,255,255,0.75)",
+              "typography_typography": "custom",
+              "typography_font_size": {
+                "unit": "px",
+                "size": "16",
+                "sizes": []
+              },
+              "typography_line_height": {
+                "unit": "em",
+                "size": "1.9",
+                "sizes": []
+              },
+              "align": "right",
+              "_animation": "fadeIn",
+              "_margin": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "28",
+                "left": "0",
+                "isLinked": ""
+              }
+            },
+            "elements": []
+          },
+          {
+            "id": "f2595f5",
+            "elType": "container",
+            "settings": {
+              "flex_direction": "row",
+              "flex_direction_mobile": "column",
+              "flex_gap": {
+                "column": "14",
+                "row": "14",
+                "isLinked": true,
+                "unit": "px",
+                "size": 14
+              },
+              "flex_justify_content": "flex-end"
+            },
+            "elements": [
+              {
+                "id": "21e0b48",
+                "elType": "widget",
+                "widgetType": "wd_button",
+                "settings": {
+                  "text": "{{content.page__arka-academy.f3}}",
+                  "link": {
+                    "url": "{{pages.contact.url}}",
+                    "is_external": "",
+                    "nofollow": ""
+                  },
+                  "size": "md",
+                  "_animation": "fadeIn",
+                  "color": "custom",
+                  "bg_color": null,
+                  "color_scheme": "dark",
+                  "bg_color_hover": "#B8935F",
+                  "color_scheme_hover": "dark"
+                },
+                "elements": []
+              },
+              {
+                "id": "d17991d",
+                "elType": "widget",
+                "widgetType": "wd_button",
+                "settings": {
+                  "text": "{{content.page__arka-academy.f4}}",
+                  "link": {
+                    "url": "{{pages.contact.url}}",
+                    "is_external": "",
+                    "nofollow": ""
+                  },
+                  "size": "md",
+                  "_animation": "fadeIn",
+                  "style": "outline-simple",
+                  "color": "custom",
+                  "bg_color": "transparent",
+                  "color_scheme": "light",
+                  "border_color": "rgba(255,255,255,0.4)"
+                },
+                "elements": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cb4992e",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "70",
+        "right": "20",
+        "bottom": "70",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "a636dc2",
+        "elType": "container",
+        "settings": {
+          "flex_direction": "row",
+          "flex_direction_mobile": "column",
+          "flex_gap": {
+            "column": "40",
+            "row": "40",
+            "isLinked": true,
+            "unit": "px",
+            "size": 40
+          },
+          "flex_align_items": "center",
+          "content_width": "full"
+        },
+        "elements": [
+          {
+            "id": "307e0f8",
+            "elType": "container",
+            "settings": {
+              "_column_size": 55,
+              "width": {
+                "unit": "%",
+                "size": 55,
+                "sizes": []
+              },
+              "content_width": "full"
+            },
+            "elements": [
+              {
+                "id": "872ced0",
+                "elType": "widget",
+                "widgetType": "wd_title",
+                "settings": {
+                  "title": "{{content.page__arka-academy.f5}}",
+                  "align": "right",
+                  "subtitle": "",
+                  "after_title": "",
+                  "title_color": "#FFFFFF",
+                  "title_typography_typography": "custom",
+                  "title_typography_font_size": {
+                    "unit": "px",
+                    "size": "26",
+                    "sizes": []
+                  },
+                  "_animation": "fadeInUp",
+                  "_margin": {
+                    "unit": "px",
+                    "top": "0",
+                    "right": "0",
+                    "bottom": "16",
+                    "left": "0",
+                    "isLinked": ""
+                  }
+                },
+                "elements": []
+              },
+              {
+                "id": "1e94283",
+                "elType": "widget",
+                "widgetType": "wd_text_block",
+                "settings": {
+                  "text": "{{content.page__arka-academy.f6}}",
+                  "text_color": "custom",
+                  "custom_text_color": "rgba(255,255,255,0.75)",
+                  "typography_typography": "custom",
+                  "typography_font_size": {
+                    "unit": "px",
+                    "size": "16",
+                    "sizes": []
+                  },
+                  "typography_line_height": {
+                    "unit": "em",
+                    "size": "1.9",
+                    "sizes": []
+                  },
+                  "align": "right",
+                  "_animation": "fadeIn"
+                },
+                "elements": []
+              }
+            ]
+          },
+          {
+            "id": "e0f18fa",
+            "elType": "container",
+            "settings": {
+              "_column_size": 45,
+              "width": {
+                "unit": "%",
+                "size": 45,
+                "sizes": []
+              },
+              "content_width": "full"
+            },
+            "elements": [
+              {
+                "id": "95b52a4",
+                "elType": "widget",
+                "widgetType": "wd_image_or_svg",
+                "settings": {
+                  "image": {
+                    "id": "{{media.sectionBackground22.id}}",
+                    "url": "{{media.sectionBackground22.url}}"
+                  },
+                  "image_size": "full",
+                  "image_border_radius": {
+                    "unit": "px",
+                    "top": "16",
+                    "right": "16",
+                    "bottom": "16",
+                    "left": "16",
+                    "isLinked": true
+                  }
+                },
+                "elements": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "8b83253",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "70",
+        "right": "20",
+        "bottom": "70",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "79f4013",
+        "elType": "widget",
+        "widgetType": "wd_title",
+        "settings": {
+          "title": "{{content.page__arka-academy.f7}}",
+          "align": "center",
+          "subtitle": "",
+          "after_title": "",
+          "title_color": "#FFFFFF",
+          "title_typography_typography": "custom",
+          "title_typography_font_size": {
+            "unit": "px",
+            "size": "28",
+            "sizes": []
+          },
+          "_animation": "fadeInUp",
+          "_margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "36",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": []
+      },
+      {
+        "id": "83d48be",
+        "elType": "container",
+        "settings": {
+          "flex_direction": "row",
+          "flex_wrap": "wrap",
+          "flex_gap": {
+            "column": "20",
+            "row": "20",
+            "isLinked": true,
+            "unit": "px",
+            "size": 20
+          },
+          "flex_justify_content": "center"
+        },
+        "elements": [
+          {
+            "id": "c09e7a4",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "{{content.page__arka-academy.f8}}",
+              "title": "{{content.page__arka-academy.f9}}",
+              "content": "{{content.page__arka-academy.f10}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "right",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "18",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.75)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 32,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "1bb31e4",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "{{content.page__arka-academy.f11}}",
+              "title": "{{content.page__arka-academy.f12}}",
+              "content": "{{content.page__arka-academy.f13}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "right",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "18",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.75)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 32,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "41dc3cb",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "{{content.page__arka-academy.f14}}",
+              "title": "{{content.page__arka-academy.f15}}",
+              "content": "{{content.page__arka-academy.f16}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "right",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "18",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.75)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 32,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "62308e5",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "70",
+        "right": "20",
+        "bottom": "70",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "79454e4",
+        "elType": "widget",
+        "widgetType": "wd_title",
+        "settings": {
+          "title": "{{content.page__arka-academy.f17}}",
+          "align": "center",
+          "subtitle": "",
+          "after_title": "",
+          "title_color": "#FFFFFF",
+          "title_typography_typography": "custom",
+          "title_typography_font_size": {
+            "unit": "px",
+            "size": "28",
+            "sizes": []
+          },
+          "_animation": "fadeInUp",
+          "_margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "36",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": []
+      },
+      {
+        "id": "6840f77",
+        "elType": "container",
+        "settings": {
+          "flex_direction": "row",
+          "flex_wrap": "wrap",
+          "flex_gap": {
+            "column": "20",
+            "row": "20",
+            "isLinked": true,
+            "unit": "px",
+            "size": 20
+          },
+          "flex_justify_content": "center"
+        },
+        "elements": [
+          {
+            "id": "5dc8a9d",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__arka-academy.f18}}",
+              "content": "{{content.page__arka-academy.f19}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 20,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "1af5304",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__arka-academy.f20}}",
+              "content": "{{content.page__arka-academy.f21}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 20,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "a3eedde",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__arka-academy.f22}}",
+              "content": "{{content.page__arka-academy.f23}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 20,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "9270d98",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__arka-academy.f24}}",
+              "content": "{{content.page__arka-academy.f25}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 20,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "5bc05cd",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__arka-academy.f26}}",
+              "content": "{{content.page__arka-academy.f27}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 20,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be8c882",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "70",
+        "right": "20",
+        "bottom": "70",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "9f0949b",
+        "elType": "widget",
+        "widgetType": "wd_title",
+        "settings": {
+          "title": "{{content.page__arka-academy.f28}}",
+          "align": "center",
+          "subtitle": "",
+          "after_title": "",
+          "title_color": "#FFFFFF",
+          "title_typography_typography": "custom",
+          "title_typography_font_size": {
+            "unit": "px",
+            "size": "28",
+            "sizes": []
+          },
+          "_animation": "fadeInUp",
+          "_margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "36",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": []
+      },
+      {
+        "id": "53fc801",
+        "elType": "widget",
+        "widgetType": "wd_infobox_carousel",
+        "settings": {
+          "content_repeater": [
+            {
+              "title": "{{content.page__arka-academy.f29}}",
+              "subtitle": "",
+              "_id": "77f0610",
+              "link": {
+                "url": "",
+                "is_external": "",
+                "nofollow": "",
+                "custom_attributes": ""
+              },
+              "icon_type": "icon",
+              "icon_text": "{{content.page__arka-academy.f30}}",
+              "image": {
+                "id": "21235",
+                "url": "http://localhost:8008/wp-content/uploads/2023/11/arka-checked.svg"
+              },
+              "image_size": "custom",
+              "image_custom_dimension": {
+                "width": "70",
+                "height": "70"
+              },
+              "content": "",
+              "btn_text": ""
+            },
+            {
+              "title": "{{content.page__arka-academy.f31}}",
+              "subtitle": "",
+              "_id": "f4bed80",
+              "link": {
+                "url": "",
+                "is_external": "",
+                "nofollow": "",
+                "custom_attributes": ""
+              },
+              "icon_type": "icon",
+              "icon_text": "{{content.page__arka-academy.f32}}",
+              "image": {
+                "id": "21235",
+                "url": "http://localhost:8008/wp-content/uploads/2023/11/arka-checked.svg"
+              },
+              "image_size": "custom",
+              "image_custom_dimension": {
+                "width": "70",
+                "height": "70"
+              },
+              "content": "",
+              "btn_text": ""
+            },
+            {
+              "title": "{{content.page__arka-academy.f33}}",
+              "subtitle": "",
+              "_id": "b42ad7a",
+              "link": {
+                "url": "",
+                "is_external": "",
+                "nofollow": "",
+                "custom_attributes": ""
+              },
+              "icon_type": "icon",
+              "icon_text": "{{content.page__arka-academy.f34}}",
+              "image": {
+                "id": "21235",
+                "url": "http://localhost:8008/wp-content/uploads/2023/11/arka-checked.svg"
+              },
+              "image_size": "custom",
+              "image_custom_dimension": {
+                "width": "70",
+                "height": "70"
+              },
+              "content": "",
+              "btn_text": ""
+            },
+            {
+              "title": "{{content.page__arka-academy.f35}}",
+              "subtitle": "",
+              "_id": "420c466",
+              "link": {
+                "url": "",
+                "is_external": "",
+                "nofollow": "",
+                "custom_attributes": ""
+              },
+              "icon_type": "icon",
+              "icon_text": "{{content.page__arka-academy.f36}}",
+              "image": {
+                "id": "21235",
+                "url": "http://localhost:8008/wp-content/uploads/2023/11/arka-checked.svg"
+              },
+              "image_size": "custom",
+              "image_custom_dimension": {
+                "width": "70",
+                "height": "70"
+              },
+              "content": "",
+              "btn_text": ""
+            }
+          ],
+          "hide_pagination_control": "yes",
+          "title_typography_typography": "custom",
+          "title_typography_font_size": {
+            "unit": "px",
+            "size": "16",
+            "sizes": []
+          },
+          "slides_per_view_tablet": {
+            "unit": "px",
+            "size": "2",
+            "sizes": []
+          },
+          "slides_per_view_mobile": {
+            "unit": "px",
+            "size": "1",
+            "sizes": []
+          },
+          "sync_parent_id": "wd_ce12bea",
+          "_animation": "fadeInUp"
+        },
+        "elements": []
+      }
+    ]
+  },
+  {
+    "id": "6efac1e",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "70",
+        "right": "20",
+        "bottom": "70",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "1b96699",
+        "elType": "widget",
+        "widgetType": "wd_title",
+        "settings": {
+          "title": "{{content.page__arka-academy.f37}}",
+          "align": "center",
+          "subtitle": "",
+          "after_title": "",
+          "title_color": "#FFFFFF",
+          "title_typography_typography": "custom",
+          "title_typography_font_size": {
+            "unit": "px",
+            "size": "26",
+            "sizes": []
+          },
+          "_animation": "fadeInUp",
+          "_margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "28",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": []
+      },
+      {
+        "id": "3302c7e",
+        "elType": "container",
+        "settings": {
+          "flex_direction": "row",
+          "flex_wrap": "wrap",
+          "flex_gap": {
+            "column": "12",
+            "row": "12",
+            "isLinked": true,
+            "unit": "px",
+            "size": 12
+          },
+          "flex_justify_content": "center"
+        },
+        "elements": [
+          {
+            "id": "c10d7e4",
+            "elType": "widget",
+            "widgetType": "wd_text_block",
+            "settings": {
+              "text": "{{content.page__arka-academy.f38}}",
+              "text_color": "custom",
+              "custom_text_color": "#FFFFFF",
+              "typography_typography": "custom",
+              "typography_font_size": {
+                "unit": "px",
+                "size": "14",
+                "sizes": []
+              },
+              "align": "center",
+              "_background_background": "classic",
+              "_background_color": null,
+              "_padding": {
+                "unit": "px",
+                "top": "12",
+                "right": "22",
+                "bottom": "12",
+                "left": "22",
+                "isLinked": false
+              },
+              "_border_radius": {
+                "unit": "px",
+                "top": "24",
+                "right": "24",
+                "bottom": "24",
+                "left": "24",
+                "isLinked": true
+              }
+            },
+            "elements": []
+          },
+          {
+            "id": "4f27a02",
+            "elType": "widget",
+            "widgetType": "wd_text_block",
+            "settings": {
+              "text": "{{content.page__arka-academy.f39}}",
+              "text_color": "custom",
+              "custom_text_color": "#FFFFFF",
+              "typography_typography": "custom",
+              "typography_font_size": {
+                "unit": "px",
+                "size": "14",
+                "sizes": []
+              },
+              "align": "center",
+              "_background_background": "classic",
+              "_background_color": null,
+              "_padding": {
+                "unit": "px",
+                "top": "12",
+                "right": "22",
+                "bottom": "12",
+                "left": "22",
+                "isLinked": false
+              },
+              "_border_radius": {
+                "unit": "px",
+                "top": "24",
+                "right": "24",
+                "bottom": "24",
+                "left": "24",
+                "isLinked": true
+              }
+            },
+            "elements": []
+          },
+          {
+            "id": "f702502",
+            "elType": "widget",
+            "widgetType": "wd_text_block",
+            "settings": {
+              "text": "{{content.page__arka-academy.f40}}",
+              "text_color": "custom",
+              "custom_text_color": "#FFFFFF",
+              "typography_typography": "custom",
+              "typography_font_size": {
+                "unit": "px",
+                "size": "14",
+                "sizes": []
+              },
+              "align": "center",
+              "_background_background": "classic",
+              "_background_color": null,
+              "_padding": {
+                "unit": "px",
+                "top": "12",
+                "right": "22",
+                "bottom": "12",
+                "left": "22",
+                "isLinked": false
+              },
+              "_border_radius": {
+                "unit": "px",
+                "top": "24",
+                "right": "24",
+                "bottom": "24",
+                "left": "24",
+                "isLinked": true
+              }
+            },
+            "elements": []
+          },
+          {
+            "id": "88a4892",
+            "elType": "widget",
+            "widgetType": "wd_text_block",
+            "settings": {
+              "text": "{{content.page__arka-academy.f41}}",
+              "text_color": "custom",
+              "custom_text_color": "#FFFFFF",
+              "typography_typography": "custom",
+              "typography_font_size": {
+                "unit": "px",
+                "size": "14",
+                "sizes": []
+              },
+              "align": "center",
+              "_background_background": "classic",
+              "_background_color": null,
+              "_padding": {
+                "unit": "px",
+                "top": "12",
+                "right": "22",
+                "bottom": "12",
+                "left": "22",
+                "isLinked": false
+              },
+              "_border_radius": {
+                "unit": "px",
+                "top": "24",
+                "right": "24",
+                "bottom": "24",
+                "left": "24",
+                "isLinked": true
+              }
+            },
+            "elements": []
+          },
+          {
+            "id": "86091bc",
+            "elType": "widget",
+            "widgetType": "wd_text_block",
+            "settings": {
+              "text": "{{content.page__arka-academy.f42}}",
+              "text_color": "custom",
+              "custom_text_color": "#FFFFFF",
+              "typography_typography": "custom",
+              "typography_font_size": {
+                "unit": "px",
+                "size": "14",
+                "sizes": []
+              },
+              "align": "center",
+              "_background_background": "classic",
+              "_background_color": null,
+              "_padding": {
+                "unit": "px",
+                "top": "12",
+                "right": "22",
+                "bottom": "12",
+                "left": "22",
+                "isLinked": false
+              },
+              "_border_radius": {
+                "unit": "px",
+                "top": "24",
+                "right": "24",
+                "bottom": "24",
+                "left": "24",
+                "isLinked": true
+              }
+            },
+            "elements": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "a424508",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "70",
+        "right": "20",
+        "bottom": "70",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "a89e8f4",
+        "elType": "widget",
+        "widgetType": "wd_title",
+        "settings": {
+          "title": "{{content.page__arka-academy.f43}}",
+          "align": "center",
+          "subtitle": "",
+          "after_title": "",
+          "title_color": "#FFFFFF",
+          "title_typography_typography": "custom",
+          "title_typography_font_size": {
+            "unit": "px",
+            "size": "28",
+            "sizes": []
+          },
+          "_animation": "fadeInUp",
+          "_margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "36",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": []
+      },
+      {
+        "id": "db6d6a4",
+        "elType": "container",
+        "settings": {
+          "_column_size": 70,
+          "width": {
+            "unit": "%",
+            "size": 70,
+            "sizes": []
+          },
+          "width_mobile": {
+            "unit": "%",
+            "size": 100,
+            "sizes": []
+          }
+        },
+        "elements": [
+          {
+            "id": "51063f9",
+            "elType": "widget",
+            "widgetType": "wd_accordion",
+            "settings": {
+              "items": [
+                {
+                  "item_title": "{{content.page__arka-academy.f44}}",
+                  "content_type": "text",
+                  "item_content": "{{content.page__arka-academy.f45}}",
+                  "_id": "edf9f22"
+                },
+                {
+                  "item_title": "{{content.page__arka-academy.f46}}",
+                  "content_type": "text",
+                  "item_content": "{{content.page__arka-academy.f47}}",
+                  "_id": "0c1ad13"
+                },
+                {
+                  "item_title": "{{content.page__arka-academy.f48}}",
+                  "content_type": "text",
+                  "item_content": "{{content.page__arka-academy.f49}}",
+                  "_id": "8b160d1"
+                },
+                {
+                  "item_title": "{{content.page__arka-academy.f50}}",
+                  "content_type": "text",
+                  "item_content": "{{content.page__arka-academy.f51}}",
+                  "_id": "545e2c5"
+                }
+              ],
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "3895d4c",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "60",
+        "right": "20",
+        "bottom": "70",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "cfa9635",
+        "elType": "container",
+        "settings": {
+          "flex_direction": "row",
+          "flex_justify_content": "space-between",
+          "flex_align_items": "center",
+          "flex_direction_mobile": "column",
+          "content_width": "full",
+          "margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "30",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": [
+          {
+            "id": "17f371a",
+            "elType": "widget",
+            "widgetType": "wd_title",
+            "settings": {
+              "title": "{{content.page__arka-academy.f52}}",
+              "align": "right",
+              "subtitle": "",
+              "after_title": "",
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "26",
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "d7b1b83",
+            "elType": "widget",
+            "widgetType": "wd_button",
+            "settings": {
+              "text": "{{content.page__arka-academy.f53}}",
+              "link": {
+                "url": "{{pages.blog.url}}",
+                "is_external": "",
+                "nofollow": ""
+              },
+              "size": "md",
+              "_animation": "fadeIn",
+              "style": "outline-simple",
+              "color": "custom",
+              "bg_color": "transparent",
+              "color_scheme": "light",
+              "border_color": "rgba(255,255,255,0.4)"
+            },
+            "elements": []
+          }
+        ]
+      },
+      {
+        "id": "e4c6a87",
+        "elType": "widget",
+        "widgetType": "wd_blog",
+        "settings": {
+          "post_type": "post",
+          "items_per_page": 3,
+          "orderby": "date",
+          "order": "DESC",
+          "blog_design": "masonry",
+          "blog_columns": {
+            "unit": "px",
+            "size": 3
+          },
+          "img_size": "large",
+          "parts_title": "1",
+          "parts_meta": "1",
+          "parts_published_date": "1",
+          "parts_text": "",
+          "parts_btn": "",
+          "pagination": "",
+          "_animation": "fadeInUp"
+        },
+        "elements": []
+      }
+    ]
+  },
+  {
+    "id": "8080469",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "56",
+        "right": "32",
+        "bottom": "56",
+        "left": "32",
+        "isLinked": false
+      },
+      "border_radius": {
+        "unit": "px",
+        "top": "20",
+        "right": "20",
+        "bottom": "20",
+        "left": "20",
+        "isLinked": true
+      },
+      "margin": {
+        "unit": "px",
+        "top": "0",
+        "right": "20",
+        "bottom": "0",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "78982bc",
+        "elType": "widget",
+        "widgetType": "wd_title",
+        "settings": {
+          "title": "{{content.page__arka-academy.f54}}",
+          "align": "center",
+          "subtitle": "",
+          "after_title": "",
+          "title_color": "#FFFFFF",
+          "title_typography_typography": "custom",
+          "title_typography_font_size": {
+            "unit": "px",
+            "size": "28",
+            "sizes": []
+          },
+          "_animation": "fadeInUp",
+          "_margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "16",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": []
+      },
+      {
+        "id": "7fabe42",
+        "elType": "widget",
+        "widgetType": "wd_text_block",
+        "settings": {
+          "text": "{{content.page__arka-academy.f55}}",
+          "text_color": "custom",
+          "custom_text_color": "rgba(255,255,255,0.75)",
+          "typography_typography": "custom",
+          "typography_font_size": {
+            "unit": "px",
+            "size": "16",
+            "sizes": []
+          },
+          "typography_line_height": {
+            "unit": "em",
+            "size": "1.9",
+            "sizes": []
+          },
+          "align": "center",
+          "_animation": "fadeIn",
+          "_margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "28",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": []
+      },
+      {
+        "id": "47870b1",
+        "elType": "widget",
+        "widgetType": "wd_button",
+        "settings": {
+          "text": "{{content.page__arka-academy.f56}}",
+          "link": {
+            "url": "{{pages.contact.url}}",
+            "is_external": "",
+            "nofollow": ""
+          },
+          "size": "md",
+          "_animation": "fadeIn",
+          "color": "custom",
+          "bg_color": null,
+          "color_scheme": "dark",
+          "bg_color_hover": "#B8935F",
+          "color_scheme_hover": "dark"
+        },
+        "elements": []
+      }
+    ]
+  }
+]

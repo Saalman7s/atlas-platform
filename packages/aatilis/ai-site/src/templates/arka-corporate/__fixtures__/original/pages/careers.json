@@ -1,0 +1,337 @@
+[
+    {
+        "id": "7c28583",
+        "elType": "container",
+        "settings": {
+            "flex_direction": "row"
+        },
+        "elements": [
+            {
+                "id": "198b5c8",
+                "elType": "container",
+                "settings": {
+                    "flex_direction": "column",
+                    "padding": {
+                        "unit": "px",
+                        "top": "60",
+                        "right": "15",
+                        "bottom": "20",
+                        "left": "15",
+                        "isLinked": ""
+                    }
+                },
+                "elements": [
+                    {
+                        "id": "5e02963",
+                        "elType": "widget",
+                        "settings": {
+                            "subtitle": "استخدام در آرکا",
+                            "title": "در آرکا کار کن",
+                            "after_title": "",
+                            "_animation": "fadeInUp"
+                        },
+                        "elements": [],
+                        "widgetType": "wd_title"
+                    },
+                    {
+                        "id": "c559084",
+                        "elType": "widget",
+                        "settings": {
+                            "text": "<p>ما یک برند مالی مدرن و در حال رشد هستیم و دنبال افرادی می‌گردیم که به نظم، دقت و یادگیری اهمیت می‌دهند. اگر به دنیای حسابداری، مالیات و مشاوره‌ی مالی علاقه داری، جای تو در آرکاست.</p>",
+                            "_animation": "fadeIn",
+                            "_animation_delay": 80
+                        },
+                        "elements": [],
+                        "widgetType": "wd_text_block"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "id": "23e1f49",
+        "elType": "container",
+        "settings": {
+            "flex_direction": "row",
+            "flex_gap": {
+                "unit": "px",
+                "column": "30",
+                "row": "30"
+            },
+            "margin": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "80",
+                "left": "0",
+                "isLinked": ""
+            }
+        },
+        "elements": [
+            {
+                "id": "e1a4f8",
+                "elType": "container",
+                "settings": {
+                    "width": {
+                        "unit": "%",
+                        "size": "50"
+                    },
+                    "padding": {
+                        "unit": "px",
+                        "top": "15",
+                        "right": "0",
+                        "bottom": "15",
+                        "left": "50",
+                        "isLinked": ""
+                    }
+                },
+                "elements": [
+                    {
+                        "id": "d013480",
+                        "elType": "widget",
+                        "settings": {
+                            "subtitle": "",
+                            "title": "چرا آرکا",
+                            "after_title": "",
+                            "_animation": "fadeInUp"
+                        },
+                        "elements": [],
+                        "widgetType": "wd_title"
+                    },
+                    {
+                        "id": "8e2aa12",
+                        "elType": "widget",
+                        "settings": {
+                            "list_items": [
+                                {
+                                    "list_content": "محیطی مدرن و رو به رشد با فرصت یادگیری واقعی",
+                                    "_id": "5d22b3",
+                                    "link": {
+                                        "url": "",
+                                        "is_external": "",
+                                        "nofollow": "",
+                                        "custom_attributes": ""
+                                    }
+                                },
+                                {
+                                    "list_content": "کار در کنار تیمی که به کیفیت و نظم متعهد است",
+                                    "_id": "72e65",
+                                    "link": {
+                                        "url": "",
+                                        "is_external": "",
+                                        "nofollow": "",
+                                        "custom_attributes": ""
+                                    }
+                                },
+                                {
+                                    "list_content": "مسیر رشد شغلی روشن برای افراد پیگیر",
+                                    "_id": "38477b0",
+                                    "link": {
+                                        "url": "",
+                                        "is_external": "",
+                                        "nofollow": "",
+                                        "custom_attributes": ""
+                                    }
+                                }
+                            ],
+                            "icon": {
+                                "value": "fas fa-check",
+                                "library": "fa-solid"
+                            },
+                            "icons_color": "#16233A",
+                            "scroll_y": "-80",
+                            "size": "medium",
+                            "list_type": "image",
+                            "image": {
+                                "url": "http://localhost:8008/wp-content/uploads/2023/11/arka-checked.svg",
+                                "id": "21235",
+                                "size": "",
+                                "alt": "",
+                                "source": "library"
+                            },
+                            "image_size": "custom",
+                            "image_custom_dimension": {
+                                "width": "16",
+                                "height": "16"
+                            },
+                            "_animation": "fadeInUp",
+                            "_animation_delay": 80
+                        },
+                        "elements": [],
+                        "widgetType": "wd_list"
+                    }
+                ]
+            },
+            {
+                "id": "a923b26",
+                "elType": "container",
+                "settings": {
+                    "width": {
+                        "unit": "%",
+                        "size": "50"
+                    },
+                    "padding": {
+                        "unit": "px",
+                        "top": "15",
+                        "right": "50",
+                        "bottom": "15",
+                        "left": "0",
+                        "isLinked": ""
+                    }
+                },
+                "elements": [
+                    {
+                        "id": "dda433c",
+                        "elType": "widget",
+                        "settings": {
+                            "subtitle": "",
+                            "title": "زمینه‌های همکاری",
+                            "after_title": "",
+                            "_animation": "fadeInUp"
+                        },
+                        "elements": [],
+                        "widgetType": "wd_title"
+                    },
+                    {
+                        "id": "72c8ba3",
+                        "elType": "widget",
+                        "settings": {
+                            "list_items": [
+                                {
+                                    "list_content": "کارشناس حسابداری",
+                                    "_id": "8d7655d",
+                                    "link": {
+                                        "url": "",
+                                        "is_external": "",
+                                        "nofollow": "",
+                                        "custom_attributes": ""
+                                    }
+                                },
+                                {
+                                    "list_content": "کارشناس مالیاتی",
+                                    "_id": "6256555",
+                                    "link": {
+                                        "url": "",
+                                        "is_external": "",
+                                        "nofollow": "",
+                                        "custom_attributes": ""
+                                    }
+                                },
+                                {
+                                    "list_content": "مشاور مالی",
+                                    "_id": "916bcfc",
+                                    "link": {
+                                        "url": "",
+                                        "is_external": "",
+                                        "nofollow": "",
+                                        "custom_attributes": ""
+                                    }
+                                },
+                                {
+                                    "list_content": "همکاری در تولید محتوای آموزشی مالی",
+                                    "_id": "104c93f",
+                                    "link": {
+                                        "url": "",
+                                        "is_external": "",
+                                        "nofollow": "",
+                                        "custom_attributes": ""
+                                    }
+                                }
+                            ],
+                            "icon": {
+                                "value": "fas fa-check",
+                                "library": "fa-solid"
+                            },
+                            "icons_color": "#16233A",
+                            "scroll_y": "-80",
+                            "size": "medium",
+                            "list_type": "image",
+                            "image": {
+                                "url": "http://localhost:8008/wp-content/uploads/2023/11/arka-checked.svg",
+                                "id": "21235",
+                                "size": "",
+                                "alt": "",
+                                "source": "library"
+                            },
+                            "image_size": "custom",
+                            "image_custom_dimension": {
+                                "width": "16",
+                                "height": "16"
+                            },
+                            "_animation": "fadeInUp",
+                            "_animation_delay": 80
+                        },
+                        "elements": [],
+                        "widgetType": "wd_list"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "id": "b9d0aef",
+        "elType": "container",
+        "settings": {
+            "flex_direction": "row"
+        },
+        "elements": [
+            {
+                "id": "b549662",
+                "elType": "container",
+                "settings": {
+                    "flex_direction": "column",
+                    "padding": {
+                        "unit": "px",
+                        "top": "40",
+                        "right": "15",
+                        "bottom": "60",
+                        "left": "15",
+                        "isLinked": ""
+                    }
+                },
+                "elements": [
+                    {
+                        "id": "b5343c2",
+                        "elType": "widget",
+                        "settings": {
+                            "subtitle": "",
+                            "title": "ارسال رزومه",
+                            "after_title": "",
+                            "_animation": "fadeInUp"
+                        },
+                        "elements": [],
+                        "widgetType": "wd_title"
+                    },
+                    {
+                        "id": "d2919b4",
+                        "elType": "widget",
+                        "settings": {
+                            "text": "<p>رزومه‌ی خود را برای ما بفرست؛ در صورت تناسب با تو تماس می‌گیریم.<br>تلفن: ۰۹۰۵ ۵۲۸ ۷۴۰۳ | ۰۹۹۳ ۵۲۹ ۲۷۳۴</p>",
+                            "_animation": "fadeIn",
+                            "_animation_delay": 80
+                        },
+                        "elements": [],
+                        "widgetType": "wd_text_block"
+                    },
+                    {
+                        "id": "953da21",
+                        "elType": "widget",
+                        "settings": {
+                            "text": "تماس برای همکاری",
+                            "link": {
+                                "url": "http://localhost:8008/%d8%aa%d9%85%d8%a7%d8%b3-%d8%a8%d8%a7-%da%af%d8%b1%d9%88%d9%87-%d9%85%d8%a7%d9%84%db%8c-%d8%a2%d8%b1%da%a9%d8%a7/",
+                                "is_external": "",
+                                "nofollow": "",
+                                "custom_attributes": ""
+                            },
+                            "_animation": "fadeIn",
+                            "_animation_delay": 160
+                        },
+                        "elements": [],
+                        "widgetType": "wd_button"
+                    }
+                ]
+            }
+        ]
+    }
+]

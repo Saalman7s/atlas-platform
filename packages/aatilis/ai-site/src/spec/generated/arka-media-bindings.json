@@ -1,0 +1,142 @@
+{
+  "page__home": [
+    {
+      "oldId": 29059,
+      "key": "sectionBackground2"
+    },
+    {
+      "oldId": "21235",
+      "key": "arkaChecked"
+    },
+    {
+      "oldId": 29060,
+      "key": "sectionImage"
+    },
+    {
+      "oldId": "7445",
+      "key": "arkaSvg1"
+    },
+    {
+      "oldId": "7446",
+      "key": "arkaSvg2"
+    },
+    {
+      "oldId": "7447",
+      "key": "arkaSvg3"
+    },
+    {
+      "oldId": 29144,
+      "key": "iicaLogo"
+    },
+    {
+      "oldId": 29145,
+      "key": "accountingAssociationLogo"
+    },
+    {
+      "oldId": 29146,
+      "key": "iacfmLogo"
+    },
+    {
+      "oldId": 29147,
+      "key": "islamicFinanceLogo"
+    },
+    {
+      "oldId": 29148,
+      "key": "financialGrowthLogo"
+    },
+    {
+      "oldId": "7448",
+      "key": "arkaSvg4"
+    },
+    {
+      "oldId": "7449",
+      "key": "arkaSvg5"
+    },
+    {
+      "oldId": "7450",
+      "key": "arkaSvg6"
+    },
+    {
+      "oldId": 29058,
+      "key": "sectionBackground1"
+    }
+  ],
+  "page__about": [
+    {
+      "oldId": 29057,
+      "key": "intro"
+    },
+    {
+      "oldId": 29062,
+      "key": "avatarYasin"
+    },
+    {
+      "oldId": 29063,
+      "key": "avatarEhsan"
+    },
+    {
+      "oldId": 29058,
+      "key": "sectionBackground1"
+    }
+  ],
+  "page__contact": [
+    {
+      "oldId": "21235",
+      "key": "arkaChecked"
+    }
+  ],
+  "page__services": [
+    {
+      "oldId": "7445",
+      "key": "arkaSvg1"
+    }
+  ],
+  "page__careers": [
+    {
+      "oldId": "21235",
+      "key": "arkaChecked"
+    }
+  ],
+  "page__accounting-services": [
+    {
+      "oldId": "21235",
+      "key": "arkaChecked"
+    }
+  ],
+  "page__tax-services": [
+    {
+      "oldId": "21235",
+      "key": "arkaChecked"
+    }
+  ],
+  "page__financial-consulting": [
+    {
+      "oldId": "21235",
+      "key": "arkaChecked"
+    }
+  ],
+  "page__business-financial-solutions": [
+    {
+      "oldId": "21235",
+      "key": "arkaChecked"
+    }
+  ],
+  "page__arka-academy": [
+    {
+      "oldId": "21235",
+      "key": "arkaChecked"
+    }
+  ],
+  "site__footer": [
+    {
+      "oldId": 29143,
+      "key": "logoHeaderWhite"
+    }
+  ],
+  "site__popup": [
+    {
+      "oldId": 29055,
+      "key": "logoHeader"
+    }
+  ]
+}
