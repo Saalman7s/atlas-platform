@@ -4,6 +4,7 @@ import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-qu
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { SettingsProvider, ThemeProvider } from '@atlas/ui'
+import { AuthSessionProvider } from '@/components/providers/session-provider'
 import { APP_SETTINGS } from '@/config/settings.config'
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -19,12 +20,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
   )
 
   return (
-    <SettingsProvider initialSettings={APP_SETTINGS}>
-      <ThemeProvider storageKey="kalapix-theme">
-        <QueryClientProvider client={queryClient}>
-          {children}
-        </QueryClientProvider>
-      </ThemeProvider>
-    </SettingsProvider>
+    <AuthSessionProvider>
+      <SettingsProvider initialSettings={APP_SETTINGS}>
+        <ThemeProvider storageKey="kalapix-theme">
+          <QueryClientProvider client={queryClient}>
+            {children}
+          </QueryClientProvider>
+        </ThemeProvider>
+      </SettingsProvider>
+    </AuthSessionProvider>
   )
 }

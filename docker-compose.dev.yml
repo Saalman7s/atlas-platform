@@ -263,6 +263,9 @@ services:
       NODE_ENV: development
       KALAPIX_DATABASE_URL: "postgresql://atlas:atlas@db:5432/kalapix_db"
       KALAPIX_API_BASE_URL: "http://kalapix-api:4020"
+      # پورت host کالاپیکس ۳۰۱۱ است (کانتینر روی ۳۰۰۰) — NEXTAUTH_URL باید همان
+      # چیزی باشد که مرورگر می‌بیند، وگرنه callback لاگین به پورت اشتباه می‌رود.
+      NEXTAUTH_URL: "http://localhost:3011"
       NEXT_TELEMETRY_DISABLED: "1"
       PRISMA_QUERY_ENGINE_LIBRARY: "/app/.prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node"
       PRISMA_SCHEMA_ENGINE_BINARY: "/app/.prisma-engines/schema-engine-debian-openssl-3.0.x"

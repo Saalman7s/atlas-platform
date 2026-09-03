@@ -20,7 +20,8 @@
     "golden:matcher": "tsx scripts/golden-test-matcher.ts",
     "scan:folder": "tsx scripts/scan-folder.ts",
     "export:sku-images": "tsx scripts/export-sku-images.ts",
-    "reports:generate": "tsx scripts/generate-reports.ts"
+    "reports:generate": "tsx scripts/generate-reports.ts",
+    "seed:admin": "tsx scripts/seed-admin.ts"
   },
   "dependencies": {
     "@atlas/nestjs": "workspace:*",
@@ -34,6 +35,7 @@
     "@atlas/woocommerce": "workspace:*",
     "@atlas/excel-import": "workspace:*",
     "better-sqlite3": "^11.10.0",
+    "bcryptjs": "3.0.3",
     "@nestjs/common": "^11.0.1",
     "@nestjs/core": "^11.0.1",
     "@nestjs/platform-express": "^11.0.1",

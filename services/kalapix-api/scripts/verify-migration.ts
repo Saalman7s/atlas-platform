@@ -12,7 +12,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/kalapix-client'
 import 'dotenv/config'
 
-const SQLITE_PATH = process.env['SQLITE_PATH'] ?? '/home/saeed/projects/kalapix/kalapix_output/kalapix_backup_pre_bulk_reject_20260720_210420.db'
+const SQLITE_PATH = process.env['SQLITE_PATH'] ?? '/home/saeed/projects/بایگانی/kalapix/kalapix_output/kalapix_backup_pre_bulk_reject_20260720_210420.db'
 const DB_URL = process.env['KALAPIX_DATABASE_URL']
 
 if (!DB_URL) {

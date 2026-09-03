@@ -1,11 +1,12 @@
-// Source: apps/mizban/components/layouts/header/header.tsx (simplified — no auth/user menu)
+// Source: apps/mizban/components/layouts/header/header.tsx
 'use client'
 
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Menu, Moon, Sun } from 'lucide-react'
+import { LogOut, Menu, Moon, Sun } from 'lucide-react'
 import { useTheme } from 'next-themes'
+import { signOut, useSession } from 'next-auth/react'
 import { cn } from '@/lib/utils'
 import { useIsMobile, Button, Sheet, SheetContent, SheetHeader, SheetBody, SheetTrigger, Container } from '@atlas/ui'
 import { useScrollPosition } from '@/hooks/use-scroll-position'
@@ -23,6 +24,7 @@ export function Header() {
   const { theme, setTheme } = useTheme()
   const { getCurrentItem } = useMenu(pathname)
   const { data: stats } = useStats()
+  const { data: session } = useSession()
 
   const pageTitle = getCurrentItem(sidebarMenu)?.title ?? 'کالاپیکس'
   const activeSite = stats?.sites?.[0]
@@ -74,6 +76,20 @@ export function Header() {
           >
             {theme === 'dark' ? <Sun className="size-4.5!" /> : <Moon className="size-4.5!" />}
           </Button>
+          {session?.user && (
+            <>
+              <span className="hidden lg:inline text-xs text-muted-foreground">{session.user.name}</span>
+              <Button
+                variant="ghost"
+                mode="icon"
+                aria-label="خروج"
+                title="خروج"
+                onClick={() => signOut({ callbackUrl: '/login' })}
+              >
+                <LogOut className="size-4.5!" />
+              </Button>
+            </>
+          )}
         </div>
       </Container>
     </header>
