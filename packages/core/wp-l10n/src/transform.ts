@@ -1,5 +1,5 @@
-import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative, sep } from 'node:path'
 import { matchesAnyGlob } from './glob'
 import { allRules, defaultMirrorParams, type MirrorParams, type Rule } from './rules'
 
@@ -12,6 +12,8 @@ export interface TransformOptions {
 
 export interface TransformResult {
   outputDir: string
+  // هر مسیر نسبی که پیمانه محتوایش را عوض کرد، حذف کرد یا اضافه کرد (رفتار
+  // regex/rtl-sibling-only/structural/remove-files/add-files همه این‌جا جمع می‌شوند)
   changedFiles: string[]
 }
 
@@ -76,6 +78,9 @@ export function transformTree(options: TransformOptions): TransformResult {
 
   const regexRules = rules.filter((r): r is Extract<Rule, { strategy: 'regex' }> => r.strategy === 'regex')
   const rtlRules = rules.filter((r): r is Extract<Rule, { strategy: 'rtl-sibling-only' }> => r.strategy === 'rtl-sibling-only')
+  const structuralRules = rules.filter((r): r is Extract<Rule, { strategy: 'structural' }> => r.strategy === 'structural')
+  const removeFilesRules = rules.filter((r): r is Extract<Rule, { strategy: 'remove-files' }> => r.strategy === 'remove-files')
+  const addFilesRules = rules.filter((r): r is Extract<Rule, { strategy: 'add-files' }> => r.strategy === 'add-files')
 
   const allFiles = listFiles(outputDir)
 
@@ -129,6 +134,69 @@ export function transformTree(options: TransformOptions): TransformResult {
           if (!changedFiles.includes(relPath)) changedFiles.push(relPath)
         }
       }
+    }
+  }
+
+  if (structuralRules.length > 0) {
+    for (const absPath of allFiles) {
+      if (!existsSync(absPath)) continue // ممکن است remove-files هنوز اجرا نشده باشد، ولی احتیاط بی‌ضرر است
+      const relPath = relative(outputDir, absPath)
+      let content: string | undefined
+      let changed = false
+
+      for (const rule of structuralRules) {
+        if (!matchesAnyGlob(relPath, rule.files)) continue
+        if (content === undefined) content = readFileSync(absPath, 'utf-8')
+
+        for (const edit of rule.edits(params)) {
+          if (content.includes(edit.alreadyApplied)) continue // idempotent: قبلاً اعمال شده
+
+          const occurrences = content.split(edit.anchor).length - 1
+          if (occurrences === 0) {
+            throw new Error(
+              `لنگر پیدا نشد — قاعده‌ی «${rule.id}» (edit: ${edit.id}) روی «${relPath}»: ساختار فایل در نسخه‌ی بالادست تغییر کرده و این قاعده باید بازبینی شود.`,
+            )
+          }
+          const expected = edit.occurrences ?? 1
+          if (occurrences !== expected) {
+            throw new Error(
+              `تعداد رخداد لنگر با انتظار مطابقت ندارد — قاعده‌ی «${rule.id}» (edit: ${edit.id}) روی «${relPath}»: انتظار ${expected} رخداد، ${occurrences} پیدا شد.`,
+            )
+          }
+
+          content = content.split(edit.anchor).join(edit.replacement)
+          changed = true
+        }
+      }
+
+      if (content !== undefined && changed) {
+        writeFileSync(absPath, content, 'utf-8')
+        if (!changedFiles.includes(relPath)) changedFiles.push(relPath)
+      }
+    }
+  }
+
+  for (const rule of removeFilesRules) {
+    for (const absPath of allFiles) {
+      if (!existsSync(absPath)) continue
+      const relPath = relative(outputDir, absPath)
+      if (!matchesAnyGlob(relPath, rule.files)) continue
+      unlinkSync(absPath)
+      if (!changedFiles.includes(relPath)) changedFiles.push(relPath)
+    }
+  }
+
+  for (const rule of addFilesRules) {
+    for (const absSrc of listFiles(rule.assetsDir)) {
+      const relPath = relative(rule.assetsDir, absSrc).split(sep).join('/')
+      const absDst = join(outputDir, relPath)
+      const srcBuf = readFileSync(absSrc)
+      const same = existsSync(absDst) && srcBuf.equals(readFileSync(absDst))
+      if (same) continue // idempotent: محتوا از قبل یکسان است
+
+      mkdirSync(dirname(absDst), { recursive: true })
+      writeFileSync(absDst, srcBuf)
+      if (!changedFiles.includes(relPath)) changedFiles.push(relPath)
     }
   }
 
