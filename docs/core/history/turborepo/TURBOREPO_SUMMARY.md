@@ -246,9 +246,9 @@ curl http://localhost:4010/health  # ai-print-api (might 404 if no /health)
 
 ## مستندات بیشتر
 
-برای جزئیات کامل: `docs/core/TURBOREPO_V2.md`
+برای جزئیات کامل: `docs/core/history/turborepo/TURBOREPO_V2.md`
 
-برای تاریخچه: `docs/core/TURBOREPO.md` (legacy)
+برای تاریخچه: `docs/core/history/turborepo/TURBOREPO.md` (legacy)
 
 ---
 

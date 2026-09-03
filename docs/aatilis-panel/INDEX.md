@@ -10,6 +10,7 @@
 - **ماژول‌ها و وضعیت فیچرها؟** → [`features/MODULES.md`](./features/MODULES.md)
 - **می‌خواهید deploy کنید؟** → [`deployment/CHECKLIST.md`](./deployment/CHECKLIST.md)
 - **تاریخچه migration از پروژه قدیمی؟** → [`migration/OVERVIEW.md`](./migration/OVERVIEW.md)
+- **پلن آوردن پروژه‌های وردپرسی به پنل؟** → [`plans/`](./plans/) — بومی‌سازی وردپرس و سایت‌ساز AI
 - **کار با Prisma migrations؟** → [`../core/DATABASE_MIGRATIONS.md`](../core/DATABASE_MIGRATIONS.md)
 - **استراتژی برند Uzify و اپ آنبوردینگ جدا؟** → [`PRODUCT_STRATEGY.md`](./PRODUCT_STRATEGY.md) و [`../onboarding-uzify/`](../onboarding-uzify/)
 
@@ -42,6 +43,15 @@
 | [`MODULES.md`](./features/MODULES.md) | نقشه ماژول‌های محصول و وضعیت واقعی هرکدام |
 | [`SERVER_HARDENING.md`](./features/SERVER_HARDENING.md) | پلن: مدیریت سخت‌سازی/امنیت/sync سرور از داخل پنل (شامل سوییچ حالت قطعی اینترنت) — هنوز پیاده نشده |
 
+### 🗺️ plans/
+
+| فایل | توضیح |
+|------|-------|
+| [`WP_LOCALIZATION.md`](./plans/WP_LOCALIZATION.md) | پلن مهاجرت `/home/saeed/projects/wordpress` — بومی‌سازی هسته/افزونه + مخزن به‌روزرسانی ایران + لایسنس در مارکت‌پلیس |
+| [`AI_SITE_BUILDER.md`](./plans/AI_SITE_BUILDER.md) | پلن مهاجرت `/home/saeed/projects/wp-builder` — کتابخانه‌ی قالب، applier، و لایه‌ی AI در `packages/aatilis/ai-site` |
+
+> هر دو سند 🔴 «تصمیم لازم» دارند (برند مخزن، و لایسنس محصولات تجاری) که قبل از فازهای پایانی باید حل شوند.
+
 ### 📋 tasks/
 
 | فایل | توضیح |
@@ -61,4 +71,4 @@
 
 ---
 
-**آخرین به‌روزرسانی:** ۱۴۰۵/۰۴/۲۸
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۶/۱۲

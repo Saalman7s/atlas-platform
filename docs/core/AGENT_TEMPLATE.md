@@ -5,7 +5,7 @@
 
 ## ⛔ قوانین سخت — نقض‌ناپذیر
 
-> **وضعیت (۲۰۲۶-۰۷-۱۰):** پلن یکپارچه‌سازی UI کامل اجرا شده — هر ۵ اپ الان **صفر fork لوکال** از `@atlas/ui` دارند. یعنی قانون ۰ دیگر شرطی نیست: هیچ‌وقت `apps/<app>/components/ui/*.tsx` یا `apps/<app>/components/common/*.tsx` نساز، چون معادلش **همیشه** باید در `@atlas/ui` باشه (یا باید اضافه‌ش کنی اونجا). جزئیات کامل و درس‌های این پروژه: [`UI_CONSOLIDATION_PLAN.md`](./UI_CONSOLIDATION_PLAN.md).
+> **وضعیت (۲۰۲۶-۰۷-۱۰):** پلن یکپارچه‌سازی UI کامل اجرا شده — هر ۵ اپ الان **صفر fork لوکال** از `@atlas/ui` دارند. یعنی قانون ۰ دیگر شرطی نیست: هیچ‌وقت `apps/<app>/components/ui/*.tsx` یا `apps/<app>/components/common/*.tsx` نساز، چون معادلش **همیشه** باید در `@atlas/ui` باشه (یا باید اضافه‌ش کنی اونجا). جزئیات کامل و درس‌های این پروژه: [`UI_CONSOLIDATION_PLAN.md`](./history/migration/UI_CONSOLIDATION_PLAN.md).
 
 | # | قانون | توضیح |
 |---|-------|-------|
@@ -25,7 +25,7 @@
 | 13 | **رشته‌های داخل `packages/core/ui` باید انگلیسی Metronic بمونن** | متن‌های hardcoded داخل کامپوننت‌های مشترک را با `useTranslation()` از `react-i18next` بپیچ، با `defaultValue` انگلیسیِ اصلی Metronic (نه فارسی). ترجمه‌ی فارسی رو به `apps/<app>/i18n/messages/fa.json` زیر namespace مشترک `atlasUi` اضافه کن، نه داخل خود کامپوننت. دلیل: اگه فارسی رو در فایل مشترک هاردکد کنیم، merge با نسخه‌های بعدی Metronic سخت می‌شه. |
 | 14 | **وابستگی‌های app-specific را generic کن، نه duplicate** | اگه یک کامپوننت مشترک به یک مقدار/تنظیم متفاوت در هر اپ نیاز داره (مثل `SettingsProvider`)، بخشِ متغیر رو به‌صورت prop/generic بگیر و کامپوننت رو در `packages/core/ui` نگه دار — **کپی کامل فایل در هر اپ راه‌حل آخره، نه اول**. |
 
-**قوانین ۱۱ تا ۱۴ همه از اشتباهاتی اومدن که واقعاً در این پروژه رخ دادن** — جزئیات کامل با مثال واقعی در [`UI_CONSOLIDATION_PLAN.md`](./UI_CONSOLIDATION_PLAN.md).
+**قوانین ۱۱ تا ۱۴ همه از اشتباهاتی اومدن که واقعاً در این پروژه رخ دادن** — جزئیات کامل با مثال واقعی در [`UI_CONSOLIDATION_PLAN.md`](./history/migration/UI_CONSOLIDATION_PLAN.md).
 
 ---
 
