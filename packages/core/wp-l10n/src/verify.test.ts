@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cleanupDir, makeFixtureTree } from './test-helpers'
 import { verifyAgainstGroundTruth } from './verify'
+import type { ExclusionEntry } from './exclusions'
 
 describe('verifyAgainstGroundTruth', () => {
   it('فایل‌های یکسان را match و تفاوت‌ها را با دلیل گزارش می‌کند', () => {
@@ -25,6 +26,26 @@ describe('verifyAgainstGroundTruth', () => {
           { path: 'only-in-output.php', reason: 'missing-in-ground-truth' },
         ]),
       )
+    } finally {
+      cleanupDir(pipelineOutput)
+      cleanupDir(groundTruth)
+    }
+  })
+
+  it('دیف‌های exclusions-دار را از unexplainedDiffs جدا می‌کند', () => {
+    const pipelineOutput = makeFixtureTree({ 'a.php': 'match' })
+    const groundTruth = makeFixtureTree({
+      'a.php': 'match',
+      'dev/tool.py': 'not part of core output',
+      'wp-includes/mystery.php': 'a rule we have not written yet',
+    })
+    const exclusions: ExclusionEntry[] = [{ pattern: 'dev/**', bucket: 'explicit-exclusion', reason: 'ابزار مخزن مبدأ' }]
+    try {
+      const result = verifyAgainstGroundTruth(pipelineOutput, groundTruth, exclusions)
+      expect(result.unexplainedDiffs).toEqual([{ path: 'wp-includes/mystery.php', reason: 'missing-in-output' }])
+      expect(result.explainedDiffs).toEqual([
+        { path: 'dev/tool.py', reason: 'missing-in-output', bucket: 'explicit-exclusion', exclusionReason: 'ابزار مخزن مبدأ' },
+      ])
     } finally {
       cleanupDir(pipelineOutput)
       cleanupDir(groundTruth)

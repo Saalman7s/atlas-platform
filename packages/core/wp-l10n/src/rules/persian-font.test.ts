@@ -25,7 +25,10 @@ describe('persianFontRtlRule', () => {
     }
   })
 
-  it('در min.css جداکننده بدون فاصله است', () => {
+  it('در min.css جداکننده بدون فاصله است و «font-family:» عیناً طبق اسکریپت مبدأ حذف می‌شود', () => {
+    // این رفتار یک باگ در dev/font-replacement/perisan-font.py مبدأ است (برای is_min
+    // جایگزین کل match می‌شود، نه فقط مقدار) — ولی ground truth دقیقاً همین را دارد
+    // (تأیید شد با wp-admin/css/color-picker-rtl.min.css) و معیار قبولی «دیف صفر» است.
     const src = makeFixtureTree({
       'wp-includes/css/admin-bar.min.css': `.a{font-family:Arial}\n`,
       'wp-includes/css/admin-bar-rtl.min.css': `.a{font-family:Arial}\n`,
@@ -34,7 +37,24 @@ describe('persianFontRtlRule', () => {
     try {
       transformTree({ sourceDir: src, outputDir: out, rules: [persianFontRtlRule] })
       const rtl = readFileSync(join(out, 'wp-includes/css/admin-bar-rtl.min.css'), 'utf-8')
-      expect(rtl).toContain('font-family:Yekan,Arial')
+      expect(rtl).toContain('.a{Yekan,Arial}')
+      expect(rtl).not.toContain('font-family')
+    } finally {
+      cleanupDir(src)
+      cleanupDir(out)
+    }
+  })
+
+  it('مقدار Menlo بدون فاصله جایگزین می‌شود (تایپوی اسکریپت مبدأ، در هر دو حالت)', () => {
+    const src = makeFixtureTree({
+      'wp-includes/blocks/code/theme.css': `.wp-block-code{font-family:Menlo,Consolas,monaco,monospace}\n`,
+      'wp-includes/blocks/code/theme-rtl.css': `.wp-block-code{font-family:Menlo,Consolas,monaco,monospace}\n`,
+    })
+    const out = `${src}-out`
+    try {
+      transformTree({ sourceDir: src, outputDir: out, rules: [persianFontRtlRule] })
+      const rtl = readFileSync(join(out, 'wp-includes/blocks/code/theme-rtl.css'), 'utf-8')
+      expect(rtl).toContain('font-family: Vazirmatn,Menlo,Consolas,monaco,monospace')
     } finally {
       cleanupDir(src)
       cleanupDir(out)
