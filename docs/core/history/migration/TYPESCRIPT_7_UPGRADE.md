@@ -49,4 +49,4 @@ npm view typescript version → 7.0.2
 ## مرجع
 
 - خود این spike commit نشد؛ فقط در حافظه‌ی session مستند بود. این فایل اولین رکورد دائمی آن است.
-- برای جزئیات محیطی worktree مشابه (node_modules واقعی به‌جای symlink، و غیره) به `docs/core/migration/UI_CONSOLIDATION_PLAN.md` مراجعه کنید — همون worktree بین چند ابتکار به اشتراک گذاشته شده بود.
+- برای جزئیات محیطی worktree مشابه (node_modules واقعی به‌جای symlink، و غیره) به `docs/core/history/migration/UI_CONSOLIDATION_PLAN.md` مراجعه کنید — همون worktree بین چند ابتکار به اشتراک گذاشته شده بود.

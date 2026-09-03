@@ -9,27 +9,39 @@ This is a **pnpm monorepo** managed with `pnpm workspaces`.
 ```
 atlas-platform/
 ├── apps/
-│   ├── etebar/          # Next.js 16 – deduction management system
-│   ├── mizban/          # Next.js 16 – event/venue management (multi-tenant reference)
+│   ├── etebar/          # Next.js 16 – deduction management system (auth reference)
+│   ├── mizban/          # Next.js 16 – event/venue management (multi-tenant / app-skeleton reference)
+│   ├── bazaar/          # Next.js 16 – multi-tenant POS / sales (newest app; full 16-phase build)
+│   ├── kalapix/         # Next.js 16 – product-image dashboard (thin proxy over kalapix-api — NOT a copy reference)
 │   ├── vakil-yar/       # Next.js 16 – law-office platform (contracted, sprint 1)
 │   ├── aatilis-panel/   # Next.js – WordPress hosting panel
 │   ├── onboarding-uzify/# Next.js – onboarding funnel (public SEO pages reference)
 │   ├── ai-print/        # Next.js – AI print frontend
 │   └── payroll/         # Next.js – payroll slip app (in development)
 ├── services/
-│   └── ai-print-api/    # NestJS 11 – AI print backend API
+│   ├── ai-print-api/    # NestJS 11 – AI print backend API
+│   ├── kalapix-api/     # NestJS 11 – KalaPix API + BullMQ queues
+│   └── kalapix-worker/  # BullMQ worker + Playwright (separate image)
 ├── packages/
-│   ├── core/            # Shared packages: auth, config, database, types, ui, s3, wp, persian-date, print
-│   └── ai-print/        # AI-specific packages: core, ai-providers, image-pipeline, prompt-engine
+│   ├── core/            # Shared packages: auth, config, database, types, ui, s3, wp, persian-date/text, print, jobs, images, crypto, scraper, woocommerce, sms, …
+│   ├── ai-print/        # AI-specific packages: core, ai-providers, image-pipeline, prompt-engine
+│   └── aatilis/         # Aatilis-specific packages: aapanel, iranserver, zibal, …
 ├── plugins/
 │   └── ai-print-wp/     # WordPress PHP plugin
 ├── scripts/             # Bash utility scripts (backup, restore, cron)
 ├── docs/                # Project documentation per app
-│   ├── core/            # AGENT_TEMPLATE.md, TEMPLATE.md (Metronic guidelines)
+│   ├── core/            # Shared docs — start at docs/core/INDEX.md
+│   │   └── playbook/    # How to create a new app (or migrate an existing project in)
+│   ├── bazaar/          # Most complete worked example of the app-creation process
 │   ├── etebar/          # Etebar app documentation
 │   └── vakil-yar/       # Vakil-Yar docs — start at docs/vakil-yar/INDEX.md
 └── vendor/metronic/     # Vendored Metronic UI theme (do not edit)
 ```
+
+**Creating a new app (or bringing an existing project into the monorepo):** start at
+`docs/core/playbook/NEW_APP.md`. It carries the process, the monorepo touchpoint
+checklist, the prompt/model guidance for parallel sessions, and the operational
+traps — do not improvise a new app layout.
 
 - Shared Prisma schemas live under `packages/core/database/prisma/`.
 - **Canonical Prisma schemas** are in `packages/core/database/prisma/<app>/schema.prisma`. The `apps/<app>/prisma/schema.prisma` files are secondary copies used only for local `prisma studio` or direct CLI access — **always edit the canonical schema**, not the app-local copy.
