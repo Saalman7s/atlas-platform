@@ -1,0 +1,110 @@
+{
+  "sectionBackground2": {
+    "id": 29059,
+    "url": "http://localhost:8008/wp-content/uploads/2026/07/section-background-2.jpg"
+  },
+  "arkaChecked": {
+    "id": "21235",
+    "url": "http://localhost:8008/wp-content/uploads/2023/11/arka-checked.svg"
+  },
+  "sectionImage": {
+    "id": 29060,
+    "url": "http://localhost:8008/wp-content/uploads/2026/07/section-image.jpg"
+  },
+  "arkaSvg1": {
+    "id": "7445",
+    "url": "http://localhost:8008/wp-content/uploads/2021/10/arka-svg-1.svg"
+  },
+  "arkaSvg2": {
+    "id": "7446",
+    "url": "http://localhost:8008/wp-content/uploads/2021/10/arka-svg-2.svg"
+  },
+  "arkaSvg3": {
+    "id": "7447",
+    "url": "http://localhost:8008/wp-content/uploads/2021/10/arka-svg-3.svg"
+  },
+  "iicaLogo": {
+    "id": 29144,
+    "url": "http://localhost:8008/wp-content/uploads/2026/07/iica-logo.png"
+  },
+  "accountingAssociationLogo": {
+    "id": 29145,
+    "url": "http://localhost:8008/wp-content/uploads/2026/07/accounting-association-logo.png"
+  },
+  "iacfmLogo": {
+    "id": 29146,
+    "url": "http://localhost:8008/wp-content/uploads/2026/07/iacfm-logo.png"
+  },
+  "islamicFinanceLogo": {
+    "id": 29147,
+    "url": "http://localhost:8008/wp-content/uploads/2026/07/islamic-finance-logo.jpg"
+  },
+  "financialGrowthLogo": {
+    "id": 29148,
+    "url": "http://localhost:8008/wp-content/uploads/2026/07/financial-growth-logo.png"
+  },
+  "arkaSvg4": {
+    "id": "7448",
+    "url": "http://localhost:8008/wp-content/uploads/2021/10/arka-svg-4.svg"
+  },
+  "arkaSvg5": {
+    "id": "7449",
+    "url": "http://localhost:8008/wp-content/uploads/2021/10/arka-svg-5.svg"
+  },
+  "arkaSvg6": {
+    "id": "7450",
+    "url": "http://localhost:8008/wp-content/uploads/2021/10/arka-svg-6.svg"
+  },
+  "sectionBackground1": {
+    "id": 29058,
+    "url": "http://localhost:8008/wp-content/uploads/2026/07/section-background-1.jpg"
+  },
+  "intro": {
+    "id": 29057,
+    "url": "http://localhost:8008/wp-content/uploads/2026/07/intro.mp4"
+  },
+  "avatarYasin": {
+    "id": 29062,
+    "url": "http://localhost:8008/wp-content/uploads/2026/07/avatar-yasin.png"
+  },
+  "avatarEhsan": {
+    "id": 29063,
+    "url": "http://localhost:8008/wp-content/uploads/2026/07/avatar-ehsan.png"
+  },
+  "sectionImage2": {
+    "id": "",
+    "url": "http://localhost:8008/wp-content/uploads/2026/07/section-image-2.jpg"
+  },
+  "sectionBackground22": {
+    "id": "",
+    "url": "http://localhost:8008/wp-content/uploads/2026/07/section-background-2.jpg"
+  },
+  "sectionImage3": {
+    "id": "",
+    "url": "http://localhost:8008/wp-content/uploads/2026/07/section-image.jpg"
+  },
+  "sectionBackground12": {
+    "id": "",
+    "url": "http://localhost:8008/wp-content/uploads/2026/07/section-background-1.jpg"
+  },
+  "logoHeaderWhite": {
+    "id": 29143,
+    "url": "http://localhost:8008/wp-content/uploads/2026/07/logo-header-white.png"
+  },
+  "logoHeader": {
+    "id": 29055,
+    "url": "http://localhost:8008/wp-content/uploads/2026/07/logo-header.png"
+  },
+  "pageTitleShop": {
+    "id": "569",
+    "url": "http://localhost:8008/wp-content/uploads/2021/08/page-title-shop.jpg"
+  },
+  "promoPopup": {
+    "id": "711",
+    "url": "http://localhost:8008/wp-content/uploads/2021/08/promo-popup.jpg"
+  },
+  "arkaPhoneCall": {
+    "id": 7441,
+    "url": "http://localhost:8008/wp-content/uploads/2021/10/arka-phone-call.svg"
+  }
+}

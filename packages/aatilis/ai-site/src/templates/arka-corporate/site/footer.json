@@ -1,0 +1,400 @@
+[
+  {
+    "id": "026826a",
+    "elType": "container",
+    "settings": {
+      "background_background": "classic",
+      "background_color": "{{brand.colors.primaryNavy}}",
+      "padding": {
+        "unit": "px",
+        "top": "0",
+        "right": "20",
+        "bottom": "32",
+        "left": "20",
+        "isLinked": false
+      },
+      "scroll_y": -80
+    },
+    "elements": [
+      {
+        "id": "5258f48",
+        "elType": "container",
+        "settings": {
+          "flex_direction": "row",
+          "flex_direction_mobile": "column",
+          "flex_gap": {
+            "column": "24",
+            "row": "24",
+            "isLinked": true,
+            "unit": "px",
+            "size": 24
+          },
+          "padding": {
+            "unit": "px",
+            "top": "48",
+            "right": "0",
+            "bottom": "32",
+            "left": "0",
+            "isLinked": false
+          },
+          "scroll_y": -80
+        },
+        "elements": [
+          {
+            "id": "c6d677c",
+            "elType": "container",
+            "settings": {
+              "_column_size": 20,
+              "width": {
+                "unit": "%",
+                "size": 20,
+                "sizes": []
+              },
+              "content_width": "full",
+              "scroll_y": -80
+            },
+            "elements": [
+              {
+                "id": "3657200",
+                "elType": "widget",
+                "settings": {
+                  "title": "{{content.site__footer.f0}}",
+                  "align": "right",
+                  "subtitle": "",
+                  "after_title": "",
+                  "title_color": "#FFFFFF",
+                  "title_typography_typography": "custom",
+                  "title_typography_font_size": {
+                    "unit": "px",
+                    "size": 16,
+                    "sizes": []
+                  },
+                  "_margin": {
+                    "unit": "px",
+                    "top": "0",
+                    "right": "0",
+                    "bottom": "16",
+                    "left": "0",
+                    "isLinked": ""
+                  },
+                  "scroll_y": -80
+                },
+                "elements": [],
+                "widgetType": "wd_title"
+              },
+              {
+                "id": "c823737",
+                "elType": "widget",
+                "settings": {
+                  "text": "{{content.site__footer.f1}}",
+                  "scroll_y": -80
+                },
+                "elements": [],
+                "widgetType": "wd_text_block"
+              }
+            ],
+            "isInner": true
+          },
+          {
+            "id": "af7ab4f",
+            "elType": "container",
+            "settings": {
+              "_column_size": 20,
+              "width": {
+                "unit": "%",
+                "size": 20,
+                "sizes": []
+              },
+              "content_width": "full",
+              "scroll_y": -80
+            },
+            "elements": [
+              {
+                "id": "a8f1fe4",
+                "elType": "widget",
+                "settings": {
+                  "title": "{{content.site__footer.f2}}",
+                  "align": "right",
+                  "subtitle": "",
+                  "after_title": "",
+                  "title_color": "#FFFFFF",
+                  "title_typography_typography": "custom",
+                  "title_typography_font_size": {
+                    "unit": "px",
+                    "size": 16,
+                    "sizes": []
+                  },
+                  "_margin": {
+                    "unit": "px",
+                    "top": "0",
+                    "right": "0",
+                    "bottom": "16",
+                    "left": "0",
+                    "isLinked": ""
+                  },
+                  "scroll_y": -80
+                },
+                "elements": [],
+                "widgetType": "wd_title"
+              },
+              {
+                "id": "e6066cd",
+                "elType": "widget",
+                "settings": {
+                  "text": "{{content.site__footer.f3}}",
+                  "scroll_y": -80
+                },
+                "elements": [],
+                "widgetType": "wd_text_block"
+              }
+            ],
+            "isInner": true
+          },
+          {
+            "id": "2128b38",
+            "elType": "container",
+            "settings": {
+              "_column_size": 25,
+              "width": {
+                "unit": "%",
+                "size": 25,
+                "sizes": []
+              },
+              "content_width": "full",
+              "scroll_y": -80
+            },
+            "elements": [
+              {
+                "id": "30b3bdb",
+                "elType": "widget",
+                "settings": {
+                  "title": "{{content.site__footer.f4}}",
+                  "align": "right",
+                  "subtitle": "",
+                  "after_title": "",
+                  "title_color": "#FFFFFF",
+                  "title_typography_typography": "custom",
+                  "title_typography_font_size": {
+                    "unit": "px",
+                    "size": 16,
+                    "sizes": []
+                  },
+                  "_margin": {
+                    "unit": "px",
+                    "top": "0",
+                    "right": "0",
+                    "bottom": "16",
+                    "left": "0",
+                    "isLinked": ""
+                  },
+                  "scroll_y": -80
+                },
+                "elements": [],
+                "widgetType": "wd_title"
+              },
+              {
+                "id": "e6a2f22",
+                "elType": "widget",
+                "settings": {
+                  "text": "{{content.site__footer.f5}}",
+                  "text_color": "custom",
+                  "custom_text_color": "rgba(255,255,255,0.75)",
+                  "typography_typography": "custom",
+                  "typography_font_size": {
+                    "unit": "px",
+                    "size": 14,
+                    "sizes": []
+                  },
+                  "scroll_y": -80
+                },
+                "elements": [],
+                "widgetType": "wd_text_block"
+              },
+              {
+                "id": "0cfbd34",
+                "elType": "widget",
+                "settings": {
+                  "html": "<div style=\"display:flex;gap:10px;margin-top:4px;\"><a href=\"https://instagram.com/FinancialArca\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"اینستاگرام آرکا\" style=\"display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:#16233A;flex-shrink:0;\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" rx=\"5\" stroke=\"#FFFFFF\" stroke-width=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"4\" stroke=\"#FFFFFF\" stroke-width=\"2\"/><circle cx=\"17.5\" cy=\"6.5\" r=\"1.2\" fill=\"#FFFFFF\"/></svg></a><a href=\"https://t.me/FinancialArca\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"تلگرام آرکا\" style=\"display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:#16233A;flex-shrink:0;\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M21 4L2.5 11.5L9 13.5M21 4L17.5 20L9 13.5M21 4L9 13.5\" stroke=\"#FFFFFF\" stroke-width=\"2\" stroke-linejoin=\"round\"/></svg></a><a href=\"https://rubika.ir/FinancialArca\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"روبیکا آرکا\" style=\"display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:#16233A;flex-shrink:0;\"><span style=\"color:#FFFFFF;font-size:14px;font-weight:700;\">R</span></a></div>",
+                  "scroll_y": -80
+                },
+                "elements": [],
+                "widgetType": "html"
+              }
+            ],
+            "isInner": true
+          },
+          {
+            "id": "c51547e",
+            "elType": "container",
+            "settings": {
+              "_column_size": 35,
+              "width": {
+                "unit": "%",
+                "size": 35,
+                "sizes": []
+              },
+              "content_width": "full",
+              "background_background": "classic",
+              "background_color": "#1E2E4A",
+              "border_radius": {
+                "unit": "px",
+                "top": "16",
+                "right": "16",
+                "bottom": "16",
+                "left": "16",
+                "isLinked": true
+              },
+              "padding": {
+                "unit": "px",
+                "top": "32",
+                "right": "32",
+                "bottom": "32",
+                "left": "32",
+                "isLinked": true
+              },
+              "scroll_y": -80
+            },
+            "elements": [
+              {
+                "id": "e5fbbc6",
+                "elType": "widget",
+                "settings": {
+                  "image": {
+                    "id": 29143,
+                    "url": "http://localhost:8008/wp-content/uploads/2026/07/logo-header-white.png"
+                  },
+                  "_margin": {
+                    "unit": "px",
+                    "top": "0",
+                    "right": "0",
+                    "bottom": "16",
+                    "left": "0",
+                    "isLinked": ""
+                  },
+                  "image_size": "medium",
+                  "_element_custom_width": {
+                    "unit": "px",
+                    "size": 180,
+                    "sizes": []
+                  },
+                  "_element_width": "initial",
+                  "alignment": "center",
+                  "scroll_y": -80
+                },
+                "elements": [],
+                "widgetType": "wd_image_or_svg"
+              },
+              {
+                "id": "9bf7183",
+                "elType": "widget",
+                "settings": {
+                  "text": "{{content.site__footer.f6}}",
+                  "text_color": "custom",
+                  "custom_text_color": "rgba(255,255,255,0.75)",
+                  "typography_typography": "custom",
+                  "typography_font_size": {
+                    "unit": "px",
+                    "size": 14,
+                    "sizes": []
+                  },
+                  "typography_line_height": {
+                    "unit": "em",
+                    "size": 1.8,
+                    "sizes": []
+                  },
+                  "scroll_y": -80
+                },
+                "elements": [],
+                "widgetType": "wd_text_block"
+              }
+            ],
+            "isInner": true
+          }
+        ],
+        "isInner": true
+      },
+      {
+        "id": "432cb39",
+        "elType": "container",
+        "settings": {
+          "flex_direction": "row",
+          "flex_direction_mobile": "column",
+          "flex_justify_content": "space-between",
+          "flex_align_items": "center",
+          "background_background": "classic",
+          "background_color": "#1E2E4A",
+          "border_radius": {
+            "unit": "px",
+            "top": "16",
+            "right": "16",
+            "bottom": "16",
+            "left": "16",
+            "isLinked": true
+          },
+          "padding": {
+            "unit": "px",
+            "top": "20",
+            "right": "32",
+            "bottom": "20",
+            "left": "32",
+            "isLinked": false
+          },
+          "flex_gap_mobile": {
+            "unit": "px",
+            "size": 16,
+            "column": "16",
+            "row": "16",
+            "isLinked": true
+          },
+          "scroll_y": -80
+        },
+        "elements": [
+          {
+            "id": "48a923c",
+            "elType": "widget",
+            "settings": {
+              "text": "{{content.site__footer.f7}}",
+              "text_color": "custom",
+              "custom_text_color": "rgba(255,255,255,0.75)",
+              "typography_typography": "custom",
+              "typography_font_size": {
+                "unit": "px",
+                "size": 13,
+                "sizes": []
+              },
+              "align": "right",
+              "align_mobile": "center",
+              "scroll_y": -80
+            },
+            "elements": [],
+            "widgetType": "wd_text_block"
+          },
+          {
+            "id": "d0c9f21",
+            "elType": "widget",
+            "settings": {
+              "text": "{{content.site__footer.f8}}",
+              "link": {
+                "url": "https://aatilis.ir",
+                "is_external": true,
+                "nofollow": false
+              },
+              "color": "custom",
+              "bg_color": "{{brand.colors.matteGold}}",
+              "color_scheme": "dark",
+              "bg_color_hover": "#B8935F",
+              "color_scheme_hover": "dark",
+              "shape": "round",
+              "size": "sm",
+              "scroll_y": -80
+            },
+            "elements": [],
+            "widgetType": "wd_button"
+          }
+        ],
+        "isInner": true
+      }
+    ],
+    "isInner": false
+  }
+]

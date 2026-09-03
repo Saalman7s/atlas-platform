@@ -1,0 +1,638 @@
+[
+  {
+    "id": "89ffdaa",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "row"
+    },
+    "elements": [
+      {
+        "id": "1f21f34",
+        "elType": "container",
+        "settings": {
+          "flex_direction": "column",
+          "padding": {
+            "unit": "px",
+            "top": "60",
+            "right": "15",
+            "bottom": "20",
+            "left": "15",
+            "isLinked": ""
+          }
+        },
+        "elements": [
+          {
+            "id": "7768301",
+            "elType": "widget",
+            "settings": {
+              "subtitle": "{{content.page__services.f0}}",
+              "title": "{{content.page__services.f1}}",
+              "after_title": "",
+              "_animation": "fadeInUp"
+            },
+            "elements": [],
+            "widgetType": "wd_title"
+          },
+          {
+            "id": "a2258b7",
+            "elType": "widget",
+            "settings": {
+              "text": "{{content.page__services.f2}}",
+              "_animation": "fadeIn",
+              "_animation_delay": 80
+            },
+            "elements": [],
+            "widgetType": "wd_text_block"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "49bbf60",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "margin": {
+        "unit": "px",
+        "top": "0",
+        "right": "0",
+        "bottom": "80",
+        "left": "0",
+        "isLinked": ""
+      }
+    },
+    "elements": [
+      {
+        "id": "62ef2ed",
+        "elType": "widget",
+        "settings": {
+          "subtitle": "{{content.page__services.f3}}",
+          "title": "{{content.page__services.f4}}",
+          "after_title": "",
+          "_animation": "fadeInUp"
+        },
+        "elements": [],
+        "widgetType": "wd_title"
+      },
+      {
+        "id": "7fd85a7",
+        "elType": "container",
+        "settings": {
+          "flex_direction": "row",
+          "flex_gap": {
+            "unit": "px",
+            "column": "30",
+            "row": "30"
+          }
+        },
+        "elements": [
+          {
+            "id": "162a6d1",
+            "elType": "container",
+            "settings": {
+              "html_tag": "a",
+              "link": {
+                "url": "{{pages.accounting-services.url}}",
+                "is_external": "",
+                "nofollow": ""
+              }
+            },
+            "elements": [
+              {
+                "id": "5b09fcf",
+                "elType": "widget",
+                "settings": {
+                  "icon_text": "{{content.page__services.f5}}",
+                  "subtitle": "",
+                  "title": "{{content.page__services.f6}}",
+                  "content": "{{content.page__services.f7}}",
+                  "btn_text": "{{content.page__services.f8}}",
+                  "style": "bg-hover",
+                  "woodmart_color_scheme": "dark",
+                  "alignment": "right",
+                  "box_bg_color": "#FFFFFF",
+                  "box_bg_hover_color": "{{brand.colors.primaryNavy}}",
+                  "icon_text_size": "small",
+                  "title_typography_typography": "custom",
+                  "title_typography_font_size": {
+                    "unit": "px",
+                    "size": "20",
+                    "sizes": []
+                  },
+                  "scroll_y": "-80",
+                  "_element_width": "initial",
+                  "_element_custom_width": {
+                    "unit": "%",
+                    "size": "50",
+                    "sizes": []
+                  },
+                  "_element_custom_width_mobile": {
+                    "unit": "%",
+                    "size": "100",
+                    "sizes": []
+                  },
+                  "_animation": "fadeInUp",
+                  "link": {
+                    "url": "{{pages.accounting-services.url}}",
+                    "is_external": "",
+                    "nofollow": "",
+                    "custom_attributes": ""
+                  }
+                },
+                "elements": [],
+                "widgetType": "wd_infobox"
+              }
+            ],
+            "isInner": false
+          },
+          {
+            "id": "27587d7",
+            "elType": "container",
+            "settings": {
+              "html_tag": "a",
+              "link": {
+                "url": "{{pages.tax-services.url}}",
+                "is_external": "",
+                "nofollow": ""
+              }
+            },
+            "elements": [
+              {
+                "id": "2c0f54",
+                "elType": "widget",
+                "settings": {
+                  "icon_text": "{{content.page__services.f9}}",
+                  "subtitle": "",
+                  "title": "{{content.page__services.f10}}",
+                  "content": "{{content.page__services.f11}}",
+                  "btn_text": "{{content.page__services.f12}}",
+                  "style": "bg-hover",
+                  "woodmart_color_scheme": "dark",
+                  "alignment": "right",
+                  "box_bg_color": "#FFFFFF",
+                  "box_bg_hover_color": "{{brand.colors.primaryNavy}}",
+                  "icon_text_size": "small",
+                  "title_typography_typography": "custom",
+                  "title_typography_font_size": {
+                    "unit": "px",
+                    "size": "20",
+                    "sizes": []
+                  },
+                  "scroll_y": "-80",
+                  "_element_width": "initial",
+                  "_element_custom_width": {
+                    "unit": "%",
+                    "size": "50",
+                    "sizes": []
+                  },
+                  "_element_custom_width_mobile": {
+                    "unit": "%",
+                    "size": "100",
+                    "sizes": []
+                  },
+                  "_animation": "fadeInUp",
+                  "_animation_delay": 80,
+                  "link": {
+                    "url": "{{pages.tax-services.url}}",
+                    "is_external": "",
+                    "nofollow": "",
+                    "custom_attributes": ""
+                  }
+                },
+                "elements": [],
+                "widgetType": "wd_infobox"
+              }
+            ],
+            "isInner": false
+          },
+          {
+            "id": "70476a3",
+            "elType": "container",
+            "settings": {
+              "html_tag": "a",
+              "link": {
+                "url": "{{pages.financial-consulting.url}}",
+                "is_external": "",
+                "nofollow": ""
+              }
+            },
+            "elements": [
+              {
+                "id": "7fe8ce6",
+                "elType": "widget",
+                "settings": {
+                  "icon_text": "{{content.page__services.f13}}",
+                  "subtitle": "",
+                  "title": "{{content.page__services.f14}}",
+                  "content": "{{content.page__services.f15}}",
+                  "btn_text": "{{content.page__services.f16}}",
+                  "style": "bg-hover",
+                  "woodmart_color_scheme": "dark",
+                  "alignment": "right",
+                  "box_bg_color": "#FFFFFF",
+                  "box_bg_hover_color": "{{brand.colors.primaryNavy}}",
+                  "icon_text_size": "small",
+                  "title_typography_typography": "custom",
+                  "title_typography_font_size": {
+                    "unit": "px",
+                    "size": "20",
+                    "sizes": []
+                  },
+                  "scroll_y": "-80",
+                  "_element_width": "initial",
+                  "_element_custom_width": {
+                    "unit": "%",
+                    "size": "50",
+                    "sizes": []
+                  },
+                  "_element_custom_width_mobile": {
+                    "unit": "%",
+                    "size": "100",
+                    "sizes": []
+                  },
+                  "_animation": "fadeInUp",
+                  "_animation_delay": 160,
+                  "link": {
+                    "url": "{{pages.financial-consulting.url}}",
+                    "is_external": "",
+                    "nofollow": "",
+                    "custom_attributes": ""
+                  }
+                },
+                "elements": [],
+                "widgetType": "wd_infobox"
+              }
+            ],
+            "isInner": false
+          }
+        ]
+      },
+      {
+        "id": "4727bf2",
+        "elType": "container",
+        "settings": {
+          "flex_direction": "row",
+          "flex_gap": {
+            "unit": "px",
+            "column": "30",
+            "row": "30"
+          }
+        },
+        "elements": [
+          {
+            "id": "75583c3",
+            "elType": "container",
+            "settings": {
+              "html_tag": "a",
+              "link": {
+                "url": "{{pages.business-financial-solutions.url}}",
+                "is_external": "",
+                "nofollow": ""
+              }
+            },
+            "elements": [
+              {
+                "id": "b90a261",
+                "elType": "widget",
+                "settings": {
+                  "icon_text": "{{content.page__services.f17}}",
+                  "subtitle": "",
+                  "title": "{{content.page__services.f18}}",
+                  "content": "{{content.page__services.f19}}",
+                  "btn_text": "{{content.page__services.f20}}",
+                  "style": "bg-hover",
+                  "woodmart_color_scheme": "dark",
+                  "alignment": "right",
+                  "box_bg_color": "#FFFFFF",
+                  "box_bg_hover_color": "{{brand.colors.primaryNavy}}",
+                  "icon_text_size": "small",
+                  "title_typography_typography": "custom",
+                  "title_typography_font_size": {
+                    "unit": "px",
+                    "size": "20",
+                    "sizes": []
+                  },
+                  "scroll_y": "-80",
+                  "_element_width": "initial",
+                  "_element_custom_width": {
+                    "unit": "%",
+                    "size": "50",
+                    "sizes": []
+                  },
+                  "_element_custom_width_mobile": {
+                    "unit": "%",
+                    "size": "100",
+                    "sizes": []
+                  },
+                  "_animation": "fadeInUp",
+                  "link": {
+                    "url": "{{pages.business-financial-solutions.url}}",
+                    "is_external": "",
+                    "nofollow": "",
+                    "custom_attributes": ""
+                  }
+                },
+                "elements": [],
+                "widgetType": "wd_infobox"
+              }
+            ],
+            "isInner": false
+          },
+          {
+            "id": "5eff2d4",
+            "elType": "container",
+            "settings": {
+              "html_tag": "a",
+              "link": {
+                "url": "{{pages.arka-academy.url}}",
+                "is_external": "",
+                "nofollow": ""
+              }
+            },
+            "elements": [
+              {
+                "id": "a91c693",
+                "elType": "widget",
+                "settings": {
+                  "icon_text": "{{content.page__services.f21}}",
+                  "subtitle": "",
+                  "title": "{{content.page__services.f22}}",
+                  "content": "{{content.page__services.f23}}",
+                  "btn_text": "{{content.page__services.f24}}",
+                  "style": "bg-hover",
+                  "woodmart_color_scheme": "dark",
+                  "alignment": "right",
+                  "box_bg_color": "#FFFFFF",
+                  "box_bg_hover_color": "{{brand.colors.primaryNavy}}",
+                  "icon_text_size": "small",
+                  "title_typography_typography": "custom",
+                  "title_typography_font_size": {
+                    "unit": "px",
+                    "size": "20",
+                    "sizes": []
+                  },
+                  "scroll_y": "-80",
+                  "_element_width": "initial",
+                  "_element_custom_width": {
+                    "unit": "%",
+                    "size": "50",
+                    "sizes": []
+                  },
+                  "_element_custom_width_mobile": {
+                    "unit": "%",
+                    "size": "100",
+                    "sizes": []
+                  },
+                  "_animation": "fadeInUp",
+                  "_animation_delay": 80,
+                  "link": {
+                    "url": "{{pages.arka-academy.url}}",
+                    "is_external": "",
+                    "nofollow": "",
+                    "custom_attributes": ""
+                  }
+                },
+                "elements": [],
+                "widgetType": "wd_infobox"
+              }
+            ],
+            "isInner": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "4e47c0e",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "margin": {
+        "unit": "px",
+        "top": "0",
+        "right": "0",
+        "bottom": "80",
+        "left": "0",
+        "isLinked": ""
+      }
+    },
+    "elements": [
+      {
+        "id": "79e39a7",
+        "elType": "widget",
+        "settings": {
+          "subtitle": "{{content.page__services.f25}}",
+          "title": "{{content.page__services.f26}}",
+          "after_title": "",
+          "_animation": "fadeInUp"
+        },
+        "elements": [],
+        "widgetType": "wd_title"
+      },
+      {
+        "id": "1af1367",
+        "elType": "widget",
+        "settings": {
+          "content_repeater": [
+            {
+              "title": "{{content.page__services.f27}}",
+              "subtitle": "",
+              "_id": "24f8325",
+              "link": {
+                "url": "",
+                "is_external": "",
+                "nofollow": "",
+                "custom_attributes": ""
+              },
+              "icon_type": "icon",
+              "icon_text": "{{content.page__services.f28}}",
+              "image": {
+                "id": "7445",
+                "url": "http://localhost:8008/wp-content/uploads/2021/10/arka-svg-1.svg",
+                "alt": "",
+                "source": "library"
+              },
+              "image_size": "custom",
+              "image_custom_dimension": {
+                "width": "90",
+                "height": "90"
+              },
+              "content": "",
+              "btn_text": ""
+            },
+            {
+              "title": "{{content.page__services.f29}}",
+              "subtitle": "",
+              "_id": "24f8325",
+              "link": {
+                "url": "",
+                "is_external": "",
+                "nofollow": "",
+                "custom_attributes": ""
+              },
+              "icon_type": "icon",
+              "icon_text": "{{content.page__services.f30}}",
+              "image": {
+                "id": "7445",
+                "url": "http://localhost:8008/wp-content/uploads/2021/10/arka-svg-1.svg",
+                "alt": "",
+                "source": "library"
+              },
+              "image_size": "custom",
+              "image_custom_dimension": {
+                "width": "90",
+                "height": "90"
+              },
+              "content": "",
+              "btn_text": ""
+            },
+            {
+              "title": "{{content.page__services.f31}}",
+              "subtitle": "",
+              "_id": "24f8325",
+              "link": {
+                "url": "",
+                "is_external": "",
+                "nofollow": "",
+                "custom_attributes": ""
+              },
+              "icon_type": "icon",
+              "icon_text": "{{content.page__services.f32}}",
+              "image": {
+                "id": "7445",
+                "url": "http://localhost:8008/wp-content/uploads/2021/10/arka-svg-1.svg",
+                "alt": "",
+                "source": "library"
+              },
+              "image_size": "custom",
+              "image_custom_dimension": {
+                "width": "90",
+                "height": "90"
+              },
+              "content": "",
+              "btn_text": ""
+            },
+            {
+              "title": "{{content.page__services.f33}}",
+              "subtitle": "",
+              "_id": "24f8325",
+              "link": {
+                "url": "",
+                "is_external": "",
+                "nofollow": "",
+                "custom_attributes": ""
+              },
+              "icon_type": "icon",
+              "icon_text": "{{content.page__services.f34}}",
+              "image": {
+                "id": "7445",
+                "url": "http://localhost:8008/wp-content/uploads/2021/10/arka-svg-1.svg",
+                "alt": "",
+                "source": "library"
+              },
+              "image_size": "custom",
+              "image_custom_dimension": {
+                "width": "90",
+                "height": "90"
+              },
+              "content": "",
+              "btn_text": ""
+            }
+          ],
+          "hide_pagination_control": "yes",
+          "title_typography_typography": "custom",
+          "title_typography_font_size": {
+            "unit": "px",
+            "size": "20",
+            "sizes": []
+          },
+          "title_typography_font_size_mobile": {
+            "unit": "px",
+            "size": "18",
+            "sizes": []
+          },
+          "scroll_y": "-80",
+          "padding": {
+            "unit": "px",
+            "top": "0",
+            "right": "30",
+            "bottom": "0",
+            "left": "30",
+            "isLinked": ""
+          },
+          "slides_per_view_tablet": {
+            "unit": "px",
+            "size": "2",
+            "sizes": []
+          },
+          "slides_per_view_mobile": {
+            "unit": "px",
+            "size": "1",
+            "sizes": []
+          },
+          "sync_parent_id": "wd_65843fc454c99",
+          "_animation": "fadeInUp",
+          "_animation_delay": 80
+        },
+        "elements": [],
+        "widgetType": "wd_infobox_carousel"
+      }
+    ]
+  },
+  {
+    "id": "91f0388",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "row"
+    },
+    "elements": [
+      {
+        "id": "8200a83",
+        "elType": "container",
+        "settings": {
+          "flex_direction": "column",
+          "padding": {
+            "unit": "px",
+            "top": "40",
+            "right": "15",
+            "bottom": "60",
+            "left": "15",
+            "isLinked": ""
+          }
+        },
+        "elements": [
+          {
+            "id": "2a53f19",
+            "elType": "widget",
+            "settings": {
+              "subtitle": "",
+              "title": "{{content.page__services.f35}}",
+              "after_title": "",
+              "_animation": "fadeInUp"
+            },
+            "elements": [],
+            "widgetType": "wd_title"
+          },
+          {
+            "id": "139e1a1",
+            "elType": "widget",
+            "settings": {
+              "text": "{{content.page__services.f36}}",
+              "link": {
+                "url": "{{pages.contact.url}}",
+                "is_external": "",
+                "nofollow": "",
+                "custom_attributes": ""
+              },
+              "_animation": "fadeIn",
+              "_animation_delay": 80
+            },
+            "elements": [],
+            "widgetType": "wd_button"
+          }
+        ]
+      }
+    ]
+  }
+]

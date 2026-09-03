@@ -1,0 +1,2669 @@
+[
+    {
+        "id": "d7a090c",
+        "elType": "container",
+        "settings": {
+            "wd_section_stretch": "stretch",
+            "structure": "20",
+            "background_background": "video",
+            "background_image": {
+                "id": 29059,
+                "url": "http://localhost:8008/wp-content/uploads/2026/07/section-background-2.jpg"
+            },
+            "background_position": "center center",
+            "background_repeat": "no-repeat",
+            "background_size": "cover",
+            "margin": {
+                "unit": "px",
+                "top": "-40",
+                "right": "0",
+                "bottom": "100",
+                "left": "0",
+                "isLinked": ""
+            },
+            "flex_gap": {
+                "size": "30",
+                "column": "30",
+                "row": "0",
+                "unit": "px",
+                "isLinked": ""
+            },
+            "content_position": "bottom",
+            "margin_tablet": {
+                "unit": "px",
+                "top": "-40",
+                "right": "0",
+                "bottom": "80",
+                "left": "0",
+                "isLinked": ""
+            },
+            "margin_mobile": {
+                "unit": "px",
+                "top": "-40",
+                "right": "0",
+                "bottom": "60",
+                "left": "0",
+                "isLinked": ""
+            },
+            "flex_direction": "row",
+            "flex_align_items": "flex-end",
+            "scroll_y": "-80",
+            "flex_align_items_tablet": "flex-end",
+            "padding": {
+                "unit": "px",
+                "top": "30",
+                "right": "15",
+                "bottom": "0",
+                "left": "15",
+                "isLinked": ""
+            },
+            "container_sticky_offset": "50",
+            "background_overlay_background": "classic",
+            "background_overlay_opacity": {
+                "unit": "px",
+                "size": 0.56,
+                "sizes": []
+            },
+            "background_video_link": "http://localhost:8008/wp-content/uploads/2026/07/intro.mp4",
+            "background_play_on_mobile": "yes",
+            "backdrop_filter_popover": "yes",
+            "__dynamic__": [],
+            "__globals__": {
+                "background_overlay_color": "globals/colors?id=primary"
+            }
+        },
+        "elements": [
+            {
+                "id": "fbbf6d2",
+                "elType": "widget",
+                "settings": {
+                    "html": "<style>.elementor-element-fbbf6d2{position:static !important;}.elementor-element-8ce9a64{position:relative !important;z-index:2 !important;}</style><video autoplay muted loop playsinline style=\"position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;\"><source src=\"http://localhost:8008/wp-content/uploads/2026/07/intro.mp4\" type=\"video/mp4\"></video><div style=\"position:absolute;inset:0;background:rgba(16,26,46,0.72);z-index:1;pointer-events:none;\"></div>",
+                    "scroll_y": -80
+                },
+                "elements": [],
+                "widgetType": "html"
+            },
+            {
+                "id": "f8ec154",
+                "elType": "widget",
+                "settings": {
+                    "anchor": "Home",
+                    "scroll_y": "-80",
+                    "_position": "absolute"
+                },
+                "elements": [],
+                "widgetType": "woodmart_menu_anchor"
+            },
+            {
+                "id": "8ce9a64",
+                "elType": "container",
+                "settings": {
+                    "_column_size": "50",
+                    "width": {
+                        "size": "58",
+                        "unit": "%"
+                    },
+                    "column_sticky_offset": "50",
+                    "scroll_y": "-80",
+                    "width_tablet": {
+                        "size": "50",
+                        "unit": "%"
+                    },
+                    "content_width": "full",
+                    "flex_justify_content_tablet": "flex-start",
+                    "flex_gap": {
+                        "column": "30",
+                        "row": "30",
+                        "isLinked": "1",
+                        "unit": "px",
+                        "size": "30"
+                    },
+                    "margin": {
+                        "unit": "px",
+                        "top": "40",
+                        "right": "0",
+                        "bottom": "40",
+                        "left": "0",
+                        "isLinked": ""
+                    },
+                    "container_sticky_offset": "50"
+                },
+                "elements": [
+                    {
+                        "id": "4533be6",
+                        "elType": "widget",
+                        "settings": {
+                            "subtitle": "مشاور مالی، مالیاتی و حسابداری",
+                            "title": "آرکا؛ معمار نظم مالی",
+                            "after_title": "",
+                            "align": "right",
+                            "subtitle_color": "rgba(255,255,255,0.85)",
+                            "subtitle_typography_typography": "custom",
+                            "subtitle_typography_font_size": {
+                                "unit": "px",
+                                "size": "24",
+                                "sizes": []
+                            },
+                            "subtitle_typography_font_size_tablet": {
+                                "unit": "px",
+                                "size": "18",
+                                "sizes": []
+                            },
+                            "title_color": "#FFFFFF",
+                            "title_typography_typography": "custom",
+                            "title_typography_font_size": {
+                                "unit": "px",
+                                "size": "66",
+                                "sizes": []
+                            },
+                            "title_typography_font_size_tablet": {
+                                "unit": "px",
+                                "size": "42",
+                                "sizes": []
+                            },
+                            "title_typography_font_weight": "700",
+                            "scroll_y": "-80",
+                            "width": {
+                                "unit": "%",
+                                "size": "90",
+                                "sizes": []
+                            },
+                            "subtitle_typography_font_family": "Roboto",
+                            "title_typography_line_height": {
+                                "unit": "em",
+                                "size": "1.1",
+                                "sizes": []
+                            },
+                            "_animation": "fadeInUp"
+                        },
+                        "elements": [],
+                        "widgetType": "wd_title"
+                    },
+                    {
+                        "id": "3611707",
+                        "elType": "container",
+                        "settings": {
+                            "flex_gap": {
+                                "size": "30",
+                                "column": "30",
+                                "row": "30",
+                                "unit": "px",
+                                "isLinked": "1"
+                            },
+                            "structure": "30",
+                            "margin": {
+                                "unit": "px",
+                                "top": "0",
+                                "right": "0",
+                                "bottom": "30",
+                                "left": "0",
+                                "isLinked": ""
+                            },
+                            "hide_tablet": "hidden-tablet",
+                            "hide_mobile": "hidden-phone",
+                            "flex_direction": "row",
+                            "content_width": "full",
+                            "scroll_y": "-80",
+                            "container_sticky_offset": "50"
+                        },
+                        "elements": [
+                            {
+                                "id": "34e80c9",
+                                "elType": "container",
+                                "settings": {
+                                    "_column_size": "33",
+                                    "column_sticky_offset": "50",
+                                    "scroll_y": "-80",
+                                    "content_width": "full",
+                                    "flex_gap": {
+                                        "column": "25",
+                                        "row": "25",
+                                        "isLinked": "1",
+                                        "unit": "px",
+                                        "size": "25"
+                                    },
+                                    "container_sticky_offset": "50"
+                                },
+                                "elements": [
+                                    {
+                                        "id": "fdaf13f",
+                                        "elType": "widget",
+                                        "settings": {
+                                            "label": "",
+                                            "value": "50",
+                                            "size": "extra-large",
+                                            "align": "right",
+                                            "color_scheme": "custom",
+                                            "color": "#FFFFFF",
+                                            "scroll_y": "-80",
+                                            "value_typography_font_family": "Inter",
+                                            "value_typography_font_weight": "300",
+                                            "_animation": "zoomIn"
+                                        },
+                                        "elements": [],
+                                        "widgetType": "wd_counter"
+                                    },
+                                    {
+                                        "id": "7df49d2",
+                                        "elType": "widget",
+                                        "settings": {
+                                            "text": "<p>کسب‌وکار همراه آرکا</p>",
+                                            "typography_typography": "custom",
+                                            "typography_font_size": {
+                                                "unit": "px",
+                                                "size": "18",
+                                                "sizes": []
+                                            },
+                                            "scroll_y": "-80",
+                                            "custom_text_color": "rgba(255,255,255,0.85)",
+                                            "text_color": "custom",
+                                            "_animation": "fadeIn",
+                                            "_animation_delay": 80
+                                        },
+                                        "elements": [],
+                                        "widgetType": "wd_text_block"
+                                    }
+                                ],
+                                "isInner": "1"
+                            },
+                            {
+                                "id": "ddb17dd",
+                                "elType": "container",
+                                "settings": {
+                                    "_column_size": "33",
+                                    "column_sticky_offset": "50",
+                                    "scroll_y": "-80",
+                                    "content_width": "full",
+                                    "flex_gap": {
+                                        "column": "25",
+                                        "row": "25",
+                                        "isLinked": "1",
+                                        "unit": "px",
+                                        "size": "25"
+                                    },
+                                    "container_sticky_offset": "50"
+                                },
+                                "elements": [
+                                    {
+                                        "id": "994b0b1",
+                                        "elType": "widget",
+                                        "settings": {
+                                            "label": "",
+                                            "value": "5",
+                                            "size": "extra-large",
+                                            "align": "right",
+                                            "color_scheme": "custom",
+                                            "color": "#FFFFFF",
+                                            "scroll_y": "-80",
+                                            "value_typography_font_family": "Inter",
+                                            "value_typography_font_weight": "300",
+                                            "_animation": "zoomIn"
+                                        },
+                                        "elements": [],
+                                        "widgetType": "wd_counter"
+                                    },
+                                    {
+                                        "id": "c148849",
+                                        "elType": "widget",
+                                        "settings": {
+                                            "text": "<p>سال تجربه‌ی مالی</p>",
+                                            "typography_typography": "custom",
+                                            "typography_font_size": {
+                                                "unit": "px",
+                                                "size": "18",
+                                                "sizes": []
+                                            },
+                                            "scroll_y": "-80",
+                                            "custom_text_color": "rgba(255,255,255,0.85)",
+                                            "text_color": "custom",
+                                            "_animation": "fadeIn",
+                                            "_animation_delay": 80
+                                        },
+                                        "elements": [],
+                                        "widgetType": "wd_text_block"
+                                    }
+                                ],
+                                "isInner": "1"
+                            },
+                            {
+                                "id": "3d60ee7",
+                                "elType": "container",
+                                "settings": {
+                                    "_column_size": "33",
+                                    "column_sticky_offset": "50",
+                                    "scroll_y": "-80",
+                                    "content_width": "full",
+                                    "flex_gap": {
+                                        "column": "25",
+                                        "row": "25",
+                                        "isLinked": "1",
+                                        "unit": "px",
+                                        "size": "25"
+                                    },
+                                    "container_sticky_offset": "50"
+                                },
+                                "elements": [
+                                    {
+                                        "id": "d47f94e",
+                                        "elType": "widget",
+                                        "settings": {
+                                            "label": "",
+                                            "value": "2",
+                                            "size": "extra-large",
+                                            "align": "right",
+                                            "color_scheme": "custom",
+                                            "color": "#FFFFFF",
+                                            "scroll_y": "-80",
+                                            "value_typography_font_family": "Inter",
+                                            "value_typography_font_weight": "300",
+                                            "_animation": "zoomIn"
+                                        },
+                                        "elements": [],
+                                        "widgetType": "wd_counter"
+                                    },
+                                    {
+                                        "id": "bd865ab",
+                                        "elType": "widget",
+                                        "settings": {
+                                            "text": "<p>کارشناس متخصص مالی</p>",
+                                            "typography_typography": "custom",
+                                            "typography_font_size": {
+                                                "unit": "px",
+                                                "size": "18",
+                                                "sizes": []
+                                            },
+                                            "scroll_y": "-80",
+                                            "custom_text_color": "rgba(255,255,255,0.85)",
+                                            "text_color": "custom",
+                                            "_animation": "fadeIn",
+                                            "_animation_delay": 80
+                                        },
+                                        "elements": [],
+                                        "widgetType": "wd_text_block"
+                                    }
+                                ],
+                                "isInner": "1"
+                            }
+                        ],
+                        "isInner": "1"
+                    }
+                ],
+                "isInner": "1"
+            }
+        ],
+        "isInner": false
+    },
+    {
+        "id": "7519902",
+        "elType": "container",
+        "settings": {
+            "margin": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "90",
+                "left": "0",
+                "isLinked": ""
+            },
+            "margin_tablet": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "80",
+                "left": "0",
+                "isLinked": ""
+            },
+            "margin_mobile": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "60",
+                "left": "0",
+                "isLinked": ""
+            },
+            "flex_direction": "column",
+            "flex_gap": {
+                "size": "30",
+                "column": "30",
+                "row": "30",
+                "unit": "px",
+                "isLinked": "1"
+            },
+            "scroll_y": "-80",
+            "container_sticky_offset": "50"
+        },
+        "elements": [
+            {
+                "id": "5802434",
+                "elType": "widget",
+                "settings": {
+                    "anchor": "Services",
+                    "scroll_y": "-80",
+                    "_position": "absolute"
+                },
+                "elements": [],
+                "widgetType": "woodmart_menu_anchor"
+            },
+            {
+                "id": "385de34",
+                "elType": "widget",
+                "settings": {
+                    "subtitle": "خدمات آرکا",
+                    "title": "در این حوزه‌ها همراه شماییم",
+                    "after_title": "",
+                    "color": "primary",
+                    "size": "large",
+                    "subtitle_typography_typography": "custom",
+                    "subtitle_typography_font_family": "Roboto",
+                    "subtitle_typography_font_weight": "500",
+                    "scroll_y": "-80",
+                    "_animation": "fadeInUp"
+                },
+                "elements": [],
+                "widgetType": "wd_title"
+            },
+            {
+                "id": "bb24cbb",
+                "elType": "container",
+                "settings": {
+                    "flex_gap": {
+                        "size": "30",
+                        "column": "30",
+                        "row": "30",
+                        "unit": "px",
+                        "isLinked": "1"
+                    },
+                    "structure": "40",
+                    "margin": {
+                        "unit": "px",
+                        "top": "0",
+                        "right": "0",
+                        "bottom": "0",
+                        "left": "0",
+                        "isLinked": ""
+                    },
+                    "flex_direction": "row",
+                    "content_width": "full",
+                    "flex_direction_tablet": "column",
+                    "scroll_y": "-80",
+                    "container_sticky_offset": "50"
+                },
+                "elements": [
+                    {
+                        "id": "979bdc2",
+                        "elType": "container",
+                        "settings": {
+                            "_column_size": "25",
+                            "width_tablet": {
+                                "size": "100",
+                                "unit": "%"
+                            },
+                            "column_sticky_offset": "50",
+                            "scroll_y": "-80",
+                            "content_width": "full",
+                            "flex_direction": "row",
+                            "flex_gap": {
+                                "column": "30",
+                                "row": "30",
+                                "isLinked": "1",
+                                "unit": "px",
+                                "size": "30"
+                            },
+                            "container_sticky_offset": "50"
+                        },
+                        "elements": [
+                            {
+                                "id": "dea9ade",
+                                "elType": "widget",
+                                "settings": {
+                                    "icon_text": "01.",
+                                    "subtitle": "",
+                                    "title": "حسابداری",
+                                    "content": "<p>تنظیم دفاتر قانونی، صورت‌های مالی، حقوق و دستمزد</p>",
+                                    "btn_text": "",
+                                    "style": "bg-hover",
+                                    "woodmart_color_scheme": "dark",
+                                    "alignment": "right",
+                                    "box_bg_color": "#FFFFFF",
+                                    "box_bg_hover_color": "#16233A",
+                                    "icon_text_size": "small",
+                                    "title_typography_typography": "custom",
+                                    "title_typography_font_size": {
+                                        "unit": "px",
+                                        "size": "20",
+                                        "sizes": []
+                                    },
+                                    "scroll_y": "-80",
+                                    "_element_width": "initial",
+                                    "_element_custom_width": {
+                                        "unit": "%",
+                                        "size": "50",
+                                        "sizes": []
+                                    },
+                                    "_element_custom_width_mobile": {
+                                        "unit": "%",
+                                        "size": "100",
+                                        "sizes": []
+                                    },
+                                    "_animation": "fadeInUp"
+                                },
+                                "elements": [],
+                                "widgetType": "wd_infobox"
+                            },
+                            {
+                                "id": "08cc807",
+                                "elType": "widget",
+                                "settings": {
+                                    "icon_text": "02.",
+                                    "subtitle": "",
+                                    "title": "خدمات مالیاتی",
+                                    "content": "<p>اظهارنامه، ارزش‌افزوده و دفاع مالیاتی</p>",
+                                    "btn_text": "",
+                                    "style": "bg-hover",
+                                    "woodmart_color_scheme": "dark",
+                                    "alignment": "right",
+                                    "box_bg_color": "#FFFFFF",
+                                    "box_bg_hover_color": "#16233A",
+                                    "icon_text_size": "small",
+                                    "title_typography_typography": "custom",
+                                    "title_typography_font_size": {
+                                        "unit": "px",
+                                        "size": "20",
+                                        "sizes": []
+                                    },
+                                    "scroll_y": "-80",
+                                    "_element_width": "initial",
+                                    "_element_custom_width": {
+                                        "unit": "%",
+                                        "size": "50",
+                                        "sizes": []
+                                    },
+                                    "_element_custom_width_mobile": {
+                                        "unit": "%",
+                                        "size": "100",
+                                        "sizes": []
+                                    },
+                                    "_animation": "fadeInUp",
+                                    "_animation_delay": 80
+                                },
+                                "elements": [],
+                                "widgetType": "wd_infobox"
+                            }
+                        ],
+                        "isInner": "1"
+                    },
+                    {
+                        "id": "0261b5c",
+                        "elType": "container",
+                        "settings": {
+                            "_column_size": "25",
+                            "width_tablet": {
+                                "size": "100",
+                                "unit": "%"
+                            },
+                            "column_sticky_offset": "50",
+                            "scroll_y": "-80",
+                            "content_width": "full",
+                            "flex_direction": "row",
+                            "flex_gap": {
+                                "column": "30",
+                                "row": "30",
+                                "isLinked": "1",
+                                "unit": "px",
+                                "size": "30"
+                            },
+                            "container_sticky_offset": "50"
+                        },
+                        "elements": [
+                            {
+                                "id": "44d14e9",
+                                "elType": "widget",
+                                "settings": {
+                                    "icon_text": "03.",
+                                    "subtitle": "",
+                                    "title": "مشاوره‌ی مالی",
+                                    "content": "<p>بودجه‌بندی، تحلیل مالی و مدیریت جریان نقدی</p>",
+                                    "btn_text": "",
+                                    "style": "bg-hover",
+                                    "woodmart_color_scheme": "dark",
+                                    "alignment": "right",
+                                    "box_bg_color": "#FFFFFF",
+                                    "box_bg_hover_color": "#16233A",
+                                    "icon_text_size": "small",
+                                    "title_typography_typography": "custom",
+                                    "title_typography_font_size": {
+                                        "unit": "px",
+                                        "size": "20",
+                                        "sizes": []
+                                    },
+                                    "scroll_y": "-80",
+                                    "_element_width": "initial",
+                                    "_element_custom_width": {
+                                        "unit": "%",
+                                        "size": "50",
+                                        "sizes": []
+                                    },
+                                    "_element_custom_width_mobile": {
+                                        "unit": "%",
+                                        "size": "100",
+                                        "sizes": []
+                                    },
+                                    "_animation": "fadeInUp"
+                                },
+                                "elements": [],
+                                "widgetType": "wd_infobox"
+                            },
+                            {
+                                "id": "bbd5986",
+                                "elType": "widget",
+                                "settings": {
+                                    "icon_text": "04.",
+                                    "subtitle": "",
+                                    "title": "راهکارهای مالی کسب‌وکار",
+                                    "content": "<p>استقرار سیستم مالی و داشبورد مدیریتی</p>",
+                                    "btn_text": "",
+                                    "style": "bg-hover",
+                                    "woodmart_color_scheme": "dark",
+                                    "alignment": "right",
+                                    "box_bg_color": "#FFFFFF",
+                                    "box_bg_hover_color": "#16233A",
+                                    "icon_text_size": "small",
+                                    "title_typography_typography": "custom",
+                                    "title_typography_font_size": {
+                                        "unit": "px",
+                                        "size": "20",
+                                        "sizes": []
+                                    },
+                                    "scroll_y": "-80",
+                                    "_element_width": "initial",
+                                    "_element_custom_width": {
+                                        "unit": "%",
+                                        "size": "50",
+                                        "sizes": []
+                                    },
+                                    "_element_custom_width_mobile": {
+                                        "unit": "%",
+                                        "size": "100",
+                                        "sizes": []
+                                    },
+                                    "_animation": "fadeInUp",
+                                    "_animation_delay": 80
+                                },
+                                "elements": [],
+                                "widgetType": "wd_infobox"
+                            }
+                        ],
+                        "isInner": "1"
+                    }
+                ],
+                "isInner": "1"
+            }
+        ],
+        "isInner": false
+    },
+    {
+        "id": "5cd7efb",
+        "elType": "container",
+        "settings": {
+            "structure": "20",
+            "margin": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "100",
+                "left": "0",
+                "isLinked": ""
+            },
+            "margin_tablet": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "80",
+                "left": "0",
+                "isLinked": ""
+            },
+            "margin_mobile": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "60",
+                "left": "0",
+                "isLinked": ""
+            },
+            "reverse_order_mobile": "reverse-mobile",
+            "flex_direction": "row",
+            "flex_gap": {
+                "size": "30",
+                "column": "30",
+                "row": "40",
+                "unit": "px",
+                "isLinked": ""
+            },
+            "flex_direction_mobile": "column-reverse",
+            "scroll_y": "-80",
+            "container_sticky_offset": "50"
+        },
+        "elements": [
+            {
+                "id": "75256a9",
+                "elType": "container",
+                "settings": {
+                    "_column_size": "50",
+                    "column_sticky_offset": "50",
+                    "scroll_y": "-80",
+                    "content_width": "full",
+                    "width": {
+                        "unit": "%",
+                        "size": "50",
+                        "sizes": []
+                    },
+                    "flex_gap": {
+                        "column": "30",
+                        "row": "30",
+                        "isLinked": "1",
+                        "unit": "px",
+                        "size": "30"
+                    },
+                    "container_sticky_offset": "50"
+                },
+                "elements": [
+                    {
+                        "id": "fb2b07a",
+                        "elType": "widget",
+                        "settings": {
+                            "subtitle": "خدمات یکپارچه",
+                            "title": "خدماتی که ارائه می‌دهیم",
+                            "after_title": "",
+                            "color": "primary",
+                            "size": "large",
+                            "align": "right",
+                            "subtitle_typography_typography": "custom",
+                            "subtitle_typography_font_family": "Roboto",
+                            "subtitle_typography_font_weight": "500",
+                            "scroll_y": "-80",
+                            "_margin": {
+                                "unit": "px",
+                                "top": "0",
+                                "right": "0",
+                                "bottom": "-15",
+                                "left": "0",
+                                "isLinked": ""
+                            },
+                            "_animation": "fadeInUp"
+                        },
+                        "elements": [],
+                        "widgetType": "wd_title"
+                    },
+                    {
+                        "id": "5890eba",
+                        "elType": "widget",
+                        "settings": {
+                            "editor": "<p>مجموعه‌ای یکپارچه از خدمات مالی برای اینکه کسب‌وکار شما با نظم و اطمینان رشد کند. از حسابداری و مالیات تا مشاوره‌ی مالی و آموزش کاربردی، همراه شماییم.</p>",
+                            "scroll_y": "-80",
+                            "wd_content_width": {
+                                "unit": "px",
+                                "size": "582",
+                                "sizes": []
+                            }
+                        },
+                        "elements": [],
+                        "widgetType": "text-editor"
+                    },
+                    {
+                        "id": "72cfc7a",
+                        "elType": "container",
+                        "settings": {
+                            "structure": "20",
+                            "flex_direction": "row",
+                            "flex_gap": {
+                                "size": "30",
+                                "column": "30",
+                                "row": "30",
+                                "unit": "px",
+                                "isLinked": "1"
+                            },
+                            "content_width": "full",
+                            "scroll_y": "-80",
+                            "container_sticky_offset": "50"
+                        },
+                        "elements": [
+                            {
+                                "id": "b0e5353",
+                                "elType": "container",
+                                "settings": {
+                                    "_column_size": "50",
+                                    "column_sticky_offset": "50",
+                                    "scroll_y": "-80",
+                                    "content_width": "full",
+                                    "flex_gap": {
+                                        "column": "15",
+                                        "row": "15",
+                                        "isLinked": "",
+                                        "unit": "px",
+                                        "size": "15"
+                                    },
+                                    "container_sticky_offset": "50"
+                                },
+                                "elements": [
+                                    {
+                                        "id": "a416edb",
+                                        "elType": "widget",
+                                        "settings": {
+                                            "text": "خدمات حسابداری و مالیاتی:",
+                                            "typography_typography": "custom",
+                                            "typography_font_family": "Roboto",
+                                            "typography_font_size": {
+                                                "unit": "px",
+                                                "size": "20",
+                                                "sizes": []
+                                            },
+                                            "typography_font_size_mobile": {
+                                                "unit": "px",
+                                                "size": "18",
+                                                "sizes": []
+                                            },
+                                            "typography_font_weight": "700",
+                                            "text_color": "title",
+                                            "scroll_y": "-80",
+                                            "_animation": "fadeIn"
+                                        },
+                                        "elements": [],
+                                        "widgetType": "wd_text_block"
+                                    },
+                                    {
+                                        "id": "3a0a344",
+                                        "elType": "widget",
+                                        "settings": {
+                                            "list_items": [
+                                                {
+                                                    "list_content": "تنظیم و نگهداری دفاتر",
+                                                    "_id": "10c821a",
+                                                    "link": {
+                                                        "url": "",
+                                                        "is_external": "",
+                                                        "nofollow": "",
+                                                        "custom_attributes": ""
+                                                    }
+                                                },
+                                                {
+                                                    "list_content": "تهیه‌ی صورت‌های مالی",
+                                                    "_id": "ea69978",
+                                                    "link": {
+                                                        "url": "",
+                                                        "is_external": "",
+                                                        "nofollow": "",
+                                                        "custom_attributes": ""
+                                                    }
+                                                },
+                                                {
+                                                    "list_content": "حقوق و دستمزد",
+                                                    "_id": "70f0c54",
+                                                    "link": {
+                                                        "url": "",
+                                                        "is_external": "",
+                                                        "nofollow": "",
+                                                        "custom_attributes": ""
+                                                    }
+                                                },
+                                                {
+                                                    "list_content": "اظهارنامه‌ی مالیاتی",
+                                                    "_id": "ae0354f",
+                                                    "link": {
+                                                        "url": "",
+                                                        "is_external": "",
+                                                        "nofollow": "",
+                                                        "custom_attributes": ""
+                                                    }
+                                                },
+                                                {
+                                                    "list_content": "ارزش‌افزوده",
+                                                    "_id": "c46b8b9",
+                                                    "link": {
+                                                        "url": "",
+                                                        "is_external": "",
+                                                        "nofollow": "",
+                                                        "custom_attributes": ""
+                                                    }
+                                                }
+                                            ],
+                                            "icon": {
+                                                "value": "fas fa-check",
+                                                "library": "fa-solid"
+                                            },
+                                            "icons_color": "#16233A",
+                                            "scroll_y": "-80",
+                                            "size": "medium",
+                                            "list_type": "image",
+                                            "image": {
+                                                "url": "http://localhost:8008/wp-content/uploads/2023/11/arka-checked.svg",
+                                                "id": "21235",
+                                                "size": "",
+                                                "alt": "",
+                                                "source": "library"
+                                            },
+                                            "image_size": "custom",
+                                            "image_custom_dimension": {
+                                                "width": "16",
+                                                "height": "16"
+                                            },
+                                            "_animation": "fadeInUp",
+                                            "_animation_delay": 80
+                                        },
+                                        "elements": [],
+                                        "widgetType": "wd_list"
+                                    }
+                                ],
+                                "isInner": "1"
+                            },
+                            {
+                                "id": "d8725a9",
+                                "elType": "container",
+                                "settings": {
+                                    "_column_size": "50",
+                                    "column_sticky_offset": "50",
+                                    "scroll_y": "-80",
+                                    "content_width": "full",
+                                    "flex_gap": {
+                                        "column": "15",
+                                        "row": "15",
+                                        "isLinked": "1",
+                                        "unit": "px",
+                                        "size": "15"
+                                    },
+                                    "container_sticky_offset": "50"
+                                },
+                                "elements": [
+                                    {
+                                        "id": "11da2bf",
+                                        "elType": "widget",
+                                        "settings": {
+                                            "text": "<p>خدمات مشاوره و راهکار مالی:</p>",
+                                            "typography_typography": "custom",
+                                            "typography_font_family": "Roboto",
+                                            "typography_font_size": {
+                                                "unit": "px",
+                                                "size": "20",
+                                                "sizes": []
+                                            },
+                                            "typography_font_size_mobile": {
+                                                "unit": "px",
+                                                "size": "18",
+                                                "sizes": []
+                                            },
+                                            "typography_font_weight": "700",
+                                            "text_color": "title",
+                                            "scroll_y": "-80",
+                                            "_animation": "fadeIn"
+                                        },
+                                        "elements": [],
+                                        "widgetType": "wd_text_block"
+                                    },
+                                    {
+                                        "id": "3b71c4b",
+                                        "elType": "widget",
+                                        "settings": {
+                                            "list_items": [
+                                                {
+                                                    "list_content": "بودجه‌بندی و تحلیل مالی",
+                                                    "_id": "10c821a",
+                                                    "link": {
+                                                        "url": "",
+                                                        "is_external": "",
+                                                        "nofollow": "",
+                                                        "custom_attributes": ""
+                                                    }
+                                                },
+                                                {
+                                                    "list_content": "مدیریت جریان نقدی",
+                                                    "_id": "59bb188",
+                                                    "link": {
+                                                        "url": "",
+                                                        "is_external": "",
+                                                        "nofollow": "",
+                                                        "custom_attributes": ""
+                                                    }
+                                                },
+                                                {
+                                                    "list_content": "استقرار سیستم مالی",
+                                                    "_id": "32055bb",
+                                                    "link": {
+                                                        "url": "",
+                                                        "is_external": "",
+                                                        "nofollow": "",
+                                                        "custom_attributes": ""
+                                                    }
+                                                },
+                                                {
+                                                    "list_content": "داشبورد مدیریتی",
+                                                    "_id": "c265304",
+                                                    "link": {
+                                                        "url": "",
+                                                        "is_external": "",
+                                                        "nofollow": "",
+                                                        "custom_attributes": ""
+                                                    }
+                                                }
+                                            ],
+                                            "icon": {
+                                                "value": "fas fa-check",
+                                                "library": "fa-solid"
+                                            },
+                                            "icons_color": "#16233A",
+                                            "scroll_y": "-80",
+                                            "size": "medium",
+                                            "list_type": "image",
+                                            "image": {
+                                                "url": "http://localhost:8008/wp-content/uploads/2023/11/arka-checked.svg",
+                                                "id": "21235",
+                                                "size": "",
+                                                "alt": "",
+                                                "source": "library"
+                                            },
+                                            "image_size": "custom",
+                                            "image_custom_dimension": {
+                                                "width": "16",
+                                                "height": "16"
+                                            },
+                                            "_animation": "fadeInUp",
+                                            "_animation_delay": 80
+                                        },
+                                        "elements": [],
+                                        "widgetType": "wd_list"
+                                    }
+                                ],
+                                "isInner": "1"
+                            }
+                        ],
+                        "isInner": "1"
+                    },
+                    {
+                        "id": "5b1193b",
+                        "elType": "widget",
+                        "settings": {
+                            "text": "مشاهده‌ی خدمات",
+                            "color": "primary",
+                            "align": "right",
+                            "scroll_y": "-80",
+                            "link": {
+                                "url": "/خدمات-مالی-و-مالیاتی/",
+                                "is_external": "",
+                                "nofollow": "",
+                                "custom_attributes": ""
+                            },
+                            "_animation": "fadeIn",
+                            "_animation_delay": 80
+                        },
+                        "elements": [],
+                        "widgetType": "wd_button"
+                    }
+                ],
+                "isInner": "1"
+            },
+            {
+                "id": "8fb765d",
+                "elType": "container",
+                "settings": {
+                    "_column_size": "50",
+                    "column_sticky_offset": "50",
+                    "scroll_y": "-80",
+                    "content_width": "full",
+                    "width": {
+                        "unit": "%",
+                        "size": "50",
+                        "sizes": []
+                    },
+                    "container_sticky_offset": "50"
+                },
+                "elements": [
+                    {
+                        "id": "02de2ba",
+                        "elType": "widget",
+                        "settings": {
+                            "image": {
+                                "id": 29060,
+                                "url": "http://localhost:8008/wp-content/uploads/2026/07/section-image.jpg"
+                            },
+                            "_margin_mobile": {
+                                "unit": "px",
+                                "top": "0",
+                                "right": "0",
+                                "bottom": "20",
+                                "left": "0",
+                                "isLinked": ""
+                            },
+                            "scroll_y": "-80",
+                            "alignment": "right"
+                        },
+                        "elements": [],
+                        "widgetType": "wd_image_or_svg"
+                    }
+                ],
+                "isInner": "1"
+            }
+        ],
+        "isInner": false
+    },
+    {
+        "id": "a9e5c57",
+        "elType": "container",
+        "settings": {
+            "margin": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "100",
+                "left": "0",
+                "isLinked": ""
+            },
+            "margin_tablet": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "80",
+                "left": "0",
+                "isLinked": ""
+            },
+            "margin_mobile": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "60",
+                "left": "0",
+                "isLinked": ""
+            },
+            "flex_direction": "column",
+            "flex_gap": {
+                "size": "30",
+                "column": "30",
+                "row": "30",
+                "unit": "px",
+                "isLinked": "1"
+            },
+            "scroll_y": "-80",
+            "container_sticky_offset": "50"
+        },
+        "elements": [
+            {
+                "id": "e8cacdb",
+                "elType": "widget",
+                "settings": {
+                    "subtitle": "مسیر همکاری",
+                    "title": "مسیر همکاری با آرکا",
+                    "after_title": "",
+                    "color": "primary",
+                    "size": "large",
+                    "subtitle_typography_typography": "custom",
+                    "subtitle_typography_font_family": "Roboto",
+                    "subtitle_typography_font_weight": "500",
+                    "scroll_y": "-80",
+                    "_animation": "fadeInUp"
+                },
+                "elements": [],
+                "widgetType": "wd_title"
+            },
+            {
+                "id": "34c804f",
+                "elType": "widget",
+                "settings": {
+                    "content_repeater": [
+                        {
+                            "title": "گفتگوی اولیه و شناخت نیاز",
+                            "subtitle": "",
+                            "_id": "24f8325",
+                            "link": {
+                                "url": "",
+                                "is_external": "",
+                                "nofollow": "",
+                                "custom_attributes": ""
+                            },
+                            "icon_type": "icon",
+                            "icon_text": "01.",
+                            "image": {
+                                "id": "7445",
+                                "url": "http://localhost:8008/wp-content/uploads/2021/10/arka-svg-1.svg",
+                                "alt": "",
+                                "source": "library"
+                            },
+                            "image_size": "custom",
+                            "image_custom_dimension": {
+                                "width": "90",
+                                "height": "90"
+                            },
+                            "content": "",
+                            "btn_text": ""
+                        },
+                        {
+                            "title": "ارزیابی و پیشنهاد راهکار",
+                            "subtitle": "",
+                            "link": {
+                                "url": "",
+                                "is_external": "",
+                                "nofollow": "",
+                                "custom_attributes": ""
+                            },
+                            "icon_type": "icon",
+                            "icon_text": "01.",
+                            "image": {
+                                "id": "7446",
+                                "url": "http://localhost:8008/wp-content/uploads/2021/10/arka-svg-2.svg",
+                                "alt": "",
+                                "source": "library"
+                            },
+                            "image_size": "custom",
+                            "image_custom_dimension": {
+                                "width": "90",
+                                "height": "90"
+                            },
+                            "content": "",
+                            "btn_text": "",
+                            "_id": "26cadab"
+                        },
+                        {
+                            "title": "اجرا، استقرار و همراهی مستمر",
+                            "subtitle": "",
+                            "link": {
+                                "url": "",
+                                "is_external": "",
+                                "nofollow": "",
+                                "custom_attributes": ""
+                            },
+                            "icon_type": "icon",
+                            "icon_text": "01.",
+                            "image": {
+                                "id": "7447",
+                                "url": "http://localhost:8008/wp-content/uploads/2021/10/arka-svg-3.svg",
+                                "alt": "",
+                                "source": "library"
+                            },
+                            "image_size": "custom",
+                            "image_custom_dimension": {
+                                "width": "90",
+                                "height": "90"
+                            },
+                            "content": "",
+                            "btn_text": "",
+                            "_id": "e51a468"
+                        }
+                    ],
+                    "hide_pagination_control": "yes",
+                    "title_typography_typography": "custom",
+                    "title_typography_font_size": {
+                        "unit": "px",
+                        "size": "20",
+                        "sizes": []
+                    },
+                    "title_typography_font_size_mobile": {
+                        "unit": "px",
+                        "size": "18",
+                        "sizes": []
+                    },
+                    "scroll_y": "-80",
+                    "padding": {
+                        "unit": "px",
+                        "top": "0",
+                        "right": "30",
+                        "bottom": "0",
+                        "left": "30",
+                        "isLinked": ""
+                    },
+                    "slides_per_view_tablet": {
+                        "unit": "px",
+                        "size": "2",
+                        "sizes": []
+                    },
+                    "slides_per_view_mobile": {
+                        "unit": "px",
+                        "size": "1",
+                        "sizes": []
+                    },
+                    "sync_parent_id": "wd_65843fc454c99",
+                    "_animation": "fadeInUp",
+                    "_animation_delay": 80,
+                    "sync_group_id": "group-1"
+                },
+                "elements": [],
+                "widgetType": "wd_infobox_carousel"
+            }
+        ],
+        "isInner": false
+    },
+    {
+        "id": "88f9aed",
+        "elType": "container",
+        "settings": {
+            "wd_section_stretch": "stretch",
+            "structure": "20",
+            "background_background": "classic",
+            "background_color": "#16233A",
+            "padding": {
+                "unit": "px",
+                "top": "100",
+                "right": "15",
+                "bottom": "130",
+                "left": "15",
+                "isLinked": ""
+            },
+            "padding_tablet": {
+                "unit": "px",
+                "top": "80",
+                "right": "15",
+                "bottom": "110",
+                "left": "15",
+                "isLinked": ""
+            },
+            "padding_mobile": {
+                "unit": "px",
+                "top": "60",
+                "right": "15",
+                "bottom": "90",
+                "left": "15",
+                "isLinked": ""
+            },
+            "flex_gap": {
+                "size": "30",
+                "column": "30",
+                "row": "40",
+                "unit": "px",
+                "isLinked": ""
+            },
+            "content_position": "middle",
+            "flex_direction": "row",
+            "flex_align_items": "center",
+            "scroll_y": "-80",
+            "container_sticky_offset": "50"
+        },
+        "elements": [
+            {
+                "id": "50af6d0",
+                "elType": "container",
+                "settings": {
+                    "_column_size": "50",
+                    "column_sticky_offset": "50",
+                    "scroll_y": "-80",
+                    "wd_color_scheme": "light",
+                    "content_width": "full",
+                    "width": {
+                        "unit": "%",
+                        "size": "50",
+                        "sizes": []
+                    },
+                    "flex_gap": {
+                        "column": "30",
+                        "row": "30",
+                        "isLinked": "1",
+                        "unit": "px",
+                        "size": "30"
+                    },
+                    "container_sticky_offset": "50"
+                },
+                "elements": [
+                    {
+                        "id": "0f1a67a",
+                        "elType": "widget",
+                        "settings": {
+                            "anchor": "About_Us",
+                            "scroll_y": "-80",
+                            "_position": "absolute"
+                        },
+                        "elements": [],
+                        "widgetType": "woodmart_menu_anchor"
+                    },
+                    {
+                        "id": "a57c2ff",
+                        "elType": "widget",
+                        "settings": {
+                            "subtitle": "",
+                            "title": "چرا آرکا را انتخاب کنید؟",
+                            "after_title": "",
+                            "color": "white",
+                            "align": "right",
+                            "width": {
+                                "unit": "%",
+                                "size": "90",
+                                "sizes": []
+                            },
+                            "title_typography_typography": "custom",
+                            "title_typography_font_size": {
+                                "unit": "px",
+                                "size": "54",
+                                "sizes": []
+                            },
+                            "title_typography_font_size_tablet": {
+                                "unit": "px",
+                                "size": "32",
+                                "sizes": []
+                            },
+                            "title_typography_font_size_mobile": {
+                                "unit": "px",
+                                "size": "26",
+                                "sizes": []
+                            },
+                            "scroll_y": "-80",
+                            "_margin": {
+                                "unit": "px",
+                                "top": "0",
+                                "right": "0",
+                                "bottom": "-5",
+                                "left": "0",
+                                "isLinked": ""
+                            },
+                            "_animation": "fadeInUp"
+                        },
+                        "elements": [],
+                        "widgetType": "wd_title"
+                    },
+                    {
+                        "id": "bc928a2",
+                        "elType": "widget",
+                        "settings": {
+                            "text": "<p>با نگاهی مدرن به حسابداری و مالیات، عدد و رقم را به تصمیم‌های روشن برای رشد کسب‌وکار شما تبدیل می‌کنیم.</p>",
+                            "text_color_scheme": "light",
+                            "width": {
+                                "unit": "px",
+                                "size": "522",
+                                "sizes": []
+                            },
+                            "scroll_y": "-80",
+                            "typography_typography": "custom",
+                            "typography_font_family": "Roboto",
+                            "_animation": "fadeIn",
+                            "_animation_delay": 80
+                        },
+                        "elements": [],
+                        "widgetType": "wd_text_block"
+                    },
+                    {
+                        "id": "c9cf65a",
+                        "elType": "widget",
+                        "settings": {
+                            "ids_size": "thumbnail",
+                            "view": "carousel",
+                            "spacing": "30",
+                            "hide_pagination_control": "yes",
+                            "scroll_y": "-80",
+                            "ids": [
+                                {
+                                    "id": 29144,
+                                    "url": "http://localhost:8008/wp-content/uploads/2026/07/iica-logo.png"
+                                },
+                                {
+                                    "id": 29145,
+                                    "url": "http://localhost:8008/wp-content/uploads/2026/07/accounting-association-logo.png"
+                                },
+                                {
+                                    "id": 29146,
+                                    "url": "http://localhost:8008/wp-content/uploads/2026/07/iacfm-logo.png"
+                                },
+                                {
+                                    "id": 29147,
+                                    "url": "http://localhost:8008/wp-content/uploads/2026/07/islamic-finance-logo.jpg"
+                                },
+                                {
+                                    "id": 29148,
+                                    "url": "http://localhost:8008/wp-content/uploads/2026/07/financial-growth-logo.png"
+                                }
+                            ],
+                            "slides_per_view_tablet": {
+                                "unit": "px",
+                                "size": "3",
+                                "sizes": []
+                            },
+                            "slides_per_view_mobile": {
+                                "unit": "px",
+                                "size": "2",
+                                "sizes": []
+                            },
+                            "sync_parent_id": "wd_65843fc451b04",
+                            "ids_custom_dimension": {
+                                "width": "114",
+                                "height": "114"
+                            },
+                            "scroll_per_page": "",
+                            "wrap": "yes",
+                            "autoplay": "yes",
+                            "speed": 5000,
+                            "sync_group_id": "group-1",
+                            "scroll_carousel_init": "yes"
+                        },
+                        "elements": [],
+                        "widgetType": "wd_images_gallery"
+                    }
+                ],
+                "isInner": "1"
+            },
+            {
+                "id": "3bb3a92",
+                "elType": "container",
+                "settings": {
+                    "_column_size": "50",
+                    "column_sticky_offset": "50",
+                    "scroll_y": "-80",
+                    "margin": {
+                        "unit": "%",
+                        "top": "",
+                        "right": "",
+                        "bottom": "",
+                        "left": "",
+                        "isLinked": "1"
+                    },
+                    "content_width": "full",
+                    "width": {
+                        "unit": "%",
+                        "size": "50",
+                        "sizes": []
+                    },
+                    "flex_gap": {
+                        "column": "40",
+                        "row": "40",
+                        "isLinked": "1",
+                        "unit": "px",
+                        "size": "40"
+                    },
+                    "padding": {
+                        "unit": "%",
+                        "top": "0",
+                        "right": "8",
+                        "bottom": "0",
+                        "left": "8",
+                        "isLinked": ""
+                    },
+                    "padding_tablet": {
+                        "unit": "%",
+                        "top": "0",
+                        "right": "0",
+                        "bottom": "0",
+                        "left": "0",
+                        "isLinked": ""
+                    },
+                    "padding_mobile": {
+                        "unit": "%",
+                        "top": "",
+                        "right": "",
+                        "bottom": "",
+                        "left": "",
+                        "isLinked": "1"
+                    },
+                    "container_sticky_offset": "50"
+                },
+                "elements": [
+                    {
+                        "id": "67c1262",
+                        "elType": "widget",
+                        "settings": {
+                            "text": "<p>اصول کاری آرکا</p>",
+                            "typography_typography": "custom",
+                            "typography_font_size": {
+                                "unit": "px",
+                                "size": "15",
+                                "sizes": []
+                            },
+                            "text_color": "custom",
+                            "custom_text_color": "#FFFFFF4D",
+                            "scroll_y": "-80",
+                            "_animation": "fadeIn",
+                            "_animation_delay": 160,
+                            "title_decoration_background_background": "classic",
+                            "title_decoration_background_color": "#FFFFFF",
+                            "__globals__": {
+                                "title_decoration_color": "globals/colors?id=accent"
+                            }
+                        },
+                        "elements": [],
+                        "widgetType": "wd_text_block"
+                    },
+                    {
+                        "id": "2f9f94e",
+                        "elType": "widget",
+                        "settings": {
+                            "icon_type": "icon",
+                            "icon_text": "53",
+                            "image": {
+                                "id": "7448",
+                                "url": "http://localhost:8008/wp-content/uploads/2021/10/arka-svg-4.svg",
+                                "alt": "",
+                                "source": "library"
+                            },
+                            "image_size": "custom",
+                            "image_custom_dimension": {
+                                "width": "64",
+                                "height": "64"
+                            },
+                            "subtitle": "",
+                            "title": "دقت",
+                            "content": "<p>دفاتر و گزارش‌های مالی دقیق و قابل‌اتکا</p>",
+                            "btn_text": "",
+                            "link": {
+                                "url": "",
+                                "is_external": "",
+                                "nofollow": "",
+                                "custom_attributes": ""
+                            },
+                            "woodmart_color_scheme": "light",
+                            "alignment": "right",
+                            "image_alignment": "right",
+                            "title_typography_typography": "custom",
+                            "title_typography_font_size": {
+                                "unit": "px",
+                                "size": "20",
+                                "sizes": []
+                            },
+                            "title_typography_font_size_mobile": {
+                                "unit": "px",
+                                "size": "18",
+                                "sizes": []
+                            },
+                            "scroll_y": "-80",
+                            "_animation": "fadeInUp"
+                        },
+                        "elements": [],
+                        "widgetType": "wd_infobox"
+                    },
+                    {
+                        "id": "ae33797",
+                        "elType": "widget",
+                        "settings": {
+                            "icon_type": "icon",
+                            "icon_text": "53",
+                            "image": {
+                                "id": "7449",
+                                "url": "http://localhost:8008/wp-content/uploads/2021/10/arka-svg-5.svg",
+                                "alt": "",
+                                "source": "library"
+                            },
+                            "image_size": "custom",
+                            "image_custom_dimension": {
+                                "width": "64",
+                                "height": "64"
+                            },
+                            "subtitle": "",
+                            "title": "شفافیت",
+                            "content": "<p>نگاهی شفاف و مدرن به حسابداری و مالیات</p>",
+                            "btn_text": "",
+                            "link": {
+                                "url": "",
+                                "is_external": "",
+                                "nofollow": "",
+                                "custom_attributes": ""
+                            },
+                            "woodmart_color_scheme": "light",
+                            "alignment": "right",
+                            "image_alignment": "right",
+                            "title_typography_typography": "custom",
+                            "title_typography_font_size": {
+                                "unit": "px",
+                                "size": "20",
+                                "sizes": []
+                            },
+                            "title_typography_font_size_mobile": {
+                                "unit": "px",
+                                "size": "18",
+                                "sizes": []
+                            },
+                            "scroll_y": "-80",
+                            "_animation": "fadeInUp",
+                            "_animation_delay": 80
+                        },
+                        "elements": [],
+                        "widgetType": "wd_infobox"
+                    },
+                    {
+                        "id": "db8062b",
+                        "elType": "widget",
+                        "settings": {
+                            "icon_type": "icon",
+                            "icon_text": "53",
+                            "image": {
+                                "id": "7450",
+                                "url": "http://localhost:8008/wp-content/uploads/2021/10/arka-svg-6.svg",
+                                "alt": "",
+                                "source": "library"
+                            },
+                            "image_size": "custom",
+                            "image_custom_dimension": {
+                                "width": "64",
+                                "height": "64"
+                            },
+                            "subtitle": "",
+                            "title": "رشد",
+                            "content": "<p>همراهی مستمر در مسیر رشد کسب‌وکار شما</p>",
+                            "btn_text": "",
+                            "link": {
+                                "url": "",
+                                "is_external": "",
+                                "nofollow": "",
+                                "custom_attributes": ""
+                            },
+                            "woodmart_color_scheme": "light",
+                            "alignment": "right",
+                            "image_alignment": "right",
+                            "title_typography_typography": "custom",
+                            "title_typography_font_size": {
+                                "unit": "px",
+                                "size": "20",
+                                "sizes": []
+                            },
+                            "title_typography_font_size_mobile": {
+                                "unit": "px",
+                                "size": "18",
+                                "sizes": []
+                            },
+                            "scroll_y": "-80",
+                            "_animation": "fadeInUp",
+                            "_animation_delay": 160
+                        },
+                        "elements": [],
+                        "widgetType": "wd_infobox"
+                    }
+                ],
+                "isInner": "1"
+            }
+        ],
+        "isInner": false
+    },
+    {
+        "id": "269caad",
+        "elType": "container",
+        "settings": {
+            "margin": {
+                "unit": "px",
+                "top": "-40",
+                "right": "0",
+                "bottom": "80",
+                "left": "0",
+                "isLinked": ""
+            },
+            "content_position": "middle",
+            "margin_mobile": {
+                "unit": "px",
+                "top": "-40",
+                "right": "0",
+                "bottom": "60",
+                "left": "0",
+                "isLinked": ""
+            },
+            "flex_direction": "row",
+            "flex_align_items": "center",
+            "flex_gap": {
+                "size": "",
+                "column": "",
+                "row": "",
+                "unit": "px",
+                "isLinked": "1"
+            },
+            "flex_direction_tablet": "column",
+            "flex_justify_content": "space-between",
+            "flex_justify_content_tablet": "flex-start",
+            "background_background": "classic",
+            "background_color": "#FFFFFF",
+            "padding": {
+                "unit": "px",
+                "top": "40",
+                "right": "40",
+                "bottom": "40",
+                "left": "40",
+                "isLinked": "1"
+            },
+            "scroll_y": "-80",
+            "container_sticky_offset": "50"
+        },
+        "elements": [
+            {
+                "id": "ce525e7",
+                "elType": "widget",
+                "settings": {
+                    "subtitle": "",
+                    "title": "پرسشی دارید؟",
+                    "after_title": "<p>فرم را پر کنید تا با شما تماس بگیریم.</p>",
+                    "size": "large",
+                    "align": "right",
+                    "title_color": "#16233A",
+                    "scroll_y": "-80",
+                    "_element_width_tablet": "inherit",
+                    "_element_custom_width": {
+                        "unit": "%",
+                        "size": "50",
+                        "sizes": []
+                    },
+                    "_animation": "fadeInUp"
+                },
+                "elements": [],
+                "widgetType": "wd_title"
+            },
+            {
+                "id": "39440c4",
+                "elType": "widget",
+                "settings": {
+                    "form_id": "29043",
+                    "scroll_y": "-80",
+                    "_element_width_tablet": "inherit",
+                    "_element_custom_width": {
+                        "unit": "px",
+                        "size": "420",
+                        "sizes": []
+                    },
+                    "_element_custom_width_tablet": {
+                        "unit": "px",
+                        "size": "745",
+                        "sizes": []
+                    },
+                    "_flex_size": "grow",
+                    "_element_width": "initial"
+                },
+                "elements": [],
+                "widgetType": "wd_contact_form_7"
+            }
+        ],
+        "isInner": false
+    },
+    {
+        "id": "d96db01",
+        "elType": "container",
+        "settings": {
+            "structure": "20",
+            "margin": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "100",
+                "left": "0",
+                "isLinked": ""
+            },
+            "margin_tablet": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "80",
+                "left": "0",
+                "isLinked": ""
+            },
+            "margin_mobile": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "60",
+                "left": "0",
+                "isLinked": ""
+            },
+            "reverse_order_mobile": "reverse-mobile",
+            "flex_gap": {
+                "size": "30",
+                "column": "30",
+                "row": "40",
+                "unit": "px"
+            },
+            "content_position": "middle",
+            "flex_direction": "row",
+            "flex_align_items": "center",
+            "flex_direction_mobile": "column-reverse",
+            "scroll_y": "-80",
+            "container_sticky_offset": "50"
+        },
+        "elements": [
+            {
+                "id": "abb234a",
+                "elType": "container",
+                "settings": {
+                    "_column_size": "50",
+                    "column_sticky_offset": "50",
+                    "scroll_y": "-80",
+                    "content_width": "full",
+                    "width": {
+                        "unit": "%",
+                        "size": "50",
+                        "sizes": []
+                    },
+                    "container_sticky_offset": "50"
+                },
+                "elements": [
+                    {
+                        "id": "8d91c3f",
+                        "elType": "widget",
+                        "settings": {
+                            "subtitle": "تیم آرکا",
+                            "title": "با تیمی متخصص و متعهد همراه شوید",
+                            "after_title": "",
+                            "color": "primary",
+                            "size": "large",
+                            "align": "right",
+                            "subtitle_typography_typography": "custom",
+                            "subtitle_typography_font_family": "Roboto",
+                            "subtitle_typography_font_weight": "500",
+                            "scroll_y": "-80",
+                            "_animation": "fadeInUp"
+                        },
+                        "elements": [],
+                        "widgetType": "wd_title"
+                    },
+                    {
+                        "id": "d86df9f",
+                        "elType": "widget",
+                        "settings": {
+                            "text": "<p>یاسین افضلی و احسان خجسته، هم‌بنیان‌گذاران گروه مالی آرکا، با نگاهی مدرن کنار کسب‌وکار شما هستند.</p>",
+                            "scroll_y": "-80",
+                            "_animation": "fadeIn",
+                            "_animation_delay": 80
+                        },
+                        "elements": [],
+                        "widgetType": "wd_text_block"
+                    },
+                    {
+                        "id": "26757ee",
+                        "elType": "widget",
+                        "settings": {
+                            "text": "بیشتر بدانید",
+                            "color": "primary",
+                            "align": "right",
+                            "scroll_y": "-80",
+                            "link": {
+                                "url": "/درباره-ما-گروه-مالی-آرکا/",
+                                "is_external": "",
+                                "nofollow": "",
+                                "custom_attributes": ""
+                            },
+                            "_animation": "fadeIn",
+                            "_animation_delay": 160
+                        },
+                        "elements": [],
+                        "widgetType": "wd_button"
+                    }
+                ],
+                "isInner": "1"
+            },
+            {
+                "id": "0bce23e",
+                "elType": "container",
+                "settings": {
+                    "_column_size": "50",
+                    "column_sticky_offset": "50",
+                    "scroll_y": "-80",
+                    "content_width": "full",
+                    "width": {
+                        "unit": "%",
+                        "size": "50",
+                        "sizes": []
+                    },
+                    "container_sticky_offset": "50"
+                },
+                "elements": [
+                    {
+                        "id": "6bb5ce8",
+                        "elType": "widget",
+                        "settings": {
+                            "image": {
+                                "id": 29059,
+                                "url": "http://localhost:8008/wp-content/uploads/2026/07/section-background-2.jpg"
+                            },
+                            "alignment": "right",
+                            "scroll_y": "-80"
+                        },
+                        "elements": [],
+                        "widgetType": "wd_image_or_svg"
+                    }
+                ],
+                "isInner": "1"
+            }
+        ],
+        "isInner": false
+    },
+    {
+        "id": "01a2af8",
+        "elType": "container",
+        "settings": {
+            "margin": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "40",
+                "left": "0",
+                "isLinked": ""
+            },
+            "margin_mobile": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "20",
+                "left": "0",
+                "isLinked": ""
+            },
+            "flex_direction": "column",
+            "flex_gap": {
+                "size": "30",
+                "column": "30",
+                "row": "30",
+                "unit": "px",
+                "isLinked": "1"
+            },
+            "scroll_y": "-80",
+            "container_sticky_offset": "50"
+        },
+        "elements": [
+            {
+                "id": "d489074",
+                "elType": "widget",
+                "settings": {
+                    "anchor": "Testimonials",
+                    "scroll_y": "-80",
+                    "_position": "absolute"
+                },
+                "elements": [],
+                "widgetType": "woodmart_menu_anchor"
+            },
+            {
+                "id": "be8c743",
+                "elType": "widget",
+                "settings": {
+                    "subtitle": "اصول آرکا",
+                    "title": "چرا کسب‌وکارها به آرکا اعتماد می‌کنند",
+                    "after_title": "<p>ارزش‌هایی که در هر پروژه رعایت می‌کنیم</p>",
+                    "color": "primary",
+                    "size": "large",
+                    "subtitle_typography_typography": "custom",
+                    "subtitle_typography_font_family": "Roboto",
+                    "subtitle_typography_font_weight": "500",
+                    "scroll_y": "-80",
+                    "_animation": "fadeInUp"
+                },
+                "elements": [],
+                "widgetType": "wd_title"
+            },
+            {
+                "id": "ee8bed0",
+                "elType": "widget",
+                "settings": {
+                    "items_repeater": [
+                        {
+                            "title": "",
+                            "name": "دقت",
+                            "content": "<p>دفاتر و گزارش‌های مالی، دقیق و قابل‌اتکا.</p>",
+                            "_id": "836b437"
+                        },
+                        {
+                            "title": "",
+                            "name": "شفافیت",
+                            "content": "<p>نگاهی شفاف و مدرن به حسابداری و مالیات.</p>",
+                            "_id": "b10b3c3"
+                        },
+                        {
+                            "title": "",
+                            "name": "همراهی",
+                            "content": "<p>پاسخ‌گویی مستمر در تمام مراحل همکاری.</p>",
+                            "_id": "c93ae77"
+                        },
+                        {
+                            "title": "",
+                            "name": "رشد",
+                            "content": "<p>راهکارهایی متناسب با مرحله‌ی رشد کسب‌وکار شما.</p>",
+                            "_id": "66b1dff"
+                        }
+                    ],
+                    "align": "right",
+                    "hide_pagination_control": "",
+                    "scroll_y": "-80",
+                    "style": "info-top",
+                    "_background_background": "classic",
+                    "text_background_color_normal": "#FFFFFF",
+                    "slides_per_view_tablet": {
+                        "unit": "px",
+                        "size": "2",
+                        "sizes": []
+                    },
+                    "slides_per_view_mobile": {
+                        "unit": "px",
+                        "size": "1",
+                        "sizes": []
+                    },
+                    "sync_parent_id": "wd_65843fc453669",
+                    "_animation": "fadeInUp",
+                    "_animation_delay": 80,
+                    "sync_group_id": "group-1"
+                },
+                "elements": [],
+                "widgetType": "wd_testimonials"
+            }
+        ],
+        "isInner": false
+    },
+    {
+        "id": "83b7249",
+        "elType": "container",
+        "settings": {
+            "margin": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "80",
+                "left": "0",
+                "isLinked": ""
+            },
+            "scroll_y": -80
+        },
+        "elements": [
+            {
+                "id": "ebcf99f",
+                "elType": "container",
+                "settings": {
+                    "flex_direction": "row",
+                    "flex_justify_content": "space-between",
+                    "flex_align_items": "center",
+                    "margin": {
+                        "unit": "px",
+                        "top": "0",
+                        "right": "0",
+                        "bottom": "30",
+                        "left": "0",
+                        "isLinked": ""
+                    },
+                    "scroll_y": -80
+                },
+                "elements": [
+                    {
+                        "id": "280a43b",
+                        "elType": "widget",
+                        "settings": {
+                            "subtitle": "تازه‌های آرکا",
+                            "title": "مجله آرکا",
+                            "align": "right",
+                            "_animation": "fadeInUp",
+                            "after_title": "نکته‌های کاربردی مالی، مالیاتی و حسابداری برای کسب‌وکار شما",
+                            "scroll_y": -80
+                        },
+                        "elements": [],
+                        "widgetType": "wd_title"
+                    },
+                    {
+                        "id": "9a5689e",
+                        "elType": "widget",
+                        "settings": {
+                            "text": "مشاهده همه",
+                            "link": {
+                                "url": "/blog/",
+                                "is_external": "",
+                                "nofollow": ""
+                            },
+                            "style": "outline-simple-underline",
+                            "size": "sm",
+                            "icon": {
+                                "value": "wd-arrow-left-icon",
+                                "library": ""
+                            },
+                            "icon_position": "before",
+                            "_animation": "fadeIn",
+                            "scroll_y": -80
+                        },
+                        "elements": [],
+                        "widgetType": "wd_button"
+                    }
+                ],
+                "isInner": true
+            },
+            {
+                "id": "c629f7d",
+                "elType": "widget",
+                "settings": {
+                    "items_per_page": 4,
+                    "orderby": "date",
+                    "blog_design": "carousel",
+                    "blog_columns": {
+                        "unit": "px",
+                        "size": 4
+                    },
+                    "img_size": "custom",
+                    "parts_meta": "",
+                    "parts_btn": "",
+                    "_animation": "fadeInUp",
+                    "blog_carousel_design": "small-images",
+                    "img_size_custom": {
+                        "width": "400",
+                        "height": "300"
+                    },
+                    "slides_per_view": {
+                        "unit": "px",
+                        "size": 1.5,
+                        "sizes": []
+                    },
+                    "autoheight": "",
+                    "autoplay": "yes",
+                    "sync_parent_id": "wd_6a5e7e14d38c5",
+                    "sync_group_id": "group-1",
+                    "scroll_y": -80,
+                    "scroll_carousel_init": "yes"
+                },
+                "elements": [],
+                "widgetType": "wd_blog"
+            }
+        ],
+        "isInner": false
+    },
+    {
+        "id": "137d9f1",
+        "elType": "container",
+        "settings": {
+            "content_position": "bottom",
+            "wd_section_stretch": "stretch",
+            "structure": "30",
+            "background_background": "classic",
+            "background_image": {
+                "id": 29058,
+                "url": "http://localhost:8008/wp-content/uploads/2026/07/section-background-1.jpg"
+            },
+            "background_position": "top center",
+            "background_repeat": "no-repeat",
+            "background_size": "cover",
+            "background_size_mobile": "initial",
+            "background_bg_width_mobile": {
+                "unit": "px",
+                "size": "0",
+                "sizes": []
+            },
+            "margin": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "-40",
+                "left": "0",
+                "isLinked": ""
+            },
+            "padding_tablet": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "0",
+                "left": "0",
+                "isLinked": "1"
+            },
+            "flex_direction": "row",
+            "flex_align_items": "flex-end",
+            "flex_gap": {
+                "size": "0",
+                "column": "0",
+                "row": "0",
+                "unit": "px",
+                "isLinked": "1"
+            },
+            "flex_direction_tablet": "column",
+            "scroll_y": "-80",
+            "container_sticky_offset": "50"
+        },
+        "elements": [
+            {
+                "id": "53dcb89",
+                "elType": "container",
+                "settings": {
+                    "_column_size": "33",
+                    "width": {
+                        "size": "67",
+                        "unit": "%"
+                    },
+                    "width_tablet": {
+                        "size": "100",
+                        "unit": "%"
+                    },
+                    "column_sticky_offset": "50",
+                    "scroll_y": "-80",
+                    "content_width": "full",
+                    "flex_direction": "row",
+                    "flex_align_items": "flex-end",
+                    "flex_gap": {
+                        "column": "15",
+                        "row": "0",
+                        "isLinked": "",
+                        "unit": "px",
+                        "size": "15"
+                    },
+                    "container_sticky_offset": "50"
+                },
+                "elements": [
+                    {
+                        "id": "2b28155",
+                        "elType": "container",
+                        "settings": {
+                            "content_width": "full",
+                            "width": {
+                                "unit": "%",
+                                "size": "55",
+                                "sizes": []
+                            },
+                            "width_tablet": {
+                                "unit": "%",
+                                "size": "58",
+                                "sizes": []
+                            },
+                            "width_mobile": {
+                                "unit": "%",
+                                "size": "",
+                                "sizes": []
+                            },
+                            "boxed_width": {
+                                "unit": "%",
+                                "size": "50",
+                                "sizes": []
+                            },
+                            "boxed_width_tablet": {
+                                "unit": "%",
+                                "size": "",
+                                "sizes": []
+                            },
+                            "boxed_width_mobile": {
+                                "unit": "%",
+                                "size": "",
+                                "sizes": []
+                            },
+                            "margin": {
+                                "unit": "px",
+                                "top": "0",
+                                "right": "0",
+                                "bottom": "50",
+                                "left": "0",
+                                "isLinked": ""
+                            },
+                            "margin_tablet": {
+                                "unit": "px",
+                                "top": "0",
+                                "right": "15",
+                                "bottom": "40",
+                                "left": "15",
+                                "isLinked": ""
+                            },
+                            "scroll_y": "-80",
+                            "container_sticky_offset": "50",
+                            "background_background": "classic",
+                            "background_color": "rgba(255,255,255,0.92)",
+                            "border_radius": {
+                                "unit": "px",
+                                "top": "16",
+                                "right": "16",
+                                "bottom": "16",
+                                "left": "16",
+                                "isLinked": true
+                            },
+                            "padding": {
+                                "unit": "px",
+                                "top": "32",
+                                "right": "32",
+                                "bottom": "32",
+                                "left": "32",
+                                "isLinked": true
+                            }
+                        },
+                        "elements": [
+                            {
+                                "id": "98c23db",
+                                "elType": "widget",
+                                "settings": {
+                                    "anchor": "Contacts",
+                                    "scroll_y": "-80"
+                                },
+                                "elements": [],
+                                "widgetType": "woodmart_menu_anchor"
+                            },
+                            {
+                                "id": "cb64a80",
+                                "elType": "widget",
+                                "settings": {
+                                    "subtitle": "",
+                                    "title": "همین حالا مشاوره‌ی رایگان بگیرید",
+                                    "after_title": "",
+                                    "align": "right",
+                                    "width": {
+                                        "unit": "%",
+                                        "size": "90",
+                                        "sizes": []
+                                    },
+                                    "title_typography_typography": "custom",
+                                    "title_typography_font_size": {
+                                        "unit": "px",
+                                        "size": "54",
+                                        "sizes": []
+                                    },
+                                    "title_typography_font_size_tablet": {
+                                        "unit": "px",
+                                        "size": "32",
+                                        "sizes": []
+                                    },
+                                    "title_typography_font_size_mobile": {
+                                        "unit": "px",
+                                        "size": "26",
+                                        "sizes": []
+                                    },
+                                    "scroll_y": "-80",
+                                    "title_color": "#16233A",
+                                    "title_typography_line_height": {
+                                        "unit": "em",
+                                        "size": "1.2",
+                                        "sizes": []
+                                    },
+                                    "title_typography_font_family": "Roboto",
+                                    "_animation": "fadeInUp"
+                                },
+                                "elements": [],
+                                "widgetType": "wd_title"
+                            },
+                            {
+                                "id": "b4ae8fc",
+                                "elType": "widget",
+                                "settings": {
+                                    "editor": "<p>کارشناسان آرکا آماده‌اند در حسابداری، مالیات و مشاوره‌ی مالی همراه کسب‌وکار شما باشند.</p>",
+                                    "_margin": {
+                                        "unit": "px",
+                                        "top": "0",
+                                        "right": "0",
+                                        "bottom": "10",
+                                        "left": "0",
+                                        "isLinked": ""
+                                    },
+                                    "scroll_y": "-80"
+                                },
+                                "elements": [],
+                                "widgetType": "text-editor"
+                            },
+                            {
+                                "id": "d2c4735",
+                                "elType": "widget",
+                                "settings": {
+                                    "list_items": [
+                                        {
+                                            "list_content": "کارشناسان مجرب مالی و مالیاتی",
+                                            "_id": "6eb6b5f",
+                                            "link": {
+                                                "url": "",
+                                                "is_external": "",
+                                                "nofollow": "",
+                                                "custom_attributes": ""
+                                            }
+                                        },
+                                        {
+                                            "list_content": "سرعت و دقت در انجام کار",
+                                            "_id": "1e48d4f",
+                                            "link": {
+                                                "url": "",
+                                                "is_external": "",
+                                                "nofollow": "",
+                                                "custom_attributes": ""
+                                            }
+                                        },
+                                        {
+                                            "list_content": "رویکرد یکپارچه به حسابداری، مالیات و مشاوره",
+                                            "_id": "1a7dd44",
+                                            "link": {
+                                                "url": "",
+                                                "is_external": "",
+                                                "nofollow": "",
+                                                "custom_attributes": ""
+                                            }
+                                        }
+                                    ],
+                                    "list_type": "ordered",
+                                    "size": "medium",
+                                    "list_style": "square",
+                                    "icons_color": "#FFFFFF",
+                                    "icons_bg_color": "#16233A",
+                                    "scroll_y": "-80",
+                                    "_animation": "fadeInUp",
+                                    "_animation_delay": 80
+                                },
+                                "elements": [],
+                                "widgetType": "wd_list"
+                            }
+                        ],
+                        "isInner": "1"
+                    }
+                ],
+                "isInner": "1"
+            },
+            {
+                "id": "d952828",
+                "elType": "container",
+                "settings": {
+                    "_column_size": "33",
+                    "width_tablet": {
+                        "size": "100",
+                        "unit": "%"
+                    },
+                    "background_background": "classic",
+                    "background_color": "#16233A",
+                    "padding": {
+                        "unit": "px",
+                        "top": "40",
+                        "right": "40",
+                        "bottom": "40",
+                        "left": "40",
+                        "isLinked": "1"
+                    },
+                    "column_sticky_offset": "50",
+                    "scroll_y": "-80",
+                    "wd_color_scheme": "light",
+                    "content_width": "full",
+                    "width": {
+                        "unit": "%",
+                        "size": "33",
+                        "sizes": []
+                    },
+                    "flex_gap": {
+                        "column": "0",
+                        "row": "0",
+                        "isLinked": "1",
+                        "unit": "px",
+                        "size": "0"
+                    },
+                    "margin_mobile": {
+                        "unit": "px",
+                        "top": "0",
+                        "right": "0",
+                        "bottom": "0",
+                        "left": "0",
+                        "isLinked": "1"
+                    },
+                    "container_sticky_offset": "50"
+                },
+                "elements": [
+                    {
+                        "id": "0fe6d01",
+                        "elType": "widget",
+                        "settings": {
+                            "subtitle": "",
+                            "title": "درخواست مشاوره‌ی رایگان",
+                            "after_title": "",
+                            "color": "white",
+                            "align": "right",
+                            "title_typography_typography": "custom",
+                            "title_typography_font_size": {
+                                "unit": "px",
+                                "size": "54",
+                                "sizes": []
+                            },
+                            "title_typography_font_size_tablet": {
+                                "unit": "px",
+                                "size": "32",
+                                "sizes": []
+                            },
+                            "title_typography_font_size_mobile": {
+                                "unit": "px",
+                                "size": "26",
+                                "sizes": []
+                            },
+                            "scroll_y": "-80",
+                            "width_mobile": {
+                                "unit": "%",
+                                "size": "100",
+                                "sizes": []
+                            },
+                            "title_typography_font_family": "Roboto",
+                            "_margin": {
+                                "unit": "px",
+                                "top": "0",
+                                "right": "0",
+                                "bottom": "20",
+                                "left": "0",
+                                "isLinked": ""
+                            },
+                            "_animation": "fadeInUp"
+                        },
+                        "elements": [],
+                        "widgetType": "wd_title"
+                    },
+                    {
+                        "id": "8b8ef2b",
+                        "elType": "widget",
+                        "settings": {
+                            "text": "<p>همین امروز با کارشناسان آرکا در تماس باشید.</p>",
+                            "_margin": {
+                                "unit": "px",
+                                "top": "0",
+                                "right": "0",
+                                "bottom": "30",
+                                "left": "0",
+                                "isLinked": ""
+                            },
+                            "scroll_y": "-80",
+                            "_animation": "fadeIn",
+                            "_animation_delay": 80
+                        },
+                        "elements": [],
+                        "widgetType": "wd_text_block"
+                    },
+                    {
+                        "id": "39a3097",
+                        "elType": "widget",
+                        "settings": {
+                            "form_id": "29043",
+                            "scroll_y": "-80",
+                            "style": "wd-style-with-bg",
+                            "_margin": {
+                                "unit": "px",
+                                "top": "0",
+                                "right": "0",
+                                "bottom": "10",
+                                "left": "0",
+                                "isLinked": ""
+                            }
+                        },
+                        "elements": [],
+                        "widgetType": "wd_contact_form_7"
+                    },
+                    {
+                        "id": "3c03571",
+                        "elType": "widget",
+                        "settings": {
+                            "text": "<p>با ثبت اطلاعات، با سیاست حریم خصوصی آرکا موافقت می‌کنید.</p>",
+                            "typography_typography": "custom",
+                            "typography_font_size": {
+                                "unit": "px",
+                                "size": "13",
+                                "sizes": []
+                            },
+                            "text_color": "custom",
+                            "custom_text_color": "#FFFFFF4D",
+                            "scroll_y": "-80",
+                            "_animation": "fadeIn",
+                            "_animation_delay": 160
+                        },
+                        "elements": [],
+                        "widgetType": "wd_text_block"
+                    }
+                ],
+                "isInner": "1"
+            }
+        ],
+        "isInner": false
+    }
+]

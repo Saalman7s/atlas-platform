@@ -1,0 +1,1797 @@
+[
+  {
+    "id": "34e007d",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "row",
+      "flex_direction_mobile": "column-reverse",
+      "flex_gap": {
+        "column": "40",
+        "row": "40",
+        "isLinked": true,
+        "unit": "px",
+        "size": 40
+      },
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "100",
+        "right": "20",
+        "bottom": "70",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "ef29b80",
+        "elType": "container",
+        "settings": {
+          "_column_size": 40,
+          "width": {
+            "unit": "%",
+            "size": 40,
+            "sizes": []
+          },
+          "content_width": "full"
+        },
+        "elements": [
+          {
+            "id": "8cbfc38",
+            "elType": "widget",
+            "widgetType": "wd_image_or_svg",
+            "settings": {
+              "image": {
+                "id": "{{media.sectionBackground12.id}}",
+                "url": "{{media.sectionBackground12.url}}"
+              },
+              "image_size": "full",
+              "image_border_radius": {
+                "unit": "px",
+                "top": "16",
+                "right": "16",
+                "bottom": "16",
+                "left": "16",
+                "isLinked": true
+              }
+            },
+            "elements": []
+          }
+        ]
+      },
+      {
+        "id": "93a2ca6",
+        "elType": "container",
+        "settings": {
+          "_column_size": 60,
+          "width": {
+            "unit": "%",
+            "size": 60,
+            "sizes": []
+          },
+          "content_width": "full"
+        },
+        "elements": [
+          {
+            "id": "155a1d0",
+            "elType": "widget",
+            "widgetType": "wd_title",
+            "settings": {
+              "title": "{{content.page__business-financial-solutions.f0}}",
+              "align": "right",
+              "subtitle": "",
+              "after_title": "",
+              "title_color": "{{brand.colors.matteGold}}",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "15",
+                "sizes": []
+              },
+              "_animation": "fadeInUp",
+              "_margin": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "12",
+                "left": "0",
+                "isLinked": ""
+              }
+            },
+            "elements": []
+          },
+          {
+            "id": "ea57e11",
+            "elType": "widget",
+            "widgetType": "wd_title",
+            "settings": {
+              "title": "{{content.page__business-financial-solutions.f1}}",
+              "align": "right",
+              "subtitle": "",
+              "after_title": "",
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "40",
+                "sizes": []
+              },
+              "_animation": "fadeInUp",
+              "title_typography_font_size_mobile": {
+                "unit": "px",
+                "size": "26",
+                "sizes": []
+              },
+              "_margin": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "20",
+                "left": "0",
+                "isLinked": ""
+              }
+            },
+            "elements": []
+          },
+          {
+            "id": "39afbd5",
+            "elType": "widget",
+            "widgetType": "wd_text_block",
+            "settings": {
+              "text": "{{content.page__business-financial-solutions.f2}}",
+              "text_color": "custom",
+              "custom_text_color": "rgba(255,255,255,0.75)",
+              "typography_typography": "custom",
+              "typography_font_size": {
+                "unit": "px",
+                "size": "16",
+                "sizes": []
+              },
+              "typography_line_height": {
+                "unit": "em",
+                "size": "1.9",
+                "sizes": []
+              },
+              "align": "right",
+              "_animation": "fadeIn",
+              "_margin": {
+                "unit": "px",
+                "top": "0",
+                "right": "0",
+                "bottom": "28",
+                "left": "0",
+                "isLinked": ""
+              }
+            },
+            "elements": []
+          },
+          {
+            "id": "650571c",
+            "elType": "container",
+            "settings": {
+              "flex_direction": "row",
+              "flex_direction_mobile": "column",
+              "flex_gap": {
+                "column": "14",
+                "row": "14",
+                "isLinked": true,
+                "unit": "px",
+                "size": 14
+              },
+              "flex_justify_content": "flex-end"
+            },
+            "elements": [
+              {
+                "id": "f58de3d",
+                "elType": "widget",
+                "widgetType": "wd_button",
+                "settings": {
+                  "text": "{{content.page__business-financial-solutions.f3}}",
+                  "link": {
+                    "url": "{{pages.contact.url}}",
+                    "is_external": "",
+                    "nofollow": ""
+                  },
+                  "size": "md",
+                  "_animation": "fadeIn",
+                  "color": "custom",
+                  "bg_color": null,
+                  "color_scheme": "dark",
+                  "bg_color_hover": "#B8935F",
+                  "color_scheme_hover": "dark"
+                },
+                "elements": []
+              },
+              {
+                "id": "e458fe2",
+                "elType": "widget",
+                "widgetType": "wd_button",
+                "settings": {
+                  "text": "{{content.page__business-financial-solutions.f4}}",
+                  "link": {
+                    "url": "{{pages.contact.url}}",
+                    "is_external": "",
+                    "nofollow": ""
+                  },
+                  "size": "md",
+                  "_animation": "fadeIn",
+                  "style": "outline-simple",
+                  "color": "custom",
+                  "bg_color": "transparent",
+                  "color_scheme": "light",
+                  "border_color": "rgba(255,255,255,0.4)"
+                },
+                "elements": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "169330e",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "70",
+        "right": "20",
+        "bottom": "70",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "e5ed2b2",
+        "elType": "container",
+        "settings": {
+          "flex_direction": "row",
+          "flex_direction_mobile": "column",
+          "flex_gap": {
+            "column": "40",
+            "row": "40",
+            "isLinked": true,
+            "unit": "px",
+            "size": 40
+          },
+          "flex_align_items": "center",
+          "content_width": "full"
+        },
+        "elements": [
+          {
+            "id": "8144cbf",
+            "elType": "container",
+            "settings": {
+              "_column_size": 55,
+              "width": {
+                "unit": "%",
+                "size": 55,
+                "sizes": []
+              },
+              "content_width": "full"
+            },
+            "elements": [
+              {
+                "id": "e852f78",
+                "elType": "widget",
+                "widgetType": "wd_title",
+                "settings": {
+                  "title": "{{content.page__business-financial-solutions.f5}}",
+                  "align": "right",
+                  "subtitle": "",
+                  "after_title": "",
+                  "title_color": "#FFFFFF",
+                  "title_typography_typography": "custom",
+                  "title_typography_font_size": {
+                    "unit": "px",
+                    "size": "26",
+                    "sizes": []
+                  },
+                  "_animation": "fadeInUp",
+                  "_margin": {
+                    "unit": "px",
+                    "top": "0",
+                    "right": "0",
+                    "bottom": "16",
+                    "left": "0",
+                    "isLinked": ""
+                  }
+                },
+                "elements": []
+              },
+              {
+                "id": "71d0718",
+                "elType": "widget",
+                "widgetType": "wd_text_block",
+                "settings": {
+                  "text": "{{content.page__business-financial-solutions.f6}}",
+                  "text_color": "custom",
+                  "custom_text_color": "rgba(255,255,255,0.75)",
+                  "typography_typography": "custom",
+                  "typography_font_size": {
+                    "unit": "px",
+                    "size": "16",
+                    "sizes": []
+                  },
+                  "typography_line_height": {
+                    "unit": "em",
+                    "size": "1.9",
+                    "sizes": []
+                  },
+                  "align": "right",
+                  "_animation": "fadeIn"
+                },
+                "elements": []
+              }
+            ]
+          },
+          {
+            "id": "535795c",
+            "elType": "container",
+            "settings": {
+              "_column_size": 45,
+              "width": {
+                "unit": "%",
+                "size": 45,
+                "sizes": []
+              },
+              "content_width": "full"
+            },
+            "elements": [
+              {
+                "id": "bab7880",
+                "elType": "widget",
+                "widgetType": "wd_image_or_svg",
+                "settings": {
+                  "image": {
+                    "id": "{{media.sectionImage3.id}}",
+                    "url": "{{media.sectionImage3.url}}"
+                  },
+                  "image_size": "full",
+                  "image_border_radius": {
+                    "unit": "px",
+                    "top": "16",
+                    "right": "16",
+                    "bottom": "16",
+                    "left": "16",
+                    "isLinked": true
+                  }
+                },
+                "elements": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f163b4f",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "70",
+        "right": "20",
+        "bottom": "70",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "2498616",
+        "elType": "widget",
+        "widgetType": "wd_title",
+        "settings": {
+          "title": "{{content.page__business-financial-solutions.f7}}",
+          "align": "center",
+          "subtitle": "",
+          "after_title": "",
+          "title_color": "#FFFFFF",
+          "title_typography_typography": "custom",
+          "title_typography_font_size": {
+            "unit": "px",
+            "size": "28",
+            "sizes": []
+          },
+          "_animation": "fadeInUp",
+          "_margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "36",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": []
+      },
+      {
+        "id": "5b12d4c",
+        "elType": "container",
+        "settings": {
+          "flex_direction": "row",
+          "flex_wrap": "wrap",
+          "flex_gap": {
+            "column": "20",
+            "row": "20",
+            "isLinked": true,
+            "unit": "px",
+            "size": 20
+          },
+          "flex_justify_content": "center"
+        },
+        "elements": [
+          {
+            "id": "3609281",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__business-financial-solutions.f8}}",
+              "content": "{{content.page__business-financial-solutions.f9}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 25,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "a585067",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__business-financial-solutions.f10}}",
+              "content": "{{content.page__business-financial-solutions.f11}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 25,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "e4677f1",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__business-financial-solutions.f12}}",
+              "content": "{{content.page__business-financial-solutions.f13}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 25,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "b7d2b59",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__business-financial-solutions.f14}}",
+              "content": "{{content.page__business-financial-solutions.f15}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 25,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "b969019",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__business-financial-solutions.f16}}",
+              "content": "{{content.page__business-financial-solutions.f17}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 25,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "3dc34e7",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__business-financial-solutions.f18}}",
+              "content": "{{content.page__business-financial-solutions.f19}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 25,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "a514f8b",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__business-financial-solutions.f20}}",
+              "content": "{{content.page__business-financial-solutions.f21}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 25,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "abec81d",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__business-financial-solutions.f22}}",
+              "content": "{{content.page__business-financial-solutions.f23}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 25,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "e6762b2",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__business-financial-solutions.f24}}",
+              "content": "{{content.page__business-financial-solutions.f25}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 25,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "2ea90c9",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "70",
+        "right": "20",
+        "bottom": "70",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "22dca39",
+        "elType": "widget",
+        "widgetType": "wd_title",
+        "settings": {
+          "title": "{{content.page__business-financial-solutions.f26}}",
+          "align": "center",
+          "subtitle": "",
+          "after_title": "",
+          "title_color": "#FFFFFF",
+          "title_typography_typography": "custom",
+          "title_typography_font_size": {
+            "unit": "px",
+            "size": "28",
+            "sizes": []
+          },
+          "_animation": "fadeInUp",
+          "_margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "36",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": []
+      },
+      {
+        "id": "b71bf8a",
+        "elType": "container",
+        "settings": {
+          "flex_direction": "row",
+          "flex_wrap": "wrap",
+          "flex_gap": {
+            "column": "20",
+            "row": "20",
+            "isLinked": true,
+            "unit": "px",
+            "size": 20
+          },
+          "flex_justify_content": "center"
+        },
+        "elements": [
+          {
+            "id": "e30a31d",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__business-financial-solutions.f27}}",
+              "content": "{{content.page__business-financial-solutions.f28}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 25,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "2e8575c",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__business-financial-solutions.f29}}",
+              "content": "{{content.page__business-financial-solutions.f30}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 25,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "faaa09d",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__business-financial-solutions.f31}}",
+              "content": "{{content.page__business-financial-solutions.f32}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 25,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "9056ebc",
+            "elType": "widget",
+            "widgetType": "wd_infobox",
+            "settings": {
+              "icon_text": "",
+              "title": "{{content.page__business-financial-solutions.f33}}",
+              "content": "{{content.page__business-financial-solutions.f34}}",
+              "style": "bg-hover",
+              "woodmart_color_scheme": "dark",
+              "alignment": "center",
+              "box_bg_color": null,
+              "box_bg_hover_color": null,
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "17",
+                "sizes": []
+              },
+              "content_color": "rgba(255,255,255,0.7)",
+              "icon_text_color": null,
+              "icon_text_size": "medium",
+              "_element_custom_width": {
+                "unit": "%",
+                "size": 25,
+                "sizes": []
+              },
+              "_element_custom_width_mobile": {
+                "unit": "%",
+                "size": 100,
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "4b0be86",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "70",
+        "right": "20",
+        "bottom": "70",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "7bc1355",
+        "elType": "widget",
+        "widgetType": "wd_title",
+        "settings": {
+          "title": "{{content.page__business-financial-solutions.f35}}",
+          "align": "center",
+          "subtitle": "",
+          "after_title": "",
+          "title_color": "#FFFFFF",
+          "title_typography_typography": "custom",
+          "title_typography_font_size": {
+            "unit": "px",
+            "size": "28",
+            "sizes": []
+          },
+          "_animation": "fadeInUp",
+          "_margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "36",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": []
+      },
+      {
+        "id": "2ac5893",
+        "elType": "widget",
+        "widgetType": "wd_infobox_carousel",
+        "settings": {
+          "content_repeater": [
+            {
+              "title": "{{content.page__business-financial-solutions.f36}}",
+              "subtitle": "",
+              "_id": "9987f2c",
+              "link": {
+                "url": "",
+                "is_external": "",
+                "nofollow": "",
+                "custom_attributes": ""
+              },
+              "icon_type": "icon",
+              "icon_text": "{{content.page__business-financial-solutions.f37}}",
+              "image": {
+                "id": "21235",
+                "url": "http://localhost:8008/wp-content/uploads/2023/11/arka-checked.svg"
+              },
+              "image_size": "custom",
+              "image_custom_dimension": {
+                "width": "70",
+                "height": "70"
+              },
+              "content": "",
+              "btn_text": ""
+            },
+            {
+              "title": "{{content.page__business-financial-solutions.f38}}",
+              "subtitle": "",
+              "_id": "5a252d4",
+              "link": {
+                "url": "",
+                "is_external": "",
+                "nofollow": "",
+                "custom_attributes": ""
+              },
+              "icon_type": "icon",
+              "icon_text": "{{content.page__business-financial-solutions.f39}}",
+              "image": {
+                "id": "21235",
+                "url": "http://localhost:8008/wp-content/uploads/2023/11/arka-checked.svg"
+              },
+              "image_size": "custom",
+              "image_custom_dimension": {
+                "width": "70",
+                "height": "70"
+              },
+              "content": "",
+              "btn_text": ""
+            },
+            {
+              "title": "{{content.page__business-financial-solutions.f40}}",
+              "subtitle": "",
+              "_id": "8c6acc4",
+              "link": {
+                "url": "",
+                "is_external": "",
+                "nofollow": "",
+                "custom_attributes": ""
+              },
+              "icon_type": "icon",
+              "icon_text": "{{content.page__business-financial-solutions.f41}}",
+              "image": {
+                "id": "21235",
+                "url": "http://localhost:8008/wp-content/uploads/2023/11/arka-checked.svg"
+              },
+              "image_size": "custom",
+              "image_custom_dimension": {
+                "width": "70",
+                "height": "70"
+              },
+              "content": "",
+              "btn_text": ""
+            },
+            {
+              "title": "{{content.page__business-financial-solutions.f42}}",
+              "subtitle": "",
+              "_id": "2c0e773",
+              "link": {
+                "url": "",
+                "is_external": "",
+                "nofollow": "",
+                "custom_attributes": ""
+              },
+              "icon_type": "icon",
+              "icon_text": "{{content.page__business-financial-solutions.f43}}",
+              "image": {
+                "id": "21235",
+                "url": "http://localhost:8008/wp-content/uploads/2023/11/arka-checked.svg"
+              },
+              "image_size": "custom",
+              "image_custom_dimension": {
+                "width": "70",
+                "height": "70"
+              },
+              "content": "",
+              "btn_text": ""
+            },
+            {
+              "title": "{{content.page__business-financial-solutions.f44}}",
+              "subtitle": "",
+              "_id": "7b5c4d5",
+              "link": {
+                "url": "",
+                "is_external": "",
+                "nofollow": "",
+                "custom_attributes": ""
+              },
+              "icon_type": "icon",
+              "icon_text": "{{content.page__business-financial-solutions.f45}}",
+              "image": {
+                "id": "21235",
+                "url": "http://localhost:8008/wp-content/uploads/2023/11/arka-checked.svg"
+              },
+              "image_size": "custom",
+              "image_custom_dimension": {
+                "width": "70",
+                "height": "70"
+              },
+              "content": "",
+              "btn_text": ""
+            }
+          ],
+          "hide_pagination_control": "yes",
+          "title_typography_typography": "custom",
+          "title_typography_font_size": {
+            "unit": "px",
+            "size": "16",
+            "sizes": []
+          },
+          "slides_per_view_tablet": {
+            "unit": "px",
+            "size": "2",
+            "sizes": []
+          },
+          "slides_per_view_mobile": {
+            "unit": "px",
+            "size": "1",
+            "sizes": []
+          },
+          "sync_parent_id": "wd_7cd4e68",
+          "_animation": "fadeInUp"
+        },
+        "elements": []
+      }
+    ]
+  },
+  {
+    "id": "313d0de",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "70",
+        "right": "20",
+        "bottom": "70",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "e993bd7",
+        "elType": "widget",
+        "widgetType": "wd_title",
+        "settings": {
+          "title": "{{content.page__business-financial-solutions.f46}}",
+          "align": "center",
+          "subtitle": "",
+          "after_title": "",
+          "title_color": "#FFFFFF",
+          "title_typography_typography": "custom",
+          "title_typography_font_size": {
+            "unit": "px",
+            "size": "26",
+            "sizes": []
+          },
+          "_animation": "fadeInUp",
+          "_margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "28",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": []
+      },
+      {
+        "id": "736a330",
+        "elType": "container",
+        "settings": {
+          "flex_direction": "row",
+          "flex_wrap": "wrap",
+          "flex_gap": {
+            "column": "12",
+            "row": "12",
+            "isLinked": true,
+            "unit": "px",
+            "size": 12
+          },
+          "flex_justify_content": "center"
+        },
+        "elements": [
+          {
+            "id": "aab00e7",
+            "elType": "widget",
+            "widgetType": "wd_text_block",
+            "settings": {
+              "text": "{{content.page__business-financial-solutions.f47}}",
+              "text_color": "custom",
+              "custom_text_color": "#FFFFFF",
+              "typography_typography": "custom",
+              "typography_font_size": {
+                "unit": "px",
+                "size": "14",
+                "sizes": []
+              },
+              "align": "center",
+              "_background_background": "classic",
+              "_background_color": null,
+              "_padding": {
+                "unit": "px",
+                "top": "12",
+                "right": "22",
+                "bottom": "12",
+                "left": "22",
+                "isLinked": false
+              },
+              "_border_radius": {
+                "unit": "px",
+                "top": "24",
+                "right": "24",
+                "bottom": "24",
+                "left": "24",
+                "isLinked": true
+              }
+            },
+            "elements": []
+          },
+          {
+            "id": "c1116e3",
+            "elType": "widget",
+            "widgetType": "wd_text_block",
+            "settings": {
+              "text": "{{content.page__business-financial-solutions.f48}}",
+              "text_color": "custom",
+              "custom_text_color": "#FFFFFF",
+              "typography_typography": "custom",
+              "typography_font_size": {
+                "unit": "px",
+                "size": "14",
+                "sizes": []
+              },
+              "align": "center",
+              "_background_background": "classic",
+              "_background_color": null,
+              "_padding": {
+                "unit": "px",
+                "top": "12",
+                "right": "22",
+                "bottom": "12",
+                "left": "22",
+                "isLinked": false
+              },
+              "_border_radius": {
+                "unit": "px",
+                "top": "24",
+                "right": "24",
+                "bottom": "24",
+                "left": "24",
+                "isLinked": true
+              }
+            },
+            "elements": []
+          },
+          {
+            "id": "15b2ab2",
+            "elType": "widget",
+            "widgetType": "wd_text_block",
+            "settings": {
+              "text": "{{content.page__business-financial-solutions.f49}}",
+              "text_color": "custom",
+              "custom_text_color": "#FFFFFF",
+              "typography_typography": "custom",
+              "typography_font_size": {
+                "unit": "px",
+                "size": "14",
+                "sizes": []
+              },
+              "align": "center",
+              "_background_background": "classic",
+              "_background_color": null,
+              "_padding": {
+                "unit": "px",
+                "top": "12",
+                "right": "22",
+                "bottom": "12",
+                "left": "22",
+                "isLinked": false
+              },
+              "_border_radius": {
+                "unit": "px",
+                "top": "24",
+                "right": "24",
+                "bottom": "24",
+                "left": "24",
+                "isLinked": true
+              }
+            },
+            "elements": []
+          },
+          {
+            "id": "7834c5d",
+            "elType": "widget",
+            "widgetType": "wd_text_block",
+            "settings": {
+              "text": "{{content.page__business-financial-solutions.f50}}",
+              "text_color": "custom",
+              "custom_text_color": "#FFFFFF",
+              "typography_typography": "custom",
+              "typography_font_size": {
+                "unit": "px",
+                "size": "14",
+                "sizes": []
+              },
+              "align": "center",
+              "_background_background": "classic",
+              "_background_color": null,
+              "_padding": {
+                "unit": "px",
+                "top": "12",
+                "right": "22",
+                "bottom": "12",
+                "left": "22",
+                "isLinked": false
+              },
+              "_border_radius": {
+                "unit": "px",
+                "top": "24",
+                "right": "24",
+                "bottom": "24",
+                "left": "24",
+                "isLinked": true
+              }
+            },
+            "elements": []
+          },
+          {
+            "id": "eb014a6",
+            "elType": "widget",
+            "widgetType": "wd_text_block",
+            "settings": {
+              "text": "{{content.page__business-financial-solutions.f51}}",
+              "text_color": "custom",
+              "custom_text_color": "#FFFFFF",
+              "typography_typography": "custom",
+              "typography_font_size": {
+                "unit": "px",
+                "size": "14",
+                "sizes": []
+              },
+              "align": "center",
+              "_background_background": "classic",
+              "_background_color": null,
+              "_padding": {
+                "unit": "px",
+                "top": "12",
+                "right": "22",
+                "bottom": "12",
+                "left": "22",
+                "isLinked": false
+              },
+              "_border_radius": {
+                "unit": "px",
+                "top": "24",
+                "right": "24",
+                "bottom": "24",
+                "left": "24",
+                "isLinked": true
+              }
+            },
+            "elements": []
+          },
+          {
+            "id": "824f41b",
+            "elType": "widget",
+            "widgetType": "wd_text_block",
+            "settings": {
+              "text": "{{content.page__business-financial-solutions.f52}}",
+              "text_color": "custom",
+              "custom_text_color": "#FFFFFF",
+              "typography_typography": "custom",
+              "typography_font_size": {
+                "unit": "px",
+                "size": "14",
+                "sizes": []
+              },
+              "align": "center",
+              "_background_background": "classic",
+              "_background_color": null,
+              "_padding": {
+                "unit": "px",
+                "top": "12",
+                "right": "22",
+                "bottom": "12",
+                "left": "22",
+                "isLinked": false
+              },
+              "_border_radius": {
+                "unit": "px",
+                "top": "24",
+                "right": "24",
+                "bottom": "24",
+                "left": "24",
+                "isLinked": true
+              }
+            },
+            "elements": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "a17fb20",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "70",
+        "right": "20",
+        "bottom": "70",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "77b147e",
+        "elType": "widget",
+        "widgetType": "wd_title",
+        "settings": {
+          "title": "{{content.page__business-financial-solutions.f53}}",
+          "align": "center",
+          "subtitle": "",
+          "after_title": "",
+          "title_color": "#FFFFFF",
+          "title_typography_typography": "custom",
+          "title_typography_font_size": {
+            "unit": "px",
+            "size": "28",
+            "sizes": []
+          },
+          "_animation": "fadeInUp",
+          "_margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "36",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": []
+      },
+      {
+        "id": "ed1e636",
+        "elType": "container",
+        "settings": {
+          "_column_size": 70,
+          "width": {
+            "unit": "%",
+            "size": 70,
+            "sizes": []
+          },
+          "width_mobile": {
+            "unit": "%",
+            "size": 100,
+            "sizes": []
+          }
+        },
+        "elements": [
+          {
+            "id": "37441c3",
+            "elType": "widget",
+            "widgetType": "wd_accordion",
+            "settings": {
+              "items": [
+                {
+                  "item_title": "{{content.page__business-financial-solutions.f54}}",
+                  "content_type": "text",
+                  "item_content": "{{content.page__business-financial-solutions.f55}}",
+                  "_id": "674c649"
+                },
+                {
+                  "item_title": "{{content.page__business-financial-solutions.f56}}",
+                  "content_type": "text",
+                  "item_content": "{{content.page__business-financial-solutions.f57}}",
+                  "_id": "5b98ca8"
+                },
+                {
+                  "item_title": "{{content.page__business-financial-solutions.f58}}",
+                  "content_type": "text",
+                  "item_content": "{{content.page__business-financial-solutions.f59}}",
+                  "_id": "58ae637"
+                }
+              ],
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f5ec593",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "60",
+        "right": "20",
+        "bottom": "70",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "47b0d52",
+        "elType": "container",
+        "settings": {
+          "flex_direction": "row",
+          "flex_justify_content": "space-between",
+          "flex_align_items": "center",
+          "flex_direction_mobile": "column",
+          "content_width": "full",
+          "margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "30",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": [
+          {
+            "id": "ed4d02b",
+            "elType": "widget",
+            "widgetType": "wd_title",
+            "settings": {
+              "title": "{{content.page__business-financial-solutions.f60}}",
+              "align": "right",
+              "subtitle": "",
+              "after_title": "",
+              "title_color": "#FFFFFF",
+              "title_typography_typography": "custom",
+              "title_typography_font_size": {
+                "unit": "px",
+                "size": "26",
+                "sizes": []
+              },
+              "_animation": "fadeInUp"
+            },
+            "elements": []
+          },
+          {
+            "id": "0730325",
+            "elType": "widget",
+            "widgetType": "wd_button",
+            "settings": {
+              "text": "{{content.page__business-financial-solutions.f61}}",
+              "link": {
+                "url": "{{pages.blog.url}}",
+                "is_external": "",
+                "nofollow": ""
+              },
+              "size": "md",
+              "_animation": "fadeIn",
+              "style": "outline-simple",
+              "color": "custom",
+              "bg_color": "transparent",
+              "color_scheme": "light",
+              "border_color": "rgba(255,255,255,0.4)"
+            },
+            "elements": []
+          }
+        ]
+      },
+      {
+        "id": "6d718a3",
+        "elType": "widget",
+        "widgetType": "wd_blog",
+        "settings": {
+          "post_type": "post",
+          "items_per_page": 3,
+          "orderby": "date",
+          "order": "DESC",
+          "blog_design": "masonry",
+          "blog_columns": {
+            "unit": "px",
+            "size": 3
+          },
+          "img_size": "large",
+          "parts_title": "1",
+          "parts_meta": "1",
+          "parts_published_date": "1",
+          "parts_text": "",
+          "parts_btn": "",
+          "pagination": "",
+          "_animation": "fadeInUp"
+        },
+        "elements": []
+      }
+    ]
+  },
+  {
+    "id": "394a266",
+    "elType": "container",
+    "settings": {
+      "flex_direction": "column",
+      "flex_align_items": "center",
+      "content_width": "boxed",
+      "background_background": "classic",
+      "background_color": null,
+      "padding": {
+        "unit": "px",
+        "top": "56",
+        "right": "32",
+        "bottom": "56",
+        "left": "32",
+        "isLinked": false
+      },
+      "border_radius": {
+        "unit": "px",
+        "top": "20",
+        "right": "20",
+        "bottom": "20",
+        "left": "20",
+        "isLinked": true
+      },
+      "margin": {
+        "unit": "px",
+        "top": "0",
+        "right": "20",
+        "bottom": "0",
+        "left": "20",
+        "isLinked": false
+      }
+    },
+    "elements": [
+      {
+        "id": "4055a41",
+        "elType": "widget",
+        "widgetType": "wd_title",
+        "settings": {
+          "title": "{{content.page__business-financial-solutions.f62}}",
+          "align": "center",
+          "subtitle": "",
+          "after_title": "",
+          "title_color": "#FFFFFF",
+          "title_typography_typography": "custom",
+          "title_typography_font_size": {
+            "unit": "px",
+            "size": "28",
+            "sizes": []
+          },
+          "_animation": "fadeInUp",
+          "_margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "16",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": []
+      },
+      {
+        "id": "1af056f",
+        "elType": "widget",
+        "widgetType": "wd_text_block",
+        "settings": {
+          "text": "{{content.page__business-financial-solutions.f63}}",
+          "text_color": "custom",
+          "custom_text_color": "rgba(255,255,255,0.75)",
+          "typography_typography": "custom",
+          "typography_font_size": {
+            "unit": "px",
+            "size": "16",
+            "sizes": []
+          },
+          "typography_line_height": {
+            "unit": "em",
+            "size": "1.9",
+            "sizes": []
+          },
+          "align": "center",
+          "_animation": "fadeIn",
+          "_margin": {
+            "unit": "px",
+            "top": "0",
+            "right": "0",
+            "bottom": "28",
+            "left": "0",
+            "isLinked": ""
+          }
+        },
+        "elements": []
+      },
+      {
+        "id": "cb31e98",
+        "elType": "widget",
+        "widgetType": "wd_button",
+        "settings": {
+          "text": "{{content.page__business-financial-solutions.f64}}",
+          "link": {
+            "url": "{{pages.contact.url}}",
+            "is_external": "",
+            "nofollow": ""
+          },
+          "size": "md",
+          "_animation": "fadeIn",
+          "color": "custom",
+          "bg_color": null,
+          "color_scheme": "dark",
+          "bg_color_hover": "#B8935F",
+          "color_scheme_hover": "dark"
+        },
+        "elements": []
+      }
+    ]
+  }
+]
