@@ -3,7 +3,7 @@
  *
  * اجرا:
  *   KALAPIX_DATABASE_URL="postgresql://atlas:atlas@localhost:5432/kalapix_db" \
- *   SQLITE_PATH="/home/saeed/projects/kalapix/kalapix_output/kalapix_backup_pre_bulk_reject_20260720_210420.db" \
+ *   SQLITE_PATH="/home/saeed/projects/بایگانی/kalapix/kalapix_output/kalapix_backup_pre_bulk_reject_20260720_210420.db" \
  *   pnpm --filter @atlas/kalapix-api migrate:sqlite
  *
  * ویژگی‌ها:
@@ -21,7 +21,7 @@ import { AesGcmService } from '@atlas/crypto'
 import pg from 'pg'
 import 'dotenv/config'
 
-const SQLITE_PATH = process.env['SQLITE_PATH'] ?? '/home/saeed/projects/kalapix/kalapix_output/kalapix_backup_pre_bulk_reject_20260720_210420.db'
+const SQLITE_PATH = process.env['SQLITE_PATH'] ?? '/home/saeed/projects/بایگانی/kalapix/kalapix_output/kalapix_backup_pre_bulk_reject_20260720_210420.db'
 const DB_URL = process.env['KALAPIX_DATABASE_URL']
 
 if (!DB_URL) {

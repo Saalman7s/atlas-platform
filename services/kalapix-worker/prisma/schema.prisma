@@ -365,6 +365,24 @@ model OperationLog {
   @@map("operation_logs")
 }
 
+// اقدامات قابل‌بازگشت روی داده‌ی زنده (verify/reject/replace تصویر، resolve مشکل،
+// repair-wecobox) — پیش از mutate، وضعیت قبلی + کلید بکاپ فایل‌های آبجکت‌استوریج
+// (در صورت overwrite شدن) در beforeState ذخیره می‌شود تا بشود از فرانت یک اقدام
+// را دقیقاً به حالت قبل برگرداند.
+model UndoLog {
+  id          Int       @id @default(autoincrement())
+  entity      String // 'image' | 'issue' | 'candidate'
+  entityId    Int
+  action      String // 'verify' | 'reject' | 'replace' | 'resolve' | 'repair-wecobox'
+  beforeState Json
+  undone      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  undoneAt    DateTime?
+
+  @@index([entity, entityId])
+  @@map("undo_logs")
+}
+
 model ProcessingState {
   key       String   @id
   value     String   @default("")
@@ -401,4 +419,34 @@ model ScraperSession {
 
   @@unique([domain, tenantId])
   @@map("scraper_sessions")
+}
+
+// ---------------------------------------------------------------------------
+// احراز هویت — تنها مدل غیر-دامنه‌ای این اسکیما
+// ---------------------------------------------------------------------------
+// تا پیش از این، `apps/kalapix` هیچ احراز هویتی نداشت و به‌همین‌دلیل روی
+// پروداکشن مجبور بود پشت `127.0.0.1` قفل بماند (فقط از طریق تونل SSH).
+// شکل این مدل عمداً همان چیزی است که `@atlas/auth`'s `createAuthOptions`
+// انتظار دارد (`db.user` با همین نام فیلدها) تا کالاپیکس از همان بستهٔ مشترک
+// استفاده کند، نه یک پیاده‌سازی موازی. کالاپیکس تک‌مستاجر و درون‌سازمانی است،
+// پس برخلاف اپ‌های دیگر `organizationId` رابطه‌ای ندارد و OTP هم ندارد —
+// فقط ورود با رمز عبور.
+model User {
+  id          String    @id @default(uuid())
+  email       String    @unique
+  phone       String?   @unique
+  password    String
+  name        String
+  role        Role      @default(OPERATOR)
+  isActive    Boolean   @default(true)
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("users")
+}
+
+enum Role {
+  ADMIN
+  OPERATOR
 }
