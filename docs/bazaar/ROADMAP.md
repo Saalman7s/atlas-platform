@@ -21,7 +21,7 @@
 | **۱۳** | ارائه به مشتریان دیگر (vakil-yar، etebar) | — | ⬜ اولویت پایین |
 | **۱۴** | ثبت سریع کالای هایپرمارکت با استعلام از کالاپیکس | [`features/hypermarket-kalapix-lookup.md`](./features/hypermarket-kalapix-lookup.md) | ✅ تکمیل (`ef08f343`) |
 | **۱۵** | **تنظیمات فروشگاه + بستهٔ نصب چندفروشگاهی** | [`NOTES.md`](./NOTES.md) | ✅ تکمیل (`42cefa5f`, `e7ed1933`) |
-| **۱۶** | **پیاده‌سازی کامل فرانت طبق Metronic (layout-14)** | [`features/metronic-frontend.md`](./features/metronic-frontend.md) | 📋 آمادهٔ اجرا |
+| **۱۶** | **پیاده‌سازی کامل فرانت طبق Metronic (layout-14)** | [`features/metronic-frontend.md`](./features/metronic-frontend.md) | 🔄 در جریان — ۸ صفحه از ۲۱ (بخش ۰ سند) |
 
 ## فاز ۱۵ — تنظیمات فروشگاه و نصب چندفروشگاهی
 
@@ -63,7 +63,11 @@
 | محیط | آدرس | وضعیت |
 |---|---|---|
 | dev | `localhost:3007` (کانتینر `atlas-bazaar-dev`) | فعال |
-| production | `192.168.100.70:3007` (سرور on-premise تعاونی) | فعال — [`deployment/ONPREM.md`](./deployment/ONPREM.md) |
+| production | `10.0.1.1:3007` — SSH: `etebar-tavonigas` (`server01-tavonigas`) | فعال — [`deployment/ONPREM.md`](./deployment/ONPREM.md) |
+
+> ⚠️ آدرس قدیمی `192.168.100.70` دیگر جواب نمی‌دهد (۱۴۰۵/۰۶/۱۲). دیپلوی:
+> `./scripts/deploy/deploy-onprem-remote.sh bazaar --yes` — build روی خود سرور.
+> **وضعیت لحظه‌ای پروداکشن و کاری که نیمه‌کاره مانده: بخش ۹ سند فاز ۱۶.**
 
 ## تاریخچهٔ شماره‌گذاری — چرا مرتب شد
 
