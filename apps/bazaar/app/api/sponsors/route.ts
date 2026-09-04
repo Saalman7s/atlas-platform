@@ -3,13 +3,13 @@
 // تعریف می‌شود تا نمایشگاه بعدی با شرکت/درصد/سقف دیگری قابل تنظیم باشد.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '@/lib/api-helpers'
+import { jsonError, requireOrgId, requireSession } from '@/lib/api-helpers'
 
 export async function GET(_req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const items = await db.sponsorCompany.findMany({
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   let body: unknown

@@ -10,7 +10,7 @@
 // نه فهرست‌گیری، نه شمارش. صندوق نباید بتواند فهرست پرسنل شرکت را استخراج کند.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireSession, requireStaff } from '@/lib/api-helpers'
+import { jsonError, requireOrgId, requireSession, requireStaff } from '@/lib/api-helpers'
 import { findSponsorMember, parseMemberKey, MEMBER_GROUP_LABEL } from '@/lib/sponsor/member-lookup'
 
 export async function GET(req: NextRequest) {
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   const deny = requireStaff(user)
   if (deny) return deny
 
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const sp = req.nextUrl.searchParams

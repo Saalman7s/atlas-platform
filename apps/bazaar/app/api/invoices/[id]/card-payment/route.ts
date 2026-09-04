@@ -18,7 +18,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '@/lib/api-helpers'
+import { jsonError, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { requestCardPayment } from '@/lib/payment/card-reader/drivers'
 import type { CardReaderConfig } from '@/lib/payment/card-reader/types'
 
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const invoice = await db.invoice.findFirst({ where: { id, organizationId } })

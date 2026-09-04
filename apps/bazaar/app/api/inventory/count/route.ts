@@ -4,7 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { getOrgFilter, jsonError, requireAdmin, requireSession } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 import { computeAdjustment } from '@/lib/inventory/compute-adjustment'
 
@@ -15,8 +15,8 @@ export async function GET(req: NextRequest) {
   const deny = requireAdmin(user)
   if (deny) return deny
 
-  const organizationId = getOrgFilter(user)
-  if (user.role !== 'SUPER_ADMIN' && !organizationId) {
+  const organizationId = await getOrgFilter(user)
+  if (!organizationId) {
     return jsonError('کاربر به سازمانی متصل نیست', 403)
   }
 
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
 
   const where = {
     isActive: true,
-    ...(organizationId ? { organizationId } : {}),
+    organizationId,
     ...(categoryId ? { categoryId } : {}),
     ...(supplierId ? { supplierId } : {}),
     ...(search ? { name: { contains: search, mode: 'insensitive' as const } } : {}),
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
   const deny = requireAdmin(user)
   if (deny) return deny
 
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   let body: unknown

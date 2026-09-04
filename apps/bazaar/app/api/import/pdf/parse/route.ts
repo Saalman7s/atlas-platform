@@ -6,7 +6,7 @@ import { normalizePersianText } from '@atlas/persian-text'
 import { parseInvoicePdf } from '@/lib/pdf-invoice/parse-invoice'
 import { computeSellPrice } from '@/lib/pricing/compute-sell-price'
 import { matchProduct } from '@/lib/import/match-product'
-import { jsonError, requireSession, requireStaff } from '@/lib/api-helpers'
+import { jsonError, requireOrgId, requireSession, requireStaff } from '@/lib/api-helpers'
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024
 
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   const deny = requireStaff(user)
   if (deny) return deny
 
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   let form: FormData

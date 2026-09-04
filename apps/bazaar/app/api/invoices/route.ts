@@ -2,7 +2,7 @@
 // مدل‌های Invoice/InvoiceItem بر اساس فاز ۱ در docs/bazaar/PLAN.md — نشست دیگری هم‌زمان به اسکیما اضافه می‌کند.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '@/lib/api-helpers'
+import { jsonError, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { invoiceCreateSchema, invoiceStatusValues } from './validation'
 import { applySponsorSplitAndConsume, linkBeneficiaryWithoutConsuming } from '@/lib/sponsor/apply-split'
 import { computeCategoryDiscount, resolveItemDiscountPercent } from '@/lib/pricing/compute-sponsor-split'
@@ -14,15 +14,12 @@ export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  // ⚠️ عمداً `getOrgFilter` استفاده نمی‌شود.
-  // `getOrgFilter` برای SUPER_ADMIN مقدار null (یعنی «همهٔ سازمان‌ها») برمی‌گرداند، ولی
-  // همهٔ مسیرهای *نوشتن* (ثبت پرداخت، مرجوعی، تأیید پیش‌فاکتور) به `user.organizationId`
-  // مقید‌اند. تا وقتی یک سازمان بیشتر نبود این تفاوت دیده نمی‌شد؛ با آمدن فروشگاه دوم
-  // (۱۴۰۵/۰۶/۰۹) نتیجه‌اش این شد که فرم مرجوعی و فهرست فاکتورها، فاکتورهای فروشگاه
-  // دیگر را هم نشان می‌دادند و انتخابشان به بن‌بست «فاکتور یافت نشد» می‌رسید.
-  // خواندن حالا با نوشتن هم‌مرز است. دیدن چندسازمانی به یک سوییچگر صریح سازمان نیاز
-  // دارد (فاز ۱۳)، نه به بازتر بودن خاموشِ خواندن.
-  const organizationId = user.organizationId ?? null
+  // فاز ۱۳: خواندن و نوشتن هم‌مرزند — هر دو از `requireOrgId` می‌آیند که برای SUPER_ADMIN
+  // «سازمان فعال» (سوییچ سازمان) را برمی‌گرداند، نه همهٔ سازمان‌ها. پیش از فاز ۱۳ این‌جا
+  // عمداً `getOrgFilter` (که وقتی null برمی‌گرداند یعنی «همه») استفاده نمی‌شد، چون نوشتن
+  // به یک سازمان مقید بود و خواندنِ بازتر باعث می‌شد فرم مرجوعی و فهرست فاکتورها، فاکتورهای
+  // فروشگاه دیگر را هم نشان دهند. حالا هر دو تابع یک چیز برمی‌گردانند، پس این تمایز لازم نیست.
+  const organizationId = await requireOrgId(user)
   if (!organizationId) {
     return jsonError('کاربر به سازمانی متصل نیست', 403)
   }
@@ -97,7 +94,7 @@ export async function POST(req: NextRequest) {
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
   // مرز چندمستأجری: organizationId همیشه از سشن می‌آید، هرگز از بدنهٔ درخواست
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   let body: unknown

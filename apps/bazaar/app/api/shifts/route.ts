@@ -3,7 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { getOrgFilter, jsonError, requireSession } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireOrgId, requireSession } from '@/lib/api-helpers'
 
 const openShiftSchema = z.object({
   openingCash: z.number().int().min(0, 'موجودی ابتدایی نمی‌تواند منفی باشد'),
@@ -13,8 +13,8 @@ export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  const organizationId = getOrgFilter(user)
-  if (user.role !== 'SUPER_ADMIN' && !organizationId) {
+  const organizationId = await getOrgFilter(user)
+  if (!organizationId) {
     return jsonError('کاربر به سازمانی متصل نیست', 403)
   }
 
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   const limit = Math.min(50, Math.max(1, parseInt(sp.get('limit') ?? '20')))
 
   const where = {
-    ...(organizationId ? { organizationId } : {}),
+    organizationId,
     // OPERATOR فقط شیفت‌های خودش را می‌بیند
     ...(user.role === 'OPERATOR' ? { openedById: user.id } : {}),
   }
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   let body: unknown

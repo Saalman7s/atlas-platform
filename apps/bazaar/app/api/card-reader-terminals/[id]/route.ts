@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireAdmin, requireSession } from '@/lib/api-helpers'
+import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 
 const TERMINAL_SELECT = {
   id: true,
@@ -52,7 +52,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
   const deny = requireAdmin(user)
   if (deny) return deny
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const existing = await db.cardReaderTerminal.findFirst({ where: { id, organizationId } })
@@ -102,7 +102,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
   const deny = requireAdmin(user)
   if (deny) return deny
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const existing = await db.cardReaderTerminal.findFirst({ where: { id, organizationId } })

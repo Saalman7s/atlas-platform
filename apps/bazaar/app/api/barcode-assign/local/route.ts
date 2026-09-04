@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { generateLocalBarcode } from '@/lib/barcode/ean13'
-import { jsonError, requireSession } from '@/lib/api-helpers'
+import { jsonError, requireOrgId, requireSession } from '@/lib/api-helpers'
 
 const bodySchema = z.object({
   productId: z.string().min(1),
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   let body: unknown

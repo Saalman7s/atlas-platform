@@ -5,7 +5,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { computeSupplierSettlementForInvoice, mergeSupplierSettlements } from '@/lib/settlement/compute-supplier-settlement'
-import { jsonError, requireAdmin, requireSession } from '@/lib/api-helpers'
+import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   const deny = requireAdmin(user)
   if (deny) return deny
 
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const sp = req.nextUrl.searchParams

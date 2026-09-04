@@ -2,14 +2,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { categoryApiSchema } from '../../(protected)/categories/lib/validation'
-import { getOrgFilter, jsonError, requireAdmin, requireSession, slugify } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireAdmin, requireOrgId, requireSession, slugify } from '@/lib/api-helpers'
 
 export async function GET(_req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  const organizationId = getOrgFilter(user)
-  if (user.role !== 'SUPER_ADMIN' && !organizationId) {
+  const organizationId = await getOrgFilter(user)
+  if (!organizationId) {
     return jsonError('کاربر به سازمانی متصل نیست', 403)
   }
 
@@ -17,7 +17,7 @@ export async function GET(_req: NextRequest) {
   // ساختار درختی (parentId) با صفحه‌بندی شکسته می‌شود (والد ممکن است در صفحه‌ای دیگر باشد).
   // فیلتر/جستجو سمت کلاینت روی همین لیست کامل انجام می‌شود.
   const items = await db.category.findMany({
-    where: organizationId ? { organizationId } : {},
+    where: { organizationId },
     orderBy: { name: 'asc' },
   })
 
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   if (deny) return deny
 
   // مرز چندمستأجری: organizationId همیشه از سشن می‌آید، هرگز از بدنهٔ درخواست
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   let body: unknown

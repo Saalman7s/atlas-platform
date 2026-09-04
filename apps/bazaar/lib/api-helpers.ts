@@ -6,8 +6,10 @@
 // `requireSuperAdmin` فقط در یکی وجود داشت و بقیه مجبور بودند از مسیر نسبی عجیب
 // `../../products/_helpers` وارد کنند. همه در یک فایل ادغام شدند.
 import { NextResponse } from 'next/server'
+import { cookies } from 'next/headers'
 import { getServerSession } from 'next-auth/next'
 import { authOptions } from '@/lib/auth'
+import { db } from '@/lib/db'
 
 export interface ApiUser {
   id: string
@@ -27,20 +29,56 @@ export async function requireSession() {
 }
 
 /**
- * محدودهٔ چندمستأجری: SUPER_ADMIN همهٔ سازمان‌ها را می‌بیند (فیلتر null)،
- * بقیهٔ نقش‌ها فقط organizationId خودشان را — این مقدار هرگز از بدنهٔ درخواست خوانده نمی‌شود.
+ * نام کوکی «سازمان فعال». فقط برای SUPER_ADMIN معنا دارد — بقیهٔ نقش‌ها همیشه در
+ * organizationId خودشان کار می‌کنند. مقدارش صرفاً «کدام سازمان را نشانم بده» است و
+ * روی هر درخواست دوباره در برابر دیتابیس معتبرسنجی می‌شود (سازمان باید وجود و isActive
+ * داشته باشد)، پس نیازی به امضای رمزنگاری‌شده نیست — یک کاربر SUPER_ADMIN مجاز است هر
+ * سازمانی را ببیند، این کوکی فقط تعیین می‌کند کدام‌یک را.
  */
-export function getOrgFilter(user: ApiUser): string | null {
-  if (user.role === 'SUPER_ADMIN') return null
+export const ACTIVE_ORG_COOKIE = 'bazaar_active_org_id'
+
+/**
+ * سازمانی که این درخواست باید در بستر آن اجرا شود.
+ * - نقش‌های غیر SUPER_ADMIN: همیشه organizationId خودشان.
+ * - SUPER_ADMIN: سازمان فعالِ انتخاب‌شده (کوکی «فاز ۱۳» — سوییچ سازمان). اگر کوکی خالی
+ *   بود، به سازمانی نامعتبر/غیرفعال اشاره می‌کرد، به organizationId خودِ کاربر برمی‌گردیم.
+ *
+ * ⚠️ پیش از فاز ۱۳ این تابع برای SUPER_ADMIN همیشه `null` برمی‌گرداند (یعنی «فیلتر نگذار») —
+ * با یک سازمان بی‌ضرر بود، ولی با آمدن سازمان دوم/سوم یعنی دیدن و نوشتنِ بدون‌مرزِ دادهٔ
+ * همهٔ مستأجرها با هم. حالا همیشه یک سازمان مشخص برمی‌گردد؛ دیدن «همهٔ سازمان‌ها» باید
+ * صریحاً در یک مسیر گزارش جداگانه ساخته شود، نه پیش‌فرض بی‌صدای این تابع.
+ */
+async function resolveActiveOrganizationId(user: ApiUser): Promise<string | null> {
+  if (user.role !== 'SUPER_ADMIN') {
+    return user.organizationId ?? null
+  }
+
+  const store = await cookies()
+  const cookieOrgId = store.get(ACTIVE_ORG_COOKIE)?.value
+  if (cookieOrgId) {
+    const org = await db.organization.findUnique({
+      where: { id: cookieOrgId },
+      select: { id: true, isActive: true },
+    })
+    if (org?.isActive) return org.id
+  }
+
   return user.organizationId ?? null
 }
 
 /**
- * سازمانی که این کاربر در آن *می‌نویسد*. برخلاف getOrgFilter که برای خواندن است و برای
- * SUPER_ADMIN می‌تواند null (یعنی همه) باشد، نوشتن همیشه به یک سازمان مشخص نیاز دارد.
+ * محدودهٔ چندمستأجری برای *خواندن*. برای هر نقشی (از جمله SUPER_ADMIN) یک سازمان مشخص
+ * برمی‌گرداند — سازمان فعال. برای دیدن همزمان چند سازمان از یک مسیر گزارش صریح استفاده کن.
  */
-export function requireOrgId(user: ApiUser): string | null {
-  return user.organizationId ?? null
+export async function getOrgFilter(user: ApiUser): Promise<string | null> {
+  return resolveActiveOrganizationId(user)
+}
+
+/**
+ * سازمانی که این کاربر در آن *می‌نویسد* — همیشه سازمان فعال، هرگز از بدنهٔ درخواست خوانده نمی‌شود.
+ */
+export async function requireOrgId(user: ApiUser): Promise<string | null> {
+  return resolveActiveOrganizationId(user)
 }
 
 /**

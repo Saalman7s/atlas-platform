@@ -3,7 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { ensureOpenShift } from '@/lib/shift/ensure-open-shift'
 
 const paymentRowSchema = z.object({
@@ -21,10 +21,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  if (!user.organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
+  const organizationId = await getOrgFilter(user)
+  if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const invoice = await db.invoice.findUnique({ where: { id } })
-  if (!invoice || invoice.organizationId !== user.organizationId) return jsonError('فاکتور یافت نشد', 404)
+  if (!invoice || invoice.organizationId !== organizationId) return jsonError('فاکتور یافت نشد', 404)
 
   const payments = await db.payment.findMany({
     where: { invoiceId: id },
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const invoice = await db.invoice.findUnique({ where: { id } })

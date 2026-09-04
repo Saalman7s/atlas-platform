@@ -6,16 +6,15 @@
 // نباید صرفاً با باز شدن صفحه شیفت بسازد.
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireSession } from '@/lib/api-helpers'
 import { autoCloseStaleShift } from '@/lib/shift/ensure-open-shift'
 import { isStaleShift } from '@/lib/shift/is-stale-shift'
 
 export async function GET() {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  if (!user.organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
-
-  const organizationId = user.organizationId
+  const organizationId = await getOrgFilter(user)
+  if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const shift = await db.shift.findFirst({
     where: { openedById: user.id, organizationId, status: 'OPEN' },

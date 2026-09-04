@@ -16,6 +16,7 @@ import {
 } from '@atlas/ui';
 import { signOut, useSession } from 'next-auth/react';
 import Link from 'next/link';
+import { OrgSwitcher } from './org-switcher';
 
 function nameInitials(name: string | null | undefined): string {
   if (!name) return 'U';
@@ -36,6 +37,9 @@ export function HeaderToolbar() {
   return (
     <nav className="flex items-center gap-2.5">
       {/* TODO: Coffee, MessageSquareCode, Pin, Search buttons (Metronic upstream) */}
+
+      {/* فاز ۱۳: سوییچ سازمان — فقط SUPER_ADMIN، خودش وقتی نقش دیگری باشد چیزی رندر نمی‌کند */}
+      <OrgSwitcher />
 
       {/* منوی کاربر */}
       <DropdownMenu>

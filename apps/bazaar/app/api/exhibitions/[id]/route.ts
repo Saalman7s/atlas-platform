@@ -5,13 +5,13 @@
 // نمایشگاه فقط ساخته می‌شد و هیچ راهی برای اصلاح عنوان/تاریخ اشتباه نبود.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '@/lib/api-helpers'
+import { jsonError, requireOrgId, requireSession } from '@/lib/api-helpers'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const { id } = await params

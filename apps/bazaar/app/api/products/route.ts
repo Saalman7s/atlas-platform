@@ -4,14 +4,14 @@ import { db } from '@/lib/db'
 import { normalizeBarcode, normalizePersianText } from '@atlas/persian-text'
 import { generateSku } from '@/lib/generate-sku'
 import { productApiSchema } from '../../(protected)/products/lib/validation'
-import { getOrgFilter, jsonError, requireSession, requireStaff } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireOrgId, requireSession, requireStaff } from '@/lib/api-helpers'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  const organizationId = getOrgFilter(user)
-  if (user.role !== 'SUPER_ADMIN' && !organizationId) {
+  const organizationId = await getOrgFilter(user)
+  if (!organizationId) {
     return jsonError('کاربر به سازمانی متصل نیست', 403)
   }
 
@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
 
   const where = {
     isActive: true,
-    ...(organizationId ? { organizationId } : {}),
+    organizationId,
     ...(search
       ? {
           OR: [
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
   if (deny) return deny
 
   // مرز چندمستأجری: organizationId همیشه از سشن می‌آید، هرگز از بدنهٔ درخواست
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   let body: unknown

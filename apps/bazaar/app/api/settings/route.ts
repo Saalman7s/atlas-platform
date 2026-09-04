@@ -3,16 +3,17 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireAdmin, requireSession } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { STORE_SETTINGS_SELECT, toStoreSettings } from '@/lib/store-settings'
 
 export async function GET() {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  if (!user.organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
+  const organizationId = await getOrgFilter(user)
+  if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const org = await db.organization.findUnique({
-    where: { id: user.organizationId },
+    where: { id: organizationId },
     select: STORE_SETTINGS_SELECT,
   })
   if (!org) return jsonError('سازمان یافت نشد', 404)
@@ -73,7 +74,8 @@ export async function PATCH(req: NextRequest) {
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
   const deny = requireAdmin(user)
   if (deny) return deny
-  if (!user.organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
+  const organizationId = await requireOrgId(user)
+  if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   let body: unknown
   try {
@@ -89,7 +91,7 @@ export async function PATCH(req: NextRequest) {
   // شناسهٔ نمایشگاه سازمان دیگر، فاکتورهایش را به آن ببندد.
   if (parsed.data.activeExhibitionId) {
     const exhibition = await db.exhibition.findFirst({
-      where: { id: parsed.data.activeExhibitionId, organizationId: user.organizationId },
+      where: { id: parsed.data.activeExhibitionId, organizationId },
       select: { id: true },
     })
     if (!exhibition) return jsonError('نمایشگاه یافت نشد', 422)
@@ -98,21 +100,21 @@ export async function PATCH(req: NextRequest) {
   // همان چک برای دسته‌بندی/تأمین‌کنندهٔ پیش‌فرض — باید مال همین سازمان باشند
   if (parsed.data.defaultCategoryId) {
     const category = await db.category.findFirst({
-      where: { id: parsed.data.defaultCategoryId, organizationId: user.organizationId },
+      where: { id: parsed.data.defaultCategoryId, organizationId },
       select: { id: true },
     })
     if (!category) return jsonError('دسته‌بندی یافت نشد', 422)
   }
   if (parsed.data.defaultSupplierId) {
     const supplier = await db.supplier.findFirst({
-      where: { id: parsed.data.defaultSupplierId, organizationId: user.organizationId },
+      where: { id: parsed.data.defaultSupplierId, organizationId },
       select: { id: true },
     })
     if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 422)
   }
 
   const org = await db.organization.update({
-    where: { id: user.organizationId },
+    where: { id: organizationId },
     data: parsed.data,
     select: STORE_SETTINGS_SELECT,
   })
