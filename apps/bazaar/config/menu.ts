@@ -51,6 +51,8 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'انبار', path: '/inventory', icon: 'archive', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   { title: 'فاکتورها', path: '/invoices', icon: 'document', primary: true },
   { title: 'کاربران', path: '/users', icon: 'people', roles: ['SUPER_ADMIN'], group: 'مدیریت' },
+  // فاز ۱۳: مدیریت سازمان‌ها (مستأجرها) — فقط SUPER_ADMIN، همان کسی که سوییچ سازمان را می‌بیند
+  { title: 'سازمان‌ها', path: '/organizations', icon: 'office-bag', roles: ['SUPER_ADMIN'], group: 'مدیریت' },
   { title: 'تنظیمات فروشگاه', path: '/settings', icon: 'setting-2', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مدیریت' },
   { title: 'پروفایل', path: '/profile', icon: 'user', group: 'مدیریت' },
 ]

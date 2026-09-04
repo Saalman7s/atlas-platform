@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireSession, requireStaff } from '@/lib/api-helpers'
+import { jsonError, requireOrgId, requireSession, requireStaff } from '@/lib/api-helpers'
 import { releaseSponsorSplit } from '@/lib/sponsor/apply-split'
 import { computeReturnSplit } from '@/lib/returns/compute-return-split'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   const deny = requireStaff(user)
   if (deny) return deny
 
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const sp = req.nextUrl.searchParams
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
   const deny = requireStaff(user)
   if (deny) return deny
 
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   let body: unknown

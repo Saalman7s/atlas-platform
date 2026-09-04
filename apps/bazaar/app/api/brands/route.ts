@@ -2,20 +2,20 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { brandApiSchema } from '../../(protected)/brands/lib/validation'
-import { getOrgFilter, jsonError, requireAdmin, requireSession, slugify } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireAdmin, requireOrgId, requireSession, slugify } from '@/lib/api-helpers'
 
 export async function GET(_req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  const organizationId = getOrgFilter(user)
-  if (user.role !== 'SUPER_ADMIN' && !organizationId) {
+  const organizationId = await getOrgFilter(user)
+  if (!organizationId) {
     return jsonError('کاربر به سازمانی متصل نیست', 403)
   }
 
   // بدون صفحه‌بندی — تعداد برندهای هر سازمان معمولاً کم است (مثل دسته‌بندی‌ها)
   const items = await db.brand.findMany({
-    where: organizationId ? { organizationId } : {},
+    where: { organizationId },
     orderBy: { name: 'asc' },
   })
 
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   if (deny) return deny
 
   // مرز چندمستأجری: organizationId همیشه از سشن می‌آید، هرگز از بدنهٔ درخواست
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   let body: unknown

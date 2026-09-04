@@ -18,10 +18,11 @@
 | **۱۰** | **انبار و انبارداری** | [`features/inventory.md`](./features/inventory.md) | ✅ تکمیل (`fd49d766`) |
 | **۱۱** | اتصال به کارتخوان شبکه‌ای | [`features/card-reader.md`](./features/card-reader.md) | ✅ چارچوب کامل (`c811e53e`) — 🔴 **مسدود**: دستگاه PAX پرداخت نوین شناسایی شد (پورت ECR ‏`1362`) ولی حالت اترنت روی آن **«غیرمجاز»** است و باید PSP بازش کند. [`NOTES.md`](./NOTES.md) بند ۱ |
 | **۱۲** | چاپ فیش — چهار قالب کاغذ (۸ اینچی/۶ اینچی/A5/A4)، اولویت ۸ اینچی | [`features/receipt-printing.md`](./features/receipt-printing.md) | ✅ تکمیل (`9b1e8471`) — قالب ۸ اینچی کامل، بقیه placeholder طبق سند |
-| **۱۳** | ارائه به مشتریان دیگر (vakil-yar، etebar) | — | ⬜ اولویت پایین |
+| **۱۳** | **چندمستأجری واقعی و سوییچ سازمان** | [`features/multi-tenant-and-org-switch.md`](./features/multi-tenant-and-org-switch.md) | ✅ تکمیل — ۱۴۰۵/۰۶/۱۴ |
 | **۱۴** | ثبت سریع کالای هایپرمارکت با استعلام از کالاپیکس | [`features/hypermarket-kalapix-lookup.md`](./features/hypermarket-kalapix-lookup.md) | ✅ تکمیل (`ef08f343`) |
 | **۱۵** | **تنظیمات فروشگاه + بستهٔ نصب چندفروشگاهی** | [`NOTES.md`](./NOTES.md) | ✅ تکمیل (`42cefa5f`, `e7ed1933`) |
 | **۱۶** | **پیاده‌سازی کامل فرانت طبق Metronic (layout-14)** | [`features/metronic-frontend.md`](./features/metronic-frontend.md) | 🔄 در جریان — ۸ صفحه از ۲۱ (بخش ۰ سند) |
+| **۱۸** | ارائه به مشتریان دیگر (vakil-yar، etebar) | — | ⬜ اولویت پایین — جابه‌جا شد از شمارهٔ ۱۳ (۱۴۰۵/۰۶/۱۴) تا جا برای چندمستأجری/سوییچ سازمان باز شود؛ ۱۷ برای فاز خرید/هزینه/سرمایه‌گذار در جریان رزرو ماند |
 
 ## فاز ۱۵ — تنظیمات فروشگاه و نصب چندفروشگاهی
 

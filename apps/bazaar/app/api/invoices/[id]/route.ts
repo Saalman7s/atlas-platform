@@ -1,7 +1,7 @@
 // Source: apps/bazaar/app/api/products/[id]/route.ts (الگوی PATCH/DELETE با محدودهٔ organizationId)
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError, requireAdmin, requireSession } from '@/lib/api-helpers'
+import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { releaseSponsorSplit } from '@/lib/sponsor/apply-split'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 
@@ -9,7 +9,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const { id } = await params
@@ -36,7 +36,7 @@ export async function PATCH(_req: NextRequest, { params }: { params: Promise<{ i
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const { id } = await params
@@ -118,7 +118,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const deny = requireAdmin(user)
   if (deny) return deny
 
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const { id } = await params

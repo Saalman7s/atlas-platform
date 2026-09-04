@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireSession, requireSuperAdmin } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireOrgId, requireSession, requireSuperAdmin } from '@/lib/api-helpers'
 
 const createUserSchema = z.object({
   name: z.string().trim().min(2, 'نام حداقل ۲ کاراکتر'),
@@ -35,10 +35,13 @@ export async function GET(req: NextRequest) {
   const search = sp.get('search')?.trim() ?? ''
   const roleFilter = sp.get('role') ?? ''
 
-  const organizationId = user.organizationId ?? null
+  // فاز ۱۳: فهرست کاربران به سازمان فعال محدود است — سوپرادمین با سوییچ سازمان
+  // می‌بیند و در آن مدیریت می‌کند، نه همیشه سازمان خانگی خودش.
+  const organizationId = await getOrgFilter(user)
+  if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const where = {
-    ...(organizationId ? { organizationId } : {}),
+    organizationId,
     ...(roleFilter ? { role: roleFilter as 'SUPER_ADMIN' | 'ADMIN' | 'OPERATOR' } : {}),
     ...(search
       ? {
@@ -72,7 +75,10 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
   const data = parsed.data
 
-  const organizationId = user.organizationId ?? null
+  // فاز ۱۳: کاربر جدید در سازمان فعال ساخته می‌شود (نه لزوماً سازمان خانگی سوپرادمین) —
+  // این‌طوری سوییچ سازمان واقعاً به معنای «الان دارم برای این سازمان کار می‌کنم» است.
+  const organizationId = await requireOrgId(user)
+  if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const existing = await db.user.findFirst({
     where: { OR: [{ email: data.email }, ...(data.phone ? [{ phone: data.phone }] : [])] },

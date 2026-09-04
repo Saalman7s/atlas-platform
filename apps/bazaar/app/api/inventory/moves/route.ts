@@ -13,8 +13,8 @@ export async function GET(req: NextRequest) {
   const deny = requireAdmin(user)
   if (deny) return deny
 
-  const organizationId = getOrgFilter(user)
-  if (user.role !== 'SUPER_ADMIN' && !organizationId) {
+  const organizationId = await getOrgFilter(user)
+  if (!organizationId) {
     return jsonError('کاربر به سازمانی متصل نیست', 403)
   }
 
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   if (!productId) return jsonError('productId الزامی است', 400)
 
   const product = await db.product.findFirst({
-    where: { id: productId, ...(organizationId ? { organizationId } : {}) },
+    where: { id: productId, organizationId },
     select: { id: true, name: true, sku: true, unit: true, stockQty: true },
   })
   if (!product) return jsonError('کالا یافت نشد', 404)

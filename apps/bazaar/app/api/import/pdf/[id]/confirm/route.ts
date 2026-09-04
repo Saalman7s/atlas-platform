@@ -9,7 +9,7 @@ import { matchProduct } from '@/lib/import/match-product'
 import { computeSellPrice } from '@/lib/pricing/compute-sell-price'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 import { computeRepresentativeUnitCost } from '@/lib/inventory/unpack-cost'
-import { jsonError, requireSession, requireStaff } from '@/lib/api-helpers'
+import { jsonError, requireOrgId, requireSession, requireStaff } from '@/lib/api-helpers'
 import type { ImportBatchItem, Prisma } from '@prisma/bazaar-client'
 
 /**
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const deny = requireStaff(user)
   if (deny) return deny
 
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   // قیمت فروش پیش‌نمایش‌شده، هرچه کاربر در پیش‌نمایش اصلاح کرده — کلید، شناسهٔ ImportBatchItem

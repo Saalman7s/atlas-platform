@@ -3,7 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireAdmin, requireSession } from '@/lib/api-helpers'
+import { getOrgFilter, jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 
 /**
  * ⚠️ `authToken` عمداً در هیچ پاسخی برنمی‌گردد. کلید مشترک دستگاه رمزنگاری‌نشده در
@@ -27,10 +27,11 @@ const TERMINAL_SELECT = {
 export async function GET() {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
-  if (!user.organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
+  const organizationId = await getOrgFilter(user)
+  if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const items = await db.cardReaderTerminal.findMany({
-    where: { organizationId: user.organizationId },
+    where: { organizationId },
     select: TERMINAL_SELECT,
     orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
   })
@@ -66,7 +67,7 @@ export async function POST(req: NextRequest) {
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
   const deny = requireAdmin(user)
   if (deny) return deny
-  const organizationId = user.organizationId ?? null
+  const organizationId = await requireOrgId(user)
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   let body: unknown
