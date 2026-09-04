@@ -40,6 +40,7 @@ import {
   SelectValue,
 } from '@atlas/ui'
 import { isValidIranianNationalId } from '@/lib/national-id'
+import { parseMemberKey } from '@/lib/sponsor/member-key'
 
 // Radix Select آیتم با value="" را نمی‌پذیرد — پس گزینهٔ «بدون شرکت پشتیبان» یک مقدار
 // نگهبان (sentinel) دارد و در onChange دوباره به null نگاشت می‌شود
@@ -47,9 +48,6 @@ const NONE_SPONSOR = '__none__'
 import { formatToman } from '../../products/lib/format'
 import type { CartTotals } from '@/lib/pricing/compute-cart-totals'
 import type { SponsorSplitPreview } from '../hooks/use-sponsor-split'
-
-/** طول کد ملی که استعلام با آن انجام می‌شود — با `use-pos.ts` یکی است */
-const LOOKUP_MIN_LENGTH = 10
 
 interface SponsorPanelProps {
   totals: CartTotals
@@ -105,11 +103,15 @@ export function SponsorPanel({
   }, [active.length, exhibitionId])
 
   const trimmedNationalId = nationalId.trim()
-  const isComplete = trimmedNationalId.length >= LOOKUP_MIN_LENGTH
-  // ⚠️ اعتبارسنجی فقط روی کد کامل — با کد نیمه‌تمام همیشه «نامعتبر» است و هشدارش
-  // بی‌خود سر هر کلید بالا و پایین می‌رفت
-  const showChecksumWarning = isComplete && !isValidIranianNationalId(trimmedNationalId)
+  // ⚠️ اعتبارسنجی فقط روی کلید کامل — با کد نیمه‌تمام همیشه «نامعتبر» است و هشدارش
+  // بی‌خود سر هر کلید بالا و پایین می‌رفت.
+  // ۱۴۰۵/۰۶/۱۳: رقم کنترلی فقط برای کد ملی ۱۰رقمی معنی دارد؛ شمارهٔ پرسنلی ۶رقمی
+  // چنین قاعده‌ای ندارد و هشدار روی آن همیشه اشتباه بود.
+  const parsedKey = parseMemberKey(trimmedNationalId)
+  const showChecksumWarning =
+    parsedKey?.kind === 'NATIONAL_ID' && !isValidIranianNationalId(parsedKey.value)
   const planUsed = split.sponsorAmount > 0
+  const member = lookup.data?.member ?? null
   const hasDetails = Boolean(selected) || totals.subtotal > 0
 
   return (
@@ -126,14 +128,14 @@ export function SponsorPanel({
                 «سهم …»، دیده می‌شود:
                 <Badge variant="info" appearance="light" size="sm">{selected.sponsorCompanyName}</Badge> */}
             <Label htmlFor="pos-national-id" className="text-xs text-secondary-foreground">
-              کد ملی (اختیاری)
+              کد ملی یا شمارهٔ پرسنلی (اختیاری)
             </Label>
             <Input
               id="pos-national-id"
               dir="ltr"
               inputMode="numeric"
               className="font-mono"
-              placeholder="بدون آن فاکتور عادی است"
+              placeholder="۱۰ رقم کد ملی یا ۶ رقم پرسنلی — بدون آن فاکتور عادی است"
               value={nationalId}
               onChange={(e) => onNationalIdChange(e.target.value)}
             />
@@ -179,6 +181,61 @@ export function SponsorPanel({
           </div>
         )}
 
+        {/* ─── نتیجهٔ سفیدلیست (۱۴۰۵/۰۶/۱۳) ────────────────────────────────────────
+            عمداً بیرون از بازشو و بالای همه‌چیز: خواستهٔ صریح سعید این بود که «بعد از
+            زدن کد ملی یا پرسنلی، اطلاعات شخص زیرش نمایش داده بشه برای تایید». اگر
+            داخل بازشو بود، اپراتور بدون بازکردنش نمی‌فهمید طرف اصلاً مشمول هست یا نه. */}
+        {selected && parsedKey && lookup.isLoading && (
+          <div className="flex items-center gap-2 rounded-lg border border-border p-3">
+            <span
+              aria-hidden
+              className="size-3.5 rounded-full border-2 border-muted-foreground/30 border-t-primary animate-spin"
+            />
+            <span className="text-xs text-secondary-foreground">در حال بررسی فهرست شرکت…</span>
+          </div>
+        )}
+
+        {selected && !lookup.isLoading && member && (
+          <div className="rounded-lg border-2 border-success bg-success/10 p-3 space-y-2">
+            <div className="flex items-start gap-2">
+              <KeenIcon icon="check-circle" className="size-5 shrink-0 mt-0.5 text-success" />
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-sm font-semibold text-mono truncate">{member.fullName}</p>
+                <p className="text-xs text-secondary-foreground">{member.groupLabel}</p>
+              </div>
+            </div>
+            <div className="space-y-1 border-t border-success/30 pt-2">
+              {member.nationalId && <DetailRow label="کد ملی" value={member.nationalId} />}
+              {member.personnelNo && (
+                <DetailRow label="شمارهٔ پرسنلی" value={member.personnelNo} />
+              )}
+              <DetailRow label="سقف باقیمانده" value={formatToman(lookup.data!.remainingCeiling)} />
+            </div>
+            <p className="text-xs text-success">
+              مشمول تخفیف شرکت — کد ملی بالا را با کارت شخص تطبیق دهید و امضا بگیرید
+            </p>
+          </div>
+        )}
+
+        {/* ⚠️ پیام «مشمول نیست» باید صریح باشد، نه سکوت: پیش از این، کد ملیِ غیرعضو
+            هیچ فرقی با عضو نداشت و اپراتور تصور می‌کرد تخفیف اعمال شده. */}
+        {selected && !lookup.isLoading && split.isIneligible && (
+          <div className="rounded-lg border-2 border-destructive bg-destructive/10 p-3 flex items-start gap-2">
+            <KeenIcon icon="cross-circle" className="size-5 shrink-0 mt-0.5 text-destructive" />
+            <div className="space-y-0.5">
+              <p className="text-sm font-semibold text-destructive">
+                به این {parsedKey?.kind === 'PERSONNEL_NO' ? 'شمارهٔ پرسنلی' : 'کد ملی'} تخفیف شرکت
+                تعلق نمی‌گیرد
+              </p>
+              <p className="text-xs text-destructive/90">
+                {lookup.data?.reason === 'INVALID_KEY'
+                  ? 'شناسه باید ۱۰ رقم کد ملی یا ۶ رقم شمارهٔ پرسنلی باشد.'
+                  : 'این شخص در فهرست پرسنل شرکت پشتیبان نیست. فروش عادی ادامه دارد و تخفیف کالا سر جایش هست.'}
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* بیرون از بازشو: اپراتور باید بی‌آنکه چیزی باز کند بفهمد کد را اشتباه زده */}
         {showChecksumWarning && (
           <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/5 p-3">
@@ -212,7 +269,7 @@ export function SponsorPanel({
                     />
                     <span className="text-xs text-secondary-foreground">در حال بررسی سقف…</span>
                   </div>
-                ) : lookup.data ? (
+                ) : lookup.data?.eligible ? (
                   <div className="rounded-lg border border-border bg-card p-3 space-y-2">
                     <p className="text-xs font-medium text-secondary-foreground">
                       سقف این مشتری {lookup.data.fullName && `· ${lookup.data.fullName}`}
@@ -237,7 +294,8 @@ export function SponsorPanel({
                 ) : (
                   <div className="rounded-lg border border-dashed border-border p-3">
                     <p className="text-xs text-secondary-foreground text-center">
-                      با واردکردن کد ملی ۱۰رقمی، سقف و سهم شرکت همین‌جا نشان داده می‌شود
+                      با واردکردن کد ملی ۱۰رقمی یا شمارهٔ پرسنلی ۶رقمی، سقف و سهم شرکت
+                      همین‌جا نشان داده می‌شود
                     </p>
                   </div>
                 ))}

@@ -20,6 +20,7 @@ import { Switch } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import { normalizeBarcode } from '@atlas/persian-text'
+import { useStoreSettings } from '@/providers/store-settings-provider'
 import { useCreateProduct, useUpdateProduct } from '../hooks/use-products'
 import { SupplierSelect } from './supplier-select'
 import { useCategoryList } from '../../categories/hooks/use-categories'
@@ -73,6 +74,7 @@ export function ProductFormSheet({
   const updateMutation = useUpdateProduct(product?.id ?? '')
   const isSaving = createMutation.isPending || updateMutation.isPending
   const categories = useCategoryList()
+  const { settings } = useStoreSettings()
 
   const {
     register,
@@ -92,8 +94,18 @@ export function ProductFormSheet({
 
   useEffect(() => {
     if (!open) return
-    reset(isNewMode || !product ? defaultProductFormValues : productToFormValues(product))
-  }, [open, isNewMode, product, reset])
+    if (isNewMode || !product) {
+      // پیش‌فرض دسته‌بندی/تأمین‌کننده از تنظیمات فروشگاه — تا اپراتور مجبور نباشد هر بار
+      // انتخاب کند. کاربر همچنان می‌تواند قبل از ثبت عوضش کند.
+      reset({
+        ...defaultProductFormValues,
+        categoryId: settings.defaultCategoryId ?? defaultProductFormValues.categoryId,
+        supplierId: settings.defaultSupplierId ?? defaultProductFormValues.supplierId,
+      })
+    } else {
+      reset(productToFormValues(product))
+    }
+  }, [open, isNewMode, product, settings.defaultCategoryId, settings.defaultSupplierId, reset])
 
   function handleBarcodeBlur(index: number) {
     const current = getValues(`barcodes.${index}.value`)
@@ -201,6 +213,46 @@ export function ProductFormSheet({
               </div>
             </div>
 
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label>بارکد(ها)</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => append({ value: '' })}
+                >
+                  <KeenIcon icon="plus" className="me-1 text-xs" />
+                  افزودن بارکد
+                </Button>
+              </div>
+              <FieldError message={errors.barcodes?.message as string | undefined} />
+              {fields.length === 0 && (
+                <p className="text-muted-foreground text-xs">
+                  بدون بارکد — از صفحهٔ «تخصیص بارکد» تخصیص بده
+                </p>
+              )}
+
+              <div className="space-y-2.5">
+                {fields.map((field, index) => (
+                  <div key={field.id} className="flex items-start gap-2">
+                    <div className="flex-1 space-y-1">
+                      <Input
+                        dir="ltr"
+                        placeholder="بارکد"
+                        {...register(`barcodes.${index}.value` as const)}
+                        onBlur={() => handleBarcodeBlur(index)}
+                      />
+                      <FieldError message={errors.barcodes?.[index]?.value?.message} />
+                    </div>
+                    <Button type="button" variant="outline" size="sm" onClick={() => remove(index)}>
+                      <KeenIcon icon="trash" className="text-xs" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor={`${formId}-unit`}>واحد</Label>
@@ -286,46 +338,6 @@ export function ProductFormSheet({
                 </Label>
               </div>
             )}
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label>بارکد(ها)</Label>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => append({ value: '' })}
-                >
-                  <KeenIcon icon="plus" className="me-1 text-xs" />
-                  افزودن بارکد
-                </Button>
-              </div>
-              <FieldError message={errors.barcodes?.message as string | undefined} />
-              {fields.length === 0 && (
-                <p className="text-muted-foreground text-xs">
-                  بدون بارکد — از صفحهٔ «تخصیص بارکد» تخصیص بده
-                </p>
-              )}
-
-              <div className="space-y-2.5">
-                {fields.map((field, index) => (
-                  <div key={field.id} className="flex items-start gap-2">
-                    <div className="flex-1 space-y-1">
-                      <Input
-                        dir="ltr"
-                        placeholder="بارکد"
-                        {...register(`barcodes.${index}.value` as const)}
-                        onBlur={() => handleBarcodeBlur(index)}
-                      />
-                      <FieldError message={errors.barcodes?.[index]?.value?.message} />
-                    </div>
-                    <Button type="button" variant="outline" size="sm" onClick={() => remove(index)}>
-                      <KeenIcon icon="trash" className="text-xs" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </div>
           </form>
         </SheetBody>
         <SheetFooter>

@@ -148,6 +148,7 @@ export function CardReaderTerminals() {
         <CardTitle>کارتخوان‌ها</CardTitle>
         {!showForm && (
           <Button
+            type="button"
             size="sm"
             variant="outline"
             onClick={() => {
@@ -193,10 +194,11 @@ export function CardReaderTerminals() {
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
-                <Button variant="outline" size="sm" onClick={() => startEdit(t)}>
+                <Button type="button" variant="outline" size="sm" onClick={() => startEdit(t)}>
                   ویرایش
                 </Button>
                 <Button
+                  type="button"
                   variant="outline"
                   mode="icon"
                   size="icon"
@@ -351,6 +353,7 @@ export function CardReaderTerminals() {
 
           <div className="flex justify-end gap-2 pt-1">
             <Button
+              type="button"
               variant="outline"
               size="sm"
               onClick={() => {
@@ -362,6 +365,7 @@ export function CardReaderTerminals() {
               انصراف
             </Button>
             <Button
+              type="button"
               variant="primary"
               size="sm"
               disabled={!form.name.trim() || save.isPending}

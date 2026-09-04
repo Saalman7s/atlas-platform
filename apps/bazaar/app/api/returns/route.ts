@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '@/lib/api-helpers'
+import { jsonError, requireSession, requireStaff } from '@/lib/api-helpers'
 import { releaseSponsorSplit } from '@/lib/sponsor/apply-split'
 import { computeReturnSplit } from '@/lib/returns/compute-return-split'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
@@ -22,10 +22,11 @@ export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  // ⚠️ تا فاز ۶ نیامده: فهرست مرجوعی هم فقط ADMIN و بالاتر
-  if (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
-    return jsonError('دسترسی غیرمجاز — فقط ADMIN و بالاتر می‌توانند مرجوعی‌ها را ببینند', 403)
-  }
+  // ۱۴۰۵/۰۶/۱۴ به تصمیم سعید: دیدن فهرست مرجوعی برای اپراتور هم باز شد — طبق جدول فاز ۶
+  // (docs/bazaar/features/users-and-permissions.md)، «ابطال فاکتور» جدا مانده و همچنان
+  // فقط‌مدیر است (DELETE /api/invoices/[id])
+  const deny = requireStaff(user)
+  if (deny) return deny
 
   const organizationId = user.organizationId ?? null
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
@@ -58,10 +59,9 @@ export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  // ⚠️ تا فاز ۶ نیامده: مرجوعی فقط برای ADMIN و بالاتر
-  if (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
-    return jsonError('دسترسی غیرمجاز — فقط ADMIN و بالاتر می‌توانند مرجوعی ثبت کنند', 403)
-  }
+  // ۱۴۰۵/۰۶/۱۴ به تصمیم سعید: ثبت مرجوعی برای اپراتور هم باز شد
+  const deny = requireStaff(user)
+  if (deny) return deny
 
   const organizationId = user.organizationId ?? null
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)

@@ -33,6 +33,11 @@ export interface StoreSettings {
   activeExhibitionId: string | null
   /** عنوان نمایشگاه جاری، برای نمایش بدون یک fetch جدا */
   activeExhibitionTitle: string | null
+  /** دسته‌بندی/تأمین‌کنندهٔ پیش‌فرض برای فرم «محصول جدید» — null یعنی بدون پیش‌فرض */
+  defaultCategoryId: string | null
+  defaultCategoryName: string | null
+  defaultSupplierId: string | null
+  defaultSupplierName: string | null
 }
 
 /** ستون‌هایی که از Organization خوانده می‌شوند — یک جا تعریف شده تا select‌ها از هم درنروند */
@@ -48,6 +53,10 @@ export const STORE_SETTINGS_SELECT = {
   cashRoundingStep: true,
   activeExhibitionId: true,
   activeExhibition: { select: { title: true } },
+  defaultCategoryId: true,
+  defaultCategory: { select: { name: true } },
+  defaultSupplierId: true,
+  defaultSupplier: { select: { name: true } },
 } as const
 
 type OrganizationSettingsRow = {
@@ -62,6 +71,10 @@ type OrganizationSettingsRow = {
   cashRoundingStep: number
   activeExhibitionId: string | null
   activeExhibition: { title: string } | null
+  defaultCategoryId: string | null
+  defaultCategory: { name: string } | null
+  defaultSupplierId: string | null
+  defaultSupplier: { name: string } | null
 }
 
 export function toStoreSettings(org: OrganizationSettingsRow): StoreSettings {
@@ -77,6 +90,10 @@ export function toStoreSettings(org: OrganizationSettingsRow): StoreSettings {
     cashRoundingStep: org.cashRoundingStep,
     activeExhibitionId: org.activeExhibitionId,
     activeExhibitionTitle: org.activeExhibition?.title ?? null,
+    defaultCategoryId: org.defaultCategoryId,
+    defaultCategoryName: org.defaultCategory?.name ?? null,
+    defaultSupplierId: org.defaultSupplierId,
+    defaultSupplierName: org.defaultSupplier?.name ?? null,
   }
 }
 
@@ -98,6 +115,10 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   // به نمایشگاه بسته نشود. مقدار واقعی به‌محض رسیدن تنظیمات جای این را می‌گیرد.
   activeExhibitionId: null,
   activeExhibitionTitle: null,
+  defaultCategoryId: null,
+  defaultCategoryName: null,
+  defaultSupplierId: null,
+  defaultSupplierName: null,
 }
 
 export function storeTitle(settings: StoreSettings): string {

@@ -47,30 +47,68 @@ export async function PATCH(_req: NextRequest, { params }: { params: Promise<{ i
     return jsonError('فقط پیش‌فاکتور را می‌توان به فاکتور تبدیل کرد', 409)
   }
 
-  // فاز ۱۰ بند ۳: تبدیل پیش‌فاکتور به فاکتور همان لحظه‌ای است که فروش واقعاً موجودی را
-  // کم می‌کند — تا این‌جا پیش‌فاکتور هنوز حرکتی نساخته بود.
-  const invoice = await db.$transaction(async (tx) => {
-    const updated = await tx.invoice.update({
-      where: { id },
-      data: { status: 'CONFIRMED', confirmedAt: new Date() },
-      include: { items: true },
-    })
+  // ⚠️ پیش‌نویس‌های ذخیرهٔ خودکار (بیمهٔ قطعی برق، app/api/invoices/autosave/route.ts)
+  // عمداً شمارهٔ غیرعددی `AUTO-<tabId>` دارند تا تولیدکنندهٔ شمارهٔ فاکتور آن‌ها را
+  // نبیند. مسیر عادی («ادامهٔ خرید» در POS) همیشه یک فاکتور تازه با شمارهٔ واقعی
+  // می‌سازد و این ردیف را حذف می‌کند — ولی دکمهٔ «پرداخت» همین صفحه می‌تواند مستقیم
+  // همین ردیف AUTO- را تأیید کند. بدون این چک، آن فاکتور برای همیشه با شمارهٔ
+  // AUTO-... در فهرست می‌ماند، نه یک شمارهٔ ترتیبی واقعی.
+  const needsRealNumber = !/^[0-9]+$/.test(existing.number)
 
-    for (const item of updated.items) {
-      await applyStockMove(tx, {
-        organizationId,
-        productId: item.productId,
-        type: 'SALE',
-        qty: -item.qty,
-        invoiceId: updated.id,
-        createdById: user.id,
+  const MAX_ATTEMPTS = 5
+  let lastConflict: unknown = null
+
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    try {
+      // فاز ۱۰ بند ۳: تبدیل پیش‌فاکتور به فاکتور همان لحظه‌ای است که فروش واقعاً موجودی
+      // را کم می‌کند — تا این‌جا پیش‌فاکتور هنوز حرکتی نساخته بود.
+      const invoice = await db.$transaction(async (tx) => {
+        let number = existing.number
+        if (needsRealNumber) {
+          // همان الگوی POST /api/invoices — قفل مشورتی + MAX(عددی)+۱، تا شمارهٔ واقعی
+          // زیر بار هم‌زمان هم یکتا و پیوسته بماند.
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${organizationId}))`
+          const rows = await tx.$queryRaw<{ max: bigint | null }[]>`
+            SELECT MAX(CAST("number" AS BIGINT)) AS max
+            FROM "Invoice"
+            WHERE "organizationId" = ${organizationId}
+              AND "number" ~ '^[0-9]+$'
+          `
+          number = String(Number(rows[0]?.max ?? 0) + 1)
+        }
+
+        const updated = await tx.invoice.update({
+          where: { id },
+          data: { status: 'CONFIRMED', confirmedAt: new Date(), number },
+          include: { items: true },
+        })
+
+        for (const item of updated.items) {
+          await applyStockMove(tx, {
+            organizationId,
+            productId: item.productId,
+            type: 'SALE',
+            qty: -item.qty,
+            invoiceId: updated.id,
+            createdById: user.id,
+          })
+        }
+
+        return updated
       })
+
+      return NextResponse.json({ success: true, data: invoice })
+    } catch (error: any) {
+      if (needsRealNumber && error.code === 'P2002') {
+        lastConflict = error
+        continue
+      }
+      throw error
     }
+  }
 
-    return updated
-  })
-
-  return NextResponse.json({ success: true, data: invoice })
+  console.error('[invoices] تبدیل پیش‌نویس به شمارهٔ یکتا پس از %d تلاش ناموفق بود', MAX_ATTEMPTS, lastConflict)
+  return jsonError('تبدیل به فاکتور به‌دلیل تراکم هم‌زمان ناموفق بود، دوباره تلاش کنید', 409)
 }
 
 // حذف = لغو نرم (status=CANCELLED)، هرگز hard delete — مطابق قاعدهٔ فاز ۱

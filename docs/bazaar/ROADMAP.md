@@ -8,7 +8,7 @@
 | **۰** | ثبت محصول + بارکد | [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) | ✅ تکمیل |
 | **۱** | فاکتور/POS + دسته‌بندی و برند | [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) | ✅ تکمیل |
 | **۲** | بارکدزنی، انواع بارکد، import فاکتور PDF | [`features/barcodes-and-import.md`](./features/barcodes-and-import.md) | ✅ تکمیل |
-| **۳** | قیمت فروش + تقسیم پرداخت با شرکت پشتیبان | [`features/sales-pricing-and-sponsor.md`](./features/sales-pricing-and-sponsor.md) | ✅ تکمیل (پیوست ۱ هم پیاده و تست شد — `fec79d90`) |
+| **۳** | قیمت فروش + تقسیم پرداخت با شرکت پشتیبان | [`features/sales-pricing-and-sponsor.md`](./features/sales-pricing-and-sponsor.md) | ✅ تکمیل (پیوست ۱ — `fec79d90`؛ پیوست ۲ سفیدلیست پرسنل — ۱۴۰۵/۰۶/۱۳) |
 | **۴** | دسته‌بندی، تأمین‌کنندگان، و تسویه با آن‌ها | [`features/suppliers-and-settlement.md`](./features/suppliers-and-settlement.md) | ✅ تکمیل |
 | **۵** | **مرجوعی و ابطال فاکتور** | [`features/returns.md`](./features/returns.md) | ✅ تکمیل |
 | **۶** | **مدیریت کاربر و سطوح دسترسی** | [`features/users-and-permissions.md`](./features/users-and-permissions.md) | ✅ تکمیل |
@@ -46,6 +46,11 @@
 **۸ — مدیریت مشتریان و CRM.** پروفایل مشتری بر پایهٔ **شمارهٔ موبایل** به‌عنوان شناسهٔ
 اصلی، و کد ملی برای طرح شرکت. خریدها به پروفایل وصل شوند تا سابقهٔ خرید هر مشتری
 در دسترس باشد.
+- ⚠️ **مرز با سفیدلیست فاز ۳ (پیوست ۲).** `SponsorMember` (فهرست پرسنل شرکت پشتیبان)
+  پروفایل مشتری **نیست** و عمداً شمارهٔ موبایل ندارد. وقتی این فاز ساخته می‌شود،
+  `Customer` (کلید = موبایل) یک رابطهٔ **اختیاری** به `SponsorMember` می‌گیرد؛ آن دو در
+  هم ادغام نمی‌شوند. شمارهٔ موبایل خرید فعلاً در `Invoice.customerPhone` است و مهاجرتش
+  به `Customer` کار همین فاز است.
 - کد ملی با **بارکدخوان** از روی کارت ملی خوانده می‌شود (کارت ملی هوشمند بارکد دارد)
 - اگر تصویر کارت ملی گرفته شود، با **OCR** نام، نام خانوادگی، تاریخ تولد و نام پدر
   استخراج و برای تأیید به کاربر نشان داده شود

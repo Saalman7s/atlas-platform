@@ -57,3 +57,22 @@ export function useConfirmInvoice() {
     onError: (err: Error) => toast.error(err.message),
   })
 }
+
+/**
+ * لغو (حذف واقعی) یک پیش‌فاکتور — همان مسیر POST /api/invoices/[id]/discard که «ادامهٔ
+ * خرید» در POS هم استفاده می‌کند. برای اپراتور هم باز است چون DRAFT هیچ عارضه‌ای نساخته
+ * (نه پرداخت، نه حرکت انبار، نه مصرف سقف پشتیبان) — خودِ route این سه شرط را دوباره چک
+ * می‌کند. برخلاف useDiscardDraft (که در POS سکوت می‌کند چون کار پس‌زمینه است)، این‌جا
+ * چون کاربر خودش دکمه را زده، toast موفقیت هم لازم دارد.
+ */
+export function useCancelDraftInvoice() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/invoices/${id}/discard`, { method: 'POST' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [INVOICES_KEY] })
+      toast.success('پیش‌فاکتور لغو شد')
+    },
+    onError: (err: Error) => toast.error(err.message),
+  })
+}

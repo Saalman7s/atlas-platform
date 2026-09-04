@@ -120,6 +120,7 @@ model Organization {
   sponsorCompanies SponsorCompany[]
   sponsorAgreements SponsorAgreement[]
   sponsorBeneficiaries SponsorBeneficiary[]
+  sponsorMembers SponsorMember[]
   salesReturns SalesReturn[]
   shifts       Shift[]
   payments     Payment[]
@@ -161,6 +162,15 @@ model Organization {
   // فاکتور خاص دستی تغییرش دهد.
   activeExhibitionId String?
   activeExhibition   Exhibition? @relation("ActiveExhibition", fields: [activeExhibitionId], references: [id])
+
+  // ─── پیش‌فرض ثبت محصول (افزودهٔ ۱۴۰۵/۰۶/۱۴) ──────────────────────────────────
+  // محرک: در فرم «محصول جدید» دسته‌بندی و تأمین‌کننده اجباری‌اند و هر بار از کشو
+  // انتخاب می‌شدند — برای فروشگاهی که بیشتر کالاهایش از یک دسته/تأمین‌کننده‌اند این
+  // یک انتخاب تکراری بی‌فایده است. NULL یعنی بدون پیش‌فرض (رفتار قبلی).
+  defaultCategoryId String?
+  defaultCategory   Category? @relation("DefaultCategory", fields: [defaultCategoryId], references: [id])
+  defaultSupplierId String?
+  defaultSupplier   Supplier? @relation("DefaultSupplier", fields: [defaultSupplierId], references: [id])
 
   cardReaderTerminals CardReaderTerminal[]
 }
@@ -243,6 +253,7 @@ model Category {
   children       Category[] @relation("CategoryToParent")
   products       Product[]
   importBatches  ImportBatch[] // فاز ۴ بند ۲: دسته‌بندی انتخاب‌شده برای هر batch وارداتی
+  defaultForOrganizations Organization[] @relation("DefaultCategory")
 
   @@unique([organizationId, slug])
   @@unique([organizationId, skuPrefix])
@@ -335,6 +346,7 @@ model Supplier {
   products       Product[]      // فاز ۴ بند ۲: هر کالا مختص یک تأمین‌کننده
   invoiceItems   InvoiceItem[]  // فاز ۴ بند ۴: اسنپ‌شات تأمین‌کننده روی هر قلم فروش
   salesReturnItems SalesReturnItem[]
+  defaultForOrganizations Organization[] @relation("DefaultSupplier")
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -502,6 +514,7 @@ model SponsorCompany {
   organization   Organization         @relation(fields: [organizationId], references: [id])
   agreements     SponsorAgreement[]
   beneficiaries  SponsorBeneficiary[]
+  members        SponsorMember[]
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -533,19 +546,106 @@ model SponsorBeneficiary {
   organizationId   String
   sponsorCompanyId String
   exhibitionId     String
-  nationalId       String   // کد ملی یا کد پرسنلی
+  // کلیدی که اپراتور زد — کد ملی ۱۰رقمی یا شمارهٔ پرسنلی ۶رقمی. هرچه زده شد همان ذخیره
+  // می‌شود، پس یک نفر که یک بار با کد ملی و یک بار با شمارهٔ پرسنلی خرید کند دو ردیف و
+  // دو سقف جدا می‌گرفت — به همین دلیل مسیر ثبت، کلید را از روی memberId یکدست می‌کند.
+  nationalId       String
   fullName         String?
   usedCeiling      Int      @default(0)
+  // عضو فهرست سفیدی که این ردیف به آن گره خورده. null فقط برای ردیف‌های تاریخیِ پیش از
+  // سفیدلیست (فاز باز) — ردیف جدید بدون عضو ساخته نمی‌شود.
+  memberId         String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
   organization     Organization   @relation(fields: [organizationId], references: [id])
   sponsorCompany   SponsorCompany @relation(fields: [sponsorCompanyId], references: [id])
   exhibition       Exhibition     @relation(fields: [exhibitionId], references: [id])
+  member           SponsorMember? @relation(fields: [memberId], references: [id])
   invoices         Invoice[]
 
   @@unique([organizationId, exhibitionId, nationalId])
   @@index([sponsorCompanyId])
+  @@index([memberId])
+}
+
+// فهرست بستهٔ پرسنل مشمول طرح یک شرکت پشتیبان — «سفیدلیست».
+//
+// چرا این مدل لازم شد (۱۴۰۵/۰۶/۱۳، تصمیم سعید): تا امروز ثبت‌نام **باز** بود —
+// `applySponsorSplitAndConsume` برای هر کد ملی ۱۰رقمی یک SponsorBeneficiary می‌ساخت،
+// پس هر رهگذری سهم شرکت می‌گرفت. شرکت گاز فهرست رسمی پرسنلش را داد و سهم شرکت باید
+// فقط به همین‌ها تعلق بگیرد.
+//
+// چرا جدا از SponsorBeneficiary و نه یک فلگ روی آن:
+//   • دامنه فرق دارد — عضویت مالِ «شرکت» است و بین نمایشگاه‌ها بازاستفاده می‌شود،
+//     ولی SponsorBeneficiary دفترِ مصرف سقف در **یک** نمایشگاه است.
+//   • وگرنه باید به ازای هر نمایشگاه ۳۳۰۰ ردیف با usedCeiling=0 از پیش ساخته می‌شد.
+// پس: SponsorMember = «حق دارد؟»، SponsorBeneficiary = «چقدر مصرف کرده؟».
+//
+// ⚠️ مرز با فاز ۸ (مدیریت مشتریان و CRM) — عمدی، تا این دو به هم نخورند:
+// طبق ROADMAP، پروفایل مشتریِ فاز ۸ بر پایهٔ **شمارهٔ موبایل** ساخته می‌شود. این مدل
+// پروفایل مشتری **نیست** و نباید بشود؛ فهرست پرسنلِ یک شرکت پشتیبان است که کارفرما
+// می‌دهد. به همین دلیل عمداً شمارهٔ موبایل ندارد: موبایل شناسهٔ Customer فاز ۸ است و
+// اگر این‌جا هم نگه داشته می‌شد، دو منبع حقیقت برای یک شماره درست می‌کرد.
+// وقتی فاز ۸ آمد، Customer (کلید = موبایل) یک رابطهٔ اختیاری به SponsorMember می‌گیرد؛
+// «این مشتری پرسنل شرکت گاز هم هست». هیچ‌کدام در دیگری ادغام نمی‌شود.
+// شمارهٔ موبایل خرید فعلاً همان‌جا که بود می‌ماند: Invoice.customerPhone.
+//
+// ⚠️ محرمانگی (شرط صریح ROADMAP فاز ۸: «پیش از پیاده‌سازی، نه بعدش») — این جدول
+// کد ملی و نام ۳۳۰۰+ نفر شخص حقیقی را نگه می‌دارد:
+//   • هیچ endpoint فهرست‌کننده‌ای برای اپراتور وجود ندارد. اپراتور فقط می‌تواند یک کلید
+//     دقیق را استعلام کند و یک نتیجه بگیرد — جست‌وجوی جزئی/براوز ممنوع، وگرنه صندوق
+//     تبدیل می‌شود به ابزار استخراج کل فهرست پرسنل شرکت.
+//   • فهرست‌گیری و import فقط ADMIN/SUPER_ADMIN.
+//   • فایل‌های اکسل مبدأ هرگز کامیت نمی‌شوند (`*.xlsx` در .gitignore).
+//   • سیاست نگه‌داری: فهرست به قرارداد همان شرکت گره خورده؛ با پایان قرارداد
+//     isActive=false می‌شود و ردیف‌ها بعد از تسویهٔ نهایی حذف می‌شوند.
+model SponsorMember {
+  id               String   @id @default(uuid())
+  organizationId   String
+  sponsorCompanyId String
+
+  // ⚠️ هر دو nullable و عمداً: در دادهٔ واقعی شرکت گاز، فهرست «شاغلين پیمانکاری» اصلاً
+  // ستون شمارهٔ پرسنلی ندارد و ۵ نفر از «کارکنان رسمی» کد ملی ندارند. اجباری‌کردنِ هرکدام
+  // یک گروه کامل را از فهرست بیرون می‌انداخت. اعتبارسنجی «حداقل یکی پر باشد» در مسیر
+  // import است، نه در اسکیما (Prisma چنین قیدی ندارد).
+  nationalId       String?  // ۱۰ رقم، با صفر ابتدایی — حتماً String، نه عدد
+  personnelNo      String?  // ۶ رقم
+  fullName         String
+
+  // برچسب گروه سازمانی. شرایط مالی هر سه گروه فعلاً یکسان است (۴۰٪ تا ۵ میلیون) و از
+  // SponsorAgreement می‌آید — این فیلد برای گزارش‌گیری و تفکیک احتمالی آینده است.
+  group            SponsorMemberGroup
+
+  // متادیتای فهرست پیمانکاری (عنوان شغلی/پیمان) — برای گروه‌های دیگر null
+  jobTitle         String?
+  contractTitle    String?
+
+  // غیرفعال‌کردن یک نفر بدون حذف ردیف — تاریخچهٔ فاکتورهایش باید بماند
+  isActive         Boolean  @default(true)
+  // برچسب فایل مبدأ، مثلاً «کارکنان رسمی 14050611» — برای اینکه بعداً معلوم باشد هر ردیف
+  // از کدام نسخهٔ فهرست آمده و import بعدی چه چیزی را جایگزین می‌کند
+  sourceBatch      String?
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  organization     Organization   @relation(fields: [organizationId], references: [id])
+  sponsorCompany   SponsorCompany @relation(fields: [sponsorCompanyId], references: [id])
+  beneficiaries    SponsorBeneficiary[]
+
+  // یکتایی روی (شرکت، کلید) — نه روی سازمان تنها: یک نفر می‌تواند هم‌زمان پرسنل دو شرکت
+  // پشتیبان مختلف باشد. NULLها در Postgres با هم برخورد نمی‌کنند، پس ردیف‌های بدون
+  // کد ملی مانع هم نمی‌شوند.
+  @@unique([sponsorCompanyId, nationalId])
+  @@unique([sponsorCompanyId, personnelNo])
+  @@index([organizationId, sponsorCompanyId])
+}
+
+enum SponsorMemberGroup {
+  OFFICIAL       // کارکنان رسمی
+  DIRECT_CONTRACT // قرارداد مستقیم کارگری
+  CONTRACTOR     // شاغلين پیمانکاری
 }
 
 model InvoiceItem {
