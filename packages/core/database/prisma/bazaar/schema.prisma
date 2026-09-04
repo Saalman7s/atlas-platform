@@ -124,6 +124,13 @@ model Organization {
   salesReturns SalesReturn[]
   shifts       Shift[]
   payments     Payment[]
+  // فاز ۱۷ — خرید، هزینه، سرمایه
+  purchaseInvoices  PurchaseInvoice[]
+  paymentsOut       PaymentOut[]
+  expenseCategories ExpenseCategory[]
+  expenseDocs       ExpenseDoc[]
+  stakeholders      Stakeholder[]
+  capitalMoves      CapitalMove[]
   // پیشوند SKU خودکار برای این سازمان — پیوست ۱: «قابل‌تنظیم به‌ازای هر سازمان»
   skuPrefix     String   @default("BZ-")
 
@@ -226,6 +233,12 @@ model User {
   openedShifts   Shift[]      @relation("ShiftOpenedBy")
   closedShifts   Shift[]      @relation("ShiftClosedBy")
   payments       Payment[]
+  // فاز ۱۷
+  createdPurchaseInvoices PurchaseInvoice[]
+  createdPaymentsOut      PaymentOut[]
+  createdExpenseDocs      ExpenseDoc[]
+  createdCapitalMoves     CapitalMove[]
+  stakeholderProfiles     Stakeholder[] @relation("StakeholderUser")
 }
 
 model Category {
@@ -318,6 +331,7 @@ model Product {
   supplierCodes  ProductSupplierCode[]
   salesReturnItems SalesReturnItem[]
   stockMoves     StockMove[]
+  purchaseInvoiceItems PurchaseInvoiceItem[]  // فاز ۱۷
 
   // وضعیت «در صف بارکدزنی» ذخیره نمی‌شود — مشتق است: noBarcode=false && بدون هیچ ردیف barcodes
   @@unique([organizationId, nameNormalized])
@@ -347,6 +361,9 @@ model Supplier {
   invoiceItems   InvoiceItem[]  // فاز ۴ بند ۴: اسنپ‌شات تأمین‌کننده روی هر قلم فروش
   salesReturnItems SalesReturnItem[]
   defaultForOrganizations Organization[] @relation("DefaultSupplier")
+  // فاز ۱۷
+  purchaseInvoices PurchaseInvoice[]
+  expenseDocs      ExpenseDoc[]
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -799,10 +816,241 @@ model StockMove {
   invoiceId      String?
   salesReturnId  String?
   importBatchId  String?
+  // فاز ۱۷: فاکتور خرید تأییدشده. مثل بقیهٔ ارجاع‌های این مدل عمداً بدون @relation —
+  // فقط لینک سند مبدأ در کاردکس است. `type` همان PURCHASE موجود می‌ماند؛ مقدار enum
+  // جدیدی اضافه نشد (PRODUCTION_* مال گام ۳ سند است).
+  purchaseInvoiceId String?
   note           String?
   createdById    String
   createdAt      DateTime      @default(now())
 
   @@index([organizationId, productId, createdAt])
   @@index([invoiceId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// فاز ۱۷ — خرید، قیمت تمام‌شده، و دفتر سرمایه
+// سند طراحی: docs/bazaar/features/purchasing-costing-and-investors.md
+// گام ۱ (خرید + پرداخت خروجی)، گام ۲ (هزینه + سرشکن)، گام ۴ (ذی‌نفع + دفتر سرمایه).
+// گام ۳ (Recipe/ProductionOrder) و گام ۵ (دوره و تقسیم سود) عمداً این‌جا نیستند.
+//
+// ⚠️ همهٔ مبالغ `Int` تومان‌اند، نه Decimal — تصمیم ۱۱ سند و تصمیم تثبیت‌شدهٔ بازار.
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum PurchaseInvoiceStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+}
+
+model PurchaseInvoice {
+  id             String   @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  supplierId     String
+  supplier       Supplier @relation(fields: [supplierId], references: [id])
+  number         String   // شمارهٔ داخلی ما — یکتا در سازمان، با pg_advisory_xact_lock
+  supplierNumber String?  // شمارهٔ روی فاکتور فروشنده
+  invoiceDate    DateTime // میلادی ذخیره، جلالی نمایش (@atlas/persian-date)
+  // ⚠️ اصلاح ۱۴۰۵/۰۶/۱۴: «اعتباری» یک **نوع فاکتور** نیست، یک **مانده** است.
+  // فیلد دوحالتهٔ `paymentTerm` (CASH|CREDIT) حذف شد چون واقعیت میدانی را نمی‌توانست
+  // بیان کند: یک فاکتور می‌تواند هم‌زمان بخشی همان روز با چند بار کشیدن کارت پرداخت
+  // شود و بخشی اعتباری بماند — آن فاکتور نه CASH است نه CREDIT.
+  // مانده هرگز ذخیره نمی‌شود، مشتق است:  مانده = total − Σ PaymentOut.amount
+  // (تلهٔ «دو منبع حقیقت» — در بازار قبلاً یک بار سر stockQty خورده‌ایم.)
+  dueDate        DateTime?  // مهلت تسویهٔ **مانده** — برای هر فاکتوری معنا دارد
+  subtotal       Int      // تومان، پیش از تخفیف
+  discount       Int      @default(0)
+  total          Int      // مبلغ نهایی فاکتور
+  status         PurchaseInvoiceStatus @default(DRAFT)
+  importBatchId  String?  // اگر از import PDF ساخته شده — پل به خط لولهٔ موجود
+  note           String?
+  createdById    String
+  createdBy      User     @relation(fields: [createdById], references: [id])
+  createdAt      DateTime @default(now())
+  confirmedAt    DateTime?
+
+  items          PurchaseInvoiceItem[]
+  paymentsOut    PaymentOut[]
+  capitalMoves   CapitalMove[]
+
+  @@unique([organizationId, number])
+  @@index([organizationId, invoiceDate])
+  @@index([supplierId])
+}
+
+model PurchaseInvoiceItem {
+  id                String @id @default(uuid())
+  purchaseInvoiceId String
+  // onDelete: Cascade — ویرایش فاکتور DRAFT اقلامش را جایگزین می‌کند
+  purchaseInvoice   PurchaseInvoice @relation(fields: [purchaseInvoiceId], references: [id], onDelete: Cascade)
+  productId         String
+  product           Product @relation(fields: [productId], references: [id])
+  qty               Int
+  unitPrice         Int    // تومان
+  amount            Int    // qty × unitPrice
+  discountAmount    Int    @default(0)
+  netAmount         Int    // amount − discountAmount — **مبنای سرشکن هزینه**
+  // ⚠️ محاسبه‌شده و ذخیره‌شده، نه مشتق در لحظهٔ خواندن: با آمدن هر سند هزینهٔ جدید
+  // به‌روز می‌شود و باید قابل ممیزی باشد که در لحظهٔ فروش چه عددی بوده
+  allocatedExpense  Int    @default(0)
+  landedUnitCost    Int    @default(0) // (netAmount + allocatedExpense) ÷ qty
+
+  expenseAllocations ExpenseAllocation[]
+
+  @@index([purchaseInvoiceId])
+  @@index([productId])
+}
+
+// پرداخت **خروجی** — عمداً جدا از Payment که فقط سمت فروش است
+model PaymentOut {
+  id                String @id @default(uuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id])
+  purchaseInvoiceId String?  // بابت فاکتور خرید
+  purchaseInvoice   PurchaseInvoice? @relation(fields: [purchaseInvoiceId], references: [id])
+  expenseDocId      String?  // یا بابت یک هزینه
+  expenseDoc        ExpenseDoc? @relation(fields: [expenseDocId], references: [id])
+  amount            Int
+  method            PaymentMethod  // همان enum موجود: CASH / CARD_TRANSFER / CARD_READER
+  paidAt            DateTime
+  // ⚠️ null یعنی «از صندوق شرکت». اگر پر باشد یعنی این شخص مستقیماً پول را داده و
+  // این پرداخت هم‌زمان یک CapitalMove از نوع CONTRIBUTION می‌سازد. بند ۶-۱ سند
+  paidByStakeholderId String?
+  paidByStakeholder   Stakeholder? @relation(fields: [paidByStakeholderId], references: [id])
+  ref               String?  // شمارهٔ پیگیری / شمارهٔ چک
+  // چهار رقم آخر کارتی که کشیده شد. چند بار کشیدن کارت = چند ردیف PaymentOut.
+  // ⚠️ عمداً بدون cardReaderTerminalId: آن دستگاه مال **فروشنده** است، و
+  // CardReaderTerminal (فاز ۱۱) صندوق خودمان را مدل می‌کند — ربطی به هم ندارند.
+  cardMask          String?
+  note              String?
+  createdById       String
+  createdBy         User     @relation(fields: [createdById], references: [id])
+  createdAt         DateTime @default(now())
+
+  capitalMoves      CapitalMove[]
+
+  @@index([organizationId, paidAt])
+  @@index([purchaseInvoiceId])
+  @@index([expenseDocId])
+}
+
+enum ExpenseKind {
+  PRODUCT_COST  // وارد تمام‌شده می‌شود — حمل ورودی، گمرک، بسته‌بندی، لیبل
+  PERIOD_COST   // مستقیم از سود دوره کم می‌شود — اجاره، حقوق، تبلیغات، حمل فروش
+}
+
+model ExpenseCategory {
+  id             String @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  name           String        // «حمل ورودی» / «اجاره» / «حقوق»
+  kind           ExpenseKind   // ⚠️ نوع روی دسته می‌نشیند نه روی سند — اپراتور سر هر
+                               // هزینه تصمیم حسابداری نمی‌گیرد، یک بار برای دسته گرفته می‌شود
+  isActive       Boolean @default(true)
+
+  expenseDocs    ExpenseDoc[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+model ExpenseDoc {
+  id                String @id @default(uuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id])
+  expenseCategoryId String
+  expenseCategory   ExpenseCategory @relation(fields: [expenseCategoryId], references: [id])
+  title             String
+  amount            Int
+  occurredAt        DateTime
+  supplierId        String?   // اگر طرف حساب یک تأمین‌کنندهٔ ثبت‌شده است
+  supplier          Supplier? @relation(fields: [supplierId], references: [id])
+  note              String?
+  createdById       String
+  createdBy         User      @relation(fields: [createdById], references: [id])
+  createdAt         DateTime  @default(now())
+
+  allocations       ExpenseAllocation[]  // فقط برای PRODUCT_COST
+  paymentsOut       PaymentOut[]
+
+  @@index([organizationId, occurredAt])
+}
+
+// سرشکن یک سند هزینه روی اقلام یک یا چند فاکتور خرید
+model ExpenseAllocation {
+  id                    String @id @default(uuid())
+  expenseDocId          String
+  // onDelete: Cascade — حذف سند هزینه سرشکنش را هم می‌برد؛ landedUnitCost اقلام هدف
+  // بلافاصله در همان تراکنش بازمحاسبه می‌شود (lib/costing/recompute-landed-cost.ts)
+  expenseDoc            ExpenseDoc @relation(fields: [expenseDocId], references: [id], onDelete: Cascade)
+  purchaseInvoiceItemId String
+  purchaseInvoiceItem   PurchaseInvoiceItem @relation(fields: [purchaseInvoiceItemId], references: [id], onDelete: Cascade)
+  amount                Int    // سهم این قلم — ذخیره می‌شود تا ممیزی‌پذیر بماند
+
+  @@unique([expenseDocId, purchaseInvoiceItemId])
+  @@index([purchaseInvoiceItemId])
+}
+
+enum StakeholderKind {
+  PARTNER   // شریک — سهم مدیریت دارد و در آورده هم می‌تواند سهیم باشد
+  INVESTOR  // سرمایه‌گذار — فقط سهم سرمایه
+}
+
+model Stakeholder {
+  id                     String @id @default(uuid())
+  organizationId         String
+  organization           Organization @relation(fields: [organizationId], references: [id])
+  name                   String
+  kind                   StakeholderKind
+  // فقط برای PARTNER — «۳۰» یعنی ۳۰٪ سود خالص. برای INVESTOR همیشه ۰
+  managementSharePercent Int    @default(0)
+  title                  String?  // «رئیس هیئت‌مدیره» / «مدیرعامل»
+  userId                 String?  // اگر کاربر سامانه هم هست
+  user                   User?    @relation("StakeholderUser", fields: [userId], references: [id])
+  phone                  String?
+  isActive               Boolean @default(true)
+  createdAt              DateTime @default(now())
+
+  capitalMoves           CapitalMove[]
+  paymentsOut            PaymentOut[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+enum CapitalMoveKind {
+  CONTRIBUTION     // آوردهٔ نقدی
+  WITHDRAWAL       // برداشت
+  CREDIT_OPEN      // شروع آوردهٔ اعتباری (خرید اعتباری) — ۵۰٪ هر شریک
+  CREDIT_CLOSE     // تسویهٔ اعتباری توسط شرکت — آورده را کم می‌کند
+  PROFIT_RETAINED  // سود تقسیم‌شده‌ای که پرداخت نشد و به سرمایه اضافه شد
+  PROFIT_PAID      // پرداخت سود — از سرمایه کم نمی‌کند مگر از محل آورده برداشت شود
+  LOSS_ABSORBED    // سهم این ذی‌نفع از زیان دوره (منفی)
+  ADJUSTMENT       // اصلاح دستی، با note اجباری
+}
+
+model CapitalMove {
+  id                String @id @default(uuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id])
+  stakeholderId     String
+  stakeholder       Stakeholder @relation(fields: [stakeholderId], references: [id])
+  kind              CapitalMoveKind
+  amount            Int      // مثبت = افزایش سرمایه، منفی = کاهش
+  occurredAt        DateTime // ⚠️ تاریخ **رویداد**، نه تاریخ ثبت — مبنای وزن زمانی (تلهٔ ۶-۵)
+  // سند مبدأ — سبک، فقط برای لینک در دفتر
+  purchaseInvoiceId String?
+  purchaseInvoice   PurchaseInvoice? @relation(fields: [purchaseInvoiceId], references: [id])
+  paymentOutId      String?
+  paymentOut        PaymentOut? @relation(fields: [paymentOutId], references: [id])
+  // ⚠️ عمداً بدون @relation: AccountingPeriod مال گام ۵ است و هنوز ساخته نشده. ستون از
+  // همین حالا هست تا آمدن گام ۵ به migration روی دادهٔ واقعی نیاز نداشته باشد.
+  periodId          String?
+  note              String?
+  createdById       String
+  createdBy         User     @relation(fields: [createdById], references: [id])
+  createdAt         DateTime @default(now())
+
+  @@index([organizationId, stakeholderId, occurredAt])
 }

@@ -1,0 +1,249 @@
+// فاز ۱۷ گام ۱ و ۴ (سند بند ۳-۱، ۵-۱، ۵-۲): پرداخت **خروجی**.
+//
+// عمداً جدا از `/api/payments` که فقط سمت فروش است و به `Invoice` گره خورده.
+//
+// ⚠️ تلهٔ ۶-۱ — این مسیر می‌تواند تا سه دفتر را هم‌زمان تکان دهد و **همه در یک
+// `$transaction`**‌اند:
+//   ۱. خود `PaymentOut` (بدهی تأمین‌کننده کم می‌شود)
+//   ۲. اگر `paidByStakeholderId` پر باشد ⟹ `CapitalMove` نوع CONTRIBUTION (آوردهٔ نقدی)
+//   ۳. اگر فاکتور اعتباری باشد ⟹ `CREDIT_CLOSE` منفی (آوردهٔ اعتباری قطع می‌شود)
+// بند ۲ و ۳ می‌توانند با هم رخ دهند: سرمایه‌گذاری که قسط یک خرید اعتباری را می‌دهد،
+// هم‌زمان آوردهٔ نقدی خودش را باز و آوردهٔ اعتباری شرکا را می‌بندد.
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
+import { db } from '@/lib/db'
+import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
+import { startOfTehranDay, tehranDateRangeToUtc } from '@/lib/reports/date-range'
+import { closeCreditForPayment } from '@/lib/capital/credit-moves'
+
+const paymentOutCreateSchema = z
+  .object({
+    purchaseInvoiceId: z.string().trim().nullable().optional(),
+    expenseDocId: z.string().trim().nullable().optional(),
+    amount: z.number().int('مبلغ باید عدد صحیح باشد').min(1, 'مبلغ باید بزرگ‌تر از صفر باشد'),
+    method: z.enum(['CASH', 'CARD_TRANSFER', 'CARD_READER']),
+    paidAt: z.string().min(1, 'تاریخ پرداخت الزامی است'),
+    /** null = از صندوق شرکت. پر = این شخص مستقیماً پرداخت کرده ⟹ آوردهٔ نقدی */
+    paidByStakeholderId: z.string().trim().nullable().optional(),
+    ref: z.string().trim().nullable().optional(),
+    /** چهار رقم آخر کارت — چند بار کشیدن کارت روی یک فاکتور = چند ردیف PaymentOut */
+    cardMask: z.string().trim().nullable().optional(),
+    note: z.string().trim().nullable().optional(),
+  })
+  .refine((v) => Boolean(v.purchaseInvoiceId) !== Boolean(v.expenseDocId), {
+    // پرداخت بی‌سند یعنی پولی که از صندوق رفته و به هیچ بدهی‌ای نمی‌خورد؛ در گزارش
+    // تسویه گم می‌شود. دقیقاً یکی از دو سند مبدأ اجباری است.
+    message: 'هر پرداخت باید دقیقاً بابت یک فاکتور خرید یا یک سند هزینه باشد',
+  })
+
+export async function GET(req: NextRequest) {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const deny = requireAdmin(user)
+  if (deny) return deny
+
+  const organizationId = await requireOrgId(user)
+  if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
+
+  const sp = req.nextUrl.searchParams
+  const page = Math.max(1, parseInt(sp.get('page') ?? '1'))
+  const limit = Math.min(100, Math.max(1, parseInt(sp.get('limit') ?? '20')))
+  const purchaseInvoiceId = sp.get('purchaseInvoiceId')?.trim() || undefined
+  const expenseDocId = sp.get('expenseDocId')?.trim() || undefined
+  const from = sp.get('from')
+  const to = sp.get('to')
+
+  const where = {
+    organizationId,
+    ...(purchaseInvoiceId ? { purchaseInvoiceId } : {}),
+    ...(expenseDocId ? { expenseDocId } : {}),
+    ...(from && to ? { paidAt: tehranDateRangeToUtc(from, to) } : {}),
+  }
+
+  const [items, total] = await Promise.all([
+    db.paymentOut.findMany({
+      where,
+      include: {
+        purchaseInvoice: { select: { id: true, number: true, total: true } },
+        expenseDoc: { select: { id: true, title: true, amount: true } },
+        paidByStakeholder: { select: { id: true, name: true } },
+        createdBy: { select: { name: true } },
+      },
+      orderBy: [{ paidAt: 'desc' }, { createdAt: 'desc' }],
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    db.paymentOut.count({ where }),
+  ])
+
+  return NextResponse.json({
+    success: true,
+    data: { items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } },
+  })
+}
+
+export async function POST(req: NextRequest) {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const deny = requireAdmin(user)
+  if (deny) return deny
+
+  const organizationId = await requireOrgId(user)
+  if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
+
+  let body: unknown
+  try {
+    body = await req.json()
+  } catch {
+    return jsonError('بدنهٔ درخواست نامعتبر است', 400)
+  }
+
+  const parsed = paymentOutCreateSchema.safeParse(body)
+  if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
+  const data = parsed.data
+
+  const paidAt = startOfTehranDay(new Date(data.paidAt))
+  if (Number.isNaN(paidAt.getTime())) return jsonError('تاریخ پرداخت نامعتبر است', 422)
+
+  const stakeholderId = data.paidByStakeholderId?.trim() || null
+  if (stakeholderId) {
+    const stakeholder = await db.stakeholder.findFirst({
+      where: { id: stakeholderId, organizationId },
+      select: { id: true },
+    })
+    if (!stakeholder) return jsonError('ذی‌نفع یافت نشد', 404)
+  }
+
+  try {
+    const created = await db.$transaction(async (tx) => {
+      let purchaseInvoiceId: string | null = null
+
+      if (data.purchaseInvoiceId) {
+        // قفل ردیف فاکتور تا پایان تراکنش: بدون آن دو پرداخت هم‌زمان هر دو همان
+        // «مجموع پرداختی قبلی» را می‌خوانند و با هم از مبلغ فاکتور رد می‌شوند.
+        const rows = await tx.$queryRaw<{ id: string; total: number; status: string }[]>`
+          SELECT "id", "total", "status"::text AS "status"
+          FROM "PurchaseInvoice"
+          WHERE "id" = ${data.purchaseInvoiceId} AND "organizationId" = ${organizationId}
+          FOR UPDATE
+        `
+        const row = rows[0]
+        if (!row) throw new Error('NOT_FOUND_INVOICE')
+        if (row.status !== 'CONFIRMED') throw new Error('INVOICE_NOT_CONFIRMED')
+
+        const paid = await tx.paymentOut.aggregate({
+          where: { purchaseInvoiceId: row.id },
+          _sum: { amount: true },
+        })
+        const alreadyPaid = paid._sum.amount ?? 0
+        if (alreadyPaid + data.amount > row.total) {
+          throw new Error(`OVERPAY_INVOICE:${row.total - alreadyPaid}`)
+        }
+
+        purchaseInvoiceId = row.id
+      }
+
+      if (data.expenseDocId) {
+        const doc = await tx.expenseDoc.findFirst({
+          where: { id: data.expenseDocId, organizationId },
+          select: { id: true, amount: true },
+        })
+        if (!doc) throw new Error('NOT_FOUND_EXPENSE')
+        const paid = await tx.paymentOut.aggregate({
+          where: { expenseDocId: doc.id },
+          _sum: { amount: true },
+        })
+        const alreadyPaid = paid._sum.amount ?? 0
+        if (alreadyPaid + data.amount > doc.amount) {
+          throw new Error(`OVERPAY_EXPENSE:${doc.amount - alreadyPaid}`)
+        }
+      }
+
+      const payment = await tx.paymentOut.create({
+        data: {
+          organizationId,
+          purchaseInvoiceId: data.purchaseInvoiceId || null,
+          expenseDocId: data.expenseDocId || null,
+          amount: data.amount,
+          method: data.method,
+          paidAt,
+          paidByStakeholderId: stakeholderId,
+          ref: data.ref?.trim() || null,
+          cardMask: data.cardMask?.trim() || null,
+          note: data.note?.trim() || null,
+          createdById: user.id,
+        },
+      })
+
+      // آوردهٔ نقدی: پول از جیب این شخص رفته، نه از صندوق شرکت.
+      // تاریخ = paidAt نه امروز (تلهٔ ۶-۵) — وزن زمانی سرمایه از همان روز شروع می‌شود.
+      if (stakeholderId) {
+        await tx.capitalMove.create({
+          data: {
+            organizationId,
+            stakeholderId,
+            kind: 'CONTRIBUTION',
+            amount: data.amount,
+            occurredAt: paidAt,
+            purchaseInvoiceId: data.purchaseInvoiceId || null,
+            paymentOutId: payment.id,
+            createdById: user.id,
+          },
+        })
+      }
+
+      // تلهٔ ۶-۲: هر پرداخت بابت فاکتور خرید، آوردهٔ اعتباری شرکا را به همان اندازه قطع
+      // می‌کند. بدون شرط «نوع فاکتور» — چون از اصلاح ۱۴۰۵/۰۶/۱۴ چنین نوعی وجود ندارد.
+      // ⚠️ عمداً فقط برای فاکتور خرید، نه برای سند هزینه: قبض خدماتِ پرداخت‌نشده
+      // آوردهٔ اعتباری تولید نمی‌کند (lib/capital/credit-moves.ts).
+      if (purchaseInvoiceId) {
+        await closeCreditForPayment(tx, {
+          organizationId,
+          purchaseInvoiceId,
+          paymentOutId: payment.id,
+          amount: data.amount,
+          paidAt,
+          createdById: user.id,
+        })
+      }
+
+      return payment
+    })
+
+    const full = await db.paymentOut.findUnique({
+      where: { id: created.id },
+      include: {
+        purchaseInvoice: { select: { id: true, number: true, total: true } },
+        expenseDoc: { select: { id: true, title: true, amount: true } },
+        paidByStakeholder: { select: { id: true, name: true } },
+      },
+    })
+
+    return NextResponse.json({ success: true, data: full }, { status: 201 })
+  } catch (err) {
+    const message = (err as Error).message
+    // خطای «بیش از مانده» عمداً خودِ عدد مانده را می‌گوید — «مبلغ زیاد است» بدون گفتن
+    // چقدر، کاربر را وادار به حدس‌زدن می‌کند.
+    const [code, remaining] = message.split(':')
+    switch (code) {
+      case 'NOT_FOUND_INVOICE':
+        return jsonError('فاکتور خرید یافت نشد', 404)
+      case 'INVOICE_NOT_CONFIRMED':
+        return jsonError('فقط برای فاکتور تأییدشده می‌توان پرداخت ثبت کرد', 409)
+      case 'OVERPAY_INVOICE':
+        return jsonError(
+          `مبلغ از مانده بیشتر است — مانده این فاکتور ${Number(remaining).toLocaleString('en-US')} تومان است`,
+          422,
+        )
+      case 'NOT_FOUND_EXPENSE':
+        return jsonError('سند هزینه یافت نشد', 404)
+      case 'OVERPAY_EXPENSE':
+        return jsonError(
+          `مبلغ از مانده بیشتر است — مانده این هزینه ${Number(remaining).toLocaleString('en-US')} تومان است`,
+          422,
+        )
+      default:
+        throw err
+    }
+  }
+}
