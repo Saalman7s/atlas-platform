@@ -57,6 +57,7 @@
 | ۹-ب | تسویهٔ سود | **انباشت** — سود تقسیم‌شده پرداخت نمی‌شود، به سرمایهٔ همان شخص اضافه می‌شود | تصمیم سعید ۱۴۰۵/۰۶/۱۳. پیش‌فرض `settlement = RETAINED`. بند ۶-۹ را حتماً بخوان |
 | ۹-ج | اندوختهٔ احتیاطی | **نداریم** — کل سود خالص تقسیم می‌شود | تصمیم سعید ۱۴۰۵/۰۶/۱۳. فیلد `reservePercent` ساخته نمی‌شود |
 | ۱۰ | روش قیمت‌گذاری موجودی | **میانگین موزون دوره‌ای** (periodic weighted average) | بند ۴-۳ |
+| ۱۲ | نقدی/اعتباری | **حالت فاکتور نیست، مانده است.** `paymentTerm` دوحالته حذف شد؛ اعتبار = `total − Σ PaymentOut.amount` | تصمیم سعید ۱۴۰۵/۰۶/۱۴ — بند ۲-۱ |
 | ۱۱ | واحد پول | `Int` تومان، مثل بقیهٔ بازار | `Prisma.Decimal` از route handler به کامپوننت کلاینت تمیز serialize نمی‌شود |
 
 ---
@@ -91,13 +92,47 @@ CapitalMove: (ذی‌نفع، مبلغ ±، تاریخ، نوع، سند مبد�
 
 ---
 
+### ۲-۱. «اعتباری» یک نوع فاکتور نیست، مانده است
+
+> **اصلاح ۱۴۰۵/۰۶/۱۴.** نسخهٔ اول این سند `paymentTerm: CASH | CREDIT` داشت. **غلط بود**
+> و با توضیح میدانی سعید رد شد.
+
+واقعیت خرید: از یک فاکتور، بخشی همان لحظه پرداخت می‌شود — و آن بخش خودش ممکن است
+**چند تراکنش** باشد (فروشنده کارت را در چند کارتخوان می‌کشد) — و بخشی اعتباری می‌ماند.
+هر تراکنش هم می‌تواند پول یک شریک یا یک سرمایه‌گذار متفاوت باشد. فاکتوری که ۶۰٪ آن با
+سه بار کشیدن کارت پرداخت شده و ۴۰٪ مانده، نه `CASH` است نه `CREDIT`.
+
+پس هیچ فیلد حالتی ذخیره نمی‌شود و همه‌چیز از دفتر پرداخت‌ها مشتق می‌شود:
+
+```
+پرداخت‌شده  = Σ PaymentOut.amount  (این فاکتور)
+مانده/اعتبار = total − پرداخت‌شده
+```
+
+**و دفتر سرمایه با همین اصلاح ساده‌تر شد** — بدون هیچ شاخهٔ `if` روی نوع فاکتور:
+
+| رویداد | حرکت سرمایه |
+|---|---|
+| تأیید فاکتور | `CREDIT_OPEN` به مبلغ **کل `total`**، نصف‌نصف دو شریک، تاریخ `invoiceDate` |
+| هر پرداخت | `CREDIT_CLOSE` منفی به مبلغ همان پرداخت، نصف‌نصف، تاریخ `paidAt` |
+| پرداخت با پول یک ذی‌نفع | به‌علاوهٔ `CONTRIBUTION` برای همان شخص |
+
+نتیجه‌ها خودبه‌خود درست درمی‌آیند: فاکتوری که همان روز کامل پرداخت شود `CREDIT_OPEN` و
+`CREDIT_CLOSE` هم‌تاریخ می‌گیرد ⟹ صفر روز وزن ⟹ هیچ سهم سرمایه‌ای تولید نمی‌کند.
+فاکتوری که ۴۰٪ آن سه ماه بماند، دقیقاً برای همان ۴۰٪ و همان سه ماه به شرکا وزن می‌دهد.
+
+⚠️ **هزینهٔ پرداخت‌نشده آوردهٔ اعتباری تولید نمی‌کند** — فقط فاکتور خرید. آوردهٔ اعتباری
+به این خاطر سرمایه است که **اعتبار شخصی دو شریک** جنس را آورده؛ یک قبض خدمات
+پرداخت‌نشده چنین چیزی نیست. `CREDIT_OPEN` فقط از `PurchaseInvoice` می‌آید.
+
+---
+
 ## ۳. مدل داده
 
 ### ۳-۱. خرید و پرداخت
 
 ```prisma
 enum PurchaseInvoiceStatus { DRAFT  CONFIRMED  CANCELLED }
-enum PurchasePaymentTerm   { CASH   CREDIT }   // نقدی / اعتباری
 
 model PurchaseInvoice {
   id             String   @id @default(uuid())
@@ -106,8 +141,8 @@ model PurchaseInvoice {
   number         String   // شمارهٔ داخلی ما — یکتا در سازمان، با pg_advisory_xact_lock
   supplierNumber String?  // شمارهٔ روی فاکتور فروشنده
   invoiceDate    DateTime // میلادی ذخیره، جلالی نمایش (@atlas/persian-date)
-  paymentTerm    PurchasePaymentTerm @default(CASH)
-  dueDate        DateTime?           // فقط برای CREDIT
+  // ⚠️ عمداً هیچ فیلد «نقدی/اعتباری» و هیچ فیلد وضعیت پرداخت نیست — بند ۲-۱
+  dueDate        DateTime?           // مهلت تسویهٔ مانده
   subtotal       Int      // تومان، پیش از تخفیف
   discount       Int      @default(0)
   total          Int      // مبلغ نهایی فاکتور
@@ -157,6 +192,9 @@ model PaymentOut {
   // این پرداخت هم‌زمان یک CapitalMove از نوع CONTRIBUTION می‌سازد. بند ۶-۱
   paidByStakeholderId String?
   ref               String?  // شمارهٔ پیگیری / شمارهٔ چک
+  // چهار رقم آخر کارتی که کشیده شد. ⚠️ cardReaderTerminalId عمداً نیست: آن ترمینال
+  // **فروشنده** است نه ما، و CardReaderTerminal مال صندوق خودمان است
+  cardMask          String?
   note              String?
   createdById       String
   createdAt         DateTime @default(now())
@@ -493,24 +531,29 @@ COGS دوره = ارزش موجودی اول دوره
 
 ## ۵. جریان‌های کاری
 
-### ۵-۱. خرید نقدی
+### ۵-۱. خرید با تسویهٔ کامل در همان روز
 
 ```
 ۱. ثبت فاکتور خرید (تأمین‌کننده، تاریخ، اقلام) → DRAFT
 ۲. تأیید → CONFIRMED  ⟹  StockMove ورودی برای هر قلم
-۳. ثبت PaymentOut. اگر paidByStakeholderId پر باشد ⟹ CapitalMove از نوع CONTRIBUTION
+۳. ثبت PaymentOut(های) کامل. اگر paidByStakeholderId پر باشد ⟹ CapitalMove نوع CONTRIBUTION
 ```
 
-### ۵-۲. خرید اعتباری
+### ۵-۲. خرید با پرداخت جزئی و مانده اعتباری (حالت غالب)
 
 ```
-۱. ثبت فاکتور با paymentTerm=CREDIT و dueDate
-۲. تأیید ⟹ StockMove ورودی  +  دو CapitalMove از نوع CREDIT_OPEN
-             (نصف مبلغ برای هر شریک، تاریخ = invoiceDate)
-۳. هر پرداخت شرکت ⟹ PaymentOut (paidByStakeholderId = null)
-                    +  دو CapitalMove از نوع CREDIT_CLOSE با مبلغ منفی
-                       (نصف مبلغ پرداختی برای هر شریک، تاریخ = paidAt)
+۱. ثبت فاکتور + dueDate برای مهلت مانده
+۲. تأیید ⟹ StockMove ورودی
+          + دو CapitalMove نوع CREDIT_OPEN به مبلغ کل total (نصف‌نصف، تاریخ invoiceDate)
+۳. هر پرداخت — چند ردیف مجاز است، مثلاً سه بار کشیدن کارت در سه کارتخوان فروشنده:
+      PaymentOut (مبلغ، روش، cardMask، paidByStakeholderId)
+      + دو CapitalMove نوع CREDIT_CLOSE منفی (نصف‌نصف، تاریخ paidAt)
+      + اگر paidByStakeholderId پر بود: CapitalMove نوع CONTRIBUTION برای همان شخص
+   ⚠️ هر سه در **یک** $transaction
+۴. مانده = total − Σ پرداخت‌ها. هیچ‌جا ذخیره نمی‌شود.
 ```
+
+اعتبارسنجی: مجموع پرداخت‌ها نباید از `total` بیشتر شود.
 
 ### ۵-۳. هزینهٔ جانبی
 
