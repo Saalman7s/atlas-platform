@@ -18,6 +18,8 @@ export interface ApplyStockMoveInput {
   invoiceId?: string | null
   salesReturnId?: string | null
   importBatchId?: string | null
+  /** فاز ۱۷: فاکتور خرید تأییدشده — لینک سند مبدأ در کاردکس */
+  purchaseInvoiceId?: string | null
   note?: string | null
   createdById: string
 }
@@ -40,6 +42,7 @@ export async function applyStockMove(tx: Tx, input: ApplyStockMoveInput): Promis
       invoiceId: input.invoiceId ?? null,
       salesReturnId: input.salesReturnId ?? null,
       importBatchId: input.importBatchId ?? null,
+      purchaseInvoiceId: input.purchaseInvoiceId ?? null,
       note: input.note ?? null,
       createdById: input.createdById,
     },

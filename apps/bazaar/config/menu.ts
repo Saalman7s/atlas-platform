@@ -44,6 +44,13 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'نمایشگاه‌ها', path: '/exhibitions', icon: 'calendar', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'exhibition', group: 'مالی' },
   { title: 'تسویه با پشتیبان', path: '/settlement', icon: 'receipt-square', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'sponsor', group: 'مالی' },
   { title: 'تسویه با تأمین‌کننده', path: '/settlement/suppliers', icon: 'wallet', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالی' },
+  // فاز ۱۷ (docs/bazaar/features/purchasing-costing-and-investors.md) — گام ۱، ۲ و ۴.
+  // ⚠️ هر سه فقط‌مدیرند (تلهٔ ۶-۸ سند): اپراتور صندوق نباید قیمت خرید، بدهی تأمین‌کننده،
+  // یا آوردهٔ شرکا را ببیند. `roles` این‌جا فقط منو را مخفی می‌کند؛ گیت واقعی سمت سرور
+  // است (هم در صفحه‌ها با redirect و هم روی همهٔ متدهای API با requireAdmin).
+  { title: 'فاکتورهای خرید', path: '/purchases', icon: 'purchase', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالی' },
+  { title: 'هزینه‌ها', path: '/expenses', icon: 'bill', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالی' },
+  { title: 'ذی‌نفعان و سرمایه', path: '/stakeholders', icon: 'user-square', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالی' },
   // ۱۴۰۵/۰۶/۱۴ به تصمیم سعید: ثبت مرجوعی برای اپراتور هم باز شد (roles حذف شد) — ولی
   // «ابطال فاکتور» داخل همین صفحه هنوز فقط‌مدیر است، سمت سرور (DELETE /api/invoices/[id])
   // و در خودِ صفحه (دکمه‌اش برای اپراتور مخفی است، نه فقط غیرفعال)
