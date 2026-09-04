@@ -41,7 +41,8 @@
     "db:generate:bazaar": "prisma generate --config prisma.config.bazaar.ts",
     "db:migrate:bazaar": "prisma migrate dev --config prisma.config.bazaar.ts --name",
     "db:push:bazaar": "prisma db push --config prisma.config.bazaar.ts",
-    "db:seed:bazaar": "tsx prisma/bazaar/seed.ts"
+    "db:seed:bazaar": "tsx prisma/bazaar/seed.ts",
+    "db:add-tenant:bazaar": "tsx prisma/bazaar/add-tenant.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "*",
