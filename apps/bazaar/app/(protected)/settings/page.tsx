@@ -21,6 +21,7 @@ import {
   ToolbarTitle,
 } from '@atlas/ui'
 import { SalesPeriodCard } from './components/sales-period-card'
+import { DefaultProductCard } from './components/default-product-card'
 import { useStoreSettings } from '@/providers/store-settings-provider'
 import { DEFAULT_RECEIPT_FOOTER, roundCash } from '@/lib/store-settings'
 import { formatToman } from '../products/lib/format'
@@ -37,6 +38,8 @@ interface FormValues {
   featureExhibition: boolean
   cashRoundingStep: string
   activeExhibitionId: string | null
+  defaultCategoryId: string | null
+  defaultSupplierId: string | null
 }
 
 const ROUNDING_OPTIONS = [0, 500, 1000, 5000]
@@ -56,6 +59,8 @@ export default function SettingsPage() {
       featureExhibition: true,
       cashRoundingStep: '0',
       activeExhibitionId: null,
+      defaultCategoryId: null,
+      defaultSupplierId: null,
     },
   })
 
@@ -72,12 +77,16 @@ export default function SettingsPage() {
       featureExhibition: settings.featureExhibition,
       cashRoundingStep: String(settings.cashRoundingStep),
       activeExhibitionId: settings.activeExhibitionId,
+      defaultCategoryId: settings.defaultCategoryId,
+      defaultSupplierId: settings.defaultSupplierId,
     })
   }, [isLoading, settings, reset])
 
   const featureSponsor = watch('featureSponsor')
   const featureExhibition = watch('featureExhibition')
   const activeExhibitionId = watch('activeExhibitionId')
+  const defaultCategoryId = watch('defaultCategoryId')
+  const defaultSupplierId = watch('defaultSupplierId')
   const roundingStep = parseInt(watch('cashRoundingStep') || '0', 10) || 0
 
   const onSubmit = (values: FormValues) => {
@@ -91,6 +100,8 @@ export default function SettingsPage() {
       featureExhibition: values.featureExhibition,
       cashRoundingStep: parseInt(values.cashRoundingStep || '0', 10) || 0,
       activeExhibitionId: values.activeExhibitionId,
+      defaultCategoryId: values.defaultCategoryId,
+      defaultSupplierId: values.defaultSupplierId,
     }
     update.mutate(payload)
   }
@@ -109,7 +120,13 @@ export default function SettingsPage() {
       </Container>
 
       <Container>
-        <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4 lg:grid-cols-2 items-start">
+        <div className="grid gap-4 lg:grid-cols-2 items-start">
+          {/* `contents`: این <form> فقط برای group‌کردن register/handleSubmit است، در چیدمان
+              گرید خودش جعبه‌ای نمی‌سازد — بچه‌هایش مستقیم آیتم‌های همین گرید بیرونی‌اند. با
+              این کار «کارتخوان‌ها» (که عمداً بیرون از این فرم است، پایین‌تر توضیح داده شده)
+              می‌تواند به‌عنوان سومین آیتم گرید زیر ستون هویت فروشگاه بنشیند، بدون این‌که در
+              DOM داخل <form> باشد. */}
+          <form onSubmit={handleSubmit(onSubmit)} className="contents">
           {/* ─── هویت فروشگاه ─── */}
           <Card className="p-5 space-y-4">
             <CardHeader className="px-0 pt-0">
@@ -206,6 +223,13 @@ export default function SettingsPage() {
               )}
             </Card>
 
+            <DefaultProductCard
+              categoryId={defaultCategoryId}
+              onCategoryChange={(id) => setValue('defaultCategoryId', id, { shouldDirty: true })}
+              supplierId={defaultSupplierId}
+              onSupplierChange={(id) => setValue('defaultSupplierId', id, { shouldDirty: true })}
+            />
+
             {/* دورهٔ جاری فقط وقتی معنا دارد که ماژول نمایشگاه روشن باشد */}
             {featureExhibition && (
               <SalesPeriodCard
@@ -254,10 +278,12 @@ export default function SettingsPage() {
               </Button>
             </div>
           </div>
-        </form>
+          </form>
 
-        {/* فاز ۱۱ — بیرون از فرم بالا چون ذخیرهٔ خودش را دارد (فهرست است، نه یک فرم تکی) */}
-        <div className="mt-4 grid gap-4 lg:grid-cols-2 items-start">
+          {/* فاز ۱۱ — عمداً بیرون از <form> بالا (فهرست است، ذخیرهٔ خودش را دارد؛ نبود این
+              مرز یعنی مثلاً Enter توی فیلد «نام ترمینال» کل فرم تنظیمات را هم ثبت می‌کند).
+              با این حال، چون آن form با `contents` جعبه‌ای نمی‌سازد، این کارت همچنان سومین
+              آیتم همین گرید است و زیر ستون «هویت فروشگاه» می‌نشیند، نه زیر کل صفحه. */}
           <CardReaderTerminals />
         </div>
       </Container>

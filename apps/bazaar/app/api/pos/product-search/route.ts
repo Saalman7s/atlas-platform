@@ -16,9 +16,6 @@ import { jsonError, requireSession } from '@/lib/api-helpers'
 import { resolveItemDiscountPercent } from '@/lib/pricing/compute-sponsor-split'
 import { normalizeBarcode } from '@atlas/persian-text'
 
-/** سر نمایشگاه فهرست بلند کمکی نمی‌کند؛ ولی ۱۰ تا هم کم بود وقتی چند کالا نام مشابه دارند */
-const MAX_RESULTS = 25
-
 export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
@@ -57,8 +54,10 @@ export async function GET(req: NextRequest) {
       // فقط برای این‌که بدانیم بارکد دارد یا نه — کل ردیف‌ها لازم نیست
       barcodes: { select: { id: true }, take: 1 },
     },
+    // ۱۴۰۵/۰۶/۱۴ به تصمیم سعید: سقف ۲۵تایی قبلی برداشته شد — همهٔ نتایج برمی‌گردند و
+    // فهرست کشویی زیرِ فیلد جست‌وجو (BarcodeScannerInput) خودش اسکرول می‌شود
+    // (ScrollArea با max-h-72)، نه اینکه نتیجه‌ای بی‌صدا از فهرست بیفتد.
     orderBy: { name: 'asc' },
-    take: MAX_RESULTS,
   })
 
   const data = items.map((item) => ({

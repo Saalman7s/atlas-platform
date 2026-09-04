@@ -12,6 +12,7 @@ import type {
   ProductLookupResult,
 } from '../types'
 import { apiFetch } from '@/lib/api-fetch'
+import { isLookupKeyLength } from '@/lib/sponsor/member-key'
 
 export function useProductLookup() {
   return useMutation({
@@ -63,12 +64,14 @@ export function useBeneficiaryLookup(exhibitionId: string | null, sponsorCompany
       apiFetch<{ success: true; data: BeneficiaryLookupResult }>(
         `/api/sponsors/beneficiary-lookup?exhibitionId=${encodeURIComponent(exhibitionId!)}&sponsorCompanyId=${encodeURIComponent(sponsorCompanyId!)}&nationalId=${encodeURIComponent(nationalId)}`,
       ),
-    // ⚠️ فقط با کدِ کامل (۱۰ رقم) استعلام می‌شود، نه با هر کاراکتر (۱۴۰۵/۰۶/۱۲).
+    // ⚠️ فقط با کلیدِ کامل استعلام می‌شود، نه با هر کاراکتر (۱۴۰۵/۰۶/۱۲).
     // قبلاً هر کلید یک درخواست می‌فرستاد و کارت «اعتبار این کد ملی» با هر حرف
-    // ظاهر/ناپدید می‌شد — همان تکان‌خوردن کل UI که سعید گزارش داد. کد ملی همیشه
-    // ۱۰ رقمی است؛ کوتاه‌ترش هرگز نتیجه نمی‌داد، فقط ۴۰۴ می‌گرفت.
+    // ظاهر/ناپدید می‌شد — همان تکان‌خوردن کل UI که سعید گزارش داد.
+    //
+    // ۱۴۰۵/۰۶/۱۳: طول‌های مجاز دو تا شدند — کد ملی ۱۰رقمی یا شمارهٔ پرسنلی ۶رقمی
+    // (`isLookupKeyLength`). شرط قبلی `>= 10` بود و شمارهٔ پرسنلی هرگز استعلام نمی‌شد.
     enabled:
-      Boolean(exhibitionId) && Boolean(sponsorCompanyId) && nationalId.trim().length >= 10,
+      Boolean(exhibitionId) && Boolean(sponsorCompanyId) && isLookupKeyLength(nationalId),
     retry: false,
   })
 }

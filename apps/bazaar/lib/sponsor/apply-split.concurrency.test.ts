@@ -15,7 +15,10 @@ describe('applySponsorSplitAndConsume — تلهٔ هم‌زمانی سقف (ب�
   let organizationId: string
   let exhibitionId: string
   let sponsorCompanyId: string
-  const nationalId = `concurrency-test-${Date.now()}`
+  // ۱۴۰۵/۰۶/۱۳ — با آمدن سفیدلیست، این دیگر نمی‌تواند یک رشتهٔ دلخواه باشد: کلید باید
+  // ۱۰ رقم (کد ملی) یا ۶ رقم (شمارهٔ پرسنلی) باشد و صاحبش در SponsorMember موجود باشد،
+  // وگرنه تابع null برمی‌گرداند و تست هم‌زمانی چیزی را نمی‌سنجد.
+  const nationalId = '0069587412'
   const ceilingPerPerson = 5_000_000
   const companyPercent = 40
 
@@ -41,11 +44,22 @@ describe('applySponsorSplitAndConsume — تلهٔ هم‌زمانی سقف (ب�
     await db.sponsorAgreement.create({
       data: { organizationId, sponsorCompanyId, exhibitionId: null, companyPercent, ceilingPerPerson },
     })
+
+    await db.sponsorMember.create({
+      data: {
+        organizationId,
+        sponsorCompanyId,
+        nationalId,
+        fullName: 'شخص تست هم‌زمانی',
+        group: 'OFFICIAL',
+      },
+    })
   })
 
   afterAll(async () => {
     await db.invoice.deleteMany({ where: { organizationId } })
     await db.sponsorBeneficiary.deleteMany({ where: { organizationId } })
+    await db.sponsorMember.deleteMany({ where: { organizationId } })
     await db.sponsorAgreement.deleteMany({ where: { organizationId } })
     await db.sponsorCompany.deleteMany({ where: { organizationId } })
     await db.exhibition.deleteMany({ where: { organizationId } })

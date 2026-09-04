@@ -23,6 +23,8 @@ export interface SponsorSplitPreview {
     isLoading: boolean
     data: BeneficiaryLookupResult | null
   }
+  /** کلید کامل زده شده و استعلام گفته «عضو فهرست نیست» — کارت مشتری باید هشدار بدهد */
+  isIneligible: boolean
   /** سهم شرکت — ۰ یعنی این فروش از طرح استفاده نمی‌کند */
   sponsorAmount: number
   customerAmount: number
@@ -58,9 +60,14 @@ export function useSponsorSplit(params: {
       active,
       selected,
       lookup: { isLoading: lookupQuery.isLoading, data: beneficiary },
+      isIneligible: Boolean(beneficiary && !beneficiary.eligible),
     }
 
-    if (enabled && selected && trimmedNationalId && beneficiary) {
+    // ⚠️ `beneficiary.eligible` شرط تازهٔ سفیدلیست است (۱۴۰۵/۰۶/۱۳): پیش از این، وجودِ
+    // پاسخ استعلام کافی بود و چون آن مسیر برای هر کد ملی پاسخ می‌داد، عملاً همه سهم شرکت
+    // می‌گرفتند. حالا غیرعضو همان مسیر «بدون شرکت پشتیبان» را می‌رود — تخفیف دستهٔ کالا
+    // سر جایش می‌ماند و فقط سهم شرکت صفر می‌شود.
+    if (enabled && selected && trimmedNationalId && beneficiary?.eligible) {
       const split = computeSponsorSplit(
         {
           total: totals.total,

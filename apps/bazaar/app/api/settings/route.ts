@@ -53,6 +53,19 @@ const settingsUpdateSchema = z.object({
     .transform((v) => (v === '' ? null : v))
     .nullable()
     .optional(),
+  // پیش‌فرض ثبت محصول — رشتهٔ خالی (مقدار خالیِ <select>) هم به null تبدیل می‌شود
+  defaultCategoryId: z
+    .string()
+    .trim()
+    .transform((v) => (v === '' ? null : v))
+    .nullable()
+    .optional(),
+  defaultSupplierId: z
+    .string()
+    .trim()
+    .transform((v) => (v === '' ? null : v))
+    .nullable()
+    .optional(),
 })
 
 export async function PATCH(req: NextRequest) {
@@ -80,6 +93,22 @@ export async function PATCH(req: NextRequest) {
       select: { id: true },
     })
     if (!exhibition) return jsonError('نمایشگاه یافت نشد', 422)
+  }
+
+  // همان چک برای دسته‌بندی/تأمین‌کنندهٔ پیش‌فرض — باید مال همین سازمان باشند
+  if (parsed.data.defaultCategoryId) {
+    const category = await db.category.findFirst({
+      where: { id: parsed.data.defaultCategoryId, organizationId: user.organizationId },
+      select: { id: true },
+    })
+    if (!category) return jsonError('دسته‌بندی یافت نشد', 422)
+  }
+  if (parsed.data.defaultSupplierId) {
+    const supplier = await db.supplier.findFirst({
+      where: { id: parsed.data.defaultSupplierId, organizationId: user.organizationId },
+      select: { id: true },
+    })
+    if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 422)
   }
 
   const org = await db.organization.update({

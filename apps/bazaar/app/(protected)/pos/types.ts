@@ -49,7 +49,24 @@ export interface ActiveSponsorAgreement {
   ceilingPerPerson: number
 }
 
+/** چرا عضو مشمول نیست — تفکیک شده تا کارت مشتری پیام درست بدهد، نه یک پیام کلی. */
+export type IneligibleReason = 'INVALID_KEY' | 'NOT_IN_ROSTER'
+
+export interface BeneficiaryMember {
+  fullName: string
+  group: 'OFFICIAL' | 'DIRECT_CONTRACT' | 'CONTRACTOR'
+  groupLabel: string
+  matchedBy: 'NATIONAL_ID' | 'PERSONNEL_NO'
+  /** کامل، نه پوشیده — اپراتور باید موقع امضای فرم با کارت شخص تطبیق دهد */
+  nationalId: string | null
+  personnelNo: string | null
+}
+
 export interface BeneficiaryLookupResult {
+  /** عضو فهرست رسمی پرسنل شرکت هست یا نه — سهم شرکت فقط با true محاسبه می‌شود */
+  eligible: boolean
+  reason: IneligibleReason | null
+  member: BeneficiaryMember | null
   fullName: string | null
   usedCeiling: number
   remainingCeiling: number

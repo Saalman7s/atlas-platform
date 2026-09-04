@@ -9,6 +9,14 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   Badge,
   Button,
   Card,
@@ -33,7 +41,7 @@ import {
 import { ColumnDef, PaginationState, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import { toJalaliDateTime } from '@atlas/persian-date'
 import { formatToman } from '../../products/lib/format'
-import { useConfirmInvoice, useInvoiceList } from '../hooks/use-invoices'
+import { useCancelDraftInvoice, useConfirmInvoice, useInvoiceList } from '../hooks/use-invoices'
 import { PaymentDialog } from '../../pos/components/payment-dialog'
 import { paidAmount, type InvoiceListRow, type InvoiceStatus } from '../types'
 import type { InvoiceRow } from '../../pos/types'
@@ -78,8 +86,11 @@ export function InvoiceList() {
   const [status, setStatus] = useState<InvoiceStatus | null>(null)
 
   const confirm = useConfirmInvoice()
+  const cancelDraft = useCancelDraftInvoice()
   // فاکتوری که دیالوگ پرداختش باز است — همان دیالوگ صفحهٔ فروش، بدون نسخهٔ دوم
   const [paymentInvoice, setPaymentInvoice] = useState<InvoiceRow | null>(null)
+  // پیش‌فاکتوری که دیالوگ تأیید لغوش باز است
+  const [cancelTarget, setCancelTarget] = useState<InvoiceListRow | null>(null)
 
   const query = useInvoiceList({
     page: pageIndex + 1,
@@ -153,11 +164,12 @@ export function InvoiceList() {
     },
     {
       id: 'actions',
-      // ⚠️ جدول table-fixed است و پهنای پیش‌فرض هر ستون ۱۵۰px بود؛ سه دکمهٔ پیش‌فاکتور
-      // در آن جا نمی‌شدند و چون سلول overflow: visible دارد، روی ستون‌های «وضعیت» و
-      // «پرداخت» می‌افتادند. اندازه‌ها این‌جا صریح شدند تا هر ستون جای خودش را بگیرد.
-      // ۳۴۰ = مجموع سه دکمه (۲۹۶px) + گپ‌ها + padding افقی خودِ سلول
-      size: 340,
+      // ⚠️ جدول table-fixed است و پهنای پیش‌فرض هر ستون ۱۵۰px بود و چون سلول overflow:
+      // visible دارد، دکمه‌ها روی ستون‌های «وضعیت» و «پرداخت» می‌افتادند. اندازه این‌جا
+      // صریح شد. به درخواست سعید (۱۴۰۵/۰۶/۱۴) دکمه‌ها آیکونی‌اند، بدون متن — پس عرض لازم
+      // خیلی کمتر از حالت متنیِ قبلی است.
+      // ۱۷۰ = چهار دکمهٔ آیکونی (۱۱۲px) + گپ‌ها + padding افقی خودِ سلول
+      size: 170,
       header: () => null,
       cell: ({ row }) => (
         <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
@@ -167,8 +179,12 @@ export function InvoiceList() {
           {row.original.status === 'DRAFT' && (
             <>
               <Button
+                type="button"
                 variant="primary"
+                mode="icon"
                 size="sm"
+                aria-label="پرداخت"
+                title="پرداخت"
                 disabled={confirm.isPending}
                 onClick={async () => {
                   // پرداخت روی فاکتور تأییدشده ثبت می‌شود، پس اول تبدیل، بعد دیالوگ
@@ -176,21 +192,32 @@ export function InvoiceList() {
                   setPaymentInvoice(res.data)
                 }}
               >
-                <KeenIcon icon="dollar" className="me-1.5 size-3.5" />
-                پرداخت
+                <KeenIcon icon="dollar" className="size-3.5" />
               </Button>
               <Link href={`/pos?resume=${row.original.id}`}>
-                <Button variant="outline" size="sm">
-                  <KeenIcon icon="pencil" className="me-1.5 size-3.5" />
-                  اصلاح/ادامه خرید
+                <Button type="button" variant="outline" mode="icon" size="sm" aria-label="اصلاح/ادامه خرید" title="اصلاح/ادامه خرید">
+                  <KeenIcon icon="pencil" className="size-3.5" />
                 </Button>
               </Link>
+              {/* ۱۴۰۵/۰۶/۱۴ به تصمیم سعید: لغو پیش‌فاکتور برای اپراتور هم باز شد —
+                  همان مسیر امن discard که «ادامهٔ خرید» هم استفاده می‌کند (DRAFT بدون
+                  پرداخت/عارضه، پس حذف واقعی است، نه ابطال) */}
+              <Button
+                type="button"
+                variant="outline"
+                mode="icon"
+                size="sm"
+                aria-label="لغو پیش‌فاکتور"
+                title="لغو پیش‌فاکتور"
+                onClick={() => setCancelTarget(row.original)}
+              >
+                <KeenIcon icon="trash" className="size-3.5" />
+              </Button>
             </>
           )}
           <Link href={`/invoices/${row.original.id}/receipt`} target="_blank">
-            <Button variant="outline" size="sm">
-              <KeenIcon icon="printer" className="me-1.5 size-3.5" />
-              فیش
+            <Button type="button" variant="outline" mode="icon" size="sm" aria-label="فیش" title="فیش">
+              <KeenIcon icon="printer" className="size-3.5" />
             </Button>
           </Link>
         </div>
@@ -210,6 +237,28 @@ export function InvoiceList() {
 
   return (
     <>
+    <AlertDialog open={!!cancelTarget} onOpenChange={(open) => { if (!open) setCancelTarget(null) }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>لغو پیش‌فاکتور</AlertDialogTitle>
+          <AlertDialogDescription>
+            آیا از لغو پیش‌فاکتور شمارهٔ «{cancelTarget?.number}» مطمئن هستید؟ این پیش‌فاکتور
+            کامل حذف می‌شود و قابل بازگشت نیست.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>انصراف</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={async () => {
+              if (cancelTarget) await cancelDraft.mutateAsync(cancelTarget.id)
+              setCancelTarget(null)
+            }}
+          >
+            لغو پیش‌فاکتور
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
     <PaymentDialog
       invoice={paymentInvoice}
       open={Boolean(paymentInvoice)}

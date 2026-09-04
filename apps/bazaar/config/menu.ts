@@ -44,7 +44,10 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'نمایشگاه‌ها', path: '/exhibitions', icon: 'calendar', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'exhibition', group: 'مالی' },
   { title: 'تسویه با پشتیبان', path: '/settlement', icon: 'receipt-square', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'sponsor', group: 'مالی' },
   { title: 'تسویه با تأمین‌کننده', path: '/settlement/suppliers', icon: 'wallet', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالی' },
-  { title: 'مرجوعی و ابطال', path: '/returns', icon: 'arrow-circle-left', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'فروش' },
+  // ۱۴۰۵/۰۶/۱۴ به تصمیم سعید: ثبت مرجوعی برای اپراتور هم باز شد (roles حذف شد) — ولی
+  // «ابطال فاکتور» داخل همین صفحه هنوز فقط‌مدیر است، سمت سرور (DELETE /api/invoices/[id])
+  // و در خودِ صفحه (دکمه‌اش برای اپراتور مخفی است، نه فقط غیرفعال)
+  { title: 'مرجوعی و ابطال', path: '/returns', icon: 'arrow-circle-left', group: 'فروش' },
   { title: 'انبار', path: '/inventory', icon: 'archive', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   { title: 'فاکتورها', path: '/invoices', icon: 'document', primary: true },
   { title: 'کاربران', path: '/users', icon: 'people', roles: ['SUPER_ADMIN'], group: 'مدیریت' },

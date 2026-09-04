@@ -17,6 +17,9 @@ export interface StoreSettingsPayload {
   cashRoundingStep: number
   /** دورهٔ جاری فروش — null یعنی «فروش عادی» بدون شرکت پشتیبان */
   activeExhibitionId: string | null
+  /** پیش‌فرض ثبت محصول — null یعنی بدون پیش‌فرض */
+  defaultCategoryId: string | null
+  defaultSupplierId: string | null
 }
 
 export function useUpdateStoreSettings() {

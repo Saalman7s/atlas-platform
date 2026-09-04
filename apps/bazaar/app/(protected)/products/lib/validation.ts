@@ -23,7 +23,17 @@ const productScalarFields = {
   brandName: z.string().trim().nullable().optional(),
   unit: z.string().trim().nullable().optional(),
   trackInventory: z.boolean(),
-  stockQty: z.number().int('تعداد باید عدد صحیح باشد').min(0, 'تعداد نمی‌تواند منفی باشد').nullable(),
+  // ⚠️ عمداً بدون `.min(0)` این‌جا. وقتی trackInventory خاموش است این فیلد اصلاً در فرم
+  // دیده نمی‌شود (فرم به‌جایش سوییچ «موجود است» را نشان می‌دهد) — ولی مقدارش می‌تواند
+  // منفی باشد چون `applyStockMove` بی‌قید‌وشرط برای هر فروش آن را کم می‌کند، حتی برای
+  // کالاهایی که مدیریت موجودی‌شان خاموش است (lib/inventory/apply-stock-move.ts: «فروش
+  // هرگز به‌خاطر موجودی بلاک نمی‌شود... stockQty نهایی می‌تواند منفی شود، این خطا نیست»).
+  // اگر این‌جا `.min(0)` بماند، هر محصولی که این‌طور منفی شده برای همیشه غیرقابل‌ویرایش
+  // می‌شود: خطا روی فیلدی می‌نشیند که اصلاً رندر نمی‌شود، submit بی‌صدا رد می‌شود، و
+  // دکمهٔ ذخیره انگار هیچ کاری نمی‌کند (باگ واقعی، ۱۴۰۵/۰۶/۱۴ — گزارش سعید، تأیید شد
+  // روی پروداکشن با ۳۹ محصول دارای همین ترکیب). عدم‌منفی‌بودن فقط وقتی مهم است که
+  // trackInventory روشن باشد — همان‌جا در refine زیر چک می‌شود.
+  stockQty: z.number().int('تعداد باید عدد صحیح باشد').nullable(),
   isAvailable: z.boolean(),
 }
 
@@ -37,6 +47,10 @@ export const productFormSchema = z
   })
   .refine((data) => !data.trackInventory || data.stockQty !== null, {
     message: 'برای محصولات دارای مدیریت موجودی، تعداد الزامی است',
+    path: ['stockQty'],
+  })
+  .refine((data) => !data.trackInventory || (data.stockQty ?? 0) >= 0, {
+    message: 'تعداد نمی‌تواند منفی باشد',
     path: ['stockQty'],
   })
   .refine(
@@ -83,6 +97,10 @@ export const productApiSchema = z
   })
   .refine((data) => !data.trackInventory || data.stockQty !== null, {
     message: 'برای محصولات دارای مدیریت موجودی، تعداد الزامی است',
+    path: ['stockQty'],
+  })
+  .refine((data) => !data.trackInventory || (data.stockQty ?? 0) >= 0, {
+    message: 'تعداد نمی‌تواند منفی باشد',
     path: ['stockQty'],
   })
   .refine(

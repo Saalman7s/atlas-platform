@@ -16,6 +16,7 @@ import { CartItems } from './components/cart-items'
 import { PosTotals } from './components/pos-totals'
 import { SponsorPanel } from './components/sponsor-panel'
 import { PaymentDialog } from './components/payment-dialog'
+import { ProductFormSheet } from '../products/components/product-form-sheet'
 import { formatToman } from '../products/lib/format'
 import { useCart } from './hooks/use-cart'
 import {
@@ -59,6 +60,7 @@ function PosPageContent() {
   const [customerPhone, setCustomerPhone] = useState('')
   const [manualDiscount, setManualDiscount] = useState('')
   const [paymentInvoice, setPaymentInvoice] = useState<InvoiceRow | null>(null)
+  const [isCreateProductOpen, setIsCreateProductOpen] = useState(false)
   // هر بار زیاد شود فوکوس به فیلد بارکد برمی‌گردد — بعد از هر اسکن و بعد از بستن دیالوگ پرداخت
   const [refocusKey, setRefocusKey] = useState(0)
   const refocusBarcode = () => setRefocusKey((k) => k + 1)
@@ -290,14 +292,28 @@ function PosPageContent() {
                 کارت‌های اقلام داخل همان کارت می‌نشینند */}
             <Card>
               <CardHeader className="px-5 py-3">
-                <div className="w-full">
-                  <BarcodeScannerInput
-                    onScan={handleScan}
-                    onSelectProduct={addNoBarcodeItem}
-                    pending={lookup.isPending}
-                    errorMessage={scanError}
-                    refocusKey={refocusKey}
-                  />
+                <div className="flex items-start gap-2 w-full">
+                  <div className="grow">
+                    <BarcodeScannerInput
+                      onScan={handleScan}
+                      onSelectProduct={addNoBarcodeItem}
+                      pending={lookup.isPending}
+                      errorMessage={scanError}
+                      refocusKey={refocusKey}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    mode="icon"
+                    size="lg"
+                    className="h-12 w-12"
+                    aria-label="محصول جدید"
+                    title="محصول جدید"
+                    onClick={() => setIsCreateProductOpen(true)}
+                  >
+                    <KeenIcon icon="plus" className="size-4" />
+                  </Button>
                 </div>
               </CardHeader>
               <CardContent className="p-2.5 sm:p-4">
@@ -376,6 +392,15 @@ function PosPageContent() {
         onClose={() => {
           setPaymentInvoice(null)
           refocusBarcode()
+        }}
+      />
+
+      <ProductFormSheet
+        mode="new"
+        open={isCreateProductOpen}
+        onOpenChange={(open) => {
+          setIsCreateProductOpen(open)
+          if (!open) refocusBarcode()
         }}
       />
     </>

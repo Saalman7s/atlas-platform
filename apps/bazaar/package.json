@@ -12,11 +12,13 @@
     "rebuild:sponsor-ceiling": "tsx lib/sponsor/rebuild-used-ceiling.ts",
     "rebuild:stock-qty": "tsx lib/inventory/rebuild-stock-qty.ts",
     "test": "vitest run",
-    "migrate:sku": "tsx lib/migrate-sku-to-category-prefix.ts"
+    "migrate:sku": "tsx lib/migrate-sku-to-category-prefix.ts",
+    "import:sponsor-roster": "tsx lib/sponsor/import-roster.ts"
   },
   "dependencies": {
     "@atlas/auth": "workspace:*",
     "@atlas/database": "workspace:*",
+    "@atlas/excel-import": "workspace:*",
     "@atlas/persian-date": "workspace:*",
     "@atlas/persian-text": "workspace:*",
     "@atlas/ui": "workspace:*",
