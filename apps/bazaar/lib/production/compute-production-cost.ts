@@ -73,6 +73,74 @@ export function productionInputAmount(qty: number, unitCost: number): number {
 }
 
 /**
+ * ─── بازده خروجی (افزودهٔ ۱۴۰۵/۰۶/۱۵، سعید) ─────────────────────────────────────
+ *
+ * «گاهی یک محصول که بسته‌بندی می‌شود، آخرش کم می‌آید.»
+ *
+ * ⚠️ این محاسبه هیچ اثری بر **بها** ندارد و نباید داشته باشد. خروجی واقعی کل بهای
+ * ورودی‌ها را جذب می‌کند و بهای واحد خودبه‌خود بالا می‌رود — همان افت وزنی. مسئله فقط
+ * **دیده‌شدن** است: بدون این، دستهٔ تولیدی با ۹۵٪ بازده از دستهٔ ۶۰٪ قابل تشخیص نیست.
+ *
+ * 🔴 هیچ‌کدام از این اعداد ذخیره **نمی‌شوند** — همیشه از `expectedOutputQty` و
+ * `outputQty` مشتق می‌شوند. دو منبع حقیقت برای یک عدد همان تله‌ای است که در `stockQty`
+ * یک بار خورده‌ایم.
+ */
+export interface OutputYieldResult {
+  /** `expectedOutputQty − outputQty` — مثبت یعنی کمتر از انتظار درآمد */
+  varianceQty: number | null
+  /** `outputQty ÷ expectedOutputQty × 100`، گرد به یک رقم اعشار */
+  yieldPercent: number | null
+}
+
+/** آستانهٔ هشدار انحراف خروجی — درصد. هشدار می‌دهد، ولی **بلاک نمی‌کند**. */
+export const OUTPUT_VARIANCE_WARN_PERCENT = 10
+
+export function computeOutputYield(
+  outputQty: number,
+  expectedOutputQty: number | null | undefined,
+): OutputYieldResult {
+  // `null` یعنی «انتظار نامعلوم» — نه صفر، و نه «انحراف صفر». اگر این دو یکی گرفته
+  // شوند، هر تولیدی که کاربر انتظارش را ننوشته «۱۰۰٪ بازده» نشان می‌داد.
+  if (expectedOutputQty == null || expectedOutputQty <= 0) {
+    return { varianceQty: null, yieldPercent: null }
+  }
+  return {
+    varianceQty: expectedOutputQty - outputQty,
+    yieldPercent: Math.round((outputQty / expectedOutputQty) * 1000) / 10,
+  }
+}
+
+/**
+ * مقدار خروجی مورد انتظار از روی فرمول، **مقیاس‌خورده با ورودی‌های واقعی**.
+ *
+ * اگر فرمول می‌گوید «۱۰۰ کیلو کره ⟹ ۷۰ کیلو روغن» و کاربر ۵۰ کیلو مصرف کرده، انتظار
+ * ۳۵ کیلوست. نسبت از **کم‌ترین** نسبت ورودی‌ها گرفته می‌شود (محدودکننده)، نه میانگین:
+ * اگر یکی از سه ماده نصف فرمول ریخته شده، خروجی هم حداکثر نصف درمی‌آید.
+ *
+ * ⚠️ فقط **پیش‌فرض فرم** را پر می‌کند و قابل ویرایش است — فرمول تخمین است نه حقیقت.
+ */
+export function expectedOutputFromRecipe(
+  recipe: { outputQty: number; inputs: Array<{ productId: string; qty: number }> },
+  actualInputs: Array<{ productId: string; qty: number }>,
+): number | null {
+  if (recipe.outputQty <= 0 || recipe.inputs.length === 0) return null
+
+  const actualByProduct = new Map(actualInputs.map((i) => [i.productId, i.qty]))
+  let minRatio: number | null = null
+
+  for (const recipeInput of recipe.inputs) {
+    if (recipeInput.qty <= 0) continue
+    const actual = actualByProduct.get(recipeInput.productId)
+    // مادهٔ فرمول که اصلاً مصرف نشده: نسبت صفر است، نه «نادیده بگیر»
+    const ratio = (actual ?? 0) / recipeInput.qty
+    if (minRatio === null || ratio < minRatio) minRatio = ratio
+  }
+
+  if (minRatio === null || minRatio <= 0) return null
+  return Math.round(recipe.outputQty * minRatio)
+}
+
+/**
  * کمبود ورودی (تصمیم سعید: بلاک نکن، ثبت کن).
  *
  * تولید با موجودی ناکافی **مجاز** است — سازگار با تصمیم تثبیت‌شدهٔ بازار که فروش هم

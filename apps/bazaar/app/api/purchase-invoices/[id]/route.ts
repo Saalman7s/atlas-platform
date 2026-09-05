@@ -9,6 +9,12 @@ import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { startOfTehranDay } from '@/lib/reports/date-range'
 import { computePurchaseItems } from '@/lib/purchasing/compute-items'
+import {
+  EXPENSE_LINE_ERROR_MESSAGES,
+  ExpenseLineError,
+  reallocatePurchaseInvoiceExpenseLines,
+  replaceExpenseLines,
+} from '@/lib/costing/expense-lines'
 import { purchaseInvoiceUpdateSchema } from '../validation'
 
 async function loadInvoice(id: string, organizationId: string) {
@@ -29,6 +35,15 @@ async function loadInvoice(id: string, organizationId: string) {
         orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }],
       },
       createdBy: { select: { name: true } },
+      // فاز ۱۷ گام ۳ بخش الف — ردیف‌های هزینهٔ نوشته‌شده روی خودِ این فاکتور، با سهم
+      // سرشکن‌شدهٔ هر ردیف تا صفحه بتواند نشان دهد کدام قلم چقدر جذب کرده
+      expenseLines: {
+        include: {
+          expenseCategory: { select: { id: true, name: true, kind: true } },
+          allocations: { select: { purchaseInvoiceItemId: true, amount: true } },
+        },
+        orderBy: { id: 'asc' },
+      },
     },
   })
 }
@@ -61,7 +76,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { id } = await params
   const existing = await db.purchaseInvoice.findFirst({
     where: { id, organizationId },
-    select: { id: true, status: true, discount: true },
+    // invoiceDate/supplierId برای ردیف‌های هزینه لازم‌اند: ردیف هزینه هم‌تاریخ خودِ
+    // فاکتور ثبت می‌شود نه تاریخ ویرایش (تلهٔ ۶-۵ سند — تاریخ رویداد ≠ تاریخ ثبت).
+    select: { id: true, status: true, discount: true, invoiceDate: true, supplierId: true },
   })
   if (!existing) return jsonError('فاکتور خرید یافت نشد', 404)
   if (existing.status !== 'DRAFT') {
@@ -125,25 +142,58 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const computedItems = itemRows && !('error' in itemRows) ? itemRows.items : undefined
 
-  await db.$transaction(async (tx) => {
-    if (computedItems) {
-      await tx.purchaseInvoiceItem.deleteMany({ where: { purchaseInvoiceId: id } })
-    }
-    await tx.purchaseInvoice.update({
-      where: { id },
-      data: {
-        ...(data.supplierId ? { supplierId: data.supplierId } : {}),
-        ...(data.supplierNumber !== undefined
-          ? { supplierNumber: data.supplierNumber?.trim() || null }
-          : {}),
-        ...(invoiceDate ? { invoiceDate } : {}),
-        ...(dueDate !== undefined ? { dueDate } : {}),
-        ...(data.note !== undefined ? { note: data.note?.trim() || null } : {}),
-        ...(totals ?? {}),
-        ...(computedItems ? { items: { create: computedItems } } : {}),
-      },
+  try {
+    await db.$transaction(async (tx) => {
+      if (computedItems) {
+        await tx.purchaseInvoiceItem.deleteMany({ where: { purchaseInvoiceId: id } })
+      }
+      await tx.purchaseInvoice.update({
+        where: { id },
+        data: {
+          ...(data.supplierId ? { supplierId: data.supplierId } : {}),
+          ...(data.supplierNumber !== undefined
+            ? { supplierNumber: data.supplierNumber?.trim() || null }
+            : {}),
+          ...(invoiceDate ? { invoiceDate } : {}),
+          ...(dueDate !== undefined ? { dueDate } : {}),
+          ...(data.note !== undefined ? { note: data.note?.trim() || null } : {}),
+          ...(totals ?? {}),
+          ...(computedItems ? { items: { create: computedItems } } : {}),
+        },
+      })
+
+      // ─── فاز ۱۷ گام ۳ بخش الف ────────────────────────────────────────────────
+      // ⚠️ ترتیب مهم است: هر دو شاخه **بعد از** ساخت اقلام جدید اجرا می‌شوند، چون
+      // سرشکن به نسبت `netAmount` همان اقلام است.
+      if (data.expenseLines !== undefined) {
+        // فرم ردیف‌ها را فرستاده ⟹ مجموعهٔ قبلی کامل جایگزین می‌شود (آرایهٔ خالی =
+        // «همه را پاک کن»). `undefined` یعنی «دست نزن» و به شاخهٔ بعدی می‌رود.
+        await replaceExpenseLines(tx, {
+          organizationId,
+          source: { kind: 'PURCHASE_INVOICE', purchaseInvoiceId: id },
+          lines: data.expenseLines,
+          occurredAt: invoiceDate ?? existing.invoiceDate,
+          createdById: user.id,
+          supplierId: data.supplierId ?? existing.supplierId,
+        })
+      } else if (computedItems) {
+        // 🔴 اقلام عوض شدند ولی ردیف‌های هزینه نه — و همین‌جا یک باگ خاموش کمین کرده:
+        // اقلام قدیمی با `deleteMany` رفتند و هر `ExpenseAllocation` که به آن‌ها اشاره
+        // داشت با Cascade همراهشان. اگر دوباره ساخته نشود، ردیف هزینه سر جایش می‌ماند
+        // ولی `landedUnitCost` صفر برمی‌گردد و آن مبلغ **از بهای تمام‌شده غیب می‌شود**،
+        // بدون هیچ خطایی. دقیقاً همان کلاس باگی که این فاز باید ببندد.
+        await reallocatePurchaseInvoiceExpenseLines(tx, {
+          organizationId,
+          purchaseInvoiceId: id,
+        })
+      }
     })
-  })
+  } catch (err) {
+    if (err instanceof ExpenseLineError) {
+      return jsonError(EXPENSE_LINE_ERROR_MESSAGES[err.message] ?? 'ردیف هزینه نامعتبر است', 422)
+    }
+    throw err
+  }
 
   const invoice = await loadInvoice(id, organizationId)
   return NextResponse.json({ success: true, data: invoice })

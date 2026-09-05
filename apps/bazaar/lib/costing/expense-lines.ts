@@ -24,34 +24,32 @@
 import type { Prisma } from '@prisma/bazaar-client'
 import { splitProportional } from '@/lib/money/allocate'
 import { recomputeLandedCost } from '@/lib/costing/recompute-landed-cost'
+import {
+  DEFAULT_STAGE_FOR_SOURCE,
+  type ExpenseStage,
+  expenseKindForStage,
+} from '@/lib/costing/expense-stage'
 
 type Tx = Prisma.TransactionClient
 
-/**
- * پیش‌فرض‌ها به‌ازای نوع سند (جدول بخش الف تسک). این‌ها فقط **پیشنهاد فرم**اند —
- * کاربر می‌تواند حذفشان کند یا ردیف دلخواه اضافه کند.
- */
-export const DEFAULT_EXPENSE_LINE_NAMES = {
-  /** فاکتور خرید */
-  PURCHASE: ['حمل و نقل'],
-  /** تولید/فرآوری */
-  PRODUCTION: ['اجرت تولید'],
-  /** بسته‌بندی — سه ردیف، چون سعید صریحاً هر سه را جدا خواست نه یک عدد سرجمع */
-  PACKAGING: ['هزینهٔ بسته‌بندی', 'هزینهٔ ظرف', 'هزینهٔ لیبل'],
-} as const
-
-/** همهٔ نام‌های پیش‌فرض — برای seed کردن دسته‌ها سر اولین استفاده */
-export const ALL_DEFAULT_EXPENSE_LINE_NAMES: readonly string[] = [
-  ...DEFAULT_EXPENSE_LINE_NAMES.PURCHASE,
-  ...DEFAULT_EXPENSE_LINE_NAMES.PRODUCTION,
-  ...DEFAULT_EXPENSE_LINE_NAMES.PACKAGING,
-]
+// ⚠️ اصلاح ۱۴۰۵/۰۶/۱۵: پیش‌فرض ردیف‌ها دیگر یک **فهرست هاردکدِ نام** نیست. فرم هر سند
+// دسته‌های همان `stage` را پیشنهاد می‌دهد (`DEFAULT_STAGE_FOR_SOURCE` در
+// `lib/costing/expense-stage.ts`). تمیزتر است: سازمانی که دستهٔ دلخواه «هزینهٔ
+// سلفون‌کشی» با مرحلهٔ PACKAGING بسازد خودبه‌خود در فرم بسته‌بندی پیشنهاد می‌شود، بدون
+// آنکه کسی فهرست کد را به‌روز کند.
 
 export interface ExpenseLineInput {
   /** دستهٔ موجود. اگر خالی باشد `categoryName` استفاده می‌شود (ساخت «فیلد جدید») */
   expenseCategoryId?: string | null
   /** نام دستهٔ دلخواه — اگر نبود ساخته می‌شود. همان چیزی که «افزودن ردیف هزینه» می‌سازد */
   categoryName?: string | null
+  /**
+   * مرحلهٔ دستهٔ **تازه‌ساخته‌شده**. نبودنش یعنی مرحلهٔ طبیعی همان نوع سند
+   * (`DEFAULT_STAGE_FOR_SOURCE`). لازم است چون یک سند تولید می‌تواند هم ردیف
+   * PRODUCTION داشته باشد (اجرت) و هم PACKAGING (ظرف و لیبل) — همان سند «بسته‌بندی»
+   * که سعید توصیف کرد. روی دستهٔ **موجود** بی‌اثر است.
+   */
+  categoryStage?: ExpenseStage | null
   /** عنوان این ردیف روی این سند. خالی یعنی نام دسته */
   title?: string | null
   amount: number
@@ -65,17 +63,22 @@ export type ExpenseLineSource =
 /**
  * دستهٔ هزینه را پیدا یا می‌سازد.
  *
- * ⚠️ همیشه `PRODUCT_COST`: ردیف روی سند طبق تعریف وارد بهای تمام‌شده می‌شود. هزینهٔ دوره
- * (اجاره، حقوق، تبلیغات) روی فاکتور خرید یا سند تولید نوشته نمی‌شود و مسیر خودش را دارد.
+ * ⚠️ ردیف روی سند طبق تعریف وارد بهای تمام‌شده می‌شود، پس دسته‌اش باید `PRODUCT_COST`
+ * باشد — یعنی مرحله‌اش یکی از PURCHASE/PRODUCTION/PACKAGING. هزینهٔ دوره (اجاره، حقوق،
+ * تبلیغات، حمل فروش) روی فاکتور خرید یا سند تولید نوشته نمی‌شود و مسیر «سند هزینهٔ
+ * مستقل» را دارد.
  *
- * ⚠️ اگر دسته‌ای با همین نام از قبل هست ولی `PERIOD_COST` است، **ساکت** به
- * `PRODUCT_COST` تبدیل نمی‌شود — خطا می‌دهد. عوض‌کردن `kind` یک دسته یعنی همهٔ اسناد
- * تاریخیِ آن دسته معنایشان در گزارش سود عوض می‌شود.
+ * ⚠️ اگر دسته‌ای با همین نام از قبل هست ولی مرحله‌اش `PERIOD_COST` می‌دهد، **ساکت**
+ * تبدیل نمی‌شود — خطا می‌دهد. عوض‌کردن مرحلهٔ یک دسته یعنی معنای همهٔ اسناد تاریخیِ آن
+ * دسته در گزارش سود عوض می‌شود.
+ *
+ * دستهٔ تازه با `defaultStage` ساخته می‌شود — مرحلهٔ طبیعیِ همان نوع سند.
  */
 async function resolveExpenseCategory(
   tx: Tx,
   organizationId: string,
   line: ExpenseLineInput,
+  defaultStage: ExpenseStage,
 ): Promise<string> {
   if (line.expenseCategoryId) {
     const found = await tx.expenseCategory.findFirst({
@@ -100,8 +103,22 @@ async function resolveExpenseCategory(
     return existing.id
   }
 
+  // مرحلهٔ صریحِ ردیف بر پیش‌فرضِ نوع سند اولویت دارد — ولی فقط اگر PRODUCT_COST بدهد،
+  // چون این تابع فقط ردیف‌های روی سند را می‌سازد و آن‌ها طبق تعریف وارد بها می‌شوند.
+  const stage = line.categoryStage ?? defaultStage
+  if (expenseKindForStage(stage) !== 'PRODUCT_COST') {
+    throw new ExpenseLineError('CATEGORY_NOT_PRODUCT_COST')
+  }
+
+  // 🔴 `kind` هرگز مستقیم نوشته نمی‌شود — همیشه از `stage` مشتق می‌شود. دیتابیس هم با
+  // CHECK constraint همین را تضمین می‌کند، پس تناقض حتی با UPDATE دستی ممکن نیست.
   const created = await tx.expenseCategory.create({
-    data: { organizationId, name, kind: 'PRODUCT_COST' },
+    data: {
+      organizationId,
+      name,
+      stage,
+      kind: expenseKindForStage(stage),
+    },
     select: { id: true },
   })
   return created.id
@@ -153,7 +170,12 @@ export async function replaceExpenseLines(
   for (const line of lines) {
     if (line.amount <= 0) throw new ExpenseLineError('AMOUNT_NOT_POSITIVE')
 
-    const expenseCategoryId = await resolveExpenseCategory(tx, organizationId, line)
+    const expenseCategoryId = await resolveExpenseCategory(
+      tx,
+      organizationId,
+      line,
+      DEFAULT_STAGE_FOR_SOURCE[source.kind],
+    )
     const category = await tx.expenseCategory.findUniqueOrThrow({
       where: { id: expenseCategoryId },
       select: { name: true },
@@ -222,6 +244,70 @@ export async function replaceExpenseLines(
   }
 
   return { expenseTotal }
+}
+
+/**
+ * 🔴 سرشکن ردیف‌های هزینهٔ **موجود** یک فاکتور را دوباره می‌سازد، بدون تغییر خود ردیف‌ها.
+ *
+ * چرا لازم است: ویرایش فاکتور پیش‌نویس اقلامش را **حذف و از نو می‌سازد**
+ * (`deleteMany` + `create`). هر `ExpenseAllocation` که به آن اقلام اشاره داشت با
+ * `onDelete: Cascade` می‌رود — و اگر همان‌جا دوباره ساخته نشود، ردیف هزینه سر جایش
+ * می‌ماند ولی `landedUnitCost` صفر برمی‌گردد و آن مبلغ **از بهای تمام‌شده غیب می‌شود**،
+ * بدون هیچ خطایی. دقیقاً همان کلاس باگ خاموشی که این فاز باید ببندد.
+ *
+ * پس هر مسیری که اقلام یک فاکتور را عوض می‌کند، **باید** این را در همان تراکنش صدا بزند.
+ */
+export async function reallocatePurchaseInvoiceExpenseLines(
+  tx: Tx,
+  params: { organizationId: string; purchaseInvoiceId: string },
+): Promise<{ expenseTotal: number }> {
+  const { organizationId, purchaseInvoiceId } = params
+
+  const docs = await tx.expenseDoc.findMany({
+    where: { organizationId, sourcePurchaseInvoiceId: purchaseInvoiceId },
+    select: { id: true, amount: true },
+    orderBy: { id: 'asc' },
+  })
+  if (docs.length === 0) {
+    await recomputeLandedCost(tx, await currentItemIds(tx, purchaseInvoiceId))
+    return { expenseTotal: 0 }
+  }
+
+  const items = await tx.purchaseInvoiceItem.findMany({
+    where: { purchaseInvoiceId },
+    select: { id: true, netAmount: true },
+    orderBy: { id: 'asc' },
+  })
+  if (items.length === 0) throw new ExpenseLineError('NO_ITEMS')
+  const base = items.reduce((sum, i) => sum + i.netAmount, 0)
+  if (base <= 0) throw new ExpenseLineError('ZERO_BASE')
+
+  let expenseTotal = 0
+  for (const doc of docs) {
+    // سرشکن قدیمی ممکن است هنوز باشد (اگر اقلام عوض نشده بودند) — پاک و از نو، تا
+    // نتیجه به «آیا اقلام عوض شدند یا نه» وابسته نباشد.
+    await tx.expenseAllocation.deleteMany({ where: { expenseDocId: doc.id } })
+    const shares = splitProportional(doc.amount, items.map((i) => i.netAmount))
+    await tx.expenseAllocation.createMany({
+      data: items.map((item, i) => ({
+        expenseDocId: doc.id,
+        purchaseInvoiceItemId: item.id,
+        amount: shares[i]!,
+      })),
+    })
+    expenseTotal += doc.amount
+  }
+
+  await recomputeLandedCost(tx, items.map((i) => i.id))
+  return { expenseTotal }
+}
+
+async function currentItemIds(tx: Tx, purchaseInvoiceId: string): Promise<string[]> {
+  const items = await tx.purchaseInvoiceItem.findMany({
+    where: { purchaseInvoiceId },
+    select: { id: true },
+  })
+  return items.map((i) => i.id)
 }
 
 /** جمع ردیف‌های هزینهٔ یک سند — از دفتر خوانده می‌شود، نه از ورودی فرم. */

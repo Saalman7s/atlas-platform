@@ -10,6 +10,32 @@ export const purchaseItemInputSchema = z.object({
   discountAmount: z.number().int().min(0, 'تخفیف نمی‌تواند منفی باشد').optional(),
 })
 
+/**
+ * فاز ۱۷ گام ۳ بخش الف — ردیف هزینهٔ پویا روی خودِ فاکتور.
+ *
+ * پیش‌فرض این سند «حمل و نقل» است و کاربر می‌تواند ردیف دلخواه اضافه کند. هر ردیف یک
+ * `ExpenseDoc` با `kind = PRODUCT_COST` می‌شود که ۱۰۰٪ به همین فاکتور تخصیص می‌خورد —
+ * نه یک مکانیزم ذخیره‌سازی موازی (`lib/costing/expense-lines.ts`).
+ *
+ * `expenseCategoryId` برای دستهٔ موجود، `categoryName` برای «فیلد جدید». یکی از این دو
+ * باید بیاید؛ اعتبارسنجی دقیقش سمت سرور است چون به دیتابیس نیاز دارد.
+ */
+export const expenseLineInputSchema = z.object({
+  expenseCategoryId: z.string().trim().nullable().optional(),
+  categoryName: z.string().trim().max(120, 'نام ردیف هزینه بیش از حد بلند است').nullable().optional(),
+  /**
+   * مرحلهٔ دستهٔ تازه — فقط مرحله‌هایی که وارد بهای تمام‌شده می‌شوند. یک سند تولید
+   * می‌تواند هم‌زمان ردیف «اجرت» (PRODUCTION) و «ظرف»/«لیبل» (PACKAGING) داشته باشد.
+   */
+  categoryStage: z.enum(['PURCHASE', 'PRODUCTION', 'PACKAGING']).nullable().optional(),
+  title: z.string().trim().max(200).nullable().optional(),
+  amount: z
+    .number()
+    .int('مبلغ هزینه باید عدد صحیح باشد')
+    .min(1, 'مبلغ ردیف هزینه باید بزرگ‌تر از صفر باشد'),
+  note: z.string().trim().max(500).nullable().optional(),
+})
+
 export const purchaseInvoiceCreateSchema = z.object({
   supplierId: z.string().min(1, 'تأمین‌کننده الزامی است'),
   supplierNumber: z.string().trim().nullable().optional(),
@@ -24,6 +50,12 @@ export const purchaseInvoiceCreateSchema = z.object({
   discount: z.number().int().min(0, 'تخفیف نمی‌تواند منفی باشد').optional(),
   note: z.string().trim().nullable().optional(),
   items: z.array(purchaseItemInputSchema).min(1, 'حداقل یک قلم لازم است'),
+  /**
+   * ردیف‌های هزینهٔ روی خودِ این فاکتور. نبودنش یعنی «دست نزن»؛ آرایهٔ خالی یعنی
+   * «همه را پاک کن» — این دو عمداً فرق دارند، چون فرم ویرایش می‌تواند فقط اقلام را
+   * بفرستد بدون آنکه بخواهد ردیف‌های هزینه را دور بریزد.
+   */
+  expenseLines: z.array(expenseLineInputSchema).optional(),
 })
 
 export const purchaseInvoiceUpdateSchema = purchaseInvoiceCreateSchema.partial().extend({
