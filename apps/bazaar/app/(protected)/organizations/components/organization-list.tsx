@@ -63,7 +63,8 @@ export function OrganizationList() {
                         <div className="flex gap-1.5 flex-wrap">
                           {o.featureSponsor && <Badge variant="secondary" className="text-xs">شرکت پشتیبان</Badge>}
                           {o.featureExhibition && <Badge variant="secondary" className="text-xs">نمایشگاه</Badge>}
-                          {!o.featureSponsor && !o.featureExhibition && <span className="text-xs text-muted-foreground">—</span>}
+                          {o.featureCapital && <Badge variant="secondary" className="text-xs">سرمایه</Badge>}
+                          {!o.featureSponsor && !o.featureExhibition && !o.featureCapital && <span className="text-xs text-muted-foreground">—</span>}
                         </div>
                       </td>
                       <td className="px-5 py-3">

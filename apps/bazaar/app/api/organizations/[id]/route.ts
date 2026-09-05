@@ -11,6 +11,7 @@ const orgSelect = {
   isActive: true,
   featureSponsor: true,
   featureExhibition: true,
+  featureCapital: true,
   createdAt: true,
 } as const
 
@@ -19,6 +20,7 @@ const patchSchema = z.object({
   isActive: z.boolean().optional(),
   featureSponsor: z.boolean().optional(),
   featureExhibition: z.boolean().optional(),
+  featureCapital: z.boolean().optional(),
 })
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

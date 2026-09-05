@@ -23,6 +23,8 @@
 //   TENANT_ADMIN_NAME          نام نمایشی ادمین               (پیش‌فرض: مدیر <TENANT_NAME>)
 //   TENANT_FEATURE_SPONSOR     «1» یعنی طرح شرکت پشتیبان روشن (پیش‌فرض: خاموش)
 //   TENANT_FEATURE_EXHIBITION  «1» یعنی ماژول نمایشگاه روشن   (پیش‌فرض: خاموش)
+//   TENANT_FEATURE_CAPITAL     «1» یعنی ماژول سرمایه/ذی‌نفعان روشن (پیش‌فرض: خاموش) —
+//                              فقط برای سازمانی که واقعاً شریک/سرمایه‌گذار دارد
 //   TENANT_CATEGORY            نام دستهٔ اولیه                (پیش‌فرض: عمومی)
 //   TENANT_CATEGORY_PREFIX     پیشوند فارسی SKU دستهٔ اولیه   (پیش‌فرض: عمومی)
 //   TENANT_SUPPLIER            نام تأمین‌کنندهٔ اولیه          (پیش‌فرض: تأمین‌کنندهٔ عمومی)
@@ -46,6 +48,7 @@ const ADMIN_EMAIL = required('TENANT_ADMIN_EMAIL')
 const ADMIN_NAME = process.env.TENANT_ADMIN_NAME || `مدیر ${NAME}`
 const FEATURE_SPONSOR = process.env.TENANT_FEATURE_SPONSOR === '1'
 const FEATURE_EXHIBITION = process.env.TENANT_FEATURE_EXHIBITION === '1'
+const FEATURE_CAPITAL = process.env.TENANT_FEATURE_CAPITAL === '1'
 const CATEGORY = process.env.TENANT_CATEGORY || 'عمومی'
 const CATEGORY_PREFIX = process.env.TENANT_CATEGORY_PREFIX || 'عمومی'
 const SUPPLIER = process.env.TENANT_SUPPLIER || 'تأمین‌کنندهٔ عمومی'
@@ -68,6 +71,7 @@ async function main() {
       storeDisplayName: NAME,
       featureSponsor: FEATURE_SPONSOR,
       featureExhibition: FEATURE_EXHIBITION,
+      featureCapital: FEATURE_CAPITAL,
     },
   })
   console.log(`✅ سازمان: ${org.name} (${org.slug}) — ${org.id}`)

@@ -106,6 +106,19 @@ export async function POST(req: NextRequest) {
   if (Number.isNaN(paidAt.getTime())) return jsonError('تاریخ پرداخت نامعتبر است', 422)
 
   const stakeholderId = data.paidByStakeholderId?.trim() || null
+
+  // افزودهٔ ۱۴۰۵/۰۶/۱۵: بدون این چک، آوردهٔ نقدی (CONTRIBUTION) می‌توانست برای سازمانی
+  // ساخته شود که ماژول سرمایه‌اش را اصلاً روشن نکرده — چون خودِ وجود Stakeholder چک
+  // می‌شد نه فلگ featureCapital سازمان.
+  const organization = await db.organization.findUnique({
+    where: { id: organizationId },
+    select: { featureCapital: true },
+  })
+  if (!organization) return jsonError('سازمان یافت نشد', 404)
+  if (stakeholderId && !organization.featureCapital) {
+    return jsonError('این سازمان ماژول سرمایه را فعال نکرده است — آوردهٔ نقدی امکان‌پذیر نیست', 422)
+  }
+
   if (stakeholderId) {
     const stakeholder = await db.stakeholder.findFirst({
       where: { id: stakeholderId, organizationId },
@@ -196,7 +209,10 @@ export async function POST(req: NextRequest) {
       // می‌کند. بدون شرط «نوع فاکتور» — چون از اصلاح ۱۴۰۵/۰۶/۱۴ چنین نوعی وجود ندارد.
       // ⚠️ عمداً فقط برای فاکتور خرید، نه برای سند هزینه: قبض خدماتِ پرداخت‌نشده
       // آوردهٔ اعتباری تولید نمی‌کند (lib/capital/credit-moves.ts).
-      if (purchaseInvoiceId) {
+      // featureCapital هم اینجا چک می‌شود: سازمانی که ماژول سرمایه‌اش خاموش است هرگز
+      // CREDIT_OPEN نداشته، پس این فراخوانی عملاً no-op است — ولی صریح‌نویسی آن، این
+      // ثابت را همین‌جا هم مثل تأیید فاکتور مستند نگه می‌دارد.
+      if (purchaseInvoiceId && organization.featureCapital) {
         await closeCreditForPayment(tx, {
           organizationId,
           purchaseInvoiceId,

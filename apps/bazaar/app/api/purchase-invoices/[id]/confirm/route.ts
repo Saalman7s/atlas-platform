@@ -15,7 +15,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
-import { openCreditForInvoice } from '@/lib/capital/credit-moves'
+import { NoActivePartnersError, openCreditForInvoice } from '@/lib/capital/credit-moves'
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
@@ -32,6 +32,12 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     include: { items: { orderBy: { id: 'asc' } } },
   })
   if (!invoice) return jsonError('فاکتور خرید یافت نشد', 404)
+
+  const organization = await db.organization.findUnique({
+    where: { id: organizationId },
+    select: { featureCapital: true },
+  })
+  if (!organization) return jsonError('سازمان یافت نشد', 404)
   if (invoice.status === 'CONFIRMED') return jsonError('این فاکتور قبلاً تأیید شده است', 409)
   if (invoice.status !== 'DRAFT') return jsonError('فقط فاکتور پیش‌نویس قابل تأیید است', 409)
   if (invoice.items.length === 0) return jsonError('فاکتور بدون قلم قابل تأیید نیست', 422)
@@ -80,9 +86,16 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         total: invoice.total,
         invoiceDate: invoice.invoiceDate,
         createdById: user.id,
+        featureCapital: organization.featureCapital,
       })
     })
   } catch (err) {
+    if (err instanceof NoActivePartnersError) {
+      return jsonError(
+        'این سازمان ماژول سرمایه را روشن کرده ولی هیچ شریک فعالی ندارد — پیش از تأیید فاکتور، شریک را در «ذی‌نفعان و سرمایه» تعریف یا فعال کنید',
+        422,
+      )
+    }
     const message = (err as Error).message
     if (message === 'ALREADY_CONFIRMED') return jsonError('این فاکتور قبلاً تأیید شده است', 409)
     throw err

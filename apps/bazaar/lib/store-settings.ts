@@ -20,6 +20,8 @@ export interface StoreSettings {
   receiptLogoUrl: string | null
   featureSponsor: boolean
   featureExhibition: boolean
+  /** فاز ۱۷ — ماژول سرمایه و ذی‌نفعان. خاموش یعنی این فروشگاه شریک/سرمایه‌گذار ندارد */
+  featureCapital: boolean
   /** گرد کردن مبلغ نقدی به نزدیک‌ترین مضرب، تومان. ۰ = خاموش */
   cashRoundingStep: number
   /**
@@ -50,6 +52,7 @@ export const STORE_SETTINGS_SELECT = {
   receiptLogoUrl: true,
   featureSponsor: true,
   featureExhibition: true,
+  featureCapital: true,
   cashRoundingStep: true,
   activeExhibitionId: true,
   activeExhibition: { select: { title: true } },
@@ -68,6 +71,7 @@ type OrganizationSettingsRow = {
   receiptLogoUrl: string | null
   featureSponsor: boolean
   featureExhibition: boolean
+  featureCapital: boolean
   cashRoundingStep: number
   activeExhibitionId: string | null
   activeExhibition: { title: string } | null
@@ -87,6 +91,7 @@ export function toStoreSettings(org: OrganizationSettingsRow): StoreSettings {
     receiptLogoUrl: org.receiptLogoUrl,
     featureSponsor: org.featureSponsor,
     featureExhibition: org.featureExhibition,
+    featureCapital: org.featureCapital,
     cashRoundingStep: org.cashRoundingStep,
     activeExhibitionId: org.activeExhibitionId,
     activeExhibitionTitle: org.activeExhibition?.title ?? null,
@@ -110,6 +115,10 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   receiptLogoUrl: null,
   featureSponsor: true,
   featureExhibition: true,
+  // ⚠️ برخلاف دو ماژول بالا، پیش‌فرض عمداً خاموش است: اکثر نصب‌ها (تعاونی، لوازم‌التحریر
+  // نمونه) این ماژول را ندارند و نباید در آن چند صد میلی‌ثانیهٔ اول منوی «ذی‌نفعان و
+  // سرمایه» را ببینند و بعد ناپدید شود.
+  featureCapital: false,
   cashRoundingStep: 0,
   // ⚠️ پیش‌فرض «فروش عادی» است تا در آن چند صد میلی‌ثانیهٔ اول، فاکتوری به‌اشتباه
   // به نمایشگاه بسته نشود. مقدار واقعی به‌محض رسیدن تنظیمات جای این را می‌گیرد.

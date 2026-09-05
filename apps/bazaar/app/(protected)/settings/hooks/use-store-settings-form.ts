@@ -14,6 +14,7 @@ export interface StoreSettingsPayload {
   receiptLogoUrl: string | null
   featureSponsor: boolean
   featureExhibition: boolean
+  featureCapital: boolean
   cashRoundingStep: number
   /** دورهٔ جاری فروش — null یعنی «فروش عادی» بدون شرکت پشتیبان */
   activeExhibitionId: string | null

@@ -36,6 +36,7 @@ interface FormValues {
   receiptLogoUrl: string
   featureSponsor: boolean
   featureExhibition: boolean
+  featureCapital: boolean
   cashRoundingStep: string
   activeExhibitionId: string | null
   defaultCategoryId: string | null
@@ -57,6 +58,7 @@ export default function SettingsPage() {
       receiptLogoUrl: '',
       featureSponsor: true,
       featureExhibition: true,
+      featureCapital: false,
       cashRoundingStep: '0',
       activeExhibitionId: null,
       defaultCategoryId: null,
@@ -75,6 +77,7 @@ export default function SettingsPage() {
       receiptLogoUrl: settings.receiptLogoUrl ?? '',
       featureSponsor: settings.featureSponsor,
       featureExhibition: settings.featureExhibition,
+      featureCapital: settings.featureCapital,
       cashRoundingStep: String(settings.cashRoundingStep),
       activeExhibitionId: settings.activeExhibitionId,
       defaultCategoryId: settings.defaultCategoryId,
@@ -84,6 +87,7 @@ export default function SettingsPage() {
 
   const featureSponsor = watch('featureSponsor')
   const featureExhibition = watch('featureExhibition')
+  const featureCapital = watch('featureCapital')
   const activeExhibitionId = watch('activeExhibitionId')
   const defaultCategoryId = watch('defaultCategoryId')
   const defaultSupplierId = watch('defaultSupplierId')
@@ -98,6 +102,7 @@ export default function SettingsPage() {
       receiptLogoUrl: values.receiptLogoUrl.trim() || null,
       featureSponsor: values.featureSponsor,
       featureExhibition: values.featureExhibition,
+      featureCapital: values.featureCapital,
       cashRoundingStep: parseInt(values.cashRoundingStep || '0', 10) || 0,
       activeExhibitionId: values.activeExhibitionId,
       defaultCategoryId: values.defaultCategoryId,
@@ -221,6 +226,23 @@ export default function SettingsPage() {
                   فروشگاه ثابت است هر دو را خاموش کنید.
                 </p>
               )}
+
+              <div className="flex items-start justify-between gap-4 border-t border-border pt-4">
+                <div>
+                  <Label htmlFor="featureCapital" className="cursor-pointer">
+                    سرمایه و ذی‌نفعان
+                  </Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    شرکا/سرمایه‌گذاران و آوردهٔ اعتباری آن‌ها در خرید. فقط فروشگاهی که واقعاً
+                    شریک دارد این را روشن می‌کند — بدون شریک فعال، تأیید فاکتور خرید خطا می‌دهد.
+                  </p>
+                </div>
+                <Switch
+                  id="featureCapital"
+                  checked={featureCapital}
+                  onCheckedChange={(v) => setValue('featureCapital', v, { shouldDirty: true })}
+                />
+              </div>
             </Card>
 
             <DefaultProductCard
