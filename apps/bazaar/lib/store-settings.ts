@@ -9,6 +9,8 @@
 // این فایل «فقط داده و توابع خالص» است تا هم route handlerها و هم کامپوننت‌های سرور و
 // هم کلاینت بتوانند از آن استفاده کنند.
 
+import { DEFAULT_SELL_PRICING_SETTINGS } from '@/lib/pricing/pricing-settings'
+
 export interface StoreSettings {
   /** نام سازمان — همیشه هست */
   organizationName: string
@@ -24,6 +26,15 @@ export interface StoreSettings {
   featureCapital: boolean
   /** گرد کردن مبلغ نقدی به نزدیک‌ترین مضرب، تومان. ۰ = خاموش */
   cashRoundingStep: number
+  /**
+   * فاز ۱۷ بخش ج — قاعدهٔ قیمت فروش. تا دیروز این چهار عدد ثابت در کد بودند.
+   * پیش‌فرض‌ها **مو به مو** رفتار قبلی‌اند؛ دسته می‌تواند override کند
+   * (`lib/pricing/pricing-settings.ts`).
+   */
+  pricingMarkupPercent: number
+  pricingThreshold: number
+  pricingStepBelow: number
+  pricingStepAtOrAbove: number
   /**
    * دورهٔ جاری فروش. `null` = فروش عادی بدون شرکت پشتیبان؛ مقدار = آن نمایشگاه روی
    * هر فاکتور پیش‌فرض است و پنل پشتیبان خودکار فعال می‌شود.
@@ -54,6 +65,10 @@ export const STORE_SETTINGS_SELECT = {
   featureExhibition: true,
   featureCapital: true,
   cashRoundingStep: true,
+  pricingMarkupPercent: true,
+  pricingThreshold: true,
+  pricingStepBelow: true,
+  pricingStepAtOrAbove: true,
   activeExhibitionId: true,
   activeExhibition: { select: { title: true } },
   defaultCategoryId: true,
@@ -73,6 +88,10 @@ type OrganizationSettingsRow = {
   featureExhibition: boolean
   featureCapital: boolean
   cashRoundingStep: number
+  pricingMarkupPercent: number
+  pricingThreshold: number
+  pricingStepBelow: number
+  pricingStepAtOrAbove: number
   activeExhibitionId: string | null
   activeExhibition: { title: string } | null
   defaultCategoryId: string | null
@@ -93,6 +112,10 @@ export function toStoreSettings(org: OrganizationSettingsRow): StoreSettings {
     featureExhibition: org.featureExhibition,
     featureCapital: org.featureCapital,
     cashRoundingStep: org.cashRoundingStep,
+    pricingMarkupPercent: org.pricingMarkupPercent,
+    pricingThreshold: org.pricingThreshold,
+    pricingStepBelow: org.pricingStepBelow,
+    pricingStepAtOrAbove: org.pricingStepAtOrAbove,
     activeExhibitionId: org.activeExhibitionId,
     activeExhibitionTitle: org.activeExhibition?.title ?? null,
     defaultCategoryId: org.defaultCategoryId,
@@ -120,6 +143,13 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   // سرمایه» را ببینند و بعد ناپدید شود.
   featureCapital: false,
   cashRoundingStep: 0,
+  // ⚠️ همان اعداد تأییدشدهٔ ۱۴۰۵/۰۶/۰۶. اگر این پیش‌فرض کلاینت با پیش‌فرض سرور فرق کند،
+  // در آن چند صد میلی‌ثانیهٔ اول یک قیمت پیشنهادی **غلط** روی صفحه می‌نشیند و کاربر
+  // ممکن است همان را تأیید کند — پس عمداً از DEFAULT_SELL_PRICING_SETTINGS مشتق می‌شود.
+  pricingMarkupPercent: DEFAULT_SELL_PRICING_SETTINGS.markupPercent,
+  pricingThreshold: DEFAULT_SELL_PRICING_SETTINGS.threshold,
+  pricingStepBelow: DEFAULT_SELL_PRICING_SETTINGS.stepBelow,
+  pricingStepAtOrAbove: DEFAULT_SELL_PRICING_SETTINGS.stepAtOrAbove,
   // ⚠️ پیش‌فرض «فروش عادی» است تا در آن چند صد میلی‌ثانیهٔ اول، فاکتوری به‌اشتباه
   // به نمایشگاه بسته نشود. مقدار واقعی به‌محض رسیدن تنظیمات جای این را می‌گیرد.
   activeExhibitionId: null,

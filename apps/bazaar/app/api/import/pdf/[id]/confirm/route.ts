@@ -7,6 +7,7 @@ import { db } from '@/lib/db'
 import { generateSkuBatch } from '@/lib/generate-sku'
 import { matchProduct } from '@/lib/import/match-product'
 import { computeSellPrice } from '@/lib/pricing/compute-sell-price'
+import { resolvePricingForCategory } from '@/lib/pricing/resolve-pricing.server'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 import { computeRepresentativeUnitCost } from '@/lib/inventory/unpack-cost'
 import { jsonError, requireOrgId, requireSession, requireStaff } from '@/lib/api-helpers'
@@ -85,6 +86,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const applicableItems = batch.items.filter((item) => item.status !== 'PROBLEM')
 
+  // فاز ۱۷ بخش ج: قاعدهٔ قیمت دیگر ثابت در کد نیست — از سازمان با override دستهٔ همین
+  // بچ خوانده می‌شود. عمداً **بیرون** از $transaction: فقط خواندنِ تنظیمات است و
+  // نگه‌داشتن تراکنش برای دو کوئری بی‌ربط، قفل‌ها را بی‌دلیل طولانی می‌کند.
+  const pricingSettings = await resolvePricingForCategory(organizationId, batch.categoryId)
+
   try {
     const updated = await db.$transaction(async (tx) => {
       // مرحلهٔ ۱ — فقط تطبیق (بدون هیچ نوشتنی)، به‌ترتیب rowIndex.
@@ -137,7 +143,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
         if (resolution.kind === 'newFirst') {
           const { sku, skuSeq } = newSkus.shift()!
-          const sellPrice = priceOverrides[item.id] ?? computeSellPrice(purchaseUnitCost, null).sellPrice
+          const sellPrice =
+            priceOverrides[item.id] ??
+            computeSellPrice(purchaseUnitCost, null, pricingSettings).sellPrice
           // فاز ۱۰: stockQty با ۰ ساخته می‌شود و بلافاصله با applyStockMove اتمیک بالا می‌رود
           // تا از همان لحظهٔ تولد کالا، کش با کاردکس هم‌خوان باشد (نه یک مقدار اولیهٔ بی‌سند).
           const created = await tx.product.create({
@@ -151,6 +159,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
               supplierId: batch.supplierId,
               unit: item.unit,
               purchasePrice: purchaseUnitCost,
+              // فاز ۱۷: «آخرین بهای تمام‌شدهٔ شناخته‌شده». در این مسیر برابر خودِ قیمت
+              // خرید است چون import PDF سند هزینه و سرشکن ندارد — مسیر فاکتور خرید
+              // بعداً با landedUnitCost (شامل حمل و بسته‌بندی) بازنویسی‌اش می‌کند.
+              currentUnitCost: purchaseUnitCost,
               price: sellPrice,
               stockQty: 0,
               noBarcode: false,
@@ -189,11 +201,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           duplicateCount += 1
           productId = resolution.productId
           const existing = await tx.product.findUniqueOrThrow({ where: { id: productId } })
-          const sellPrice = priceOverrides[item.id] ?? computeSellPrice(purchaseUnitCost, existing).sellPrice
+          const sellPrice =
+            priceOverrides[item.id] ??
+            computeSellPrice(purchaseUnitCost, existing, pricingSettings).sellPrice
           await tx.product.update({
             where: { id: existing.id },
             data: {
               purchasePrice: purchaseUnitCost,
+              // ⚠️ همراه purchasePrice به‌روز می‌شود، وگرنه کالایی که قبلاً از فاکتور
+              // خرید بهای تمام‌شده گرفته و حالا دوباره import شده، یک عدد کهنه را به
+              // قیمت‌گذاری می‌داد.
+              currentUnitCost: purchaseUnitCost,
               unit: existing.unit ?? item.unit,
               ...(sellPrice !== null ? { price: sellPrice } : {}),
             },
