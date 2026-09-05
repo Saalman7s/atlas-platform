@@ -43,6 +43,20 @@ export interface CapitalMoveRow {
   stakeholder?: { id: string; name: string }
 }
 
+/**
+ * فاز ۱۷ گام ۳ بخش الف — ردیف هزینهٔ نوشته‌شده روی خودِ فاکتور.
+ *
+ * ⚠️ این یک جدول جدا نیست: هر ردیف یک `ExpenseDoc` با دستهٔ «هزینهٔ محصول» است که
+ * ۱۰۰٪ به همین فاکتور تخصیص خورده. پس در گزارش هزینه‌ها **دقیقاً یک بار** دیده می‌شود.
+ */
+export interface PurchaseExpenseLineRow {
+  id: string
+  title: string
+  amount: number
+  expenseCategory?: { id: string; name: string; kind: string }
+  allocations?: Array<{ purchaseInvoiceItemId: string | null; amount: number }>
+}
+
 export interface PurchaseInvoiceRow {
   id: string
   number: string
@@ -60,6 +74,7 @@ export interface PurchaseInvoiceRow {
   confirmedAt: string | null
   supplier?: { id: string; name: string }
   items: PurchaseItemRow[]
+  expenseLines?: PurchaseExpenseLineRow[]
   paymentsOut?: PaymentOutRow[]
   capitalMoves?: CapitalMoveRow[]
   createdBy?: { name: string }
@@ -80,6 +95,14 @@ export interface PurchaseItemPayload {
   discountAmount?: number
 }
 
+export interface PurchaseExpenseLinePayload {
+  expenseCategoryId?: string | null
+  categoryName?: string | null
+  categoryStage?: 'PURCHASE' | 'PRODUCTION' | 'PACKAGING' | null
+  title?: string | null
+  amount: number
+}
+
 export interface PurchasePayload {
   supplierId: string
   supplierNumber?: string | null
@@ -88,6 +111,11 @@ export interface PurchasePayload {
   discount?: number
   note?: string | null
   items: PurchaseItemPayload[]
+  /**
+   * ⚠️ نبودن (`undefined`) یعنی «دست نزن»، ولی آرایهٔ خالی یعنی «همه را پاک کن» —
+   * این دو عمداً فرق دارند و فرم همیشه آرایه می‌فرستد.
+   */
+  expenseLines?: PurchaseExpenseLinePayload[]
 }
 
 /**
@@ -98,4 +126,9 @@ export interface PurchasePayload {
  */
 export function paidOutAmount(row: PurchaseInvoiceRow): number {
   return (row.paymentsOut ?? []).reduce((sum, p) => sum + p.amount, 0)
+}
+
+/** جمع ردیف‌های هزینهٔ روی خودِ فاکتور — مشتق، هرگز ذخیره نمی‌شود */
+export function expenseLinesTotal(row: PurchaseInvoiceRow): number {
+  return (row.expenseLines ?? []).reduce((sum, l) => sum + l.amount, 0)
 }

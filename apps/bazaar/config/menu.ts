@@ -50,6 +50,11 @@ export const sidebarMenu: MenuItem[] = [
   // است (هم در صفحه‌ها با redirect و هم روی همهٔ متدهای API با requireAdmin).
   { title: 'فاکتورهای خرید', path: '/purchases', icon: 'purchase', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالی' },
   { title: 'هزینه‌ها', path: '/expenses', icon: 'bill', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالی' },
+  // فاز ۱۷ گام ۳ — تولید و بسته‌بندی. `roles` این‌جا فقط منو را مخفی می‌کند؛ گیت واقعی
+  // سمت سرور روی خودِ صفحه و همهٔ متدهای /api/production-orders است (تلهٔ ۶-۸ سند:
+  // بهای تمام‌شده دادهٔ مالی است و اپراتور صندوق نباید ببیند).
+  { title: 'تولید و بسته‌بندی', path: '/production', icon: 'some-files', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
+  { title: 'فرمول‌های تولید', path: '/recipes', icon: 'abstract-26', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   // فاز ۱۷ افزودهٔ ۱۴۰۵/۰۶/۱۵: فقط سازمانی که featureCapital را روشن کرده (یعنی واقعاً
   // شریک دارد) این را می‌بیند — نه هر سازمانی که فاکتور خرید ثبت می‌کند.
   { title: 'ذی‌نفعان و سرمایه', path: '/stakeholders', icon: 'user-square', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'capital', group: 'مالی' },
