@@ -38,6 +38,10 @@ interface FormValues {
   featureExhibition: boolean
   featureCapital: boolean
   cashRoundingStep: string
+  pricingMarkupPercent: string
+  pricingThreshold: string
+  pricingStepBelow: string
+  pricingStepAtOrAbove: string
   activeExhibitionId: string | null
   defaultCategoryId: string | null
   defaultSupplierId: string | null
@@ -60,6 +64,12 @@ export default function SettingsPage() {
       featureExhibition: true,
       featureCapital: false,
       cashRoundingStep: '0',
+      // همان اعداد تأییدشدهٔ ۱۴۰۵/۰۶/۰۶ — تا پیش از رسیدن تنظیمات سرور، فرم عدد
+      // متفاوتی نشان ندهد و کاربر به‌اشتباه ذخیره‌اش نکند.
+      pricingMarkupPercent: '160',
+      pricingThreshold: '100000',
+      pricingStepBelow: '5000',
+      pricingStepAtOrAbove: '10000',
       activeExhibitionId: null,
       defaultCategoryId: null,
       defaultSupplierId: null,
@@ -79,6 +89,10 @@ export default function SettingsPage() {
       featureExhibition: settings.featureExhibition,
       featureCapital: settings.featureCapital,
       cashRoundingStep: String(settings.cashRoundingStep),
+      pricingMarkupPercent: String(settings.pricingMarkupPercent),
+      pricingThreshold: String(settings.pricingThreshold),
+      pricingStepBelow: String(settings.pricingStepBelow),
+      pricingStepAtOrAbove: String(settings.pricingStepAtOrAbove),
       activeExhibitionId: settings.activeExhibitionId,
       defaultCategoryId: settings.defaultCategoryId,
       defaultSupplierId: settings.defaultSupplierId,
@@ -104,6 +118,13 @@ export default function SettingsPage() {
       featureExhibition: values.featureExhibition,
       featureCapital: values.featureCapital,
       cashRoundingStep: parseInt(values.cashRoundingStep || '0', 10) || 0,
+      // ⚠️ fallback عمداً روی **رشتهٔ خالی** است نه روی عدد صفر: فیلد خالی یعنی «همان
+      // پیش‌فرض»، ولی ۰ی که کاربر صریحاً تایپ کرده یک تصمیم معتبر است و باید بماند
+      // (ضریب صفر = فروش رایگان، پلهٔ صفر = گرد نکن).
+      pricingMarkupPercent: parseInt(values.pricingMarkupPercent || '160', 10),
+      pricingThreshold: parseInt(values.pricingThreshold || '100000', 10),
+      pricingStepBelow: parseInt(values.pricingStepBelow || '5000', 10),
+      pricingStepAtOrAbove: parseInt(values.pricingStepAtOrAbove || '10000', 10),
       activeExhibitionId: values.activeExhibitionId,
       defaultCategoryId: values.defaultCategoryId,
       defaultSupplierId: values.defaultSupplierId,
@@ -292,6 +313,64 @@ export default function SettingsPage() {
                   </p>
                 )}
               </div>
+            </Card>
+
+            {/* ─── فاز ۱۷ بخش ج: قاعدهٔ قیمت فروش ───────────────────────────── */}
+            <Card className="p-5 space-y-4">
+              <CardHeader className="px-0 pt-0">
+                <CardTitle>قاعدهٔ قیمت فروش</CardTitle>
+              </CardHeader>
+
+              <p className="text-xs text-muted-foreground">
+                قیمت پیشنهادی = گرد کردن به پایینِ (بهای تمام‌شده × ضریب). واحد گرد کردن به این
+                بستگی دارد که بهای تمام‌شده زیر آستانه باشد یا روی آن. این اعداد فقط{' '}
+                <span className="font-medium">پیشنهاد</span> می‌سازند — قیمتی که دستی ثبت شده هرگز
+                بازنویسی نمی‌شود.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pricingMarkupPercent">ضریب (درصد)</Label>
+                  <Input
+                    id="pricingMarkupPercent"
+                    type="number"
+                    min="0"
+                    max="1000"
+                    {...register('pricingMarkupPercent')}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    ۱۶۰ یعنی ۱.۶ برابر بهای تمام‌شده.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="pricingThreshold">آستانه (تومان)</Label>
+                  <Input id="pricingThreshold" type="number" min="0" {...register('pricingThreshold')} />
+                  <p className="text-xs text-muted-foreground">
+                    روی <span className="font-medium">بهای تمام‌شده</span> سنجیده می‌شود، نه قیمت فروش.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="pricingStepBelow">پلهٔ گرد کردن زیر آستانه (تومان)</Label>
+                  <Input id="pricingStepBelow" type="number" min="0" {...register('pricingStepBelow')} />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="pricingStepAtOrAbove">پلهٔ گرد کردن روی آستانه (تومان)</Label>
+                  <Input
+                    id="pricingStepAtOrAbove"
+                    type="number"
+                    min="0"
+                    {...register('pricingStepAtOrAbove')}
+                  />
+                </div>
+              </div>
+
+              <p className="text-xs text-muted-foreground">
+                هر دسته‌بندی می‌تواند این اعداد را برای خودش بازنویسی کند (صفحهٔ «دسته‌بندی‌ها»).
+                دسته‌ای که چیزی تنظیم نکند از همین‌جا ارث می‌برد.
+              </p>
             </Card>
 
             <div className="flex justify-end">

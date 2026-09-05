@@ -16,6 +16,11 @@ export interface StoreSettingsPayload {
   featureExhibition: boolean
   featureCapital: boolean
   cashRoundingStep: number
+  /** فاز ۱۷ بخش ج — قاعدهٔ قیمت فروش. ضریب به **درصد** است: ۱۶۰ یعنی ۱.۶ برابر. */
+  pricingMarkupPercent: number
+  pricingThreshold: number
+  pricingStepBelow: number
+  pricingStepAtOrAbove: number
   /** دورهٔ جاری فروش — null یعنی «فروش عادی» بدون شرکت پشتیبان */
   activeExhibitionId: string | null
   /** پیش‌فرض ثبت محصول — null یعنی بدون پیش‌فرض */

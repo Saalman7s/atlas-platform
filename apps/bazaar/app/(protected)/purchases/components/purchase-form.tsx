@@ -29,9 +29,17 @@ import {
   Textarea,
 } from '@atlas/ui'
 import { apiFetch } from '@/lib/api-fetch'
+import {
+  ExpenseLinesEditor,
+  type ExpenseLineDraft,
+  type ProductCostStage,
+} from '@/components/expense-lines-editor'
 import { formatToman, parseTomanInput } from '../../products/lib/format'
 import { useCreatePurchase, useSuppliers, useUpdatePurchase } from '../hooks/use-purchases'
 import type { PurchaseInvoiceRow } from '../types'
+
+/** فاکتور خرید فقط ردیف‌های مرحلهٔ «خرید» می‌گیرد — حمل ورودی، گمرک، تخلیه */
+const PURCHASE_STAGES: readonly ProductCostStage[] = ['PURCHASE']
 
 interface DraftItem {
   key: string
@@ -80,6 +88,17 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
         qty: item.qty,
         unitPrice: item.unitPrice,
         discountAmount: item.discountAmount,
+      })) ?? [],
+  )
+
+  const [expenseLines, setExpenseLines] = useState<ExpenseLineDraft[]>(
+    () =>
+      invoice?.expenseLines?.map((l) => ({
+        key: l.id,
+        expenseCategoryId: l.expenseCategory?.id ?? null,
+        categoryName: '',
+        categoryStage: 'PURCHASE' as ProductCostStage,
+        amount: l.amount,
       })) ?? [],
   )
 
@@ -171,6 +190,17 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
         unitPrice: i.unitPrice,
         discountAmount: i.discountAmount,
       })),
+      // ⚠️ همیشه فرستاده می‌شود (حتی آرایهٔ خالی): سرور `undefined` را «دست نزن» و
+      // آرایهٔ خالی را «همه را پاک کن» تفسیر می‌کند. چون این فرم کل مجموعه را در دست
+      // دارد، حذف آخرین ردیف باید واقعاً حذفش کند.
+      expenseLines: expenseLines
+        .filter((l) => l.amount > 0)
+        .map((l) => ({
+          expenseCategoryId: l.expenseCategoryId,
+          categoryName: l.expenseCategoryId ? null : l.categoryName.trim() || null,
+          categoryStage: l.expenseCategoryId ? null : l.categoryStage,
+          amount: l.amount,
+        })),
     }
     if (invoice) {
       await updateMutation.mutateAsync({ id: invoice.id, ...payload })
@@ -351,6 +381,16 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
             )}
           </CardContent>
         </Card>
+
+        {/* فاز ۱۷ گام ۳ بخش الف — هزینه‌ای که روی خودِ فاکتور نوشته (کرایهٔ حملی که
+            فروشنده در فاکتورش آورده). فرستادن کاربر به فرم «هزینهٔ جدید» برای عددی که
+            جلوی چشمش روی کاغذ است، UX بدی بود. */}
+        <ExpenseLinesEditor
+          lines={expenseLines}
+          onChange={setExpenseLines}
+          stages={PURCHASE_STAGES}
+          baseAmount={totals.total}
+        />
       </div>
 
       <div className="space-y-5">
