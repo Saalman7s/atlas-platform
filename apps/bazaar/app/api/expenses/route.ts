@@ -62,6 +62,13 @@ export async function GET(req: NextRequest) {
         paymentsOut: { select: { id: true, amount: true } },
         createdBy: { select: { name: true } },
         _count: { select: { allocations: true } },
+        // فاز ۱۷ گام ۳: ردیف‌های هزینهٔ روی سند هم `ExpenseDoc`‌اند و باید در همین فهرست
+        // دیده شوند — همان ناوردای «دقیقاً یک بار شمرده می‌شوند». ولی باید **برچسب
+        // مبدأ** بخورند وگرنه مدیر نمی‌فهمد چرا یک «حمل و نقل» که خودش ثبت نکرده این‌جاست.
+        sourcePurchaseInvoice: { select: { id: true, number: true } },
+        sourceProductionOrder: {
+          select: { id: true, outputProduct: { select: { name: true } } },
+        },
       },
       orderBy: [{ occurredAt: 'desc' }, { createdAt: 'desc' }],
       skip: (page - 1) * limit,
