@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  computeOutputYield,
   computeProductionCost,
   computeShortage,
+  expectedOutputFromRecipe,
   productionInputAmount,
 } from './compute-production-cost'
 
@@ -135,5 +137,89 @@ describe('computeShortage — کمبود ورودی', () => {
     // null یعنی «موجودی برایش معنا ندارد»، نه «موجودی صفر است». یکی‌گرفتنشان یعنی
     // دفتر مغایرت فاز ۱۹ پر از نویز می‌شد.
     expect(computeShortage(100, null)).toBe(0)
+  })
+})
+
+describe('computeOutputYield — ضایعات خروجی (افزودهٔ ۱۴۰۵/۰۶/۱۵)', () => {
+  it('خروجی کمتر از انتظار ⟹ انحراف مثبت و بازده زیر ۱۰۰', () => {
+    const r = computeOutputYield(190, 200)
+    expect(r.varianceQty).toBe(10)
+    expect(r.yieldPercent).toBe(95)
+  })
+
+  it('خروجی بیشتر از انتظار ⟹ انحراف منفی', () => {
+    const r = computeOutputYield(210, 200)
+    expect(r.varianceQty).toBe(-10)
+    expect(r.yieldPercent).toBe(105)
+  })
+
+  it('بازده به یک رقم اعشار گرد می‌شود', () => {
+    expect(computeOutputYield(2, 3).yieldPercent).toBe(66.7)
+  })
+
+  it('🔴 انتظار نامعلوم با «انحراف صفر» یکی نیست', () => {
+    // اگر این دو یکی گرفته شوند، هر تولیدی که کاربر انتظارش را ننوشته «۱۰۰٪ بازده»
+    // نشان می‌داد و گزارش بازده بی‌معنا می‌شد.
+    expect(computeOutputYield(190, null)).toEqual({ varianceQty: null, yieldPercent: null })
+    expect(computeOutputYield(190, undefined)).toEqual({ varianceQty: null, yieldPercent: null })
+    expect(computeOutputYield(190, 0)).toEqual({ varianceQty: null, yieldPercent: null })
+  })
+
+  it('انحراف ذخیره نمی‌شود — همیشه از همین دو عدد مشتق است', () => {
+    // ناوردا: خروجی + انحراف = انتظار. اگر جایی ستون شود، این می‌تواند بشکند.
+    for (const [actual, expected] of [[190, 200], [70, 100], [301, 300]] as const) {
+      const r = computeOutputYield(actual, expected)
+      expect(actual + r.varianceQty!).toBe(expected)
+    }
+  })
+})
+
+describe('expectedOutputFromRecipe — مقیاس فرمول با ورودی واقعی', () => {
+  const recipe = {
+    outputQty: 70,
+    inputs: [{ productId: 'کره', qty: 100 }],
+  }
+
+  it('مصرف کامل فرمول ⟹ همان خروجی فرمول', () => {
+    expect(expectedOutputFromRecipe(recipe, [{ productId: 'کره', qty: 100 }])).toBe(70)
+  })
+
+  it('نصف مصرف ⟹ نصف خروجی', () => {
+    expect(expectedOutputFromRecipe(recipe, [{ productId: 'کره', qty: 50 }])).toBe(35)
+  })
+
+  it('🔴 نسبت از کم‌ترین ورودی گرفته می‌شود، نه میانگین', () => {
+    // سه‌شیره: اگر یکی از سه ماده نصف فرمول ریخته شده، خروجی هم حداکثر نصف درمی‌آید.
+    // با میانگین، انتظار بیش از حد خوش‌بینانه می‌شد و هر تولیدی «کم‌بازده» نشان می‌داد.
+    const threeInput = {
+      outputQty: 100,
+      inputs: [
+        { productId: 'انگور', qty: 30 },
+        { productId: 'توت', qty: 20 },
+        { productId: 'خرما', qty: 50 },
+      ],
+    }
+    const actual = [
+      { productId: 'انگور', qty: 30 }, // نسبت ۱
+      { productId: 'توت', qty: 10 }, // نسبت ۰.۵  ← محدودکننده
+      { productId: 'خرما', qty: 50 }, // نسبت ۱
+    ]
+    expect(expectedOutputFromRecipe(threeInput, actual)).toBe(50)
+  })
+
+  it('مادهٔ فرمول که اصلاً مصرف نشده ⟹ نسبت صفر، نه «نادیده بگیر»', () => {
+    const twoInput = {
+      outputQty: 100,
+      inputs: [
+        { productId: 'الف', qty: 10 },
+        { productId: 'ب', qty: 10 },
+      ],
+    }
+    expect(expectedOutputFromRecipe(twoInput, [{ productId: 'الف', qty: 10 }])).toBeNull()
+  })
+
+  it('فرمول بی‌معنا ⟹ null، نه صفر', () => {
+    expect(expectedOutputFromRecipe({ outputQty: 0, inputs: [] }, [])).toBeNull()
+    expect(expectedOutputFromRecipe({ outputQty: 70, inputs: [] }, [])).toBeNull()
   })
 })

@@ -8,6 +8,11 @@ import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { startOfTehranDay } from '@/lib/reports/date-range'
 import { computePurchaseItems } from '@/lib/purchasing/compute-items'
+import {
+  EXPENSE_LINE_ERROR_MESSAGES,
+  ExpenseLineError,
+  replaceExpenseLines,
+} from '@/lib/costing/expense-lines'
 import { purchaseInvoiceCreateSchema, purchaseInvoiceStatusValues } from './validation'
 
 const MAX_ATTEMPTS = 5
@@ -154,7 +159,7 @@ export async function POST(req: NextRequest) {
         `
         const number = String(Number(rows[0]?.max ?? 0) + 1)
 
-        return tx.purchaseInvoice.create({
+        const created = await tx.purchaseInvoice.create({
           data: {
             organizationId,
             supplierId: data.supplierId,
@@ -170,12 +175,44 @@ export async function POST(req: NextRequest) {
             createdById: user.id,
             items: { create: computed.items },
           },
-          include: { items: true, supplier: { select: { id: true, name: true } } },
+          select: { id: true },
+        })
+
+        // فاز ۱۷ گام ۳ بخش الف — ردیف‌های هزینهٔ روی خودِ فاکتور، **در همان تراکنش**.
+        // اگر جدا بود، یک خطای وسط کار یعنی فاکتوری با اقلام ولی بدون هزینهٔ حملی که
+        // کاربر وارد کرده بود؛ و چون `landedUnitCost` ستون ذخیره‌شده است، آن کسری تا
+        // ابد در بهای تمام‌شده می‌ماند.
+        //
+        // ⚠️ عمداً **بعد از** ساخت اقلام: سرشکن به نسبت `netAmount` آن‌ها انجام می‌شود.
+        if (data.expenseLines?.length) {
+          await replaceExpenseLines(tx, {
+            organizationId,
+            source: { kind: 'PURCHASE_INVOICE', purchaseInvoiceId: created.id },
+            lines: data.expenseLines,
+            occurredAt: invoiceDate, // تلهٔ ۶-۵: تاریخ رویداد، نه تاریخ ثبت
+            createdById: user.id,
+            supplierId: data.supplierId,
+          })
+        }
+
+        return tx.purchaseInvoice.findUniqueOrThrow({
+          where: { id: created.id },
+          include: {
+            items: true,
+            supplier: { select: { id: true, name: true } },
+            expenseLines: {
+              include: { expenseCategory: { select: { id: true, name: true } } },
+              orderBy: { id: 'asc' },
+            },
+          },
         })
       })
 
       return NextResponse.json({ success: true, data: invoice }, { status: 201 })
     } catch (err) {
+      if (err instanceof ExpenseLineError) {
+        return jsonError(EXPENSE_LINE_ERROR_MESSAGES[err.message] ?? 'ردیف هزینه نامعتبر است', 422)
+      }
       const code = (err as { code?: string }).code
       if (code === 'P2002') {
         lastConflict = err
