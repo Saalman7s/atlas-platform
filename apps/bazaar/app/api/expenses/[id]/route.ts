@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { recomputeLandedCost } from '@/lib/costing/recompute-landed-cost'
+import { recomputeProductionCost } from '@/lib/production/recompute-production-cost'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
@@ -40,6 +41,16 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
               product: { select: { id: true, name: true } },
             },
           },
+          // فاز ۱۷ گام ۳: هدف سرشکن می‌تواند یک سند تولید هم باشد
+          productionOrder: {
+            select: {
+              id: true,
+              outputQty: true,
+              totalCost: true,
+              outputUnitCost: true,
+              outputProduct: { select: { id: true, name: true } },
+            },
+          },
         },
       },
     },
@@ -63,23 +74,59 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     where: { id, organizationId },
     select: {
       id: true,
-      allocations: { select: { purchaseInvoiceItemId: true } },
+      allocations: { select: { purchaseInvoiceItemId: true, productionOrderId: true } },
       _count: { select: { paymentsOut: true } },
+      // فاز ۱۷ گام ۳: ردیف هزینهٔ «متعلق به سند» از همین‌جا هم قابل حذف است، ولی
+      // مالکش باید بداند — وگرنه فرم آن سند ردیفی را نشان می‌داد که دیگر وجود ندارد.
+      sourcePurchaseInvoiceId: true,
+      sourceProductionOrderId: true,
     },
   })
   if (!doc) return jsonError('سند هزینه یافت نشد', 404)
   if (doc._count.paymentsOut > 0) {
     return jsonError('این هزینه پرداخت ثبت‌شده دارد — اول پرداخت‌ها را بررسی کنید', 409)
   }
+  // ⚠️ ردیف هزینهٔ «متعلق به سند» فقط از روی خودِ آن سند ویرایش/حذف می‌شود. حذفش از
+  // این‌جا از نظر داده بی‌خطر بود (Cascade + بازمحاسبه در همین تراکنش)، ولی از نظر
+  // کاربر گیج‌کننده است: فرم فاکتور/تولید کل مجموعهٔ ردیف‌ها را **جایگزین** می‌کند، پس
+  // ردیفی که این‌جا حذف شود سر اولین ویرایش آن سند دوباره پیدا می‌شد یا برعکس، و کاربر
+  // نمی‌فهمید کدام عدد برنده است. یک نقطهٔ ویرایش، نه دو تا.
+  if (doc.sourcePurchaseInvoiceId) {
+    return jsonError(
+      'این یک ردیف هزینهٔ روی فاکتور خرید است — از صفحهٔ همان فاکتور ویرایش یا حذفش کنید',
+      409,
+    )
+  }
+  if (doc.sourceProductionOrderId) {
+    return jsonError(
+      'این یک ردیف هزینهٔ روی سند تولید است — از صفحهٔ همان سند تولید ویرایش یا حذفش کنید',
+      409,
+    )
+  }
 
-  const affectedItemIds = doc.allocations.map((a) => a.purchaseInvoiceItemId)
+  // ⚠️ فاز ۱۷ گام ۳: `purchaseInvoiceItemId` حالا nullable است (هدف می‌تواند سند تولید
+  // باشد)، پس فیلتر کردن null اجباری است — بدون آن `recomputeLandedCost` روی یک شناسهٔ
+  // null کوئری می‌زد و بی‌صدا هیچ قلمی را بازمحاسبه نمی‌کرد.
+  const affectedItemIds = doc.allocations
+    .map((a) => a.purchaseInvoiceItemId)
+    .filter((v): v is string => v !== null)
+  const affectedProductionOrderIds = [
+    ...new Set(
+      doc.allocations
+        .map((a) => a.productionOrderId)
+        .filter((v): v is string => v !== null),
+    ),
+  ]
 
   await db.$transaction(async (tx) => {
-    // سرشکن‌ها با onDelete: Cascade می‌روند، ولی `landedUnitCost` یک ستون ذخیره‌شده است و
-    // خودش برنمی‌گردد — بازمحاسبه باید در **همین** تراکنش باشد، وگرنه بین حذف و
-    // بازمحاسبه، تمام‌شدهٔ کالاها یک هزینهٔ حذف‌شده را نشان می‌دهد.
+    // سرشکن‌ها با onDelete: Cascade می‌روند، ولی `landedUnitCost` و `totalCost` ستون‌های
+    // ذخیره‌شده‌اند و خودشان برنمی‌گردند — بازمحاسبه باید در **همین** تراکنش باشد، وگرنه
+    // بین حذف و بازمحاسبه، تمام‌شدهٔ کالاها یک هزینهٔ حذف‌شده را نشان می‌دهد.
     await tx.expenseDoc.delete({ where: { id } })
     await recomputeLandedCost(tx, affectedItemIds)
+    for (const productionOrderId of affectedProductionOrderIds) {
+      await recomputeProductionCost(tx, productionOrderId)
+    }
   })
 
   return NextResponse.json({ success: true })

@@ -1,13 +1,17 @@
 import type { Product } from '@/lib/db'
+import {
+  DEFAULT_SELL_PRICING_SETTINGS,
+  type SellPricingSettings,
+} from './pricing-settings'
 
 /**
- * قاعدهٔ قیمت‌گذاری فروش — دستهٔ «لوازم‌التحریر» (تأییدشده با سعید، ۱۴۰۵/۰۶/۰۶).
+ * قاعدهٔ قیمت‌گذاری فروش (تأییدشده با سعید، ۱۴۰۵/۰۶/۰۶ — دستهٔ «لوازم‌التحریر»).
  *
- *   قیمت پیشنهادی = گردکردن به پایینِ (قیمت خرید × ۱.۶)
- *   واحد گردکردن:  خرید < ۱۰۰٬۰۰۰ تومان → ۵٬۰۰۰ تومان
- *                  خرید ≥ ۱۰۰٬۰۰۰ تومان → ۱۰٬۰۰۰ تومان
+ *   قیمت پیشنهادی = گردکردن به پایینِ (بهای تمام‌شده × ضریب)
+ *   واحد گردکردن:  بهای تمام‌شده < آستانه → پلهٔ پایین
+ *                  بهای تمام‌شده ≥ آستانه → پلهٔ بالا
  *
- * ⚠️ آستانه روی **قیمت خرید** سنجیده می‌شود، نه قیمت فروش. این با داده‌های واقعی
+ * ⚠️ آستانه روی **بهای تمام‌شده** سنجیده می‌شود، نه قیمت فروش. این با داده‌های واقعی
  * راستی‌آزمایی شد: «دفترچه مدیر» با خرید ۷۸٬۸۰۰ (زیر آستانه) قیمت فروشش ۱۲۵٬۰۰۰ شد
  * (گرد ۵ هزار) با اینکه خودِ قیمت فروش بالای ۱۰۰٬۰۰۰ بود.
  *
@@ -17,12 +21,29 @@ import type { Product } from '@/lib/db'
  * ⚠️ این عدد فقط **پیشنهاد** است، نه تصمیم نهایی. کاربر در پیش‌نمایش import و بعداً در
  * فهرست محصولات می‌تواند تغییرش دهد؛ قیمت ویرایش‌شده همان است که ذخیره می‌شود.
  * نمونهٔ واقعی: «دفتر ۵۰ طلقی سیمرغ» که فرمول ۱۲۵٬۰۰۰ می‌داد ولی عمداً ۱۲۸٬۰۰۰ ثبت شد.
+ *
+ * ─── فاز ۱۷ گام ۳ بخش ج ─────────────────────────────────────────────────────
+ * چهار عدد قاعده از کد به تنظیمات سطح سازمان (+ override دسته) رفتند —
+ * `lib/pricing/pricing-settings.ts`. سه تغییر معنایی، هر سه با حفظ رفتار پیش‌فرض:
+ *
+ *   ۱. پارامتر سوم `settings` اختیاری است و نبودنش یعنی «همان اعداد دیروز».
+ *   ۲. نام پارامتر اول از `purchasePriceToman` به `costBasisToman` عوض شد چون مبنا
+ *      دیگر قیمت خرید خام نیست، **بهای تمام‌شده** است (`landedUnitCost` برای
+ *      خریداری‌شده، `outputUnitCost` برای تولیدی). صدازننده تصمیم می‌گیرد چه بفرستد؛
+ *      این تابع فقط عدد را می‌گیرد.
+ *   ۳. ضریب درصد صحیح شد. `markupPercent / 100` با ۱۶۰ **دقیقاً** همان double
+ *      لیترال `1.6` است، پس خروجی حتی در سطح بیت هم عوض نمی‌شود.
  */
 
-export const MARKUP = 1.6
-export const LOW_PRICE_THRESHOLD = 100_000
-export const STEP_BELOW_THRESHOLD = 5_000
-export const STEP_AT_OR_ABOVE_THRESHOLD = 10_000
+/**
+ * ⚠️ نگه داشته شده‌اند تا هر صدازنندهٔ قدیمی نشکند، ولی **منبع حقیقت نیستند** —
+ * `DEFAULT_SELL_PRICING_SETTINGS` است. مقدارشان از همان‌جا مشتق می‌شود تا نتوانند
+ * از هم دربروند.
+ */
+export const MARKUP = DEFAULT_SELL_PRICING_SETTINGS.markupPercent / 100
+export const LOW_PRICE_THRESHOLD = DEFAULT_SELL_PRICING_SETTINGS.threshold
+export const STEP_BELOW_THRESHOLD = DEFAULT_SELL_PRICING_SETTINGS.stepBelow
+export const STEP_AT_OR_ABOVE_THRESHOLD = DEFAULT_SELL_PRICING_SETTINGS.stepAtOrAbove
 
 export type SellPriceSource = 'formula' | 'existing'
 
@@ -35,30 +56,40 @@ export interface ComputeSellPriceResult {
   needsReview: boolean
 }
 
-/** گردکردن به پایین تا واحد مناسب، بر اساس قیمت خرید */
-export function roundSellPrice(rawPrice: number, purchasePriceToman: number): number {
-  const step =
-    purchasePriceToman < LOW_PRICE_THRESHOLD ? STEP_BELOW_THRESHOLD : STEP_AT_OR_ABOVE_THRESHOLD
+/** گردکردن به پایین تا واحد مناسب، بر اساس بهای تمام‌شده */
+export function roundSellPrice(
+  rawPrice: number,
+  costBasisToman: number,
+  settings: SellPricingSettings = DEFAULT_SELL_PRICING_SETTINGS,
+): number {
+  const step = costBasisToman < settings.threshold ? settings.stepBelow : settings.stepAtOrAbove
+  // پلهٔ صفر/منفی یعنی «گرد نکن». بدون این چک `Math.floor(x / 0)` مقدار Infinity
+  // می‌داد و قیمت پیشنهادی NaN می‌شد — یک عدد تنظیماتیِ اشتباه نباید صفحه را بشکند.
+  if (!Number.isFinite(step) || step <= 0) return Math.floor(rawPrice)
   return Math.floor(rawPrice / step) * step
 }
 
 export function computeSellPrice(
-  purchasePriceToman: number,
+  costBasisToman: number,
   product: Pick<Product, 'id' | 'price'> | null,
-  _settings?: Record<string, unknown>
+  settings: SellPricingSettings = DEFAULT_SELL_PRICING_SETTINGS,
 ): ComputeSellPriceResult {
   // کالای تکراری که قیمت فروشش قبلاً (احتمالاً دستی) تعیین شده: همان پیشنهاد شود.
   // بازمحاسبهٔ فرمول اینجا، تصحیح دستی کاربر را بی‌صدا از بین می‌برد.
+  //
+  // ⚠️ فاز ۱۷: این چک عمداً **پیش از** هر چیز دیگری است، از جمله پیش از خواندن
+  // تنظیمات. یعنی عوض‌کردن ضریب سازمان قیمت‌های دستیِ ثبت‌شده را بازنویسی نمی‌کند —
+  // «دفتر ۵۰ طلقی سیمرغ» با ۱۲۸٬۰۰۰ سر جایش می‌ماند.
   if (product?.price != null) {
     return { sellPrice: product.price, source: 'existing', needsReview: false }
   }
 
-  if (!Number.isFinite(purchasePriceToman) || purchasePriceToman <= 0) {
+  if (!Number.isFinite(costBasisToman) || costBasisToman <= 0) {
     return { sellPrice: null, source: 'formula', needsReview: true }
   }
 
-  const raw = purchasePriceToman * MARKUP
-  const rounded = roundSellPrice(raw, purchasePriceToman)
+  const raw = costBasisToman * (settings.markupPercent / 100)
+  const rounded = roundSellPrice(raw, costBasisToman, settings)
 
   // گردکردن به پایین می‌تواند رقم‌های خیلی خرد را به صفر برساند
   if (rounded <= 0) return { sellPrice: null, source: 'formula', needsReview: true }

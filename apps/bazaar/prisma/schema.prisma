@@ -98,6 +98,11 @@ enum StockMoveType {
   RETURN      // ورود بابت مرجوعی
   ADJUSTMENT  // اصلاح دستی پس از شمارش
   UNPACK      // تبدیل بسته به تکی — بند ۴ (فعلاً بدون استفاده؛ تصمیم سعید مدل «الف» بود)
+  // فاز ۱۷ گام ۳: سند تولید/بسته‌بندی. خروج ورودی‌های مصرف‌شده و ورود کالای تولیدشده.
+  // عمداً دو مقدار جدا از PURCHASE/SALE: کاردکس باید بتواند بگوید این حرکت «مصرف در
+  // تولید» بوده نه فروش، وگرنه گزارش فروش و COGS دوره همدیگر را می‌خورند.
+  PRODUCTION_IN   // ورود کالای تولیدشده (خروجی سند تولید)
+  PRODUCTION_OUT  // خروج مواد اولیه/بسته‌بندی مصرف‌شده (ورودی سند تولید)
 }
 
 model Organization {
@@ -131,6 +136,9 @@ model Organization {
   expenseDocs       ExpenseDoc[]
   stakeholders      Stakeholder[]
   capitalMoves      CapitalMove[]
+  // فاز ۱۷ گام ۳ — فرآوری و بسته‌بندی
+  recipes           Recipe[]
+  productionOrders  ProductionOrder[]
   // پیشوند SKU خودکار برای این سازمان — پیوست ۱: «قابل‌تنظیم به‌ازای هر سازمان»
   skuPrefix     String   @default("BZ-")
 
@@ -148,6 +156,22 @@ model Organization {
   // ماژول‌های اختیاری. فروشگاه بدون طرح پشتیبان این دو را خاموش می‌کند و آن‌وقت نه منو،
   // نه پنل صفحهٔ فروش، نه صفحهٔ تسویه با پشتیبان دیده می‌شود.
   featureSponsor    Boolean @default(true)
+
+  // ─── قاعدهٔ قیمت فروش (فاز ۱۷ گام ۳، بخش ج) ──────────────────────────────────
+  // تا امروز این چهار عدد در apps/bazaar/lib/pricing/compute-sell-price.ts **ثابت در
+  // کد** بودند و مخصوص یک دستهٔ خاص (لوازم‌التحریر تعاونی). آوین با محصولات سالم حاشیهٔ
+  // سود متفاوتی دارد، پس این اعداد باید per-سازمان باشند نه per-deploy.
+  //
+  // ⚠️ پیش‌فرض‌ها **دقیقاً** رفتار تأییدشدهٔ ۱۴۰۵/۰۶/۰۶ را بازتولید می‌کنند: ضریب ۱.۶،
+  // آستانهٔ ۱۰۰٬۰۰۰، پلهٔ ۵٬۰۰۰ زیر آستانه و ۱۰٬۰۰۰ روی آن. تعاونی و لوازم‌التحریر نمونه
+  // هیچ‌چیز تغییرنیافته‌ای نمی‌بینند.
+  //
+  // ضریب به‌صورت **درصد صحیح** ذخیره می‌شود نه اعشار: کل بازار Int تومان است و
+  // Prisma.Decimal از route handler به کامپوننت کلاینت تمیز serialize نمی‌شود (تصمیم ۱۱ سند).
+  pricingMarkupPercent Int @default(160)    // ۱۶۰٪ ⟺ ضریب ۱.۶
+  pricingThreshold     Int @default(100000) // آستانه — روی **بهای تمام‌شده** سنجیده می‌شود
+  pricingStepBelow     Int @default(5000)   // پلهٔ گرد کردن زیر آستانه
+  pricingStepAtOrAbove Int @default(10000)  // پلهٔ گرد کردن روی/بالای آستانه
   featureExhibition Boolean @default(true)
 
   // فاز ۱۷ افزودهٔ ۱۴۰۵/۰۶/۱۵: ماژول سرمایه و ذی‌نفعان. خاموش یعنی این فروشگاه اصلاً
@@ -246,6 +270,9 @@ model User {
   createdPaymentsOut      PaymentOut[]
   createdExpenseDocs      ExpenseDoc[]
   createdCapitalMoves     CapitalMove[]
+  // فاز ۱۷ گام ۳
+  createdRecipes          Recipe[]
+  createdProductionOrders ProductionOrder[]
   stakeholderProfiles     Stakeholder[] @relation("StakeholderUser")
 }
 
@@ -266,6 +293,13 @@ model Category {
   // پیوست ۱ بند ۱-۲ (بازنویسی ۱۴۰۵/۰۶/۰۷): تخفیف فروشگاهی روی دسته می‌نشیند، نه روی طرح
   // شرکت پشتیبان — لوازم‌التحریر=۲۰، بقیه فعلاً ۰. مشتری آزاد هم همین تخفیف را می‌گیرد.
   discountPercent Int     @default(0)
+  // فاز ۱۷ بخش ج: override قاعدهٔ قیمت فروش به‌ازای دسته — دقیقاً الگوی discountPercent
+  // بالا. ولی برخلاف آن **nullable** است، چون «تعریف‌نشده» باید از «صفر» قابل تفکیک
+  // بماند: ضریب صفر یعنی قیمت فروش صفر، در حالی که null یعنی «از سازمان ارث ببر».
+  pricingMarkupPercent Int?
+  pricingThreshold     Int?
+  pricingStepBelow     Int?
+  pricingStepAtOrAbove Int?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -307,6 +341,18 @@ model Product {
   sku            String   // شناسهٔ داخلی پایدار، مستقل از فروشنده — مثل BZ-00001 (پیوست ۱-۳)
   price          Int?     // تومان — عمداً Int نه Decimal — قیمت فروش
   purchasePrice  Int?     // تومان — قیمت خرید، از آخرین فاکتور ورودی
+  // فاز ۱۷ بخش ج (سند بند ۴-۳، جدول «دو عدد سود»): آخرین **بهای تمام‌شدهٔ** شناخته‌شده —
+  // landedUnitCost اگر آخرین رویداد یک فاکتور خرید بوده، outputUnitCost اگر سند تولید.
+  //
+  // ⚠️ این عدد عمداً **تقریبی** است و در UI با همین برچسب نشان داده می‌شود. روش رسمی سند
+  // «میانگین موزون دوره‌ای» است که فقط سر بستن دوره حساب می‌شود (گام ۵)، ولی قیمت‌گذاری
+  // روزمره یک عدد در-دسترس لازم دارد. همان الگوی تثبیت‌شدهٔ «سود ناخالص لحظه‌ای کنار سود
+  // دوره»: دو عدد، هر دو لازم، با برچسب صریح که کدام کدام است.
+  //
+  // ⚠️ جای purchasePrice را **نمی‌گیرد**: آن «آخرین قیمت خرید خام» است و اسنپ‌شات
+  // InvoiceItem.purchaseUnitCost سر صندوق از همان می‌آید. این یکی حمل و بسته‌بندی و لیبل
+  // را هم دیده و مبنای پیشنهاد قیمت فروش است.
+  currentUnitCost Int?
   unit           String?  // واحد کالا: «عدد» / «بسته» / «جلد» / ...
   noBarcode      Boolean  @default(false) // عمداً بدون بارکد — از صف بارکدزنی خارج
   // پیوست ۱ بند ۱-۲ (کارت اضافه‌شده): تخفیف مخصوص همین کالا — null یعنی از دستهٔ خودش
@@ -340,6 +386,11 @@ model Product {
   salesReturnItems SalesReturnItem[]
   stockMoves     StockMove[]
   purchaseInvoiceItems PurchaseInvoiceItem[]  // فاز ۱۷
+  // فاز ۱۷ گام ۳ — یک کالا می‌تواند هم ورودی تولید باشد و هم خروجی آن
+  recipeInputs      RecipeInput[]
+  recipeOutputs     Recipe[]           @relation("RecipeOutputProduct")
+  productionInputs  ProductionInput[]
+  productionOutputs ProductionOrder[]  @relation("ProductionOutputProduct")
 
   // وضعیت «در صف بارکدزنی» ذخیره نمی‌شود — مشتق است: noBarcode=false && بدون هیچ ردیف barcodes
   @@unique([organizationId, nameNormalized])
@@ -881,6 +932,8 @@ model PurchaseInvoice {
   items          PurchaseInvoiceItem[]
   paymentsOut    PaymentOut[]
   capitalMoves   CapitalMove[]
+  // فاز ۱۷ گام ۳ بخش الف — ردیف‌های هزینهٔ نوشته‌شده روی خودِ همین فاکتور
+  expenseLines   ExpenseDoc[]
 
   @@unique([organizationId, number])
   @@index([organizationId, invoiceDate])
@@ -979,25 +1032,200 @@ model ExpenseDoc {
   createdBy         User      @relation(fields: [createdById], references: [id])
   createdAt         DateTime  @default(now())
 
+  // ─── «ردیف هزینهٔ روی خودِ سند» (گام ۳ بخش الف، تصمیم سعید ۱۴۰۵/۰۶/۱۴) ─────────
+  //
+  // 🔴 این یک مکانیزم ذخیره‌سازی **موازی** با ExpenseDoc نیست — یک **میان‌بر UI** روی
+  // همان است. «حمل و نقل» که فروشنده در فاکتور خودش آورده، یا اجرت و ظرف و لیبل یک
+  // تولید، همگی ExpenseDoc با kind = PRODUCT_COST‌اند که ۱۰۰٪ به همان سند تخصیص
+  // می‌خورند. اگر جدول جدایی برایشان ساخته می‌شد، گزارش سود دوره باید هر دو را جمع
+  // می‌زد و روزی یکی از قلم می‌افتاد — همان کلاس باگی که ماه‌ها بعد پیدا می‌شود.
+  //
+  // پر بودن یکی از این دو یعنی «این سند هزینه **متعلق** به آن سند است»:
+  //   • با ویرایش اقلام آن سند خودکار بازسرشکن می‌شود
+  //   • با حذف آن سند حذف می‌شود (Cascade)
+  //   • برخلاف سند هزینهٔ مستقل، لازم نیست هدفش CONFIRMED باشد — چون به همان سند گره
+  //     خورده و با هر تغییرش بازمحاسبه می‌شود، انحراف ۹ برایش موضوعیت ندارد
+  //
+  // null در هر دو یعنی سند هزینهٔ **مستقل** — قبض باربری که هفتهٔ بعد می‌رسد و شاید چند
+  // فاکتور را با هم پوشش دهد. آن مسیر دست‌نخورده ماند.
+  sourcePurchaseInvoiceId String?
+  sourcePurchaseInvoice   PurchaseInvoice? @relation(fields: [sourcePurchaseInvoiceId], references: [id], onDelete: Cascade)
+  sourceProductionOrderId String?
+  sourceProductionOrder   ProductionOrder? @relation(fields: [sourceProductionOrderId], references: [id], onDelete: Cascade)
+
   allocations       ExpenseAllocation[]  // فقط برای PRODUCT_COST
   paymentsOut       PaymentOut[]
 
   @@index([organizationId, occurredAt])
+  @@index([sourcePurchaseInvoiceId])
+  @@index([sourceProductionOrderId])
 }
 
-// سرشکن یک سند هزینه روی اقلام یک یا چند فاکتور خرید
+// سرشکن یک سند هزینه روی اقلام فاکتور خرید — یا روی یک سند تولید
+//
+// ⚠️ فاز ۱۷ گام ۳: `purchaseInvoiceItemId` از اجباری به nullable تغییر کرد و
+// `productionOrderId` کنارش آمد. **دقیقاً یکی** از این دو باید پر باشد؛ چون Prisma
+// بیانی برای xor ندارد، با CHECK constraint در migration تضمین می‌شود.
+//
+// چرا هدف دوم روی خودِ ProductionOrder است نه روی ProductionInput: اجرت و ظرف و لیبل
+// به **کل سند تولید** تعلق دارند و یکجا وارد totalCost می‌شوند. شکستنشان روی ورودی‌ها
+// هیچ اطلاعاتی اضافه نمی‌کند و فقط یک لایه گرد کردن اضافه می‌آورد.
 model ExpenseAllocation {
   id                    String @id @default(uuid())
   expenseDocId          String
-  // onDelete: Cascade — حذف سند هزینه سرشکنش را هم می‌برد؛ landedUnitCost اقلام هدف
+  // onDelete: Cascade — حذف سند هزینه سرشکنش را هم می‌برد؛ بهای تمام‌شدهٔ سند هدف
   // بلافاصله در همان تراکنش بازمحاسبه می‌شود (lib/costing/recompute-landed-cost.ts)
   expenseDoc            ExpenseDoc @relation(fields: [expenseDocId], references: [id], onDelete: Cascade)
-  purchaseInvoiceItemId String
-  purchaseInvoiceItem   PurchaseInvoiceItem @relation(fields: [purchaseInvoiceItemId], references: [id], onDelete: Cascade)
+  purchaseInvoiceItemId String?
+  purchaseInvoiceItem   PurchaseInvoiceItem? @relation(fields: [purchaseInvoiceItemId], references: [id], onDelete: Cascade)
+  productionOrderId     String?
+  productionOrder       ProductionOrder? @relation(fields: [productionOrderId], references: [id], onDelete: Cascade)
   amount                Int    // سهم این قلم — ذخیره می‌شود تا ممیزی‌پذیر بماند
 
   @@unique([expenseDocId, purchaseInvoiceItemId])
+  @@unique([expenseDocId, productionOrderId])
   @@index([purchaseInvoiceItemId])
+  @@index([productionOrderId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// فاز ۱۷ گام ۳ — فرآوری و بسته‌بندی (سند بند ۳-۳ و ۴-۲)
+//
+// محرک واقعی آوین: «اکثراً فله یا کارتنی می‌گیریم و بسته‌بندی می‌کنیم و لیبل می‌خورد و
+// می‌فروشیم» — این جریان **غالب** است، نه یک فاز جانبی.
+//
+// هر سه حالت با **یک** ساختار، بدون هیچ شاخهٔ جدا:
+//   • فروش دست‌نخورده  ⟹ اصلاً ProductionOrder ندارد
+//   • بسته‌بندی و لیبل  ⟹ ورودی‌ها شامل کالای فله (+ اختیاراً ظرف و لیبلِ انباردار)
+//   • فرآوری واقعی      ⟹ چند ورودی با مقدار خروجی متفاوت
+//
+// **افت وزنی خودبه‌خود حل می‌شود** و هیچ فیلد «افت» وجود ندارد: ۱۰۰ کیلو کره که ۷۰ کیلو
+// روغن زرد بدهد یعنی همان ۷۰ کیلو کل بهای ۱۰۰ کیلو را جذب می‌کند — نسبت خروجی به ورودی
+// خودش افت است.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// فرمول — قالب قابل استفادهٔ مجدد. **اختیاری** است؛ تولید موردی بدون فرمول باید ممکن باشد.
+model Recipe {
+  id              String   @id @default(uuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id])
+  name            String   // «سه‌شیره ۹۰۰ گرمی» / «روغن زرد از کره»
+  outputProductId String
+  outputProduct   Product  @relation("RecipeOutputProduct", fields: [outputProductId], references: [id])
+  outputQty       Int      // خروجی استاندارد این فرمول
+  isActive        Boolean  @default(true)
+  note            String?
+  createdById     String
+  createdBy       User     @relation(fields: [createdById], references: [id])
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  inputs           RecipeInput[]
+  productionOrders ProductionOrder[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+  @@index([outputProductId])
+}
+
+model RecipeInput {
+  id        String  @id @default(uuid())
+  recipeId  String
+  // onDelete: Cascade — ویرایش فرمول ورودی‌هایش را جایگزین می‌کند، دقیقاً مثل
+  // PurchaseInvoiceItem روی فاکتور DRAFT
+  recipe    Recipe  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  qty       Int
+
+  @@unique([recipeId, productId])
+  @@index([productId])
+}
+
+enum ProductionStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+}
+
+model ProductionOrder {
+  id              String   @id @default(uuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id])
+  recipeId        String?  // null یعنی تولید موردی بدون فرمول
+  recipe          Recipe?  @relation(fields: [recipeId], references: [id])
+  outputProductId String
+  outputProduct   Product  @relation("ProductionOutputProduct", fields: [outputProductId], references: [id])
+  // ⚠️ مقدار **واقعی تولیدشده**، نه مقدار فرمول. فرمول فقط پیش‌فرض فرم را پر می‌کند.
+  outputQty       Int
+  status          ProductionStatus @default(DRAFT)
+  producedAt      DateTime // میلادی ذخیره، جلالی نمایش (@atlas/persian-date)
+
+  // عدد **دقیق و ممیزی‌پذیر** بها:  Σ ProductionInput.amount + Σ ردیف‌های هزینهٔ این سند.
+  //
+  // ⚠️ تأیید صریح سعید ۱۴۰۵/۰۶/۱۵: چون outputUnitCost یک Int است و کل بها معمولاً بر
+  // outputQty بخش‌پذیر نیست، `outputUnitCost × outputQty` **نمی‌تواند** دقیقاً برابر کل
+  // باشد (کل ۱۰۰۱ و خروجی ۳ ⟹ ۳۳۴×۳ = ۱۰۰۲). همان مسئله‌ای که انحراف ۶ سند برای
+  // landedUnitCost پذیرفت. پس عدد دقیق جدا ذخیره می‌شود و ناوردای تست‌شده روی همین است:
+  //     totalCost === Σ ProductionInput.amount + Σ ExpenseAllocation.amount
+  totalCost       Int      @default(0)
+  // Math.round(totalCost ÷ outputQty) — برای نمایش و unitCost حرکت انبار.
+  // هر دو هنگام CONFIRMED محاسبه و ثبت می‌شوند.
+  outputUnitCost  Int      @default(0)
+
+  // ⚠️ فیلد `conversionCost` سند (بند ۳-۳) عمداً **ساخته نشد**. سعید صراحتاً چند ردیف
+  // هزینهٔ جدا خواست (اجرت تولید · هزینهٔ بسته‌بندی · هزینهٔ ظرف · هزینهٔ لیبل + دلخواه)
+  // نه یک عدد سرجمع. آن ردیف‌ها ExpenseDocهای متعلق به همین سندند و از راه
+  // ExpenseAllocation.productionOrderId وارد totalCost می‌شوند. نگه‌داشتن هر دو یعنی
+  // ریسک دوباره‌شماری در بها — همان چیزی که سند صریحاً هشدار داده.
+
+  note            String?
+  createdById     String
+  createdBy       User     @relation(fields: [createdById], references: [id])
+  createdAt       DateTime @default(now())
+  confirmedAt     DateTime?
+
+  inputs             ProductionInput[]
+  // ردیف‌های هزینهٔ نوشته‌شده روی خودِ این سند (اجرت، بسته‌بندی، ظرف، لیبل، …)
+  expenseLines       ExpenseDoc[]
+  expenseAllocations ExpenseAllocation[]
+
+  @@index([organizationId, producedAt])
+  @@index([outputProductId])
+  @@index([recipeId])
+}
+
+model ProductionInput {
+  id                String  @id @default(uuid())
+  productionOrderId String
+  // onDelete: Cascade — ویرایش سند DRAFT ورودی‌هایش را جایگزین می‌کند
+  productionOrder   ProductionOrder @relation(fields: [productionOrderId], references: [id], onDelete: Cascade)
+  productId         String
+  product           Product @relation(fields: [productId], references: [id])
+  qty               Int     // مقدار **واقعاً مصرف‌شده**، ممکن است با فرمول فرق کند
+  // ⚠️ اسنپ‌شات بهای ورودی در لحظهٔ مصرف، نه ارجاع زنده به Product.currentUnitCost:
+  // اگر بعداً قیمت خرید همان کالا عوض شود، بهای این تولید نباید عقب‌گرد کند.
+  unitCost          Int
+  amount            Int     // qty × unitCost
+
+  // ─── کمبود ورودی (تصمیم سعید: بلاک نکن، ثبت کن) ─────────────────────────────
+  // تولید با موجودی ناکافی **مجاز** است و بلاک نمی‌شود — سازگار با تصمیم تثبیت‌شدهٔ
+  // بازار که فروش هم به‌خاطر موجودی بلاک نمی‌شود. ولی باید ثبت شود، وگرنه بعداً قابل
+  // بازسازی نیست: علتش می‌تواند اشتباه فاکتور خرید، فرمول نادقیق، یا اشانتیون
+  // تأمین‌کننده باشد (جنس بیشتر از فاکتور).
+  //
+  // موجودی سیستمی همین کالا **در لحظهٔ تأیید سند**. null یعنی کالا trackInventory
+  // ندارد و موجودی برایش اصلاً معنا نمی‌دهد — نه اینکه صفر بوده.
+  stockQtyAtProduction Int?
+  // qty − stockQtyAtProduction وقتی مثبت باشد، وگرنه ۰. ذخیره می‌شود نه مشتق، چون
+  // stockQtyAtProduction یک اسنپ‌شات لحظه‌ای است و بلافاصله بعدش عوض می‌شود.
+  //
+  // ⚠️ جریان **بررسی و دسته‌بندی علت** این‌جا نیست — آن فاز ۱۹ است (دفتر مغایرت،
+  // docs/bazaar/ROADMAP.md). این‌جا فقط دادهٔ خام ثبت می‌شود.
+  shortageQty          Int @default(0)
+
+  @@index([productionOrderId])
+  @@index([productId])
 }
 
 enum StakeholderKind {
