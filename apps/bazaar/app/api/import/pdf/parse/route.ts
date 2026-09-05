@@ -5,6 +5,7 @@ import { db } from '@/lib/db'
 import { normalizePersianText } from '@atlas/persian-text'
 import { parseInvoicePdf } from '@/lib/pdf-invoice/parse-invoice'
 import { computeSellPrice } from '@/lib/pricing/compute-sell-price'
+import { resolvePricingForCategory } from '@/lib/pricing/resolve-pricing.server'
 import { matchProduct } from '@/lib/import/match-product'
 import { jsonError, requireOrgId, requireSession, requireStaff } from '@/lib/api-helpers'
 
@@ -175,6 +176,10 @@ export async function POST(req: NextRequest) {
   // پیش‌نمایش قیمت فروش پیشنهادی (بند ب-۵): برای ردیف‌های تکراری، قیمت فعلی همان محصول
   // پایه است؛ برای ردیف‌های جدید فرمول از صفر حساب می‌شود. هیچ‌چیز اینجا ذخیره نمی‌شود —
   // فقط برای پیش‌نمایش محاسبه و به پاسخ اضافه می‌شود، محاسبهٔ قطعی در confirm انجام می‌شود.
+  // فاز ۱۷ بخش ج: قاعدهٔ قیمت دیگر ثابت در کد نیست — از سازمان با override دستهٔ همین
+  // بچ خوانده می‌شود. سازمانی که چیزی تنظیم نکرده دقیقاً همان عدد دیروز را می‌گیرد.
+  const pricingSettings = await resolvePricingForCategory(organizationId, batch.categoryId)
+
   const productIds = batch.items.map((item) => item.productId).filter((id): id is string => !!id)
   const existingProducts =
     productIds.length > 0
@@ -184,7 +189,11 @@ export async function POST(req: NextRequest) {
 
   const itemsWithPricePreview = batch.items.map((item) => {
     const existingPrice = item.productId ? (priceById.get(item.productId) ?? null) : null
-    const sellPrice = computeSellPrice(item.unitPrice, existingPrice !== null ? { id: item.productId!, price: existingPrice } : null)
+    const sellPrice = computeSellPrice(
+      item.unitPrice,
+      existingPrice !== null ? { id: item.productId!, price: existingPrice } : null,
+      pricingSettings,
+    )
     return { ...item, sellPricePreview: sellPrice.sellPrice, priceNeedsReview: sellPrice.needsReview }
   })
 

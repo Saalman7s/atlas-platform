@@ -84,6 +84,11 @@ export async function POST(req: NextRequest) {
         skuPrefix: data.skuPrefix,
         numericCode: data.numericCode,
         discountPercent: data.discountPercent,
+        // فاز ۱۷ بخش ج — override قاعدهٔ قیمت فروش. null یعنی «از سازمان ارث ببر».
+        pricingMarkupPercent: data.pricingMarkupPercent ?? null,
+        pricingThreshold: data.pricingThreshold ?? null,
+        pricingStepBelow: data.pricingStepBelow ?? null,
+        pricingStepAtOrAbove: data.pricingStepAtOrAbove ?? null,
       },
     })
     return NextResponse.json({ success: true, data: category }, { status: 201 })
