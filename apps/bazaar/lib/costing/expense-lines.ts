@@ -159,8 +159,10 @@ export async function replaceExpenseLines(
 
   // اقلامی که سرشکن قبلی رویشان بوده — بعد از حذف باید بهایشان بازمحاسبه شود، حتی اگر
   // ردیف جدیدی جایشان نیاید (کاربر ممکن است همهٔ ردیف‌ها را پاک کرده باشد).
+  // ⚠️ `is:` اجباری است — این نسخهٔ Prisma برای فیلتر روی رابطهٔ to-one شکل تودرتوی
+  // مستقیم را نمی‌پذیرد و با `Unknown argument` می‌شکند (سر تست پذیرش گرفته شد).
   const previouslyAllocated = await tx.expenseAllocation.findMany({
-    where: { expenseDoc: { organizationId, ...ownerWhere } },
+    where: { expenseDoc: { is: { organizationId, ...ownerWhere } } },
     select: { purchaseInvoiceItemId: true },
   })
 
@@ -317,7 +319,7 @@ export async function sumExpenseLines(
 ): Promise<number> {
   const where =
     source.kind === 'PURCHASE_INVOICE'
-      ? { purchaseInvoiceItem: { purchaseInvoiceId: source.purchaseInvoiceId } }
+      ? { purchaseInvoiceItem: { is: { purchaseInvoiceId: source.purchaseInvoiceId } } }
       : { productionOrderId: source.productionOrderId }
 
   const agg = await tx.expenseAllocation.aggregate({ where, _sum: { amount: true } })
