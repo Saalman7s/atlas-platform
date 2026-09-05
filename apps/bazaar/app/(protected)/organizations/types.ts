@@ -5,5 +5,6 @@ export interface OrganizationRow {
   isActive: boolean
   featureSponsor: boolean
   featureExhibition: boolean
+  featureCapital: boolean
   createdAt: string
 }

@@ -36,6 +36,7 @@ export function SidebarPrimaryMenu() {
     if (item.roles && item.roles.length > 0 && !item.roles.includes(role)) return false;
     if (item.feature === 'sponsor' && !settings.featureSponsor) return false;
     if (item.feature === 'exhibition' && !settings.featureExhibition) return false;
+    if (item.feature === 'capital' && !settings.featureCapital) return false;
     return true;
   });
 

@@ -16,6 +16,7 @@ const orgSelect = {
   isActive: true,
   featureSponsor: true,
   featureExhibition: true,
+  featureCapital: true,
   createdAt: true,
 } as const
 
@@ -40,6 +41,7 @@ const createOrgSchema = z.object({
   adminPassword: z.string().min(6, 'رمز عبور حداقل ۶ کاراکتر'),
   featureSponsor: z.boolean().optional().default(false),
   featureExhibition: z.boolean().optional().default(false),
+  featureCapital: z.boolean().optional().default(false),
   categoryName: z.string().trim().min(1).optional().default('عمومی'),
   categorySkuPrefix: z.string().trim().min(1).optional().default('عمومی'),
   supplierName: z.string().trim().min(1).optional().default('تأمین‌کنندهٔ عمومی'),
@@ -87,6 +89,7 @@ export async function POST(req: NextRequest) {
         storeDisplayName: data.name,
         featureSponsor: data.featureSponsor,
         featureExhibition: data.featureExhibition,
+        featureCapital: data.featureCapital,
       },
       select: orgSelect,
     })

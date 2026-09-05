@@ -17,10 +17,24 @@
 // ⚠️ فقط `PurchaseInvoice` آوردهٔ اعتباری می‌سازد، **نه `ExpenseDoc`**. این را «برای
 // یکدستی» به هزینه‌ها تعمیم نده: آوردهٔ اعتباری به این خاطر سرمایه حساب می‌شود که اعتبار
 // شخصی دو شریک **جنس** را آورده؛ یک قبض خدماتِ پرداخت‌نشده چنین چیزی نیست.
+//
+// ⚠️ افزودهٔ ۱۴۰۵/۰۶/۱۵ (بستن تلهٔ ۶-۲) — `Organization.featureCapital` تعیین می‌کند
+// «نبودِ شریک فعال» ساکت است یا خطاست. فروشگاه تک‌مالکی این فلگ را روشن نمی‌کند، پس
+// نبود Stakeholder برایش طبیعی و ساکت می‌ماند. سازمانی که این ماژول را روشن کرده
+// (یعنی واقعاً شریک دارد) اگر به هر دلیل شریک فعالی نماند — حذف اشتباه، غیرفعال شدن
+// هر دو — باید همان لحظه با خطا متوقف شود، نه این‌که فاکتور بی‌صدا بدون آوردهٔ اعتباری
+// تأیید شود و ماه‌ها بعد سر بستن دوره کشف شود.
 import type { Prisma } from '@prisma/bazaar-client'
 import { splitProportional } from '@/lib/money/allocate'
 
 type Tx = Prisma.TransactionClient
+
+/** پرتاب می‌شود وقتی featureCapital روشن است ولی سازمان هیچ شریک فعالی ندارد. */
+export class NoActivePartnersError extends Error {
+  constructor() {
+    super('NO_ACTIVE_PARTNERS')
+  }
+}
 
 /**
  * شرکای فعال سازمان، با ترتیب **قطعی** (createdAt سپس id).
@@ -46,10 +60,12 @@ export async function activePartners(tx: Tx, organizationId: string) {
  * تقسیم مساوی بین شرکای فعال است — با دو شریک دقیقاً همان «نصف‌نصف» سند، و مبلغ فرد
  * باقی‌مانده‌اش به شریک اول می‌رود تا Σ دقیقاً برابر مبلغ فاکتور بماند.
  *
- * ⚠️ اگر سازمان **هیچ شریک فعالی** ندارد، هیچ حرکتی ساخته نمی‌شود و خطا هم داده نمی‌شود.
- * دفتر سرمایه یک قابلیت اختیاری است: فروشگاه تک‌مالکی (تعاونی، لوازم‌التحریر) اصلاً
- * `Stakeholder` تعریف نمی‌کند و نباید به‌خاطر آن از ثبت خرید بازبماند. برای سازمانی که
- * شریک تعریف کرده، این مسیر همیشه اجرا می‌شود — پس تلهٔ ۶-۲ هم پوشیده می‌ماند.
+ * ⚠️ اگر سازمان **هیچ شریک فعالی** ندارد، رفتار به `featureCapital` بستگی دارد:
+ *   • خاموش (فروشگاه تک‌مالکی — تعاونی، لوازم‌التحریر نمونه) → هیچ حرکتی ساخته
+ *     نمی‌شود و خطا هم داده نمی‌شود. دفتر سرمایه برای این سازمان اصلاً وجود ندارد.
+ *   • روشن (سازمانی که واقعاً شریک تعریف می‌کند — آوین) → `NoActivePartnersError`
+ *     پرتاب می‌شود. این یعنی نبود شریک فعال یک وضعیت غیرمنتظره است (داده خراب شده یا
+ *     پاک شده)، نه حالت عادی، و تأیید فاکتور نباید بی‌صدا ادامه یابد (تلهٔ ۶-۲).
  */
 export async function openCreditForInvoice(
   tx: Tx,
@@ -59,10 +75,14 @@ export async function openCreditForInvoice(
     total: number
     invoiceDate: Date
     createdById: string
+    featureCapital: boolean
   },
 ) {
   const partners = await activePartners(tx, input.organizationId)
-  if (partners.length === 0) return []
+  if (partners.length === 0) {
+    if (input.featureCapital) throw new NoActivePartnersError()
+    return []
+  }
 
   const shares = splitProportional(input.total, partners.map(() => 1))
 

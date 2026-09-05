@@ -40,6 +40,7 @@ const settingsUpdateSchema = z.object({
   receiptLogoUrl: optionalText(4000),
   featureSponsor: z.boolean().optional(),
   featureExhibition: z.boolean().optional(),
+  featureCapital: z.boolean().optional(),
   cashRoundingStep: z
     .number()
     .int('مضرب گرد کردن باید عدد صحیح باشد')
