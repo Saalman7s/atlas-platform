@@ -15,6 +15,35 @@ import { SiteSpecSchema, type SiteSpec, type PageSpec } from './schema';
  * Hand-authored below: brand/contact/social/pages/menu — small, well-known
  * identity fields (see /home/saeed/projects/wp-builder/site.config.json).
  */
+
+/**
+ * Real Persian page titles (phase 2, AI_SITE_BUILDER.md §9.6's "فاز ۲/۳ باید
+ * این‌ها را با عنوان واقعی پر کند"). Nav pages use short menu-style titles
+ * (matching /home/saeed/projects/wp-builder/provision.sh's original
+ * `make_page` calls); the five service-detail pages use their own H1 text
+ * (verbatim from each page's first `wd_title` widget) since they aren't in
+ * the nav and a descriptive title serves SEO/browser-tab use better there.
+ */
+const PAGE_TITLES: Record<string, string> = {
+  home: 'خانه',
+  about: 'درباره ما',
+  services: 'خدمات',
+  careers: 'استخدام',
+  contact: 'تماس با ما',
+  blog: 'وبلاگ',
+  'accounting-services': 'خدمات حسابداری',
+  'tax-services': 'خدمات مالیاتی',
+  'financial-consulting': 'مشاوره مالی و مدیریتی',
+  'business-financial-solutions': 'راهکارهای مالی کسب‌وکار',
+  'arka-academy': 'آکادمی آرکا',
+};
+
+function pageTitle(key: string): string {
+  const title = PAGE_TITLES[key];
+  if (!title) throw new Error(`pageTitle: no title mapped for page key "${key}"`);
+  return title;
+}
+
 const arkaSpecInput = {
   brand: {
     name: 'گروه مالی آرکا',
@@ -56,7 +85,7 @@ const arkaSpecInput = {
   pages: Object.fromEntries(
     Object.entries(pageUrlsGenerated as Record<string, string>).map(([key, url]) => [
       key,
-      { key, title: key, role: pageRole(key), url },
+      { key, title: pageTitle(key), role: pageRole(key), url },
     ]),
   ),
   media: mediaGenerated,

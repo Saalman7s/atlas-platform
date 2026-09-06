@@ -337,6 +337,63 @@ model AiMessage      { ... }   //     scope شده به siteId
 
 ---
 
+## ۹.۷ وضعیت فاز ۲ — ✅ انجام شد (۱۴۰۵/۰۶/۱۵)
+
+اسکیما (`SiteTemplate`/`SiteBuild`/`BuildStatus`، migration
+`20260904081358_add_site_template_and_build`)، بارگذاری قالب در MinIO
+(`packages/aatilis/ai-site/scripts/seed-arka-template.ts` با `@atlas/s3`)،
+applier زنده (`src/apply/site-builder.ts` + `wp-commands.ts`)، اتصال
+`CommandRunner` به `executeSSHCommand` پنل (`apps/aatilis-panel/lib/wp-cli.ts`)،
+و UI انتخاب قالب (`dashboard/sites/[id]/build`) — همه ساخته و **روی aaPanel
+لپ‌تاپ با یک سایت واقعی تست شدند**: `arka-test-p2.aatilis.ir` از UI پنل ساخته
+شد، قالب انتخاب شد، و صفحهٔ اصلی + پنج صفحهٔ خدمات + منو + فوتر واقعاً در
+مرورگر (نه فقط JSON) درست رندر شدند — معیار ت۷.
+
+### پنج مشکل واقعی محیط که فقط با تست زنده پیدا شدند
+
+هیچ‌کدام از این‌ها با تست/typecheck قابل کشف نبودند — دقیقاً همان تلهٔ ت۷.
+
+| # | مشکل | علامت | راه‌حل |
+|---|---|---|---|
+| ۱ | `/usr/local/bin/wp` روی aaPanel لپ‌تاپ مجوز اجرا نداشت (`-rw-r--r--`) | هر دستور `wp` با `Permission denied` رد می‌شد | `chmod +x` — مشکل محیط، نه کد (با تأیید کاربر رفع شد) |
+| ۲ | مسیر پیش‌فرض staging افزونهٔ تجاری (`/root/premium`) برای کاربر `www` قابل traverse نبود (`/root` mode ۵۵۰) | خطای گمراه‌کنندهٔ wp-cli: «Invalid slug provided» به‌جای خطای permission | پیش‌فرض `stagedZipAssetSource` به `/www/premium` (۷۵۵، قابل traverse) تغییر کرد |
+| ۳ | نصب/فعال‌سازی `elementor-pro` به ionCube Loader نیاز دارد که روی این سرور نصب نیست | `Script error: the ionCube Loader for PHP needs to be installed` | بررسی شد که **هیچ ویجتی در این قالب** به Elementor Pro نیاز ندارد (همه `wd_*` بومی وودمارت یا Elementor رایگان)؛ از `requiredPlugins` حذف شد |
+| ۴ | ساخت دوباره (retry) صفحات/منو را idempotent نمی‌ساخت | صفحات با پسوند `-2` تکراری ساخته می‌شدند، آیتم‌های منو دوبار اضافه می‌شدند | `findPostIdBySlug`/`findMenuIdByName`+`clearMenuItems`/`isThemeInstalled`/`isPluginInstalled` در `wp-commands.ts` — همه‌چیز find-or-skip |
+| ۵ | `wp rewrite flush --hard` هشدار «Regenerating a .htaccess file requires special configuration» می‌داد و `.htaccess` را خالی می‌گذاشت | هر URL با پرمالینک زیبا (`/about/`, `/accounting-services/`) با ۴۰۴ **سطح وب‌سرور** رد می‌شد (حتی قبل از رسیدن به PHP) — با اینکه `AllowOverride All` درست تنظیم بود | `ensureWordPressHtaccess()` بلوک استاندارد mod_rewrite وردپرس را مستقیم می‌نویسد (محتوای ۱۰۰٪ ثابت، هیچ ورودی مدل/کاربر در آن نیست) |
+
+### تصمیم‌های معماری این فاز
+
+- **applier در `packages/aatilis/ai-site` می‌ماند، نه پنل** — `site-builder.ts`
+  دانش WoodMart/Elementor (نام گزینه‌های `whb_header_<ID>`/`xts-woodmart-options`،
+  الگوی دوفازی footer/popup) را نگه می‌دارد؛ پنل فقط `CommandRunner` را وصل
+  می‌کند (`lib/wp-cli.ts`، ~۲۰ خط).
+- **مشکل دوفازی footer/popup**: `xts-woodmart-options` مقادیر `footer_html_block`/
+  `popup_html_block` را به‌صورت **ID پست مبدأ** hardcode دارد. چون این دو
+  `cms_block` روی سایت جدید با ID تازه ساخته می‌شوند، applier اول آن‌ها را
+  می‌سازد، بعد قبل از نوشتن theme-settings مقدارشان را با ID واقعی پچ می‌کند.
+  `default_header` (`whb_header_713597`) این مشکل را ندارد چون آن یک option
+  key ثابت است، نه چیزی که وردپرس per-install تخصیص بدهد.
+  توضیح کامل در کامنت بالای `site-builder.ts`.
+- **`woodmart-child` از `requiredPlugins` (باگ فاز ۱) به `themeSlug` +
+  `parentThemeSlug: 'woodmart'` منتقل شد** — چایلدتم، پلاگین نیست؛ `wp plugin
+  install` رویش fail می‌شد.
+- **عنوان واقعی صفحات** (`arkaSpec.pages[key].title`) پر شد — ۵ صفحهٔ ناوبری
+  از عنوان‌های ساده (مثل provision.sh مبدأ) و ۵ صفحهٔ خدمات از H1 واقعی هر
+  صفحه (استخراج‌شده از `services.json`/هر صفحه، نه دستی تایپ‌شده).
+- **UI فاز ۲ فقط `arkaSpec` ثابت را اجرا می‌کند** (`loadTemplateAssets` در
+  `app/api/ai-site/builds/route.ts`) — فاز ۳ (AI: brief → SiteSpec) هنوز نیست؛
+  این یک hardcode آگاهانهٔ MVP است، نه فراموشی.
+- **پیشرفت ساخت لحظه‌ای (per-step) در دیتابیس نوشته نمی‌شود** —
+  `appliedSteps` فقط در پایان کل فرایند (موفق یا ناموفق) یک‌جا ذخیره می‌شود؛
+  UI هر ۳ ثانیه poll می‌کند ولی تا پایان کامل هیچ‌چیز نمی‌بیند. برای ساختی که
+  دقیقه‌ها طول می‌کشد، بهبود بعدی روشن است: نوشتن step-by-step (نیاز به
+  callback از `buildSite` به caller).
+- **دو `SiteTemplate` که این فاز عمداً پیاده نکرد**: `AiConversation`/`AiMessage`
+  (فاز ۴) و pipeline بومی‌سازی افزونهٔ تجاری (`updates.uzify.ir`، هنوز TODO —
+  `stagedZipAssetSource` یک stopgap دستی است، نه اتصال واقعی).
+
+---
+
 ## محیط تست زنده — تأییدشده در دسترس (۱۴۰۵/۰۶/۱۲)
 
 **هیچ فازی دیگر نباید با «محیط تست نداریم» عقب بیفتد.** چهار گزینه موجود است؛
@@ -361,7 +418,7 @@ model AiMessage      { ... }   //     scope شده به siteId
 |---|---|---|---|
 | **۰** ✅ | `packages/aatilis/wp-cli` — allowlist + پنج تابع Elementor **با تست** | ✅ انجام شد — ۴۸ تست سبز. جزئیات: بخش ۹.۵ (کامیت `11377ab7`) | Sonnet 5 / high |
 | **۱** ✅ | کتابخانهٔ قالب: `packages/aatilis/ai-site` — ۱۴ فایل JSON آرکا پارامتری‌شده + `SiteSpec` (Zod) + `applyTemplate` | ✅ انجام شد — 🎯 آزمون طلایی سبز روی هر ۱۴ فایل (۲۴ تست). جزئیات: بخش ۹.۶. بارگذاری در MinIO/`SiteTemplate` (Prisma) هنوز نشده — فاز ۲ | Sonnet 5 / high |
-| **۲** | پله ۲ — applier زنده + اسکیمای بخش ۹ + بارگذاری قالب در MinIO + UI انتخاب قالب در پنل | کاربر واقعی از پنل قالب را انتخاب کند و **سایت آرکا روی aaPanel لپ‌تاپ واقعاً بالا بیاید** (تست زنده در مرورگر، نه فقط JSON) | Sonnet 5 / high |
+| **۲** ✅ | پله ۲ — applier زنده + اسکیمای بخش ۹ + بارگذاری قالب در MinIO + UI انتخاب قالب در پنل | ✅ انجام شد — سایت واقعی (`arka-test-p2.aatilis.ir`) از UI پنل ساخته شد و صفحهٔ اصلی+۵ صفحهٔ خدمات+منو+فوتر در مرورگر درست رندر شدند. جزئیات: بخش ۹.۷ (پنج مشکل محیطی واقعی + راه‌حل هرکدام) | Sonnet 5 / high |
 | **۳** | پله ۳ — brief → SiteSpec با provider متنی + fallback | AI برای سه کسب‌وکار متفاوت SiteSpec معتبر بدهد؛ خروجی از Zod رد شود | Sonnet 5 / high |
 | **۴** | دستیار AI هر سایت (تب `dashboard/sites/[id]`) | طبق قانون تأیید و backup خودکار معماری uzify | Sonnet 4.6 / medium |
 | **۵** | قالب دوم و سوم | ثابت می‌کند لایهٔ applier واقعاً agnostic است | Sonnet 4.6 / medium |
@@ -384,4 +441,4 @@ model AiMessage      { ... }   //     scope شده به siteId
 
 ---
 
-**آخرین به‌روزرسانی:** ۱۴۰۵/۰۶/۱۲ — پس از فاز ۱ و بسته‌شدن تصمیم‌های 🔴
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۶/۱۵ — پس از فاز ۲ (applier زنده، تست شده روی سایت واقعی؛ بخش ۹.۷)

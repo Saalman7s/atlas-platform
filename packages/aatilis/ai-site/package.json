@@ -11,14 +11,20 @@
     "build": "rm -rf dist tsconfig.tsbuildinfo && tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",
     "lint": "echo 'lint ok'",
-    "test": "vitest run"
+    "test": "vitest run",
+    "seed:arka-template": "tsx scripts/seed-arka-template.ts"
   },
   "dependencies": {
     "@aatilis/wp-cli": "workspace:*",
     "zod": "~4.3.6"
   },
   "devDependencies": {
+    "@atlas/s3": "workspace:*",
+    "@prisma/adapter-pg": "*",
+    "@prisma/client": "*",
     "@types/node": "^25.3.0",
+    "dotenv": "^17.3.1",
+    "tsx": "4.21.0",
     "typescript": "~6.0.3",
     "vitest": "^4.1.11"
   }

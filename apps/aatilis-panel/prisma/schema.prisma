@@ -170,6 +170,7 @@ model Site {
   
   backups         Backup[]
   domainConnections Domain[]
+  siteBuilds      SiteBuild[]
 
   @@index([userId])
   @@index([serverId])
@@ -289,6 +290,66 @@ enum BackupType {
 enum BackupStatus {
   IN_PROGRESS
   COMPLETED
+  FAILED
+}
+
+// ─── AI Site Builder (docs/aatilis-panel/plans/AI_SITE_BUILDER.md §9) ─────────
+// پله ۱ (کتابخانهٔ قالب) و پله ۲ (applier). SiteSpec خودش در این اسکیما تکرار
+// نمی‌شود — به‌صورت Json ذخیره می‌شود و شکلش را @aatilis/ai-site (Zod) تعیین می‌کند.
+
+model SiteTemplate {
+  id              String      @id @default(cuid())
+  slug            String      @unique // "arka-corporate"
+  name            String
+
+  businessTypes   String[]    // برای انتخاب توسط AI (فاز ۳) و فیلتر UI (فاز ۲)
+  themeSlug       String      // "woodmart"
+  requiredPlugins String[]    // ["elementor"] — free-plugin slugs only; the active theme itself (themeSlug) may be a child theme with a separate parent
+
+  previewUrl      String?
+  storageKey      String      // کلید بستهٔ JSON قالب در MinIO (@atlas/s3)
+
+  isActive        Boolean     @default(true)
+
+  builds          SiteBuild[]
+
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@map("site_templates")
+}
+
+model SiteBuild {
+  id           String       @id @default(cuid())
+
+  siteId       String
+  site         Site         @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  templateId   String
+  template     SiteTemplate @relation(fields: [templateId], references: [id])
+
+  spec         Json         // SiteSpec اعتبارسنجی‌شده (Zod) در لحظهٔ شروع ساخت
+  status       BuildStatus  @default(QUEUED)
+
+  // چه دستورهایی واقعاً روی سایت اجرا شد — برای rollback/دیباگ. بدون این ثبت،
+  // نه تأیید معنا دارد نه بازگشت (AI_SITE_BUILDER.md §9). فرمت: آرایه‌ای از
+  // {step, status, command?, error?, at} — شکلش را applier در ai-site تعیین می‌کند.
+  appliedSteps Json         @default("[]")
+
+  error        String?      @db.Text
+
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([siteId])
+  @@index([status])
+  @@map("site_builds")
+}
+
+enum BuildStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
   FAILED
 }
 

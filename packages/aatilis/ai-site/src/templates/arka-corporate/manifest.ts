@@ -71,6 +71,36 @@ export interface SiteTemplateManifest {
   themeSlug: string;
   requiredPlugins: string[];
   pages: Array<{ key: ArkaPageKey; role: string }>;
+  /**
+   * Human-readable title for the WP nav menu the builder creates (`wp menu
+   * create`). Template-owned, not SiteSpec-owned: it's boilerplate ("Main
+   * Menu"), not business content, and WordPress's `sanitize_title()` must
+   * turn it into exactly `spec.menu.mainMenuSlug` (deterministic given the
+   * same string) since the header widget already has that slug baked in as
+   * a placeholder target — see docs/aatilis-panel/plans/AI_SITE_BUILDER.md §9.
+   */
+  mainMenuTitle: string;
+  /** Nav items, in order, by page key — a subset of `pages` (service-detail pages are reached via cards, not top nav). */
+  navPageKeys: ArkaPageKey[];
+  /**
+   * The exact `whb_header_<ID>` option name this template's header content
+   * was authored for. The numeric ID is an arbitrary value WoodMart's header
+   * builder assigned once on the source site — it never needs to change on a
+   * new site (it's just an option key, not a WordPress post/entity id that
+   * WordPress itself allocates), so the applier reuses it verbatim rather
+   * than trying to script the header-builder UI to mint a fresh one.
+   */
+  headerOptionName: string;
+  /**
+   * WordPress requires a child theme's parent to be installed alongside it
+   * (even though only the child is activated) — phase 1's manifest had
+   * `woodmart-child` incorrectly listed under `requiredPlugins` (it's a
+   * theme, `wp plugin install` would reject it). Fixed here in phase 2:
+   * `themeSlug` is the theme actually activated (the child, since
+   * customizations live there), `parentThemeSlug` is installed but left
+   * inactive.
+   */
+  parentThemeSlug?: string;
 }
 
 /**
@@ -82,8 +112,18 @@ export const arkaCorporateManifest: SiteTemplateManifest = {
   slug: 'arka-corporate',
   name: 'آرکا — شرکت خدمات مالی',
   businessTypes: ['accounting', 'financial-consulting', 'tax-advisory', 'professional-services'],
-  themeSlug: 'woodmart',
-  requiredPlugins: ['elementor', 'elementor-pro', 'woodmart-child'],
+  themeSlug: 'woodmart-child',
+  parentThemeSlug: 'woodmart',
+  // Free Elementor only: confirmed by walking every page/header/footer/popup
+  // JSON in this template — every widgetType is either core Elementor
+  // (`html`, `text-editor`, `video`) or a free WoodMart-bundled widget
+  // (`wd_*`), never an Elementor Pro one. `elementor-pro` was in phase 1's
+  // manifest (inherited from wp-builder/site.config.json) but isn't
+  // load-bearing for this template, and its activation needs the ionCube
+  // Loader PHP extension, which the aaPanel laptop test target doesn't have
+  // — confirmed live (activation failed with "the ionCube Loader for PHP
+  // needs to be installed"). Dropped rather than left as a doomed step.
+  requiredPlugins: ['elementor'],
   pages: [
     { key: 'home', role: 'home' },
     { key: 'about', role: 'about' },
@@ -96,6 +136,9 @@ export const arkaCorporateManifest: SiteTemplateManifest = {
     { key: 'business-financial-solutions', role: 'service-detail' },
     { key: 'arka-academy', role: 'service-detail' },
   ],
+  mainMenuTitle: 'منوی اصلی',
+  navPageKeys: ['home', 'about', 'services', 'careers', 'contact'],
+  headerOptionName: 'whb_header_713597',
 };
 
 export type { ElementorNode };
