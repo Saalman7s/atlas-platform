@@ -583,6 +583,14 @@ services:
     environment:
       NODE_ENV: development
       BAZAAR_DATABASE_URL: "postgresql://atlas:atlas@db:5432/bazaar_db"
+      # مبدأ از هدر Host خودِ درخواست ساخته می‌شود، نه از یک آدرس ثابت. یعنی بازار از
+      # localhost، IP شبکهٔ محلی، و IP هات‌اسپات گوشی — همه با هم — کار می‌کند و ورود
+      # هم می‌شکند. با روشن‌بودن این فلگ، NEXTAUTH_URL پایین عملاً نادیده گرفته می‌شود
+      # و فقط به‌عنوان fallback نگه داشته شده. جزئیات و تلهٔ x-forwarded-proto در
+      # apps/bazaar/proxy.ts توضیح داده شده.
+      # ⚠️ فقط dev. در پروداکشنِ دارای دامنه، اعتماد به هدر Host یعنی امکان
+      # host-header injection روی لینک‌های بازیابی/کال‌بک.
+      AUTH_TRUST_HOST: "true"
       NEXTAUTH_URL: "${BAZAAR_NEXTAUTH_URL}"
       NEXT_TELEMETRY_DISABLED: "1"
       # فاز ۱۴ (docs/bazaar/features/hypermarket-kalapix-lookup.md بند ۴): همان مقداری که بلوک kalapix دارد

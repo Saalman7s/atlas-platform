@@ -33,8 +33,26 @@
 
 ## ⚠️ سه تلهٔ عملیاتی که حتماً باید بدانی
 
-**۱. `NEXTAUTH_URL` نباید `localhost` بماند، وگرنه ورود از گوشی می‌شکند.**
+**۱. ~~`NEXTAUTH_URL` نباید `localhost` بماند~~ — ✅ حل شد (۱۴۰۵/۰۶/۱۵).**
+
+`AUTH_TRUST_HOST: "true"` در بلوک bazaar فایل `docker-compose.dev.yml` + فایل
+`apps/bazaar/proxy.ts`. حالا مبدأ از هدر `Host` خودِ درخواست ساخته می‌شود، پس بازار از
+`localhost`، IP شبکهٔ محلی و IP هات‌اسپات گوشی — همه با هم و بدون تغییر تنظیمات — کار
+می‌کند. `NEXTAUTH_URL` فقط به‌عنوان fallback مانده و وقتی این فلگ روشن است نادیده
+گرفته می‌شود.
+
+⚠️ دو نکته اگر این الگو را به اپ دیگری بردی: (الف) بدون `proxy.ts` این کار **نمی‌کند** —
+`detect-origin.js` در نبودِ هدر `x-forwarded-proto` به `https://` می‌افتد و روی HTTP ساده
+می‌شکند؛ (ب) در Next 16 نام قرارداد `proxy.ts` است، `middleware.ts` منسوخ شده و وجود
+هم‌زمان هر دو build را با خطا متوقف می‌کند. (ج) این فلگ فقط برای dev و شبکهٔ محلی
+مناسب است؛ روی پروداکشنِ دارای دامنه، اعتماد به هدر `Host` یعنی امکان host-header
+injection.
+
+<details><summary>متن اصلی تله (برای سابقه)</summary>
+
 بلاک `mizban` در `docker-compose.dev.yml` دارد `NEXTAUTH_URL: "http://localhost:3006"`. اگر برای `bazaar` هم همین را بگذاری، وقتی از گوشی به `http://<IP سرور>:3007` وصل می‌شوی NextAuth تو را به `localhost` ریدایرکت می‌کند و ورود عملاً کار نمی‌کند. برای `bazaar` باید `NEXTAUTH_URL` روی **IP واقعی سرور در شبکهٔ محلی** تنظیم شود (مثلاً `http://192.168.100.70:3007`). این تنها موردی است که نمی‌شود کورکورانه از میزبان کپی کرد.
+
+</details>
 
 **۲. بعد از ساختن `apps/bazaar/package.json` باید روی هاست `pnpm install` بزنی.**
 کانتینرهای dev پوشهٔ `./node_modules` هاست را mount می‌کنند (`- ./node_modules:/app/node_modules`). یک workspace package جدید تا وقتی `pnpm install` روی هاست اجرا نشود در آن `node_modules` لینک نمی‌شود و کانتینر با خطای ماژول‌یافت‌نشد بالا می‌آید. همین‌طور `prisma generate` خروجی‌اش را در `node_modules/@prisma/bazaar-client` می‌نویسد و باید روی هاست اجرا شود.
