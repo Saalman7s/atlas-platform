@@ -4,7 +4,7 @@
 import { Fragment, type ReactNode, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { BarChart3, FileText, Globe, ShieldCheck, Database, Calendar, KeyRound, Copy, Check } from 'lucide-react';
+import { BarChart3, FileText, Globe, ShieldCheck, Database, Calendar, KeyRound, Copy, Check, Sparkles } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
 import { Container } from '@atlas/ui';
 import { Toolbar, ToolbarActions, ToolbarHeading } from '@/layouts/main/components/toolbar';
@@ -76,6 +76,12 @@ export default function SiteDetailsPage() {
             description="نمای کلی وضعیت سایت و اطلاعات پایه"
           />
           <ToolbarActions>
+            <Link href={siteId ? `/dashboard/sites/${siteId}/ai-site` : '/dashboard/sites'}>
+              <Button variant="outline" className="gap-2">
+                <Sparkles className="w-4 h-4" />
+                سایت‌ساز AI
+              </Button>
+            </Link>
             <Link href={siteId ? `/dashboard/sites/${siteId}/files` : '/dashboard/file-manager'}>
               <Button className="gap-2">
                 <FileText className="w-4 h-4" />

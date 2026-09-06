@@ -507,3 +507,53 @@ export function useStartCustomDomain(siteId: string) {
     },
   });
 }
+
+// ============ AI SITE BUILDER HOOKS ============
+
+export function useSiteTemplates() {
+  return useQuery({
+    queryKey: ['ai-site-templates'],
+    queryFn: async () => {
+      const res = await fetch('/api/ai-site/templates');
+      if (!res.ok) throw new Error('Failed to fetch site templates');
+      return res.json();
+    },
+  });
+}
+
+export function useSiteBuilds(siteId: string | null) {
+  return useQuery({
+    queryKey: ['ai-site-builds', siteId],
+    queryFn: async () => {
+      const res = await fetch(`/api/ai-site/builds?siteId=${siteId}`);
+      if (!res.ok) throw new Error('Failed to fetch site builds');
+      return res.json();
+    },
+    enabled: !!siteId,
+    // ساخت واقعی (SSH + نصب قالب/افزونه) چند دقیقه طول می‌کشد؛ تا وقتی آخرین
+    // ساخت RUNNING است هر ۳ ثانیه دوباره بخوان، بعد از تمام‌شدن polling بایست.
+    refetchInterval: (query) => {
+      const builds = query.state.data?.builds as Array<{ status: string }> | undefined;
+      return builds?.[0]?.status === 'RUNNING' ? 3000 : false;
+    },
+  });
+}
+
+export function useCreateSiteBuild() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: { siteId: string; templateId: string }) => {
+      const res = await fetch('/api/ai-site/builds', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'خطا در شروع ساخت سایت');
+      return json;
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['ai-site-builds', variables.siteId] });
+    },
+  });
+}

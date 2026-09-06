@@ -11,9 +11,11 @@
   },
   "dependencies": {
     "@aatilis/aapanel": "workspace:*",
+    "@aatilis/ai-site": "workspace:*",
     "@aatilis/iranserver": "workspace:*",
     "@aatilis/monitoring": "workspace:*",
     "@aatilis/woocommerce": "workspace:*",
+    "@aatilis/wp-cli": "workspace:*",
     "@aatilis/zibal": "workspace:*",
     "@atlas/auth": "workspace:*",
     "@atlas/config": "workspace:*",
