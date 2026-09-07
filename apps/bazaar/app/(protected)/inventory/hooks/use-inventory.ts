@@ -91,7 +91,14 @@ export interface StockMoveRow {
 export interface StockMovesResponse {
   success: true
   data: {
-    product: { id: string; name: string; sku: string; unit: string | null; stockQty: number | null }
+    product: {
+      id: string
+      name: string
+      sku: string
+      unit: string | null
+      unitCode: string | null
+      stockQty: number | null
+    }
     moves: StockMoveRow[]
   }
 }

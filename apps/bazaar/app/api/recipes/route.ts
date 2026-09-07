@@ -10,6 +10,7 @@ import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { recipeCreateSchema } from '../production-orders/validation'
 import { RECIPE_INCLUDE } from '@/lib/production/recipe-include'
+import { convertDisplayQty } from '@/lib/units/convert-request-qty'
 
 
 export async function GET(req: NextRequest) {
@@ -70,9 +71,10 @@ export async function POST(req: NextRequest) {
   const productIds = [...new Set([data.outputProductId, ...data.inputs.map((i) => i.productId)])]
   const products = await db.product.findMany({
     where: { id: { in: productIds }, organizationId },
-    select: { id: true },
+    select: { id: true, name: true, unitCode: true },
   })
   if (products.length !== productIds.length) return jsonError('یکی از کالاها یافت نشد', 404)
+  const productById = new Map(products.map((p) => [p.id, p]))
 
   // همان دلیل سند تولید: `StockMove` مثبت و منفی روی یک کالا همدیگر را خنثی می‌کنند و
   // بهای خروجی به خودش ارجاع می‌دهد.
@@ -86,16 +88,30 @@ export async function POST(req: NextRequest) {
   })
   if (duplicate) return jsonError('فرمولی با این نام از قبل هست', 409)
 
+  // فیچر «واحد واقعی اندازه‌گیری»: مقدارهای فرمول نسبت به واحد نمایش خودِ هر کالا وارد
+  // شده‌اند و پیش از ذخیره به واحد پایه تبدیل می‌شوند — دقیقاً مثل سند تولید.
+  const outputProduct = productById.get(data.outputProductId)!
+  const outputConverted = convertDisplayQty(data.outputQty, outputProduct.unitCode)
+  if (!outputConverted.ok) return jsonError(`مقدار خروجی استاندارد: ${outputConverted.error}`, 422)
+
+  const convertedInputs: Array<{ productId: string; qty: number }> = []
+  for (const input of data.inputs) {
+    const product = productById.get(input.productId)!
+    const converted = convertDisplayQty(input.qty, product.unitCode)
+    if (!converted.ok) return jsonError(`کالای «${product.name}»: ${converted.error}`, 422)
+    convertedInputs.push({ productId: input.productId, qty: converted.qtyBase })
+  }
+
   const recipe = await db.recipe.create({
     data: {
       organizationId,
       name: data.name,
       outputProductId: data.outputProductId,
-      outputQty: data.outputQty,
+      outputQty: outputConverted.qtyBase,
       isActive: data.isActive ?? true,
       note: data.note?.trim() || null,
       createdById: user.id,
-      inputs: { create: data.inputs },
+      inputs: { create: convertedInputs },
     },
     include: RECIPE_INCLUDE,
   })

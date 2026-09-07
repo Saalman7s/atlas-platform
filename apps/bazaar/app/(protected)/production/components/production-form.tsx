@@ -36,6 +36,7 @@ import {
   type ProductCostStage,
 } from '@/components/expense-lines-editor'
 import { formatToman } from '../../products/lib/format'
+import { fromBaseQty, getUnit, toBaseQty, validateQtyPrecision } from '@/lib/units/catalog'
 import { useCreateProduction, useRecipes, useUpdateProduction } from '../hooks/use-production'
 import type { ProductionOrderRow } from '../types'
 
@@ -47,10 +48,12 @@ interface DraftInput {
   productId: string
   productName: string
   unit: string | null
+  unitCode: string | null
+  /** مقدار **نمایشی** (اعشاری، به واحد خودِ محصول) — سرور به واحد پایه تبدیل می‌کند */
   qty: number
   /** بهای شناخته‌شدهٔ فعلی — فقط پیش‌نمایش؛ اسنپ‌شات واقعی سر تأیید گرفته می‌شود */
   unitCost: number
-  /** موجودی فعلی، برای هشدار زودهنگام کمبود. null = بدون ردیابی موجودی */
+  /** موجودی فعلی (واحد پایه)، برای هشدار زودهنگام کمبود. null = بدون ردیابی موجودی */
   stockQty: number | null
 }
 
@@ -59,6 +62,7 @@ interface ProductHit {
   name: string
   sku: string
   unit: string | null
+  unitCode: string | null
   price: number | null
   currentUnitCost?: number | null
   purchasePrice?: number | null
@@ -89,9 +93,13 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
   const [outputProductId, setOutputProductId] = useState(order?.outputProductId ?? '')
   const [outputProductName, setOutputProductName] = useState(order?.outputProduct?.name ?? '')
   const [outputUnit, setOutputUnit] = useState<string | null>(order?.outputProduct?.unit ?? null)
-  const [outputQty, setOutputQty] = useState<number>(order?.outputQty ?? 0)
+  const [outputUnitCode, setOutputUnitCode] = useState<string | null>(order?.outputProduct?.unitCode ?? null)
+  // ⚠️ order.outputQty ذخیره‌شده مقدار **پایه** است — فرم مقدار **نمایشی** می‌گیرد
+  const [outputQty, setOutputQty] = useState<number>(
+    order ? fromBaseQty(order.outputQty, order.outputProduct?.unitCode) : 0,
+  )
   const [expectedOutputQty, setExpectedOutputQty] = useState<number | null>(
-    order?.expectedOutputQty ?? null,
+    order?.expectedOutputQty != null ? fromBaseQty(order.expectedOutputQty, order.outputProduct?.unitCode) : null,
   )
 
   const [inputs, setInputs] = useState<DraftInput[]>(
@@ -101,7 +109,8 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
         productId: i.productId,
         productName: i.product?.name ?? '',
         unit: i.product?.unit ?? null,
-        qty: i.qty,
+        unitCode: i.product?.unitCode ?? null,
+        qty: fromBaseQty(i.qty, i.product?.unitCode),
         unitCost: i.unitCost,
         stockQty: i.stockQtyAtProduction,
       })) ?? [],
@@ -155,6 +164,7 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
       setOutputProductId(hit.id)
       setOutputProductName(hit.name)
       setOutputUnit(hit.unit)
+      setOutputUnitCode(hit.unitCode)
     } else {
       setInputs((prev) => {
         // همان کالا دو بار: مقدارش جمع می‌شود، ردیف تکراری ساخته نمی‌شود — سرور هم
@@ -172,9 +182,13 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
             productId: hit.id,
             productName: hit.name,
             unit: hit.unit,
+            unitCode: hit.unitCode,
             qty: 1,
             unitCost: hit.currentUnitCost ?? hit.purchasePrice ?? 0,
-            stockQty: hit.trackInventory === false ? null : (hit.stockQty ?? 0),
+            // ⚠️ hit.stockQty مقدار **پایه** است — این‌جا هم مثل qty به واحد نمایش
+            // برمی‌گردد تا مقایسهٔ کمبود (qty > stockQty) در یک واحد انجام شود.
+            stockQty:
+              hit.trackInventory === false ? null : fromBaseQty(hit.stockQty ?? 0, hit.unitCode),
           },
         ]
       })
@@ -196,31 +210,40 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
     const recipe = recipes.find((r) => r.id === id)
     if (!recipe) return
 
+    // ⚠️ recipe.outputQty و recipe.inputs[].qty در دیتابیس مقدار **پایه**اند —
+    // فرم مقدار نمایشی می‌خواهد.
     setOutputProductId(recipe.outputProductId)
     setOutputProductName(recipe.outputProduct?.name ?? '')
     setOutputUnit(recipe.outputProduct?.unit ?? null)
-    setOutputQty(recipe.outputQty)
-    setExpectedOutputQty(recipe.outputQty)
+    setOutputUnitCode(recipe.outputProduct?.unitCode ?? null)
+    const outputQtyDisplay = fromBaseQty(recipe.outputQty, recipe.outputProduct?.unitCode)
+    setOutputQty(outputQtyDisplay)
+    setExpectedOutputQty(outputQtyDisplay)
     setInputs(
       recipe.inputs.map((i) => ({
         key: nextKey(),
         productId: i.productId,
         productName: i.product?.name ?? '',
         unit: i.product?.unit ?? null,
-        qty: i.qty,
+        unitCode: i.product?.unitCode ?? null,
+        qty: fromBaseQty(i.qty, i.product?.unitCode),
         unitCost: 0, // با تأیید از روی بهای واقعی پر می‌شود
         stockQty: null,
       })),
     )
   }
 
+  // ⚠️ unitCost همیشه به‌ازای واحد **پایه** است (اسنپ‌شات از currentUnitCost/purchasePrice)
+  // ولی i.qty حالا نمایشی است — باید دوباره به پایه تبدیل شود، وگرنه پیش‌نمایش هزار
+  // برابر (یا بیشتر) غلط می‌شود.
   const inputsTotal = useMemo(
-    () => inputs.reduce((sum, i) => sum + i.qty * i.unitCost, 0),
+    () => inputs.reduce((sum, i) => sum + toBaseQty(i.qty, i.unitCode) * i.unitCost, 0),
     [inputs],
   )
 
   // هشدار زودهنگام کمبود — همان چیزی که سرور هم موقع ثبت می‌گوید، ولی این‌جا کاربر
   // **پیش از** ثبت می‌بیند. جلوی ثبت را نمی‌گیرد (تصمیم سعید: بلاک نکن، ثبت کن).
+  // qty و stockQty هر دو نمایشی‌اند (همان واحد)، پس مقایسهٔ مستقیم درست است.
   const shortages = useMemo(
     () => inputs.filter((i) => i.stockQty !== null && i.qty > i.stockQty),
     [inputs],
@@ -234,8 +257,19 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
     }
   }, [expectedOutputQty, outputQty])
 
+  const outputQtyError = (): string | null => {
+    if (!(outputQty > 0)) return 'مقدار خروجی باید بزرگ‌تر از صفر باشد'
+    return validateQtyPrecision(outputQty, outputUnitCode)
+  }
+  const inputQtyError = (i: DraftInput): string | null => {
+    if (!(i.qty > 0)) return 'مقدار باید بزرگ‌تر از صفر باشد'
+    return validateQtyPrecision(i.qty, i.unitCode)
+  }
+  const hasInvalidQty = outputQtyError() !== null || inputs.some((i) => inputQtyError(i) !== null)
+
   const pending = createMutation.isPending || updateMutation.isPending
-  const canSubmit = Boolean(outputProductId) && outputQty > 0 && Boolean(producedAt) && !pending
+  const canSubmit =
+    Boolean(outputProductId) && outputQty > 0 && Boolean(producedAt) && !hasInvalidQty && !pending
 
   async function handleSubmit() {
     if (!canSubmit) return
@@ -309,22 +343,31 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
             <div className="space-y-1.5">
               <Label>
                 مقدار واقعی تولیدشده <span className="text-destructive">*</span>
-                {outputUnit ? <span className="text-muted-foreground"> ({outputUnit})</span> : null}
+                {(() => {
+                  const label = outputUnitCode ? getUnit(outputUnitCode).label : outputUnit
+                  return label ? <span className="text-muted-foreground"> ({label})</span> : null
+                })()}
               </Label>
               <Input
-                inputMode="numeric"
+                type="number"
+                dir="ltr"
+                step={getUnit(outputUnitCode).dimension === 'COUNT' ? 1 : 0.001}
+                min={getUnit(outputUnitCode).dimension === 'COUNT' ? 1 : 0.001}
                 value={outputQty || ''}
-                onChange={(e) => setOutputQty(Number(e.target.value.replace(/\D/g, '')) || 0)}
+                onChange={(e) => setOutputQty(Number(e.target.value) || 0)}
               />
+              {outputQtyError() && <p className="text-destructive text-xs">{outputQtyError()}</p>}
             </div>
 
             <div className="space-y-1.5">
               <Label>مقدار مورد انتظار</Label>
               <Input
-                inputMode="numeric"
+                type="number"
+                dir="ltr"
+                step={getUnit(outputUnitCode).dimension === 'COUNT' ? 1 : 0.001}
                 value={expectedOutputQty ?? ''}
                 onChange={(e) => {
-                  const v = Number(e.target.value.replace(/\D/g, ''))
+                  const v = Number(e.target.value)
                   setExpectedOutputQty(v > 0 ? v : null)
                 }}
                 placeholder="اختیاری"
@@ -404,6 +447,9 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
 
             {inputs.map((i) => {
               const short = i.stockQty !== null && i.qty > i.stockQty
+              const unit = getUnit(i.unitCode)
+              const unitLabel = i.unitCode ? unit.label : i.unit
+              const qtyError = inputQtyError(i)
               return (
                 <div
                   key={i.key}
@@ -414,24 +460,23 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
                     <div className="text-xs text-muted-foreground">
                       {i.stockQty === null
                         ? 'بدون ردیابی موجودی'
-                        : `موجودی: ${i.stockQty.toLocaleString('fa-IR')}`}
+                        : `موجودی: ${i.stockQty.toLocaleString('fa-IR')}${unitLabel ? ` ${unitLabel}` : ''}`}
                     </div>
                   </div>
                   <div className="sm:col-span-3 space-y-1.5">
-                    <Label className="text-xs">
-                      مقدار مصرفی{i.unit ? ` (${i.unit})` : ''}
-                    </Label>
+                    <Label className="text-xs">مقدار مصرفی{unitLabel ? ` (${unitLabel})` : ''}</Label>
                     <Input
-                      inputMode="numeric"
+                      type="number"
+                      dir="ltr"
+                      step={unit.dimension === 'COUNT' ? 1 : 0.001}
                       value={i.qty || ''}
-                      onChange={(e) =>
-                        patchInput(i.key, { qty: Number(e.target.value.replace(/\D/g, '')) || 0 })
-                      }
+                      onChange={(e) => patchInput(i.key, { qty: Number(e.target.value) || 0 })}
                     />
+                    {qtyError && <p className="text-destructive text-[11px]">{qtyError}</p>}
                   </div>
                   <div className="sm:col-span-3 text-sm">
                     <div className="text-xs text-muted-foreground">بهای تقریبی</div>
-                    <div>{formatToman(i.qty * i.unitCost)} تومان</div>
+                    <div>{formatToman(toBaseQty(i.qty, i.unitCode) * i.unitCost)} تومان</div>
                   </div>
                   <div className="sm:col-span-1 flex justify-end">
                     <Button

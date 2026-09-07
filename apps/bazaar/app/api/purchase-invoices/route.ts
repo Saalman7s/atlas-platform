@@ -8,6 +8,7 @@ import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { startOfTehranDay } from '@/lib/reports/date-range'
 import { computePurchaseItems } from '@/lib/purchasing/compute-items'
+import { convertDisplayQty } from '@/lib/units/convert-request-qty'
 import {
   EXPENSE_LINE_ERROR_MESSAGES,
   ExpenseLineError,
@@ -134,11 +135,28 @@ export async function POST(req: NextRequest) {
   const productIds = Array.from(new Set(data.items.map((i) => i.productId)))
   const products = await db.product.findMany({
     where: { id: { in: productIds }, organizationId },
-    select: { id: true },
+    select: { id: true, name: true, unitCode: true },
   })
   if (products.length !== productIds.length) return jsonError('یکی از کالاها یافت نشد', 404)
+  const productById = new Map(products.map((p) => [p.id, p]))
 
-  const computed = computePurchaseItems(data.items, data.discount ?? 0)
+  // فیچر «واحد واقعی اندازه‌گیری»: مقدار نمایشیِ هر قلم (اعشاری، به واحد خودِ محصول)
+  // به مقدار پایهٔ صحیح تبدیل می‌شود، پیش از هر محاسبهٔ مالی.
+  const convertedItems: Array<{ productId: string; qty: number; factor: number; unitPrice: number; discountAmount?: number }> = []
+  for (const item of data.items) {
+    const product = productById.get(item.productId)!
+    const converted = convertDisplayQty(item.qty, product.unitCode)
+    if (!converted.ok) return jsonError(`کالای «${product.name}»: ${converted.error}`, 422)
+    convertedItems.push({
+      productId: item.productId,
+      qty: converted.qtyBase,
+      factor: converted.factor,
+      unitPrice: item.unitPrice,
+      discountAmount: item.discountAmount,
+    })
+  }
+
+  const computed = computePurchaseItems(convertedItems, data.discount ?? 0)
   if ('error' in computed) return jsonError(computed.error, 422)
 
   let lastConflict: unknown = null

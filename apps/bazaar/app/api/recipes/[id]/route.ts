@@ -8,6 +8,7 @@ import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { recipeUpdateSchema } from '../../production-orders/validation'
 import { RECIPE_INCLUDE } from '@/lib/production/recipe-include'
+import { convertDisplayQty } from '@/lib/units/convert-request-qty'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
@@ -61,12 +62,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       ...(data.inputs?.map((i) => i.productId) ?? []),
     ]),
   ]
+  const productById = new Map<string, { id: string; name: string; unitCode: string | null }>()
   if (productIds.length > 0) {
     const products = await db.product.findMany({
       where: { id: { in: productIds }, organizationId },
-      select: { id: true },
+      select: { id: true, name: true, unitCode: true },
     })
     if (products.length !== productIds.length) return jsonError('یکی از کالاها یافت نشد', 404)
+    for (const p of products) productById.set(p.id, p)
   }
 
   const effectiveOutputProductId = data.outputProductId ?? existing.outputProductId
@@ -82,6 +85,35 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (duplicate) return jsonError('فرمولی با این نام از قبل هست', 409)
   }
 
+  // فیچر «واحد واقعی اندازه‌گیری»: مقدارها نسبت به واحد نمایش خودِ هر کالا هستند.
+  // outputQty به واحد کالای خروجیِ **مؤثر** تبدیل می‌شود، حتی اگر outputProductId
+  // در همین درخواست عوض نشده باشد — پس واحدش را هم باید جداگانه بخوانیم.
+  let outputQtyBase: number | undefined
+  if (data.outputQty !== undefined) {
+    let outputUnitCode = productById.get(effectiveOutputProductId)?.unitCode
+    if (outputUnitCode === undefined) {
+      const outputProduct = await db.product.findFirst({
+        where: { id: effectiveOutputProductId, organizationId },
+        select: { unitCode: true },
+      })
+      outputUnitCode = outputProduct?.unitCode ?? null
+    }
+    const converted = convertDisplayQty(data.outputQty, outputUnitCode ?? null)
+    if (!converted.ok) return jsonError(`مقدار خروجی استاندارد: ${converted.error}`, 422)
+    outputQtyBase = converted.qtyBase
+  }
+
+  let convertedInputs: Array<{ productId: string; qty: number }> | undefined
+  if (data.inputs) {
+    convertedInputs = []
+    for (const input of data.inputs) {
+      const product = productById.get(input.productId)!
+      const converted = convertDisplayQty(input.qty, product.unitCode)
+      if (!converted.ok) return jsonError(`کالای «${product.name}»: ${converted.error}`, 422)
+      convertedInputs.push({ productId: input.productId, qty: converted.qtyBase })
+    }
+  }
+
   const recipe = await db.$transaction(async (tx) => {
     if (data.inputs) {
       // جایگزینی کامل — همان الگوی اقلام فاکتور پیش‌نویس
@@ -92,10 +124,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       data: {
         ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.outputProductId ? { outputProductId: data.outputProductId } : {}),
-        ...(data.outputQty !== undefined ? { outputQty: data.outputQty } : {}),
+        ...(outputQtyBase !== undefined ? { outputQty: outputQtyBase } : {}),
         ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
         ...(data.note !== undefined ? { note: data.note?.trim() || null } : {}),
-        ...(data.inputs ? { inputs: { create: data.inputs } } : {}),
+        ...(convertedInputs ? { inputs: { create: convertedInputs } } : {}),
       },
       include: RECIPE_INCLUDE,
     })

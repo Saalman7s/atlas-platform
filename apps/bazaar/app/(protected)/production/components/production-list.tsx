@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from '@atlas/ui'
 import { formatToman } from '../../products/lib/format'
+import { formatItemQty } from '@/lib/units/format-item-qty'
 import { useProductionList } from '../hooks/use-production'
 import {
   PRODUCTION_STATUS_LABEL,
@@ -118,8 +119,7 @@ export function ProductionList() {
                         )}
                       </td>
                       <td className="p-3">
-                        {row.outputQty.toLocaleString('fa-IR')}
-                        {row.outputProduct?.unit ? ` ${row.outputProduct.unit}` : ''}
+                        {formatItemQty(row.outputQty, row.outputProduct?.unitCode, row.outputProduct?.unit)}
                       </td>
                       <td className="p-3">
                         {/* null یعنی «انتظار نامعلوم» — عمداً «۱۰۰٪» نشان داده نمی‌شود */}

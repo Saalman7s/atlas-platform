@@ -44,6 +44,7 @@ export async function GET(req: NextRequest) {
       name: true,
       sku: true,
       unit: true,
+      unitCode: true,
       price: true,
       // «آخرین بهای تمام‌شدهٔ شناخته‌شده» و fallbackش — مبنای اسنپ‌شات بهای ورودی
       currentUnitCost: true,

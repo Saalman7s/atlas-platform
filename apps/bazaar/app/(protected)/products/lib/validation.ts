@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { isValidBarcode } from '@atlas/persian-text'
+import { isUnitCode } from '@/lib/units/catalog'
 
 export const barcodeFieldSchema = z
   .string()
@@ -22,6 +23,14 @@ const productScalarFields = {
     .nullable(),
   brandName: z.string().trim().nullable().optional(),
   unit: z.string().trim().nullable().optional(),
+  // فیچر «واحد واقعی اندازه‌گیری»: ارجاع به apps/bazaar/lib/units/catalog.ts. خالی/نال
+  // یعنی کالا هنوز دسته‌بندی نشده — رفتارش COUNT با ضریب ۱ می‌ماند (همان امروز).
+  unitCode: z
+    .string()
+    .trim()
+    .nullable()
+    .optional()
+    .refine((v) => !v || isUnitCode(v), 'واحد نامعتبر است'),
   trackInventory: z.boolean(),
   // ⚠️ عمداً بدون `.min(0)` این‌جا. وقتی trackInventory خاموش است این فیلد اصلاً در فرم
   // دیده نمی‌شود (فرم به‌جایش سوییچ «موجود است» را نشان می‌دهد) — ولی مقدارش می‌تواند
@@ -71,6 +80,7 @@ export const defaultProductFormValues: ProductFormValues = {
   discountPercent: null,
   brandName: '',
   unit: '',
+  unitCode: null,
   trackInventory: false,
   stockQty: null,
   isAvailable: true,

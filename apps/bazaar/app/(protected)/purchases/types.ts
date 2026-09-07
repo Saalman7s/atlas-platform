@@ -12,6 +12,7 @@ export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
 export interface PurchaseItemRow {
   id: string
   productId: string
+  /** مقدار **پایه** (گرم/میلی‌لیتر/عدد) — برای نمایش با apps/bazaar/lib/units/catalog.ts فرمت شود */
   qty: number
   unitPrice: number
   amount: number
@@ -19,7 +20,7 @@ export interface PurchaseItemRow {
   netAmount: number
   allocatedExpense: number
   landedUnitCost: number
-  product?: { id: string; name: string; sku: string; unit: string | null }
+  product?: { id: string; name: string; sku: string; unit: string | null; unitCode: string | null }
 }
 
 export interface PaymentOutRow {
@@ -90,6 +91,7 @@ export interface PurchaseListResponse {
 
 export interface PurchaseItemPayload {
   productId: string
+  /** مقدار **نمایشی** (اعشاری، به واحد خودِ محصول) — سرور به واحد پایه تبدیل می‌کند */
   qty: number
   unitPrice: number
   discountAmount?: number

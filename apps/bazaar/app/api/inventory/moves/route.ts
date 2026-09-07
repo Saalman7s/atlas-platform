@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
 
   const product = await db.product.findFirst({
     where: { id: productId, organizationId },
-    select: { id: true, name: true, sku: true, unit: true, stockQty: true },
+    select: { id: true, name: true, sku: true, unit: true, unitCode: true, stockQty: true },
   })
   if (!product) return jsonError('کالا یافت نشد', 404)
 

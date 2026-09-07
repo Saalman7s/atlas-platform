@@ -34,6 +34,7 @@ import { ListToolbar } from '@atlas/ui'
 import { ScrollArea, ScrollBar } from '@atlas/ui'
 import { Skeleton } from '@atlas/ui'
 import { formatToman } from '../lib/format'
+import { formatItemQty } from '@/lib/units/format-item-qty'
 import { useDebouncedSearch } from '../hooks/use-debounced-search'
 import { useDeleteProduct, useProductList } from '../hooks/use-products'
 import type { ProductRow } from '../types'
@@ -41,7 +42,11 @@ import { ProductFormSheet } from './product-form-sheet'
 
 function ProductStatus({ product }: { product: ProductRow }) {
   if (product.trackInventory) {
-    return <span className="text-sm text-foreground">{product.stockQty ?? 0} عدد</span>
+    return (
+      <span className="text-sm text-foreground">
+        {formatItemQty(product.stockQty ?? 0, product.unitCode, product.unit)}
+      </span>
+    )
   }
   return product.isAvailable ? (
     <Badge variant="success" appearance="light" size="sm">موجود</Badge>

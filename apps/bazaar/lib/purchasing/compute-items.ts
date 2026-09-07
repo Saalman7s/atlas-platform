@@ -14,7 +14,16 @@ import { splitProportional } from '@/lib/money/allocate'
 
 export interface PurchaseItemInput {
   productId: string
+  /** مقدار در واحد پایه (گرم/میلی‌لیتر/عدد) — از مقدار نمایشی وارد‌شده و ضریب واحد
+   *  محصول محاسبه شده (apps/bazaar/lib/units/convert-request-qty.ts)، همان چیزی که در
+   *  ستون `PurchaseInvoiceItem.qty` ذخیره می‌شود. */
   qty: number
+  /**
+   * ضریب واحد نمایشِ همین قلم (۱ برای کالاهای COUNT/بدون‌واحد — یعنی رفتار قدیمی
+   * بدون هیچ تغییری). `unitPrice` همیشه به‌ازای واحد نمایش است (فاکتور را چه‌جوری
+   * نوشته)، نه واحد پایه — پس برای رسیدن به مبلغ باید دوباره در همین ضریب تقسیم شود.
+   */
+  factor: number
   unitPrice: number
   discountAmount?: number
 }
@@ -42,7 +51,11 @@ export function computePurchaseItems(
   inputs: PurchaseItemInput[],
   headerDiscount: number,
 ): { error: string } | ComputedPurchaseTotals {
-  const amounts = inputs.map((i) => i.qty * i.unitPrice)
+  // ⚠️ تلهٔ اصلی فیچر واحد واقعی: `unitPrice` به‌ازای واحد **نمایش**ی نوشته شده
+  // (۶۰٬۰۰۰ بر کیلو)، ولی `qty` این‌جا از قبل به واحد **پایه** تبدیل شده (۱۴۲۳۵ گرم).
+  // ضرب خام qty×unitPrice یعنی «۱۴۲۳۵ × ۶۰٬۰۰۰» — هزار برابر غلط. باید دوباره بر
+  // factor تقسیم شود تا برگردد به مقیاس واحد نمایش: round(qtyBase × unitPrice ÷ factor).
+  const amounts = inputs.map((i) => Math.round((i.qty * i.unitPrice) / i.factor))
   const itemDiscounts = inputs.map((i) => i.discountAmount ?? 0)
 
   for (let i = 0; i < inputs.length; i++) {

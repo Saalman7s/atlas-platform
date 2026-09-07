@@ -44,6 +44,7 @@ import {
 import { PaymentOutDialog } from './payment-out-dialog'
 import { PurchaseForm } from './purchase-form'
 import { PAYMENT_METHOD_LABEL, paidOutAmount } from '../types'
+import { formatItemQty } from '@/lib/units/format-item-qty'
 
 export function PurchaseDetail({ id }: { id: string }) {
   const query = usePurchaseInvoice(id)
@@ -205,8 +206,7 @@ export function PurchaseDetail({ id }: { id: string }) {
                         </div>
                       </TableCell>
                       <TableCell className="font-mono">
-                        {item.qty.toLocaleString('fa-IR')}
-                        {item.product?.unit ? ` ${item.product.unit}` : ''}
+                        {formatItemQty(item.qty, item.product?.unitCode, item.product?.unit)}
                       </TableCell>
                       <TableCell className="font-mono">{formatToman(item.unitPrice)}</TableCell>
                       <TableCell className="font-mono">{formatToman(item.netAmount)}</TableCell>

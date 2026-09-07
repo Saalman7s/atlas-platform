@@ -38,6 +38,11 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'ورود از فاکتور', path: '/import', icon: 'file-up', group: 'کالا' },
   { title: 'دسته‌بندی‌ها', path: '/categories', icon: 'row-horizontal', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   { title: 'برندها', path: '/brands', icon: 'tag', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
+  // افزودهٔ مدیریت تأمین‌کننده — تا پیش از این فقط کشوی «ساختن درجا» در فرم محصول بود
+  // (apps/bazaar/app/(protected)/products/components/supplier-select.tsx)، بدون ویرایش
+  // یا فهرست کامل. `roles` این‌جا فقط منو را مخفی می‌کند؛ گیت واقعی سمت سرور روی خودِ
+  // صفحه (redirect) و همهٔ متدهای /api/suppliers در حالت مدیریت (requireAdmin) است.
+  { title: 'تأمین‌کنندگان', path: '/suppliers', icon: 'delivery-3', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   { title: 'شرکای پشتیبان', path: '/sponsors', icon: 'bank', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'sponsor', group: 'مالی' },
   // ۱۴۰۵/۰۶/۱۲: انتخابگر نمایشگاه از صفحهٔ فروش برداشته شد (دورهٔ جاری از تنظیمات می‌آید)،
   // پس مدیریت نمایشگاه‌ها به صفحهٔ خودش آمد — کنار «شرکای پشتیبان»، با همان گیت feature

@@ -21,7 +21,9 @@ import {
 } from '@/lib/production/build-inputs'
 import { recomputeProductionCost } from '@/lib/production/recompute-production-cost'
 import { buildOutputYieldWarning } from '@/lib/production/output-yield-warning'
+import { computeMassBalance, formatMassBalanceMessage, type MassBalanceInput } from '@/lib/production/mass-balance'
 import { PRODUCTION_ORDER_INCLUDE, loadProductionOrder } from '@/lib/production/load-order'
+import { convertDisplayQty } from '@/lib/units/convert-request-qty'
 import { productionOrderUpdateSchema } from '../validation'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -86,12 +88,55 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (Number.isNaN(producedAt.getTime())) return jsonError('تاریخ تولید نامعتبر است', 422)
   }
 
-  if (data.outputProductId) {
-    const outputProduct = await db.product.findFirst({
-      where: { id: data.outputProductId, organizationId },
-      select: { id: true },
-    })
-    if (!outputProduct) return jsonError('کالای خروجی یافت نشد', 404)
+  // فیچر «واحد واقعی اندازه‌گیری»: outputQty/expectedOutputQty نسبت به واحد نمایش
+  // کالای خروجیِ **مؤثر** است — چه از این درخواست بیاید چه از سند موجود.
+  const effectiveOutputProductIdForUnit = data.outputProductId ?? existing.outputProductId
+  const outputProductForUnit = await db.product.findFirst({
+    where: { id: effectiveOutputProductIdForUnit, organizationId },
+    select: { id: true, unitCode: true },
+  })
+  if (!outputProductForUnit) return jsonError('کالای خروجی یافت نشد', 404)
+
+  let outputQtyBase: number | undefined
+  if (data.outputQty !== undefined) {
+    const converted = convertDisplayQty(data.outputQty, outputProductForUnit.unitCode)
+    if (!converted.ok) return jsonError(`مقدار خروجی: ${converted.error}`, 422)
+    outputQtyBase = converted.qtyBase
+  }
+
+  let expectedOutputQtyBase: number | null | undefined
+  if (data.expectedOutputQty !== undefined) {
+    if (data.expectedOutputQty === null) {
+      expectedOutputQtyBase = null
+    } else {
+      const converted = convertDisplayQty(data.expectedOutputQty, outputProductForUnit.unitCode)
+      if (!converted.ok) return jsonError(`مقدار مورد انتظار: ${converted.error}`, 422)
+      expectedOutputQtyBase = converted.qtyBase
+    }
+  }
+
+  let convertedInputs: Array<{ productId: string; qty: number }> | undefined
+  let massBalanceInputs: MassBalanceInput[] | undefined
+  if (data.inputs) {
+    const inputProductIds = Array.from(new Set(data.inputs.map((i) => i.productId)))
+    const inputProducts = inputProductIds.length
+      ? await db.product.findMany({
+          where: { id: { in: inputProductIds }, organizationId },
+          select: { id: true, name: true, unitCode: true },
+        })
+      : []
+    if (inputProducts.length !== inputProductIds.length) return jsonError('یکی از کالاهای ورودی یافت نشد', 404)
+    const inputProductById = new Map(inputProducts.map((p) => [p.id, p]))
+
+    convertedInputs = []
+    massBalanceInputs = []
+    for (const input of data.inputs) {
+      const product = inputProductById.get(input.productId)!
+      const converted = convertDisplayQty(input.qty, product.unitCode)
+      if (!converted.ok) return jsonError(`کالای «${product.name}»: ${converted.error}`, 422)
+      convertedInputs.push({ productId: input.productId, qty: converted.qtyBase })
+      massBalanceInputs.push({ qtyBase: converted.qtyBase, unitCode: product.unitCode })
+    }
   }
 
   let recipeId: string | null | undefined
@@ -116,7 +161,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   try {
     const order = await db.$transaction(async (tx) => {
       if (data.inputs) {
-        const built = await buildProductionInputs(tx, { organizationId, inputs: data.inputs })
+        const built = await buildProductionInputs(tx, { organizationId, inputs: convertedInputs! })
         warnings = buildWarnings(built)
         // جایگزینی کامل، مثل اقلام فاکتور پیش‌نویس: فرم کل مجموعه را می‌فرستد و سرور
         // مجموعهٔ قبلی را دور می‌ریزد، پس «ورودی‌ای که کاربر حذف کرد» ردیابی جدا نمی‌خواهد.
@@ -124,6 +169,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         await tx.productionInput.createMany({
           data: built.rows.map((row) => ({ ...row, productionOrderId: id })),
         })
+
+        // «بررسی تراز تولید» — فقط وقتی ورودی‌ها (همین درخواست) عوض شده باشند و همه
+        // با خروجی هم‌بُعد باشند. بُعدهای ناهمگون هیچ نتیجه‌ای نمی‌دهند.
+        const effectiveOutputQtyBase = outputQtyBase ?? existing.outputQty
+        const massBalance = computeMassBalance(massBalanceInputs!, {
+          qtyBase: effectiveOutputQtyBase,
+          unitCode: outputProductForUnit.unitCode,
+        })
+        if (massBalance) warnings = [...warnings, formatMassBalanceMessage(massBalance)]
       }
 
       await tx.productionOrder.update({
@@ -131,10 +185,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         data: {
           ...(recipeId !== undefined ? { recipeId } : {}),
           ...(data.outputProductId ? { outputProductId: data.outputProductId } : {}),
-          ...(data.outputQty !== undefined ? { outputQty: data.outputQty } : {}),
-          ...(data.expectedOutputQty !== undefined
-            ? { expectedOutputQty: data.expectedOutputQty }
-            : {}),
+          ...(outputQtyBase !== undefined ? { outputQty: outputQtyBase } : {}),
+          ...(expectedOutputQtyBase !== undefined ? { expectedOutputQty: expectedOutputQtyBase } : {}),
           ...(producedAt ? { producedAt } : {}),
           ...(data.note !== undefined ? { note: data.note?.trim() || null } : {}),
         },
@@ -156,10 +208,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       warnings = [
         ...warnings,
         ...buildOutputYieldWarning(
-          data.outputQty ?? existing.outputQty,
-          data.expectedOutputQty !== undefined
-            ? data.expectedOutputQty
-            : existing.expectedOutputQty,
+          outputQtyBase ?? existing.outputQty,
+          expectedOutputQtyBase !== undefined ? expectedOutputQtyBase : existing.expectedOutputQty,
         ),
       ]
 

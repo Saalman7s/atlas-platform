@@ -16,6 +16,8 @@ import {
   Textarea,
 } from '@atlas/ui'
 import { apiFetch } from '@/lib/api-fetch'
+import { fromBaseQty, getUnit, validateQtyPrecision } from '@/lib/units/catalog'
+import { formatItemQty } from '@/lib/units/format-item-qty'
 import {
   useCreateRecipe,
   useDeleteRecipe,
@@ -29,6 +31,7 @@ interface ProductHit {
   name: string
   sku: string
   unit: string | null
+  unitCode: string | null
 }
 
 interface DraftInput {
@@ -36,6 +39,8 @@ interface DraftInput {
   productId: string
   productName: string
   unit: string | null
+  unitCode: string | null
+  /** مقدار **نمایشی** (اعشاری، به واحد خودِ محصول) */
   qty: number
 }
 
@@ -85,8 +90,7 @@ export function RecipeList() {
                     <td className="p-3 font-medium">{r.name}</td>
                     <td className="p-3">{r.outputProduct?.name}</td>
                     <td className="p-3">
-                      {r.outputQty.toLocaleString('fa-IR')}
-                      {r.outputProduct?.unit ? ` ${r.outputProduct.unit}` : ''}
+                      {formatItemQty(r.outputQty, r.outputProduct?.unitCode, r.outputProduct?.unit)}
                     </td>
                     <td className="p-3 text-muted-foreground">
                       {r.inputs.map((i) => i.product?.name).filter(Boolean).join('، ')}
@@ -141,7 +145,11 @@ function RecipeSheet({ recipe, onClose }: { recipe?: RecipeRow; onClose: () => v
   const [isActive, setIsActive] = useState(recipe?.isActive ?? true)
   const [outputProductId, setOutputProductId] = useState(recipe?.outputProductId ?? '')
   const [outputProductName, setOutputProductName] = useState(recipe?.outputProduct?.name ?? '')
-  const [outputQty, setOutputQty] = useState(recipe?.outputQty ?? 0)
+  const [outputUnitCode, setOutputUnitCode] = useState<string | null>(recipe?.outputProduct?.unitCode ?? null)
+  // ⚠️ recipe.outputQty ذخیره‌شده مقدار **پایه** است — فرم نمایشی می‌گیرد
+  const [outputQty, setOutputQty] = useState(
+    recipe ? fromBaseQty(recipe.outputQty, recipe.outputProduct?.unitCode) : 0,
+  )
   const [inputs, setInputs] = useState<DraftInput[]>(
     () =>
       recipe?.inputs.map((i) => ({
@@ -149,7 +157,8 @@ function RecipeSheet({ recipe, onClose }: { recipe?: RecipeRow; onClose: () => v
         productId: i.productId,
         productName: i.product?.name ?? '',
         unit: i.product?.unit ?? null,
-        qty: i.qty,
+        unitCode: i.product?.unitCode ?? null,
+        qty: fromBaseQty(i.qty, i.product?.unitCode),
       })) ?? [],
   )
 
@@ -185,13 +194,21 @@ function RecipeSheet({ recipe, onClose }: { recipe?: RecipeRow; onClose: () => v
     if (target === 'output') {
       setOutputProductId(hit.id)
       setOutputProductName(hit.name)
+      setOutputUnitCode(hit.unitCode)
     } else {
       setInputs((prev) =>
         prev.some((i) => i.productId === hit.id)
           ? prev
           : [
               ...prev,
-              { key: nextKey(), productId: hit.id, productName: hit.name, unit: hit.unit, qty: 1 },
+              {
+                key: nextKey(),
+                productId: hit.id,
+                productName: hit.name,
+                unit: hit.unit,
+                unitCode: hit.unitCode,
+                qty: 1,
+              },
             ],
       )
     }
@@ -200,9 +217,24 @@ function RecipeSheet({ recipe, onClose }: { recipe?: RecipeRow; onClose: () => v
     searchRef.current?.focus()
   }
 
+  const outputQtyError = (): string | null => {
+    if (!(outputQty > 0)) return 'مقدار باید بزرگ‌تر از صفر باشد'
+    return validateQtyPrecision(outputQty, outputUnitCode)
+  }
+  const inputQtyError = (i: DraftInput): string | null => {
+    if (!(i.qty > 0)) return 'مقدار باید بزرگ‌تر از صفر باشد'
+    return validateQtyPrecision(i.qty, i.unitCode)
+  }
+  const hasInvalidQty = outputQtyError() !== null || inputs.some((i) => inputQtyError(i) !== null)
+
   const pending = createMutation.isPending || updateMutation.isPending
   const canSubmit =
-    name.trim().length > 0 && Boolean(outputProductId) && outputQty > 0 && inputs.length > 0 && !pending
+    name.trim().length > 0 &&
+    Boolean(outputProductId) &&
+    outputQty > 0 &&
+    inputs.length > 0 &&
+    !hasInvalidQty &&
+    !pending
 
   async function handleSubmit() {
     if (!canSubmit) return
@@ -245,12 +277,20 @@ function RecipeSheet({ recipe, onClose }: { recipe?: RecipeRow; onClose: () => v
           </div>
 
           <div className="space-y-1.5">
-            <Label>مقدار خروجی استاندارد <span className="text-destructive">*</span></Label>
+            <Label>
+              مقدار خروجی استاندارد <span className="text-destructive">*</span>
+              {outputUnitCode ? (
+                <span className="text-muted-foreground"> ({getUnit(outputUnitCode).label})</span>
+              ) : null}
+            </Label>
             <Input
-              inputMode="numeric"
+              type="number"
+              dir="ltr"
+              step={getUnit(outputUnitCode).dimension === 'COUNT' ? 1 : 0.001}
               value={outputQty || ''}
-              onChange={(e) => setOutputQty(Number(e.target.value.replace(/\D/g, '')) || 0)}
+              onChange={(e) => setOutputQty(Number(e.target.value) || 0)}
             />
+            {outputQtyError() && <p className="text-destructive text-xs">{outputQtyError()}</p>}
           </div>
 
           <div className="space-y-1.5">
@@ -287,36 +327,39 @@ function RecipeSheet({ recipe, onClose }: { recipe?: RecipeRow; onClose: () => v
             )}
           </div>
 
-          {inputs.map((i) => (
-            <div key={i.key} className="flex items-end gap-2 border-b border-border pb-2">
-              <div className="flex-1 text-sm">{i.productName}</div>
-              <div className="w-28 space-y-1.5">
-                <Label className="text-xs">مقدار{i.unit ? ` (${i.unit})` : ''}</Label>
-                <Input
-                  inputMode="numeric"
-                  value={i.qty || ''}
-                  onChange={(e) =>
-                    setInputs((prev) =>
-                      prev.map((x) =>
-                        x.key === i.key
-                          ? { ...x, qty: Number(e.target.value.replace(/\D/g, '')) || 0 }
-                          : x,
-                      ),
-                    )
-                  }
-                />
+          {inputs.map((i) => {
+            const unitLabel = i.unitCode ? getUnit(i.unitCode).label : i.unit
+            const qtyError = inputQtyError(i)
+            return (
+              <div key={i.key} className="flex items-end gap-2 border-b border-border pb-2">
+                <div className="flex-1 text-sm">{i.productName}</div>
+                <div className="w-28 space-y-1.5">
+                  <Label className="text-xs">مقدار{unitLabel ? ` (${unitLabel})` : ''}</Label>
+                  <Input
+                    type="number"
+                    dir="ltr"
+                    step={getUnit(i.unitCode).dimension === 'COUNT' ? 1 : 0.001}
+                    value={i.qty || ''}
+                    onChange={(e) =>
+                      setInputs((prev) =>
+                        prev.map((x) => (x.key === i.key ? { ...x, qty: Number(e.target.value) || 0 } : x)),
+                      )
+                    }
+                  />
+                  {qtyError && <p className="text-destructive text-[11px]">{qtyError}</p>}
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setInputs((prev) => prev.filter((x) => x.key !== i.key))}
+                  aria-label="حذف ورودی"
+                >
+                  <KeenIcon icon="trash" className="size-4 text-destructive" />
+                </Button>
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setInputs((prev) => prev.filter((x) => x.key !== i.key))}
-                aria-label="حذف ورودی"
-              >
-                <KeenIcon icon="trash" className="size-4 text-destructive" />
-              </Button>
-            </div>
-          ))}
+            )
+          })}
 
           <div className="space-y-1.5">
             <Label>یادداشت</Label>

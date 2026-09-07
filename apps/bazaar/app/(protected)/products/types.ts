@@ -17,6 +17,8 @@ export interface ProductRow {
   price: number | null
   purchasePrice: number | null
   unit: string | null
+  // فیچر «واحد واقعی اندازه‌گیری» — ارجاع به apps/bazaar/lib/units/catalog.ts، null یعنی هنوز دسته‌بندی نشده
+  unitCode: string | null
   noBarcode: boolean
   categoryName: string | null
   brandName: string | null

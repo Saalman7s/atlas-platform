@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation'
 import { Button, Container, KeenIcon } from '@atlas/ui'
 import { StockMovesTable } from './components/stock-moves-table'
 import { useStockMoves } from '../hooks/use-inventory'
+import { formatItemQty } from '@/lib/units/format-item-qty'
 
 export default function ProductKardexPage() {
   const params = useParams<{ productId: string }>()
@@ -21,7 +22,9 @@ export default function ProductKardexPage() {
             {product ? `کاردکس — ${product.name}` : 'کاردکس کالا'}
           </h1>
           <span className="text-sm text-muted-foreground">
-            {product ? `موجودی فعلی: ${product.stockQty ?? 0} ${product.unit ?? ''}` : 'تاریخچهٔ حرکت انبار'}
+            {product
+              ? `موجودی فعلی: ${formatItemQty(product.stockQty ?? 0, product.unitCode, product.unit)}`
+              : 'تاریخچهٔ حرکت انبار'}
           </span>
         </div>
         <Button variant="outline" size="sm" asChild>
@@ -32,7 +35,12 @@ export default function ProductKardexPage() {
         </Button>
       </div>
 
-      <StockMovesTable moves={data?.data?.moves ?? []} isLoading={isLoading} />
+      <StockMovesTable
+        moves={data?.data?.moves ?? []}
+        isLoading={isLoading}
+        unitCode={product?.unitCode}
+        unit={product?.unit}
+      />
     </Container>
   )
 }

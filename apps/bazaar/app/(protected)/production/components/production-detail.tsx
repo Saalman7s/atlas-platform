@@ -20,6 +20,8 @@ import {
   KeenIcon,
 } from '@atlas/ui'
 import { formatToman } from '../../products/lib/format'
+import { formatItemQty } from '@/lib/units/format-item-qty'
+import { formatMassBalanceMessage } from '@/lib/production/mass-balance'
 import {
   useConfirmProduction,
   useDeleteProduction,
@@ -30,6 +32,7 @@ import {
   PRODUCTION_STATUS_LABEL,
   expenseLinesTotal,
   inputsTotal,
+  massBalance,
   outputYield,
   type ProductionOrderRow,
 } from '../types'
@@ -60,6 +63,7 @@ export function ProductionDetail({ id }: { id: string }) {
   const inTotal = inputsTotal(order)
   const expTotal = expenseLinesTotal(order)
   const y = outputYield(order)
+  const balance = massBalance(order)
   // ⚠️ همان اختلافی که انحراف ۶ سند برای landedUnitCost پذیرفت: ضربِ عدد گردشده لزوماً
   // به بهای دقیق نمی‌رسد. پنهانش نمی‌کنیم — صریح نشانش می‌دهیم.
   const roundingDelta = order.outputUnitCost * order.outputQty - order.totalCost
@@ -93,9 +97,7 @@ export function ProductionDetail({ id }: { id: string }) {
             <Field label="کالای خروجی" value={order.outputProduct?.name ?? '—'} />
             <Field
               label="مقدار واقعی تولیدشده"
-              value={`${order.outputQty.toLocaleString('fa-IR')}${
-                order.outputProduct?.unit ? ` ${order.outputProduct.unit}` : ''
-              }`}
+              value={formatItemQty(order.outputQty, order.outputProduct?.unitCode, order.outputProduct?.unit)}
             />
             <Field label="فرمول" value={order.recipe?.name ?? 'بدون فرمول — تولید موردی'} />
             {order.note && <Field label="یادداشت" value={order.note} className="sm:col-span-2" />}
@@ -129,6 +131,20 @@ export function ProductionDetail({ id }: { id: string }) {
           </CardContent>
         </Card>
 
+        {/* ─── بررسی تراز تولید (فیچر واحد واقعی) ──────────────────────────────
+            فقط وقتی ورودی‌ها و خروجی هم‌بُعدند (مثلاً همه وزن) نمایش داده می‌شود؛
+            بُعدهای ناهمگون (وزن ← حجم) اصلاً کارتی ندارند — نه هشدار خالی. */}
+        {balance && (
+          <Card>
+            <CardHeader><CardTitle>تراز تولید</CardTitle></CardHeader>
+            <CardContent className="pb-5 text-sm">
+              <p className={balance.diff === 0 ? 'text-muted-foreground' : undefined}>
+                {formatMassBalanceMessage(balance)}
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
         {/* ─── ورودی‌ها ─────────────────────────────────────────────────────── */}
         <Card>
           <CardHeader><CardTitle>ورودی‌های مصرف‌شده</CardTitle></CardHeader>
@@ -155,10 +171,7 @@ export function ProductionDetail({ id }: { id: string }) {
                   {order.inputs.map((i) => (
                     <tr key={i.id}>
                       <td className="p-3">{i.product?.name}</td>
-                      <td className="p-3">
-                        {i.qty.toLocaleString('fa-IR')}
-                        {i.product?.unit ? ` ${i.product.unit}` : ''}
-                      </td>
+                      <td className="p-3">{formatItemQty(i.qty, i.product?.unitCode, i.product?.unit)}</td>
                       <td className="p-3">{formatToman(i.unitCost)}</td>
                       <td className="p-3">{formatToman(i.amount)}</td>
                       <td className="p-3">
