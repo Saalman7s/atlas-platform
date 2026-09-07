@@ -1,5 +1,9 @@
 // فاز ۱۷ گام ۳ — شکل دادهٔ سند تولید سمت کلاینت.
 // مبالغ همه `number` تومان‌اند (Int در دیتابیس) — هیچ Decimal ای در مرز API نیست.
+// فیچر «واحد واقعی اندازه‌گیری»: qtyهای زیر (outputQty، ProductionInputRow.qty، ...)
+// همه مقدار **پایه** هستند (گرم/میلی‌لیتر/عدد) — برای نمایش با
+// apps/bazaar/lib/units/format-item-qty.ts فرمت شوند.
+import { computeMassBalance, type MassBalanceResult } from '@/lib/production/mass-balance'
 export type ProductionStatus = 'DRAFT' | 'CONFIRMED' | 'CANCELLED'
 
 export const PRODUCTION_STATUS_LABEL: Record<ProductionStatus, string> = {
@@ -13,6 +17,7 @@ export interface ProductRef {
   name: string
   sku?: string
   unit: string | null
+  unitCode?: string | null
 }
 
 export interface ProductionInputRow {
@@ -119,6 +124,17 @@ export function outputYield(row: ProductionOrderRow): {
 /** آیا این سند کمبود ورودی داشته — دادهٔ خام فاز ۱۹ */
 export function hasShortage(row: ProductionOrderRow): boolean {
   return row.inputs.some((i) => i.shortageQty > 0)
+}
+
+/**
+ * «بررسی تراز تولید» (فیچر واحد واقعی) — مشتق، هرگز ذخیره نمی‌شود. `null` یعنی
+ * غیرقابل‌مقایسه (ورودی‌ای نیست، یا بُعدها ناهمگون‌اند — وزن ← حجم).
+ */
+export function massBalance(row: ProductionOrderRow): MassBalanceResult | null {
+  return computeMassBalance(
+    row.inputs.map((i) => ({ qtyBase: i.qty, unitCode: i.product?.unitCode ?? null })),
+    { qtyBase: row.outputQty, unitCode: row.outputProduct?.unitCode ?? null },
+  )
 }
 
 export interface RecipeInputRow {

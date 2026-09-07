@@ -35,6 +35,7 @@ import {
   type ProductCostStage,
 } from '@/components/expense-lines-editor'
 import { formatToman, parseTomanInput } from '../../products/lib/format'
+import { fromBaseQty, getUnit, validateQtyPrecision } from '@/lib/units/catalog'
 import { useCreatePurchase, useSuppliers, useUpdatePurchase } from '../hooks/use-purchases'
 import type { PurchaseInvoiceRow } from '../types'
 
@@ -47,6 +48,8 @@ interface DraftItem {
   productName: string
   productSku: string
   unit: string | null
+  unitCode: string | null
+  /** مقدار **نمایشی** (اعشاری، به واحد خودِ محصول) — سرور آن را به واحد پایه تبدیل می‌کند */
   qty: number
   unitPrice: number
   discountAmount: number
@@ -57,6 +60,7 @@ interface ProductHit {
   name: string
   sku: string
   unit: string | null
+  unitCode: string | null
   price: number | null
 }
 
@@ -85,7 +89,10 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
         productName: item.product?.name ?? '',
         productSku: item.product?.sku ?? '',
         unit: item.product?.unit ?? null,
-        qty: item.qty,
+        unitCode: item.product?.unitCode ?? null,
+        // ⚠️ item.qty ذخیره‌شده مقدار **پایه** است (گرم/میلی‌لیتر/عدد)؛ فرم مقدار
+        // **نمایشی** می‌گیرد و می‌سازد — برای ویرایش باید برگردد به واحد نمایش محصول.
+        qty: fromBaseQty(item.qty, item.product?.unitCode ?? null),
         unitPrice: item.unitPrice,
         discountAmount: item.discountAmount,
       })) ?? [],
@@ -150,6 +157,7 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
           productName: hit.name,
           productSku: hit.sku,
           unit: hit.unit,
+          unitCode: hit.unitCode,
           qty: 1,
           unitPrice: hit.price ?? 0,
           discountAmount: 0,
@@ -166,14 +174,27 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
   }
 
   const totals = useMemo(() => {
-    const subtotal = items.reduce((sum, i) => sum + i.qty * i.unitPrice, 0)
+    // ⚠️ round دقیقاً مثل سرور: unitPrice به‌ازای واحد نمایش است، پس مبلغ خام همین
+    // ضرب است — سرور هم آن را از qtyBase÷factor بازمی‌سازد که همین عدد را می‌دهد.
+    const subtotal = items.reduce((sum, i) => sum + Math.round(i.qty * i.unitPrice), 0)
     const itemDiscounts = items.reduce((sum, i) => sum + i.discountAmount, 0)
     return { subtotal, itemDiscounts, total: subtotal - itemDiscounts - discount }
   }, [items, discount])
 
+  const itemQtyError = (item: DraftItem): string | null => {
+    if (!(item.qty > 0)) return 'مقدار باید بزرگ‌تر از صفر باشد'
+    return validateQtyPrecision(item.qty, item.unitCode)
+  }
+  const hasInvalidQty = items.some((i) => itemQtyError(i) !== null)
+
   const pending = createMutation.isPending || updateMutation.isPending
   const canSubmit =
-    Boolean(supplierId) && Boolean(invoiceDate) && items.length > 0 && totals.total >= 0 && !pending
+    Boolean(supplierId) &&
+    Boolean(invoiceDate) &&
+    items.length > 0 &&
+    totals.total >= 0 &&
+    !hasInvalidQty &&
+    !pending
 
   async function handleSubmit() {
     if (!canSubmit) return
@@ -311,7 +332,11 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
             ) : (
               <div className="space-y-3">
                 {items.map((item) => {
-                  const amount = item.qty * item.unitPrice
+                  const amount = Math.round(item.qty * item.unitPrice)
+                  const unit = getUnit(item.unitCode)
+                  const unitLabel = item.unitCode ? unit.label : item.unit
+                  const qtyStep = unit.dimension === 'COUNT' ? 1 : 0.001
+                  const qtyError = itemQtyError(item)
                   return (
                     <div key={item.key} className="rounded-md border border-border p-3 space-y-3">
                       <div className="flex items-start justify-between gap-2">
@@ -334,16 +359,16 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         <div className="space-y-1">
-                          <Label className="text-xs">تعداد{item.unit ? ` (${item.unit})` : ''}</Label>
+                          <Label className="text-xs">مقدار{unitLabel ? ` (${unitLabel})` : ''}</Label>
                           <Input
                             type="number"
-                            min={1}
+                            step={qtyStep}
+                            min={qtyStep}
                             dir="ltr"
                             value={item.qty}
-                            onChange={(e) =>
-                              patchItem(item.key, { qty: Math.max(1, Number(e.target.value) || 1) })
-                            }
+                            onChange={(e) => patchItem(item.key, { qty: Number(e.target.value) || 0 })}
                           />
+                          {qtyError && <p className="text-destructive text-[11px]">{qtyError}</p>}
                         </div>
                         <div className="space-y-1">
                           <Label className="text-xs">قیمت واحد</Label>

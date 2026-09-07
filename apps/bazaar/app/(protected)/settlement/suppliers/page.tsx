@@ -3,8 +3,9 @@
 // Source: vendor/metronic/metronic-tailwind-react-concepts/app/store-inventory/order-list-products/page.tsx (الگوی هدر container-fluid)
 'use client'
 
-import { Fragment, useState } from 'react'
+import { Fragment, Suspense, useState } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { toJalali } from '@atlas/persian-date'
 import {
   Card,
@@ -55,7 +56,19 @@ function exportCsv(suppliers: SupplierSettlementRow[]) {
 }
 
 export default function SupplierSettlementPage() {
-  const [supplierId, setSupplierId] = useState<string | null>(null)
+  return (
+    <Suspense fallback={null}>
+      <SupplierSettlementPageInner />
+    </Suspense>
+  )
+}
+
+// `useSearchParams` در App Router به Suspense boundary نیاز دارد — الگوی
+// apps/bazaar/app/(protected)/pos/page.tsx. فقط برای خواندن `supplierId` اولیه از لینک
+// صفحهٔ مدیریت تأمین‌کننده (/suppliers) استفاده می‌شود؛ بعد از آن state معمولی است.
+function SupplierSettlementPageInner() {
+  const initialSupplierId = useSearchParams().get('supplierId')
+  const [supplierId, setSupplierId] = useState<string | null>(initialSupplierId)
   const [exhibitionId, setExhibitionId] = useState<string | null>(null)
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')

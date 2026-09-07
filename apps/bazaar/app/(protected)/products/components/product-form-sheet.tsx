@@ -20,6 +20,7 @@ import { Switch } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import { normalizeBarcode } from '@atlas/persian-text'
+import { unitsForDimension, type Dimension } from '@/lib/units/catalog'
 import { useStoreSettings } from '@/providers/store-settings-provider'
 import { useCreateProduct, useUpdateProduct } from '../hooks/use-products'
 import { SupplierSelect } from './supplier-select'
@@ -32,6 +33,8 @@ import {
 } from '../lib/validation'
 import { parseTomanInput } from '../lib/format'
 import type { ProductRow } from '../types'
+
+const DIMENSION_LABEL: Record<Dimension, string> = { WEIGHT: 'وزن', VOLUME: 'حجم', COUNT: 'شمارشی' }
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null
@@ -47,6 +50,7 @@ function productToFormValues(product: ProductRow): ProductFormValues {
     discountPercent: product.discountPercent,
     brandName: product.brandName ?? '',
     unit: product.unit ?? '',
+    unitCode: product.unitCode ?? null,
     trackInventory: product.trackInventory,
     stockQty: product.stockQty,
     isAvailable: product.isAvailable,
@@ -255,9 +259,44 @@ export function ProductFormSheet({
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label htmlFor={`${formId}-unit`}>واحد</Label>
+                <Label htmlFor={`${formId}-unit`}>واحد (برچسب)</Label>
                 <Input id={`${formId}-unit`} placeholder="عدد / بسته / جلد" {...register('unit')} />
               </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${formId}-unitCode`}>واحد اندازه‌گیری واقعی</Label>
+                <Controller
+                  control={control}
+                  name="unitCode"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value ?? '__none__'}
+                      onValueChange={(v) => field.onChange(v === '__none__' ? null : v)}
+                    >
+                      <SelectTrigger id={`${formId}-unitCode`}>
+                        <SelectValue placeholder="بدون واحد استاندارد" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">بدون واحد استاندارد (شمارشی)</SelectItem>
+                        {(['WEIGHT', 'VOLUME', 'COUNT'] as Dimension[]).map((dim) => (
+                          <div key={dim}>
+                            {unitsForDimension(dim).map((u) => (
+                              <SelectItem key={u.code} value={u.code}>
+                                {DIMENSION_LABEL[dim]} — {u.label}
+                              </SelectItem>
+                            ))}
+                          </div>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                <p className="text-xs text-muted-foreground">
+                  برای ورود مقدار اعشاری در فاکتور خرید و تولید لازم است (کیلوگرم/لیتر/...).
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor={`${formId}-discountPercent`}>تخفیف مخصوص این کالا (٪)</Label>
                 <Controller

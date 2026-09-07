@@ -5,9 +5,9 @@
 import type { Prisma } from '@prisma/bazaar-client'
 
 export const RECIPE_INCLUDE = {
-  outputProduct: { select: { id: true, name: true, sku: true, unit: true } },
+  outputProduct: { select: { id: true, name: true, sku: true, unit: true, unitCode: true } },
   inputs: {
-    include: { product: { select: { id: true, name: true, sku: true, unit: true } } },
+    include: { product: { select: { id: true, name: true, sku: true, unit: true, unitCode: true } } },
     orderBy: { id: 'asc' },
   },
   _count: { select: { productionOrders: true } },

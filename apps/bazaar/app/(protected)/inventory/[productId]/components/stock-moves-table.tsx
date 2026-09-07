@@ -3,6 +3,7 @@
 import { Badge, Card } from '@atlas/ui'
 import { toJalaliDateTime } from '@atlas/persian-date'
 import { formatToman } from '../../../products/lib/format'
+import { formatItemQty } from '@/lib/units/format-item-qty'
 import type { StockMoveRow, StockMoveType } from '../../hooks/use-inventory'
 
 const TYPE_LABEL: Record<StockMoveType, string> = {
@@ -31,9 +32,12 @@ function sourceLabel(move: StockMoveRow): string {
 interface StockMovesTableProps {
   moves: StockMoveRow[]
   isLoading: boolean
+  unitCode?: string | null
+  unit?: string | null
 }
 
-export function StockMovesTable({ moves, isLoading }: StockMovesTableProps) {
+export function StockMovesTable({ moves, isLoading, unitCode = null, unit = null }: StockMovesTableProps) {
+  const fmt = (qty: number) => formatItemQty(qty, unitCode, unit)
   return (
     <Card className="p-4 space-y-3">
       {isLoading ? (
@@ -66,9 +70,10 @@ export function StockMovesTable({ moves, isLoading }: StockMovesTableProps) {
                       </Badge>
                     </td>
                     <td className={`py-2 text-center font-mono ${move.qty > 0 ? 'text-success' : 'text-destructive'}`}>
-                      {move.qty > 0 ? `+${move.qty}` : move.qty}
+                      {move.qty > 0 ? '+' : ''}
+                      {fmt(move.qty)}
                     </td>
-                    <td className="py-2 text-center font-mono">{move.balanceAfter}</td>
+                    <td className="py-2 text-center font-mono">{fmt(move.balanceAfter)}</td>
                     <td className="py-2 text-center font-mono">{move.unitCost !== null ? formatToman(move.unitCost) : '—'}</td>
                     <td className="py-2">
                       <span className="text-xs">{sourceLabel(move)}</span>
@@ -92,12 +97,13 @@ export function StockMovesTable({ moves, isLoading }: StockMovesTableProps) {
                     {TYPE_LABEL[move.type]}
                   </Badge>
                   <span className={`font-mono text-sm ${move.qty > 0 ? 'text-success' : 'text-destructive'}`}>
-                    {move.qty > 0 ? `+${move.qty}` : move.qty}
+                    {move.qty > 0 ? '+' : ''}
+                    {fmt(move.qty)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>{toJalaliDateTime(move.createdAt)}</span>
-                  <span>مانده: {move.balanceAfter}</span>
+                  <span>مانده: {fmt(move.balanceAfter)}</span>
                 </div>
                 <p className="text-xs">{sourceLabel(move)}</p>
                 {move.createdByName && <p className="text-xs text-muted-foreground">ثبت‌کننده: {move.createdByName}</p>}

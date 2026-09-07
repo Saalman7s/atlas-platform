@@ -9,6 +9,7 @@ import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { startOfTehranDay } from '@/lib/reports/date-range'
 import { computePurchaseItems } from '@/lib/purchasing/compute-items'
+import { convertDisplayQty } from '@/lib/units/convert-request-qty'
 import {
   EXPENSE_LINE_ERROR_MESSAGES,
   ExpenseLineError,
@@ -23,7 +24,7 @@ async function loadInvoice(id: string, organizationId: string) {
     include: {
       supplier: { select: { id: true, name: true } },
       items: {
-        include: { product: { select: { id: true, name: true, sku: true, unit: true } } },
+        include: { product: { select: { id: true, name: true, sku: true, unit: true, unitCode: true } } },
         orderBy: { id: 'asc' },
       },
       paymentsOut: {
@@ -127,11 +128,26 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const productIds = Array.from(new Set(data.items.map((i) => i.productId)))
     const products = await db.product.findMany({
       where: { id: { in: productIds }, organizationId },
-      select: { id: true },
+      select: { id: true, name: true, unitCode: true },
     })
     if (products.length !== productIds.length) return jsonError('یکی از کالاها یافت نشد', 404)
+    const productById = new Map(products.map((p) => [p.id, p]))
 
-    itemRows = computePurchaseItems(data.items, data.discount ?? existing.discount)
+    const convertedItems: Array<{ productId: string; qty: number; factor: number; unitPrice: number; discountAmount?: number }> = []
+    for (const item of data.items) {
+      const product = productById.get(item.productId)!
+      const converted = convertDisplayQty(item.qty, product.unitCode)
+      if (!converted.ok) return jsonError(`کالای «${product.name}»: ${converted.error}`, 422)
+      convertedItems.push({
+        productId: item.productId,
+        qty: converted.qtyBase,
+        factor: converted.factor,
+        unitPrice: item.unitPrice,
+        discountAmount: item.discountAmount,
+      })
+    }
+
+    itemRows = computePurchaseItems(convertedItems, data.discount ?? existing.discount)
     if ('error' in itemRows) return jsonError(itemRows.error, 422)
     totals = { subtotal: itemRows.subtotal, discount: itemRows.discount, total: itemRows.total }
   } else if (data.discount !== undefined) {

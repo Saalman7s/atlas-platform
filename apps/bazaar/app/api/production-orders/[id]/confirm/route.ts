@@ -20,6 +20,7 @@ import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 import { buildProductionInputs, buildWarnings } from '@/lib/production/build-inputs'
 import { recomputeProductionCost } from '@/lib/production/recompute-production-cost'
+import { computeMassBalance, formatMassBalanceMessage } from '@/lib/production/mass-balance'
 import { PRODUCTION_ORDER_INCLUDE } from '@/lib/production/load-order'
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -40,6 +41,19 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   if (order.status === 'CONFIRMED') return jsonError('این سند تولید قبلاً تأیید شده است', 409)
   if (order.status !== 'DRAFT') return jsonError('فقط سند تولید پیش‌نویس قابل تأیید است', 409)
   if (order.outputQty <= 0) return jsonError('مقدار خروجی باید بزرگ‌تر از صفر باشد', 422)
+
+  // «بررسی تراز تولید» (فیچر واحد واقعی) — همان مقادیر پایهٔ ذخیره‌شده، فقط برای
+  // فرمت‌دهی به واحد نمایش لازم است بُعد هر کالا معلوم شود.
+  const balanceProductIds = Array.from(new Set([order.outputProductId, ...order.inputs.map((i) => i.productId)]))
+  const balanceProducts = await db.product.findMany({
+    where: { id: { in: balanceProductIds } },
+    select: { id: true, unitCode: true },
+  })
+  const unitCodeByProductId = new Map(balanceProducts.map((p) => [p.id, p.unitCode]))
+  const massBalance = computeMassBalance(
+    order.inputs.map((i) => ({ qtyBase: i.qty, unitCode: unitCodeByProductId.get(i.productId) ?? null })),
+    { qtyBase: order.outputQty, unitCode: unitCodeByProductId.get(order.outputProductId) ?? null },
+  )
 
   const now = new Date()
   let warnings: string[] = []
@@ -63,7 +77,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         organizationId,
         inputs: order.inputs.map((i) => ({ productId: i.productId, qty: i.qty })),
       })
-      warnings = buildWarnings(built)
+      warnings = [...buildWarnings(built), ...(massBalance ? [formatMassBalanceMessage(massBalance)] : [])]
 
       for (let i = 0; i < order.inputs.length; i++) {
         const row = order.inputs[i]!

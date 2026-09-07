@@ -353,7 +353,13 @@ model Product {
   // InvoiceItem.purchaseUnitCost سر صندوق از همان می‌آید. این یکی حمل و بسته‌بندی و لیبل
   // را هم دیده و مبنای پیشنهاد قیمت فروش است.
   currentUnitCost Int?
-  unit           String?  // واحد کالا: «عدد» / «بسته» / «جلد» / ...
+  unit           String?  // واحد کالا: «عدد» / «بسته» / «جلد» / ... — برچسب آزاد، حذف نشد
+  // فیچر «واحد واقعی اندازه‌گیری» (docs/bazaar/features/real-units.md): ارجاع به
+  // apps/bazaar/lib/units/catalog.ts (کاتالوگ در کد است، نه جدول). `null` یعنی کالا هنوز
+  // دسته‌بندی نشده و رفتارش COUNT با ضریب ۱ است — دقیقاً مثل امروز، بدون هیچ تبدیلی.
+  // 🔴 هر ۲۱۰ محصول موجود عمداً با migration اضافه‌کنندهٔ این ستون `null` می‌مانند؛
+  // انتخاب واحد درست («کیلوگرم» برای شیره) کار انسان است، نه migration.
+  unitCode       String?
   noBarcode      Boolean  @default(false) // عمداً بدون بارکد — از صف بارکدزنی خارج
   // پیوست ۱ بند ۱-۲ (کارت اضافه‌شده): تخفیف مخصوص همین کالا — null یعنی از دستهٔ خودش
   // ارث می‌برد. برای استثناهای موردی (تخلیهٔ انبار، پروموشن یک برند) بدون تغییر دسته.
@@ -411,6 +417,13 @@ model Supplier {
   organization   Organization @relation(fields: [organizationId], references: [id])
   name           String   // «عمده‌فروش لوازم‌التحریر خیام»
   isActive       Boolean  @default(true)
+  phone          String?
+  address        String?
+  // شمارهٔ شبا/حساب برای تسویه. ⚠️ فقط ADMIN — دادهٔ مالی است (صفحهٔ /suppliers و
+  // API آن با requireAdmin گیت شده‌اند)
+  bankAccount    String?
+  contactPerson  String?
+  note           String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

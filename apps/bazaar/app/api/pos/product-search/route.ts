@@ -48,6 +48,9 @@ export async function GET(req: NextRequest) {
       sku: true,
       price: true,
       unit: true,
+      // فیچر «واحد واقعی اندازه‌گیری»: فقط فرم فاکتور خرید از این استفاده می‌کند (برای
+      // ورودی اعشاری و تبدیل به واحد پایه) — سمت /pos نادیده گرفته می‌شود، بدون تغییر رفتار.
+      unitCode: true,
       discountPercent: true,
       noBarcode: true,
       category: { select: { discountPercent: true } },
@@ -66,6 +69,7 @@ export async function GET(req: NextRequest) {
     sku: item.sku,
     price: item.price,
     unit: item.unit,
+    unitCode: item.unitCode,
     discountPercent: resolveItemDiscountPercent(item.discountPercent, item.category.discountPercent),
     /** «عمداً بدون بارکد» — با «بارکد دارد ولی هنوز ثبت نشده» فرق دارد */
     noBarcode: item.noBarcode,

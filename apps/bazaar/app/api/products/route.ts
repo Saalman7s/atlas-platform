@@ -120,6 +120,7 @@ export async function POST(req: NextRequest) {
           discountPercent: data.discountPercent,
           brandName: data.brandName || null,
           unit: data.unit || null,
+          unitCode: data.unitCode || null,
           trackInventory: data.trackInventory,
           stockQty: data.trackInventory ? data.stockQty : null,
           isAvailable: data.trackInventory ? true : data.isAvailable,

@@ -8,6 +8,8 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
+import { useSession } from 'next-auth/react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
@@ -31,6 +33,9 @@ interface Props {
 
 export function SupplierSelect({ id, value, onChange }: Props) {
   const qc = useQueryClient()
+  const { data: session } = useSession()
+  const role = (session?.user as { role?: string } | undefined)?.role
+  const isAdmin = role === 'ADMIN' || role === 'SUPER_ADMIN'
   const suppliers = useSupplierOptions()
   const options = suppliers.data?.data ?? []
   const [creating, setCreating] = useState(false)
@@ -86,38 +91,45 @@ export function SupplierSelect({ id, value, onChange }: Props) {
   }
 
   return (
-    <div className="flex gap-2">
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} className="flex-1">
-          <SelectValue
-            placeholder={
-              suppliers.isLoading
-                ? 'در حال بارگذاری...'
-                : options.length === 0
-                  ? 'هنوز تأمین‌کننده‌ای ثبت نشده'
-                  : 'انتخاب تأمین‌کننده'
-            }
-          />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((s) => (
-            <SelectItem key={s.id} value={s.id}>
-              {s.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Button
-        type="button"
-        variant="outline"
-        mode="icon"
-        size="icon"
-        aria-label="تأمین‌کنندهٔ جدید"
-        title="تأمین‌کنندهٔ جدید"
-        onClick={() => setCreating(true)}
-      >
-        <KeenIcon icon="plus" className="size-3.5" />
-      </Button>
+    <div className="space-y-1">
+      <div className="flex gap-2">
+        <Select value={value} onValueChange={onChange}>
+          <SelectTrigger id={id} className="flex-1">
+            <SelectValue
+              placeholder={
+                suppliers.isLoading
+                  ? 'در حال بارگذاری...'
+                  : options.length === 0
+                    ? 'هنوز تأمین‌کننده‌ای ثبت نشده'
+                    : 'انتخاب تأمین‌کننده'
+              }
+            />
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((s) => (
+              <SelectItem key={s.id} value={s.id}>
+                {s.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button
+          type="button"
+          variant="outline"
+          mode="icon"
+          size="icon"
+          aria-label="تأمین‌کنندهٔ جدید"
+          title="تأمین‌کنندهٔ جدید"
+          onClick={() => setCreating(true)}
+        >
+          <KeenIcon icon="plus" className="size-3.5" />
+        </Button>
+      </div>
+      {isAdmin && (
+        <Link href="/suppliers" className="text-xs text-primary hover:underline">
+          مدیریت تأمین‌کننده‌ها
+        </Link>
+      )}
     </div>
   )
 }

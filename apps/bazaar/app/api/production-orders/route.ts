@@ -18,7 +18,9 @@ import {
 } from '@/lib/costing/expense-lines'
 import { buildProductionInputs, buildWarnings, ProductionInputError } from '@/lib/production/build-inputs'
 import { buildOutputYieldWarning } from '@/lib/production/output-yield-warning'
+import { computeMassBalance, formatMassBalanceMessage, type MassBalanceInput } from '@/lib/production/mass-balance'
 import { recomputeProductionCost } from '@/lib/production/recompute-production-cost'
+import { convertDisplayQty } from '@/lib/units/convert-request-qty'
 import { loadProductionOrder } from '@/lib/production/load-order'
 import { productionOrderCreateSchema, productionStatusValues } from './validation'
 
@@ -116,7 +118,7 @@ export async function POST(req: NextRequest) {
 
   const outputProduct = await db.product.findFirst({
     where: { id: data.outputProductId, organizationId },
-    select: { id: true },
+    select: { id: true, unitCode: true },
   })
   if (!outputProduct) return jsonError('کالای خروجی یافت نشد', 404)
 
@@ -135,14 +137,54 @@ export async function POST(req: NextRequest) {
     return jsonError('کالای خروجی نمی‌تواند هم‌زمان ورودی همان سند باشد', 422)
   }
 
+  // فیچر «واحد واقعی اندازه‌گیری»: outputQty/expectedOutputQty نسبت به واحد نمایش
+  // کالای خروجی وارد شده‌اند؛ پیش از هر محاسبه‌ای به واحد پایه تبدیل می‌شوند.
+  const outputConverted = convertDisplayQty(data.outputQty, outputProduct.unitCode)
+  if (!outputConverted.ok) return jsonError(`مقدار خروجی: ${outputConverted.error}`, 422)
+
+  let expectedOutputQtyBase: number | null = null
+  if (data.expectedOutputQty != null) {
+    const expectedConverted = convertDisplayQty(data.expectedOutputQty, outputProduct.unitCode)
+    if (!expectedConverted.ok) return jsonError(`مقدار مورد انتظار: ${expectedConverted.error}`, 422)
+    expectedOutputQtyBase = expectedConverted.qtyBase
+  }
+
+  const inputProductIds = Array.from(new Set(data.inputs.map((i) => i.productId)))
+  const inputProducts = inputProductIds.length
+    ? await db.product.findMany({
+        where: { id: { in: inputProductIds }, organizationId },
+        select: { id: true, name: true, unitCode: true },
+      })
+    : []
+  if (inputProducts.length !== inputProductIds.length) return jsonError('یکی از کالاهای ورودی یافت نشد', 404)
+  const inputProductById = new Map(inputProducts.map((p) => [p.id, p]))
+
+  const convertedInputs: Array<{ productId: string; qty: number }> = []
+  const massBalanceInputs: MassBalanceInput[] = []
+  for (const input of data.inputs) {
+    const product = inputProductById.get(input.productId)!
+    const converted = convertDisplayQty(input.qty, product.unitCode)
+    if (!converted.ok) return jsonError(`کالای «${product.name}»: ${converted.error}`, 422)
+    convertedInputs.push({ productId: input.productId, qty: converted.qtyBase })
+    massBalanceInputs.push({ qtyBase: converted.qtyBase, unitCode: product.unitCode })
+  }
+
+  // «بررسی تراز تولید» — فقط وقتی ورودی‌ها و خروجی همه هم‌بُعدند (مثلاً همه وزن).
+  // بُعدهای ناهمگون (وزن ← حجم) عمداً هیچ نتیجه‌ای نمی‌دهند — نه هشدار خالی.
+  const massBalance = computeMassBalance(massBalanceInputs, {
+    qtyBase: outputConverted.qtyBase,
+    unitCode: outputProduct.unitCode,
+  })
+
   let warnings: string[] = []
 
   try {
     const order = await db.$transaction(async (tx) => {
-      const built = await buildProductionInputs(tx, { organizationId, inputs: data.inputs })
+      const built = await buildProductionInputs(tx, { organizationId, inputs: convertedInputs })
       warnings = [
         ...buildWarnings(built),
-        ...buildOutputYieldWarning(data.outputQty, data.expectedOutputQty ?? null),
+        ...buildOutputYieldWarning(outputConverted.qtyBase, expectedOutputQtyBase),
+        ...(massBalance ? [formatMassBalanceMessage(massBalance)] : []),
       ]
 
       const created = await tx.productionOrder.create({
@@ -150,8 +192,8 @@ export async function POST(req: NextRequest) {
           organizationId,
           recipeId,
           outputProductId: data.outputProductId,
-          outputQty: data.outputQty,
-          expectedOutputQty: data.expectedOutputQty ?? null,
+          outputQty: outputConverted.qtyBase,
+          expectedOutputQty: expectedOutputQtyBase,
           producedAt,
           status: 'DRAFT',
           note: data.note?.trim() || null,
