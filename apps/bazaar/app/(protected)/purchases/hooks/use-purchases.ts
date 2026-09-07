@@ -101,8 +101,13 @@ export function useConfirmPurchase() {
 export function useDeletePurchase() {
   const invalidate = useInvalidatePurchases()
   return useMutation({
-    mutationFn: (id: string) =>
-      apiFetch<{ success: true }>(`/api/purchase-invoices/${id}`, { method: 'DELETE' }),
+    // force=true هم پرداخت‌های ثبت‌شده روی این پیش‌نویس را حذف می‌کند — سرور بدون آن با
+    // ۴۰۹ روشن رد می‌کند تا پرداخت بی‌صاحب نماند (سند بند «ابطال پیش‌نویسِ دارای پرداخت»)
+    mutationFn: ({ id, force }: { id: string; force?: boolean }) =>
+      apiFetch<{ success: true }>(
+        `/api/purchase-invoices/${id}${force ? '?force=1' : ''}`,
+        { method: 'DELETE' },
+      ),
     onSuccess: () => {
       invalidate()
       toast.success('فاکتور پیش‌نویس حذف شد')

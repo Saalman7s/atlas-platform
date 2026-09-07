@@ -156,6 +156,24 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return jsonError('برای تغییر تخفیف، اقلام فاکتور هم باید ارسال شوند', 422)
   }
 
+  // افزودهٔ ۱۴۰۵/۰۶/۱۵: از وقتی پرداخت روی پیش‌نویس مجاز شد، ویرایش می‌تواند مبلغ فاکتور
+  // را زیر مجموع پرداخت‌های ثبت‌شده ببرد. بدون این چک، بعداً محاسبهٔ «مانده = total −
+  // Σ پرداخت‌ها» منفی می‌شد و openCreditForInvoice سر تأیید با remaining منفی به‌جای
+  // خطای روشن رفتار نامشخص می‌داد.
+  if (totals) {
+    const paidSum = await db.paymentOut.aggregate({
+      where: { purchaseInvoiceId: id },
+      _sum: { amount: true },
+    })
+    const alreadyPaid = paidSum._sum.amount ?? 0
+    if (totals.total < alreadyPaid) {
+      return jsonError(
+        `مبلغ فاکتور نمی‌تواند از مجموع پرداخت‌های ثبت‌شده (${alreadyPaid.toLocaleString('en-US')} تومان) کمتر شود`,
+        422,
+      )
+    }
+  }
+
   const computedItems = itemRows && !('error' in itemRows) ? itemRows.items : undefined
 
   try {
@@ -215,7 +233,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   return NextResponse.json({ success: true, data: invoice })
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
   const deny = requireAdmin(user)
@@ -227,16 +245,41 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params
   const existing = await db.purchaseInvoice.findFirst({
     where: { id, organizationId },
-    select: { id: true, status: true },
+    select: {
+      id: true,
+      status: true,
+      paymentsOut: { select: { id: true, amount: true } },
+    },
   })
   if (!existing) return jsonError('فاکتور خرید یافت نشد', 404)
   if (existing.status !== 'DRAFT') {
     return jsonError('فقط فاکتور پیش‌نویس قابل حذف است', 409)
   }
 
+  // افزودهٔ ۱۴۰۵/۰۶/۱۵: پرداخت روی پیش‌نویس مجاز شد، پس پیش‌نویس دیگر همیشه «بدون هیچ
+  // اثری» نیست. FK این پرداخت‌ها به فاکتور با ON DELETE SET NULL تعریف شده — یعنی حذف
+  // بی‌قید فاکتور، پرداخت‌ها را حذف نمی‌کند، فقط بی‌صاحب رهایشان می‌کند (سند بند
+  // «ابطال پیش‌نویسِ دارای پرداخت» — دقیقاً همان چیزی که نباید بشود). بدون `force=1`،
+  // با خطای روشن متوقف می‌شویم؛ با آن، پرداخت‌ها هم صریحاً حذف می‌شوند. چون فاکتور هنوز
+  // DRAFT است، این پرداخت‌ها هیچ CapitalMove‌ای نساخته‌اند (تلهٔ ۱)، پس حذفشان دفتر
+  // سرمایه را دست‌نخورده می‌گذارد.
+  const force = req.nextUrl.searchParams.get('force') === '1'
+  if (existing.paymentsOut.length > 0 && !force) {
+    const total = existing.paymentsOut.reduce((sum, p) => sum + p.amount, 0)
+    return jsonError(
+      `این پیش‌نویس ${existing.paymentsOut.length} پرداخت به مبلغ ${total.toLocaleString('en-US')} تومان دارد — برای حذف فاکتور، پرداخت‌ها هم حذف می‌شوند`,
+      409,
+    )
+  }
+
   // اقلام با onDelete: Cascade می‌روند. فاکتور DRAFT هنوز هیچ StockMove و CapitalMove
   // نساخته، پس حذف واقعی است نه ابطال — دقیقاً مثل «لغو پیش‌فاکتور» سمت فروش.
-  await db.purchaseInvoice.delete({ where: { id } })
+  await db.$transaction(async (tx) => {
+    if (existing.paymentsOut.length > 0) {
+      await tx.paymentOut.deleteMany({ where: { purchaseInvoiceId: id } })
+    }
+    await tx.purchaseInvoice.delete({ where: { id } })
+  })
 
   return NextResponse.json({ success: true })
 }
