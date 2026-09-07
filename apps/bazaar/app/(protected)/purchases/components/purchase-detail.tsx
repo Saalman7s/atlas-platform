@@ -1,8 +1,13 @@
 // فاز ۱۷ گام ۱ و ۲ — صفحهٔ یک فاکتور خرید.
 //
 // دو حالت کاملاً متفاوت:
-//   DRAFT     ⟹ فرم ویرایش + دکمهٔ «تأیید» (که موجودی را زیاد و آوردهٔ اعتباری را باز می‌کند)
+//   DRAFT     ⟹ فرم ویرایش + پرداخت (افزودهٔ ۱۴۰۵/۰۶/۱۵) + دکمهٔ «تأیید»
 //   CONFIRMED ⟹ فقط خواندنی + پرداخت‌ها + اثر روی دفتر سرمایه + بهای تمام‌شدهٔ هر قلم
+//
+// ⚠️ افزودهٔ ۱۴۰۵/۰۶/۱۵ — چرا DRAFT هم «پرداخت‌ها» دارد: تصمیم سعید بود که پرداخت روی
+// پیش‌نویس مجاز شود تا خرید نقدیِ همان‌روزه دیگر جفت CREDIT_OPEN/CREDIT_CLOSE هم‌تاریخ
+// نسازد. هیچ CapitalMove‌ای این‌جا ساخته نمی‌شود — فقط سر «تأیید» دفتر سرمایه یک‌جا با
+// پرداخت‌های ثبت‌شده تطبیق داده می‌شود (docs/bazaar/features/purchasing-costing-and-investors.md).
 'use client'
 
 import { useState } from 'react'
@@ -43,7 +48,7 @@ import {
 } from '../hooks/use-purchases'
 import { PaymentOutDialog } from './payment-out-dialog'
 import { PurchaseForm } from './purchase-form'
-import { PAYMENT_METHOD_LABEL, paidOutAmount } from '../types'
+import { PAYMENT_METHOD_LABEL, paidOutAmount, type PurchaseInvoiceRow } from '../types'
 import { formatItemQty } from '@/lib/units/format-item-qty'
 
 export function PurchaseDetail({ id }: { id: string }) {
@@ -70,18 +75,41 @@ export function PurchaseDetail({ id }: { id: string }) {
   const paid = paidOutAmount(invoice)
   const remaining = invoice.total - paid
 
+  const paymentCount = (invoice.paymentsOut ?? []).length
+
   if (invoice.status === 'DRAFT') {
     return (
       <>
+        <PaymentOutDialog
+          open={payOpen}
+          onOpenChange={setPayOpen}
+          purchaseInvoiceId={invoice.id}
+          remaining={remaining}
+          title={`پرداخت بابت فاکتور خرید #${invoice.number}`}
+        />
+
         <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>تأیید فاکتور خرید #{invoice.number}</AlertDialogTitle>
               <AlertDialogDescription>
-                با تأیید، موجودی {invoice.items.length} قلم کالا افزایش می‌یابد و کل مبلغ
-                فاکتور به‌عنوان «آوردهٔ اعتباری» نصف‌نصف به دفتر سرمایهٔ شرکای فعال می‌رود —
-                هر پرداختی که بعداً ثبت کنید به همان اندازه از آن کم می‌کند. بعد از تأیید،
-                فاکتور دیگر قابل ویرایش نیست.
+                {paid > 0 ? (
+                  <>
+                    با تأیید، موجودی {invoice.items.length} قلم کالا افزایش می‌یابد. از مبلغ
+                    فاکتور {formatToman(paid)} قبلاً پرداخت شده — همان‌ها به‌عنوان «آوردهٔ
+                    نقدی» ثبت می‌شوند (اگر پرداخت‌کننده مشخص باشد) و فقط مانده
+                    ({formatToman(remaining)}) به‌عنوان «آوردهٔ اعتباری» نصف‌نصف به دفتر
+                    سرمایهٔ شرکای فعال می‌رود.
+                    {remaining <= 0 && ' چون مانده‌ای نمانده، هیچ آوردهٔ اعتباری‌ای ساخته نمی‌شود.'}
+                  </>
+                ) : (
+                  <>
+                    با تأیید، موجودی {invoice.items.length} قلم کالا افزایش می‌یابد و کل مبلغ
+                    فاکتور به‌عنوان «آوردهٔ اعتباری» نصف‌نصف به دفتر سرمایهٔ شرکای فعال می‌رود —
+                    هر پرداختی که بعداً ثبت کنید به همان اندازه از آن کم می‌کند.
+                  </>
+                )}{' '}
+                بعد از تأیید، فاکتور دیگر قابل ویرایش نیست.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -105,13 +133,15 @@ export function PurchaseDetail({ id }: { id: string }) {
               <AlertDialogDescription>
                 فاکتور #{invoice.number} کامل حذف می‌شود و قابل بازگشت نیست. چون هنوز تأیید
                 نشده، هیچ اثری روی موجودی یا دفتر سرمایه نگذاشته است.
+                {paymentCount > 0 &&
+                  ` ${paymentCount} پرداخت ثبت‌شده به مبلغ ${formatToman(paid)} روی این فاکتور هم همراهش حذف می‌شود.`}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>انصراف</AlertDialogCancel>
               <AlertDialogAction
                 onClick={async () => {
-                  await deletePurchase.mutateAsync(invoice.id)
+                  await deletePurchase.mutateAsync({ id: invoice.id, force: paymentCount > 0 })
                   window.location.href = '/purchases'
                 }}
               >
@@ -146,6 +176,8 @@ export function PurchaseDetail({ id }: { id: string }) {
           </Card>
 
           <PurchaseForm invoice={invoice} />
+
+          <PaymentsCard invoice={invoice} remaining={remaining} onPay={() => setPayOpen(true)} />
         </div>
       </>
     )
@@ -236,55 +268,7 @@ export function PurchaseDetail({ id }: { id: string }) {
         </Card>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <Card>
-            <CardHeader className="flex-nowrap items-center justify-between">
-              <CardTitle>پرداخت‌ها</CardTitle>
-              {remaining > 0 && (
-                <Button variant="primary" size="sm" onClick={() => setPayOpen(true)}>
-                  <KeenIcon icon="dollar" className="size-3.5" />
-                  ثبت پرداخت
-                </Button>
-              )}
-            </CardHeader>
-            <CardContent className="pb-5">
-              {(invoice.paymentsOut ?? []).length === 0 ? (
-                <p className="text-sm text-muted-foreground py-4 text-center">
-                  هنوز پرداختی ثبت نشده.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {(invoice.paymentsOut ?? []).map((payment) => (
-                    <div key={payment.id} className="rounded-md border border-border p-3 space-y-1">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-mono">{formatToman(payment.amount)}</span>
-                        <div className="flex items-center gap-1.5">
-                          <Badge variant="secondary" appearance="light" size="sm">
-                            {PAYMENT_METHOD_LABEL[payment.method]}
-                          </Badge>
-                          <span className="text-xs text-muted-foreground">
-                            {toJalali(payment.paidAt)}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        <span>
-                          {payment.paidByStakeholder
-                            ? `پرداخت‌کننده: ${payment.paidByStakeholder.name}`
-                            : 'از صندوق شرکت'}
-                        </span>
-                        {payment.cardMask && (
-                          <span className="font-mono" dir="ltr">**** {payment.cardMask}</span>
-                        )}
-                        {payment.ref && (
-                          <span className="font-mono" dir="ltr">{payment.ref}</span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          <PaymentsCard invoice={invoice} remaining={remaining} onPay={() => setPayOpen(true)} />
 
           <Card>
             <CardHeader className="flex-nowrap"><CardTitle>اثر روی دفتر سرمایه</CardTitle></CardHeader>
@@ -335,6 +319,66 @@ export function PurchaseDetail({ id }: { id: string }) {
         </div>
       </div>
     </>
+  )
+}
+
+function PaymentsCard({
+  invoice,
+  remaining,
+  onPay,
+}: {
+  invoice: PurchaseInvoiceRow
+  remaining: number
+  onPay: () => void
+}) {
+  return (
+    <Card>
+      <CardHeader className="flex-nowrap items-center justify-between">
+        <CardTitle>پرداخت‌ها</CardTitle>
+        {remaining > 0 && (
+          <Button variant="primary" size="sm" onClick={onPay}>
+            <KeenIcon icon="dollar" className="size-3.5" />
+            ثبت پرداخت
+          </Button>
+        )}
+      </CardHeader>
+      <CardContent className="pb-5">
+        {(invoice.paymentsOut ?? []).length === 0 ? (
+          <p className="text-sm text-muted-foreground py-4 text-center">
+            هنوز پرداختی ثبت نشده.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {(invoice.paymentsOut ?? []).map((payment) => (
+              <div key={payment.id} className="rounded-md border border-border p-3 space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-mono">{formatToman(payment.amount)}</span>
+                  <div className="flex items-center gap-1.5">
+                    <Badge variant="secondary" appearance="light" size="sm">
+                      {PAYMENT_METHOD_LABEL[payment.method]}
+                    </Badge>
+                    <span className="text-xs text-muted-foreground">
+                      {toJalali(payment.paidAt)}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <span>
+                    {payment.paidByStakeholder
+                      ? `پرداخت‌کننده: ${payment.paidByStakeholder.name}`
+                      : 'از صندوق شرکت'}
+                  </span>
+                  {payment.cardMask && (
+                    <span className="font-mono" dir="ltr">**** {payment.cardMask}</span>
+                  )}
+                  {payment.ref && <span className="font-mono" dir="ltr">{payment.ref}</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 

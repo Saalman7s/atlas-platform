@@ -9,6 +9,15 @@
 //   ۳. اگر فاکتور اعتباری باشد ⟹ `CREDIT_CLOSE` منفی (آوردهٔ اعتباری قطع می‌شود)
 // بند ۲ و ۳ می‌توانند با هم رخ دهند: سرمایه‌گذاری که قسط یک خرید اعتباری را می‌دهد،
 // هم‌زمان آوردهٔ نقدی خودش را باز و آوردهٔ اعتباری شرکا را می‌بندد.
+//
+// ⚠️ افزودهٔ ۱۴۰۵/۰۶/۱۵ — پرداخت روی فاکتور **پیش‌نویس** حالا مجاز است (تصمیم سعید،
+// برای این‌که خرید نقدی همان‌روزه دیگر جفت CREDIT_OPEN/CREDIT_CLOSE هم‌تاریخ نسازد).
+// ولی بند ۲ و ۳ بالا فقط وقتی فاکتور **CONFIRMED** است اجرا می‌شوند — نه سر پرداخت روی
+// پیش‌نویس. پیش‌نویس قابل ویرایش یا حذف است؛ اگر همین‌جا CapitalMove ساخته شود، ابطال یا
+// کم‌کردن مبلغ پیش‌نویس یک حرکت یتیم در دفتر سرمایه جا می‌گذارد که مانده را غلط می‌کند
+// (تلهٔ ۱، lib/capital/credit-moves.ts). دفتر سرمایه برای پرداخت روی پیش‌نویس یک‌جا سر
+// تأیید فاکتور می‌آید — `openCreditForInvoice` همان‌جا `CONTRIBUTION`ها را می‌سازد و
+// `CREDIT_OPEN` را فقط برای مانده باز می‌کند.
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
@@ -130,10 +139,15 @@ export async function POST(req: NextRequest) {
   try {
     const created = await db.$transaction(async (tx) => {
       let purchaseInvoiceId: string | null = null
+      // 'DRAFT' | 'CONFIRMED' | null (null = این پرداخت بابت سند هزینه است، نه فاکتور)
+      let invoiceStatus: string | null = null
 
       if (data.purchaseInvoiceId) {
         // قفل ردیف فاکتور تا پایان تراکنش: بدون آن دو پرداخت هم‌زمان هر دو همان
-        // «مجموع پرداختی قبلی» را می‌خوانند و با هم از مبلغ فاکتور رد می‌شوند.
+        // «مجموع پرداختی قبلی» را می‌خوانند و با هم از مبلغ فاکتور رد می‌شوند. همین قفل
+        // با قفلی که تأیید فاکتور می‌گیرد (purchase-invoices/[id]/confirm) سریالایز
+        // می‌شود، پس یا این پرداخت زودتر می‌نشیند و تأیید آن را در محاسبهٔ مانده می‌بیند،
+        // یا تأیید زودتر تمام می‌شود و این پرداخت از شاخهٔ CONFIRMED زیر عبور می‌کند.
         const rows = await tx.$queryRaw<{ id: string; total: number; status: string }[]>`
           SELECT "id", "total", "status"::text AS "status"
           FROM "PurchaseInvoice"
@@ -142,7 +156,7 @@ export async function POST(req: NextRequest) {
         `
         const row = rows[0]
         if (!row) throw new Error('NOT_FOUND_INVOICE')
-        if (row.status !== 'CONFIRMED') throw new Error('INVOICE_NOT_CONFIRMED')
+        if (row.status === 'CANCELLED') throw new Error('INVOICE_CANCELLED')
 
         const paid = await tx.paymentOut.aggregate({
           where: { purchaseInvoiceId: row.id },
@@ -154,6 +168,7 @@ export async function POST(req: NextRequest) {
         }
 
         purchaseInvoiceId = row.id
+        invoiceStatus = row.status
       }
 
       if (data.expenseDocId) {
@@ -188,9 +203,19 @@ export async function POST(req: NextRequest) {
         },
       })
 
+      // 🔴 تلهٔ ۱ (lib/capital/credit-moves.ts): اگر این پرداخت بابت فاکتوری است که هنوز
+      // DRAFT است، هیچ CapitalMove‌ای این‌جا ساخته نمی‌شود — نه CONTRIBUTION، نه
+      // CREDIT_CLOSE. پیش‌نویس قابل ویرایش/حذف است؛ حرکت زودساخته با ابطال/کم‌شدن مبلغ
+      // پیش‌نویس یتیم می‌ماند و مانده را غلط می‌کند. دفتر سرمایه برای این پرداخت‌ها یک‌جا
+      // سر تأیید فاکتور می‌آید (`openCreditForInvoice`، صدا زده‌شده از
+      // purchase-invoices/[id]/confirm). سند هزینه چنین مرحلهٔ میانی‌ای ندارد، پس
+      // `invoiceStatus === null` (پرداخت بابت هزینه) همیشه از این شرط عبور می‌کند —
+      // دقیقاً رفتار قبلی.
+      const invoiceConfirmedOrNone = invoiceStatus === null || invoiceStatus === 'CONFIRMED'
+
       // آوردهٔ نقدی: پول از جیب این شخص رفته، نه از صندوق شرکت.
       // تاریخ = paidAt نه امروز (تلهٔ ۶-۵) — وزن زمانی سرمایه از همان روز شروع می‌شود.
-      if (stakeholderId) {
+      if (stakeholderId && invoiceConfirmedOrNone) {
         await tx.capitalMove.create({
           data: {
             organizationId,
@@ -205,14 +230,14 @@ export async function POST(req: NextRequest) {
         })
       }
 
-      // تلهٔ ۶-۲: هر پرداخت بابت فاکتور خرید، آوردهٔ اعتباری شرکا را به همان اندازه قطع
-      // می‌کند. بدون شرط «نوع فاکتور» — چون از اصلاح ۱۴۰۵/۰۶/۱۴ چنین نوعی وجود ندارد.
-      // ⚠️ عمداً فقط برای فاکتور خرید، نه برای سند هزینه: قبض خدماتِ پرداخت‌نشده
-      // آوردهٔ اعتباری تولید نمی‌کند (lib/capital/credit-moves.ts).
+      // تلهٔ ۶-۲: هر پرداخت بابت فاکتور خریدِ **تأییدشده**، آوردهٔ اعتباری شرکا را به همان
+      // اندازه قطع می‌کند. بدون شرط «نوع فاکتور» — چون از اصلاح ۱۴۰۵/۰۶/۱۴ چنین نوعی
+      // وجود ندارد. ⚠️ عمداً فقط برای فاکتور خرید، نه برای سند هزینه: قبض خدماتِ
+      // پرداخت‌نشده آوردهٔ اعتباری تولید نمی‌کند (lib/capital/credit-moves.ts).
       // featureCapital هم اینجا چک می‌شود: سازمانی که ماژول سرمایه‌اش خاموش است هرگز
       // CREDIT_OPEN نداشته، پس این فراخوانی عملاً no-op است — ولی صریح‌نویسی آن، این
       // ثابت را همین‌جا هم مثل تأیید فاکتور مستند نگه می‌دارد.
-      if (purchaseInvoiceId && organization.featureCapital) {
+      if (purchaseInvoiceId && invoiceStatus === 'CONFIRMED' && organization.featureCapital) {
         await closeCreditForPayment(tx, {
           organizationId,
           purchaseInvoiceId,
@@ -244,8 +269,8 @@ export async function POST(req: NextRequest) {
     switch (code) {
       case 'NOT_FOUND_INVOICE':
         return jsonError('فاکتور خرید یافت نشد', 404)
-      case 'INVOICE_NOT_CONFIRMED':
-        return jsonError('فقط برای فاکتور تأییدشده می‌توان پرداخت ثبت کرد', 409)
+      case 'INVOICE_CANCELLED':
+        return jsonError('این فاکتور باطل شده است — پرداخت ممکن نیست', 409)
       case 'OVERPAY_INVOICE':
         return jsonError(
           `مبلغ از مانده بیشتر است — مانده این فاکتور ${Number(remaining).toLocaleString('en-US')} تومان است`,

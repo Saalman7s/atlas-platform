@@ -24,6 +24,19 @@
 // (یعنی واقعاً شریک دارد) اگر به هر دلیل شریک فعالی نماند — حذف اشتباه، غیرفعال شدن
 // هر دو — باید همان لحظه با خطا متوقف شود، نه این‌که فاکتور بی‌صدا بدون آوردهٔ اعتباری
 // تأیید شود و ماه‌ها بعد سر بستن دوره کشف شود.
+//
+// ⚠️ افزودهٔ ۱۴۰۵/۰۶/۱۵ (تصمیم سعید — بستن مسئلهٔ «۱۳ حرکت برای دو فاکتور نقدی») —
+// پرداخت روی **پیش‌نویس** حالا مجازست، ولی هیچ `CapitalMove`ای همان لحظه ساخته
+// نمی‌شود (تلهٔ ۱ زیر). `openCreditForInvoice` سر تأیید یک‌جا هم `CONTRIBUTION`های آن
+// پرداخت‌های پیش‌نویسی را می‌سازد و هم `CREDIT_OPEN` را فقط برای ماندهٔ واقعاً
+// پرداخت‌نشده باز می‌کند — نه کل مبلغ فاکتور. فاکتوری که پیش از تأیید کامل نقد شده
+// (نقد شرکت یا نقد سرمایه‌گذار) دیگر هیچ `CREDIT_OPEN`/`CREDIT_CLOSE` جفتی نمی‌سازد.
+//
+// 🔴 تلهٔ ۱ (سند بند ۶-۱، تعمیم‌یافته): حرکت سرمایه فقط سر **تأیید** ساخته می‌شود، نه سر
+// ثبت پرداخت روی پیش‌نویس. پیش‌نویس قابل ویرایش/حذف است؛ اگر `CONTRIBUTION` زودتر
+// ساخته می‌شد، حذف یا کم‌کردن مبلغ پیش‌نویس یک حرکت یتیم در دفتر جا می‌گذاشت که مانده
+// را غلط می‌کرد. به همین دلیل مسیر پرداخت (`payments-out/route.ts`) برای فاکتور
+// DRAFT فقط خودِ `PaymentOut` را ثبت می‌کند و این فایل اصلاً صدا زده نمی‌شود.
 import type { Prisma } from '@prisma/bazaar-client'
 import { splitProportional } from '@/lib/money/allocate'
 
@@ -50,22 +63,36 @@ export async function activePartners(tx: Tx, organizationId: string) {
   })
 }
 
+/** یک پرداخت که پیش از تأیید فاکتور (روی پیش‌نویس) ثبت شده — هنوز هیچ CapitalMove ندارد. */
+export interface PrePayment {
+  id: string
+  amount: number
+  paidAt: Date
+  paidByStakeholderId: string | null
+}
+
 /**
- * فاکتور خرید تأیید شد ⟹ آوردهٔ اعتباری شرکا به **مبلغ کل فاکتور** باز می‌شود، چون در
- * آن لحظه هنوز هیچ‌چیز پرداخت نشده. بستنش کار `closeCreditForPayment` است.
+ * فاکتور خرید تأیید شد ⟹ دفتر سرمایه یک‌جا با واقعیت پرداخت‌ها تطبیق داده می‌شود:
  *
- * تاریخ = `invoiceDate` نه امروز (تلهٔ ۶-۵): اگر فاکتور با ده روز تأخیر ثبت شود، آن ده
- * روز باید در وزن زمانی شریک بیاید، چون اعتبارش از همان روز درگیر بوده.
+ *   ۱. هر `prePayment` که `paidByStakeholderId` دارد ⟹ `CONTRIBUTION` به همان مبلغ،
+ *      تاریخ = `paidAt` خودش (تلهٔ ۶-۵ — نه تاریخ تأیید).
+ *   ۲. `ماندهٔ باز = total − Σ prePayments.amount`.
+ *   ۳. اگر مانده > ۰: `CREDIT_OPEN` فقط به همان **مانده** بین شرکای فعال، تاریخ
+ *      `invoiceDate`. اگر مانده ≤ ۰ (فاکتور پیش از تأیید کامل تسویه شده)، هیچ
+ *      `CREDIT_OPEN`ای ساخته نمی‌شود — چیزی برای تأمین اعتباری باقی نمانده.
  *
- * تقسیم مساوی بین شرکای فعال است — با دو شریک دقیقاً همان «نصف‌نصف» سند، و مبلغ فرد
- * باقی‌مانده‌اش به شریک اول می‌رود تا Σ دقیقاً برابر مبلغ فاکتور بماند.
+ * نتیجه: فاکتور نقدی که همان روز کامل تسویه شده (یا حتی پیش از تأیید) دیگر جفت
+ * CREDIT_OPEN/CREDIT_CLOSE هم‌تاریخ نمی‌سازد — قبلاً این جفت‌ها می‌ساختند و مانده‌ها را
+ * درست ولی دفتر را برای ممیزی شلوغ می‌کردند (سند بند ۲-۱).
  *
- * ⚠️ اگر سازمان **هیچ شریک فعالی** ندارد، رفتار به `featureCapital` بستگی دارد:
- *   • خاموش (فروشگاه تک‌مالکی — تعاونی، لوازم‌التحریر نمونه) → هیچ حرکتی ساخته
- *     نمی‌شود و خطا هم داده نمی‌شود. دفتر سرمایه برای این سازمان اصلاً وجود ندارد.
- *   • روشن (سازمانی که واقعاً شریک تعریف می‌کند — آوین) → `NoActivePartnersError`
- *     پرتاب می‌شود. این یعنی نبود شریک فعال یک وضعیت غیرمنتظره است (داده خراب شده یا
- *     پاک شده)، نه حالت عادی، و تأیید فاکتور نباید بی‌صدا ادامه یابد (تلهٔ ۶-۲).
+ * بستن اعتبارِ باقی‌مانده پس از تأیید همچنان کار `closeCreditForPayment` است — این تابع
+ * فقط لحظهٔ تأیید را مدل می‌کند.
+ *
+ * ⚠️ اگر مانده > ۰ ولی سازمان **هیچ شریک فعالی** ندارد، رفتار به `featureCapital` بستگی
+ * دارد:
+ *   • خاموش (فروشگاه تک‌مالکی) → هیچ حرکتی ساخته نمی‌شود و خطا هم داده نمی‌شود.
+ *   • روشن (سازمانی که واقعاً شریک تعریف می‌کند) → `NoActivePartnersError` پرتاب
+ *     می‌شود (تلهٔ ۶-۲).
  */
 export async function openCreditForInvoice(
   tx: Tx,
@@ -76,15 +103,36 @@ export async function openCreditForInvoice(
     invoiceDate: Date
     createdById: string
     featureCapital: boolean
+    prePayments: PrePayment[]
   },
 ) {
+  const contributions = input.prePayments.filter((p) => p.paidByStakeholderId)
+  if (contributions.length > 0) {
+    await tx.capitalMove.createMany({
+      data: contributions.map((p) => ({
+        organizationId: input.organizationId,
+        stakeholderId: p.paidByStakeholderId!,
+        kind: 'CONTRIBUTION' as const,
+        amount: p.amount,
+        occurredAt: p.paidAt,
+        purchaseInvoiceId: input.purchaseInvoiceId,
+        paymentOutId: p.id,
+        createdById: input.createdById,
+      })),
+    })
+  }
+
+  const alreadyPaid = input.prePayments.reduce((sum, p) => sum + p.amount, 0)
+  const remaining = input.total - alreadyPaid
+  if (remaining <= 0) return { contributions, creditOpen: [] as number[] }
+
   const partners = await activePartners(tx, input.organizationId)
   if (partners.length === 0) {
     if (input.featureCapital) throw new NoActivePartnersError()
-    return []
+    return { contributions, creditOpen: [] as number[] }
   }
 
-  const shares = splitProportional(input.total, partners.map(() => 1))
+  const shares = splitProportional(remaining, partners.map(() => 1))
 
   await tx.capitalMove.createMany({
     data: partners.map((partner, i) => ({
@@ -99,7 +147,7 @@ export async function openCreditForInvoice(
     })),
   })
 
-  return shares
+  return { contributions, creditOpen: shares }
 }
 
 /**

@@ -2,15 +2,21 @@
 //
 // ⚠️ همهٔ اثرها در **یک `$transaction`**‌اند و این عمدی است (تلهٔ ۶-۱):
 //   ۱. یک `StockMove` ورودی از نوع PURCHASE برای هر قلم
-//   ۲. `CREDIT_OPEN` به مبلغ **کل فاکتور** برای شرکای فعال، تاریخ = invoiceDate
+//   ۲. تطبیق دفتر سرمایه با پرداخت‌های ثبت‌شدهٔ روی همین پیش‌نویس: `CONTRIBUTION` برای
+//      هرکدام که سرمایه‌گذار/شریک مستقیم پرداخته + `CREDIT_OPEN` فقط برای ماندهٔ
+//      واقعاً پرداخت‌نشده (نه کل مبلغ فاکتور — افزودهٔ ۱۴۰۵/۰۶/۱۵)
 //   ۳. status = CONFIRMED
-// اگر این‌ها جدا بودند، یک خطای وسط کار یعنی موجودی زیاد شده ولی آوردهٔ اعتباری ثبت
+// اگر این‌ها جدا بودند، یک خطای وسط کار یعنی موجودی زیاد شده ولی دفتر سرمایه ثبت
 // نشده — و از آن به بعد سود همه غلط است، بدون هیچ علامتی.
 //
-// ⚠️ بند ۲ **بدون شرط** اجرا می‌شود (اصلاح ۱۴۰۵/۰۶/۱۴). در لحظهٔ تأیید هنوز هیچ پرداختی
-// ثبت نشده، پس کل مبلغ روی اعتبار شرکاست؛ هر پرداختِ بعدی به همان اندازه `CREDIT_CLOSE`
-// می‌سازد. فاکتوری که همان روز کامل نقد شود دو حرکت هم‌تاریخ می‌گیرد و صفر روز وزن —
-// یعنی «نقدی» حالت خاصی نیست که کد بشناسدش، خودبه‌خود درمی‌آید.
+// ⚠️ افزودهٔ ۱۴۰۵/۰۶/۱۵ — چرا مانده به‌جای کل مبلغ: قبلاً بند ۲ **بدون شرط** روی کل
+// `total` اجرا می‌شد چون در لحظهٔ تأیید هیچ پرداختی ممکن نبود ثبت شده باشد. حالا که
+// پرداخت روی پیش‌نویس هم مجاز است، فاکتوری که همان روز کامل نقد شد و همان روز هم
+// تأیید شد دیگر نباید یک `CREDIT_OPEN` و `CREDIT_CLOSE` هم‌تاریخ بسازد — آن جفت هیچ
+// وزن زمانی‌ای تولید نمی‌کرد ولی دفتر سرمایه را برای ممیزی شلوغ می‌کرد (سند بند ۲-۱،
+// محرک این تصمیم: دو فاکتور نقدی سازمان آوین که با هم ۱۳ حرکت هم‌روز ساختند).
+// `openCreditForInvoice` (lib/capital/credit-moves.ts) خودش این حساب را انجام می‌دهد —
+// این‌جا فقط پرداخت‌های از قبل ثبت‌شدهٔ همین فاکتور را می‌خوانیم و پاس می‌دهیم.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
@@ -80,6 +86,16 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         })
       }
 
+      // پرداخت‌های ثبت‌شده روی همین پیش‌نویس، تازه‌خوانی‌شده داخل همین تراکنش: اگر یک
+      // پرداخت هم‌زمان با این تأیید در حال ثبت باشد، قفل ردیف فاکتور (هر دو مسیر آن را
+      // می‌گیرند) ترتیب را قطعی می‌کند — یا این تراکنش زودتر commit می‌شود و آن پرداخت
+      // از مسیر «پس از تأیید» می‌رود، یا برعکس و این‌جا دیده می‌شود.
+      const prePayments = await tx.paymentOut.findMany({
+        where: { purchaseInvoiceId: invoice.id },
+        orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
+        select: { id: true, amount: true, paidAt: true, paidByStakeholderId: true },
+      })
+
       await openCreditForInvoice(tx, {
         organizationId,
         purchaseInvoiceId: invoice.id,
@@ -87,6 +103,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         invoiceDate: invoice.invoiceDate,
         createdById: user.id,
         featureCapital: organization.featureCapital,
+        prePayments,
       })
     })
   } catch (err) {
