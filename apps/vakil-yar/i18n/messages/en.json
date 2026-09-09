@@ -82,6 +82,13 @@
       "of": "of",
       "noDataAvailable": "No data available"
     },
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "comingSoon": {
+      "label": "Coming soon",
+      "inPhase": "In phase {{phase}}",
+      "toastDescription": "This section is not active yet. What you see is a demo sample, not your real data.",
+      "sampleData": "The data on this page is a demo sample and is not saved to your account.",
+      "sampleDataInPhase": "The data on this page is a demo sample and is not saved to your account — real activation in phase {{phase}}."
+    }
   }
 }

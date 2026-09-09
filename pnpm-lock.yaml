@@ -878,7 +878,7 @@ importers:
     dependencies:
       '@atlas/auth':
         specifier: workspace:*
-        version: file:packages/core/auth(@auth/core@0.40.0(nodemailer@7.0.13))(@babel/core@7.29.0)(nodemailer@7.0.13)
+        version: link:../../packages/core/auth
       '@atlas/database':
         specifier: workspace:*
         version: link:../../packages/core/database
@@ -2031,6 +2031,9 @@ importers:
       react-i18next:
         specifier: ^17.0.7
         version: 17.0.8(i18next@26.2.0(typescript@5.9.3))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3)
+      recharts:
+        specifier: 2.15.1
+        version: 2.15.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       sonner:
         specifier: 2.0.7
         version: 2.0.7(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -3001,9 +3004,6 @@ packages:
   '@angular-devkit/schematics@19.2.24':
     resolution: {integrity: sha512-lnw+ZM1Io+cJAkReC0NPDjqObL8NtKzKIkdgEEKC8CUmkhurYhedbicN8Y8NYHgG1uLd2GozW3+/QqPRZaN+Lw==}
     engines: {node: ^18.19.1 || ^20.11.1 || >=22.0.0, npm: ^6.11.0 || ^7.5.6 || >=8.0.0, yarn: '>= 1.13.0'}
-
-  '@atlas/auth@file:packages/core/auth':
-    resolution: {directory: packages/core/auth, type: directory}
 
   '@atlas/persian-date@file:packages/core/persian-date':
     resolution: {directory: packages/core/persian-date, type: directory}
@@ -10322,23 +10322,6 @@ snapshots:
       rxjs: 7.8.1
     transitivePeerDependencies:
       - chokidar
-
-  '@atlas/auth@file:packages/core/auth(@auth/core@0.40.0(nodemailer@7.0.13))(@babel/core@7.29.0)(nodemailer@7.0.13)':
-    dependencies:
-      bcryptjs: 3.0.3
-      next: 16.2.10(@babel/core@7.29.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
-      next-auth: 4.24.13(@auth/core@0.40.0(nodemailer@7.0.13))(next@16.2.10(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(nodemailer@7.0.13)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
-      react: 19.2.4
-      react-dom: 19.2.4(react@19.2.4)
-    transitivePeerDependencies:
-      - '@auth/core'
-      - '@babel/core'
-      - '@opentelemetry/api'
-      - '@playwright/test'
-      - babel-plugin-macros
-      - babel-plugin-react-compiler
-      - nodemailer
-      - sass
 
   '@atlas/persian-date@file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)':
     dependencies:

@@ -1,5 +1,5 @@
 // Source: apps/mizban/components/layouts/sidebar/sidebar.tsx
-// (متن "میزبان" با "وکیل یار" جایگزین شد — لوگوی مؤسسه در TenantSettings.logoUrl پیکربندی می‌شود)
+// نام محصول از config/branding.ts می‌آید (S1-R) — لوگوی مؤسسه در TenantSettings.logoUrl
 'use client'
 
 import Link from 'next/link'
@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { useSidebar } from '@/hooks/use-sidebar'
 import { Button } from '@atlas/ui'
 import { SidebarMenu } from './sidebar-menu'
+import { branding } from '@/config/branding'
 
 export function Sidebar() {
   const { isCollapsed, toggleCollapse } = useSidebar()
@@ -21,7 +22,7 @@ export function Sidebar() {
     >
       <div className="sidebar-header hidden lg:flex items-center relative justify-between px-3 lg:px-6 shrink-0">
         <Link href="/dashboard" className="default-logo flex items-center gap-2 py-5">
-          <span className="text-lg font-bold text-foreground">وکیل یار</span>
+          <span className="text-lg font-bold text-foreground">{branding.name}</span>
         </Link>
         <Button
           onClick={toggleCollapse}

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Container, Card, CardHeader, CardTitle, CardContent, Button } from '@atlas/ui'
 import { requireAuth } from '@/lib/current-user'
 import { getModuleWidgets } from '@/lib/modules/registry'
+import { DashboardOverview } from './components/dashboard-overview'
 
 const ROLE_LABELS: Record<string, string> = {
   TRAINEE: 'وکیل کارآموز',
@@ -30,7 +31,7 @@ export default async function DashboardPage() {
           ) : (
             <p className="text-sm text-muted-foreground">مدیریت پلتفرم — مستقل از هر مؤسسه</p>
           )}
-          {/* TODO: ماژول‌های پرونده/تقویم/مالی در S1-E..S1-F اضافه می‌شوند */}
+          {/* ویجت‌های ماژول‌ها پایین همین صفحه از registry می‌آیند */}
         </CardContent>
       </Card>
 
@@ -49,6 +50,9 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* نمای کلی: KPI، برنامه‌ی امروز، پیشرفت اقدامات و رویدادهای پیش‌رو */}
+      {user.roleKey && <DashboardOverview />}
 
       {widgets.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

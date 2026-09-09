@@ -5,6 +5,7 @@ import { JSX, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { sidebarMenu, MenuItem } from '@/config/menu'
+import type { ModuleMenuItem } from '@/lib/modules/types'
 import { getModuleMenuItems } from '@/lib/modules/registry'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { cn } from '@/lib/utils'
@@ -19,7 +20,7 @@ import {
   AccordionMenuSubTrigger,
 } from '@atlas/ui'
 import { Badge } from '@atlas/ui'
-import { KeenIcon } from '@atlas/ui'
+import { KeenIcon, ComingSoonBadge, comingSoonToast } from '@atlas/ui'
 
 export function SidebarMenu() {
   const pathname = usePathname()
@@ -27,10 +28,41 @@ export function SidebarMenu() {
 
   // منو از core (config/menu.ts) + registry ماژول‌ها ساخته می‌شود — نه یک آرایه‌ی
   // ثابت مرکزی. افزودن ماژول جدید فقط lib/modules/registry.ts را تغییر می‌دهد.
-  const menuItems = useMemo<MenuItem[]>(
-    () => [...sidebarMenu, ...getModuleMenuItems()],
-    []
-  )
+  // آیتم‌های ماژول‌ها با فیلد `section` زیر همان بخش هسته می‌نشینند؛ آنچه بخش ندارد
+  // یا بخشش وجود ندارد، انتهای منو می‌آید. هیچ ماژولی config/menu.ts را ویرایش نمی‌کند.
+  const menuItems = useMemo<MenuItem[]>(() => {
+    const moduleItems = getModuleMenuItems()
+    const toMenuItem = (m: ModuleMenuItem): MenuItem => ({
+      title: m.title,
+      path: m.path,
+      icon: m.icon,
+      roles: m.roles,
+      comingSoon: m.comingSoon,
+      expectedSprint: m.expectedSprint,
+    })
+
+    const result: MenuItem[] = []
+    const used = new Set<ModuleMenuItem>()
+
+    for (const item of sidebarMenu) {
+      result.push(item)
+      // آیتم‌های ماژول بلافاصله بعد از عنوان بخش می‌آیند، نه ته بخش — تا فیچرهای
+      // اصلی (پرونده‌ها، رزومه) بالای آیتم‌های «به‌زودی» همان بخش بنشینند.
+      if (item.heading) {
+        for (const m of moduleItems) {
+          if (m.section === item.heading && !used.has(m)) {
+            used.add(m)
+            result.push(toMenuItem(m))
+          }
+        }
+      }
+    }
+
+    const orphans = moduleItems.filter((m) => !used.has(m))
+    if (orphans.length) result.push(...orphans.map(toMenuItem))
+
+    return result
+  }, [])
 
   const matchPath = useCallback(
     (path: string): boolean =>
@@ -118,20 +150,29 @@ export function SidebarMenu() {
       )
     }
 
+    // آیتم «به‌زودی»: صفحه‌اش هست و باز می‌شود (کارفرما باید ساختار را ببیند)، ولی
+    // نشان یکدست S1-S را می‌گیرد تا با فیچر فعال اشتباه نشود.
     return (
       <AccordionMenuItem
         key={index}
         value={item.path || ''}
-        className="text-sm font-medium"
+        className={cn('text-sm font-medium', item.disabled && 'opacity-50')}
       >
         <Link
-          href={item.path || '#'}
+          href={item.disabled ? '#' : item.path || '#'}
+          onClick={(e) => {
+            if (item.disabled) {
+              e.preventDefault()
+              comingSoonToast(item.title, item.expectedSprint)
+            }
+          }}
           className="flex items-center grow gap-2"
         >
           {item.icon && (
             <KeenIcon icon={item.icon} className="text-base shrink-0" />
           )}
           <span data-slot="accordion-menu-title" className="grow">{item.title}</span>
+          {item.comingSoon && <ComingSoonBadge expectedSprint={item.expectedSprint} className="ms-auto" />}
         </Link>
       </AccordionMenuItem>
     )

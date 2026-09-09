@@ -4,6 +4,7 @@
 
 import { ReactNode } from 'react'
 import { Card, CardContent } from '@atlas/ui'
+import { branding } from '@/config/branding'
 
 export function AuthLayout({ children }: { children: ReactNode }) {
   return (
@@ -14,9 +15,9 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             <CardContent className="p-8">
               <div className="mb-6 text-center">
                 <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-primary mb-3">
-                  <span className="text-primary-foreground font-bold text-xl">و</span>
+                  <span className="text-primary-foreground font-bold text-xl">{branding.shortName.charAt(0)}</span>
                 </div>
-                <h1 className="text-xl font-bold text-foreground">وکیل یار</h1>
+                <h1 className="text-xl font-bold text-foreground">{branding.name}</h1>
               </div>
               {children}
             </CardContent>

@@ -16,6 +16,7 @@
     "@atlas/scheduler": "workspace:*",
     "@atlas/sms": "workspace:*",
     "@atlas/ui": "workspace:*",
+    "recharts": "2.15.1",
     "@hookform/resolvers": "5.2.2",
     "@next-auth/prisma-adapter": "1.0.7",
     "@prisma/adapter-pg": "*",

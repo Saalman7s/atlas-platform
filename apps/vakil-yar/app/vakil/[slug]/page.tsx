@@ -11,6 +11,7 @@ import { canPlatformAdmin } from '@/lib/auth/platform-admin'
 import { profileUrl, getSiteUrl } from '@/lib/resume/site'
 import { serviceMethodLabel, lawyerLevelLabel } from '@/lib/resume/constants'
 import { buildAttorneyJsonLd, buildPersonJsonLd } from '@/lib/resume/jsonld'
+import { branding } from '@/config/branding'
 
 const PROFILE_INCLUDE = {
   user: { include: { memberships: { take: 1, orderBy: { createdAt: 'asc' as const } } } },
@@ -68,9 +69,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!result) return { title: 'یافت نشد' }
 
   const { profile, preview } = result
-  // پسوند «| وکیل یار» را layout.tsx ریشه (title.template) اضافه می‌کند — اینجا تکرار نشود
+  // پسوند نام برند را layout.tsx ریشه (title.template) اضافه می‌کند — اینجا تکرار نشود
   const title = `${profile.user.fullName} — وکیل پایه یک دادگستری در ${profile.city || 'ایران'}`
-  const description = profile.bio?.slice(0, 160) || `پروفایل حرفه‌ای ${profile.user.fullName}، وکیل دادگستری، در وکیل یار`
+  const description = profile.bio?.slice(0, 160) || `پروفایل حرفه‌ای ${profile.user.fullName}، وکیل دادگستری، در ${branding.name}`
 
   return {
     title,

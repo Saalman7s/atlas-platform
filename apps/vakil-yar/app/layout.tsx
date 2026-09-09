@@ -3,10 +3,11 @@ import type { Metadata } from 'next'
 import { Toaster } from 'sonner'
 import { Providers } from './providers'
 import './globals.css'
+import { branding } from '@/config/branding'
 
 export const metadata: Metadata = {
-  title: { template: '%s | وکیل یار', default: 'وکیل یار - پلتفرم مدیریت دفاتر وکالت' },
-  description: 'پلتفرم مدیریت دفاتر وکالت',
+  title: { template: `%s | ${branding.name}`, default: `${branding.name} - ${branding.tagline}` },
+  description: branding.description,
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -22,6 +22,7 @@ import { Container } from '@atlas/ui'
 import { HeaderBreadcrumb } from './header-breadcrumb'
 import { HeaderUserMenu } from './header-user-menu'
 import { SidebarMenu } from '../sidebar/sidebar-menu'
+import { branding } from '@/config/branding'
 
 export function Header() {
   const [isSidebarSheetOpen, setIsSidebarSheetOpen] = useState(false)
@@ -49,7 +50,7 @@ export function Header() {
         {/* Mobile: logo + sidebar toggle — سمت راست (start) در RTL */}
         <div className="flex gap-1 lg:hidden items-center gap-2.5 order-first">
           <Link href="/dashboard" className="shrink-0 font-bold text-foreground">
-            وکیل یار
+            {branding.shortName}
           </Link>
           <div className="flex items-center">
             {mobileMode && (
