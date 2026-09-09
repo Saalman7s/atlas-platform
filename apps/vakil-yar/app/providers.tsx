@@ -8,6 +8,7 @@ import { AuthSessionProvider } from "@/components/providers/session-provider"
 import { I18nProvider } from "@/providers/i18n-provider"
 import { SettingsProvider, ThemeProvider } from "@atlas/ui"
 import { APP_SETTINGS } from "@/config/settings.config"
+import { branding } from "@/config/branding"
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -26,7 +27,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <AuthSessionProvider>
       <I18nProvider>
         <SettingsProvider initialSettings={APP_SETTINGS}>
-          <ThemeProvider storageKey="vakil-yar-theme">
+          <ThemeProvider storageKey={`${branding.storageKey}-theme`}>
             <QueryClientProvider client={queryClient}>
               {children}
             </QueryClientProvider>

@@ -14,6 +14,11 @@ export type ModuleMenuItem = {
   icon?: string
   /** اگر خالی/نامشخص باشد آیتم برای همه‌ی نقش‌ها نمایش داده می‌شود (مثل sidebarMenu هسته) */
   roles?: string[]
+  /** بخش منو (از MENU_SECTIONS در config/menu.ts) — ماژول خودش را زیر آن بخش می‌نشاند */
+  section?: string
+  /** نشان یکدست «به‌زودی» — سایدبار نشان را می‌گذارد و کلیک را می‌گیرد (S1-S) */
+  comingSoon?: boolean
+  expectedSprint?: string | number
 }
 
 export type ModuleWidget = {
