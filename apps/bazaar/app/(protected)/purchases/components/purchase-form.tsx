@@ -35,6 +35,7 @@ import {
   type ProductCostStage,
 } from '@/components/expense-lines-editor'
 import { formatToman, parseTomanInput } from '../../products/lib/format'
+import { QuantityInput } from '@/components/quantity-input'
 import { fromBaseQty, getUnit, validateQtyPrecision } from '@/lib/units/catalog'
 import { useCreatePurchase, useSuppliers, useUpdatePurchase } from '../hooks/use-purchases'
 import type { PurchaseInvoiceRow } from '../types'
@@ -339,7 +340,6 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
                   const amount = Math.round(item.qty * item.unitPrice)
                   const unit = getUnit(item.unitCode)
                   const unitLabel = item.unitCode ? unit.label : item.unit
-                  const qtyStep = unit.dimension === 'COUNT' ? 1 : 0.001
                   const qtyError = itemQtyError(item)
                   return (
                     <div key={item.key} className="rounded-md border border-border p-3 space-y-3">
@@ -364,13 +364,11 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         <div className="space-y-1">
                           <Label className="text-xs">مقدار{unitLabel ? ` (${unitLabel})` : ''}</Label>
-                          <Input
-                            type="number"
-                            step={qtyStep}
-                            min={qtyStep}
-                            dir="ltr"
+                          <QuantityInput
                             value={item.qty}
-                            onChange={(e) => patchItem(item.key, { qty: Number(e.target.value) || 0 })}
+                            allowDecimal={unit.dimension !== 'COUNT'}
+                            ariaLabel={`مقدار ${item.productName}`}
+                            onChange={(qty) => patchItem(item.key, { qty })}
                           />
                           {qtyError && <p className="text-destructive text-[11px]">{qtyError}</p>}
                         </div>

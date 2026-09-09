@@ -37,6 +37,7 @@ import {
 } from '@/components/expense-lines-editor'
 import { formatToman } from '../../products/lib/format'
 import { fromBaseQty, getUnit, toBaseQty, validateQtyPrecision } from '@/lib/units/catalog'
+import { QuantityInput } from '@/components/quantity-input'
 import { useCreateProduction, useRecipes, useUpdateProduction } from '../hooks/use-production'
 import type { ProductionOrderRow } from '../types'
 
@@ -348,29 +349,26 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
                   return label ? <span className="text-muted-foreground"> ({label})</span> : null
                 })()}
               </Label>
-              <Input
-                type="number"
-                dir="ltr"
-                step={getUnit(outputUnitCode).dimension === 'COUNT' ? 1 : 0.001}
-                min={getUnit(outputUnitCode).dimension === 'COUNT' ? 1 : 0.001}
-                value={outputQty || ''}
-                onChange={(e) => setOutputQty(Number(e.target.value) || 0)}
+              <QuantityInput
+                value={outputQty || null}
+                allowDecimal={getUnit(outputUnitCode).dimension !== 'COUNT'}
+                allowEmpty
+                onEmpty={() => setOutputQty(0)}
+                ariaLabel="مقدار واقعی تولیدشده"
+                onChange={setOutputQty}
               />
               {outputQtyError() && <p className="text-destructive text-xs">{outputQtyError()}</p>}
             </div>
 
             <div className="space-y-1.5">
               <Label>مقدار مورد انتظار</Label>
-              <Input
-                type="number"
-                dir="ltr"
-                step={getUnit(outputUnitCode).dimension === 'COUNT' ? 1 : 0.001}
-                value={expectedOutputQty ?? ''}
-                onChange={(e) => {
-                  const v = Number(e.target.value)
-                  setExpectedOutputQty(v > 0 ? v : null)
-                }}
-                placeholder="اختیاری"
+              <QuantityInput
+                value={expectedOutputQty}
+                allowDecimal={getUnit(outputUnitCode).dimension !== 'COUNT'}
+                allowEmpty
+                onEmpty={() => setExpectedOutputQty(null)}
+                ariaLabel="مقدار مورد انتظار"
+                onChange={setExpectedOutputQty}
               />
               <p className="text-xs text-muted-foreground">
                 خالی یعنی «نامعلوم». فقط برای دیدن بازده است و هیچ اثری بر بها ندارد.
@@ -465,12 +463,13 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
                   </div>
                   <div className="sm:col-span-3 space-y-1.5">
                     <Label className="text-xs">مقدار مصرفی{unitLabel ? ` (${unitLabel})` : ''}</Label>
-                    <Input
-                      type="number"
-                      dir="ltr"
-                      step={unit.dimension === 'COUNT' ? 1 : 0.001}
-                      value={i.qty || ''}
-                      onChange={(e) => patchInput(i.key, { qty: Number(e.target.value) || 0 })}
+                    <QuantityInput
+                      value={i.qty || null}
+                      allowDecimal={unit.dimension !== 'COUNT'}
+                      allowEmpty
+                      onEmpty={() => patchInput(i.key, { qty: 0 })}
+                      ariaLabel={`مقدار مصرفی ${i.productName}`}
+                      onChange={(qty) => patchInput(i.key, { qty })}
                     />
                     {qtyError && <p className="text-destructive text-[11px]">{qtyError}</p>}
                   </div>
