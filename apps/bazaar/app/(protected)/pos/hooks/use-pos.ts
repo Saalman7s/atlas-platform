@@ -42,6 +42,8 @@ export interface CreateInvoicePayload {
   exhibitionId?: string | null
   sponsorCompanyId?: string | null
   nationalId?: string | null
+  /** نام و نام خانوادگی مشتری — اختیاری */
+  customerName?: string | null
   /** شمارهٔ موبایل مشتری — اختیاری، فقط برای پیدا کردن مشتری روی فاکتورهای بعدی */
   customerPhone?: string | null
 }

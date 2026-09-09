@@ -58,6 +58,8 @@ interface SponsorPanelProps {
   onSponsorCompanyChange: (id: string | null) => void
   nationalId: string
   onNationalIdChange: (value: string) => void
+  customerName: string
+  onCustomerNameChange: (value: string) => void
   customerPhone: string
   onCustomerPhoneChange: (value: string) => void
 }
@@ -84,6 +86,8 @@ export function SponsorPanel({
   onSponsorCompanyChange,
   nationalId,
   onNationalIdChange,
+  customerName,
+  onCustomerNameChange,
   customerPhone,
   onCustomerPhoneChange,
 }: SponsorPanelProps) {
@@ -141,6 +145,19 @@ export function SponsorPanel({
             />
           </div>
         )}
+
+        <div className="space-y-1.5">
+          <Label htmlFor="pos-customer-name" className="text-xs text-secondary-foreground">
+            نام و نام خانوادگی مشتری (اختیاری)
+          </Label>
+          <Input
+            id="pos-customer-name"
+            autoComplete="off"
+            placeholder="نام و نام خانوادگی"
+            value={customerName}
+            onChange={(e) => onCustomerNameChange(e.target.value)}
+          />
+        </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="pos-customer-phone" className="text-xs text-secondary-foreground">

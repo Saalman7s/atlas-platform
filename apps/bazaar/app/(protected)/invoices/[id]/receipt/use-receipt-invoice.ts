@@ -11,6 +11,8 @@ export interface ReceiptInvoiceItem {
   qty: number
   lineTotal: number
   discountAmount: number
+  /** اسنپ‌شات منبع تخفیف («جشنواره: …» / «تخفیف کالا» / «تخفیف دسته») — فیچر کمپین قیمت جشنواره */
+  discountLabel: string | null
 }
 
 export interface ReceiptPayment {

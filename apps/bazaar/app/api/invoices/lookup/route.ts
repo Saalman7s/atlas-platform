@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { normalizeBarcode } from '@atlas/persian-text'
 import { jsonError, requireOrgId, requireSession } from '@/lib/api-helpers'
-import { resolveItemDiscountPercent } from '@/lib/pricing/compute-sponsor-split'
+import { resolveEffectiveDiscount } from '@/lib/pricing/resolve-effective-discount'
+import { getOrgCampaigns } from '@/lib/pricing/active-campaigns.server'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
@@ -17,14 +18,27 @@ export async function GET(req: NextRequest) {
 
   const barcode = normalizeBarcode(raw)
 
-  const match = await db.productBarcode.findFirst({
-    where: { organizationId, barcode },
-    include: { product: { include: { category: { select: { discountPercent: true } } } } },
-  })
+  const [match, campaigns] = await Promise.all([
+    db.productBarcode.findFirst({
+      where: { organizationId, barcode },
+      include: { product: { include: { category: { select: { discountPercent: true } } } } },
+    }),
+    getOrgCampaigns(organizationId),
+  ])
 
   if (!match || !match.product.isActive) {
     return jsonError(`محصولی با بارکد «${raw}» یافت نشد`, 404)
   }
+
+  // پیش‌نمایش سبد — منبع حقیقت مبلغی همان resolveEffectiveDiscount سمت ثبت فاکتور است؛
+  // این‌جا فقط درصد مؤثر برای نمایش/جمع سبد برمی‌گردد (docs/bazaar/features/price-campaigns.md)
+  const discount = resolveEffectiveDiscount({
+    productPrice: match.product.price,
+    productDiscountPercent: match.product.discountPercent,
+    categoryId: match.product.categoryId,
+    categoryDiscountPercent: match.product.category.discountPercent,
+    campaigns,
+  })
 
   return NextResponse.json({
     success: true,
@@ -34,8 +48,7 @@ export async function GET(req: NextRequest) {
       sku: match.product.sku,
       price: match.product.price,
       unit: match.product.unit,
-      // ترتیب حل‌شدن: درصد خودِ محصول اگر تنظیم شده، وگرنه درصد دستهٔ آن (پیوست ۱ بند ۱-۲)
-      discountPercent: resolveItemDiscountPercent(match.product.discountPercent, match.product.category.discountPercent),
+      discountPercent: discount.effectivePercent,
       barcodeScanned: match.barcode,
       // بارکد LOCAL دقیقاً مثل UNIT رفتار می‌کند (packQty=1 برای هر دو)؛ فقط PACK تعداد واقعی دارد
       packQty: match.packQty,

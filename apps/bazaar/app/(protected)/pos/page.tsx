@@ -57,6 +57,7 @@ function PosPageContent() {
   const [scanError, setScanError] = useState<string | null>(null)
   const [sponsorCompanyId, setSponsorCompanyId] = useState<string | null>(null)
   const [nationalId, setNationalId] = useState('')
+  const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [manualDiscount, setManualDiscount] = useState('')
   const [paymentInvoice, setPaymentInvoice] = useState<InvoiceRow | null>(null)
@@ -151,6 +152,7 @@ function PosPageContent() {
     // ⚠️ همهٔ فیلدهای فرم برمی‌گردند، نه فقط اقلام (گزارش سعید ۱۴۰۵/۰۶/۱۲: کد ملی
     // برنمی‌گشت). کد ملی و شرکت پشتیبان ستون مستقل ندارند و از رابطهٔ beneficiary
     // می‌آیند؛ تخفیف دستی از خودِ فاکتور.
+    setCustomerName(invoice.customerName ?? '')
     setCustomerPhone(invoice.customerPhone ?? '')
     setNationalId(invoice.beneficiary?.nationalId ?? '')
     if (invoice.beneficiary?.sponsorCompanyId) {
@@ -171,6 +173,7 @@ function PosPageContent() {
     exhibitionId,
     sponsorCompanyId,
     nationalId,
+    customerName,
     customerPhone,
   })
   // بدون آرایهٔ وابستگی: بعد از هر رندر آخرین مقادیر داخل ref می‌نشیند تا تایمرِ زیر —
@@ -184,6 +187,7 @@ function PosPageContent() {
       exhibitionId,
       sponsorCompanyId,
       nationalId,
+      customerName,
       customerPhone,
     }
   })
@@ -204,6 +208,7 @@ function PosPageContent() {
         exhibitionId: snapshot.exhibitionId,
         sponsorCompanyId: snapshot.sponsorCompanyId,
         nationalId: snapshot.nationalId.trim() || null,
+        customerName: snapshot.customerName.trim() || null,
         customerPhone: snapshot.customerPhone.trim() || null,
       })
     }, AUTOSAVE_INTERVAL_MS)
@@ -226,6 +231,7 @@ function PosPageContent() {
   const resetSale = () => {
     clear()
     setNationalId('')
+    setCustomerName('')
     setCustomerPhone('')
     setManualDiscount('')
     refocusBarcode()
@@ -240,6 +246,7 @@ function PosPageContent() {
       exhibitionId: settings.featureExhibition ? exhibitionId : null,
       sponsorCompanyId: settings.featureSponsor ? sponsorCompanyId : null,
       nationalId: settings.featureSponsor ? nationalId.trim() || null : null,
+      customerName: customerName.trim() || null,
       customerPhone: customerPhone.trim() || null,
     })
     // فاکتور واقعی ثبت شد، پس نه پیش‌نویسِ ذخیرهٔ خودکار این تب لازم است و نه
@@ -346,6 +353,8 @@ function PosPageContent() {
                 onSponsorCompanyChange={setSponsorCompanyId}
                 nationalId={nationalId}
                 onNationalIdChange={setNationalId}
+                customerName={customerName}
+                onCustomerNameChange={setCustomerName}
                 customerPhone={customerPhone}
                 onCustomerPhoneChange={setCustomerPhone}
               />

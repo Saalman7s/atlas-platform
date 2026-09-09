@@ -18,7 +18,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireOrgId, requireSession } from '@/lib/api-helpers'
-import { computeCategoryDiscount, resolveItemDiscountPercent } from '@/lib/pricing/compute-sponsor-split'
+import { computeCategoryDiscount } from '@/lib/pricing/compute-sponsor-split'
+import { resolveEffectiveDiscount } from '@/lib/pricing/resolve-effective-discount'
+import { getOrgCampaigns } from '@/lib/pricing/active-campaigns.server'
 import { linkBeneficiaryWithoutConsuming } from '@/lib/sponsor/apply-split'
 import { invoiceItemInputSchema } from '../validation'
 
@@ -32,6 +34,7 @@ const autosaveSchema = z.object({
   exhibitionId: z.string().trim().nullable().optional(),
   sponsorCompanyId: z.string().trim().nullable().optional(),
   nationalId: z.string().trim().nullable().optional(),
+  customerName: z.string().trim().nullable().optional(),
   customerPhone: z.string().trim().nullable().optional(),
   items: z.array(invoiceItemInputSchema).min(1, 'حداقل یک قلم لازم است'),
 })
@@ -55,24 +58,33 @@ export async function POST(req: NextRequest) {
   const data = parsed.data
 
   const productIds = Array.from(new Set(data.items.map((i) => i.productId)))
-  const products = await db.product.findMany({
-    where: { id: { in: productIds }, organizationId },
-    include: { category: { select: { discountPercent: true } } },
-  })
+  const [products, campaigns] = await Promise.all([
+    db.product.findMany({
+      where: { id: { in: productIds }, organizationId },
+      include: { category: { select: { discountPercent: true } } },
+    }),
+    getOrgCampaigns(organizationId),
+  ])
   const productMap = new Map(products.map((p) => [p.id, p]))
   if (productIds.some((id) => !productMap.has(id))) {
     return jsonError('یک یا چند محصول یافت نشد یا متعلق به این سازمان نیست', 404)
   }
+  const now = new Date()
 
   // همان اسنپ‌شاتی که مسیر اصلی ثبت فاکتور می‌سازد — قیمت و نام از Product، نه از کلاینت
+  // (همان اولویت کمپین > تخفیف محصول > تخفیف دسته — resolve-effective-discount.ts)
   const items = data.items.map((item) => {
     const product = productMap.get(item.productId)!
     const unitPrice = product.price ?? 0
     const lineTotal = unitPrice * item.qty
-    const effectivePercent = resolveItemDiscountPercent(
-      product.discountPercent,
-      product.category.discountPercent,
-    )
+    const discount = resolveEffectiveDiscount({
+      productPrice: product.price,
+      productDiscountPercent: product.discountPercent,
+      categoryId: product.categoryId,
+      categoryDiscountPercent: product.category.discountPercent,
+      campaigns,
+      now,
+    })
     return {
       productId: product.id,
       productName: product.name,
@@ -80,7 +92,8 @@ export async function POST(req: NextRequest) {
       unitPrice,
       qty: item.qty,
       lineTotal,
-      discountAmount: computeCategoryDiscount(lineTotal, effectivePercent),
+      discountAmount: computeCategoryDiscount(lineTotal, discount.effectivePercent),
+      discountLabel: discount.label,
       supplierId: product.supplierId,
       purchaseUnitCost: product.purchasePrice ?? 0,
     }
@@ -97,6 +110,7 @@ export async function POST(req: NextRequest) {
   const shared = {
     status: 'DRAFT' as const,
     exhibitionId: data.exhibitionId || null,
+    customerName: data.customerName || null,
     customerPhone: data.customerPhone || null,
     subtotal,
     discount,

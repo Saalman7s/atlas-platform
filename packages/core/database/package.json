@@ -42,7 +42,8 @@
     "db:migrate:bazaar": "prisma migrate dev --config prisma.config.bazaar.ts --name",
     "db:push:bazaar": "prisma db push --config prisma.config.bazaar.ts",
     "db:seed:bazaar": "tsx prisma/bazaar/seed.ts",
-    "db:add-tenant:bazaar": "tsx prisma/bazaar/add-tenant.ts"
+    "db:add-tenant:bazaar": "tsx prisma/bazaar/add-tenant.ts",
+    "db:restore-aaween-avin-prices:bazaar": "tsx prisma/bazaar/scripts/restore-aaween-avin-base-prices.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "*",
