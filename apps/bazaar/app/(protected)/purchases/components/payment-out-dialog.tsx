@@ -1,10 +1,12 @@
-// فاز ۱۷ گام ۱ و ۴ — ثبت پرداخت خروجی (بابت فاکتور خرید یا سند هزینه).
+// فاز ۱۷ گام ۱، ۴ و ۵ — ثبت/ویرایش پرداخت خروجی (بابت فاکتور خرید یا سند هزینه).
 //
 // ⚠️ انتخاب «پرداخت‌کننده» مهم‌ترین فیلد این فرم است و به همین دلیل توضیح دارد:
 //   • صندوق شرکت  ⟹ فقط بدهی کم می‌شود
 //   • یک ذی‌نفع    ⟹ هم‌زمان «آوردهٔ نقدی» او در دفتر سرمایه باز می‌شود (سند بند ۶-۱)
 // این تصمیم بعداً از روی حافظه قابل بازسازی نیست (بخش ۷ سند) — پس سر همان اولین پرداخت
-// باید درست ثبت شود، نه بعداً.
+// باید درست ثبت شود، نه بعداً. ولی اگر غلط ثبت شد، همین فرم در حالت ویرایش هم قابل
+// اصلاح است — سرور (`/api/payments-out/[id]` PATCH) حرکت‌های سرمایهٔ قبلی را حذف و از
+// نو می‌سازد، نه patch جزئی مبلغشان (سند تلهٔ ۶-۱، تعمیم‌یافته).
 'use client'
 
 import { useState } from 'react'
@@ -27,7 +29,8 @@ import {
 } from '@atlas/ui'
 import { formatToman, parseTomanInput } from '../../products/lib/format'
 import { useStakeholders } from '../../stakeholders/hooks/use-stakeholders'
-import { useCreatePaymentOut } from '../hooks/use-purchases'
+import { useCreatePaymentOut, useUpdatePaymentOut } from '../hooks/use-purchases'
+import type { PaymentOutRow } from '../types'
 
 const COMPANY_CASH = '__company__'
 
@@ -37,9 +40,12 @@ interface Props {
   /** یکی از این دو باید پر باشد — سرور هم همین را الزام می‌کند */
   purchaseInvoiceId?: string
   expenseDocId?: string
-  /** مانده قابل پرداخت — پیش‌فرض مبلغ و سقف اعتبارسنجی سمت کلاینت */
+  /** مانده قابل پرداخت — پیش‌فرض مبلغ و سقف اعتبارسنجی سمت کلاینت. در حالت ویرایش،
+      این عدد باید مانده + مبلغ خودِ همین پرداخت باشد (فراخوان مسئول این جمع است) */
   remaining: number
   title: string
+  /** پر یعنی حالت ویرایش همین پرداخت، نه ثبت پرداخت جدید */
+  payment?: PaymentOutRow
 }
 
 export function PaymentOutDialog({
@@ -49,6 +55,7 @@ export function PaymentOutDialog({
   expenseDocId,
   remaining,
   title,
+  payment,
 }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -61,6 +68,7 @@ export function PaymentOutDialog({
             purchaseInvoiceId={purchaseInvoiceId}
             expenseDocId={expenseDocId}
             remaining={remaining}
+            payment={payment}
             onDone={() => onOpenChange(false)}
           />
         )}
@@ -73,39 +81,50 @@ function PaymentOutForm({
   purchaseInvoiceId,
   expenseDocId,
   remaining,
+  payment,
   onDone,
 }: {
   purchaseInvoiceId?: string
   expenseDocId?: string
   remaining: number
+  payment?: PaymentOutRow
   onDone: () => void
 }) {
-  const [amount, setAmount] = useState(remaining)
-  const [method, setMethod] = useState<'CASH' | 'CARD_TRANSFER' | 'CARD_READER'>('CARD_TRANSFER')
-  const [paidAt, setPaidAt] = useState(new Date().toISOString().slice(0, 10))
-  const [payer, setPayer] = useState<string>(COMPANY_CASH)
-  const [ref, setRef] = useState('')
-  const [cardMask, setCardMask] = useState('')
+  const [amount, setAmount] = useState(payment?.amount ?? remaining)
+  const [method, setMethod] = useState<'CASH' | 'CARD_TRANSFER' | 'CARD_READER'>(payment?.method ?? 'CARD_TRANSFER')
+  const [paidAt, setPaidAt] = useState(payment?.paidAt.slice(0, 10) ?? new Date().toISOString().slice(0, 10))
+  const [payer, setPayer] = useState<string>(payment?.paidByStakeholderId ?? COMPANY_CASH)
+  const [ref, setRef] = useState(payment?.ref ?? '')
+  const [cardMask, setCardMask] = useState(payment?.cardMask ?? '')
 
   const stakeholdersQuery = useStakeholders()
   const stakeholders = stakeholdersQuery.data?.data.items ?? []
   const createPayment = useCreatePaymentOut()
+  const updatePayment = useUpdatePaymentOut()
+  const isPending = createPayment.isPending || updatePayment.isPending
 
   const tooMuch = amount > remaining
-  const canSubmit = amount > 0 && !tooMuch && Boolean(paidAt) && !createPayment.isPending
+  const canSubmit = amount > 0 && !tooMuch && Boolean(paidAt) && !isPending
 
   async function handleSubmit() {
     if (!canSubmit) return
-    await createPayment.mutateAsync({
-      purchaseInvoiceId: purchaseInvoiceId ?? null,
-      expenseDocId: expenseDocId ?? null,
+    const payload = {
       amount,
       method,
       paidAt,
       paidByStakeholderId: payer === COMPANY_CASH ? null : payer,
       ref: ref.trim() || null,
       cardMask: cardMask.trim() || null,
-    })
+    }
+    if (payment) {
+      await updatePayment.mutateAsync({ id: payment.id, ...payload })
+    } else {
+      await createPayment.mutateAsync({
+        purchaseInvoiceId: purchaseInvoiceId ?? null,
+        expenseDocId: expenseDocId ?? null,
+        ...payload,
+      })
+    }
     onDone()
   }
 
@@ -195,9 +214,9 @@ function PaymentOutForm({
       </DialogBody>
 
       <DialogFooter>
-        <Button variant="outline" onClick={onDone} disabled={createPayment.isPending}>انصراف</Button>
+        <Button variant="outline" onClick={onDone} disabled={isPending}>انصراف</Button>
         <Button variant="primary" disabled={!canSubmit} onClick={handleSubmit}>
-          {createPayment.isPending ? 'در حال ثبت...' : 'ثبت پرداخت'}
+          {isPending ? 'در حال ثبت...' : payment ? 'ذخیرهٔ تغییرات' : 'ثبت پرداخت'}
         </Button>
       </DialogFooter>
     </>

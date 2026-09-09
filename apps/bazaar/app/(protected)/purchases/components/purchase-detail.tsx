@@ -43,21 +43,25 @@ import { formatToman } from '../../products/lib/format'
 import { CAPITAL_MOVE_LABEL, type CapitalMoveKind } from '../../stakeholders/types'
 import {
   useConfirmPurchase,
+  useDeletePaymentOut,
   useDeletePurchase,
   usePurchaseInvoice,
 } from '../hooks/use-purchases'
 import { PaymentOutDialog } from './payment-out-dialog'
 import { PurchaseForm } from './purchase-form'
-import { PAYMENT_METHOD_LABEL, paidOutAmount, type PurchaseInvoiceRow } from '../types'
+import { PAYMENT_METHOD_LABEL, paidOutAmount, type PaymentOutRow, type PurchaseInvoiceRow } from '../types'
 import { formatItemQty } from '@/lib/units/format-item-qty'
 
 export function PurchaseDetail({ id }: { id: string }) {
   const query = usePurchaseInvoice(id)
   const confirmPurchase = useConfirmPurchase()
   const deletePurchase = useDeletePurchase()
+  const deletePayment = useDeletePaymentOut()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [payOpen, setPayOpen] = useState(false)
+  const [editingPayment, setEditingPayment] = useState<PaymentOutRow | null>(null)
+  const [deletingPayment, setDeletingPayment] = useState<PaymentOutRow | null>(null)
 
   if (query.isLoading) {
     return (
@@ -77,9 +81,52 @@ export function PurchaseDetail({ id }: { id: string }) {
 
   const paymentCount = (invoice.paymentsOut ?? []).length
 
+  // مشترک بین دو حالت DRAFT/CONFIRMED — ویرایش و حذف پرداخت هر دو مجازند (فاز ۱۷
+  // گام ۵). مانده‌ای که به دیالوگ ویرایش می‌دهیم باید مبلغ خودِ همین پرداخت را هم
+  // حساب کند، وگرنه کاربر نمی‌تواند مبلغش را بدون تغییر نگه دارد.
+  const editDeleteDialogs = (
+    <>
+      <PaymentOutDialog
+        open={Boolean(editingPayment)}
+        onOpenChange={(o) => { if (!o) setEditingPayment(null) }}
+        remaining={editingPayment ? remaining + editingPayment.amount : remaining}
+        title="ویرایش پرداخت"
+        payment={editingPayment ?? undefined}
+      />
+
+      <AlertDialog open={Boolean(deletingPayment)} onOpenChange={(o) => { if (!o) setDeletingPayment(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>حذف پرداخت</AlertDialogTitle>
+            <AlertDialogDescription>
+              پرداخت {deletingPayment ? formatToman(deletingPayment.amount) : ''} حذف می‌شود و قابل بازگشت
+              نیست.
+              {invoice.status === 'CONFIRMED' &&
+                ' اگر این پرداخت آوردهٔ سرمایه ساخته باشد، آن حرکت‌ها هم پاک می‌شوند و مانده به فاکتور برمی‌گردد.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async () => {
+                if (!deletingPayment) return
+                await deletePayment.mutateAsync(deletingPayment.id)
+                setDeletingPayment(null)
+              }}
+            >
+              حذف پرداخت
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  )
+
   if (invoice.status === 'DRAFT') {
     return (
       <>
+        {editDeleteDialogs}
+
         <PaymentOutDialog
           open={payOpen}
           onOpenChange={setPayOpen}
@@ -177,7 +224,13 @@ export function PurchaseDetail({ id }: { id: string }) {
 
           <PurchaseForm invoice={invoice} />
 
-          <PaymentsCard invoice={invoice} remaining={remaining} onPay={() => setPayOpen(true)} />
+          <PaymentsCard
+            invoice={invoice}
+            remaining={remaining}
+            onPay={() => setPayOpen(true)}
+            onEditPayment={setEditingPayment}
+            onDeletePayment={setDeletingPayment}
+          />
         </div>
       </>
     )
@@ -185,6 +238,8 @@ export function PurchaseDetail({ id }: { id: string }) {
 
   return (
     <>
+      {editDeleteDialogs}
+
       <PaymentOutDialog
         open={payOpen}
         onOpenChange={setPayOpen}
@@ -268,7 +323,13 @@ export function PurchaseDetail({ id }: { id: string }) {
         </Card>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <PaymentsCard invoice={invoice} remaining={remaining} onPay={() => setPayOpen(true)} />
+          <PaymentsCard
+            invoice={invoice}
+            remaining={remaining}
+            onPay={() => setPayOpen(true)}
+            onEditPayment={setEditingPayment}
+            onDeletePayment={setDeletingPayment}
+          />
 
           <Card>
             <CardHeader className="flex-nowrap"><CardTitle>اثر روی دفتر سرمایه</CardTitle></CardHeader>
@@ -326,10 +387,14 @@ function PaymentsCard({
   invoice,
   remaining,
   onPay,
+  onEditPayment,
+  onDeletePayment,
 }: {
   invoice: PurchaseInvoiceRow
   remaining: number
   onPay: () => void
+  onEditPayment: (payment: PaymentOutRow) => void
+  onDeletePayment: (payment: PaymentOutRow) => void
 }) {
   return (
     <Card>
@@ -360,6 +425,25 @@ function PaymentsCard({
                     <span className="text-xs text-muted-foreground">
                       {toJalali(payment.paidAt)}
                     </span>
+                    {/* ویرایش/حذف روی هر دو حالت پیش‌نویس و تأییدشده مجاز است (فاز ۱۷
+                        گام ۵) — سرور خودش حرکت‌های سرمایهٔ همین پرداخت را حذف/بازساخته
+                        می‌کند، این‌جا فقط دو دکمه لازم است */}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="size-7 p-0"
+                      onClick={() => onEditPayment(payment)}
+                    >
+                      <KeenIcon icon="pencil" className="size-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="size-7 p-0 text-destructive hover:text-destructive"
+                      onClick={() => onDeletePayment(payment)}
+                    >
+                      <KeenIcon icon="trash" className="size-3.5" />
+                    </Button>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

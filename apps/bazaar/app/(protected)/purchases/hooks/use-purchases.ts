@@ -149,3 +149,36 @@ export function useCreatePaymentOut() {
     onError: (err: Error) => toast.error(err.message),
   })
 }
+
+export type PaymentOutUpdatePayload = Partial<
+  Pick<PaymentOutPayload, 'amount' | 'method' | 'paidAt' | 'paidByStakeholderId' | 'ref' | 'cardMask' | 'note'>
+>
+
+export function useUpdatePaymentOut() {
+  const invalidate = useInvalidatePurchases()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...data }: PaymentOutUpdatePayload & { id: string }) =>
+      apiFetch<{ success: true; data: unknown }>(`/api/payments-out/${id}`, jsonBody('PATCH', data)),
+    onSuccess: () => {
+      invalidate()
+      qc.invalidateQueries({ queryKey: ['bazaar-expenses'] })
+      toast.success('پرداخت به‌روزرسانی شد')
+    },
+    onError: (err: Error) => toast.error(err.message),
+  })
+}
+
+export function useDeletePaymentOut() {
+  const invalidate = useInvalidatePurchases()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => apiFetch<{ success: true }>(`/api/payments-out/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      invalidate()
+      qc.invalidateQueries({ queryKey: ['bazaar-expenses'] })
+      toast.success('پرداخت حذف شد')
+    },
+    onError: (err: Error) => toast.error(err.message),
+  })
+}
