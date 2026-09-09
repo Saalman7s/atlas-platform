@@ -119,6 +119,7 @@ model Organization {
   brands       Brand[]
   exhibitions  Exhibition[]
   invoices     Invoice[]
+  priceCampaigns PriceCampaign[]
   importBatches ImportBatch[]
   suppliers     Supplier[]
   productSupplierCodes ProductSupplierCode[]
@@ -330,6 +331,35 @@ model Brand {
 
   @@unique([organizationId, slug])
   @@index([organizationId])
+}
+
+// کمپین قیمت جشنواره — docs/bazaar/features/price-campaigns.md
+//
+// قاعده: raw = basePrice × (100 − percent) ÷ 100 ؛ rounded = roundStep>0 ? round(raw÷roundStep)×roundStep : raw ؛
+// final = max(0, rounded − charmDelta). محاسبه در apps/bazaar/lib/pricing/campaign-price.ts، با round نه floor
+// (جدول جشنوارهٔ افتتاحیهٔ آوین با floor جواب نمی‌دهد).
+//
+// ⚠️ اسنپ‌شات: پایان/تغییر کمپین فاکتورهای گذشته را عوض نمی‌کند — InvoiceItem.discountAmount/discountLabel
+// در لحظهٔ فروش کپی می‌شوند، نه رفرنس زنده به این مدل.
+model PriceCampaign {
+  id             String   @id @default(uuid())
+  organizationId String
+  title          String
+  percent        Int
+  roundStep      Int      @default(0) // صفر یعنی گرد نکن
+  charmDelta     Int      @default(0) // صفر یعنی خاموش
+  startsAt       DateTime
+  endsAt         DateTime? // null یعنی بی‌پایان تا خاموش‌شدن دستی
+  isActive       Boolean  @default(true)
+  // خالی یعنی همهٔ دسته‌ها — postgresql از String[] بومی پشتیبانی می‌کند
+  categoryIds    String[] @default([])
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+  @@index([organizationId, isActive, startsAt, endsAt])
 }
 
 model Product {
@@ -749,6 +779,11 @@ model InvoiceItem {
   // پیوست ۱ بند ۱-۲ (بازنویسی ۱۴۰۵/۰۶/۰۷): اسنپ‌شات تخفیف همین قلم، از Category.discountPercent
   // در لحظهٔ فروش — بدون این، تغییر بعدی درصد دسته تسویهٔ فاکتورهای گذشته را هم عوض می‌کرد
   discountAmount   Int    @default(0) // تومان
+  // فیچر «کمپین قیمت جشنواره»: اسنپ‌شات برچسبِ منبع تخفیفِ همین قلم در لحظهٔ فروش —
+  // «کمپین: <عنوان>» یا «تخفیف کالا» یا «تخفیف دسته». null یعنی بدون تخفیف. فیش/UI
+  // همین را نشان می‌دهد، نه محاسبهٔ دوبارهٔ منبع از روی کمپین/محصول/دستهٔ فعلی — که ممکن
+  // است بعداً عوض یا حذف شده باشد.
+  discountLabel    String?
   // فاز ۴ بند ۴: اسنپ‌شات تأمین‌کننده و قیمت خرید در لحظهٔ فروش — بدون این، import بعدی که
   // purchasePrice محصول را عوض می‌کند، تسویهٔ فاکتورهای گذشته را هم عوض می‌کرد
   supplierId       String

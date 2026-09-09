@@ -38,6 +38,10 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'ورود از فاکتور', path: '/import', icon: 'file-up', group: 'کالا' },
   { title: 'دسته‌بندی‌ها', path: '/categories', icon: 'row-horizontal', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   { title: 'برندها', path: '/brands', icon: 'tag', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
+  // فیچر «کمپین قیمت جشنواره» (docs/bazaar/features/price-campaigns.md). `roles` این‌جا فقط
+  // منو را مخفی می‌کند؛ گیت واقعی سمت سرور روی خودِ صفحه (redirect) و همهٔ متدهای
+  // /api/price-campaigns (requireAdmin) است — اعمال کمپین در فروش برای اپراتور هم کار می‌کند.
+  { title: 'کمپین قیمت جشنواره', path: '/price-campaigns', icon: 'discount', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   // افزودهٔ مدیریت تأمین‌کننده — تا پیش از این فقط کشوی «ساختن درجا» در فرم محصول بود
   // (apps/bazaar/app/(protected)/products/components/supplier-select.tsx)، بدون ویرایش
   // یا فهرست کامل. `roles` این‌جا فقط منو را مخفی می‌کند؛ گیت واقعی سمت سرور روی خودِ

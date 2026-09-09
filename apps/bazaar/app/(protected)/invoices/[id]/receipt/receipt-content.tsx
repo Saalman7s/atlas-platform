@@ -78,7 +78,7 @@ export function ReceiptContent({ invoice, settings, columnWidthMm }: Props) {
             </div>
             {item.discountAmount > 0 && (
               <div className="flex justify-between">
-                <span>تخفیف</span>
+                <span>{item.discountLabel ?? 'تخفیف'}</span>
                 <span className="font-mono">−{formatToman(item.discountAmount)}</span>
               </div>
             )}

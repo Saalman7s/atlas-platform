@@ -83,6 +83,8 @@ export interface InvoiceItemRow {
   lineTotal: number
   /** تخفیف اسنپ‌شات‌شدهٔ همین قلم — «ادامه خرید» درصدش را از همین برمی‌گرداند */
   discountAmount: number
+  /** اسنپ‌شات منبع تخفیف («جشنواره: …» / «تخفیف کالا» / «تخفیف دسته») — فیچر کمپین قیمت جشنواره */
+  discountLabel: string | null
 }
 
 export interface InvoiceRow {

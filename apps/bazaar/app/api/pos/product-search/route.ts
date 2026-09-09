@@ -13,7 +13,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireOrgId, requireSession } from '@/lib/api-helpers'
-import { resolveItemDiscountPercent } from '@/lib/pricing/compute-sponsor-split'
+import { resolveEffectiveDiscount } from '@/lib/pricing/resolve-effective-discount'
+import { getOrgCampaigns } from '@/lib/pricing/active-campaigns.server'
 import { normalizeBarcode } from '@atlas/persian-text'
 
 export async function GET(req: NextRequest) {
@@ -52,6 +53,7 @@ export async function GET(req: NextRequest) {
       // ورودی اعشاری و تبدیل به واحد پایه) — سمت /pos نادیده گرفته می‌شود، بدون تغییر رفتار.
       unitCode: true,
       discountPercent: true,
+      categoryId: true,
       noBarcode: true,
       category: { select: { discountPercent: true } },
       // فقط برای این‌که بدانیم بارکد دارد یا نه — کل ردیف‌ها لازم نیست
@@ -63,6 +65,10 @@ export async function GET(req: NextRequest) {
     orderBy: { name: 'asc' },
   })
 
+  // پیش‌نمایش سبد — منبع حقیقت مبلغی همان resolveEffectiveDiscount سمت ثبت فاکتور است؛
+  // این‌جا فقط درصد مؤثر برای نمایش/جمع سبد برمی‌گردد (docs/bazaar/features/price-campaigns.md)
+  const campaigns = await getOrgCampaigns(organizationId)
+
   const data = items.map((item) => ({
     id: item.id,
     name: item.name,
@@ -70,7 +76,13 @@ export async function GET(req: NextRequest) {
     price: item.price,
     unit: item.unit,
     unitCode: item.unitCode,
-    discountPercent: resolveItemDiscountPercent(item.discountPercent, item.category.discountPercent),
+    discountPercent: resolveEffectiveDiscount({
+      productPrice: item.price,
+      productDiscountPercent: item.discountPercent,
+      categoryId: item.categoryId,
+      categoryDiscountPercent: item.category.discountPercent,
+      campaigns,
+    }).effectivePercent,
     /** «عمداً بدون بارکد» — با «بارکد دارد ولی هنوز ثبت نشده» فرق دارد */
     noBarcode: item.noBarcode,
     hasBarcode: item.barcodes.length > 0,

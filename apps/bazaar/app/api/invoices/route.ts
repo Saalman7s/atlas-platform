@@ -5,7 +5,9 @@ import { db } from '@/lib/db'
 import { jsonError, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { invoiceCreateSchema, invoiceStatusValues } from './validation'
 import { applySponsorSplitAndConsume, linkBeneficiaryWithoutConsuming } from '@/lib/sponsor/apply-split'
-import { computeCategoryDiscount, resolveItemDiscountPercent } from '@/lib/pricing/compute-sponsor-split'
+import { computeCategoryDiscount } from '@/lib/pricing/compute-sponsor-split'
+import { resolveEffectiveDiscount } from '@/lib/pricing/resolve-effective-discount'
+import { getOrgCampaigns } from '@/lib/pricing/active-campaigns.server'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 import { endOfTehranDay, startOfTehranDay, tehranDateRangeToUtc } from '@/lib/reports/date-range'
 import { ensureOpenShift } from '@/lib/shift/ensure-open-shift'
@@ -113,11 +115,17 @@ export async function POST(req: NextRequest) {
   // محصولات را بیرون از تراکنش می‌خوانیم (فقط خواندنی)، محدود به همین سازمان —
   // فروش هرگز به‌خاطر موجودی بلاک نمی‌شود، پس اینجا فقط وجود محصول بررسی می‌شود، نه stockQty.
   // دستهٔ محصول هم لازم است — پیوست ۱ بند ۱-۲: تخفیف فروشگاهی از Category.discountPercent می‌آید.
-  const products = await db.product.findMany({
-    where: { id: { in: productIds }, organizationId },
-    include: { category: { select: { discountPercent: true } } },
-  })
+  // کمپین‌های سازمان هم همین‌جا با هم خوانده می‌شوند (فیچر «کمپین قیمت جشنواره») — اولویت
+  // تخفیف هر قلم را resolveEffectiveDiscount با «الان»ِ سرور (نه کلاینت) تعیین می‌کند.
+  const [products, campaigns] = await Promise.all([
+    db.product.findMany({
+      where: { id: { in: productIds }, organizationId },
+      include: { category: { select: { discountPercent: true } } },
+    }),
+    getOrgCampaigns(organizationId),
+  ])
   const productMap = new Map(products.map((p) => [p.id, p]))
+  const now = new Date()
 
   const missing = productIds.filter((id) => !productMap.has(id))
   if (missing.length > 0) {
@@ -127,14 +135,21 @@ export async function POST(req: NextRequest) {
   // اسنپ‌شات: unitPrice و productName همین‌جا از Product کپی می‌شوند، نه در لحظهٔ نمایش —
   // چون قیمت/نام محصول بعداً تغییر می‌کند و فاکتور قدیمی نباید عوض شود. فاز ۴ بند ۴:
   // supplierId و purchaseUnitCost هم همین‌جا اسنپ‌شات می‌شوند. پیوست ۱ بند ۱-۲: discountAmount
-  // هم اسنپ‌شات همین قلم است، از درصد دستهٔ آن — بدون این، تغییر بعدی درصد دسته تسویهٔ
-  // فاکتورهای گذشته را هم عوض می‌کرد.
+  // هم اسنپ‌شات همین قلم است — از کمپین فعال اگر بود، وگرنه از درصد محصول/دسته — بدون این،
+  // تغییر بعدی کمپین یا درصد دسته تسویهٔ فاکتورهای گذشته را هم عوض می‌کرد.
   const items = data.items.map((item) => {
     const product = productMap.get(item.productId)!
     const unitPrice = product.price ?? 0
     const lineTotal = unitPrice * item.qty
-    // ترتیب حل‌شدن تخفیف: درصد خودِ محصول اگر تنظیم شده، وگرنه درصد دستهٔ آن (کارت اضافه‌شده)
-    const effectivePercent = resolveItemDiscountPercent(product.discountPercent, product.category.discountPercent)
+    // اولویت: کمپین فعال > تخفیف محصول > تخفیف دسته (docs/bazaar/features/price-campaigns.md)
+    const discount = resolveEffectiveDiscount({
+      productPrice: product.price,
+      productDiscountPercent: product.discountPercent,
+      categoryId: product.categoryId,
+      categoryDiscountPercent: product.category.discountPercent,
+      campaigns,
+      now,
+    })
     return {
       productId: product.id,
       productName: product.name,
@@ -142,13 +157,14 @@ export async function POST(req: NextRequest) {
       unitPrice,
       qty: item.qty,
       lineTotal,
-      discountAmount: computeCategoryDiscount(lineTotal, effectivePercent),
+      discountAmount: computeCategoryDiscount(lineTotal, discount.effectivePercent),
+      discountLabel: discount.label,
       supplierId: product.supplierId,
       purchaseUnitCost: product.purchasePrice ?? 0,
       // پایهٔ مشمول طرح فقط اقلام دارای تخفیف — گام ۲ پیوست ۱ بند ۱-۳. از درصد مؤثر
-      // (effectivePercent)، نه خودِ دسته، تا با پیش‌نمایش سمت کلاینت (که فقط درصد نهایی
-      // را می‌بیند، نه این‌که از محصول آمده یا دسته) دقیقاً یکی بماند.
-      planEligible: effectivePercent > 0,
+      // (discount.effectivePercent)، نه خودِ دسته، تا با پیش‌نمایش سمت کلاینت (که فقط درصد
+      // نهایی را می‌بیند، نه این‌که از کمپین/محصول/دسته آمده) دقیقاً یکی بماند.
+      planEligible: discount.effectivePercent > 0,
     }
   })
 
@@ -168,7 +184,6 @@ export async function POST(req: NextRequest) {
   // می‌گیرد، همیشه اعمال می‌شود، نه فقط برای فروش‌های مرتبط با نمایشگاه.
   const categoryDiscountTotal = items.reduce((sum, item) => sum + item.discountAmount, 0)
   const planEligibleBase = items.filter((item) => item.planEligible).reduce((sum, item) => sum + item.lineTotal, 0)
-  const now = new Date()
 
   // بند ب-۳: فقط وقتی فاکتور مستقیم CONFIRMED ثبت شود و نمایشگاه/شرکت/کد ملی هر سه معلوم
   // باشند سهم شرکت مصرف می‌شود؛ پیش‌فاکتور (DRAFT) دست‌نخورده می‌ماند.
