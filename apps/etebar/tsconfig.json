@@ -53,6 +53,12 @@
       "@atlas/excel-import": [
         "../../packages/core/excel-import/src/index.ts"
       ],
+      "@atlas/kyc": [
+        "../../packages/core/kyc/src/index.ts"
+      ],
+      "@atlas/kyc/utils": [
+        "../../packages/core/kyc/src/utils/index.ts"
+      ],
       "@atlas/wp": [
         "../../packages/core/wp/src/index.ts"
       ]

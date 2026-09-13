@@ -1,14 +1,7 @@
 import { z } from "zod"
+import { isValidNationalCode as validateNationalCode } from '@atlas/kyc/utils'
 
-export function validateNationalCode(code: string): boolean {
-  if (code.length !== 10 || !/^\d{10}$/.test(code)) return false
-  if (/^(\d)\1{9}$/.test(code)) return false
-  let sum = 0
-  for (let i = 0; i < 9; i++) sum += parseInt(code[i]) * (10 - i)
-  const rem = sum % 11
-  const check = parseInt(code[9])
-  return (rem < 2 && check === rem) || (rem >= 2 && check === 11 - rem)
-}
+export { validateNationalCode }
 
 export const loginSchema = z.object({
   identifier: z.string().min(1, "ایمیل یا شماره موبایل الزامی است"),

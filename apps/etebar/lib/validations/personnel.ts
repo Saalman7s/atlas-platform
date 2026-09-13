@@ -1,12 +1,5 @@
 import { z } from 'zod'
-
-function validateNationalCode(code: string): boolean {
-  if (!code) return true // optional validation
-  if (code.length !== 10 || !/^\d{10}$/.test(code)) return false
-  // فقط بررسی 10 رقمی بودن (بدون چک digit)
-  // اگر نیاز به اعتبارسنجی کامل دارید، کد قبلی را برگردانید
-  return true
-}
+import { isValidNationalCode } from '@atlas/kyc/utils'
 
 export const personnelFormSchema = z.object({
   // فقط نام و نام خانوادگی ضروری
@@ -21,7 +14,7 @@ export const personnelFormSchema = z.object({
     .or(z.literal(''))
     .refine((val) => {
       if (!val || val === '') return true
-      return /^\d{10}$/.test(val) && validateNationalCode(val)
+      return isValidNationalCode(val)
     }, 'کد ملی نامعتبر است'),
   
   fatherName: z.string().max(50).optional().or(z.literal('')),
