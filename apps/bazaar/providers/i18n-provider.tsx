@@ -1,4 +1,3 @@
-// Source: apps/mizban/providers/i18n-provider.tsx
 'use client';
 
 import { ReactNode, useEffect, useState } from 'react';
@@ -7,87 +6,84 @@ import { DirectionProvider as RadixDirectionProvider } from '@radix-ui/react-dir
 import { I18N_LANGUAGES, DEFAULT_LANGUAGE } from '@/i18n/config';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import LanguageDetector from 'i18next-browser-languagedetector';
 
 // Import translation files
 import faTranslations from '@/i18n/messages/fa.json';
 import enTranslations from '@/i18n/messages/en.json';
+
+const DEFAULT_LANGUAGE_ENTRY =
+  I18N_LANGUAGES.find((lang) => lang.code === DEFAULT_LANGUAGE) ?? I18N_LANGUAGES[0];
+
+// init هم‌زمان (sync) در module scope — نه داخل useEffect. resources از قبل
+// bundle شدن (نه fetch از شبکه)، پس init بدون async backend واقعاً sync
+// تموم می‌شه. این باعث می‌شه اولین رندر (چه سرور چه کلاینت) بلافاصله متن
+// فارسی درست رو نشون بده، بدون یک فریم fallback انگلیسی (مثل "Loading...").
+// عمداً از LanguageDetector این‌جا استفاده نشده چون به localStorage/window
+// نیاز داره که روی سرور وجود ندارن؛ تشخیص زبان ذخیره‌شده‌ی کاربر بعد از
+// mount (فقط کلاینت) در useEffect زیر انجام می‌شه.
+if (!i18n.isInitialized) {
+  i18n.use(initReactI18next).init({
+    resources: {
+      fa: { translation: faTranslations },
+      en: { translation: enTranslations },
+    },
+    lng: DEFAULT_LANGUAGE,
+    fallbackLng: DEFAULT_LANGUAGE,
+    debug: false,
+    interpolation: {
+      escapeValue: false, // React already does escaping
+    },
+    react: {
+      useSuspense: false, // Important for Next.js SSR
+    },
+  });
+}
+
+const LANGUAGE_STORAGE_KEY = 'language';
 
 interface I18nProviderProps {
   children: ReactNode;
 }
 
 function I18nProvider({ children }: I18nProviderProps) {
-  const [isI18nInitialized, setIsI18nInitialized] = useState(() => i18n.isInitialized);
-  const [direction, setDirection] = useState<'ltr' | 'rtl'>('rtl');
+  const [direction, setDirection] = useState<'ltr' | 'rtl'>(DEFAULT_LANGUAGE_ENTRY.direction);
 
   useEffect(() => {
-    // Initialize i18n only on client side
-    if (!i18n.isInitialized) {
-      const resources = {
-        fa: { translation: faTranslations },
-        en: { translation: enTranslations },
-      };
-
-      i18n
-        .use(LanguageDetector)
-        .use(initReactI18next)
-        .init({
-          resources,
-          fallbackLng: DEFAULT_LANGUAGE,
-          debug: false,
-
-          interpolation: {
-            escapeValue: false, // React already does escaping
-          },
-
-          detection: {
-            order: ['localStorage', 'navigator', 'htmlTag'],
-            caches: ['localStorage'],
-            lookupLocalStorage: 'language',
-          },
-
-          react: {
-            useSuspense: false, // Important for Next.js SSR
-          },
-        })
-        .then(() => {
-          setIsI18nInitialized(true);
-          // Set initial direction
-          const language = I18N_LANGUAGES.find((lang) => lang.code === i18n.language);
-          if (language) {
-            setDirection(language.direction);
-            document.documentElement.setAttribute('dir', language.direction);
-            document.documentElement.setAttribute('lang', language.code);
-          }
-        });
-    }
-
-    // Update document direction when language changes
-    const handleLanguageChange = (lng: string) => {
-      const language = I18N_LANGUAGES.find((lang) => lang.code === lng);
+    function applyDirection(code: string) {
+      const language = I18N_LANGUAGES.find((lang) => lang.code === code);
       if (language) {
         setDirection(language.direction);
         document.documentElement.setAttribute('dir', language.direction);
         document.documentElement.setAttribute('lang', language.code);
       }
+    }
+
+    // زبان ذخیره‌شده‌ی کاربر رو فقط بعد از mount (کلاینت) اعمال کن
+    try {
+      const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+      if (saved && saved !== i18n.language) {
+        i18n.changeLanguage(saved);
+      }
+    } catch {
+      // localStorage در دسترس نیست (مثلاً حالت خصوصی) — از پیش‌فرض استفاده کن
+    }
+
+    applyDirection(i18n.language);
+
+    const handleLanguageChange = (lng: string) => {
+      try {
+        localStorage.setItem(LANGUAGE_STORAGE_KEY, lng);
+      } catch {
+        // نادیده بگیر
+      }
+      applyDirection(lng);
     };
 
-    // Listen for language changes
     i18n.on('languageChanged', handleLanguageChange);
-
     return () => {
       i18n.off('languageChanged', handleLanguageChange);
     };
   }, []);
-
-  if (!isI18nInitialized) {
-    return (
-      <RadixDirectionProvider dir="rtl">
-        {children}
-      </RadixDirectionProvider>
-    );
-  }
 
   return (
     <I18nextProvider i18n={i18n}>
@@ -99,22 +95,21 @@ function I18nProvider({ children }: I18nProviderProps) {
 }
 
 const useLanguage = () => {
-  const [currentLanguage, setCurrentLanguage] = useState(
-    I18N_LANGUAGES.find((lang) => lang.code === i18n.language) || I18N_LANGUAGES[0]
-  );
+  const [currentLanguage, setCurrentLanguage] = useState(DEFAULT_LANGUAGE_ENTRY);
 
   useEffect(() => {
-    const handleLanguageChange = (lng: string) => {
+    const syncLanguage = (lng: string) => {
       const language = I18N_LANGUAGES.find((lang) => lang.code === lng);
       if (language) {
         setCurrentLanguage(language);
       }
     };
 
-    i18n.on('languageChanged', handleLanguageChange);
+    syncLanguage(i18n.language);
+    i18n.on('languageChanged', syncLanguage);
 
     return () => {
-      i18n.off('languageChanged', handleLanguageChange);
+      i18n.off('languageChanged', syncLanguage);
     };
   }, []);
 
@@ -123,7 +118,7 @@ const useLanguage = () => {
   };
 
   return {
-    languageCode: i18n.language,
+    languageCode: currentLanguage.code,
     language: currentLanguage,
     changeLanguage,
   };
