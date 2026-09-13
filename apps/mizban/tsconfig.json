@@ -43,6 +43,9 @@
       ],
       "@atlas/persian-date": [
         "../../packages/core/persian-date/src/index.ts"
+      ],
+      "@atlas/kyc/utils": [
+        "../../packages/core/kyc/src/utils/index.ts"
       ]
     }
   },
