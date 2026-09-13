@@ -41,8 +41,12 @@ export type AuthDb = {
   };
 };
 
+export type SignInDecision = { ok: true } | { ok: false; code: 403 | 423; message: string };
+
 export type AtlasAuthConfig = {
   db: AuthDb;
   loginPage?: string;
   secret?: string;
+  /** سیاست ورود مخصوص اپ — بعد از چک isActive در هر دو provider (otp و password) صدا زده می‌شود */
+  canSignIn?: (user: AuthDbUser) => Promise<SignInDecision>;
 };

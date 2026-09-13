@@ -23,7 +23,7 @@ function toAuthUser(user: AtlasUserShape): User {
 }
 
 export function createAuthOptions(config: AtlasAuthConfig): NextAuthOptions {
-  const { db, loginPage = "/login" } = config
+  const { db, loginPage = "/login", canSignIn } = config
 
   return {
     providers: [
@@ -46,12 +46,16 @@ export function createAuthOptions(config: AtlasAuthConfig): NextAuthOptions {
           if (new Date() > otp.expiresAt) err(401, "کد تأیید منقضی شده است")
           if (otp.attempts >= 3) err(429, "تعداد تلاش بیش از حد. کد جدید درخواست کنید")
 
-          await db.oTP.update({ where: { id: otp.id }, data: { isUsed: true } })
-
           const user = await db.user.findFirst({ where: { phone: credentials.phone } })
           if (!user) err(404, "کاربر یافت نشد")
           if (!user.isActive) err(403, "حساب کاربری غیرفعال است")
 
+          // چک canSignIn قبل از مصرف کد (isUsed: true) تا کد برای فردی که سیاست ورود اپ رد
+          // می‌کند، بی‌جهت مصرف نشود — او می‌تواند بعداً با همان کد دوباره تلاش کند.
+          const signInDecision = await canSignIn?.(user)
+          if (signInDecision && !signInDecision.ok) err(signInDecision.code, signInDecision.message)
+
+          await db.oTP.update({ where: { id: otp.id }, data: { isUsed: true } })
           await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
           return toAuthUser({
             id: user.id, name: user.name, email: user.email ?? "",
@@ -80,6 +84,10 @@ export function createAuthOptions(config: AtlasAuthConfig): NextAuthOptions {
 
           if (!user) err(404, "کاربر یافت نشد")
           if (!user.isActive) err(403, "حساب کاربری غیرفعال است")
+
+          const signInDecision = await canSignIn?.(user)
+          if (signInDecision && !signInDecision.ok) err(signInDecision.code, signInDecision.message)
+
           if (!user.password) err(401, "این حساب از رمز عبور پشتیبانی نمی‌کند")
 
           const isValid = await bcrypt.compare(credentials.password, user.password)
