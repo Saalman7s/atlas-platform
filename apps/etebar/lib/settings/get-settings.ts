@@ -2,14 +2,18 @@ import { db } from '@/lib/db'
 import { DEFAULT_SYSTEM_SETTINGS } from '@/lib/constants/settings'
 
 export async function ensureSystemSettings() {
-  const count = await db.systemSetting.count()
-  if (count > 0) return
+  const existing = await db.systemSetting.findMany({ select: { key: true } })
+  const existingKeys = new Set(existing.map((item) => item.key))
+  const missing = DEFAULT_SYSTEM_SETTINGS.filter((item) => !existingKeys.has(item.key))
+  if (missing.length === 0) return
 
+  // دیتابیس‌های موجود هم کلیدهای جدید (مثلاً گروه identity) را idempotent دریافت می‌کنند
   await db.systemSetting.createMany({
-    data: DEFAULT_SYSTEM_SETTINGS.map((item) => ({
+    data: missing.map((item) => ({
       ...item,
       updatedBy: null,
     })),
+    skipDuplicates: true,
   })
 }
 
