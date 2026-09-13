@@ -13,6 +13,9 @@ export const DEFAULT_SYSTEM_SETTINGS = [
   { key: 'notification.autoGenerate', value: 'true', label: 'تولید خودکار اعلان‌ها', group: 'notification', type: 'boolean' },
   { key: 'ui.pageSize', value: '10', label: 'تعداد ردیف در هر صفحه', group: 'ui', type: 'select' },
   { key: 'ui.dateFormat', value: 'jYYYY/jMM/jDD', label: 'فرمت تاریخ', group: 'ui', type: 'select' },
+  { key: 'identity_mode_registration', value: 'off', label: 'حالت احراز هویت ثبت‌نام', group: 'identity', type: 'select' },
+  { key: 'identity_mode_share_purchase', value: 'off', label: 'حالت احراز هویت خرید سهم', group: 'identity', type: 'select' },
+  { key: 'roster_enforce_share_purchase', value: 'false', label: 'الزام حضور در آخرین لیست کارکنان برای خرید سهم', group: 'identity', type: 'boolean' },
 ] as const
 
 export const SETTINGS_GROUPS: Record<string, string> = {
@@ -20,9 +23,12 @@ export const SETTINGS_GROUPS: Record<string, string> = {
   credit: 'اعتبارات و اقساط',
   notification: 'اعلان‌ها',
   ui: 'ظاهر',
+  identity: 'احراز هویت',
 }
 
 export const SETTINGS_SELECT_OPTIONS: Record<string, string[]> = {
   'ui.pageSize': ['5', '10', '20', '50'],
   'ui.dateFormat': ['jYYYY/jMM/jDD', 'jYYYY-jMM-jDD', 'jDD jMMMM jYYYY'],
+  identity_mode_registration: ['off', 'shadow', 'enforce'],
+  identity_mode_share_purchase: ['off', 'shadow', 'enforce'],
 }

@@ -44,6 +44,53 @@ enum EmploymentStatus {
   RETIRED       // بازنشسته
 }
 
+enum RosterListType {
+  PERMANENT        // کارکنان رسمی
+  DIRECT_CONTRACT  // قرارداد مستقیم کارگری
+  CONTRACTOR       // شاغلین پیمانکاری
+  ATTENDANCE       // برگهٔ غیبت
+}
+
+enum RosterStatus {
+  NOT_LISTED       // هرگز در لیستی نبوده (بازنشسته، ثبت دستی)
+  LISTED           // در آخرین لیست نوع خودش هست
+  REMOVED          // در لیست قبلی بوده، در آخرین لیست نیست
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT           // «غیبت» — ورود و خرید سهم بسته
+  ON_MISSION       // «مامور» — آزاد
+}
+
+enum IdentityCheckType {
+  MOBILE_OWNERSHIP
+  NATIONAL_IDENTITY
+}
+
+enum IdentityCheckOutcome {
+  MATCHED
+  NOT_MATCHED
+  INVALID_INPUT
+  PROVIDER_ERROR
+  SKIPPED_RATE_LIMIT
+}
+
+enum IdentityCheckContext {
+  REGISTER
+  REGISTER_RETIRED
+  PROFILE
+  MOBILE_CHANGE
+  SHARE_PURCHASE
+  ADMIN
+}
+
+enum IdentityReviewStatus {
+  NONE
+  NEEDS_REVIEW
+  RESOLVED
+}
+
 enum PersonnelStatus {
   ACTIVE
   INACTIVE
@@ -303,6 +350,23 @@ model Personnel {
   status         PersonnelStatus @default(ACTIVE)
   monthlyLimit   Decimal         @default(0) @db.Decimal(15, 0)
   currentDebt    Decimal         @default(0) @db.Decimal(15, 0)
+  rosterStatus          RosterStatus      @default(NOT_LISTED)
+  rosterListType        RosterListType?   // آخرین نوع لیستی که فرد در آن بوده (PERMANENT/DIRECT_CONTRACT/CONTRACTOR)
+  rosterListDate        String?           // جلالی
+  rosterImportId        String?
+  attendanceStatus      AttendanceStatus  @default(PRESENT)
+  attendanceListDate    String?
+  contractorName        String?           // «عنوان پیمان» — فقط پیمانکاری
+  contractorContractNo  String?           // «شماره پیمان»
+  // snapshot مقدارهای تأییدشده — «معتبر بودن» در lib/identity/status.ts محاسبه می‌شود
+  identityVerifiedAt           DateTime?
+  identityVerifiedNationalCode String?
+  identityVerifiedBirthDate    String?               // جلالی، همان که به زحل رفت
+  mobileVerifiedAt             DateTime?
+  mobileVerifiedNumber         String?
+  mobileVerifiedNationalCode   String?
+  identityReviewStatus         IdentityReviewStatus  @default(NONE)
+  identityReviewNote           String?
   createdById    String?
   deletedAt      DateTime?
   createdAt      DateTime        @default(now())
@@ -316,6 +380,7 @@ model Personnel {
   introductions  Introduction[]
   installments   Installment[]
   purchaseRequests     PurchaseRequest[]
+  identityChecks       IdentityCheck[]
 
   @@unique([organizationId, personnelCode])
   @@unique([organizationId, nationalCode])
@@ -326,6 +391,64 @@ model Personnel {
   @@index([employmentType])
   @@index([workCity])
   @@index([lastName, firstName])
+  @@index([rosterStatus])
+  @@index([attendanceStatus])
+}
+
+model RosterImport {
+  id             String         @id @default(uuid())
+  organizationId String
+  listType       RosterListType
+  listDate       String         // جلالی YYYY/MM/DD — تاریخ خودِ لیست، نه تاریخ ورود
+  fileName       String
+  sheetName      String
+  totalRows      Int
+  createdCount   Int
+  updatedCount   Int
+  removedCount   Int            // LISTED → REMOVED
+  unmatchedCount Int            // فقط ATTENDANCE: شماره پرسنلی بدون رکورد
+  errorCount     Int
+  report         Json           // ردیف‌های خطا/ناهم‌خوان/هم‌پوشان برای دانلود
+  importedById   String
+  createdAt      DateTime       @default(now())
+
+  @@index([organizationId, listType, createdAt])
+}
+
+// نگهداری دائمی (تصمیم کاربر). حریم خصوصی: فقط نقش‌های مدیریتی می‌بینند؛ در console.log
+// کد ملی فقط با ۴ رقم آخر؛ بک‌آپ روزانهٔ on-prem همین جدول را هم دارد.
+model IdentityCheck {
+  id                 String               @id @default(uuid())
+  organizationId     String?
+  personnelId        String?
+  type               IdentityCheckType
+  context            IdentityCheckContext
+  outcome            IdentityCheckOutcome
+  mode               String               // shadow | enforce
+  provider           String               // zohal | mock
+  nationalCode       String
+  mobile             String?
+  birthDate          String?              // جلالی
+  registryFirstName  String?
+  registryLastName   String?
+  registryFatherName String?
+  registryAlive      Boolean?
+  errorCode          String?
+  errorMessage       String?
+  providerRequestId  String?
+  durationMs         Int?
+  consent            Boolean              @default(false)
+  actorUserId        String?
+  ipAddress          String?
+  createdAt          DateTime             @default(now())
+
+  personnel          Personnel?           @relation(fields: [personnelId], references: [id], onDelete: SetNull)
+
+  @@index([personnelId, createdAt])
+  @@index([nationalCode, createdAt])
+  @@index([mobile, createdAt])
+  @@index([ipAddress, createdAt])
+  @@index([createdAt])
 }
 
 model Supplier {

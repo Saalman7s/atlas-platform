@@ -1,7 +1,7 @@
 # احراز هویت پرسنل با زحل (ثبت احوال + شاهکار) + لیست کارکنان و غیبت
 
 **تاریخ ایجاد:** ۱۴۰۵/۰۶/۲۲
-**وضعیت:** فاز ۱ (پکیج‌های هسته) پیاده‌سازی و تست شد — چک‌لیست بخش ۹. فازهای ۲ به بعد (دیتابیس، UI، استقرار) هنوز باقی‌اند.
+**وضعیت:** فاز ۱ (پکیج‌های هسته) و فاز ۲ (دیتابیس اعتبار) پیاده‌سازی و تأیید شدند — چک‌لیست بخش ۹. فازهای ۳ به بعد (ورود لیست، سرور، UI، استقرار) هنوز باقی‌اند.
 **اولویت:** بالا (الزام اتاق تعاون)
 **مصرف‌کنندهٔ اول:** `apps/etebar` · **مصرف‌کنندهٔ دوم (نامزد):** `apps/mizban` (پذیرش مهمان با کد ملی)
 
@@ -837,10 +837,34 @@ messages.ts         IdentityOutcome → پیام فارسی
   `canSignIn` خطای جدیدی اضافه نکرد. رفع این گپ جدا پیگیری می‌شود (خارج از دامنهٔ این فاز).
 
 ### فاز ۲ — دیتابیس اعتبار
-- [ ] migration `add_personnel_roster_attendance` (بخش ۶.۱)
-- [ ] migration `add_identity_verification` (بخش ۶.۲)
-- [ ] `db:generate:etebar` روی هاست
-- [ ] کلیدهای تنظیمات در `lib/constants/settings.ts` (پیش‌فرض خاموش)
+- [x] migration `add_personnel_roster_attendance` (بخش ۶.۱)
+- [x] migration `add_identity_verification` (بخش ۶.۲)
+- [x] `db:generate:etebar` روی هاست
+- [x] کلیدهای تنظیمات در `lib/constants/settings.ts` (پیش‌فرض خاموش)
+
+**انحراف از طرح (۱۴۰۵/۰۶/۲۲، فاز ۲):**
+
+- هر دو migration دستی نوشته شدند (روش ۲ سند `DATABASE_MIGRATIONS.md`)، نه با `prisma migrate dev`؛
+  دیتابیس dev از قبل drift نامرتبط با این فاز داشت (جدول `SupplierSettlement` و چند تغییر دیگر که با
+  `db push` وارد شده بودند، بدون migration ثبت‌شده) و `migrate dev` برای رفع آن `migrate reset`
+  (پاک‌شدن کامل دادهٔ dev) پیشنهاد می‌داد. برای جلوگیری از این پاک‌سازی نامرتبط، SQL هر دو migration
+  دستی نوشته شد (الگوی idempotent با `IF NOT EXISTS`/`DO $$ ... EXCEPTION`، مطابق نمونه‌های سند)،
+  با `prisma db execute --file` روی دیتابیس dev اجرا و با `prisma migrate resolve --applied` در
+  تاریخچهٔ migration ثبت شد. بعد از هر دو migration، `prisma migrate status` → «Database schema is
+  up to date!» و ری‌استارت کامل کانتینر → «No pending migrations to apply.» تأیید شد. این drift
+  قبلی (که ربطی به فاز ۲ ندارد) هنوز حل‌نشده باقی مانده و باید جدا پیگیری شود.
+- `ensureSystemSettings` (`apps/etebar/lib/settings/get-settings.ts`) از حالت «فقط وقتی جدول خالی
+  است seed کن» به «کلیدهای گمشده را idempotent درج کن» تغییر کرد (طبق درخواست این فاز)، تا سه کلید
+  جدید گروه `identity` روی دیتابیس‌های موجود (از جمله پروداکشن) هم بدون seed دوباره ظاهر شوند.
+- کلیدهای تنظیمات (`identity_mode_registration` و بقیه) با نام‌گذاری زیرخط (`snake_case`) اضافه
+  شدند، نه با الگوی نقطه‌ای بقیهٔ `DEFAULT_SYSTEM_SETTINGS` (مثل `credit.maxAmount`) — دقیقاً طبق نام
+  کلیدهای مشخص‌شده در بخش ۷.۲ سند، که با کلید از‌پیش‌موجود `service_fee_rate` (استفاده‌شده در همین
+  فایل ولی خارج از لیست `DEFAULT_SYSTEM_SETTINGS`) هم‌خوان است.
+- در `RosterImport` و `IdentityCheck`، فیلدهای `organizationId`/`importedById`/`actorUserId` عمداً
+  بدون `@relation` (FK) نگه داشته شدند — دقیقاً طبق مدل بخش ۶.۱/۶.۲ سند که برخلاف مدل‌های مشابه دیگر
+  (مثل `ImportLog`) این فیلدها را relation نکرده؛ سازگار با «نگهداری دائمی» تصمیم کاربر (حذف کاربر/
+  سازمان رکورد ممیزی را قفل یا حذف نمی‌کند). فقط `IdentityCheck.personnel` طبق سند relation دارد
+  (`onDelete: SetNull`).
 
 ### فاز ۳ — ورود لیست کارکنان و غیبت
 - [ ] منطق خالص `lib/personnel/roster-import/*` + تست
