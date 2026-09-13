@@ -53,7 +53,7 @@ export function ProductionList() {
             setQ(e.target.value)
             setPage(1)
           }}
-          placeholder="جست‌وجو در کالای خروجی، فرمول یا یادداشت"
+          placeholder="جست‌وجو در کالای خروجی یا یادداشت"
           className="max-w-xs"
         />
         <Select
@@ -115,7 +115,7 @@ export function ProductionList() {
                       <td className="p-3">
                         <div className="font-medium">{row.outputProduct?.name}</div>
                         {row.recipe && (
-                          <div className="text-xs text-muted-foreground">فرمول: {row.recipe.name}</div>
+                          <div className="text-xs text-muted-foreground">بر اساس ترکیب تعریف‌شده</div>
                         )}
                       </td>
                       <td className="p-3">

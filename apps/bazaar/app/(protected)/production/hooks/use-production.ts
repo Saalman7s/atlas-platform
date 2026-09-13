@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { apiFetch, jsonBody } from '@/lib/api-fetch'
 import type {
+  ProductCompositionRow,
   ProductionListResponse,
   ProductionOrderRow,
   ProductionPayload,
@@ -136,21 +137,43 @@ export function useDeleteProduction() {
   })
 }
 
-// ─── فرمول ───────────────────────────────────────────────────────────────────
+// ─── ترکیب محصول (بازطراحی ۱۴۰۵/۰۶/۱۹ — قبلاً «فرمول») ───────────────────────
 
-export function useRecipes(includeInactive = false) {
+const COMPOSITION_KEY = 'bazaar-product-composition'
+
+/** فهرست محصولات قابل‌تولید + وضعیت ترکیب هرکدام — صفحهٔ «ترکیب محصولات» */
+export function useProductComposition(q: string) {
+  const search = new URLSearchParams()
+  if (q.trim()) search.set('q', q.trim())
   return useQuery({
-    queryKey: [RECIPE_KEY, 'list', includeInactive],
+    queryKey: [COMPOSITION_KEY, 'list', q],
+    queryFn: () =>
+      apiFetch<{ success: true; data: { items: ProductCompositionRow[] } }>(
+        `/api/products/composition?${search.toString()}`,
+      ),
+    placeholderData: (prev) => prev,
+  })
+}
+
+/** ترکیب یک محصول خاص — فرم تولید برای اعمال خودکار روی ورودی‌ها صدا می‌زند */
+export function useRecipeByProduct(outputProductId: string | null) {
+  return useQuery({
+    queryKey: [RECIPE_KEY, 'by-product', outputProductId],
     queryFn: () =>
       apiFetch<{ success: true; data: { items: RecipeRow[] } }>(
-        `/api/recipes${includeInactive ? '?all=1' : ''}`,
+        `/api/recipes?outputProductId=${outputProductId}`,
       ),
+    enabled: Boolean(outputProductId),
+    select: (res) => res.data.items[0] ?? null,
   })
 }
 
 function useInvalidateRecipes() {
   const qc = useQueryClient()
-  return () => qc.invalidateQueries({ queryKey: [RECIPE_KEY] })
+  return () => {
+    qc.invalidateQueries({ queryKey: [RECIPE_KEY] })
+    qc.invalidateQueries({ queryKey: [COMPOSITION_KEY] })
+  }
 }
 
 export function useCreateRecipe() {
@@ -160,7 +183,7 @@ export function useCreateRecipe() {
       apiFetch<{ success: true; data: RecipeRow }>('/api/recipes', jsonBody('POST', data)),
     onSuccess: () => {
       invalidate()
-      toast.success('فرمول ثبت شد')
+      toast.success('ترکیب ثبت شد')
     },
     onError: (err: Error) => toast.error(err.message),
   })
@@ -173,7 +196,7 @@ export function useUpdateRecipe() {
       apiFetch<{ success: true; data: RecipeRow }>(`/api/recipes/${id}`, jsonBody('PATCH', data)),
     onSuccess: () => {
       invalidate()
-      toast.success('فرمول به‌روزرسانی شد')
+      toast.success('ترکیب به‌روزرسانی شد')
     },
     onError: (err: Error) => toast.error(err.message),
   })
@@ -185,7 +208,7 @@ export function useDeleteRecipe() {
     mutationFn: (id: string) => apiFetch<{ success: true }>(`/api/recipes/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       invalidate()
-      toast.success('فرمول حذف شد')
+      toast.success('ترکیب حذف شد')
     },
     onError: (err: Error) => toast.error(err.message),
   })

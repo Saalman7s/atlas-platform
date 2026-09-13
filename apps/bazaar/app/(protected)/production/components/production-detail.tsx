@@ -99,7 +99,7 @@ export function ProductionDetail({ id }: { id: string }) {
               label="مقدار واقعی تولیدشده"
               value={formatItemQty(order.outputQty, order.outputProduct?.unitCode, order.outputProduct?.unit)}
             />
-            <Field label="فرمول" value={order.recipe?.name ?? 'بدون فرمول — تولید موردی'} />
+            <Field label="ترکیب" value={order.recipe ? 'بر اساس ترکیب تعریف‌شده' : 'بدون ترکیب — تولید موردی'} />
             {order.note && <Field label="یادداشت" value={order.note} className="sm:col-span-2" />}
           </CardContent>
         </Card>

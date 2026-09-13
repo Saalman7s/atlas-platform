@@ -1,10 +1,11 @@
-// فاز ۱۷ گام ۳ (سند بند ۳-۳): فرمول تولید — قالب قابل استفادهٔ مجدد.
+// بازطراحی ۱۴۰۵/۰۶/۱۹ (سند بند ۳-۳): ترکیب محصول — ویژگی خودِ محصول، نه سند مستقل.
 //
-// ⚠️ فرمول **اختیاری** است. سند صریح است: «می‌شود بدون فرمول هم تولید ثبت کرد.» تولید
-// موردی («این دفعه ۳۰ کیلو کره داشتیم، همان را روغن کردیم») نباید مجبور به ساخت فرمول
-// شود، وگرنه فهرست فرمول‌ها پر از ردیف‌های یک‌بارمصرف می‌شود و بی‌فایده.
+// ⚠️ ترکیب **اختیاری** است. سند صریح است: «می‌شود بدون ترکیب هم تولید ثبت کرد.» تولید
+// موردی («این دفعه ۳۰ کیلو کره داشتیم، همان را روغن کردیم») نباید مجبور به تعریف ترکیب
+// شود.
 //
-// فرمول فقط **پیش‌فرض فرم** را پر می‌کند — مقدار واقعی مصرف و تولید همیشه دست کاربر است.
+// ترکیب فقط **پیش‌فرض فرم تولید** را پر می‌کند — مقدار واقعی مصرف و تولید همیشه دست
+// کاربر است. برای فهرست محصولات + وضعیت ترکیب، `/api/products/composition` را ببین.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
@@ -24,24 +25,20 @@ export async function GET(req: NextRequest) {
 
   const sp = req.nextUrl.searchParams
   const q = (sp.get('q') ?? '').trim()
-  // مثل /api/expense-categories: پیش‌فرض فقط فعال‌ها، `?all=1` برای صفحهٔ مدیریت
-  const includeInactive = sp.get('all') === '1'
+  // فرم تولید: «این محصول ترکیب دارد؟» — با یکتایی روی outputProductId حداکثر یک
+  // ردیف برمی‌گردد.
+  const outputProductId = sp.get('outputProductId')?.trim() || undefined
 
   const items = await db.recipe.findMany({
     where: {
       organizationId,
-      ...(includeInactive ? {} : { isActive: true }),
+      ...(outputProductId ? { outputProductId } : {}),
       ...(q
-        ? {
-            OR: [
-              { name: { contains: q, mode: 'insensitive' as const } },
-              { outputProduct: { name: { contains: q, mode: 'insensitive' as const } } },
-            ],
-          }
+        ? { outputProduct: { name: { contains: q, mode: 'insensitive' as const } } }
         : {}),
     },
     include: RECIPE_INCLUDE,
-    orderBy: { name: 'asc' },
+    orderBy: { outputProduct: { name: 'asc' } },
   })
 
   return NextResponse.json({ success: true, data: { items } })
@@ -79,16 +76,23 @@ export async function POST(req: NextRequest) {
   // همان دلیل سند تولید: `StockMove` مثبت و منفی روی یک کالا همدیگر را خنثی می‌کنند و
   // بهای خروجی به خودش ارجاع می‌دهد.
   if (data.inputs.some((i) => i.productId === data.outputProductId)) {
-    return jsonError('کالای خروجی نمی‌تواند هم‌زمان ورودی همان فرمول باشد', 422)
+    return jsonError('کالای خروجی نمی‌تواند هم‌زمان ورودی همان ترکیب باشد', 422)
   }
 
+  // بازطراحی ۱۴۰۵/۰۶/۱۹: هر محصول حداکثر یک ترکیب دارد (تست پذیرش ۴) — یکتایی روی
+  // outputProductId، نه نام.
   const duplicate = await db.recipe.findFirst({
-    where: { organizationId, name: data.name },
+    where: { organizationId, outputProductId: data.outputProductId },
     select: { id: true },
   })
-  if (duplicate) return jsonError('فرمولی با این نام از قبل هست', 409)
+  if (duplicate) {
+    return jsonError(
+      `کالای «${productById.get(data.outputProductId)?.name}» از قبل ترکیب دارد — به‌جای ثبت جدید، همان را ویرایش کنید`,
+      409,
+    )
+  }
 
-  // فیچر «واحد واقعی اندازه‌گیری»: مقدارهای فرمول نسبت به واحد نمایش خودِ هر کالا وارد
+  // فیچر «واحد واقعی اندازه‌گیری»: مقدارهای ترکیب نسبت به واحد نمایش خودِ هر کالا وارد
   // شده‌اند و پیش از ذخیره به واحد پایه تبدیل می‌شوند — دقیقاً مثل سند تولید.
   const outputProduct = productById.get(data.outputProductId)!
   const outputConverted = convertDisplayQty(data.outputQty, outputProduct.unitCode)
@@ -102,19 +106,30 @@ export async function POST(req: NextRequest) {
     convertedInputs.push({ productId: input.productId, qty: converted.qtyBase })
   }
 
-  const recipe = await db.recipe.create({
-    data: {
-      organizationId,
-      name: data.name,
-      outputProductId: data.outputProductId,
-      outputQty: outputConverted.qtyBase,
-      isActive: data.isActive ?? true,
-      note: data.note?.trim() || null,
-      createdById: user.id,
-      inputs: { create: convertedInputs },
-    },
-    include: RECIPE_INCLUDE,
-  })
+  let recipe
+  try {
+    recipe = await db.recipe.create({
+      data: {
+        organizationId,
+        name: outputProduct.name,
+        outputProductId: data.outputProductId,
+        outputQty: outputConverted.qtyBase,
+        note: data.note?.trim() || null,
+        createdById: user.id,
+        inputs: { create: convertedInputs },
+      },
+      include: RECIPE_INCLUDE,
+    })
+  } catch (err) {
+    // مسابقهٔ همزمانی روی همان محصول — همان پیام روشن، نه خطای خام دیتابیس
+    if ((err as { code?: string }).code === 'P2002') {
+      return jsonError(
+        `کالای «${outputProduct.name}» از قبل ترکیب دارد — به‌جای ثبت جدید، همان را ویرایش کنید`,
+        409,
+      )
+    }
+    throw err
+  }
 
   return NextResponse.json({ success: true, data: recipe }, { status: 201 })
 }

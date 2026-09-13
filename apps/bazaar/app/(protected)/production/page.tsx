@@ -28,9 +28,9 @@ export default async function ProductionPage() {
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" asChild>
-            <Link href="/recipes">
+            <Link href="/product-composition">
               <KeenIcon icon="abstract-26" className="size-4" />
-              فرمول‌ها
+              ترکیب محصولات
             </Link>
           </Button>
           <Button variant="mono" asChild>

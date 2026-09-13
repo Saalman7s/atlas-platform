@@ -5,13 +5,19 @@
 //   • فرآوری واقعی   ⟹ چند ورودی با خروجی متفاوت
 //   • افت وزنی       ⟹ فقط مقدار خروجی کمتر از ورودی؛ هیچ فیلد «افت» وجود ندارد
 //
+// بازطراحی ۱۴۰۵/۰۶/۱۹ (گزارش سعید: «موضوع تولید الان خیلی سخته»): «فرمول» با نام و
+// کشوی انتخاب دستی حذف شد. حالا فقط کالای خروجی را انتخاب می‌کنی و تعداد را می‌زنی —
+// اگر آن محصول در «ترکیب محصولات» تعریف شده باشد، ورودی‌ها خودکار و مقیاس‌خورده به
+// همان تعداد پر می‌شوند (هنوز کاملاً قابل ویرایش).
+//
 // ⚠️ جمع‌های نمایش‌داده‌شده صرفاً **پیش‌نمایش**‌اند. عدد معتبر همان است که سرور در
 // `lib/production/compute-production-cost.ts` حساب می‌کند — به‌خصوص چون بهای ورودی‌ها
 // سر تأیید **دوباره** اسنپ‌شات می‌شود (بها در لحظهٔ مصرف، نه لحظهٔ پیش‌نویس).
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { JalaliDatePicker } from '@atlas/persian-date'
 import {
   Button,
@@ -22,23 +28,18 @@ import {
   Input,
   KeenIcon,
   Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Textarea,
 } from '@atlas/ui'
-import { apiFetch } from '@/lib/api-fetch'
 import {
   ExpenseLinesEditor,
   type ExpenseLineDraft,
   type ProductCostStage,
 } from '@/components/expense-lines-editor'
+import { ProductSearchCombobox, type ProductSearchHit } from '@/components/product-search-combobox'
 import { formatToman } from '../../products/lib/format'
 import { fromBaseQty, getUnit, toBaseQty, validateQtyPrecision } from '@/lib/units/catalog'
 import { QuantityInput } from '@/components/quantity-input'
-import { useCreateProduction, useRecipes, useUpdateProduction } from '../hooks/use-production'
+import { useCreateProduction, useRecipeByProduct, useUpdateProduction } from '../hooks/use-production'
 import type { ProductionOrderRow } from '../types'
 
 /** سند تولید هم اجرت (PRODUCTION) دارد هم ظرف و لیبل (PACKAGING) — هر دو پیشنهاد می‌شوند */
@@ -54,16 +55,11 @@ interface DraftInput {
   qty: number
   /** بهای شناخته‌شدهٔ فعلی — فقط پیش‌نمایش؛ اسنپ‌شات واقعی سر تأیید گرفته می‌شود */
   unitCost: number
-  /** موجودی فعلی (واحد پایه)، برای هشدار زودهنگام کمبود. null = بدون ردیابی موجودی */
+  /** موجودی فعلی (نمایشی)، برای هشدار زودهنگام کمبود. null = بدون ردیابی موجودی */
   stockQty: number | null
 }
 
-interface ProductHit {
-  id: string
-  name: string
-  sku: string
-  unit: string | null
-  unitCode: string | null
+interface CostSearchHit extends ProductSearchHit {
   price: number | null
   currentUnitCost?: number | null
   purchasePrice?: number | null
@@ -85,10 +81,7 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
   const router = useRouter()
   const createMutation = useCreateProduction()
   const updateMutation = useUpdateProduction()
-  const recipesQuery = useRecipes()
-  const recipes = recipesQuery.data?.data.items ?? []
 
-  const [recipeId, setRecipeId] = useState(order?.recipeId ?? '')
   const [producedAt, setProducedAt] = useState(order?.producedAt.slice(0, 10) ?? todayIso())
   const [note, setNote] = useState(order?.note ?? '')
   const [outputProductId, setOutputProductId] = useState(order?.outputProductId ?? '')
@@ -116,6 +109,9 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
         stockQty: i.stockQtyAtProduction,
       })) ?? [],
   )
+  // ویرایش سند موجود: ورودی‌های بارگذاری‌شده دست‌نخورده می‌مانند تا وقتی کاربر خودش
+  // کالای خروجی را عوض کند. سند تازه: از همان اول آماده برای پر شدن خودکار.
+  const [inputsDirty, setInputsDirty] = useState(Boolean(order))
 
   const [expenseLines, setExpenseLines] = useState<ExpenseLineDraft[]>(
     () =>
@@ -128,110 +124,94 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
       })) ?? [],
   )
 
-  // ─── جست‌وجوی کالا ─────────────────────────────────────────────────────────
-  // ⚠️ عمداً `/api/products/cost-search` و **نه** `/api/pos/product-search`: این فرم به
-  // بهای تمام‌شده و موجودی نیاز دارد، و افزودن آن فیلدها به مسیر صندوق یعنی اپراتور
-  // قیمت خرید را می‌دید (تلهٔ ۶-۸ سند). مسیر جدید پشت `requireAdmin` است.
-  const [productQuery, setProductQuery] = useState('')
-  const [hits, setHits] = useState<ProductHit[]>([])
-  const [pickTarget, setPickTarget] = useState<'input' | 'output'>('input')
-  const searchRef = useRef<HTMLInputElement>(null)
+  // ─── ترکیب محصول (بازطراحی ۱۴۰۵/۰۶/۱۹) ─────────────────────────────────────
+  // به‌جای کشوی انتخاب دستی «فرمول»، ترکیب همان محصول خروجی خودکار خوانده می‌شود.
+  const recipeQuery = useRecipeByProduct(outputProductId || null)
+  const recipe = recipeQuery.data ?? null
 
+  function pickOutput(hit: CostSearchHit) {
+    setOutputProductId(hit.id)
+    setOutputProductName(hit.name)
+    setOutputUnit(hit.unit ?? null)
+    setOutputUnitCode(hit.unitCode ?? null)
+    // کالای خروجی عوض شد یعنی ورودی‌های قبلی (چه اسنپ‌شات سند ذخیره‌شده، چه ویرایش
+    // دستی) دیگر به این محصول ربطی ندارند — فهرست از نو، آمادهٔ پر شدن خودکار.
+    setInputs([])
+    setInputsDirty(false)
+  }
+
+  function clearOutput() {
+    setOutputProductId('')
+    setOutputProductName('')
+    setOutputUnit(null)
+    setOutputUnitCode(null)
+    setInputs([])
+    setInputsDirty(false)
+  }
+
+  // ⚠️ اعمال خودکار ترکیب: هر بار که تعداد خروجی عوض شود و کاربر هنوز دستی ورودی‌ای
+  // را لمس نکرده باشد، ورودی‌ها از روی نسبت ترکیب دوباره مقیاس می‌شوند. به‌محض یک
+  // ویرایش دستی (`inputsDirty = true`) این افکت خاموش می‌شود — سند صریح است: «فرمول
+  // فقط پیش‌فرض را پر می‌کند»، مقدار واقعی مصرف‌شده همیشه دست کاربر می‌ماند.
   useEffect(() => {
-    const q = productQuery.trim()
-    if (q.length < 2) {
-      setHits([])
-      return
-    }
-    let cancelled = false
-    const timer = setTimeout(async () => {
-      try {
-        const res = await apiFetch<{ success: true; data: ProductHit[] }>(
-          `/api/products/cost-search?q=${encodeURIComponent(q)}`,
-        )
-        if (!cancelled) setHits(res.data.slice(0, 20))
-      } catch {
-        if (!cancelled) setHits([])
-      }
-    }, 250)
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [productQuery])
-
-  function pick(hit: ProductHit) {
-    if (pickTarget === 'output') {
-      setOutputProductId(hit.id)
-      setOutputProductName(hit.name)
-      setOutputUnit(hit.unit)
-      setOutputUnitCode(hit.unitCode)
-    } else {
-      setInputs((prev) => {
-        // همان کالا دو بار: مقدارش جمع می‌شود، ردیف تکراری ساخته نمی‌شود — سرور هم
-        // با `@@unique` روی فرمول همین را می‌خواهد و فهرست خواندنش ساده‌تر است.
-        const existing = prev.findIndex((i) => i.productId === hit.id)
-        if (existing >= 0) {
-          const next = [...prev]
-          next[existing] = { ...next[existing]!, qty: next[existing]!.qty + 1 }
-          return next
+    if (!recipe || inputsDirty) return
+    if (!(outputQty > 0)) return
+    const outputQtyBase = toBaseQty(outputQty, outputUnitCode)
+    if (!(recipe.outputQty > 0)) return
+    const ratio = outputQtyBase / recipe.outputQty
+    setInputs(
+      recipe.inputs.map((ri) => {
+        const scaledBase = Math.round(ri.qty * ratio)
+        const p = ri.product
+        return {
+          key: `recipe-${ri.id}`,
+          productId: ri.productId,
+          productName: p?.name ?? '',
+          unit: p?.unit ?? null,
+          unitCode: p?.unitCode ?? null,
+          qty: fromBaseQty(scaledBase, p?.unitCode),
+          unitCost: p?.currentUnitCost ?? p?.purchasePrice ?? 0,
+          stockQty: p?.trackInventory === false ? null : fromBaseQty(p?.stockQty ?? 0, p?.unitCode),
         }
-        return [
-          ...prev,
-          {
-            key: nextKey(),
-            productId: hit.id,
-            productName: hit.name,
-            unit: hit.unit,
-            unitCode: hit.unitCode,
-            qty: 1,
-            unitCost: hit.currentUnitCost ?? hit.purchasePrice ?? 0,
-            // ⚠️ hit.stockQty مقدار **پایه** است — این‌جا هم مثل qty به واحد نمایش
-            // برمی‌گردد تا مقایسهٔ کمبود (qty > stockQty) در یک واحد انجام شود.
-            stockQty:
-              hit.trackInventory === false ? null : fromBaseQty(hit.stockQty ?? 0, hit.unitCode),
-          },
-        ]
-      })
-    }
-    setProductQuery('')
-    setHits([])
-    searchRef.current?.focus()
+      }),
+    )
+  }, [recipe, outputQty, outputUnitCode, inputsDirty])
+
+  function addInput(hit: CostSearchHit) {
+    setInputsDirty(true)
+    setInputs((prev) => {
+      // همان کالا دو بار: مقدارش جمع می‌شود، ردیف تکراری ساخته نمی‌شود
+      const existing = prev.findIndex((i) => i.productId === hit.id)
+      if (existing >= 0) {
+        const next = [...prev]
+        next[existing] = { ...next[existing]!, qty: next[existing]!.qty + 1 }
+        return next
+      }
+      return [
+        ...prev,
+        {
+          key: nextKey(),
+          productId: hit.id,
+          productName: hit.name,
+          unit: hit.unit ?? null,
+          unitCode: hit.unitCode ?? null,
+          qty: 1,
+          unitCost: hit.currentUnitCost ?? hit.purchasePrice ?? 0,
+          stockQty:
+            hit.trackInventory === false ? null : fromBaseQty(hit.stockQty ?? 0, hit.unitCode),
+        },
+      ]
+    })
   }
 
   function patchInput(key: string, patch: Partial<DraftInput>) {
+    setInputsDirty(true)
     setInputs((prev) => prev.map((i) => (i.key === key ? { ...i, ...patch } : i)))
   }
 
-  // ─── اعمال فرمول ───────────────────────────────────────────────────────────
-  // ⚠️ فرمول فقط **پیش‌فرض** را پر می‌کند و بعدش کاملاً قابل ویرایش است. سند صریح
-  // است: مقدار واقعی مصرف و تولید همیشه دست کاربر می‌ماند.
-  async function applyRecipe(id: string) {
-    setRecipeId(id)
-    const recipe = recipes.find((r) => r.id === id)
-    if (!recipe) return
-
-    // ⚠️ recipe.outputQty و recipe.inputs[].qty در دیتابیس مقدار **پایه**اند —
-    // فرم مقدار نمایشی می‌خواهد.
-    setOutputProductId(recipe.outputProductId)
-    setOutputProductName(recipe.outputProduct?.name ?? '')
-    setOutputUnit(recipe.outputProduct?.unit ?? null)
-    setOutputUnitCode(recipe.outputProduct?.unitCode ?? null)
-    const outputQtyDisplay = fromBaseQty(recipe.outputQty, recipe.outputProduct?.unitCode)
-    setOutputQty(outputQtyDisplay)
-    setExpectedOutputQty(outputQtyDisplay)
-    setInputs(
-      recipe.inputs.map((i) => ({
-        key: nextKey(),
-        productId: i.productId,
-        productName: i.product?.name ?? '',
-        unit: i.product?.unit ?? null,
-        unitCode: i.product?.unitCode ?? null,
-        qty: fromBaseQty(i.qty, i.product?.unitCode),
-        unitCost: 0, // با تأیید از روی بهای واقعی پر می‌شود
-        stockQty: null,
-      })),
-    )
+  function removeInput(key: string) {
+    setInputsDirty(true)
+    setInputs((prev) => prev.filter((x) => x.key !== key))
   }
 
   // ⚠️ unitCost همیشه به‌ازای واحد **پایه** است (اسنپ‌شات از currentUnitCost/purchasePrice)
@@ -275,7 +255,7 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
   async function handleSubmit() {
     if (!canSubmit) return
     const payload = {
-      recipeId: recipeId || null,
+      recipeId: recipe?.id ?? null,
       outputProductId,
       outputQty,
       expectedOutputQty: expectedOutputQty && expectedOutputQty > 0 ? expectedOutputQty : null,
@@ -307,38 +287,48 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
           <CardHeader><CardTitle>مشخصات سند تولید</CardTitle></CardHeader>
           <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-5">
             <div className="space-y-1.5">
-              <Label>فرمول (اختیاری)</Label>
-              <Select value={recipeId || '__none__'} onValueChange={(v) => applyRecipe(v === '__none__' ? '' : v)}>
-                <SelectTrigger><SelectValue placeholder="بدون فرمول" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__">بدون فرمول — تولید موردی</SelectItem>
-                  {recipes.map((r) => (
-                    <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                فرمول فقط مقادیر را پیش‌فرض پر می‌کند — بعدش همه‌چیز قابل ویرایش است.
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
               <Label>تاریخ تولید <span className="text-destructive">*</span></Label>
               <JalaliDatePicker value={producedAt} onChange={(v) => setProducedAt(v ?? '')} />
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
               <Label>کالای خروجی <span className="text-destructive">*</span></Label>
-              <div className="flex gap-2">
-                <Input value={outputProductName} readOnly placeholder="از جست‌وجوی پایین انتخاب کنید" />
-                <Button
-                  type="button"
-                  variant={pickTarget === 'output' ? 'mono' : 'outline'}
-                  onClick={() => setPickTarget('output')}
-                >
-                  انتخاب خروجی
-                </Button>
-              </div>
+              {outputProductId ? (
+                <div className="flex gap-2">
+                  <Input value={outputProductName} readOnly />
+                  <Button type="button" variant="outline" onClick={clearOutput}>
+                    تغییر
+                  </Button>
+                </div>
+              ) : (
+                <ProductSearchCombobox<CostSearchHit>
+                  endpoint="/api/products/cost-search"
+                  onSelect={pickOutput}
+                  placeholder="جست‌وجوی کالای خروجی — نام، SKU یا بارکد"
+                />
+              )}
+              {outputProductId && recipeQuery.isLoading && (
+                <p className="text-xs text-muted-foreground">در حال بررسی ترکیب این محصول…</p>
+              )}
+              {outputProductId && !recipeQuery.isLoading && !recipe && (
+                <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3 text-xs">
+                  <span className="text-muted-foreground">
+                    این محصول ترکیب تعریف‌شده‌ای ندارد — ورودی‌ها را دستی اضافه کنید، یا
+                    ترکیبش را تعریف کنید تا از این پس خودکار پر شود.
+                  </span>
+                  <Button variant="outline" size="sm" asChild>
+                    <Link href={`/product-composition?q=${encodeURIComponent(outputProductName)}`}>
+                      تعریف ترکیب
+                    </Link>
+                  </Button>
+                </div>
+              )}
+              {outputProductId && recipe && (
+                <p className="text-xs text-muted-foreground">
+                  ترکیب این محصول تعریف شده — با واردکردن تعداد، ورودی‌ها خودکار پر می‌شوند
+                  (بعدش کاملاً قابل ویرایش).
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -396,44 +386,15 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
 
         {/* ─── ورودی‌ها ─────────────────────────────────────────────────────── */}
         <Card>
-          <CardHeader className="flex-row items-center justify-between gap-2">
-            <CardTitle>ورودی‌های مصرف‌شده</CardTitle>
-            <Button
-              type="button"
-              variant={pickTarget === 'input' ? 'mono' : 'outline'}
-              size="sm"
-              onClick={() => setPickTarget('input')}
-            >
-              افزودن ورودی
-            </Button>
-          </CardHeader>
+          <CardHeader><CardTitle>ورودی‌های مصرف‌شده</CardTitle></CardHeader>
           <CardContent className="space-y-3 pb-5">
             <div className="space-y-1.5">
-              <Input
-                ref={searchRef}
-                value={productQuery}
-                onChange={(e) => setProductQuery(e.target.value)}
-                placeholder={
-                  pickTarget === 'output'
-                    ? 'جست‌وجوی کالای خروجی — نام، SKU یا بارکد'
-                    : 'جست‌وجوی کالای ورودی — نام، SKU یا بارکد'
-                }
+              <Label>افزودن ورودی</Label>
+              <ProductSearchCombobox<CostSearchHit>
+                endpoint="/api/products/cost-search"
+                onSelect={addInput}
+                placeholder="جست‌وجوی کالای ورودی — نام، SKU یا بارکد"
               />
-              {hits.length > 0 && (
-                <div className="border border-border rounded-lg divide-y divide-border max-h-64 overflow-auto">
-                  {hits.map((hit) => (
-                    <button
-                      key={hit.id}
-                      type="button"
-                      className="w-full text-start px-3 py-2 hover:bg-muted text-sm flex justify-between gap-3"
-                      onClick={() => pick(hit)}
-                    >
-                      <span>{hit.name}</span>
-                      <span className="text-muted-foreground text-xs">{hit.sku}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
 
             {inputs.length === 0 && (
@@ -482,7 +443,7 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={() => setInputs((prev) => prev.filter((x) => x.key !== i.key))}
+                      onClick={() => removeInput(i.key)}
                       aria-label="حذف ورودی"
                     >
                       <KeenIcon icon="trash" className="size-4 text-destructive" />
