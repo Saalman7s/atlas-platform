@@ -1,0 +1,7 @@
+{
+  "httpStatus": 400,
+  "body": {
+    "response_body": { "data": {}, "error_code": "invalid", "message": "birth_date: Invalid Jalali date." },
+    "result": 6
+  }
+}

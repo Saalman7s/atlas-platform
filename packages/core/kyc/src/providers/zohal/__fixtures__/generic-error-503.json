@@ -1,0 +1,7 @@
+{
+  "httpStatus": 503,
+  "body": {
+    "response_body": { "data": {}, "error_code": null, "message": "سرویس مورد نظر در حال حاضر در دسترس نیست" },
+    "result": 6
+  }
+}

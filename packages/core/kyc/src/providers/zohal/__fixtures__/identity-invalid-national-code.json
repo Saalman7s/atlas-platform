@@ -1,0 +1,7 @@
+{
+  "httpStatus": 400,
+  "body": {
+    "response_body": { "data": {}, "error_code": "invalid", "message": "national_code: National code is wrong" },
+    "result": 6
+  }
+}
