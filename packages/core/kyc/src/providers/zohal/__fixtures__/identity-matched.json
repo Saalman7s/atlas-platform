@@ -1,0 +1,20 @@
+{
+  "httpStatus": 200,
+  "requestId": "7ff3f02ab74e841fdce26706d2cedd35",
+  "body": {
+    "response_body": {
+      "data": {
+        "alive": true,
+        "father_name": "نام پدر",
+        "first_name": "نام",
+        "is_dead": false,
+        "last_name": "نام خانوادگی",
+        "matched": true,
+        "national_code": "002xxxxxxx"
+      },
+      "error_code": null,
+      "message": "موفق"
+    },
+    "result": 1
+  }
+}

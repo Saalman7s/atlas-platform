@@ -1,0 +1,7 @@
+{
+  "httpStatus": 404,
+  "body": {
+    "response_body": { "data": {}, "error_code": null, "message": "سرویس مورد نظر یافت نشد" },
+    "result": 6
+  }
+}

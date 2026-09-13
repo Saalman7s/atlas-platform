@@ -1,0 +1,7 @@
+{
+  "httpStatus": 500,
+  "body": {
+    "response_body": { "data": {}, "error_code": null, "message": "نا موفق" },
+    "result": 5
+  }
+}

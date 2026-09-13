@@ -1,0 +1,912 @@
+# احراز هویت پرسنل با زحل (ثبت احوال + شاهکار) + لیست کارکنان و غیبت
+
+**تاریخ ایجاد:** ۱۴۰۵/۰۶/۲۲
+**وضعیت:** فاز ۱ (پکیج‌های هسته) پیاده‌سازی و تست شد — چک‌لیست بخش ۹. فازهای ۲ به بعد (دیتابیس، UI، استقرار) هنوز باقی‌اند.
+**اولویت:** بالا (الزام اتاق تعاون)
+**مصرف‌کنندهٔ اول:** `apps/etebar` · **مصرف‌کنندهٔ دوم (نامزد):** `apps/mizban` (پذیرش مهمان با کد ملی)
+
+---
+
+## ۰. خلاصه
+
+اتاق تعاون می‌خواهد مطمئن باشد اطلاعات هر خریدار سهم با ثبت احوال یکی است، شماره موبایلش
+**به نام خودش** است، و فقط کارکنانِ حاضرِ آخرین لیست رسمی شرکت سهم می‌خرند. اگر امروز درست
+نشود، بعداً باید فرم‌ها دستی دوباره جمع شوند.
+
+| نیاز | راه‌حل |
+|---|---|
+| موبایل به نام خود فرد باشد | سرویس **شاهکار** زحل — `POST /services/inquiry/shahkar` (`national_code`, `mobile` → `matched`) |
+| اطلاعات هویتی از ثبت احوال | **استعلام اطلاعات هویتی** زحل — `POST /services/inquiry/national_identity_inquiry` (`national_code`, `birth_date` جلالی → `matched`, نام، نام خانوادگی، نام پدر، `alive`) |
+| فقط کارکنان آخرین لیست | **ورود لیست کارکنان** (رسمی · قرارداد مستقیم · پیمانکاری) با منطق snapshot — هر لیست جدید جایگزین قبلی |
+| فرد غایب نه وارد شود نه سهم بخرد | **ورود برگهٔ غیبت** — «غیبت» ورود و خرید را می‌بندد، «مامور» آزاد است |
+| تغییر امن شماره موبایل | مسیر self-service: شاهکار + OTP شمارهٔ جدید |
+
+کار در دو لایه:
+
+1. **پکیج هستهٔ `@atlas/kyc`** (`packages/core/kyc`) — کلاینت زحل، provider آزمایشی، ابزارهای
+   مشترک (کد ملی، موبایل، تاریخ تولد جلالی، تطبیق نام). بدون دیتابیس و UI، بی‌خبر از اعتبار.
+   به‌علاوهٔ یک تغییر کوچک عمومی در **`@atlas/auth`**: hook اختیاری `canSignIn`.
+2. **اعتبار** — مدل داده، ورود لیست کارکنان/غیبت، سیاست‌ها، API، UI، تست.
+
+### ۰.۱ تصمیم‌های طراحی
+
+| # | تصمیم | دلیل |
+|---|---|---|
+| ۱ | نام پکیج `@atlas/kyc`، نه `identity` | با `@atlas/auth` اشتباه گرفته نشود |
+| ۲ | پکیج provider-محور (الگوی `@atlas/sms`)؛ زحل اولین provider | تعویض سرویس‌دهنده بدون تغییر اپ |
+| ۳ | پکیج برای نتیجهٔ کسب‌وکاری throw نمی‌کند؛ union تایپ‌شده برمی‌گرداند | هم‌خوان با `SMSResponse`؛ route مجبور به دیدن همهٔ حالت‌هاست |
+| ۴ | ترتیب: **اول شاهکار، بعد ثبت احوال**؛ توقف با اولین شکست | مالکیت موبایل پایهٔ حساب است؛ هزینهٔ استعلام دوم خرج نمی‌شود |
+| ۵ | **احراز هویت یک‌باره و دائمی است**؛ استعلام دوباره فقط وقتی تلاش قبلی خطا خورده یا خود کد ملی/موبایل/تاریخ تولد عوض شده | تصمیم کاربر |
+| ۶ | وضعیت روی `Personnel` به شکل **snapshot مقدارهای تأییدشده**؛ «معتبر بودن» محاسبه می‌شود، flag نیست | هر مسیر تغییر داده (مدیر، ورود دسته‌ای، پروفایل) بدون کد اضافه احراز را باطل می‌کند |
+| ۷ | همهٔ استعلام‌ها در `IdentityCheck` لاگ و **دائمی** نگه داشته می‌شوند | ممیزی برای اتاق تعاون؛ تصمیم کاربر |
+| ۸ | اطلاعات ثبت احوال هرگز به کاربرِ واردنشده برنمی‌گردد؛ فقط «تطابق دارد/ندارد» | endpoint ثبت‌نام عمومی است |
+| ۹ | ناهم‌خوانی نام ثبت احوال با رکورد → بازنویسی خودکار **نه**؛ «نیازمند بررسی» و تصمیم مدیر | جلوی ادعای رکورد دیگران + پنهان‌نشدن غلط ایمپورت |
+| ۱۰ | در ثبت‌نام، اگر زحل در دسترس نبود → **fail closed** | تلاش دوباره ارزان است؛ ثبت دادهٔ تأییدنشده خطرناک‌تر |
+| ۱۱ | حالت اجرا برای هر نقطه: `off` · `shadow` · `enforce` در `SystemSetting` | یک هفته `shadow`، بعد `enforce` بدون deploy |
+| ۱۲ | مسدودکردن ورود فرد غایب از راه hook عمومی `canSignIn` در `@atlas/auth`، نه کپی منطق ورود در اعتبار | قاعدهٔ DRY پلتفرم؛ اپ‌های دیگر هم می‌توانند سیاست ورود داشته باشند |
+| ۱۳ | ورود لیست کارکنان یک wizard اختصاصی است، نه گسترش ورود دسته‌ای عمومی پرسنل | سه قاعدهٔ خاص دارد (چند برگه، نام «خانوادگی / نام»، snapshot و حذف‌شده‌ها) که ورود عمومی را پیچیده می‌کند؛ پارس و نرمال‌سازی از همان `@atlas/excel-import` |
+
+### ۰.۲ تصمیم‌های کاربر (۱۴۰۵/۰۶/۲۲)
+
+| سؤال | پاسخ |
+|---|---|
+| سقف هزینهٔ استعلام | **بدون سقف کلی.** هر کس یک بار تأیید شد، دیگر استعلام نمی‌شود مگر هنگام خطا |
+| احراز هویت دسته‌ای پرسنل فعلی | **لازم نیست.** لیست کارکنان وارد می‌شود؛ لیست‌ها موبایل و تاریخ تولد ندارند، پس استعلام فقط موقع ثبت‌نام/پروفایل ممکن است |
+| چه کسی سهم می‌خرد | **فقط افراد آخرین لیست‌ها** (رسمی، قرارداد مستقیم، پیمانکاری) که «غیبت» ندارند |
+| «مامور» | **مجاز** — فقط «غیبت» منع می‌شود |
+| فرد «غیبت» | **ثبت‌نام می‌تواند** (برای تکمیل اطلاعات)، **ولی ورود و خرید سهم نه** — تا وقتی در لیست بعدی حاضر شود |
+| سیم‌کارت به نام شخص دیگر | **بدون استثنا** |
+| نگهداری دادهٔ ثبت احوال در لاگ | **دائمی** |
+| تغییر شمارهٔ موبایل توسط خود پرسنل | **در همین فاز** |
+
+**پیامدهایی که از این تصمیم‌ها می‌آید (برای اطلاع):**
+
+- بازنشسته‌ها (که در هیچ لیستی نیستند) می‌توانند ثبت‌نام و ورود کنند، ولی **سهم جدید نمی‌خرند**؛ سهام فعلی‌شان سر جایش است.
+- کسی که از لیست بعدی حذف شود، دیگر سهم نمی‌خرد؛ سهام و سابقه‌اش حذف نمی‌شود.
+- بدون سقف کلی، تنها سپر هزینه در برابر سوءاستفاده، **محدودیت تلاش برای هر کد ملی/موبایل/IP** در مسیرهای بدون ورود است (بخش ۷.۲) — این سقف هزینه نیست و کاربر واقعی به آن نمی‌خورد.
+
+---
+
+## ۱. وضع موجود کد (بررسی‌شده روی `main` در ۱۴۰۵/۰۶/۲۲)
+
+| موضوع | کجا | نکته |
+|---|---|---|
+| ثبت‌نام شاغل، مرحلهٔ ۱ | `apps/etebar/app/api/auth/personnel/verify/route.ts` · `app/(auth)/register/personnel/step-1/page.tsx` | حالت `CODE` (کد پرسنلی) / `NATIONAL` (کد ملی) + تطبیق نام. **تاریخ تولد گرفته نمی‌شود**؛ در `CODE` کد ملی هم نه |
+| OTP / ثبت‌نام نهایی | `.../personnel/send-otp/route.ts` · `.../personnel/register/route.ts` | داده بین مراحل در `sessionStorage`؛ موبایل در `register` روی `Personnel.mobile` نوشته می‌شود؛ بعد از ثبت‌نام **ورود خودکار** |
+| ثبت‌نام بازنشسته | `.../personnel/retired/create/route.ts` · `.../retired/register/route.ts` | رکورد `Personnel` **قبل از OTP** ساخته می‌شود؛ نام را هیچ مرجعی تأیید نمی‌کند |
+| ورود | `packages/core/auth/lib/auth.ts` (`createAuthOptions`) · `app/api/auth/identify/route.ts` · `app/api/auth/login-otp/send/route.ts` | فقط `user.isActive` چک می‌شود؛ **hookی برای سیاست ورود اپ وجود ندارد**؛ session از نوع JWT با عمر ۳۰ روز |
+| layout داشبورد | `app/dashboard/layout.tsx` | server component؛ فقط وجود session را چک می‌کند |
+| پیدا کردن «پرسنلِ خودم» | `app/api/personnel/me/route.ts` و `app/api/shares/*` | با `Personnel.mobile === session.user.phone` → **تغییر موبایل، session را کهنه می‌کند** (بخش ۷.۶) |
+| تکمیل پروفایل (پیش‌نیاز خرید سهم) | `app/api/personnel/me/route.ts` · `app/dashboard/my-shares/complete-profile/page.tsx` · `lib/utils/personnel-profile.ts` | `birthDate` را خود پرسنل وارد/ویرایش می‌کند |
+| گیت خرید سهم | `app/api/shares/purchase/route.ts` | فقط `isProfileComplete()` |
+| ویرایش پرسنل توسط مدیر | `app/api/personnel/[id]/route.ts` (PATCH) | `nationalCode`, `mobile`, `birthDate` آزادانه عوض می‌شوند |
+| ورود دسته‌ای پرسنل | `app/api/personnel/bulk-import/route.ts` | `CREATE`/`UPDATE`/`UPSERT`؛ تطبیق با کد ملی و fallback نام؛ **snapshot و علامت حذف‌شده ندارد** |
+| enumهای مرتبط | `schema.prisma` | `EmploymentType { PERMANENT CONTRACT THIRD_PARTY }` · `EmploymentStatus { ACTIVE RETIRED }` · `PersonnelStatus { ACTIVE INACTIVE }` — **مفهوم لیست/غیبت وجود ندارد** |
+| اعتبارسنجی کد ملی | `apps/etebar/lib/validations/auth.ts` · `apps/etebar/lib/validations/personnel.ts` · `apps/mizban/lib/national-code.ts` | **سه نسخهٔ تکراری** → پکیج |
+| تطبیق نام | `apps/etebar/lib/utils/personnel-name-match.ts` | منطق عمومی → پکیج |
+| نرمال‌سازی متن | `@atlas/persian-text` → `normalizePersianText` | پکیج از همین استفاده می‌کند |
+| تنظیمات / لاگ فعالیت / اعلان | `SystemSetting` + `lib/settings/get-settings.ts` + `lib/constants/settings.ts` · `ActivityLog` · `Notification` | استفادهٔ مستقیم |
+| env پروداکشن | `docker-compose.etebar-onprem.yml` (`environment`) + `.env.production` **فقط روی سرور** | متغیرهای جدید در هر دو |
+| تست | اعتبار test runner ندارد؛ الگو: `apps/bazaar/vitest.config.ts` | همان الگو |
+
+### ۱.۱ فایل‌های لیست کارکنان (نمونه‌های فعلی)
+
+محل فعلی: `docs/bazaar/file-samples/` (با `*.xlsx` در `.gitignore` نادیده گرفته می‌شوند — **حاوی
+اطلاعات شخصی‌اند و نباید کامیت شوند**؛ جای منطقی‌شان `docs/etebar/file-samples/` است).
+
+| فایل | برگه | ستون‌ها | ردیف | نکته |
+|---|---|---|---|---|
+| `گزارش كاركنان مورخ 14050611.xlsx` | `کارکنان رسمی 14050611` | ردیف · شماره پرسنلی · «نام و نام خانوادگی» · کد ملی | ۹۵۱ | نام به شکل **«خانوادگی / نام»**؛ حروف عربی (ي/ك) و فاصلهٔ اضافه؛ **۵ ردیف بدون کد ملی**؛ ستون پنجم بی‌نام در ۲ ردیف پر است |
+| همان | `کارکنان قرارداد مستقیم کارگری ` | همان ۴ ستون | ۱۷۸ | نام برگه فاصلهٔ انتهایی دارد |
+| همان | `غیبت ` | ردیف · شماره پرسنلی · نام · **ستون بی‌نام** | ۹۵۶ | ستون چهارم: خالی (۹۵۱) · `غیبت` (۳) · `مامور` (۲). ۹۴۶ شماره پرسنلی با برگهٔ رسمی می‌خواند، **۱۰ تا با هیچ برگه‌ای** |
+| `ليست شاغلين تا مورخ 14050609.xlsx` | `جاری` | شماره ملی · نام · نام خانوادگی · عنوان شغلی · عنوان پیمان · شماره پیمان | ۲۱۹۲ | نیروی پیمانکاری؛ **شماره پرسنلی ندارد**؛ ۳۲ پیمان؛ ۱ کد ملی نامعتبر؛ **۱۲ کد ملی در فایل اول هم هست** |
+
+هیچ‌کدام **موبایل و تاریخ تولد ندارند** → استعلام زحل فقط وقتی خود فرد این دو را وارد کند ممکن است.
+تاریخ لیست از نام فایل/برگه می‌آید (`14050611`، `14050609`) ولی در wizard دستی تأیید می‌شود.
+
+---
+
+## ۲. سرویس‌های زحل — آنچه از مستندات درمی‌آید
+
+منبع: `docs/core/integrations/zohal/api-1.json` (OpenAPI، آخرین به‌روزرسانی ۳۰ مرداد ۱۴۰۴) و
+[zohal.io/documents](https://zohal.io/documents).
+
+- **Base URL:** `https://service.zohal.io/api/v0` · **احراز:** `Authorization: Bearer <token>` · JSON · همه `POST`
+- **فقط از IPهای ثبت‌شده در پنل پاسخ می‌دهد** (فاز ۰)
+- هر درخواست در پنل «توسعه‌دهندگان ← فراخوانی‌ها» دیده می‌شود؛ هدر پاسخ `X-Request-ID` ذخیره می‌شود
+
+### شکل پاسخ
+
+```json
+{ "result": 1, "response_body": { "data": { "matched": true }, "error_code": null, "message": "موفق" } }
+```
+
+| `result` | HTTP | معنی | نگاشت در `@atlas/kyc` |
+|---|---|---|---|
+| 1 | 200 | موفق — `data.matched` | `MATCHED` / `NOT_MATCHED` |
+| 6 | 400 | ورودی نادرست؛ `error_code: "invalid"`، `message` مثل `national_code: National code is wrong` / `birth_date: Invalid Jalali date.` | `INVALID_INPUT` + `field` |
+| 6 | 404 | `SERVICE_NOT_FOUND` | `PROVIDER_ERROR / SERVICE_NOT_FOUND` |
+| 5 | 500 | `INTERNAL_ERROR` | `PROVIDER_ERROR / PROVIDER_INTERNAL` |
+| 6 | 503 | `SERVICE_UNAVAILABLE` | `PROVIDER_ERROR / SERVICE_UNAVAILABLE` |
+| 4 | ? | درخواست نامعتبر (بدون نمونه) | `PROVIDER_ERROR / BAD_REQUEST` |
+
+> ⚠️ **مستند نشده — در smoke test فاز ۰ ثبت شود:** پاسخ توکن غلط (احتمالاً 401)، IP ثبت‌نشده
+> (احتمالاً 403)، **شارژ ناکافی**. تا نمونهٔ واقعی نیامده، با HTTP status نگاشت (`UNAUTHORIZED` /
+> `FORBIDDEN` / `BAD_RESPONSE`) و بدنهٔ خام لاگ می‌شود.
+
+### نکته‌های ورودی
+
+- `birth_date` **جلالی با ارقام لاتین**: `1370/01/05`. `toJalali()` فعلی `@atlas/persian-date` ارقام فارسی می‌دهد و **مناسب نیست**.
+- پاسخ «عدم تطابق» ثبت احوال همهٔ فیلدهای هویتی را `null` می‌دهد. `alive`/`is_dead` → فرد فوت‌شده رد می‌شود.
+- زمان پاسخ نمونه‌ها: شاهکار ~۰٫۶ث، ثبت احوال ~۱٫۷ث → timeout پیش‌فرض ۲۰ ثانیه.
+- **هر فراخوانی هزینه دارد** و idempotency مستند نیست → پکیج **خودکار retry نمی‌کند**.
+
+سرویس‌های مفید بعدی (خارج از این فاز): `check_iban_with_national_code` (شبای واریز سود سهام)،
+`postal_code_inquiry` (کد پستی فرم عضویت). اضافه‌کردنشان فقط یک متد جدید در provider است.
+
+---
+
+## ۳. فاز ۰ — پیش‌نیازهای غیرکدی
+
+- [ ] **حساب زحل + توکن** — از `dashboard.zohal.io`؛ توکن فقط در `.env.production` روی سرور (هرگز `rsync --delete` روی ریشهٔ پروداکشن).
+- [ ] **شارژ کیف پول** و دانستن تعرفهٔ هر فراخوانی (برای شمارندهٔ مصرف در تنظیمات).
+- [ ] **ثبت IP خروجی سرور on-prem در پنل زحل.** IP ثابت عمومی `188.210.79.208` است
+      ([`ETEBAR_ONPREM.md`](../../core/ops/ETEBAR_ONPREM.md))، **ولی** تونل `wg0` به سرور کلود هم روی سرور
+      بالاست؛ اگر ترافیک پیش‌فرض از تونل برود، IP خروجی چیز دیگری است. روی سرور و **داخل کانتینر** چک شود:
+      ```bash
+      curl -s https://ifconfig.me
+      ```
+      ```bash
+      docker exec etebar wget -qO- https://ifconfig.me
+      ```
+      (نام کانتینر با `docker ps` تأیید شود.)
+- [ ] **smoke test دستی از خود سرور** با اطلاعات خود توسعه‌دهنده (با رضایت):
+      ```bash
+      curl -i -X POST https://service.zohal.io/api/v0/services/inquiry/shahkar -H "Authorization: Bearer $ZOHAL_TOKEN" -H "Content-Type: application/json" -d '{"mobile":"09XXXXXXXXX","national_code":"XXXXXXXXXX"}'
+      ```
+      یک بار با توکن عمداً غلط و یک بار از لپ‌تاپ (IP ثبت‌نشده). خروجی‌ها **بدون اطلاعات شخصی** در
+      `packages/core/kyc/src/providers/zohal/__fixtures__/` ذخیره شوند.
+- [ ] **dev:** لپ‌تاپ IP ثابت ندارد → در dev همیشه provider `mock`؛ تست واقعی فقط روی سرور.
+- [ ] **متن رضایت** — «با استعلام اطلاعات هویتی و مالکیت شماره موبایل من از مراجع رسمی موافقم» — نهایی با واحد تعاون.
+- [ ] **نسخهٔ نهایی دو فایل لیست** به `docs/etebar/file-samples/` منتقل شود (نادیده‌گرفته در git).
+
+---
+
+## ۴. پکیج هسته — `@atlas/kyc`
+
+### ۴.۱ جایگاه
+
+`packages/core/kyc` — لایهٔ **core** ([`FEATURE_PACKAGES.md`](../../core/architecture/FEATURE_PACKAGES.md) §۱):
+**فقط سمت سرور**، بدون React/Prisma/`@/*`. وابستگی‌ها: `zod`، `@atlas/persian-text`.
+
+> ⚠️ توکن فقط در route handler خوانده می‌شود. کامپوننت `'use client'` فقط از `@atlas/kyc/utils`
+> (helperهای خالص) import می‌کند.
+
+### ۴.۲ ساختار
+
+```
+packages/core/kyc/
+├── package.json              name: @atlas/kyc · main: ./src/index.ts
+│                             exports: { ".": "./src/index.ts", "./utils": "./src/utils/index.ts" }
+│                             scripts: typecheck · test (vitest run) · smoke (tsx scripts/smoke.ts)
+├── README.md                 بعد از فاز ۱ منبع اصلی API پکیج
+├── tsconfig.json · vitest.config.ts
+├── scripts/smoke.ts          فراخوانی واقعی با آرگومان CLI (فقط روی سرور؛ هر اجرا = ۲ فراخوانی پولی)
+└── src/
+    ├── index.ts · types.ts · factory.ts
+    ├── utils/
+    │   ├── national-code.ts  isValidNationalCode · normalizeNationalCode
+    │   ├── mobile.ts         normalizeIranMobile · isValidIranMobile
+    │   ├── birth-date.ts     toJalaliBirthDate(Date|string) · isValidJalaliDate
+    │   └── name-match.ts     personNameMatches · splitCombinedName
+    ├── providers/
+    │   ├── zohal/  client.ts · map-response.ts · zohal-provider.ts · __fixtures__/*.json
+    │   └── mock/   mock-provider.ts · scenarios.ts
+    └── **/*.spec.ts
+```
+
+### ۴.۳ API عمومی
+
+```ts
+export type KycProviderName = 'zohal' | 'mock'
+
+export interface KycMeta {
+  provider: KycProviderName
+  requestId?: string        // X-Request-ID زحل
+  httpStatus?: number
+  durationMs: number
+}
+
+export type KycErrorCode =
+  | 'UNAUTHORIZED' | 'FORBIDDEN' | 'INSUFFICIENT_CREDIT' | 'BAD_REQUEST'
+  | 'SERVICE_NOT_FOUND' | 'SERVICE_UNAVAILABLE' | 'PROVIDER_INTERNAL'
+  | 'TIMEOUT' | 'NETWORK' | 'BAD_RESPONSE'
+
+export type KycFailure =
+  | { outcome: 'INVALID_INPUT'; field: 'nationalCode' | 'mobile' | 'birthDate' | null; message: string; meta: KycMeta }
+  | { outcome: 'PROVIDER_ERROR'; code: KycErrorCode; message: string; meta: KycMeta; raw?: unknown }
+
+export type MobileOwnershipResult =
+  | { outcome: 'MATCHED' | 'NOT_MATCHED'; meta: KycMeta }
+  | KycFailure
+
+export interface RegistryPerson {
+  nationalCode: string
+  firstName: string
+  lastName: string
+  fatherName: string | null
+  isAlive: boolean | null
+}
+
+export type NationalIdentityResult =
+  | { outcome: 'MATCHED'; person: RegistryPerson; meta: KycMeta }
+  | { outcome: 'NOT_MATCHED'; meta: KycMeta }
+  | KycFailure
+
+export interface KycProvider {
+  readonly name: KycProviderName
+  /** شاهکار — موبایل به نام این کد ملی است؟ */
+  checkMobileOwnership(input: { nationalCode: string; mobile: string }): Promise<MobileOwnershipResult>
+  /** ثبت احوال — birthDate: جلالی `YYYY/MM/DD` (ارقام لاتین) یا Date */
+  inquireNationalIdentity(input: { nationalCode: string; birthDate: string | Date }): Promise<NationalIdentityResult>
+}
+
+export type KycConfig =
+  | { provider: 'zohal'; token: string; baseUrl?: string; timeoutMs?: number; fetch?: typeof fetch }
+  | { provider: 'mock'; resolvePerson?: (nationalCode: string) => Promise<Omit<RegistryPerson, 'isAlive'> | null>; allowInProduction?: boolean }
+
+export function createKycProvider(config: KycConfig): KycProvider
+```
+
+قواعد:
+
+- **اعتبارسنجی محلی قبل از شبکه** — کد ملی/موبایل/تاریخ نامعتبر → `INVALID_INPUT` بدون فراخوانی پولی.
+- نرمال‌سازی ورودی: ارقام فارسی/عربی → لاتین؛ موبایل `+98…`/`0098…`/`9…` → `09…`؛ کد ملی ۸/۹ رقمی → صفر از چپ.
+- `Date` → جلالی با `Intl.DateTimeFormat('fa-IR-u-nu-latn', { timeZone: 'Asia/Tehran' })` — نیمه‌شب UTC
+  (خروجی `parse-jalali-date.ts`) و نیمه‌شب تهران هر دو به همان روز می‌رسند (تست دارد).
+- throw فقط برای خطای برنامه‌نویس: توکن خالی، یا `mock` در `NODE_ENV=production` بدون `allowInProduction`.
+- `personNameMatches(a, b)`: `normalizePersianText` + حذف فاصله و نیم‌فاصله + ی/ک عربی؛ ترتیب نام/خانوادگی
+  بی‌اهمیت؛ **substring و fuzzy نیست** (رفتار فعلی `personnel-name-match.ts`).
+- `splitCombinedName('فربد / علي اصغر') → { lastName: 'فربد', firstName: 'علی اصغر' }` — برای فرمت فایل
+  لیست رسمی؛ بدون `/` → `null` (wizard ردیف را خطا نشان می‌دهد).
+
+### ۴.۴ نگاشت پاسخ زحل (`map-response.ts`)
+
+```
+خطای شبکه قبل از پاسخ           → PROVIDER_ERROR / NETWORK
+AbortSignal.timeout               → PROVIDER_ERROR / TIMEOUT
+بدنه JSON نیست                    → PROVIDER_ERROR / BAD_RESPONSE (raw تا ۲KB)
+200 و result=1 و matched بولی     → MATCHED | NOT_MATCHED
+  (ثبت احوال MATCHED با نام خالی  → BAD_RESPONSE)
+result=6 و error_code="invalid"   → INVALID_INPUT؛ field از پیشوند message:
+                                     national_code→nationalCode · birth_date→birthDate · mobile→mobile
+401 → UNAUTHORIZED · 403 → FORBIDDEN · 404 → SERVICE_NOT_FOUND
+500 یا result=5 → PROVIDER_INTERNAL · 503 → SERVICE_UNAVAILABLE · result=4 → BAD_REQUEST
+هر چیز دیگر                      → BAD_RESPONSE (httpStatus + raw)
+```
+
+### ۴.۵ کارهای DRY همراه پکیج
+
+- `apps/etebar/lib/validations/auth.ts` و `personnel.ts` → `isValidNationalCode` از `@atlas/kyc/utils`
+  (اگر نام `validateNationalCode` جاهای زیادی استفاده شده، re-export یک‌خطی، نه کپی منطق).
+- `apps/mizban/lib/national-code.ts` → re-export از پکیج. نسخهٔ میزبان «ده رقم یکسان» را رد می‌کند و
+  نسخهٔ اعتبار نه — **رفتار میزبان مبناست** (تست دارد). کامیت جدا روی `main`.
+- `apps/etebar/lib/utils/personnel-name-match.ts` → `personNameMatches` از پکیج.
+
+### ۴.۶ provider آزمایشی (mock)
+
+در dev/تست هیچ فراخوانی واقعی نیست. پیش‌فرض: هر کد ملی معتبر `MATCHED`، نام از `resolvePerson` (در
+اعتبار به `Personnel` dev وصل می‌شود تا مسیر موفق با نام رکورد بخواند). سناریوهای ثابت (checksum معتبر):
+
+| کد ملی | شاهکار | ثبت احوال | برای تست |
+|---|---|---|---|
+| `0010000011` | `NOT_MATCHED` | — | موبایل به نام فرد نیست |
+| `0010000021` | `MATCHED` | `NOT_MATCHED` | تاریخ تولد اشتباه |
+| `0010000038` | `MATCHED` | `MATCHED`، `isAlive: false` | فوت‌شده |
+| `0010000046` | `MATCHED` | `MATCHED` با نام «آزمون آزمایشی‌زاده» | ناهم‌خوانی نام → نیازمند بررسی |
+| `0010000054` | `SERVICE_UNAVAILABLE` | `SERVICE_UNAVAILABLE` | زحل در دسترس نیست |
+| `0010000062` | `TIMEOUT` | `TIMEOUT` | timeout |
+| `0010000070` | `MATCHED` | `INVALID_INPUT` (`birthDate`) | تاریخ نامعتبر از دید زحل |
+
+mock تأخیر مصنوعی ۳۰۰ms دارد تا حالت loading دیده شود. **شمارهٔ موبایل** سناریو ندارد؛ شاهکار mock فقط
+به کد ملی نگاه می‌کند.
+
+### ۴.۷ اتصال به اپ (سه جا — `FEATURE_PACKAGES.md` §۲)
+
+1. `apps/etebar/package.json` → `"@atlas/kyc": "workspace:*"` (بدون آن `turbo prune` حذفش می‌کند)
+2. `apps/etebar/next.config.ts` → `transpilePackages` + `'@atlas/kyc'`
+3. `apps/etebar/tsconfig.json` → `paths` برای `@atlas/kyc` و `@atlas/kyc/utils`
+
+بعد `pnpm install` **روی هاست** (تلهٔ ۲ `NEW_APP.md`). `main` روی سورس است چون مصرف‌کننده‌ها Next هستند؛
+اگر سرویس Nest/worker خواست، **اول** build اضافه شود (تلهٔ ۳).
+
+---
+
+## ۵. تغییر عمومی `@atlas/auth` — hook `canSignIn`
+
+**مشکل:** فرد «غیبت» نباید وارد شود، ولی `createAuthOptions` هیچ نقطهٔ سیاست ورود برای اپ ندارد و
+پنج اپ (`etebar`, `bazaar`, `payroll`, `kalapix`, `ai-print`) از آن استفاده می‌کنند.
+
+**تغییر** (`packages/core/auth/lib/types.ts` و `lib/auth.ts`):
+
+```ts
+export type SignInDecision = { ok: true } | { ok: false; code: 403 | 423; message: string }
+
+export type AtlasAuthConfig = {
+  db: AuthDb
+  loginPage?: string
+  /** سیاست ورود مخصوص اپ — بعد از چک isActive در هر دو provider (otp و password) صدا زده می‌شود */
+  canSignIn?: (user: AuthDbUser) => Promise<SignInDecision>
+}
+```
+
+- در هر دو `authorize`، بلافاصله بعد از `if (!user.isActive)`: `const d = await canSignIn?.(user); if (d && !d.ok) err(d.code, d.message)`.
+- **در provider «otp»، قبل از `isUsed: true`** — تا کد برای فردی که رد می‌شود مصرف نشود.
+- اختیاری است؛ چهار اپ دیگر بدون تغییر رفتار. تست typecheck همهٔ اپ‌های مصرف‌کننده.
+
+**اعتبار** (`apps/etebar/lib/auth.ts`): `canSignIn` فقط وقتی `user.role === 'PERSONNEL'`:
+`Personnel` متصل (`userId`) با `attendanceStatus === 'ABSENT'` → `423` با پیام بخش ۷.۲.
+مدیری که خودش پرسنل غایب است **مسدود نمی‌شود** (نقشش `PERSONNEL` نیست) — ولی در «پنل شخصی» خرید سهم
+برایش بسته است (گیت سرور، بخش ۷.۵).
+
+**sessionهای باز:** JWT سی‌روزه است؛ فردی که در لیست جدید غایب شده ممکن است session باز داشته باشد:
+
+- `app/dashboard/layout.tsx`: اگر `session.user.actualRole === 'PERSONNEL'` و پرسنل متصل `ABSENT` است →
+  `redirect('/login?reason=absent')` (صفحهٔ لاگین با این query، `signOut` سمت کلاینت و پیام را نشان می‌دهد).
+- `app/api/auth/identify/route.ts` و `app/api/auth/login-otp/send/route.ts`: همان چک **قبل از ارسال پیامک**
+  تا OTP برای ورودی که رد می‌شود هزینه نشود.
+- منطق مشترک در `apps/etebar/lib/personnel/attendance.ts` → `getSignInBlock(userId)` (یک منبع برای هر سه جا).
+
+---
+
+## ۶. اعتبار — مدل داده
+
+فقط در `packages/core/database/prisma/etebar/schema.prisma` و با اسکریپت‌های `@atlas/database`
+([`DATABASE_MIGRATIONS.md`](../../core/DATABASE_MIGRATIONS.md)). دو migration جدا:
+`add_personnel_roster_attendance` و `add_identity_verification`.
+
+### ۶.۱ لیست کارکنان و غیبت
+
+```prisma
+enum RosterListType {
+  PERMANENT        // کارکنان رسمی
+  DIRECT_CONTRACT  // قرارداد مستقیم کارگری
+  CONTRACTOR       // شاغلین پیمانکاری
+  ATTENDANCE       // برگهٔ غیبت
+}
+
+enum RosterStatus {
+  NOT_LISTED       // هرگز در لیستی نبوده (بازنشسته، ثبت دستی)
+  LISTED           // در آخرین لیست نوع خودش هست
+  REMOVED          // در لیست قبلی بوده، در آخرین لیست نیست
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT           // «غیبت» — ورود و خرید سهم بسته
+  ON_MISSION       // «مامور» — آزاد
+}
+
+model RosterImport {
+  id             String         @id @default(uuid())
+  organizationId String
+  listType       RosterListType
+  listDate       String         // جلالی YYYY/MM/DD — تاریخ خودِ لیست، نه تاریخ ورود
+  fileName       String
+  sheetName      String
+  totalRows      Int
+  createdCount   Int
+  updatedCount   Int
+  removedCount   Int            // LISTED → REMOVED
+  unmatchedCount Int            // فقط ATTENDANCE: شماره پرسنلی بدون رکورد
+  errorCount     Int
+  report         Json           // ردیف‌های خطا/ناهم‌خوان/هم‌پوشان برای دانلود
+  importedById   String
+  createdAt      DateTime       @default(now())
+
+  @@index([organizationId, listType, createdAt])
+}
+```
+
+فیلدهای جدید `Personnel`:
+
+```prisma
+  rosterStatus          RosterStatus      @default(NOT_LISTED)
+  rosterListType        RosterListType?   // آخرین نوع لیستی که فرد در آن بوده (PERMANENT/DIRECT_CONTRACT/CONTRACTOR)
+  rosterListDate        String?           // جلالی
+  rosterImportId        String?
+  attendanceStatus      AttendanceStatus  @default(PRESENT)
+  attendanceListDate    String?
+  contractorName        String?           // «عنوان پیمان» — فقط پیمانکاری
+  contractorContractNo  String?           // «شماره پیمان»
+
+  @@index([rosterStatus])
+  @@index([attendanceStatus])
+```
+
+`rosterListType` → `employmentType`: `PERMANENT`→`PERMANENT`، `DIRECT_CONTRACT`→`CONTRACT`، `CONTRACTOR`→`THIRD_PARTY`.
+
+### ۶.۲ احراز هویت
+
+فیلدهای جدید `Personnel`:
+
+```prisma
+  // snapshot مقدارهای تأییدشده — «معتبر بودن» در lib/identity/status.ts محاسبه می‌شود
+  identityVerifiedAt           DateTime?
+  identityVerifiedNationalCode String?
+  identityVerifiedBirthDate    String?               // جلالی، همان که به زحل رفت
+  mobileVerifiedAt             DateTime?
+  mobileVerifiedNumber         String?
+  mobileVerifiedNationalCode   String?
+  identityReviewStatus         IdentityReviewStatus  @default(NONE)
+  identityReviewNote           String?
+
+  identityChecks               IdentityCheck[]
+```
+
+```prisma
+enum IdentityCheckType    { MOBILE_OWNERSHIP NATIONAL_IDENTITY }
+enum IdentityCheckOutcome { MATCHED NOT_MATCHED INVALID_INPUT PROVIDER_ERROR SKIPPED_RATE_LIMIT }
+enum IdentityCheckContext { REGISTER REGISTER_RETIRED PROFILE MOBILE_CHANGE SHARE_PURCHASE ADMIN }
+enum IdentityReviewStatus { NONE NEEDS_REVIEW RESOLVED }
+
+model IdentityCheck {
+  id                 String               @id @default(uuid())
+  organizationId     String?
+  personnelId        String?
+  type               IdentityCheckType
+  context            IdentityCheckContext
+  outcome            IdentityCheckOutcome
+  mode               String               // shadow | enforce
+  provider           String               // zohal | mock
+  nationalCode       String
+  mobile             String?
+  birthDate          String?              // جلالی
+  registryFirstName  String?
+  registryLastName   String?
+  registryFatherName String?
+  registryAlive      Boolean?
+  errorCode          String?
+  errorMessage       String?
+  providerRequestId  String?
+  durationMs         Int?
+  consent            Boolean              @default(false)
+  actorUserId        String?
+  ipAddress          String?
+  createdAt          DateTime             @default(now())
+
+  personnel          Personnel?           @relation(fields: [personnelId], references: [id], onDelete: SetNull)
+
+  @@index([personnelId, createdAt])
+  @@index([nationalCode, createdAt])
+  @@index([mobile, createdAt])
+  @@index([ipAddress, createdAt])
+  @@index([createdAt])
+}
+```
+
+> **نگهداری دائمی** (تصمیم کاربر). **حریم خصوصی:** فقط نقش‌های مدیریتی می‌بینند؛ در `console.log` کد ملی
+> فقط با ۴ رقم آخر؛ بک‌آپ روزانهٔ on-prem همین جدول را هم دارد.
+
+### ۶.۳ محاسبهٔ وضعیت (توابع خالص)
+
+`apps/etebar/lib/identity/status.ts`:
+
+```ts
+isIdentityCurrent(p) =
+  p.identityVerifiedAt != null
+  && p.identityVerifiedNationalCode === normalizeNationalCode(p.nationalCode)
+  && p.identityVerifiedBirthDate === toJalaliBirthDate(p.birthDate)
+
+isMobileCurrent(p) =
+  p.mobileVerifiedAt != null
+  && p.mobileVerifiedNumber === p.mobile
+  && p.mobileVerifiedNationalCode === normalizeNationalCode(p.nationalCode)
+
+getIdentityStatus(p): 'VERIFIED' | 'UNVERIFIED' | 'NEEDS_REVIEW'
+```
+
+بدون تاریخ انقضا (تصمیم کاربر). ویرایش مدیر، ورود دسته‌ای یا تغییر پروفایل **بدون کد اضافه** → `UNVERIFIED`.
+
+`apps/etebar/lib/personnel/share-eligibility.ts`:
+
+```ts
+getShareEligibility(p): { ok: true } | { ok: false; reason:
+  'NOT_IN_LATEST_ROSTER' | 'ABSENT' | 'PROFILE_INCOMPLETE' | 'IDENTITY_UNVERIFIED' | 'IDENTITY_NEEDS_REVIEW' }
+// ترتیب: rosterStatus === LISTED → attendanceStatus !== ABSENT → isProfileComplete
+//        → identityReviewStatus !== NEEDS_REVIEW → isIdentityCurrent && isMobileCurrent
+```
+
+یک منبع برای `POST /api/shares/purchase`، `GET /api/shares/me` و UI.
+
+---
+
+## ۷. اعتبار — رفتار، API و UI
+
+### ۷.۱ ورود لیست کارکنان و غیبت
+
+**صفحه:** `/dashboard/personnel/roster-import` (دکمه در لیست پرسنل؛ نقش‌ها: `SUPER_ADMIN`, `ADMIN`, `ORGANIZATION_ADMIN`).
+**API:** `POST /api/personnel/roster-import/preview` (بدون نوشتن) · `POST /api/personnel/roster-import/commit`.
+
+**مراحل wizard:**
+
+1. آپلود فایل → فهرست برگه‌ها. برای هر برگه: **نوع لیست** (پیش‌فرض از نام برگه: «رسمی»→`PERMANENT`،
+   «قرارداد»→`DIRECT_CONTRACT`، «غیبت»→`ATTENDANCE`، «جاری»/«شاغلین»→`CONTRACTOR`) + **تاریخ لیست**
+   (پیش‌فرض از عدد ۸ رقمی نام برگه/فایل) + «نادیده بگیر».
+2. نگاشت ستون (پیش‌فرض از سرستون‌ها با `@atlas/excel-import`؛ ستون بی‌نامِ برگهٔ غیبت → «وضعیت»).
+3. **پیش‌نمایش** — تعداد جدید/به‌روزرسانی/حذف‌شده‌ها/خطا + جدول ردیف‌های مشکل‌دار (قابل دانلود).
+4. تأیید → commit در **یک تراکنش برای هر برگه** + ردیف `RosterImport` + `ActivityLog`.
+
+**قواعد برگه‌های PERMANENT / DIRECT_CONTRACT / CONTRACTOR:**
+
+| موضوع | قاعده |
+|---|---|
+| نرمال‌سازی | `normalizePersianText` روی نام‌ها (ي→ی، ك→ک، فاصلهٔ اضافه)؛ ارقام کد ملی/پرسنلی لاتین؛ کد ملی ۸/۹ رقمی → padding |
+| نام | رسمی/قرارداد: `splitCombinedName` («خانوادگی / نام»)؛ پیمانکاری: دو ستون جدا |
+| تطبیق با رکورد موجود | ۱. کد ملی ۲. شماره پرسنلی ۳. نام + نام خانوادگی (فقط اگر دقیقاً یک رکورد، همان fallback ورود دسته‌ای فعلی) |
+| رکورد پیدا شد | به‌روزرسانی: نام (فقط اگر رکورد **احراز هویت نشده**)، کد پرسنلی/ملی خالی، `employmentType`، `position`، `contractorName`/`contractorContractNo`، `rosterStatus=LISTED`، `rosterListType`، `rosterListDate`، `rosterImportId`. **هرگز** `mobile`، `birthDate`، `userId`، snapshot احراز هویت دست نمی‌خورد |
+| رکورد پیدا نشد | ساخت `Personnel` با `status: ACTIVE`, `employmentStatus: ACTIVE` |
+| کد ملی نامعتبر | ردیف ساخته می‌شود ولی کد ملی `null` و در گزارش خطا (فرد موقع ثبت‌نام کد ملی را خودش وارد می‌کند و ثبت احوال تأییدش می‌کند) |
+| ردیف بدون کد ملی (۵ ردیف رسمی) | با شماره پرسنلی تطبیق/ساخت؛ در گزارش «بدون کد ملی» |
+| **snapshot** | بعد از commit برگه: هر `Personnel` با `rosterListType` همین نوع و `rosterStatus=LISTED` که در این برگه نبود → `REMOVED`. **حذف نمی‌شود**، سهام/سابقه/حساب کاربری سر جایش |
+| هم‌پوشانی بین نوع‌ها (۱۲ کد ملی) | اولویت: `PERMANENT` > `DIRECT_CONTRACT` > `CONTRACTOR`. ورود لیست با اولویت پایین‌تر، رکوردی را که در لیست بالاتر `LISTED` است تغییر نوع نمی‌دهد و در گزارش «هم‌پوشان» می‌آید؛ snapshot لیست پایین‌تر آن رکورد را `REMOVED` نمی‌کند |
+| هم‌روندی | `pg_advisory_xact_lock` روی `organizationId + listType` (تلهٔ ۵ `NEW_APP.md`) |
+
+**قواعد برگهٔ ATTENDANCE:**
+
+- **snapshot کامل:** همهٔ `Personnel` سازمان با `attendanceStatus != PRESENT` → `PRESENT`؛ سپس ردیف‌های
+  `غیبت` → `ABSENT` و `مامور` → `ON_MISSION` (تطبیق فقط با شماره پرسنلی)؛ `attendanceListDate` برای همه.
+- مقدار ناشناخته در ستون وضعیت → خطای ردیف، بدون تغییر.
+- شماره پرسنلی بدون رکورد (۱۰ ردیف فعلی) → `unmatchedCount` + گزارش.
+- اگر در همان فایل برگه‌های لیست هم هست، **ATTENDANCE آخر** اجرا می‌شود (تا رکوردهای تازه‌ساخته هم علامت بخورند).
+- اثر فوری: sessionهای باز فرد غایب در اولین درخواست داشبورد بسته می‌شوند (بخش ۵).
+
+**نمایش:** در لیست پرسنل ستون/فیلتر «لیست» (رسمی/قرارداد/پیمانکاری/حذف‌شده/خارج از لیست) و «حضور»
+(حاضر/غیبت/مامور)؛ در جزئیات پرسنل badge همین دو؛ صفحهٔ تاریخچهٔ `RosterImport`ها.
+
+### ۷.۲ پیکربندی و ماژول سرور
+
+**env (رازها — `.env.production` روی سرور + `docker-compose.etebar-onprem.yml` + `.env*.example`):**
+
+```
+ETEBAR_KYC_PROVIDER=zohal            # dev: mock
+ETEBAR_ZOHAL_TOKEN=
+ETEBAR_ZOHAL_BASE_URL=https://service.zohal.io/api/v0
+ETEBAR_ZOHAL_TIMEOUT_MS=20000
+```
+
+**`SystemSetting` (گروه `identity`):**
+
+| key | پیش‌فرض | معنی |
+|---|---|---|
+| `identity_mode_registration` | `off` | `off` / `shadow` / `enforce` — ثبت‌نام شاغل، بازنشسته و تغییر موبایل |
+| `identity_mode_share_purchase` | `off` | همان، برای خرید سهم |
+| `roster_enforce_share_purchase` | `false` | گیت «فقط افراد آخرین لیست و غیرغایب» — تا اولین ورود لیست روشن نشود، وگرنه هیچ‌کس نمی‌تواند بخرد |
+
+(گیت غیبت در ورود به تنظیمات وابسته نیست — تا لیست غیبت وارد نشده، همه `PRESENT` هستند.)
+
+`shadow` = استعلام زده و لاگ می‌شود ولی جلوی کاربر را نمی‌گیرد؛ snapshot فقط در `MATCHED` نوشته می‌شود.
+
+**`apps/etebar/lib/identity/`:**
+
+```
+provider.ts         singleton از env (الگوی lib/sms.ts)؛ در mock، resolvePerson → db.personnel
+settings.ts         خواندن کلیدهای بالا
+status.ts           بخش ۶.۳ (خالص)
+decide.ts           (خالص) شاهکار + ثبت احوال + نام رکورد → IdentityOutcome
+rate-limit.ts       شمارش IdentityCheck در ۲۴ ساعت
+verify-personnel.ts orchestrator: rate limit → «قبلاً تأیید شده؟» → شاهکار → ثبت احوال → decide → لاگ
+messages.ts         IdentityOutcome → پیام فارسی
+```
+
+**«قبلاً تأیید شده؟» (تصمیم ۵):** اگر `isMobileCurrent` برای همین کد ملی/موبایل برقرار است، شاهکار زده
+**نمی‌شود**؛ اگر `isIdentityCurrent` برای همین کد ملی/تاریخ تولد برقرار است، ثبت احوال زده **نمی‌شود**. پس
+هر نفر در عمرش (تا وقتی داده‌اش عوض نشده) حداکثر یک شاهکار و یک ثبت احوال موفق دارد.
+
+**`IdentityOutcome`:**
+
+| کد | HTTP | پیام کاربر |
+|---|---|---|
+| `VERIFIED` | — | — |
+| `MOBILE_NOT_OWNED` | 422 | «این شماره موبایل به نام کد ملی واردشده ثبت نشده است. لطفاً سیم‌کارتی که به نام خودتان است وارد کنید.» |
+| `IDENTITY_NOT_MATCHED` | 422 | «کد ملی و تاریخ تولد با اطلاعات ثبت احوال مطابقت ندارد.» |
+| `IDENTITY_DECEASED` | 422 | «امکان احراز هویت برای این کد ملی وجود ندارد.» (عمداً کلی) |
+| `NAME_MISMATCH` | 409 | «نام ثبت‌شده در سامانه با ثبت احوال یکسان نیست؛ درخواست شما برای واحد تعاون ارسال شد.» |
+| `INVALID_INPUT` | 422 | بر اساس `field` |
+| `RATE_LIMITED` | 429 | «تعداد تلاش‌ها بیش از حد مجاز است؛ فردا دوباره تلاش کنید.» |
+| `SERVICE_UNAVAILABLE` | 503 | «سامانهٔ استعلام موقتاً در دسترس نیست؛ چند دقیقه بعد دوباره تلاش کنید.» |
+
+`UNAUTHORIZED`/`FORBIDDEN`/`INSUFFICIENT_CREDIT`/`BAD_RESPONSE` به کاربر `SERVICE_UNAVAILABLE` نشان داده
+می‌شوند، ولی **برای مدیران `Notification`** ساخته می‌شود (حداکثر یکی در ساعت برای هر کد) — مشکل پیکربندی/شارژند.
+
+**محدودیت تلاش (ضدسوءاستفاده، نه سقف هزینه):** فقط مسیرهای بدون ورود و تغییر موبایل: ۵ تلاش در ۲۴ ساعت
+برای هر کد ملی، ۵ برای هر موبایل، ۲۰ برای هر IP. رد‌شده‌ها با `SKIPPED_RATE_LIMIT` لاگ (بدون فراخوانی).
+شمارش و درج در یک تراکنش با `pg_advisory_xact_lock` روی هش کد ملی.
+
+**پیام غیبت (ورود):** «طبق آخرین لیست کارکنان (تاریخ {attendanceListDate}) وضعیت شما «غیبت» ثبت شده است.
+پس از رفع وضعیت در لیست بعدی، امکان ورود فراهم می‌شود.»
+
+### ۷.۳ ثبت‌نام پرسنل شاغل
+
+**فرم مرحلهٔ ۱:** + **تاریخ تولد** (`JalaliDatePicker`)، + **کد ملی در حالت `CODE` هم** (اجباری)، + **تیک رضایت**.
+
+**`POST /api/auth/personnel/verify`:**
+
+1. zod + checksum (+ `birthDate`، `consent: z.literal(true)`)
+2. پیدا کردن رکورد (منطق فعلی). در `CODE`، اگر رکورد کد ملی دارد و با ورودی یکی نیست → `PERSONNEL_NOT_FOUND` کلی
+3. چک‌های فعلی: نام، `PERSONNEL_INACTIVE`، `ALREADY_REGISTERED`، `MOBILE_MISMATCH`
+4. رکورد بدون کد ملی: کد ملی ورودی نباید مال `Personnel` دیگری باشد → `PERSONNEL_NOT_FOUND`
+5. حالت `off` → پاسخ موفق مثل امروز
+6. `verifyPersonnel({ context: 'REGISTER', nationalCode, mobile, birthDate, record })`
+7. `enforce` و ≠ `VERIFIED` → خطای جدول ۷.۲ (`NAME_MISMATCH` → `identityReviewStatus = NEEDS_REVIEW`). `shadow` → ادامه
+8. پاسخ موفق فیلد `attendanceStatus` هم دارد تا UI در مرحلهٔ ۳ بداند
+
+**غیبت در ثبت‌نام:** مراحل کامل انجام می‌شوند (تصمیم کاربر). در `register`، اگر `attendanceStatus === 'ABSENT'`
+**ورود خودکار انجام نمی‌شود**؛ پاسخ `{ success: true, signInBlocked: 'ABSENT' }` و صفحهٔ `success` پیام
+«ثبت‌نام و احراز هویت شما انجام شد؛ ولی طبق آخرین لیست…» را نشان می‌دهد.
+
+**چرا جلوی جعل را می‌گیرد:** کسی که کد پرسنلی و نام همکار را می‌داند — (الف) رکورد کد ملی دارد → شاهکار با
+کد ملی همکار و موبایل مهاجم رد می‌شود؛ (ب) رکورد کد ملی ندارد و مهاجم کد ملی خودش را می‌دهد → نام ثبت احوال
+(نام مهاجم) با رکورد نمی‌خواند → `NAME_MISMATCH`.
+
+**`POST /api/auth/personnel/register`** (بعد از OTP) — نوشتن نتیجه **فقط این‌جا**: آخرین `IdentityCheck`های
+`MATCHED` همین `personnelId` با همان کد ملی/موبایل/تاریخ تولد در ۳۰ دقیقهٔ اخیر از دیتابیس خوانده می‌شوند
+(به کلاینت اعتماد نمی‌شود). داخل تراکنش فعلی:
+
+- `nationalCode` (اگر خالی)، `birthDate` (همان تأییدشده)، `fatherName` از ثبت احوال (اگر خالی)
+- snapshot بخش ۶.۲
+- `enforce` و چک `MATCHED` پیدا نشد → `400` «احراز هویت منقضی شده، از ابتدا شروع کنید»
+
+`personnelSendOtpSchema` و `personnelRegisterSchema` فیلدهای `nationalCode` و `birthDate` می‌گیرند.
+
+### ۷.۴ ثبت‌نام بازنشسته
+
+`POST /api/auth/personnel/retired/create`: بعد از چک‌های تکراری‌بودن و **قبل از** ساخت/به‌روزرسانی رکورد،
+`verifyPersonnel({ context: 'REGISTER_RETIRED' })` با **نام ورودی کاربر**. در `enforce` تا `VERIFIED` نشود رکوردی
+ساخته نمی‌شود. فرم `retired/step-1`: + تاریخ تولد + رضایت. `retired/register` مثل ۷.۳ snapshot را می‌نویسد.
+بازنشسته `rosterStatus = NOT_LISTED` می‌ماند → ورود آزاد، خرید سهم بسته (تصمیم کاربر).
+
+### ۷.۵ پروفایل و خرید سهم
+
+- **`GET /api/personnel/me`** → + `identityStatus`, `identityVerifiedAt`, `mobileVerifiedAt`, `rosterStatus`, `attendanceStatus`, `shareEligibility`
+- **`POST /api/personnel/me/identity/verify`** (با ورود) — برای کسانی که قبل از این فیچر ثبت‌نام کرده‌اند: با
+  `nationalCode`/`birthDate`/`mobile` خود رکورد + `consent`. سقف ۳ بار در ۲۴ ساعت برای هر پرسنل. موفق → snapshot + `fatherName` خالی پر
+- **`PATCH /api/personnel/me`** → اگر `isIdentityCurrent`، تغییر `birthDate` با `409` («پس از احراز هویت فقط مدیر می‌تواند تغییر دهد»)
+- **UI `complete-profile`:** کارت «احراز هویت» بالای فرم (وضعیت + دکمهٔ «استعلام از ثبت احوال و شاهکار» + رضایت؛ فعال فقط وقتی کد ملی/تاریخ تولد/موبایل پر است)؛ بعد از تأیید، تاریخ تولد read-only
+- **`POST /api/shares/purchase`:** بعد از پیدا کردن پرسنل، `getShareEligibility` (بخش ۶.۳) با در نظر گرفتن
+  `roster_enforce_share_purchase` و `identity_mode_share_purchase`. هیچ استعلام خودکاری زده نمی‌شود (تصمیم ۵)،
+  جز وقتی تلاش قبلی همین فرد `PROVIDER_ERROR` بوده — آن‌وقت یک بار دوباره سمت سرور
+- **`GET /api/shares/me`** → `shareEligibility`؛ در `my-shares/page.tsx` دکمهٔ خرید با پیام دلیل:
+
+| reason | پیام |
+|---|---|
+| `NOT_IN_LATEST_ROSTER` | «خرید سهم فقط برای کارکنان حاضر در آخرین لیست شرکت امکان‌پذیر است.» |
+| `ABSENT` | پیام غیبت (بخش ۷.۲) |
+| `PROFILE_INCOMPLETE` | پیام فعلی + لینک تکمیل پروفایل |
+| `IDENTITY_UNVERIFIED` | «برای خرید سهم ابتدا احراز هویت کنید.» + لینک |
+| `IDENTITY_NEEDS_REVIEW` | «اطلاعات شما در حال بررسی توسط واحد تعاون است.» |
+
+### ۷.۶ تغییر شماره موبایل توسط خود پرسنل
+
+**پیش‌شرط:** `isIdentityCurrent` (کد ملی از قبل با ثبت احوال تأیید شده، وگرنه شاهکار روی کد ملی تأییدنشده معنا ندارد).
+
+**UI:** در `complete-profile` کنار موبایل، دکمهٔ «تغییر شماره» → dialog دو مرحله‌ای.
+
+**API:**
+
+1. **`POST /api/personnel/me/mobile-change/start`** `{ newMobile, consent }`
+   - zod + نرمال‌سازی؛ برابر شمارهٔ فعلی نباشد
+   - یکتا: هیچ `User.phone` و هیچ `Personnel.mobile` دیگری این شماره را نداشته باشد → `409`
+   - محدودیت: ۳ بار در ۲۴ ساعت برای هر پرسنل + محدودیت‌های ۷.۲ روی موبایل جدید
+   - `verifyPersonnel({ context: 'MOBILE_CHANGE', checks: ['MOBILE_OWNERSHIP'] })` با کد ملی رکورد و `newMobile`
+     (در `enforce` → `NOT_MATCHED` = `MOBILE_NOT_OWNED`)
+   - `sendOTP(newMobile)` (همان `lib/otp.ts`)
+2. **`POST /api/personnel/me/mobile-change/confirm`** `{ newMobile, otpCode }`
+   - `verifyOTP(newMobile, otpCode)`
+   - در `enforce`: آخرین `IdentityCheck` `MATCHED` با context `MOBILE_CHANGE` برای همین پرسنل و `newMobile` در ۳۰ دقیقهٔ اخیر
+   - تراکنش: `User.phone` + `Personnel.mobile` + snapshot موبایل (`mobileVerified*`) + `ActivityLog` (شمارهٔ قبلی ماسک‌شده)
+   - پاسخ `{ success: true, requireReLogin: true }`
+
+**چرا خروج اجباری:** JWT فعلی `phone` قدیم را دارد و همهٔ endpointهای «پرسنلِ خودم» با
+`Personnel.mobile === session.user.phone` پیدا می‌شوند — بدون ورود دوباره همه `404` می‌دهند. UI بعد از موفقیت
+`signOut({ callbackUrl: '/login?reason=mobile-changed' })` و صفحهٔ لاگین پیام «شماره تغییر کرد؛ با شمارهٔ جدید وارد شوید».
+
+**اعلان:** پیامک به شمارهٔ **قبلی** («شمارهٔ موبایل حساب اعتبار شما تغییر کرد؛ اگر شما نبودید با واحد تعاون تماس
+بگیرید») — نیاز به قالب جدید در SMS.ir؛ اگر قالب آماده نبود، به‌جایش `Notification` مدیر. (تصمیم در فاز ۳ با موجودی قالب.)
+
+**مسیر مدیر:** ویرایش موبایل در `PATCH /api/personnel/[id]` مثل امروز می‌ماند؛ فقط `User.phone` متصل هم هم‌زمان
+عوض شود (امروز نمی‌شود — باگ پنهان: کاربر با شمارهٔ جدید نمی‌تواند وارد شود) و احراز موبایل خودبه‌خود باطل می‌شود.
+
+### ۷.۷ پنل مدیر
+
+- **جزئیات پرسنل:** کارت «احراز هویت» — badge وضعیت، تاریخ‌ها، جدول `IdentityCheck`ها (نوع، نتیجه، زمینه، زمان،
+  `providerRequestId`)، دکمهٔ **«استعلام مجدد»** (`POST /api/personnel/[id]/identity/verify`، context `ADMIN` —
+  فقط وقتی تأییدنشده یا خطا خورده؛ روی تأییدشده غیرفعال با tooltip «قبلاً تأیید شده»)؛ در `NEEDS_REVIEW` مقایسهٔ
+  کنار‌به‌کنار نام رکورد و ثبت احوال + **«اعمال نام ثبت احوال»** (`POST /api/personnel/[id]/identity/accept-registry`:
+  first/last/father از آخرین چک `MATCHED`، snapshot، `RESOLVED`، `ActivityLog`) + «رد و یادداشت». + badge «لیست» و «حضور».
+- **فرم ویرایش پرسنل:** هشدار «احراز هویت این فرد باطل می‌شود» قبل از ذخیرهٔ تغییر کد ملی/موبایل/تاریخ تولد پرسنل تأییدشده.
+- **لیست پرسنل و سهامداران:** ستون/فیلتر احراز هویت، لیست، حضور (گزارش برای اتاق تعاون).
+- **تنظیمات سامانه:** گروه `identity` + شمارندهٔ «استعلام‌های امروز / این ماه» (بدون `SKIPPED_RATE_LIMIT`).
+
+---
+
+## ۸. تست
+
+### ۸.۱ پکیج — `pnpm --filter @atlas/kyc test` (vitest، بدون شبکه)
+
+| فایل | چه چیزی |
+|---|---|
+| `map-response.spec.ts` | همهٔ نمونه‌های OpenAPI (شاهکار و ثبت احوال: matched/not matched/400)؛ 404/500/503؛ غیر JSON؛ 401/403 (بعد از فاز ۰ با نمونهٔ واقعی)؛ MATCHED با نام خالی |
+| `zohal-provider.spec.ts` | `fetch` تزریقی: URL، `POST`، `Bearer`، بدنهٔ snake_case، `Date`→`birth_date`، `requestId`، timeout، خطای شبکه، ورودی نامعتبر → **هیچ fetchی** |
+| `national-code.spec.ts` | معتبر/نامعتبر، ده رقم یکسان، ارقام فارسی، padding |
+| `mobile.spec.ts` | `+98`، `0098`، `9…`، ارقام فارسی/عربی، فاصله و خط تیره |
+| `birth-date.spec.ts` | `1370/01/01`↔`1991-03-21`؛ نیمه‌شب UTC و تهران → یک روز؛ `1403/12/30` معتبر؛ `1404/12/30` نامعتبر |
+| `name-match.spec.ts` | ي/ی، ك/ک، نیم‌فاصله، «آخوند صنوبری»=«آخوندصنوبری»، ترتیب معکوس، substring **نه**؛ `splitCombinedName` با فاصله‌های اضافه و بدون `/` |
+| `mock-provider.spec.ts` | سناریوهای ۴.۶؛ throw در production |
+
+### ۸.۲ `@atlas/auth`
+
+`pnpm typecheck` برای هر پنج اپ مصرف‌کننده؛ در اعتبار تست واحد `canSignIn` با `db` ساختگی (غایب/حاضر/مامور/مدیر غایب).
+
+### ۸.۳ اعتبار — تست واحد
+
+اولین test runner اعتبار: `vitest` + `"test": "vitest run"` + `apps/etebar/vitest.config.ts` (کپی الگوی bazaar با alias `@`).
+
+| فایل | چه چیزی |
+|---|---|
+| `lib/identity/status.spec.ts` | snapshot برابر → `VERIFIED`؛ تغییر هر فیلد → `UNVERIFIED`؛ `NEEDS_REVIEW` مقدم |
+| `lib/identity/decide.spec.ts` | ماتریس شاهکار × ثبت احوال × نام × فوت؛ short-circuit؛ «قبلاً تأیید شده» → صفر فراخوانی |
+| `lib/personnel/share-eligibility.spec.ts` | ترتیب دلایل؛ `ON_MISSION` مجاز؛ `REMOVED`/`NOT_LISTED` رد؛ کلیدهای تنظیمات خاموش |
+| `lib/personnel/roster-import/*.spec.ts` | منطق خالص wizard: تشخیص نوع برگه و تاریخ از نام، تطبیق سه‌مرحله‌ای، snapshot و `REMOVED`، اولویت هم‌پوشانی، برگهٔ غیبت (reset + اعمال + ناشناخته + unmatched)، عدم تغییر `mobile`/`birthDate`/`userId`/snapshot احراز |
+| `lib/identity/messages.spec.ts` | هر outcome و reason پیام فارسی دارد |
+
+### ۸.۴ سناریوهای end-to-end در dev (provider `mock`)
+
+کانتینر dev، حالت‌ها `enforce`، `roster_enforce_share_purchase=true`. مرورگر داخل نشست؛ بعد از هر سناریو ردیف‌های
+`IdentityCheck`/`RosterImport` در دیتابیس چک شود. `data-testid` برای عناصر فرم (`NEW_APP.md` §۷).
+**دادهٔ تست:** نسخهٔ ساختگی دو فایل با همان ساختار (۲۰ ردیف، کدهای ملی سناریوی ۴.۶) در
+`apps/etebar/scripts/fixtures/roster/` — فایل واقعی پرسنل در تست خودکار استفاده نمی‌شود.
+
+| # | سناریو | انتظار |
+|---|---|---|
+| 1 | ورود فایل ساختگی «گزارش کارکنان» (سه برگه) | پیش‌نمایش درست؛ commit؛ نام‌ها جدا و نرمال؛ ۲ غیبت و ۱ مامور علامت خورده؛ ردیف‌های unmatched در گزارش |
+| 2 | ورود دوبارهٔ همان فایل بدون یک نفر | آن نفر `REMOVED`؛ سهامش دست‌نخورده |
+| 3 | ورود «لیست شاغلین» با یک کد ملی هم‌پوشان با رسمی | نوع رسمی حفظ؛ ردیف در گزارش «هم‌پوشان» |
+| 4 | ثبت‌نام شاغل (رکورد لیست) مسیر موفق | snapshot و `fatherName` **فقط بعد از OTP** نوشته شده؛ ورود خودکار |
+| 5 | کد ملی `0010000011` | `MOBILE_NOT_OWNED`؛ فقط یک ردیف `MOBILE_OWNERSHIP` |
+| 6 | `0010000021` / `0010000038` | `IDENTITY_NOT_MATCHED` / پیام کلی با `registryAlive=false` در لاگ |
+| 7 | `0010000046` | `NAME_MISMATCH` → `NEEDS_REVIEW`؛ مدیر «اعمال نام» → `RESOLVED`؛ تلاش دوبارهٔ کاربر موفق |
+| 8 | `0010000054` / `0010000062` | «موقتاً در دسترس نیست»؛ هیچ تغییری روی رکورد؛ notification مدیر ساخته **نشده** |
+| 9 | ۶ تلاش با یک کد ملی | ششمی `RATE_LIMITED` بدون فراخوانی provider |
+| 10 | ثبت‌نام فرد «غیبت» | ثبت‌نام و احراز انجام؛ **ورود خودکار نه**؛ پیام غیبت؛ `/login` با OTP → پیام غیبت **و پیامکی ارسال نشده** |
+| 11 | فرد حاضر با session باز → ورود لیست غیبت که او را غایب می‌کند → رفرش داشبورد | خروج و پیام غیبت |
+| 12 | فرد «مامور» | ورود و خرید سهم آزاد |
+| 13 | بازنشسته ثبت‌نام (موفق و `0010000046`) | موفق + ورود آزاد + دکمهٔ خرید با `NOT_IN_LATEST_ROSTER` / رکورد ساخته **نشده** |
+| 14 | پرسنل قدیمی ثبت‌نام‌کرده → `my-shares` | خرید بسته با `IDENTITY_UNVERIFIED`؛ «استعلام» در پروفایل → خرید باز |
+| 15 | همان فرد دوباره «استعلام» / مدیر «استعلام مجدد» | دکمه غیرفعال؛ API بدون فراخوانی provider برمی‌گردد |
+| 16 | تغییر تاریخ تولد پرسنل تأییدشده در پروفایل | `409` |
+| 17 | مدیر کد ملی پرسنل تأییدشده را عوض کند | هشدار؛ بعد از ذخیره `UNVERIFIED`؛ خرید بسته |
+| 18 | تغییر موبایل مسیر موفق | شاهکار + OTP شمارهٔ جدید → `User.phone` و `Personnel.mobile` عوض؛ خروج اجباری؛ ورود با شمارهٔ جدید؛ خرید سهم همچنان باز (snapshot موبایل جدید) |
+| 19 | تغییر موبایل به شمارهٔ کاربر دیگر / با پرسنل تأییدنشده / شاهکار رد | `409` / دکمه غیرفعال + `403` / `MOBILE_NOT_OWNED` و **OTP ارسال نشده** |
+| 20 | مدیر موبایل پرسنل را عوض کند | `User.phone` متصل هم عوض؛ ورود با شمارهٔ جدید کار می‌کند |
+| 21 | حالت `shadow` + سناریو ۵ | ثبت‌نام موفق؛ لاگ با `mode=shadow`؛ snapshot نوشته **نشده** |
+| 22 | همهٔ حالت‌ها `off` | هیچ `IdentityCheck`ی؛ فرم‌ها کار می‌کنند؛ ورود فرد غایب همچنان بسته (گیت غیبت به حالت وابسته نیست) |
+
+### ۸.۵ روی سرور on-prem با زحل واقعی
+
+1. فاز ۰ کامل (IP ثبت‌شده، `curl` از سرور موفق).
+2. env روی سرور + compose → `./deploy.sh etebar up` (حالت‌ها `off`).
+3. **ورود لیست‌های واقعی** (دو فایل) → بررسی گزارش با واحد تعاون (بدون کد ملی، unmatched غیبت، هم‌پوشان‌ها) → `roster_enforce_share_purchase=true`.
+4. «استعلام مجدد» روی رکورد **خود توسعه‌دهنده/مدیر** → دو فراخوانی در پنل زحل؛ `X-Request-ID` = `providerRequestId`.
+5. یک ثبت‌نام واقعی با رضایت یک همکار داوطلب در `shadow`؛ یک تغییر موبایل واقعی روی حساب خود توسعه‌دهنده.
+6. **یک هفته `shadow`**؛ گزارش نرخ `NOT_MATCHED`/`NAME_MISMATCH` از دادهٔ لیست.
+7. بعد از رسیدگی واحد تعاون به `NEEDS_REVIEW`ها → `enforce`.
+
+---
+
+## ۹. فازبندی و چک‌لیست اجرا
+
+کار روی `main`، بدون شاخه؛ هر فاز کامیت(های) جدا.
+
+### فاز ۰ — پیش‌نیاز (بخش ۳)
+- [ ] توکن، شارژ، تعرفه
+- [ ] IP خروجی سرور و کانتینر بررسی و ثبت شد
+- [ ] smoke با `curl` + نمونه‌های 401/403 ذخیره شد
+- [ ] متن رضایت نهایی شد
+- [ ] فایل‌های لیست به `docs/etebar/file-samples/` منتقل شدند
+
+### فاز ۱ — پکیج‌های هسته
+- [x] `@atlas/kyc`: اسکلت + `README.md` (API کامل + مثال ۱۵ خطی)
+- [x] `utils/*` + تست · provider زحل + fixture + تست · mock + تست · `scripts/smoke.ts`
+- [x] DRY: کد ملی و تطبیق نام در اعتبار → پکیج؛ میزبان در کامیت جدا
+- [x] `@atlas/auth`: `canSignIn` + typecheck پنج اپ
+- [x] `test` و `typecheck` سبز
+
+**انحراف از طرح (۱۴۰۵/۰۶/۲۲، فاز ۱):**
+
+- `packages/core/kyc/src/providers/zohal/__fixtures__/generic-error-{404,500,503}.json` نمونهٔ
+  واقعی OpenAPI ندارند (فقط ۲۰۰ و ۴۰۰ per-path مستند است؛ ۴۰۱/۴۰۳/۴۰۴/۵۰۰/۵۰۳ فقط در جدول کلی
+  توضیحات API‌اند، بدون بدنهٔ JSON). بدنهٔ این سه فایل از همان جدول ساخته شد؛ باید در smoke test
+  فاز ۰ با نمونهٔ واقعی سرور جای این‌ها بنشیند (توضیح کامل در `__fixtures__/README.md`).
+- `isValidJalaliDate`/`toJalaliBirthDate` سال کبیسهٔ جلالی را با تقریب چرخهٔ ۳۳ساله محاسبه
+  می‌کنند (نه الگوریتم دقیق `jalCal`)، تا وابستگی جدید اضافه نشود؛ با سال‌های کبیسهٔ معاصر
+  (`…۱۳۹۹، ۱۴۰۳…`) یکی است و برای بازهٔ تاریخ تولد پرسنل کافی است.
+- typecheck پنج اپ مصرف‌کننده `@atlas/auth`: چهار اپ (اعتبار، بازار، حقوق‌دستمزد، کالاپیکس) سبزند.
+  `ai-print` دو خطای از پیش‌موجود دارد (بدون `types/next-auth.d.ts`، پس `Session['user']`
+  augment نشده) — با `git stash` تأیید شد که همین دو خطا روی نسخهٔ قبل از این فاز هم بوده؛ افزودن
+  `canSignIn` خطای جدیدی اضافه نکرد. رفع این گپ جدا پیگیری می‌شود (خارج از دامنهٔ این فاز).
+
+### فاز ۲ — دیتابیس اعتبار
+- [ ] migration `add_personnel_roster_attendance` (بخش ۶.۱)
+- [ ] migration `add_identity_verification` (بخش ۶.۲)
+- [ ] `db:generate:etebar` روی هاست
+- [ ] کلیدهای تنظیمات در `lib/constants/settings.ts` (پیش‌فرض خاموش)
+
+### فاز ۳ — ورود لیست کارکنان و غیبت
+- [ ] منطق خالص `lib/personnel/roster-import/*` + تست
+- [ ] `preview` / `commit` API + wizard `/dashboard/personnel/roster-import` + تاریخچه
+- [ ] ستون/فیلتر/badge لیست و حضور
+- [ ] `lib/personnel/attendance.ts` + `canSignIn` اعتبار + `dashboard/layout.tsx` + `identify` و `login-otp/send`
+
+### فاز ۴ — سرور احراز هویت
+- [ ] اتصال پکیج (سه جا + `pnpm install` روی هاست) + env در `.env*.example` و compose
+- [ ] `lib/identity/*` + `lib/personnel/share-eligibility.ts`
+- [ ] `verify`، `send-otp`، `register` (شاغل) + `retired/create`، `retired/register`
+- [ ] `GET/PATCH /api/personnel/me` + `me/identity/verify` + `me/mobile-change/{start,confirm}`
+- [ ] `POST /api/shares/purchase` + `GET /api/shares/me`
+- [ ] `personnel/[id]/identity/{verify,accept-registry}` + هم‌گام‌سازی `User.phone` در PATCH مدیر
+- [ ] notification مدیر برای خطاهای پیکربندی
+
+### فاز ۵ — UI احراز هویت
+- [ ] `register/personnel/step-1` و `success` (غیبت) · `retired/step-1`
+- [ ] کارت احراز + قفل تاریخ تولد + dialog تغییر موبایل در `complete-profile`
+- [ ] گیت دکمهٔ خرید در `my-shares` با پیام دلیل
+- [ ] کارت احراز + بررسی نام در جزئیات پرسنل؛ هشدار فرم ویرایش
+- [ ] پیام‌های `/login?reason=absent|mobile-changed`
+- [ ] گروه `identity` + شمارندهٔ مصرف در تنظیمات
+- [ ] i18n: `apps/etebar/i18n/messages/fa.json` و `en.json`
+
+### فاز ۶ — تست
+- [ ] vitest در اعتبار + تست‌های ۸.۲ و ۸.۳
+- [ ] فایل‌های ساختگی لیست در `scripts/fixtures/roster/`
+- [ ] ۲۲ سناریوی ۸.۴ با اسکرین‌شات/ردیف دیتابیس
+- [ ] `pnpm --filter @atlas/etebar lint` و build داکر اعتبار سبز
+
+### فاز ۷ — استقرار
+- [ ] مراحل ۸.۵ به ترتیب؛ `enforce` بعد از هفتهٔ `shadow`
+
+### فاز ۸ — مستندات
+- [ ] این سند → «پیاده‌سازی شد» + تغییرات واقعی
+- [ ] `PERSONNEL_SIGNUP.md` (فیلدهای مرحلهٔ ۱، خطاها، غیبت، §۱۲ تغییر موبایل) · `SHAREHOLDER.md` (گیت خرید) · `BULK_IMPORT.md` (لینک به ورود لیست)
+- [ ] `docs/etebar/ROADMAP.md` · `docs/etebar/CHANGELOG.md`
+- [ ] `packages/core/auth` README/کامنت برای `canSignIn`
+- [ ] `docs/core/integrations/zohal/README.md` → لینک به `packages/core/kyc/README.md`
+
+---
+
+## ۱۰. ریسک‌ها
+
+| ریسک | اثر | کاهش |
+|---|---|---|
+| IP خروجی از تونل `wg0` | همهٔ استعلام‌ها `FORBIDDEN` | چک فاز ۰ داخل کانتینر؛ notification مدیر |
+| تمام‌شدن شارژ زحل | ثبت‌نام/خرید در `enforce` قفل | notification روی اولین خطا؛ شمارندهٔ مصرف؛ برگشت سریع به `shadow` از تنظیمات |
+| نبودن سقف کلی هزینه | سوءاستفاده از endpoint عمومی | محدودیت تلاش هر کد ملی/موبایل/IP؛ اعتبارسنجی محلی قبل از شبکه؛ «قبلاً تأیید شده» → صفر فراخوانی |
+| دادهٔ لیست: نام «خانوادگی / نام» ناهم‌شکل، حروف عربی، کد ملی گمشده/نامعتبر | ناهم‌خوانی و `NEEDS_REVIEW` | نرمال‌سازی؛ گزارش پیش‌نمایش؛ نام رکورد تأییدشده با لیست بازنویسی نمی‌شود؛ هفتهٔ `shadow` |
+| ورود لیست ناقص (برگهٔ اشتباه) همه را `REMOVED` کند | خرید سهم برای همه بسته | پیش‌نمایش با تعداد حذف‌شده‌ها و هشدار قرمز اگر > ۱۰٪؛ ورود لیست بعدی درستش برمی‌گرداند (چیزی حذف نمی‌شود) |
+| ورود برگهٔ غیبت اشتباه | ورود افراد بسته | همان پیش‌نمایش + ورود دوبارهٔ برگهٔ درست (snapshot) فوراً اصلاح می‌کند |
+| نشت اطلاعات ثبت احوال | حریم خصوصی | هیچ فیلد ثبت احوال در پاسخ عمومی؛ لاگ فقط برای مدیر؛ ماسک در کنسول؛ فایل‌های لیست نادیده در git |
+| سیم‌کارت به نام همسر/والدین | کاربر واقعی رد می‌شود | پیام روشن؛ الزام اتاق تعاون، بدون استثنا (تصمیم کاربر) |
+| تغییر `@atlas/auth` روی پنج اپ | شکست ورود اپ‌های دیگر | hook اختیاری؛ typecheck همه؛ تست ورود یک اپ دیگر (bazaar) در dev |
+| تغییر API زحل (`v0`) | شکست | نگاشت در یک فایل با fixture؛ `BAD_RESPONSE` + raw لاگ |
+
+---
+
+## ۱۱. مراجع
+
+- API زحل: [`docs/core/integrations/zohal/api-1.json`](../../core/integrations/zohal/api-1.json) · [zohal.io/documents](https://zohal.io/documents)
+- لایه‌ها: [`FEATURE_PACKAGES.md`](../../core/architecture/FEATURE_PACKAGES.md) · الگوی provider: [`packages/core/sms`](../../../packages/core/sms) · ورود: [`packages/core/auth`](../../../packages/core/auth)
+- ثبت‌نام پرسنل: [`PERSONNEL_SIGNUP.md`](./PERSONNEL_SIGNUP.md) · سهامداران: [`SHAREHOLDER.md`](./SHAREHOLDER.md) · ورود دسته‌ای: [`BULK_IMPORT.md`](./BULK_IMPORT.md)
+- migration: [`DATABASE_MIGRATIONS.md`](../../core/DATABASE_MIGRATIONS.md) · سرور on-prem و IP: [`ETEBAR_ONPREM.md`](../../core/ops/ETEBAR_ONPREM.md)
+- تله‌های مونوریپو: [`NEW_APP.md`](../../core/playbook/NEW_APP.md) §۶–۷
+
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۶/۲۲
