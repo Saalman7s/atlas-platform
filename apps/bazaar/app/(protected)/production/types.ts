@@ -18,6 +18,11 @@ export interface ProductRef {
   sku?: string
   unit: string | null
   unitCode?: string | null
+  /** فقط روی ورودی‌های ترکیب پر می‌شود (`RECIPE_INCLUDE`) — پیش‌نمایش بهای فرم تولید */
+  currentUnitCost?: number | null
+  purchasePrice?: number | null
+  trackInventory?: boolean
+  stockQty?: number | null
 }
 
 export interface ProductionInputRow {
@@ -144,23 +149,37 @@ export interface RecipeInputRow {
   product?: ProductRef
 }
 
+/**
+ * بازطراحی ۱۴۰۵/۰۶/۱۹: «فرمول» به «ترکیب محصول» تبدیل شد — ویژگی خودِ محصول، نه سند
+ * مستقل و نام‌دار. `name` فقط برای ممیزی داخلی می‌ماند و در UI گرفته/نشان داده
+ * نمی‌شود؛ `isActive` حذف شد چون با یکتایی روی `outputProductId` دیگر معنایی «ترکیب
+ * جایگزین غیرفعال» وجود ندارد.
+ */
 export interface RecipeRow {
   id: string
-  name: string
+  name: string | null
   outputProductId: string
   outputQty: number
-  isActive: boolean
   note: string | null
   outputProduct?: ProductRef
   inputs: RecipeInputRow[]
   _count?: { productionOrders: number }
 }
 
-export interface RecipePayload {
+/** ردیف فهرست صفحهٔ «ترکیب محصولات» — یک محصول قابل‌تولید + وضعیت ترکیبش */
+export interface ProductCompositionRow {
+  id: string
   name: string
+  sku: string
+  unit: string | null
+  unitCode: string | null
+  hasComposition: boolean
+  recipe: RecipeRow | null
+}
+
+export interface RecipePayload {
   outputProductId: string
   outputQty: number
-  isActive?: boolean
   note?: string | null
   inputs: Array<{ productId: string; qty: number }>
 }

@@ -147,7 +147,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         where: { id: recipeId, organizationId },
         select: { id: true },
       })
-      if (!recipe) return jsonError('فرمول یافت نشد', 404)
+      if (!recipe) return jsonError('ترکیب یافت نشد', 404)
     }
   }
 

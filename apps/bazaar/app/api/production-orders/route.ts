@@ -128,7 +128,7 @@ export async function POST(req: NextRequest) {
       where: { id: recipeId, organizationId },
       select: { id: true },
     })
-    if (!recipe) return jsonError('فرمول یافت نشد', 404)
+    if (!recipe) return jsonError('ترکیب یافت نشد', 404)
   }
 
   // ⚠️ یک کالا نمی‌تواند هم‌زمان ورودی و خروجی یک سند باشد: `StockMove` مثبت و منفی

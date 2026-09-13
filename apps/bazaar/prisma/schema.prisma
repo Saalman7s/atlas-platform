@@ -301,6 +301,10 @@ model Category {
   pricingThreshold     Int?
   pricingStepBelow     Int?
   pricingStepAtOrAbove Int?
+  // بازطراحی ۱۴۰۵/۰۶/۱۹ (سعید): محصولات دسته‌هایی مثل «مواد بسته‌بندی» و «ظروف برگشتی و
+  // تجهیزات» تولید/فرآوری نمی‌شوند و نباید در فهرست «ترکیب محصولات» بیایند. روی نام
+  // دسته هاردکد نمی‌شود (per-organization و قابل تغییر است) — همین فلگ per-دسته است.
+  isProducible   Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -1194,15 +1198,20 @@ model ExpenseAllocation {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // فرمول — قالب قابل استفادهٔ مجدد. **اختیاری** است؛ تولید موردی بدون فرمول باید ممکن باشد.
+// بازطراحی ۱۴۰۵/۰۶/۱۹ (سعید): فرمول یک سند مستقل و نام‌دار نیست — ویژگی خودِ محصول
+// است، دقیقاً مثل بارکد. هر محصول حداکثر **یک** ترکیب دارد؛ کاربر اسمی برایش
+// نمی‌گذارد، فقط ورودی‌ها را مشخص می‌کند. به همین دلیل `name` اختیاری شد (فقط برای
+// ممیزی/گزارش داخلی، در UI دیده نمی‌شود) و یکتایی از روی نام به `outputProductId`
+// منتقل شد. `isActive` هم حذف شد: با یکتایی روی محصول، دیگر معنایی «فرمول
+// جایگزین غیرفعال» وجود ندارد — ویرایش همیشه در-جا انجام می‌شود.
 model Recipe {
   id              String   @id @default(uuid())
   organizationId  String
   organization    Organization @relation(fields: [organizationId], references: [id])
-  name            String   // «سه‌شیره ۹۰۰ گرمی» / «روغن زرد از کره»
+  name            String?  // اختیاری — دیگر در UI گرفته نمی‌شود
   outputProductId String
   outputProduct   Product  @relation("RecipeOutputProduct", fields: [outputProductId], references: [id])
-  outputQty       Int      // خروجی استاندارد این فرمول
-  isActive        Boolean  @default(true)
+  outputQty       Int      // خروجی استاندارد این ترکیب
   note            String?
   createdById     String
   createdBy       User     @relation(fields: [createdById], references: [id])
@@ -1212,9 +1221,8 @@ model Recipe {
   inputs           RecipeInput[]
   productionOrders ProductionOrder[]
 
-  @@unique([organizationId, name])
+  @@unique([organizationId, outputProductId])
   @@index([organizationId])
-  @@index([outputProductId])
 }
 
 model RecipeInput {

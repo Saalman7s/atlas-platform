@@ -1,8 +1,8 @@
-// فاز ۱۷ گام ۳ — خواندن/ویرایش/حذف یک فرمول.
+// بازطراحی ۱۴۰۵/۰۶/۱۹ — خواندن/ویرایش/حذف ترکیب یک محصول.
 //
-// ⚠️ برخلاف سند تولید، فرمول **همیشه** قابل ویرایش است: فرمول یک قالب است، نه یک سند
-// مالی. ویرایشش هیچ سند تولیدِ گذشته‌ای را عوض نمی‌کند، چون `ProductionInput` مقدار و
-// بها را در لحظهٔ خودش **اسنپ‌شات** گرفته و به فرمول ارجاع زنده ندارد.
+// ⚠️ برخلاف سند تولید، ترکیب **همیشه** قابل ویرایش است: قالب است، نه سند مالی.
+// ویرایشش هیچ سند تولیدِ گذشته‌ای را عوض نمی‌کند، چون `ProductionInput` مقدار و بها را
+// در لحظهٔ خودش **اسنپ‌شات** گرفته و به ترکیب ارجاع زنده ندارد.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
@@ -24,7 +24,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     where: { id, organizationId },
     include: RECIPE_INCLUDE,
   })
-  if (!recipe) return jsonError('فرمول یافت نشد', 404)
+  if (!recipe) return jsonError('ترکیب یافت نشد', 404)
 
   return NextResponse.json({ success: true, data: recipe })
 }
@@ -43,7 +43,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     where: { id, organizationId },
     select: { id: true, outputProductId: true },
   })
-  if (!existing) return jsonError('فرمول یافت نشد', 404)
+  if (!existing) return jsonError('ترکیب یافت نشد', 404)
 
   let body: unknown
   try {
@@ -74,15 +74,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const effectiveOutputProductId = data.outputProductId ?? existing.outputProductId
   if (data.inputs?.some((i) => i.productId === effectiveOutputProductId)) {
-    return jsonError('کالای خروجی نمی‌تواند هم‌زمان ورودی همان فرمول باشد', 422)
-  }
-
-  if (data.name) {
-    const duplicate = await db.recipe.findFirst({
-      where: { organizationId, name: data.name, id: { not: id } },
-      select: { id: true },
-    })
-    if (duplicate) return jsonError('فرمولی با این نام از قبل هست', 409)
+    return jsonError('کالای خروجی نمی‌تواند هم‌زمان ورودی همان ترکیب باشد', 422)
   }
 
   // فیچر «واحد واقعی اندازه‌گیری»: مقدارها نسبت به واحد نمایش خودِ هر کالا هستند.
@@ -122,10 +114,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return tx.recipe.update({
       where: { id },
       data: {
-        ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.outputProductId ? { outputProductId: data.outputProductId } : {}),
         ...(outputQtyBase !== undefined ? { outputQty: outputQtyBase } : {}),
-        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
         ...(data.note !== undefined ? { note: data.note?.trim() || null } : {}),
         ...(convertedInputs ? { inputs: { create: convertedInputs } } : {}),
       },
@@ -150,14 +140,14 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     where: { id, organizationId },
     select: { id: true, _count: { select: { productionOrders: true } } },
   })
-  if (!existing) return jsonError('فرمول یافت نشد', 404)
+  if (!existing) return jsonError('ترکیب یافت نشد', 404)
 
-  // ⚠️ فرمولی که سند تولید به آن ارجاع دارد حذف نمی‌شود، **غیرفعال** می‌شود. حذفش
-  // `ProductionOrder.recipeId` را به null می‌برد (onDelete: SetNull) و آن‌وقت دیگر
-  // معلوم نیست آن تولید با چه قالبی انجام شده — یک اطلاعات تاریخی که برگشت‌پذیر نیست.
+  // ⚠️ ترکیبی که سند تولید به آن ارجاع دارد حذف نمی‌شود. حذفش `ProductionOrder.recipeId`
+  // را به null می‌برد (onDelete: SetNull) و آن‌وقت دیگر معلوم نیست آن تولید با چه
+  // ترکیبی انجام شده — یک اطلاعات تاریخی که برگشت‌پذیر نیست. به‌جای حذف، PATCH کنید.
   if (existing._count.productionOrders > 0) {
     return jsonError(
-      'این فرمول در سند تولید استفاده شده و حذف نمی‌شود — به‌جایش غیرفعالش کنید',
+      'این ترکیب در سند تولید استفاده شده و حذف نمی‌شود — می‌توانید آن را ویرایش کنید',
       409,
     )
   }

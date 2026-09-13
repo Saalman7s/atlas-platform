@@ -52,12 +52,12 @@ export const recipeInputSchema = z.object({
 })
 
 export const recipeCreateSchema = z.object({
-  name: z.string().trim().min(1, 'نام فرمول الزامی است').max(160, 'نام فرمول بیش از حد بلند است'),
+  // بازطراحی ۱۴۰۵/۰۶/۱۹: کاربر دیگر اسمی نمی‌گذارد — ترکیب با نام محصول خروجی شناخته
+  // می‌شود. `name` فقط برای ممیزی داخلی نگه داشته شد.
   outputProductId: z.string().min(1, 'کالای خروجی الزامی است'),
   outputQty: z.number().positive('مقدار خروجی استاندارد باید بزرگ‌تر از صفر باشد'),
-  isActive: z.boolean().optional(),
   note: z.string().trim().nullable().optional(),
-  inputs: z.array(recipeInputSchema).min(1, 'فرمول باید حداقل یک ورودی داشته باشد'),
+  inputs: z.array(recipeInputSchema).min(1, 'ترکیب باید حداقل یک ورودی داشته باشد'),
 })
 
 export const recipeUpdateSchema = recipeCreateSchema.partial()

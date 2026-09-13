@@ -80,9 +80,16 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         // «آخرین قیمت خرید» کالا. سود ناخالص لحظه‌ای سر صندوق از همین عدد می‌آید
         // (اسنپ‌شات InvoiceItem.purchaseUnitCost)؛ بدون این، ورود کالا از مسیر فاکتور
         // خرید هیچ اثری روی عدد صندوق نداشت و فقط مسیر import PDF به‌روزش می‌کرد.
+        //
+        // ⚠️ بخش د (بازطراحی ۱۴۰۵/۰۶/۱۹): `currentUnitCost` هم همین‌جا نوشته می‌شود.
+        // قبلاً فقط `import/pdf/[id]/confirm` و `production-orders/[id]/confirm` این
+        // ستون را می‌نوشتند و این مسیر ننوشته بود — `resolveCostBasis` با `??` به
+        // `purchasePrice` برمی‌گشت پس چیزی نمی‌شکست، ولی دو منبع حقیقت نیمه‌پر می‌ماند.
+        // این‌جا خودِ فاکتور خرید دقیقاً `landedUnitCost` را هم به‌عنوان تمام‌شده می‌داند
+        // (حمل و هزینهٔ جانبی هنوز سرشکن نشده، پس در همین لحظه هر دو عدد یکی‌اند).
         await tx.product.update({
           where: { id: item.productId },
-          data: { purchasePrice: item.landedUnitCost },
+          data: { purchasePrice: item.landedUnitCost, currentUnitCost: item.landedUnitCost },
         })
       }
 

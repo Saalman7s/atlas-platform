@@ -8,7 +8,7 @@
 // تا ناوردای `total === Σ netAmount` نشکند).
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { JalaliDatePicker } from '@atlas/persian-date'
 import {
@@ -20,7 +20,6 @@ import {
   Input,
   KeenIcon,
   Label,
-  ScrollArea,
   Select,
   SelectContent,
   SelectItem,
@@ -28,12 +27,12 @@ import {
   SelectValue,
   Textarea,
 } from '@atlas/ui'
-import { apiFetch } from '@/lib/api-fetch'
 import {
   ExpenseLinesEditor,
   type ExpenseLineDraft,
   type ProductCostStage,
 } from '@/components/expense-lines-editor'
+import { ProductSearchCombobox, type ProductSearchHit } from '@/components/product-search-combobox'
 import { formatToman, parseTomanInput } from '../../products/lib/format'
 import { QuantityInput } from '@/components/quantity-input'
 import { fromBaseQty, getUnit, validateQtyPrecision } from '@/lib/units/catalog'
@@ -56,12 +55,7 @@ interface DraftItem {
   discountAmount: number
 }
 
-interface ProductHit {
-  id: string
-  name: string
-  sku: string
-  unit: string | null
-  unitCode: string | null
+interface ProductHit extends ProductSearchHit {
   price: number | null
 }
 
@@ -112,34 +106,8 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
 
   // ─── جست‌وجوی کالا ─────────────────────────────────────────────────────────
   // از همان `/api/pos/product-search` صندوق استفاده می‌شود، نه یک مسیر دوم — همان
-  // نرمال‌سازی نام/SKU/بارکد فارسی، بدون کپی دوباره.
-  const [productQuery, setProductQuery] = useState('')
-  const [hits, setHits] = useState<ProductHit[]>([])
-  const searchRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    const q = productQuery.trim()
-    if (q.length < 2) {
-      setHits([])
-      return
-    }
-    let cancelled = false
-    const timer = setTimeout(async () => {
-      try {
-        const res = await apiFetch<{ success: true; data: ProductHit[] }>(
-          `/api/pos/product-search?q=${encodeURIComponent(q)}`,
-        )
-        if (!cancelled) setHits(res.data.slice(0, 20))
-      } catch {
-        if (!cancelled) setHits([])
-      }
-    }, 250)
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [productQuery])
-
+  // نرمال‌سازی نام/SKU/بارکد فارسی، بدون کپی دوباره. کامپوننت جست‌وجو مشترک است
+  // (`ProductSearchCombobox`) و بین این فرم، سند تولید و ترکیب محصول یکدست شده.
   function addProduct(hit: ProductHit) {
     setItems((prev) => {
       // همان کالا دو بار: تعدادش زیاد می‌شود، ردیف تکراری ساخته نمی‌شود — وگرنه سرشکن
@@ -156,18 +124,15 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
           key: `${hit.id}-${Date.now()}`,
           productId: hit.id,
           productName: hit.name,
-          productSku: hit.sku,
-          unit: hit.unit,
-          unitCode: hit.unitCode,
+          productSku: hit.sku ?? '',
+          unit: hit.unit ?? null,
+          unitCode: hit.unitCode ?? null,
           qty: 1,
           unitPrice: hit.price ?? 0,
           discountAmount: 0,
         },
       ]
     })
-    setProductQuery('')
-    setHits([])
-    searchRef.current?.focus()
   }
 
   function patchItem(key: string, patch: Partial<DraftItem>) {
@@ -302,33 +267,11 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
         <Card>
           <CardHeader><CardTitle>اقلام</CardTitle></CardHeader>
           <CardContent className="space-y-4 pb-5">
-            <div className="relative">
-              <Input
-                ref={searchRef}
-                placeholder="جست‌وجوی کالا: نام، SKU یا بارکد"
-                value={productQuery}
-                onChange={(e) => setProductQuery(e.target.value)}
-              />
-              {hits.length > 0 && (
-                <div className="absolute z-20 mt-1 w-full rounded-md border border-border bg-popover shadow-md">
-                  <ScrollArea className="max-h-72">
-                    {hits.map((hit) => (
-                      <button
-                        key={hit.id}
-                        type="button"
-                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-start text-sm hover:bg-muted"
-                        onClick={() => addProduct(hit)}
-                      >
-                        <span className="truncate">{hit.name}</span>
-                        <span className="shrink-0 font-mono text-xs text-muted-foreground" dir="ltr">
-                          {hit.sku}
-                        </span>
-                      </button>
-                    ))}
-                  </ScrollArea>
-                </div>
-              )}
-            </div>
+            <ProductSearchCombobox<ProductHit>
+              endpoint="/api/pos/product-search"
+              onSelect={addProduct}
+              placeholder="جست‌وجوی کالا: نام، SKU یا بارکد"
+            />
 
             {items.length === 0 ? (
               <p className="text-sm text-muted-foreground py-4 text-center">
