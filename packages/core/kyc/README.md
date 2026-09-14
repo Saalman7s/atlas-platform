@@ -123,6 +123,8 @@ toJalaliBirthDate(date: string | Date): string       // Date میلادی (Asia/
 
 personNameMatches(a: string, b: string): boolean     // برابری کامل، بدون substring/fuzzy؛ ترتیب نام/خانوادگی بی‌اهمیت
 splitCombinedName(combined: string): { firstName: string; lastName: string } | null  // «خانوادگی / نام» فایل لیست
+
+toLatinDigits(text: string): string                  // ارقام فارسی/عربی → لاتین (بقیهٔ متن دست‌نخورده)
 ```
 
 ## `scripts/smoke.ts`
