@@ -111,6 +111,8 @@ temporary/
 # Repo Data — not need for others
 # ===========================
 *.xlsx
+# استثنا: فایل‌های ساختگی تست ورود لیست کارکنان (بدون دادهٔ شخصی — scripts/fixtures/roster/generate.ts)
+!apps/etebar/scripts/fixtures/roster/*.xlsx
 
 # ===========================
 # Temporary / Test files

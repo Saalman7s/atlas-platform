@@ -117,5 +117,172 @@
       "noDataAvailable": "No data available"
     },
     "loading": "Loading..."
+  },
+  "auth": {
+    "login": {
+      "absent": {
+        "title": "Sign-in is not available",
+        "withDate": "According to the latest staff list (dated {{date}}), you are marked \"absent\". You will be able to sign in once this is resolved in the next list.",
+        "withoutDate": "According to the latest staff list, you are marked \"absent\". You will be able to sign in once this is resolved in the next list."
+      }
+    }
+  },
+  "personnel": {
+    "roster": {
+      "cardTitle": "Staff list & attendance",
+      "label": "List",
+      "listDate": "List date",
+      "status": {
+        "PERMANENT": "Permanent",
+        "DIRECT_CONTRACT": "Direct contract",
+        "CONTRACTOR": "Contractor",
+        "REMOVED": "Removed from list",
+        "NOT_LISTED": "Not listed"
+      }
+    },
+    "attendance": {
+      "label": "Attendance",
+      "status": {
+        "PRESENT": "Present",
+        "ABSENT": "Absent",
+        "ON_MISSION": "On mission"
+      },
+      "listDate": "Absence list date"
+    }
+  },
+  "rosterImport": {
+    "title": "Staff list & attendance import",
+    "subtitle": "Permanent, direct-contract, contractor lists and the absence sheet — each new list replaces the previous one",
+    "openButton": "Import staff list",
+    "historyButton": "Staff list import history",
+    "steps": {
+      "upload": "Choose file",
+      "sheets": "Sheets & column mapping",
+      "preview": "Preview",
+      "done": "Result"
+    },
+    "upload": {
+      "cardTitle": "Staff list Excel file",
+      "hint": "Each sheet can be one of the lists. The type and date of each sheet are suggested from its name and can be changed before importing. The absence sheet is always applied after the lists.",
+      "read": "Read file",
+      "reading": "Reading...",
+      "readError": "Could not read the file"
+    },
+    "sheets": {
+      "cardTitle": "Sheets",
+      "rows": "{{count}} rows",
+      "listType": "List type",
+      "listDate": "List date (YYYY/MM/DD)",
+      "ignore": "Ignore",
+      "headerRow": "Header row",
+      "mapping": "Column mapping",
+      "column": "Column {{index}}",
+      "unnamedColumn": "(unnamed)",
+      "notMapped": "— not mapped —",
+      "sample": "Sample",
+      "preview": "Preview"
+    },
+    "listTypes": {
+      "PERMANENT": "Permanent staff",
+      "DIRECT_CONTRACT": "Direct labour contract",
+      "CONTRACTOR": "Contractor staff",
+      "ATTENDANCE": "Absence sheet"
+    },
+    "fields": {
+      "personnelCode": "Personnel code",
+      "nationalCode": "National code",
+      "fullName": "Full name (\"last / first\")",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "position": "Job title",
+      "contractorName": "Contract title",
+      "contractorContractNo": "Contract number",
+      "attendance": "Status (absent / on mission)"
+    },
+    "configErrors": {
+      "NO_ACTIVE_SHEET": "Select at least one sheet to import",
+      "DUPLICATE_LIST_TYPE": "Each list type can have only one sheet",
+      "INVALID_LIST_DATE": "List date is not valid (e.g. 1405/06/11)",
+      "SHEET_NOT_FOUND": "Sheet not found in the file",
+      "NAME_COLUMN_REQUIRED": "A name column (combined, or separate first and last name) is required",
+      "IDENTIFIER_COLUMN_REQUIRED": "A personnel code or national code column is required",
+      "PERSONNEL_CODE_COLUMN_REQUIRED": "A personnel code column is required",
+      "ATTENDANCE_COLUMN_REQUIRED": "A status column is required"
+    },
+    "preview": {
+      "cardTitle": "Preview — nothing has been saved yet",
+      "order": "Execution order",
+      "created": "New",
+      "updated": "Updated",
+      "removed": "Removed from list",
+      "errors": "Errors",
+      "warnings": "Warnings",
+      "unmatched": "No record",
+      "absent": "Absent",
+      "onMission": "On mission",
+      "resetToPresent": "Back to present",
+      "totalRows": "Rows",
+      "removalAlarmTitle": "Warning: more than 10% removed",
+      "removalAlarm": "Importing sheet \"{{sheet}}\" marks {{removed}} of the {{listed}} people currently on this list as \"removed from list\". If the sheet or list type is wrong, do not continue.",
+      "attendanceNote": "Attendance of all personnel in the organization is reset to \"present\" and only the people in this sheet become \"absent\" or \"on mission\". Absent people are signed out immediately.",
+      "problemRows": "Report rows",
+      "noProblems": "No problem rows",
+      "downloadReport": "Download report",
+      "back": "Back",
+      "commit": "Confirm and import",
+      "committing": "Importing...",
+      "moreRows": "and {{count}} more rows (in the report file)"
+    },
+    "done": {
+      "cardTitle": "Import completed",
+      "summary": "Sheet \"{{sheet}}\" imported",
+      "another": "Import another file",
+      "toHistory": "History",
+      "toPersonnel": "Personnel list"
+    },
+    "report": {
+      "headers": {
+        "sheetName": "Sheet",
+        "row": "Row",
+        "severity": "Severity",
+        "kind": "Type",
+        "personnelCode": "Personnel code",
+        "nationalCode": "National code",
+        "name": "Name",
+        "value": "Value"
+      },
+      "severity": {
+        "error": "Error",
+        "warning": "Warning",
+        "info": "Info"
+      },
+      "kinds": {
+        "NAME_INVALID": "Invalid name — row not applied",
+        "INVALID_NATIONAL_CODE": "Invalid national code — saved with an empty national code",
+        "MISSING_NATIONAL_CODE": "No national code",
+        "MISSING_PERSONNEL_CODE": "No personnel code — row not applied",
+        "DUPLICATE_IN_FILE": "Duplicate in file — row not applied",
+        "CODE_CONFLICT": "National code and personnel code match two different records — row not applied",
+        "CODE_NOT_FILLED": "Code belongs to another person — not filled",
+        "DELETED_RECORD": "Code belongs to a deleted person — row not applied",
+        "AMBIGUOUS_NAME": "Name matches several records — a new record was created",
+        "NAME_NOT_UPDATED_VERIFIED": "Name of an identity-verified record was not overwritten",
+        "OVERLAP": "Overlap — already on a higher-priority list",
+        "UNKNOWN_ATTENDANCE": "Unknown status — row not applied",
+        "UNMATCHED": "Personnel code without a record",
+        "REMOVED": "Removed from list"
+      }
+    },
+    "history": {
+      "title": "Staff list import history",
+      "empty": "No list has been imported yet",
+      "createdAt": "Imported at",
+      "listType": "Type",
+      "listDate": "List date",
+      "file": "File / sheet",
+      "importedBy": "Imported by",
+      "counts": "New / updated / removed / unmatched / errors",
+      "report": "Report"
+    }
   }
 }

@@ -11,7 +11,10 @@ export function middleware(req: NextRequest) {
   const isApiAuth = pathname.startsWith("/api/auth")
   const isApiHealth = pathname.startsWith("/api/health")
 
-  if (isAuthPage && isLoggedIn) return NextResponse.redirect(new URL("/dashboard", req.nextUrl))
+  // `/login?reason=…` (مثلاً absent از dashboard/layout.tsx) با session باز هم باید باز شود تا
+  // صفحهٔ لاگین signOut کند و پیام را نشان دهد — وگرنه redirect حلقه‌ای به داشبورد می‌شود
+  const isForcedLogout = pathname.startsWith("/login") && req.nextUrl.searchParams.has("reason")
+  if (isAuthPage && isLoggedIn && !isForcedLogout) return NextResponse.redirect(new URL("/dashboard", req.nextUrl))
   if (isDashboard && !isLoggedIn) return NextResponse.redirect(new URL("/login", req.nextUrl))
   if (isApiRoute && !isApiAuth && !isApiHealth && !isLoggedIn)
     return new NextResponse(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } })

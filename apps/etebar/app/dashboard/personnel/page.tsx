@@ -12,6 +12,8 @@ import { Container } from '@atlas/ui'
 import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 import { PersonnelFilters } from './_components/personnel-filters'
 import { PersonnelCards } from './_components/personnel-cards'
+import { RosterImportActions } from './_components/roster-import-actions'
+import { ROSTER_IMPORT_ROLES } from '@/lib/personnel/roster-import/server'
 
 export const metadata = { title: 'لیست پرسنل | سامانه مدیریت اعتبارات' }
 
@@ -77,6 +79,7 @@ export default async function PersonnelPage() {
               <KeenIcon icon="file-down" className="me-2 text-sm" />
               خروجی اکسل
             </Button>
+            {ROSTER_IMPORT_ROLES.includes(user.role) && <RosterImportActions />}
             <Link href="/dashboard/personnel/bulk-import">
               <Button variant="secondary" size="sm">
                 <KeenIcon icon="file-up" className="me-2 text-sm" />

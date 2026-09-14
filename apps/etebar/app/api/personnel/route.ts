@@ -6,6 +6,7 @@ import { buildPersonFieldsOr, mergeSearchOr } from '@/lib/search/prisma-search'
 import { PersonnelStatus, EmploymentType } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
+import { attendanceFilterWhere, rosterFilterWhere } from '@/lib/personnel/roster-display'
 
 function serializePersonnel(item: {
   monthlyLimit: { toString(): string }
@@ -39,6 +40,8 @@ export async function GET(req: NextRequest) {
   const status = req.nextUrl.searchParams.get('status') ?? ''
   const department = req.nextUrl.searchParams.get('department') ?? ''
   const employmentType = req.nextUrl.searchParams.get('employmentType') ?? ''
+  const roster = req.nextUrl.searchParams.get('roster')
+  const attendance = req.nextUrl.searchParams.get('attendance')
 
   const where = {
     ...(organizationId ? { organizationId } : {}),
@@ -47,6 +50,8 @@ export async function GET(req: NextRequest) {
     ...(status && Object.values(PersonnelStatus).includes(status as PersonnelStatus) ? { status: status as PersonnelStatus } : {}),
     ...(department ? { department: { contains: department, mode: 'insensitive' as const } } : {}),
     ...(employmentType && Object.values(EmploymentType).includes(employmentType as EmploymentType) ? { employmentType: employmentType as EmploymentType } : {}),
+    ...rosterFilterWhere(roster),
+    ...attendanceFilterWhere(attendance),
   }
 
   const [items, total] = await Promise.all([

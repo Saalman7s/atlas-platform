@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError } from '@/lib/api-helpers'
 import { identifyPhoneSchema } from '@/lib/validations/personnel-auth'
+import { getSignInBlock } from '@/lib/personnel/attendance'
 
 /**
  * POST /api/auth/identify
@@ -16,7 +17,7 @@ export async function POST(req: NextRequest) {
 
   const { phone } = parsed.data
 
-  const user = await db.user.findFirst({ where: { phone }, select: { isActive: true, password: true } })
+  const user = await db.user.findFirst({ where: { phone }, select: { id: true, role: true, isActive: true, password: true } })
 
   if (!user) {
     return NextResponse.json({ success: true, exists: false })
@@ -24,6 +25,9 @@ export async function POST(req: NextRequest) {
   if (!user.isActive) {
     return jsonError('حساب کاربری غیرفعال است — با مدیریت تماس بگیرید', 403)
   }
+  // قبل از اینکه فرانت OTP بفرستد — پیامک برای ورودی که canSignIn رد می‌کند هزینه نشود
+  const block = await getSignInBlock(user)
+  if (block) return NextResponse.json({ success: false, error: block.message, reason: block.reason }, { status: block.code })
 
   return NextResponse.json({ success: true, exists: true, hasPassword: !!user.password })
 }
