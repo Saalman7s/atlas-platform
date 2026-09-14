@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
 import { getMissingProfileFields, isProfileComplete } from '@/lib/utils/personnel-profile'
+import { getIdentityStatus, isIdentityCurrent } from '@/lib/identity/status'
+import { getShareEligibility } from '@/lib/personnel/share-eligibility'
 import { normalizePersianText } from '@atlas/excel-import'
 
 async function findSelfPersonnel(userPhone: string | null | undefined, userEmail: string | null | undefined) {
@@ -17,7 +19,7 @@ async function findSelfPersonnel(userPhone: string | null | undefined, userEmail
   })
 }
 
-/** GET /api/personnel/me — اطلاعات پروفایل پرسنل فعلی + وضعیت تکمیل فرم عضویت */
+/** GET /api/personnel/me — اطلاعات پروفایل پرسنل فعلی + وضعیت تکمیل فرم عضویت + احراز هویت */
 export async function GET() {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
@@ -44,6 +46,13 @@ export async function GET() {
       nationalCardImageUrl: personnel.nationalCardImageUrl,
       profileComplete: isProfileComplete(personnel),
       missingFields: getMissingProfileFields(personnel),
+      identityStatus: getIdentityStatus(personnel),
+      identityVerifiedAt: personnel.identityVerifiedAt,
+      mobileVerifiedAt: personnel.mobileVerifiedAt,
+      identityReviewStatus: personnel.identityReviewStatus,
+      rosterStatus: personnel.rosterStatus,
+      attendanceStatus: personnel.attendanceStatus,
+      shareEligibility: await getShareEligibility(personnel),
     },
   })
 }
@@ -64,7 +73,11 @@ const updateSchema = z.object({
   nationalCardImageUrl: z.string().min(1).optional().nullable(),
 })
 
-/** PATCH /api/personnel/me — تکمیل/ویرایش فیلدهای فرم عضویت توسط خود پرسنل */
+/**
+ * PATCH /api/personnel/me — تکمیل/ویرایش فیلدهای فرم عضویت توسط خود پرسنل.
+ * اگر تاریخ تولد از قبل با ثبت احوال تأیید شده، تغییرش را رد می‌کنیم — فقط مدیر می‌تواند
+ * بعد از هشدار باطل‌شدن احراز عوضش کند (IDENTITY_VERIFICATION.md §۷.۵).
+ */
 export async function PATCH(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
@@ -74,6 +87,14 @@ export async function PATCH(req: NextRequest) {
 
   const parsed = updateSchema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
+
+  if (
+    parsed.data.birthDate !== undefined &&
+    parsed.data.birthDate?.getTime() !== personnel.birthDate?.getTime() &&
+    isIdentityCurrent(personnel)
+  ) {
+    return jsonError('پس از احراز هویت، تاریخ تولد را فقط مدیر می‌تواند تغییر دهد', 409)
+  }
 
   const updated = await db.personnel.update({
     where: { id: personnel.id },

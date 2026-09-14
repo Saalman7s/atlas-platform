@@ -1,21 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { jsonError } from '@/lib/api-helpers'
+import { clientIp, jsonError } from '@/lib/api-helpers'
 import { retiredPersonnelCreateSchema } from '@/lib/validations/personnel-auth'
 import { sendOTP } from '@/lib/otp'
+import { getIdentityModeRegistration } from '@/lib/identity/settings'
+import { verifyPersonnel } from '@/lib/identity/verify-personnel'
+import { identityOutcomeMessage } from '@/lib/identity/messages'
 
 /**
  * POST /api/auth/personnel/retired/create
  * مرحله‌ی ۱ ثبت‌نام پرسنل بازنشسته: برخلاف پرسنل شاغل، رکورد Personnel از
- * قبل (import) وجود نداره — همین‌جا با اطلاعات خودِ فرد ساخته می‌شه، بعد
- * OTP ارسال می‌شه. رمز عبور و اتصال User در مرحله‌ی بعد (register) انجام می‌شه.
+ * قبل (import) وجود نداره — احراز هویت زحل *قبل* از ساخت/به‌روزرسانی رکورد انجام می‌شود
+ * (IDENTITY_VERIFICATION.md §۷.۴؛ در `enforce` تا `VERIFIED` نشود رکوردی ساخته نمی‌شود)،
+ * بعد OTP ارسال می‌شه. رمز عبور و اتصال User در مرحله‌ی بعد (register) انجام می‌شه.
  */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null)
   const parsed = retiredPersonnelCreateSchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
-  const { firstName, lastName, nationalCode, mobile } = parsed.data
+  const { firstName, lastName, nationalCode, mobile, birthDate, consent } = parsed.data
   const personnelCode = parsed.data.personnelCode || null
 
   const existingByMobile = await db.personnel.findFirst({ where: { mobile, deletedAt: null } })
@@ -53,6 +57,34 @@ export async function POST(req: NextRequest) {
 
   const organization = await db.organization.findFirst({ select: { id: true, name: true } })
   if (!organization) return jsonError('سازمانی در سامانه یافت نشد — با پشتیبانی تماس بگیرید', 500)
+
+  const mode = await getIdentityModeRegistration()
+  let identityVerified = false
+
+  if (mode !== 'off') {
+    const outcome = await verifyPersonnel({
+      context: 'REGISTER_RETIRED',
+      mode,
+      personnelId: existingByMobile?.id ?? null,
+      organizationId: organization.id,
+      actorUserId: null,
+      ipAddress: clientIp(req),
+      consent,
+      nationalCode,
+      mobile,
+      birthDate,
+      // با نام ورودی کاربر — رکورد رسمی از پیش نیست تا با آن تطبیق داد (§۷.۴)
+      recordFirstName: firstName,
+      recordLastName: lastName,
+      rateLimit: true,
+    })
+    identityVerified = outcome.code === 'VERIFIED'
+
+    if (mode === 'enforce' && !identityVerified) {
+      const { message, httpStatus } = identityOutcomeMessage(outcome)
+      return NextResponse.json({ success: false, error: outcome.code, message }, { status: httpStatus })
+    }
+  }
 
   const personnel = existingByMobile
     ? await db.personnel.update({

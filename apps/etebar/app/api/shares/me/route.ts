@@ -3,8 +3,10 @@ import { db } from '@/lib/db'
 import { jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
 import { getMaxPurchasableShares, SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
 import { getMissingProfileFields, isProfileComplete } from '@/lib/utils/personnel-profile'
+import { getShareEligibility } from '@/lib/personnel/share-eligibility'
+import { SHARE_ELIGIBILITY_MESSAGES } from '@/lib/personnel/share-eligibility-messages'
 
-/** GET /api/shares/me — اطلاعات سهام کاربر لاگین‌کرده (پرسنل) */
+/** GET /api/shares/me — اطلاعات سهام کاربر لاگین‌کرده (پرسنل) + مجاز بودن خرید (IDENTITY_VERIFICATION.md §۶.۳) */
 export async function GET() {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
@@ -27,6 +29,7 @@ export async function GET() {
 
   const quantity = share?.quantity ?? 0
   const maxPurchasable = getMaxPurchasableShares(quantity)
+  const eligibility = await getShareEligibility(personnel)
 
   return NextResponse.json({
     success: true,
@@ -39,6 +42,9 @@ export async function GET() {
       maxPurchasable,
       profileComplete: isProfileComplete(personnel),
       missingProfileFields: getMissingProfileFields(personnel),
+      shareEligibility: eligibility.ok
+        ? { ok: true as const }
+        : { ok: false as const, reason: eligibility.reason, message: SHARE_ELIGIBILITY_MESSAGES[eligibility.reason] },
       purchases: (share?.purchases ?? []).map((p) => ({
         id: p.id,
         quantity: p.quantity,

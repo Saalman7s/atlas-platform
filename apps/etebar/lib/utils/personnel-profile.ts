@@ -18,7 +18,7 @@ export const PROFILE_REQUIRED_FIELDS = {
 
 export type ProfileRequiredField = keyof typeof PROFILE_REQUIRED_FIELDS
 
-type ProfileSubset = Partial<Record<ProfileRequiredField, unknown>>
+export type ProfileSubset = Partial<Record<ProfileRequiredField, unknown>>
 
 /** فیلدهای الزامی خالی این پرسنل را برمی‌گرداند (برچسب فارسی، برای نمایش به کاربر) */
 export function getMissingProfileFields(personnel: ProfileSubset): string[] {

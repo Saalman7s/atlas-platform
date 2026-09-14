@@ -124,6 +124,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
   }
 
-  const updated = await db.personnel.update({ where: { id }, data: updateData })
+  // اگر مدیر موبایل پرسنل متصل به حساب کاربری را عوض کند، User.phone هم هم‌زمان عوض شود —
+  // وگرنه کاربر با شمارهٔ جدید نمی‌تواند وارد شود (باگ پنهان قبلی؛ IDENTITY_VERIFICATION.md §۷.۶).
+  // احراز هویت این رکورد به‌طور خودکار «تأییدنشده» می‌شود چون isIdentityCurrent/isMobileCurrent
+  // snapshot را با مقدار تازهٔ رکورد مقایسه می‌کنند — نیازی به ریست دستی نیست.
+  const newMobile = typeof updateData.mobile === 'string' ? updateData.mobile : undefined
+  const mobileChanged = newMobile !== undefined && newMobile !== item.mobile
+
+  const updated = await db.$transaction(async (tx) => {
+    const result = await tx.personnel.update({ where: { id }, data: updateData })
+    if (mobileChanged && item.userId) {
+      await tx.user.update({ where: { id: item.userId }, data: { phone: newMobile } })
+    }
+    return result
+  })
   return NextResponse.json({ success: true, data: serialize(updated) })
 }
