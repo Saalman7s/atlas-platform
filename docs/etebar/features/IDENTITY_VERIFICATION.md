@@ -1,7 +1,7 @@
 # احراز هویت پرسنل با زحل (ثبت احوال + شاهکار) + لیست کارکنان و غیبت
 
 **تاریخ ایجاد:** ۱۴۰۵/۰۶/۲۲
-**وضعیت:** فاز ۱ (پکیج‌های هسته)، فاز ۲ (دیتابیس اعتبار) و فاز ۳ (ورود لیست کارکنان و غیبت + گیت غیبت در ورود) پیاده‌سازی و تأیید شدند — چک‌لیست بخش ۹. فازهای ۴ به بعد (سرور احراز هویت، UI احراز، استقرار) هنوز باقی‌اند.
+**وضعیت:** فاز ۱ (پکیج‌های هسته)، فاز ۲ (دیتابیس اعتبار)، فاز ۳ (ورود لیست کارکنان و غیبت + گیت غیبت در ورود) و فاز ۴ (سرور احراز هویت) پیاده‌سازی و تأیید شدند — چک‌لیست بخش ۹. فازهای ۵ به بعد (UI احراز، تست کامل، استقرار) هنوز باقی‌اند.
 **اولویت:** بالا (الزام اتاق تعاون)
 **مصرف‌کنندهٔ اول:** `apps/etebar` · **مصرف‌کنندهٔ دوم (نامزد):** `apps/mizban` (پذیرش مهمان با کد ملی)
 
@@ -951,13 +951,75 @@ PERSONNEL دستی متصل به رکوردهای فایل ساختگی) — د�
   رندر نمی‌شود) اضافه شد.
 
 ### فاز ۴ — سرور احراز هویت
-- [ ] اتصال پکیج (سه جا + `pnpm install` روی هاست) + env در `.env*.example` و compose
-- [ ] `lib/identity/*` + `lib/personnel/share-eligibility.ts`
-- [ ] `verify`، `send-otp`، `register` (شاغل) + `retired/create`، `retired/register`
-- [ ] `GET/PATCH /api/personnel/me` + `me/identity/verify` + `me/mobile-change/{start,confirm}`
-- [ ] `POST /api/shares/purchase` + `GET /api/shares/me`
-- [ ] `personnel/[id]/identity/{verify,accept-registry}` + هم‌گام‌سازی `User.phone` در PATCH مدیر
-- [ ] notification مدیر برای خطاهای پیکربندی
+- [x] اتصال پکیج (سه جا، از فاز ۱ برقرار بود) + env در `.env*.example` و compose
+- [x] `lib/identity/*` + `lib/personnel/share-eligibility.ts`
+- [x] `verify`، `send-otp`، `register` (شاغل) + `retired/create`، `retired/register`
+- [x] `GET/PATCH /api/personnel/me` + `me/identity/verify` + `me/mobile-change/{start,confirm}`
+- [x] `POST /api/shares/purchase` + `GET /api/shares/me`
+- [x] `personnel/[id]/identity/{verify,accept-registry}` + هم‌گام‌سازی `User.phone` در PATCH مدیر
+- [x] notification مدیر برای خطاهای پیکربندی
+
+**ساختار واقعی (۱۴۰۵/۰۶/۲۳، فاز ۴):**
+
+```
+apps/etebar/lib/identity/
+├── provider.ts             getKycProvider() — singleton، الگوی lib/sms.ts؛ ETEBAR_KYC_PROVIDER=mock صریح، وگرنه zohal
+├── settings.ts              getIdentityModeRegistration/SharePurchase · getRosterEnforceSharePurchase · IDENTITY_ADMIN_ROLES
+├── status.ts                isIdentityCurrent · isMobileCurrent · getIdentityStatus (+ status.spec.ts)
+├── decide.ts                decideIdentity (خالص) → IdentityOutcome (+ decide.spec.ts)
+├── messages.ts               identityOutcomeMessage → پیام فارسی + httpStatus (+ messages.spec.ts)
+├── mask.ts                   maskNationalCode — فقط ۴ رقم آخر در console/لاگ
+├── notify-admin.ts           notifyAdminsOfConfigError — CONFIG_ERROR_CODES، حداکثر یکی در ساعت برای هر کد
+├── rate-limit.ts             isWithinRateLimit — pg_advisory_xact_lock روی هش کد ملی
+├── verify-personnel.ts       verifyPersonnel (orchestrator) + wasRecentlyVerified
+└── jalali-birth-date.ts      jalaliBirthDateToGregorian (+ jalali-birth-date.spec.ts)
+apps/etebar/lib/personnel/
+├── share-eligibility.ts          getShareEligibility (+ share-eligibility.spec.ts)
+└── share-eligibility-messages.ts  SHARE_ELIGIBILITY_MESSAGES
+apps/etebar/app/api/
+├── auth/personnel/{verify,register,retired/create,retired/register}/route.ts   (به‌روزشده)
+├── personnel/me/route.ts                          (GET/PATCH به‌روزشده)
+├── personnel/me/identity/verify/route.ts          (جدید)
+├── personnel/me/mobile-change/{start,confirm}/route.ts   (جدید)
+├── personnel/[id]/route.ts                        (PATCH: هم‌گام‌سازی User.phone)
+├── personnel/[id]/identity/{verify,accept-registry}/route.ts   (جدید)
+└── shares/{purchase,me}/route.ts                  (به‌روزشده — getShareEligibility)
+```
+
+تست: `pnpm --filter @atlas/etebar test` (vitest، ۹۳ تست، همه سبز) · `pnpm --filter @atlas/etebar typecheck` و `lint` سبز (۰ خطا؛ ۳۷ هشدار از پیش‌موجود بی‌ربط).
+
+**تأیید زنده در dev (۱۴۰۵/۰۶/۲۳، provider mock، `identity_mode_registration`/`identity_mode_share_purchase=enforce`، `roster_enforce_share_purchase=true`)** — روی همان «سازمان آزمایشی ورود لیست» فاز ۳:
+
+| # | نتیجه |
+|---|---|
+| 4 | ثبت‌نام شاغل (910001) مسیر موفق: `verify` دو ردیف `MATCHED` لاگ کرد؛ `register` بعد از OTP `identityVerifiedAt`/`mobileVerifiedAt` نوشت؛ `signInBlocked: null` |
+| 5 | کد ملی `0010000011`: `verify` → `MOBILE_NOT_OWNED`؛ فقط یک ردیف `MOBILE_OWNERSHIP` (ثبت احوال هرگز فراخوانی نشد) |
+| 6 | `0010000021`/`0010000038` روی رکوردهای فاز ۳ (900002/900003) با «استعلام مجدد» مدیر: `IDENTITY_NOT_MATCHED` و `IDENTITY_DECEASED`؛ `identityVerifiedAt` دست‌نخورده ماند |
+| 7 | `0010000046` (900004): `verify` → `NAME_MISMATCH` → `identityReviewStatus=NEEDS_REVIEW`؛ «اعمال نام ثبت احوال» مدیر → نام «آزمون آزمایشی‌زاده» + `RESOLVED`؛ تلاش دوبارهٔ `verify` با نام تازه → موفق **بدون ردیف `IdentityCheck` جدید** (قبلاً تأیید شده) |
+| 8 | `0010000054` (900005، مدیر) و `0010000062` (900006، ثبت‌نام): هر دو پیام «موقتاً در دسترس نیست»؛ رکورد دست‌نخورده؛ **هیچ Notification مدیری ساخته نشد** (این دو کد جزء `CONFIG_ERROR_CODES` نیستند) |
+| 9 | ۶ تلاش `verify` با یک کد ملی تازه: بعد از رسیدن مجموع ردیف‌های `IdentityCheck` آن کد ملی به ۵، تلاش‌های بعدی `RATE_LIMITED` با `SKIPPED_RATE_LIMIT` و صفر فراخوانی provider — به دلیل شمارش بر مبنای ردیف نه تلاش (انحراف زیر) این‌جا زودتر از تلاش ششم رخ داد |
+| 13 | ثبت‌نام بازنشسته: کد ملی تازه با نام مطابق fallback provider آزمایشی → موفق (`rosterStatus=NOT_LISTED`)؛ کد ملی تازهٔ دیگر با نام نامطابق → `NAME_MISMATCH`، **هیچ `Personnel`ای ساخته نشد** (چک قبل از ساخت رکورد)؛ `shares/me` رکورد موفق → `NOT_IN_LATEST_ROSTER` |
+| 14 | پرسنل «قدیمی» (910002، ثبت‌نام‌شده با `identity_mode=off`) بعد از تکمیل پروفایل: `shares/me` → `IDENTITY_UNVERIFIED`؛ `POST me/identity/verify` → موفق؛ `shares/me` → `ok:true` |
+| 15 | تلاش دوبارهٔ `me/identity/verify` با همان مقادیر: موفق، **صفر ردیف جدید** `IdentityCheck`؛ «استعلام مجدد» مدیر روی همین رکورد → ۴۰۹ «قبلاً تأیید شده» |
+| 16 | تغییر `birthDate` در `PATCH /api/personnel/me` روی پرسنل تأییدشده → ۴۰۹ |
+| 17 | تغییر `nationalCode` توسط مدیر (`PATCH /api/personnel/[id]`) روی پرسنل تأییدشده → `identityStatus` خودکار `UNVERIFIED` شد (بدون کد اضافه، فقط با محاسبهٔ `isIdentityCurrent`)؛ `shares/me` → `IDENTITY_UNVERIFIED` |
+| 18 | تغییر موبایل مسیر موفق: `start` → شاهکار موفق + OTP؛ `confirm` → `User.phone` و `Personnel.mobile` هر دو عوض شدند؛ ورود با شمارهٔ جدید کار کرد؛ `shares/me` همچنان `ok:true` |
+| 19 | `start` با شمارهٔ متعلق به کاربر دیگر → ۴۰۹؛ `start` روی پرسنل تأییدنشده → ۴۰۰ («ابتدا کد ملی باید تأیید شده باشد») |
+| 20 | مدیر موبایل پرسنل (900003) را عوض کرد → `User.phone` متصل هم هم‌زمان عوض شد؛ `identify` با شمارهٔ جدید کاربر را پیدا کرد (سپس با گیت غیبت — بی‌ربط به این تغییر — رد شد) |
+| 21 | حالت `shadow` + کد `0010000011`: `verify`/`register` موفق شدند؛ لاگ با `mode=shadow`؛ **snapshot نوشته نشد** (`identityVerifiedAt`/`mobileVerifiedAt` خالی ماندند) |
+| 22 | همهٔ حالت‌ها `off`: ثبت‌نام موفق با **صفر ردیف `IdentityCheck` جدید**؛ گیت غیبت همچنان کار کرد (به تنظیمات وابسته نیست) |
+
+**انحراف از طرح (۱۴۰۵/۰۶/۲۳، فاز ۴):**
+
+- **باگ واقعی پیدا و رفع شد در حین تست زنده:** فیلدهای `birthDate` ورودی کاربر در فرم‌های احراز هویت رشتهٔ جلالی‌اند (`YYYY/MM/DD`)، ولی `Personnel.birthDate` ستون میلادی است. کد اولیهٔ `register`، `retired/register` و `me/identity/verify` مستقیماً `new Date(birthDate)` می‌زد که `"1370/01/01"` را به‌غلط سال میلادی ۱۳۷۰ پارس می‌کرد — نتیجه: `identityVerifiedBirthDate` (رشتهٔ جلالی درست) با `toJalaliBirthDate(personnel.birthDate)` (از رقم میلادی خراب) هرگز یکی نمی‌شد و `isIdentityCurrent` همیشه `false` می‌ماند، یعنی «قبلاً تأیید شده» و گیت خرید سهم برای همه خراب بود. رفع: `lib/identity/jalali-birth-date.ts` (`jalaliBirthDateToGregorian`، با `toGregorian` از `@atlas/persian-date`) و هر سه محل اصلاح شد؛ در تست زنده (سناریوی ۱۴) با یک رکورد واقعی پیش و بعد از رفع تأیید شد.
+- **`IdentityOutcome` نوع `VERIFIED` یک فیلد اختیاری `registryPerson` هم دارد** (فراتر از جدول تایپ سند ۷.۲) — چون بدونش هیچ‌راهی برای پرکردن `fatherName اگر خالی` (بند صریح ۷.۳) در `register`/`retired/register`/`me/identity/verify` نبود؛ `decide.ts` این را روی مسیر موفق ثبت احوال هم برمی‌گرداند، نه فقط `NAME_MISMATCH`.
+- **`verifyPersonnel` خودش snapshot را روی `Personnel` نمی‌نویسد** — هر context جدا تصمیم می‌گیرد: `PROFILE`/`ADMIN`/تلاش دوبارهٔ `SHARE_PURCHASE` بلافاصله می‌نویسند (چک و اثر همان یک درخواست سرورند)؛ `REGISTER`/`REGISTER_RETIRED`/`MOBILE_CHANGE` که بین چک و اثر یک OTP فاصله می‌اندازد، endpoint بعدی با `wasRecentlyVerified` دوباره از دیتابیس می‌خواند (به کلاینت اعتماد نمی‌شود) — دقیقاً طبق تصریح سند برای `REGISTER`، به `REGISTER_RETIRED` و `MOBILE_CHANGE` هم تعمیم داده شد چون همان مشکل را دارند.
+- **`REGISTER_RETIRED`: چک `verifyPersonnel` با `personnelId: null` لاگ می‌شود** (رکورد بعد از چک ساخته می‌شود، طبق §۷.۴)، پس `wasRecentlyVerified` برای این context عمداً روی `personnelId` فیلتر نمی‌کند — فقط کد ملی/موبایل/تاریخ تولد/زمان.
+- **`PROFILE` و `ADMIN` همیشه `mode: 'enforce'`اند**، بدون توجه به `identity_mode_registration`/`identity_mode_share_purchase` — این دو اقدام صریح و مستقل کاربر/مدیرند («استعلام» در پروفایل، «استعلام مجدد» در پنل)، نه بخشی از جریان پیش‌فرض ثبت‌نام/خرید که تنظیمات rollout رویش اثر دارد.
+- **محدودیت تلاش بر مبنای شمارش ردیف `IdentityCheck` است، نه شمارش «تلاش»** (دقیقاً طبق توضیح فایل در §۷.۲: «rate-limit.ts شمارش IdentityCheck در ۲۴ ساعت») — چون هر تلاش موفق تا دو ردیف (شاهکار + ثبت احوال) می‌سازد، سقف عملی «۵ ردیف» زودتر از «۵ تلاش» کامل می‌رسد (در تست زنده بعد از ۳ تلاش تمام‌عیار). سناریوی ۹ سند («تلاش ششم مسدود») با این شمارش رقم دقیق را عوض می‌کند ولی رفتار ضدسوءاستفادهٔ خواسته‌شده (رد بدون فراخوانی provider بعد از سقف) را برآورده می‌کند.
+- **قفل هم‌روندی محدودیت تلاش فقط دور شمارش است، نه دور کل چک** — تراکنش با `pg_advisory_xact_lock` فقط شمارش+تصمیم رد/قبول را می‌پوشاند (سریع)؛ فراخوانی provider (تا ۲۰ ثانیه) و درج ردیف نهایی لاگ **بیرون** از تراکنش انجام می‌شود تا کانکشن دیتابیس برای یک استعلام کند قفل نماند. این برخلاف عبارت تحت‌اللفظی «شمارش و درج در یک تراکنش» در §۷.۲ است؛ پنجرهٔ رقابتی باقی‌مانده (چند تلاش هم‌زمان دقیقاً روی مرز سقف) با تصمیم کاربر («این سقف هزینه نیست») همخوان است.
+- **endpoint «رد و یادداشت» (§۷.۷) ساخته نشد** — چک‌لیست فاز ۴ فقط `verify` و `accept-registry` را مشخص کرده بود؛ رد با یادداشت را می‌توان با `PATCH /api/personnel/[id]` عمومی (`identityReviewNote`/`identityReviewStatus`) پوشاند یا در UI فاز ۵ اضافه کرد.
+- **بیلد داکر اعتبار در این نشست تأیید نشد** — مرحلهٔ `npm install -g turbo` در `docker/prod/Dockerfile` به یک رجیستری npm داخلی (`host.docker.internal:8081`) نیاز دارد که از این نشست در دسترس نبود (محدودیت شبکهٔ محیط، نه مشکل کد). `typecheck`، `lint` (۰ خطا) و `vitest` (۹۳ تست) همه سبزند؛ بیلد باید جدا روی هاست واقعی تأیید شود.
 
 ### فاز ۵ — UI احراز هویت
 - [ ] `register/personnel/step-1` و `success` (غیبت) · `retired/step-1`
@@ -1011,4 +1073,4 @@ PERSONNEL دستی متصل به رکوردهای فایل ساختگی) — د�
 - migration: [`DATABASE_MIGRATIONS.md`](../../core/DATABASE_MIGRATIONS.md) · سرور on-prem و IP: [`ETEBAR_ONPREM.md`](../../core/ops/ETEBAR_ONPREM.md)
 - تله‌های مونوریپو: [`NEW_APP.md`](../../core/playbook/NEW_APP.md) §۶–۷
 
-**آخرین به‌روزرسانی:** ۱۴۰۵/۰۶/۲۳
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۶/۲۳ (فاز ۴)

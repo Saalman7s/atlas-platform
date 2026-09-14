@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 
@@ -41,4 +41,9 @@ export function requireOrganizationId(user: { role: string; organizationId?: str
 
 export function toDecimalString(value: { toString(): string } | null | undefined) {
   return value == null ? null : value.toString()
+}
+
+/** IP کلاینت برای rate-limit احراز هویت (IDENTITY_VERIFICATION.md §۷.۲) و لاگ `IdentityCheck` */
+export function clientIp(req: NextRequest): string | null {
+  return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || null
 }

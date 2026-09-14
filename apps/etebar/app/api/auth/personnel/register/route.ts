@@ -4,17 +4,26 @@ import { db } from '@/lib/db'
 import { jsonError } from '@/lib/api-helpers'
 import { personnelRegisterSchema } from '@/lib/validations/personnel-auth'
 import { verifyOTP } from '@/lib/otp'
+import { getIdentityModeRegistration } from '@/lib/identity/settings'
+import { isIdentityCurrent, isMobileCurrent } from '@/lib/identity/status'
+import { wasRecentlyVerified } from '@/lib/identity/verify-personnel'
+import { jalaliBirthDateToGregorian } from '@/lib/identity/jalali-birth-date'
+import { normalizeNationalCode, toJalaliBirthDate } from '@atlas/kyc/utils'
 
 /**
  * POST /api/auth/personnel/register
- * مرحله‌ی ۳ ثبت‌نام پرسنل: تایید OTP + تعیین رمز عبور + ایجاد User و اتصال به Personnel
+ * مرحله‌ی ۳ ثبت‌نام پرسنل: تایید OTP + تعیین رمز عبور + ایجاد User و اتصال به Personnel.
+ *
+ * snapshot احراز هویت این‌جا نوشته می‌شود (نه در `verify`) — به کلاینت اعتماد نمی‌شود؛ آخرین
+ * `IdentityCheck`های `MATCHED` مطابق کد ملی/موبایل/تاریخ تولد از دیتابیس خوانده می‌شوند
+ * (IDENTITY_VERIFICATION.md §۷.۳). فرد «غیبت»: ثبت‌نام کامل می‌شود ولی ورود خودکار نه.
  */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null)
   const parsed = personnelRegisterSchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
-  const { personnelId, mobile, otpCode, password } = parsed.data
+  const { personnelId, mobile, otpCode, password, nationalCode, birthDate } = parsed.data
 
   const personnel = await db.personnel.findUnique({ where: { id: personnelId } })
   if (!personnel || personnel.deletedAt || (personnel.mobile && personnel.mobile !== mobile)) {
@@ -27,6 +36,33 @@ export async function POST(req: NextRequest) {
 
   const existingUser = await db.user.findFirst({ where: { phone: mobile } })
   if (existingUser) return jsonError('این شماره موبایل قبلاً در سامانه ثبت شده است', 409)
+
+  const mode = await getIdentityModeRegistration()
+  const jalaliBirthDate = toJalaliBirthDate(birthDate)
+  let identityVerified = false
+  let registryFatherName: string | null | undefined
+
+  if (mode !== 'off') {
+    const alreadyCurrent = isIdentityCurrent({ ...personnel, nationalCode, birthDate }) && isMobileCurrent({ ...personnel, nationalCode, mobile })
+    if (alreadyCurrent) {
+      identityVerified = true
+    } else {
+      const recent = await wasRecentlyVerified({
+        personnelId: personnel.id,
+        nationalCode,
+        mobile,
+        jalaliBirthDate,
+        context: 'REGISTER',
+        checks: ['MOBILE_OWNERSHIP', 'NATIONAL_IDENTITY'],
+      })
+      identityVerified = recent.verified
+      registryFatherName = recent.registryFatherName
+    }
+
+    if (mode === 'enforce' && !identityVerified) {
+      return jsonError('احراز هویت منقضی شده، از ابتدا شروع کنید', 400)
+    }
+  }
 
   const hashedPassword = await bcrypt.hash(password, 12)
 
@@ -44,7 +80,26 @@ export async function POST(req: NextRequest) {
         },
       })
       // اگر رکورد پرسنل موقع ایمپورت موبایل نداشت، همین‌جا به رکورد متصل می‌شود
-      await tx.personnel.update({ where: { id: personnel.id }, data: { userId: created.id, mobile } })
+      await tx.personnel.update({
+        where: { id: personnel.id },
+        data: {
+          userId: created.id,
+          mobile,
+          nationalCode: personnel.nationalCode ?? normalizeNationalCode(nationalCode),
+          birthDate: personnel.birthDate ?? jalaliBirthDateToGregorian(birthDate),
+          fatherName: personnel.fatherName ?? registryFatherName ?? undefined,
+          ...(identityVerified
+            ? {
+                identityVerifiedAt: new Date(),
+                identityVerifiedNationalCode: normalizeNationalCode(nationalCode),
+                identityVerifiedBirthDate: jalaliBirthDate,
+                mobileVerifiedAt: new Date(),
+                mobileVerifiedNumber: mobile,
+                mobileVerifiedNationalCode: normalizeNationalCode(nationalCode),
+              }
+            : {}),
+        },
+      })
       return created
     })
   } catch (err: unknown) {
@@ -54,8 +109,12 @@ export async function POST(req: NextRequest) {
     throw err
   }
 
+  // فرد «غیبت»: ثبت‌نام و احراز هویت کامل می‌شود ولی ورود خودکار نه (§۷.۳)
+  const signInBlocked = personnel.attendanceStatus === 'ABSENT' ? ('ABSENT' as const) : null
+
   return NextResponse.json({
     success: true,
+    signInBlocked,
     user: { id: user.id, name: user.name, role: user.role },
   }, { status: 201 })
 }

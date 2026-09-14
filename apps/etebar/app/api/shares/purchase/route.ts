@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { jsonError, requireSession } from '@/lib/api-helpers'
+import { clientIp, jsonError, requireSession } from '@/lib/api-helpers'
 import { getMaxPurchasableShares, SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
-import { isProfileComplete } from '@/lib/utils/personnel-profile'
 import { requestZibalPayment } from '@/lib/zibal'
+import { getShareEligibility } from '@/lib/personnel/share-eligibility'
+import { verifyPersonnel } from '@/lib/identity/verify-personnel'
+import { SHARE_ELIGIBILITY_MESSAGES } from '@/lib/personnel/share-eligibility-messages'
+import { normalizeNationalCode, toJalaliBirthDate } from '@atlas/kyc/utils'
 
 const purchaseSchema = z.object({
   quantity: z.number().int().min(1),
@@ -12,13 +15,15 @@ const purchaseSchema = z.object({
 
 /**
  * POST /api/shares/purchase
- * ایجاد یک SharePurchase در وضعیت PENDING و شروع پرداخت زیبال — فقط پرسنل خودش
+ * ایجاد یک SharePurchase در وضعیت PENDING و شروع پرداخت زیبال — فقط پرسنل خودش.
+ * گیت با `getShareEligibility` (IDENTITY_VERIFICATION.md §۶.۳/۷.۵) — هیچ استعلام خودکاری زده
+ * نمی‌شود (تصمیم ۵)، جز وقتی تلاش قبلی همین فرد `PROVIDER_ERROR` بوده — آن‌وقت یک بار دیگر.
  */
 export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
 
-  const personnel = await db.personnel.findFirst({
+  let personnel = await db.personnel.findFirst({
     where: {
       OR: [
         ...(user.phone ? [{ mobile: user.phone }] : []),
@@ -29,8 +34,52 @@ export async function POST(req: NextRequest) {
   })
   if (!personnel) return jsonError('رکورد پرسنلی برای حساب شما یافت نشد', 404)
 
-  if (!isProfileComplete(personnel)) {
-    return jsonError('برای خرید سهم ابتدا باید اطلاعات عضویت خود را تکمیل کنید', 400)
+  let eligibility = await getShareEligibility(personnel)
+
+  if (!eligibility.ok && eligibility.reason === 'IDENTITY_UNVERIFIED' && personnel.nationalCode && personnel.birthDate && personnel.mobile) {
+    const lastError = await db.identityCheck.findFirst({
+      where: { personnelId: personnel.id, outcome: 'PROVIDER_ERROR' },
+      orderBy: { createdAt: 'desc' },
+    })
+    if (lastError) {
+      const outcome = await verifyPersonnel({
+        context: 'SHARE_PURCHASE',
+        mode: 'enforce',
+        personnelId: personnel.id,
+        organizationId: personnel.organizationId,
+        actorUserId: user.id,
+        ipAddress: clientIp(req),
+        consent: true,
+        nationalCode: personnel.nationalCode,
+        mobile: personnel.mobile,
+        birthDate: personnel.birthDate,
+        recordFirstName: personnel.firstName,
+        recordLastName: personnel.lastName,
+      })
+      if (outcome.code === 'VERIFIED') {
+        personnel = await db.personnel.update({
+          where: { id: personnel.id },
+          data: {
+            identityVerifiedAt: new Date(),
+            identityVerifiedNationalCode: normalizeNationalCode(personnel.nationalCode),
+            identityVerifiedBirthDate: toJalaliBirthDate(personnel.birthDate),
+            mobileVerifiedAt: new Date(),
+            mobileVerifiedNumber: personnel.mobile,
+            mobileVerifiedNationalCode: normalizeNationalCode(personnel.nationalCode),
+          },
+        })
+      } else if (outcome.code === 'NAME_MISMATCH') {
+        await db.personnel.update({ where: { id: personnel.id }, data: { identityReviewStatus: 'NEEDS_REVIEW' } })
+      }
+      eligibility = await getShareEligibility(personnel)
+    }
+  }
+
+  if (!eligibility.ok) {
+    return NextResponse.json(
+      { success: false, error: eligibility.reason, message: SHARE_ELIGIBILITY_MESSAGES[eligibility.reason] },
+      { status: 403 },
+    )
   }
 
   const parsed = purchaseSchema.safeParse(await req.json())

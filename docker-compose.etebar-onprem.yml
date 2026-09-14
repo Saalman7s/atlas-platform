@@ -53,6 +53,10 @@ services:
       ETEBAR_SMS_TEMPLATE_ID: "${ETEBAR_SMS_TEMPLATE_ID}"
       ETEBAR_SMS_DEV_MODE: "${ETEBAR_SMS_DEV_MODE:-false}"
       ETEBAR_ZIBAL_MERCHANT: "${ETEBAR_ZIBAL_MERCHANT:-false}"
+      ETEBAR_KYC_PROVIDER: "${ETEBAR_KYC_PROVIDER:-zohal}"
+      ETEBAR_ZOHAL_TOKEN: "${ETEBAR_ZOHAL_TOKEN}"
+      ETEBAR_ZOHAL_BASE_URL: "${ETEBAR_ZOHAL_BASE_URL:-https://service.zohal.io/api/v0}"
+      ETEBAR_ZOHAL_TIMEOUT_MS: "${ETEBAR_ZOHAL_TIMEOUT_MS:-20000}"
     depends_on:
       db:
         condition: service_healthy

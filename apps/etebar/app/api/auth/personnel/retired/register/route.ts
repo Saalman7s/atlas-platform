@@ -5,31 +5,68 @@ import { db } from '@/lib/db'
 import { jsonError } from '@/lib/api-helpers'
 import { retiredPersonnelRegisterSchema } from '@/lib/validations/personnel-auth'
 import { verifyOTP } from '@/lib/otp'
+import { getIdentityModeRegistration } from '@/lib/identity/settings'
+import { isIdentityCurrent, isMobileCurrent } from '@/lib/identity/status'
+import { wasRecentlyVerified } from '@/lib/identity/verify-personnel'
+import { jalaliBirthDateToGregorian } from '@/lib/identity/jalali-birth-date'
+import { normalizeNationalCode, toJalaliBirthDate } from '@atlas/kyc/utils'
 
 /**
  * POST /api/auth/personnel/retired/register
  * مرحله‌ی ۳: تایید OTP + ایجاد User و اتصال به Personnelِ ساخته‌شده در مرحله‌ی ۱.
  * رمز عبور اختیاریه — اگه وارد نشه، یک رمز تصادفی (غیرقابل‌حدس) ذخیره می‌شه
  * چون فیلد password در User اجباریه؛ این فرد همیشه با OTP وارد می‌شه.
+ *
+ * snapshot احراز هویت این‌جا نوشته می‌شود، مثل ثبت‌نام شاغل (§۷.۳/۷.۴) — چک `create` بدون
+ * `personnelId` لاگ شده (رکورد بعد از چک ساخته می‌شود)، پس این‌جا فقط با کد ملی/موبایل/تاریخ
+ * تولد جست‌وجو می‌شود، نه personnelId.
  */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null)
   const parsed = retiredPersonnelRegisterSchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
-  const { personnelId, mobile, otpCode, password } = parsed.data
+  const { personnelId, mobile, otpCode, password, birthDate } = parsed.data
 
   const personnel = await db.personnel.findUnique({ where: { id: personnelId } })
   if (!personnel || personnel.mobile !== mobile || personnel.deletedAt) {
     return jsonError('اطلاعات مطابقت ندارد', 400)
   }
   if (personnel.userId) return jsonError('این پرسنل قبلاً ثبت‌نام کرده است', 409)
+  if (!personnel.nationalCode) return jsonError('اطلاعات مطابقت ندارد', 400)
 
   const otpResult = await verifyOTP(mobile, otpCode)
   if (!otpResult.ok) return jsonError(otpResult.error, 400)
 
   const existingUser = await db.user.findFirst({ where: { phone: mobile } })
   if (existingUser) return jsonError('این شماره موبایل قبلاً در سامانه ثبت شده است', 409)
+
+  const mode = await getIdentityModeRegistration()
+  const nationalCode = personnel.nationalCode
+  const jalaliBirthDate = toJalaliBirthDate(birthDate)
+  let identityVerified = false
+  let registryFatherName: string | null | undefined
+
+  if (mode !== 'off') {
+    const alreadyCurrent = isIdentityCurrent({ ...personnel, birthDate }) && isMobileCurrent(personnel)
+    if (alreadyCurrent) {
+      identityVerified = true
+    } else {
+      const recent = await wasRecentlyVerified({
+        nationalCode,
+        mobile,
+        jalaliBirthDate,
+        context: 'REGISTER_RETIRED',
+        checks: ['MOBILE_OWNERSHIP', 'NATIONAL_IDENTITY'],
+      })
+      identityVerified = recent.verified
+      registryFatherName = recent.registryFatherName
+    }
+
+    if (mode === 'enforce' && !identityVerified) {
+      return jsonError('احراز هویت منقضی شده، از ابتدا شروع کنید', 400)
+    }
+  }
 
   const hasPassword = !!password
   const rawPassword = hasPassword ? password! : crypto.randomBytes(24).toString('hex')
@@ -46,7 +83,24 @@ export async function POST(req: NextRequest) {
         organizationId: personnel.organizationId,
       },
     })
-    await tx.personnel.update({ where: { id: personnel.id }, data: { userId: created.id } })
+    await tx.personnel.update({
+      where: { id: personnel.id },
+      data: {
+        userId: created.id,
+        birthDate: jalaliBirthDateToGregorian(birthDate),
+        fatherName: personnel.fatherName ?? registryFatherName ?? undefined,
+        ...(identityVerified
+          ? {
+              identityVerifiedAt: new Date(),
+              identityVerifiedNationalCode: normalizeNationalCode(nationalCode),
+              identityVerifiedBirthDate: jalaliBirthDate,
+              mobileVerifiedAt: new Date(),
+              mobileVerifiedNumber: mobile,
+              mobileVerifiedNationalCode: normalizeNationalCode(nationalCode),
+            }
+          : {}),
+      },
+    })
     return created
   })
 
