@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { jsonError } from '@/lib/api-helpers'
 import { loginOtpSendSchema } from '@/lib/validations/personnel-auth'
 import { sendOTP } from '@/lib/otp'
+import { getSignInBlock } from '@/lib/personnel/attendance'
 
 /**
  * POST /api/auth/login-otp/send
@@ -19,6 +20,8 @@ export async function POST(req: NextRequest) {
   const user = await db.user.findFirst({ where: { phone } })
   if (!user) return jsonError('کاربری با این شماره موبایل یافت نشد', 404)
   if (!user.isActive) return jsonError('حساب کاربری غیرفعال است', 403)
+  const block = await getSignInBlock(user)
+  if (block) return NextResponse.json({ success: false, error: block.message, reason: block.reason }, { status: block.code })
 
   const result = await sendOTP(phone)
   if (!result.ok) return jsonError(result.error, 400)

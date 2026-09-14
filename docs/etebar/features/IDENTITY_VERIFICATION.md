@@ -1,7 +1,7 @@
 # احراز هویت پرسنل با زحل (ثبت احوال + شاهکار) + لیست کارکنان و غیبت
 
 **تاریخ ایجاد:** ۱۴۰۵/۰۶/۲۲
-**وضعیت:** فاز ۱ (پکیج‌های هسته) و فاز ۲ (دیتابیس اعتبار) پیاده‌سازی و تأیید شدند — چک‌لیست بخش ۹. فازهای ۳ به بعد (ورود لیست، سرور، UI، استقرار) هنوز باقی‌اند.
+**وضعیت:** فاز ۱ (پکیج‌های هسته)، فاز ۲ (دیتابیس اعتبار) و فاز ۳ (ورود لیست کارکنان و غیبت + گیت غیبت در ورود) پیاده‌سازی و تأیید شدند — چک‌لیست بخش ۹. فازهای ۴ به بعد (سرور احراز هویت، UI احراز، استقرار) هنوز باقی‌اند.
 **اولویت:** بالا (الزام اتاق تعاون)
 **مصرف‌کنندهٔ اول:** `apps/etebar` · **مصرف‌کنندهٔ دوم (نامزد):** `apps/mizban` (پذیرش مهمان با کد ملی)
 
@@ -867,10 +867,88 @@ messages.ts         IdentityOutcome → پیام فارسی
   (`onDelete: SetNull`).
 
 ### فاز ۳ — ورود لیست کارکنان و غیبت
-- [ ] منطق خالص `lib/personnel/roster-import/*` + تست
-- [ ] `preview` / `commit` API + wizard `/dashboard/personnel/roster-import` + تاریخچه
-- [ ] ستون/فیلتر/badge لیست و حضور
-- [ ] `lib/personnel/attendance.ts` + `canSignIn` اعتبار + `dashboard/layout.tsx` + `identify` و `login-otp/send`
+- [x] منطق خالص `lib/personnel/roster-import/*` + تست
+- [x] `preview` / `commit` API + wizard `/dashboard/personnel/roster-import` + تاریخچه
+- [x] ستون/فیلتر/badge لیست و حضور
+- [x] `lib/personnel/attendance.ts` + `canSignIn` اعتبار + `dashboard/layout.tsx` + `identify` و `login-otp/send`
+
+**ساختار واقعی (۱۴۰۵/۰۶/۲۳، فاز ۳):**
+
+```
+apps/etebar/lib/personnel/
+├── attendance.ts             getSignInBlock · personnelCanSignIn · absentSignInMessage (+ attendance.spec.ts)
+├── roster-display.ts         کلید badge/فیلتر «لیست» و «حضور» + شرط Prisma فیلترها
+└── roster-import/
+    ├── types.ts              union‌های هم‌ارز enumها (بدون Prisma) · ROSTER_WRITABLE_KEYS
+    ├── detect.ts             نوع برگه · تاریخ از نام · ردیف سرستون · نگاشت پیش‌فرض · ستون‌های لازم
+    ├── parse-rows.ts         نرمال‌سازی ردیف (normalizePersianText، splitCombinedName، کد ملی)
+    ├── plan-list.ts          تطبیق سه‌مرحله‌ای · هم‌پوشانی · snapshot/REMOVED
+    ├── plan-attendance.ts    reset → غیبت/مامور · ناشناخته · unmatched
+    ├── plan-workbook.ts      schema پیکربندی · ترتیب اجرا (غیبت آخر) · پیش‌نمایش زنجیره‌ای · هشدار ۱۰٪
+    ├── report.ts             شدت هر نوع ردیف گزارش · CSV
+    ├── read-workbook.ts      سلول‌های خام همهٔ برگه‌ها با @atlas/excel-import (مرورگر و سرور)
+    ├── server.ts             (Prisma) تصویر رکوردها · commit تراکنشی · ROSTER_IMPORT_ROLES
+    ├── request.ts            (Next) احراز نقش · پارس multipart · خلاصهٔ پاسخ
+    └── *.spec.ts · test-helpers.ts
+apps/etebar/app/api/personnel/roster-import/   route.ts (GET تاریخچه) · preview · commit · [id]/report (CSV)
+apps/etebar/app/dashboard/personnel/roster-import/   page.tsx (wizard) · history/page.tsx · _components/*
+apps/etebar/scripts/fixtures/roster/          generate.ts + ۴ فایل xlsx ساختگی (سناریوهای ۱، ۲، ۳، ۱۱)
+```
+
+تست: `pnpm --filter @atlas/etebar test` (vitest، ۵۰ تست) · فایل‌های ساختگی: `pnpm exec tsx scripts/fixtures/roster/generate.ts`
+(از `apps/etebar`؛ استثنای `.gitignore` برای همین پوشه اضافه شد).
+
+**تأیید زنده در dev (۱۴۰۵/۰۶/۲۳):** در یک سازمان آزمایشی مجزا («سازمان آزمایشی ورود لیست»، کاربر ADMIN و سه کاربر
+PERSONNEL دستی متصل به رکوردهای فایل ساختگی) — دادهٔ سازمان dev اصلی دست نخورد (۳۵۸۸ رکورد، همه `NOT_LISTED`/`PRESENT`).
+
+| # | نتیجه |
+|---|---|
+| 1 | wizard: نوع/تاریخ سه برگه از نام (با فاصلهٔ انتهایی) و ستون بی‌نام غیبت درست تشخیص داده شد؛ پیش‌نمایش ۱۰+۳ جدید، ۲ غیبت، ۱ مامور، ۲ unmatched، ۱ «بدون کد ملی» — بعد از پیش‌نمایش صفر ردیف در DB؛ commit → ۱۳ `Personnel` با نام جدا و نرمال (ي/ك→ی/ک)، `employmentType` نگاشت‌شده، ۳ `RosterImport` + ۳ `ActivityLog` |
+| 2 | فایل بدون 900010 (تاریخ 14050612): ۰ جدید، ۹+۳ به‌روز، ۱ `REMOVED` (رکورد حذف نشد؛ `Share.quantity=7`، `mobile`، `birthDate` و `userId` کاربران متصل دست‌نخورده)؛ ۱ از ۱۰ = ۱۰٪ → هشدار قرمز نه (قاعده «بیش از ۱۰٪») |
+| 3 | پیمانکاری: ۴ جدید، گزارش `OVERLAP`/`INVALID_NATIONAL_CODE`/`NAME_INVALID`؛ 900009 همچنان `PERMANENT` بدون فیلد پیمان؛ کد ملی نامعتبر با `nationalCode=null` ساخته شد. هشدار قرمز: همان فایل با نوع اشتباه «رسمی» در پیش‌نمایش → «۸ از ۹» (commit نشد) |
+| 10 (ورود) | فرد غایب (900002): `identify` → 423 با پیام غیبت و تاریخ لیست، UI به مرحلهٔ OTP نرفت؛ `login-otp/send` مستقیم → 423؛ تعداد ردیف `OTP` قبل/بعد برابر (پیامکی ارسال نشد)؛ provider «otp» با کد معتبر دستی → خطای 423 و کد `isUsed=false`، `lastLoginAt=null` |
+| 11 | PERSONNEL حاضر (900003) با session باز در داشبورد → مدیر برگهٔ غیبت 14050615 را commit کرد → رفرش داشبورد → `/login?reason=absent&date=1405%2F06%2F15` با پیام غیبت و session خالی؛ `/dashboard` بعدی → `/login` (بدون حلقه) |
+| 12 | فرد مامور (900005): ورود OTP موفق، داشبورد و `my-shares` باز؛ `GET /api/shares/me` 200 (گیت خرید با لیست/حضور مال فاز ۴ است) |
+
+همچنین: فیلتر «حضور=غیبت» دقیقاً سه نفر غایب با badge درست؛ `roster=REMOVED` فقط 900010؛ کارت «لیست کارکنان و حضور»
+در جزئیات؛ تاریخچه ۸ ردیف و دانلود CSV (`text/csv`، سرستون فارسی)؛ نقش PERSONNEL → API 403 و صفحه redirect به داشبورد.
+
+**انحراف از طرح (۱۴۰۵/۰۶/۲۳، فاز ۳):**
+
+- **قفل هم‌روندی روی کل ورود لیستِ سازمان** (`hashtext('roster-import:' || organizationId)`)، نه `organizationId + listType`
+  (§۷.۱): قاعدهٔ هم‌پوشانی وضعیت نوع‌های دیگر را می‌خواند؛ دو ورود هم‌زمان PERMANENT و CONTRACTOR با قفل جدا
+  می‌توانستند `rosterListType` یک فرد مشترک را روی هم بازنویسی کنند. ورود لیست عملیات نادر مدیر است، پس سریال‌کردن
+  همهٔ نوع‌ها هزینه‌ای ندارد.
+- **برنامه داخل تراکنش دوباره ساخته می‌شود**، نه از نتیجهٔ پیش‌نمایش: کلاینت فایل و پیکربندی را در `commit` دوباره
+  می‌فرستد (API بی‌حالت) تا تغییر بین پیش‌نمایش و تأیید یا ورود هم‌زمان نادیده نماند. اگر برگه‌ای شکست بخورد، برگه‌های
+  قبلی (هر کدام تراکنش خودش) ثبت‌شده می‌مانند و پاسخ خطا `committedSheets` را برمی‌گرداند.
+- **تشخیص سرستون** با `detect.ts → findHeaderRow` (اولین ردیف با دست‌کم دو سرستون شناخته‌شده)، نه `analyzeExcelFile`:
+  الگوریتم «ردیف با بیشترین سلول پر» روی برگهٔ غیبت واقعی غلط است (ردیف‌های «غیبت/مامور» یک سلول بیشتر از سرستون
+  دارند) و ستون‌های بی‌نام را هم کلاً کنار می‌گذارد. خواندن سلول‌ها همچنان با `@atlas/excel-import`
+  (`analyzeExcelFile` برای نام برگه‌ها + `readExcelData`) است.
+- **نقش‌ها با فهرست صریح `ROSTER_IMPORT_ROLES`** (`lib/personnel/roster-import/server.ts`)، چون در ماتریس
+  `@atlas/auth/rbac` مجوزی دقیقاً برای SUPER_ADMIN/ADMIN/ORGANIZATION_ADMIN نیست (`personnel:edit` اپراتور را هم
+  دارد). صفحهٔ لیست پرسنل از قبل ORGANIZATION_ADMIN را راه نمی‌دهد؛ دکمه‌ها برای ADMIN/SUPER_ADMIN دیده می‌شوند و
+  ORGANIZATION_ADMIN مستقیم با آدرس wizard کار می‌کند.
+- **قواعد تکمیلی تطبیق** (سند تصریح نکرده بود): کد ملی و شماره پرسنلی که به دو رکورد متفاوت اشاره کنند →
+  `CODE_CONFLICT` و ردیف اعمال نمی‌شود؛ fallback نام فقط با رکوردی «سازگار» (کد ملی/پرسنلیِ متفاوت با ردیف ندارد)؛
+  کد متعلق به پرسنل soft-delete‌شده → `DELETED_RECORD` (unique constraint اجازهٔ ساخت نمی‌دهد و بازگرداندن خودکار
+  نادرست است)؛ کد خالی رکورد فقط اگر مال رکورد دیگری نباشد پر می‌شود (`CODE_NOT_FILLED`)؛ ردیف تکراری در فایل →
+  `DUPLICATE_IN_FILE`؛ نام بدون «/» → ردیف اعمال نمی‌شود ولی رکورد پیدا‌شده‌اش `REMOVED` هم نمی‌شود (دادهٔ ناقص، نه
+  غیبت از لیست). هر نوع لیست در یک فایل حداکثر یک برگه (وگرنه snapshot برگهٔ دوم افراد برگهٔ اول را REMOVED می‌کند).
+- **`RosterImport` برگهٔ غیبت:** `updatedCount` = رکوردهایی که وضعیت حضورشان واقعاً عوض شد (از جمله برگشت به PRESENT)؛
+  تعداد غیبت/مامور/reset در `report` ذخیره می‌شود. `errorCount` شامل `INVALID_NATIONAL_CODE` هم هست (ردیف با کد ملی
+  `null` اعمال شده، ولی طبق §۷.۱ «در گزارش خطا» است). `report = { counts, listedBefore | absentCount…, entries }`.
+- **redirect غیبت با تاریخ:** `dashboard/layout.tsx` به `/login?reason=absent&date=…` می‌رود تا پیام §۷.۲ تاریخ لیست را
+  داشته باشد؛ `proxy.ts` اجازه می‌دهد `/login?reason=…` با session باز هم باز شود (وگرنه حلقهٔ redirect به داشبورد) و
+  صفحهٔ لاگین `signOut` سمت کلاینت می‌کند. امضای `getSignInBlock` به‌جای `userId` شیء `{ id, role }` می‌گیرد تا قاعدهٔ
+  «فقط PERSONNEL» هم در همان یک منبع باشد.
+- **متن پیام غیبت در `fa.json`** (`auth.login.absent.*`) و سرور همان را می‌خواند؛ پیام‌های خطای API مثل بقیهٔ اعتبار
+  فارسی ثابت‌اند. `toLatinDigits` از `@atlas/kyc/utils` export شد (به‌جای کپی در اپ).
+- **`test-helpers.ts`** کنار specها و `typecheck` در `package.json` اعتبار اضافه شد. vitest هشدار «ESM syntax in a file
+  loaded as CommonJS» برای `vitest.config.ts` می‌دهد (همان وضع bazaar؛ اثری ندارد).
+- **لیست پرسنل** در UI کارتی است؛ badge «لیست» و «حضور» روی کارت‌ها و ستون در `personnel-table.tsx` (که فعلاً جایی
+  رندر نمی‌شود) اضافه شد.
 
 ### فاز ۴ — سرور احراز هویت
 - [ ] اتصال پکیج (سه جا + `pnpm install` روی هاست) + env در `.env*.example` و compose
@@ -933,4 +1011,4 @@ messages.ts         IdentityOutcome → پیام فارسی
 - migration: [`DATABASE_MIGRATIONS.md`](../../core/DATABASE_MIGRATIONS.md) · سرور on-prem و IP: [`ETEBAR_ONPREM.md`](../../core/ops/ETEBAR_ONPREM.md)
 - تله‌های مونوریپو: [`NEW_APP.md`](../../core/playbook/NEW_APP.md) §۶–۷
 
-**آخرین به‌روزرسانی:** ۱۴۰۵/۰۶/۲۲
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۶/۲۳

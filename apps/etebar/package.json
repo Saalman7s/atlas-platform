@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "db:seed": "tsx ../../packages/core/database/prisma/etebar/seed.ts",
     "shares:apply-dividend": "tsx scripts/apply-share-dividend.ts"
   },
@@ -99,6 +101,7 @@
     "prisma": "*",
     "tailwindcss": "4.2.1",
     "tsx": "4.21.0",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "^4.1.11"
   }
 }

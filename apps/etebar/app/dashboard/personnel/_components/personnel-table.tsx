@@ -16,6 +16,9 @@ import { KeenIcon } from '@atlas/ui'
 import { PersonnelActions } from './personnel-actions'
 import { employmentTypeLabels } from '@/lib/constants/personnel'
 import { UserAvatar } from '@/components/ui/user-avatar'
+import { useTranslation } from '@/hooks/useTranslation'
+import { AttendanceBadge, RosterBadge } from './roster-badges'
+import type { AttendanceStatus, RosterListType, RosterStatus } from '@/lib/personnel/roster-import/types'
 
 interface PersonnelRow {
   id: string
@@ -29,12 +32,16 @@ interface PersonnelRow {
   status: string
   creditStatus: string | null
   monthlyLimit: string | null
+  rosterStatus: RosterStatus
+  rosterListType: RosterListType | null
+  attendanceStatus: AttendanceStatus
 }
 
 export function PersonnelTable() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const pathname = usePathname()
+  const { t } = useTranslation()
 
   const page = Number(searchParams.get('page') ?? '1')
   const limit = Number(searchParams.get('limit') ?? '20')
@@ -45,6 +52,8 @@ export function PersonnelTable() {
     status: searchParams.get('status') ?? undefined,
     department: searchParams.get('department') ?? undefined,
     employmentType: searchParams.get('employmentType') ?? undefined,
+    roster: searchParams.get('roster') ?? undefined,
+    attendance: searchParams.get('attendance') ?? undefined,
     sortBy: searchParams.get('sortBy') ?? undefined,
     sortOrder: searchParams.get('sortOrder') ?? undefined,
   }
@@ -152,6 +161,18 @@ export function PersonnelTable() {
       cell: ({ getValue }) => employmentTypeLabels[getValue() as string] ?? (getValue() as string),
     },
     {
+      id: 'roster',
+      header: t('personnel.roster.label'),
+      size: 120,
+      cell: ({ row }) => <RosterBadge rosterStatus={row.original.rosterStatus} rosterListType={row.original.rosterListType} />,
+    },
+    {
+      accessorKey: 'attendanceStatus',
+      header: t('personnel.attendance.label'),
+      size: 90,
+      cell: ({ row }) => <AttendanceBadge attendanceStatus={row.original.attendanceStatus} />,
+    },
+    {
       accessorKey: 'creditStatus',
       header: 'وضعیت اعتبار',
       size: 110,
@@ -199,7 +220,7 @@ export function PersonnelTable() {
       ),
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [pag.page, pag.limit, searchParams.toString()])
+  ], [pag.page, pag.limit, searchParams.toString(), t])
 
   const table = useReactTable({
     data: items,

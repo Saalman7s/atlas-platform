@@ -10,6 +10,8 @@ export interface PersonnelListParams {
   status?: string
   department?: string
   employmentType?: string
+  roster?: string
+  attendance?: string
   sortBy?: string
   sortOrder?: string
 }

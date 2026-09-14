@@ -3,9 +3,9 @@
 // الگو: احراز هویت مبتنی بر شماره موبایل (مثل ~/projects/shaback/frontend/app/(auth)/signin)
 // با روال خودمون: OTP پیش‌فرض (رمز عبور فقط جایگزین برای زمان قطعی سرویس پیامک)،
 // و اگر شماره پیدا نشد، انتخاب پرسنل/فروشگاه به‌جای فرم آزاد.
-import { useEffect, useRef, useState } from 'react'
-import { signIn } from 'next-auth/react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useEffect, useRef, useState } from 'react'
+import { signIn, signOut } from 'next-auth/react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@atlas/ui'
 import { Input } from '@atlas/ui'
@@ -13,6 +13,8 @@ import { Label } from '@atlas/ui'
 import { Alert, AlertIcon, AlertDescription } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@atlas/ui'
+import { AlertContent, AlertTitle } from '@atlas/ui'
+import { useTranslation } from '@/hooks/useTranslation'
 
 type Step = 'phone' | 'choose-type' | 'otp' | 'password'
 const RESEND_SECONDS = 120
@@ -189,8 +191,14 @@ export default function LoginPage() {
         </p>
       </div>
 
+      {!error && (
+        <Suspense fallback={null}>
+          <ForcedLogoutNotice />
+        </Suspense>
+      )}
+
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-4" data-testid="login-error">
           <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
@@ -374,5 +382,33 @@ export default function LoginPage() {
         </form>
       )}
     </div>
+  )
+}
+
+/**
+ * `/login?reason=absent` از dashboard/layout.tsx: session باز فرد غایب بسته و پیام غیبت (§۷.۲) نشان
+ * داده می‌شود. proxy.ts این مسیر را با session باز به داشبورد برنمی‌گرداند.
+ */
+function ForcedLogoutNotice() {
+  const searchParams = useSearchParams()
+  const { t } = useTranslation()
+  const reason = searchParams.get('reason')
+  const date = searchParams.get('date')
+
+  useEffect(() => {
+    if (reason === 'absent') signOut({ redirect: false })
+  }, [reason])
+
+  if (reason !== 'absent') return null
+  return (
+    <Alert variant="destructive" className="mb-4" data-testid="login-absent-notice">
+      <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
+      <AlertContent>
+        <AlertTitle>{t('auth.login.absent.title')}</AlertTitle>
+        <AlertDescription>
+          {date ? t('auth.login.absent.withDate', { date }) : t('auth.login.absent.withoutDate')}
+        </AlertDescription>
+      </AlertContent>
+    </Alert>
   )
 }
