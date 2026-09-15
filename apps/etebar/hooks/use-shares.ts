@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { apiFetch } from '@/lib/api-fetch'
+import { useTranslation } from '@/hooks/useTranslation'
 
 export interface ShareListParams {
   page?: number
@@ -29,18 +30,27 @@ export function useShareStats() {
   })
 }
 
+export interface UpdateShareParams {
+  personnelId: string
+  quantity?: number
+  /** §۶ تب «سهامداران»: ویرایش محل خدمت/سهام اولیه — متادیتای نمایشی، بدون اثر روی تاریخچهٔ خرید */
+  workPlace?: string | null
+  initialQuantity?: number | null
+}
+
 export function useUpdateShareQuantity() {
   const qc = useQueryClient()
+  const { t } = useTranslation()
   return useMutation({
-    mutationFn: ({ personnelId, quantity }: { personnelId: string; quantity: number }) =>
+    mutationFn: ({ personnelId, ...body }: UpdateShareParams) =>
       apiFetch(`/api/shares/${personnelId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ quantity }),
+        body: JSON.stringify(body),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['shares'] })
-      toast.success('تعداد سهام بروزرسانی شد')
+      toast.success(t('shares.editDialog.saveSuccess'))
     },
     onError: (err: Error) => toast.error(err.message),
   })

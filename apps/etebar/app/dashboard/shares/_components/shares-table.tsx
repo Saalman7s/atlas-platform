@@ -41,6 +41,9 @@ export interface ShareRow {
   totalValue: string
   createdAt: string
   identityStatus: IdentityStatus
+  membershipNumber: number | null
+  workPlace: string | null
+  initialQuantity: string | null
 }
 
 function ShareActions({ item, onEdit }: { item: ShareRow; onEdit: (item: ShareRow) => void }) {
@@ -54,7 +57,8 @@ function ShareActions({ item, onEdit }: { item: ShareRow; onEdit: (item: ShareRo
 export function SharesTable() {
   const { t } = useTranslation()
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
-  const [sorting, setSorting] = usePersistedTableState<SortingState>('etebar:shares-table:sorting', [{ id: 'quantity', desc: true }])
+  // §۶: تب «سهامداران» مرتب با شمارهٔ عضویت
+  const [sorting, setSorting] = usePersistedTableState<SortingState>('etebar:shares-table:sorting', [{ id: 'membershipNumber', desc: false }])
   const { search, debouncedSearch, setSearch } = useDebouncedSearch()
   const [editTarget, setEditTarget] = useState<ShareRow | null>(null)
   const [identityFilter, setIdentityFilter] = useState<string>('')
@@ -67,7 +71,7 @@ export function SharesTable() {
     page: pagination.pageIndex + 1,
     limit: pagination.pageSize,
     search: debouncedSearch,
-    sortBy: sorting[0]?.id ?? 'quantity',
+    sortBy: sorting[0]?.id ?? 'membershipNumber',
     sortOrder: sorting[0]?.desc ? 'desc' : 'asc',
     identity: identityFilter || undefined,
   })
@@ -111,6 +115,25 @@ export function SharesTable() {
         },
         enableSorting: false,
         enableHiding: false,
+      },
+      {
+        accessorKey: 'membershipNumber',
+        id: 'membershipNumber',
+        header: ({ column }) => (
+          <DataGridColumnHeader title={t('shares.table.membershipNumber')} visibility={true} column={column} />
+        ),
+        cell: ({ row }) => {
+          const n = row.original.membershipNumber
+          return (
+            <span className="font-mono text-sm" dir="ltr">
+              {n != null ? String(n).padStart(5, '0') : <span className="text-muted-foreground">—</span>}
+            </span>
+          )
+        },
+        size: 110,
+        meta: { headerTitle: t('shares.table.membershipNumber'), skeleton: <Skeleton className="h-5 w-16" /> },
+        enableSorting: true,
+        enableHiding: true,
       },
       {
         accessorKey: 'quantity',

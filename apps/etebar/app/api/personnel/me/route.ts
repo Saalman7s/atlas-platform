@@ -5,6 +5,8 @@ import { jsonError, requireSession } from '@/lib/api-helpers'
 import { getMissingProfileFields, isProfileComplete } from '@/lib/utils/personnel-profile'
 import { getIdentityStatus, isIdentityCurrent } from '@/lib/identity/status'
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
+import { getIdentityProblems } from '@/lib/identity/identity-problems'
+import { getLastCheckOutcomes } from '@/lib/identity/last-check-outcomes'
 import { normalizePersianText } from '@atlas/excel-import'
 
 async function findSelfPersonnel(userPhone: string | null | undefined, userEmail: string | null | undefined) {
@@ -27,6 +29,8 @@ export async function GET() {
   const personnel = await findSelfPersonnel(user.phone, user.email)
   if (!personnel) return jsonError('اطلاعات پرسنلی شما یافت نشد', 404)
 
+  const lastOutcomes = await getLastCheckOutcomes(personnel.id)
+
   return NextResponse.json({
     success: true,
     data: {
@@ -38,6 +42,7 @@ export async function GET() {
       birthPlace: personnel.birthPlace,
       idIssuePlace: personnel.idIssuePlace,
       workPlace: personnel.workPlace,
+      employmentStatus: personnel.employmentStatus,
       idBookletNumber: personnel.idBookletNumber,
       mobile: personnel.mobile,
       phone: personnel.phone,
@@ -55,6 +60,8 @@ export async function GET() {
       rosterStatus: personnel.rosterStatus,
       attendanceStatus: personnel.attendanceStatus,
       shareEligibility: await getShareEligibility(personnel),
+      // SHAREHOLDER_REGISTER.md §۵.۲: بنر مشکلات پروفایل/احراز — برای هر سهامدار حتی بدون نیاز به خرید
+      identityProblems: getIdentityProblems({ ...personnel, ...lastOutcomes }),
     },
   })
 }

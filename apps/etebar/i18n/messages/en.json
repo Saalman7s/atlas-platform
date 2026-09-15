@@ -402,5 +402,137 @@
       "counts": "New / updated / removed / unmatched / errors",
       "report": "Report"
     }
+  },
+  "shares": {
+    "tabs": {
+      "shareholders": "Shareholders",
+      "pending": "Pending Approval",
+      "refund": "Refund",
+      "needsCorrection": "Needs Correction",
+      "identityBatch": "Batch Verification"
+    },
+    "export": {
+      "button": "Export for Cooperative Chamber"
+    },
+    "table": {
+      "membershipNumber": "Membership No."
+    },
+    "purchaseStatus": {
+      "awaitingApproval": "Paid — awaiting cooperative approval",
+      "rejected": "Rejected: {{reason}} — refund pending",
+      "refunded": "Refunded (reference: {{ref}})"
+    },
+    "pending": {
+      "emptyTitle": "No pending approval requests",
+      "emptyDescription": "New shareholders' purchases appear here after successful payment",
+      "columnName": "Name",
+      "columnIdentity": "Identity status",
+      "columnQuantity": "Quantity",
+      "columnAmount": "Amount (Rial)",
+      "columnDate": "Paid at",
+      "reviewButton": "Review",
+      "dialogTitle": "Review membership request — {{name}}",
+      "personnelCode": "Personnel code",
+      "nationalCode": "National code",
+      "identityStatus": "Identity status",
+      "fatherName": "Father's name",
+      "rosterStatus": "Roster status",
+      "attendanceStatus": "Attendance status",
+      "workPlace": "Workplace",
+      "idIssuePlace": "Place of issue",
+      "quantity": "Quantity",
+      "amount": "Amount",
+      "zibalRef": "Zibal reference",
+      "paidAt": "Paid at",
+      "idBookletImage": "ID booklet image",
+      "nationalCardImage": "National card image",
+      "rejectReasonLabel": "Reject reason (required)",
+      "rejectButton": "Reject",
+      "approveButton": "Approve membership",
+      "approving": "Approving...",
+      "confirmRejectButton": "Confirm reject",
+      "rejecting": "Rejecting...",
+      "approveSuccess": "Membership approved — membership no. {{membershipNumber}}",
+      "rejectSuccess": "Request rejected",
+      "rosterStatusValues": {
+        "NOT_LISTED": "Not listed",
+        "LISTED": "Listed",
+        "REMOVED": "Removed"
+      },
+      "attendanceStatusValues": {
+        "PRESENT": "Present",
+        "ABSENT": "Absent",
+        "ON_MISSION": "On mission"
+      }
+    },
+    "refund": {
+      "emptyTitle": "No refunds pending",
+      "emptyDescription": "Rejected purchases appear here until refunded",
+      "columnName": "Name",
+      "columnAmount": "Amount (Rial)",
+      "columnReason": "Reject reason",
+      "columnDate": "Rejected at",
+      "openDialogButton": "Record refund",
+      "dialogTitle": "Record refund — {{name}}",
+      "rejectReasonLabel": "Reject reason",
+      "referenceLabel": "Refund reference number",
+      "confirmButton": "Record refund",
+      "confirming": "Recording...",
+      "success": "Refund recorded"
+    },
+    "needsCorrection": {
+      "emptyTitle": "Nothing needs correction",
+      "emptyDescription": "Shareholders with identity/profile issues appear here",
+      "columnName": "Name",
+      "columnProblems": "Problems",
+      "editRecordButton": "Edit record",
+      "requeryButton": "Re-verify",
+      "requerying": "Verifying...",
+      "requerySuccess": "Verification succeeded",
+      "remindSmsButton": "Reminder SMS",
+      "remindSmsSending": "Sending...",
+      "remindSmsSuccess": "Reminder SMS sent",
+      "remindSmsUnavailable": "Reminder SMS template is not configured on this system"
+    },
+    "identityBatch": {
+      "title": "Batch identity verification for shareholders",
+      "description": "All unverified shareholders/buyers are verified in batches of 10.",
+      "previewButton": "Preview",
+      "previewing": "Calculating...",
+      "candidates": "Total shareholders",
+      "alreadyVerified": "Already verified",
+      "needIdentity": "Needs registry check",
+      "needMobile": "Needs Shahkar check",
+      "reusable": "Reusable results",
+      "invalidInput": "Invalid input",
+      "estimatedCalls": "Estimated real provider calls (billable): ",
+      "cancelButton": "Cancel",
+      "startButton": "Start verification",
+      "starting": "Starting...",
+      "progressLabel": "{{processed}} of {{total}}",
+      "statusRunning": "Processing...",
+      "statusDone": "Done",
+      "statusCancelled": "Cancelled",
+      "verified": "Verified",
+      "failed": "Failed",
+      "providerCalls": "Provider calls",
+      "stopped": "Batch stopped due to a Zohal service error ({{reason}})",
+      "closeReportButton": "Close report"
+    },
+    "editDialog": {
+      "title": "Edit share — {{name}}",
+      "quantity": "Quantity",
+      "initialQuantity": "Initial quantity",
+      "workPlace": "Workplace",
+      "saveSuccess": "Share info updated"
+    },
+    "banner": {
+      "fixMobileButton": "Register number in my name"
+    },
+    "completeProfile": {
+      "idIssuePlace": "Place of issue",
+      "workPlace": "Workplace",
+      "fatherNameLocked": "From civil registry"
+    }
   }
 }

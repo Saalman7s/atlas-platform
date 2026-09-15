@@ -10,6 +10,7 @@ import { Skeleton } from '@atlas/ui'
 import { SharePlanCard } from './_components/share-plan-card'
 import { SharePurchaseHistory } from './_components/share-purchase-history'
 import { ShareInfoCards } from './_components/share-info-cards'
+import { IdentityProblemsBanner, type IdentityProblem } from '@/components/shared/identity-problems-banner'
 import type { ShareEligibilityReason } from '@/lib/personnel/share-eligibility'
 
 interface ShareData {
@@ -18,10 +19,13 @@ interface ShareData {
   unitPrice: number
   issuanceFee: number
   totalValue: string
-  maxPurchasable: number
+  // مقدار اجباری خرید بعدی؛ null = خرید جدید مجاز نیست (خرید باز یا سقف ۲۰ سهم) — SHAREHOLDER_REGISTER.md §۴
+  requiredPurchaseQuantity: number | null
   profileComplete: boolean
   missingProfileFields: string[]
   shareEligibility: { ok: true } | { ok: false; reason: ShareEligibilityReason; message: string }
+  identityProblems: IdentityProblem[]
+  latestOpenPurchase: { status: 'AWAITING_APPROVAL' | 'REJECTED' | 'REFUNDED'; rejectReason: string | null; refundReference: string | null } | null
   purchases: {
     id: string
     quantity: number
@@ -69,6 +73,7 @@ export default function MySharesPage() {
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 lg:gap-7.5">
             <div className="xl:col-span-2">
               <div className="flex flex-col gap-5 lg:gap-7.5">
+                {share && share.identityProblems.length > 0 && <IdentityProblemsBanner problems={share.identityProblems} />}
                 <SharePlanCard share={share} />
                 <SharePurchaseHistory purchases={share?.purchases ?? []} limit={5} showViewAllLink />
               </div>

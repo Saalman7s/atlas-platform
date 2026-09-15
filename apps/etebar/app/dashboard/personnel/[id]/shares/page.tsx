@@ -54,7 +54,10 @@ export default function PersonnelSharesPage() {
 
   return (
     <div className="flex flex-col gap-5 lg:gap-7.5">
-      <SharePlanCard share={share} readOnly />
+      <SharePlanCard
+        share={share ? { ...share, requiredPurchaseQuantity: share.maxPurchasable } : undefined}
+        readOnly
+      />
       <SharePurchaseHistory purchases={share?.purchases ?? []} />
     </div>
   );

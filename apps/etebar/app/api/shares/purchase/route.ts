@@ -10,7 +10,9 @@ import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { SHARE_ELIGIBILITY_MESSAGES } from '@/lib/personnel/share-eligibility-messages'
 import { applyVerifiedIdentity } from '@/lib/identity/apply-verification-db'
 
-const OPEN_PURCHASE_STATUSES = ['PENDING', 'AWAITING_APPROVAL'] as const
+// SHAREHOLDER_REGISTER.md §۶: خرید جدید تا «ثبت بازگشت وجه» (REJECTED → REFUNDED) بسته می‌ماند —
+// وگرنه سهامدار ردشده بلافاصله دوباره پرداخت می‌کند و دو ردیف AWAITING_APPROVAL هم‌زمان می‌گیرد
+const OPEN_PURCHASE_STATUSES = ['PENDING', 'AWAITING_APPROVAL', 'REJECTED'] as const
 const STALE_PENDING_MINUTES = 30
 
 class PurchaseRejected extends Error {
@@ -128,7 +130,11 @@ export async function POST(req: NextRequest) {
       const required = requiredPurchaseQuantity(shareRecord.quantity, !!openPurchase)
       if (required == null) {
         throw new PurchaseRejected(
-          openPurchase ? 'یک درخواست خرید سهم دیگر برای شما در حال پردازش است' : 'شما به سقف ۲۰ سهم رسیده‌اید',
+          openPurchase?.status === 'REJECTED'
+            ? 'درخواست قبلی شما رد شده و در انتظار بازگشت وجه است؛ پس از بازگشت وجه می‌توانید دوباره خرید کنید'
+            : openPurchase
+              ? 'یک درخواست خرید سهم دیگر برای شما در حال پردازش است'
+              : 'شما به سقف ۲۰ سهم رسیده‌اید',
         )
       }
       if (parsed.data.quantity !== required) {

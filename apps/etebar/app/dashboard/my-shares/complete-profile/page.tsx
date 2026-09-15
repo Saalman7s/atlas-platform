@@ -18,6 +18,7 @@ import { JalaliDatePicker } from '@atlas/ui'
 import { useTranslation } from '@/hooks/useTranslation'
 import { IdentityVerificationCard } from './_components/identity-verification-card'
 import { MobileChangeDialog } from './_components/mobile-change-dialog'
+import { IdentityProblemsBanner, type IdentityProblem } from '@/components/shared/identity-problems-banner'
 import type { IdentityStatus } from '@/lib/identity/status'
 
 interface ProfileData {
@@ -27,7 +28,9 @@ interface ProfileData {
   mobile: string | null
   fatherName: string | null
   birthDate: string | null
-  birthPlace: string | null
+  idIssuePlace: string | null
+  workPlace: string | null
+  employmentStatus: string | null
   idBookletNumber: string | null
   phone: string | null
   emergencyPhone: string | null
@@ -40,6 +43,7 @@ interface ProfileData {
   identityStatus: IdentityStatus
   identityVerifiedAt: string | null
   mobileVerifiedAt: string | null
+  identityProblems: IdentityProblem[]
 }
 
 export default function CompleteProfilePage() {
@@ -52,7 +56,8 @@ export default function CompleteProfilePage() {
 
   const [fatherName, setFatherName] = useState('')
   const [birthDate, setBirthDate] = useState('')
-  const [birthPlace, setBirthPlace] = useState('')
+  const [idIssuePlace, setIdIssuePlace] = useState('')
+  const [workPlace, setWorkPlace] = useState('')
   const [idBookletNumber, setIdBookletNumber] = useState('')
   const [phone, setPhone] = useState('')
   const [emergencyPhone, setEmergencyPhone] = useState('')
@@ -70,7 +75,9 @@ export default function CompleteProfilePage() {
         setProfile(d)
         setFatherName(d.fatherName ?? '')
         setBirthDate(d.birthDate ? d.birthDate.slice(0, 10) : '')
-        setBirthPlace(d.birthPlace ?? '')
+        setIdIssuePlace(d.idIssuePlace ?? '')
+        // SHAREHOLDER_REGISTER.md §۳.۳: بازنشسته‌ها پیش‌فرض «بازنشسته» می‌گیرند
+        setWorkPlace(d.workPlace ?? (d.employmentStatus === 'RETIRED' ? 'بازنشسته' : ''))
         setIdBookletNumber(d.idBookletNumber ?? '')
         setPhone(d.phone ?? '')
         setEmergencyPhone(d.emergencyPhone ?? '')
@@ -87,6 +94,8 @@ export default function CompleteProfilePage() {
   }, [])
 
   const birthDateLocked = profile?.identityStatus === 'VERIFIED'
+  // SHAREHOLDER_REGISTER.md §۵.۳: نام پدر هم مثل تاریخ تولد از ثبت احوال می‌آید — بعد از احراز فقط‌خواندنی
+  const fatherNameLocked = profile?.identityStatus === 'VERIFIED'
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -98,7 +107,8 @@ export default function CompleteProfilePage() {
         body: JSON.stringify({
           fatherName,
           birthDate: birthDate || null,
-          birthPlace,
+          idIssuePlace,
+          workPlace,
           idBookletNumber,
           phone: phone || null,
           emergencyPhone,
@@ -145,6 +155,12 @@ export default function CompleteProfilePage() {
           </Alert>
         ) : (
           <>
+            {profile.identityProblems.length > 0 && (
+              <div className="mb-5">
+                <IdentityProblemsBanner problems={profile.identityProblems} />
+              </div>
+            )}
+
             <Alert variant="info" className="mb-5">
               <AlertDescription>
                 طبق فرم درخواست عضویت در تعاونی، برای فعال‌شدن امکان خرید سهم باید این اطلاعات تکمیل شود.
@@ -202,7 +218,18 @@ export default function CompleteProfilePage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <Label htmlFor="fatherName" variant="primary">نام پدر</Label>
-                      <Input id="fatherName" value={fatherName} onChange={(e) => setFatherName(e.target.value)} />
+                      <Input
+                        id="fatherName"
+                        value={fatherName}
+                        onChange={(e) => setFatherName(e.target.value)}
+                        disabled={fatherNameLocked}
+                        data-testid="complete-profile-father-name"
+                      />
+                      {fatherNameLocked && (
+                        <p className="text-xs text-muted-foreground" data-testid="father-name-locked-note">
+                          {t('shares.completeProfile.fatherNameLocked')}
+                        </p>
+                      )}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="idBookletNumber" variant="primary">شماره شناسنامه</Label>
@@ -219,8 +246,15 @@ export default function CompleteProfilePage() {
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="birthPlace" variant="primary">محل تولد</Label>
-                      <Input id="birthPlace" value={birthPlace} onChange={(e) => setBirthPlace(e.target.value)} />
+                      <Label htmlFor="idIssuePlace" variant="primary">{t('shares.completeProfile.idIssuePlace')}</Label>
+                      <Input id="idIssuePlace" value={idIssuePlace} onChange={(e) => setIdIssuePlace(e.target.value)} data-testid="complete-profile-id-issue-place" />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="workPlace" variant="primary">{t('shares.completeProfile.workPlace')}</Label>
+                      <Input id="workPlace" value={workPlace} onChange={(e) => setWorkPlace(e.target.value)} data-testid="complete-profile-work-place" />
                     </div>
                   </div>
 

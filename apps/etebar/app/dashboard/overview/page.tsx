@@ -21,6 +21,7 @@ import {
   type IHighlightsItems,
 } from './_components'
 import { formatNumber } from '@/lib/utils/format'
+import { IdentityProblemsBanner, type IdentityProblem } from '@/components/shared/identity-problems-banner'
 
 export default async function DashboardPage() {
   const user = await requireAuth()
@@ -48,6 +49,7 @@ export default async function DashboardPage() {
   // می‌شه؛ بقیه یک کاور با پیام «مخصوص سهامداران» می‌بینن. برای مدیر (دید
   // سازمانی) همیشه باز است.
   let showEarningsCover = false
+  let identityProblems: IdentityProblem[] = []
 
   if (personnelRecord) {
     const personnelData = await getPersonnelDashboardData(personnelRecord)
@@ -71,6 +73,7 @@ export default async function DashboardPage() {
     installmentsCount = personnelData.installmentsCount
     remainingAmount = personnelData.remainingAmount
     showEarningsCover = !personnelData.isShareholder
+    identityProblems = personnelData.identityProblems
   } else {
     const organizationId = user.role === 'SUPER_ADMIN' ? undefined : user.organizationId ?? undefined
     const where = organizationId ? { organizationId } : {}
@@ -171,6 +174,7 @@ export default async function DashboardPage() {
       </Container>
       <Container>
         <div className="grid gap-5 lg:gap-7.5">
+          {identityProblems.length > 0 && <IdentityProblemsBanner problems={identityProblems} />}
           <div className="grid lg:grid-cols-3 gap-y-5 lg:gap-7.5 items-stretch">
             <div className="lg:col-span-1">
               <div className="grid grid-cols-2 gap-5 lg:gap-7.5 h-full items-stretch">

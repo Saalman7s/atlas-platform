@@ -6,6 +6,8 @@ import { getMissingProfileFields, isProfileComplete } from '@/lib/utils/personne
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
 import { requiredPurchaseQuantity } from '@/lib/personnel/share-purchase-rules'
 import { SHARE_ELIGIBILITY_MESSAGES } from '@/lib/personnel/share-eligibility-messages'
+import { getIdentityProblems } from '@/lib/identity/identity-problems'
+import { getLastCheckOutcomes } from '@/lib/identity/last-check-outcomes'
 
 /** GET /api/shares/me — اطلاعات سهام کاربر لاگین‌کرده (پرسنل) + مجاز بودن خرید (IDENTITY_VERIFICATION.md §۶.۳) */
 export async function GET() {
@@ -29,9 +31,17 @@ export async function GET() {
   })
 
   const quantity = share?.quantity ?? 0
-  const hasOpenPurchase = (share?.purchases ?? []).some((p) => p.status === 'PENDING' || p.status === 'AWAITING_APPROVAL')
+  // REJECTED هم «باز» حساب می‌شود (SHAREHOLDER_REGISTER.md §۶: خرید جدید تا ثبت بازگشت وجه بسته است)
+  const hasOpenPurchase = (share?.purchases ?? []).some(
+    (p) => p.status === 'PENDING' || p.status === 'AWAITING_APPROVAL' || p.status === 'REJECTED',
+  )
   const requiredQuantity = requiredPurchaseQuantity(quantity, hasOpenPurchase)
   const eligibility = await getShareEligibility(personnel)
+  const lastOutcomes = await getLastCheckOutcomes(personnel.id)
+  // آخرین خرید «باز»ی که هنوز نتیجه‌اش دیده نشده — کارت وضعیت پنل خود فرد (§۶)
+  const latestOpenPurchase = (share?.purchases ?? [])
+    .filter((p) => p.quantity > 0 && (p.status === 'AWAITING_APPROVAL' || p.status === 'REJECTED' || p.status === 'REFUNDED'))
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]
 
   return NextResponse.json({
     success: true,
@@ -49,6 +59,16 @@ export async function GET() {
       shareEligibility: eligibility.ok
         ? { ok: true as const }
         : { ok: false as const, reason: eligibility.reason, message: SHARE_ELIGIBILITY_MESSAGES[eligibility.reason] },
+      // SHAREHOLDER_REGISTER.md §۵.۲: بنر مشکلات پروفایل/احراز — برای هر سهامدار حتی بدون نیاز به خرید
+      identityProblems: getIdentityProblems({ ...personnel, ...lastOutcomes }),
+      // §۶: کارت وضعیت خرید («در انتظار تأیید» / «رد شد: علت» / «وجه بازگشت داده شد»)
+      latestOpenPurchase: latestOpenPurchase
+        ? {
+            status: latestOpenPurchase.status as 'AWAITING_APPROVAL' | 'REJECTED' | 'REFUNDED',
+            rejectReason: latestOpenPurchase.rejectReason,
+            refundReference: latestOpenPurchase.refundReference,
+          }
+        : null,
       purchases: (share?.purchases ?? []).map((p) => ({
         id: p.id,
         quantity: p.quantity,

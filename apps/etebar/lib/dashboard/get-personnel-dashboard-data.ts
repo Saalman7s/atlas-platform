@@ -2,6 +2,8 @@ import { RiBankLine, RiFacebookCircleLine, RiStore2Line } from '@remixicon/react
 import { db } from '@/lib/db'
 import { getCreditSummary } from '@/lib/utils/credit-calc'
 import { SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
+import { getIdentityProblems, type IdentityProblemsPersonnel } from '@/lib/identity/identity-problems'
+import { getLastCheckOutcomes } from '@/lib/identity/last-check-outcomes'
 import type { IHighlightsItems, IHighlightsRows } from '@/app/dashboard/overview/_components/highlights'
 
 const creditStatusLabel: Record<string, { label: string; variant: 'success' | 'destructive' | 'warning' | 'secondary' }> = {
@@ -18,7 +20,9 @@ const creditStatusLabel: Record<string, { label: string; variant: 'success' | 'd
  * خودِ این پرسنل به‌جای کل سازمان. UI صفحه (page.tsx) بین این دو سوییچ
  * می‌کنه بدون تغییر در layout/کامپوننت‌ها.
  */
-export async function getPersonnelDashboardData(personnel: { id: string; firstName: string; lastName: string; organizationId: string }) {
+export async function getPersonnelDashboardData(
+  personnel: { id: string; firstName: string; lastName: string; organizationId: string } & IdentityProblemsPersonnel,
+) {
   const now = new Date()
   const personnelId = personnel.id
 
@@ -38,7 +42,7 @@ export async function getPersonnelDashboardData(personnel: { id: string; firstNa
     db.installment.count({ where: { personnelId, status: 'OVERDUE' } }),
     db.introduction.count({ where: { personnelId, status: 'ACTIVE', expiryDate: { lte: new Date(now.getTime() + 14 * 86400000) } } }),
     db.installment.count({ where: { personnelId, status: 'PENDING' } }),
-    db.share.findUnique({ where: { personnelId } }),
+    db.share.findUnique({ where: { personnelId }, include: { purchases: { select: { id: true }, take: 1 } } }),
     db.creditRequest.findMany({ where: { personnelId }, orderBy: { createdAt: 'desc' }, take: 5 }),
   ])
 
@@ -88,6 +92,13 @@ export async function getPersonnelDashboardData(personnel: { id: string; firstNa
     return { id: c.id, name: `${personnel.firstName} ${personnel.lastName}`, amount: Number(c.monthlyLimit), status: st.label, statusVariant: st.variant, date: c.createdAt }
   })
 
+  // SHAREHOLDER_REGISTER.md §۵.۲: بنر مشکلات پروفایل/احراز روی داشبورد شخصی — «برای هر سهامدار
+  // (Share.quantity>0) و هر خریدار»، حتی کسی که هنوز خریدی تأییدنشده دارد و موجودی صفر است
+  const hasShareInvolvement = (share?.quantity ?? 0) > 0 || (share?.purchases.length ?? 0) > 0
+  const identityProblems = hasShareInvolvement
+    ? getIdentityProblems({ ...personnel, ...(await getLastCheckOutcomes(personnelId)) })
+    : []
+
   return {
     channelStatsItems,
     monthIncome,
@@ -101,5 +112,6 @@ export async function getPersonnelDashboardData(personnel: { id: string; firstNa
     remainingAmount: Number(installmentsAgg._sum.remainingAmount ?? 0),
     shareValue: (share?.quantity ?? 0) * SHARE_UNIT_PRICE_RIAL,
     isShareholder: (share?.quantity ?? 0) > 0,
+    identityProblems,
   }
 }
