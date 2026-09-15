@@ -4,6 +4,22 @@
 **وضعیت**: نسخه‌ی اول پیاده‌سازی شد (۱۴۰۵/۰۴/۱۸، همون روز)
 **اولویت**: بالا (درخواست مستقیم کاربر)
 
+> **به‌روزرسانی ۱۴۰۵/۰۶/۲۴ — گیت احراز هویت/لیست کارکنان روی خرید سهم:** خرید سهم (هم دکمهٔ
+> `POST /api/shares/purchase` هم نمایش دکمه در `GET /api/shares/me`) از این پس یک گیت اضافه دارد،
+> **قبل از** فرمول سقف بخش ۴ — منبع واحد: `getShareEligibility()` در
+> `apps/etebar/lib/personnel/share-eligibility.ts`، به همان ترتیب چک می‌شود:
+> 1. **لیست کارکنان** (پشت تنظیم `roster_enforce_share_purchase`) — `rosterStatus !== 'LISTED'` →
+>    `NOT_IN_LATEST_ROSTER` (بازنشسته یا حذف‌شده از آخرین لیست، سهام قبلی‌اش دست نمی‌خورد، فقط
+>    خرید جدید بسته می‌شود)؛ `attendanceStatus === 'ABSENT'` → `ABSENT` («مأمور» آزاد است).
+> 2. **تکمیل پروفایل** (فرم عضویت تعاونی) — ناقص → `PROFILE_INCOMPLETE`.
+> 3. **احراز هویت** (پشت تنظیم `identity_mode_share_purchase`) — `identityReviewStatus ===
+>    'NEEDS_REVIEW'` → `IDENTITY_NEEDS_REVIEW`؛ در حالت `enforce` snapshot ناهم‌خوان (کد
+>    ملی/تاریخ تولد/موبایل با آخرین احراز فرق دارد یا اصلاً احراز نشده) → `IDENTITY_UNVERIFIED`.
+>
+> کارت خرید در `/dashboard/my-shares` برای هر دلیل پیام فارسی مخصوص نشان می‌دهد (از جمله دکمهٔ
+> «استعلام» مستقیم در همان‌جا برای `IDENTITY_UNVERIFIED`). جزئیات کامل، ماتریس ترتیب دلایل و
+> ۲۲ سناریوی تست‌شده: [`IDENTITY_VERIFICATION.md`](./IDENTITY_VERIFICATION.md) §۶.۳ و §۸.۴.
+>
 > **به‌روزرسانی پیاده‌سازی:**
 > - مدل‌های `Share`/`SharePurchase` + migration دستی (schema-engine در sandbox قابل استفاده نبود، SQL دستی اجرا و در `_prisma_migrations` ثبت شد).
 > - کلاینت زیبال: `apps/etebar/lib/zibal.ts` — پورت‌شده مستقیم از الگوی واقعی `~/projects/shaback/backend/app/api/payments.py` (تأیید شد: مبلغ زیبال به **ریال** است، `trackId` = authority، verify همیشه سمت سرور).
@@ -182,3 +198,4 @@ ETEBAR_ZIBAL_CALLBACK_URL=https://.../api/shares/payment-callback
 - الگوی پکیج provider-agnostic مشابه: `packages/core/sms` (برای SMS.ir، همون الگو برای payment gateway هم قابل تکرار است اگر در آینده درگاه دوم اضافه شد)
 - Schema: `packages/core/database/prisma/etebar/schema.prisma`
 - فیچر مرتبط: [`PERSONNEL_SIGNUP.md`](./PERSONNEL_SIGNUP.md) (پیش‌نیاز ورود پرسنل)
+- گیت خرید سهم (لیست کارکنان + احراز هویت): [`IDENTITY_VERIFICATION.md`](./IDENTITY_VERIFICATION.md) §۶.۳

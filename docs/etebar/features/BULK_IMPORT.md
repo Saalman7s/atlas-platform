@@ -640,6 +640,14 @@ const result = await importAndValidateExcelData(
 - **Frontend:** `apps/etebar/app/dashboard/personnel/bulk-import/page.tsx`
 - **Type:** `ImportType.PERSONNEL`
 
+> ⚠️ **این را با «ورود لیست کارکنان و غیبت» اشتباه نگیرید** — از ۱۴۰۵/۰۶ یک wizard کاملاً جدا و
+> اختصاصی است (`/dashboard/personnel/roster-import`)، نه گسترشی از این الگوی عمومی. سه قاعدهٔ
+> خاص دارد که این الگوی generic پوشش نمی‌دهد: چند برگهٔ یک فایل با انواع لیست مختلف، فرمت نام
+> «خانوادگی / نام»، و منطق **snapshot** (هر ورود لیست جدید کل نوع خودش را جایگزین می‌کند —
+> کسی که در لیست جدید نباشد `REMOVED` می‌شود، نه حذف). خودش parse را از همان
+> `@atlas/excel-import` (پایین همین سند) می‌گیرد، فقط تشخیص سرستون و ساخت plan را جدا پیاده
+> می‌کند. جزئیات کامل: [`IDENTITY_VERIFICATION.md`](./IDENTITY_VERIFICATION.md) §۶.۱ و §۷.۱.
+
 ### اعتبارات (Credit)
 ```typescript
 // API: /api/credits/bulk-import/route.ts
@@ -737,6 +745,7 @@ fetch('/api/entity/bulk-import', {
 - **Frontend:** `apps/etebar/app/dashboard/personnel/bulk-import/page.tsx`
 - **Import Logs:** `apps/etebar/app/dashboard/import-logs/`
 - **Metronic:** `vendor/metronic/metronic-tailwind-react-demos/app/(protected)/account/members/import-members/`
+- **ورود لیست کارکنان و غیبت (wizard جدا، نه این الگو):** [`IDENTITY_VERIFICATION.md`](./IDENTITY_VERIFICATION.md) §۶.۱، §۷.۱ — `apps/etebar/lib/personnel/roster-import/`
 
 ---
 
