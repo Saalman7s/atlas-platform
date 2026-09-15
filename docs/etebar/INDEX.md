@@ -50,6 +50,7 @@
 | [`PAYMENT_FLEXIBILITY_TEST.md`](./features/PAYMENT_FLEXIBILITY_TEST.md) | تست انعطاف‌پذیری پرداخت |
 | [`PERSONNEL_SIGNUP.md`](./features/PERSONNEL_SIGNUP.md) | ثبت‌نام پرسنل (تکمیل شد) |
 | [`SHAREHOLDER.md`](./features/SHAREHOLDER.md) | فیچر سهامداران — نسخه‌ی اول پیاده شد |
+| [`SHAREHOLDER_REGISTER.md`](./features/SHAREHOLDER_REGISTER.md) | دفتر سهامداران: شمارهٔ عضویت/مسلسل، تأیید مدیر، استعلام دسته‌ای، خروجی اتاق تعاون — طرح پیاده‌سازی |
 | [`MODULES.md`](./features/MODULES.md) | ماژول‌های سیستم |
 | [`I18N_SETUP.md`](./features/I18N_SETUP.md) | تنظیمات چندزبانه |
 
