@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
-import { getMaxPurchasableShares, SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
+import { SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
 import { getMissingProfileFields, isProfileComplete } from '@/lib/utils/personnel-profile'
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
+import { requiredPurchaseQuantity } from '@/lib/personnel/share-purchase-rules'
 import { SHARE_ELIGIBILITY_MESSAGES } from '@/lib/personnel/share-eligibility-messages'
 
 /** GET /api/shares/me — اطلاعات سهام کاربر لاگین‌کرده (پرسنل) + مجاز بودن خرید (IDENTITY_VERIFICATION.md §۶.۳) */
@@ -28,7 +29,8 @@ export async function GET() {
   })
 
   const quantity = share?.quantity ?? 0
-  const maxPurchasable = getMaxPurchasableShares(quantity)
+  const hasOpenPurchase = (share?.purchases ?? []).some((p) => p.status === 'PENDING' || p.status === 'AWAITING_APPROVAL')
+  const requiredQuantity = requiredPurchaseQuantity(quantity, hasOpenPurchase)
   const eligibility = await getShareEligibility(personnel)
 
   return NextResponse.json({
@@ -36,10 +38,12 @@ export async function GET() {
     data: {
       personnelId: personnel.id,
       quantity,
+      membershipNumber: share?.membershipNumber ?? null,
       unitPrice: SHARE_UNIT_PRICE_RIAL,
       issuanceFee: SHARE_ISSUANCE_FEE_RIAL,
       totalValue: toDecimalString(quantity * SHARE_UNIT_PRICE_RIAL),
-      maxPurchasable,
+      // مقدار اجباری خرید بعدی؛ `null` = خرید جدید مجاز نیست (خرید باز یا سقف ۲۰ سهم) — SHAREHOLDER_REGISTER.md §۴
+      requiredPurchaseQuantity: requiredQuantity,
       profileComplete: isProfileComplete(personnel),
       missingProfileFields: getMissingProfileFields(personnel),
       shareEligibility: eligibility.ok
@@ -53,6 +57,8 @@ export async function GET() {
         totalAmount: toDecimalString(p.totalAmount),
         status: p.status,
         paymentMethod: p.paymentMethod,
+        rejectReason: p.rejectReason,
+        refundReference: p.refundReference,
         paidAt: p.paidAt,
         createdAt: p.createdAt,
       })),

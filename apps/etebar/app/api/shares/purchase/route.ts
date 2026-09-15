@@ -2,12 +2,22 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { clientIp, jsonError, requireSession } from '@/lib/api-helpers'
-import { getMaxPurchasableShares, SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
+import { SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
 import { requestZibalPayment } from '@/lib/zibal'
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
+import { requiredPurchaseQuantity } from '@/lib/personnel/share-purchase-rules'
 import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { SHARE_ELIGIBILITY_MESSAGES } from '@/lib/personnel/share-eligibility-messages'
 import { applyVerifiedIdentity } from '@/lib/identity/apply-verification-db'
+
+const OPEN_PURCHASE_STATUSES = ['PENDING', 'AWAITING_APPROVAL'] as const
+const STALE_PENDING_MINUTES = 30
+
+class PurchaseRejected extends Error {
+  constructor(public readonly message: string) {
+    super(message)
+  }
+}
 
 const purchaseSchema = z.object({
   quantity: z.number().int().min(1),
@@ -59,16 +69,19 @@ export async function POST(req: NextRequest) {
         recordFirstName: personnel.firstName,
         recordLastName: personnel.lastName,
         rateLimit: true,
+        // §۵.۱: ثبت احوال جدا از شاهکار نوشته شود — کسی که فقط سیم‌کارتش منتقل شده نباید برای
+        // خرید سهم هم گیر بیفتد؛ بنر «موبایل به نام خودتان نیست» جداگانه نشان داده می‌شود (§۵.۲)
+        continueAfterMobileFailure: true,
       })
-      if (outcome.code === 'VERIFIED') {
+      if (outcome.identityCheck.status === 'VERIFIED') {
         personnel = await applyVerifiedIdentity({
           personnel,
           actor: { id: user.id, email: user.email ?? '' },
           input: {
             nationalCode: personnel.nationalCode,
             birthDate: personnel.birthDate,
-            mobile: personnel.mobile,
-            registry: outcome.registryPerson ?? null,
+            mobile: outcome.mobileCheck.status === 'VERIFIED' ? personnel.mobile : null,
+            registry: outcome.identityCheck.registryPerson ?? null,
           },
         })
       } else if (outcome.code === 'NAME_MISMATCH') {
@@ -88,52 +101,85 @@ export async function POST(req: NextRequest) {
   const parsed = purchaseSchema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
-  const share = await db.share.findUnique({ where: { personnelId: personnel.id } })
-  const currentQuantity = share?.quantity ?? 0
-  const maxPurchasable = getMaxPurchasableShares(currentQuantity)
+  // مقدار اجباری + قفل خرید هم‌زمان (SHAREHOLDER_REGISTER.md §۴): چک «خرید باز» و ایجاد ردیف‌های
+  // PENDING زیر یک قفل مشورتی روی همین پرسنل تا دو درخواست هم‌زمان هر دو رد نشوند یا هر دو رد نشوند.
+  let purchase: { id: string }
+  let feePurchase: { id: string }
+  let quantity: number
+  try {
+    const created = await db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`share-purchase:${personnel.id}`}))`
 
-  if (parsed.data.quantity > maxPurchasable) {
-    return jsonError(`حداکثر ${maxPurchasable} سهم دیگر مجاز به خرید هستید`, 400)
+      const shareRecord =
+        (await tx.share.findUnique({ where: { personnelId: personnel.id } })) ??
+        (await tx.share.create({ data: { organizationId: personnel.organizationId, personnelId: personnel.id, quantity: 0 } }))
+
+      // PENDING قدیمی‌تر از ۳۰ دقیقه در درگاه رها شده — دیگر «خرید باز» حساب نمی‌شود
+      const staleBefore = new Date(Date.now() - STALE_PENDING_MINUTES * 60 * 1000)
+      await tx.sharePurchase.updateMany({
+        where: { shareId: shareRecord.id, status: 'PENDING', createdAt: { lt: staleBefore } },
+        data: { status: 'CANCELLED' },
+      })
+
+      const openPurchase = await tx.sharePurchase.findFirst({
+        where: { shareId: shareRecord.id, status: { in: [...OPEN_PURCHASE_STATUSES] } },
+      })
+
+      const required = requiredPurchaseQuantity(shareRecord.quantity, !!openPurchase)
+      if (required == null) {
+        throw new PurchaseRejected(
+          openPurchase ? 'یک درخواست خرید سهم دیگر برای شما در حال پردازش است' : 'شما به سقف ۲۰ سهم رسیده‌اید',
+        )
+      }
+      if (parsed.data.quantity !== required) {
+        throw new PurchaseRejected(`باید دقیقاً ${required} سهم بخرید`)
+      }
+
+      const sharesAmount = required * SHARE_UNIT_PRICE_RIAL
+
+      // دو رکورد مجزا: یکی برای خرید سهام، یکی برای کارمزد صدور — تا در تاریخچه‌ی تراکنش‌ها
+      // جدا از هم دیده بشن، هرچند هر دو با یک پرداخت زیبال تسویه می‌شن (به هم با trackId:fee لینک می‌شن)
+      const newPurchase = await tx.sharePurchase.create({
+        data: {
+          shareId: shareRecord.id,
+          quantity: required,
+          unitPrice: SHARE_UNIT_PRICE_RIAL,
+          feeAmount: 0,
+          totalAmount: sharesAmount,
+          status: 'PENDING',
+          paymentMethod: 'ZIBAL',
+        },
+      })
+
+      const newFeePurchase = await tx.sharePurchase.create({
+        data: {
+          shareId: shareRecord.id,
+          quantity: 0,
+          unitPrice: 0,
+          feeAmount: SHARE_ISSUANCE_FEE_RIAL,
+          totalAmount: SHARE_ISSUANCE_FEE_RIAL,
+          status: 'PENDING',
+          paymentMethod: 'ZIBAL',
+        },
+      })
+
+      return { purchase: newPurchase, feePurchase: newFeePurchase, quantity: required }
+    })
+    purchase = created.purchase
+    feePurchase = created.feePurchase
+    quantity = created.quantity
+  } catch (error) {
+    if (error instanceof PurchaseRejected) return jsonError(error.message, 400)
+    throw error
   }
 
-  const shareRecord = share ?? await db.share.create({
-    data: { organizationId: personnel.organizationId, personnelId: personnel.id, quantity: 0 },
-  })
-
-  const sharesAmount = parsed.data.quantity * SHARE_UNIT_PRICE_RIAL
-  const totalAmount = sharesAmount + SHARE_ISSUANCE_FEE_RIAL
-
-  // دو رکورد مجزا: یکی برای خرید سهام، یکی برای کارمزد صدور — تا در تاریخچه‌ی تراکنش‌ها
-  // جدا از هم دیده بشن، هرچند هر دو با یک پرداخت زیبال تسویه می‌شن (به هم با trackId:fee لینک می‌شن)
-  const purchase = await db.sharePurchase.create({
-    data: {
-      shareId: shareRecord.id,
-      quantity: parsed.data.quantity,
-      unitPrice: SHARE_UNIT_PRICE_RIAL,
-      feeAmount: 0,
-      totalAmount: sharesAmount,
-      status: 'PENDING',
-      paymentMethod: 'ZIBAL',
-    },
-  })
-
-  const feePurchase = await db.sharePurchase.create({
-    data: {
-      shareId: shareRecord.id,
-      quantity: 0,
-      unitPrice: 0,
-      feeAmount: SHARE_ISSUANCE_FEE_RIAL,
-      totalAmount: SHARE_ISSUANCE_FEE_RIAL,
-      status: 'PENDING',
-      paymentMethod: 'ZIBAL',
-    },
-  })
+  const totalAmount = quantity * SHARE_UNIT_PRICE_RIAL + SHARE_ISSUANCE_FEE_RIAL
 
   const callbackUrl = `${process.env.NEXTAUTH_URL ?? ''}/api/shares/payment-callback`
   const zibalResult = await requestZibalPayment({
     amountRial: totalAmount,
     callbackUrl,
-    description: `خرید ${parsed.data.quantity} سهم تعاونی + کارمزد صدور`,
+    description: `خرید ${quantity} سهم تعاونی + کارمزد صدور`,
     orderId: purchase.id,
   })
 

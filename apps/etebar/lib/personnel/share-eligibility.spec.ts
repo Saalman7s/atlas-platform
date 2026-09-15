@@ -10,7 +10,8 @@ const REQUIRED_PROFILE_FIELDS = {
   fatherName: 'پدر',
   birthDate: '1370/01/01',
   idBookletNumber: '123',
-  birthPlace: 'مشهد',
+  idIssuePlace: 'مشهد',
+  workPlace: 'منطقهٔ یک',
   mobile: '09120000000',
   address: 'آدرس',
   postalCode: '12345',
@@ -66,7 +67,7 @@ describe('getShareEligibility — ترتیب دلایل', () => {
   })
 
   it('پروفایل ناقص → PROFILE_INCOMPLETE', async () => {
-    expect(await getShareEligibility(personnel({ birthPlace: null }))).toEqual({ ok: false, reason: 'PROFILE_INCOMPLETE' })
+    expect(await getShareEligibility(personnel({ idIssuePlace: null }))).toEqual({ ok: false, reason: 'PROFILE_INCOMPLETE' })
   })
 
   it('identity_mode=off → NEEDS_REVIEW و عدم احراز نادیده گرفته می‌شود', async () => {

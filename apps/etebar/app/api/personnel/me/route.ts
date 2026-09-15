@@ -36,6 +36,8 @@ export async function GET() {
       nationalCode: personnel.nationalCode,
       birthDate: personnel.birthDate,
       birthPlace: personnel.birthPlace,
+      idIssuePlace: personnel.idIssuePlace,
+      workPlace: personnel.workPlace,
       idBookletNumber: personnel.idBookletNumber,
       mobile: personnel.mobile,
       phone: personnel.phone,
@@ -63,6 +65,8 @@ const updateSchema = z.object({
   fatherName: z.preprocess((v) => (v != null ? normalizePersianText(String(v)) : null), z.string().min(1).optional().nullable()),
   birthDate: z.coerce.date().optional().nullable(),
   birthPlace: z.preprocess((v) => (v != null ? normalizePersianText(String(v)) : null), z.string().min(1).optional().nullable()),
+  idIssuePlace: z.preprocess((v) => (v != null ? normalizePersianText(String(v)) : null), z.string().min(1).optional().nullable()),
+  workPlace: z.preprocess((v) => (v != null ? normalizePersianText(String(v)) : null), z.string().min(1).optional().nullable()),
   idBookletNumber: z.string().min(1).optional().nullable(),
   phone: z.string().optional().nullable(),
   emergencyPhone: z.string().min(1).optional().nullable(),
@@ -94,6 +98,16 @@ export async function PATCH(req: NextRequest) {
     isIdentityCurrent(personnel)
   ) {
     return jsonError('پس از احراز هویت، تاریخ تولد را فقط مدیر می‌تواند تغییر دهد', 409)
+  }
+
+  // SHAREHOLDER_REGISTER.md §۵.۳: نام پدر هم مثل تاریخ تولد از ثبت احوال می‌آید — بعد از احراز
+  // هویت فقط مدیر می‌تواند عوضش کند
+  if (
+    parsed.data.fatherName !== undefined &&
+    parsed.data.fatherName !== personnel.fatherName &&
+    isIdentityCurrent(personnel)
+  ) {
+    return jsonError('پس از احراز هویت، نام پدر را فقط مدیر می‌تواند تغییر دهد', 409)
   }
 
   const updated = await db.personnel.update({

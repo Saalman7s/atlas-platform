@@ -60,22 +60,44 @@ export async function POST(req: NextRequest) {
     // دوباره هزینه نمی‌شود؛ resubmit با همان مقادیر صفر فراخوانی provider دارد (سناریوی ۱۵)
     mobileAlreadyCurrent: isMobileCurrent({ ...personnel, nationalCode, mobile }),
     identityAlreadyCurrent: isIdentityCurrent({ ...personnel, nationalCode, birthDate }),
+    // رفع بن‌بست §۵.۱ SHAREHOLDER_REGISTER.md: سهامدار قدیمی که سیم‌کارتش منتقل شده باید بتواند
+    // کد ملی‌اش را با ثبت احوال تأیید کند حتی اگر شاهکار (شماره‌ی هنوز ثبت‌نشده) رد شود — تا
+    // isIdentityCurrent باز شود و مسیر «تغییر موبایل خودش» (که این پیش‌شرط را می‌خواهد) باز شود.
+    continueAfterMobileFailure: true,
   })
 
-  if (outcome.code === 'NAME_MISMATCH') {
+  if (outcome.identityCheck.status === 'FAILED' && outcome.code === 'NAME_MISMATCH') {
     await db.personnel.update({ where: { id: personnel.id }, data: { identityReviewStatus: 'NEEDS_REVIEW' } })
   }
 
-  if (outcome.code !== 'VERIFIED') {
+  // ثبت احوال هم موفق نبود — همان رفتار قبل، خطای کامل برگردان
+  if (outcome.identityCheck.status !== 'VERIFIED') {
     const { message, httpStatus } = identityOutcomeMessage(outcome)
     return NextResponse.json({ success: false, error: outcome.code, message }, { status: httpStatus })
   }
 
+  // ثبت احوال تأیید شد — snapshot هویت نوشته می‌شود؛ snapshot موبایل فقط اگر شاهکار هم موفق بود
   const updated = await applyVerifiedIdentity({
     personnel,
     actor: { id: user.id, email: user.email ?? '' },
-    input: { nationalCode, birthDate, mobile, registry: outcome.registryPerson ?? null },
+    input: {
+      nationalCode,
+      birthDate,
+      mobile: outcome.mobileCheck.status === 'VERIFIED' ? mobile : null,
+      registry: outcome.identityCheck.registryPerson ?? null,
+    },
   })
+
+  // «NOT_OWNED»/«FAILED» یعنی شاهکار واقعاً رد شد یا خطا خورد؛ «SKIPPED» (مثلاً moبایل از قبل
+  // تأییدشده بود و دوباره چک نشد) مشکلی نیست — هشدار فقط برای شکست واقعی
+  if (outcome.mobileCheck.status === 'NOT_OWNED' || outcome.mobileCheck.status === 'FAILED') {
+    return NextResponse.json({
+      success: true,
+      data: { identityVerifiedAt: updated.identityVerifiedAt },
+      warning: 'MOBILE_NOT_OWNED',
+      message: 'کد ملی شما با ثبت احوال تأیید شد؛ اما شمارهٔ موبایل واردشده به نام خودتان نیست — از «تغییر شمارهٔ موبایل» برای ثبت شمارهٔ جدید استفاده کنید.',
+    })
+  }
 
   return NextResponse.json({ success: true, data: { identityVerifiedAt: updated.identityVerifiedAt } })
 }

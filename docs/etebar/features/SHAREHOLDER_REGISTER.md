@@ -1,7 +1,8 @@
 # دفتر سهامداران، شماره‌گذاری، تأیید مدیر و خروجی اتاق تعاون
 
 **تاریخ ایجاد:** ۱۴۰۵/۰۶/۲۴
-**وضعیت:** طرح پیاده‌سازی — تصمیم‌های کاربر گرفته شد (بخش ۰.۱)؛ هنوز کدی نوشته نشده
+**وضعیت:** **فاز R1 (سرور و داده) پیاده‌سازی و روی dev تأیید شد (۱۴۰۵/۰۶/۲۴)** — چک‌لیست و انحراف‌ها در §۱۰.
+فاز R2 (رابط کاربری) باز است.
 **پیش‌نیاز:** [`IDENTITY_VERIFICATION.md`](./IDENTITY_VERIFICATION.md) فازهای ۱ تا ۶ · [`SHAREHOLDER.md`](./SHAREHOLDER.md)
 **فایل مرجع:** `docs/etebar/file-samples/اطلاعات سهامداران جهت سامانه اعتبار.xlsx` (در `.gitignore`؛ اطلاعات شخصی — هیچ داده‌ای از آن در کد، fixture، لاگ یا کامیت نیاید)
 
@@ -339,16 +340,49 @@ requiredPurchaseQuantity(current: number, hasOpenPurchase: boolean): number | nu
 کار روی `main`، بدون شاخه؛ فقط `git add <مسیر>`؛ Prisma فقط طبق `DATABASE_MIGRATIONS.md`.
 
 ### فاز R1 — سرور و داده
-- [ ] migration: `Share.membershipNumber/initialQuantity/workPlace/approved*`، وضعیت‌ها و فیلدهای بررسی `SharePurchase`، `Personnel.idIssuePlace/workPlace`، `IdentityCheckContext.BATCH`، `IdentityBatch`
-- [ ] `share-purchase-rules.ts` + اعمال در `purchase`، `payment-callback`، `shares/me` (مقدار اجباری، قفل خرید باز، `AWAITING_APPROVAL`)
-- [ ] approve / reject / refund + تخصیص شماره زیر advisory lock
-- [ ] `verifyPersonnel.continueAfterMobileFailure` + snapshot جدا در `PROFILE`/`ADMIN`/`SHARE_PURCHASE`
-- [ ] `getIdentityProblems` + قفل `fatherName` در `PATCH /api/personnel/me`
-- [ ] استعلام دسته‌ای (preview / create / next)
-- [ ] `PROFILE_REQUIRED_FIELDS`: محل صدور + محل خدمت
-- [ ] اسکریپت `reconcile-shareholder-register.ts` (dry-run پیش‌فرض) + فایل ساختگی
-- [ ] `cooperative-export.ts` + endpoint خروجی
-- [ ] تست‌های واحد بخش ۹
+- [x] migration: `Share.membershipNumber/initialQuantity/workPlace/approved*`، وضعیت‌ها و فیلدهای بررسی `SharePurchase`، `Personnel.idIssuePlace/workPlace`، `IdentityCheckContext.BATCH`، `IdentityBatch`
+      (`20260915130000_add_shareholder_register`، اعمال‌شده روی dev + `db:generate:etebar` روی هاست)
+- [x] `share-purchase-rules.ts` + اعمال در `purchase`، `payment-callback`، `shares/me` (مقدار اجباری، قفل خرید باز، `AWAITING_APPROVAL`)
+- [x] approve / reject / refund + تخصیص شماره زیر advisory lock
+- [x] `verifyPersonnel.continueAfterMobileFailure` + snapshot جدا در `PROFILE`/`ADMIN`/`SHARE_PURCHASE` (§۵.۱)
+- [x] `getIdentityProblems` + قفل `fatherName` در `PATCH /api/personnel/me`
+- [x] استعلام دسته‌ای (preview / create / next)
+- [x] `PROFILE_REQUIRED_FIELDS`: محل صدور + محل خدمت
+- [x] اسکریپت `reconcile-shareholder-register.ts` (dry-run پیش‌فرض) + فایل ساختگی
+- [x] `cooperative-export.ts` + endpoint خروجی
+- [x] تست‌های واحد بخش ۹ (۱۴۸/۱۴۸ سبز، `pnpm --filter @atlas/etebar test`/`typecheck`/`lint`)
+
+**انحراف‌ها و ساده‌سازی‌های آگاهانهٔ فاز R1 (نسبت به سند، همه در دامنهٔ «فقط سرور»):**
+
+| مورد | تصمیم گرفته‌شده | چرا |
+|---|---|---|
+| شکل خروجی `verifyPersonnel` | به‌جای جایگزینی کامل `IdentityOutcome`، دو فیلد `identityCheck`/`mobileCheck` به همان شکل قبلی اضافه شد (`IdentityOutcome & {...}`) | همهٔ callerهای فعلی (ثبت‌نام، تغییر موبایل) فقط `.code` را می‌خوانند و بدون تغییر درست کار می‌کنند؛ callerهای جدید (`PROFILE`/`ADMIN`/`SHARE_PURCHASE`) از فیلدهای جدید استفاده می‌کنند |
+| استعلام دسته‌ای: ردیف‌های قبلاً پردازش‌شده | با کوئری `IdentityCheck` (context=BATCH، بعد از `batch.createdAt`) تشخیص داده می‌شود، نه فهرست ذخیره‌شده روی خود batch | مطابق schema سند (`IdentityBatch` فقط شمارنده دارد)؛ در تست زنده با یک کاندید درست کار کرد |
+| علت دقیق «نیازمند اصلاح» در خروجی اتاق تعاون | در تست زنده معلوم شد بدون آخرین نتیجهٔ چک شاهکار/ثبت‌احوال، `getIdentityProblems` فقط پیام عمومی «نیازمند بررسی» می‌دهد → در `cooperative-export` route این دو مقدار از آخرین ردیف `IdentityCheck` هر پرسنل خوانده و پاس داده شد (رفع شد، نه یک انحراف باقی‌مانده) | صحت گزارش اتاق تعاون |
+| برگهٔ ۳ «در انتظار تأیید» وقتی خالی است | فقط برگهٔ بدون سرستون تولید می‌شود (محدودیت `XLSX.utils.json_to_sheet([])`) | مسئلهٔ ظاهری جزئی؛ UI فاز R2 می‌تواند حالت خالی را جدا نمایش دهد |
+| `PROFILE_REQUIRED_FIELDS`: `birthPlace`→`idIssuePlace`+`workPlace` | فیلدهای الزامی سرور همین الان عوض شد (طبق سند)؛ فرم `complete-profile` هنوز `birthPlace` می‌گیرد (تغییر UI فاز R2) | یعنی بین R1 و R2 در dev فرم فعلی نمی‌تواند این دو فیلد جدید را کامل کند — بدون اثر روی production چون R3 بعد از R2 است |
+| بازنویسی اسکریپت هم‌سان‌سازی برای تداخل شمارهٔ عضویت بین‌پرسنلی | در تست زنده یک کرش خام Prisma (P2002) پیدا شد چون چک اولیه فقط تداخل با خودِ همان پرسنل را می‌دید، نه با پرسنل دیگر که از قبل همان شماره را دارد؛ رفع شد با نگاشت «شمارهٔ عضویت ← صاحب فعلی» + پیام فارسی واضح، بدون کرش | ایمنی تراکنش (§۷: «یک تراکنش») |
+| شمارش «Personnel/Share به‌روزشده» اسکریپت هم‌سان‌سازی | در تست زنده معلوم شد بدون مقایسهٔ مقدار فعلی، اجرای دوم هم `UPDATE` می‌زد (idempotent در نتیجه، نه در شمارنده) → مقایسه با مقدار فعلی قبل از نوشتن اضافه شد؛ اجرای دوم اکنون واقعاً صفر تغییر گزارش می‌کند | مطابق سناریوی ۲ بخش ۹ («دومی صفر تغییر») |
+
+**تأیید زنده روی dev (سازمان آزمایشی تازه `00000000-0000-4000-8000-0000000000e1`، «سازمان آزمایشی دفتر سهامداران (R1)» — به سازمان‌های `…00a1/a2/a3` دست نخورد، در dev باقی می‌ماند مثل سازمان آزمایشی فاز ۶):**
+
+| # | سناریو | نتیجه |
+|---|---|---|
+| 3 | خرید با `quantity` کمتر از لازم (۱ به‌جای ۲) | `400` «باید دقیقاً ۲ سهم بخرید» |
+| 4 | دو درخواست خرید هم‌زمان (`Promise.all`) با مقدار درست | یکی `201` با لینک پرداخت زیبال sandbox، دومی `400` «یک درخواست خرید سهم دیگر... در حال پردازش است» |
+| 5 | سهامدار قدیمی (۱۸ سهم، شمارهٔ عضویت ۱) خرید ۲ سهم + تکمیل واقعی پرداخت در sandbox زیبال (`merchant=zibal`) | `SharePurchase` → `PAID`، `Share.quantity` ۱۸→۲۰، `initialQuantity` دست‌نخورده (۱۸) |
+| 6 | پرسنل جدید احرازشده (بدون شماره عضویت) خرید ۲۰ سهم + پرداخت موفق | `SharePurchase` → `AWAITING_APPROVAL`، `Share.quantity` صفر ماند |
+| 7 | مدیر دو خرید در انتظار (پرسنل مختلف) را پشت‌سرهم تأیید کرد | شماره‌های `3` و `4` (بیشینهٔ قبلی ۲) — دقیقاً `max+1`/`max+2` |
+| 8 | رد یکی از خریدهای در انتظار (`{reason}`) → «ثبت بازگشت وجه» (`{refundReference}`) | `REJECTED`→`REFUNDED`؛ `Share.membershipNumber` هرگز مقدار نگرفت |
+| 9 | سهامدار ۲۰ سهمی با کد ملی mock شاهکارِ‌ردشده (`0010000011`)، snapshot هویت خالی: `POST /api/personnel/me/identity/verify` با `continueAfterMobileFailure` | قبل از استعلام: `mobile-change/start` → `400` (پیش‌شرط بسته)؛ بعد از استعلام: `200` با `identityVerifiedAt` + `warning:MOBILE_NOT_OWNED`؛ `mobile-change/start` دیگر آن ۴۰۰ اولیه را نمی‌دهد (از پیش‌شرط `isIdentityCurrent` عبور کرد؛ به rate-limit سراسری کد ملی که از ممیزی‌های قبلی همین کد mock پر بود خورد — گیت جداگانه، تأیید بن‌بست §۵.۱ برطرف است) |
+| 10 | استعلام دسته‌ای: preview → create → next روی سازمان تازه | `preview` شمارش درست (`needMobile:1` برای همان پرسنل سناریو ۹)؛ `next` یک‌بار صدا زده و بلافاصله `DONE` شد؛ `providerCalls` واقعی (بدون reuse) شمرده شد |
+| 12 | تغییر `fatherName` در `PATCH /api/personnel/me` روی رکورد تأییدشده | `409` «پس از احراز هویت، نام پدر را فقط مدیر می‌تواند تغییر دهد» |
+| ۱،۲ (اسکریپت) | dry-run روی فایل ساختگی هم‌ساختار → `--apply` → اجرای دوباره | dry-run: گزارش درست (۱۰ خطا از ۱۰ ردیف نامرتبط با این سازمان + ۱ هشدار تاریخ بدشکل)، صفر نوشتن؛ `--apply`: ۱ `Share` جدید + ۱ `Personnel` به‌روزشده (فیلدهای خالی پر شدند: `fatherName`، `idBookletNumber`، `idIssuePlace`، `workPlace`)؛ اجرای دوباره → `۰/۰/۰/۰` (idempotent، بعد از رفع دو باگ بالا) |
+| 11 (خروجی) | `GET /api/shares/export/cooperative-chamber` + خواندن xlsx تولیدشده با کتابخانهٔ `xlsx` | ۳ برگه (`سهامداران`/`نیازمند اصلاح`/`در انتظار تأیید`)؛ ستون‌های ۱ تا ۱۹ دقیقاً به ترتیب سند؛ کد ملی/موبایل/شمارهٔ عضویت متنی با صفر اول؛ سهامدار بدون نام ثبت احوال درست به برگهٔ ۲ رفت؛ سهامدار با شاهکار رد در برگهٔ ۲ با علت دقیق («شمارهٔ موبایل... شاهکار رد شد») |
+
+مسیر مدیر `POST /api/personnel/[id]/identity/verify` همان تغییر §۵.۱ (`continueAfterMobileFailure` + `identityCheck`/`mobileCheck`) را دارد ولی جداگانه از راه HTTP اجرا نشد — همان کد ملی mock شاهکارِ‌ردشده در سناریو ۹ به سقف rate-limit سراسری رسیده بود؛ منطق مشترک با مسیر خودِ فرد (همان `verifyPersonnel`) است که تأیید شد.
+
+سناریوهای ثبت‌نام سهامدار از فرم UI و مسیرهای فاز R2 در این نشست تست نشدند — خارج از دامنهٔ «فقط سرور».
 
 ### فاز R2 — رابط کاربری و تأیید زنده
 - [ ] تب‌های `/dashboard/shares` (سهامداران، در انتظار تأیید، بازگشت وجه، نیازمند اصلاح، استعلام دسته‌ای) + دکمهٔ خروجی

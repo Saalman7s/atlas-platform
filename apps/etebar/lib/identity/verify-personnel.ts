@@ -19,14 +19,14 @@
  */
 import { db } from '@/lib/db'
 import { normalizeNationalCode, toJalaliBirthDate } from '@atlas/kyc/utils'
-import type { MobileOwnershipResult, NationalIdentityResult } from '@atlas/kyc'
+import type { MobileOwnershipResult, NationalIdentityResult, RegistryPerson } from '@atlas/kyc'
 import { getKycProvider } from './provider'
 import { decideIdentity, type IdentityOutcome } from './decide'
 import { isWithinRateLimit } from './rate-limit'
 import { CONFIG_ERROR_CODES, notifyAdminsOfConfigError } from './notify-admin'
 import { maskNationalCode } from './mask'
 
-export type IdentityCheckContextValue = 'REGISTER' | 'REGISTER_RETIRED' | 'PROFILE' | 'MOBILE_CHANGE' | 'SHARE_PURCHASE' | 'ADMIN'
+export type IdentityCheckContextValue = 'REGISTER' | 'REGISTER_RETIRED' | 'PROFILE' | 'MOBILE_CHANGE' | 'SHARE_PURCHASE' | 'ADMIN' | 'BATCH'
 export type IdentityCheckKind = 'MOBILE_OWNERSHIP' | 'NATIONAL_IDENTITY'
 
 export interface VerifyPersonnelInput {
@@ -51,6 +51,33 @@ export interface VerifyPersonnelInput {
   rateLimit?: boolean
   /** پیش‌فرض هر دو؛ تغییر موبایل فقط شاهکار می‌خواهد */
   checks?: IdentityCheckKind[]
+  /**
+   * رفع بن‌بست §۵.۱ سند SHAREHOLDER_REGISTER.md — پیش‌فرض `false` (رفتار فعلی ثبت‌نام،
+   * short-circuit با اولین شکست شاهکار، بدون تغییر). `true` برای PROFILE/ADMIN/BATCH/
+   * SHARE_PURCHASE: حتی اگر شاهکار رد شود، ثبت احوال هم اجرا می‌شود — تا سهامداری که سیم‌کارتش
+   * منتقل شده بتواند snapshot هویتش را جدا از موبایل تأیید کند (نتیجه در `identityCheck`/
+   * `mobileCheck` خروجی).
+   */
+  continueAfterMobileFailure?: boolean
+}
+
+/** نتیجهٔ مستقل هر نیمه — برای نوشتن snapshot هویت جدا از snapshot موبایل (§۵.۱) */
+export interface IdentityHalfResult {
+  status: 'VERIFIED' | 'FAILED' | 'SKIPPED'
+  registryPerson?: RegistryPerson
+}
+export interface MobileHalfResult {
+  status: 'VERIFIED' | 'NOT_OWNED' | 'FAILED' | 'SKIPPED'
+}
+
+/**
+ * `code`/بقیهٔ فیلدها دقیقاً همان `IdentityOutcome` قبلی‌اند (اولویت شاهکار→ثبت‌احوال، بدون تغییر
+ * برای callerهایی که فقط `.code` را می‌خوانند). `identityCheck`/`mobileCheck` جزئیات جداست —
+ * caller با `continueAfterMobileFailure` از این‌ها برای نوشتن snapshot استفاده می‌کند.
+ */
+export type VerifyPersonnelResult = IdentityOutcome & {
+  identityCheck: IdentityHalfResult
+  mobileCheck: MobileHalfResult
 }
 
 async function createLog(args: {
@@ -123,7 +150,7 @@ async function createLog(args: {
   }
 }
 
-export async function verifyPersonnel(input: VerifyPersonnelInput): Promise<IdentityOutcome> {
+export async function verifyPersonnel(input: VerifyPersonnelInput): Promise<VerifyPersonnelResult> {
   const checks = input.checks ?? ['MOBILE_OWNERSHIP', 'NATIONAL_IDENTITY']
   const wantMobile = checks.includes('MOBILE_OWNERSHIP')
   const wantIdentity = checks.includes('NATIONAL_IDENTITY')
@@ -171,7 +198,7 @@ export async function verifyPersonnel(input: VerifyPersonnelInput): Promise<Iden
         },
       })
       console.warn(`identity: rate limited for ${maskNationalCode(nationalCode)}`)
-      return { code: 'RATE_LIMITED' }
+      return { code: 'RATE_LIMITED', identityCheck: { status: 'SKIPPED' }, mobileCheck: { status: 'SKIPPED' } }
     }
   }
 
@@ -198,9 +225,12 @@ export async function verifyPersonnel(input: VerifyPersonnelInput): Promise<Iden
   }
 
   const mobileFailed = !!mobileResult && mobileResult.outcome !== 'MATCHED'
+  // بن‌بست §۵.۱: پیش‌فرض رفتار فعلی (شکست شاهکار → ثبت احوال اصلاً اجرا نمی‌شود، همان short-circuit
+  // ثبت‌نام). با continueAfterMobileFailure، ثبت احوال حتی بعد از شکست شاهکار هم اجرا می‌شود.
+  const identityBlockedByMobile = mobileFailed && !input.continueAfterMobileFailure
 
   let identityResult: NationalIdentityResult | undefined
-  if (!mobileFailed && priorIdentityMatch) {
+  if (!identityBlockedByMobile && priorIdentityMatch) {
     identityResult = {
       outcome: 'MATCHED',
       person: {
@@ -213,19 +243,36 @@ export async function verifyPersonnel(input: VerifyPersonnelInput): Promise<Iden
       meta: reusedMeta(priorIdentityMatch),
     }
     await createLog({ ...logBase, type: 'NATIONAL_IDENTITY', result: identityResult, reusedFromId: priorIdentityMatch.id })
-  } else if (!mobileFailed && needsIdentityCall) {
+  } else if (!identityBlockedByMobile && needsIdentityCall) {
     identityResult = await provider.inquireNationalIdentity({ nationalCode, birthDate: input.birthDate })
     await createLog({ ...logBase, type: 'NATIONAL_IDENTITY', result: identityResult })
   }
 
   const nameMustMatch = await recordNameMustMatch(input.personnelId, nationalCode)
+  const recordFirstName = nameMustMatch ? input.recordFirstName : undefined
+  const recordLastName = nameMustMatch ? input.recordLastName : undefined
 
-  return decideIdentity({
-    mobileResult,
-    identityResult,
-    recordFirstName: nameMustMatch ? input.recordFirstName : undefined,
-    recordLastName: nameMustMatch ? input.recordLastName : undefined,
-  })
+  // نتیجهٔ ترکیبی — همان اولویت/short-circuit قبلی، بدون تغییر رفتار برای callerهای فعلی
+  const combined = decideIdentity({ mobileResult, identityResult, recordFirstName, recordLastName })
+
+  // نتیجهٔ مستقل ثبت احوال (بدون در نظر گرفتن نتیجهٔ شاهکار) — برای نوشتن snapshot هویت جدا
+  const identityOnly = decideIdentity({ identityResult, recordFirstName, recordLastName })
+  const identityCheck: IdentityHalfResult =
+    identityResult === undefined
+      ? { status: 'SKIPPED' }
+      : identityOnly.code === 'VERIFIED'
+        ? { status: 'VERIFIED', registryPerson: identityOnly.registryPerson }
+        : { status: 'FAILED' }
+
+  const mobileCheck: MobileHalfResult = !mobileResult
+    ? { status: 'SKIPPED' }
+    : mobileResult.outcome === 'MATCHED'
+      ? { status: 'VERIFIED' }
+      : mobileResult.outcome === 'NOT_MATCHED'
+        ? { status: 'NOT_OWNED' }
+        : { status: 'FAILED' }
+
+  return { ...combined, identityCheck, mobileCheck }
 }
 
 function reusedMeta(row: { provider: string; providerRequestId: string | null }): MobileOwnershipResult['meta'] {

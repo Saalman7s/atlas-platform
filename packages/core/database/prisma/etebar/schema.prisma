@@ -83,6 +83,7 @@ enum IdentityCheckContext {
   MOBILE_CHANGE
   SHARE_PURCHASE
   ADMIN
+  BATCH             // استعلام دسته‌ای مدیر (دفتر سهامداران)
 }
 
 enum IdentityReviewStatus {
@@ -372,6 +373,9 @@ model Personnel {
   registryFirstName            String?
   registryLastName             String?
   registryFatherName           String?
+  // دفتر سهامداران (SHAREHOLDER_REGISTER.md §۳.۳) — birthPlace برای سابقه می‌ماند، فرم عضویت idIssuePlace را می‌خواهد
+  idIssuePlace   String?         // «محل صدور»
+  workPlace      String?         // «محل خدمت»
   createdById    String?
   deletedAt      DateTime?
   createdAt      DateTime        @default(now())
@@ -456,6 +460,25 @@ model IdentityCheck {
   @@index([mobile, createdAt])
   @@index([ipAddress, createdAt])
   @@index([createdAt])
+}
+
+// استعلام دسته‌ای احراز هویت سهامداران قدیمی (SHAREHOLDER_REGISTER.md §۳.۳/۵.۴) — پیشرفت و گزارش.
+// ردیف‌های IdentityCheck این دسته با context=BATCH و actorUserId مدیر ثبت می‌شوند؛ ارتباط از
+// زمان/actor کافی است، FK لازم نیست.
+model IdentityBatch {
+  id             String    @id @default(uuid())
+  organizationId String
+  createdById    String
+  status         String    // RUNNING | DONE | CANCELLED
+  total          Int
+  processed      Int       @default(0)
+  verified       Int       @default(0)
+  failed         Int       @default(0)
+  providerCalls  Int       @default(0) // فقط فراخوانی واقعی (بدون reuse)
+  createdAt      DateTime  @default(now())
+  finishedAt     DateTime?
+
+  @@index([organizationId, createdAt])
 }
 
 model Supplier {
@@ -715,15 +738,23 @@ model BillingPeriodClosure {
 
 // سهام تعاونی — یک رکورد Share به‌ازای هر پرسنل عضو، با تاریخچه‌ی خرید در SharePurchase
 model Share {
-  id             String   @id @default(uuid())
+  id             String    @id @default(uuid())
   organizationId String
-  personnelId    String   @unique
-  quantity       Int      @default(0)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  personnelId    String    @unique
+  quantity       Int       @default(0)
+  // دفتر سهامداران (SHAREHOLDER_REGISTER.md §۳.۱) — شمارهٔ مسلسل ذخیره نمی‌شود، مشتق است:
+  // ت-گ-الف-${membershipNumber} (ثابت SHARE_SERIAL_PREFIX در lib/utils/shares.ts)
+  membershipNumber Int?     // شمارهٔ عضویت؛ null = هنوز تأیید نشده (سهامدار جدید در انتظار)
+  initialQuantity  Decimal? @db.Decimal(8, 2) // «تعداد سهام اولیه» (قبل از سود)؛ قدیمی‌ها از فایل، جدیدها = اولین خرید تأییدشده
+  workPlace        String?  // «محل خدمت» — کپی از Personnel هنگام تأیید؛ مدیر قابل ویرایش
+  approvedAt       DateTime?
+  approvedById     String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   purchases      SharePurchase[]
 
+  @@unique([organizationId, membershipNumber])
   @@index([organizationId])
 }
 
@@ -741,6 +772,12 @@ model SharePurchase {
   createdById   String?             // فقط برای MANUAL_ADMIN — کدام مدیر تخصیص داده
   paidAt        DateTime?
   createdAt     DateTime            @default(now())
+  // بررسی مدیر (SHAREHOLDER_REGISTER.md §۳.۲/۶) — فقط سهامدار جدید (بدون شمارهٔ عضویت) از این می‌گذرد
+  reviewedById    String?
+  reviewedAt      DateTime?
+  rejectReason    String?
+  refundReference String?           // شمارهٔ پیگیری بازگشت وجه
+  refundedAt      DateTime?
 
   share         Share               @relation(fields: [shareId], references: [id])
 
@@ -749,10 +786,13 @@ model SharePurchase {
 }
 
 enum SharePurchaseStatus {
-  PENDING
-  PAID
+  PENDING             // در درگاه
+  AWAITING_APPROVAL   // پرداخت موفق سهامدار جدید؛ سهم هنوز به موجودی اضافه نشده
+  PAID                // اعمال‌شده
   FAILED
   CANCELLED
+  REJECTED            // رد مدیر — نیازمند بازگشت وجه
+  REFUNDED            // وجه بازگشت داده شد (دستی، بیرون از سامانه)
 }
 
 model PayrollExport {
