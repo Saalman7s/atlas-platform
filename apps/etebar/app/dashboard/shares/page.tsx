@@ -1,6 +1,6 @@
 'use client'
 
-// Source: apps/etebar/app/dashboard/credits/page.tsx (همان الگوی Toolbar + DataGrid)
+// Source: apps/etebar/app/dashboard/credits/page.tsx (Toolbar + DataGrid) + app/dashboard/settings/_components/settings-tabs.tsx (Tabs)
 import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { Users, Layers, Wallet, Briefcase } from 'lucide-react'
@@ -10,11 +10,17 @@ import { Button } from '@atlas/ui'
 import { Card, CardContent } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { Skeleton } from '@atlas/ui'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@atlas/ui'
+import { useTranslation } from '@/hooks/useTranslation'
 import { useShareStats } from '@/hooks/use-shares'
 import { formatNumber } from '@/lib/utils/format'
 import { employmentTypeLabels } from '@/lib/constants/personnel'
 import { SharesTable } from './_components/shares-table'
 import { AddShareholderDialog } from './_components/add-shareholder-dialog'
+import { PendingApprovalTable } from './_components/pending-approval-table'
+import { RefundTable } from './_components/refund-table'
+import { NeedsCorrectionTable } from './_components/needs-correction-table'
+import { IdentityBatchPanel } from './_components/identity-batch-panel'
 
 /* ───────── StatCard ───────── */
 
@@ -80,6 +86,7 @@ function EmploymentBreakdownCard({ icon: Icon, label, color, byType }: Employmen
 /* ───────── Page ───────── */
 
 export default function SharesAdminPage() {
+  const { t } = useTranslation()
   const [showAdd, setShowAdd] = useState(false)
   const { data: statsData, isLoading: statsLoading } = useShareStats()
   const stats = statsData?.data as
@@ -95,6 +102,15 @@ export default function SharesAdminPage() {
             <p className="text-sm text-muted-foreground">مدیریت سهام تعاونی پرسنل</p>
           </ToolbarHeading>
           <ToolbarActions>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => window.open('/api/shares/export/cooperative-chamber', '_blank')}
+              data-testid="export-cooperative-chamber"
+            >
+              <KeenIcon icon="file-down" className="me-2 text-sm" />
+              {t('shares.export.button')}
+            </Button>
             <Link href="/dashboard/shares/bulk-import">
               <Button variant="secondary" size="sm">
                 <KeenIcon icon="file-up" className="me-2 text-sm" />
@@ -148,17 +164,45 @@ export default function SharesAdminPage() {
           </div>
         )}
 
-        <Suspense
-          fallback={
-            <Card className="space-y-3 p-5">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-12 w-full" />
-              ))}
-            </Card>
-          }
-        >
-          <SharesTable />
-        </Suspense>
+        <Tabs defaultValue="shareholders" className="space-y-5">
+          <TabsList variant="line" className="w-full justify-start">
+            <TabsTrigger value="shareholders" data-testid="shares-tab-shareholders">{t('shares.tabs.shareholders')}</TabsTrigger>
+            <TabsTrigger value="pending" data-testid="shares-tab-pending">{t('shares.tabs.pending')}</TabsTrigger>
+            <TabsTrigger value="refund" data-testid="shares-tab-refund">{t('shares.tabs.refund')}</TabsTrigger>
+            <TabsTrigger value="needs-correction" data-testid="shares-tab-needs-correction">{t('shares.tabs.needsCorrection')}</TabsTrigger>
+            <TabsTrigger value="identity-batch" data-testid="shares-tab-identity-batch">{t('shares.tabs.identityBatch')}</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="shareholders">
+            <Suspense
+              fallback={
+                <Card className="space-y-3 p-5">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <Skeleton key={i} className="h-12 w-full" />
+                  ))}
+                </Card>
+              }
+            >
+              <SharesTable />
+            </Suspense>
+          </TabsContent>
+
+          <TabsContent value="pending">
+            <PendingApprovalTable />
+          </TabsContent>
+
+          <TabsContent value="refund">
+            <RefundTable />
+          </TabsContent>
+
+          <TabsContent value="needs-correction">
+            <NeedsCorrectionTable />
+          </TabsContent>
+
+          <TabsContent value="identity-batch">
+            <IdentityBatchPanel />
+          </TabsContent>
+        </Tabs>
       </Container>
 
       {showAdd && <AddShareholderDialog onClose={() => setShowAdd(false)} />}

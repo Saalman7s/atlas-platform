@@ -402,5 +402,137 @@
       "counts": "جدید / به‌روز / حذف / بدون رکورد / خطا",
       "report": "گزارش"
     }
+  },
+  "shares": {
+    "tabs": {
+      "shareholders": "سهامداران",
+      "pending": "در انتظار تأیید",
+      "refund": "بازگشت وجه",
+      "needsCorrection": "نیازمند اصلاح",
+      "identityBatch": "استعلام دسته‌ای"
+    },
+    "export": {
+      "button": "خروجی اتاق تعاون"
+    },
+    "table": {
+      "membershipNumber": "شمارهٔ عضویت"
+    },
+    "purchaseStatus": {
+      "awaitingApproval": "پرداخت شد — در انتظار تأیید واحد تعاون",
+      "rejected": "رد شد: {{reason}} — وجه بازگردانده می‌شود",
+      "refunded": "وجه بازگشت داده شد (شمارهٔ پیگیری: {{ref}})"
+    },
+    "pending": {
+      "emptyTitle": "درخواست در انتظار تأییدی وجود ندارد",
+      "emptyDescription": "خریدهای سهامداران جدید پس از پرداخت موفق اینجا نمایش داده می‌شوند",
+      "columnName": "نام و نام خانوادگی",
+      "columnIdentity": "وضعیت احراز",
+      "columnQuantity": "تعداد سهم",
+      "columnAmount": "مبلغ (ریال)",
+      "columnDate": "تاریخ پرداخت",
+      "reviewButton": "بررسی",
+      "dialogTitle": "بررسی درخواست عضویت — {{name}}",
+      "personnelCode": "کد پرسنلی",
+      "nationalCode": "کد ملی",
+      "identityStatus": "وضعیت احراز",
+      "fatherName": "نام پدر",
+      "rosterStatus": "وضعیت لیست کارکنان",
+      "attendanceStatus": "وضعیت حضور",
+      "workPlace": "محل خدمت",
+      "idIssuePlace": "محل صدور",
+      "quantity": "تعداد سهم",
+      "amount": "مبلغ",
+      "zibalRef": "شمارهٔ پیگیری زیبال",
+      "paidAt": "تاریخ پرداخت",
+      "idBookletImage": "تصویر شناسنامه",
+      "nationalCardImage": "تصویر کارت ملی",
+      "rejectReasonLabel": "علت رد (اجباری)",
+      "rejectButton": "رد",
+      "approveButton": "تأیید عضویت",
+      "approving": "در حال تأیید...",
+      "confirmRejectButton": "رد درخواست",
+      "rejecting": "در حال رد...",
+      "approveSuccess": "عضویت تأیید شد — شمارهٔ عضویت {{membershipNumber}}",
+      "rejectSuccess": "درخواست رد شد",
+      "rosterStatusValues": {
+        "NOT_LISTED": "در لیست نیست",
+        "LISTED": "در لیست",
+        "REMOVED": "حذف‌شده"
+      },
+      "attendanceStatusValues": {
+        "PRESENT": "حاضر",
+        "ABSENT": "غایب",
+        "ON_MISSION": "مأموریت"
+      }
+    },
+    "refund": {
+      "emptyTitle": "موردی برای بازگشت وجه وجود ندارد",
+      "emptyDescription": "خریدهای ردشده تا ثبت بازگشت وجه اینجا نمایش داده می‌شوند",
+      "columnName": "نام و نام خانوادگی",
+      "columnAmount": "مبلغ (ریال)",
+      "columnReason": "علت رد",
+      "columnDate": "تاریخ رد",
+      "openDialogButton": "ثبت بازگشت وجه",
+      "dialogTitle": "ثبت بازگشت وجه — {{name}}",
+      "rejectReasonLabel": "علت رد",
+      "referenceLabel": "شمارهٔ پیگیری بازگشت وجه",
+      "confirmButton": "ثبت بازگشت وجه",
+      "confirming": "در حال ثبت...",
+      "success": "بازگشت وجه ثبت شد"
+    },
+    "needsCorrection": {
+      "emptyTitle": "موردی نیازمند اصلاح نیست",
+      "emptyDescription": "سهامداران با مشکل هویت/پروفایل اینجا نمایش داده می‌شوند",
+      "columnName": "نام و نام خانوادگی",
+      "columnProblems": "مشکلات",
+      "editRecordButton": "ویرایش رکورد",
+      "requeryButton": "استعلام مجدد",
+      "requerying": "در حال استعلام...",
+      "requerySuccess": "استعلام موفق بود",
+      "remindSmsButton": "پیامک یادآوری",
+      "remindSmsSending": "در حال ارسال...",
+      "remindSmsSuccess": "پیامک یادآوری ارسال شد",
+      "remindSmsUnavailable": "قالب پیامک یادآوری در این سامانه تنظیم نشده است"
+    },
+    "identityBatch": {
+      "title": "استعلام دسته‌ای احراز هویت سهامداران",
+      "description": "همهٔ سهامداران/خریدارانی که هنوز احراز نشده‌اند به‌صورت دسته‌ای (۱۰ نفر در هر مرحله) استعلام می‌شوند.",
+      "previewButton": "پیش‌نمایش",
+      "previewing": "در حال محاسبه...",
+      "candidates": "کل سهامداران",
+      "alreadyVerified": "قبلاً تأییدشده",
+      "needIdentity": "نیازمند ثبت احوال",
+      "needMobile": "نیازمند شاهکار",
+      "reusable": "قابل استفادهٔ مجدد",
+      "invalidInput": "ورودی نامعتبر",
+      "estimatedCalls": "برآورد تعداد فراخوانی واقعی سرویس (هزینه‌زا): ",
+      "cancelButton": "انصراف",
+      "startButton": "شروع استعلام",
+      "starting": "در حال شروع...",
+      "progressLabel": "{{processed}} از {{total}} نفر",
+      "statusRunning": "در حال پردازش...",
+      "statusDone": "تمام شد",
+      "statusCancelled": "لغو شد",
+      "verified": "تأییدشده",
+      "failed": "ناموفق",
+      "providerCalls": "فراخوانی سرویس",
+      "stopped": "دسته به‌خاطر خطای سرویس زحل متوقف شد ({{reason}})",
+      "closeReportButton": "بستن گزارش"
+    },
+    "editDialog": {
+      "title": "ویرایش سهام — {{name}}",
+      "quantity": "تعداد سهام",
+      "initialQuantity": "تعداد سهام اولیه",
+      "workPlace": "محل خدمت",
+      "saveSuccess": "اطلاعات سهام بروزرسانی شد"
+    },
+    "banner": {
+      "fixMobileButton": "ثبت شمارهٔ به نام خودم"
+    },
+    "completeProfile": {
+      "idIssuePlace": "محل صدور",
+      "workPlace": "محل خدمت",
+      "fatherNameLocked": "از ثبت احوال"
+    }
   }
 }

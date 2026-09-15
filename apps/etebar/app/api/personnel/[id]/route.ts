@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { personnelFormSchema } from '@/lib/validations/personnel'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 import { getIdentityStatus, type IdentitySnapshotPersonnel } from '@/lib/identity/status'
+import { deriveSerialNumber, formatMembershipNumber } from '@/lib/utils/shares'
 
 function serialize(item: { monthlyLimit: { toString(): string }; currentDebt: { toString(): string } } & Record<string, unknown>) {
   return { ...item, monthlyLimit: toDecimalString(item.monthlyLimit), currentDebt: toDecimalString(item.currentDebt) }
@@ -39,15 +40,28 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const latestCredit = item.creditRequests[0]
   const creditStatus = latestCredit?.status ?? null
   const monthlyLimit = latestCredit?.status === 'APPROVED' ? latestCredit.monthlyLimit : item.monthlyLimit
-  const share = await db.share.findUnique({ where: { personnelId: id }, select: { quantity: true } })
-  const { creditRequests: _cr, ...rest } = item
+  const share = await db.share.findUnique({ where: { personnelId: id }, select: { quantity: true, membershipNumber: true, initialQuantity: true, workPlace: true } })
+  const { creditRequests: _cr, membershipNumber: _legacyMembershipNumber, serialNumber: _legacySerialNumber, ...rest } = item
   // identityStatus باید سرور محاسبه شود، نه کلاینت: بعد از JSON.stringify، `birthDate` رشته
   // می‌شود و `toJalaliBirthDate` رشتهٔ غیرجلالی را دست‌نخورده برمی‌گرداند (بدون خطا)، پس
   // `isIdentityCurrent` همیشه false می‌دهد — همان الگوی `/api/personnel` (لیست) و `/api/personnel/me`.
   const identityStatus = getIdentityStatus(item as unknown as IdentitySnapshotPersonnel)
+  // SHAREHOLDER_REGISTER.md §۳.۱: منبع نمایش شمارهٔ عضویت/مسلسل باید `Share.membershipNumber` باشد،
+  // نه ستون منسوخ `Personnel.membershipNumber/serialNumber` (فقط از ورود دسته‌ای قدیمی، هرگز روی تأیید جدید به‌روز نمی‌شد)
+  const membershipNumber = share?.membershipNumber != null ? formatMembershipNumber(share.membershipNumber) : null
+  const serialNumber = share?.membershipNumber != null ? deriveSerialNumber(share.membershipNumber) : null
   return NextResponse.json({
     success: true,
-    data: { ...serialize({ ...rest, monthlyLimit }), creditStatus, shareQuantity: share?.quantity ?? 0, identityStatus },
+    data: {
+      ...serialize({ ...rest, monthlyLimit }),
+      creditStatus,
+      shareQuantity: share?.quantity ?? 0,
+      shareInitialQuantity: share?.initialQuantity != null ? toDecimalString(share.initialQuantity) : null,
+      shareWorkPlace: share?.workPlace ?? null,
+      identityStatus,
+      membershipNumber,
+      serialNumber,
+    },
   })
 }
 

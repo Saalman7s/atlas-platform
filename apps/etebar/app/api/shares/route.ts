@@ -8,7 +8,7 @@ import { getIdentityStatus, type IdentitySnapshotPersonnel } from '@/lib/identit
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
 
-const SORTABLE_FIELDS = new Set(['quantity', 'createdAt'])
+const SORTABLE_FIELDS = new Set(['quantity', 'createdAt', 'membershipNumber'])
 
 /**
  * GET /api/shares
@@ -61,7 +61,11 @@ export async function GET(req: NextRequest) {
   const [shares, total] = await Promise.all([
     db.share.findMany({
       where,
-      orderBy: { [sortBy]: sortOrder },
+      // membershipNumber از تهی صعودی مرتب نمی‌شود؛ سهامداران بدون شماره (در انتظار تأیید) انتهای لیست بمانند
+      orderBy:
+        sortBy === 'membershipNumber'
+          ? [{ membershipNumber: { sort: sortOrder, nulls: 'last' } }]
+          : { [sortBy]: sortOrder },
       skip: (page - 1) * limit,
       take: limit,
     }),
@@ -91,6 +95,10 @@ export async function GET(req: NextRequest) {
       totalValue: toDecimalString(s.quantity * SHARE_UNIT_PRICE_RIAL),
       createdAt: s.createdAt,
       identityStatus: p ? getIdentityStatus(p as IdentitySnapshotPersonnel) : 'UNVERIFIED',
+      // §۶ تب «سهامداران»: شمارهٔ عضویت + ویرایش محل خدمت/سهام اولیه
+      membershipNumber: s.membershipNumber,
+      workPlace: s.workPlace,
+      initialQuantity: toDecimalString(s.initialQuantity),
     }
   })
 

@@ -19,10 +19,12 @@ interface ShareData {
   unitPrice: number
   issuanceFee: number
   totalValue: string
-  maxPurchasable: number
+  /** مقدار اجباری خرید بعدی؛ null = خرید جدید مجاز نیست (خرید باز یا سقف ۲۰ سهم) — SHAREHOLDER_REGISTER.md §۴ */
+  requiredPurchaseQuantity: number | null
   profileComplete: boolean
   missingProfileFields: string[]
   shareEligibility?: { ok: true } | { ok: false; reason: ShareEligibilityReason; message: string }
+  latestOpenPurchase?: { status: 'AWAITING_APPROVAL' | 'REJECTED' | 'REFUNDED'; rejectReason: string | null; refundReference: string | null } | null
 }
 
 /** فقط دلایلی که لینک تکمیل پروفایل معنا دارد (جدول §۷.۵) */
@@ -40,17 +42,19 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
 
   const eligibility = share?.shareEligibility
   const blockedReason = eligibility && !eligibility.ok ? eligibility : null
+  const openPurchase = share?.latestOpenPurchase ?? null
 
   const quantity = share?.quantity ?? 0
-  const maxPurchasable = share?.maxPurchasable ?? 0
-  const maxAllowedTotal = quantity + maxPurchasable
+  const requiredPurchaseQuantity = share?.requiredPurchaseQuantity ?? 0
+  const maxAllowedTotal = quantity + requiredPurchaseQuantity
   const usagePercent = maxAllowedTotal > 0 ? Math.round((quantity / maxAllowedTotal) * 100) : 0
   const isShareholder = quantity > 0
+  const canBuy = !!share?.requiredPurchaseQuantity && !blockedReason && !openPurchase
 
   const pills = [
     { total: `${quantity.toLocaleString('fa-IR')} سهم`, description: 'تعداد سهام فعلی' },
     { total: `${formatNumber(Number(share?.totalValue ?? 0))} ریال`, description: 'ارزش تقریبی سهام' },
-    { total: `${maxPurchasable.toLocaleString('fa-IR')} سهم`, description: 'حداکثر مجاز خرید الان' },
+    { total: `${requiredPurchaseQuantity.toLocaleString('fa-IR')} سهم`, description: 'حداکثر مجاز خرید الان' },
   ]
 
   return (
@@ -76,7 +80,7 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
                 <div className="flex gap-2.5">
                   <Button
                     variant="primary"
-                    disabled={maxPurchasable === 0 || !!blockedReason}
+                    disabled={!canBuy}
                     onClick={() => setShowBuy(true)}
                     data-testid="buy-shares-button"
                   >
@@ -86,7 +90,22 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
               )}
             </div>
 
-            {!readOnly && share && !share.profileComplete && !blockedReason && (
+            {!readOnly && openPurchase && (
+              <Alert
+                variant={openPurchase.status === 'REFUNDED' ? 'info' : openPurchase.status === 'REJECTED' ? 'destructive' : 'warning'}
+                data-testid="purchase-status-card"
+                data-status={openPurchase.status}
+              >
+                <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
+                <AlertDescription>
+                  {openPurchase.status === 'AWAITING_APPROVAL' && t('shares.purchaseStatus.awaitingApproval')}
+                  {openPurchase.status === 'REJECTED' && t('shares.purchaseStatus.rejected', { reason: openPurchase.rejectReason ?? '—' })}
+                  {openPurchase.status === 'REFUNDED' && t('shares.purchaseStatus.refunded', { ref: openPurchase.refundReference ?? '—' })}
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {!readOnly && share && !share.profileComplete && !blockedReason && !openPurchase && (
               <Alert variant="warning">
                 <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
                 <AlertDescription>
@@ -99,7 +118,7 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
               </Alert>
             )}
 
-            {!readOnly && blockedReason && (
+            {!readOnly && blockedReason && !openPurchase && (
               <Alert variant="warning" data-testid="share-eligibility-alert" data-reason={blockedReason.reason}>
                 <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
                 <AlertDescription>
@@ -145,7 +164,7 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
 
       {showBuy && (
         <BuySharesDialog
-          maxPurchasable={maxPurchasable}
+          maxPurchasable={requiredPurchaseQuantity}
           unitPrice={share?.unitPrice ?? 1_000_000}
           issuanceFee={share?.issuanceFee ?? 500_000}
           onClose={() => setShowBuy(false)}

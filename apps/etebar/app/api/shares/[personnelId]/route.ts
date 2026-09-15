@@ -69,13 +69,17 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ per
 }
 
 const editSchema = z.object({
-  quantity: z.number().int().min(0),
+  quantity: z.number().int().min(0).optional(),
+  // §۶ تب «سهامداران»: ویرایش محل خدمت/سهام اولیه — فقط متادیتا، بدون ثبت SharePurchase
+  workPlace: z.string().min(1).optional().nullable(),
+  initialQuantity: z.number().min(0).optional().nullable(),
 })
 
 /**
  * PATCH /api/shares/:personnelId
  * ویرایش دستی تعداد سهام توسط مدیر (بدون پرداخت) — یک SharePurchase با paymentMethod=MANUAL_ADMIN
- * ثبت می‌شود تا تاریخچه هم قابل ردیابی باشد، نه صرفاً overwrite مستقیم.
+ * ثبت می‌شود تا تاریخچه هم قابل ردیابی باشد، نه صرفاً overwrite مستقیم. `workPlace`/`initialQuantity`
+ * فقط متادیتای نمایشی‌اند (SHAREHOLDER_REGISTER.md §۶) — بدون اثر روی تاریخچهٔ خرید.
  */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ personnelId: string }> }) {
   const user = await requireSession()
@@ -89,14 +93,36 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ pe
   const personnel = await db.personnel.findUnique({ where: { id: personnelId }, select: { organizationId: true } })
   if (!personnel) return jsonError('پرسنل یافت نشد', 404)
 
-  const { share } = await db.$transaction((tx) =>
-    setShareQuantity(tx, {
-      organizationId: personnel.organizationId,
-      personnelId,
-      quantity: parsed.data.quantity,
-      adminUserId: user.id,
-    }),
-  )
+  const { quantity, workPlace, initialQuantity } = parsed.data
+  if (quantity == null && workPlace === undefined && initialQuantity === undefined) {
+    return jsonError('حداقل یک فیلد برای ویرایش لازم است', 422)
+  }
 
-  return NextResponse.json({ success: true, data: { personnelId, quantity: share.quantity } })
+  const share = await db.$transaction(async (tx) => {
+    if (quantity != null) {
+      const { share } = await setShareQuantity(tx, {
+        organizationId: personnel.organizationId,
+        personnelId,
+        quantity,
+        adminUserId: user.id,
+      })
+      if (workPlace !== undefined || initialQuantity !== undefined) {
+        return tx.share.update({
+          where: { id: share.id },
+          data: { ...(workPlace !== undefined ? { workPlace } : {}), ...(initialQuantity !== undefined ? { initialQuantity } : {}) },
+        })
+      }
+      return share
+    }
+    return tx.share.upsert({
+      where: { personnelId },
+      update: { ...(workPlace !== undefined ? { workPlace } : {}), ...(initialQuantity !== undefined ? { initialQuantity } : {}) },
+      create: { organizationId: personnel.organizationId, personnelId, quantity: 0, workPlace: workPlace ?? null, initialQuantity: initialQuantity ?? null },
+    })
+  })
+
+  return NextResponse.json({
+    success: true,
+    data: { personnelId, quantity: share.quantity, workPlace: share.workPlace, initialQuantity: share.initialQuantity?.toString() ?? null },
+  })
 }
