@@ -14,7 +14,11 @@ import { FileUpload } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { Skeleton } from '@atlas/ui'
 import { Alert, AlertDescription } from '@atlas/ui'
-import { JalaliDatePicker } from '@atlas/persian-date'
+import { JalaliDatePicker } from '@atlas/ui'
+import { useTranslation } from '@/hooks/useTranslation'
+import { IdentityVerificationCard } from './_components/identity-verification-card'
+import { MobileChangeDialog } from './_components/mobile-change-dialog'
+import type { IdentityStatus } from '@/lib/identity/status'
 
 interface ProfileData {
   firstName: string
@@ -33,13 +37,18 @@ interface ProfileData {
   nationalCardImageUrl: string | null
   profileComplete: boolean
   missingFields: string[]
+  identityStatus: IdentityStatus
+  identityVerifiedAt: string | null
+  mobileVerifiedAt: string | null
 }
 
 export default function CompleteProfilePage() {
   const router = useRouter()
+  const { t } = useTranslation()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [profile, setProfile] = useState<ProfileData | null>(null)
+  const [showMobileChange, setShowMobileChange] = useState(false)
 
   const [fatherName, setFatherName] = useState('')
   const [birthDate, setBirthDate] = useState('')
@@ -52,8 +61,8 @@ export default function CompleteProfilePage() {
   const [idBookletImageUrl, setIdBookletImageUrl] = useState('')
   const [nationalCardImageUrl, setNationalCardImageUrl] = useState('')
 
-  useEffect(() => {
-    fetch('/api/personnel/me')
+  function loadProfile() {
+    return fetch('/api/personnel/me')
       .then((r) => r.json())
       .then((res) => {
         if (!res.success) { toast.error(res.error ?? 'خطا در دریافت اطلاعات'); return }
@@ -71,8 +80,13 @@ export default function CompleteProfilePage() {
         setNationalCardImageUrl(d.nationalCardImageUrl ?? '')
       })
       .catch(() => toast.error('خطا در دریافت اطلاعات'))
-      .finally(() => setLoading(false))
+  }
+
+  useEffect(() => {
+    loadProfile().finally(() => setLoading(false))
   }, [])
+
+  const birthDateLocked = profile?.identityStatus === 'VERIFIED'
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -138,7 +152,16 @@ export default function CompleteProfilePage() {
               </AlertDescription>
             </Alert>
 
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <IdentityVerificationCard
+              identityStatus={profile.identityStatus}
+              identityVerifiedAt={profile.identityVerifiedAt}
+              nationalCode={profile.nationalCode}
+              birthDate={birthDate}
+              mobile={profile.mobile}
+              onVerified={loadProfile}
+            />
+
+            <form onSubmit={handleSubmit} className="space-y-6 mt-6">
               <Card>
                 <CardHeader>
                   <CardTitle>مشخصات درخواست‌کننده</CardTitle>
@@ -161,7 +184,18 @@ export default function CompleteProfilePage() {
                     </div>
                     <div className="space-y-1.5">
                       <Label>تلفن همراه</Label>
-                      <Input value={profile.mobile ?? ''} disabled dir="ltr" className="text-left" />
+                      <div className="flex items-center gap-2">
+                        <Input value={profile.mobile ?? ''} disabled dir="ltr" className="text-left" />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setShowMobileChange(true)}
+                          data-testid="open-mobile-change"
+                        >
+                          {t('identity.mobileChange.button')}
+                        </Button>
+                      </div>
                     </div>
                   </div>
 
@@ -177,9 +211,12 @@ export default function CompleteProfilePage() {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5" data-testid="complete-profile-birth-date">
                       <Label variant="primary">تاریخ تولد</Label>
-                      <JalaliDatePicker value={birthDate} onChange={setBirthDate} />
+                      <JalaliDatePicker value={birthDate} onChange={setBirthDate} disabled={birthDateLocked} />
+                      {birthDateLocked && (
+                        <p className="text-xs text-muted-foreground">{t('identity.editWarning.title')}</p>
+                      )}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="birthPlace" variant="primary">محل تولد</Label>
@@ -254,6 +291,8 @@ export default function CompleteProfilePage() {
           </>
         )}
       </Container>
+
+      {showMobileChange && <MobileChangeDialog onClose={() => setShowMobileChange(false)} />}
     </Container>
   )
 }

@@ -12,6 +12,7 @@ export interface PersonnelListParams {
   employmentType?: string
   roster?: string
   attendance?: string
+  identity?: string
   sortBy?: string
   sortOrder?: string
 }

@@ -7,6 +7,8 @@ import { PersonnelStatus, EmploymentType } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { attendanceFilterWhere, rosterFilterWhere } from '@/lib/personnel/roster-display'
+import { identityFilterWhere } from '@/lib/personnel/identity-display'
+import { getIdentityStatus, type IdentitySnapshotPersonnel } from '@/lib/identity/status'
 
 function serializePersonnel(item: {
   monthlyLimit: { toString(): string }
@@ -26,6 +28,7 @@ function serializePersonnel(item: {
     monthlyLimit,
     currentDebt: toDecimalString(item.currentDebt),
     creditStatus,
+    identityStatus: getIdentityStatus(item as unknown as IdentitySnapshotPersonnel),
   }
 }
 
@@ -42,6 +45,7 @@ export async function GET(req: NextRequest) {
   const employmentType = req.nextUrl.searchParams.get('employmentType') ?? ''
   const roster = req.nextUrl.searchParams.get('roster')
   const attendance = req.nextUrl.searchParams.get('attendance')
+  const identity = req.nextUrl.searchParams.get('identity')
 
   const where = {
     ...(organizationId ? { organizationId } : {}),
@@ -52,6 +56,7 @@ export async function GET(req: NextRequest) {
     ...(employmentType && Object.values(EmploymentType).includes(employmentType as EmploymentType) ? { employmentType: employmentType as EmploymentType } : {}),
     ...rosterFilterWhere(roster),
     ...attendanceFilterWhere(attendance),
+    ...identityFilterWhere(identity),
   }
 
   const [items, total] = await Promise.all([

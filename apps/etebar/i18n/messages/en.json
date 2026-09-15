@@ -124,7 +124,122 @@
         "title": "Sign-in is not available",
         "withDate": "According to the latest staff list (dated {{date}}), you are marked \"absent\". You will be able to sign in once this is resolved in the next list.",
         "withoutDate": "According to the latest staff list, you are marked \"absent\". You will be able to sign in once this is resolved in the next list."
+      },
+      "mobileChanged": {
+        "title": "Mobile number changed",
+        "description": "Your account's mobile number was changed successfully. Please sign in again with the new number."
       }
+    }
+  },
+  "identity": {
+    "consent": {
+      "label": "I agree to have my identity and mobile ownership verified with official registries",
+      "required": "You must agree to the identity verification consent"
+    },
+    "fields": {
+      "birthDate": "Date of birth",
+      "birthDateRequired": "Date of birth is required",
+      "nationalCode": "National code",
+      "nationalCodeRequired": "National code is required"
+    },
+    "status": {
+      "VERIFIED": "Verified",
+      "UNVERIFIED": "Unverified",
+      "NEEDS_REVIEW": "Needs review"
+    },
+    "outcomes": {
+      "MOBILE_NOT_OWNED": "This mobile number is not registered under the given national code. Please use a SIM card registered in your own name.",
+      "IDENTITY_NOT_MATCHED": "The national code and date of birth do not match civil registry records.",
+      "IDENTITY_DECEASED": "Identity verification is not possible for this national code.",
+      "NAME_MISMATCH": "The name on file does not match the civil registry; your request was sent to the cooperative unit for review.",
+      "RATE_LIMITED": "Too many attempts — please try again tomorrow.",
+      "SERVICE_UNAVAILABLE": "The verification service is temporarily unavailable; please try again in a few minutes.",
+      "GENERIC": "Identity verification failed — please try again"
+    },
+    "absentNotice": {
+      "title": "Absence status notice",
+      "description": "According to the latest staff list, you are marked \"absent\" — registration will proceed, but afterwards you must sign in from the login page with an SMS code."
+    },
+    "successAbsent": {
+      "title": "Your registration and identity verification is complete",
+      "description": "According to the latest staff list, you are marked \"absent\"; you will be able to sign in and purchase shares once this is resolved in the next list."
+    },
+    "card": {
+      "title": "Identity verification",
+      "identityLabel": "Identity (civil registry)",
+      "mobileLabel": "Mobile ownership",
+      "verifiedAt": "Verified at",
+      "notVerified": "—",
+      "verifyButton": "Verify with civil registry and Shahkar",
+      "verifying": "Verifying...",
+      "verifySuccess": "Identity verified successfully",
+      "reVerifyButton": "Re-verify",
+      "alreadyVerifiedTooltip": "Already verified",
+      "needsReviewNote": "The recorded name does not match the civil registry; awaiting review by the cooperative unit.",
+      "compareRecordName": "Record name",
+      "compareRegistryName": "Registry name",
+      "registryNameLabel": "Raw registry name",
+      "reusedLabel": "From a previous result",
+      "acceptRegistryName": "Apply registry name",
+      "acceptRegistrySuccess": "Registry name applied",
+      "rejectAndNote": "Reject with note",
+      "rejectDialogTitle": "Reject review with a note",
+      "rejectNotePlaceholder": "Write the reason for rejection or a note about the decision",
+      "rejectSuccess": "Note saved",
+      "checksTableTitle": "Verification history",
+      "checksTable": {
+        "type": "Type",
+        "outcome": "Outcome",
+        "context": "Context",
+        "date": "Date",
+        "requestId": "Request ID"
+      },
+      "checksEmpty": "No verification has been recorded yet",
+      "checkType": {
+        "MOBILE_OWNERSHIP": "Mobile ownership (Shahkar)",
+        "NATIONAL_IDENTITY": "Identity (civil registry)"
+      },
+      "checkOutcome": {
+        "MATCHED": "Matched",
+        "NOT_MATCHED": "Not matched",
+        "INVALID_INPUT": "Invalid input",
+        "PROVIDER_ERROR": "Service error",
+        "SKIPPED_RATE_LIMIT": "Skipped (rate limited)"
+      },
+      "checkContext": {
+        "REGISTER": "Registration",
+        "REGISTER_RETIRED": "Retiree registration",
+        "PROFILE": "Profile",
+        "MOBILE_CHANGE": "Mobile change",
+        "SHARE_PURCHASE": "Share purchase",
+        "ADMIN": "Admin"
+      }
+    },
+    "editWarning": {
+      "title": "This person's identity verification will be invalidated",
+      "description": "This staff member is currently identity-verified. Changing the national code, date of birth, or mobile number will invalidate their identity verification until re-verified, closing share purchase for them.",
+      "confirm": "Save and invalidate verification"
+    },
+    "mobileChange": {
+      "button": "Change mobile number",
+      "step1Title": "New mobile number",
+      "newMobile": "New mobile number",
+      "sendButton": "Send verification code",
+      "sending": "Sending...",
+      "step2Title": "Verify new number",
+      "otpHint": "Enter the 6-digit code sent to {{mobile}}",
+      "confirmButton": "Confirm and change number",
+      "confirming": "Confirming...",
+      "success": "Mobile number changed successfully — please sign in again"
+    },
+    "shareGate": {
+      "completeProfileLink": "Complete profile"
+    },
+    "settings": {
+      "title": "Identity verification",
+      "description": "Manage the Zohal identity verification rollout mode and the latest-staff-list requirement for share purchases.",
+      "todayCount": "Checks today",
+      "monthCount": "Checks this month"
     }
   },
   "personnel": {
@@ -148,6 +263,9 @@
         "ON_MISSION": "On mission"
       },
       "listDate": "Absence list date"
+    },
+    "identity": {
+      "label": "Identity verification"
     }
   },
   "rosterImport": {

@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { employmentTypeLabels, personnelStatusLabels } from '@/lib/constants/personnel'
 import { useTranslation } from '@/hooks/useTranslation'
 import { ATTENDANCE_FILTER_VALUES, ROSTER_FILTER_VALUES } from '@/lib/personnel/roster-display'
+import { IDENTITY_FILTER_VALUES } from '@/lib/personnel/identity-display'
 
 export function PersonnelFilters() {
   const searchParams = useSearchParams()
@@ -17,6 +18,7 @@ export function PersonnelFilters() {
     employmentType: searchParams.get('employmentType') ? [searchParams.get('employmentType')!] : [],
     roster: searchParams.get('roster') ? [searchParams.get('roster')!] : [],
     attendance: searchParams.get('attendance') ? [searchParams.get('attendance')!] : [],
+    identity: searchParams.get('identity') ? [searchParams.get('identity')!] : [],
   }
 
   return (
@@ -44,6 +46,11 @@ export function PersonnelFilters() {
           key: 'attendance',
           label: t('personnel.attendance.label'),
           options: ATTENDANCE_FILTER_VALUES.map((v) => ({ value: v, label: t(`personnel.attendance.status.${v}`) })),
+        },
+        {
+          key: 'identity',
+          label: t('personnel.identity.label'),
+          options: IDENTITY_FILTER_VALUES.map((v) => ({ value: v, label: t(`identity.status.${v}`) })),
         },
       ]}
       activeFilters={activeFilters}

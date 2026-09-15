@@ -9,7 +9,11 @@ import { Label } from '@atlas/ui'
 import { Alert, AlertIcon, AlertDescription } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { RadioGroup, RadioGroupItem } from '@atlas/ui'
+import { Checkbox } from '@atlas/ui'
+import { JalaliDatePicker } from '@atlas/ui'
 import { cn } from '@/lib/utils'
+import { useTranslation } from '@/hooks/useTranslation'
+import { toJalaliBirthDate } from '@atlas/kyc/utils'
 
 const STORAGE_KEY = 'etebar-personnel-signup'
 const MOBILE_REGEX = /^09\d{9}$/
@@ -24,12 +28,15 @@ const MODE_OPTIONS: Array<{ value: Mode; icon: string; title: string; descriptio
 function PersonnelSignupStep1Content() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const { t } = useTranslation()
   const mobile = searchParams.get('mobile') ?? ''
   const [mode, setMode] = useState<Mode | null>(null)
   const [personnelCode, setPersonnelCode] = useState('')
   const [nationalCode, setNationalCode] = useState('')
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
+  const [birthDate, setBirthDate] = useState('')
+  const [consent, setConsent] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -38,6 +45,9 @@ function PersonnelSignupStep1Content() {
       router.replace('/login')
     }
   }, [mobile, router])
+
+  const nationalCodeValid = /^\d{10}$/.test(nationalCode)
+  const birthDateJalali = birthDate ? toJalaliBirthDate(new Date(birthDate)) : ''
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -48,11 +58,16 @@ function PersonnelSignupStep1Content() {
       const verifyRes = await fetch('/api/auth/personnel/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          mode === 'CODE'
-            ? { mode, personnelCode, firstName, lastName, mobile }
-            : { mode, nationalCode, firstName, lastName, mobile },
-        ),
+        body: JSON.stringify({
+          mode,
+          ...(mode === 'CODE' ? { personnelCode } : {}),
+          nationalCode,
+          firstName,
+          lastName,
+          mobile,
+          birthDate: birthDateJalali,
+          consent,
+        }),
       })
       const verifyData = await verifyRes.json()
       if (!verifyRes.ok || !verifyData.success) {
@@ -62,7 +77,7 @@ function PersonnelSignupStep1Content() {
           ALREADY_REGISTERED: 'قبلاً برای این پرسنل ثبت‌نام انجام شده — وارد شوید',
           MOBILE_MISMATCH: 'این کد قبلاً با شماره موبایل دیگری ثبت شده — با مدیریت تماس بگیرید',
         }
-        setError(messages[verifyData.error] ?? 'اطلاعات وارد شده مطابقت ندارد')
+        setError(verifyData.message || messages[verifyData.error] || t('identity.outcomes.GENERIC'))
         setLoading(false)
         return
       }
@@ -70,7 +85,7 @@ function PersonnelSignupStep1Content() {
       const otpRes = await fetch('/api/auth/personnel/send-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ personnelId: verifyData.personnelId, mobile }),
+        body: JSON.stringify({ personnelId: verifyData.personnelId, mobile, nationalCode, birthDate: birthDateJalali }),
       })
       const otpData = await otpRes.json()
       if (!otpRes.ok || !otpData.success) {
@@ -85,6 +100,9 @@ function PersonnelSignupStep1Content() {
         firstName: verifyData.firstName,
         lastName: verifyData.lastName,
         organizationName: verifyData.organizationName,
+        nationalCode,
+        birthDate: birthDateJalali,
+        attendanceStatus: verifyData.attendanceStatus ?? null,
       }))
       router.push('/register/personnel/step-2')
     } catch {
@@ -138,17 +156,25 @@ function PersonnelSignupStep1Content() {
 
           {mode && (
             <>
-              {mode === 'CODE' ? (
+              {mode === 'CODE' && (
                 <div className="space-y-1.5">
                   <Label htmlFor="personnelCode" variant="primary">کد پرسنلی</Label>
-                  <Input id="personnelCode" value={personnelCode} onChange={(e) => setPersonnelCode(e.target.value)} placeholder="کد پرسنلی سازمانی" dir="ltr" className="text-left" />
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <Label htmlFor="nationalCode" variant="primary">کد ملی</Label>
-                  <Input id="nationalCode" value={nationalCode} onChange={(e) => setNationalCode(e.target.value)} maxLength={10} placeholder="کد ملی ۱۰ رقمی" dir="ltr" className="text-left" />
+                  <Input id="personnelCode" value={personnelCode} onChange={(e) => setPersonnelCode(e.target.value)} placeholder="کد پرسنلی سازمانی" dir="ltr" className="text-left" data-testid="signup-personnel-code" />
                 </div>
               )}
+              <div className="space-y-1.5">
+                <Label htmlFor="nationalCode" variant="primary">{t('identity.fields.nationalCode')}</Label>
+                <Input
+                  id="nationalCode"
+                  value={nationalCode}
+                  onChange={(e) => setNationalCode(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  maxLength={10}
+                  placeholder="کد ملی ۱۰ رقمی"
+                  dir="ltr"
+                  className="text-left"
+                  data-testid="signup-national-code"
+                />
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="firstName" variant="primary">نام</Label>
@@ -159,16 +185,34 @@ function PersonnelSignupStep1Content() {
                   <Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="طبق سوابق سازمانی" />
                 </div>
               </div>
+              <div className="space-y-1.5" data-testid="signup-birth-date">
+                <Label variant="primary">{t('identity.fields.birthDate')}</Label>
+                <JalaliDatePicker value={birthDate} onChange={setBirthDate} />
+              </div>
               <div className="space-y-1.5">
                 <Label htmlFor="mobile" variant="primary">شماره موبایل</Label>
                 <Input id="mobile" value={mobile} disabled dir="ltr" className="text-left" />
                 <p className="text-xs text-muted-foreground">این شماره به نام شما در سامانه ثبت خواهد شد — حتماً از موبایل شخصی خودتان استفاده کنید</p>
               </div>
+              <label className="flex items-start gap-2 text-sm cursor-pointer">
+                <Checkbox checked={consent} onCheckedChange={(v) => setConsent(v === true)} className="mt-0.5" data-testid="signup-consent" />
+                <span>{t('identity.consent.label')}</span>
+              </label>
               <Button
                 type="submit"
                 variant="primary"
                 className="w-full"
-                disabled={loading || !MOBILE_REGEX.test(mobile) || !firstName.trim() || !lastName.trim()}
+                disabled={
+                  loading ||
+                  !MOBILE_REGEX.test(mobile) ||
+                  !firstName.trim() ||
+                  !lastName.trim() ||
+                  !nationalCodeValid ||
+                  !birthDate ||
+                  !consent ||
+                  (mode === 'CODE' && !personnelCode.trim())
+                }
+                data-testid="signup-submit"
               >
                 {loading ? 'در حال بررسی...' : 'ادامه'}
               </Button>

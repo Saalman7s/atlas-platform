@@ -15,6 +15,7 @@ interface SignupState {
   personnelId: string
   mobile: string
   otpCode: string
+  birthDate: string
 }
 
 export default function RetiredSignupStep3() {
@@ -52,7 +53,13 @@ export default function RetiredSignupStep3() {
       const res = await fetch('/api/auth/personnel/retired/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ personnelId: state.personnelId, mobile: state.mobile, otpCode: state.otpCode, password: password || undefined }),
+        body: JSON.stringify({
+          personnelId: state.personnelId,
+          mobile: state.mobile,
+          otpCode: state.otpCode,
+          password: password || undefined,
+          birthDate: state.birthDate,
+        }),
       })
       const data = await res.json()
       if (!res.ok || !data.success) {

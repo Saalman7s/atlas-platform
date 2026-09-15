@@ -3,6 +3,8 @@ import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
 import { buildPersonFieldsOr, mergeSearchOr } from '@/lib/search/prisma-search'
 import { SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
+import { identityFilterWhere } from '@/lib/personnel/identity-display'
+import { getIdentityStatus, type IdentitySnapshotPersonnel } from '@/lib/identity/status'
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
 
@@ -27,21 +29,33 @@ export async function GET(req: NextRequest) {
   const sortOrder = sp.get('sortOrder') === 'asc' ? 'asc' : 'desc'
 
   // Share has no Prisma relation to Personnel (only a personnelId scalar), so
-  // name/code search has to resolve matching personnel IDs first.
-  let searchPersonnelIds: string[] | null = null
+  // name/code search — and the «احراز هویت» filter (§۷.۷) — has to resolve matching
+  // personnel IDs first, then intersect them if both are active.
+  let personnelIdFilter: string[] | null = null
   const personSearchOr = mergeSearchOr(buildPersonFieldsOr(search))
   if (personSearchOr) {
     const matches = await db.personnel.findMany({
       where: { ...(organizationId ? { organizationId } : {}), ...personSearchOr },
       select: { id: true },
     })
-    searchPersonnelIds = matches.map((p) => p.id)
+    personnelIdFilter = matches.map((p) => p.id)
+  }
+
+  const identity = sp.get('identity')
+  const identityWhere = identityFilterWhere(identity)
+  if (Object.keys(identityWhere).length > 0) {
+    const matches = await db.personnel.findMany({
+      where: { ...(organizationId ? { organizationId } : {}), ...identityWhere },
+      select: { id: true },
+    })
+    const ids = new Set(matches.map((p) => p.id))
+    personnelIdFilter = personnelIdFilter ? personnelIdFilter.filter((id) => ids.has(id)) : [...ids]
   }
 
   const where = {
     ...(organizationId ? { organizationId } : {}),
     quantity: { gt: 0 },
-    ...(searchPersonnelIds ? { personnelId: { in: searchPersonnelIds } } : {}),
+    ...(personnelIdFilter ? { personnelId: { in: personnelIdFilter } } : {}),
   }
 
   const [shares, total] = await Promise.all([
@@ -57,18 +71,28 @@ export async function GET(req: NextRequest) {
   const personnelIds = shares.map((s) => s.personnelId)
   const personnel = await db.personnel.findMany({
     where: { id: { in: personnelIds } },
-    select: { id: true, firstName: true, lastName: true, personnelCode: true },
+    select: {
+      id: true, firstName: true, lastName: true, personnelCode: true,
+      nationalCode: true, birthDate: true, mobile: true,
+      identityVerifiedAt: true, identityVerifiedNationalCode: true, identityVerifiedBirthDate: true,
+      mobileVerifiedAt: true, mobileVerifiedNumber: true, mobileVerifiedNationalCode: true,
+      identityReviewStatus: true,
+    },
   })
   const personnelMap = new Map(personnel.map((p) => [p.id, p]))
 
-  const items = shares.map((s) => ({
-    id: s.id,
-    personnelId: s.personnelId,
-    personnel: personnelMap.get(s.personnelId) ?? null,
-    quantity: s.quantity,
-    totalValue: toDecimalString(s.quantity * SHARE_UNIT_PRICE_RIAL),
-    createdAt: s.createdAt,
-  }))
+  const items = shares.map((s) => {
+    const p = personnelMap.get(s.personnelId) ?? null
+    return {
+      id: s.id,
+      personnelId: s.personnelId,
+      personnel: p ? { firstName: p.firstName, lastName: p.lastName, personnelCode: p.personnelCode } : null,
+      quantity: s.quantity,
+      totalValue: toDecimalString(s.quantity * SHARE_UNIT_PRICE_RIAL),
+      createdAt: s.createdAt,
+      identityStatus: p ? getIdentityStatus(p as IdentitySnapshotPersonnel) : 'UNVERIFIED',
+    }
+  })
 
   return NextResponse.json({
     success: true,

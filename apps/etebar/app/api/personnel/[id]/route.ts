@@ -21,6 +21,17 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         take: 1,
         orderBy: { createdAt: 'desc' },
       },
+      // تاریخچهٔ استعلام‌های احراز هویت — کارت «احراز هویت» پنل مدیر (IDENTITY_VERIFICATION.md §۷.۷)
+      identityChecks: {
+        orderBy: { createdAt: 'desc' },
+        take: 30,
+        select: {
+          id: true, type: true, context: true, outcome: true, mode: true, provider: true,
+          registryFirstName: true, registryLastName: true, registryFatherName: true,
+          errorCode: true, errorMessage: true, providerRequestId: true, createdAt: true,
+          reusedFromId: true,
+        },
+      },
     },
   })
   if (!item) return jsonError('پرسنل یافت نشد', 404)
@@ -109,7 +120,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     'email','organizationalUnitId','position','employmentType','permanentType','employmentDate','employmentStatus',
     'workCity','pxdCode','bankName','bankAccount','cardNumber',
     'shebaNumber','address','postalCode','city','province','status','monthlyLimit','personnelCode',
-    'nationalCode']
+    'nationalCode',
+    // «رد و یادداشت» احراز هویت پنل مدیر (IDENTITY_VERIFICATION.md §۷.۷) — endpoint اختصاصی
+    // ساخته نشد (انحراف فاز ۴)؛ طبق همان یادداشت از همین PATCH عمومی پوشش داده می‌شود
+    'identityReviewStatus', 'identityReviewNote']
 
   const updateData: Record<string, unknown> = {}
   for (const key of allowed) {

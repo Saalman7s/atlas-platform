@@ -28,6 +28,10 @@ import { ScrollArea, ScrollBar } from '@atlas/ui'
 import { Skeleton } from '@atlas/ui'
 import { ListToolbar } from '@atlas/ui'
 import { EditShareDialog } from './edit-share-dialog'
+import { useTranslation } from '@/hooks/useTranslation'
+import { IdentityBadge } from '@/app/dashboard/personnel/_components/identity-badge'
+import { IDENTITY_FILTER_VALUES } from '@/lib/personnel/identity-display'
+import type { IdentityStatus } from '@/lib/identity/status'
 
 export interface ShareRow {
   id: string
@@ -36,6 +40,7 @@ export interface ShareRow {
   quantity: number
   totalValue: string
   createdAt: string
+  identityStatus: IdentityStatus
 }
 
 function ShareActions({ item, onEdit }: { item: ShareRow; onEdit: (item: ShareRow) => void }) {
@@ -47,14 +52,16 @@ function ShareActions({ item, onEdit }: { item: ShareRow; onEdit: (item: ShareRo
 }
 
 export function SharesTable() {
+  const { t } = useTranslation()
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [sorting, setSorting] = usePersistedTableState<SortingState>('etebar:shares-table:sorting', [{ id: 'quantity', desc: true }])
   const { search, debouncedSearch, setSearch } = useDebouncedSearch()
   const [editTarget, setEditTarget] = useState<ShareRow | null>(null)
+  const [identityFilter, setIdentityFilter] = useState<string>('')
 
   useEffect(() => {
     setPagination((p) => ({ ...p, pageIndex: 0 }))
-  }, [debouncedSearch])
+  }, [debouncedSearch, identityFilter])
 
   const { data, isLoading } = useShareList({
     page: pagination.pageIndex + 1,
@@ -62,6 +69,7 @@ export function SharesTable() {
     search: debouncedSearch,
     sortBy: sorting[0]?.id ?? 'quantity',
     sortOrder: sorting[0]?.desc ? 'desc' : 'asc',
+    identity: identityFilter || undefined,
   })
 
   const items: ShareRow[] = data?.data?.items ?? []
@@ -147,6 +155,18 @@ export function SharesTable() {
         enableHiding: true,
       },
       {
+        accessorKey: 'identityStatus',
+        id: 'identityStatus',
+        header: ({ column }) => (
+          <DataGridColumnHeader title={t('personnel.identity.label')} visibility={true} column={column} />
+        ),
+        cell: ({ row }) => <IdentityBadge status={row.original.identityStatus} />,
+        size: 130,
+        meta: { headerTitle: t('personnel.identity.label'), skeleton: <Skeleton className="h-5 w-16" /> },
+        enableSorting: false,
+        enableHiding: true,
+      },
+      {
         id: 'actions',
         header: '',
         cell: ({ row }) => <ShareActions item={row.original} onEdit={setEditTarget} />,
@@ -157,7 +177,7 @@ export function SharesTable() {
         enableResizing: false,
       },
     ],
-    [],
+    [t],
   )
 
   const [columnOrder, setColumnOrder] = useState<string[]>(
@@ -204,6 +224,15 @@ export function SharesTable() {
               onSearch={setSearch}
               searchPlaceholder="جستجو: نام و نام خانوادگی، کد پرسنلی، کد ملی"
               searchClassName="ps-9 w-full sm:w-72"
+              filters={[
+                {
+                  key: 'identity',
+                  label: t('personnel.identity.label'),
+                  options: IDENTITY_FILTER_VALUES.map((v) => ({ value: v, label: t(`identity.status.${v}`) })),
+                },
+              ]}
+              activeFilters={{ identity: identityFilter ? [identityFilter] : [] }}
+              onFilterChange={(_key, values) => setIdentityFilter(values[0] ?? '')}
             />
           </CardHeader>
           <CardTable>
