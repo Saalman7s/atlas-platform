@@ -91,7 +91,7 @@ async function main() {
         where: { organizationId, deletedAt: null },
         select: {
           id: true, nationalCode: true, membershipNumber: true, mobile: true, birthDate: true, fatherName: true,
-          idBookletNumber: true, identityVerifiedAt: true, idIssuePlace: true, workPlace: true,
+          idBookletNumber: true, identityVerifiedAt: true, idIssuePlace: true, workPlace: true, userId: true,
         },
       }),
       db.share.findMany({ where: { organizationId }, select: { personnelId: true, membershipNumber: true, quantity: true, workPlace: true, initialQuantity: true } }),
@@ -129,6 +129,16 @@ async function main() {
     let sharesUpdated = 0
     let personnelUpdated = 0
     let conflicts = 0
+    let mobileSkipped = 0
+
+    // موبایل در Personnel یکتا (organizationId, mobile) و در User.phone یکتاست — بدون این چک، یک برخورد
+    // کل تراکنش را با P2002 می‌خواباند. شماره‌های گرفته‌شده در همین اجرا هم ثبت می‌شوند.
+    const [takenPersonnelMobiles, takenUserPhones] = await Promise.all([
+      db.personnel.findMany({ where: { organizationId, mobile: { not: null }, deletedAt: null }, select: { id: true, mobile: true } }),
+      db.user.findMany({ where: { phone: { not: null } }, select: { phone: true } }),
+    ])
+    const mobileOwner = new Map(takenPersonnelMobiles.map((p) => [p.mobile as string, p.id]))
+    const userPhones = new Set(takenUserPhones.map((u) => u.phone as string))
 
     await db.$transaction(async (tx) => {
       // شمارهٔ عضویت → صاحب فعلی (برای رد ردیفی که می‌خواهد شماره‌ای متعلق به پرسنل دیگر را بگیرد —
@@ -164,16 +174,25 @@ async function main() {
             sharesUpdated++
           }
         } else {
-          await tx.share.create({
+          // سهامدار فایل که در DB سهم ندارد — موجودی بدون ردیف تاریخچه ساخته نشود (تراکنش‌ها و
+          // جمع سهام با SharePurchase هم‌خوان بماند؛ الگوی setShareQuantity در lib/utils/shares.ts)
+          const quantity = Math.round(item.row.totalQuantity ?? item.initialQuantity)
+          const created = await tx.share.create({
             data: {
               organizationId,
               personnelId: item.personnelId,
-              quantity: item.row.totalQuantity ?? item.initialQuantity,
+              quantity,
               membershipNumber: item.membershipNumber,
               initialQuantity: item.initialQuantity,
               workPlace: item.workPlace,
             },
           })
+          if (quantity > 0) {
+            await tx.sharePurchase.create({
+              data: { shareId: created.id, quantity, unitPrice: 0, totalAmount: 0, status: 'PAID', paymentMethod: 'MANUAL_ADMIN', paidAt: new Date() },
+            })
+          }
+          console.warn(`  ⚠️  ردیف ${item.row.rowNumber}: سهم در دیتابیس نبود — با ${quantity} سهم (تراکنش MANUAL_ADMIN) ساخته شد`)
           sharesCreated++
         }
 
@@ -183,7 +202,17 @@ async function main() {
         if (item.workPlace && item.workPlace !== currentPersonnel?.workPlace) personnelData.workPlace = item.workPlace
         if (item.personnelUpdate.idBookletNumber) personnelData.idBookletNumber = item.personnelUpdate.idBookletNumber
         if (item.personnelUpdate.fatherName) personnelData.fatherName = item.personnelUpdate.fatherName
-        if (item.personnelUpdate.mobile) personnelData.mobile = item.personnelUpdate.mobile
+        if (item.personnelUpdate.mobile) {
+          const mobile = item.personnelUpdate.mobile
+          const owner = mobileOwner.get(mobile)
+          if ((owner && owner !== item.personnelId) || userPhones.has(mobile) || currentPersonnel?.userId) {
+            console.warn(`  ⚠️  ردیف ${item.row.rowNumber}: موبایل فایل نوشته نشد (متعلق به رکورد/حساب دیگری است یا این پرسنل حساب کاربری دارد)`)
+            mobileSkipped++
+          } else {
+            personnelData.mobile = mobile
+            mobileOwner.set(mobile, item.personnelId)
+          }
+        }
         if (item.personnelUpdate.birthDate) personnelData.birthDate = jalaliBirthDateToGregorian(item.personnelUpdate.birthDate)
 
         if (Object.keys(personnelData).length > 0) {
@@ -191,9 +220,9 @@ async function main() {
           personnelUpdated++
         }
       }
-    })
+    }, { timeout: 5 * 60 * 1000, maxWait: 30 * 1000 }) // پیش‌فرض ۵ ثانیهٔ Prisma برای ۳۵۲ ردیف کافی نیست
 
-    console.log(`✅ اعمال شد — Share جدید: ${sharesCreated}، Share به‌روزشده: ${sharesUpdated}، Personnel به‌روزشده: ${personnelUpdated}، تداخل شمارهٔ عضویت: ${conflicts}`)
+    console.log(`✅ اعمال شد — Share جدید: ${sharesCreated}، Share به‌روزشده: ${sharesUpdated}، Personnel به‌روزشده: ${personnelUpdated}، تداخل شمارهٔ عضویت: ${conflicts}، موبایل نوشته‌نشده: ${mobileSkipped}`)
 
     const maxRow = await db.share.aggregate({ where: { organizationId }, _max: { membershipNumber: true } })
     console.log(`🔢 بیشینهٔ شمارهٔ عضویت دیتابیس بعد از اجرا: ${maxRow._max.membershipNumber ?? 0}`)

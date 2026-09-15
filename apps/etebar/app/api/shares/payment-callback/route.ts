@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { db, Prisma } from '@/lib/db'
 import { verifyZibalPayment } from '@/lib/zibal'
 import { SHARE_ABSOLUTE_MAX } from '@/lib/utils/shares'
 
@@ -30,31 +30,45 @@ export async function GET(req: NextRequest) {
 
   if (!trackId) return NextResponse.redirect(failUrl)
 
-  const purchase = await db.sharePurchase.findUnique({ where: { trackId } })
-  if (!purchase) return NextResponse.redirect(failUrl)
+  const purchase = await db.sharePurchase.findUnique({ where: { trackId }, include: { share: true } })
+  // ردیف کارمزد (`…:fee`) هرگز مستقیم پردازش نمی‌شود — همیشه همراه ردیف اصلی
+  if (!purchase || trackId.endsWith(':fee')) return NextResponse.redirect(failUrl)
 
   // خرید سهام و کارمزد صدور دو رکورد مجزا هستن ولی با یک پرداخت زیبال تسویه می‌شن
-  const feeTrackId = `${trackId}:fee`
-  const feePurchase = await db.sharePurchase.findUnique({ where: { trackId: feeTrackId } })
+  const feePurchase = await db.sharePurchase.findUnique({ where: { trackId: `${trackId}:fee` } })
+  const rowIds = [purchase.id, feePurchase?.id].filter((id): id is string => !!id)
 
-  // idempotency: اگر قبلاً موفق پردازش شده، دوباره verify نکن
-  if (purchase.status === 'PAID') return NextResponse.redirect(successUrl)
+  /**
+   * callback تکراری (رفرش مرورگر، دکمهٔ بازگشت، دو درخواست هم‌زمان) نباید وضعیت نهایی را عوض کند:
+   * بدون این، خرید REJECTED/REFUNDED با رفرش آدرس callback دوباره AWAITING_APPROVAL می‌شد، و دو
+   * callback هم‌زمان سهم را دو بار اضافه می‌کردند. فقط PENDING/CANCELLED (پرداخت دیرهنگامِ خرید
+   * منقضی‌شده) و FAILED (تلاش دوباره بعد از خطای verify) قابل پردازش‌اند؛ اعمال زیر قفل همان
+   * پرسنل (مشترک با purchase/route.ts) و با compare-and-set وضعیت.
+   */
+  const PROCESSABLE = ['PENDING', 'CANCELLED', 'FAILED'] as const
+  if (purchase.status === 'PAID' || purchase.status === 'AWAITING_APPROVAL') return NextResponse.redirect(successUrl)
+  if (!(PROCESSABLE as readonly string[]).includes(purchase.status)) return NextResponse.redirect(failUrl)
 
   if (successParam != null && Number(successParam) !== 1) {
-    await db.sharePurchase.updateMany({
-      where: { id: { in: [purchase.id, feePurchase?.id].filter((id): id is string => !!id) } },
-      data: { status: 'FAILED' },
-    })
+    await db.sharePurchase.updateMany({ where: { id: { in: rowIds }, status: 'PENDING' }, data: { status: 'FAILED' } })
     return NextResponse.redirect(failUrl)
   }
 
   const verifyResult = await verifyZibalPayment(trackId)
-  if (!verifyResult.paid) {
-    await db.sharePurchase.updateMany({
-      where: { id: { in: [purchase.id, feePurchase?.id].filter((id): id is string => !!id) } },
-      data: { status: 'FAILED' },
-    })
+  if (!verifyResult.ok) {
+    // نتیجه نامعلوم (خطای شبکه) — خرید را FAILED نکن؛ ممکن است پول کسر شده باشد و callback بعدی درستش کند
     return NextResponse.redirect(failUrl)
+  }
+  if (!verifyResult.paid) {
+    await db.sharePurchase.updateMany({ where: { id: { in: rowIds }, status: { in: [...PROCESSABLE] } }, data: { status: 'FAILED' } })
+    return NextResponse.redirect(failUrl)
+  }
+
+  const reject = async (tx: Prisma.TransactionClient, reason: string) => {
+    await tx.sharePurchase.updateMany({
+      where: { id: { in: rowIds } },
+      data: { status: 'REJECTED', refNumber: verifyResult.refNumber, paidAt: new Date(), rejectReason: reason },
+    })
   }
 
   /**
@@ -62,65 +76,64 @@ export async function GET(req: NextRequest) {
    * موجودی اضافه می‌شود؛ سهامدار جدید (بدون شماره) وارد `AWAITING_APPROVAL` می‌شود — شماره فقط
    * بعد از تأیید مدیر تخصیص می‌یابد تا خرید اشتباه کسی که پرسنل نیست شماره را اشغال نکند.
    */
-  const share = await db.share.findUnique({ where: { id: purchase.shareId } })
-  if (!share) return NextResponse.redirect(failUrl)
+  const outcome = await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`share-purchase:${purchase.share.personnelId}`}))`
 
-  if (share.membershipNumber != null) {
-    const newQuantity = share.quantity + purchase.quantity
-    if (newQuantity > SHARE_ABSOLUTE_MAX) {
-      // نباید رخ دهد (purchase/route.ts مقدار را زیر قفل چک می‌کند) — ایمنی مضاعف
-      await db.$transaction(async (tx) => {
-        await tx.sharePurchase.update({
-          where: { id: purchase.id },
-          data: { status: 'REJECTED', refNumber: verifyResult.refNumber, rejectReason: 'عبور از سقف ۲۰ سهم بعد از پرداخت' },
-        })
-        if (feePurchase) {
-          await tx.sharePurchase.update({
-            where: { id: feePurchase.id },
-            data: { status: 'REJECTED', refNumber: verifyResult.refNumber, rejectReason: 'عبور از سقف ۲۰ سهم بعد از پرداخت' },
-          })
-        }
-      })
-      await notifyAdmins(
-        share.organizationId,
-        'خرید سهم بیش از سقف مجاز',
-        `پرداخت خرید سهم پرسنل با شناسهٔ ${purchase.shareId} موجودی را از ۲۰ سهم عبور می‌داد و رد شد — بازگشت وجه دستی لازم است.`,
-      )
-      return NextResponse.redirect(failUrl)
+    const fresh = await tx.sharePurchase.findUnique({ where: { id: purchase.id } })
+    if (!fresh || !(PROCESSABLE as readonly string[]).includes(fresh.status)) {
+      // callback هم‌زمان دیگری زودتر اعمالش کرد
+      return fresh?.status === 'PAID' || fresh?.status === 'AWAITING_APPROVAL' ? 'ALREADY_APPLIED' : 'IGNORED'
     }
+    const share = await tx.share.findUnique({ where: { id: purchase.shareId } })
+    if (!share) return 'IGNORED'
 
-    await db.$transaction(async (tx) => {
-      await tx.sharePurchase.update({
-        where: { id: purchase.id },
+    if (share.membershipNumber != null) {
+      if (share.quantity + fresh.quantity > SHARE_ABSOLUTE_MAX) {
+        await reject(tx, 'عبور از سقف ۲۰ سهم بعد از پرداخت')
+        return 'REJECTED_OVER_CAP'
+      }
+      await tx.sharePurchase.updateMany({
+        where: { id: { in: rowIds } },
         data: { status: 'PAID', refNumber: verifyResult.refNumber, paidAt: new Date() },
       })
-      await tx.share.update({ where: { id: purchase.shareId }, data: { quantity: { increment: purchase.quantity } } })
-      if (feePurchase) {
-        await tx.sharePurchase.update({
-          where: { id: feePurchase.id },
-          data: { status: 'PAID', refNumber: verifyResult.refNumber, paidAt: new Date() },
-        })
-      }
+      await tx.share.update({ where: { id: share.id }, data: { quantity: { increment: fresh.quantity } } })
+      return 'PAID'
+    }
+
+    // پرداخت دیرهنگام یک خرید منقضی‌شده در حالی که خرید دیگری از همین فرد در انتظار تأیید است
+    const otherAwaiting = await tx.sharePurchase.findFirst({
+      where: { shareId: share.id, status: 'AWAITING_APPROVAL', id: { not: fresh.id }, quantity: { gt: 0 } },
     })
-  } else {
-    await db.$transaction(async (tx) => {
-      await tx.sharePurchase.update({
-        where: { id: purchase.id },
-        data: { status: 'AWAITING_APPROVAL', refNumber: verifyResult.refNumber, paidAt: new Date() },
-      })
-      if (feePurchase) {
-        await tx.sharePurchase.update({
-          where: { id: feePurchase.id },
-          data: { status: 'AWAITING_APPROVAL', refNumber: verifyResult.refNumber, paidAt: new Date() },
-        })
-      }
+    if (otherAwaiting) {
+      await reject(tx, 'پرداخت تکراری — درخواست دیگری از همین فرد در انتظار تأیید است')
+      return 'REJECTED_DUPLICATE'
+    }
+
+    await tx.sharePurchase.updateMany({
+      where: { id: { in: rowIds } },
+      data: { status: 'AWAITING_APPROVAL', refNumber: verifyResult.refNumber, paidAt: new Date() },
     })
+    return 'AWAITING_APPROVAL'
+  })
+
+  if (outcome === 'REJECTED_OVER_CAP' || outcome === 'REJECTED_DUPLICATE') {
     await notifyAdmins(
-      share.organizationId,
+      purchase.share.organizationId,
+      'پرداخت خرید سهم رد شد — بازگشت وجه لازم است',
+      outcome === 'REJECTED_OVER_CAP'
+        ? 'یک پرداخت موفق خرید سهم موجودی را از ۲۰ سهم عبور می‌داد و رد شد؛ از تب «بازگشت وجه» پیگیری کنید.'
+        : 'یک پرداخت موفق تکراری (خرید منقضی‌شده‌ای که دیر پرداخت شد) رد شد؛ از تب «بازگشت وجه» پیگیری کنید.',
+    )
+    return NextResponse.redirect(failUrl)
+  }
+  if (outcome === 'AWAITING_APPROVAL') {
+    await notifyAdmins(
+      purchase.share.organizationId,
       'درخواست عضویت جدید در انتظار تأیید',
       'یک پرداخت خرید سهم سهامدار جدید موفق بود و در انتظار تأیید واحد تعاون است.',
     )
   }
+  if (outcome === 'IGNORED') return NextResponse.redirect(failUrl)
 
   return NextResponse.redirect(successUrl)
 }

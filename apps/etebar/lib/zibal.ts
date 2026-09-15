@@ -57,20 +57,33 @@ interface ZibalVerifyResult {
   raw: unknown
 }
 
-/** تایید نهایی تراکنش — همیشه سمت سرور، هرگز فقط به query param callback اعتماد نکن */
+/**
+ * تایید نهایی تراکنش — همیشه سمت سرور، هرگز فقط به query param callback اعتماد نکن.
+ *
+ * `ok: false` یعنی **نتیجه نامعلوم** (خطای شبکه/HTTP) — نه «پرداخت نشد»؛ caller نباید خرید را FAILED
+ * کند چون ممکن است پول کسر شده باشد. `result: 201` زیبال = «قبلاً تأیید شده» (callback تکراری یا
+ * هم‌زمان) و پرداخت‌شده حساب می‌شود؛ جلوگیری از اعمال دوباره با compare-and-set وضعیت در caller است.
+ */
 export async function verifyZibalPayment(trackId: string): Promise<ZibalVerifyResult> {
   const merchant = process.env.ETEBAR_ZIBAL_MERCHANT
   if (!merchant) return { ok: false, paid: false, raw: { error: 'missing_merchant' } }
 
-  const res = await fetch(`${ZIBAL_BASE_URL}/verify`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ merchant, trackId }),
-  })
+  let res: Response
+  try {
+    res = await fetch(`${ZIBAL_BASE_URL}/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ merchant, trackId }),
+      signal: AbortSignal.timeout(20_000),
+    })
+  } catch (error) {
+    return { ok: false, paid: false, raw: { error: String(error) } }
+  }
 
   if (!res.ok) return { ok: false, paid: false, raw: { httpStatus: res.status } }
 
-  const data = await res.json()
-  const paid = data?.result === 100
-  return { ok: true, paid, refNumber: data?.refNumber ? String(data.refNumber) : undefined, raw: data }
+  const data = await res.json().catch(() => null)
+  if (!data) return { ok: false, paid: false, raw: { error: 'invalid_json' } }
+  const paid = data.result === 100 || data.result === 201
+  return { ok: true, paid, refNumber: data.refNumber ? String(data.refNumber) : undefined, raw: data }
 }

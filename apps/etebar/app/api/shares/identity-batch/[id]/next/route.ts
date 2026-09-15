@@ -24,7 +24,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   const result = await processNextBatchStep(id, user.id)
-  if (!result) return jsonError('استعلام دسته‌ای دیگر در حال اجرا نیست', 409)
+  if (!result) {
+    // یا صفحهٔ قبلی همین دسته هنوز در حال پردازش است (درخواست هم‌زمان)، یا دسته در همین فاصله تمام/لغو شد
+    const current = await db.identityBatch.findUnique({ where: { id } })
+    return current?.status === 'RUNNING'
+      ? jsonError('صفحهٔ قبلی این استعلام هنوز در حال پردازش است — چند ثانیه بعد دوباره تلاش کنید', 409)
+      : NextResponse.json({ success: true, data: { done: true, batch: current } })
+  }
 
   return NextResponse.json({ success: true, data: result })
 }

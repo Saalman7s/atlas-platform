@@ -32,6 +32,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     include: { share: true },
   })
   if (!purchase) return jsonError('درخواست خرید یافت نشد', 404)
+  if (purchase.quantity <= 0 || purchase.trackId?.endsWith(':fee')) {
+    return jsonError('این ردیف کارمزد صدور است؛ اقدام را روی ردیف اصلی خرید سهم انجام دهید', 400)
+  }
 
   const { share } = purchase
   const personnel = await db.personnel.findUnique({ where: { id: share.personnelId } })
