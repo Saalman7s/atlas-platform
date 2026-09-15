@@ -12,6 +12,9 @@ import identityInvalidNationalCode from './__fixtures__/identity-invalid-nationa
 import genericError404 from './__fixtures__/generic-error-404.json'
 import genericError500 from './__fixtures__/generic-error-500.json'
 import genericError503 from './__fixtures__/generic-error-503.json'
+import realUnauthorized401 from './__fixtures__/real-unauthorized-401.json'
+import realIdentityNotMatched from './__fixtures__/real-identity-not-matched.json'
+import realIdentityMatchedArabic from './__fixtures__/real-identity-matched-arabic-letters.json'
 
 type Fixture = { httpStatus: number; body: unknown; requestId?: string }
 
@@ -58,7 +61,17 @@ describe('mapShahkarResponse', () => {
     expect(result).toMatchObject({ outcome: 'PROVIDER_ERROR', code: 'SERVICE_UNAVAILABLE' })
   })
 
-  it('401/403 فقط از httpStatus می‌آیند، حتی با بدنهٔ ناشناخته (نمونهٔ واقعی هنوز مستند نیست)', () => {
+  it('پاسخ واقعی ۴۰۱ (result=6، error_code=not_authenticated) → UNAUTHORIZED با پیام خود زحل', () => {
+    const result = mapShahkarResponse(callFromFixture(realUnauthorized401))
+    expect(result).toMatchObject({
+      outcome: 'PROVIDER_ERROR',
+      code: 'UNAUTHORIZED',
+      message: 'اطلاعات برای اعتبارسنجی ارسال نشده است.',
+      meta: { httpStatus: 401, requestId: '995773bc377cb527c9ee324d784ec522' },
+    })
+  })
+
+  it('401/403 فقط از httpStatus می‌آیند، حتی با بدنهٔ ناشناخته', () => {
     const unauthorized = mapShahkarResponse({ kind: 'response', httpStatus: 401, body: { message: 'Unauthorized' }, bodyIsJson: true, rawText: '', durationMs: 5 })
     expect(unauthorized).toMatchObject({ outcome: 'PROVIDER_ERROR', code: 'UNAUTHORIZED' })
 
@@ -87,6 +100,18 @@ describe('mapNationalIdentityResponse', () => {
       person: { nationalCode: '0499370899', firstName: 'نام', lastName: 'نام خانوادگی', fatherName: 'نام پدر', isAlive: true },
       meta: { provider: 'zohal', requestId: identityMatched.requestId, httpStatus: 200, durationMs: 42 },
     })
+  })
+
+  it('نام ثبت احوال با «ي»/«ك» عربی دست‌نخورده برمی‌گردد (مرجع؛ نرمال‌سازی کار مصرف‌کننده)', () => {
+    const result = mapNationalIdentityResponse(callFromFixture(realIdentityMatchedArabic), '0010000011')
+    expect(result).toMatchObject({
+      outcome: 'MATCHED',
+      person: { firstName: 'سيدعلي', lastName: 'كريمي نژاد', fatherName: 'سيدحسن', isAlive: true },
+    })
+  })
+
+  it('پاسخ واقعی not matched (national_code و is_dead هم null) → NOT_MATCHED', () => {
+    expect(mapNationalIdentityResponse(callFromFixture(realIdentityNotMatched), '0010000011')).toMatchObject({ outcome: 'NOT_MATCHED' })
   })
 
   it('200 not matched → NOT_MATCHED', () => {

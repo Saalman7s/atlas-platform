@@ -1,0 +1,12 @@
+{
+  "httpStatus": 401,
+  "requestId": "995773bc377cb527c9ee324d784ec522",
+  "body": {
+    "response_body": {
+      "data": {},
+      "message": "اطلاعات برای اعتبارسنجی ارسال نشده است.",
+      "error_code": "not_authenticated"
+    },
+    "result": 6
+  }
+}

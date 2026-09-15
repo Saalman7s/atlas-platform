@@ -27,6 +27,11 @@ export type MobileOwnershipResult =
   | { outcome: 'MATCHED' | 'NOT_MATCHED'; meta: KycMeta }
   | KycFailure
 
+/**
+ * مقدارها **عیناً** همان‌اند که ثبت احوال برگرداند (مثلاً «سيدعباس» با «ي» عربی و بدون فاصله) —
+ * مرجع حقوقی‌اند و پکیج نرمالشان نمی‌کند. مصرف‌کننده برای ذخیرهٔ قابل‌جست‌وجو `normalizePersianText`
+ * (`@atlas/persian-text`) را روی آن‌ها صدا بزند و نسخهٔ خام را هم کنارش نگه دارد.
+ */
 export interface RegistryPerson {
   nationalCode: string
   firstName: string

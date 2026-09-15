@@ -3,7 +3,8 @@ import type { AtlasRole } from '@atlas/auth'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireSession } from '@/lib/api-helpers'
 import { IDENTITY_ADMIN_ROLES } from '@/lib/identity/settings'
-import { normalizeNationalCode } from '@atlas/kyc/utils'
+import { registryFromCheck } from '@/lib/identity/apply-verification'
+import { applyVerifiedIdentity } from '@/lib/identity/apply-verification-db'
 
 /**
  * POST /api/personnel/[id]/identity/accept-registry — «اعمال نام ثبت احوال» روی رکورد
@@ -35,38 +36,19 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     return jsonError('چک موفق ثبت احوال برای این رکورد یافت نشد', 400)
   }
 
-  const updated = await db.$transaction(async (tx) => {
-    const result = await tx.personnel.update({
-      where: { id: personnel.id },
-      data: {
-        firstName: lastIdentityMatch.registryFirstName!,
-        lastName: lastIdentityMatch.registryLastName!,
-        fatherName: lastIdentityMatch.registryFatherName ?? personnel.fatherName,
-        identityReviewStatus: 'RESOLVED',
-        identityReviewNote: null,
-        identityVerifiedAt: new Date(),
-        identityVerifiedNationalCode: normalizeNationalCode(lastIdentityMatch.nationalCode),
-        identityVerifiedBirthDate: lastIdentityMatch.birthDate,
-        ...(lastMobileMatch
-          ? {
-              mobileVerifiedAt: new Date(),
-              mobileVerifiedNumber: lastMobileMatch.mobile,
-              mobileVerifiedNationalCode: normalizeNationalCode(lastMobileMatch.nationalCode),
-            }
-          : {}),
-      },
-    })
-    await tx.activityLog.create({
-      data: {
-        userId: user.id,
-        userEmail: user.email ?? '',
-        action: 'UPDATE',
-        entity: 'Personnel',
-        entityId: personnel.id,
-        description: `اعمال نام ثبت احوال («${lastIdentityMatch.registryFirstName} ${lastIdentityMatch.registryLastName}») و رفع نیاز به بررسی`,
-      },
-    })
-    return result
+  if (!lastIdentityMatch.birthDate) return jsonError('چک موفق ثبت احوال برای این رکورد یافت نشد', 400)
+
+  // نام نرمال روی رکورد + نسخهٔ خام در registry* + User.name + ActivityLog تغییر نام — همان مسیر بقیهٔ احرازها
+  const updated = await applyVerifiedIdentity({
+    personnel,
+    actor: { id: user.id, email: user.email ?? '' },
+    input: {
+      nationalCode: lastIdentityMatch.nationalCode,
+      birthDate: lastIdentityMatch.birthDate,
+      mobile: lastMobileMatch?.mobile ?? null,
+      registry: registryFromCheck(lastIdentityMatch),
+    },
+    extraData: { identityReviewStatus: 'RESOLVED', identityReviewNote: null },
   })
 
   return NextResponse.json({ success: true, data: { firstName: updated.firstName, lastName: updated.lastName } })

@@ -1,0 +1,20 @@
+{
+  "httpStatus": 200,
+  "requestId": "c1b5c434d8f9888f7c336361b82eca49",
+  "body": {
+    "response_body": {
+      "data": {
+        "matched": false,
+        "first_name": null,
+        "national_code": null,
+        "last_name": null,
+        "father_name": null,
+        "alive": null,
+        "is_dead": null
+      },
+      "message": "موفق",
+      "error_code": null
+    },
+    "result": 1
+  }
+}

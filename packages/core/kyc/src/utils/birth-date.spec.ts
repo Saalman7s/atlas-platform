@@ -16,6 +16,12 @@ describe('toJalaliBirthDate', () => {
     expect(toJalaliBirthDate('۱۳۷۰/۰۱/۰۱')).toBe('1370/01/01')
     expect(toJalaliBirthDate('1370/01/01')).toBe('1370/01/01')
   })
+
+  it('ماه و روز تک‌رقمی را صفردار می‌کند تا با خروجی Date یکی شود', () => {
+    expect(toJalaliBirthDate('1370/1/5')).toBe('1370/01/05')
+    expect(toJalaliBirthDate('۱۳۷۰/۱/۵')).toBe('1370/01/05')
+    expect(toJalaliBirthDate('1370/1/5')).toBe(toJalaliBirthDate(new Date('1991-03-25T00:00:00Z')))
+  })
 })
 
 describe('isValidJalaliDate', () => {

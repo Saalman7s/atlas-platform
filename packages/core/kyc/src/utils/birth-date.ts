@@ -37,8 +37,16 @@ export function isValidJalaliDate(value: string): boolean {
   return day <= jalaliMonthLength(year, month)
 }
 
-/** `Date` → رشتهٔ جلالی `YYYY/MM/DD` با ارقام لاتین (نیمهٔ‌شب Asia/Tehran)؛ رشته → فقط نرمال‌سازی ارقام. */
+/**
+ * `Date` → رشتهٔ جلالی `YYYY/MM/DD` با ارقام لاتین (نیمهٔ‌شب Asia/Tehran)؛ رشته → نرمال‌سازی ارقام و
+ * صفر ماه/روز تک‌رقمی (`1370/1/5` → `1370/01/05`). خروجی snapshot احراز هویت با همین مقایسه می‌شود،
+ * پس هر دو شکل ورودی باید به یک رشته برسند؛ رشتهٔ ناهم‌شکل بدون تغییر ساختار برمی‌گردد.
+ */
 export function toJalaliBirthDate(date: string | Date): string {
-  if (typeof date === 'string') return toLatinDigits(date).trim()
-  return JALALI_TEHRAN_FORMATTER.format(date)
+  if (typeof date !== 'string') return JALALI_TEHRAN_FORMATTER.format(date)
+
+  const normalized = toLatinDigits(date).trim()
+  const match = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(normalized)
+  if (!match) return normalized
+  return `${match[1]}/${match[2].padStart(2, '0')}/${match[3].padStart(2, '0')}`
 }

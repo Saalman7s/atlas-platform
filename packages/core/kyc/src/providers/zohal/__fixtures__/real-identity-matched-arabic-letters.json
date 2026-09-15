@@ -1,0 +1,20 @@
+{
+  "httpStatus": 200,
+  "requestId": "00000000000000000000000000000000",
+  "body": {
+    "response_body": {
+      "data": {
+        "matched": true,
+        "first_name": "سيدعلي",
+        "national_code": "0010000011",
+        "last_name": "كريمي نژاد",
+        "father_name": "سيدحسن",
+        "alive": true,
+        "is_dead": false
+      },
+      "message": "موفق",
+      "error_code": null
+    },
+    "result": 1
+  }
+}
