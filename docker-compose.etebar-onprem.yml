@@ -30,7 +30,7 @@ services:
     # 17-62 zombies per container after 8 days uptime across atlas + shaback
     # containers, all sharing the same "exec node ..." entrypoint pattern.
     init: true
-    image: registry.aatilis.ir/atlas/etebar:${IMAGE_TAG:-latest}
+    image: atlas/etebar:local
     restart: always
     ports:
       - "127.0.0.1:3012:3000"
