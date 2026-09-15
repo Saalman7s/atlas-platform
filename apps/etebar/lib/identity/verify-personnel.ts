@@ -3,8 +3,19 @@
  * → شاهکار → ثبت احوال → decide → لاگ در `IdentityCheck` (دائمی، §۶.۲).
  *
  * این تابع خودش snapshot را روی `Personnel` نمی‌نویسد — هر context تصمیم می‌گیرد کِی و چطور
- * (مستقیم بعد از این فراخوانی، یا بعداً با `wasRecentlyVerified` وقتی OTP بین چک و اثر فاصله
+ * (مستقیم با `verifiedPersonnelData`، یا بعداً با `wasRecentlyVerified` وقتی OTP بین چک و اثر فاصله
  * می‌اندازد؛ بخش‌های ۷.۳ تا ۷.۶). این‌جا فقط چک می‌زند و لاگ می‌کند.
+ *
+ * **استفادهٔ دوباره (تصمیم ۵):** اگر همین کد ملی+موبایل (شاهکار) یا کد ملی+تاریخ تولد (ثبت احوال)
+ * قبلاً در هر contextی `MATCHED` شده، provider دوباره صدا زده نمی‌شود؛ یک ردیف با `reusedFromId`
+ * ثبت می‌شود تا `wasRecentlyVerified` و ممیزی همان مسیر را ببینند. بدون این، کسی که ثبت‌نام را بعد
+ * از مرحلهٔ ۱ رها کند و دوباره شروع کند، هر بار دو فراخوانی پولی می‌سوزاند.
+ *
+ * **تطبیق نام (ثبت احوال مرجع است):** فقط وقتی رکوردِ از پیش موجود کد ملیِ خودش را **ندارد** و کد
+ * ملی از ورودی کاربر آمده، نام ثبت احوال باید با نام رکورد بخواند — تنها حالتی که کسی می‌تواند با
+ * کد ملی خودش رکورد همکار را claim کند. اگر رکورد همین کد ملی را از قبل دارد (یا رکوردی نیست)،
+ * شاهکار+ثبت احوال هویت را ثابت کرده و اختلاف نام (مثلاً «سید» یا غلط تایپی لیست) با نام ثبت احوال
+ * اصلاح می‌شود، نه «نیازمند بررسی».
  */
 import { db } from '@/lib/db'
 import { normalizeNationalCode, toJalaliBirthDate } from '@atlas/kyc/utils'
@@ -55,9 +66,11 @@ async function createLog(args: {
   ipAddress: string | null
   type: IdentityCheckKind
   result: MobileOwnershipResult | NationalIdentityResult
+  reusedFromId?: string
 }) {
   const { result } = args
   const base = {
+    reusedFromId: args.reusedFromId ?? null,
     organizationId: args.organizationId,
     personnelId: args.personnelId,
     type: args.type,
@@ -117,8 +130,28 @@ export async function verifyPersonnel(input: VerifyPersonnelInput): Promise<Iden
   const nationalCode = normalizeNationalCode(input.nationalCode)
   const jalaliBirthDate = toJalaliBirthDate(input.birthDate)
 
-  if (input.rateLimit) {
-    const allowed = await isWithinRateLimit({ nationalCode, mobile: input.mobile, ipAddress: input.ipAddress })
+  const provider = getKycProvider()
+  const priorMobileMatch = wantMobile && !input.mobileAlreadyCurrent
+    ? await db.identityCheck.findFirst({
+        where: { type: 'MOBILE_OWNERSHIP', outcome: 'MATCHED', reusedFromId: null, provider: provider.name, nationalCode, mobile: input.mobile },
+        orderBy: { createdAt: 'desc' },
+      })
+    : null
+  const priorIdentityMatch = wantIdentity && !input.identityAlreadyCurrent
+    ? await db.identityCheck.findFirst({
+        where: {
+          type: 'NATIONAL_IDENTITY', outcome: 'MATCHED', reusedFromId: null, provider: provider.name, nationalCode,
+          birthDate: jalaliBirthDate, registryFirstName: { not: null }, registryLastName: { not: null },
+        },
+        orderBy: { createdAt: 'desc' },
+      })
+    : null
+  const needsMobileCall = wantMobile && !input.mobileAlreadyCurrent && !priorMobileMatch
+  const needsIdentityCall = wantIdentity && !input.identityAlreadyCurrent && !priorIdentityMatch
+
+  // محدودیت فقط وقتی واقعاً فراخوانی پولی در راه است — تلاش دوباره با نتیجهٔ قبلی رد نمی‌شود
+  if (input.rateLimit && (needsMobileCall || needsIdentityCall)) {
+    const allowed = await isWithinRateLimit({ nationalCode, mobile: input.mobile })
     if (!allowed) {
       await db.identityCheck.create({
         data: {
@@ -142,7 +175,6 @@ export async function verifyPersonnel(input: VerifyPersonnelInput): Promise<Iden
     }
   }
 
-  const provider = getKycProvider()
   const logBase = {
     organizationId: input.organizationId,
     personnelId: input.personnelId,
@@ -157,7 +189,10 @@ export async function verifyPersonnel(input: VerifyPersonnelInput): Promise<Iden
   }
 
   let mobileResult: MobileOwnershipResult | undefined
-  if (wantMobile && !input.mobileAlreadyCurrent) {
+  if (priorMobileMatch) {
+    mobileResult = { outcome: 'MATCHED', meta: reusedMeta(priorMobileMatch) }
+    await createLog({ ...logBase, type: 'MOBILE_OWNERSHIP', result: mobileResult, reusedFromId: priorMobileMatch.id })
+  } else if (needsMobileCall) {
     mobileResult = await provider.checkMobileOwnership({ nationalCode, mobile: input.mobile })
     await createLog({ ...logBase, type: 'MOBILE_OWNERSHIP', result: mobileResult })
   }
@@ -165,17 +200,44 @@ export async function verifyPersonnel(input: VerifyPersonnelInput): Promise<Iden
   const mobileFailed = !!mobileResult && mobileResult.outcome !== 'MATCHED'
 
   let identityResult: NationalIdentityResult | undefined
-  if (wantIdentity && !mobileFailed && !input.identityAlreadyCurrent) {
+  if (!mobileFailed && priorIdentityMatch) {
+    identityResult = {
+      outcome: 'MATCHED',
+      person: {
+        nationalCode,
+        firstName: priorIdentityMatch.registryFirstName!,
+        lastName: priorIdentityMatch.registryLastName!,
+        fatherName: priorIdentityMatch.registryFatherName,
+        isAlive: priorIdentityMatch.registryAlive,
+      },
+      meta: reusedMeta(priorIdentityMatch),
+    }
+    await createLog({ ...logBase, type: 'NATIONAL_IDENTITY', result: identityResult, reusedFromId: priorIdentityMatch.id })
+  } else if (!mobileFailed && needsIdentityCall) {
     identityResult = await provider.inquireNationalIdentity({ nationalCode, birthDate: input.birthDate })
     await createLog({ ...logBase, type: 'NATIONAL_IDENTITY', result: identityResult })
   }
 
+  const nameMustMatch = await recordNameMustMatch(input.personnelId, nationalCode)
+
   return decideIdentity({
     mobileResult,
     identityResult,
-    recordFirstName: input.recordFirstName,
-    recordLastName: input.recordLastName,
+    recordFirstName: nameMustMatch ? input.recordFirstName : undefined,
+    recordLastName: nameMustMatch ? input.recordLastName : undefined,
   })
+}
+
+function reusedMeta(row: { provider: string; providerRequestId: string | null }): MobileOwnershipResult['meta'] {
+  return { provider: row.provider as 'zohal' | 'mock', requestId: row.providerRequestId ?? undefined, durationMs: 0 }
+}
+
+/** بالای فایل توضیح داده شده: فقط رکورد موجودِ بدون همین کد ملی باید نامش با ثبت احوال بخواند */
+async function recordNameMustMatch(personnelId: string | null, nationalCode: string): Promise<boolean> {
+  if (!personnelId) return false
+  const record = await db.personnel.findUnique({ where: { id: personnelId }, select: { nationalCode: true } })
+  if (!record) return false
+  return !record.nationalCode || normalizeNationalCode(record.nationalCode) !== nationalCode
 }
 
 /**

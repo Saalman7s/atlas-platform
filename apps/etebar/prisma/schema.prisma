@@ -367,6 +367,11 @@ model Personnel {
   mobileVerifiedNationalCode   String?
   identityReviewStatus         IdentityReviewStatus  @default(NONE)
   identityReviewNote           String?
+  // نام دقیقاً همان‌طور که ثبت احوال برگرداند (بدون نرمال‌سازی، مثلاً «سيدعباس»)؛ firstName/lastName/
+  // fatherName بعد از احراز هویت نسخهٔ نرمال‌شدهٔ همین‌هاست
+  registryFirstName            String?
+  registryLastName             String?
+  registryFatherName           String?
   createdById    String?
   deletedAt      DateTime?
   createdAt      DateTime        @default(now())
@@ -440,6 +445,8 @@ model IdentityCheck {
   consent            Boolean              @default(false)
   actorUserId        String?
   ipAddress          String?
+  // نتیجهٔ MATCHED قبلی با همین ورودی دوباره استفاده شد — provider فراخوانی نشد (هزینه ندارد)
+  reusedFromId       String?
   createdAt          DateTime             @default(now())
 
   personnel          Personnel?           @relation(fields: [personnelId], references: [id], onDelete: SetNull)

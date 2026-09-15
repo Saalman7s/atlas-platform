@@ -5,8 +5,7 @@ import { identitySelfVerifySchema } from '@/lib/validations/personnel-auth'
 import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { identityOutcomeMessage } from '@/lib/identity/messages'
 import { isIdentityCurrent, isMobileCurrent } from '@/lib/identity/status'
-import { jalaliBirthDateToGregorian } from '@/lib/identity/jalali-birth-date'
-import { normalizeNationalCode, toJalaliBirthDate } from '@atlas/kyc/utils'
+import { applyVerifiedIdentity } from '@/lib/identity/apply-verification-db'
 
 /**
  * POST /api/personnel/me/identity/verify (IDENTITY_VERIFICATION.md §۷.۵)
@@ -72,21 +71,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: outcome.code, message }, { status: httpStatus })
   }
 
-  const jalaliBirthDate = toJalaliBirthDate(birthDate)
-  const updated = await db.personnel.update({
-    where: { id: personnel.id },
-    data: {
-      nationalCode: normalizeNationalCode(nationalCode),
-      birthDate: jalaliBirthDateToGregorian(birthDate),
-      // فقط اگر خالی بود — نام پدر رکورد، ورودی خودِ کاربر نیست، نباید بدون دلیل بازنویسی شود
-      fatherName: personnel.fatherName ?? outcome.registryPerson?.fatherName ?? undefined,
-      identityVerifiedAt: new Date(),
-      identityVerifiedNationalCode: normalizeNationalCode(nationalCode),
-      identityVerifiedBirthDate: jalaliBirthDate,
-      mobileVerifiedAt: new Date(),
-      mobileVerifiedNumber: mobile,
-      mobileVerifiedNationalCode: normalizeNationalCode(nationalCode),
-    },
+  const updated = await applyVerifiedIdentity({
+    personnel,
+    actor: { id: user.id, email: user.email ?? '' },
+    input: { nationalCode, birthDate, mobile, registry: outcome.registryPerson ?? null },
   })
 
   return NextResponse.json({ success: true, data: { identityVerifiedAt: updated.identityVerifiedAt } })

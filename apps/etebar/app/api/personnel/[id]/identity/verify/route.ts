@@ -6,7 +6,7 @@ import { getIdentityStatus } from '@/lib/identity/status'
 import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { identityOutcomeMessage } from '@/lib/identity/messages'
 import { IDENTITY_ADMIN_ROLES } from '@/lib/identity/settings'
-import { normalizeNationalCode, toJalaliBirthDate } from '@atlas/kyc/utils'
+import { applyVerifiedIdentity } from '@/lib/identity/apply-verification-db'
 
 /**
  * POST /api/personnel/[id]/identity/verify — دکمهٔ «استعلام مجدد» پنل مدیر (IDENTITY_VERIFICATION.md §۷.۷).
@@ -53,15 +53,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ success: false, error: outcome.code, message }, { status: httpStatus })
   }
 
-  const updated = await db.personnel.update({
-    where: { id: personnel.id },
-    data: {
-      identityVerifiedAt: new Date(),
-      identityVerifiedNationalCode: normalizeNationalCode(personnel.nationalCode),
-      identityVerifiedBirthDate: toJalaliBirthDate(personnel.birthDate),
-      mobileVerifiedAt: new Date(),
-      mobileVerifiedNumber: personnel.mobile,
-      mobileVerifiedNationalCode: normalizeNationalCode(personnel.nationalCode),
+  const updated = await applyVerifiedIdentity({
+    personnel,
+    actor: { id: user.id, email: user.email ?? '' },
+    input: {
+      nationalCode: personnel.nationalCode,
+      birthDate: personnel.birthDate,
+      mobile: personnel.mobile,
+      registry: outcome.registryPerson ?? null,
     },
   })
 

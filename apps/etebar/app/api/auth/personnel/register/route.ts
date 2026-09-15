@@ -8,6 +8,13 @@ import { getIdentityModeRegistration } from '@/lib/identity/settings'
 import { isIdentityCurrent, isMobileCurrent } from '@/lib/identity/status'
 import { wasRecentlyVerified } from '@/lib/identity/verify-personnel'
 import { jalaliBirthDateToGregorian } from '@/lib/identity/jalali-birth-date'
+import {
+  registryFromCheck,
+  registryFullName,
+  registryNameChangeDescription,
+  verifiedPersonnelData,
+  type RegistryNames,
+} from '@/lib/identity/apply-verification'
 import { normalizeNationalCode, toJalaliBirthDate } from '@atlas/kyc/utils'
 
 /**
@@ -40,7 +47,7 @@ export async function POST(req: NextRequest) {
   const mode = await getIdentityModeRegistration()
   const jalaliBirthDate = toJalaliBirthDate(birthDate)
   let identityVerified = false
-  let registryFatherName: string | null | undefined
+  let registry: RegistryNames | null = null
 
   if (mode !== 'off') {
     const alreadyCurrent = isIdentityCurrent({ ...personnel, nationalCode, birthDate }) && isMobileCurrent({ ...personnel, nationalCode, mobile })
@@ -56,7 +63,7 @@ export async function POST(req: NextRequest) {
         checks: ['MOBILE_OWNERSHIP', 'NATIONAL_IDENTITY'],
       })
       identityVerified = recent.verified
-      registryFatherName = recent.registryFatherName
+      registry = recent.verified ? registryFromCheck(recent) : null
     }
 
     if (mode === 'enforce' && !identityVerified) {
@@ -66,6 +73,8 @@ export async function POST(req: NextRequest) {
 
   const hashedPassword = await bcrypt.hash(password, 12)
 
+  const nameChange = registryNameChangeDescription(personnel, registry)
+
   let user
   try {
     user = await db.$transaction(async (tx) => {
@@ -74,32 +83,32 @@ export async function POST(req: NextRequest) {
           phone: mobile,
           email: `personnel-${personnel.id}@placeholder.etebar`,
           password: hashedPassword,
-          name: `${personnel.firstName} ${personnel.lastName}`,
+          name: registryFullName(registry) ?? `${personnel.firstName} ${personnel.lastName}`,
           role: 'PERSONNEL',
           organizationId: personnel.organizationId,
         },
       })
-      // اگر رکورد پرسنل موقع ایمپورت موبایل نداشت، همین‌جا به رکورد متصل می‌شود
+      // اگر رکورد پرسنل موقع ایمپورت موبایل نداشت، همین‌جا به رکورد متصل می‌شود. بعد از احراز موفق،
+      // کد ملی/تاریخ تولد/نام همان مقدار تأییدشدهٔ ثبت احوال می‌شوند (تاریخ تولد ایمپورت‌شدهٔ متفاوت
+      // وگرنه snapshot را بلافاصله باطل می‌کرد)؛ بدون احراز، فقط فیلدهای خالی پر می‌شوند.
       await tx.personnel.update({
         where: { id: personnel.id },
         data: {
           userId: created.id,
           mobile,
-          nationalCode: personnel.nationalCode ?? normalizeNationalCode(nationalCode),
-          birthDate: personnel.birthDate ?? jalaliBirthDateToGregorian(birthDate),
-          fatherName: personnel.fatherName ?? registryFatherName ?? undefined,
           ...(identityVerified
-            ? {
-                identityVerifiedAt: new Date(),
-                identityVerifiedNationalCode: normalizeNationalCode(nationalCode),
-                identityVerifiedBirthDate: jalaliBirthDate,
-                mobileVerifiedAt: new Date(),
-                mobileVerifiedNumber: mobile,
-                mobileVerifiedNationalCode: normalizeNationalCode(nationalCode),
-              }
-            : {}),
+            ? verifiedPersonnelData({ nationalCode, birthDate, mobile, registry })
+            : {
+                nationalCode: personnel.nationalCode ?? normalizeNationalCode(nationalCode),
+                birthDate: personnel.birthDate ?? jalaliBirthDateToGregorian(birthDate),
+              }),
         },
       })
+      if (nameChange) {
+        await tx.activityLog.create({
+          data: { userId: created.id, userEmail: created.email, action: 'UPDATE', entity: 'Personnel', entityId: personnel.id, description: nameChange },
+        })
+      }
       return created
     })
   } catch (err: unknown) {

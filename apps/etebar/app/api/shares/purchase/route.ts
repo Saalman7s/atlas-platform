@@ -7,7 +7,7 @@ import { requestZibalPayment } from '@/lib/zibal'
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
 import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { SHARE_ELIGIBILITY_MESSAGES } from '@/lib/personnel/share-eligibility-messages'
-import { normalizeNationalCode, toJalaliBirthDate } from '@atlas/kyc/utils'
+import { applyVerifiedIdentity } from '@/lib/identity/apply-verification-db'
 
 const purchaseSchema = z.object({
   quantity: z.number().int().min(1),
@@ -37,11 +37,14 @@ export async function POST(req: NextRequest) {
   let eligibility = await getShareEligibility(personnel)
 
   if (!eligibility.ok && eligibility.reason === 'IDENTITY_UNVERIFIED' && personnel.nationalCode && personnel.birthDate && personnel.mobile) {
-    const lastError = await db.identityCheck.findFirst({
-      where: { personnelId: personnel.id, outcome: 'PROVIDER_ERROR' },
+    // فقط اگر **آخرین** چک این فرد خطای provider بوده — نه هر خطایی در تاریخچه؛ وگرنه کسی که بعد از یک
+    // خطای قدیمی NOT_MATCHED گرفته، با هر کلیک خرید دوباره استعلام پولی می‌خورد
+    const lastCheck = await db.identityCheck.findFirst({
+      where: { personnelId: personnel.id, outcome: { not: 'SKIPPED_RATE_LIMIT' } },
       orderBy: { createdAt: 'desc' },
+      select: { outcome: true },
     })
-    if (lastError) {
+    if (lastCheck?.outcome === 'PROVIDER_ERROR') {
       const outcome = await verifyPersonnel({
         context: 'SHARE_PURCHASE',
         mode: 'enforce',
@@ -55,17 +58,17 @@ export async function POST(req: NextRequest) {
         birthDate: personnel.birthDate,
         recordFirstName: personnel.firstName,
         recordLastName: personnel.lastName,
+        rateLimit: true,
       })
       if (outcome.code === 'VERIFIED') {
-        personnel = await db.personnel.update({
-          where: { id: personnel.id },
-          data: {
-            identityVerifiedAt: new Date(),
-            identityVerifiedNationalCode: normalizeNationalCode(personnel.nationalCode),
-            identityVerifiedBirthDate: toJalaliBirthDate(personnel.birthDate),
-            mobileVerifiedAt: new Date(),
-            mobileVerifiedNumber: personnel.mobile,
-            mobileVerifiedNationalCode: normalizeNationalCode(personnel.nationalCode),
+        personnel = await applyVerifiedIdentity({
+          personnel,
+          actor: { id: user.id, email: user.email ?? '' },
+          input: {
+            nationalCode: personnel.nationalCode,
+            birthDate: personnel.birthDate,
+            mobile: personnel.mobile,
+            registry: outcome.registryPerson ?? null,
           },
         })
       } else if (outcome.code === 'NAME_MISMATCH') {
