@@ -9,6 +9,7 @@ import { isValidNationalCode } from '@atlas/kyc/utils'
 import { getIdentityStatus, isIdentityCurrent, isMobileCurrent } from '../identity/status'
 import { verifyPersonnel } from '../identity/verify-personnel'
 import { applyVerifiedIdentity } from '../identity/apply-verification-db'
+import { CONFIG_ERROR_CODES } from '../identity/notify-admin'
 
 const BATCH_PAGE_SIZE = 10
 
@@ -65,7 +66,8 @@ export interface IdentityBatchPreview {
 
 export async function previewIdentityBatch(organizationId: string): Promise<IdentityBatchPreview> {
   const candidates = await loadShareholderCandidates(organizationId)
-  const needsVerification = candidates.filter((p) => getIdentityStatus(p) !== 'VERIFIED')
+  // NEEDS_REVIEW تصمیم مدیر می‌خواهد (اعمال نام ثبت احوال)، نه استعلام — در دسته شرکت نمی‌کند
+  const needsVerification = candidates.filter((p) => getIdentityStatus(p) === 'UNVERIFIED')
   const validInput = needsVerification.filter(hasValidInput)
   const invalidInput = needsVerification.length - validInput.length
 
@@ -81,7 +83,7 @@ export async function previewIdentityBatch(organizationId: string): Promise<Iden
 
   return {
     candidates: candidates.length,
-    alreadyVerified: candidates.length - needsVerification.length,
+    alreadyVerified: candidates.filter((p) => getIdentityStatus(p) === 'VERIFIED').length,
     needIdentity,
     needMobile,
     reusable,
@@ -92,6 +94,8 @@ export async function previewIdentityBatch(organizationId: string): Promise<Iden
 
 export interface BatchStepResult {
   done: boolean
+  /** دسته به‌خاطر خطای پیکربندی زحل متوقف شد (UNAUTHORIZED/FORBIDDEN/INSUFFICIENT_CREDIT/BAD_RESPONSE) */
+  stoppedReason?: string
   batch: { id: string; status: string; total: number; processed: number; verified: number; failed: number; providerCalls: number }
 }
 
@@ -100,12 +104,30 @@ export interface BatchStepResult {
  * (context=BATCH، بعد از `batch.createdAt`، همین سازمان) تشخیص داده می‌شود — بدون نیاز به
  * نگه‌داشتن فهرست شناسه‌ها روی خود `IdentityBatch`.
  */
+/**
+ * دو فراخوانی هم‌زمان `next` برای یک دسته (دابل‌کلیک، دو تب) همان صفحه را دو بار پردازش و دو بار
+ * هزینه می‌کردند. اعتبار روی یک کانتینر on-prem اجرا می‌شود، پس قفل درون‌فرایندی کافی است.
+ */
+const runningBatches = new Set<string>()
+
 export async function processNextBatchStep(batchId: string, actorUserId: string): Promise<BatchStepResult | null> {
+  if (runningBatches.has(batchId)) return null
+  runningBatches.add(batchId)
+  try {
+    return await processNextBatchStepUnlocked(batchId, actorUserId)
+  } finally {
+    runningBatches.delete(batchId)
+  }
+}
+
+async function processNextBatchStepUnlocked(batchId: string, actorUserId: string): Promise<BatchStepResult | null> {
   const batch = await db.identityBatch.findUnique({ where: { id: batchId } })
   if (!batch || batch.status !== 'RUNNING') return null
 
   const candidates = await loadShareholderCandidates(batch.organizationId)
-  const needsVerification = candidates.filter((p) => getIdentityStatus(p) !== 'VERIFIED')
+  // فقط UNVERIFIED: هر کدام حداقل یک ردیف BATCH می‌سازد، پس «touched» می‌شود و دسته قطعاً پیش می‌رود
+  // (NEEDS_REVIEW بدون چک می‌ماند و قبلاً باعث حلقهٔ بی‌پایان روی همان صفحه می‌شد)
+  const needsVerification = candidates.filter((p) => getIdentityStatus(p) === 'UNVERIFIED')
 
   const touchedRows = await db.identityCheck.findMany({
     where: { context: 'BATCH', organizationId: batch.organizationId, createdAt: { gte: batch.createdAt }, personnelId: { not: null } },
@@ -166,6 +188,29 @@ export async function processNextBatchStep(batchId: string, actorUserId: string)
       where: { personnelId: p.id, createdAt: { gt: callStartedAt }, reusedFromId: null },
     })
     providerCalls += realCalls
+
+    // خطای پیکربندی زحل (توکن/IP/شارژ) — ادامهٔ دسته فقط همه را «ناموفق» علامت می‌زند (§۵.۴)
+    if (outcome.code === 'SERVICE_UNAVAILABLE' && CONFIG_ERROR_CODES.includes(outcome.kycErrorCode)) {
+      const cancelled = await db.identityBatch.update({
+        where: { id: batch.id },
+        data: {
+          processed: batch.processed + verified + failed,
+          verified: batch.verified + verified,
+          failed: batch.failed + failed,
+          providerCalls: batch.providerCalls + providerCalls,
+          status: 'CANCELLED',
+          finishedAt: new Date(),
+        },
+      })
+      return {
+        done: true,
+        stoppedReason: outcome.kycErrorCode,
+        batch: {
+          id: cancelled.id, status: cancelled.status, total: cancelled.total, processed: cancelled.processed,
+          verified: cancelled.verified, failed: cancelled.failed, providerCalls: cancelled.providerCalls,
+        },
+      }
+    }
 
     if (outcome.identityCheck.status === 'VERIFIED') {
       await applyVerifiedIdentity({

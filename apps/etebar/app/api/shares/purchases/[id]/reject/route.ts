@@ -27,6 +27,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     include: { share: true },
   })
   if (!purchase) return jsonError('درخواست خرید یافت نشد', 404)
+  if (purchase.quantity <= 0 || purchase.trackId?.endsWith(':fee')) {
+    return jsonError('این ردیف کارمزد صدور است؛ اقدام را روی ردیف اصلی خرید سهم انجام دهید', 400)
+  }
   if (purchase.status !== 'AWAITING_APPROVAL') return jsonError('این درخواست دیگر در انتظار تأیید نیست', 409)
   if (purchase.share.membershipNumber != null) return jsonError('این سهامدار قبلاً شمارهٔ عضویت گرفته است', 409)
 

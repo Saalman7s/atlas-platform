@@ -6,6 +6,7 @@ import { SHARE_UNIT_PRICE_RIAL, deriveSerialNumber, formatMembershipNumber } fro
 import { getIdentityStatus, type IdentitySnapshotPersonnel } from '../identity/status'
 import { getIdentityProblems, type IdentityProblemsPersonnel } from '../identity/identity-problems'
 import type { ProfileSubset } from '../utils/personnel-profile'
+import { toJalaliBirthDate } from '@atlas/kyc/utils'
 
 export type CooperativeExportPersonnel = IdentitySnapshotPersonnel &
   ProfileSubset & {
@@ -74,7 +75,8 @@ function baseRow(index: number, personnel: CooperativeExportPersonnel, share: Co
     registryFirstName: personnel.registryFirstName ?? '',
     registryLastName: personnel.registryLastName ?? '',
     registryFatherName: personnel.registryFatherName ?? '',
-    verifiedAt: personnel.identityVerifiedAt ? new Date(personnel.identityVerifiedAt).toISOString() : '',
+    // جلالی با ارقام لاتین (تاریخ تهران) — مثل «ت ت»؛ ISO برای واحد تعاون خوانا نیست
+    verifiedAt: personnel.identityVerifiedAt ? toJalaliBirthDate(new Date(personnel.identityVerifiedAt)) : '',
   }
 }
 

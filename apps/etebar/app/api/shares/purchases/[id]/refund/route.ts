@@ -27,6 +27,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     include: { share: true },
   })
   if (!purchase) return jsonError('درخواست خرید یافت نشد', 404)
+  if (purchase.quantity <= 0 || purchase.trackId?.endsWith(':fee')) {
+    return jsonError('این ردیف کارمزد صدور است؛ اقدام را روی ردیف اصلی خرید سهم انجام دهید', 400)
+  }
   if (purchase.status !== 'REJECTED') return jsonError('فقط خریدهای ردشده قابل بازگشت وجه‌اند', 409)
 
   const feePurchase = purchase.trackId
