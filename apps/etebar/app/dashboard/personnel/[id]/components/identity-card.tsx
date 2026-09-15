@@ -12,7 +12,7 @@ import { Textarea } from '@atlas/ui'
 import { toJalaliDateTime } from '@atlas/persian-date'
 import { useTranslation } from '@/hooks/useTranslation'
 import { IdentityBadge } from '../../_components/identity-badge'
-import { getIdentityStatus, type IdentitySnapshotPersonnel } from '@/lib/identity/status'
+import type { IdentitySnapshotPersonnel, IdentityStatus } from '@/lib/identity/status'
 
 interface IdentityCheckRow {
   id: string
@@ -33,6 +33,11 @@ interface Props {
     firstName: string
     lastName: string
     identityReviewStatus: 'NONE' | 'NEEDS_REVIEW' | 'RESOLVED'
+    // محاسبه‌شده روی سرور (`GET /api/personnel/[id]`) — عمداً این‌جا از `getIdentityStatus(p)`
+    // دوباره محاسبه نمی‌شود: بعد از JSON، `birthDate` رشته می‌شود و `toJalaliBirthDate` آن را
+    // جلالی نمی‌کند (فرض می‌کند از قبل جلالی است)، پس `isIdentityCurrent` همیشه false می‌داد و
+    // این کارت بعد از «استعلام مجدد»/«اعمال نام» موفق هم «تأییدنشده» نشان می‌داد.
+    identityStatus: IdentityStatus
     // نام خام ثبت احوال (بدون نرمال‌سازی، مثلاً «سيدعباس») — firstName/lastName بعد از احراز
     // نسخهٔ نرمال‌شدهٔ همین‌هاست («اصلاحات بعد از بازبینی فاز ۴»)
     registryFirstName: string | null
@@ -48,7 +53,7 @@ export function IdentityCard({ personnel: p }: Props) {
   const [showReject, setShowReject] = useState(false)
   const [note, setNote] = useState('')
 
-  const status = getIdentityStatus(p)
+  const status = p.identityStatus
   const lastIdentityMatch = p.identityChecks.find((c) => c.type === 'NATIONAL_IDENTITY' && c.outcome === 'MATCHED')
   // ترجیح ستون‌های دائمی رکورد بر تاریخچهٔ چک‌ها — همیشه در دسترس‌اند، حتی اگر ردیف چک با گذر زمان نمایش داده نشود
   const registryFirstName = p.registryFirstName ?? lastIdentityMatch?.registryFirstName ?? null

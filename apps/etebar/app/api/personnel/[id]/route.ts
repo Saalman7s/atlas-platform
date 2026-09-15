@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { personnelFormSchema } from '@/lib/validations/personnel'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { getIdentityStatus, type IdentitySnapshotPersonnel } from '@/lib/identity/status'
 
 function serialize(item: { monthlyLimit: { toString(): string }; currentDebt: { toString(): string } } & Record<string, unknown>) {
   return { ...item, monthlyLimit: toDecimalString(item.monthlyLimit), currentDebt: toDecimalString(item.currentDebt) }
@@ -40,9 +41,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const monthlyLimit = latestCredit?.status === 'APPROVED' ? latestCredit.monthlyLimit : item.monthlyLimit
   const share = await db.share.findUnique({ where: { personnelId: id }, select: { quantity: true } })
   const { creditRequests: _cr, ...rest } = item
+  // identityStatus باید سرور محاسبه شود، نه کلاینت: بعد از JSON.stringify، `birthDate` رشته
+  // می‌شود و `toJalaliBirthDate` رشتهٔ غیرجلالی را دست‌نخورده برمی‌گرداند (بدون خطا)، پس
+  // `isIdentityCurrent` همیشه false می‌دهد — همان الگوی `/api/personnel` (لیست) و `/api/personnel/me`.
+  const identityStatus = getIdentityStatus(item as unknown as IdentitySnapshotPersonnel)
   return NextResponse.json({
     success: true,
-    data: { ...serialize({ ...rest, monthlyLimit }), creditStatus, shareQuantity: share?.quantity ?? 0 },
+    data: { ...serialize({ ...rest, monthlyLimit }), creditStatus, shareQuantity: share?.quantity ?? 0, identityStatus },
   })
 }
 
