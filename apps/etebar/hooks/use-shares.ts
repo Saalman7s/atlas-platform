@@ -10,6 +10,7 @@ export interface ShareListParams {
   search?: string
   sortBy?: string
   sortOrder?: string
+  identity?: string
 }
 
 export function useShareList(params: ShareListParams = {}) {

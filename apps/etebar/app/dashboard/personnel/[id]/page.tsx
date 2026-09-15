@@ -12,6 +12,7 @@ import { PurchaseRequestSummaryCard } from './components/purchase-request-summar
 import { InstallmentSummaryCard } from './components/installment-summary-card';
 import { usePersonnelContext } from './components/personnel-context';
 import { RosterCard } from './components/roster-card';
+import { IdentityCard } from './components/identity-card';
 
 export default function PersonnelProfilePage() {
   const { personnel } = usePersonnelContext();
@@ -21,6 +22,7 @@ export default function PersonnelProfilePage() {
       <div className="col-span-1">
         <div className="grid gap-5 lg:gap-7.5">
           <RosterCard personnel={personnel as any} />
+          <IdentityCard personnel={personnel as any} />
           <AboutCard personnel={personnel as any} />
           <WorkExperienceCard personnel={personnel as any} />
           <BankInfoCard personnel={personnel as any} />

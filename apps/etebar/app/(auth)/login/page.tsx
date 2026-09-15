@@ -388,6 +388,8 @@ export default function LoginPage() {
 /**
  * `/login?reason=absent` از dashboard/layout.tsx: session باز فرد غایب بسته و پیام غیبت (§۷.۲) نشان
  * داده می‌شود. proxy.ts این مسیر را با session باز به داشبورد برنمی‌گرداند.
+ * `/login?reason=mobile-changed` از dialog تغییر موبایل (§۷.۶) بعد از `signOut` سمت کلاینت می‌آید —
+ * خروج آن‌جا انجام شده، این‌جا فقط پیام نشان داده می‌شود.
  */
 function ForcedLogoutNotice() {
   const searchParams = useSearchParams()
@@ -399,16 +401,31 @@ function ForcedLogoutNotice() {
     if (reason === 'absent') signOut({ redirect: false })
   }, [reason])
 
-  if (reason !== 'absent') return null
-  return (
-    <Alert variant="destructive" className="mb-4" data-testid="login-absent-notice">
-      <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
-      <AlertContent>
-        <AlertTitle>{t('auth.login.absent.title')}</AlertTitle>
-        <AlertDescription>
-          {date ? t('auth.login.absent.withDate', { date }) : t('auth.login.absent.withoutDate')}
-        </AlertDescription>
-      </AlertContent>
-    </Alert>
-  )
+  if (reason === 'absent') {
+    return (
+      <Alert variant="destructive" className="mb-4" data-testid="login-absent-notice">
+        <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
+        <AlertContent>
+          <AlertTitle>{t('auth.login.absent.title')}</AlertTitle>
+          <AlertDescription>
+            {date ? t('auth.login.absent.withDate', { date }) : t('auth.login.absent.withoutDate')}
+          </AlertDescription>
+        </AlertContent>
+      </Alert>
+    )
+  }
+
+  if (reason === 'mobile-changed') {
+    return (
+      <Alert variant="info" className="mb-4" data-testid="login-mobile-changed-notice">
+        <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
+        <AlertContent>
+          <AlertTitle>{t('auth.login.mobileChanged.title')}</AlertTitle>
+          <AlertDescription>{t('auth.login.mobileChanged.description')}</AlertDescription>
+        </AlertContent>
+      </Alert>
+    )
+  }
+
+  return null
 }

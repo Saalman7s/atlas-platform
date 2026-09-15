@@ -12,6 +12,10 @@ import { Input } from '@atlas/ui'
 import { Label } from '@atlas/ui'
 import { Alert, AlertIcon, AlertDescription } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
+import { Checkbox } from '@atlas/ui'
+import { JalaliDatePicker } from '@atlas/ui'
+import { useTranslation } from '@/hooks/useTranslation'
+import { toJalaliBirthDate } from '@atlas/kyc/utils'
 
 const STORAGE_KEY = 'etebar-personnel-signup'
 const MOBILE_REGEX = /^09\d{9}$/
@@ -19,11 +23,14 @@ const MOBILE_REGEX = /^09\d{9}$/
 function RetiredSignupStep1Content() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const { t } = useTranslation()
   const mobile = searchParams.get('mobile') ?? ''
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [nationalCode, setNationalCode] = useState('')
   const [personnelCode, setPersonnelCode] = useState('')
+  const [birthDate, setBirthDate] = useState('')
+  const [consent, setConsent] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -33,6 +40,8 @@ function RetiredSignupStep1Content() {
     }
   }, [mobile, router])
 
+  const birthDateJalali = birthDate ? toJalaliBirthDate(new Date(birthDate)) : ''
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError('')
@@ -41,11 +50,11 @@ function RetiredSignupStep1Content() {
       const res = await fetch('/api/auth/personnel/retired/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ firstName, lastName, nationalCode, personnelCode, mobile }),
+        body: JSON.stringify({ firstName, lastName, nationalCode, personnelCode, mobile, birthDate: birthDateJalali, consent }),
       })
       const data = await res.json()
       if (!res.ok || !data.success) {
-        setError(data.error ?? 'خطا در ثبت اطلاعات')
+        setError(data.message || data.error || 'خطا در ثبت اطلاعات')
         setLoading(false)
         return
       }
@@ -56,6 +65,7 @@ function RetiredSignupStep1Content() {
         firstName: data.firstName,
         lastName: data.lastName,
         organizationName: data.organizationName,
+        birthDate: birthDateJalali,
         retired: true,
       }))
       router.push('/register/personnel/retired/step-2')
@@ -98,11 +108,25 @@ function RetiredSignupStep1Content() {
           <Label htmlFor="personnelCode" variant="primary">کد پرسنلی (اختیاری)</Label>
           <Input id="personnelCode" value={personnelCode} onChange={(e) => setPersonnelCode(e.target.value)} placeholder="در صورت وجود" dir="ltr" className="text-left" />
         </div>
+        <div className="space-y-1.5" data-testid="retired-birth-date">
+          <Label variant="primary">{t('identity.fields.birthDate')}</Label>
+          <JalaliDatePicker value={birthDate} onChange={setBirthDate} />
+        </div>
         <div className="space-y-1.5">
           <Label htmlFor="mobile" variant="primary">شماره موبایل</Label>
           <Input id="mobile" value={mobile} disabled dir="ltr" className="text-left" />
         </div>
-        <Button type="submit" variant="primary" className="w-full" disabled={loading || !MOBILE_REGEX.test(mobile)}>
+        <label className="flex items-start gap-2 text-sm cursor-pointer">
+          <Checkbox checked={consent} onCheckedChange={(v) => setConsent(v === true)} className="mt-0.5" data-testid="retired-consent" />
+          <span>{t('identity.consent.label')}</span>
+        </label>
+        <Button
+          type="submit"
+          variant="primary"
+          className="w-full"
+          disabled={loading || !MOBILE_REGEX.test(mobile) || !birthDate || !consent}
+          data-testid="retired-submit"
+        >
           {loading ? 'در حال ثبت...' : 'ادامه'}
         </Button>
       </form>

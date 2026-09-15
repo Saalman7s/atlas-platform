@@ -1,12 +1,14 @@
 'use client'
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@atlas/ui'
+import { useTranslation } from '@/hooks/useTranslation'
 import { GeneralSettingsForm } from './general-settings-form'
 import { CreditSettingsForm } from './credit-settings-form'
 import { NotificationSettingsForm } from './notification-settings-form'
 import { UiSettingsForm } from './ui-settings-form'
 import { OrganizationalUnitsForm } from './organizational-units-form'
 import { PersonnelTools } from './personnel-tools'
+import { IdentitySettingsForm } from './identity-settings-form'
 
 interface SettingItem {
   key: string
@@ -19,6 +21,7 @@ export function SettingsTabs({
 }: {
   groups: Record<string, SettingItem[]>
 }) {
+  const { t } = useTranslation()
   return (
     <Tabs defaultValue="general" className="space-y-5">
       <TabsList variant="line" className="w-full justify-start">
@@ -27,6 +30,7 @@ export function SettingsTabs({
         <TabsTrigger value="org-units">واحدهای سازمانی</TabsTrigger>
         <TabsTrigger value="notification">اعلان‌ها</TabsTrigger>
         <TabsTrigger value="ui">ظاهر</TabsTrigger>
+        <TabsTrigger value="identity" data-testid="settings-tab-identity">{t('identity.settings.title')}</TabsTrigger>
         <TabsTrigger value="tools">ابزارها</TabsTrigger>
       </TabsList>
       <TabsContent value="general">
@@ -43,6 +47,9 @@ export function SettingsTabs({
       </TabsContent>
       <TabsContent value="ui">
         <UiSettingsForm items={groups.ui ?? []} />
+      </TabsContent>
+      <TabsContent value="identity">
+        <IdentitySettingsForm items={groups.identity ?? []} />
       </TabsContent>
       <TabsContent value="tools">
         <PersonnelTools />

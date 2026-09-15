@@ -10,6 +10,7 @@ import { Skeleton } from '@atlas/ui'
 import { SharePlanCard } from './_components/share-plan-card'
 import { SharePurchaseHistory } from './_components/share-purchase-history'
 import { ShareInfoCards } from './_components/share-info-cards'
+import type { ShareEligibilityReason } from '@/lib/personnel/share-eligibility'
 
 interface ShareData {
   personnelId: string
@@ -20,6 +21,7 @@ interface ShareData {
   maxPurchasable: number
   profileComplete: boolean
   missingProfileFields: string[]
+  shareEligibility: { ok: true } | { ok: false; reason: ShareEligibilityReason; message: string }
   purchases: {
     id: string
     quantity: number

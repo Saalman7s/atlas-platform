@@ -18,7 +18,9 @@ import { employmentTypeLabels } from '@/lib/constants/personnel'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import { useTranslation } from '@/hooks/useTranslation'
 import { AttendanceBadge, RosterBadge } from './roster-badges'
+import { IdentityBadge } from './identity-badge'
 import type { AttendanceStatus, RosterListType, RosterStatus } from '@/lib/personnel/roster-import/types'
+import type { IdentityStatus } from '@/lib/identity/status'
 
 interface PersonnelRow {
   id: string
@@ -35,6 +37,7 @@ interface PersonnelRow {
   rosterStatus: RosterStatus
   rosterListType: RosterListType | null
   attendanceStatus: AttendanceStatus
+  identityStatus: IdentityStatus
 }
 
 export function PersonnelTable() {
@@ -54,6 +57,7 @@ export function PersonnelTable() {
     employmentType: searchParams.get('employmentType') ?? undefined,
     roster: searchParams.get('roster') ?? undefined,
     attendance: searchParams.get('attendance') ?? undefined,
+    identity: searchParams.get('identity') ?? undefined,
     sortBy: searchParams.get('sortBy') ?? undefined,
     sortOrder: searchParams.get('sortOrder') ?? undefined,
   }
@@ -171,6 +175,12 @@ export function PersonnelTable() {
       header: t('personnel.attendance.label'),
       size: 90,
       cell: ({ row }) => <AttendanceBadge attendanceStatus={row.original.attendanceStatus} />,
+    },
+    {
+      id: 'identity',
+      header: t('personnel.identity.label'),
+      size: 110,
+      cell: ({ row }) => <IdentityBadge status={row.original.identityStatus} />,
     },
     {
       accessorKey: 'creditStatus',

@@ -10,7 +10,9 @@ import { Progress } from '@atlas/ui'
 import { Alert, AlertDescription, AlertIcon } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { formatNumber } from '@/lib/utils/format'
+import { useTranslation } from '@/hooks/useTranslation'
 import { BuySharesDialog } from './buy-shares-dialog'
+import type { ShareEligibilityReason } from '@/lib/personnel/share-eligibility'
 
 interface ShareData {
   quantity: number
@@ -20,7 +22,11 @@ interface ShareData {
   maxPurchasable: number
   profileComplete: boolean
   missingProfileFields: string[]
+  shareEligibility?: { ok: true } | { ok: false; reason: ShareEligibilityReason; message: string }
 }
+
+/** فقط دلایلی که لینک تکمیل پروفایل معنا دارد (جدول §۷.۵) */
+const LINKABLE_REASONS: ShareEligibilityReason[] = ['PROFILE_INCOMPLETE', 'IDENTITY_UNVERIFIED']
 
 interface SharePlanCardProps {
   share: ShareData | undefined
@@ -29,7 +35,11 @@ interface SharePlanCardProps {
 }
 
 export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
+  const { t } = useTranslation()
   const [showBuy, setShowBuy] = useState(false)
+
+  const eligibility = share?.shareEligibility
+  const blockedReason = eligibility && !eligibility.ok ? eligibility : null
 
   const quantity = share?.quantity ?? 0
   const maxPurchasable = share?.maxPurchasable ?? 0
@@ -66,8 +76,9 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
                 <div className="flex gap-2.5">
                   <Button
                     variant="primary"
-                    disabled={maxPurchasable === 0 || !(share?.profileComplete ?? true)}
+                    disabled={maxPurchasable === 0 || !!blockedReason}
                     onClick={() => setShowBuy(true)}
+                    data-testid="buy-shares-button"
                   >
                     خرید سهم
                   </Button>
@@ -75,7 +86,7 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
               )}
             </div>
 
-            {!readOnly && share && !share.profileComplete && (
+            {!readOnly && share && !share.profileComplete && !blockedReason && (
               <Alert variant="warning">
                 <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
                 <AlertDescription>
@@ -84,6 +95,20 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
                   <Link href="/dashboard/my-shares/complete-profile" className="font-medium underline">
                     تکمیل اطلاعات
                   </Link>
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {!readOnly && blockedReason && (
+              <Alert variant="warning" data-testid="share-eligibility-alert" data-reason={blockedReason.reason}>
+                <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
+                <AlertDescription>
+                  {blockedReason.message}{' '}
+                  {LINKABLE_REASONS.includes(blockedReason.reason) && (
+                    <Link href="/dashboard/my-shares/complete-profile" className="font-medium underline">
+                      {t('identity.shareGate.completeProfileLink')}
+                    </Link>
+                  )}
                 </AlertDescription>
               </Alert>
             )}

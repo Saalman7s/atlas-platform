@@ -10,33 +10,52 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Popover, PopoverContent, PopoverTrigger } from '@atlas/ui';
 import { Table, TableBody, TableCell, TableRow } from '@atlas/ui';
 import { JalaliDatePicker } from '@atlas/ui';
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '@atlas/ui';
 import { toJalali } from '@atlas/persian-date';
 import { genderLabels, personnelStatusLabels, personnelStatusVariants } from '@/lib/constants/personnel';
+import { useTranslation } from '@/hooks/useTranslation';
 
 // Source: apps/etebar/app/dashboard/personnel/_components/personnel-form.tsx (adapted for inline edit)
+
+// فیلدهایی که تغییرشان snapshot احراز هویت را باطل می‌کند (IDENTITY_VERIFICATION.md §۷.۷)
+const IDENTITY_SENSITIVE_FIELDS = new Set(['nationalCode', 'birthDate', 'mobile']);
 
 interface Props {
   personnel: {
     personnelCode: string; nationalCode: string; firstName: string; lastName: string;
     fatherName?: string | null; birthDate?: string | null; gender: string;
     mobile?: string | null; phone?: string | null; email?: string | null; status: string;
+    identityVerifiedAt?: string | null; mobileVerifiedAt?: string | null;
   };
   onSave: (field: string, value: string) => Promise<void>;
 }
 
 export function EditPersonalInfo({ personnel: p, onSave }: Props) {
+  const { t } = useTranslation();
   const [editing, setEditing] = useState<string | null>(null);
   const [value, setValue] = useState('');
   const [loading, setLoading] = useState(false);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [confirmField, setConfirmField] = useState<string | null>(null);
+
+  const isIdentityVerified = !!(p.identityVerifiedAt || p.mobileVerifiedAt);
 
   function startEdit(field: string, current: string | null) { setEditing(field); setValue(current || ''); }
-  async function save() {
+
+  async function doSave() {
     if (!editing) return;
     setLoading(true);
     await onSave(editing, value);
     setLoading(false); setEditing(null);
     setDatePickerOpen(false);
+  }
+
+  function save() {
+    if (editing && IDENTITY_SENSITIVE_FIELDS.has(editing) && isIdentityVerified) {
+      setConfirmField(editing);
+      return;
+    }
+    doSave();
   }
 
   function InlineEdit({ 
@@ -165,6 +184,24 @@ export function EditPersonalInfo({ personnel: p, onSave }: Props) {
           </TableBody>
         </Table>
       </CardContent>
+
+      <AlertDialog open={!!confirmField} onOpenChange={(v) => { if (!v) setConfirmField(null); }}>
+        <AlertDialogContent data-testid="identity-edit-warning-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('identity.editWarning.title')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('identity.editWarning.description')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setConfirmField(null)}>لغو</AlertDialogCancel>
+            <AlertDialogAction
+              data-testid="identity-edit-warning-confirm"
+              onClick={() => { setConfirmField(null); doSave(); }}
+            >
+              {t('identity.editWarning.confirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }

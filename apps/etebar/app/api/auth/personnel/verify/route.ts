@@ -97,5 +97,8 @@ export async function POST(req: NextRequest) {
     firstName: personnel.firstName,
     lastName: personnel.lastName,
     organizationName: personnel.organization.name,
+    // برای UI فاز ۵ — پیام غیبت پیشاپیش در مرحلهٔ ۳ نشان داده می‌شود (§۷.۳)؛ منبع مرجع همچنان
+    // پاسخ `register` (`signInBlocked`) است، این فیلد فقط برای اطلاع‌رسانی زودهنگام است.
+    attendanceStatus: personnel.attendanceStatus,
   })
 }

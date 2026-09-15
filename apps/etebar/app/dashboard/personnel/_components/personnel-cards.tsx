@@ -14,7 +14,9 @@ import { PersonnelActions } from './personnel-actions'
 import { EmptyState } from '@atlas/ui'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@atlas/ui'
 import { AttendanceBadge, RosterBadge } from './roster-badges'
+import { IdentityBadge } from './identity-badge'
 import type { AttendanceStatus, RosterListType, RosterStatus } from '@/lib/personnel/roster-import/types'
+import type { IdentityStatus } from '@/lib/identity/status'
 
 interface PersonnelRow {
   id: string
@@ -30,6 +32,7 @@ interface PersonnelRow {
   rosterStatus: RosterStatus
   rosterListType: RosterListType | null
   attendanceStatus: AttendanceStatus
+  identityStatus: IdentityStatus
 }
 
 const avatarColors = [
@@ -61,6 +64,7 @@ export function PersonnelCards() {
     employmentType: searchParams.get('employmentType') ?? undefined,
     roster: searchParams.get('roster') ?? undefined,
     attendance: searchParams.get('attendance') ?? undefined,
+    identity: searchParams.get('identity') ?? undefined,
   }
 
   const { data, isLoading } = usePersonnelList(queryParams)
@@ -110,9 +114,10 @@ export function PersonnelCards() {
                   {item.firstName} {item.lastName}
                 </Link>
                 <span className="text-xs text-muted-foreground mt-0.5 block">کد: {item.personnelCode}</span>
-                <div className="flex items-center justify-center gap-1.5 mt-2" data-testid={`personnel-card-roster-${item.id}`}>
+                <div className="flex items-center justify-center gap-1.5 mt-2 flex-wrap" data-testid={`personnel-card-roster-${item.id}`}>
                   <RosterBadge rosterStatus={item.rosterStatus} rosterListType={item.rosterListType} />
                   <AttendanceBadge attendanceStatus={item.attendanceStatus} />
+                  <IdentityBadge status={item.identityStatus} />
                 </div>
               </div>
               <div className="w-full grid grid-cols-1 gap-2 mt-1">
