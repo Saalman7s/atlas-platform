@@ -413,12 +413,12 @@ requiredPurchaseQuantity(current: number, hasOpenPurchase: boolean): number | nu
 - [x] به‌روزرسانی `SHAREHOLDER.md`، `ROADMAP.md`، `CHANGELOG.md`
 
 ### فاز R3 — production (دستی، کاربر)
-- [ ] بک‌آپ دیتابیس
-- [ ] deploy + migration (بدون migration جدید در R2 — فقط کد)
+- [x] بک‌آپ دیتابیس (۱۴۰۵/۰۶/۲۵ — `pg_dump -Fc` دستی قبل از deploy، اثبات خوانایی با `pg_restore -l`، ۲۳۴ TOC entry)
+- [x] deploy + migration (۱۴۰۵/۰۶/۲۵ — `deploy-onprem-remote.sh etebar`؛ ۴ migration معلق تا `add_shareholder_register` با `migrate deploy` داخل entrypoint اعمال شدند؛ `prisma migrate status` → up to date؛ health/login بعد از deploy `200`؛ bazaar/kalapix دست‌نخورده ماندند)
 - [ ] dry-run اسکریپت روی فایل واقعی → بررسی گزارش با واحد تعاون → `--apply`
 - [ ] توکن زحل محدود به IP سرور؛ استعلام دسته‌ای روی ۳۵۲ سهامدار واقعی
-- [ ] `ETEBAR_ZIBAL_MERCHANT` production (نه `merchant=zibal` sandbox)
-- [ ] `ETEBAR_SMS_SHAREHOLDER_REMINDER_TEMPLATE_ID` (اختیاری، برای فعال‌شدن دکمهٔ «پیامک یادآوری»)
+- [x] `ETEBAR_ZIBAL_MERCHANT` production از قبل واقعی بود (نه `merchant=zibal` sandbox) — در پیش‌بررسی ۱۴۰۵/۰۶/۲۵ تأیید شد
+- [ ] `ETEBAR_SMS_SHAREHOLDER_REMINDER_TEMPLATE_ID` (اختیاری، برای فعال‌شدن دکمهٔ «پیامک یادآوری») — هنوز تنظیم نشده
 - [ ] رسیدگی به «نیازمند اصلاح»؛ اولین خروجی اتاق تعاون واقعی
 
 ---
