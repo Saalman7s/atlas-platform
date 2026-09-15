@@ -42,13 +42,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     birthDate: personnel.birthDate,
     recordFirstName: personnel.firstName,
     recordLastName: personnel.lastName,
+    // رفع بن‌بست §۵.۱ SHAREHOLDER_REGISTER.md: مدیر باید بتواند snapshot هویت را تأیید کند حتی
+    // وقتی شاهکار رد می‌شود (سیم‌کارت منتقل‌شده) — بعد isIdentityCurrent باز می‌شود و «تغییر
+    // موبایل» خود فرد در دسترس قرار می‌گیرد.
+    continueAfterMobileFailure: true,
   })
 
-  if (outcome.code === 'NAME_MISMATCH') {
+  if (outcome.identityCheck.status === 'FAILED' && outcome.code === 'NAME_MISMATCH') {
     await db.personnel.update({ where: { id: personnel.id }, data: { identityReviewStatus: 'NEEDS_REVIEW' } })
   }
 
-  if (outcome.code !== 'VERIFIED') {
+  if (outcome.identityCheck.status !== 'VERIFIED') {
     const { message, httpStatus } = identityOutcomeMessage(outcome)
     return NextResponse.json({ success: false, error: outcome.code, message }, { status: httpStatus })
   }
@@ -59,10 +63,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     input: {
       nationalCode: personnel.nationalCode,
       birthDate: personnel.birthDate,
-      mobile: personnel.mobile,
-      registry: outcome.registryPerson ?? null,
+      mobile: outcome.mobileCheck.status === 'VERIFIED' ? personnel.mobile : null,
+      registry: outcome.identityCheck.registryPerson ?? null,
     },
   })
+
+  if (outcome.mobileCheck.status === 'NOT_OWNED' || outcome.mobileCheck.status === 'FAILED') {
+    return NextResponse.json({
+      success: true,
+      data: { identityVerifiedAt: updated.identityVerifiedAt },
+      warning: 'MOBILE_NOT_OWNED',
+      message: 'کد ملی با ثبت احوال تأیید شد؛ اما شمارهٔ موبایل فعلی این فرد به نام خودش نیست.',
+    })
+  }
 
   return NextResponse.json({ success: true, data: { identityVerifiedAt: updated.identityVerifiedAt } })
 }

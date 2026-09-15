@@ -7,6 +7,22 @@ export const SHARE_ABSOLUTE_MAX = 20
 export const SHARE_ISSUANCE_FEE_RIAL = 500_000 // ۵۰ هزار تومان
 
 /**
+ * دفتر سهامداران (SHAREHOLDER_REGISTER.md §۳.۱، تصمیم کاربر): همهٔ سری‌ها «الف» شده‌اند —
+ * شمارهٔ مسلسل ذخیره نمی‌شود، مشتقی از شمارهٔ عضویت است.
+ */
+export const SHARE_SERIAL_PREFIX = 'ت-گ-الف'
+
+/** شمارهٔ عضویت پنج‌رقمی برای نمایش/خروجی: `00353` */
+export function formatMembershipNumber(membershipNumber: number): string {
+  return String(membershipNumber).padStart(5, '0')
+}
+
+/** شمارهٔ مسلسل مشتق از شمارهٔ عضویت: `ت-گ-الف-353` */
+export function deriveSerialNumber(membershipNumber: number): string {
+  return `${SHARE_SERIAL_PREFIX}-${membershipNumber}`
+}
+
+/**
  * سقف مجاز خرید سهم: طبق تصمیم هیئت‌مدیره (۱۴۰۵/۰۴/۲۲)، بعد از واریز سود سهام به همه‌ی
  * سهامداران (اسکریپت apps/etebar/scripts/apply-share-dividend.ts)، سقف مطلق برای همه ۲۰ سهم
  * است — نه دیگر نسبت به موجودی فعلی (مدل قبلی «۲ برابر» حذف شد).
