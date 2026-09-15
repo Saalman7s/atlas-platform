@@ -415,8 +415,8 @@ requiredPurchaseQuantity(current: number, hasOpenPurchase: boolean): number | nu
 ### فاز R3 — production (دستی، کاربر)
 - [x] بک‌آپ دیتابیس (۱۴۰۵/۰۶/۲۵ — `pg_dump -Fc` دستی قبل از deploy، اثبات خوانایی با `pg_restore -l`، ۲۳۴ TOC entry)
 - [x] deploy + migration (۱۴۰۵/۰۶/۲۵ — `deploy-onprem-remote.sh etebar`؛ ۴ migration معلق تا `add_shareholder_register` با `migrate deploy` داخل entrypoint اعمال شدند؛ `prisma migrate status` → up to date؛ health/login بعد از deploy `200`؛ bazaar/kalapix دست‌نخورده ماندند)
-- [ ] dry-run اسکریپت روی فایل واقعی → بررسی گزارش با واحد تعاون → `--apply`
-- [ ] توکن زحل محدود به IP سرور؛ استعلام دسته‌ای روی ۳۵۲ سهامدار واقعی
+- [x] dry-run + `--apply` روی فایل واقعی (۱۴۰۵/۰۶/۲۵): ۳۵۲ ردیف → ۳۴۶ قابل اعمال (۱۵ خطا: ۹ کد ملی نامعتبر، ۳ تاریخ بدشکل، ۶ یافت‌نشده؛ ۵ هشدار موجودی کمتر) → اعمال: Share جدید ۱، به‌روزشده ۳۴۵، Personnel به‌روزشده ۳۴۵، تداخل ۰ → `max(membershipNumber)=352` تأیید شد
+- [x] توکن زحل محدود به IP سرور تنظیم شد؛ استعلام دسته‌ای ۳۵۲ سهامدار واقعی — **عمداً انجام نشد**، کاربر خودش فردا بعد از شارژ کیف پول از پنل مدیر انجام می‌دهد
 - [x] `ETEBAR_ZIBAL_MERCHANT` production از قبل واقعی بود (نه `merchant=zibal` sandbox) — در پیش‌بررسی ۱۴۰۵/۰۶/۲۵ تأیید شد
 - [ ] `ETEBAR_SMS_SHAREHOLDER_REMINDER_TEMPLATE_ID` (اختیاری، برای فعال‌شدن دکمهٔ «پیامک یادآوری») — هنوز تنظیم نشده
 - [ ] رسیدگی به «نیازمند اصلاح»؛ اولین خروجی اتاق تعاون واقعی
