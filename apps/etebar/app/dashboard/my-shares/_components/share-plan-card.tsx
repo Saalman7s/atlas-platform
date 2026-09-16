@@ -49,7 +49,10 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
   const maxAllowedTotal = quantity + requiredPurchaseQuantity
   const usagePercent = maxAllowedTotal > 0 ? Math.round((quantity / maxAllowedTotal) * 100) : 0
   const isShareholder = quantity > 0
-  const canBuy = !!share?.requiredPurchaseQuantity && !blockedReason && !openPurchase
+  // خرید وجه‌برگشته (REFUNDED) دیگر «در جریان» نیست و باید بتواند دوباره خرید کند
+  // (SHAREHOLDER_REGISTER.md §۶)؛ فقط AWAITING_APPROVAL و REJECTED خرید را می‌بندند
+  const pendingPurchase = openPurchase && openPurchase.status !== 'REFUNDED' ? openPurchase : null
+  const canBuy = !!share?.requiredPurchaseQuantity && !blockedReason && !pendingPurchase
 
   const pills = [
     { total: `${quantity.toLocaleString('fa-IR')} سهم`, description: 'تعداد سهام فعلی' },
@@ -105,7 +108,7 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
               </Alert>
             )}
 
-            {!readOnly && share && !share.profileComplete && !blockedReason && !openPurchase && (
+            {!readOnly && share && !share.profileComplete && !blockedReason && !pendingPurchase && (
               <Alert variant="warning">
                 <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
                 <AlertDescription>
@@ -118,7 +121,7 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
               </Alert>
             )}
 
-            {!readOnly && blockedReason && !openPurchase && (
+            {!readOnly && blockedReason && !pendingPurchase && (
               <Alert variant="warning" data-testid="share-eligibility-alert" data-reason={blockedReason.reason}>
                 <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
                 <AlertDescription>
