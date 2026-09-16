@@ -80,7 +80,11 @@
       "goToNextPage": "صفحه بعد",
       "paginationInfo": "{from} - {to} از {count}",
       "of": "از",
-      "noDataAvailable": "داده‌ای یافت نشد"
+      "noDataAvailable": "داده‌ای یافت نشد",
+      "toggleColumns": "نمایش/عدم نمایش ستون‌ها",
+      "selectRow": "انتخاب ردیف",
+      "selectAll": "انتخاب همه",
+      "dragToReorder": "کشیدن برای جابه‌جایی"
     },
     "loading": "در حال بارگذاری...",
     "comingSoon": {
@@ -89,6 +93,18 @@
       "toastDescription": "این بخش هنوز فعال نشده است. آنچه می‌بینید نمونه‌ی نمایشی است، نه داده‌ی واقعی شما.",
       "sampleData": "داده‌های این صفحه نمونه‌ی نمایشی هستند و در حساب شما ذخیره نمی‌شوند.",
       "sampleDataInPhase": "داده‌های این صفحه نمونه‌ی نمایشی هستند و در حساب شما ذخیره نمی‌شوند — فعال‌سازی واقعی در فاز {{phase}}."
+    },
+    "common": {
+      "close": "بستن",
+      "dismiss": "رد کردن"
+    },
+    "breadcrumb": {
+      "more": "بیشتر",
+      "label": "مسیر"
+    },
+    "pagination": {
+      "label": "صفحه‌بندی",
+      "morePages": "صفحات بیشتر"
     }
   }
 }

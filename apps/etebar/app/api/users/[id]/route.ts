@@ -4,7 +4,7 @@ import { requireAuth } from '@/lib/current-user'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireAuth()
-  if (user.role !== 'SUPER_ADMIN') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (user.role !== 'SUPER_ADMIN') return NextResponse.json({ error: 'شما دسترسی لازم برای این عملیات را ندارید' }, { status: 403 })
   const { id } = await params
   const body = await req.json()
   const updated = await db.user.update({
@@ -17,9 +17,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireAuth()
-  if (user.role !== 'SUPER_ADMIN') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (user.role !== 'SUPER_ADMIN') return NextResponse.json({ error: 'شما دسترسی لازم برای این عملیات را ندارید' }, { status: 403 })
   const { id } = await params
-  if (id === user.id) return NextResponse.json({ error: 'Cannot delete yourself' }, { status: 400 })
+  if (id === user.id) return NextResponse.json({ error: 'امکان حذف حساب خودتان وجود ندارد' }, { status: 400 })
   await db.user.delete({ where: { id } })
   return NextResponse.json({ success: true })
 }

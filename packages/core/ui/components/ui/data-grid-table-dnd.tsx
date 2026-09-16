@@ -1,6 +1,7 @@
 'use client';
 
 import { CSSProperties, Fragment, useId } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from './button';
 import { useDataGrid } from './data-grid';
 import {
@@ -37,6 +38,7 @@ import { GripVertical } from 'lucide-react';
 function DataGridTableDndHeader<TData>({ header }: { header: Header<TData, unknown> }) {
   const { props } = useDataGrid();
   const { column } = header;
+  const { t } = useTranslation();
 
   const { attributes, isDragging, listeners, setNodeRef, transform, transition } = useSortable({
     id: header.column.id,
@@ -62,7 +64,7 @@ function DataGridTableDndHeader<TData>({ header }: { header: Header<TData, unkno
           className="-ms-2 size-6"
           {...attributes}
           {...listeners}
-          aria-label="Drag to reorder"
+          aria-label={t('atlasUi.dataGrid.dragToReorder', { defaultValue: 'Drag to reorder' })}
         >
           <GripVertical className="opacity-50" aria-hidden="true" />
         </Button>

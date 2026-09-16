@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   try {
     const session = await getServerSession(authOptions)
     if (!session?.user?.organizationId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ error: 'دسترسی غیرمجاز' }, { status: 401 })
     }
 
     const { searchParams } = new URL(req.url)
@@ -37,7 +37,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ units })
   } catch (error) {
     console.error('Error fetching organizational units:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: 'خطای سرور' }, { status: 500 })
   }
 }
 

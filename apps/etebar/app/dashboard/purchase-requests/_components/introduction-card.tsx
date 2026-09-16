@@ -80,7 +80,7 @@ export function IntroductionCard({
           <div className="flex flex-col items-center gap-3 p-4 bg-muted/30 rounded-lg">
             <img
               src={qrDataUrl}
-              alt="QR Code"
+              alt="کد QR"
               className="rounded-lg border bg-white"
             />
             <div className="flex items-center gap-2 text-xs text-muted-foreground">

@@ -24,24 +24,24 @@ export function Sidebar() {
             <img
               src={toAbsoluteUrl('/media/app/logo-typo-350.png')}
               className="default-logo h-[70px] max-w-none"
-              alt="Default Logo"
+              alt="لوگوی اصلی"
             />
             <img
               src={toAbsoluteUrl('/media/app/tavonigas.png')}
               className="small-logo h-[22px] max-w-none"
-              alt="Mini Logo"
+              alt="لوگوی کوچک"
             />
           </div>
           <div className="hidden dark:block">
             <img
               src={toAbsoluteUrl('/media/app/logo-typo-350.png')}
               className="default-logo h-[70px] max-w-none"
-              alt="Default Dark Logo"
+              alt="لوگوی تیره"
             />
             <img
               src={toAbsoluteUrl('/media/app/tavonigas.png')}
               className="small-logo h-[22px] max-w-none"
-              alt="Mini Logo"
+              alt="لوگوی کوچک"
             />
           </div>
         </Link>

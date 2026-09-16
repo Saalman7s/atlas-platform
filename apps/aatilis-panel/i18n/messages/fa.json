@@ -346,8 +346,24 @@
       "goToNextPage": "صفحه بعد",
       "paginationInfo": "{from} - {to} از {count}",
       "of": "از",
-      "noDataAvailable": "داده‌ای یافت نشد"
+      "noDataAvailable": "داده‌ای یافت نشد",
+      "toggleColumns": "نمایش/عدم نمایش ستون‌ها",
+      "selectRow": "انتخاب ردیف",
+      "selectAll": "انتخاب همه",
+      "dragToReorder": "کشیدن برای جابه‌جایی"
     },
-    "loading": "در حال بارگذاری..."
+    "loading": "در حال بارگذاری...",
+    "common": {
+      "close": "بستن",
+      "dismiss": "رد کردن"
+    },
+    "breadcrumb": {
+      "more": "بیشتر",
+      "label": "مسیر"
+    },
+    "pagination": {
+      "label": "صفحه‌بندی",
+      "morePages": "صفحات بیشتر"
+    }
   }
 }

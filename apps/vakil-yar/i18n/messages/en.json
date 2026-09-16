@@ -80,7 +80,11 @@
       "goToNextPage": "Go to next page",
       "paginationInfo": "{from} - {to} of {count}",
       "of": "of",
-      "noDataAvailable": "No data available"
+      "noDataAvailable": "No data available",
+      "toggleColumns": "Toggle Columns",
+      "selectRow": "Select row",
+      "selectAll": "Select all",
+      "dragToReorder": "Drag to reorder"
     },
     "loading": "Loading...",
     "comingSoon": {
@@ -89,6 +93,18 @@
       "toastDescription": "This section is not active yet. What you see is a demo sample, not your real data.",
       "sampleData": "The data on this page is a demo sample and is not saved to your account.",
       "sampleDataInPhase": "The data on this page is a demo sample and is not saved to your account — real activation in phase {{phase}}."
+    },
+    "common": {
+      "close": "Close",
+      "dismiss": "Dismiss"
+    },
+    "breadcrumb": {
+      "more": "More",
+      "label": "breadcrumb"
+    },
+    "pagination": {
+      "label": "pagination",
+      "morePages": "More pages"
     }
   }
 }

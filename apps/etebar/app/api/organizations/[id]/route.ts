@@ -4,7 +4,7 @@ import { requireSession } from '@/lib/api-helpers'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user) return NextResponse.json({ error: 'دسترسی غیرمجاز' }, { status: 401 })
   const { id } = await params
   const body = await req.json()
   const org = await db.organization.update({

@@ -7,7 +7,7 @@ export async function GET(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions)
     if (!session?.user?.organizationId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ error: 'دسترسی غیرمجاز' }, { status: 401 })
     }
 
     const { organizationId } = session.user
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
   } catch (error) {
     console.error('Error fetching payroll export history:', error)
     return NextResponse.json(
-      { error: 'Failed to fetch history' },
+      { error: 'خطا در دریافت تاریخچه' },
       { status: 500 }
     )
   }
