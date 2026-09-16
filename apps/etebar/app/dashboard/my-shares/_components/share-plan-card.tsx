@@ -154,9 +154,8 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
             </div>
 
             <div className="rounded-lg bg-accent/50 border border-dashed border-input px-4 py-3 text-sm text-secondary-foreground">
-              طبق تصمیم هیئت‌مدیره، سود سهام شما تا امروز به موجودی سهامتان اضافه شد و اکنون همه‌ی
-              پرسنل می‌توانند سهام خود را تا سقف ۲۰ سهم افزایش دهند. برای صدور سهام مبلغ ۵۰ هزار
-              تومان کارمزد در نظر گرفته می‌شود.
+              طبق تصمیم هیئت‌مدیره، هر یک از پرسنل می‌تواند سهام خود را تا سقف ۲۰ سهم افزایش دهد.
+              برای صدور سهام مبلغ ۵۰ هزار تومان کارمزد در نظر گرفته می‌شود.
             </div>
           </div>
         </CardContent>
