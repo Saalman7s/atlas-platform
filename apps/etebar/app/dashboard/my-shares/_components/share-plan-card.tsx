@@ -55,9 +55,9 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
   const canBuy = !!share?.requiredPurchaseQuantity && !blockedReason && !pendingPurchase
 
   const pills = [
-    { total: `${quantity.toLocaleString('fa-IR')} سهم`, description: 'تعداد سهام فعلی' },
-    { total: `${formatNumber(Number(share?.totalValue ?? 0))} ریال`, description: 'ارزش تقریبی سهام' },
-    { total: `${requiredPurchaseQuantity.toLocaleString('fa-IR')} سهم`, description: 'حداکثر مجاز خرید الان' },
+    { total: t('shares.units.shareCount', { count: quantity.toLocaleString('fa-IR') }), description: t('shares.planCard.currentQuantityLabel') },
+    { total: t('shares.units.rial', { amount: formatNumber(Number(share?.totalValue ?? 0)) }), description: t('shares.planCard.approxValueLabel') },
+    { total: t('shares.units.shareCount', { count: requiredPurchaseQuantity.toLocaleString('fa-IR') }), description: t('shares.planCard.maxAllowedLabel') },
   ]
 
   return (
@@ -68,15 +68,15 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
             <div className="flex flex-wrap items-center gap-5 justify-between">
               <div className="flex flex-col gap-1">
                 <div className="flex items-center gap-2.5">
-                  <h2 className="text-2xl font-semibold text-mono">سهامدار تعاونی</h2>
+                  <h2 className="text-2xl font-semibold text-mono">{t('shares.planCard.title')}</h2>
                   <Badge size="md" variant={isShareholder ? 'success' : 'secondary'} appearance="light">
-                    {isShareholder ? 'عضو فعال' : 'بدون عضویت'}
+                    {isShareholder ? t('shares.planCard.badgeActive') : t('shares.planCard.badgeInactive')}
                   </Badge>
                 </div>
                 <p className="text-sm text-secondary-foreground">
                   {isShareholder
-                    ? 'شما عضو تعاونی هستید و می‌توانید بر اساس سقف مجاز، سهم بیشتری خریداری کنید.'
-                    : 'برای عضویت در تعاونی، تخصیص سهام اولیه توسط مدیریت لازم است.'}
+                    ? t('shares.planCard.descriptionActive')
+                    : t('shares.planCard.descriptionInactive')}
                 </p>
               </div>
               {!readOnly && (
@@ -87,7 +87,7 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
                     onClick={() => setShowBuy(true)}
                     data-testid="buy-shares-button"
                   >
-                    خرید سهم
+                    {t('shares.planCard.buyButton')}
                   </Button>
                 </div>
               )}
@@ -112,10 +112,9 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
               <Alert variant="warning">
                 <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
                 <AlertDescription>
-                  برای فعال‌شدن امکان خرید سهم، ابتدا باید اطلاعات عضویت خود را تکمیل کنید
-                  (فیلدهای باقی‌مانده: {share.missingProfileFields.join('، ')}).{' '}
+                  {t('shares.planCard.profileIncompleteMessage', { fields: share.missingProfileFields.join('، ') })}{' '}
                   <Link href="/dashboard/my-shares/complete-profile" className="font-medium underline">
-                    تکمیل اطلاعات
+                    {t('identity.shareGate.completeProfileLink')}
                   </Link>
                 </AlertDescription>
               </Alert>
@@ -151,14 +150,13 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
 
             <div className="flex flex-col gap-3.5">
               <span className="text-sm text-secondary-foreground">
-                {`سهام شما نسبت به سقف مجاز فعلی (${quantity.toLocaleString('fa-IR')} از ${maxAllowedTotal.toLocaleString('fa-IR')} سهم)`}
+                {t('shares.planCard.capUsage', { current: quantity.toLocaleString('fa-IR'), max: maxAllowedTotal.toLocaleString('fa-IR') })}
               </span>
               <Progress value={usagePercent} />
             </div>
 
             <div className="rounded-lg bg-accent/50 border border-dashed border-input px-4 py-3 text-sm text-secondary-foreground">
-              طبق تصمیم هیئت‌مدیره، هر یک از پرسنل می‌تواند سهام خود را تا سقف ۲۰ سهم افزایش دهد.
-              برای صدور سهام مبلغ ۵۰ هزار تومان کارمزد در نظر گرفته می‌شود.
+              {t('shares.planCard.feeNotice')}
             </div>
           </div>
         </CardContent>
