@@ -423,7 +423,7 @@
     "tabs": {
       "shareholders": "سهامداران",
       "pending": "در انتظار تأیید",
-      "refund": "بازگشت وجه",
+      "refund": "عودت وجه",
       "needsCorrection": "نیازمند اصلاح",
       "identityBatch": "استعلام دسته‌ای"
     },
@@ -435,7 +435,7 @@
     },
     "purchaseStatus": {
       "awaitingApproval": "پرداخت شد — در انتظار تأیید واحد تعاون",
-      "rejected": "رد شد: {{reason}} — وجه بازگردانده می‌شود",
+      "rejected": "رد شد: {{reason}} — وجه عودت داده می‌شود",
       "refunded": "وجه بازگشت داده شد (شمارهٔ پیگیری: {{ref}})"
     },
     "pending": {
@@ -482,19 +482,19 @@
       }
     },
     "refund": {
-      "emptyTitle": "موردی برای بازگشت وجه وجود ندارد",
-      "emptyDescription": "خریدهای ردشده تا ثبت بازگشت وجه اینجا نمایش داده می‌شوند",
+      "emptyTitle": "موردی برای عودت وجه وجود ندارد",
+      "emptyDescription": "خریدهای ردشده تا ثبت عودت وجه اینجا نمایش داده می‌شوند",
       "columnName": "نام و نام خانوادگی",
       "columnAmount": "مبلغ (ریال)",
       "columnReason": "علت رد",
       "columnDate": "تاریخ رد",
-      "openDialogButton": "ثبت بازگشت وجه",
-      "dialogTitle": "ثبت بازگشت وجه — {{name}}",
+      "openDialogButton": "ثبت عودت وجه",
+      "dialogTitle": "ثبت عودت وجه — {{name}}",
       "rejectReasonLabel": "علت رد",
-      "referenceLabel": "شمارهٔ پیگیری بازگشت وجه",
-      "confirmButton": "ثبت بازگشت وجه",
+      "referenceLabel": "شمارهٔ پیگیری عودت وجه",
+      "confirmButton": "ثبت عودت وجه",
       "confirming": "در حال ثبت...",
-      "success": "بازگشت وجه ثبت شد"
+      "success": "عودت وجه ثبت شد"
     },
     "needsCorrection": {
       "emptyTitle": "موردی نیازمند اصلاح نیست",

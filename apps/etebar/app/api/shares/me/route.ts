@@ -31,7 +31,7 @@ export async function GET() {
   })
 
   const quantity = share?.quantity ?? 0
-  // REJECTED هم «باز» حساب می‌شود (SHAREHOLDER_REGISTER.md §۶: خرید جدید تا ثبت بازگشت وجه بسته است)
+  // REJECTED هم «باز» حساب می‌شود (SHAREHOLDER_REGISTER.md §۶: خرید جدید تا ثبت عودت وجه بسته است)
   const hasOpenPurchase = (share?.purchases ?? []).some(
     (p) => p.status === 'PENDING' || p.status === 'AWAITING_APPROVAL' || p.status === 'REJECTED',
   )

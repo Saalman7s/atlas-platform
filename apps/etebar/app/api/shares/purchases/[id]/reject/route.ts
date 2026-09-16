@@ -9,7 +9,7 @@ const rejectSchema = z.object({ reason: z.string().min(1, 'علت رد الزا�
 
 /**
  * POST /api/shares/purchases/[id]/reject — رد عضویت سهامدار جدید (SHAREHOLDER_REGISTER.md §۶).
- * شماره اشغال نمی‌شود؛ وجه با «ثبت بازگشت وجه» جدا بازمی‌گردد.
+ * شماره اشغال نمی‌شود؛ وجه با «ثبت عودت وجه» جدا برمی‌گردد.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()

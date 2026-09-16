@@ -26,18 +26,26 @@ interface Purchase {
   createdAt: string
 }
 
+// وضعیت‌های دفتر سهامداران (SHAREHOLDER_REGISTER.md §۳.۲) هم این‌جا برچسب دارند — وگرنه
+// ردیف تراکنش، نام خام انگلیسی وضعیت را نشان می‌داد (مثل «REFUNDED»)
 const statusLabels: Record<string, string> = {
   PENDING: 'در انتظار پرداخت',
+  AWAITING_APPROVAL: 'در انتظار تأیید',
   PAID: 'پرداخت‌شده',
   FAILED: 'ناموفق',
   CANCELLED: 'لغوشده',
+  REJECTED: 'ردشده',
+  REFUNDED: 'عودت وجه',
 }
 
-const statusVariants: Record<string, 'success' | 'warning' | 'destructive' | 'secondary'> = {
+const statusVariants: Record<string, 'success' | 'warning' | 'destructive' | 'secondary' | 'info'> = {
   PENDING: 'warning',
+  AWAITING_APPROVAL: 'warning',
   PAID: 'success',
   FAILED: 'destructive',
   CANCELLED: 'secondary',
+  REJECTED: 'destructive',
+  REFUNDED: 'info',
 }
 
 const paymentMethodLabels: Record<string, string> = {
