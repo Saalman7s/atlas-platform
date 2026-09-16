@@ -9,7 +9,7 @@ const LISTABLE_STATUSES = new Set(['AWAITING_APPROVAL', 'REJECTED'])
 
 /**
  * GET /api/shares/purchases?status=AWAITING_APPROVAL|REJECTED
- * تب‌های «در انتظار تأیید» و «بازگشت وجه» پنل مدیر (SHAREHOLDER_REGISTER.md §۶) — فقط ردیف‌های
+ * تب‌های «در انتظار تأیید» و «عودت وجه» پنل مدیر (SHAREHOLDER_REGISTER.md §۶) — فقط ردیف‌های
  * اصلی خرید سهم (نه ردیف کارمزد) با جزئیات کامل پرسنل برای تصمیم مدیر.
  */
 export async function GET(req: NextRequest) {

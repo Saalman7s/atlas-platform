@@ -8,7 +8,7 @@ import { IDENTITY_ADMIN_ROLES } from '@/lib/identity/settings'
 const refundSchema = z.object({ refundReference: z.string().min(1, 'شمارهٔ پیگیری الزامی است') })
 
 /**
- * POST /api/shares/purchases/[id]/refund — ثبت بازگشت وجه دستی برای خرید ردشده
+ * POST /api/shares/purchases/[id]/refund — ثبت عودت وجه دستی برای خرید ردشده
  * (SHAREHOLDER_REGISTER.md §۶): REJECTED → REFUNDED.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (purchase.quantity <= 0 || purchase.trackId?.endsWith(':fee')) {
     return jsonError('این ردیف کارمزد صدور است؛ اقدام را روی ردیف اصلی خرید سهم انجام دهید', 400)
   }
-  if (purchase.status !== 'REJECTED') return jsonError('فقط خریدهای ردشده قابل بازگشت وجه‌اند', 409)
+  if (purchase.status !== 'REJECTED') return jsonError('فقط خریدهای ردشده قابل عودت وجه‌اند', 409)
 
   const feePurchase = purchase.trackId
     ? await db.sharePurchase.findUnique({ where: { trackId: `${purchase.trackId}:fee` } })
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         action: 'UPDATE',
         entity: 'SharePurchase',
         entityId: purchase.id,
-        description: `ثبت بازگشت وجه — شمارهٔ پیگیری: ${parsed.data.refundReference}`,
+        description: `ثبت عودت وجه — شمارهٔ پیگیری: ${parsed.data.refundReference}`,
       },
     })
   })

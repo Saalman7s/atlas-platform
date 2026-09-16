@@ -10,6 +10,7 @@ import { Skeleton } from '@atlas/ui'
 import { SharePlanCard } from './_components/share-plan-card'
 import { SharePurchaseHistory } from './_components/share-purchase-history'
 import { ShareInfoCards } from './_components/share-info-cards'
+import { PaymentResultDialog } from './_components/payment-result-dialog'
 import { IdentityProblemsBanner, type IdentityProblem } from '@/components/shared/identity-problems-banner'
 import type { ShareEligibilityReason } from '@/lib/personnel/share-eligibility'
 
@@ -55,6 +56,8 @@ export default function MySharesPage() {
 
   return (
     <>
+      {/* نتیجهٔ بازگشت از درگاه — ?payment=success|failed در payment-callback ست می‌شود */}
+      <PaymentResultDialog awaitingApproval={share?.latestOpenPurchase?.status === 'AWAITING_APPROVAL'} />
       <Container>
         <Toolbar>
           <ToolbarHeading>

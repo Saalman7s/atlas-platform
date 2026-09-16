@@ -1,6 +1,6 @@
 'use client'
 
-// تب «بازگشت وجه» پنل مدیر (SHAREHOLDER_REGISTER.md §۶) — خریدهای REJECTED
+// تب «عودت وجه» پنل مدیر (SHAREHOLDER_REGISTER.md §۶) — خریدهای REJECTED
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
