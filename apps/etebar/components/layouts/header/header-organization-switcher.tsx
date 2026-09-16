@@ -31,15 +31,27 @@ type OrgResponse = {
   error?: string
 }
 
+/**
+ * فقط برای `SUPER_ADMIN` — تنها نقشی که سازمان فعال نشست را عوض می‌کند. قبلاً برای بقیه (از جمله
+ * پرسنل) یک دکمهٔ «سازمان شما» نمایش داده می‌شد که مثل سوییچر سازمان به نظر می‌رسید، در حالی که
+ * هر پرسنل/مدیر به یک سازمان وصل است و چیزی برای انتخاب ندارد.
+ */
 export function HeaderOrganizationSwitcher() {
+  const { data: session, status } = useSession()
+  // actualRole: مدیری که به «پنل شخصی» سوییچ کرده، role نشستش PERSONNEL می‌شود ولی نقش واقعی‌اش نه
+  const actualRole = (session?.user as { actualRole?: string } | undefined)?.actualRole ?? session?.user?.role
+  if (status !== 'authenticated' || actualRole !== 'SUPER_ADMIN') return null
+  return <OrganizationSwitcherMenu />
+}
+
+function OrganizationSwitcherMenu() {
   const router = useRouter()
-  const { data: session, update, status } = useSession()
+  const { data: session, update } = useSession()
   const [items, setItems] = useState<OrgItem[]>([])
   const [loading, setLoading] = useState(true)
   const [pendingId, setPendingId] = useState<string | null>(null)
 
   useEffect(() => {
-    if (status !== 'authenticated') return
 
     let active = true
     // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetching effect
@@ -63,7 +75,7 @@ export function HeaderOrganizationSwitcher() {
     return () => {
       active = false
     }
-  }, [status])
+  }, [])
 
   const currentOrganizationId = session?.user?.organizationId ?? ''
   const currentOrganization = useMemo(
@@ -71,10 +83,7 @@ export function HeaderOrganizationSwitcher() {
     [currentOrganizationId, items]
   )
 
-  const canSwitch = session?.user?.role === 'SUPER_ADMIN'
-
-  if (status !== 'authenticated') return null
-  if (!canSwitch && !currentOrganization) return null
+  const canSwitch = true
 
   async function handleSelect(organizationId: string) {
     if (!canSwitch || organizationId === currentOrganizationId) return
