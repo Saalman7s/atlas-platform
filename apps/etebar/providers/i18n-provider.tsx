@@ -3,7 +3,7 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { DirectionProvider as RadixDirectionProvider } from '@radix-ui/react-direction';
-import { I18N_LANGUAGES, DEFAULT_LANGUAGE } from '@/i18n/config';
+import { I18N_LANGUAGES, DEFAULT_LANGUAGE, LANGUAGE_SWITCHING_ENABLED } from '@/i18n/config';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
@@ -58,11 +58,17 @@ function I18nProvider({ children }: I18nProviderProps) {
       }
     }
 
-    // زبان ذخیره‌شده‌ی کاربر رو فقط بعد از mount (کلاینت) اعمال کن
+    // زبان ذخیره‌شده‌ی کاربر رو فقط بعد از mount (کلاینت) اعمال کن — و فقط اگر این اپ
+    // اصلاً سوییچر زبان دارد (LANGUAGE_SWITCHING_ENABLED)؛ وگرنه مقدار جامانده پاک می‌شود
     try {
-      const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-      if (saved && saved !== i18n.language) {
-        i18n.changeLanguage(saved);
+      if (!LANGUAGE_SWITCHING_ENABLED) {
+        localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+        if (i18n.language !== DEFAULT_LANGUAGE) i18n.changeLanguage(DEFAULT_LANGUAGE);
+      } else {
+        const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+        if (saved && saved !== i18n.language) {
+          i18n.changeLanguage(saved);
+        }
       }
     } catch {
       // localStorage در دسترس نیست (مثلاً حالت خصوصی) — از پیش‌فرض استفاده کن
@@ -72,7 +78,7 @@ function I18nProvider({ children }: I18nProviderProps) {
 
     const handleLanguageChange = (lng: string) => {
       try {
-        localStorage.setItem(LANGUAGE_STORAGE_KEY, lng);
+        if (LANGUAGE_SWITCHING_ENABLED) localStorage.setItem(LANGUAGE_STORAGE_KEY, lng);
       } catch {
         // نادیده بگیر
       }
