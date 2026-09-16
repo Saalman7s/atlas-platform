@@ -2,12 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
-import { getMissingProfileFields, isProfileComplete } from '@/lib/utils/personnel-profile'
+import { PROFILE_REQUIRED_FIELDS, getMissingProfileFields, isProfileComplete, type ProfileRequiredField } from '@/lib/utils/personnel-profile'
 import { getIdentityStatus, isIdentityCurrent } from '@/lib/identity/status'
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
 import { getIdentityProblems } from '@/lib/identity/identity-problems'
 import { getLastCheckOutcomes } from '@/lib/identity/last-check-outcomes'
 import { normalizePersianText } from '@atlas/excel-import'
+import { toJalaliBirthDate } from '@atlas/kyc/utils'
 
 async function findSelfPersonnel(userPhone: string | null | undefined, userEmail: string | null | undefined) {
   return db.personnel.findFirst({
@@ -68,20 +69,50 @@ export async function GET() {
 
 // فقط فیلدهای «فرم عضویت تعاونی» — نه فیلدهای حساس/اداری (nationalCode، employmentStatus،
 // monthlyLimit و ...) که فقط مدیر باید تغییرشون بده
+/**
+ * فرم تکمیل پروفایل، فیلدهای پرنشده را به‌صورت رشتهٔ خالی می‌فرستد (ذخیرهٔ نیمه‌کاره مجاز است)؛
+ * پس رشتهٔ خالی = «مقداری نداده»، نه خطا — وگرنه کاربر پیام خام Zod («خیلی کوچک: string باید >= ۱
+ * کاراکتر باشد») می‌گرفت که برایش بی‌معنی است. کامل‌بودن فرم جای دیگری سنجیده می‌شود
+ * (`isProfileComplete` + گیت خرید سهم)، نه این‌جا.
+ */
+const optionalText = z.preprocess(
+  (v) => {
+    // `undefined` باید `undefined` بماند — فیلدی که فرم نفرستاده «پاک‌شده» نیست. (قبلاً هم
+    // `undefined` به `null` تبدیل می‌شد و هم قفل تاریخ تولد/نام پدر را بی‌دلیل فعال می‌کرد و هم
+    // در `update` مقدار موجود را پاک می‌کرد.)
+    if (v === undefined) return undefined
+    if (v === null) return null
+    const text = normalizePersianText(String(v)).trim()
+    return text === '' ? null : text
+  },
+  z.string().optional().nullable(),
+)
+
+/** مثل بالا ولی بدون نرمال‌سازی متن فارسی — برای فیلدهای عددی/شناسه‌ای و مسیر فایل */
+const optionalRaw = z.preprocess(
+  (v) => {
+    if (v === undefined) return undefined
+    if (v === null) return null
+    const text = String(v).trim()
+    return text === '' ? null : text
+  },
+  z.string().optional().nullable(),
+)
+
 const updateSchema = z.object({
-  fatherName: z.preprocess((v) => (v != null ? normalizePersianText(String(v)) : null), z.string().min(1).optional().nullable()),
+  fatherName: optionalText,
   birthDate: z.coerce.date().optional().nullable(),
-  birthPlace: z.preprocess((v) => (v != null ? normalizePersianText(String(v)) : null), z.string().min(1).optional().nullable()),
-  idIssuePlace: z.preprocess((v) => (v != null ? normalizePersianText(String(v)) : null), z.string().min(1).optional().nullable()),
-  workPlace: z.preprocess((v) => (v != null ? normalizePersianText(String(v)) : null), z.string().min(1).optional().nullable()),
-  idBookletNumber: z.string().min(1).optional().nullable(),
-  phone: z.string().optional().nullable(),
-  emergencyPhone: z.string().min(1).optional().nullable(),
-  address: z.preprocess((v) => (v != null ? normalizePersianText(String(v)) : null), z.string().min(1).optional().nullable()),
-  postalCode: z.string().min(1).optional().nullable(),
+  birthPlace: optionalText,
+  idIssuePlace: optionalText,
+  workPlace: optionalText,
+  idBookletNumber: optionalRaw,
+  phone: optionalRaw,
+  emergencyPhone: optionalRaw,
+  address: optionalText,
+  postalCode: optionalRaw,
   // خروجی /api/upload یک مسیر نسبی (/api/files/...) است، نه URL مطلق — z.string().url() ردش می‌کرد
-  idBookletImageUrl: z.string().min(1).optional().nullable(),
-  nationalCardImageUrl: z.string().min(1).optional().nullable(),
+  idBookletImageUrl: optionalRaw,
+  nationalCardImageUrl: optionalRaw,
 })
 
 /**
@@ -96,14 +127,24 @@ export async function PATCH(req: NextRequest) {
   const personnel = await findSelfPersonnel(user.phone, user.email)
   if (!personnel) return jsonError('اطلاعات پرسنلی شما یافت نشد', 404)
 
-  const parsed = updateSchema.safeParse(await req.json())
-  if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
+  const parsed = updateSchema.safeParse(await req.json().catch(() => null))
+  if (!parsed.success) {
+    // پیام خام Zod به کاربر نشان داده نمی‌شود — با نام فارسی همان فیلد جایگزین می‌شود
+    const issue = parsed.error.issues[0]
+    const field = String(issue?.path?.[0] ?? '')
+    const label = field in PROFILE_REQUIRED_FIELDS ? PROFILE_REQUIRED_FIELDS[field as ProfileRequiredField] : null
+    console.warn('personnel/me PATCH invalid input:', issue?.path, issue?.code, issue?.message)
+    return jsonError(label ? `مقدار «${label}» معتبر نیست` : 'اطلاعات واردشده معتبر نیست', 422)
+  }
 
-  if (
-    parsed.data.birthDate !== undefined &&
-    parsed.data.birthDate?.getTime() !== personnel.birthDate?.getTime() &&
-    isIdentityCurrent(personnel)
-  ) {
+  // مقایسهٔ «روز» جلالی، نه میلی‌ثانیه: فرم تاریخ را به‌صورت `YYYY-MM-DD` می‌فرستد و اگر مقدار
+  // ذخیره‌شده جزء ساعت داشته باشد، مقایسهٔ getTime() بی‌دلیل قفل را فعال و کل ذخیره را رد می‌کرد
+  const sameBirthDay =
+    parsed.data.birthDate == null || personnel.birthDate == null
+      ? parsed.data.birthDate == null && personnel.birthDate == null
+      : toJalaliBirthDate(parsed.data.birthDate) === toJalaliBirthDate(personnel.birthDate)
+
+  if (parsed.data.birthDate !== undefined && !sameBirthDay && isIdentityCurrent(personnel)) {
     return jsonError('پس از احراز هویت، تاریخ تولد را فقط مدیر می‌تواند تغییر دهد', 409)
   }
 
