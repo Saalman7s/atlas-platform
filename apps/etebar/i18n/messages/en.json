@@ -559,7 +559,7 @@
       "badgeActive": "Active member",
       "badgeInactive": "Not a member",
       "descriptionActive": "You are a cooperative member and can buy more shares up to the allowed cap.",
-      "descriptionInactive": "To join the cooperative, an initial share allocation by management is required.",
+      "descriptionInactive": "To join the cooperative, make your first share purchase; once the cooperative office approves it, your membership number is issued and the shares are added to your balance.",
       "buyButton": "Buy shares",
       "currentQuantityLabel": "Current share count",
       "approxValueLabel": "Approximate share value",
