@@ -5,7 +5,7 @@ import { buildTextFieldsOr, mergeSearchOr } from '@/lib/search/prisma-search'
 
 export async function GET(req: NextRequest) {
   const user = await requireAuth()
-  if (user.role !== 'SUPER_ADMIN') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (user.role !== 'SUPER_ADMIN') return NextResponse.json({ error: 'شما دسترسی لازم برای این عملیات را ندارید' }, { status: 403 })
 
   const { searchParams } = new URL(req.url)
   const page = parseInt(searchParams.get('page') || '1')

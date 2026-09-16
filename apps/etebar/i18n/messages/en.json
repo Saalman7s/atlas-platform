@@ -114,9 +114,25 @@
       "goToNextPage": "Go to next page",
       "paginationInfo": "{from} - {to} of {count}",
       "of": "of",
-      "noDataAvailable": "No data available"
+      "noDataAvailable": "No data available",
+      "toggleColumns": "Toggle Columns",
+      "selectRow": "Select row",
+      "selectAll": "Select all",
+      "dragToReorder": "Drag to reorder"
     },
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "common": {
+      "close": "Close",
+      "dismiss": "Dismiss"
+    },
+    "breadcrumb": {
+      "more": "More",
+      "label": "breadcrumb"
+    },
+    "pagination": {
+      "label": "pagination",
+      "morePages": "More pages"
+    }
   },
   "auth": {
     "login": {

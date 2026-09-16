@@ -382,6 +382,7 @@ function DataGridTableLoader() {
 }
 
 function DataGridTableRowSelect<TData>({ row, size }: { row: Row<TData>; size?: 'sm' | 'md' | 'lg' }) {
+  const { t } = useTranslation();
   return (
     <>
       <div
@@ -390,7 +391,7 @@ function DataGridTableRowSelect<TData>({ row, size }: { row: Row<TData>; size?: 
       <Checkbox
         checked={row.getIsSelected()}
         onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Select row"
+        aria-label={t('atlasUi.dataGrid.selectRow', { defaultValue: 'Select row' })}
         size={size ?? 'sm'}
         className="align-[inherit]"
       />
@@ -400,13 +401,14 @@ function DataGridTableRowSelect<TData>({ row, size }: { row: Row<TData>; size?: 
 
 function DataGridTableRowSelectAll({ size }: { size?: 'sm' | 'md' | 'lg' }) {
   const { table, recordCount, isLoading } = useDataGrid();
+  const { t } = useTranslation();
 
   return (
     <Checkbox
       checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && 'indeterminate')}
       disabled={isLoading || recordCount === 0}
       onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-      aria-label="Select all"
+      aria-label={t('atlasUi.dataGrid.selectAll', { defaultValue: 'Select all' })}
       size={size}
       className="align-[inherit]"
     />

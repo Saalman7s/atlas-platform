@@ -6,7 +6,7 @@ import { db } from '@/lib/db'
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions)
   if (!session?.user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    return NextResponse.json({ error: 'دسترسی غیرمجاز' }, { status: 401 })
   }
 
   const lastLog = await db.importLog.findFirst({
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   })
 
   if (!lastLog) {
-    return NextResponse.json({ error: 'No import log found' }, { status: 404 })
+    return NextResponse.json({ error: 'گزارش وارد کردن یافت نشد' }, { status: 404 })
   }
 
   return NextResponse.json({

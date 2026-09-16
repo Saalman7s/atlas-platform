@@ -2,6 +2,7 @@
 
 import { ReactNode } from 'react';
 import Link from 'next/link';
+import { useTranslation } from 'react-i18next';
 import { FileUp, Pencil, Search, Trash2 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -12,6 +13,7 @@ import {
 } from '@atlas/ui';
 
 export function DropdownMenu4({ trigger }: { trigger: ReactNode }) {
+  const { t } = useTranslation();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
@@ -19,26 +21,26 @@ export function DropdownMenu4({ trigger }: { trigger: ReactNode }) {
         <DropdownMenuItem asChild>
           <Link href="#">
             <Search />
-            <span>View</span>
+            <span>{t('common.buttons.view')}</span>
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="#">
             <Pencil />
-            <span>Edit</span>
+            <span>{t('common.buttons.edit')}</span>
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="#">
             <FileUp />
-            <span>Export</span>
+            <span>{t('common.buttons.export')}</span>
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href="#">
             <Trash2 />
-            <span>Delete</span>
+            <span>{t('common.buttons.delete')}</span>
           </Link>
         </DropdownMenuItem>
       </DropdownMenuContent>

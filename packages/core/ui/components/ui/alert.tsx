@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '../../lib/utils';
 import { Button } from './button';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -194,6 +195,7 @@ interface AlertProps extends React.HTMLAttributes<HTMLDivElement>, VariantProps<
 interface AlertIconProps extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof alertVariants> {}
 
 function Alert({ className, variant, size, icon, appearance, close = false, onClose, children, ...props }: AlertProps) {
+  const { t } = useTranslation();
   return (
     <div
       data-slot="alert"
@@ -208,7 +210,7 @@ function Alert({ className, variant, size, icon, appearance, close = false, onCl
           variant="inverse"
           mode="icon"
           onClick={onClose}
-          aria-label="Dismiss"
+          aria-label={t('atlasUi.common.dismiss', { defaultValue: 'Dismiss' })}
           data-slot="alert-close"
           className={cn('group shrink-0 size-4')}
         >

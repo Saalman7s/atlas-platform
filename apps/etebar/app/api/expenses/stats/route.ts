@@ -5,7 +5,7 @@ import { db } from '@/lib/db'
 
 export async function GET() {
   const session = await getServerSession(authOptions)
-  if (!session?.user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+  if (!session?.user) return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 401 })
 
   const [total, totalAmountAgg, pendingCount, pendingAmountAgg, paidAmountAgg] = await Promise.all([
     db.expense.count(),
