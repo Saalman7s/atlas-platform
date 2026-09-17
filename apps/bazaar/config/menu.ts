@@ -20,22 +20,63 @@ export interface MenuItem {
    * سرریز می‌کرد؛ اپراتور برای رسیدن به «فروش» باید اسکرول می‌کرد.
    */
   primary?: boolean
-  /** عنوان گروه در منوی «بیشتر» — فقط برای دسته‌بندی بصری */
+  /** عنوان گروه در منوی سایدبار — ترتیب گروه‌ها از ترتیب اولین رخداد هر گروه در آرایه می‌آید */
   group?: string
   disabled?: boolean
   separator?: boolean
   heading?: string
+  /** فاز ۲۴: نشان یکدست «به‌زودی» + گرفتن کلیک (comingSoonToast) — سایدبار خودش اعمال می‌کند */
+  comingSoon?: boolean
+  expectedSprint?: string | number
 }
 
+// فاز ۲۴ (۱۴۰۵/۰۶/۲۶ به تصمیم سعید): بازچینی منطقی سایدبار حول حسابداری. سه ابزار
+// (تخصیص بارکد، ثبت سریع هایپرمارکت، ورود از فاکتور) از این‌جا برداشته شدند — این‌ها
+// مقصد مستقل نیستند، ابزار کمکی صفحهٔ محصولات‌اند و حالا از تولبار همان صفحه
+// (app/(protected)/products/page.tsx) در دسترس‌اند. هیچ مسیر/صفحه‌ای حذف نشد، فقط از
+// سایدبار خارج شد. گروه‌های حسابداری/خزانه‌داری/مالیات بلافاصله بعد از بخش عملیاتی
+// بالای منو می‌آیند (نه بعد از مدیریت)، و «مدیریت» به‌عنوان تنظیمات سیستم به انتهای
+// منو منتقل شد.
 export const sidebarMenu: MenuItem[] = [
+  // ── عملیات روزمره (بدون group → گروه پیش‌فرض «عملیات») ─────────────────
   { title: 'فروش', path: '/pos', icon: 'shop', primary: true },
   { title: 'شیفت‌ها', path: '/shifts', icon: 'time', primary: true },
-  { title: 'گزارش‌ها', path: '/reports', icon: 'chart-line', roles: ['ADMIN', 'SUPER_ADMIN'], primary: true },
+  {
+    title: 'داشبورد مالی',
+    path: '/dashboard',
+    icon: 'chart-simple-2',
+    roles: ['ADMIN', 'SUPER_ADMIN'],
+    primary: true,
+  },
   { title: 'محصولات', path: '/products', icon: 'category', primary: true },
-  { title: 'تخصیص بارکد', path: '/barcode-assign', icon: 'barcode', group: 'کالا' },
-  { title: 'ثبت سریع هایپرمارکت', path: '/products/hypermarket-quick-add', icon: 'basket', group: 'کالا' },
-  // ۱۴۰۵/۰۶/۱۱ به تصمیم سعید: import فاکتور برای اپراتور هم باز شد (roles حذف شد)
-  { title: 'ورود از فاکتور', path: '/import', icon: 'file-up', group: 'کالا' },
+  { title: 'فاکتورها', path: '/invoices', icon: 'document', primary: true },
+
+  // ── حسابداری — فاز ۲۴ (docs/bazaar/features/accounting-suite.md) ───────
+  { title: 'سرفصل حساب‌ها', path: '/accounting/chart-of-accounts', icon: 'tree', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'اسناد حسابداری', path: '/accounting/journal-entries', icon: 'notepad-edit', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'دفاتر (روزنامه/کل/معین)', path: '/accounting/ledgers', icon: 'book-open', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'تراز آزمایشی', path: '/accounting/trial-balance', icon: 'chart-simple', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'مراکز هزینه', path: '/accounting/cost-centers', icon: 'briefcase', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'دورهٔ مالی و بستن حساب‌ها', path: '/accounting/fiscal-year', icon: 'calendar-tick', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
+
+  // ── خزانه‌داری — فاز ۲۴ ──────────────────────────────────────────────
+  { title: 'صندوق و بانک', path: '/treasury/cash-bank', icon: 'bank', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'خزانه‌داری', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'چک دریافتنی', path: '/treasury/cheques-receivable', icon: 'receipt-square', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'خزانه‌داری', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'چک پرداختنی', path: '/treasury/cheques-payable', icon: 'notepad-bookmark', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'خزانه‌داری', comingSoon: true, expectedSprint: '۲۴' },
+
+  // ── مالیات — فاز ۲۴ ───────────────────────────────────────────────────
+  { title: 'ارزش افزوده', path: '/tax/vat', icon: 'percentage', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالیات', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'سامانهٔ مؤدیان', path: '/tax/moadian', icon: 'shield-tick', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالیات', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'معاملات فصلی', path: '/tax/quarterly', icon: 'calendar-search', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالیات', comingSoon: true, expectedSprint: '۲۴' },
+
+  // ── فروش (مشتری و مرجوعی) ────────────────────────────────────────────
+  { title: 'مشتریان', path: '/customers', icon: 'address-book', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'فروش', comingSoon: true, expectedSprint: '۲۴' },
+  // ۱۴۰۵/۰۶/۱۴ به تصمیم سعید: ثبت مرجوعی برای اپراتور هم باز شد (roles حذف شد) — ولی
+  // «ابطال فاکتور» داخل همین صفحه هنوز فقط‌مدیر است، سمت سرور (DELETE /api/invoices/[id])
+  // و در خودِ صفحه (دکمه‌اش برای اپراتور مخفی است، نه فقط غیرفعال)
+  { title: 'مرجوعی و ابطال', path: '/returns', icon: 'arrow-circle-left', group: 'فروش' },
+
+  // ── کالا (کاتالوگ، انبار، تولید) ─────────────────────────────────────
   { title: 'دسته‌بندی‌ها', path: '/categories', icon: 'row-horizontal', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   { title: 'برندها', path: '/brands', icon: 'tag', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   // فیچر «کمپین قیمت جشنواره» (docs/bazaar/features/price-campaigns.md). `roles` این‌جا فقط
@@ -47,6 +88,14 @@ export const sidebarMenu: MenuItem[] = [
   // یا فهرست کامل. `roles` این‌جا فقط منو را مخفی می‌کند؛ گیت واقعی سمت سرور روی خودِ
   // صفحه (redirect) و همهٔ متدهای /api/suppliers در حالت مدیریت (requireAdmin) است.
   { title: 'تأمین‌کنندگان', path: '/suppliers', icon: 'delivery-3', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
+  // فاز ۱۷ گام ۳ — تولید و بسته‌بندی. `roles` این‌جا فقط منو را مخفی می‌کند؛ گیت واقعی
+  // سمت سرور روی خودِ صفحه و همهٔ متدهای /api/production-orders است (تلهٔ ۶-۸ سند:
+  // بهای تمام‌شده دادهٔ مالی است و اپراتور صندوق نباید ببیند).
+  { title: 'تولید و بسته‌بندی', path: '/production', icon: 'some-files', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
+  { title: 'ترکیب محصولات', path: '/product-composition', icon: 'abstract-26', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
+  { title: 'انبار', path: '/inventory', icon: 'archive', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
+
+  // ── عملیات مالی روزمره (پشتیبان، تسویه، خرید، هزینه) ────────────────
   { title: 'شرکای پشتیبان', path: '/sponsors', icon: 'bank', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'sponsor', group: 'مالی' },
   // ۱۴۰۵/۰۶/۱۲: انتخابگر نمایشگاه از صفحهٔ فروش برداشته شد (دورهٔ جاری از تنظیمات می‌آید)،
   // پس مدیریت نمایشگاه‌ها به صفحهٔ خودش آمد — کنار «شرکای پشتیبان»، با همان گیت feature
@@ -59,20 +108,23 @@ export const sidebarMenu: MenuItem[] = [
   // است (هم در صفحه‌ها با redirect و هم روی همهٔ متدهای API با requireAdmin).
   { title: 'فاکتورهای خرید', path: '/purchases', icon: 'purchase', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالی' },
   { title: 'هزینه‌ها', path: '/expenses', icon: 'bill', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالی' },
-  // فاز ۱۷ گام ۳ — تولید و بسته‌بندی. `roles` این‌جا فقط منو را مخفی می‌کند؛ گیت واقعی
-  // سمت سرور روی خودِ صفحه و همهٔ متدهای /api/production-orders است (تلهٔ ۶-۸ سند:
-  // بهای تمام‌شده دادهٔ مالی است و اپراتور صندوق نباید ببیند).
-  { title: 'تولید و بسته‌بندی', path: '/production', icon: 'some-files', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
-  { title: 'ترکیب محصولات', path: '/product-composition', icon: 'abstract-26', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   // فاز ۱۷ افزودهٔ ۱۴۰۵/۰۶/۱۵: فقط سازمانی که featureCapital را روشن کرده (یعنی واقعاً
   // شریک دارد) این را می‌بیند — نه هر سازمانی که فاکتور خرید ثبت می‌کند.
   { title: 'ذی‌نفعان و سرمایه', path: '/stakeholders', icon: 'user-square', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'capital', group: 'مالی' },
-  // ۱۴۰۵/۰۶/۱۴ به تصمیم سعید: ثبت مرجوعی برای اپراتور هم باز شد (roles حذف شد) — ولی
-  // «ابطال فاکتور» داخل همین صفحه هنوز فقط‌مدیر است، سمت سرور (DELETE /api/invoices/[id])
-  // و در خودِ صفحه (دکمه‌اش برای اپراتور مخفی است، نه فقط غیرفعال)
-  { title: 'مرجوعی و ابطال', path: '/returns', icon: 'arrow-circle-left', group: 'فروش' },
-  { title: 'انبار', path: '/inventory', icon: 'archive', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
-  { title: 'فاکتورها', path: '/invoices', icon: 'document', primary: true },
+
+  // ── گزارش‌ها ──────────────────────────────────────────────────────────
+  { title: 'گزارش‌ها', path: '/reports', icon: 'chart-line', roles: ['ADMIN', 'SUPER_ADMIN'], primary: true, group: 'گزارش‌ها' },
+  { title: 'صورت‌های مالی', path: '/reports/financial-statements', icon: 'graph-up', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'گزارش‌ها', comingSoon: true, expectedSprint: '۲۴' },
+
+  // ── دارایی و پرسنل — فاز ۲۴ ──────────────────────────────────────────
+  { title: 'دارایی ثابت و استهلاک', path: '/assets', icon: 'archive-tick', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'دارایی و پرسنل', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'حقوق و دستمزد', path: '/payroll', icon: 'wallet', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'دارایی و پرسنل', comingSoon: true, expectedSprint: '۲۴' },
+
+  // ── یکپارچه‌سازی — فاز ۲۴ ────────────────────────────────────────────
+  { title: 'ووکامرس', path: '/integrations/woocommerce', icon: 'basket-ok', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'یکپارچه‌سازی', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'کلید API و وب‌هوک', path: '/integrations/api', icon: 'key-square', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'یکپارچه‌سازی', comingSoon: true, expectedSprint: '۲۴' },
+
+  // ── مدیریت (تنظیمات سیستم — همیشه آخر منو) ──────────────────────────
   { title: 'کاربران', path: '/users', icon: 'people', roles: ['SUPER_ADMIN'], group: 'مدیریت' },
   // فاز ۱۳: مدیریت سازمان‌ها (مستأجرها) — فقط SUPER_ADMIN، همان کسی که سوییچ سازمان را می‌بیند
   { title: 'سازمان‌ها', path: '/organizations', icon: 'office-bag', roles: ['SUPER_ADMIN'], group: 'مدیریت' },

@@ -5,7 +5,7 @@
 import { useMenu } from '@/hooks/use-menu';
 import { TOOLBAR_MENU } from '@/config/layout-14.config';
 import { cn } from '@/lib/utils';
-import { KeenIcon, Button } from '@atlas/ui';
+import { KeenIcon, Button, ComingSoonBadge, comingSoonToast } from '@atlas/ui';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import Link from 'next/link';
@@ -38,9 +38,13 @@ export function ToolbarMenu() {
               )}
               asChild
             >
-              <Link href={item.path}>
+              <Link
+                href={item.path}
+                onClick={item.comingSoon ? () => comingSoonToast(item.title, item.expectedSprint) : undefined}
+              >
                 <KeenIcon icon={item.icon} className="size-4" />
                 {item.title}
+                {item.comingSoon && <ComingSoonBadge expectedSprint={item.expectedSprint} />}
               </Link>
             </Button>
           );
