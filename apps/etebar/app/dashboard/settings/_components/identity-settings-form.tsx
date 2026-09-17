@@ -1,8 +1,7 @@
 'use client'
 
 // گروه تنظیمات «احراز هویت» + شمارندهٔ استعلام‌های امروز/این ماه (IDENTITY_VERIFICATION.md §۷.۷)
-import { useEffect, useMemo, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useEffect, useState } from 'react'
 import { Button } from '@atlas/ui'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@atlas/ui'
 import { Form, FormControl, FormField, FormItem } from '@atlas/ui'
@@ -11,14 +10,8 @@ import { Switch } from '@atlas/ui'
 import { Table, TableBody, TableCell, TableRow } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { SETTINGS_SELECT_OPTIONS } from '@/lib/constants/settings'
-import { useUpdateSystemSettings } from '@/hooks/use-system-settings'
+import { settingFieldName, useSettingsForm, type SettingItem } from '@/hooks/use-settings-form'
 import { useTranslation } from '@/hooks/useTranslation'
-
-interface SettingItem {
-  key: string
-  value: string
-  label: string
-}
 
 const BOOLEAN_KEYS = new Set(['roster_enforce_share_purchase'])
 
@@ -33,7 +26,7 @@ function StatCard({ label, value }: { label: string; value: number }) {
 
 export function IdentitySettingsForm({ items }: { items: SettingItem[] }) {
   const { t } = useTranslation()
-  const update = useUpdateSystemSettings()
+  const { form, onSubmit, isPending } = useSettingsForm(items)
   const [stats, setStats] = useState<{ today: number; thisMonth: number } | null>(null)
 
   useEffect(() => {
@@ -43,19 +36,10 @@ export function IdentitySettingsForm({ items }: { items: SettingItem[] }) {
       .catch(() => {})
   }, [])
 
-  const defaultValues = useMemo(
-    () => items.reduce<Record<string, string>>((acc, item) => ({ ...acc, [item.key]: item.value }), {}),
-    [items],
-  )
-  const form = useForm<Record<string, string>>({ defaultValues })
-
-  const onSubmit = async (values: Record<string, string>) => {
-    await update.mutateAsync(items.map((item) => ({ key: item.key, value: values[item.key] ?? '' })))
-  }
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)}>
+      <form onSubmit={onSubmit}>
         <Card className="min-w-full" data-testid="identity-settings-form">
           <CardHeader>
             <CardTitle>{t('identity.settings.title')}</CardTitle>
@@ -69,7 +53,7 @@ export function IdentitySettingsForm({ items }: { items: SettingItem[] }) {
 
             <Table className="align-middle text-sm text-muted-foreground">
               <TableBody>
-                {items.map((item) => (
+                {items.map((item, index) => (
                   <TableRow key={item.key}>
                     <TableCell className="py-3 min-w-72 text-secondary-foreground font-normal">
                       {item.label}
@@ -77,7 +61,7 @@ export function IdentitySettingsForm({ items }: { items: SettingItem[] }) {
                     <TableCell className="py-3 min-w-56">
                       <FormField
                         control={form.control}
-                        name={item.key}
+                        name={settingFieldName(index)}
                         render={({ field }) =>
                           BOOLEAN_KEYS.has(item.key) ? (
                             <FormItem>
@@ -111,8 +95,8 @@ export function IdentitySettingsForm({ items }: { items: SettingItem[] }) {
             </Table>
           </CardContent>
           <CardFooter className="justify-end">
-            <Button type="submit" disabled={update.isPending}>
-              {update.isPending ? <KeenIcon icon="loading" className="me-1.5 animate-spin" /> : null}
+            <Button type="submit" disabled={isPending}>
+              {isPending ? <KeenIcon icon="loading" className="me-1.5 animate-spin" /> : null}
               ذخیره تغییرات
             </Button>
           </CardFooter>
