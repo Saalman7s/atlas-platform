@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Role } from '@/lib/db'
 import { requireRole } from '@/lib/current-user'
 import { db } from '@/lib/db'
-import { bulkUpdateSettingsSchema } from '@/lib/validations/settings'
+import { bulkUpdateSettingsSchema, validateSharesSettingsUpdate } from '@/lib/validations/settings'
 import { getSettingsByGroup } from '@/lib/settings/get-settings'
 
 export async function GET() {
@@ -21,6 +21,9 @@ export async function PUT(req: NextRequest) {
     const user = await requireRole([Role.SUPER_ADMIN, Role.ADMIN])
     const body = await req.json()
     const validated = bulkUpdateSettingsSchema.parse(body)
+
+    const sharesError = validateSharesSettingsUpdate(validated.settings)
+    if (sharesError) return NextResponse.json({ success: false, error: sharesError }, { status: 400 })
 
     await Promise.all(
       validated.settings.map((item) =>

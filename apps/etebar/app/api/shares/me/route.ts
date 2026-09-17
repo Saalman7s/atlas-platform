@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
-import { SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
+import { SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
 import { getMissingProfileFields, isProfileComplete } from '@/lib/utils/personnel-profile'
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
-import { requiredPurchaseQuantity } from '@/lib/personnel/share-purchase-rules'
+import { purchaseQuantityRule } from '@/lib/personnel/share-purchase-rules'
+import { getShareSettings } from '@/lib/shares/share-settings'
 import { shareEligibilityMessage } from '@/lib/personnel/share-eligibility-messages'
 import { getTenantName } from '@/lib/organization/tenant-name'
 import { getIdentityProblems } from '@/lib/identity/identity-problems'
@@ -36,7 +37,8 @@ export async function GET() {
   const hasOpenPurchase = (share?.purchases ?? []).some(
     (p) => p.status === 'PENDING' || p.status === 'AWAITING_APPROVAL' || p.status === 'REJECTED',
   )
-  const requiredQuantity = requiredPurchaseQuantity(quantity, hasOpenPurchase)
+  const shareSettings = await getShareSettings()
+  const purchaseRule = purchaseQuantityRule(quantity, hasOpenPurchase, shareSettings)
   const eligibility = await getShareEligibility(personnel)
   const lastOutcomes = await getLastCheckOutcomes(personnel.id)
   const tenantName = await getTenantName(personnel.organizationId)
@@ -52,10 +54,12 @@ export async function GET() {
       quantity,
       membershipNumber: share?.membershipNumber ?? null,
       unitPrice: SHARE_UNIT_PRICE_RIAL,
-      issuanceFee: SHARE_ISSUANCE_FEE_RIAL,
+      issuanceFee: shareSettings.issuanceFee,
+      maxQuantity: shareSettings.maxQuantity,
       totalValue: toDecimalString(quantity * SHARE_UNIT_PRICE_RIAL),
-      // مقدار اجباری خرید بعدی؛ `null` = خرید جدید مجاز نیست (خرید باز یا سقف ۲۰ سهم) — SHAREHOLDER_REGISTER.md §۴
-      requiredPurchaseQuantity: requiredQuantity,
+      // قاعدهٔ خرید بعدی — SHAREHOLDER_REGISTER.md §۴: BLOCKED (خرید جدید مجاز نیست) /
+      // EXACT (خرید اجباری تا حداقل) / RANGE (بازهٔ آزاد ۱ تا حداکثر)
+      purchaseRule,
       profileComplete: isProfileComplete(personnel),
       missingProfileFields: getMissingProfileFields(personnel),
       shareEligibility: eligibility.ok

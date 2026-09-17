@@ -14,14 +14,17 @@ import { useTranslation } from '@/hooks/useTranslation'
 import { useTenantName } from '@/hooks/use-tenant-name'
 import { BuySharesDialog } from './buy-shares-dialog'
 import type { ShareEligibilityReason } from '@/lib/personnel/share-eligibility'
+import { remainingPurchasable, type PurchaseQuantityRule } from '@/lib/personnel/share-purchase-rules'
+import { DEFAULT_SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
 
 interface ShareData {
   quantity: number
   unitPrice: number
   issuanceFee: number
+  maxQuantity: number
   totalValue: string
-  /** مقدار اجباری خرید بعدی؛ null = خرید جدید مجاز نیست (خرید باز یا سقف ۲۰ سهم) — SHAREHOLDER_REGISTER.md §۴ */
-  requiredPurchaseQuantity: number | null
+  /** قاعدهٔ خرید بعدی — BLOCKED/EXACT/RANGE — SHAREHOLDER_REGISTER.md §۴ */
+  purchaseRule: PurchaseQuantityRule
   profileComplete: boolean
   missingProfileFields: string[]
   shareEligibility?: { ok: true } | { ok: false; reason: ShareEligibilityReason; message: string }
@@ -47,19 +50,20 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
   const openPurchase = share?.latestOpenPurchase ?? null
 
   const quantity = share?.quantity ?? 0
-  const requiredPurchaseQuantity = share?.requiredPurchaseQuantity ?? 0
-  const maxAllowedTotal = quantity + requiredPurchaseQuantity
+  const rule = share?.purchaseRule ?? { kind: 'BLOCKED' as const }
+  const remaining = remainingPurchasable(rule)
+  const maxAllowedTotal = quantity + remaining
   const usagePercent = maxAllowedTotal > 0 ? Math.round((quantity / maxAllowedTotal) * 100) : 0
   const isShareholder = quantity > 0
   // خرید وجه‌برگشته (REFUNDED) دیگر «در جریان» نیست و باید بتواند دوباره خرید کند
   // (SHAREHOLDER_REGISTER.md §۶)؛ فقط AWAITING_APPROVAL و REJECTED خرید را می‌بندند
   const pendingPurchase = openPurchase && openPurchase.status !== 'REFUNDED' ? openPurchase : null
-  const canBuy = !!share?.requiredPurchaseQuantity && !blockedReason && !pendingPurchase
+  const canBuy = rule.kind !== 'BLOCKED' && !blockedReason && !pendingPurchase
 
   const pills = [
     { total: t('shares.units.shareCount', { count: quantity.toLocaleString('fa-IR') }), description: t('shares.planCard.currentQuantityLabel') },
     { total: t('shares.units.rial', { amount: formatNumber(Number(share?.totalValue ?? 0)) }), description: t('shares.planCard.approxValueLabel') },
-    { total: t('shares.units.shareCount', { count: requiredPurchaseQuantity.toLocaleString('fa-IR') }), description: t('shares.planCard.maxAllowedLabel') },
+    { total: t('shares.units.shareCount', { count: remaining.toLocaleString('fa-IR') }), description: t('shares.planCard.maxAllowedLabel') },
   ]
 
   return (
@@ -158,17 +162,20 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
             </div>
 
             <div className="rounded-lg bg-accent/50 border border-dashed border-input px-4 py-3 text-sm text-secondary-foreground">
-              {t('shares.planCard.feeNotice')}
+              {t('shares.planCard.feeNotice', {
+                max: (share?.maxQuantity ?? maxAllowedTotal).toLocaleString('fa-IR'),
+                fee: formatNumber(share?.issuanceFee ?? 0),
+              })}
             </div>
           </div>
         </CardContent>
       </Card>
 
-      {showBuy && (
+      {showBuy && (rule.kind === 'EXACT' || rule.kind === 'RANGE') && (
         <BuySharesDialog
-          maxPurchasable={requiredPurchaseQuantity}
-          unitPrice={share?.unitPrice ?? 1_000_000}
-          issuanceFee={share?.issuanceFee ?? 500_000}
+          rule={rule}
+          unitPrice={share?.unitPrice ?? SHARE_UNIT_PRICE_RIAL}
+          issuanceFee={share?.issuanceFee ?? DEFAULT_SHARE_ISSUANCE_FEE_RIAL}
           onClose={() => setShowBuy(false)}
         />
       )}

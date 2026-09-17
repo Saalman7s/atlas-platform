@@ -171,23 +171,44 @@ model IdentityBatch {
 
 ## ۴. قواعد خرید
 
+**به‌روزرسانی ۱۴۰۵/۰۶/۲۶ (تصمیم کاربر):** حداقل/حداکثر سهم و کارمزد صدور دیگر هاردکد نیستند —
+از پنل تنظیمات (`shares.minQuantity`/`shares.maxQuantity`/`shares.issuanceFee` روی `SystemSetting`،
+از `getShareSettings()` در `lib/shares/share-settings.ts` خوانده می‌شوند). قیمت هر سهم
+(`SHARE_UNIT_PRICE_RIAL`) همچنان ثابت است — طبق تصمیم کاربر به نقشهٔ راه موکول شد چون در ارزش
+سهام موجود و خروجی اتاق تعاون هم استفاده می‌شود.
+
 `lib/personnel/share-purchase-rules.ts` (خالص، تست‌پذیر) — تنها منبع برای `POST /api/shares/purchase`، `payment-callback`، `GET /api/shares/me` و UI:
 
 ```ts
-requiredPurchaseQuantity(current: number, hasOpenPurchase: boolean): number | null
-// hasOpenPurchase (PENDING یا AWAITING_APPROVAL موجود) → null (خرید جدید مجاز نیست)
-// current >= 20 → null
-// وگرنه دقیقاً 20 − current
+type PurchaseQuantityRule =
+  | { kind: 'BLOCKED' }
+  | { kind: 'EXACT'; quantity: number }
+  | { kind: 'RANGE'; min: 1; max: number }
+
+purchaseQuantityRule(
+  current: number,
+  hasOpenPurchase: boolean,
+  limits: { minQuantity: number; maxQuantity: number },
+): PurchaseQuantityRule
+// hasOpenPurchase (PENDING/AWAITING_APPROVAL/REJECTED موجود) → BLOCKED
+// current >= maxQuantity → BLOCKED
+// current < minQuantity → EXACT دقیقاً minQuantity − current (خرید اجباری، مثل قبل)
+// وگرنه (minQuantity <= current < maxQuantity) → RANGE آزاد از ۱ تا maxQuantity − current
 ```
 
-1. **مقدار اجباری:** سرور فقط `quantity === requiredPurchaseQuantity(...)` را می‌پذیرد (امروز هر عدد ≤ سقف پذیرفته می‌شود).
-2. **خرید باز هم‌زمان:** اگر `PENDING` (کمتر از ۳۰ دقیقه) یا `AWAITING_APPROVAL` وجود دارد، خرید جدید رد می‌شود. ایجاد
+با `minQuantity === maxQuantity` (پیش‌فرض هر دو ۲۰، رفتار امروز بدون تغییر) این تابع دقیقاً همان
+خروجی تابع قدیمی `requiredPurchaseQuantity` را می‌دهد (فقط با شکل `EXACT`/`BLOCKED` به‌جای
+عدد/`null`).
+
+1. **مقدار مجاز:** سرور برای `EXACT` فقط همان عدد را می‌پذیرد؛ برای `RANGE` هر عدد صحیح بین `min`
+   و `max` (شامل هر دو سر) را می‌پذیرد؛ `BLOCKED` هیچ خریدی نمی‌پذیرد.
+2. **خرید باز هم‌زمان:** اگر `PENDING` (کمتر از ۳۰ دقیقه) یا `AWAITING_APPROVAL` یا `REJECTED` وجود دارد، خرید جدید رد می‌شود. ایجاد
    `SharePurchase` زیر `pg_advisory_xact_lock(hashtext('share-purchase:' || personnelId))`. `PENDING` قدیمی‌تر از ۳۰ دقیقه → `CANCELLED`.
 3. **احراز:** بدون تغییر (`getShareEligibility`، شامل snapshot موبایل).
 4. **`payment-callback` بعد از verify موفق زیبال:**
-   - `Share.membershipNumber` دارد (سهامدار قدیمی/تأییدشده) → `PAID` + افزایش `quantity` (امروز همین است)؛ دوباره سقف ۲۰ چک شود — اگر بیش از ۲۰ می‌شود (نباید رخ دهد) → `REJECTED` + notification مدیر.
+   - `Share.membershipNumber` دارد (سهامدار قدیمی/تأییدشده) → `PAID` + افزایش `quantity` (امروز همین است)؛ دوباره سقف (`shares.maxQuantity`) چک شود — اگر بیشتر می‌شود (نباید رخ دهد) → `REJECTED` + notification مدیر.
    - ندارد → `AWAITING_APPROVAL`؛ `quantity` دست نمی‌خورد؛ notification برای مدیران.
-   - ردیف کارمزد (`trackId:fee`) هم‌وضعیت ردیف اصلی.
+   - ردیف کارمزد (`trackId:fee`، مبلغ از `shares.issuanceFee`) هم‌وضعیت ردیف اصلی.
 
 ---
 

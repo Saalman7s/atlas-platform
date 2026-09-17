@@ -1,10 +1,17 @@
 import { Prisma } from '@/lib/db'
 
-/** قیمت هر سهم (ریال) — منبع واحد، در هیچ جای دیگری هاردکد نشود */
+/** قیمت هر سهم (ریال) — منبع واحد، در هیچ جای دیگری هاردکد نشود (فعلاً ثابت، خارج از دامنهٔ تنظیمات پویا) */
 export const SHARE_UNIT_PRICE_RIAL = 1_000_000 // ۱۰۰ هزار تومان
-export const SHARE_ABSOLUTE_MAX = 20
+
+/**
+ * پیش‌فرض/fallback — مقدار جاری از `getShareSettings()` (`lib/shares/share-settings.ts`) خوانده
+ * می‌شود که از `SystemSetting` (گروه `shares`) می‌آید؛ این ثابت‌ها فقط برای وقتی تنظیم غایب/نامعتبر
+ * است به کار می‌روند، نه به‌عنوان مقدار جاری.
+ */
+export const DEFAULT_SHARE_MAX_QUANTITY = 20
+export const DEFAULT_SHARE_MIN_QUANTITY = 20
 /** کارمزد صدور سهام (ریال) — طبق تصمیم هیئت‌مدیره، یک‌بار در هر فاکتور خرید اضافه می‌شود */
-export const SHARE_ISSUANCE_FEE_RIAL = 500_000 // ۵۰ هزار تومان
+export const DEFAULT_SHARE_ISSUANCE_FEE_RIAL = 500_000 // ۵۰ هزار تومان
 
 /**
  * دفتر سهامداران (SHAREHOLDER_REGISTER.md §۳.۱، تصمیم کاربر): همهٔ سری‌ها «الف» شده‌اند —
@@ -24,11 +31,12 @@ export function deriveSerialNumber(membershipNumber: number): string {
 
 /**
  * سقف مجاز خرید سهم: طبق تصمیم هیئت‌مدیره (۱۴۰۵/۰۴/۲۲)، بعد از واریز سود سهام به همه‌ی
- * سهامداران (اسکریپت apps/etebar/scripts/apply-share-dividend.ts)، سقف مطلق برای همه ۲۰ سهم
- * است — نه دیگر نسبت به موجودی فعلی (مدل قبلی «۲ برابر» حذف شد).
+ * سهامداران (اسکریپت apps/etebar/scripts/apply-share-dividend.ts)، سقف مطلق برای همه یک عدد
+ * ثابت است — نه دیگر نسبت به موجودی فعلی (مدل قبلی «۲ برابر» حذف شد). `maxQuantity` از
+ * `getShareSettings()` می‌آید.
  */
-export function getMaxPurchasableShares(currentShares: number): number {
-  return Math.max(0, SHARE_ABSOLUTE_MAX - currentShares)
+export function getMaxPurchasableShares(currentShares: number, maxQuantity: number): number {
+  return Math.max(0, maxQuantity - currentShares)
 }
 
 /**

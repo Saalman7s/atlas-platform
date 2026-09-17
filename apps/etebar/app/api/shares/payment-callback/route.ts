@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db, Prisma } from '@/lib/db'
 import { verifyZibalPayment } from '@/lib/zibal'
-import { SHARE_ABSOLUTE_MAX } from '@/lib/utils/shares'
+import { getShareSettings } from '@/lib/shares/share-settings'
 
 const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'ORGANIZATION_ADMIN'] as const
 
@@ -76,6 +76,8 @@ export async function GET(req: NextRequest) {
    * موجودی اضافه می‌شود؛ سهامدار جدید (بدون شماره) وارد `AWAITING_APPROVAL` می‌شود — شماره فقط
    * بعد از تأیید مدیر تخصیص می‌یابد تا خرید اشتباه کسی که پرسنل نیست شماره را اشغال نکند.
    */
+  const shareSettings = await getShareSettings()
+
   const outcome = await db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`share-purchase:${purchase.share.personnelId}`}))`
 
@@ -88,8 +90,8 @@ export async function GET(req: NextRequest) {
     if (!share) return 'IGNORED'
 
     if (share.membershipNumber != null) {
-      if (share.quantity + fresh.quantity > SHARE_ABSOLUTE_MAX) {
-        await reject(tx, 'عبور از سقف ۲۰ سهم بعد از پرداخت')
+      if (share.quantity + fresh.quantity > shareSettings.maxQuantity) {
+        await reject(tx, `عبور از سقف ${shareSettings.maxQuantity} سهم بعد از پرداخت`)
         return 'REJECTED_OVER_CAP'
       }
       await tx.sharePurchase.updateMany({
@@ -121,7 +123,7 @@ export async function GET(req: NextRequest) {
       purchase.share.organizationId,
       'پرداخت خرید سهم رد شد — عودت وجه لازم است',
       outcome === 'REJECTED_OVER_CAP'
-        ? 'یک پرداخت موفق خرید سهم موجودی را از ۲۰ سهم عبور می‌داد و رد شد؛ از تب «عودت وجه» پیگیری کنید.'
+        ? `یک پرداخت موفق خرید سهم موجودی را از ${shareSettings.maxQuantity} سهم عبور می‌داد و رد شد؛ از تب «عودت وجه» پیگیری کنید.`
         : 'یک پرداخت موفق تکراری (خرید منقضی‌شده‌ای که دیر پرداخت شد) رد شد؛ از تب «عودت وجه» پیگیری کنید.',
     )
     return NextResponse.redirect(failUrl)

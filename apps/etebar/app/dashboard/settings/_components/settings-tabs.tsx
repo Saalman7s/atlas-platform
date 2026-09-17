@@ -2,6 +2,7 @@
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@atlas/ui'
 import { useTranslation } from '@/hooks/useTranslation'
+import { SETTINGS_GROUPS } from '@/lib/constants/settings'
 import { GeneralSettingsForm } from './general-settings-form'
 import { CreditSettingsForm } from './credit-settings-form'
 import { NotificationSettingsForm } from './notification-settings-form'
@@ -31,6 +32,7 @@ export function SettingsTabs({
         <TabsTrigger value="notification">اعلان‌ها</TabsTrigger>
         <TabsTrigger value="ui">ظاهر</TabsTrigger>
         <TabsTrigger value="identity" data-testid="settings-tab-identity">{t('identity.settings.title')}</TabsTrigger>
+        <TabsTrigger value="shares" data-testid="settings-tab-shares">{SETTINGS_GROUPS.shares}</TabsTrigger>
         <TabsTrigger value="tools">ابزارها</TabsTrigger>
       </TabsList>
       <TabsContent value="general">
@@ -50,6 +52,13 @@ export function SettingsTabs({
       </TabsContent>
       <TabsContent value="identity">
         <IdentitySettingsForm items={groups.identity ?? []} />
+      </TabsContent>
+      <TabsContent value="shares">
+        <CreditSettingsForm
+          items={groups.shares ?? []}
+          title={SETTINGS_GROUPS.shares}
+          description="پارامترهای مربوط به خرید و صدور سهام تعاونی را تنظیم کنید."
+        />
       </TabsContent>
       <TabsContent value="tools">
         <PersonnelTools />
