@@ -61,6 +61,81 @@ const LOG_STATUS_VARIANT: Record<string, 'success' | 'destructive' | 'warning' |
   partial: 'warning',
 }
 
+function PasswordInput({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string
+  onChange: (value: string) => void
+  placeholder?: string
+}) {
+  const [visible, setVisible] = useState(false)
+  return (
+    <div className="relative">
+      <Input
+        type={visible ? 'text' : 'password'}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="pe-9"
+      />
+      <button
+        type="button"
+        className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+        onClick={() => setVisible((v) => !v)}
+        tabIndex={-1}
+      >
+        <KeenIcon icon={visible ? 'eye-slash' : 'eye'} className="text-sm" />
+      </button>
+    </div>
+  )
+}
+
+function SetupGuideDialog({ kind }: { kind: 'wc' | 'wp' }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button
+        type="button"
+        className="text-xs text-primary hover:underline w-fit"
+        onClick={() => setOpen(true)}
+      >
+        راهنمای دریافت
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {kind === 'wc' ? 'دریافت کلید WooCommerce REST API' : 'دریافت WordPress Application Password'}
+            </DialogTitle>
+          </DialogHeader>
+          {kind === 'wc' ? (
+            <ol className="flex flex-col gap-2 text-sm list-decimal list-inside">
+              <li>در پیشخوان وردپرس به مسیر «ووکامرس ← تنظیمات ← پیشرفته ← REST API» بروید.</li>
+              <li>روی «افزودن کلید» بزنید، یک توضیح دلخواه بنویسید و کاربر را انتخاب کنید.</li>
+              <li>سطح دسترسی را روی «خواندن/نوشتن» (Read/Write) قرار دهید تا سفارش‌ها/دسته‌ها هم قابل‌نوشتن باشند.</li>
+              <li>پس از ساخت، Consumer Key و Consumer Secret فقط همان‌جا نمایش داده می‌شوند — همان لحظه کپی و اینجا وارد کنید.</li>
+            </ol>
+          ) : (
+            <ol className="flex flex-col gap-2 text-sm list-decimal list-inside">
+              <li>در پیشخوان وردپرس به «کاربران ← پروفایل شما» بروید (یا کاربر مربوط به این فروشگاه).</li>
+              <li>در بخش «Application Passwords» یک نام دلخواه (مثلاً kalapix) بنویسید و «افزودن» را بزنید.</li>
+              <li>رمز نمایش‌داده‌شده را همان لحظه کپی کنید — بعد از بستن صفحه دیگر قابل‌مشاهده نیست.</li>
+              <li>نام کاربری وردپرس (نه ایمیل) را در فیلد «نام کاربری وردپرس» وارد کنید.</li>
+            </ol>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              متوجه شدم
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
 function SiteFormFields({ form, onChange }: { form: SiteFormState; onChange: (patch: Partial<SiteFormState>) => void }) {
   const [testConnectionResult, setTestConnectionResult] = useState<KalapixSiteTestResult | null>(null)
 
@@ -101,28 +176,32 @@ function SiteFormFields({ form, onChange }: { form: SiteFormState; onChange: (pa
           <Input value={form.wpUrl} onChange={(e) => onChange({ wpUrl: e.target.value })} placeholder="https://example.com" />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label>WooCommerce Consumer Key</Label>
+          <div className="flex items-center justify-between">
+            <Label>WooCommerce Consumer Key</Label>
+            <SetupGuideDialog kind="wc" />
+          </div>
           <Input value={form.wcKey} onChange={(e) => onChange({ wcKey: e.target.value })} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label>WooCommerce Consumer Secret</Label>
-          <Input
-            type="password"
+          <PasswordInput
             value={form.wcSecret}
-            onChange={(e) => onChange({ wcSecret: e.target.value })}
+            onChange={(value) => onChange({ wcSecret: value })}
             placeholder="برای عدم تغییر خالی بگذارید"
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label>نام کاربری وردپرس</Label>
+          <div className="flex items-center justify-between">
+            <Label>نام کاربری وردپرس</Label>
+            <SetupGuideDialog kind="wp" />
+          </div>
           <Input value={form.wpUser} onChange={(e) => onChange({ wpUser: e.target.value })} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label>WordPress Application Password</Label>
-          <Input
-            type="password"
+          <PasswordInput
             value={form.wpAppPassword}
-            onChange={(e) => onChange({ wpAppPassword: e.target.value })}
+            onChange={(value) => onChange({ wpAppPassword: value })}
             placeholder="برای عدم تغییر خالی بگذارید"
           />
         </div>
