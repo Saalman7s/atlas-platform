@@ -6,6 +6,9 @@ export interface LayoutMenuItem {
   icon: string;
   roles?: string[];
   feature?: 'sponsor' | 'exhibition';
+  /** فاز ۲۴: نشان یکدست «به‌زودی» + گرفتن کلیک — برای هم‌شکلی با config/menu.ts */
+  comingSoon?: boolean;
+  expectedSprint?: string | number;
 }
 
 // آیتم‌هایی که در هدر (کنار لوگو) نمایش می‌یابند

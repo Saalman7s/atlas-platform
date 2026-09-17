@@ -8,6 +8,8 @@ import {
   AccordionMenuGroup,
   AccordionMenuItem,
   AccordionMenuLabel,
+  ComingSoonBadge,
+  comingSoonToast,
   KeenIcon,
 } from '@atlas/ui';
 import { usePathname } from 'next/navigation';
@@ -64,9 +66,13 @@ export function SidebarPrimaryMenu() {
           <AccordionMenuLabel>{groupTitle}</AccordionMenuLabel>
           {items.map((item) => (
             <AccordionMenuItem key={item.path} value={item.path!}>
-              <Link href={item.path!}>
+              <Link
+                href={item.path!}
+                onClick={item.comingSoon ? () => comingSoonToast(item.title, item.expectedSprint) : undefined}
+              >
                 {item.icon && <KeenIcon icon={item.icon} className="size-4 opacity-60" />}
-                <span>{item.title}</span>
+                <span className="flex-1 truncate">{item.title}</span>
+                {item.comingSoon && <ComingSoonBadge expectedSprint={item.expectedSprint} />}
               </Link>
             </AccordionMenuItem>
           ))}

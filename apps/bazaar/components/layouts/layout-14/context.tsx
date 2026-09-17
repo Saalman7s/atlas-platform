@@ -28,7 +28,7 @@ export function LayoutProvider({ children, style: customStyle, bodyClassName = '
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   const defaultStyle: React.CSSProperties = {
-    '--sidebar-width': '260px',
+    '--sidebar-width': '310px',
     // آیکون‌ریل SidebarPrimary حذف شد (به درخواست سعید) — سایدبار بسته‌شده دیگر
     // چیزی برای نشان‌دادن ندارد، پس عرض جمع‌شده صفر است، نه یک ریل ۶۰px
     '--sidebar-collapsed-width': '0px',
