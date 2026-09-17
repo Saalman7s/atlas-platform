@@ -1,36 +1,18 @@
 'use client'
 
-import { useMemo } from 'react'
 import { AppWindowMac, Bell, LoaderCircleIcon, MailWarning, Users } from 'lucide-react'
-import { useForm } from 'react-hook-form'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@atlas/ui'
 import { Input } from '@atlas/ui'
 import { Switch } from '@atlas/ui'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@atlas/ui'
 import { Button } from '@atlas/ui'
-import { useUpdateSystemSettings } from '@/hooks/use-system-settings'
-
-interface SettingItem {
-  key: string
-  value: string
-  label: string
-}
+import { settingFieldName, useSettingsForm, type SettingItem } from '@/hooks/use-settings-form'
 
 export function NotificationSettingsForm({ items }: { items: SettingItem[] }) {
-  const update = useUpdateSystemSettings()
-  const defaultValues = useMemo(
-    () => items.reduce<Record<string, string>>((acc, item) => ({ ...acc, [item.key]: item.value }), {}),
-    [items]
-  )
-
-  const form = useForm<Record<string, string>>({ defaultValues })
-
-  const onSubmit = async (values: Record<string, string>) => {
-    await update.mutateAsync(items.map((item) => ({ key: item.key, value: values[item.key] ?? '' })))
-  }
+  const { form, onSubmit, isPending } = useSettingsForm(items)
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)}>
+    <form onSubmit={onSubmit}>
       <Card>
         <CardHeader>
           <CardTitle>تنظیمات اعلان‌ها</CardTitle>
@@ -67,7 +49,7 @@ export function NotificationSettingsForm({ items }: { items: SettingItem[] }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {items.map((item) => (
+              {items.map((item, index) => (
                 <TableRow key={item.key}>
                   <TableCell className="ps-6">
                     <div className="space-y-1">
@@ -86,15 +68,15 @@ export function NotificationSettingsForm({ items }: { items: SettingItem[] }) {
                   <TableCell className="text-center pe-6">
                     {item.key.endsWith('autoGenerate') ? (
                       <Switch
-                        checked={form.watch(item.key) === 'true'}
-                        onCheckedChange={(checked) => form.setValue(item.key, checked ? 'true' : 'false')}
+                        checked={form.watch(settingFieldName(index)) === 'true'}
+                        onCheckedChange={(checked) => form.setValue(settingFieldName(index), checked ? 'true' : 'false')}
                         size="sm"
                       />
                     ) : (
                       <Input
                         type="number"
-                        value={form.watch(item.key) ?? ''}
-                        onChange={(event) => form.setValue(item.key, event.target.value)}
+                        value={form.watch(settingFieldName(index)) ?? ''}
+                        onChange={(event) => form.setValue(settingFieldName(index), event.target.value)}
                         className="w-24 mx-auto text-center"
                       />
                     )}
@@ -105,8 +87,8 @@ export function NotificationSettingsForm({ items }: { items: SettingItem[] }) {
           </Table>
         </CardContent>
         <CardFooter className="justify-end">
-          <Button type="submit" disabled={update.isPending}>
-            {update.isPending ? <LoaderCircleIcon className="animate-spin" /> : null}
+          <Button type="submit" disabled={isPending}>
+            {isPending ? <LoaderCircleIcon className="animate-spin" /> : null}
             ذخیره تغییرات
           </Button>
         </CardFooter>
