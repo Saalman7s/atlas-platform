@@ -5,6 +5,7 @@ import { clientIp, getOrgFilter, jsonError, requireSession } from '@/lib/api-hel
 import { getIdentityStatus } from '@/lib/identity/status'
 import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { identityOutcomeMessage } from '@/lib/identity/messages'
+import { getTenantName } from '@/lib/organization/tenant-name'
 import { IDENTITY_ADMIN_ROLES } from '@/lib/identity/settings'
 import { applyVerifiedIdentity } from '@/lib/identity/apply-verification-db'
 
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   if (outcome.identityCheck.status !== 'VERIFIED') {
-    const { message, httpStatus } = identityOutcomeMessage(outcome)
+    const { message, httpStatus } = identityOutcomeMessage(outcome, await getTenantName(personnel.organizationId))
     return NextResponse.json({ success: false, error: outcome.code, message }, { status: httpStatus })
   }
 

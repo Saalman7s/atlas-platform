@@ -2,6 +2,18 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { getTenantName } from '@/lib/organization/tenant-name'
+
+/** نام سازمان جاری برای متن‌های رو به کاربر (کارت‌های سهام، بنر احراز هویت) */
+export async function GET() {
+  const session = await getServerSession(authOptions)
+  if (!session?.user) {
+    return NextResponse.json({ error: 'غیرمجاز' }, { status: 401 })
+  }
+
+  const name = await getTenantName(session.user.organizationId)
+  return NextResponse.json({ success: true, data: { name } })
+}
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions)

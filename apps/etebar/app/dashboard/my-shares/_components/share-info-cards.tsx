@@ -1,8 +1,11 @@
+'use client'
+
 // Source: پترن ~/projects/shaback/frontend/.../highlighted-posts.tsx — با آیکون‌بج ساده‌ی خودِ این اپ به‌جای HexagonBadge
 import { Fragment } from 'react'
 import { KeenIcon } from '@atlas/ui'
 import { Card, CardContent } from '@atlas/ui'
 import { SHARE_ABSOLUTE_MAX } from '@/lib/utils/shares'
+import { useTenantName } from '@/hooks/use-tenant-name'
 
 interface InfoItem {
   icon: string
@@ -10,27 +13,31 @@ interface InfoItem {
   summary: string
 }
 
-const items: InfoItem[] = [
-  {
-    icon: 'calculator',
-    title: 'سقف مجاز خرید',
-    summary: `طبق تصمیم هیئت‌مدیره، هر عضو می‌تواند سهام خود را تا سقف ${SHARE_ABSOLUTE_MAX} سهم افزایش دهد.`,
-  },
-  {
-    icon: 'shield-tick',
-    title: 'پرداخت آنلاین امن',
-    summary: 'خرید سهم از طریق درگاه پرداخت آنلاین (زیبال) انجام می‌شود. برای سهامداران فعلی، سهام بلافاصله پس از پرداخت موفق به‌روز می‌شود.',
-  },
-  {
-    // خرید اول سهامدار جدید بعد از پرداخت به تأیید واحد تعاون می‌رود و همان‌جا شمارهٔ عضویت
-    // می‌گیرد (SHAREHOLDER_REGISTER.md §۶) — تخصیص دستی «سهام اولیه» توسط مدیریت منسوخ شده
-    icon: 'information-2',
-    title: 'تأیید عضویت برای عضو جدید',
-    summary: 'اگر تا امروز سهامدار نبوده‌اید، اولین خرید شما پس از پرداخت برای تأیید عضویت به واحد تعاون می‌رود؛ بعد از تأیید، شمارهٔ عضویت صادر و سهام به موجودی شما اضافه می‌شود.',
-  },
-]
+function buildItems(org: string): InfoItem[] {
+  return [
+    {
+      icon: 'calculator',
+      title: 'سقف مجاز خرید',
+      summary: `طبق تصمیم هیئت‌مدیره، هر عضو می‌تواند سهام خود را تا سقف ${SHARE_ABSOLUTE_MAX} سهم افزایش دهد.`,
+    },
+    {
+      icon: 'shield-tick',
+      title: 'پرداخت آنلاین امن',
+      summary: 'خرید سهم از طریق درگاه پرداخت آنلاین (زیبال) انجام می‌شود. برای سهامداران فعلی، سهام بلافاصله پس از پرداخت موفق به‌روز می‌شود.',
+    },
+    {
+      // خرید اول سهامدار جدید بعد از پرداخت به تأیید شرکت تعاونی می‌رود و همان‌جا شمارهٔ عضویت
+      // می‌گیرد (SHAREHOLDER_REGISTER.md §۶) — تخصیص دستی «سهام اولیه» توسط مدیریت منسوخ شده
+      icon: 'information-2',
+      title: 'تأیید عضویت برای عضو جدید',
+      summary: `اگر تا امروز سهامدار نبوده‌اید، اولین خرید شما پس از پرداخت برای تأیید عضویت به ${org} می‌رود؛ بعد از تأیید، شمارهٔ عضویت صادر و سهام به موجودی شما اضافه می‌شود.`,
+    },
+  ]
+}
 
 export function ShareInfoCards() {
+  const items = buildItems(useTenantName())
+
   return (
     <Card>
       <CardContent className="py-8 flex flex-col gap-5 lg:gap-7.5">

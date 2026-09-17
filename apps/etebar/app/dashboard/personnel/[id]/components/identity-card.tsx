@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFoo
 import { Textarea } from '@atlas/ui'
 import { toJalaliDateTime } from '@atlas/persian-date'
 import { useTranslation } from '@/hooks/useTranslation'
+import { useTenantName } from '@/hooks/use-tenant-name'
 import { IdentityBadge } from '../../_components/identity-badge'
 import type { IdentitySnapshotPersonnel, IdentityStatus } from '@/lib/identity/status'
 
@@ -49,6 +50,7 @@ interface Props {
 
 export function IdentityCard({ personnel: p }: Props) {
   const { t } = useTranslation()
+  const org = useTenantName()
   const qc = useQueryClient()
   const [showReject, setShowReject] = useState(false)
   const [note, setNote] = useState('')
@@ -138,7 +140,7 @@ export function IdentityCard({ personnel: p }: Props) {
 
         {status === 'NEEDS_REVIEW' && (
           <div className="rounded-lg border border-warning/30 bg-warning/5 p-3 space-y-3" data-testid="identity-needs-review-panel">
-            <p className="text-sm text-warning">{t('identity.card.needsReviewNote')}</p>
+            <p className="text-sm text-warning">{t('identity.card.needsReviewNote', { org })}</p>
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div>
                 <p className="text-muted-foreground text-xs mb-1">{t('identity.card.compareRecordName')}</p>

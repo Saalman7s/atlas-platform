@@ -7,7 +7,8 @@ import { requestZibalPayment } from '@/lib/zibal'
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
 import { requiredPurchaseQuantity } from '@/lib/personnel/share-purchase-rules'
 import { verifyPersonnel } from '@/lib/identity/verify-personnel'
-import { SHARE_ELIGIBILITY_MESSAGES } from '@/lib/personnel/share-eligibility-messages'
+import { shareEligibilityMessage } from '@/lib/personnel/share-eligibility-messages'
+import { getTenantName } from '@/lib/organization/tenant-name'
 import { applyVerifiedIdentity } from '@/lib/identity/apply-verification-db'
 
 // SHAREHOLDER_REGISTER.md §۶: خرید جدید تا «ثبت عودت وجه» (REJECTED → REFUNDED) بسته می‌ماند —
@@ -95,7 +96,11 @@ export async function POST(req: NextRequest) {
 
   if (!eligibility.ok) {
     return NextResponse.json(
-      { success: false, error: eligibility.reason, message: SHARE_ELIGIBILITY_MESSAGES[eligibility.reason] },
+      {
+        success: false,
+        error: eligibility.reason,
+        message: shareEligibilityMessage(eligibility.reason, await getTenantName(personnel.organizationId)),
+      },
       { status: 403 },
     )
   }

@@ -7,6 +7,7 @@ import { getIdentityModeRegistration } from '@/lib/identity/settings'
 import { isIdentityCurrent, isMobileCurrent } from '@/lib/identity/status'
 import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { identityOutcomeMessage } from '@/lib/identity/messages'
+import { getTenantName } from '@/lib/organization/tenant-name'
 
 /**
  * POST /api/auth/personnel/verify
@@ -86,7 +87,7 @@ export async function POST(req: NextRequest) {
       if (outcome.code === 'NAME_MISMATCH') {
         await db.personnel.update({ where: { id: personnel.id }, data: { identityReviewStatus: 'NEEDS_REVIEW' } })
       }
-      const { message, httpStatus } = identityOutcomeMessage(outcome)
+      const { message, httpStatus } = identityOutcomeMessage(outcome, await getTenantName(personnel.organizationId))
       return NextResponse.json({ success: false, error: outcome.code, message }, { status: httpStatus })
     }
   }

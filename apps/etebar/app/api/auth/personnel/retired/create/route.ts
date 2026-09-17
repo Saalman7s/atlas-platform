@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
     identityVerified = outcome.code === 'VERIFIED'
 
     if (mode === 'enforce' && !identityVerified) {
-      const { message, httpStatus } = identityOutcomeMessage(outcome)
+      const { message, httpStatus } = identityOutcomeMessage(outcome, organization.name)
       return NextResponse.json({ success: false, error: outcome.code, message }, { status: httpStatus })
     }
   }

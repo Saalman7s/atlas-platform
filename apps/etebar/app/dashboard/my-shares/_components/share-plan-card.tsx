@@ -11,6 +11,7 @@ import { Alert, AlertDescription, AlertIcon } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { formatNumber } from '@/lib/utils/format'
 import { useTranslation } from '@/hooks/useTranslation'
+import { useTenantName } from '@/hooks/use-tenant-name'
 import { BuySharesDialog } from './buy-shares-dialog'
 import type { ShareEligibilityReason } from '@/lib/personnel/share-eligibility'
 
@@ -38,6 +39,7 @@ interface SharePlanCardProps {
 
 export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
   const { t } = useTranslation()
+  const org = useTenantName()
   const [showBuy, setShowBuy] = useState(false)
 
   const eligibility = share?.shareEligibility
@@ -76,7 +78,7 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
                 <p className="text-sm text-secondary-foreground">
                   {isShareholder
                     ? t('shares.planCard.descriptionActive')
-                    : t('shares.planCard.descriptionInactive')}
+                    : t('shares.planCard.descriptionInactive', { org })}
                 </p>
               </div>
               {!readOnly && (
@@ -101,7 +103,7 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
               >
                 <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
                 <AlertDescription>
-                  {openPurchase.status === 'AWAITING_APPROVAL' && t('shares.purchaseStatus.awaitingApproval')}
+                  {openPurchase.status === 'AWAITING_APPROVAL' && t('shares.purchaseStatus.awaitingApproval', { org })}
                   {openPurchase.status === 'REJECTED' && t('shares.purchaseStatus.rejected', { reason: openPurchase.rejectReason ?? '—' })}
                   {openPurchase.status === 'REFUNDED' && t('shares.purchaseStatus.refunded', { ref: openPurchase.refundReference ?? '—' })}
                 </AlertDescription>

@@ -4,6 +4,7 @@ import { clientIp, jsonError, requireSession } from '@/lib/api-helpers'
 import { identitySelfVerifySchema } from '@/lib/validations/personnel-auth'
 import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { identityOutcomeMessage } from '@/lib/identity/messages'
+import { getTenantName } from '@/lib/organization/tenant-name'
 import { isIdentityCurrent, isMobileCurrent } from '@/lib/identity/status'
 import { applyVerifiedIdentity } from '@/lib/identity/apply-verification-db'
 
@@ -72,7 +73,7 @@ export async function POST(req: NextRequest) {
 
   // ثبت احوال هم موفق نبود — همان رفتار قبل، خطای کامل برگردان
   if (outcome.identityCheck.status !== 'VERIFIED') {
-    const { message, httpStatus } = identityOutcomeMessage(outcome)
+    const { message, httpStatus } = identityOutcomeMessage(outcome, await getTenantName(personnel.organizationId))
     return NextResponse.json({ success: false, error: outcome.code, message }, { status: httpStatus })
   }
 
