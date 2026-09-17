@@ -130,7 +130,7 @@ export async function GET(req: NextRequest) {
     await notifyAdmins(
       purchase.share.organizationId,
       'درخواست عضویت جدید در انتظار تأیید',
-      'یک پرداخت خرید سهم سهامدار جدید موفق بود و در انتظار تأیید واحد تعاون است.',
+      'یک پرداخت خرید سهم سهامدار جدید موفق بود و در انتظار تأیید است؛ از تب «در انتظار تأیید» بررسی کنید.',
     )
   }
   if (outcome === 'IGNORED') return NextResponse.redirect(failUrl)

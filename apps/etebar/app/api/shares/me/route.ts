@@ -5,7 +5,8 @@ import { SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shar
 import { getMissingProfileFields, isProfileComplete } from '@/lib/utils/personnel-profile'
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
 import { requiredPurchaseQuantity } from '@/lib/personnel/share-purchase-rules'
-import { SHARE_ELIGIBILITY_MESSAGES } from '@/lib/personnel/share-eligibility-messages'
+import { shareEligibilityMessage } from '@/lib/personnel/share-eligibility-messages'
+import { getTenantName } from '@/lib/organization/tenant-name'
 import { getIdentityProblems } from '@/lib/identity/identity-problems'
 import { getLastCheckOutcomes } from '@/lib/identity/last-check-outcomes'
 
@@ -38,6 +39,7 @@ export async function GET() {
   const requiredQuantity = requiredPurchaseQuantity(quantity, hasOpenPurchase)
   const eligibility = await getShareEligibility(personnel)
   const lastOutcomes = await getLastCheckOutcomes(personnel.id)
+  const tenantName = await getTenantName(personnel.organizationId)
   // آخرین خرید «باز»ی که هنوز نتیجه‌اش دیده نشده — کارت وضعیت پنل خود فرد (§۶)
   const latestOpenPurchase = (share?.purchases ?? [])
     .filter((p) => p.quantity > 0 && (p.status === 'AWAITING_APPROVAL' || p.status === 'REJECTED' || p.status === 'REFUNDED'))
@@ -58,7 +60,7 @@ export async function GET() {
       missingProfileFields: getMissingProfileFields(personnel),
       shareEligibility: eligibility.ok
         ? { ok: true as const }
-        : { ok: false as const, reason: eligibility.reason, message: SHARE_ELIGIBILITY_MESSAGES[eligibility.reason] },
+        : { ok: false as const, reason: eligibility.reason, message: shareEligibilityMessage(eligibility.reason, tenantName) },
       // SHAREHOLDER_REGISTER.md §۵.۲: بنر مشکلات پروفایل/احراز — برای هر سهامدار حتی بدون نیاز به خرید
       identityProblems: getIdentityProblems({ ...personnel, ...lastOutcomes }),
       // §۶: کارت وضعیت خرید («در انتظار تأیید» / «رد شد: علت» / «وجه بازگشت داده شد»)

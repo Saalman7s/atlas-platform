@@ -167,7 +167,7 @@
       "MOBILE_NOT_OWNED": "This mobile number is not registered under the given national code. Please use a SIM card registered in your own name.",
       "IDENTITY_NOT_MATCHED": "The national code and date of birth do not match civil registry records.",
       "IDENTITY_DECEASED": "Identity verification is not possible for this national code.",
-      "NAME_MISMATCH": "The name on file does not match the civil registry; your request was sent to the cooperative unit for review.",
+      "NAME_MISMATCH": "The name on file does not match the civil registry; your request was sent to {{org}} for review.",
       "RATE_LIMITED": "Too many attempts — please try again tomorrow.",
       "SERVICE_UNAVAILABLE": "The verification service is temporarily unavailable; please try again in a few minutes.",
       "GENERIC": "Identity verification failed — please try again"
@@ -191,7 +191,7 @@
       "verifySuccess": "Identity verified successfully",
       "reVerifyButton": "Re-verify",
       "alreadyVerifiedTooltip": "Already verified",
-      "needsReviewNote": "The recorded name does not match the civil registry; awaiting review by the cooperative unit.",
+      "needsReviewNote": "The recorded name does not match the civil registry; awaiting review by {{org}}.",
       "compareRecordName": "Record name",
       "compareRegistryName": "Registry name",
       "registryNameLabel": "Raw registry name",
@@ -434,7 +434,7 @@
       "membershipNumber": "Membership No."
     },
     "purchaseStatus": {
-      "awaitingApproval": "Paid — awaiting cooperative approval",
+      "awaitingApproval": "Paid — awaiting approval by {{org}}",
       "rejected": "Rejected: {{reason}} — refund pending",
       "refunded": "Refunded (reference: {{ref}})"
     },
@@ -559,7 +559,7 @@
       "badgeActive": "Active member",
       "badgeInactive": "Not a member",
       "descriptionActive": "You are a cooperative member and can buy more shares up to the allowed cap.",
-      "descriptionInactive": "To join the cooperative, make your first share purchase; once the cooperative office approves it, your membership number is issued and the shares are added to your balance.",
+      "descriptionInactive": "To join the cooperative, make your first share purchase; once {{org}} approves it, your membership number is issued and the shares are added to your balance.",
       "buyButton": "Buy shares",
       "currentQuantityLabel": "Current share count",
       "approxValueLabel": "Approximate share value",

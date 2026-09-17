@@ -75,7 +75,7 @@ function baseRow(index: number, personnel: CooperativeExportPersonnel, share: Co
     registryFirstName: personnel.registryFirstName ?? '',
     registryLastName: personnel.registryLastName ?? '',
     registryFatherName: personnel.registryFatherName ?? '',
-    // جلالی با ارقام لاتین (تاریخ تهران) — مثل «ت ت»؛ ISO برای واحد تعاون خوانا نیست
+    // جلالی با ارقام لاتین (تاریخ تهران) — مثل «ت ت»؛ ISO برای اتاق تعاون خوانا نیست
     verifiedAt: personnel.identityVerifiedAt ? toJalaliBirthDate(new Date(personnel.identityVerifiedAt)) : '',
   }
 }

@@ -11,6 +11,7 @@ import { KeenIcon } from '@atlas/ui'
 import { toJalaliDateTime } from '@atlas/persian-date'
 import { toJalaliBirthDate } from '@atlas/kyc/utils'
 import { useTranslation } from '@/hooks/useTranslation'
+import { useTenantName } from '@/hooks/use-tenant-name'
 import { IdentityBadge } from '@/app/dashboard/personnel/_components/identity-badge'
 import type { IdentityStatus } from '@/lib/identity/status'
 
@@ -26,6 +27,7 @@ interface Props {
 
 export function IdentityVerificationCard({ identityStatus, identityVerifiedAt, nationalCode, birthDate, mobile, onVerified }: Props) {
   const { t } = useTranslation()
+  const org = useTenantName()
   const [consent, setConsent] = useState(false)
 
   const verify = useMutation({
@@ -64,7 +66,7 @@ export function IdentityVerificationCard({ identityStatus, identityVerifiedAt, n
       <CardContent className="space-y-3">
         {identityStatus === 'NEEDS_REVIEW' && (
           <p className="text-sm text-warning" data-testid="identity-needs-review-note">
-            {t('identity.card.needsReviewNote')}
+            {t('identity.card.needsReviewNote', { org })}
           </p>
         )}
         {identityStatus === 'VERIFIED' && (

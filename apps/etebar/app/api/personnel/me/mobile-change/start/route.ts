@@ -6,6 +6,7 @@ import { sendOTP } from '@/lib/otp'
 import { isIdentityCurrent } from '@/lib/identity/status'
 import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { identityOutcomeMessage } from '@/lib/identity/messages'
+import { getTenantName } from '@/lib/organization/tenant-name'
 
 const MAX_ATTEMPTS_PER_DAY = 3
 
@@ -65,7 +66,7 @@ export async function POST(req: NextRequest) {
   })
 
   if (outcome.code !== 'VERIFIED') {
-    const { message, httpStatus } = identityOutcomeMessage(outcome)
+    const { message, httpStatus } = identityOutcomeMessage(outcome, await getTenantName(personnel.organizationId))
     return NextResponse.json({ success: false, error: outcome.code, message }, { status: httpStatus })
   }
 
