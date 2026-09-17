@@ -13,15 +13,17 @@ import { ShareInfoCards } from './_components/share-info-cards'
 import { PaymentResultDialog } from './_components/payment-result-dialog'
 import { IdentityProblemsBanner, type IdentityProblem } from '@/components/shared/identity-problems-banner'
 import type { ShareEligibilityReason } from '@/lib/personnel/share-eligibility'
+import type { PurchaseQuantityRule } from '@/lib/personnel/share-purchase-rules'
 
 interface ShareData {
   personnelId: string
   quantity: number
   unitPrice: number
   issuanceFee: number
+  maxQuantity: number
   totalValue: string
-  // مقدار اجباری خرید بعدی؛ null = خرید جدید مجاز نیست (خرید باز یا سقف ۲۰ سهم) — SHAREHOLDER_REGISTER.md §۴
-  requiredPurchaseQuantity: number | null
+  // قاعدهٔ خرید بعدی — BLOCKED/EXACT/RANGE — SHAREHOLDER_REGISTER.md §۴
+  purchaseRule: PurchaseQuantityRule
   profileComplete: boolean
   missingProfileFields: string[]
   shareEligibility: { ok: true } | { ok: false; reason: ShareEligibilityReason; message: string }
@@ -83,7 +85,7 @@ export default function MySharesPage() {
             </div>
             <div className="xl:col-span-1">
               <div className="flex flex-col gap-5 lg:gap-7.5">
-                <ShareInfoCards />
+                <ShareInfoCards maxQuantity={share?.maxQuantity} />
               </div>
             </div>
           </div>

@@ -15,7 +15,17 @@ interface SettingItem {
   label: string
 }
 
-export function CreditSettingsForm({ items }: { items: SettingItem[] }) {
+interface CreditSettingsFormProps {
+  items: SettingItem[]
+  title?: string
+  description?: string
+}
+
+export function CreditSettingsForm({
+  items,
+  title = 'اعتبارات و اقساط',
+  description = 'پارامترهای مالی مربوط به اعتبارها و اقساط را مطابق سیاست سازمان تنظیم کنید.',
+}: CreditSettingsFormProps) {
   const update = useUpdateSystemSettings()
   const defaultValues = useMemo(
     () => items.reduce<Record<string, string>>((acc, item) => ({ ...acc, [item.key]: item.value }), {}),
@@ -32,8 +42,8 @@ export function CreditSettingsForm({ items }: { items: SettingItem[] }) {
       <form onSubmit={form.handleSubmit(onSubmit)}>
         <Card className="min-w-full">
           <CardHeader>
-            <CardTitle>اعتبارات و اقساط</CardTitle>
-            <p className="text-sm text-muted-foreground">پارامترهای مالی مربوط به اعتبارها و اقساط را مطابق سیاست سازمان تنظیم کنید.</p>
+            <CardTitle>{title}</CardTitle>
+            <p className="text-sm text-muted-foreground">{description}</p>
           </CardHeader>
           <CardContent className="kt-scrollable-x-auto pb-3 p-0">
             <Table className="align-middle text-sm text-muted-foreground">

@@ -13,6 +13,7 @@ interface ShareData {
   quantity: number;
   unitPrice: number;
   issuanceFee: number;
+  maxQuantity: number;
   totalValue: string;
   maxPurchasable: number;
   profileComplete: boolean;
@@ -55,7 +56,14 @@ export default function PersonnelSharesPage() {
   return (
     <div className="flex flex-col gap-5 lg:gap-7.5">
       <SharePlanCard
-        share={share ? { ...share, requiredPurchaseQuantity: share.maxPurchasable } : undefined}
+        share={
+          share
+            ? {
+                ...share,
+                purchaseRule: share.maxPurchasable > 0 ? { kind: 'EXACT', quantity: share.maxPurchasable } : { kind: 'BLOCKED' },
+              }
+            : undefined
+        }
         readOnly
       />
       <SharePurchaseHistory purchases={share?.purchases ?? []} />

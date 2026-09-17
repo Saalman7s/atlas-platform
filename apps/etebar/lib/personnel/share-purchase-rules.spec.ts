@@ -1,29 +1,73 @@
 import { describe, expect, it } from 'vitest'
-import { requiredPurchaseQuantity } from './share-purchase-rules'
+import { purchaseQuantityRule, remainingPurchasable } from './share-purchase-rules'
 
-describe('requiredPurchaseQuantity — سقف اجباری ۲۰ سهم (SHAREHOLDER_REGISTER.md §۴/۹)', () => {
-  it('موجودی ۰ بدون خرید باز → دقیقاً ۲۰', () => {
-    expect(requiredPurchaseQuantity(0, false)).toBe(20)
+describe('purchaseQuantityRule — min/max پویا (SHAREHOLDER_REGISTER.md §۴)', () => {
+  describe('min === max === 20 (پیش‌فرض — باید دقیقاً رفتار قدیم requiredPurchaseQuantity را بدهد)', () => {
+    const limits = { minQuantity: 20, maxQuantity: 20 }
+
+    it('موجودی ۰ بدون خرید باز → EXACT(20)', () => {
+      expect(purchaseQuantityRule(0, false, limits)).toEqual({ kind: 'EXACT', quantity: 20 })
+    })
+
+    it('موجودی ۱۰ → EXACT(10)', () => {
+      expect(purchaseQuantityRule(10, false, limits)).toEqual({ kind: 'EXACT', quantity: 10 })
+    })
+
+    it('موجودی ۱۹ → EXACT(1)', () => {
+      expect(purchaseQuantityRule(19, false, limits)).toEqual({ kind: 'EXACT', quantity: 1 })
+    })
+
+    it('موجودی ۲۰ → BLOCKED (سقف رسیده)', () => {
+      expect(purchaseQuantityRule(20, false, limits)).toEqual({ kind: 'BLOCKED' })
+    })
+
+    it('موجودی ۲۵ (نباید رخ دهد ولی تابع باید امن بماند) → BLOCKED', () => {
+      expect(purchaseQuantityRule(25, false, limits)).toEqual({ kind: 'BLOCKED' })
+    })
+
+    it('خرید باز → BLOCKED حتی با موجودی کم', () => {
+      expect(purchaseQuantityRule(0, true, limits)).toEqual({ kind: 'BLOCKED' })
+      expect(purchaseQuantityRule(18, true, limits)).toEqual({ kind: 'BLOCKED' })
+    })
   })
 
-  it('موجودی ۱۰ → دقیقاً ۱۰', () => {
-    expect(requiredPurchaseQuantity(10, false)).toBe(10)
-  })
+  describe('min=20, max=50 (سقف افزایش‌یافته از تنظیمات)', () => {
+    const limits = { minQuantity: 20, maxQuantity: 50 }
 
-  it('موجودی ۱۹ → دقیقاً ۱', () => {
-    expect(requiredPurchaseQuantity(19, false)).toBe(1)
-  })
+    it('زیر حداقل (موجودی ۵) → EXACT اجباری تا حداقل', () => {
+      expect(purchaseQuantityRule(5, false, limits)).toEqual({ kind: 'EXACT', quantity: 15 })
+    })
 
-  it('موجودی ۲۰ → null (سقف رسیده)', () => {
-    expect(requiredPurchaseQuantity(20, false)).toBeNull()
-  })
+    it('دقیقاً روی حداقل (موجودی ۲۰) → RANGE آزاد ۱ تا ۳۰', () => {
+      expect(purchaseQuantityRule(20, false, limits)).toEqual({ kind: 'RANGE', min: 1, max: 30 })
+    })
 
-  it('موجودی ۲۵ (نباید رخ دهد ولی تابع باید امن بماند) → null', () => {
-    expect(requiredPurchaseQuantity(25, false)).toBeNull()
-  })
+    it('بین حداقل و سقف (موجودی ۳۵) → RANGE آزاد ۱ تا ۱۵', () => {
+      expect(purchaseQuantityRule(35, false, limits)).toEqual({ kind: 'RANGE', min: 1, max: 15 })
+    })
 
-  it('خرید باز (PENDING/AWAITING_APPROVAL) → null حتی با موجودی کم', () => {
-    expect(requiredPurchaseQuantity(0, true)).toBeNull()
-    expect(requiredPurchaseQuantity(18, true)).toBeNull()
+    it('دقیقاً روی سقف (موجودی ۵۰) → BLOCKED', () => {
+      expect(purchaseQuantityRule(50, false, limits)).toEqual({ kind: 'BLOCKED' })
+    })
+
+    it('بالای سقف (موجودی ۶۰) → BLOCKED', () => {
+      expect(purchaseQuantityRule(60, false, limits)).toEqual({ kind: 'BLOCKED' })
+    })
+
+    it('خرید باز → BLOCKED حتی در بازهٔ آزاد', () => {
+      expect(purchaseQuantityRule(35, true, limits)).toEqual({ kind: 'BLOCKED' })
+    })
+  })
+})
+
+describe('remainingPurchasable', () => {
+  it('BLOCKED → ۰', () => {
+    expect(remainingPurchasable({ kind: 'BLOCKED' })).toBe(0)
+  })
+  it('EXACT → همان quantity', () => {
+    expect(remainingPurchasable({ kind: 'EXACT', quantity: 7 })).toBe(7)
+  })
+  it('RANGE → همان max', () => {
+    expect(remainingPurchasable({ kind: 'RANGE', min: 1, max: 12 })).toBe(12)
   })
 })

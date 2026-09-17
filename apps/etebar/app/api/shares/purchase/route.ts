@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { clientIp, jsonError, requireSession } from '@/lib/api-helpers'
-import { SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
+import { SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
 import { requestZibalPayment } from '@/lib/zibal'
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
-import { requiredPurchaseQuantity } from '@/lib/personnel/share-purchase-rules'
+import { purchaseQuantityRule } from '@/lib/personnel/share-purchase-rules'
+import { getShareSettings } from '@/lib/shares/share-settings'
 import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { shareEligibilityMessage } from '@/lib/personnel/share-eligibility-messages'
 import { getTenantName } from '@/lib/organization/tenant-name'
@@ -110,6 +111,8 @@ export async function POST(req: NextRequest) {
 
   // مقدار اجباری + قفل خرید هم‌زمان (SHAREHOLDER_REGISTER.md §۴): چک «خرید باز» و ایجاد ردیف‌های
   // PENDING زیر یک قفل مشورتی روی همین پرسنل تا دو درخواست هم‌زمان هر دو رد نشوند یا هر دو رد نشوند.
+  const shareSettings = await getShareSettings()
+
   let purchase: { id: string }
   let feePurchase: { id: string }
   let quantity: number
@@ -132,19 +135,23 @@ export async function POST(req: NextRequest) {
         where: { shareId: shareRecord.id, status: { in: [...OPEN_PURCHASE_STATUSES] } },
       })
 
-      const required = requiredPurchaseQuantity(shareRecord.quantity, !!openPurchase)
-      if (required == null) {
+      const rule = purchaseQuantityRule(shareRecord.quantity, !!openPurchase, shareSettings)
+      if (rule.kind === 'BLOCKED') {
         throw new PurchaseRejected(
           openPurchase?.status === 'REJECTED'
             ? 'درخواست قبلی شما رد شده و در انتظار عودت وجه است؛ پس از عودت وجه می‌توانید دوباره خرید کنید'
             : openPurchase
               ? 'یک درخواست خرید سهم دیگر برای شما در حال پردازش است'
-              : 'شما به سقف ۲۰ سهم رسیده‌اید',
+              : `شما به سقف ${shareSettings.maxQuantity} سهم رسیده‌اید`,
         )
       }
-      if (parsed.data.quantity !== required) {
-        throw new PurchaseRejected(`باید دقیقاً ${required} سهم بخرید`)
+      if (rule.kind === 'EXACT' && parsed.data.quantity !== rule.quantity) {
+        throw new PurchaseRejected(`باید دقیقاً ${rule.quantity} سهم بخرید`)
       }
+      if (rule.kind === 'RANGE' && (parsed.data.quantity < rule.min || parsed.data.quantity > rule.max)) {
+        throw new PurchaseRejected(`تعداد سهم باید بین ${rule.min} تا ${rule.max} باشد`)
+      }
+      const required = parsed.data.quantity
 
       const sharesAmount = required * SHARE_UNIT_PRICE_RIAL
 
@@ -167,8 +174,8 @@ export async function POST(req: NextRequest) {
           shareId: shareRecord.id,
           quantity: 0,
           unitPrice: 0,
-          feeAmount: SHARE_ISSUANCE_FEE_RIAL,
-          totalAmount: SHARE_ISSUANCE_FEE_RIAL,
+          feeAmount: shareSettings.issuanceFee,
+          totalAmount: shareSettings.issuanceFee,
           status: 'PENDING',
           paymentMethod: 'ZIBAL',
         },
@@ -184,7 +191,7 @@ export async function POST(req: NextRequest) {
     throw error
   }
 
-  const totalAmount = quantity * SHARE_UNIT_PRICE_RIAL + SHARE_ISSUANCE_FEE_RIAL
+  const totalAmount = quantity * SHARE_UNIT_PRICE_RIAL + shareSettings.issuanceFee
 
   const callbackUrl = `${process.env.NEXTAUTH_URL ?? ''}/api/shares/payment-callback`
   const zibalResult = await requestZibalPayment({

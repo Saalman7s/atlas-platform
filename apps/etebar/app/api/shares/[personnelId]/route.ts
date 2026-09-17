@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
-import { getMaxPurchasableShares, setShareQuantity, SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
+import { getMaxPurchasableShares, setShareQuantity, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
+import { getShareSettings } from '@/lib/shares/share-settings'
 import { getMissingProfileFields, isProfileComplete } from '@/lib/utils/personnel-profile'
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
@@ -41,7 +42,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ per
   })
 
   const quantity = share?.quantity ?? 0
-  const maxPurchasable = getMaxPurchasableShares(quantity)
+  const shareSettings = await getShareSettings()
+  const maxPurchasable = getMaxPurchasableShares(quantity, shareSettings.maxQuantity)
 
   return NextResponse.json({
     success: true,
@@ -49,7 +51,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ per
       personnelId,
       quantity,
       unitPrice: SHARE_UNIT_PRICE_RIAL,
-      issuanceFee: SHARE_ISSUANCE_FEE_RIAL,
+      issuanceFee: shareSettings.issuanceFee,
+      maxQuantity: shareSettings.maxQuantity,
       totalValue: toDecimalString(quantity * SHARE_UNIT_PRICE_RIAL),
       maxPurchasable,
       profileComplete: isProfileComplete(personnel),

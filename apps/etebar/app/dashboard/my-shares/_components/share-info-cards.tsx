@@ -4,7 +4,7 @@
 import { Fragment } from 'react'
 import { KeenIcon } from '@atlas/ui'
 import { Card, CardContent } from '@atlas/ui'
-import { SHARE_ABSOLUTE_MAX } from '@/lib/utils/shares'
+import { DEFAULT_SHARE_MAX_QUANTITY } from '@/lib/utils/shares'
 import { useTenantName } from '@/hooks/use-tenant-name'
 
 interface InfoItem {
@@ -13,12 +13,12 @@ interface InfoItem {
   summary: string
 }
 
-function buildItems(org: string): InfoItem[] {
+function buildItems(org: string, maxQuantity: number): InfoItem[] {
   return [
     {
       icon: 'calculator',
       title: 'سقف مجاز خرید',
-      summary: `طبق تصمیم هیئت‌مدیره، هر عضو می‌تواند سهام خود را تا سقف ${SHARE_ABSOLUTE_MAX} سهم افزایش دهد.`,
+      summary: `طبق تصمیم هیئت‌مدیره، هر عضو می‌تواند سهام خود را تا سقف ${maxQuantity} سهم افزایش دهد.`,
     },
     {
       icon: 'shield-tick',
@@ -35,8 +35,8 @@ function buildItems(org: string): InfoItem[] {
   ]
 }
 
-export function ShareInfoCards() {
-  const items = buildItems(useTenantName())
+export function ShareInfoCards({ maxQuantity = DEFAULT_SHARE_MAX_QUANTITY }: { maxQuantity?: number }) {
+  const items = buildItems(useTenantName(), maxQuantity)
 
   return (
     <Card>
