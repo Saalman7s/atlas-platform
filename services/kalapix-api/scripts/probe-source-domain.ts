@@ -43,30 +43,36 @@ const UA = 'Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130
 const PROBE_TIMEOUT_MS = 12_000;
 
 /**
- * آینهٔ IRANIAN_SITES در services/kalapix-worker/src/fetchers/iranian.ts —
+ * آینهٔ IRANIAN_SITES در services/kalapix-worker/src/fetchers/iranian.ts:29 —
  * عمداً تکرار شده، نه import شده: kalapix-api و kalapix-worker دو سرویس
  * مستقل قابل‌دیپلوی جدا هستند و امروز پکیج مشترک domain-logic ندارند (همان
  * دلیلی که fetchers/iranian-auto-approve.ts's upsertSyncStatusForBarcode
- * برای تکرار enqueueSyncForBarcode مستند کرده). این فقط seed دادهٔ یک‌باره
+ * برای تکرار enqueueSyncForBarcode مستند کرده؛ import مستقیم از
+ * kalapix-worker هم وابستگی چرخه‌ای بین دو سرویس می‌سازد). `platform` اینجا
+ * دقیقاً همان `type` ثبت‌شده در iranian.ts است — این فقط seed دادهٔ یک‌باره
  * برای migration است، نه منطق زنده — بعد از seed شدن، خود جدول
- * source_domains مرجع است، نه این آرایه.
+ * source_domains مرجع است، نه این آرایه. `www.rosheh.com` نه ووکامرس است نه
+ * php_custom (یک SPA لاراول/Inertia — `searchRosheh` در همان فایل)، پس
+ * platform='unknown' برایش می‌ماند.
  */
-const IRANIAN_SITE_DOMAINS = [
-  'wecobox.com',
-  'pardismarkets.ir',
-  'rojashop.com',
-  'www.sababeh.ir',
-  'hanbana.ir',
-  'www.martestan.com',
-  'sabad.online',
-  'shahremanmarket.ir',
-  'www.rosheh.com',
+const IRANIAN_SITE_SEEDS: { domain: string; platform: 'woocommerce' | 'php_custom' | 'unknown' }[] = [
+  { domain: 'wecobox.com', platform: 'woocommerce' },
+  { domain: 'pardismarkets.ir', platform: 'woocommerce' },
+  { domain: 'rojashop.com', platform: 'woocommerce' },
+  { domain: 'www.sababeh.ir', platform: 'woocommerce' },
+  { domain: 'hanbana.ir', platform: 'php_custom' },
+  { domain: 'www.martestan.com', platform: 'php_custom' },
+  { domain: 'sabad.online', platform: 'php_custom' },
+  { domain: 'shahremanmarket.ir', platform: 'php_custom' },
+  { domain: 'www.rosheh.com', platform: 'unknown' },
 ];
 
 /**
  * طبق آمار واقعی product_sources (۱٬۶۳۸ ردیف / نرخ تأیید ۹۹.۲٪ برای wecobox،
- * ۵۶۱ ردیف برای pardismarkets) — این دو مستقیم trusted seed می‌شوند. بقیه
- * هنوز نتیجهٔ اثبات‌شده‌ای در product_sources ندارند، پس probation می‌مانند.
+ * ۵۶۱ ردیف برای pardismarkets) — این دو مستقیم trusted seed می‌شوند و
+ * storeApiOk=true (خودِ همین دادهٔ واقعی اثباتش می‌کند). بقیه هنوز نتیجهٔ
+ * اثبات‌شده‌ای در product_sources ندارند، پس probation و storeApiOk=false
+ * می‌مانند تا پروب واقعی ثابت کند.
  */
 const TRUSTED_SEED_DOMAINS = new Set(['wecobox.com', 'pardismarkets.ir']);
 
@@ -162,26 +168,39 @@ async function upsertProbedDomain(domain: string, result: ProbeResult): Promise<
   console.log(`   ~ ${domain}: platform=${result.platform} storeApiOk=${result.storeApiOk} (رده‌ی اعتماد فعلی: ${existing.trustTier} — دست‌نخورده ماند)`);
 }
 
-/** فقط insert/skip در Postgres — هیچ fetch زنده‌ای انجام نمی‌دهد. */
+/**
+ * فقط insert/update در Postgres — هیچ fetch زنده‌ای انجام نمی‌دهد. Idempotent:
+ * اجرای دوباره `platform`/`storeApiOk` را با IRANIAN_SITE_SEEDS هم‌تراز
+ * می‌کند ولی `hits`/`approved`/`rejected`/`trustTier` ردیف‌های موجود را
+ * دست‌نخورده می‌گذارد (آن‌ها آمار پروب/بازبینی واقعی‌اند، نه seed).
+ */
 async function runSeed(): Promise<void> {
   console.log('\n   🌱 seed از IRANIAN_SITES — بدون fetch زنده\n');
-  for (const domain of IRANIAN_SITE_DOMAINS) {
+  for (const { domain, platform } of IRANIAN_SITE_SEEDS) {
+    const storeApiOk = TRUSTED_SEED_DOMAINS.has(domain);
     const existing = await prisma.sourceDomain.findUnique({ where: { domain } });
+
     if (existing) {
-      console.log(`   = ${domain}: از قبل وجود دارد (trustTier=${existing.trustTier}) — رد شد`);
+      if (existing.platform === platform && existing.storeApiOk === storeApiOk) {
+        console.log(`   = ${domain}: از قبل هم‌تراز است (platform=${platform}, trustTier=${existing.trustTier}) — رد شد`);
+        continue;
+      }
+      await prisma.sourceDomain.update({ where: { domain }, data: { platform, storeApiOk } });
+      console.log(`   ~ ${domain}: platform=${platform} storeApiOk=${storeApiOk} (trustTier=${existing.trustTier} دست‌نخورده ماند)`);
       continue;
     }
+
     const trustTier = TRUSTED_SEED_DOMAINS.has(domain) ? 'trusted' : 'probation';
     await prisma.sourceDomain.create({
       data: {
         domain,
-        platform: 'unknown',
-        storeApiOk: false,
+        platform,
+        storeApiOk,
         trustTier,
         notes: 'seed از IRANIAN_SITES — هنوز probe نشده',
       },
     });
-    console.log(`   + ${domain}: trustTier=${trustTier}`);
+    console.log(`   + ${domain}: platform=${platform} storeApiOk=${storeApiOk} trustTier=${trustTier}`);
   }
 }
 
