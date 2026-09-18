@@ -6,12 +6,17 @@
  *   pnpm --filter @atlas/kalapix-api upload:images
  *
  * رفتار:
- * - رکوردهای images و image_candidates که filepath دارند آپلود می‌شوند.
+ * - رکوردهای images و image_candidates که filepath دارند و storageKey ندارند آپلود می‌شوند.
+ * - filepath سه شکل دارد (نسبی، مطلقِ کانتینر پایتون، مطلقِ هاستِ قدیم) که همه به
+ *   KALAPIX_ARCHIVE_ROOT (پیش‌فرض /home/saeed/projects/بایگانی/kalapix) resolve می‌شوند —
+ *   شرح کامل در docs/kalapix/DECISIONS_PENDING.md بخش ۱.
+ * - با فلگ --retry-missing رکوردهای storageKey='MISSING' هم دوباره تلاش می‌شوند
+ *   (پیش‌فرض این رکوردها رد می‌شوند تا رفتار موجود عوض نشود).
  * - کلید MinIO: {barcode}/{imageId}{ext}
  * - storageKey روی رکورد نوشته می‌شود.
  * - filepath حفظ می‌شود (rollback ممکن باشد).
  * - بکاپ‌های kalapix_output/*.db منتقل نمی‌شوند.
- * - رکوردهایی که storageKey از قبل دارند (idempotent) رد می‌شوند.
+ * - رکوردهایی که storageKey واقعی از قبل دارند (idempotent) همیشه رد می‌شوند.
  */
 
 import { PrismaPg } from '@prisma/adapter-pg'
@@ -19,7 +24,7 @@ import { PrismaClient } from '@prisma/kalapix-client'
 import { S3Service } from '@atlas/s3'
 import { getImageInfo } from '@atlas/images'
 import { createReadStream, existsSync } from 'fs'
-import { extname } from 'path'
+import { extname, join } from 'path'
 import pg from 'pg'
 import 'dotenv/config'
 
@@ -30,10 +35,30 @@ const MINIO_ACCESS_KEY = process.env['MINIO_ACCESS_KEY'] ?? 'minioadmin'
 const MINIO_SECRET_KEY = process.env['MINIO_SECRET_KEY'] ?? 'minioadmin'
 const DB_URL = process.env['KALAPIX_DATABASE_URL']
 const BATCH = 50
+const RETRY_MISSING = process.argv.includes('--retry-missing')
+
+// نگاشت سه شکل filepath به ریشهٔ بایگانی — docs/kalapix/DECISIONS_PENDING.md بخش ۱
+const ARCHIVE_ROOT = process.env['KALAPIX_ARCHIVE_ROOT'] ?? '/home/saeed/projects/بایگانی/kalapix'
+const OLD_HOST_ROOT = '/home/saeed/projects/kalapix'
+const CONTAINER_ROOT = '/data/output'
 
 if (!DB_URL) {
   console.error('خطا: KALAPIX_DATABASE_URL تنظیم نشده است.')
   process.exit(1)
+}
+
+/** سه شکل filepath (نسبی، مطلقِ کانتینر پایتون، مطلقِ هاستِ قدیم) را به مسیر واقعی روی بایگانی resolve می‌کند. */
+function resolveArchivePath(filepath: string): string {
+  if (filepath.startsWith(OLD_HOST_ROOT + '/')) {
+    return join(ARCHIVE_ROOT, filepath.slice(OLD_HOST_ROOT.length + 1))
+  }
+  if (filepath.startsWith(CONTAINER_ROOT + '/')) {
+    return join(ARCHIVE_ROOT, 'kalapix_output', filepath.slice(CONTAINER_ROOT.length + 1))
+  }
+  if (!filepath.startsWith('/')) {
+    return join(ARCHIVE_ROOT, filepath)
+  }
+  return filepath
 }
 
 const pool = new pg.Pool({ connectionString: DB_URL })
@@ -95,7 +120,7 @@ async function processImages(): Promise<{ done: number; missing: number; failed:
       where: {
         id: { gt: lastId },
         filepath: { not: '' },
-        storageKey: '',
+        storageKey: RETRY_MISSING ? { in: ['', 'MISSING'] } : '',
       },
       select: { id: true, filepath: true, barcode: true, filename: true },
       orderBy: { id: 'asc' },
@@ -108,9 +133,10 @@ async function processImages(): Promise<{ done: number; missing: number; failed:
     for (const row of rows) {
       const ext = extname(row.filepath) || extname(row.filename)
       const storageKey = `${row.barcode}/${row.id}${ext}`
+      const resolvedPath = resolveArchivePath(row.filepath)
 
-      if (!existsSync(row.filepath)) {
-        // فایل روی دیسک نیست — sentinel تنظیم کن تا در اجرای بعدی رد شود
+      if (!existsSync(resolvedPath)) {
+        // فایل روی دیسک نیست — sentinel تنظیم کن تا در اجرای بعدی (بدون --retry-missing) رد شود
         await prisma.image.update({ where: { id: row.id }, data: { storageKey: 'MISSING' } })
         missing++
         continue
@@ -118,8 +144,8 @@ async function processImages(): Promise<{ done: number; missing: number; failed:
 
       try {
         let info = { sha256: '', width: 0, height: 0 }
-        try { info = await getImageInfo(row.filepath) } catch { /* فرمت ناسازگار — بدون metadata آپلود می‌شود */ }
-        await uploadFile(row.filepath, storageKey)
+        try { info = await getImageInfo(resolvedPath) } catch { /* فرمت ناسازگار — بدون metadata آپلود می‌شود */ }
+        await uploadFile(resolvedPath, storageKey)
         await prisma.image.update({
           where: { id: row.id },
           data: {
@@ -158,7 +184,7 @@ async function processCandidates(): Promise<{ done: number; missing: number; fai
       where: {
         id: { gt: lastId },
         filepath: { not: '' },
-        storageKey: '',
+        storageKey: RETRY_MISSING ? { in: ['', 'MISSING'] } : '',
       },
       select: { id: true, filepath: true, barcode: true },
       orderBy: { id: 'asc' },
@@ -171,17 +197,18 @@ async function processCandidates(): Promise<{ done: number; missing: number; fai
     for (const row of rows) {
       const ext = extname(row.filepath)
       const storageKey = `candidates/${row.barcode}/${row.id}${ext}`
+      const resolvedPath = resolveArchivePath(row.filepath)
 
-      if (!existsSync(row.filepath)) {
-        // فایل روی دیسک نیست — sentinel تنظیم کن تا در اجرای بعدی رد شود
+      if (!existsSync(resolvedPath)) {
+        // فایل روی دیسک نیست — sentinel تنظیم کن تا در اجرای بعدی (بدون --retry-missing) رد شود
         await prisma.imageCandidate.update({ where: { id: row.id }, data: { storageKey: 'MISSING' } })
         missing++
         continue
       }
 
       try {
-        const info = await getImageInfo(row.filepath)
-        await uploadFile(row.filepath, storageKey)
+        const info = await getImageInfo(resolvedPath)
+        await uploadFile(resolvedPath, storageKey)
         await prisma.imageCandidate.update({
           where: { id: row.id },
           data: {
@@ -207,7 +234,8 @@ async function processCandidates(): Promise<{ done: number; missing: number; fai
 // ---------------------------------------------------------------------------
 
 async function main() {
-  console.log('=== فاز ۲ — انتقال تصاویر به MinIO ===\n')
+  console.log(`=== فاز ۲ — انتقال تصاویر به MinIO${RETRY_MISSING ? ' (--retry-missing)' : ''} ===`)
+  console.log(`ریشهٔ بایگانی: ${ARCHIVE_ROOT}\n`)
 
   // ایجاد باکت (idempotent)
   await s3.ensureBucket(BUCKET)
@@ -221,7 +249,7 @@ async function main() {
   console.log(`image_candidates: آپلود ${candResult.done} | فایل‌ناموجود ${candResult.missing} | خطا ${candResult.failed}`)
 
   if (imgResult.missing + candResult.missing > 0) {
-    console.log(`\nℹ filepath رکوردهای ناموجود پاک شد (داده تمیز ماند).`)
+    console.log(`\nℹ رکوردهای ناموجود storageKey='MISSING' گرفتند (filepath حفظ شد؛ با --retry-missing دوباره قابل تلاش‌اند).`)
   }
 
   if (imgResult.failed + candResult.failed > 0) {
