@@ -8,6 +8,9 @@
 - **چه چیزی ساخته شده؟ (جزئیات فنی)** → [`CHANGELOG.md`](./CHANGELOG.md)
 - **Prisma migrations** → [`../core/DATABASE_MIGRATIONS.md`](../core/DATABASE_MIGRATIONS.md)
 - **بک‌لاگ مدیریت محصول و سئو (فیچر جدید، هنوز پیاده‌سازی نشده)** → [`PRODUCT_SEO_BACKLOG.md`](./PRODUCT_SEO_BACKLOG.md)
+- **چه تصمیمی منتظر سعید است؟** → [`DECISIONS_PENDING.md`](./DECISIONS_PENDING.md)
+- **سه تست پذیرش باقی‌مانده چطور اجرا شوند؟** → [`ACCEPTANCE_TESTS.md`](./ACCEPTANCE_TESTS.md)
+- **چطور نرخ کالاهای دارای تصویر را بالا ببریم؟** → [`IMAGE_COVERAGE_STRATEGY.md`](./IMAGE_COVERAGE_STRATEGY.md)
 
 ## 📁 ساختار مستندات
 
@@ -17,6 +20,9 @@
 | [`ROADMAP.md`](./ROADMAP.md) | وضعیت هر فاز: تکمیل‌شده، در جریان، بعدی |
 | [`MIGRATION_PLAN.md`](./MIGRATION_PLAN.md) | پلن کامل مهاجرت — معماری، نگاشت ماژول‌ها، پاک‌سازی اسکیما، ریسک‌ها |
 | [`CHANGELOG.md`](./CHANGELOG.md) | تاریخچهٔ تغییرات با جزئیات فنی هر فاز |
+| [`DECISIONS_PENDING.md`](./DECISIONS_PENDING.md) | سه تصمیم غیرفنی باز: ۴۳ گیگ بایگانی، پورت ۳۰۱۸، `ENABLE_KALAPIX_WATCHERS` |
+| [`ACCEPTANCE_TESTS.md`](./ACCEPTANCE_TESTS.md) | طرح سه تست پذیرش فاز ۵/۶/۷ + snapshot fixture — پیش‌شرط، دستور، معیار عددی، rollback |
+| [`IMAGE_COVERAGE_STRATEGY.md`](./IMAGE_COVERAGE_STRATEGY.md) | پوشش واقعی تصویر، گلوگاه فهرست دامنه‌ها، طرح کشف خودکار دامنه‌های ووکامرسی، و مسیر کالاهای بین‌المللی |
 | [`CATEGORIZATION_PLAN.md`](./CATEGORIZATION_PLAN.md) | پلن ادامه‌ی دسته‌بندی محصولات — روی اطلس، بعد از حذف کالاپیکس پایتون |
 | [`deployment/ONPREM.md`](./deployment/ONPREM.md) | دیپلوی روی سرور on-prem تعاونی — سرویس‌ها، پورت‌ها، قیدهای امنیتی |
 | [`PHASE0_PROMPT.md`](./PHASE0_PROMPT.md) | پرامپت راه‌اندازی فاز ۰ (مرجع) |
@@ -24,4 +30,4 @@
 
 ---
 
-**آخرین به‌روزرسانی:** ۱۴۰۵/۰۶/۱۲
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۶/۲۶
