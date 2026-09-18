@@ -7,6 +7,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -18,6 +19,7 @@ import { TestConnectionDto } from './dto/test-connection.dto';
 import { ImageFetchDto } from './dto/image-fetch.dto';
 import { LimitDto } from './dto/limit-query.dto';
 import { SyncSiteDto } from './dto/sync-site.dto';
+import { SyncPreviewQueryDto } from './dto/sync-preview-query.dto';
 
 type UploadedImageFile = { buffer: Buffer; mimetype: string; originalname: string };
 
@@ -63,6 +65,11 @@ export class SitesController {
   @Post(':id/sync')
   async sync(@Param('id', ParseIntPipe) id: number, @Body() dto: SyncSiteDto) {
     return this.sitesService.enqueueSiteSync(id, dto);
+  }
+
+  @Get(':id/sync/preview')
+  async syncPreview(@Param('id', ParseIntPipe) id: number, @Query() dto: SyncPreviewQueryDto) {
+    return this.sitesService.previewSiteSync(id, dto);
   }
 
   @Post(':id/sync/outdated')

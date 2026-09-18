@@ -9,8 +9,17 @@ import { TestConnectionDto } from './dto/test-connection.dto';
 import { ImageFetchDto } from './dto/image-fetch.dto';
 import { LimitDto } from './dto/limit-query.dto';
 import { SyncSiteDto } from './dto/sync-site.dto';
+import { SyncPreviewQueryDto } from './dto/sync-preview-query.dto';
 import { decryptSecret, encryptSecret, toSitePublic } from './site-credentials.util';
 import { importStoreExcel } from './import-store-excel';
+
+// Mirrors services/kalapix-worker/src/sync/sync-site-core.ts's
+// NEEDS_SYNC_STATUSES exactly (kept in sync by hand — kalapix-api and
+// kalapix-worker are separate deployable services with no shared
+// domain-logic package today, see common/enqueue-sync.ts's own comment on
+// the same tradeoff). Used only to preview a fan-out's size before it runs;
+// the real fan-out decision still lives in the worker.
+const NEEDS_SYNC_STATUSES = new Set(['pending', 'outdated', 'failed', 'timeout']);
 
 const IMAGE_FETCH_JOB_ID = (siteId: number) => `image-fetch-site-${siteId}`;
 const SNAPP_FETCH_JOB_ID = (siteId: number) => `snapp-fetch-site-${siteId}`;
@@ -200,6 +209,44 @@ export class SitesService {
       { jobId: `sync-site-${siteId}-${Date.now()}` },
     );
     return { ok: true, jobId: job.id, queue: QUEUE_SYNC };
+  }
+
+  /**
+   * Read-only dry-run for `enqueueSiteSync`'s full-site path (no
+   * `storeProductIds`) — how many store_products a real fan-out would
+   * queue right now, broken down by their current sync_status, without
+   * touching the queue or WooCommerce. Exists because the ۱۴۰۵/۰۶/۲۷ live
+   * sync on اکسیژن مارکت enqueued 1,868 jobs from one click with zero
+   * warning; the `/sites` sync button now calls this first so the operator
+   * sees the number before committing to it.
+   */
+  async previewSiteSync(
+    siteId: number,
+    dto: SyncPreviewQueryDto = {},
+  ): Promise<{ total: number; toEnqueue: number; skipped: number; byStatus: Record<string, number> }> {
+    await this.getSiteOrThrow(siteId);
+    const slot = dto.slot ?? 1;
+
+    const total = await this.prisma.storeProduct.count({ where: { siteId } });
+    const statusGroups = await this.prisma.syncStatus.groupBy({
+      by: ['status'],
+      where: { siteId, slot },
+      _count: { _all: true },
+    });
+
+    const byStatus: Record<string, number> = {};
+    let withStatus = 0;
+    let toEnqueue = 0;
+    for (const g of statusGroups) {
+      byStatus[g.status] = g._count._all;
+      withStatus += g._count._all;
+      if (NEEDS_SYNC_STATUSES.has(g.status)) toEnqueue += g._count._all;
+    }
+    // No sync_status row yet at all — same as selectStoreProductsToSync's
+    // "no status → needs sync" branch.
+    toEnqueue += total - withStatus;
+
+    return { total, toEnqueue, skipped: total - toEnqueue, byStatus };
   }
 
   /** Port of sync_engine.py's detect_outdated() — marks 'uploaded' rows
