@@ -13,6 +13,7 @@ import {
   Skeleton,
   EmptyState,
   KeenIcon,
+  Container,
 } from '@atlas/ui'
 import { kalapixRequest } from '@/lib/kalapix-client'
 import { ImageZoomDialog } from '@/components/image-zoom-dialog'
@@ -75,7 +76,7 @@ export default function SnappMatchesPage() {
   const isPending = confirmMutation.isPending || rejectMutation.isPending
 
   return (
-    <div className="container-fixed flex flex-col gap-5">
+    <Container className="flex flex-col gap-5">
       <Card>
         <CardHeader>
           <CardHeading>تطبیق‌های اسنپ در انتظار تأیید</CardHeading>
@@ -190,6 +191,6 @@ export default function SnappMatchesPage() {
       </Card>
 
       <ImageZoomDialog src={zoomUrl} onOpenChange={(open) => !open && setZoomUrl(null)} />
-    </div>
+    </Container>
   )
 }

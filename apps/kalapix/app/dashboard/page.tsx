@@ -1,6 +1,6 @@
 'use client'
 
-import { Card, CardContent, CardHeader, CardHeading, CardTable, Badge, Skeleton, EmptyState, Button, KeenIcon } from '@atlas/ui'
+import { Card, CardContent, CardHeader, CardHeading, CardTable, Badge, Skeleton, EmptyState, Button, KeenIcon, Container } from '@atlas/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useStats } from '@/hooks/use-stats'
@@ -55,14 +55,14 @@ export default function DashboardPage() {
 
   if (isError) {
     return (
-      <div className="container-fixed">
+      <Container>
         <EmptyState title="دریافت آمار داشبورد ناموفق بود" description="لطفاً بعداً دوباره تلاش کنید." />
-      </div>
+      </Container>
     )
   }
 
   return (
-    <div className="container-fixed flex flex-col gap-5">
+    <Container className="flex flex-col gap-5">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
         <KpiTile label="کل تصاویر" value={stats?.totalImages} loading={isLoading} />
         <KpiTile label="تصاویر تأییدشده" value={stats?.verifiedImages} loading={isLoading} />
@@ -183,6 +183,6 @@ export default function DashboardPage() {
           </CardTable>
         </Card>
       </div>
-    </div>
+    </Container>
   )
 }
