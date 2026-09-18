@@ -26,7 +26,7 @@ export default async function DashboardPage() {
         <CardContent>
           {user.roleKey ? (
             <p className="text-sm text-muted-foreground">
-              نقش: {ROLE_LABELS[user.roleKey] ?? user.roleKey} · طرح: {user.tier}
+              نقش: {ROLE_LABELS[user.roleKey] ?? user.roleKey} · طرح: {user.planKey}
             </p>
           ) : (
             <p className="text-sm text-muted-foreground">مدیریت پلتفرم — مستقل از هر مؤسسه</p>

@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs'
 import { PrismaPg } from '@prisma/adapter-pg'
-import { PrismaClient, RoleKey, Tier, CaseStatus, CaseType } from '@prisma/vakil-yar-client'
+import { PrismaClient, RoleKey, CaseStatus, CaseType } from '@prisma/vakil-yar-client'
 
 const adapter = new PrismaPg({ connectionString: process.env.VAKIL_YAR_DATABASE_URL })
 const db = new PrismaClient({ adapter })
@@ -44,14 +44,14 @@ async function main() {
     },
   })
 
-  // ── شش ترکیب roleKey × tier (مؤسسه‌ی A) ──────────────────────
-  const combos: { mobile: string; fullName: string; roleKey: RoleKey; tier: Tier }[] = [
-    { mobile: '09120000001', fullName: 'کارآموز پایه', roleKey: RoleKey.TRAINEE, tier: Tier.BASIC },
-    { mobile: '09120000002', fullName: 'کارآموز حرفه‌ای', roleKey: RoleKey.TRAINEE, tier: Tier.PRO },
-    { mobile: '09120000003', fullName: 'وکیل مستقل پایه', roleKey: RoleKey.INDEPENDENT, tier: Tier.BASIC },
-    { mobile: '09120000004', fullName: 'وکیل مستقل حرفه‌ای', roleKey: RoleKey.INDEPENDENT, tier: Tier.PRO },
-    { mobile: '09120000005', fullName: 'سرپرست پایه', roleKey: RoleKey.SUPERVISOR, tier: Tier.BASIC },
-    { mobile: '09120000006', fullName: 'سرپرست حرفه‌ای', roleKey: RoleKey.SUPERVISOR, tier: Tier.PRO },
+  // ── شش ترکیب roleKey × planKey (مؤسسه‌ی A) — طرح چهارم «طلایی» است، نه «حرفه‌ای» ──
+  const combos: { mobile: string; fullName: string; roleKey: RoleKey; planKey: string }[] = [
+    { mobile: '09120000001', fullName: 'کارآموز پایه', roleKey: RoleKey.TRAINEE, planKey: 'trainee-basic' },
+    { mobile: '09120000002', fullName: 'کارآموز طلایی', roleKey: RoleKey.TRAINEE, planKey: 'golden' },
+    { mobile: '09120000003', fullName: 'وکیل مستقل پایه', roleKey: RoleKey.INDEPENDENT, planKey: 'independent-basic' },
+    { mobile: '09120000004', fullName: 'وکیل مستقل طلایی', roleKey: RoleKey.INDEPENDENT, planKey: 'golden' },
+    { mobile: '09120000005', fullName: 'سرپرست پایه', roleKey: RoleKey.SUPERVISOR, planKey: 'supervisor-basic' },
+    { mobile: '09120000006', fullName: 'سرپرست طلایی', roleKey: RoleKey.SUPERVISOR, planKey: 'golden' },
   ]
 
   let supervisorMembershipId = ''
@@ -63,7 +63,7 @@ async function main() {
       data: { userId: user.id, tenantId: tenant.id, roleKey: c.roleKey },
     })
     await db.subscription.create({
-      data: { userId: user.id, tier: c.tier },
+      data: { userId: user.id, planKey: c.planKey },
     })
     if (c.mobile === '09120000005') supervisorMembershipId = membership.id
   }
@@ -75,7 +75,7 @@ async function main() {
   const membershipB = await db.membership.create({
     data: { userId: userB.id, tenantId: tenantB.id, roleKey: RoleKey.SUPERVISOR },
   })
-  await db.subscription.create({ data: { userId: userB.id, tier: Tier.BASIC } })
+  await db.subscription.create({ data: { userId: userB.id, planKey: 'supervisor-basic' } })
 
   // ── داده‌ی نمونه در هر دو مؤسسه — برای تست ۳ endpoint چندمستأجری (S1-C) ─
   const clientA = await db.client.create({
@@ -143,7 +143,7 @@ async function main() {
     data: { userId: superAdminUser.id, role: 'SUPER_ADMIN' },
   })
 
-  console.log('✅ Seed کامل شد — ۶ کاربر مؤسسه‌ی A (roleKey×tier) + ۱ کاربر مؤسسه‌ی B + ۱ مدیر سامانه (09120000000)، رمز عبور 123456')
+  console.log('✅ Seed کامل شد — ۶ کاربر مؤسسه‌ی A (roleKey×planKey) + ۱ کاربر مؤسسه‌ی B + ۱ مدیر سامانه (09120000000)، رمز عبور 123456')
 }
 
 main()

@@ -1,4 +1,4 @@
-import { RoleKey, Tier } from '@prisma/vakil-yar-client'
+import { RoleKey } from '@prisma/vakil-yar-client'
 import 'next-auth'
 import 'next-auth/jwt'
 
@@ -14,7 +14,9 @@ declare module 'next-auth' {
       tenantId?: string
       membershipId?: string
       roleKey?: RoleKey
-      tier?: Tier
+      planKey?: string
+      // محاسبه‌شده در سرور هنگام ورود (lib/auth.ts) — برای گیت همگام سایدبار در کلاینت
+      capabilities?: string[]
       isPlatformAdmin: boolean
       platformRole?: PlatformRole
     }
@@ -27,7 +29,8 @@ declare module 'next-auth' {
     tenantId?: string
     membershipId?: string
     roleKey?: RoleKey
-    tier?: Tier
+    planKey?: string
+    capabilities?: string[]
     isPlatformAdmin: boolean
     platformRole?: PlatformRole
   }
@@ -40,7 +43,8 @@ declare module 'next-auth/jwt' {
     tenantId?: string
     membershipId?: string
     roleKey?: RoleKey
-    tier?: Tier
+    planKey?: string
+    capabilities?: string[]
     isPlatformAdmin?: boolean
     platformRole?: PlatformRole
   }

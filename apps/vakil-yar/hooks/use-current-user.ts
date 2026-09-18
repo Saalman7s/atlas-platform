@@ -11,3 +11,9 @@ export function useCurrentUser() {
     isAuthenticated: status === 'authenticated',
   }
 }
+
+/** چک همگام یک قابلیت روی کلاینت — از session.user.capabilities (lib/auth.ts پرش می‌کند). */
+export function useHasCapability(capability: string): boolean {
+  const { user } = useCurrentUser()
+  return !!user?.capabilities?.includes(capability)
+}

@@ -37,6 +37,7 @@ export function SidebarMenu() {
       path: m.path,
       icon: m.icon,
       roles: m.roles,
+      permissions: m.permissions,
       comingSoon: m.comingSoon,
       expectedSprint: m.expectedSprint,
     })
@@ -82,11 +83,12 @@ export function SidebarMenu() {
     indicator: '',
   }
 
+  // can() سرور/async است (برای STAFF به دیتابیس می‌زند) — اینجا کامپوننت کلاینت است، پس روی
+  // user.capabilities (از سشن، در lib/auth.ts محاسبه‌شده) چک همگام انجام می‌شود، نه can().
   const canSeeItem = (item: MenuItem): boolean => {
-    const hasRoleGate = !!item.roles?.length
-    if (!hasRoleGate) return true
-    // TODO: در S1-C جایگزین با can(user, capability) از lib/auth/capabilities.ts می‌شود
-    return item.roles!.includes(user?.roleKey ?? '')
+    if (item.roles?.length && !item.roles.includes(user?.roleKey ?? '')) return false
+    if (item.permissions?.length && !item.permissions.some((p) => user?.capabilities?.includes(p))) return false
+    return true
   }
 
   const filterByRole = (items: MenuItem[]): MenuItem[] => items.filter(canSeeItem)

@@ -18,11 +18,6 @@ enum RoleKey {
   STAFF       // کارمند غیروکیل — دسترسی از PermissionGrant
 }
 
-enum Tier {
-  BASIC
-  PRO
-}
-
 // ─────────────────────────────────────────────────────────
 // پرونده
 // ─────────────────────────────────────────────────────────
@@ -218,11 +213,13 @@ model PermissionGrant {
   @@unique([membershipId, capability])
 }
 
-// اشتراک به کاربر تعلق می‌گیرد، نه به مؤسسه.
+// اشتراک به کاربر تعلق می‌گیرد، نه به مؤسسه. planKey یک رشته‌ی آزاد است (نه enum) — فهرست
+// طرح‌های معتبر در apps/vakil-yar/lib/auth/plans.ts (@atlas/entitlements) تعریف می‌شود؛
+// افزودن طرح جدید یک تغییر داده در آن فایل است، نه یک migration دیتابیس.
 model Subscription {
   id               String    @id @default(cuid())
   userId           String
-  tier             Tier
+  planKey          String
   startsAt         DateTime  @default(now())
   expiresAt        DateTime?
   // اگر مؤسسه اشتراک را برای عضو خریده باشد (نه خودِ کاربر)

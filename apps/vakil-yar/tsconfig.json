@@ -38,6 +38,9 @@
       "@atlas/config": [
         "../../packages/core/config/index.ts"
       ],
+      "@atlas/entitlements": [
+        "../../packages/core/entitlements/src/index.ts"
+      ],
       "@atlas/ui": [
         "../../packages/core/ui/index.ts"
       ],

@@ -6,7 +6,9 @@ import NextAuth, { type NextAuthOptions, type Session } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
 import type { JWT } from 'next-auth/jwt'
-import { db, RoleKey, Tier } from '@/lib/db'
+import { basePlanForRole, resolveCapabilities } from '@atlas/entitlements'
+import { db, RoleKey } from '@/lib/db'
+import { planModel } from '@/lib/auth/capabilities'
 import { verifyOTP } from '@/lib/otp'
 
 function err(message: string): never {
@@ -22,7 +24,10 @@ type SessionUser = {
   tenantId?: string
   membershipId?: string
   roleKey?: RoleKey
-  tier?: Tier
+  planKey?: string
+  // یک‌بار در سرور (اینجا، هنگام ورود) محاسبه و در سشن کش می‌شود — sidebar-menu.tsx (کلاینت)
+  // بدون async/DB call می‌تواند چک کند. رجوع به بند ۷ spec S1-G («مرز کلاینت/سرور»).
+  capabilities?: string[]
   isPlatformAdmin: boolean
   platformRole?: 'SUPER_ADMIN' | 'ADMIN' | 'SUPPORT'
 }
@@ -44,6 +49,24 @@ async function loadSessionUser(mobile: string): Promise<
   const membership = user.memberships[0]
   if (!membership && !user.platformAdmin) err('این کاربر عضو هیچ مؤسسه‌ای نیست')
   const subscription = user.subscriptions[0]
+  const planKey = membership ? (subscription?.planKey ?? basePlanForRole(planModel, membership.roleKey)) : undefined
+
+  let capabilities: string[] = []
+  if (membership) {
+    if (membership.roleKey === RoleKey.STAFF) {
+      const grants = await db.permissionGrant.findMany({
+        where: { membershipId: membership.id },
+        select: { capability: true },
+      })
+      capabilities = [...resolveCapabilities(planModel, {
+        roleKey: membership.roleKey,
+        planKey: planKey ?? '',
+        customGrants: grants.map((g) => g.capability),
+      })]
+    } else if (planKey) {
+      capabilities = [...resolveCapabilities(planModel, { roleKey: membership.roleKey, planKey })]
+    }
+  }
 
   return {
     active: user.active,
@@ -55,7 +78,8 @@ async function loadSessionUser(mobile: string): Promise<
       tenantId: membership?.tenantId,
       membershipId: membership?.id,
       roleKey: membership?.roleKey,
-      tier: membership ? (subscription?.tier ?? Tier.BASIC) : undefined,
+      planKey,
+      capabilities,
       isPlatformAdmin: !!user.platformAdmin,
       platformRole: user.platformAdmin?.role,
     },
@@ -120,7 +144,8 @@ export const authOptions: NextAuthOptions = {
         token.tenantId = u.tenantId
         token.membershipId = u.membershipId
         token.roleKey = u.roleKey
-        token.tier = u.tier
+        token.planKey = u.planKey
+        token.capabilities = u.capabilities
         token.isPlatformAdmin = u.isPlatformAdmin
         token.platformRole = u.platformRole
       }
@@ -134,7 +159,8 @@ export const authOptions: NextAuthOptions = {
         s.tenantId = token.tenantId as string | undefined
         s.membershipId = token.membershipId as string | undefined
         s.roleKey = token.roleKey as RoleKey | undefined
-        s.tier = token.tier as Tier | undefined
+        s.planKey = token.planKey as string | undefined
+        s.capabilities = token.capabilities as string[] | undefined
         s.isPlatformAdmin = !!token.isPlatformAdmin
         s.platformRole = token.platformRole as SessionUser['platformRole']
       }
