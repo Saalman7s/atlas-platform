@@ -1,6 +1,6 @@
 # دیپلوی KalaPix روی سرور on-premise تعاونی
 
-> **تاریخ:** ۱۴۰۵/۰۶/۰۹ (2026-08-31)
+> **تاریخ اولیه:** ۱۴۰۵/۰۶/۰۹ (2026-08-31)
 > **تغییر مقصد:** پروداکشن کالاپیکس قرار بود روی «بنیاد رشد» برود
 > (`ROADMAP.md` فاز ۸). به تصمیم سعید مقصد به همین سرور تعاونی
 > (`server01-tavonigas`) تغییر کرد — همان سروری که `etebar` و `bazaar` رویش زنده‌اند.
@@ -8,6 +8,19 @@
 > این سند تا پیش از این وجود نداشت: فاز ۸ فقط کد و build ایمیج را پوشش می‌داد و
 > دستور دیپلوی جایی نوشته نشده بود. اسکریپت خودکارش:
 > [`scripts/deploy/deploy-kalapix-onprem.sh`](../../../scripts/deploy/deploy-kalapix-onprem.sh)
+>
+> ⚠️ **alias دسترسی عوض شد.** تا ۱۴۰۵/۰۶/۲۲ دستورهای زیر با `ssh etebar-onprem`
+> نوشته شده بودند؛ آن alias حذف/تغییر نام داد و دیگر resolve نمی‌شود. همه‌جای
+> این سند به‌روز شد: `tavonigas-remote` (پیش‌فرض — از هر شبکه‌ای، از راه تونل
+> وایرگارد) یا `tavonigas-local` (فقط داخل شبکهٔ خودِ تعاونی).
+>
+> ⚠️ **این سند تا ۱۴۰۵/۰۶/۰۹ نوشته شده و طوری می‌خواند که انگار پروداکشن
+> سالم و دیتادار است. نیست.** راستی‌آزمایی مستقیم ۱۴۰۵/۰۶/۲۶ نشان داد
+> دیتابیس، MinIO، و migrationهای auth هیچ‌کدام روی سرور نرفته‌اند — شرح کامل
+> در بخش [«وضعیت واقعی — راستی‌آزمایی ۱۴۰۵/۰۶/۲۶»](#وضعیت-واقعی--راستی‌آزمایی-۱۴۰۵۰۶۲۶)
+> پایین‌تر و در [`DECISIONS_PENDING.md`](../DECISIONS_PENDING.md). بقیهٔ این
+> سند (مراحل، تله‌ها) هنوز فنی درست است — فقط این فرض که «دیتا هم هست» را کنار
+> بگذارید.
 
 ---
 
@@ -30,7 +43,7 @@
 **دسترسی از لپ‌تاپ:**
 
 ```bash
-ssh -L 3018:127.0.0.1:3018 etebar-onprem
+ssh -L 3018:127.0.0.1:3018 tavonigas-remote
 # سپس در مرورگر: http://localhost:3018
 ```
 
@@ -66,15 +79,30 @@ KALAPIX_ADMIN_PASSWORD="<حداقل ۱۲ کاراکتر>" \
   pnpm --filter @atlas/kalapix-api seed:admin
 
 # راه ۲ — از لپ‌تاپ، روی تونل به پستگرس سرور:
-ssh -L 5433:127.0.0.1:5432 etebar-onprem
+ssh -L 5433:127.0.0.1:5432 tavonigas-remote
 KALAPIX_DATABASE_URL="postgresql://<user>:<pass>@localhost:5433/kalapix_db" \
 KALAPIX_ADMIN_EMAIL=... KALAPIX_ADMIN_PASSWORD=... \
   pnpm --filter @atlas/kalapix-api seed:admin
 ```
 
-**برای باز کردن روی شبکه** حالا فقط `ports` را از `127.0.0.1:3018:3000` به
-`3018:3000` تغییر دهید — ولی این هنوز یک تصمیم صریح است، نه پیش‌فرض. پیش از آن
-مطمئن شوید `NEXTAUTH_SECRET` واقعاً عوض شده و رمز ادمین قوی است.
+**❌ منتفی — `1405/06/26`:** «فقط `ports` را از `127.0.0.1:3018:3000` به
+`3018:3000` تغییر دهید» **رد شد.** تصمیم جدید: پورت روی `127.0.0.1` قفل
+می‌ماند برای همیشه، و کالاپیکس با بقیهٔ سرورهای این ماشین یکدست می‌شود — یک
+vhost اختصاصی `kalapix.tavonigas.ir` پشت aaPanel nginx با Let's Encrypt،
+دقیقاً همان الگوی `etebar.tavonigas.ir`:
+
+```
+کاربر → ArvanCloud edge → origin (سرور تعاونی) → aaPanel nginx + Let's Encrypt → 127.0.0.1:3018
+```
+
+⚠️ **نکتهٔ حیاتی:** رکورد DNS ی `*.tavonigas.ir` در **پنل ArvanCloud** تعریف
+شده، نه ایرنیک/registrar. تغییر A-record مستقیم به IP سرور **بی‌اثر است** —
+باید از پنل ArvanCloud مسیر عوض شود. مرجع کامل + چک‌لیست SSL→origin→Automatic:
+[`docs/core/ops/ETEBAR_ONPREM.md`](../../core/ops/ETEBAR_ONPREM.md) (بخش
+«DNS / CDN»). راه‌اندازی این vhost کار «سفر حضوری» است — چک‌لیست پایین‌تر.
+
+تا آن موقع دسترسی همچنان فقط از راه تونل:
+`ssh -L 3018:127.0.0.1:3018 tavonigas-remote`.
 
 ### ۲. `ENABLE_KALAPIX_WATCHERS=false` می‌ماند
 
@@ -86,7 +114,7 @@ KALAPIX_ADMIN_EMAIL=... KALAPIX_ADMIN_PASSWORD=... \
 **این یک تصمیم جدا و صریح است، نه بخشی از دیپلوی روتین.** روشن‌کردنش:
 
 ```bash
-ssh etebar-onprem
+ssh tavonigas-remote
 cd /home/atlas/projects/atlas-platform
 sed -i 's/^ENABLE_KALAPIX_WATCHERS=false/ENABLE_KALAPIX_WATCHERS=true/' .env.production
 docker compose -f docker-compose.prod.yml --env-file .env.production up -d --no-build kalapix-worker
@@ -96,9 +124,12 @@ docker compose -f docker-compose.prod.yml --env-file .env.production up -d --no-
 
 ## وضعیت سرور — بررسی‌شده در ۱۴۰۵/۰۶/۰۹
 
+> ⚠️ این جدول عکس‌فوری ۱۴۰۵/۰۶/۰۹ است (چه چیزی نصب/ساخته شد). برای وضعیت
+> **دیتا و سلامت واقعی** — که از آن زمان تغییری نکرده — بخش پایین‌تر را بخوان.
+
 | مورد | مقدار |
 |---|---|
-| دسترسی | `ssh etebar-onprem` (کاربر `atlas`) |
+| دسترسی | `ssh tavonigas-remote` (کاربر `atlas`) |
 | IP شبکهٔ محلی | `192.168.100.70` |
 | مسیر روی سرور | `/home/atlas/projects/atlas-platform` — **گیت نیست**، فایل‌ها با rsync/scp می‌روند |
 | رجیستری | `registry.aatilis.ir` در دسترس نیست (۵۰۲) — ایمیج‌ها با `docker save \| ssh \| docker load` منتقل می‌شوند |
@@ -204,21 +235,99 @@ recreate شدن آن کانتینر، و `etebar` از همان مینیو بر�
 
 ```bash
 # جدول‌های kalapix_db
-ssh etebar-onprem 'docker exec atlas-postgres-prod psql -U atlas -d kalapix_db -c "\dt"'
+ssh tavonigas-remote 'docker exec atlas-postgres-prod psql -U atlas -d kalapix_db -c "\dt"'
 
 # سلامت API از خود سرور
-ssh etebar-onprem 'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:4020/health'
+ssh tavonigas-remote 'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:4020/health'
 
 # داشبورد از راه تونل
-ssh -L 3018:127.0.0.1:3018 etebar-onprem
+ssh -L 3018:127.0.0.1:3018 tavonigas-remote
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3018/api/health
 
 # ورکر بالا و بدون کرش
-ssh etebar-onprem 'docker logs atlas-kalapix-worker-prod --tail 30'
+ssh tavonigas-remote 'docker logs atlas-kalapix-worker-prod --tail 30'
 
 # etebar و bazaar دست‌نخورده
-ssh etebar-onprem 'docker ps --format "{{.Names}}\t{{.Status}}" | grep -E "etebar|bazaar"'
+ssh tavonigas-remote 'docker ps --format "{{.Names}}\t{{.Status}}" | grep -E "etebar|bazaar"'
 ```
+
+---
+
+## وضعیت واقعی — راستی‌آزمایی ۱۴۰۵/۰۶/۲۶
+
+> 🚨 **پروداکشن کالاپیکس خالی است.** کانتینرها بالا و healthy‌اند، ولی هیچ
+> دیتایی سرو نمی‌شود و کد auth روی سرور نیست. راستی‌آزمایی مستقیم (فقط
+> خواندنی، روی `tavonigas-remote`) در ۱۴۰۵/۰۶/۲۶:
+
+| سنجه | مقدار واقعی |
+|---|---|
+| کانتینرها | `atlas-kalapix-prod`, `atlas-kalapix-api-prod`, `atlas-kalapix-worker-prod` — هر سه `Up 9 days` |
+| ایمیج | `atlas/kalapix:local` — build شده **۱۴۰۵/۰۶/۰۹ (2026-08-31)**، بیات |
+| `kalapix_db` | **۹ مگابایت** — `products`=۰ · `store_products`=۰ · `sites`=۰ · `images`=۰ · `matches`=۰ · `sync_statuses`=۰ |
+| migrationها | فقط ۴ تا، آخری `20260830222025_add_undo_log` |
+| جدول `users` | **وجود ندارد** — migration `20260903230730_add_user_auth` هرگز اعمال نشده |
+| باکت MinIO `kalapix-images` | **وجود ندارد** (فقط `aip-assets`, `invoices`, `personnel`) |
+| دیسک سرور | ۸۹G کل، ۴۱G آزاد |
+
+**یعنی:**
+
+1. دیپلوی ۱۴۰۵/۰۶/۰۹ (بخش‌های بالا) فقط **کد** بود؛ مهاجرت داده هیچ‌وقت جزو
+   دامنه‌اش نبود و انجام نشد.
+2. کار auth ی ۱۴۰۵/۰۶/۱۳ (بالا، «احراز هویت اضافه شد») **روی پروداکشن نیست** —
+   ایمیج مال ۰۸/۳۱ است و جدول `users` وجود ندارد. هر تلاش ورود همان خطای
+   گمراه‌کننده را می‌دهد («رمز اشتباه»، چون `db.user` تعریف‌نشده است).
+3. «پروداکشن روی سرور تعاونی بالاست» فقط دربارهٔ **بالا بودن کانتینرها** درست
+   است، نه دربارهٔ سرو کردن دیتا.
+4. تنها نسخهٔ زندهٔ دادهٔ کالاپیکس، دیتابیس **dev روی لپ‌تاپ** است (۵۶٬۸۱۶
+   `images`، باکت MinIO ۲۲G) — به‌علاوهٔ بایگانی خارجی.
+
+شرح کامل تصمیم‌ها و یافته‌ها: [`DECISIONS_PENDING.md`](../DECISIONS_PENDING.md).
+
+**تصمیم:** کالاپیکس فعلاً روی **dev** کار می‌کند (نه پروداکشن). رساندن پروداکشن
+به کد فعلی + مهاجرت دیتا به «سفر حضوری» موکول شده — چک‌لیست پایین‌تر.
+
+---
+
+## چک‌لیست سفر حضوری — رساندن پروداکشن به وضعیت واقعی
+
+> **چرا موکول شد:** مهاجرت ۲۲ گیگ دادهٔ dev از راه تونل وایرگارد عملی نیست —
+> LAN تعاونی حدود ۶ مگابایت بر ثانیه است (یعنی چیزی حدود یک ساعت، به‌شرط
+> پایداری کامل تونل). وقتی سعید **حضوری** در تعاونی است (روی همان LAN، بدون
+> افت تونل)، این چک‌لیست را به همین ترتیب اجرا کن:
+
+1. **build و انتقال ایمیج‌های جدید.** رجیستری `registry.aatilis.ir` در دسترس
+   نیست، پس مثل قبل ایمیج‌ها روی خودِ سرور build می‌شوند (نه `docker save |
+   ssh | docker load` از لپ‌تاپ) — همان روش
+   [`docs/core/ops/ONPREM_REMOTE_BUILD.md`](../../core/ops/ONPREM_REMOTE_BUILD.md)
+   که برای bazaar/etebar جا افتاده. برای `kalapix-worker` (ایمیج پایهٔ
+   Playwright از `mcr.microsoft.com`) این روش کار نمی‌کند — سرور به آن
+   دسترسی ندارد؛ همان build-روی-لپ‌تاپ + `docker save | ssh | docker load` را
+   با `scripts/deploy/deploy-kalapix-onprem.sh` بزن (الان `SSH_HOST` درستش
+   شده).
+2. **`prisma migrate deploy`** تا اسکیما به `20260903230730_add_user_auth`
+   برسد (و هر migration بعدی که تا آن روز اضافه شده). بدون این، جدول `users`
+   وجود ندارد و auth کار نمی‌کند.
+3. **ساخت باکت MinIO `kalapix-images`** — الان اصلاً وجود ندارد.
+4. **مهاجرت دادهٔ ۲۲ گیگ از dev.** دیسک سرور فقط **۴۱G آزاد** دارد، پس انتقال
+   مستقیم کل باکت MinIO دِو (۲۲G) ریسکی است — قبل از هر انتقالی `df -h /`
+   دوباره چک شود. گزینه‌های انتقال (روی خودِ LAN تعاونی، نه تونل):
+   - `rsync`/`mc mirror` مستقیم بین MinIO دِو و MinIO سرور، اگر لپ‌تاپ و سرور
+     واقعاً روی یک LAN باشند (سریع‌ترین، ولی روی همان دیسک ۴۱G مقصد می‌نشیند)
+   - انتقال با هارد اکسترنال (همان دستگاهی که برای بایگانی ۴۳ گیگ استفاده شد؛
+     `docs/kalapix/DECISIONS_PENDING.md` بخش ۱) — دور می‌زند تونل و دیسک لپ‌تاپ
+     را درگیر نمی‌کند، ولی قدم دستی اضافه دارد
+   - پیش از انتقال دیتابیس (`kalapix.db` / پستگرس dev) هم منتقل شود، نه فقط
+     تصاویر — وگرنه رکوردها به فایل‌های MinIO اشاره می‌کنند که هنوز نرسیده‌اند
+5. **`seed-admin.ts` با رمز قوی.** اسکریپت
+   (`services/kalapix-api/scripts/seed-admin.ts`) رمز کمتر از ۱۲ کاراکتر را
+   **رد می‌کند**، نه فقط هشدار — طبق روش «راه ۱» در بالا (از چک‌اوت خودِ سرور،
+   چون `tsx` در ایمیج پروداکشن نیست).
+6. **`ENABLE_KALAPIX_WATCHERS` دست‌نخورده `false` بماند.** روشن‌کردنش دو job
+   زندهٔ BullMQ را فعال می‌کند که به سایت‌های شخص‌ثالث fetch می‌زنند و روی
+   `o2-market.ir` واقعی می‌نویسند — تصمیم جداست، بخش «۲» بالا.
+
+⚠️ همهٔ مراحل بالا **روی پروداکشن واقعی می‌نویسند.** هیچ‌کدام را بدون حضور و
+تأیید صریح سعید در همان لحظه اجرا نکن.
 
 ---
 
@@ -227,7 +336,12 @@ ssh etebar-onprem 'docker ps --format "{{.Names}}\t{{.Status}}" | grep -E "eteba
 طبق `ROADMAP.md` فاز ۸، این‌ها هنوز باز و **عمداً موکول‌شده‌اند**:
 
 - معیار پذیرش رسمی فاز ۸: یک چرخهٔ کامل `fetch → approve → sync` روی پروداکشن
+  — غیرممکن تا «چک‌لیست سفر حضوری» بالا اجرا شود (پروداکشن دیتا ندارد)
 - روشن‌کردن `ENABLE_KALAPIX_WATCHERS` (تصمیم جدا — بالا)
 - ~~بازنشستگی دو سرویس systemd~~ ✅ در ۱۴۰۵/۰۶/۱۳ هر دو `stop` + `disable` شدند
 - ~~آرشیو مخزن پایتون~~ ✅ منتقل شد به `~/projects/بایگانی/kalapix`
-- ~~افزودن احراز هویت به داشبورد~~ ✅ انجام شد؛ بازکردن پورت روی شبکه هنوز تصمیم باز است
+- ~~افزودن احراز هویت به داشبورد~~ ✅ کد آماده است؛ **ولی روی پروداکشن دیپلوی
+  نشده** (بالا را ببین) — migration نرفته یعنی جدول `users` روی سرور نیست
+- ~~باز کردن پورت ۳۰۱۸ روی شبکه~~ ❌ **منتفی، ۱۴۰۵/۰۶/۲۶** — پورت `127.0.0.1`
+  می‌ماند؛ به‌جایش vhost ی nginx (بالا را ببین)
+- ~~رفع `SSH_HOST` خراب در `deploy-kalapix-onprem.sh`~~ ✅ در همین نشست رفع شد

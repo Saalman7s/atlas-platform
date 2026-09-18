@@ -1,6 +1,11 @@
 #!/bin/bash
-# Deploy bazaar to the on-prem tavonigas server (etebar-onprem) — build,
-# transfer, and bring up. Run this ON YOUR LAPTOP, not on the server.
+# Deploy bazaar to the on-prem tavonigas server — build, transfer, and bring
+# up. Run this ON YOUR LAPTOP, not on the server.
+#
+# SSH alias: defaults to tavonigas-remote (works from any network, via the
+# WireGuard tunnel). Override with SSH_HOST=tavonigas-local when on the
+# cooperative's own LAN. The old `etebar-onprem` alias was removed/renamed
+# on 1405/06/22 and no longer resolves.
 #
 # Why this exists instead of scripts/deploy/turbo-deploy.sh or deploy.sh:
 # those two assume a registry (registry.aatilis.ir) and a git checkout on
@@ -19,7 +24,7 @@
 set -euo pipefail
 
 PROJECT_DIR="${ATLAS_DIR:-$HOME/projects/atlas-platform}"
-SSH_HOST="etebar-onprem"
+SSH_HOST="${SSH_HOST:-tavonigas-remote}"
 REMOTE_DIR="/home/atlas/projects/atlas-platform"
 IMAGE="atlas/bazaar:local"
 SERVICE="bazaar"
