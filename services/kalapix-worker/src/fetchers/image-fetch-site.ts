@@ -35,7 +35,15 @@ export type ImageFetchSiteResult = {
  * google queue for every other origin even though `searchWcStoreApi`'s
  * exact-SKU match is origin-blind — see docs/kalapix/
  * IMAGE_COVERAGE_STRATEGY.md §3 for the coverage-gap evidence that
- * motivated removing that gate.
+ * motivated removing that gate. The non-force query below matches slot-1
+ * status 'no_image' as well as 'pending': commit 0e22aa0e renamed
+ * sync-product.ts's "confirmed no verified image yet" terminal state from
+ * 'failed' to 'no_image' (and excluded it from sync-site-core.ts's
+ * NEEDS_SYNC_STATUSES, so plain site-syncs stop re-hitting WooCommerce for
+ * it) but this selection query — the thing meant to resolve that state by
+ * finding an image — was never updated to match; left at 'pending' only, it
+ * selected zero rows against a fully-synced-at-least-once site (no slot-1
+ * row is ever 'pending' again once synced) and stage 1 silently did nothing.
  */
 export async function runImageFetchForSite(
   fetchQueue: Queue,
@@ -84,7 +92,7 @@ export async function runImageFetchForSite(
         SELECT DISTINCT ON (sp.barcode) sp.barcode, sp.name, sp.id
         FROM sync_statuses ss
         JOIN store_products sp ON sp.id = ss."storeProductId"
-        WHERE ss."siteId" = ${siteId} AND ss.slot = 1 AND ss.status = 'pending'
+        WHERE ss."siteId" = ${siteId} AND ss.slot = 1 AND ss.status IN ('pending', 'no_image')
           AND NOT EXISTS (
             SELECT 1 FROM images i WHERE i.barcode = sp.barcode AND i.verified = true AND i."isDuplicate" = false
           )
