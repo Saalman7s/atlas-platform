@@ -63,6 +63,8 @@ const UA = 'Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130
 const WC_FETCH_TIMEOUT_MS = 12_000;
 /** چند دامنهٔ متفاوت هم‌زمان پروب شوند در حالت bootstrap. هر دامنه سهم خودش را از `wcLimiter` دارد، پس این موازی‌سازی روی هیچ میزبانی فشار اضافه نمی‌آورد. */
 const BOOTSTRAP_CONCURRENCY = Number(process.env['DISCOVERY_BOOTSTRAP_CONCURRENCY'] ?? 6);
+/** چند دامنهٔ متفاوت هم‌زمان برای یک بارکد پروب شوند. */
+const PROBE_CONCURRENCY = Number(process.env['DISCOVERY_PROBE_CONCURRENCY'] ?? 8);
 
 /**
  * سقف سخت درخواست جست‌وجو در یک اجرا — مستقل از بودجهٔ روزانهٔ دیتابیس که در
@@ -189,9 +191,22 @@ async function probeWcStoreApi(domain: string, barcode: string): Promise<{ isWoo
 // ---------------------------------------------------------------------------
 type KnownDomain = { domain: string; platform: string; trustTier: string; hits: number };
 
+/**
+ * دامنه‌هایی که ارزش پروب به‌ازای هر بارکد را دارند.
+ *
+ * `unknown` فقط وقتی وارد می‌شود که **هنوز پروب نشده** باشد: بعد از
+ * bootstrap، یک `unknown` ی که `lastProbedAt` دارد یعنی قبلاً امتحان شده و نه
+ * Store API ووکامرس داشته نه `/products.json` شاپیفای — یعنی هیچ مسیر
+ * پروب‌پذیری ندارد و تکرارش به‌ازای هر بارکد فقط وقت و درخواست هدر می‌دهد.
+ * (روی نمونهٔ ۱۰۶ دامنه‌ای، همین یک شرط بار هر بارکد را از ۷۹ دامنه به ۳۴
+ * رساند.)
+ */
 async function loadKnownProbeableDomains(): Promise<KnownDomain[]> {
   const rows = await prisma.sourceDomain.findMany({
-    where: { trustTier: { not: 'blocked' }, platform: { in: ['woocommerce', 'shopify', 'unknown'] } },
+    where: {
+      trustTier: { not: 'blocked' },
+      OR: [{ platform: { in: ['woocommerce', 'shopify'] } }, { platform: 'unknown', lastProbedAt: null }],
+    },
     select: { domain: true, platform: true, trustTier: true, hits: true },
   });
   return rows.sort((a, b) => {
@@ -440,14 +455,34 @@ function saveProgress(progress: Progress): void {
 // ---------------------------------------------------------------------------
 // حلقهٔ اصلی
 // ---------------------------------------------------------------------------
+/**
+ * دامنه‌های شناخته‌شده را **موازی** پروب می‌کند (دسته‌های `PROBE_CONCURRENCY`
+ * تایی) و در اولین hit می‌ایستد. سریال‌بودن قبلی یعنی ۳۴ دامنه × ۱.۵ ثانیه
+ * برای هر بارکد ⇒ نمونهٔ ۱۰۰تایی چند ساعت. هر دامنه سهم مستقل خودش را از
+ * `wcLimiter`/limiter شاپیفای دارد، پس موازی‌سازی روی هیچ میزبانی فشار
+ * بیشتری نمی‌گذارد — فقط میزبان‌های مختلف هم‌زمان می‌شوند.
+ */
+async function probeKnownDomainsForBarcode(
+  barcode: string,
+  knownDomains: KnownDomain[],
+): Promise<{ domain: KnownDomain; matched: ImageResult[] } | null> {
+  for (let i = 0; i < knownDomains.length; i += PROBE_CONCURRENCY) {
+    const batch = knownDomains.slice(i, i + PROBE_CONCURRENCY);
+    const results = await Promise.all(
+      batch.map(async (d) => ({ domain: d, matched: await probeKnownDomain(d, barcode).catch(() => [] as ImageResult[]) })),
+    );
+    const hit = results.find((r) => r.matched.length > 0);
+    if (hit) return hit;
+  }
+  return null;
+}
+
 async function processBarcode(row: GapRow, knownDomains: KnownDomain[]): Promise<ProgressEntry> {
-  for (const d of knownDomains) {
-    const matched = await probeKnownDomain(d, row.barcode);
-    if (matched.length) {
-      await registerDiscoveredDomain(d.domain, d.platform, true, 'hit مستقیم — بدون جست‌وجو');
-      const written = await recordCandidate(row.barcode, d.domain, matched);
-      return { barcode: row.barcode, origin: 'known_domain', hitDomain: d.domain, newDomainsFound: [], resultCount: written };
-    }
+  const known = await probeKnownDomainsForBarcode(row.barcode, knownDomains);
+  if (known) {
+    await registerDiscoveredDomain(known.domain.domain, known.domain.platform, true, 'hit مستقیم — بدون جست‌وجو');
+    const written = await recordCandidate(row.barcode, known.domain.domain, known.matched);
+    return { barcode: row.barcode, origin: 'known_domain', hitDomain: known.domain.domain, newDomainsFound: [], resultCount: written };
   }
 
   if (searchEnabled && searchesThisRun >= maxSearches) {
