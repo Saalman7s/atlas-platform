@@ -19,6 +19,7 @@ import {
   TabsList,
   TabsTrigger,
   TabsContent,
+  Container,
 } from '@atlas/ui'
 import { kalapixRequest } from '@/lib/kalapix-client'
 import { ImageZoomDialog } from '@/components/image-zoom-dialog'
@@ -156,7 +157,7 @@ function ImageGallery() {
 
 export default function ImagesPage() {
   return (
-    <div className="container-fixed flex flex-col gap-5">
+    <Container className="flex flex-col gap-5">
       <Tabs defaultValue="gallery">
         <TabsList>
           <TabsTrigger value="gallery">گالری</TabsTrigger>
@@ -169,6 +170,6 @@ export default function ImagesPage() {
           <UnverifiedImageReview />
         </TabsContent>
       </Tabs>
-    </div>
+    </Container>
   )
 }

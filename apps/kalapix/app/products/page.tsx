@@ -19,6 +19,7 @@ import {
   DataGrid,
   DataGridTable,
   DataGridPagination,
+  Container,
 } from '@atlas/ui'
 import { kalapixRequest } from '@/lib/kalapix-client'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
@@ -93,7 +94,7 @@ export default function ProductsPage() {
   })
 
   return (
-    <div className="container-fixed">
+    <Container>
       <DataGrid table={table} recordCount={total} isLoading={query.isLoading}>
         <Card>
           <CardHeader>
@@ -144,6 +145,6 @@ export default function ProductsPage() {
           </CardFooter>
         </Card>
       </DataGrid>
-    </div>
+    </Container>
   )
 }
