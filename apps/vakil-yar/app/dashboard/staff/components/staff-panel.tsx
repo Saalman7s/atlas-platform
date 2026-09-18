@@ -1,50 +1,138 @@
 'use client'
 
 import { useState } from 'react'
+import { toast } from 'sonner'
 import {
   Card, CardContent, CardHeader, CardTitle, Badge, Button, Checkbox, Input, Label, KeenIcon,
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetBody, SheetFooter, SheetTrigger,
-  SampleDataNotice, comingSoonToast,
+  EmptyState,
 } from '@atlas/ui'
 
-// فهرست قابلیت‌های قابل‌واگذاری — در تکمیل S1-G از موتور @atlas/entitlements خوانده می‌شود
-const GRANTABLE = [
-  { group: 'تقویم و نوبت', items: [
-    { key: 'calendar.view', label: 'مشاهده‌ی تقویم دفتر' },
-    { key: 'appointment.create', label: 'ثبت نوبت مشاوره' },
-  ]},
-  { group: 'پرونده', items: [
-    { key: 'case.view.office', label: 'مشاهده‌ی پرونده‌های دفتر' },
-    { key: 'case.manage.own', label: 'ثبت و ویرایش پرونده' },
-    { key: 'document.archive.manage', label: 'مدیریت آرشیو مدارک' },
-  ]},
-  { group: 'موکل و مالی', items: [
-    { key: 'client.manage', label: 'مدیریت موکلین' },
-    { key: 'finance.simple.manage', label: 'ثبت درآمد و هزینه' },
-    { key: 'client.notify', label: 'اطلاع‌رسانی به موکلین' },
-  ]},
-]
+type CapabilityOption = { key: string; label: string }
 
-const STAFF = [
-  { id: 'st1', name: 'زهرا کاظمی', mobile: '۰۹۱۵۴۴۴۵۵۶۶', title: 'منشی دفتر', grants: ['مشاهده‌ی تقویم دفتر', 'ثبت نوبت مشاوره'], active: true },
-  { id: 'st2', name: 'محمد رستمی', mobile: '۰۹۱۵۷۷۷۸۸۹۹', title: 'کارمند اداری', grants: ['مشاهده‌ی پرونده‌های دفتر', 'مدیریت آرشیو مدارک'], active: true },
-]
+type StaffRow = {
+  membershipId: string
+  fullName: string
+  mobile: string
+  active: boolean
+  capabilities: string[]
+}
 
-export function StaffPanel() {
-  const [selected, setSelected] = useState<string[]>(['calendar.view', 'appointment.create'])
+/** چک‌باکس‌های قابلیت — از فهرست موتور دسترسی (allCapabilities) ساخته می‌شود، نه فهرست دستی */
+function CapabilityChecklist({
+  allCapabilities,
+  selected,
+  onToggle,
+}: {
+  allCapabilities: CapabilityOption[]
+  selected: string[]
+  onToggle: (key: string) => void
+}) {
+  return (
+    <div className="max-h-72 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
+      {allCapabilities.map((c) => (
+        <label key={c.key} className="flex items-center gap-2 text-sm">
+          <Checkbox checked={selected.includes(c.key)} onCheckedChange={() => onToggle(c.key)} />
+          {c.label}
+        </label>
+      ))}
+    </div>
+  )
+}
 
-  const toggle = (key: string) =>
-    setSelected((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
+export function StaffPanel({
+  allCapabilities,
+  initialStaff,
+}: {
+  allCapabilities: CapabilityOption[]
+  initialStaff: StaffRow[]
+}) {
+  const [staff, setStaff] = useState(initialStaff)
+  const labelOf = (key: string) => allCapabilities.find((c) => c.key === key)?.label ?? key
+
+  // ── ساخت کارمند جدید ────────────────────────────────────────────────────
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createBusy, setCreateBusy] = useState(false)
+  const [form, setForm] = useState({ fullName: '', mobile: '', password: '' })
+  const [createCaps, setCreateCaps] = useState<string[]>([])
+
+  const toggleCreateCap = (key: string) =>
+    setCreateCaps((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
+
+  async function submitCreate() {
+    if (form.fullName.trim().length < 2 || !/^09\d{9}$/.test(form.mobile) || form.password.length < 6) {
+      toast.error('اطلاعات را کامل و معتبر وارد کنید')
+      return
+    }
+    setCreateBusy(true)
+    try {
+      const res = await fetch('/api/staff', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...form, capabilities: createCaps }),
+      })
+      const json = await res.json()
+      if (!json.success) {
+        toast.error(json.error || 'خطا در ثبت کارمند')
+        return
+      }
+      toast.success('کارمند ثبت شد')
+      setStaff((prev) => [
+        { membershipId: json.membership.id, fullName: form.fullName, mobile: form.mobile, active: true, capabilities: json.capabilities },
+        ...prev,
+      ])
+      setCreateOpen(false)
+      setForm({ fullName: '', mobile: '', password: '' })
+      setCreateCaps([])
+    } finally {
+      setCreateBusy(false)
+    }
+  }
+
+  // ── ویرایش دسترسی‌های کارمند موجود ──────────────────────────────────────
+  const [editTarget, setEditTarget] = useState<StaffRow | null>(null)
+  const [editCaps, setEditCaps] = useState<string[]>([])
+  const [editBusy, setEditBusy] = useState(false)
+
+  function openEdit(row: StaffRow) {
+    setEditTarget(row)
+    setEditCaps(row.capabilities)
+  }
+
+  const toggleEditCap = (key: string) =>
+    setEditCaps((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
+
+  async function submitEdit() {
+    if (!editTarget) return
+    setEditBusy(true)
+    try {
+      const res = await fetch(`/api/staff/${editTarget.membershipId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ capabilities: editCaps }),
+      })
+      const json = await res.json()
+      if (!json.success) {
+        toast.error(json.error || 'خطا در به‌روزرسانی دسترسی‌ها')
+        return
+      }
+      toast.success('دسترسی‌ها به‌روزرسانی شد')
+      setStaff((prev) =>
+        prev.map((s) => (s.membershipId === editTarget.membershipId ? { ...s, capabilities: json.capabilities } : s)),
+      )
+      setEditTarget(null)
+    } finally {
+      setEditBusy(false)
+    }
+  }
 
   return (
     <div className="space-y-5">
-      <SampleDataNotice />
-
       <Card>
         <CardHeader className="flex-row items-center justify-between gap-3">
           <CardTitle>کارکنان دفتر</CardTitle>
-          <Sheet>
+          <Sheet open={createOpen} onOpenChange={setCreateOpen}>
             <SheetTrigger asChild>
               <Button size="sm" variant="outline"><KeenIcon icon="plus" /> کارمند جدید</Button>
             </SheetTrigger>
@@ -52,62 +140,104 @@ export function StaffPanel() {
               <SheetHeader><SheetTitle>تعریف کارمند و دسترسی‌ها</SheetTitle></SheetHeader>
               <SheetBody className="space-y-4">
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5"><Label>نام و نام خانوادگی</Label><Input placeholder="مثلاً زهرا کاظمی" /></div>
-                  <div className="space-y-1.5"><Label>موبایل</Label><Input placeholder="۰۹۱۵…" dir="ltr" /></div>
-                  <div className="space-y-1.5 sm:col-span-2"><Label>سمت</Label><Input placeholder="منشی دفتر" /></div>
+                  <div className="space-y-1.5">
+                    <Label>نام و نام خانوادگی</Label>
+                    <Input
+                      placeholder="مثلاً زهرا کاظمی"
+                      value={form.fullName}
+                      onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>موبایل</Label>
+                    <Input
+                      placeholder="09xxxxxxxxx"
+                      dir="ltr"
+                      value={form.mobile}
+                      onChange={(e) => setForm((f) => ({ ...f, mobile: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label>رمز عبور اولیه</Label>
+                    <Input
+                      type="password"
+                      dir="ltr"
+                      value={form.password}
+                      onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                    />
+                  </div>
                 </div>
-                <div className="space-y-3">
-                  <p className="text-sm font-medium">دسترسی‌های سفارشی</p>
-                  {GRANTABLE.map((g) => (
-                    <div key={g.group} className="rounded-lg border border-border p-3">
-                      <p className="mb-2 text-xs font-medium text-muted-foreground">{g.group}</p>
-                      <div className="space-y-2">
-                        {g.items.map((i) => (
-                          <label key={i.key} className="flex items-center gap-2 text-sm">
-                            <Checkbox checked={selected.includes(i.key)} onCheckedChange={() => toggle(i.key)} />
-                            {i.label}
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">دسترسی‌های این کارمند</p>
+                  <CapabilityChecklist allCapabilities={allCapabilities} selected={createCaps} onToggle={toggleCreateCap} />
                 </div>
               </SheetBody>
               <SheetFooter>
-                <Button onClick={() => comingSoonToast('ثبت کارمند')}>ثبت کارمند</Button>
+                <Button variant="outline" onClick={() => setCreateOpen(false)}>لغو</Button>
+                <Button disabled={createBusy} onClick={submitCreate}>ثبت کارمند</Button>
               </SheetFooter>
             </SheetContent>
           </Sheet>
         </CardHeader>
         <CardContent className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>نام</TableHead>
-                <TableHead>سمت</TableHead>
-                <TableHead>موبایل</TableHead>
-                <TableHead>دسترسی‌ها</TableHead>
-                <TableHead>وضعیت</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {STAFF.map((s) => (
-                <TableRow key={s.id}>
-                  <TableCell className="text-sm font-medium">{s.name}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{s.title}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{s.mobile}</TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      {s.grants.map((g) => <Badge key={g} variant="secondary" appearance="light" size="sm">{g}</Badge>)}
-                    </div>
-                  </TableCell>
-                  <TableCell><Badge variant="success" appearance="light" size="sm">فعال</Badge></TableCell>
+          {staff.length === 0 ? (
+            <EmptyState title="کارمندی ثبت نشده" description="با دکمه‌ی «کارمند جدید» اولین منشی یا کارمند دفتر را اضافه کنید." />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>نام</TableHead>
+                  <TableHead>موبایل</TableHead>
+                  <TableHead>دسترسی‌ها</TableHead>
+                  <TableHead>وضعیت</TableHead>
+                  <TableHead></TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {staff.map((s) => (
+                  <TableRow key={s.membershipId}>
+                    <TableCell className="text-sm font-medium">{s.fullName}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground" dir="ltr">{s.mobile}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1">
+                        {s.capabilities.length === 0 ? (
+                          <span className="text-xs text-muted-foreground">بدون دسترسی</span>
+                        ) : (
+                          s.capabilities.map((key) => (
+                            <Badge key={key} variant="secondary" appearance="light" size="sm">{labelOf(key)}</Badge>
+                          ))
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={s.active ? 'success' : 'secondary'} appearance="light" size="sm">
+                        {s.active ? 'فعال' : 'غیرفعال'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Button size="sm" variant="outline" onClick={() => openEdit(s)}>ویرایش دسترسی‌ها</Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
+
+      <Sheet open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
+        <SheetContent className="w-full sm:max-w-lg">
+          <SheetHeader><SheetTitle>دسترسی‌های {editTarget?.fullName}</SheetTitle></SheetHeader>
+          <SheetBody className="space-y-2">
+            <p className="text-sm font-medium">دسترسی‌های این کارمند</p>
+            <CapabilityChecklist allCapabilities={allCapabilities} selected={editCaps} onToggle={toggleEditCap} />
+          </SheetBody>
+          <SheetFooter>
+            <Button variant="outline" onClick={() => setEditTarget(null)}>لغو</Button>
+            <Button disabled={editBusy} onClick={submitEdit}>ذخیره</Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }
