@@ -1,88 +1,255 @@
 'use client'
 
 import { useState } from 'react'
+import { toast } from 'sonner'
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Badge,
-  Button,
-  Input,
-  KeenIcon,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  SampleDataNotice,
-  comingSoonToast,
-  StatTile,
+  Card, CardHeader, CardTitle, CardContent,
+  Button, Badge, Input, Textarea, Label,
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Sheet, SheetContent, SheetHeader, SheetTitle, SheetBody, SheetFooter,
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+  EmptyState, KeenIcon, StatTile,
 } from '@atlas/ui'
+import type { Client, Gender } from '@/lib/db'
+import { genderLabels } from '@/lib/case/labels'
 
-const CLIENTS = [
-  { id: 'cl1', name: 'شرکت پترو صنعت خراسان', kind: 'حقوقی', national: '۱۰۳۸۰۱۲۳۴۵۶', mobile: '۰۹۱۵۱۱۱۲۲۳۳', city: 'مشهد', cases: 3, balance: '۱۸۰٬۰۰۰٬۰۰۰' },
-  { id: 'cl2', name: 'آقای رضا محمودی', kind: 'حقیقی', national: '۰۹۲۳۴۵۶۷۸۹', mobile: '۰۹۱۵۱۲۳۴۵۶۷', city: 'مشهد', cases: 2, balance: '−۱۲٬۴۰۰٬۰۰۰' },
-  { id: 'cl3', name: 'خانم سمیه اکبری', kind: 'حقیقی', national: '۰۹۴۴۴۴۵۵۶۶', mobile: '۰۹۳۵۹۸۷۶۵۴۳', city: 'مشهد', cases: 1, balance: '۴۵٬۰۰۰٬۰۰۰' },
-  { id: 'cl4', name: 'مؤسسه‌ی عمران توس', kind: 'حقوقی', national: '۱۰۳۸۹۸۷۶۵۴۳', mobile: '۰۵۱۳۷۶۵۴۳۲۱', city: 'تهران', cases: 4, balance: '۲۲۰٬۰۰۰٬۰۰۰' },
-  { id: 'cl5', name: 'آقای مهدی زمانی', kind: 'حقیقی', national: '۰۰۱۲۳۴۵۶۷۸', mobile: '۰۹۱۲۳۳۳۴۴۵۵', city: 'تهران', cases: 1, balance: '۰' },
-]
+type ClientRow = Client & { _count: { cases: number } }
 
-export function ClientsPanel() {
-  const [q, setQ] = useState('')
-  const rows = CLIENTS.filter((c) => !q || c.name.includes(q) || c.mobile.includes(q))
+type ClientFormState = {
+  firstName: string
+  lastName: string
+  fullName: string
+  gender: string
+  mobile: string
+  nationalCode: string
+  email: string
+  address: string
+  note: string
+}
+
+const EMPTY_FORM: ClientFormState = {
+  firstName: '', lastName: '', fullName: '', gender: 'NONE',
+  mobile: '', nationalCode: '', email: '', address: '', note: '',
+}
+
+function toFormState(c: ClientRow): ClientFormState {
+  return {
+    firstName: c.firstName ?? '',
+    lastName: c.lastName ?? '',
+    fullName: c.fullName,
+    gender: c.gender ?? 'NONE',
+    mobile: c.mobile ?? '',
+    nationalCode: c.nationalCode ?? '',
+    email: c.email ?? '',
+    address: c.address ?? '',
+    note: c.note ?? '',
+  }
+}
+
+export function ClientsPanel({ initialClients }: { initialClients: ClientRow[] }) {
+  const [clients, setClients] = useState(initialClients)
+  const [search, setSearch] = useState('')
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [editing, setEditing] = useState<ClientRow | null>(null)
+  const [form, setForm] = useState<ClientFormState>(EMPTY_FORM)
+  const [busy, setBusy] = useState(false)
+
+  async function refresh(nextSearch = search) {
+    const params = new URLSearchParams()
+    if (nextSearch) params.set('search', nextSearch)
+    const res = await fetch(`/api/clients?${params.toString()}`)
+    const json = await res.json()
+    if (json.success) setClients(json.clients)
+  }
+
+  function openCreate() {
+    setEditing(null)
+    setForm(EMPTY_FORM)
+    setSheetOpen(true)
+  }
+
+  function openEdit(client: ClientRow) {
+    setEditing(client)
+    setForm(toFormState(client))
+    setSheetOpen(true)
+  }
+
+  function payload() {
+    return {
+      // اگر firstName/lastName پر شده باشد fullName مشتق می‌شود (client-service.ts) —
+      // fullName دستی فقط برای موکل حقوقی/شرکتی که تفکیک نام معنا ندارد لازم است
+      fullName: form.firstName.trim() || form.lastName.trim() ? undefined : form.fullName.trim() || undefined,
+      firstName: form.firstName.trim() || undefined,
+      lastName: form.lastName.trim() || undefined,
+      gender: form.gender === 'NONE' ? undefined : (form.gender as Gender),
+      mobile: form.mobile.trim() || undefined,
+      nationalCode: form.nationalCode.trim() || undefined,
+      email: form.email.trim() || undefined,
+      address: form.address.trim() || undefined,
+      note: form.note.trim() || undefined,
+    }
+  }
+
+  async function submit() {
+    if (!form.fullName.trim() && !(form.firstName.trim() && form.lastName.trim())) {
+      toast.error('نام کامل یا نام و نام‌خانوادگی الزامی است')
+      return
+    }
+    setBusy(true)
+    try {
+      const url = editing ? `/api/clients/${editing.id}` : '/api/clients'
+      const res = await fetch(url, {
+        method: editing ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload()),
+      })
+      const json = await res.json()
+      if (!json.success) {
+        toast.error(json.error || 'خطا در ثبت موکل')
+        return
+      }
+      toast.success(editing ? 'موکل ویرایش شد' : 'موکل ثبت شد')
+      setSheetOpen(false)
+      await refresh()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const legalCount = clients.filter((c) => !c.firstName && !c.lastName).length
 
   return (
     <div className="space-y-5">
-      <SampleDataNotice />
-
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile label="کل موکلین" value="۵" />
-        <StatTile label="اشخاص حقوقی" value="۲" />
-        <StatTile label="پرونده‌های فعال" value="۱۱" />
-        <StatTile label="مطالبات باز" value="۴۴۵٬۰۰۰٬۰۰۰ ریال" tone="warning" />
+        <StatTile label="کل موکلین" value={String(clients.length)} />
+        <StatTile label="اشخاص حقوقی/بدون تفکیک نام" value={String(legalCount)} />
+        <StatTile label="اشخاص حقیقی" value={String(clients.length - legalCount)} />
+        <StatTile label="پرونده‌های وصل‌شده" value={String(clients.reduce((s, c) => s + c._count.cases, 0))} />
       </div>
 
       <Card>
         <CardHeader className="flex-row items-center justify-between gap-3">
           <CardTitle>فهرست موکلین</CardTitle>
           <div className="flex items-center gap-2">
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جست‌وجو…" className="h-8 w-44" />
-            <Button size="sm" variant="outline" onClick={() => comingSoonToast('ثبت موکل جدید')}>
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && refresh()}
+              placeholder="جست‌وجو در نام، موبایل، کد ملی…"
+              className="h-8 w-56"
+            />
+            <Button size="sm" variant="outline" onClick={() => refresh()}>
+              <KeenIcon icon="magnifier" className="text-base" />
+            </Button>
+            <Button size="sm" variant="primary" onClick={openCreate}>
               <KeenIcon icon="plus" /> موکل جدید
             </Button>
           </div>
         </CardHeader>
         <CardContent className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>نام</TableHead>
-                <TableHead>نوع</TableHead>
-                <TableHead>کد ملی / شناسه</TableHead>
-                <TableHead>موبایل</TableHead>
-                <TableHead>شهر</TableHead>
-                <TableHead>پرونده</TableHead>
-                <TableHead className="text-end">مانده حساب</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((c) => (
-                <TableRow key={c.id}>
-                  <TableCell className="text-sm font-medium">{c.name}</TableCell>
-                  <TableCell><Badge variant={c.kind === 'حقوقی' ? 'primary' : 'secondary'} appearance="light" size="sm">{c.kind}</Badge></TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{c.national}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{c.mobile}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{c.city}</TableCell>
-                  <TableCell className="text-xs">{String(c.cases).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)])}</TableCell>
-                  <TableCell className="text-end text-sm">{c.balance} ریال</TableCell>
+          {clients.length === 0 ? (
+            <EmptyState title="موکلی ثبت نشده" description="با دکمه‌ی «موکل جدید» اولین موکل را ثبت کنید." />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>نام</TableHead>
+                  <TableHead>جنسیت</TableHead>
+                  <TableHead>کد ملی</TableHead>
+                  <TableHead>موبایل</TableHead>
+                  <TableHead>آدرس</TableHead>
+                  <TableHead>پرونده</TableHead>
+                  <TableHead className="text-end">ویرایش</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {clients.map((c) => (
+                  <TableRow key={c.id}>
+                    <TableCell className="text-sm font-medium">{c.fullName}</TableCell>
+                    <TableCell>
+                      {c.gender ? (
+                        <Badge variant="secondary" appearance="light" size="sm">{genderLabels[c.gender]}</Badge>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground" dir="ltr">{c.nationalCode || '—'}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground" dir="ltr">{c.mobile || '—'}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{c.address || '—'}</TableCell>
+                    <TableCell className="text-xs">{c._count.cases}</TableCell>
+                    <TableCell className="text-end">
+                      <Button size="sm" variant="outline" onClick={() => openEdit(c)}>
+                        <KeenIcon icon="pencil" className="text-sm" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
+
+      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+        <SheetContent side="left">
+          <SheetHeader>
+            <SheetTitle>{editing ? 'ویرایش موکل' : 'موکل جدید'}</SheetTitle>
+          </SheetHeader>
+          <SheetBody className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>نام</Label>
+                <Input value={form.firstName} onChange={(e) => setForm((f) => ({ ...f, firstName: e.target.value }))} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>نام‌خانوادگی</Label>
+                <Input value={form.lastName} onChange={(e) => setForm((f) => ({ ...f, lastName: e.target.value }))} />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>یا نام کامل (برای موکل حقوقی/شرکتی)</Label>
+              <Input value={form.fullName} onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>جنسیت</Label>
+              <Select value={form.gender} onValueChange={(v) => setForm((f) => ({ ...f, gender: v }))}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="NONE">— نامشخص —</SelectItem>
+                  <SelectItem value="MALE">مرد</SelectItem>
+                  <SelectItem value="FEMALE">زن</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>موبایل</Label>
+                <Input value={form.mobile} onChange={(e) => setForm((f) => ({ ...f, mobile: e.target.value }))} dir="ltr" />
+              </div>
+              <div className="space-y-1.5">
+                <Label>کد ملی / شناسه</Label>
+                <Input value={form.nationalCode} onChange={(e) => setForm((f) => ({ ...f, nationalCode: e.target.value }))} dir="ltr" />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>ایمیل</Label>
+              <Input value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} dir="ltr" />
+            </div>
+            <div className="space-y-1.5">
+              <Label>آدرس</Label>
+              <Textarea rows={2} value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>یادداشت</Label>
+              <Textarea rows={2} value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
+            </div>
+          </SheetBody>
+          <SheetFooter>
+            <Button variant="outline" onClick={() => setSheetOpen(false)}>لغو</Button>
+            <Button variant="primary" disabled={busy} onClick={submit}>{editing ? 'ذخیره' : 'ثبت موکل'}</Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

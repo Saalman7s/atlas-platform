@@ -1,5 +1,10 @@
-// برچسب‌های فارسی enum های Case — یک‌جا برای فرم/لیست/جزئیات
-import { CaseStatus, CaseType } from '@/lib/db'
+// برچسب‌های فارسی enum های Case/Client — یک‌جا برای فرم/لیست/جزئیات
+import { CaseStatus, CaseType, Gender } from '@/lib/db'
+
+export const genderLabels: Record<Gender, string> = {
+  MALE: 'مرد',
+  FEMALE: 'زن',
+}
 
 export const caseTypeLabels: Record<CaseType, string> = {
   CIVIL: 'حقوقی',

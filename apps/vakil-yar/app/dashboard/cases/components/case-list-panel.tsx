@@ -10,6 +10,7 @@ import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetBody, SheetFooter,
   EmptyState, KeenIcon,
 } from '@atlas/ui'
+import { getJalaliYear } from '@atlas/persian-date'
 import type { Case, CaseType, Client, Membership, User } from '@/lib/db'
 import { caseStatusBadgeVariant, caseStatusLabels, caseTypeLabels } from '@/lib/case/labels'
 
@@ -21,41 +22,74 @@ type CaseRow = Case & {
 }
 
 type TraineeOption = { id: string; fullName: string }
+type ClientOption = { id: string; fullName: string; mobile: string | null }
 
 const CASE_TYPES = Object.keys(caseTypeLabels) as CaseType[]
+const NEW_CLIENT = 'NEW'
+const NO_CLIENT = 'NONE'
+
+const EMPTY_FORM = {
+  caseNumber: '',
+  subject: '',
+  caseType: 'CIVIL' as CaseType,
+  court: '',
+  branch: '',
+  opposingParty: '',
+  // موکل — inline: یا یکی از موکلین موجود انتخاب می‌شود یا NEW_CLIENT برای ساخت موکل تازه
+  clientChoice: NO_CLIENT,
+  clientName: '',
+  clientMobile: '',
+  // فیلدهای تکمیلی S1-H
+  archiveNumber: '',
+  internalNumber: '',
+  roleInCase: '',
+  representationMode: '',
+  judicialComplex: '',
+  city: '',
+  entryYear: String(getJalaliYear()),
+  closureYear: '',
+  result: '',
+}
 
 export function CaseListPanel({
   initialCases,
   canCreate,
   canAssign,
   trainees,
+  clients,
 }: {
   initialCases: CaseRow[]
   canCreate: boolean
   canAssign: boolean
   trainees: TraineeOption[]
+  clients: ClientOption[]
 }) {
   const [cases, setCases] = useState(initialCases)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('ALL')
+  const [judicialComplexFilter, setJudicialComplexFilter] = useState('')
+  const [cityFilter, setCityFilter] = useState('')
+  const [entryYearFilter, setEntryYearFilter] = useState('')
+  const [resultFilter, setResultFilter] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  const [form, setForm] = useState({
-    caseNumber: '',
-    subject: '',
-    caseType: 'CIVIL' as CaseType,
-    court: '',
-    branch: '',
-    opposingParty: '',
-    clientName: '',
-    clientMobile: '',
-  })
+  const [form, setForm] = useState(EMPTY_FORM)
 
-  async function refresh(nextSearch = search, nextStatus = statusFilter) {
+  async function refresh(overrides: Partial<{
+    search: string; status: string; judicialComplex: string; city: string; entryYear: string; result: string
+  }> = {}) {
+    const state = {
+      search, status: statusFilter, judicialComplex: judicialComplexFilter,
+      city: cityFilter, entryYear: entryYearFilter, result: resultFilter, ...overrides,
+    }
     const params = new URLSearchParams()
-    if (nextSearch) params.set('search', nextSearch)
-    if (nextStatus !== 'ALL') params.set('status', nextStatus)
+    if (state.search) params.set('search', state.search)
+    if (state.status !== 'ALL') params.set('status', state.status)
+    if (state.judicialComplex) params.set('judicialComplex', state.judicialComplex)
+    if (state.city) params.set('city', state.city)
+    if (state.entryYear) params.set('entryYear', state.entryYear)
+    if (state.result) params.set('result', state.result)
     const res = await fetch(`/api/cases?${params.toString()}`)
     const json = await res.json()
     if (json.success) setCases(json.cases)
@@ -68,10 +102,34 @@ export function CaseListPanel({
     }
     setBusy(true)
     try {
+      const body: Record<string, unknown> = {
+        caseNumber: form.caseNumber,
+        subject: form.subject,
+        caseType: form.caseType,
+        court: form.court || undefined,
+        branch: form.branch || undefined,
+        opposingParty: form.opposingParty || undefined,
+        archiveNumber: form.archiveNumber || undefined,
+        internalNumber: form.internalNumber || undefined,
+        roleInCase: form.roleInCase || undefined,
+        representationMode: form.representationMode || undefined,
+        judicialComplex: form.judicialComplex || undefined,
+        city: form.city || undefined,
+        entryYear: form.entryYear ? Number(form.entryYear) : undefined,
+        closureYear: form.closureYear ? Number(form.closureYear) : undefined,
+        result: form.result || undefined,
+      }
+      if (form.clientChoice === NEW_CLIENT) {
+        body.clientName = form.clientName || undefined
+        body.clientMobile = form.clientMobile || undefined
+      } else if (form.clientChoice !== NO_CLIENT) {
+        body.clientId = form.clientChoice
+      }
+
       const res = await fetch('/api/cases', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify(body),
       })
       const json = await res.json()
       if (!json.success) {
@@ -80,7 +138,7 @@ export function CaseListPanel({
       }
       toast.success('پرونده ثبت شد')
       setCreateOpen(false)
-      setForm({ caseNumber: '', subject: '', caseType: 'CIVIL', court: '', branch: '', opposingParty: '', clientName: '', clientMobile: '' })
+      setForm(EMPTY_FORM)
       await refresh()
     } finally {
       setBusy(false)
@@ -104,32 +162,69 @@ export function CaseListPanel({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          placeholder="جست‌وجو در شماره پرونده یا موضوع"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && refresh()}
-          className="max-w-xs"
-        />
-        <Select
-          value={statusFilter}
-          onValueChange={(v) => {
-            setStatusFilter(v)
-            refresh(search, v)
-          }}
-        >
-          <SelectTrigger className="w-48"><SelectValue placeholder="وضعیت" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">همه‌ی وضعیت‌ها</SelectItem>
-            {Object.entries(caseStatusLabels).map(([key, label]) => (
-              <SelectItem key={key} value={key}>{label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">جست‌وجو</Label>
+          <Input
+            placeholder="شماره پرونده یا موضوع"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && refresh()}
+            className="w-44"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">وضعیت</Label>
+          <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); refresh({ status: v }) }}>
+            <SelectTrigger className="w-40"><SelectValue placeholder="وضعیت" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">همه‌ی وضعیت‌ها</SelectItem>
+              {Object.entries(caseStatusLabels).map(([key, label]) => (
+                <SelectItem key={key} value={key}>{label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">مجتمع قضایی</Label>
+          <Input
+            value={judicialComplexFilter}
+            onChange={(e) => setJudicialComplexFilter(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && refresh()}
+            className="w-32"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">شهر</Label>
+          <Input
+            value={cityFilter}
+            onChange={(e) => setCityFilter(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && refresh()}
+            className="w-28"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">سال ورود</Label>
+          <Input
+            value={entryYearFilter}
+            onChange={(e) => setEntryYearFilter(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && refresh()}
+            className="w-24"
+            dir="ltr"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">نتیجه</Label>
+          <Input
+            value={resultFilter}
+            onChange={(e) => setResultFilter(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && refresh()}
+            className="w-28"
+          />
+        </div>
         <Button variant="outline" size="sm" onClick={() => refresh()}>
           <KeenIcon icon="magnifier" className="text-base" />
-          جست‌وجو
+          اعمال فیلتر
         </Button>
         {canCreate && (
           <Button variant="primary" size="sm" className="ms-auto" onClick={() => setCreateOpen(true)}>
@@ -156,6 +251,10 @@ export function CaseListPanel({
                 <div className="flex flex-wrap gap-1.5">
                   <Badge variant="secondary">{caseTypeLabels[c.caseType]}</Badge>
                   {c.client && <Badge variant="outline">موکل: {c.client.fullName}</Badge>}
+                  {c.judicialComplex && <Badge variant="outline">مجتمع: {c.judicialComplex}</Badge>}
+                  {c.city && <Badge variant="outline">شهر: {c.city}</Badge>}
+                  {c.entryYear != null && <Badge variant="outline">سال ورود: {c.entryYear}</Badge>}
+                  {c.result && <Badge variant="outline">نتیجه: {c.result}</Badge>}
                   <Badge variant="outline">{c._count.courtSessions} جلسه</Badge>
                 </div>
                 <div className="text-xs text-muted-foreground">
@@ -224,15 +323,85 @@ export function CaseListPanel({
               <Label>طرف مقابل</Label>
               <Input value={form.opposingParty} onChange={(e) => setForm((f) => ({ ...f, opposingParty: e.target.value }))} />
             </div>
+
+            {/* موکل — انتخاب inline از موکلین موجود، یا ساخت موکل تازه بدون ترک این فرم */}
+            <div className="space-y-1.5">
+              <Label>موکل</Label>
+              <Select value={form.clientChoice} onValueChange={(v) => setForm((f) => ({ ...f, clientChoice: v }))}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_CLIENT}>— بدون موکل —</SelectItem>
+                  <SelectItem value={NEW_CLIENT}>+ موکل تازه</SelectItem>
+                  {clients.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>{c.fullName}{c.mobile ? ` (${c.mobile})` : ''}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {form.clientChoice === NEW_CLIENT && (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label>نام موکل</Label>
+                  <Input value={form.clientName} onChange={(e) => setForm((f) => ({ ...f, clientName: e.target.value }))} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>موبایل موکل</Label>
+                  <Input value={form.clientMobile} onChange={(e) => setForm((f) => ({ ...f, clientMobile: e.target.value }))} dir="ltr" />
+                </div>
+              </div>
+            )}
+
+            <Label className="pt-2 text-xs font-medium text-muted-foreground">اطلاعات تکمیلی</Label>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>نام موکل (اختیاری)</Label>
-                <Input value={form.clientName} onChange={(e) => setForm((f) => ({ ...f, clientName: e.target.value }))} />
+                <Label>شماره بایگانی</Label>
+                <Input value={form.archiveNumber} onChange={(e) => setForm((f) => ({ ...f, archiveNumber: e.target.value }))} dir="ltr" />
               </div>
               <div className="space-y-1.5">
-                <Label>موبایل موکل (اختیاری)</Label>
-                <Input value={form.clientMobile} onChange={(e) => setForm((f) => ({ ...f, clientMobile: e.target.value }))} dir="ltr" />
+                <Label>شماره پرونده داخلی</Label>
+                <Input value={form.internalNumber} onChange={(e) => setForm((f) => ({ ...f, internalNumber: e.target.value }))} dir="ltr" />
               </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>سمت در پرونده</Label>
+                <Input value={form.roleInCase} onChange={(e) => setForm((f) => ({ ...f, roleInCase: e.target.value }))} placeholder="خواهان / خوانده / وکیل…" />
+              </div>
+              <div className="space-y-1.5">
+                <Label>نحوه‌ی وکالت</Label>
+                <Select value={form.representationMode || 'NONE'} onValueChange={(v) => setForm((f) => ({ ...f, representationMode: v === 'NONE' ? '' : v }))}>
+                  <SelectTrigger><SelectValue placeholder="—" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="NONE">—</SelectItem>
+                    <SelectItem value="مجتمعاً">مجتمعاً</SelectItem>
+                    <SelectItem value="منفرداً">منفرداً</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>مجتمع قضایی</Label>
+                <Input value={form.judicialComplex} onChange={(e) => setForm((f) => ({ ...f, judicialComplex: e.target.value }))} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>شهر</Label>
+                <Input value={form.city} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>سال ورود (جلالی)</Label>
+                <Input value={form.entryYear} onChange={(e) => setForm((f) => ({ ...f, entryYear: e.target.value }))} dir="ltr" />
+              </div>
+              <div className="space-y-1.5">
+                <Label>سال مختومه (جلالی)</Label>
+                <Input value={form.closureYear} onChange={(e) => setForm((f) => ({ ...f, closureYear: e.target.value }))} dir="ltr" />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>نتیجه</Label>
+              <Input value={form.result} onChange={(e) => setForm((f) => ({ ...f, result: e.target.value }))} />
             </div>
           </SheetBody>
           <SheetFooter>

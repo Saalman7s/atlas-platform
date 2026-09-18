@@ -51,8 +51,8 @@ export const sidebarMenu: MenuItem[] = [
 
   { heading: MENU_SECTIONS.office },
   // «تیم (کارآموزها)» از ماژول lib/modules/case می‌آید
-  { title: 'کارکنان و دسترسی‌ها', path: '/dashboard/staff', icon: 'security-user', roles: ['SUPERVISOR'] },
-  { title: 'حضور و غیاب', path: '/dashboard/attendance', icon: 'time', roles: ['SUPERVISOR', 'STAFF'] },
+  { title: 'کارکنان و دسترسی‌ها', path: '/dashboard/staff', icon: 'security-user', roles: ['SUPERVISOR'], permissions: ['staff.manage'] },
+  { title: 'حضور و غیاب', path: '/dashboard/attendance', icon: 'time', roles: ['SUPERVISOR', 'STAFF'], permissions: ['attendance.manage'] },
   { title: 'چت پیگیری', path: '/dashboard/chat', icon: 'messages' },
   { title: 'حقوق و دستمزد', path: '/dashboard/payroll', icon: 'wallet', roles: ['SUPERVISOR'], permissions: ['payroll.basic.calculate'], comingSoon: true, expectedSprint: '۳' },
 

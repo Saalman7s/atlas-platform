@@ -3,6 +3,7 @@
 import { Container, Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { requireAuth, requireTenant, can } from '@/lib/current-user'
 import { listCasesForUser } from '@/lib/case/case-service'
+import { listClientsForTenant } from '@/lib/case/client-service'
 import { listTrainees } from '@/lib/team/team-service'
 import { CaseListPanel } from './components/case-list-panel'
 
@@ -10,11 +11,12 @@ export default async function CasesPage() {
   await requireAuth()
   const { user, tenantId } = await requireTenant()
 
-  const [cases, canCreate, canAssign, trainees] = await Promise.all([
+  const [cases, canCreate, canAssign, trainees, clients] = await Promise.all([
     listCasesForUser(user, tenantId),
     can(user, 'case.manage.own').then((own) => own || can(user, 'case.assign')),
     can(user, 'case.assign'),
     can(user, 'case.assign').then((yes) => (yes ? listTrainees(user, tenantId) : [])),
+    listClientsForTenant(tenantId),
   ])
 
   return (
@@ -32,6 +34,7 @@ export default async function CasesPage() {
           canCreate={canCreate}
           canAssign={canAssign}
           trainees={trainees.map((t) => ({ id: t.id, fullName: t.user.fullName }))}
+          clients={clients.map((c) => ({ id: c.id, fullName: c.fullName, mobile: c.mobile }))}
         />
       </Container>
     </>
