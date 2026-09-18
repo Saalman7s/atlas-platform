@@ -27,7 +27,7 @@
 
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { RateLimiter } from '@atlas/scraper';
+import { RateLimiter, closeBrowser } from '@atlas/scraper';
 import { prisma } from '../src/prisma';
 import { isValidImg, type ImageResult } from '../src/fetchers/iranian-core';
 import { searchGoogleForDomains, GoogleCaptchaDetectedError } from '../src/fetchers/discovery';
@@ -306,6 +306,7 @@ async function main(): Promise<void> {
 
   writeReport(progress, sample.map((r) => r.barcode), gap.length, captchaHit);
   await prisma.$disconnect();
+  await closeBrowser();
   if (captchaHit) process.exit(1);
 }
 
@@ -341,7 +342,8 @@ function writeReport(progress: Progress, targetBarcodes: string[], totalGap: num
   console.log(`   گزارش کامل: ${REPORT_FILE}\n`);
 }
 
-main().catch((e) => {
+main().catch(async (e) => {
   console.error(e);
+  await closeBrowser().catch(() => {});
   process.exit(1);
 });
