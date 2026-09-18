@@ -14,7 +14,12 @@
  *   ۱. اول دامنه‌های شناخته‌شدهٔ غیر-blocked را مستقیم پروب می‌کند — بدون گوگل.
  *   ۲. اگر hit نبود، بارکد را در گوگل جست‌وجو می‌کند (فقط دامنهٔ نتایج، نه تصویر)،
  *      دامنه‌های جدید را در `source_domains` (probation) ثبت و پروب می‌کند.
- *   ۳. روی CAPTCHA گوگل بلافاصله متوقف می‌شود و گزارش می‌دهد — هرگز حل نمی‌کند.
+ *   ۳. روی CAPTCHA گوگل هرگز خودش حل نمی‌کند — pause می‌کند (نه stop): پرچم را
+ *      در `processing_state` (کلید `kalapix_discovery_google_pause`) می‌نویسد
+ *      و هر ۳۰ ثانیه poll می‌کند تا اپراتور از داشبورد کالاپیکس («حلقهٔ کشف
+ *      دامنه» → «تأیید کردم») بعد از حل CAPTCHA در مرورگر خودش resume بزند؛
+ *      همان کلید را `services/kalapix-api/src/discovery-status/` می‌خواند/می‌نویسد.
+ *      بعد از resume دقیقاً همان بارکد دوباره امتحان می‌شود.
  *
  * resumable: پیشرفت در یک فایل JSON کنار همین اسکریپت ذخیره می‌شود (قابل
  * override با DISCOVERY_PROGRESS_FILE، پیش‌فرض در /tmp). اجرای دوباره
@@ -27,7 +32,7 @@
 
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { RateLimiter, closeBrowser } from '@atlas/scraper';
+import { RateLimiter, closeBrowser, sleep } from '@atlas/scraper';
 import { prisma } from '../src/prisma';
 import { isValidImg, type ImageResult } from '../src/fetchers/iranian-core';
 import { searchGoogleForDomains, GoogleCaptchaDetectedError } from '../src/fetchers/discovery';
@@ -35,6 +40,9 @@ import { probeShopifyStore } from '../src/fetchers/shopify';
 
 const DEFAULT_LIMIT = 100;
 const GOOGLE_DELAY_MS = 5000;
+/** کلید مشترک با `services/kalapix-api/src/discovery-status/discovery-status.service.ts` — همان جدول `processing_state`. */
+const PAUSE_STATE_KEY = 'kalapix_discovery_google_pause';
+const PAUSE_POLL_INTERVAL_MS = 30_000;
 const MAX_NEW_DOMAINS_PER_BARCODE = 5;
 const SOURCE_TYPE = 'domain_discovery';
 const UA = 'Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0';
@@ -254,6 +262,50 @@ async function processBarcode(row: GapRow, knownDomains: KnownDomain[]): Promise
   return { barcode: row.barcode, origin: 'no_hit', hitDomain: null, newDomainsFound: newlyFound, resultCount: 0 };
 }
 
+type PauseState = { paused: boolean; barcode: string | null; reason: string | null; pausedAt: string | null; resumedAt: string | null };
+
+async function writePauseState(barcode: string, reason: string): Promise<void> {
+  const value: PauseState = { paused: true, barcode, reason, pausedAt: new Date().toISOString(), resumedAt: null };
+  await prisma.processingState.upsert({
+    where: { key: PAUSE_STATE_KEY },
+    create: { key: PAUSE_STATE_KEY, value: JSON.stringify(value) },
+    update: { value: JSON.stringify(value) },
+  });
+}
+
+async function isResumed(): Promise<boolean> {
+  const row = await prisma.processingState.findUnique({ where: { key: PAUSE_STATE_KEY } });
+  if (!row?.value) return true;
+  try {
+    return !(JSON.parse(row.value) as PauseState).paused;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * روی CAPTCHA گوگل، اجرا را متوقف نمی‌کند — pause می‌کند: پرچم را در
+ * `processing_state` می‌نویسد (همان چیزی که داشبورد کالاپیکس می‌خواند/می‌نویسد)
+ * و هر ۳۰ ثانیه چک می‌کند که آیا اپراتور از پنل «رفع CAPTCHA» زده. تا وقتی
+ * paused=true است هیچ درخواست دیگری به گوگل نمی‌زند — فقط دیتابیس خودمان را
+ * poll می‌کند. بعد از resume، بارکد فعلی دوباره امتحان می‌شود (نه از اول).
+ */
+async function pauseUntilResumed(barcode: string, reason: string): Promise<void> {
+  await writePauseState(barcode, reason);
+  console.error(
+    `\n   ⏸️  متوقف (pause) شد روی بارکد ${barcode}.\n` +
+      `   از داشبورد کالاپیکس (بخش «حلقهٔ کشف دامنه») برو CAPTCHA را در مرورگر خودت حل کن،\n` +
+      `   بعد دکمهٔ «تأیید کردم» را بزن — همین‌جا منتظر می‌مانم و خودکار ادامه می‌دهم.\n   (${reason})\n`,
+  );
+  for (;;) {
+    await sleep(PAUSE_POLL_INTERVAL_MS);
+    if (await isResumed()) {
+      console.log(`   ▶️  ادامه — بارکد ${barcode} دوباره امتحان می‌شود.\n`);
+      return;
+    }
+  }
+}
+
 async function main(): Promise<void> {
   const limitArg = process.argv.find((a) => a.startsWith('--limit='))?.split('=')[1];
   const limit = limitArg ? Number(limitArg) : DEFAULT_LIMIT;
@@ -268,7 +320,7 @@ async function main(): Promise<void> {
 
   const progress = loadProgress();
   let done = 0;
-  let captchaHit = false;
+  let captchaPausedCount = 0;
 
   for (const row of sample) {
     if (progress.entries[row.barcode]) {
@@ -276,21 +328,22 @@ async function main(): Promise<void> {
       continue;
     }
 
-    // هر بار دامنه‌های شناخته‌شده را تازه می‌خوانیم — یعنی hitهای همین اجرا
-    // هم بلافاصله برای بارکدهای بعدی در دسترس‌اند (بدون گوگل).
-    const knownDomains = await loadKnownProbeableDomains();
-
-    let entry: ProgressEntry;
-    try {
-      entry = await processBarcode(row, knownDomains);
-    } catch (e) {
-      if (e instanceof GoogleCaptchaDetectedError) {
-        console.error(`\n   🛑 ${e.message}\n   توقف اجرا — بارکد فعلی (${row.barcode}) ثبت نشد، در اجرای بعدی از همین‌جا ادامه پیدا می‌کند.\n`);
-        captchaHit = true;
-        break;
+    let entry: ProgressEntry | undefined;
+    while (!entry) {
+      // هر بار دامنه‌های شناخته‌شده را تازه می‌خوانیم — یعنی hitهای همین اجرا
+      // هم بلافاصله برای بارکدهای بعدی در دسترس‌اند (بدون گوگل).
+      const knownDomains = await loadKnownProbeableDomains();
+      try {
+        entry = await processBarcode(row, knownDomains);
+      } catch (e) {
+        if (e instanceof GoogleCaptchaDetectedError) {
+          captchaPausedCount++;
+          await pauseUntilResumed(row.barcode, e.message);
+          continue; // بارکد فعلی را دوباره امتحان کن — از اول شروع نمی‌کنیم
+        }
+        console.error(`   ✗ ${row.barcode}: خطای غیرمنتظره — ${e instanceof Error ? e.message : String(e)}`);
+        entry = { barcode: row.barcode, origin: 'no_hit', hitDomain: null, newDomainsFound: [], resultCount: 0 };
       }
-      console.error(`   ✗ ${row.barcode}: خطای غیرمنتظره — ${e instanceof Error ? e.message : String(e)}`);
-      entry = { barcode: row.barcode, origin: 'no_hit', hitDomain: null, newDomainsFound: [], resultCount: 0 };
     }
 
     progress.entries[row.barcode] = entry;
@@ -304,13 +357,12 @@ async function main(): Promise<void> {
     console.log(`   [${done}/${sample.length}] ${row.barcode}: ${tag}`);
   }
 
-  writeReport(progress, sample.map((r) => r.barcode), gap.length, captchaHit);
+  writeReport(progress, sample.map((r) => r.barcode), gap.length, captchaPausedCount);
   await prisma.$disconnect();
   await closeBrowser();
-  if (captchaHit) process.exit(1);
 }
 
-function writeReport(progress: Progress, targetBarcodes: string[], totalGap: number, captchaHit: boolean): void {
+function writeReport(progress: Progress, targetBarcodes: string[], totalGap: number, captchaPausedCount: number): void {
   const entries = targetBarcodes.map((b) => progress.entries[b]).filter((e): e is ProgressEntry => Boolean(e));
   const withHit = entries.filter((e) => e.hitDomain !== null);
   const allNewDomains = new Set(entries.flatMap((e) => e.newDomainsFound));
@@ -320,7 +372,7 @@ function writeReport(progress: Progress, targetBarcodes: string[], totalGap: num
     totalForeignGap: totalGap,
     sampleSize: targetBarcodes.length,
     processed: entries.length,
-    captchaAborted: captchaHit,
+    captchaPausedCount,
     barcodesWithHit: withHit.length,
     hitRate: entries.length ? withHit.length / entries.length : 0,
     hitsByOrigin: {
@@ -339,6 +391,7 @@ function writeReport(progress: Progress, targetBarcodes: string[], totalGap: num
   console.log(`   نرخ برخورد: ${report.barcodesWithHit}/${report.processed} (${(report.hitRate * 100).toFixed(1)}%)`);
   console.log(`   به تفکیک منبع: مستقیم=${report.hitsByOrigin.known_domain} · کشف گوگل=${report.hitsByOrigin.google_discovery}`);
   console.log(`   دامنه‌های جدید کشف‌شده: ${report.newDomainsDiscovered}`);
+  if (report.captchaPausedCount > 0) console.log(`   تعداد pause روی CAPTCHA: ${report.captchaPausedCount}`);
   console.log(`   گزارش کامل: ${REPORT_FILE}\n`);
 }
 

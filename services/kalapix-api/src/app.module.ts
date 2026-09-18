@@ -12,6 +12,7 @@ import { CandidatesModule } from './candidates/candidates.module';
 import { SnappMatchesModule } from './snapp-matches/snapp-matches.module';
 import { SitesModule } from './sites/sites.module';
 import { ScraperSessionsModule } from './scraper-sessions/scraper-sessions.module';
+import { DiscoveryStatusModule } from './discovery-status/discovery-status.module';
 import { IssuesModule } from './issues/issues.module';
 import { JobsModule } from './jobs/jobs.module';
 import { TaxonomyModule } from './taxonomy/taxonomy.module';
@@ -31,6 +32,7 @@ import { UndoModule } from './undo/undo.module';
     SnappMatchesModule,
     SitesModule,
     ScraperSessionsModule,
+    DiscoveryStatusModule,
     IssuesModule,
     JobsModule,
     TaxonomyModule,
