@@ -101,6 +101,9 @@ export default function DashboardPage() {
                     <Badge variant="secondary">بدون تصویر: {formatNumber(site.pendingNoImage)}</Badge>
                     <Badge variant="secondary">همگام‌شده: {formatNumber(site.synced)}</Badge>
                     {site.failed > 0 && <Badge variant="destructive">ناموفق: {formatNumber(site.failed)}</Badge>}
+                    {site.noImage > 0 && (
+                      <Badge variant="secondary">بدون تصویر verified: {formatNumber(site.noImage)}</Badge>
+                    )}
                     {site.outdatedReady > 0 && (
                       <Badge variant="warning">قدیمی آماده: {formatNumber(site.outdatedReady)}</Badge>
                     )}
