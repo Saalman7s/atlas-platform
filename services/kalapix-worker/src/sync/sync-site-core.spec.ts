@@ -28,6 +28,15 @@ describe('selectStoreProductsToSync', () => {
       const result = selectStoreProductsToSync([1, 2, 3, 4], statusByProduct);
       expect(result).toEqual({ toEnqueue: [4], skipped: 3 });
     });
+
+    it("skips products marked 'no_image' — a confirmed absence, not a retryable failure", () => {
+      const statusByProduct = new Map([
+        [1, 'no_image'],
+        [2, 'pending'],
+      ]);
+      const result = selectStoreProductsToSync([1, 2], statusByProduct);
+      expect(result).toEqual({ toEnqueue: [2], skipped: 1 });
+    });
   });
 
   describe('with requestedIds (targeted sync)', () => {

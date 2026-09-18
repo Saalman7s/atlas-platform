@@ -14,7 +14,11 @@ export type SelectionResult = { toEnqueue: number[]; skipped: number };
  *
  * Otherwise, every store_product id is included unless it already has a
  * sync_status whose status is not one of NEEDS_SYNC_STATUSES (e.g.
- * 'uploaded', 'has_image', 'not_in_wc') — the original full-site fan-out.
+ * 'uploaded', 'has_image', 'not_in_wc', 'no_image' — the last meaning "we
+ * confirmed there's no verified image for this barcode yet", set by
+ * sync-product.ts; re-queuing it every fan-out would just re-hit
+ * WooCommerce to rediscover the same absence) — the original full-site
+ * fan-out.
  */
 export function selectStoreProductsToSync(
   storeProductIds: number[],
