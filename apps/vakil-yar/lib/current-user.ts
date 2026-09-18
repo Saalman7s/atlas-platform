@@ -1,8 +1,9 @@
 import { getServerSession } from 'next-auth/next'
 import { redirect } from 'next/navigation'
+import { hasCapability } from '@atlas/entitlements'
 import { authOptions } from '@/lib/auth'
-import { db, RoleKey, Tier } from '@/lib/db'
-import { type Capability, roleCapabilities } from '@/lib/auth/capabilities'
+import { db, RoleKey } from '@/lib/db'
+import { type Capability, planModel } from '@/lib/auth/capabilities'
 
 export type PlatformRole = 'SUPER_ADMIN' | 'ADMIN' | 'SUPPORT'
 
@@ -14,7 +15,10 @@ export type CurrentUser = {
   tenantId?: string
   membershipId?: string
   roleKey?: RoleKey
-  tier?: Tier
+  planKey?: string
+  // مجموعه‌ی قابلیت‌های محاسبه‌شده‌ی کاربر — در lib/auth.ts هنگام ساخت سشن پر می‌شود (سرور)
+  // تا سایدبار (کلاینت) بتواند بدون async/DB call چک کند. رجوع به sidebar-menu.tsx.
+  capabilities?: string[]
   isPlatformAdmin: boolean
   platformRole?: PlatformRole
 }
@@ -51,17 +55,23 @@ export async function requirePlatformAdmin(): Promise<CurrentUser> {
 
 /**
  * برای STAFF از PermissionGrant دیتابیس می‌خواند (دسترسی سفارشی سرپرست)؛ برای سه نقش
- * دیگر از ماتریس ثابت lib/auth/capabilities.ts — هیچ‌جای دیگری نباید `tier === 'PRO'` بنویسد.
+ * دیگر از موتور طرح lib/auth/plans.ts (@atlas/entitlements) — هیچ‌جای دیگری نباید
+ * `planKey === 'golden'` بنویسد.
  */
 export async function can(user: CurrentUser, capability: Capability): Promise<boolean> {
-  if (!user.roleKey || !user.tier) return false // PlatformAdmin بدون Tenant — ماتریس تنانتی برایش معنا ندارد
+  if (!user.roleKey) return false // PlatformAdmin بدون Tenant — موتور طرح تنانتی برایش معنا ندارد
   if (user.roleKey === RoleKey.STAFF) {
     const grant = await db.permissionGrant.findUnique({
       where: { membershipId_capability: { membershipId: user.membershipId!, capability } },
     })
-    return !!grant
+    return hasCapability(
+      planModel,
+      { roleKey: user.roleKey, planKey: '', customGrants: grant ? [capability] : [] },
+      capability,
+    )
   }
-  return roleCapabilities(user.roleKey, user.tier).has(capability)
+  if (!user.planKey) return false
+  return hasCapability(planModel, { roleKey: user.roleKey, planKey: user.planKey }, capability)
 }
 
 export async function requireCapability(capability: Capability): Promise<CurrentUser> {

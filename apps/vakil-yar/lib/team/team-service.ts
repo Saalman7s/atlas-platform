@@ -1,8 +1,10 @@
 // سرپرست کارآموز جدید تعریف می‌کند — الگو از apps/mizban/lib/services/user-service.ts
 // (ادمین کاربر جدید با رمز عبور مستقیم می‌سازد، بدون OTP/دعوت‌نامه).
 import bcrypt from 'bcryptjs'
-import { RoleKey, Tier } from '@/lib/db'
+import { basePlanForRole } from '@atlas/entitlements'
+import { RoleKey } from '@/lib/db'
 import { db } from '@/lib/db'
+import { planModel } from '@/lib/auth/capabilities'
 import type { CurrentUser } from '@/lib/current-user'
 import { can } from '@/lib/current-user'
 
@@ -26,7 +28,9 @@ export async function createTrainee(user: CurrentUser, tenantId: string, input: 
   const membership = await db.membership.create({
     data: { userId: newUser.id, tenantId, roleKey: RoleKey.TRAINEE },
   })
-  await db.subscription.create({ data: { userId: newUser.id, tier: Tier.BASIC } })
+  await db.subscription.create({
+    data: { userId: newUser.id, planKey: basePlanForRole(planModel, RoleKey.TRAINEE)! },
+  })
 
   return { user: newUser, membership }
 }

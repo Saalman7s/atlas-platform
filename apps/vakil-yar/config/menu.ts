@@ -9,6 +9,8 @@ export interface MenuItem {
   badgeVariant?: 'primary' | 'success' | 'warning' | 'danger'
   children?: MenuItem[]
   roles?: string[]
+  /** گیت قابلیت (موتور @atlas/entitlements، lib/auth/plans.ts) — هر کدام از قابلیت‌های این
+   * آرایه کافی است (OR). قبلاً تعریف‌شده ولی بلااستفاده بود؛ sidebar-menu.tsx حالا آن را می‌خواند. */
   permissions?: string[]
   disabled?: boolean
   separator?: boolean
@@ -44,15 +46,15 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'تقویم وکیل', path: '/dashboard/calendar', icon: 'calendar' },
   { title: 'آنالیز پرونده', path: '/dashboard/case-analytics', icon: 'chart-line-up' },
   { title: 'چک‌لیست اقدامات', path: '/dashboard/checklist', icon: 'check-squared' },
-  { title: 'آرشیو مدارک', path: '/dashboard/documents', icon: 'folder', comingSoon: true, expectedSprint: '۳' },
-  { title: 'بارکدخوان پرونده', path: '/dashboard/barcode', icon: 'scan-barcode', comingSoon: true, expectedSprint: '۳' },
+  { title: 'آرشیو مدارک', path: '/dashboard/documents', icon: 'folder', permissions: ['document.archive.manage'], comingSoon: true, expectedSprint: '۳' },
+  { title: 'بارکدخوان پرونده', path: '/dashboard/barcode', icon: 'scan-barcode', permissions: ['barcode.scan'], comingSoon: true, expectedSprint: '۳' },
 
   { heading: MENU_SECTIONS.office },
   // «تیم (کارآموزها)» از ماژول lib/modules/case می‌آید
   { title: 'کارکنان و دسترسی‌ها', path: '/dashboard/staff', icon: 'security-user', roles: ['SUPERVISOR'] },
   { title: 'حضور و غیاب', path: '/dashboard/attendance', icon: 'time', roles: ['SUPERVISOR', 'STAFF'] },
   { title: 'چت پیگیری', path: '/dashboard/chat', icon: 'messages' },
-  { title: 'حقوق و دستمزد', path: '/dashboard/payroll', icon: 'wallet', roles: ['SUPERVISOR'], comingSoon: true, expectedSprint: '۳' },
+  { title: 'حقوق و دستمزد', path: '/dashboard/payroll', icon: 'wallet', roles: ['SUPERVISOR'], permissions: ['payroll.basic.calculate'], comingSoon: true, expectedSprint: '۳' },
 
   { heading: MENU_SECTIONS.finance },
   { title: 'حساب مالی', path: '/dashboard/finance', icon: 'dollar' },
@@ -61,15 +63,15 @@ export const sidebarMenu: MenuItem[] = [
   { heading: MENU_SECTIONS.brand },
   // «رزومه‌ی من» از ماژول lib/modules/resume می‌آید
   { title: 'سربرگ و مهر', path: '/dashboard/letterhead', icon: 'document' },
-  { title: 'نوبت‌دهی آنلاین', path: '/dashboard/appointments', icon: 'calendar-add', comingSoon: true, expectedSprint: '۲' },
-  { title: 'کارت ویزیت الکترونیک', path: '/dashboard/business-card', icon: 'address-book', comingSoon: true, expectedSprint: '۲' },
-  { title: 'جلسات تصویری', path: '/dashboard/video-meetings', icon: 'monitor-mobile', comingSoon: true, expectedSprint: '۲' },
+  { title: 'نوبت‌دهی آنلاین', path: '/dashboard/appointments', icon: 'calendar-add', permissions: ['booking.link.manage'], comingSoon: true, expectedSprint: '۲' },
+  { title: 'کارت ویزیت الکترونیک', path: '/dashboard/business-card', icon: 'address-book', permissions: ['businesscard.digital.use'], comingSoon: true, expectedSprint: '۲' },
+  { title: 'جلسات تصویری', path: '/dashboard/video-meetings', icon: 'monitor-mobile', permissions: ['video.conference.use'], comingSoon: true, expectedSprint: '۲' },
   { title: 'دایرکتوری عمومی وکلا', path: '/dashboard/directory', icon: 'geolocation', comingSoon: true, expectedSprint: '۲' },
 
   { heading: MENU_SECTIONS.tools },
-  { title: 'بانک قوانین', path: '/dashboard/laws', icon: 'book', comingSoon: true, expectedSprint: '۲' },
-  { title: 'دستیار صوتی', path: '/dashboard/voice', icon: 'microphone-2', comingSoon: true, expectedSprint: '۳' },
-  { title: 'داشبورد تحلیلی (BI)', path: '/dashboard/bi', icon: 'chart-simple', roles: ['SUPERVISOR'], comingSoon: true, expectedSprint: '۳' },
+  { title: 'بانک قوانین', path: '/dashboard/laws', icon: 'book', permissions: ['lawreference.search'], comingSoon: true, expectedSprint: '۲' },
+  { title: 'دستیار صوتی', path: '/dashboard/voice', icon: 'microphone-2', permissions: ['voice.assistant.use', 'voice.note.use'], comingSoon: true, expectedSprint: '۳' },
+  { title: 'داشبورد تحلیلی (BI)', path: '/dashboard/bi', icon: 'chart-simple', roles: ['SUPERVISOR'], permissions: ['bi.dashboard.view'], comingSoon: true, expectedSprint: '۳' },
 
   { heading: MENU_SECTIONS.market },
   { title: 'فروشگاه قالب لایحه', path: '/dashboard/marketplace/templates', icon: 'file-added', comingSoon: true, expectedSprint: '۴' },

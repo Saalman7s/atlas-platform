@@ -1914,6 +1914,9 @@ importers:
       '@atlas/database':
         specifier: workspace:*
         version: link:../../packages/core/database
+      '@atlas/entitlements':
+        specifier: workspace:*
+        version: link:../../packages/core/entitlements
       '@atlas/persian-date':
         specifier: workspace:*
         version: link:../../packages/core/persian-date
@@ -2316,6 +2319,15 @@ importers:
       prisma:
         specifier: '*'
         version: 7.8.0(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(better-sqlite3@11.10.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3)
+    devDependencies:
+      tsx:
+        specifier: 4.21.0
+        version: 4.21.0
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
+  packages/core/entitlements:
     devDependencies:
       tsx:
         specifier: 4.21.0

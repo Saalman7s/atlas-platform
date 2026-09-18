@@ -20,7 +20,8 @@ const nextConfig: NextConfig = {
  images: {},
  transpilePackages: [
    '@atlas/database', '@atlas/auth', '@atlas/types', '@atlas/config',
-    '@atlas/ui', '@atlas/persian-date', '@atlas/s3', '@atlas/sms', '@atlas/scheduler'
+    '@atlas/ui', '@atlas/persian-date', '@atlas/s3', '@atlas/sms', '@atlas/scheduler',
+    '@atlas/entitlements'
   ],
   turbopack: {
     // بدون این، Turbopack وقتی این اپ داخل یک git worktree اجرا می‌شود چون هم worktree و هم

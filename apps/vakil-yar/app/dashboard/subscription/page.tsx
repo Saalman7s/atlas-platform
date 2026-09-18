@@ -17,7 +17,7 @@ export default async function SubscriptionPage() {
         <CardHeader><CardTitle>طرح فعلی شما</CardTitle></CardHeader>
         <CardContent className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm">طرح <b>{user.tier ?? 'پایه'}</b> — فعال</p>
+            <p className="text-sm">طرح <b>{user.planKey ?? 'پایه'}</b> — فعال</p>
             <p className="mt-1 text-xs text-muted-foreground">اشتراک به کاربر تعلق می‌گیرد، نه به مؤسسه</p>
           </div>
           <Badge variant="success" appearance="light">فعال</Badge>
