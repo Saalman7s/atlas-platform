@@ -160,11 +160,11 @@ schema کانونی: `packages/core/database/prisma/vakil-yar/schema.prisma` + `
 
 ## S1-H — فیلدهای کامل ثبت پرونده + موکل
 
-- [ ] `Client`: افزودن `gender`، تفکیک `firstName`/`lastName` (نگه‌داشتن `fullName` به‌صورت مشتق)
-- [ ] `Case`: افزودن `archiveNumber` (شماره بایگانی) · `internalNumber` (شماره پرونده داخلی) · `roleInCase` (سمت در پرونده) · `representationMode` (مجتمعاً / منفرداً) · `judicialComplex` (مجتمع) · `city` (شهر) · `entryYear` (سال ورود) · `closureYear` (سال مختومه) · `result` (نتیجه)
-- [ ] فرم ثبت/ویرایش پرونده با ساخت یا انتخاب موکل به‌صورت inline
-- [ ] فیلترهای لیست پرونده روی فیلدهای جدید (مجتمع، شهر، سال ورود، وضعیت، نتیجه)
-- [ ] سال‌ها جلالی با `@atlas/persian-date`
+- [x] `Client`: افزودن `gender`، تفکیک `firstName`/`lastName` (نگه‌داشتن `fullName` به‌صورت مشتق)
+- [x] `Case`: افزودن `archiveNumber` (شماره بایگانی) · `internalNumber` (شماره پرونده داخلی) · `roleInCase` (سمت در پرونده) · `representationMode` (مجتمعاً / منفرداً) · `judicialComplex` (مجتمع) · `city` (شهر) · `entryYear` (سال ورود) · `closureYear` (سال مختومه) · `result` (نتیجه)
+- [x] فرم ثبت/ویرایش پرونده با ساخت یا انتخاب موکل به‌صورت inline
+- [x] فیلترهای لیست پرونده روی فیلدهای جدید (مجتمع، شهر، سال ورود، وضعیت، نتیجه)
+- [x] سال‌ها جلالی با `@atlas/persian-date`
 
 **پذیرش:** هر ۱۶ فیلد فهرست PDF ذخیره، نمایش و — آن‌جا که معنی دارد — فیلتر می‌شود. مرز تنانت روی endpointهای جدید تست شود.
 

@@ -1,10 +1,11 @@
 import { notFound } from 'next/navigation'
-import { Container, Toolbar, ToolbarHeading, ToolbarTitle, Badge } from '@atlas/ui'
+import { Container, Toolbar, ToolbarHeading, ToolbarActions, ToolbarTitle, Badge } from '@atlas/ui'
 import { requireAuth, requireTenant, can } from '@/lib/current-user'
 import { getCaseDetail } from '@/lib/case/case-service'
 import { caseStatusBadgeVariant, caseStatusLabels, caseTypeLabels } from '@/lib/case/labels'
 import { CaseSessionsPanel } from './components/case-sessions-panel'
 import { CaseFinancePanel } from './components/case-finance-panel'
+import { CaseEditPanel } from './components/case-edit-panel'
 
 export default async function CaseDetailPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAuth()
@@ -32,6 +33,11 @@ export default async function CaseDetailPage({ params }: { params: Promise<{ id:
           <ToolbarHeading>
             <ToolbarTitle>{record.caseNumber} — {record.subject}</ToolbarTitle>
           </ToolbarHeading>
+          {isOwnerOrSupervisor && (
+            <ToolbarActions>
+              <CaseEditPanel record={record} />
+            </ToolbarActions>
+          )}
         </Toolbar>
       </Container>
       <Container className="py-5 space-y-5">
@@ -41,6 +47,15 @@ export default async function CaseDetailPage({ params }: { params: Promise<{ id:
           {record.court && <Badge variant="outline">دادگاه: {record.court}</Badge>}
           {record.branch && <Badge variant="outline">شعبه: {record.branch}</Badge>}
           {record.opposingParty && <Badge variant="outline">طرف مقابل: {record.opposingParty}</Badge>}
+          {record.archiveNumber && <Badge variant="outline">بایگانی: {record.archiveNumber}</Badge>}
+          {record.internalNumber && <Badge variant="outline">شماره داخلی: {record.internalNumber}</Badge>}
+          {record.roleInCase && <Badge variant="outline">سمت: {record.roleInCase}</Badge>}
+          {record.representationMode && <Badge variant="outline">{record.representationMode}</Badge>}
+          {record.judicialComplex && <Badge variant="outline">مجتمع: {record.judicialComplex}</Badge>}
+          {record.city && <Badge variant="outline">شهر: {record.city}</Badge>}
+          {record.entryYear != null && <Badge variant="outline">سال ورود: {record.entryYear}</Badge>}
+          {record.closureYear != null && <Badge variant="outline">سال مختومه: {record.closureYear}</Badge>}
+          {record.result && <Badge variant="outline">نتیجه: {record.result}</Badge>}
         </div>
 
         <div className="text-sm text-muted-foreground space-y-1">

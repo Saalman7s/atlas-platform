@@ -10,6 +10,11 @@ export type CaseFilters = {
   status?: CaseStatus
   caseType?: CaseType
   search?: string
+  // فیلترهای S1-H روی فیلدهای جدید — بند ۴-۲ spec: «مجتمع، شهر، سال ورود، وضعیت، نتیجه»
+  judicialComplex?: string
+  city?: string
+  entryYear?: number
+  result?: string
 }
 
 /**
@@ -30,6 +35,10 @@ export async function listCasesForUser(user: CurrentUser, tenantId: string, filt
       { subject: { contains: filters.search, mode: 'insensitive' } },
     ]
   }
+  if (filters.judicialComplex) where.judicialComplex = { contains: filters.judicialComplex, mode: 'insensitive' }
+  if (filters.city) where.city = { contains: filters.city, mode: 'insensitive' }
+  if (filters.entryYear) where.entryYear = filters.entryYear
+  if (filters.result) where.result = { contains: filters.result, mode: 'insensitive' }
 
   if (await can(user, 'case.view.office')) {
     // سرپرست — کل پرونده‌های دفتر
@@ -63,6 +72,17 @@ export type CreateCaseInput = {
   caseType: CaseType
   opposingParty?: string
   subject: string
+  archiveNumber?: string
+  internalNumber?: string
+  roleInCase?: string
+  representationMode?: string
+  judicialComplex?: string
+  city?: string
+  entryYear?: number
+  closureYear?: number
+  result?: string
+  // موکل: یا clientId (موجود) یا clientName (تازه ساخته می‌شود) — clientId اولویت دارد
+  clientId?: string
   clientName?: string
   clientMobile?: string
 }
@@ -77,8 +97,13 @@ export async function createCase(user: CurrentUser, tenantId: string, input: Cre
   const allowed = (await can(user, 'case.manage.own')) || (await can(user, 'case.assign'))
   if (!allowed || !user.membershipId) throw new Error('FORBIDDEN')
 
+  // موکل — انتخاب inline (clientId، باید متعلق به همین تنانت باشد) یا ساخت inline (clientName)
   let clientId: string | undefined
-  if (input.clientName?.trim()) {
+  if (input.clientId) {
+    const existing = await db.client.findFirst({ where: { id: input.clientId, tenantId } })
+    if (!existing) throw new Error('INVALID_CLIENT')
+    clientId = existing.id
+  } else if (input.clientName?.trim()) {
     const client = await db.client.create({
       data: { tenantId, fullName: input.clientName.trim(), mobile: input.clientMobile?.trim() || undefined },
     })
@@ -97,6 +122,15 @@ export async function createCase(user: CurrentUser, tenantId: string, input: Cre
       opposingParty: input.opposingParty,
       subject: input.subject,
       status: CaseStatus.OPEN,
+      archiveNumber: input.archiveNumber,
+      internalNumber: input.internalNumber,
+      roleInCase: input.roleInCase,
+      representationMode: input.representationMode,
+      judicialComplex: input.judicialComplex,
+      city: input.city,
+      entryYear: input.entryYear,
+      closureYear: input.closureYear,
+      result: input.result,
     },
   })
 }
@@ -141,7 +175,7 @@ export async function assignCase(user: CurrentUser, tenantId: string, caseId: st
   return db.case.update({ where: { id: caseId }, data: { assignedMembershipId } })
 }
 
-export type UpdateCaseInput = Partial<Omit<CreateCaseInput, 'clientName' | 'clientMobile'>> & { status?: CaseStatus }
+export type UpdateCaseInput = Partial<Omit<CreateCaseInput, 'clientId' | 'clientName' | 'clientMobile'>> & { status?: CaseStatus }
 
 /** ویرایش فیلدهای پایه‌ی پرونده — مالک پرونده یا سرپرست */
 export async function updateCase(user: CurrentUser, tenantId: string, caseId: string, input: UpdateCaseInput) {
