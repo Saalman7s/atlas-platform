@@ -17,6 +17,7 @@
     "@prisma/adapter-pg": "*",
     "@prisma/client": "*",
     "@prisma/client-runtime-utils": "*",
+    "@radix-ui/react-direction": "^1.1.1",
     "@tanstack/react-query": "5.90.21",
     "@tanstack/react-table": "8.21.3",
     "class-variance-authority": "0.7.1",
