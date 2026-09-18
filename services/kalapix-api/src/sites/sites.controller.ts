@@ -17,6 +17,7 @@ import { UpdateSiteDto } from './dto/update-site.dto';
 import { TestConnectionDto } from './dto/test-connection.dto';
 import { ImageFetchDto } from './dto/image-fetch.dto';
 import { LimitDto } from './dto/limit-query.dto';
+import { SyncSiteDto } from './dto/sync-site.dto';
 
 type UploadedImageFile = { buffer: Buffer; mimetype: string; originalname: string };
 
@@ -60,8 +61,8 @@ export class SitesController {
   }
 
   @Post(':id/sync')
-  async sync(@Param('id', ParseIntPipe) id: number) {
-    return this.sitesService.enqueueSiteSync(id);
+  async sync(@Param('id', ParseIntPipe) id: number, @Body() dto: SyncSiteDto) {
+    return this.sitesService.enqueueSiteSync(id, dto);
   }
 
   @Post(':id/sync/outdated')

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { WooCommerceClient, WordPressClient } from '@atlas/woocommerce';
 import { PrismaService } from '../prisma/prisma.service';
 import { QueuesService } from '../queues/queues.service';
@@ -8,6 +8,7 @@ import { UpdateSiteDto } from './dto/update-site.dto';
 import { TestConnectionDto } from './dto/test-connection.dto';
 import { ImageFetchDto } from './dto/image-fetch.dto';
 import { LimitDto } from './dto/limit-query.dto';
+import { SyncSiteDto } from './dto/sync-site.dto';
 import { decryptSecret, encryptSecret, toSitePublic } from './site-credentials.util';
 import { importStoreExcel } from './import-store-excel';
 
@@ -158,13 +159,46 @@ export class SitesService {
     });
   }
 
-  /** Enqueues a full-site sync — the 'sync-site' job fans out one
-   * 'sync-product' job per store_product in services/kalapix-worker. */
-  async enqueueSiteSync(siteId: number): Promise<{ ok: boolean; jobId: string | undefined; queue: string }> {
+  /**
+   * Enqueues a site sync — the 'sync-site' job fans out one 'sync-product'
+   * job per store_product in services/kalapix-worker
+   * (`fanOutSiteSync`/`sync-site.ts`). With no `storeProductIds`, this is
+   * the original full-site fan-out (every store_product needing sync,
+   * unchanged). With `storeProductIds`, only those exact products are
+   * queued — no status filter, no full fan-out — after verifying every id
+   * actually belongs to this site.
+   */
+  async enqueueSiteSync(
+    siteId: number,
+    dto: SyncSiteDto = {},
+  ): Promise<{ ok: boolean; jobId: string | undefined; queue: string }> {
     await this.getSiteOrThrow(siteId);
-    const job = await this.queues
-      .getQueue(QUEUE_SYNC)
-      .add('sync-site', { siteId }, { jobId: `sync-site-${siteId}-${Date.now()}` });
+
+    if (dto.storeProductIds && dto.storeProductIds.length > 0) {
+      const owned = await this.prisma.storeProduct.findMany({
+        where: { siteId, id: { in: dto.storeProductIds } },
+        select: { id: true },
+      });
+      const ownedIds = new Set(owned.map((sp) => sp.id));
+      const invalid = dto.storeProductIds.filter((id) => !ownedIds.has(id));
+      if (invalid.length > 0) {
+        throw new BadRequestException(
+          `storeProductId نامعتبر برای سایت ${siteId}: ${invalid.join(', ')}`,
+        );
+      }
+    }
+
+    const job = await this.queues.getQueue(QUEUE_SYNC).add(
+      'sync-site',
+      {
+        siteId,
+        ...(dto.slot !== undefined ? { slot: dto.slot } : {}),
+        ...(dto.storeProductIds && dto.storeProductIds.length > 0
+          ? { storeProductIds: dto.storeProductIds }
+          : {}),
+      },
+      { jobId: `sync-site-${siteId}-${Date.now()}` },
+    );
     return { ok: true, jobId: job.id, queue: QUEUE_SYNC };
   }
 
