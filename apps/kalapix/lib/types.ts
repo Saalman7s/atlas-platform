@@ -35,6 +35,8 @@ export interface KalapixSiteStats {
   outdatedReady: number
   synced: number
   failed: number
+  /** Confirmed "no verified image yet" — not a retryable failure, see docs/kalapix/ROADMAP.md */
+  noImage: number
   outdated: number
   hasImage: number
   notInWc: number
@@ -220,6 +222,14 @@ export interface KalapixCancelSyncResult {
   stillRunning: string[]
   alreadyFinished: string[]
   notFound: string[]
+}
+
+/** GET /sites/:id/sync/preview — dry-run size of what POST /sites/:id/sync would enqueue. */
+export interface KalapixSyncPreview {
+  total: number
+  toEnqueue: number
+  skipped: number
+  byStatus: Record<string, number>
 }
 
 export interface KalapixPlanWcSync {

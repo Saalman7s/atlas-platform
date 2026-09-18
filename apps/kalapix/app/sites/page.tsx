@@ -4,6 +4,14 @@ import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   Badge,
   Button,
   Card,
@@ -28,7 +36,14 @@ import {
 } from '@atlas/ui'
 import { kalapixRequest } from '@/lib/kalapix-client'
 import { toJalaliDateTime } from '@atlas/persian-date'
-import type { KalapixEnqueueResult, KalapixJobRef, KalapixLogEntry, KalapixSite, KalapixSiteTestResult } from '@/lib/types'
+import type {
+  KalapixEnqueueResult,
+  KalapixJobRef,
+  KalapixLogEntry,
+  KalapixSite,
+  KalapixSiteTestResult,
+  KalapixSyncPreview,
+} from '@/lib/types'
 import { JobProgress } from '@/components/sync/job-progress'
 import { SiteAdvancedPanel, type SiteAdvancedPanelHandle } from '@/components/sync/site-advanced-panel'
 import { TaxonomyCard } from '@/components/sync/taxonomy-card'
@@ -53,6 +68,17 @@ const EMPTY_FORM: SiteFormState = {
   wpUser: '',
   wpAppPassword: '',
   skuSource: 'code',
+}
+
+const SYNC_STATUS_LABELS: Record<string, string> = {
+  pending: 'در انتظار',
+  outdated: 'قدیمی',
+  failed: 'ناموفق',
+  timeout: 'timeout',
+  no_image: 'بدون تصویر verified',
+  uploaded: 'همگام‌شده',
+  has_image: 'قبلاً روی ووکامرس',
+  not_in_wc: 'خارج از ووکامرس',
 }
 
 const LOG_STATUS_VARIANT: Record<string, 'success' | 'destructive' | 'warning' | 'secondary'> = {
@@ -253,8 +279,11 @@ export default function SitesPage() {
   const [editSite, setEditSite] = useState<KalapixSite | null>(null)
   const [editForm, setEditForm] = useState<SiteFormState>(EMPTY_FORM)
   const [logSite, setLogSite] = useState<KalapixSite | null>(null)
+  const [syncDialogSite, setSyncDialogSite] = useState<KalapixSite | null>(null)
+  const [syncSlot, setSyncSlot] = useState('1')
   const [testResults, setTestResults] = useState<Record<number, KalapixSiteTestResult>>({})
   const [siteJobs, setSiteJobs] = useState<Record<number, { sync?: KalapixJobRef; preCheck?: KalapixJobRef }>>({})
+  const [lastSyncSlot, setLastSyncSlot] = useState<Record<number, number>>({})
   const fileInputRefs = useRef<Record<number, HTMLInputElement | null>>({})
   const importFileInputRefs = useRef<Record<number, HTMLInputElement | null>>({})
   const advancedPanelRefs = useRef<Record<number, SiteAdvancedPanelHandle | null>>({})
@@ -279,6 +308,13 @@ export default function SitesPage() {
     queryKey: ['kalapix', 'site-log', logSite?.id],
     queryFn: () => kalapixRequest<KalapixLogEntry[]>(`sites/${logSite!.id}/log`),
     enabled: logSite !== null,
+  })
+
+  const syncPreviewQuery = useQuery({
+    queryKey: ['kalapix', 'site', syncDialogSite?.id, 'sync-preview', syncSlot],
+    queryFn: () =>
+      kalapixRequest<KalapixSyncPreview>(`sites/${syncDialogSite!.id}/sync/preview?slot=${syncSlot}`),
+    enabled: syncDialogSite !== null,
   })
 
   const createMutation = useMutation({
@@ -327,11 +363,17 @@ export default function SitesPage() {
   })
 
   const syncMutation = useMutation({
-    mutationFn: (id: number) => kalapixRequest<KalapixEnqueueResult>(`sites/${id}/sync`, { method: 'POST' }),
-    onSuccess: (result, id) => {
+    mutationFn: ({ id, slot }: { id: number; slot: number }) =>
+      kalapixRequest<KalapixEnqueueResult>(`sites/${id}/sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slot }),
+      }),
+    onSuccess: (result, { id, slot }) => {
       if (result.jobId) {
         setSiteJobs((prev) => ({ ...prev, [id]: { ...prev[id], sync: { jobId: result.jobId!, queue: result.queue } } }))
       }
+      setLastSyncSlot((prev) => ({ ...prev, [id]: slot }))
       toast.success('همگام‌سازی در صف قرار گرفت')
     },
     onError: (error: Error) => toast.error(error.message),
@@ -486,7 +528,14 @@ export default function SitesPage() {
                         <Button size="sm" variant="outline" disabled={testMutation.isPending} onClick={() => testMutation.mutate(site.id)}>
                           تست اتصال
                         </Button>
-                        <Button size="sm" disabled={syncMutation.isPending} onClick={() => syncMutation.mutate(site.id)}>
+                        <Button
+                          size="sm"
+                          disabled={syncMutation.isPending}
+                          onClick={() => {
+                            setSyncSlot(String(lastSyncSlot[site.id] ?? 1))
+                            setSyncDialogSite(site)
+                          }}
+                        >
                           همگام‌سازی
                         </Button>
                         <Button size="sm" variant="outline" disabled={preCheckMutation.isPending} onClick={() => preCheckMutation.mutate(site.id)}>
@@ -567,7 +616,7 @@ export default function SitesPage() {
                             <JobProgress
                               job={siteJobs[site.id]!.sync!}
                               label="همگام‌سازی"
-                              onRetry={() => syncMutation.mutate(site.id)}
+                              onRetry={() => syncMutation.mutate({ id: site.id, slot: lastSyncSlot[site.id] ?? 1 })}
                               onDismiss={() => clearSiteJob(site.id, 'sync')}
                             />
                           )}
@@ -679,6 +728,66 @@ export default function SitesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!syncDialogSite} onOpenChange={(open) => !open && setSyncDialogSite(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>تأیید همگام‌سازی {syncDialogSite?.name}</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="flex flex-col gap-3 text-sm">
+                <div className="flex flex-col gap-1.5">
+                  <Label>اسلات تصویر</Label>
+                  <Select value={syncSlot} onValueChange={setSyncSlot}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1">۱ (تصویر اصلی)</SelectItem>
+                      <SelectItem value="2">۲ (تصویر دوم)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {syncPreviewQuery.isLoading ? (
+                  <Skeleton className="h-16 w-full" />
+                ) : syncPreviewQuery.isError ? (
+                  <span className="text-destructive">پیش‌نمایش دریافت نشد.</span>
+                ) : syncPreviewQuery.data ? (
+                  <div className="flex flex-col gap-1.5">
+                    <span>
+                      از <strong>{syncPreviewQuery.data.total}</strong> محصول این فروشگاه،{' '}
+                      <strong className="text-warning">{syncPreviewQuery.data.toEnqueue}</strong> مورد روی
+                      ووکامرس زنده نوشته خواهد شد ({syncPreviewQuery.data.skipped} مورد چون قبلاً همگام یا
+                      بدون‌تصویرِ تأییدشده هستند، رد می‌شوند).
+                    </span>
+                    {Object.keys(syncPreviewQuery.data.byStatus).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
+                        {Object.entries(syncPreviewQuery.data.byStatus).map(([status, count]) => (
+                          <Badge key={status} variant="secondary" appearance="outline" size="sm">
+                            {SYNC_STATUS_LABELS[status] ?? status}: {count}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>انصراف</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={syncMutation.isPending || syncPreviewQuery.isLoading}
+              onClick={() => {
+                if (!syncDialogSite) return
+                syncMutation.mutate({ id: syncDialogSite.id, slot: Number(syncSlot) })
+                setSyncDialogSite(null)
+              }}
+            >
+              تأیید و اجرا
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
