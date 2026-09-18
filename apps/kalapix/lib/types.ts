@@ -126,6 +126,12 @@ export interface KalapixCandidateGroup {
   candidates: KalapixCandidateItem[]
 }
 
+export interface KalapixCandidateFacets {
+  sourceTypes: { value: string; count: number }[]
+  noVerifiedImageCount: number
+  liveOnWcCount: number
+}
+
 export interface KalapixSnappMatch {
   id: number
   matchScore: number

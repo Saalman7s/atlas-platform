@@ -3,14 +3,25 @@ import { Prisma, UndoLog } from '@prisma/kalapix-client';
 import { PrismaService } from '../prisma/prisma.service';
 import { KalapixS3Service } from '../s3/s3.service';
 import { UndoLogService } from '../common/undo-log.service';
-import { toSkipTake } from '../common/pagination-query.dto';
+import { PaginationQueryDto, toSkipTake } from '../common/pagination-query.dto';
 import { CandidatesQueryDto } from './dto/candidates-query.dto';
-import { PaginationQueryDto } from '../common/pagination-query.dto';
+import { CandidatesFacetsQueryDto } from './dto/candidates-facets-query.dto';
 import { downloadImage } from '../common/download-image';
 import { enqueueSyncForBarcode } from '../common/enqueue-sync';
 import { confirmSnappMatchCore } from '../snapp-matches/snapp-match.util';
 
 type Tx = Prisma.TransactionClient;
+type CandidateStatus = 'pending' | 'approved';
+
+/** پارامترهای مشترک صفحهٔ بررسی کاندیداها — هم برای فهرست، هم برای شمارندهٔ
+ * فیلترها (facets) استفاده می‌شود. docs/kalapix/IMAGE_COVERAGE_STRATEGY.md. */
+interface CandidateFilterParams {
+  status: CandidateStatus;
+  search?: string;
+  sourceTypes?: string[];
+  noVerifiedImage?: boolean;
+  liveOnWc?: boolean;
+}
 
 @Injectable()
 export class CandidatesService {
@@ -21,15 +32,114 @@ export class CandidatesService {
   ) {}
 
   async listPending(query: CandidatesQueryDto) {
-    const where: Prisma.ImageCandidateWhereInput = {
-      status: 'pending',
-      ...(query.search ? { barcode: { contains: query.search, mode: 'insensitive' } } : {}),
-    };
-    return this.listByWhere(where, query);
+    return this.listByWhere(
+      {
+        status: 'pending',
+        search: query.search,
+        sourceTypes: query.sourceType,
+        noVerifiedImage: query.noVerifiedImage,
+        liveOnWc: query.liveOnWc,
+      },
+      query,
+    );
   }
 
-  async listApproved(query: PaginationQueryDto) {
-    return this.listByWhere({ status: 'approved' }, query);
+  async listApproved(query: CandidatesQueryDto) {
+    return this.listByWhere(
+      {
+        status: 'approved',
+        sourceTypes: query.sourceType,
+        noVerifiedImage: query.noVerifiedImage,
+        liveOnWc: query.liveOnWc,
+      },
+      query,
+    );
+  }
+
+  /**
+   * شمارندهٔ کنار هر فیلتر + مقادیر `sourceType` موجود — داده‌محور، از
+   * `select distinct` روی همان status، نه یک enum ثابت (فهرست ۱۰ مقدار فعلی
+   * `sourceType` در dev شامل `shopify` نیست؛ هر منبع جدید خودکار ظاهر می‌شود).
+   * جدا از `listByWhere` نگه داشته شده تا ورق‌زدن صفحه دوباره محاسبه نشود.
+   */
+  async getFacets(status: CandidateStatus, query: CandidatesFacetsQueryDto) {
+    const base = { status, search: query.search };
+
+    const sourceTypeRows = await this.prisma.imageCandidate.findMany({
+      where: { status },
+      distinct: ['sourceType'],
+      select: { sourceType: true },
+      orderBy: { sourceType: 'asc' },
+    });
+
+    const [sourceTypes, noVerifiedImageCount, liveOnWcCount] = await Promise.all([
+      Promise.all(
+        sourceTypeRows.map(async ({ sourceType }) => ({
+          value: sourceType,
+          count: await this.countBarcodes({
+            ...base,
+            sourceTypes: [sourceType],
+            noVerifiedImage: query.noVerifiedImage,
+            liveOnWc: query.liveOnWc,
+          }),
+        })),
+      ),
+      this.countBarcodes({ ...base, sourceTypes: query.sourceType, liveOnWc: query.liveOnWc, noVerifiedImage: true }),
+      this.countBarcodes({ ...base, sourceTypes: query.sourceType, noVerifiedImage: query.noVerifiedImage, liveOnWc: true }),
+    ]);
+
+    return { sourceTypes, noVerifiedImageCount, liveOnWcCount };
+  }
+
+  /**
+   * شرط WHERE مشترک `listByWhere`/`countBarcodes` روی `image_candidates ic`.
+   * raw SQL عمداً — فیلتر «بدون تصویر تأییدشده» و «زنده روی ووکامرس» یک
+   * NOT EXISTS/EXISTS همبسته روی جدول‌های بی‌ربط (`images`، `store_products`+
+   * `sync_statuses`) هستند که فیلترهای رابطه‌ای Prisma نمایندگی‌شان نمی‌کنند
+   * (هیچ @relation ای بین ImageCandidate.barcode و آن‌ها نیست، فقط رشتهٔ برابر).
+   */
+  private buildFilterWhereSql(params: CandidateFilterParams): Prisma.Sql {
+    const conditions: Prisma.Sql[] = [Prisma.sql`ic.status = ${params.status}`];
+
+    if (params.search) {
+      conditions.push(Prisma.sql`ic.barcode ILIKE ${`%${params.search}%`}`);
+    }
+    if (params.sourceTypes && params.sourceTypes.length > 0) {
+      conditions.push(Prisma.sql`ic."sourceType" IN (${Prisma.join(params.sourceTypes)})`);
+    }
+    if (params.noVerifiedImage) {
+      conditions.push(Prisma.sql`NOT EXISTS (
+        SELECT 1 FROM images im
+        WHERE im.barcode = ic.barcode AND im.verified = true AND im."isDuplicate" = false
+      )`);
+    }
+    if (params.liveOnWc) {
+      conditions.push(Prisma.sql`EXISTS (
+        SELECT 1 FROM sync_statuses ss
+        JOIN store_products sp ON sp.id = ss."storeProductId"
+        WHERE sp.barcode = ic.barcode AND ss.status <> 'not_in_wc'
+      )`);
+    }
+    return Prisma.join(conditions, ' AND ');
+  }
+
+  /** بارکدهای منطبق، مرتب‌شده — همان معنای `distinct(barcode) + orderBy id desc`ی
+   * نسخهٔ قبل (برای هر بارکد جدیدترین id مبنای ترتیب است)، راستی‌آزمایی‌شده
+   * روی dev که خروجی‌اش با نسخهٔ typed قبلی صفر اختلاف دارد. */
+  private async findFilteredBarcodesOrdered(params: CandidateFilterParams): Promise<string[]> {
+    const whereSql = this.buildFilterWhereSql(params);
+    const rows = await this.prisma.$queryRaw<{ barcode: string }[]>(
+      Prisma.sql`SELECT barcode FROM image_candidates ic WHERE ${whereSql} GROUP BY barcode ORDER BY MAX(id) DESC`,
+    );
+    return rows.map((r) => r.barcode);
+  }
+
+  private async countBarcodes(params: CandidateFilterParams): Promise<number> {
+    const whereSql = this.buildFilterWhereSql(params);
+    const rows = await this.prisma.$queryRaw<{ count: number }[]>(
+      Prisma.sql`SELECT COUNT(DISTINCT ic.barcode)::int AS count FROM image_candidates ic WHERE ${whereSql}`,
+    );
+    return rows[0]?.count ?? 0;
   }
 
   /**
@@ -37,31 +147,24 @@ export class CandidatesService {
    * layout (one block per barcode, showing every candidate thumbnail for
    * it together) rather than the phase-4 port's original one-card-per-row
    * flat grid. Pagination is over distinct barcodes (moderate scale — low
-   * thousands per status, see `image_candidates` row counts — so fetching
-   * the full distinct-barcode list and slicing in JS is cheap enough,
-   * matching the fetch-everything-then-slice pattern already used
-   * elsewhere in this port, e.g. `sites.service.ts`'s pre-check).
+   * thousands per status, see `image_candidates` row counts). The barcode
+   * list itself now goes through `findFilteredBarcodesOrdered` (raw SQL) —
+   * measured on dev at ~15-20ms even with the noVerifiedImage/liveOnWc joins
+   * added (vs ~5-8ms unfiltered), so fetch-everything-then-slice-in-JS stays
+   * cheap enough; no need to push pagination itself into the query.
    */
-  private async listByWhere(
-    where: Prisma.ImageCandidateWhereInput,
-    query: PaginationQueryDto,
-  ) {
+  private async listByWhere(filters: CandidateFilterParams, query: PaginationQueryDto) {
     const { page, limit, skip, take } = toSkipTake(query);
 
-    const distinctBarcodeRows = await this.prisma.imageCandidate.findMany({
-      where,
-      distinct: ['barcode'],
-      select: { barcode: true },
-      orderBy: { id: 'desc' },
-    });
-    const total = distinctBarcodeRows.length;
-    const pageBarcodes = distinctBarcodeRows.slice(skip, skip + take).map((b) => b.barcode);
+    const allBarcodes = await this.findFilteredBarcodesOrdered(filters);
+    const total = allBarcodes.length;
+    const pageBarcodes = allBarcodes.slice(skip, skip + take);
 
     if (!pageBarcodes.length) return { items: [], total, page, limit };
 
     const [rows, products] = await Promise.all([
       this.prisma.imageCandidate.findMany({
-        where: { ...where, barcode: { in: pageBarcodes } },
+        where: { status: filters.status, barcode: { in: pageBarcodes } },
         orderBy: [{ id: 'desc' }, { rank: 'asc' }],
       }),
       this.prisma.product.findMany({

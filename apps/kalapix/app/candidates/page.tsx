@@ -1,8 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { Filter } from 'lucide-react'
 import {
   Card,
   CardHeader,
@@ -18,15 +20,46 @@ import {
   Skeleton,
   EmptyState,
   KeenIcon,
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+  Checkbox,
+  Switch,
+  Label,
 } from '@atlas/ui'
 import { kalapixRequest } from '@/lib/kalapix-client'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 import { useUndoToast } from '@/hooks/use-undo-toast'
 import { ImageZoomDialog } from '@/components/image-zoom-dialog'
-import type { KalapixCandidateGroup, KalapixCandidateItem, KalapixRepairWecoboxResult, PaginatedResult } from '@/lib/types'
+import type {
+  KalapixCandidateFacets,
+  KalapixCandidateGroup,
+  KalapixCandidateItem,
+  KalapixRepairWecoboxResult,
+  PaginatedResult,
+} from '@/lib/types'
 
 const PAGE_SIZE = 24
 const MAX_SELECTED = 2
+
+/** `?sourceType=snapp,iranian` → `['snapp', 'iranian']` — همان قرارداد بک‌اند
+ * (`toStringArray` در candidates-query.dto.ts). */
+function parseListParam(value: string | null): string[] {
+  return value ? value.split(',').filter(Boolean) : []
+}
+
+function parseBoolParam(value: string | null): boolean {
+  return value === '1'
+}
+
+/** بخش مشترک query string سه فیلتر جدید — هم برای فهرست، هم برای facets. */
+function buildFilterQueryPart(sourceTypes: string[], noVerifiedImage: boolean, liveOnWc: boolean): string {
+  const params = new URLSearchParams()
+  if (sourceTypes.length > 0) params.set('sourceType', sourceTypes.join(','))
+  if (noVerifiedImage) params.set('noVerifiedImage', 'true')
+  if (liveOnWc) params.set('liveOnWc', 'true')
+  return params.toString()
+}
 
 /** Port of `ui.py`'s `_srcBadge` — classifies a candidate's `sourceType`
  * into the same three operator-facing buckets Python showed as emoji
@@ -190,32 +223,178 @@ function CandidateBlock({
   )
 }
 
+/** فیلتر سه‌گانهٔ شکاف پوشش تصویر — docs/kalapix/IMAGE_COVERAGE_STRATEGY.md.
+ * فهرست `sourceType` کاملاً داده‌محور است (از facets بک‌اند می‌آید، نه enum
+ * ثابت این فایل) تا منابع تازه (`shopify`، دامنه‌های کشف‌شده) خودکار ظاهر شوند. */
+function CandidateFiltersPopover({
+  facets,
+  sourceTypes,
+  onToggleSourceType,
+  noVerifiedImage,
+  onNoVerifiedImageChange,
+  liveOnWc,
+  onLiveOnWcChange,
+}: {
+  facets: KalapixCandidateFacets | undefined
+  sourceTypes: string[]
+  onToggleSourceType: (value: string) => void
+  noVerifiedImage: boolean
+  onNoVerifiedImageChange: (checked: boolean) => void
+  liveOnWc: boolean
+  onLiveOnWcChange: (checked: boolean) => void
+}) {
+  const activeCount = sourceTypes.length + (noVerifiedImage ? 1 : 0) + (liveOnWc ? 1 : 0)
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm">
+          <Filter className="size-4 me-1.5" />
+          فیلترها
+          {activeCount > 0 && (
+            <Badge size="sm" variant="outline" className="ms-1.5">
+              {activeCount}
+            </Badge>
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72 p-3" align="start">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <Switch id="filter-no-image" checked={noVerifiedImage} onCheckedChange={onNoVerifiedImageChange} size="sm" />
+              <Label htmlFor="filter-no-image" className="grow flex items-center justify-between font-normal gap-1.5">
+                فقط بدون تصویر تأییدشده
+                <span className="text-xs text-muted-foreground">{facets?.noVerifiedImageCount ?? '—'}</span>
+              </Label>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <Switch id="filter-live-wc" checked={liveOnWc} onCheckedChange={onLiveOnWcChange} size="sm" />
+              <Label htmlFor="filter-live-wc" className="grow flex items-center justify-between font-normal gap-1.5">
+                فقط زنده روی ووکامرس
+                <span className="text-xs text-muted-foreground">{facets?.liveOnWcCount ?? '—'}</span>
+              </Label>
+            </div>
+          </div>
+
+          {facets && facets.sourceTypes.length > 0 && (
+            <div className="flex flex-col gap-2.5">
+              <div className="text-xs font-medium text-muted-foreground">منبع کاندیدا</div>
+              <div className="flex flex-col gap-2.5 max-h-56 overflow-y-auto">
+                {facets.sourceTypes.map(({ value, count }) => (
+                  <div key={value} className="flex items-center gap-2.5">
+                    <Checkbox
+                      id={`source-${value}`}
+                      checked={sourceTypes.includes(value)}
+                      onCheckedChange={() => onToggleSourceType(value)}
+                    />
+                    <Label
+                      htmlFor={`source-${value}`}
+                      className="grow flex items-center justify-between font-normal gap-1.5 font-mono text-xs"
+                    >
+                      {value}
+                      <span className="text-muted-foreground">{count}</span>
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 export default function CandidatesPage() {
-  const [tab, setTab] = useState<'pending' | 'approved'>('pending')
-  const [page, setPage] = useState(1)
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+
+  const [tab, setTab] = useState<'pending' | 'approved'>(() =>
+    searchParams.get('tab') === 'approved' ? 'approved' : 'pending',
+  )
+  const [page, setPage] = useState(() => {
+    const fromUrl = Number(searchParams.get('page'))
+    return Number.isInteger(fromUrl) && fromUrl > 0 ? fromUrl : 1
+  })
+  const [sourceTypes, setSourceTypes] = useState<string[]>(() => parseListParam(searchParams.get('sourceType')))
+  const [noVerifiedImage, setNoVerifiedImage] = useState(() => parseBoolParam(searchParams.get('noVerifiedImage')))
+  const [liveOnWc, setLiveOnWc] = useState(() => parseBoolParam(searchParams.get('liveOnWc')))
   const [zoomUrl, setZoomUrl] = useState<string | null>(null)
   const [selections, setSelections] = useState<Record<string, Set<number>>>({})
-  const { search, debouncedSearch, setSearch, resetSearch } = useDebouncedSearch()
+  const { search, debouncedSearch, setSearch, resetSearch } = useDebouncedSearch(searchParams.get('search') ?? '')
   const queryClient = useQueryClient()
   const { notifyWithUndo } = useUndoToast()
 
+  // فیلترها در URL منعکس می‌شوند تا اپراتور بتواند وضعیت بررسی را با لینک
+  // نگه دارد/به‌اشتراک بگذارد — بدون هیچ فیلتری، URL تمیز می‌ماند (بدون رگرسیون).
+  useEffect(() => {
+    const params = new URLSearchParams()
+    if (tab !== 'pending') params.set('tab', tab)
+    if (page !== 1) params.set('page', String(page))
+    if (debouncedSearch) params.set('search', debouncedSearch)
+    if (sourceTypes.length > 0) params.set('sourceType', sourceTypes.join(','))
+    if (noVerifiedImage) params.set('noVerifiedImage', '1')
+    if (liveOnWc) params.set('liveOnWc', '1')
+    const qs = params.toString()
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, page, debouncedSearch, sourceTypes, noVerifiedImage, liveOnWc, pathname])
+
+  const filterQueryPart = buildFilterQueryPart(sourceTypes, noVerifiedImage, liveOnWc)
+
   const pendingQuery = useQuery({
-    queryKey: ['kalapix', 'candidates', 'pending', page, debouncedSearch],
+    queryKey: ['kalapix', 'candidates', 'pending', page, debouncedSearch, sourceTypes, noVerifiedImage, liveOnWc],
     queryFn: () =>
       kalapixRequest<PaginatedResult<KalapixCandidateGroup>>(
-        `candidates?page=${page}&limit=${PAGE_SIZE}${debouncedSearch ? `&search=${encodeURIComponent(debouncedSearch)}` : ''}`,
+        `candidates?page=${page}&limit=${PAGE_SIZE}${debouncedSearch ? `&search=${encodeURIComponent(debouncedSearch)}` : ''}${filterQueryPart ? `&${filterQueryPart}` : ''}`,
       ),
     enabled: tab === 'pending',
     placeholderData: keepPreviousData,
   })
 
   const approvedQuery = useQuery({
-    queryKey: ['kalapix', 'candidates', 'approved', page],
+    queryKey: ['kalapix', 'candidates', 'approved', page, sourceTypes, noVerifiedImage, liveOnWc],
     queryFn: () =>
-      kalapixRequest<PaginatedResult<KalapixCandidateGroup>>(`candidates/approved?page=${page}&limit=${PAGE_SIZE}`),
+      kalapixRequest<PaginatedResult<KalapixCandidateGroup>>(
+        `candidates/approved?page=${page}&limit=${PAGE_SIZE}${filterQueryPart ? `&${filterQueryPart}` : ''}`,
+      ),
     enabled: tab === 'approved',
     placeholderData: keepPreviousData,
   })
+
+  // مستقل از فهرست/صفحه‌بندی — تا ورق‌زدن صفحه شمارندهٔ کنار فیلترها را دوباره حساب نکند.
+  const facetsQuery = useQuery({
+    queryKey: ['kalapix', 'candidates', 'facets', tab, tab === 'pending' ? debouncedSearch : '', sourceTypes, noVerifiedImage, liveOnWc],
+    queryFn: () => {
+      const params = new URLSearchParams()
+      if (tab === 'pending' && debouncedSearch) params.set('search', debouncedSearch)
+      if (sourceTypes.length > 0) params.set('sourceType', sourceTypes.join(','))
+      if (noVerifiedImage) params.set('noVerifiedImage', 'true')
+      if (liveOnWc) params.set('liveOnWc', 'true')
+      const qs = params.toString()
+      return kalapixRequest<KalapixCandidateFacets>(
+        `candidates/${tab === 'approved' ? 'approved/' : ''}facets${qs ? `?${qs}` : ''}`,
+      )
+    },
+    placeholderData: keepPreviousData,
+  })
+
+  const toggleSourceType = (value: string) => {
+    setSourceTypes((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]))
+    setPage(1)
+  }
+
+  const handleNoVerifiedImageChange = (checked: boolean) => {
+    setNoVerifiedImage(checked)
+    setPage(1)
+  }
+
+  const handleLiveOnWcChange = (checked: boolean) => {
+    setLiveOnWc(checked)
+    setPage(1)
+  }
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: ['kalapix', 'candidates'] })
@@ -351,6 +530,15 @@ export default function CandidatesPage() {
                 )}
               </div>
             )}
+            <CandidateFiltersPopover
+              facets={facetsQuery.data}
+              sourceTypes={sourceTypes}
+              onToggleSourceType={toggleSourceType}
+              noVerifiedImage={noVerifiedImage}
+              onNoVerifiedImageChange={handleNoVerifiedImageChange}
+              liveOnWc={liveOnWc}
+              onLiveOnWcChange={handleLiveOnWcChange}
+            />
             {tab === 'approved' && (
               <Button
                 size="sm"
@@ -365,6 +553,9 @@ export default function CandidatesPage() {
           </CardToolbar>
         </CardHeader>
         <CardContent>
+          {!activeQuery.isLoading && !activeQuery.isError && (
+            <div className="text-sm text-muted-foreground mb-3">{total.toLocaleString('fa-IR')} بارکد منطبق</div>
+          )}
           {activeQuery.isLoading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {Array.from({ length: 4 }).map((_, i) => (
