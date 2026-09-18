@@ -1,5 +1,6 @@
-import { withRetry } from '@atlas/scraper';
-import { extractWcImages, extractPhpImages, isValidImg, NO_RESULT_MARKERS, type ImageResult } from './iranian-core';
+import { withRetry, RateLimiter } from '@atlas/scraper';
+import { prisma } from '../prisma';
+import { extractWcImages, extractPhpImages, isValidImg, hasNoResultsMarker, type ImageResult } from './iranian-core';
 
 const UA = 'Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0';
 const HEADERS: Record<string, string> = {
@@ -9,6 +10,11 @@ const HEADERS: Record<string, string> = {
 };
 const SEARCH_TIMEOUT_MS = 12_000;
 const DOWNLOAD_TIMEOUT_MS = 8_000;
+
+// Shared across the whole process lifetime (a bulk run makes thousands of
+// sequential per-barcode calls) so each source domain sees at most one
+// request every `minDelayMs`, regardless of how many barcodes are processed.
+const limiter = new RateLimiter(1500);
 
 type SiteType = 'woocommerce' | 'php_custom';
 
@@ -41,6 +47,7 @@ async function fetchText(url: string, params: Record<string, string>, timeoutMs 
   try {
     const u = new URL(url);
     for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+    await limiter.wait(u.hostname);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -59,6 +66,7 @@ async function fetchText(url: string, params: Record<string, string>, timeoutMs 
 async function searchRosheh(barcode: string): Promise<ImageResult[]> {
   const url = `https://www.rosheh.com/products/${barcode}`;
   try {
+    await limiter.wait('www.rosheh.com');
     const controller1 = new AbortController();
     const t1 = setTimeout(() => controller1.abort(), SEARCH_TIMEOUT_MS);
     const r1 = await fetch(url, { headers: { ...HEADERS, 'X-Inertia': 'true' }, signal: controller1.signal });
@@ -67,6 +75,7 @@ async function searchRosheh(barcode: string): Promise<ImageResult[]> {
     const version = r1.headers.get('x-inertia-version') ?? '';
     if (!version) return [];
 
+    await limiter.wait('www.rosheh.com');
     const controller2 = new AbortController();
     const t2 = setTimeout(() => controller2.abort(), SEARCH_TIMEOUT_MS);
     const r2 = await fetch(url, {
@@ -161,6 +170,7 @@ export async function fetchWcStoreApiProduct(domain: string, barcode: string): P
 
 async function fetchOgImageFromProductPage(productUrl: string): Promise<string | null> {
   try {
+    await limiter.wait(new URL(productUrl).hostname);
     const controller = new AbortController();
     const t = setTimeout(() => controller.abort(), SEARCH_TIMEOUT_MS);
     const resp = await fetch(productUrl, { headers: HEADERS, signal: controller.signal });
@@ -183,12 +193,12 @@ async function searchSite(site: IranianSite, barcode: string, name: string): Pro
   let html = await fetchText(site.searchUrl, { ...site.searchParams, [site.searchParamName]: barcode });
   if (html === null) return [];
 
-  let hasResults = html.includes(barcode) || !NO_RESULT_MARKERS.some((m) => html!.includes(m));
+  let hasResults = !hasNoResultsMarker(html);
   let matchedByBarcode = hasResults;
 
   if (!hasResults && name && !site.barcodeOnly) {
     const html2 = await fetchText(site.searchUrl, { ...site.searchParams, [site.searchParamName]: name.slice(0, 50) });
-    if (html2 && !NO_RESULT_MARKERS.some((m) => html2.includes(m))) {
+    if (html2 && !hasNoResultsMarker(html2)) {
       html = html2;
       matchedByBarcode = false;
     } else {
@@ -222,9 +232,25 @@ async function searchSite(site: IranianSite, barcode: string, name: string): Pro
   return results.slice(0, 10);
 }
 
+const BLOCKED_DOMAINS_TTL_MS = 5 * 60_000;
+let blockedDomainsCache: { domains: Set<string>; loadedAt: number } | null = null;
+
+/** `source_domains` rows at `trustTier='blocked'` — cached for a run's duration (refreshed periodically) so a bulk run over thousands of barcodes doesn't hit the DB per barcode. */
+async function getBlockedDomains(): Promise<Set<string>> {
+  const now = Date.now();
+  if (blockedDomainsCache && now - blockedDomainsCache.loadedAt < BLOCKED_DOMAINS_TTL_MS) {
+    return blockedDomainsCache.domains;
+  }
+  const rows = await prisma.sourceDomain.findMany({ where: { trustTier: 'blocked' }, select: { domain: true } });
+  blockedDomainsCache = { domains: new Set(rows.map((r) => r.domain)), loadedAt: now };
+  return blockedDomainsCache.domains;
+}
+
 /** Searches all Iranian sites in parallel — port of `search_iranian_sites`. */
 export async function searchIranianSites(barcode: string, name = '', maxResults = 8): Promise<ImageResult[]> {
-  const tasks = [...IRANIAN_SITES.map((site) => searchSite(site, barcode, name)), searchRosheh(barcode)];
+  const blocked = await getBlockedDomains();
+  const sites = IRANIAN_SITES.filter((site) => !blocked.has(site.domain));
+  const tasks = [...sites.map((site) => searchSite(site, barcode, name)), ...(blocked.has('www.rosheh.com') ? [] : [searchRosheh(barcode)])];
   const settled = await Promise.allSettled(tasks);
 
   const allResults: ImageResult[] = [];
@@ -252,6 +278,7 @@ export async function downloadIranianImage(url: string): Promise<Buffer | null> 
   try {
     return await withRetry(
       async () => {
+        await limiter.wait(new URL(url).hostname);
         const controller = new AbortController();
         const t = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS);
         try {

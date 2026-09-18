@@ -25,6 +25,36 @@ export const NO_RESULT_MARKERS = [
   'goods/_0.png',
 ];
 
+/**
+ * Whether a search-results page shows no results. Must be checked on its
+ * own — NOT as a fallback after "does the html contain the barcode", since
+ * a "not found" page for a barcode-only search commonly echoes the barcode
+ * itself (e.g. inside the failed search term or a hidden input), which
+ * would otherwise defeat this check entirely.
+ */
+export function hasNoResultsMarker(html: string): boolean {
+  return NO_RESULT_MARKERS.some((marker) => html.includes(marker));
+}
+
+/** url -> the first barcode it was seen for. Shared across a whole fetch run (see iranian-auto-approve.ts). */
+export type SeenUrls = Map<string, string>;
+
+/**
+ * Records `(url, barcode)` and reports whether `url` was already recorded
+ * for a *different* barcode — the same exact image URL turning up for two
+ * unrelated products is a strong banner/placeholder signal, not a real
+ * product photo (port of the filter used in docs/kalapix/
+ * PILOT_ORIGIN_AGNOSTIC_REPORT.md to compute the real hit-rate).
+ */
+export function isDuplicateAcrossBarcodes(seen: SeenUrls, url: string, barcode: string): boolean {
+  const priorBarcode = seen.get(url);
+  if (priorBarcode === undefined) {
+    seen.set(url, barcode);
+    return false;
+  }
+  return priorBarcode !== barcode;
+}
+
 export function isValidImg(url: string): boolean {
   const u = url.toLowerCase();
   if (!['.jpg', '.jpeg', '.png', '.webp', '.jfif'].some((ext) => u.includes(ext))) return false;

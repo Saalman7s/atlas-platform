@@ -3,6 +3,14 @@ import { prisma } from '../prisma';
 import { autoApproveFromIranianSites } from './iranian-auto-approve';
 import { selectStage1Candidates, type CandidateRow } from './image-fetch-site-core';
 
+const PROGRESS_LOG_INTERVAL_MS = 30_000;
+
+function logProgress(message: string, extra: Record<string, unknown> = {}) {
+  process.stdout.write(
+    JSON.stringify({ timestamp: new Date().toISOString(), level: 'log', context: 'ImageFetchSite', message, ...extra }) + '\n',
+  );
+}
+
 export type ImageFetchSiteOptions = { maxProducts?: number; force?: boolean; iranianOnly?: boolean };
 export type ImageFetchSiteResult = {
   total: number;
@@ -97,7 +105,12 @@ export async function runImageFetchForSite(
   let wecoboxFailed = 0;
   const remaining: CandidateRow[] = [];
 
-  for (const row of selectStage1Candidates(rows, force)) {
+  const stage1Rows = selectStage1Candidates(rows, force);
+  const runStartedAt = Date.now();
+  let lastLoggedAt = runStartedAt;
+  let processed = 0;
+
+  for (const row of stage1Rows) {
     const result = await autoApproveFromIranianSites(row.barcode, row.name);
     if (result.approved) {
       wecoboxApproved++;
@@ -105,6 +118,30 @@ export async function runImageFetchForSite(
       remaining.push(row);
       if (result.reason !== 'already_verified') wecoboxFailed++;
     }
+    processed++;
+
+    const now = Date.now();
+    if (now - lastLoggedAt >= PROGRESS_LOG_INTERVAL_MS) {
+      lastLoggedAt = now;
+      logProgress('stage-1 progress', {
+        siteId,
+        processed,
+        total: stage1Rows.length,
+        approved: wecoboxApproved,
+        failed: wecoboxFailed,
+        elapsedSec: Math.round((now - runStartedAt) / 1000),
+      });
+    }
+  }
+  if (stage1Rows.length) {
+    logProgress('stage-1 complete', {
+      siteId,
+      processed,
+      total: stage1Rows.length,
+      approved: wecoboxApproved,
+      failed: wecoboxFailed,
+      elapsedSec: Math.round((Date.now() - runStartedAt) / 1000),
+    });
   }
   if (force) {
     // Python skips the wecobox stage entirely in force mode ("همه منابع دیگر").
