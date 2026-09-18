@@ -1,6 +1,10 @@
 #!/bin/bash
-# دیپلوی KalaPix روی سرور on-premise تعاونی (etebar-onprem).
+# دیپلوی KalaPix روی سرور on-premise تعاونی (تاوانیگاس).
 # روی **لپ‌تاپ** اجرا می‌شود، نه روی سرور.
+#
+# alias دسترسی: پیش‌فرض tavonigas-remote (از هر شبکه‌ای، از راه تونل وایرگارد).
+# در خودِ شبکهٔ تعاونی می‌توانی با SSH_HOST=tavonigas-local اجرا کنی. alias قدیمی
+# `etebar-onprem` در ۱۴۰۵/۰۶/۲۲ حذف/تغییر نام داد و دیگر resolve نمی‌شود.
 #
 # چرا این اسکریپت جدا از deploy-bazaar-onprem.sh است: کالاپیکس سه سرویس دارد
 # (داشبورد، API، worker) نه یکی، و ترتیب بالا آوردن مهم است — فقط `kalapix-api`
@@ -21,7 +25,7 @@
 set -euo pipefail
 
 PROJECT_DIR="${ATLAS_DIR:-$HOME/projects/atlas-platform}"
-SSH_HOST="etebar-onprem"
+SSH_HOST="${SSH_HOST:-tavonigas-remote}"
 REMOTE_DIR="/home/atlas/projects/atlas-platform"
 SERVICES=(kalapix-api kalapix-worker kalapix)
 IMAGES=(atlas/kalapix:local atlas/kalapix-api:local atlas/kalapix-worker:local)

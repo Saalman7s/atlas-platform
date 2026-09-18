@@ -6,12 +6,16 @@
 >
 > وضعیت سرور در ۱۴۰۵/۰۶/۰۶ (2026-08-28) بررسی شده — فرض نکن عوض شده، ولی
 > چیزی که اینجا «انجام شده ✅» علامت خورده را دوباره انجام نده.
+>
+> ⚠️ **۱۴۰۵/۰۶/۲۲:** alias دسترسی `etebar-onprem` حذف/تغییر نام داد و دیگر
+> resolve نمی‌شود. دستورهای `ssh etebar-onprem` زیر به `ssh tavonigas-remote`
+> به‌روز شدند (از راه تونل وایرگارد؛ در خودِ شبکهٔ تعاونی: `tavonigas-local`).
 
 ## وضعیت فعلی — بررسی‌شده
 
 | مورد | مقدار |
 |---|---|
-| دسترسی | `ssh etebar-onprem` (کاربر `atlas`، سرور `server01-tavonigas`) |
+| دسترسی | `ssh tavonigas-remote` (کاربر `atlas`، سرور `server01-tavonigas`) |
 | IP شبکهٔ محلی | `192.168.100.70` |
 | مسیر دیپلوی روی سرور | `/home/atlas/projects/atlas-platform` |
 | ⚠️ آن مسیر گیت **نیست** | فقط فایل‌های کپی‌شده‌اند — `git pull` وجود ندارد، فایل‌ها باید با scp/rsync منتقل شوند |
@@ -61,7 +65,7 @@
 `profiles:` هم ندارد. اول بخوانش:
 
 ```bash
-ssh etebar-onprem 'cat /home/atlas/projects/atlas-platform/docker-compose.etebar-onprem.yml'
+ssh tavonigas-remote 'cat /home/atlas/projects/atlas-platform/docker-compose.etebar-onprem.yml'
 ```
 
 بلاک `bazaar` را هم‌شکل بلاک `etebar` همان فایل بنویس، با این تفاوت‌ها:
@@ -89,13 +93,13 @@ migrations اپ را خودش داخل ایمیج کپی می‌کند. build ط
 ### ۵. انتقال ایمیج به سرور
 
 ```bash
-docker save atlas/bazaar:local | gzip | ssh etebar-onprem 'gunzip | docker load'
+docker save atlas/bazaar:local | gzip | ssh tavonigas-remote 'gunzip | docker load'
 ```
 
 ایمیج مشابه etebar حدود ۹۰۰ مگ است (فشرده حدود ۳۰۰ مگ). بعدش تأیید کن واقعاً رسیده:
 
 ```bash
-ssh etebar-onprem 'docker images | grep bazaar'
+ssh tavonigas-remote 'docker images | grep bazaar'
 ```
 
 ### ۶. کپی فایل‌های تغییرکرده به سرور
@@ -108,7 +112,7 @@ ssh etebar-onprem 'docker images | grep bazaar'
 ### ۷. بالا آوردن
 
 ```bash
-ssh etebar-onprem 'cd /home/atlas/projects/atlas-platform && docker compose -f docker-compose.etebar-onprem.yml --env-file .env.production up -d --no-build bazaar'
+ssh tavonigas-remote 'cd /home/atlas/projects/atlas-platform && docker compose -f docker-compose.etebar-onprem.yml --env-file .env.production up -d --no-build bazaar'
 ```
 
 ⚠️ `--remove-orphans` نزن، و `up` را بدون نام سرویس نزن — هر دو etebar را می‌خوابانند.

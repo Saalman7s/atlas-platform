@@ -8,6 +8,11 @@
 # کلید خصوصی هرگز چاپ یا به جای دیگری فرستاده نمی‌شود.
 #
 # استفاده: bash setup-etebar-onprem-access.sh
+#
+# ⚠️ ۱۴۰۵/۰۶/۲۲: alias خروجی این اسکریپت از `etebar-onprem` به `tavonigas-local`
+# تغییر نام داد (هم‌راستا با `tavonigas-remote` که از راه تونل وایرگارد وصل
+# می‌شود). اگر `~/.ssh/config` از قبل بلوک «etebar on-premise» را دارد، این
+# اسکریپت کاری نمی‌کند — رد می‌شود.
 
 set -euo pipefail
 
@@ -33,7 +38,7 @@ echo
 echo "== افزودن alias به ~/.ssh/config =="
 CONFIG_BLOCK="
 # --- etebar on-premise (auto-added by setup-etebar-onprem-access.sh) ---
-Host etebar-onprem
+Host tavonigas-local
   HostName 192.168.100.70
   Port ${PORT}
   User atlas
@@ -59,4 +64,4 @@ ssh -p "${PORT}" "${HOST}" '
 '
 
 echo
-echo "تمام. حالا فقط بگو 'تست کن' — با 'ssh etebar-onprem' وصل می‌شویم."
+echo "تمام. حالا فقط بگو 'تست کن' — با 'ssh tavonigas-local' وصل می‌شویم."
