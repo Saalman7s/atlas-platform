@@ -10,7 +10,22 @@ const HEADERS: Record<string, string> = {
 };
 const SEARCH_TIMEOUT_MS = 30_000;
 
-async function fetchBertinaSearch(query: string, type?: 'images'): Promise<string | null> {
+export type BertinaSearchResponse = {
+  /** HTTP status، یا `null` وقتی درخواست اصلاً به نتیجه نرسید (timeout/شبکه). */
+  status: number | null;
+  html: string | null;
+};
+
+/**
+ * درخواست خام به صفحهٔ نتایج برتینا، همراه با **status**.
+ *
+ * حلقهٔ کشف دامنه (`discovery.ts`) به status نیاز دارد چون باید ۴۰۳ را از
+ * «نتیجه‌ای نبود» تشخیص بدهد: ۴۰۳ برتینا یک بلاک لبه (nginx) است که ساعت‌ها
+ * می‌ماند، نه خطای گذرا — دیدنش یعنی کل اجرا باید فوراً بایستد، نه اینکه
+ * retry شود. (تجربهٔ واقعی ۱۴۰۵/۰۶/۲۷: ~۲۵ درخواست با فاصلهٔ ۱ ثانیه ⇒ ۴۰۳
+ * چندساعته روی کل میزبان.)
+ */
+export async function fetchBertinaSearchResponse(query: string, type?: 'images'): Promise<BertinaSearchResponse> {
   try {
     const url = new URL('https://search.bertina.ir/search');
     url.searchParams.set('q', query);
@@ -24,19 +39,24 @@ async function fetchBertinaSearch(query: string, type?: 'images'): Promise<strin
     const timer = setTimeout(() => controller.abort(), SEARCH_TIMEOUT_MS);
     try {
       const resp = await fetch(url.toString(), { headers, signal: controller.signal });
-      if (resp.status !== 200) return null;
-      return await resp.text();
+      if (resp.status !== 200) return { status: resp.status, html: null };
+      return { status: 200, html: await resp.text() };
     } finally {
       clearTimeout(timer);
     }
   } catch {
-    return null;
+    return { status: null, html: null };
   }
+}
+
+/** همان درخواست، وقتی فراخوان فقط HTML می‌خواهد و به status کاری ندارد. */
+export async function fetchBertinaSearchHtml(query: string, type?: 'images'): Promise<string | null> {
+  return (await fetchBertinaSearchResponse(query, type)).html;
 }
 
 /** Web search — finds external product-page URLs (Digikala, Havand, ...) via Bertina. Port of `search_bertina_web`. */
 export async function searchBertinaWeb(query: string, maxResults = 10): Promise<string[]> {
-  const html = await fetchBertinaSearch(query);
+  const html = await fetchBertinaSearchHtml(query);
   if (!html) return [];
   return parseBertinaWebUrls(html, maxResults);
 }
@@ -48,7 +68,7 @@ export async function searchBertinaWeb(query: string, maxResults = 10): Promise<
  * session is stored, same as Python. Port of `search_bertina_images`.
  */
 export async function searchBertinaImages(query: string, maxResults = 10): Promise<BertinaImageResult[]> {
-  const html = await fetchBertinaSearch(query, 'images');
+  const html = await fetchBertinaSearchHtml(query, 'images');
   if (!html) return [];
   return parseBertinaImages(html, maxResults);
 }
