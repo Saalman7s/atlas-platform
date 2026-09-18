@@ -11,6 +11,7 @@
 - **چه تصمیمی منتظر سعید است؟** → [`DECISIONS_PENDING.md`](./DECISIONS_PENDING.md)
 - **سه تست پذیرش باقی‌مانده چطور اجرا شوند؟** → [`ACCEPTANCE_TESTS.md`](./ACCEPTANCE_TESTS.md)
 - **چطور نرخ کالاهای دارای تصویر را بالا ببریم؟** → [`IMAGE_COVERAGE_STRATEGY.md`](./IMAGE_COVERAGE_STRATEGY.md)
+- **موتور کشف دامنه چرا برتینا شد و چه نتیجه‌ای داد؟** → [`DECISION_GOOGLE_SEARCH.md`](./DECISION_GOOGLE_SEARCH.md) + [`DOMAIN_LIST_PILOT_REPORT.md`](./DOMAIN_LIST_PILOT_REPORT.md)
 
 ## 📁 ساختار مستندات
 
@@ -23,6 +24,8 @@
 | [`DECISIONS_PENDING.md`](./DECISIONS_PENDING.md) | سه تصمیم غیرفنی باز: ۴۳ گیگ بایگانی، پورت ۳۰۱۸، `ENABLE_KALAPIX_WATCHERS` |
 | [`ACCEPTANCE_TESTS.md`](./ACCEPTANCE_TESTS.md) | طرح سه تست پذیرش فاز ۵/۶/۷ + snapshot fixture — پیش‌شرط، دستور، معیار عددی، rollback |
 | [`IMAGE_COVERAGE_STRATEGY.md`](./IMAGE_COVERAGE_STRATEGY.md) | پوشش واقعی تصویر، گلوگاه فهرست دامنه‌ها، طرح کشف خودکار دامنه‌های ووکامرسی، و مسیر کالاهای بین‌المللی |
+| [`DECISION_GOOGLE_SEARCH.md`](./DECISION_GOOGLE_SEARCH.md) | تصمیم کنارگذاشتن گوگل به نفع برتینا + به‌روزرسانی با نتیجهٔ اجرای واقعی (۴۰۳ برتینا، رد شدن OFF و ترب) |
+| [`DOMAIN_LIST_PILOT_REPORT.md`](./DOMAIN_LIST_PILOT_REPORT.md) | پایلوت «فهرست دامنه به‌جای جست‌وجو»: رجیستری ۹→۱۱۳ ردیف، نرخ برخورد ۳۰٪ روی ۱۰۰ بارکد بدون هیچ جست‌وجویی |
 | [`CATEGORIZATION_PLAN.md`](./CATEGORIZATION_PLAN.md) | پلن ادامه‌ی دسته‌بندی محصولات — روی اطلس، بعد از حذف کالاپیکس پایتون |
 | [`deployment/ONPREM.md`](./deployment/ONPREM.md) | دیپلوی روی سرور on-prem تعاونی — سرویس‌ها، پورت‌ها، قیدهای امنیتی |
 | [`PHASE0_PROMPT.md`](./PHASE0_PROMPT.md) | پرامپت راه‌اندازی فاز ۰ (مرجع) |
@@ -30,4 +33,4 @@
 
 ---
 
-**آخرین به‌روزرسانی:** ۱۴۰۵/۰۶/۲۶
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۶/۲۸
