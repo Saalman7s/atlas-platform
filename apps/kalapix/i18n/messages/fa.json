@@ -1,0 +1,22 @@
+{
+  "atlasUi": {
+    "loading": "در حال بارگذاری...",
+    "common": {
+      "close": "بستن",
+      "dismiss": "رد کردن"
+    },
+    "userMenu": {
+      "profile": "پروفایل من",
+      "settings": "تنظیمات",
+      "displayMode": "حالت نمایش",
+      "displayModeLight": "روشن",
+      "displayModeDark": "تاریک",
+      "displayModeSystem": "سامانه",
+      "signOut": "خروج از سامانه"
+    },
+    "sidebar": {
+      "openMenu": "باز کردن منو",
+      "closeMenu": "بستن منو"
+    }
+  }
+}

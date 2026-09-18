@@ -1,27 +1,26 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Bell, Menu, SquareChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { toAbsoluteUrl } from '@/lib/helpers'
-import { useIsMobile } from '@atlas/ui'
+import { useIsMobile, HeaderBreadcrumb } from '@atlas/ui'
 import { useScrollPosition } from '@/hooks/use-scroll-position'
-import { Button } from '@atlas/ui'
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetBody,
-  SheetTrigger,
-} from '@atlas/ui'
-import { Container } from '@atlas/ui'
-import { HeaderBreadcrumb } from './header-breadcrumb'
+import { useMenu } from '@/hooks/use-menu'
+import { sidebarMenu, MenuItem } from '@/config/menu'
+import { Button, Sheet, SheetContent, SheetHeader, SheetBody, SheetTrigger, Container } from '@atlas/ui'
 import { HeaderOrganizationSwitcher } from './header-organization-switcher'
 import { HeaderUserMenu } from './header-user-menu'
 import { NotificationBell } from '@/app/dashboard/notifications/_components/notification-bell'
 import { SidebarMenu } from '../sidebar/sidebar-menu'
+
+const SYSTEM_NAME = 'اعتبار'
+
+const EXTRA_BREADCRUMB_SEGMENTS: Record<string, string> = {
+  '/dashboard/my-shares/transactions': 'تراکنش‌ها',
+}
 
 export function Header() {
   const [isSidebarSheetOpen, setIsSidebarSheetOpen] = useState(false)
@@ -30,6 +29,7 @@ export function Header() {
   const mobileMode = useIsMobile()
   const scrollPosition = useScrollPosition()
   const headerSticky = scrollPosition > 0
+  const { getBreadcrumb } = useMenu(pathname)
 
   const [prevPathname, setPrevPathname] = useState(pathname)
   if (pathname !== prevPathname) {
@@ -37,6 +37,12 @@ export function Header() {
     setIsSidebarSheetOpen(false)
     setIsMegaMenuSheetOpen(false)
   }
+
+  const breadcrumbItems = useMemo(() => {
+    const base: MenuItem[] = [{ title: SYSTEM_NAME }, ...getBreadcrumb(sidebarMenu)]
+    const extra = EXTRA_BREADCRUMB_SEGMENTS[pathname]
+    return extra ? [...base, { title: extra }] : base
+  }, [getBreadcrumb, pathname])
 
   return (
     <header
@@ -46,7 +52,6 @@ export function Header() {
       )}
     >
       <Container className="flex justify-between items-stretch lg:gap-4">
-        {/* Mobile: logo + sidebar toggle — سمت راست (start) در RTL */}
         <div className="flex gap-1 lg:hidden items-center gap-2.5 order-first">
           <Link href="/dashboard" className="shrink-0">
             <img
@@ -81,7 +86,7 @@ export function Header() {
                 <SheetContent className="p-0 gap-0 w-[275px]" side="right" close={false}>
                   <SheetHeader className="p-0 space-y-0" />
                   <SheetBody className="p-0 overflow-y-auto">
-                    <HeaderBreadcrumb />
+                    <HeaderBreadcrumb items={breadcrumbItems} />
                   </SheetBody>
                 </SheetContent>
               </Sheet>
@@ -89,12 +94,10 @@ export function Header() {
           </div>
         </div>
 
-        {/* Desktop: breadcrumb — سمت راست (start) */}
         <div className="hidden lg:flex items-center order-first">
-          <HeaderBreadcrumb />
+          <HeaderBreadcrumb items={breadcrumbItems} />
         </div>
 
-        {/* Actions: bell + user — سمت چپ (end) */}
         <div className="flex items-center gap-3 me-auto lg:me-0 lg:ms-auto">
           <HeaderOrganizationSwitcher />
           <NotificationBell

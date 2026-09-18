@@ -1,14 +1,13 @@
-// Source: apps/etebar/components/layouts/header/header-user-menu.tsx
+// Source: vendor/metronic/metronic-tailwind-react-starter-kit/components/layouts/layout-1/shared/topbar/user-dropdown-menu.tsx
 'use client'
 
 import { ReactNode } from 'react'
-import { signOut } from 'next-auth/react'
 import Link from 'next/link'
 import { LogOut, MonitorCog, Moon, Settings, Sun, UserCircle } from 'lucide-react'
 import { useTheme } from 'next-themes'
-import { useCurrentUser } from '@/hooks/use-current-user'
-import { Button } from '@atlas/ui'
-import { UserAvatar } from '@/components/ui/user-avatar'
+import { useTranslation } from 'react-i18next'
+import { Button } from '../ui/button'
+import { Badge } from '../ui/badge'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,20 +19,34 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from '@atlas/ui'
-import { Badge } from '@atlas/ui'
+} from '../ui/dropdown-menu'
+import { UserAvatar } from './user-avatar'
 
-const ROLE_LABELS: Record<string, string> = {
-  SUPERADMIN: 'مدیر ارشد',
-  ADMIN: 'مدیر',
-  RECEPTION: 'پذیرش',
-  GATE: 'تردد',
-  DEPOSIT: 'امانات',
+interface HeaderUserMenuUser {
+  name?: string | null
+  subtitle?: string | null
+  roleLabel?: string | null
 }
 
-export function HeaderUserMenu({ trigger }: { trigger?: ReactNode }) {
-  const { user } = useCurrentUser()
+interface HeaderUserMenuProps {
+  user?: HeaderUserMenuUser | null
+  trigger?: ReactNode
+  onSignOut?: () => void
+  extraMenuItems?: ReactNode
+  profileHref?: string
+  settingsHref?: string
+}
+
+export function HeaderUserMenu({
+  user,
+  trigger,
+  onSignOut,
+  extraMenuItems,
+  profileHref = '/dashboard/profile',
+  settingsHref = '/dashboard/settings',
+}: HeaderUserMenuProps) {
   const { theme, setTheme } = useTheme()
+  const { t } = useTranslation()
 
   return (
     <DropdownMenu>
@@ -49,57 +62,63 @@ export function HeaderUserMenu({ trigger }: { trigger?: ReactNode }) {
           <div className="flex items-center gap-2">
             <UserAvatar name={user?.name} size="sm" />
             <div className="flex flex-col">
-              <Link href="/dashboard/profile" className="text-sm text-mono hover:text-primary font-semibold">
+              <Link href={profileHref} className="text-sm text-mono hover:text-primary font-semibold">
                 {user?.name ?? ''}
               </Link>
               <span className="text-xs text-muted-foreground">
-                {user?.username ?? ''}
+                {user?.subtitle ?? ''}
               </span>
             </div>
           </div>
-          <Badge variant="primary" appearance="light" size="sm">
-            {ROLE_LABELS[user?.role ?? ''] ?? user?.role}
-          </Badge>
+          {user?.roleLabel && (
+            <Badge variant="primary" appearance="light" size="sm">
+              {user.roleLabel}
+            </Badge>
+          )}
         </div>
 
         <DropdownMenuSeparator />
 
         <DropdownMenuItem asChild>
-          <Link href="/dashboard/profile" className="flex items-center gap-2">
+          <Link href={profileHref} className="flex items-center gap-2">
             <UserCircle className="size-4" />
-            پروفایل من
+            {t('atlasUi.userMenu.profile', { defaultValue: 'My Profile' })}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href="/dashboard/settings" className="flex items-center gap-2">
+          <Link href={settingsHref} className="flex items-center gap-2">
             <Settings className="size-4" />
-            تنظیمات
+            {t('atlasUi.userMenu.settings', { defaultValue: 'Settings' })}
           </Link>
         </DropdownMenuItem>
+
+        {extraMenuItems && (
+          <>
+            <DropdownMenuSeparator />
+            {extraMenuItems}
+          </>
+        )}
 
         <DropdownMenuSeparator />
 
         <DropdownMenuSub>
           <DropdownMenuSubTrigger className="flex items-center gap-2">
             <MonitorCog className="size-4" />
-            حالت نمایش
+            {t('atlasUi.userMenu.displayMode', { defaultValue: 'Display Mode' })}
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="w-40">
-            <DropdownMenuRadioGroup
-              value={theme ?? 'system'}
-              onValueChange={(value) => setTheme(value)}
-            >
+            <DropdownMenuRadioGroup value={theme ?? 'system'} onValueChange={setTheme}>
               <DropdownMenuRadioItem value="light" className="flex items-center gap-2 cursor-pointer">
                 <Sun className="size-4" />
-                روشن
+                {t('atlasUi.userMenu.displayModeLight', { defaultValue: 'Light' })}
               </DropdownMenuRadioItem>
               <DropdownMenuRadioItem value="dark" className="flex items-center gap-2 cursor-pointer">
                 <Moon className="size-4" />
-                تاریک
+                {t('atlasUi.userMenu.displayModeDark', { defaultValue: 'Dark' })}
               </DropdownMenuRadioItem>
               <DropdownMenuRadioItem value="system" className="flex items-center gap-2 cursor-pointer">
                 <MonitorCog className="size-4" />
-                سامانه
+                {t('atlasUi.userMenu.displayModeSystem', { defaultValue: 'System' })}
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
           </DropdownMenuSubContent>
@@ -112,10 +131,10 @@ export function HeaderUserMenu({ trigger }: { trigger?: ReactNode }) {
             variant="outline"
             size="sm"
             className="w-full gap-1.5"
-            onClick={() => signOut({ callbackUrl: '/login' })}
+            onClick={onSignOut}
           >
             <LogOut className="size-4" />
-            خروج از سامانه
+            {t('atlasUi.userMenu.signOut', { defaultValue: 'Sign out' })}
           </Button>
         </div>
       </DropdownMenuContent>

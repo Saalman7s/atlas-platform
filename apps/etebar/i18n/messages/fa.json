@@ -132,6 +132,19 @@
     "pagination": {
       "label": "صفحه‌بندی",
       "morePages": "صفحات بیشتر"
+    },
+    "userMenu": {
+      "profile": "پروفایل من",
+      "settings": "تنظیمات",
+      "displayMode": "حالت نمایش",
+      "displayModeLight": "روشن",
+      "displayModeDark": "تاریک",
+      "displayModeSystem": "سامانه",
+      "signOut": "خروج از سامانه"
+    },
+    "sidebar": {
+      "openMenu": "باز کردن منو",
+      "closeMenu": "بستن منو"
     }
   },
   "auth": {
