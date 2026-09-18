@@ -63,6 +63,14 @@ export interface KalapixStats {
   imageCandidatesPending: number
 }
 
+export interface KalapixDiscoveryStatus {
+  paused: boolean
+  barcode: string | null
+  reason: string | null
+  pausedAt: string | null
+  resumedAt: string | null
+}
+
 export interface PaginatedResult<T> {
   items: T[]
   total: number

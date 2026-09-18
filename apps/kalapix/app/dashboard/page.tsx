@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardHeading, CardTable, Badge, Skeleton,
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useStats } from '@/hooks/use-stats'
+import { useDiscoveryStatus, useResumeDiscovery } from '@/hooks/use-discovery-status'
 import { useUndoToast } from '@/hooks/use-undo-toast'
 import { kalapixRequest } from '@/lib/kalapix-client'
 import type { KalapixIssue } from '@/lib/types'
@@ -36,6 +37,44 @@ const SEVERITY_VARIANT: Record<string, 'destructive' | 'warning' | 'secondary'> 
   INFO: 'secondary',
 }
 
+function DiscoveryPauseBanner() {
+  const { data: status } = useDiscoveryStatus()
+  const resumeMutation = useResumeDiscovery()
+
+  if (!status?.paused) return null
+
+  return (
+    <Card className="border-warning">
+      <CardContent className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <span className="font-medium text-mono">
+            حلقهٔ کشف دامنه روی CAPTCHA گوگل متوقف (pause) شده
+          </span>
+          <span className="text-sm text-muted-foreground">
+            بارکد: <span className="font-mono">{status.barcode}</span>
+            {status.pausedAt && ` — از ${new Date(status.pausedAt).toLocaleString('fa-IR')}`}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            اول در مرورگر خودت google.com را باز کن و CAPTCHA را حل کن، بعد این دکمه را بزن.
+          </span>
+        </div>
+        <Button
+          variant="primary"
+          disabled={resumeMutation.isPending}
+          onClick={() => {
+            resumeMutation.mutate(undefined, {
+              onSuccess: () => toast.success('تأیید شد — حلقهٔ کشف ادامه پیدا می‌کند'),
+              onError: (error: Error) => toast.error(error.message),
+            })
+          }}
+        >
+          تأیید کردم، ادامه بده
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
+
 export default function DashboardPage() {
   const { data: stats, isLoading, isError } = useStats()
   const queryClient = useQueryClient()
@@ -63,6 +102,8 @@ export default function DashboardPage() {
 
   return (
     <Container className="flex flex-col gap-5">
+      <DiscoveryPauseBanner />
+
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
         <KpiTile label="کل تصاویر" value={stats?.totalImages} loading={isLoading} />
         <KpiTile label="تصاویر تأییدشده" value={stats?.verifiedImages} loading={isLoading} />
