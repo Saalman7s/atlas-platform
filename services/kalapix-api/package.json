@@ -20,6 +20,7 @@
     "golden:matcher": "tsx scripts/golden-test-matcher.ts",
     "scan:folder": "tsx scripts/scan-folder.ts",
     "export:sku-images": "tsx scripts/export-sku-images.ts",
+    "snapshot:wc-images": "tsx scripts/snapshot-wc-images.ts",
     "reports:generate": "tsx scripts/generate-reports.ts",
     "seed:admin": "tsx scripts/seed-admin.ts"
   },

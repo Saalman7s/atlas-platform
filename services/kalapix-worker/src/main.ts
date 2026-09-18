@@ -97,8 +97,12 @@ async function processOptimizeJob(job: Job): Promise<unknown> {
 
 async function processSyncJob(job: Job): Promise<unknown> {
   if (job.name === 'sync-site') {
-    const { siteId, slot } = job.data as { siteId: number; slot?: number };
-    const result = await fanOutSiteSync(syncQueue, siteId, slot ?? 1);
+    const { siteId, slot, storeProductIds } = job.data as {
+      siteId: number;
+      slot?: number;
+      storeProductIds?: number[];
+    };
+    const result = await fanOutSiteSync(syncQueue, siteId, slot ?? 1, storeProductIds);
     log('Worker:sync', 'site sync fanned out', { jobId: job.id, siteId, ...result });
     return result;
   }
