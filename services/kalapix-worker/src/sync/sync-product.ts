@@ -4,8 +4,7 @@ import { downloadImageBuffer } from '../s3';
 import { classifySyncError } from './error-classify';
 import { resolveImageForProduct } from './resolve-image';
 import { decryptSiteCredentials } from './site-credentials';
-
-const NEEDS_SYNC_STATUSES = new Set(['pending', 'outdated', 'failed', 'timeout']);
+import { NEEDS_SYNC_STATUSES } from './sync-site-core';
 
 type StatusUpdate = {
   imageId?: number;
@@ -55,7 +54,13 @@ export async function syncStoreProduct(
 
   const image = await resolveImageForProduct(storeProduct, siteId, slot);
   if (!image) {
-    await updateStatus(siteId, storeProductId, slot, 'failed', {
+    // Not a sync failure — there is simply nothing to upload yet. Kept out
+    // of NEEDS_SYNC_STATUSES (sync-site-core.ts) so repeat site syncs don't
+    // re-queue and re-hit WooCommerce for the same barcode every time; once
+    // a verified image shows up, upsertSyncStatusForBarcode
+    // (fetchers/iranian-auto-approve.ts) / enqueueSyncForBarcode
+    // (kalapix-api's common/enqueue-sync.ts) flip it back to pending/outdated.
+    await updateStatus(siteId, storeProductId, slot, 'no_image', {
       errorMessage: 'تصویر verified پیدا نشد',
     });
     return false;

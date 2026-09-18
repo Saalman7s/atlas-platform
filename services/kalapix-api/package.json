@@ -14,6 +14,7 @@
     "start:prod": "node dist/main",
     "lint": "eslint \"{src}/**/*.ts\" --fix",
     "typecheck": "tsc --noEmit",
+    "test": "jest",
     "migrate:sqlite": "tsx scripts/migrate-from-sqlite.ts",
     "verify:sqlite": "tsx scripts/verify-migration.ts",
     "upload:images": "tsx scripts/upload-images-to-minio.ts",
@@ -21,6 +22,7 @@
     "scan:folder": "tsx scripts/scan-folder.ts",
     "export:sku-images": "tsx scripts/export-sku-images.ts",
     "snapshot:wc-images": "tsx scripts/snapshot-wc-images.ts",
+    "migrate:no-image-sync-status": "tsx scripts/migrate-no-image-sync-status.ts",
     "reports:generate": "tsx scripts/generate-reports.ts",
     "seed:admin": "tsx scripts/seed-admin.ts",
     "probe:source-domain": "tsx scripts/probe-source-domain.ts"
@@ -63,17 +65,29 @@
     "@nestjs/cli": "^11.0.0",
     "@nestjs/schematics": "^11.0.0",
     "@types/express": "^5.0.0",
+    "@types/jest": "^29.5.14",
     "@types/node": "^22.10.7",
     "@types/pg": "^8.15.6",
     "eslint": "^9.18.0",
     "eslint-config-prettier": "^10.0.1",
     "eslint-plugin-prettier": "^5.2.2",
     "globals": "^16.0.0",
+    "jest": "^30.0.0",
     "prettier": "^3.4.2",
+    "ts-jest": "^29.2.5",
     "ts-loader": "^9.5.2",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.20.0"
+  },
+  "jest": {
+    "moduleFileExtensions": ["js", "json", "ts"],
+    "rootDir": "src",
+    "testRegex": ".*\\.spec\\.ts$",
+    "transform": {
+      "^.+\\.(t|j)s$": "ts-jest"
+    },
+    "testEnvironment": "node"
   }
 }
