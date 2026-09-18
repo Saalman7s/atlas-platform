@@ -48,8 +48,13 @@ async function newContext(opts: BrowserHarnessOptions = {}): Promise<BrowserCont
   });
   context.setDefaultTimeout(opts.timeoutMs ?? 20_000);
   if (opts.cookies?.length) {
+    // `secure: true` is required — Chrome's CDP rejects the *entire* batch
+    // ("Invalid cookie fields") if any `__Secure-`/`__Host-`-prefixed cookie
+    // (e.g. Google's `__Secure-1PSID`) is added without it. Every caller in
+    // this codebase only ever fetches https URLs, so this is safe even for
+    // cookies that were originally non-secure.
     await context.addCookies(
-      opts.cookies.map((c) => ({ name: c.name, value: c.value, domain: c.domain, path: c.path || '/' })),
+      opts.cookies.map((c) => ({ name: c.name, value: c.value, domain: c.domain, path: c.path || '/', secure: true })),
     );
   }
   return context;
