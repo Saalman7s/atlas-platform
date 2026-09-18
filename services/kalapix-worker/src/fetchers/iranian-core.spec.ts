@@ -1,4 +1,12 @@
-import { isValidImg, getBestSizeUrl, extractWcImages, extractPhpImages } from './iranian-core';
+import {
+  isValidImg,
+  getBestSizeUrl,
+  extractWcImages,
+  extractPhpImages,
+  hasNoResultsMarker,
+  isDuplicateAcrossBarcodes,
+  type SeenUrls,
+} from './iranian-core';
 
 describe('isValidImg', () => {
   it('requires an image extension and rejects blacklisted/small thumbnails', () => {
@@ -62,5 +70,50 @@ describe('extractPhpImages', () => {
     const results = extractPhpImages(html, 'shop.ir', '', 'Opitures');
     expect(results).toHaveLength(1);
     expect(results[0].url).toBe('https://shop.ir/Opitures/photo1.jpg');
+  });
+});
+
+describe('hasNoResultsMarker', () => {
+  it('detects a known no-result marker', () => {
+    expect(hasNoResultsMarker('<div>هیچ محصولی پیدا نشد</div>')).toBe(true);
+    expect(hasNoResultsMarker('<img src="img/goods/_0.png">')).toBe(true);
+  });
+
+  it('returns false for a normal result page', () => {
+    expect(hasNoResultsMarker('<div class="single-product">...</div>')).toBe(false);
+  });
+
+  it('still fires even when the page happens to echo the searched barcode', () => {
+    // sabad.online's product.php?product=<barcode> echoes the barcode back
+    // into the page even on a miss (e.g. "no photo" sentinel image) — the
+    // marker check must not be defeated by that echo.
+    const html = '<input value="6260000000000"><img src="img/goods/_0.png">';
+    expect(html.includes('6260000000000')).toBe(true);
+    expect(hasNoResultsMarker(html)).toBe(true);
+  });
+});
+
+describe('isDuplicateAcrossBarcodes', () => {
+  it('does not flag the first sighting of a url', () => {
+    const seen: SeenUrls = new Map();
+    expect(isDuplicateAcrossBarcodes(seen, 'https://x.com/a.jpg', '111')).toBe(false);
+  });
+
+  it('does not flag repeats for the same barcode', () => {
+    const seen: SeenUrls = new Map();
+    isDuplicateAcrossBarcodes(seen, 'https://x.com/a.jpg', '111');
+    expect(isDuplicateAcrossBarcodes(seen, 'https://x.com/a.jpg', '111')).toBe(false);
+  });
+
+  it('flags the same exact url reused for a different barcode', () => {
+    const seen: SeenUrls = new Map();
+    isDuplicateAcrossBarcodes(seen, 'https://x.com/banner.jpg', '111');
+    expect(isDuplicateAcrossBarcodes(seen, 'https://x.com/banner.jpg', '222')).toBe(true);
+  });
+
+  it('treats distinct urls independently', () => {
+    const seen: SeenUrls = new Map();
+    isDuplicateAcrossBarcodes(seen, 'https://x.com/a.jpg', '111');
+    expect(isDuplicateAcrossBarcodes(seen, 'https://x.com/b.jpg', '222')).toBe(false);
   });
 });

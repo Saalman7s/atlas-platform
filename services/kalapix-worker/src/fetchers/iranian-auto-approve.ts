@@ -3,9 +3,15 @@ import { getImageDimensionsFromBuffer } from '@atlas/images';
 import { prisma } from '../prisma';
 import { s3, KALAPIX_IMAGES_BUCKET } from '../s3';
 import { searchIranianSites, downloadIranianImage } from './iranian';
+import { isDuplicateAcrossBarcodes, type SeenUrls } from './iranian-core';
 
 const MIN_DIM = 400;
 const MAX_DIM = 3000;
+
+// Shared across the whole process lifetime (a bulk run makes thousands of
+// sequential per-barcode calls) so a banner/placeholder image that resurfaces
+// for an unrelated barcode later in the same run still gets caught.
+const seenUrls: SeenUrls = new Map();
 
 export type AutoApproveResult = { approved: boolean; imageId: number | null; reason: string };
 
@@ -39,6 +45,10 @@ export async function autoApproveFromIranianSites(barcode: string, productName =
   for (const candidate of candidates) {
     if (candidate.ambiguous) {
       lastReason = 'ambiguous_search_result';
+      continue;
+    }
+    if (isDuplicateAcrossBarcodes(seenUrls, candidate.url, barcode)) {
+      lastReason = 'duplicate_across_barcodes';
       continue;
     }
     const buffer = await downloadIranianImage(candidate.url);
