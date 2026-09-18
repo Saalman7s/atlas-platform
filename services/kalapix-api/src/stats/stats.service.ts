@@ -164,6 +164,7 @@ export class StatsService {
           outdatedReady: summary.outdatedReady,
           synced: summary.uploaded,
           failed: summary.failed,
+          noImage: summary.noImage,
           outdated: summary.outdated,
           hasImage: summary.hasImage,
           notInWc: summary.notInWc,
@@ -234,6 +235,11 @@ export class StatsService {
       pending: byStatus['pending'] ?? 0,
       uploaded: byStatus['uploaded'] ?? 0,
       failed: byStatus['failed'] ?? 0,
+      // Distinct from `pendingNoImage` below (a breakdown of *why* a
+      // 'pending' row has no image yet) — this is the sync_status row's own
+      // status='no_image' value, set by sync-product.ts when a real sync
+      // attempt confirmed no verified image exists. See docs/kalapix/ROADMAP.md.
+      noImage: byStatus['no_image'] ?? 0,
       outdated: byStatus['outdated'] ?? 0,
       hasImage: byStatus['has_image'] ?? 0,
       notInWc: byStatus['not_in_wc'] ?? 0,
