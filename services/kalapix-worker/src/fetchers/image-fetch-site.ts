@@ -1,6 +1,7 @@
 import type { Queue } from 'bullmq';
 import { prisma } from '../prisma';
 import { autoApproveFromIranianSites } from './iranian-auto-approve';
+import { selectStage1Candidates, type CandidateRow } from './image-fetch-site-core';
 
 export type ImageFetchSiteOptions = { maxProducts?: number; force?: boolean; iranianOnly?: boolean };
 export type ImageFetchSiteResult = {
@@ -11,8 +12,6 @@ export type ImageFetchSiteResult = {
   notFound?: number;
 };
 
-type CandidateRow = { barcode: string; name: string };
-
 /**
  * Port of `dashboard/jobs.py`'s `run_image_fetch` — Python ran this
  * synchronously end-to-end via a host-side watcher (`image_fetch_watcher.py`)
@@ -20,9 +19,15 @@ type CandidateRow = { barcode: string; name: string };
  * a fan-out of already-queued `fetch-barcode` jobs (`kalapix:fetch`'s
  * existing per-barcode multi-source search, see dispatcher.ts) — this job
  * returns as soon as they're queued rather than blocking for the watcher's
- * result. "Stage 1" (auto-approve from direct Iranian sources for
- * '626'-prefixed barcodes) still runs inline here since it's fast local
- * work, matching Python's synchronous per-barcode loop.
+ * result. "Stage 1" (auto-approve from direct sources, see
+ * `image-fetch-site-core.ts`'s `selectStage1Candidates`) still runs inline
+ * here since it's fast local work, matching Python's synchronous
+ * per-barcode loop. Until 2026-09-18 this stage only ran for
+ * '626'-prefixed (Iranian) barcodes, skipping straight to the low-precision
+ * google queue for every other origin even though `searchWcStoreApi`'s
+ * exact-SKU match is origin-blind — see docs/kalapix/
+ * IMAGE_COVERAGE_STRATEGY.md §3 for the coverage-gap evidence that
+ * motivated removing that gate.
  */
 export async function runImageFetchForSite(
   fetchQueue: Queue,
@@ -34,8 +39,11 @@ export async function runImageFetchForSite(
   // Postgres (unlike SQLite, which Python's version relied on) rejects
   // `SELECT DISTINCT ... ORDER BY <expr not in select list>` — barcode can
   // legitimately repeat across multiple store_products rows for a site
-  // (data-entry/import merges), so DISTINCT is still needed; the priority
-  // ordering is applied in an outer query instead, over one row per barcode.
+  // (data-entry/import merges), so DISTINCT is still needed even though the
+  // outer query now just orders by id (a '626'-prefix priority order used
+  // to live here too — dropped 2026-09-18 alongside the stage-1 gate below,
+  // since it silently pushed non-Iranian rows to the back of any
+  // maxProducts-truncated batch).
   let rows: CandidateRow[];
   if (force) {
     rows = await prisma.$queryRaw<CandidateRow[]>`
@@ -60,7 +68,7 @@ export async function runImageFetchForSite(
           )
         ORDER BY sp.barcode, sp.id
       ) t
-      ORDER BY CASE WHEN t.barcode LIKE '626%' THEN 0 ELSE 1 END ASC, t.id ASC
+      ORDER BY t.id ASC
     `;
   } else {
     rows = await prisma.$queryRaw<CandidateRow[]>`
@@ -77,7 +85,7 @@ export async function runImageFetchForSite(
           )
         ORDER BY sp.barcode, sp.id
       ) t
-      ORDER BY CASE WHEN t.barcode LIKE '626%' THEN 0 ELSE 1 END ASC, t.id ASC
+      ORDER BY t.id ASC
     `;
   }
 
@@ -89,23 +97,18 @@ export async function runImageFetchForSite(
   let wecoboxFailed = 0;
   const remaining: CandidateRow[] = [];
 
+  for (const row of selectStage1Candidates(rows, force)) {
+    const result = await autoApproveFromIranianSites(row.barcode, row.name);
+    if (result.approved) {
+      wecoboxApproved++;
+    } else {
+      remaining.push(row);
+      if (result.reason !== 'already_verified') wecoboxFailed++;
+    }
+  }
   if (force) {
     // Python skips the wecobox stage entirely in force mode ("همه منابع دیگر").
     remaining.push(...rows);
-  } else {
-    for (const row of rows) {
-      if (!row.barcode.startsWith('626')) {
-        remaining.push(row);
-        continue;
-      }
-      const result = await autoApproveFromIranianSites(row.barcode, row.name);
-      if (result.approved) {
-        wecoboxApproved++;
-      } else {
-        remaining.push(row);
-        if (result.reason !== 'already_verified') wecoboxFailed++;
-      }
-    }
   }
 
   if (!remaining.length) return { total, wecoboxApproved, wecoboxFailed, queued: 0 };
@@ -124,13 +127,18 @@ export type WecoboxBulkApprovalResult = { total: number; approved: number; skipp
  * delegated to a host-side watcher polling request/progress/done files;
  * here it runs inline since kalapix-worker (unlike the old Python sandbox)
  * has direct outbound network access, no host-watcher indirection needed.
+ * Despite the name, `autoApproveFromIranianSites` tries every direct source
+ * (not just wecobox); until 2026-09-18 this query also restricted the
+ * candidate set to `p.barcode LIKE '626%'` (Iranian barcodes only) — dropped
+ * for the same reason as the `image-fetch-site` stage-1 gate above:
+ * `searchWcStoreApi`'s exact-SKU match doesn't care about barcode origin.
  */
 export async function runWecoboxBulkApproval(siteId: number, limit = 0): Promise<WecoboxBulkApprovalResult> {
   const rows = await prisma.$queryRaw<{ barcode: string; name: string }[]>`
     SELECT DISTINCT p.barcode, p.name
     FROM products p
     JOIN store_products sp ON sp.barcode = p.barcode
-    WHERE sp."siteId" = ${siteId} AND p.barcode LIKE '626%'
+    WHERE sp."siteId" = ${siteId}
       AND NOT EXISTS (
         SELECT 1 FROM images i WHERE i.barcode = p.barcode AND i.verified = true AND i."isDuplicate" = false
       )
