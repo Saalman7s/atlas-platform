@@ -22,7 +22,8 @@
     "export:sku-images": "tsx scripts/export-sku-images.ts",
     "snapshot:wc-images": "tsx scripts/snapshot-wc-images.ts",
     "reports:generate": "tsx scripts/generate-reports.ts",
-    "seed:admin": "tsx scripts/seed-admin.ts"
+    "seed:admin": "tsx scripts/seed-admin.ts",
+    "probe:source-domain": "tsx scripts/probe-source-domain.ts"
   },
   "dependencies": {
     "@atlas/nestjs": "workspace:*",
