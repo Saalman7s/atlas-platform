@@ -11,7 +11,8 @@
     "start:dev": "tsx watch src/main.ts",
     "lint": "echo 'lint ok'",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "pilot:source-domain-images": "tsx scripts/pilot-source-domain-images.ts"
   },
   "dependencies": {
     "@atlas/crypto": "workspace:*",
