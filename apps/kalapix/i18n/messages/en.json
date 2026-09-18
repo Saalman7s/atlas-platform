@@ -1,0 +1,22 @@
+{
+  "atlasUi": {
+    "loading": "Loading...",
+    "common": {
+      "close": "Close",
+      "dismiss": "Dismiss"
+    },
+    "userMenu": {
+      "profile": "My Profile",
+      "settings": "Settings",
+      "displayMode": "Display Mode",
+      "displayModeLight": "Light",
+      "displayModeDark": "Dark",
+      "displayModeSystem": "System",
+      "signOut": "Sign out"
+    },
+    "sidebar": {
+      "openMenu": "Open menu",
+      "closeMenu": "Close menu"
+    }
+  }
+}

@@ -1,28 +1,28 @@
 // Source: apps/etebar/components/layouts/header/header.tsx
-// NotificationBell و HeaderOrganizationSwitcher حذف نشدند بلکه کامنت شدند — در mizban
-// ماژول اعلان‌ها وجود ندارد و سوییچ مستأجر به F4-1 (پنل SuperAdmin) موکول شده است.
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Menu, SquareChevronRight } from 'lucide-react'
+import { signOut } from 'next-auth/react'
 import { cn } from '@/lib/utils'
-import { useIsMobile } from '@atlas/ui'
+import { useIsMobile, HeaderBreadcrumb, HeaderUserMenu } from '@atlas/ui'
 import { useScrollPosition } from '@/hooks/use-scroll-position'
-import { Button } from '@atlas/ui'
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetBody,
-  SheetTrigger,
-} from '@atlas/ui'
-import { Container } from '@atlas/ui'
-import { HeaderBreadcrumb } from './header-breadcrumb'
-import { HeaderUserMenu } from './header-user-menu'
+import { useMenu } from '@/hooks/use-menu'
+import { sidebarMenu, MenuItem } from '@/config/menu'
+import { Button, Sheet, SheetContent, SheetHeader, SheetBody, SheetTrigger, Container } from '@atlas/ui'
 import { ActiveEventBadge } from './active-event-badge'
 import { SidebarMenu } from '../sidebar/sidebar-menu'
+import { useCurrentUser } from '@/hooks/use-current-user'
+
+const ROLE_LABELS: Record<string, string> = {
+  SUPERADMIN: 'مدیر ارشد',
+  ADMIN: 'مدیر',
+  RECEPTION: 'پذیرش',
+  GATE: 'تردد',
+  DEPOSIT: 'امانات',
+}
 
 export function Header() {
   const [isSidebarSheetOpen, setIsSidebarSheetOpen] = useState(false)
@@ -31,6 +31,8 @@ export function Header() {
   const mobileMode = useIsMobile()
   const scrollPosition = useScrollPosition()
   const headerSticky = scrollPosition > 0
+  const { getBreadcrumb } = useMenu(pathname)
+  const { user } = useCurrentUser()
 
   const [prevPathname, setPrevPathname] = useState(pathname)
   if (pathname !== prevPathname) {
@@ -38,6 +40,11 @@ export function Header() {
     setIsSidebarSheetOpen(false)
     setIsMegaMenuSheetOpen(false)
   }
+
+  const breadcrumbItems = useMemo(
+    () => getBreadcrumb(sidebarMenu) as MenuItem[],
+    [getBreadcrumb],
+  )
 
   return (
     <header
@@ -47,7 +54,6 @@ export function Header() {
       )}
     >
       <Container className="flex justify-between items-stretch lg:gap-4">
-        {/* Mobile: logo + sidebar toggle — سمت راست (start) در RTL */}
         <div className="flex gap-1 lg:hidden items-center gap-2.5 order-first">
           <Link href="/dashboard" className="shrink-0 font-bold text-foreground">
             میزبان
@@ -78,7 +84,7 @@ export function Header() {
                 <SheetContent className="p-0 gap-0 w-[275px]" side="right" close={false}>
                   <SheetHeader className="p-0 space-y-0" />
                   <SheetBody className="p-0 overflow-y-auto">
-                    <HeaderBreadcrumb />
+                    <HeaderBreadcrumb items={breadcrumbItems} />
                   </SheetBody>
                 </SheetContent>
               </Sheet>
@@ -86,23 +92,22 @@ export function Header() {
           </div>
         </div>
 
-        {/* Desktop: breadcrumb — سمت راست (start) */}
         <div className="hidden lg:flex items-center order-first">
-          <HeaderBreadcrumb />
+          <HeaderBreadcrumb items={breadcrumbItems} />
         </div>
 
-        {/* Actions: bell + user — سمت چپ (end) */}
         <div className="flex items-center gap-3 me-auto lg:me-0 lg:ms-auto">
           <ActiveEventBadge />
-          {/* TODO: HeaderOrganizationSwitcher — سوییچ مستأجر برای SUPERADMIN، در F4-1 اضافه شود
-          <HeaderOrganizationSwitcher /> */}
-          {/* TODO: NotificationBell — در mizban MVP ماژول اعلان‌ها وجود ندارد
-          <NotificationBell trigger={
-            <Button variant="ghost" mode="icon" shape="circle" className="size-9 hover:bg-primary/10 hover:[&_svg]:text-primary relative" aria-label="اعلان‌ها">
-              <Bell className="size-4.5!" />
-            </Button>
-          } /> */}
-          <HeaderUserMenu />
+          {/* TODO: HeaderOrganizationSwitcher — سوییچ مستأجر برای SUPERADMIN، در F4-1 اضافه شود */}
+          {/* TODO: NotificationBell — در mizban MVP ماژول اعلان‌ها وجود ندارد */}
+          <HeaderUserMenu
+            user={{
+              name: user?.name,
+              subtitle: (user as { username?: string } | undefined)?.username,
+              roleLabel: ROLE_LABELS[user?.role ?? ''] ?? user?.role,
+            }}
+            onSignOut={() => signOut({ callbackUrl: '/login' })}
+          />
         </div>
       </Container>
     </header>
