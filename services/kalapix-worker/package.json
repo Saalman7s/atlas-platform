@@ -12,7 +12,8 @@
     "lint": "echo 'lint ok'",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "pilot:source-domain-images": "tsx scripts/pilot-source-domain-images.ts"
+    "pilot:source-domain-images": "tsx scripts/pilot-source-domain-images.ts",
+    "discover:source-domains": "tsx scripts/discover-source-domains.ts"
   },
   "dependencies": {
     "@atlas/crypto": "workspace:*",
