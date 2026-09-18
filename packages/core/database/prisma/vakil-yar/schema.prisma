@@ -194,6 +194,7 @@ model Membership {
   transactions         Transaction[]
   letterheads          Letterhead[]
   checklistItems       ChecklistItem[]
+  assignedChecklistItems ChecklistItem[] @relation("ChecklistAssignedBy")
 
   @@unique([userId, tenantId])
   @@index([tenantId, roleKey])
@@ -236,10 +237,20 @@ model Subscription {
 // موکل
 // ─────────────────────────────────────────────────────────
 
+enum Gender {
+  MALE
+  FEMALE
+}
+
 model Client {
   id           String   @id @default(cuid())
   tenantId     String
   fullName     String
+  // firstName/lastName تفکیک اختیاری‌اند (S1-H) — fullName مشتق از آن‌ها ساخته می‌شود اگر پر
+  // باشند، وگرنه fullName مستقیم وارد می‌شود (موکل حقوقی/شرکتی که نام/نام‌خانوادگی معنا ندارد).
+  firstName    String?
+  lastName     String?
+  gender       Gender?
   mobile       String?
   nationalCode String?
   email        String?
@@ -247,8 +258,9 @@ model Client {
   note         String?
   createdAt    DateTime @default(now())
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
-  cases  Case[]
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  cases        Case[]
+  transactions Transaction[]
 
   @@index([tenantId])
 }
@@ -274,6 +286,17 @@ model Case {
   subject       String   // موضوع
   status        CaseStatus @default(OPEN) // وضعیت
 
+  // فیلدهای تکمیلی S1-H — فهرست ۱۶ فیلدی PDF کارفرما (۷ فیلد بالا + این ۹ تا)
+  archiveNumber      String? // شماره بایگانی
+  internalNumber     String? // شماره پرونده داخلی
+  roleInCase         String? // سمت در پرونده (خواهان/خوانده/وکیل...)
+  representationMode String? // مجتمعاً / منفرداً
+  judicialComplex    String? // مجتمع قضایی
+  city               String? // شهر
+  entryYear          Int?    // سال ورود — عدد سال جلالی (مثل ۱۴۰۴)، نه میلادی/DateTime
+  closureYear        Int?    // سال مختومه — عدد سال جلالی
+  result             String? // نتیجه
+
   // تاریخ‌های کلیدی
   filedAt       DateTime?
   nextSessionAt DateTime?
@@ -287,12 +310,16 @@ model Case {
   ownerMembership    Membership  @relation("CaseOwner", fields: [ownerMembershipId], references: [id])
   assignedMembership Membership? @relation("CaseAssignee", fields: [assignedMembershipId], references: [id])
 
-  courtSessions CourtSession[]
-  transactions  Transaction[]
+  courtSessions  CourtSession[]
+  transactions   Transaction[]
+  checklistItems ChecklistItem[]
 
   @@index([tenantId, status])
   @@index([tenantId, caseNumber])
   @@index([assignedMembershipId])
+  @@index([tenantId, judicialComplex])
+  @@index([tenantId, city])
+  @@index([tenantId, entryYear])
 }
 
 model CourtSession {
@@ -320,6 +347,8 @@ model Transaction {
   tenantId     String
   membershipId String
   caseId       String?
+  clientId     String?   // برای S1-N (نشست E) — وصل تراکنش به حساب موکل
+  category     String?   // دسته‌بندی — برای S1-N (نشست E)
   type         TransactionType
   amount       Int             // ریال
   description  String?
@@ -329,8 +358,10 @@ model Transaction {
   tenant     Tenant     @relation(fields: [tenantId], references: [id])
   membership Membership @relation(fields: [membershipId], references: [id])
   case       Case?      @relation(fields: [caseId], references: [id])
+  client     Client?    @relation(fields: [clientId], references: [id])
 
   @@index([tenantId, occurredAt])
+  @@index([clientId])
 }
 
 // ─────────────────────────────────────────────────────────
@@ -353,18 +384,24 @@ model Letterhead {
 }
 
 model ChecklistItem {
-  id           String    @id @default(cuid())
-  tenantId     String
-  membershipId String
-  title        String
-  dueDate      DateTime?
-  done         Boolean   @default(false)
-  createdAt    DateTime  @default(now())
+  id                     String    @id @default(cuid())
+  tenantId               String
+  membershipId           String
+  caseId                 String?   // اقدام مرتبط با پرونده — برای S1-L (نشست D)
+  assignedByMembershipId String?   // سرپرستی که این اقدام را تعریف کرده — نبود یعنی چک‌لیست شخصی
+  title                  String
+  dueDate                DateTime?
+  done                   Boolean   @default(false)
+  createdAt              DateTime  @default(now())
 
-  tenant     Tenant     @relation(fields: [tenantId], references: [id])
-  membership Membership @relation(fields: [membershipId], references: [id])
+  tenant         Tenant      @relation(fields: [tenantId], references: [id])
+  membership     Membership  @relation(fields: [membershipId], references: [id])
+  case           Case?       @relation(fields: [caseId], references: [id])
+  assignedByMembership Membership? @relation("ChecklistAssignedBy", fields: [assignedByMembershipId], references: [id])
 
   @@index([tenantId, membershipId, done])
+  @@index([caseId])
+  @@index([assignedByMembershipId])
 }
 
 // محتوای بانک قوانین — سراسری (نه per-tenant). منبع داده هنوز از کارفرما
