@@ -168,4 +168,5 @@ export const BUCKETS = {
   SUPPLIER_DOCS: 'suppliers',     // مدارک تأمین‌کننده
   PAYROLL_SLIPS: 'payroll-assets', // فیش‌های حقوقی
   LAWYER_PHOTOS: 'lawyer-photos',  // عکس پرسنلی رزومه‌ی وکلا (وکیل یار)
+  LETTERHEADS: 'letterheads',      // سربرگ اختصاصی و مهر وکالت (وکیل یار، S1-J)
 } as const
