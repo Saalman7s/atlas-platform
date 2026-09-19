@@ -60,16 +60,18 @@ export const planModel = definePlanModel<Capability>({
       'case.view.assigned', 'case.manage.own', 'session.view', 'checklist.manage', 'lawreference.search',
       'case.report.personal', 'barcode.scan', 'voice.note.use',
     ],
-    'INDEPENDENT:independent-basic': ['case.manage.own', 'client.manage', 'finance.simple.manage'],
+    // session.view هم اضافه شد: جلسه‌ی دادگاه را هر سه نقش می‌بینند (وکیل مستقل خودش
+    // جلسه ثبت می‌کند، سرپرست کل پرونده‌های دفتر را می‌بیند)؛ تقویم به این قابلیت گیت شده است.
+    'INDEPENDENT:independent-basic': ['case.manage.own', 'client.manage', 'finance.simple.manage', 'session.view'],
     'INDEPENDENT:golden': [
-      'case.manage.own', 'client.manage', 'finance.simple.manage',
+      'case.manage.own', 'client.manage', 'finance.simple.manage', 'session.view',
       'case.report.chart', 'booking.link.manage', 'client.sms.reminder',
       'letterhead.custom.upload', 'businesscard.digital.use', 'document.archive.manage',
       'video.conference.use', 'barcode.scan', 'voice.assistant.use',
     ],
-    'SUPERVISOR:supervisor-basic': ['trainee.manage', 'case.assign', 'case.view.office'],
+    'SUPERVISOR:supervisor-basic': ['trainee.manage', 'case.assign', 'case.view.office', 'session.view'],
     'SUPERVISOR:golden': [
-      'trainee.manage', 'case.assign', 'case.view.office',
+      'trainee.manage', 'case.assign', 'case.view.office', 'session.view',
       'task.manage', 'accounting.integrated.manage', 'client.finance.manage',
       'chat.internal.use', 'client.notify', 'bi.dashboard.view',
       'attendance.manage', 'payroll.basic.calculate', 'staff.manage',
