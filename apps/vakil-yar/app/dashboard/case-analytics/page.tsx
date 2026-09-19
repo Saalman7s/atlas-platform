@@ -1,17 +1,27 @@
 import { PageShell } from '@atlas/ui'
-import { requireAuth } from '@/lib/current-user'
+import { can, requireTenant } from '@/lib/current-user'
+import { getCaseAnalytics } from '@/lib/analytics/case-analytics-service'
 import { AnalyticsPanel } from './components/analytics-panel'
 
 export const metadata = { title: 'آنالیز پرونده' }
 
 export default async function CaseAnalyticsPage() {
-  await requireAuth()
+  const { user, tenantId } = await requireTenant()
+
+  // گیت ماژول (spec S1-K): case.report.chart (طرح طلایی) یا case.report.personal
+  // (کارآموز طلایی) — هرکدام کافی است (OR)، نه شرط دستی روی roleKey/planKey. الگو از
+  // app/dashboard/checklist/page.tsx (S1-L) کپی شده.
+  const canViewReport = (await can(user, 'case.report.chart')) || (await can(user, 'case.report.personal'))
+  if (!canViewReport) throw new Error('FORBIDDEN')
+
+  const analytics = await getCaseAnalytics(user, tenantId)
+
   return (
     <PageShell
       title="آنالیز پرونده"
-      description="تفکیک پرونده‌ها بر اساس نوع دعوا، دادگاه و مجتمع، وضعیت، نتیجه و سال ورود"
+      description="تفکیک پرونده‌ها بر اساس نوع دعوا، دادگاه و مجتمع، شهر، وضعیت، نتیجه و سال ورود/مختومه"
     >
-      <AnalyticsPanel />
+      <AnalyticsPanel data={analytics} />
     </PageShell>
   )
 }
