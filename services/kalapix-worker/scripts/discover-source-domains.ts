@@ -52,7 +52,7 @@ import { prisma } from '../src/prisma';
 import { isValidImg, type ImageResult } from '../src/fetchers/iranian-core';
 import { BertinaBlockedError, BertinaBudgetExhaustedError, searchBertinaForDomains, searchGoogleForDomains } from '../src/fetchers/discovery';
 import { extractDomainsFromResultHrefs } from '../src/fetchers/discovery-core';
-import { nextTrustTier, type TrustTier } from '../src/fetchers/source-domain-trust';
+import { nextTrustTier, type TrustTier } from '@atlas/scraper';
 import { probeShopifyStore } from '../src/fetchers/shopify';
 
 const DEFAULT_LIMIT = 100;

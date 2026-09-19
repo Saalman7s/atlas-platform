@@ -5,6 +5,8 @@ import {
   TRUST_UPGRADE_MAX_REJECT_RATE,
   TRUST_DOWNGRADE_TO_PROBATION_REJECT_RATE,
   TRUST_DOWNGRADE_TO_BLOCKED_REJECT_RATE,
+  domainOfUrl,
+  matchRegistryDomain,
 } from './source-domain-trust';
 
 describe('nextTrustTier', () => {
@@ -87,5 +89,44 @@ describe('dispositionForTier', () => {
     expect(dispositionForTier('blocked')).toBe('skip');
     expect(dispositionForTier('probation')).toBe('candidate');
     expect(dispositionForTier('trusted')).toBe('auto_approve');
+  });
+});
+
+describe('domainOfUrl', () => {
+  it('lowercases the host and drops path, port and query', () => {
+    expect(domainOfUrl('https://WeCoBox.com:443/wp-content/a.jpg?x=1')).toBe('wecobox.com');
+  });
+
+  it('returns null for anything that is not a url', () => {
+    expect(domainOfUrl('')).toBeNull();
+    expect(domainOfUrl('not a url')).toBeNull();
+    expect(domainOfUrl('/relative/a.jpg')).toBeNull();
+  });
+});
+
+describe('matchRegistryDomain', () => {
+  const registry = ['wecobox.com', 'pardismarkets.ir', 'www.martestan.com'];
+
+  it('matches regardless of which side carries the www prefix', () => {
+    expect(matchRegistryDomain('https://www.wecobox.com/i/a.jpg', registry)).toBe('wecobox.com');
+    expect(matchRegistryDomain('https://martestan.com/i/a.jpg', registry)).toBe('www.martestan.com');
+  });
+
+  it('returns the registry spelling, not the url spelling, so the caller can update the right row', () => {
+    expect(matchRegistryDomain('https://martestan.com/i/a.jpg', registry)).toBe('www.martestan.com');
+  });
+
+  it('treats a subdomain as belonging to the registered domain', () => {
+    expect(matchRegistryDomain('https://cdn.wecobox.com/i/a.jpg', registry)).toBe('wecobox.com');
+  });
+
+  it('does not match a lookalike domain that merely ends with the same letters', () => {
+    expect(matchRegistryDomain('https://notwecobox.com/i/a.jpg', registry)).toBeNull();
+    expect(matchRegistryDomain('https://wecobox.com.evil.ir/i/a.jpg', registry)).toBeNull();
+  });
+
+  it('returns null when the url is unusable or the registry is empty', () => {
+    expect(matchRegistryDomain('nonsense', registry)).toBeNull();
+    expect(matchRegistryDomain('https://wecobox.com/i/a.jpg', [])).toBeNull();
   });
 });
