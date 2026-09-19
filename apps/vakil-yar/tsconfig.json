@@ -47,6 +47,9 @@
       "@atlas/persian-date": [
         "../../packages/core/persian-date/src/index.ts"
       ],
+      "@atlas/print": [
+        "../../packages/core/print/src/index.ts"
+      ],
       "@atlas/s3": [
         "../../packages/core/s3/src/index.ts"
       ],
