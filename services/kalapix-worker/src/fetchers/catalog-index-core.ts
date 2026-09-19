@@ -23,6 +23,13 @@ export type CatalogEntry = {
   barcode: string;
   productUrl: string;
   imageUrls: string[];
+  /**
+   * نام محصول در خود فروشگاه. ذخیره‌اش در crawl رایگان است ولی بدون آن
+   * نمی‌شود پرسید «آیا `sku` این فروشگاه واقعاً EAN است یا یک کد داخلی که
+   * تصادفاً با بارکد ما برخورد کرده؟» — و همین سؤال، تنها اعتبارسنجی
+   * خودکار یک دامنه است. خالی می‌ماند اگر فروشگاه نام نداده باشد.
+   */
+  name: string;
 };
 
 /** ایندکس یک دامنه، به‌علاوهٔ متادیتای لازم برای TTL و گزارش. */
@@ -42,6 +49,7 @@ export type DomainCatalogIndex = {
 /** پاسخ یک صفحهٔ Store API ووکامرس — فقط فیلدهایی که لازم داریم. */
 export type WooProduct = {
   sku?: unknown;
+  name?: string;
   permalink?: string;
   images?: { src?: string }[];
 };
@@ -77,7 +85,7 @@ export function parseWooCatalogPage(products: WooProduct[], domain: string): Cat
     if (!barcode) continue;
     const imageUrls = dedupValidImages((p.images ?? []).map((i) => i.src));
     if (!imageUrls.length) continue;
-    entries.push({ barcode, productUrl: p.permalink ?? `https://${domain}`, imageUrls });
+    entries.push({ barcode, productUrl: p.permalink ?? `https://${domain}`, imageUrls, name: p.name ?? '' });
   }
   return entries;
 }
@@ -98,7 +106,7 @@ export function parseShopifyCatalogPage(page: ShopifyProductsResponse, domain: s
       const barcode = normalizeBarcode(variant.barcode);
       if (!barcode || seenBarcodes.has(barcode)) continue;
       seenBarcodes.add(barcode);
-      entries.push({ barcode, productUrl: images[0]!.productUrl, imageUrls: images.map((i) => i.url) });
+      entries.push({ barcode, productUrl: images[0]!.productUrl, imageUrls: images.map((i) => i.url), name: product.title ?? '' });
     }
   }
   return entries;

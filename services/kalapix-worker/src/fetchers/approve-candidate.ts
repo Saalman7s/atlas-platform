@@ -9,9 +9,9 @@
  * مسیر «کاندیدای موجود از دامنهٔ trusted» مجبور نباشد نسخهٔ سومش را بنویسد
  * (نسخهٔ دوم `upsertSyncStatusForBarcode` از قبل در kalapix-api هست).
  *
- * ⚠️ TODO: `fetchers/iranian-auto-approve.ts` هم باید به همین توابع سوییچ
- * شود. در این نشست دست نخورد چون `fetchers/iranian*.ts` مسیر یک نشست موازی
- * اعلام شده بود.
+ * `fetchers/iranian-auto-approve.ts` هم به همین توابع سوییچ شد — نسخهٔ دوم
+ * `upsertSyncStatusForBarcode` که آنجا بود حذف شد. نسخهٔ باقی‌مانده در
+ * `kalapix-api/src/common/enqueue-sync.ts` است که سرویس دیگری است.
  */
 import { createHash } from 'node:crypto';
 import { getImageDimensionsFromBuffer } from '@atlas/images';

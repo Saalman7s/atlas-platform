@@ -35,8 +35,8 @@ describe('parseWooCatalogPage', () => {
       'shop.ir',
     );
     expect(entries).toEqual([
-      { barcode: '6261111133302', productUrl: 'https://shop.ir/p/1', imageUrls: ['https://shop.ir/i/a.jpg'] },
-      { barcode: '6261111133319', productUrl: 'https://shop.ir/p/2', imageUrls: ['https://shop.ir/i/b.png'] },
+      { barcode: '6261111133302', productUrl: 'https://shop.ir/p/1', imageUrls: ['https://shop.ir/i/a.jpg'], name: '' },
+      { barcode: '6261111133319', productUrl: 'https://shop.ir/p/2', imageUrls: ['https://shop.ir/i/b.png'], name: '' },
     ]);
   });
 
@@ -124,7 +124,7 @@ describe('mergeIndexes / lookupBarcode', () => {
     pagesTotal: 1,
     truncated: false,
     productsSeen: 1,
-    entries: [{ barcode, productUrl: `https://${domain}/p/1`, imageUrls: [`https://${domain}/i/a.jpg`] }],
+    entries: [{ barcode, productUrl: `https://${domain}/p/1`, imageUrls: [`https://${domain}/i/a.jpg`], name: 'a product' }],
   });
 
   it('keeps input order so the caller can put trusted domains first', () => {
@@ -160,5 +160,37 @@ describe('isIndexStale', () => {
 
   it('treats an unparseable timestamp as stale rather than trusting it', () => {
     expect(isIndexStale(at('not a date'), 7 * day, now)).toBe(true);
+  });
+});
+
+describe('catalog entries carry the shop product name', () => {
+  it('keeps the woo product name so a domain can be name-validated later', () => {
+    const entries = parseWooCatalogPage(
+      [{ sku: '6261111133302', name: 'جو پوست کنده گلها 300 گرم', permalink: 'https://shop.ir/p/1', images: [{ src: 'https://shop.ir/i/a.jpg' }] }],
+      'shop.ir',
+    );
+    expect(entries[0]!.name).toBe('جو پوست کنده گلها 300 گرم');
+  });
+
+  it('keeps the shopify product title on every variant barcode of that product', () => {
+    const entries = parseShopifyCatalogPage(
+      {
+        products: [
+          {
+            handle: 'thing',
+            title: 'Hulled Barley 300g',
+            images: [{ src: 'https://shop.com/i/a.jpg' }],
+            variants: [{ barcode: '6261111133302' }, { barcode: '6261111133319' }],
+          },
+        ],
+      },
+      'shop.com',
+    );
+    expect(entries.map((e) => e.name)).toEqual(['Hulled Barley 300g', 'Hulled Barley 300g']);
+  });
+
+  it('falls back to an empty name rather than dropping the entry', () => {
+    const entries = parseWooCatalogPage([{ sku: '6261111133302', images: [{ src: 'https://shop.ir/i/a.jpg' }] }], 'shop.ir');
+    expect(entries[0]!.name).toBe('');
   });
 });
