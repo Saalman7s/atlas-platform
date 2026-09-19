@@ -3,6 +3,12 @@
  * IMAGE_COVERAGE_STRATEGY.md بخش ۳-۴). No I/O — callers own reading/writing
  * the `SourceDomain` row and re-computing `nextTrustTier` after each probe
  * result is recorded.
+ *
+ * اینجا در `@atlas/scraper` است، نه داخل یکی از دو سرویس، چون **هر دو**
+ * سرویس به آن نیاز دارند و باید روی یک آستانه توافق داشته باشند:
+ * `kalapix-worker` وقتی خودش خودکار تأیید می‌کند، و `kalapix-api` وقتی
+ * اپراتور در پنل بازبینی تأیید/رد می‌زند. اگر دو کپی می‌شد، رده‌ی یک دامنه
+ * بسته به اینکه کدام سرویس آخرین‌بار نوشته بود فرق می‌کرد.
  */
 
 export type TrustTier = 'probation' | 'trusted' | 'blocked';
@@ -64,4 +70,38 @@ export function dispositionForTier(tier: TrustTier): SourceDomainDisposition {
     case 'probation':
       return 'candidate';
   }
+}
+
+// ---------------------------------------------------------------------------
+// تطبیق URL با ردیف رجیستری
+// ---------------------------------------------------------------------------
+
+/** دامنهٔ میزبان یک URL؛ `null` اگر URL قابل تجزیه نباشد. */
+export function domainOfUrl(url: string): string | null {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * ردیف رجیستری متناظر با این URL را برمی‌گرداند — **با همان املایی که در
+ * رجیستری ثبت شده**، تا فراخوان بتواند ردیف درست را به‌روز کند.
+ *
+ * رجیستری بعضی دامنه‌ها را با `www.` ذخیره کرده و بعضی را بدون آن، و URL
+ * کاندیدا هم می‌تواند هر کدام باشد؛ پس تطبیق روی شکل بدون `www.` انجام
+ * می‌شود. زیردامنه به دامنهٔ ثبت‌شده تعلق می‌گیرد (`cdn.shop.ir` ⇒ `shop.ir`)،
+ * ولی دامنهٔ شبیه‌نویس نه (`notshop.ir` و `shop.ir.evil.com` رد می‌شوند).
+ */
+export function matchRegistryDomain(url: string, registryDomains: string[]): string | null {
+  const host = domainOfUrl(url);
+  if (!host) return null;
+  const bare = host.replace(/^www\./, '');
+  for (const registry of registryDomains) {
+    const r = registry.toLowerCase().replace(/^www\./, '');
+    if (bare === r || bare.endsWith(`.${r}`)) return registry;
+  }
+  return null;
 }

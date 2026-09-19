@@ -8,6 +8,7 @@ import { CandidatesQueryDto } from './dto/candidates-query.dto';
 import { CandidatesFacetsQueryDto } from './dto/candidates-facets-query.dto';
 import { downloadImage } from '../common/download-image';
 import { enqueueSyncForBarcode } from '../common/enqueue-sync';
+import { recordCandidateReview } from '../common/source-domain-review';
 import { confirmSnappMatchCore } from '../snapp-matches/snapp-match.util';
 
 type Tx = Prisma.TransactionClient;
@@ -212,6 +213,16 @@ export class CandidatesService {
     const candidateIds = rawCandidateIds.slice(0, 2);
 
     const result = await this.prisma.$transaction(async (tx) => {
+      // قبل از تغییر وضعیت، URLها را برمی‌داریم: بعد از update دیگر معلوم
+      // نیست کدام کاندیدا تأیید شد و کدام رد — و همین تصمیم اپراتور، تنها
+      // سیگنال واقعی کیفیت یک دامنه برای رجیستری است.
+      const decided = await tx.imageCandidate.findMany({
+        where: { barcode, status: 'pending' },
+        select: { id: true, url: true },
+      });
+      const approvedUrls = decided.filter((c) => candidateIds.includes(c.id)).map((c) => c.url);
+      const rejectedUrls = decided.filter((c) => !candidateIds.includes(c.id)).map((c) => c.url);
+
       await tx.imageCandidate.updateMany({
         where: { barcode, status: 'pending' },
         data: { status: 'rejected' },
@@ -220,6 +231,9 @@ export class CandidatesService {
         where: { id: { in: candidateIds } },
         data: { status: 'approved', approvedAt: new Date() },
       });
+
+      await recordCandidateReview(tx, approvedUrls, 'approved');
+      await recordCandidateReview(tx, rejectedUrls, 'rejected');
 
       const approved = await tx.imageCandidate.findMany({
         where: { barcode, status: 'approved', id: { in: candidateIds } },
@@ -346,6 +360,14 @@ export class CandidatesService {
   /** Port of ImageCandidateRepo.mark_all_rejected(). */
   async rejectAll(barcode: string): Promise<{ ok: boolean }> {
     await this.prisma.$transaction(async (tx) => {
+      // URLها قبل از حذف خوانده می‌شوند — «همه را رد کن» یک سیگنال منفی
+      // واقعی برای دامنه‌های آن کاندیداهاست و نباید با همان delete گم شود.
+      const discarded = await tx.imageCandidate.findMany({
+        where: { barcode, status: { in: ['pending', 'approved'] } },
+        select: { url: true },
+      });
+      await recordCandidateReview(tx, discarded.map((c) => c.url), 'rejected');
+
       await tx.imageCandidate.deleteMany({
         where: { barcode, status: { in: ['pending', 'approved'] } },
       });

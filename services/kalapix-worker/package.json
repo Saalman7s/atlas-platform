@@ -14,7 +14,8 @@
     "test": "jest",
     "pilot:source-domain-images": "tsx scripts/pilot-source-domain-images.ts",
     "discover:source-domains": "tsx scripts/discover-source-domains.ts",
-    "build:catalog-index": "tsx scripts/build-catalog-index.ts"
+    "build:catalog-index": "tsx scripts/build-catalog-index.ts",
+    "approve:trusted-candidates": "tsx scripts/approve-trusted-candidates.ts"
   },
   "dependencies": {
     "@atlas/crypto": "workspace:*",
