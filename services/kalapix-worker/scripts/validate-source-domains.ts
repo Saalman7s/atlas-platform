@@ -65,11 +65,15 @@ async function main(): Promise<void> {
     return;
   }
 
-  const withNames = indexes.filter((idx) => idx.entries.some((e) => e.name));
+  const emptyIndexes = indexes.filter((idx) => idx.entries.length === 0);
+  const staleIndexes = indexes.filter((idx) => idx.entries.length > 0 && !idx.entries.some((e) => e.name));
   console.log(`\n${'='.repeat(70)}\n🔬 اعتبارسنجی دامنه از روی توافق نام محصول\n${'='.repeat(70)}\n`);
-  console.log(`   ایندکس روی دیسک: ${indexes.length} دامنه · دارای نام محصول: ${withNames.length}`);
-  if (withNames.length < indexes.length) {
-    console.log(`   ⚠️ ${indexes.length - withNames.length} ایندکس قبل از افزودن فیلد نام ساخته شده — برای آن‌ها crawl دوباره لازم است (--force).`);
+  console.log(`   ایندکس روی دیسک: ${indexes.length} دامنه`);
+  if (emptyIndexes.length) {
+    console.log(`   ❌ ${emptyIndexes.length} دامنه هیچ \`sku\` ی به شکل بارکد ندارند — جواب قطعی است، نه دادهٔ ناکافی: ${emptyIndexes.map((i) => i.domain).join(', ')}`);
+  }
+  if (staleIndexes.length) {
+    console.log(`   ⚠️ ${staleIndexes.length} ایندکس قبل از افزودن فیلد نام ساخته شده — برای آن‌ها crawl دوباره لازم است (--force).`);
   }
   console.log(`   آستانهٔ تطبیق نام: ${NAME_MATCH_THRESHOLD} · حداقل جفت: ${MIN_COMPARABLE_PAIRS} · نرخ ارتقا: ${PROMOTE_AGREE_RATE} · نرخ رد: ${REJECT_AGREE_RATE}\n`);
 
@@ -79,7 +83,7 @@ async function main(): Promise<void> {
   const results = [];
   const calibration: { domain: string; scores: number[] }[] = [];
 
-  for (const idx of withNames) {
+  for (const idx of indexes) {
     const entries = idx.entries.filter((e) => e.name).slice(0, sampleSize * 4);
     const ourNames = await loadOurNames(entries.map((e) => e.barcode));
 
@@ -91,7 +95,7 @@ async function main(): Promise<void> {
       if (pairs.length >= sampleSize) break;
     }
 
-    const validation = validateDomainNames(idx.domain, pairs);
+    const validation = validateDomainNames(idx.domain, pairs, { indexedBarcodes: idx.entries.length });
     const tier = tierOf.get(idx.domain) ?? 'unknown';
     results.push({ ...validation, currentTier: tier, overlapPairs: pairs.length });
 
@@ -111,12 +115,12 @@ async function main(): Promise<void> {
   }
 
   // ---- توصیه‌ها -----------------------------------------------------------
-  const order = { promote: 0, review: 1, reject: 2, insufficient_data: 3 } as const;
+  const order = { promote: 0, review: 1, reject: 2, no_barcode_skus: 3, insufficient_data: 4 } as const;
   results.sort((a, b) => order[a.recommendation] - order[b.recommendation] || b.agreeRate - a.agreeRate);
 
   console.log(`\n${'─'.repeat(70)}\n📋 توصیه به تفکیک دامنه (پیشنهاد است، نه ارتقا)\n${'─'.repeat(70)}`);
   for (const r of results) {
-    const mark = r.recommendation === 'promote' ? '✅' : r.recommendation === 'reject' ? '❌' : r.recommendation === 'review' ? '🟡' : '·';
+    const mark = r.recommendation === 'promote' ? '✅' : r.recommendation === 'reject' || r.recommendation === 'no_barcode_skus' ? '❌' : r.recommendation === 'review' ? '🟡' : '·';
     console.log(
       `   ${mark} ${r.domain.padEnd(28)} tier=${String(r.currentTier).padEnd(9)} n=${String(r.compared).padStart(3)} ` +
         `توافق=${(r.agreeRate * 100).toFixed(0).padStart(3)}% میانه=${r.medianScore.toFixed(2)} ⇒ ${r.recommendation}`,
@@ -129,6 +133,7 @@ async function main(): Promise<void> {
   console.log(`   ✅ پیشنهاد ارتقا (الان probation): ${promote.length} — ${promote.map((r) => r.domain).join(', ') || '—'}`);
   console.log(`   🟡 نیاز به بازبینی انسانی: ${results.filter((r) => r.recommendation === 'review').length}`);
   console.log(`   ❌ پیشنهاد رد (sku احتمالاً EAN نیست): ${results.filter((r) => r.recommendation === 'reject').length}`);
+  console.log(`   ❌ بدون هیچ sku ی به شکل بارکد (پروبشان بی‌فایده است): ${results.filter((r) => r.recommendation === 'no_barcode_skus').length}`);
   console.log(`   · دادهٔ ناکافی: ${results.filter((r) => r.recommendation === 'insufficient_data').length}`);
   console.log('\n   ⛔ هیچ دامنه‌ای ارتقا داده نشد — این فهرست فقط پیشنهاد است.\n');
 
