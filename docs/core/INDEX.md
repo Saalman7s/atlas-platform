@@ -13,6 +13,7 @@
 | **پرامپت بنویسم / مدل و effort را انتخاب کنم** | [`playbook/PROMPTS.md`](./playbook/PROMPTS.md) |
 | **خروجی یک نشست را بازبینی کنم / بدانم چه چیزی مرتب اشتباه می‌شود** | [`playbook/PITFALLS.md`](./playbook/PITFALLS.md) |
 | **صفحه‌ای با Metronic بسازم** | [`AGENT_TEMPLATE.md`](./AGENT_TEMPLATE.md) (خلاصه) · [`TEMPLATE.md`](./TEMPLATE.md) (کامل) |
+| **قابلیتی هنوز پیاده نشده را با روکش «به‌زودی» نشان بدهم** | [`COMING_SOON.md`](./COMING_SOON.md) |
 | **با Prisma migration کار کنم** | [`DATABASE_MIGRATIONS.md`](./DATABASE_MIGRATIONS.md) |
 | **توکن کمتری بسوزانم** | [`AGENT_EFFICIENCY.md`](./AGENT_EFFICIENCY.md) |
 | **وضعیت کارهای مشترک و کار بعدی را بدانم** | [`ROADMAP.md`](./ROADMAP.md) |
@@ -30,6 +31,7 @@
 | [`ROADMAP.md`](./ROADMAP.md) | وضعیت ابتکارات مشترک (core): چه تکمیل شده، چه بعدی است |
 | [`AGENT_TEMPLATE.md`](./AGENT_TEMPLATE.md) | خلاصهٔ قوانین سریع Metronic برای agent |
 | [`TEMPLATE.md`](./TEMPLATE.md) | راهنمای کامل پیاده‌سازی قالب Metronic |
+| [`COMING_SOON.md`](./COMING_SOON.md) | سیستم یکدست «به‌زودی» (`ComingSoon`/`ComingSoonBadge`/`comingSoonToast`/`SampleDataNotice`) — همه‌ی اپ‌ها از همین استفاده کنند |
 | [`AGENT_EFFICIENCY.md`](./AGENT_EFFICIENCY.md) | بهینه‌سازی توکن/کیفیت برای agent |
 | [`DATABASE_MIGRATIONS.md`](./DATABASE_MIGRATIONS.md) | راهنمای مشترک Prisma migrations برای همهٔ اپ‌ها |
 | [`docker/`](./docker/) | مشکلات و راه‌حل‌های build داکر (checklist، root isolation، PID 1 zombie reaping، …) |
