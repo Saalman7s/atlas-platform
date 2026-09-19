@@ -13,6 +13,7 @@
     "@atlas/database": "workspace:*",
     "@atlas/entitlements": "workspace:*",
     "@atlas/persian-date": "workspace:*",
+    "@atlas/print": "workspace:*",
     "@atlas/s3": "workspace:*",
     "@atlas/scheduler": "workspace:*",
     "@atlas/sms": "workspace:*",

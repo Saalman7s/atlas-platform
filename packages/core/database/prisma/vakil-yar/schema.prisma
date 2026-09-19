@@ -374,6 +374,8 @@ model Letterhead {
   membershipId String
   name         String
   fileUrl      String
+  // مهر وکالت — یک مهر به ازای هر سربرگ کافی است (تصمیم TASKS S1-J)، مدل جدا لازم نیست.
+  stampUrl     String?
   isDefault    Boolean  @default(false)
   createdAt    DateTime @default(now())
 
