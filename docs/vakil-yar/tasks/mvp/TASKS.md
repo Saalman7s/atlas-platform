@@ -264,7 +264,7 @@ schema کانونی: `packages/core/database/prisma/vakil-yar/schema.prisma` + `
 
 - [x] `config/branding.ts` — نام، نام کوتاه، شعار، لوگو، دامنه، از env با پیش‌فرض
 - [x] همه‌ی رشته‌های سخت‌کد از این فایل بخوانند: `app/layout.tsx` (`title.template`)، `components/layouts/{sidebar,header,footer,auth-layout}`، `app/vakil/[slug]/page.tsx` (description)، `providers.tsx` (`storageKey`)
-- [ ] `.env.example` به‌روز شود
+- [x] `.env.example` به‌روز شود
 
 **پذیرش:** `grep -rn "وکیل یار" apps/vakil-yar --include=*.tsx --include=*.ts` هیچ نتیجه‌ای در کد ندهد. تغییر یک متغیر env، نام را در هر ده جا عوض کند.
 
