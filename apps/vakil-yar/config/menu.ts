@@ -44,8 +44,8 @@ export const sidebarMenu: MenuItem[] = [
   // «پرونده‌ها» از ماژول lib/modules/case می‌آید
   { title: 'موکلین', path: '/dashboard/clients', icon: 'users' },
   { title: 'تقویم وکیل', path: '/dashboard/calendar', icon: 'calendar', permissions: ['session.view'] },
-  { title: 'آنالیز پرونده', path: '/dashboard/case-analytics', icon: 'chart-line-up' },
-  { title: 'چک‌لیست اقدامات', path: '/dashboard/checklist', icon: 'check-squared' },
+  { title: 'آنالیز پرونده', path: '/dashboard/case-analytics', icon: 'chart-line-up', permissions: ['case.report.chart', 'case.report.personal'] },
+  { title: 'چک‌لیست اقدامات', path: '/dashboard/checklist', icon: 'check-squared', permissions: ['task.manage', 'checklist.manage'] },
   { title: 'آرشیو مدارک', path: '/dashboard/documents', icon: 'folder', permissions: ['document.archive.manage'], comingSoon: true, expectedSprint: '۳' },
   { title: 'بارکدخوان پرونده', path: '/dashboard/barcode', icon: 'scan-barcode', permissions: ['barcode.scan'], comingSoon: true, expectedSprint: '۳' },
 
