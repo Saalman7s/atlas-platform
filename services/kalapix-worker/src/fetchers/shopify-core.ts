@@ -16,6 +16,8 @@ export type ShopifyImage = {
 
 export type ShopifyProduct = {
   handle?: string;
+  /** عنوان محصول در فروشگاه — برای اعتبارسنجی نام در ایندکس کاتالوگ. */
+  title?: string;
   images?: ShopifyImage[];
   variants?: ShopifyVariant[];
 };
