@@ -35,7 +35,7 @@ export type DomainValidation = {
   medianScore: number;
   /** نسبت جفت‌هایی که از آستانه گذشتند — سنجهٔ اصلی تصمیم. */
   agreeRate: number;
-  recommendation: 'promote' | 'review' | 'reject' | 'insufficient_data';
+  recommendation: 'promote' | 'review' | 'reject' | 'no_barcode_skus' | 'insufficient_data';
 };
 
 /**
@@ -86,7 +86,7 @@ export function scoreNamePairs(pairs: NamePair[], threshold = NAME_MATCH_THRESHO
 export function validateDomainNames(
   domain: string,
   pairs: NamePair[],
-  opts: { threshold?: number; minPairs?: number; promoteRate?: number; rejectRate?: number } = {},
+  opts: { threshold?: number; minPairs?: number; promoteRate?: number; rejectRate?: number; indexedBarcodes?: number } = {},
 ): DomainValidation {
   const threshold = opts.threshold ?? NAME_MATCH_THRESHOLD;
   const minPairs = opts.minPairs ?? MIN_COMPARABLE_PAIRS;
@@ -96,6 +96,13 @@ export function validateDomainNames(
   const scores = scoreNamePairs(pairs);
   const compared = scores.length;
   const skippedNoName = pairs.length - compared;
+
+  // حالت خاص و پرتکرار: کاتالوگ فروشگاه اصلاً هیچ `sku` ی به شکل بارکد
+  // ندارد. این «دادهٔ ناکافی» نیست — جواب قطعی همان سؤال اصلی است: `sku`
+  // این فروشگاه EAN نیست. پس هرگز نباید پروب per-barcode شود.
+  if (opts.indexedBarcodes === 0) {
+    return { domain, compared, skippedNoName, meanScore: 0, medianScore: 0, agreeRate: 0, recommendation: 'no_barcode_skus' };
+  }
 
   if (compared < minPairs) {
     return { domain, compared, skippedNoName, meanScore: 0, medianScore: 0, agreeRate: 0, recommendation: 'insufficient_data' };
