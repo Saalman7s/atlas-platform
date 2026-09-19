@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
  images: {},
  transpilePackages: [
    '@atlas/database', '@atlas/auth', '@atlas/types', '@atlas/config',
-    '@atlas/ui', '@atlas/persian-date', '@atlas/s3', '@atlas/sms', '@atlas/scheduler',
+    '@atlas/ui', '@atlas/print', '@atlas/persian-date', '@atlas/s3', '@atlas/sms', '@atlas/scheduler',
     '@atlas/entitlements'
   ],
   turbopack: {
