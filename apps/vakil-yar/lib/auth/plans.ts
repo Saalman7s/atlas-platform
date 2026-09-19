@@ -75,6 +75,10 @@ export const planModel = definePlanModel<Capability>({
       'task.manage', 'accounting.integrated.manage', 'client.finance.manage',
       'chat.internal.use', 'client.notify', 'bi.dashboard.view',
       'attendance.manage', 'payroll.basic.calculate', 'staff.manage',
+      // سرپرستی که کل پرونده‌های دفتر را می‌بیند (case.view.office) باید نمودار
+      // تفکیک همان پرونده‌ها را هم ببیند. bi.dashboard.view داشبورد مدیریتیِ
+      // اسپرینت ۳ است و جای این را نمی‌گیرد — دامنه‌ی متفاوتی دارد.
+      'case.report.chart',
     ],
 
     // ── levels mode: کلید `planKey` — فقط افزوده‌ی همان سطح، نه تجمیع‌شده
