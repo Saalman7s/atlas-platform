@@ -223,7 +223,7 @@ export function FinancePanel({
         <CardHeader><CardTitle>روند ماهانه (ریال)</CardTitle></CardHeader>
         <CardContent>
           {monthlyTrend.length === 0 ? (
-            <EmptyState title="داده‌ای برای نمودار نیست" description="در بازه‌ی انتخاب‌شده تراکنشی ثبت نشده." />
+            <EmptyState art="chart" title="داده‌ای برای نمودار نیست" description="در بازه‌ی انتخاب‌شده تراکنشی ثبت نشده." />
           ) : (
             <ChartContainer config={chartConfig} className="h-[240px] w-full">
               <AreaChart data={monthlyTrend}>
@@ -242,7 +242,7 @@ export function FinancePanel({
       {memberBreakdown.length > 0 && (
         <Card>
           <CardHeader><CardTitle>خلاصه به تفکیک عضو</CardTitle></CardHeader>
-          <CardContent className="overflow-x-auto">
+          <CardContent className="kt-scroll-x">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -298,9 +298,9 @@ export function FinancePanel({
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
+        <CardContent className="kt-scroll-x">
           {transactions.length === 0 && !loading ? (
-            <EmptyState title="تراکنشی ثبت نشده" description="با دکمه‌ی «ثبت» اولین تراکنش را اضافه کنید." />
+            <EmptyState art="finance" title="تراکنشی ثبت نشده" description="با دکمه‌ی «ثبت» اولین تراکنش را اضافه کنید." />
           ) : (
             <Table>
               <TableHeader>

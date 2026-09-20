@@ -66,6 +66,7 @@ export function ChecklistPanel({
   cases: CaseOption[]
   trainees: TraineeOption[]
 }) {
+  const [now] = useState(() => Date.now())
   const [assigned, setAssigned] = useState(initialAssigned)
   const [personal, setPersonal] = useState(initialPersonal)
 
@@ -98,7 +99,6 @@ export function ChecklistPanel({
     const progressPct = totalCount ? Math.round((doneItems.length / totalCount) * 100) : 0
 
     const withDueDate = assigned.filter((i) => i.dueDate !== null)
-    const now = Date.now()
     const elapsedPct = withDueDate.length
       ? Math.round(
           withDueDate.reduce((sum, i) => {
@@ -119,7 +119,9 @@ export function ChecklistPanel({
       doneCount: doneItems.length,
       overdueCount: assigned.filter((i) => !i.done && i.dueDate && new Date(i.dueDate).getTime() < now).length,
     }
-  }, [assigned])
+    // `now` از useState می‌آید و در طول عمر کامپوننت ثابت است؛ بودنش در deps
+    // چیزی را دوباره محاسبه نمی‌کند، فقط قاعده را راضی می‌کند.
+  }, [assigned, now])
 
   const personalDone = personal.filter((i) => i.done).length
 
@@ -233,10 +235,10 @@ export function ChecklistPanel({
         </CardHeader>
         <CardContent className="space-y-2">
           {assigned.length === 0 ? (
-            <EmptyState title="اقدامی تعریف نشده" description={canManageTasks ? 'با دکمه‌ی «اقدام جدید» اولین اقدام را برای یک کارآموز تعریف کنید.' : 'هنوز اقدامی برای شما تعریف نشده است.'} />
+            <EmptyState art="checklist" title="اقدامی تعریف نشده" description={canManageTasks ? 'با دکمه‌ی «اقدام جدید» اولین اقدام را برای یک کارآموز تعریف کنید.' : 'هنوز اقدامی برای شما تعریف نشده است.'} />
           ) : (
             assigned.map((item) => {
-              const overdue = !item.done && item.dueDate && new Date(item.dueDate).getTime() < Date.now()
+              const overdue = !item.done && item.dueDate && new Date(item.dueDate).getTime() < now
               return (
                 <div
                   key={item.id}
@@ -291,7 +293,7 @@ export function ChecklistPanel({
           </CardHeader>
           <CardContent className="space-y-2">
             {personal.length === 0 ? (
-              <EmptyState title="موردی ثبت نشده" description="با دکمه‌ی «افزودن» یک یادداشت روزانه به چک‌لیست شخصی خود اضافه کنید." />
+              <EmptyState art="checklist" title="موردی ثبت نشده" description="با دکمه‌ی «افزودن» یک یادداشت روزانه به چک‌لیست شخصی خود اضافه کنید." />
             ) : (
               <>
                 <p className="text-xs text-muted-foreground">{toFa(personalDone)} از {toFa(personal.length)} انجام‌شده</p>

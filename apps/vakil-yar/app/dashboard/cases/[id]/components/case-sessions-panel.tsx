@@ -76,7 +76,7 @@ export function CaseSessionsPanel({
       </CardHeader>
       <CardContent>
         {sessions.length === 0 ? (
-          <EmptyState title="جلسه‌ای ثبت نشده" description="هنوز جلسه‌ی دادگاهی برای این پرونده ثبت نشده است." />
+          <EmptyState art="sessions" title="جلسه‌ای ثبت نشده" description="هنوز جلسه‌ی دادگاهی برای این پرونده ثبت نشده است." />
         ) : (
           <div className="space-y-2">
             {sessions.map((s) => (

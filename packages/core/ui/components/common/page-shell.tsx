@@ -48,7 +48,14 @@ export function PageShell({
 
 export interface StatTileProps {
   label: string;
-  value: string;
+  /**
+   * `ReactNode` و نه `string` — تا محل فراخوانی بتواند مثلاً
+   * `<AnimatedNumber value={59} format={toPersianDigits} />` بدهد و عدد به‌جای
+   * پریدن، بالا بیاید. قالب‌بندی (رقم فارسی، جداکننده) بیرون می‌ماند چون این
+   * کامپوننت مشترک است و نباید هیچ فرضی درباره‌ی locale بکند (قاعده‌ی ۱۳/۱۴).
+   * رشته‌ی ساده هم مثل قبل کار می‌کند.
+   */
+  value: ReactNode;
   hint?: string;
   tone?: 'default' | 'success' | 'warning' | 'danger';
   className?: string;

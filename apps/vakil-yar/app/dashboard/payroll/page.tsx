@@ -37,7 +37,7 @@ export default async function PayrollPage() {
       >
         <Card>
           <CardHeader><CardTitle>حقوق شهریور ۱۴۰۵</CardTitle></CardHeader>
-          <CardContent className="overflow-x-auto">
+          <CardContent className="kt-scroll-x">
             <Table>
               <TableHeader>
                 <TableRow>

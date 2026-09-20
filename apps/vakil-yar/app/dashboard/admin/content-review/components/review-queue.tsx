@@ -67,7 +67,7 @@ export function ReviewQueue({ posts: initialPosts }: { posts: QueuePost[] }) {
   }
 
   if (posts.length === 0) {
-    return <EmptyState title="صف بررسی خالی است" description="در حال حاضر مقاله‌ای در انتظار بررسی نیست." />
+    return <EmptyState art="inbox" title="صف بررسی خالی است" description="در حال حاضر مقاله‌ای در انتظار بررسی نیست." />
   }
 
   return (
