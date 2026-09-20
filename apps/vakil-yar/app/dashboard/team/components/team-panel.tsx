@@ -6,7 +6,7 @@ import {
   Card, CardHeader, CardTitle, CardContent,
   Button, Input, Label,
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetBody, SheetFooter,
-  EmptyState, KeenIcon,
+  EmptyState, KeenIcon, Stagger, StaggerItem,
 } from '@atlas/ui'
 
 type TraineeRow = { membershipId: string; fullName: string; mobile: string }
@@ -50,19 +50,21 @@ export function TeamPanel({ initialTrainees }: { initialTrainees: TraineeRow[] }
       </div>
 
       {trainees.length === 0 ? (
-        <EmptyState title="کارآموزی ثبت نشده" description="با دکمه‌ی «افزودن کارآموز» اولین عضو تیم را اضافه کنید." />
+        <EmptyState art="staff" title="کارآموزی ثبت نشده" description="با دکمه‌ی «افزودن کارآموز» اولین عضو تیم را اضافه کنید." />
       ) : (
-        <div className="space-y-2">
+        <Stagger className="space-y-2">
           {trainees.map((t) => (
-            <Card key={t.membershipId}>
-              <CardHeader className="flex flex-row items-center gap-2 py-3">
-                <KeenIcon icon="user" className="text-base" />
-                <CardTitle className="text-sm">{t.fullName}</CardTitle>
-                <span className="text-xs text-muted-foreground ms-auto" dir="ltr">{t.mobile}</span>
-              </CardHeader>
-            </Card>
+            <StaggerItem key={t.membershipId}>
+              <Card className="kt-card-interactive">
+                <CardHeader className="flex flex-row items-center gap-2 py-3">
+                  <KeenIcon icon="user" className="text-base" />
+                  <CardTitle className="text-sm">{t.fullName}</CardTitle>
+                  <span className="text-xs text-muted-foreground ms-auto" dir="ltr">{t.mobile}</span>
+                </CardHeader>
+              </Card>
+            </StaggerItem>
           ))}
-        </div>
+        </Stagger>
       )}
 
       <Sheet open={open} onOpenChange={setOpen}>

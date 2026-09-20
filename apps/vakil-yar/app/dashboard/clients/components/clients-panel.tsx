@@ -146,9 +146,9 @@ export function ClientsPanel({ initialClients }: { initialClients: ClientRow[] }
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
+        <CardContent className="kt-scroll-x">
           {clients.length === 0 ? (
-            <EmptyState title="موکلی ثبت نشده" description="با دکمه‌ی «موکل جدید» اولین موکل را ثبت کنید." />
+            <EmptyState art="clients" title="موکلی ثبت نشده" description="با دکمه‌ی «موکل جدید» اولین موکل را ثبت کنید." />
           ) : (
             <Table>
               <TableHeader>

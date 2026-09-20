@@ -85,7 +85,7 @@ export function CaseFinancePanel({
         </div>
 
         {transactions.length === 0 ? (
-          <EmptyState title="تراکنشی ثبت نشده" description="هزینه یا درآمد این پرونده را ثبت کنید." />
+          <EmptyState art="finance" title="تراکنشی ثبت نشده" description="هزینه یا درآمد این پرونده را ثبت کنید." />
         ) : (
           <div className="space-y-2">
             {transactions.map((t) => (

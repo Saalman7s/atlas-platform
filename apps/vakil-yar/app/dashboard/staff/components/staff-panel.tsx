@@ -179,9 +179,9 @@ export function StaffPanel({
             </SheetContent>
           </Sheet>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
+        <CardContent className="kt-scroll-x">
           {staff.length === 0 ? (
-            <EmptyState title="کارمندی ثبت نشده" description="با دکمه‌ی «کارمند جدید» اولین منشی یا کارمند دفتر را اضافه کنید." />
+            <EmptyState art="staff" title="کارمندی ثبت نشده" description="با دکمه‌ی «کارمند جدید» اولین منشی یا کارمند دفتر را اضافه کنید." />
           ) : (
             <Table>
               <TableHeader>

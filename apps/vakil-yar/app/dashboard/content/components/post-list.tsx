@@ -14,6 +14,7 @@ export function PostList({ posts }: { posts: LawyerPost[] }) {
   if (posts.length === 0) {
     return (
       <EmptyState
+        art="documents"
         title="هنوز مقاله‌ای ننوشته‌اید"
         description="اولین مقاله‌ی حقوقی خود را بنویسید — پس از تأیید مدیر سامانه، ذیل پروفایل عمومی شما منتشر می‌شود."
       />

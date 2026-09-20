@@ -3,10 +3,15 @@
 
 import Link from 'next/link'
 import {
-  Card, CardContent, CardHeader, CardTitle, Badge, Button, Progress, KeenIcon,
+  Card, CardContent, CardHeader, CardTitle, Badge, Button, KeenIcon,
   StatTile, SampleDataNotice,
+  FadeIn, Stagger, StaggerItem, AnimatedNumber, AnimatedProgress,
 } from '@atlas/ui'
 import { sampleCalendarEvents, sampleChecklist, sampleDailyPlan } from '@/lib/sample-data'
+
+// رقم فارسی — قالب‌بندی این‌جا می‌ماند، نه داخل @atlas/ui (قاعده‌ی ۱۳: کامپوننت
+// مشترک نباید هیچ فرضی درباره‌ی locale بکند).
+const faDigits = (n: number) => String(Math.round(n)).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)])
 
 const upcoming = sampleCalendarEvents.slice(0, 4)
 const openTasks = sampleChecklist.filter((i) => !i.done).slice(0, 4)
@@ -14,16 +19,29 @@ const openTasks = sampleChecklist.filter((i) => !i.done).slice(0, 4)
 export function DashboardOverview() {
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile label="پرونده‌های در جریان" value="۵۹" hint="از مجموع ۹۷ پرونده" />
-        <StatTile label="جلسات این هفته" value="۳" tone="warning" hint="نزدیک‌ترین: ۲۳ شهریور، ۱۰:۰۰" />
-        <StatTile label="اقدامات باز" value="۴" tone="danger" hint="۲ مورد گذشته از مهلت" />
-        <StatTile label="درآمد شهریور" value="۴۴۵ میلیون ریال" tone="success" hint="+٪۱۱ نسبت به مرداد" />
-      </div>
+      <Stagger className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StaggerItem>
+          <StatTile label="پرونده‌های در جریان" value={<AnimatedNumber value={59} format={faDigits} />} hint="از مجموع ۹۷ پرونده" />
+        </StaggerItem>
+        <StaggerItem>
+          <StatTile label="جلسات این هفته" value={<AnimatedNumber value={3} format={faDigits} />} tone="warning" hint="نزدیک‌ترین: ۲۳ شهریور، ۱۰:۰۰" />
+        </StaggerItem>
+        <StaggerItem>
+          <StatTile label="اقدامات باز" value={<AnimatedNumber value={4} format={faDigits} />} tone="danger" hint="۲ مورد گذشته از مهلت" />
+        </StaggerItem>
+        <StaggerItem>
+          <StatTile
+            label="درآمد شهریور"
+            value={<><AnimatedNumber value={445} format={faDigits} /> میلیون ریال</>}
+            tone="success"
+            hint="+٪۱۱ نسبت به مرداد"
+          />
+        </StaggerItem>
+      </Stagger>
 
       <SampleDataNotice />
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <FadeIn delay={0.06} className="grid gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader className="flex-row items-center justify-between">
             <CardTitle className="flex items-center gap-2">
@@ -60,13 +78,13 @@ export function DashboardOverview() {
               <div className="flex justify-between text-xs text-muted-foreground">
                 <span>درصد پیشرفت</span><span>٪۴۳</span>
               </div>
-              <Progress value={43} className="h-2" />
+              <AnimatedProgress value={43} className="h-2" aria-label="درصد پیشرفت اقدامات" />
             </div>
             <div className="space-y-1.5">
               <div className="flex justify-between text-xs text-muted-foreground">
                 <span>درصد عقب‌ماندگی</span><span>٪۲۵</span>
               </div>
-              <Progress value={25} className="h-2" />
+              <AnimatedProgress value={25} className="h-2" aria-label="درصد عقب‌ماندگی اقدامات" />
             </div>
             <div className="space-y-2 border-t border-border pt-3">
               {openTasks.map((t) => (
@@ -93,19 +111,21 @@ export function DashboardOverview() {
               <Link href="/dashboard/calendar">تقویم کامل</Link>
             </Button>
           </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <CardContent>
+            <Stagger className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {upcoming.map((e, i) => (
-              <div key={i} className="rounded-lg border border-border p-3">
+              <StaggerItem key={i} className="kt-card-interactive rounded-lg border border-border p-3">
                 <p className="text-sm font-medium">{e.title}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {String(e.day).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)])} شهریور · {e.time}
                 </p>
                 {e.caseRef && <p className="mt-1 text-[11px] text-muted-foreground">پرونده {e.caseRef}</p>}
-              </div>
+              </StaggerItem>
             ))}
+            </Stagger>
           </CardContent>
         </Card>
-      </div>
+      </FadeIn>
     </div>
   )
 }
