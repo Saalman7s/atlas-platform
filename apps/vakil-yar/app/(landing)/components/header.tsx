@@ -1,0 +1,119 @@
+'use client'
+
+// هدر صفحه‌ی فرود — الگو از shaback (frontend/app/(landing)/components/header.tsx)
+// اقتباس شده: سایه‌ی روی اسکرول + منوی موبایل حفظ شد، ولی رنگ‌ها به‌جای هاردکد از
+// توکن‌های محلی `--lk-*` (layout.tsx) می‌آیند و لینک‌ها با محصول خودمان جایگزین شدند.
+// 'use client' فقط برای state منوی موبایل و افکت اسکرول — بقیه‌ی صفحه سرور می‌ماند.
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { Menu, X } from 'lucide-react'
+import { branding } from '@/config/branding'
+
+const NAV_ITEMS = [
+  { label: 'امکانات', href: '#features' },
+  { label: 'طرح‌ها', href: '#plans' },
+  { label: 'سوالات', href: '#faq' },
+]
+
+export function LandingHeader() {
+  const [isScrolled, setIsScrolled] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 20)
+    onScroll()
+    window.addEventListener('scroll', onScroll)
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  return (
+    <header
+      className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${
+        isScrolled ? 'bg-[var(--lk-navy-elevated)]/95 backdrop-blur-sm shadow-lg shadow-black/20' : 'bg-transparent'
+      }`}
+      dir="rtl"
+    >
+      <div className="container mx-auto max-w-6xl px-4">
+        <div className="flex h-16 items-center justify-between md:h-20">
+          {/* لوگو — راست (start در RTL) */}
+          <Link href="/" className="shrink-0 text-lg font-bold text-[var(--lk-cream)] md:text-xl">
+            {branding.shortName}
+          </Link>
+
+          {/* منوی لنگری — دسکتاپ */}
+          <nav className="hidden items-center gap-8 md:flex">
+            {NAV_ITEMS.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="text-sm font-medium text-[var(--lk-cream)]/80 transition-colors hover:text-[var(--lk-gold)]"
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
+
+          {/* ورود + شروع کنید — چپ (end در RTL) */}
+          <div className="hidden items-center gap-3 md:flex">
+            <Link
+              href="/login"
+              className="text-sm font-medium text-[var(--lk-cream)]/80 transition-colors hover:text-[var(--lk-cream)]"
+            >
+              ورود
+            </Link>
+            <a
+              href="#plans"
+              className="rounded-full bg-[var(--lk-gold)] px-5 py-2 text-sm font-bold text-[var(--lk-navy)] transition-opacity hover:opacity-90"
+            >
+              شروع کنید
+            </a>
+          </div>
+
+          {/* دکمه‌ی منوی موبایل */}
+          <button
+            type="button"
+            className="p-2 text-[var(--lk-cream)] md:hidden"
+            onClick={() => setMobileOpen((v) => !v)}
+            aria-label={mobileOpen ? 'بستن منو' : 'باز کردن منو'}
+          >
+            {mobileOpen ? <X size={24} /> : <Menu size={24} />}
+          </button>
+        </div>
+      </div>
+
+      {/* منوی موبایل */}
+      {mobileOpen && (
+        <div className="border-t border-[var(--lk-cream)]/10 bg-[var(--lk-navy-elevated)] md:hidden">
+          <div className="container mx-auto flex max-w-6xl flex-col gap-4 px-4 py-4">
+            {NAV_ITEMS.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileOpen(false)}
+                className="border-b border-[var(--lk-cream)]/10 py-2 font-medium text-[var(--lk-cream)]/90"
+              >
+                {item.label}
+              </a>
+            ))}
+            <div className="flex gap-3 pt-2">
+              <Link
+                href="/login"
+                onClick={() => setMobileOpen(false)}
+                className="flex-1 rounded-full border border-[var(--lk-cream)]/30 py-2 text-center text-sm font-medium text-[var(--lk-cream)]"
+              >
+                ورود
+              </Link>
+              <a
+                href="#plans"
+                onClick={() => setMobileOpen(false)}
+                className="flex-1 rounded-full bg-[var(--lk-gold)] py-2 text-center text-sm font-bold text-[var(--lk-navy)]"
+              >
+                شروع کنید
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+    </header>
+  )
+}
