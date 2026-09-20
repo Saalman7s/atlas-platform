@@ -435,15 +435,28 @@ function ComingSoonArt() {
       />
       <path d="M66 96h30v18H66zM104 82h32v32h-32z" stroke="currentColor" strokeWidth="2.5" opacity="0.4" />
       <path d="M66 74h22M66 84h14" stroke="currentColor" strokeWidth="2.5" opacity="0.3" />
-      {/* موشک */}
-      <g className="text-primary">
+      {/*
+        موشک — عمداً «ایستاده» رسم شده و بعد با rotate(45) رو به بالا-راست چرخانده
+        می‌شود. رسم مستقیمِ اریب یک لکه‌ی بی‌شکل می‌داد؛ این‌طور بدنه/باله/دریچه هر
+        کدام مختصات خوانا دارند و شکل واقعاً «موشک» خوانده می‌شود.
+      */}
+      <g transform="rotate(45 146 44)">
+        {/* شعله — پشت بدنه تا از زیرش بیرون بزند */}
         <path
-          d="M142 22c12 4 19 15 18 28l-14 13-19-19 13-14a18 18 0 0 1 2-8z"
+          d="M140 56c2 9 6 14 6 14s4-5 6-14z"
           fill="currentColor"
-          transform="translate(-4 4)"
+          className="text-[var(--color-warning-accent,var(--color-yellow-500))]"
         />
-        <circle cx="146" cy="40" r="5" fill="currentColor" className="text-primary-foreground" />
+        <g className="text-primary">
+          {/* باله‌ها */}
+          <path d="M133 42l-10 14 10-3zM159 42l10 14-10-3z" fill="currentColor" opacity="0.75" />
+          {/* بدنه: نوک تیز بالا، ته صاف */}
+          <path d="M146 20c8 9 13 21 13 32v4h-26v-4c0-11 5-23 13-32z" fill="currentColor" />
+          {/* دریچه */}
+          <circle cx="146" cy="40" r="5.5" fill="currentColor" className="text-primary-foreground" />
+        </g>
       </g>
+      {/* رد حرکت — خلاف جهت پرواز */}
       <path d="M118 64l-10 10M124 72l-8 8" stroke="currentColor" strokeWidth="2.5" opacity="0.4" />
       <circle cx="40" cy="36" r="3" fill="currentColor" opacity="0.3" />
       <circle cx="168" cy="94" r="4" fill="currentColor" opacity="0.25" />
