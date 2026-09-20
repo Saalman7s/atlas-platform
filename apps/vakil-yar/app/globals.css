@@ -12,6 +12,10 @@
 @import "../styles/metronic/demo1.css";
 @import "../styles/metronic/keenicons/styles.css";
 @import "../styles/metronic/scrollable.css";
+/* لایه‌ی حرکت/تعامل مشترک اطلس — جفتِ CSS برای @atlas/ui motion.tsx.
+   بعد از مترونیک می‌آید تا بلوک prefers-reduced-motion انتهایش بر انیمیشن‌های
+   خالصِ CSS مترونیک هم غلبه کند. رجوع به docs/core/UI_MOTION_PATCH.md. */
+@import "../../../packages/core/ui/styles/motion.css";
 
 /* ── Tailwind safelist: ensure button/spacing classes are always generated ─── */
 @source inline("px-2.5 gap-1.25 gap-1.5 h-7 h-8.5 h-10 size-8.5 min-h-7 min-h-8.5 min-h-10 w-7");

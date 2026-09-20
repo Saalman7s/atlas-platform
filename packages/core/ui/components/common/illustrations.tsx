@@ -422,7 +422,7 @@ function ComingSoonArt() {
   return (
     <Art>
       <Backdrop />
-      <Ground rx="40" />
+      <Ground rx={40} />
       {/* نقشه‌ی طراحی */}
       <rect
         x="48"
