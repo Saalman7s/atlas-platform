@@ -1,5 +1,5 @@
-// فهرست مقالات وکیل جاری — گیت موقت روی document.archive.manage (طرح طلایی)؛
-// content.publish هنوز به lib/auth/plans.ts اضافه نشده، رجوع به گزارش پایان کار.
+// فهرست مقالات وکیل جاری — گیت روی content.publish (طرح طلایی)؛ هر سه نقش که طرح
+// طلایی گرفته‌اند این قابلیت را دارند، رجوع به lib/auth/plans.ts.
 import Link from 'next/link'
 import { Container, Toolbar, ToolbarHeading, ToolbarTitle, Button } from '@atlas/ui'
 import { requireAuth, can } from '@/lib/current-user'
@@ -12,7 +12,7 @@ export const metadata = { title: 'مقالات من' }
 export default async function ContentListPage() {
   const user = await requireAuth()
   // الگو از app/dashboard/clients/page.tsx: گیت ماژول با can()، نه شرط دستی روی roleKey.
-  if (!(await can(user, 'document.archive.manage'))) throw new Error('FORBIDDEN')
+  if (!(await can(user, 'content.publish'))) throw new Error('FORBIDDEN')
 
   const profile = await getOrCreateDraftProfile(user.id, user.name)
   const posts = await listPostsForProfile(profile.id)

@@ -23,6 +23,8 @@ export type Capability =
   | 'document.archive.manage'
   | 'video.conference.use'
   | 'voice.assistant.use'
+  // مشترک هر سه نقش — فقط طرح طلایی (قیمت طرح طلایی برای هر سه نقش یکسان است)
+  | 'content.publish'
   // وکیل سرپرست
   | 'trainee.manage'
   | 'case.assign'
