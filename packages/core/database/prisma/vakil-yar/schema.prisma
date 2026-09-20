@@ -101,6 +101,7 @@ model Tenant {
   letterheads        Letterhead[]
   checklistItems     ChecklistItem[]
   subscriptionsPaid  Subscription[] @relation("SubscriptionPaidByTenant")
+  lawyerPosts        LawyerPost[]
 }
 
 model TenantSettings {
@@ -472,6 +473,7 @@ model LawyerProfile {
   publications       LawyerPublication[]
   languages          LawyerLanguage[]
   associationMemberships LawyerAssociationMembership[]
+  posts              LawyerPost[]
 
   @@index([status])
 }
@@ -567,4 +569,62 @@ model ProfileReviewLog {
   profile LawyerProfile @relation(fields: [profileId], references: [id])
 
   @@index([profileId])
+}
+
+// ─────────────────────────────────────────────────────────
+// انتشار محتوا توسط وکیل (طرح طلایی) — رجوع به
+// docs/vakil-yar/features/resume-templates-and-content.md بخش ب.
+// جریان تأیید عیناً S1-E است (پیش‌نویس ← ارسال ← تأیید مدیر ← انتشار)، چون بند ۸-۲
+// پیوست انطباق تبلیغاتی محتوا با مقررات کانون وکلا را روی دوش کارفرما گذاشته — محتوای
+// تأییدنشده هرگز عمومی نمی‌شود. مقاله به پروفایل وصل است، نه فقط به کاربر، چون مسیر
+// عمومی‌اش (/vakil/[slug]/[postSlug]) ذیل همان پروفایل می‌نشیند تا اعتبار سئوی همان
+// صفحه را بسازد (بند ۱ سند) — با حذف پروفایل، مقالاتش هم بی‌معنا می‌شوند.
+// ─────────────────────────────────────────────────────────
+
+enum PostStatus {
+  DRAFT      // پیش‌نویس — قابل ویرایش توسط وکیل
+  SUBMITTED  // ارسال‌شده برای بررسی — در صف مدیر سامانه
+  PUBLISHED  // تأییدشده، منتشر و قابل ایندکس
+}
+
+model LawyerPost {
+  id              String     @id @default(cuid())
+  tenantId        String
+  profileId       String     // مقاله به پروفایل وصل است، نه فقط به کاربر (بالا توضیح داده شد)
+  slug            String     // یکتا فقط در دامنه‌ی همان پروفایل — رجوع به @@unique زیر
+  title           String
+  excerpt         String?
+  contentHtml     String     // خروجی TipTap — همیشه پاک‌سازی‌شده (allow-list) قبل از ذخیره؛
+                              // رجوع به lib/content/sanitize.ts. هرگز HTML خام کاربر نیست.
+  coverUrl        String?
+  status          PostStatus @default(DRAFT)
+  metaTitle       String?
+  metaDescription String?
+  rejectedReason  String?
+  publishedAt     DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  tenant     Tenant          @relation(fields: [tenantId], references: [id])
+  profile    LawyerProfile   @relation(fields: [profileId], references: [id])
+  reviewLogs PostReviewLog[]
+
+  @@unique([profileId, slug])
+  @@index([status])
+  @@index([tenantId])
+}
+
+model PostReviewLog {
+  id     String @id @default(cuid())
+  postId String
+  // همان انواع اقدام بررسی رزومه (ProfileReviewLog) — جریان تأیید یکسان است، انواع
+  // اقدام هم یکسان‌اند؛ enum جدا تکرار بی‌دلیل می‌بود.
+  action           ProfileReviewAction
+  reason           String?
+  reviewedByUserId String?
+  createdAt        DateTime            @default(now())
+
+  post LawyerPost @relation(fields: [postId], references: [id])
+
+  @@index([postId])
 }
