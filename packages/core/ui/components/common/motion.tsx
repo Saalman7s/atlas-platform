@@ -236,9 +236,14 @@ export interface StaggerProps extends Omit<HTMLMotionProps<'div'>, 'initial' | '
 /**
  * ظرف آبشاری — هر `<StaggerItem>` داخلش با فاصله وارد می‌شود.
  * برای فهرست‌ها و شبکه‌های کارت. فرزند باید `<StaggerItem>` باشد وگرنه اثری ندارد.
+ *
+ * فاصله خودبه‌خود فشرده می‌شود تا کل آبشار از `motionTokens.staggerMax` بیشتر
+ * نشود: با gap ثابت، فهرست ۵۰ تایی ۲.۲۵ ثانیه طول می‌کشید و آخرین ردیف‌ها بعد از
+ * اینکه کاربر شروع به خواندن کرده بود می‌آمدند — که دیگر «نرم» نیست، «کند» است.
  */
 export function Stagger({ gap = motionTokens.stagger, className, children, ...props }: StaggerProps) {
   const reduced = useReducedMotion();
+  const count = React.Children.count(children);
   if (reduced) {
     return (
       <div className={className} {...(props as React.ComponentProps<'div'>)}>
@@ -246,12 +251,13 @@ export function Stagger({ gap = motionTokens.stagger, className, children, ...pr
       </div>
     );
   }
+  const effectiveGap = count > 1 ? Math.min(gap, motionTokens.staggerMax / (count - 1)) : gap;
   return (
     <motion.div
       className={className}
       initial="hidden"
       animate="visible"
-      variants={staggerContainerVariants(gap)}
+      variants={staggerContainerVariants(effectiveGap)}
       {...props}
     >
       {children}
