@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireTenant } from '@/lib/current-user'
+import { can, requireTenant } from '@/lib/current-user'
 import { getClientDetail, updateClient } from '@/lib/case/client-service'
 import { updateClientSchema } from '@/lib/validations/case'
 
 type Params = { params: Promise<{ id: string }> }
 
-/** GET /api/clients/[id] — جزئیات موکل + فهرست پرونده‌ها */
+/** GET /api/clients/[id] — جزئیات موکل + فهرست پرونده‌ها. گیت client.manage
+ * (رجوع به یادداشت app/api/clients/route.ts — لایه‌ی دوم، مستقل از requireTenant()). */
 export async function GET(_req: NextRequest, { params }: Params) {
-  const { tenantId } = await requireTenant()
+  const { user, tenantId } = await requireTenant()
+  if (!(await can(user, 'client.manage'))) {
+    return NextResponse.json({ success: false, error: 'دسترسی مجاز نیست' }, { status: 403 })
+  }
   const { id } = await params
   try {
     const record = await getClientDetail(tenantId, id)
@@ -21,9 +25,12 @@ export async function GET(_req: NextRequest, { params }: Params) {
   }
 }
 
-/** PATCH /api/clients/[id] — ویرایش اطلاعات موکل */
+/** PATCH /api/clients/[id] — ویرایش اطلاعات موکل. گیت client.manage (همان یادداشت بالا). */
 export async function PATCH(req: NextRequest, { params }: Params) {
-  const { tenantId } = await requireTenant()
+  const { user, tenantId } = await requireTenant()
+  if (!(await can(user, 'client.manage'))) {
+    return NextResponse.json({ success: false, error: 'دسترسی مجاز نیست' }, { status: 403 })
+  }
   const { id } = await params
   const body = await req.json()
   const parsed = updateClientSchema.safeParse(body)
