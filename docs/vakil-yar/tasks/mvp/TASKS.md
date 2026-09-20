@@ -402,6 +402,31 @@ seed تمیز شد (`db:seed`)، کانتینر `atlas-vakil-yar-dev` روی پ�
    این نشان را ندارد؛ فقط یک بنر عمومی «داده‌های این صفحه نمونه‌ی نمایشی هستند» دارد و دکمه‌ی
    «ارسال» بی‌اثر است (کلیک تست شد، پیامی اضافه نشد). فایل: `apps/vakil-yar/app/dashboard/chat/`.
 
+### رفع یافته‌های ۱ و ۲ — ۱۴۰۵/۰۶/۲۹
+
+هر دو یافته رفع شدند:
+- `client.manage` به هر دو grant سرپرست (`SUPERVISOR:supervisor-basic`، `SUPERVISOR:golden`) در
+  `lib/auth/plans.ts` اضافه شد (بند ۲-۳ پیوست قرارداد: سرپرست کل پرونده‌های دفتر را می‌بیند، پرونده
+  بدون موکلش معنا ندارد) — بدون این، گیت‌کردن صفحه‌ی موکلین سرپرست را هم می‌بست.
+- `app/dashboard/clients/page.tsx` روی `client.manage` و `app/dashboard/chat/page.tsx` روی
+  `chat.internal.use` گیت شدند (الگوی `can()` + `throw new Error('FORBIDDEN')`، از
+  `app/dashboard/case-analytics/page.tsx`).
+- **لایه‌ی دوم که در یافته‌ی ۱ اصلاً بررسی نشده بود:** `app/api/clients/route.ts` (GET/POST) و
+  `app/api/clients/[id]/route.ts` (GET/PATCH) هم فقط `requireTenant()` داشتند بدون گیت قابلیت —
+  بستن صفحه به‌تنهایی کافی نبود، چون داده هنوز مستقیم از API در دسترس بود. هر چهار هندلر روی
+  `client.manage` گیت شدند.
+- `config/menu.ts`: «موکلین» → `permissions: ['client.manage']`؛ «چت پیگیری» → علاوه بر
+  `permissions: ['chat.internal.use']`، حالا `comingSoon: true, expectedSprint: '۲'` هم دارد
+  (یافته‌ی ۲) و صفحه‌اش نشان «۲ در فاز» می‌گیرد.
+- **بازبینی فراگیر** روی همه‌ی `app/dashboard/*/page.tsx` و `app/api/**/route.ts` یک مورد مشابه‌ی
+  دیگر پیدا کرد: `GET /api/transactions` (بدون گیت قابلیت، تمام تراکنش‌های مالی مؤسسه را به هر عضو
+  تنانت برمی‌گرداند — کد مرده از نظر UI، ولی endpoint زنده و قابل‌فراخوانی بود) که با
+  `finance.simple.manage`/`accounting.integrated.manage` گیت شد. باقی صفحات/APIها یا از قبل در
+  سرویس‌لایه با `can()` گیت بودند (`case-service`، `finance-service`، `checklist-service`،
+  `staff-service`، `team-service`) یا پوسته‌های بی‌دادهٔ نمونه‌اند — رجوع به گزارش نشست برای جدول کامل.
+- تست دود با ۴ سناریو (STAFF محدود، API مستقیم، وکیل مستقل، هر دو سرپرست) در مرورگر واقعی تکرار و
+  تأیید شد.
+
 ## ابهاماتی که هنوز باز است
 
 | مورد | وضعیت |

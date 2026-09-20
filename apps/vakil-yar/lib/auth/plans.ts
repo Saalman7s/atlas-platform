@@ -69,9 +69,14 @@ export const planModel = definePlanModel<Capability>({
       'letterhead.custom.upload', 'businesscard.digital.use', 'document.archive.manage',
       'video.conference.use', 'barcode.scan', 'voice.assistant.use',
     ],
-    'SUPERVISOR:supervisor-basic': ['trainee.manage', 'case.assign', 'case.view.office', 'session.view'],
+    // client.manage به هر دو طرح سرپرست اضافه شد: بند ۲-۳ پیوست قرارداد به سرپرست
+    // «مشاهده‌ی کل پرونده‌های دفتر» می‌دهد (case.view.office) و پرونده بدون موکلش
+    // معنا ندارد — بدون این قابلیت، صفحه/API موکلین (گیت‌شده روی client.manage طبق
+    // اصلاح امنیتی همین نشست) سرپرست را هم می‌بست، درحالی‌که او باید موکلین دفتر
+    // خودش را ببیند، نه فقط وکیل مستقل صاحب موکل.
+    'SUPERVISOR:supervisor-basic': ['trainee.manage', 'case.assign', 'case.view.office', 'session.view', 'client.manage'],
     'SUPERVISOR:golden': [
-      'trainee.manage', 'case.assign', 'case.view.office', 'session.view',
+      'trainee.manage', 'case.assign', 'case.view.office', 'session.view', 'client.manage',
       'task.manage', 'accounting.integrated.manage', 'client.finance.manage',
       'chat.internal.use', 'client.notify', 'bi.dashboard.view',
       'attendance.manage', 'payroll.basic.calculate', 'staff.manage',

@@ -42,7 +42,7 @@ export const sidebarMenu: MenuItem[] = [
 
   { heading: MENU_SECTIONS.cases },
   // «پرونده‌ها» از ماژول lib/modules/case می‌آید
-  { title: 'موکلین', path: '/dashboard/clients', icon: 'users' },
+  { title: 'موکلین', path: '/dashboard/clients', icon: 'users', permissions: ['client.manage'] },
   { title: 'تقویم وکیل', path: '/dashboard/calendar', icon: 'calendar', permissions: ['session.view'] },
   { title: 'آنالیز پرونده', path: '/dashboard/case-analytics', icon: 'chart-line-up', permissions: ['case.report.chart', 'case.report.personal'] },
   { title: 'چک‌لیست اقدامات', path: '/dashboard/checklist', icon: 'check-squared', permissions: ['task.manage', 'checklist.manage'] },
@@ -53,7 +53,7 @@ export const sidebarMenu: MenuItem[] = [
   // «تیم (کارآموزها)» از ماژول lib/modules/case می‌آید
   { title: 'کارکنان و دسترسی‌ها', path: '/dashboard/staff', icon: 'security-user', roles: ['SUPERVISOR'], permissions: ['staff.manage'] },
   { title: 'حضور و غیاب', path: '/dashboard/attendance', icon: 'time', roles: ['SUPERVISOR', 'STAFF'], permissions: ['attendance.manage'] },
-  { title: 'چت پیگیری', path: '/dashboard/chat', icon: 'messages' },
+  { title: 'چت پیگیری', path: '/dashboard/chat', icon: 'messages', permissions: ['chat.internal.use'], comingSoon: true, expectedSprint: '۲' },
   { title: 'حقوق و دستمزد', path: '/dashboard/payroll', icon: 'wallet', roles: ['SUPERVISOR'], permissions: ['payroll.basic.calculate'], comingSoon: true, expectedSprint: '۳' },
 
   { heading: MENU_SECTIONS.finance },

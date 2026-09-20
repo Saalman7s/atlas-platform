@@ -6,9 +6,15 @@ import { createTransactionSchema } from '@/lib/validations/case'
 /**
  * GET /api/transactions
  * نمونه‌ی حداقلی برای اثبات قاعده‌ی S1-C: tenantId همیشه از سشن.
+ * گیت قابلیت (اشکال امنیتی رفع‌شده در بازبینی فراگیر همین نشست): بدون این چک، هر عضو
+ * تنانت (حتی STAFF بدون هیچ دسترسی) کل تراکنش‌های مالی مؤسسه را می‌دید — همان قابلیتی
+ * که صفحه‌ی حساب مالی با آن باز می‌شود (finance.simple.manage یا accounting.integrated.manage).
  */
 export async function GET() {
-  const { tenantId } = await requireTenant()
+  const { user, tenantId } = await requireTenant()
+  if (!((await can(user, 'finance.simple.manage')) || (await can(user, 'accounting.integrated.manage')))) {
+    return NextResponse.json({ success: false, error: 'دسترسی مجاز نیست' }, { status: 403 })
+  }
   const transactions = await db.transaction.findMany({
     where: { tenantId },
     orderBy: { occurredAt: 'desc' },
