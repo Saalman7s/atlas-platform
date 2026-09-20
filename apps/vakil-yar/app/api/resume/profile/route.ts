@@ -3,7 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/current-user'
 import { db, ProfileStatus } from '@/lib/db'
-import { getOrCreateDraftProfile, unpublishForEdit } from '@/lib/resume/profile-service'
+import { getOrCreateDraftProfile, unpublishForEdit, hasContentChanged } from '@/lib/resume/profile-service'
 import { resumeProfileSchema } from '@/lib/validations/resume'
 
 const PROFILE_INCLUDE = {
@@ -45,8 +45,11 @@ export async function PUT(req: NextRequest) {
       )
     }
 
-    const wasPublished = existing.status === ProfileStatus.PUBLISHED
-    if (wasPublished) await unpublishForEdit(existing.id)
+    // فقط تغییر فیلدهای محتوایی باعث خروج از انتشار می‌شود (S1-E). تعویض صرف templateKey
+    // (ظاهری، یکی از قالب‌های آماده‌ی خودمان) نباید صفحه‌ی ایندکس‌شده‌ی عمومی را ۴۰۴ کند و
+    // نباید بار بازبینی بی‌دلیل روی مدیر بگذارد — رجوع به COSMETIC_PROFILE_FIELDS.
+    const willUnpublish = existing.status === ProfileStatus.PUBLISHED && hasContentChanged(existing, input)
+    if (willUnpublish) await unpublishForEdit(existing.id)
 
     const profile = await db.$transaction(async (tx) => {
       await tx.lawyerProfile.update({
@@ -140,7 +143,7 @@ export async function PUT(req: NextRequest) {
       return tx.lawyerProfile.findUniqueOrThrow({ where: { id: existing.id }, include: PROFILE_INCLUDE })
     })
 
-    return NextResponse.json({ success: true, data: profile, wasUnpublished: wasPublished })
+    return NextResponse.json({ success: true, data: profile, wasUnpublished: willUnpublish })
   } catch (error) {
     console.error('Resume profile PUT error:', error)
     return NextResponse.json({ success: false, error: 'خطا در ذخیره‌ی پروفایل' }, { status: 500 })
