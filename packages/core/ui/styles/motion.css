@@ -1,0 +1,173 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+ * لایه‌ی حرکت و تعامل مشترک اطلس — نیمه‌ی CSS
+ * جفتِ packages/core/ui/components/common/motion.tsx
+ *
+ * مصرف: در `app/globals.css` هر اپ، بعد از import‌های مترونیک:
+ *   @import "../../../packages/core/ui/styles/motion.css";
+ *
+ * این فایل هیچ رنگی تعریف نمی‌کند و هیچ توکن مترونیکی را بازنویسی نمی‌کند —
+ * فقط رفتار حرکت/تعامل. قاعده‌ی «پچ روی مترونیک، نه فورک مترونیک».
+ *
+ * عمداً CSS ساده است و نه `@utility`/`@apply` تیلویند: این فایل باید در هر اپی
+ * که import‌اش کند کار کند، حتی اگر ترتیب لایه‌هایش با بقیه فرق داشته باشد.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ───────────────────────────────────────────────────────────────────────────
+ * ۱. بازخورد پرس — کاربر لمسی هاور ندارد
+ *
+ * روی موبایل بدون حالت `:active` محسوس، هر دکمه «مرده» حس می‌شود: انگشت را
+ * می‌گذاری، هیچ اتفاقی نمی‌افتد تا وقتی صفحه عوض شود.
+ *
+ * چرا CSS و نه کلاس روی تک‌تک دکمه‌ها؟ `[data-slot="button"]` را خودِ
+ * `components/ui/button.tsx` مترونیک می‌گذارد — پس این رول بدون لمس‌کردن cva
+ * دکمه و بدون از دست دادن هیچ واریانتی، روی همه‌ی دکمه‌های همه‌ی اپ‌ها می‌افتد.
+ * ─────────────────────────────────────────────────────────────────────────── */
+[data-slot='button'] {
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-slot='button']:not(:disabled):not([data-no-press]):active {
+  transform: scale(0.97);
+}
+
+/* همان بازخورد برای چیزهایی که دکمه نیستند ولی کلیک‌شدنی‌اند (کارت، ردیف، لینک) */
+.kt-press {
+  transition:
+    transform 120ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.kt-press:active {
+  transform: scale(0.985);
+}
+
+/* کارت کلیک‌شدنی — بالا آمدن نرم روی هاور، فرو رفتن روی پرس */
+.kt-card-interactive {
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+@media (hover: hover) {
+  .kt-card-interactive:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.kt-card-interactive:active {
+  transform: translateY(0) scale(0.995);
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+ * ۲. هدف لمسی ۴۴×۴۴ — opt-in، نه سراسری
+ *
+ * وسوسه‌ی «هر دکمه روی لمس ۴۴px» عمداً رد شد: نسخه‌ی سراسری یا چیدمان هر
+ * نوارابزاری را عوض می‌کند (min-height روی همه)، یا با یک شبه‌المان بزرگ‌تر از
+ * جعبه، کلیکِ دکمه‌ی بغلی را می‌دزدد. هر دو رگرسیون کارکردی‌اند.
+ *
+ * به‌جایش این کلاس روی هدف‌های واقعاً کوچک گذاشته می‌شود (آیتم منوی موبایل،
+ * دکمه‌ی آیکونی تنها) و فقط ارتفاع را بالا می‌برد — بدون شبه‌المان شناور.
+ * ─────────────────────────────────────────────────────────────────────────── */
+@media (pointer: coarse) {
+  .kt-touch-target {
+    min-height: 44px;
+  }
+
+  .kt-touch-target-square {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+ * ۳. هاور فقط روی دستگاه دارای اشاره‌گر
+ *
+ * واریانت `hover:` در Tailwind v4 خودش داخل `@media (hover: hover)` بسته‌بندی
+ * می‌شود، پس کلاس‌های تیلویند مشکلی ندارند. ولی CSS دست‌نویس مترونیک
+ * (`styles/metronic/demo1.css`) `:hover` خام دارد و روی موبایل می‌چسبد — تا
+ * اولین لمسِ جای دیگر، آیتم منو پررنگ می‌ماند و کاربر فکر می‌کند انتخاب شده.
+ * ─────────────────────────────────────────────────────────────────────────── */
+@media (hover: none) {
+  .kt-menu-link:hover,
+  .kt-menu-item:hover > .kt-menu-link {
+    background-color: initial;
+  }
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+ * ۴. حلقه‌ی فوکوس — زیر المان بغلی گم نشود
+ * `globals.css` هر اپ از قبل `*:focus-visible` دارد؛ این‌جا فقط z-index.
+ * ─────────────────────────────────────────────────────────────────────────── */
+a:focus-visible,
+[role='button']:focus-visible,
+[data-slot='button']:focus-visible,
+[data-slot='accordion-menu-item']:has(> a:focus-visible) {
+  position: relative;
+  z-index: 1;
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+ * ۵. اسکرول افقی امن — جدول داخل ظرف خودش بلغزد، نه کل صفحه
+ * ─────────────────────────────────────────────────────────────────────────── */
+.kt-scroll-x {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * ۶. ⚠️ prefers-reduced-motion — الزام دسترس‌پذیری، نه اختیار
+ *
+ * این بلوک عمداً آخر فایل است تا بر همه‌چیز بالاتر غلبه کند.
+ * لایه‌ی JS (motion.tsx) حرکت‌های framer-motion را حذف می‌کند؛ این لایه
+ * انیمیشن/ترنزیشن‌های خالصِ CSS را — `tw-animate-css`، انیمیشن‌های
+ * `data-state` رادیکس، `active:scale` بالا، و هر چیز دیگری که اپ اضافه کند.
+ *
+ * چرا `0.01ms` و نه `none`؟ چون رادیکس/vaul برای بستن پنل‌ها منتظر رویداد
+ * `animationend` می‌مانند؛ با `animation: none` آن رویداد هرگز نمی‌آید و
+ * دیالوگ/شیت «باز» گیر می‌کند. مدت تقریباً صفر، رویداد را فوراً می‌فرستد.
+ *
+ * استثنای عمدی: `.animate-spin`. اسپینر تنها نشانه‌ی «هنوز کار می‌کنم» است؛
+ * فریزکردنش صفحه را خراب نشان می‌دهد نه آرام، و چرخش کوچکِ درجا محرک
+ * وستیبولار نیست. `.animate-pulse` استثنا نیست و خاموش می‌شود — اسکلتون بدون
+ * تپش هم کار خودش را می‌کند.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  /* هیچ بازخورد مقیاسی — فقط تغییر رنگ که بی‌حرکت است */
+  [data-slot='button']:active,
+  .kt-press:active,
+  .kt-card-interactive:hover,
+  .kt-card-interactive:active {
+    transform: none !important;
+  }
+
+  /* تنها استثنا — به دلیل بالا */
+  .animate-spin {
+    animation-duration: 1s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
