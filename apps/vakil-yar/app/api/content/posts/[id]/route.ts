@@ -8,7 +8,7 @@ import { lawyerPostSchema } from '@/lib/validations/post'
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { user } = await requireTenant()
-    if (!(await can(user, 'document.archive.manage'))) throw new Error('FORBIDDEN')
+    if (!(await can(user, 'content.publish'))) throw new Error('FORBIDDEN')
     const { id } = await params
     const profile = await getOrCreateDraftProfile(user.id, user.name)
     const post = await getOwnedPost(profile.id, id)
@@ -25,7 +25,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { user } = await requireTenant()
-    if (!(await can(user, 'document.archive.manage'))) throw new Error('FORBIDDEN')
+    if (!(await can(user, 'content.publish'))) throw new Error('FORBIDDEN')
     const { id } = await params
     const body = await req.json()
     const parsed = lawyerPostSchema.safeParse(body)
@@ -47,7 +47,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { user } = await requireTenant()
-    if (!(await can(user, 'document.archive.manage'))) throw new Error('FORBIDDEN')
+    if (!(await can(user, 'content.publish'))) throw new Error('FORBIDDEN')
     const { id } = await params
     const profile = await getOrCreateDraftProfile(user.id, user.name)
     await deleteDraftPost(profile.id, id)

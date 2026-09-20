@@ -6,7 +6,7 @@ import { submitPostForReview, PostValidationError } from '@/lib/content/post-ser
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { user } = await requireTenant()
-    if (!(await can(user, 'document.archive.manage'))) throw new Error('FORBIDDEN')
+    if (!(await can(user, 'content.publish'))) throw new Error('FORBIDDEN')
     const { id } = await params
     const profile = await getOrCreateDraftProfile(user.id, user.name)
     const post = await submitPostForReview(profile.id, id)

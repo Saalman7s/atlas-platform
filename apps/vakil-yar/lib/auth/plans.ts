@@ -35,6 +35,10 @@ export const planModel = definePlanModel<Capability>({
     { key: 'document.archive.manage', label: 'آرشیو مدارک' },
     { key: 'video.conference.use', label: 'جلسات تصویری' },
     { key: 'voice.assistant.use', label: 'دستیار صوتی' },
+    // مشترک هر سه نقش (طرح طلایی) — انتشار محتوای عمومی وکیل. قیمت طرح طلایی برای
+    // کارآموز/مستقل/سرپرست یکسان است و رزومه‌ی S1-E هم از قبل به هر سه‌شان زیر طرح
+    // طلایی باز است؛ مقاله امتداد طبیعی همان پروفایل عمومی است، نه امتیاز ویژه‌ی یک نقش.
+    { key: 'content.publish', label: 'انتشار مقاله' },
     // وکیل سرپرست
     { key: 'trainee.manage', label: 'تعریف کارآموز' },
     { key: 'case.assign', label: 'تخصیص پرونده به کارآموز' },
@@ -58,7 +62,7 @@ export const planModel = definePlanModel<Capability>({
     ],
     'TRAINEE:golden': [
       'case.view.assigned', 'case.manage.own', 'session.view', 'checklist.manage', 'lawreference.search',
-      'case.report.personal', 'barcode.scan', 'voice.note.use',
+      'case.report.personal', 'barcode.scan', 'voice.note.use', 'content.publish',
     ],
     // session.view هم اضافه شد: جلسه‌ی دادگاه را هر سه نقش می‌بینند (وکیل مستقل خودش
     // جلسه ثبت می‌کند، سرپرست کل پرونده‌های دفتر را می‌بیند)؛ تقویم به این قابلیت گیت شده است.
@@ -67,7 +71,7 @@ export const planModel = definePlanModel<Capability>({
       'case.manage.own', 'client.manage', 'finance.simple.manage', 'session.view',
       'case.report.chart', 'booking.link.manage', 'client.sms.reminder',
       'letterhead.custom.upload', 'businesscard.digital.use', 'document.archive.manage',
-      'video.conference.use', 'barcode.scan', 'voice.assistant.use',
+      'video.conference.use', 'barcode.scan', 'voice.assistant.use', 'content.publish',
     ],
     // client.manage به هر دو طرح سرپرست اضافه شد: بند ۲-۳ پیوست قرارداد به سرپرست
     // «مشاهده‌ی کل پرونده‌های دفتر» می‌دهد (case.view.office) و پرونده بدون موکلش
@@ -83,7 +87,7 @@ export const planModel = definePlanModel<Capability>({
       // سرپرستی که کل پرونده‌های دفتر را می‌بیند (case.view.office) باید نمودار
       // تفکیک همان پرونده‌ها را هم ببیند. bi.dashboard.view داشبورد مدیریتیِ
       // اسپرینت ۳ است و جای این را نمی‌گیرد — دامنه‌ی متفاوتی دارد.
-      'case.report.chart',
+      'case.report.chart', 'content.publish',
     ],
 
     // ── levels mode: کلید `planKey` — فقط افزوده‌ی همان سطح، نه تجمیع‌شده
@@ -99,7 +103,7 @@ export const planModel = definePlanModel<Capability>({
       'case.report.personal', 'barcode.scan', 'voice.note.use',
       'case.report.chart', 'booking.link.manage', 'client.sms.reminder',
       'letterhead.custom.upload', 'businesscard.digital.use', 'document.archive.manage',
-      'video.conference.use', 'voice.assistant.use',
+      'video.conference.use', 'voice.assistant.use', 'content.publish',
       'task.manage', 'accounting.integrated.manage', 'client.finance.manage',
       'chat.internal.use', 'client.notify', 'bi.dashboard.view',
       'attendance.manage', 'payroll.basic.calculate', 'staff.manage',

@@ -7,7 +7,7 @@ export const metadata = { title: 'مقاله‌ی جدید' }
 
 export default async function NewContentPage() {
   const user = await requireAuth()
-  if (!(await can(user, 'document.archive.manage'))) throw new Error('FORBIDDEN')
+  if (!(await can(user, 'content.publish'))) throw new Error('FORBIDDEN')
 
   const profile = await getOrCreateDraftProfile(user.id, user.name)
 

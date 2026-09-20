@@ -9,7 +9,7 @@ export const metadata = { title: 'ویرایش مقاله' }
 
 export default async function EditContentPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireAuth()
-  if (!(await can(user, 'document.archive.manage'))) throw new Error('FORBIDDEN')
+  if (!(await can(user, 'content.publish'))) throw new Error('FORBIDDEN')
 
   const { id } = await params
   const profile = await getOrCreateDraftProfile(user.id, user.name)
