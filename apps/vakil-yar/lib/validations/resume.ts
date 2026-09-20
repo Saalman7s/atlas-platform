@@ -1,5 +1,6 @@
 // اسکیمای فرم ویرایش پروفایل رزومه — رجوع به docs/vakil-yar/features/RESUME_SEO.md
 import { z } from 'zod'
+import { RESUME_TEMPLATE_KEYS, DEFAULT_RESUME_TEMPLATE } from '@/lib/resume/constants'
 
 const educationSchema = z.object({
   id: z.string().optional(),
@@ -59,6 +60,7 @@ export const resumeProfileSchema = z.object({
   contactPhone: z.string().optional().nullable(),
   contactEmail: z.string().email('ایمیل نامعتبر است').optional().nullable().or(z.literal('')),
   caseHighlights: z.string().max(4000, 'حداکثر ۴۰۰۰ کاراکتر').optional().nullable(),
+  templateKey: z.enum(RESUME_TEMPLATE_KEYS).default(DEFAULT_RESUME_TEMPLATE),
   specialtyIds: z.array(z.string()).default([]),
   educations: z.array(educationSchema).default([]),
   workExperiences: z.array(workExperienceSchema).default([]),

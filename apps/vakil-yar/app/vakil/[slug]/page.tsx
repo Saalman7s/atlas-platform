@@ -1,17 +1,23 @@
 // صفحه‌ی عمومی رزومه‌ی وکیل — Server Component، بدون داده‌ی حیاتی روی کلاینت.
-// رجوع به docs/vakil-yar/features/RESUME_SEO.md.
+// رجوع به docs/vakil-yar/features/RESUME_SEO.md و
+// docs/vakil-yar/features/resume-templates-and-content.md (بخش الف — قالب‌های انتخابی).
+//
+// قاعده‌ی معماری: این فایل فقط دیتا را بار می‌کند، JSON-LD را می‌سازد و notFound/پیش‌نمایش
+// را گیت می‌کند. رندر بصری به‌طور کامل به قالب انتخابی (templates/) واگذار می‌شود — قالب
+// فقط ظاهر را عوض می‌کند، این‌جا هرگز به templateKey برای تصمیم‌گیری در مورد JSON-LD یا
+// notFound نگاه نمی‌شود.
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import Image from 'next/image'
 import { getServerSession } from 'next-auth/next'
-import { Container, Card, CardHeader, CardTitle, CardContent, Badge, KeenIcon } from '@atlas/ui'
+import { Container } from '@atlas/ui'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { canPlatformAdmin } from '@/lib/auth/platform-admin'
 import { profileUrl, getSiteUrl } from '@/lib/resume/site'
-import { serviceMethodLabel, lawyerLevelLabel } from '@/lib/resume/constants'
 import { buildAttorneyJsonLd, buildPersonJsonLd } from '@/lib/resume/jsonld'
 import { branding } from '@/config/branding'
+import { ProfilePreviewBanner } from './components/preview-banner'
+import { getResumeTemplate } from './templates'
 
 const PROFILE_INCLUDE = {
   user: { include: { memberships: { take: 1, orderBy: { createdAt: 'asc' as const } } } },
@@ -97,113 +103,18 @@ export default async function LawyerPublicProfilePage({ params }: { params: Prom
   const roleKey = profile.user.memberships[0]?.roleKey ?? 'INDEPENDENT'
   const attorneyJsonLd = buildAttorneyJsonLd(profile)
   const personJsonLd = buildPersonJsonLd(profile)
+  const ResumeTemplate = getResumeTemplate(profile.templateKey)
 
   return (
     <Container className="space-y-5 py-8">
+      {/* JSON-LD مستقل از قالب — هرگز به templateKey وابسته نیست (معیار پذیرش الف-۵) */}
       {/* eslint-disable-next-line @next/next/no-sync-scripts */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(attorneyJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd) }} />
 
-      {preview && (
-        <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning-foreground">
-          حالت پیش‌نمایش — این رزومه هنوز منتشر نشده و برای عموم قابل مشاهده نیست.
-        </div>
-      )}
+      {preview && <ProfilePreviewBanner />}
 
-      <Card>
-        <CardContent className="flex flex-col items-center gap-4 py-8 text-center">
-          <div className="relative flex size-28 items-center justify-center overflow-hidden rounded-full border bg-muted">
-            {profile.photoUrl ? (
-              <Image src={profile.photoUrl} alt={profile.user.fullName} fill className="object-cover" />
-            ) : (
-              <KeenIcon icon="user" className="text-4xl text-muted-foreground" />
-            )}
-          </div>
-          <div>
-            <h1 className="text-xl font-semibold">{profile.user.fullName}</h1>
-            <p className="text-sm text-muted-foreground">{lawyerLevelLabel(roleKey)} {profile.city ? `— ${profile.city}` : ''}</p>
-          </div>
-          {profile.licenseVerified && (
-            <Badge variant="success" className="gap-1.5">
-              <KeenIcon icon="verify" className="text-sm" />
-              پروانه‌ی تأییدشده
-            </Badge>
-          )}
-          {profile.specialties.length > 0 && (
-            <div className="flex flex-wrap justify-center gap-1.5">
-              {profile.specialties.map((s) => (
-                <Badge key={s.id} variant="secondary">{s.label}</Badge>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {profile.bio && (
-        <Card>
-          <CardHeader><CardTitle>درباره‌ی من</CardTitle></CardHeader>
-          <CardContent><p className="whitespace-pre-line text-sm text-muted-foreground">{profile.bio}</p></CardContent>
-        </Card>
-      )}
-
-      {profile.educations.length > 0 && (
-        <Card>
-          <CardHeader><CardTitle>تحصیلات</CardTitle></CardHeader>
-          <CardContent className="space-y-2">
-            {profile.educations.map((e) => (
-              <p key={e.id} className="text-sm text-muted-foreground">
-                {e.degree}{e.fieldOfStudy ? ` — ${e.fieldOfStudy}` : ''} — {e.institution}{e.graduationYear ? ` (${e.graduationYear})` : ''}
-              </p>
-            ))}
-          </CardContent>
-        </Card>
-      )}
-
-      {profile.workExperiences.length > 0 && (
-        <Card>
-          <CardHeader><CardTitle>سوابق شغلی</CardTitle></CardHeader>
-          <CardContent className="space-y-2">
-            {profile.workExperiences.map((w) => (
-              <p key={w.id} className="text-sm text-muted-foreground">
-                {w.title} — {w.organization} {w.startYear ? `(${w.startYear}–${w.endYear || 'اکنون'})` : ''}
-              </p>
-            ))}
-          </CardContent>
-        </Card>
-      )}
-
-      {(profile.certifications.length > 0 || profile.publications.length > 0) && (
-        <Card>
-          <CardHeader><CardTitle>دوره‌ها، گواهی‌نامه‌ها و مقالات</CardTitle></CardHeader>
-          <CardContent className="space-y-2">
-            {profile.certifications.map((c) => (
-              <p key={c.id} className="text-sm text-muted-foreground">{c.title}{c.issuer ? ` — ${c.issuer}` : ''}</p>
-            ))}
-            {profile.publications.map((p) => (
-              <p key={p.id} className="text-sm text-muted-foreground">{p.title}</p>
-            ))}
-          </CardContent>
-        </Card>
-      )}
-
-      {profile.caseHighlights && (
-        <Card>
-          <CardHeader><CardTitle>نمونه پرونده‌های موفق</CardTitle></CardHeader>
-          <CardContent><p className="whitespace-pre-line text-sm text-muted-foreground">{profile.caseHighlights}</p></CardContent>
-        </Card>
-      )}
-
-      <Card>
-        <CardHeader><CardTitle>راه‌های ارتباط</CardTitle></CardHeader>
-        <CardContent className="space-y-1 text-sm text-muted-foreground">
-          {profile.serviceMethods.length > 0 && <p>نحوه‌ی ارائه: {profile.serviceMethods.map(serviceMethodLabel).join('، ')}</p>}
-          {profile.officeAddress && <p>آدرس دفتر: {profile.officeAddress}</p>}
-          {profile.workingHours && <p>ساعات کاری: {profile.workingHours}</p>}
-          {profile.contactPhone && <p>تلفن: {profile.contactPhone}</p>}
-          {profile.contactEmail && <p>ایمیل: {profile.contactEmail}</p>}
-          {!profile.officeAddress && !profile.contactPhone && !profile.contactEmail && <p>هنوز اطلاعات تماسی ثبت نشده است.</p>}
-        </CardContent>
-      </Card>
+      <ResumeTemplate profile={profile} roleKey={roleKey} />
 
       <p className="text-center text-xs text-muted-foreground">{getSiteUrl()}</p>
     </Container>

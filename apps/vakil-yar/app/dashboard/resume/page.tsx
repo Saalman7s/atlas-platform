@@ -41,7 +41,13 @@ export default async function ResumeEditorPage() {
         </Toolbar>
       </Container>
       <Container className="py-5">
-        <ResumeForm profile={profile} specialties={specialties} completion={completion} userFullName={user.name} />
+        <ResumeForm
+          profile={profile}
+          specialties={specialties}
+          completion={completion}
+          userFullName={user.name}
+          roleKey={user.roleKey ?? 'INDEPENDENT'}
+        />
       </Container>
     </>
   )

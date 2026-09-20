@@ -13,8 +13,10 @@ import {
   useS3FileUpload,
 } from '@atlas/ui'
 import { resumeProfileSchema, type ResumeProfileInput } from '@/lib/validations/resume'
-import { SERVICE_METHODS } from '@/lib/resume/constants'
+import { SERVICE_METHODS, DEFAULT_RESUME_TEMPLATE, isResumeTemplateKey } from '@/lib/resume/constants'
 import type { LawyerProfile, Specialty } from '@/lib/db'
+import type { ResumeProfile } from '@/app/vakil/[slug]/components/types'
+import { TemplatePicker } from './template-picker'
 
 type ProfileWithRelations = LawyerProfile & {
   specialties: Specialty[]
@@ -31,6 +33,7 @@ interface ResumeFormProps {
   specialties: Specialty[]
   completion: number
   userFullName: string
+  roleKey: string
 }
 
 function toDefaults(profile: ProfileWithRelations): ResumeProfileInput {
@@ -49,6 +52,7 @@ function toDefaults(profile: ProfileWithRelations): ResumeProfileInput {
     contactPhone: profile.contactPhone,
     contactEmail: profile.contactEmail,
     caseHighlights: profile.caseHighlights,
+    templateKey: isResumeTemplateKey(profile.templateKey) ? profile.templateKey : DEFAULT_RESUME_TEMPLATE,
     specialtyIds: profile.specialties.map((s) => s.id),
     educations: profile.educations,
     workExperiences: profile.workExperiences,
@@ -65,7 +69,7 @@ const STATUS_LABEL: Record<string, { label: string; variant: 'secondary' | 'prim
   PUBLISHED: { label: 'منتشرشده', variant: 'success' },
 }
 
-export function ResumeForm({ profile, specialties, completion, userFullName }: ResumeFormProps) {
+export function ResumeForm({ profile, specialties, completion, userFullName, roleKey }: ResumeFormProps) {
   const [status, setStatus] = useState(profile.status)
   const [rejectedReason, setRejectedReason] = useState(profile.rejectedReason)
   const [submitting, setSubmitting] = useState(false)
@@ -91,7 +95,66 @@ export function ResumeForm({ profile, specialties, completion, userFullName }: R
   const photoUrl = watch('photoUrl')
   const specialtyIds = watch('specialtyIds')
   const serviceMethods = watch('serviceMethods')
+  const templateKey = watch('templateKey')
   const readOnly = status === 'SUBMITTED'
+
+  // پیش‌نمایش زنده‌ی قالب — از مقادیر فعلی فرم ساخته می‌شود (نه فقط آخرین ذخیره)، تا
+  // جابه‌جایی قالب و ویرایش محتوا هر دو بلافاصله در پیش‌نمایش دیده شوند. همان کامپوننت‌های
+  // app/vakil/[slug]/templates که صفحه‌ی عمومی رندر می‌کند اینجا هم استفاده می‌شوند —
+  // پیاده‌سازی جدا برای پیش‌نمایش نداریم.
+  const previewBio = watch('bio')
+  const previewCity = watch('city')
+  const previewCaseHighlights = watch('caseHighlights')
+  const previewOfficeAddress = watch('officeAddress')
+  const previewWorkingHours = watch('workingHours')
+  const previewContactPhone = watch('contactPhone')
+  const previewContactEmail = watch('contactEmail')
+  const previewEducations = watch('educations')
+  const previewWorkExperiences = watch('workExperiences')
+  const previewCertifications = watch('certifications')
+  const previewPublications = watch('publications')
+
+  const previewProfile: ResumeProfile = {
+    ...profile,
+    templateKey,
+    bio: previewBio || null,
+    city: previewCity || null,
+    photoUrl: photoUrl || null,
+    caseHighlights: previewCaseHighlights || null,
+    serviceMethods,
+    officeAddress: previewOfficeAddress || null,
+    workingHours: previewWorkingHours || null,
+    contactPhone: previewContactPhone || null,
+    contactEmail: previewContactEmail || null,
+    user: { fullName: userFullName },
+    specialties: specialties
+      .filter((s) => specialtyIds.includes(s.id))
+      .map((s) => ({ id: s.id, label: s.label })),
+    educations: previewEducations
+      .filter((e) => e.degree || e.institution)
+      .map((e, i) => ({
+        id: e.id ?? `preview-edu-${i}`,
+        degree: e.degree || '',
+        fieldOfStudy: e.fieldOfStudy || null,
+        institution: e.institution || '',
+        graduationYear: e.graduationYear ?? null,
+      })),
+    workExperiences: previewWorkExperiences
+      .filter((w) => w.title || w.organization)
+      .map((w, i) => ({
+        id: w.id ?? `preview-work-${i}`,
+        title: w.title || '',
+        organization: w.organization || '',
+        startYear: w.startYear ?? null,
+        endYear: w.endYear ?? null,
+      })),
+    certifications: previewCertifications
+      .filter((c) => c.title)
+      .map((c, i) => ({ id: c.id ?? `preview-cert-${i}`, title: c.title || '', issuer: c.issuer || null })),
+    publications: previewPublications
+      .filter((p) => p.title)
+      .map((p, i) => ({ id: p.id ?? `preview-pub-${i}`, title: p.title || '' })),
+  }
 
   async function onPhotoSelected(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -186,6 +249,14 @@ export function ResumeForm({ profile, specialties, completion, userFullName }: R
           </CardContent>
         )}
       </Card>
+
+      <TemplatePicker
+        value={templateKey}
+        onChange={(key) => setValue('templateKey', key, { shouldDirty: true })}
+        previewProfile={previewProfile}
+        roleKey={roleKey}
+        disabled={readOnly}
+      />
 
       <Card>
         <CardHeader><CardTitle>اطلاعات هویتی و حرفه‌ای</CardTitle></CardHeader>

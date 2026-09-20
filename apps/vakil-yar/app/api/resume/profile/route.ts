@@ -66,6 +66,7 @@ export async function PUT(req: NextRequest) {
           contactPhone: input.contactPhone || null,
           contactEmail: input.contactEmail || null,
           caseHighlights: input.caseHighlights || null,
+          templateKey: input.templateKey,
           specialties: { set: input.specialtyIds.map((id) => ({ id })) },
         },
       })

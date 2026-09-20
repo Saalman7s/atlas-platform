@@ -454,6 +454,9 @@ model LawyerProfile {
   contactEmail      String?
   // نمونه پرونده‌های موفق — بدون هیچ اطلاعات هویتی موکل (تذکر UI + قواعد تأیید مدیر)
   caseHighlights    String?
+  // قالب بصری صفحه‌ی عمومی — فقط ظاهر را عوض می‌کند، نه ساختار معنایی/JSON-LD.
+  // مقادیر مجاز در lib/resume/constants.ts: classic | modern | minimal | elegant.
+  templateKey       String        @default("classic")
   status            ProfileStatus @default(DRAFT)
   publishedAt       DateTime?
   rejectedReason    String?
