@@ -7,10 +7,9 @@
 // پیش‌نویس» در پیش‌نمایش نیستند)، اما قالب انتخابی همین‌جا و آنی عوض می‌شود.
 // کامپوننت‌های قالب از app/vakil/[slug]/templates می‌آیند — همان چیزی که صفحه‌ی عمومی
 // رندر می‌کند؛ دو پیاده‌سازی جدا نداریم.
-import { useMemo } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
-import { RESUME_TEMPLATES, type ResumeTemplateKey } from '@/lib/resume/constants'
-import { getResumeTemplate } from '@/app/vakil/[slug]/templates'
+import { DEFAULT_RESUME_TEMPLATE, RESUME_TEMPLATES, type ResumeTemplateKey } from '@/lib/resume/constants'
+import { TEMPLATE_COMPONENTS } from '@/app/vakil/[slug]/templates'
 import type { ResumeProfile } from '@/app/vakil/[slug]/components/types'
 
 interface TemplatePickerProps {
@@ -22,7 +21,13 @@ interface TemplatePickerProps {
 }
 
 export function TemplatePicker({ value, onChange, previewProfile, roleKey, disabled }: TemplatePickerProps) {
-  const PreviewTemplate = useMemo(() => getResumeTemplate(value), [value])
+  // ایندکس مستقیم روی رجیستری، نه getResumeTemplate(value) — قاعده‌ی
+  // react-hooks/static-components هر CallExpression که نتیجه‌اش تگ JSX شود را «ساخت
+  // کامپوننت حین رندر» می‌شناسد، حتی وقتی تابع فقط یک entry ثابت برمی‌گرداند.
+  // همان رفعی که در کامیت da0463f0 برای app/vakil/[slug]/page.tsx انجام شد.
+  // این‌جا `value` از قبل ResumeTemplateKey است، پس type guard لازم نیست؛ fallback
+  // برای حالتی است که مقدار ذخیره‌شده‌ی قدیمی دیگر در رجیستری نباشد.
+  const PreviewTemplate = TEMPLATE_COMPONENTS[value] ?? TEMPLATE_COMPONENTS[DEFAULT_RESUME_TEMPLATE]
 
   return (
     <Card>
