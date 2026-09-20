@@ -3,12 +3,14 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
+import { LoaderCircleIcon } from 'lucide-react'
 import {
   Card, CardHeader, CardTitle, CardContent,
   Button, Badge, Input, Textarea, Label,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetBody, SheetFooter,
   EmptyState, KeenIcon,
+  FadeIn, Stagger, StaggerItem, StateTransition, SkeletonCardList,
 } from '@atlas/ui'
 import { getJalaliYear } from '@atlas/persian-date'
 import type { Case, CaseType, Client, Membership, User } from '@/lib/db'
@@ -73,6 +75,9 @@ export function CaseListPanel({
   const [resultFilter, setResultFilter] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  // بازخورد فوری روی کنش async (spec بند ۵-۲): تا قبل از این، «اعمال فیلتر» هیچ
+  // نشانه‌ای نمی‌داد و فهرست بی‌صدا عوض می‌شد — کاربر نمی‌دانست کلیکش گرفته یا نه.
+  const [loading, setLoading] = useState(false)
 
   const [form, setForm] = useState(EMPTY_FORM)
 
@@ -90,9 +95,14 @@ export function CaseListPanel({
     if (state.city) params.set('city', state.city)
     if (state.entryYear) params.set('entryYear', state.entryYear)
     if (state.result) params.set('result', state.result)
-    const res = await fetch(`/api/cases?${params.toString()}`)
-    const json = await res.json()
-    if (json.success) setCases(json.cases)
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/cases?${params.toString()}`)
+      const json = await res.json()
+      if (json.success) setCases(json.cases)
+    } finally {
+      setLoading(false)
+    }
   }
 
   async function submitCreate() {
@@ -162,21 +172,23 @@ export function CaseListPanel({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="space-y-1">
+      {/* موبایل: شبکه‌ی دوستونی تا فیلدهای با عرض ثابت ناهموار نشکنند؛
+          از sm به بالا همان flex-wrap قبلی. عرض‌های ثابت هم تا sm غیرفعال‌اند. */}
+      <FadeIn className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap">
+        <div className="col-span-2 space-y-1 sm:col-span-1">
           <Label className="text-xs text-muted-foreground">جست‌وجو</Label>
           <Input
             placeholder="شماره پرونده یا موضوع"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && refresh()}
-            className="w-44"
+            className="w-full sm:w-44"
           />
         </div>
         <div className="space-y-1">
           <Label className="text-xs text-muted-foreground">وضعیت</Label>
           <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); refresh({ status: v }) }}>
-            <SelectTrigger className="w-40"><SelectValue placeholder="وضعیت" /></SelectTrigger>
+            <SelectTrigger className="w-full sm:w-40"><SelectValue placeholder="وضعیت" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">همه‌ی وضعیت‌ها</SelectItem>
               {Object.entries(caseStatusLabels).map(([key, label]) => (
@@ -191,7 +203,7 @@ export function CaseListPanel({
             value={judicialComplexFilter}
             onChange={(e) => setJudicialComplexFilter(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && refresh()}
-            className="w-32"
+            className="w-full sm:w-32"
           />
         </div>
         <div className="space-y-1">
@@ -200,7 +212,7 @@ export function CaseListPanel({
             value={cityFilter}
             onChange={(e) => setCityFilter(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && refresh()}
-            className="w-28"
+            className="w-full sm:w-28"
           />
         </div>
         <div className="space-y-1">
@@ -209,7 +221,7 @@ export function CaseListPanel({
             value={entryYearFilter}
             onChange={(e) => setEntryYearFilter(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && refresh()}
-            className="w-24"
+            className="w-full sm:w-24"
             dir="ltr"
           />
         </div>
@@ -219,33 +231,49 @@ export function CaseListPanel({
             value={resultFilter}
             onChange={(e) => setResultFilter(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && refresh()}
-            className="w-28"
+            className="w-full sm:w-28"
           />
         </div>
-        <Button variant="outline" size="sm" onClick={() => refresh()}>
-          <KeenIcon icon="magnifier" className="text-base" />
+        <Button variant="outline" size="sm" className="kt-touch-target w-full sm:w-auto" onClick={() => refresh()} disabled={loading}>
+          {loading ? (
+            <LoaderCircleIcon className="size-4 animate-spin" />
+          ) : (
+            <KeenIcon icon="magnifier" className="text-base" />
+          )}
           اعمال فیلتر
         </Button>
         {canCreate && (
-          <Button variant="primary" size="sm" className="ms-auto" onClick={() => setCreateOpen(true)}>
+          <Button variant="primary" size="sm" className="kt-touch-target w-full sm:ms-auto sm:w-auto" onClick={() => setCreateOpen(true)}>
+            <KeenIcon icon="plus" className="text-base" />
             افزودن پرونده
           </Button>
         )}
-      </div>
+      </FadeIn>
 
-      {cases.length === 0 ? (
-        <EmptyState title="پرونده‌ای ثبت نشده" description="با دکمه‌ی «افزودن پرونده» اولین پرونده را بسازید." />
-      ) : (
-        <div className="space-y-3">
+      {/* انتقال نرم بین سه حالت (لودینگ ↔ خالی ↔ فهرست) به‌جای پرش ناگهانی.
+          stateKey شامل تعداد نیست — وگرنه هر بار که یک پرونده اضافه می‌شد کل فهرست
+          دوباره fade می‌خورد؛ فقط تعویض «نوع حالت» باید انیمیشن بگیرد. */}
+      <StateTransition stateKey={loading ? 'loading' : cases.length === 0 ? 'empty' : 'list'}>
+        {loading ? (
+          <SkeletonCardList count={3} />
+        ) : cases.length === 0 ? (
+          <EmptyState
+            art="cases"
+            title="پرونده‌ای ثبت نشده"
+            description="با دکمه‌ی «افزودن پرونده» اولین پرونده را بسازید."
+          />
+        ) : (
+        <Stagger className="space-y-3">
           {cases.map((c) => (
-            <Card key={c.id}>
-              <CardHeader className="flex flex-row items-center justify-between">
+            <StaggerItem key={c.id}>
+            <Card className="kt-card-interactive">
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
                 <CardTitle>
                   <Link href={`/dashboard/cases/${c.id}`} className="hover:text-primary">
                     {c.caseNumber} — {c.subject}
                   </Link>
                 </CardTitle>
-                <Badge variant={caseStatusBadgeVariant[c.status]}>{caseStatusLabels[c.status]}</Badge>
+                <Badge variant={caseStatusBadgeVariant[c.status]} className="shrink-0">{caseStatusLabels[c.status]}</Badge>
               </CardHeader>
               <CardContent className="space-y-2">
                 <div className="flex flex-wrap gap-1.5">
@@ -280,9 +308,11 @@ export function CaseListPanel({
                 )}
               </CardContent>
             </Card>
+            </StaggerItem>
           ))}
-        </div>
-      )}
+        </Stagger>
+        )}
+      </StateTransition>
 
       <Sheet open={createOpen} onOpenChange={setCreateOpen}>
         <SheetContent side="left">
@@ -406,7 +436,11 @@ export function CaseListPanel({
           </SheetBody>
           <SheetFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>لغو</Button>
-            <Button variant="primary" disabled={busy} onClick={submitCreate}>ثبت پرونده</Button>
+            {/* دکمه در حال ارسال: اسپینر + متن عوض‌شده، تا کاربر دوبار نزند */}
+            <Button variant="primary" disabled={busy} onClick={submitCreate}>
+              {busy && <LoaderCircleIcon className="size-4 animate-spin" />}
+              {busy ? 'در حال ثبت…' : 'ثبت پرونده'}
+            </Button>
           </SheetFooter>
         </SheetContent>
       </Sheet>
