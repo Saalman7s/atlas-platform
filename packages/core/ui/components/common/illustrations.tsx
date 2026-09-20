@@ -8,9 +8,18 @@
 // یک `dark:hidden` لازم است. این‌جا همه‌چیز `currentColor` و توکن مترونیک است —
 // یک کد، هر دو تم، بدون دارایی استاتیک و بدون درخواست شبکه.
 //
-// قاعده‌ی ۶ AGENT_TEMPLATE (رنگ از design token) این‌جا با ترکیب
-// `fill="currentColor"` + کلاس‌های `text-*` روی گروه‌ها رعایت شده؛ هیچ hex‌ای در
-// این فایل نیست.
+// قاعده‌ی ۶ AGENT_TEMPLATE (رنگ از design token): هیچ hex‌ای در این فایل نیست —
+// یا `currentColor` است یا `var(--<token>)`.
+//
+// ⚠️ تله‌ای که یک‌بار افتادیم، دوباره نیفتید:
+// روی یک المانِ واحد، `className="text-background"` مقدار `color` را عوض می‌کند،
+// پس **هم** `fill="currentColor"` و **هم** `stroke="currentColor"` همان رنگ
+// می‌شوند و خط دور کاملاً محو می‌شود (سفید روی سفید). برای شکلی که «پرشده با
+// رنگ A، خط دور با رنگ B» می‌خواهد:
+//     fill="var(--background)"  +  stroke="currentColor"
+// یعنی fill از متغیر توکن، و currentColor آزاد می‌ماند تا از `<Art>` رنگ
+// `text-muted-foreground` را برای خط دور بیاورد.
+// کلاس `text-*` فقط روی `<g>`هایی درست است که فقط fill دارند (مثل گروه primary).
 import * as React from 'react';
 import { cn } from '../../lib/utils';
 
@@ -69,8 +78,7 @@ function CasesArt() {
         width="66"
         height="52"
         rx="6"
-        fill="currentColor"
-        className="text-background"
+        fill="var(--background)"
         stroke="currentColor"
         strokeWidth="2.5"
         transform="rotate(-7 101 56)"
@@ -79,16 +87,14 @@ function CasesArt() {
       {/* بدنه‌ی پوشه */}
       <path
         d="M34 52h36l10 12h46a8 8 0 0 1 8 8v42a8 8 0 0 1-8 8H34a8 8 0 0 1-8-8V60a8 8 0 0 1 8-8z"
-        fill="currentColor"
-        className="text-background"
+        fill="var(--background)"
         stroke="currentColor"
         strokeWidth="2.5"
       />
       {/* لبه‌ی جلوی پوشه — کمی روشن‌تر تا عمق بدهد */}
       <path
         d="M26 76h148l-9 40a8 8 0 0 1-8 6H43a8 8 0 0 1-8-6z"
-        fill="currentColor"
-        className="text-muted"
+        fill="var(--muted)"
         stroke="currentColor"
         strokeWidth="2.5"
       />
@@ -113,8 +119,7 @@ function ClientsArt() {
         width="128"
         height="72"
         rx="10"
-        fill="currentColor"
-        className="text-background"
+        fill="var(--background)"
         stroke="currentColor"
         strokeWidth="2.5"
       />
@@ -139,12 +144,12 @@ function FinanceArt() {
     <Art>
       <Backdrop />
       <Ground />
-      <rect x="40" y="86" width="26" height="34" rx="5" fill="currentColor" className="text-muted" stroke="currentColor" strokeWidth="2.5" />
-      <rect x="76" y="62" width="26" height="58" rx="5" fill="currentColor" className="text-background" stroke="currentColor" strokeWidth="2.5" />
+      <rect x="40" y="86" width="26" height="34" rx="5" fill="var(--muted)" stroke="currentColor" strokeWidth="2.5" />
+      <rect x="76" y="62" width="26" height="58" rx="5" fill="var(--background)" stroke="currentColor" strokeWidth="2.5" />
       <g className="text-primary">
         <rect x="112" y="40" width="26" height="80" rx="5" fill="currentColor" />
       </g>
-      <rect x="148" y="74" width="20" height="46" rx="5" fill="currentColor" className="text-muted" stroke="currentColor" strokeWidth="2.5" />
+      <rect x="148" y="74" width="20" height="46" rx="5" fill="var(--muted)" stroke="currentColor" strokeWidth="2.5" />
       {/* روند صعودی */}
       <path d="M46 78l36-22 30 14 34-32" stroke="currentColor" strokeWidth="2.5" opacity="0.45" />
       <g className="text-primary">
@@ -166,13 +171,12 @@ function ChecklistArt() {
         width="100"
         height="94"
         rx="10"
-        fill="currentColor"
-        className="text-background"
+        fill="var(--background)"
         stroke="currentColor"
         strokeWidth="2.5"
       />
       {/* گیره‌ی بالای تخته */}
-      <rect x="84" y="20" width="32" height="18" rx="6" fill="currentColor" className="text-muted" stroke="currentColor" strokeWidth="2.5" />
+      <rect x="84" y="20" width="32" height="18" rx="6" fill="var(--muted)" stroke="currentColor" strokeWidth="2.5" />
       {/* دو مورد انجام‌شده */}
       <g className="text-primary">
         <rect x="64" y="52" width="16" height="16" rx="5" fill="currentColor" />
@@ -204,12 +208,12 @@ function StaffArt() {
         <path d="M112 112a24 24 0 0 1 48 0" stroke="currentColor" strokeWidth="2.5" />
       </g>
       {/* نفر جلویی — رنگی */}
-      <circle cx="100" cy="56" r="19" fill="currentColor" className="text-background" stroke="currentColor" strokeWidth="2.5" />
+      <circle cx="100" cy="56" r="19" fill="var(--background)" stroke="currentColor" strokeWidth="2.5" />
       <g className="text-primary">
         <circle cx="100" cy="51" r="7.5" fill="currentColor" />
         <path d="M86 68.5a15 15 0 0 1 28 0" stroke="currentColor" strokeWidth="2.5" />
       </g>
-      <path d="M70 120a30 30 0 0 1 60 0" fill="currentColor" className="text-background" stroke="currentColor" strokeWidth="2.5" />
+      <path d="M70 120a30 30 0 0 1 60 0" fill="var(--background)" stroke="currentColor" strokeWidth="2.5" />
       <g className="text-primary">
         <circle cx="132" cy="98" r="12" fill="currentColor" />
         <path d="M127 98.5l3.5 3.5 7-7" stroke="currentColor" strokeWidth="2.5" className="text-primary-foreground" />
@@ -230,8 +234,7 @@ function CalendarArt() {
         width="116"
         height="88"
         rx="10"
-        fill="currentColor"
-        className="text-background"
+        fill="var(--background)"
         stroke="currentColor"
         strokeWidth="2.5"
       />
@@ -265,7 +268,7 @@ function SessionsArt() {
       <Backdrop />
       <Ground />
       {/* سکوی چکش */}
-      <rect x="56" y="104" width="88" height="14" rx="6" fill="currentColor" className="text-muted" stroke="currentColor" strokeWidth="2.5" />
+      <rect x="56" y="104" width="88" height="14" rx="6" fill="var(--muted)" stroke="currentColor" strokeWidth="2.5" />
       {/* دسته */}
       <path d="M96 84l34-34" stroke="currentColor" strokeWidth="6" opacity="0.5" />
       {/* سر چکش */}
@@ -300,8 +303,7 @@ function DocumentsArt() {
         width="80"
         height="94"
         rx="9"
-        fill="currentColor"
-        className="text-muted"
+        fill="var(--muted)"
         stroke="currentColor"
         strokeWidth="2.5"
         transform="rotate(-8 92 77)"
@@ -312,8 +314,7 @@ function DocumentsArt() {
         width="80"
         height="94"
         rx="9"
-        fill="currentColor"
-        className="text-background"
+        fill="var(--background)"
         stroke="currentColor"
         strokeWidth="2.5"
       />
@@ -334,8 +335,7 @@ function ChatArt() {
       <Ground />
       <path
         d="M36 46a10 10 0 0 1 10-10h74a10 10 0 0 1 10 10v34a10 10 0 0 1-10 10H70l-20 16V90h-4a10 10 0 0 1-10-10z"
-        fill="currentColor"
-        className="text-background"
+        fill="var(--background)"
         stroke="currentColor"
         strokeWidth="2.5"
       />
@@ -357,12 +357,12 @@ function ChartArt() {
     <Art>
       <Backdrop />
       <Ground />
-      <circle cx="100" cy="72" r="42" fill="currentColor" className="text-background" stroke="currentColor" strokeWidth="2.5" />
+      <circle cx="100" cy="72" r="42" fill="var(--background)" stroke="currentColor" strokeWidth="2.5" />
       <g className="text-primary">
         <path d="M100 72V30a42 42 0 0 1 36.4 63z" fill="currentColor" />
       </g>
       <path d="M100 72l-36.4 21A42 42 0 0 1 100 30" stroke="currentColor" strokeWidth="2.5" opacity="0.35" />
-      <circle cx="100" cy="72" r="12" fill="currentColor" className="text-background" stroke="currentColor" strokeWidth="2.5" />
+      <circle cx="100" cy="72" r="12" fill="var(--background)" stroke="currentColor" strokeWidth="2.5" />
       <path d="M150 112h20M150 122h12" stroke="currentColor" strokeWidth="2.5" opacity="0.3" />
       <path d="M30 112h20M30 122h12" stroke="currentColor" strokeWidth="2.5" opacity="0.3" />
     </Art>
@@ -381,8 +381,7 @@ function SearchArt() {
         width="86"
         height="82"
         rx="9"
-        fill="currentColor"
-        className="text-background"
+        fill="var(--background)"
         stroke="currentColor"
         strokeWidth="2.5"
       />
@@ -404,8 +403,7 @@ function InboxArt() {
       <Ground />
       <path
         d="M36 78l16-34a8 8 0 0 1 7-4h82a8 8 0 0 1 7 4l16 34v32a8 8 0 0 1-8 8H44a8 8 0 0 1-8-8z"
-        fill="currentColor"
-        className="text-background"
+        fill="var(--background)"
         stroke="currentColor"
         strokeWidth="2.5"
       />
@@ -430,8 +428,7 @@ function ComingSoonArt() {
         width="104"
         height="74"
         rx="9"
-        fill="currentColor"
-        className="text-background"
+        fill="var(--background)"
         stroke="currentColor"
         strokeWidth="2.5"
         strokeDasharray="7 6"
