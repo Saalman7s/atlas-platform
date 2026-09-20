@@ -6,7 +6,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { AuthSessionProvider } from "@/components/providers/session-provider"
 import { I18nProvider } from "@/providers/i18n-provider"
-import { SettingsProvider, ThemeProvider } from "@atlas/ui"
+import { MotionProvider, SettingsProvider, ThemeProvider } from "@atlas/ui"
 import { APP_SETTINGS } from "@/config/settings.config"
 import { branding } from "@/config/branding"
 
@@ -29,7 +29,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <SettingsProvider initialSettings={APP_SETTINGS}>
           <ThemeProvider storageKey={`${branding.storageKey}-theme`}>
             <QueryClientProvider client={queryClient}>
-              {children}
+              {/* MotionConfig reducedMotion="user" — لایه‌ی اول احترام به
+                  prefers-reduced-motion (لایه‌ی دوم styles/motion.css است). */}
+              <MotionProvider>{children}</MotionProvider>
             </QueryClientProvider>
           </ThemeProvider>
         </SettingsProvider>

@@ -110,7 +110,10 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
  * variants آماده
  * ──────────────────────────────────────────────────────────────────────────── */
 
-export function fadeRiseVariants(distance = motionTokens.rise, reduced = false): Variants {
+// `distance: number` صریح لازم است: motionTokens با `as const` تعریف شده، پس
+// `motionTokens.rise` تایپ لیترال `10` دارد و مقدار پیش‌فرض، پارامتر را به همان
+// لیترال تنگ می‌کند — آن‌وقت فراخوانی با هر عدد دیگری خطای تایپ می‌دهد.
+export function fadeRiseVariants(distance: number = motionTokens.rise, reduced = false): Variants {
   return {
     hidden: reduced ? { opacity: 1, y: 0 } : { opacity: 0, y: distance },
     visible: {
@@ -126,7 +129,8 @@ export function fadeRiseVariants(distance = motionTokens.rise, reduced = false):
   };
 }
 
-export function staggerContainerVariants(gap = motionTokens.stagger, reduced = false): Variants {
+// همان دلیل بالا — بدون `: number` تایپ پارامتر لیترال `0.045` می‌شود.
+export function staggerContainerVariants(gap: number = motionTokens.stagger, reduced = false): Variants {
   return {
     hidden: {},
     visible: {

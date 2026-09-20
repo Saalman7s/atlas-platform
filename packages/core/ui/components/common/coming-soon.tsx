@@ -12,6 +12,8 @@ import { cn } from '../../lib/utils';
 import { Badge } from '../ui/badge';
 import { Card, CardContent } from '../ui/card';
 import { KeenIcon } from '../ui/keenicons';
+import { Illustration, type IllustrationName } from './illustrations';
+import { FadeIn, Stagger, StaggerItem } from './motion';
 
 /**
  * برچسب یکدست — «به‌زودی» یا «در فاز ۲».
@@ -73,6 +75,13 @@ export interface ComingSoonProps {
   icon?: string;
   variant?: ComingSoonVariant;
   className?: string;
+  /**
+   * طرح SVG درون‌خطی بالای عنوان. پیش‌فرض فقط در variant="page" روشن است —
+   * آن‌جا صفحه خالی است و جا دارد. در card/section/overlay محتوا فشرده است و
+   * طرحِ ۲۰۰px آن را می‌شکند، پس آن‌ها همان دایره‌ی آیکون را نگه می‌دارند.
+   * `false` طرح را در هر واریانتی خاموش می‌کند.
+   */
+  art?: IllustrationName | false;
   /** فقط در variant="overlay" — محتوای نمونه‌ای که پشت روکش دیده می‌شود */
   children?: ReactNode;
 }
@@ -85,13 +94,20 @@ export function ComingSoon({
   icon = 'rocket',
   variant = 'page',
   className,
+  art,
   children,
 }: ComingSoonProps) {
+  const resolvedArt = art === false ? null : (art ?? (variant === 'page' ? 'comingSoon' : null));
+
   const body = (
     <div className="flex flex-col items-center text-center gap-3">
-      <div className="flex size-12 items-center justify-center rounded-full border border-[var(--color-warning-soft,var(--color-yellow-200))] dark:border-[var(--color-warning-soft,var(--color-yellow-900))] bg-[var(--color-warning-soft,var(--color-yellow-50))] dark:bg-[var(--color-warning-soft,var(--color-yellow-950))] text-[var(--color-warning-accent,var(--color-yellow-600))]">
-        <KeenIcon icon={icon} className="text-xl" />
-      </div>
+      {resolvedArt ? (
+        <Illustration name={resolvedArt} className="mb-1 text-muted-foreground" />
+      ) : (
+        <div className="flex size-12 items-center justify-center rounded-full border border-[var(--color-warning-soft,var(--color-yellow-200))] dark:border-[var(--color-warning-soft,var(--color-yellow-900))] bg-[var(--color-warning-soft,var(--color-yellow-50))] dark:bg-[var(--color-warning-soft,var(--color-yellow-950))] text-[var(--color-warning-accent,var(--color-yellow-600))]">
+          <KeenIcon icon={icon} className="text-xl" />
+        </div>
+      )}
       <div className="flex flex-col items-center gap-2">
         <div className="flex items-center gap-2">
           <h3 className="text-base font-semibold text-foreground">{title}</h3>
@@ -102,14 +118,18 @@ export function ComingSoon({
         )}
       </div>
       {bullets && bullets.length > 0 && (
-        <ul className="mx-auto flex max-w-lg flex-col gap-1.5 text-start">
+        // آبشار کوتاه روی بند‌ها — چشم از بالا به پایین هدایت می‌شود به‌جای اینکه
+        // کل فهرست یک‌جا ظاهر شود. با reduced-motion خودِ Stagger بی‌اثر می‌شود.
+        // Stagger/StaggerItem یک <div> رندر می‌کنند، پس معنای فهرست با role دستی
+        // برگردانده می‌شود — وگرنه screen reader دیگر «فهرست، ۴ مورد» نمی‌گوید.
+        <Stagger role="list" className="mx-auto flex max-w-lg flex-col gap-1.5 text-start" gap={0.04}>
           {bullets.map((b) => (
-            <li key={b} className="flex items-start gap-2 text-sm text-muted-foreground">
+            <StaggerItem role="listitem" key={b} className="flex items-start gap-2 text-sm text-muted-foreground">
               <KeenIcon icon="check-circle" className="mt-0.5 text-sm text-primary/70 shrink-0" />
               <span>{b}</span>
-            </li>
+            </StaggerItem>
           ))}
-        </ul>
+        </Stagger>
       )}
     </div>
   );
@@ -144,14 +164,14 @@ export function ComingSoon({
   }
 
   return (
-    <div
+    <FadeIn
       className={cn(
         'flex min-h-[320px] items-center justify-center rounded-xl border border-dashed border-input bg-muted/20 px-6 py-14',
         className,
       )}
     >
       {body}
-    </div>
+    </FadeIn>
   );
 }
 
