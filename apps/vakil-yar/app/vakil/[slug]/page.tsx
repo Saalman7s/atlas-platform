@@ -17,9 +17,10 @@ import { canPlatformAdmin } from '@/lib/auth/platform-admin'
 import { profileUrl, postUrl, getSiteUrl } from '@/lib/resume/site'
 import { buildAttorneyJsonLd, buildPersonJsonLd } from '@/lib/resume/jsonld'
 import { branding } from '@/config/branding'
+import { DEFAULT_RESUME_TEMPLATE, isResumeTemplateKey } from '@/lib/resume/constants'
 import { ProfilePreviewBanner } from './components/preview-banner'
 import { ResumeSection } from './components/resume-section'
-import { getResumeTemplate } from './templates'
+import { TEMPLATE_COMPONENTS } from './templates'
 
 const PROFILE_INCLUDE = {
   user: { include: { memberships: { take: 1, orderBy: { createdAt: 'asc' as const } } } },
@@ -105,7 +106,14 @@ export default async function LawyerPublicProfilePage({ params }: { params: Prom
   const roleKey = profile.user.memberships[0]?.roleKey ?? 'INDEPENDENT'
   const attorneyJsonLd = buildAttorneyJsonLd(profile)
   const personJsonLd = buildPersonJsonLd(profile)
-  const ResumeTemplate = getResumeTemplate(profile.templateKey)
+  // ایندکس مستقیم روی رجیستری، نه فراخوانی یک تابع — eslint-plugin-react-hooks
+  // (react-hooks/static-components) هر نتیجه‌ی CallExpression که به‌عنوان تگ JSX
+  // رندر شود را «ساخت کامپوننت حین رندر» تشخیص می‌دهد، حتی وقتی تابع صرفاً یک
+  // entry ثابت از یک Record برمی‌گرداند (مثل getResumeTemplate پیشین). رجوع به
+  // کامنت بالای TEMPLATE_COMPONENTS در templates/index.ts.
+  const ResumeTemplate = isResumeTemplateKey(profile.templateKey)
+    ? TEMPLATE_COMPONENTS[profile.templateKey]
+    : TEMPLATE_COMPONENTS[DEFAULT_RESUME_TEMPLATE]
 
   // مقالات منتشرشده‌ی همین وکیل (بخش ب سند) — لینک متقابل پروفایل ↔ مقالات. مستقل از
   // قالب/JSON-LD رزومه نگه داشته شده، عیناً همان قاعده‌ی «قالب فقط ظاهر را عوض می‌کند».
