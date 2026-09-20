@@ -9,14 +9,16 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getServerSession } from 'next-auth/next'
+import Link from 'next/link'
 import { Container } from '@atlas/ui'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { canPlatformAdmin } from '@/lib/auth/platform-admin'
-import { profileUrl, getSiteUrl } from '@/lib/resume/site'
+import { profileUrl, postUrl, getSiteUrl } from '@/lib/resume/site'
 import { buildAttorneyJsonLd, buildPersonJsonLd } from '@/lib/resume/jsonld'
 import { branding } from '@/config/branding'
 import { ProfilePreviewBanner } from './components/preview-banner'
+import { ResumeSection } from './components/resume-section'
 import { getResumeTemplate } from './templates'
 
 const PROFILE_INCLUDE = {
@@ -105,6 +107,14 @@ export default async function LawyerPublicProfilePage({ params }: { params: Prom
   const personJsonLd = buildPersonJsonLd(profile)
   const ResumeTemplate = getResumeTemplate(profile.templateKey)
 
+  // مقالات منتشرشده‌ی همین وکیل (بخش ب سند) — لینک متقابل پروفایل ↔ مقالات. مستقل از
+  // قالب/JSON-LD رزومه نگه داشته شده، عیناً همان قاعده‌ی «قالب فقط ظاهر را عوض می‌کند».
+  const posts = await db.lawyerPost.findMany({
+    where: { profileId: profile.id, status: 'PUBLISHED' },
+    orderBy: { publishedAt: 'desc' },
+    select: { id: true, slug: true, title: true, excerpt: true },
+  })
+
   return (
     <Container className="space-y-5 py-8">
       {/* JSON-LD مستقل از قالب — هرگز به templateKey وابسته نیست (معیار پذیرش الف-۵) */}
@@ -115,6 +125,21 @@ export default async function LawyerPublicProfilePage({ params }: { params: Prom
       {preview && <ProfilePreviewBanner />}
 
       <ResumeTemplate profile={profile} roleKey={roleKey} />
+
+      {posts.length > 0 && (
+        <ResumeSection title="مقالات">
+          <ul className="space-y-2">
+            {posts.map((post) => (
+              <li key={post.id}>
+                <Link href={postUrl(profile.slug, post.slug)} className="font-medium text-primary hover:underline">
+                  {post.title}
+                </Link>
+                {post.excerpt && <p className="text-sm text-muted-foreground">{post.excerpt}</p>}
+              </li>
+            ))}
+          </ul>
+        </ResumeSection>
+      )}
 
       <p className="text-center text-xs text-muted-foreground">{getSiteUrl()}</p>
     </Container>

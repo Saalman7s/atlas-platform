@@ -4,13 +4,16 @@
 import { db } from '@/lib/db'
 import { requireAuth, type CurrentUser, type PlatformRole } from '@/lib/current-user'
 
-export type PlatformCapability = 'profile.review' | 'admin.manage'
+// content.review: صف بررسی مقالات وکیل (بخش ب — انتشار محتوا). از profile.review جدا
+// نگه داشته شده تا بعداً بتوان بررسی محتوا را به SUPPORTی غیر از بررسی‌کننده‌ی رزومه
+// واگذار کرد؛ رجوع به docs/vakil-yar/features/resume-templates-and-content.md بخش ب-۴.
+export type PlatformCapability = 'profile.review' | 'admin.manage' | 'content.review'
 
 // SUPER_ADMIN و ADMIN به‌صورت پیش‌فرض همه‌ی قابلیت‌ها را دارند؛ SUPPORT فقط از
 // PlatformPermissionGrant (دسترسی دستی که ADMIN/SUPER_ADMIN تعریف می‌کند).
 const DEFAULT_PLATFORM_CAPABILITIES: Record<PlatformRole, Set<PlatformCapability>> = {
-  SUPER_ADMIN: new Set(['profile.review', 'admin.manage']),
-  ADMIN: new Set(['profile.review', 'admin.manage']),
+  SUPER_ADMIN: new Set(['profile.review', 'admin.manage', 'content.review']),
+  ADMIN: new Set(['profile.review', 'admin.manage', 'content.review']),
   SUPPORT: new Set([]),
 }
 

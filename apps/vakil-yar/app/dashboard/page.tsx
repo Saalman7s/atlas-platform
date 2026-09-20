@@ -51,6 +51,21 @@ export default async function DashboardPage() {
         </Card>
       )}
 
+      {/* انتشار محتوا (بخش ب) — همان قاعده‌ی هسته‌ای/غیرقابل‌واگذاری بالا */}
+      {user.isPlatformAdmin && (
+        <Card>
+          <CardHeader>
+            <CardTitle>مدیریت مقالات وکلا</CardTitle>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between">
+            <p className="text-sm text-muted-foreground">بررسی و تأیید/رد مقالات ارسال‌شده</p>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/dashboard/admin/content-review">صف بررسی</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       {/* نمای کلی: KPI، برنامه‌ی امروز، پیشرفت اقدامات و رویدادهای پیش‌رو */}
       {user.roleKey && <DashboardOverview />}
 

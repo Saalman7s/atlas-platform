@@ -7,3 +7,9 @@ export function getSiteUrl(): string {
 export function profileUrl(slug: string): string {
   return `${getSiteUrl()}/vakil/${encodeURIComponent(slug)}`
 }
+
+// مقاله ذیل مسیر همان پروفایل — نه /blog و نه زیردامنه — تا اعتبار سئوی همان پروفایل را
+// بسازد (docs/vakil-yar/features/resume-templates-and-content.md بخش ب-۳).
+export function postUrl(profileSlug: string, postSlug: string): string {
+  return `${getSiteUrl()}/vakil/${encodeURIComponent(profileSlug)}/${encodeURIComponent(postSlug)}`
+}
