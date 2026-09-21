@@ -11,8 +11,19 @@ import { branding } from '@/config/branding'
 
 export default function LandingLayout({ children }: { children: ReactNode }) {
   return (
+    // ⚠️ این سه کلاس چیدمانی الزامی‌اند، نه سلیقه — `app/layout.tsx` روی `<body>` کلاس‌های
+    // پوسته‌ی داشبورد مترونیک را دارد (`flex h-full`)، پس این wrapper یک flex item در یک
+    // ردیف RTL است:
+    //   `w-full`     — بدون آن، عرض از max-content می‌آید (۱۱۵۲px = همان max-w-6xl داخلی) و
+    //                  چون margin خودکار ندارد به ابتدای ردیف یعنی **سمت راست** می‌چسبد.
+    //   `self-start` — بدون آن، align-items: stretch ارتفاع را روی ارتفاع خط (۹۰۰px) قطعی
+    //                  می‌کند و محتوای ۴۵۰۰ پیکسلی بیرون می‌زند؛ آن‌وقت پس‌زمینه‌ی سرمه‌ای فقط
+    //                  یک صفحه را می‌پوشاند و زیر سکشن‌هایی که پس‌زمینه‌ی خودشان را ندارند،
+    //                  `bg-background` سفیدِ body دیده می‌شود.
+    //   `min-h-dvh`  — `min-h-full` به ارتفاع body گره می‌خورد که ۹۰۰px است؛ این مستقل است.
+    // `auth-layout` و `dashboard-layout` همین مسئله را با `grow` حل کرده‌اند.
     <div
-      className="min-h-full bg-[var(--lk-navy)] text-[var(--lk-cream)]"
+      className="w-full self-start min-h-dvh bg-[var(--lk-navy)] text-[var(--lk-cream)]"
       style={
         {
           '--lk-navy': branding.colors.navy,
