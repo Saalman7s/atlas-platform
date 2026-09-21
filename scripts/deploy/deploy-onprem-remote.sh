@@ -23,43 +23,52 @@
 # استفاده:
 #   ./scripts/deploy/deploy-onprem-remote.sh bazaar
 #   ./scripts/deploy/deploy-onprem-remote.sh kalapix-api
+#   ./scripts/deploy/deploy-onprem-remote.sh vakil-yar            # مقصد pve1
 #   ./scripts/deploy/deploy-onprem-remote.sh bazaar --no-sync   # سورس از قبل رفته
 #   ./scripts/deploy/deploy-onprem-remote.sh bazaar --yes
 
 set -euo pipefail
 
 PROJECT_DIR="${ATLAS_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
-# ⚠️ ۱۴۰۵/۰۶/۱۲: میزبان جابه‌جا شد. `etebar-onprem` (192.168.100.70) دیگر جواب نمی‌دهد؛
-# سرور روی 10.0.1.1 (هاست‌نیم server01-tavonigas) است.
-# ⚠️ ۱۴۰۵/۰۶/۳۰: نام `etebar-tavonigas` در `~/.ssh/config` هیچ‌وقت وجود نداشت (alias‌های واقعی
-# `tavonigas-remote` و `tavonigas-local` هستند)، پس هر اجرا بی‌صدا روی اولین ssh شکست می‌خورد.
-# به‌جای یک نام ثابت، اولین alias قابل‌اتصال انتخاب می‌شود؛ `ATLAS_ONPREM_SSH_HOST` همه را override می‌کند.
-SSH_HOST="${ATLAS_ONPREM_SSH_HOST:-}"
-if [ -z "$SSH_HOST" ]; then
-  for candidate in tavonigas-remote tavonigas-local etebar-tavonigas; do
-    if ssh -o BatchMode=yes -o ConnectTimeout=5 "$candidate" true 2>/dev/null; then
-      SSH_HOST="$candidate"; break
-    fi
-  done
-  [ -n "$SSH_HOST" ] || {
-    echo "❌ هیچ‌کدام از alias‌های ssh سرور تعاونی جواب ندادند (tavonigas-remote / tavonigas-local)."
-    echo "   تونل WireGuard را چک کنید یا ATLAS_ONPREM_SSH_HOST را دستی بدهید."
-    exit 1
-  }
-  echo "🔗 میزبان ssh: $SSH_HOST"
-fi
-REMOTE_DIR="/home/atlas/projects/atlas-platform"
+# ── پیش‌فرض‌های مقصد: سرور تعاونی ────────────────────────────────────────
+# هر سرویس پایین‌تر می‌تواند این‌ها را عوض کند (پروفایل مقصد). تا ۱۴۰۵/۰۶/۳۰ این
+# مقادیر ثابت و هاردکد بودند و همین باعث شد `vakil-yar` روی `pve1` نتواند از این
+# اسکریپت استفاده کند و ایمیجش روی لپ‌تاپ ساخته و پوش شود — خلاف قاعده‌ی پروژه.
+#
+# ⚠️ ۱۴۰۵/۰۶/۱۲: میزبان تعاونی جابه‌جا شد. `etebar-onprem` (192.168.100.70) دیگر جواب
+# نمی‌دهد؛ سرور روی 10.0.1.1 (هاست‌نیم server01-tavonigas) است.
+# ⚠️ ۱۴۰۵/۰۶/۳۰: نام `etebar-tavonigas` در `~/.ssh/config` هیچ‌وقت وجود نداشت (alias‌های
+# واقعی `tavonigas-remote` و `tavonigas-local` هستند)، پس هر اجرا بی‌صدا روی اولین ssh
+# شکست می‌خورد. به‌جای یک نام ثابت، اولین alias قابل‌اتصال انتخاب می‌شود.
+SSH_CANDIDATES="tavonigas-remote tavonigas-local etebar-tavonigas"
 
-# ایمیج پایه و رجیستری npm، **از دید سرور**: nexus لپ‌تاپ آن‌جا نیست و Docker Hub
-# از ایران ۴۰۳ می‌دهد، پس میرر آروان + npmjs مستقیم.
+# دایرکتوری سورس (build) و دایرکتوری compose می‌توانند یکی نباشند — روی `pve1`
+# عمداً جدایند، توضیح در پروفایل `vakil-yar`.
+REMOTE_DIR="/home/atlas/projects/atlas-platform"
+COMPOSE_DIR=""            # خالی یعنی همان REMOTE_DIR
 # ⚠️ فایل compose سرور تعاونی همین است، نه `docker-compose.prod.yml`.
 # آن اسم در گیت هم وجود دارد ولی محتوایش فرق دارد (نسخهٔ کامل چنداپه، بدون bazaar).
 # اسکریپت‌های قدیمی اولی را روی دومی کپی می‌کردند؛ آن کپی با همگام‌سازی سورس از گیت
 # رونویسی می‌شد و `up` با «no such service: bazaar» می‌شکست. حالا مستقیم از فایل
 # درست استفاده می‌کنیم و آن غیرمستقیم‌سازی حذف شد.
 COMPOSE_FILE="docker-compose.etebar-onprem.yml"
+SUDO=""                   # اگر فایل compose/env مال root باشد: "sudo -n"
+# کانتینرهایی که این دیپلوی **نباید** به آن‌ها دست بزند؛ قبل و بعد مقایسه می‌شوند.
+PEER_CONTAINERS="atlas-etebar-prod atlas-bazaar-prod atlas-kalapix-prod atlas-kalapix-api-prod atlas-kalapix-worker-prod"
+APP_CONTAINER=""          # خالی یعنی atlas-<service>-prod
+PS_FILTER="etebar|bazaar|kalapix"
+MIN_DISK_GB=15
+MIN_RAM_MB=0              # صفر یعنی چک نشود (سرور تعاونی RAM کافی دارد)
+
+# ایمیج پایه و رجیستری npm، **از دید سرور**: nexus لپ‌تاپ آن‌جا نیست و Docker Hub
+# از ایران ۴۰۳ می‌دهد، پس میرر آروان + npmjs مستقیم.
 REMOTE_BASE_REGISTRY="docker.arvancloud.ir"
 REMOTE_NPM_REGISTRY="https://registry.npmjs.org/"
+# خط اول Dockerfile یک frontend از Docker Hub می‌خواهد (`# syntax=docker/dockerfile:…`)
+# و آن خط build-arg قبول نمی‌کند. تنها راه رسمی override، همین متغیر خودِ BuildKit است.
+# خالی یعنی دست نزن (سرور تعاونی خودش می‌کشدش)؛ روی pve1 لازم است چون Docker Hub از آن
+# باکس connection refused می‌دهد — و این دقیقاً چیزی است که اولین build آن‌جا را شکست.
+REMOTE_SYNTAX=""
 
 SERVICE=""
 DO_SYNC=1
@@ -92,8 +101,65 @@ case "$SERVICE" in
     echo "   (mcr.microsoft.com) از سرور در دسترس نیست. برای آن از"
     echo "   scripts/deploy/deploy-kalapix-onprem.sh استفاده کنید (build روی لپ‌تاپ)."
     exit 1 ;;
+  vakil-yar)
+    # مقصد دیگری است: نود `pve1` (کلاستر بنیاد رشد)، نه سرور تعاونی.
+    DOCKERFILE="docker/prod/Dockerfile"
+    # سقف هیپ: با RAM آزادِ ~۲.۳ گیگ، پیش‌فرض Node (که تا ~۲ گیگ بالا می‌رود) خطرناک است.
+    # deb.debian.org از این باکس connection refused می‌دهد. میرر باید هم `/debian` و هم
+    # `/debian-security` را تازه نگه دارد: `mirror.iranserver.com` هر دو را می‌دهد ولی
+    # Release‌هایش منقضی بودند (bookworm-updates ۱۹۸ روز) و apt ردشان کرد. میرر آروان هر
+    # دو را تازه دارد و از قبل هم ایمیج پایه از همان‌جا می‌آید.
+    BUILD_ARGS="--build-arg APP_NAME=vakil-yar --build-arg NODE_BUILD_MEMORY_MB=4096 --build-arg APT_MIRROR=http://mirror.arvancloud.ir"
+    # باید دقیقاً همان ارجاعی باشد که compose سرور انتظار دارد؛ چون رجیستری روی
+    # همان باکس است، `localhost:5000` هیچ پرش شبکه‌ای ندارد و پوش هم لازم نیست.
+    IMAGE="localhost:5000/atlas/vakil-yar:latest"
+    SSH_CANDIDATES="bonyad-roshd-atlas-remote bonyad-roshd-atlas-local"
+    # سورس در خانه‌ی کاربر ssh می‌نشیند، compose در /root — عمداً جدا: rsync سورس
+    # روی /root/vekalatkhaneh فایل compose سرور را که با نسخه‌ی گیت فرق دارد
+    # (ارجاع localhost:5000، اصلاح mount پستگرس ۱۸) رونویسی می‌کرد.
+    REMOTE_DIR="/root/atlas-src"
+    COMPOSE_DIR="/root/vekalatkhaneh"
+    COMPOSE_FILE="docker-compose.vakilyar-pve1.yml"
+    SUDO=""   # کاربر ssh این باکس root است
+    APP_CONTAINER="vakalatkhaneh-app"
+    # 🔴 این باکس زیرساخت پروژه‌ی دیگری است (مسجد امام حسن/بنیاد رشد). ERPNext و
+    # گیتا و رجیستری رویش زنده‌اند و build نباید بخوابانَدشان.
+    PEER_CONTAINERS="vakalatkhaneh-db vakalatkhaneh-minio erpnext-personal-backend erpnext-personal-frontend erpnext-personal-db gitea-personal registry"
+    PS_FILTER="vakalatkhaneh|erpnext-personal-backend|gitea-personal|registry"
+    # ⚠️ تنها گلوگاه واقعی این مقصد: نود ۱۶ گیگ دارد که ۸ گیگش VM شماره ۱۰۱
+    # (`ai-node1`) است و swap صفر است. کانتینر ۴ گیگ سهم دارد و ERPNext هم داخل
+    # همان است. `next build` این مونوریپو زیر ~۲ گیگ آزاد OOM می‌شود و OOM این‌جا
+    # یعنی خوابیدن ERPNext و گیتا. پس پیش از build سخت‌گیرانه چک می‌شود.
+    REMOTE_SYNTAX="docker.arvancloud.ir/docker/dockerfile:1.7-labs"
+    # npm مستقیم از npmjs: DNS این باکس روی شکن است و مسیر ۱۴۰۵/۰۶/۳۰ درست شد. اگر باز
+    # `connection refused` دیدی اول شکن را چک کن، بعد میرر جایگزین
+    # (`https://package-mirror.liara.ir/repository/npm/` تست‌شده و کار می‌کند).
+    MIN_RAM_MB="${ATLAS_ONPREM_MIN_RAM_MB:-2200}"
+    MIN_DISK_GB=12 ;;
   *) echo "❌ سرویس ناشناخته: $SERVICE"; exit 1 ;;
 esac
+
+# ── انتخاب میزبان ssh و مشتق‌های مقصد ────────────────────────────────────
+# همه‌ی این‌ها با متغیر محیطی قابل override‌اند تا مقصد جدید نیازی به ویرایش
+# اسکریپت نداشته باشد.
+SSH_HOST="${ATLAS_ONPREM_SSH_HOST:-}"
+if [ -z "$SSH_HOST" ]; then
+  for candidate in $SSH_CANDIDATES; do
+    if ssh -o BatchMode=yes -o ConnectTimeout=5 "$candidate" true 2>/dev/null; then
+      SSH_HOST="$candidate"; break
+    fi
+  done
+  [ -n "$SSH_HOST" ] || {
+    echo "❌ هیچ‌کدام از alias‌های ssh مقصد جواب ندادند ($SSH_CANDIDATES)."
+    echo "   تونل WireGuard را چک کنید یا ATLAS_ONPREM_SSH_HOST را دستی بدهید."
+    exit 1
+  }
+  echo "🔗 میزبان ssh: $SSH_HOST"
+fi
+REMOTE_DIR="${ATLAS_ONPREM_REMOTE_DIR:-$REMOTE_DIR}"
+COMPOSE_FILE="${ATLAS_ONPREM_COMPOSE_FILE:-$COMPOSE_FILE}"
+COMPOSE_DIR="${ATLAS_ONPREM_COMPOSE_DIR:-${COMPOSE_DIR:-$REMOTE_DIR}}"
+APP_CONTAINER="${APP_CONTAINER:-atlas-${SERVICE}-prod}"
 
 cd "$PROJECT_DIR"
 
@@ -109,6 +175,7 @@ sync_source() {
   # ⚠️ `--ignore-missing-args`: `git ls-files` فایل‌هایی را هم فهرست می‌کند که تحت گیت
   # ثبت شده‌اند ولی در درخت کاری حذف شده‌اند (کار ناتمام نشست‌های دیگر). بدون این فلگ
   # rsync روی اولین موردشان کل انتقال را با کد ۲۳ متوقف می‌کند.
+  ssh "$SSH_HOST" "mkdir -p $REMOTE_DIR"
   git ls-files -z | rsync -az --files-from=- --from0 --ignore-missing-args ./ "$SSH_HOST:$REMOTE_DIR/"
   echo "✅ سورس همگام شد"
 }
@@ -119,18 +186,32 @@ preflight() {
   local avail
   avail=$(ssh "$SSH_HOST" "df -BG --output=avail / | tail -1 | tr -dc '0-9'")
   echo "   فضای دیسک آزاد: ${avail}G"
-  if [ "$avail" -lt 15 ]; then
-    echo "   ❌ کمتر از ۱۵ گیگ آزاد — build ممکن است دیسک را پر کند و سرویس‌های زنده را بخواباند."
+  if [ "$avail" -lt "$MIN_DISK_GB" ]; then
+    echo "   ❌ کمتر از ${MIN_DISK_GB} گیگ آزاد — build ممکن است دیسک را پر کند و سرویس‌های زنده را بخواباند."
     echo "      روی سرور: docker builder prune -af && docker image prune -f"
     exit 1
   fi
-  ssh "$SSH_HOST" "test -f $REMOTE_DIR/.env.production" \
-    || { echo "   ❌ .env.production روی سرور نیست"; exit 1; }
+  # RAM: تنها چیزی که روی `pve1` واقعاً build را می‌شکند. OOM آن‌جا فقط build را
+  # نمی‌کُشد، kernel هر چیزی را که بزرگ باشد می‌زند — یعنی ERPNext و گیتا.
+  if [ "$MIN_RAM_MB" -gt 0 ]; then
+    local ram
+    ram=$(ssh "$SSH_HOST" "free -m | awk '/^Mem:/{print \$7}'")
+    echo "   RAM آزاد: ${ram}M (حداقل لازم: ${MIN_RAM_MB}M)"
+    if [ "$ram" -lt "$MIN_RAM_MB" ]; then
+      echo "   ❌ RAM کافی نیست. build نصفه‌کاره OOM می‌شود و سرویس‌های هم‌خانه را هم می‌برد."
+      echo "      روی نود pve1: VM شماره ۱۰۱ (ai-node1) هشت گیگ گرفته — خاموش/کوچکش کنید"
+      echo "      یا با ATLAS_ONPREM_MIN_RAM_MB آگاهانه این محافظ را پایین بیاورید."
+      exit 1
+    fi
+  fi
+
+  ssh "$SSH_HOST" "$SUDO test -f $COMPOSE_DIR/.env.production" \
+    || { echo "   ❌ .env.production روی سرور نیست ($COMPOSE_DIR)"; exit 1; }
   echo "   ✅ .env.production موجود است"
 
   # ⚠️ پیش از build چنددقیقه‌ای چک می‌کنیم سرویس اصلاً در فایل compose هست — یک بار
   # build کامل شد و بعد `up` با «no such service» شکست.
-  if ssh "$SSH_HOST" "cd $REMOTE_DIR && docker compose -f $COMPOSE_FILE --env-file .env.production config --services 2>/dev/null" | grep -qx "$SERVICE"; then
+  if ssh "$SSH_HOST" "cd $COMPOSE_DIR && $SUDO docker compose -f $COMPOSE_FILE --env-file .env.production config --services 2>/dev/null" | grep -qx "$SERVICE"; then
     echo "   ✅ سرویس «$SERVICE» در $COMPOSE_FILE تعریف شده"
   else
     echo "   ❌ سرویس «$SERVICE» در $COMPOSE_FILE سرور نیست"
@@ -139,18 +220,24 @@ preflight() {
 }
 
 capture_baseline() {
-  BASELINE=$(ssh "$SSH_HOST" '
-    for c in atlas-etebar-prod atlas-bazaar-prod atlas-kalapix-prod atlas-kalapix-api-prod atlas-kalapix-worker-prod; do
-      printf "%s=%s\n" "$c" "$(docker inspect "$c" --format "{{.State.StartedAt}}" 2>/dev/null || echo none)"
-    done')
+  BASELINE=$(peer_state)
+}
+
+# وضعیت کانتینرهای هم‌خانه — قبل و بعد مقایسه می‌شود.
+peer_state() {
+  ssh "$SSH_HOST" "for c in $PEER_CONTAINERS; do
+      printf '%s=%s\n' \"\$c\" \"\$(docker inspect \"\$c\" --format '{{.State.StartedAt}}' 2>/dev/null || echo none)\"
+    done"
 }
 
 remote_build() {
   echo ""
-  echo "📦 build روی سرور (۶ هسته)..."
+  echo "📦 build روی سرور..."
   # ⚠️ سرویس‌های زنده هم‌زمان روی همین ماشین‌اند؛ build چند دقیقه CPU می‌گیرد.
+  local syntax_arg=""
+  [ -n "$REMOTE_SYNTAX" ] && syntax_arg="--build-arg BUILDKIT_SYNTAX=$REMOTE_SYNTAX"
   ssh "$SSH_HOST" "cd $REMOTE_DIR && \
-    docker build -f $DOCKERFILE $BUILD_ARGS \
+    docker build -f $DOCKERFILE $BUILD_ARGS $syntax_arg \
       --build-arg BASE_IMAGE_REGISTRY=$REMOTE_BASE_REGISTRY \
       --build-arg NPM_REGISTRY=$REMOTE_NPM_REGISTRY \
       -t $IMAGE ."
@@ -160,8 +247,7 @@ remote_build() {
 bring_up() {
   echo ""
   echo "🐳 بالا آوردن $SERVICE (scope شده)..."
-  ssh "$SSH_HOST" "cd $REMOTE_DIR && \
-    docker compose -f $COMPOSE_FILE --env-file .env.production \
+  ssh "$SSH_HOST" "cd $COMPOSE_DIR && $SUDO docker compose -f $COMPOSE_FILE --env-file .env.production \
     up -d --no-build --force-recreate $SERVICE"
 }
 
@@ -192,18 +278,15 @@ cleanup_cache() {
 verify() {
   echo ""
   echo "🔍 تأیید..."
-  ssh "$SSH_HOST" "docker logs atlas-${SERVICE}-prod --tail 20" 2>&1 | tail -20 || true
+  ssh "$SSH_HOST" "docker logs $APP_CONTAINER --tail 20" 2>&1 | tail -20 || true
 
   echo ""
   echo "— سرویس‌های دیگر ری‌استارت نشده‌اند؟ —"
   local now untouched=1
-  now=$(ssh "$SSH_HOST" '
-    for c in atlas-etebar-prod atlas-bazaar-prod atlas-kalapix-prod atlas-kalapix-api-prod atlas-kalapix-worker-prod; do
-      printf "%s=%s\n" "$c" "$(docker inspect "$c" --format "{{.State.StartedAt}}" 2>/dev/null || echo none)"
-    done')
+  now=$(peer_state)
   while IFS= read -r line; do
     local name="${line%%=*}"
-    [ "$name" = "atlas-${SERVICE}-prod" ] && continue   # این یکی عمداً ری‌استارت شد
+    [ "$name" = "$APP_CONTAINER" ] && continue   # این یکی عمداً ری‌استارت شد
     local before after
     before=$(echo "$BASELINE" | grep "^${name}=" | cut -d= -f2-)
     after=$(echo "$now" | grep "^${name}=" | cut -d= -f2-)
@@ -216,7 +299,7 @@ verify() {
 
   echo ""
   echo "— وضعیت کانتینرها —"
-  ssh "$SSH_HOST" 'docker ps --format "{{.Names}}\t{{.Status}}" | grep -E "etebar|bazaar|kalapix"'
+  ssh "$SSH_HOST" "docker ps --format '{{.Names}}\t{{.Status}}' | grep -E '$PS_FILTER'"
 
   [ "$untouched" -eq 1 ] || { echo ""; echo "❌ یک سرویس دیگر ری‌استارت شد — بررسی کنید."; exit 1; }
 }
