@@ -29,6 +29,7 @@ export async function GET(req: NextRequest) {
               year: true,
               workDays: true,
               status: true,
+              importMethod: true,
             },
           },
         },

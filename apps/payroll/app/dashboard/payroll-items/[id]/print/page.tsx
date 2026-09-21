@@ -3,15 +3,11 @@
 
 import { use, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { isPdfUrl, monthName } from '@/lib/payslip'
 import { Skeleton } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import Link from 'next/link'
-
-const monthNames = [
-  'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-  'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
-]
 
 interface PayrollItemDetail {
   id: string
@@ -79,12 +75,21 @@ export default function PayslipPrintPage({
   })
 
   const item = data?.data
+  const isImagePayslip = item?.monthlyPayroll.importMethod === 'image'
 
+  // فیش تصویری باید بعد از لود شدن تصویر چاپ شود (onLoad)، نه همان لحظهٔ دریافت اطلاعات
   useEffect(() => {
-    if (item && !isLoading) {
+    if (item && !isLoading && !isImagePayslip) {
       window.print()
     }
-  }, [item, isLoading])
+  }, [item, isLoading, isImagePayslip])
+
+  // PDF داخل <img> باز نمی‌شود؛ مرورگر خودش نمایشگر و چاپ PDF را دارد
+  useEffect(() => {
+    if (isImagePayslip && isPdfUrl(item?.imageUrl)) {
+      window.location.replace(item!.imageUrl!)
+    }
+  }, [isImagePayslip, item])
 
   if (isLoading) {
     return (
@@ -108,7 +113,7 @@ export default function PayslipPrintPage({
   }
 
   const fullName = `${item.personnel.firstName} ${item.personnel.lastName}`
-  const monthName = monthNames[item.monthlyPayroll.month - 1]
+  const periodName = monthName(item.monthlyPayroll.month)
   const contractTitle = item.monthlyPayroll.contract.contractNumber
     ? `فیش حقوقی پیمان ${item.monthlyPayroll.contract.contractNumber}`
     : item.monthlyPayroll.contract.name
@@ -166,7 +171,7 @@ export default function PayslipPrintPage({
         </div>
 
         {/* Payslip Content */}
-        {item.monthlyPayroll.importMethod === 'image' && item.imageUrl ? (
+        {isImagePayslip && item.imageUrl ? (
           /* Image-only payslip for image-based imports */
           <div className="mx-auto max-w-4xl bg-white p-8 shadow-lg print:p-4 print:shadow-none">
             <div className="flex justify-center">
@@ -174,8 +179,15 @@ export default function PayslipPrintPage({
                 src={item.imageUrl}
                 alt="فیش حقوقی"
                 className="max-w-full h-auto"
+                onLoad={() => window.print()}
               />
             </div>
+          </div>
+        ) : isImagePayslip ? (
+          <div className="mx-auto max-w-4xl bg-white p-10 text-center shadow-lg">
+            <p className="text-sm text-muted-foreground leading-7">
+              تصویر فیش حقوقی {periodName} برای این پرسنل هنوز بارگذاری نشده است.
+            </p>
           </div>
         ) : (
           /* Table-based payslip */
@@ -194,7 +206,7 @@ export default function PayslipPrintPage({
               <span>{fullName}</span>
             </div>
             <div className="col-span-4 text-center font-semibold">
-              {monthName} ماه / سال {item.monthlyPayroll.year}
+              {periodName} ماه / سال {item.monthlyPayroll.year}
             </div>
             <div className="col-span-4 text-start text-xs">
               <span className="font-semibold">محل خدمت:</span> نیروی {item.monthlyPayroll.contract.name} استان {item.monthlyPayroll.contract.province}

@@ -5,6 +5,7 @@ import { Badge, Skeleton } from '@atlas/ui'
 import { UserHero } from '@/partials/common/user-hero'
 import { Hash, MapPin, Calendar, Briefcase } from 'lucide-react'
 import { PersonnelAvatar } from '@/components/common/personnel-avatar'
+import { monthName } from '@/lib/payslip'
 
 interface PayrollItem {
   id: string
@@ -30,11 +31,6 @@ interface PayrollItemHeroProps {
   isLoading: boolean
 }
 
-const monthNames = [
-  'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-  'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
-]
-
 const PayrollItemHero = ({ item, isLoading }: PayrollItemHeroProps) => {
   if (isLoading || !item) {
     return (
@@ -58,7 +54,7 @@ const PayrollItemHero = ({ item, isLoading }: PayrollItemHeroProps) => {
 
   const info = [
     { label: `کد پرسنلی: ${personnel.personnelCode}`, icon: Hash },
-    { label: `${monthNames[monthlyPayroll.month - 1]} ${monthlyPayroll.year}`, icon: Calendar },
+    { label: `${monthName(monthlyPayroll.month)} ${monthlyPayroll.year}`, icon: Calendar },
     { label: monthlyPayroll.contract.name, icon: Briefcase },
     { label: monthlyPayroll.contract.city, icon: MapPin },
   ]

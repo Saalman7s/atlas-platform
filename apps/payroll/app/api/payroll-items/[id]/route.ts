@@ -30,6 +30,8 @@ export async function GET(
         monthlyPayroll: {
           select: {
             id: true,
+            month: true,
+            year: true,
             importMethod: true,
             contract: {
               select: {

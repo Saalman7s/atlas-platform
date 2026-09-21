@@ -6,6 +6,7 @@ import { Skeleton } from '@atlas/ui'
 import { Container } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { UserRound } from 'lucide-react'
+import { monthName } from '@/lib/payslip'
 
 interface PayrollItem {
   id: string
@@ -18,6 +19,7 @@ interface PayrollItem {
   monthlyPayroll: {
     month: number
     year: number
+    importMethod: 'excel' | 'image'
     contract: {
       name: string
       city: string
@@ -30,11 +32,6 @@ interface PayrollItemHeroProps {
   item: PayrollItem | undefined
   isLoading: boolean
 }
-
-const monthNames = [
-  'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-  'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
-]
 
 const PayrollItemHero = ({ item, isLoading }: PayrollItemHeroProps) => {
   if (isLoading || !item) {
@@ -79,7 +76,7 @@ const PayrollItemHero = ({ item, isLoading }: PayrollItemHeroProps) => {
               <div className="flex items-center gap-1.5">
                 <KeenIcon icon="calendar" className="size-4 text-muted-foreground" />
                 <span className="whitespace-nowrap">
-                  {monthNames[item.monthlyPayroll.month - 1]}{' '}
+                  {monthName(item.monthlyPayroll.month)}{' '}
                   {item.monthlyPayroll.year}
                 </span>
               </div>
@@ -91,9 +88,11 @@ const PayrollItemHero = ({ item, isLoading }: PayrollItemHeroProps) => {
                 <KeenIcon icon="geolocation" className="size-4 text-muted-foreground" />
                 <span className="whitespace-nowrap">{item.monthlyPayroll.contract.city}</span>
               </div>
-              <Badge variant="success" appearance="light" size="sm" className="lg:text-sm">
-                خالص: {item.netPay.toLocaleString('fa-IR')}
-              </Badge>
+              {item.monthlyPayroll.importMethod !== 'image' && (
+                <Badge variant="success" appearance="light" size="sm" className="lg:text-sm">
+                  خالص: {item.netPay.toLocaleString('fa-IR')}
+                </Badge>
+              )}
             </div>
           </div>
         </div>

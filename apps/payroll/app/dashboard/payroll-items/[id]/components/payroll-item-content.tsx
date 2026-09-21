@@ -6,7 +6,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { Skeleton } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
-import Link from 'next/link'
+import ImagePayslipViewer from '@/components/payslip/image-payslip-viewer'
 import { EditPayrollItemSheet } from './edit-payroll-item-sheet'
 import { UploadPayslipImageSheet } from './upload-payslip-image-sheet'
 
@@ -15,6 +15,8 @@ interface PayrollItem {
   imageUrl?: string | null
   monthlyPayroll: {
     id: string
+    month: number
+    year: number
     importMethod: 'excel' | 'image'
     contract: {
       id: string
@@ -126,21 +128,13 @@ const PayrollItemContent = ({ item, isLoading }: PayrollItemContentProps) => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Main Content - 2/3 width */}
         <div className="lg:col-span-2 space-y-5">
-          {isImageImport && item.imageUrl ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>فیش حقوقی (تصویر)</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex justify-center">
-                  <img
-                    src={item.imageUrl}
-                    alt="فیش حقوقی"
-                    className="max-w-full h-auto border border-border rounded-lg"
-                  />
-                </div>
-              </CardContent>
-            </Card>
+          {isImageImport ? (
+            <ImagePayslipViewer
+              audience="admin"
+              imageUrl={item.imageUrl}
+              month={item.monthlyPayroll.month}
+              year={item.monthlyPayroll.year}
+            />
           ) : !isImageImport ? (
             <>
               <Card className="overflow-hidden">
@@ -351,7 +345,7 @@ const PayrollItemContent = ({ item, isLoading }: PayrollItemContentProps) => {
                   onClick={() => setUploadImageOpen(true)}
                 >
                   <KeenIcon icon="file-up" className="me-2" />
-                  آپلود تصویر جایگزین
+                  {item.imageUrl ? 'آپلود تصویر جایگزین' : 'بارگذاری تصویر فیش'}
                 </Button>
               )}
               <Button
