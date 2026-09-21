@@ -68,6 +68,7 @@ export default function ImagePayslipViewer({
     <Card>
       <CardHeader className="flex-wrap gap-3">
         <CardTitle>فیش حقوقی {period}</CardTitle>
+        {!failed && (
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" asChild>
             <a href={imageUrl} download={payslipDownloadName(imageUrl, year, month)}>
@@ -88,6 +89,7 @@ export default function ImagePayslipViewer({
             </Button>
           )}
         </div>
+        )}
       </CardHeader>
 
       <CardContent className="space-y-4">
@@ -95,9 +97,10 @@ export default function ImagePayslipViewer({
           {failed ? (
             <div className="flex flex-col items-center text-center gap-3 py-12">
               <ImageOff className="size-10 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">
-                نمایش فیش با مشکل روبه‌رو شد. لطفاً صفحه را دوباره بارگذاری کنید
-                یا فایل را دریافت کنید.
+              <p className="text-sm text-muted-foreground max-w-md leading-7">
+                {audience === 'admin'
+                  ? 'فایل این فیش در دسترس نیست. لطفاً تصویر فیش را دوباره بارگذاری کنید.'
+                  : 'فایل این فیش در حال حاضر در دسترس نیست. لطفاً موضوع را به شرکت اطلاع دهید تا آن را دوباره بارگذاری کنند.'}
               </p>
             </div>
           ) : isPdf ? (
@@ -129,7 +132,7 @@ export default function ImagePayslipViewer({
           )}
         </div>
 
-        {audience === 'personnel' && (
+        {audience === 'personnel' && !failed && (
           <p className="text-xs text-muted-foreground text-center leading-6">
             این فیش توسط شرکت به‌صورت تصویر بارگذاری شده است.
             در صورت وجود هرگونه ابهام، لطفاً با شرکت در ارتباط باشید.
