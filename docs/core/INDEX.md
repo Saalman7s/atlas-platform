@@ -15,7 +15,8 @@
 | **صفحه‌ای با Metronic بسازم** | [`AGENT_TEMPLATE.md`](./AGENT_TEMPLATE.md) (خلاصه) · [`TEMPLATE.md`](./TEMPLATE.md) (کامل) |
 | **قابلیتی هنوز پیاده نشده را با روکش «به‌زودی» نشان بدهم** | [`COMING_SOON.md`](./COMING_SOON.md) |
 | **با Prisma migration کار کنم** | [`DATABASE_MIGRATIONS.md`](./DATABASE_MIGRATIONS.md) |
-| **توکن کمتری بسوزانم** | [`AGENT_EFFICIENCY.md`](./AGENT_EFFICIENCY.md) |
+| **توکن کمتری بسوزانم** | [`ERROR_PAGES.md`](./ERROR_PAGES.md) | صفحات خطای مشترک (`ErrorState` + `not-found`/`error`/`forbidden`) — و چرا `forbidden()` به‌جای شرط روی پیام خطا |
+| [`AGENT_EFFICIENCY.md`](./AGENT_EFFICIENCY.md) |
 | **وضعیت کارهای مشترک و کار بعدی را بدانم** | [`ROADMAP.md`](./ROADMAP.md) |
 | **مشکل build داکر را حل کنم** | [`docker/`](./docker/) |
 | **zombie process / load بالای سرور را بفهمم** | [`docker/PID1_ZOMBIE_REAPING.md`](./docker/PID1_ZOMBIE_REAPING.md) |
