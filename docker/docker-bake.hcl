@@ -145,6 +145,22 @@ target "mizban" {
   cache-to   = ["type=local,dest=.buildcache/mizban,mode=min"]
 }
 
+# Vakil-Yar / «وکالت خانه» — law-office platform Next.js app.
+# Schema dir matches APP_NAME exactly, so PRISMA_APP is left at its default.
+target "vakil-yar" {
+  inherits   = ["common"]
+  dockerfile = "docker/prod/Dockerfile"
+  tags = [
+    "${REGISTRY}/vakil-yar:${TAG}",
+    "${REGISTRY}/vakil-yar:latest"
+  ]
+  args = {
+    APP_NAME = "vakil-yar"
+  }
+  cache-from = ["type=local,src=.buildcache/vakil-yar"]
+  cache-to   = ["type=local,dest=.buildcache/vakil-yar,mode=min"]
+}
+
 # Aatilis Panel Next.js app
 target "aatilis-panel" {
   inherits   = ["common"]

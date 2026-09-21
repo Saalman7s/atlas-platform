@@ -1,0 +1,95 @@
+# «وکالت خانه» روی LXC 105 (`services-personal`, 192.168.1.71) — استقرار موقت نمایشی.
+#
+# چرا فایل جدا و نه `docker-compose.prod.yml`:
+#   آن فایل استک کامل چنداپه‌ی آتلس است. این‌جا فقط یک اپ و دیتابیس خودش بالا می‌آید،
+#   کنار سرویس‌های شخصی سعید (گیتا، رجیستری، ERPNext) که نباید لمس شوند.
+#
+# 🔴 قواعد این ماشین — پیش از هر دستور بخوان:
+#   • ~۴ گیگ RAM و **صفر swap**. ۱۲ کانتینر زنده‌ی شخصی روی همین باکس است.
+#     هرگز این‌جا build نکن — ایمیج روی لپ‌تاپ ساخته و به registry.aatilis.ir پوش می‌شود.
+#   • هرگز `--remove-orphans` نزن و هرگز `docker compose down` بدون نام سرویس —
+#     کانتینرهای دیگرِ همین دیمون مال گیتا/رجیستری/ERPNext هستند.
+#   • `LXC 105` به `tank/secure` رمزنگاری‌شده وابسته است و **بعد از قطعی برق خودکار
+#     بالا نمی‌آید**؛ منتظر `set-tank-passphrase.sh load` می‌ماند. این عمدی است.
+#   • `.env.production` فقط روی سرور زندگی می‌کند و هرگز در گیت نمی‌آید.
+#
+# اجرا روی سرور:
+#   docker compose -f docker-compose.vakilyar-pve1.yml --env-file .env.production up -d
+name: vakalatkhaneh
+
+services:
+  vakil-yar:
+    image: registry.aatilis.ir/atlas/vakil-yar:latest
+    container_name: vakalatkhaneh-app
+    restart: unless-stopped
+    depends_on:
+      vakil-yar-db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      # پورت میزبان ۳۰۲۰ — با ۳۰۰۰ (گیتا)، ۵۰۰۰ (رجیستری) و ۸۰۸۴ (ERPNext) تداخل ندارد.
+      PORT: "3000"
+      VAKIL_YAR_DATABASE_URL: "postgresql://vakilyar:${VAKILYAR_DB_PASSWORD}@vakil-yar-db:5432/vakil_yar_db"
+      # ⚠️ هر دو باید آدرس عمومی واقعی باشند، نه localhost — وگرنه ورود از هر
+      # دستگاه دیگری می‌شکند (تله‌ی مستندشده‌ی NEW_APP.md).
+      NEXTAUTH_URL: "${PUBLIC_URL}"
+      NEXTAUTH_SECRET: "${NEXTAUTH_SECRET}"
+      NEXT_PUBLIC_APP_URL: "${PUBLIC_URL}"
+      NEXT_PUBLIC_SITE_URL: "${PUBLIC_URL}"
+      NEXT_PUBLIC_BRAND_DOMAIN: "${PUBLIC_DOMAIN}"
+      CRON_SECRET: "${CRON_SECRET}"
+      # پیامک — یادآوری جلسه (S1-F). بدون اینها کرون بی‌صدا رد می‌شود.
+      SMS_PROVIDER: "${SMS_PROVIDER:-}"
+      SMS_API_KEY: "${SMS_API_KEY:-}"
+      SMS_SENDER: "${SMS_SENDER:-}"
+      # S3/MinIO — عکس رزومه و سربرگ. سرویس minio پایین همین فایل.
+      S3_ENDPOINT: "vakil-yar-minio"
+      S3_PORT: "9000"
+      S3_USE_SSL: "false"
+      S3_ACCESS_KEY: "${S3_ACCESS_KEY}"
+      S3_SECRET_KEY: "${S3_SECRET_KEY}"
+      NEXT_TELEMETRY_DISABLED: "1"
+    ports:
+      # ⚠️ 0.0.0.0 و نه 127.0.0.1: Traefik روی LXC 100 است و باید از راه LAN به
+      # 192.168.1.71:3020 برسد. با بایند لوکال‌هاست اصلاً نمی‌رسد.
+      # از اینترنت قابل دسترس نیست — مودم فقط 80/443/51820 را به .10 فوروارد می‌کند.
+      - "3020:3000"
+    networks: [vakalatkhaneh]
+
+  vakil-yar-db:
+    image: docker.arvancloud.ir/postgres:18-alpine
+    container_name: vakalatkhaneh-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vakilyar
+      POSTGRES_PASSWORD: "${VAKILYAR_DB_PASSWORD}"
+      POSTGRES_DB: vakil_yar_db
+    volumes:
+      - vakilyar_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vakilyar -d vakil_yar_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [vakalatkhaneh]
+
+  vakil-yar-minio:
+    image: docker.arvancloud.ir/minio/minio:latest
+    container_name: vakalatkhaneh-minio
+    restart: unless-stopped
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: "${S3_ACCESS_KEY}"
+      MINIO_ROOT_PASSWORD: "${S3_SECRET_KEY}"
+    volumes:
+      - vakilyar_minio:/data
+    networks: [vakalatkhaneh]
+
+volumes:
+  vakilyar_db:
+  vakilyar_minio:
+
+# شبکه‌ی اختصاصی — با شبکه‌ی سرویس‌های شخصی قاطی نمی‌شود.
+networks:
+  vakalatkhaneh:
+    name: vakalatkhaneh

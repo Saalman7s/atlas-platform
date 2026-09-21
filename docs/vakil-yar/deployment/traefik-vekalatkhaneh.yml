@@ -1,0 +1,34 @@
+# مسیر Traefik برای «وکالت خانه» — روی LXC 100 در /opt/traefik/dynamic/ کپی شود.
+#
+# الگو عیناً از personal-services.yml همان پوشه گرفته شده (گیتا/رجیستری/ERPNext
+# با همین شکل به 192.168.1.71 مسیر می‌خورند و گواهی واقعی می‌گیرند).
+#
+# ⚠️ پیش‌نیاز: رکورد DNS `vekalatkhaneh.aatilis.ir` باید از بیرون رزولو شود،
+#    وگرنه certresolver `le` چالش HTTP را رد می‌کند و گواهی صادر نمی‌شود.
+#    aatilis.ir وایلدکارت ندارد — رکورد باید دستی ساخته شود.
+#
+# ⚠️ فایل جدا و نه افزودن به personal-services.yml: آن فایل سرویس‌های شخصی
+#    سعید است و این یکی محصول یک مشتری؛ جداکردنشان یعنی حذف این استقرار موقت
+#    بعد از مهاجرت به سرور ابری، فقط پاک‌کردن همین یک فایل است.
+#
+# نصب:
+#   pct push 100 traefik-vakalatkhaneh.yml /opt/traefik/dynamic/vakalatkhaneh.yml
+#   (Traefik file provider را خودش hot-reload می‌کند؛ ری‌استارت لازم نیست)
+
+http:
+  routers:
+    vakalatkhaneh:
+      rule: "Host(`vekalatkhaneh.aatilis.ir`)"
+      entrypoints: websecure
+      service: vakalatkhaneh
+      tls:
+        certresolver: le
+
+  services:
+    vakalatkhaneh:
+      loadBalancer:
+        servers:
+          # اپ روی LXC 105 به 127.0.0.1:3020 بایند شده است؛ Traefik از LXC 100
+          # روی LAN به آن می‌رسد. پورت ۳۰۲۰ با ۳۰۰۰ (گیتا)، ۵۰۰۰ (رجیستری) و
+          # ۸۰۸۴ (ERPNext) تداخل ندارد.
+          - url: "http://192.168.1.71:3020"
