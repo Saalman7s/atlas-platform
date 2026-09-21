@@ -38,6 +38,9 @@ services:
       NEXT_PUBLIC_SITE_URL: "${PUBLIC_URL}"
       NEXT_PUBLIC_BRAND_DOMAIN: "${PUBLIC_DOMAIN}"
       CRON_SECRET: "${CRON_SECRET}"
+      # استقرار موقت نباید ایندکس شود (apps/vakil-yar/app/robots.ts). لایه‌ی دوم،
+      # هدر X-Robots-Tag روی nginx کلود است — هنگام مهاجرت هر دو برداشته شوند.
+      SITE_NOINDEX: "${SITE_NOINDEX:-}"
       # پیامک — یادآوری جلسه (S1-F). بدون اینها کرون بی‌صدا رد می‌شود.
       SMS_PROVIDER: "${SMS_PROVIDER:-}"
       SMS_API_KEY: "${SMS_API_KEY:-}"
@@ -50,9 +53,11 @@ services:
       S3_SECRET_KEY: "${S3_SECRET_KEY}"
       NEXT_TELEMETRY_DISABLED: "1"
     ports:
-      # ⚠️ 0.0.0.0 و نه 127.0.0.1: Traefik روی LXC 100 است و باید از راه LAN به
-      # 192.168.1.71:3020 برسد. با بایند لوکال‌هاست اصلاً نمی‌رسد.
-      # از اینترنت قابل دسترس نیست — مودم فقط 80/443/51820 را به .10 فوروارد می‌کند.
+      # ⚠️ 0.0.0.0 و نه 127.0.0.1. مسیر واقعی ترافیک (راستی‌آزمایی‌شده ۱۴۰۵/۰۶/۳۰):
+      #   آروان → nginx روی cloud-server → 10.9.0.10:3020 (تونل bonyad-hub)
+      #   → DNAT روی نود pve1 → 192.168.1.71:3020 (همین کانتینر)
+      # Traefik روی LXC 100 در این مسیر **نیست** و دور زده می‌شود — دقیقاً مثل
+      # erp.aatilis.ir که با همین الگو روی پورت ۸۰۸۴ می‌آید.
       - "3020:3000"
     networks: [vakalatkhaneh]
 
@@ -65,7 +70,10 @@ services:
       POSTGRES_PASSWORD: "${VAKILYAR_DB_PASSWORD}"
       POSTGRES_DB: vakil_yar_db
     volumes:
-      - vakilyar_db:/var/lib/postgresql/data
+      # ⚠️ پستگرس ۱۸ به بعد: mount روی /var/lib/postgresql، نه .../data —
+      # وگرنه کانتینر با «data in unused mount/volume» ناسالم می‌ماند.
+      # همان الگوی docker-compose.dev.yml خط ۴۵۵.
+      - vakilyar_db:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U vakilyar -d vakil_yar_db"]
       interval: 10s

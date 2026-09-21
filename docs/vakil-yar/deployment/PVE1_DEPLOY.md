@@ -124,3 +124,125 @@
 - انتقال به سرور ابری اختصاصی — پس از خرید دامنه و وصول پرداخت‌ها.
 - CI/CD خودکار. دیپلوی دستی با اسکریپت کافی است.
 - بک‌آپ‌گیری تولیدی — تسک جدا، ولی **پیش از ورود داده‌ی واقعی مشتری لازم است**.
+
+---
+
+# ضمیمه — آنچه در استقرار واقعی ۱۴۰۵/۰۶/۲۹ و ۳۰ درآمد
+
+این بخش بعد از اجرا نوشته شد. هرجا با بالای سند تناقض دارد، **این معتبر است**.
+
+## ۷. مسیر شبکه — Traefik در آن نیست
+
+برنامه‌ی اولیه از Traefik روی LXC 100 استفاده می‌کرد. راستی‌آزمایی نشان داد مسیر
+واقعیِ سرویس‌های `aatilis.ir` روی این زیرساخت چیز دیگری است، و `erp.aatilis.ir`
+هم دقیقاً همین را می‌رود:
+
+```
+آروان (DNS + CDN)
+  → nginx روی cloud-server (mail.aatilis.ir)     proxy_pass http://10.9.0.10:3020
+    → تونل wireguard `bonyad-hub`  →  نود pve1 (10.9.0.10)
+      → DNAT در /usr/local/sbin/bonyad-hub-dnat  →  192.168.1.71:3020
+        → کانتینر vakalatkhaneh-app
+```
+
+**فایل مسیر Traefik ساخته شد و بعد حذف شد** (`/opt/traefik/dynamic/vekalatkhaneh.yml`،
+نسخه‌ی پشتیبان روی LXC 100 در `/root/vekalatkhaneh.yml.removed-20260921`). دلیل: چون
+ترافیک هرگز به Traefik نمی‌رسد، آن مسیر مرده بود و فقط `certresolver: le` را وادار
+می‌کرد برای هاستی که هیچ‌وقت چالش را پاس نمی‌کند دوره‌ای تلاش کند. TLS در این معماری
+کارِ **آروان** است، نه Traefik.
+
+### سه حلقه‌ای که هر سه لازم‌اند — و ترتیب عیب‌یابی‌شان
+
+| نشانه | حلقه‌ی گم‌شده |
+|---|---|
+| `404` با هدر `x-turbo-charged-by: LiteSpeed` | vhost در aapanel ساخته نشده؛ آروان به هاست اشتراکی می‌رود |
+| `502` از `server: ArvanCloud` | vhost هست، ولی مقصدش (`10.9.0.10:<port>`) گوش نمی‌دهد |
+| `200` | DNAT هم هست |
+
+تست قطعی از خود `cloud-server`، بدون حدس‌زدن:
+```bash
+timeout 5 bash -c "</dev/tcp/10.9.0.10/3020" && echo OPEN || echo CLOSED
+```
+
+### افزودن یک پورت به DNAT
+
+`192.168.1.0/24` از تونل مسیردهی **نمی‌شود** (هر سه سایت همین ساب‌نت‌اند)، پس
+اشاره‌دادن nginx مستقیم به `192.168.1.71` کار نمی‌کند — حتماً باید از `10.9.0.10` رد شود.
+جای قاعده `/usr/local/sbin/bonyad-hub-dnat` روی نود ۱ است. آرایه‌ی `MAP` را دست بزن،
+**نه `iptables` خام** — وگرنه پس از ری‌بوت می‌پرد.
+
+```bash
+# ماندگاری
+sed -i '/"5000 192.168.1.71:5000"/a\  "3020 192.168.1.71:3020"   # vekalatkhaneh.aatilis.ir' \
+  /usr/local/sbin/bonyad-hub-dnat
+# اعمال زنده، بدون flush — تا erp/گیتا/رجیستری یک لحظه هم قطع نشوند
+for src in 10.9.0.1 10.9.0.2; do
+  iptables -t nat -A BONYAD-HUB-DNAT -s $src -p tcp --dport 3020 -j DNAT --to-destination 192.168.1.71:3020
+done
+bonyad-hub-dnat status
+```
+
+> ⚠️ `bonyad-hub-dnat up` زنجیره را **flush و بازسازی** می‌کند. روی نودی که ERPNext و
+> گیتا و رجیستری از آن رد می‌شوند، راه افزایشی بالا را ترجیح بده.
+
+## ۸. پوش ایمیج — فقط از راه تونل
+
+`docker push registry.aatilis.ir/...` با **`413 Request Entity Too Large`** شکست: پراکسی
+روی مسیر عمومی رجیستری سقف حجم درخواست دارد و لایه‌های بزرگ را رد می‌کند.
+
+راه‌حل — تونل SSH به پورت رجیستری و پوش به `localhost` (داکر برای `localhost` به HTTP
+ساده اجازه می‌دهد، پس نه پیکربندی داکر عوض می‌شود نه چیزی روی سرور):
+
+```bash
+ssh -N -L 15000:127.0.0.1:5000 bonyad-roshd-atlas-remote &
+docker tag registry.aatilis.ir/atlas/vakil-yar:latest localhost:15000/atlas/vakil-yar:latest
+docker push localhost:15000/atlas/vakil-yar:latest     # ۹۳۴ مگابایت در ۶۴ ثانیه
+```
+
+روی سرور، چون رجیستری **روی همان باکس** است، ارجاع ایمیج در compose به
+`localhost:5000/...` داده شد — بدون هیچ پرش شبکه‌ای.
+
+> build روی **لپ‌تاپ** انجام شد، نه روی سرور (برخلاف §۲). دلیل: آن ماشین **صفر بایت
+> swap** دارد و ۲.۶ گیگ RAM آزاد، و ERPNext و گیتا و رجیستری شخصی رویش زنده‌اند. یک OOM
+> وسط build آن‌ها را می‌خواباند. چون رجیستری هم همان‌جاست، هدف «کمترین جابه‌جایی فایل»
+> حفظ شد.
+
+## ۹. پستگرس ۱۸ — محل mount عوض شده
+
+کانتینر دیتابیس با `data in unused mount/volume` ناسالم ماند. برای نسخه‌ی ۱۸ به بعد
+volume باید روی `/var/lib/postgresql` باشد، **نه** `/var/lib/postgresql/data`.
+`docker-compose.dev.yml` از قبل درست بود؛ compose تولیدی قاعده‌ی قدیمی را کپی کرده بود.
+
+## ۱۰. ادمین تولیدی
+
+`seed.ts` را روی تولید **نزن** — شش کاربر با رمز `123456` می‌سازد. اسکریپت مخصوص:
+
+```bash
+docker exec -e ADMIN_MOBILE=09xxxxxxxxx -e ADMIN_PASSWORD='...' -e ADMIN_NAME='...' \
+  vakalatkhaneh-app node prisma/vakil-yar/create-platform-admin.mjs
+```
+
+`.mjs` است و نه `.ts` چون ایمیج تولیدی `tsx`/`ts-node` ندارد. idempotent است.
+
+## ۱۱. noindex زیردامنه‌ی موقت — تصمیم گرفته شد
+
+زیردامنه‌ی موقت ایندکس نمی‌شود، وگرنه با دامنه‌ی نهایی محتوای تکراری می‌سازد و بعد از
+مهاجرت یک هاست مرده در ایندکس گوگل می‌ماند. دو لایه:
+
+1. `SITE_NOINDEX=1` در `.env.production` → `app/robots.ts` کل سایت را `Disallow: /` می‌کند.
+2. `add_header X-Robots-Tag "noindex, nofollow" always;` در
+   `/www/server/panel/vhost/nginx/extension/vekalatkhaneh.aatilis.ir/noindex.conf` روی
+   cloud-server. (پوشه‌ی `extension/` جای امن aapanel است؛ با ویرایش از پنل بازنویسی نمی‌شود.)
+
+**هنگام مهاجرت به دامنه‌ی نهایی، هر دو برداشته شوند.**
+
+### باگی که همین‌جا لو رفت
+`robots.txt` تولیدی `Sitemap: http://localhost:3009/sitemap.xml` می‌داد. علت:
+`app/robots.ts` هیچ `dynamic` نداشت، پس Next آن را در build استاتیک کرد و
+`getSiteUrl()` مقدار زمان build را بیک کرد — و `NEXTAUTH_URL` فقط در runtime روی سرور
+ست است. `app/sitemap.ts` از قبل `force-dynamic` داشت و درست بود. به `robots.ts` هم
+اضافه شد.
+
+> درس عمومی‌تر: `NEXT_PUBLIC_*` در Next در **زمان build** درون باندل جاسازی می‌شود، نه
+> در runtime خوانده می‌شود. هر مقداری که باید در استقرار تعیین شود، باید از یک متغیر
+> سمت-سرور (بدون `NEXT_PUBLIC_`) بیاید و مسیرش `force-dynamic` باشد.
