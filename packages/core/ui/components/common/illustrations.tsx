@@ -36,6 +36,8 @@ export type IllustrationName =
   | 'chart'
   | 'search'
   | 'inbox'
+  | 'lock'
+  | 'serverError'
   | 'comingSoon';
 
 /** ظرف مشترک — viewBox و خصوصیات قلم یکدست برای همه‌ی طرح‌ها */
@@ -472,6 +474,74 @@ function ComingSoonArt() {
  * برمی‌گرداند. ایندکس مستقیم روی این آبجکت آن هشدار کاذب را ندارد.
  * رجوع به کامیت da0463f0 و `app/vakil/[slug]/templates/index.ts`.
  */
+/* ── نداشتن دسترسی ─────────────────────────────────────────────────────────── */
+function LockArt() {
+  return (
+    <Art>
+      <Backdrop />
+      <Ground />
+      {/* کمان قفل — پشت بدنه کشیده می‌شود تا بدنه رویش بنشیند */}
+      <path d="M78 66V52a22 22 0 0144 0v14" stroke="currentColor" strokeWidth="5" opacity="0.55" />
+      <rect
+        x="62"
+        y="64"
+        width="76"
+        height="56"
+        rx="11"
+        fill="var(--background)"
+        stroke="currentColor"
+        strokeWidth="2.5"
+      />
+      <g className="text-primary">
+        <rect x="62" y="64" width="76" height="56" rx="11" fill="currentColor" fillOpacity="0.1" />
+        <circle cx="100" cy="86" r="8" fill="currentColor" fillOpacity="0.3" stroke="currentColor" strokeWidth="2.5" />
+        <path d="M100 94v12" stroke="currentColor" strokeWidth="4" />
+      </g>
+    </Art>
+  );
+}
+
+/* ── خطای سرور ─────────────────────────────────────────────────────────────── */
+function ServerErrorArt() {
+  return (
+    <Art>
+      <Backdrop />
+      <Ground />
+      {/* دو رَک سرور روی هم، یکی با چراغ هشدار */}
+      <rect
+        x="52"
+        y="40"
+        width="96"
+        height="32"
+        rx="7"
+        fill="var(--background)"
+        stroke="currentColor"
+        strokeWidth="2.5"
+      />
+      <path d="M66 56h30" stroke="currentColor" strokeWidth="2.5" opacity="0.35" />
+      <circle cx="132" cy="56" r="4" fill="currentColor" className="text-foreground/25" />
+      <rect
+        x="52"
+        y="80"
+        width="96"
+        height="32"
+        rx="7"
+        fill="var(--background)"
+        stroke="currentColor"
+        strokeWidth="2.5"
+      />
+      <path d="M66 96h30" stroke="currentColor" strokeWidth="2.5" opacity="0.35" />
+      <g className="text-destructive">
+        <circle cx="132" cy="96" r="4" fill="currentColor" />
+        {/* علامت هشدار — همان چیزی که رَک پایینی را از بالایی متمایز می‌کند */}
+        <path d="M100 118l-16 26h32z" fill="currentColor" fillOpacity="0.14" stroke="currentColor" strokeWidth="2.5" />
+        <path d="M100 128v6" stroke="currentColor" strokeWidth="2.5" />
+        <circle cx="100" cy="139" r="1.6" fill="currentColor" />
+      </g>
+    </Art>
+  );
+}
+
 export const ILLUSTRATIONS: Record<IllustrationName, () => React.ReactElement> = {
   cases: CasesArt,
   clients: ClientsArt,
@@ -485,6 +555,8 @@ export const ILLUSTRATIONS: Record<IllustrationName, () => React.ReactElement> =
   chart: ChartArt,
   search: SearchArt,
   inbox: InboxArt,
+  lock: LockArt,
+  serverError: ServerErrorArt,
   comingSoon: ComingSoonArt,
 };
 
