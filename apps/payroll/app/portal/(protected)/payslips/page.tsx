@@ -33,21 +33,19 @@ import { toJalali } from '@atlas/persian-date'
 import { Container } from '@atlas/ui'
 import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { Building2 } from 'lucide-react'
+import { monthName } from '@/lib/payslip'
 
 interface PayrollItemData {
   id: string
   month: number
   year: number
+  isImage: boolean
+  hasImage: boolean
   netPay: number
   totalIncome: number
   totalDeductions: number
   createdAt: string
 }
-
-const MONTHS = [
-  '', 'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-  'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
-]
 
 export default function MyPayslipsPage() {
   const [payslips, setPayslips] = useState<PayrollItemData[]>([])
@@ -87,28 +85,22 @@ export default function MyPayslipsPage() {
     return amount.toLocaleString('fa-IR') + ' ریال'
   }
 
-  const columns = useMemo<ColumnDef<PayrollItemData>[]>(
-    () => [
-      {
-        accessorKey: 'month',
-        id: 'month',
-        header: ({ column }) => <DataGridColumnHeader title="ماه" visibility column={column} />,
-        cell: ({ row }) => (
-          <div className="font-medium text-sm">
-            {MONTHS[row.original.month]} {row.original.year}
-          </div>
-        ),
-        size: 180,
-        meta: { headerTitle: 'ماه', skeleton: <Skeleton className="h-4 w-24" /> },
-        enableSorting: true,
-      },
+  // فیش تصویری مبلغ ثبت‌شده ندارد؛ مقدار صفر نشان نمی‌دهیم و اگر هیچ فیش تفصیلی‌ای نباشد ستون‌های مبلغ حذف می‌شوند
+  const hasAmounts = payslips.some((p) => !p.isImage)
+  const hasImages = payslips.some((p) => p.isImage)
+
+  const columns = useMemo<ColumnDef<PayrollItemData>[]>(() => {
+    const dash = <span className="text-muted-foreground">—</span>
+
+    const amountColumns: ColumnDef<PayrollItemData>[] = [
       {
         accessorKey: 'totalIncome',
         id: 'totalIncome',
         header: ({ column }) => <DataGridColumnHeader title="کل دریافتی" visibility column={column} />,
-        cell: ({ row }) => (
-          <div className="text-sm">{formatCurrency(row.original.totalIncome)}</div>
-        ),
+        cell: ({ row }) =>
+          row.original.isImage ? dash : (
+            <div className="text-sm">{formatCurrency(row.original.totalIncome)}</div>
+          ),
         size: 160,
         meta: { headerTitle: 'کل دریافتی', skeleton: <Skeleton className="h-4 w-28" /> },
         enableSorting: true,
@@ -117,11 +109,12 @@ export default function MyPayslipsPage() {
         accessorKey: 'totalDeductions',
         id: 'totalDeductions',
         header: ({ column }) => <DataGridColumnHeader title="کل کسورات" visibility column={column} />,
-        cell: ({ row }) => (
-          <div className="text-sm text-destructive">
-            {formatCurrency(row.original.totalDeductions)}
-          </div>
-        ),
+        cell: ({ row }) =>
+          row.original.isImage ? dash : (
+            <div className="text-sm text-destructive">
+              {formatCurrency(row.original.totalDeductions)}
+            </div>
+          ),
         size: 160,
         meta: { headerTitle: 'کل کسورات', skeleton: <Skeleton className="h-4 w-28" /> },
         enableSorting: true,
@@ -130,15 +123,60 @@ export default function MyPayslipsPage() {
         accessorKey: 'netPay',
         id: 'netPay',
         header: ({ column }) => <DataGridColumnHeader title="خالص پرداختی" visibility column={column} />,
-        cell: ({ row }) => (
-          <Badge variant="success" appearance="light" size="sm">
-            {formatCurrency(row.original.netPay)}
-          </Badge>
-        ),
+        cell: ({ row }) =>
+          row.original.isImage ? dash : (
+            <Badge variant="success" appearance="light" size="sm">
+              {formatCurrency(row.original.netPay)}
+            </Badge>
+          ),
         size: 160,
         meta: { headerTitle: 'خالص پرداختی', skeleton: <Skeleton className="h-6 w-28" /> },
         enableSorting: true,
       },
+    ]
+
+    const typeColumn: ColumnDef<PayrollItemData> = {
+      id: 'type',
+      header: () => <span className="text-sm font-normal">نوع فیش</span>,
+      cell: ({ row }) => {
+        if (!row.original.isImage) {
+          return (
+            <Badge variant="primary" appearance="light" size="sm">
+              فیش تفصیلی
+            </Badge>
+          )
+        }
+        return row.original.hasImage ? (
+          <Badge variant="info" appearance="light" size="sm">
+            تصویر فیش حقوقی
+          </Badge>
+        ) : (
+          <Badge variant="warning" appearance="light" size="sm">
+            در انتظار بارگذاری
+          </Badge>
+        )
+      },
+      size: 170,
+      meta: { headerTitle: 'نوع فیش', skeleton: <Skeleton className="h-6 w-24" /> },
+      enableSorting: false,
+    }
+
+    return [
+      {
+        accessorKey: 'month',
+        id: 'month',
+        header: ({ column }) => <DataGridColumnHeader title="ماه" visibility column={column} />,
+        cell: ({ row }) => (
+          <div className="font-medium text-sm">
+            {monthName(row.original.month)} {row.original.year}
+          </div>
+        ),
+        size: 180,
+        meta: { headerTitle: 'ماه', skeleton: <Skeleton className="h-4 w-24" /> },
+        enableSorting: true,
+      },
+      ...(hasImages ? [typeColumn] : []),
+      ...(hasAmounts ? amountColumns : []),
       {
         accessorKey: 'createdAt',
         id: 'createdAt',
@@ -163,15 +201,14 @@ export default function MyPayslipsPage() {
               router.push(`/portal/payslips/${row.original.id}`)
             }}
           >
-            مشاهده
+            مشاهده فیش
           </Button>
         ),
         size: 120,
         enableSorting: false,
       },
-    ],
-    []
-  )
+    ]
+  }, [hasAmounts, hasImages])
 
   const table = useReactTable({
     columns,

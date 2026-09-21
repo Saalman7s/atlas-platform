@@ -2,15 +2,12 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { Container } from '@atlas/ui'
 import { Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { Button, Input, Card, CardHeader, CardTitle, CardContent, Badge, Separator, Skeleton } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
-
-const MONTH_NAMES = [
-  'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-  'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
-]
+import { monthName } from '@/lib/payslip'
 
 function formatNumber(n: number) {
   return new Intl.NumberFormat('fa-IR').format(Math.round(n))
@@ -18,6 +15,7 @@ function formatNumber(n: number) {
 
 interface PayrollItemData {
   id: string
+  imageUrl?: string | null
   workDays: number
   workDaysPercent: number
   vacationDays: number
@@ -76,6 +74,7 @@ interface PayrollItemData {
     year: number
     workDays: number
     status: string
+    importMethod: 'excel' | 'image'
   }
 }
 
@@ -100,7 +99,35 @@ interface PersonnelData {
 
 function PayrollCard({ item }: { item: PayrollItemData }) {
   const [expanded, setExpanded] = useState(false)
-  const month = MONTH_NAMES[item.monthlyPayroll.month - 1] ?? `ماه ${item.monthlyPayroll.month}`
+  const month = monthName(item.monthlyPayroll.month) || `ماه ${item.monthlyPayroll.month}`
+
+  // فیش تصویری مبلغ ثبت‌شده ندارد؛ به‌جای صفرها فقط وضعیت فایل و لینک مشاهده نمایش داده می‌شود
+  if (item.monthlyPayroll.importMethod === 'image') {
+    return (
+      <Card className="shadow-none">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex items-center justify-center size-10 rounded-lg bg-primary/10 shrink-0">
+              <KeenIcon icon="calendar" className="text-primary" />
+            </div>
+            <div className="font-semibold text-base">
+              {month} {item.monthlyPayroll.year}
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            {item.imageUrl ? (
+              <Badge variant="info" appearance="light" size="sm">تصویر فیش حقوقی</Badge>
+            ) : (
+              <Badge variant="warning" appearance="light" size="sm">بارگذاری نشده</Badge>
+            )}
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/dashboard/payroll-items/${item.id}`}>مشاهده فیش</Link>
+            </Button>
+          </div>
+        </div>
+      </Card>
+    )
+  }
 
   return (
     <Card className="shadow-none">
