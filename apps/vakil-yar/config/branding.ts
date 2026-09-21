@@ -11,8 +11,8 @@ export const branding = {
     'مدیریت پرونده، تقویم جلسات، امور مالی و رزومه‌ی حرفه‌ای وکلا و مؤسسات حقوقی',
   logo: process.env.NEXT_PUBLIC_BRAND_LOGO || '/media/app/logo.svg',
   logoDark: process.env.NEXT_PUBLIC_BRAND_LOGO_DARK || '/media/app/logo-dark.svg',
-  domain: process.env.NEXT_PUBLIC_BRAND_DOMAIN || 'vakalatkhaneh.ir',
-  siteUrl: process.env.NEXT_PUBLIC_SITE_URL || 'https://vakalatkhaneh.ir',
+  domain: process.env.NEXT_PUBLIC_BRAND_DOMAIN || 'vekalat-khaneh.ir',
+  siteUrl: process.env.NEXT_PUBLIC_SITE_URL || 'https://vekalat-khaneh.ir',
   supportPhone: process.env.NEXT_PUBLIC_BRAND_SUPPORT_PHONE || '۰۵۱-۳۷۶۰۰۰۰۰',
   /** کلید ذخیره‌سازی تنظیمات در localStorage — با نام برند عوض نمی‌شود */
   storageKey: 'vakil-yar-settings',
