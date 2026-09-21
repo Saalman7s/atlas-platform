@@ -30,9 +30,24 @@ set -euo pipefail
 
 PROJECT_DIR="${ATLAS_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 # ⚠️ ۱۴۰۵/۰۶/۱۲: میزبان جابه‌جا شد. `etebar-onprem` (192.168.100.70) دیگر جواب نمی‌دهد؛
-# سرور روی `etebar-tavonigas` (10.0.1.1، هاست‌نیم server01-tavonigas) است. با متغیر
-# محیطی قابل تغییر است تا اگر دوباره جابه‌جا شد لازم نباشد اسکریپت عوض شود.
-SSH_HOST="${ATLAS_ONPREM_SSH_HOST:-etebar-tavonigas}"
+# سرور روی 10.0.1.1 (هاست‌نیم server01-tavonigas) است.
+# ⚠️ ۱۴۰۵/۰۶/۳۰: نام `etebar-tavonigas` در `~/.ssh/config` هیچ‌وقت وجود نداشت (alias‌های واقعی
+# `tavonigas-remote` و `tavonigas-local` هستند)، پس هر اجرا بی‌صدا روی اولین ssh شکست می‌خورد.
+# به‌جای یک نام ثابت، اولین alias قابل‌اتصال انتخاب می‌شود؛ `ATLAS_ONPREM_SSH_HOST` همه را override می‌کند.
+SSH_HOST="${ATLAS_ONPREM_SSH_HOST:-}"
+if [ -z "$SSH_HOST" ]; then
+  for candidate in tavonigas-remote tavonigas-local etebar-tavonigas; do
+    if ssh -o BatchMode=yes -o ConnectTimeout=5 "$candidate" true 2>/dev/null; then
+      SSH_HOST="$candidate"; break
+    fi
+  done
+  [ -n "$SSH_HOST" ] || {
+    echo "❌ هیچ‌کدام از alias‌های ssh سرور تعاونی جواب ندادند (tavonigas-remote / tavonigas-local)."
+    echo "   تونل WireGuard را چک کنید یا ATLAS_ONPREM_SSH_HOST را دستی بدهید."
+    exit 1
+  }
+  echo "🔗 میزبان ssh: $SSH_HOST"
+fi
 REMOTE_DIR="/home/atlas/projects/atlas-platform"
 
 # ایمیج پایه و رجیستری npm، **از دید سرور**: nexus لپ‌تاپ آن‌جا نیست و Docker Hub
