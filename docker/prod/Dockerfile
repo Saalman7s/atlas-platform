@@ -38,6 +38,21 @@ ARG NEXT_PUBLIC_API_BASE_URL
 # (docker/docker-bake.hcl's aatilis-panel target sets this build-arg; other
 # apps just get an empty/unused env var).
 ARG NEXT_PUBLIC_PANEL_BASE_DOMAIN
+# Cap the V8 heap during `next build` on hosts that cannot afford Node's default.
+# Empty (the default) leaves NODE_OPTIONS alone, so nothing changes for builds on
+# the laptop or the tavonigas server. The pve1 node has 16GB with 8 of them held
+# by a VM and zero swap, and a build that OOMs there does not just fail — the
+# kernel picks the biggest process on the box, which is ERPNext, not us.
+ARG NODE_BUILD_MEMORY_MB=
+ENV NODE_OPTIONS=${NODE_BUILD_MEMORY_MB:+--max-old-space-size=${NODE_BUILD_MEMORY_MB}}
+# Build native addons against the headers already inside the image instead of
+# downloading them. better-sqlite3 has no prebuilt binary for this platform, so
+# node-gyp compiles it and, by default, fetches node-vXX-headers.tar.gz from
+# nodejs.org — which the pve1 box cannot reach (connection refused, same as
+# Docker Hub and npmjs). The node images ship the headers under /usr/local, so
+# pointing node-gyp at them removes the download for every builder, not just
+# that one.
+ENV npm_config_nodedir=/usr/local
 WORKDIR /app
 
 RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
@@ -71,7 +86,11 @@ COPY docker/.npmrc .npmrc
 # مقدار داخل فایل می‌رود. این دقیقاً دو بار build را شکست: یک بار وقتی .npmrc روی
 # npmjs.org بود و شبکه EAI_AGAIN می‌داد، و یک بار وقتی روی nexus لپ‌تاپ بود و build
 # روی سرور تعاونی اجرا می‌شد (که host.docker.internal آن‌جا nexus ندارد).
-RUN sed -i "s|^registry=.*|registry=${NPM_REGISTRY}|" .npmrc
+# nodedir در .npmrc و نه فقط ENV: pnpm اسکریپت‌های نصب را با کانفیگ خودش اجرا می‌کند و
+# `npm_config_nodedir` محیطی را نادیده می‌گیرد — با ENV تنها، node-gyp باز هم سراغ
+# nodejs.org رفت. از .npmrc خوانده می‌شود و better-sqlite3 با هدرهای داخل ایمیج ساخته می‌شود.
+RUN sed -i "s|^registry=.*|registry=${NPM_REGISTRY}|" .npmrc && \
+    printf '\nnodedir=/usr/local\n' >> .npmrc
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     --mount=type=cache,id=node-gyp-cache,target=/root/.cache/node-gyp \
     --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
@@ -97,7 +116,11 @@ COPY docker/.npmrc .npmrc
 # مقدار داخل فایل می‌رود. این دقیقاً دو بار build را شکست: یک بار وقتی .npmrc روی
 # npmjs.org بود و شبکه EAI_AGAIN می‌داد، و یک بار وقتی روی nexus لپ‌تاپ بود و build
 # روی سرور تعاونی اجرا می‌شد (که host.docker.internal آن‌جا nexus ندارد).
-RUN sed -i "s|^registry=.*|registry=${NPM_REGISTRY}|" .npmrc
+# nodedir در .npmrc و نه فقط ENV: pnpm اسکریپت‌های نصب را با کانفیگ خودش اجرا می‌کند و
+# `npm_config_nodedir` محیطی را نادیده می‌گیرد — با ENV تنها، node-gyp باز هم سراغ
+# nodejs.org رفت. از .npmrc خوانده می‌شود و better-sqlite3 با هدرهای داخل ایمیج ساخته می‌شود.
+RUN sed -i "s|^registry=.*|registry=${NPM_REGISTRY}|" .npmrc && \
+    printf '\nnodedir=/usr/local\n' >> .npmrc
 
 # Clean any existing .next directories to prevent cache pollution
 RUN find apps -name '.next' -type d -exec rm -rf {} + || true
@@ -151,6 +174,17 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 ENV APP_NAME=${APP_NAME}
+
+# Debian mirror host, for builders that cannot reach deb.debian.org — the pve1 box
+# gets connection refused on it, the same way it does on Docker Hub. Empty (the
+# default) leaves the image's own sources alone, so the laptop and the tavonigas
+# server are unaffected. Bookworm keeps its sources in deb822 format under
+# sources.list.d/, not in sources.list, so both are rewritten.
+ARG APT_MIRROR=
+RUN if [ -n "${APT_MIRROR}" ]; then \
+      sed -i "s|http://deb.debian.org|${APT_MIRROR}|g" \
+        /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list 2>/dev/null || true; \
+    fi
 
 # openssl provides libssl3/libcrypto3 required by the Prisma query engine
 RUN apt-get update && apt-get install -y --no-install-recommends \
