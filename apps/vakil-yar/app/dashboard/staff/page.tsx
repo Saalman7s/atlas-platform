@@ -1,5 +1,5 @@
 import { PageShell } from '@atlas/ui'
-import { requireAuth, requireTenant, requireCapability } from '@/lib/current-user'
+import { requireAuth, requireTenantPage, requireCapability } from '@/lib/current-user'
 import { listStaff } from '@/lib/staff/staff-service'
 import { planModel } from '@/lib/auth/capabilities'
 import { StaffPanel } from './components/staff-panel'
@@ -8,7 +8,7 @@ export const metadata = { title: 'کارکنان و دسترسی‌ها' }
 
 export default async function StaffPage() {
   await requireAuth()
-  const { user, tenantId } = await requireTenant()
+  const { user, tenantId } = await requireTenantPage()
   await requireCapability('staff.manage')
 
   const staff = await listStaff(user, tenantId)

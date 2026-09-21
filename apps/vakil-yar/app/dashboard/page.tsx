@@ -69,7 +69,11 @@ export default async function DashboardPage() {
       {/* نمای کلی: KPI، برنامه‌ی امروز، پیشرفت اقدامات و رویدادهای پیش‌رو */}
       {user.roleKey && <DashboardOverview />}
 
-      {widgets.length > 0 && (
+      {/* ویجت‌های ماژول همه tenant-scoped هستند و به صفحه‌های تنانتی لینک می‌دهند، پس
+          برای کاربر بدون نقش تنانتی (PlatformAdmin) رندر نمی‌شوند — وگرنه او را به
+          صفحه‌ای می‌فرستند که `requireTenantPage()` می‌بندد. همان گیتی که خط بالا
+          برای DashboardOverview دارد. کارت‌های مدیریت پلتفرم جدا و صریح رندر می‌شوند. */}
+      {user.roleKey && widgets.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {widgets.map((widget) => (
             <widget.Component key={widget.id} />

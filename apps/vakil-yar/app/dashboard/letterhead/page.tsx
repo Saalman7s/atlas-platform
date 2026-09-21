@@ -1,5 +1,5 @@
 import { Container, Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
-import { requireAuth, requireTenant, can } from '@/lib/current-user'
+import { requireAuth, requireTenantPage, can } from '@/lib/current-user'
 import { getLetterheadContext } from '@/lib/letterhead/letterhead-service'
 import { LetterheadPanel } from './components/letterhead-panel'
 
@@ -7,7 +7,7 @@ export const metadata = { title: 'سربرگ و مهر' }
 
 export default async function LetterheadPage() {
   await requireAuth()
-  const { user, tenantId } = await requireTenant()
+  const { user, tenantId } = await requireTenantPage()
 
   const [context, canUploadCustom] = await Promise.all([
     getLetterheadContext(user, tenantId),

@@ -6,13 +6,14 @@ import { requireAuth, can } from '@/lib/current-user'
 import { getOrCreateDraftProfile } from '@/lib/resume/profile-service'
 import { listPostsForProfile } from '@/lib/content/post-service'
 import { PostList } from './components/post-list'
+import { forbidden } from 'next/navigation'
 
 export const metadata = { title: 'مقالات من' }
 
 export default async function ContentListPage() {
   const user = await requireAuth()
   // الگو از app/dashboard/clients/page.tsx: گیت ماژول با can()، نه شرط دستی روی roleKey.
-  if (!(await can(user, 'content.publish'))) throw new Error('FORBIDDEN')
+  if (!(await can(user, 'content.publish'))) forbidden()
 
   const profile = await getOrCreateDraftProfile(user.id, user.name)
   const posts = await listPostsForProfile(profile.id)

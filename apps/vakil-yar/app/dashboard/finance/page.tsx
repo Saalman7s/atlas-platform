@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 import { PageShell } from '@atlas/ui'
-import { requireAuth, requireTenant } from '@/lib/current-user'
+import { requireAuth, requireTenantPage } from '@/lib/current-user'
 import { getFinanceScope, listOfficeMembers, listTransactions } from '@/lib/finance/finance-service'
 import { listClientsForTenant } from '@/lib/case/client-service'
 import { FinancePanel } from './components/finance-panel'
@@ -9,7 +9,7 @@ export const metadata = { title: 'حساب مالی' }
 
 export default async function FinancePage() {
   await requireAuth()
-  const { user, tenantId } = await requireTenant()
+  const { user, tenantId } = await requireTenantPage()
 
   // بدون finance.simple.manage و بدون accounting.integrated.manage (مثلاً کارآموز پایه)
   // این صفحه اصلاً معنا ندارد — نه شرط دستی روی roleKey، از can() داخل سرویس.

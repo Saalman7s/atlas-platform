@@ -23,6 +23,13 @@ const nextConfig: NextConfig = {
     '@atlas/ui', '@atlas/print', '@atlas/persian-date', '@atlas/s3', '@atlas/sms', '@atlas/scheduler',
     '@atlas/entitlements'
   ],
+  experimental: {
+    // `forbidden()` و `unauthorized()` پشت این فلگ‌اند. لازمشان داریم چون React در
+    // production پیام خطای Server Component را حذف می‌کند و فقط یک digest می‌دهد —
+    // پس یک error.tsx نمی‌تواند «نداشتن دسترسی» را از «خطای واقعی سرور» تشخیص دهد.
+    // بدون این، هر گیت دسترسی به کاربر «A server error occurred» نشان می‌داد.
+    authInterrupts: true,
+  },
   turbopack: {
     // بدون این، Turbopack وقتی این اپ داخل یک git worktree اجرا می‌شود چون هم worktree و هم
     // چک‌اوت اصلی pnpm-lock.yaml دارند، به‌اشتباه چک‌اوت اصلی را به‌عنوان workspace root انتخاب

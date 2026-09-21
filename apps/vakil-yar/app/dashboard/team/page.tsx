@@ -1,12 +1,12 @@
 // تعریف کارآموز + لیست تیم — بخشی از «ردپای» ماژول lib/modules/case (رجوع به MODULES.md).
-import { requireAuth, requireTenant, requireCapability } from '@/lib/current-user'
+import { requireAuth, requireTenantPage, requireCapability } from '@/lib/current-user'
 import { Container, Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { listTrainees } from '@/lib/team/team-service'
 import { TeamPanel } from './components/team-panel'
 
 export default async function TeamPage() {
   await requireAuth()
-  const { user, tenantId } = await requireTenant()
+  const { user, tenantId } = await requireTenantPage()
   await requireCapability('trainee.manage')
 
   const trainees = await listTrainees(user, tenantId)

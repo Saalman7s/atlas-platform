@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 import { Container, Toolbar, ToolbarHeading, ToolbarActions, ToolbarTitle, Badge } from '@atlas/ui'
-import { requireAuth, requireTenant, can } from '@/lib/current-user'
+import { requireAuth, requireTenantPage, can } from '@/lib/current-user'
 import { getCaseDetail } from '@/lib/case/case-service'
 import { caseStatusBadgeVariant, caseStatusLabels, caseTypeLabels } from '@/lib/case/labels'
 import { CaseSessionsPanel } from './components/case-sessions-panel'
@@ -9,7 +9,7 @@ import { CaseEditPanel } from './components/case-edit-panel'
 
 export default async function CaseDetailPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAuth()
-  const { user, tenantId } = await requireTenant()
+  const { user, tenantId } = await requireTenantPage()
   const { id } = await params
 
   const [record, canFinance] = await Promise.all([
