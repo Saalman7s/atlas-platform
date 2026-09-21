@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation'
+import { notFound, forbidden } from 'next/navigation'
 import { Container, Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { requireAuth, can } from '@/lib/current-user'
 import { getOrCreateDraftProfile } from '@/lib/resume/profile-service'
@@ -9,7 +9,7 @@ export const metadata = { title: 'ویرایش مقاله' }
 
 export default async function EditContentPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireAuth()
-  if (!(await can(user, 'content.publish'))) throw new Error('FORBIDDEN')
+  if (!(await can(user, 'content.publish'))) forbidden()
 
   const { id } = await params
   const profile = await getOrCreateDraftProfile(user.id, user.name)

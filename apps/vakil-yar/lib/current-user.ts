@@ -1,5 +1,5 @@
 import { getServerSession } from 'next-auth/next'
-import { redirect } from 'next/navigation'
+import { forbidden, redirect } from 'next/navigation'
 import { hasCapability } from '@atlas/entitlements'
 import { authOptions } from '@/lib/auth'
 import { db, RoleKey } from '@/lib/db'
@@ -88,4 +88,41 @@ export async function requireTenant(): Promise<{ user: CurrentUser; tenantId: st
   const user = await requireAuth()
   if (!user.tenantId) throw new Error('FORBIDDEN') // PlatformAdmin عضو هیچ Tenantی نیست
   return { user, tenantId: user.tenantId }
+}
+
+/* ── نسخه‌های مخصوص صفحه ─────────────────────────────────────────────────────
+ *
+ * دو خانواده‌ی گیت داریم و عمداً از هم جدا هستند:
+ *
+ *   • `requireTenant`/`requireCapability` بالا **برای Route Handlerها**ست و
+ *     `FORBIDDEN` پرت می‌کند، چون هر route آن را می‌گیرد و ۴۰۳ برمی‌گرداند.
+ *   • نسخه‌های `...Page` زیر **برای Server Componentهای صفحه**اند و `forbidden()`
+ *     صدا می‌زنند تا `app/forbidden.tsx` رندر شود.
+ *
+ * چرا صفحه نمی‌تواند از همان نسخه‌ی پرت‌کننده استفاده کند: React در production پیام
+ * خطای Server Component را حذف می‌کند و فقط یک digest می‌دهد، پس هیچ `error.tsx`ای
+ * نمی‌تواند «نداشتن دسترسی» را از «خطای واقعی سرور» تشخیص دهد و کاربر
+ * «A server error occurred» می‌گیرد — همان چیزی که روی تولید در /dashboard/cases
+ * دیده شد (digest 2055084123). `forbidden()` مرز جداگانه دارد و به پیام وابسته نیست.
+ *
+ * ⚠️ `forbidden()` فقط در صفحه/لایه کار می‌کند، نه در Route Handler. این دو را
+ *    جابه‌جا نکن.
+ */
+
+/** برای صفحه‌ها — کاربر بدون Tenant (مثلاً PlatformAdmin) صفحه‌ی «دسترسی ندارید» می‌بیند */
+export async function requireTenantPage(): Promise<{ user: CurrentUser; tenantId: string }> {
+  const user = await requireAuth()
+  if (!user.tenantId) forbidden()
+  return { user, tenantId: user.tenantId }
+}
+
+/** برای صفحه‌ها — نبودِ هر یک از قابلیت‌های داده‌شده صفحه‌ی «دسترسی ندارید» می‌دهد */
+export async function requireAnyCapabilityPage(
+  capabilities: Capability[],
+): Promise<CurrentUser> {
+  const user = await requireAuth()
+  for (const capability of capabilities) {
+    if (await can(user, capability)) return user
+  }
+  forbidden()
 }

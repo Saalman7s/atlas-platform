@@ -2,12 +2,13 @@ import { Container, Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { requireAuth, can } from '@/lib/current-user'
 import { getOrCreateDraftProfile } from '@/lib/resume/profile-service'
 import { PostEditor } from '../components/post-editor'
+import { forbidden } from 'next/navigation'
 
 export const metadata = { title: 'مقاله‌ی جدید' }
 
 export default async function NewContentPage() {
   const user = await requireAuth()
-  if (!(await can(user, 'content.publish'))) throw new Error('FORBIDDEN')
+  if (!(await can(user, 'content.publish'))) forbidden()
 
   const profile = await getOrCreateDraftProfile(user.id, user.name)
 

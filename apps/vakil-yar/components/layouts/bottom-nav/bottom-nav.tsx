@@ -24,6 +24,7 @@ import { KeenIcon, Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } fro
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { cn } from '@/lib/utils'
 import { SidebarMenu } from '../sidebar/sidebar-menu'
+import { canSeeMenuItem } from '@/config/menu'
 
 interface NavItem {
   key: string
@@ -63,13 +64,9 @@ export function BottomNav() {
   const { user } = useCurrentUser()
   const [isMoreOpen, setIsMoreOpen] = useState(false)
 
-  // کپی عیناً از sidebar-menu.tsx خط ۸۸-۹۲ — can() سرور/async است و برای STAFF به
-  // دیتابیس می‌زند؛ این‌جا کامپوننت کلاینت است، پس روی user.capabilities (از سشن،
-  // lib/auth.ts هنگام لاگین محاسبه‌شده) چک همگام انجام می‌شود.
-  const canSeeItem = (item: NavItem): boolean => {
-    if (item.permissions?.length && !item.permissions.some((p) => user?.capabilities?.includes(p))) return false
-    return true
-  }
+  // همان منبع یگانه‌ای که سایدبار می‌خواند — config/menu.ts. پیش از این این تابع
+  // «کپی عیناً» بود و قاعده‌ی PlatformAdmin باید دو جا اضافه می‌شد.
+  const canSeeItem = (item: NavItem): boolean => canSeeMenuItem(item, user)
 
   // «/dashboard» را عمداً exact-match نگه می‌داریم، نه prefix — وگرنه چون همه‌ی
   // مسیرهای داشبورد با همین رشته شروع می‌شوند، آیتم «داشبورد» همیشه هم‌زمان با آیتم

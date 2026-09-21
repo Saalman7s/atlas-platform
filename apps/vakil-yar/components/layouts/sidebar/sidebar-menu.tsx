@@ -4,7 +4,7 @@
 import { JSX, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { sidebarMenu, MenuItem } from '@/config/menu'
+import { sidebarMenu, MenuItem, canSeeMenuItem } from '@/config/menu'
 import type { ModuleMenuItem } from '@/lib/modules/types'
 import { getModuleMenuItems } from '@/lib/modules/registry'
 import { useCurrentUser } from '@/hooks/use-current-user'
@@ -83,13 +83,9 @@ export function SidebarMenu() {
     indicator: '',
   }
 
-  // can() سرور/async است (برای STAFF به دیتابیس می‌زند) — اینجا کامپوننت کلاینت است، پس روی
-  // user.capabilities (از سشن، در lib/auth.ts محاسبه‌شده) چک همگام انجام می‌شود، نه can().
-  const canSeeItem = (item: MenuItem): boolean => {
-    if (item.roles?.length && !item.roles.includes(user?.roleKey ?? '')) return false
-    if (item.permissions?.length && !item.permissions.some((p) => user?.capabilities?.includes(p))) return false
-    return true
-  }
+  // منطق دیدپذیری در config/menu.ts است، نه این‌جا — نوار پایین موبایل هم همان را
+  // می‌خواند. رجوع به کامنت `canSeeMenuItem` برای اینکه چرا همگام است.
+  const canSeeItem = (item: MenuItem): boolean => canSeeMenuItem(item, user)
 
   const filterByRole = (items: MenuItem[]): MenuItem[] => items.filter(canSeeItem)
 

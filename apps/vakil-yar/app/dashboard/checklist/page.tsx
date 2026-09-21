@@ -2,17 +2,18 @@
 // فقط دیدپذیری صفحه را می‌گیرد و داده‌ی اولیه را برای کامپوننت کلاینت آماده می‌کند
 // (الگو دقیقاً از app/dashboard/cases/page.tsx کپی شده).
 import { PageShell } from '@atlas/ui'
-import { requireAuth, requireTenant, can } from '@/lib/current-user'
+import { requireAuth, requireTenantPage, can } from '@/lib/current-user'
 import { listAssignedChecklist, listPersonalChecklist } from '@/lib/checklist/checklist-service'
 import { listCasesForUser } from '@/lib/case/case-service'
 import { listTrainees } from '@/lib/team/team-service'
 import { ChecklistPanel } from './components/checklist-panel'
+import { forbidden } from 'next/navigation'
 
 export const metadata = { title: 'چک‌لیست اقدامات' }
 
 export default async function ChecklistPage() {
   await requireAuth()
-  const { user, tenantId } = await requireTenant()
+  const { user, tenantId } = await requireTenantPage()
 
   // این صفحه دو مخاطب دارد: سرپرست (task.manage) و کارآموز (checklist.manage). کسی که
   // هیچ‌کدام را ندارد (وکیل مستقل، سرپرست پایه) اصلاً نباید وارد شود — همان الگوی
@@ -25,7 +26,7 @@ export default async function ChecklistPage() {
     can(user, 'task.manage'),
     can(user, 'checklist.manage'),
   ])
-  if (!canManageTasks && !canManageChecklist) throw new Error('FORBIDDEN')
+  if (!canManageTasks && !canManageChecklist) forbidden()
 
   const [assigned, personal, cases, trainees] = await Promise.all([
     listAssignedChecklist(user, tenantId),

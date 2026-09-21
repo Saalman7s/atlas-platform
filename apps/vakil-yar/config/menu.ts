@@ -20,6 +20,42 @@ export interface MenuItem {
   expectedSprint?: string | number
 }
 
+/** حداقلِ چیزی که برای تصمیم دیدپذیری لازم است — سشن، ماژول و نوار پایین همه همین را دارند */
+export interface MenuVisibilityUser {
+  roleKey?: string | null
+  capabilities?: string[] | null
+}
+
+/** شکل مشترک هر آیتم قابل‌گیت‌شدن — MenuItem، ModuleMenuItem و NavItem نوار پایین */
+export interface GateableItem {
+  path?: string
+  roles?: string[]
+  permissions?: string[]
+}
+
+/**
+ * دیدپذیری یک آیتم منو. **منبع یگانه** — پیش از این این منطق عیناً در
+ * `sidebar-menu.tsx` و `bottom-nav.tsx` کپی شده بود (کامنت خودشان هم می‌گفت «کپی
+ * عیناً از...»)، و نتیجه‌اش این شد که وقتی قاعده‌ی PlatformAdmin لازم شد باید دو جا
+ * عوض می‌شد.
+ *
+ * ⚠️ همگام است و `can()` صدا نمی‌زند: `can()` برای STAFF به دیتابیس می‌زند و این
+ * تابع در کامپوننت کلاینت اجرا می‌شود. مجموعه‌ی قابلیت‌ها هنگام ورود در سشن کش شده
+ * (تصمیم S1-G برای مرز کلاینت/سرور).
+ */
+export function canSeeMenuItem(item: GateableItem, user: MenuVisibilityUser | null | undefined): boolean {
+  // کاربر بدون نقش تنانتی عضو هیچ مؤسسه‌ای نیست — یعنی PlatformAdmin. کل داشبورد
+  // tenant-scoped است و `requireTenantPage()` برایش صفحه‌ی «دسترسی ندارید» می‌دهد،
+  // پس نشان‌دادن این آیتم‌ها فقط او را به دیوار هدایت می‌کند. `/dashboard` خودش
+  // استثناست چون کارت‌های مدیریت پلتفرم را همان‌جا رندر می‌کند.
+  // (علامتی که این را لو داد: مدیر سامانه روی تولید با /dashboard/cases خطای سرور گرفت.)
+  if (!user?.roleKey && item.path !== '/dashboard') return false
+
+  if (item.roles?.length && !item.roles.includes(user?.roleKey ?? '')) return false
+  if (item.permissions?.length && !item.permissions.some((p) => user?.capabilities?.includes(p))) return false
+  return true
+}
+
 /**
  * بخش‌های منو. ماژول‌ها (lib/modules/*) آیتم‌هایشان را با فیلد `section` به همین
  * بخش‌ها تزریق می‌کنند — هیچ ماژولی این فایل را ویرایش نمی‌کند.
