@@ -63,6 +63,16 @@
 | ویرایش از اوبسیدین روی گوشی | UI خود محصول روی موبایل (ت۷). **این تنها چیزی است که واقعاً از دست می‌رود** و باید قبول شود |
 | «قفل فناوری ایجاد نمی‌شود» | صادرات کامل محیط کاری به مارک‌داون + PDF، **قابلیت درجه‌یک**، نه یک دکمهٔ فرعی |
 
+### ۱.۳.۵ یک ادعای نادرست در سند استخراج — قبل از اسکیما بخوانید
+
+`notes/data-model-extraction.md` §۳ می‌گوید مقادیر `PlatformRole` باید **زیرمجموعهٔ**
+`AtlasRole` بمانند. ✅ راستی‌آزمایی شد: **این ادعا غلط است.**
+`packages/core/auth/lib/types.ts` شش مقدار دارد (`SUPER_ADMIN`, `ADMIN`, `OPERATOR`,
+`SUPPLIER`, `ORGANIZATION_ADMIN`, `PERSONNEL`) و `SUPPORT` در آن **نیست** — ولی
+`packages/core/database/prisma/vakil-yar/schema.prisma:79` از قبل `SUPPORT` را دارد و
+کار می‌کند. پس نگه‌داشتن `SUPPORT` درست است و آن قید وجود ندارد.
+**در اسکیما کامنت بگذارید**، وگرنه نشست بعدی آن را «درست» می‌کند و دسترسی می‌شکند.
+
 ### ۱.۴ سه تصحیح به بریف — مخزن نمونه حرف بریف را تأیید نمی‌کند
 
 بریف §۷ سه ادعا دربارهٔ `aatilis_ops` دارد که راستی‌آزمایی نشدند. این‌ها روی برنامهٔ
@@ -162,7 +172,7 @@
 | **B — اسکلت اپ** | `apps/smart-org/**` به‌جز `prisma/` و مسیرهای C · **کل `docker-compose.dev.yml`** · خط `dev:smart-org` در `package.json` ریشه · ردیف `.claude/launch.json` | اسکیما |
 | **C — برش عمودی سرنخ** | فقط `apps/smart-org/app/dashboard/<feature>/**` و `apps/smart-org/app/api/<feature>/**` | `package.json` اپ — هر dependency از B درخواست می‌شود |
 | **D — مدل محیط کاری در هسته** (ت۱۳) | `packages/core/ui/components/layouts/workspace-switcher/**` · خطوط مربوطه در `packages/core/ui/index.ts` · قطعات مشترک عضویت/نقش در `packages/core/**` | `apps/**` |
-| **E — ai-hub** (ت۵) | `apps/ai-print/**` · `packages/core/database/prisma/ai-print/**` | `docker-compose.dev.yml` — از B درخواست می‌شود |
+| **E — ai-hub** (ت۵) | `apps/ai-print/**` · **`services/ai-print-api/**`** · `packages/core/database/prisma/ai-print/**` | `docker-compose.dev.yml` — از B درخواست می‌شود |
 
 **هم‌پوشانی‌هایی که عمداً حذف شدند:** `docker-compose.dev.yml` کلاً مال B است (E پیام می‌دهد)؛
 `packages/core/database/package.json` کلاً مال A است. دو نشست روی یک فایل یعنی در واقع یک کارت‌اند.
@@ -170,6 +180,10 @@
 ### تعریف «تمام شد» برای فاز ۰ — سه‌تایی، نه کمتر
 
 ۱. `docker compose -f docker-compose.dev.yml up -d smart-org` کانتینر **سالم** بالا بیاورد.
+   ⚠️ **راستی‌آزمایی شد که امروز این قابل مشاهده نیست:** در `docker-compose.dev.yml`
+   فقط `core`، `db`، `redis`، `minio` و `wordpress-db` بلاک `healthcheck` دارند —
+   **هیچ سرویس اپی ندارد.** پس «سالم» بدون افزودن healthcheck یک ادعاست نه یک چک.
+   کارت ۵ آن را روی `/api/health` اضافه می‌کند.
 ۲. `/api/health` کد ۲۰۰ بدهد **و** با کاربر seed شده واقعاً **از مرورگر** لاگین شود.
 ۳. برش عمودی نشست C واقعاً کار کند (ساخت/ویرایش/حذف روی دادهٔ واقعی).
 
@@ -208,7 +222,32 @@
 
 ## ۶.۵ کارت‌های فاز ۰
 
-⬜ بعد از بستن سؤال‌های باقی‌مانده نوشته می‌شود.
+✅ [`tasks/phase-0/PACK.md`](./tasks/phase-0/PACK.md) — **۱۱ کارت**، با جدول مالکیت،
+تست پذیرش و دامنهٔ کامیت به‌ازای هر کارت. `preflight.sh` روی آن **۶۶ از ۶۷** سبز بود؛
+تنها شکست، نبودن `apps/smart-org` است که خودِ هدف فاز ۰ است.
+
+**موج‌های موازی** (مسیرهای بدون هم‌پوشانی):
+
+| موج | کارت‌ها |
+|---|---|
+| ۱ | ۱ (لولهٔ DB) · ۴ (`@atlas/workspace`) · ۹ (اسکیمای ai-hub) |
+| ۲ | ۲ (اسکیمای هسته) |
+| ۳ | ۳ (seed) · ۵ (اسکلت) · ۱۰ (دروازه) |
+| ۴ | ۶ (سوییچر) · ۷ (قاعدهٔ رؤیت‌پذیری) · ۸ (برش سرنخ) · ۱۱ (on-prem) |
+
+**دو انحراف از تقسیم اولیهٔ من که پذیرفته شد:**
+
+- نشست E به دو کارت شکست: اسکیما (۹) و دروازه (۱۰). درست است — اسکیما در
+  `packages/core/database` است و دروازه در `services/ai-print-api`.
+- کارت ۷ اضافه شد: `lib/authz/document-scope.ts` به‌علاوهٔ یک اسکریپت چک اجرایی.
+  **نگه داشته شد.** تلهٔ ۸ (ستون `workspaceId` روی سند) گران‌ترین اشتباه ممکن این اپ
+  است، و طبق قاعدهٔ [`IMPLEMENTATION_MANAGEMENT.md`](../core/ops/IMPLEMENTATION_MANAGEMENT.md) §۷
+  هر چکی که دوباره لازم می‌شود باید اسکریپت شود، نه در transcript بماند.
+
+**و یک بلاک‌کنندهٔ کشف‌شده:** `db:migrate:ai-print` و `db:push:ai-print` در
+`packages/core/database/package.json` **وجود ندارند** (فقط `db:generate:ai-print` و
+`db:seed:ai-print` هستند). ✅ راستی‌آزمایی شد. کارت ۱ آن‌ها را اضافه می‌کند، وگرنه
+کارت ۹ بلاک می‌شد.
 
 ## ۷. پرسش‌هایی که از مخزن جواب نگرفتند
 
