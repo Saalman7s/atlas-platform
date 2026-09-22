@@ -6,7 +6,8 @@
 scripts/
 ├── deploy/    build و استقرار production
 ├── backup/    بک‌آپ/ریستور دیتابیس
-└── dev/       ابزار روزمره‌ی توسعه (dev containers)
+├── dev/       ابزار روزمره‌ی توسعه (dev containers)
+└── ops/       مدیریت نشست‌های پیاده‌سازی با agent
 ```
 
 همه از ریشه‌ی مونوریپو اجرا می‌شوند (`./scripts/<folder>/<script>.sh ...`) مگر اینکه خلاف آن گفته شده باشد.
@@ -21,6 +22,21 @@ scripts/
 | [`deploy.sh`](./deploy/deploy.sh) | ارکستراتور اصلی دیپلوی: per-app از طریق Compose profiles (`pull` → `migrate` → `up`). `./scripts/deploy/deploy.sh <etebar\|payroll\|ai-print\|ai-print-api\|mizban\|all> [pull\|migrate\|up\|all\|reset-seed]` |
 | [`clear-nginx-cache.sh`](./deploy/clear-nginx-cache.sh) | پاک کردن cache نسخه پروکسی nginx + cache سرور Next.js (فقط production) |
 | [`setup-cron.sh`](./deploy/setup-cron.sh) | نصب یک‌بارمصرف cron job روزانه برای `backup/backup-postgres.sh` روی سرور production |
+
+## ops/
+
+ابزار نشست مدیر پیاده‌سازی. همه `--project` می‌گیرند، پس از `aatilis_ops` و `shaback` هم قابل استفاده‌اند. پروتکلی که این‌ها به آن خدمت می‌کنند در
+[`docs/core/ops/IMPLEMENTATION_MANAGEMENT.md`](../docs/core/ops/IMPLEMENTATION_MANAGEMENT.md)
+است و نظارت بر نشست‌ها در
+[`docs/core/ops/SESSION_OVERSIGHT.md`](../docs/core/ops/SESSION_OVERSIGHT.md).
+
+| اسکریپت | کاربرد |
+|---|---|
+| [`session-report.sh`](./ops/session-report.sh) | وضعیت نشست‌های Claude Code این پروژه از روی transcript روی دیسک: حساب مالک، مدل، effort، تعداد نوبت، **درصد context**، هزینه. نشست مدیری که از ۵۰٪ گذشته با `⚠HANDOFF` علامت می‌خورد. پرچم‌ها: `--self`، `--manager`، `--session <id>`، `--account <prefix>`، `--accounts`، `--since <روز>`، `--all`، `--json`، `--window <n>` |
+| [`preflight.sh`](./ops/preflight.sh) | چک‌لیست پیش از واگذاری کارت ([`PROMPTS.md`](../docs/core/playbook/PROMPTS.md) §۷ به‌شکل مکانیکی): `--paths` باید وجود داشته باشد، `--new` نباید، `--export 'file:Symbol'` واقعاً export شده باشد (باربل `export *` را یک سطح دنبال می‌کند)، `--port` آزاد باشد (هم در compose هم روی هاست). خروج ۱ = کارت را واگذار نکن |
+| [`install-agents.sh`](./ops/install-agents.sh) | رُستر مشترک `impl-*` را از `.claude/agents/` این مخزن به `~/.claude/agents/` لینک می‌کند تا در نشست **هر سه مخزن** (`atlas-platform`، `aatilis_ops`، `shaback`) در دسترس باشد — یک نسخه، نه کپی در هر مخزن. `--copy`، `--status`، `--uninstall`. `impl-metronic` عمداً فقط در همین مخزن می‌ماند |
+| [`token-report.sh`](./ops/token-report.sh) | مصرف توکن واقعی از روی transcript: تفکیک هر مدل، نسبت cache-hit، و **توکن حمل‌شده** (خروجی ابزار × تعداد درخواست‌های بعدی — یعنی هزینهٔ واقعی هر فراخوان). `--self`، `--session <id>`، `--all`، `--tools`، `--json`. یافته‌هایش در [`docs/core/ops/TOKEN_ECONOMY.md`](../docs/core/ops/TOKEN_ECONOMY.md) |
+| [`card-audit.sh`](./ops/card-audit.sh) | بازبینی کارت تمام‌شده بدون اعتماد به گزارش کارگر: دامنهٔ کامیت (`--commit`)، فایل stage‌شده بیرون `--paths`، کار کامیت‌نشده یا untracked داخل آن، و typecheck فیلترشده روی همان مسیرها. **مستقیماً `tsc` محلی را اجرا می‌کند نه `pnpm exec`** — چون pnpm اول به رجیستری می‌زند و با Nexus در دسترس نبودن شکست می‌خورد که شبیه «خطایی نبود» به نظر می‌رسد (بخش رجیستری پایین) |
 
 ## backup/
 

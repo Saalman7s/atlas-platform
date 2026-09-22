@@ -15,8 +15,12 @@
 | **صفحه‌ای با Metronic بسازم** | [`AGENT_TEMPLATE.md`](./AGENT_TEMPLATE.md) (خلاصه) · [`TEMPLATE.md`](./TEMPLATE.md) (کامل) |
 | **قابلیتی هنوز پیاده نشده را با روکش «به‌زودی» نشان بدهم** | [`COMING_SOON.md`](./COMING_SOON.md) |
 | **با Prisma migration کار کنم** | [`DATABASE_MIGRATIONS.md`](./DATABASE_MIGRATIONS.md) |
-| **توکن کمتری بسوزانم** | [`ERROR_PAGES.md`](./ERROR_PAGES.md) | صفحات خطای مشترک (`ErrorState` + `not-found`/`error`/`forbidden`) — و چرا `forbidden()` به‌جای شرط روی پیام خطا |
-| [`AGENT_EFFICIENCY.md`](./AGENT_EFFICIENCY.md) |
+| **توکن کمتری بسوزانم** | [`ops/TOKEN_ECONOMY.md`](./ops/TOKEN_ECONOMY.md) (اعداد واقعی و قواعد) · [`AGENT_EFFICIENCY.md`](./AGENT_EFFICIENCY.md) (سطح دستور) |
+| **کل schema را برای یک تغییر معماری بخوانم** | [`ops/TOKEN_ECONOMY.md`](./ops/TOKEN_ECONOMY.md) §۶ |
+| **یک فاز را با نشست مدیر و agent های زیردست پیاده کنم** | [`ops/IMPLEMENTATION_MANAGEMENT.md`](./ops/IMPLEMENTATION_MANAGEMENT.md) |
+| **ببینم کارشناس فنی در نشست‌هایش چه می‌کند** | [`ops/SESSION_OVERSIGHT.md`](./ops/SESSION_OVERSIGHT.md) |
+| **اپراتوری بگذارم که دستیارها را براند ولی به کد دست نزند** | [`ops/AGENT_FARM.md`](./ops/AGENT_FARM.md) |
+| **صفحهٔ خطای مشترک بسازم** | [`ERROR_PAGES.md`](./ERROR_PAGES.md) — و چرا `forbidden()` به‌جای شرط روی پیام خطا |
 | **وضعیت کارهای مشترک و کار بعدی را بدانم** | [`ROADMAP.md`](./ROADMAP.md) |
 | **مشکل build داکر را حل کنم** | [`docker/`](./docker/) |
 | **zombie process / load بالای سرور را بفهمم** | [`docker/PID1_ZOMBIE_REAPING.md`](./docker/PID1_ZOMBIE_REAPING.md) |
@@ -33,10 +37,14 @@
 | [`AGENT_TEMPLATE.md`](./AGENT_TEMPLATE.md) | خلاصهٔ قوانین سریع Metronic برای agent |
 | [`TEMPLATE.md`](./TEMPLATE.md) | راهنمای کامل پیاده‌سازی قالب Metronic |
 | [`COMING_SOON.md`](./COMING_SOON.md) | سیستم یکدست «به‌زودی» (`ComingSoon`/`ComingSoonBadge`/`comingSoonToast`/`SampleDataNotice`) — همه‌ی اپ‌ها از همین استفاده کنند |
-| [`AGENT_EFFICIENCY.md`](./AGENT_EFFICIENCY.md) | بهینه‌سازی توکن/کیفیت برای agent |
+| [`AGENT_EFFICIENCY.md`](./AGENT_EFFICIENCY.md) | بهینه‌سازی توکن/کیفیت در سطح دستور — با [`ops/TOKEN_ECONOMY.md`](./ops/TOKEN_ECONOMY.md) بخوانید |
 | [`DATABASE_MIGRATIONS.md`](./DATABASE_MIGRATIONS.md) | راهنمای مشترک Prisma migrations برای همهٔ اپ‌ها |
 | [`docker/`](./docker/) | مشکلات و راه‌حل‌های build داکر (checklist، root isolation، PID 1 zombie reaping، …) |
-| [`ops/`](./ops/) | مستندات عملیاتی جاری (on-prem، Gitea/CI، شبکهٔ فروشگاه) |
+| [`ops/`](./ops/) | مستندات عملیاتی جاری (on-prem، Gitea/CI، شبکهٔ فروشگاه، مدیریت پیاده‌سازی با agent) |
+| [`ops/IMPLEMENTATION_MANAGEMENT.md`](./ops/IMPLEMENTATION_MANAGEMENT.md) | پروتکل مدیر/کارگر: task pack، انتخاب agent، بودجهٔ context و تحویل در ۵۰٪. agent ها در [`.claude/agents/`](../../.claude/agents/) |
+| [`ops/SESSION_OVERSIGHT.md`](./ops/SESSION_OVERSIGHT.md) | نظارت بر نشست‌ها — سه حالت حساب/ماشین و اینکه هر کدام چه دیدی می‌دهد |
+| [`ops/AGENT_FARM.md`](./ops/AGENT_FARM.md) | لایهٔ انسانی: اپراتور با Remote Control نشست مدیر را می‌راند، کد روی لپ‌تاپ می‌ماند. تخصیص حساب، چرخهٔ روزانه، و مرزهایی که این معماری نمی‌دهد |
+| [`ops/TOKEN_ECONOMY.md`](./ops/TOKEN_ECONOMY.md) | اقتصاد توکن اندازه‌گیری‌شده روی ۱۵۴ نشست این مخزن: توکن حمل‌شده، هزینهٔ هر ابزار، قواعد، و دو hook اجباری |
 | [`integrations/`](./integrations/) | یکپارچه‌سازی‌های مشترک (SMS.ir، ملی‌پیامک، …) |
 | [`history/`](./history/) | 📚 **فقط مرجع تاریخی** — migration اولیه به معماری multi-app، پایپ‌لاین Turborepo، یادداشت‌های رفع اشکال قالب |
 
