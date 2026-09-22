@@ -7,7 +7,7 @@
 
 | … | → |
 |---|---|
-| **یک اپ جدید بسازم** | [`playbook/NEW_APP.md`](./playbook/NEW_APP.md) |
+| **یک اپ جدید بسازم** | [`playbook/NEW_APP.md`](./playbook/NEW_APP.md) — و اول [`playbook/NEW_APP_BRIEF.md`](./playbook/NEW_APP_BRIEF.md) را پر کنید |
 | **پروژهٔ موجودی را به پلتفرم بیاورم** | [`playbook/MIGRATE_EXISTING.md`](./playbook/MIGRATE_EXISTING.md) |
 | **بدانم چه فایل‌هایی برای اپ جدید باید لمس شوند** | [`playbook/CHECKLIST.md`](./playbook/CHECKLIST.md) |
 | **پرامپت بنویسم / مدل و effort را انتخاب کنم** | [`playbook/PROMPTS.md`](./playbook/PROMPTS.md) |
@@ -32,7 +32,8 @@
 
 | مسیر | توضیح |
 |---|---|
-| [`playbook/`](./playbook/) | **قالب ساخت اپ جدید** — فرایند، چک‌لیست، پرامپت و انتخاب مدل، تله‌های فرایندی، مهاجرت پروژهٔ موجود |
+| [`playbook/`](./playbook/) | **قالب ساخت اپ جدید** — بریف معمار، فرایند، چک‌لیست، پرامپت و انتخاب مدل، تله‌های فرایندی، مهاجرت پروژهٔ موجود |
+| [`playbook/NEW_APP_BRIEF.md`](./playbook/NEW_APP_BRIEF.md) | ده بندی که **شما** باید به نشست معمار بدهید — چیزی که از مخزن کشف نمی‌شود |
 | [`ROADMAP.md`](./ROADMAP.md) | وضعیت ابتکارات مشترک (core): چه تکمیل شده، چه بعدی است |
 | [`AGENT_TEMPLATE.md`](./AGENT_TEMPLATE.md) | خلاصهٔ قوانین سریع Metronic برای agent |
 | [`TEMPLATE.md`](./TEMPLATE.md) | راهنمای کامل پیاده‌سازی قالب Metronic |
