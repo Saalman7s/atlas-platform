@@ -17,7 +17,7 @@
 **اهداف:**
 - ساخت اسکلت اپ (Next.js + Metronic layout `demo1`)
 - تنظیم دیتابیس اولیه (Prisma schema)
-- احراز هویت و مدل محیط کاری (workspace/tenant/role)
+- احراز هویت و مدل محیط کاری (`@atlas/workspace` — عضویت و نقش و سوییچر؛ واژهٔ `tenant` عمداً به کار نمی‌رود، ت۲۶)
 - `/api/health` و ورود سعید‌شده
 - بسته‌بندی on-premise
 
