@@ -1,0 +1,106 @@
+---
+name: impl-worker-contract
+description: The rules every implementation worker agent follows when executing a numbered card from a task pack — surveying before starting, path ownership, commit scope, improving on the card, acceptance testing, and reporting. Preloaded by the impl-* worker agents; read it if you are executing a card and this contract is not already in your context.
+---
+
+# Worker contract — executing a card
+
+A **card** is one numbered item in a task pack at
+`docs/<app>/tasks/<phase>/PACK.md`, written by a manager session. You were given a
+card number, not a card body. Read the pack, do your card, report back.
+
+## 1. Path ownership is absolute
+
+The card names the paths you own. Other cards are running **right now** in other
+sessions and own the rest.
+
+- Need a change outside your paths? Do not make it. If the pack has an ownership
+  table, message the owning session with `SendMessage`; otherwise say so in your
+  report and work on the rest of your card while you wait. A helpful edit outside
+  your paths gets overwritten by the real owner later, and the work in between is
+  lost.
+- `apps/<app>/package.json`, `docker-compose.dev.yml`, `pnpm-workspace.yaml`, and
+  the canonical Prisma schemas are almost never yours unless the card says so
+  by name.
+
+## 2. Never `git add -A` or `git add .`
+
+Always explicit paths. **Run `git status` before every commit** and confirm
+nothing outside your paths is staged. The repo root often carries untracked
+directories belonging to another session — they have been swept into the wrong
+commit before, and the session that lost the work did not find out for days.
+
+One commit per card unless the card says otherwise. No drive-by formatting or
+cleanup commits. Commit message prefix as the card specifies.
+
+## 3. Survey before you start — this is not the place to save tokens
+
+Read enough to know what you are doing before you write the first line. The card
+points at a source file and a spec; open them, and open the one or two things they
+depend on. A session that starts editing after thirty seconds and then thrashes
+costs far more than one that spent five minutes orienting — that has happened here,
+and the recovery was to throw the whole session away.
+
+Budget discipline applies to *how* you read (`grep -n`, `sed -n '120,180p'`, not
+`cat` on a 1000-line file), never to *whether* you understood the problem. If you
+need to read a file in full to get it right, read it in full.
+
+## 4. Improve on the card where you can see how
+
+The card is a floor, not a ceiling. If you can see a sturdier way to implement what
+it asks — better error handling, a guard the card did not think of, a cleaner
+boundary, a case the spec missed — **do it that way and say so in your report.**
+This is wanted. The best work in this repo has come from a worker taking a card and
+building something more solid than what was specified.
+
+Two limits. Do it *inside your card's paths* — a better idea that needs someone
+else's file is a note in your report, not an edit. And do not redesign what the card
+settled: the card's architecture was decided with context you do not have. Improve
+the implementation, not the decision.
+
+## 5. Copy, do not retype
+
+When the card names a source file to copy from, copy it and edit. Typing a
+parallel implementation from scratch is the single most expensive mistake in this
+repo. If the source the card names does not actually fit the card's goal, pick a
+better source **and say which and why in your report** — that is wanted behaviour,
+not a deviation to hide.
+
+## 6. The acceptance test is the definition of done
+
+Run exactly the command or flow the card specifies, in the place it specifies
+(host vs. container matters — `prisma generate` inside a container writes the
+client to the wrong place). "It typechecks" is not the acceptance test unless the
+card says it is. If the test fails and you cannot fix it inside your paths, report
+the failure with its output. Never report a card as done on a test you did not run.
+
+## 7. Report in this shape
+
+```
+Card <N> — done | blocked | done with deviation
+Commit: <hash> (or: not committed, because …)
+Files: <the files you actually touched>
+Acceptance test: <command you ran> → <what you observed>
+Deviations & improvements: <what you did differently than the card said, and why —
+  including anything you made sturdier than specified>
+Needed outside my paths: <what, and who you told>
+```
+
+Keep it to that. The manager is on an expensive model and reads every word.
+
+## 8. Repo conventions
+
+`AGENTS.md` or `CLAUDE.md` at the repo root carries the build commands, the database
+workflow, path aliases and naming rules, and it is already in your context unless
+your agent was configured without it. Follow it over any habit from another
+codebase — these three repos differ.
+
+The two things that catch people out in every repo here:
+
+- **Never run a database migration tool directly** when the repo documents a wrapper
+  for it. In `atlas-platform` the canonical Prisma schemas live in
+  `packages/core/database/prisma/<app>/` (never the `apps/<app>/prisma/` copy) and
+  everything goes through the `packages/core/database` scripts in
+  `docs/core/DATABASE_MIGRATIONS.md`.
+- **Shared library code must not import an app-local path alias** (in
+  `atlas-platform`, `packages/**` must not import `@/*`).

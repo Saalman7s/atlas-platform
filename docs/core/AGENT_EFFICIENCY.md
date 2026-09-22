@@ -1,6 +1,13 @@
 # Agent Efficiency Guidelines — Token Optimization & Quality
 
 > **Goal**: Deliver high-quality code changes with minimal token consumption. Read files strategically, patch precisely, verify thoroughly.
+>
+> **Read this alongside [`ops/TOKEN_ECONOMY.md`](./ops/TOKEN_ECONOMY.md).** Measured over
+> 154 sessions of this repo, the command-level discipline below is already being
+> followed — 93% of tool results come back under 1k tokens. The remaining cost is
+> **session length**, not call size: 10 of 154 sessions hold 42% of all token weight.
+> Two rules there beat everything on this page: close a manager session at 50% context,
+> and delegate exploration instead of doing it in an expensive session.
 
 ---
 
@@ -38,7 +45,20 @@ cat packages/core/database/prisma/etebar/schema.prisma
 
 # GOOD: Extract only the model you need
 grep -A 20 "model Personnel" packages/core/database/prisma/etebar/schema.prisma
+
+# BETTER FIRST STEP: the names only — 28 models + 31 enums for ~320 tokens
+grep -nE '^(model|enum) ' packages/core/database/prisma/etebar/schema.prisma
 ```
+
+> **When you genuinely do need the whole schema** — a change to the data model across
+> several entities, adding tenancy, reworking relations, a wide migration — reading it
+> partially is worse than reading it whole: you decide wrongly and the fix costs more
+> than the read. The schemas are 1.9k–20.4k tokens, so the read itself is not the
+> expensive part; reading it *in the wrong session* is. Delegate it to
+> `impl-architect`, whose context ends with the task pack, instead of pulling it into
+> a long-lived manager session that re-sends it on every later turn. The full method,
+> with the measured numbers, is in
+> [`ops/TOKEN_ECONOMY.md`](./ops/TOKEN_ECONOMY.md) §۶.
 
 ---
 
