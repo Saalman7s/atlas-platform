@@ -145,7 +145,7 @@ def scan(path):
         u = (last_asst.get("message") or {}).get("usage") or {}
         r["ctx"] = (u.get("input_tokens") or 0) + (u.get("cache_read_input_tokens") or 0) \
                    + (u.get("cache_creation_input_tokens") or 0)
-    r["project"] = os.path.basename(os.path.dirname(path)).replace("-", "/", 1).replace("-", "/")
+    r["project"] = os.path.basename(os.path.dirname(path)).strip("-").split("-")[-1]
     r["title"] = r["custom"] or r["ai"] or (r["first"] or "").strip().replace("\n", " ")[:70] or "(untitled)"
     return r
 
@@ -230,7 +230,7 @@ for r in rows:
     if r["pct"] >= 50: flag += " ⚠HANDOFF"
     if r["compacts"]:  flag += f" ⚠compacted×{r['compacts']}"
     ov = f"{tag.get(r['owner'], '@????'):{w}}" if tag else ""
-    pv = f"{(r['project'] or '?').split('/')[-1][:13]:14}" if a.projects else ""
+    pv = f"{(r['project'] or '?')[:13]:14}" if a.projects else ""
     print(f"{r['session'][:8]:10} {ov}{pv}{models[:22]:22} {(r['effort'] or '-'):6} "
           f"{r['user']}/{r['asst']:<3} {ctx:>10} {pct:>6} {cost:>8} {ago(r['last']):>5}  "
           f"{(r['title'] or '')[:60]}{flag}")

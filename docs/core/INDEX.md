@@ -20,6 +20,7 @@
 | **یک فاز را با نشست مدیر و agent های زیردست پیاده کنم** | [`ops/IMPLEMENTATION_MANAGEMENT.md`](./ops/IMPLEMENTATION_MANAGEMENT.md) |
 | **ببینم کارشناس فنی در نشست‌هایش چه می‌کند** | [`ops/SESSION_OVERSIGHT.md`](./ops/SESSION_OVERSIGHT.md) |
 | **اپراتوری بگذارم که دستیارها را براند ولی به کد دست نزند** | [`ops/AGENT_FARM.md`](./ops/AGENT_FARM.md) |
+| **گزارش ساعتی یا آخر روز از کار همه بگیرم** | [`ops/AGENT_FARM.md`](./ops/AGENT_FARM.md) §۵ · `scripts/ops/standup.sh` |
 | **صفحهٔ خطای مشترک بسازم** | [`ERROR_PAGES.md`](./ERROR_PAGES.md) — و چرا `forbidden()` به‌جای شرط روی پیام خطا |
 | **وضعیت کارهای مشترک و کار بعدی را بدانم** | [`ROADMAP.md`](./ROADMAP.md) |
 | **مشکل build داکر را حل کنم** | [`docker/`](./docker/) |
@@ -50,6 +51,9 @@
 | [`history/`](./history/) | 📚 **فقط مرجع تاریخی** — migration اولیه به معماری multi-app، پایپ‌لاین Turborepo، یادداشت‌های رفع اشکال قالب |
 
 ## 🗂️ اپ‌ها
+
+> [`smart-org`](../smart-org/INDEX.md) — **فاز ۰ شروع نشده.** محصولی که همین مدل کاری
+> به آن تبدیل می‌شود؛ بریفش آماده است: [`smart-org/BRIEF.md`](../smart-org/BRIEF.md).
 
 هر اپ فهرست مستندات خودش را دارد: [`bazaar`](../bazaar/INDEX.md) ·
 [`etebar`](../etebar/INDEX.md) · [`kalapix`](../kalapix/INDEX.md) ·
