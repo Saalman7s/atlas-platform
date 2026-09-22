@@ -19,6 +19,8 @@ import json, os, sys, glob, time, argparse, collections
 HOME = os.path.expanduser("~")
 ap = argparse.ArgumentParser(prog="token-report.sh")
 ap.add_argument("--project", default=os.environ.get("ATLAS_PROJECT_DIR", os.getcwd()))
+ap.add_argument("--projects", action="store_true",
+                help="every project with session history, not just this one")
 ap.add_argument("--self", action="store_true", help="this session (via $CLAUDE_CODE_SESSION_ID)")
 ap.add_argument("--session", help="one session id (prefix is enough)")
 ap.add_argument("--account", help="only sessions owned by this account uuid (prefix)")
@@ -35,9 +37,14 @@ a = ap.parse_args()
 W_FRESH, W_WRITE, W_READ = 1.0, 1.25, 0.10
 CHARS_PER_TOKEN = 4          # rough, and stated as such wherever it is used
 
-proj = os.path.join(HOME, ".claude", "projects", os.path.abspath(a.project).replace("/", "-"))
-if not os.path.isdir(proj):
-    sys.exit(f"no session history for {a.project}")
+PROJECTS = os.path.join(HOME, ".claude", "projects")
+if a.projects:
+    projdirs = sorted(d for d in glob.glob(os.path.join(PROJECTS, "*")) if os.path.isdir(d))
+    if not projdirs: sys.exit(f"no session history at all (looked in {PROJECTS})")
+else:
+    proj = os.path.join(PROJECTS, os.path.abspath(a.project).replace("/", "-"))
+    if not os.path.isdir(proj): sys.exit(f"no session history for {a.project}")
+    projdirs = [proj]
 
 want = os.environ.get("CLAUDE_CODE_SESSION_ID") if a.self else a.session
 if a.self and not want:
@@ -48,9 +55,10 @@ def scan(path):
              requests=0, human=0, sidechain_out=0, cost=None, cost_known=False,
              per_model=collections.defaultdict(lambda: collections.Counter()),
              tool_chars=collections.Counter(), tool_calls=collections.Counter(),
-             sent_chars=collections.Counter(),
+             sent_chars=collections.Counter(), last_ts=0.0,
              tool_carried=collections.Counter(), first_ctx=None, last_ctx=0,
-             last=os.path.getmtime(path), thinking=0)
+             last=os.path.getmtime(path), thinking=0,
+             project=os.path.basename(os.path.dirname(path)).strip("-").split("-")[-1])
     names = {}                      # tool_use id -> tool name
     pending = []                    # (name, chars) awaiting the requests that follow
     with open(path, errors="ignore") as fh:
@@ -76,6 +84,11 @@ def scan(path):
                 write = u.get("cache_creation_input_tokens") or 0
                 out   = u.get("output_tokens") or 0
                 think = ((u.get("output_tokens_details") or {}).get("thinking_tokens")) or 0
+                try:
+                    if o.get("timestamp"):
+                        s["last_ts"] = max(s["last_ts"], __import__("datetime").datetime.fromisoformat(
+                            o["timestamp"].replace("Z", "+00:00")).timestamp())
+                except Exception: pass
                 if o.get("isSidechain"):
                     s["sidechain_out"] += out
                 else:
@@ -121,17 +134,19 @@ def scan(path):
                         s["tool_calls"][nm] += 1
                         if not o.get("isSidechain"):
                             pending.append((nm, n))
+    if s["last_ts"]: s["last"] = s["last_ts"]
     return s
 
 cutoff = 0 if a.all else time.time() - a.since * 86400
 rows = []
-for p in glob.glob(os.path.join(proj, "*.jsonl")):
+for p in [f for d in projdirs for f in glob.glob(os.path.join(d, "*.jsonl"))]:
     sid = os.path.basename(p)[:-6]
     if want and not sid.startswith(want): continue
     if not want and os.path.getmtime(p) < cutoff: continue
     try: r = scan(p)
     except Exception: continue
     if r["requests"] == 0: continue
+    if not want and r["last"] and r["last"] < cutoff: continue
     if a.account and not (r["owner"] or "").startswith(a.account): continue
     rows.append(r)
 if not rows: sys.exit("no matching sessions")
