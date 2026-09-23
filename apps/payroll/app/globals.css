@@ -79,6 +79,23 @@
   }
 }
 
+/* ── Semantic color tokens (not in Metronic config.reui.css) ──
+   config.reui.css فقط `--color-mono: var(--mono)` را نگاشت می‌کند و تعریف خودِ
+   `--mono` بر عهده‌ی اپ است. این دو توکن در payroll جا افتاده بودند، برای همین
+   هرجا `@atlas/ui` از `text-mono` استفاده می‌کرد (نام کاربر در منوی کاربر، عنوان
+   آخرین پله‌ی breadcrumb، نام برند در سایدبار) رنگ به‌درستی اعمال نمی‌شد و متن
+   رنگ ارث‌برده‌ی والد را می‌گرفت — در سایدبارِ تیره یعنی متنِ تیره روی زمینه‌ی تیره.
+   مقادیر عیناً مثل etebar/mizban/vakil-yar. */
+:root {
+  --mono: var(--color-zinc-900);
+  --mono-foreground: var(--color-white);
+}
+
+.dark {
+  --mono: var(--color-zinc-100);
+  --mono-foreground: var(--color-zinc-900);
+}
+
 /* ── RTL overrides ──────────────────────────────────────────── */
 [dir="rtl"] code,
 [dir="rtl"] [dir="ltr"] {
