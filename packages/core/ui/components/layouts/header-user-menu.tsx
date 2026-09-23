@@ -33,8 +33,12 @@ interface HeaderUserMenuProps {
   trigger?: ReactNode
   onSignOut?: () => void
   extraMenuItems?: ReactNode
-  profileHref?: string
-  settingsHref?: string
+  /** `null` یعنی اپ صفحه‌ی پروفایل ندارد — آیتم و لینکِ نام کاربر رندر نمی‌شوند */
+  profileHref?: string | null
+  /** `null` یعنی اپ صفحه‌ی تنظیمات ندارد — آیتمش رندر نمی‌شود */
+  settingsHref?: string | null
+  /** آواتار سفارشی به‌جای حروف اول نام (مثلاً آیکون، برای پرتال بدون نام کاربری) */
+  avatar?: ReactNode
 }
 
 export function HeaderUserMenu({
@@ -44,6 +48,7 @@ export function HeaderUserMenu({
   extraMenuItems,
   profileHref = '/dashboard/profile',
   settingsHref = '/dashboard/settings',
+  avatar,
 }: HeaderUserMenuProps) {
   const { theme, setTheme } = useTheme()
   const { t } = useTranslation()
@@ -53,18 +58,22 @@ export function HeaderUserMenu({
       <DropdownMenuTrigger asChild>
         {trigger ?? (
           <button className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <UserAvatar name={user?.name} size="md" />
+            {avatar ?? <UserAvatar name={user?.name} size="md" />}
           </button>
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-64" side="bottom" align="end">
         <div className="flex items-center justify-between p-3">
           <div className="flex items-center gap-2">
-            <UserAvatar name={user?.name} size="sm" />
+            {avatar ?? <UserAvatar name={user?.name} size="sm" />}
             <div className="flex flex-col">
-              <Link href={profileHref} className="text-sm text-mono hover:text-primary font-semibold">
-                {user?.name ?? ''}
-              </Link>
+              {profileHref ? (
+                <Link href={profileHref} className="text-sm text-mono hover:text-primary font-semibold">
+                  {user?.name ?? ''}
+                </Link>
+              ) : (
+                <span className="text-sm text-mono font-semibold">{user?.name ?? ''}</span>
+              )}
               <span className="text-xs text-muted-foreground">
                 {user?.subtitle ?? ''}
               </span>
@@ -77,20 +86,24 @@ export function HeaderUserMenu({
           )}
         </div>
 
-        <DropdownMenuSeparator />
+        {(profileHref || settingsHref) && <DropdownMenuSeparator />}
 
-        <DropdownMenuItem asChild>
-          <Link href={profileHref} className="flex items-center gap-2">
-            <UserCircle className="size-4" />
-            {t('atlasUi.userMenu.profile', { defaultValue: 'My Profile' })}
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href={settingsHref} className="flex items-center gap-2">
-            <Settings className="size-4" />
-            {t('atlasUi.userMenu.settings', { defaultValue: 'Settings' })}
-          </Link>
-        </DropdownMenuItem>
+        {profileHref && (
+          <DropdownMenuItem asChild>
+            <Link href={profileHref} className="flex items-center gap-2">
+              <UserCircle className="size-4" />
+              {t('atlasUi.userMenu.profile', { defaultValue: 'My Profile' })}
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {settingsHref && (
+          <DropdownMenuItem asChild>
+            <Link href={settingsHref} className="flex items-center gap-2">
+              <Settings className="size-4" />
+              {t('atlasUi.userMenu.settings', { defaultValue: 'Settings' })}
+            </Link>
+          </DropdownMenuItem>
+        )}
 
         {extraMenuItems && (
           <>

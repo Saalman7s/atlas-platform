@@ -3,7 +3,6 @@
 import { JSX, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useMounted } from '@atlas/ui';
 import { MENU_PORTAL_SIDEBAR } from '@/config/portal-menu.config';
 import { MenuConfig, MenuItem } from '@/config/types';
 import {
@@ -25,10 +24,6 @@ export function PortalSidebarMenu() {
       path === pathname || (path.length > 1 && pathname.startsWith(path)),
     [pathname],
   );
-
-  const mounted = useMounted();
-
-  if (!mounted) return null;
 
   const classNames: AccordionMenuClassNames = {
     root: 'lg:ps-1 space-y-3',
@@ -71,7 +66,7 @@ export function PortalSidebarMenu() {
     }
     return (
       <AccordionMenuItem key={index} value={item.path || ''} className="text-sm font-medium">
-        <Link href={item.path || '#'} className="flex items-center justify-between grow gap-2">
+        <Link href={item.path || '#'} className="flex items-center grow gap-2">
           {item.icon && <item.icon data-slot="accordion-menu-icon" />}
           <span data-slot="accordion-menu-title">{item.title}</span>
         </Link>

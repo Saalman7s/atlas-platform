@@ -6,6 +6,7 @@ import { signIn } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { Button, Input, Card, Tabs, TabsList, TabsTrigger, TabsContent, InputOTP, InputOTPGroup, InputOTPSlot } from "@atlas/ui"
 import { Shield, UserCircle } from "lucide-react"
+import { branding } from "@/config/branding"
 
 type PersonnelStep = "national-code" | "register-mobile" | "otp"
 
@@ -193,12 +194,17 @@ export default function LoginPage() {
   return (
     <>
       <div className="flex flex-col items-center mb-6">
-        <div className="size-16 rounded-xl bg-primary flex items-center justify-center mb-4">
-          <span className="text-2xl font-bold text-primary-foreground">PH</span>
-        </div>
-        <h1 className="text-2xl font-bold text-foreground">پارس هونام</h1>
-        <p className="text-sm text-muted-foreground mt-1">سامانه فیش حقوقی</p>
-        <p className="text-xs text-muted-foreground mt-0.5">شماره ثبت: ۴۶۴۲۵</p>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={branding.logo}
+          className="h-16 w-auto max-w-none mb-4"
+          alt={branding.name}
+        />
+        <h1 className="text-2xl font-bold text-foreground">{branding.name}</h1>
+        <p className="text-sm text-muted-foreground mt-1">{branding.tagline}</p>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          شماره ثبت: {branding.registrationNumber}
+        </p>
       </div>
 
       <Card className="w-full">

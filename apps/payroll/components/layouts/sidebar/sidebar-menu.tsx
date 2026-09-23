@@ -3,7 +3,6 @@
 import { JSX, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useMounted } from '@atlas/ui';
 import { MENU_SIDEBAR } from '@/config/menu.config';
 import { MenuConfig, MenuItem } from '@/config/types';
 import {
@@ -25,10 +24,6 @@ export function SidebarMenu() {
       path === pathname || (path.length > 1 && pathname.startsWith(path)),
     [pathname],
   );
-
-  const mounted = useMounted();
-
-  if (!mounted) return null;
 
   const classNames: AccordionMenuClassNames = {
     root: 'lg:ps-1 space-y-3',

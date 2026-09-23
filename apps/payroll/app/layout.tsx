@@ -1,11 +1,15 @@
 import type { Metadata } from 'next'
 import { Toaster } from 'sonner'
 import { Providers } from './providers'
+import { branding } from '@/config/branding'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: { template: '%s | پارس هونام', default: 'سامانه فیش حقوقی - پارس هونام' },
-  description: 'سامانه مدیریت فیش‌های حقوقی پرسنل - شرکت صنعت ساختمان پارس هونام (شماره ثبت: ۴۶۴۲۵)',
+  title: {
+    template: `%s | ${branding.name}`,
+    default: `${branding.tagline} - ${branding.name}`,
+  },
+  description: `${branding.description} - ${branding.legalName} (شماره ثبت: ${branding.registrationNumber})`,
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
