@@ -1,9 +1,9 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/page.tsx
 import { Metadata } from 'next'
 import { Container } from '@atlas/ui'
-import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs, ToolbarActions } from '@atlas/ui'
-import { MENU_SIDEBAR_BREADCRUMBS } from '@/config/menu.config'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 import MonthlyPayrollList from './components/monthly-payroll-list'
+import { CreatePayrollButton } from './components/create-payroll-button'
 
 export const metadata: Metadata = {
   title: 'حقوق ماهانه',
@@ -16,9 +16,14 @@ export default async function MonthlyPayrollPage() {
       <Container>
         <Toolbar>
           <ToolbarHeading>
-            <ToolbarBreadcrumbs items={MENU_SIDEBAR_BREADCRUMBS} />
+            <ToolbarTitle>حقوق ماهانه</ToolbarTitle>
+            <p className="text-sm text-muted-foreground">
+              لیست‌های حقوق هر ماه و وضعیت نهایی‌شدن آن‌ها
+            </p>
           </ToolbarHeading>
-          <ToolbarActions></ToolbarActions>
+          <ToolbarActions>
+            <CreatePayrollButton />
+          </ToolbarActions>
         </Toolbar>
       </Container>
 
