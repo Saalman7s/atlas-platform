@@ -21,6 +21,7 @@
 | **ببینم کارشناس فنی در نشست‌هایش چه می‌کند** | [`ops/SESSION_OVERSIGHT.md`](./ops/SESSION_OVERSIGHT.md) |
 | **اپراتوری بگذارم که دستیارها را براند ولی به کد دست نزند** | [`ops/AGENT_FARM.md`](./ops/AGENT_FARM.md) |
 | **گزارش ساعتی یا آخر روز از کار همه بگیرم** | [`ops/AGENT_FARM.md`](./ops/AGENT_FARM.md) §۵ · `scripts/ops/standup.sh` |
+| **درس‌های یک فاز را وارد مستندات کنم (بهبود خودکار)** | [`ops/IMPLEMENTATION_MANAGEMENT.md`](./ops/IMPLEMENTATION_MANAGEMENT.md) §۶.۵ · `scripts/ops/retro.sh` + `/impl-retro` |
 | **صفحهٔ خطای مشترک بسازم** | [`ERROR_PAGES.md`](./ERROR_PAGES.md) — و چرا `forbidden()` به‌جای شرط روی پیام خطا |
 | **وضعیت کارهای مشترک و کار بعدی را بدانم** | [`ROADMAP.md`](./ROADMAP.md) |
 | **مشکل build داکر را حل کنم** | [`docker/`](./docker/) |
