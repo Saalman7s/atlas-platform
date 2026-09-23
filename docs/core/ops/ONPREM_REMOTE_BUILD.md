@@ -1,4 +1,4 @@
-# دیپلوی روی سرور تعاونی با build روی خود سرور
+# دیپلوی با build روی خود سرور
 
 > ۱۴۰۵/۰۶/۰۹ — جایگزین روش «build روی لپ‌تاپ، انتقال ایمیج» برای اپ‌های Next.
 > اسکریپت: [`scripts/deploy/deploy-onprem-remote.sh`](../../../scripts/deploy/deploy-onprem-remote.sh)
@@ -23,9 +23,53 @@
 ./scripts/deploy/deploy-onprem-remote.sh bazaar
 ./scripts/deploy/deploy-onprem-remote.sh kalapix
 ./scripts/deploy/deploy-onprem-remote.sh kalapix-api
+./scripts/deploy/deploy-onprem-remote.sh vakil-yar
+./scripts/deploy/deploy-onprem-remote.sh payroll
 ./scripts/deploy/deploy-onprem-remote.sh bazaar --no-sync   # سورس تغییر نکرده
 ./scripts/deploy/deploy-onprem-remote.sh bazaar --yes       # بدون پرسش
 ```
+
+## سه مقصد
+
+یک اسکریپت، سه پروفایل مقصد. هر کدام سرور، فایل compose و محافظ‌های خودش را دارد.
+
+| سرویس‌ها | سرور | فایل compose | نکته |
+|---|---|---|---|
+| `bazaar` `etebar` `kalapix` `kalapix-api` | تعاونی | `docker-compose.etebar-onprem.yml` | Docker Hub از آن‌جا ۴۰۳ می‌دهد → میرر آروان |
+| `vakil-yar` | `pve1` (بنیاد رشد) | `docker-compose.vakilyar-pve1.yml` | RAM تنگ است؛ OOM یعنی خوابیدن ERPNext و گیتا |
+| `payroll` | `cloud-server` | `docker-compose.prod.yml` | کنار ai-print و کل استک shaback؛ دیسک تنگ است |
+
+### 🟡 `payroll` یک مسیر **موازی** است، نه جایگزین
+
+راه عادی payroll همچنان build روی لپ‌تاپ و push به `registry.aatilis.ir` است
+([`docs/payroll/deployment/CHECKLIST.md`](../../payroll/deployment/CHECKLIST.md)).
+این مسیر برای وقتی است که **آپلود به رجیستری کند یا خراب است**: ایمیج با همان تگِ
+رجیستری ولی روی خود سرور ساخته می‌شود، پس `pull_policy` پیش‌فرض compose آن را محلی
+پیدا می‌کند و هیچ push/pullای رخ نمی‌دهد.
+
+سه چیزی که این مقصد را از دو تای دیگر متفاوت می‌کند و در اسکریپت عمومی شد:
+
+- **`SYNC_EXCLUDES`** — برخلاف تعاونی، مسیر دیپلوی این‌جا یک مخزن گیت واقعی است و
+  `docker-compose.prod.yml` رویش **محلی تغییر داده شده** (۵۳ خط که در گیت نیستند:
+  `init: true` روی همه‌ی کانتینرها برای جمع‌کردن zombieها، متغیر Zibal، دامنه‌ی پنل).
+  rsync بدون این استثنا پاکشان می‌کرد.
+- **`COMPOSE_PROFILE`** — سرویس پشت `profiles: ["payroll"]` است؛ بدون
+  `COMPOSE_PROFILES` نه `config --services` می‌بیندش نه `up`.
+- **`MAX_LOAD_PER_CORE`** — روی ماشینی که از قبل اشباع است اصلاً شروع نمی‌کند.
+
+**منابع این باکس (اندازه‌گیری‌شده ۱۴۰۵/۰۷/۰۱):** ۸ هسته، ۱۲ گیگ رم که ~۵ گیگش آزاد
+است، ۱۶ گیگ swap، و ۱۵۶ گیگ دیسک که فقط ~۳۳ گیگ آزاد دارد (۷۹٪ پر). پس کف دیسک ۲۲
+گیگ است (نه ۱۵)، کف رم ۲.۵ گیگ، و هیپ Node روی ۳۰۷۲ مگ سقف می‌خورد.
+
+> ⚠️ **بار پایه‌ی این سرور از Docker نمی‌آید.** سایت PHP فروشگاه
+> (`/www/wwwroot/o2-market.ir`، روی lsphp خارج از داکر) به‌تنهایی می‌تواند هر ۸ هسته
+> را اشباع کند — در اولین اجرای این پروفایل بار ۱ دقیقه‌ای روی ۲۴ بود در حالی که
+> مجموع CPU همه‌ی کانتینرها زیر ۲۰٪ بود. اگر گارد بار جلوی build را گرفت، اول
+> `ps -eo pcpu,args --sort=-pcpu | head` را ببینید؛ احتمالاً داکر مقصر نیست.
+
+> **CPU را نمی‌شود سقف گذاشت.** BuildKit با درایور پیش‌فرض `--cpu-quota` و `--memory`
+> را بی‌صدا نادیده می‌گیرد (آزموده شد). تنها محافظ واقعی همان گارد بار است — یعنی
+> «شروع نکن»، نه «آهسته برو».
 
 ## ⛔ `kalapix-worker` این‌جا build نمی‌شود
 
@@ -51,9 +95,13 @@ Dockerfileها `FROM localhost:5001/node:...` هاردکد داشتند — یع
 می‌رفت. این دو بار build را شکست. حالا بعد از `COPY docker/.npmrc` یک
 `sed` مقدار را از build-arg می‌نویسد.
 
-### ۳. فایل compose سرور دیگر `docker-compose.prod.yml` نیست
+### ۳. فایل compose سرورِ تعاونی دیگر `docker-compose.prod.yml` نیست
 
-سرور از کپیِ `docker-compose.etebar-onprem.yml` روی نام `docker-compose.prod.yml`
+> فقط دربارهٔ مقصد تعاونی است. روی `cloud-server` فایل درست **همان**
+> `docker-compose.prod.yml` است — ولی نسخهٔ سرورش محلی تغییر کرده، برای همین
+> در `SYNC_EXCLUDES` آن پروفایل آمده.
+
+سرور تعاونی از کپیِ `docker-compose.etebar-onprem.yml` روی نام `docker-compose.prod.yml`
 استفاده می‌کرد. ولی گیت هم فایلی به همان نام دارد با محتوای **متفاوت** (نسخهٔ کامل
 چنداپه، بدون `bazaar`). همگام‌سازی سورس آن کپی را رونویسی کرد و `up` با
 «no such service: bazaar» شکست — بعد از این‌که build چند دقیقه‌ای کامل شده بود.
