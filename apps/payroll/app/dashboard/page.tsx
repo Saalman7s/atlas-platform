@@ -6,7 +6,7 @@ import { authOptions } from '@/lib/auth'
 import { db as prisma } from '@/lib/db'
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
 import { Container } from '@atlas/ui'
-import { Toolbar, ToolbarHeading, ToolbarActions } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 import { PersonnelAvatar } from '@/components/common/personnel-avatar'
 import { toJalali } from '@atlas/persian-date'
 
@@ -105,11 +105,10 @@ export default async function DashboardPage() {
       <Container>
         <Toolbar>
           <ToolbarHeading>
-            <h1 className="text-xl font-medium leading-none text-foreground">داشبورد</h1>
+            <ToolbarTitle>داشبورد</ToolbarTitle>
             <p className="text-sm text-muted-foreground">خوش آمدید، {session?.user?.name}</p>
           </ToolbarHeading>
-          <ToolbarActions>
-          </ToolbarActions>
+          <ToolbarActions></ToolbarActions>
         </Toolbar>
       </Container>
 

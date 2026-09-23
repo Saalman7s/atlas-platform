@@ -9,14 +9,14 @@ import {
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
+  getSortedRowModel,
   PaginationState,
   SortingState,
   useReactTable,
 } from '@tanstack/react-table'
-import { Search, X, Plus, EllipsisVertical } from 'lucide-react'
+import { Search, X, EllipsisVertical } from 'lucide-react'
 import { Badge, Button, Card, CardFooter, CardHeader, CardHeading, CardTable, CardToolbar, DataGrid, DataGridColumnHeader, DataGridPagination, DataGridTable, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Input, ScrollArea, ScrollBar, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
-import { ImportPayrollSheet } from './import-payroll-sheet'
 import { toast } from 'sonner'
 
 import type { BadgeProps } from '@atlas/ui'
@@ -51,42 +51,26 @@ const statusConfig: Record<string, { label: string; variant: BadgeProps['variant
 
 interface MonthlyPayrollListProps {
   contractId?: string
-  hideImportButton?: boolean
 }
 
-const MonthlyPayrollList = ({ contractId, hideImportButton = false }: MonthlyPayrollListProps) => {
+const MonthlyPayrollList = ({ contractId }: MonthlyPayrollListProps) => {
   const router = useRouter()
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 10,
   })
-  const [sheetOpen, setSheetOpen] = useState(false)
   const [sorting, setSorting] = useState<SortingState>([
     { id: 'createdAt', desc: true },
   ])
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedStatus, setSelectedStatus] = useState<string | null>('all')
 
-  // Fetch monthly payrolls from the server API
-  const fetchPayrolls = async ({ pageIndex, pageSize, sorting, searchQuery, selectedStatus, contractId }: {
-    pageIndex: number
-    pageSize: number
-    sorting: SortingState
-    searchQuery: string
-    selectedStatus: string | null
-    contractId?: string
-  }) => {
-    const sortField = sorting?.[0]?.id || ''
-    const sortDirection = sorting?.[0]?.desc ? 'desc' : 'asc'
-
+  // Fetch monthly payrolls from the server API.
+  // `contractId` تنها پارامتری است که route واقعاً می‌خواند؛ page/limit/query/status/
+  // sort را نادیده می‌گیرد و همیشه کل رکوردها را برمی‌گرداند — پس فرستادنشان فقط
+  // گمراه‌کننده بود. صفحه‌بندی/جستجو/مرتب‌سازی سمت کلاینت انجام می‌شود.
+  const fetchPayrolls = async ({ contractId }: { contractId?: string }) => {
     const params = new URLSearchParams({
-      page: String(pageIndex + 1),
-      limit: String(pageSize),
-      ...(sortField ? { sort: sortField, dir: sortDirection } : {}),
-      ...(searchQuery ? { query: searchQuery } : {}),
-      ...(selectedStatus && selectedStatus !== 'all'
-        ? { status: selectedStatus }
-        : {}),
       ...(contractId ? { contractId } : {}),
     })
 
@@ -101,23 +85,8 @@ const MonthlyPayrollList = ({ contractId, hideImportButton = false }: MonthlyPay
 
   // Payrolls query
   const { data, isLoading } = useQuery({
-    queryKey: [
-      'monthly-payrolls',
-      pagination,
-      sorting,
-      searchQuery,
-      selectedStatus,
-      contractId,
-    ],
-    queryFn: () =>
-      fetchPayrolls({
-        pageIndex: pagination.pageIndex,
-        pageSize: pagination.pageSize,
-        sorting,
-        searchQuery,
-        selectedStatus,
-        contractId,
-      }),
+    queryKey: ['monthly-payrolls', contractId],
+    queryFn: () => fetchPayrolls({ contractId }),
     staleTime: Infinity,
     gcTime: 1000 * 60 * 60, // 60 minutes
     refetchOnWindowFocus: false,
@@ -326,10 +295,28 @@ const MonthlyPayrollList = ({ contractId, hideImportButton = false }: MonthlyPay
     [router, pagination, contractId]
   )
 
+  // جستجو و فیلتر وضعیت سمت کلاینت — سرور این پارامترها را نادیده می‌گیرد.
+  const rows = useMemo<MonthlyPayroll[]>(() => {
+    const all: MonthlyPayroll[] = data?.data ?? []
+    const q = searchQuery.trim().toLowerCase()
+    return all.filter((row) => {
+      if (selectedStatus && selectedStatus !== 'all' && row.status !== selectedStatus) {
+        return false
+      }
+      if (!q) return true
+      const haystack = [
+        row.contract?.name,
+        row.contract?.city,
+        monthNames[row.month - 1],
+        String(row.year),
+      ]
+      return haystack.some((v) => v?.toLowerCase().includes(q))
+    })
+  }, [data?.data, searchQuery, selectedStatus])
+
   const table = useReactTable({
-    data: data?.data || [],
+    data: rows,
     columns,
-    pageCount: data?.totalPages ?? -1,
     state: {
       pagination,
       sorting,
@@ -339,15 +326,14 @@ const MonthlyPayrollList = ({ contractId, hideImportButton = false }: MonthlyPay
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
-    manualPagination: true,
-    manualSorting: true,
+    getSortedRowModel: getSortedRowModel(),
   })
 
   return (
     <>
       <DataGrid 
         table={table} 
-        recordCount={data?.total || 0} 
+        recordCount={rows.length}
         isLoading={isLoading}
         onRowClick={handleRowClick}
         tableLayout={{ columnsResizable: true, columnsPinnable: true, columnsMovable: true, columnsVisibility: true }}
@@ -356,7 +342,12 @@ const MonthlyPayrollList = ({ contractId, hideImportButton = false }: MonthlyPay
         <Card>
           <CardHeader>
             <CardHeading>
-              <span className="text-base font-semibold">لیست حقوق ماهانه</span>
+              {/* عنوان صفحه به Toolbar رفت؛ چیزی که به داده وابسته است این‌جا می‌ماند */}
+              <span className="text-sm text-muted-foreground">
+                {isLoading
+                  ? 'در حال بارگذاری...'
+                  : `${rows.length.toLocaleString('fa-IR')} لیست حقوق`}
+              </span>
             </CardHeading>
             <CardToolbar>
             <div className="relative flex-1 min-w-64">
@@ -399,12 +390,6 @@ const MonthlyPayrollList = ({ contractId, hideImportButton = false }: MonthlyPay
                   <SelectItem value="paid">پرداخت شده</SelectItem>
                 </SelectContent>
               </Select>
-              {!hideImportButton && (
-                <Button variant="primary" onClick={() => setSheetOpen(true)}>
-                  <Plus />
-                  ایجاد حقوق ماهانه
-                </Button>
-              )}
             </div>
             </CardToolbar>
           </CardHeader>
@@ -419,7 +404,6 @@ const MonthlyPayrollList = ({ contractId, hideImportButton = false }: MonthlyPay
           </CardFooter>
         </Card>
       </DataGrid>
-      <ImportPayrollSheet open={sheetOpen} onOpenChange={setSheetOpen} />
     </>
   )
 }

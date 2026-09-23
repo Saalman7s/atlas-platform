@@ -9,5 +9,5 @@ export default function PayslipsPage() {
   
   if (!contract) return null
 
-  return <MonthlyPayrollList contractId={contract.id} hideImportButton={true} />
+  return <MonthlyPayrollList contractId={contract.id} />
 }

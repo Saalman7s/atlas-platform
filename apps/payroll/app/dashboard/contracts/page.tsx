@@ -18,8 +18,7 @@ import {
   Input, ScrollArea, ScrollBar, Skeleton,
 } from '@atlas/ui'
 import { Container } from '@atlas/ui'
-import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs, ToolbarActions } from '@atlas/ui'
-import { MENU_SIDEBAR } from '@/config/menu.config'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 import { ContractFormSheet } from './components/contract-form-sheet'
 
 interface IContract {
@@ -211,7 +210,10 @@ export default function ContractsPage() {
       <Container>
         <Toolbar>
           <ToolbarHeading>
-            <ToolbarBreadcrumbs items={MENU_SIDEBAR} />
+            <ToolbarTitle>پیمان‌ها</ToolbarTitle>
+            <p className="text-sm text-muted-foreground">
+              پیمان‌های فعال و پرسنل و لیست‌های حقوق هر پیمان
+            </p>
           </ToolbarHeading>
           <ToolbarActions>
             <Link href="/dashboard/contracts/new"><Button variant="primary" size="sm">
@@ -228,7 +230,12 @@ export default function ContractsPage() {
           <Card>
             <CardHeader>
               <CardHeading>
-                <span className="text-base font-semibold">لیست پیمان‌ها</span>
+                {/* عنوان صفحه به Toolbar رفت؛ چیزی که به داده وابسته است این‌جا می‌ماند */}
+                <span className="text-sm text-muted-foreground">
+                  {isLoading
+                    ? 'در حال بارگذاری...'
+                    : `${(data?.data?.length ?? 0).toLocaleString('fa-IR')} پیمان`}
+                </span>
               </CardHeading>
               <CardToolbar>
                 <div className="relative">

@@ -21,9 +21,8 @@ import {
   Tabs, TabsList, TabsTrigger,
 } from '@atlas/ui'
 import { Container } from '@atlas/ui'
-import { Toolbar, ToolbarHeading, ToolbarBreadcrumbs, ToolbarActions } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 import { toJalali } from '@atlas/persian-date'
-import { MENU_SIDEBAR } from '@/config/menu.config'
 import { PersonnelFormSheet } from './components/personnel-form-sheet'
 import { PersonnelAvatar } from '@/components/common/personnel-avatar'
 
@@ -399,7 +398,10 @@ export default function PersonnelPage() {
       <Container>
         <Toolbar>
           <ToolbarHeading>
-            <ToolbarBreadcrumbs items={MENU_SIDEBAR} />
+            <ToolbarTitle>پرسنل</ToolbarTitle>
+            <p className="text-sm text-muted-foreground">
+              مدیریت پرسنل پیمان‌ها، کد ملی و شماره موبایل آن‌ها
+            </p>
           </ToolbarHeading>
           <ToolbarActions>
             <Link href="/dashboard/personnel/bulk-import">
@@ -437,7 +439,12 @@ export default function PersonnelPage() {
           <Card>
             <CardHeader>
               <CardHeading>
-                <span className="text-base font-semibold">{view === 'deleted' ? 'پرسنل حذف‌شده' : 'لیست پرسنل'}</span>
+                {/* عنوان صفحه به Toolbar رفت؛ چیزی که به داده وابسته است این‌جا می‌ماند */}
+                <span className="text-sm text-muted-foreground">
+                  {isLoading
+                    ? 'در حال بارگذاری...'
+                    : `${(data?.pagination?.total ?? 0).toLocaleString('fa-IR')} پرسنل`}
+                </span>
               </CardHeading>
               <CardToolbar>
                 <div className="relative">
