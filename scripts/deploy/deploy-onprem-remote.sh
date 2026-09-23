@@ -24,8 +24,19 @@
 #   ./scripts/deploy/deploy-onprem-remote.sh bazaar
 #   ./scripts/deploy/deploy-onprem-remote.sh kalapix-api
 #   ./scripts/deploy/deploy-onprem-remote.sh vakil-yar            # مقصد pve1
+#   ./scripts/deploy/deploy-onprem-remote.sh payroll              # مقصد cloud-server
 #   ./scripts/deploy/deploy-onprem-remote.sh bazaar --no-sync   # سورس از قبل رفته
 #   ./scripts/deploy/deploy-onprem-remote.sh bazaar --yes
+#
+# سه مقصد، سه پروفایل — هر کدام سرورِ خودش، فایل compose خودش و محافظ‌های خودش:
+#   bazaar/etebar/kalapix*  → سرور تعاونی
+#   vakil-yar               → نود pve1 (بنیاد رشد)
+#   payroll                 → cloud-server (کنار ai-print و کل استک shaback)
+#
+# 🟡 payroll یک **مسیر موازی** است، نه جایگزین. راه عادی‌اش همچنان build روی لپ‌تاپ
+#    و push به `registry.aatilis.ir` است (docs/payroll/deployment/CHECKLIST.md).
+#    این یکی برای وقتی است که آپلود به رجیستری کند/خراب است: ایمیج با همان تگِ
+#    رجیستری ولی **روی خود سرور** ساخته می‌شود و هیچ push/pullی رخ نمی‌دهد.
 
 set -euo pipefail
 
@@ -59,6 +70,15 @@ APP_CONTAINER=""          # خالی یعنی atlas-<service>-prod
 PS_FILTER="etebar|bazaar|kalapix"
 MIN_DISK_GB=15
 MIN_RAM_MB=0              # صفر یعنی چک نشود (سرور تعاونی RAM کافی دارد)
+# سقف بار ۱ دقیقه‌ای پیش از build، به ازای هر هسته. صفر یعنی چک نشود. build روی
+# ماشینی که از قبل اشباع است هم خودش کند می‌شود هم سرویس‌های زنده را کند می‌کند.
+MAX_LOAD_PER_CORE=0
+# فایل‌هایی که روی سرور «مال سرور»اند و rsync نباید رویشان بنویسد (نسخه‌ی سرور با
+# نسخه‌ی گیت فرق دارد). با فاصله جدا می‌شوند.
+SYNC_EXCLUDES=""
+# اگر سرویس پشت یک compose profile باشد، نامش این‌جا می‌آید — هم برای
+# `config --services` و هم برای `up` لازم است.
+COMPOSE_PROFILE=""
 
 # ایمیج پایه و رجیستری npm، **از دید سرور**: nexus لپ‌تاپ آن‌جا نیست و Docker Hub
 # از ایران ۴۰۳ می‌دهد، پس میرر آروان + npmjs مستقیم.
@@ -136,6 +156,53 @@ case "$SERVICE" in
     # (`https://package-mirror.liara.ir/repository/npm/` تست‌شده و کار می‌کند).
     MIN_RAM_MB="${ATLAS_ONPREM_MIN_RAM_MB:-2200}"
     MIN_DISK_GB=12 ;;
+  payroll)
+    # مقصد سوم: `cloud-server` — نه تعاونی، نه pve1. اپ‌های aatilis (payroll،
+    # ai-print، aatilis-panel، onboarding-uzify) و کل استک shaback آن‌جا زنده‌اند.
+    #
+    # چرا این پروفایل اضافه شد: مسیر عادی payroll همچنان build روی لپ‌تاپ و push به
+    # `registry.aatilis.ir` است. وقتی آپلود به رجیستری کند می‌شود، این مسیر موازی
+    # همان ایمیج را **روی خود سرور** می‌سازد و هیچ چیزی push/pull نمی‌شود.
+    DOCKERFILE="docker/prod/Dockerfile"
+    # سقف هیپ: از ~۱۲ گیگ رم این باکس معمولاً ۴ تا ۵ گیگ آزاد است (بقیه دست
+    # shaback/chatwoot/celery است). پیش‌فرض Node تا ~۲ گیگ بالا می‌رود و کنترلی
+    # ندارد؛ ۳ گیگ هم برای `next build` این مونوریپو کافی است هم جا برای بقیه
+    # می‌گذارد. ۱۶ گیگ swap هم هست، ولی swap شدن یعنی کند شدن سرویس‌های زنده.
+    BUILD_ARGS="--build-arg APP_NAME=payroll --build-arg NODE_BUILD_MEMORY_MB=3072"
+    # ⚠️ باید **دقیقاً** همان ارجاعی باشد که compose انتظار دارد، وگرنه `up` سراغ
+    # رجیستری می‌رود — یعنی همان چیزی که این مسیر می‌خواهد دورش بزند. چون ایمیج
+    # به‌صورت محلی با همین تگ ساخته می‌شود، pull_policy پیش‌فرض (`missing`) آن را
+    # موجود می‌بیند و pull نمی‌کند. هیچ push‌ای لازم نیست.
+    IMAGE="registry.aatilis.ir/atlas/payroll:latest"
+    SSH_CANDIDATES="cloud-server"
+    REMOTE_DIR="/home/saeed/projects/atlas-platform"
+    COMPOSE_FILE="docker-compose.prod.yml"
+    # ⚠️ سرویس پشت `profiles: ["payroll"]` است. بدون این، هم
+    # `config --services` آن را نشان نمی‌دهد (پیش‌پرواز الکی رد می‌کرد) و هم `up`
+    # پیدایش نمی‌کند.
+    COMPOSE_PROFILE="payroll"
+    APP_CONTAINER="atlas-payroll-prod"
+    # 🔴 برخلاف تعاونی، مسیر دیپلوی این‌جا یک مخزن گیت واقعی است و
+    # `docker-compose.prod.yml` رویش **محلی تغییر داده شده** (۵۳ خط: `init: true`
+    # روی همه‌ی کانتینرها برای جمع‌کردن zombieها، متغیرهای Zibal و دامنه‌ی پنل).
+    # هیچ‌کدام در گیت نیستند. rsync بدون این استثنا آن‌ها را پاک می‌کرد.
+    SYNC_EXCLUDES="docker-compose.prod.yml"
+    # 🔴 این باکس فقط مال atlas نیست: کل استک shaback (chatwoot، celery، دیتابیس
+    # جدا) هم رویش زنده است. build نباید هیچ‌کدام را ری‌استارت کند.
+    PEER_CONTAINERS="atlas-ai-print-prod atlas-ai-print-api-prod atlas-aatilis-panel-prod atlas-onboarding-uzify-prod atlas-postgres-prod atlas-redis-prod atlas-minio-prod shaback-web-prod shaback-api-prod shaback-db-prod shaback-chatwoot-app-prod"
+    PS_FILTER="payroll|ai-print|aatilis-panel|onboarding-uzify"
+    # دیسک تنگ‌ترین منبع این باکس است: ۱۵۶ گیگ کل، ~۳۳ گیگ آزاد (۷۹٪ پر). پر شدنش
+    # یعنی خوابیدن shaback و بقیه — پس سخت‌گیرتر از پیش‌فرض.
+    MIN_DISK_GB="${ATLAS_ONPREM_MIN_DISK_GB:-22}"
+    MIN_RAM_MB="${ATLAS_ONPREM_MIN_RAM_MB:-2500}"
+    # ۸ هسته دارد ولی بار پایه‌اش معمولاً ۴ تا ۶ است. BuildKit با درایور پیش‌فرض
+    # هیچ سقف CPUای قبول نمی‌کند (`--cpu-quota` را بی‌صدا نادیده می‌گیرد)، پس تنها
+    # محافظ واقعی این است که روی ماشینِ از قبل اشباع اصلاً شروع نکنیم.
+    MAX_LOAD_PER_CORE="${ATLAS_ONPREM_MAX_LOAD_PER_CORE:-1.5}"
+    # این باکس برخلاف تعاونی هم Docker Hub را می‌بیند هم npmjs را (اندازه‌گیری‌شده:
+    # ~۴.۴ مگابایت بر ثانیه). میرر آروان را نگه می‌داریم چون دسترسی مستقیم به
+    # Docker Hub از ایران پایدار نیست.
+    ;;
   *) echo "❌ سرویس ناشناخته: $SERVICE"; exit 1 ;;
 esac
 
@@ -160,6 +227,9 @@ REMOTE_DIR="${ATLAS_ONPREM_REMOTE_DIR:-$REMOTE_DIR}"
 COMPOSE_FILE="${ATLAS_ONPREM_COMPOSE_FILE:-$COMPOSE_FILE}"
 COMPOSE_DIR="${ATLAS_ONPREM_COMPOSE_DIR:-${COMPOSE_DIR:-$REMOTE_DIR}}"
 APP_CONTAINER="${APP_CONTAINER:-atlas-${SERVICE}-prod}"
+# پیشوند محیطی دستورهای compose — برای سرویس‌هایی که پشت profile هستند.
+COMPOSE_ENV=""
+[ -n "$COMPOSE_PROFILE" ] && COMPOSE_ENV="COMPOSE_PROFILES=$COMPOSE_PROFILE"
 
 cd "$PROJECT_DIR"
 
@@ -176,7 +246,18 @@ sync_source() {
   # ثبت شده‌اند ولی در درخت کاری حذف شده‌اند (کار ناتمام نشست‌های دیگر). بدون این فلگ
   # rsync روی اولین موردشان کل انتقال را با کد ۲۳ متوقف می‌کند.
   ssh "$SSH_HOST" "mkdir -p $REMOTE_DIR"
-  git ls-files -z | rsync -az --files-from=- --from0 --ignore-missing-args ./ "$SSH_HOST:$REMOTE_DIR/"
+  # فایل‌هایی که نسخه‌ی سرورشان معتبرتر از نسخه‌ی گیت است، از فهرست انتقال حذف
+  # می‌شوند (نه با --exclude، که فقط الگو را رد می‌کند؛ این‌جا از خودِ فهرست
+  # git ls-files بیرونشان می‌کشیم تا هیچ‌وقت نامزد نوشتن نشوند).
+  local filter=(cat)
+  if [ -n "$SYNC_EXCLUDES" ]; then
+    local pattern
+    pattern=$(printf '%s\n' $SYNC_EXCLUDES | sed 's/[.[\*^$]/\\&/g' | paste -sd'|' -)
+    filter=(grep -Ezv "^(${pattern})$")
+    echo "   ↩︎ دست‌نخورده روی سرور: $SYNC_EXCLUDES"
+  fi
+  git ls-files -z | "${filter[@]}" \
+    | rsync -az --files-from=- --from0 --ignore-missing-args ./ "$SSH_HOST:$REMOTE_DIR/"
   echo "✅ سورس همگام شد"
 }
 
@@ -205,13 +286,27 @@ preflight() {
     fi
   fi
 
+  # بار سیستم: build روی ماشینی که از قبل اشباع است نه تمام می‌شود نه بی‌آزار است.
+  if [ "$MAX_LOAD_PER_CORE" != "0" ]; then
+    local cores load limit
+    cores=$(ssh "$SSH_HOST" "nproc")
+    load=$(ssh "$SSH_HOST" "cut -d' ' -f1 /proc/loadavg")
+    limit=$(awk -v c="$cores" -v m="$MAX_LOAD_PER_CORE" 'BEGIN{printf "%.2f", c*m}')
+    echo "   بار ۱ دقیقه‌ای: $load روی $cores هسته (سقف: $limit)"
+    if awk -v l="$load" -v lim="$limit" 'BEGIN{exit !(l>lim)}'; then
+      echo "   ❌ سرور از قبل شلوغ است. build الان هم خودش کند می‌شود هم سرویس‌های زنده را."
+      echo "      کمی بعد دوباره امتحان کنید، یا ATLAS_ONPREM_MAX_LOAD_PER_CORE را آگاهانه بالا ببرید."
+      exit 1
+    fi
+  fi
+
   ssh "$SSH_HOST" "$SUDO test -f $COMPOSE_DIR/.env.production" \
     || { echo "   ❌ .env.production روی سرور نیست ($COMPOSE_DIR)"; exit 1; }
   echo "   ✅ .env.production موجود است"
 
   # ⚠️ پیش از build چنددقیقه‌ای چک می‌کنیم سرویس اصلاً در فایل compose هست — یک بار
   # build کامل شد و بعد `up` با «no such service» شکست.
-  if ssh "$SSH_HOST" "cd $COMPOSE_DIR && $SUDO docker compose -f $COMPOSE_FILE --env-file .env.production config --services 2>/dev/null" | grep -qx "$SERVICE"; then
+  if ssh "$SSH_HOST" "cd $COMPOSE_DIR && $COMPOSE_ENV $SUDO docker compose -f $COMPOSE_FILE --env-file .env.production config --services 2>/dev/null" | grep -qx "$SERVICE"; then
     echo "   ✅ سرویس «$SERVICE» در $COMPOSE_FILE تعریف شده"
   else
     echo "   ❌ سرویس «$SERVICE» در $COMPOSE_FILE سرور نیست"
@@ -247,7 +342,7 @@ remote_build() {
 bring_up() {
   echo ""
   echo "🐳 بالا آوردن $SERVICE (scope شده)..."
-  ssh "$SSH_HOST" "cd $COMPOSE_DIR && $SUDO docker compose -f $COMPOSE_FILE --env-file .env.production \
+  ssh "$SSH_HOST" "cd $COMPOSE_DIR && $COMPOSE_ENV $SUDO docker compose -f $COMPOSE_FILE --env-file .env.production \
     up -d --no-build --force-recreate $SERVICE"
 }
 
