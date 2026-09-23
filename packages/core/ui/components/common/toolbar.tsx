@@ -67,33 +67,54 @@ export interface ToolbarBreadcrumbsProps {
   items: ToolbarBreadcrumbItem[];
 }
 
+/**
+ * آیا `pathname` زیرمجموعه‌ی `path` است؟ مرزِ سِگمنت رعایت می‌شود تا
+ * `/dashboard/personnel-x` با `/dashboard/personnel` جور در نیاید.
+ */
 function isBreadcrumbPathActive(path: string | undefined, pathname: string): boolean {
-  if (path && path === '/') {
-    return path === pathname;
-  }
-  return !!path && pathname.startsWith(path);
+  if (!path) return false;
+  if (path === '/') return pathname === '/';
+  return pathname === path || pathname.startsWith(path.replace(/\/$/, '') + '/');
 }
 
+/**
+ * عمیق‌ترین آیتمِ منطبق را برمی‌گرداند، نه اولین را.
+ *
+ * نسخه‌ی قبلی به‌محض رسیدن به اولین آیتمی که مسیرش پیشوند `pathname` بود همان را
+ * برمی‌گرداند. چون معمولاً «خانه»/«پیشخوان» با مسیر `/dashboard` سرِ فهرست منوست و
+ * پیشوندِ *همه‌ی* صفحات داشبورد هم هست، در هر صفحه‌ای فقط همان یک آیتم نمایش داده
+ * می‌شد. حالا بلندترین مسیرِ منطبق برنده می‌شود و فقط اجدادِ خودش در مسیر می‌آیند —
+ * همان منطقی که `HeaderBreadcrumb` مصرف‌کننده‌هایش استفاده می‌کنند.
+ */
 function findBreadcrumb(
   nodes: ToolbarBreadcrumbItem[],
   pathname: string,
-  breadcrumb: ToolbarBreadcrumbItem[] = [],
 ): ToolbarBreadcrumbItem[] {
-  for (const item of nodes) {
-    const currentBreadcrumb = [...breadcrumb, item];
+  let best: ToolbarBreadcrumbItem[] = [];
+  let bestLength = -1;
 
-    if (item.path && isBreadcrumbPathActive(item.path, pathname)) {
-      return currentBreadcrumb;
-    }
+  const walk = (items: ToolbarBreadcrumbItem[], trail: ToolbarBreadcrumbItem[]): void => {
+    for (const item of items) {
+      // آیتم‌های بدون عنوان (مثل heading خالی) پله‌ی مسیر نیستند
+      const next = item.title ? [...trail, item] : trail;
 
-    if (item.children && item.children.length > 0) {
-      const childBreadcrumb = findBreadcrumb(item.children, pathname, currentBreadcrumb);
-      if (childBreadcrumb.length > currentBreadcrumb.length) {
-        return childBreadcrumb;
+      if (
+        item.path &&
+        isBreadcrumbPathActive(item.path, pathname) &&
+        item.path.length > bestLength
+      ) {
+        bestLength = item.path.length;
+        best = next;
+      }
+
+      if (item.children && item.children.length > 0) {
+        walk(item.children, next);
       }
     }
-  }
-  return breadcrumb;
+  };
+
+  walk(nodes, []);
+  return best;
 }
 
 export const ToolbarBreadcrumbs = ({ items }: ToolbarBreadcrumbsProps) => {
