@@ -22,6 +22,7 @@
 | **اپراتوری بگذارم که دستیارها را براند ولی به کد دست نزند** | [`ops/AGENT_FARM.md`](./ops/AGENT_FARM.md) |
 | **گزارش ساعتی یا آخر روز از کار همه بگیرم** | [`ops/AGENT_FARM.md`](./ops/AGENT_FARM.md) §۵ · `scripts/ops/standup.sh` |
 | **درس‌های یک فاز را وارد مستندات کنم (بهبود خودکار)** | [`ops/IMPLEMENTATION_MANAGEMENT.md`](./ops/IMPLEMENTATION_MANAGEMENT.md) §۶.۵ · `scripts/ops/retro.sh` + `/impl-retro` |
+| **بدانم کدام اپ یک ماژول را بهتر دارد (مرجع کپی) یا چه چیزی آمادهٔ هسته است** | [`ops/MATURITY_LEDGER.md`](./ops/MATURITY_LEDGER.md) |
 | **صفحهٔ خطای مشترک بسازم** | [`ERROR_PAGES.md`](./ERROR_PAGES.md) — و چرا `forbidden()` به‌جای شرط روی پیام خطا |
 | **وضعیت کارهای مشترک و کار بعدی را بدانم** | [`ROADMAP.md`](./ROADMAP.md) |
 | **مشکل build داکر را حل کنم** | [`docker/`](./docker/) |
@@ -47,6 +48,7 @@
 | [`ops/IMPLEMENTATION_MANAGEMENT.md`](./ops/IMPLEMENTATION_MANAGEMENT.md) | پروتکل مدیر/کارگر: task pack، انتخاب agent، بودجهٔ context و تحویل در ۵۰٪. agent ها در [`.claude/agents/`](../../.claude/agents/) |
 | [`ops/SESSION_OVERSIGHT.md`](./ops/SESSION_OVERSIGHT.md) | نظارت بر نشست‌ها — سه حالت حساب/ماشین و اینکه هر کدام چه دیدی می‌دهد |
 | [`ops/AGENT_FARM.md`](./ops/AGENT_FARM.md) | لایهٔ انسانی: اپراتور با Remote Control نشست مدیر را می‌راند، کد روی لپ‌تاپ می‌ماند. تخصیص حساب، چرخهٔ روزانه، و مرزهایی که این معماری نمی‌دهد |
+| [`ops/MATURITY_LEDGER.md`](./ops/MATURITY_LEDGER.md) | دفتر پختگی: لایهٔ L0–L5 به ازای (اپ، ماژول) و مسیر رفتن ماژول به هسته. مشخصات نوشته شده، ساخته نشده |
 | [`ops/TOKEN_ECONOMY.md`](./ops/TOKEN_ECONOMY.md) | اقتصاد توکن اندازه‌گیری‌شده روی ۱۵۴ نشست این مخزن: توکن حمل‌شده، هزینهٔ هر ابزار، قواعد، و دو hook اجباری |
 | [`integrations/`](./integrations/) | یکپارچه‌سازی‌های مشترک (SMS.ir، ملی‌پیامک، …) |
 | [`history/`](./history/) | 📚 **فقط مرجع تاریخی** — migration اولیه به معماری multi-app، پایپ‌لاین Turborepo، یادداشت‌های رفع اشکال قالب |
