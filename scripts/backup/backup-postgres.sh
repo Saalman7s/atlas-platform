@@ -33,7 +33,11 @@ COMPOSE_NETWORK="${COMPOSE_NETWORK:-atlas-prod-network}"
 MC_IMAGE="${MC_IMAGE:-docker.arvancloud.ir/minio/mc}"
 BUCKET="${BACKUP_BUCKET:-atlas-backups}"
 KEEP="${BACKUP_KEEP:-14}"
-DATABASES="etebar_db payroll_db aip_db mizban_db"
+# Note: This script targets cloud/self-hosted environments backing up to MinIO.
+# The production server (tavonigas) runs a separate backup script at
+# /www/backup/scripts/backup-daily.sh which is not in this repo and uses
+# different retention/bucket strategy. See docs/kalapix/deployment/ONPREM.md.
+DATABASES="etebar_db payroll_db aip_db kalapix_db mizban_db"
 
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT
