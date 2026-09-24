@@ -1,0 +1,431 @@
+#!/usr/bin/env bash
+# ledger.sh — the maturity ledger: which (app, module) is at which layer, and
+# whether it has moved to packages/core/ yet.
+#
+# The question this replaces is "which app has the best version of this module to
+# copy from?" — today that is guesswork and memory, and playbook/PROMPTS.md §5 calls
+# picking the wrong reference app the single most expensive mistake a card can make.
+# This script turns that question from a guess into a query: `ledger.sh best <module>`.
+#
+# Schema, the append-only rule and why it exists: docs/core/ops/ledger/README.md
+# (short version: several managers run in parallel; a markdown table would mean two
+# of them overwrite each other's edits — see MATURITY_LEDGER.md §6).
+#
+#   ./scripts/ops/ledger.sh add --app etebar --module kyc-identity --layer L3 \
+#       --core local --why 'four phases shipped and reviewed' --evidence commit:847163f6
+#   ./scripts/ops/ledger.sh best kyc-identity
+#   ./scripts/ops/ledger.sh render --app etebar
+#
+# All seven subcommands: add, add-session, show, best, core-candidates, render,
+# next-code. Every read subcommand (show/best/core-candidates/render/next-code)
+# takes --json for machine consumption; run any subcommand with -h for its flags.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+exec python3 - "$@" <<'PY'
+import argparse, datetime, json, os, subprocess, sys
+
+ROOT = os.getcwd()  # cd'd to repo toplevel by the bash wrapper above
+LEDGER_DIR = os.path.join(ROOT, "docs", "core", "ops", "ledger")
+MODULES_PATH = os.path.join(LEDGER_DIR, "modules.jsonl")
+SESSIONS_PATH = os.path.join(LEDGER_DIR, "sessions.jsonl")
+TAXONOMY_PATH = os.path.join(LEDGER_DIR, "taxonomy.txt")
+APPS_PATH = os.path.join(LEDGER_DIR, "apps.tsv")
+
+LAYERS = ["L0", "L1", "L2", "L3", "L4", "L5"]
+LAYER_RANK = {l: i for i, l in enumerate(LAYERS)}
+CORE_STATES = ("local", "candidate", "in-core")
+
+
+def die(msg, code=1):
+    print(f"ledger.sh: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def load_apps():
+    """slug -> CODE, from apps.tsv. Missing file is a setup error, not a data error."""
+    if not os.path.isfile(APPS_PATH):
+        die(f"{APPS_PATH} is missing — cannot validate --app")
+    apps = {}
+    with open(APPS_PATH, encoding="utf-8") as fh:
+        for i, line in enumerate(fh, 1):
+            line = line.rstrip("\n")
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split("\t")
+            if len(parts) < 2:
+                print(f"ledger.sh: warning: skipping malformed line {i} in apps.tsv", file=sys.stderr)
+                continue
+            apps[parts[0]] = parts[1]
+    return apps
+
+
+def load_taxonomy():
+    if not os.path.isfile(TAXONOMY_PATH):
+        die(f"{TAXONOMY_PATH} is missing — cannot validate --module")
+    mods = []
+    with open(TAXONOMY_PATH, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.rstrip("\n")
+            if not line or line.startswith("#"):
+                continue
+            mods.append(line)
+    return mods
+
+
+def append_module_to_taxonomy(module):
+    mods = load_taxonomy()
+    if module in mods:
+        return
+    mods.append(module)
+    mods.sort()
+    with open(TAXONOMY_PATH, "w", encoding="utf-8") as fh:
+        fh.write("# واژگان کنترل‌شدهٔ اسم ماژول — یک slug در هر خط، مرتب الفبایی.\n")
+        fh.write("# بدون این فایل «best <module>» کار نمی‌کند: اگر یک اپ بنویسد users و دیگری\n")
+        fh.write("# user-management، کوئری هیچ‌وقت آن دو را کنار هم نمی‌بیند. اسم‌ها اینجا مرجع‌اند.\n")
+        fh.write("# افزودن با: ledger.sh add --new-module (مرتب نگه‌داشته می‌شود).\n")
+        for m in mods:
+            fh.write(m + "\n")
+
+
+def read_jsonl(path):
+    """Yield (line_no, obj) for every well-formed line. Rule 12: a broken line must
+    not break the whole script — skip it and warn on stderr, keep going."""
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8") as fh:
+        for i, line in enumerate(fh, 1):
+            line = line.rstrip("\n")
+            if not line:
+                continue
+            try:
+                yield i, json.loads(line)
+            except json.JSONDecodeError as e:
+                print(f"ledger.sh: warning: skipping malformed line {i} in "
+                      f"{os.path.relpath(path, ROOT)}: {e}", file=sys.stderr)
+
+
+def latest_module_rows():
+    """(app, module) -> (order, obj) using the LAST line for each pair — modules.jsonl
+    is append-only, so the last occurrence is the current status (§card 1-پ)."""
+    latest = {}
+    for order, obj in read_jsonl(MODULES_PATH):
+        key = (obj.get("app"), obj.get("module"))
+        if None in key:
+            continue
+        latest[key] = (order, obj)
+    return latest
+
+
+def age_days(date_str):
+    try:
+        d = datetime.date.fromisoformat(date_str)
+    except Exception:
+        return None
+    return (datetime.date.today() - d).days
+
+
+# ---------------------------------------------------------------- add --------
+
+def cmd_add(a):
+    if not a.app:
+        die("--app لازم است")
+    if not a.module:
+        die("--module لازم است")
+    apps = load_apps()
+    if a.app not in apps:
+        die(f"--app '{a.app}' در apps.tsv نیست")
+    if a.layer not in LAYER_RANK:
+        die(f"--layer باید یکی از {', '.join(LAYERS)} باشد، نه '{a.layer}'")
+    if a.core not in CORE_STATES:
+        die(f"--core باید یکی از {', '.join(CORE_STATES)} باشد، نه '{a.core}'")
+    if not a.why or not a.why.strip():
+        die("--why لازم است (یک جمله)")
+    if not a.evidence or not a.evidence.strip():
+        die("--evidence لازم است — ثبت بی‌شاهد از خانهٔ خالی بدتر است "
+            "(commit:<sha> | test:<cmd> | doc:<path>)")
+
+    mods = load_taxonomy()
+    if a.module not in mods:
+        if not a.new_module:
+            die(f"--module '{a.module}' در taxonomy.txt نیست — برای افزودنش "
+                f"--new-module بده (و اول بگرد هم‌معنایش آنجا نباشد)")
+        append_module_to_taxonomy(a.module)
+
+    date = a.date or datetime.date.today().isoformat()
+    try:
+        datetime.date.fromisoformat(date)
+    except ValueError:
+        die(f"--date باید YYYY-MM-DD باشد، نه '{date}'")
+
+    row = {
+        "date": date,
+        "app": a.app,
+        "module": a.module,
+        "layer": a.layer,
+        "core": a.core,
+        "why": a.why,
+        "evidence": a.evidence,
+        "session": a.session or "-",
+    }
+    with open(MODULES_PATH, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    print(f"added: {a.app}/{a.module} -> {a.layer} ({a.core})")
+
+
+# ------------------------------------------------------------ add-session ----
+
+def cmd_add_session(a):
+    apps = load_apps()
+    if a.app not in apps:
+        die(f"--app '{a.app}' در apps.tsv نیست")
+    prefix = apps[a.app]
+    if not a.code.startswith(prefix + "-M"):
+        die(f"--code '{a.code}' با پیشوند اپ '{prefix}-M...' جور نیست (apps.tsv)")
+
+    date = a.date or datetime.date.today().isoformat()
+    try:
+        datetime.date.fromisoformat(date)
+    except ValueError:
+        die(f"--date باید YYYY-MM-DD باشد، نه '{date}'")
+
+    row = {"date": date, "code": a.code, "app": a.app, "title": a.title}
+    if a.cards:
+        row["cards"] = a.cards
+    if a.commits:
+        row["commits"] = [c.strip() for c in a.commits.split(",") if c.strip()]
+    if a.modules:
+        row["modules"] = [m.strip() for m in a.modules.split(",") if m.strip()]
+    if a.note:
+        row["note"] = a.note
+
+    # Rule 10: --session enriches model/ctx_pct/cost_usd automatically, but a
+    # failure here (script missing, no match, bad JSON, ...) must never break
+    # add-session itself — drop the three fields and carry on.
+    if a.session:
+        try:
+            out = subprocess.run(
+                ["./scripts/ops/session-report.sh", "--session", a.session, "--json"],
+                cwd=ROOT, capture_output=True, text=True, timeout=30, check=True,
+            )
+            data = json.loads(out.stdout)
+            if isinstance(data, list) and data:
+                rec = data[0]
+                models = rec.get("models") or []
+                if models:
+                    row["model"] = models[-1]
+                if rec.get("pct") is not None:
+                    row["ctx_pct"] = rec["pct"]
+                if rec.get("cost") is not None:
+                    row["cost_usd"] = rec["cost"]
+        except Exception as e:
+            print(f"ledger.sh: warning: could not enrich from session-report.sh "
+                  f"({e}) — recording without model/ctx_pct/cost_usd", file=sys.stderr)
+
+    with open(SESSIONS_PATH, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    print(f"added session: {a.code}")
+
+
+# --------------------------------------------------------------- show --------
+
+def cmd_show(a):
+    latest = latest_module_rows()
+    rows = sorted((obj for (app, _mod), (_o, obj) in latest.items() if app == a.app),
+                  key=lambda o: o["module"])
+    if a.json:
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+        return
+    if not rows:
+        print(f"هیچ ردیفی برای اپ '{a.app}' در دفتر نیست")
+        return
+    print(f"{'MODULE':24} {'LAYER':6} {'CORE':10} {'DATE':11} {'EVIDENCE'}")
+    for o in rows:
+        print(f"{o['module']:24} {o['layer']:6} {o['core']:10} {o['date']:11} {o['evidence']}")
+
+
+# --------------------------------------------------------------- best --------
+
+def cmd_best(a):
+    latest = latest_module_rows()
+    candidates = {app: obj for (app, mod), (order, obj) in latest.items() if mod == a.module}
+    orders = {app: order for (app, mod), (order, obj) in latest.items() if mod == a.module}
+
+    core_row = candidates.get("core")
+    if core_row and core_row.get("core") == "in-core":
+        result = {
+            "answer": "in-core",
+            "module": a.module,
+            "layer": core_row["layer"],
+            "evidence": core_row["evidence"],
+            "message": f"'{a.module}' در هسته است (packages/core) — کپی نکن، مصرف کن.",
+        }
+        if a.json:
+            print(json.dumps(result, ensure_ascii=False))
+        else:
+            print(result["message"])
+            print(f"  layer={result['layer']} evidence={result['evidence']}")
+        sys.exit(0)
+
+    if not candidates:
+        result = {
+            "answer": "unknown",
+            "module": a.module,
+            "message": f"دفتر برای '{a.module}' هیچ ردیفی ندارد — جواب معلوم نیست، "
+                       f"خودت باید نگاه کنی. هیچ‌وقت یک اپ را حدسی پیشنهاد نده.",
+        }
+        if a.json:
+            print(json.dumps(result, ensure_ascii=False))
+        else:
+            print(result["message"])
+        sys.exit(0)
+
+    # highest layer wins; tie -> newer row (by date, then by later append order)
+    def sort_key(item):
+        app, obj = item
+        return (LAYER_RANK.get(obj["layer"], -1), obj.get("date", ""), orders[app])
+
+    ranked = sorted(candidates.items(), key=sort_key, reverse=True)
+    win_app, win_obj = ranked[0]
+    also = [{"app": app, "layer": obj["layer"]} for app, obj in ranked[1:]]
+
+    result = {
+        "answer": "app",
+        "module": a.module,
+        "app": win_app,
+        "layer": win_obj["layer"],
+        "evidence": win_obj["evidence"],
+        "also": also,
+    }
+    if a.json:
+        print(json.dumps(result, ensure_ascii=False))
+    else:
+        print(f"{win_app} دارد '{a.module}' را در {win_obj['layer']} "
+              f"(evidence: {win_obj['evidence']})")
+        if also:
+            print("  also: " + ", ".join(f"{x['app']}={x['layer']}" for x in also))
+    sys.exit(0)
+
+
+# ------------------------------------------------------ core-candidates ------
+
+def cmd_core_candidates(a):
+    latest = latest_module_rows()
+    rows = sorted(
+        (obj for (_app, _mod), (_o, obj) in latest.items()
+         if obj.get("layer") == "L4" and obj.get("core") == "local"),
+        key=lambda o: (o["app"], o["module"]),
+    )
+    if a.json:
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+        return
+    if not rows:
+        print("هیچ ماژول L4/local ای برای پیشنهاد انتقال به هسته نیست")
+        return
+    print(f"{'APP':16} {'MODULE':24} {'DATE':11} {'EVIDENCE'}")
+    for o in rows:
+        print(f"{o['app']:16} {o['module']:24} {o['date']:11} {o['evidence']}")
+
+
+# ------------------------------------------------------------- render --------
+
+def cmd_render(a):
+    latest = latest_module_rows()
+    rows = [obj for (app, _mod), (_o, obj) in latest.items() if not a.app or app == a.app]
+    rows.sort(key=lambda o: (o["app"], o["module"]))
+    if a.json:
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+        return
+    print("| APP | MODULE | LAYER | CORE | AGE | WHY | EVIDENCE |")
+    print("|---|---|---|---|---|---|---|")
+    for o in rows:
+        age = age_days(o.get("date", ""))
+        age_s = f"{age}d" if age is not None else "?"
+        why = (o.get("why") or "").replace("|", "\\|")
+        print(f"| {o['app']} | {o['module']} | {o['layer']} | {o['core']} | "
+              f"{age_s} | {why} | {o['evidence']} |")
+
+
+# ----------------------------------------------------------- next-code -------
+
+def cmd_next_code(a):
+    apps = load_apps()
+    if a.app not in apps:
+        die(f"--app/آرگومان '{a.app}' در apps.tsv نیست")
+    prefix = apps[a.app]
+    best_n = 0
+    for _order, obj in read_jsonl(SESSIONS_PATH):
+        code = obj.get("code") or ""
+        if not code.startswith(prefix + "-M"):
+            continue
+        try:
+            n = int(code[len(prefix) + 2:])
+        except ValueError:
+            continue
+        best_n = max(best_n, n)
+    code = f"{prefix}-M{best_n + 1}"
+    if a.json:
+        print(json.dumps({"app": a.app, "next_code": code}, ensure_ascii=False))
+    else:
+        print(code)
+
+
+# ------------------------------------------------------------------ main -----
+
+ap = argparse.ArgumentParser(prog="ledger.sh", add_help=True,
+    description="Maturity ledger — layer + core status per (app, module).")
+sub = ap.add_subparsers(dest="cmd", required=True)
+
+p = sub.add_parser("add", help="append one (app, module) status row")
+# Validated by cmd_add itself (not argparse `required=True`): every failure here
+# must exit 1 with a clear Persian message, not argparse's generic exit-2 usage
+# dump — --evidence missing is an acceptance-tested case.
+p.add_argument("--app")
+p.add_argument("--module")
+p.add_argument("--layer")
+p.add_argument("--core")
+p.add_argument("--why")
+p.add_argument("--evidence")
+p.add_argument("--session", default="-")
+p.add_argument("--date")
+p.add_argument("--new-module", action="store_true")
+p.set_defaults(func=cmd_add)
+
+p = sub.add_parser("add-session", help="append one session row")
+p.add_argument("--code", required=True)
+p.add_argument("--app", required=True)
+p.add_argument("--title", required=True)
+p.add_argument("--cards")
+p.add_argument("--commits")
+p.add_argument("--modules")
+p.add_argument("--note")
+p.add_argument("--session", help="Claude Code session id, to auto-fill model/ctx_pct/cost_usd")
+p.add_argument("--date")
+p.set_defaults(func=cmd_add_session)
+
+p = sub.add_parser("show", help="current status of every module for one app")
+p.add_argument("app")
+p.add_argument("--json", action="store_true")
+p.set_defaults(func=cmd_show)
+
+p = sub.add_parser("best", help="which app has this module at the highest layer")
+p.add_argument("module")
+p.add_argument("--json", action="store_true")
+p.set_defaults(func=cmd_best)
+
+p = sub.add_parser("core-candidates", help="L4 modules still marked local")
+p.add_argument("--json", action="store_true")
+p.set_defaults(func=cmd_core_candidates)
+
+p = sub.add_parser("render", help="markdown table of current status, to stdout")
+p.add_argument("--app")
+p.add_argument("--json", action="store_true")
+p.set_defaults(func=cmd_render)
+
+p = sub.add_parser("next-code", help="next free session code for an app")
+p.add_argument("app")
+p.add_argument("--json", action="store_true")
+p.set_defaults(func=cmd_next_code)
+
+args = ap.parse_args()
+args.func(args)
+PY
