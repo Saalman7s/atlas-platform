@@ -39,6 +39,7 @@ scripts/
 | [`standup.sh`](./ops/standup.sh) | گزارش دوره‌ای/آخر روز: به ازای هر اپراتور چند سشن و چند درخواست، context، و چه چیزی در گیت نشست — همهٔ مخازن و **همهٔ حساب‌ها** (چون از دیسک می‌خواند). `--hours N`، `--notify`، `--markdown <file>`، `--json`، `--quiet-if-idle` برای cron. خودش scanner ندارد؛ خروجی `--json` دو اسکریپت زیر را ترکیب می‌کند |
 | [`token-report.sh`](./ops/token-report.sh) | مصرف توکن واقعی از روی transcript: تفکیک هر مدل، نسبت cache-hit، و **توکن حمل‌شده** (خروجی ابزار × تعداد درخواست‌های بعدی — یعنی هزینهٔ واقعی هر فراخوان). `--self`، `--session <id>`، `--all`، `--tools`، `--json`. یافته‌هایش در [`docs/core/ops/TOKEN_ECONOMY.md`](../docs/core/ops/TOKEN_ECONOMY.md) |
 | [`card-audit.sh`](./ops/card-audit.sh) | بازبینی کارت تمام‌شده بدون اعتماد به گزارش کارگر: دامنهٔ کامیت (`--commit`)، فایل stage‌شده بیرون `--paths`، کار کامیت‌نشده یا untracked داخل آن، و typecheck فیلترشده روی همان مسیرها. **مستقیماً `tsc` محلی را اجرا می‌کند نه `pnpm exec`** — چون pnpm اول به رجیستری می‌زند و با Nexus در دسترس نبودن شکست می‌خورد که شبیه «خطایی نبود» به نظر می‌رسد (بخش رجیستری پایین) |
+| [`ledger.sh`](./ops/ledger.sh) | دفتر پختگی: کدام اپ یک ماژول را در بالاترین لایه دارد (مرجع کپی)، و چه چیزی `in-core` است پس نباید کپی شود. هفت زیردستور: `add`، `add-session`، `show <app>`، `best <module>`، `core-candidates`، `render`، `next-code <app>`. دادهٔ append-only در [`docs/core/ops/ledger/`](../docs/core/ops/ledger/README.md)؛ مشخصات در [`docs/core/ops/MATURITY_LEDGER.md`](../docs/core/ops/MATURITY_LEDGER.md) |
 
 ## backup/
 

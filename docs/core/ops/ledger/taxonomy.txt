@@ -1,0 +1,35 @@
+# واژگان کنترل‌شدهٔ اسم ماژول — یک slug در هر خط، مرتب الفبایی.
+# بدون این فایل «best <module>» کار نمی‌کند: اگر یک اپ بنویسد users و دیگری
+# user-management، کوئری هیچ‌وقت آن دو را کنار هم نمی‌بیند. اسم‌ها اینجا مرجع‌اند.
+# افزودن با: ledger.sh add --new-module (مرتب نگه‌داشته می‌شود).
+accounting-ledger
+api-keys
+attendance
+audit-log
+auth
+billing-invoicing
+contracts-documents
+customers-crm
+dashboard-shell
+database-migrations
+docker-deploy
+error-pages
+excel-import
+file-upload
+i18n
+inventory
+kyc-identity
+orders
+orgs-tenancy
+payments-gateway
+pdf-generation
+print-pipeline
+product-catalog
+reports-export
+scheduler-jobs
+scraping
+search
+settings
+sms
+users-permissions
+wordpress-sync
