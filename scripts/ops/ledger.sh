@@ -309,21 +309,41 @@ def cmd_best(a):
 # ------------------------------------------------------ core-candidates ------
 
 def cmd_core_candidates(a):
+    # Two groups, because MATURITY_LEDGER.md §2 makes `candidate` the state a module
+    # is PUT IN when someone proposes moving it to core. Listing only L4/local would
+    # hide every module already proposed — i.e. exactly the queue this command is for.
+    #   proposed = the manager marked it `candidate` (any layer; L4 is the bar for the
+    #              move, and `add` is where that judgement was made)
+    #   ready    = sitting at L4 and still `local` — nobody has proposed it yet
     latest = latest_module_rows()
-    rows = sorted(
-        (obj for (_app, _mod), (_o, obj) in latest.items()
-         if obj.get("layer") == "L4" and obj.get("core") == "local"),
-        key=lambda o: (o["app"], o["module"]),
-    )
+    proposed, ready = [], []
+    for (_app, _mod), (_o, obj) in latest.items():
+        if obj.get("core") == "candidate":
+            proposed.append(obj)
+        elif obj.get("layer") == "L4" and obj.get("core") == "local":
+            ready.append(obj)
+    proposed.sort(key=lambda o: (o["app"], o["module"]))
+    ready.sort(key=lambda o: (o["app"], o["module"]))
     if a.json:
-        print(json.dumps(rows, ensure_ascii=False, indent=2))
+        print(json.dumps({"proposed": proposed, "ready": ready},
+                         ensure_ascii=False, indent=2))
         return
-    if not rows:
-        print("هیچ ماژول L4/local ای برای پیشنهاد انتقال به هسته نیست")
+    if not proposed and not ready:
+        print("هیچ ماژولی نه پیشنهاد انتقال به هسته دارد، نه L4/local است")
         return
-    print(f"{'APP':16} {'MODULE':24} {'DATE':11} {'EVIDENCE'}")
-    for o in rows:
-        print(f"{o['app']:16} {o['module']:24} {o['date']:11} {o['evidence']}")
+    def table(rows):
+        print(f"  {'APP':16} {'MODULE':24} {'LAYER':6} {'DATE':11} {'EVIDENCE'}")
+        for o in rows:
+            print(f"  {o['app']:16} {o['module']:24} {o['layer']:6} "
+                  f"{o['date']:11} {o['evidence']}")
+    if proposed:
+        print("پیشنهاد انتقال ثبت شده (core=candidate) — منتظر انتقال به packages/core:")
+        table(proposed)
+    if ready:
+        if proposed:
+            print()
+        print("به L4 رسیده و هنوز local — کسی هنوز پیشنهادش نداده:")
+        table(ready)
 
 
 # ------------------------------------------------------------- render --------
@@ -412,7 +432,7 @@ p.add_argument("module")
 p.add_argument("--json", action="store_true")
 p.set_defaults(func=cmd_best)
 
-p = sub.add_parser("core-candidates", help="L4 modules still marked local")
+p = sub.add_parser("core-candidates", help="proposed for core, plus L4 modules still local")
 p.add_argument("--json", action="store_true")
 p.set_defaults(func=cmd_core_candidates)
 
