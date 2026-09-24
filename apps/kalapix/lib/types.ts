@@ -66,7 +66,7 @@ export interface KalapixStats {
 export interface KalapixDiscoveryStatus {
   paused: boolean
   barcode: string | null
-  reason: string | null
+  viewerUrl: string | null
   pausedAt: string | null
   resumedAt: string | null
 }

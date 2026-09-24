@@ -13,7 +13,7 @@ const STATE_KEY = 'kalapix_discovery_google_pause';
 export type DiscoveryPauseState = {
   paused: boolean;
   barcode: string | null;
-  reason: string | null;
+  viewerUrl: string | null;
   pausedAt: string | null;
   resumedAt: string | null;
 };
@@ -21,7 +21,7 @@ export type DiscoveryPauseState = {
 const DEFAULT_STATE: DiscoveryPauseState = {
   paused: false,
   barcode: null,
-  reason: null,
+  viewerUrl: null,
   pausedAt: null,
   resumedAt: null,
 };
@@ -41,9 +41,10 @@ export class DiscoveryStatusService {
   }
 
   /**
-   * اپراتور تأیید می‌کند که CAPTCHA را خودش (در مرورگر واقعی‌اش) حل کرده —
-   * `discover-source-domains.ts` در حال poll این پرچم است و با دیدن
-   * `paused=false` همان بارکدی که رویش متوقف شده بود را دوباره امتحان می‌کند.
+   * حل CAPTCHA در viewer خودش خودکار تشخیص داده می‌شود (worker چک می‌کند
+   * صفحه دیگر CAPTCHA نیست) — این endpoint برای وقتی است که اپراتور می‌خواهد
+   * بی‌خیال شود: «رد کن» را می‌زند، worker با دیدن `paused=false` بدون حل
+   * واقعی هم بارکد فعلی را رها می‌کند و می‌رود سراغ بعدی.
    */
   async resume(): Promise<DiscoveryPauseState> {
     const current = await this.getStatus();

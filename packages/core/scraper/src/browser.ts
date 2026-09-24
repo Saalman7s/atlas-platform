@@ -27,10 +27,46 @@ let sharedBrowser: Browser | null = null;
 
 async function getBrowser(): Promise<Browser> {
   if (!sharedBrowser || !sharedBrowser.isConnected()) {
-    sharedBrowser = await chromium.launch({ headless: true });
+    // `--disable-blink-features=AutomationControlled` removes the most
+    // visible CDP automation signal Chromium otherwise exposes (checked by
+    // Google's own bot-detection, confirmed live: a stock headless launch
+    // reports navigator.webdriver=true, an empty plugins list, and a
+    // SwiftShader/software WebGL renderer — see STEALTH_INIT_SCRIPT below
+    // for the rest of what this fixes).
+    sharedBrowser = await chromium.launch({
+      headless: true,
+      args: ['--disable-blink-features=AutomationControlled'],
+    });
   }
   return sharedBrowser;
 }
+
+/**
+ * Patches the most common headless/automation tells that a stock
+ * `chromium.launch({ headless: true })` leaves detectable — the same class
+ * of fixes `puppeteer-extra-plugin-stealth` applies. Not a CAPTCHA bypass:
+ * this only reduces false-positive bot flags *before* any challenge is
+ * shown; a real CAPTCHA, once presented, is still never solved
+ * automatically (see discovery.ts's `waitForCaptchaResolution`).
+ */
+const STEALTH_INIT_SCRIPT = `
+  Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
+  Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3, 4, 5].map(() => ({})) });
+  Object.defineProperty(navigator, 'languages', { get: () => ['fa-IR', 'fa', 'en-US', 'en'] });
+  if (!window.chrome) { window.chrome = { runtime: {} }; }
+  const originalQuery = window.navigator.permissions.query.bind(window.navigator.permissions);
+  window.navigator.permissions.query = (parameters) => (
+    parameters && parameters.name === 'notifications'
+      ? Promise.resolve({ state: Notification.permission })
+      : originalQuery(parameters)
+  );
+  const getParameter = WebGLRenderingContext.prototype.getParameter;
+  WebGLRenderingContext.prototype.getParameter = function (parameter) {
+    if (parameter === 37445) return 'Intel Inc.';
+    if (parameter === 37446) return 'Intel Iris OpenGL Engine';
+    return getParameter.apply(this, [parameter]);
+  };
+`;
 
 /** Closes the shared browser instance. Call on worker shutdown. */
 export async function closeBrowser(): Promise<void> {
@@ -45,8 +81,13 @@ async function newContext(opts: BrowserHarnessOptions = {}): Promise<BrowserCont
   const context = await browser.newContext({
     userAgent: opts.userAgent ?? DEFAULT_USER_AGENT,
     extraHTTPHeaders: { ...DEFAULT_HEADERS, ...opts.extraHeaders },
+    // مسیر درست برای navigator.language(s) در کروم — بازنویسی مستقیم
+    // navigator.languages در initScript هم لازم است چون بعضی صفحات این
+    // مقدار را قبل از اجرای initScript کش می‌کنند.
+    locale: 'fa-IR',
   });
   context.setDefaultTimeout(opts.timeoutMs ?? 20_000);
+  await context.addInitScript(STEALTH_INIT_SCRIPT);
   if (opts.cookies?.length) {
     // `secure: true` is required — Chrome's CDP rejects the *entire* batch
     // ("Invalid cookie fields") if any `__Secure-`/`__Host-`-prefixed cookie
