@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardHeading, CardTable, Badge, Skeleton, EmptyState, Button, KeenIcon, Container } from '@atlas/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -37,39 +38,158 @@ const SEVERITY_VARIANT: Record<string, 'destructive' | 'warning' | 'secondary'> 
   INFO: 'secondary',
 }
 
+// screenshot هر ۱ ثانیه رفرش می‌شود — برای حل یک CAPTCHA (کلیک روی چک‌باکس یا
+// چند عکس) سرعت کافی است؛ یک فریم واقعی زنده نمی‌خواهیم.
+const SCREENSHOT_REFRESH_MS = 1000
+
+function DiscoveryCaptchaViewer({ viewerUrl }: { viewerUrl: string }) {
+  const [tick, setTick] = useState(0)
+  const [text, setText] = useState('')
+  const [sending, setSending] = useState(false)
+
+  useEffect(() => {
+    const interval = setInterval(() => setTick((t) => t + 1), SCREENSHOT_REFRESH_MS)
+    return () => clearInterval(interval)
+  }, [])
+
+  async function handleImageClick(e: React.MouseEvent<HTMLImageElement>) {
+    const img = e.currentTarget
+    const rect = img.getBoundingClientRect()
+    const scaleX = img.naturalWidth / rect.width
+    const scaleY = img.naturalHeight / rect.height
+    const x = Math.round((e.clientX - rect.left) * scaleX)
+    const y = Math.round((e.clientY - rect.top) * scaleY)
+    setSending(true)
+    try {
+      await fetch(`${viewerUrl}/click`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ x, y }),
+      })
+      setTick((t) => t + 1)
+    } catch {
+      toast.error('ارتباط با viewer برقرار نشد')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  async function sendText() {
+    if (!text.trim()) return
+    setSending(true)
+    try {
+      await fetch(`${viewerUrl}/type`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      })
+      setText('')
+      setTick((t) => t + 1)
+    } catch {
+      toast.error('ارتباط با viewer برقرار نشد')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  async function sendEnter() {
+    setSending(true)
+    try {
+      await fetch(`${viewerUrl}/key`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: 'Enter' }),
+      })
+      setTick((t) => t + 1)
+    } catch {
+      toast.error('ارتباط با viewer برقرار نشد')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  async function reloadPage() {
+    setSending(true)
+    try {
+      await fetch(`${viewerUrl}/reload`, { method: 'POST' })
+      setTick((t) => t + 1)
+    } catch {
+      toast.error('ارتباط با viewer برقرار نشد')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="relative border border-border rounded overflow-hidden w-full max-w-[640px]">
+        {/* eslint-disable-next-line @next/next/no-img-element -- polled از یک سرور محلی dev-only، نه next/image */}
+        <img
+          src={`${viewerUrl}/screenshot?t=${tick}`}
+          alt="نمای زندهٔ صفحهٔ گوگل"
+          className="w-full cursor-pointer select-none"
+          onClick={handleImageClick}
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="text"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && sendText()}
+          placeholder="اگر متنی لازم بود اینجا بنویس..."
+          className="h-9 px-3 text-sm border border-border rounded bg-background flex-1 min-w-[200px]"
+          disabled={sending}
+        />
+        <Button size="sm" variant="secondary" disabled={sending} onClick={sendText}>
+          ارسال متن
+        </Button>
+        <Button size="sm" variant="secondary" disabled={sending} onClick={sendEnter}>
+          Enter
+        </Button>
+        <Button size="sm" variant="ghost" disabled={sending} onClick={reloadPage}>
+          رفرش صفحه (اگر گیر کرد)
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        روی عکس کلیک کن (چک‌باکس/عکس‌های CAPTCHA) — به‌محض حل‌شدن، این بنر خودش محو می‌شود و ادامه پیدا می‌کند.
+      </p>
+    </div>
+  )
+}
+
 function DiscoveryPauseBanner() {
   const { data: status } = useDiscoveryStatus()
-  const resumeMutation = useResumeDiscovery()
+  const skipMutation = useResumeDiscovery()
 
   if (!status?.paused) return null
 
   return (
     <Card className="border-warning">
-      <CardContent className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <span className="font-medium text-mono">
-            حلقهٔ کشف دامنه روی CAPTCHA گوگل متوقف (pause) شده
-          </span>
-          <span className="text-sm text-muted-foreground">
-            بارکد: <span className="font-mono">{status.barcode}</span>
-            {status.pausedAt && ` — از ${new Date(status.pausedAt).toLocaleString('fa-IR')}`}
-          </span>
-          <span className="text-xs text-muted-foreground">
-            اول در مرورگر خودت google.com را باز کن و CAPTCHA را حل کن، بعد این دکمه را بزن.
-          </span>
+      <CardHeader>
+        <CardHeading>حلقهٔ کشف دامنه روی CAPTCHA گوگل متوقف (pause) شده</CardHeading>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <span className="text-sm text-muted-foreground">
+          بارکد: <span className="font-mono">{status.barcode}</span>
+          {status.pausedAt && ` — از ${new Date(status.pausedAt).toLocaleString('fa-IR')}`}
+        </span>
+        {status.viewerUrl && <DiscoveryCaptchaViewer viewerUrl={status.viewerUrl} />}
+        <div>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={skipMutation.isPending}
+            onClick={() => {
+              skipMutation.mutate(undefined, {
+                onSuccess: () => toast.success('رد شد — این بارکد بدون گوگل رها می‌شود'),
+                onError: (error: Error) => toast.error(error.message),
+              })
+            }}
+          >
+            بی‌خیال شو، رد کن
+          </Button>
         </div>
-        <Button
-          variant="primary"
-          disabled={resumeMutation.isPending}
-          onClick={() => {
-            resumeMutation.mutate(undefined, {
-              onSuccess: () => toast.success('تأیید شد — حلقهٔ کشف ادامه پیدا می‌کند'),
-              onError: (error: Error) => toast.error(error.message),
-            })
-          }}
-        >
-          تأیید کردم، ادامه بده
-        </Button>
       </CardContent>
     </Card>
   )
