@@ -48,7 +48,7 @@
 | [`ops/IMPLEMENTATION_MANAGEMENT.md`](./ops/IMPLEMENTATION_MANAGEMENT.md) | پروتکل مدیر/کارگر: task pack، انتخاب agent، بودجهٔ context و تحویل در ۵۰٪. agent ها در [`.claude/agents/`](../../.claude/agents/) |
 | [`ops/SESSION_OVERSIGHT.md`](./ops/SESSION_OVERSIGHT.md) | نظارت بر نشست‌ها — سه حالت حساب/ماشین و اینکه هر کدام چه دیدی می‌دهد |
 | [`ops/AGENT_FARM.md`](./ops/AGENT_FARM.md) | لایهٔ انسانی: اپراتور با Remote Control نشست مدیر را می‌راند، کد روی لپ‌تاپ می‌ماند. تخصیص حساب، چرخهٔ روزانه، و مرزهایی که این معماری نمی‌دهد |
-| [`ops/MATURITY_LEDGER.md`](./ops/MATURITY_LEDGER.md) | دفتر پختگی: لایهٔ L0–L5 به ازای (اپ، ماژول) و مسیر رفتن ماژول به هسته. مشخصات نوشته شده، ساخته نشده |
+| [`ops/MATURITY_LEDGER.md`](./ops/MATURITY_LEDGER.md) | دفتر پختگی: لایهٔ L0–L5 به ازای (اپ، ماژول) و مسیر رفتن ماژول به هسته. دفتر در [`ops/ledger/`](./ops/ledger/)، ابزارش `scripts/ops/ledger.sh` — `best <module>` جواب «از کدام اپ کپی کنم» را می‌دهد |
 | [`ops/TOKEN_ECONOMY.md`](./ops/TOKEN_ECONOMY.md) | اقتصاد توکن اندازه‌گیری‌شده روی ۱۵۴ نشست این مخزن: توکن حمل‌شده، هزینهٔ هر ابزار، قواعد، و دو hook اجباری |
 | [`integrations/`](./integrations/) | یکپارچه‌سازی‌های مشترک (SMS.ir، ملی‌پیامک، …) |
 | [`history/`](./history/) | 📚 **فقط مرجع تاریخی** — migration اولیه به معماری multi-app، پایپ‌لاین Turborepo، یادداشت‌های رفع اشکال قالب |

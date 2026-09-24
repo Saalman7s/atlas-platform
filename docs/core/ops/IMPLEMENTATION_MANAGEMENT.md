@@ -36,14 +36,44 @@
 
 ```
 ۰. عنوان نشست را بگذار:  مدیر — <app> / فاز <N>
-۱. task pack را بساز (یا به impl-architect بسپار)
-۲. هر کارت را مکانیکی preflight کن   → scripts/ops/preflight.sh
-۳. واگذار کن: یک کارت = یک agent، با اشاره به کارت نه کپی محتوای آن
-۴. بازبینی کن، گزارش را باور نکن     → scripts/ops/card-audit.sh (+ impl-verify)
-۵. نتیجه را در pack ثبت کن
-۶. هر چند کارت، context خودت را چک کن → scripts/ops/session-report.sh --self
-۷. در ۵۰٪ → /impl-handoff و توقف
+★ ۱. پیش از نوشتن هر کارت، به ازای هر ماژول آن فاز:
+       ./scripts/ops/ledger.sh best <module>
+       ← in-core؟  کپی نکن، مصرف کن.
+       ← اپ دیگری بالاتر دارد؟  مرجع کپی همان است، در کارت بنویسش.
+       ← unknown؟  دفتر جواب ندارد؛ خودت بگرد، و در retro ردیفش را ثبت کن.
+۲. task pack را بساز (یا به impl-architect بسپار)
+۳. هر کارت را مکانیکی preflight کن   → scripts/ops/preflight.sh
+۴. واگذار کن: یک کارت = یک agent، با اشاره به کارت نه کپی محتوای آن
+۵. بازبینی کن، گزارش را باور نکن     → scripts/ops/card-audit.sh (+ impl-verify)
+۶. نتیجه را در pack ثبت کن
+۷. هر چند کارت، context خودت را چک کن → scripts/ops/session-report.sh --self
+۸. در ۵۰٪ → /impl-handoff و توقف
+۹. پایان فاز → /impl-retro — که لایه‌های لمس‌شده را هم در دفتر ثبت می‌کند (§۶.۵)
 ```
+
+### چرا قدم ۱ اول جدول است و نه یک کار جانبی
+
+[`PROMPTS.md`](../playbook/PROMPTS.md) §۵ می‌گوید **گران‌ترین اشتباه ممکن، انتخاب اپ
+مرجع غلط برای کپی است** — و این اشتباه همیشه در همان لحظه‌ای رخ می‌دهد که دارید کارت را
+می‌نویسید، یعنی قبل از اینکه کسی کدی ببیند. یک کوئری به
+[دفتر پختگی](./MATURITY_LEDGER.md) آن لحظه را از حدس و حافظه بیرون می‌آورد:
+
+```bash
+./scripts/ops/ledger.sh best users-permissions
+./scripts/ops/ledger.sh best users-permissions --json   # برای شرط گذاشتن در اسکریپت
+```
+
+سه جواب ممکن است و هر سه کارت را عوض می‌کنند:
+
+| جواب | کارت چه می‌شود |
+|---|---|
+| `in-core` | بند «کپی از» **حذف** می‌شود. کارت می‌گوید از `packages/core/...` مصرف کن. کپی کردن چیزی که در هسته است، همان per-app duplication ای است که کل قاعدهٔ DRY پلتفرم علیه آن است |
+| یک اپ با لایهٔ بالاتر | همان می‌شود «مرجع کپی این فاز» در هدر pack، با لایه‌اش به‌عنوان دلیل — نه با حافظهٔ کسی |
+| `unknown` | دفتر جواب ندارد. خودت بگرد (یا `impl-scout` بفرست)، ولی **آن خانهٔ خالی را در retro پر کن** وگرنه نشست بعدی همین دور را دوباره می‌زند |
+
+دفتر فقط وقتی هزینه‌اش را برمی‌گرداند که این قدم واقعاً زده شود؛ بقیهٔ دفتر زیرساخت
+همین یک کوئری است. و `unknown` عیب دفتر نیست — خانهٔ خالیِ صادق است، که از یک لایهٔ
+حدسی بهتر است (§۴ [`MATURITY_LEDGER.md`](./MATURITY_LEDGER.md)).
 
 ### چرا «اشاره به کارت» نه «کپی کارت»
 
@@ -116,7 +146,8 @@
 ```markdown
 # PACK — <app> / فاز <N>: <عنوان>
 > spec: docs/<app>/features/<file>.md · plan: docs/<app>/PLAN.md
-> مرجع کپی این فاز: apps/<X> (دلیل در یک جمله)
+> مرجع کپی این فاز: apps/<X> — <لایه‌اش در دفتر> (`ledger.sh best`، نه حافظه)
+> یا: in-core — از packages/core/<x> مصرف می‌شود، کپی نمی‌شود
 
 ## جدول مالکیت
 | کارت | مسیرها | agent | وضعیت | کامیت |
@@ -245,6 +276,7 @@ transcript مدیر در تحویل می‌میرد؛ مخزن نمی‌میرد
 | [`scripts/ops/session-report.sh`](../../../scripts/ops/session-report.sh) | context، مدل، effort، تعداد پیام و هزینهٔ نشست‌ها از روی transcript روی دیسک. `--self`، `--manager`، `--session <id>`، `--json` |
 | [`scripts/ops/preflight.sh`](../../../scripts/ops/preflight.sh) | چک‌لیست پیش از واگذاری: وجود مسیر، وجود export (باربل `export *` را هم دنبال می‌کند)، آزاد بودن پورت |
 | [`scripts/ops/card-audit.sh`](../../../scripts/ops/card-audit.sh) | بازبینی کارت تمام‌شده: دامنهٔ کامیت، stage و untracked بیرون مالکیت، typecheck فیلترشده |
+| [`scripts/ops/ledger.sh`](../../../scripts/ops/ledger.sh) | دفتر پختگی: `best <module>` مرجع کپی را برمی‌گرداند (قدم ۱ چرخهٔ §۲)، `core-candidates` هر چیزی که L4 است و هنوز `local`، `show <app>`، `render`، `add`، `next-code <app>`. اسکیما و قواعدش در [`ledger/README.md`](./ledger/README.md) و [`MATURITY_LEDGER.md`](./MATURITY_LEDGER.md) |
 | [`scripts/ops/retro.sh`](../../../scripts/ops/retro.sh) | اندازه‌گیری نشست در برابر این پروتکل: دور سؤال و تکرار موضوع، تعداد واگذاری، رعایت ۵۰٪، compact. ورودی `/impl-retro` |
 | [`scripts/ops/standup.sh`](../../../scripts/ops/standup.sh) | گزارش دوره‌ای/آخر روز، همهٔ مخازن و همهٔ حساب‌ها — [`AGENT_FARM.md`](./AGENT_FARM.md) §۵ |
 

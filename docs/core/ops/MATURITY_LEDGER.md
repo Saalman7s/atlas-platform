@@ -1,10 +1,17 @@
 # دفتر پختگی — لایهٔ هر ماژول، و مسیرش به هسته
 
-> **وضعیت: مشخصات نوشته شده، ساخته نشده.** این سند تصمیم‌هاست؛ پیاده‌سازی‌اش کار
-> نشست بعدی است (بخش ۷).
+> **وضعیت: ساخته شده.** این سند تصمیم‌هاست — لایه‌ها، واحد ثبت، و اینکه چه کسی
+> می‌نویسد. دفتر و ابزارش در [`ledger/`](./ledger/) و
+> [`scripts/ops/ledger.sh`](../../../scripts/ops/ledger.sh) هستند؛ اسکیما در
+> [`ledger/README.md`](./ledger/README.md).
 >
-> همراه [`IMPLEMENTATION_MANAGEMENT.md`](./IMPLEMENTATION_MANAGEMENT.md) — دفتر، در
-> `/impl-retro` پر می‌شود و هزینهٔ جداگانه ندارد.
+> همراه [`IMPLEMENTATION_MANAGEMENT.md`](./IMPLEMENTATION_MANAGEMENT.md) — دفتر در
+> `/impl-retro` پر می‌شود و در قدم ۱ چرخهٔ مدیر خوانده می‌شود، پس هزینهٔ جداگانه ندارد.
+>
+> ```bash
+> ./scripts/ops/ledger.sh best <module>     # مرجع کپی — یا «in-core: مصرف کن»
+> ./scripts/ops/ledger.sh core-candidates   # هر چیزی که L4 است و هنوز local
+> ```
 
 ---
 
@@ -113,18 +120,35 @@ L5 بالاتر از L4 نیست به این معنا که جانشینش باش
 
 ---
 
-## ۷. آنچه ساخته نشده — کار نشست بعدی
+## ۷. آنچه ساخته شد
 
-| # | چیست |
-|---|---|
-| ۱ | `docs/core/ops/ledger/modules.jsonl` و `sessions.jsonl` — فقط-افزودنی، با اسکیمای صریح در README همان پوشه |
-| ۲ | `scripts/ops/ledger.sh` — `add`، `show <app>`، `best <module>` (مرجع کپی را برمی‌گرداند)، `core-candidates`، `render` (جدول مارک‌داون برای خواندن انسان) |
-| ۳ | پر کردن وضعیت **امروز** برای اپ‌های موجود از `docs/<app>/ROADMAP.md` — نه با حدس؛ هر ردیف باید شاهد داشته باشد، و ردیفی که شاهد ندارد ثبت نمی‌شود |
-| ۴ | افزودن بخش «لایه‌ها» به [`impl-retro`](../../../.claude/commands/impl-retro.md) و به وظایف مدیر در [`IMPLEMENTATION_MANAGEMENT.md`](./IMPLEMENTATION_MANAGEMENT.md) |
-| ۵ | افزودن یک قدم به چرخهٔ مدیر: **پیش از نوشتن کارت، `ledger.sh best <module>` را بزن** — اگر اپ دیگری آن ماژول را در لایهٔ بالاتر دارد، مرجع کپی همان است؛ اگر `in-core` است، کپی نکن، مصرف کن |
+| # | چیست | کجاست |
+|---|---|---|
+| ۱ | `modules.jsonl` و `sessions.jsonl` — فقط-افزودنی، با اسکیمای صریح | [`ledger/`](./ledger/) · [`ledger/README.md`](./ledger/README.md) |
+| ۲ | `ledger.sh` — `add`، `show`، `best`، `core-candidates`، `render`، `next-code` | [`scripts/ops/ledger.sh`](../../../scripts/ops/ledger.sh) |
+| ۳ | پر کردن وضعیت امروز از `docs/<app>/ROADMAP.md` — با شاهد، نه با حدس | `modules.jsonl` |
+| ۴ | بخش «لایه‌ها» در پایان فاز | [`impl-retro`](../../../.claude/commands/impl-retro.md) §۵ · [`IMPLEMENTATION_MANAGEMENT.md`](./IMPLEMENTATION_MANAGEMENT.md) §۶.۵ |
+| ۵ | **پیش از نوشتن کارت، `ledger.sh best <module>`** | [`IMPLEMENTATION_MANAGEMENT.md`](./IMPLEMENTATION_MANAGEMENT.md) §۲ قدم ۱ |
 
 قدم ۵ همان جایی است که این دفتر هزینه‌اش را برمی‌گرداند. بقیه زیرساختش است.
 
+## ۸. تنها چیزی که این دفتر را بی‌ارزش می‌کند
+
+بیات شدن. یک دفتر نیمه‌درست بدتر از نداشتن دفتر است، چون به آن اعتماد می‌شود.
+
+دو قاعده‌ای که برای همین گذاشته شده‌اند و **نباید شل شوند**:
+
+1. **شاهد یا هیچ.** `ledger.sh add` ردیف بی‌شاهد را رد می‌کند. خانهٔ خالی صادق است؛
+   لایهٔ حدسی یک نشست را به سراغ اپ مرجع غلط می‌فرستد — همان گران‌ترین اشتباه §۱.
+2. **ردیف، ادعا نیست؛ اشاره‌گر به شاهدش است.** اگر شاهد با مخزن نمی‌خواند، ردیف را
+   ویرایش نکن — یکی تازه append کن. رویهٔ کامل در
+   [`ledger/README.md`](./ledger/README.md).
+
+و یک انتخاب عمدی: فیلدها کم‌اند. هر فیلدی که اضافه شود یک فیلد بیشتر است که در
+`/impl-retro` باید پر شود، و فیلدی که پر نشود دفتر را نامعتبر نشان می‌دهد. جنبه
+(داده/UI/تست) به همین دلیل ثبت نمی‌شود (§۳)، و مدل/هزینه/context در دفتر نشست خودکار
+از [`session-report.sh`](../../../scripts/ops/session-report.sh) می‌آید نه با دست.
+
 ---
 
-**آخرین به‌روزرسانی:** ۱۴۰۵/۰۷/۰۲
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۷/۰۲ (مشخصات) · ۱۴۰۵/۰۷/۰۳ (ساخته شد)
