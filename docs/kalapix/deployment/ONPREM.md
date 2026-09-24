@@ -331,6 +331,172 @@ ssh tavonigas-remote 'docker ps --format "{{.Names}}\t{{.Status}}" | grep -E "et
 
 ---
 
+## بکاپ شبانه — ۱۴۰۵/۰۷/۰۲ (2026-09-24)
+
+**اسکریپت `/www/backup/scripts/backup-daily.sh` روی خودِ سرور تعاونی زندگی
+می‌کند و در هیچ مخزنی نیست.** کران واقعی سرور:
+
+```
+30 3 * * * /usr/bin/flock -n /tmp/atlas-backup.lock /www/backup/scripts/backup-daily.sh
+```
+
+این بخش تنها ردی است که این تغییر در مخزن می‌گذارد — **دیف را عیناً همین‌جا نگه
+دار**، چون با هر بازنصب سرور خودِ فایل از بین می‌رود.
+
+### مسئله
+
+اسکریپت قبلی هر شب کل والیوم MinIO پروداکشن را بدون استثنا `tar -czf` می‌کرد و
+فقط `etebar_db` (+ `globals`) را dump می‌کرد. تا وقتی باکت `kalapix-images`
+(کارت ۸ روادمپ، ~۲۴G JPEG) خالی بود بی‌ضرر بود. بعد از پر شدن آن باکت:
+
+- JPEG با gzip فشرده نمی‌شود → هر تاربال ≈۲۲G؛ با `RETENTION_DAYS=14` یعنی
+  بیش از ۳۰۰G روی دیسکی با ~۵۸G آزاد — **شب سوم `/` پر می‌شود** و `etebar`
+  (فروشگاه زنده)، `bazaar` و `kalapix` هر سه با هم می‌خوابند.
+- اسکریپت `set -euo pipefail` داشت؛ `tar` که با «no space left» شکست می‌خورد
+  اجرا را **قبل از** خط پاک‌سازی retention قطع می‌کرد — یعنی خودش را هم تمیز
+  نمی‌کرد.
+- `kalapix_db` (بعد از کارت ۷: ۴۱۵۰۴ محصول، ۵۷۱۵۸ رکورد تصویر) در هیچ بکاپی
+  نبود.
+
+### تغییر اعمال‌شده روی سرور
+
+پیش از هر ویرایشی نسخهٔ پشتیبان گرفته شد: `sudo cp
+/www/backup/scripts/backup-daily.sh{,.bak-1405-07-02}` (کنار خودِ اسکریپت روی
+سرور مانده، برای rollback).
+
+دیف نهایی (اعمال‌شده روی سرور در ۱۴۰۵/۰۷/۰۲):
+
+```diff
+ #!/usr/bin/env bash
+-set -euo pipefail
++# NOTE: no `-e`. A single failed step (e.g. one pg_dump) must not silently
++# skip the steps after it — most importantly the retention `find -delete`
++# calls. That silent-skip was the exact failure mode card #13 found: a
++# broken `tar` (no space left) used to abort the script before retention
++# cleanup ran, so the script never cleaned up after itself. Each step below
++# checks its own exit status explicitly and folds it into $FAILED; every
++# step still runs, and the script exits non-zero at the end iff something
++# failed, so cron/logs still surface the problem.
++set -uo pipefail
+ 
+ DB_BACKUP_DIR=/www/backup/atlas/db
+ MINIO_BACKUP_DIR=/www/backup/atlas/minio
+ MINIO_SRC=/var/lib/docker/volumes/atlas-prod_minio_prod_data/_data
+ RETENTION_DAYS=14
+ DATE=$(date +%Y%m%d_%H%M%S)
++FAILED=0
+ 
+ mkdir -p "$DB_BACKUP_DIR" "$MINIO_BACKUP_DIR"
+ 
+ echo "[$(date '+%F %T')] == db backup start =="
+-docker exec atlas-postgres-prod pg_dump -U atlas -Fc etebar_db > "$DB_BACKUP_DIR/etebar_db_${DATE}.dump"
+-echo "[$(date '+%F %T')] dumped etebar_db"
+-docker exec atlas-postgres-prod pg_dumpall -U atlas --globals-only > "$DB_BACKUP_DIR/globals_${DATE}.sql"
++
++if docker exec atlas-postgres-prod pg_dump -U atlas -Fc etebar_db > "$DB_BACKUP_DIR/etebar_db_${DATE}.dump"; then
++  echo "[$(date '+%F %T')] dumped etebar_db"
++else
++  echo "[$(date '+%F %T')] ERROR: etebar_db dump failed" >&2
++  FAILED=1
++fi
++
++if docker exec atlas-postgres-prod pg_dump -U atlas -Fc kalapix_db > "$DB_BACKUP_DIR/kalapix_db_${DATE}.dump"; then
++  echo "[$(date '+%F %T')] dumped kalapix_db"
++else
++  echo "[$(date '+%F %T')] ERROR: kalapix_db dump failed" >&2
++  FAILED=1
++fi
++
++if docker exec atlas-postgres-prod pg_dumpall -U atlas --globals-only > "$DB_BACKUP_DIR/globals_${DATE}.sql"; then
++  echo "[$(date '+%F %T')] dumped globals"
++else
++  echo "[$(date '+%F %T')] ERROR: globals dump failed" >&2
++  FAILED=1
++fi
++
+ find "$DB_BACKUP_DIR" -type f -mtime "+${RETENTION_DAYS}" -delete
+ 
+ echo "[$(date '+%F %T')] == minio backup start =="
+-tar -czf "$MINIO_BACKUP_DIR/minio_${DATE}.tar.gz" -C "$MINIO_SRC" .
++
++# kalapix-images (~24G of JPEG) is deliberately excluded: gzip does not shrink
++# JPEG, so a full tar of it is ~22G per night and 14 nightly copies would fill
++# the disk (see docs/kalapix/deployment/ONPREM.md, "بکاپ شبانه"). Verified
++# copies of that data already exist on the dev MinIO and the external-drive
++# archive. `--exclude=./kalapix-images` (leading `./`) matches how `tar -C
++# "$MINIO_SRC" .` names paths; without the `./` the pattern silently matches
++# nothing.
++if tar -czf "$MINIO_BACKUP_DIR/minio_${DATE}.tar.gz" --exclude=./kalapix-images -C "$MINIO_SRC" .; then
++  echo "[$(date '+%F %T')] tarred minio (excl. kalapix-images)"
++else
++  echo "[$(date '+%F %T')] ERROR: minio tar failed" >&2
++  FAILED=1
++fi
++
+ find "$MINIO_BACKUP_DIR" -type f -mtime "+${RETENTION_DAYS}" -delete
+ 
+-echo "[$(date '+%F %T')] == done =="
++if [ "$FAILED" -eq 0 ]; then
++  echo "[$(date '+%F %T')] == done =="
++else
++  echo "[$(date '+%F %T')] == done with errors — see above ==" >&2
++fi
++exit "$FAILED"
+```
+
+توضیح دو نکتهٔ سخت‌گیرانه‌ای که کارت روی آن‌ها تأکید کرده بود:
+
+- **`--exclude` باید `./kalapix-images` باشد، نه `kalapix-images`** — چون
+  `tar -C "$MINIO_SRC" .` مسیرها را با `./` می‌سازد؛ بدون `./` الگو بی‌صدا
+  هیچ‌چیز را مستثنا نمی‌کرد.
+- **حذفِ `set -e`** — تا یک dump شکست‌خورده (مثلاً قفل جدول) بی‌صدا خط
+  پاک‌سازی retention را نگیرد. اسکریپت الان با کد خروج غیرصفر خارج می‌شود اگر
+  چیزی شکست بخورد (برای دیده‌شدن در لاگ/cron)، ولی همهٔ مراحل — از جمله هر دو
+  خط `find -delete` — همیشه اجرا می‌شوند.
+
+### تست پذیرش — اجرای دستی واقعی روی سرور، ۱۴۰۵/۰۷/۰۲
+
+```
+$ sudo /www/backup/scripts/backup-daily.sh
+[2026-09-24 11:28:21] == db backup start ==
+[2026-09-24 11:28:21] dumped etebar_db
+[2026-09-24 11:28:23] dumped kalapix_db
+[2026-09-24 11:28:23] dumped globals
+[2026-09-24 11:28:23] == minio backup start ==
+[2026-09-24 11:28:23] tarred minio (excl. kalapix-images)
+[2026-09-24 11:28:23] == done ==
+$ echo $?
+0
+```
+
+نتیجه (باکت `kalapix-images` هنوز خالی است — کارت ۸ اجرا نشده، پس شرط پذیرشِ
+سبک‌تر «قبل از کارت ۸» به کار رفت):
+
+- `minio_20260924_112821.tar.gz` — ۶٬۲۱۹٬۱۰۴ بایت (`tar tzf` صفر ورودی با
+  پیشوند `./kalapix-images` — همان‌طور که انتظار می‌رفت چون باکت خالی است)
+- `kalapix_db_20260924_112821.dump` — ۱۰٬۹۶۳٬۵۰۴ بایت؛ `pg_restore --list`
+  رویش تست شد: `TOC Entries: 194`، `dbname: kalapix_db`، خواندنی ✅
+- `df -h /` قبل و بعد یکسان: `52G` استفاده‌شده از `114G` (بدون تغییر محسوس)
+
+فایل‌های همین اجرای دستی (سه فایل بالا) بعد از تست پاک شدند؛ فایل‌های واقعی
+کران (`*_033001.*`) دست‌نخورده ماندند.
+
+### دو چیز دیگر که دیده شد ولی عمداً در همین کارت اصلاح نشد
+
+- `/www/backup` روی **همان** پارتیشن `/` است (`df /www` همان LV را نشان
+  می‌دهد) — این «بکاپ» فقط در برابر خطای انسانی محافظت می‌کند، نه خرابی دیسک.
+- `bazaar_db` و `aip_db` هم روی همین سرور زنده‌اند و در این اسکریپت dump
+  نمی‌شوند. قضاوت دربارهٔ افزودنشان مال کالاپیکس نیست — فقط ثبت می‌شود.
+
+### rollback
+
+```bash
+ssh tavonigas-local 'sudo cp /www/backup/scripts/backup-daily.sh.bak-1405-07-02 \
+  /www/backup/scripts/backup-daily.sh'
+```
+
+---
+
 ## کارهای باقی‌مانده (خارج از این دیپلوی)
 
 طبق `ROADMAP.md` فاز ۸، این‌ها هنوز باز و **عمداً موکول‌شده‌اند**:
