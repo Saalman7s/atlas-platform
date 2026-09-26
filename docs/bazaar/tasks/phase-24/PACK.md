@@ -25,7 +25,7 @@
 | ۱ | `packages/core/database/prisma/bazaar/schema.prisma` · `packages/core/database/prisma/bazaar/migrations/<ts>_accounting_books_and_chart/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱ | ✅ | `d1743231` |
 | ۲ | `apps/bazaar/lib/accounting/**` (شامل تست‌های vitest) + `packages/core/persian-text/**` (انحراف تأییدشده) | `impl-build` | ۲ | ✅ | `34fb8a18` |
 | ۳ | `apps/bazaar/config/menu.ts` · `apps/bazaar/components/layouts/layout-14/components/sidebar-primary-menu.tsx` · `apps/bazaar/lib/store-settings.ts` · `apps/bazaar/app/(protected)/settings/**` · `apps/bazaar/app/api/settings/route.ts` | `impl-feature` | ۲ | ✅ | `a56d573e` |
-| ۴ | `apps/bazaar/app/api/book-sets/**` · `apps/bazaar/app/(protected)/accounting/books/**` · `apps/bazaar/components/layouts/layout-14/components/book-switcher.tsx` · `apps/bazaar/components/layouts/layout-14/components/header-toolbar.tsx` · بخش «دفتر فعال» در `apps/bazaar/lib/api-helpers.ts` | `impl-build` | ۳ | ⬜ | |
+| ۴ | `apps/bazaar/app/api/book-sets/**` · `apps/bazaar/app/(protected)/accounting/books/**` · `apps/bazaar/components/layouts/layout-14/components/book-switcher.tsx` · `apps/bazaar/components/layouts/layout-14/components/header-toolbar.tsx` · بخش «دفتر فعال» در `apps/bazaar/lib/api-helpers.ts` | `impl-build` | ۳ | ✅ | `b7eec0d1` |
 | ۵ | `apps/bazaar/app/(protected)/accounting/chart-of-accounts/**` · `apps/bazaar/app/api/accounts/**` · `apps/bazaar/app/api/subsidiary-types/**` | `impl-feature` | ۳ | ⬜ | |
 | ۶ | `apps/bazaar/app/(protected)/accounting/fiscal-year/**` · `apps/bazaar/app/api/fiscal-years/**` | `impl-feature` | ۴ | ⬜ | |
 
@@ -372,8 +372,15 @@ cd apps/bazaar && npx vitest run lib/accounting
 **این کارت `impl-verify` می‌خورد** — تست پذیرشش یک جریان زندهٔ کاربر با کوکی است و `card-audit.sh` تنهایی کافی نیست.
 
 **دامنهٔ کامیت:** فقط مسیرهای بالا. پیام: `feat(bazaar): دفاتر رسمی/غیررسمی با دفتر فعال در سشن و سوییچر هدر (فاز ۲۴ گام ۱)`
-**وضعیت:** ⬜
-**انحراف گزارش‌شده:**
+**وضعیت:** ✅ `b7eec0d1` — `impl-build` (Sonnet).
+
+**راستی‌آزمایی مدیر (`BZR-M2`، مستقل از گزارش کارگر):** `card-audit.sh` پاک — هر ۱۲ فایل داخل مسیرهای کارت، هیچ چیز staged بیرون. `api-helpers.ts` **صفر خط حذف‌شده** دارد (ادعای append-only درست). `header-toolbar.tsx` دقیقاً ۳ خط افزوده و صفر حذف. `requireBookSetId` (خط ۱۹۱) و `getBookSetFilter` (خط ۱۸۴) و `ACTIVE_BOOK_SET_COOKIE` (خط ۱۵۱) صادر شده‌اند → **کارت ۶ آزاد شد**. ت۱ حفظ شده: `bookSetId` فقط روی `FiscalYear` است و روی `Account` کامنت صریح دارد.
+
+⚠️ **شکافی که کارگر باز گذاشت و به `impl-verify` سپرده شد:** کارگر شش مرحلهٔ تست پذیرش را با **`curl`** زد نه مرورگر. برای ادعاهای API و کوکی این پذیرفته شد (و دقیق‌تر است)، ولی **ادعاهای UI اثبات نشدند** — دیده‌شدن هر دو دفتر در سوییچر، عوض‌شدن نام هدر با کلیک، ماندن بعد از رفرش از کوکی واقعی مرورگر، و نشکستن سوییچر در حالت «هیچ دفتری نیست». این‌ها همان چیزی‌اند که سند «گران‌ترین خطای این ماژول» می‌نامدشان.
+
+**انحراف گزارش‌شده:** (۱) **مرجع کپی کارت غلط بود** — کارت `categories/` (درختی) را نام برده بود ولی `BookSet` تخت است با `isDefault`/`isActive`؛ کارگر `brands/` را برای CRUD تخت و `card-reader-terminals` را برای الگوی «یکتایی `isDefault` در یک `$transaction`» گرفت. ✅ قضاوت درست، و دقیقاً کاری که قاعدهٔ ۵ می‌خواهد. **کارت اصلاح شد؟ نه — برای کارت‌های آیندهٔ مشابه این ردیف شاهد است.** (۲) دو گارد `422` روی `PATCH` اضافه شد که کارت نخواسته بود: نمی‌توان `isDefault` را از دفتر پیش‌فرض برداشت بدون نام‌بردن جانشین، و نمی‌توان دفتر پیش‌فرض را غیرفعال کرد — یعنی قید «همیشه دقیقاً یک پیش‌فرض» (بند مهم ۲) فراتر از مسیر خوشحال هم برقرار است. ✅ محکم‌تر از کارت. (۳) هیچ route با verb `DELETE` ساخته نشد، حذف فقط از `PATCH` — تا semantics با verb نخواند. ✅ سازگار با بند مهم ۳. (۴) شناسهٔ دفتر سازمان دیگر روی `POST /api/book-sets/active` **۴۰۴** می‌دهد نه ۴۰۳، هم‌راستا با قرارداد مرز تنانت جاری مخزن (وجود ردیف سازمان دیگر لو نرود). ✅ (۵) `/accounting/books/page.tsx` عمداً redirect سمت سرور ندارد — هم‌راستا با `sponsors/page.tsx` برای صفحات واقعیِ گیت‌دار؛ اجبار در لایهٔ API (`requireAdmin` → ۴۰۳) و پنهان‌بودن آیتم منو است. ✅ الگوی موجود، نه الگوی تازه.
+
+**تغییر حالت بیرون مالکیت:** کارگر ردیف‌های `BookSet` آزمایشی خودش را در سازمان آوین پاک کرد (مقید به سازمان، ۳ ردیف) و **عمداً** SQL پاک‌سازی کامل بند ۵ را اجرا نکرد چون کارت ۵ هم‌زمان روی همان سازمان بود. ✅ قضاوت درست — همان حالت «اگر شک داری، اجرا نکن».
 
 ---
 
