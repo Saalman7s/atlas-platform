@@ -7,6 +7,8 @@ import { CalendarDays } from 'lucide-react'
 import { Calendar, DateObject } from 'react-multi-date-picker'
 import persian from 'react-date-object/calendars/persian'
 import persian_fa from 'react-date-object/locales/persian_fa'
+import gregorian from 'react-date-object/calendars/gregorian'
+import gregorian_en from 'react-date-object/locales/gregorian_en'
 
 function cn(...inputs: ClassValue[]) { return twMerge(clsx(inputs)) }
 
@@ -82,8 +84,7 @@ export function JalaliDatePicker({
               value={selectedDate}
               onChange={(next) => {
                 if (!next || Array.isArray(next)) { onChange(''); setOpen(false); return }
-                const greg = next.toDate()
-                const iso = greg.toISOString().split('T')[0]
+                const iso = next.convert(gregorian, gregorian_en).format('YYYY-MM-DD')
                 onChange(iso)
                 setOpen(false)
               }}
