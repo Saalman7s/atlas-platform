@@ -39,6 +39,8 @@ interface ActiveBookSet {
   isOfficial: boolean
 }
 
+export const ACTIVE_BOOK_SET_KEY = ['bazaar-active-book-set'] as const
+
 async function api(url: string, init?: RequestInit) {
   const res = await fetch(url, init)
   const json = await res.json()
@@ -54,7 +56,7 @@ export function BookSwitcher() {
   const qc = useQueryClient()
 
   const { data: activeData } = useQuery<{ success: boolean; data: ActiveBookSet | null }>({
-    queryKey: ['bazaar-active-book-set'],
+    queryKey: ACTIVE_BOOK_SET_KEY,
     queryFn: () => api('/api/book-sets/active'),
     enabled,
   })
@@ -72,7 +74,7 @@ export function BookSwitcher() {
         body: JSON.stringify({ bookSetId }),
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['bazaar-active-book-set'] })
+      qc.invalidateQueries({ queryKey: ACTIVE_BOOK_SET_KEY })
       // دفتر فعال روی همهٔ دادهٔ حسابداری اثر می‌گذارد — ری‌لود کامل ساده‌ترین راهی
       // است که همهٔ query cacheهای صفحهٔ فعلی را هم پاک می‌کند (همان الگوی OrgSwitcher)
       window.location.reload()
