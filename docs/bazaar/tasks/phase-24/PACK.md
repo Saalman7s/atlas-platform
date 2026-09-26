@@ -1,0 +1,346 @@
+# PACK — bazaar / فاز ۲۴: سامانهٔ جامع حسابداری — **گام ۱**
+
+> spec: [`docs/bazaar/features/accounting-suite.md`](../../features/accounting-suite.md) — بخش ۹ ردیف ۱ (دامنهٔ این pack) · بخش ۲-۱ · بخش ۲-۱۰ · بخش ۲-۱۲ · بخش ۴ · بخش ۱۰ (سیزده تله)
+> منبع میدانی: [`docs/core/research/accounting/vendors/shaygan.md`](../../../core/research/accounting/vendors/shaygan.md) بخش ۳-۱ و ۵-۱ و ۵-۹
+> وضعیت فاز: **فقط در [`docs/bazaar/ROADMAP.md`](../../ROADMAP.md)** ردیف فاز ۲۴ به‌روز می‌شود. وضعیت **کارت** فقط در جدول مالکیت همین فایل.
+> **مرجع کپی این فاز: خودِ `apps/bazaar`.** دفتر پختگی (`./scripts/ops/ledger.sh best`) برای `accounting-ledger` **هیچ ردیفی ندارد** — یعنی هیچ اپی این ماژول را ندارد و این pack واقعاً greenfield است؛ نه از روی حافظه، از روی دفتر. بقیهٔ ماژول‌های لمس‌شده همه در خود bazaar بالاترین لایه را دارند: `orgs-tenancy` L2 · `settings` L2 · `users-permissions` L2 · `reports-export` L3. **`entitlements` در هسته است (`packages/core/entitlements`, `commit:d9b5a62b`) — کپی نمی‌شود، مصرف می‌شود.**
+> نوشتهٔ نشست **`BZR-M1`** («مدیر — bazaar / فاز ۲۴»)، ۱۴۰۵/۰۷/۰۴.
+> **این اولین task pack تاریخ bazaar است** — پیش از این `docs/bazaar/tasks/` وجود نداشت. قالب از [`docs/core/ops/IMPLEMENTATION_MANAGEMENT.md`](../../../core/ops/IMPLEMENTATION_MANAGEMENT.md) §۴ و نمونهٔ زندهٔ [`docs/smart-org/tasks/phase-0/PACK.md`](../../../smart-org/tasks/phase-0/PACK.md) آمده. (⚠️ `docs/vakil-yar/tasks/` و `docs/etebar/tasks/` وجود ندارند — اگر جایی به آن‌ها ارجاع دیدید، مرجع همان smart-org است.)
+
+**پنج قاعده که در پرامپت واگذاری هر کارت تکرار می‌شود:**
+
+1. **هرگز `git add -A` یا `git add .`.** همیشه مسیر صریح، و قبل از هر کامیت `git status`. در ریشهٔ مخزن پوشه‌های untracked مال نشست‌های دیگر هست (`apps/ai-print/types/`، `docs/shaback/`، `docs/core/architecture/`، `scripts/migration/`، `docs/core/integrations/zohal/api-1.*`). کامیت روی **`main`** — checkout مشترک است، برنچ فیچر نزنید.
+2. **فقط مالک مسیرهای کارت خودت هستی.** اگر به تغییری بیرون از مالکیتت نیاز داشتی، خودت ادیت نکن — به مالکش پیام بده (`SendMessage`) و تا جواب می‌آید روی بقیهٔ کارت کار کن.
+3. **هیچ دستور `prisma` خامی داخل `apps/bazaar` اجرا نمی‌شود.** هر کار اسکیما از `packages/core/database` و طبق [`docs/core/DATABASE_MIGRATIONS.md`](../../../core/DATABASE_MIGRATIONS.md) می‌گذرد. `prisma db push` روی `bazaar_db` **ممنوع** — migration فایل نمی‌سازد و پروداکشن on-prem تعاونی/آوین از همان زنجیرهٔ migration بالا می‌آید.
+4. **دادهٔ نمونه وارد دیتابیس نمی‌شود** (تلهٔ ۶ + بخش ۸ سند). کدینگ پیش‌فرض دادهٔ نمونه **نیست** — دادهٔ واقعیِ خودِ سازمان است که با یک اقدام صریح کاربر ساخته می‌شود. فرقش را در بند «مهم» هر کارت بخوان.
+5. **اگر مرجعی که نام برده‌ام با هدف کارت نمی‌خواند، مرجع بهتر را انتخاب کن و در گزارش نهایی صریح دلیلش را بنویس.** و اگر می‌توانی پیاده‌سازی را **محکم‌تر از کارت** دربیاوری، این کار مطلوب است — انحراف موجه و گزارش‌شده. انحراف بی‌گزارش نه.
+
+---
+
+## جدول مالکیت
+
+| کارت | مسیرها (انحصاری) | agent | موج | وضعیت | کامیت |
+|---|---|---|---|---|---|
+| ۱ | `packages/core/database/prisma/bazaar/schema.prisma` · `packages/core/database/prisma/bazaar/migrations/<ts>_accounting_books_and_chart/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱ | ⬜ | |
+| ۲ | `apps/bazaar/lib/accounting/**` (شامل تست‌های vitest) | `impl-build` | ۲ | ⬜ | |
+| ۳ | `apps/bazaar/config/menu.ts` · `apps/bazaar/components/layouts/layout-14/components/sidebar-primary-menu.tsx` · `apps/bazaar/lib/store-settings.ts` · `apps/bazaar/app/(protected)/settings/**` · `apps/bazaar/app/api/settings/route.ts` | `impl-feature` | ۲ | ⬜ | |
+| ۴ | `apps/bazaar/app/api/book-sets/**` · `apps/bazaar/app/(protected)/accounting/books/**` · `apps/bazaar/components/layouts/layout-14/components/book-switcher.tsx` · `apps/bazaar/components/layouts/layout-14/components/header-toolbar.tsx` · بخش «دفتر فعال» در `apps/bazaar/lib/api-helpers.ts` | `impl-build` | ۳ | ⬜ | |
+| ۵ | `apps/bazaar/app/(protected)/accounting/chart-of-accounts/**` · `apps/bazaar/app/api/accounts/**` · `apps/bazaar/app/api/subsidiary-types/**` | `impl-feature` | ۳ | ⬜ | |
+| ۶ | `apps/bazaar/app/(protected)/accounting/fiscal-year/**` · `apps/bazaar/app/api/fiscal-years/**` | `impl-feature` | ۴ | ⬜ | |
+
+**موج‌ها — چه چیزی موازی است و چه چیزی نیست.** کارت‌های هم‌موج مسیر مشترک ندارند و در یک نوبت موازی واگذار می‌شوند:
+
+| موج | کارت‌های موازی | چرا موج بعد باید صبر کند |
+|---|---|---|
+| **۱** | ۱ | هر پنج کارت دیگر به کلاینت تولیدشدهٔ Prisma نیاز دارند. کارت ۳ به ستون `featureAccounting` روی `Organization` که همین کارت می‌سازدش |
+| **۲** | ۲ · ۳ | کارت ۲ به enum‌های `AccountLevel`/`AccountNature` کلاینت نیاز دارد؛ کارت ۳ به ستون `featureAccounting` |
+| **۳** | ۴ · ۵ | کارت ۴ به تایپ `StoreSettings` کارت ۳ (تا سوییچر فقط وقتی ماژول روشن است رندر شود)؛ کارت ۵ به توابع خالص کارت ۲ |
+| **۴** | ۶ | `FiscalYear` به `BookSet` وصل است و کارت ۶ به `requireBookSetId()` کارت ۴ نیاز دارد — دورهٔ مالی بی‌دفتر معنا ندارد |
+
+**⚠️ تنها فایلی که دو کارت به آن نزدیک می‌شوند:** `apps/bazaar/lib/api-helpers.ts`. کارت ۴ **فقط** یک بخش تازه به آن اضافه می‌کند (کوکی دفتر فعال + `getBookSetFilter`/`requireBookSetId`) و هیچ خط موجودی را عوض نمی‌کند. هیچ کارت دیگری این فایل را ادیت نمی‌کند؛ کارت ۵ و ۶ فقط از آن import می‌کنند.
+
+---
+
+## تصمیم‌های این pack — که کارگر نباید از نو دربیاورد
+
+این بخش گران‌ترین قسمت این فایل است. هر بند یک سؤال است که یک کارگر ناچار بود وسط کار از خودش بپرسد و احتمالاً غلط جواب بدهد.
+
+**ت۱. `Account` ستون `bookSetId` **ندارد**.** بخش ۲-۱۰ بند ۲ سند صریح است: «کدینگ، کالا، طرف‌حساب و مرکز هزینه مشترک می‌مانند. دفتر فقط رویدادهای مالی را جدا می‌کند، نه دادهٔ پایه را — وگرنه تبدیل بین دفترها بی‌معنا می‌شود.» بُعد دفتر روی `FiscalYear` و (در گام ۲) `JournalEntry`/`JournalLine` می‌نشیند، نه روی درخت حساب. اضافه کردن `bookSetId` به `Account` ابزار تبدیل گام ۷ را از روز اول بی‌معنا می‌کند. **این یک ساده‌سازی نیست، خودِ طراحی است.**
+
+**ت۲. رسمی/غیررسمی یک `Boolean` روی `BookSet` است، نه یک enum دو‌مقداری و نه دو ردیف ثابت.** تصمیم تثبیت‌شدهٔ سعید: «تعداد دفتر محدود به دو نشود — پویا باشد». `enum BookSetKind { OFFICIAL, UNOFFICIAL }` همان محدودیت دو‌تایی است که رد شده، فقط با لباس دیگر. پس: `name` آزاد + `isOfficial Boolean` + `code` یکتا در سازمان. سازمان می‌تواند سه دفتر غیررسمی برای سطح‌بندی داخلی داشته باشد.
+
+**ت۳. دفتر فعال از **سشن/کوکی** می‌آید، هرگز از بدنهٔ درخواست** (بخش ۲-۱۰ بند ۴ = همان قاعدهٔ مرز تنانت). مکانیزم عیناً همان چیزی است که فاز ۱۳ برای سوییچ سازمان ساخت و امروز کار می‌کند: کوکی `httpOnly` که **هر بار** در برابر دیتابیس اعتبارسنجی می‌شود. ولی **یک تفاوت عمدی با سوییچ سازمان**: سوییچ سازمان فقط برای `SUPER_ADMIN` است؛ **سوییچ دفتر برای `ADMIN` هم هست** — حسابدار همان کاربری است که بین دفاتر جابه‌جا می‌شود. و ⚠️ سند صریح گفته رابط کاربری باید **همیشه و بدون ابهام** نشان دهد کاربر در کدام دفتر ایستاده؛ «خطای سند را در دفتر اشتباه زدم گران‌ترین خطای این ماژول است». پس سوییچر در **هدر** است، همیشه پیدا، نه یک کشوی داخل صفحهٔ تنظیمات.
+
+**ت۴. کد حساب در دیتابیس با **ارقام لاتین** ذخیره می‌شود و با ارقام فارسی **نمایش** داده می‌شود.** دادهٔ نمونهٔ امروز (`lib/sample-data/index.ts`) کدها را با ارقام فارسی دارد (`'۱۱۰۱'`) و برای یک جدول دمو درست بود — ولی برای دادهٔ واقعی فاجعه است: مرتب‌سازی، `startsWith` برای استنتاج والد، یکتایی، و تطبیق با سامانهٔ مؤدیان همه روی ارقام لاتین کار می‌کنند. ورودی کاربر (که با کیبورد فارسی تایپ می‌شود) در مرز API نرمال می‌شود. **`normalizeBarcode` از `@atlas/persian-text` را همین‌طوری مصرف نکن** — آن `-` را حذف می‌کند و کد تفصیلی `1101-0001` را خراب می‌کند؛ بند «مهم» کارت ۲ راه درست را می‌گوید.
+
+**ت۵. چهار سطح **نام‌دار و ثابت** است، عمق پویا نیست** (بخش ۲-۱ — «عمق کاملاً پویا هم بررسی و رد شد»). پس `level` یک enum چهارمقداری است و از `parentId` **مشتق‌شدنی** است، ولی به‌صورت صریح هم ذخیره می‌شود تا هر گزارش قانونی («تراز در سطح کل») یک `WHERE level = 'KOL'` باشد نه یک پیمایش درخت. آنچه نامحدود است **تفصیلی شناور** است، نه عمق.
+
+**ت۶. تفصیلی شناور در گام ۱ **اسکیما و اتصال** می‌گیرد، نه CRUD کامل** — CRUD و پرکردنش از مشتری/تأمین‌کننده کار گام ۵ است (بخش ۹ ردیف ۵). تلهٔ ۱ هزینه‌اش **در سطح اسکیما و ردیف سند** است، نه در سطح صفحه؛ پس آنچه حتماً امروز باید باشد: سه جدول (`SubsidiaryType`, `SubsidiaryAccount`, `AccountSubsidiaryBinding`) + فرم معین که بگوید «این معین کدام ابعاد تفصیلی را می‌پذیرد». بدون این، گام ۵ یعنی بازنویسی هر سند ثبت‌شده.
+
+**ت۷. گیت ماژول = `feature: 'accounting'` روی آیتم منو + `featureAccounting` روی `Organization`** — عیناً الگوی `featureSponsor`/`featureExhibition`/`featureCapital` که فاز ۱۵ و ۱۷ تثبیت کردند (`sidebar-primary-menu.tsx` خطوط ۳۹–۴۱). این همان تلهٔ ۷ است: **`if (plan === ...)` هیچ‌جا نوشته نمی‌شود.** و پیش‌فرض عمداً `false` است تا سه نصب موجود (تعاونی، لوازم‌التحریر نمونه، آوین) یک‌شبه یک ماژول خالی نبینند. `@atlas/entitlements` (in-core) موتور طرح فروشی است؛ **گام ۱ به آن نیازی ندارد** — ولی اگر بعداً در همین فاز گیت مبتنی بر طرح لازم شد، آن پکیج مصرف می‌شود و ماتریس دستی نوشته نمی‌شود.
+
+**ت۸. `Account.systemKey` از روز اول هست.** گام ۴ (`PostingRule`) باید بتواند «حساب درآمد فروش» را پیدا کند بدون اینکه کد `۵۱۰۱` را در کد برنامه hardcode کند — چون حسابدار مجاز است کد و نام را عوض کند. یک `systemKey String?` یکتا در سازمان (`SALES_REVENUE`, `CASH`, `BANK`, `AR_CUSTOMERS`, `AP_SUPPLIERS`, `INVENTORY`, `VAT_PAYABLE`, `COGS`, `RETAINED_EARNINGS`, …) که مولد کدینگ پیش‌فرض پرش می‌کند. نبودش در گام ۱ یعنی گام ۴ یا کد را hardcode می‌کند یا یک migration تازه می‌خواهد — و قاعدهٔ ۴ بخش ۴ سند («ماژول عملیاتی هرگز مستقیم `JournalLine` نمی‌سازد») بدون این عملاً اجرا نمی‌شود.
+
+**ت۹. `sampleChartOfAccounts` در `lib/sample-data/index.ts` **حذف نمی‌شود**.** صفحهٔ سرفصل‌ها واقعی می‌شود و دیگر از آن استفاده نمی‌کند، ولی `buildLedger()` (خط ۲۳۴) آن را می‌خواند و `/accounting/ledgers` و `/accounting/trial-balance` — که هنوز «به‌زودی»اند — از `buildLedger` ساخته می‌شوند. حذفش یعنی شکستن دو صفحهٔ دمو. **هیچ کارتی در این pack مالک `lib/sample-data/index.ts` نیست.**
+
+**ت۱۰. برگشت‌پذیری بستن دوره (تلهٔ ۱۲) در گام ۱ **طراحی نمی‌شود**، ولی جا برایش خالی می‌ماند.** `FiscalYear.status` و `closedAt` در اسکیمای امروز می‌آیند چون ارزان‌اند، ولی ⚠️ **بستن برگشت‌پذیر یک تاریخچه است نه یک فلگ** — گام ۸ آن را طراحی می‌کند. هیچ کارتی در این pack منطق بستن نمی‌نویسد. صفحهٔ `/accounting/fiscal-year` در کارت ۶ فقط **تعریف و افتتاح** دوره است.
+
+**ت۱۱. برچسب سه نسخهٔ کدینگ از سند می‌آید: `فروشگاهی` · `بازرگانی` · `تولیدی`** (بخش ۲-۱). عنوان فاز و بحث شفاهی «مغازه / شرکت / تولیدی» می‌گوید — همان سه سگمنت‌اند با نام محاوره‌ای. در کد و UI برچسب سند استفاده می‌شود، و enum لاتین `RETAIL` / `TRADING` / `MANUFACTURING`.
+
+---
+
+## کارت ۱ — اسکیما و migration: `BookSet`، `FiscalYear`، `Account`، تفصیلی شناور
+
+**agent:** `impl-build` · **موج ۱**
+
+**مالکیت:**
+- `packages/core/database/prisma/bazaar/schema.prisma`
+- `packages/core/database/prisma/bazaar/migrations/<timestamp>_accounting_books_and_chart/migration.sql`
+- `apps/bazaar/prisma/schema.prisma` (کپی برای Prisma Studio — باید **بایت‌به‌بایت** با بالا یکی بماند)
+
+**مالک نیست:** هیچ چیز در `apps/bazaar` به‌جز `prisma/schema.prisma`. هیچ کد اپلیکیشنی در این کارت نوشته نمی‌شود.
+
+**کپی از:**
+- `model Category` (خط ۲۸۰ همان اسکیما) — الگوی درخت خودارجاع در این مخزن: `parentId String?` + `parent … @relation("XToParent", fields: [parentId], references: [id])` + `children X[] @relation("XToParent")` + `@@index([parentId])` + `@@unique([organizationId, …])`. `Account` دقیقاً همین شکل است با `@relation("AccountToParent")`.
+- `model Organization` (خط ۱۰۸) — محل افزودن `featureAccounting` و `chartVariant` و رابطه‌های تازه. الگوی کامنت‌دار `featureCapital` (خط ~۱۹۵) نشان می‌دهد یک فلگ ماژولی در این مخزن چطور مستند می‌شود: **چرا پیش‌فرضش آن است** نوشته می‌شود، نه فقط خودش.
+- `packages/core/database/prisma/bazaar/migrations/20260910000000_product_composition_redesign/` — الگوی نام‌گذاری دستی `YYYYMMDD000000_<name>` که سبک این مخزن است.
+
+**مدل‌ها و enum‌های این کارت** (نام‌ها قطعی‌اند — کارت ۲ تا ۶ رویشان نوشته شده‌اند):
+
+```prisma
+enum AccountLevel        { GROUP KOL MOIN TAFSILI }
+enum AccountNature       { DEBIT CREDIT }
+enum FiscalYearStatus    { OPEN CLOSED }
+enum ChartVariant        { RETAIL TRADING MANUFACTURING }
+```
+
+| مدل | ستون‌های کلیدی | قید |
+|---|---|---|
+| `BookSet` | `organizationId` · `code` · `name` · `isOfficial Boolean @default(false)` · `isDefault Boolean @default(false)` · `isActive Boolean @default(true)` · `note String?` | `@@unique([organizationId, code])` · `@@index([organizationId])`. **ت۲: بدون enum دو‌مقداری.** |
+| `FiscalYear` | `organizationId` · `bookSetId` · `title` · `startDate DateTime` · `endDate DateTime` · `status FiscalYearStatus @default(OPEN)` · `closedAt DateTime?` · `isActive Boolean @default(false)` | `@@unique([bookSetId, title])` · `@@index([organizationId])` · `@@index([bookSetId])`. **ت۱۰: منطق بستن این‌جا نیست.** |
+| `Account` | `organizationId` · `code String` (ارقام لاتین) · `name` · `level AccountLevel` · `nature AccountNature` · `parentId String?` · `systemKey String?` · `isActive Boolean @default(true)` · `description String?` | `@@unique([organizationId, code])` · `@@unique([organizationId, systemKey])` · `@@index([organizationId])` · `@@index([parentId])` · `@@index([organizationId, level])`. **ت۱: بدون `bookSetId`.** |
+| `SubsidiaryType` | `organizationId` · `key String` · `name` · `isActive` | `@@unique([organizationId, key])`. `key` عمداً `String` است نه enum: بُعد تازه («پروژه»، «شعبه») نباید migration بخواهد. |
+| `SubsidiaryAccount` | `organizationId` · `subsidiaryTypeId` · `code` · `name` · `isActive` · `supplierId String?` | `@@unique([organizationId, subsidiaryTypeId, code])` · index روی هر سه FK. |
+| `AccountSubsidiaryBinding` | `accountId` · `subsidiaryTypeId` · `isRequired Boolean @default(false)` | `@@unique([accountId, subsidiaryTypeId])`. این جدول است که می‌گوید «معین ۱۲۰۱ تفصیلی از بُعد مشتری می‌پذیرد». |
+| `Organization` (افزوده) | `featureAccounting Boolean @default(false)` · `chartVariant ChartVariant?` + رابطه‌های `bookSets` · `fiscalYears` · `accounts` · `subsidiaryTypes` · `subsidiaryAccounts` | |
+
+**مهم — پنج چیزی که مبدأ ندارد و مقصد لازم دارد:**
+
+1. **`supplierId` روی `SubsidiaryAccount` امروز ساخته می‌شود، `customerId` نه.** `model Supplier` (خط ۴۴۸) امروز وجود دارد، پس رابطهٔ اختیاری به آن همین حالا ممکن است و گام ۵ را ارزان می‌کند. `Customer` هنوز وجود ندارد (فاز ۸، تعریف‌نشده) — **جدول جعلی برایش نساز**؛ فاز ۸ ستونش را اضافه می‌کند. یک کامنت بگذار که چرا یکی هست و یکی نیست، وگرنه نشست بعدی فکر می‌کند فراموش شده.
+2. **`prisma migrate dev` از داخل کانتینر، با `--config`.** روش ۱ سند [`DATABASE_MIGRATIONS.md`](../../../core/DATABASE_MIGRATIONS.md): `docker exec atlas-bazaar-dev bash -c "cd /app/packages/core/database && pnpm exec prisma migrate dev --config prisma.config.bazaar.ts --name accounting_books_and_chart"`. کانتینر `atlas-bazaar-dev` امروز بالاست (پورت ۳۰۰۷). اگر روش ۱ نگرفت، روش ۲ (SQL دستی + `migrate resolve --applied`) **رسمی و مجاز** است، فقط باید آگاهانه انتخاب شود و در گزارش بنویسی کدام را زدی.
+3. **کپی به `apps/bazaar/prisma/schema.prisma` بخشی از کارت است، نه یک کار جانبی.** آن فایل امروز sync است؛ اگر از هم در بروند، Prisma Studio روی اسکیمای قدیم کار می‌کند و اولین کسی که آن را باز کند فکر می‌کند migration نخورده. `cp` آخرِ کار، و `diff` در تست پذیرش.
+4. **`db:generate:bazaar` را فراموش نکن.** کلاینت به `node_modules/@prisma/bazaar-client` تولید می‌شود (خط ۳ اسکیما). بدون اجرای `pnpm --filter @atlas/database db:generate:bazaar` **هر پنج کارت بعدی** با «Property 'bookSet' does not exist» شکست می‌خورند و کارگر بعدی نیم ساعت دنبال علتش می‌گردد.
+5. **`featureAccounting` پیش‌فرض `false`** (ت۷). اگر `true` بگذاری، سه نصب موجود فردا یک گروه منوی حسابداری با درخت حساب خالی می‌بینند. و `restart` کانتینر پس از generate (`docker restart atlas-bazaar-dev`) وگرنه سرور dev کلاینت قدیم را در حافظه دارد.
+
+**تست پذیرش:** روی **هاست**:
+```bash
+docker exec atlas-bazaar-dev bash -c "cd /app/packages/core/database && pnpm exec prisma migrate status --config prisma.config.bazaar.ts"
+# → «Database schema is up to date!»
+
+docker compose -f docker-compose.dev.yml exec -T db psql -U atlas -d bazaar_db -c '\dt' \
+  | grep -cE 'BookSet|FiscalYear|Account|SubsidiaryType|SubsidiaryAccount|AccountSubsidiaryBinding'
+# → ۶
+
+diff packages/core/database/prisma/bazaar/schema.prisma apps/bazaar/prisma/schema.prisma
+# → خروجی خالی
+
+docker compose -f docker-compose.dev.yml exec -T db psql -U atlas -d bazaar_db \
+  -c '\d "Organization"' | grep -E 'featureAccounting|chartVariant'
+# → دو ردیف
+```
+
+**دامنهٔ کامیت:** فقط مسیرهای بالا. پیام: `feat(bazaar): اسکیمای دفاتر، دورهٔ مالی و کدینگ چهارسطحی (فاز ۲۴ گام ۱)`
+**وضعیت:** ⬜
+**انحراف گزارش‌شده:**
+
+---
+
+## کارت ۲ — منطق خالص کدینگ: سه نسخهٔ پیش‌فرض، اعتبارسنجی کد، درخت
+
+**agent:** `impl-build` · **موج ۲** (پس از کارت ۱)
+
+**مالکیت:** `apps/bazaar/lib/accounting/**` — و **هیچ چیز دیگر**. این کارت هیچ صفحه، route و کامپوننتی نمی‌نویسد.
+
+فایل‌های پیشنهادی (اسم‌ها آزادند، خروجی‌ها نه — کارت ۵ و ۶ از این‌ها import می‌کنند):
+- `account-code.ts` — `toLatinDigits`، `normalizeAccountCode`، `inferLevelFromCode`، `parentCodeOf`، `validateAccountCode`
+- `default-coding/retail.ts` · `trading.ts` · `manufacturing.ts` · `index.ts` → `buildDefaultChart(variant): DefaultAccountSeed[]`
+- `tree.ts` — `buildAccountTree` (مسطح → مرتب با `depth`) و `getDescendantIds`
+- `*.test.ts` کنار هرکدام
+
+**کپی از:**
+- `apps/bazaar/app/(protected)/categories/lib/tree.ts` (۶۳ خط) — `buildCategoryTree` و `getDescendantIds`. **عیناً همین دو تابع با تایپ `Account`**، شامل محافظت از حلقهٔ داده (`visited`) و نگه‌داشتن گره‌های بی‌والد در خروجی. عوض می‌شود: مرتب‌سازی به‌جای `name.localeCompare(fa)` روی **`code`** است (درخت حساب با کد مرتب می‌شود نه با نام) و خروجی `level` را هم حمل می‌کند.
+- `apps/bazaar/lib/sample-data/index.ts` خطوط ۲۲–۷۴ (`sampleChartOfAccounts`) — **ساختار و محتوای** درخت پیش‌فرض نسخهٔ «فروشگاهی» از این‌جا برداشته می‌شود: شش گروه (دارایی جاری، دارایی غیرجاری، بدهی جاری، بدهی غیرجاری، حقوق مالکانه، درآمد/هزینه) و همان نام‌های فارسی. عوض می‌شود: کدها به **ارقام لاتین** (ت۴) و هر ردیف یک `systemKey` اختیاری می‌گیرد (ت۸). ⚠️ **آن فایل را ادیت نکن و از آن import نکن** (ت۹) — محتوا را به `lib/accounting/default-coding/retail.ts` منتقل کن.
+- `packages/core/persian-text/src/normalize-barcode.ts` — فقط **دو regex و دو offset** ارقام فارسی/عربی→لاتین. خودِ `normalizeBarcode` مصرف نمی‌شود چون `[\s\-_]` را حذف می‌کند و کد تفصیلی `1101-0001` را به `11010001` تبدیل می‌کند.
+
+**مهم — چهار چیزی که مبدأ ندارد:**
+
+1. **قاعدهٔ کد از بخش ۲-۱ سند، نه از حدس:** گروه ۱ رقم · کل ۲ رقم · معین ۴ رقم (رقم اول گروه، رقم دوم کل، دو رقم آخر معین) · تفصیلی `<معین>-<چهار رقم>`، کد نهایی تا ۱۱ رقم. `inferLevelFromCode` از همین طول‌ها سطح را درمی‌آورد و `parentCodeOf` با برش پیشوند والد را — و `validateAccountCode` باید **ناسازگاری سطح و طول** را رد کند (کد ۴رقمی که ادعا می‌کند گروه است، خطاست). این تابع محافظ چیزی است که بعداً هر سند به آن تکیه می‌کند.
+2. **سه نسخه باید واقعاً سه‌تا باشند، نه یکی با دو کپی.** تفاوت واقعی: «فروشگاهی» موجودی کالای فروشگاهی و بهای تمام‌شدهٔ کالای فروش‌رفته دارد؛ «بازرگانی» حساب‌های دریافتنی/پرداختنی تجاری و تخفیفات و برگشت از فروش را پرتر دارد؛ «تولیدی» علاوه بر آن‌ها **مواد اولیه، کار در جریان ساخت، کالای ساخته‌شده، سربار جذب‌شده و انحرافات** دارد — همان چیزی که `Recipe`/`ProductionOrder` امروز در bazaar تولید می‌کند. اگر تولیدی دقیقاً فروشگاهی به‌علاوهٔ دو سرفصل بود، کار درست انجام نشده.
+3. **`toLatinDigits` جایش هسته است، نه bazaar.** اگر آن را در `lib/accounting` بنویسی، همین تابع در اپ سوم دوباره نوشته می‌شود. **مطلوب (و در دامنهٔ اختیار تو):** یک `toLatinDigits(raw: string): string` به `packages/core/persian-text/src/` اضافه کن، `normalizeBarcode` را روی آن سوار کن، و در bazaar مصرفش کن. ⚠️ اگر این کار را کردی: (الف) `packages/core/persian-text/**` را در گزارشت به‌عنوان انحراف مالکیت ثبت کن، (ب) **`pnpm --filter @atlas/persian-text build` را اجرا کن** — آن پکیج از `dist/` منتشر می‌شود و بدون build، import در bazaar در زمان اجرا می‌شکند (نه در typecheck). اگر ترجیح دادی دامنهٔ کارت را تنگ نگه داری، تابع را در `lib/accounting/account-code.ts` بنویس و در گزارش بنویس که جایش هسته بود.
+4. **این کارت به دیتابیس دست نمی‌زند.** `buildDefaultChart` یک آرایهٔ ساده برمی‌گرداند؛ **نوشتنش در دیتابیس کار کارت ۵ است** (با اقدام صریح کاربر). این تفکیک همان چیزی است که تلهٔ ۶ را رعایت می‌کند: کدینگ پیش‌فرض دادهٔ نمونه نیست، ولی خودکار هم در دیتابیس نمی‌نشیند.
+
+**تست پذیرش:**
+```bash
+cd apps/bazaar && npx vitest run lib/accounting
+```
+باید حداقل این‌ها را پوشش بدهد و **سبز** باشد: (الف) هر سه نسخه درخت **متصل** می‌دهند — هر ردیف غیرگروهی والد موجود در همان آرایه دارد؛ (ب) هیچ کد تکراری در یک نسخه نیست؛ (ج) `inferLevelFromCode` روی چهار طول درست جواب می‌دهد و `validateAccountCode` کد ناسازگار را رد می‌کند؛ (د) ارقام فارسی و عربی ورودی به لاتین تبدیل می‌شوند و `-` **حفظ** می‌شود؛ (ه) `buildAccountTree` روی دادهٔ حلقه‌دار حلقه نمی‌زند؛ (و) `systemKey`ها در هر نسخه یکتا هستند.
+
+**دامنهٔ کامیت:** فقط مسیرهای بالا (+ `packages/core/persian-text/**` اگر بند ۳ را انجام دادی). پیام: `feat(bazaar): منطق کدینگ حساب و سه نسخهٔ درخت پیش‌فرض (فاز ۲۴ گام ۱)`
+**وضعیت:** ⬜
+**انحراف گزارش‌شده:**
+
+---
+
+## کارت ۳ — گیت ماژول حسابداری: منو، سایدبار، تنظیمات
+
+**agent:** `impl-feature` · **موج ۲** (پس از کارت ۱، موازی با کارت ۲)
+
+**مالکیت:** `apps/bazaar/config/menu.ts` · `apps/bazaar/components/layouts/layout-14/components/sidebar-primary-menu.tsx` · `apps/bazaar/lib/store-settings.ts` · `apps/bazaar/app/(protected)/settings/**` · `apps/bazaar/app/api/settings/route.ts`
+
+**مالک نیست:** `header-toolbar.tsx` (کارت ۴) · هیچ چیز زیر `app/(protected)/accounting/**`.
+
+**کپی از:** الگوی `featureCapital` که فاز ۱۷ ساخت، و **دقیقاً همان پنج جا را لمس کن** (این فهرست از خواندن کد امروز درآمده، نه حافظه):
+1. `config/menu.ts` خط ۱۶ — `feature?: 'sponsor' | 'exhibition' | 'capital'` → افزودن `| 'accounting'`.
+2. `sidebar-primary-menu.tsx` خطوط ۳۹–۴۱ — یک خط چهارم: `if (item.feature === 'accounting' && !settings.featureAccounting) return false;`
+3. `lib/store-settings.ts` — سه جا: `interface StoreSettings`، `STORE_SETTINGS_SELECT`، `type OrganizationSettingsRow`، `toStoreSettings`، `DEFAULT_STORE_SETTINGS`. (پنج جا در یک فایل؛ فایل خودش می‌گوید چرا یک‌جا تعریف شده‌اند: «تا `select`‌ها از هم درنروند».)
+4. `app/(protected)/settings/**` — سوییچ «ماژول حسابداری» کنار سه سوییچ موجود، به‌علاوهٔ `use-store-settings-form.ts`.
+5. `app/api/settings/route.ts` — پذیرش و ذخیرهٔ فیلد تازه.
+
+**تغییرات منو** (این کارت تنها مالک `menu.ts` است، پس هر سه دسته همین‌جا انجام می‌شود):
+- `feature: 'accounting'` به **همهٔ** آیتم‌های گروه‌های «حسابداری»، «خزانه‌داری» و «مالیات» و دو آیتم گزارشی مربوط اضافه می‌شود (خطوط ۵۵–۷۰ و ۱۱۷ و ۱۲۰–۱۲۱). این‌ها تا امروز `comingSoon: true` بودند و همیشه دیده می‌شدند.
+- `comingSoon: true` **فقط** از دو آیتم برداشته می‌شود: `/accounting/chart-of-accounts` و `/accounting/fiscal-year` — چون کارت ۵ و ۶ واقعی‌شان می‌کنند. **بقیه `comingSoon` می‌مانند** (اسناد، دفاتر، تراز، مراکز هزینه، خزانه، مالیات، …) — گام ۲ تا ۹ کار آن‌هاست.
+- یک آیتم **تازه** اضافه می‌شود: `{ title: 'دفاتر (رسمی/غیررسمی)', path: '/accounting/books', icon: 'book', roles: ['ADMIN','SUPER_ADMIN'], feature: 'accounting', group: 'حسابداری' }` — بدون `comingSoon` (کارت ۴ واقعی‌اش می‌کند). این آیتم در بخش ۵ سند هست ولی در منوی امروز نیست.
+
+**مهم — سه چیز:**
+
+1. **ترتیب واگذاری یعنی صفحه‌های کارت ۴ و ۵ لحظه‌ای وجود ندارند که آیتم منویشان هست.** این اشکالی ندارد (۴۰۴ در dev)، ولی **`comingSoon` را از آیتمی که هنوز واقعی نشده برندار** — کاربر روی یک صفحهٔ خالی می‌نشیند و فکر می‌کند محصول شکسته است. سه آیتمِ نام‌برده‌شده در بالا عمداً همان‌هایی‌اند که این pack واقعی‌شان می‌کند.
+2. **پیش‌فرض `false` در هر سه لایه**: ستون دیتابیس (کارت ۱)، `DEFAULT_STORE_SETTINGS` (پیش‌فرض کلاینت قبل از رسیدن پاسخ سرور)، و متن راهنمای سوییچ. کامنت `featureCapital` در همان فایل توضیح می‌دهد چرا: اگر پیش‌فرض کلاینت با سرور فرق کند، منو در چند صد میلی‌ثانیهٔ اول ظاهر می‌شود و بعد ناپدید — «قِر خوردن منو».
+3. **این تلهٔ ۷ است.** هیچ‌جا `if (plan === ...)` یا شرط پراکنده روی نقش برای پنهان‌کردن حسابداری نوشته نمی‌شود. گیت نقش (`roles: ['ADMIN','SUPER_ADMIN']`) و گیت ماژول (`feature`) دو چیز جدا و هر دو اعلانی‌اند.
+
+**تست پذیرش:** روی **مرورگر**، روی `http://localhost:3007`:
+1. با کاربر ادمین وارد شو. `/settings` → سوییچ «ماژول حسابداری» **خاموش** است → گروه‌های «حسابداری»، «خزانه‌داری» و «مالیات» در سایدبار **دیده نمی‌شوند**.
+2. سوییچ را روشن کن و ذخیره → همان گروه‌ها ظاهر می‌شوند، «سرفصل حساب‌ها» و «دورهٔ مالی» و «دفاتر» **بدون** نشان «به‌زودی» و بقیه **با** آن.
+3. رفرش صفحه → وضعیت مانده (از دیتابیس می‌آید، نه از state).
+4. `cd apps/bazaar && npx tsc --noEmit` روی مسیرهای لمس‌شده خطا نمی‌دهد.
+اسکرین‌شات هر دو حالت سایدبار را در گزارش بگذار.
+
+**دامنهٔ کامیت:** فقط مسیرهای بالا. پیام: `feat(bazaar): گیت ماژول حسابداری روی تنظیمات و منو (فاز ۲۴ گام ۱)`
+**وضعیت:** ⬜
+**انحراف گزارش‌شده:**
+
+---
+
+## کارت ۴ — دفاتر: CRUD، دفتر فعال در سشن، و سوییچر همیشه‌پیدا در هدر
+
+**agent:** `impl-build` · **موج ۳** (پس از کارت ۱ و ۳)
+
+**مالکیت:** `apps/bazaar/app/api/book-sets/**` · `apps/bazaar/app/(protected)/accounting/books/**` · `apps/bazaar/components/layouts/layout-14/components/book-switcher.tsx` · `apps/bazaar/components/layouts/layout-14/components/header-toolbar.tsx` · **بخش تازهٔ** «دفتر فعال» در `apps/bazaar/lib/api-helpers.ts`
+
+**مالک نیست:** هیچ خط موجودی در `api-helpers.ts` — فقط اضافه می‌کنی. `config/menu.ts` (کارت ۳ آیتم `/accounting/books` را ساخته).
+
+**کپی از — این کارت تقریباً یک آینه است، و عمداً:**
+- `apps/bazaar/app/api/organizations/active/route.ts` (۷۱ خط) → `app/api/book-sets/active/route.ts`. همان `GET` (دفتر فعال فعلی، برای رندر سوییچر) و `POST` (تغییر، ست‌کردن کوکی). **عوض می‌شود:** `requireSuperAdmin` → `requireAdmin` (ت۳ — حسابدار هم سوییچ می‌کند) · `ACTIVE_ORG_COOKIE` → `ACTIVE_BOOK_SET_COOKIE = 'bazaar_active_book_set_id'` · اعتبارسنجی اضافه: دفتر باید **مال همان سازمان فعال** باشد، وگرنه یک ادمین با شناسهٔ دفتر سازمان دیگر مرز تنانت را رد می‌کند.
+  ⚠️ **بند `secure: isHttps` را دست‌نخورده نگه دار.** کامنتش می‌گوید نصب‌های on-prem روی HTTP شبکهٔ محلی‌اند و `secure: true` یعنی کوکی هرگز ست نمی‌شود و سوییچ **بی‌صدا** می‌شکند.
+- `apps/bazaar/lib/api-helpers.ts` تابع `resolveActiveOrganizationId` (خطوط ~۵۵–۷۰) → `resolveActiveBookSetId(user)`. همان سه‌مرحله: کوکی بخوان، در برابر دیتابیس اعتبارسنجی کن (وجود + `isActive` + هم‌سازمانی)، **و اگر نبود به دفتر `isDefault` آن سازمان برگرد**. دو خروجی عمومی: `getBookSetFilter(user)` (خواندن) و `requireBookSetId(user)` (نوشتن). کامنت‌های آن فایل توضیح می‌دهند چرا کوکی امضا نمی‌شود — همان استدلال این‌جا هم برقرار است و باید تکرار شود.
+- `apps/bazaar/components/layouts/layout-14/components/org-switcher.tsx` (۱۰۵ خط) → `book-switcher.tsx`، و یک خط در `header-toolbar.tsx` (کنار `<OrgSwitcher />` خط ۴۲).
+- CRUD دفتر: `apps/bazaar/app/(protected)/categories/` + `app/api/categories/` (لیست + شیت فرم + `[id]/route.ts`) — سبک فرم/اعتبارسنجی/`use-*` hook این مخزن.
+
+**مهم — پنج چیز:**
+
+1. **⚠️ گران‌ترین خطای این ماژول** (بخش ۲-۱۰ سند): «سند را در دفتر اشتباه زدم». پس سوییچر **در هدر** است، همیشه پیدا، با نام دفتر و نشان رسمی/غیررسمی به‌صورت بصری متمایز — نه یک کشوی پنهان. اگر جای تنگ بود، اولویت **خوانایی نام دفتر** است نه زیبایی هدر. و برخلاف `OrgSwitcher` که برای غیر‌SUPER_ADMIN هیچ‌چیز رندر نمی‌کند، این یکی برای ادمین هم رندر می‌شود — ولی **فقط وقتی `featureAccounting` روشن است** (تایپ `StoreSettings` کارت ۳؛ همان hook که `OrgSwitcher`/سایدبار استفاده می‌کنند).
+2. **«دفتر پیش‌فرض» باید همیشه دقیقاً یکی باشد.** اولین دفتری که یک سازمان می‌سازد خودکار `isDefault` است؛ ست‌کردن `isDefault` روی دفتر تازه باید قبلی را در **همان تراکنش** خاموش کند. بدون این، `resolveActiveBookSetId` با کوکی خالی غیرقطعی می‌شود — و آن‌وقت گام ۲ سندها را در دفتری می‌نویسد که کاربر انتخاب نکرده.
+3. **حذف دفتر در گام ۱ فقط `isActive = false` است، نه `DELETE`.** در گام ۲ به دفتر سند وصل می‌شود و حذف سخت یعنی از دست دادن سند. دفتر غیرفعال در سوییچر نمی‌آید ولی گزارش‌های تاریخی‌اش باید بعداً قابل دیدن بمانند.
+4. **`FiscalYear` به `BookSet` وصل است ولی کارت ۶ آن را می‌سازد.** این کارت هیچ صفحهٔ دورهٔ مالی نمی‌نویسد — فقط `requireBookSetId` را صادر می‌کند که کارت ۶ مصرف می‌کند. و **`Account` بُعد دفتر ندارد** (ت۱) — اگر وسط کار وسوسه شدی `bookSetId` به `Account` اضافه کنی، ت۱ را بخوان؛ آن یک تصمیم است نه یک فراموشی.
+5. **سازمان‌های موجود امروز هیچ دفتری ندارند.** تا کاربر اولین دفتر را نسازد، `requireBookSetId` `null` برمی‌گرداند. صفحهٔ `/accounting/books` باید حالت خالی معناداری داشته باشد («اولین دفتر را بسازید — مثلاً دفتر غیررسمی») و سوییچر در این حالت نباید بشکند یا یک کشوی خالی نشان بدهد. **هیچ دفتری را در migration یا seed خودکار نساز** — نصب موجود با ماژول خاموش نباید ردیف بی‌درخواست بگیرد.
+
+**تست پذیرش:** روی **مرورگر**، `http://localhost:3007`، با ماژول حسابداری روشن (کارت ۳):
+1. `/accounting/books` → حالت خالی. یک دفتر «دفتر غیررسمی» (غیررسمی) بساز → خودکار `isDefault` می‌شود و در هدر ظاهر می‌شود.
+2. دفتر دوم «دفتر رسمی ۱۴۰۵» (رسمی) بساز → **هر دو** در سوییچر هدر هستند، دفتر فعال هنوز اولی است.
+3. از سوییچر به دفتر رسمی برو → نام در هدر عوض می‌شود. **صفحه را رفرش کن** → همان دفتر رسمی مانده (کوکی، نه state).
+4. دفتر سوم بساز → ثابت می‌کند تعداد پویاست و به دو محدود نیست (ت۲).
+5. دفتر دوم را غیرفعال کن → از سوییچر می‌رود؛ اگر دفتر فعال بود، به دفتر پیش‌فرض برمی‌گردد و ۵۰۰ نمی‌دهد.
+6. با کاربر `OPERATOR` وارد شو → نه آیتم منو، نه سوییچر، و `POST /api/book-sets/active` **۴۰۳**.
+
+**این کارت `impl-verify` می‌خورد** — تست پذیرشش یک جریان زندهٔ کاربر با کوکی است و `card-audit.sh` تنهایی کافی نیست.
+
+**دامنهٔ کامیت:** فقط مسیرهای بالا. پیام: `feat(bazaar): دفاتر رسمی/غیررسمی با دفتر فعال در سشن و سوییچر هدر (فاز ۲۴ گام ۱)`
+**وضعیت:** ⬜
+**انحراف گزارش‌شده:**
+
+---
+
+## کارت ۵ — سرفصل حساب‌ها: CRUD درختی و جدولی با جست‌وجو در هر دو
+
+**agent:** `impl-feature` · **موج ۳** (پس از کارت ۱ و ۲، موازی با کارت ۴)
+
+**مالکیت:** `apps/bazaar/app/(protected)/accounting/chart-of-accounts/**` · `apps/bazaar/app/api/accounts/**` · `apps/bazaar/app/api/subsidiary-types/**`
+
+**مالک نیست:** `apps/bazaar/lib/accounting/**` (کارت ۲ — فقط مصرف کن) · `apps/bazaar/lib/sample-data/index.ts` (**ت۹ — دست نزن**) · `config/menu.ts` (کارت ۳).
+
+**کپی از:**
+- `apps/bazaar/app/(protected)/categories/` کاملاً — `page.tsx` (۳۸) · `components/category-list.tsx` (۲۸۵) · `components/category-form-sheet.tsx` (۲۱۳) · `hooks/use-categories.ts` (۶۲) · `lib/validation.ts` (۸۴) · `types.ts` (۲۴). این نزدیک‌ترین چیزی است که این مخزن به «CRUD درخت خودارجاع با والد و جست‌وجو» دارد و امروز در پروداکشن کار می‌کند.
+- `apps/bazaar/app/api/categories/route.ts` (۱۰۱) و `[id]/route.ts` (۱۳۷) — الگوی route: `requireSession` → `requireAdmin` → `requireOrgId` → `zod` → Prisma. **مرز تنانت هرگز از بدنهٔ درخواست خوانده نمی‌شود** (`lib/api-helpers.ts`).
+- صفحهٔ امروزی `app/(protected)/accounting/chart-of-accounts/page.tsx` — قالب `PageShell` و گیت سمت سرور (`redirect('/pos')` برای نقش غیرمدیر) از خودش برداشته می‌شود. **`ComingSoon` و `ChartOfAccountsTable` حذف می‌شوند** و جایشان محتوای واقعی می‌آید.
+
+**آنچه صفحه باید داشته باشد** (بخش ۲-۱۲ آخرین بند + بخش ۳-۱ گزارش شایگان، قید صریح سعید):
+- **دو نما روی یک داده: درختی و جدولی، و جست‌وجو در هر دو.** دو صفحه نیست، یک صفحه با تب/سوییچ نما. جست‌وجو در نمای درختی باید مسیر والدهای نتیجه را باز نگه دارد، وگرنه نتیجه بی‌بستر است.
+- ستون‌ها: کد · نام · سطح · ماهیت (بدهکار/بستانکار) · وضعیت. کد با **فونت mono** و ارقام فارسی نمایش داده می‌شود، در دیتابیس لاتین (ت۴).
+- فرم افزودن/ویرایش: انتخاب والد (با حذف خود گره و فرزندانش از گزینه‌ها — `getDescendantIds` کارت ۲)، استنتاج **و اعتبارسنجی** سطح از کد، پیام خطای فارسی برای کد تکراری.
+- **برای سطح معین: بخش «ابعاد تفصیلی شناور»** — چند `SubsidiaryType` را انتخاب می‌کنی و اجباری/اختیاری بودنشان را (`AccountSubsidiaryBinding`). این حداقلِ زندهٔ تلهٔ ۱ است (ت۶): پرکردن ردیف‌های تفصیلی از مشتری و تأمین‌کننده کار **گام ۵** است، نه این کارت.
+- **اقدام «ایجاد کدینگ پیش‌فرض»** — یک دیالوگ با سه گزینه (فروشگاهی · بازرگانی · تولیدی، ت۱۱) که `buildDefaultChart(variant)` کارت ۲ را در **یک تراکنش** می‌نویسد، `Organization.chartVariant` را ست می‌کند، و `SubsidiaryType`های پایه (مشتری، تأمین‌کننده، پرسنل، پروژه) را می‌سازد. فقط وقتی سازمان **هیچ حسابی ندارد** فعال است — دوباره‌زدنش نباید درخت موجود را دو‌برابر کند.
+- **غیرفعال‌سازی، نه حذف**، برای حسابی که فرزند دارد یا (از گام ۲ به بعد) سند خورده. حذف سخت فقط برای برگ بدون هیچ ارجاع.
+
+**مهم — پنج چیز:**
+
+1. **کدینگ پیش‌فرض دادهٔ نمونه نیست** (تلهٔ ۶ و قاعدهٔ ۴ بالای این pack). دادهٔ نمونه چیزی است که ما در دموی خودمان نشان می‌دهیم و **هرگز** در دیتابیس نمی‌نشیند. کدینگ پیش‌فرض دادهٔ واقعیِ خودِ سازمان است که با کلیک صریح ساخته می‌شود و حسابدار آزاد است هر ردیفش را عوض کند. مرز روشن است: **هیچ‌چیز در `migration` یا `seed` خودکار نوشته نمی‌شود.**
+2. **`lib/sample-data/index.ts` را نه ادیت کن و نه import** (ت۹). `buildLedger()` در خط ۲۳۴ از `sampleChartOfAccounts` می‌خواند و دو صفحهٔ دیگر که هنوز دمواند (`/accounting/ledgers`، `/accounting/trial-balance`) از آن ساخته می‌شوند. حذف یا تغییرش آن دو را می‌شکند.
+3. **`Account` بُعد دفتر ندارد** (ت۱). درخت حساب بین همهٔ دفاتر مشترک است. `requireOrgId` بله، `requireBookSetId` نه — و اگر فکر کردی این اشتباه است، ت۱ را بخوان.
+4. **`systemKey` را مولد پیش‌فرض پر می‌کند و UI آن را نشان می‌دهد ولی ویرایش‌پذیر نمی‌کند** (ت۸). حسابدار مجاز است کد و نام «درآمد فروش» را عوض کند؛ اجازه ندارد `systemKey = SALES_REVENUE` را از آن بگیرد، وگرنه `PostingRule` گام ۴ حسابش را پیدا نمی‌کند. یکتایی‌اش در سازمان قید دیتابیس است (کارت ۱)، ولی خطایش باید پیام فارسی داشته باشد نه استثنای Prisma.
+5. **حداقل ~۱۰۰ ردیف در درخت تولیدی.** جدول امروز `SampleDataTable` بی‌صفحه‌بندی است؛ نمای جدولی واقعی باید صفحه‌بندی/جست‌وجوی سمت سرور داشته باشد، وگرنه سازمانی با کدینگ کامل و تفصیلی هر بار چند هزار ردیف را به مرورگر می‌فرستد.
+
+**تست پذیرش:** روی **مرورگر**، `http://localhost:3007`، ماژول حسابداری روشن، با کاربر ادمین:
+1. `/accounting/chart-of-accounts` → حالت خالی با دعوت به «ایجاد کدینگ پیش‌فرض».
+2. نسخهٔ **تولیدی** را بساز → درخت با شش گروه ظاهر می‌شود و سرفصل‌های تولیدی (مواد اولیه، کار در جریان ساخت، کالای ساخته‌شده، سربار) در آن هست. اقدام «ایجاد کدینگ پیش‌فرض» دیگر فعال نیست.
+3. سوییچ به نمای **جدولی** → همان داده، جست‌وجوی «بانک» در **هر دو** نما نتیجه می‌دهد و در نمای درختی والدهای نتیجه باز است.
+4. یک معین تازه زیر یک کل بساز؛ همان کد را دوباره بزن → **پیام خطای فارسی**، نه ۵۰۰.
+5. روی معین «مشتریان» بُعد تفصیلی «مشتری» را اجباری کن، رفرش → مانده است.
+6. یک گروه را با فرزند حذف کن → اجازه نمی‌دهد یا غیرفعال می‌کند، و پیامش می‌گوید چرا.
+7. با کاربر `OPERATOR` به `/accounting/chart-of-accounts` برو → `redirect` به `/pos`، و `POST /api/accounts` **۴۰۳**.
+8. `docker compose -f docker-compose.dev.yml exec -T db psql -U atlas -d bazaar_db -c 'select level, count(*) from "Account" group by level order by level;'` → چهار سطح پرشده، و کدها با **ارقام لاتین**.
+
+**این کارت `impl-verify` می‌خورد.**
+
+**دامنهٔ کامیت:** فقط مسیرهای بالا. پیام: `feat(bazaar): سرفصل حساب‌ها — CRUD درختی و جدولی با کدینگ پیش‌فرض سه‌نسخه‌ای (فاز ۲۴ گام ۱)`
+**وضعیت:** ⬜
+**انحراف گزارش‌شده:**
+
+---
+
+## کارت ۶ — دورهٔ مالی جلالی، به‌ازای دفتر
+
+**agent:** `impl-feature` · **موج ۴** (پس از کارت ۴)
+
+**مالکیت:** `apps/bazaar/app/(protected)/accounting/fiscal-year/**` · `apps/bazaar/app/api/fiscal-years/**`
+
+**کپی از:**
+- `apps/bazaar/app/(protected)/accounting/fiscal-year/page.tsx` امروزی — قالب `PageShell` و گیت نقش؛ `ComingSoon` و دادهٔ نمونه‌اش برداشته می‌شود.
+- الگوی CRUD کارت ۵ / `categories` برای لیست و فرم.
+- `@atlas/persian-date` — `JalaliDatePicker` و `toJalali`/`jalaliToIso`/`getJalaliYear` (`packages/core/persian-date/src/index.ts`). **تاریخ جلالی در این مخزن از هسته می‌آید، بازنویسی نمی‌شود.** bazaar از قبل `@atlas/persian-date` را در `package.json` دارد.
+
+**آنچه این کارت هست و آنچه نیست:**
+- **هست:** تعریف دورهٔ مالی به‌ازای **دفتر فعال** (`requireBookSetId` کارت ۴) با عنوان و تاریخ شروع/پایان جلالی، انتخاب دورهٔ جاری، فهرست دوره‌ها، و اعتبارسنجی **همپوشانی نداشتن** دوره‌ها در یک دفتر.
+- **نیست:** بستن حساب‌های موقت، سند اختتامیه/افتتاحیه، انتقال مانده. ⚠️ آن‌ها **گام ۸** هستند و باید **برگشت‌پذیر** باشند (تلهٔ ۱۲) — یک تاریخچه، نه یک فلگ (ت۱۰). اگر در این کارت دکمهٔ «بستن دوره» بسازی که فقط `status = CLOSED` بزند، تلهٔ ۱۲ را همین‌جا در کد کاشته‌ای. عنوان صفحه در منو «دورهٔ مالی و بستن حساب‌ها» است؛ بخش «بستن حساب‌ها» یک `ComingSoon` با `expectedSprint="۲۴"` می‌ماند.
+
+**مهم — سه چیز:**
+
+1. **`FiscalYear` هم `organizationId` دارد هم `bookSetId`.** دومی بُعد دفتر است، اولی مرز تنانت — **کنار هم، نه به‌جای هم** (قاعدهٔ ۷ بخش ۴ سند). هر کوئری هر دو را می‌گذارد. یک دفتر می‌تواند دورهٔ ۱۴۰۵ داشته باشد و دفتر دیگر همان سازمان دورهٔ ۱۴۰۵ جداگانه — و این درست است، چون همان چیزی است که تبدیل رسمی/غیررسمی رویش سوار می‌شود.
+2. **اگر سازمان هیچ دفتری ندارد، صفحه باید به `/accounting/books` راهنمایی کند**، نه خطا بدهد و نه فرم خالی نشان بدهد. دورهٔ مالی بی‌دفتر معنا ندارد.
+3. **تاریخ‌ها در دیتابیس `DateTime` میلادی‌اند و در UI جلالی.** `jalaliToIso` در مرز API. سال مالی ایران معمولاً ۱ فروردین تا ۲۹/۳۰ اسفند است ولی **قابل تنظیم** بماند (دورهٔ اول یک شرکت تازه‌تأسیس کوتاه است) — تاریخ شروع و پایان ورودی کاربرند، نه مشتق از سال.
+
+**تست پذیرش:** روی **مرورگر**، `http://localhost:3007`:
+1. با سازمان بی‌دفتر → صفحه به «دفاتر» راهنمایی می‌کند.
+2. در دفتر غیررسمی، دورهٔ «۱۴۰۵» از ۱۴۰۵/۰۱/۰۱ تا ۱۴۰۵/۱۲/۲۹ بساز → در فهرست با تاریخ **جلالی** می‌آید و `OPEN` است.
+3. دورهٔ دومی بساز که با اولی همپوشانی دارد → **پیام خطای فارسی**، رد می‌شود.
+4. در سوییچر هدر به دفتر رسمی برو → فهرست دوره‌ها **خالی** است (دورهٔ دفتر غیررسمی این‌جا دیده نمی‌شود). همان‌جا دورهٔ ۱۴۰۵ رسمی بساز → هر دو دفتر دورهٔ خودشان را دارند.
+5. `psql -c 'select "bookSetId", title, status from "FiscalYear";'` → دو ردیف با دو `bookSetId` متفاوت.
+6. هیچ دکمهٔ فعالی که دوره را ببندد وجود ندارد؛ بخش «بستن حساب‌ها» `ComingSoon` است.
+
+**دامنهٔ کامیت:** فقط مسیرهای بالا. پیام: `feat(bazaar): دورهٔ مالی جلالی به‌ازای دفتر (فاز ۲۴ گام ۱)`
+**وضعیت:** ⬜
+**انحراف گزارش‌شده:**
+
+---
+
+## آنچه گام ۱ نیست — تا کسی وسوسه نشود
+
+| چیز | کجاست |
+|---|---|
+| `JournalEntry`/`JournalLine`، سند دستی، ارز و نرخ و مرکز هزینه **در سطح ردیف** | گام ۲. ⚠️ تلهٔ ۱۰: ستونی که آن‌جا روی **سطر** نباشد بعداً اضافه نمی‌شود |
+| `ReportDefinition` و تراز ۲/۴/۶ ستونی | گام ۳. ⚠️ تلهٔ ۱۱: اولین گزارشی که دستی نوشته شود الگوی ۱۵۰ گزارش بعدی می‌شود |
+| `PostingRule` و سند خودکار فاکتور | گام ۴ — `systemKey` (ت۸) همان چیزی است که این‌جا کاشته می‌شود تا آن‌جا کد hardcode نشود |
+| `CostCenter` (مدل و CRUD) | گام ۲، همراه ردیف سند — بُعد مرکز هزینه روی **ردیف** است نه سند |
+| پرکردن تفصیلی شناور از مشتری/تأمین‌کننده، `Customer` (فاز ۸) | گام ۵ — اسکیما و اتصالش در گام ۱ است (ت۶) |
+| خزانه و چک · ابزار تبدیل بین دفاتر · صورت‌های مالی · بستن دورهٔ برگشت‌پذیر (+ ادغام با فاز ۱۷ گام ۵) · ارزش افزوده و مؤدیان · کنسول سلامت داده | گام ۶ تا ۱۰ |
+| پوستهٔ کلاسیک منو-محور با میانبر `Alt+n` | **فاز ۲۵**، نه این فاز. یک معماری اطلاعات، دو پوسته |
+| فاز ۱۷ گام ۵ به‌صورت مستقل | **ساخته نمی‌شود** — بخش ۹ ردیف ۸ سند آن را در گام ۸ همین فاز ادغام کرده. فاز ۱۶ مستقل است و دست نمی‌خورد |
+| محاسبهٔ راس · دفتر قسط · LIFO · کالای امانی · پخش مویرگی | تصمیم‌نشده (بخش ۲-۱۵) — در کارت نمی‌آید |
