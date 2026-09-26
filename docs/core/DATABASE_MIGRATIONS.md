@@ -225,6 +225,18 @@ DROP TABLE IF EXISTS "TableName";
 2. برای Foreign Key از `DO $$ ... END $$` با چک `pg_constraint` استفاده کنید
 3. برای Enum از `EXCEPTION WHEN duplicate_object THEN null` استفاده کنید و برای `ADD VALUE` از `IF NOT EXISTS`
 
+### قراردادهای FK و مسیر حذف
+
+**وقتی جدول واسط (junction table) با `onDelete: Restrict` می‌سازی، همان migration باید مسیر حذف والد را هم تعریف کند** — وگرنه اولین حذف یک `500` است، نه یک خطای معنادار. اگر فقط FK را `RESTRICT` کنی بدون اینکه حذفِ والد را محدود کنی، دیتابیس تناقضی می‌شود.
+
+**مسئله:** جدول `AccountSubsidiaryBinding` با FK `RESTRICT` روی `accountId` — حذف `Account` ۵۰۰ می‌دهد، چون FK جلوی آن را می‌گیرد ولی هیچ آپلیکیشن‌سطحی constraint نیست که ابتدا subsidiary ها را پاک کند.
+
+**حل:** 
+- برای جدول واسط که `RESTRICT` شامل دارد: یا `CASCADE` استفاده کن (اگر حذف والد، حذف رابطه منطقی است)، یا یک trigger/قید حذف مشخص کن که ابتدا rows واسط را پاک می‌کند.
+- اگر `RESTRICT` را انتخاب می‌کنی، توثیق‌شان کن: «حذفِ A فقط وقتی که تمام B های آن حذف شده باشند».
+
+---
+
 ## رفع مشکلات رایج
 
 ### Drift detected
