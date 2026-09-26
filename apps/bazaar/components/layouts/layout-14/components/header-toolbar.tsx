@@ -17,6 +17,7 @@ import {
 import { signOut, useSession } from 'next-auth/react';
 import Link from 'next/link';
 import { OrgSwitcher } from './org-switcher';
+import { BookSwitcher } from './book-switcher';
 
 function nameInitials(name: string | null | undefined): string {
   if (!name) return 'U';
@@ -40,6 +41,9 @@ export function HeaderToolbar() {
 
       {/* فاز ۱۳: سوییچ سازمان — فقط SUPER_ADMIN، خودش وقتی نقش دیگری باشد چیزی رندر نمی‌کند */}
       <OrgSwitcher />
+
+      {/* فاز ۲۴ کارت ۴: سوییچ دفتر — ADMIN و SUPER_ADMIN، فقط وقتی ماژول حسابداری روشن است */}
+      <BookSwitcher />
 
       {/* منوی کاربر */}
       <DropdownMenu>
