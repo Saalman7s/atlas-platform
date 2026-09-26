@@ -5,6 +5,7 @@
 > وضعیت فاز: **فقط در [`docs/bazaar/ROADMAP.md`](../../ROADMAP.md)** ردیف فاز ۲۴ به‌روز می‌شود. وضعیت **کارت** فقط در جدول مالکیت همین فایل.
 > **مرجع کپی این فاز: خودِ `apps/bazaar`.** دفتر پختگی (`./scripts/ops/ledger.sh best`) برای `accounting-ledger` **هیچ ردیفی ندارد** — یعنی هیچ اپی این ماژول را ندارد و این pack واقعاً greenfield است؛ نه از روی حافظه، از روی دفتر. بقیهٔ ماژول‌های لمس‌شده همه در خود bazaar بالاترین لایه را دارند: `orgs-tenancy` L2 · `settings` L2 · `users-permissions` L2 · `reports-export` L3. **`entitlements` در هسته است (`packages/core/entitlements`, `commit:d9b5a62b`) — کپی نمی‌شود، مصرف می‌شود.**
 > نوشتهٔ نشست **`BZR-M1`** («مدیر — bazaar / فاز ۲۴»)، ۱۴۰۵/۰۷/۰۴.
+> **تحویل:** `BZR-M1` در ۳۳۷k تحویل داد → [`HANDOFF.md`](./HANDOFF.md). کارت ۱/۲/۳ ✅، کارت ۴/۵/۶ باقی. نشست جاری: `BZR-M2`.
 > **این اولین task pack تاریخ bazaar است** — پیش از این `docs/bazaar/tasks/` وجود نداشت. قالب از [`docs/core/ops/IMPLEMENTATION_MANAGEMENT.md`](../../../core/ops/IMPLEMENTATION_MANAGEMENT.md) §۴ و نمونهٔ زندهٔ [`docs/smart-org/tasks/phase-0/PACK.md`](../../../smart-org/tasks/phase-0/PACK.md) آمده. (⚠️ `docs/vakil-yar/tasks/` و `docs/etebar/tasks/` وجود ندارند — اگر جایی به آن‌ها ارجاع دیدید، مرجع همان smart-org است.)
 
 **پنج قاعده که در پرامپت واگذاری هر کارت تکرار می‌شود:**
