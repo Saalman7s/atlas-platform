@@ -3,8 +3,8 @@
 import { redirect } from 'next/navigation'
 import { getServerSession } from 'next-auth/next'
 import { authOptions } from '@/lib/auth'
-import { PageShell, ComingSoon } from '@atlas/ui'
-import { ChartOfAccountsTable } from './components/chart-of-accounts-table'
+import { Container } from '@atlas/ui'
+import { ChartOfAccountsView } from './components/chart-of-accounts-view'
 
 export const metadata = { title: 'سرفصل حساب‌ها | بازار' }
 
@@ -14,27 +14,8 @@ export default async function ChartOfAccountsPage() {
   if (!session || (role !== 'ADMIN' && role !== 'SUPER_ADMIN')) redirect('/pos')
 
   return (
-    <PageShell
-      title="سرفصل حساب‌ها"
-      description="کدینگ چهارسطحی حساب‌ها — گروه، کل، معین و تفصیلی"
-      comingSoon
-      expectedSprint="۲۴"
-    >
-      <ComingSoon
-        variant="overlay"
-        title="سرفصل حساب‌ها (کدینگ چهارسطحی)"
-        expectedSprint="۲۴"
-        icon="tree"
-        description="درخت حساب پیش‌فرض قابل‌ویرایش با سه نسخهٔ فروشگاهی، بازرگانی و تولیدی — حسابدار از صفر سرفصل نمی‌سازد."
-        bullets={[
-          'کدینگ استاندارد ایران: گروه / کل / معین / تفصیلی',
-          'تفصیلی شناور برای مشتری، تأمین‌کننده، پرسنل و پروژه',
-          'سه نسخهٔ پیش‌فرض: فروشگاهی، بازرگانی، تولیدی',
-          'افزودن، ویرایش و غیرفعال‌سازی سرفصل با کنترل تکراری نبودن کد',
-        ]}
-      >
-        <ChartOfAccountsTable />
-      </ComingSoon>
-    </PageShell>
+    <Container width="fluid" className="space-y-5 lg:space-y-9">
+      <ChartOfAccountsView />
+    </Container>
   )
 }
