@@ -24,6 +24,12 @@ export interface StoreSettings {
   featureExhibition: boolean
   /** فاز ۱۷ — ماژول سرمایه و ذی‌نفعان. خاموش یعنی این فروشگاه شریک/سرمایه‌گذار ندارد */
   featureCapital: boolean
+  /**
+   * فاز ۲۴ — سامانهٔ جامع حسابداری (دفاتر، سرفصل حساب‌ها، دورهٔ مالی، خزانه‌داری، مالیات).
+   * خاموش یعنی این سازمان هنوز این ماژول را نخریده/فعال نکرده — پیش‌فرض `false` تا سه
+   * نصب موجود (تعاونی، لوازم‌التحریر نمونه، آوین) یک‌شبه یک ماژول خالی نبینند.
+   */
+  featureAccounting: boolean
   /** گرد کردن مبلغ نقدی به نزدیک‌ترین مضرب، تومان. ۰ = خاموش */
   cashRoundingStep: number
   /**
@@ -64,6 +70,7 @@ export const STORE_SETTINGS_SELECT = {
   featureSponsor: true,
   featureExhibition: true,
   featureCapital: true,
+  featureAccounting: true,
   cashRoundingStep: true,
   pricingMarkupPercent: true,
   pricingThreshold: true,
@@ -87,6 +94,7 @@ type OrganizationSettingsRow = {
   featureSponsor: boolean
   featureExhibition: boolean
   featureCapital: boolean
+  featureAccounting: boolean
   cashRoundingStep: number
   pricingMarkupPercent: number
   pricingThreshold: number
@@ -111,6 +119,7 @@ export function toStoreSettings(org: OrganizationSettingsRow): StoreSettings {
     featureSponsor: org.featureSponsor,
     featureExhibition: org.featureExhibition,
     featureCapital: org.featureCapital,
+    featureAccounting: org.featureAccounting,
     cashRoundingStep: org.cashRoundingStep,
     pricingMarkupPercent: org.pricingMarkupPercent,
     pricingThreshold: org.pricingThreshold,
@@ -142,6 +151,10 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   // نمونه) این ماژول را ندارند و نباید در آن چند صد میلی‌ثانیهٔ اول منوی «ذی‌نفعان و
   // سرمایه» را ببینند و بعد ناپدید شود.
   featureCapital: false,
+  // ⚠️ همان استدلال featureCapital بالا («قِر خوردن منو» — ت۷ فاز ۲۴): سه نصب موجود
+  // (تعاونی، لوازم‌التحریر نمونه، آوین) هیچ‌کدام ماژول حسابداری را نخریده‌اند و نباید
+  // در آن چند صد میلی‌ثانیهٔ اول یک گروه منوی «حسابداری» با درخت حساب خالی ببینند.
+  featureAccounting: false,
   cashRoundingStep: 0,
   // ⚠️ همان اعداد تأییدشدهٔ ۱۴۰۵/۰۶/۰۶. اگر این پیش‌فرض کلاینت با پیش‌فرض سرور فرق کند،
   // در آن چند صد میلی‌ثانیهٔ اول یک قیمت پیشنهادی **غلط** روی صفحه می‌نشیند و کاربر

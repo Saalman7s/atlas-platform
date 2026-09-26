@@ -39,6 +39,7 @@ export function SidebarPrimaryMenu() {
     if (item.feature === 'sponsor' && !settings.featureSponsor) return false;
     if (item.feature === 'exhibition' && !settings.featureExhibition) return false;
     if (item.feature === 'capital' && !settings.featureCapital) return false;
+    if (item.feature === 'accounting' && !settings.featureAccounting) return false;
     return true;
   });
 
