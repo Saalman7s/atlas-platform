@@ -18,6 +18,7 @@
 | **توکن کمتری بسوزانم** | [`ops/TOKEN_ECONOMY.md`](./ops/TOKEN_ECONOMY.md) (اعداد واقعی و قواعد) · [`AGENT_EFFICIENCY.md`](./AGENT_EFFICIENCY.md) (سطح دستور) |
 | **کل schema را برای یک تغییر معماری بخوانم** | [`ops/TOKEN_ECONOMY.md`](./ops/TOKEN_ECONOMY.md) §۶ |
 | **یک فاز را با نشست مدیر و agent های زیردست پیاده کنم** | [`ops/IMPLEMENTATION_MANAGEMENT.md`](./ops/IMPLEMENTATION_MANAGEMENT.md) |
+| **در مرورگر تست کنم بدون اینکه بودجهٔ کارت را بسوزانم** | [`ops/BROWSER_TESTING.md`](./ops/BROWSER_TESTING.md) — نردبان اثبات، بودجهٔ عددی، چک‌لیست کارت‌نویس |
 | **ببینم کارشناس فنی در نشست‌هایش چه می‌کند** | [`ops/SESSION_OVERSIGHT.md`](./ops/SESSION_OVERSIGHT.md) |
 | **اپراتوری بگذارم که دستیارها را براند ولی به کد دست نزند** | [`ops/AGENT_FARM.md`](./ops/AGENT_FARM.md) |
 | **گزارش ساعتی یا آخر روز از کار همه بگیرم** | [`ops/AGENT_FARM.md`](./ops/AGENT_FARM.md) §۵ · `scripts/ops/standup.sh` |

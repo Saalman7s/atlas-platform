@@ -74,6 +74,27 @@ client to the wrong place). "It typechecks" is not the acceptance test unless th
 card says it is. If the test fails and you cannot fix it inside your paths, report
 the failure with its output. Never report a card as done on a test you did not run.
 
+### 6.1 If the acceptance test runs in a browser, read this first
+
+Browser flows are where cards die: one card in phase 24 burned its entire 100-turn
+budget on a browser flow and could not even commit its finished work. The cost is not
+the browser tool (measured: 3% of a session) — it is that **every click is a turn, and
+every turn re-sends your whole context**. Four rules, non-negotiable:
+
+1. **Batch.** `browser_batch` runs many actions in ONE round trip. A 20-turn flow fits
+   in 2. Inside a batch, click by `ref`, never by coordinate.
+2. **Click by `ref`, read with `read_page`/`find`.** Never take a screenshot to find a
+   button or to read text — that is what `ref_N` and the accessibility tree are for.
+3. **At most 2 screenshots per card, always `scale: 0.5`**, and only for claims that are
+   genuinely visual (layout, RTL, theme, overflow). Prove "the data saved" with `psql`
+   or `curl`, which proves it better than a picture does.
+4. **You run a smoke test, not the full flow** — page loads, no console errors. Proving
+   the whole user journey is `impl-verify`'s card, not yours.
+
+Full method, the cost evidence, and the proof ladder (vitest → psql → curl → read_page →
+browser_batch → screenshot): `docs/core/ops/BROWSER_TESTING.md`. If your card's browser
+flow is not written out step by step, say so in your report — that is the card's defect.
+
 ## 7. Report in this shape
 
 ```
