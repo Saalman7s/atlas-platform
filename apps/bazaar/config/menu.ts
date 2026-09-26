@@ -13,7 +13,7 @@ export interface MenuItem {
    * فروشگاهی که طرح شرکت پشتیبان ندارد نباید «شرکای پشتیبان» و «تسویه با پشتیبان» را
    * در منو ببیند — منوی پر از گزینه‌های بی‌ربط، اپراتور را کند و گیج می‌کند.
    */
-  feature?: 'sponsor' | 'exhibition' | 'capital'
+  feature?: 'sponsor' | 'exhibition' | 'capital' | 'accounting'
   /**
    * فاز ۱۵: آیتم‌های `primary` همیشه در نوار بالا دیده می‌شوند، بقیه زیر منوی «بیشتر».
    * دلیل: فهرست صفحه‌ها به ۱۸ تا رسیده و روی نمایشگر یک صندوق (۱۳۶۶ پیکسل) نوار افقی
@@ -52,22 +52,29 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'فاکتورها', path: '/invoices', icon: 'document', primary: true },
 
   // ── حسابداری — فاز ۲۴ (docs/bazaar/features/accounting-suite.md) ───────
-  { title: 'سرفصل حساب‌ها', path: '/accounting/chart-of-accounts', icon: 'tree', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
-  { title: 'اسناد حسابداری', path: '/accounting/journal-entries', icon: 'notepad-edit', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
-  { title: 'دفاتر (روزنامه/کل/معین)', path: '/accounting/ledgers', icon: 'book-open', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
-  { title: 'تراز آزمایشی', path: '/accounting/trial-balance', icon: 'chart-simple', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
-  { title: 'مراکز هزینه', path: '/accounting/cost-centers', icon: 'briefcase', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
-  { title: 'دورهٔ مالی و بستن حساب‌ها', path: '/accounting/fiscal-year', icon: 'calendar-tick', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
+  // گیت ماژول (فاز ۲۴ گام ۱، کارت ۳): همهٔ آیتم‌های این گروه + خزانه‌داری + مالیات +
+  // «صورت‌های مالی» زیر feature: 'accounting' هستند — یعنی سازمانی که featureAccounting
+  // را روشن نکرده (پیش‌فرض، ت۷) هیچ‌کدام را نمی‌بیند، حتی comingSoon ها را.
+  // comingSoon فقط از دو آیتمی برداشته شده که همین pack واقعی‌شان می‌کند (سرفصل
+  // حساب‌ها → کارت ۵، دورهٔ مالی → کارت ۶) و از آیتم تازهٔ «دفاتر» که کارت ۴ می‌سازد —
+  // بقیه هنوز کار گام ۲ تا ۹ هستند.
+  { title: 'دفاتر (رسمی/غیررسمی)', path: '/accounting/books', icon: 'book', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'حسابداری' },
+  { title: 'سرفصل حساب‌ها', path: '/accounting/chart-of-accounts', icon: 'tree', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'حسابداری' },
+  { title: 'اسناد حسابداری', path: '/accounting/journal-entries', icon: 'notepad-edit', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'دفاتر (روزنامه/کل/معین)', path: '/accounting/ledgers', icon: 'book-open', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'تراز آزمایشی', path: '/accounting/trial-balance', icon: 'chart-simple', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'مراکز هزینه', path: '/accounting/cost-centers', icon: 'briefcase', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'دورهٔ مالی و بستن حساب‌ها', path: '/accounting/fiscal-year', icon: 'calendar-tick', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'حسابداری' },
 
   // ── خزانه‌داری — فاز ۲۴ ──────────────────────────────────────────────
-  { title: 'صندوق و بانک', path: '/treasury/cash-bank', icon: 'bank', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'خزانه‌داری', comingSoon: true, expectedSprint: '۲۴' },
-  { title: 'چک دریافتنی', path: '/treasury/cheques-receivable', icon: 'receipt-square', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'خزانه‌داری', comingSoon: true, expectedSprint: '۲۴' },
-  { title: 'چک پرداختنی', path: '/treasury/cheques-payable', icon: 'notepad-bookmark', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'خزانه‌داری', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'صندوق و بانک', path: '/treasury/cash-bank', icon: 'bank', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'خزانه‌داری', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'چک دریافتنی', path: '/treasury/cheques-receivable', icon: 'receipt-square', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'خزانه‌داری', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'چک پرداختنی', path: '/treasury/cheques-payable', icon: 'notepad-bookmark', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'خزانه‌داری', comingSoon: true, expectedSprint: '۲۴' },
 
   // ── مالیات — فاز ۲۴ ───────────────────────────────────────────────────
-  { title: 'ارزش افزوده', path: '/tax/vat', icon: 'percentage', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالیات', comingSoon: true, expectedSprint: '۲۴' },
-  { title: 'سامانهٔ مؤدیان', path: '/tax/moadian', icon: 'shield-tick', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالیات', comingSoon: true, expectedSprint: '۲۴' },
-  { title: 'معاملات فصلی', path: '/tax/quarterly', icon: 'calendar-search', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالیات', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'ارزش افزوده', path: '/tax/vat', icon: 'percentage', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'مالیات', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'سامانهٔ مؤدیان', path: '/tax/moadian', icon: 'shield-tick', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'مالیات', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'معاملات فصلی', path: '/tax/quarterly', icon: 'calendar-search', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'مالیات', comingSoon: true, expectedSprint: '۲۴' },
 
   // ── فروش (مشتری و مرجوعی) ────────────────────────────────────────────
   { title: 'مشتریان', path: '/customers', icon: 'address-book', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'فروش', comingSoon: true, expectedSprint: '۲۴' },
@@ -114,7 +121,7 @@ export const sidebarMenu: MenuItem[] = [
 
   // ── گزارش‌ها ──────────────────────────────────────────────────────────
   { title: 'گزارش‌ها', path: '/reports', icon: 'chart-line', roles: ['ADMIN', 'SUPER_ADMIN'], primary: true, group: 'گزارش‌ها' },
-  { title: 'صورت‌های مالی', path: '/reports/financial-statements', icon: 'graph-up', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'گزارش‌ها', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'صورت‌های مالی', path: '/reports/financial-statements', icon: 'graph-up', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'گزارش‌ها', comingSoon: true, expectedSprint: '۲۴' },
 
   // ── دارایی و پرسنل — فاز ۲۴ ──────────────────────────────────────────
   { title: 'دارایی ثابت و استهلاک', path: '/assets', icon: 'archive-tick', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'دارایی و پرسنل', comingSoon: true, expectedSprint: '۲۴' },

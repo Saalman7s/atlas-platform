@@ -37,6 +37,7 @@ interface FormValues {
   featureSponsor: boolean
   featureExhibition: boolean
   featureCapital: boolean
+  featureAccounting: boolean
   cashRoundingStep: string
   pricingMarkupPercent: string
   pricingThreshold: string
@@ -63,6 +64,7 @@ export default function SettingsPage() {
       featureSponsor: true,
       featureExhibition: true,
       featureCapital: false,
+      featureAccounting: false,
       cashRoundingStep: '0',
       // همان اعداد تأییدشدهٔ ۱۴۰۵/۰۶/۰۶ — تا پیش از رسیدن تنظیمات سرور، فرم عدد
       // متفاوتی نشان ندهد و کاربر به‌اشتباه ذخیره‌اش نکند.
@@ -88,6 +90,7 @@ export default function SettingsPage() {
       featureSponsor: settings.featureSponsor,
       featureExhibition: settings.featureExhibition,
       featureCapital: settings.featureCapital,
+      featureAccounting: settings.featureAccounting,
       cashRoundingStep: String(settings.cashRoundingStep),
       pricingMarkupPercent: String(settings.pricingMarkupPercent),
       pricingThreshold: String(settings.pricingThreshold),
@@ -102,6 +105,7 @@ export default function SettingsPage() {
   const featureSponsor = watch('featureSponsor')
   const featureExhibition = watch('featureExhibition')
   const featureCapital = watch('featureCapital')
+  const featureAccounting = watch('featureAccounting')
   const activeExhibitionId = watch('activeExhibitionId')
   const defaultCategoryId = watch('defaultCategoryId')
   const defaultSupplierId = watch('defaultSupplierId')
@@ -117,6 +121,7 @@ export default function SettingsPage() {
       featureSponsor: values.featureSponsor,
       featureExhibition: values.featureExhibition,
       featureCapital: values.featureCapital,
+      featureAccounting: values.featureAccounting,
       cashRoundingStep: parseInt(values.cashRoundingStep || '0', 10) || 0,
       // ⚠️ fallback عمداً روی **رشتهٔ خالی** است نه روی عدد صفر: فیلد خالی یعنی «همان
       // پیش‌فرض»، ولی ۰ی که کاربر صریحاً تایپ کرده یک تصمیم معتبر است و باید بماند
@@ -262,6 +267,23 @@ export default function SettingsPage() {
                   id="featureCapital"
                   checked={featureCapital}
                   onCheckedChange={(v) => setValue('featureCapital', v, { shouldDirty: true })}
+                />
+              </div>
+
+              <div className="flex items-start justify-between gap-4 border-t border-border pt-4">
+                <div>
+                  <Label htmlFor="featureAccounting" className="cursor-pointer">
+                    ماژول حسابداری
+                  </Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    دفاتر، سرفصل حساب‌ها، دورهٔ مالی، خزانه‌داری و مالیات. فقط سازمانی که این
+                    ماژول را خریده روشنش می‌کند — بقیه گروه‌های منو خالی نمی‌بینند.
+                  </p>
+                </div>
+                <Switch
+                  id="featureAccounting"
+                  checked={featureAccounting}
+                  onCheckedChange={(v) => setValue('featureAccounting', v, { shouldDirty: true })}
                 />
               </div>
             </Card>
