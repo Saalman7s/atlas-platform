@@ -29,6 +29,7 @@
 | [`features/metronic-frontend.md`](./features/metronic-frontend.md) | فاز ۱۶ — بازسازی فرانت طبق Metronic. **بخش ۰ = وضعیت و نقطهٔ ادامه؛ از همان‌جا شروع کن** |
 | [`features/purchasing-costing-and-investors.md`](./features/purchasing-costing-and-investors.md) | فاز ۱۷ — خرید، هزینه، بهای تمام‌شده، سرمایه‌گذار |
 | [`features/accounting-suite.md`](./features/accounting-suite.md) | **فاز ۲۴ — سامانهٔ جامع حسابداری (دفتر کل، کدینگ، مالیات، مؤدیان).** جایگاه محصول، رقبا، و مرز دمو |
+| [`tasks/phase-24/PACK.md`](./tasks/phase-24/PACK.md) | **task pack فاز ۲۴ گام ۱** — شش کارت شماره‌دار با مالکیت مسیر، تست پذیرش و یازده تصمیم ثبت‌شده. وضعیت کارت‌ها فقط همین‌جا |
 | [`deployment/ONPREM.md`](./deployment/ONPREM.md) | استقرار on-premise |
 | [`notes/pdf-glyph-decoding.md`](./notes/pdf-glyph-decoding.md) | جدول رمزگشایی PDF فروشنده — دانش سخت‌به‌دست‌آمده |
 | [`file-samples/`](./file-samples/) | فاکتورهای نمونهٔ عمده‌فروش |
