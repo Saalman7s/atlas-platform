@@ -26,7 +26,7 @@
 | ۲ | `apps/bazaar/lib/accounting/**` (شامل تست‌های vitest) + `packages/core/persian-text/**` (انحراف تأییدشده) | `impl-build` | ۲ | ✅ | `34fb8a18` |
 | ۳ | `apps/bazaar/config/menu.ts` · `apps/bazaar/components/layouts/layout-14/components/sidebar-primary-menu.tsx` · `apps/bazaar/lib/store-settings.ts` · `apps/bazaar/app/(protected)/settings/**` · `apps/bazaar/app/api/settings/route.ts` | `impl-feature` | ۲ | ✅ | `a56d573e` |
 | ۴ | `apps/bazaar/app/api/book-sets/**` · `apps/bazaar/app/(protected)/accounting/books/**` · `apps/bazaar/components/layouts/layout-14/components/book-switcher.tsx` · `apps/bazaar/components/layouts/layout-14/components/header-toolbar.tsx` · بخش «دفتر فعال» در `apps/bazaar/lib/api-helpers.ts` | `impl-build` | ۳ | ✅ | `b7eec0d1` |
-| ۵ | `apps/bazaar/app/(protected)/accounting/chart-of-accounts/**` · `apps/bazaar/app/api/accounts/**` · `apps/bazaar/app/api/subsidiary-types/**` | `impl-feature` | ۳ | ⬜ | |
+| ۵ | `apps/bazaar/app/(protected)/accounting/chart-of-accounts/**` · `apps/bazaar/app/api/accounts/**` · `apps/bazaar/app/api/subsidiary-types/**` | `impl-feature` | ۳ | ✅ | `c8a90024` |
 | ۶ | `apps/bazaar/app/(protected)/accounting/fiscal-year/**` · `apps/bazaar/app/api/fiscal-years/**` | `impl-feature` | ۴ | ⬜ | |
 
 **موج‌ها — چه چیزی موازی است و چه چیزی نیست.** کارت‌های هم‌موج مسیر مشترک ندارند و در یک نوبت موازی واگذار می‌شوند:
@@ -437,8 +437,17 @@ cd apps/bazaar && npx vitest run lib/accounting
 **این کارت `impl-verify` می‌خورد.**
 
 **دامنهٔ کامیت:** فقط مسیرهای بالا. پیام: `feat(bazaar): سرفصل حساب‌ها — CRUD درختی و جدولی با کدینگ پیش‌فرض سه‌نسخه‌ای (فاز ۲۴ گام ۱)`
-**وضعیت:** ⬜
-**انحراف گزارش‌شده:**
+**وضعیت:** ✅ `c8a90024` — `impl-feature` (Sonnet). ⚠️ **سر سقف ۱۰۰ نوبت ماند و کارش را کامیت‌نشده رها کرد؛** با `SendMessage` و پرامپت «فقط این سه کار» ادامه داده شد (تلهٔ ۴ handoff، بار سوم در این فاز).
+
+**راستی‌آزمایی مدیر (`BZR-M2`):** `card-audit.sh` پاک — هر ۲۰ فایل داخل مسیرهای کارت، هیچ‌چیز staged بیرون. چهار فایل ممنوعه مستقل چک شدند و **هیچ‌کدام در کامیت نیستند**: `lib/sample-data/index.ts` (ت۹) · `lib/api-helpers.ts` (کارت ۴) · `lib/accounting/**` (کارت ۲) · `config/menu.ts` (کارت ۳).
+
+**شمارش‌هایی که کارگر گزارش کرد** (مستقل توسط `impl-verify` بازتولید می‌شوند، نه پذیرفته): لوازم‌التحریر نمونه `IRAN_STANDARD` → `GROUP=10, KOL=44, MOIN=310` (۳۶۴) با عرض ۲/۴/۶ · آوین `MANUFACTURING` → `GROUP=6, KOL=13, MOIN=27` (۴۶) با عرض ۱/۲/۴. **دو سازمان با دو عرض کد هم‌زمان — تست زندهٔ ت۱۲.** حرف عربی در نام: صفر.
+
+⚠️ **شکافی که کارگر صادقانه اعلام کرد:** **تست دود مرورگری را نزد** (بار صفحه، console). به `impl-verify` سپرده شد، همراه با همهٔ ادعاهای UI: دو نما، جست‌وجو در هر دو، باز‌بودن مسیر والد در جست‌وجوی درختی، فونت mono و ارقام فارسی، صفحه‌بندی سمت سرور روی ۳۶۴ ردیف، و `redirect` نقش `OPERATOR`.
+
+**انحراف گزارش‌شده:** (۱) 🐛 **یک باگ واقعی که با تست پیدا شد نه با بازرسی:** حذف سخت برگی که ردیف `AccountSubsidiaryBinding` داشت، با نقض FK از نوع `RESTRICT` در Postgres ۵۰۰ می‌داد. رفع شد با حذف bindingهای خودش در همان تراکنش. ✅ بالابردن کفِ کیفیت، و کارت پیش‌بینی‌اش نکرده بود. (۲) حسابی که `systemKey` دارد حذف سخت نمی‌شود بلکه غیرفعال می‌شود — چون `PostingRule` گام ۴ حساب را با `systemKey` پیدا می‌کند نه `id`، و از دست رفتن بی‌صدایش از گارد نوشته‌شدهٔ کارت بدتر است. ✅ سازگار با ت۸. (۳) `GET /api/accounts?view=tree` مقدار `Organization.chartVariant` را هم برمی‌گرداند تا کلاینت برای دانستن عرض سطوح (ت۱۲) به یک endpoint دوم نیاز نداشته باشد. ✅ (۴) اعتبارسنجی متقابل کد/والد در **سمت سرور**: API خودش کد والد مورد انتظار را از کد ارسالی مشتق می‌کند (`parentCodeOf`) و اگر والد انتخابی نخواند رد می‌کند، با پیام فارسی که کد مورد انتظار را نام می‌برد. الگوی `categories` این چک را نداشت؛ حساب‌ها لازمش دارند چون ناسازگاری کد و سلسله‌مراتب ابزار گام ۵ و ۸ را می‌شکند. ✅ (۵) `GET /api/accounts` و `/api/subsidiary-types` هم `requireAdmin` گرفتند، نه فقط `POST` که کارت خواسته بود — دادهٔ مالی نباید از مسیر `GET` به اپراتوری که از redirect صفحه رد شده لو برود. ✅ (۶) یک افزودنِ درجای «نوع تفصیلی تازه» در فیلد bindingها تا حسابدار به چهار نوع seed محدود نماند. ✅
+
+**نکتهٔ کارگر دربارهٔ سند:** قید `RESTRICT` روی `AccountSubsidiaryBinding` در هیچ کارتی نوشته نشده بود و مسیر حذف را می‌بندد. اگر جدول دیگری همین سبک FK را کپی کند همان باگ را می‌گیرد → **ارزش یک بند در قراردادهای `docs/core/DATABASE_MIGRATIONS.md`. برای retro ثبت شد.**
 
 ---
 
