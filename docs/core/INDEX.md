@@ -51,6 +51,7 @@
 | [`ops/MATURITY_LEDGER.md`](./ops/MATURITY_LEDGER.md) | دفتر پختگی: لایهٔ L0–L5 به ازای (اپ، ماژول) و مسیر رفتن ماژول به هسته. دفتر در [`ops/ledger/`](./ops/ledger/)، ابزارش `scripts/ops/ledger.sh` — `best <module>` جواب «از کدام اپ کپی کنم» را می‌دهد |
 | [`ops/TOKEN_ECONOMY.md`](./ops/TOKEN_ECONOMY.md) | اقتصاد توکن اندازه‌گیری‌شده روی ۱۵۴ نشست این مخزن: توکن حمل‌شده، هزینهٔ هر ابزار، قواعد، و دو hook اجباری |
 | [`integrations/`](./integrations/) | یکپارچه‌سازی‌های مشترک (SMS.ir، ملی‌پیامک، …) |
+| [`research/accounting/`](./research/accounting/INDEX.md) | 🔍 **دانشنامهٔ نرم‌افزارهای حسابداری** — بررسی میدانی رقبای ایرانی (شایگان، با ۳۰ عکس محیط)، الگوهای تقطیرشده، و پنج مخزن open-source موجود در `docs/bazaar/templates/` با وضعیت مجوزشان. مصرف‌کننده: فاز ۲۴ و ۲۵ بازار |
 | [`history/`](./history/) | 📚 **فقط مرجع تاریخی** — migration اولیه به معماری multi-app، پایپ‌لاین Turborepo، یادداشت‌های رفع اشکال قالب |
 
 ## 🗂️ اپ‌ها

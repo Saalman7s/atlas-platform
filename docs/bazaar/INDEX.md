@@ -27,9 +27,21 @@
 | [`features/card-reader.md`](./features/card-reader.md) | فاز ۱۱ — کارتخوان شبکه‌ای |
 | [`features/receipt-printing.md`](./features/receipt-printing.md) | فاز ۱۲ — چاپ فیش (نسخهٔ اولیه، بدون کارتخوان) |
 | [`features/metronic-frontend.md`](./features/metronic-frontend.md) | فاز ۱۶ — بازسازی فرانت طبق Metronic. **بخش ۰ = وضعیت و نقطهٔ ادامه؛ از همان‌جا شروع کن** |
+| [`features/purchasing-costing-and-investors.md`](./features/purchasing-costing-and-investors.md) | فاز ۱۷ — خرید، هزینه، بهای تمام‌شده، سرمایه‌گذار |
+| [`features/accounting-suite.md`](./features/accounting-suite.md) | **فاز ۲۴ — سامانهٔ جامع حسابداری (دفتر کل، کدینگ، مالیات، مؤدیان).** جایگاه محصول، رقبا، و مرز دمو |
 | [`deployment/ONPREM.md`](./deployment/ONPREM.md) | استقرار on-premise |
 | [`notes/pdf-glyph-decoding.md`](./notes/pdf-glyph-decoding.md) | جدول رمزگشایی PDF فروشنده — دانش سخت‌به‌دست‌آمده |
 | [`file-samples/`](./file-samples/) | فاکتورهای نمونهٔ عمده‌فروش |
+| [`templates/`](./templates/) | **پنج مخزن open-source برای الگوبرداری** (Odoo 19، Olgax POS، ElitaleRestro، Retail Smart ERP، FloCafe) — ⚠️ وضعیت مجوز هرکدام را پیش از کپی کد بخوان: [`OPEN_SOURCE.md`](../core/research/accounting/OPEN_SOURCE.md) |
+
+## 🔍 دانشنامهٔ حسابداری (سطح پلتفرم)
+
+بررسی رقبا، الگوهای تقطیرشده، و نمونه‌های open-source در
+[`docs/core/research/accounting/`](../core/research/accounting/INDEX.md) است، نه این‌جا —
+دانش دامنه است، نه دانش بازار. **پیش از کار روی فاز ۲۴ یا ۲۵ از آن‌جا شروع کن:**
+[گزارش میدانی شایگان](../core/research/accounting/vendors/shaygan.md) ·
+[الگوها](../core/research/accounting/PATTERNS.md) ·
+[نمونه‌های open-source](../core/research/accounting/OPEN_SOURCE.md)
 
 ## ⚠️ پیش از هر کاری
 
