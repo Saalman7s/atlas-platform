@@ -1,22 +1,15 @@
-// ارقام فارسی (۰-۹ = U+06F0-U+06F9) → ارقام لاتین
-const PERSIAN_DIGITS_REGEX = /[۰-۹]/g
-const PERSIAN_TO_LATIN_DIGIT_OFFSET = 0x30 - 0x06f0
-
-// ارقام عربی-هندی (٠-٩ = U+0660-U+0669) → ارقام لاتین
-const ARABIC_DIGITS_REGEX_BC = /[٠-٩]/g
-const ARABIC_TO_LATIN_DIGIT_OFFSET = 0x30 - 0x0660
+import { toLatinDigits } from './to-latin-digits'
 
 /**
  * بارکد را نرمال می‌کند: ارقام فارسی و عربی را به لاتین تبدیل، فاصله‌ها و خط‌تیره‌ها را حذف
  * و به حروف بزرگ تبدیل می‌کند تا جستجو و تطابق یکسان باشد.
+ *
+ * ⚠️ این تابع برای شناسه‌هایی که خط‌تیره‌شان معنادار است (مثلاً کد حساب تفصیلی
+ * `۱۱۰۱-۰۰۰۱`) مناسب نیست — `[\s\-_]` را حذف می‌کند و آن را به `11010001` تبدیل می‌کند.
+ * برای آن موارد مستقیماً از `toLatinDigits` استفاده شود.
  */
 export function normalizeBarcode(raw: string): string {
-  return raw
-    .replace(PERSIAN_DIGITS_REGEX, (ch) => String.fromCharCode(ch.charCodeAt(0) + PERSIAN_TO_LATIN_DIGIT_OFFSET))
-    .replace(ARABIC_DIGITS_REGEX_BC, (ch) => String.fromCharCode(ch.charCodeAt(0) + ARABIC_TO_LATIN_DIGIT_OFFSET))
-    .replace(/[\s\-_]/g, '')
-    .toUpperCase()
-    .trim()
+  return toLatinDigits(raw).replace(/[\s\-_]/g, '').toUpperCase().trim()
 }
 
 /**
