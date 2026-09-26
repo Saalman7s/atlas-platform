@@ -139,3 +139,55 @@ export function slugify(name: string): string {
 
   return ascii || Math.random().toString(36).slice(2, 8)
 }
+
+// ─── فاز ۲۴ کارت ۴ — دفتر فعال (BookSet) ────────────────────────────────────
+//
+// همان مکانیزم ACTIVE_ORG_COOKIE/resolveActiveOrganizationId بالا، برای بُعد دفتر.
+// تفاوت عمدی: سوییچ سازمان فقط SUPER_ADMIN است، ولی سوییچ دفتر برای ADMIN هم هست —
+// حسابدار همان کاربری است که بین دفاتر رسمی/غیررسمی جابه‌جا می‌شود (بخش ۲-۱۰ سند،
+// تصمیم ت۳ در docs/bazaar/tasks/phase-24/PACK.md). کوکی این‌جا هم امضا نمی‌شود؛
+// دلیلش عیناً همان استدلال ACTIVE_ORG_COOKIE است — هر بار در برابر دیتابیس (وجود +
+// isActive + هم‌سازمانی با سازمان فعال) دوباره اعتبارسنجی می‌شود.
+export const ACTIVE_BOOK_SET_COOKIE = 'bazaar_active_book_set_id'
+
+/**
+ * دفتری که این درخواست باید در بستر آن اجرا شود.
+ * - کوکی را می‌خواند، در برابر دیتابیس معتبرسنجی می‌کند (وجود + isActive + همان سازمان
+ *   فعال) و اگر معتبر نبود به دفتر isDefault همان سازمان برمی‌گردد.
+ * - اگر سازمان هنوز هیچ دفتری نساخته (یا هیچ‌کدام isActive نیستند)، `null` برمی‌گرداند —
+ *   خواننده (route) مسئول تصمیم است که این یعنی «هنوز دفتری نیست»، نه خطا.
+ */
+async function resolveActiveBookSetId(user: ApiUser): Promise<string | null> {
+  const organizationId = await resolveActiveOrganizationId(user)
+  if (!organizationId) return null
+
+  const store = await cookies()
+  const cookieBookSetId = store.get(ACTIVE_BOOK_SET_COOKIE)?.value
+  if (cookieBookSetId) {
+    const bookSet = await db.bookSet.findUnique({
+      where: { id: cookieBookSetId },
+      select: { id: true, organizationId: true, isActive: true },
+    })
+    if (bookSet?.isActive && bookSet.organizationId === organizationId) return bookSet.id
+  }
+
+  const defaultBookSet = await db.bookSet.findFirst({
+    where: { organizationId, isDefault: true, isActive: true },
+    select: { id: true },
+  })
+  return defaultBookSet?.id ?? null
+}
+
+/**
+ * محدودهٔ دفتر برای *خواندن*. `null` یعنی سازمان هنوز دفتری ندارد — نه خطا.
+ */
+export async function getBookSetFilter(user: ApiUser): Promise<string | null> {
+  return resolveActiveBookSetId(user)
+}
+
+/**
+ * دفتری که این کاربر در آن *می‌نویسد* — همیشه دفتر فعال، هرگز از بدنهٔ درخواست خوانده نمی‌شود.
+ */
+export async function requireBookSetId(user: ApiUser): Promise<string | null> {
+  return resolveActiveBookSetId(user)
+}
