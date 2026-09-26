@@ -13,6 +13,7 @@ customers-crm
 dashboard-shell
 database-migrations
 docker-deploy
+entitlements
 error-pages
 excel-import
 file-upload
@@ -23,13 +24,16 @@ orders
 orgs-tenancy
 payments-gateway
 pdf-generation
+pos-checkout
 print-pipeline
 product-catalog
 reports-export
+returns
 scheduler-jobs
 scraping
 search
 settings
 sms
+suppliers
 users-permissions
 wordpress-sync
