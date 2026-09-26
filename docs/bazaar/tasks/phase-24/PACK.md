@@ -27,7 +27,7 @@
 | ۳ | `apps/bazaar/config/menu.ts` · `apps/bazaar/components/layouts/layout-14/components/sidebar-primary-menu.tsx` · `apps/bazaar/lib/store-settings.ts` · `apps/bazaar/app/(protected)/settings/**` · `apps/bazaar/app/api/settings/route.ts` | `impl-feature` | ۲ | ✅ | `a56d573e` |
 | ۴ | `apps/bazaar/app/api/book-sets/**` · `apps/bazaar/app/(protected)/accounting/books/**` · `apps/bazaar/components/layouts/layout-14/components/book-switcher.tsx` · `apps/bazaar/components/layouts/layout-14/components/header-toolbar.tsx` · بخش «دفتر فعال» در `apps/bazaar/lib/api-helpers.ts` | `impl-build` | ۳ | ✅ | `b7eec0d1` |
 | ۵ | `apps/bazaar/app/(protected)/accounting/chart-of-accounts/**` · `apps/bazaar/app/api/accounts/**` · `apps/bazaar/app/api/subsidiary-types/**` | `impl-feature` | ۳ | ✅ | `c8a90024` |
-| ۶ | `apps/bazaar/app/(protected)/accounting/fiscal-year/**` · `apps/bazaar/app/api/fiscal-years/**` | `impl-feature` | ۴ | ⬜ | |
+| ۶ | `apps/bazaar/app/(protected)/accounting/fiscal-year/**` · `apps/bazaar/app/api/fiscal-years/**` | `impl-feature` | ۴ | ✅ | `543a0403` |
 
 **موج‌ها — چه چیزی موازی است و چه چیزی نیست.** کارت‌های هم‌موج مسیر مشترک ندارند و در یک نوبت موازی واگذار می‌شوند:
 
@@ -483,8 +483,27 @@ cd apps/bazaar && npx vitest run lib/accounting
 6. هیچ دکمهٔ فعالی که دوره را ببندد وجود ندارد؛ بخش «بستن حساب‌ها» `ComingSoon` است.
 
 **دامنهٔ کامیت:** فقط مسیرهای بالا. پیام: `feat(bazaar): دورهٔ مالی جلالی به‌ازای دفتر (فاز ۲۴ گام ۱)`
-**وضعیت:** ⬜
-**انحراف گزارش‌شده:**
+**وضعیت:** ✅ `543a0403` — `impl-feature` (Sonnet). **تنها کارگر این فاز که سقف نوبت نخورد.**
+
+**راستی‌آزمایی مدیر (`BZR-M2`):** `card-audit.sh` پاک — هر ۱۱ فایل داخل مسیرهای کارت. **ت۱۰ مستقل چک شد و حفظ شده:** `CLOSED` در کل مسیرهای کارت فقط به‌عنوان یک **تایپ** (`types.ts`) و یک **کامنت توضیحی** ظاهر می‌شود؛ هیچ مسیر نوشتنی برای `status`/`closedAt` وجود ندارد. یعنی تلهٔ ۱۲ این‌جا کاشته نشده.
+
+**اثبات کارگر:** `vitest` **۲۶۰/۲۶۰** سبز (۹ تست تازهٔ همپوشانی) · `tsc --noEmit` صفر خطا · دو دفتر و دو دورهٔ «۱۴۰۵» در دو دفتر مختلف با `psql` تأیید شد (یکتایی **به‌ازای دفتر**، نه به‌ازای سازمان) · همپوشانی → `409` با پیام فارسی · انتخاب دورهٔ جاری در تراکنش دقیقاً یک `isActive` می‌گذارد · `OPERATOR` → `403` روی `POST` و `PATCH`.
+
+**انحراف گزارش‌شده:** (۱) منطق همپوشانی به یک تابع **خالص و بی‌وابستگی** استخراج شد (`lib/overlap.ts` + `overlap.test.ts`) و route ردیف‌های دفتر را می‌آورد و همان تابع را صدا می‌زند — یعنی منطق تست‌پذیر و اسکوپ واقعی دیتابیس. ✅ دقیقاً آن‌چه کارت خواسته بود. (۲) «انتخاب دورهٔ جاری» یک `PATCH {isActive:true}` اختصاصی است که **هر شکل دیگری از payload را `422` می‌کند** — یعنی مسیر نوشتن `status` از ریشه بسته است، نه فقط پیاده‌سازی‌نشده. ✅ این محکم‌ترین شکل رعایت ت۱۰. (۳) یک نشانگر «دورهٔ مالی این دفتر» در صفحه، با همان کوئری‌کی سوییچر هدر (اشتراک کش) — تقویت دوبارهٔ ت۳ در سطح صفحه. ✅ (۴) `jalaliToIso` در مرز API به‌عنوان لایهٔ دفاعی، با اینکه `JalaliDatePicker` از سمت کلاینت ISO می‌دهد. ✅
+
+**تغییر حالت بیرون مالکیت:** دو ردیف `BookSet` در **لوازم‌التحریر نمونه** از طریق API کارت ۴ ساخته شد (طبق دستور مدیر): `9e18f997-…` («دفتر غیررسمی نمونه») و `79b7ec71-…` («دفتر رسمی نمونه»)، به‌همراه چند ردیف `FiscalYear`. سازمان آوین و آتیلیس دست نخوردند.
+
+---
+
+## کارت ۷ (چوره) — رفع باگ برچسب سوییچر
+
+**agent:** `impl-chore` · **وضعیت:** ✅ `fac5bd0d`
+
+باگی که `impl-verify` کارت ۴ روی DOM واقعی پیدا کرد: بعد از **ساختن** دفتر تازه، برچسب دکمهٔ سوییچر هدر تا یک رفرش کامل به‌روز نمی‌شد، چون `useCreateBookSet` فقط `['bazaar-book-sets']` را invalidate می‌کرد و نه `['bazaar-active-book-set']` که خودِ سوییچر مصرف می‌کند.
+
+**رفع:** یک ثابت `ACTIVE_BOOK_SET_KEY` در `book-switcher.tsx` صادر شد (جای رشتهٔ درجا) و در **هر چهار** mutation (`useCreateBookSet`, `useUpdateBookSet`, `useSetDefaultBookSet`, `useToggleBookSetActive`) invalidate شد — چون ویرایش و تغییر پیش‌فرض و فعال/غیرفعال هم دفتر فعال را عوض می‌کنند.
+
+**راستی‌آزمایی مدیر:** ثابت یک‌بار صادر و هر چهار mutation پوشش داده شد؛ هیچ رشتهٔ تکراری نماند. ⚠️ کارگر صادقانه گفت **متن قبل/بعد دکمه را با DOM اثبات نکرد** (فقط با ردّ شبکه: `POST` بلافاصله `GET /api/book-sets/active` تازه می‌آورد) — سازمان تستش از قبل دفتر فعال داشت و رشتهٔ برچسب لازم نبود عوض شود. **این زیرچک «اثبات نشد» ثبت می‌شود.**
 
 ---
 
