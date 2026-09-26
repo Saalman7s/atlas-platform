@@ -109,7 +109,14 @@ Needed outside my paths: <what, and who you told>
 
 Keep it to that. The manager is on an expensive model and reads every word.
 
-## 8. Repo conventions
+## 8. Commit at 70% of your budget
+
+At 70% of your turn budget, commit whatever is working, then continue. Do not save
+committing for the end — you may not reach it, and the manager will not rescue your
+work if it is left uncommitted. Committing is your responsibility, not something the
+manager handles afterward.
+
+## 9. Repo conventions
 
 `AGENTS.md` or `CLAUDE.md` at the repo root carries the build commands, the database
 workflow, path aliases and naming rules, and it is already in your context unless
