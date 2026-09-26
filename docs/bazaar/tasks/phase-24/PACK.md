@@ -21,7 +21,7 @@
 
 | کارت | مسیرها (انحصاری) | agent | موج | وضعیت | کامیت |
 |---|---|---|---|---|---|
-| ۱ | `packages/core/database/prisma/bazaar/schema.prisma` · `packages/core/database/prisma/bazaar/migrations/<ts>_accounting_books_and_chart/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱ | ⬜ | |
+| ۱ | `packages/core/database/prisma/bazaar/schema.prisma` · `packages/core/database/prisma/bazaar/migrations/<ts>_accounting_books_and_chart/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱ | ✅ | `d1743231` |
 | ۲ | `apps/bazaar/lib/accounting/**` (شامل تست‌های vitest) | `impl-build` | ۲ | ⬜ | |
 | ۳ | `apps/bazaar/config/menu.ts` · `apps/bazaar/components/layouts/layout-14/components/sidebar-primary-menu.tsx` · `apps/bazaar/lib/store-settings.ts` · `apps/bazaar/app/(protected)/settings/**` · `apps/bazaar/app/api/settings/route.ts` | `impl-feature` | ۲ | ⬜ | |
 | ۴ | `apps/bazaar/app/api/book-sets/**` · `apps/bazaar/app/(protected)/accounting/books/**` · `apps/bazaar/components/layouts/layout-14/components/book-switcher.tsx` · `apps/bazaar/components/layouts/layout-14/components/header-toolbar.tsx` · بخش «دفتر فعال» در `apps/bazaar/lib/api-helpers.ts` | `impl-build` | ۳ | ⬜ | |
@@ -77,6 +77,16 @@
 - `Organization.chartVariant` به همین دلیل **`String?`** است نه enum (به کارت ۱ وسط کار اعلام شد) — نسخهٔ پنجم نباید migration بخواهد.
 
 ⚠️ **چیزی که این تصمیم عوض نمی‌کند:** اسکیما. `code String` و `level AccountLevel` هیچ فرضی دربارهٔ عرض ندارند و نباید داشته باشند — نه `@db.VarChar(n)` و نه CHECK. اعتبارسنجی عرض کار لایهٔ منطق است.
+
+---
+
+## محیط اجرا — دو دیوار که هر کارت به آن می‌خورد
+
+از کارت ۱ درآمد و **مستقل توسط مدیر بازتولید شد**. هر کارتی که دستورهای تست پذیرش را کپی کند به همین‌ها می‌خورد، پس این‌جا یک‌بار نوشته می‌شود:
+
+1. 🔴 **`pnpm` داخل `atlas-bazaar-dev` کار نمی‌کند — برای هیچ دستوری.** `/app` داخل کانتینر مالکش `root` است و کانتینر با uid 1000 اجرا می‌شود، پس `pnpm exec` که می‌خواهد فایل موقت در ریشهٔ `/app` بنویسد با `[EACCES] permission denied, open '/app/_tmp_...'` می‌افتد (حتی `pnpm --version`). **راه‌حل: باینری Prisma را مستقیم صدا بزن** — `node_modules/.bin/prisma <cmd> --config packages/core/database/prisma.config.bazaar.ts`. همان ابزار است، بدون pnpm در مسیر. ⚠️ این یعنی دستورهای `pnpm --filter @atlas/database db:*:bazaar` که سند `DATABASE_MIGRATIONS.md` می‌نویسد **در این کانتینر اجرا نمی‌شوند**؛ خودِ سند غلط نیست، این نصب است که این‌طور است.
+2. **`pnpm` روی هاست هم از این شل به رجیستری نمی‌رسد:** `GET http://host.docker.internal:8081/repository/npm/pnpm: fetch failed`. پس `db:generate:bazaar` روی هاست هم نمی‌گیرد و generate باید **داخل کانتینر با باینری مستقیم** انجام شود.
+3. ✅ **خبر خوب که راستی‌آزمایی شد:** `/app/node_modules` در `atlas-bazaar-dev` یک **bind mount** به `node_modules/` هاست است، نه named volume ایزوله (برخلاف مورد `ai-print`). یعنی کلاینت Prisma تولیدشده داخل کانتینر واقعاً روی هاست می‌نشیند و کارت بعدی می‌بیندش. **دوباره generate لازم نیست** مگر اسکیما عوض شود.
 
 ---
 
@@ -143,8 +153,8 @@ docker compose -f docker-compose.dev.yml exec -T db psql -U atlas -d bazaar_db \
 ```
 
 **دامنهٔ کامیت:** فقط مسیرهای بالا. پیام: `feat(bazaar): اسکیمای دفاتر، دورهٔ مالی و کدینگ چهارسطحی (فاز ۲۴ گام ۱)`
-**وضعیت:** ⬜
-**انحراف گزارش‌شده:**
+**وضعیت:** ✅ `d1743231` — هر چهار تست پذیرش **مستقل توسط مدیر** اجرا و تأیید شد (migrate status «up to date» با ۳۱ migration · شش جدول در psql · `diff` دو اسکیما خالی · دو ستون `Organization` با `chartVariant` از نوع `text`)، به‌علاوهٔ دو چک اضافه: `pg_type` هیچ `ChartVariant`ی ندارد (enum واقعاً drop شد) و سه enum `AccountLevel`/`AccountNature`/`FiscalYearStatus` در دیتابیس هستند.
+**انحراف گزارش‌شده:** (۱) **روش ۲** migration زده شد نه روش ۱ — انتخاب آگاهانه: `migrate dev` به‌خاطر یک **drift قدیمی و نامرتبط** رد می‌شد (دو ردیف `_prisma_migrations` برای `..._phase7_payments_shift` با چک‌سام ناهمخوان، از قبل موجود) و برای حلش `migrate reset` می‌خواست، که کارگر درست تشخیص داد روی دیتابیس dev مشترک برای یک مشکل نامرتبط زده نمی‌شود. به‌جایش DDL را با `prisma migrate diff --from-config-datasource --to-schema --script` گرفت، دستی بازبینی کرد، با psql اجرا کرد و `migrate resolve --applied` ثبتش کرد. **قضاوت درستی بود.** (۲) تغییر `chartVariant` به `String?` **وسط کار** به کارت اعلام شد (ت۱۲) و به‌جای ویرایش migration اولِ resolve‌شده — که همان تلهٔ drift را تکرار می‌کرد — با یک migration دوم (`20260926000100_accounting_chart_variant_is_string`) انجام شد: ستون به `TEXT` و `DROP TYPE "ChartVariant"`. (۳) drift نامرتبط دیگری گزارش شد و **عمداً دست نخورد**: ایندکس `Recipe_outputProductId_idx` روی دیتابیس هست و در اسکیما نیست. بیرون مالکیت کارت بود؛ گزارش شد، فیکس نشد. ✅ رفتار درست.
 
 ---
 
