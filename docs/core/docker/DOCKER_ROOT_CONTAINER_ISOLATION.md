@@ -96,3 +96,21 @@ docker compose -f docker-compose.dev.yml up -d
 2. **`pnpm-lock.yaml` و `package.json` باید `:ro` باشن** - این فایل‌ها فقط read-only mount می‌شن تا container نتونه تغییرشون بده.
 
 3. **بعد از تغییر `package.json` یا `pnpm-workspace.yaml`**: حتماً روی host `pnpm install` بزن تا lockfile sync بمونه.
+
+## `/app` عمداً root-owned است — دست نزنید
+
+در همه‌ی کانتینرهای dev، `/app` مالکش root است (`drwxr-xr-x root root`) چون از `WORKDIR /app`
+در `docker/core/Dockerfile` ساخته می‌شود، ولی پروسه با uid 1000 اجرا می‌شود. این باعث می‌شود
+`pnpm exec`/`pnpm run` با `[EACCES] ... open '/app/_tmp_...'` بشکند.
+
+این یک باگ نیست که «درستش کنیم». اگر `/app` را chown کنیم، خطا عوض می‌شود به
+`[ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY]` — یعنی pnpm داشت `node_modules` مشترکِ
+bind-mount شده را **پاک** می‌کرد، چون `node_modules/.modules.yaml` رجیستری و store هاست را
+ثبت کرده و با `docker/.npmrc` کانتینر نمی‌خواند. در سرویس‌های دارای `CI: "true"`
+(`ai-print-api`، `kalapix-api`، `kalapix-worker`) حتی همان گاردِ TTY هم نیست و حذف بی‌صدا
+انجام می‌شد.
+
+پس root-owned بودن `/app` تنها چیزی است که این حذف را متوقف می‌کند. داخل کانتینر dev همیشه
+باینری را مستقیم صدا بزنید (`/app/node_modules/.bin/prisma`, `/app/node_modules/.bin/tsx`).
+تحلیل کامل: `docs/core/DATABASE_MIGRATIONS.md` بخش «چرا داخل کانتینرهای dev هیچ دستور
+`pnpm`ـیِ workspace-aware اجرا نمی‌کنیم».
