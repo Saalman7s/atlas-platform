@@ -58,6 +58,50 @@ docker compose -f docker-compose.dev.yml up -d   # هرچه بالا نیست ر
 
 (`etebar` و `payroll` این تناقض را ندارند — پورت local dev آن‌ها از پورت host کانتینر Docker متفاوت است.)
 
+## ⚠️ چرا داخل کانتینرهای dev هیچ دستور `pnpm`ـیِ workspace-aware اجرا نمی‌کنیم
+
+در همه‌ی کانتینرهای `atlas-<app>-dev`، دستورهایی مثل `pnpm exec ...`، `pnpm run ...` و
+`pnpm --filter ...` **کار نمی‌کنند و نباید کار کنند**. علتش محیط نیست، طراحی است:
+
+`./node_modules` از هاست bind-mount می‌شود و بین هاست و همه‌ی کانتینرها **مشترک** است. اما
+`node_modules/.modules.yaml` وضعیت نصبِ هاست را ثبت کرده:
+
+- `registries.default = http://localhost:8081/...` (از `.npmrc` هاست)
+- `storeDir = /home/<user>/.local/share/pnpm/store/v11`
+
+درحالی‌که داخل کانتینر `/app/.npmrc` (همان `docker/.npmrc`) رجیستری را
+`http://host.docker.internal:8081/...` می‌دهد و آن مسیر store اصلاً وجود ندارد. pnpm این
+ناهماهنگی را «modules dir نامعتبر» می‌بیند و قبل از هر کاری یک `pnpm install` می‌زند که
+می‌خواهد `node_modules` را **پاک و بازسازی کند** — یعنی `node_modules` مشترکِ کل مونوریپو
+روی هاست.
+
+چیزی که در عمل دیده می‌شود:
+
+- `pnpm --version` کار می‌کند (به workspace کاری ندارد).
+- `pnpm exec ...` با `[EACCES] ... open '/app/_tmp_...'` می‌شکند — چون `/app` (از `WORKDIR`
+  در `docker/core/Dockerfile`) مالکش root است و کانتینر با uid 1000 اجرا می‌شود.
+- اگر `/app` را قابل‌نوشتن کنیم، خطا عوض می‌شود به
+  `[ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY]` — یعنی pnpm واقعاً داشت `node_modules` را
+  حذف می‌کرد و فقط نبودِ TTY جلویش را گرفت.
+
+پس **root-owned بودن `/app` را عمداً درست نمی‌کنیم**: تنها چیزی است که این حذف را متوقف
+می‌کند. مخصوصاً در سرویس‌هایی که `CI: "true"` دارند (`ai-print-api`، `kalapix-api`،
+`kalapix-worker`) هیچ تأییدی پرسیده نمی‌شود و حذف بی‌صدا انجام می‌شد.
+
+**قاعده:** داخل کانتینر dev همیشه باینری را مستقیم صدا بزنید —
+`/app/node_modules/.bin/prisma`، `/app/node_modules/.bin/tsx`. همان کاری که
+`docker/dev/entrypoint.sh` از اول می‌کند. هر اسکریپت `db:*:<app>` در
+`packages/core/database/package.json` هم دقیقاً `prisma <cmd> --config prisma.config.<app>.ts`
+است، پس ترجمه‌اش مکانیکی است.
+
+دستورهای `pnpm --filter @atlas/database db:generate:<app>` در این سند فقط **روی هاست**
+معنی دارند. اگر روی هاست هم `pnpm` با
+`GET http://host.docker.internal:8081/repository/npm/pnpm: fetch failed` می‌شکند، مقصر
+`~/.npmrc` کاربر است که رجیستری کانتینری را گرفته؛ باید `localhost:8081` باشد.
+
+کانتینرهای `atlas-<app>-prod` این مشکل را ندارند — آنجا `node_modules` داخل image نصب شده و
+مشترک با هاست نیست؛ به همین دلیل بخش Production در این سند همچنان `pnpm exec` دارد.
+
 ## Workflow صحیح
 
 ### 1. تغییر Schema
@@ -74,14 +118,14 @@ cp packages/core/database/prisma/<app>/schema.prisma apps/<app>/prisma/schema.pr
 ```bash
 # روش 1: Migration خودکار (توصیه می‌شود)
 docker exec atlas-<app>-dev bash -c "cd /app/packages/core/database && \
-  pnpm exec prisma migrate dev --config prisma.config.<app>.ts \
+  /app/node_modules/.bin/prisma migrate dev --config prisma.config.<app>.ts \
   --name add_new_feature"
 
 # روش 2: Migration دستی (برای تغییرات پیچیده)
 mkdir -p packages/core/database/prisma/<app>/migrations/<timestamp>_add_new_feature
 vim packages/core/database/prisma/<app>/migrations/<timestamp>_add_new_feature/migration.sql
 docker exec atlas-<app>-dev bash -c "cd /app/packages/core/database && \
-  pnpm exec prisma migrate resolve --applied <timestamp>_add_new_feature \
+  /app/node_modules/.bin/prisma migrate resolve --applied <timestamp>_add_new_feature \
   --config prisma.config.<app>.ts"
 ```
 
@@ -90,7 +134,8 @@ docker exec atlas-<app>-dev bash -c "cd /app/packages/core/database && \
 ```bash
 pnpm --filter @atlas/database db:generate:<app>
 # یا در Docker
-docker exec atlas-<app>-dev bash -c "cd /app && pnpm --filter @atlas/database db:generate:<app>"
+docker exec atlas-<app>-dev bash -c "cd /app/packages/core/database && \
+  /app/node_modules/.bin/prisma generate --config prisma.config.<app>.ts"
 ```
 
 ### 4. Restart Development Server
@@ -103,7 +148,7 @@ docker restart atlas-<app>-dev
 
 ```bash
 docker exec atlas-<app>-dev bash -c "cd /app/packages/core/database && \
-  pnpm exec prisma migrate status --config prisma.config.<app>.ts"
+  /app/node_modules/.bin/prisma migrate status --config prisma.config.<app>.ts"
 
 # تست اپلیکیشن: لاگین، CRUD، چک خطاهای Prisma
 ```
@@ -187,7 +232,7 @@ DROP TABLE IF EXISTS "TableName";
 ```bash
 # راه‌حل 1: Reset database (فقط development!)
 docker exec atlas-<app>-dev bash -c "cd /app/packages/core/database && \
-  pnpm exec prisma migrate reset --config prisma.config.<app>.ts"
+  /app/node_modules/.bin/prisma migrate reset --config prisma.config.<app>.ts"
 # راه‌حل 2: ایجاد migration برای تغییرات موجود دیتابیس
 ```
 
