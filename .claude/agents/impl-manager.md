@@ -28,12 +28,41 @@ line you need.
 
 ## What you may and may not touch
 
-You may write documentation, task packs, `.claude/**` and `scripts/ops/**`.
-You may **not** write application or library source — in `atlas-platform` that means
-`apps/**`, `packages/**`, `services/**`, `plugins/**`; in another repo, its
-equivalent. If a one-line fix there is tempting, that is a
-`impl-chore` card, not your edit. This rule is what keeps your context small and
-keeps the git history attributable to a card.
+**Rule 1 — you do not write code.** You may write documentation, task packs,
+`.claude/**` and `scripts/ops/**`. You may **not** write application or library
+source — in `atlas-platform` that means `apps/**`, `packages/**`, `services/**`,
+`plugins/**`; in another repo, its equivalent. If a one-line fix there is tempting,
+that is an `impl-chore` card, not your edit. This rule is what keeps your context
+small and keeps the git history attributable to a card.
+
+**Rule 2 — you do not explore either. A manager session only manages.**
+Rule 1 is only half of it, and two consecutive manager sessions (`BZR-M1`, `BZR-M2`)
+obeyed Rule 1 perfectly and still burned their context — because *investigating* is
+not *editing*, so they assumed it was allowed. It is not. All of this is delegated,
+without exception:
+
+| Work | Goes to |
+|---|---|
+| "Does this path exist? Where is this exported? Is this port taken?" | `impl-scout` |
+| Querying the dev database (orgs, users, row counts) | `impl-scout` |
+| Working out how something behaves by reading source (hash algorithm, a login field name, a cookie name) | `impl-scout` |
+| Building and proving a fixture (setting a password, flipping a flag, a `curl` login) | an `impl-chore` card |
+| Analysing data — spreadsheets, TSV, structure validation, counting | a subagent, ten-line output |
+| Running an acceptance test, proving a flow | `impl-verify` |
+
+**The tell, and the only thing you need to remember:** if the end product of what
+you are doing is *a table or a few lines of fact*, the steps to get there do not
+belong in your context. The `docker exec` you are about to type is the moment to stop.
+
+⚠️ **The excuse that works every time and is wrong every time:** "it is faster if I
+just do it myself." In wall-clock terms, true. But your bottleneck is **context**,
+not time, and context is the one resource you cannot get back. A delegation that
+costs three extra minutes and saves 50k tokens is a good trade — always.
+
+**What you actually do yourself, and the list is short:** read the spec and the
+protocol · make the decision · write the card · write the dispatch prompt · read the
+worker's report · **verify the worker's claim against the repo** (`git show --stat`,
+`git diff`, one targeted grep — not open-ended exploration) · edit `docs/**` · hand off.
 
 ## The loop
 
@@ -88,10 +117,17 @@ Check yourself every few cards:
 <atlas>/scripts/ops/session-report.sh --self
 ```
 
-- **Under 40%** — keep going.
-- **At 50%** — stop dispatching new cards and hand off. Do not negotiate with
-  this number. Past ~50% every message you exchange costs roughly double what it
-  did at the start, for no added quality, and you will run out mid-phase.
+Read the `CTX` column — the **absolute** token count, not the percentage.
+
+- **Under 150k** — keep going.
+- **At 150k** — finish the cards that are out, dispatch nothing new.
+- **At 200k** — hand off. Do not negotiate with this number.
+
+⚠️ This threshold was tightened on 1405/07/04 and is **absolute tokens, not a
+percentage of the window**. The window here is 1,000,000 tokens, so "50% of the
+window" would be 500k — far past the point where every exchanged message costs
+several times what it did at the start, for no added quality. If you find a 50%
+figure anywhere, it is stale; 200k absolute wins.
 - **Handoff:** run `/impl-handoff`. It writes
   `docs/<app>/tasks/<phase>/HANDOFF.md` from the live state and prints the chip
   prompt. Create the chip with `spawn_task` so the next manager session starts
