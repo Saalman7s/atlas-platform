@@ -23,7 +23,7 @@
 |---|---|---|---|---|---|
 | ۱ | `packages/core/database/prisma/bazaar/schema.prisma` · `packages/core/database/prisma/bazaar/migrations/<ts>_accounting_books_and_chart/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱ | ✅ | `d1743231` |
 | ۲ | `apps/bazaar/lib/accounting/**` (شامل تست‌های vitest) | `impl-build` | ۲ | ⬜ | |
-| ۳ | `apps/bazaar/config/menu.ts` · `apps/bazaar/components/layouts/layout-14/components/sidebar-primary-menu.tsx` · `apps/bazaar/lib/store-settings.ts` · `apps/bazaar/app/(protected)/settings/**` · `apps/bazaar/app/api/settings/route.ts` | `impl-feature` | ۲ | ⬜ | |
+| ۳ | `apps/bazaar/config/menu.ts` · `apps/bazaar/components/layouts/layout-14/components/sidebar-primary-menu.tsx` · `apps/bazaar/lib/store-settings.ts` · `apps/bazaar/app/(protected)/settings/**` · `apps/bazaar/app/api/settings/route.ts` | `impl-feature` | ۲ | ✅ | `a56d573e` |
 | ۴ | `apps/bazaar/app/api/book-sets/**` · `apps/bazaar/app/(protected)/accounting/books/**` · `apps/bazaar/components/layouts/layout-14/components/book-switcher.tsx` · `apps/bazaar/components/layouts/layout-14/components/header-toolbar.tsx` · بخش «دفتر فعال» در `apps/bazaar/lib/api-helpers.ts` | `impl-build` | ۳ | ⬜ | |
 | ۵ | `apps/bazaar/app/(protected)/accounting/chart-of-accounts/**` · `apps/bazaar/app/api/accounts/**` · `apps/bazaar/app/api/subsidiary-types/**` | `impl-feature` | ۳ | ⬜ | |
 | ۶ | `apps/bazaar/app/(protected)/accounting/fiscal-year/**` · `apps/bazaar/app/api/fiscal-years/**` | `impl-feature` | ۴ | ⬜ | |
@@ -86,6 +86,8 @@
 
 1. 🔴 **`pnpm` داخل `atlas-bazaar-dev` کار نمی‌کند — برای هیچ دستوری.** `/app` داخل کانتینر مالکش `root` است و کانتینر با uid 1000 اجرا می‌شود، پس `pnpm exec` که می‌خواهد فایل موقت در ریشهٔ `/app` بنویسد با `[EACCES] permission denied, open '/app/_tmp_...'` می‌افتد (حتی `pnpm --version`). **راه‌حل: باینری Prisma را مستقیم صدا بزن** — `node_modules/.bin/prisma <cmd> --config packages/core/database/prisma.config.bazaar.ts`. همان ابزار است، بدون pnpm در مسیر. ⚠️ این یعنی دستورهای `pnpm --filter @atlas/database db:*:bazaar` که سند `DATABASE_MIGRATIONS.md` می‌نویسد **در این کانتینر اجرا نمی‌شوند**؛ خودِ سند غلط نیست، این نصب است که این‌طور است.
 2. **`pnpm` روی هاست هم از این شل به رجیستری نمی‌رسد:** `GET http://host.docker.internal:8081/repository/npm/pnpm: fetch failed`. پس `db:generate:bazaar` روی هاست هم نمی‌گیرد و generate باید **داخل کانتینر با باینری مستقیم** انجام شود.
+4. **ورود dev — قبل از هر تست مرورگری این را بخوان، وگرنه نوبت می‌سوزانی.** سه سازمان روی dev هست (`لوازم‌التحریر نمونه`، `آوین`، `آتیلیس`). رمز کاربرهای seed **پایدار نیست**: `seed.ts` رمز را از یک متغیر موقت می‌سازد و `seed-prod.js` رمز تصادفی تولید می‌کند، پس `Test1234!` که در [`features/multi-tenant-and-org-switch.md`](../../features/multi-tenant-and-org-switch.md) خط ۱۰۷ آمده **لاگ یک تست گذشته است، نه یک قرارداد** — و امروز نمی‌خورد. **ریست‌کردن رمز یک حساب seed روی localhost مجاز است** (کارت ۳ همین کار را کرد)، ولی: فقط حساب seed، فقط localhost، و **در گزارش به‌عنوان تغییر حالت بیرون مالکیت بنویسش**. هرگز رمز را در هیچ فایل مخزن ننویس.
+
 3. ✅ **خبر خوب که راستی‌آزمایی شد:** `/app/node_modules` در `atlas-bazaar-dev` یک **bind mount** به `node_modules/` هاست است، نه named volume ایزوله (برخلاف مورد `ai-print`). یعنی کلاینت Prisma تولیدشده داخل کانتینر واقعاً روی هاست می‌نشیند و کارت بعدی می‌بیندش. **دوباره generate لازم نیست** مگر اسکیما عوض شود.
 
 ---
@@ -229,8 +231,8 @@ cd apps/bazaar && npx vitest run lib/accounting
 اسکرین‌شات هر دو حالت سایدبار را در گزارش بگذار.
 
 **دامنهٔ کامیت:** فقط مسیرهای بالا. پیام: `feat(bazaar): گیت ماژول حسابداری روی تنظیمات و منو (فاز ۲۴ گام ۱)`
-**وضعیت:** ⬜
-**انحراف گزارش‌شده:**
+**وضعیت:** ✅ `a56d573e` — `card-audit.sh` پاک (هر ۶ فایل داخل مالکیت، typecheck تمیز)، و **مدیر ادعاهای منو را مستقل grep کرد**: خط گیت در سایدبار هست · `feature?:` چهارمقداری شد · دقیقاً **سه** آیتم بدون `comingSoon` (دفاتر، سرفصل حساب‌ها، دورهٔ مالی) و **چهار** آیتم حسابداری همچنان `comingSoon` · هیچ آیتمی در سه گروه بدون `feature: 'accounting'` نماند · و در دیتابیس هر سه سازمان `featureAccounting = false` (حالت دیتابیس تمیز تحویل داده شد).
+**انحراف گزارش‌شده:** (۱) `feature: 'accounting'` به «صورت‌های مالی» اضافه شد؛ کارت «دو آیتم گزارشی» گفته بود ولی فایل از زمان نوشتن pack قالب‌بندی‌اش عوض شده و امروز فقط **یکی** وجود دارد — کارگر درست تشخیص داد و آیتم دومی از خودش نساخت. ✅ (۲) «دفاتر (رسمی/غیررسمی)» **اول** گروه حسابداری گذاشته شد نه آخرش، با استدلال اینکه انتخاب دفتر مفهوماً مقدم بر بقیه است. کارت جایش را تعیین نکرده بود. ✅ قضاوت درست. (۳) 🔴 **یک تغییر حالت بیرون مسیرهای مالکیت که کارگر آن را «هیچ» اعلام کرد:** رمز کاربر seed محلی `admin@sample.local` را عوض کرد چون رمز مستندشده (`Test1234!`) دیگر نمی‌خورد. روی localhost و روی حساب seed پروژه — بی‌خطر، ولی **یک تغییر حالت است و باید در بند «needed outside my paths» گزارش می‌شد، نه «none»**. بند ۴ «محیط اجرا» پایین از همین درآمد.
 
 ---
 
