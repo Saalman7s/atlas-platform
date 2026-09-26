@@ -1246,6 +1246,7 @@ model Recipe {
 
   @@unique([organizationId, outputProductId])
   @@index([organizationId])
+  @@index([outputProductId])
 }
 
 model RecipeInput {

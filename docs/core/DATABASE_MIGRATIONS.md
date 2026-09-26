@@ -191,6 +191,36 @@ docker exec atlas-<app>-dev bash -c "cd /app/packages/core/database && \
 # راه‌حل 2: ایجاد migration برای تغییرات موجود دیتابیس
 ```
 
+### چک‌سام ناهماهنگ («migration ... was modified after it was applied»)
+
+اگر فایل یک migration **بعد از apply شدن** ویرایش شده باشد (مثلاً برای درست‌کردن ترتیب replay روی نصب تازه)، چک‌سام ذخیره‌شده در `_prisma_migrations` دیگر با فایل نمی‌خواند. `migrate status` این را نشان نمی‌دهد ولی `migrate dev` رد می‌شود و `migrate reset` می‌خواهد — یعنی عملاً همه مجبور به «روش ۲» می‌شوند.
+
+اگر بررسی کردید و **وضعیت نهایی دیتابیس با محتوای فعلی فایل یکی است** (یعنی ویرایش فقط ترتیب/شرطی‌بودن را درست کرده، نه DDL مؤثر را)، فایل روی دیسک مرجع است و فقط باید چک‌سام را اصلاح کرد — نه reset، نه drop:
+
+```bash
+# ۱) کدام ردیف‌ها ناهماهنگ‌اند؟ (مقایسهٔ sha256 فایل با ستون checksum)
+cd packages/core/database/prisma/<app>/migrations
+docker exec atlas-postgres-dev psql -U atlas -d <app>_db -tAc \
+  "select migration_name||' '||checksum from _prisma_migrations" |
+while read -r n c; do
+  d=$(sha256sum "$n/migration.sql" 2>/dev/null | cut -d' ' -f1)
+  [ "$d" = "$c" ] || echo "DIFF $n db=$c disk=$d"
+done
+
+# ۲) اصلاح چک‌سام همان ردیف‌ها (نام migration را جایگزین کنید)
+H=$(sha256sum <migration_dir>/migration.sql | cut -d' ' -f1)
+docker exec atlas-postgres-dev psql -U atlas -d <app>_db -c \
+  "UPDATE _prisma_migrations SET checksum='$H' WHERE migration_name='<migration_dir>';"
+```
+
+اگر وضعیت دیتابیس با فایل **یکی نبود**، چک‌سام را دست نزنید؛ اول با یک migration جدید دیتابیس را به وضعیت فایل برسانید.
+
+> ⚠️ دو migration می‌توانند نام یکسان با timestamp متفاوت داشته باشند (مثل `..._phase7_payments_shift` در bazaar) — این duplicate نیست، دو migration واقعی و متفاوت است. هیچ ردیفی را به گمان تکراری‌بودن حذف نکنید.
+
+### ایندکس/تغییر موجود در دیتابیس ولی غایب از schema
+
+`migrate diff` پیشنهاد `DROP` می‌دهد، ولی معمولاً درست‌ترش این است که schema را با دیتابیس هم‌تراز کنید — مخصوصاً وقتی آن ایندکس را یک migration قبلی عمداً ساخته و فقط خطِ `@@index` در schema جا افتاده. بعد از افزودن به schema، `migrate dev --create-only` باید migration **خالی** بسازد (چون shadow DB با replay همان ایندکس را دارد)؛ آن فایل خالی را پاک کنید — هیچ migration تازه‌ای لازم نیست.
+
 ### Column does not exist
 
 ```bash
