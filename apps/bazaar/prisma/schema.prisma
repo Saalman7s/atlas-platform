@@ -140,6 +140,12 @@ model Organization {
   // فاز ۱۷ گام ۳ — فرآوری و بسته‌بندی
   recipes           Recipe[]
   productionOrders  ProductionOrder[]
+  // فاز ۲۴ گام ۱ — سامانهٔ جامع حسابداری: دفاتر، دورهٔ مالی، سرفصل حساب‌ها و تفصیلی شناور
+  bookSets           BookSet[]
+  fiscalYears        FiscalYear[]
+  accounts           Account[]
+  subsidiaryTypes    SubsidiaryType[]
+  subsidiaryAccounts SubsidiaryAccount[]
   // پیشوند SKU خودکار برای این سازمان — پیوست ۱: «قابل‌تنظیم به‌ازای هر سازمان»
   skuPrefix     String   @default("BZ-")
 
@@ -182,6 +188,21 @@ model Organization {
   // می‌کند (آوین) آن را روشن می‌کند. روشن‌بودن بدون شریک فعال یعنی خطا سر تأیید فاکتور
   // خرید (تلهٔ ۶-۲ سند purchasing-costing-and-investors.md) — نه سکوت.
   featureCapital    Boolean @default(false)
+
+  // ─── ماژول حسابداری (فاز ۲۴ گام ۱) ───────────────────────────────────────────
+  // ت۷ سند pack: گیت ماژول = این فلگ روی آیتم منو، عیناً الگوی featureSponsor/
+  // featureExhibition/featureCapital بالا. پیش‌فرض عمداً false: سه نصب موجود امروز
+  // (تعاونی، لوازم‌التحریر نمونه، آوین) باید یک‌شبه بدون درخت حساب یک ماژول خالی
+  // نبینند — فقط سازمانی که کدینگ را واقعاً راه انداخت این را روشن می‌کند.
+  featureAccounting Boolean      @default(false)
+  // نسخهٔ کدینگ پیش‌فرض که مولد گام ۲ ازش استفاده می‌کند — عمداً String نه enum
+  // (تغییر وسط‌کار سعید، ۱۴۰۵/۰۷/۰۴): یک نسخهٔ چهارم واقعی («تدبیر») همین حالا رسیده و
+  // نسخه‌های بعدی هم می‌آیند؛ enum یعنی هر نسخهٔ تازه یک migration بخواهد — همان تلهٔ
+  // «بُعد تازه نباید migration بخواهد» که SubsidiaryType.key را String کرد (ت۶)، اینجا
+  // هم برقرار است. nullable تا سازمانی که هنوز انتخاب نکرده («تعریف‌نشده») از یک مقدار
+  // پیش‌فرض ثابت قابل تفکیک بماند. مقادیر رایج امروز: 'RETAIL' / 'TRADING' /
+  // 'MANUFACTURING' (ت۱۱) — ولی دیتابیس هیچ‌کدام را قید نمی‌کند، اعتبارسنجی کار گام ۲ است.
+  chartVariant      String?
 
   // گرد کردن مبلغ دریافتی نقدی به نزدیک‌ترین مضرب (تومان). ۰ = خاموش.
   // در ایران عملاً هیچ فروشگاهی زیر ۱۰۰۰ تومان خرد نمی‌دهد؛ ولی پیش‌فرض عمداً خاموش
@@ -470,6 +491,8 @@ model Supplier {
   // فاز ۱۷
   purchaseInvoices PurchaseInvoice[]
   expenseDocs      ExpenseDoc[]
+  // فاز ۲۴ گام ۱: حساب تفصیلی مشتری/تأمین‌کننده — بند «مهم» ۱ کارت ۱ (customerId هنوز نیست، فاز ۸)
+  subsidiaryAccounts SubsidiaryAccount[]
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -1400,4 +1423,175 @@ model CapitalMove {
   createdAt         DateTime @default(now())
 
   @@index([organizationId, stakeholderId, occurredAt])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// فاز ۲۴ گام ۱ — سامانهٔ جامع حسابداری: دفاتر، دورهٔ مالی، سرفصل حساب‌ها، تفصیلی شناور
+// spec: docs/bazaar/features/accounting-suite.md — بخش ۲-۱ · ۲-۱۰ · ۲-۱۲ · ۴
+// تصمیم‌های تثبیت‌شده: docs/bazaar/tasks/phase-24/PACK.md بخش «تصمیم‌های این pack» (ت۱..ت۱۱)
+// ═══════════════════════════════════════════════════════════════════════════
+
+enum AccountLevel {
+  GROUP
+  KOL
+  MOIN
+  TAFSILI
+}
+
+enum AccountNature {
+  DEBIT
+  CREDIT
+}
+
+enum FiscalYearStatus {
+  OPEN
+  CLOSED
+}
+
+// ت۱۱ + تغییر وسط‌کار سعید ۱۴۰۵/۰۷/۰۴: نسخهٔ کدینگ enum نیست، String روی
+// Organization.chartVariant است (بالا) — نسخه‌های تازه (مثل «تدبیر») migration
+// نمی‌خواهند. این enum عمداً اینجا نیست.
+
+// ت۲: رسمی/غیررسمی یک Boolean روی BookSet است، نه enum دو‌مقداری و نه دو ردیف ثابت —
+// تعداد دفتر یک سازمان محدود به دو نیست، پویاست (سه دفتر غیررسمی برای سطح‌بندی داخلی
+// هم معنا دارد). سوییچ دفتر فعال از سشن/کوکی می‌آید (ت۳) — این مدل هیچ ستون
+// «دفتر جاری» ندارد، آن حالت مال apps/bazaar/lib/api-helpers.ts (کارت ۴) است.
+model BookSet {
+  id             String   @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  code           String
+  name           String
+  isOfficial     Boolean  @default(false)
+  isDefault      Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  note           String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  fiscalYears    FiscalYear[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+}
+
+// ت۱: FiscalYear است که به دفتر وصل می‌شود، نه Account — دفتر فقط رویدادهای مالی را
+// جدا می‌کند، نه دادهٔ پایه را (کدینگ/کالا/طرف‌حساب/مرکز هزینه مشترک می‌مانند).
+model FiscalYear {
+  id             String   @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  bookSetId      String
+  bookSet        BookSet  @relation(fields: [bookSetId], references: [id])
+  title          String
+  startDate      DateTime
+  endDate        DateTime
+  status         FiscalYearStatus @default(OPEN)
+  // ت۱۰: برگشت‌پذیری بستن دوره (تلهٔ ۱۲) یک تاریخچه است، نه یک فلگ — گام ۸ آن را
+  // طراحی می‌کند. این دو ستون همین حالا می‌آیند چون ارزان‌اند و FiscalYear بدون آن‌ها
+  // معنا ندارد، ولی هیچ منطق بستن/بازگشایی در این کارت (یا در صفحهٔ کارت ۶) نوشته
+  // نمی‌شود — صفحهٔ /accounting/fiscal-year فقط تعریف و افتتاح دوره است.
+  closedAt       DateTime?
+  isActive       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([bookSetId, title])
+  @@index([organizationId])
+  @@index([bookSetId])
+}
+
+// ت۵: چهار سطح نام‌دار و ثابت (level) — عمق پویا صریحاً رد شده. آنچه نامحدود است
+// تفصیلی شناور است (SubsidiaryType/SubsidiaryAccount)، نه عمق درخت این مدل.
+// ت۱: بدون bookSetId — سرفصل حساب‌ها مشترک بین همهٔ دفاتر سازمان است.
+model Account {
+  id             String   @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  // ت۴: در دیتابیس همیشه ارقام لاتین — مرتب‌سازی، startsWith برای استنتاج والد، یکتایی
+  // و تطبیق با سامانهٔ مؤدیان روی ارقام لاتین کار می‌کنند. نرمال‌سازی ورودی فارسی مرز
+  // API است (گام ۲)، نه اینجا.
+  code           String
+  name           String
+  level          AccountLevel
+  nature         AccountNature
+  parentId       String?
+  parent         Account?   @relation("AccountToParent", fields: [parentId], references: [id])
+  children       Account[]  @relation("AccountToParent")
+  // ت۸: کلید پایدار برای منطق برنامه (PostingRule گام ۴) که با تغییر کد/نام حساب توسط
+  // حسابدار خراب نمی‌شود. مولد کدینگ پیش‌فرض (گام ۲) این را برای حساب‌های شناخته‌شده
+  // (SALES_REVENUE, CASH, BANK, AR_CUSTOMERS, AP_SUPPLIERS, INVENTORY, VAT_PAYABLE,
+  // COGS, RETAINED_EARNINGS, …) پر می‌کند. nullable چون حساب‌های عادی سیستم‌کلید ندارند.
+  systemKey      String?
+  isActive       Boolean  @default(true)
+  description    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  subsidiaryBindings AccountSubsidiaryBinding[]
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, systemKey])
+  @@index([organizationId])
+  @@index([parentId])
+  @@index([organizationId, level])
+}
+
+// ت۶: بُعد تازهٔ تفصیلی («پروژه»، «شعبه») نباید migration بخواهد — key عمداً String
+// است نه enum.
+model SubsidiaryType {
+  id             String   @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  key            String
+  name           String
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  subsidiaryAccounts SubsidiaryAccount[]
+  accountBindings    AccountSubsidiaryBinding[]
+
+  @@unique([organizationId, key])
+  @@index([organizationId])
+}
+
+// ت۶ + بند «مهم» ۱ کارت ۱: خودِ حساب تفصیلی (مثلاً یک مشتری، یک شعبه). supplierId
+// امروز ساخته می‌شود چون Supplier همین حالا وجود دارد و رابطهٔ اختیاری به آن گام ۵ را
+// ارزان می‌کند. customerId عمداً نیست — Customer هنوز تعریف نشده (فاز ۸)؛ جدول جعلی
+// برایش نمی‌سازیم، فاز ۸ آن ستون را با migration خودش اضافه می‌کند.
+model SubsidiaryAccount {
+  id               String   @id @default(uuid())
+  organizationId   String
+  organization     Organization @relation(fields: [organizationId], references: [id])
+  subsidiaryTypeId String
+  subsidiaryType   SubsidiaryType @relation(fields: [subsidiaryTypeId], references: [id])
+  code             String
+  name             String
+  isActive         Boolean  @default(true)
+  supplierId       String?
+  supplier         Supplier? @relation(fields: [supplierId], references: [id])
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([organizationId, subsidiaryTypeId, code])
+  @@index([organizationId])
+  @@index([subsidiaryTypeId])
+  @@index([supplierId])
+}
+
+// ت۶: می‌گوید «معین ۱۲۰۱ تفصیلی از بُعد مشتری می‌پذیرد» — فرم معین این را در گام ۵
+// می‌خواند تا بداند کدام ابعاد تفصیلی را روی این حساب پیشنهاد/الزام کند.
+model AccountSubsidiaryBinding {
+  id               String   @id @default(uuid())
+  accountId        String
+  account          Account  @relation(fields: [accountId], references: [id])
+  subsidiaryTypeId String
+  subsidiaryType   SubsidiaryType @relation(fields: [subsidiaryTypeId], references: [id])
+  isRequired       Boolean  @default(false)
+  createdAt        DateTime @default(now())
+
+  @@unique([accountId, subsidiaryTypeId])
+  @@index([accountId])
+  @@index([subsidiaryTypeId])
 }
