@@ -146,6 +146,9 @@ model Organization {
   accounts           Account[]
   subsidiaryTypes    SubsidiaryType[]
   subsidiaryAccounts SubsidiaryAccount[]
+  // فاز ۲۴ گام ۲ — مرکز هزینه و سند حسابداری
+  costCenters        CostCenter[]
+  journalEntries     JournalEntry[]
   // پیشوند SKU خودکار برای این سازمان — پیوست ۱: «قابل‌تنظیم به‌ازای هر سازمان»
   skuPrefix     String   @default("BZ-")
 
@@ -203,6 +206,11 @@ model Organization {
   // پیش‌فرض ثابت قابل تفکیک بماند. مقادیر رایج امروز: 'RETAIL' / 'TRADING' /
   // 'MANUFACTURING' (ت۱۱) — ولی دیتابیس هیچ‌کدام را قید نمی‌کند، اعتبارسنجی کار گام ۲ است.
   chartVariant      String?
+  // فاز ۲۴ گام ۲ (ت۲۷ / ت۱۴-ب): پرچم فقط لایهٔ نمایش/گزارش سند حسابداری را عوض می‌کند —
+  // یک سند با costCenterId پر، در دو حالت true/false این پرچم، بایت‌به‌بایت یکسان در
+  // دیتابیس ذخیره می‌شود (تست پذیرش کارت ۱۸). هیچ ردیف JournalLineSubsidiary به‌ازای
+  // مرکز هزینه ساخته نمی‌شود، در هیچ حالت پرچم.
+  showCostCenterAsSubsidiary Boolean @default(false)
 
   // گرد کردن مبلغ دریافتی نقدی به نزدیک‌ترین مضرب (تومان). ۰ = خاموش.
   // در ایران عملاً هیچ فروشگاهی زیر ۱۰۰۰ تومان خرد نمی‌دهد؛ ولی پیش‌فرض عمداً خاموش
@@ -296,6 +304,8 @@ model User {
   createdRecipes          Recipe[]
   createdProductionOrders ProductionOrder[]
   stakeholderProfiles     Stakeholder[] @relation("StakeholderUser")
+  // فاز ۲۴ گام ۲
+  createdJournalEntries   JournalEntry[]
 }
 
 model Category {
@@ -1439,9 +1449,17 @@ enum AccountLevel {
   TAFSILI
 }
 
+// ت۱۶ (فاز ۲۴ گام ۲): از دو مقدار به پنج رسید تا حدس ماهیت گروه‌های مخلوط (۶۲، ۹۱ —
+// ت۱۷) بتواند «بدون کنترل» جواب بدهد، به‌جای این‌که به‌دروغ DEBIT یا CREDIT حدس بزند —
+// دقیقاً همان چیزی که سؤال باز ۱ گام ۱ را ساخت. شدت هر مقدار («بدون کنترل»/«هشدار»/
+// «بلاک») از یک تابع خالص واحد مشتق می‌شود (natureSeverity، کارت ۱۳ گام ۲) نه از
+// if های پراکنده در کد.
 enum AccountNature {
-  DEBIT
-  CREDIT
+  NONE // بدون کنترل — سرفصل‌های مخلوط (تعدیلات، حساب‌های انتظامی)
+  DEBIT // بدهکار — هشدار در گزارش، بلاک نمی‌کند
+  CREDIT // بستانکار — هشدار در گزارش، بلاک نمی‌کند
+  STRICT_DEBIT // اکیداً بدهکار — بستانکارشدن بلاک می‌شود (۴۲۲)
+  STRICT_CREDIT // اکیداً بستانکار — بدهکارشدن بلاک می‌شود (۴۲۲)
 }
 
 enum FiscalYearStatus {
@@ -1471,6 +1489,8 @@ model BookSet {
   updatedAt      DateTime @updatedAt
 
   fiscalYears    FiscalYear[]
+  // فاز ۲۴ گام ۲: رابطهٔ معکوس به JournalEntry.
+  journalEntries JournalEntry[]
 
   @@unique([organizationId, code])
   @@index([organizationId])
@@ -1497,6 +1517,10 @@ model FiscalYear {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
+  // فاز ۲۴ گام ۲: رابطهٔ معکوس به JournalEntry — کارت ۱۲ فقط رابطه را می‌سازد،
+  // هیچ منطق بستن/بازگشایی دوره در این کارت نیست (ت۱۰).
+  journalEntries JournalEntry[]
+
   @@unique([bookSetId, title])
   @@index([organizationId])
   @@index([bookSetId])
@@ -1515,7 +1539,9 @@ model Account {
   code           String
   name           String
   level          AccountLevel
-  nature         AccountNature
+  // ت۱۶ (گام ۲): پیش‌فرض NONE نه DEBIT — حدس ماهیت دقیقاً همان چیزی است که سؤال باز ۱
+  // گام ۱ را ساخت. ۳۶۴ ردیف موجود (DEBIT/CREDIT) با migration دست‌نخورده می‌مانند.
+  nature         AccountNature @default(NONE)
   parentId       String?
   parent         Account?   @relation("AccountToParent", fields: [parentId], references: [id])
   children       Account[]  @relation("AccountToParent")
@@ -1530,6 +1556,7 @@ model Account {
   updatedAt      DateTime @updatedAt
 
   subsidiaryBindings AccountSubsidiaryBinding[]
+  journalLines       JournalLine[]
 
   @@unique([organizationId, code])
   @@unique([organizationId, systemKey])
@@ -1552,6 +1579,9 @@ model SubsidiaryType {
 
   subsidiaryAccounts SubsidiaryAccount[]
   accountBindings    AccountSubsidiaryBinding[]
+  // فاز ۲۴ گام ۲ (ت۲۰): رابطهٔ معکوس به JournalLineSubsidiary — جدول‌ها همان‌جا تعریف
+  // می‌شوند، این‌جا فقط رابطهٔ برگشتی لازم است.
+  journalLineSubsidiaries JournalLineSubsidiary[]
 
   @@unique([organizationId, key])
   @@index([organizationId])
@@ -1575,6 +1605,9 @@ model SubsidiaryAccount {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
+  // فاز ۲۴ گام ۲ (ت۲۰): رابطهٔ معکوس به JournalLineSubsidiary.
+  journalLineSubsidiaries JournalLineSubsidiary[]
+
   @@unique([organizationId, subsidiaryTypeId, code])
   @@index([organizationId])
   @@index([subsidiaryTypeId])
@@ -1595,4 +1628,149 @@ model AccountSubsidiaryBinding {
   @@unique([accountId, subsidiaryTypeId])
   @@index([accountId])
   @@index([subsidiaryTypeId])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// فاز ۲۴ گام ۲ — سامانهٔ جامع حسابداری: سند حسابداری، مرکز هزینه
+// spec: docs/bazaar/features/accounting-suite.md — بخش ۲-۲ (سند و دفاتر) · ۲-۱۰
+// (BookSet) · ۲-۱۱ (ارز روی ردیف) · بخش ۴ (قواعد غیرقابل‌مذاکره ۱ تا ۷)
+// تصمیم‌های تثبیت‌شده: docs/bazaar/tasks/phase-24/STEP-2-PACK.md بخش «تصمیم‌های این
+// pack» (ت۱۶..ت۳۱)
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ت۱۴ + ت۲۴: مرکز هزینه دادهٔ پایه است، مثل کدینگ/کالا/طرف‌حساب — مشترک بین همهٔ
+// دفاتر سازمان. 🔴 بدون bookSetId، قرینهٔ دقیق Account (ت۱ گام ۱). درختی است (مثال
+// سند: «تولید ← خط ۱»).
+model CostCenter {
+  id             String   @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  code           String
+  name           String
+  parentId       String?
+  parent         CostCenter?  @relation("CostCenterToParent", fields: [parentId], references: [id])
+  children       CostCenter[] @relation("CostCenterToParent")
+  isActive       Boolean  @default(true)
+  description    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  journalLines JournalLine[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+  @@index([parentId])
+}
+
+// ت۲۹: چهار وضعیت با گذار رو به جلو، بازگشت فقط تا پیش از FINALIZED. ترتیب استاندارد
+// ایران: پیش‌نویس/بررسی‌شده/تأییدشده/قطعی‌شده. FINALIZED یعنی هیچ update و هیچ delete؛
+// فقط سند اصلاحی (ت۲۳). این با بستن دورهٔ مالی (ت۱۰) هیچ ربطی ندارد.
+enum JournalEntryStatus {
+  DRAFT
+  REVIEWED
+  APPROVED
+  FINALIZED
+}
+
+// ت۱۸ + ت۱۹ + ت۲۲ + ت۲۳ + ت۲۵ + ت۲۸ + ت۲۹ + ت۳۱: سند حسابداری (header). 🔴 واحد پایهٔ
+// مبلغ ریال است (ت۳۱) — این با بقیهٔ bazaar (Invoice و مدل‌های عملیاتی امروز
+// Int // تومان) عمداً ناهمسان است؛ نقطهٔ تبدیل مرزی است که PostingRule گام ۴ می‌سازد
+// (× ۱۰)، نه اینجا.
+model JournalEntry {
+  id             String   @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  bookSetId      String
+  bookSet        BookSet  @relation(fields: [bookSetId], references: [id])
+  fiscalYearId   String
+  fiscalYear     FiscalYear @relation(fields: [fiscalYearId], references: [id])
+  // شمارهٔ سند و شمارهٔ عطف — دو ستون جدا چون حسابدار ایرانی این دو را جدا می‌شناسد
+  // (ت۲۸). یکتا در (bookSetId, fiscalYearId)، تولید با max(number)+1 داخل تراکنش با
+  // قفل ردیف (کارت ۱۳/۱۵)، نه count()+1 که با حذف پیش‌نویس شماره تکراری می‌دهد.
+  number          String
+  referenceNumber String?
+  entryDate       DateTime
+  description     String
+  status          JournalEntryStatus @default(DRAFT)
+  // ت۱۸ + ت۱۹ + ت۳۱: BigInt، واحد ریال. جمع‌ها داخل تراکنش سرویس بازمحاسبه می‌شوند، از
+  // ورودی کاربر خوانده نمی‌شوند (کارت ۱۵) — CHECK دیتابیس دستی (migration.sql) هم روی
+  // همین دو ستون برابری را تضمین می‌کند (ت۱۹).
+  totalDebit  BigInt @default(0) // ریال
+  totalCredit BigInt @default(0) // ریال
+  // ت۲۲: مرز قاعدهٔ ۴. گام ۲ همیشه و فقط MANUAL می‌نویسد؛ PostingRule گام ۴ این ستون‌ها
+  // را پر می‌کند بی‌آنکه سند ثبت‌شده را دست بزند.
+  sourceModule   String  @default("MANUAL")
+  sourceRefId    String?
+  postingRuleKey String?
+  // ت۲۳: سند قطعی‌شده فقط با سند اصلاحی برمی‌گردد؛ هیچ update مستقیمی روی FINALIZED.
+  reversalOfId String?
+  reversalOf   JournalEntry?  @relation("JournalEntryReversal", fields: [reversalOfId], references: [id])
+  reversedBy   JournalEntry[] @relation("JournalEntryReversal")
+  createdById  String
+  createdBy    User      @relation(fields: [createdById], references: [id])
+  finalizedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  lines JournalLine[]
+
+  @@unique([bookSetId, fiscalYearId, number])
+  @@unique([bookSetId, fiscalYearId, referenceNumber])
+  @@index([organizationId, bookSetId])
+  @@index([fiscalYearId])
+  @@index([organizationId, bookSetId, entryDate])
+  @@index([status])
+}
+
+// ت۲۵: organizationId و bookSetId هر دو غیرنرمال روی ردیف کپی می‌شوند — عمداً ستون
+// ساده، نه رابطهٔ Prisma به Organization/BookSet. هر دو در همان تراکنش از header کپی
+// می‌شوند، هرگز از ورودی کاربر (کارت ۱۵ بند «مهم» ۱). بدون این دو، هر گزارش دفتر
+// معین/تفصیلی مجبور است به header جوین بزند تا مرز تنانت اعمال شود — قاعدهٔ ۷.
+model JournalLine {
+  id             String       @id @default(uuid())
+  journalEntryId String
+  journalEntry   JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  organizationId String
+  bookSetId      String
+  lineNumber     Int
+  accountId      String
+  account        Account      @relation(fields: [accountId], references: [id])
+  costCenterId   String?
+  costCenter     CostCenter?  @relation(fields: [costCenterId], references: [id])
+  // ت۱۸ + ت۳۱: BigInt، واحد ریال. CHECK دیتابیس دستی (migration.sql) تضمین می‌کند هر
+  // ردیف فقط یک طرف دارد (debit=0 یا credit=0، هر دو نامنفی).
+  debit       BigInt   @default(0) // ریال
+  credit      BigInt   @default(0) // ریال
+  description String?
+  // ت۲۱: ارز و نرخ روی هر ردیف، نه هر سند (قاعدهٔ ۶ بخش ۴). گام ۲ فقط ستون را می‌گذارد
+  // و در UI نشانش نمی‌دهد — تسعیر ارز و جمع ارزی فوتر کار گام‌های بعد است. null یعنی
+  // ریالی (واحد پایه، ت۳۱).
+  currencyCode  String?
+  exchangeRate  Decimal? @db.Decimal(20, 6)
+  foreignAmount Decimal? @db.Decimal(20, 4)
+  createdAt     DateTime @default(now())
+
+  subsidiaries JournalLineSubsidiary[]
+
+  @@unique([journalEntryId, lineNumber])
+  @@index([organizationId, bookSetId, accountId])
+  @@index([costCenterId])
+  @@index([journalEntryId])
+}
+
+// ت۲۰: تفصیلی روی ردیف سند چندبُعدی است → جدول واسط، نه یک ستون subsidiaryAccountId
+// تکی (که یعنی فقط یک بُعد و تلهٔ ۱ گام ۱ را دوباره می‌سازد). یک مقدار در هر بُعد:
+// @@unique([journalLineId, subsidiaryTypeId]).
+model JournalLineSubsidiary {
+  id                  String            @id @default(uuid())
+  journalLineId       String
+  journalLine         JournalLine       @relation(fields: [journalLineId], references: [id], onDelete: Cascade)
+  subsidiaryTypeId    String
+  subsidiaryType      SubsidiaryType    @relation(fields: [subsidiaryTypeId], references: [id])
+  subsidiaryAccountId String
+  subsidiaryAccount   SubsidiaryAccount @relation(fields: [subsidiaryAccountId], references: [id])
+  createdAt           DateTime          @default(now())
+
+  @@unique([journalLineId, subsidiaryTypeId])
+  @@index([subsidiaryAccountId])
 }
