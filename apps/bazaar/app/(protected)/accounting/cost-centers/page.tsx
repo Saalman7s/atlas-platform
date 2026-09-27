@@ -1,33 +1,47 @@
-// فاز ۲۴ (docs/bazaar/features/accounting-suite.md بخش ۲-۲) — مراکز هزینه.
-import { redirect } from 'next/navigation'
-import { getServerSession } from 'next-auth/next'
-import { authOptions } from '@/lib/auth'
-import { PageShell, ComingSoon } from '@atlas/ui'
-import { CostCentersTable } from './components/cost-centers-table'
+// Source: apps/bazaar/app/(protected)/accounting/books/page.tsx (همان الگو)
+// کارت ۱۴ فاز ۲۴ — مراکز هزینه — ComingSoon را با CRUD واقعی جایگزین می‌کند.
+// «مهم ۱» کارت ۱۴: sampleCostCenters هنوز در lib/sample-data هست — ولی این صفحه دیگر
+// آن را import نمی‌کند. آن فایل دست نمی‌خورد.
+'use client'
 
-export const metadata = { title: 'مراکز هزینه | بازار' }
+import { useState } from 'react'
+import { Button, Container, KeenIcon } from '@atlas/ui'
+import { CostCenterFormSheet } from './components/cost-center-form-sheet'
+import { CostCenterList } from './components/cost-center-list'
+import { useCostCenterList } from './hooks/use-cost-centers'
 
-export default async function CostCentersPage() {
-  const session = await getServerSession(authOptions)
-  const role = (session?.user as { role?: string } | undefined)?.role
-  if (!session || (role !== 'ADMIN' && role !== 'SUPER_ADMIN')) redirect('/pos')
+function CostCentersPageInner() {
+  const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const { data } = useCostCenterList()
+  const allItems = data?.data?.items ?? []
 
   return (
-    <PageShell title="مراکز هزینه" description="سرشکن هزینه بر مبنای مرکز هزینه، نه فقط سرفصل" comingSoon expectedSprint="۲۴">
-      <ComingSoon
-        variant="overlay"
-        title="مراکز هزینه"
-        expectedSprint="۲۴"
-        icon="briefcase"
-        description="هزینه‌های مشترک (اجاره، حقوق اداری) روی مرکز هزینه سرشکن می‌شود تا گزارش سودآوری هر شعبه/بخش جدا دیده شود."
-        bullets={[
-          'تعریف مرکز هزینه و اتصال آن به سند حسابداری',
-          'گزارش هزینهٔ هر مرکز در دورهٔ مالی',
-          'سرشکن خودکار هزینه‌های مشترک بین چند مرکز',
-        ]}
-      >
-        <CostCentersTable />
-      </ComingSoon>
-    </PageShell>
+    <Container width="fluid" className="space-y-5 lg:space-y-9">
+      <div className="flex items-center justify-between">
+        <div className="flex flex-col">
+          <h3 className="text-xl font-semibold text-foreground">مراکز هزینه</h3>
+          <span className="text-sm text-muted-foreground">
+            سرشکن هزینه‌های مشترک بر اساس بخش‌های سازمانی — مستقل از دفتر (ت۲۴)
+          </span>
+        </div>
+        <Button variant="mono" onClick={() => setIsCreateOpen(true)}>
+          <KeenIcon icon="plus" className="size-4" />
+          مرکز هزینهٔ جدید
+        </Button>
+      </div>
+
+      <CostCenterList onCreateClick={() => setIsCreateOpen(true)} />
+
+      <CostCenterFormSheet
+        mode="new"
+        open={isCreateOpen}
+        onOpenChange={setIsCreateOpen}
+        allItems={allItems}
+      />
+    </Container>
   )
+}
+
+export default function CostCentersPage() {
+  return <CostCentersPageInner />
 }
