@@ -7,8 +7,9 @@
 > نوشتهٔ نشست «معمار — smart-org / فاز ۰»، ۱۴۰۵/۰۷/۰۱.
 > **وضعیت زنده: هر ۱۱ کارت ⬜ شروع‌نشده تا ۱۴۰۵/۰۷/۰۵.** هیچ کارتی واگذار نشده.
 > تحویل مدیریت → [`HANDOFF.md`](./HANDOFF.md) — بخش «کار اول» را قبل از واگذاری بخوانید.
-> ⚠️ **کارت ۲ قبل از واگذاری یک تغییر دارد:** واحد سرورسازی/زیرساخت (کامیت `5a47b21e`)
-> باید به `enum OrgUnit` اضافه شود. جزئیات در HANDOFF بخش «پرسش‌های باز».
+> ✅ **تغییر کارت ۲ اعمال شد (۱۴۰۵/۰۷/۰۵):** واحد سیزدهم `INFRASTRUCTURE // زیرساخت و سرور`
+> با سعید تأیید شد (ت۲۹ در `PLAN.md` §۱، ردیف ۱۳ در بریف §۴) و به‌عنوان بند ۶ «مهم» در
+> کارت ۲ نوشته شد. کارت ۲ آمادهٔ واگذاری است.
 
 **سه قاعده که در پرامپت واگذاری هر کارت تکرار می‌شود:**
 
@@ -22,7 +23,7 @@
 
 | کارت | مسیرها (انحصاری) | نشست PLAN §۵ | agent | موج | وضعیت | کامیت |
 |---|---|---|---|---|---|---|
-| ۱ | `packages/core/database/prisma.config.smart-org.ts` · `packages/core/database/package.json` · `docker/postgres/init-databases.sh` · `.env.development` | A | `impl-build` | ۱ | ⬜ | |
+| ۱ | `packages/core/database/prisma.config.smart-org.ts` · `packages/core/database/package.json` · `docker/postgres/init-databases.sh` · `.env.development` | A | `impl-build` | ۱ | ✅ | `f078f5b0` |
 | ۲ | `packages/core/database/prisma/smart-org/schema.prisma` · `packages/core/database/prisma/smart-org/migrations/**` | A | `impl-build` | ۲ | ⬜ | |
 | ۳ | `packages/core/database/prisma/smart-org/seed.ts` · `packages/core/database/prisma/smart-org/seed-demo.ts` | A | `impl-feature` | ۳ | ⬜ | |
 | ۴ | `packages/core/workspace/**` | D | `impl-build` | ۱ | ⬜ | |
@@ -81,8 +82,8 @@ grep -q 'SMART_ORG_NEXTAUTH_URL' .env.development && grep -q 'SMART_ORG_DATABASE
 **شرط قبولی:** هر سه رشتهٔ `DB-OK`، عدد ≥۵، و `ENV-OK` چاپ شوند.
 
 **دامنهٔ کامیت:** فقط چهار مسیر بالا، پیشوند `feat(smart-org):`
-**وضعیت:** ⬜
-**انحراف گزارش‌شده:** —
+**وضعیت:** ✅ `f078f5b0` — هر سه شرط (`DB-OK`، ≥۵ اسکریپت، `ENV-OK`) هم‌زمان چاپ شدند. `card-audit.sh` تمیز (تنها ✗ نبودِ `apps/smart-org` است که کار کارت ۵ است).
+**انحراف گزارش‌شده:** هیچ انحراف مرجعی — کارگر تأیید کرد `prisma.config.mizban.ts` فیلد `migrations.seed` را دارد و `kalapix` ندارد، یعنی دلیل کارت درست بود. `.env.development` در `.gitignore` است پس در کامیت نیست (کلیدهایش نوشته شدند). **یافتهٔ جانبی برای یک کارت `impl-chore` بعدی: `db:generate:all` امروز `bazaar` را هم جا انداخته** — شکاف از قبل موجود، بیرون از دامنهٔ این کارت.
 
 ---
 
@@ -93,13 +94,19 @@ grep -q 'SMART_ORG_NEXTAUTH_URL' .env.development && grep -q 'SMART_ORG_DATABASE
 
 **کپی از:** `docs/smart-org/notes/data-model-extraction.md` **بخش ۴-۲، خطوط ۴۰۹–۱۳۴۰** — اسکیمای آمادهٔ کپی، با بلاک‌های `generator` و `datasource` که عمداً داخلش هستند. **از صفر تایپ نکن؛ کپی کن.** قواعد خانگی‌ای که آن اسکیما رعایت کرده و باید حفظ شوند در بخش ۳ همان سند است (`cuid()`، `BigInt` برای پول، کامنت فارسی روی مقدار enum، بدون `@@map`، `isActive` به‌جای soft-delete). شکل مرجع Prisma برای هویت/نقش: `packages/core/database/prisma/vakil-yar/schema.prisma` (`Tenant`/`Membership`/`PermissionGrant`)؛ الگوی ایندکس‌گذاری چندمستأجری: `packages/core/database/prisma/bazaar/schema.prisma`.
 
-**مهم — پنج چیز که در سند استخراج **نیست** و باید همین کارت اضافه‌شان کند:**
+**مهم — شش چیز که در سند استخراج **نیست** و باید همین کارت اضافه‌شان کند:**
 
 1. **⚠️ تلهٔ ۸ PLAN §۴ — `Document` حق ندارد ستون `workspaceId` داشته باشد (ت۳).** غریزهٔ هر نشستی این است که یکی بگذارد. رؤیت‌پذیری سند از مجموعهٔ `DocumentParty` مشتق می‌شود، نه از یک ستون. اگر این نقض شود، شبکهٔ اسناد بعداً یک مهاجرت با downtime است روی هزاران فاکتور واقعی. دو ستونی که **هست** — `createdByWorkspaceId` و `stewardWorkspaceId` — «چه کسی ساخت» و «چه کسی الان راهبر است»‌اند، نه مالکیت داده.
 2. **موجودیت `Expense` (ت۲۱ — در سند استخراج نیست).** عین حرف سعید: «سهم شریف بر سود خالص وصول‌شده؛ هزینه‌ها بابت توسعهٔ سامانه ثبت می‌شود و مطابقش سود خالص به‌دست می‌آید.» یعنی کمیسیون روی `وصول‌شده − هزینهٔ ثبت‌شده` است، **نه** روی `Installment.paidAmount` تنها و **نه** روی `Document.totalAmount`. حداقل شکل لازم: `Expense { id, workspaceId, partnerId?, documentId?, category (DEVELOPMENT | INFRASTRUCTURE | AI_USAGE | THIRD_PARTY | OTHER), title, amount BigInt /* ریال */, incurredOn, recordedByMembershipId?, note?, createdAt, updatedAt }` با `@@index([workspaceId, incurredOn])` و `@@index([partnerId])`. **پول `BigInt` است، نه `Int`** — قرارداد ۱٬۴۰۰٬۰۰۰٬۰۰۰ تومانی در نمونه هست و جمع سالانه از `Int` رد می‌شود. مدل کمیسیون (درصد شریف) **ساخته نمی‌شود** — ش۷ هنوز عدد ندارد؛ فقط ورودی‌هایش (وصول + هزینه) باید ثبت‌شدنی باشند.
 3. **موجودیت `Installation` + `License` (ت۲۲ — در سند استخراج نیست).** نصب on-prem **همیشه متصل، لایسنس‌دار و شناسایی‌شده** است، چون برای مدیریت شبکه‌های اجتماعی و سایتش به‌هرحال اینترنت می‌خواهد. حداقل شکل لازم: `Installation { id, installationKey String @unique /* همان مقداری که در .env نصب می‌نشیند — کارت ۱۱ تولیدش می‌کند */, deploymentKind DeploymentKind, orgLegalName, orgNationalId /* شناسهٔ ملی */, orgRegistrationNo /* شماره ثبت */, orgEconomicCode?, contactName?, contactPhone?, version?, lastSeenAt?, isActive, createdAt, updatedAt }` و `License { id, installationId, planKey String? /* ت۲۴: عدد کانفیگ است نه کد */, seats Int?, issuedOn, expiresOn?, status (ACTIVE|SUSPENDED|EXPIRED), signature String? , createdAt, updatedAt }` با `@@index([installationId, status])`. `Workspace` یک `installationId String?` می‌گیرد. **هیچ فراخوان تأیید آنلاین لایسنس در این فاز ساخته نمی‌شود** — فقط مدل؛ چون تله ۹ PLAN §۴ می‌گوید هیچ چیز نباید فرض کند ابر ما در دسترس است.
 4. **`DocumentParty.externalDocumentRef String?` را اضافه کن (ت۲۰ + بخش ۵ سند استخراج).** معمار قبلی عمداً ننوشته بود چون قالب payload توافق نشده بود؛ ت۲۰ آن را بست: **هم قرارداد JSON نسخه‌دار خودمان هم adapter مؤدیان، از فاز ۰.** پس در این اسکیما: `externalDocumentRef String?` (شناسهٔ سند در سیستم طرف مقابل) + `payloadFormat String? /* "atlas.v1" | "moadian.v1" */` روی `DocumentParty`. خودِ سریال‌سازی و adapter کد فاز ۱ است؛ اما **ستون‌هایش فاز ۰ است**، چون افزودنشان بعد از ورود دادهٔ واقعی وارش یک migration روی جدول داغ است. قاعدهٔ ۹.۵-۴ را هم در کامنت بنویس: **پلهٔ ۱ فقط درون یک نصب معنا دارد؛ طرف مقابلی که روی نصب دیگری است همیشه `EXTERNAL_SYSTEM` است، حتی اگر آن نصب هم مال ما باشد.**
 5. **`PlatformRole.SUPPORT` زیرمجموعهٔ `AtlasRole` نیست.** سند استخراج (بخش ۳) نوشته «مقادیر باید زیرمجموعهٔ `AtlasRole` بمانند»، ولی `packages/core/auth/lib/types.ts:1` می‌گوید `AtlasRole = SUPER_ADMIN | ADMIN | OPERATOR | SUPPLIER | ORGANIZATION_ADMIN | PERSONNEL` — `SUPPORT` در آن نیست. **سابقه هست و درست است:** `packages/core/database/prisma/vakil-yar/schema.prisma:76` دقیقاً همین `PlatformRole` سه‌مقداری با `SUPPORT` را دارد. پس `SUPPORT` را نگه دار و **کامنت بگذار که عمداً بیرون از `AtlasRole` است**، تا نشست بعدی «اصلاحش» نکند.
+
+6. **⚠️ `enum OrgUnit` سیزده مقدار دارد، نه دوازده (ت۲۹ — در سند استخراج نیست).** اسکیمای آمادهٔ کپی در بخش ۴-۲ سند استخراج `OrgUnit` را با **۱۲** مقدار دارد. یک مقدار سیزدهم اضافه کن، با همان قاعدهٔ خانگی کامنت فارسی روی مقدار:
+   ```prisma
+   INFRASTRUCTURE  // زیرساخت و سرور — چیدن و تحویل سرور و pool
+   ```
+   **چرا همین حالا و نه بعداً:** `OrgUnit` در ۵ جدول به کار می‌رود، پس افزودنش الان رایگان است و بعد از اولین migration یک تغییر روی ۵ جدول. **و چرا جدا از `TECH`:** `TECH` سرویس در حال اجرا را نگه می‌دارد، `INFRASTRUCTURE` زیرساخت را می‌چیند و تحویل می‌دهد — و برای مشتری on-premise همان قابلیتی است که نصب را ممکن می‌کند (ت۸ + ت۱۲). این مرز را در کامنت بنویس تا نشست بعدی دو مقدار را در هم ادغام نکند.
 
 **مهم — دو چیز عملیاتی:**
 - `prisma generate` و `db push` **روی هاست** اجرا می‌شوند، نه داخل کانتینر (تلهٔ ۲ PLAN §۴): خروجی در `node_modules/@prisma/smart-org-client` می‌نشیند و کانتینر dev همان `./node_modules` هاست را mount می‌کند.
@@ -115,9 +122,11 @@ docker compose -f docker-compose.dev.yml exec -T db psql -U atlas -d smart_org_d
   "select count(*) from information_schema.columns where table_name='Document' and column_name='workspaceId'"
 docker compose -f docker-compose.dev.yml exec -T db psql -U atlas -d smart_org_db -tAc \
   "select count(*) from information_schema.tables where table_schema='public' and table_name in ('Expense','Installation','License','DocumentParty','StewardshipTransfer','DocumentRevision')"
+docker compose -f docker-compose.dev.yml exec -T db psql -U atlas -d smart_org_db -tAc \
+  "select count(*) from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname = 'OrgUnit'"
 ls node_modules/@prisma/smart-org-client/package.json
 ```
-**شرط قبولی:** تعداد جدول‌ها **≥ ۴۰** · ستون `workspaceId` روی `Document` **دقیقاً ۰** · شش جدول نام‌برده **دقیقاً ۶** · فایل کلاینت وجود داشته باشد. هر چهار عدد باید هم‌زمان درست باشند.
+**شرط قبولی:** تعداد جدول‌ها **≥ ۴۰** · ستون `workspaceId` روی `Document` **دقیقاً ۰** · شش جدول نام‌برده **دقیقاً ۶** · مقادیر `OrgUnit` **دقیقاً ۱۳** (ت۲۹) · فایل کلاینت وجود داشته باشد. هر پنج عدد باید هم‌زمان درست باشند.
 
 **دامنهٔ کامیت:** فقط `packages/core/database/prisma/smart-org/**` به‌جز `seed*.ts`، پیشوند `feat(smart-org):`
 **وضعیت:** ⬜
