@@ -1,0 +1,77 @@
+// فاز ۲۴ گام ۲ / کارت ۱۳ — تعادل سند حسابداری (قاعدهٔ ۱ بخش ۴، ت۱۹).
+// spec: docs/bazaar/features/accounting-suite.md بخش ۲-۲ · docs/bazaar/tasks/phase-24/STEP-2-PACK.md (ت۱۹، کارت ۱۳)
+//
+// این فایل فقط محاسبه و اعتبارسنجی می‌کند — سرویس (کارت ۱۵) همین توابع را داخل تراکنش
+// روی داده‌ی تازه‌محاسبه‌شده صدا می‌زند، نه از ورودی کاربر. ستون `CHECK` دیتابیسی
+// (migration.sql کارت ۱۲) لایهٔ دومِ همین تضمین است، نه جایگزینش.
+import type { JournalLineBalanceInput } from './types'
+
+export interface EntryTotals {
+  totalDebit: bigint
+  totalCredit: bigint
+}
+
+/** جمع بدهکار و بستانکار همهٔ ردیف‌ها. مبلغ‌ها ت۱۸: `bigint`، واحد ریال. */
+export function computeEntryTotals(lines: readonly JournalLineBalanceInput[]): EntryTotals {
+  let totalDebit = 0n
+  let totalCredit = 0n
+  for (const line of lines) {
+    totalDebit += line.debit
+    totalCredit += line.credit
+  }
+  return { totalDebit, totalCredit }
+}
+
+export interface BalanceCheckOk {
+  ok: true
+}
+
+export interface BalanceCheckFailed {
+  ok: false
+  message: string
+}
+
+export type BalanceCheckResult = BalanceCheckOk | BalanceCheckFailed
+
+function formatRial(amount: bigint): string {
+  return `${amount.toLocaleString('fa-IR')} ریال`
+}
+
+/**
+ * قواعد تعادل سند:
+ *  ۱. دست‌کم دو ردیف.
+ *  ۲. هر ردیف دقیقاً یک طرف ناصفر دارد (نه هر دو صفر، نه هر دو غیرصفر).
+ *  ۳. جمع بدهکار و بستانکار برابرند.
+ *  ۴. جمع ناصفر است — سند صفر-صفر متوازن است ولی بی‌معناست، پس رد می‌شود.
+ */
+export function validateEntryBalance(lines: readonly JournalLineBalanceInput[]): BalanceCheckResult {
+  if (lines.length < 2) {
+    return { ok: false, message: 'سند باید دست‌کم دو ردیف داشته باشد' }
+  }
+
+  for (const [index, line] of lines.entries()) {
+    const debitIsZero = line.debit === 0n
+    const creditIsZero = line.credit === 0n
+    if (debitIsZero && creditIsZero) {
+      return { ok: false, message: `ردیف ${index + 1} باید یکی از دو طرف بدهکار یا بستانکار را پر کند` }
+    }
+    if (!debitIsZero && !creditIsZero) {
+      return { ok: false, message: `ردیف ${index + 1} نباید هم‌زمان بدهکار و بستانکار داشته باشد` }
+    }
+  }
+
+  const { totalDebit, totalCredit } = computeEntryTotals(lines)
+
+  if (totalDebit !== totalCredit) {
+    return {
+      ok: false,
+      message: `سند متوازن نیست: بدهکار ${formatRial(totalDebit)} در برابر بستانکار ${formatRial(totalCredit)}`,
+    }
+  }
+
+  if (totalDebit === 0n) {
+    return { ok: false, message: 'سند نمی‌تواند صفر-صفر باشد' }
+  }
+
+  return { ok: true }
+}
