@@ -13,12 +13,13 @@
 
 - [ ] **نام اپ.** تغییرش الان ارزان است، بعد از migration گران.
 - [ ] **پورت آزاد.** بررسی: `grep -n "':3000'" docker-compose.dev.yml`
-      وضعیت ۱۴۰۶/۰۷/۲۷ — گرفته: `3002` etebar · `3003` payroll · `3004` ai-print ·
+      وضعیت ۱۴۰۵/۰۷/۰۵ — گرفته: `3002` etebar · `3003` payroll · `3004` ai-print ·
       `3005` aatilis-panel · `3006` mizban · `3007` bazaar · `3008` onboarding-uzify ·
-      `3010` vakil-yar · `3011` kalapix (+ `3009` kalapix-prod، `3012`–`3014`، `3016`–`3018` شاخه‌های prod).
+      `3009` vakil-yar (container) · `3010` vakil-yar (local dev) · `3011` kalapix (+ `3012`–`3014`، `3016`–`3018` prod).
       **رزرو شده:** `3015` (shaback) · `3019` (smart-org).
-      **آزاد بعدی: `3020`.** تأیید:
-      `grep -rhoE '\b30[0-9]{2}\b' docker-compose.{dev,prod}.yml apps/*/package.json | sort -u`
+      **آزاد بعدی: `3021`.** (تنبیه: پورت‌های هر app در فایل‌های compose مخصوصش هم گرفته می‌شوند.)
+      تأیید:
+      `grep -rhoE '\b30[0-9]{2}\b' docker-compose*.yml apps/*/package.json | sort -u`
 - [ ] **اپ مرجع برای کپی.** پیش‌فرض `apps/etebar` (کامل‌ترین auth) + `apps/mizban`
       (تمیزترین اسکلت). **`apps/kalapix` را کپی نکن** — دسترسی مستقیم Prisma ندارد،
       پروکسی نازکی روی `services/kalapix-api` است.
