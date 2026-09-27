@@ -63,7 +63,7 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'اسناد حسابداری', path: '/accounting/journal-entries', icon: 'notepad-edit', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
   { title: 'دفاتر (روزنامه/کل/معین)', path: '/accounting/ledgers', icon: 'book-open', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
   { title: 'تراز آزمایشی', path: '/accounting/trial-balance', icon: 'chart-simple', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
-  { title: 'مراکز هزینه', path: '/accounting/cost-centers', icon: 'briefcase', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'حسابداری', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'مراکز هزینه', path: '/accounting/cost-centers', icon: 'briefcase', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'حسابداری' },
   { title: 'دورهٔ مالی و بستن حساب‌ها', path: '/accounting/fiscal-year', icon: 'calendar-tick', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'حسابداری' },
 
   // ── خزانه‌داری — فاز ۲۴ ──────────────────────────────────────────────
