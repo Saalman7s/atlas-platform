@@ -61,7 +61,7 @@ All commands run from the **repo root** with `pnpm`.
 | `pnpm build` | Build all workspace packages |
 | `pnpm lint` | Run ESLint across all workspaces |
 | `pnpm typecheck` | Run TypeScript checks across all workspaces |
-| `pnpm docker:up` | Start all services via Docker Compose |
+| `pnpm docker:up` | Start **all 18** services — avoid on the laptop, see "Bring up ONLY your app's stack" below |
 | `pnpm docker:down` | Stop all Docker services |
 | `pnpm docker:logs` | Tail Docker Compose logs |
 
@@ -167,6 +167,61 @@ docker compose up -d
 docker compose -f docker-compose.prod.yml --env-file .env.production up -d
 ```
 
+### Bring up ONLY your app's stack — do not `docker compose up -d` with no arguments
+
+This is a laptop, not a server. Bringing up all 18 dev services at once creates
+enough memory pressure to kill the desktop session mid-build. **Start only the
+services your task actually needs.** `depends_on` is fully declared in
+`docker-compose.dev.yml`, so naming your app pulls in its whole chain
+automatically:
+
+```bash
+# correct — brings up vakil-yar + core + db only
+docker compose -f docker-compose.dev.yml up -d vakil-yar
+
+# wrong on a laptop — brings up all 18 services
+docker compose up -d
+```
+
+**Dependency closure per app** (what each one actually starts):
+
+| App / service | Full chain started |
+|---|---|
+| `onboarding-uzify` | core |
+| `ai-print` · `mizban` · `vakil-yar` | core, db |
+| `ai-print-api` · `kalapix-api` · `kalapix-worker` | core, db, redis |
+| `kalapix` · `bazaar` | core, db, redis, kalapix-api |
+| `etebar` · `payroll` · `aatilis-panel` | core, db, redis, minio |
+| `wordpress` | wordpress-db |
+
+`core`, `db`, `redis`, `minio`, `wordpress-db` are infrastructure — never start
+them explicitly, let `depends_on` do it.
+
+**Always-on exception:** `kalapix` and `bazaar` are in active use on dev until
+their production environments are live. Leave them running; do not stop them to
+free memory. Everything else is fair game to stop when you are done:
+
+```bash
+docker compose -f docker-compose.dev.yml stop <app>   # keeps volumes and data
+```
+
+Normal working set is **at most 3 apps at once**. If you need a fourth, stop one
+first.
+
+> Host-level tooling for this lives in the ops repo:
+> `aatilis_ops/اسناد/فنی/جعبه ابزار لینوکس/محیط توسعه/dev-stack.py`. It reads this
+> compose file's `depends_on` graph live, so it always matches the monorepo:
+>
+> ```bash
+> dev-stack.py status atlas          # per-app, with memory and always-on markers
+> dev-stack.py only vakil-yar        # keep this app + its deps + always-on, stop the rest
+> dev-stack.py up etebar payroll     # add apps
+> dev-stack.py gc                    # stop infra nothing depends on any more
+> ```
+>
+> It refuses to stop `kalapix`/`bazaar` or any service they depend on. Add
+> `--dry-run` to any of these to see the plan without touching anything.
+
 **Dockerfiles:**
 - `docker/prod/Dockerfile` — Next.js apps (etebar, payroll, ai-print, mizban, aatilis-panel), selected via `--build-arg APP_NAME=<app>`. Rewritten 2026-07-20 to use `turbo prune --docker` (same pattern as `Dockerfile.api` below) — each app installs/builds only its own real dependency closure, not the whole monorepo. aatilis-panel also needs `--build-arg PRISMA_APP=aatilis` (its Prisma schema dir is `packages/core/database/prisma/aatilis`, not `.../aatilis-panel`; every other app's schema dir matches `APP_NAME` exactly, so `PRISMA_APP` defaults to `APP_NAME`). See `docs/core/docker/DOCKER_BUILD_CHECKLIST.md` for the full rationale and what this did/didn't fix.
 - `docker/prod/Dockerfile.api` — NestJS ai-print-api service (uses `turbo prune --docker`)
@@ -181,7 +236,7 @@ registry.aatilis.ir/atlas/<service>:latest
 ```
 Push with: `docker compose -f docker-compose.prod.yml --env-file .env.production push`
 
-**npm registry:** Switchable between a local Nexus mirror (`http://host.docker.internal:8081/repository/npm/`) and `https://registry.npmjs.org/` — single source of truth is `./scripts/dev/set-npm-registry.sh <url>`, which updates `.npmrc`, `docker/.npmrc`, `docker-bake.hcl`, and both Dockerfiles' `ARG NPM_REGISTRY` defaults together. Never hand-edit the registry in just one of those files — they'll drift. Nexus is faster on a fast connection close to the host but is itself a resource-constrained local JVM process; under heavy concurrent load (e.g. building all 6 apps at once) it can be just as slow as the public registry, so switching registries doesn't reliably fix concurrency-related timeouts — see the BuildKit cache mounts below for what actually helps.
+**npm registry:** Switchable between a local Nexus mirror (`http://host.docker.internal:8081/repository/npm/`) and `https://registry.npmjs.org/` — single source of truth is `./scripts/dev/set-npm-registry.sh <url>`, which updates `.npmrc`, `docker/.npmrc`, `docker-bake.hcl`, and both Dockerfiles' `ARG NPM_REGISTRY` defaults together. Never hand-edit the registry in just one of those files — they'll drift. Nexus is faster on a fast connection close to the host but is itself a resource-constrained local JVM process; under heavy concurrent load (e.g. building all 6 apps at once) it can be just as slow as the public registry, so switching registries doesn't reliably fix concurrency-related timeouts — see the BuildKit cache mounts below for what actually helps. **The Nexus mirror is a hard infrastructure dependency of every `pnpm` run on the host** — the repo `.npmrc` points at `http://localhost:8081/repository/npm/`, so a host `pnpm install` fails or stalls when the `nexus` container is down. It is deliberately outside `docker-compose.dev.yml` (verified: `grep -n nexus docker-compose.dev.yml` returns nothing), so it is not part of `dev-stack.py` and not in the per-app dependency table — and since nothing auto-starts after a reboot, a card that touches `pnpm install` will silently stall with no useful error. Note: `docs/core/ops/BROWSER_TESTING.md` §۶ records `~/.npmrc` having been pointed at `registry.npmjs.org` while the repo `.npmrc` still points at Nexus — confirm with Saeed which steady state is intended rather than assuming.
 
 **BuildKit cache mounts (persist on this daemon across builds, wiped by `docker builder prune`/`docker system prune` but NOT by `docker image prune -a`/`docker container prune`):**
 - `pnpm-store` — pnpm's content-addressable package store (`--store-dir`). Populated incrementally; content is reused across all 6 apps regardless of which app downloads a given package first.
@@ -285,6 +340,14 @@ Push with: `docker compose -f docker-compose.prod.yml --env-file .env.production
 - Import: `import { toJalali, toJalaliDateTime } from '@atlas/persian-date'`
 - For date pickers: `import { JalaliDatePicker } from '@/components/ui/jalali-date-picker'` (app-local re-export)
 - Never use `toLocaleDateString('fa-IR')` or raw `new Date().toLocaleString` for display.
+
+**⚠️ هرگز `toISOString()` روی یک تاریخ گاه‌شماری:** یک تاریخ calendar نباید از `toISOString()` عبور کند. اگر UTC offset مثبت است (تهران +۰۳:۳۰)، هر `Date` که ساعتش از offset کمتر است روی روز قبل‌تر فرود می‌آید — و اگر ساعت از کتابخانه به‌عنوان «الان» روی فیلدی خالی بیاید، هر تاریخی که بین ۰۰:۰۰ و ۰۳:۲۹ وقتِ تهران وارد شود یک روز زودتر ذخیره می‌شود. باز:
+
+| ❌ اشتباه | ✅ درست |
+|---|---|
+| `new Date().toISOString()` | `next.convert(gregorian, gregorian_en).format('YYYY-MM-DD')` |
+
+به‌دست آمده از باز اپ bazaar که در `packages/core/persian-date/src/jalali-date-picker.tsx` ریخته شده بود: دیسپچ یک تاریخ calendar از راه `toISOString()` (مثال واقعی: تاریخ ۱۴۰۵/۲/۸ بین ۰۲:۳۰ و ۰۳:۲۹ تهران‌وقت `۱۴۰۵/۲/۷` ذخیره شد). فرم درست تحت سه `TZ` متفاوت تایید شد. اهمیت: منبع تعمیری نکتهٔ دیدی ندارد، `packages/core/persian-date/` README ندارد و کامپوننت از `@atlas/core/ui` دوباره‌صادر و توسط ۱۱ فرم etebar روی سروری زنده مصرف می‌شود — کاری نمی‌کند اگر بعدی دوباره پیشنهادش معرفی کند.
 
 ### Prisma Schema Workflow for Etebar
 
