@@ -13,8 +13,8 @@ export interface EntryTotals {
 
 /** جمع بدهکار و بستانکار همهٔ ردیف‌ها. مبلغ‌ها ت۱۸: `bigint`، واحد ریال. */
 export function computeEntryTotals(lines: readonly JournalLineBalanceInput[]): EntryTotals {
-  let totalDebit = 0n
-  let totalCredit = 0n
+  let totalDebit = BigInt(0)
+  let totalCredit = BigInt(0)
   for (const line of lines) {
     totalDebit += line.debit
     totalCredit += line.credit
@@ -50,8 +50,8 @@ export function validateEntryBalance(lines: readonly JournalLineBalanceInput[]):
   }
 
   for (const [index, line] of lines.entries()) {
-    const debitIsZero = line.debit === 0n
-    const creditIsZero = line.credit === 0n
+    const debitIsZero = line.debit === BigInt(0)
+    const creditIsZero = line.credit === BigInt(0)
     if (debitIsZero && creditIsZero) {
       return { ok: false, message: `ردیف ${index + 1} باید یکی از دو طرف بدهکار یا بستانکار را پر کند` }
     }
@@ -69,7 +69,7 @@ export function validateEntryBalance(lines: readonly JournalLineBalanceInput[]):
     }
   }
 
-  if (totalDebit === 0n) {
+  if (totalDebit === BigInt(0)) {
     return { ok: false, message: 'سند نمی‌تواند صفر-صفر باشد' }
   }
 
