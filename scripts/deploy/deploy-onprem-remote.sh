@@ -29,7 +29,9 @@
 #   ./scripts/deploy/deploy-onprem-remote.sh bazaar --yes
 #
 # سه مقصد، سه پروفایل — هر کدام سرورِ خودش، فایل compose خودش و محافظ‌های خودش:
-#   bazaar/etebar/kalapix*  → سرور تعاونی
+#   bazaar/etebar           → LXC تعاونی (`tavoni`، 192.168.100.70) روی نود pve1
+#   kalapix*                → از ۱۴۰۵/۰۷/۰۵ این‌جا پیاده نیست؛ مقصدش VM شخصی
+#                             `forge` است، نه سرور تعاونی — پایین‌تر رد می‌شود.
 #   vakil-yar               → نود pve1 (بنیاد رشد)
 #   payroll                 → cloud-server (کنار ai-print و کل استک shaback)
 #
@@ -46,11 +48,15 @@ PROJECT_DIR="${ATLAS_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 # مقادیر ثابت و هاردکد بودند و همین باعث شد `vakil-yar` روی `pve1` نتواند از این
 # اسکریپت استفاده کند و ایمیجش روی لپ‌تاپ ساخته و پوش شود — خلاف قاعده‌ی پروژه.
 #
-# ⚠️ ۱۴۰۵/۰۶/۱۲: میزبان تعاونی جابه‌جا شد. `etebar-onprem` (192.168.100.70) دیگر جواب
-# نمی‌دهد؛ سرور روی 10.0.1.1 (هاست‌نیم server01-tavonigas) است.
+# ⚠️ ۱۴۰۵/۰۶/۱۲: میزبان تعاونی جابه‌جا شد. `etebar-onprem` دیگر جواب نمی‌دهد.
 # ⚠️ ۱۴۰۵/۰۶/۳۰: نام `etebar-tavonigas` در `~/.ssh/config` هیچ‌وقت وجود نداشت (alias‌های
 # واقعی `tavonigas-remote` و `tavonigas-local` هستند)، پس هر اجرا بی‌صدا روی اولین ssh
 # شکست می‌خورد. به‌جای یک نام ثابت، اولین alias قابل‌اتصال انتخاب می‌شود.
+# ⚠️ ۱۴۰۵/۰۷/۰۵: `server01-tavonigas` (تک‌ماشین، آدرس قدیمی روی تونل wg1 — حذف‌شده)
+# وجود ندارد؛ سرور تعاونی روی Proxmox بازچینش شد. مقصد واقعی حالا LXC 201
+# `tavoni` (192.168.100.70) روی نود pve1 (192.168.100.10) است — `tavonigas-remote`/
+# `tavonigas-local` به همان LXC می‌روند، نه به یک ماشین برمتال مستقل. تونل wg1
+# قدیمی حذف شده. جزئیات: docs/kalapix/deployment/ONPREM.md.
 SSH_CANDIDATES="tavonigas-remote tavonigas-local etebar-tavonigas"
 
 # دایرکتوری سورس (build) و دایرکتوری compose می‌توانند یکی نباشند — روی `pve1`
@@ -107,14 +113,25 @@ done
 
 # نگاشت سرویس → Dockerfile و build-argها
 case "$SERVICE" in
-  bazaar|etebar|kalapix)
+  bazaar|etebar)
     DOCKERFILE="docker/prod/Dockerfile"
     BUILD_ARGS="--build-arg APP_NAME=$SERVICE"
     IMAGE="atlas/$SERVICE:local" ;;
-  kalapix-api)
-    DOCKERFILE="docker/prod/Dockerfile.api"
-    BUILD_ARGS="--build-arg SERVICE_NAME=kalapix-api --build-arg PRISMA_APP=kalapix --build-arg SERVICE_PORT=4020 --build-arg SERVICE_HEALTH_PATH=/health"
-    IMAGE="atlas/kalapix-api:local" ;;
+  kalapix|kalapix-api)
+    # 🔴 از ۱۴۰۵/۰۷/۰۵ کالاپیکس (داشبورد + API) روی VM شخصی `forge`
+    # (192.168.100.71) اجرا می‌شود، نه سرور تعاونی. این پروفایل عمداً پیاده
+    # نشده: پیش‌فرض این اسکریپت (REMOTE_DIR=/home/atlas/projects/atlas-platform،
+    # SSH_CANDIDATES=tavonigas-*) سورس را به LXC تعاونی rsync می‌کرد — همان
+    # جداسازی‌ای که سعید عمداً ساخت (سورس/.env.production از آن LXC پاک شده) را
+    # باطل می‌کرد. مقصد درست طبق docs/kalapix/deployment/ONPREM.md: build روی
+    # `forge` (alias ssh: forge-remote) و پوش به رجیستری 192.168.100.71:5000،
+    # تعاونی فقط ایمیج بکشد — ولی مسیر دقیق سورس/فایل compose روی forge در هیچ
+    # سندی مکتوب نیست، پس این‌جا حدس زده نمی‌شود. دستی دیپلوی کن یا اول
+    # docs/kalapix/deployment/ONPREM.md را با جزئیات forge تکمیل کن.
+    echo "❌ $SERVICE دیگر از این اسکریپت دیپلوی نمی‌شود."
+    echo "   مقصدش عوض شده: VM شخصی forge (192.168.100.71)، نه سرور تعاونی."
+    echo "   جزئیات: docs/kalapix/deployment/ONPREM.md (بخش «مقصد کالاپیکس عوض شد»)."
+    exit 1 ;;
   kalapix-worker)
     # ⚠️ ایمیج پایهٔ Playwright از mcr.microsoft.com می‌آید که سرور به آن دسترسی ندارد.
     echo "❌ kalapix-worker روی سرور build نمی‌شود: ایمیج پایهٔ Playwright"
