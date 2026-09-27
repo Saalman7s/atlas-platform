@@ -119,7 +119,7 @@
 
 | کارت | مسیرها (انحصاری) | agent | موج | وضعیت | کامیت |
 |---|---|---|---|---|---|
-| ۱۲ | `packages/core/database/prisma/bazaar/schema.prisma` · `packages/core/database/prisma/bazaar/migrations/20260928000000_accounting_journal_entries/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱ | ⬜ | — |
+| ۱۲ | `packages/core/database/prisma/bazaar/schema.prisma` · `packages/core/database/prisma/bazaar/migrations/20260928000000_accounting_journal_entries/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱ | ✅ | `bb0d5dab` |
 | ۱۳ | `apps/bazaar/lib/accounting/nature.ts` · `apps/bazaar/lib/accounting/journal/**` (شامل تست‌های vitest) | `impl-build` | ۲ | ⬜ | — |
 | ۱۴ | `apps/bazaar/app/api/cost-centers/**` · `apps/bazaar/app/(protected)/accounting/cost-centers/**` · ردیف «مراکز هزینه» در `apps/bazaar/config/menu.ts` | `impl-feature` | ۳ | ⬜ | — |
 | ۱۵ | `apps/bazaar/app/api/journal-entries/**` | `impl-build` | ۴ | ⬜ | — |
@@ -218,7 +218,21 @@
 | ۵ | `INSERT INTO "JournalEntry" (... "totalDebit"=100, "totalCredit"=50 ...)` | **رد می‌شود** با `violates check constraint "JournalEntry_balanced_check"` | `psql` |
 | ۶ | `INSERT INTO "JournalLine" (... debit=100, credit=100 ...)` | **رد می‌شود** با `JournalLine_one_side_check` | `psql` |
 | ۷ | `SELECT "showCostCenterAsSubsidiary" FROM "Organization" WHERE id='80727180-0da7-48c8-bcf6-b1e34a90a013';` | `f` | `psql` |
-| ۸ | `cd apps/bazaar && npx tsc --noEmit` | صفر خطا (کلاینت تازه تولید شده و `$Enums.AccountNature` پنج‌مقداری است) | هاست |
+| ۸ | `cd apps/bazaar && npx tsc --noEmit` | ⚠️ **اصلاح‌شده ۱۴۰۵/۰۷/۰۸:** **دقیقاً یک خطا**، و فقط در `app/(protected)/accounting/chart-of-accounts/components/account-form-sheet.tsx` — که مسیر **کارت ۲۰** است. معیار اصلی «صفر خطا» **غلط بود** و کارت ۱۲ نمی‌تواند پاسش کند (توضیح زیر). هر خطای دیگری در هر مسیر دیگری = شکست. | هاست |
+
+> 🔴 **نقص شناخته‌شدهٔ خود این pack — `BZR-M5`, ۱۴۰۵/۰۷/۰۸، بعد از اجرای کارت ۱۲.**
+> گشادکردن `AccountNature` به پنج مقدار (ت۱۶، اجباری برای کارت ۱۲) بلافاصله
+> `lib/validation.ts` را می‌شکند، چون آن‌جا `z.enum(['DEBIT','CREDIT'])` است. آن فایل
+> زیر `chart-of-accounts/**` و **مالکیت انحصاری کارت ۲۰** است، و کارت ۲۰ در موج ۳ است.
+> یعنی معیار «صفر خطا» در کارت ۱۲ با ترتیب موج‌های همین pack **در تناقض بود**.
+>
+> **نتیجهٔ عملی، و کاری که باید بشود:** بین کامیت کارت ۱۲ و کامیت کارت ۲۰، شاخهٔ `main`
+> یک خطای typecheck دارد. این پذیرفته شد (به‌جای اینکه کارگر کارت ۱۲ به مسیر کارت ۲۰
+> دست بزند و مالکیت انحصاری را بشکند — **کار درست را کرد**). ولی این پنجره باید **کوتاه**
+> باشد: **کارت ۲۰ اولویت دارد و بلافاصله بعد از کارت ۱۳ واگذار می‌شود.**
+> ⚠️ **تا بسته‌شدن کارت ۲۰، هیچ کارگری «`tsc` سبز» را به‌عنوان معیار پذیرش خودش نگیرد** —
+> یک خطای از پیش موجود در `account-form-sheet.tsx` خواهد دید که مال او نیست. معیار درست
+> تا آن موقع: «هیچ خطای تازه‌ای در مسیرهای من».
 
 ⚠️ ردیف‌های ۵ و ۶ **عمداً** دادهٔ آشغال درست می‌کنند تا رد شوند — چون رد می‌شوند چیزی در دیتابیس نمی‌ماند. اگر **قبول** شدند، کارت رد است.
 🔴 **هیچ ردیف موجودی پاک نمی‌شود.** بند ۱ «محیط اجرا» بالا.
