@@ -4,7 +4,7 @@ description: Ports pages from the vendored Metronic theme into an app — faithf
 model: claude-opus-5
 effort: high
 color: pink
-maxTurns: 200
+maxTurns: 110
 skills:
   - impl-worker-contract
 disallowedTools: Agent, Artifact, mcp__ccd_session__spawn_task

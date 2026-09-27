@@ -38,6 +38,18 @@ nothing outside your paths is staged. The repo root often carries untracked
 directories belonging to another session — they have been swept into the wrong
 commit before, and the session that lost the work did not find out for days.
 
+**Stage and commit in one command, then verify what landed:**
+
+```bash
+git add <your paths> && git commit -m "..."
+git show --name-only HEAD          # exactly your files, nothing else
+```
+
+Explicit paths alone are not enough — a parallel session can stage something in the
+gap between your `add` and your `commit`, and that is how eighteen foreign files
+once went into one card's commit despite explicit paths being used. One manager
+session ran all six of its commits this way and all six were clean.
+
 One commit per card unless the card says otherwise. No drive-by formatting or
 cleanup commits. Commit message prefix as the card specifies.
 
