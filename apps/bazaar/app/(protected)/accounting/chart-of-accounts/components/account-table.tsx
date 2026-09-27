@@ -24,6 +24,7 @@ import {
   ScrollBar,
   Skeleton,
 } from '@atlas/ui'
+import { ACCOUNT_NATURE_LABELS } from '@/lib/accounting/nature'
 import { toPersianDigits } from '../lib/display'
 import { useAccountTable, useDeleteAccount } from '../hooks/use-accounts'
 import type { AccountRow } from '../types'
@@ -86,11 +87,20 @@ export function AccountTable({ allAccounts, chartVariant }: { allAccounts: Accou
       accessorKey: 'nature',
       size: 100,
       header: ({ column }) => <DataGridColumnHeader column={column} title="ماهیت" />,
-      cell: ({ row }) => (
-        <Badge variant={row.original.nature === 'DEBIT' ? 'primary' : 'warning'} appearance="light" size="sm">
-          {row.original.nature === 'DEBIT' ? 'بدهکار' : 'بستانکار'}
-        </Badge>
-      ),
+      cell: ({ row }) => {
+        const nature = row.original.nature
+        const variant =
+          nature === 'STRICT_DEBIT' || nature === 'STRICT_CREDIT'
+            ? 'destructive'
+            : nature === 'DEBIT' || nature === 'CREDIT'
+              ? 'secondary'
+              : 'outline'
+        return (
+          <Badge variant={variant} appearance="light" size="sm">
+            {ACCOUNT_NATURE_LABELS[nature] ?? nature}
+          </Badge>
+        )
+      },
     },
     {
       id: 'actions',

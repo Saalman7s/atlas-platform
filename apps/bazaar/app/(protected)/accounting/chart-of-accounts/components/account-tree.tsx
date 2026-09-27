@@ -29,6 +29,7 @@ import {
 } from '@atlas/ui'
 import { toLatinDigits } from '@atlas/persian-text'
 import { buildAccountTree } from '@/lib/accounting/tree'
+import { ACCOUNT_NATURE_LABELS } from '@/lib/accounting/nature'
 import { toPersianDigits } from '../lib/display'
 import { visibleIdsForSearch } from '../lib/search'
 import { useAccountTree, useDeleteAccount } from '../hooks/use-accounts'
@@ -121,11 +122,20 @@ export function AccountTree({ chartVariant }: { chartVariant: string | null }) {
         accessorKey: 'nature',
         id: 'nature',
         header: ({ column }) => <DataGridColumnHeader title="ماهیت" visibility column={column} />,
-        cell: ({ row }) => (
-          <Badge variant={row.original.nature === 'DEBIT' ? 'primary' : 'warning'} appearance="light" size="sm">
-            {row.original.nature === 'DEBIT' ? 'بدهکار' : 'بستانکار'}
-          </Badge>
-        ),
+        cell: ({ row }) => {
+          const nature = row.original.nature
+          const variant =
+            nature === 'STRICT_DEBIT' || nature === 'STRICT_CREDIT'
+              ? 'destructive'
+              : nature === 'DEBIT' || nature === 'CREDIT'
+                ? 'secondary'
+                : 'outline'
+          return (
+            <Badge variant={variant} appearance="light" size="sm">
+              {ACCOUNT_NATURE_LABELS[nature] ?? nature}
+            </Badge>
+          )
+        },
         size: 100,
         meta: { headerTitle: 'ماهیت', skeleton: <Skeleton className="h-4 w-14" /> },
         enableSorting: false,

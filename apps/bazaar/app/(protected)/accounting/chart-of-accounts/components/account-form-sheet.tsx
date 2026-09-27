@@ -30,6 +30,7 @@ import {
   toAccountPayload,
   type AccountFormValues,
 } from '../lib/validation'
+import { ACCOUNT_NATURE_LABELS } from '@/lib/accounting/nature'
 import { useCreateAccount, useUpdateAccount } from '../hooks/use-accounts'
 import type { AccountRow } from '../types'
 import { SubsidiaryBindingsField } from './subsidiary-bindings-field'
@@ -159,13 +160,22 @@ export function AccountFormSheet({
                         <SelectValue placeholder="انتخاب ماهیت" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="DEBIT">بدهکار</SelectItem>
-                        <SelectItem value="CREDIT">بستانکار</SelectItem>
+                        {(
+                          ['NONE', 'DEBIT', 'CREDIT', 'STRICT_DEBIT', 'STRICT_CREDIT'] as const
+                        ).map((n) => (
+                          <SelectItem key={n} value={n}>
+                            {ACCOUNT_NATURE_LABELS[n]}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   )}
                 />
                 <FieldError message={errors.nature?.message} />
+                {/* ت۱۶ — «اکیداً» یعنی مانده خلاف ماهیت ثبت سند را متوقف می‌کند */}
+                <p className="text-xs text-muted-foreground">
+                  ماهیت «اکیداً…» ثبت سند خلاف ماهیت را متوقف می‌کند.
+                </p>
               </div>
             </div>
 
