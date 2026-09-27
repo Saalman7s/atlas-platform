@@ -7,6 +7,15 @@
 # cooperative's own LAN. The old `etebar-onprem` alias was removed/renamed
 # on 1405/06/22 and no longer resolves.
 #
+# ⚠️ 1405/07/05: `tavonigas-local`/`tavonigas-remote` do NOT reach a standalone
+# bare-metal box on the LAN any more. The cooperative's server was rebuilt on
+# Proxmox (`pve1`, 192.168.100.10); both aliases now land on LXC 201 `tavoni`
+# (192.168.100.70), which shares that node with Saeed's own personal VM
+# (`forge`, 192.168.100.71 — kalapix's new home, see
+# docs/kalapix/deployment/ONPREM.md). bazaar's cooperative-owned deploy target
+# is unaffected by this — it's still this LXC — this note is only about the
+# underlying host no longer being bare metal.
+#
 # Why this exists instead of scripts/deploy/turbo-deploy.sh or deploy.sh:
 # those two assume a registry (registry.aatilis.ir) and a git checkout on
 # the target server. Neither is true for this server — its registry is

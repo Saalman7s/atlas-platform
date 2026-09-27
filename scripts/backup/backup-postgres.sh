@@ -34,9 +34,14 @@ MC_IMAGE="${MC_IMAGE:-docker.arvancloud.ir/minio/mc}"
 BUCKET="${BACKUP_BUCKET:-atlas-backups}"
 KEEP="${BACKUP_KEEP:-14}"
 # Note: This script targets cloud/self-hosted environments backing up to MinIO.
-# The production server (tavonigas) runs a separate backup script at
-# /www/backup/scripts/backup-daily.sh which is not in this repo and uses
-# different retention/bucket strategy. See docs/kalapix/deployment/ONPREM.md.
+# The cooperative's server (LXC 201 `tavoni`, 192.168.100.70, on Proxmox node
+# `pve1` — rebuilt 1405/07/05, no longer the standalone box this comment used
+# to call "tavonigas") runs a separate backup script at
+# /www/backup/scripts/backup-daily.sh, which is not in this repo and uses a
+# different retention/bucket strategy. kalapix_db is not part of that host any
+# more either — kalapix now runs on Saeed's personal VM `forge`
+# (192.168.100.71), backed up separately via nightly vzdump + ZFS snapshots.
+# See docs/kalapix/deployment/ONPREM.md.
 DATABASES="etebar_db payroll_db aip_db kalapix_db mizban_db"
 
 TMP_DIR=$(mktemp -d)
