@@ -488,7 +488,7 @@ VG ubuntu-vg: VSize <116.19g · VFree <26.19g   ← ۲۶ گیگ تخصیص‌ن�
 
 ## ت۲۱ — `pg_restore` با نسخهٔ نامتناسب، شبیه بکاپ خراب
 
-**علامت:** تلاش برای تأیید بکاپ، خطای `unsupported version` که شاهد «dump بی‌ارزش» به‌نظر می‌رسد.
+**علامت:** موقع تأیید یک بکاپ PostgreSQL، `pg_restore` خطای `unsupported version` می‌دهد و درست شبیه یک dump خراب به‌نظر می‌رسد.
 
 **نمونهٔ واقعی (kalapix، ۱۴۰۵/۰۷/۰۶):** روی میزبان `forge` (PostgreSQL ۱۶)، درخواست
 `pg_restore --list dump.custom` با باینری هاست روی dump‌ی کانتینر (PostgreSQL ۱۸):
