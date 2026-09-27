@@ -57,14 +57,14 @@
 | کارت | مسیرها | agent | وضعیت | کامیت |
 |---|---|---|---|---|
 | ۱ | `apps/kalapix/app/dashboard/page.tsx`, `apps/kalapix/lib/types.ts`, `packages/core/scraper/src/browser.ts`, `services/kalapix-api/src/discovery-status/discovery-status.service.ts` | impl-build | ✅ audit تمیز | `c2f7e4e4` |
-| ۲ | `docs/kalapix/ROADMAP.md` (فقط جدول «وضعیت کلی» + بخش باقی‌مانده) | impl-chore | ⬜ مسدود به کارت ۱ | |
+| ۲ | `docs/kalapix/ROADMAP.md` (فقط جدول «وضعیت کلی» + بخش باقی‌مانده) | impl-chore | ⬜ **آزاد** — و حالا فوری‌تر: روادمپ در جهت مخالف غلط است | |
 | ۳ | `services/kalapix-api/prisma/**`, `services/kalapix-worker/prisma/**` | impl-build | ✅ audit تمیز + راستی‌آزمایی مستقل | `be11933b` |
 | ۴ | `docs/kalapix/deployment/PROD_MIGRATION_1405-07-02.md` | impl-build | ✅ audit تمیز + راستی‌آزمایی مستقل مدیر | `2c75674f` |
-| ۵ | — عملیاتی (دیپلوی؛ بدون تغییر مخزن) | impl-build | ⬜ مسدود به ۴ | |
-| ۶ | `docker-compose.etebar-onprem.yml` (فقط بلوک `minio`), `.env.production.example` | impl-build | ⬜ مسدود به ۵ | |
+| ۵ | — عملیاتی (دیپلوی؛ بدون تغییر مخزن) | impl-build | ⬜ **مسدود به دسترسی SSH**، نه به کارت ۴ (۴ تمام شد) | |
+| ۶ | `docker-compose.etebar-onprem.yml` (فقط بلوک `minio`), `.env.production.example` | impl-build | ⬜ مسدود به ۵ + تصمیم باز سعید | |
 | ۷ | — عملیاتی (انتقال دیتابیس) | impl-build | ✅ **راستی‌آزمایی مستقل مدیر** | — (عملیاتی) |
 | ۸ | — عملیاتی (انتقال باکت ۲۴G) | impl-build | ✅ **راستی‌آزمایی مستقل مدیر** | — (عملیاتی) |
-| ۹ | `docs/kalapix/deployment/PROD_MIGRATION_1405-07-02-after.md`, `docs/kalapix/INDEX.md` | impl-build، سپس impl-verify | ⬜ مسدود به ۸ | |
+| ۹ | `docs/kalapix/deployment/PROD_MIGRATION_1405-07-02-after.md`, `docs/kalapix/INDEX.md` | impl-build، سپس impl-verify | ⬜ مسدود به ۵ و ۶ (۸ تمام شد) | |
 | ۱۰ | `scripts/backup/backup-postgres.sh` | impl-chore | ✅ audit تمیز | `faf7ea6b` |
 | ۱۱ | — عملیاتی (build و انتقال ایمیج worker) | impl-build | ⬜ غیرمسدودکننده، بعد از ۵ | |
 | ۱۲ | `docker/prod/Dockerfile.api` | impl-architect | ⛔ منتظر تصمیم | |
