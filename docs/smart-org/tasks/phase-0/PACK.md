@@ -31,10 +31,11 @@
 | ۶ | `packages/core/ui/components/workspace/**` · خطوط export در `packages/core/ui/index.ts` · `apps/smart-org/components/layouts/sidebar/sidebar-header.tsx` (**تحویل‌گرفته از کارت ۵**) | D | `impl-metronic` | ۴ | ⬜ | |
 | ۷ | `apps/smart-org/lib/authz/**` | C | `impl-build` | ۴ | ⬜ | |
 | ۸ | `apps/smart-org/app/dashboard/leads/**` · `apps/smart-org/app/api/leads/**` | C | `impl-feature` | ۴ | ⬜ | |
-| ۹ | `packages/core/database/prisma/ai-print/**` | E | `impl-build` | ۲ | ⬜ | |
+| ۹ | `packages/core/database/prisma/ai-print/**` | E | `impl-build` | ۲ | ✅ | `05977816` |
 | ۱۰ | `services/ai-print-api/src/metering/**` · `services/ai-print-api/src/ai/**` · `services/ai-print-api/src/app.module.ts` | E⁺ | `impl-build` | ۳ | ⬜ | |
 | ۱۱ | `docker-compose.smart-org-onprem.yml` · `docker/docker-bake.hcl` · `docker-compose.prod.yml` · `scripts/deploy/install-smart-org.sh` · `docs/smart-org/deployment/**` | — | `impl-build` | ۴ | ⬜ | |
 | ۱۲ | `AGENTS.md` (ریشه، فقط بند Sanity check) · `pnpm-lock.yaml` (فقط ردیف `@atlas/auth` برای `aatilis-panel`) | — | `impl-chore` | هر وقت | ⬜ | |
+| ۱۳ | `.env.development` (فقط خط ۱۲) · `docs/core/DATABASE_MIGRATIONS.md` (یک بند) | — | `impl-chore` | **فوری** | ⬜ | |
 
 **موج‌ها — چه چیزی موازی است و چه چیزی نیست.** کارت‌های هم‌موج مسیر مشترک ندارند و در یک نوبت موازی واگذار می‌شوند:
 
@@ -411,8 +412,11 @@ docker compose -f docker-compose.dev.yml exec -T db psql -U atlas -d aip_db -tAc
 > **توجه: پایگاه دادهٔ `ai-print` در dev `aip_db` است** (`init-databases.sh`), هرچند `.env.development` خط ۱۲ یک `AI_PRINT_DATABASE_URL` به `ai_print_db` هم دارد. مقداری که `prisma.config.ai-print.ts` می‌خواند `AI_PRINT_DATABASE_URL` است — **قبل از migration چک کن به کدام پایگاه داده وصل می‌شوی** و اگر ناسازگاری دیدی، خودت درستش نکن: به مالک کارت ۱ (`.env.development`) پیام بده.
 
 **دامنهٔ کامیت:** فقط `packages/core/database/prisma/ai-print/**`، پیشوند `feat(ai-print):`
-**وضعیت:** ⬜
-**انحراف گزارش‌شده:** —
+**وضعیت:** ✅ `05977816` (migration `20260927055548_add_usage_metering`). تست پذیرش `3` · `3` · `3` · `0` — دقیقاً شرط قبولی. `card-audit.sh` تمیز.
+**راستی‌آزمایی مدیر:** ✅ ادعای «پایگاه دادهٔ کهنه» مستقل تأیید شد — `ai_print_db` پنج migration دارد و `aip_db` نُه. → کارت ۱۳.
+**انحراف گزارش‌شده:** (۱) `pnpm --filter`/`pnpm exec` روی هاست `runDepsStatusCheck` را تریگر می‌کند که یک `pnpm install` کامل می‌زند؛ یکی از آن‌ها با install کارت ۴ برخورد کرد و با `ERR_PNPM_JSON_PARSE` افتاد. کارگر به‌جای retry، باینری مستقیم `node_modules/.bin/prisma --config prisma.config.ai-print.ts` را زد — **همان الگویی که `DATABASE_MIGRATIONS.md` برای داخل کانتینر نوشته، و معلوم شد روی هاست هم لازم است.** (۲) `prisma migrate dev` غیرتعاملی اجرا نمی‌شد (پرامپت تأیید قید یکتایی)؛ با `script` + `printf 'y\n'` جواب داد — «y» این‌جا بی‌خطر است چون `NULL,NULL` روی `[appKey, externalWorkspaceId]` در Postgres تکراری نیست. (۳) کامنت `/// CASCADE: …` روی هر سه رابطهٔ جدید `Tenant` طبق قاعدهٔ تازهٔ FK. (۴) کانتینر `nexus` (رجیستری npm محلی) را که `Exited` بود `docker start` کرد چون هر `pnpm` روی هاست به آن وابسته است — **زیرساخت مستقل هاست است، در `docker-compose.dev.yml` نیست، پس بیرون از جدول‌های Rule 1/5 `AGENTS.md` است. روشن ماند؛ 🔴 تصمیم توقفش با سعید.**
+**⚠️ برای کارت ۱۰:** `services/ai-print-api/prisma/schema.prisma` یک **کپی ثانویه** است و الان با اسکیمای کانونی ناهم‌خوان شده. کارت ۱۰ قبل از نوشتن دروازه باید همگامش کند.
+**جدول‌ها و ستون‌هایی که کارت ۱۰ مصرف می‌کند:** `UsageRecord` (`status: UsageStatus` با `OK`/`PROVIDER_ERROR`/`QUOTA_EXCEEDED`/`REJECTED`؛ یکتای `[tenantId, idempotencyKey]` برای الزام idempotency؛ `priceRial BigInt`) · `AiQuota` (`limitRial BigInt`، `hardStop Boolean`، یکتای `[tenantId, period]`، `period: QuotaPeriod`) · `AiQuotaCounter` (یکتای `[tenantId, period, periodStart]`، `usedRial BigInt` — هدف `UPDATE … RETURNING` اتمی) · `Tenant.kind: TenantKind` (`ATLAS_APP_WORKSPACE` برای فراخوان‌های smart-org) + `Tenant.appKey`/`externalWorkspaceId`.
 
 ---
 
@@ -518,6 +522,42 @@ docker compose -f docker-compose.smart-org-onprem.yml exec -T smart-org env | gr
 **شرط قبولی:** ایمیج **بدون خطا** بیلد شود · کانتینرها `Up` باشند و health کد ۲۰۰ با `{"status":"ok","app":"smart-org"}` بدهد · کوئری `Installation` **یک ردیف** با همان `installationKey` موجود در `.env.smart-org` و شناسهٔ ملی واردشده برگرداند · و `AI_HUB_BASE_URL` به **نام سرویس داخلی** اشاره کند (مثلاً `http://ai-hub:4010`)، **نه به هیچ دامنهٔ عمومی**. این آخری همان چیزی است که ت۱۲ را تضمین می‌کند.
 
 **دامنهٔ کامیت:** فقط مسیرهای بالا، پیشوند `feat(deploy):`
+**وضعیت:** ⬜
+**انحراف گزارش‌شده:** —
+
+---
+
+## کارت ۱۳ — 🔴 فوری: `AI_PRINT_DATABASE_URL` به پایگاه دادهٔ رهاشده اشاره می‌کند
+
+**مالکیت:** `.env.development` (**فقط** خط ۱۲) · `docs/core/DATABASE_MIGRATIONS.md` (**فقط** افزودن یک بند هشدار)
+**مالک نیست:** هیچ چیز دیگر. `.env.development` در `.gitignore` است پس تغییرش کامیت نمی‌شود — **یعنی این کارت باید حتماً بند مستندش را هم بنویسد، وگرنه اثرش روی ماشین بعدی صفر است.**
+
+**مسئله — مستقل راستی‌آزمایی‌شده توسط مدیر، نه ادعای کارگر:**
+`.env.development` دو کلید دارد که به دو پایگاه دادهٔ **مختلف** اشاره می‌کنند:
+```
+خط ۱۲: AI_PRINT_DATABASE_URL=postgresql://atlas:atlas@db:5432/ai_print_db   ← رهاشده
+خط ۱۳: AIP_DATABASE_URL=postgresql://atlas:atlas@db:5432/aip_db             ← واقعی
+```
+و `packages/core/database/prisma.config.ai-print.ts` کلیدِ **اولی** را می‌خواند. شمارش migration (راستی‌آزمایی‌شده روی dev):
+```
+ai_print_db → 5 migration     (فریزشده، ExchangeRate و ستون‌های margin را ندارد)
+aip_db      → 9 migration     (واقعی، دادهٔ Tenant زنده دارد، هم‌خوان با اسکیمای امروز)
+```
+**پس هر کسی که دستور مستندِ `pnpm --filter @atlas/database db:migrate:ai-print` را خالی اجرا کند، بی‌صدا روی پایگاه دادهٔ غلط و رهاشده migration می‌زند** و فکر می‌کند کارش انجام شده. کارت ۹ فقط به این خاطر سالم ماند که کارگرش URL را inline override کرد — یعنی این تله همین امروز یک بار زد و با دقت کارگر خنثی شد، نه با درستی کانفیگ.
+
+**کار:**
+1. خط ۱۲ `.env.development` را به `aip_db` اصلاح کن (یا اگر `ai_print_db` واقعاً باید بماند، کلید را حذف کن و بگذار `prisma.config.ai-print.ts` صریحاً `AIP_DATABASE_URL` بخواند — **ولی آن فایل مال تو نیست، پس اگر این راه را لازم دیدی به مدیر بگو**).
+2. یک بند هشدار کوتاه به `docs/core/DATABASE_MIGRATIONS.md` اضافه کن: **نام پایگاه دادهٔ dev هر اپ حتماً از `docker/postgres/init-databases.sh` تأیید شود، نه از حافظه** — و همین مورد `ai_print_db`/`aip_db` را به‌عنوان نمونهٔ واقعی بنویس.
+3. **هیچ migration ای روی `ai_print_db` نزن و پاکش هم نکن** — تصمیم حذف یک پایگاه دادهٔ رهاشده با سعید است، نه با این کارت.
+
+**تست پذیرش:**
+```bash
+grep -n 'AI_PRINT_DATABASE_URL' .env.development          # باید aip_db باشد
+grep -c 'ai_print_db' docs/core/DATABASE_MIGRATIONS.md    # بند هشدار نوشته شده باشد (≥۱)
+```
+**شرط قبولی:** خط ۱۲ به `aip_db` اشاره کند **و** بند هشدار در سند هسته نشسته باشد. فقط اولی کافی نیست — `.env.development` کامیت نمی‌شود، پس بدون بند مستند این تله روی ماشین بعدی دوباره سر جایش است.
+
+**دامنهٔ کامیت:** فقط `docs/core/DATABASE_MIGRATIONS.md` (تنها فایل قابل‌کامیت)، پیشوند `docs(core):`
 **وضعیت:** ⬜
 **انحراف گزارش‌شده:** —
 
