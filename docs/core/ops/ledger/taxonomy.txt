@@ -24,6 +24,7 @@ orders
 orgs-tenancy
 payments-gateway
 pdf-generation
+persian-date
 pos-checkout
 print-pipeline
 product-catalog
