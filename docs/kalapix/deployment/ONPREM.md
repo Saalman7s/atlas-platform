@@ -299,6 +299,183 @@ recreate شدن آن کانتینر، و `etebar` از همان مینیو بر�
 
 ---
 
+## تصاویر MinIO — بیرون مخزن — ۱۴۰۵/۰۷/۰۵
+
+**پیش از اجرای کارت ۸ (انتقال ۲۴ گیگ تصویر)، سه تغییری روی دو میزبان اعمال شد که در هیچ
+مخزنی نیست.** اگر LXC یا VM کارت ۶ بازنشسته و از backup بازتولید شود، این تغییرات
+بی‌صدا برمی‌گردند و تصاویر با `minio:9000` نامحل دیگر باز نمی‌شوند — الگویِ تلهٔ ت۱۴
+در playbook. **این بخش تنها جای مستندش است.**
+
+| میزبان | فایل | تغییر |
+|---|---|---|
+| `forge` | `/data/kalapix/docker-compose.yml` | روی سرویس **`kalapix-api` فقط**: متغیرهای `MINIO_PUBLIC_*` (جزئیات پایین‌تر) |
+| `forge` | همان فایل | روی سرویس `minio`: اضافه‌کردن `- "0.0.0.0:9000:9000"` به بخش `ports` |
+| LXC 201 | `/etc/nginx/sites-available/kalapics.conf` | اضافه‌کردن `location /kalapix-images/` با پراکسی به VM |
+
+بکاپ‌های پیش از تغییر (کنار خودِ فایل‌ها روی میزبان):
+- `forge`: `docker-compose.yml.bak-20260927_200056-card6`
+- `forge`: `kalapics.conf.bak-20260927_200155-card6`
+
+### ۱. متغیرهای `MINIO_PUBLIC_*` روی `kalapix-api`
+
+سرویس `kalapix-api` روی `forge` باید بشناسد URL عمومی برای presigned توصیه‌کردن بیرون کانتینر کجاست. هویت‌داده‌های درونی (`MINIO_HOST=minio:9000`) به درون docker-compose محصور است؛ **بیرون**
+(پیش از DNS سرور `192.168.100.70`):
+
+```yaml
+kalapix-api:
+  environment:
+    # — بقیه متغیرها —
+    MINIO_PUBLIC_ENDPOINT: kalapics.ir
+    MINIO_PUBLIC_PORT: 443
+    MINIO_PUBLIC_USE_SSL: "true"
+```
+
+این دقیق اعدادی است که در `.env.production.example` (کامیت `02619fed`) با پیشوند
+`KALAPIX_` ثبت شده‌اند — چون هر اپ مختص خودش دارد و `kalapix` آن را override می‌کند.
+مقادیر دقیق محیط مختلف می‌شوند (مثلاً `localhost:3000` روی dev).
+
+**چرا الزامی است:** SigV4 signature (AWS S3 compatible) امضای دارد که URI، method، و
+**Host header** را شامل است. اگر سرور `Host` را بدون اصلاح forward کند (یعنی `minio`
+درجای `kalapics.ir`)، سمت مینیو امضا را با `Host: minio` بررسی می‌کند و سمت کلاینت
+(مرورگر) با `Host: kalapics.ir` انتظار دارد → **`SignatureDoesNotMatch`**.
+
+### ۲. پورت ۹۰۰۰ منتشر شود روی تمام اینترفیس‌ها
+
+```yaml
+minio:
+  ports:
+    - "0.0.0.0:9000:9000"  # دقیقاً مورد نیاز، بدون این پراکسی ۵۰۲ می‌دهد
+    - "127.0.0.1:9011:9001"  # کنسول (فقط محلی)
+```
+
+**چرا الزامی است:** nginx روی LXC 201 (`192.168.100.70`) به پورت `9000` روی VM (`192.168.100.71`)
+وصل می‌شود برای presigned requests تصاویر. بدون این port publish، داکر و iptables یا نه.
+ولی **اینترنت` شامل است: پورت ۹۰۰۰ **روی تمام اینترفیس‌ها** (`0.0.0.0`) باز است** — یعنی
+هر IP روی LAN تعاونی می‌تواند S3 API مینیو را بزند. محدودیت موارد:
+
+- روی همان LAN **کارتخوان POS** (۴ نقطه درخواست) و سیستم صندوق PAX نشسته‌اند.
+- فقط **یک** مصرف‌کننده ی واقعیِ درخواست احراز‌نشده: nginx روی LXC تعاونی.
+
+→ پورت خام `0.0.0.0:9000` ریسک است. **نگاه کنید به بخش ۴ پایین‌تر** برای محدودیت.
+
+### ۳. Nginx proxy در LXC تعاونی
+
+```nginx
+location /kalapix-images/ {
+    proxy_pass http://192.168.100.71:9000;
+    proxy_set_header Host $host;
+}
+```
+
+در `/etc/nginx/sites-available/kalapics.conf` روی LXC 201.
+
+**دو بند **مهم** درست بودن این خط:**
+
+a) **`proxy_pass` بدون URI دنباله** — اگر `http://192.168.100.71:9000/` نوشته شود
+(با slash دنباله)، نام باکت که جزء path است حذف می‌شود. مثلاً درخواست
+`GET /kalapix-images/product-123/image.jpg` روی proxy به
+`GET /product-123/image.jpg` تبدیل می‌شود و MinIO آن را نمی‌شناسد.
+**بدون slash دنباله: `/kalapix-images/…` به `…/kalapix-images/…` می‌رود.**
+
+b) **`proxy_set_header Host $host;` الزامی است** — بدون این، آن Host
+header ی کلاینت درون HTTP درخواست حفظ نمی‌شود و nginx pیش‌فرض `Host: minio`
+(یا نام سرور اصلی) می‌فرستد. مینیو سپس **SigV4 signature را با Host ی اشتباه بررسی می‌کند** و
+`SignatureDoesNotMatch` می‌دهد.
+
+c) **URL‌های presigned فقط برای `GET` امضا شده‌اند** — اگر کلاینت `curl -I` (HEAD request)
+بزند جواب `403 Forbidden` می‌دهد. **این خرابی نیست.** امضا method را شامل است؛ HEAD روی
+presigned GET منع است. مرورگر خودکار با GET می‌رود؛ ابزار تست دستی (curl) باید `-X GET` را
+روشن بفهمد یا فقط `curl` کافی است (پیش‌فرض GET).
+
+### ۴. محدودیت پورت ۹۰۰۰ روی LAN تعاونی — `iptables` و `docker-user-minio-restrict.service`
+
+پورت ۹۰۰۰ **الزام است** برای nginx تا بتواند بپذیرد. **منتشر شدن روی تمام اینترفیس‌ها
+(۰.۰.۰.۰) اما ریسک است** — کل S3 API MinIO روی LAN باز می‌شود و هر دستگاه می‌تواند
+درخواست بدون احراز بفرستد.
+
+**محدودیت:** یک قاعدهٔ `iptables` در زنجیرهٔ `DOCKER-USER` (جایی که docker پورت‌های
+publish‌شده را فیلتر می‌کند):
+
+```
+-A DOCKER-USER -s 192.168.100.70/32 -p tcp --dport 9000 -j RETURN
+-A DOCKER-USER -p tcp --dport 9000 -j DROP
+```
+
+یعنی: فقط `192.168.100.70` (nginx LXC) پورت ۹۰۰۰ را باز می‌کند؛ بقیه drop می‌شوند.
+اگر کسی این iptables قاعده را برداشت:
+- **S3 API مینیو روی پورت ۹۰۰۰ برای کل LAN باز می‌شود** — هم کارتخوان POS و هم صندوق دارای
+  دسترسی بدون رمز.
+- اگر قاعده drop شود و کنترل‌کننده دستگاه خود را restore کند، ریسک **سکوت می‌ماند** — هیچ
+  log یا alarm نیست. کالاپیکس شاید هنوز کار کند ولی پورت دیگر «محلی» نیست.
+
+**پایداری:** قاعده در `/usr/local/sbin/docker-user-minio-restrict.sh` (اسکریپت
+idempotent که `iptables -C` پیش از `iptables -A` بزند) و سپس **سرویس systemd**
+`docker-user-minio-restrict.service` از نوع `oneshot` و `enabled`:
+
+```ini
+[Unit]
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/docker-user-minio-restrict.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+```
+
+**مهم:** بدون `docker-user-minio-restrict.service` enabled روی `forge`، اولین ری‌بوت
+قاعده drop می‌کند و این کار مخفی‌انه گم می‌شود. اگر درخواست‌ها شروع شود fail شدن یا
+timeout دادن، دلیل واضح نمی‌شود مگر اینکه `iptables -S DOCKER-USER` را بپرسی.
+
+---
+
+## بکاپ شبانهٔ منطقی — ۱۴۰۵/۰۷/۰۶
+
+**اسکریپت `/www/backup/scripts/backup-daily.sh` روی LXC تعاونی زندگی می‌کند و در مخزن
+نیست** (مستند شده در بخش پایین‌تر؛ دیف کامل آن‌جا). ولی دو cron روی دو میزبان وجود دارند که
+باید پیش از first rebuild شناخته شوند:
+
+| میزبان | کران | دیتابیس‌ها | مقصد |
+|---|---|---|---|
+| **LXC 201** | `atlas` user، ساعت **۰۱:۰۰** | `etebar_db`، `bazaar_db` | `/opt/atlas-stack/backup/dumps` |
+| **VM `forge`** | `root`، ساعت **۰۲:۳۰** | `kalapix_db` (postgres داخل `/data`) | `/data/kalapix/backup/dumps` |
+
+**۱. زمان‌بندی عمداً **پیش** از `vzdump` ی پایهٔ میزبان است:**
+- LXC 201: cron ۰۱:۰۰ → vzdump ۰۲:۳۰ (پنجاه و نه دقیقه فاصله)
+- `forge` (روی pve1): cron ۰۲:۳۰ → vzdump ۰۳:۳۰ (هفتاد دقیقه فاصله)
+
+چرا مهم است: `vzdump` **crash-consistent** backup LXC/VM گرفتن است — ایجاد snapshot
+و بعد tar. `pg_dump -Fc` ی متوازی **logical** backup دیتابیس است. اگر dump منطقی **بعد
+از** `vzdump` انجام شود، هیچ نسخهٔ logical روی backup خارج نمی‌رود (snapshot در خودِ
+VM ماند). ترتیب: dump منطقی ۰۱/۰۲ → خودِ فایل روی diski مقصد → `vzdump` آن فایل را
+**off-host** برمی‌برد.
+
+**۲. `DUMP_DIR` روی `forge` عمداً `/data` است، نه `/`:**
+VM `forge` `/` دارای **۹۵٪** استفاده است (۸ گیگ فقط آزاد). dump `kalapix_db` ۴۰۰
+مگابایت+ است و retention ۱۴ نسخه است → ۶ گیگ+. فضا روی `/` برای retention **وجود ندارد**.
+`/data` دیسک جداست (`tank/shakhsi` روی Proxmox) و **۲۳۰ گیگ** آزاد دارد — تمام backup‌ها
+اینجا.
+
+**۳. متغیرهای اسکریپت:**
+اسکریپت `/www/backup/scripts/backup-postgres.sh` در مخزن (کامیت `42b2d7cd`) پارامتری است:
+- `CONTAINER`: اسم docker
+- `PGUSER`: کاربر postgres
+- `DATABASES`: لیست دیتابیس‌ها
+- `DUMP_DIR`: مقصد
+- `KEEP_DAYS`: retention روز (۱۴ روز)
+- `MIN_FREE_MB`: اگر فضا کمتر آن بود، اسکریپت بدون dump هشدار می‌دهد و خارج می‌شود
+
+دو cron بالا این اسکریپت را با پارامتر مختلف صدا می‌زنند:
+- LXC 201: `docker-compose.etebar-onprem.yml` ← `atlas-postgres-prod` و دو دیتابیس
+- `forge`: postgres خودِ VM، کاربر `atlas` (PostgreSQL کنار توی `/data/kalapix` مستقل)
+
+**این بخش فقط سرنام است — دیف و تأیید کامل اسکریپت بخش «بکاپ شبانه» بالاتر می‌آید.**
+
+---
+
 ## تأیید دستی پس از دیپلوی
 
 ```bash
