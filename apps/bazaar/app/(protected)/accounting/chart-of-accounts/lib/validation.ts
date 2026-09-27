@@ -8,7 +8,9 @@ const accountScalarFields = {
   // «رشتهٔ خالی نیست» را رد می‌کند، طول/الگو کار inferLevelFromCode/validateAccountCode است.
   code: z.string().trim().min(1, 'کد حساب الزامی است'),
   name: z.string().trim().min(1, 'نام حساب الزامی است'),
-  nature: z.enum(['DEBIT', 'CREDIT'], { message: 'ماهیت حساب را انتخاب کنید' }),
+  nature: z.enum(['NONE', 'DEBIT', 'CREDIT', 'STRICT_DEBIT', 'STRICT_CREDIT'], {
+    message: 'ماهیت حساب را انتخاب کنید',
+  }),
   parentId: z.string().trim().min(1).nullable().optional(),
   description: z.string().trim().max(500, 'توضیحات خیلی طولانی است').nullable().optional(),
   // فقط برای سطح معین معنا دارد (ت۶) — سرور برای سطوح دیگر نادیده می‌گیرد.
@@ -28,7 +30,7 @@ export type AccountFormValues = z.infer<typeof accountFormSchema>
 export const defaultAccountFormValues: AccountFormValues = {
   code: '',
   name: '',
-  nature: 'DEBIT',
+  nature: 'NONE',
   parentId: null,
   description: '',
   bindings: [],
