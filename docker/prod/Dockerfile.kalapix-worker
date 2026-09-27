@@ -23,11 +23,19 @@
 # The playwright npm package version (packages/core/scraper/package.json)
 # and the FROM tag below MUST match exactly — Playwright ties the npm
 # package to the browser binaries baked into its Docker image.
+#
+# رجیستری ایمیج پایه build-arg است، نه ثابت — همان الگوی docker/prod/Dockerfile،
+# Dockerfile.api و Dockerfile.static. لپ‌تاپ از nexus محلی (localhost:5001)
+# می‌کشد؛ روی هر ماشین دیگر (سرور تعاونی و غیره) باید override شود، وگرنه build
+# در همان خط اول FROM با connection refused می‌شکند. (توجه: این فقط دو مرحلهٔ
+# node:22-bookworm پایین را می‌گیرد — مرحلهٔ runner از mcr.microsoft.com/playwright
+# می‌آید که یک رجیستری دیگر است و همان الگوی برادرها را ندارد، پس پارامتری نشده.)
+ARG BASE_IMAGE_REGISTRY=localhost:5001
 ARG SERVICE_NAME=kalapix-worker
 ARG PRISMA_APP=kalapix
 
 # ── Stage 1: pruner (turbo prune to the real dependency closure) ──
-FROM localhost:5001/node:22-bookworm AS pruner
+FROM ${BASE_IMAGE_REGISTRY}/node:22-bookworm AS pruner
 ARG NPM_REGISTRY=https://registry.npmjs.org/
 ENV npm_config_registry=${NPM_REGISTRY}
 ARG SERVICE_NAME
@@ -37,7 +45,7 @@ COPY . .
 RUN turbo prune @atlas/${SERVICE_NAME} --docker
 
 # ── Stage 2: builder (install + build only the pruned closure) ────
-FROM localhost:5001/node:22-bookworm AS builder
+FROM ${BASE_IMAGE_REGISTRY}/node:22-bookworm AS builder
 ARG SERVICE_NAME
 ARG PRISMA_APP
 ARG NPM_REGISTRY=https://registry.npmjs.org/
