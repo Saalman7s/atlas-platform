@@ -85,6 +85,23 @@
   ثبت شده — [`accounting-suite.md`](../../features/accounting-suite.md) خط ۲۴۴ — ولی گام ۲
   هیچ منطقی برایش نمی‌نویسد.
 
+**ت۳۲. 🔴 لیترال `bigint` (`100n`) در کد این اپ ننویس — `BigInt(100)` بنویس.**
+**افزودهٔ `BZR-M5` ۱۴۰۵/۰۷/۰۸، بعد از اینکه کارت ۱۳ واقعاً به آن خورد.**
+
+`apps/bazaar/tsconfig.json` روی **`target: ES2017`** است و لیترال `bigint` از `ES2020` به
+بعد است، پس `100n` خطای **`TS2737`** می‌دهد. کارت ۱۳ همه‌جا `BigInt(100)` نوشت — رفتار
+زمان اجرا و تایپ **یکسان** است، فقط سینتکس فرق دارد.
+
+**چرا `target` را بالا نبردیم** (و این را به‌عنوان یک تصمیم آگاهانه بخوان، نه تنبلی):
+`ES2017` قرارداد **کل پلتفرم** است — `etebar`، `mizban` و `vakil-yar` هم دقیقاً همین را
+دارند (راستی‌آزمایی‌شده). بالابردنش فقط در `bazaar` یعنی یک واگرایی per-app در جایی که
+چهار اپ امروز هم‌شکل‌اند، و آن دقیقاً همان چیزی است که قاعدهٔ DRY پلتفرم علیه آن است.
+سودش هم فقط سینتکس است، نه قابلیت. → اگر روزی واقعاً لازم شد، یک تصمیم **پلتفرمی** است
+(هر چهار اپ با هم) و مال سعید، نه یک کارت داخل این فاز.
+
+⚠️ **کارت‌های ۱۵ · ۱۷ · ۱۸ · ۲۰ مستقیماً این را لمس می‌کنند** چون با مبلغ `BigInt` کار
+می‌کنند. اگر در متن کارتی `100n` دیدی، `BigInt(100)` بنویس و در گزارش بگو.
+
 **ت۱۹. تعادل سند (قاعدهٔ ۱ بخش ۴) دو لایه دارد و هر دو لازم است.** سند می‌گوید «چک در سطح دیتابیس/سرویس، نه فقط در UI»:
 - **سرویس:** جمع بدهکار و بستانکار داخل **همان تراکنش** محاسبه و مقایسه می‌شود؛ ناموازن → `422`.
 - **دیتابیس:** `JournalEntry` دو ستون `totalDebit`/`totalCredit` دارد و migration یک **`CHECK` خام SQL** روی `totalDebit = totalCredit` می‌گذارد. Prisma `CHECK` را بیان نمی‌کند، پس این خط با دست به فایل `migration.sql` اضافه می‌شود.
@@ -120,13 +137,13 @@
 | کارت | مسیرها (انحصاری) | agent | موج | وضعیت | کامیت |
 |---|---|---|---|---|---|
 | ۱۲ | `packages/core/database/prisma/bazaar/schema.prisma` · `packages/core/database/prisma/bazaar/migrations/20260928000000_accounting_journal_entries/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱ | ✅ | `bb0d5dab` |
-| ۱۳ | `apps/bazaar/lib/accounting/nature.ts` · `apps/bazaar/lib/accounting/journal/**` (شامل تست‌های vitest) | `impl-build` | ۲ | ⬜ | — |
+| ۱۳ | `apps/bazaar/lib/accounting/nature.ts` · `apps/bazaar/lib/accounting/journal/**` (شامل تست‌های vitest) | `impl-build` | ۲ | ✅ | `06e9c8d9` · `4fa6047a` |
 | ۱۴ | `apps/bazaar/app/api/cost-centers/**` · `apps/bazaar/app/(protected)/accounting/cost-centers/**` · ردیف «مراکز هزینه» در `apps/bazaar/config/menu.ts` | `impl-feature` | ۳ | ⬜ | — |
 | ۱۵ | `apps/bazaar/app/api/journal-entries/**` | `impl-build` | ۴ | ⬜ | — |
 | ۱۶ | `apps/bazaar/app/(protected)/accounting/journal-entries/page.tsx` · `.../types.ts` · `.../hooks/**` · `.../components/journal-entries-list.tsx` · `.../components/journal-entry-status-badge.tsx` · `.../[id]/page.tsx` · `.../[id]/components/**` · ردیف «اسناد حسابداری» در `apps/bazaar/config/menu.ts` | `impl-feature` | ۵ | ⬜ | — |
 | ۱۷ | `apps/bazaar/app/(protected)/accounting/journal-entries/new/**` · `.../[id]/edit/**` · `.../components/journal-entry-form.tsx` · `.../components/journal-line-grid.tsx` · `.../components/journal-entry-actions.tsx` · `.../lib/**` | `impl-build` | ۶ | ⬜ | — |
 | ۱۸ | `apps/bazaar/lib/store-settings.ts` · `apps/bazaar/app/(protected)/settings/**` · `apps/bazaar/app/api/settings/route.ts` · `.../journal-entries/components/subsidiary-display.tsx` | `impl-feature` | ۷ | ⬜ | — |
-| ۱۹ | `apps/bazaar/lib/accounting/types.ts` | `impl-chore` | ۲ | ⬜ | — |
+| ۱۹ | `apps/bazaar/lib/accounting/types.ts` | `impl-chore` | ۲ | ✅ | `e332e144` |
 | ۲۰ | `apps/bazaar/lib/accounting/default-coding/iran-standard.ts` · `apps/bazaar/app/(protected)/accounting/chart-of-accounts/**` | `impl-feature` | ۳ | ⬜ | — |
 
 **موج‌ها — چه چیزی موازی است و چه چیزی نیست:**
@@ -690,6 +707,14 @@ IRAN_STANDARD: 'الگوی رایج کدینگ حسابداری ایران'    �
 | **ارز، نرخ، تسعیر، جمع ارزی فوتر** | گامی که بخش ۲-۱۱ را می‌گیرد | ستون‌ها در کارت ۱۲ آمدند (ت۲۱) ولی هیچ منطقی ندارند و در UI نیستند. |
 | **دفتر روزنامه/کل/معین/تفصیلی و تراز ۲/۴/۶ ستونی** | گام گزارش‌ها | ایندکس‌های کارت ۱۲ (`[organizationId, bookSetId, entryDate]` و `[organizationId, bookSetId, accountId]`) دقیقاً برای همین کوئری‌ها گذاشته شدند. §۴-۱: گزارش یک **موجودیت** است نه یک صفحه — `ReportDefinition`، نه ۱۵۰ صفحهٔ دست‌نویس. |
 | **کارت Playwright (کارت اول فاز ۲۵)** | فاز ۲۵ | `bazaar/accounting-ledger` در دفتر پختگی **L2 local** است و تنها چیزی که L3 را می‌بندد یک تست پذیرش تکرارپذیر است. تست‌های پذیرش کلیکی این pack (کارت ۱۶/۱۷/۱۸) نامزدهای مستقیم آن کارت‌اند. |
+
+---
+
+## خرده‌کارهای باز — که فراموش می‌شوند
+
+| کار | مسیر | چرا الان انجام نشد |
+|---|---|---|
+| کامنت با **نام قدیمی** کدینگ | `apps/bazaar/lib/accounting/account-code.ts` خط ۱۷ — «نسخهٔ «استاندارد ایران» (تدبیر / سازمان حسابرسی)» | ت۱۵ نام را عوض کرد و کارت ۱۹ `types.ts` را بست، ولی این خط **بیرون مالکیت کارت ۱۹ و بیرون مالکیت کارت ۲۰** است. یک **کامنت** است نه منطق، پس چیزی نمی‌شکند — ولی اگر جا بماند نام کنارگذاشته‌شده در کد زنده می‌ماند. → یک کارت `impl-chore` یک‌خطی، هر وقت کارت دیگری به آن فایل خورد. |
 
 ---
 
