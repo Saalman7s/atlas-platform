@@ -121,6 +121,185 @@
 
 ---
 
-## کارت‌ها
+## کارت ۱۲ — اسکیما و migration: ماهیت پنج‌حالته، `CostCenter`، `JournalEntry`، `JournalLine`
 
-> شمارهٔ کارت‌ها در بخش بعدی این فایل نوشته می‌شود.
+**agent: `impl-build`** — چون این کارت تنها جایی است که **تلهٔ ۱۰** واقعاً هزینه می‌دهد: هر ستونی که این‌جا جا بیفتد بعد از ثبت اولین سند واقعی برگشت‌ناپذیر است، و migration باید هم یک enum موجود را گسترش بدهد هم یک `CHECK` خام SQL دستی بگذارد. اشتباهش گران است.
+
+**هدف:** همهٔ ستون‌های گام ۲ در **یک** migration، بدون هیچ منطقی. این کارت هیچ فایل TypeScript اپ را عوض نمی‌کند.
+
+**مسیرهای تحت مالکیت انحصاری:**
+- `packages/core/database/prisma/bazaar/schema.prisma`
+- `packages/core/database/prisma/bazaar/migrations/20260928000000_accounting_journal_entries/migration.sql`
+- `apps/bazaar/prisma/schema.prisma` (کپی ثانویه — طبق `AGENTS.md` باید sync بماند)
+
+**مرجع کپی (وجودشان راستی‌آزمایی شده):**
+- سبک مدل‌نویسی و کامنت‌های فارسیِ ارجاع‌دهنده به تصمیم: همان فایل، خط **۱۴۳۰ تا ۱۵۹۸** (بلوک گام ۱ — `AccountLevel`، `AccountNature`، `FiscalYearStatus`، `BookSet`، `FiscalYear`، `Account`، `SubsidiaryType`، `SubsidiaryAccount`، `AccountSubsidiaryBinding`). **عیناً همان سبک را ادامه بده**، بلوک تازه را زیرش بگذار.
+- نمونهٔ migration دست‌نویس کوچک: `packages/core/database/prisma/bazaar/migrations/20260926000100_accounting_chart_variant_is_string/migration.sql`.
+- آخرین migration موجود: `20260926000100_accounting_chart_variant_is_string` — پس مهر زمانی کارت تو بعد از آن است.
+
+**آنچه ساخته می‌شود:**
+
+۱. **`enum AccountNature` از دو مقدار به پنج می‌رسد** (ت۱۶): `NONE` · `DEBIT` · `CREDIT` · `STRICT_DEBIT` · `STRICT_CREDIT`. پیش‌فرض ستون `Account.nature` **`NONE`** می‌شود (امروز پیش‌فرض ندارد و اجباری است — `@default(NONE)` اضافه کن). مقادیر موجود `DEBIT`/`CREDIT` دست‌نخورده باقی می‌مانند.
+
+۲. **`model CostCenter`** (ت۱۴ + ت۲۴): `id` · `organizationId` (+ رابطه) · `code` · `name` · `parentId`/`parent`/`children` (self-relation — مرکز هزینه در عمل درختی است: «تولید ← خط ۱») · `isActive Boolean @default(true)` · `description String?` · `createdAt`/`updatedAt` · `@@unique([organizationId, code])` · `@@index([organizationId])` · `@@index([parentId])`. 🔴 **بدون `bookSetId`** — ت۲۴.
+
+۳. **`enum JournalEntryStatus`** (ت۲۹): `DRAFT` · `REVIEWED` · `APPROVED` · `FINALIZED`.
+
+۴. **`model JournalEntry`**: `id` · `organizationId` (+ رابطه) · `bookSetId` (+ رابطه) · `fiscalYearId` (+ رابطه) · `number String` · `referenceNumber String?` (عطف، ت۲۸) · `entryDate DateTime` · `description String` · `status JournalEntryStatus @default(DRAFT)` · `totalDebit BigInt @default(0)` · `totalCredit BigInt @default(0)` (ت۱۸ + ت۱۹) · `sourceModule String @default("MANUAL")` · `sourceRefId String?` · `postingRuleKey String?` (ت۲۲) · `reversalOfId String?` + self-relation `reversalOf`/`reversedBy` (ت۲۳) · `createdById` (+ رابطه به `User`) · `finalizedAt DateTime?` · `createdAt`/`updatedAt` · `lines JournalLine[]`.
+   یکتایی: `@@unique([bookSetId, fiscalYearId, number])` و `@@unique([bookSetId, fiscalYearId, referenceNumber])` (ت۲۸).
+   ایندکس: `@@index([organizationId, bookSetId])` · `@@index([fiscalYearId])` · `@@index([organizationId, bookSetId, entryDate])` (کوئری دفتر روزنامه) · `@@index([status])`.
+
+۵. **`model JournalLine`**: `id` · `journalEntryId` (+ رابطه، `onDelete: Cascade`) · `organizationId` · `bookSetId` (**هر دو، ت۲۵**) · `lineNumber Int` · `accountId` (+ رابطه به `Account`) · `costCenterId String?` (+ رابطه، **ت۱۴**) · `debit BigInt @default(0)` · `credit BigInt @default(0)` (ت۱۸) · `description String?` · `currencyCode String?` · `exchangeRate Decimal? @db.Decimal(20, 6)` · `foreignAmount Decimal? @db.Decimal(20, 4)` (ت۲۱) · `createdAt` · `subsidiaries JournalLineSubsidiary[]`.
+   یکتایی: `@@unique([journalEntryId, lineNumber])`.
+   ایندکس: `@@index([organizationId, bookSetId, accountId])` (کوئری دفتر معین) · `@@index([costCenterId])` · `@@index([journalEntryId])`.
+
+۶. **`model JournalLineSubsidiary`** (ت۲۰): `id` · `journalLineId` (+ رابطه، `onDelete: Cascade`) · `subsidiaryTypeId` (+ رابطه) · `subsidiaryAccountId` (+ رابطه) · `@@unique([journalLineId, subsidiaryTypeId])` · `@@index([subsidiaryAccountId])`.
+   ⚠️ `SubsidiaryAccount` و `SubsidiaryType` هر دو **موجودند** (خط ۱۵۴۳ و ۱۵۶۴ همان فایل) — نساز، فقط رابطهٔ معکوس به آن‌ها اضافه کن.
+
+۷. **`Organization.showCostCenterAsSubsidiary Boolean @default(false)`** (ت۲۷ / ت۱۴-ب). کنار `featureAccounting` (خط ۱۹۷) و `chartVariant` (خط ۲۰۵) بگذارش تا در یک نگاه پیدا باشد.
+
+۸. **`CHECK` دستی در `migration.sql`** (ت۱۹) — Prisma این را تولید نمی‌کند، خودت به انتهای فایل اضافه کن:
+   ```sql
+   ALTER TABLE "JournalEntry"
+     ADD CONSTRAINT "JournalEntry_balanced_check" CHECK ("totalDebit" = "totalCredit");
+   ```
+   و یک `CHECK` دوم که «هر ردیف فقط یک طرف دارد» را در سطح دیتابیس تضمین کند:
+   ```sql
+   ALTER TABLE "JournalLine"
+     ADD CONSTRAINT "JournalLine_one_side_check"
+     CHECK ("debit" >= 0 AND "credit" >= 0 AND ("debit" = 0 OR "credit" = 0));
+   ```
+
+**مهم — چیزهایی که اشتباه جواب داده می‌شوند:**
+
+۱. 🔴 **`Account` `bookSetId` نمی‌گیرد و `CostCenter` هم نمی‌گیرد** (ت۱ و ت۲۴). اگر وسوسه شدی «برای تقارن» اضافه کنی، نکن — ابزار تبدیل بین دفاتر (گام ۷) را از روز اول بی‌معنا می‌کند.
+۲. 🔴 **هیچ ستون یا منطقی برای بستن دوره اضافه نمی‌شود** (ت۱۰). `FiscalYear.status`/`closedAt` امروز هیچ مسیر نوشتنی ندارند و **همین‌طور می‌مانند**. این کارت `FiscalYear` را فقط به‌عنوان مقصد یک foreign key لمس می‌کند (رابطهٔ معکوس `journalEntries JournalEntry[]`).
+۳. **`pnpm --filter` داخل کانتینر کار نمی‌کند.** generate و migrate با صدا زدن مستقیم باینری (بند ۱ «محیط اجرا» در `PACK.md`):
+   ```bash
+   docker exec atlas-bazaar-dev bash -c "cd /app/packages/core/database && \
+     /app/node_modules/.bin/prisma migrate dev --config prisma.config.bazaar.ts \
+     --name accounting_journal_entries"
+   ```
+۴. **پیوست (attachment) ستون نمی‌گیرد** (ت۲۸، بند پایانی) — رفته به «حمل به گام‌های بعد».
+۵. **`apps/bazaar/prisma/schema.prisma` را هم sync کن** — قاعدهٔ `AGENTS.md`. فراموش‌کردنش تا اولین `prisma studio` دیده نمی‌شود.
+
+**تست پذیرش — مرحله‌ای، روی هاست + کانتینر:**
+
+| # | گام | شرط قبولی **مشاهده‌پذیر** | کجا |
+|---|---|---|---|
+| ۱ | `prisma migrate status --config prisma.config.bazaar.ts` | `Database schema is up to date!` و تعداد migration **۳۲** (امروز ۳۱ است) | کانتینر |
+| ۲ | `SELECT unnest(enum_range(NULL::"AccountNature"));` | دقیقاً پنج ردیف: `NONE, DEBIT, CREDIT, STRICT_DEBIT, STRICT_CREDIT` | `psql` |
+| ۳ | `SELECT count(*) FROM "Account" WHERE nature IN ('DEBIT','CREDIT');` | **۳۶۴+** — یعنی هیچ ردیف موجودی گم نشده و migration داده را نسوزانده | `psql` |
+| ۴ | `\d "JournalLine"` | ستون‌های `organizationId`, `bookSetId`, `costCenterId`, `currencyCode`, `exchangeRate`, `foreignAmount` هر شش هست؛ `debit`/`credit` از نوع `bigint` | `psql` |
+| ۵ | `INSERT INTO "JournalEntry" (... "totalDebit"=100, "totalCredit"=50 ...)` | **رد می‌شود** با `violates check constraint "JournalEntry_balanced_check"` | `psql` |
+| ۶ | `INSERT INTO "JournalLine" (... debit=100, credit=100 ...)` | **رد می‌شود** با `JournalLine_one_side_check` | `psql` |
+| ۷ | `SELECT "showCostCenterAsSubsidiary" FROM "Organization" WHERE id='80727180-0da7-48c8-bcf6-b1e34a90a013';` | `f` | `psql` |
+| ۸ | `cd apps/bazaar && npx tsc --noEmit` | صفر خطا (کلاینت تازه تولید شده و `$Enums.AccountNature` پنج‌مقداری است) | هاست |
+
+⚠️ ردیف‌های ۵ و ۶ **عمداً** دادهٔ آشغال درست می‌کنند تا رد شوند — چون رد می‌شوند چیزی در دیتابیس نمی‌ماند. اگر **قبول** شدند، کارت رد است.
+🔴 **هیچ ردیف موجودی پاک نمی‌شود.** بند ۱ «محیط اجرا» بالا.
+
+**دامنهٔ کامیت:** فقط سه مسیر بالا. پیام: `feat(bazaar): اسکیمای سند حسابداری — ماهیت پنج‌حالته، مرکز هزینه، JournalEntry/JournalLine`
+
+---
+
+## کارت ۱۳ — منطق خالص گام ۲: شدت ماهیت، تعادل، گذار وضعیت، شماره‌گذاری
+
+**agent: `impl-build`** — منطق الگوریتمی خالص با تست، و **منبع واحد** چیزی که سه کارت دیگر مصرفش می‌کنند. اگر شدت ماهیت این‌جا غلط مشتق شود، کارت ۱۵ و ۱۷ و ۲۰ هر سه غلط می‌شوند.
+
+**هدف:** همهٔ قضاوت‌های گام ۲ به‌صورت **تابع خالص با تست vitest**، بدون هیچ لمس دیتابیس و بدون هیچ import از `next/*`.
+
+**مسیرهای تحت مالکیت انحصاری:**
+- `apps/bazaar/lib/accounting/nature.ts` (+ `nature.test.ts`)
+- `apps/bazaar/lib/accounting/journal/**` (همهٔ فایل‌ها و تست‌ها)
+
+**مرجع کپی (وجودشان راستی‌آزمایی شده):**
+- سبک «تابع خالص + تست کنارش»: `apps/bazaar/lib/accounting/account-code.ts` و `account-code.test.ts` (کارت ۲ گام ۱).
+- الگوی «تایپ enum از Prisma بگیر ولی در زمان اجرا هیچ‌چیز از کلاینت import نکن»: `apps/bazaar/lib/accounting/types.ts` خط ۸ (`import type { $Enums } from '@prisma/bazaar-client'`) — و ریشه‌اش `apps/bazaar/lib/costing/expense-stage.ts`. 🔴 **همین الگو را استفاده کن**، وگرنه تست vitest کلاینت Prisma را بار می‌کند.
+- الگوی تابع خالصی که یک route مصرفش می‌کند: `apps/bazaar/app/(protected)/accounting/fiscal-year/lib/overlap.ts` + مصرفش در `apps/bazaar/app/api/fiscal-years/route.ts` (خط ۷۳).
+
+**آنچه ساخته می‌شود:**
+
+**`nature.ts`** (ت۱۶):
+- `ACCOUNT_NATURE_LABELS: Record<AccountNature, string>` — `NONE: 'بدون کنترل'` · `DEBIT: 'بدهکار'` · `CREDIT: 'بستانکار'` · `STRICT_DEBIT: 'اکیداً بدهکار'` · `STRICT_CREDIT: 'اکیداً بستانکار'`.
+- `natureSeverity(nature): 'NONE' | 'WARN' | 'BLOCK'`.
+- `natureDirection(nature): 'DEBIT' | 'CREDIT' | null`.
+- `checkBalanceAgainstNature({ nature, balance }): { ok: true } | { ok: false; severity: 'WARN'|'BLOCK'; message: string }` — `balance` عدد علامت‌دار (مثبت = بدهکار). مانده‌ی **صفر** همیشه `ok`.
+
+**`journal/`** (فایل‌بندی پیشنهادی، اگر بهترش کردی بگو):
+- `balance.ts` — `computeEntryTotals(lines): { totalDebit: bigint; totalCredit: bigint }` · `validateEntryBalance(lines): { ok } | { ok: false; message }`. قواعد: دست‌کم **دو** ردیف · هر ردیف دقیقاً یک طرف ناصفر · هیچ ردیفی هر دو طرف صفر نباشد · جمع‌ها برابر · جمع ناصفر (سند صفر-صفر متوازن است ولی بی‌معنا → رد).
+- `status.ts` — `JOURNAL_ENTRY_STATUS_LABELS` (پیش‌نویس/بررسی‌شده/تأییدشده/قطعی‌شده) · `canTransition(from, to): boolean` (ت۲۹) · `isEditable(status): boolean` (فقط `DRAFT`, `REVIEWED`, `APPROVED`) · `isDeletable(status): boolean` (فقط `DRAFT`، ت۳۰).
+- `numbering.ts` — `nextEntryNumber(existingNumbers: string[]): string` (ت۲۸: بیشینه + ۱، نه `count+1`؛ رشته‌های غیرعددی نادیده گرفته می‌شوند نه اینکه خطا بدهند).
+- `reversal.ts` — `buildReversalLines(lines)`: بدهکار و بستانکار هر ردیف جابه‌جا می‌شوند، `accountId`/`costCenterId`/تفصیلی‌ها/ارز عیناً منتقل می‌شوند، `lineNumber` بازشماری می‌شود. تابع خالص است و هیچ `id` ای تولید نمی‌کند.
+
+**مهم:**
+
+۱. 🔴 **`natureSeverity` تنها جای این منطق است.** هیچ کارت دیگری اجازه ندارد `if (nature === 'STRICT_DEBIT')` بنویسد. اگر در بازبینی چنین خطی پیدا شد، کارت رد است.
+۲. **اعداد `bigint` اند نه `number`** (ت۱۸). در تست‌ها `100n` بنویس. مقایسهٔ `bigint` با `number` در TS خطای کامپایل می‌دهد — همین خوب است، بگذار بدهد.
+۳. **هیچ متن خطایی انگلیسی نیست.** پیام‌ها همان چیزی‌اند که کاربر می‌بیند: «سند متوازن نیست: بدهکار ۱۲۰٬۰۰۰ در برابر بستانکار ۱۰۰٬۰۰۰».
+۴. **هیچ import از `@/lib/db` یا `next/*`.** اگر لازم شد، مرز را اشتباه کشیده‌ای.
+
+**تست پذیرش — مرحله‌ای، روی هاست:**
+
+| # | گام | شرط قبولی **مشاهده‌پذیر** |
+|---|---|---|
+| ۱ | `cd apps/bazaar && npx vitest run lib/accounting/nature.test.ts` | سبز؛ دست‌کم ۵ کیس: هر پنج مقدار enum به شدت درست نگاشت می‌شوند |
+| ۲ | `npx vitest run lib/accounting/journal/` | سبز؛ دست‌کم ۱۵ کیس |
+| ۳ | تست منفی مشخص: سند با یک ردیف | `validateEntryBalance` **رد** می‌کند |
+| ۴ | تست منفی مشخص: ردیفی با `debit=100n, credit=100n` | **رد** می‌شود |
+| ۵ | تست منفی مشخص: `canTransition('FINALIZED', 'APPROVED')` | `false` |
+| ۶ | تست مشخص: `nextEntryNumber(['1','2','10'])` | `'11'` — **نه `'4'`** (این دقیقاً همان باگی است که `count+1` می‌دهد) |
+| ۷ | `npx tsc --noEmit` | صفر خطا |
+
+**دامنهٔ کامیت:** فقط دو مسیر بالا. پیام: `feat(bazaar): منطق خالص سند حسابداری — شدت ماهیت، تعادل، گذار وضعیت، شماره‌گذاری`
+
+---
+
+## کارت ۱۴ — مراکز هزینه: API و صفحهٔ CRUD
+
+**agent: `impl-feature`** — CRUD متعارف که الگویش سه بار در همین اپ زنده است (دفاتر، دورهٔ مالی، سرفصل‌ها). هیچ قضاوت تازه‌ای ندارد جز درختی‌بودن، که آن هم تابعش موجود است.
+
+**هدف:** `/accounting/cost-centers` از «به‌زودی» به CRUD واقعی تبدیل شود، تا کارت ۱۵ بتواند `costCenterId` را اعتبارسنجی کند.
+
+**مسیرهای تحت مالکیت انحصاری:**
+- `apps/bazaar/app/api/cost-centers/**`
+- `apps/bazaar/app/(protected)/accounting/cost-centers/**`
+- **فقط خط ۶۶** `apps/bazaar/config/menu.ts` (برداشتن `comingSoon: true, expectedSprint: '۲۴'` از ردیف «مراکز هزینه»)
+
+**مرجع کپی (وجودشان راستی‌آزمایی شده) — ترجیح به ترتیب:**
+- **route:** `apps/bazaar/app/api/fiscal-years/route.ts` (همان ساختار `requireSession` → `requireOrgId` → `requireAdmin` → zod → `P2002`). ⚠️ **ولی `requireBookSetId` را کپی نکن** — مرکز هزینه دادهٔ پایه است و دفتر نمی‌گیرد (ت۲۴). فقط `requireOrgId`.
+- **صفحه و کامپوننت‌ها:** `apps/bazaar/app/(protected)/accounting/books/` (`page.tsx` · `components/book-set-list.tsx` · `components/book-set-form-sheet.tsx` · `hooks/use-book-sets.ts` · `lib/validation.ts` · `types.ts`) — نزدیک‌ترین معادل: CRUD ساده با sheet.
+- **نمای درختی:** `apps/bazaar/lib/accounting/tree.ts` — `buildAccountTree` و `getDescendantIds` هر دو **generic** اند روی `{ id, parentId }` (خط ۳۰ و ۶۸، راستی‌آزمایی‌شده) و روی `CostCenter` هم کار می‌کنند. **دوباره ننویسش.**
+- **صفحهٔ فعلی که جایگزین می‌شود:** `apps/bazaar/app/(protected)/accounting/cost-centers/page.tsx` + `components/cost-centers-table.tsx` (امروز `ComingSoon` + `sampleCostCenters`).
+
+**مهم:**
+
+۱. 🔴 **`sampleCostCenters` از `@/lib/sample-data` حذف نمی‌شود** — ت۹ گام ۱. صفحه دیگر مصرفش نمی‌کند، ولی **فایل `lib/sample-data/index.ts` مال هیچ کارتی نیست و لمس نمی‌شود**. فقط import را از صفحهٔ خودت بردار.
+۲. **گارد حذف:** مرکز هزینه‌ای که ردیف سند دارد حذف نمی‌شود → `409`. در گام ۲ چون هنوز سندی نیست عملاً هرگز نمی‌افتد، ولی بنویسش — بعداً نوشتنش یعنی یک مرکز هزینهٔ حذف‌شده با ردیف‌های یتیم. الگوی گارد: `apps/bazaar/app/(protected)/accounting/chart-of-accounts/lib/account-guards.ts`.
+۳. **`code` با ارقام لاتین ذخیره می‌شود** (ت۴ گام ۱). ورودی فارسی در مرز API نرمال می‌شود — `normalizeAccountCode` از `apps/bazaar/lib/accounting/account-code.ts` (خط ۴۴) دقیقاً همین کار را می‌کند و `-` را هم نگه می‌دارد. **از `normalizeBarcode` استفاده نکن.**
+۴. **مرکز هزینهٔ درختی، عمق آزاد** — برخلاف `Account` (ت۵) این‌جا هیچ سطح نام‌داری نیست و `level` هم نیست.
+
+**تست پذیرش — مرحله‌ای؛ API با `curl` روی هاست، UI در مرورگر:**
+
+> ورود با `admin@sample.local` (سازمان `80727180-0da7-48c8-bcf6-b1e34a90a013`). روش گرفتن کوکی: [`DEV_LOGINS.md`](../../DEV_LOGINS.md) بخش «اثبات ورود با `curl`».
+
+| # | گام | شرط قبولی **مشاهده‌پذیر** |
+|---|---|---|
+| ۱ | `POST /api/cost-centers` با `{code:'100', name:'اداری'}` | `201` + بدنه شامل `id` |
+| ۲ | `POST` دوباره با همان `code` | `409` و پیام فارسی — نه `500` |
+| ۳ | `POST` با `{code:'۱۰۱', name:'تولید'}` (ارقام فارسی) | `201`، و `psql` نشان بدهد `code = '101'` با ارقام **لاتین** |
+| ۴ | `POST` با `{code:'110', name:'خط ۱', parentId:<id تولید>}` | `201` |
+| ۵ | `GET /api/cost-centers` | هر سه ردیف، و «خط ۱» با `depth: 1` زیر «تولید» |
+| ۶ | همان `GET` با کوکی `op-test@bazaar.local` | **`403`** |
+| ۷ | همان `GET` با کوکی `faezeh@aaween.local` (سازمان آوین) | **صفر ردیف** — مرز تنانت واقعی است، نه endpoint مرده |
+| ۸ | `DELETE` روی «تولید» که فرزند دارد | `409` با پیام فارسی |
+| ۹ | صفحهٔ `/accounting/cost-centers` در مرورگر | جدول با سه ردیف و تورفتگی درختی؛ **هیچ overlay «به‌زودی»** |
+| ۱۰ | سایدبار | ردیف «مراکز هزینه» بدون نشان «به‌زودی» |
+| ۱۱ | `npx tsc --noEmit` | صفر خطا |
+
+⚠️ ردیف ۷ **شاهد تقابلی** است و حذف نمی‌شود — گام ۱ سه بار یاد گرفت که «فهرست خالی» به‌تنهایی می‌تواند یعنی endpoint خراب است، نه فیلتر درست.
+🔴 **دادهٔ تستی که ساختی را پاک نکن** — سه مرکز هزینه در سازمان نمونه دقیقاً همان چیزی است که کارت ۱۵ و ۱۷ لازم دارند. در گزارشت با `id` بنویسشان.
+
+**دامنهٔ کامیت:** سه مسیر بالا. پیام: `feat(bazaar): مراکز هزینه — API و صفحهٔ CRUD درختی`
+
+---
