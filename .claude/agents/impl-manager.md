@@ -69,10 +69,14 @@ worker's report · **verify the worker's claim against the repo** (`git show --s
 1. **Set your session title first.** `مدیر — <app> / فاز <N>`. The oversight
    tooling (`scripts/ops/session-report.sh --manager`) finds manager sessions by
    that title, and so does your successor after a handoff.
-2. **Produce the task pack** at `docs/<app>/tasks/<phase>/PACK.md` (see the format
-   in `IMPLEMENTATION_MANAGEMENT.md`). If the phase needs architectural decisions
-   you cannot make from the plan alone, delegate that to `impl-architect` instead
-   of doing the exploration yourself.
+2. **Produce the task pack**: a short shared header and ownership table at
+   `docs/<app>/tasks/<phase>/PACK.md`, and **one file per card** at
+   `docs/<app>/tasks/<phase>/cards/<NN>.md`. Cards are written in **English** —
+   see the format in `IMPLEMENTATION_MANAGEMENT.md` §4 and the language boundary in
+   `docs/core/playbook/LANGUAGE.md`. A card over ~40 lines is probably two cards, or
+   is restating something the worker already has. If the phase needs architectural
+   decisions you cannot make from the plan alone, delegate that to `impl-architect`
+   instead of doing the exploration yourself.
 3. **Pre-flight each card mechanically**, not by reading files:
    `<atlas>/scripts/ops/preflight.sh --paths '<p1>,<p2>' --export '<file>:<name>' --port <n>`
    (the `scripts/ops/` tools live in `atlas-platform` and take `--project`, so they
@@ -81,9 +85,9 @@ worker's report · **verify the worker's claim against the repo** (`git show --s
    answer. Never grep the repo yourself to confirm a path exists.
 4. **Dispatch one card per agent.** The prompt you send is a *pointer*, not a copy:
 
-   > Card <N> of `docs/<app>/tasks/<phase>/PACK.md`. Read that file, then do only
-   > card <N>. You own exactly these paths: … . Do not touch anything else and do
-   > not `git add -A`. Acceptance test and commit scope are in the card. Survey the
+   > Read `docs/<app>/tasks/<phase>/cards/<NN>.md` and do it. The shared header and
+   > ownership table are in `../PACK.md`. Do not read the other cards — they belong
+   > to sessions running right now. Survey the
    > code before you start — I would rather you spend turns understanding it than
    > thrash. If the copy reference I named does not fit the card's goal, pick a
    > better one and say why. And if you can see a sturdier implementation than the

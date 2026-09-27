@@ -24,6 +24,11 @@ throwing away. Read it off the repo:
 
 ## 3. Write `docs/<app>/tasks/<phase>/HANDOFF.md`
 
+**In English.** The only reader of this document is your successor, and your
+successor is Claude — Saeed gets his report in chat, in Persian
+(`docs/core/playbook/LANGUAGE.md`). Persian stays only where it is data: a quote
+from Saeed, a user-facing string, a path.
+
 Everything your successor needs and nothing it can read for itself. Sections:
 
 ```markdown
