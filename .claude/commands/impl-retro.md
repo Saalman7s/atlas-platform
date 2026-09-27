@@ -40,6 +40,8 @@ point at it.
 | The new-app process itself | `docs/core/playbook/NEW_APP.md` |
 | Manager/worker protocol, dispatch, context budget, the roster | `docs/core/ops/IMPLEMENTATION_MANAGEMENT.md` |
 | Token cost, measured | `docs/core/ops/TOKEN_ECONOMY.md` |
+| Which language a document is written in; a document with two audiences | `docs/core/playbook/LANGUAGE.md` |
+| The task-pack or card format itself | `docs/core/ops/IMPLEMENTATION_MANAGEMENT.md` §4 — and re-measure with `./scripts/ops/pack-measure.sh` before claiming it is tighter |
 | Watching sessions, operators, reporting | `docs/core/ops/SESSION_OVERSIGHT.md` · `AGENT_FARM.md` |
 | Which app now has a module at which layer; something that is ready for core | the ledger — `./scripts/ops/ledger.sh add …` (§5 below), never a hand-edited table |
 | A repeated check or query | a script in `scripts/ops/`, with a row in `scripts/README.md` |
