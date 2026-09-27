@@ -241,3 +241,37 @@ tcpdump -i eth0 -nn -e
 ## یادداشت
 
 مستندسازی و اسکریپت‌های زیرساخت این پروژه (`atlas-platform`) عمداً از مخزن جدای «مسجد هوشمند» (که فقط کلاستر Proxmox فیزیکی خودِ مسجد را پوشش می‌دهد) جدا نگه داشته می‌شوند — این دو ماهیتاً پروژهٔ متفاوتی‌اند.
+
+## تغییرات اخیر: LXC 201 — جدای‌سازی داده (کارت ۲۷، ۱۴۰۵/۰۷/۰۶)
+
+**چهار تغییر خارج‌مخزن** که با بازسازی LXC برمی‌گردند (نیاز به دوباره کردن هر بار):
+
+| کجا | تغییر |
+|---|---|
+| `pve1` `/etc/pve/storage.cfg` | storage ی `tavoni-data` — `zfspool` روی `tank/tavoni`، content `rootdir` |
+| LXC 201 config | `mp0: tavoni-data:subvol-201-disk-0,mp=/mnt/hdd,backup=1,size=20G` |
+| LXC 201 `/opt/atlas-stack/docker-compose.yml` | سرویس `minio`: از والیوم `minio_prod_data:/data` به bind ی `/mnt/hdd/minio:/data` |
+| crontab ی `atlas` در LXC | `DUMP_DIR=/mnt/hdd/backup/dumps` |
+
+بکاپ فایل compose: `docker-compose.yml.bak-20260928_011453-card27`
+
+### چرا؟ (داخل این چهار ردیف چه فرار از ریسک است)
+
+- **نقشهٔ دیسک میزبان Proxmox:**
+  - `sda` — TOSHIBA ۱۱۹G (SSD) = استخرِ `rpool` — سریع، برای کانتینرها و دیتابیس
+  - `sdb` — WDC ۹۳۱G (HDD) = استخرِ `tank` — آهسته، برای بکاپ و دادهٔ حجمی
+  - `sdc` — TOSHIBA (مسیر: `/mnt/backup-ext`، exfat) = هارد اکسترنال **شخصی سعید** — **جدا
+    خواهد شد** ⚠️ روی دوام سرویس تکیه نکن
+
+- **قاعدهٔ سعید (۱۴۰۵/۰۷/۰۶):** SSD فقط برای کانتینرها و دیتابیسِ زنده (etebar_db
+  مثلاً)؛ **بکاپ و MinIO و هر چیز حجمی روی HDD.** دو مقصد فیزیکی = دو ریسک جدا.
+
+- **بُرد تاب‌آوری:** پیش از این، دادهٔ زنده و بکاپش هر دو روی `rpool` (SSD) بودند —
+  شکست یک دیسک هر دو نسخه را می‌برد. الان دادهٔ زنده روی `rpool` و بکاپش روی `tank`
+  است، پس یک SSD خراب **فقط** etebar_db را برای ۲۴ ساعتی قطع می‌کند؛ restore از HDD
+  کار می‌کند.
+
+- **LXC بی‌امتیاز است** (`unprivileged: 1`) — user `root` درون کانتینر واقعی `root`
+  نیست. هر mount point از بایرون باید از نوع storage Proxmox باشد (اینجا `tavoni-data`)
+  تا Proxmox **خودش** UID را تبدیل کند. اگر bind mount خام دستی (`-o bind`) باشد،
+  UID shift مالکیت را خراب می‌کند و MinIO نمی‌شود بالا رفت.
