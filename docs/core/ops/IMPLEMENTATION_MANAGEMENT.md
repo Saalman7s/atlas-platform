@@ -265,7 +265,7 @@ bazaar هم‌اندازهٔ یک کارت اسکیما توکن خورد (۱۴�
 > [`scripts/ops/pack-measure.sh`](../../../scripts/ops/pack-measure.sh) روی pack های
 > واقعی: کارت‌ها به ۴۸ (smart-org)، ۷۹ (bazaar) و ۱۵۰ (kalapix) خط رسیده بودند، و
 > هر کارگر **کل** pack را می‌خواند تا **یک** کارت را اجرا کند. اعداد قبل/بعد و
-> روش بازتولیدشان در [`TOKEN_ECONOMY.md`](./TOKEN_ECONOMY.md) §۷.
+> روش بازتولیدشان در [`TOKEN_ECONOMY.md`](./TOKEN_ECONOMY.md) §۷-۱.
 
 ### ۴-۰. دو قاعده که بقیهٔ این بخش از آن‌ها درمی‌آید
 
