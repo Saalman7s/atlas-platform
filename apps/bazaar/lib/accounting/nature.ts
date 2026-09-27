@@ -79,10 +79,10 @@ export function checkBalanceAgainstNature(params: { nature: AccountNature; balan
   const direction = natureDirection(nature)
   if (direction === null) return { ok: true }
 
-  const isZero = typeof balance === 'bigint' ? balance === 0n : balance === 0
+  const isZero = typeof balance === 'bigint' ? balance === BigInt(0) : balance === 0
   if (isZero) return { ok: true }
 
-  const isDebitBalance = typeof balance === 'bigint' ? balance > 0n : balance > 0
+  const isDebitBalance = typeof balance === 'bigint' ? balance > BigInt(0) : balance > 0
   const actualDirection: NatureDirection = isDebitBalance ? 'DEBIT' : 'CREDIT'
   if (actualDirection === direction) return { ok: true }
 

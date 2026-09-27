@@ -52,21 +52,21 @@ describe('ACCOUNT_NATURE_LABELS', () => {
 
 describe('checkBalanceAgainstNature', () => {
   it('مانده صفر همیشه ok است، حتی برای ماهیت اکید', () => {
-    expect(checkBalanceAgainstNature({ nature: 'STRICT_DEBIT', balance: 0n })).toEqual({ ok: true })
+    expect(checkBalanceAgainstNature({ nature: 'STRICT_DEBIT', balance: BigInt(0) })).toEqual({ ok: true })
     expect(checkBalanceAgainstNature({ nature: 'STRICT_CREDIT', balance: 0 })).toEqual({ ok: true })
   })
 
   it('NONE هیچ‌وقت رد نمی‌کند', () => {
-    expect(checkBalanceAgainstNature({ nature: 'NONE', balance: -500n })).toEqual({ ok: true })
-    expect(checkBalanceAgainstNature({ nature: 'NONE', balance: 500n })).toEqual({ ok: true })
+    expect(checkBalanceAgainstNature({ nature: 'NONE', balance: -BigInt(500) })).toEqual({ ok: true })
+    expect(checkBalanceAgainstNature({ nature: 'NONE', balance: BigInt(500) })).toEqual({ ok: true })
   })
 
   it('DEBIT با مانده‌ی بدهکار ok است', () => {
-    expect(checkBalanceAgainstNature({ nature: 'DEBIT', balance: 100n })).toEqual({ ok: true })
+    expect(checkBalanceAgainstNature({ nature: 'DEBIT', balance: BigInt(100) })).toEqual({ ok: true })
   })
 
   it('DEBIT با مانده‌ی بستانکار WARN می‌دهد', () => {
-    const result = checkBalanceAgainstNature({ nature: 'DEBIT', balance: -100n })
+    const result = checkBalanceAgainstNature({ nature: 'DEBIT', balance: -BigInt(100) })
     expect(result.ok).toBe(false)
     if (!result.ok) {
       expect(result.severity).toBe('WARN')
@@ -75,7 +75,7 @@ describe('checkBalanceAgainstNature', () => {
   })
 
   it('STRICT_DEBIT با مانده‌ی بستانکار BLOCK می‌دهد', () => {
-    const result = checkBalanceAgainstNature({ nature: 'STRICT_DEBIT', balance: -100n })
+    const result = checkBalanceAgainstNature({ nature: 'STRICT_DEBIT', balance: -BigInt(100) })
     expect(result.ok).toBe(false)
     if (!result.ok) {
       expect(result.severity).toBe('BLOCK')
@@ -83,7 +83,7 @@ describe('checkBalanceAgainstNature', () => {
   })
 
   it('STRICT_CREDIT با مانده‌ی بدهکار BLOCK می‌دهد', () => {
-    const result = checkBalanceAgainstNature({ nature: 'STRICT_CREDIT', balance: 100n })
+    const result = checkBalanceAgainstNature({ nature: 'STRICT_CREDIT', balance: BigInt(100) })
     expect(result.ok).toBe(false)
     if (!result.ok) {
       expect(result.severity).toBe('BLOCK')
@@ -91,6 +91,6 @@ describe('checkBalanceAgainstNature', () => {
   })
 
   it('CREDIT با مانده‌ی بستانکار ok است', () => {
-    expect(checkBalanceAgainstNature({ nature: 'CREDIT', balance: -100n })).toEqual({ ok: true })
+    expect(checkBalanceAgainstNature({ nature: 'CREDIT', balance: -BigInt(100) })).toEqual({ ok: true })
   })
 })
