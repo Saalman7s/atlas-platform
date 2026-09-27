@@ -135,7 +135,7 @@
 | محیط | آدرس | وضعیت |
 |---|---|---|
 | dev | `localhost:3007` (کانتینر `atlas-bazaar-dev`) | فعال |
-| production | `10.0.1.1:3007` — SSH: `etebar-tavonigas` (`server01-tavonigas`) | فعال — [`deployment/ONPREM.md`](./deployment/ONPREM.md) |
+| production | `192.168.100.70:3007` — SSH: `etebar-tavonigas` (LXC 201 `tavoni`) | فعال — [`deployment/ONPREM.md`](./deployment/ONPREM.md) |
 
 > ⚠️ آدرس قدیمی `192.168.100.70` دیگر جواب نمی‌دهد (۱۴۰۵/۰۶/۱۲). دیپلوی:
 > `./scripts/deploy/deploy-onprem-remote.sh bazaar --yes` — build روی خود سرور.

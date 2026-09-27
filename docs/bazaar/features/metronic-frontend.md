@@ -271,8 +271,8 @@ cd apps/bazaar && npx tsc --noEmit && npx vitest run && npx eslint .
 ./scripts/deploy/deploy-onprem-remote.sh bazaar --yes
 ```
 
-- **میزبان عوض شده:** `etebar-onprem` (192.168.100.70) دیگر جواب نمی‌دهد. سرور روی
-  `etebar-tavonigas` (10.0.1.1، هاست‌نیم `server01-tavonigas`) است. اسکریپت به‌روز شد و با
+- **میزبان عوض شده:** `etebar-onprem` دیگر جواب نمی‌دهد. سرور روی
+  `etebar-tavonigas` (192.168.100.70، LXC 201 `tavoni`) است. اسکریپت به‌روز شد و با
   `ATLAS_ONPREM_SSH_HOST` قابل override است.
 - اسکریپت فقط **فایل‌های تحت گیت** را می‌فرستد (`git ls-files`) — پس قبل از دیپلوی باید
   کامیت کرده باشی، وگرنه فایل‌های جدید اصلاً منتقل نمی‌شوند.
