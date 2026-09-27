@@ -24,9 +24,9 @@
 | کارت | مسیرها (انحصاری) | نشست PLAN §۵ | agent | موج | وضعیت | کامیت |
 |---|---|---|---|---|---|---|
 | ۱ | `packages/core/database/prisma.config.smart-org.ts` · `packages/core/database/package.json` · `docker/postgres/init-databases.sh` · `.env.development` | A | `impl-build` | ۱ | ✅ | `f078f5b0` |
-| ۲ | `packages/core/database/prisma/smart-org/schema.prisma` · `packages/core/database/prisma/smart-org/migrations/**` | A | `impl-build` | ۲ | ⬜ | |
+| ۲ | `packages/core/database/prisma/smart-org/schema.prisma` · `packages/core/database/prisma/smart-org/migrations/**` | A | `impl-build` | ۲ | ✅ | `31be486a` + `885f96f6` |
 | ۳ | `packages/core/database/prisma/smart-org/seed.ts` · `packages/core/database/prisma/smart-org/seed-demo.ts` | A | `impl-feature` | ۳ | ⬜ | |
-| ۴ | `packages/core/workspace/**` | D | `impl-build` | ۱ | ⬜ | |
+| ۴ | `packages/core/workspace/**` | D | `impl-build` | ۱ | ✅ | `e18c74c5` |
 | ۵ | `apps/smart-org/**` **به‌جز** `prisma/**`، `lib/authz/**`، `app/dashboard/leads/**`، `app/api/leads/**` · `docker-compose.dev.yml` · `dev:smart-org` در `package.json` ریشه · `.claude/launch.json` | B | `impl-build` | ۳ | ⬜ | |
 | ۶ | `packages/core/ui/components/workspace/**` · خطوط export در `packages/core/ui/index.ts` · `apps/smart-org/components/layouts/sidebar/sidebar-header.tsx` (**تحویل‌گرفته از کارت ۵**) | D | `impl-metronic` | ۴ | ⬜ | |
 | ۷ | `apps/smart-org/lib/authz/**` | C | `impl-build` | ۴ | ⬜ | |
@@ -34,6 +34,7 @@
 | ۹ | `packages/core/database/prisma/ai-print/**` | E | `impl-build` | ۲ | ⬜ | |
 | ۱۰ | `services/ai-print-api/src/metering/**` · `services/ai-print-api/src/ai/**` · `services/ai-print-api/src/app.module.ts` | E⁺ | `impl-build` | ۳ | ⬜ | |
 | ۱۱ | `docker-compose.smart-org-onprem.yml` · `docker/docker-bake.hcl` · `docker-compose.prod.yml` · `scripts/deploy/install-smart-org.sh` · `docs/smart-org/deployment/**` | — | `impl-build` | ۴ | ⬜ | |
+| ۱۲ | `AGENTS.md` (ریشه، فقط بند Sanity check) · `pnpm-lock.yaml` (فقط ردیف `@atlas/auth` برای `aatilis-panel`) | — | `impl-chore` | هر وقت | ⬜ | |
 
 **موج‌ها — چه چیزی موازی است و چه چیزی نیست.** کارت‌های هم‌موج مسیر مشترک ندارند و در یک نوبت موازی واگذار می‌شوند:
 
@@ -43,6 +44,13 @@
 | **۲** | ۲ · ۹ | هر دو به اسکریپت‌های `db:*` کارت ۱ نیاز دارند — کارت ۲ به `db:*:smart-org` و کارت ۹ به `db:migrate:ai-print`/`db:push:ai-print` که امروز **وجود ندارند** و کارت ۱ می‌سازدشان. بدون آن‌ها تست پذیرش هیچ‌کدام اجرا نمی‌شود |
 | **۳** | ۳ · ۵ · ۱۰ | کارت ۳ و ۵ به کلاینت تولیدشدهٔ کارت ۲ نیاز دارند؛ کارت ۵ به `@atlas/workspace` کارت ۴؛ کارت ۱۰ به جدول‌های کارت ۹ |
 | **۴** | ۶ · ۷ · ۸ · ۱۱ | هر چهار تا به اپِ بالاآمدهٔ کارت ۵ نیاز دارند (۶ و ۸ برای تست مرورگری، ۷ برای کلاینت Prisma، ۱۱ برای ایمیج) |
+
+**⚠️ تلهٔ موازی‌سازی که در موج ۱ و ۲ واقعاً زد (۱۴۰۵/۰۷/۰۵) — قبل از هر واگذاری موازی بخوانید.**
+جدول مالکیت فقط **فایل‌ها** را تفکیک می‌کند، ولی `node_modules` و `pnpm-lock.yaml` **منبع مشترک قابل‌نوشتنی‌اند که هیچ کارتی مالکشان نیست**. در موج ۱/۲ کارت ۴ یک `pnpm install` زد و هم‌زمان کارت ۲ یک `pnpm --filter … db:push` زد — و `pnpm --filter` خودش auto-install را تریگر می‌کند. نتیجه: دو install هم‌زمان، `@prisma/payroll-client/package.json` لحظه‌ای خراب شد، و یک ردیف lockfile از `link:` به `file:` پرید (کارت ۱۲).
+**سه قاعده که از این درآمد:**
+1. **در هر لحظه فقط یک کارت اجازهٔ `pnpm install` دارد.** اگر دو کارت هم‌موج ممکن است install بزنند، مدیر باید صریح بگوید کدام‌یک، و به بقیه بگوید نزنند.
+2. **`pnpm --filter <pkg> …` روی هاست بی‌خطر نیست** — auto-install را تریگر می‌کند. برای Prisma از باینری مستقیم استفاده کنید (`node_modules/.bin/prisma`)، همان قاعده‌ای که `DATABASE_MIGRATIONS.md` برای **داخل کانتینر** نوشته و معلوم شد **روی هاست هم** لازم است وقتی کارت موازی در جریان است.
+3. **`pgrep -af 'pnpm install'` قبل از زدن install** — یک دستور، و کل این خانواده از باگ را می‌گیرد.
 
 **⚠️ تنها فایلی که مالکش عوض می‌شود:** `apps/smart-org/components/layouts/sidebar/sidebar-header.tsx` را کارت ۵ می‌سازد (فقط لوگو) و بعد از کامیت کارت ۵ **مالکیتش به کارت ۶ منتقل می‌شود**. هیچ لحظه‌ای دو مالک هم‌زمان ندارد. اگر کارت ۶ زودتر شروع شد، توقف — کارت ۵ هنوز تمام نشده.
 
@@ -126,11 +134,14 @@ docker compose -f docker-compose.dev.yml exec -T db psql -U atlas -d smart_org_d
   "select count(*) from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname = 'OrgUnit'"
 ls node_modules/@prisma/smart-org-client/package.json
 ```
-**شرط قبولی:** تعداد جدول‌ها **≥ ۴۰** · ستون `workspaceId` روی `Document` **دقیقاً ۰** · شش جدول نام‌برده **دقیقاً ۶** · مقادیر `OrgUnit` **دقیقاً ۱۳** (ت۲۹) · فایل کلاینت وجود داشته باشد. هر پنج عدد باید هم‌زمان درست باشند.
+**شرط قبولی:** تعداد جدول‌ها **≥ ۳۶** · ستون `workspaceId` روی `Document` **دقیقاً ۰** · شش جدول نام‌برده **دقیقاً ۶** · مقادیر `OrgUnit` **دقیقاً ۱۳** (ت۲۹) · فایل کلاینت وجود داشته باشد. هر پنج عدد باید هم‌زمان درست باشند.
+
+> ⚠️ **عدد ۴۰ غلط بود و در ۱۴۰۵/۰۷/۰۵ به ۳۶ اصلاح شد.** ۴۰ برآورد معمار بود نه شمارش: اسکیمای آمادهٔ کپی (خطوط ۴۰۹–۱۳۳۹) **دقیقاً ۳۳ مدل** دارد و بندهای «مهم» همین کارت **دقیقاً ۳** مدل اضافه می‌کنند (`Expense`, `Installation`, `License`) — یعنی ۳۶، و ۳۷ با `_prisma_migrations`. کارگر کارت ۲ درست عمل کرد که برای رسیدن به عدد **جدول ساختگی نساخت** و عدد را REFUTED گزارش کرد. **درس برای کارت‌نویسی: عدد تست پذیرش باید شمرده شود، نه برآورد — عدد برآوردی کارگر را به یکی از دو کار غلط می‌کشاند (ساختن چیز الکی، یا گزارش موفقیت دروغ).**
 
 **دامنهٔ کامیت:** فقط `packages/core/database/prisma/smart-org/**` به‌جز `seed*.ts`، پیشوند `feat(smart-org):`
-**وضعیت:** ⬜
-**انحراف گزارش‌شده:** —
+**وضعیت:** ✅ `31be486a` (اسکیما: ۳۶ مدل، ۲۰ enum) + `885f96f6` (migration `20260927091842_init` + قید `CHECK` برای «دقیقاً یکی از دو طرف»). `card-audit.sh` روی هر دو کامیت تمیز.
+**راستی‌آزمایی مدیر:** ✅ تلهٔ ۸ رعایت شد — `Document` فقط `createdByWorkspaceId` و `stewardWorkspaceId` دارد به‌علاوهٔ یک کامنت هشدار صریح، و هیچ ستون `workspaceId` ای ندارد. ✅ `OrgUnit` = ۱۳ مقدار. ✅ شمارش ۳۶ مدل مستقل تأیید شد.
+**انحراف گزارش‌شده:** (۱) عدد ≥۴۰ تست پذیرش REFUTED شد و کارگر جدول ساختگی نساخت — عدد اصلاح شد (بالا). (۲) **بهتر از کارت:** روی هر FK جدول‌های واسط به‌علاوهٔ `Workspace.installation` و `Expense.workspace` یک `onDelete` صریح (`Cascade`/`Restrict`/`SetNull`) با کامنت فارسی دلیلش گذاشت، طبق قاعدهٔ تازهٔ FK در `DATABASE_MIGRATIONS.md` — و قید `CHECK` را زنده تست کرد (درج با هر دو طرف `NULL` رد می‌شود).
 
 ---
 
@@ -199,8 +210,10 @@ pnpm --filter @atlas/workspace check       # اسکریپت __checks__، الگ�
 **شرط قبولی:** `tsc --noEmit` بدون خطا، و اسکریپت `check` برای **هر سه** حالت قاعدهٔ انتخاب محیط فعال `PASS` چاپ کند — (الف) ذخیره‌شده معتبر است ← همان، (ب) ذخیره‌شده دیگر در فهرست نیست ← محیطی که کاربر مالکش است، (ج) مالک هیچ‌کدام نیست ← اولین محیط — به‌علاوهٔ حداقل دو حالت گارد قابلیت (نقشی که دارد / نقشی که ندارد). خروجی نباید هیچ `FAIL` داشته باشد.
 
 **دامنهٔ کامیت:** فقط `packages/core/workspace/**` (+ `pnpm-lock.yaml` اگر `pnpm install` عوضش کرد)، پیشوند `feat(core):`
-**وضعیت:** ⬜
-**انحراف گزارش‌شده:** —
+**وضعیت:** ✅ `e18c74c5`. `tsc --noEmit` پاک، اسکریپت `check` هر دو گروه سناریو ✅ بدون `FAIL`.
+**export هایی که کارت ۵ و ۶ مصرف می‌کنند:** `WorkspaceId`, `UserId`, `WorkspaceLike`, `WorkspaceMembership<Role>`, `CapabilitiesOf<W,Cap>`, `WorkspaceAdapter<W,Role>`, `ActiveWorkspaceStorageKind`, `ActiveWorkspaceStorage`, `createLocalActiveWorkspaceStorage`, `resolveActiveWorkspaceId`, `hasRole`, `hasWorkspaceCapability`.
+**انحراف گزارش‌شده:** (۱) **بهتر از کارت — و کارت را تصحیح می‌کند:** `tsconfig.json` را اضافه کرد که در مرجع ساختاری `@atlas/entitlements` **نیست**؛ بدون آن `tsc --noEmit` خالی هیچ tsconfig ای پیدا نمی‌کند، راهنمای CLI چاپ می‌کند و با کد ۱ بیرون می‌آید — یعنی **تست پذیرش این کارت بی‌صدا یک no-op بود**. 🔧 `@atlas/entitlements` همین شکاف را دارد و یک کارت `impl-chore` جدا می‌خواهد. (۲) یک باگ واقعی narrowing در `hasWorkspaceCapability` که همان typecheckِ تازه‌کارشده پیدا کرد (`instanceof Set` روی `ReadonlySet | readonly[]` narrow نمی‌کرد) → `Array.isArray`. (۳) پوشش `check` از حداقلِ کارت بیشتر است.
+**⚠️ وضعیت lockfile — راستی‌آزمایی‌شده توسط `impl-verify`:** `pnpm install --frozen-lockfile --lockfile-only` → `Already up to date`، exit 0، و `pnpm-workspace.yaml` دست‌نخورده. یعنی **lockfile سازگار است و بیلد Docker پروداکشن نمی‌شکند** (آن‌ها با `--frozen-lockfile` اجرا می‌شوند). churn `(@babel/core@7.29.0)` همان اثر جانبی افزودن importer جدید است، نه drift بی‌ربط. **دو یافتهٔ جانبی → کارت ۱۲ پایین.**
 
 ---
 
@@ -505,6 +518,33 @@ docker compose -f docker-compose.smart-org-onprem.yml exec -T smart-org env | gr
 **شرط قبولی:** ایمیج **بدون خطا** بیلد شود · کانتینرها `Up` باشند و health کد ۲۰۰ با `{"status":"ok","app":"smart-org"}` بدهد · کوئری `Installation` **یک ردیف** با همان `installationKey` موجود در `.env.smart-org` و شناسهٔ ملی واردشده برگرداند · و `AI_HUB_BASE_URL` به **نام سرویس داخلی** اشاره کند (مثلاً `http://ai-hub:4010`)، **نه به هیچ دامنهٔ عمومی**. این آخری همان چیزی است که ت۱۲ را تضمین می‌کند.
 
 **دامنهٔ کامیت:** فقط مسیرهای بالا، پیشوند `feat(deploy):`
+**وضعیت:** ⬜
+**انحراف گزارش‌شده:** —
+
+---
+
+## کارت ۱۲ — دو یافتهٔ راستی‌آزمایی lockfile (افزودهٔ مدیر، ۱۴۰۵/۰۷/۰۵)
+
+**مالکیت:** `AGENTS.md` ریشهٔ مخزن (**فقط** بند «Sanity check»، خط ~۲۴۹) · `pnpm-lock.yaml` (**فقط** ردیف `@atlas/auth` مربوط به `apps/aatilis-panel`)
+**مالک نیست:** هیچ چیز دیگری. ⚠️ **هر دو فایل مشترک‌اند و ممکن است نشست دیگری همان لحظه بازشان داشته باشد — قبل از ادیت `git status` بگیر و اگر dirty بودند به مدیر بگو، نه اینکه رویشان بنویسی.**
+
+**یافتهٔ ۱ — عدد ۲۷ در `AGENTS.md` کهنه است؛ واقعیت ۴۷ است.**
+بند «Sanity check» می‌گوید «`pnpm-workspace.yaml` است که این را یک workspace ۲۷پروژه‌ای می‌کند» و آستانهٔ هشدار را «N خیلی کمتر از ۲۷» گذاشته. خروجی واقعی امروز `Scope: all 47 workspace projects` است (راستی‌آزمایی‌شده با `pnpm install --frozen-lockfile --lockfile-only`). **این عدد یک آستانهٔ هشدار است، پس کهنه‌بودنش یعنی هشدار دیر می‌رسد:** یک workspace شکسته که ۳۰ پروژه می‌بیند امروز از چک رد می‌شود. عدد را به ۴۷ اصلاح کن و **جمله‌ای اضافه کن که عدد را از خود مخزن بخواند نه از حافظه**، تا دوباره کهنه نشود.
+
+**یافتهٔ ۲ — `apps/aatilis-panel` تنها اپی است که `@atlas/auth` را `file:` می‌گیرد، نه `link:`.**
+راستی‌آزمایی‌شده: در `pnpm-lock.yaml` خط ~۴۴۲ ردیف `aatilis-panel` شده `version: file:packages/core/auth(...)` در حالی که **هر پنج اپ دیگر** (`ai-print`, `bazaar`, `etebar`, `kalapix`, `payroll`) همچنان `version: link:../../packages/core/auth` دارند. **و علتش تفاوت اعلان نیست** — هر دو `apps/aatilis-panel/package.json:20` و `apps/etebar/package.json:16` عیناً `"@atlas/auth": "workspace:*"` دارند (راستی‌آزمایی‌شده). پس این یک artifact از **برخورد دو `pnpm install` هم‌زمان** در موج ۱/۲ است (شرح در بند «تلهٔ موازی‌سازی» بالای همین سند).
+**چرا مهم است و چرا الان نشکسته:** امروز resolve می‌شود و `diff -rq` نشان داد محتوایش با `packages/core/auth` یکی است، پس چیزی خراب نیست. ولی `file:` یک **کپی hardlink‌شده در store** است نه symlink زنده: **از این به بعد هر ادیتی روی `packages/core/auth` تا `pnpm install` بعدی به `aatilis-panel` نمی‌رسد** — و این واگرایی بی‌صداست، یعنی کسی که `packages/core/auth` را عوض می‌کند فکر می‌کند همهٔ شش اپ گرفتندش.
+**کار:** یک `pnpm install` معمولی (نه `--lockfile-only`، نه `--frozen-lockfile`) روی هاست بزن و ببین ردیف `aatilis-panel` به `link:` برمی‌گردد یا نه، بعد **فقط همان ردیف** را کامیت کن. ⚠️ **دو شرط:** (۱) قبلش مطمئن شو هیچ نشست دیگری install در جریان ندارد — `pgrep -af 'pnpm install'` — چون همین برخورد اول ماجرا را ساخت؛ (۲) اگر install ردیف‌های **دیگری** را هم عوض کرد، کامیت نکن و به مدیر گزارش بده. این لپ‌تاپ CPU حرارتی‌محدود دارد و install گران است، پس یک‌بار و درست.
+
+**تست پذیرش:**
+```bash
+grep -c 'version: file:packages/core/auth' pnpm-lock.yaml     # هدف: ۰
+pnpm install --frozen-lockfile --lockfile-only                # باید Already up to date و exit 0
+grep -n 'workspace ' AGENTS.md | grep -c 47                   # عدد ۴۷ در بند Sanity check
+```
+**شرط قبولی:** عدد اول `0`، `--frozen-lockfile` پاک، و عدد ۴۷ در `AGENTS.md` نشسته باشد. اگر `pnpm install` ردیف `file:` را برنگرداند به `link:`، **این را به‌عنوان یافته گزارش کن و دست نزن** — قبولی آن‌وقت یعنی گزارش دقیق، نه عدد صفر.
+
+**دامنهٔ کامیت:** فقط دو مسیر بالا، پیشوند `fix(deps):`
 **وضعیت:** ⬜
 **انحراف گزارش‌شده:** —
 
