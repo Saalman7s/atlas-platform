@@ -12,6 +12,7 @@
 | **بدانم چه فایل‌هایی برای اپ جدید باید لمس شوند** | [`playbook/CHECKLIST.md`](./playbook/CHECKLIST.md) |
 | **پرامپت بنویسم / مدل و effort را انتخاب کنم** | [`playbook/PROMPTS.md`](./playbook/PROMPTS.md) |
 | **خروجی یک نشست را بازبینی کنم / بدانم چه چیزی مرتب اشتباه می‌شود** | [`playbook/PITFALLS.md`](./playbook/PITFALLS.md) |
+| **بدانم یک سند به کدام زبان نوشته شود** | [`playbook/LANGUAGE.md`](./playbook/LANGUAGE.md) |
 | **صفحه‌ای با Metronic بسازم** | [`AGENT_TEMPLATE.md`](./AGENT_TEMPLATE.md) (خلاصه) · [`TEMPLATE.md`](./TEMPLATE.md) (کامل) |
 | **قابلیتی هنوز پیاده نشده را با روکش «به‌زودی» نشان بدهم** | [`COMING_SOON.md`](./COMING_SOON.md) |
 | **با Prisma migration کار کنم** | [`DATABASE_MIGRATIONS.md`](./DATABASE_MIGRATIONS.md) |
