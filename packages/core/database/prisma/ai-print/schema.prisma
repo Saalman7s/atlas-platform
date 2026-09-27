@@ -47,6 +47,32 @@ enum FileType {
   PRINT_READY
 }
 
+/// Distinguishes the two things `Tenant` means today: an ai-print WordPress
+/// site (the pre-existing meaning — has domain/webhookUrl/webhookSecret), and
+/// an Atlas app's own workspace calling ai-hub for metering (smart-org and
+/// later apps). @default(WORDPRESS_SITE) is load-bearing: without it, `db
+/// push`/migrate would fail (or worse, silently misclassify) every existing
+/// WordPress-site row.
+enum TenantKind {
+  WORDPRESS_SITE
+  ATLAS_APP_WORKSPACE
+}
+
+/// One row per successful OR failed ai-hub call. Source of truth for usage
+/// and billing.
+enum UsageStatus {
+  OK
+  PROVIDER_ERROR
+  QUOTA_EXCEEDED
+  REJECTED
+}
+
+enum QuotaPeriod {
+  DAILY
+  MONTHLY // Jalali (Shamsi) month — boundary computed with @atlas/persian-date, not the Gregorian calendar
+  YEARLY
+}
+
 // ────────────────────────────────────────────────────────────
 // Authentication Models
 // ────────────────────────────────────────────────────────────
@@ -107,12 +133,25 @@ model Tenant {
   marginPercent   Float?
   settings        Json          @default("{}")
   isActive        Boolean       @default(true)
+  /// See TenantKind. Defaults to the app's pre-existing meaning so `db push`
+  /// on an existing dev/prod database does not reclassify any WordPress-site
+  /// row as something else.
+  kind                TenantKind @default(WORDPRESS_SITE)
+  /// Consuming app's key when kind=ATLAS_APP_WORKSPACE — "smart-org" · "bazaar" · …
+  appKey              String?
+  /// Workspace id in that app's own database, when kind=ATLAS_APP_WORKSPACE
+  externalWorkspaceId String?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   orders          Order[]
   pricingRules    PricingRule[]
   inputFiles      InputFile[]
   providerConfigs TenantProviderConfig[]
+  usageRecords    UsageRecord[]
+  quotas          AiQuota[]
+  quotaCounters   AiQuotaCounter[]
+
+  @@unique([appKey, externalWorkspaceId])
 }
 
 model Order {
@@ -233,4 +272,107 @@ model ExchangeRate {
   source    String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// ────────────────────────────────────────────────────────────
+// ai-hub metering (smart-org D5): usage records + quotas
+// ────────────────────────────────────────────────────────────
+
+/// One row per ai-hub call, successful or not. Source of truth for usage and
+/// billing — the metering gateway (services/ai-print-api) writes exactly one
+/// of these per request, before or regardless of provider outcome.
+model UsageRecord {
+  id       String @id @default(cuid())
+  tenantId String
+  /// Product-facing route — "proposal.draft" · "contract.clause" ·
+  /// "meeting.summary" · "lead.enrich" · "report.monthly". Cost breakdown per unit.
+  feature String
+  /// Consuming org unit — for "which unit spent how much" reporting
+  unit         String?
+  provider     String
+  model        String
+  modelTier    String      @default("standard")
+  inputTokens  Int         @default(0)
+  outputTokens Int         @default(0)
+  cachedTokens Int         @default(0)
+  imageCount   Int         @default(0)
+  /// Raw provider cost
+  costUsd Float @default(0)
+  /// Final customer price = costUsd × rate × (1 + marginPercent), in Rial
+  priceRial   BigInt @default(0)
+  usdRateUsed Int
+  latencyMs   Int?
+  status      UsageStatus @default(OK)
+  errorCode   String?
+  /// Caller-supplied idempotency key — prevents a retry from being counted twice
+  idempotencyKey String?
+  /// On-prem installation id. NULL = this installation (our cloud). Without
+  /// this, records from multiple on-prem installations can't be told apart
+  /// after sync.
+  installationId String?
+  /// When this record was synced to our cloud. NULL = not yet synced. Quota
+  /// enforcement never depends on this — it's for partner billing/reporting only.
+  syncedAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  /// CASCADE: deleting a Tenant means its usage history goes with it — there
+  /// is no meaningful "orphaned usage record" once the tenant itself is gone.
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, createdAt])
+  @@index([tenantId, feature, createdAt])
+  @@index([provider, model, createdAt])
+  @@index([syncedAt])
+}
+
+/// Usage cap. Contractual commitment, not an optimization: "monthly usage cap
+/// with a fixed amount, auto-disabled after that" (sales contract wording).
+model AiQuota {
+  id       String      @id @default(cuid())
+  tenantId String
+  period   QuotaPeriod @default(MONTHLY)
+  /// Rial cap — contract says "fixed monthly Rial amount", so the cap is
+  /// Rial-denominated, not token-denominated.
+  limitRial BigInt
+  /// Percent at which a warning fires (default 80%)
+  warnAtPercent Int     @default(80)
+  /// true = service is actually cut off after the cap. The contract commits to this.
+  hardStop  Boolean     @default(true)
+  /// Plan name for reporting — "starter" · "growth" · … intentionally String?:
+  /// the mechanism ships before the plan tiers are priced (pattern:
+  /// Subscription.planKey in prisma/vakil-yar/schema.prisma:221).
+  planKey  String?
+  isActive Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// CASCADE: deleting a Tenant means its cap goes with it (mirrors UsageRecord).
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, period])
+}
+
+/// Rolling counter. Cap enforcement must be a single-row read, never a SUM
+/// over UsageRecord — @@unique([tenantId, period, periodStart]) exists
+/// precisely so an atomic `UPDATE … SET usedRial = usedRial + $1 …
+/// RETURNING` (or an advisory lock) can enforce the cap in one round trip.
+model AiQuotaCounter {
+  id          String    @id @default(cuid())
+  tenantId    String
+  period      QuotaPeriod
+  periodStart DateTime
+  periodEnd   DateTime
+  usedRial    BigInt    @default(0)
+  usedTokens  BigInt    @default(0)
+  callCount   Int       @default(0)
+  warnedAt    DateTime?
+  blockedAt   DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  /// CASCADE: deleting a Tenant means its counter goes with it (mirrors UsageRecord/AiQuota).
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, period, periodStart])
+  @@index([tenantId, periodEnd])
 }
