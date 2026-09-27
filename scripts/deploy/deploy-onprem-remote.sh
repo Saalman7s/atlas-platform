@@ -133,10 +133,12 @@ case "$SERVICE" in
     echo "   جزئیات: docs/kalapix/deployment/ONPREM.md (بخش «مقصد کالاپیکس عوض شد»)."
     exit 1 ;;
   kalapix-worker)
-    # ⚠️ ایمیج پایهٔ Playwright از mcr.microsoft.com می‌آید که سرور به آن دسترسی ندارد.
-    echo "❌ kalapix-worker روی سرور build نمی‌شود: ایمیج پایهٔ Playwright"
-    echo "   (mcr.microsoft.com) از سرور در دسترس نیست. برای آن از"
-    echo "   scripts/deploy/deploy-kalapix-onprem.sh استفاده کنید (build روی لپ‌تاپ)."
+    # ⚠️ ایمیج پایهٔ Playwright از mcr.microsoft.com می‌آید. بدون DNS resolvers مناسب
+    # (مثلاً ۱۸۷.۲۲.۱۲۲.۱۰۱، ۱۸۵.۵۱.۲۰۰.۱) سرور دسترسی ندارد.
+    echo "❌ kalapix-worker روی سرور بدون DNS مناسب build نمی‌شود: ایمیج پایهٔ Playwright"
+    echo "   (mcr.microsoft.com) نیاز به DNS شکن دارد. اگر سرور این resolver‌ها را دارد"
+    echo "   ممکن است بتواند build کند؛ وگرنه از scripts/deploy/deploy-kalapix-onprem.sh"
+    echo "   استفاده کنید (build روی لپ‌تاپ)."
     exit 1 ;;
   vakil-yar)
     # مقصد دیگری است: نود `pve1` (کلاستر بنیاد رشد)، نه سرور تعاونی.

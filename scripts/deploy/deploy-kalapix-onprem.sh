@@ -75,8 +75,9 @@ build_images() {
     echo ""
     echo "📥 ایمیج پایهٔ Playwright محلی نیست — کشیدنش..."
     if ! docker pull mcr.microsoft.com/playwright:v1.49.0-noble; then
-      echo "❌ ایمیج پایهٔ Playwright دریافت نشد (mcr.microsoft.com از ایران اغلب بسته است)."
-      echo "   وقتی اینترنت پایدار شد دوباره تلاش کنید، یا ایمیج را از جای دیگری بیاورید."
+      echo "❌ ایمیج پایهٔ Playwright دریافت نشد (بدون DNS resolver مناسب از ایران دسترسی محدود است)."
+      echo "   اگر DNS resolver (مثلاً ۱۸۷.۲۲.۱۲۲.۱۰۱ یا ۱۸۵.۵۱.۲۰۰.۱) تنظیم است دوباره تلاش کنید،"
+      echo "   یا اینترنت پایدار شد، یا ایمیج را از جای دیگری بیاورید."
       exit 1
     fi
   fi

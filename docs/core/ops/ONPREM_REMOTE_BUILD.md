@@ -73,9 +73,11 @@
 
 ## ⛔ `kalapix-worker` این‌جا build نمی‌شود
 
-ایمیج پایه‌اش `mcr.microsoft.com/playwright` است که **از سرور در دسترس نیست**
-(Docker Hub و MCR هر دو از ایران فیلترند؛ سرور فقط `docker.arvancloud.ir` را دارد).
-برای آن همچنان `scripts/deploy/deploy-kalapix-onprem.sh` (build روی لپ‌تاپ + انتقال).
+ایمیج پایه‌اش `mcr.microsoft.com/playwright` است. بدون DNS resolvers مناسب
+(**۱۸۷.۲۲.۱۲۲.۱۰۱**، **۱۸۵.۵۱.۲۰۰.۱** یا مشابهی) روی سرور دسترسی ندارد.
+با DNS شکن، `docker pull` روی ۱۴۰۵/۰۷/۰۵ تست‌شده و موفق بود.
+اگر سرور این resolver‌ها را داشته باشد، build روی آن ممکن است؛ وگرنه برای آن
+همچنان `scripts/deploy/deploy-kalapix-onprem.sh` (build روی لپ‌تاپ + انتقال).
 
 اسکریپت خودش این را تشخیص می‌دهد و با پیام روشن می‌ایستد.
 
