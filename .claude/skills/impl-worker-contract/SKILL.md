@@ -5,9 +5,17 @@ description: The rules every implementation worker agent follows when executing 
 
 # Worker contract — executing a card
 
-A **card** is one numbered item in a task pack at
-`docs/<app>/tasks/<phase>/PACK.md`, written by a manager session. You were given a
-card number, not a card body. Read the pack, do your card, report back.
+A **card** is one file, `docs/<app>/tasks/<phase>/cards/<NN>.md`, written by a
+manager session. You were pointed at it, not given its body. Read it, do it, report
+back.
+
+**Read your own card file, not the whole pack.** `PACK.md` next to it holds only the
+shared header and the ownership table — read that too, it is short. Do not read the
+other cards' files; they belong to sessions running right now, and reading a whole
+phase to execute one card measured 3-9x the tokens of reading just yours.
+
+Cards are written in English. Persian appears only where it is data: a user-facing
+string, a quote from Saeed, a path. Leave those exactly as they are.
 
 ## 1. Path ownership is absolute
 
