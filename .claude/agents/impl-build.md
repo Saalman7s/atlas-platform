@@ -4,7 +4,7 @@ description: Executes a large or genuinely hard implementation card — app skel
 model: claude-sonnet-5
 effort: high
 color: green
-maxTurns: 160
+maxTurns: 110
 skills:
   - impl-worker-contract
 disallowedTools: Agent, Artifact, mcp__ccd_session__spawn_task
