@@ -138,13 +138,13 @@
 |---|---|---|---|---|---|
 | ۱۲ | `packages/core/database/prisma/bazaar/schema.prisma` · `packages/core/database/prisma/bazaar/migrations/20260928000000_accounting_journal_entries/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱ | ✅ | `bb0d5dab` |
 | ۱۳ | `apps/bazaar/lib/accounting/nature.ts` · `apps/bazaar/lib/accounting/journal/**` (شامل تست‌های vitest) | `impl-build` | ۲ | ✅ | `06e9c8d9` · `4fa6047a` |
-| ۱۴ | `apps/bazaar/app/api/cost-centers/**` · `apps/bazaar/app/(protected)/accounting/cost-centers/**` · ردیف «مراکز هزینه» در `apps/bazaar/config/menu.ts` | `impl-feature` | ۳ | ⬜ | — |
+| ۱۴ | `apps/bazaar/app/api/cost-centers/**` · `apps/bazaar/app/(protected)/accounting/cost-centers/**` · ردیف «مراکز هزینه» در `apps/bazaar/config/menu.ts` | `impl-feature` | ۳ | ✅ | `5cd9c716` · `5d392222` |
 | ۱۵ | `apps/bazaar/app/api/journal-entries/**` | `impl-build` | ۴ | ⬜ | — |
 | ۱۶ | `apps/bazaar/app/(protected)/accounting/journal-entries/page.tsx` · `.../types.ts` · `.../hooks/**` · `.../components/journal-entries-list.tsx` · `.../components/journal-entry-status-badge.tsx` · `.../[id]/page.tsx` · `.../[id]/components/**` · ردیف «اسناد حسابداری» در `apps/bazaar/config/menu.ts` | `impl-feature` | ۵ | ⬜ | — |
 | ۱۷ | `apps/bazaar/app/(protected)/accounting/journal-entries/new/**` · `.../[id]/edit/**` · `.../components/journal-entry-form.tsx` · `.../components/journal-line-grid.tsx` · `.../components/journal-entry-actions.tsx` · `.../lib/**` | `impl-build` | ۶ | ⬜ | — |
 | ۱۸ | `apps/bazaar/lib/store-settings.ts` · `apps/bazaar/app/(protected)/settings/**` · `apps/bazaar/app/api/settings/route.ts` · `.../journal-entries/components/subsidiary-display.tsx` | `impl-feature` | ۷ | ⬜ | — |
 | ۱۹ | `apps/bazaar/lib/accounting/types.ts` | `impl-chore` | ۲ | ✅ | `e332e144` |
-| ۲۰ | `apps/bazaar/lib/accounting/default-coding/iran-standard.ts` · `apps/bazaar/app/(protected)/accounting/chart-of-accounts/**` | `impl-feature` | ۳ | ⬜ | — |
+| ۲۰ | `apps/bazaar/lib/accounting/default-coding/iran-standard.ts` · `apps/bazaar/app/(protected)/accounting/chart-of-accounts/**` | `impl-feature` | ۳ | ✅ | `74ca198a` |
 
 **موج‌ها — چه چیزی موازی است و چه چیزی نیست:**
 
@@ -707,6 +707,28 @@ IRAN_STANDARD: 'الگوی رایج کدینگ حسابداری ایران'    �
 | **ارز، نرخ، تسعیر، جمع ارزی فوتر** | گامی که بخش ۲-۱۱ را می‌گیرد | ستون‌ها در کارت ۱۲ آمدند (ت۲۱) ولی هیچ منطقی ندارند و در UI نیستند. |
 | **دفتر روزنامه/کل/معین/تفصیلی و تراز ۲/۴/۶ ستونی** | گام گزارش‌ها | ایندکس‌های کارت ۱۲ (`[organizationId, bookSetId, entryDate]` و `[organizationId, bookSetId, accountId]`) دقیقاً برای همین کوئری‌ها گذاشته شدند. §۴-۱: گزارش یک **موجودیت** است نه یک صفحه — `ReportDefinition`، نه ۱۵۰ صفحهٔ دست‌نویس. |
 | **کارت Playwright (کارت اول فاز ۲۵)** | فاز ۲۵ | `bazaar/accounting-ledger` در دفتر پختگی **L2 local** است و تنها چیزی که L3 را می‌بندد یک تست پذیرش تکرارپذیر است. تست‌های پذیرش کلیکی این pack (کارت ۱۶/۱۷/۱۸) نامزدهای مستقیم آن کارت‌اند. |
+
+---
+
+## 🔴 وضعیت زندهٔ فیکسچر dev — بعد از موج ۳ عوض شد، بخوانش
+
+**به‌روزرسانی `BZR-M5` ۱۴۰۵/۰۷/۰۸.** سندهای قبلی می‌گویند سازمان لوازم‌التحریر نمونه
+(`80727180-0da7-48c8-bcf6-b1e34a90a013`) **۳۶۴ سرفصل** دارد. **الآن ۳۶۵ دارد.** اگر
+انتظار ۳۶۴ داشتی و ۳۶۵ دیدی، چیزی خراب نشده — این را بخوان:
+
+| ردیف | شناسه | از کجا آمد | تکلیفش |
+|---|---|---|---|
+| حساب `99` «گروه تست اکیداً بدهکار» (`STRICT_DEBIT`) | `a1effdd7-25bc-4919-bf2c-c836fbf9addc` | تست پذیرش ردیف ۵ **کارت ۲۰** — اثبات اینکه `STRICT_DEBIT` واقعاً تا دیتابیس می‌رسد | **عمداً مانده.** شاهد زندهٔ ت۱۶ است. |
+| مرکز هزینه `100` «اداری» | `287eb3bc` | تست پذیرش **کارت ۱۴** | **عمداً مانده** — کارت ۱۵ و ۱۷ به `costCenterId` واقعی نیاز دارند |
+| مرکز هزینه `101` «تولید» | `8d272761` | همان | همان |
+| مرکز هزینه `110` «خط ۱» (فرزند «تولید») | `95e7cc3c` | همان — اثبات درخت و گارد حذف والد | همان |
+
+🔴 **۳۶۴ ردیف اصلی دست‌نخورده‌اند** — راستی‌آزمایی مدیر: تنها ردیف با `createdAt` امروز
+همان `99` است؛ بقیه مهر ۱۴۰۵/۰۷/۰۴ دارند. پس **شاهد بودن ت۱۲ سر جایش است**، فقط عدد
+سرشماری یکی بیشتر شده.
+
+→ **هیچ‌کدام از این چهار ردیف را پاک نکن.** اگر کارتی به «دقیقاً ۳۶۴» نیاز داشت، شرطش را
+`WHERE "createdAt" < '2026-09-27'` بگذار، نه `count(*) = 364`.
 
 ---
 
