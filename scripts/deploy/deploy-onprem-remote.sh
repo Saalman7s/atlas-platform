@@ -134,7 +134,7 @@ case "$SERVICE" in
     exit 1 ;;
   kalapix-worker)
     # ⚠️ ایمیج پایهٔ Playwright از mcr.microsoft.com می‌آید. بدون DNS resolvers مناسب
-    # (مثلاً ۱۸۷.۲۲.۱۲۲.۱۰۱، ۱۸۵.۵۱.۲۰۰.۱) سرور دسترسی ندارد.
+    # (مثلاً `178.22.122.101`، `185.51.200.1`) سرور دسترسی ندارد.
     echo "❌ kalapix-worker روی سرور بدون DNS مناسب build نمی‌شود: ایمیج پایهٔ Playwright"
     echo "   (mcr.microsoft.com) نیاز به DNS شکن دارد. اگر سرور این resolver‌ها را دارد"
     echo "   ممکن است بتواند build کند؛ وگرنه از scripts/deploy/deploy-kalapix-onprem.sh"
