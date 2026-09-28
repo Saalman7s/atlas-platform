@@ -209,14 +209,15 @@ Normal working set is **at most 3 apps at once**. If you need a fourth, stop one
 first.
 
 > Host-level tooling for this lives in the ops repo:
-> `aatilis_ops/اسناد/فنی/جعبه ابزار لینوکس/محیط توسعه/dev-stack.py`. It reads this
-> compose file's `depends_on` graph live, so it always matches the monorepo:
+> `aatilis_ops/tools/dev-stack/dev_stack.py`. It reads this compose file's
+> `depends_on` graph live, so it always matches the monorepo. The stack list is
+> per-machine, in `~/.config/dev-stack.toml` — copy `dev-stack.toml.example` once:
 >
 > ```bash
-> dev-stack.py status atlas          # per-app, with memory and always-on markers
-> dev-stack.py only vakil-yar        # keep this app + its deps + always-on, stop the rest
-> dev-stack.py up etebar payroll     # add apps
-> dev-stack.py gc                    # stop infra nothing depends on any more
+> dev_stack.py status atlas          # per-app, with memory and always-on markers
+> dev_stack.py only vakil-yar        # keep this app + its deps + always-on, stop the rest
+> dev_stack.py up etebar payroll     # add apps
+> dev_stack.py gc                    # stop infra nothing depends on any more
 > ```
 >
 > It refuses to stop `kalapix`/`bazaar` or any service they depend on. Add
@@ -236,7 +237,7 @@ registry.aatilis.ir/atlas/<service>:latest
 ```
 Push with: `docker compose -f docker-compose.prod.yml --env-file .env.production push`
 
-**npm registry:** Switchable between a local Nexus mirror (`http://host.docker.internal:8081/repository/npm/`) and `https://registry.npmjs.org/` — single source of truth is `./scripts/dev/set-npm-registry.sh <url>`, which updates `.npmrc`, `docker/.npmrc`, `docker-bake.hcl`, and both Dockerfiles' `ARG NPM_REGISTRY` defaults together. Never hand-edit the registry in just one of those files — they'll drift. Nexus is faster on a fast connection close to the host but is itself a resource-constrained local JVM process; under heavy concurrent load (e.g. building all 6 apps at once) it can be just as slow as the public registry, so switching registries doesn't reliably fix concurrency-related timeouts — see the BuildKit cache mounts below for what actually helps. **The Nexus mirror is a hard infrastructure dependency of every `pnpm` run on the host** — the repo `.npmrc` points at `http://localhost:8081/repository/npm/`, so a host `pnpm install` fails or stalls when the `nexus` container is down. It is deliberately outside `docker-compose.dev.yml` (verified: `grep -n nexus docker-compose.dev.yml` returns nothing), so it is not part of `dev-stack.py` and not in the per-app dependency table — and since nothing auto-starts after a reboot, a card that touches `pnpm install` will silently stall with no useful error. Note: `docs/core/ops/BROWSER_TESTING.md` §۶ records `~/.npmrc` having been pointed at `registry.npmjs.org` while the repo `.npmrc` still points at Nexus — confirm with Saeed which steady state is intended rather than assuming.
+**npm registry:** Switchable between a local Nexus mirror (`http://host.docker.internal:8081/repository/npm/`) and `https://registry.npmjs.org/` — single source of truth is `./scripts/dev/set-npm-registry.sh <url>`, which updates `.npmrc`, `docker/.npmrc`, `docker-bake.hcl`, and both Dockerfiles' `ARG NPM_REGISTRY` defaults together. Never hand-edit the registry in just one of those files — they'll drift. Nexus is faster on a fast connection close to the host but is itself a resource-constrained local JVM process; under heavy concurrent load (e.g. building all 6 apps at once) it can be just as slow as the public registry, so switching registries doesn't reliably fix concurrency-related timeouts — see the BuildKit cache mounts below for what actually helps. **The Nexus mirror is a hard infrastructure dependency of every `pnpm` run on the host** — the repo `.npmrc` points at `http://localhost:8081/repository/npm/`, so a host `pnpm install` fails or stalls when the `nexus` container is down. It is deliberately outside `docker-compose.dev.yml` (verified: `grep -n nexus docker-compose.dev.yml` returns nothing), so it is not part of `dev_stack.py` and not in the per-app dependency table — and since nothing auto-starts after a reboot, a card that touches `pnpm install` will silently stall with no useful error. Note: `docs/core/ops/BROWSER_TESTING.md` §۶ records `~/.npmrc` having been pointed at `registry.npmjs.org` while the repo `.npmrc` still points at Nexus — confirm with Saeed which steady state is intended rather than assuming.
 
 **BuildKit cache mounts (persist on this daemon across builds, wiped by `docker builder prune`/`docker system prune` but NOT by `docker image prune -a`/`docker container prune`):**
 - `pnpm-store` — pnpm's content-addressable package store (`--store-dir`). Populated incrementally; content is reused across all 6 apps regardless of which app downloads a given package first.
