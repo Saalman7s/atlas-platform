@@ -209,6 +209,16 @@ branch.
 half of ت۳۳ is *also* shared rather than re-written per report. A `dist`-compiled package cannot hold
 the React half without a build step that goes stale in dev; `@atlas/print` proves the source-export
 pattern works in four Next apps already.
+📌 **Evidence found while writing this pack, which the brief's reconnaissance did not have and which
+makes ت۳۳ sharper than it looked.** The duplication ت۳۳ prevents is not hypothetical — it has already
+happened three times. `apps/etebar`, `apps/mizban` and `apps/payroll` each declare their own
+`"xlsx": "^0.18.5"`, and there are at least six one-off xlsx export routes across them, e.g.
+`apps/etebar/app/api/shares/export/cooperative-chamber/route.ts:141–149`,
+`apps/mizban/app/api/reports/[eventId]/export/groups/route.ts`,
+`apps/payroll/app/api/monthly-payroll/[id]/export/route.ts`. Adding a fourth copy inside bazaar was
+the real cost of option (b). Card [29](./cards/29.md) copies etebar's *response construction* (it is
+correct and working) while explicitly **not** copying its approach.
+
 🔴 **What the destination needs that the source does not have:** a source-exported workspace package
 must be added to bazaar's `transpilePackages` in `next.config.ts` **and** declared as a real
 `"workspace:*"` dependency in `apps/bazaar/package.json` — `turbo prune --docker` only sees real
