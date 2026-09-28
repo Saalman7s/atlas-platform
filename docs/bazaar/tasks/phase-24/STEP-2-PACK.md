@@ -145,7 +145,7 @@
 | [۱۸](./cards/18.md) | `apps/bazaar/lib/store-settings.ts` · `apps/bazaar/app/(protected)/settings/**` · `apps/bazaar/app/api/settings/route.ts` · `.../journal-entries/components/subsidiary-display.tsx` | `impl-feature` | ۷ | ⬜ | — |
 | ۱۹ | `apps/bazaar/lib/accounting/types.ts` | `impl-chore` | ۲ | ✅ | `e332e144` |
 | ۲۰ | `apps/bazaar/lib/accounting/default-coding/iran-standard.ts` · `apps/bazaar/app/(protected)/accounting/chart-of-accounts/**` | `impl-feature` | ۳ | ✅ | `74ca198a` |
-| [۲۱](./cards/21.md) | `apps/bazaar/app/(protected)/accounting/journal-entries/[id]/page.tsx` · `.../[id]/components/journal-entry-detail.tsx` | `impl-chore` | بعد از ۱۷ | ⬜ | — |
+| [۲۱](./cards/21.md) | `apps/bazaar/app/(protected)/accounting/journal-entries/[id]/page.tsx` · `.../[id]/components/journal-entry-detail.tsx` | `impl-chore` | بعد از ۱۷ | ✅ | `3d6c987b` |
 
 > **Cards 16–18 use the new one-file-per-card format** — their bodies are in
 > [`cards/16.md`](./cards/16.md), [`cards/17.md`](./cards/17.md) and
