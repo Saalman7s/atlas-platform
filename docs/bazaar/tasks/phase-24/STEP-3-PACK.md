@@ -82,9 +82,9 @@ Paths are **file-level, not folder-level**. Cards sharing a folder are in differ
 
 | # | paths | agent | wave | status | commit |
 |---|---|---|---|---|---|
-| [23](./cards/23.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../migrations/20260929000000_report_definition/**` · `apps/bazaar/prisma/schema.prisma` | impl-build | 1 | ⬜ | |
-| [24](./cards/24.md) | `packages/core/export/**` · `apps/bazaar/package.json` · `apps/bazaar/next.config.ts` · `pnpm-lock.yaml` | impl-build | 1 | ⬜ | |
-| [25](./cards/25.md) | `apps/bazaar/lib/accounting/account-code.ts` (**line 17 only**) · `apps/bazaar/lib/accounting/format.ts` (new) · `apps/bazaar/app/(protected)/accounting/journal-entries/types.ts` (re-export only) | impl-chore | 1 | ⬜ | |
+| [23](./cards/23.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../migrations/20260929000000_report_definition/**` · `apps/bazaar/prisma/schema.prisma` | impl-build | 1 | ✅ | `207f627f` |
+| [24](./cards/24.md) | `packages/core/export/**` · `apps/bazaar/package.json` · `apps/bazaar/next.config.ts` · `pnpm-lock.yaml` | impl-build | 1 | ✅ | `13c0be28` |
+| [25](./cards/25.md) | `apps/bazaar/lib/accounting/account-code.ts` (**line 17 only**) · `apps/bazaar/lib/accounting/format.ts` (new) · `apps/bazaar/app/(protected)/accounting/journal-entries/types.ts` (re-export only) | impl-chore | 1 | ✅ | `41b60dbe` · `88f8c392` |
 | [26](./cards/26.md) | `apps/bazaar/lib/accounting/report/**` (except the two lines in `catalogue/index.ts` reserved for card 32) | impl-build | 2 | ⬜ | |
 | [33](./cards/33.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../migrations/20260930000000_report_definition_status/**` · `apps/bazaar/prisma/schema.prisma` · `apps/bazaar/lib/accounting/report-status.ts` | impl-build | 2 | ⬜ | |
 | [34](./cards/34.md) | `packages/core/export/src/types.ts` · `.../xlsx-writer.ts` · `.../report-print-view.tsx` | impl-build | 2 | ⬜ | |
@@ -410,6 +410,35 @@ additive, rendered in both outputs.
 - 🔴 **It must not break ت۴۳.** The xlsx banner is a merged range **above** the header row. Text
   inside an `amount` column's data range turns a numeric column into a mixed one and stops it
   summing — destroying the one property that makes the export worth having.
+
+---
+
+## Manager verification log — `BZR-M6`
+
+Recorded here because the next session must not have to re-derive it, and because two of
+these settle assumptions a card rests on.
+
+| what | observed | when |
+|---|---|---|
+| 🔴 `SELECT count(*) FROM "ReportDefinition"` | **0** — so card [33](./cards/33.md)'s row ۱ assumption holds and the additive migration is still cheap. The card keeps the check anyway: it is cheap, and it is the honest place to catch a catalogue that got seeded in between. | 1405/07/09, after card 23 |
+| `ReportDefinition` shape | 16 columns, `ReportDefinition_organizationId_key_key` UNIQUE, `20260929000000_report_definition` recorded in `_prisma_migrations` | same |
+| 🔴 ت۳۳ boundary holds | `grep -rniE 'journal\|trialbalance\|bookset\|prisma\|ریال' packages/core/export/src/` → **no match**. The whole point of ت۳۳, verified rather than asserted. | after card 24 |
+| card 25 did not widen | «تدبیر» remains in exactly 6 files, one occurrence each, all provenance; line 17 clean | after card 25 |
+| dev fixtures | 9 journal entries · **366** accounts in `80727180-0da7-48c8-bcf6-b1e34a90a013` (the handoff says 365 — it grew again; the 364 originals are still the ت۱۲ witness and the `WHERE "createdAt" < '2026-09-27'` filter is still the right one) | 1405/07/09 |
+
+🔴 **`db` was down while `bazaar` reported "Up" — again.** At 1405/07/09 `atlas-bazaar-dev` was `Up 4 hours`
+and answering on `3007` while `atlas-postgres-dev`, `atlas-redis-dev` and `atlas-core-dev` had been
+`Exited` for five hours. This is the second recorded instance. Brought back with
+`docker compose -f docker-compose.dev.yml up -d bazaar`. **Check `db` separately before every dispatch;
+the app's state says nothing about it.** `nexus` is also down again (`Exited (143)`), by itself, after
+card 24 started it.
+
+### Loose ends this step created — for whoever next touches those files
+
+| what | path | why not now |
+|---|---|---|
+| `"@atlas/export"` is double-quoted in an otherwise single-quoted array | `apps/bazaar/next.config.ts` | Card 24's acceptance row ۴ specified a `grep` that only matches double quotes, so the worker matched the test literally and **reported it** rather than leaving it silent. A style inconsistency, nothing functional. Same class as step 2's `account-code.ts` comment, which sat one step and was closed by card 25. |
+| `@atlas/export` sits before `@atlas/excel-import` in the dependency block | `apps/bazaar/package.json` | Card 24's build step said "alphabetically between `@atlas/database` and `@atlas/excel-import`", which is not alphabetical. The worker followed the card literally and flagged the slip. |
 
 ---
 
