@@ -80,9 +80,15 @@ These are settled decisions, not open questions. Do not re-derive them.
 Saeed, 1405/07/09: each phase carries forward the previous one's loose ends and closes what
 its context allows; the rest moves on again. Step 3's inherited list is short:
 
-1. **Stale coding name in a comment** — `apps/bazaar/lib/accounting/account-code.ts` line 17
-   still carries the pre-ت۱۵ name. It was outside cards 19 and 20's ownership. One-line
-   `impl-chore`. It is a comment, nothing breaks; but it keeps a retired name alive in code.
+1. **Stale coding name in a comment** — `apps/bazaar/lib/accounting/account-code.ts` **line 17**,
+   the docstring `/** نسخهٔ «استاندارد ایران» (تدبیر / سازمان حسابرسی) — ... */`, still carries
+   the pre-ت۱۵ name. It was outside cards 19 and 20's ownership. One-line `impl-chore`; it is a
+   comment, nothing breaks, but it keeps a retired name alive in code.
+   🔴 **That one docstring only.** Manager-verified 1405/07/09: the word appears in six other
+   places (`types.ts` line 15, `default-coding/index.ts` line 5, `default-coding/iran-standard.ts`
+   line 5, `account-code.ts` line 7, and two test files) where it is **provenance, not a label** —
+   "these widths came from a real installation's output" is a true statement and stays. Do not
+   widen this into a repo-wide rename.
 2. **The `WARN` half of ت۱۶ has no consumer.** `natureSeverity` returns `WARN` for
    `DEBIT`/`CREDIT`, `BLOCK` is wired into the API (`422`), and `WARN` is specified as
    "report only" — which did not exist until now. If the architect can place it in the trial
@@ -180,15 +186,6 @@ rows below were re-verified by the manager against the files):
 | `apps/bazaar` today | `app/(protected)/reports/hooks/use-report-summary.ts` (a hook, no report page behind it) · `components/shift-report.tsx` · `lib/pdf-invoice/` (PDF **reading**). ⚠️ **`app/(protected)/reports/` already exists** — the architect must look at what is there before claiming the route, and the pack must say whether step 3 extends it or sits beside it. |
 | bazaar dependencies | has **`pdf-lib`**; has **no `xlsx`**. |
 | `ReportDefinition` model anywhere | **Does not exist** in any schema under `packages/core/database/prisma/`. This step creates it. |
-
-⚠️ **Correction to §3 item 1 above, by manager verification:** the stale name in
-`apps/bazaar/lib/accounting/account-code.ts` is on **line 17**, the docstring
-`/** نسخهٔ «استاندارد ایران» (تدبیر / سازمان حسابرسی) — ... */`, not the `export` on line 18.
-The chore card fixes **that one docstring only**. The word also appears in six other places
-(`types.ts`, `default-coding/index.ts`, `default-coding/iran-standard.ts`, two test files,
-and `account-code.ts` line 7) where it is **provenance, not a label** — "these widths came
-from a real installation's output" is a true statement and stays. Do not widen this card into
-a repo-wide rename.
 
 ### What §8 means for §7's open question
 
