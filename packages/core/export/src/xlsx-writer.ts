@@ -31,15 +31,37 @@ function dataRow(columns: ExportColumn[], record: Record<string, string | null>)
   return columns.map((column) => record[column.key] ?? '')
 }
 
+/** کاراکترهایی که اکسل در نام شیت مجاز نمی‌داند — نشان آب فراخوان ممکن است هرکدام را داشته باشد. */
+const INVALID_SHEET_NAME_CHARS = /[\\/?*[\]:]/g
+
+/** نام پایهٔ شیت — بدون نشان آب، دقیقاً همان چیزی که پیش از این کارت بود. */
+const BASE_SHEET_NAME = 'گزارش'
+
 /**
- * `ExportTable` را به یک workbook تک‌شیتی اکسل تبدیل می‌کند. چیدمان شیت: عنوان، هر خط
- * `subtitle` (ت۳۹ — بازه، دفتر، مبنای وضعیت، واحد)، سپس سرستون‌ها، ردیف‌های داده و در
- * صورت وجود ردیف جمع. ستون‌های `amount` سلول عددی واقعی می‌گیرند (ت۴۳)؛ ستون‌های `code`
- * و `text` رشته‌ای باقی می‌مانند — دقیقاً همان چیزی که ورودی `Record<string, string | null>`
- * از قبل هست، پس کد حسابی با صفرهای پیشرو در اکسل حذف نمی‌شود.
+ * نام شیت را می‌سازد — بدون `watermark` دقیقاً `BASE_SHEET_NAME` قبلی (ت۵۴، ردیف ۲: بدون
+ * نشان آب هیچ چیز عوض نمی‌شود). با `watermark`، متن به‌عنوان پیشوند اضافه می‌شود؛
+ * کاراکترهای غیرمجاز اکسل در نام شیت حذف می‌شوند و نتیجه به سقف ۳۱ کاراکتری اکسل کوتاه
+ * می‌شود — بدون این پاک‌سازی یک نشان آب حاوی `/` یا `:` کل نوشتن فایل را می‌شکند، نه فقط
+ * نام شیت را.
+ */
+function xlsxSheetName(table: ExportTable): string {
+  if (!table.watermark) return BASE_SHEET_NAME
+  const prefix = table.watermark.replace(INVALID_SHEET_NAME_CHARS, ' ').trim()
+  const name = prefix ? `${prefix} ${BASE_SHEET_NAME}` : BASE_SHEET_NAME
+  return name.slice(0, 31)
+}
+
+/**
+ * `ExportTable` را به یک workbook تک‌شیتی اکسل تبدیل می‌کند. چیدمان شیت: در صورت وجود
+ * `watermark` یک ردیف بنر ادغام‌شده (ت۵۴) روی همهٔ ستون‌ها، سپس عنوان، هر خط `subtitle`
+ * (ت۳۹ — بازه، دفتر، مبنای وضعیت، واحد)، سپس سرستون‌ها، ردیف‌های داده و در صورت وجود ردیف
+ * جمع. ستون‌های `amount` سلول عددی واقعی می‌گیرند (ت۴۳)؛ ستون‌های `code` و `text` رشته‌ای
+ * باقی می‌مانند — دقیقاً همان چیزی که ورودی `Record<string, string | null>` از قبل هست، پس
+ * کد حسابی با صفرهای پیشرو در اکسل حذف نمی‌شود.
  */
 export function buildXlsxBuffer(table: ExportTable): Uint8Array {
   const aoa: string[][] = []
+  const watermarkRowIndex = table.watermark ? aoa.push([table.watermark]) - 1 : null
   aoa.push([table.title])
   for (const line of table.subtitle ?? []) {
     aoa.push([line])
@@ -78,8 +100,18 @@ export function buildXlsxBuffer(table: ExportTable): Uint8Array {
     worksheet['!cols'] = table.columns.map((column) => (column.width ? { wch: column.width } : {}))
   }
 
+  if (watermarkRowIndex != null && table.columns.length > 0) {
+    // بنر نشان آب یک ردیف ادغام‌شده روی همهٔ ستون‌هاست، بالای سرستون‌ها — هیچ سلولی از آن
+    // داخل بازهٔ دادهٔ ستون‌های `amount` نمی‌افتد (ت۴۳)، چون یک ردیف کامل جداست، نه یک
+    // مقدار درون یکی از ستون‌های عددی.
+    worksheet['!merges'] = [
+      ...(worksheet['!merges'] ?? []),
+      { s: { r: watermarkRowIndex, c: 0 }, e: { r: watermarkRowIndex, c: table.columns.length - 1 } },
+    ]
+  }
+
   const workbook = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'گزارش')
+  XLSX.utils.book_append_sheet(workbook, worksheet, xlsxSheetName(table))
 
   return XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }) as Uint8Array
 }
