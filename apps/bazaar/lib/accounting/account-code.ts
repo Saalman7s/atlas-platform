@@ -14,7 +14,7 @@ import type { AccountLevel, LevelWidths } from './types'
 /** نسخه‌های دست‌نوشته (فروشگاهی/بازرگانی/تولیدی) — عرض کسب‌وکار کوچک، برگرفته از سند. */
 export const BUSINESS_LEVEL_WIDTHS: LevelWidths = [1, 2, 4]
 
-/** نسخهٔ «استاندارد ایران» (تدبیر / سازمان حسابرسی) — عرض واقعی یک نصب زنده. */
+/** نسخهٔ «استاندارد ایران» — عرض واقعی یک نصب زنده. */
 export const IRAN_STANDARD_LEVEL_WIDTHS: LevelWidths = [2, 4, 6]
 
 const TAFSILI_SUFFIX_DIGITS = 4
