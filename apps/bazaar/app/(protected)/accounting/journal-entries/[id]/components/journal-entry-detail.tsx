@@ -17,6 +17,7 @@ import {
 import { useJournalEntryDetail } from '../../hooks/use-journal-entries'
 import { formatRial } from '../../types'
 import { JournalEntryStatusBadge } from '../../components/journal-entry-status-badge'
+import { JournalEntryActions } from '../../components/journal-entry-actions'
 
 interface JournalEntryDetailProps {
   id: string
@@ -103,6 +104,10 @@ export function JournalEntryDetail({ id }: JournalEntryDetailProps) {
         <div className="mt-4 pt-4 border-t border-border">
           <p className="text-xs text-muted-foreground mb-1">شرح</p>
           <p className="text-sm text-foreground">{entry.description}</p>
+        </div>
+
+        <div className="mt-4 pt-4 border-t border-border">
+          <JournalEntryActions id={entry.id} status={entry.status} />
         </div>
 
         {/* سند اصلاحی */}
