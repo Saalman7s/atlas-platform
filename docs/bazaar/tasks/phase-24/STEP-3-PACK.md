@@ -85,7 +85,9 @@ Paths are **file-level, not folder-level**. Cards sharing a folder are in differ
 | [23](./cards/23.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../migrations/20260929000000_report_definition/**` · `apps/bazaar/prisma/schema.prisma` | impl-build | 1 | ⬜ | |
 | [24](./cards/24.md) | `packages/core/export/**` · `apps/bazaar/package.json` · `apps/bazaar/next.config.ts` · `pnpm-lock.yaml` | impl-build | 1 | ⬜ | |
 | [25](./cards/25.md) | `apps/bazaar/lib/accounting/account-code.ts` (**line 17 only**) · `apps/bazaar/lib/accounting/format.ts` (new) · `apps/bazaar/app/(protected)/accounting/journal-entries/types.ts` (re-export only) | impl-chore | 1 | ⬜ | |
-| [26](./cards/26.md) | `apps/bazaar/lib/accounting/report/**` | impl-build | 2 | ⬜ | |
+| [26](./cards/26.md) | `apps/bazaar/lib/accounting/report/**` (except the two lines in `catalogue/index.ts` reserved for card 32) | impl-build | 2 | ⬜ | |
+| [33](./cards/33.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../migrations/20260930000000_report_definition_status/**` · `apps/bazaar/prisma/schema.prisma` · `apps/bazaar/lib/accounting/report-status.ts` | impl-build | 2 | ⬜ | |
+| [34](./cards/34.md) | `packages/core/export/src/types.ts` · `.../xlsx-writer.ts` · `.../report-print-view.tsx` | impl-build | 2 | ⬜ | |
 | [27](./cards/27.md) | `apps/bazaar/app/api/accounting/reports/route.ts` · `.../reports/[key]/run/route.ts` · `.../reports/shared.ts` | impl-build | 3 | ⬜ | |
 | [28](./cards/28.md) | `apps/bazaar/components/reports/**` · `apps/bazaar/app/(protected)/accounting/reports/[key]/page.tsx` · `apps/bazaar/hooks/use-report.ts` | impl-feature | 4 | ⬜ | |
 | [29](./cards/29.md) | `apps/bazaar/app/api/accounting/reports/[key]/export/route.ts` | impl-build | 4 | ⬜ | |
@@ -98,9 +100,9 @@ Paths are **file-level, not folder-level**. Cards sharing a folder are in differ
 | wave | cards | the wave before it produced |
 |---|---|---|
 | 1 | 23 · 24 · 25 | — (fully parallel, disjoint paths) |
-| 2 | 26 | 23's `ReportDefinition` client types, 25's `formatRial` |
-| 3 | 27 | 26's runner and registry |
-| 4 | 28 · 29 | 27's API contract (28 and 29 are disjoint: components vs an API route) |
+| 2 | 26 · 33 · 34 | 23's `ReportDefinition` client types, 25's `formatRial`, 24's `@atlas/export`. Three disjoint trees — bazaar `lib/accounting/report/`, the Prisma schema, and `packages/core/export/`. ⚠️ **33 and 26 share no file but do share one `prisma generate`** — 33 says so and coordinates |
+| 3 | 27 | 26's runner and registry. 🔴 **33 must be closed first** — card 27 is the first code that ever reads or writes a `ReportDefinition` row, and ت۵۳'s column is only cheap while the table is empty |
+| 4 | 28 · 29 | 27's API contract, and **34's watermark** — both consume it (28 on the printed page, 29 in the sheet). 28 and 29 are disjoint: components vs an API route |
 | 5 | 30 | 28's `<ReportView>` |
 | 6 | 32 | 28's grouped `<ReportTable>`, and card 30's `config/menu.ts` edit — **the only reason 32 is not parallel with 30** is that both edit `menu.ts` (lines 65 and 64), and ownership of a file is not shared within a wave |
 | 7 | 31 | everything |
@@ -335,19 +337,87 @@ view lives on screen and on the printed page, where a subtotal is *read*, not su
 when ت۴۸ was decided — `ExportTable` stays flat. That is a convenience, not the reason; the
 double-counting argument stands on its own.
 
+### The draft state — س۳, answered
+
+**ت۵۳. A saved report has a status: `DRAFT` or `FINAL`. `isShared` stays beside it, and neither
+replaces the other.**
+**Saeed's answer to س۳, 1405/07/09, which closes it.** What he asked for is the *behaviour*, and he
+left the shape to us: **unfinished work must not be mistaken for a finished report, and an exported
+draft must say so on its face.** He was explicit that he did not mind whether that came out as
+`isShared` defaulting to `false` plus a later publish, or a separate state gating visibility.
+
+`isShared` alone could not carry it, and that is why the question was the wrong shape rather than the
+answer being wrong — a boolean cannot distinguish *unfinished* from *private*. **The two are
+orthogonal and §۴-۱ asks for both**: `status` is «is this finished», `isShared` is «who may see it»,
+and `FINAL` + `isShared: false` is precisely §۴-۱'s «دستهٔ گزارش‌های شخصی» — a finished report the
+accountant keeps to themselves. Collapsing them makes that category inexpressible.
+
+- **Two values, not four.** It deliberately does **not** copy `JournalEntryStatus` (`DRAFT · REVIEWED ·
+  APPROVED · FINALIZED`, ت۲۹). A سند حسابداری is a legal document with an approval chain; a saved
+  report is either still being worked on or it is finished. Four values would invent an approval
+  workflow nobody asked for and leave every consumer guessing what an approved-but-not-final report is.
+- **On terminology, and an honest limit.** Saeed left the naming to us («یا در ادبیات حسابداری ایران
+  هرچی بهش میگن»). **«پیش‌نویس» is the established Persian term for a draft** and is already this app's
+  own label for `JournalEntryStatus.DRAFT` (`apps/bazaar/lib/accounting/journal/status.ts:11`), so the
+  word is reused deliberately — same word, different enum. Its pair is «نهایی».
+  ⚠️ **I am not confident there is a distinct report-specific term of art** in Iranian accounting
+  practice beyond this pair, and I have not invented one. The nearest established distinction I know
+  of — «حسابرسی‌شده / حسابرسی‌نشده» for financial statements — is a **different axis** (who signed it,
+  not whether it is finished) and is not what Saeed described. If an accountant tells us there is a
+  real term, it is a label change in one file (`apps/bazaar/lib/accounting/report-status.ts`, card
+  [33](./cards/33.md)) and no migration, because the enum values are English.
+- **The column lands now, in card [33](./cards/33.md), as its own card in wave 2.** Card
+  [23](./cards/23.md) is already closed (`207f627f`) and §۴-۵ says a closed card does not reopen.
+  **Trap ۱۰ does not bite yet** — the catalogue is upserted on first read (ت۳۴) and nothing has read
+  it, so the table has zero rows and this is a plain additive `ALTER TABLE`. Card 27 is the first
+  reader, so 33 must close before wave 3. Card 33's first acceptance row is «count is 0 — if not,
+  stop and report», because that is the assumption the whole cheap-migration argument rests on.
+- **The default is `FINAL`, and the obligation to flip it is written into the schema.** The only
+  writer in this step is `ensureSystemReportDefinitions`, and a code-owned `isSystem` row is final by
+  definition; a `DRAFT` default would force that function — in a card that may already be in flight —
+  to be reopened purely to say `FINAL`, which is the ownerless seam (ت۲۷). The step that adds
+  user-created reports owns flipping the default, and it is still free then because no user row will
+  exist until that step creates one.
+
+**ت۵۴. The watermark is a generic caller-supplied string on `ExportTable`; `@atlas/export` renders it
+and never learns what it means.**
+ت۳۳ is explicit that the package is a **mechanism** — nothing about accounting belongs in it — so it
+cannot be the thing that knows a report has a status. The boundary is: **bazaar translates a domain
+state into an opaque string; the package renders a string.** `watermark?: string`, optional and
+additive, rendered in both outputs.
+- **A `subtitle` line was considered and rejected.** A subtitle is *information*; a watermark is a
+  *defence*. The person ت۵۳ protects against is the one who did not read the header — exactly the
+  person a subtitle does not reach.
+- **It is card [34](./cards/34.md), not card 29**, because card [24](./cards/24.md) is closed
+  (`13c0be28`) and shipped `ExportTable` without the field. A closed card does not grow a second
+  heading (§۴-۵), and card 29 owns a bazaar API route and must not reach into another package.
+- 🔴 **Two consumers, one mark, and a seam that had to be found deliberately.** Card 29 stamps the
+  xlsx. Card 28 does **not** get it for free: its print path wraps its own `<ReportTable>` in
+  `PrintDocument` (so the printed sheet keeps group headers and subtotals, ت۴۹) and therefore never
+  passes through `ReportPrintView`. Left alone, a draft would have printed clean — the precise failure
+  ت۵۳ exists to prevent. So card 34 exports the mark as a standalone `ExportWatermark` component, and
+  card 28 carries its own acceptance row for it. This is ت۲۷ caught at design time rather than by a
+  repair card.
+- 🔴 **It must not break ت۴۳.** The xlsx banner is a merged range **above** the header row. Text
+  inside an `amount` column's data range turns a numeric column into a mixed one and stops it
+  summing — destroying the one property that makes the export worth having.
+
 ---
 
 ## Open questions — for the manager to put to Saeed. Nothing in this pack blocks on them.
 
-**س۳ — is a saved report private to its creator, or shared within the organization?**
-§۴-۱ asks for «ذخیرهٔ پیش‌فرض + دستهٔ گزارش‌های شخصی» — a user-saved report. Step 3 ships only
-`isSystem` definitions, so nothing depends on the answer *yet*; but **trap ۱۰** applies — this is a
-column, and after real rows exist it is not added. So card [23](./cards/23.md) adds **both**
-`createdById String?` and `isShared Boolean @default(true)` now, which makes either answer a
-configuration rather than a migration. The question is which one is the **default** when a user saves a
-report in a later step, and whether an organization admin can see another user's saved report.
+**س۳ — ✅ CLOSED** by Saeed, 1405/07/09 → **ت۵۳** and **ت۵۴** above. The question was asked as a
+private-vs-shared boolean and the answer was bigger than that: a saved report has a **draft state**,
+and an exported draft carries a «پیش‌نویس» watermark. `isShared` was the wrong shape for the question
+(manager's note: that framing was his, not the architect's). Landed as card [33](./cards/33.md)
+(the column, while the table is still empty) and card [34](./cards/34.md) (the generic watermark),
+consumed by cards 28 and 29.
 
-**س۴ — should this step add a maturity-ledger row for reporting?**
+**س۴ — ✅ CLOSED** by the manager, 1405/07/09: **yes, but at retro, not in this pack.**
+`scripts/ops/**` is the manager's path, not a worker's. Left as written below for the record; **no
+card in this pack acts on it.**
+
+**س۴ (for the record) — should this step add a maturity-ledger row for reporting?**
 `./scripts/ops/ledger.sh best reports` returns **`unknown`** — there is no row for reporting at all
 (brief §8), which is why this step had no ledger-blessed copy reference and needed a scout. After this
 step, `bazaar/accounting-reports` would be the repo's first real answer to "where do I copy a report
