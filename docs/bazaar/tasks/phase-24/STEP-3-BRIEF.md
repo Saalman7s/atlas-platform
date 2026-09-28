@@ -160,3 +160,47 @@ dependency in bazaar becomes the platform's default by precedent. The architect 
 **scope the cards so this choice is isolated behind one export module** and state the options
 with their cost; the manager takes the question to Saeed. The rest of step 3 — the definition
 entity, the runner, the trial balance — does not block on it.
+
+---
+
+## 8. Repo reconnaissance — done for you, do not repeat it
+
+`./scripts/ops/ledger.sh best reports` returns **`unknown`** — the maturity ledger has no row
+for reporting at all, so there is no ledger-blessed copy reference for this step. The manager
+sent an `impl-scout` instead of guessing one. Findings, 1405/07/09 (worker report; the `1`/`5`
+rows below were re-verified by the manager against the files):
+
+| question | answer |
+|---|---|
+| A generic report framework anywhere in the repo? | **No.** Every report and every export found is a one-off. `apps/mizban/app/dashboard/reports/` is the closest thing to a parameterised tabular report; it is still a hand-written page. **There is nothing to copy for §۴-۱ — this step builds the first one.** |
+| `packages/core/print/` | `PrintButton`, `PrintDocument` (`src/index.ts`). Print only — no file export. |
+| `packages/core/excel-import/` | xlsx **import** + analyzer (`src/index.ts`). **Import only, no export** — but it proves an `xlsx` dependency already exists inside `packages/core`. |
+| A PDF generator in `packages/core`? | **None.** |
+| Shared table | `packages/core/ui` exports `DataGrid`, `DataGridPagination`, `DataGridColumnFilter`, `Table`. This is what a report renderer consumes — do not write a new table. |
+| `apps/bazaar` today | `app/(protected)/reports/hooks/use-report-summary.ts` (a hook, no report page behind it) · `components/shift-report.tsx` · `lib/pdf-invoice/` (PDF **reading**). ⚠️ **`app/(protected)/reports/` already exists** — the architect must look at what is there before claiming the route, and the pack must say whether step 3 extends it or sits beside it. |
+| bazaar dependencies | has **`pdf-lib`**; has **no `xlsx`**. |
+| `ReportDefinition` model anywhere | **Does not exist** in any schema under `packages/core/database/prisma/`. This step creates it. |
+
+⚠️ **Correction to §3 item 1 above, by manager verification:** the stale name in
+`apps/bazaar/lib/accounting/account-code.ts` is on **line 17**, the docstring
+`/** نسخهٔ «استاندارد ایران» (تدبیر / سازمان حسابرسی) — ... */`, not the `export` on line 18.
+The chore card fixes **that one docstring only**. The word also appears in six other places
+(`types.ts`, `default-coding/index.ts`, `default-coding/iran-standard.ts`, two test files,
+and `account-code.ts` line 7) where it is **provenance, not a label** — "these widths came
+from a real installation's output" is a true statement and stays. Do not widen this card into
+a repo-wide rename.
+
+### What §8 means for §7's open question
+
+The options for س۲ are now concrete, and the pack should be shaped so any of them drops into
+one export module:
+
+- **(a)** a new `packages/core/export` (xlsx writer) + PDF through the existing
+  `packages/core/print` browser path — no new PDF dependency, and the xlsx side sits next to
+  `excel-import` where an xlsx dependency already lives;
+- **(b)** bazaar-local: add `xlsx` to `apps/bazaar` and render PDF server-side with the
+  `pdf-lib` it already has;
+- **(c)** step 3 ships the engine and the trial balance on screen, and both exports move to a
+  later step.
+
+The manager takes this to Saeed. **The architect does not choose** — it isolates the seam.
