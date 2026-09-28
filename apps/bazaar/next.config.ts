@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
  images: {},
  transpilePackages: [
    '@atlas/database', '@atlas/auth', '@atlas/types', '@atlas/config',
-    '@atlas/ui', '@atlas/persian-text', '@atlas/persian-date'
+    '@atlas/ui', '@atlas/persian-text', '@atlas/persian-date', "@atlas/export"
   ],
   // ── دسترسی به dev server از شبکهٔ محلی (۱۴۰۵/۰۶/۱۵) ──────────────────────────
   // Next 16 دسترسی cross-origin به منابع dev (`/_next/*`، از جمله webpack-hmr) را
