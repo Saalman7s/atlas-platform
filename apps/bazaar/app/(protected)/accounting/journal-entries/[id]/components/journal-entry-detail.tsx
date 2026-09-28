@@ -18,6 +18,8 @@ import { useJournalEntryDetail } from '../../hooks/use-journal-entries'
 import { formatRial } from '../../types'
 import { JournalEntryStatusBadge } from '../../components/journal-entry-status-badge'
 import { JournalEntryActions } from '../../components/journal-entry-actions'
+import { SubsidiaryDisplay } from '../../components/subsidiary-display'
+import { useStoreSettings } from '@/providers/store-settings-provider'
 
 interface JournalEntryDetailProps {
   id: string
@@ -25,6 +27,7 @@ interface JournalEntryDetailProps {
 
 export function JournalEntryDetail({ id }: JournalEntryDetailProps) {
   const { data, isLoading, error } = useJournalEntryDetail(id)
+  const { settings } = useStoreSettings()
   const entry = data?.data
 
   if (isLoading) {
@@ -160,25 +163,44 @@ export function JournalEntryDetail({ id }: JournalEntryDetailProps) {
                 </tr>
               </thead>
               <tbody>
-                {entry.lines.map((line) => (
-                  <tr key={line.id} className="border-b border-border last:border-0 hover:bg-muted/20">
-                    <td className="ps-4 py-2.5 font-mono text-xs text-muted-foreground">{line.lineNumber}</td>
-                    <td className="ps-3 py-2.5 font-mono text-xs text-foreground">{line.account.code}</td>
-                    <td className="ps-3 py-2.5 text-sm text-foreground">{line.account.name}</td>
-                    <td className="ps-3 py-2.5 text-xs text-muted-foreground">
-                      {line.costCenter ? `${line.costCenter.code} — ${line.costCenter.name}` : '—'}
-                    </td>
-                    <td className="ps-3 py-2.5 text-xs text-muted-foreground line-clamp-1">
-                      {line.description ?? '—'}
-                    </td>
-                    <td className="pe-4 py-2.5 font-mono text-sm tabular-nums text-end">
-                      {line.debit !== '0' ? formatRial(line.debit) : '—'}
-                    </td>
-                    <td className="pe-4 py-2.5 font-mono text-sm tabular-nums text-end">
-                      {line.credit !== '0' ? formatRial(line.credit) : '—'}
-                    </td>
-                  </tr>
-                ))}
+                {entry.lines.map((line) => {
+                  const subsidiaryDisplay = (
+                    <SubsidiaryDisplay
+                      subsidiaries={line.subsidiaries}
+                      costCenter={line.costCenter}
+                      showCostCenterAsSubsidiary={settings.showCostCenterAsSubsidiary}
+                    />
+                  )
+                  const hasSubsidiaries = line.subsidiaries.length > 0 || (settings.showCostCenterAsSubsidiary && line.costCenter !== null)
+                  return (
+                    <>
+                      <tr key={line.id} className="border-b border-border hover:bg-muted/20">
+                        <td className="ps-4 py-2.5 font-mono text-xs text-muted-foreground">{line.lineNumber}</td>
+                        <td className="ps-3 py-2.5 font-mono text-xs text-foreground">{line.account.code}</td>
+                        <td className="ps-3 py-2.5 text-sm text-foreground">{line.account.name}</td>
+                        <td className="ps-3 py-2.5 text-xs text-muted-foreground">
+                          {line.costCenter ? `${line.costCenter.code} — ${line.costCenter.name}` : '—'}
+                        </td>
+                        <td className="ps-3 py-2.5 text-xs text-muted-foreground line-clamp-1">
+                          {line.description ?? '—'}
+                        </td>
+                        <td className="pe-4 py-2.5 font-mono text-sm tabular-nums text-end">
+                          {line.debit !== '0' ? formatRial(line.debit) : '—'}
+                        </td>
+                        <td className="pe-4 py-2.5 font-mono text-sm tabular-nums text-end">
+                          {line.credit !== '0' ? formatRial(line.credit) : '—'}
+                        </td>
+                      </tr>
+                      {hasSubsidiaries && (
+                        <tr className="border-b border-border last:border-0 bg-muted/10">
+                          <td colSpan={7} className="ps-4 py-2.5">
+                            {subsidiaryDisplay}
+                          </td>
+                        </tr>
+                      )}
+                    </>
+                  )
+                })}
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-border bg-muted/30">
@@ -205,25 +227,37 @@ export function JournalEntryDetail({ id }: JournalEntryDetailProps) {
 
         {/* موبایل */}
         <div className="lg:hidden divide-y divide-border">
-          {entry.lines.map((line) => (
-            <div key={line.id} className="p-4 space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs text-muted-foreground">#{line.lineNumber}</span>
-                <span className="font-mono text-xs text-foreground">{line.account.code}</span>
+          {entry.lines.map((line) => {
+            const hasSubsidiaries = line.subsidiaries.length > 0 || (settings.showCostCenterAsSubsidiary && line.costCenter !== null)
+            return (
+              <div key={line.id} className="p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs text-muted-foreground">#{line.lineNumber}</span>
+                  <span className="font-mono text-xs text-foreground">{line.account.code}</span>
+                </div>
+                <p className="text-sm text-foreground">{line.account.name}</p>
+                {line.costCenter && (
+                  <p className="text-xs text-muted-foreground">{line.costCenter.name}</p>
+                )}
+                {line.description && (
+                  <p className="text-xs text-muted-foreground">{line.description}</p>
+                )}
+                <div className="flex justify-between text-xs font-mono pt-1">
+                  <span>بد: {line.debit !== '0' ? formatRial(line.debit) : '—'}</span>
+                  <span>بس: {line.credit !== '0' ? formatRial(line.credit) : '—'}</span>
+                </div>
+                {hasSubsidiaries && (
+                  <div className="pt-1 border-t border-border/50">
+                    <SubsidiaryDisplay
+                      subsidiaries={line.subsidiaries}
+                      costCenter={line.costCenter}
+                      showCostCenterAsSubsidiary={settings.showCostCenterAsSubsidiary}
+                    />
+                  </div>
+                )}
               </div>
-              <p className="text-sm text-foreground">{line.account.name}</p>
-              {line.costCenter && (
-                <p className="text-xs text-muted-foreground">{line.costCenter.name}</p>
-              )}
-              {line.description && (
-                <p className="text-xs text-muted-foreground">{line.description}</p>
-              )}
-              <div className="flex justify-between text-xs font-mono pt-1">
-                <span>بد: {line.debit !== '0' ? formatRial(line.debit) : '—'}</span>
-                <span>بس: {line.credit !== '0' ? formatRial(line.credit) : '—'}</span>
-              </div>
-            </div>
-          ))}
+            )
+          })}
           <div className="p-4 bg-muted/30 flex justify-between text-sm font-semibold font-mono">
             <span>جمع بدهکار: {totalDebit}</span>
             <span>جمع بستانکار: {totalCredit}</span>
