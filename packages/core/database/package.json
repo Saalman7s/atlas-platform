@@ -16,7 +16,7 @@
     "db:generate:vakil-yar": "prisma generate --config prisma.config.vakil-yar.ts",
     "db:generate:kalapix": "prisma generate --config prisma.config.kalapix.ts",
     "db:generate:smart-org": "prisma generate --config prisma.config.smart-org.ts",
-    "db:generate:all": "pnpm db:generate:etebar && pnpm db:generate:payroll && pnpm db:generate:ai-print && pnpm db:generate:aatilis && pnpm db:generate:mizban && pnpm db:generate:vakil-yar && pnpm db:generate:kalapix && pnpm db:generate:smart-org",
+    "db:generate:all": "pnpm db:generate:etebar && pnpm db:generate:payroll && pnpm db:generate:ai-print && pnpm db:generate:aatilis && pnpm db:generate:mizban && pnpm db:generate:vakil-yar && pnpm db:generate:kalapix && pnpm db:generate:smart-org && pnpm db:generate:bazaar",
     "db:migrate:etebar": "prisma migrate dev --config prisma.config.etebar.ts --name",
     "db:migrate:payroll": "prisma migrate dev --config prisma.config.payroll.ts --name",
     "db:migrate:mizban": "prisma migrate dev --config prisma.config.mizban.ts --name",
