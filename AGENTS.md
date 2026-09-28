@@ -341,13 +341,25 @@ Push with: `docker compose -f docker-compose.prod.yml --env-file .env.production
 - For date pickers: `import { JalaliDatePicker } from '@/components/ui/jalali-date-picker'` (app-local re-export)
 - Never use `toLocaleDateString('fa-IR')` or raw `new Date().toLocaleString` for display.
 
-**⚠️ هرگز `toISOString()` روی یک تاریخ گاه‌شماری:** یک تاریخ calendar نباید از `toISOString()` عبور کند. اگر UTC offset مثبت است (تهران +۰۳:۳۰)، هر `Date` که ساعتش از offset کمتر است روی روز قبل‌تر فرود می‌آید — و اگر ساعت از کتابخانه به‌عنوان «الان» روی فیلدی خالی بیاید، هر تاریخی که بین ۰۰:۰۰ و ۰۳:۲۹ وقتِ تهران وارد شود یک روز زودتر ذخیره می‌شود. باز:
+**⚠️ A calendar date must never pass through `toISOString()`.**
 
-| ❌ اشتباه | ✅ درست |
-|---|---|
-| `new Date().toISOString()` | `next.convert(gregorian, gregorian_en).format('YYYY-MM-DD')` |
+```ts
+// Wrong — saves the previous day for anything entered before 03:30 Tehran time
+value.toISOString().slice(0, 10)
 
-به‌دست آمده از باز اپ bazaar که در `packages/core/persian-date/src/jalali-date-picker.tsx` ریخته شده بود: دیسپچ یک تاریخ calendar از راه `toISOString()` (مثال واقعی: تاریخ ۱۴۰۵/۲/۸ بین ۰۲:۳۰ و ۰۳:۲۹ تهران‌وقت `۱۴۰۵/۲/۷` ذخیره شد). فرم درست تحت سه `TZ` متفاوت تایید شد. اهمیت: منبع تعمیری نکتهٔ دیدی ندارد، `packages/core/persian-date/` README ندارد و کامپوننت از `@atlas/core/ui` دوباره‌صادر و توسط ۱۱ فرم etebar روی سروری زنده مصرف می‌شود — کاری نمی‌کند اگر بعدی دوباره پیشنهادش معرفی کند.
+// Correct — verified identical under three different TZ values
+next.convert(gregorian, gregorian_en).format('YYYY-MM-DD')
+```
+
+At any **positive** UTC offset (Tehran is `+03:30`), a `Date` whose clock time is
+earlier than the offset lands on the **previous day** once converted to UTC. The
+clock time came from the library as "now" on an empty field, so every date entered
+between 00:00 and 03:29 Tehran time was saved one day early.
+
+Found in bazaar phase 24, in `packages/core/persian-date/src/jalali-date-picker.tsx`.
+Written down here because nothing else stops it coming back: the fixed source carries
+no comment, `packages/core/persian-date/` has no README, and the component is
+re-exported from `@atlas/core/ui` and consumed by 11 etebar forms on a live server.
 
 ### Prisma Schema Workflow for Etebar
 
