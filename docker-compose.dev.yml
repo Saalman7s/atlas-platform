@@ -43,7 +43,7 @@ services:
       - .env.development
     environment:
       NODE_ENV: development
-      AI_PRINT_DATABASE_URL: "postgresql://atlas:atlas@db:5432/ai_print_db"
+      AI_PRINT_DATABASE_URL: "postgresql://atlas:atlas@db:5432/aip_db"
       ETEBAR_DATABASE_URL: "postgresql://atlas:atlas@db:5432/etebar_db"
       NEXTAUTH_URL: "http://localhost:3002"
       REDIS_URL: "redis://redis:6379"
