@@ -90,7 +90,8 @@ Paths are **file-level, not folder-level**. Cards sharing a folder are in differ
 | [28](./cards/28.md) | `apps/bazaar/components/reports/**` · `apps/bazaar/app/(protected)/accounting/reports/[key]/page.tsx` · `apps/bazaar/hooks/use-report.ts` | impl-feature | 4 | ⬜ | |
 | [29](./cards/29.md) | `apps/bazaar/app/api/accounting/reports/[key]/export/route.ts` | impl-build | 4 | ⬜ | |
 | [30](./cards/30.md) | `apps/bazaar/app/(protected)/accounting/trial-balance/page.tsx` · `.../trial-balance/components/trial-balance-tabs.tsx` (delete) · `apps/bazaar/config/menu.ts` (**line 65 only**) | impl-feature | 5 | ⬜ | |
-| [31](./cards/31.md) | none — read-only | impl-verify | 6 | ⬜ | |
+| [32](./cards/32.md) | `apps/bazaar/lib/accounting/report/datasets/journal-lines-detail.ts` · `.../catalogue/ledgers.ts` · `.../catalogue/index.ts` (**two reserved lines only**) · `apps/bazaar/app/(protected)/accounting/ledgers/page.tsx` · `.../ledgers/components/ledgers-tabs.tsx` (delete) · `apps/bazaar/config/menu.ts` (**line 64 only**) | impl-feature | 6 | ⬜ | |
+| [31](./cards/31.md) | none — read-only | impl-verify | 7 | ⬜ | |
 
 **Wave order and why each wave waits:**
 
@@ -101,7 +102,8 @@ Paths are **file-level, not folder-level**. Cards sharing a folder are in differ
 | 3 | 27 | 26's runner and registry |
 | 4 | 28 · 29 | 27's API contract (28 and 29 are disjoint: components vs an API route) |
 | 5 | 30 | 28's `<ReportView>` |
-| 6 | 31 | everything |
+| 6 | 32 | 28's grouped `<ReportTable>`, and card 30's `config/menu.ts` edit — **the only reason 32 is not parallel with 30** is that both edit `menu.ts` (lines 65 and 64), and ownership of a file is not shared within a wave |
+| 7 | 31 | everything |
 
 ⚠️ **Card [26](./cards/26.md) is over the ~40-line card-length signal of
 [`IMPLEMENTATION_MANAGEMENT.md`](../../../core/ops/IMPLEMENTATION_MANAGEMENT.md) §۴-۷, deliberately.**
@@ -116,7 +118,7 @@ frozen first.
 🔴 **ت۳۳'s isolation point is card [24](./cards/24.md) plus card [29](./cards/29.md).** Everything else
 in this step — the definition entity, the runner, the trial balance — is **independent of which file
 format exists**. If the export mechanism ever changes again, cards 24 and 29 are the only two that move.
-Nothing in cards 23, 25, 26, 27 or 30 may import `xlsx`, `pdf-lib`, or anything from `@atlas/export`.
+Nothing in cards 23, 25, 26, 27, 30 or 32 may import `xlsx`, `pdf-lib`, or anything from `@atlas/export`.
 Card [28](./cards/28.md) is the one bounded exception: it imports `ReportPrintButton` — the React half
 of ت۳۳, which by construction *is* the PDF path (the browser's own print) — and it reaches the xlsx
 half only through a URL (ت۴۷), never an import. It must never import the writer.
@@ -270,6 +272,68 @@ The exact URL string is written in **both** cards and asserted in **both** accep
 *Why:* trap ت۲۷, the ownerless seam, which cost step 2 two repair cards (21, 22) after happening three
 times. A URL contract cannot produce the failure mode that hurt — a component that typechecks, passes
 its card, and is mounted nowhere. If 29 is late, 28's link 404s visibly instead of compiling silently.
+
+---
+
+### دفاتر — the second report
+
+**ت۴۸. The دفاتر ship in this step, as definitions on this engine, and they are card
+[32](./cards/32.md).**
+Three things made this owed rather than optional: `accounting-suite.md` §۹ **row ۲** put «دفتر روزنامه
+و کل» in **step 2** and step 2 did not build it (brief §3: this step folds in what its context allows);
+`STEP-2-PACK.md`'s carry-forward has a single row covering both ledgers and trial balance «→ گام
+گزارش‌ها», and this is گام گزارش‌ها; and `apps/bazaar/config/menu.ts` **line 64** carries a live
+`expectedSprint: '۲۴'` promise today, one line above the row card 30 claims.
+*And the design argument, which is the stronger one:* **one report on a report engine proves nothing.**
+A "generic" mechanism with exactly one consumer is indistinguishable from a hard-coded page with extra
+indirection, and ت۴۶ exists precisely to make genericity observable. The second report is the
+measurement — which is why card 32's two headline acceptance rows measure **what it did not have to
+write**, not what it did.
+*Verified cheap on the repo, not assumed:* `.../accounting/ledgers/components/ledgers-tabs.tsx` line 3
+says it in the stub's own words — «روزنامه خام است، کل/معین تجمیع‌شده». So دفتر کل/معین/تفصیلی are card
+26's **existing** `JOURNAL_LINES` dataset at a level (level is already a parameter, ت۳۷/ت۴۶ — دفتر
+تفصیلی is not even a fourth definition), and only دفتر روزنامه needs a second dataset. One dataset
+function, one definition file, two lines in a barrel.
+
+**ت۴۹. `ReportResult` is grouped from card 26 onward, and the trial balance is the degenerate case
+(one group, `key: null`, no header, no subtotal).**
+*Why it lands in card 26 and not card 32:* a دفتر کل rendered as one flat row per account is
+arithmetically indistinguishable from the trial balance — shipping that would be shipping the same
+report twice under two names, which **disproves** the mechanism rather than proving it. A real دفتر کل
+is movement rows grouped by account with a running balance and a subtotal, and that shape has to exist
+in `types.ts`. Card 26 is wave 2 and **was not yet dispatched** when this was found, so §۴-۵ applies:
+the card is edited in place. Discovering this in wave 6 instead would have meant card 32 editing card
+26's `types.ts`, `runner.ts` and card 28's `report-table.tsx` — the ownerless seam (ت۲۷) that cost step
+2 two repair cards, arriving for a fourth time. Card 28 carries acceptance row ۶ب (render a grouped
+result) so that card 32 never has to open that file.
+
+**ت۵۰. A dataset that can return line-level rows declares a `maxRows` cap, sets `meta.truncated`, and
+the surface shows a banner. Never a silent cut.**
+*Why:* دفتر روزنامه lists every line. That is 9 rows against the sample org and hundreds of thousands
+in a live installation. A report that quietly drops rows is worse than one that refuses to run, and an
+export that does it is a signed document with rows missing.
+
+**ت۵۱. Step 3 ships the columnar («ستونی») ledger only. Two things are explicitly carried forward, not
+silently dropped:**
+
+| carried forward | to | why not now |
+|---|---|---|
+| the legally-formatted audit print form («خروجی چاپی مطابق فرم استاندارد ممیزی», promised by the stub overlay) | whichever step takes legal forms | it is §۴-۱'s **«فرمی»** output type — a prescribed legal form — and this step builds the **«ستونی»** type. Different output kind, not a missing column |
+| the **floating**-subsidiary دفتر تفصیلی, grouped by `JournalLineSubsidiary` (ت۵/ت۲۰) | **step 5** («تفصیلی شناور + `Customer`») | card 32 ships دفتر تفصیلی at `AccountLevel.TAFSILI` — the account tree's fourth level, which is real and useful. The floating dimension is a third dataset over a table step 5 owns |
+
+Card 32 must **not re-promise** either on the page — the same rule card 30 applies to ۸ ستونی. A page
+that overstates is worse than a «به‌زودی» badge, because nobody comes back to check it.
+
+**ت۵۲. A grouped report exports as flat detail rows with the group as a leading column. Group headers
+and subtotal rows never become xlsx rows.**
+*Why this is a decision and not an oversight:* a subtotal row sitting in the same column as its own
+detail rows makes that column **double-count** the instant an accountant selects it — destroying the
+single property ت۴۳ exists to guarantee, and doing it silently. A flat, summable detail sheet with a
+group column is what a well-made export is; Excel's own subtotal and pivot do the rest. The grouped
+view lives on screen and on the printed page, where a subtotal is *read*, not summed.
+⚠️ This also happens to need **no change to card [24](./cards/24.md)**, which was already dispatched
+when ت۴۸ was decided — `ExportTable` stays flat. That is a convenience, not the reason; the
+double-counting argument stands on its own.
 
 ---
 
