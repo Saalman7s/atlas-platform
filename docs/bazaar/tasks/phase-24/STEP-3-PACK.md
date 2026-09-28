@@ -114,10 +114,12 @@ not shorten, not in restatement. If the worker stalls past ~200 messages, the sp
 frozen first.
 
 🔴 **ت۳۳'s isolation point is card [24](./cards/24.md) plus card [29](./cards/29.md).** Everything else
-in this step — the definition entity, the runner, the trial balance, the on-screen renderer — is
-**independent of which file format exists**. If the export mechanism ever changes again, cards 24 and
-29 are the only two that move. Nothing in cards 23, 25, 26, 27, 28 or 30 may import `xlsx`, `pdf-lib`,
-or `@atlas/export`'s writer.
+in this step — the definition entity, the runner, the trial balance — is **independent of which file
+format exists**. If the export mechanism ever changes again, cards 24 and 29 are the only two that move.
+Nothing in cards 23, 25, 26, 27 or 30 may import `xlsx`, `pdf-lib`, or anything from `@atlas/export`.
+Card [28](./cards/28.md) is the one bounded exception: it imports `ReportPrintButton` — the React half
+of ت۳۳, which by construction *is* the PDF path (the browser's own print) — and it reaches the xlsx
+half only through a URL (ت۴۷), never an import. It must never import the writer.
 
 ---
 
