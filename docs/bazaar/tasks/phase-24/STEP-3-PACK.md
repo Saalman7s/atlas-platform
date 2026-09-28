@@ -95,6 +95,15 @@ Paths are **file-level, not folder-level**. Cards sharing a folder are in differ
 | [32](./cards/32.md) | `apps/bazaar/lib/accounting/report/datasets/journal-lines-detail.ts` · `.../catalogue/ledgers.ts` · `.../catalogue/index.ts` (**two reserved lines only**) · `apps/bazaar/app/(protected)/accounting/ledgers/page.tsx` · `.../ledgers/components/ledgers-tabs.tsx` (delete) · `apps/bazaar/config/menu.ts` (**line 64 only**) | impl-feature | 6 | ⬜ | |
 | [31](./cards/31.md) | none — read-only | impl-verify | 7 | ⬜ | |
 
+⚠️ **Two rows in this table overlap an earlier row's paths, deliberately and sequentially — read this
+before treating it as a bug.** Card [33](./cards/33.md) re-enters the Prisma schema that card
+[23](./cards/23.md) created, and card [34](./cards/34.md) re-enters the package card
+[24](./cards/24.md) created. **Both earlier cards are closed** (`207f627f`, `13c0be28`), and §۴-۵ says
+a closed card does not reopen — so the follow-on work is a new card rather than a second heading on an
+old one. Both are strictly **additive** (one `ALTER TABLE ADD COLUMN`; one optional field), and neither
+runs concurrently with the card it follows. **Disjointness is a property within a wave**, and it holds:
+no two cards in any wave below share a file.
+
 **Wave order and why each wave waits:**
 
 | wave | cards | the wave before it produced |
