@@ -1,173 +1,167 @@
-# HANDOFF — bazaar / phase 24 (step 2 complete; step 3 not started)
+# HANDOFF — bazaar / phase 24 (step 2 complete; step 3 wave 1 complete)
 
-> Written by manager session `BZR-M5` (`3b68279e`) on 1405/07/08, at **31% context**
-> (310k of 1M). Previous version — step 1's handoff — is in git history.
-> Next session: **`BZR-M6`**.
-> ⚠️ This document is now English by policy (`docs/core/playbook/LANGUAGE.md`); its only
-> reader is you. Saeed gets his report in chat, in Persian.
+> Written by manager session `BZR-M6` (`e013e612`) on 1405/07/09, at **21% context**
+> (209k of 1M). Predecessor handoff: step 2's, by `BZR-M5`, in git history (`9653376c`).
+> Next session: **`BZR-M7`**.
+> ⚠️ English by policy (`docs/core/playbook/LANGUAGE.md`); its only reader is you. Saeed gets
+> his report in chat, in Persian.
 
 ## Where the phase stands
 
-**Step 1 (chart of accounts, book sets, fiscal years) and step 2 (the journal entry) are
-both complete.** `main` is green: `apps/bazaar` typechecks with zero errors, the worktree
-holds nothing of this phase's, and every card below has a commit. The accounting module now
-goes end to end for manual entries — account tree → cost centers → journal entry API →
-list/detail → entry form → status transitions → reversing entries.
+**Steps 1 and 2 are complete. Step 3 — the report engine — is scoped, packed into 12 cards,
+and its first wave has landed.** `main` is green, the worktree holds nothing of this phase's,
+and **nothing is in flight**: no worker and no architect is holding uncommitted work.
 
-**Step 3 has not been scoped.** There is no brief and no pack for it yet. That is the next
-real decision, and it is the "do this first" item below.
+Step 3 was not invented by anyone: it is `accounting-suite.md` §۹ row ۳ — `ReportDefinition` +
+2/4/6-column trial balance at three levels + Excel and PDF — and Saeed confirmed on 1405/07/09
+that the ten-step order is followed as written. Its input is
+[`STEP-3-BRIEF.md`](./STEP-3-BRIEF.md) (manager-written), its pack is
+[`STEP-3-PACK.md`](./STEP-3-PACK.md) (architect-written).
 
-## Cards — step 2
+**Start at wave 2.** It is three cards, fully parallel, all unblocked.
 
-Full detail in [`STEP-2-PACK.md`](./STEP-2-PACK.md); cards 16–22 are one file each under
-[`cards/`](./cards/). Nothing is in flight — every worker has reported and been verified.
+## Cards — step 3
 
-| # | status | agent | commit | note |
+Full detail in [`STEP-3-PACK.md`](./STEP-3-PACK.md); every card is one file under
+[`cards/`](./cards/). Step 2's cards 12–22 are all ✅ and are not repeated here — see
+`STEP-2-PACK.md` and git history.
+
+| # | status | agent used | commit | note |
 |---|---|---|---|---|
-| 12 | ✅ | `impl-build` | `bb0d5dab` | schema + migration: 5-state nature, `CostCenter`, `JournalEntry`/`JournalLine`, DB `CHECK`s |
-| 13 | ✅ | `impl-build` | `06e9c8d9` · `4fa6047a` | pure logic, **45 vitest tests green** |
-| 14 | ✅ | `impl-feature` | `5cd9c716` · `5d392222` | cost centers API + CRUD page |
-| 15 | ✅ | `impl-build` | `0e20c499` | journal entry API, 17 acceptance rows |
-| 16 | ✅ | `impl-feature` | `161008ac` · `80da45aa` | list + detail pages |
-| 17 | ✅ | `impl-build` | `e7fe71bd` · `f22bbe57` | entry form, line grid, status actions |
-| 18 | ✅ | `impl-feature` | `f0c18056` | ت۱۴-ب display flag |
-| 19 | ✅ | `impl-chore` | `e332e144` | fourth chart variant renamed (ت۱۵) |
-| 20 | ✅ | `impl-feature` | `74ca198a` | 5-state nature in the chart UI; dissolves old open question 1 |
-| 21 | ✅ | `impl-chore` | `3d6c987b` | 🆕 seam card — mounts card 17's actions in card 16's detail view |
-| 22 | ✅ | `impl-chore` | `8f1c1dbc` | 🆕 seam card — renders card 18's `SubsidiaryDisplay` |
-
-Cards 21 and 22 were **not in the original pack**. They exist because of ت۲۷ — see Traps.
+| 23 | ✅ | `impl-build` | `207f627f` | `ReportDefinition` table + migration. **Manager-verified in `psql`**: 16 columns, unique `(organizationId, key)`, recorded in `_prisma_migrations` |
+| 24 | ✅ | `impl-build` | `13c0be28` | `packages/core/export` — xlsx writer + generic print view. **ت۳۳ boundary manager-verified by grep: zero accounting terms in the package** |
+| 25 | ✅ | `impl-chore` | `41b60dbe` · `88f8c392` | step-2 leftover closed + shared `formatRial`. Verified it did **not** widen into a repo-wide rename |
+| 26 | ⬜ not started | `impl-build` | | wave 2. The engine: scope, catalogue, dataset, runner. **Grouped `ReportResult` from the start (ت۴۹)** |
+| 33 | ⬜ not started | `impl-build` | | wave 2. 🔴 **must close before card 27** — see Decisions |
+| 34 | ⬜ not started | `impl-build` | | wave 2. Generic watermark in `@atlas/export` |
+| 27 | ⬜ not started | `impl-build` | | wave 3. The report API |
+| 28 | ⬜ not started | `impl-feature` | | wave 4. `<ReportView>` + generic `[key]` route |
+| 29 | ⬜ not started | `impl-build` | | wave 4. The export endpoint |
+| 30 | ⬜ not started | `impl-feature` | | wave 5. Trial balance becomes real; deletes a sample-data page |
+| 32 | ⬜ not started | `impl-feature` | | wave 6. The ledgers (دفاتر) — added after the pack was first written; see Traps |
+| 31 | ⬜ not started | `impl-verify` | | wave 7. Independent verification of the whole step |
 
 ## Decisions already made — do not relitigate
 
-ت۱–ت۱۵ are in [`STEP-2-PACK.md`](./STEP-2-PACK.md) and [`STEP-2-BRIEF.md`](./STEP-2-BRIEF.md);
-ت۱۶–ت۳۲ are in the pack's decisions section. The ones a fresh session is most likely to
-reopen:
+ت۱–ت۱۵ are in `PACK.md`/`STEP-2-BRIEF.md`; ت۱۶–ت۳۲ in `STEP-2-PACK.md`; **ت۳۳ in
+[`STEP-3-BRIEF.md`](./STEP-3-BRIEF.md) §7; ت۳۴–ت۵۴ in [`STEP-3-PACK.md`](./STEP-3-PACK.md)'s
+decisions section.** Read them there. The ones a fresh session is most likely to reopen:
 
-- **ت۳۱ — the ledger's base unit is RIAL, not toman.** Saeed, 1405/07/08. Iran's statutory
-  outputs are all rial; a toman base puts a hidden ×10 in every legal report. Toman is a
-  **display** difference. ⚠️ The rest of bazaar (`Invoice` etc.) stays `Int // تومان` and
-  was deliberately not touched — **the ×10 conversion belongs at the `PostingRule` boundary
-  in step 4**, and it is in the pack's carry-forward table. If it is forgotten, the ledger
-  is wrong by a factor of ten and **no test catches it**, because the entry stays balanced.
-- **ت۱۴-ب is display-only, and this is now proven, not asserted.** The API response for the
-  same entry is **byte-identical with the flag on and off** (2318 bytes, empty `diff`), and
-  `showCostCenterAsSubsidiary` never appears anywhere under `app/api/journal-entries/`.
-- **ت۳۲ — never write a `bigint` literal (`100n`).** The app targets `ES2017`; it raises
-  `TS2737`. Write `BigInt(100)`. The `target` was deliberately **not** raised: `ES2017` is
-  the platform-wide convention (etebar, mizban, vakil-yar all match, verified), the gain
-  would be syntax only, and changing it is a platform decision for Saeed, not a card.
-- **§۴-۲ platform policy stays in the accounting doc.** Saeed, 1405/07/07: "همین جا کافی
-  است." No new policy document in `docs/core/`. Reference it; do not copy it.
-- **Dev data is never wiped.** Saeed, 1405/07/07: "فعلاً هیچ — داده بماند." The cleanup SQL
-  in the step-1 pack's "محیط اجرا" §5 is not run by anyone. If a card needs a blank slate,
-  it gets a **new organization**.
+- **ت۳۱ — the ledger's base unit is RIAL** (Saeed, 1405/07/08). Still the single most
+  expensive thing to forget: the toman→rial ×10 belongs at the `PostingRule` boundary in
+  **step 4**, and no test catches its absence because the entry stays balanced.
+- **ت۳۳ — Excel and PDF live in `packages/core/export`, not in `apps/bazaar`** (Saeed,
+  1405/07/09). xlsx writer beside `excel-import`; PDF through the existing `core/print`
+  browser path, so **no new PDF dependency anywhere**. bazaar's `pdf-lib` is for *reading*
+  invoice PDFs and is not repurposed. Reason: etebar, mizban and payroll **each already
+  declare their own `xlsx@^0.18.5`** with one-off export routes — the duplication is
+  measured, not hypothetical. 🔴 **The package is a mechanism and holds no accounting
+  knowledge. Verified by grep and it must stay true.**
+- **ت۵۳ — a saved report has `status: DRAFT | FINAL`, and `isShared` stays beside it**
+  (Saeed, 1405/07/09). They are orthogonal: `FINAL` + `isShared: false` is §۴-۱'s
+  «گزارش‌های شخصی» and is inexpressible if collapsed into one flag. Two values, not four — a
+  report is not a legal document with an approval chain. ⚠️ Saeed's ask was behavioural:
+  unfinished work must not be mistaken for a finished report, and an exported draft says so
+  on its face. On terminology the architect was explicit that it is **not confident a
+  report-specific Persian term of art exists** beyond پیش‌نویس/نهایی, and deliberately did
+  not invent one; changing the label is a one-file edit with no migration.
+- **ت۴۹ — `ReportResult` is grouped from card 26 onward**, with the trial balance as the
+  degenerate one-group case. A flat دفتر کل is arithmetically indistinguishable from the
+  trial balance — shipping it flat would ship the same report twice and *disprove* §۴-۱.
+- **ت۵۲ — a grouped report exports as flat detail rows** with the group as a leading column.
+  Subtotal rows in the same column make the sheet **double-count** the moment an accountant
+  selects the column, which destroys the one property ت۴۳ exists to guarantee.
+- **ت۴۵ — the engine lives under `/api/accounting/reports/**` and `app/(protected)/reports/`
+  is not touched.** That directory is the phase-9 POS sales dashboard and
+  `app/api/reports/summary/route.ts` already occupies that namespace.
+- **§۴-۲ platform policy stays in `accounting-suite.md`** (Saeed, 1405/07/07) — reference it,
+  do not copy it. **Dev data is never wiped** (Saeed, 1405/07/07); a card needing a blank
+  slate makes a new organization.
 
 ## Live dev fixture state — read before writing any card
 
-The pack's section "🔴 وضعیت زندهٔ فیکسچر dev" is authoritative and was updated three times
-this session. Summary, because getting this wrong wastes a card:
+`STEP-3-PACK.md`'s "Manager verification log" section is authoritative and was written from
+`psql`, not from any worker's report. Summary:
 
-- Org `80727180-0da7-48c8-bcf6-b1e34a90a013` (لوازم‌التحریر نمونه) now has **365 accounts,
-  not 364** — one `STRICT_DEBIT` test account from card 20, plus `9901` (MOIN) from card 17.
-  The **364 original rows are untouched** (verified: only the new ones have today's
-  `createdAt`), so its role as the ت۱۲ witness holds.
-  → **A card needing "exactly 364" must filter `WHERE "createdAt" < '2026-09-27'`, never
-  `count(*) = 364`.**
-- 8 journal entries exist, all balanced, three of them reversals; at least one line carries
-  `costCenterId`. 3 cost centers: `287eb3bc` · `8d272761` · `95e7cc3c`.
-- `showCostCenterAsSubsidiary` is `false` for all three orgs (verified with `psql` after
-  card 22's testing, not taken from its report).
-
-Logins: [`DEV_LOGINS.md`](../../DEV_LOGINS.md) — six accounts with passwords, org ids and the
-login conventions. **Do not go discover the password.**
+- Org `80727180-0da7-48c8-bcf6-b1e34a90a013` (لوازم‌التحریر نمونه) now has **366 accounts**
+  (it was 364, then 365, now 366 — it keeps growing as cards add test rows). The **364
+  originals are still the ت۱۲ witness**. → **A card needing "exactly 364" filters
+  `WHERE "createdAt" < '2026-09-27'`, never `count(*) = 364`.**
+- **9 journal entries**, all balanced, three reversals, at least one line with `costCenterId`.
+  3 cost centers: `287eb3bc` · `8d272761` · `95e7cc3c`. ⚠️ **Nine entries is a thin trial
+  balance** — a card needing more coverage creates its own through the step-2 API.
+- Org `f9cd248a-92cf-4594-9d56-eda52ffe7a48` (آوین) has 3 book sets — the only place rule 7
+  (a report must not show another book set's rows) is provable.
+- 🔴 **`ReportDefinition` has 0 rows**, verified 1405/07/09. This is what makes card 33's
+  migration cheap. Card 33 re-checks it as its first acceptance row anyway — if a later
+  session runs card 27 first, that stops being true and the manager decides, not the worker.
+- Logins: [`DEV_LOGINS.md`](../../DEV_LOGINS.md). **Do not go discover the password.**
 
 ## Open questions
 
-**None blocking.** Step 2 closed its only open question (س۱, the currency unit → ت۳۱).
-
-What needs a decision before step 3 can be dispatched is **step 3's scope itself**, and that
-is Saeed's call, not a gap I left. The pack's carry-forward table lists what is queued:
-`PostingRule` + operational module wiring (step 4), treasury and cheques (step 6, and it must
-carry "انتقال چک‌های در گردش ابتدای دوره" explicitly), period closing (step 8, and closing is
-a **history, not a flag** — ت۱۰), reports and the 2/4/6-column trial balance, currency
-revaluation (تسعیر), and attachment upload.
+**None blocking.** س۱ closed in step 2 (→ ت۳۱); س۲ closed by Saeed (→ ت۳۳); س۳ closed by
+Saeed (→ ت۵۳). س۴ (add a maturity-ledger row for reporting) is **the manager's, answered
+yes, and belongs at retro** — `scripts/ops/**` is the manager's path, not a worker's. The
+honest level to claim is **L2 / local** until phase 25's Playwright card.
 
 ## Traps found this session
 
-All four are already written into the docs that own them (commit `513c1baf`) — **read them
-there, they are not repeated here**:
+1. 🔴 **`db` was down while `bazaar` reported "Up" — the second recorded instance.**
+   `atlas-bazaar-dev` was `Up 4 hours` and answering on `3007` while `atlas-postgres-dev`,
+   `atlas-redis-dev` and `atlas-core-dev` had been `Exited` for five hours. **Check `db`
+   separately before every dispatch.** Bring back with
+   `docker compose -f docker-compose.dev.yml up -d bazaar`. `nexus` also exits on its own.
+2. 🔴 **A handoff must never be written while a subagent holds uncommitted work.** A fresh
+   manager session **cannot `SendMessage` a previous session's in-process subagent** — that
+   agent is bound to the session that spawned it. This session hit the 200k threshold while
+   the architect was mid-flight and deliberately waited for it to commit rather than
+   stranding the work. → the right sequence is: stop dispatching at threshold, let what is
+   in flight land, *then* hand off.
+3. **The API cap killed three agents mid-card this session** (one scout, one architect twice,
+   one worker), and **two of them were holding uncommitted work on disk**. Resuming the same
+   agent with `SendMessage` and a first instruction of "commit before anything else"
+   recovered both with nothing lost. Never spawn a fresh agent for this — the cap is
+   account-wide and a new agent pays the parent's context twice.
+4. **An acceptance row specified as a literal `grep` makes the worker match the grep, not the
+   codebase.** Card 24's row ۴ used `grep -c '"@atlas/export"'`, so the worker wrote a
+   double-quoted entry into an otherwise single-quoted array — and reported it. Two such
+   cosmetic leftovers are in the pack's "Loose ends" table. → when writing an acceptance row,
+   grep for something the *implementation* implies, not for a spelling.
+5. **`nexus` is less load-bearing than `AGENTS.md` implies.** Two independent cards ran
+   `pnpm install` with `downloaded 0` — everything came from the local store. Starting nexus
+   first is still the right default (you cannot know in advance whether the store has a cache
+   hit), but "nexus down ⇒ pnpm stalls" is not universally true on this repo. → retro.
+6. **The ledgers were missing from the pack entirely**, and only the repo showed it: a live
+   `menu.ts` line promising `/accounting/ledgers` for sprint ۲۴, plus step 2's carry-forward
+   row covering ledgers and trial balance together. Sent back to the architect rather than
+   accepted — it became card 32, and finding it *then* rather than in wave 6 is what let ت۴۹
+   change card 26 while card 26 was still undispatched.
 
-1. **`impl-worker-contract` §6.0 (new) — commit the implementation BEFORE running the
-   acceptance test.** Three workers in a row hit their turn limit mid-acceptance holding
-   finished, compiling, uncommitted work. All three prompts said "commit incrementally".
-2. **`IMPLEMENTATION_MANAGEMENT.md` §2 — "send it up front" means a SEPARATE MESSAGE.**
-   Measured: the constraint written into the dispatch prompt worked **0 of 3**; sent as its
-   own short message after dispatch, **4 of 4**. The worker contract already contains the
-   correct browser method, so this is about salience, not knowledge.
-3. **`PITFALLS.md` ت۲۷ (new) — the ownerless seam between two cards.** Card A builds a file,
-   card B owns the consumer but was written before that file existed. Both cards pass, `tsc`
-   is clean, and the feature does not exist for the user. Happened **three times** in one
-   step; cards 21 and 22 are the repairs.
-4. **`PITFALLS.md` ت۱۶ (extended) — prove a negative by showing the path is absent.**
-   Comparing two hashes to show a flag does not affect data was inconclusive; one `grep` over
-   the write path settled it, and covers all inputs rather than one sample.
-
-Also, from this session's own mistake, in `IMPLEMENTATION_MANAGEMENT.md` §4: **anchor a
-status-table row on the card's file link, not on its number** — the number recurs in every
-acceptance table, and a naive match corrupted one of card 15's acceptance rows (fixed in
-`a93f591b`).
-
-## Format change landed mid-phase — this affects how you write cards
-
-The pack format changed on 1405/07/08 (infrastructure session, commits `3f078906`,
-`2b9a2010`, `ba62fddf`). **Cards 16–22 use it; cards 12–15, 19 and 20 remain inline, and were
-deliberately not rewritten.** For anything new:
-
-- **one file per card** at `docs/<app>/tasks/<phase>/cards/NN.md`; `PACK.md` keeps only the
-  shared header plus the ownership/status table
-- **cards are written in English**; Persian only where it is data
-- **cards never restate the worker contract** — point at it
-- **a card is frozen once dispatched**; results go under `outcome:` at the end of its own
-  file, never in a second `## Card N` heading
-
-Measured on this phase: a worker executing card 16 reads ~2.9k tokens instead of ~36.8k.
-Re-measure with `./scripts/ops/pack-measure.sh` before claiming any format is tighter.
+Traps 1–4 are worth promoting into `docs/core/ops/` at retro; none is written there yet.
 
 ## Tools and scripts created or changed this session
 
-None created. Used: `./scripts/ops/pack-measure.sh` (new this week, from the infrastructure
-session) and `./scripts/ops/ledger.sh`.
+None created. Used: `./scripts/ops/session-report.sh --self` and `./scripts/ops/ledger.sh`.
 
-Ledger: `bazaar/accounting-ledger` recorded at **L2 / local**. Its scope grew a great deal in
-step 2, but L3 requires a *repeatable* acceptance test for the whole module — the pure logic
-has 45 vitest tests, while the API and UI layers were proven with manual `curl`. **The
-Playwright card (first card of phase 25) is what closes L3.** Session row `BZR-M5` recorded.
-
-## Environment
-
-`bazaar` and `db` are both up and healthy — ⚠️ **check `db` separately anyway**; there is a
-recorded case of `atlas-bazaar-dev` being "Up" and answering on `3007` while `db` was down.
-Bring up by app name: `docker compose -f docker-compose.dev.yml up -d bazaar`.
-
-Unrelated and still open, reported to Saeed twice now: **`atlas-payroll-dev` is crash-looping**
-(`Restarting`). Per rule 4 of `~/projects/AGENTS.md` a restarting container is a resource
-leak. Not this phase's, untouched.
-
-⚠️ The repo root has uncommitted files from other sessions (`docker-compose.dev.yml`,
-`apps/kalapix/...`, `packages/core/scraper/...`, several untracked docs dirs). **Never
-`git add -A`.** They were dirty before this session and are not yours.
+Ledger: `bazaar/accounting-ledger` remains **L2 / local**. `ledger.sh best reports` returns
+**`unknown`** — there is no reporting row at all, which is why this step needed a scout
+instead of a copy reference. Adding `bazaar/accounting-reports` is س۴, at retro. Session row
+`BZR-M6` to be recorded.
 
 ## Do this first
 
-1. **Ask Saeed what step 3 is**, and get its brief. Steps 4, 6 and 8 already have carried
-   rows waiting for them, but the order is his call and the pack's carry-forward table is not
-   a roadmap. Do not invent a step-3 scope.
-2. **Write the step-3 brief into a `STEP-3-BRIEF.md`, then hand it to `impl-architect`** —
-   the same split that worked for step 2. Do not write the pack yourself; schema-adjacent
-   cards need real repo discovery and rule 2 of the protocol makes that the architect's job.
-3. **Whatever step 3 is, carry ت۳۱ forward into it**: the ledger is rial, operational models
-   are toman, and any new boundary between them needs the ×10 written into the card.
-4. When the first card with a clickable acceptance test is dispatched, **send the separate
-   "no browser tools — prove it with `curl`/`psql`, defer what needs clicking" message
-   immediately after `Agent`.** 4 of 4 this session; 0 of 3 when it lived in the prompt.
+1. **Check `db` separately**, then dispatch **wave 2 — cards 26, 33 and 34, fully parallel.**
+   Three disjoint trees (bazaar `lib/accounting/report/`, the Prisma schema, and
+   `packages/core/export/`). ⚠️ 33 and 26 share no file but **do share one `prisma generate`**
+   — card 33 says how they coordinate.
+2. 🔴 **Card 33 must be closed before card 27 is dispatched.** Card 27 is the first code that
+   ever reads or writes a `ReportDefinition` row; ت۵۳'s column is only cheap while the table
+   is empty, and trap ۱۰ makes it irreversible afterwards.
+3. **Do not dispatch cards 26 and 32 near each other** — 32 owns exactly two reserved lines in
+   `catalogue/index.ts` that card 26 must leave alone. They are four waves apart on purpose.
+4. When you dispatch a card whose acceptance test involves clicking, **send the "no browser
+   tools — prove it with `curl`/`psql`, defer what genuinely needs clicking" instruction as a
+   separate message right after `Agent`**, never inside the dispatch prompt. Measured in
+   `BZR-M5`: 0 of 3 inside the prompt, 4 of 4 as its own message.
+5. **Verify every worker claim against the repo.** It caught weak evidence twice in step 2 and
+   one wrong line number this session.
