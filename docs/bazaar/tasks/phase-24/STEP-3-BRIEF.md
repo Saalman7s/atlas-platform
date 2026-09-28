@@ -157,15 +157,43 @@ about:
 - Ownership is **file-level, not folder-level**, and cards sharing a folder go in separate
   waves.
 
-## 7. Open question for Saeed — the architect must not answer this one
+## 7. ت۳۳ — Excel and PDF live in `packages/core/export`, not in bazaar
 
-**س۲ — Excel and PDF: which mechanism?** The spec asks for both. Whether bazaar gets a new
-dependency for this, reuses something already in `packages/core`, or renders PDF through the
-browser print path is a platform-shaped choice, not a card-shaped one — a new xlsx or PDF
-dependency in bazaar becomes the platform's default by precedent. The architect should
-**scope the cards so this choice is isolated behind one export module** and state the options
-with their cost; the manager takes the question to Saeed. The rest of step 3 — the definition
-entity, the runner, the trial balance — does not block on it.
+**Saeed's decision, 1405/07/09 (session `BZR-M6`), answering س۲ — which closes it. This is the
+first new decision of step 3, so the architect's own decisions start at ت۳۴.**
+
+The spec asks for both Excel and PDF. The question was where they are built, and it was a
+platform-shaped question rather than a card-shaped one: a new xlsx or PDF dependency added
+inside `apps/bazaar` becomes the platform's default by precedent, and the next app that needs
+an export builds its own copy.
+
+**The answer: a new `packages/core/export` package.** Concretely:
+
+- the **xlsx writer** goes there, next to `packages/core/excel-import` — which is import-only
+  today, and which already proves an xlsx dependency lives inside `packages/core`;
+- **PDF goes through the existing `packages/core/print` browser path** (`PrintButton`,
+  `PrintDocument`), so step 3 adds **no new PDF dependency** anywhere. `apps/bazaar`'s
+  existing `pdf-lib` is for *reading* invoice PDFs and is not repurposed for this.
+
+Why, in one line: etebar, payroll and وکالت‌خانه all want a report export too, and this is
+exactly the per-app duplication the platform's DRY rule exists to prevent — "make the shared
+component generic over what varies, don't default to per-app copies".
+
+⚠️ **What this does not mean.** `packages/core/export` is a **mechanism**, not a place to put
+accounting knowledge. Nothing about trial balances, accounts, rial, or Jalali fiscal periods
+belongs in it — it takes a generic tabular result plus column metadata and produces a file.
+If a card finds itself importing anything accounting-shaped into the package, the design is
+wrong and that is a finding worth reporting, not a thing to push through. Equally, remember
+that a shared package must not import app-local `@/*` aliases (repo `AGENTS.md`).
+
+⚠️ **The `BigInt` consequence is sharpest here** (ت۱۸): an amount must land in the xlsx as a
+**real numeric cell**, not as a string, or the accountant cannot sum a column — and that is the
+single most likely way this export is judged useless on first contact. The architect says how.
+
+⚠️ And ت۳۱ again: the unit is **rial**, and every exported sheet and printed page states it.
+
+**This is still one isolated module.** Keep the seam: the report engine, the runner and the
+trial balance must not know which file format exists on the other side of it.
 
 ---
 
@@ -187,17 +215,9 @@ rows below were re-verified by the manager against the files):
 | bazaar dependencies | has **`pdf-lib`**; has **no `xlsx`**. |
 | `ReportDefinition` model anywhere | **Does not exist** in any schema under `packages/core/database/prisma/`. This step creates it. |
 
-### What §8 means for §7's open question
+### What §8 meant for س۲ — now closed
 
-The options for س۲ are now concrete, and the pack should be shaped so any of them drops into
-one export module:
-
-- **(a)** a new `packages/core/export` (xlsx writer) + PDF through the existing
-  `packages/core/print` browser path — no new PDF dependency, and the xlsx side sits next to
-  `excel-import` where an xlsx dependency already lives;
-- **(b)** bazaar-local: add `xlsx` to `apps/bazaar` and render PDF server-side with the
-  `pdf-lib` it already has;
-- **(c)** step 3 ships the engine and the trial balance on screen, and both exports move to a
-  later step.
-
-The manager takes this to Saeed. **The architect does not choose** — it isolates the seam.
+The three options this reconnaissance produced were: **(a)** a new `packages/core/export` plus
+PDF through `packages/core/print`; **(b)** bazaar-local xlsx plus server-side `pdf-lib`;
+**(c)** defer both exports to a later step. **Saeed chose (a)** — see ت۳۳ in §7 above, which is
+binding. Recorded here so a later session can see what was weighed, not so it can be reopened.
