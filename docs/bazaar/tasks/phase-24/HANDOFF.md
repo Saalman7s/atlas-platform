@@ -33,7 +33,7 @@ Full detail in [`STEP-3-PACK.md`](./STEP-3-PACK.md); every card is one file unde
 | 26 | ✅ | `impl-build` | `44a62e3f` · `6504fda4` | **wave 2.** The engine. 18 tests green, `tsc` exit 0, rule ۷ verified by grep. 🔴 **Read its `outcome:` block before writing card 27** |
 | 33 | ✅ | `impl-build` | `3d635c88` | **wave 2.** ت۵۳'s `status` column. Verified in `psql`: 17 columns, `isShared` intact |
 | 34 | ✅ | `impl-build` | `70d00c86` | **wave 2.** Generic watermark. ت۳۳ boundary and ت۴۳ both re-verified |
-| 27 | ⬜ not started | `impl-build` | | **wave 3 — dispatch this first.** Unblocked: 33 is closed |
+| 27 | ✅ | `impl-build` | `217773f1` | **wave 3, closed by `BZR-M8`.** Manager-verified: 3 files, `tsc` 0, rule ۷ proven structurally |
 | 28 | ⬜ not started | `impl-feature` | | wave 4. `<ReportView>` + generic `[key]` route |
 | 29 | ⬜ not started | `impl-build` | | wave 4. The export endpoint |
 | 30 | ⬜ not started | `impl-feature` | | wave 5. Trial balance becomes real; deletes a sample-data page |
