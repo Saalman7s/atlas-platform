@@ -1,0 +1,270 @@
+# PACK — bazaar / phase 24, **step 3: the report engine**
+
+> Input: [`STEP-3-BRIEF.md`](./STEP-3-BRIEF.md) (scope, carried-forward ت۱۶–ت۳۳, tidy-up list, traps)
+> · step 1 pack: [`PACK.md`](./PACK.md) · step 2 pack: [`STEP-2-PACK.md`](./STEP-2-PACK.md) · live state: [`HANDOFF.md`](./HANDOFF.md)
+> spec: [`accounting-suite.md`](../../features/accounting-suite.md) §۴-۱ (a report is an entity, not a page) · §۴-۲ (fixed logic, flexible presentation) · §۲-۲ (entry and books) · §۹ row ۳ (this step's mandate)
+> Written by the `impl-architect` session dispatched by manager **`BZR-M6`**, 1405/07/09.
+> **Copy reference for this step: `apps/bazaar` itself — step 2's cards 15/16/17.** There is no
+> generic report framework anywhere in the repo (brief §8); this step builds the first one. Route,
+> page, hook and pure-test patterns are all alive in this app and are named per card with exact paths.
+
+**Card numbering starts at 23** (1–11 = step 1, 12–22 = step 2). **Decision numbering starts at ت۳۴**
+(ت۱–ت۳۳ are taken and are **never re-derived**; ت۳۳ is Saeed's, in the brief §7).
+
+---
+
+## Five rules repeated in every dispatch prompt
+
+Identical to [`PACK.md`](./PACK.md) (top of file). What has cost the most:
+
+1. **Never `git add -A` / `git add .`.** Explicit paths, commit on **`main`**, **no branch** — the
+   checkout is shared. `git show --name-only HEAD` after every commit.
+2. **You own only your card's paths.** Need a change outside them → `SendMessage` to the owner, not an edit.
+3. **No raw `prisma` command inside `apps/bazaar`** — every schema change goes through
+   `packages/core/database` and [`DATABASE_MIGRATIONS.md`](../../../core/DATABASE_MIGRATIONS.md).
+   `prisma db push` against `bazaar_db` is **forbidden**.
+4. **No sample data goes into the database.**
+5. **If you can make the implementation stronger than the card says, that is wanted** — an argued,
+   reported deviation. A silent one is not.
+
+## Environment
+
+🔴 The pnpm walls inside the container, how to call the Prisma binary directly, the login fixtures and
+the organization table are **not repeated here** — [`PACK.md`](./PACK.md) section «محیط اجرا» (items
+1–5) is still fully valid and **must be read before starting any card**. Step 3's deltas:
+
+1. 🔴 **Dev data is never wiped** (Saeed, 1405/07/07). Org `80727180-0da7-48c8-bcf6-b1e34a90a013` is the
+   only living witness of ت۱۲. A card needing a blank slate **creates a new organization**.
+2. **Logins and ids:** [`DEV_LOGINS.md`](../../DEV_LOGINS.md) — six users, passwords, conventions
+   (`provider=password`, field `identifier`, cookie `next-auth.session-token`, port `3007`).
+   **Do not go discover the password.**
+3. **Bring up by app name:** `docker compose -f docker-compose.dev.yml up -d bazaar` (chain: core, db,
+   redis, kalapix-api). ⚠️ `db` was found **down** on 1405/07/07 — do not assume it is up. Do **not**
+   stop `bazaar` or `kalapix` afterwards (rule 2 of `~/projects/AGENTS.md`).
+4. 🔴 **New in step 3 — the `nexus` container is a hard prerequisite of any `pnpm install`.** Verified
+   1405/07/09: `docker ps -a --filter name=nexus` → **`Exited (143)`**. The repo `.npmrc` points
+   `registry` at `http://localhost:8081/repository/npm/`, nexus is deliberately **outside**
+   `docker-compose.dev.yml`, and nothing auto-starts after a reboot — so a card that installs a
+   dependency will **stall with no useful error**. Card [24](./cards/24.md) is the **only** card in
+   this step that installs anything; it must start nexus and prove the registry answers before it
+   touches `pnpm`. No other card runs `pnpm install`.
+
+**Fixtures by id, never by description:**
+
+| organization | `organizationId` | login | why a report card takes this one |
+|---|---|---|---|
+| لوازم‌التحریر نمونه | `80727180-0da7-48c8-bcf6-b1e34a90a013` | `admin@sample.local` (`ADMIN`) | **365 accounts** (364 original — filter `WHERE "createdAt" < '2026-09-27'`, never `count(*) = 364`) and **9 journal entries**, all balanced, three reversals, at least one line with `costCenterId`. The only place a trial balance is actually provable. Cost centers: `287eb3bc` · `8d272761` · `95e7cc3c` |
+| آوین | `f9cd248a-92cf-4594-9d56-eda52ffe7a48` | `faezeh@aaween.local` (`ADMIN`) | 3 book sets + fiscal years — the only place rule 7 (a report must not show another book set's rows) is provable |
+| آتیلیس | `abe11c06-8810-49a5-9d5d-c67f387e4bd3` | `op-test@bazaar.local` (`OPERATOR`) | proves `403` and zero books |
+
+⚠️ **`admin@bazaar.aatilis.ir` does not work (`isActive = false`)** — use `op-test@bazaar.local` for `OPERATOR`.
+⚠️ **Nine entries is a thin trial balance.** A card needing more coverage creates its own entries
+through step 2's API (`POST /api/journal-entries`) — it never wipes or reshapes existing data.
+
+---
+
+## 🔴 Incremental output — a constraint on every card
+
+**The API session cap is account-wide, clock-based (`resets 4am Asia/Tehran`) and hits without warning.**
+It killed a verifier, an architect and this architect's first attempt inside this phase alone. So:
+
+- **Commit early and often.** Skeleton first (empty files / types), then each finished piece.
+  What is on disk survives; what is in context does not.
+- **Write down each acceptance claim the moment you prove it**, not in the closing report.
+- Every `pass:` table below is deliberately **numbered and stepwise** so that a card cut off midway
+  still shows how far it was proven.
+
+---
+
+## Ownership / status
+
+Paths are **file-level, not folder-level**. Cards sharing a folder are in different waves.
+
+| # | paths | agent | wave | status | commit |
+|---|---|---|---|---|---|
+| [23](./cards/23.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../migrations/20260929000000_report_definition/**` · `apps/bazaar/prisma/schema.prisma` | impl-build | 1 | ⬜ | |
+| [24](./cards/24.md) | `packages/core/export/**` · `apps/bazaar/package.json` · `apps/bazaar/next.config.ts` · `pnpm-lock.yaml` | impl-build | 1 | ⬜ | |
+| [25](./cards/25.md) | `apps/bazaar/lib/accounting/account-code.ts` (**line 17 only**) · `apps/bazaar/lib/accounting/format.ts` (new) · `apps/bazaar/app/(protected)/accounting/journal-entries/types.ts` (re-export only) | impl-chore | 1 | ⬜ | |
+| [26](./cards/26.md) | `apps/bazaar/lib/accounting/report/**` | impl-build | 2 | ⬜ | |
+| [27](./cards/27.md) | `apps/bazaar/app/api/accounting/reports/route.ts` · `.../reports/[key]/run/route.ts` · `.../reports/shared.ts` | impl-build | 3 | ⬜ | |
+| [28](./cards/28.md) | `apps/bazaar/components/reports/**` · `apps/bazaar/app/(protected)/accounting/reports/[key]/page.tsx` · `apps/bazaar/hooks/use-report.ts` | impl-feature | 4 | ⬜ | |
+| [29](./cards/29.md) | `apps/bazaar/app/api/accounting/reports/[key]/export/route.ts` | impl-build | 4 | ⬜ | |
+| [30](./cards/30.md) | `apps/bazaar/app/(protected)/accounting/trial-balance/page.tsx` · `.../trial-balance/components/trial-balance-tabs.tsx` (delete) · `apps/bazaar/config/menu.ts` (**line 65 only**) | impl-feature | 5 | ⬜ | |
+| [31](./cards/31.md) | none — read-only | impl-verify | 6 | ⬜ | |
+
+**Wave order and why each wave waits:**
+
+| wave | cards | the wave before it produced |
+|---|---|---|
+| 1 | 23 · 24 · 25 | — (fully parallel, disjoint paths) |
+| 2 | 26 | 23's `ReportDefinition` client types, 25's `formatRial` |
+| 3 | 27 | 26's runner and registry |
+| 4 | 28 · 29 | 27's API contract (28 and 29 are disjoint: components vs an API route) |
+| 5 | 30 | 28's `<ReportView>` |
+| 6 | 31 | everything |
+
+🔴 **ت۳۳'s isolation point is card [24](./cards/24.md) plus card [29](./cards/29.md).** Everything else
+in this step — the definition entity, the runner, the trial balance, the on-screen renderer — is
+**independent of which file format exists**. If the export mechanism ever changes again, cards 24 and
+29 are the only two that move. Nothing in cards 23, 25, 26, 27, 28 or 30 may import `xlsx`, `pdf-lib`,
+or `@atlas/export`'s writer.
+
+---
+
+## Decisions of this pack — the worker does not re-derive these
+
+ت۱–ت۳۲ are settled in [`PACK.md`](./PACK.md) and [`STEP-2-PACK.md`](./STEP-2-PACK.md). **ت۳۳ is
+Saeed's**, in [`STEP-3-BRIEF.md`](./STEP-3-BRIEF.md) §7: Excel and PDF are built in a new
+`packages/core/export`, xlsx writer beside `excel-import`, PDF through the existing `packages/core/print`
+browser path, **no new PDF dependency**. What follows are this architect session's decisions.
+
+### The entity
+
+**ت۳۴. `ReportDefinition` is a stored row per organization; the built-in catalogue is owned by code and
+materialised by an idempotent upsert on first read, not by a migration seed.**
+A code-level catalogue (`lib/accounting/report/catalogue.ts`) is the source of truth for every
+`isSystem` definition. `ensureSystemReportDefinitions(scope)` upserts them on `(organizationId, key)`
+the first time an organization asks for its report list. `isSystem: true` rows are never editable
+through the API.
+*Why:* a migration-time seed writes rows for the three organizations that exist today and reaches **no**
+organization created afterwards — and the next time a column set changes, the seeded rows and the code
+disagree silently. Upsert-on-read has neither failure mode and costs one function.
+
+**ت۳۵. A definition declares parameters, columns, grouping, sort and export metadata. It never declares
+SQL.** The data it runs over is named by a `dataset` key resolved in a small code registry
+(`lib/accounting/report/datasets/`), which is where aggregation lives.
+*Why:* this is the honest boundary of §۴-۱. Parameters, columns and presentation genuinely are
+declarable, so 150 reports do not become 150 pages. Aggregation is not, and a stored-JSON query builder
+that pretends otherwise is a thing nobody can audit and every tenant-leak hides in. 🔴 **If the trial
+balance turns out to need something the definition cannot express, the correct move is to widen the
+*declared vocabulary* or add a dataset — never to hand-write the page** (brief §1-1).
+
+**ت۳۶. `ReportDefinition` is scoped by `organizationId` only. `bookSetId` is a run parameter and is
+never stored on the definition.**
+*Why:* ت۱ — the chart of accounts is shared across an organization's books. A book-bound definition
+would need one row per book, and after a header book switch it would keep showing the book it was
+saved in. The book always comes from the session (ت۳, ت۲۵), like every other write path in this app.
+
+**ت۳۷. Column sets are `TWO` / `FOUR` / `SIX`, and *level* is a parameter, not a separate report.**
+
+| set | columns, in order |
+|---|---|
+| `TWO` | مانده بدهکار · مانده بستانکار |
+| `FOUR` | گردش بدهکار · گردش بستانکار · مانده بدهکار · مانده بستانکار |
+| `SIX` | مانده ابتدای دوره بد · بس · گردش بد · بس · مانده پایان دوره بد · بس |
+
+Levels: `KOL` · `MOIN` · `TAFSILI`.
+*Why the `TWO` wording differs from the brief:* brief §1-2 calls the 2-column set "turnover only";
+spec §۴-۱'s own table says «دو ستونه = مانده». The spec wins, and it matches Iranian practice — تراز دو
+ستونی is the closing balance split debit/credit. This is a wording difference, not a disputed decision;
+it is recorded because the column list is the definition's core and an ambiguous one would ship wrong.
+**8-column is explicitly out of scope** — it needs adjusting entries, which are step 8. Card
+[30](./cards/30.md) removes the stub bullet that promises ۸ ستونی today.
+
+**ت۳۸. The 6-column opening balance ships now. It is the net of all journal lines dated strictly
+*before* the range start, within the same `(organizationId, bookSetId)`, across all fiscal years.**
+It does **not** wait for step 8.
+*Why:* this is well-defined over the data that exists, and it is forward-compatible — when step 8
+introduces سند افتتاحیه, that entry is simply one of the entries before the range start and the same
+formula keeps returning the right number. No re-design, no migration, no second code path. The one
+thing that is *not* true yet is that a fiscal year has a real opening entry behind it, and the report
+header says so in words.
+
+**ت۳۹. Status basis: the default set is `REVIEWED` + `APPROVED` + `FINALIZED`. `DRAFT` is excluded by
+default and available behind one explicit parameter. 🔴 The effective status set is printed in the
+report header and in every exported file.**
+*Why:* ت۲۹/ت۳۰. `DRAFT` in a trial balance is wrong; `FINALIZED`-only is useless mid-period. And an
+exported file whose status basis is invisible is exactly the same class of error as one whose unit is
+invisible (ت۳۱) — both are how a wrong number escapes into a document someone signs.
+
+**ت۴۰. Tenant scope is a value object, not a convention.** Every dataset's signature is
+`(scope: ReportScope, params) => …`, and `ReportScope` is constructible **only** by
+`resolveReportScope(user)` in the API layer. No dataset accepts a caller-supplied `where`; each one
+spreads `scopeWhere(scope)` — `{ organizationId, bookSetId }` — as the first thing in its own `where`.
+*Why:* ت۲۵ and rule 7 of §۴. A report engine is precisely where a forgotten tenant filter shows another
+organization's rows, and "remember to add both" is not a mechanism. This makes it structurally
+impossible instead. Card [26](./cards/26.md) carries a unit test that asserts it and card
+[31](./cards/31.md) proves it with a second organization's login.
+
+**ت۴۱. Roll-up to a level walks `Account.parentId`, not the code prefix.** An account posted at a level
+*above* the requested one appears as its own row, at its own level, marked.
+*Why:* TAFSILI codes are `<moin>-<four digits>` (`lib/accounting/account-code.ts`), so prefix arithmetic
+is not a total function over the code space. The parent chain is, and it is independent of the coding
+variant (ت۱۲) — the same code runs for `BUSINESS_LEVEL_WIDTHS` and `IRAN_STANDARD_LEVEL_WIDTHS` with no
+branch.
+
+**ت۴۲. `packages/core/export` is a source-exported package (`main: ./src/index.ts`), like
+`@atlas/print` and unlike `@atlas/excel-import`.**
+*Why:* it must hold both the xlsx writer (plain TS) and the generic print view (React), so that the PDF
+half of ت۳۳ is *also* shared rather than re-written per report. A `dist`-compiled package cannot hold
+the React half without a build step that goes stale in dev; `@atlas/print` proves the source-export
+pattern works in four Next apps already.
+🔴 **What the destination needs that the source does not have:** a source-exported workspace package
+must be added to bazaar's `transpilePackages` in `next.config.ts` **and** declared as a real
+`"workspace:*"` dependency in `apps/bazaar/package.json` — `turbo prune --docker` only sees real
+`package.json` dependencies, never tsconfig path aliases (repo `AGENTS.md`). Both are card
+[24](./cards/24.md)'s, so the dependency exists before card [29](./cards/29.md) imports it.
+
+**ت۴۳. An amount crosses the API as `string` (ت۱۸) and becomes a *real numeric xlsx cell* inside
+`@atlas/export`, driven by the column's declared `type: 'amount'`.** The writer calls `Number(value)`
+exactly once, at the cell, and **throws** if the value exceeds `Number.MAX_SAFE_INTEGER` rather than
+rounding silently. The column header carries the unit.
+*Why:* an accountant who cannot select a column and see a sum judges the export useless on first
+contact — that is the single most likely way this feature fails. `Number()` is safe here: 2^53 is about
+۹٬۰۰۷ هزار میلیارد ریال, above any real ledger — but "above any real ledger" is an assumption, so the
+guard throws instead of trusting it. And ت۳۱: the unit is **rial**, stated on every sheet and every
+printed page.
+
+**ت۴۴. ت۱۶'s `WARN` half gets its consumer in this step.** Each trial-balance row carries a warning
+computed by `checkBalanceAgainstNature({ nature, balance: closingBalance })` —
+`apps/bazaar/lib/accounting/nature.ts:77`, already written, already tested, today called from exactly
+one place (`app/api/journal-entries/shared.ts:244`).
+*Why:* the spec says `DEBIT`/`CREDIT` natures are a **report-level** warning («فقط در گزارش»), and until
+this step there was no report to put it in. It is one function call on a number the row already has, so
+the honest answer to brief §3 item 2's "if it is cheap" is: it is cheap, and carrying it forward again
+would be the expensive choice.
+
+### Surfaces
+
+**ت۴۵. The report engine API lives under `/api/accounting/reports/**`, not `/api/reports/**`. And
+`app/(protected)/reports/` is not extended — step 3 sits beside it.**
+*Why, verified 1405/07/09:* `apps/bazaar/app/api/reports/summary/route.ts` already exists (phase 9, POS
+sales summary), and `app/(protected)/reports/` is the phase-9 **sales dashboard** — `page.tsx`,
+`hooks/use-report-summary.ts`, seven chart/table components, plus a `financial-statements/`
+coming-soon page. Hanging a `[key]` dynamic segment next to a static `summary` segment is a live
+footgun (static wins, and the next person cannot see why). This answers the brief §8 question about the
+existing route directly: **step 3 does not touch `app/(protected)/reports/` or `app/api/reports/`.**
+
+**ت۴۶. The rendering surface is a component, and routes are thin mounts.** `<ReportView
+definitionKey=… />` reads a definition and runs it; two routes mount it:
+`/accounting/reports/[key]` (generic — this is the observable proof that the engine is not hard-wired to
+one report) and `/accounting/trial-balance` (keeps the existing URL and menu row alive, no dead link).
+Step 8's financial statements mount the same component with a different key and write no page code.
+
+**ت۴۷. The export seam between the toolbar and the endpoint is a *URL*, not a module import.** Card
+[28](./cards/28.md)'s toolbar links to
+`/api/accounting/reports/<key>/export?format=xlsx&…`; card [29](./cards/29.md) builds that endpoint.
+The exact URL string is written in **both** cards and asserted in **both** acceptance tables.
+*Why:* trap ت۲۷, the ownerless seam, which cost step 2 two repair cards (21, 22) after happening three
+times. A URL contract cannot produce the failure mode that hurt — a component that typechecks, passes
+its card, and is mounted nowhere. If 29 is late, 28's link 404s visibly instead of compiling silently.
+
+---
+
+## Open questions — for the manager to put to Saeed. Nothing in this pack blocks on them.
+
+**س۳ — is a saved report private to its creator, or shared within the organization?**
+§۴-۱ asks for «ذخیرهٔ پیش‌فرض + دستهٔ گزارش‌های شخصی» — a user-saved report. Step 3 ships only
+`isSystem` definitions, so nothing depends on the answer *yet*; but **trap ۱۰** applies — this is a
+column, and after real rows exist it is not added. So card [23](./cards/23.md) adds **both**
+`createdById String?` and `isShared Boolean @default(true)` now, which makes either answer a
+configuration rather than a migration. The question is which one is the **default** when a user saves a
+report in a later step, and whether an organization admin can see another user's saved report.
+
+**س۴ — should this step add a maturity-ledger row for reporting?**
+`./scripts/ops/ledger.sh best reports` returns **`unknown`** — there is no row for reporting at all
+(brief §8), which is why this step had no ledger-blessed copy reference and needed a scout. After this
+step, `bazaar/accounting-reports` would be the repo's first real answer to "where do I copy a report
+from". Adding the row is an ops decision (`scripts/ops/**` is the manager's path, not a worker's), and
+the honest level to claim is **L2 / local** — the same as `bazaar/accounting-ledger` — until phase 25's
+Playwright card. Not this step's job to raise; this pack does not claim otherwise.
