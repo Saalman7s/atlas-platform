@@ -30,6 +30,13 @@ export interface StoreSettings {
    * نصب موجود (تعاونی، لوازم‌التحریر نمونه، آوین) یک‌شبه یک ماژول خالی نبینند.
    */
   featureAccounting: boolean
+  /**
+   * فاز ۲۴ / ت۱۴-ب — **فقط نمایشی**: وقتی `true`، مرکز هزینهٔ هر ردیف سند در بخش
+   * «تفصیلی»ها نشان داده می‌شود (ردیف مجازی، نه ردیف واقعی در `JournalLineSubsidiary`).
+   * هیچ اثری روی ساختار ذخیره‌سازی ندارد — داده بایت‌به‌بایت یکسان است در هر دو حالت.
+   * پیش‌فرض `false`: سه نصب موجود نمایش‌شان یک‌شبه تغییر نمی‌کند.
+   */
+  showCostCenterAsSubsidiary: boolean
   /** گرد کردن مبلغ نقدی به نزدیک‌ترین مضرب، تومان. ۰ = خاموش */
   cashRoundingStep: number
   /**
@@ -71,6 +78,7 @@ export const STORE_SETTINGS_SELECT = {
   featureExhibition: true,
   featureCapital: true,
   featureAccounting: true,
+  showCostCenterAsSubsidiary: true,
   cashRoundingStep: true,
   pricingMarkupPercent: true,
   pricingThreshold: true,
@@ -95,6 +103,7 @@ type OrganizationSettingsRow = {
   featureExhibition: boolean
   featureCapital: boolean
   featureAccounting: boolean
+  showCostCenterAsSubsidiary: boolean
   cashRoundingStep: number
   pricingMarkupPercent: number
   pricingThreshold: number
@@ -120,6 +129,7 @@ export function toStoreSettings(org: OrganizationSettingsRow): StoreSettings {
     featureExhibition: org.featureExhibition,
     featureCapital: org.featureCapital,
     featureAccounting: org.featureAccounting,
+    showCostCenterAsSubsidiary: org.showCostCenterAsSubsidiary,
     cashRoundingStep: org.cashRoundingStep,
     pricingMarkupPercent: org.pricingMarkupPercent,
     pricingThreshold: org.pricingThreshold,
@@ -155,6 +165,8 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   // (تعاونی، لوازم‌التحریر نمونه، آوین) هیچ‌کدام ماژول حسابداری را نخریده‌اند و نباید
   // در آن چند صد میلی‌ثانیهٔ اول یک گروه منوی «حسابداری» با درخت حساب خالی ببینند.
   featureAccounting: false,
+  // ⚠️ همان استدلال featureAccounting: سه نصب موجود نباید یک‌شبه نمایش‌شان تغییر کند.
+  showCostCenterAsSubsidiary: false,
   cashRoundingStep: 0,
   // ⚠️ همان اعداد تأییدشدهٔ ۱۴۰۵/۰۶/۰۶. اگر این پیش‌فرض کلاینت با پیش‌فرض سرور فرق کند،
   // در آن چند صد میلی‌ثانیهٔ اول یک قیمت پیشنهادی **غلط** روی صفحه می‌نشیند و کاربر
