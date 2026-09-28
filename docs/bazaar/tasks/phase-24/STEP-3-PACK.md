@@ -103,6 +103,16 @@ Paths are **file-level, not folder-level**. Cards sharing a folder are in differ
 | 5 | 30 | 28's `<ReportView>` |
 | 6 | 31 | everything |
 
+⚠️ **Card [26](./cards/26.md) is over the ~40-line card-length signal of
+[`IMPLEMENTATION_MANAGEMENT.md`](../../../core/ops/IMPLEMENTATION_MANAGEMENT.md) §۴-۷, deliberately.**
+Six files in one new directory (`scope` · `types` · `catalogue` · `datasets` · `rollup` · `runner`),
+hard-coupled through a single `types.ts` that all of them import. Splitting it would put the type file
+in one card and its five consumers in another — which is the ownerless seam (ت۲۷) that cost step 2 two
+repair cards, bought with nothing. The length is in the `must:` and `pass:` blocks, which §۴-۳ says do
+not shorten, not in restatement. If the worker stalls past ~200 messages, the split line is
+`datasets/` + `rollup.ts` (pure aggregation) away from `catalogue.ts` + `runner.ts`, with `types.ts`
+frozen first.
+
 🔴 **ت۳۳'s isolation point is card [24](./cards/24.md) plus card [29](./cards/29.md).** Everything else
 in this step — the definition entity, the runner, the trial balance, the on-screen renderer — is
 **independent of which file format exists**. If the export mechanism ever changes again, cards 24 and
