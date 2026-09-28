@@ -94,6 +94,23 @@ client to the wrong place). "It typechecks" is not the acceptance test unless th
 card says it is. If the test fails and you cannot fix it inside your paths, report
 the failure with its output. Never report a card as done on a test you did not run.
 
+### 6.0 Commit the implementation BEFORE you run the acceptance test
+
+**Measured, 2026-09-28, bazaar phase 24 step 2 (`BZR-M5`): three workers in a row hit
+their turn limit during the acceptance run, and all three were still holding their
+finished, working implementation uncommitted on disk.** In every one of those three
+prompts the manager had written "commit incrementally". It did not stick. Nothing was
+lost only because the checkout is shared and the files survived on disk — a worker in
+its own worktree would have lost all three.
+
+→ **The moment your code compiles, commit it. Then test.** A failing acceptance test is
+a second commit or a report; it is never a reason for the implementation to be sitting
+uncommitted when your budget runs out.
+
+→ **This outranks the "one commit per card" rule in §4.** Two commits — implementation,
+then fixes from testing — is the correct shape when the acceptance run is long, and no
+reviewer will object. An unrecoverable card is much worse than an extra commit.
+
 ### 6.1 If the acceptance test runs in a browser, read this first
 
 Browser flows are where cards die: one card in phase 24 burned its entire 100-turn
