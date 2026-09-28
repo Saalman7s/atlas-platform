@@ -140,7 +140,7 @@
 | ۱۳ | `apps/bazaar/lib/accounting/nature.ts` · `apps/bazaar/lib/accounting/journal/**` (شامل تست‌های vitest) | `impl-build` | ۲ | ✅ | `06e9c8d9` · `4fa6047a` |
 | ۱۴ | `apps/bazaar/app/api/cost-centers/**` · `apps/bazaar/app/(protected)/accounting/cost-centers/**` · ردیف «مراکز هزینه» در `apps/bazaar/config/menu.ts` | `impl-feature` | ۳ | ✅ | `5cd9c716` · `5d392222` |
 | ۱۵ | `apps/bazaar/app/api/journal-entries/**` | `impl-build` | ۴ | ✅ | `0e20c499` |
-| [۱۶](./cards/16.md) | `apps/bazaar/app/(protected)/accounting/journal-entries/page.tsx` · `.../types.ts` · `.../hooks/**` · `.../components/journal-entries-list.tsx` · `.../components/journal-entry-status-badge.tsx` · `.../[id]/page.tsx` · `.../[id]/components/**` · ردیف «اسناد حسابداری» در `apps/bazaar/config/menu.ts` | `impl-feature` | ۵ | ⬜ | — |
+| [۱۶](./cards/16.md) | `apps/bazaar/app/(protected)/accounting/journal-entries/page.tsx` · `.../types.ts` · `.../hooks/**` · `.../components/journal-entries-list.tsx` · `.../components/journal-entry-status-badge.tsx` · `.../[id]/page.tsx` · `.../[id]/components/**` · ردیف «اسناد حسابداری» در `apps/bazaar/config/menu.ts` | `impl-feature` | ۵ | ✅ | `161008ac` · `80da45aa` |
 | [۱۷](./cards/17.md) | `apps/bazaar/app/(protected)/accounting/journal-entries/new/**` · `.../[id]/edit/**` · `.../components/journal-entry-form.tsx` · `.../components/journal-line-grid.tsx` · `.../components/journal-entry-actions.tsx` · `.../lib/**` | `impl-build` | ۶ | ⬜ | — |
 | [۱۸](./cards/18.md) | `apps/bazaar/lib/store-settings.ts` · `apps/bazaar/app/(protected)/settings/**` · `apps/bazaar/app/api/settings/route.ts` · `.../journal-entries/components/subsidiary-display.tsx` | `impl-feature` | ۷ | ⬜ | — |
 | ۱۹ | `apps/bazaar/lib/accounting/types.ts` | `impl-chore` | ۲ | ✅ | `e332e144` |
@@ -429,7 +429,7 @@
 | ۱۳ | `GET /api/journal-entries/[id]` با همان کوکی و `id` سند سازمان نمونه | **`404`** — نه `200`، نه `500` |
 | ۱۴ | سوییچ دفتر فعال آوین به دفتر دوم، سپس `GET` | فهرست عوض می‌شود — **شاهد تقابلی قاعدهٔ ۷** |
 | ۱۵ | حسابی را در `psql` به `STRICT_CREDIT` تغییر بده، بعد سندی بزن که مانده‌اش را بدهکار کند | **`422`** با نام حساب در پیام. سپس همان حساب را به `CREDIT` برگردان و دوباره بزن → **`201`** با `warnings` ناخالی |
-| ۱۶ | `GET` هر endpoint با کوکی `op-test@bazaar.local` | **`403`** || ✅ | `161008ac` · `80da45aa` |
+| ۱۶ | `GET` هر endpoint با کوکی `op-test@bazaar.local` | **`403`** |
 | ۱۷ | `npx tsc --noEmit` | صفر خطا |
 
 ⚠️ ردیف ۱۵ حالت حساب را عوض می‌کند — **در پایان برش گردان** و در گزارش بنویس کدام `id` را لمس کردی. این تنها تغییر حالت مجاز بیرون از مالکیت این کارت است.
