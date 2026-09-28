@@ -140,11 +140,17 @@
 | ۱۳ | `apps/bazaar/lib/accounting/nature.ts` · `apps/bazaar/lib/accounting/journal/**` (شامل تست‌های vitest) | `impl-build` | ۲ | ✅ | `06e9c8d9` · `4fa6047a` |
 | ۱۴ | `apps/bazaar/app/api/cost-centers/**` · `apps/bazaar/app/(protected)/accounting/cost-centers/**` · ردیف «مراکز هزینه» در `apps/bazaar/config/menu.ts` | `impl-feature` | ۳ | ✅ | `5cd9c716` · `5d392222` |
 | ۱۵ | `apps/bazaar/app/api/journal-entries/**` | `impl-build` | ۴ | ⬜ | — |
-| ۱۶ | `apps/bazaar/app/(protected)/accounting/journal-entries/page.tsx` · `.../types.ts` · `.../hooks/**` · `.../components/journal-entries-list.tsx` · `.../components/journal-entry-status-badge.tsx` · `.../[id]/page.tsx` · `.../[id]/components/**` · ردیف «اسناد حسابداری» در `apps/bazaar/config/menu.ts` | `impl-feature` | ۵ | ⬜ | — |
-| ۱۷ | `apps/bazaar/app/(protected)/accounting/journal-entries/new/**` · `.../[id]/edit/**` · `.../components/journal-entry-form.tsx` · `.../components/journal-line-grid.tsx` · `.../components/journal-entry-actions.tsx` · `.../lib/**` | `impl-build` | ۶ | ⬜ | — |
-| ۱۸ | `apps/bazaar/lib/store-settings.ts` · `apps/bazaar/app/(protected)/settings/**` · `apps/bazaar/app/api/settings/route.ts` · `.../journal-entries/components/subsidiary-display.tsx` | `impl-feature` | ۷ | ⬜ | — |
+| [۱۶](./cards/16.md) | `apps/bazaar/app/(protected)/accounting/journal-entries/page.tsx` · `.../types.ts` · `.../hooks/**` · `.../components/journal-entries-list.tsx` · `.../components/journal-entry-status-badge.tsx` · `.../[id]/page.tsx` · `.../[id]/components/**` · ردیف «اسناد حسابداری» در `apps/bazaar/config/menu.ts` | `impl-feature` | ۵ | ⬜ | — |
+| [۱۷](./cards/17.md) | `apps/bazaar/app/(protected)/accounting/journal-entries/new/**` · `.../[id]/edit/**` · `.../components/journal-entry-form.tsx` · `.../components/journal-line-grid.tsx` · `.../components/journal-entry-actions.tsx` · `.../lib/**` | `impl-build` | ۶ | ⬜ | — |
+| [۱۸](./cards/18.md) | `apps/bazaar/lib/store-settings.ts` · `apps/bazaar/app/(protected)/settings/**` · `apps/bazaar/app/api/settings/route.ts` · `.../journal-entries/components/subsidiary-display.tsx` | `impl-feature` | ۷ | ⬜ | — |
 | ۱۹ | `apps/bazaar/lib/accounting/types.ts` | `impl-chore` | ۲ | ✅ | `e332e144` |
 | ۲۰ | `apps/bazaar/lib/accounting/default-coding/iran-standard.ts` · `apps/bazaar/app/(protected)/accounting/chart-of-accounts/**` | `impl-feature` | ۳ | ✅ | `74ca198a` |
+
+> **Cards 16–18 use the new one-file-per-card format** — their bodies are in
+> [`cards/16.md`](./cards/16.md), [`cards/17.md`](./cards/17.md) and
+> [`cards/18.md`](./cards/18.md), per `docs/core/ops/IMPLEMENTATION_MANAGEMENT.md` §۴.
+> Cards 12–15, 19 and 20 were dispatched before that format landed and stay inline
+> below. A mid-phase format change, deliberate — a dispatched card is never rewritten.
 
 **موج‌ها — چه چیزی موازی است و چه چیزی نیست:**
 
@@ -433,161 +439,20 @@
 
 ---
 
-## کارت ۱۶ — صفحهٔ اسناد حسابداری: فهرست و نمای سند
+## کارت ۱۶ · ۱۷ · ۱۸ — به `cards/` منتقل شدند
 
-**agent: `impl-feature`** — صفحهٔ فهرست + نمای فقط‌خواندنی، الگویش سه بار در همین اپ زنده است. قضاوت تازه ندارد؛ فرمِ ثبت عمداً در کارت ۱۷ جداست.
-
-**هدف:** `/accounting/journal-entries` از «به‌زودی» به فهرست واقعیِ دفتر فعال تبدیل شود، به‌علاوهٔ نمای یک سند با ردیف‌هایش.
-
-**مسیرهای تحت مالکیت انحصاری (فایلی، نه پوشه‌ای):**
-- `apps/bazaar/app/(protected)/accounting/journal-entries/page.tsx`
-- `.../journal-entries/types.ts`
-- `.../journal-entries/hooks/**`
-- `.../journal-entries/components/journal-entries-list.tsx`
-- `.../journal-entries/components/journal-entry-status-badge.tsx`
-- `.../journal-entries/[id]/page.tsx` · `.../[id]/components/**`
-- **فقط خط ۶۳** `apps/bazaar/config/menu.ts` (برداشتن `comingSoon`)
-
-⚠️ **`components/journal-entries-table.tsx` موجود مال توست** (امروز `sampleJournalBook` را نشان می‌دهد) — حذفش کن و `journal-entries-list.tsx` را جایش بگذار. **ولی `@/lib/sample-data` را لمس نکن** (ت۹).
-
-**مرجع کپی (وجودشان راستی‌آزمایی شده):**
-- **صفحه + گارد نقش:** `apps/bazaar/app/(protected)/accounting/journal-entries/page.tsx` امروز (خط ۱۰ تا ۱۳ — الگوی `getServerSession` + `redirect('/pos')`). گارد را نگه‌دار، `ComingSoon` را بردار.
-- **فهرست و فیلتر:** `apps/bazaar/app/(protected)/accounting/fiscal-year/components/fiscal-year-list.tsx` و `.../chart-of-accounts/components/account-table.tsx`.
-- **hook:** `apps/bazaar/app/(protected)/accounting/fiscal-year/hooks/use-fiscal-years.ts` — الگوی کامل `useQuery`/`useMutation` با `apiFetch`/`jsonBody` از `@/lib/api-fetch` و `toast` فارسی. **عیناً همین شکل.**
-- **برچسب وضعیت:** `Badge` از `@/components/ui/badge` — واریانت‌های `success`/`warning`/`info` مجازند (`AGENTS.md`). برچسب‌های فارسی از `JOURNAL_ENTRY_STATUS_LABELS` کارت ۱۳ می‌آیند، **دوباره ننویسشان**.
-
-**مهم:**
-
-۱. 🔴 **تاریخ‌ها جلالی‌اند.** `import { toJalali } from '@atlas/persian-date'` — هرگز `toLocaleDateString('fa-IR')`. ⚠️ و بدان که در همین فاز یک باگ off-by-one در `JalaliDatePicker` هسته پیدا و رفع شد (کامیت `1abb60ae`) — اگر تاریخی یک روز عقب دیدی، **اول بگرد ببین جای دیگری `toISOString()` روی تاریخ تقویمی هست**، نه اینکه با یک `+1` بپوشانیش.
-۲. 🔴 **RTL: `ps-`/`pe-`/`ms-`/`me-`**، نه `pl-`/`pr-`.
-۳. **ستون دفتر لازم نیست ولی زمینهٔ دفتر لازم است.** بخش ۲-۱۰ سند: «رابط کاربری باید همیشه و بدون ابهام نشان دهد کاربر در کدام دفتر ایستاده؛ خطای سند را در دفتر اشتباه زدم گران‌ترین خطای این ماژول است». سوییچر هدر (`components/layouts/layout-14/components/book-switcher.tsx`) این را می‌دهد و **مال تو نیست** — فقط مطمئن شو صفحهٔ تو ادعای متناقضی نمی‌کند.
-۴. **مبالغ رشته‌اند نه عدد** (ت۱۸ / بند ۳ کارت ۱۵). در `types.ts` `string` تایپشان کن و برای نمایش با جداکنندهٔ هزارگان و ارقام فارسی فرمت کن. `Number()` روی آن‌ها نزن.
-۵. **حالت خالی واقعی است.** سازمان بدون دفتر (آتیلیس) و دفتر بدون سند هر دو باید پیام راهنما بدهند نه جدول خالی بی‌توضیح — الگویش `apps/bazaar/app/(protected)/accounting/fiscal-year/page.tsx`.
-
-**تست پذیرش — مرحله‌ای، مرورگر:**
-
-| # | گام | شرط قبولی **مشاهده‌پذیر** |
-|---|---|---|
-| ۱ | ورود `admin@sample.local` → `/accounting/journal-entries` | فهرست سندهای کارت ۱۵ دیده می‌شود؛ **هیچ overlay «به‌زودی»** |
-| ۲ | ستون تاریخ | جلالی (`۱۴۰۵/…`) — نه میلادی |
-| ۳ | ستون مبلغ | با جداکنندهٔ هزارگان و ارقام فارسی |
-| ۴ | ستون وضعیت | «پیش‌نویس»/«قطعی‌شده» فارسی، نه `DRAFT` |
-| ۵ | فیلتر وضعیت روی «قطعی‌شده» | فقط سندهای قطعی |
-| ۶ | کلیک روی یک سند → `/[id]` | ردیف‌ها با کد و نام حساب، مرکز هزینه، بدهکار/بستانکار، و **جمع فوتر برابر** |
-| ۷ | ورود `faezeh@aaween.local` → همان صفحه | فهرست **متفاوت** (سندهای آوین یا خالی) — نه سندهای سازمان نمونه |
-| ۸ | سوییچ دفتر در هدر (آوین) | فهرست عوض می‌شود بدون خطا |
-| ۹ | ورود `op-test@bazaar.local` → همان URL | ریدایرکت به `/pos` |
-| ۱۰ | سایدبار | «اسناد حسابداری» بدون نشان «به‌زودی» |
-| ۱۱ | `npx tsc --noEmit` | صفر خطا |
-
-**دامنهٔ کامیت:** مسیرهای بالا. پیام: `feat(bazaar): صفحهٔ اسناد حسابداری — فهرست دفتر فعال و نمای سند`
-
----
-
-## کارت ۱۷ — فرم ثبت سند: شبکهٔ ردیف‌ها، جمع زنده، اقدام‌های وضعیت
-
-**agent: `impl-build`** — شبکهٔ ردیف سند یک جدول ویرایش‌پذیر با جمع زنده، انتخابگر حساب از یک درخت ۳۶۴ ردیفی، ابعاد تفصیلی **وابسته به حساب انتخاب‌شده**، و قفل‌شدن بر اساس وضعیت است. هیچ معادل دقیقی در اپ ندارد و «CRUD متعارف» نیست.
-
-**هدف:** حسابدار بتواند سند دوطرفهٔ واقعی ثبت، ویرایش و قطعی کند، و **رابط هرگز نگذارد سند ناموازن ثبت شود** — در حالی که منبع حقیقت همچنان API است.
-
-**مسیرهای تحت مالکیت انحصاری:**
-- `apps/bazaar/app/(protected)/accounting/journal-entries/new/**`
-- `.../journal-entries/[id]/edit/**`
-- `.../journal-entries/components/journal-entry-form.tsx`
-- `.../journal-entries/components/journal-line-grid.tsx`
-- `.../journal-entries/components/journal-entry-actions.tsx`
-- `.../journal-entries/lib/**`
-
-⚠️ **`types.ts` و `hooks/` مال کارت ۱۶ است.** اگر تایپ یا hook تازه لازم داشتی، `SendMessage` به مالک کارت ۱۶ — ادیت نکن. (به همین دلیل این کارت یک موج بعد از ۱۶ است.)
-
-**مرجع کپی (وجودشان راستی‌آزمایی شده):**
-- **فرم + zod + sheet:** `apps/bazaar/app/(protected)/accounting/chart-of-accounts/components/account-form-sheet.tsx` و `.../lib/validation.ts` — الگوی `useForm` + `zodResolver` + پیام فارسی.
-- **انتخابگر حساب:** `apps/bazaar/app/(protected)/accounting/chart-of-accounts/components/account-tree.tsx` + `lib/search.ts` (جست‌وجو در کد و نام) — منطق جست‌وجو را **دوباره ننویس**، مصرفش کن.
-- **فیلد ابعاد تفصیلی وابسته به حساب:** 🔴 `apps/bazaar/app/(protected)/accounting/chart-of-accounts/components/subsidiary-bindings-field.tsx` **از قبل هست** و همان مسئله را از سمت تعریف حساب حل کرده. بخوانش قبل از نوشتن؛ نصف کار این کارت آن‌جاست.
-- **تاریخ جلالی:** `import { JalaliDatePicker } from '@atlas/persian-date'` (یا re-export موجود اپ — همان چیزی که `fiscal-year-form-sheet.tsx` استفاده می‌کند؛ از آن فایل کپی کن، حدس نزن).
-
-**مهم:**
-
-۱. 🔴 **اعتبارسنجی UI جایگزین API نیست، تکرار آن است.** دکمهٔ ثبت وقتی سند ناموازن است غیرفعال می‌شود، **ولی** اگر API `422` داد پیامش عیناً به کاربر نشان داده می‌شود. قاعدهٔ ۱ بخش ۴ سند: «چک در سطح دیتابیس/سرویس، **نه فقط در UI**».
-۲. 🔴 **جمع زنده با `bigint` محاسبه می‌شود** (ت۱۸). ورودی کاربر رشته است → با `BigInt()` تبدیل کن، نه `parseInt`. `Number` روی مبلغ ریالی بزرگ دقت را می‌خورد (ریال یک رقم از تومان بزرگ‌تر است — ت۳۱) و جمع فوتر با جمع سرور یکی درنمی‌آید — و آن‌وقت `CHECK` دیتابیس یک `500` نامفهوم می‌دهد.
-۳. **هر ردیف فقط یک طرف.** وارد کردن عدد در بدهکار، بستانکار همان ردیف را صفر می‌کند. (این هم `CHECK` دیتابیس است هم `validateEntryBalance`.)
-۴. **ابعاد تفصیلی از `AccountSubsidiaryBinding` حساب انتخاب‌شده می‌آیند** (ت۲۰). حسابی که `binding` ندارد هیچ فیلد تفصیلی نشان نمی‌دهد؛ `isRequired = true` یعنی فیلد اجباری با ستارهٔ قرمز.
-۵. 🔴 **مرکز هزینه یک فیلد مستقل روی ردیف است** (ت۱۴) — **نه** یکی از ابعاد تفصیلی، در هیچ حالتی. ت۱۴-ب فقط **جای نمایش** این فیلد را عوض می‌کند و کار **کارت ۱۸** است؛ در این کارت فیلد سر جای مستقل خودش است.
-۶. **اقدام‌های وضعیت از `canTransition` می‌آیند** (کارت ۱۳). دکمه‌ای که مجاز نیست **نمایش داده نمی‌شود**، نه اینکه نمایش داده شود و خطا بدهد. سند `FINALIZED` فقط دکمهٔ «سند اصلاحی» دارد.
-۷. **ارز در UI نیست** (ت۲۱). ستونش در دیتابیس هست، در فرم نیست.
-۸. **RTL و جلالی** — همان بندهای ۱ و ۲ کارت ۱۶.
-
-**تست پذیرش — مرحله‌ای، مرورگر (ورود `admin@sample.local`):**
-
-| # | گام | شرط قبولی **مشاهده‌پذیر** |
-|---|---|---|
-| ۱ | `/accounting/journal-entries/new` | فرم با تاریخ جلالی، شرح، و شبکهٔ ردیف خالی |
-| ۲ | یک ردیف: انتخاب حساب با جست‌وجوی «صندوق» | حساب `111001` پیدا می‌شود |
-| ۳ | بدهکار `1000000`، سپس تایپ در بستانکار همان ردیف | بدهکار **صفر می‌شود** |
-| ۴ | فقط یک ردیف بدهکار | دکمهٔ ثبت **غیرفعال** + پیام فارسی «سند متوازن نیست» |
-| ۵ | ردیف دوم بستانکار `1000000` | جمع فوتر برابر، دکمه **فعال** |
-| ۶ | ثبت | ریدایرکت به سند تازه، `201`، و در `psql` `totalDebit = totalCredit = 1000000` |
-| ۷ | انتخاب حسابی که `AccountSubsidiaryBinding` دارد | فیلد آن بُعد تفصیلی **ظاهر می‌شود**؛ حساب بدون binding → هیچ فیلدی |
-| ۸ | ردیفی با مرکز هزینه (از کارت ۱۴) | ثبت می‌شود و `psql` `costCenterId` را پر نشان می‌دهد |
-| ۹ | `psql`: `SELECT count(*) FROM "JournalLineSubsidiary" WHERE ...` برای همان ردیف | **صفر** رکورد به‌ازای مرکز هزینه — مرکز هزینه هرگز تفصیلی نمی‌شود (ت۱۴/ت۲۷) |
-| ۱۰ | گذار سند تا `FINALIZED` | دکمه‌های ویرایش/حذف **ناپدید** می‌شوند؛ فقط «سند اصلاحی» می‌ماند |
-| ۱۱ | «سند اصلاحی» | سند `DRAFT` تازه با بدهکار/بستانکار جابه‌جا باز می‌شود |
-| ۱۲ | ثبت سندی که یک حساب `STRICT_*` را خلاف ماهیت می‌کند | پیام `422` سرور **به کاربر نشان داده می‌شود**، نه یک toast عمومی «خطا» |
-| ۱۳ | `npx tsc --noEmit` | صفر خطا |
-
-**دامنهٔ کامیت:** مسیرهای بالا. پیام: `feat(bazaar): فرم ثبت سند حسابداری — شبکهٔ ردیف، جمع زنده، اقدام‌های وضعیت`
-
----
-
-## کارت ۱۸ — ت۱۴-ب: پرچم «مرکز هزینه را به‌عنوان تفصیلی نشان بده»
-
-**agent: `impl-feature`** — یک پرچم تنظیمات با الگوی موجود `featureX`، به‌علاوهٔ یک تغییر نمایشی کوچک. کار متعارف است؛ **ولی بند «مهم ۱» زیر غیرقابل‌مذاکره است و بازبین دقیقاً همان را می‌سنجد.**
-
-**هدف:** انعطاف ت۱۴-ب، **فقط در لایهٔ نمایش**، طبق §۴-۲ سیاست کلی پلتفرم.
-
-**مسیرهای تحت مالکیت انحصاری:**
-- `apps/bazaar/lib/store-settings.ts`
-- `apps/bazaar/app/(protected)/settings/**`
-- `apps/bazaar/app/api/settings/route.ts`
-- `.../accounting/journal-entries/components/subsidiary-display.tsx` (فایل **تازه**)
-
-**مرجع کپی (وجودشان راستی‌آزمایی شده):**
-- **الگوی پرچم:** `apps/bazaar/lib/store-settings.ts` — `featureAccounting` در سه جا هست: `interface StoreSettings` (خط ۳۲)، `STORE_SETTINGS_SELECT` (خط ۷۳)، و تایپ ردیف خام زیرش. `showCostCenterAsSubsidiary` دقیقاً همان سه جا را می‌گیرد.
-- **کارت تنظیمات:** `apps/bazaar/app/(protected)/settings/components/sales-period-card.tsx` و `hook`ش `hooks/use-store-settings-form.ts`.
-
-**آنچه ساخته می‌شود:**
-
-۱. `showCostCenterAsSubsidiary` به `StoreSettings`، `STORE_SETTINGS_SELECT` و `GET`/`PATCH` تنظیمات اضافه می‌شود. (ستون دیتابیس را **کارت ۱۲** ساخته — تو فقط وصلش می‌کنی.)
-۲. یک سوییچ در صفحهٔ تنظیمات، زیر گروه حسابداری، با متن راهنمای صریح: «فقط شیوهٔ **نمایش** را عوض می‌کند؛ نحوهٔ ذخیرهٔ اطلاعات تغییری نمی‌کند.»
-۳. `subsidiary-display.tsx`: یک تابع/کامپوننت که فهرست «ابعاد تفصیلیِ نمایشیِ» یک ردیف سند را می‌سازد — ابعاد واقعی از `JournalLineSubsidiary`، **به‌علاوهٔ** یک سطر مجازی «مرکز هزینه» **فقط اگر پرچم روشن باشد**.
-
-**مهم:**
-
-۱. 🔴🔴 **آزمون قطعی این کارت، و شرط رد شدنش:** یک سند با `costCenterId` پر، وقتی پرچم `true` است و وقتی `false` است، **بایت‌به‌بایت یکسان** در دیتابیس ذخیره می‌شود. یعنی:
-   - هیچ ردیفی در `JournalLineSubsidiary` به‌ازای مرکز هزینه ساخته نمی‌شود — **هرگز، در هیچ حالت پرچم**.
-   - هیچ `SubsidiaryType` ای با کلید `COST_CENTER` ساخته نمی‌شود.
-   - `JournalLine.costCenterId` تنها جای این داده می‌ماند.
-   اگر پرچم شکل **داده** را عوض کرد، **غلط طراحی شده و کارت رد است** — ت۱۴-ب صریح است.
-۲. **سطر مجازی باید در UI معلوم باشد که مرکز هزینه است**، نه یک تفصیلی واقعی جعلی. برچسبش «مرکز هزینه» می‌ماند.
-۳. **پیش‌فرض `false`** — سه نصب موجود نباید یک‌شبه نمایششان عوض شود (همان استدلال ت۷ گام ۱).
-۴. **`@atlas/entitlements` این‌جا لازم نیست.** این یک ترجیح نمایش است، نه یک گیت طرح فروشی. هیچ `if (plan === ...)` نوشته نمی‌شود (تلهٔ ۷).
-
-**تست پذیرش — مرحله‌ای؛ این کارت تنها کارتی است که تست پذیرشش یک مقایسهٔ `psql` است:**
-
-| # | گام | شرط قبولی **مشاهده‌پذیر** |
-|---|---|---|
-| ۱ | پرچم `false` → سندی با مرکز هزینه ثبت کن → `psql`: `SELECT md5(string_agg(l.id||coalesce(l."costCenterId",'')||l.debit||l.credit, '|' ORDER BY l."lineNumber")) FROM "JournalLine" l WHERE l."journalEntryId"='<id>';` | هش **الف** را یادداشت کن |
-| ۲ | `SELECT count(*) FROM "JournalLineSubsidiary" s JOIN "JournalLine" l ON l.id=s."journalLineId" WHERE l."journalEntryId"='<id>';` | عدد **ب** را یادداشت کن |
-| ۳ | پرچم را در تنظیمات `true` کن، صفحهٔ سند را باز کن، یک سند **تازه** با همان شکل ثبت کن | `201` |
-| ۴ | همان دو کوئری روی سند تازه | هش با **الف** هم‌ساختار (فقط `id`ها فرق دارند) و عدد **دقیقاً برابر ب** |
-| ۵ | نمای سند با پرچم `true` | مرکز هزینه **در بخش تفصیلی‌ها** با برچسب «مرکز هزینه» دیده می‌شود |
-| ۶ | همان سند با پرچم `false` | مرکز هزینه در **ستون مستقل خودش** دیده می‌شود، و در بخش تفصیلی‌ها **نیست** |
-| ۷ | `SELECT count(*) FROM "SubsidiaryType" WHERE key ILIKE '%COST%';` | **صفر** در هر دو حالت |
-| ۸ | `npx tsc --noEmit` | صفر خطا |
-
-🔴 ردیف ۴ و ۷ قلب این کارت‌اند. اگر هر کدام نیفتاد، کارت **تمام نشده** — حتی اگر UI درست به نظر برسد.
-
-**دامنهٔ کامیت:** مسیرهای بالا. پیام: `feat(bazaar): پرچم نمایش مرکز هزینه به‌عنوان تفصیلی — فقط لایهٔ نمایش (ت۱۴-ب)`
+> **Format change, mid-phase, deliberate — not drift.** Cards 16, 17 and 18 now live
+> one file per card, per the rewritten `docs/core/ops/IMPLEMENTATION_MANAGEMENT.md` §۴
+> (commit `3f078906`). Cards 12–15, 19 and 20 were already dispatched or finished
+> before that change and stay inline below; a frozen card is not rewritten.
+>
+> - [`cards/16.md`](./cards/16.md) — journal entries page: list and entry view
+> - [`cards/17.md`](./cards/17.md) — journal entry form: line grid, live totals, status actions
+> - [`cards/18.md`](./cards/18.md) — ت۱۴-ب: the "show cost center as a subsidiary" flag
+>
+> Dispatch prompt: *read `docs/bazaar/tasks/phase-24/cards/NN.md` and do it; the shared
+> header is `STEP-2-PACK.md`.* The decisions (ت۱–ت۳۲), the live dev fixture state, the
+> traps and the carry-forward table stay **here** — the cards link to them by number.
 
 ---
 
