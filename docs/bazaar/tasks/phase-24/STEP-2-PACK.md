@@ -141,10 +141,11 @@
 | ۱۴ | `apps/bazaar/app/api/cost-centers/**` · `apps/bazaar/app/(protected)/accounting/cost-centers/**` · ردیف «مراکز هزینه» در `apps/bazaar/config/menu.ts` | `impl-feature` | ۳ | ✅ | `5cd9c716` · `5d392222` |
 | ۱۵ | `apps/bazaar/app/api/journal-entries/**` | `impl-build` | ۴ | ✅ | `0e20c499` |
 | [۱۶](./cards/16.md) | `apps/bazaar/app/(protected)/accounting/journal-entries/page.tsx` · `.../types.ts` · `.../hooks/**` · `.../components/journal-entries-list.tsx` · `.../components/journal-entry-status-badge.tsx` · `.../[id]/page.tsx` · `.../[id]/components/**` · ردیف «اسناد حسابداری» در `apps/bazaar/config/menu.ts` | `impl-feature` | ۵ | ✅ | `161008ac` · `80da45aa` |
-| [۱۷](./cards/17.md) | `apps/bazaar/app/(protected)/accounting/journal-entries/new/**` · `.../[id]/edit/**` · `.../components/journal-entry-form.tsx` · `.../components/journal-line-grid.tsx` · `.../components/journal-entry-actions.tsx` · `.../lib/**` | `impl-build` | ۶ | ⬜ | — |
+| [۱۷](./cards/17.md) | `apps/bazaar/app/(protected)/accounting/journal-entries/new/**` · `.../[id]/edit/**` · `.../components/journal-entry-form.tsx` · `.../components/journal-line-grid.tsx` · `.../components/journal-entry-actions.tsx` · `.../lib/**` | `impl-build` | ۶ | ✅ | `e7fe71bd` · `f22bbe57` |
 | [۱۸](./cards/18.md) | `apps/bazaar/lib/store-settings.ts` · `apps/bazaar/app/(protected)/settings/**` · `apps/bazaar/app/api/settings/route.ts` · `.../journal-entries/components/subsidiary-display.tsx` | `impl-feature` | ۷ | ⬜ | — |
 | ۱۹ | `apps/bazaar/lib/accounting/types.ts` | `impl-chore` | ۲ | ✅ | `e332e144` |
 | ۲۰ | `apps/bazaar/lib/accounting/default-coding/iran-standard.ts` · `apps/bazaar/app/(protected)/accounting/chart-of-accounts/**` | `impl-feature` | ۳ | ✅ | `74ca198a` |
+| [۲۱](./cards/21.md) | `apps/bazaar/app/(protected)/accounting/journal-entries/[id]/page.tsx` · `.../[id]/components/journal-entry-detail.tsx` | `impl-chore` | بعد از ۱۷ | ⬜ | — |
 
 > **Cards 16–18 use the new one-file-per-card format** — their bodies are in
 > [`cards/16.md`](./cards/16.md), [`cards/17.md`](./cards/17.md) and
