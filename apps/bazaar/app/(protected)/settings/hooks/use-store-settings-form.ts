@@ -16,6 +16,8 @@ export interface StoreSettingsPayload {
   featureExhibition: boolean
   featureCapital: boolean
   featureAccounting: boolean
+  /** فاز ۲۴ / ت۱۴-ب — فقط نمایشی، روی ساختار ذخیره‌سازی اثر ندارد */
+  showCostCenterAsSubsidiary: boolean
   cashRoundingStep: number
   /** فاز ۱۷ بخش ج — قاعدهٔ قیمت فروش. ضریب به **درصد** است: ۱۶۰ یعنی ۱.۶ برابر. */
   pricingMarkupPercent: number

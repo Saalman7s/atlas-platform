@@ -38,6 +38,7 @@ interface FormValues {
   featureExhibition: boolean
   featureCapital: boolean
   featureAccounting: boolean
+  showCostCenterAsSubsidiary: boolean
   cashRoundingStep: string
   pricingMarkupPercent: string
   pricingThreshold: string
@@ -65,6 +66,7 @@ export default function SettingsPage() {
       featureExhibition: true,
       featureCapital: false,
       featureAccounting: false,
+      showCostCenterAsSubsidiary: false,
       cashRoundingStep: '0',
       // همان اعداد تأییدشدهٔ ۱۴۰۵/۰۶/۰۶ — تا پیش از رسیدن تنظیمات سرور، فرم عدد
       // متفاوتی نشان ندهد و کاربر به‌اشتباه ذخیره‌اش نکند.
@@ -91,6 +93,7 @@ export default function SettingsPage() {
       featureExhibition: settings.featureExhibition,
       featureCapital: settings.featureCapital,
       featureAccounting: settings.featureAccounting,
+      showCostCenterAsSubsidiary: settings.showCostCenterAsSubsidiary,
       cashRoundingStep: String(settings.cashRoundingStep),
       pricingMarkupPercent: String(settings.pricingMarkupPercent),
       pricingThreshold: String(settings.pricingThreshold),
@@ -106,6 +109,7 @@ export default function SettingsPage() {
   const featureExhibition = watch('featureExhibition')
   const featureCapital = watch('featureCapital')
   const featureAccounting = watch('featureAccounting')
+  const showCostCenterAsSubsidiary = watch('showCostCenterAsSubsidiary')
   const activeExhibitionId = watch('activeExhibitionId')
   const defaultCategoryId = watch('defaultCategoryId')
   const defaultSupplierId = watch('defaultSupplierId')
@@ -122,6 +126,7 @@ export default function SettingsPage() {
       featureExhibition: values.featureExhibition,
       featureCapital: values.featureCapital,
       featureAccounting: values.featureAccounting,
+      showCostCenterAsSubsidiary: values.showCostCenterAsSubsidiary,
       cashRoundingStep: parseInt(values.cashRoundingStep || '0', 10) || 0,
       // ⚠️ fallback عمداً روی **رشتهٔ خالی** است نه روی عدد صفر: فیلد خالی یعنی «همان
       // پیش‌فرض»، ولی ۰ی که کاربر صریحاً تایپ کرده یک تصمیم معتبر است و باید بماند
@@ -284,6 +289,27 @@ export default function SettingsPage() {
                   id="featureAccounting"
                   checked={featureAccounting}
                   onCheckedChange={(v) => setValue('featureAccounting', v, { shouldDirty: true })}
+                />
+              </div>
+
+              {/* فاز ۲۴ / ت۱۴-ب — نمایش مرکز هزینه در بخش تفصیلی‌ها */}
+              <div className="flex items-start justify-between gap-4 border-t border-border pt-4">
+                <div>
+                  <Label htmlFor="showCostCenterAsSubsidiary" className="cursor-pointer">
+                    نمایش مرکز هزینه در بخش تفصیلی‌ها
+                  </Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    فقط شیوهٔ <strong>نمایش</strong> را عوض می‌کند؛ نحوهٔ ذخیرهٔ اطلاعات
+                    تغییری نمی‌کند. روشن = مرکز هزینهٔ هر ردیف سند در کنار سایر تفصیلی‌ها
+                    دیده می‌شود؛ خاموش = مرکز هزینه در ستون مستقل خودش نمایش داده می‌شود.
+                  </p>
+                </div>
+                <Switch
+                  id="showCostCenterAsSubsidiary"
+                  checked={showCostCenterAsSubsidiary}
+                  onCheckedChange={(v) =>
+                    setValue('showCostCenterAsSubsidiary', v, { shouldDirty: true })
+                  }
                 />
               </div>
             </Card>
