@@ -85,9 +85,9 @@ Paths are **file-level, not folder-level**. Cards sharing a folder are in differ
 | [23](./cards/23.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../migrations/20260929000000_report_definition/**` · `apps/bazaar/prisma/schema.prisma` | impl-build | 1 | ✅ | `207f627f` |
 | [24](./cards/24.md) | `packages/core/export/**` · `apps/bazaar/package.json` · `apps/bazaar/next.config.ts` · `pnpm-lock.yaml` | impl-build | 1 | ✅ | `13c0be28` |
 | [25](./cards/25.md) | `apps/bazaar/lib/accounting/account-code.ts` (**line 17 only**) · `apps/bazaar/lib/accounting/format.ts` (new) · `apps/bazaar/app/(protected)/accounting/journal-entries/types.ts` (re-export only) | impl-chore | 1 | ✅ | `41b60dbe` · `88f8c392` |
-| [26](./cards/26.md) | `apps/bazaar/lib/accounting/report/**` (except the two lines in `catalogue/index.ts` reserved for card 32) | impl-build | 2 | ⬜ | |
-| [33](./cards/33.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../migrations/20260930000000_report_definition_status/**` · `apps/bazaar/prisma/schema.prisma` · `apps/bazaar/lib/accounting/report-status.ts` | impl-build | 2 | ⬜ | |
-| [34](./cards/34.md) | `packages/core/export/src/types.ts` · `.../xlsx-writer.ts` · `.../report-print-view.tsx` | impl-build | 2 | ⬜ | |
+| [26](./cards/26.md) | `apps/bazaar/lib/accounting/report/**` (except the two lines in `catalogue/index.ts` reserved for card 32) | impl-build | 2 | 🔄 BZR-M7 | |
+| [33](./cards/33.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../migrations/20260930000000_report_definition_status/**` · `apps/bazaar/prisma/schema.prisma` · `apps/bazaar/lib/accounting/report-status.ts` | impl-build | 2 | 🔄 BZR-M7 | |
+| [34](./cards/34.md) | `packages/core/export/src/types.ts` · `.../xlsx-writer.ts` · `.../report-print-view.tsx` | impl-build | 2 | 🔄 BZR-M7 | |
 | [27](./cards/27.md) | `apps/bazaar/app/api/accounting/reports/route.ts` · `.../reports/[key]/run/route.ts` · `.../reports/shared.ts` | impl-build | 3 | ⬜ | |
 | [28](./cards/28.md) | `apps/bazaar/components/reports/**` · `apps/bazaar/app/(protected)/accounting/reports/[key]/page.tsx` · `apps/bazaar/hooks/use-report.ts` | impl-feature | 4 | ⬜ | |
 | [29](./cards/29.md) | `apps/bazaar/app/api/accounting/reports/[key]/export/route.ts` | impl-build | 4 | ⬜ | |
@@ -432,6 +432,15 @@ and answering on `3007` while `atlas-postgres-dev`, `atlas-redis-dev` and `atlas
 `docker compose -f docker-compose.dev.yml up -d bazaar`. **Check `db` separately before every dispatch;
 the app's state says nothing about it.** `nexus` is also down again (`Exited (143)`), by itself, after
 card 24 started it.
+
+## Manager verification log — `BZR-M7`
+
+| what | observed | when |
+|---|---|---|
+| 🔴 `db` was down while `bazaar` reported "Up" — **third recorded instance** | `atlas-bazaar-dev` `Up 2 hours`; `atlas-postgres-dev`, `atlas-redis-dev`, `atlas-core-dev` all `Exited (255) 5 hours ago`. Brought back with `docker compose -f docker-compose.dev.yml up -d bazaar`; all four healthy before dispatch. **Three for three now — this is not an anomaly, it is the normal state of this laptop after a reboot, and the check belongs before every dispatch.** | 1405/07/10, before wave 2 |
+| 🔴 `SELECT count(*) FROM "ReportDefinition"` | **0** — re-checked immediately before dispatching wave 2, so card [33](./cards/33.md)'s cheap-additive-migration argument still held at dispatch time. The card re-checks it itself as its own row ۱. | same |
+| wave-2 preflight | `preflight.sh --app bazaar` over wave 2's eight existing and four new paths: **13 checks, 0 failures**. The four created paths (`report/types.ts`, `report/catalogue/index.ts`, `report-status.ts`, the `20260930000000_report_definition_status` migration) were all still free. | same |
+| `nexus` down again | `Exited (143) 11 hours ago`. No wave-2 card installs anything (pack «Environment» item 4), so it was deliberately **not** started — see the trap note in `HANDOFF.md` about how load-bearing it actually is. | same |
 
 ### Loose ends this step created — for whoever next touches those files
 
