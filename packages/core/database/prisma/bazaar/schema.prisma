@@ -1801,6 +1801,18 @@ model JournalLineSubsidiary {
 // نمی‌خواند. بعد از اینکه ردیف واقعی روی این جدول وجود داشته باشد، این دو ستون اضافه
 // نمی‌شوند — این کامنت همان دلیل ثبت‌شده است، این دو ستون را به بهانهٔ «استفاده‌نشده»
 // حذف نکنید. createdById nullable است چون ردیف‌های isSystem سازندهٔ انسانی ندارند.
+//
+// ت۵۳ (فاز ۲۴ گام ۳ — کارت ۳۳): دو مقدار، نه چهار — عمداً کپی JournalEntryStatus نیست.
+// یک سند حسابداری زنجیرهٔ تأیید دارد (ت۲۹)؛ یک گزارش ذخیره‌شده یا هنوز کامل نشده یا
+// تمام شده. isShared جایگزین نمی‌شود: status یعنی «تمام شده یا نه»، isShared یعنی
+// «چه کسی می‌بیند» — دو محور عمود بر هم (§۴-۱). «پیش‌نویس» همان واژهٔ
+// JournalEntryStatus.DRAFT است (apps/bazaar/lib/accounting/journal/status.ts:11)،
+// دوباره استفاده شده، نه بازتعریف.
+enum ReportDefinitionStatus {
+  DRAFT
+  FINAL
+}
+
 model ReportDefinition {
   id             String   @id @default(uuid())
   organizationId String
@@ -1818,6 +1830,13 @@ model ReportDefinition {
   createdById    String?
   createdBy      User?    @relation(fields: [createdById], references: [id])
   isShared       Boolean  @default(true)
+  // ت۵۳: پیش‌فرض FINAL عمدی است — تنها نویسندهٔ این جدول در گام ۳
+  // ensureSystemReportDefinitions (کارت ۲۶) است و یک ردیف isSystem با مالکیت کد
+  // ذاتاً نهایی است؛ پیش‌فرض DRAFT کارت ۲۶ را مجبور می‌کرد صراحتاً FINAL بنویسد —
+  // یعنی دقیقاً همان شکست ownerless-seam (ت۲۷). 🔴 گامی که گزارش‌های ساختهٔ کاربر را
+  // اضافه می‌کند مالک تغییر این پیش‌فرض به DRAFT است — و همان‌جا هم آزاد است این کار
+  // را بکند، چون تا پیش از آن هیچ ردیف ساختهٔ کاربری وجود ندارد.
+  status         ReportDefinitionStatus @default(FINAL)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
