@@ -50,7 +50,7 @@ export async function resolveReportScope(user: ApiUser): Promise<ReportScope | n
 }
 
 /**
- * ت۴۰: هر کوئری db.journalLine.* در این پوشه این را اولین چیزی که در where می‌گذارد
+ * ت۴۰: هر کوئری JournalLine در این پوشه این را اولین چیزی که در where می‌گذارد
  * spread می‌کند. هیچ dataset ای مستقیماً organizationId/bookSetId قبول نمی‌کند.
  */
 export function scopeWhere(scope: ReportScope): { organizationId: string; bookSetId: string } {

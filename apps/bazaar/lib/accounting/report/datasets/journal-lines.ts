@@ -3,7 +3,7 @@
 // spec: docs/bazaar/tasks/phase-24/STEP-3-PACK.md (ت۳۵ بند «build» ۴، ت۳۸، ت۴۰)
 //
 // ت۴۰: 🔴 هیچ where دستی از بیرون نمی‌آید — scopeWhere(scope) همیشه اولین چیزی است که
-// در where هر کوئری db.journalLine.* این فایل spread می‌شود. JournalLine سازمان و
+// در where هر کوئری groupBy این فایل روی JournalLine spread می‌شود. JournalLine سازمان و
 // دفتر را دنرمالیزه شده روی خودش دارد (packages/core/database/prisma/bazaar/schema.prisma:۱۷۳۹-۱۷۴۰)
 // پس مرز تنانت بدون هیچ join به JournalEntry تضمین می‌شود؛ join به JournalEntry فقط
 // برای status و entryDate لازم است.
