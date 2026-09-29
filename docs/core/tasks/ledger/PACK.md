@@ -20,6 +20,9 @@
 | [۷](./cards/07.md) | `modules.jsonl` — چهار ردیف هستهٔ L4 بدون تست، با خوانش نردبانی §۲ | impl-architect | ✅ | 34219cbe |
 | [۸](./cards/08.md) | `ledger.sh` — راستی‌آزمایی شاهد چندتوکنی، به ازای هر token | impl-build | ✅ | 52f6ffca |
 | [۹](./cards/09.md) | `ledger.sh` · `ledger/README.md` — `ATLAS_LEDGER_DIR` تا تست به دفتر زنده نرسد | impl-build | ✅ | ccb59bf9 |
+| [۱۰](./cards/10.md) | `ledger.sh` · `impl-manager-chip.md` — `claim`/`open`/`close`: کد در شروع گرفته شود نه در پایان ثبت | impl-build | ✅ | c0a1f846 |
+| [۱۱](./cards/11.md) | `ledger.sh` — `next-code` نباید کدی را بدهد که نشستی در حال اجرا دارد | impl-build | ✅ | f5805cb5 |
+| [۱۲](./cards/12.md) | `ledger.sh` — `claim` هم همان بررسی را بزند؛ منطق مشترک، نه دو نسخه | impl-build | ✅ | eee176e5 |
 
 **دفتر از ۱۴۰۵/۰۷/۰۳ زنده است.** تا ۱۴۰۵/۰۷/۰۸، سیزده ردیف نشست (`BZR-M1`…`BZR-M9`،
 `KPX-M3`، `CORE-M1`) و نوزده ردیف ماژول از نشست‌های واقعی ثبت شده — یعنی `add-session`،
