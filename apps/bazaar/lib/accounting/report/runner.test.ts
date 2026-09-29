@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { runReport } from './runner'
-import type { DatasetFn, RawAggregateRow } from './types'
+import type { DatasetFn, RawAggregateRow, ReportDefinitionShape } from './types'
 import type { ReportScope } from './scope'
 import { TRIAL_BALANCE_DEFINITION } from './catalogue/trial-balance'
 import { GENERAL_LEDGER_DEFINITION, JOURNAL_BOOK_DEFINITION, SUBSIDIARY_LEDGER_DEFINITION } from './catalogue/ledgers'
@@ -304,5 +304,53 @@ describe('runReport — دفتر روزنامه: ردیف خطی، شش ستون
       dataset: datasetFrom(rows),
     })
     expect(JSON.stringify(first)).toBe(JSON.stringify(second))
+  })
+})
+
+// ─── کارت ۳۶ — buildGroups با چند ردیف در یک گروه (دفاتر امروز هیچ‌کدام این حالت را
+// نمی‌سازند چون JOURNAL_LINES از پیش به‌ازای حساب تجمیع شده — یک bucket = یک گروه.
+// این تست مکانیزم عمومی buildGroups را مستقل از آن محدودیتِ دیتاستِ امروز اثبات می‌کند). ─
+
+describe('runReport — buildGroups با چند ردیف در یک گروه (اثبات عمومی‌بودن مکانیزم)', () => {
+  it('وقتی چند ردیف رول‌آپ‌شده یک مقدار گروه‌بندی مشترک دارند، همه در یک گروه می‌آیند و subtotal از خودشان محاسبه می‌شود', async () => {
+    // grouping.key = 'name' (نه 'accountId') — دو حساب کد متفاوت، نام یکسان، تا واقعاً
+    // بیش از یک ردیف در یک گروه بیفتد؛ چیزی که با «accountId» هرگز رخ نمی‌دهد چون
+    // rollupToLevel از پیش هر accountId را یکتا می‌کند.
+    const definition: ReportDefinitionShape = { ...GENERAL_LEDGER_DEFINITION, grouping: { key: 'name' } }
+    const rows: RawAggregateRow[] = [
+      {
+        accountId: 'a1',
+        code: '1101',
+        name: 'صندوق مشترک',
+        level: 'MOIN',
+        parentId: null,
+        nature: 'NONE',
+        openingDebit: BigInt(0),
+        openingCredit: BigInt(0),
+        turnoverDebit: BigInt(1000),
+        turnoverCredit: BigInt(0),
+      },
+      {
+        accountId: 'a2',
+        code: '1102',
+        name: 'صندوق مشترک',
+        level: 'MOIN',
+        parentId: null,
+        nature: 'NONE',
+        openingDebit: BigInt(0),
+        openingCredit: BigInt(0),
+        turnoverDebit: BigInt(2000),
+        turnoverCredit: BigInt(0),
+      },
+    ]
+    const result = await runReport(fakeScope(), definition, baseParams({ level: 'MOIN' }), {
+      dataset: datasetFrom(rows),
+    })
+
+    expect(result.groups).toHaveLength(1)
+    const [group] = result.groups
+    expect(group.rows).toHaveLength(2)
+    expect(group.subtotal!.turnoverDebit).toBe('3000')
+    expect(result.footer.turnoverDebit).toBe('3000')
   })
 })
