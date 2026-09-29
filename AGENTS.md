@@ -197,9 +197,11 @@ docker compose up -d
 `core`, `db`, `redis`, `minio`, `wordpress-db` are infrastructure — never start
 them explicitly, let `depends_on` do it.
 
-**Always-on exception:** `kalapix` and `bazaar` are in active use on dev until
-their production environments are live. Leave them running; do not stop them to
-free memory. Everything else is fair game to stop when you are done:
+**Always-on exception:** `bazaar` is in active use on dev until its production
+environment is live. Leave it running; do not stop it to free memory.
+**`kalapix` was removed from this exception on 1405/07/08 (2026-09-29)** — it is
+moving to production and the rule keeping its dev stack up came from an expired
+source (Saeed). Everything else is fair game to stop when you are done:
 
 ```bash
 docker compose -f docker-compose.dev.yml stop <app>   # keeps volumes and data
@@ -222,6 +224,12 @@ first.
 >
 > It refuses to stop `kalapix`/`bazaar` or any service they depend on. Add
 > `--dry-run` to any of these to see the plan without touching anything.
+>
+> ⚠️ **That refusal list is now out of date for `kalapix`** (see the exception
+> above). The list is hard-coded in `dev_stack.py`, which lives in `aatilis_ops`
+> — a different repo, so it is not this repo's to change. Until someone updates
+> it there, the tool will still refuse to stop `kalapix`; that is the tool being
+> stale, not a rule you have to honour.
 
 **Dockerfiles:**
 - `docker/prod/Dockerfile` — Next.js apps (etebar, payroll, ai-print, mizban, aatilis-panel), selected via `--build-arg APP_NAME=<app>`. Rewritten 2026-07-20 to use `turbo prune --docker` (same pattern as `Dockerfile.api` below) — each app installs/builds only its own real dependency closure, not the whole monorepo. aatilis-panel also needs `--build-arg PRISMA_APP=aatilis` (its Prisma schema dir is `packages/core/database/prisma/aatilis`, not `.../aatilis-panel`; every other app's schema dir matches `APP_NAME` exactly, so `PRISMA_APP` defaults to `APP_NAME`). See `docs/core/docker/DOCKER_BUILD_CHECKLIST.md` for the full rationale and what this did/didn't fix.
