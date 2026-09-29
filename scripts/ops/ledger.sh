@@ -735,11 +735,25 @@ def cmd_next_code(a):
         if session_status(obj) == "open":
             open_rows.append((code, obj))
 
-    code = f"{prefix}-M{best_n + 1}"
-
     running, cross_warn = running_manager_codes()
     running_unclaimed = [r for r in running
                           if r["code"].startswith(prefix + "-M") and r["code"] not in latest]
+
+    # Card 11: card 10's cross-check found the live collision and warned about it on
+    # stderr, but still handed the colliding code back on stdout — harmless to a human
+    # reading the warning, but /impl-manager-chip (and any other caller) only reads
+    # stdout, and a code a running session already appears to be using is exactly the
+    # 2026-09-29 incident. So a running-but-unclaimed code counts as taken for the
+    # purpose of picking the next number, exactly like an `open` ledger row already
+    # did — fold it into `best_n` before minting the candidate, not after.
+    for r in running_unclaimed:
+        try:
+            n = int(r["code"][len(prefix) + 2:])
+        except ValueError:
+            continue
+        best_n = max(best_n, n)
+
+    code = f"{prefix}-M{best_n + 1}"
 
     if a.json:
         result = {
