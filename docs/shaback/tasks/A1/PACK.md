@@ -68,7 +68,7 @@ access-control-allow-origin: https://nightly.shaback.ir ← همچنان ۲۰۰ 
 ## محیط اجرا
 
 - **nexus شرط هر `pnpm` است** — `docker start nexus` قبل از هر اجرا، وگرنه بی‌صدا استال می‌شود.
-- `pnpm install` باید **۲۸** workspace project ببیند (۲۷ + shaback). اگر عدد خیلی کمتر بود، `pnpm-workspace.yaml`/`pnpm-lock.yaml` کلابر شده — `git diff` همان دو تا، نه شکار باگ dependency.
+- `pnpm install` باید **۴۹** workspace project ببیند (سنجیده در کارت ۳: ۱۰ اپ + ۲۴ `packages/core` + ۷ `packages/aatilis` + ۴ `packages/ai-print` + ۳ `services` + ریشه). **عدد «۲۸» که این بند اولش داشت غلط بود** — از «۲۷ پروژه» در `AGENTS.md` آمده بود که خودش کهنه شده بود؛ هر دو در همین فاز تصحیح شدند. اگر عدد خیلی کمتر بود، `pnpm-workspace.yaml`/`pnpm-lock.yaml` کلابر شده — `git diff` همان دو تا، نه شکار باگ dependency.
 - **پورت ۳۰۱۵ آزاد است** (سنجیده). `:3000`, `:8000`, `:9500` در اختیار استک خود شبک‌اند (`shaback_web`, `shaback_api`, `shaback_minio`) و **بالا می‌مانند** — parity به هر دو طرف نیاز دارد.
 - **لپ‌تاپ:** فقط `docker compose -f docker-compose.dev.yml up -d shaback`. `bazaar` دست‌نخورده. `kalapix` از ۱۴۰۵/۰۷/۰۸ دیگر always-on نیست — به‌هرحال دست نزنید.
 
@@ -78,7 +78,7 @@ access-control-allow-origin: https://nightly.shaback.ir ← همچنان ۲۰۰ 
 |---|---|---|---|---|---|
 | [۱](./cards/01.md) | `apps/shaback/**` | `impl-build` | ۱ | ✅ | `45d0defe` |
 | [۲](./cards/02.md) | `apps/shaback/**` | `impl-build` | ۲ | ✅ | `84262b5f`+`79040982` |
-| [۳](./cards/03.md) | `apps/shaback/{package.json,tsconfig.json,next.config.ts,postcss.config.mjs,eslint.config.js}` · ریشه: `pnpm-workspace.yaml`، `pnpm-lock.yaml` | `impl-build` | ۳ | ⬜ | |
+| [۳](./cards/03.md) | `apps/shaback/{package.json,tsconfig.json,next.config.ts,postcss.config.mjs,eslint.config.js}` · ریشه: `pnpm-workspace.yaml`، `pnpm-lock.yaml` | `impl-build` | ۳ | ✅ | `c55a4f85`+`7e238f01` |
 | [۴](./cards/04.md) | `apps/shaback/**` (sed سراسری) · `apps/shaback/app/api/health/route.ts` | `impl-chore` | ۴ | ⬜ | |
 | [۶](./cards/06.md) | `docker-compose.dev.yml` (بلاک `shaback`) · `package.json` ریشه (دو خط) · `.claude/launch.json` | `impl-build` | ۴ | ⬜ | |
 | [۵](./cards/05.md) | `apps/shaback/providers/i18n-provider.tsx` · `apps/shaback/i18n/**` | `impl-build` | ۵ | ⬜ | |
