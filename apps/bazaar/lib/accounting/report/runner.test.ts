@@ -9,6 +9,7 @@ import { runReport } from './runner'
 import type { DatasetFn, RawAggregateRow } from './types'
 import type { ReportScope } from './scope'
 import { TRIAL_BALANCE_DEFINITION } from './catalogue/trial-balance'
+import { GENERAL_LEDGER_DEFINITION, JOURNAL_BOOK_DEFINITION, SUBSIDIARY_LEDGER_DEFINITION } from './catalogue/ledgers'
 
 // ReportScope فقط از resolveReportScope (scope.ts) ساخته می‌شود — این فیکسچر تست
 // عمداً همان cast صریح را می‌زند که scope.ts در کامنتش هشدار داده، فقط برای اینکه یک
@@ -162,5 +163,146 @@ describe('runReport', () => {
     await expect(
       runReport(fakeScope(), TRIAL_BALANCE_DEFINITION, rest, { dataset: datasetFrom([]) }),
     ).rejects.toThrow(/الزامی/)
+  })
+})
+
+// ─── کارت ۳۶ — مسیر گروه‌بندی‌شدهٔ واقعی (ت۴۹) ─────────────────────────────────
+
+describe('runReport — دفتر کل/معین با definition.grouping واقعی (کارت ۳۶)', () => {
+  it('در سطح کل ۲ گروه می‌سازد، هر گروه سربرگ و جمع‌میانی غیر null دارد', async () => {
+    const result = await runReport(fakeScope(), GENERAL_LEDGER_DEFINITION, baseParams({ level: 'KOL' }), {
+      dataset: datasetFrom(fourAccountFixture()),
+    })
+
+    expect(result.groups.length).toBe(2)
+    for (const group of result.groups) {
+      expect(group.key).not.toBeNull()
+      expect(group.header).not.toBeNull()
+      expect(group.subtotal).not.toBeNull()
+    }
+  })
+
+  it('جمع فوتر کل گزارش با جمع روی همهٔ جمع‌میانی‌های گروه برابر است (رد پذیرش ۳)', async () => {
+    const result = await runReport(fakeScope(), GENERAL_LEDGER_DEFINITION, baseParams({ level: 'KOL' }), {
+      dataset: datasetFrom(fourAccountFixture()),
+    })
+
+    const sumFromGroups = result.groups.reduce(
+      (acc, group) => acc + BigInt(group.subtotal!.turnoverDebit),
+      BigInt(0),
+    )
+    expect(sumFromGroups.toString()).toBe(result.footer.turnoverDebit)
+    expect(result.footer.turnoverDebit).toBe(result.footer.turnoverCredit)
+  })
+
+  it('در سطح معین ردیف/گروه بیشتری نسبت به کل دارد ولی فوترها یکی می‌ماند (رد پذیرش ۵)', async () => {
+    const kolResult = await runReport(fakeScope(), GENERAL_LEDGER_DEFINITION, baseParams({ level: 'KOL' }), {
+      dataset: datasetFrom(fourAccountFixture()),
+    })
+    const moinResult = await runReport(fakeScope(), SUBSIDIARY_LEDGER_DEFINITION, baseParams({ level: 'MOIN' }), {
+      dataset: datasetFrom(fourAccountFixture()),
+    })
+
+    expect(moinResult.groups.length).toBeGreaterThan(kolResult.groups.length)
+    expect(moinResult.footer).toEqual(kolResult.footer)
+  })
+
+  it('تراز آزمایشی (grouping: null) دست‌نخورده می‌ماند — یک گروه تباهیده، بدون سربرگ/جمع‌میانی (رد پذیرش ۴)', async () => {
+    const result = await runReport(fakeScope(), TRIAL_BALANCE_DEFINITION, baseParams({ level: 'KOL' }), {
+      dataset: datasetFrom(fourAccountFixture()),
+    })
+    expect(result.groups).toHaveLength(1)
+    expect(result.groups[0].key).toBeNull()
+    expect(result.groups[0].header).toBeNull()
+    expect(result.groups[0].subtotal).toBeNull()
+  })
+})
+
+// ─── کارت ۳۶ — ردیف سطح‌سند (دفتر روزنامه) ────────────────────────────────────
+
+function makeLineRow(partial: {
+  accountId: string
+  documentNumber: string
+  entryDate: Date
+  accountCode: string
+  accountName?: string
+  turnoverDebit?: bigint
+  turnoverCredit?: bigint
+}): RawAggregateRow {
+  return {
+    accountId: partial.accountId,
+    code: partial.accountCode,
+    name: partial.accountName ?? partial.accountCode,
+    level: 'TAFSILI',
+    parentId: null,
+    nature: 'NONE',
+    openingDebit: BigInt(0),
+    openingCredit: BigInt(0),
+    turnoverDebit: partial.turnoverDebit ?? BigInt(0),
+    turnoverCredit: partial.turnoverCredit ?? BigInt(0),
+    line: {
+      documentNumber: partial.documentNumber,
+      entryDate: partial.entryDate,
+      description: `سند ${partial.documentNumber}`,
+    },
+  }
+}
+
+describe('runReport — دفتر روزنامه: ردیف خطی، شش ستون، ترتیب زمانی (کارت ۳۶)', () => {
+  function journalBookParams(overrides: Record<string, unknown> = {}) {
+    return { dateFrom: '2026-01-01', dateTo: '2026-12-29', ...overrides }
+  }
+
+  it('کد/نام حساب overload نمی‌شوند و شمارهٔ سند/تاریخ ستون جدا دارند', async () => {
+    const rows = [
+      makeLineRow({
+        accountId: 'l1',
+        documentNumber: '1',
+        entryDate: new Date('2026-01-05T00:00:00.000Z'),
+        accountCode: '1101',
+        accountName: 'صندوق',
+        turnoverDebit: BigInt(1000),
+      }),
+    ]
+    const result = await runReport(fakeScope(), JOURNAL_BOOK_DEFINITION, journalBookParams(), {
+      dataset: datasetFrom(rows),
+    })
+
+    expect(result.groups).toHaveLength(1) // grouping: null برای دفتر روزنامه
+    const row = result.groups[0].rows[0]
+    expect(row.values.documentNumber).toBe('1')
+    expect(row.values.code).toBe('1101')
+    expect(row.values.name).toBe('صندوق')
+    expect(typeof row.values.entryDate).toBe('string')
+    expect(row.values.entryDate.length).toBeGreaterThan(0)
+  })
+
+  it('ترتیب کل (entryDate ← شماره سند ← ردیف) حفظ می‌شود، نه ترتیب الفبایی کد حساب', async () => {
+    // عمداً حساب‌های با کد نزولی نسبت به ترتیب زمانی، تا اگر رول‌آپ دوباره بر مبنای
+    // «کد» مرتب کند (که فقط برای گزارش‌های حساب‌محور درست است)، این تست شکست بخورد.
+    const rows = [
+      makeLineRow({ accountId: 'l1', documentNumber: '1', entryDate: new Date('2026-01-01'), accountCode: '9001', turnoverDebit: BigInt(1000) }),
+      makeLineRow({ accountId: 'l2', documentNumber: '2', entryDate: new Date('2026-01-02'), accountCode: '1101', turnoverCredit: BigInt(1000) }),
+      makeLineRow({ accountId: 'l3', documentNumber: '3', entryDate: new Date('2026-01-03'), accountCode: '5001', turnoverDebit: BigInt(500) }),
+    ]
+    const result = await runReport(fakeScope(), JOURNAL_BOOK_DEFINITION, journalBookParams(), {
+      dataset: datasetFrom(rows),
+      })
+    const order = result.groups[0].rows.map((r) => r.values.documentNumber)
+    expect(order).toEqual(['1', '2', '3'])
+  })
+
+  it('اجرای دوباره با پارامترهای یکسان، JSON یکسان می‌دهد (رد پذیرش ۸)', async () => {
+    const rows = [
+      makeLineRow({ accountId: 'l1', documentNumber: '1', entryDate: new Date('2026-01-01'), accountCode: '9001', turnoverDebit: BigInt(1000) }),
+      makeLineRow({ accountId: 'l2', documentNumber: '2', entryDate: new Date('2026-01-02'), accountCode: '1101', turnoverCredit: BigInt(1000) }),
+    ]
+    const first = await runReport(fakeScope(), JOURNAL_BOOK_DEFINITION, journalBookParams(), {
+      dataset: datasetFrom(rows),
+    })
+    const second = await runReport(fakeScope(), JOURNAL_BOOK_DEFINITION, journalBookParams(), {
+      dataset: datasetFrom(rows),
+    })
+    expect(JSON.stringify(first)).toBe(JSON.stringify(second))
   })
 })
