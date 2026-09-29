@@ -11,6 +11,14 @@
 # (short version: several managers run in parallel; a markdown table would mean two
 # of them overwrite each other's edits — see MATURITY_LEDGER.md §6).
 #
+# ATLAS_LEDGER_DIR overrides the ledger directory (default: docs/core/ops/ledger),
+# same pattern as session-report.sh's ATLAS_PROJECT_DIR/ATLAS_OPERATORS/ATLAS_CTX_WINDOW.
+# Point it at a scratch copy (with taxonomy.txt and apps.tsv already in it) to test
+# add/best/show/etc without touching the live ledger. Never `git checkout`, truncate
+# or rm a file under docs/core/ops/ledger/ — other sessions have uncommitted rows in
+# it at almost any hour and reverting the file destroys work that is not yours and
+# cannot be recovered (README.md, "تست بدون آسیب به دفتر").
+#
 #   ./scripts/ops/ledger.sh add --app etebar --module kyc-identity --layer L3 \
 #       --core local --why 'four phases shipped and reviewed' --evidence commit:847163f6
 #   ./scripts/ops/ledger.sh best kyc-identity
@@ -25,7 +33,8 @@ exec python3 - "$@" <<'PY'
 import argparse, datetime, json, os, re, subprocess, sys
 
 ROOT = os.getcwd()  # cd'd to repo toplevel by the bash wrapper above
-LEDGER_DIR = os.path.join(ROOT, "docs", "core", "ops", "ledger")
+_LEDGER_DIR_OVERRIDE = os.environ.get("ATLAS_LEDGER_DIR")
+LEDGER_DIR = _LEDGER_DIR_OVERRIDE or os.path.join(ROOT, "docs", "core", "ops", "ledger")
 MODULES_PATH = os.path.join(LEDGER_DIR, "modules.jsonl")
 SESSIONS_PATH = os.path.join(LEDGER_DIR, "sessions.jsonl")
 TAXONOMY_PATH = os.path.join(LEDGER_DIR, "taxonomy.txt")
@@ -39,6 +48,19 @@ CORE_STATES = ("local", "candidate", "in-core")
 def die(msg, code=1):
     print(f"ledger.sh: {msg}", file=sys.stderr)
     sys.exit(code)
+
+
+# Card 9: a test pointed at ATLAS_LEDGER_DIR must run against a real ledger copy,
+# not silently create a blank one that would make every guard in this script (which
+# --app/--module values are even valid) pass vacuously and look like a clean test.
+if _LEDGER_DIR_OVERRIDE:
+    _missing = [name for name, path in
+                (("taxonomy.txt", TAXONOMY_PATH), ("apps.tsv", APPS_PATH))
+                if not os.path.isfile(path)]
+    if _missing:
+        die(f"ATLAS_LEDGER_DIR={_LEDGER_DIR_OVERRIDE} is missing "
+            f"{', '.join(_missing)} — refusing to run against a blank ledger; copy "
+            f"the real files into it first (see docs/core/ops/ledger/README.md)")
 
 
 def load_apps():
