@@ -126,6 +126,32 @@ def age_days(date_str):
 
 # ---------------------------------------------------------------- add --------
 
+def validate_evidence(evidence):
+    """Card 6: --evidence must resolve, not just be non-empty. commit:<sha>[,<sha>...]
+    is checked with `git cat-file -e`; doc:<path> must exist relative to repo root;
+    test:<cmd> is not statically verifiable, so it is accepted as-is; anything else
+    (missing prefix) is rejected outright."""
+    if evidence.startswith("commit:"):
+        shas = evidence[len("commit:"):].split(",")
+        for sha in shas:
+            sha = sha.strip()
+            if not sha:
+                die(f"--evidence: 'commit:' با sha خالی — '{evidence}'")
+            try:
+                subprocess.run(["git", "cat-file", "-e", sha], cwd=ROOT,
+                                capture_output=True, check=True)
+            except subprocess.CalledProcessError:
+                die(f"--evidence: commit '{sha}' در مخزن پیدا نشد (git cat-file -e شکست خورد)")
+    elif evidence.startswith("doc:"):
+        path = evidence[len("doc:"):].strip()
+        if not path or not os.path.isfile(os.path.join(ROOT, path)):
+            die(f"--evidence: مسیر '{path}' وجود ندارد")
+    elif evidence.startswith("test:"):
+        pass  # not statically verifiable — accepted as-is (card 6)
+    else:
+        die(f"--evidence باید با commit: یا doc: یا test: شروع شود، نه '{evidence}'")
+
+
 def cmd_add(a):
     if not a.app:
         die("--app لازم است")
@@ -143,6 +169,7 @@ def cmd_add(a):
     if not a.evidence or not a.evidence.strip():
         die("--evidence لازم است — ثبت بی‌شاهد از خانهٔ خالی بدتر است "
             "(commit:<sha> | test:<cmd> | doc:<path>)")
+    validate_evidence(a.evidence)
 
     mods = load_taxonomy()
     if a.module not in mods:
@@ -238,9 +265,13 @@ def cmd_show(a):
     if not rows:
         print(f"هیچ ردیفی برای اپ '{a.app}' در دفتر نیست")
         return
-    print(f"{'MODULE':24} {'LAYER':6} {'CORE':10} {'DATE':11} {'EVIDENCE'}")
+    print(f"{'MODULE':24} {'LAYER':6} {'CORE':10} {'DATE':11} {'WHY':42} {'EVIDENCE'}")
     for o in rows:
-        print(f"{o['module']:24} {o['layer']:6} {o['core']:10} {o['date']:11} {o['evidence']}")
+        why = (o.get("why") or "")
+        if len(why) > 40:
+            why = why[:37] + "..."
+        print(f"{o['module']:24} {o['layer']:6} {o['core']:10} {o['date']:11} "
+              f"{why:42} {o['evidence']}")
 
 
 # --------------------------------------------------------------- best --------
@@ -264,6 +295,8 @@ def cmd_best(a):
         else:
             print(result["message"])
             print(f"  layer={result['layer']} evidence={result['evidence']}")
+            if core_row.get("why"):
+                print(f"  why={core_row['why']}")
         sys.exit(0)
 
     if not candidates:
@@ -301,6 +334,8 @@ def cmd_best(a):
     else:
         print(f"{win_app} دارد '{a.module}' را در {win_obj['layer']} "
               f"(evidence: {win_obj['evidence']})")
+        if win_obj.get("why"):
+            print(f"  why={win_obj['why']}")
         if also:
             print("  also: " + ", ".join(f"{x['app']}={x['layer']}" for x in also))
     sys.exit(0)
