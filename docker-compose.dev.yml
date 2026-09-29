@@ -184,6 +184,9 @@ services:
     image: atlas-core:dev
     container_name: atlas-ai-print-api-dev
     restart: unless-stopped
+    # ⚠️ بدون این، کانتینر با root روی ./packages می‌نویسد و dist/ پکیج‌های هسته
+    # root-owned می‌شود؛ بعدش `pnpm build` روی هاست با «rm: Permission denied» می‌شکند.
+    user: "1000:1000"
     working_dir: /app
     environment:
       CI: "true"
@@ -299,6 +302,9 @@ services:
     image: atlas-core:dev
     container_name: atlas-kalapix-api-dev
     restart: unless-stopped
+    # ⚠️ بدون این، کانتینر با root روی ./packages می‌نویسد و dist/ پکیج‌های هسته
+    # root-owned می‌شود؛ بعدش `pnpm build` روی هاست با «rm: Permission denied» می‌شکند.
+    user: "1000:1000"
     working_dir: /app
     environment:
       CI: "true"
@@ -374,6 +380,9 @@ services:
     image: atlas-kalapix-worker:dev
     container_name: atlas-kalapix-worker-dev
     restart: unless-stopped
+    # ⚠️ بدون این، کانتینر با root روی ./packages می‌نویسد و dist/ پکیج‌های هسته
+    # root-owned می‌شود؛ بعدش `pnpm build` روی هاست با «rm: Permission denied» می‌شکند.
+    user: "1000:1000"
     working_dir: /app
     environment:
       CI: "true"
@@ -392,6 +401,11 @@ services:
       CHECKPOINT_DISABLE: "1"
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
       SCRAPER_ENABLE_DIGIKALA: "false"
+    ports:
+      # docs/kalapix/DOMAIN_DISCOVERY_PILOT_REPORT.md — captcha-solve viewer
+      # for scripts/discover-source-domains.ts (dev-only debug HTTP server,
+      # no auth; never expose this port beyond localhost).
+      - '3913:3913'
     volumes:
       - ./services/kalapix-worker:/app/services/kalapix-worker:delegated
       - ./packages:/app/packages:delegated
@@ -753,6 +767,44 @@ services:
         condition: service_healthy
     networks:
       - atlas-dev-network
+
+  shaback:
+    build:
+      context: .
+      dockerfile: docker/dev/Dockerfile
+      args:
+        APP_NAME: shaback
+    container_name: atlas-shaback-dev
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      NODE_ENV: development
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_API_URL: "http://localhost:8000"
+      NEXT_PUBLIC_BASE_PATH: ""
+      NEXT_PUBLIC_CHATWOOT_BASE_URL: "http://localhost:3100"
+      NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN: ""
+      NEXT_PUBLIC_GOFTINO_KEY: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      NEXT_PUBLIC_SUPPORT_TIMEOUT: "300000"
+    volumes:
+      - ./apps:/app/apps:delegated
+      - ./packages:/app/packages:delegated
+      - ./vendor:/app/vendor:delegated
+      - ./node_modules:/app/node_modules
+      - ./package.json:/app/package.json:ro
+      - ./pnpm-lock.yaml:/app/pnpm-lock.yaml:ro
+      - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
+      - ./docker/.npmrc:/app/.npmrc:ro
+    ports:
+      - '3015:3000'
+    depends_on:
+      core:
+        condition: service_healthy
+    networks:
+      - atlas-dev-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
 volumes:
   postgres_dev_data:
