@@ -76,7 +76,7 @@ access-control-allow-origin: https://nightly.shaback.ir ← همچنان ۲۰۰ 
 
 | کارت | مسیرها (انحصاری) | agent | موج | وضعیت | کامیت |
 |---|---|---|---|---|---|
-| [۱](./cards/01.md) | `apps/shaback/**` | `impl-build` | ۱ | ⬜ | |
+| [۱](./cards/01.md) | `apps/shaback/**` | `impl-build` | ۱ | ✅ | `45d0defe` |
 | [۲](./cards/02.md) | `apps/shaback/**` | `impl-build` | ۲ | ⬜ | |
 | [۳](./cards/03.md) | `apps/shaback/{package.json,tsconfig.json,next.config.ts,postcss.config.mjs,eslint.config.js}` · ریشه: `pnpm-workspace.yaml`، `pnpm-lock.yaml` | `impl-build` | ۳ | ⬜ | |
 | [۴](./cards/04.md) | `apps/shaback/**` (sed سراسری) · `apps/shaback/app/api/health/route.ts` | `impl-chore` | ۴ | ⬜ | |
