@@ -1,39 +1,48 @@
-// فاز ۲۴ (docs/bazaar/features/accounting-suite.md بخش ۲-۲) — دفتر روزنامه/کل/معین/تفصیلی.
+// فاز ۲۴ گام ۳ / کارت ۳۲ — دفاتر قانونی (ت۴۶، ت۴۸، ت۵۱).
+// Source: apps/bazaar/app/(protected)/accounting/trial-balance/page.tsx (الگوی guard + mount)
+//
+// ت۴۶: صفحه فقط guard + mount است — هیچ منطق گزارش، کوئری، یا ستون اینجا نیست.
+// سه تب کلید تعریف را عوض می‌کنند، نه سه جدول مجزا (ت۴۸).
+//
+// ت۵۱: توضیح صفحه فقط «ستونی» را وعده می‌دهد — نه فرم استاندارد ممیزی (گام آینده)،
+// نه تفصیلی شناور (گام ۵).
 import { redirect } from 'next/navigation'
 import { getServerSession } from 'next-auth/next'
 import { authOptions } from '@/lib/auth'
-import { PageShell, ComingSoon } from '@atlas/ui'
-import { LedgersTabs } from './components/ledgers-tabs'
+import { PageShell } from '@atlas/ui'
+import { ReportView } from '@/components/reports/report-view'
+import { LedgersTabBar } from './components/ledgers-tab-bar'
 
-export const metadata = { title: 'دفاتر قانونی | بازار' }
+export const metadata = { title: 'دفاتر | بازار' }
 
-export default async function LedgersPage() {
+const TAB_KEYS = {
+  journal: 'JOURNAL_BOOK',
+  ledger: 'GENERAL_LEDGER',
+  moin: 'SUBSIDIARY_LEDGER',
+} as const
+
+type TabValue = keyof typeof TAB_KEYS
+
+export default async function LedgersPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>
+}) {
   const session = await getServerSession(authOptions)
   const role = (session?.user as { role?: string } | undefined)?.role
   if (!session || (role !== 'ADMIN' && role !== 'SUPER_ADMIN')) redirect('/pos')
 
+  const params = await searchParams
+  const tab = (params.tab ?? 'journal') as TabValue
+  const definitionKey = TAB_KEYS[tab] ?? TAB_KEYS.journal
+
   return (
     <PageShell
       title="دفاتر (روزنامه/کل/معین)"
-      description="چهار دفتر قانونی، هر کدام یک گزارش جدا"
-      comingSoon
-      expectedSprint="۲۴"
+      description="دفاتر قانونی ستونی — گردش و مانده حساب‌ها به ترتیب تاریخ."
     >
-      <ComingSoon
-        variant="overlay"
-        title="دفاتر قانونی"
-        expectedSprint="۲۴"
-        icon="book-open"
-        description="دفتر روزنامه، دفتر کل، دفتر معین و دفتر تفصیلی — چهار گزارش جدا از همان سندهای ثبت‌شده، نه یک گزارش ترکیبی."
-        bullets={[
-          'دفتر روزنامه: تمام ردیف‌های سند به ترتیب تاریخ',
-          'دفتر کل و معین: تجمیع بر مبنای سطح کدینگ',
-          'دفتر تفصیلی: مانده به تفکیک هر مشتری/تأمین‌کننده',
-          'خروجی چاپی مطابق فرم استاندارد ممیزی',
-        ]}
-      >
-        <LedgersTabs />
-      </ComingSoon>
+      <LedgersTabBar activeTab={tab} />
+      <ReportView definitionKey={definitionKey} />
     </PageShell>
   )
 }
