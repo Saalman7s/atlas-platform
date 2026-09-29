@@ -153,7 +153,7 @@ LAN = ۴۰.۸ MB/s، تونل = ۰.۹۴ MB/s، نسبت ≈ ۴۳ برابر.
 | ۱۳ | `docs/kalapix/deployment/ONPREM.md` + اسکریپت سرورـمحلی `/www/backup/scripts/backup-daily.sh` | impl-build | ✅ audit تمیز + اسکریپت خوانده‌شده | `80ed5462` |
 | [۳۱](./cards/31.md) | — read-only (بدون تغییر مخزن) | impl-verify | ✅ هر سه کارت **proven**؛ سه نقص خود کارت پیدا و اصلاح شد | — (عملیاتی) |
 | [۳۲](./cards/32.md) | `docs/kalapix/deployment/PROD_VERIFY_FORGE.md`, `docs/kalapix/INDEX.md`, `docs/kalapix/deployment/ONPREM.md` | impl-chore | ✅ سند نوشته شد + `ONPREM.md` خط ۴۶۷ اصلاح شد؛ ۵ نقص محتوایی با خواندن دیف پیدا و در پاس دوم رفع شد | `3ebe9fee` + `ef05b146` + `b7624a51` |
-| [۳۳](./cards/33.md) | — عملیاتی (`qm set` روی VM 210) | impl-build | ⬜ در صف — استک پروداکشن سریالی است | |
+| [۳۳](./cards/33.md) | — عملیاتی (`qm set` روی VM 210) | impl-build | ✅ **راستی‌آزمایی مستقل مدیر** — `backup=1`، هر دو دیسک include شدند، `transferred` از ۴۸.۰۰ به **۱۹۸.۰۰ GiB**، آرشیو ۵۴.۵GB موجود | — (عملیاتی) |
 | [۳۴](./cards/34.md) | — عملیاتی (کپی دوم ۲۴G) | impl-build | ⬜ در صف — استک پروداکشن سریالی است | |
 
 کارت‌های تست پذیرش (فاز ۶ و ۷) **عمداً هنوز نوشته نشده‌اند** — به تصمیم سعید گره
