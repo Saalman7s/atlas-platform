@@ -139,7 +139,7 @@ LAN = ۴۰.۸ MB/s، تونل = ۰.۹۴ MB/s، نسبت ≈ ۴۳ برابر.
 | کارت | مسیرها | agent | وضعیت | کامیت |
 |---|---|---|---|---|
 | ۱ | `apps/kalapix/app/dashboard/page.tsx`, `apps/kalapix/lib/types.ts`, `packages/core/scraper/src/browser.ts`, `services/kalapix-api/src/discovery-status/discovery-status.service.ts` | impl-build | ✅ audit تمیز | `c2f7e4e4` |
-| ۲ | `docs/kalapix/ROADMAP.md` (فقط جدول «وضعیت کلی» + بخش باقی‌مانده) | impl-chore | ⬜ **آزاد** — و حالا فوری‌تر: روادمپ در جهت مخالف غلط است | |
+| [۲](./cards/02.md) | `docs/kalapix/ROADMAP.md` (سه بند: ردیف فاز ۸، بنر 🚨، «وضعیت واقعی در یک جمله») | impl-chore | 🔄 در جریان — قالب نو در `cards/02.md`؛ متن قدیمی پایین همین فایل **منسوخ** است | |
 | ۳ | `services/kalapix-api/prisma/**`, `services/kalapix-worker/prisma/**` | impl-build | ✅ audit تمیز + راستی‌آزمایی مستقل | `be11933b` |
 | ۴ | `docs/kalapix/deployment/PROD_MIGRATION_1405-07-02.md` | impl-build | ✅ audit تمیز + راستی‌آزمایی مستقل مدیر | `2c75674f` |
 | ۵ | — عملیاتی (دیپلوی؛ بدون تغییر مخزن) | impl-build | ✅ **راستی‌آزمایی مستقل** ([۳۱](./cards/31.md)) — ۶ migration، ۰ ناموفق، ۲۳ جدول، health ۲۰۰/۲۰۰ | — (عملیاتی) |
@@ -152,7 +152,7 @@ LAN = ۴۰.۸ MB/s، تونل = ۰.۹۴ MB/s، نسبت ≈ ۴۳ برابر.
 | ۱۲ | `docker/prod/Dockerfile.api` | impl-architect | ⛔ منتظر تصمیم | |
 | ۱۳ | `docs/kalapix/deployment/ONPREM.md` + اسکریپت سرورـمحلی `/www/backup/scripts/backup-daily.sh` | impl-build | ✅ audit تمیز + اسکریپت خوانده‌شده | `80ed5462` |
 | [۳۱](./cards/31.md) | — read-only (بدون تغییر مخزن) | impl-verify | ✅ هر سه کارت **proven**؛ سه نقص خود کارت پیدا و اصلاح شد | — (عملیاتی) |
-| [۳۲](./cards/32.md) | `docs/kalapix/deployment/PROD_VERIFY_FORGE.md`, `docs/kalapix/INDEX.md`, `docs/kalapix/deployment/ONPREM.md` | impl-chore | ⬜ **آزاد** — اعداد از کارت ۳۱ آمده، اندازه‌گیری نو لازم نیست | |
+| [۳۲](./cards/32.md) | `docs/kalapix/deployment/PROD_VERIFY_FORGE.md`, `docs/kalapix/INDEX.md`, `docs/kalapix/deployment/ONPREM.md` | impl-chore | ✅ سند نوشته شد + `ONPREM.md` خط ۴۶۷ اصلاح شد؛ ۵ نقص محتوایی با خواندن دیف پیدا و در پاس دوم رفع شد | `3ebe9fee` + `ef05b146` + `b7624a51` |
 | [۳۳](./cards/33.md) | — عملیاتی (`qm set` روی VM 210) | impl-build | ⬜ در صف — استک پروداکشن سریالی است | |
 | [۳۴](./cards/34.md) | — عملیاتی (کپی دوم ۲۴G) | impl-build | ⬜ در صف — استک پروداکشن سریالی است | |
 
@@ -1995,7 +1995,12 @@ DNS مناسب بسته است؛ با DNS شکن روی سرور تست‌شده
    منتظر تصمیم سعید نیست (جوابش `kalapics.ir` است، نه `127.0.0.1:9010`). ۱۳ باطل است
    نه تمام‌شده.
 
-### کارت ۲ (متن نهایی) — روادمپ: ردیف فاز ۸ و بنر، هر دو غلط‌اند
+### ⛔ کارت ۲ (متن قدیمی — **منسوخ**) — روادمپ: ردیف فاز ۸ و بنر، هر دو غلط‌اند
+
+> 🔴 **این متن جایگزین شد با [`cards/02.md`](./cards/02.md).** قیدش «کارت ۹ هنوز باز
+> است، بیشتر ادعا نکن» دیگر درست نیست — کارت ۹ در ۱۴۰۵/۰۷/۰۷ (2026-09-29) با کارت
+> ۳۱ بسته شد. کارت نو اعداد راستی‌آزمایی‌شده را می‌دهد و در عوض دو چیز واقعاً باز
+> را قید می‌کند: تست پذیرش فاز ۶/۷، و بکاپ پروداکشن. زیر را فقط برای تاریخچه نگه دار.
 
 | | |
 |---|---|
