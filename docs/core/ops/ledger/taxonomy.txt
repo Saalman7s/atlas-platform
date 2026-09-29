@@ -8,6 +8,7 @@ attendance
 audit-log
 auth
 billing-invoicing
+content-calendar
 contracts-documents
 customers-crm
 dashboard-shell
@@ -21,12 +22,16 @@ file-upload
 i18n
 inventory
 kyc-identity
+mini-app
+notifications
+onboarding-wizard
 orders
 orgs-tenancy
 payments-gateway
 pdf-generation
 persian-date
 pos-checkout
+post-composer
 print-pipeline
 product-catalog
 reports-export
@@ -38,7 +43,9 @@ seo-public-pages
 settings
 shareholder-register
 sms
+social-channels
 suppliers
+support-chat
 users-permissions
 wordpress-hosting
 wordpress-sync
