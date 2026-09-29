@@ -142,15 +142,19 @@ LAN = ۴۰.۸ MB/s، تونل = ۰.۹۴ MB/s، نسبت ≈ ۴۳ برابر.
 | ۲ | `docs/kalapix/ROADMAP.md` (فقط جدول «وضعیت کلی» + بخش باقی‌مانده) | impl-chore | ⬜ **آزاد** — و حالا فوری‌تر: روادمپ در جهت مخالف غلط است | |
 | ۳ | `services/kalapix-api/prisma/**`, `services/kalapix-worker/prisma/**` | impl-build | ✅ audit تمیز + راستی‌آزمایی مستقل | `be11933b` |
 | ۴ | `docs/kalapix/deployment/PROD_MIGRATION_1405-07-02.md` | impl-build | ✅ audit تمیز + راستی‌آزمایی مستقل مدیر | `2c75674f` |
-| ۵ | — عملیاتی (دیپلوی؛ بدون تغییر مخزن) | impl-build | ⬜ **مسدود به دسترسی SSH**، نه به کارت ۴ (۴ تمام شد) | |
+| ۵ | — عملیاتی (دیپلوی؛ بدون تغییر مخزن) | impl-build | ✅ **راستی‌آزمایی مستقل** ([۳۱](./cards/31.md)) — ۶ migration، ۰ ناموفق، ۲۳ جدول، health ۲۰۰/۲۰۰ | — (عملیاتی) |
 | ۶ | `docker-compose.etebar-onprem.yml` (فقط بلوک `minio`), `.env.production.example` | impl-build | ⬜ مسدود به ۵ + تصمیم باز سعید | |
 | ۷ | — عملیاتی (انتقال دیتابیس) | impl-build | ✅ **راستی‌آزمایی مستقل مدیر** | — (عملیاتی) |
 | ۸ | — عملیاتی (انتقال باکت ۲۴G) | impl-build | ✅ **راستی‌آزمایی مستقل مدیر** | — (عملیاتی) |
-| ۹ | `docs/kalapix/deployment/PROD_MIGRATION_1405-07-02-after.md`, `docs/kalapix/INDEX.md` | impl-build، سپس impl-verify | ⬜ مسدود به ۵ و ۶ (۸ تمام شد) | |
+| ۹ | `docs/kalapix/deployment/PROD_VERIFY_FORGE.md`, `docs/kalapix/INDEX.md` | impl-verify، سپس impl-chore | ✅ **زنجیره اثبات شد** ([۳۱](./cards/31.md)) — ۵۷٬۱۵۸ سطر، `imageUrl` روی `kalapics.ir`، ۲۰۰ با ۵۲۰۵۵ بایت. سند را کارت [۳۲](./cards/32.md) می‌نویسد | |
 | ۱۰ | `scripts/backup/backup-postgres.sh` | impl-chore | ✅ audit تمیز | `faf7ea6b` |
-| ۱۱ | — عملیاتی (build و انتقال ایمیج worker) | impl-build | ⬜ غیرمسدودکننده، بعد از ۵ | |
+| ۱۱ | — عملیاتی (build و انتقال ایمیج worker) | impl-build | ✅ **راستی‌آزمایی مستقل** ([۳۱](./cards/31.md)) — `running`، ۰ ری‌استارت، ۵ صف BullMQ، بدون خطای Prisma | — (عملیاتی) |
 | ۱۲ | `docker/prod/Dockerfile.api` | impl-architect | ⛔ منتظر تصمیم | |
 | ۱۳ | `docs/kalapix/deployment/ONPREM.md` + اسکریپت سرورـمحلی `/www/backup/scripts/backup-daily.sh` | impl-build | ✅ audit تمیز + اسکریپت خوانده‌شده | `80ed5462` |
+| [۳۱](./cards/31.md) | — read-only (بدون تغییر مخزن) | impl-verify | ✅ هر سه کارت **proven**؛ سه نقص خود کارت پیدا و اصلاح شد | — (عملیاتی) |
+| [۳۲](./cards/32.md) | `docs/kalapix/deployment/PROD_VERIFY_FORGE.md`, `docs/kalapix/INDEX.md`, `docs/kalapix/deployment/ONPREM.md` | impl-chore | ⬜ **آزاد** — اعداد از کارت ۳۱ آمده، اندازه‌گیری نو لازم نیست | |
+| [۳۳](./cards/33.md) | — عملیاتی (`qm set` روی VM 210) | impl-build | ⬜ در صف — استک پروداکشن سریالی است | |
+| [۳۴](./cards/34.md) | — عملیاتی (کپی دوم ۲۴G) | impl-build | ⬜ در صف — استک پروداکشن سریالی است | |
 
 کارت‌های تست پذیرش (فاز ۶ و ۷) **عمداً هنوز نوشته نشده‌اند** — به تصمیم سعید گره
 خورده‌اند (پایین، «سه چیزی که منتظر سعید است»). کارت‌های مهاجرت پروداکشن (۳ تا ۱۲)
