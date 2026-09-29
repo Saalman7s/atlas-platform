@@ -13,7 +13,7 @@
 docker ps --format '{{.Names}}\t{{.Status}}'
 # shaback_api    Up 16 hours (healthy)
 # shaback_web    Up 16 hours
-curl -s -o /dev/null -w '%{http_code}\n' localhost:8000/health localhost:3000
+curl -s -o /dev/null -o /dev/null -w '%{http_code}\n' localhost:8000/health localhost:3000   # -o یک بار برای هر URL — با یکی، بدنهٔ دومی روی stdout می‌ریزد
 # 200
 # 200
 ```
