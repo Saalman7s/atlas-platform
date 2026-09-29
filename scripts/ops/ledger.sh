@@ -22,7 +22,7 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 exec python3 - "$@" <<'PY'
-import argparse, datetime, json, os, subprocess, sys
+import argparse, datetime, json, os, re, subprocess, sys
 
 ROOT = os.getcwd()  # cd'd to repo toplevel by the bash wrapper above
 LEDGER_DIR = os.path.join(ROOT, "docs", "core", "ops", "ledger")
@@ -127,29 +127,43 @@ def age_days(date_str):
 # ---------------------------------------------------------------- add --------
 
 def validate_evidence(evidence):
-    """Card 6: --evidence must resolve, not just be non-empty. commit:<sha>[,<sha>...]
-    is checked with `git cat-file -e`; doc:<path> must exist relative to repo root;
-    test:<cmd> is not statically verifiable, so it is accepted as-is; anything else
-    (missing prefix) is rejected outright."""
-    if evidence.startswith("commit:"):
-        shas = evidence[len("commit:"):].split(",")
-        for sha in shas:
-            sha = sha.strip()
+    """Cards 6+8: --evidence must resolve, not just be non-empty. A value may carry
+    several tokens — commit:<sha>[,commit:<sha>...], optionally mixed with doc:/test:
+    tokens — but the string is split ONLY where a comma is immediately followed by a
+    known prefix (commit:/doc:/test:). Splitting on every comma would break a test:
+    value, which is a shell command and may legitimately contain one of its own
+    (e.g. `test:vitest run a,b`). Every token must carry its own prefix — a bare
+    continuation like 'commit:a,b' is not a second commit, it is one malformed token,
+    and is rejected. Each token is then validated independently with the rules card 6
+    established: commit: sha resolves via `git cat-file -e`; doc: path must exist
+    relative to repo root; test: is not statically verifiable and is accepted as-is;
+    anything without a recognised prefix is rejected. Errors always name the specific
+    token that failed, never the whole evidence string."""
+    tokens = re.split(r",(?=(?:commit|doc|test):)", evidence)
+    for token in tokens:
+        if not token:
+            die(f"--evidence: بخش خالی در '{evidence}'")
+        elif token.startswith("commit:"):
+            sha = token[len("commit:"):].strip()
             if not sha:
-                die(f"--evidence: 'commit:' با sha خالی — '{evidence}'")
+                die(f"--evidence: 'commit:' با sha خالی — token: '{token}'")
+            if "," in sha:
+                die(f"--evidence: 'commit:a,b' یک sha دوم نیست، یک token خراب است — "
+                    f"هر بخش باید پیشوند خودش را داشته باشد — token: '{token}'")
             try:
                 subprocess.run(["git", "cat-file", "-e", sha], cwd=ROOT,
                                 capture_output=True, check=True)
             except subprocess.CalledProcessError:
-                die(f"--evidence: commit '{sha}' در مخزن پیدا نشد (git cat-file -e شکست خورد)")
-    elif evidence.startswith("doc:"):
-        path = evidence[len("doc:"):].strip()
-        if not path or not os.path.isfile(os.path.join(ROOT, path)):
-            die(f"--evidence: مسیر '{path}' وجود ندارد")
-    elif evidence.startswith("test:"):
-        pass  # not statically verifiable — accepted as-is (card 6)
-    else:
-        die(f"--evidence باید با commit: یا doc: یا test: شروع شود، نه '{evidence}'")
+                die(f"--evidence: commit '{sha}' در مخزن پیدا نشد (git cat-file -e شکست خورد) — token: '{token}'")
+        elif token.startswith("doc:"):
+            path = token[len("doc:"):].strip()
+            if not path or not os.path.isfile(os.path.join(ROOT, path)):
+                die(f"--evidence: مسیر '{path}' وجود ندارد — token: '{token}'")
+        elif token.startswith("test:"):
+            pass  # not statically verifiable — accepted as-is (card 6)
+        else:
+            die(f"--evidence: هر بخش باید با commit: یا doc: یا test: شروع شود، نه "
+                f"'{token}' (در '{evidence}')")
 
 
 def cmd_add(a):
