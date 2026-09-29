@@ -1,0 +1,38 @@
+/* RTL Overrides for Shaback */
+
+/* فیکس Input Icons */
+/* [dir="rtl"] input[type="search"]::-webkit-search-cancel-button {
+  margin-left: 0;
+  margin-right: 0.5rem;
+} */
+
+/* تنظیم فونت‌های انگلیسی داخل محتوای فارسی */
+[dir="rtl"] code,
+[dir="rtl"] [dir="ltr"] {
+  direction: ltr;
+  text-align: start;
+}
+/* [dir="rtl"] .text-mono{
+    direction: ltr;
+    text-align: end;
+} */
+/* فیکس برای input های شماره موبایل */
+input[type="tel"],
+input[inputmode="numeric"] {
+  direction: ltr;
+}
+
+/* بهبود خوانایی فونت فارسی */
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "kern" 1;
+  font-family: Vazirmatn, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* فاصله بهتر بین کلمات فارسی */
+[dir="rtl"] p,
+[dir="rtl"] span,
+[dir="rtl"] div {
+  word-spacing: 0.05em;
+}

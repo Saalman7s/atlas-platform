@@ -1,0 +1,324 @@
+'use client';
+
+import { ReactNode, useState } from 'react';
+import Link from 'next/link';
+import {
+  Calendar,
+  CheckCheck,
+  MoreVertical,
+  Settings2,
+  Shield,
+  Upload,
+  Users,
+} from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { toAbsoluteUrl } from '@/lib/helpers';
+import { cn } from '@/lib/utils';
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  AvatarIndicator,
+  AvatarStatus,
+} from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTrigger,
+} from '@/components/ui/sheet';
+import { AvatarGroup } from '../common/avatar-group';
+
+interface Message {
+  avatar: string;
+  text: string;
+  time: string;
+  in?: boolean;
+  out?: boolean;
+  read?: boolean;
+}
+
+export function SheetChat({ trigger }: { trigger: ReactNode }) {
+  const [emailInput, setEmailInput] = useState('');
+  const { t } = useTranslation();
+
+  const messages: Message[] = [
+    {
+      avatar: '/media/avatars/300-5.png',
+      time: '14:04',
+      text: t('topbar.chat.messages.hello'),
+      in: true,
+    },
+    {
+      avatar: '/media/avatars/300-2.png',
+      text: t('topbar.chat.messages.excellent_news'),
+      time: '14:08',
+      read: true,
+      out: true,
+    },
+    {
+      avatar: '/media/avatars/300-4.png',
+      time: '14:26',
+      text: t('topbar.chat.messages.checked_features'),
+      in: true,
+    },
+    {
+      avatar: '/media/avatars/300-1.png',
+      time: '15:09',
+      text: t('topbar.chat.messages.rollout_plan'),
+      in: true,
+    },
+    {
+      avatar: '/media/avatars/300-2.png',
+      text: t('topbar.chat.messages.havent_seen'),
+      time: '15:52',
+      read: false,
+      out: true,
+    },
+    {
+      avatar: '/media/avatars/300-2.png',
+      text: t('topbar.chat.messages.checking_build'),
+      time: '15:52',
+      read: false,
+      out: true,
+    },
+    {
+      avatar: '/media/avatars/300-4.png',
+      time: '17:40',
+      text: t('topbar.chat.messages.meeting_link'),
+      in: true,
+    },
+  ];
+
+  return (
+    <Sheet>
+      <SheetTrigger asChild>{trigger}</SheetTrigger>
+      <SheetContent className="p-0 sm:max-w-[500px]">
+        <SheetHeader>
+          <div className="flex items-center justify-between p-3 border-b border-gray-100">
+            <h3 className="text-base font-semibold text-gray-900">
+              {t('topbar.chat.title')}
+            </h3>
+          </div>
+          <div className="border-b border-gray-200 p-3 shadow-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="w-11 h-11 rounded-full bg-gray-100 border border-gray-200 flex items-center justify-center">
+                  <img
+                    src={toAbsoluteUrl('/media/brand-logos/gitlab.svg')}
+                    className="w-7 h-7"
+                    alt=""
+                  />
+                </div>
+                <div>
+                  <Link
+                    href="#"
+                    className="text-sm font-semibold text-gray-900 hover:text-blue-600"
+                  >
+                    {t('topbar.chat.team_name')}
+                  </Link>
+                  <span className="text-xs italic text-gray-500 block">
+                    {t('topbar.chat.typing')}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <AvatarGroup
+                  size="size-8"
+                  group={[
+                    { path: '/media/avatars/300-4.png' },
+                    { path: '/media/avatars/300-1.png' },
+                    { path: '/media/avatars/300-2.png' },
+                    {
+                      fallback: '+10',
+                      variant: 'bg-success text-success-foreground',
+                    },
+                  ]}
+                />
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="sm">
+                      <MoreVertical />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    className="w-44"
+                    side="bottom"
+                    align="end"
+                  >
+                    <DropdownMenuItem asChild>
+                      <Link href="/workspace/all">
+                        <Users /> {t('topbar.menu.invite_users')}
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger>
+                        <Settings2 />
+                        <span>{t('topbar.menu.team_settings')}</span>
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuPortal>
+                        <DropdownMenuSubContent className="w-44">
+                          <DropdownMenuItem asChild>
+                            <Link href="/workspace/all">
+                              <Shield />
+                              {t('topbar.menu.find_members')}
+                            </Link>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem asChild>
+                            <Link href="/workspace/all">
+                              <Calendar /> {t('topbar.menu.meetings')}
+                            </Link>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem asChild>
+                            <Link href="/workspace/all">
+                              <Shield /> {t('topbar.menu.group_settings')}
+                            </Link>
+                          </DropdownMenuItem>
+                        </DropdownMenuSubContent>
+                      </DropdownMenuPortal>
+                    </DropdownMenuSub>
+                    <DropdownMenuItem asChild>
+                      <Link href="/account/security">
+                        <Shield /> {t('topbar.menu.group_settings')}
+                      </Link>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
+          </div>
+        </SheetHeader>
+        <SheetBody className="scrollable-y-auto grow space-y-3.5">
+          {messages.map((message, index) =>
+            message.out ? (
+              <div
+                key={index}
+                className="flex items-end justify-end gap-3 px-5"
+              >
+                <div className="flex flex-col gap-1">
+                  <div
+                    className="bg-primary text-primary-foreground text-sm font-medium p-3 rounded-lg shadow-xs"
+                    dangerouslySetInnerHTML={{ __html: message.text }}
+                  />
+                  <div className="flex items-center justify-end gap-1">
+                    <span className="text-xs text-gray-600">
+                      {message.time}
+                    </span>
+                    <CheckCheck
+                      className={cn(
+                        'w-4 h-4',
+                        message.read ? 'text-green-500' : 'text-gray-400',
+                      )}
+                    />
+                  </div>
+                </div>
+                <div className="relative">
+                  <Avatar className="size-9">
+                    <AvatarImage
+                      src={toAbsoluteUrl('/media/avatars//300-2.png')}
+                      alt=""
+                    />
+                    <AvatarFallback>CH</AvatarFallback>
+                    <AvatarIndicator className="-end-2 -bottom-2">
+                      <AvatarStatus variant="online" className="size-2.5" />
+                    </AvatarIndicator>
+                  </Avatar>
+                </div>
+              </div>
+            ) : message.in ? (
+              <div key={index} className="flex items-end gap-3 px-5">
+                <Avatar className="size-9">
+                  <AvatarImage src={toAbsoluteUrl(message.avatar)} alt="" />
+                  <AvatarFallback>CH</AvatarFallback>
+                </Avatar>
+                <div className="flex flex-col gap-1">
+                  <div
+                    className="bg-accent/50 text-gray-700 text-sm font-medium p-3 rounded-lg shadow-xs"
+                    dangerouslySetInnerHTML={{ __html: message.text }}
+                  />
+                  <span className="text-xs text-gray-500">{message.time}</span>
+                </div>
+              </div>
+            ) : null,
+          )}
+        </SheetBody>
+        <SheetFooter className="block p-0 sm:space-x-0">
+          <div className="p-4 bg-accent/50 flex gap-2">
+            <Avatar className="size-9">
+              <AvatarImage
+                src={toAbsoluteUrl('/media/avatars//300-14.png')}
+                alt=""
+              />
+              <AvatarFallback>CH</AvatarFallback>
+              <AvatarIndicator className="-end-2 -bottom-2">
+                <AvatarStatus variant="online" className="size-2.5" />
+              </AvatarIndicator>
+            </Avatar>
+            <div className="flex-1 flex items-center justify-between gap-0.5">
+              <div className="flex flex-col">
+                <div className="inline-flex gap-0.5 text-sm">
+                  <Link
+                    href="#"
+                    className="font-semibold text-mono hover:text-primary"
+                  >
+                    Jane Perez
+                  </Link>
+                  <span className="text-muted-foreground">
+                    {t('topbar.chat.request_join')}
+                  </span>
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  {t('topbar.chat.request_meta')}
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline">
+                  {t('topbar.chat.decline')}
+                </Button>
+                <Button size="sm" variant="mono">
+                  {t('topbar.chat.accept')}
+                </Button>
+              </div>
+            </div>
+          </div>
+          <div className="p-5 flex items-center gap-2 relative">
+            <img
+              src={toAbsoluteUrl('/media/avatars/300-2.png')}
+              className="w-8 h-8 rounded-full absolute left-7 top-1/2 -translate-y-1/2"
+              alt=""
+            />
+            <Input
+              type="text"
+              value={emailInput}
+              onChange={(e) => setEmailInput(e.target.value)}
+              placeholder={t('topbar.chat.write_message')}
+              className="w-full ps-12 pe-24 py-3 h-14"
+            />
+            <div className="absolute end-7 top-1/2 -translate-y-1/2 flex gap-2">
+              <Button size="sm" variant="ghost" mode="icon">
+                <Upload className="size-4!" />
+              </Button>
+              <Button size="sm" variant="mono">
+                {t('topbar.chat.accept')}
+              </Button>
+            </div>
+          </div>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  );
+}

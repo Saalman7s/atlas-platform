@@ -1,0 +1,524 @@
+{
+  "common": {
+    "buttons": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "edit": "Edit",
+      "add": "Add",
+      "remove": "Remove",
+      "submit": "Submit",
+      "close": "Close"
+    },
+    "labels": {
+      "name": "Name",
+      "email": "Email",
+      "password": "Password",
+      "username": "Username",
+      "phone": "Phone",
+      "address": "Address"
+    },
+    "messages": {
+      "welcome": "Welcome",
+      "loading": "Loading...",
+      "error": "An error occurred",
+      "success": "Operation completed successfully",
+      "confirm": "Are you sure?"
+    },
+    "months": {
+      "jan": "Jan",
+      "feb": "Feb",
+      "mar": "Mar",
+      "apr": "Apr",
+      "may": "May",
+      "jun": "Jun",
+      "jul": "Jul",
+      "aug": "Aug",
+      "sep": "Sep",
+      "oct": "Oct",
+      "nov": "Nov",
+      "dec": "Dec"
+    },
+    "coming_soon": {
+      "title": "Coming Soon",
+      "description": "This section is under development and will be available soon",
+      "badge": "Coming Soon"
+    }
+  },
+  "pages": {
+    "home": {
+      "title": "Welcome",
+      "description": "Welcome to our application"
+    },
+    "account": {
+      "title": "Account Settings",
+      "notifications": {
+        "title": "Notifications",
+        "description": "Manage your notification preferences"
+      }
+    }
+  },
+  "navigation": {
+    "home": "Home",
+    "dashboard": "Dashboard",
+    "settings": "Settings",
+    "profile": "Profile"
+  },
+  "messages": {
+    "unauthorized": "Unauthorized access.",
+    "system_error": "Oops! Something didn't go as planned. Please try again in a moment.",
+    "invalid_input": "Invalid input. Please check your data and try again.",
+    "data_not_found": "Requested data not found.",
+    "delete_restricted_error": "Unable to delete this record because it is linked to other records."
+  },
+  "auth": {
+    "layout": {
+      "branded": {
+        "title": "Secure Dashboard Access",
+        "description": "A robust authentication gateway ensuring secure and efficient management of",
+        "highlight": "your social networks",
+        "footer": "within the Shaback platform."
+      }
+    },
+    "login": {
+      "title": "Sign in to Shaback",
+      "subtitle": "Please enter your mobile number",
+      "alert_info": "A verification code will be sent to your phone",
+      "button_continue": "Send Code",
+      "terms_text": "By signing in, you agree to our Terms and Conditions"
+    },
+    "labels": {
+      "phone": "Mobile Number"
+    },
+    "validation": {
+      "phone_required": "Mobile number must be 11 digits",
+      "phone_invalid": "Invalid mobile number"
+    },
+    "verify": {
+      "title": "Verify Phone Number",
+      "subtitle": "Verification code sent to",
+      "submit_button": "Verify and Sign In",
+      "change_phone": "Change Phone Number",
+      "resend_button": "Resend Code",
+      "resend_timer": "Resend code in",
+      "success": "Signed in successfully",
+      "resend_success": "Verification code resent",
+      "errors": {
+        "phone_missing": "Phone number not found",
+        "otp_length": "Verification code must be 6 digits",
+        "invalid_otp": "Invalid verification code",
+        "resend_failed": "Failed to resend code"
+      }
+    },
+    "messages": {
+      "otp_sent": "Verification code sent",
+      "otp_error": "Failed to send verification code"
+    }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "description": "Central Hub for Social Media Management",
+    "select_date_range": "Pick a date range",
+    "stats": {
+      "eitaa_channels": "Eitaa Channels",
+      "gap_channels": "Gap Channels",
+      "bale_channels": "Bale Channels",
+      "rubika_channels": "Rubika Channels"
+    },
+    "welcome": {
+      "title": "Welcome to Shaback!",
+      "description": "Smart platform for managing Iranian social networks. Create, schedule, and publish posts across multiple channels simultaneously.",
+      "create_post": "Create New Post",
+      "manage_channels": "Manage Channels",
+      "learn_more": "Learn More"
+    },
+    "highlights": {
+      "title": "Posts Stats",
+      "total_posts": "Total Posts",
+      "published": "Published",
+      "scheduled": "Scheduled",
+      "draft": "Draft",
+      "sent_today": "Sent Today",
+      "channel_distribution": "Channel distribution by platform"
+    },
+    "views_summary": {
+      "title": "Channel Views",
+      "total_views": "Total Views",
+      "empty": "No stats to show yet",
+      "posts": "posts",
+      "views": "views"
+    },
+    "chart": {
+      "title": "Posts Publishing Trend",
+      "posts": "Posts",
+      "scheduled_only": "Scheduled only",
+      "period": {
+        "1_month": "1 month",
+        "3_months": "3 months",
+        "6_months": "6 months",
+        "12_months": "12 months"
+      }
+    }
+  },
+  "sidebar": {
+    "dashboard": "Dashboard",
+    "content_management": "Content Management",
+    "posts": {
+      "title": "Posts",
+      "all": "All Posts",
+      "create": "Create New Post",
+      "scheduled": "Scheduled",
+      "drafts": "Drafts"
+    },
+    "channels": {
+      "title": "Channels",
+      "all": "All Channels",
+      "connect": "Connect New Channel",
+      "eitaa": "Eitaa Channels",
+      "telegram": "Telegram Channels",
+      "bale": "Bale Channels",
+      "rubika": "Rubika Channels",
+      "gap": "Gap Channels",
+      "igap": "iGap Channels",
+      "soroush_plus": "Soroush Plus Channels",
+      "aparat": "Aparat Channels",
+      "wordpress": "WordPress Channels"
+    },
+    "calendar": "Publishing Calendar",
+    "workspace": "Workspace",
+    "workspaces": {
+      "title": "Workspaces",
+      "my_workspaces": "My Workspaces",
+      "create": "Create New Workspace",
+      "members": "Members & Roles"
+    },
+    "settings_section": "Settings",
+    "settings": {
+      "title": "Settings",
+      "profile": "User Profile",
+      "notifications": "Notifications",
+      "security": "Security",
+      "api_keys": "API Keys",
+      "more": "More",
+      "show_less": "Show Less",
+      "show_more": "Show 3 More",
+      "appearance": "Appearance",
+      "integrations": "Integrations",
+      "activity": "Activity"
+    }
+  },
+  "mega": {
+    "home": "Home",
+    "profiles": {
+      "title": "Profiles",
+      "profiles": "Profiles",
+      "default": "Default",
+      "creator": "Creator",
+      "company": "Company",
+      "nft": "NFT",
+      "blogger": "Blogger",
+      "crm": "CRM",
+      "gamer": "Gamer",
+      "feeds": "Feeds",
+      "plain": "Plain",
+      "modal": "Modal",
+      "freelancer": "Freelancer",
+      "developer": "Developer",
+      "team": "Team",
+      "events": "Events",
+      "other_pages": "Other Pages",
+      "projects_3cols": "Projects - 3 Columns",
+      "projects_2cols": "Projects - 2 Columns",
+      "works": "Works",
+      "teams": "Teams",
+      "network": "Network",
+      "activity": "Activity",
+      "campaigns_card": "Campaigns - Card",
+      "campaigns_list": "Campaigns - List",
+      "empty": "Empty",
+      "documents": "Documents",
+      "badges": "Badges",
+      "awards": "Awards"
+    },
+    "account": {
+      "title": "My Account",
+      "general_pages": "General Pages",
+      "integrations": "Integrations",
+      "notifications": "Notifications",
+      "api_keys": "API Keys",
+      "appearance": "Appearance",
+      "invite_friend": "Invite a Friend",
+      "activity": "Activity",
+      "brand": "Brand",
+      "get_paid": "Get Paid",
+      "other_pages": "Other Pages",
+      "account_home": {
+        "title": "Account Home",
+        "get_started": "Get Started",
+        "user_profile": "User Profile",
+        "company_profile": "Company Profile",
+        "with_sidebar": "With Sidebar",
+        "enterprise": "Enterprise",
+        "plain": "Plain",
+        "modal": "Modal"
+      },
+      "billing": {
+        "title": "Billing",
+        "basic": "Basic Billing",
+        "enterprise": "Enterprise",
+        "plans": "Plans",
+        "history": "Billing History",
+        "tax_info": "Tax Info",
+        "invoices": "Invoices",
+        "gateways": "Gateways"
+      },
+      "security": {
+        "title": "Security",
+        "get_started": "Get Started",
+        "overview": "Security Overview",
+        "ip_addresses": "IP Addresses",
+        "privacy": "Privacy Settings",
+        "device_mgmt": "Device Management",
+        "backup": "Backup & Recovery",
+        "sessions": "Current Sessions",
+        "log": "Security Log"
+      },
+      "members": {
+        "title": "Members & Roles",
+        "teams_starter": "Teams Starter",
+        "teams": "Teams",
+        "team_info": "Team Info",
+        "members_starter": "Members Starter",
+        "team_members": "Team Members",
+        "import": "Import Members",
+        "roles": "Roles",
+        "permissions_toggle": "Permissions - Toggler",
+        "permissions_check": "Permissions - Check"
+      },
+      "other_menu": {
+        "title": "Other Pages",
+        "integrations": "Integrations",
+        "notifications": "Notifications",
+        "api_keys": "API Keys",
+        "appearance": "Appearance",
+        "invite_friend": "Invite a Friend",
+        "activity": "Activity"
+      }
+    },
+    "network": {
+      "title": "Network",
+      "general_pages": "General Pages",
+      "get_started": "Get Started",
+      "colleagues": "Colleagues",
+      "donators": "Donators",
+      "leads": "Leads",
+      "other_pages": "Other Pages",
+      "user_cards": {
+        "title": "User Cards",
+        "mini": "Mini Cards",
+        "team_members": "Team Members",
+        "authors": "Authors",
+        "nft": "NFT Users",
+        "social": "Social Users",
+        "gamers": "Gamers"
+      },
+      "user_base": {
+        "title": "User Base",
+        "badge": "Datatables",
+        "team_crew": "Team Crew",
+        "app_roster": "App Roster",
+        "market_authors": "Market Authors",
+        "saas_users": "SaaS Users",
+        "store_clients": "Store Clients",
+        "visitors": "Visitors"
+      }
+    },
+    "apps": {
+      "title": "Apps",
+      "store_client": {
+        "title": "Store - Client",
+        "home": "Home",
+        "search_grid": "Search Results - Grid",
+        "search_list": "Search Results - List",
+        "product_details": "Product Details",
+        "wishlist": "Wishlist",
+        "my_orders": "My Orders",
+        "checkout_summary": "Checkout - Order Summary",
+        "checkout_shipping": "Checkout - Shipping Info",
+        "checkout_payment": "Checkout - Payment Method",
+        "checkout_placed": "Checkout - Order Placed",
+        "receipt": "Order Receipt",
+        "checkout": {
+          "title": "Checkout"
+        }
+      },
+      "user_management": {
+        "title": "User Management",
+        "users": "Users",
+        "roles": "Roles",
+        "permissions": "Permissions",
+        "account": "Account",
+        "logs": "Logs",
+        "settings": "Settings"
+      }
+    }
+  },
+  "topbar": {
+    "menu": {
+      "invite_users": "Invite Users",
+      "team_settings": "Team Settings",
+      "find_members": "Find Members",
+      "meetings": "Meetings",
+      "group_settings": "Group Settings"
+    },
+    "apps": {
+      "title": "Apps",
+      "enabled": "Enabled",
+      "go_to_apps": "Go to Apps",
+      "items": {
+        "jira": {
+          "title": "Jira",
+          "description": "Project management"
+        },
+        "inferno": {
+          "title": "Inferno",
+          "description": "Ensures healthcare app"
+        },
+        "evernote": {
+          "title": "Evernote",
+          "description": "Notes management app"
+        },
+        "gitlab": {
+          "title": "Gitlab",
+          "description": "DevOps platform"
+        },
+        "google_webdev": {
+          "title": "Google webdev",
+          "description": "Building web experiences"
+        }
+      }
+    },
+    "user": {
+      "badge_pro": "Pro",
+      "public_profile": "Public Profile",
+      "my_profile": "My Profile",
+      "my_account": "My Account",
+      "get_started": "Get Started",
+      "billing": "Billing",
+      "security": "Security",
+      "members_roles": "Members & Roles",
+      "integrations": "Integrations",
+      "dev_forum": "Dev Forum",
+      "language": "Language",
+      "dark_mode": "Dark Mode",
+      "logout": "Logout",
+      "avatar_alt": "User avatar",
+      "fallback_name": "User"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "tabs": {
+        "all": "All",
+        "unread": "Unread",
+        "team": "Team"
+      },
+      "actions": {
+        "archive_all": "Archive all",
+        "mark_all_read": "Mark all as read",
+        "load_more": "Load more"
+      },
+      "empty": {
+        "all": "No notifications",
+        "unread": "No unread notifications",
+        "team": "No team notifications"
+      },
+      "settings_menu": {
+        "notification_settings": "Notification settings",
+        "manage_members": "Manage members"
+      }
+    },
+    "chat": {
+      "title": "Chat",
+      "team_name": "HR Team",
+      "typing": "Jessy is typing...",
+      "request_join": "wants to join chat",
+      "request_meta": "1 day ago • Design Team",
+      "decline": "Decline",
+      "accept": "Accept",
+      "write_message": "Write a message...",
+      "send": "Send",
+      "messages": {
+        "hello": "Hello! <br> Next week we are closing the project. Do You have questions?",
+        "excellent_news": "This is excellent news!",
+        "checked_features": "I have checked the features, can not wait to demo them!",
+        "rollout_plan": "I have looked over the rollout plan, and everything seems spot on. I am ready on my end and can not wait for the user feedback.",
+        "havent_seen": "Haven't seen the build yet, I'll look now.",
+        "checking_build": "Checking the build now",
+        "meeting_link": "Tomorrow, I will send the link for the meeting"
+      }
+    },
+    "workspace": {
+      "current": "Current workspace",
+      "active": "Active",
+      "switcher": "Switch workspace",
+      "members": "{{count}} members",
+      "manage": "Manage workspaces",
+      "create": "Create new workspace"
+    }
+  },
+  "help": {
+    "getting_started": "Getting Started",
+    "support_forum": {
+      "title": "Support Forum",
+      "all_questions": "All Questions",
+      "popular": "Popular Questions",
+      "ask": "Ask Question"
+    },
+    "licenses_faq": "Licenses & FAQ",
+    "documentation": "Documentation",
+    "contact_us": "Contact Us"
+  },
+  "search": {
+    "placeholder": "Search...",
+    "title": "Search",
+    "tabs": {
+      "all": "All",
+      "posts": "Posts",
+      "channels": "Channels",
+      "members": "Members"
+    },
+    "groups": {
+      "posts": "Posts",
+      "channels": "Channels",
+      "members": "Members"
+    },
+    "show_more": "Show more",
+    "untitled_post": "Untitled",
+    "empty": {
+      "title": "Looking for something?",
+      "description": "Start typing above to search"
+    },
+    "no_results": {
+      "title": "No Results Found",
+      "description": "Refine your query to discover relevant items"
+    },
+    "error": {
+      "title": "Search failed",
+      "retry": "Retry"
+    }
+  },
+  "root": {
+    "dashboard": "Dashboard",
+    "posts": "Posts",
+    "channels": "Channels",
+    "workspace": "Workspace",
+    "settings": "Settings"
+  },
+  "common": {
+    "coming_soon": {
+      "title": "Coming Soon",
+      "description": "This section is under development",
+      "badge": "Coming Soon"
+    }
+  }
+}

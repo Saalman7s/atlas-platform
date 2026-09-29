@@ -1,0 +1,128 @@
+'use client';
+
+import { CircleCheck } from 'lucide-react';
+import { useTheme } from 'next-themes';
+import { useTranslation } from 'react-i18next';
+import { toAbsoluteUrl } from '@/lib/helpers';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { ComingSoonOverlay } from '@/components/common/coming-soon-overlay';
+
+interface IAdvancedSettingsAppearanceItem {
+  image: string;
+  logo?: string;
+  label: string;
+  value: string;
+}
+type IAdvancedSettingsAppearanceItems = Array<IAdvancedSettingsAppearanceItem>;
+
+interface IAdvancedSettingsAppearanceProps {
+  title: string;
+}
+
+const AdvancedSettingsAppearance = ({
+  title,
+}: IAdvancedSettingsAppearanceProps) => {
+  const { t } = useTranslation();
+  const { theme, setTheme } = useTheme();
+
+  const items: IAdvancedSettingsAppearanceItems = [
+    {
+      image: '28.jpg',
+      logo: 'azure.svg',
+      label: t('account.appearance.themeMode.dark'),
+      value: 'dark',
+    },
+    {
+      image: '32.jpg',
+      logo: 'google.svg',
+      label: t('account.appearance.themeMode.light'),
+      value: 'light',
+    },
+    {
+      image: '30.jpg',
+      logo: 'openid.svg',
+      label: t('account.appearance.themeMode.system'),
+      value: 'system',
+    },
+  ];
+
+  const renderItem = (
+    item: IAdvancedSettingsAppearanceItem,
+    index: number,
+  ) => {
+    const isChecked = theme === item.value;
+
+    return (
+      <div key={index}>
+        <Label
+          className="flex items-end border bg-no-repeat bg-cover border-input rounded-xl has-checked:border-green-500 has-checked:border-3 has-checked:[&_.checked]:flex h-[170px] mb-0.5 cursor-pointer"
+          style={{
+            backgroundImage: `url(${toAbsoluteUrl(`/media/images/600x400/${item.image}`)})`,
+          }}
+        >
+          <Input
+            className="absolute opacity-0 w-0 h-0"
+            type="radio"
+            name="appearance_option"
+            checked={isChecked}
+            onChange={() => setTheme(item.value)}
+            value={item.value}
+          />
+          <CircleCheck
+            size={20}
+            className="checked ms-5 mb-5 text-xl text-green-500 leading-none hidden"
+          />
+        </Label>
+        <span className="text-sm font-medium text-mono">{item.label}</span>
+      </div>
+    );
+  };
+
+  return (
+    <Card>
+      <CardHeader id="advanced_settings_appearance">
+        <CardTitle>{title || t('account.appearance.themeLabel')}</CardTitle>
+      </CardHeader>
+      <CardContent className="lg:py-7.5">
+        <div className="mb-5">
+          <h3 className="text-base font-medium text-mono">{t('account.appearance.themeMode.sectionTitle')}</h3>
+          <span className="text-sm text-secondary-foreground">
+            {t('account.appearance.themeMode.sectionDescription')}
+          </span>
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-7.5">
+          {items.map((item, index) => {
+            return renderItem(item, index);
+          })}
+        </div>
+        <div className="border-t border-border mt-7 mb-8"></div>
+        <ComingSoonOverlay>
+          <div className="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5 mb-8">
+            <Label className="flex w-full max-w-48 text-foreground font-normal">
+              {t('account.appearance.themeMode.transparentSidebar')}
+            </Label>
+            <div className="flex items-center gap-7.5 grow">
+              <Label htmlFor="auto-update" className="text-sm">
+                {t('account.appearance.themeMode.enabled')}
+              </Label>
+              <Switch defaultChecked size="sm" />
+              <span className="form-info text-foreground font-normal">
+                {t('account.appearance.themeMode.transparentSidebarHint')}
+              </span>
+            </div>
+          </div>
+        </ComingSoonOverlay>
+      </CardContent>
+    </Card>
+  );
+};
+
+export {
+  AdvancedSettingsAppearance,
+  type IAdvancedSettingsAppearanceItem,
+  type IAdvancedSettingsAppearanceItems,
+  type IAdvancedSettingsAppearanceProps,
+};
