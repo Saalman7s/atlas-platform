@@ -139,7 +139,7 @@ LAN = ۴۰.۸ MB/s، تونل = ۰.۹۴ MB/s، نسبت ≈ ۴۳ برابر.
 | کارت | مسیرها | agent | وضعیت | کامیت |
 |---|---|---|---|---|
 | ۱ | `apps/kalapix/app/dashboard/page.tsx`, `apps/kalapix/lib/types.ts`, `packages/core/scraper/src/browser.ts`, `services/kalapix-api/src/discovery-status/discovery-status.service.ts` | impl-build | ✅ audit تمیز | `c2f7e4e4` |
-| [۲](./cards/02.md) | `docs/kalapix/ROADMAP.md` (سه بند: ردیف فاز ۸، بنر 🚨، «وضعیت واقعی در یک جمله») | impl-chore | 🔄 در جریان — قالب نو در `cards/02.md`؛ متن قدیمی پایین همین فایل **منسوخ** است | |
+| [۲](./cards/02.md) | `docs/kalapix/ROADMAP.md` (سه بند: ردیف فاز ۸، بنر 🚨، «وضعیت واقعی در یک جمله») | impl-chore | ✅ دیف خوانده شد — ۲ خط، بنر ۰۶/۲۶ حفظ و «تاریخی» ماند، ادعای کاذب سبز نشد | `e7d25f53` |
 | ۳ | `services/kalapix-api/prisma/**`, `services/kalapix-worker/prisma/**` | impl-build | ✅ audit تمیز + راستی‌آزمایی مستقل | `be11933b` |
 | ۴ | `docs/kalapix/deployment/PROD_MIGRATION_1405-07-02.md` | impl-build | ✅ audit تمیز + راستی‌آزمایی مستقل مدیر | `2c75674f` |
 | ۵ | — عملیاتی (دیپلوی؛ بدون تغییر مخزن) | impl-build | ✅ **راستی‌آزمایی مستقل** ([۳۱](./cards/31.md)) — ۶ migration، ۰ ناموفق، ۲۳ جدول، health ۲۰۰/۲۰۰ | — (عملیاتی) |
