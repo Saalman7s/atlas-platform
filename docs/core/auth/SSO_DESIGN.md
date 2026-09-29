@@ -115,7 +115,7 @@ database to operate — accepted in `ت۲`.
 
 ```
                       ┌────────────────────────────────────────────┐
-                      │ services/atlas-id              (port 3021) │
+                      │ apps/atlas-id                  (port 3021) │
                       │ better-auth 1.7.6                          │
                       │   core:  user session account verification │
                       │   + @better-auth/oauth-provider  (we ARE   │
@@ -136,6 +136,14 @@ database to operate — accepted in `ت۲`.
 `atlas_identity` is database number ten. It owns: credentials, sessions, the OIDC client registry,
 consent, and the minimal verified-identity assertion (§5). It owns **nothing** app-specific — no
 roles, no permissions, no `organizationId`.
+
+**Why `apps/atlas-id` and not `services/atlas-id`.** The IdP serves login and consent *pages*, so it
+is a Next.js app, and `docker/prod/Dockerfile` hardcodes `apps/${APP_NAME}` (see its line 137 cache
+mount). Putting it under `apps/` means it inherits the entire existing production build path for
+free — `--build-arg APP_NAME=atlas-id --build-arg PRISMA_APP=identity`, exactly the precedent
+`aatilis-panel` already sets by passing `PRISMA_APP=aatilis`. Under `services/` it would need a
+third Dockerfile. The naming loses a small amount of "it is infrastructure" purity and wins a build
+pipeline; that trade is worth it.
 
 ### 3.3 The load-bearing decision: the app `User` row is kept and demoted
 
