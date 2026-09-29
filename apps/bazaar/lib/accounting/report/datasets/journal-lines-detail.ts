@@ -12,9 +12,10 @@
 // ⚠️ انتقال به RawAggregateRow: هر ردیف سند به یک «حساب» مجازی با accountId یکتا
 // (line.id) نگاشته می‌شود. از آنجا که parentId = null است و level = TAFSILI، تابع
 // rollupToLevel هیچ تجمیعی انجام نمی‌دهد — هر ردیف جداگانه باقی می‌ماند.
-// محدودیت: دو ستون متنی در RawAggregateRow (code, name) برای کد/نام حساب و
-// شمارهٔ سند جداگانه کافی نیستند. code = شمارهٔ سند، name = «کد حساب نام حساب» است.
-// تاریخ و شرح سند برای نمایش جداگانه نیازمند تغییر types.ts هستند — گزارش‌شده.
+//
+// کارت ۳۶ (Finding ۲، بسته‌شده): code/name اینجا واقعاً کد/نام «حساب» هستند (نه یک
+// ترکیب اضطراری) — شمارهٔ سند، تاریخ و شرح در RawAggregateRow.line حمل می‌شوند، شکلی
+// که این کارت به types.ts اضافه کرد. هیچ فیلدی دیگر overload نمی‌شود.
 import type { $Enums } from '@prisma/bazaar-client'
 
 import { db } from '@/lib/db'
@@ -108,15 +109,13 @@ export async function journalLinesDetailDataset(
 
   // هر ردیف به یک «حساب مجازی» با accountId = line.id نگاشته می‌شود.
   // parentId = null → rollupToLevel نمی‌تواند بالا برود → هر ردیف جداگانه می‌ماند.
-  // code = شمارهٔ سند، name = «کد حساب نام حساب» (ترکیب برای نمایش مفید).
-  // تاریخ سند در name گنجانده نشد زیرا فیلد اضافهٔ آزاد در RawAggregateRow وجود ندارد.
+  // code/name اینجا کد/نام واقعی «حساب» می‌مانند؛ شمارهٔ سند/تاریخ/شرح در line حمل
+  // می‌شوند (کارت ۳۶) — هیچ فیلدی دیگر دو معنا نمی‌گیرد.
   return lines.map(
     (line): RawAggregateRow => ({
       accountId: line.id,
-      code: line.journalEntry.number,
-      // ترکیب کد حساب + نام حساب در یک فیلد — محدودیت ساختاری RawAggregateRow.
-      // نام کامل سند (تاریخ/شرح) نیاز به فیلد جدید در types.ts دارد (گزارش‌شده).
-      name: `${line.account.code} ${line.account.name}`,
+      code: line.account.code,
+      name: line.account.name,
       level: 'TAFSILI',
       parentId: null,
       nature: line.account.nature,
@@ -124,6 +123,11 @@ export async function journalLinesDetailDataset(
       openingCredit: BigInt(0),
       turnoverDebit: line.debit,
       turnoverCredit: line.credit,
+      line: {
+        documentNumber: line.journalEntry.number,
+        entryDate: line.journalEntry.entryDate,
+        description: line.journalEntry.description ?? '',
+      },
     }),
   )
 }

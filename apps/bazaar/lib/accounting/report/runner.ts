@@ -17,9 +17,12 @@ import { rollupToLevel, type RolledUpRow } from './rollup'
 import type { ReportScope } from './scope'
 import type {
   DatasetFn,
+  RawAggregateRow,
+  RawAggregateRowLine,
   ReportColumnSpec,
   ReportDefinitionShape,
   ReportGroup,
+  ReportGroupingSpec,
   ReportMeta,
   ReportParameterSpec,
   ReportResult,
@@ -112,12 +115,12 @@ function isZeroRow(row: RolledUpRow): boolean {
   )
 }
 
-function buildRowValues(row: RolledUpRow): Record<string, string> {
+function buildRowValues(row: RolledUpRow, line: RawAggregateRowLine | undefined): Record<string, string> {
   const zero = BigInt(0)
   const openingNet = row.openingDebit - row.openingCredit
   const closingNet = openingNet + row.turnoverDebit - row.turnoverCredit
 
-  return {
+  const values: Record<string, string> = {
     code: row.code,
     name: row.name,
     openingDebit: (openingNet > zero ? openingNet : zero).toString(),
@@ -127,17 +130,31 @@ function buildRowValues(row: RolledUpRow): Record<string, string> {
     closingDebit: (closingNet > zero ? closingNet : zero).toString(),
     closingCredit: (closingNet < zero ? -closingNet : zero).toString(),
   }
+
+  // کارت ۳۶ / Finding ۲: فقط ردیف‌های خطی (دفتر روزنامه) این سه کلید را دارند. تاریخ
+  // از شیء Date واقعی به جلالی تبدیل می‌شود — هرگز از toISOString() (تلهٔ +۰۳:۳۰ تهران،
+  // ۱abb60ae). `line` از rawRows می‌آید (runReport)، نه از RolledUpRow — rollup.ts
+  // (کارت ۲۶) برای این کارت read-only است و RolledUpRow را عوض نمی‌کنیم؛ چون هر ردیف
+  // خطی به accountId مجازی یکتای خودش (line.id) نگاشته می‌شود، یک lookup ساده روی
+  // accountId کافی است.
+  if (line) {
+    values.documentNumber = line.documentNumber
+    values.entryDate = toJalali(line.entryDate)
+    values.description = line.description
+  }
+
+  return values
 }
 
 /** ت۴۴: هشدار ماهیت — یک فراخوان checkBalanceAgainstNature روی مانده‌ی پایان دوره. */
-function buildRow(row: RolledUpRow): ReportRow {
+function buildRow(row: RolledUpRow, lineByAccountId: ReadonlyMap<string, RawAggregateRowLine>): ReportRow {
   const openingNet = row.openingDebit - row.openingCredit
   const closingNet = openingNet + row.turnoverDebit - row.turnoverCredit
   const natureResult = checkBalanceAgainstNature({ nature: row.nature, balance: closingNet })
 
   return {
     key: row.accountId,
-    values: buildRowValues(row),
+    values: buildRowValues(row, lineByAccountId.get(row.accountId)),
     aboveRequestedLevel: row.aboveRequestedLevel,
     warning: natureResult.ok ? undefined : { severity: natureResult.severity, message: natureResult.message },
   }
@@ -205,6 +222,101 @@ function buildMeta(args: {
   }
 }
 
+/** سربرگ گروه: ستون‌های متنی/کد مقدار خودِ اولین ردیف گروه را می‌گیرند، ستون‌های
+ *  مبلغی خالی می‌مانند (سربرگ عددی ندارد — report-table.test.tsx همین قرارداد را
+ *  در fixture خودش دارد: bal: ''). */
+function buildGroupHeader(firstRow: ReportRow, columns: readonly ReportColumnSpec[]): Record<string, string> {
+  const header: Record<string, string> = {}
+  for (const column of columns) {
+    header[column.key] = column.type === 'amount' ? '' : (firstRow.values[column.key] ?? '')
+  }
+  return header
+}
+
+/** جمع‌میانی گروه: از ردیف‌های خودِ همان گروه محاسبه می‌شود (computeFooter دوباره
+ *  استفاده می‌شود — همان تابعی که فوتر کل گزارش را می‌سازد)، نه از گرد کردن مقادیر
+ *  دیگر — این دقیقاً همان بند «must» کارت ۳۶ است که جمع کل باید جمع روی همهٔ گروه‌ها
+ *  بماند. اولین ستون غیر مبلغی از نوع 'text' برچسب «جمع …» می‌گیرد؛ بقیهٔ ستون‌های
+ *  غیر مبلغی خالی می‌مانند. */
+function buildGroupSubtotal(groupRows: readonly ReportRow[], columns: readonly ReportColumnSpec[]): Record<string, string> {
+  const subtotal = computeFooter(groupRows, columns)
+  const labelColumn = columns.find((c) => c.type === 'text')
+  for (const column of columns) {
+    if (column.type === 'amount') continue
+    subtotal[column.key] =
+      labelColumn && column.key === labelColumn.key ? `جمع ${groupRows[0]?.values[column.key] ?? ''}` : ''
+  }
+  return subtotal
+}
+
+/**
+ * ت۴۹ (کارت ۳۶) — این تابع دقیقاً همان شکاف runner.ts:۲۴۶ (پیش از این کارت) را
+ * می‌بندد: definition.grouping غایب → همان یک گروه تباهیدهٔ همیشگی (تراز آزمایشی اینجا
+ * هیچ تفاوتی نمی‌بیند، رد پذیرش ۴ کارت ۳۶). definition.grouping حاضر → ردیف‌ها به
+ * ترتیب اولین‌بار دیده‌شدن سطل‌بندی می‌شوند؛ چون rows از قبل بر مبنای code مرتب‌اند
+ * (rollupToLevel)، ترتیب گروه‌ها هم همان ترتیب می‌ماند.
+ *
+ * کلید سطل‌بندی: `grouping.key` روی row.values جست‌وجو می‌شود (مثلاً یک ستون واقعی)
+ * و اگر آنجا نبود (مثل «accountId» که هیچ ستون نمایشی‌ای با این نام وجود ندارد) به
+ * هویت خودِ ردیف (row.key — که buildRow همیشه با accountId پر می‌کند) برمی‌گردد. این
+ * یعنی ReportGroupingSpec به هیچ فیلد دومی نیاز ندارد؛ «accountId» یک مقدار مفهومی
+ * است، نه نام یک ستون.
+ */
+function buildGroups(
+  rows: readonly ReportRow[],
+  grouping: ReportGroupingSpec | null | undefined,
+  columns: readonly ReportColumnSpec[],
+): ReportGroup[] {
+  if (!grouping) {
+    return [{ key: null, header: null, rows: [...rows], subtotal: null }]
+  }
+
+  const order: string[] = []
+  const buckets = new Map<string, ReportRow[]>()
+  for (const row of rows) {
+    const groupKey = row.values[grouping.key] ?? row.key
+    if (!buckets.has(groupKey)) {
+      order.push(groupKey)
+      buckets.set(groupKey, [])
+    }
+    buckets.get(groupKey)!.push(row)
+  }
+
+  return order.map((groupKey) => {
+    const groupRows = buckets.get(groupKey)!
+    return {
+      key: groupKey,
+      header: buildGroupHeader(groupRows[0], columns),
+      rows: groupRows,
+      subtotal: buildGroupSubtotal(groupRows, columns),
+    }
+  })
+}
+
+/**
+ * کارت ۳۶ — گارد یک اثر جانبی که Finding ۲ باز کرد و هیچ ردیف پذیرشی امتحانش
+ * نمی‌کند، پس اینجا مستند است: `rollupToLevel` (rollup.ts، کارت ۲۶، read-only برای
+ * این کارت) همیشه خروجی‌اش را با `code.localeCompare` مرتب می‌کند. برای گزارش‌های
+ * حساب‌محور همین درست است. ولی دفتر روزنامه (JOURNAL_LINES_DETAIL) دیگر `code` را
+ * برای شمارهٔ سند overload نمی‌کند — `code` واقعاً کد حساب است (رفع Finding ۲) — پس
+ * همان مرتب‌سازی حالا ردیف‌های دفتر روزنامه را بر مبنای کد حساب به‌هم می‌ریزد و ترتیب
+ * زمانی (entryDate ← شمارهٔ سند ← شمارهٔ ردیف) که dataset با orderBy تضمین کرده را دور
+ * می‌ریزد — دقیقاً همان «ترتیب کل» که «build» بند ۳ این کارت گفته حفظ شود.
+ *
+ * چون هر ردیف خطی به یک accountId مجازی یکتا (line.id) نگاشته می‌شود و parentId آن
+ * null است، rollupToLevel هرگز دو ردیف خطی را در یک bucket ادغام نمی‌کند — مجموعهٔ
+ * accountId های خروجی دقیقاً همان مجموعهٔ rawRows است، فقط با ترتیب اشتباه. پس ترتیب
+ * اصلی dataset (که «مهم» این کارت آن را تضمین‌شده می‌داند) از rawRows بازیابی می‌شود،
+ * بدون نیاز به لمس rollup.ts. برای dataset های حساب‌محور (هیچ ردیفی `.line` ندارد)
+ * این تابع no-op است — ترتیب امروزیِ کد-محور برای تراز آزمایشی/دفتر کل/معین دست‌نخورده
+ * می‌ماند (رد پذیرش ۴).
+ */
+function restoreLineOrder(rolled: RolledUpRow[], rawRows: readonly RawAggregateRow[]): RolledUpRow[] {
+  if (!rawRows.some((row) => row.line)) return rolled
+  const originalIndex = new Map(rawRows.map((row, index) => [row.accountId, index]))
+  return [...rolled].sort((a, b) => (originalIndex.get(a.accountId) ?? 0) - (originalIndex.get(b.accountId) ?? 0))
+}
+
 export interface RunReportDeps {
   /** فقط برای تست — dataset واقعی را جایگزین می‌کند تا هیچ db ای لازم نباشد. */
   dataset?: DatasetFn
@@ -224,9 +336,15 @@ export async function runReport(
   const dataset = deps.dataset ?? (await resolveDefaultDataset(definition.dataset))
 
   const rawRows = await dataset(scope, params)
+  // rollup.ts (کارت ۲۶) برای این کارت read-only است، پس RolledUpRow شکلش عوض نمی‌شود —
+  // خط سند/تاریخ/شرح از خودِ rawRows با یک lookup روی accountId خوانده می‌شود
+  // (ایمن چون هر ردیف خطی accountId مجازی یکتای خودش را دارد، هرگز در rollup ادغام نمی‌شود).
+  const lineByAccountId = new Map(
+    rawRows.filter((row): row is RawAggregateRow & { line: RawAggregateRowLine } => Boolean(row.line)).map((row) => [row.accountId, row.line]),
+  )
 
   const requestedLevel = (typeof params.level === 'string' ? params.level : 'TAFSILI') as AccountLevel
-  const rolled = rollupToLevel(rawRows, requestedLevel)
+  const rolled = restoreLineOrder(rollupToLevel(rawRows, requestedLevel), rawRows)
 
   const includeZeroRows = params.includeZeroRows === true
   const filtered = includeZeroRows ? rolled : rolled.filter((row) => !isZeroRow(row))
@@ -236,14 +354,14 @@ export async function runReport(
   const pageRows = truncated ? filtered.slice(0, maxRows) : filtered
 
   const columns = resolveActiveColumns(definition, params)
-  const rows = pageRows.map((row) => buildRow(row))
+  const rows = pageRows.map((row) => buildRow(row, lineByAccountId))
   const footer = computeFooter(rows, columns)
   const meta = buildMeta({ scope, definition, params, rowCount: filtered.length, truncated })
 
-  // ت۴۹: تراز آزمایشی حالت تباهیدهٔ شکل گروه‌بندی‌شده است — یک گروه، key: null، بدون
-  // سربرگ/جمع‌میانی. گزارش‌های گروه‌بندی‌شدهٔ واقعی (دفتر کل، کارت ۳۲) این را با
-  // definition.grouping پر می‌کنند بدون اینکه این تابع دوباره نوشته شود.
-  const group: ReportGroup = { key: null, header: null, rows, subtotal: null }
+  // ت۴۹ (کارت ۳۶): تراز آزمایشی (grouping: null) همان یک گروه تباهیدهٔ همیشگی را
+  // می‌گیرد. دفتر کل/معین (grouping غیر null) واقعاً به‌ازای حساب گروه‌بندی می‌شوند —
+  // buildGroups تنها جایی است که این شاخه تصمیم گرفته می‌شود.
+  const groups = buildGroups(rows, definition.grouping, columns)
 
-  return { columns, groups: [group], footer, meta }
+  return { columns, groups, footer, meta }
 }

@@ -1,13 +1,12 @@
-// فاز ۲۴ گام ۳ / کارت ۳۲ — تعریف دفاتر قانونی: روزنامه، کل، معین (ت۴۸، ت۴۹، ت۵۱).
+// فاز ۲۴ گام ۳ / کارت ۳۲ (دفاتر) + کارت ۳۶ (گروه‌بندی واقعی + ستون تاریخ) — تعریف
+// دفاتر قانونی: روزنامه، کل، معین (ت۴۸، ت۴۹، ت۵۱).
 // spec: docs/bazaar/features/accounting-suite.md بخش ۴-۱ · بخش ۲-۲ · docs/bazaar/tasks/phase-24/STEP-3-PACK.md (ت۴۸، ت۴۹، ت۵۱)
 //
-// ت۴۸: سه گزارش جدا روی همان موتور (ت۳۵) بدون تغییر runner/renderer/api — این فایل
-// و datasets/journal-lines-detail.ts تمامِ هزینهٔ «گزارش دوم» را تشکیل می‌دهند.
+// ت۴۸: سه گزارش جدا روی همان موتور (ت۳۵) بدون تغییر renderer/api — این فایل و
+// datasets/journal-lines-detail.ts تمامِ هزینهٔ «گزارش دوم» را تشکیل می‌دهند.
 //
-// ت۴۹: موتور فعلاً یک گروه (degenerate) برمی‌گرداند — definition.grouping در runner.ts
-// هنوز پیاده‌سازی نشده (فقط comment وعده داده). نتیجه: کل/معین/تفصیلی به‌صورت فهرست
-// مسطح حساب‌ها نمایش می‌یابند، نه با سربرگ/جمع‌میانی به‌ازای حساب.
-// این یک نقص runner.ts (کارت ۲۶) است که گزارش شده.
+// ت۴۹: کارت ۳۶ definition.grouping را در runner.ts پیاده کرد — کل/معین اینجا واقعاً
+// به‌ازای حساب گروه‌بندی می‌شوند (سربرگ + جمع‌میانی)، نه فهرست مسطح.
 //
 // ت۵۱: صفحه فقط «ستونی» را وعده می‌دهد — نه فرم استاندارد ممیزی (گام آینده).
 // دفتر تفصیلی در اینجا سطح AccountLevel.TAFSILI است، نه تفصیلی شناور (گام ۵).
@@ -44,12 +43,12 @@ const COMMON_DATE_AND_STATUS = [
 // ─── دفتر روزنامه ────────────────────────────────────────────────────────────
 
 /**
- * دفتر روزنامه — ردیف‌به‌ردیف، dataset JOURNAL_LINES_DETAIL، یک گروه.
+ * دفتر روزنامه — ردیف‌به‌ردیف، dataset JOURNAL_LINES_DETAIL، بدون گروه‌بندی (فهرست
+ * زمانی، نه دسته‌بندی‌شده به‌ازای حساب).
  *
- * ⚠️ محدودیت ساختاری: RawAggregateRow دو فیلد متنی دارد (code, name). ستون‌های stub
- * (شمارهٔ سند · تاریخ · کد حساب · نام حساب · بدهکار · بستانکار) نیازمند ۴ فیلد متنی
- * جدا هستند. راه‌حل فعلی: code = شمارهٔ سند، name = «کد نام حساب» (ترکیب). تاریخ سند
- * در ستون جداگانه نیاز به تغییر types.ts دارد — گزارش‌شده.
+ * کارت ۳۶: شش ستون واقعی — شمارهٔ سند و تاریخ از RawAggregateRow.line، کد/نام حساب
+ * از خودِ code/name (دیگر ترکیب نیستند). دفتر روزنامهٔ بدون ستون تاریخ نبودش یک دفتر
+ * روزنامهٔ قانونی نیست؛ این کارت آن نقص را می‌بندد.
  */
 export const JOURNAL_BOOK_DEFINITION: ReportDefinitionShape = {
   key: 'JOURNAL_BOOK',
@@ -60,8 +59,10 @@ export const JOURNAL_BOOK_DEFINITION: ReportDefinitionShape = {
     ...COMMON_DATE_AND_STATUS,
   ],
   columns: [
-    { key: 'code', header: 'شمارهٔ سند', type: 'code' },
-    { key: 'name', header: 'کد و نام حساب', type: 'text' },
+    { key: 'documentNumber', header: 'شمارهٔ سند', type: 'code' },
+    { key: 'entryDate', header: 'تاریخ', type: 'text' },
+    { key: 'code', header: 'کد حساب', type: 'code' },
+    { key: 'name', header: 'نام حساب', type: 'text' },
     { key: 'turnoverDebit', header: 'بدهکار', type: 'amount', unit: 'ریال', align: 'end' },
     { key: 'turnoverCredit', header: 'بستانکار', type: 'amount', unit: 'ریال', align: 'end' },
   ],
@@ -74,10 +75,9 @@ export const JOURNAL_BOOK_DEFINITION: ReportDefinitionShape = {
 // ─── دفتر کل ─────────────────────────────────────────────────────────────────
 
 /**
- * دفتر کل — تجمیع بر مبنای سطح کدینگ، dataset JOURNAL_LINES (موجود، ت۴۸).
- *
- * ⚠️ runner.ts فعلاً یک گروه برمی‌گرداند — گروه‌بندی به‌ازای حساب (ت۴۹، هدف نهایی)
- * نیازمند پیاده‌سازی definition.grouping در runner.ts کارت ۲۶ است که گزارش شده.
+ * دفتر کل — تجمیع بر مبنای سطح کدینگ، dataset JOURNAL_LINES (موجود، ت۴۸)، واقعاً
+ * گروه‌بندی‌شده به‌ازای حساب (ت۴۹، کارت ۳۶): هر حساب یک گروه با سربرگ (کد/نام) و
+ * جمع‌میانی خودش می‌گیرد.
  */
 export const GENERAL_LEDGER_DEFINITION: ReportDefinitionShape = {
   key: 'GENERAL_LEDGER',
@@ -104,7 +104,7 @@ export const GENERAL_LEDGER_DEFINITION: ReportDefinitionShape = {
     { key: 'closingDebit', header: 'مانده بدهکار', type: 'amount', unit: 'ریال', align: 'end' },
     { key: 'closingCredit', header: 'مانده بستانکار', type: 'amount', unit: 'ریال', align: 'end' },
   ],
-  grouping: null,
+  grouping: { key: 'accountId' },
   sort: null,
   maxRows: 2000,
 }
@@ -140,7 +140,7 @@ export const SUBSIDIARY_LEDGER_DEFINITION: ReportDefinitionShape = {
     { key: 'closingDebit', header: 'مانده بدهکار', type: 'amount', unit: 'ریال', align: 'end' },
     { key: 'closingCredit', header: 'مانده بستانکار', type: 'amount', unit: 'ریال', align: 'end' },
   ],
-  grouping: null,
+  grouping: { key: 'accountId' },
   sort: null,
   maxRows: 2000,
 }

@@ -80,6 +80,21 @@ export interface ReportDefinitionShape {
 
 // ─── ورودی dataset: یک ردیف خام به‌ازای هر حساب سازمان ───────────────────────
 
+/**
+ * کارت ۳۶ (Finding ۲): فقط dataset های خطی (سند-محور، مثل JOURNAL_LINES_DETAIL) این
+ * را پر می‌کنند. نبودش یعنی ردیف حساب‌محور است — رفتار امروز، دست‌نخورده. هدف این شکل
+ * این است که code/name همچنان معنای «کد/نام حساب» را نگه دارند و مجبور نشوند شمارهٔ
+ * سند یا تاریخ را قورت بدهند (که راه‌حل کارت ۳۲ بود و همان دفتر روزنامهٔ بدون ستون
+ * تاریخ را نتیجه داد).
+ */
+export interface RawAggregateRowLine {
+  documentNumber: string
+  /** شیء Date واقعی — تبدیل به جلالی روی همین مقدار در runner.ts انجام می‌شود، نه
+   *  یک رشتهٔ از پیش‌فرمت‌شده، تا هیچ dataset ای مجبور به import کردن @atlas/persian-date نباشد. */
+  entryDate: Date
+  description: string
+}
+
 export interface RawAggregateRow {
   accountId: string
   code: string
@@ -93,6 +108,8 @@ export interface RawAggregateRow {
   /** گردش طی بازهٔ dateFrom..dateTo. bigint، ریال. */
   turnoverDebit: bigint
   turnoverCredit: bigint
+  /** فقط dataset های خطی — بند «Finding ۲» بالا را ببین. */
+  line?: RawAggregateRowLine
 }
 
 /**
