@@ -52,6 +52,16 @@ sit directly inside it. So it is `$SNAP/app/**`, **not** `$SNAP/frontend/app/**`
 card 1's `test:` block writes the latter because its `$SNAP` was the parent dir.
 Verified: `find <path>/app -name page.tsx | wc -l` → 105.
 
+🔴 **This path dies with the session that made it.** It is a per-session scratchpad
+directory (`.../30abedec-.../scratchpad/`), not durable storage. Every recorded command
+in this phase's audit docs reads from it, and several extract it back out of this very
+section — so months from now they resolve to a path that no longer exists and return
+nothing, which looks identical to "found nothing."
+
+**A1, and anyone re-running an A0 command: rebuild the snapshot first** with the
+`git archive` recipe in §Execution above against `BASELINE=dcbf78c`, then substitute
+your own path here. The archive recipe is the durable artifact; this path is not.
+
 ## Finding: the 261-file diff is the i18n migration, and nothing else
 
 `9b729c0..dcbf78c -- frontend/` is **not** empty: 261 files changed, 7338 insertions(+),
