@@ -135,9 +135,29 @@ SELECT status, count(*) FROM subscriptions GROUP BY status;
 - **بخش `/welcome`: فقط از روی کد تأیید شد، نه زنده.** طبق کد، `/welcome` فقط وقتی
   interpose می‌کند که کاربر لاگین باشد **و** `workspaces.length === 0` **و**
   `!user.onboarding_completed_at`. کاربر تستی که با آن لاگین کردم
-  (`989391183837`) مستقیم به `/dashboard` رسید (نه `/welcome`) — یعنی یا workspace دارد
-  یا onboarding را تمام کرده؛ کدام‌یک بود، به‌خاطر توقف بودجه، با `psql` تأیید نشد.
-  حالت «کاربر لاگین، صفر workspace، onboarding ناتمام» زنده دیده نشد.
+  (`989391183837`) مستقیم به `/dashboard` رسید (نه `/welcome`).
+
+  ✅ **کدام‌یک بود، حالا جواب دارد** — `SHB-M4` در ممیزی کارت ۷ب با `psql` سنجید
+  (دو شرط را جدا، چون مشاهدهٔ #۵ یکی‌شان را لازم داشت):
+
+  ```bash
+  docker exec shaback_db psql -U shaback_user -d shaback_db \
+    -c "SELECT id, onboarding_completed_at FROM users WHERE phone='989391183837';"
+  # e11825fe-1350-4a0f-83f0-d101c7de1a3b | 2026-07-13 01:04:31.471794+00
+  docker exec shaback_db psql -U shaback_user -d shaback_db \
+    -c "SELECT count(*) FROM workspace_members WHERE user_id='e11825fe-1350-4a0f-83f0-d101c7de1a3b';"
+  # 0
+  ```
+
+  یعنی **صفر workspace دارد ولی `onboarding_completed_at` ست است** — پس شرط سوم
+  (`!user.onboarding_completed_at`) نقض می‌شود و `/welcome` interpose نمی‌کند. این با
+  خواندن کد سازگار است و دو مشاهدهٔ این سند با هم نمی‌جنگند: همین صفر بودن
+  workspace است که در مشاهدهٔ #۵ باعث می‌شود جست‌وجو هیچ درخواستی نفرستد.
+
+  ⚠️ **و نتیجه‌اش برای A3 تا A6:** حالت «لاگین، صفر workspace، onboarding ناتمام» با
+  **هیچ کاربر موجودی در dev قابل مشاهده نیست** — تنها کاربر بدون رمز همین است و
+  `onboarding_completed_at` دارد. دیدن زندهٔ `/welcome` یک کاربر تازه می‌خواهد، که
+  ساختنش کار این فاز نبود.
 
 ## ۵. دیالوگ جست‌وجوی سراسری
 
