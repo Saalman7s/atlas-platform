@@ -54,7 +54,7 @@ const COMMON_DATE_AND_STATUS = [
 export const JOURNAL_BOOK_DEFINITION: ReportDefinitionShape = {
   key: 'JOURNAL_BOOK',
   title: 'دفتر روزنامه',
-  description: 'ردیف‌های سند به ترتیب تاریخ — ستونی. خروجی چاپی مطابق فرم استاندارد ممیزی در گام آینده.',
+  description: 'ردیف‌های سند به ترتیب تاریخ — خروجی ستونی.',
   dataset: 'JOURNAL_LINES_DETAIL',
   parameters: [
     ...COMMON_DATE_AND_STATUS,
@@ -82,7 +82,7 @@ export const JOURNAL_BOOK_DEFINITION: ReportDefinitionShape = {
 export const GENERAL_LEDGER_DEFINITION: ReportDefinitionShape = {
   key: 'GENERAL_LEDGER',
   title: 'دفتر کل',
-  description: 'گردش و مانده حساب‌های کل در بازه — ستونی. خروجی چاپی مطابق فرم استاندارد ممیزی در گام آینده.',
+  description: 'گردش و مانده حساب‌های کل در بازه — خروجی ستونی.',
   dataset: 'JOURNAL_LINES',
   parameters: [
     {
@@ -118,7 +118,7 @@ export const GENERAL_LEDGER_DEFINITION: ReportDefinitionShape = {
 export const SUBSIDIARY_LEDGER_DEFINITION: ReportDefinitionShape = {
   key: 'SUBSIDIARY_LEDGER',
   title: 'دفتر معین',
-  description: 'گردش و مانده حساب‌های معین در بازه — ستونی. دفتر تفصیلی: همین گزارش با سطح تفصیلی.',
+  description: 'گردش و مانده حساب‌ها در بازه — خروجی ستونی. دفتر تفصیلی: همین گزارش با سطح تفصیلی.',
   dataset: 'JOURNAL_LINES',
   parameters: [
     {
