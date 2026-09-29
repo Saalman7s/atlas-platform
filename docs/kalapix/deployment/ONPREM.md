@@ -464,7 +464,7 @@ VM `forge` `/` دارای **۹۵٪** استفاده است (۸ گیگ فقط آ�
 
 دو cron بالا این اسکریپت را با پارامتر مختلف صدا می‌زنند:
 - LXC 201: `docker-compose.etebar-onprem.yml` ← `atlas-postgres-prod` و دو دیتابیس
-- `forge`: postgres خودِ VM، کاربر `atlas` (PostgreSQL کنار توی `/data/kalapix` مستقل)
+- `forge`: postgres خودِ VM، کاربر `kalapix` (PostgreSQL کنار توی `/data/kalapix` مستقل)
 
 **این بخش فقط سرنام است — دیف و تأیید کامل اسکریپت بخش «بکاپ شبانه» بالاتر می‌آید.**
 
