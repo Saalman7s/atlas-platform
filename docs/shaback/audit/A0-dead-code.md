@@ -1644,4 +1644,68 @@ live, listed dependency). All 5 are genuinely unused, not just unimported.
 
 ## مشکوک
 
-pending
+Nothing in this list is a deletion candidate. Each entry needs a human (A1) decision
+knip's static analysis cannot make on its own.
+
+### Sentry — survives-the-move question, not a dead-code question
+
+`@sentry/nextjs` (`package.json:30`, `"10.50.0"`) plus the three root config files
+`sentry.client.config.ts`, `sentry.server.config.ts`, `sentry.edge.config.ts` exist
+only in shaback. **knip did not flag any of the four** — not as an unused
+dependency, not as unused files (`grep -i sentry` over the full knip report:
+0 hits). That is expected: Next.js's Sentry integration wires these config files in
+by filename convention outside the normal import graph, so knip's Next.js plugin
+correctly treats them as used entry points regardless of whether Sentry is
+configured with a real DSN. Whether Sentry survives the move to atlas-platform (own
+project, shared with an existing atlas Sentry org, or dropped) is A1's call, not a
+deletion this card can make.
+
+### Unlisted dependencies (4) — used but missing from `package.json`
+
+knip's `Unlisted dependencies` section, separate from and opposite to the "unused"
+lists above: these 4 packages are imported in source but **not declared** in
+`package.json` at all (`grep -n "next-auth\|postcss-load-config\|typescript-eslint"
+package.json` → no matches for any of the four). They currently resolve only
+because something else in the dependency tree happens to hoist them into
+`node_modules` — one lockfile change away from a broken build.
+
+| Name | Referenced from | Note |
+|---|---|---|
+| `next-auth` | `types/next-auth.d.ts:1` | see below — the file itself is *not* dead |
+| `postcss-load-config` | `postcss.config.mjs:1` | type-only import (`@type {import('postcss-load-config').Config}`) |
+| `@typescript-eslint/eslint-plugin` | `eslint.config.mjs:2` | actively used, see list 2's devDependency note |
+| `@typescript-eslint/parser` | `eslint.config.mjs:1` | actively used, same file |
+
+A1 should add all 4 as explicit dependencies (dev or prod as appropriate), not
+remove anything.
+
+### `types/next-auth.d.ts` — ت۷ name, knip did not flag it
+
+Not in the فایل‌های بی‌مصرف list. knip's Next.js/TypeScript plugin treats `.d.ts`
+ambient module-augmentation files as project entry points — they are never reached
+via an import edge (nothing ever writes `import '...next-auth.d.ts'`), so knip
+never traces them as "used", but it also never lists them as "unused files": they're
+outside the file-usage graph entirely, by design (TypeScript picks them up from
+`tsconfig.json`'s `include: ["**/*.ts"]` regardless of imports). The only thing knip
+noticed about it is the unlisted `next-auth` dependency above — the file's *content*
+is fine, the *dependency it augments* is what's missing from `package.json`.
+
+### `partials/*` — ت۷ name, confirmed widespread
+
+67 of the 160 files in فایل‌های بی‌مصرف (42%) live under a `partials/` directory
+(`app/components/partials/**` or `components/partials/**`) —
+`grep -c "partials/" unused-files.txt` → `67`. This matches the suspicion in
+`PLAN.md` §۵ ت۷: the Metronic-vendored `partials/` tree was copied wholesale and
+only a fraction ended up wired into shaback's actual routes. All 67 are already
+individually grep-verified above; nothing further to add here beyond the count —
+listed as مشکوک only in the sense that the *pattern* (not any individual file) is
+worth A1 knowing about before it deletes a directory at a time.
+
+### The four ت۷ names — where each landed
+
+| Name | Where |
+|---|---|
+| `lib/db.ts` | فایل‌های بی‌مصرف, entry #160 (see above) — no external references, only a stale comment inside it noting "Prisma has been removed from this project" |
+| `types/next-auth.d.ts` | not flagged by knip as an unused file (see مشکوک above); its dependency `next-auth` is in the Unlisted-dependencies note above |
+| `partials/*` | 67 entries across فایل‌های بی‌مصرف (see مشکوک above for the count) |
+| `next-i18next` / `@faker-js/faker` / `react-wrap-balancer` / `react-aspect-ratio` | all 4 in dependencyهای بی‌مصرف → dependencies (28), each with "none found" — no source file references any of them at all, dead or alive |
