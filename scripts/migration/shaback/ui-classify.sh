@@ -17,3 +17,12 @@ for f in $(cd "$S" && find . -maxdepth 1 -type f \( -name '*.tsx' -o -name '*.ts
   vm="-"; [ "$v" != "__MISSING__" ] && { [ "$s" = "$v" ] && vm="shaback=vendor"; [ "$c" = "$v" ] && vm="${vm/-/}core=vendor"; [ "$vm" = "-" ] && vm="neither"; }
   printf "| %s | %s | %s |\n" "$f" "$cls" "$vm"
 done
+# Top-level directories (e.g. a multi-file sub-component) are real entries in
+# <shaback_ui_dir> too — `ls | wc -l` counts them, so a classification table that
+# silently skips them under-reports what's actually there. They are never
+# file-for-file comparable, so they only get an existence check, not a content diff.
+for d in $(cd "$S" && find . -maxdepth 1 -mindepth 1 -type d | sed 's|^\./||' | sort); do
+  n=$(find "$S/$d" -type f | wc -l | tr -d ' ')
+  cls="shaback-only"; [ -d "$C/$d" ] && cls="in-core-too"; [ -d "$V/$d" ] && cls="${cls}+in-vendor-too"
+  printf "| %s/ (dir, %s files) | %s | - |\n" "$d" "$n" "$cls"
+done
