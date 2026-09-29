@@ -28,7 +28,7 @@
 | [`DOMAIN_LIST_PILOT_REPORT.md`](./DOMAIN_LIST_PILOT_REPORT.md) | پایلوت «فهرست دامنه به‌جای جست‌وجو»: رجیستری ۹→۱۱۳ ردیف، نرخ برخورد ۳۰٪ روی ۱۰۰ بارکد بدون هیچ جست‌وجویی |
 | [`CATEGORIZATION_PLAN.md`](./CATEGORIZATION_PLAN.md) | پلن ادامه‌ی دسته‌بندی محصولات — روی اطلس، بعد از حذف کالاپیکس پایتون |
 | [`deployment/ONPREM.md`](./deployment/ONPREM.md) | دیپلوی روی سرور on-prem تعاونی — سرویس‌ها، پورت‌ها، قیدهای امنیتی |
-| [`deployment/PROD_VERIFY_FORGE.md`](./deployment/PROD_VERIFY_FORGE.md) | راستی‌آزمایی پروداکشن روی forge — توپولوژی، ۱۱ سنجهٔ اندازه‌گیری‌شده، تنگناهایی که خود راستی‌آزمایی کشف کرد |
+| [`deployment/PROD_VERIFY_FORGE.md`](./deployment/PROD_VERIFY_FORGE.md) | راستی‌آزمایی پروداکشن روی forge — توپولوژی، سنجه‌های اندازه‌گیری‌شده، تنگناهایی که خود راستی‌آزمایی کشف کرد |
 | [`PHASE0_PROMPT.md`](./PHASE0_PROMPT.md) | پرامپت راه‌اندازی فاز ۰ (مرجع) |
 | [`PRODUCT_SEO_BACKLOG.md`](./PRODUCT_SEO_BACKLOG.md) | بک‌لاگ فیچر جدید: نام‌گذاری یکدست/دسته‌بندی/سئو/ویژگی فیلترپذیر (مشخصات پیشنهادی، بدون کد) |
 
