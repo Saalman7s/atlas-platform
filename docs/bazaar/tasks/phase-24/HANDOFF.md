@@ -1,6 +1,6 @@
 # HANDOFF — bazaar / phase 24 (step 3, waves 1–7 complete)
 
-> Written by manager session `BZR-M10` (`f74ec05d`) on 1405/07/13, at **21% context** (208k of 1M).
+> Written by manager session `BZR-M10` (`f74ec05d`) on 1405/07/07, at **21% context** (208k of 1M).
 > Predecessor handoff: `BZR-M9`'s, in git history (`0f41a3aa`).
 > Next session: **`BZR-M11`** (confirmed — `./scripts/ops/ledger.sh next-code bazaar` returns it,
 > because `BZR-M10`'s own row is already recorded, not left as a note for you).
@@ -42,7 +42,7 @@ Step 2's cards 12–22 are all ✅.
 | 30 | ✅ | `impl-feature` | `984d09d4` | wave 5, `BZR-M9`. Trial balance is real |
 | 32 | ✅ | `impl-feature` | `e00f23e9` · `29f2e5ef` · `e10fa1bb` · `1cb8e0a6` | wave 6, `BZR-M9`. The دفاتر. Its two findings became card 36 |
 | 36 | ✅ | `impl-build` | `5744ad17` · `44de5803` | **wave 7, `BZR-M10`.** ت۴۹ whole. 5 files, verified; `rollup.ts` untouched |
-| 35 | ⬜ **ready — dispatch this first** | `impl-build` | none | **UNBLOCKED.** س۵ answered 1405/07/13; the card's step-1 stop condition is released **in the card** |
+| 35 | ⬜ **ready — dispatch this first** | `impl-build` | none | **UNBLOCKED.** س۵ answered 1405/07/07; the card's step-1 stop condition is released **in the card** |
 | 31 | ⬜ not started | `impl-verify` | none | wave 8, last card of the step. Runs **after** 35 |
 
 **Nothing is in flight.** Card 36's worker completed and committed; I verified its output and then
@@ -107,7 +107,7 @@ repeat — were wrong. Full detail in [`STEP-3-PACK.md`](./STEP-3-PACK.md) «Fix
 
 **None blocking. س۵ is closed.**
 
-- **س۵ — ✅ CLOSED** by Saeed, 1405/07/13: **`nexus` stays, and the npm registry is that same mirror.**
+- **س۵ — ✅ CLOSED** by Saeed, 1405/07/07: **`nexus` stays, and the npm registry is that same mirror.**
   The repo `.npmrc` and `docker/.npmrc` already encode exactly that, so the answer needed **no file
   change** — it released a blocker rather than creating work. `~/.npmrc` pointing at
   `registry.npmjs.org` is a **host-level leftover outside this repository**, explicitly not this
@@ -127,7 +127,7 @@ repeat — were wrong. Full detail in [`STEP-3-PACK.md`](./STEP-3-PACK.md) «Fix
 - **س۴ — CLOSED** by the manager: a maturity-ledger row for reporting, **yes, but at retro.**
   `ledger.sh best reports` still returns `unknown`; **`bazaar/accounting-reports` has no module row at
   all yet**, and `MATURITY_LEDGER.md` §4 says the manager who saw the cards writes it — so it is yours
-  or a successor's, not an ops session's. The ledger-build session asked me to write it on 1405/07/13
+  or a successor's, not an ops session's. The ledger-build session asked me to write it on 1405/07/07
   and I declined **for a reason, not from reluctance**: card 31 is the step's own verification card and
   it has not run, so writing the row now claims a level nothing has substantiated. 🔴 **Write it at the
   retro, after card 31 closes**, and the honest level is **L2 / local** — same as
@@ -185,7 +185,7 @@ resolve, a `doc:` path must exist, and multi-token evidence like `commit:a,doc:b
 token** — so a row that used to be accepted can now be **rejected** until every reference is correct.
 `best`/`show` also print `why` now (`058806d7`). Budget for one retry on your handoff's ledger row, and
 check the sha and path you cite before running it.
-⚠️ That session also ran `git checkout -- docs/core/ops/ledger/modules.jsonl` on 1405/07/13 and
+⚠️ That session also ran `git checkout -- docs/core/ops/ledger/modules.jsonl` on 1405/07/07 and
 discarded ~13 uncommitted rows belonging to `CORE-M2`. **Nothing of this phase's was lost** — I checked;
 my only ledger write was the committed session row. Recorded because it is the second concurrent-session
 collision in this checkout in one day (see trap 7).
