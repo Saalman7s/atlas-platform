@@ -60,6 +60,13 @@
       "runtimeArgs": ["--filter", "@atlas/bazaar", "dev"],
       "port": 3007,
       "autoPort": true
+    },
+    {
+      "name": "shaback",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@atlas/shaback", "dev"],
+      "port": 3015,
+      "autoPort": true
     }
   ]
 }
