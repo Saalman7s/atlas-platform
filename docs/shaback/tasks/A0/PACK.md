@@ -67,7 +67,7 @@ git -C /home/saeed/projects/shaback diff --shortstat dcbf78c..a0be821 -- fronten
 | [۲](./cards/02.md) | `docs/shaback/audit/A0-ui-classes.md` · `scripts/migration/shaback/ui-classify.sh` | `impl-build` | ۲ | ⬜ | |
 | [۳](./cards/03.md) | `docs/shaback/audit/A0-dead-code.md` | `impl-build` | ۲ | ⬜ | |
 | [۴](./cards/04.md) | `docs/shaback/audit/A0-env.md` | `impl-chore` | ۲ | ⬜ | |
-| [۵](./cards/05.md) | `docs/shaback/audit/A0-i18n.md` | `impl-build` | ۲ | ⬜ | |
+| [۵](./cards/05.md) | `docs/shaback/audit/A0-i18n.md` | `impl-build` | ۲ | ✅ | `d454fbbb` |
 | [۶](./cards/06.md) | `docs/shaback/audit/A0-placeholders.md` · **ستون A0** در `docs/shaback/COVERAGE.md` | `impl-build` | ۲ | ⬜ | |
 | [۷](./cards/07.md) | `docs/shaback/audit/A0-live.md` | `impl-build` | ۳ | ⬜ | |
 
