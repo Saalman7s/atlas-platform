@@ -15,7 +15,9 @@
 | ۲ | `modules.jsonl` · `taxonomy.txt` — سوییپ شاهد | impl-architect | ◐ فقط `core` و `bazaar`؛ ده اپ مانده → [کارت ۵](./cards/05.md) | |
 | ۳ | `.claude/commands/impl-retro.md` · `IMPLEMENTATION_MANAGEMENT.md` · `MATURITY_LEDGER.md` · `docs/core/INDEX.md` | مدیر | ✅ | 43aaf118 |
 | ۴ | `.claude/commands/impl-manager-chip.md` | مدیر | ✅ | daa5d2a2 |
-| ۵ | `modules.jsonl` · `taxonomy.txt` — ده اپ باقی‌مانده | impl-architect | ⬜ | |
+| ۵ | `modules.jsonl` · `taxonomy.txt` — ده اپ باقی‌مانده | impl-architect | ✅ | f7748977 |
+| [۶](./cards/06.md) | `scripts/ops/ledger.sh` — `best`/`show` باید `why` را نشان بدهند؛ `add` باید شاهد را راستی‌آزمایی کند | impl-build | ✅ | 058806d7 |
+| [۷](./cards/07.md) | `modules.jsonl` — چهار ردیف هستهٔ L4 بدون تست، با خوانش نردبانی §۲ | impl-architect | 🔄 | |
 
 **دفتر از ۱۴۰۵/۰۷/۰۳ زنده است.** تا ۱۴۰۵/۰۷/۰۸، سیزده ردیف نشست (`BZR-M1`…`BZR-M9`،
 `KPX-M3`، `CORE-M1`) و نوزده ردیف ماژول از نشست‌های واقعی ثبت شده — یعنی `add-session`،
