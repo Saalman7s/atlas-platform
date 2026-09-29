@@ -44,6 +44,13 @@ async function resolveDefaultDataset(datasetKey: string): Promise<DatasetFn> {
       const mod = await import('./datasets/journal-lines')
       return mod.journalLinesDataset
     }
+    // کارت ۳۲: dataset ردیف‌به‌ردیف برای دفتر روزنامه — ثبت‌شده اینجا طبق انتظار کامنت
+    // بالا («گزارش‌های کارت ۳۲ این را پر می‌کنند»). اضافهٔ یک case به switch، نه
+    // بازنویسی منطق — ساختار datasetFn و runReport دست‌نخورده می‌ماند.
+    case 'JOURNAL_LINES_DETAIL': {
+      const mod = await import('./datasets/journal-lines-detail')
+      return mod.journalLinesDetailDataset
+    }
     default:
       throw new ReportParamsError(`dataset ناشناخته: «${datasetKey}»`)
   }
