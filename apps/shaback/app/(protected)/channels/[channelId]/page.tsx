@@ -11,7 +11,7 @@ import {
   ToolbarDescription,
   ToolbarHeading,
   ToolbarPageTitle,
-} from '@/partials/common/toolbar';
+} from '@/app/components/partials/common/toolbar';
 import { useWorkspaceStore } from '@/store/workspaceStore';
 import type { Channel, PostDetailResponse } from '@/types';
 import {

@@ -8,7 +8,7 @@ import {
   ToolbarDescription,
   ToolbarHeading,
   ToolbarPageTitle,
-} from '@/partials/common/toolbar';
+} from '@/app/components/partials/common/toolbar';
 import { History, ReceiptText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 

@@ -1,7 +1,7 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/account/security/security-log/content.tsx
 'use client';
 
-import { Help } from '@/partials/common/help';
+import { Help } from '@/app/components/partials/common/help';
 import { SecurityLog } from './components';
 
 export function AccountSecurityLogContent() {

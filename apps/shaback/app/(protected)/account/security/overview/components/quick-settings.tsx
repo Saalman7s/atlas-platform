@@ -3,7 +3,7 @@
 import { ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
-import { HexagonBadge } from '@/partials/common/hexagon-badge';
+import { HexagonBadge } from '@/app/components/partials/common/hexagon-badge';
 import { LogOut, LucideIcon, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';

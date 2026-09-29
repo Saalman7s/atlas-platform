@@ -3,7 +3,7 @@
 import { useEffect, useState, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
-import { DropdownMenu2 } from '@/partials/dropdown-menu/dropdown-menu-2';
+import { DropdownMenu2 } from '@/app/components/partials/dropdown-menu/dropdown-menu-2';
 import { EllipsisVertical, LogOut, Monitor, Laptop, Smartphone, Tablet } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
 import { Button } from '@/components/ui/button';

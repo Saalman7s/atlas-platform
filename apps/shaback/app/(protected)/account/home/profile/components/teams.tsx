@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EllipsisVertical, LayoutList, PlusCircle, Users } from 'lucide-react';
-import { AvatarGroup } from '@/partials/common/avatar-group';
+import { AvatarGroup } from '@/app/components/partials/common/avatar-group';
 import { Button } from '@/components/ui/button';
 import {
   Card,

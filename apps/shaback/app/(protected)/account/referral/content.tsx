@@ -3,11 +3,11 @@
 
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Engage } from '@/partials/common/engage';
+import { Engage } from '@/app/components/partials/common/engage';
 import {
   HighlightedPosts,
   HighlightedPostsItems,
-} from '@/partials/common/highlighted-posts';
+} from '@/app/components/partials/common/highlighted-posts';
 import { Users, Gift, TrendingUp } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
 import { useSupport } from '@/lib/hooks/use-support';

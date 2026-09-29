@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { api } from '@/lib/axios';
 import { useAccessStore } from '@/store/accessStore';
-import { UserHero } from '@/partials/common/user-hero';
+import { UserHero } from '@/app/components/partials/common/user-hero';
 import { UserAvatar } from '@/components/common/user-avatar';
 import { Container } from '@/components/common/container';
 import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert';

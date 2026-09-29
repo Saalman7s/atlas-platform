@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { HexagonBadge } from '@/partials/common/hexagon-badge';
+import { HexagonBadge } from '@/app/components/partials/common/hexagon-badge';
 import { CalendarClock, RefreshCw, ScrollText, TrendingUp } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
 import { Button } from '@/components/ui/button';

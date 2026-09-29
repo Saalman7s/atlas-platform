@@ -2,7 +2,7 @@
 
 import { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CardNotification } from '@/partials/cards';
+import { CardNotification } from '@/app/components/partials/cards';
 import { LucideIcon, MessageSquare, Send, Phone, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';

@@ -1,9 +1,9 @@
 'use client';
 
 import { useTranslation } from 'react-i18next';
-import { HexagonBadge } from '@/partials/common/hexagon-badge';
+import { HexagonBadge } from '@/app/components/partials/common/hexagon-badge';
 import { ComingSoonOverlay } from '@/components/common/coming-soon-overlay';
-import { DropdownMenu2 } from '@/partials/dropdown-menu/dropdown-menu-2';
+import { DropdownMenu2 } from '@/app/components/partials/dropdown-menu/dropdown-menu-2';
 import {
   CircleAlert,
   MessagesSquare,

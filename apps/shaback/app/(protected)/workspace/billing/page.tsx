@@ -12,7 +12,7 @@ import {
   ToolbarDescription,
   ToolbarHeading,
   ToolbarPageTitle,
-} from '@/partials/common/toolbar';
+} from '@/app/components/partials/common/toolbar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function WorkspaceBillingPage() {

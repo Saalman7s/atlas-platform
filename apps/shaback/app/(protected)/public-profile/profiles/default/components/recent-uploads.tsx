@@ -2,8 +2,8 @@
 
 import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
-import { DropdownMenu4 } from '@/partials/dropdown-menu/dropdown-menu-4';
-import { DropdownMenu7 } from '@/partials/dropdown-menu/dropdown-menu-7';
+import { DropdownMenu4 } from '@/app/components/partials/dropdown-menu/dropdown-menu-4';
+import { DropdownMenu7 } from '@/app/components/partials/dropdown-menu/dropdown-menu-7';
 import { EllipsisVertical } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
 import { Button } from '@/components/ui/button';

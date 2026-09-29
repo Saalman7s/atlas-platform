@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { LayoutGrid, List } from 'lucide-react';
-import { CardProjectExtended, CardProjectExtendedRow } from '@/partials/cards';
+import { CardProjectExtended, CardProjectExtendedRow } from '@/app/components/partials/cards';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { TeamsEmptyState } from '../empty-state';
 import { TeamActionsMenu } from './team-actions-menu';

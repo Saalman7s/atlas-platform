@@ -11,7 +11,7 @@ import {
   CheckCircle,
   TrendingUp,
 } from 'lucide-react';
-import { CardNotification } from '@/partials/cards';
+import { CardNotification } from '@/app/components/partials/cards';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';

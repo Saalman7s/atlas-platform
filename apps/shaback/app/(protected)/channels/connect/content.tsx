@@ -2,7 +2,7 @@
 
 import { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CardIntegration } from '@/partials/cards';
+import { CardIntegration } from '@/app/components/partials/cards';
 import { Switch } from '@/components/ui/switch';
 
 interface IIntegrationsItem {

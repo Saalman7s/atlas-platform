@@ -13,7 +13,7 @@ import {
   ToolbarDescription,
   ToolbarHeading,
   ToolbarPageTitle,
-} from '@/partials/common/toolbar';
+} from '@/app/components/partials/common/toolbar';
 import { Button } from '@/components/ui/button';
 import { Plus } from 'lucide-react';
 import { WorkspacePageNavbar } from '@/app/(protected)/workspace/page-navbar';

@@ -10,7 +10,7 @@ import {
   ToolbarDescription,
   ToolbarHeading,
   ToolbarPageTitle,
-} from '@/partials/common/toolbar';
+} from '@/app/components/partials/common/toolbar';
 import { ChannelsContent } from '../content';
 import type { ChannelPlatform } from '@/types';
 import { getPlatformLabels } from '../content';

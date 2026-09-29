@@ -1,6 +1,6 @@
 'use client';
 
-import { Help } from '@/partials/common/help';
+import { Help } from '@/app/components/partials/common/help';
 import { Device } from './components';
 
 export function AccountDeviceManagementContent() {

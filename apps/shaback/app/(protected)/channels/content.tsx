@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslation } from 'react-i18next';
-import { CardAddNewRow } from '@/partials/cards';
+import { CardAddNewRow } from '@/app/components/partials/cards';
 import type { ChannelPlatform } from '@/types';
 import { useChannelsContent } from './components/use-channels-content';
 import {

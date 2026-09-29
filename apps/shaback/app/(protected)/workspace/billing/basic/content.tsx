@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import {
   HighlightedPosts,
   HighlightedPostsItems,
-} from '@/partials/common/highlighted-posts';
+} from '@/app/components/partials/common/highlighted-posts';
 import { BadgePercent, CheckCircle2, Package2, ReceiptText } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import {

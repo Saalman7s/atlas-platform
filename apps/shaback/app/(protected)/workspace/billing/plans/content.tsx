@@ -1,7 +1,7 @@
 'use client';
 
-import { Faq } from '@/partials/common/faq';
-import { Help } from '@/partials/common/help';
+import { Faq } from '@/app/components/partials/common/faq';
+import { Help } from '@/app/components/partials/common/help';
 import { BillingDataProvider } from '@/app/(protected)/workspace/billing/shared/billing-context';
 import { Plans } from './components';
 

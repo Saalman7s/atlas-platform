@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
-import type { Avatar } from '@/partials/common/avatar-group';
-import { AvatarGroup } from '@/partials/common/avatar-group';
+import type { Avatar } from '@/app/components/partials/common/avatar-group';
+import { AvatarGroup } from '@/app/components/partials/common/avatar-group';
 import type { WorkspaceMember } from '@/types';
 import { api } from '@/lib/axios';
 import { toAbsoluteUrl } from '@/lib/helpers';

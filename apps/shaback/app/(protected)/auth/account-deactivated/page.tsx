@@ -7,8 +7,8 @@ import {
   ToolbarDescription,
   ToolbarHeading,
   ToolbarPageTitle,
-} from '@/partials/common/toolbar';
-import { AccountDeactivatedDialog } from '@/partials/dialogs/account-deactivated-dialog';
+} from '@/app/components/partials/common/toolbar';
+import { AccountDeactivatedDialog } from '@/app/components/partials/dialogs/account-deactivated-dialog';
 import { Container } from '@/components/common/container';
 
 export default function AuthAccountDeactivatedPage() {
