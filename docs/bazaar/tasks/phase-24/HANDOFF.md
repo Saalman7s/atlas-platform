@@ -125,9 +125,15 @@ repeat — were wrong. Full detail in [`STEP-3-PACK.md`](./STEP-3-PACK.md) «Fix
   right instinct — but **no live run has yet exported a multi-row group.** Card 31 should say so
   plainly rather than claiming more.
 - **س۴ — CLOSED** by the manager: a maturity-ledger row for reporting, **yes, but at retro.**
-  `ledger.sh best reports` still returns `unknown`; `bazaar/accounting-reports` stays **L2 / local**
-  until phase 25's Playwright card. ⚠️ Note a concurrent `CORE-M2` session is actively re-layering core
-  rows in `docs/core/ops/ledger/modules.jsonl` — **do not commit that file**, it is theirs.
+  `ledger.sh best reports` still returns `unknown`; **`bazaar/accounting-reports` has no module row at
+  all yet**, and `MATURITY_LEDGER.md` §4 says the manager who saw the cards writes it — so it is yours
+  or a successor's, not an ops session's. The ledger-build session asked me to write it on 1405/07/13
+  and I declined **for a reason, not from reluctance**: card 31 is the step's own verification card and
+  it has not run, so writing the row now claims a level nothing has substantiated. 🔴 **Write it at the
+  retro, after card 31 closes**, and the honest level is **L2 / local** — same as
+  `bazaar/accounting-ledger` — until phase 25's Playwright card.
+  ⚠️ A concurrent `CORE-M2` session is actively re-layering core rows in
+  `docs/core/ops/ledger/modules.jsonl` — **do not commit that file**, it is theirs.
 
 ## Traps found this session
 
@@ -167,11 +173,22 @@ with `BZR-M9`'s traps 2 and 3, which are still unpromoted.
 
 ## Tools and scripts created or changed this session
 
-**None created or changed.** Used: `./scripts/ops/preflight.sh` (wave 7: 9 of 9 real checks passed, one
-false failure of my own making, one real card defect found beyond it), `./scripts/ops/ledger.sh`
-(recorded `BZR-M10`; `next-code bazaar` now returns `BZR-M11`),
+**None created or changed by me.** Used: `./scripts/ops/preflight.sh` (wave 7: 9 of 9 real checks
+passed, one false failure of my own making, one real card defect found beyond it),
+`./scripts/ops/ledger.sh` (recorded `BZR-M10`; `next-code bazaar` now returns `BZR-M11`),
 `./scripts/ops/session-report.sh --self`. Docs changed outside this phase: **none** — the one ledger
 commit is the session row.
+
+🔴 **`ledger.sh` changed under me, and it will affect your own `add-session` call.** The ledger-build
+session reports that `add` now **validates evidence for real** (`52f6ffca`): a `commit:` sha must
+resolve, a `doc:` path must exist, and multi-token evidence like `commit:a,doc:b` is validated **per
+token** — so a row that used to be accepted can now be **rejected** until every reference is correct.
+`best`/`show` also print `why` now (`058806d7`). Budget for one retry on your handoff's ledger row, and
+check the sha and path you cite before running it.
+⚠️ That session also ran `git checkout -- docs/core/ops/ledger/modules.jsonl` on 1405/07/13 and
+discarded ~13 uncommitted rows belonging to `CORE-M2`. **Nothing of this phase's was lost** — I checked;
+my only ledger write was the committed session row. Recorded because it is the second concurrent-session
+collision in this checkout in one day (see trap 7).
 
 ## Do this first
 
