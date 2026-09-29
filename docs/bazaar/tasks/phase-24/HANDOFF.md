@@ -40,7 +40,7 @@ Step 2's cards 12–22 are all ✅.
 | 28 | ✅ | `impl-feature` | `32819ee1` · `af032fb1` · `44b4b8d2` | wave 4, `BZR-M8`. ⚠️ four rows deferred to card 31 |
 | 29 | ✅ | `impl-build` | `eb2e5318` | wave 4, `BZR-M8`. The export endpoint |
 | 30 | ✅ | `impl-feature` | `984d09d4` | **wave 5, `BZR-M9`.** Trial balance is real. 3 files, verified |
-| 35 | ⛔ **blocked on س۵** | `impl-build` | none | **wave 5, `BZR-M9`.** Stopped correctly at its own step-1 stop condition. **Needs Saeed** |
+| 35 | ✅ **unblocked** (was ⛔) | `impl-build` | none yet | **wave 5, `BZR-M9`** — stopped correctly at its step-1 stop condition. **س۵ answered 1405/07/13: nexus stays, registry is that mirror.** `BZR-M10` released the condition and re-dispatched it after card 36 |
 | 32 | ✅ | `impl-feature` | `e00f23e9` · `29f2e5ef` · `e10fa1bb` · `1cb8e0a6` | **wave 6, `BZR-M9`.** The دفاتر. Two real findings → card 36 |
 | 36 | ⬜ not started | `impl-build` | | **wave 7 — dispatch this first.** New, written by `BZR-M9` from card 32's findings |
 | 31 | ⬜ not started | `impl-verify` | | wave 8. ⚠️ **moved from wave 7** — two of its inherited rows are blocked on card 36 |
