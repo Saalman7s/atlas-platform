@@ -64,11 +64,11 @@ git -C /home/saeed/projects/shaback diff --shortstat dcbf78c..a0be821 -- fronten
 | کارت | مسیرها (انحصاری) | agent | موج | وضعیت | کامیت |
 |---|---|---|---|---|---|
 | [۱](./cards/01.md) | `docs/shaback/audit/A0-baseline.md` · ردیف P0 در `docs/shaback/ROADMAP.md` | `impl-chore` | ۱ | ✅ | `bbb56e38` |
-| [۲](./cards/02.md) | `docs/shaback/audit/A0-ui-classes.md` · `scripts/migration/shaback/ui-classify.sh` | `impl-build` | ۲ | ⬜ | |
+| [۲](./cards/02.md) | `docs/shaback/audit/A0-ui-classes.md` · `scripts/migration/shaback/ui-classify.sh` | `impl-build` | ۲ | ✅ | `7241d82c` |
 | [۳](./cards/03.md) | `docs/shaback/audit/A0-dead-code.md` | `impl-build` | ۲ | ⬜ | |
 | [۴](./cards/04.md) | `docs/shaback/audit/A0-env.md` | `impl-chore` | ۲ | ✅ | `61cd3be5` |
 | [۵](./cards/05.md) | `docs/shaback/audit/A0-i18n.md` | `impl-build` | ۲ | ✅ | `d454fbbb` |
-| [۶](./cards/06.md) | `docs/shaback/audit/A0-placeholders.md` · **ستون A0** در `docs/shaback/COVERAGE.md` | `impl-build` | ۲ | ⬜ | |
+| [۶](./cards/06.md) | `docs/shaback/audit/A0-placeholders.md` · **ستون A0** در `docs/shaback/COVERAGE.md` | `impl-build` | ۲ | ✅ | `f2f6cdfc` |
 | [۷](./cards/07.md) | `docs/shaback/audit/A0-live.md` | `impl-build` | ۳ | ⬜ | |
 
 موج ۱ تنها است (بقیه به snapshotش تکیه دارند). موج ۲ **پنج کارت موازی** است. موج ۳ تنها
