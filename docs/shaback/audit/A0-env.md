@@ -6,7 +6,7 @@ Audit of all `process.env.*` variables found in the shaback frontend snapshot.
 
 ### Command: Find all environment variables
 ```bash
-SNAP=$(sed -n '/^## snapshot/,/^```$/p' docs/shaback/audit/A0-baseline.md | grep -E "^/tmp" | head -1)
+SNAP=$(grep -A3 '^## snapshot' docs/shaback/audit/A0-baseline.md | grep '^/' | head -1)
 grep -rhoE 'process\.env\.[A-Z_]+' "$SNAP" --include=*.ts --include=*.tsx --include=*.mjs | sort -u
 ```
 
