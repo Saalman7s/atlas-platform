@@ -93,7 +93,7 @@ Paths are **file-level, not folder-level**. Cards sharing a folder are in differ
 | [29](./cards/29.md) | `apps/bazaar/app/api/accounting/reports/[key]/export/route.ts` | impl-build | 4 | ✅ | `eb2e5318` |
 | [30](./cards/30.md) | `apps/bazaar/app/(protected)/accounting/trial-balance/page.tsx` · `.../trial-balance/components/trial-balance-tabs.tsx` (delete) · `apps/bazaar/config/menu.ts` (**line 65 only**) | impl-feature | 5 | ✅ | `984d09d4` |
 | [32](./cards/32.md) | `apps/bazaar/lib/accounting/report/datasets/journal-lines-detail.ts` · `.../catalogue/ledgers.ts` · `.../catalogue/index.ts` (**two reserved lines only**) · `apps/bazaar/app/(protected)/accounting/ledgers/page.tsx` · `.../ledgers/components/ledgers-tabs.tsx` (delete) · `apps/bazaar/config/menu.ts` (**line 64 only**) · ⚠️ **plus 7 authorized lines in `runner.ts`** (see `BZR-M9`'s log) | impl-feature | 6 | ✅ | `e00f23e9` · `29f2e5ef` · `e10fa1bb` · `1cb8e0a6` |
-| [35](./cards/35.md) | `pnpm-lock.yaml` (validate, and only regenerate if proven stale) | impl-build | 5 | ⛔ **blocked on س۵** | none — it correctly stopped at its own step-1 stop condition. See `BZR-M9`'s log |
+| [35](./cards/35.md) | `pnpm-lock.yaml` (validate, and only regenerate if proven stale) | impl-build | 5, **re-dispatched in 7 after card 36** | ✅ **unblocked** — س۵ answered 1405/07/13 | first dispatch stopped correctly at its step-1 stop condition (see `BZR-M9`'s log); condition released in the card by `BZR-M10` |
 | [36](./cards/36.md) | `apps/bazaar/lib/accounting/report/runner.ts` · `types.ts` · `datasets/journal-lines-detail.ts` · `catalogue/ledgers.ts` · the runner spec | impl-build | 7 | ⬜ | **new, written by `BZR-M9`** from card 32's two findings |
 | [31](./cards/31.md) | none — read-only | impl-verify | 8 | ⬜ | ⚠️ **now runs after card 36**, not after 32 |
 
@@ -582,7 +582,21 @@ from". Adding the row is an ops decision (`scripts/ops/**` is the manager's path
 the honest level to claim is **L2 / local** — the same as `bazaar/accounting-ledger` — until phase 25's
 Playwright card. Not this step's job to raise; this pack does not claim otherwise.
 
-**س۵ — 🔴 NOW BLOCKING card [35](./cards/35.md) — which npm registry is the intended steady state?**
+**س۵ — ✅ CLOSED** by Saeed, 1405/07/13: **`nexus` stays, and the npm registry is that same mirror.**
+The repo `.npmrc` and `docker/.npmrc` already encode exactly that, so **the answer required no file
+change at all** — it released a blocker rather than creating work. `~/.npmrc` pointing at
+`registry.npmjs.org` is a **host-level leftover outside this repository** and is explicitly not this
+phase's business; for pnpm a project-level `.npmrc` outranks it, so an install from the repo root
+resolves through nexus regardless. Card [35](./cards/35.md)'s step-1 stop condition was released in
+the card itself by manager `BZR-M10`, which also means the card is now **only** what it was always
+really for: does that lockfile install across all 27 workspace projects, and does `@atlas/print`
+resolve from `apps/bazaar`? 🔴 **Sequencing note, and it is a real constraint rather than caution:**
+card 35's own `must:` forbids running concurrently with a build, and its row ۷ runs
+`npx tsc --noEmit` inside `apps/bazaar` — the same tree card [36](./cards/36.md) is working in, and a
+repo-root `pnpm install` relinks `node_modules` under a concurrent `vitest`/`tsc` run. So `BZR-M10`
+dispatched it **after** card 36 closed, not alongside it. The original text is kept below for the record.
+
+**س۵ (for the record, as `BZR-M9` left it) — which npm registry is the intended steady state?**
 Raised non-blocking by `BZR-M8`; **`BZR-M9` confirmed it is live** and it stopped card 35 on step 1.
 Repo `.npmrc` and `docker/.npmrc` both point at the nexus mirror; `~/.npmrc` points at
 `registry.npmjs.org`. Put to Saeed in chat on 1405/07/12; **unanswered at handoff.** Card 35 cannot

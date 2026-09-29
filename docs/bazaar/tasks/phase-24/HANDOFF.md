@@ -127,7 +127,11 @@ From `psql` before **and** after wave 6:
 
 ## Open questions
 
-**One blocking, and it is Saeed's.**
+**None blocking any more.** ✅ **س۵ was answered by Saeed on 1405/07/13 — `nexus` stays and the npm
+registry is that same mirror — so card [35](./cards/35.md) is unblocked.** `BZR-M10` released the
+card's step-1 stop condition in the card itself and re-dispatched it after card 36. Details in
+[`STEP-3-PACK.md`](./STEP-3-PACK.md)'s open-questions section. The original entry is kept below as
+`BZR-M9` wrote it.
 
 - 🔴 **س۵ — which npm registry is the intended steady state? BLOCKS card 35.** Repo `.npmrc` and
   `docker/.npmrc` point at the nexus mirror; `~/.npmrc` points at `registry.npmjs.org`. I confirmed
