@@ -6,8 +6,8 @@ Audit of all `process.env.*` variables found in the shaback frontend snapshot.
 
 ### Command: Find all environment variables
 ```bash
-SNAP=$(grep -A2 '^## snapshot' docs/shaback/audit/A0-baseline.md | grep -oE '/[^ ]+' | head -1)
-grep -rhoE 'process\.env\.[A-Z_]+' "$SNAP/frontend" --include=*.ts --include=*.tsx --include=*.mjs | sort -u
+SNAP=$(sed -n '/^## snapshot/,/^```$/p' docs/shaback/audit/A0-baseline.md | grep -E "^/tmp" | head -1)
+grep -rhoE 'process\.env\.[A-Z_]+' "$SNAP" --include=*.ts --include=*.tsx --include=*.mjs | sort -u
 ```
 
 Output count: 11 unique variables found (including NODE_ENV)
