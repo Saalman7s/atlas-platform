@@ -130,9 +130,35 @@ SELECT status, count(*) FROM subscriptions GROUP BY status;
 
 ## ۵. دیالوگ جست‌وجوی سراسری
 
-**⛔ به آن نرسیدم — بودجهٔ نوبت تمام شد.** دیالوگ باز نشد، تایپ نشد. **موکول به تست
-مرورگری انتهای فاز.** (یادداشت برای A7: طبق دفتر، `shaback/search` روی L1 سقف خورده
-دقیقاً چون حالت خالی/خطا هیچ‌وقت چک نشده — این مشاهده هنوز آن سقف را تغییر نمی‌دهد.)
+**دیده شد، زنده — و یک رفتار واقعی پیدا شد که کد به‌تنهایی نشانش نمی‌داد.** روی
+`/dashboard` (دسکتاپ) آیکون ذره‌بین در هدر کلیک شد؛ دیالوگ باز شد (`تب‌های «همه/پست‌ها/
+کانال‌ها/اعضا»`، جعبهٔ متن با placeholder «جستجو...»). عبارت `test` (۴ کاراکتر، بالای
+آستانهٔ ۲ کاراکترِ `debouncedQuery`) تایپ شد.
+
+- نتیجهٔ رندرشده: عنوان **«نتیجه‌ای یافت نشد»** + توضیح «عبارت جستجو را تغییر دهید تا
+  نتایج مرتبط را ببینید» (این `SearchNoResults` است، نه `SearchEmpty` — عنوانشان با
+  هم فرق دارد: `search.no_results.title` در برابر `search.empty.title`).
+- **ولی هیچ درخواست API ای رد نشد.** با `read_network_requests` (فیلتر `search` و
+  `workspaces`) هیچ فراخوانی به `/api/v1/workspaces/{id}/search` ثبت نشد — نه قبل، نه
+  بعد از تایپ.
+- ریشه با خواندن `store/workspaceStore.ts` + `psql` پیدا شد: کاربر تست `989391183837`
+  **صفر عضویت workspace دارد** (`SELECT ... FROM workspace_members WHERE user_id=...`
+  → ۰ ردیف — فقط خواندن، چیزی نوشته نشد)، پس `fetchWorkspaces` هرگز `active_workspace_id`
+  را در `localStorage` نمی‌نویسد (کلید اصلاً وجود ندارد — با JS در صفحه تأیید شد) و
+  `activeWorkspaceId` در store `null` می‌ماند. `useGlobalSearch`‌ی `frontend/hooks/
+  use-global-search.ts` شرط `enabled: enabled && trimmed.length >= 2 && !!workspaceId`
+  دارد؛ با `workspaceId=null` کوئری اصلاً اجرا نمی‌شود (`isLoading=false`، `data=
+  undefined`، `hasResults=false` چون `posts/channels/members` هرکدام با `?? []` پیش‌فرض
+  می‌خورند) — و `renderBody` چون `hasQuery=true` و `isLoading=false` و `isError=false`
+  و `hasResults=false` است، مستقیم به شاخهٔ `SearchNoResults` می‌رود.
+- **این دقیقاً همان چیزی است که ردیف `shaback/search` در دفتر روی L1 نگه داشته:** حالت
+  «بدون workspace فعال» با حالت واقعی «صفر نتیجه از یک جست‌وجوی واقعی» از دید کاربر
+  غیرقابل تشخیص است — پیام یکی است، ولی یکی هرگز به API نرسیده. این خودش باگ ۴xx/۵xx یا
+  خطای کنسول نیست (چیزی fail نشد، چیزی صدا هم زده نشد)، پس در `## باگ‌های مبدأ` ثبت
+  نمی‌شود؛ ولی برای A7 یادداشت می‌شود: تست پذیرش جست‌وجو باید این دو حالت را جدا کند.
+
+اسکرین‌شات گرفته نشد — همهٔ این مشاهده از `read_page` (محتوای دیالوگ)، `read_network_requests`،
+و یک بررسی `psql`/JS آمد؛ تصویر چیزی بیش از این نمی‌گفت.
 
 ## باگ‌های مبدأ
 
