@@ -17,7 +17,7 @@
 
 | فاز | عنوان | مدل · effort | وابسته | موازی با | وضعیت | کامیت |
 |---|---|---|---|---|---|---|
-| [A0](./tasks/A0/PACK.md) | baseline، ممیزی کد مرده، طبقه‌بندی placeholder | ۷ کارت — جدول pack | P0 | — | 🔲 | |
+| [A0](./tasks/A0/PACK.md) | baseline، ممیزی کد مرده، طبقه‌بندی placeholder | ۷ کارت (+۷ب) — جدول pack | P0 | — | ✅ | `bbb56e38`…`8b48afb5` |
 | [A1](./phases/A1-skeleton.md) | `apps/shaback`: کپی درخت، نسخه‌ها، alias، i18n، compose، health | Sonnet 5 · high | A0 | — | 🔲 | |
 | [A2](./phases/A2-ui-dedup.md) | `components/ui` → `@atlas/ui` | Sonnet 5 · high | A1 | — | 🔲 | |
 | [A3](./phases/A3-A6-parity-slices.md#a3) | parity: ورود، ایتا، لندینگ، welcome، dashboard | Sonnet 5 · high | A2 | A4 A5 A6 B0 | 🔲 | |
