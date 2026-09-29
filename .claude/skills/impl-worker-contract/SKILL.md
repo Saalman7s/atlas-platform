@@ -160,6 +160,28 @@ workflow, path aliases and naming rules, and it is already in your context unles
 your agent was configured without it. Follow it over any habit from another
 codebase — these three repos differ.
 
+## 7. You are in a shared checkout — edit as if you could be killed mid-step
+
+A dozen manager sessions work in this same working tree at the same time. Two
+consequences that have both already cost real work:
+
+**Make an edit to a shared script atomic.** Never leave a file in a state where a
+function is called before it is defined, even for one tool call. A worker on
+`scripts/ops/ledger.sh` added the call site, was killed by a rate limit before adding the
+definition, and `ledger.sh add` died with `NameError` for *every* session on the machine
+until someone noticed. Add the definition and its call in the same edit, or the definition
+first.
+
+**Never `git checkout`, `truncate`, `rm` or reset a data file other sessions write to.**
+Uncommitted rows in a shared file belong to sessions that have never heard of your card,
+and uncommitted content is not recoverable from git. If your acceptance test needs to
+write to such a file, write to a copy — `ledger.sh` takes `ATLAS_LEDGER_DIR` for exactly
+this. If a card tells you to clean up with `git checkout` on a shared file, that card is
+wrong: say so in your report and use a scratch copy instead.
+
+The same applies to `git status` output in general: modified and untracked paths outside
+your card are other sessions' live work. Leave them alone.
+
 The two things that catch people out in every repo here:
 
 - **Never run a database migration tool directly** when the repo documents a wrapper
