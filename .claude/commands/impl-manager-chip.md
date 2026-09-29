@@ -43,17 +43,37 @@ everything yourself.
 
 ## 2. Get the session code
 
+**Check first whether a manager is already running for `$1` — do not just ask for the
+next number.** `next-code` alone answers "what number is free", not "do I need a new
+manager at all", and calling it here is exactly how two managers got minted for the
+same app on 2026-09-29 (card 10, `docs/core/tasks/ledger/cards/10.md`): a session was
+already running when a second one was handed the same code.
+
 ```bash
-./scripts/ops/ledger.sh next-code $1
+./scripts/ops/ledger.sh open --app $1
 ```
 
-That returns `<APP>-M<n>` — one past the highest code recorded for this app in
-`docs/core/ops/ledger/sessions.jsonl`. Use it verbatim. Do not invent a code and do not
-reuse one: the code is how [`session-report.sh`](../../scripts/ops/session-report.sh)
-and the session ledger find each other later, and the title is the only place it lives.
+If this lists an open code for `$1` — `stale` or not — **stop. Do not spawn a chip.**
+Report the open code (and its age) to the human instead; a running manager, or one that
+died without closing, is what `open`/`ledger.sh close --code <CODE>` exists to surface
+and fix, not something a second chip should paper over.
 
-If the script fails or the app is not in `apps.tsv`, stop and say so — a chip with a
-made-up code is worse than no chip, because the next `next-code` will then collide.
+Only if `open --app $1` comes back empty, claim the code:
+
+```bash
+./scripts/ops/ledger.sh claim --app $1 --title 'مدیر — $1 / فاز <N>'
+```
+
+This prints the allocated code alone on stdout — use exactly what it prints, verbatim.
+`claim` allocates and records the code in one locked step (unlike the old `next-code`
+read, which two chips could both read before either wrote anything), so a second
+`claim`/`open` call made seconds later will see this one. Do not invent a code, and do
+not fall back to `next-code` for the number the chip actually uses — `next-code` remains
+useful for a quick "what would be next" preview, but `claim` is what makes the number
+real.
+
+If either command fails or the app is not in `apps.tsv`, stop and say so — a chip with a
+made-up code is worse than no chip, because the next `claim` will then collide with it.
 
 ## 3. Check the ledger before the chip is written
 

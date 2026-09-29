@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ledger.sh — the maturity ledger: which (app, module) is at which layer, and
-# whether it has moved to packages/core/ yet.
+# whether it has moved to packages/core/ yet. Also tracks manager sessions, so
+# two managers never get handed the same session code (see card 10 below).
 #
 # The question this replaces is "which app has the best version of this module to
 # copy from?" — today that is guesswork and memory, and playbook/PROMPTS.md §5 calls
@@ -24,13 +25,24 @@
 #   ./scripts/ops/ledger.sh best kyc-identity
 #   ./scripts/ops/ledger.sh render --app etebar
 #
-# All seven subcommands: add, add-session, show, best, core-candidates, render,
-# next-code. Every read subcommand (show/best/core-candidates/render/next-code)
-# takes --json for machine consumption; run any subcommand with -h for its flags.
+# card 10 — why `claim`/`open`/`close` exist alongside `add-session`: `add-session`
+# used to be called only at the *end* of a session, so for the hours a session ran
+# before that call, the ledger did not know it existed and `next-code` could hand its
+# code to someone else — verified live 2026-09-29, two managers were both handed
+# `CORE-M2`/`KPX-M4` the same day. `claim` is called at the *start* instead: it
+# allocates and records the code in one locked step, so a second `claim` (or
+# `next-code`) running seconds later sees it. `add-session` still works exactly as it
+# always has for a session that never claimed — it stays the closing operation either
+# way, and existing call sites do not need to change.
+#
+# All ten subcommands: add, add-session, claim, open, close, show, best,
+# core-candidates, render, next-code. Every read subcommand (show/best/
+# core-candidates/render/next-code/open) takes --json for machine consumption; run
+# any subcommand with -h for its flags.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 exec python3 - "$@" <<'PY'
-import argparse, datetime, json, os, re, subprocess, sys
+import argparse, datetime, fcntl, json, os, re, subprocess, sys
 
 ROOT = os.getcwd()  # cd'd to repo toplevel by the bash wrapper above
 _LEDGER_DIR_OVERRIDE = os.environ.get("ATLAS_LEDGER_DIR")
@@ -39,10 +51,12 @@ MODULES_PATH = os.path.join(LEDGER_DIR, "modules.jsonl")
 SESSIONS_PATH = os.path.join(LEDGER_DIR, "sessions.jsonl")
 TAXONOMY_PATH = os.path.join(LEDGER_DIR, "taxonomy.txt")
 APPS_PATH = os.path.join(LEDGER_DIR, "apps.tsv")
+SESSIONS_LOCK_PATH = SESSIONS_PATH + ".lock"
 
 LAYERS = ["L0", "L1", "L2", "L3", "L4", "L5"]
 LAYER_RANK = {l: i for i, l in enumerate(LAYERS)}
 CORE_STATES = ("local", "candidate", "in-core")
+DEFAULT_STALE_HOURS = 12.0
 
 
 def die(msg, code=1):
@@ -146,6 +160,112 @@ def age_days(date_str):
     return (datetime.date.today() - d).days
 
 
+# --------------------------------------------------------- session rows -----
+
+def latest_session_rows():
+    """code -> (order, obj) using the LAST line for that code — same append-only,
+    last-line-wins rule as modules.jsonl. `claim` writes the opening row, `add-session`
+    or `close` write a later row for the same code that supersedes it."""
+    latest = {}
+    for order, obj in read_jsonl(SESSIONS_PATH):
+        code = obj.get("code")
+        if not code:
+            continue
+        latest[code] = (order, obj)
+    return latest
+
+
+def session_status(obj):
+    """Card 10 point 7: the 15 rows that existed before this card have no `status`
+    field at all. A missing status MUST read as `closed` — reading it as `open` would
+    make every historical row look like a session still running, and `next-code`
+    would refuse a code for every app at once. `add`/`add-session` never wrote a
+    `status` field before this card; only `claim` (and this card's `add-session`/
+    `close`) do, so "no field" unambiguously means "written before this existed"."""
+    return obj.get("status") or "closed"
+
+
+def _parse_ts(ts):
+    """Accepts an ISO datetime (claimed_at/closed_at, timezone-aware) or a bare
+    YYYY-MM-DD date (the historical `date` field, no time-of-day) and returns an
+    aware UTC datetime, or None if it cannot be parsed. Never raises."""
+    if not ts:
+        return None
+    try:
+        if len(ts) == 10:  # YYYY-MM-DD only — assume start of day UTC
+            d = datetime.date.fromisoformat(ts)
+            return datetime.datetime.combine(d, datetime.time.min, tzinfo=datetime.timezone.utc)
+        dt = datetime.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+        return dt
+    except Exception:
+        return None
+
+
+def age_hours(ts):
+    dt = _parse_ts(ts)
+    if dt is None:
+        return None
+    now = datetime.datetime.now(datetime.timezone.utc)
+    return (now - dt).total_seconds() / 3600.0
+
+
+def fmt_age(hours):
+    if hours is None:
+        return "?"
+    if hours < 1:
+        return f"{int(round(hours * 60))}m"
+    if hours < 48:
+        return f"{hours:.1f}h"
+    return f"{hours / 24:.1f}d"
+
+
+def with_sessions_lock(fn):
+    """Card 10: 'allocation and write must happen in one step — two sessions
+    claiming at the same instant must not get the same code.' An flock on a
+    dedicated lock file (not SESSIONS_PATH itself, so reads are never blocked)
+    serializes the read-compute-append sequence across concurrent `claim` calls,
+    including across separate processes on this machine — a plain in-process check
+    is not enough since ledger.sh is invoked fresh per call."""
+    os.makedirs(os.path.dirname(SESSIONS_LOCK_PATH), exist_ok=True)
+    with open(SESSIONS_LOCK_PATH, "a+") as lf:
+        fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
+        try:
+            return fn()
+        finally:
+            fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
+
+
+def running_manager_codes():
+    """Card 10 point 5: 'the ledger cannot be the only source' — a session can start
+    without ever calling `claim` (this is exactly what happened on 2026-09-29).
+    Cross-check against session-report.sh --manager --json, which reads live
+    transcripts directly, and pull an <APP>-M<n> code out of each manager session's
+    title. Returns (rows, warning): rows is always a list (possibly empty); warning
+    is None on success or a message to surface when the cross-check itself failed —
+    callers must degrade to the ledger alone and must NOT fail the command."""
+    try:
+        out = subprocess.run(
+            ["./scripts/ops/session-report.sh", "--manager", "--json"],
+            cwd=ROOT, capture_output=True, text=True, timeout=15, check=True,
+        )
+        data = json.loads(out.stdout)
+        if not isinstance(data, list):
+            return [], None
+        found = []
+        for rec in data:
+            title = rec.get("title") or ""
+            m = re.search(r"\b([A-Z]{2,6}-M\d+)\b", title)
+            if m:
+                found.append({"code": m.group(1), "title": title,
+                              "session": rec.get("session")})
+        return found, None
+    except Exception as e:
+        return [], (f"could not cross-check running sessions via session-report.sh "
+                     f"({e}) — degraded to the ledger alone")
+
+
 # ---------------------------------------------------------------- add --------
 
 def validate_evidence(evidence):
@@ -237,6 +357,30 @@ def cmd_add(a):
 
 # ------------------------------------------------------------ add-session ----
 
+def _enrich_from_session_report(row, session_id):
+    # Rule 10: --session enriches model/ctx_pct/cost_usd automatically, but a
+    # failure here (script missing, no match, bad JSON, ...) must never break
+    # add-session itself — drop the three fields and carry on.
+    try:
+        out = subprocess.run(
+            ["./scripts/ops/session-report.sh", "--session", session_id, "--json"],
+            cwd=ROOT, capture_output=True, text=True, timeout=30, check=True,
+        )
+        data = json.loads(out.stdout)
+        if isinstance(data, list) and data:
+            rec = data[0]
+            models = rec.get("models") or []
+            if models:
+                row["model"] = models[-1]
+            if rec.get("pct") is not None:
+                row["ctx_pct"] = rec["pct"]
+            if rec.get("cost") is not None:
+                row["cost_usd"] = rec["cost"]
+    except Exception as e:
+        print(f"ledger.sh: warning: could not enrich from session-report.sh "
+              f"({e}) — recording without model/ctx_pct/cost_usd", file=sys.stderr)
+
+
 def cmd_add_session(a):
     apps = load_apps()
     if a.app not in apps:
@@ -251,7 +395,17 @@ def cmd_add_session(a):
     except ValueError:
         die(f"--date باید YYYY-MM-DD باشد، نه '{date}'")
 
-    row = {"date": date, "code": a.code, "app": a.app, "title": a.title}
+    # Card 10 point 2: add-session is now the CLOSING operation. A session that
+    # `claim`ed first has an `open` row already sitting under this code; a session
+    # that never called claim (every call site before this card, and still a
+    # supported path) has none. Either way, this call appends a row with
+    # status=closed — that row becomes "latest" and the code stops reading as open.
+    was_open = session_status(latest_session_rows().get(a.code, (0, {}))[1]) == "open" \
+        if a.code in latest_session_rows() else False
+
+    row = {"date": date, "code": a.code, "app": a.app, "title": a.title,
+           "status": "closed"}
+    row["closed_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     if a.cards:
         row["cards"] = a.cards
     if a.commits:
@@ -261,32 +415,150 @@ def cmd_add_session(a):
     if a.note:
         row["note"] = a.note
 
-    # Rule 10: --session enriches model/ctx_pct/cost_usd automatically, but a
-    # failure here (script missing, no match, bad JSON, ...) must never break
-    # add-session itself — drop the three fields and carry on.
     if a.session:
-        try:
-            out = subprocess.run(
-                ["./scripts/ops/session-report.sh", "--session", a.session, "--json"],
-                cwd=ROOT, capture_output=True, text=True, timeout=30, check=True,
-            )
-            data = json.loads(out.stdout)
-            if isinstance(data, list) and data:
-                rec = data[0]
-                models = rec.get("models") or []
-                if models:
-                    row["model"] = models[-1]
-                if rec.get("pct") is not None:
-                    row["ctx_pct"] = rec["pct"]
-                if rec.get("cost") is not None:
-                    row["cost_usd"] = rec["cost"]
-        except Exception as e:
-            print(f"ledger.sh: warning: could not enrich from session-report.sh "
-                  f"({e}) — recording without model/ctx_pct/cost_usd", file=sys.stderr)
+        _enrich_from_session_report(row, a.session)
 
     with open(SESSIONS_PATH, "a", encoding="utf-8") as fh:
         fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-    print(f"added session: {a.code}")
+    verb = "closed" if was_open else "added"
+    print(f"{verb} session: {a.code}")
+
+
+# ------------------------------------------------------------------ claim ----
+
+def cmd_claim(a):
+    apps = load_apps()
+    if a.app not in apps:
+        die(f"--app '{a.app}' در apps.tsv نیست")
+    if not a.title or not a.title.strip():
+        die("--title لازم است")
+    prefix = apps[a.app]
+
+    date = a.date or datetime.date.today().isoformat()
+    try:
+        datetime.date.fromisoformat(date)
+    except ValueError:
+        die(f"--date باید YYYY-MM-DD باشد، نه '{date}'")
+
+    def _allocate_and_write():
+        latest = latest_session_rows()
+        best_n = 0
+        for code in latest:
+            if not code.startswith(prefix + "-M"):
+                continue
+            try:
+                n = int(code[len(prefix) + 2:])
+            except ValueError:
+                continue
+            best_n = max(best_n, n)
+        code = f"{prefix}-M{best_n + 1}"
+        row = {
+            "date": date,
+            "code": code,
+            "app": a.app,
+            "title": a.title,
+            "status": "open",
+            "claimed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        }
+        if a.session:
+            row["session"] = a.session
+        with open(SESSIONS_PATH, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        return code
+
+    # The lock is the whole point of this command (card 10: "allocation and write
+    # must happen in one step") — compute-then-append happens while holding it, so a
+    # second `claim` cannot read the same "highest code so far" before this one lands.
+    code = with_sessions_lock(_allocate_and_write)
+    print(code)
+
+
+# -------------------------------------------------------------------- open ---
+
+def cmd_open(a):
+    apps = load_apps()
+    if a.app and a.app not in apps:
+        die(f"--app '{a.app}' در apps.tsv نیست")
+
+    latest = latest_session_rows()
+    rows = []
+    for code, (_o, obj) in latest.items():
+        if session_status(obj) != "open":
+            continue
+        if a.app and obj.get("app") != a.app:
+            continue
+        rows.append(obj)
+    rows.sort(key=lambda o: o.get("claimed_at") or o.get("date") or "")
+
+    threshold = a.stale_hours if a.stale_hours is not None else DEFAULT_STALE_HOURS
+    enriched = []
+    for o in rows:
+        hrs = age_hours(o.get("claimed_at") or o.get("date"))
+        # Card 10 point 6, the orphan-open trap: a dead session leaves its row open
+        # forever, which would otherwise block that code for good. `open` cannot
+        # rewrite the row (append-only), so it flags it here instead — the human
+        # (or the next manager-chip run) sees STALE and knows to run
+        # `ledger.sh close --code <CODE>` by hand. next-code deliberately still
+        # treats it as open until someone does that; a silent auto-close would hide
+        # the very failure this exists to surface.
+        enriched.append({**o, "stale": hrs is not None and hrs >= threshold,
+                          "age_hours": round(hrs, 2) if hrs is not None else None})
+
+    running, cross_warn = running_manager_codes()
+    unclaimed = [r for r in running
+                 if r["code"] not in latest
+                 and (not a.app or r["code"].startswith(apps[a.app] + "-M"))]
+
+    if a.json:
+        out = {"open": enriched, "running_unclaimed": unclaimed}
+        if cross_warn:
+            out["cross_check_warning"] = cross_warn
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+        return
+
+    if not enriched and not unclaimed:
+        scope = f" برای {a.app}" if a.app else ""
+        print(f"هیچ نشست بازی{scope} نیست")
+    for o in enriched:
+        flag = "  [STALE — ledger.sh close --code %s]" % o["code"] if o["stale"] else ""
+        print(f"{o['code']:12} {o['app']:16} {fmt_age(o['age_hours']):8}{flag}  {o.get('title', '')}")
+    for r in unclaimed:
+        print(f"{r['code']:12} {'?':16} {'در حال اجرا':8}  {r['title']}  "
+              f"(⚠ در دفتر claim نشده — session {r.get('session')})")
+    if cross_warn:
+        print(f"ledger.sh: note: {cross_warn}", file=sys.stderr)
+
+
+# ------------------------------------------------------------------- close ---
+
+def cmd_close(a):
+    if not a.code or not a.code.strip():
+        die("--code لازم است")
+    apps = load_apps()
+    rev = {code: slug for slug, code in apps.items()}  # CODE -> slug
+    m = re.match(r"^([A-Za-z]+)-M(\d+)$", a.code)
+    if not m:
+        die(f"--code '{a.code}' شکل درستی ندارد (انتظار <PREFIX>-M<n>)")
+    prefix = m.group(1)
+    app = a.app or rev.get(prefix)
+    if not app:
+        die(f"پیشوند '{prefix}' در apps.tsv پیدا نشد — با --app صریح بده")
+    if app not in apps:
+        die(f"--app '{app}' در apps.tsv نیست")
+
+    date = a.date or datetime.date.today().isoformat()
+    try:
+        datetime.date.fromisoformat(date)
+    except ValueError:
+        die(f"--date باید YYYY-MM-DD باشد، نه '{date}'")
+
+    row = {"date": date, "code": a.code, "app": app, "status": "closed",
+           "closed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")}
+    if a.note:
+        row["note"] = a.note
+    with open(SESSIONS_PATH, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    print(f"closed: {a.code}")
 
 
 # --------------------------------------------------------------- show --------
@@ -443,9 +715,11 @@ def cmd_next_code(a):
     if a.app not in apps:
         die(f"--app/آرگومان '{a.app}' در apps.tsv نیست")
     prefix = apps[a.app]
+
+    latest = latest_session_rows()
     best_n = 0
-    for _order, obj in read_jsonl(SESSIONS_PATH):
-        code = obj.get("code") or ""
+    open_rows = []
+    for code, (_o, obj) in latest.items():
         if not code.startswith(prefix + "-M"):
             continue
         try:
@@ -453,17 +727,54 @@ def cmd_next_code(a):
         except ValueError:
             continue
         best_n = max(best_n, n)
+        # Card 10 point 7: a row with no `status` field at all is a pre-card-10
+        # historical row and MUST read as closed, never open — otherwise every app's
+        # next-code blocks the instant this ships, which is a worse bug than the one
+        # being fixed. session_status() already encodes that rule; asserted again
+        # here in a comment because it is the single easiest thing to get backwards.
+        if session_status(obj) == "open":
+            open_rows.append((code, obj))
+
     code = f"{prefix}-M{best_n + 1}"
+
+    running, cross_warn = running_manager_codes()
+    running_unclaimed = [r for r in running
+                          if r["code"].startswith(prefix + "-M") and r["code"] not in latest]
+
     if a.json:
-        print(json.dumps({"app": a.app, "next_code": code}, ensure_ascii=False))
-    else:
-        print(code)
+        result = {
+            "app": a.app,
+            "next_code": code,
+            "open": [{"code": c, "claimed_at": o.get("claimed_at"),
+                      "age_hours": (lambda h: round(h, 2) if h is not None else None)
+                                   (age_hours(o.get("claimed_at") or o.get("date")))}
+                     for c, o in open_rows],
+            "running_unclaimed": running_unclaimed,
+        }
+        if cross_warn:
+            result["cross_check_warning"] = cross_warn
+        print(json.dumps(result, ensure_ascii=False))
+        return
+
+    print(code)
+    for c, o in open_rows:
+        hrs = age_hours(o.get("claimed_at") or o.get("date"))
+        print(f"ledger.sh: warning: {c} برای {a.app} همین الان open است "
+              f"({fmt_age(hrs)}) — مطمئنی یک مدیر همین الان در حال اجرا نیست؟ ببین: "
+              f"ledger.sh open --app {a.app}", file=sys.stderr)
+    for r in running_unclaimed:
+        print(f"ledger.sh: warning: نشستی با عنوان «{r['title']}» در حال اجراست و "
+              f"کد {r['code']} به نظر می‌رسد، ولی دفتر claim ای برایش ندارد — session "
+              f"{r.get('session')}", file=sys.stderr)
+    if cross_warn:
+        print(f"ledger.sh: note: {cross_warn}", file=sys.stderr)
 
 
 # ------------------------------------------------------------------ main -----
 
 ap = argparse.ArgumentParser(prog="ledger.sh", add_help=True,
-    description="Maturity ledger — layer + core status per (app, module).")
+    description="Maturity ledger — layer + core status per (app, module), and "
+                 "manager-session codes.")
 sub = ap.add_subparsers(dest="cmd", required=True)
 
 p = sub.add_parser("add", help="append one (app, module) status row")
@@ -481,7 +792,8 @@ p.add_argument("--date")
 p.add_argument("--new-module", action="store_true")
 p.set_defaults(func=cmd_add)
 
-p = sub.add_parser("add-session", help="append one session row")
+p = sub.add_parser("add-session", help="append the CLOSING row for one session — "
+                    "works whether or not `claim` was called first")
 p.add_argument("--code", required=True)
 p.add_argument("--app", required=True)
 p.add_argument("--title", required=True)
@@ -492,6 +804,28 @@ p.add_argument("--note")
 p.add_argument("--session", help="Claude Code session id, to auto-fill model/ctx_pct/cost_usd")
 p.add_argument("--date")
 p.set_defaults(func=cmd_add_session)
+
+p = sub.add_parser("claim", help="allocate this app's next session code NOW, "
+                    "marked open — prints the code alone on stdout")
+p.add_argument("--app", required=True)
+p.add_argument("--title", required=True)
+p.add_argument("--session", help="Claude Code session id")
+p.add_argument("--date")
+p.set_defaults(func=cmd_claim)
+
+p = sub.add_parser("open", help="list open (unclosed) session codes")
+p.add_argument("--app")
+p.add_argument("--stale-hours", type=float, default=None,
+               help=f"age past which an open row is flagged stale (default {DEFAULT_STALE_HOURS:g})")
+p.add_argument("--json", action="store_true")
+p.set_defaults(func=cmd_open)
+
+p = sub.add_parser("close", help="manually close one open (likely orphaned) code")
+p.add_argument("--code", required=True)
+p.add_argument("--app", help="override the app derived from the code's prefix")
+p.add_argument("--note")
+p.add_argument("--date")
+p.set_defaults(func=cmd_close)
 
 p = sub.add_parser("show", help="current status of every module for one app")
 p.add_argument("app")
@@ -512,7 +846,8 @@ p.add_argument("--app")
 p.add_argument("--json", action="store_true")
 p.set_defaults(func=cmd_render)
 
-p = sub.add_parser("next-code", help="next free session code for an app")
+p = sub.add_parser("next-code", help="next free session code for an app, warning "
+                    "about any session already open for it")
 p.add_argument("app")
 p.add_argument("--json", action="store_true")
 p.set_defaults(func=cmd_next_code)
