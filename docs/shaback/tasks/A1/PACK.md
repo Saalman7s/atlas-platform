@@ -1,0 +1,98 @@
+# PACK — shaback / فاز A1: اسکلت `apps/shaback`
+
+> spec: [`phases/A1-skeleton.md`](../../phases/A1-skeleton.md) — **منبع این pack، ولی §۰ آن جواب گرفت و §۲ کارت ۹‌اش حذف شد؛ دلیل زیر.**
+> تحویل فاز قبل: [`tasks/A0/HANDOFF.md`](../A0/HANDOFF.md) · ممیزی‌ها: [`audit/A0-*.md`](../../audit/)
+> وضعیت **فاز** فقط در [`ROADMAP.md`](../../ROADMAP.md) (ردیف A1 را مدیر در پایان فاز می‌زند). وضعیت **کارت** فقط در جدول مالکیت همین فایل.
+> نوشتهٔ نشست **`SHB-M6`**، ۱۴۰۵/۰۷/۰۹.
+> **این اولین فاز شبک است که کد می‌نویسد.** A0 فقط سند تولید کرد.
+
+## 🔴 `BASELINE = dcbf78c` — و درخت آن همین‌جا سنجیده شد
+
+`SHB-M6` خودش `git archive dcbf78c frontend` را اجرا کرد و شمرد. این اعداد **اندازه‌گیری‌شده‌اند، نه انتظار** — کارت‌ها به همین‌ها assert می‌کنند:
+
+| مرحله | فایل | `page.tsx` |
+|---|---|---|
+| درخت خام baseline | ۲۰۰۲ | **۱۰۵** |
+| پس از حذف ۸ فایل کارت ۱ | ۱۹۹۴ | ۱۰۵ |
+| پس از حذف ۱۶۰ فایل مردهٔ کارت ۲ | ۱۸۳۴ | ۱۰۵ |
+
+**۱۰۵ است، هیچ‌وقت ۱۰۸** (`git ls-tree | grep page.tsx` فایل‌های `*-page.tsx` را هم می‌گیرد).
+هر ۱۶۰ مسیر فهرست کد مرده در درخت baseline **وجود دارند** (`missing: 0`) و **هیچ‌کدام `page.tsx` نیست** — یعنی حذفشان هیچ مسیری را نمی‌برد.
+
+## ✅ چهار سؤال §۰ جواب گرفتند — سعید، ۱۴۰۵/۰۷/۰۹
+
+| سؤال | جواب | نتیجه |
+|---|---|---|
+| ۱. Sentry | **همان‌طور نگه دار** | سه فایل `sentry.*.config.ts` منتقل می‌شوند؛ `next.config.ts` با `withSentryConfig` پیچیده می‌شود (کارت ۳). ⚠️ `@sentry/cli` یک `allowBuilds` لازم دارد — کارت ۳. |
+| ۲. زبان‌های stub `ar/de/es/ch` | **در فاز A حفظ کن** | هر پنج زبان در `resources` می‌مانند. ردیف H3 نقشهٔ راه باز می‌ماند. |
+| ۳. فهرست حذف کد مرده | **بله — هر ۱۶۰ فایل + ۳۳ dependency، و ۴ تای unlisted اضافه شود** | کارت ۲. «مشکوک»ها دست نمی‌خورند. |
+| ۴. `NEXT_PUBLIC_API_URL` در dev | **`http://localhost:8000`** | کارت ۶. نایتلی پایین‌تر. |
+
+### نایتلی — چیزی که سعید داد و A1 مصرفش نمی‌کند، ولی A3–A6 می‌کنند
+
+روی cloud server یک reverse proxy روی WireGuard به این لپ‌تاپ (`10.0.0.2`) هست، برای تست از داخل **ایتا و برنامک**:
+
+| دامنه | مقصد |
+|---|---|
+| `nightly.shaback.ir` | `http://10.0.0.2:3000` |
+| `api.nightly.shaback.ir` | `http://10.0.0.2:8000` |
+| `storage.nightly.shaback.ir` | `http://10.0.0.2:9500` |
+
+🔴 **`nightly.shaback.ir` به `:3000` می‌رود، یعنی به فرانت قدیم شبک — نه به `apps/shaback` که روی `:3015` است.** تا وقتی کسی آن ردیف nginx را به `10.0.0.2:3015` نبرد، تست ایتا همچنان اپ قدیم را می‌بیند. آن تغییر **بیرون این مخزن** است (aapanel روی cloud server) و کار A1 نیست — ولی A3 تا A6 که جریان mini-app را بازتولید می‌کنند بدون آن نمی‌توانند زنده تست کنند. **این را به سعید یادآوری کنید، دوباره کشفش نکنید.**
+
+## ✅ پیش‌نیاز backend انجام شد — دست نزنید
+
+شرط پذیرش «درخواست به `:8000` بدون خطای CORS» بدون تغییر در مخزن شبک **برآورده نمی‌شد**. `backend/app/main.py:138-156` فهرست را هاردکد می‌سازد (`localhost:3000`، `127.0.0.1:3000`، `nightly.shaback.ir`، `api.nightly.shaback.ir`) به‌علاوهٔ `FRONTEND_URL`. مقدار قبلی `FRONTEND_URL` خودش `https://nightly.shaback.ir` بود — یعنی از قبل در فهرست و بی‌اثر.
+
+**با انتخاب صریح سعید (۱۴۰۵/۰۷/۰۹) `FRONTEND_URL` در `/home/saeed/projects/shaback/.env` خط ۱۱۵ به `http://localhost:3015` رفت و کانتینر recreate شد.** این کار را **مدیر خودش** کرد، نه یک کارت: اجازه‌اش از «سعید در چت گفت» می‌آید و به هیچ زیرعاملی نمی‌رسد (پروتکل §۱).
+
+```
+access-control-allow-origin: http://localhost:3015      ← سنجیده شد، ۲۰۰
+access-control-allow-origin: https://nightly.shaback.ir ← همچنان ۲۰۰ (هاردکد)
+```
+
+⚠️ **`docker restart` کافی نبود** — env در زمان **create** بار می‌شود. لازم بود `docker compose up -d --force-recreate --no-deps backend`. اگر لازم شد دوباره، همین.
+⚠️ **هزینه‌اش:** هر جای backend که از `FRONTEND_URL` **لینک** می‌سازد حالا `localhost:3015` می‌دهد. سعید با علم به این انتخاب کرد. مقدار قبلی در کامنت بالای همان خط `.env` نوشته شده تا برگرداندنش یک خط باشد.
+
+## سه قاعده که در پرامپت واگذاری هر کارت تکرار می‌شود
+
+1. **هرگز `git add -A` یا `git add .`.** مسیر صریح، `git status` قبل از هر کامیت، کامیت روی **`main`** — checkout مشترک است، برنچ نزنید. ریشهٔ مخزن پوشه‌های untracked مال نشست‌های دیگر دارد.
+2. **در `/home/saeed/projects/shaback` هیچ فایلی نوشته نمی‌شود.** فقط `git` read-only (`log`، `show`، `archive`، `diff`). `git checkout` / `git stash` ممنوع. تنها استثنای این فاز بالا انجام شد و بسته است.
+3. **تدریجی کامیت کنید** — اسکلت اول، بعد هر چند واحد کار. یک rate limit در A0 چهار کارگر را وسط کار کشت و سه‌تاشان روی دیسک هیچ نداشتند.
+
+## مرجع کپی و دفتر پختگی
+
+`ledger.sh best`: **`i18n` → خود شبک، L3** (تنها ردیف i18n کل دفتر؛ گارد `scripts/i18n-guard.mjs` تست پذیرش تکرارپذیر است). یعنی کارت ۵ **مکانیزم init** را از etebar می‌گیرد ولی `resources`/`detection`/گارد شبک **مرجع پلتفرم‌اند و حفظ می‌شوند** — این یک ارتقا نیست، یک هم‌راستاسازی است.
+`app-skeleton` و `docker-compose` در دفتر **`unknown`**‌اند (خانهٔ خالی، برای retro). مرجع کپی از خود فاز می‌آید: **کانفیگ‌ها از `apps/mizban`، نسخه‌های dependency از `apps/etebar`**.
+
+## محیط اجرا
+
+- **nexus شرط هر `pnpm` است** — `docker start nexus` قبل از هر اجرا، وگرنه بی‌صدا استال می‌شود.
+- `pnpm install` باید **۲۸** workspace project ببیند (۲۷ + shaback). اگر عدد خیلی کمتر بود، `pnpm-workspace.yaml`/`pnpm-lock.yaml` کلابر شده — `git diff` همان دو تا، نه شکار باگ dependency.
+- **پورت ۳۰۱۵ آزاد است** (سنجیده). `:3000`, `:8000`, `:9500` در اختیار استک خود شبک‌اند (`shaback_web`, `shaback_api`, `shaback_minio`) و **بالا می‌مانند** — parity به هر دو طرف نیاز دارد.
+- **لپ‌تاپ:** فقط `docker compose -f docker-compose.dev.yml up -d shaback`. `bazaar` دست‌نخورده. `kalapix` از ۱۴۰۵/۰۷/۰۸ دیگر always-on نیست — به‌هرحال دست نزنید.
+
+## جدول مالکیت
+
+| کارت | مسیرها (انحصاری) | agent | موج | وضعیت | کامیت |
+|---|---|---|---|---|---|
+| [۱](./cards/01.md) | `apps/shaback/**` | `impl-build` | ۱ | ⬜ | |
+| [۲](./cards/02.md) | `apps/shaback/**` | `impl-build` | ۲ | ⬜ | |
+| [۳](./cards/03.md) | `apps/shaback/{package.json,tsconfig.json,next.config.ts,postcss.config.mjs,eslint.config.js}` · ریشه: `pnpm-workspace.yaml`، `pnpm-lock.yaml` | `impl-build` | ۳ | ⬜ | |
+| [۴](./cards/04.md) | `apps/shaback/**` (sed سراسری) · `apps/shaback/app/api/health/route.ts` | `impl-chore` | ۴ | ⬜ | |
+| [۶](./cards/06.md) | `docker-compose.dev.yml` (بلاک `shaback`) · `package.json` ریشه (دو خط) · `.claude/launch.json` | `impl-build` | ۴ | ⬜ | |
+| [۵](./cards/05.md) | `apps/shaback/providers/i18n-provider.tsx` · `apps/shaback/i18n/**` | `impl-build` | ۵ | ⬜ | |
+| [۷](./cards/07.md) | `apps/shaback/**` | `impl-build` | ۶ | ⬜ | |
+| [۸](./cards/08.md) | — (بازبین، ادیت نمی‌کند) | `impl-verify` | ۷ | ⬜ | |
+
+**چرا این فاز تقریباً سریالی است:** تقریباً همهٔ کارت‌ها `apps/shaback/**` را لمس می‌کنند، و هم‌پوشانی مسیر یعنی در واقع یک کارت‌اند (پروتکل §۳). تنها کارت واقعاً موازی **۶** است (compose/launch/ریشه — هیچ اشتراکی با `apps/shaback` ندارد) که با کارت ۴ هم‌زمان می‌رود.
+
+## آنچه A2 از این فاز ارث می‌برد — دوباره نسنجید
+
+- **جدول ۷۹ ردیفی `A0-ui-classes.md` بعد از کارت ۲ روی ۳۹ ردیف می‌نشیند.** ۴۲ مورد از ۱۶۰ فایل مرده زیر `components/ui/` بودند. یعنی دامنهٔ A2 تقریباً نصف شد. **جدول A0 غلط نشد — کوچک شد.**
+- تصمیم RTL هستهٔ `packages/core/ui` (A0 کارت ۲: core با vendor بایت‌به‌بایت یکی، شبک عمداً واگرا، دامنه ۵ از ۵۹) همچنان **تصمیم پلتفرمی A2** است، نه باگ.
+- `RECONCILE.md` §۵-۲ (انشعاب instance بین i18next ۲۵/۲۶) با کارت ۳ (نسخه‌ها) و کارت ۵ (provider) **حل می‌شود**؛ A2 باید تأیید کند که شد.
+
+---
+
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۷/۰۹ · `SHB-M6`
