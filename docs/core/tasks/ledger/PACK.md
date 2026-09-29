@@ -11,10 +11,16 @@
 
 | کارت | مسیرها | agent | وضعیت | کامیت |
 |---|---|---|---|---|
-| ۱ | `docs/core/ops/ledger/**` · `scripts/ops/ledger.sh` · یک ردیف در `scripts/README.md` | impl-build | ⬜ | |
-| ۲ | `docs/core/ops/ledger/modules.jsonl` · `docs/core/ops/ledger/taxonomy.txt` (فقط append) | impl-architect | ⬜ | |
-| ۳ | `.claude/commands/impl-retro.md` · `docs/core/ops/IMPLEMENTATION_MANAGEMENT.md` · `docs/core/ops/MATURITY_LEDGER.md` · `docs/core/INDEX.md` | مدیر | ⬜ | |
-| ۴ | `.claude/commands/impl-manager-chip.md` | مدیر | ⬜ | |
+| ۱ | `docs/core/ops/ledger/**` · `scripts/ops/ledger.sh` · یک ردیف در `scripts/README.md` | impl-build | ✅ | f3af50a6 (+ اصلاح c7819e7b) |
+| ۲ | `modules.jsonl` · `taxonomy.txt` — سوییپ شاهد | impl-architect | ◐ فقط `core` و `bazaar`؛ ده اپ مانده → [کارت ۵](./cards/05.md) | |
+| ۳ | `.claude/commands/impl-retro.md` · `IMPLEMENTATION_MANAGEMENT.md` · `MATURITY_LEDGER.md` · `docs/core/INDEX.md` | مدیر | ✅ | 43aaf118 |
+| ۴ | `.claude/commands/impl-manager-chip.md` | مدیر | ✅ | daa5d2a2 |
+| ۵ | `modules.jsonl` · `taxonomy.txt` — ده اپ باقی‌مانده | impl-architect | ⬜ | |
+
+**دفتر از ۱۴۰۵/۰۷/۰۳ زنده است.** تا ۱۴۰۵/۰۷/۰۸، سیزده ردیف نشست (`BZR-M1`…`BZR-M9`،
+`KPX-M3`، `CORE-M1`) و نوزده ردیف ماژول از نشست‌های واقعی ثبت شده — یعنی `add-session`،
+`next-code` و بخش ۵ `/impl-retro` در عمل کار می‌کنند. آنچه عقب است سمت **ماژول** است،
+نه سمت نشست.
 
 کارت ۱ و کارت‌های ۳/۴ هم‌پوشانی مسیر ندارند → موازی. کارت ۲ **بعد از** کارت ۱ می‌آید
 (به اسکریپت و به `taxonomy.txt` نیاز دارد).
