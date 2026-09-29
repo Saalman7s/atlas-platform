@@ -9,7 +9,7 @@ import {
   ToolbarDescription,
   ToolbarHeading,
   ToolbarPageTitle,
-} from '@/partials/common/toolbar';
+} from '@/app/components/partials/common/toolbar';
 import { Button } from '@/components/ui/button';
 import { Container } from '@/components/common/container';
 import { RolesContent } from './content';

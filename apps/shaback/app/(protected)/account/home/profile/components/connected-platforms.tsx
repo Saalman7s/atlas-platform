@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { HexagonBadge } from '@/partials/common/hexagon-badge';
+import { HexagonBadge } from '@/app/components/partials/common/hexagon-badge';
 import type { Channel, ChannelPlatform } from '@/types';
 import { PLATFORM_LOGO, getPlatformLabel } from './constants';
 

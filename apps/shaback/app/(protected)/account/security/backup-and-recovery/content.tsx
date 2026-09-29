@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import {
   HighlightedPosts,
   HighlightedPostsItems,
-} from '@/partials/common/highlighted-posts';
+} from '@/app/components/partials/common/highlighted-posts';
 import { Book, Database } from 'lucide-react';
 import { Backup, BackupSettings, BackupFaq } from './components';
 

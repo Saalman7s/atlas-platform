@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
-import { Navbar, NavbarActions } from '@/partials/navbar/navbar';
-import { NavbarMenu } from '@/partials/navbar/navbar-menu';
+import { Navbar, NavbarActions } from '@/app/components/partials/navbar/navbar';
+import { NavbarMenu } from '@/app/components/partials/navbar/navbar-menu';
 import { MENU_SIDEBAR } from '@/config/menu.config';
 import { useSettings } from '@/providers/settings-provider';
 import { Container } from '@/components/common/container';

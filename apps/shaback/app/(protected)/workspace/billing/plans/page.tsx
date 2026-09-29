@@ -8,7 +8,7 @@ import {
   Toolbar,
   ToolbarActions,
   ToolbarHeading,
-} from '@/layouts/main/components/toolbar';
+} from '@/app/components/layouts/main/components/toolbar';
 import { Button } from '@/components/ui/button';
 import { Container } from '@/components/common/container';
 import { AccountPlansContent } from '@/app/(protected)/workspace/billing/plans/content';

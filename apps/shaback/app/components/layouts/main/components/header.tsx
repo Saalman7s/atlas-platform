@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
-import { SearchDialog } from '@/partials/dialogs/search/search-dialog';
-import { ChatSheet } from '@/partials/topbar/chat-sheet';
-import { DropdownMenuApps } from '@/partials/topbar/dropdown-menu-apps';
-import { NotificationsSheet } from '@/partials/topbar/notifications-sheet';
-import { UserDropdownMenu } from '@/partials/topbar/user-dropdown-menu';
+import { SearchDialog } from '@/app/components/partials/dialogs/search/search-dialog';
+import { ChatSheet } from '@/app/components/partials/topbar/chat-sheet';
+import { DropdownMenuApps } from '@/app/components/partials/topbar/dropdown-menu-apps';
+import { NotificationsSheet } from '@/app/components/partials/topbar/notifications-sheet';
+import { UserDropdownMenu } from '@/app/components/partials/topbar/user-dropdown-menu';
 import { useAuthStore } from '@/store/authStore';
 import { Bell, Building2, Headset, Search } from 'lucide-react';
 import { DEFAULT_AVATAR_URL } from '@/lib/constants';

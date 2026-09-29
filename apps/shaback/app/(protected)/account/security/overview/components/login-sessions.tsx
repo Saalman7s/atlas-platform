@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
-import { DropdownMenu5 } from '@/partials/dropdown-menu/dropdown-menu-5';
-import { DropdownMenu6 } from '@/partials/dropdown-menu/dropdown-menu-6';
+import { DropdownMenu5 } from '@/app/components/partials/dropdown-menu/dropdown-menu-5';
+import { DropdownMenu6 } from '@/app/components/partials/dropdown-menu/dropdown-menu-6';
 import { EllipsisVertical, Monitor, Laptop, Smartphone, Tablet } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';

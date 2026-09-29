@@ -10,7 +10,7 @@ import {
   ToolbarDescription,
   ToolbarHeading,
   ToolbarPageTitle,
-} from '@/partials/common/toolbar';
+} from '@/app/components/partials/common/toolbar';
 import { ChannelGroupsContent } from './components/channel-groups-content';
 
 export default function FeatureChannelGroupsPage() {

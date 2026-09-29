@@ -8,7 +8,7 @@ import { CreditCard, MessageCircle, ShieldCheck } from 'lucide-react';
 import {
   HighlightedPosts,
   HighlightedPostsItems,
-} from '@/partials/common/highlighted-posts';
+} from '@/app/components/partials/common/highlighted-posts';
 import { appToast } from '@/components/common/app-toast';
 import { ContentLoader } from '@/components/common/content-loader';
 import { useWorkspaceStore } from '@/store/workspaceStore';

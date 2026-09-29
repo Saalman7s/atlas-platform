@@ -1,7 +1,7 @@
 'use client';
 
 import { ReactNode } from 'react';
-import { HexagonBadge } from '@/partials/common/hexagon-badge';
+import { HexagonBadge } from '@/app/components/partials/common/hexagon-badge';
 import { Card } from '@/components/ui/card';
 
 interface IProductInsightProps {

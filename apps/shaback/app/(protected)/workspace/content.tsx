@@ -37,7 +37,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { CardAddNewRow } from '@/partials/cards';
+import { CardAddNewRow } from '@/app/components/partials/cards';
 import { appToast } from '@/components/common/app-toast';
 import { WorkspaceEmptyState } from './empty-state';
 

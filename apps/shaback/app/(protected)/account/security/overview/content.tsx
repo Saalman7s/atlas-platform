@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import {
   HighlightedPosts,
   HighlightedPostsItems,
-} from '@/partials/common/highlighted-posts';
+} from '@/app/components/partials/common/highlighted-posts';
 import { ShieldCheck, ShieldOff, ShieldQuestion } from 'lucide-react';
 import { toAbsoluteUrl } from '@/lib/helpers';
 import { FeaturesHighlight } from '@/app/(protected)/public-profile/profiles/creator/components/features-highlight';

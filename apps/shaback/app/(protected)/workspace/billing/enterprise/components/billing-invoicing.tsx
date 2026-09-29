@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
-import { DropdownMenu2 } from '@/partials/dropdown-menu/dropdown-menu-2';
+import { DropdownMenu2 } from '@/app/components/partials/dropdown-menu/dropdown-menu-2';
 import { Download, EllipsisVertical } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

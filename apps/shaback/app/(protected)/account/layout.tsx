@@ -2,7 +2,7 @@
 
 import { Fragment, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { UserHero } from '@/partials/common/user-hero';
+import { UserHero } from '@/app/components/partials/common/user-hero';
 import { UserAvatar } from '@/components/common/user-avatar';
 import { useAuthStore } from '@/store/authStore';
 import { getInitials } from '@/lib/helpers';

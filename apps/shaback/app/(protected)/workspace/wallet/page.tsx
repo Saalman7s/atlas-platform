@@ -8,7 +8,7 @@ import {
   ToolbarDescription,
   ToolbarHeading,
   ToolbarPageTitle,
-} from '@/partials/common/toolbar';
+} from '@/app/components/partials/common/toolbar';
 import { Container } from '@/components/common/container';
 import { WorkspacePageNavbar } from '@/app/(protected)/workspace/page-navbar';
 import { WorkspaceWalletContent } from './content';

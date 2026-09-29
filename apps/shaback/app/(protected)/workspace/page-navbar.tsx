@@ -1,7 +1,7 @@
 'use client';
 
-import { Navbar } from '@/partials/navbar/navbar';
-import { NavbarMenu } from '@/partials/navbar/navbar-menu';
+import { Navbar } from '@/app/components/partials/navbar/navbar';
+import { NavbarMenu } from '@/app/components/partials/navbar/navbar-menu';
 import { MENU_SIDEBAR } from '@/config/menu.config';
 import { useSettings } from '@/providers/settings-provider';
 import { Container } from '@/components/common/container';
