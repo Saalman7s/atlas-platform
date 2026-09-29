@@ -4,7 +4,7 @@
 > فایل فاز قدیم: [`phases/A0-baseline-audit.md`](../../phases/A0-baseline-audit.md) — **منبع این pack است، ولی §۲-۶ آن عمداً شکسته شد؛ دلیل در `RECONCILE.md` §۳.**
 > وضعیت **فاز** فقط در [`ROADMAP.md`](../../ROADMAP.md). وضعیت **کارت** فقط در جدول مالکیت همین فایل.
 > نوشتهٔ نشست **`SHB-M1`**، ۱۴۰۵/۰۷/۰۸. اولین task pack شبک — پیش از این `docs/shaback/tasks/` وجود نداشت.
-> **تحویل:** `SHB-M1` در ۲۴٪ context تحویل داد → [`HANDOFF.md`](./HANDOFF.md). هیچ کارتی dispatch نشد؛ هر هفت کارت ⬜ است. نشست جاری: `SHB-M2`.
+> **تحویل:** `SHB-M1` در ۲۴٪ context تحویل داد → [`HANDOFF.md`](./HANDOFF.md). نشست جاری: `SHB-M2` — کارت ۱ بسته شد (`bbb56e38`)؛ موج ۲ آمادهٔ واگذاری است.
 > **این فاز هیچ کدی را منتقل نمی‌کند و هیچ فایلی در `apps/` نمی‌سازد.** خروجی‌اش فقط سند است. اولین فازی که کد می‌زند A1 است.
 
 ## ✅ پیش‌نیاز P0 — انجام شد
@@ -63,7 +63,7 @@ git -C /home/saeed/projects/shaback diff --shortstat dcbf78c..a0be821 -- fronten
 
 | کارت | مسیرها (انحصاری) | agent | موج | وضعیت | کامیت |
 |---|---|---|---|---|---|
-| [۱](./cards/01.md) | `docs/shaback/audit/A0-baseline.md` · ردیف P0 در `docs/shaback/ROADMAP.md` | `impl-chore` | ۱ | ⬜ | |
+| [۱](./cards/01.md) | `docs/shaback/audit/A0-baseline.md` · ردیف P0 در `docs/shaback/ROADMAP.md` | `impl-chore` | ۱ | ✅ | `bbb56e38` |
 | [۲](./cards/02.md) | `docs/shaback/audit/A0-ui-classes.md` · `scripts/migration/shaback/ui-classify.sh` | `impl-build` | ۲ | ⬜ | |
 | [۳](./cards/03.md) | `docs/shaback/audit/A0-dead-code.md` | `impl-build` | ۲ | ⬜ | |
 | [۴](./cards/04.md) | `docs/shaback/audit/A0-env.md` | `impl-chore` | ۲ | ⬜ | |
@@ -98,4 +98,4 @@ docker start nexus        # قبل از هر pnpm — بدون این، بی‌�
 
 ---
 
-**آخرین به‌روزرسانی:** ۱۴۰۵/۰۷/۰۸ · `SHB-M1`
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۷/۰۸ · `SHB-M2`
