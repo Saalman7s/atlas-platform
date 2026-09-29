@@ -79,7 +79,7 @@ access-control-allow-origin: https://nightly.shaback.ir ← همچنان ۲۰۰ 
 | [۱](./cards/01.md) | `apps/shaback/**` | `impl-build` | ۱ | ✅ | `45d0defe` |
 | [۲](./cards/02.md) | `apps/shaback/**` | `impl-build` | ۲ | ✅ | `84262b5f`+`79040982` |
 | [۳](./cards/03.md) | `apps/shaback/{package.json,tsconfig.json,next.config.ts,postcss.config.mjs,eslint.config.js}` · ریشه: `pnpm-workspace.yaml`، `pnpm-lock.yaml` | `impl-build` | ۳ | ✅ | `c55a4f85`+`7e238f01` |
-| [۴](./cards/04.md) | `apps/shaback/**` (sed سراسری) · `apps/shaback/app/api/health/route.ts` | `impl-chore` | ۴ | ⬜ | |
+| [۴](./cards/04.md) | `apps/shaback/**` (sed سراسری) · `apps/shaback/app/api/health/route.ts` | `impl-chore` | ۴ | ✅ | `122fb3de`+`9078ecfe` |
 | [۶](./cards/06.md) | `docker-compose.dev.yml` (بلاک `shaback`) · `package.json` ریشه (دو خط) · `.claude/launch.json` | `impl-build` | ۴ | ⬜ | |
 | [۵](./cards/05.md) | `apps/shaback/providers/i18n-provider.tsx` · `apps/shaback/i18n/**` | `impl-build` | ۵ | ⬜ | |
 | [۷](./cards/07.md) | `apps/shaback/**` | `impl-build` | ۶ | ⬜ | |
