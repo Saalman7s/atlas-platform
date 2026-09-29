@@ -212,6 +212,19 @@ SELECT status, count(*) FROM subscriptions GROUP BY status;
   prefetch سمت کلاینت Next.js هنگام ناوبری سریع بین مسیرهاست (نه یک خطای کنسول، نه
   ۴xx/۵xx واقعی)؛ چون قاعدهٔ کارت «هر ۴xx/۵xx» می‌گوید، همین‌جا ثبت شد ولی به‌عنوان باگ
   طبقه‌بندی نمی‌شود.
+- **`docs/misc/ONBOARDING.md` مخزن شبک اسکریپتی را مستند می‌کند که وجود ندارد.** خط ۳۱۶
+  آن دستور کامل `docker exec shaback_api python scripts/reset_test_user.py 989391183837`
+  را می‌دهد، ولی `reset_test_user.py` **در هیچ‌جای مخزن نیست** — نه `scripts/`، نه
+  `backend/scripts/`:
+
+  ```bash
+  find /home/saeed/projects/shaback -name 'reset_test_user.py' -not -path '*/node_modules/*'
+  # خروجی خالی
+  ```
+
+  پیدا شد وقتی `SHB-M4` دنبال راه ریست رمز کاربر مدیر می‌گشت. باگ **سند** مبدأ است نه
+  کد، و طبق D10 فاز A تعمیرش نمی‌کند — ثبتش می‌کند.
+
 - بیرون از این موارد: چیز دیگری دیده نشد (نه ۴xx/۵xx دیگری، نه خطای کنسول دیگری تا
   لحظهٔ توقف).
 
