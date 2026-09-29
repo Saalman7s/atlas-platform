@@ -1578,7 +1578,69 @@ providers/eitaa-provider.tsx:67:// Haptic feedback
 
 ## dependencyهای بی‌مصرف
 
-pending
+knip's `dependencies` + `devDependencies` sections, 33 packages total (28 + 5).
+Every one was cross-checked with a bare-name grep (`grep -rl "'<pkg>'" "$SNAP"
+--include=*.ts*`) against the whole snapshot: every hit for these 33 packages lands
+in a file that is *itself* already in the فایل‌های بی‌مصرف list above — e.g.
+`@radix-ui/react-context-menu` is imported only by `components/ui/context-menu.tsx`
+(dead), `react-day-picker` only by `components/ui/calendar.tsx` and
+`app/(protected)/components/dashboard-layout.tsx` (both dead). Once A1 deletes list
+1, every one of these 33 becomes fully orphaned — knip's dependency graph already
+reflects that correctly, it is not treating unused-export chains as usage.
+
+For the 5 devDependencies specifically: `eslint.config.mjs` and
+`postcss.config.mjs` were read directly (not just grepped) because devDependencies
+are often used only from config, invisible to an import grep. Neither config file
+references `eslint-config-prettier`, `eslint-plugin-react`, `eslint-config-next`, or
+`autoprefixer` by any name — `postcss.config.mjs` has a single plugin,
+`@tailwindcss/postcss`; `eslint.config.mjs` imports only
+`@typescript-eslint/parser`, `@typescript-eslint/eslint-plugin`, and
+`eslint-plugin-react-hooks` (that last one is not on either list below — it's a
+live, listed dependency). All 5 are genuinely unused, not just unimported.
+
+### dependencies (28)
+
+| Name | package.json | Only (dead) consumer |
+|---|---|---|
+| `@dnd-kit/modifiers` | `:16:6` | `components/ui/data-grid-table-dnd.tsx`, `components/ui/data-grid-table-dnd-rows.tsx` |
+| `@dnd-kit/sortable` | `:17:6` | `components/ui/sortable.tsx`, `components/ui/kanban.tsx`, `components/ui/data-grid-table-dnd.tsx`, `components/ui/data-grid-table-dnd-rows.tsx` |
+| `@faker-js/faker` | `:19:6` | none found (0 grep hits anywhere) — ت۷ name, see note below |
+| `@headless-tree/core` | `:20:6` | `components/ui/tree.tsx` |
+| `@radix-ui/react-context-menu` | `:23:6` | `components/ui/context-menu.tsx` |
+| `@radix-ui/react-dialog` | `:24:6` | `components/ui/command.tsx` |
+| `@radix-ui/react-hover-card` | `:26:6` | `components/ui/hover-card.tsx` |
+| `@radix-ui/react-popover` | `:27:6` | `components/common/recaptcha-popover.tsx` |
+| `@tanstack/react-query-devtools` | `:32:6` | none found |
+| `@tiptap/extension-link` | `:34:6` | none found |
+| `@tiptap/extension-underline` | `:35:6` | none found |
+| `@tiptap/react` | `:36:6` | none found |
+| `@tiptap/starter-kit` | `:37:6` | none found |
+| `cmdk` | `:42:6` | `components/ui/command.tsx` |
+| `dompurify` | `:44:6` | none found |
+| `embla-carousel-autoplay` | `:45:6` | none found |
+| `embla-carousel-react` | `:46:6` | `components/ui/carousel.tsx` |
+| `leaflet` | `:51:6` | none found (no file references `leaflet` at all, not even a dead one) |
+| `next-i18next` | `:55:6` | none found — ت۷ name, see note below |
+| `react-aria-components` | `:60:6` | `components/ui/datefield.tsx` |
+| `react-aspect-ratio` | `:61:6` | none found — ت۷ name, see note below |
+| `react-day-picker` | `:63:6` | `components/ui/calendar.tsx`, `app/(protected)/components/dashboard-layout.tsx` |
+| `react-is` | `:68:6` | none found |
+| `react-leaflet` | `:69:6` | none found |
+| `react-resizable-panels` | `:72:6` | `components/ui/resizable.tsx` |
+| `react-wrap-balancer` | `:73:6` | none found — ت۷ name, see note below |
+| `recharts` | `:74:6` | `components/ui/chart.tsx` |
+| `vaul` | `:78:6` | `components/ui/drawer.tsx` |
+
+### devDependencies (5)
+
+| Name | package.json | Note |
+|---|---|---|
+| `@types/leaflet` | `:84:6` | pairs with `leaflet`/`react-leaflet` above — none of the three used |
+| `autoprefixer` | `:88:6` | not in `postcss.config.mjs`'s single-plugin config (`@tailwindcss/postcss` only) |
+| `eslint-config-next` | `:90:6` | not in `eslint.config.mjs` |
+| `eslint-config-prettier` | `:91:6` | not in `eslint.config.mjs` |
+| `eslint-plugin-react` | `:92:6` | not in `eslint.config.mjs` (which does use `eslint-plugin-react-hooks` — a different, live package) |
+
 
 ## مشکوک
 
