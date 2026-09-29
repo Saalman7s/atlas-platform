@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "target": "es5",
+    "target": "ES2017",
     "lib": [
       "dom",
       "dom.iterable",
@@ -9,11 +9,10 @@
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
-    "forceConsistentCasingInFileNames": true,
     "noEmit": true,
     "esModuleInterop": true,
     "module": "esnext",
-    "moduleResolution": "node10",
+    "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
@@ -25,8 +24,13 @@
     ],
     "paths": {
       "@/*": [
-        "./*",
-        "./app/components/*"
+        "./*"
+      ],
+      "@atlas/ui": [
+        "../../packages/core/ui/index.ts"
+      ],
+      "@atlas/persian-date": [
+        "../../packages/core/persian-date/src/index.ts"
       ]
     }
   },
@@ -38,6 +42,7 @@
     ".next/dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    ".next"
   ]
 }
