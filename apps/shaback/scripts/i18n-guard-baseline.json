@@ -1,0 +1,10 @@
+{
+  "_comment": "Accepted i18n-guard exceptions as of the last write. Remove an entry once its file is converted — the guard does not require this, but a shrinking baseline is the point of the exercise. Regenerate with: node scripts/i18n-guard.mjs --write-baseline",
+  "hardcodedPersian": [
+    "app/(protected)/account/security/backup-and-recovery/components/backup-data.ts",
+    "app/(protected)/posts/components/post-form-shared.ts",
+    "app/global-error.tsx",
+    "app/layout.tsx"
+  ],
+  "moduleScopeT": []
+}

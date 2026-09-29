@@ -1,0 +1,86 @@
+/**
+ * Eitaa WebApp SDK CSS Variables
+ * These variables are automatically set by the SDK
+ */
+
+:root {
+  /* Viewport */
+  --tg-viewport-height: 100vh;
+  --tg-viewport-stable-height: 100vh;
+  
+  /* Safe Area Insets */
+  --tg-safe-area-inset-top: 0px;
+  --tg-safe-area-inset-bottom: 0px;
+  --tg-safe-area-inset-left: 0px;
+  --tg-safe-area-inset-right: 0px;
+  
+  /* Content Safe Area Insets */
+  --tg-content-safe-area-inset-top: 0px;
+  --tg-content-safe-area-inset-bottom: 0px;
+  --tg-content-safe-area-inset-left: 0px;
+  --tg-content-safe-area-inset-right: 0px;
+  
+  /* Color Scheme */
+  --tg-color-scheme: light;
+}
+
+/**
+ * Utility classes for Eitaa safe areas
+ */
+
+/* Apply safe area padding */
+.eitaa-safe-area {
+  padding-top: var(--tg-safe-area-inset-top);
+  padding-bottom: var(--tg-safe-area-inset-bottom);
+  padding-left: var(--tg-safe-area-inset-left);
+  padding-right: var(--tg-safe-area-inset-right);
+}
+
+.eitaa-safe-area-top {
+  padding-top: var(--tg-safe-area-inset-top);
+}
+
+.eitaa-safe-area-bottom {
+  padding-bottom: var(--tg-safe-area-inset-bottom);
+}
+
+.eitaa-safe-area-left {
+  padding-left: var(--tg-safe-area-inset-left);
+}
+
+.eitaa-safe-area-right {
+  padding-right: var(--tg-safe-area-inset-right);
+}
+
+/* Apply content safe area padding */
+.eitaa-content-safe-area {
+  padding-top: var(--tg-content-safe-area-inset-top);
+  padding-bottom: var(--tg-content-safe-area-inset-bottom);
+  padding-left: var(--tg-content-safe-area-inset-left);
+  padding-right: var(--tg-content-safe-area-inset-right);
+}
+
+.eitaa-content-safe-area-top {
+  padding-top: var(--tg-content-safe-area-inset-top);
+}
+
+.eitaa-content-safe-area-bottom {
+  padding-bottom: var(--tg-content-safe-area-inset-bottom);
+}
+
+/* Viewport height utilities */
+.eitaa-viewport-height {
+  height: var(--tg-viewport-height);
+}
+
+.eitaa-viewport-stable-height {
+  height: var(--tg-viewport-stable-height);
+}
+
+.eitaa-min-viewport-height {
+  min-height: var(--tg-viewport-height);
+}
+
+.eitaa-max-viewport-height {
+  max-height: var(--tg-viewport-height);
+}

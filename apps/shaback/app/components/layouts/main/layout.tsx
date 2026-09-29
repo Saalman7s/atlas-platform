@@ -1,0 +1,77 @@
+'use client';
+
+import { useIsMobile } from '@/hooks/use-mobile';
+import { cn } from '@/lib/utils';
+import { useSettings } from '@/providers/settings-provider';
+import { SupportChatProvider } from '@/providers/support-chat-provider';
+import { NavigationLoadingProvider } from '@/providers/navigation-loading-provider';
+import { ReactNode, useEffect } from 'react';
+import { BottomNav } from './components/bottom-nav';
+import { Footer } from './components/footer';
+import { Header } from './components/header';
+import { Sidebar } from './components/sidebar';
+
+export function MainLayout({ children }: { children: ReactNode }) {
+  const isMobile = useIsMobile();
+  const { settings, setOption } = useSettings();
+
+  useEffect(() => {
+    const bodyClass = document.body.classList;
+
+    if (settings.layouts.main.sidebarCollapse) {
+      bodyClass.add('sidebar-collapse');
+    } else {
+      bodyClass.remove('sidebar-collapse');
+    }
+  }, [settings]); // Runs only on settings update
+
+  useEffect(() => {
+    // Set current layout
+    setOption('layout', 'main');
+  }, [setOption]);
+
+  useEffect(() => {
+    const bodyClass = document.body.classList;
+
+    // Add a class to the body element
+    bodyClass.add('main');
+    bodyClass.add('sidebar-fixed');
+    bodyClass.add('header-fixed');
+
+    const timer = setTimeout(() => {
+      bodyClass.add('layout-initialized');
+    }, 1000); // 1000 milliseconds
+
+    // Remove the class when the component is unmounted
+    return () => {
+      bodyClass.remove('main');
+      bodyClass.remove('sidebar-fixed');
+      bodyClass.remove('sidebar-collapse');
+      bodyClass.remove('header-fixed');
+      bodyClass.remove('layout-initialized');
+      clearTimeout(timer);
+    };
+  }, []); // Runs only once on mount
+
+  return (
+    <NavigationLoadingProvider>
+      <SupportChatProvider>
+        {!isMobile && <Sidebar />}
+
+        <div className="wrapper flex grow flex-col">
+          <Header />
+
+          <main className={cn('grow pt-5', isMobile && 'pb-24')} role="content">
+            {children}
+          </main>
+
+          {!isMobile && <Footer />}
+        </div>
+
+        {isMobile && <BottomNav />}
+      </SupportChatProvider>
+    </NavigationLoadingProvider>
+  );
+}
+
+export default MainLayout;
