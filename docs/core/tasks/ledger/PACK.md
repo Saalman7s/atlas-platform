@@ -17,7 +17,9 @@
 | ۴ | `.claude/commands/impl-manager-chip.md` | مدیر | ✅ | daa5d2a2 |
 | ۵ | `modules.jsonl` · `taxonomy.txt` — ده اپ باقی‌مانده | impl-architect | ✅ | f7748977 |
 | [۶](./cards/06.md) | `scripts/ops/ledger.sh` — `best`/`show` باید `why` را نشان بدهند؛ `add` باید شاهد را راستی‌آزمایی کند | impl-build | ✅ | 058806d7 |
-| [۷](./cards/07.md) | `modules.jsonl` — چهار ردیف هستهٔ L4 بدون تست، با خوانش نردبانی §۲ | impl-architect | 🔄 | |
+| [۷](./cards/07.md) | `modules.jsonl` — چهار ردیف هستهٔ L4 بدون تست، با خوانش نردبانی §۲ | impl-architect | ✅ | 34219cbe |
+| [۸](./cards/08.md) | `ledger.sh` — راستی‌آزمایی شاهد چندتوکنی، به ازای هر token | impl-build | ✅ | 52f6ffca |
+| [۹](./cards/09.md) | `ledger.sh` · `ledger/README.md` — `ATLAS_LEDGER_DIR` تا تست به دفتر زنده نرسد | impl-build | ✅ | ccb59bf9 |
 
 **دفتر از ۱۴۰۵/۰۷/۰۳ زنده است.** تا ۱۴۰۵/۰۷/۰۸، سیزده ردیف نشست (`BZR-M1`…`BZR-M9`،
 `KPX-M3`، `CORE-M1`) و نوزده ردیف ماژول از نشست‌های واقعی ثبت شده — یعنی `add-session`،
