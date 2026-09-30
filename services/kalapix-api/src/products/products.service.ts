@@ -46,12 +46,17 @@ export class ProductsService {
   }
 
   /**
-   * Returns products that have no non-duplicate Image row for the same
-   * barcode + tenantId. Used by the operator missing-image worklist.
+   * Returns products that are live on WooCommerce (have at least one
+   * `sync_statuses` row with status != 'not_in_wc') but have no
+   * non-duplicate Image row.  This is the operator missing-image worklist.
    *
-   * `isDuplicate` images are excluded from the "has an image" check so
-   * that a product whose only image was marked duplicate stays on the
-   * worklist (it effectively has no usable image).
+   * "Live on WooCommerce" is the scope because the strategy doc counts
+   * 2,219 such products as the real target — the full `products` table
+   * has 41k rows including WC-absent products that aren't actionable here.
+   *
+   * `isDuplicate` images are excluded from the "has an image" check: a
+   * product whose only image was marked duplicate stays on the worklist
+   * (it effectively has no usable image).
    */
   private async listMissingImage(
     page: number,
@@ -65,9 +70,15 @@ export class ProductsService {
       : '';
     const searchParam = search ? `%${search}%` : undefined;
 
-    const baseWhere = `
+    // Core filter: live on WC AND no usable image
+    const liveAndMissingBase = `
       FROM products p
-      WHERE NOT EXISTS (
+      WHERE EXISTS (
+        SELECT 1 FROM store_products sp
+        JOIN sync_statuses ss ON ss."storeProductId" = sp.id
+        WHERE sp.barcode = p.barcode AND ss.status <> 'not_in_wc'
+      )
+      AND NOT EXISTS (
         SELECT 1 FROM images i
         WHERE i.barcode = p.barcode
           AND i."tenantId" = p."tenantId"
@@ -91,17 +102,42 @@ export class ProductsService {
 
     const [countRows, rows] = searchParam
       ? await Promise.all([
-          this.prisma.$queryRawUnsafe<CountRow[]>(`SELECT COUNT(*) AS count ${baseWhere}`, searchParam),
+          this.prisma.$queryRawUnsafe<CountRow[]>(`SELECT COUNT(*) AS count ${liveAndMissingBase}`, searchParam),
           this.prisma.$queryRawUnsafe<ProductRow[]>(
-            `SELECT p.id, p.barcode, p.name, p."nameNormalized", p."rawCategory", p."rawBrand", p.description, p."createdAt", p."updatedAt" ${baseWhere} ORDER BY p.id DESC LIMIT $1 OFFSET $2`,
+            `SELECT p.id, p.barcode, p.name, p."nameNormalized", p."rawCategory", p."rawBrand", p.description, p."createdAt", p."updatedAt" ${liveAndMissingBase} ORDER BY p.id DESC LIMIT $1 OFFSET $2`,
             take,
             skip,
             searchParam,
           ),
         ])
       : await Promise.all([
-          this.prisma.$queryRaw<CountRow[]>`SELECT COUNT(*) AS count FROM products p WHERE NOT EXISTS (SELECT 1 FROM images i WHERE i.barcode = p.barcode AND i."tenantId" = p."tenantId" AND i."isDuplicate" = false)`,
-          this.prisma.$queryRaw<ProductRow[]>`SELECT p.id, p.barcode, p.name, p."nameNormalized", p."rawCategory", p."rawBrand", p.description, p."createdAt", p."updatedAt" FROM products p WHERE NOT EXISTS (SELECT 1 FROM images i WHERE i.barcode = p.barcode AND i."tenantId" = p."tenantId" AND i."isDuplicate" = false) ORDER BY p.id DESC LIMIT ${take} OFFSET ${skip}`,
+          this.prisma.$queryRaw<CountRow[]>`
+            SELECT COUNT(*) AS count
+            FROM products p
+            WHERE EXISTS (
+              SELECT 1 FROM store_products sp
+              JOIN sync_statuses ss ON ss."storeProductId" = sp.id
+              WHERE sp.barcode = p.barcode AND ss.status <> 'not_in_wc'
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM images i
+              WHERE i.barcode = p.barcode AND i."tenantId" = p."tenantId" AND i."isDuplicate" = false
+            )
+          `,
+          this.prisma.$queryRaw<ProductRow[]>`
+            SELECT p.id, p.barcode, p.name, p."nameNormalized", p."rawCategory", p."rawBrand", p.description, p."createdAt", p."updatedAt"
+            FROM products p
+            WHERE EXISTS (
+              SELECT 1 FROM store_products sp
+              JOIN sync_statuses ss ON ss."storeProductId" = sp.id
+              WHERE sp.barcode = p.barcode AND ss.status <> 'not_in_wc'
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM images i
+              WHERE i.barcode = p.barcode AND i."tenantId" = p."tenantId" AND i."isDuplicate" = false
+            )
+            ORDER BY p.id DESC LIMIT ${take} OFFSET ${skip}
+          `,
         ]);
 
     return {
