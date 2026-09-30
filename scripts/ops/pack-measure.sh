@@ -13,7 +13,9 @@
 # character than English does. The two coefficients below are not guesses: they
 # were measured from 142 real Write calls to .md files in this repo's own
 # transcripts, where output_tokens is exact and the character count is known.
-# Re-derive them any time with --calibrate.
+# Re-derive them any time with --calibrate. --calibrate reads transcripts for
+# the project it is run from — ATLAS_PROJECT_DIR/--project, same convention
+# token-report.sh and session-report.sh already use — not a hard-coded repo.
 set -euo pipefail
 
 CHARS_PER_TOKEN_FA=1.26      # Persian-dominant markdown, measured
@@ -22,15 +24,20 @@ CHARS_PER_TOKEN_EN=1.92      # English/ASCII-dominant markdown, measured
 usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 MODE=summary
+PROJECT_DIR="${ATLAS_PROJECT_DIR:-$(pwd)}"
 case "${1:-}" in
   -h|--help) usage ;;
   --cards)   MODE=cards;   shift ;;
   --compare) MODE=compare; shift ;;
-  --calibrate) MODE=calibrate; shift ;;
+  --calibrate) MODE=calibrate; shift
+    case "${1:-}" in
+      --project) PROJECT_DIR="$2"; shift 2 ;;
+    esac
+    ;;
 esac
 [ "$MODE" = calibrate ] || [ $# -gt 0 ] || usage 1
 
-export MODE CHARS_PER_TOKEN_FA CHARS_PER_TOKEN_EN
+export MODE CHARS_PER_TOKEN_FA CHARS_PER_TOKEN_EN PROJECT_DIR
 python3 - "$@" <<'PY'
 import sys, os, re, json, glob, collections
 
@@ -84,9 +91,15 @@ def fmt(m):
             f'  per card: {m["lines"]/n:>5.1f} lines   ~{m["tokens"]/n:>5.0f} tokens')
 
 def calibrate():
+    # Same derivation token-report.sh/session-report.sh use: the transcript dir
+    # name is the absolute project path with '/' turned into '-'. No repo is
+    # hard-coded, so this reads whichever project ATLAS_PROJECT_DIR/--project
+    # points at (default: cwd) rather than always atlas-platform's own history.
+    project = os.path.abspath(os.environ["PROJECT_DIR"])
+    projdir = os.path.join(os.path.expanduser('~/.claude/projects'),
+                            project.replace('/', '-'))
     rows = []
-    for f in glob.glob(os.path.expanduser(
-            '~/.claude/projects/-home-saeed-projects-atlas-platform/*.jsonl')):
+    for f in glob.glob(os.path.join(projdir, '*.jsonl')):
         try: fh = open(f, encoding='utf-8')
         except OSError: continue
         for line in fh:
@@ -111,7 +124,7 @@ def calibrate():
             if not body or len(body) < 1500 or out < 100: continue
             rows.append((len(PERSIAN.findall(body)) / len(body), len(body), out))
     if not rows:
-        print('no samples found in transcripts'); return
+        print(f'no samples found in transcripts (looked in {projdir})'); return
     print(f"{'persian-char share':>24} {'n':>5} {'chars':>10} {'tokens':>9} {'chars/token':>12}")
     for lo, hi, lab in [(0, .05, 'English / ASCII'), (.05, .25, '5-25% mixed'),
                         (.25, .45, '25-45% mixed'), (.45, 1.01, 'Persian prose')]:
