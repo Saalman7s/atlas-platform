@@ -1,6 +1,7 @@
-import { Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import { IsBoolean, IsIn, IsOptional } from 'class-validator';
 import { PaginationQueryDto } from '../../common/pagination-query.dto';
+import { toBoolean } from '../../common/to-boolean';
 
 export class ImagesQueryDto extends PaginationQueryDto {
   @IsOptional()
@@ -8,7 +9,7 @@ export class ImagesQueryDto extends PaginationQueryDto {
   source?: 'local' | 'google' | 'snapp';
 
   @IsOptional()
-  @Type(() => Boolean)
+  @Transform(toBoolean)
   @IsBoolean()
   verified?: boolean;
 }

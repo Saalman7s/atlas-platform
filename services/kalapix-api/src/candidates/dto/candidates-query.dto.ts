@@ -1,6 +1,7 @@
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import { IsArray, IsBoolean, IsOptional, IsString } from 'class-validator';
 import { PaginationQueryDto } from '../../common/pagination-query.dto';
+import { toBoolean } from '../../common/to-boolean';
 
 /** `?sourceType=snapp,iranian` → `['snapp', 'iranian']`. Kept as free-form
  * strings (not an enum) on purpose — see CandidatesQueryDto.sourceType. */
@@ -33,14 +34,14 @@ export class CandidatesQueryDto extends PaginationQueryDto {
 
   /** فقط بارکدهایی که هیچ `images` تأییدشده/غیرتکراری ندارند. */
   @IsOptional()
-  @Type(() => Boolean)
+  @Transform(toBoolean)
   @IsBoolean()
   noVerifiedImage?: boolean;
 
   /** فقط بارکدهایی که دست‌کم یک `sync_statuses` غیر از `not_in_wc` دارند
    * (از راه `store_products`) — تنها تعریف موجود «زنده روی ووکامرس». */
   @IsOptional()
-  @Type(() => Boolean)
+  @Transform(toBoolean)
   @IsBoolean()
   liveOnWc?: boolean;
 }
