@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { KalapixS3Service } from '../s3/s3.service';
 import { UndoLogService } from '../common/undo-log.service';
 import { toSkipTake } from '../common/pagination-query.dto';
-import { downloadImage } from '../common/download-image';
+import { downloadImage, ALLOWED_IMAGE_EXTENSIONS } from '../common/download-image';
 import { enqueueSyncForBarcode } from '../common/enqueue-sync';
 import { ImagesQueryDto } from './dto/images-query.dto';
 import { UnverifiedImagesQueryDto } from './dto/unverified-query.dto';
@@ -15,9 +15,16 @@ const EXT_TO_MIME: Record<string, string> = {
   jpeg: 'image/jpeg',
   png: 'image/png',
   webp: 'image/webp',
+  gif: 'image/gif',
+  bmp: 'image/bmp',
+  tiff: 'image/tiff',
 };
 
-const ALLOWED_REPLACE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tiff']);
+// Card 38: the multipart-upload path and the URL-fetch path (`downloadImage`)
+// must agree on one set of accepted image types — `ALLOWED_IMAGE_EXTENSIONS`
+// is the single definition, in `../common/download-image`, imported here
+// rather than duplicated.
+const ALLOWED_REPLACE_EXTENSIONS = ALLOWED_IMAGE_EXTENSIONS;
 
 type Tx = Prisma.TransactionClient;
 type UploadedImageFile = { buffer: Buffer; mimetype: string; originalname: string };
@@ -540,8 +547,11 @@ export class ImagesService {
       extension = ext;
       mimetype = file.mimetype;
     } else if (url) {
-      // URL fetch path — downloadImage handles size cap (8 MB) + content-type
-      // validation (jpg/png/webp) + SSRF guards.
+      // URL fetch path — downloadImage handles size cap (12 MB) + real
+      // Content-Type validation (jpg/jpeg/png/webp/gif/bmp/tiff, matching
+      // ALLOWED_REPLACE_EXTENSIONS above) + SSRF guards. A response whose
+      // declared Content-Type isn't a recognized image type is rejected,
+      // not coerced to jpg.
       const downloaded = await downloadImage(url);
       if (!downloaded) {
         throw new BadRequestException('دریافت تصویر از URL ناموفق بود — URL را بررسی کنید یا از آپلود فایل استفاده کنید');
