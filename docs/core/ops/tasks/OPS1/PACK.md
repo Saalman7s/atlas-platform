@@ -17,6 +17,6 @@
 
 | کارت | مسیرها | agent | وضعیت | کامیت |
 |---|---|---|---|---|
-| [۱](./cards/01.md) | `scripts/ops/install-ops.sh` (جدید) · `scripts/ops/pack-measure.sh` · `scripts/ops/card-audit.sh` · `scripts/ops/preflight.sh` · `docs/core/ops/TOOLKIT.md` (جدید) · `aatilis:AGENTS.md` | `impl-build` | ✅ | atlas: `<PENDING>` · aatilis_ops: `<PENDING>` |
+| [۱](./cards/01.md) | `scripts/ops/install-ops.sh` (جدید) · `scripts/ops/pack-measure.sh` · `scripts/ops/card-audit.sh` · `scripts/ops/preflight.sh` · `docs/core/ops/TOOLKIT.md` (جدید) · `aatilis:AGENTS.md` | `impl-build` | ✅ | atlas: `3767176f` · aatilis_ops: `94f5bfb7` |
 
-**آخرین به‌روزرسانی:** ۱۴۰۵/۰۷/۰۹
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۷/۱۰
