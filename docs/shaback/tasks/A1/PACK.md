@@ -84,7 +84,7 @@ access-control-allow-origin: https://nightly.shaback.ir ← همچنان ۲۰۰ 
 | [۳](./cards/03.md) | `apps/shaback/{package.json,tsconfig.json,next.config.ts,postcss.config.mjs,eslint.config.js}` · ریشه: `pnpm-workspace.yaml`، `pnpm-lock.yaml` | `impl-build` | ۳ | ✅ | `c55a4f85`+`7e238f01` |
 | [۴](./cards/04.md) | `apps/shaback/**` (sed سراسری) · `apps/shaback/app/api/health/route.ts` | `impl-chore` | ۴ | ✅ | `122fb3de`+`9078ecfe` |
 | [۶](./cards/06.md) | `docker-compose.dev.yml` (بلاک `shaback`) · `package.json` ریشه (دو خط) · `.claude/launch.json` | `impl-build` | ۴ | ✅ | `18ab0335` |
-| [۵](./cards/05.md) | `apps/shaback/providers/i18n-provider.tsx` · `apps/shaback/i18n/**` | `impl-build` | ۵ | ⬜ | |
+| [۵](./cards/05.md) | `apps/shaback/providers/i18n-provider.tsx` · `apps/shaback/i18n/**` | `impl-build` | ۵ | ✅ | `78c4f177` |
 | [۷](./cards/07.md) | `apps/shaback/**` | `impl-build` | ۶ | ⬜ | |
 | [۸](./cards/08.md) | — (بازبین، ادیت نمی‌کند) | `impl-verify` | ۷ | ⬜ | |
 
@@ -94,7 +94,9 @@ access-control-allow-origin: https://nightly.shaback.ir ← همچنان ۲۰۰ 
 
 - **جدول ۷۹ ردیفی `A0-ui-classes.md` بعد از کارت ۲ روی ۳۹ ردیف می‌نشیند.** ۴۲ مورد از ۱۶۰ فایل مرده زیر `components/ui/` بودند. یعنی دامنهٔ A2 تقریباً نصف شد. **جدول A0 غلط نشد — کوچک شد.**
 - تصمیم RTL هستهٔ `packages/core/ui` (A0 کارت ۲: core با vendor بایت‌به‌بایت یکی، شبک عمداً واگرا، دامنه ۵ از ۵۹) همچنان **تصمیم پلتفرمی A2** است، نه باگ.
-- `RECONCILE.md` §۵-۲ (انشعاب instance بین i18next ۲۵/۲۶) با کارت ۳ (نسخه‌ها) و کارت ۵ (provider) **حل می‌شود**؛ A2 باید تأیید کند که شد.
+- ✅ **`RECONCILE.md` §۵-۲ بسته شد** (کارت ۵، `78c4f177`؛ مدیر مستقل بازبینی کرد). یک نسخه: `i18next@26.2.0` برای `apps/shaback`، `apps/etebar` و `packages/core/ui` هر سه. یک instance: init حالا sync و بی‌قید در module scope است (گارد `typeof window !== 'undefined'` برداشته شد)، پس سرور و کلاینت همان singleton را یکسان پر می‌کنند. **A2 دیگر روی این بلاک نیست و لازم نیست از نو بسنجد.**
+- 🔴 **ولی یک پیامد که A2/کارت ۸ باید ببیند:** با برداشتن گارد `mounted`/`<ScreenLoader />` (انحراف عمدی و درست کارگر — آن گیت فقط init‌نشدن i18n را می‌پوشاند و روی هر لود یک flash می‌ساخت)، سرور همیشه با `fallbackLng: 'fa'` رندر می‌کند چون detector سمت سرور `undefined` می‌دهد. برای بازدیدکنندهٔ تازه یا کاربر فارسی هیچ mismatch ی نیست؛ برای کاربری که در `localStorage` زبان را روی **`en`** گذاشته، سرور `fa`/rtl و کلاینت `en`/ltr می‌دهد. etebar هم دقیقاً همین شکل را دارد، پس این واگرایی از پلتفرم نیست — ولی شرط پذیرش ۴ کارت ۸ («صفر hydration warning») باید **هر دو حالت** را ببیند، نه فقط لود تازه.
+- ⚠️ **`en.json` یک کلید سطح‌اول تکراری `"common"` دارد** (خط ۲ و خط ۵۱۷؛ `fa.json` سالم است). بلوک اول در runtime سایه می‌افتد و از قبل مرده بوده — پیش از A1 وجود داشت و regression این فاز نیست. کارت ۵ عمداً دستش نزد (تصمیم «کدام بلوک برنده است» بیرون دامنهٔ additive-only آن کارت بود). **یک کارت `impl-chore` در A2.**
 
 ---
 
