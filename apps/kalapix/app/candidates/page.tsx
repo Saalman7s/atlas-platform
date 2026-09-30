@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -306,7 +306,7 @@ function CandidateFiltersPopover({
   )
 }
 
-export default function CandidatesPage() {
+function CandidatesPageInner() {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -613,5 +613,24 @@ export default function CandidatesPage() {
 
       <ImageZoomDialog src={zoomUrl} onOpenChange={(open) => !open && setZoomUrl(null)} />
     </div>
+  )
+}
+
+// useSearchParams() در یک کامپوننت کلاینتی، هنگام prerender استاتیک باید داخل یک
+// مرز Suspense باشد؛ وگرنه build با خطای missing-suspense-with-csr-bailout می‌شکند.
+// این خطا با Next 16 اجباری شد. پیش‌تر پنهان بود چون build از کش قدیمی Nexus
+// نسخه‌ی قدیمی‌تر Next را می‌گرفت — با رجیستری عمومی npm آشکار شد.
+export default function CandidatesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-4 p-4">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      }
+    >
+      <CandidatesPageInner />
+    </Suspense>
   )
 }

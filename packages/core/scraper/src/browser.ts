@@ -1,4 +1,17 @@
-import { chromium, Browser, BrowserContext, Page } from 'playwright';
+// playwright است peerDependency، پس در نصب تولیدیِ پرون‌شده حاضر نیست مگر
+// مصرف‌کننده خودش اعلامش کند. worker داردش (بیس‌ایمیج playwright)، ولی
+// kalapix-api ندارد — و api فقط توابع خالصِ source-domain-trust را از این بسته
+// می‌خواهد. با require سطح‌بالا، ایمپورت آن سه تابع کل playwright را می‌کشید و
+// api با MODULE_NOT_FOUND بالا نمی‌آمد.
+//
+// تایپ‌ها با `import type` می‌آیند (در کامپایل پاک می‌شوند) و `chromium` تنبل
+// بارگذاری می‌شود — فقط وقتی واقعاً مرورگری باز می‌شود، که کار worker است.
+import type { Browser, BrowserContext, Page } from 'playwright';
+
+async function loadChromium() {
+  const { chromium } = await import('playwright');
+  return chromium;
+}
 
 /** Matches the Python fetchers' UA/headers so scraped sites see the same client. */
 export const DEFAULT_USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0';
@@ -33,6 +46,7 @@ async function getBrowser(): Promise<Browser> {
     // reports navigator.webdriver=true, an empty plugins list, and a
     // SwiftShader/software WebGL renderer — see STEALTH_INIT_SCRIPT below
     // for the rest of what this fixes).
+    const chromium = await loadChromium();
     sharedBrowser = await chromium.launch({
       headless: true,
       args: ['--disable-blink-features=AutomationControlled'],
