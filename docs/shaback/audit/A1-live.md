@@ -17,3 +17,10 @@ shaback_db
 shaback_minio
 ```
 `atlas-bazaar-dev` بالاست، دست‌نخورده. استک منبع (`shaback_web`, `shaback_api`, `shaback_minio`, `shaback_redis`, `shaback_db`) هم بالاست.
+
+## ردیف ۲ — signin فارسی/RTL
+✅ `curl -s localhost:3015/signin`:
+```
+<html class="h-full" dir="rtl" lang="fa">
+```
+متن فارسی در صفحه: «شبک»، «مدیریت شبکه‌های اجتماعی»، «پلتفرم مدیریت حرفه‌ای شبکه».
