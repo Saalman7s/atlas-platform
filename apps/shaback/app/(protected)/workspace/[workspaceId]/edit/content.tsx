@@ -62,7 +62,7 @@ const buildWorkspaceSchema = (t: TFunction) =>
       .min(2, { message: t('workspace.createContent.validation.nameMin') })
       .max(100, { message: t('workspace.createContent.validation.nameMax') }),
     type: z.enum(['personal', 'team', 'organization'], {
-      required_error: t('workspace.createContent.validation.typeRequired'),
+      error: t('workspace.createContent.validation.typeRequired'),
     }),
     description: z
       .string()

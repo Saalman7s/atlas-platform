@@ -14,7 +14,7 @@ import {
   ToggleRight,
   Trash2,
 } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { useForm, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { api } from '@/lib/axios';
@@ -95,6 +95,11 @@ function buildPlanSchema(t: TFunction) {
 }
 
 type PlanFormValues = z.infer<ReturnType<typeof buildPlanSchema>>;
+// zod 4 splits a schema's input type (pre-coercion, e.g. `unknown` for
+// z.coerce.number()) from its output type (post-coercion, e.g. `number`).
+// react-hook-form's resolver operates on the input type while onSubmit
+// receives the output type, so useForm needs both — see AGENTS.md "react-hook-form + zod Resolver Typing".
+type PlanFormInput = z.input<ReturnType<typeof buildPlanSchema>>;
 
 const formatCurrency = (value: number) =>
   new Intl.NumberFormat('fa-IR').format(value);
@@ -139,7 +144,7 @@ const defaultValues: PlanFormValues = {
 function PlanFormFields({
   form,
 }: {
-  form: ReturnType<typeof useForm<PlanFormValues>>;
+  form: UseFormReturn<PlanFormInput, any, PlanFormValues>;
 }) {
   const { t } = useTranslation();
   return (
@@ -229,7 +234,7 @@ function PlanFormFields({
             <FormItem>
               <FormLabel>{t('admin.plans.fields.priceMonthly')}</FormLabel>
               <FormControl>
-                <Input type="number" min={0} {...field} />
+                <Input type="number" min={0} {...field} value={field.value as number} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -242,7 +247,7 @@ function PlanFormFields({
             <FormItem>
               <FormLabel>{t('admin.plans.fields.priceYearly')}</FormLabel>
               <FormControl>
-                <Input type="number" min={0} {...field} />
+                <Input type="number" min={0} {...field} value={field.value as number} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -258,7 +263,7 @@ function PlanFormFields({
             <FormItem>
               <FormLabel>{t('admin.plans.fields.maxUsers')}</FormLabel>
               <FormControl>
-                <Input type="number" min={1} {...field} />
+                <Input type="number" min={1} {...field} value={field.value as number} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -271,7 +276,7 @@ function PlanFormFields({
             <FormItem>
               <FormLabel>{t('admin.plans.fields.maxChannels')}</FormLabel>
               <FormControl>
-                <Input type="number" min={1} {...field} />
+                <Input type="number" min={1} {...field} value={field.value as number} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -284,7 +289,7 @@ function PlanFormFields({
             <FormItem>
               <FormLabel>{t('admin.plans.fields.maxScheduledPosts')}</FormLabel>
               <FormControl>
-                <Input type="number" min={1} {...field} />
+                <Input type="number" min={1} {...field} value={field.value as number} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -306,6 +311,7 @@ function PlanFormFields({
                   step={1024 * 1024}
                   placeholder={t('admin.plans.fields.maxFileSizePlaceholder')}
                   {...field}
+                  value={field.value as number}
                 />
               </FormControl>
               <FormMessage />
@@ -325,6 +331,7 @@ function PlanFormFields({
                   step={1024 * 1024}
                   placeholder={t('admin.plans.fields.maxTotalUploadPerPostPlaceholder')}
                   {...field}
+                  value={field.value as number}
                 />
               </FormControl>
               <FormMessage />
@@ -347,6 +354,7 @@ function PlanFormFields({
                   step={1024 * 1024}
                   placeholder={t('admin.plans.fields.maxAvatarSizePlaceholder')}
                   {...field}
+                  value={field.value as number}
                 />
               </FormControl>
               <FormMessage />
@@ -366,6 +374,7 @@ function PlanFormFields({
                   step={1024 * 1024}
                   placeholder={t('admin.plans.fields.maxLogoSizePlaceholder')}
                   {...field}
+                  value={field.value as number}
                 />
               </FormControl>
               <FormMessage />
@@ -385,6 +394,7 @@ function PlanFormFields({
                   step={1024 * 1024}
                   placeholder={t('admin.plans.fields.maxChannelImageSizePlaceholder')}
                   {...field}
+                  value={field.value as number}
                 />
               </FormControl>
               <FormMessage />
@@ -477,12 +487,12 @@ export function PlansContent() {
     fetchAccess();
   }, [fetchAccess]);
 
-  const createForm = useForm<PlanFormValues>({
+  const createForm = useForm<PlanFormInput, any, PlanFormValues>({
     resolver: zodResolver(buildPlanSchema(t)),
     defaultValues,
   });
 
-  const editForm = useForm<PlanFormValues>({
+  const editForm = useForm<PlanFormInput, any, PlanFormValues>({
     resolver: zodResolver(buildPlanSchema(t)),
     defaultValues,
   });

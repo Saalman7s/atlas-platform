@@ -20,5 +20,13 @@ const nextConfig: NextConfig = {
 
 export default withSentryConfig(nextConfig, {
   silent: true,
-  hideSourceMaps: true,
+  // `hideSourceMaps` was removed from `SentryBuildOptions` in the current
+  // @sentry/nextjs SDK. Its old meaning — delete generated source maps from
+  // the build output after they're uploaded to Sentry, so they aren't
+  // publicly served — is now `sourcemaps.deleteSourcemapsAfterUpload`,
+  // spelled out explicitly here even though it also happens to be this
+  // option's default, so intent doesn't depend on an unstated default.
+  sourcemaps: {
+    deleteSourcemapsAfterUpload: true,
+  },
 })
