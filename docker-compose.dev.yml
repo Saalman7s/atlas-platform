@@ -353,8 +353,6 @@ services:
       - bash
       - -lc
       - |
-        cd /app && \
-        pnpm install --frozen-lockfile && \
         cd /app/packages/core/database && \
         /app/node_modules/.bin/prisma generate --config=prisma.config.kalapix.ts && \
         cd /app && \
