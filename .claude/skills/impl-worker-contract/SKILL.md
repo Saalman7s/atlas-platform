@@ -86,6 +86,26 @@ repo. If the source the card names does not actually fit the card's goal, pick a
 better source **and say which and why in your report** — that is wanted behaviour,
 not a deviation to hide.
 
+### 5b. Never round-trip a data file through a parser to edit it
+
+To add keys to a JSON file (i18n messages, a manifest, a lockfile-adjacent
+config), **splice the text**. Do not `JSON.parse` it, mutate the object, and
+`JSON.stringify` it back. A round-trip silently rewrites the whole file: it
+collapses duplicate keys, drops comments, reorders nothing but reformats
+everything, and normalises number and unicode escapes — so your diff stops being
+reviewable and can delete content nobody asked you to touch.
+
+Measured, shaback A1 card 5 (1405/07/09): a `JSON.parse`+`stringify` merge to add
+34 `atlasUi` keys to `en.json` would have deleted ~45 lines, because that file has
+a **duplicate top-level `"common"` key** whose first block the parser discards.
+The worker caught it only because they checked `git diff --numstat` and saw
+deletions in what should have been a pure addition, then redid it as a raw-text
+splice. Final diff: `+48/-0`.
+
+→ **After editing any data file, run `git diff --numstat` and confirm the
+insert/delete counts are what you intended.** An "additive" change that reports
+deletions is a bug, every time — whatever the file.
+
 ## 6. The acceptance test is the definition of done
 
 Run exactly the command or flow the card specifies, in the place it specifies

@@ -4,6 +4,7 @@
 # افزودن با: ledger.sh add --new-module (مرتب نگه‌داشته می‌شود).
 accounting-ledger
 api-keys
+app-skeleton
 attendance
 audit-log
 auth
@@ -13,6 +14,7 @@ contracts-documents
 customers-crm
 dashboard-shell
 database-migrations
+docker-compose
 docker-deploy
 entitlements
 error-pages
@@ -24,6 +26,7 @@ inventory
 kyc-identity
 mini-app
 notifications
+observability
 onboarding-wizard
 orders
 orgs-tenancy
@@ -36,6 +39,7 @@ print-pipeline
 product-catalog
 reports-export
 returns
+sandbox-fakes
 scheduler-jobs
 scraping
 search
