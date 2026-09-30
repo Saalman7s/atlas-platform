@@ -42,3 +42,20 @@ shaback_minio
 ```
 هیچ‌کدام ۳۰۷/۳۰۲ ندادند (که طبق کارت خودش ✅ می‌بود). اما محتوای HTML این چهار مسیر **یکسان و عمومی** است — همان shell کلی («شبک»، تگ‌لاین)، بدون فرم ورود (`شماره موبایل` در آن نیست) و بدون محتوای اختصاصی بخش (نه پست، نه workspace، نه admin). حجم بدنهٔ `/admin` (۳۴۴۷۴ بایت) با `/signin` (۳۸۵۲۶ بایت) فرق دارد — یعنی صفحهٔ signin واقعی هم نیست، به‌نظر یک پوستهٔ streaming/Suspense است که محتوای واقعی‌اش (redirect کلاینتی یا محتوای صفحه) فقط بعد از اجرای JS در مرورگر معلوم می‌شود.
 ⚠️ **یافته:** با `curl` نمی‌شود گفت این چهار مسیر واقعاً «route + middleware درست کار می‌کنند» یا نه — کد ۲۰۰ همراه با shell عمومی مبهم است، نه ✅ تمیز طبق تعریف کارت (که ۳۰۷/۳۰۲ را ✅ می‌داند) و نه ❌ صریح. NOT PROVEN با روش ارزان؛ نیاز به مرورگر برای دیدن محتوای واقعی بعد از hydration/redirect.
+
+## ردیف ۳ — ورود با OTP
+✅ **مکانیزم OTP سرتاسر بک‌اند تأیید شد** با `curl` + `psql` (کاربر dev مستند در `A0-live.md`، `989391183837`، بدون رمز):
+```
+POST http://localhost:8000/api/v1/auth/send-otp {"phone":"09391183837"}  → 200
+  {"message":"کد تایید از طریق پیامک ارسال شد","success":true}
+
+psql shaback_db → SELECT phone, code, created_at FROM otp_codes ORDER BY created_at DESC LIMIT 1;
+  989391183837 | 616132 | 2026-09-30 00:23:33...   (DEBUG=true → کد در جدول افتاد، طبق مستندات)
+
+POST http://localhost:8000/api/v1/auth/verify-otp {"phone":"09391183837","otp":"616132"}  → 200
+  {"access_token":"eyJhbGci...", "token_type":"bearer",
+   "user":{"phone":"989391183837","is_verified":true,"is_admin":false,...}}
+```
+فرانت‌اند مستقیماً از کلاینت به `NEXT_PUBLIC_API_URL=http://localhost:8000` صدا می‌زند (بدون proxy route خودش — `apps/shaback/lib/axios.ts`)، و کد `apps/shaback/app/(auth)/signin/page.tsx:168` بعد از verify موفق `router.push('/dashboard')` می‌زند.
+
+⛔ **بخش «فرود روی `/dashboard`» موکول به تست مرورگری انتهای فاز است** — این یک ریدایرکت کلاینتی (JS) است، نه چیزی که `curl` نشانش دهد؛ فقط سورس کد و رفتار API تأیید شد، نه رندر واقعی صفحهٔ dashboard در مرورگر.
