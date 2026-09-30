@@ -553,7 +553,17 @@ export class ImagesService {
     });
 
     const storageKey = `${barcode}/${image.id}.${extension}`;
-    await this.s3.uploadBuffer(storageKey, buffer, mimetype);
+
+    // Upload to S3 — if this fails, delete the placeholder row so the barcode
+    // stays on the worklist and the operator can try again. Without this cleanup,
+    // a failed upload leaves an empty-storageKey row that permanently blocks
+    // subsequent create attempts (the duplicate guard fires on it).
+    try {
+      await this.s3.uploadBuffer(storageKey, buffer, mimetype);
+    } catch (uploadErr) {
+      await this.prisma.image.delete({ where: { id: image.id } }).catch(() => undefined);
+      throw uploadErr;
+    }
 
     await this.prisma.image.update({
       where: { id: image.id },
