@@ -4752,5 +4752,53 @@
     "recentUploads": {
       "viewAll": "همه فایل‌ها"
     }
+  },
+  "atlasUi": {
+    "dataGrid": {
+      "asc": "صعودی",
+      "desc": "نزولی",
+      "pinToLeft": "سنجاق به چپ",
+      "pinToRight": "سنجاق به راست",
+      "moveToLeft": "انتقال به چپ",
+      "moveToRight": "انتقال به راست",
+      "columns": "ستون‌ها",
+      "unpinColumn": "حذف سنجاق ستون {{title}}",
+      "rowsPerPage": "ردیف در صفحه",
+      "goToPreviousPage": "صفحه قبل",
+      "goToNextPage": "صفحه بعد",
+      "paginationInfo": "{from} - {to} از {count}",
+      "of": "از",
+      "noDataAvailable": "داده‌ای یافت نشد",
+      "toggleColumns": "نمایش/عدم نمایش ستون‌ها",
+      "selectRow": "انتخاب ردیف",
+      "selectAll": "انتخاب همه",
+      "dragToReorder": "کشیدن برای جابه‌جایی"
+    },
+    "loading": "در حال بارگذاری...",
+    "common": {
+      "close": "بستن",
+      "dismiss": "رد کردن"
+    },
+    "breadcrumb": {
+      "more": "بیشتر",
+      "label": "مسیر"
+    },
+    "pagination": {
+      "label": "صفحه‌بندی",
+      "morePages": "صفحات بیشتر"
+    },
+    "userMenu": {
+      "profile": "پروفایل من",
+      "settings": "تنظیمات",
+      "displayMode": "حالت نمایش",
+      "displayModeLight": "روشن",
+      "displayModeDark": "تاریک",
+      "displayModeSystem": "سامانه",
+      "signOut": "خروج از سامانه"
+    },
+    "sidebar": {
+      "openMenu": "باز کردن منو",
+      "closeMenu": "بستن منو"
+    }
   }
 }
