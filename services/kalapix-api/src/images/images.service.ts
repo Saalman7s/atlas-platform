@@ -475,6 +475,106 @@ export class ImagesService {
     await this.restoreSnapshot(tx, secondary.imageId, secondary.before, secondary.backupStorageKey);
   }
 
+  /**
+   * Creates a new Image row for a barcode that currently has none.
+   * Accepts either a multipart file upload (takes precedence) or a URL.
+   *
+   * `source` is set to `'operator'` so these images are distinguishable
+   * from google/snapp/local images in reports and the list API.
+   *
+   * `verified` is set to `false` deliberately — human-picked open-internet
+   * images are exactly what the review queue exists for; letting them bypass
+   * verification would push unreviewed images straight into the synced set.
+   *
+   * WooCommerce sync is intentionally NOT triggered here. Whether an
+   * operator-added image gets pushed to Oxygen is a separate decision; the
+   * image goes through the normal review flow first.
+   */
+  async create(
+    barcode: string,
+    file?: UploadedImageFile,
+    url?: string,
+  ): Promise<{ ok: boolean; image: { id: number; barcode: string; storageKey: string; source: string; verified: boolean } }> {
+    // Guard: reject if a non-duplicate image already exists for this barcode.
+    const existing = await this.prisma.image.findFirst({
+      where: { barcode, isDuplicate: false },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new BadRequestException(
+        `بارکد ${barcode} قبلاً تصویر دارد — برای جایگزینی از POST /images/${existing.id}/replace استفاده کنید`,
+      );
+    }
+
+    let buffer: Buffer;
+    let extension: string;
+    let mimetype: string;
+
+    if (file) {
+      // Multipart upload path — validate content type.
+      const ext = extensionFromFilename(file.originalname);
+      if (!ALLOWED_REPLACE_EXTENSIONS.has(ext)) {
+        throw new BadRequestException('نوع فایل پشتیبانی نمی‌شود — jpg، png، webp، gif، bmp یا tiff مجاز است');
+      }
+      buffer = file.buffer;
+      extension = ext;
+      mimetype = file.mimetype;
+    } else if (url) {
+      // URL fetch path — downloadImage handles size cap (8 MB) + content-type
+      // validation (jpg/png/webp) + SSRF guards.
+      const downloaded = await downloadImage(url);
+      if (!downloaded) {
+        throw new BadRequestException('دریافت تصویر از URL ناموفق بود — URL را بررسی کنید یا از آپلود فایل استفاده کنید');
+      }
+      buffer = downloaded.buffer;
+      extension = downloaded.extension;
+      mimetype = EXT_TO_MIME[extension] ?? 'image/jpeg';
+    } else {
+      throw new BadRequestException('یا فایل (file) یا آدرس (url) الزامی است');
+    }
+
+    const sha256Hash = createHash('sha256').update(buffer).digest('hex');
+
+    // Create a placeholder row first to get the auto-incremented id, then
+    // update storageKey once we know the id — same pattern as upsertSecondarySlot.
+    const image = await this.prisma.image.create({
+      data: {
+        filename: '',
+        filepath: `operator:${barcode}:${Date.now()}`,
+        storageKey: '',
+        barcode,
+        extension,
+        fileSize: buffer.length,
+        sha256Hash,
+        source: 'operator',
+        verified: false,
+        imageVersion: 1,
+      },
+    });
+
+    const storageKey = `${barcode}/${image.id}.${extension}`;
+    await this.s3.uploadBuffer(storageKey, buffer, mimetype);
+
+    await this.prisma.image.update({
+      where: { id: image.id },
+      data: {
+        storageKey,
+        filename: storageKey.split('/').pop() ?? storageKey,
+      },
+    });
+
+    return {
+      ok: true,
+      image: {
+        id: image.id,
+        barcode: image.barcode,
+        storageKey,
+        source: 'operator',
+        verified: false,
+      },
+    };
+  }
+
   /** Reverses one `UndoLog` row recorded by `verify`/`replace` above. */
   async applyUndo(log: UndoLog): Promise<void> {
     const state = log.beforeState as Record<string, unknown>;

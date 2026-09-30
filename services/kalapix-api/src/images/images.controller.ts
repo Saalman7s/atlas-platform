@@ -19,6 +19,7 @@ import { FetchUrlDto } from './dto/fetch-url.dto';
 import { FetchUrlImgQueryDto } from './dto/fetch-url-img-query.dto';
 import { UnverifiedImagesQueryDto } from './dto/unverified-query.dto';
 import { VerifyImageDto } from './dto/verify-image.dto';
+import { CreateImageDto } from './dto/create-image.dto';
 import { ImagesService } from './images.service';
 
 type UploadedImageFile = { buffer: Buffer; mimetype: string; originalname: string };
@@ -68,5 +69,24 @@ export class ImagesController {
   ) {
     if (!file) throw new BadRequestException('File field is required');
     return this.imagesService.replace(id, file, slot ?? '1');
+  }
+
+  /**
+   * Creates a new image for a barcode that currently has none.
+   * Accepts either a multipart `file` field (takes precedence) or a `url`
+   * body field. Rejects with 400 if an image already exists — use
+   * `POST /:id/replace` instead.
+   */
+  @Post()
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: Number(process.env['UPLOAD_MAX_FILE_BYTES'] ?? 12 * 1024 * 1024) },
+    }),
+  )
+  async create(
+    @Body() dto: CreateImageDto,
+    @UploadedFile() file?: UploadedImageFile,
+  ) {
+    return this.imagesService.create(dto.barcode, file, dto.url);
   }
 }
