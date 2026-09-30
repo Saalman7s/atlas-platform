@@ -10,9 +10,13 @@ import { enqueueSyncForBarcode } from '../common/enqueue-sync';
 import { ImagesQueryDto } from './dto/images-query.dto';
 import { UnverifiedImagesQueryDto } from './dto/unverified-query.dto';
 
+// No `jpeg:` entry — `extensionFromFilename` below normalizes a `.jpeg`
+// filename to the `jpg` extension (same format, same Content-Type), so
+// nothing in this file ever produces the literal string `'jpeg'` as an
+// extension. Keeping a dead `jpeg:` key here would silently drift from
+// that the moment someone "fixed" the normalization without noticing.
 const EXT_TO_MIME: Record<string, string> = {
   jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
   png: 'image/png',
   webp: 'image/webp',
   gif: 'image/gif',
@@ -44,9 +48,25 @@ type SecondarySlotResult =
   | { mode: 'updated'; imageId: number; before: ImageSnapshot; backupStorageKey: string | null }
   | { mode: 'created'; imageId: number; matchId: number | null };
 
-function extensionFromFilename(name: string): string {
-  const ext = (name.split('.').pop() ?? '').toLowerCase();
-  return ALLOWED_REPLACE_EXTENSIONS.has(ext) ? ext : 'jpg';
+/** Extracts and validates the extension of an uploaded filename against
+ * `ALLOWED_IMAGE_EXTENSIONS` — the same whitelist the URL-fetch path
+ * (`downloadImage`) validates its `Content-Type` against, so both intake
+ * paths agree on one policy.
+ *
+ * `.jpeg` is normalized to `jpg` (identical format, identical
+ * `image/jpeg` Content-Type) rather than kept as a second, jpeg-only
+ * member of the accepted set — that keeps this set literally identical to
+ * `ALLOWED_IMAGE_EXTENSIONS`, not a superset only the upload path knows
+ * about.
+ *
+ * Returns `null` — never a fallback extension — for anything not
+ * recognized. Card 38: a whitelist that renames an unrecognized extension
+ * to `jpg` instead of rejecting it is not a whitelist; every caller must
+ * treat `null` as "reject this upload", not paper over it. */
+function extensionFromFilename(name: string): string | null {
+  const raw = (name.split('.').pop() ?? '').toLowerCase();
+  const ext = raw === 'jpeg' ? 'jpg' : raw;
+  return ALLOWED_REPLACE_EXTENSIONS.has(ext) ? ext : null;
 }
 
 @Injectable()
@@ -281,7 +301,13 @@ export class ImagesService {
     }
 
     const barcode = image.barcode;
+    // Card 38: this call site had no guard at all — an unrecognized
+    // extension used to be silently coerced to `jpg` by
+    // `extensionFromFilename` itself and stored as one. Reject instead.
     const extension = extensionFromFilename(file.originalname);
+    if (!extension) {
+      throw new BadRequestException('نوع فایل پشتیبانی نمی‌شود — jpg، png، webp، gif، bmp یا tiff مجاز است');
+    }
     const sha256Hash = createHash('sha256').update(file.buffer).digest('hex');
 
     if (slot === 1) {
@@ -538,9 +564,21 @@ export class ImagesService {
     let mimetype: string;
 
     if (file) {
-      // Multipart upload path — validate content type.
+      // Multipart upload path — validate by filename extension, keyed
+      // against the same whitelist the URL path uses. Deliberately not
+      // `file.mimetype`: that field is client-supplied on a multipart
+      // request and no more trustworthy than the filename is — validating
+      // it would just move the trust problem, not remove it, so the
+      // filename extension (already what determines the stored extension
+      // and the S3 key) stays the single source of truth here.
+      //
+      // Card 38: this guard used to be dead code — `extensionFromFilename`
+      // coerced any unrecognized extension to `jpg` *before* this check
+      // ran, so `ext` was always a member of the set and the
+      // BadRequestException below could never actually throw. It now
+      // returns `null` instead of coercing, so this guard can fire.
       const ext = extensionFromFilename(file.originalname);
-      if (!ALLOWED_REPLACE_EXTENSIONS.has(ext)) {
+      if (!ext) {
         throw new BadRequestException('نوع فایل پشتیبانی نمی‌شود — jpg، png، webp، gif، bmp یا tiff مجاز است');
       }
       buffer = file.buffer;
@@ -548,10 +586,11 @@ export class ImagesService {
       mimetype = file.mimetype;
     } else if (url) {
       // URL fetch path — downloadImage handles size cap (12 MB) + real
-      // Content-Type validation (jpg/jpeg/png/webp/gif/bmp/tiff, matching
-      // ALLOWED_REPLACE_EXTENSIONS above) + SSRF guards. A response whose
-      // declared Content-Type isn't a recognized image type is rejected,
-      // not coerced to jpg.
+      // Content-Type validation (jpg/png/webp/gif/bmp/tiff, matching
+      // ALLOWED_REPLACE_EXTENSIONS above — note `jpeg` is normalized to
+      // `jpg` on the upload side, so it is not a separate member here
+      // either) + SSRF guards. A response whose declared Content-Type
+      // isn't a recognized image type is rejected, not coerced to jpg.
       const downloaded = await downloadImage(url);
       if (!downloaded) {
         throw new BadRequestException('دریافت تصویر از URL ناموفق بود — URL را بررسی کنید یا از آپلود فایل استفاده کنید');
