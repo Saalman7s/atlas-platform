@@ -13,9 +13,11 @@
    time of writing, `scripts/ops/ledger.sh`, `docs/core/ops/ledger/sessions.jsonl.lock`,
    `apps/kalapix/app/candidates/page.tsx` and `packages/core/scraper/src/browser.ts` were other
    people's live work. Leave them alone.
-3. **Finish card [۳۴](./cards/34.md)** — it is the only thing standing between kalapix and a real
-   second copy. It died mid-copy; read «Where card ۳۴ actually got to» below before restarting it.
-4. Then card [۳۵](./cards/35.md) — written, never executed, needs no server.
+3. **Card [۳۶](./cards/36.md) is Saeed's new priority** — the operator workflow for products with no
+   image. Dispatch it first; it needs no production access.
+4. **Check on card [۳۴](./cards/34.md), do not restart it blindly** — it is now running **detached on
+   pve1**, see «Card ۳۴ is running by itself» below.
+5. Then card [۳۵](./cards/35.md) — written, never executed, needs no server.
 
 ## What this session closed
 
@@ -54,6 +56,37 @@ that directory or start a clean one; either is defensible, but **say which you d
 ⚠️ `du -sh` and recursive `ls` on that exfat directory **time out** — they killed two of my probes at
 90s and 120s. A plain `ls -la` of one level returns fine. Budget for that, or count from the source
 side instead.
+
+## Card ۳۴ is running by itself — check it, do not restart it
+
+`KPX-M4` left it running **detached on pve1** so it does not depend on any session:
+
+| | |
+|---|---|
+| script | `/root/kalapix-offsite.sh` on pve1 |
+| launched | `setsid nohup`, parent PID 1 — surviving disconnects by design |
+| log | `/mnt/backup-ext/kalapix-offsite-copy-20260929/copy.log` |
+| stdout | `/root/kalapix-offsite.out` |
+
+```bash
+ssh tavonigas-pve-remote 'LC_ALL=C tail -20 /mnt/backup-ext/kalapix-offsite-copy-20260929/copy.log'
+ssh tavonigas-pve-remote 'LC_ALL=C ps -ef | grep -E "kalapix-offsite|rsync" | grep -v grep'
+```
+
+It copies `forge:/data/minio/kalapix-images` and `forge:/data/kalapix/backup/dumps` over the direct
+pve1→forge LAN path, then verifies itself: it counts `xl.meta` at the destination against **۷۶٬۶۱۵**
+(the source count, confirmed on forge) and runs `pg_restore --list` on the **copied** dump expecting
+**۲۳** `TABLE DATA` entries. The log ends with `RESULT objects: PASS` or `MISMATCH`, then `=== DONE ===`.
+
+**It is safe to re-run** — `rsync -rt --partial`, no `--delete`, read-only at the source. It uses
+`--no-perms --no-owner --no-group` because the destination is exfat and `-a` would error on every file.
+
+🔴 **Do not declare the backup gap closed until that log says `PASS` and `DONE`.** If it says
+`MISMATCH`, the short-by number is in the log — re-run the script, do not hand-copy.
+
+⚠️ `du -sh` and recursive `ls` on that exfat directory **hang**. One of `KPX-M4`'s probes was still
+running 90 minutes later and had to be killed because it was competing with the copy for I/O. Read the
+log instead of measuring the directory.
 
 ## The backup gap — half closed, and the half that is left is the important half
 
@@ -125,7 +158,8 @@ that session's real date.
 
 | item | owner | note |
 |---|---|---|
-| card ۳۴ — the second copy | **you** | the real remaining risk; partial state on disk, see above |
+| card ۳۶ — operator image workflow | **you** | 🔴 **Saeed's new priority.** Needs no production access |
+| card ۳۴ — the second copy | **running by itself** | check the log; only re-run if it says `MISMATCH` |
 | card ۳۵ — kalapix ledger rows | **you** | `ledger.sh best kalapix` still answers nothing; 58 rows exist for other apps, kalapix has none. Needs no server |
 | phase ۶ and ۷ acceptance tests | **Saeed** | live fetch of 50 barcodes is an irreversible third-party action; phase ۶ needs a raw V07 image dataset nobody has located |
 | retention after the first compressed nightly | you, tomorrow | see above |
