@@ -26,3 +26,4 @@
 {"date": "2026-09-30", "code": "SHB-M7", "app": "shaback", "title": "مدیر — shaback / فاز A1", "status": "open", "claimed_at": "2026-09-29T23:47:09+00:00"}
 {"date": "2026-09-30", "code": "SHB-M7", "app": "shaback", "title": "مدیر — shaback / فاز A1", "status": "closed", "closed_at": "2026-09-30T00:38:34+00:00", "cards": "5,7,8", "commits": ["78c4f177", "452c7f7c", "96cd3f8b"], "modules": ["shaback/i18n", "shaback/app-skeleton", "shaback/docker-compose"], "model": "claude-opus-5", "ctx_pct": 19.5}
 {"date": "2026-09-30", "code": "KPX-M5", "app": "kalapix", "title": "مدیر — kalapix / KPX-M5", "status": "open", "claimed_at": "2026-09-30T15:28:37+00:00", "session": "d24470ad-d6b1-4ca5-bba0-1589a9807a25"}
+{"date": "2026-10-01", "code": "KPX-M6", "app": "kalapix", "title": "مدیر — kalapix / KPX-M6", "status": "open", "claimed_at": "2026-09-30T20:44:06+00:00", "session": "392e4c15-bc2d-4112-9794-66221db2d1ba"}
