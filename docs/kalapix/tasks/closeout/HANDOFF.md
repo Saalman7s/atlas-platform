@@ -1,190 +1,150 @@
-# HANDOFF — kalapix / فاز بستن (closeout)
+# HANDOFF — kalapix / closeout phase
 
-> نوشته‌شده توسط نشست مدیر `abd30a93` («مدیر — kalapix / KPX-M3») در ۱۴۰۵/۰۷/۰۶ (2026-09-28)، روی **۳۸٪** context.
-> handoff پیشین: `KPX-M2` (بازنویسی شد — نیمی از فرض‌هایش باطل شد، بخش «آنچه از M2 باطل شد» را بخوان).
-> نشست بعدی: **KPX-M4** — ولی اول بخش «آیا این فاز تمام است؟» را بخوان.
-> pack: [`PACK.md`](./PACK.md) · پروتکل: [`../../../core/ops/IMPLEMENTATION_MANAGEMENT.md`](../../../core/ops/IMPLEMENTATION_MANAGEMENT.md)
+> Written by manager session **`KPX-M4`** on ۱۴۰۵/۰۷/۰۷ (2026-09-29).
+> Previous handoff: `KPX-M3` — **rewritten**, do not go looking for it.
+> Next session: **`KPX-M5`**.
+> pack: [`PACK.md`](./PACK.md) · cards: [`cards/`](./cards/) · protocol:
+> [`../../../core/ops/IMPLEMENTATION_MANAGEMENT.md`](../../../core/ops/IMPLEMENTATION_MANAGEMENT.md)
 
-## آیا این فاز تمام است؟
+## Do this first
 
-**تقریباً.** کالاپیکس در پروداکشن **کار می‌کند و تأییدشده است** — این چیزی است که
-دو نشست قبل نتوانستند بگویند. ۲۱ کارت بسته شد، retro افتاد، و هیچ کار
-کامیت‌نشده‌ای روی چک‌اوت نماند.
+1. Session title: `مدیر — kalapix / KPX-M5`
+2. `git log --oneline -5` and `git status --porcelain`. **Other sessions share this checkout** — at the
+   time of writing, `scripts/ops/ledger.sh`, `docs/core/ops/ledger/sessions.jsonl.lock`,
+   `apps/kalapix/app/candidates/page.tsx` and `packages/core/scraper/src/browser.ts` were other
+   people's live work. Leave them alone.
+3. **Finish card [۳۴](./cards/34.md)** — it is the only thing standing between kalapix and a real
+   second copy. It died mid-copy; read «Where card ۳۴ actually got to» below before restarting it.
+4. Then card [۳۵](./cards/35.md) — written, never executed, needs no server.
 
-**قبل از باز کردن کار نو، این را بدان:** سعید در ۱۴۰۵/۰۷/۰۶ گفت «من دیگر هیچ کاری
-نمی‌کنم، هر چیزی مونده را کارگر بفرست که مرتب و تمیز کنه که در آینده کار درست پیش
-بره.» یعنی تصمیم‌های باز به نفع **انجام‌دادن** بسته شدند، نه انتظار. اگر به تصمیمی
-رسیدی که منتظر او است، همان قاعده را اعمال کن و در pack ثبت کن — مگر اینکه
-برگشت‌ناپذیر یا سرویس‌شکن باشد.
+## What this session closed
 
-## وضعیت واقعی پروداکشن — همه اندازه‌گیری‌شده
+**The phase's core claim is now proven, not assumed.** Cards ۵, ۹ and ۱۱ had been "done in practice,
+never formally closed" for two sessions. An independent `impl-verify` pass (card ۳۱) measured all
+three. The record is [`../../deployment/PROD_VERIFY_FORGE.md`](../../deployment/PROD_VERIFY_FORGE.md).
 
-| سنجه | وضعیت | شاهد |
+| card | what closed it | commit |
 |---|---|---|
-| ورود کالاپیکس | ✅ کار می‌کند | `POST /api/auth/callback/password` → `200`، session با `role: ADMIN` |
-| تصاویر در مرورگر | ✅ کار می‌کند | `200 52055`، ۴۸ لود موفق، **و تأیید خود سعید در مرورگرش** |
-| بکاپ منطقی | ✅ راه افتاد | `pg_restore --list` روی هر سه dump: ۲۸/۳۸/۲۳ جدول |
-| دیسک `forge` | ✅ از خطر درآمد | `/` از ۹۵٪ → **۶۳٪** (۱۸G آزاد) |
-| پورت MinIO | ✅ محدود شد | `DOCKER-USER`، فقط از `192.168.100.70` |
-| فروشگاه تعاونی (`etebar`) | ✅ سالم، و حالا **بکاپ منطقی دارد** | ۳۶۰۵ `Personnel`؛ قبلاً فقط `vzdump` ی crash-consistent داشت |
+| ۲ | ROADMAP no longer claims the co-op server is the destination | `e7d25f53` |
+| ۵ · ۹ · ۱۱ | independent verification, card ۳۱ | — (operational) |
+| ۳۱ | the verification pass itself | — (operational) |
+| ۳۲ | `PROD_VERIFY_FORGE.md` + the `ONPREM.md` user fix | `3ebe9fee` `ef05b146` `b7624a51` |
+| ۳۳ | the data disk is now inside `vzdump` | — (operational) |
 
-**اعتبارنامهٔ ادمین کالاپیکس:** `saeed.redman@live.com`. رمز در ۱۴۰۵/۰۷/۰۵ ریست شد و
-**عمداً در هیچ فایلی نوشته نشد**. اگر لازم داری، با `seed-admin.ts` دوباره ریست کن
-(روش درستش پایین، بند «تله‌ها»).
+Measured on ۱۴۰۵/۰۷/۰۷: **۶** migrations applied / **۰** failed · **۲۳** tables · health **۲۰۰**/**۲۰۰**
+· **۵۷٬۱۵۸** `images` rows · a real object **۲۰۰**, **۵۲٬۰۵۵** bytes via `kalapics.ir` · `/data/minio`
+**۲۴G** · worker `running`, ۰ restarts, ۵ BullMQ queues.
 
-## معماری — این را دوباره کشف نکن
+## Where card ۳۴ actually got to — read before restarting it
 
-سرور تعاونی روی Proxmox بازچینش شد و **کالاپیکس از استک تعاونی بیرون رفت**:
+The worker died on a **weekly rate limit**, mid-copy. It left real state on disk. **Do not assume a
+second copy exists, and do not assume the directory is empty either.**
 
-| مهمان | مالک | چه چیزی | دسترسی |
-|---|---|---|---|
-| LXC 201 `tavoni` — `192.168.100.70` | تعاونی | `etebar`، `bazaar` تعاونی، postgres/redis/minio | `ssh tavonigas-remote` |
-| VM 210 `forge` — `192.168.100.71` | سعید (شخصی) | **کالاپیکس** + API + worker، رجیستری، build | `ssh -o ProxyJump=tavonigas-pve-remote forge-local` |
-| میزبان Proxmox `pve1` — `192.168.100.10` | — | هر دو مهمان | `ssh tavonigas-pve-remote` |
-
-تونل `tavonigas-srv` / `10.0.1.1` **حذف شده**. مرجع کامل و به‌روز:
-[`../../deployment/ONPREM.md`](../../deployment/ONPREM.md) و
-[`../../../core/ops/ETEBAR_ONPREM.md`](../../../core/ops/ETEBAR_ONPREM.md) — کامیت `6d00a946`.
-
-**توان لینک (برای تصمیم انتقال):** LAN تعاونی **۴۰.۸ MB/s**، تونل **۰.۹۴ MB/s**.
-نسبت ۴۳ برابر. ۲۲GiB روی LAN ≈ ۱۰ دقیقه، از راه تونل ≈ ۷ ساعت.
-
-## آنچه از handoff ی `KPX-M2` باطل شد
-
-M2 با فرض‌هایی تمام کرد که تا صبح باطل شدند. **بازگشایی‌شان نکن، فقط بدان:**
-
-| فرض M2 | واقعیت |
+| | |
 |---|---|
-| «هر دو مسیر SSH مرده» → شاید دیسک پر شده و `etebar` قربانی | **سرور جابه‌جا شده بود، نمرده بود.** دیسک هرگز پر نشد. الگو در [`PITFALLS.md` ت۱۹](../../../core/playbook/PITFALLS.md) |
-| مهاجرت دادهٔ کارت ۷/۸ روی prod تعاونی نشسته | کالاپیکس به `forge` رفت؛ `kalapix_db` ی تعاونی **عمداً** خالی است |
-| تصمیم‌های ۳، ۴، ۵، ۶ (rename، lvextend، `sdb`، `kalapix_db_old`) | همه باطل — LVM رفت، ذخیره‌سازی ZFS است |
-| کارت ۶ منتظر تصمیم سعید بین `127.0.0.1:9010` و vhost | معماری جواب داد: **`kalapics.ir`**. تمام شد |
-| کارت ۱۳ (بکاپ) ✅ | **باطل بود، نه تمام** — اسکریپتش با بِرمتال رفت. جایش کارت ۲۰ |
+| destination, found | `/mnt/backup-ext` on **pve1** — `/dev/sdc1`, exfat, **۲۸۳G free** of 932G |
+| route, found | a **direct pve1 → forge LAN path** works, bypassing the slow tunnel entirely |
+| what it wrote | `/mnt/backup-ext/kalapix-offsite-copy-20260929/` |
+| `dumps/` | 🔴 **empty** — no `pg_dump` was copied at all |
+| `minio-kalapix-images/` | 🔴 **۴۷٬۵۱۱** entries against **۷۶٬۶۱۵** expected objects — **partial** |
 
-## کارهای باقی‌مانده
+So the copy is roughly two-thirds of the objects and none of the dumps. Decide whether to resume into
+that directory or start a clean one; either is defensible, but **say which you did**.
 
-| # | وضعیت | یادداشت |
-|---|---|---|
-| ۵ · ۹ · ۱۱ | ⬜ **عملاً انجام شده، رسماً بسته نشده** | سعید خودش هر سه ایمیج را روی سرور ساخت و دیپلوی کرد؛ ورود و تصاویر تأییدشده‌اند. کار باقی‌مانده **بستن رسمی با `impl-verify`** است، نه اجرای دوباره |
-| ۲۶ | ✅ تمام — `d1dfc014` | تلهٔ `docker info`/containerd رفت به [ت۲۲](../../../core/playbook/PITFALLS.md) |
-| ۲۷ | ✅ تمام — عملیاتی | دادهٔ LXC تعاونی (MinIO + dump ها) از SSD به HDD رفت؛ `mp0` روی `tank/tavoni`. فروشگاه زنده سالم ماند (`Personnel`=۳۶۰۵، HTTP `200`) |
-| ۲۸ | ✅ تمام — `82ae9211` + `8d7e258b` | ت۲۳ + ثبت تغییرات بیرون‌مخزن کارت ۲۷ در `ETEBAR_ONPREM.md` |
-| ۲۹ | ✅ تمام — عملیاتی | **قطعی پروداکشن رفع شد.** ری‌استارت کارت ۲۷ باعث شد nginx قبل از آی‌پی استارت شود و بالا نیاید. ریشه: `networking.service` ی `ifupdown2` بدون `Before=network-online.target`. با `pct reboot` واقعی تست شد |
-| ۳۰ | ✅ تمام — `bdb36efc` + `8f4f8316` | ت۲۴ — «۲۰۰ از کش CDN، origin مرده». خطای راستی‌آزمایی **خود مدیر** بود |
-| پروفایل دیپلوی `forge` | ⬜ مسدود به مستندات | کارت ۱۶ عمداً نساختش چون مسیر سورس و نام فایل compose ی `forge` در هیچ سندی نیست. حالا بخشی‌اش در `ONPREM.md` هست — دوباره بسنج |
-| جابه‌جایی `root` ی containerd به `/data` | ⬜ **تصمیم سعید، عمداً نزدیم** | کارت ۲۵ دیسک را بزرگ کرد که کافی است. جابه‌جایی containerd **همهٔ کانتینرها را ری‌استارت می‌کند** و ۲۷G مهاجرت می‌خواهد — بی‌دلیل تا وقتی ۱۸G آزاد داریم |
-| snapshot ی `pre-disk-grow-1405-07-06` | ⬜ حذفش کار سعید است | روی VM 210. نقطهٔ بازگشت کارت ۲۵ |
-| `vzdump-lxc-201-2026_09_28-01_07_49.tar` (۱۱G) | ⬜ حذفش کار سعید است | نقطهٔ بازگشت کارت ۲۷، روی `tavoni-backup` |
-| **تک‌نقطه‌ای بودن بکاپ‌ها** | ⬜ **تصمیم سعید — گپ واقعی** | با جدا شدن هارد اکسترنال `sdc`، همهٔ بکاپ‌ها (vzdump + dump منطقی) روی `sdb` تنها می‌مانند. مرگ آن دیسک هر دو را می‌برد. راه‌حل یک مقصد بیرون این ماشین می‌خواهد — تصمیم است، نه مهندسی |
-| بایگانی ۹۱.۴G ی `tank/tavoni/archive` | ⬜ فشارش برداشته شد | mahak/baran؛ روی استخری با ۶۰۵G آزاد. دیگر فوری نیست |
-| تست پذیرش فاز ۶ و ۷ | ⬜ | fetch زندهٔ ۵۰ بارکد و pipeline. هنوز باز؛ روادمپ درست می‌گوید باز است |
+⚠️ `du -sh` and recursive `ls` on that exfat directory **time out** — they killed two of my probes at
+90s and 120s. A plain `ls -la` of one level returns fine. Budget for that, or count from the source
+side instead.
 
-## قاعدهٔ دیسک — سعید صریح گفت، اعمال شد
+## The backup gap — half closed, and the half that is left is the important half
 
-**«SSD فقط برای کانتینرها و دیتابیس‌هایی که سرعتشان مهم است؛ بکاپ و MinIO و هر چیز
-حجمی روی HDD.»** (۱۴۰۵/۰۷/۰۶)
+`CORE-M2` found that kalapix production data had **no backup at all**: `scsi1` (the 150G disk holding
+`/data`) carried `backup=0`, so the nightly `vzdump` reported success every night while copying only
+the 48G root disk. The image bucket, the production postgres volume, **and the `pg_dump` output
+directory itself** all sat on the excluded disk.
 
-| دستگاه | نوع | چه چیزی |
-|---|---|---|
-| `sda` ۱۱۹G | **SSD** = `rpool` | rootfs ی LXC 201، لایه‌های کانتینر `forge`. ۸۷G آزاد |
-| `sdb` ۹۳۱G | **HDD** = `tank` | MinIO هر دو مهمان، همهٔ dump ها، همهٔ `vzdump` ها، بایگانی ۹۱G |
-| `sdc` ۹۳۱G | HDD exfat | **هارد اکسترنال سعید — جدا خواهد شد. هیچ طراحی‌ای به آن تکیه نکند** |
+**Card ۳۳ fixed that half and it is verified** — I checked on `pve1` myself, not from the report:
 
-کارت ۲۷ آخرین دو مورد را از SSD برداشت. جزئیات و «چرا»ش در
-[`../../../core/ops/ETEBAR_ONPREM.md`](../../../core/ops/ETEBAR_ONPREM.md).
-
-## تله‌هایی که این نشست پیدا کرد
-
-سه‌تا به playbook رفت (**آنجا بخوان، اینجا تکرار نشده**):
-[ت۱۹](../../../core/playbook/PITFALLS.md) سرور جابه‌جا شد نمرد ·
-[ت۲۰](../../../core/playbook/PITFALLS.md) audit تمیز ≠ محتوای درست ·
-[ت۲۱](../../../core/playbook/PITFALLS.md) `pg_restore` ی نسخه‌نامتناسب شبیه بکاپ خراب است.
-[ت۲۲](../../../core/playbook/PITFALLS.md) `docker info` درست است ولی دربارهٔ سؤال اشتباه ·
-[ت۲۳](../../../core/playbook/PITFALLS.md) `pct set -mpN` بدون `backup=1` داده را بی‌صدا از بکاپ می‌اندازد.
-
-**مخصوص این سرورها، و در playbook نیست:**
-
-- **`seed-admin.ts` را با `pnpm` صدا نزن.** ایمیج prod نه `tsx` دارد نه
-  `dist/scripts/seed-admin.js` — روش کارآمد: `node --experimental-strip-types` داخل
-  کانتینر `kalapix-api`.
-- **فیلد لاگین NextAuth `identifier` است، نه `email`.** با `email` جواب `401` می‌گیری
-  با پیام «ایمیل/موبایل و رمز عبور الزامی است» و فکر می‌کنی auth خراب است.
-- **URL های presigned فقط برای GET امضا شده‌اند.** `curl -I` جواب `403
-  SignatureDoesNotMatch` می‌دهد و **خرابی نیست**. با
-  `curl -s -o /dev/null -w '%{http_code} %{size_download}'` تست کن.
-- **هر دستور ریموت روی این میزبان‌ها را با `LC_ALL=C` شروع کن**، وگرنه صفحه‌ها
-  هشدار locale ی perl خروجی‌ات را می‌خورد.
-- **`docker compose build` روی سرویس بدون بخش `build:` یک no-op موفق است.** کد خروج
-  صفر اثبات ساخته‌شدن نیست — مهر زمانی ایمیج را چک کن.
-
-## درس اصلی این نشست — اگر یک چیز برداری، همین باشد
-
-**`card-audit.sh` روی هر ۲۱ کارت «تمیز» داد و هر بار درست می‌داد. ولی ۸ نقص در
-محتوا از همان audit ها رد شد** — تاریخ غلط، آی‌پی با رقم جابه‌جا، ارجاع به ماشینی که
-وجود ندارد، بکاپ نسبت‌داده‌شده به میزبان اشتباه، بولد تو در تو، جملهٔ بی‌فعل، و یک
-بک‌تیک در `echo` که در زمان اجرا آی‌پی‌ها را می‌خورد.
-
-audit ساختار را چک می‌کند: دامنهٔ کامیت، فایل سرگردان، کار جامانده، typecheck. **هیچ
-یک از این هشت مورد ساختاری نبود.** همه با **خواندن دیف** یا **اجرای خروجی** پیدا شدند.
-
-→ برای کارت‌های مستندات و کانفیگ، دیف را خودت بخوان و اگر خروجی اجرایی دارد اجرایش
-کن. `bash -n` تست پذیرش رشتهٔ شل نیست. ثبت‌شده در [ت۲۰](../../../core/playbook/PITFALLS.md).
-
-**و یک قید که در هر سه پاس اصلاح جواب داد:** در پرامپت اصلاح صریح بنویس **«به مقادیر
-فنی دست نزن»**. هر سه بار متن بازنویسی شد و مقادیر و ساعت‌های cron و snippet ها
-دست‌نخورده ماندند. بدون این قید، اصلاح نگارشی می‌تواند یک عدد راستی‌آزمایی‌شده را خراب کند.
-
-## 🔴 از ۱۴۰۵/۰۷/۰۷ — دسترسی به پروداکشن قطع است
-
-**قبل از اینکه هر چیزی در این سند را بخواهی راستی‌آزمایی کنی، این را بخوان.**
-هاب کلود (`193.151.145.132`) از این لپ‌تاپ در دسترس نیست:
-
-| سنجه | نتیجه |
-|---|---|
-| `sudo wg show cloud-server` | `transfer: 0 B received` — هرگز handshake نشده |
-| `ping 193.151.145.132` | ۱۰۰٪ packet loss |
-| `ssh cloud-server` | `No route to host` |
-| اینترنت خودِ لپ‌تاپ | **سالم** (`kalapics.ir` → `307`) |
-
-مسیر `لپ‌تاپ → هاب کلود → pve1 → تعاونی` در **اولین hop** شکسته. یعنی `forge`،
-LXC 201 و pve1 **هر سه** از دسترس خارج‌اند، چون همه از همین مسیر می‌آیند. این یک
-ریسک ساختاری است نه قطعی یک سرویس: **تا هاب برنگردد، هیچ نشستی روی این لپ‌تاپ
-نمی‌تواند هیچ ادعایی دربارهٔ هیچ پروداکشنی راستی‌آزمایی کند.**
-
-⚠️ و `kalapics.ir` همچنان از اینترنت جواب می‌دهد چون از ArvanCloud می‌آید — این
-دربارهٔ سلامت origin **هیچ چیز** نمی‌گوید. دقیقاً [ت۲۴](../../../core/playbook/PITFALLS.md).
-
-تشخیص کامل در نشست `CORE-M2` ثبت شده. اگر دسترسی برگشت، اول با
-`ssh tavonigas-pve-remote 'hostname'` تأیید کن، بعد سراغ بقیهٔ این سند برو.
-
-## 🔴 هشدار برای نشست بعدی — راستی‌آزمایی سلامت
-
-**هرگز سلامت origin را از دامنهٔ پشت CDN نسنج.** مدیر `KPX-M3` همین اشتباه را کرد:
-`curl https://etebar.tavonigas.ir/` جواب `200` داد در حالی که `nginx` روی origin
-`failed` بود و ۴۴۳ هیچ‌چیز نداشت — آن ۲۰۰ از کش ArvanCloud بود. قطعی تا وقتی سعید
-خودش سایت را باز کرد کشف نشد. و `docker ps` هم کمکی نمی‌کرد: nginx روی آن LXC یک
-سرویس **systemd** است، نه کانتینر.
-
-```bash
-curl -s --resolve kalapics.ir:443:192.168.100.70 -k https://kalapics.ir/ -o /dev/null -w '%{http_code}'
-ssh tavonigas-remote 'systemctl is-active nginx'
+```
+INFO: include disk 'scsi0' 'local-zfs:vm-210-disk-0' 48G
+INFO: include disk 'scsi1' 'shakhsi-data:vm-210-disk-1' 150G
+INFO: transferred 198.00 GiB in 814 seconds (249.1 MiB/s)
+INFO: archive file size: 54.51GB
 ```
 
-کامل در [ت۲۴](../../../core/playbook/PITFALLS.md).
+`198.00 GiB` against a `48.00 GiB` baseline. Note `transferred` is **allocation** size (48+150) and is
+the measure of **coverage**; `archive file size` is the measure of **space**. They get confused
+constantly — do not read 54.5GB as the data volume.
 
-## اول این را بکن
+**The half that is left is card ۳۴**, and it matters more: everything still lives on one machine. VM
+210 dying still loses the lot.
 
-1. **عنوان نشست:** `مدیر — kalapix / KPX-M4`
-2. **`git log --oneline -5` و `git status --porcelain`** — تأیید کن هیچ کار جامانده‌ای
-   نیست. موقع بستن این سند چک شد و تمیز بود، ولی نشست‌های دیگر روی همین چک‌اوت کار می‌کنند.
-3. **کارت ۵/۹/۱۱ را با `impl-verify` رسماً ببند** — اجرای دوباره لازم نیست، فقط
-   اثبات مستقل. این تنها کاری است که pack را از «عملاً تمام» به «تمام» می‌برد.
-4. **اگر کار نویی باز می‌کنی، قبلش `./scripts/ops/ledger.sh best <module>`** — برای
-   کالاپیکس هنوز ردیفی نیست و این خودش یک کار باز است (§۵ ی `/impl-retro`).
-   ⚠️ از کامیت `52f6ffca` به بعد `ledger.sh add` شاهد را **واقعاً اعتبارسنجی می‌کند**:
-   یک `commit:` باید با `git cat-file -e` حل شود و یک `doc:` باید واقعاً وجود داشته
-   باشد، و شاهد چندتکه‌ای توکن‌به‌توکن چک می‌شود. پس ردیفی که دیروز می‌نشست ممکن است
-   امروز رد شود تا مرجعش درست شود — این باگ نیست، **راهش درست‌کردن مرجع است نه دور زدنش**.
-   همچنین `best`/`show` حالا فیلد `why` را چاپ می‌کنند (`058806d7`)، پس آن یک جمله را
-   مثل یک **اشاره‌گر** بنویس نه خلاصه — همان لحظه‌ای خوانده می‌شود که کسی مرجع کپی انتخاب می‌کند.
-5. **به `kalapix_db_old` فکر نکن — وجود ندارد** و لازم هم نیست؛ مبدأ روی لپ‌تاپ سالم است.
+### Two follow-ups this session deliberately did not turn into cards
+
+- **Tomorrow morning, look at the 03:30 archive.** My manual `vzdump` ran without `--compress zstd`
+  (the card's `test:` line omitted it), so it produced an uncompressed **54.5GB** `.vma`. The nightly
+  job has `compress zstd` in `/etc/pve/jobs.cfg` — untouched — so tonight's should come back
+  compressed. **That compressed number, not 54.5GB, is what any `keep-daily=7` judgement must be based
+  on.** ۵۵۷G was free, so this is a look, not an emergency.
+- 🔴 **A backup test can delete a real backup.** My manual run's retention (`keep-daily=7`) pruned
+  *this morning's* 03:30 archive as a side effect, because same calendar day. No coverage was lost —
+  the pruned one was `scsi0`-only and today's is more complete, and 2026-09-28's is still there — but
+  the shape of the risk is the point. Before any manual `vzdump` on a storage that has a scheduled
+  job: pass `--prune-backups keep-all=1`, use another storage, or read `jobs.cfg` first and know which
+  archive dies. Recorded by `CORE-M2` as a ت۲۳ continuation (`6fb55ba9`).
+
+## Traps this session paid for
+
+- 🔴 **The postgres user on `forge` is `kalapix`, not `atlas`.** `ONPREM.md:467` said `atlas` and was
+  wrong; `psql -U atlas` fails with `role "atlas" does not exist`. Fixed in `b7624a51`, but it cost
+  card ۳۱ its first attempt. **I wrote that error into the card myself by trusting the doc** — the
+  worker caught it.
+- **`curl` is not installed in the `kalapix-app` image** (it is in `kalapix-api`). Use `node -e`.
+- **The images route is `/api/v1/images`**; `/images` returns `404`.
+- **`docker` on `forge` needs `sudo`** — without it you get a permission error that reads like a dead
+  daemon.
+- **`card-audit.sh` cannot check meaning.** Card ۳۲'s commit was structurally perfect — correct scope,
+  three files, all under `docs/kalapix/` — and the document inside it said MinIO holds **۲۰۰ objects**
+  (that was the HTTP status code) and that `scsi1` «is backed up, **but** `backup=0`». Both found by
+  reading the diff, neither findable by any structural check. This is ت۲۰ and it is still true.
+- **The correction prompt must say «به مقادیر فنی دست نزن» explicitly** — and when some values *do*
+  change, enumerate exactly which. That worked: one pass, five defects fixed, every verified number
+  intact.
+
+## Date — settled this session, do not reopen
+
+`۱۴۰۵/۰۷/۰۷ ≡ 2026-09-29`. A `۱۴۰۵/۰۷/۱۳` was circulating in core docs; it is **six days in the
+future**, propagated from a bazaar doc (`a65acde5`). `CORE-M2` corrected eleven files (`3eea3c4a`,
+`287ac365`) and recorded it as **ت۳۱**, whose rule is: **always write the Gregorian equivalent in
+parentheses** — `۱۴۰۵/۰۷/۰۷ (2026-09-29)`. That is the only thing that makes the next error findable.
+Keeping Jalali dates out of filenames (hence `PROD_VERIFY_FORGE.md`) was recorded there as correct.
+
+One known-unfixed instance: «`BZR-M5`، ۱۴۰۵/۰۷/۰۸» in `IMPLEMENTATION_MANAGEMENT.md` — nobody knows
+that session's real date.
+
+## Still open, and who owns it
+
+| item | owner | note |
+|---|---|---|
+| card ۳۴ — the second copy | **you** | the real remaining risk; partial state on disk, see above |
+| card ۳۵ — kalapix ledger rows | **you** | `ledger.sh best kalapix` still answers nothing; 58 rows exist for other apps, kalapix has none. Needs no server |
+| phase ۶ and ۷ acceptance tests | **Saeed** | live fetch of 50 barcodes is an irreversible third-party action; phase ۶ needs a raw V07 image dataset nobody has located |
+| retention after the first compressed nightly | you, tomorrow | see above |
+| the laptop's 24G dev MinIO volume | **`CORE-M2`, then Saeed** | 🔴 it is currently the only real second copy. **Do not delete or prune it under any circumstances**, and deleting it after card ۳۴ lands is still Saeed's call, not a card's |
+| `scsi1` backup coverage | ✅ done | card ۳۳ |
+
+## Two things that are no longer true
+
+- **kalapix is no longer an always-on dev service.** Saeed removed it on ۱۴۰۵/۰۷/۰۸ (2026-09-29);
+  repo `AGENTS.md` now says so. `dev_stack.py` still refuses to stop it — that tool lives in
+  `aatilis_ops`, a different repo, so it is stale, not authoritative.
+- **`PACK.md`'s acceptance tests for cards ۵/۹/۱۱ are obsolete** — they target the old co-op stack
+  (`tavonigas-local`, `atlas-postgres-prod`, `127.0.0.1:9010`). `cards/31.md` has the current ones.
+  The old card-۲ text inside `PACK.md` is marked ⛔ منسوخ for the same reason.
+
+## Format note
+
+Cards now follow the `CORE-M1` convention: **one file per card**, in `cards/NN.md`, written in
+**English**, measured 3–8.8× cheaper than making a worker read a whole pack. `PACK.md` is still the old
+single-file format and is being migrated only as pieces of it are touched. Dispatch with:
+
+> Read and execute `docs/kalapix/tasks/closeout/cards/34.md`. The shared header is `../PACK.md`.
