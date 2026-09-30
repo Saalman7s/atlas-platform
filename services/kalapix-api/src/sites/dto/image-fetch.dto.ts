@@ -1,5 +1,6 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsInt, IsOptional, Min } from 'class-validator';
+import { toBoolean } from '../../common/to-boolean';
 
 export class ImageFetchDto {
   @IsOptional()
@@ -9,12 +10,12 @@ export class ImageFetchDto {
   maxProducts?: number = 0;
 
   @IsOptional()
-  @Type(() => Boolean)
+  @Transform(toBoolean)
   @IsBoolean()
   force?: boolean = false;
 
   @IsOptional()
-  @Type(() => Boolean)
+  @Transform(toBoolean)
   @IsBoolean()
   iranianOnly?: boolean = false;
 }

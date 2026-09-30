@@ -496,6 +496,26 @@ export class ImagesService {
     url?: string,
   ): Promise<{ ok: boolean; image: { id: number; barcode: string; storageKey: string; source: string; verified: boolean } }> {
     // Guard: reject if a non-duplicate image already exists for this barcode.
+    //
+    // ⚠️ TENANT SCOPE GAP (card 39): this guard is global — it blocks every tenant
+    // from creating an image for `barcode` once any tenant has done so.  The
+    // `products` worklist IS tenant-scoped (`i."tenantId" = p."tenantId"`), so in a
+    // multi-tenant deployment one tenant's image silently prevents another tenant
+    // from ever uploading one for the same barcode, and the error message even hands
+    // over the blocking tenant's image id.
+    //
+    // Fixing this requires `tenantId` in hand at call time.  `create()` has no
+    // tenant today — `CreateImageDto` carries only `barcode` and `url`, and the
+    // controller extracts no tenant from the request (no JWT claim, no header, no
+    // auth guard).  The image row is created with Prisma's schema default
+    // (`tenantId = 'default'`), which is the only tenant in production today, so
+    // the bug is latent.
+    //
+    // To scope this guard correctly, `tenantId` must be added to `CreateImageDto`
+    // and threaded through the controller into this method — OR extracted from an
+    // auth context once authentication is added to this endpoint.  Do NOT hard-code
+    // 'default' here; a wrong-tenant guard on a write path is worse than an
+    // unscoped read.
     const existing = await this.prisma.image.findFirst({
       where: { barcode, isDuplicate: false },
       select: { id: true },
