@@ -284,3 +284,28 @@ export interface KalapixRepairWecoboxResult {
   barcodes: { barcode: string; count: number }[]
   undoLogId: number | null
 }
+
+/** A product that is live on WooCommerce but has no Image row. */
+export interface KalapixMissingImageProduct {
+  id: number
+  barcode: string
+  name: string
+  nameNormalized: string
+  rawCategory: string
+  rawBrand: string
+  description: string
+  createdAt: string
+  updatedAt: string
+}
+
+/** Result of POST /api/v1/images — creates an image for a barcode with none. */
+export interface KalapixCreateImageResult {
+  ok: boolean
+  image: {
+    id: number
+    barcode: string
+    storageKey: string
+    source: string
+    verified: boolean
+  }
+}

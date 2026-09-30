@@ -1,0 +1,347 @@
+// Source: apps/kalapix/app/images/page.tsx + components/images/unverified-review.tsx
+'use client'
+
+import { useRef, useState } from 'react'
+import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  Container,
+  EmptyState,
+  Input,
+  KeenIcon,
+  Label,
+  Skeleton,
+} from '@atlas/ui'
+import { kalapixRequest } from '@/lib/kalapix-client'
+import type { KalapixCreateImageResult, KalapixMissingImageProduct, PaginatedResult } from '@/lib/types'
+
+const PAGE_SIZE = 20
+
+// ---------------------------------------------------------------------------
+// Single-product image assignment form
+// ---------------------------------------------------------------------------
+
+type PendingFile = { blob: Blob; previewUrl: string; filename: string }
+
+function ProductImageForm({
+  product,
+  onDone,
+}: {
+  product: KalapixMissingImageProduct
+  onDone: () => void
+}) {
+  const [urlInput, setUrlInput] = useState('')
+  const [pending, setPending] = useState<PendingFile | null>(null)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  const setPendingBlob = (blob: Blob, filename: string) => {
+    if (pending) URL.revokeObjectURL(pending.previewUrl)
+    setPending({ blob, previewUrl: URL.createObjectURL(blob), filename })
+  }
+
+  // URL preview — fetches bytes via the existing fetch-url proxy so the
+  // same image the operator sees is what gets uploaded.
+  const urlFetchMutation = useMutation({
+    mutationFn: (url: string) =>
+      kalapixRequest<{ ok: boolean; error?: string; ext?: string; dataUrl?: string }>('images/fetch-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      }),
+    onSuccess: async (result) => {
+      if (!result.ok || !result.dataUrl) {
+        toast.error(result.error ?? 'دریافت تصویر از URL ناموفق بود')
+        return
+      }
+      const blob = await fetch(result.dataUrl).then((r) => r.blob())
+      setPendingBlob(blob, `url-fetch${result.ext ?? '.jpg'}`)
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  // Final save — posts to POST /images with the pending blob
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      if (!pending) throw new Error('ابتدا یک تصویر انتخاب کنید')
+      const body = new FormData()
+      body.append('barcode', product.barcode)
+      body.append('file', pending.blob, pending.filename)
+      const response = await fetch('/api/kalapix/images', { method: 'POST', body })
+      const payload = (await response.json()) as KalapixCreateImageResult | { message?: string; error?: string }
+      if (!response.ok || !('ok' in payload) || !payload.ok) {
+        const message = 'message' in payload ? payload.message : 'error' in payload ? payload.error : undefined
+        throw new Error(message ?? 'ذخیره‌سازی ناموفق بود')
+      }
+      return payload as KalapixCreateImageResult
+    },
+    onSuccess: () => {
+      toast.success('تصویر با موفقیت ثبت شد — منتظر تأیید')
+      if (pending) URL.revokeObjectURL(pending.previewUrl)
+      setPending(null)
+      onDone()
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setPendingBlob(file, file.name)
+    e.target.value = ''
+  }
+
+  const handlePaste = (e: React.ClipboardEvent) => {
+    const item = Array.from(e.clipboardData.items).find((i) => i.type.startsWith('image/'))
+    if (!item) return
+    const blob = item.getAsFile()
+    if (!blob) return
+    setPendingBlob(blob, `paste.${item.type.split('/')[1] ?? 'png'}`)
+  }
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-4 pt-4">
+        {/* Product info */}
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-col gap-0.5">
+            <span className="font-medium text-foreground line-clamp-2">{product.name || '—'}</span>
+            <span className="font-mono text-xs text-muted-foreground">{product.barcode}</span>
+            {product.rawCategory && (
+              <span className="text-xs text-muted-foreground">{product.rawCategory}</span>
+            )}
+          </div>
+          <Badge variant="warning" className="shrink-0 text-[10px]">
+            بدون تصویر
+          </Badge>
+        </div>
+
+        {/* URL input + preview fetch */}
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`url-${product.barcode}`}>آدرس تصویر (URL)</Label>
+          <div className="flex gap-2">
+            <Input
+              id={`url-${product.barcode}`}
+              dir="ltr"
+              placeholder="https://…"
+              value={urlInput}
+              onChange={(e) => setUrlInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && urlInput.trim()) {
+                  urlFetchMutation.mutate(urlInput.trim())
+                }
+              }}
+              className="flex-1 font-mono text-xs"
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!urlInput.trim() || urlFetchMutation.isPending}
+              onClick={() => urlFetchMutation.mutate(urlInput.trim())}
+            >
+              {urlFetchMutation.isPending ? (
+                <KeenIcon icon="spinner" className="animate-spin" />
+              ) : (
+                'پیش‌نمایش'
+              )}
+            </Button>
+          </div>
+        </div>
+
+        {/* File picker + clipboard paste */}
+        <div className="flex items-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <KeenIcon icon="folder-up" className="me-1.5" />
+            انتخاب فایل
+          </Button>
+          <span className="text-xs text-muted-foreground">یا Ctrl+V برای paste از کلیپ‌بورد</span>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif,image/bmp"
+            className="hidden"
+            onChange={handleFileChange}
+          />
+        </div>
+
+        {/* Preview area — also catches paste events */}
+        <div
+          className="relative min-h-32 rounded-lg border-2 border-dashed border-border bg-muted/30 flex items-center justify-center overflow-hidden"
+          onPaste={handlePaste}
+          tabIndex={0}
+        >
+          {pending ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={pending.previewUrl}
+              alt="پیش‌نمایش"
+              className="max-h-48 max-w-full object-contain"
+            />
+          ) : (
+            <span className="text-sm text-muted-foreground">پیش‌نمایش اینجا نمایش داده می‌شود</span>
+          )}
+        </div>
+
+        {/* Save button */}
+        <Button
+          variant="primary"
+          disabled={!pending || saveMutation.isPending}
+          onClick={() => saveMutation.mutate()}
+        >
+          {saveMutation.isPending ? (
+            <>
+              <KeenIcon icon="spinner" className="me-1.5 animate-spin" />
+              در حال ذخیره…
+            </>
+          ) : (
+            <>
+              <KeenIcon icon="check" className="me-1.5" />
+              ثبت تصویر
+            </>
+          )}
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Main worklist page
+// ---------------------------------------------------------------------------
+
+export default function MissingImagesPage() {
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const queryClient = useQueryClient()
+
+  // Debounce search input
+  const handleSearchChange = (value: string) => {
+    setSearch(value)
+    clearTimeout((handleSearchChange as { _t?: ReturnType<typeof setTimeout> })._t)
+    ;(handleSearchChange as { _t?: ReturnType<typeof setTimeout> })._t = setTimeout(() => {
+      setDebouncedSearch(value)
+      setPage(1)
+    }, 400)
+  }
+
+  const query = useQuery({
+    queryKey: ['kalapix', 'missing-images', page, debouncedSearch],
+    queryFn: () => {
+      const params = new URLSearchParams({ hasImage: 'false', page: String(page), limit: String(PAGE_SIZE) })
+      if (debouncedSearch) params.set('search', debouncedSearch)
+      return kalapixRequest<PaginatedResult<KalapixMissingImageProduct>>(`products?${params.toString()}`)
+    },
+    placeholderData: keepPreviousData,
+  })
+
+  const items = query.data?.items ?? []
+  const total = query.data?.total ?? 0
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+
+  const handleProductDone = (barcode: string) => {
+    // Invalidate to remove the product from the list on next fetch
+    void queryClient.invalidateQueries({ queryKey: ['kalapix', 'missing-images'] })
+    // Also invalidate the images list so the new image shows in the gallery
+    void queryClient.invalidateQueries({ queryKey: ['kalapix', 'images'] })
+    toast.success(`بارکد ${barcode} از فهرست خارج شد`)
+  }
+
+  return (
+    <Container className="flex flex-col gap-5">
+      {/* Header */}
+      <div className="flex flex-col gap-1">
+        <h1 className="text-xl font-bold text-foreground">فهرست کالاهای بدون تصویر</h1>
+        <p className="text-sm text-muted-foreground">
+          کالاهایی که روی ووکامرس زنده‌اند ولی هیچ تصویری ندارند — برای هر کالا تصویر پیدا کرده، پیش‌نمایش بگیرید و ثبت کنید.
+        </p>
+      </div>
+
+      {/* Search + stats */}
+      <Card>
+        <CardContent className="flex flex-wrap items-center gap-3 pt-4">
+          <div className="flex-1 min-w-48">
+            <Input
+              placeholder="جستجو در نام یا بارکد…"
+              value={search}
+              onChange={(e) => handleSearchChange(e.target.value)}
+            />
+          </div>
+          <Badge variant="secondary" className="text-sm shrink-0">
+            {total.toLocaleString('fa-IR')} کالا
+          </Badge>
+        </CardContent>
+      </Card>
+
+      {/* Loading state */}
+      {query.isLoading && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-64 w-full rounded-lg" />
+          ))}
+        </div>
+      )}
+
+      {/* Error state */}
+      {query.isError && (
+        <EmptyState
+          title="دریافت فهرست ناموفق بود"
+          description="لطفاً بعداً دوباره تلاش کنید."
+        />
+      )}
+
+      {/* Empty state */}
+      {!query.isLoading && !query.isError && items.length === 0 && (
+        <EmptyState
+          title="کالای بدون تصویر یافت نشد"
+          description={debouncedSearch ? 'جستجوی دیگری امتحان کنید.' : 'همهٔ کالاهای زنده تصویر دارند!'}
+        />
+      )}
+
+      {/* Product grid */}
+      {!query.isLoading && items.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {items.map((product) => (
+            <ProductImageForm
+              key={product.barcode}
+              product={product}
+              onDone={() => handleProductDone(product.barcode)}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page === 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+          >
+            قبلی
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            صفحه {page} از {totalPages}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page === totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+          >
+            بعدی
+          </Button>
+        </div>
+      )}
+    </Container>
+  )
+}
