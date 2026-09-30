@@ -85,10 +85,37 @@ access-control-allow-origin: https://nightly.shaback.ir ← همچنان ۲۰۰ 
 | [۴](./cards/04.md) | `apps/shaback/**` (sed سراسری) · `apps/shaback/app/api/health/route.ts` | `impl-chore` | ۴ | ✅ | `122fb3de`+`9078ecfe` |
 | [۶](./cards/06.md) | `docker-compose.dev.yml` (بلاک `shaback`) · `package.json` ریشه (دو خط) · `.claude/launch.json` | `impl-build` | ۴ | ✅ | `18ab0335` |
 | [۵](./cards/05.md) | `apps/shaback/providers/i18n-provider.tsx` · `apps/shaback/i18n/**` | `impl-build` | ۵ | ✅ | `78c4f177` |
-| [۷](./cards/07.md) | `apps/shaback/**` | `impl-build` | ۶ | ⬜ | |
+| [۷](./cards/07.md) | `apps/shaback/**` | `impl-build` | ۶ | ✅ | `452c7f7c` |
 | [۸](./cards/08.md) | — (بازبین، ادیت نمی‌کند) | `impl-verify` | ۷ | ⬜ | |
 
 **چرا این فاز تقریباً سریالی است:** تقریباً همهٔ کارت‌ها `apps/shaback/**` را لمس می‌کنند، و هم‌پوشانی مسیر یعنی در واقع یک کارت‌اند (پروتکل §۳). تنها کارت واقعاً موازی **۶** است (compose/launch/ریشه — هیچ اشتراکی با `apps/shaback` ندارد) که با کارت ۴ هم‌زمان می‌رود.
+
+## 🟢 خروجی واقعی کارت ۷ — سقوط `zod 4` سنجیده شد و کوچک بود
+
+**این بخش چیزی است که A3 تا A6 مصرف می‌کنند.** اپ برای اولین بار typecheck و build شد:
+
+```
+pnpm --filter @atlas/shaback typecheck  → exit 0، صفر خطا   (مدیر مستقل دوباره اجرا کرد)
+pnpm --filter @atlas/shaback build      → exit 0، ۱۰۸ route
+```
+
+**۱۰۸ کمبود نیست، مازاد است:** ۱۰۵ تا `page.tsx` (بدون تغییر از baseline) + `/api/health` + `/api/session` + `/_not-found`. هیچ صفحه‌ای گم نشد و هیچ `page.tsx` حذف نشد (کامیت صفر deletion دارد).
+
+**سه شکل مجزای API که `zod 4` عوض کرد — و هر سه در حد املا بودند، نه منطق:**
+
+| # | شکل | کجا | تعداد |
+|---|---|---|---|
+| ۱ | `zodResolver` ورودی/خروجی از هم جدا شدند: `z.coerce.number()` ورودی‌اش `unknown` است و خروجی‌اش `number`، پس `useForm` سه‌جنریکه می‌شود (`useForm<Input, any, Output>`) | `admin/plans/content.tsx` | ۶ خطا |
+| ۲ | `z.enum(..., { required_error })` → `{ error }` — همان پیام، همان رفتار | `workspace/create`، `workspace/[workspaceId]/edit` | ۲ خطا |
+| ۳ | Sentry: `hideSourceMaps` از `SentryBuildOptions` حذف شد → `sourcemaps.deleteSourcemapsAfterUpload` | `next.config.ts` | ۱ خطا |
+
+🔴 **شکل ۲ را با شکل ۱ اشتباه نگیرید.** پرامپت واگذاری مدیر هر ۸ خطای غیر-Sentry را «یک علت» فرض کرده بود؛ کارگر تصحیحش کرد و درست تصحیح کرد. وقتی A3–A6 فرم جدید می‌نویسند، **هر دو** الگو را لازم دارند.
+
+⚠️ **پیامد مرتبهٔ دومی که در هیچ کارتی پیش‌بینی نشده بود:** به‌محض اینکه `useForm<PlanFormInput, any, PlanFormValues>` شد، `field.value` هر ۱۰ فیلد عددی نوع `unknown` گرفت (چون ورودی `z.coerce.number()` همین است) و `<Input>` شادسی‌ان ردش کرد. با `value={field.value as number}` در همان ۱۰ نقطهٔ render حل شد — **فقط annotation نمایش، نه تغییر جریان داده**؛ مقدار runtime قبل و بعد همان عدد (از `defaultValues`/`reset()`) یا رشتهٔ تایپ‌شدهٔ کاربر است. کامیت **صفر** `as any` دارد. هر فرم تازه‌ای با `z.coerce.number()` همین دنباله را خواهد داشت.
+
+**«خطایی که تصمیم منطقی می‌خواست و دست‌نخورده ماند» → هیچ.** صریح. کل سقوط `zod 4` در این اپ ۹ خطای اولیه + ۹ خطای ثانویهٔ هم‌خانواده بود و همه املایی.
+
+ℹ️ Sentry: هیچ اپ دیگری در مونوریپو Sentry ندارد، پس مرجع کپی محلی وجود نداشت؛ کارگر از `.d.ts` خود `@sentry/nextjs@10.50.0` درآورد. `deleteSourcemapsAfterUpload: true` اتفاقاً پیش‌فرض همان گزینه هم هست ولی صریح نوشته شد تا نیت به یک پیش‌فرض نانوشته وابسته نباشد. تصمیم §۰ سعید («Sentry همان‌طور بماند») رعایت شد.
 
 ## آنچه A2 از این فاز ارث می‌برد — دوباره نسنجید
 
