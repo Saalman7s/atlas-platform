@@ -152,6 +152,39 @@
 > فایل الان `docker.arvancloud.ir/postgres:18-alpine` و mount روی `/var/lib/postgresql` است.
 > ---
 
+> ---
+> ## ✅ ۱۴۰۵/۰۷/۰۹ (2026-10-01) — `ayeh_db` خالص آوین شد: دو مستأجر غیرآوین حذف شدند
+>
+> کارت ۰۲ از `docs/bazaar/tasks/deploy-ayeh/cards/02.md`. مستأجرهای `aatilis`
+> (`abe11c06-8810-49a5-9d5d-c67f387e4bd3`) و `sample-stationery`
+> (`80727180-0da7-48c8-bcf6-b1e34a90a013`) با تمام داده‌شان و دو کاربرشان
+> (`admin@bazaar.aatilis.ir`، `admin@sample.local`) در یک تراکنش واحد
+> (`BEGIN;…COMMIT;`، مقید به دو شناسهٔ بالا، ۳۳ `DELETE` به ترتیب برگ‌به‌ریشهٔ گراف FK)
+> حذف شدند. ترتیب از نگاشتِ `information_schema` درآمد، نه از حافظه، و در همان اولین
+> اجرا بدون خطای FK کامیت شد.
+>
+> | | قبل | بعد |
+> |---|---|---|
+> | `Organization` | ۳ (`aaween`، `aatilis`، `sample-stationery`) | **۱** (`aaween`) |
+> | `User` | ۴ | **۲** (`saeed@aaween.local`، `faezeh@aaween.local`) |
+> | `Product` | ۲۳۴ (۶۲ آوین + ۱۷۱ آتیلیس + ۱ نمونه) | **۶۲** |
+> | `Invoice` | ۲۹ (۸ آوین + ۲۰ آتیلیس + ۱ نمونه) | **۸** |
+>
+> بررسی یتیم‌ها روی هر ۳۲ جدولی که ستون `organizationId` دارد (از
+> `information_schema.columns` درآمد، نه از فهرست کارت): **صفر ردیف** بیرون از
+> `f9cd248a-92cf-4594-9d56-eda52ffe7a48` در هیچ‌کدام. `ProductBarcode` و `StockMove`
+> ستون `organizationId` دارند ولی هیچ FK ای به `Organization` ندارند (دنورمالایزشده)؛
+> هر دو هم مقید به شناسهٔ سازمان حذف شدند.
+>
+> اپ در تمام مدت بالا ماند (`bazaar-app`، `bazaar-postgres` ری‌استارت نشدند).
+> `https://ayeh.aaween.ir/login` بعد از حذف **۲۰۰**؛ ورود `saeed@aaween.local` +
+> `/api/auth/session` نشست واقعی با `role=SUPER_ADMIN` و همان `organizationId` برگرداند؛
+> `/pos` **۲۰۰**. `docker logs bazaar-app --since 10m` بدون خطای تازه.
+>
+> **dump بازگشت (دست‌نخورده ماند):**
+> `/data/bazaar-ayeh/backups/ayeh_db-before-tenant-purge-20261001_134524.dump`
+> ---
+
 
 
 > دستور کار کامل و خودبسنده. قبل از هر کاری کل این فایل را بخوان.
