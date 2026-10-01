@@ -696,7 +696,30 @@ Repo `.npmrc` and `docker/.npmrc` both point at the nexus mirror; `~/.npmrc` poi
 run steps 2–8 until it is answered, so the lockfile card 28 rewrote is **still unvalidated**. Only
 `scripts/dev/set-npm-registry.sh` may change it — never a hand-edit of one file, which is how they drift.
 
-- 🔴 **س۶ — NEW, from card 31, and it is a product question, not a bug.** `GENERAL_LEDGER` and
+**س۶ — ✅ CLOSED** by Saeed, 1405/07/14 → **ت۵۵** below. He chose **both forms**: the current
+per-account summary stays, and the line-level دفتر کل is added beside it. He also closed phase 24
+here — **step 4 gets no pack in this phase.** So the line-level form is a carry-forward, recorded in
+the table below and in [`ROADMAP.md`](../../ROADMAP.md) row ۲۴.
+
+**ت۵۵. دفتر کل ships in both shapes: the per-account summary (today) and a line-level form with a
+running balance beside it.** Saeed's answer to س۶, 1405/07/14.
+The line-level form is **not a new engine** — it wires the combination that already exists in the code
+and is currently connected to nothing: the row-level dataset (`datasets/journal-lines-detail.ts`, built
+by card 32 for دفتر روزنامه) plus `grouping: { key: 'accountId' }`. The summary is not replaced,
+because it is the compact view and it is what تراز آزمایشی shares a shape with.
+🔴 **And this is the only thing that can give ت۵۲ a live proof.** ت۵۲ says a grouped report exports as
+flat detail rows and subtotal rows never become xlsx rows; its doubled-sum failure mode cannot be
+exercised by any report that exists today, because no live report can produce a multi-row group. The
+card that wires this combination is therefore also the card that turns ت۵۲ from one synthetic unit test
+into a measured property. **Whoever writes that card must carry that acceptance row.**
+
+| carried forward | to | why not now |
+|---|---|---|
+| **line-level دفتر کل / معین / تفصیلی** — postings per account with a running balance, as a second report or a parameter beside the summary (ت۵۵) | whichever step next opens the accounting suite | Saeed closed phase 24 at the end of step 3 (1405/07/14). The dataset and the grouping implementation both exist and are tested; what is missing is one definition that combines them, plus ت۵۲'s acceptance row on the export |
+
+**س۶ (for the record, as card 31 and `BZR-M11` left it)**
+
+- 🔴 **س۶ — from card 31, and it is a product question, not a bug.** `GENERAL_LEDGER` and
   `SUBSIDIARY_LEDGER` today return **one row per account** (the dataset aggregates in SQL on
   `accountId`, and the definition then groups on the same key), so a «group» never has more than one
   line. A statutory **دفتر کل** normally shows, per account, the individual postings with a running
