@@ -15,7 +15,7 @@ name: bazaar
 
 services:
   db:
-    image: postgres:16-alpine
+    image: docker.arvancloud.ir/postgres:18-alpine
     container_name: bazaar-postgres
     restart: always
     environment:
@@ -25,7 +25,9 @@ services:
       # بدون این، پیام‌های خطای پستگرس با ترتیب مرتب‌سازی پیش‌فرض C می‌آیند
       LANG: fa_IR.utf8
     volumes:
-      - bazaar-db-data:/var/lib/postgresql/data
+      # پستگرس ۱۸ مقدار PGDATA را تغییر داده — مسیر mount باید /var/lib/postgresql باشد،
+      # نه /var/lib/postgresql/data (اصلاح این مسئله در etebar-onprem.yml انجام شده)
+      - bazaar-db-data:/var/lib/postgresql
     # ⚠️ عمداً روی 127.0.0.1 بسته می‌شود، نه 0.0.0.0 — دیتابیس نباید از شبکهٔ محلی
     # فروشگاه در دسترس باشد. فقط خود اپ (از راه شبکهٔ داخلی داکر) به آن می‌رسد.
     ports:
