@@ -1,4 +1,19 @@
-# HANDOFF — bazaar / phase 24 (step 3 COMPLETE)
+# HANDOFF — bazaar / phase 24 — ✅ **PHASE CLOSED**
+
+> 🔴 **Closed by Saeed on 1405/07/14, at the end of step 3, by manager `BZR-M13` (`81c60f8b`).**
+> **There is no successor manager for this phase and no step-4 pack.** The retro has landed
+> (`9f7d1756`) and the maturity-ledger row is written, so §۶.۵'s «a phase is not finished until its
+> retro has landed» is satisfied. Everything below this banner is `BZR-M11`'s handoff, kept because
+> its decisions and fixture measurements are still the truth about this code; only the two sections
+> marked **UPDATED BY `BZR-M13`** have moved.
+>
+> **If you are opening the accounting suite again, do not start here** — start at
+> [`ROADMAP.md`](../../ROADMAP.md) row ۲۴, which now carries both carry-forward items (the line-level
+> دفتر کل, ت۵۵, and the toman→rial ×10 at the `PostingRule` boundary, ت۳۱).
+
+---
+
+# (`BZR-M11`'s handoff — step 3 COMPLETE)
 
 > Written by manager session `BZR-M11` (`186685a9`) on 1405/07/13, at **23% context** (229k of 1M).
 > Predecessor handoff: `BZR-M10`'s, in git history (before `033f3fb5`).
@@ -100,9 +115,18 @@ move on. The ones a fresh session is most likely to reopen:
   4 `packages/ai-print` + 3 `services` + root). `AGENTS.md` agrees and says the old 27 is «worse than
   useless» as a threshold.
 
-## Open questions
+## Open questions — **UPDATED BY `BZR-M13`: all closed**
 
-**None blocking.** Step 3 is done and four reports work as built.
+**None.** س۶ was the last one and Saeed answered it on 1405/07/14: **both shapes** — the per-account
+summary stays and the line-level دفتر کل is added beside it (**ت۵۵**, written into
+[`STEP-3-PACK.md`](./STEP-3-PACK.md)). He also closed the phase at the end of step 3, so that card
+belongs to whichever step next opens the accounting suite, not to a step 4 of this phase. 🔴 **It is
+also the only card that can give ت۵۲ a live proof**, and it must carry that acceptance row.
+س۴ is closed and **done**: the `bazaar/accounting-reports` row is in the maturity ledger at
+**L2 / local**, with all six cited shas and the cited test command run before the row was written
+(`npx vitest run lib/accounting/report` → 3 files, 26 tests, green).
+
+The original text of the open questions follows, unchanged, for the record.
 
 - 🔴 **س۶ — NEW, for Saeed, and it is a product question, not a bug.** `GENERAL_LEDGER` and
   `SUBSIDIARY_LEDGER` return **one row per account**: `datasets/journal-lines.ts` does
@@ -197,7 +221,27 @@ highest-value retro item**, because it is the only trap here that a document has
   `docs/core/integrations/zohal/*` and the vakil-yar PDF are other sessions' untracked files.
   **`git add <exact paths>` only. Never `git add -A`.**
 
-## Do this first
+## Do this first — **UPDATED BY `BZR-M13`: items 1 and 2 are DONE, 4 is withdrawn**
+
+✅ **1 — retro landed, `9f7d1756`.** `PITFALLS.md`'s duplicate ت۳۱ is fixed (the `git checkout` entry
+became **ت۳۵**; ت۳۱ stayed with the Jalali-date entry because `docs/kalapix/tasks/closeout/cards/02.md:56`
+cites that number). Four sessions of backlog cleared as **ت۳۶–ت۳۹**, plus corrections inside ت۱, ت۲۸,
+ت۲۹ and ت۳۴. `preflight.sh --help` now says `--port` is for a **new** app, and the script warns at the
+moment of the false failure. New guard so a third ت۳۱ cannot happen: `./scripts/ops/pitfall-next.sh`.
+
+✅ **2 — س۶ put to Saeed and answered** (see «Open questions» above).
+
+⬜ **3 — still true and still worth doing**: check `db` separately. `BZR-M13` checked on 1405/07/14 and
+it was **UP** (`atlas-postgres-dev` healthy, with `core` and `redis`) — **4 of 8 checks across this
+phase have found it down**, now recorded in ت۲۸ with that tally. `atlas-minio-dev` was down and bazaar
+does not need it. `atlas-kalapix-api-dev` was up this time; `atlas-kalapix-worker-dev` has been
+`Exited (137)` for 10 days — both kalapix's business, reported not acted on.
+
+🚫 **4 — withdrawn.** Step 4 gets no pack: Saeed closed the phase. ت۳۱ (RIAL at the `PostingRule`
+boundary) is now carried in [`ROADMAP.md`](../../ROADMAP.md) row ۲۴ instead of here, because a
+phase-local handoff is not read again once the phase closes (§۶.۵).
+
+### The original list, for the record
 
 1. **Run `/impl-retro`.** Step 3 is finished and this is its retro. Four sessions of unpromoted traps
    are listed above. 🔴 **Fix `PITFALLS.md`'s duplicate ت۳۱ (`:1002` and `:1109`) before adding
