@@ -477,10 +477,11 @@ timeout دادن، دلیل واضح نمی‌شود مگر اینکه `iptables
 چرا مهم است: `vzdump` یک backup سطح‌ماشین **crash-consistent** است — snapshot گرفتن و tar کردن خود VM. `pg_dump -Fc` یک backup **منطقی** دیتابیس است. این دو متمم هم‌اند: اگر dump منطقی **بعد از** `vzdump` انجام شود، هیچ نسخهٔ logical روی backup محفوظ نمی‌رود (فایل dump فقط درون VM ماند). ترتیب درست: dump منطقی ۰۱/۰۲ → خودِ فایل روی دیسک میزبان → `vzdump` هر شب آن فایل را **off-host** (بیرون VM) برمی‌برد.
 
 **۲. `DUMP_DIR` روی `forge` عمداً `/data` است، نه `/`:**
-VM `forge` `/` دارای **۹۵٪** استفاده است (۸ گیگ فقط آزاد). dump `kalapix_db` ۴۰۰
-مگابایت+ است و retention ۱۴ نسخه است → ۶ گیگ+. فضا روی `/` برای retention **وجود ندارد**.
-`/data` دیسک جداست (`tank/shakhsi` روی Proxmox) و **۲۳۰ گیگ** آزاد دارد — تمام backup‌ها
-اینجا.
+VM `forge` (اندازه‌گیری KPX-M7، ۱۴۰۵/۰۷/۱۰ / 2026-10-01):
+- `/` ۴۶G (۲۹G استفاده، ۱۸G آزاد، ۶۳٪)
+- `/data` ۱۴۷G (۲۵G استفاده، ۱۱۵G آزاد، ۱۸٪)
+
+`/data` است مقصد چون (۱) **دیسک جداست** (`tank/shakhsi` روی Proxmox)، پس یک root filesystem پُر شده نمی‌تواند backup‌ها را با خود بکشد؛ (۲) این راهی است که `vzdump` هر شب آن را **off-host** برمی‌برد؛ (۳) far more headroom دارد (۱۱۵G vs ۱۸G)، بنابراین retention می‌تواند رشد کند بدون تهدید root filesystem.
 
 **۳. متغیرهای اسکریپت:**
 اسکریپت `/www/backup/scripts/backup-postgres.sh` در مخزن (کامیت `42b2d7cd`) پارامتری است:
