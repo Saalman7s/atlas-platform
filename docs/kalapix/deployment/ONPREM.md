@@ -208,11 +208,11 @@ docker compose -f docker-compose.prod.yml --env-file .env.production up -d --no-
 
 | مورد | تعاونی (منقضی) | forge (KPX-M7، ۱۴۰۵/۰۷/۱۰) |
 |---|---|---|
-| دسترسی | `ssh tavonigas-remote` (کاربر `atlas`) | `ssh forge-remote` (کاربر `root`/`saeed`) |
+| دسترسی | `ssh tavonigas-remote` (کاربر `atlas`) | `ssh forge-remote` (کاربر `saeed`); `docker` needs `sudo` |
 | IP شبکهٔ محلی | `192.168.100.70` | `192.168.100.71` |
 | مسیر روی سرور | `/home/atlas/projects/atlas-platform` — گیت نیست | **`/data/src/atlas-platform`** — **گیت نیست**، rsync/scp |
-| رجیستری محلی | `registry.aatilis.ir` (۵۰۲) | `localhost:5000` (خالی — تگ‌ها محلی نیست) |
-| منابع | ۶ هسته، ۱۵ گیگ رم، ~۶۴ گیگ دیسک | متغیر؛ `/` ۹۵٪ استفاده، `/data` ۲۳۰ گیگ آزاد |
+| رجیستری محلی | `registry.aatilis.ir` (۵۰۲) | `localhost:5000` (خالی: `registry.aatilis.ir/atlas/...` تگ‌های محلی هستند، هرگز push نشده‌اند; `docker pull` آن‌ها شکست می‌خورد) |
+| منابع | ۶ هسته، ۱۵ گیگ رم، ~۶۴ گیگ دیسک | `/` ۴۶G (۲۹G استفاده، ۱۸G آزاد، ۶۳٪)؛ `/data` ۱۴۷G (۲۵G استفاده، ۱۱۵G آزاد، ۱۸٪) — **docker root روی `/data`** |
 | زنده از قبل | `atlas-etebar-prod`، `atlas-bazaar-prod`، `atlas-postgres-prod` | — (مستقل) |
 
 **زیرساخت مشترک است:** کالاپیکس از همان `db`/`redis`/`minio` که برای etebar بالا
@@ -229,7 +229,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.production up -d --no-
 
 ## پورت‌ها
 
-> ⚠️ **منقضی است — ۱۴۰۵/۰۷/۰۵ (2026-10-01).** اسکریپت و قسمت اول این سند **تعاونی** را توصیف می‌کردند.
+> ⚠️ **منقضی است — ۱۴۰۵/۰۷/۱۰ (2026-10-01).** اسکریپت و قسمت اول این سند **تعاونی** را توصیف می‌کردند.
 > داده‌های زیر برای **`forge` (VM 210)** اندازه‌گیری شده‌اند:
 
 | سرویس | پورت | انتشار |
