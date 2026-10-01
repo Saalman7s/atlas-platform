@@ -120,6 +120,11 @@ temporary/
 read-excel*.js
 .~lock.*
 
+# ledger.sh leaves this behind after a completed claim/add; it is a lock, not data.
+# Untracked noise in a shared checkout where several sessions must tell their own
+# uncommitted files apart (BZR-M11, 1405/07/13).
+docs/core/ops/ledger/*.lock
+
 # ===========================
 # Uploaded files (payslips, etc.)
 # ===========================

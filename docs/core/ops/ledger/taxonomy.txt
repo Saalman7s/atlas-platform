@@ -3,6 +3,7 @@
 # user-management، کوئری هیچ‌وقت آن دو را کنار هم نمی‌بیند. اسم‌ها اینجا مرجع‌اند.
 # افزودن با: ledger.sh add --new-module (مرتب نگه‌داشته می‌شود).
 accounting-ledger
+accounting-reports
 api-keys
 app-skeleton
 attendance
