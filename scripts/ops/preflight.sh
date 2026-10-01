@@ -9,6 +9,11 @@
 #       --export 'packages/core/ui/index.ts:DataGrid' \
 #       --port 3012
 #
+# --port is for a NEW app's port - one nothing has claimed yet. It FAILS when the port
+# is already mapped in docker-compose.dev.yml, which is the right answer for a new app
+# and a FALSE FAILURE for an existing one. A card in an app that already has a mapped
+# port (bazaar 3007, etebar 3001, ...) must NOT pass --port at all.
+#
 # Exit 0 = every check passed. Exit 1 = at least one failed; do not dispatch.
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -16,7 +21,7 @@ cd "$(git rev-parse --show-toplevel)"
 APP=""; PATHS=""; NEW=""; PORTS=""; EXPORTS=()
 fail=0; checks=0
 
-usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,/^[^#]/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -99,7 +104,9 @@ if [ -n "$PORTS" ]; then
   while read -r port; do
     taken=$(grep -nE "['\"]?${port}:[0-9]+" docker-compose.dev.yml 2>/dev/null | head -2)
     listening=$( (ss -ltn 2>/dev/null || netstat -ltn 2>/dev/null) | grep -E "[:.]${port}\b" | head -1)
-    if [ -n "$taken" ]; then bad "$port is already mapped in docker-compose.dev.yml: $(echo "$taken" | head -1 | tr -s ' ')"
+    if [ -n "$taken" ]; then
+      bad "$port is already mapped in docker-compose.dev.yml: $(echo "$taken" | head -1 | tr -s ' ')"
+      warn "--port is for a NEW app. If $port is already this card's own app's port, this is a FALSE failure - re-run without --port."
     elif [ -n "$listening" ]; then bad "$port is already listening on this host"
     else ok "$port is free (compose + host)"; fi
   done < <(split "$PORTS")
