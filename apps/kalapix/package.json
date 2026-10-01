@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@atlas/auth": "workspace:*",
+    "bcryptjs": "3.0.3",
     "@atlas/database": "workspace:*",
     "@atlas/persian-date": "workspace:*",
     "@atlas/ui": "workspace:*",

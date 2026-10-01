@@ -11,4 +11,5 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'کاندیداها', path: '/candidates', icon: 'file-search' },
   { title: 'تطبیق‌های اسنپ', path: '/snapp-matches', icon: 'check-circle' },
   { title: 'فروشگاه‌ها', path: '/sites', icon: 'shop' },
+  { title: 'کاربران', path: '/users', icon: 'profile-circle' },
 ]
