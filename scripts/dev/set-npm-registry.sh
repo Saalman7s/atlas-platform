@@ -8,12 +8,18 @@
 # Give it the registry URL exactly as the HOST machine reaches it (i.e. if
 # it's a local Nexus mirror running on this same machine, that's always
 # "localhost:<port>" — Nexus is local, so this never changes no matter which
-# LAN/wifi you're on). For any Docker build target, this script automatically
-# rewrites that "localhost"/"127.0.0.1" host to "host.docker.internal" —
-# a special hostname Docker resolves (via --add-host=host.docker.internal:host-gateway,
-# already wired into docker-bake.hcl) to the real host machine, regardless of
-# what LAN IP the host currently has. That's what actually solves "my IP
-# changes every network" — you stop addressing the host by IP at all.
+# LAN/wifi you're on). Where it lands depends on the network the consumer runs in:
+#
+#   - docker-bake.hcl builds with network=host, so the build sandbox's localhost
+#     IS the build host — it gets the value exactly as given, like .npmrc.
+#     (bake drops add-hosts under network=host, so host.docker.internal does not
+#     resolve there on a host whose resolver doesn't serve /etc/hosts — see the
+#     comment on target "common" in docker-bake.hcl.)
+#   - Everything that runs on a Docker bridge network — dev containers that mount
+#     docker/.npmrc, and plain `docker build --add-host=host.docker.internal:host-gateway`
+#     falling back to a Dockerfile ARG default — gets "localhost"/"127.0.0.1"
+#     rewritten to "host.docker.internal", which Docker maps to the host's
+#     bridge gateway regardless of the host's current LAN IP.
 #
 # Usage:
 #   ./scripts/dev/set-npm-registry.sh <registry-url-as-seen-from-host>
@@ -25,10 +31,11 @@
 # What it updates:
 #   .npmrc                        (host/local pnpm)                 — value as given
 #   docker/.npmrc                 (baked into Docker images)         — localhost -> host.docker.internal
-#   docker/docker-bake.hcl        (NPM_REGISTRY variable default)    — localhost -> host.docker.internal
+#   docker/docker-bake.hcl        (NPM_REGISTRY variable default)    — value as given (network=host)
 #   docker/core/Dockerfile        (dev image ARG default)            — localhost -> host.docker.internal
 #   docker/prod/Dockerfile        (ARG default, top-level)           — localhost -> host.docker.internal
 #   docker/prod/Dockerfile.api    (ARG defaults, both stages)        — localhost -> host.docker.internal
+#   docker/prod/Dockerfile.static (ARG default, top-level)           — localhost -> host.docker.internal
 #
 # If the URL you give isn't localhost/127.0.0.1 (e.g. a public registry, or
 # an already-reachable-from-anywhere host), it's used as-is everywhere — no
@@ -62,17 +69,19 @@ HOST_ESCAPED=$(ESCAPE "$HOST_REGISTRY")
 DOCKER_ESCAPED=$(ESCAPE "$DOCKER_REGISTRY")
 
 echo "🔧 Host-side registry (.npmrc):        $HOST_REGISTRY"
-echo "🔧 Docker-side registry (build args):  $DOCKER_REGISTRY"
+echo "🔧 Bake default (network=host):        $HOST_REGISTRY"
+echo "🔧 Bridge-network registry (docker/.npmrc, Dockerfile ARGs): $DOCKER_REGISTRY"
 
 sed -i "s#^registry=.*#registry=${HOST_ESCAPED}#" .npmrc
 sed -i "s#^registry=.*#registry=${DOCKER_ESCAPED}#" docker/.npmrc
-sed -i "s#default = \"http[s]\?://[^\"]*\"#default = \"${DOCKER_ESCAPED}\"#" docker/docker-bake.hcl
+sed -i "s#default = \"http[s]\?://[^\"]*\"#default = \"${HOST_ESCAPED}\"#" docker/docker-bake.hcl
 sed -i "s#^ARG NPM_REGISTRY=.*#ARG NPM_REGISTRY=${DOCKER_ESCAPED}#" docker/core/Dockerfile
 sed -i "s#^ARG NPM_REGISTRY=.*#ARG NPM_REGISTRY=${DOCKER_ESCAPED}#" docker/prod/Dockerfile
 sed -i "s#^ARG NPM_REGISTRY=.*#ARG NPM_REGISTRY=${DOCKER_ESCAPED}#g" docker/prod/Dockerfile.api
+sed -i "s#^ARG NPM_REGISTRY=.*#ARG NPM_REGISTRY=${DOCKER_ESCAPED}#" docker/prod/Dockerfile.static
 
 echo "✅ Updated: .npmrc, docker/.npmrc, docker/docker-bake.hcl,"
-echo "           docker/core/Dockerfile, docker/prod/Dockerfile, docker/prod/Dockerfile.api"
+echo "           docker/core/Dockerfile, docker/prod/Dockerfile{,.api,.static}"
 echo ""
 echo "برای pnpm محلی همین الان اعمال می‌شود. برای Docker build بعدی (بدون کش قدیمی رجیستری):"
 echo "  pnpm install"

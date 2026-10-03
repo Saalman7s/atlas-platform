@@ -70,7 +70,7 @@ scripts/
 ./scripts/dev/set-npm-registry.sh https://registry.npmjs.org/
 ```
 
-این هر ۶ فایل را همزمان آپدیت می‌کند. علاوه بر این، در هر سه Dockerfile یک `ENV npm_config_registry=${NPM_REGISTRY}` هم اضافه شده — این یعنی حتی دستوراتی که در Dockerfile فلگ `--registry` را صریحاً پاس نمی‌دهند (مثل `npx prisma generate`, `pnpm build`) هم دیگر به مقدار قدیمیِ باقی‌مانده در `docker/.npmrc` برنمی‌گردند، بلکه همان مقدار `NPM_REGISTRY` را می‌بینند.
+این همه‌ی آن فایل‌ها (به‌علاوه‌ی `docker/prod/Dockerfile.static`) را همزمان آپدیت می‌کند. `docker-bake.hcl` همان مقدار `localhost` را می‌گیرد، نه `host.docker.internal` — bake با `network=host` می‌سازد و `add-hosts` را زیر آن دور می‌ریزد (جزئیات در کامنت target `common`). علاوه بر این، در هر سه Dockerfile یک `ENV npm_config_registry=${NPM_REGISTRY}` هم اضافه شده — این یعنی حتی دستوراتی که در Dockerfile فلگ `--registry` را صریحاً پاس نمی‌دهند (مثل `npx prisma generate`, `pnpm build`) هم دیگر به مقدار قدیمیِ باقی‌مانده در `docker/.npmrc` برنمی‌گردند، بلکه همان مقدار `NPM_REGISTRY` را می‌بینند.
 
 ## نکته درباره‌ی generalization
 
