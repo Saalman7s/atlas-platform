@@ -16,8 +16,12 @@ variable "REGISTRY" {
   default = "registry.aatilis.ir/atlas"
 }
 
+# localhost, not host.docker.internal: every target builds with network=host
+# (target "common" below), so the build sandbox's localhost IS the build host,
+# and a Nexus running there answers on localhost:8081. Override per build host
+# with NPM_REGISTRY=... in the environment (bake reads it like the HCL var).
 variable "NPM_REGISTRY" {
-  default = "http://host.docker.internal:8081/repository/npm/"
+  default = "http://localhost:8081/repository/npm/"
 }
 
 # aatilis-panel only: client-visible base domain baked into the build (Next
@@ -53,16 +57,19 @@ group "default" {
 
 # Common configuration for all targets
 #
-# add-hosts: maps host.docker.internal -> the docker0 bridge gateway IP
-# (host-gateway is a special value Docker resolves at container-start time,
-# not a fixed IP) so the build can always reach services on the host machine
-# (e.g. the local Nexus npm mirror) without hardcoding the host's LAN IP —
-# which changes depending on which network/wifi the machine is on. See
-# NPM_REGISTRY below and scripts/dev/set-npm-registry.sh.
+# network=host: the build sandbox shares the build host's network, so
+# services on that host (the local Nexus npm mirror) are reached at localhost
+# — see NPM_REGISTRY above. There is deliberately no add-hosts entry for
+# host.docker.internal: `docker buildx bake` drops add-hosts when network=host
+# (measured 1405-07-13 on Docker 29.8.2 / buildx 0.37.1, both on the laptop
+# and on the office build server — the sandbox /etc/hosts holds only
+# localhost). The old host.docker.internal default only worked on the laptop
+# because its systemd-resolved stub (127.0.0.53) serves the laptop's own
+# /etc/hosts line over DNS; on a host with an external resolver it was
+# ENOTFOUND at the first corepack/npm step.
 target "common" {
-  context   = "."
-  network   = "host"
-  add-hosts = ["host.docker.internal:host-gateway"]
+  context = "."
+  network = "host"
   args = {
     NPM_REGISTRY = "${NPM_REGISTRY}"
   }

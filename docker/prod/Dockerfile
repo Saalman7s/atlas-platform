@@ -104,7 +104,7 @@ COPY --from=pruner /app/out/full/ .
 # package.json), so turbo prune's package-graph walk does not copy it.
 COPY packages/tsconfig.base.json packages/tsconfig.base.json
 
-# Re-copy the container-side .npmrc (registry=host.docker.internal) — the
+# Re-copy the container-side .npmrc (its registry= is rewritten below) — the
 # pruned /app/out/full/.npmrc from the pruner stage's plain `COPY . .` is the
 # host-oriented root one (excluded via .dockerignore normally, but the
 # pruner stage doesn't apply .dockerignore inside the pruned output the same
