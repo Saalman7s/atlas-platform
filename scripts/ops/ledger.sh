@@ -426,12 +426,52 @@ def cmd_add_session(a):
 
 # ----------------------------------------------- shared code allocation -----
 
+def classify_running_sessions(latest, prefix=None):
+    """Card 13: a running manager session (from the session-report.sh cross-check)
+    relates to the ledger's `latest` (code -> (order, obj)) map in three ways, and
+    two of them are a missing signal, not a settled fact:
+
+      - running_unclaimed        -- no row for this code exists in the ledger at
+                                     all (card 10/11's case: the session never
+                                     called `claim` or `add-session`).
+      - running_closed_but_alive -- a row DOES exist for this code, but it reads
+                                     as closed (session_status() != "open"), while
+                                     the session is still running. This is the case
+                                     card 13 fixes: `CORE-M2` called `add-session`
+                                     early and kept working, or a pre-card-10 row
+                                     with no `status` field belongs to a session
+                                     that is still alive — either way the ledger
+                                     says "done" and the session says otherwise.
+                                     This is the MORE alarming of the two, because
+                                     it looks settled until you cross-check.
+
+    A code that is currently `open` in the ledger is deliberately excluded from
+    both lists — that case is already `open_rows`'s job and has its own warning.
+
+    `prefix=None` matches every app (for `open` with no `--app`); otherwise only
+    codes starting with `<prefix>-M`. Returns
+    (running_unclaimed, running_closed_but_alive, cross_warn) — cross_warn is None
+    on success or a message when the session-report.sh cross-check itself failed
+    (never raises; callers degrade to the ledger alone)."""
+    running, cross_warn = running_manager_codes()
+    if prefix is not None:
+        running = [r for r in running if r["code"].startswith(prefix + "-M")]
+    running_unclaimed, running_closed_but_alive = [], []
+    for r in running:
+        entry = latest.get(r["code"])
+        if entry is None:
+            running_unclaimed.append(r)
+        elif session_status(entry[1]) != "open":
+            running_closed_but_alive.append(r)
+    return running_unclaimed, running_closed_but_alive, cross_warn
+
+
 def compute_next_free_code(prefix):
     """Card 12: the ONE place that decides 'what is the next free code for this
     app-prefix'. `claim` (authoritative — writes a row, hands out a code a session
     will use) and `next-code` (advisory — just answers the question) both call this,
     so they cannot drift apart the way card 12 exists to prevent ("one function, two
-    callers"). Folds two sources of "taken" into the same best_n, exactly as card 11
+    callers"). Folds sources of "taken" into the same best_n, exactly as card 11
     established: (a) any code for this prefix in sessions.jsonl regardless of status
     — a historical row with no `status` field reads as closed via session_status()
     and does not, by itself, hold a number back, it just marks the ceiling already
@@ -441,12 +481,21 @@ def compute_next_free_code(prefix):
     what makes `claim` safe against a session that started without calling `claim`,
     the exact 2026-09-29 failure mode.
 
-    Returns (code, open_rows, running_unclaimed, cross_warn):
-      code              -- "<PREFIX>-M<n>", the next free number
-      open_rows         -- [(code, obj), ...] ledger rows currently status=open
-      running_unclaimed -- [{"code","title","session"}, ...] running but not in the ledger
-      cross_warn        -- None, or a message when the session-report.sh cross-check
-                            itself failed (never raises — degrades to the ledger alone)
+    Card 13 adds a fourth thing this reports but must NOT fold into best_n: a running
+    session whose code IS already in the ledger (so its number is already counted by
+    the loop below) but whose row reads closed. That is a missing warning, not a
+    missing number — `CORE-M4` stays `CORE-M4` even though `CORE-M2` turns out to be
+    alive; this function only ever hands back a bigger number when a number was
+    genuinely never accounted for.
+
+    Returns (code, open_rows, running_unclaimed, running_closed_but_alive, cross_warn):
+      code                       -- "<PREFIX>-M<n>", the next free number
+      open_rows                  -- [(code, obj), ...] ledger rows currently status=open
+      running_unclaimed          -- [{"code","title","session"}, ...] running, no ledger row at all
+      running_closed_but_alive   -- [{"code","title","session"}, ...] running, but the
+                                     ledger's latest row for that code reads closed
+      cross_warn                 -- None, or a message when the session-report.sh
+                                     cross-check itself failed (degrades to the ledger alone)
     """
     latest = latest_session_rows()
     best_n = 0
@@ -462,10 +511,13 @@ def compute_next_free_code(prefix):
         if session_status(obj) == "open":
             open_rows.append((code, obj))
 
-    running, cross_warn = running_manager_codes()
-    running_unclaimed = [r for r in running
-                          if r["code"].startswith(prefix + "-M") and r["code"] not in latest]
+    running_unclaimed, running_closed_but_alive, cross_warn = classify_running_sessions(latest, prefix)
     for r in running_unclaimed:
+        # running_closed_but_alive codes are NOT folded here — they are already in
+        # `latest` and their number was already counted by the loop above. Folding
+        # them again would not change best_n (max is idempotent) but doing it only
+        # for running_unclaimed keeps the intent explicit: this loop exists solely
+        # to account for numbers the ledger loop could not have seen.
         try:
             n = int(r["code"][len(prefix) + 2:])
         except ValueError:
@@ -473,12 +525,14 @@ def compute_next_free_code(prefix):
         best_n = max(best_n, n)
 
     code = f"{prefix}-M{best_n + 1}"
-    return code, open_rows, running_unclaimed, cross_warn
+    return code, open_rows, running_unclaimed, running_closed_but_alive, cross_warn
 
 
-def print_collision_warnings(app, open_rows, running_unclaimed, cross_warn):
-    """Shared stderr explanation for both `claim` and `next-code`: names exactly why
-    the returned number is higher than a naive 'max ledger code + 1' would give."""
+def print_collision_warnings(app, open_rows, running_unclaimed, running_closed_but_alive, cross_warn):
+    """Shared stderr explanation for `claim`/`next-code`: names exactly why the
+    returned number is higher than a naive 'max ledger code + 1' would give, AND
+    (card 13) flags a running session the ledger currently calls closed — that one
+    doesn't change the number, but a reader must not mistake silence for safety."""
     for c, o in open_rows:
         hrs = age_hours(o.get("claimed_at") or o.get("date"))
         print(f"ledger.sh: warning: {c} برای {app} همین الان open است "
@@ -488,6 +542,11 @@ def print_collision_warnings(app, open_rows, running_unclaimed, cross_warn):
         print(f"ledger.sh: warning: نشستی با عنوان «{r['title']}» در حال اجراست و "
               f"کد {r['code']} به نظر می‌رسد، ولی دفتر claim ای برایش ندارد — session "
               f"{r.get('session')}", file=sys.stderr)
+    for r in running_closed_but_alive:
+        print(f"ledger.sh: warning: نشستی با عنوان «{r['title']}» در حال اجراست و کد "
+              f"{r['code']} به نظر می‌رسد، ولی ردیف آن در دفتر closed خوانده می‌شود — "
+              f"عدد جدید عوض نمی‌شود، ولی این کد احتمالاً هنوز زنده است، به دفتر "
+              f"اعتماد نکن — session {r.get('session')}", file=sys.stderr)
     if cross_warn:
         print(f"ledger.sh: note: {cross_warn}", file=sys.stderr)
 
@@ -515,7 +574,8 @@ def cmd_claim(a):
         # earlier version of this function only looked at sessions.jsonl and could
         # (and did, verified live) hand out a code a running-but-unclaimed session
         # was already using.
-        code, open_rows, running_unclaimed, cross_warn = compute_next_free_code(prefix)
+        code, open_rows, running_unclaimed, running_closed_but_alive, cross_warn = \
+            compute_next_free_code(prefix)
         row = {
             "date": date,
             "code": code,
@@ -528,7 +588,7 @@ def cmd_claim(a):
             row["session"] = a.session
         with open(SESSIONS_PATH, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-        return code, open_rows, running_unclaimed, cross_warn
+        return code, open_rows, running_unclaimed, running_closed_but_alive, cross_warn
 
     # The lock is the whole point of this command (card 10: "allocation and write
     # must happen in one step") — compute-then-append happens while holding it, so a
@@ -536,11 +596,12 @@ def cmd_claim(a):
     # It also now covers the session-report.sh cross-check inside
     # compute_next_free_code, so two concurrent claims can't both read the same
     # "not yet claimed but running" snapshot either.
-    code, open_rows, running_unclaimed, cross_warn = with_sessions_lock(_allocate_and_write)
+    code, open_rows, running_unclaimed, running_closed_but_alive, cross_warn = \
+        with_sessions_lock(_allocate_and_write)
     # Stdout stays the bare code ONLY — impl-manager-chip.md and any other caller
     # depends on `CODE=$(ledger.sh claim ...)` capturing nothing else.
     print(code)
-    print_collision_warnings(a.app, open_rows, running_unclaimed, cross_warn)
+    print_collision_warnings(a.app, open_rows, running_unclaimed, running_closed_but_alive, cross_warn)
 
 
 # -------------------------------------------------------------------- open ---
@@ -574,27 +635,35 @@ def cmd_open(a):
         enriched.append({**o, "stale": hrs is not None and hrs >= threshold,
                           "age_hours": round(hrs, 2) if hrs is not None else None})
 
-    running, cross_warn = running_manager_codes()
-    unclaimed = [r for r in running
-                 if r["code"] not in latest
-                 and (not a.app or r["code"].startswith(apps[a.app] + "-M"))]
+    # Card 13: this used to be an inline "not in latest at all" check duplicating
+    # (with the same blind spot) what compute_next_free_code had — `open --app core`
+    # reported nothing for a session that had already called add-session early and
+    # was still running, because its row read as closed. Use the shared classifier
+    # so `open` and `next-code`/`claim` can't disagree about what counts as running.
+    prefix = apps[a.app] if a.app else None
+    running_unclaimed, running_closed_but_alive, cross_warn = \
+        classify_running_sessions(latest, prefix)
 
     if a.json:
-        out = {"open": enriched, "running_unclaimed": unclaimed}
+        out = {"open": enriched, "running_unclaimed": running_unclaimed,
+               "running_closed_but_alive": running_closed_but_alive}
         if cross_warn:
             out["cross_check_warning"] = cross_warn
         print(json.dumps(out, ensure_ascii=False, indent=2))
         return
 
-    if not enriched and not unclaimed:
+    if not enriched and not running_unclaimed and not running_closed_but_alive:
         scope = f" برای {a.app}" if a.app else ""
         print(f"هیچ نشست بازی{scope} نیست")
     for o in enriched:
         flag = "  [STALE — ledger.sh close --code %s]" % o["code"] if o["stale"] else ""
         print(f"{o['code']:12} {o['app']:16} {fmt_age(o['age_hours']):8}{flag}  {o.get('title', '')}")
-    for r in unclaimed:
+    for r in running_unclaimed:
         print(f"{r['code']:12} {'?':16} {'در حال اجرا':8}  {r['title']}  "
               f"(⚠ در دفتر claim نشده — session {r.get('session')})")
+    for r in running_closed_but_alive:
+        print(f"{r['code']:12} {'?':16} {'در حال اجرا':8}  {r['title']}  "
+              f"(⚠️ دفتر این کد را closed می‌داند ولی نشست زنده است — session {r.get('session')})")
     if cross_warn:
         print(f"ledger.sh: note: {cross_warn}", file=sys.stderr)
 
@@ -789,10 +858,12 @@ def cmd_next_code(a):
     # Card 12: this MUST be the same call `claim` makes (compute_next_free_code),
     # not a parallel copy of the same logic — that duplication is exactly how card
     # 11's fix could have come back on whichever of the two forgot to be updated.
-    # Card 10 point 7 (a row with no `status` field reads as closed, never open) and
-    # card 11 (a running-but-unclaimed session counts as taken too) both live inside
-    # that one function now.
-    code, open_rows, running_unclaimed, cross_warn = compute_next_free_code(prefix)
+    # Card 10 point 7 (a row with no `status` field reads as closed, never open),
+    # card 11 (a running-but-unclaimed session counts as taken too), and card 13 (a
+    # running session whose row reads closed is reported, without moving the number)
+    # all live inside that one function now.
+    code, open_rows, running_unclaimed, running_closed_but_alive, cross_warn = \
+        compute_next_free_code(prefix)
 
     if a.json:
         result = {
@@ -802,7 +873,12 @@ def cmd_next_code(a):
                       "age_hours": (lambda h: round(h, 2) if h is not None else None)
                                    (age_hours(o.get("claimed_at") or o.get("date")))}
                      for c, o in open_rows],
+            # Card 13: kept as its original name/shape (running, no ledger row at
+            # all) for existing consumers; the new "running but ledger says closed"
+            # case is a new key rather than folded in here, since the two mean
+            # different things to whoever reads them.
             "running_unclaimed": running_unclaimed,
+            "running_closed_but_alive": running_closed_but_alive,
         }
         if cross_warn:
             result["cross_check_warning"] = cross_warn
@@ -810,7 +886,7 @@ def cmd_next_code(a):
         return
 
     print(code)
-    print_collision_warnings(a.app, open_rows, running_unclaimed, cross_warn)
+    print_collision_warnings(a.app, open_rows, running_unclaimed, running_closed_but_alive, cross_warn)
 
 
 # ------------------------------------------------------------------ main -----
