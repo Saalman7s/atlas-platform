@@ -1,5 +1,10 @@
 # HANDOFF — core / maturity ledger (CORE-M3)
 
+> **Closed out by `CORE-M5`, 2026-10-08.** All four "Do this first" items are done. The
+> message went to the infrastructure manager, which now runs as `CORE-M4` (no CORE-M2
+> session exists any more). Saeed asked for both cosmetic fixes; they landed as card 14
+> (`0cd5cf20`, card `42baa0fb`). Nothing is open and there is no card 15.
+
 > Written by manager session `d066914f` on 2026-10-08, at 40% context.
 > Predecessor handoff: none — first manager session of this phase.
 > Pack: [`PACK.md`](./PACK.md) · Spec: [`../../ops/MATURITY_LEDGER.md`](../../ops/MATURITY_LEDGER.md)
