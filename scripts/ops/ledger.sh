@@ -160,6 +160,19 @@ def age_days(date_str):
     return (datetime.date.today() - d).days
 
 
+def truncate_why(why_text, max_len=None, escape_pipes=True):
+    """Card 14: truncate `why` to max_len characters, optionally escape pipes.
+    Must truncate first, then escape, to avoid a trailing backslash escaping
+    the closing pipe and breaking the markdown table row. If escape_pipes is
+    False, return the truncated text as-is (for use in human-readable output)."""
+    text = why_text or ""
+    if max_len and len(text) > max_len:
+        text = text[:max_len - 3] + "..."
+    if escape_pipes:
+        text = text.replace("|", "\\|")
+    return text
+
+
 # --------------------------------------------------------- session rows -----
 
 def latest_session_rows():
@@ -374,7 +387,9 @@ def _enrich_from_session_report(row, session_id):
                 row["model"] = models[-1]
             if rec.get("pct") is not None:
                 row["ctx_pct"] = rec["pct"]
-            if rec.get("cost") is not None:
+            # Card 14: only write cost_usd if cost is a positive number.
+            # A cost of 0 means "not recorded", not "free" — leave the key out.
+            if rec.get("cost") and rec.get("cost") > 0:
                 row["cost_usd"] = rec["cost"]
     except Exception as e:
         print(f"ledger.sh: warning: could not enrich from session-report.sh "
@@ -714,9 +729,7 @@ def cmd_show(a):
         return
     print(f"{'MODULE':24} {'LAYER':6} {'CORE':10} {'DATE':11} {'WHY':42} {'EVIDENCE'}")
     for o in rows:
-        why = (o.get("why") or "")
-        if len(why) > 40:
-            why = why[:37] + "..."
+        why = truncate_why(o.get("why"), max_len=40, escape_pipes=False)
         print(f"{o['module']:24} {o['layer']:6} {o['core']:10} {o['date']:11} "
               f"{why:42} {o['evidence']}")
 
@@ -842,7 +855,7 @@ def cmd_render(a):
     for o in rows:
         age = age_days(o.get("date", ""))
         age_s = f"{age}d" if age is not None else "?"
-        why = (o.get("why") or "").replace("|", "\\|")
+        why = truncate_why(o.get("why"), max_len=80, escape_pipes=True)
         print(f"| {o['app']} | {o['module']} | {o['layer']} | {o['core']} | "
               f"{age_s} | {why} | {o['evidence']} |")
 
