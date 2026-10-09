@@ -279,6 +279,38 @@ def running_manager_codes():
                      f"({e}) — degraded to the ledger alone")
 
 
+def self_session_id():
+    """ledger-claim pack #1: the calling session must never see ITS OWN live title
+    as a 'running, unclaimed' collision. §۲ has a session set its title (with that
+    session's own code already in it) before it calls `claim` — so a manager that
+    follows the convention correctly always finds its own code in
+    running_manager_codes()'s cross-check, with no ledger row yet, and
+    compute_next_free_code folds that phantom collision into best_n and skips a
+    number. (Measured live: AAT-M1 titled itself, then `claim --app aatilis-panel`
+    handed back AAT-M2 instead of AAT-M1.)
+
+    `./scripts/ops/session-report.sh --self --json` is the verified mechanism for
+    the caller's own id: it reads $CLAUDE_CODE_SESSION_ID and returns a one-element
+    array whose 'session' key is that id — do not invent a new env var for this.
+
+    Returns (session_id, warning): session_id is None if it could not be
+    determined; warning is None on success. Never raises — a caller that can't
+    determine its own id must degrade to the unfiltered behaviour, never fail."""
+    try:
+        out = subprocess.run(
+            ["./scripts/ops/session-report.sh", "--self", "--json"],
+            cwd=ROOT, capture_output=True, text=True, timeout=15, check=True,
+        )
+        data = json.loads(out.stdout)
+        if isinstance(data, list) and data and data[0].get("session"):
+            return data[0]["session"], None
+        return None, None
+    except Exception as e:
+        return None, (f"could not determine the calling session's own id via "
+                       f"session-report.sh --self ({e}) — self-collision guard "
+                       f"skipped this time, degraded to the unfiltered behaviour")
+
+
 # ---------------------------------------------------------------- add --------
 
 def validate_evidence(evidence):
@@ -463,6 +495,15 @@ def classify_running_sessions(latest, prefix=None):
     A code that is currently `open` in the ledger is deliberately excluded from
     both lists — that case is already `open_rows`'s job and has its own warning.
 
+    ledger-claim pack #1: the CALLING session's own row (per self_session_id())
+    is excluded from `running` entirely, before either list is built — it is the
+    single shared choke point both `compute_next_free_code` (via running_unclaimed)
+    and `open`/`next-code` go through, so the self-collision guard lives once, not
+    twice. This is safe for running_closed_but_alive too: the only way a session's
+    own code legitimately belongs there is a closed-but-alive row for ITSELF, and
+    that would mean the session had already `claim`ed and the row reads open — in
+    which case it is already surfaced via `open_rows`, not this function.
+
     `prefix=None` matches every app (for `open` with no `--app`); otherwise only
     codes starting with `<prefix>-M`. Returns
     (running_unclaimed, running_closed_but_alive, cross_warn) — cross_warn is None
@@ -471,6 +512,11 @@ def classify_running_sessions(latest, prefix=None):
     running, cross_warn = running_manager_codes()
     if prefix is not None:
         running = [r for r in running if r["code"].startswith(prefix + "-M")]
+    self_id, self_warn = self_session_id()
+    if self_id:
+        running = [r for r in running if r.get("session") != self_id]
+    if self_warn:
+        cross_warn = f"{cross_warn}; {self_warn}" if cross_warn else self_warn
     running_unclaimed, running_closed_but_alive = [], []
     for r in running:
         entry = latest.get(r["code"])
