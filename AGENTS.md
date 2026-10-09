@@ -15,7 +15,7 @@ atlas-platform/
 │   ├── kalapix/         # Next.js 16 – product-image dashboard (thin proxy over kalapix-api — NOT a copy reference)
 │   ├── vakil-yar/       # Next.js 16 – law-office platform (contracted, sprint 1)
 │   ├── aatilis-panel/   # Next.js – WordPress hosting panel
-│   ├── onboarding-uzify/# Next.js – onboarding funnel (public SEO pages reference)
+│   ├── onboarding-uzify/# Next.js – signup funnel for uzify.ir (⚠ not an architecture reference — see note)
 │   ├── ai-print/        # Next.js – AI print frontend
 │   └── payroll/         # Next.js – payroll slip app (in development)
 ├── services/
@@ -37,6 +37,17 @@ atlas-platform/
 │   └── vakil-yar/       # Vakil-Yar docs — start at docs/vakil-yar/INDEX.md
 └── vendor/metronic/     # Vendored Metronic UI theme (do not edit)
 ```
+
+> ⚠️ **`onboarding-uzify` is not a model to copy, and this line used to say it was.**
+> It and `aatilis-panel` are two halves of one product: `apps/aatilis-panel/middleware.ts:7`
+> hardcodes the origin `https://uzify.ir`, and `middleware.ts:16` opens three *private*
+> panel routes to it over CORS. Saeed named that split his «اولین خطا» on 1405/07/18
+> (2026-10-10) and it is being undone — `docs/aatilis-panel/CONSOLIDATION_BRIEF.md`.
+> It is still the only app with a public, unauthenticated root, so it remains a fine
+> reference for **Next SEO mechanics** (`metadata`, `sitemap.ts`, `robots.ts`, RTL).
+> It is **not** a precedent for "a separate public app" — session `CORE-M4` read the old
+> wording that way and proposed the wrong architecture twice before being corrected.
+> New customer-facing surfaces become **tenants of an existing app**, not new apps.
 
 **Creating a new app (or bringing an existing project into the monorepo):** start at
 `docs/core/playbook/NEW_APP.md`. It carries the process, the monorepo touchpoint
@@ -199,7 +210,7 @@ them explicitly, let `depends_on` do it.
 
 **Always-on exception:** `bazaar` is in active use on dev until its production
 environment is live. Leave it running; do not stop it to free memory.
-**`kalapix` was removed from this exception on 1405/07/08 (2026-09-29)** — it is
+**`kalapix` was removed from this exception on 1405/07/07 (2026-09-29)** — it is
 moving to production and the rule keeping its dev stack up came from an expired
 source (Saeed). Everything else is fair game to stop when you are done:
 
