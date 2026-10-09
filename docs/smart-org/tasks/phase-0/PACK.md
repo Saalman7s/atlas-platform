@@ -25,7 +25,7 @@
 |---|---|---|---|---|---|---|
 | ۱ | `packages/core/database/prisma.config.smart-org.ts` · `packages/core/database/package.json` · `docker/postgres/init-databases.sh` · `.env.development` | A | `impl-build` | ۱ | ✅ | `f078f5b0` |
 | ۲ | `packages/core/database/prisma/smart-org/schema.prisma` · `packages/core/database/prisma/smart-org/migrations/**` | A | `impl-build` | ۲ | ✅ | `31be486a` + `885f96f6` |
-| ۳ | `packages/core/database/prisma/smart-org/seed.ts` · `packages/core/database/prisma/smart-org/seed-demo.ts` | A | `impl-feature` | ۳ | ⬜ | |
+| ۳ | `packages/core/database/prisma/smart-org/seed.ts` · `packages/core/database/prisma/smart-org/seed-demo.ts` | A | `impl-feature` | ۳ | ⚠️ کد کامیت شد، تست اجرا نشد | `f73b1971` |
 | ۴ | `packages/core/workspace/**` | D | `impl-build` | ۱ | ✅ | `e18c74c5` |
 | ۵ | `apps/smart-org/**` **به‌جز** `prisma/**`، `lib/authz/**`، `app/dashboard/leads/**`، `app/api/leads/**` · `docker-compose.dev.yml` · `dev:smart-org` در `package.json` ریشه · `.claude/launch.json` | B | `impl-build` | ۳ | ⬜ | |
 | ۶ | `packages/core/ui/components/workspace/**` · خطوط export در `packages/core/ui/index.ts` · `apps/smart-org/components/layouts/sidebar/sidebar-header.tsx` (**تحویل‌گرفته از کارت ۵**) | D | `impl-metronic` | ۴ | ⬜ | |
@@ -174,7 +174,9 @@ docker compose -f docker-compose.dev.yml exec -T db psql -U atlas -d smart_org_d
 **شرط قبولی:** اجرای دوم بدون خطا و **بدون افزایش هیچ شمارنده‌ای** تمام شود (idempotent)، و شمارنده‌ها: `User ≥ 1` · `Workspace = 2` · `Membership = 2` · `DocumentType = 10` · `Lead ≥ 15` · `Document ≥ 7` · `Installment ≥ 4` · `Expense ≥ 3`. **و** شمارهٔ موبایل و رمز کاربر seed در خروجی چاپ شده باشد (عیناً در گزارش نهایی بنویسش — کارت ۵ و ۸ لازمش دارند).
 
 **دامنهٔ کامیت:** فقط دو فایل seed، پیشوند `feat(smart-org):`
-**وضعیت:** ⬜
+**وضعیت:** ⚠️ کد کامیت شد (`f73b1971`)، **تست پذیرش اجرا نشد** — کارگر با سقف نرخ حساب (۴۲۹) کشته شد، نه با خطای کارت.
+**آنچه ناتمام ماند (ثبت مدیر `SMO-M2`، ۱۴۰۵/۰۷/۱۸):** کارگر لحظهٔ مرگ داشت `import 'dotenv/config'` را به هر دو فایل اضافه می‌کرد و آن تغییر **در کامیت نیست** — `seed.ts` از `process.cwd()` اجرا می‌شود که `packages/core/database/` است، ولی `.env` در ریشهٔ مخزن است. پس seed ممکن است `SMART_ORG_DATABASE_URL` را پیدا نکند. **مالکیت این دو فایل برای همین یک اصلاح به کارت ۵ منتقل شد** (همان الگوی انتقال مالکیت `sidebar-header.tsx`)؛ کارت ۵ به کاربر seed نیاز دارد و تست بند ۳ آن superset تست این کارت است.
+**اعتبار کاربر seed (برای تست بند ۳ کارت ۵):** موبایل `09120000001` · رمز `atlas1234` (`seed.ts:27-28`).
 **انحراف گزارش‌شده:** —
 
 ---
