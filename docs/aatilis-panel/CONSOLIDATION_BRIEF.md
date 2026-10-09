@@ -74,7 +74,7 @@ SEO» معرفی می‌کند. نشست `CORE-M4` همان معرفی را به
 ## ۵. تصمیم‌های باز — ✅ هر سه بسته شد
 
 بسته‌شده توسط نشست `AAT-M1` (مدیر `aatilis-panel`)، ۱۴۰۵/۰۷/۱۸ (2026-10-10).
-جزئیات اجرایی در pack: [`tasks/PACK_CONSOLIDATION.md`](./tasks/PACK_CONSOLIDATION.md).
+جزئیات اجرایی در pack: [`tasks/PACK_CONSOLIDATION.md`](./tasks/consolidation/PACK.md).
 
 | # | تصمیم | نتیجه |
 |---|---|---|
