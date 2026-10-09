@@ -43,7 +43,7 @@ packages/features/<name>/
 │   ├── messages/fa.json    namespace = <name>
 │   ├── messages/en.json
 │   └── index.ts
-├── contracts/*.json        دادهٔ ثابت مستقل از زبان (مثل مناسبت‌ها، ماتریس قابلیت) — برای موبایل Kotlin
+├── contracts/*.json        دادهٔ ثابت مستقل از زبان (مثل مناسبت‌ها، ماتریس قابلیت) — قابل خواندن در هر زبانی (وب، اپ Expo، سرویس‌های غیر TS)
 └── gallery/page.tsx        دموی مستقل با adapter ساختگی — اثبات «بدون شبک هم کار می‌کند»؛ اپ مصرف‌کننده آن را فقط در dev mount می‌کند
 ```
 
@@ -134,15 +134,16 @@ i18n.addResourceBundle('fa', 'calendar', calendarMessages.fa, true, false)
 
 ## ۵. محدودیت‌هایی که از تصمیم موبایل می‌آید
 
-اپ اندروید Kotlin است ([`MOBILE.md`](./MOBILE.md))؛ پس کد TS با موبایل مشترک **نمی‌شود**.
-آنچه مشترک می‌شود فقط artifact مستقل از زبان است — و پکیج‌ها باید آن را **به شکل JSON** تحویل دهند:
+اپ موبایل **Expo / React Native** است ([`MOBILE.md`](./MOBILE.md)، ۱۴۰۵/۰۷/۱۸ — جایگزین Kotlin).
+پس کد TS پکیج‌ها **مستقیم** در موبایل اجرا می‌شود، به شرط این‌که لایه‌ها جدا بمانند:
 
-| artifact | محل | مصرف موبایل |
-|---|---|---|
-| قرارداد API | `packages/api/<app>/openapi.json` | openapi-generator → کلاینت Kotlin |
-| پیام‌های i18n | `packages/features/<name>/src/messages/*.json` + `apps/<app>/i18n/messages/*.json` | تبدیل به `strings.xml` در build |
-| دادهٔ ثابت دامنه | `packages/features/<name>/contracts/*.json` | خواندن مستقیم |
-| توکن‌های طراحی | `packages/core/ui/tokens/tokens.json` (فاز بعدی) | تم Compose |
+| لایهٔ پکیج | در موبایل |
+|---|---|
+| `src/core` (headless) و adapter | **همان کد**. پس `src/core` هیچ DOM، `window` یا `next/*` ندارد. این قاعده از این به بعد اجباری است |
+| `src/react` (UI بر پایهٔ Metronic/DOM) | استفاده نمی‌شود. در صورت نیاز، `src/native` در کنارش با React Native ساخته می‌شود |
+| `src/messages/*.json` | مستقیم |
+| `contracts/*.json` | مستقیم |
+| توکن‌های طراحی `packages/core/ui/tokens/tokens.json` (فاز بعدی) | تم NativeWind |
 
 > دادهٔ ثابت داخل فایل `.ts` (مثل `lib/iranian-occasions-data.ts` شبک) هنگام استخراج **باید** به
 > `contracts/*.json` منتقل شود و TS فقط آن را import کند.

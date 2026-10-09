@@ -1,93 +1,287 @@
-# موبایل — اندروید نیتیو (Kotlin + Compose) · iOS با PWA
+# موبایل — یک پوستهٔ Expo برای همهٔ اپ‌ها و مشتری‌ها (white-label)
 
-> **وضعیت:** تصمیم تثبیت‌شده (۱۴۰۵/۰۶/۲۲). پیاده‌سازی **بعد از** cutover شبک (فاز `A8`) شروع
-> می‌شود. تا آن زمان این سند فقط محدودیت‌هایی را تعیین می‌کند که وب **همین حالا** باید رعایت کند (§۵).
-
----
-
-## ۱. نیازمندی‌های کاربر (مبنای تصمیم)
-
-1. بهره‌وری «فریم‌ورکی» — هر اپ از صفر ساخته نشود
-2. متن‌باز؛ بدون وابستگی به سرویس، اکانت، پلن یا لایسنس بیرونی برای build و اجرا
-3. اندروید نیاز فعلی همهٔ اپ‌ها و tenantهاست
-4. iOS با PWA (نصب از مرورگر روی صفحهٔ اصلی) — دسترسی App Store برای اپ ایرانی عملاً بسته است
+> **وضعیت:** تصمیم تثبیت‌شده (۱۴۰۵/۰۷/۱۸) — **جایگزین** تصمیم ۱۴۰۵/۰۶/۲۲ (Kotlin + Compose) شد؛
+> سابقه در §۱۰. ثبت در دفتر تصمیم: [`../../hokmrani/DECISIONS.md`](../../hokmrani/DECISIONS.md) ت۱۸ (پاسخ ت۱۴).
+> اولین مصرف‌کننده: اپ حکمرانی (`hokmrani`).
 
 ---
 
-## ۲. تصمیم و مقایسه
+## ۱. نیازمندی‌ها (مبنای تصمیم)
 
-| معیار | **Kotlin + Jetpack Compose** ✅ | Flutter |
+| # | نیاز | منبع |
 |---|---|---|
-| لایسنس / وابستگی | Apache-2.0؛ Android SDK و Gradle بدون اکانت | BSD؛ بدون اکانت |
-| دسترسی از ایران | فقط mirror Gradle/Maven (Google Maven 403 می‌دهد) | mirror Gradle **و** pub.dev (403) **و** storage SDK — سه نقطهٔ شکست |
-| هدف | فقط اندروید — دقیقاً نیاز فعلی | مزیت اصلی (iOS از یک کد) این‌جا بی‌مصرف است؛ iOS = PWA |
-| کارایی و حجم APK | بومی؛ کوچک‌ترین | موتور رندر اختصاصی؛ APK بزرگ‌تر |
-| RTL / فارسی | پشتیبانی بومی `LayoutDirection` | خوب |
-| اشتراک کد با وب TS | فقط artifact (§۵) | فقط artifact (§۵) |
-| اگر روزی iOS بومی لازم شد | Kotlin Multiplatform + Compose Multiplatform — مسیر ارتقا بدون بازنویسی دامنه | آماده |
-
-**نتیجه:** Kotlin همهٔ معیارها را پوشش می‌دهد؛ طبق دستور کاربر Flutter فقط در صورت ناکافی بودن
-Kotlin بود — نیست.
-
-> **ثبت برای شفافیت:** Expo توسط کاربر کنار گذاشته شد. خود فریم‌ورک Expo MIT است و فقط EAS
-> (build ابری) پولی/اکانتی است و `eas build --local` هم دارد؛ تصمیم بر مبنای ترجیح نیتیو و
-> بی‌وابستگی کامل گرفته شد.
-
-> **صادقانه:** اندروید معادل تک‌فریم‌ورکی Next.js ندارد. «فریم‌ورک» ما **Atlas Android Kit** است
-> (§۳) که یک‌بار ساخته می‌شود و هر اپ روی آن فقط feature module و flavor می‌نویسد.
+| ن۱ | **یک پوسته برای همهٔ اپ‌های اطلس و همهٔ مشتری‌ها**. هر مشتری که «اپ خودش» را بخواهد، با نام، آیکون، رنگ و listing خودش، از همان کد ساخته شود | سعید |
+| ن۲ | tenantها سلسله‌مراتبی‌اند (بالادست/زیردست) | ت۱۱ حکمرانی |
+| ن۳ | اندروید بومی هدف اصلی است. iOS فعلاً PWA است و بعداً بومی می‌شود | سعید |
+| ن۴ | انتشار در کافه‌بازار، مایکت و APK مستقیم، با **حساب توسعه‌دهندهٔ خود مشتری** | سعید |
+| ن۵ | آفلاین: خواندن از کش + صف ثبت که با برگشتن اینترنت ارسال می‌شود | سعید |
+| ن۶ | اعلان چندمسیره: اعلان درون‌اپ (خودمیزبان)، بات‌های بله، ایتا و روبیکا، و پیامک. **کاربر مسیرها را خودش انتخاب می‌کند** | سعید |
+| ن۷ | ترکیبی: مسیرهای پرتکرار بومی ساخته می‌شوند و صفحه‌های کم‌استفاده همان وب Metronic هستند که داخل اپ باز می‌شوند | سعید |
+| ن۸ | دو مدل توزیع از یک کد: اپ عمومی «اطلس» با ورود به tenant، و اپ برند اختصاصی برای مشتری | سعید |
+| ن۹ | build بدون حساب، پلن یا سرویس ابری بیرونی (میراث تصمیم قبلی، همچنان معتبر) | MOBILE.md قبلی |
+| ن۱۰ | تیم: سعید، `04` (همکار فنی) و کارآموزهای `03` و `06`، همه ناظر کار agentها. نگهداری باید با TS آشنای تیم ممکن باشد | سعید |
 
 ---
 
-## ۳. Atlas Android Kit — شکل هدف
+## ۲. مقایسه (پژوهش مهر ۱۴۰۵ / اکتبر ۲۰۲۶)
 
-مرجع معماری: [Now in Android](https://github.com/android/nowinandroid) (اپ مرجع رسمی Google —
-multi-module + convention plugins).
+| معیار | **Expo / React Native** ✅ | Kotlin + Compose (و KMP/CMP) | Capacitor روی Next.js | Lynx (ByteDance) | Tauri 2 mobile | NativeScript / Solito / One |
+|---|---|---|---|---|---|---|
+| بلوغ | SDK 57 پایدار (RN 0.86، تیر ۱۴۰۵)؛ SDK 58 بتا. فقط معماری جدید | Compose پخته؛ CMP برای iOS از ۱.۸ (۲۰۲۵) پایدار است | Capacitor 8 پایدار | انتشار ماهانه در ۲۰۲۶؛ اکوسیستم کوچک و بیرون از چین کم‌کاربر | موبایل پشتیبانی می‌شود ولی اولویت پروژه دسکتاپ است | NativeScript جامعهٔ کوچک دارد. Solito و One لایه‌ای روی RN هستند، نه جایگزینش |
+| اشتراک کد با مونوریپوی TS | **بالا**: کلاینت Hey API به همراه **همان hookهای TanStack Query**، zod، i18n JSON، `persian-date`، هستهٔ headless پکیج‌های `features` | **صفر**: فقط artifact JSON مشترک است و هر فیچر باید از نو به Kotlin نوشته شود | **بیشترین**: خود صفحه‌ها مشترک‌اند | متوسط (React با رندرر خودش) | خود وب | متوسط |
+| استفادهٔ دوباره از Metronic/Tailwind | توکن‌ها و کلاس‌ها با NativeWind استفاده می‌شوند ولی کامپوننت‌ها دوباره ساخته می‌شوند. صفحهٔ وب کامل از راه WebView | ندارد | کامل | ندارد | کامل | ندارد |
+| سازگاری با Next.js 16 موجود | مستقل از آن | مستقل | ❌ static export با Server Actions، NextAuth و route handlerها ناسازگار است. در عمل `server.url` به سایت زنده اشاره می‌کند و نتیجه یک WebView است | مستقل | همان مشکل Capacitor | مستقل |
+| white-label در CI | `app.config.ts` با متغیر `APP_BRAND` و سپس `expo prebuild` و Gradle. **بدون EAS** | productFlavors (بومی و تمیز) | ساده | دستی | دستی | دستی |
+| OTA (به‌روزرسانی بدون بازار) | ✅ `expo-updates` با سرور خودمیزبان (پروتکل باز Expo Updates) | ❌ | ✅ (ذاتاً وب است) | محدود | ❌ | محدود |
+| آفلاین | خوب: TanStack Query persist + mutation queue + SQLite/MMKV | عالی (Room) | ضعیف | متوسط | ضعیف | متوسط |
+| فارسی و RTL | `I18nManager.forceRTL` + `supportsRTL`. چند نکتهٔ شناخته‌شده دارد (§۸) | بومی | مرورگر (عالی) | ناشناخته | مرورگر | متوسط |
+| حس بومی | بومی (کامپوننت‌های واقعی پلتفرم) | بهترین | ضعیف | بومی | ضعیف | بومی |
+| iOS بعدی | از همان کد (به runner مک نیاز دارد) | CMP؛ UI مشترک ولی همچنان Kotlin | از همان کد | از همان کد | از همان کد | از همان کد |
+| هزینهٔ تیم TS + agent | **کم**: یک زبان و یک الگو، و agentها RN را خوب می‌شناسند | بالا: زبان و ابزار دوم و بازنویسی هر فیچر | کمترین هزینه، ولی کیفیت اپ پایین | ریسک: مستندات و نمونهٔ کم | ریسک | ریسک |
+| وابستگی بیرونی و دسترسی از ایران | npm (رجیستری فعلی) + mirror Gradle/Maven (Google Maven 403 می‌دهد) | فقط mirror Gradle/Maven | npm + Gradle | npm + Gradle | crates + Gradle | npm + Gradle |
+
+**نتیجه: Expo / React Native**، بدون EAS. Kotlin در کیفیت بومی و حجم APK برنده است، ولی ن۱ (همهٔ
+اپ‌ها، یک پوسته) با تیمی TS‌محور یعنی بازنویسی دائمی هر فیچر به زبان دوم و نبود OTA. Capacitor
+سریع‌ترین راه است، اما با Next.js 16 فعلی در عمل فقط سایت را در WebView می‌پیچد. ما همان مزیت را در
+بخش ترکیبی Expo (§۵) می‌گیریم و برای مسیرهای اصلی کیفیت بومی را از دست نمی‌دهیم. Lynx، Tauri و بقیه
+برای پایهٔ همهٔ اپ‌های یک شرکت هنوز ریسک اکوسیستم دارند.
+
+> **چیزهایی که استفاده نمی‌کنیم:** EAS Build، EAS Update و EAS Submit (ابری و اکانتی‌اند و ن۹ را
+> نقض می‌کنند). React Server Components در Expo Router هم کنار گذاشته شد، چون به سرور Node کنار اپ
+> نیاز دارد و هنوز آزمایشی است. backendها همان API فعلی‌اند.
+
+---
+
+## ۳. معماری white-label — دو محور مستقل
 
 ```
-mobile/android/                     ← داخل همین مونوریپو، بیرون از pnpm workspace (مثل plugins/)
-├── build-logic/                    convention plugins: atlas.android.app · atlas.feature · atlas.library
-├── core/
-│   ├── network/                    کلاینت تولیدی از packages/api/<app>/openapi.json
-│   ├── auth/                       توکن، refresh، DataStore
-│   ├── designsystem/               تم Material 3 از packages/core/ui/tokens/tokens.json · RTL · فونت
-│   ├── i18n/                       strings از فایل‌های messages/*.json (تبدیل در build)
-│   └── jalali/                     تقویم و قالب تاریخ
-├── feature/<name>/                 هم‌نام پکیج‌های packages/features/* تا حد ممکن
-└── app-<atlas-app>/                productFlavors به‌ازای tenant: applicationId · نام · آیکون · رنگ · API URL
+           محصول (کدام اپ اطلس؟)             برند (کدام مشتری؟)
+           hokmrani · payroll · etebar …      atlas (عمومی) · rahboom · parshonam …
+                    │                                    │
+                    └──────────────┬─────────────────────┘
+                                   ▼
+                  build = brand.json  ×  ماژول‌های فعال
+                                   │
+             ┌─────────────────────┴──────────────────────┐
+             ▼                                            ▼
+   اپ عمومی «اطلس»                               اپ برند اختصاصی
+   applicationId: ir.aatilis.atlas               applicationId: ir.<مشتری>.app
+   ورود ← انتخاب tenant (کد سازمان / لینک دعوت)  tenant ریشه قفل است
+   برند tenant پس از ورود از سرور می‌آید          آیکون، نام، splash و رنگ در build پخته می‌شوند
+   حساب بازار: آتیلیس                            حساب بازار: خود مشتری (ن۴)
 ```
 
-پشته (همه متن‌باز): Compose + Material 3 · Navigation Compose (type-safe) · Hilt · Retrofit/OkHttp +
-kotlinx.serialization · DataStore · Room (در صورت نیاز آفلاین) · Coil · WorkManager.
+### ۳-۱. پیکربندی برند
 
-عملیات: mirror Gradle در `settings.gradle.kts`؛ build روی runner Gitea خودمان؛ keystore هرگز در
-مخزن؛ انتشار: کافه‌بازار · مایکت · APK مستقیم.
+```
+apps/mobile/brands/<slug>/
+├── brand.json        name · shortName · applicationId · scheme · colors · apiBaseUrl
+│                     rootTenantId (null = اپ عمومی) · modules: ["hokmrani", …]
+│                     updatesChannel · push: { selfHostedUrl } · storeLinks
+├── icon.png · adaptive-icon.png · splash.png · notification-icon.png
+└── (keystore اینجا نیست، §۶)
+```
 
-**🔴 تصمیم باز (در فاز شروع موبایل با AskUserQuestion):** push notification — FCM به Google Play
-Services وابسته است؛ جایگزین‌ها: UnifiedPush/ntfy self-hosted یا سرویس ایرانی. و اینکه اولین اپ
-موبایل کدام است.
+`app.config.ts` فقط `brands/${process.env.APP_BRAND}/brand.json` را می‌خواند و `name`، `slug`،
+`android.package`، `icon`، `splash`، `scheme`، `updates.url` و `extra` را می‌سازد. **برند جدید یعنی یک
+پوشه، بدون تغییر کد.** منبع حقیقت `brand.json` است. اگر داشبورد هم برند بسازد، همین فایل را تولید
+می‌کند. شِمای فیلدها با `apps/*/config/branding.ts` وب هم‌نام می‌ماند (`name`، `legalName`،
+`shortName`، `tagline`، `logo`، `logoMini`)، تا یک tenant یک تعریف برند داشته باشد.
+
+### ۳-۲. tenant سلسله‌مراتبی
+
+- `@atlas/workspace` (هستهٔ headless، بدون I/O) **همان پکیج وب** است و در اپ import می‌شود. راهبرد
+  ذخیرهٔ محیط فعال در موبایل با `'secure-store'` تزریق می‌شود.
+- اپ برند: `rootTenantId` قفل است. کاربر فقط بین زیرشاخه‌هایی جابه‌جا می‌شود که دسترسی دارد (شبکه ←
+  زیرشبکه ← مرکز). اپ عمومی: tenant ریشه هم انتخاب‌شدنی است.
+- ماژول فعال = اشتراک `brand.modules` با entitlementهای سرور (`@atlas/entitlements`). ماژول در
+  bundle هست ولی بدون entitlement دیده نمی‌شود. یک build می‌تواند چند محصول اطلس را کنار هم داشته
+  باشد.
+
+### ۳-۳. ساختار کد
+
+```
+apps/mobile/                       ← داخل pnpm workspace (برخلاف طرح Kotlin که بیرون بود)
+├── app.config.ts                  برند ← پیکربندی Expo
+├── brands/<slug>/
+├── app/                           Expo Router (فایل‌محور، مثل App Router وب)
+│   ├── (auth)/                    OTP — همان جریان @atlas/auth
+│   ├── (shell)/                   تب‌ها، سوییچ tenant، تنظیمات اعلان
+│   └── (modules)/<product>/       مسیرهای بومی هر محصول
+├── src/
+│   ├── shell/                     تم از توکن‌ها، فونت وزیرمتن، RTL، WebView ترکیبی
+│   ├── offline/                   persist کش + صف mutation
+│   ├── push/                      ثبت دستگاه و گیرنده‌های کانال
+│   └── modules/<product>/         ui بومی محصول — منطق از packages/features/* می‌آید
+└── native-modules/                (فقط در صورت نیاز) Expo Module بومی، مثلاً گیرندهٔ اعلان خودمیزبان
+```
+
+| لایهٔ موجود | در موبایل |
+|---|---|
+| `packages/api/<app>` (Hey API: sdk، types، zod، **TanStack Query hooks**) | **مستقیم import** می‌شود. فقط `client.ts` موبایل توکن را از SecureStore می‌خواند |
+| `packages/features/*` — `src/core` (headless) و adapter | **مستقیم**. فقط لایهٔ React DOM جایگزین می‌شود و `src/native/` در کنار `src/react/` اضافه می‌شود |
+| `packages/core/persian-date`، `persian-text`، `types` | مستقیم |
+| `messages/*.json` | مستقیم (همان کتابخانهٔ i18n یا یک wrapper سبک) |
+| `packages/core/ui` (Metronic، DOM) | ❌. توکن‌ها (رنگ، گردی ۸px، فاصله) به `tokens.json` استخراج می‌شوند و NativeWind از آن تم می‌سازد. کامپوننت‌ها با الگوی shadcn بومی (react-native-reusables) ساخته می‌شوند تا ذهنیت تیم یکی بماند |
+| `@atlas/auth` (NextAuth) | ❌ مستقیم کار نمی‌کند. **مسیر توکن موبایل** لازم است (§۷-۱) |
+
+قاعدهٔ لایه‌ها (`FEATURE_PACKAGES.md` §۱) همان است: `src/core` هر پکیج نباید DOM یا `next/*` import
+کند. حالا این قاعده دلیل دوم هم دارد: همان کد در React Native اجرا می‌شود.
 
 ---
 
-## ۴. PWA برای iOS
+## ۴. آفلاین (ن۵)
 
-پکیج `@atlas/pwa` (در کاتالوگ [`../../shaback/PACKAGES.md`](../../shaback/PACKAGES.md)): manifest به‌ازای
-اپ/tenant · service worker با [Serwist](https://serwist.pages.dev) (MIT) · صفحهٔ آفلاین ·
-`apple-touch-icon` و `display: standalone` · safe-area · **راهنمای نصب iOS** (Safari → Share →
-Add to Home Screen) که فقط روی iOS Safari غیرنصب‌شده نشان داده می‌شود.
-محدودیت ثبت‌شده: Web Push روی iOS فقط برای PWA نصب‌شده (iOS 16.4+) کار می‌کند.
+| بخش | راه |
+|---|---|
+| خواندن | `PersistQueryClientProvider` روی MMKV. آخرین دادهٔ هر query آفلاین نمایش داده می‌شود و زمان آخرین همگام‌سازی کنارش می‌آید |
+| ثبت | mutationهای آفلاین با `onlineManager` (NetInfo) متوقف و persist می‌شوند و با برگشتن شبکه `resumePausedMutations` اجرا می‌شود |
+| تکرار نشدن | هر mutation صف‌پذیر `Idempotency-Key` (UUID ساخته‌شده روی دستگاه) دارد. **backend باید آن را بپذیرد**، وگرنه ثبت ساعت خدمت دوبار انجام می‌شود |
+| تعارض | فقط «آخرین نوشتن برنده است» به‌علاوهٔ رد سرور با پیام. همگام‌سازی کامل آفلاین‌محور (دیتابیس محلی و حل تعارض) خارج از دامنه است، مگر اپی واقعاً میدانی شود |
+| رابط کاربری | نشانگر «n مورد در صف» در پوسته و فهرست خطاهای ردشده با امکان ویرایش و ارسال دوباره |
 
 ---
 
-## ۵. آنچه وب از امروز باید رعایت کند
+## ۵. ترکیبی: بومی + وب (ن۷)
+
+- **بومی:** مسیرهای پرتکرار کاربر نهایی و هر چیزی که آفلاین یا دوربین/مکان می‌خواهد. در حکمرانی:
+  فرصت‌ها، ثبت ساعت خدمت، کارنامه و اعلان‌ها.
+- **وب درون اپ:** پنل مدیر، گزارش‌های پیچیده و تنظیمات کم‌کاربرد. صفحهٔ Metronic موجود در
+  `react-native-webview` باز می‌شود.
+- **انتقال نشست:** اپ با توکن موبایل یک **کد یک‌بارمصرف ۶۰ ثانیه‌ای** از `POST /api/mobile/web-handoff`
+  می‌گیرد و آدرس `…/auth/handoff?code=` را باز می‌کند. وب کد را با کوکی NextAuth عوض می‌کند. توکن
+  اصلی هیچ‌وقت در URL یا کوکی WebView قرار نمی‌گیرد.
+- وب در حالت WebView (`?embed=1` یا user-agent) هدر و سایدبار Metronic را پنهان می‌کند، چون ناوبری
+  را اپ انجام می‌دهد.
+- **قاعده برای انتقال یک صفحه از وب به بومی:** اگر روزانه استفاده می‌شود، یا آفلاین می‌خواهد، یا
+  تجربهٔ WebView آن شکایت گرفته است.
+
+---
+
+## ۶. build، امضا، انتشار و OTA
+
+| موضوع | تصمیم |
+|---|---|
+| build | `APP_BRAND=<slug> pnpm --filter @atlas/mobile prebuild` سپس `./gradlew bundleRelease assembleRelease` روی runner Gitea خودمان. **ماتریس CI روی برندها**، و هر برند artifact جدا دارد |
+| mirror | Gradle/Maven در `settings.gradle.kts` (از طریق config plugin، چون `prebuild` پوشهٔ `android/` را هر بار از نو می‌سازد)، و npm از همان رجیستری فعلی مونوریپو |
+| پوشهٔ `android/` | **در گیت نیست** (Continuous Native Generation). هر تغییر بومی با config plugin انجام می‌شود، وگرنه در build بعدی پاک می‌شود |
+| keystore | یک کلید برای هر برند، **پیش آتیلیس**، در انبار رمزهای بیرون از گیت. CI آن را به‌صورت secret تزریق می‌کند. از دست رفتن keystore یعنی دیگر نمی‌شود برای همان listing به‌روزرسانی فرستاد |
+| انتشار | اپ عمومی: حساب آتیلیس در کافه‌بازار، مایکت و APK مستقیم. اپ برند: **حساب خود مشتری** (ن۴)؛ ما build امضاشده را تحویل می‌دهیم یا با دسترسی همکار آپلود می‌کنیم. مسئولیت محتوای listing با مشتری است |
+| OTA | `expo-updates` به **سرور خودمیزبان** متصل است (پیاده‌سازی پروتکل Expo Updates، مرجع: `expo/custom-expo-updates-server`). **کانال برای هر برند** جداست و `runtimeVersion` با سیاست `fingerprint` تعیین می‌شود (تغییر بومی ← build جدید، تغییر JS ← OTA). به‌روزرسانی‌ها code signing دارند |
+| ⚠️ OTA و قوانین بازار | به‌روزرسانی JS که کارکرد اصلی را عوض نکند در Google Play مجاز است. **قانون کافه‌بازار و مایکت دربارهٔ OTA تأیید نشده** و پیش از اولین انتشار باید از مستندات و پشتیبانی هر دو استعلام شود. تا آن موقع OTA فقط برای رفع اشکال استفاده می‌شود، نه افزودن فیچر |
+| iOS (بعداً) | همان کد. به runner مک، گواهی و فروشگاه ایرانی (سیبچه/اناردونی) نیاز دارد. ریسک ابطال گواهی سازمانی، دلیل ماندن فعلی روی PWA است |
+
+---
+
+## ۷. اتصال به backend
+
+### ۷-۱. احراز هویت
+
+`@atlas/auth` امروز NextAuth با JWT در کوکی است و برای اپ بومی کافی نیست. لازم است:
+
+- `POST /api/mobile/auth/otp/request` و `/verify` ← access token کوتاه‌عمر و refresh token
+  چرخشی. منطق `canSignIn` و OTP **همان تابع‌های `@atlas/auth`** است، فقط خروجی آن به‌جای کوکی،
+  توکن است.
+- refresh token در `expo-secure-store` نگه داشته می‌شود و هر نشست دستگاه از سمت سرور قابل ابطال است.
+- برای backendهای غیر Next (FastAPI شبک، Nest) همان قرارداد در OpenAPI همان سرویس ثبت می‌شود.
+
+### ۷-۲. اعلان چندمسیره (ن۶)
+
+اعلان **یک سرویس سمت سرور** است، نه قابلیت اپ: `@atlas/notify` (dispatcher) به‌ازای هر رویداد،
+کانال‌های مجاز را با **ترجیح خود کاربر** تقاطع می‌دهد و ارسال می‌کند.
+
+| کانال | نقش | نکته |
+|---|---|---|
+| اعلان درون‌اپ (خودمیزبان) | پیش‌فرض اپ | گیرنده: اتصال دائمی به سرور اعلان خودمان (سازگار با پروتکل UnifiedPush/ntfy)، **FCM به‌عنوان مسیر دوم** هر جا Play Services در دسترس است، و `expo-background-fetch` به‌عنوان پشتیبان. ⚠️ اتصال دائمی در اندروید یعنی foreground service با یک اعلان ثابت و درخواست معافیت از بهینه‌سازی باتری؛ برخی سازنده‌ها (شیائومی، سامسونگ) باز هم آن را می‌کشند. برای همین اعلان حیاتی **فقط به این کانال تکیه نمی‌کند** |
+| بات بله / ایتا / روبیکا | قابل‌اعتمادترین کانال در ایران | اتصال‌های زندهٔ شبک (روبیکا به‌زودی). اینجا **کانال ارسال** می‌شوند و کد دوباره نوشته نمی‌شود |
+| پیامک | فقط رویداد حیاتی | `@atlas/sms` موجود. هزینهٔ هر پیام در جدول هزینهٔ مشتری می‌آید |
+| Web Push | PWA در iOS و اندروید | فقط PWA نصب‌شده روی iOS 16.4 به بالا |
+
+صفحهٔ «تنظیمات اعلان» در پوستهٔ اپ و وب یکی است: برای هر نوع رویداد یک ردیف و برای هر کانال یک
+تیک. بات‌ها با لینک عمیق (deep link) به حساب کاربر وصل می‌شوند.
+
+> پوشه/نجوا انتخاب نشد. SDK اندروید پوشه روی گوشی‌های گوگل‌دار خودش روی FCM سوار است، پس مشکل
+> اصلی را حل نمی‌کند و یک وابستگی بیرونی هم اضافه می‌کند.
+
+---
+
+## ۸. فارسی و RTL — نکته‌های اجرایی
+
+- در `app.config.ts`: `extra.supportsRTL: true` و `forcesRTL: true`. RTL از **اولین اجرا** فعال است. تغییر
+  جهت در حین اجرا به reload نیاز دارد، پس اپ همیشه RTL است.
+- استایل منطقی (`start`/`end`) به‌جای `left`/`right`. NativeWind کلاس‌های `ms-*`/`me-*` را می‌فهمد.
+- فونت وزیرمتن (همان فونت هویت بصری) با `expo-font`، به‌همراه ارقام فارسی از `persian-text`.
+- آیکون‌های جهت‌دار (فلش، chevron) در RTL قرینه می‌شوند. یک کامپوننت `DirectionalIcon` در پوسته.
+
+---
+
+## ۹. نقشهٔ راه
+
+ظرفیت: سعید و `04` تصمیم و بازبینی می‌کنند؛ agentها کارت‌ها را اجرا می‌کنند؛ `03` و `06` در نظارت و
+آموزش حین کار حضور دارند. فازها **ترتیبی**‌اند و هر کدام با «معیار پایان» بسته می‌شوند، نه با تاریخ.
+
+| فاز | خروجی | معیار پایان |
+|---|---|---|
+| **M0 — spike** | `apps/mobile` خالی در pnpm workspace، `prebuild` و Gradle روی runner با mirror، RTL و وزیرمتن، و **دو برند** (`atlas` و یک برند آزمایشی) | دو APK با نام، آیکون و applicationId متفاوت روی یک گوشی کنار هم نصب می‌شوند. import یک پکیج `@atlas/*` بدون خطای Metro کار می‌کند. اگر pnpm isolated در Metro مشکل داشت، `node-linker` را در همین فاز تصمیم بگیر |
+| **M1 — پوسته** | ورود OTP با توکن موبایل (§۷-۱)، سوییچ tenant سلسله‌مراتبی، تم از `tokens.json`، WebView ترکیبی و handoff (§۵) | ورود، رفتن به یک زیرشاخه و باز کردن یک صفحهٔ مدیر وب **بدون ورود دوباره** |
+| **M2 — داده و آفلاین** | `@atlas/api-<app>` در اپ، persist و صف mutation، و `Idempotency-Key` در backend مقصد | در حالت هواپیما ۳ ثبت انجام می‌شود، شبکه برمی‌گردد و دقیقاً ۳ رکورد در سرور ثبت می‌شود |
+| **M3 — حکمرانی v1** | مسیرهای بومی حلقهٔ خدمت (ت۷): فرصت‌ها، ثبت ساعت و کارنامه. بقیه از راه WebView | پایلوت بنیاد رشد روی برند خودش |
+| **M4 — اعلان** | `@atlas/notify` همراه کانال‌های بات شبک، پیامک و اعلان درون‌اپ، و صفحهٔ ترجیحات | یک رویداد به هر کانالی که کاربر انتخاب کرده می‌رسد و به کانال انتخاب‌نشده نمی‌رسد |
+| **M5 — OTA و انتشار** | سرور updates خودمیزبان با کانال هر برند، و استعلام قانون بازار و مایکت | یک اصلاح JS بدون انتشار در بازار به گوشی پایلوت می‌رسد. listing اول در حساب مشتری منتشر می‌شود |
+| **M6 — دومین محصول** | یک اپ اطلس دیگر (پیشنهاد: فیش حقوقی، چون مسیر بومی کوچکی دارد) روی همان پوسته | اضافه شدن آن **بدون تغییر در `src/shell`**. این آزمون ادعای «یک پوسته برای همه» است |
+| بعداً | iOS بومی از همان کد | وقتی یک مشتری مشخص هزینهٔ آن را بدهد |
+
+**تغییرهایی که وب از امروز باید رعایت کند** (جایگزین §۵ نسخهٔ قبلی):
 
 | قاعده | چرا |
 |---|---|
-| هر backend یک `openapi.json` معتبر دارد ([`API_CONTRACTS.md`](./API_CONTRACTS.md)) | کلاینت Kotlin از همان تولید می‌شود |
-| متن UI فقط در `messages/*.json` | تبدیل خودکار به `strings.xml` |
-| دادهٔ ثابت دامنه در `contracts/*.json`، نه آرایهٔ `.ts` | Kotlin مستقیم می‌خواند |
-| قاعدهٔ کسب‌وکار در `src/core` پکیج + جدولش در `README.md` پکیج | بازنویسی Kotlin دقیقاً همان رفتار را بسازد |
-| رنگ‌ها فقط توکن (`bg-card`، …) — قانون ۶ `AGENT_TEMPLATE` | `tokens.json` قابل استخراج بماند |
+| `src/core` هر پکیج `features` هیچ DOM، `next/*` یا `window` ندارد | همان کد در RN اجرا می‌شود |
+| هر backend یک `openapi.json` معتبر دارد ([`API_CONTRACTS.md`](./API_CONTRACTS.md)) | اپ همان hookها را import می‌کند |
+| متن UI فقط در `messages/*.json` | مشترک بین وب و اپ |
+| رنگ فقط از توکن‌ها (قانون ۶ `AGENT_TEMPLATE`) | `tokens.json` قابل استخراج بماند |
+| هر endpoint ثبت‌کننده‌ای که اپ آفلاین صدا می‌زند `Idempotency-Key` را می‌پذیرد | §۴ |
 
 ---
 
-**آخرین به‌روزرسانی:** ۱۴۰۵/۰۶/۲۲
+## ۱۰. سابقه — تصمیم ۱۴۰۵/۰۶/۲۲ (Kotlin + Compose) و چرا عوض شد
+
+تصمیم قبلی برای «اندروید هر اپ» گرفته شده بود. معیارهایش متن‌باز بودن، بی‌اکانت بودن، و این بود
+که Flutter سه نقطهٔ شکست دسترسی دارد. Expo آن موقع به ترجیح نیتیو کنار رفت. دو چیز عوض شد:
+
+1. **ن۱:** هدف دیگر یک اپ نیست. هدف یک پوسته برای همهٔ اپ‌ها و مشتری‌هاست. با Kotlin هر فیچر وب باید
+   دوباره به زبان دوم نوشته شود (`FEATURE_PACKAGES.md` §۵ نسخهٔ قبلی صریحاً می‌گفت «کد TS با موبایل
+   مشترک نمی‌شود») و OTA هم وجود ندارد.
+2. **ن۹ با Expo هم برآورده می‌شود:** build محلی (`prebuild` + Gradle) به هیچ حساب Expo نیاز ندارد و
+   OTA با سرور خودمیزبان کار می‌کند. نگرانی اصلی آن تصمیم (وابستگی بیرونی) باقی نمی‌ماند.
+
+آنچه از تصمیم قبلی حفظ شد: mirror Gradle، build روی runner خودمان، keystore بیرون از مخزن، iOS
+با PWA (§۱۱)، و انتشار در کافه‌بازار، مایکت و APK مستقیم.
+
+---
+
+## ۱۱. PWA برای iOS (بدون تغییر از تصمیم قبلی)
+
+پکیج `@atlas/pwa` (در کاتالوگ [`../../shaback/PACKAGES.md`](../../shaback/PACKAGES.md)) این‌ها را دارد:
+manifest به‌ازای اپ و tenant (از همان `brand.json`/`branding.ts`)، service worker با
+[Serwist](https://serwist.pages.dev) (MIT)، صفحهٔ آفلاین، `apple-touch-icon` و `display: standalone`،
+safe-area، و **راهنمای نصب iOS** (Safari ← Share ← Add to Home Screen) که فقط در iOS Safari، وقتی
+PWA هنوز نصب نشده، نشان داده می‌شود. محدودیت: Web Push در iOS فقط برای PWA نصب‌شده روی iOS 16.4 به
+بالا کار می‌کند.
+
+مینی‌اپ بله و ایتا (`@atlas/mini-app`، کاتالوگ شبک B3) مسیر جداگانه‌ای روی همان وب است و به پوستهٔ
+Expo ربطی ندارد.
+
+---
+
+## منابع پژوهش
+
+- [Expo changelog — SDK 57 / 58 beta](https://expo.dev/changelog) · [SDK 57](https://expo.dev/changelog/sdk-57)
+- [Expo — app variants](https://docs.expo.dev/build-reference/variants) · [local builds](https://docs.expo.dev/build-reference/local-builds.md)
+- [Expo — custom updates server](https://docs.expo.dev/distribution/custom-updates-server/) · [expo/custom-expo-updates-server](https://github.com/expo/custom-expo-updates-server)
+- [Compose Multiplatform 1.8 — iOS stable](https://blog.jetbrains.com/kotlin/2025/05/compose-multiplatform-1-8-0-released-compose-multiplatform-for-ios-is-stable-and-production-ready/)
+- [Capacitor + Next.js (static export)](https://capgo.app/blog/how-to-use-capacitor-with-nextjs)
+- [Lynx blog](https://lynxjs.org/blog/) · [Tauri 2.0](https://v2.tauri.app/blog/tauri-20/)
+- [UnifiedPush بدون Google Play Services (Nextcloud)](https://nextcloud.com/blog/unifiedpush-android-nextcloud-talk/)
+- [Pushe — وابستگی SDK به FCM/HMS](https://malv.medium.com/push-notifications-for-both-google-and-huawei-phones-by-pushe-457e2e7b24de)
+
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۷/۱۸

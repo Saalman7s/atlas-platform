@@ -32,7 +32,7 @@
 | [`FEATURE_PACKAGES.md`](../core/architecture/FEATURE_PACKAGES.md) | لایهٔ `packages/features` — adapter · slot · labels · capabilities |
 | [`METRONIC_SYNC.md`](../core/architecture/METRONIC_SYNC.md) | نگهداری Metronic با sync + codemod + patch |
 | [`API_CONTRACTS.md`](../core/architecture/API_CONTRACTS.md) | OpenAPI + کلاینت تولیدی |
-| [`MOBILE.md`](../core/architecture/MOBILE.md) | اندروید Kotlin · iOS با PWA |
+| [`MOBILE.md`](../core/architecture/MOBILE.md) | Expo white-label برای همهٔ اپ‌ها · iOS با PWA (۱۴۰۵/۰۷/۱۸) |
 
 ## 🔗 مخزن مبدأ
 

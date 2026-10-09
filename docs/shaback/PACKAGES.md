@@ -27,7 +27,7 @@
 | B6 | `@atlas/support` | `topbar/sheet-chat.tsx` · `tabs/*` · `providers/{support-chat,chatwoot,goftino}-provider.tsx` | adapter تیکت؛ ارائه‌دهندهٔ چت زنده: `chatwoot` · `goftino` · `none` | `aatilis-panel` | app-shell |
 | B7 | `@atlas/global-search` | `partials/dialogs/search/*` · `hooks/use-global-search.ts` | adapter جست‌وجو با گروه نتیجه | `etebar` | app-shell |
 | B8 | `@atlas/error-reporting` | `components/ErrorBoundary.tsx` · `GlobalErrorInitializer.tsx` · `lib/global-error-handler.ts` | adapter ارسال (endpoint backend / console) | همهٔ اپ‌ها | — |
-| B9 | `@atlas/pwa` | **جدید** (MOBILE.md §۴) | manifest به‌ازای اپ/tenant، آیکون، راهنمای نصب iOS | همهٔ اپ‌ها | — |
+| B9 | `@atlas/pwa` | **جدید** (MOBILE.md §۱۱) | manifest به‌ازای اپ/tenant، آیکون، راهنمای نصب iOS | همهٔ اپ‌ها | — |
 | B10 | `@atlas/uploader` | `hooks/use-file-upload.ts` · `use-upload-limits.ts` · `posts/components/use-post-media-upload.ts` (XHR با پیشرفت) · `components/image-input/*` · `signup/components/avatar-*` + ادغام با `@atlas/ui` `use-s3-file-upload`/`file-upload` | adapter امضای آپلود/محدودیت، انواع رسانه | `mizban` (عکس) · `etebar` (فاکتور) | — |
 | B11 | `@atlas/calendar` | `components/ui/calendar/*` · `app/(protected)/calendar/*` · `lib/jalali-calendar-utils.ts` · `lib/iranian-occasions-data.ts` → `contracts/occasions.json` | adapter رویداد/جابه‌جایی/مناسبت، رنگ وضعیت، نماها | `mizban` (رویداد) · `vakil-yar`؟ | — |
 | B12 | `@atlas/phone-auth` | `(auth)/*` · `store/authStore.ts` · `forms/*` · `hooks/use-recaptcha-v2.ts` | adapter (FastAPI JWT یا NextAuth credentials)، کانال OTP (`sms` · `bale`)، slot دکمه‌های OAuth | `etebar`/`aatilis` (مدل `oTP` در `AuthDb`) | uploader |

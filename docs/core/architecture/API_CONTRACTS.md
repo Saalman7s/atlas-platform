@@ -10,8 +10,8 @@
 امروز فرانت شبک ۱۷۸ endpoint را با `frontend/types/index.ts` **دست‌نویس** صدا می‌زند. شاهد
 واگرایی در خود کد هست: `app/(protected)/calendar/use-calendar-posts.ts` کامنت گذاشته که
 `PostStatus` در تایپ‌ها lowercase است ولی backend UPPERCASE برمی‌گرداند. هر اپ و هر کلاینت
-موبایل بعدی باید همین را دوباره بنویسد. OpenAPI تنها قراردادی است که هم TS و هم Kotlin از آن
-تولید می‌شوند.
+موبایل بعدی باید همین را دوباره بنویسد. OpenAPI تنها قراردادی است که کلاینت تایپ‌شدهٔ مشترک وب و اپ موبایل (Expo) از آن
+تولید می‌شود.
 
 ---
 
@@ -20,11 +20,14 @@
 ```
 backend (FastAPI · Nest)  ──►  openapi.json  ──►  packages/api/<app>/openapi.json   (snapshot کامیت‌شده)
                                                         │
-                                   ┌────────────────────┼─────────────────────────┐
+                                                        ▼
+                                     Hey API (@hey-api/openapi-ts)
+                                     packages/api/<app>/src/generated/**
+                                     sdk · types · zod · TanStack Query hooks
+                                                        │
+                                   ┌────────────────────┴─────────────────────────┐
                                    ▼                                              ▼
-                     Hey API (@hey-api/openapi-ts)                 openapi-generator (kotlin)
-                     packages/api/<app>/src/generated/**           اپ اندروید — MOBILE.md
-                     sdk · types · zod · TanStack Query hooks
+                           apps/* (Next.js وب)                      apps/mobile (Expo) — MOBILE.md
 ```
 
 ---
@@ -78,14 +81,9 @@ packages/api/<app>/
 
 ## ۶. موبایل
 
-همان snapshot:
-
-```bash
-openapi-generator-cli generate -i packages/api/<app>/openapi.json -g kotlin \
-  --library jvm-retrofit2 --additional-properties=serializationLibrary=kotlinx_serialization
-```
-
-جزئیات در [`MOBILE.md`](./MOBILE.md).
+اپ موبایل Expo است (۱۴۰۵/۰۷/۱۸)؛ پس **کلاینت دومی تولید نمی‌شود**. اپ همان `@atlas/api-<app>`
+را import می‌کند (sdk، zod و hookهای TanStack Query) و فقط `client.ts` خودش را دارد که توکن را از
+SecureStore می‌خواند و refresh را مدیریت می‌کند. جزئیات در [`MOBILE.md`](./MOBILE.md) §۳-۳ و §۷-۱.
 
 ---
 
