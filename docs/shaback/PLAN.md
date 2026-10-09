@@ -20,7 +20,7 @@
 | D5 | پوستهٔ کامل Metronic به‌صورت `@atlas/app-shell` — هر demo/layout قابل افزودن؛ پوستهٔ شبک (بر پایهٔ `demo1`) اولین layout | پخته‌ترین پوستهٔ mobile-first مخزن؛ درس بازار: layout را در فاز ۰ انتخاب کن | [`phases/B2-app-shell.md`](./phases/B2-app-shell.md) |
 | D6 | Metronic با **vendor-sync + codemod + صف patch** نگهداری می‌شود (برای `@atlas/ui` و `@atlas/app-shell`) | ارتقای Metronic نشکند و diff دستی نخواهد | [`METRONIC_SYNC.md`](../core/architecture/METRONIC_SYNC.md) |
 | D7 | **OpenAPI منبع واحد** + Hey API → `@atlas/api-shaback` | تایپ دست‌نویس امروز واگراست؛ همان spec کلاینت Kotlin می‌سازد | [`API_CONTRACTS.md`](../core/architecture/API_CONTRACTS.md) |
-| D8 | موبایل: اندروید **Kotlin + Compose**؛ iOS با **PWA** | متن‌باز بی‌اکانت، فقط mirror Gradle، هدف فقط اندروید | [`MOBILE.md`](../core/architecture/MOBILE.md) |
+| D8 | ~~موبایل: اندروید **Kotlin + Compose**؛ iOS با **PWA**~~ ← **۱۴۰۵/۰۷/۱۸ جایگزین شد:** Expo / React Native بدون EAS، یک پوستهٔ white-label برای همهٔ اپ‌ها؛ iOS همچنان PWA (ت۱۸ حکمرانی) | ~~متن‌باز بی‌اکانت، فقط mirror Gradle، هدف فقط اندروید~~ هدف حالا «یک پوسته برای همه» است؛ کد TS مشترک و OTA خودمیزبان | [`MOBILE.md`](../core/architecture/MOBILE.md) |
 | D9 | **اول دیپلوی master شبک، بعد فریز فرانت قدیم**: baseline = کامیت دیپلوی‌شده؛ فرانت قدیم فقط باگ‌فیکس با ثبت در `PORT_LOG.md`؛ فیچر جدید فقط در اطلس | «هدف متحرک» و «مبنای ناهم‌نسخه» (ت۴ PITFALLS) بسته شود | [`PORT_LOG.md`](./PORT_LOG.md) |
 | D10 | فاز A رفتار را **عوض نمی‌کند** (auth با localStorage، axios، zustand همان). بهبودها به فاز B/H می‌روند | parity قابل اثبات بماند | — |
 | D11 | Opus: spec پکیج و قضاوت. Sonnet 5 high: کارت‌های اجرایی | [`PROMPTS.md`](../core/playbook/PROMPTS.md) §۱ | — |
