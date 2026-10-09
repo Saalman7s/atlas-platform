@@ -1,0 +1,157 @@
+# Rollback point: pre-uzify-consolidation
+
+Created 1405/07/18 (2026-10-10).
+
+## Rollback anchor
+
+```
+BASE=3512b961cb9d6b36e891e20ccf29f407ef9d97df
+```
+
+Git tag (local, not pushed): `pre-uzify-consolidation`
+
+Database dump: `~/backups/atlas/pre-uzify-consolidation/aatilis_db.dump` (116 KB, custom format)
+
+## Baseline counts (before consolidation)
+
+```
+users=2
+subscriptions=0
+sites=5
+users_no_subscription=1
+N0=49
+onboarding_uzify_files=29
+```
+
+## Rollback recipe
+
+### Code rollback
+```bash
+# Option 1: revert all cards' commits (recommended if all still sit uncommitted)
+git revert --no-commit pre-uzify-consolidation..HEAD
+
+# Option 2: restore specific files (if partial rollback needed)
+git checkout pre-uzify-consolidation -- apps/onboarding-uzify docker-compose.dev.yml docker-compose.prod.yml docker-compose.etebar-onprem.yml docker/docker-bake.hcl scripts/deploy .claude/launch.json package.json pnpm-lock.yaml
+```
+
+### Data rollback
+```bash
+# Only if card 07's backfill (basic subscriptions) was applied
+pg_restore --clean -d aatilis_db ~/backups/atlas/pre-uzify-consolidation/aatilis_db.dump
+```
+
+## SEO baseline (pre-merge)
+
+### Constants and metadata (from `apps/onboarding-uzify/app/layout.tsx`)
+
+```typescript
+const SITE_URL = 'https://uzify.ir';
+const SITE_TITLE = 'یوزیفای - ساخت سایت با هوش مصنوعی';
+const SITE_DESCRIPTION =
+  'ساخت و میزبانی سایت با هوش مصنوعی — وردپرس، کدنویسی اختصاصی، یا انتقال سایت فعلی شما.';
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: {
+    template: '%s | یوزیفای',
+    default: SITE_TITLE,
+  },
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    type: 'website',
+    locale: 'fa_IR',
+    url: SITE_URL,
+    siteName: 'یوزیفای',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+};
+```
+
+### HTML opening tag (from `apps/onboarding-uzify/app/layout.tsx`)
+
+```html
+<html lang="fa" dir="rtl" suppressHydrationWarning className={vazirmatn.variable}>
+```
+
+### `robots.ts` (from `apps/onboarding-uzify/app/robots.ts`)
+
+```typescript
+import type { MetadataRoute } from 'next';
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: {
+      userAgent: '*',
+      allow: '/',
+    },
+    sitemap: 'https://uzify.ir/sitemap.xml',
+  };
+}
+```
+
+### `sitemap.ts` (from `apps/onboarding-uzify/app/sitemap.ts`)
+
+```typescript
+import type { MetadataRoute } from 'next';
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  return [
+    {
+      url: 'https://uzify.ir',
+      lastModified: new Date(),
+      changeFrequency: 'weekly',
+      priority: 1,
+    },
+  ];
+}
+```
+
+## aatilis.ir as a managed Site
+
+Query result (schema `aatilis_db`):
+
+```
+ id                      | aaPanelSiteName | domain | subdomain | status
+-----------+----------+----------+-----------+--------
+ cms16j42y00010pnxot5ct2ea | aatilis.ir      |        | aatilis-ir | ACTIVE
+```
+
+**Note:** This is dev data only. It indicates that `aatilis.ir` is registered as a site in the dev database with the subdomain `aatilis-ir` and status `ACTIVE`. This is not a statement about production — check production separately before any changes to the `aatilis.ir` root. See PACK.md §2 about the unique constraint on `Site.domain` and `Site.aaPanelSiteName`.
+
+## Saeed-run before any production step
+
+Commands only — none of these are executed by this pack. See card 14 for the full production runbook.
+
+### Production database dump
+
+```bash
+# From the prod aatilis-panel container (adjust host/port/credentials as needed)
+docker exec <prod-container> pg_dump -U <prod-user> -d aatilis_db > ~/backups/atlas/pre-uzify-consolidation/aatilis_db_prod.dump
+```
+
+**Purpose:** Snapshot for a production rollback, if needed after card 14 deploys.
+
+### Current onboarding-uzify image
+
+```bash
+docker image ls registry.aatilis.ir/atlas/onboarding-uzify
+```
+
+**Purpose:** Record the current image tag before deployment, to know what to restore if rollback is needed.
+
+### aaPanel proxy targets (check today's routing)
+
+```bash
+# Check which port aaPanel proxies uzify.ir to (currently 3016 or 3017?)
+# Check which port aaPanel proxies panel.uzify.ir to
+```
+
+**Purpose:** Verify that the proxy targets match the port assignments in the consolidation runbook before switching traffic. The consolidation moves `onboarding-uzify` from port 3017 to run within `aatilis-panel` on port 3005, but aaPanel's proxy rules must be updated in lockstep or users see broken routing.
+
+**Important:** No card in this pack touches production infrastructure, DNS, or proxy rules. All changes in cards 01–13 are in the dev checkout on this machine. Card 14 documents the steps Saeed will run after reviewing the dev verification in card 09.
