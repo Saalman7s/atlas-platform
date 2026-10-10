@@ -8,7 +8,7 @@ preflight: `PREFLIGHT PASS — 33 checks, 0 failures` over every `copy:` path an
 
 > 🔴 **Not a new app, not a new tenancy layer.** Brief §۰ records Saeed rejecting both framings in turn. Tenants are `smart-org`'s own workspaces via `@atlas/workspace`; the word `tenant` is deliberately avoided (ت۲۶). If a card seems to need a fourth tenancy model, stop and re-read §۰.
 >
-> 🟢 **Two gates that are Saeed's decisions, not any card's:** (۱) moving the `aatilis.ir` root off WordPress, (۲) moving WordPress to `/blog`. The required shape is build it → show Saeed an openable URL → explicit yes. **No card in this pack flips either.** Card ۱۳ prepares both and stops. Likewise **no card deletes WordPress content or installs 410 responses** — brief §۹ records that 🟢 decision, but it sits behind the same gate and is out of phase 1.
+> 🟢 **Two gates that are Saeed's decisions, not any card's:** (۱) moving the `aatilis.ir` root off WordPress, (۲) moving WordPress to `/blog`. The required shape is build it → show Saeed an openable URL → explicit yes. **No card in this pack flips either.** Card ۱۳ prepares both and stops. ⚠️ **Deletion of the legacy SEO pages is no longer behind that gate.** Asked directly on ۱۴۰۵/۰۷/۱۸, Saeed ruled that §۹'s 🟢 **already approves it** and that it needs no further approval step. `SMO-M2` had sequenced it behind the root-move gate on a relayed constraint; that reading is **reverted**. It is now **card ۱۵**, a phase-1 action, hard-gated on card ۱'s export succeeding and on that export being proven to contain page *bodies*. Every other 🟢 above is unchanged: no card still moves the root or WordPress.
 >
 > 🔴 **No fabricated corporate facts.** No invented customer names, numbers, dates or certifications in page content or sample data. A visible blank is correct; a plausible-looking fake is not. Repeated in the `must:` of every content-bearing card.
 
@@ -31,6 +31,7 @@ Every card's paths are exclusive. A path appears in exactly one row.
 | [۱۱](./cards/11.md) | `apps/smart-org/app/sitemap.ts` · `apps/smart-org/app/robots.ts` · `apps/smart-org/lib/seo/**` | C | `impl-feature` | ۶ | ⬜ | |
 | [۱۲](./cards/12.md) | `apps/smart-org/providers/chatwoot-provider.tsx` · `apps/smart-org/components/support/**` · `(showcase)/layout.tsx` (**transferred from card ۶**) | C | `impl-feature` | ۷ | ⬜ 🟡 | |
 | [۱۳](./cards/13.md) | `docs/smart-org/landing/CUTOVER_PREP.md` | — | `impl-build` | ۷ | ⬜ | |
+| [۱۵](./cards/15.md) | `scripts/ops/delete-aatilis-legacy-pages.sh` · `docs/smart-org/landing/legacy-deletion/**` | — | `impl-build` | ۲ | ⬜ | |
 
 🟡 **Card ۱۲ is my recommendation to defer, not a scope cut.** Chatwoot appears in brief §۶ only in the "absorb, don't rewrite" table and in §۷.۲ constraint ۵ (logo must match tokens — `BRD-M6`'s). It is not named as a §۱–۶ deliverable. I kept it as a card rather than dropping it, because the drop decision is the manager's, not mine.
 
@@ -51,6 +52,7 @@ Every card's paths are exclusive. A path appears in exactly one row.
 | ۱۱ | `impl-feature` | `apps/vakil-yar/app/sitemap.ts` is a working DB-driven precedent to follow faithfully |
 | ۱۲ | `impl-feature` | provider copy + env keys; existing pattern |
 | ۱۳ | `impl-build` | deployment runbook (`PROMPTS.md` §۱ maps runbooks to Sonnet 5 / high) |
+| ۱۵ | `impl-build` | destructive, irreversible-adjacent work on a live production host behind a caching CDN. Same agent as card ۱ and for the same reason — and it reuses card ۱'s script, so the same class of worker that wrote it |
 
 ## Waves — what is parallel, and why the next one waits
 
@@ -62,6 +64,7 @@ Every card's paths are exclusive. A path appears in exactly one row.
 | **۴** | ۴ · ۵ | 🔴 **both need phase-0 card ۵ (app skeleton) committed** — `apps/smart-org/` does not exist today. Card ۴ also needs card ۲'s tables, card ۵ needs card ۲'s brand-values column |
 | **۵** | ۶ | needs card ۴ (host resolver) and card ۵ (brand wrapper). Also creates the five i18n namespace stubs the next wave fills |
 | **۶** | ۷ · ۸ · ۹ · ۱۰ · ۱۱ | all five need card ۶'s `(showcase)/layout.tsx` and its i18n namespace stubs to exist. Their own paths are disjoint, so they go out in one parallel turn |
+| **۲** | ۱۵ | 🔴 **gated on card ۱ succeeding, not merely finishing.** Needs `urls.txt` at 239 lines, `ORIGIN-VERIFIED`, and the `wp export` proven to contain page bodies — the export is the only thing making the deletion reversible. If card ۱ ends in `BLOCKED.md`, card ۱۵ cannot start at all and the access problem goes to Saeed. Shares no path with any other card, so it is otherwise parallel to everything |
 | **۷** | ۱۲ · ۱۳ | card ۱۲ takes ownership of `(showcase)/layout.tsx` from card ۶. Card ۱۳ documents a cutover that can only be described once ۶–۱۱ are real |
 
 **Only one ownership transfer, and it has one owner at a time:** `apps/smart-org/app/(showcase)/layout.tsx` is created by card ۶ and transfers to card ۱۲ **after card ۶ commits**. Same pattern phase-0 `PACK.md` uses for `sidebar-header.tsx` (card ۵ → ۶). If card ۱۲ starts first: stop.

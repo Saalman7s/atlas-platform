@@ -18,6 +18,10 @@
 
 ## قوانین مهم
 
+### ⚠️ نام‌های پایگاه‌داده dev را از `docker/postgres/init-databases.sh` تأیید کنید، نه از حافظه
+
+هر app ممکن است چندین کلید database داشته باشد درون `.env.development` که به پایگاه‌دادهٔ **مختلف** اشاره کنند. مثال واقعی: `AI_PRINT_DATABASE_URL` و `AIP_DATABASE_URL` دو پایگاه‌دادهٔ جداگانه را نشان می‌دهند (ترتیب تأریخی: `ai_print_db` رهاشده با ۵ migration، `aip_db` فعلی با ۹ migration و دادهٔ `Tenant` زنده). اگر کانفیگ اشتباه باشد و کسی دستور مستندِ `pnpm --filter @atlas/database db:migrate:ai-print` را اجرا کند، خاموش روی پایگاه‌دادهٔ اشتباه migration می‌زند و فکر می‌کند کارش انجام شده است — ولی schema واقعی بی‌تغییر می‌ماند. **نام‌های database باید همیشه از `docker/postgres/init-databases.sh` مقابل‌سنجی شوند، نه از memory یا سند قدیمی.**
+
 ### ❌ هرگز از `prisma db push` در production استفاده نکنید
 - `db push` فقط برای development است
 - در production باید از `prisma migrate deploy` استفاده شود
