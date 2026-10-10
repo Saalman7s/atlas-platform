@@ -48,7 +48,7 @@ Three stages Saeed asked for: base on this machine = W1-W4, full dev test = 09, 
 | [05](./cards/05.md) deny-by-default middleware | `apps/aatilis-panel/middleware.ts`, `lib/surface.ts`, `scripts/dev/check-surfaces.sh` | impl-build | ⬜ | |
 | [06](./cards/06.md) host-aware sitemap and robots | `apps/aatilis-panel/app/sitemap.ts`, `app/robots.ts` | impl-feature | ⬜ | |
 | [07](./cards/07.md) one account-creation path | `apps/aatilis-panel/lib/create-account.ts`, `app/api/auth/signup/route.ts`, `app/api/auth/register/route.ts`, `scripts/backfill-basic-subscriptions.sql` | impl-build | ⬜ | |
-| [08](./cards/08.md) retire infra touchpoints | `docker-compose.dev.yml`, `docker-compose.prod.yml`, `docker-compose.etebar-onprem.yml`, `docker/docker-bake.hcl`, `scripts/deploy/{turbo-build,deploy,deploy-onprem-remote}.sh`, `.claude/launch.json` | impl-build | ⬜ | |
+| [08](./cards/08.md) retire infra touchpoints | `docker-compose.dev.yml`, `docker-compose.prod.yml`, `docker-compose.etebar-onprem.yml`, `docker/docker-bake.hcl`, `scripts/deploy/{turbo-build,deploy,deploy-onprem-remote}.sh`, `.claude/launch.json` | impl-build | ✅ | `69eb9022` |
 | [09](./cards/09.md) dev verification | none (read-only) | impl-verify | ⬜ | |
 | [10](./cards/10.md) delete the old app | `apps/onboarding-uzify/**`, `pnpm-lock.yaml`, `package.json` | impl-build | ⬜ | |
 | [11](./cards/11.md) move the docs | `docs/onboarding-uzify/**`, `docs/aatilis-panel/uzify/**`, link fixes in the files listed in the card | impl-feature | ⬜ | |
