@@ -177,7 +177,7 @@ case "$SERVICE" in
     MIN_DISK_GB=12 ;;
   payroll)
     # مقصد سوم: `cloud-server` — نه تعاونی، نه pve1. اپ‌های aatilis (payroll،
-    # ai-print، aatilis-panel، onboarding-uzify) و کل استک shaback آن‌جا زنده‌اند.
+    # ai-print، aatilis-panel) و کل استک shaback آن‌جا زنده‌اند.
     #
     # چرا این پروفایل اضافه شد: مسیر عادی payroll همچنان build روی لپ‌تاپ و push به
     # `registry.aatilis.ir` است. وقتی آپلود به رجیستری کند می‌شود، این مسیر موازی
@@ -208,8 +208,8 @@ case "$SERVICE" in
     SYNC_EXCLUDES="docker-compose.prod.yml"
     # 🔴 این باکس فقط مال atlas نیست: کل استک shaback (chatwoot، celery، دیتابیس
     # جدا) هم رویش زنده است. build نباید هیچ‌کدام را ری‌استارت کند.
-    PEER_CONTAINERS="atlas-ai-print-prod atlas-ai-print-api-prod atlas-aatilis-panel-prod atlas-onboarding-uzify-prod atlas-postgres-prod atlas-redis-prod atlas-minio-prod shaback-web-prod shaback-api-prod shaback-db-prod shaback-chatwoot-app-prod"
-    PS_FILTER="payroll|ai-print|aatilis-panel|onboarding-uzify"
+    PEER_CONTAINERS="atlas-ai-print-prod atlas-ai-print-api-prod atlas-aatilis-panel-prod atlas-postgres-prod atlas-redis-prod atlas-minio-prod shaback-web-prod shaback-api-prod shaback-db-prod shaback-chatwoot-app-prod"
+    PS_FILTER="payroll|ai-print|aatilis-panel"
     # دیسک تنگ‌ترین منبع این باکس است: ۱۵۶ گیگ کل، ~۳۳ گیگ آزاد (۷۹٪ پر). پر شدنش
     # یعنی خوابیدن shaback و بقیه — پس سخت‌گیرتر از پیش‌فرض.
     MIN_DISK_GB="${ATLAS_ONPREM_MIN_DISK_GB:-22}"

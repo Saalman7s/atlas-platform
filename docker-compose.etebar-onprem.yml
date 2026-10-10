@@ -5,7 +5,7 @@ name: atlas-prod
 #
 # نسخه‌ی کوچک‌شده‌ی docker-compose.prod.yml — فقط etebar + زیرساخت مستقیمش
 # (db, redis, minio). سرویس‌های اپ‌های دیگر (payroll, mizban, ai-print,
-# aatilis-panel, onboarding-uzify) عمداً این‌جا نیستند: این سرور هرگز میزبان
+# aatilis-panel) عمداً این‌جا نیستند: این سرور هرگز میزبان
 # آن‌ها نبوده و نباید باشد — نبودن سرویس یعنی نبودن ارجاع به env varهای آن
 # اپ‌ها، پس دیگر warning «variable is not set» برای متغیرهای بی‌ربط دیده
 # نمی‌شود، و اگر یک متغیر واقعاً لازمِ etebar گم باشد همچنان warning می‌بینی
