@@ -122,6 +122,11 @@ Query result (schema `aatilis_db`):
  cms16j42y00010pnxot5ct2ea | aatilis.ir      |        | aatilis-ir | ACTIVE
 ```
 
+**Manager note (AAT-M1) — `domain` is empty, and that is meaningful.** `SMO-M2` spotted this in the row above and it is a panel-side fact, not a showcase one. The schema describes the column as `// دامنه واقعی پس از migration (مثلاً "aatilis.ir")`, so in the panel's own vocabulary this site is **not** post-migration: the panel knows `aatilis.ir` as an aaPanel site but has registered no real domain for it. Two consequences, both ours:
+
+1. Any panel logic that gates on `domain` (display, SSL issuance, the migration step) skips this row — which is how "the panel does not serve the root" and "the panel knows the root" are both true at once.
+2. When the root actually moves, "should `domain` be filled in?" is a **decision, not a detail**. If it is filled, the `@unique` constraint means no other site can ever claim `aatilis.ir` — probably what we want, but it should be deliberate rather than a side effect.
+
 **Note:** This is dev data only. It indicates that `aatilis.ir` is registered as a site in the dev database with the subdomain `aatilis-ir` and status `ACTIVE`. This is not a statement about production — check production separately before any changes to the `aatilis.ir` root. See PACK.md §2 about the unique constraint on `Site.domain` and `Site.aaPanelSiteName`.
 
 ## Saeed-run before any production step
