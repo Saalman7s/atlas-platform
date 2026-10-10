@@ -5,6 +5,7 @@ import { ThemeProvider } from '@atlas/ui';
 
 import { SiteFooter } from './components/site-footer';
 import { SiteHeader } from './components/site-header';
+import { SITE_DESCRIPTION, SITE_TITLE } from './site-metadata';
 
 // Public marketing surface. This is a NESTED layout: <html>/<body> and the Vazirmatn
 // font come from the panel root (app/layout.tsx). Nothing under app/(public) may
@@ -26,9 +27,6 @@ function resolveSiteUrl(): string {
 }
 
 const SITE_URL = resolveSiteUrl();
-const SITE_TITLE = 'یوزیفای - ساخت سایت با هوش مصنوعی';
-const SITE_DESCRIPTION =
-  'ساخت و میزبانی سایت با هوش مصنوعی — وردپرس، کدنویسی اختصاصی، یا انتقال سایت فعلی شما.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
