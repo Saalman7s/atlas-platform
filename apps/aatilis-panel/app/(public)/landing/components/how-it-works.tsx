@@ -1,16 +1,13 @@
 // Source: apps/onboarding-uzify/components/how-it-works.tsx
-const STEPS = [
-  'ثبت‌نام می‌کنید و کسب‌وکارتان را معرفی می‌کنید.',
-  'سایت وردپرسی واقعی‌تان روی یک زیردامنه‌ی موقت ساخته می‌شود.',
-  'در پنل مدیریت، محتوا/طراحی را بررسی و تایید می‌کنید.',
-  'هر وقت آماده بودید، دامنه‌ی خودتان را وصل می‌کنید.',
-];
+import { t, tCount } from '@/lib/i18n/server-t';
+
+const STEPS = Array.from({ length: tCount('landing.how.steps') }, (_, i) => t(`landing.how.steps.${i}`));
 
 export function HowItWorks() {
   return (
     <section className="mx-auto w-full max-w-2xl px-6 py-16">
       <h2 className="mb-10 text-center text-2xl font-bold text-foreground sm:text-3xl">
-        چطور کار می‌کند
+        {t('landing.how.title')}
       </h2>
       <ol className="relative flex flex-col gap-8">
         <div

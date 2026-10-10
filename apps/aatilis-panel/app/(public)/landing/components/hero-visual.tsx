@@ -1,5 +1,6 @@
 // Source: apps/onboarding-uzify/components/hero-visual.tsx
 import { Sparkles } from 'lucide-react';
+import { t } from '@/lib/i18n/server-t';
 
 export function HeroVisual() {
   return (
@@ -15,7 +16,7 @@ export function HeroVisual() {
           <span className="size-2.5 rounded-full bg-zinc-300 dark:bg-zinc-700" />
           <span className="size-2.5 rounded-full bg-zinc-300 dark:bg-zinc-700" />
           <div className="ms-3 flex h-6 flex-1 items-center rounded-md bg-background px-3 text-[11px] text-muted-foreground ltr:text-left">
-            کسب‌وکار-من.uzify.ir
+            {t('landing.hero.visual.url')}
           </div>
         </div>
 
@@ -55,7 +56,7 @@ export function HeroVisual() {
 
       <div className="absolute -top-4 -right-4 flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground shadow-md">
         <Sparkles className="size-3.5 text-primary" />
-        در حال ساخت با هوش مصنوعی
+        {t('landing.hero.visual.badge')}
         <span className="relative flex size-1.5">
           <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/60" />
           <span className="relative inline-flex size-1.5 rounded-full bg-primary" />

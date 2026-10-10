@@ -2,6 +2,7 @@
 import { ArrowLeftRight, Code2, Globe, type LucideIcon } from 'lucide-react';
 import { Badge, Card, CardContent } from '@atlas/ui';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n/server-t';
 
 type Path = {
   icon: LucideIcon;
@@ -10,37 +11,27 @@ type Path = {
   status: 'active' | 'soon';
 };
 
-const PATHS: Path[] = [
-  {
-    icon: Globe,
-    title: 'وردپرس',
-    description:
-      'بگویید کسب‌وکارتان چیست؛ سایت وردپرسی واقعی‌تان روی زیرساخت آماده‌ی ما نصب می‌شود.',
-    status: 'active',
-  },
-  {
-    icon: Code2,
-    title: 'کدنویسی اختصاصی',
-    description: 'میزبانی پروژه‌ی خودتان (هر استکی) روی زیرساخت ما.',
-    status: 'soon',
-  },
-  {
-    icon: ArrowLeftRight,
-    title: 'انتقال سایت فعلی',
-    description: 'سایت‌تان جای دیگری است؟ بدون دردسر به یوزیفای منتقلش می‌کنیم.',
-    status: 'soon',
-  },
+const PATH_META: { icon: LucideIcon; status: Path['status'] }[] = [
+  { icon: Globe, status: 'active' },
+  { icon: Code2, status: 'soon' },
+  { icon: ArrowLeftRight, status: 'soon' },
 ];
+
+const PATHS: Path[] = PATH_META.map((meta, i) => ({
+  ...meta,
+  title: t(`landing.paths.items.${i}.title`),
+  description: t(`landing.paths.items.${i}.description`),
+}));
 
 export function PathCards() {
   return (
     <section className="mx-auto w-full max-w-6xl px-6 py-16">
       <div className="mb-10 flex flex-col items-center gap-2 text-center">
         <h2 className="text-2xl font-bold text-foreground sm:text-3xl">
-          هر مسیری که می‌خواهید
+          {t('landing.paths.title')}
         </h2>
         <p className="max-w-md text-sm text-muted-foreground">
-          هرجایی که هستید، یوزیفای راهی برای شروع دارد.
+          {t('landing.paths.subtitle')}
         </p>
       </div>
 
@@ -69,7 +60,7 @@ export function PathCards() {
                   variant={path.status === 'active' ? 'primary' : 'secondary'}
                   appearance="light"
                 >
-                  {path.status === 'active' ? 'در دسترس' : 'به‌زودی'}
+                  {path.status === 'active' ? t('landing.paths.statusActive') : t('landing.paths.statusSoon')}
                 </Badge>
               </div>
               <div className="flex flex-col gap-1.5">
