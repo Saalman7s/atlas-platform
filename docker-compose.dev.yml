@@ -712,6 +712,11 @@ services:
       PRISMA_SCHEMA_ENGINE_BINARY: "/app/.prisma-engines/schema-engine-debian-openssl-3.0.x"
       PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING: "1"
       CHECKPOINT_DISABLE: "1"
+      # Surface split (consolidation pack, card 08): the marketing host is served by
+      # this same app. Host header only; unknown hosts are the panel.
+      PUBLIC_HOSTS: "uzify.ir,uzify.localhost"
+      PANEL_ORIGIN: "http://localhost:3005"
+      PUBLIC_SITE_URL: "http://uzify.localhost:3005"
     volumes:
       - ./apps:/app/apps:delegated
       - ./packages:/app/packages:delegated
@@ -737,34 +742,6 @@ services:
       - atlas-dev-network
     extra_hosts:
       - "host.docker.internal:host-gateway"
-
-  onboarding-uzify:
-    build:
-      context: .
-      dockerfile: docker/dev/Dockerfile
-      args:
-        APP_NAME: onboarding-uzify
-    container_name: atlas-onboarding-uzify-dev
-    restart: unless-stopped
-    user: "1000:1000"
-    environment:
-      NODE_ENV: development
-      NEXT_TELEMETRY_DISABLED: "1"
-    volumes:
-      - ./apps:/app/apps:delegated
-      - ./packages:/app/packages:delegated
-      - ./node_modules:/app/node_modules
-      - ./package.json:/app/package.json:ro
-      - ./pnpm-lock.yaml:/app/pnpm-lock.yaml:ro
-      - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
-      - ./docker/.npmrc:/app/.npmrc:ro
-    ports:
-      - '3008:3000'
-    depends_on:
-      core:
-        condition: service_healthy
-    networks:
-      - atlas-dev-network
 
   shaback:
     build:

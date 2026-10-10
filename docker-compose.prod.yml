@@ -393,45 +393,16 @@ services:
       WOO_WEBHOOK_SECRET: "${WOO_WEBHOOK_SECRET}"
       ARCAPTCHA_SITE_KEY: "${ARCAPTCHA_SITE_KEY}"
       PHPMYADMIN_URL: "${PHPMYADMIN_URL}"
-      # allowlist اضافه برای CORS در middleware.ts (comma-separated) — https://uzify.ir
-      # همیشه مجازه (هاردکد در کد)؛ این فقط برای origin های اضافه (مثل dev محلی onboarding-uzify)
-      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-}"
+      # Surface split: marketing host (PUBLIC_HOSTS) and panel host served by this one app.
+      # Host header only; any host not listed in PUBLIC_HOSTS is the panel.
+      PUBLIC_HOSTS: "${PUBLIC_HOSTS:-uzify.ir,www.uzify.ir}"
+      PANEL_ORIGIN: "${PANEL_ORIGIN:-https://panel.uzify.ir}"
+      PUBLIC_SITE_URL: "${PUBLIC_SITE_URL:-https://uzify.ir}"
     depends_on:
       db:
         condition: service_healthy
       minio:
         condition: service_healthy
-    networks:
-      - atlas-prod-network
-    healthcheck:
-      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/api/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))\""]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-  onboarding-uzify:
-    build:
-      context: .
-      dockerfile: docker/prod/Dockerfile.static
-      network: host
-      args:
-        APP_NAME: onboarding-uzify
-    container_name: atlas-onboarding-uzify-prod
-    init: true
-    image: registry.aatilis.ir/atlas/onboarding-uzify:${IMAGE_TAG:-latest}
-    profiles: ["onboarding-uzify"]
-    restart: always
-    ports:
-      - "127.0.0.1:3017:3000"
-    environment:
-      NODE_ENV: production
-      APP_NAME: onboarding-uzify
     networks:
       - atlas-prod-network
     healthcheck:

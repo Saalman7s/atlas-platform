@@ -27,7 +27,7 @@ echo "Push     : ${PUSH_FLAG:-no}"
 echo ""
 
 # Validate service
-VALID_SERVICES=("etebar" "payroll" "ai-print" "ai-print-api" "mizban" "aatilis-panel" "onboarding-uzify" "kalapix" "kalapix-api" "kalapix-worker" "all")
+VALID_SERVICES=("etebar" "payroll" "ai-print" "ai-print-api" "mizban" "aatilis-panel" "kalapix" "kalapix-api" "kalapix-worker" "all")
 if [[ ! " ${VALID_SERVICES[@]} " =~ " ${SERVICE} " ]]; then
   echo "❌ Invalid service: $SERVICE"
   echo "Valid options: ${VALID_SERVICES[*]}"
@@ -78,7 +78,7 @@ echo "✅ Build complete!"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo "Images tagged:"
 if [ "$SERVICE" = "all" ]; then
-  for svc in etebar payroll ai-print ai-print-api mizban aatilis-panel onboarding-uzify kalapix kalapix-api kalapix-worker; do
+  for svc in etebar payroll ai-print ai-print-api mizban aatilis-panel kalapix kalapix-api kalapix-worker; do
     echo "  - $REGISTRY/$svc:$TAG"
     echo "  - $REGISTRY/$svc:latest"
   done

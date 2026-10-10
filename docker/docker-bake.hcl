@@ -52,7 +52,7 @@ variable "NEXT_PUBLIC_PANEL_BASE_DOMAIN" {
 
 # Build all services by default
 group "default" {
-  targets = ["etebar", "payroll", "ai-print", "ai-print-api", "mizban", "aatilis-panel", "onboarding-uzify", "kalapix", "kalapix-api", "kalapix-worker"]
+  targets = ["etebar", "payroll", "ai-print", "ai-print-api", "mizban", "aatilis-panel", "kalapix", "kalapix-api", "kalapix-worker"]
 }
 
 # Common configuration for all targets
@@ -185,22 +185,6 @@ target "aatilis-panel" {
   }
   cache-from = ["type=local,src=.buildcache/aatilis-panel"]
   cache-to   = ["type=local,dest=.buildcache/aatilis-panel,mode=min"]
-}
-
-# Onboarding Uzify — lightweight marketing/signup Next.js app, no database
-# (see docker/prod/Dockerfile.static for why it has its own Dockerfile).
-target "onboarding-uzify" {
-  inherits   = ["common"]
-  dockerfile = "docker/prod/Dockerfile.static"
-  tags = [
-    "${REGISTRY}/onboarding-uzify:${TAG}",
-    "${REGISTRY}/onboarding-uzify:latest"
-  ]
-  args = {
-    APP_NAME = "onboarding-uzify"
-  }
-  cache-from = ["type=local,src=.buildcache/onboarding-uzify"]
-  cache-to   = ["type=local,dest=.buildcache/onboarding-uzify,mode=min"]
 }
 
 # KalaPix Next.js frontend
