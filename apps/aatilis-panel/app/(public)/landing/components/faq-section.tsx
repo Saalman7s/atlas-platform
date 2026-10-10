@@ -5,27 +5,18 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@atlas/ui';
+import { t, tCount } from '@/lib/i18n/server-t';
 
-const FAQS = [
-  {
-    q: 'سایتم مال خودمه یا قفل یوزیفای؟',
-    a: 'سایت شما یک نصب واقعی وردپرس است. فایل‌ها و دیتابیس در اختیار شما هستند و هر وقت خواستید می‌توانید آن‌ها را بردارید یا به میزبان دیگری منتقل کنید.',
-  },
-  {
-    q: 'می‌تونم بعداً دامنه‌ی خودمو وصل کنم؟',
-    a: 'بله. سایت شما ابتدا روی یک زیردامنه‌ی موقت بالا می‌آید تا طراحی و محتوا را بررسی و تایید کنید؛ هر وقت آماده بودید، دامنه‌ی خودتان را وصل می‌کنید.',
-  },
-  {
-    q: 'پشتیبان‌گیری چطوره؟',
-    a: 'بکاپ‌گیری از فایل و دیتابیس سایت‌تان به‌صورت واقعی از داخل پنل در دسترس است، و می‌توانید هر وقت لازم شد بازگردانی کنید.',
-  },
-];
+const FAQS = Array.from({ length: tCount('landing.faq.items') }, (_, i) => ({
+  q: t(`landing.faq.items.${i}.q`),
+  a: t(`landing.faq.items.${i}.a`),
+}));
 
 export function FaqSection() {
   return (
     <section id="faq" className="mx-auto w-full max-w-2xl scroll-mt-20 px-6 py-16">
       <h2 className="mb-8 text-center text-2xl font-bold text-foreground sm:text-3xl">
-        سوالات پرتکرار
+        {t('landing.faq.title')}
       </h2>
       <Accordion type="single" collapsible className="rounded-xl border border-border bg-card px-2">
         {FAQS.map((item, i) => (

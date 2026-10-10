@@ -1,6 +1,7 @@
 // Source: apps/onboarding-uzify/components/site-header.tsx
 import Image from 'next/image';
 import Link from 'next/link';
+import { t } from '@/lib/i18n/server-t';
 
 export function SiteHeader() {
   return (
@@ -14,13 +15,13 @@ export function SiteHeader() {
             height={28}
             className="size-7 rounded-md"
           />
-          <span className="text-base font-bold text-foreground">یوزیفای</span>
+          <span className="text-base font-bold text-foreground">{t('landing.brand')}</span>
         </Link>
         <a
           href="#faq"
           className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
-          سوالات پرتکرار
+          {t('landing.header.faqLink')}
         </a>
       </div>
     </header>

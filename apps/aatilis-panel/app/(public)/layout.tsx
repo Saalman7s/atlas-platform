@@ -5,7 +5,7 @@ import { ThemeProvider } from '@atlas/ui';
 
 import { SiteFooter } from './components/site-footer';
 import { SiteHeader } from './components/site-header';
-import { SITE_DESCRIPTION, SITE_TITLE } from './site-metadata';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from './site-metadata';
 
 // Public marketing surface. This is a NESTED layout: <html>/<body> and the Vazirmatn
 // font come from the panel root (app/layout.tsx). Nothing under app/(public) may
@@ -31,7 +31,7 @@ const SITE_URL = resolveSiteUrl();
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    template: '%s | یوزیفای',
+    template: `%s | ${SITE_NAME}`,
     default: SITE_TITLE,
   },
   description: SITE_DESCRIPTION,
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'fa_IR',
     url: SITE_URL,
-    siteName: 'یوزیفای',
+    siteName: SITE_NAME,
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
   },
