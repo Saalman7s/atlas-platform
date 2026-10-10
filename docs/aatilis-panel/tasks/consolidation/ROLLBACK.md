@@ -147,10 +147,30 @@ docker image ls registry.aatilis.ir/atlas/onboarding-uzify
 
 ### aaPanel proxy targets (check today's routing)
 
+Runnable commands (the previous version of this section was comments, which nobody can run — AAT-M1):
+
 ```bash
-# Check which port aaPanel proxies uzify.ir to (currently 3016 or 3017?)
-# Check which port aaPanel proxies panel.uzify.ir to
+# ON THE PRODUCTION SERVER. Read the vhost proxy target for each host:
+grep -rn 'proxy_pass' /www/server/panel/vhost/nginx/uzify.ir.conf \
+                      /www/server/panel/vhost/nginx/panel.uzify.ir.conf 2>/dev/null
+# OpenLiteSpeed instead of nginx:
+grep -rn '3016\|3017' /usr/local/lsws/conf/vhosts/ 2>/dev/null
+
+# Which backend is actually alive, asked from the server itself (loopback only):
+curl -sS -o /dev/null -w 'the panel on 3016 -> %{http_code}\n' http://127.0.0.1:3016/api/health
+curl -sS -o /dev/null -w 'uzify on 3017    -> %{http_code}\n' http://127.0.0.1:3017/api/health
 ```
+
+Write the two answers down here before card 14 runs:
+
+| host | proxied to port (today) | filled in by |
+|---|---|---|
+| `uzify.ir` | _unknown — 3016 or 3017, see below_ | |
+| `panel.uzify.ir` | _expected 3016_ | |
+
+⚠️ **Ask the origin, never the edge.** ArvanCloud fronts both hosts, so `curl https://uzify.ir/` from anywhere outside answers from the Arvan edge and tells you nothing about which container is behind it (pitfall ت۲۴). Only the loopback `curl` on the server settles it.
+
+⚠️ **This is a genuinely open question, not a formality.** `docs/aatilis-panel/uzify/tasks/TASKS.md` (UZ-02) says the retarget of `uzify.ir` from 3016 to 3017 was **deliberately deferred** and its checkbox is still unticked, while UZ-04's status line says the app is live on `uzify.ir`. The two disagree and the repo cannot settle it. If `uzify.ir` is still on 3016 (the stopgap serving the panel), then the public marketing site was never actually live and the consolidation is simpler than the pack assumes.
 
 **Purpose:** Verify that the proxy targets match the port assignments in the consolidation runbook before switching traffic. The consolidation moves `onboarding-uzify` from port 3017 to run within `aatilis-panel` on port 3005, but aaPanel's proxy rules must be updated in lockstep or users see broken routing.
 
