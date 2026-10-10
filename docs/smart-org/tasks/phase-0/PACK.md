@@ -32,10 +32,10 @@
 | ۷ | `apps/smart-org/lib/authz/**` | C | `impl-build` | ۴ | ⬜ | |
 | ۸ | `apps/smart-org/app/dashboard/leads/**` · `apps/smart-org/app/api/leads/**` | C | `impl-feature` | ۴ | ⬜ | |
 | ۹ | `packages/core/database/prisma/ai-print/**` | E | `impl-build` | ۲ | ✅ | `05977816` |
-| ۱۰ | `services/ai-print-api/src/metering/**` · `services/ai-print-api/src/ai/**` · `services/ai-print-api/src/app.module.ts` | E⁺ | `impl-build` | ۳ | ⬜ | |
+| ۱۰ | `services/ai-print-api/src/metering/**` · `services/ai-print-api/src/ai/**` · `services/ai-print-api/src/app.module.ts` | E⁺ | `impl-build` | ۳ | ↪ منتقل شد به [`tasks/chat`](../chat/PACK.md) کارت ۴ (`SMO-M4`، تصمیم چ‌ت۱) | |
 | ۱۱ | `docker-compose.smart-org-onprem.yml` · `docker/docker-bake.hcl` · `docker-compose.prod.yml` · `scripts/deploy/install-smart-org.sh` · `docs/smart-org/deployment/**` | — | `impl-build` | ۴ | ⬜ | |
 | ۱۲ | `AGENTS.md` (ریشه، فقط بند Sanity check) · `pnpm-lock.yaml` (فقط ردیف `@atlas/auth` برای `aatilis-panel`) | — | `impl-chore` | هر وقت | ⬜ | |
-| ۱۳ | `.env.development` (فقط خط ۱۲) · `docs/core/DATABASE_MIGRATIONS.md` (یک بند) | — | `impl-chore` | **فوری** | ⬜ | |
+| ۱۳ | `.env.development` (فقط خط ۱۲) · `docs/core/DATABASE_MIGRATIONS.md` (یک بند) | — | `impl-chore` | **فوری** | ↪ منتقل شد به [`tasks/chat`](../chat/PACK.md) کارت ۱ (`SMO-M4`) | |
 
 **موج‌ها — چه چیزی موازی است و چه چیزی نیست.** کارت‌های هم‌موج مسیر مشترک ندارند و در یک نوبت موازی واگذار می‌شوند:
 
