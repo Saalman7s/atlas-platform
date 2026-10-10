@@ -44,7 +44,7 @@ Three stages Saeed asked for: base on this machine = W1-W4, full dev test = 09, 
 |---|---|---|---|---|
 | [01](./cards/01.md) rollback point | `docs/aatilis-panel/tasks/consolidation/ROLLBACK.md` | impl-chore | ✅ | tag `pre-uzify-consolidation` @ `3512b961` |
 | [02](./cards/02.md) split root providers | `apps/aatilis-panel/app/layout.tsx`, `providers/panel-providers.tsx`, `app/(auth)/layout.tsx`, `app/(protected)/layout.tsx`, `app/(protected)/protected-shell.tsx` | impl-build | ✅ | `9e8ae0d8` |
-| [03](./cards/03.md) port landing to `(public)` | `apps/aatilis-panel/app/(public)/**`, `public/media/uzify/**` | impl-build | ⬜ | |
+| [03](./cards/03.md) port landing to `(public)` | `apps/aatilis-panel/app/(public)/**`, `public/media/uzify/**` | impl-build | ✅ | `ace111cd` + `65bf0c4c` |
 | [04](./cards/04.md) landing text to i18n catalog | `apps/aatilis-panel/app/(public)/**`, `i18n/messages/fa.json`, `lib/i18n/server-t.ts` | impl-feature | ⬜ | |
 | [05](./cards/05.md) deny-by-default middleware | `apps/aatilis-panel/middleware.ts`, `lib/surface.ts`, `scripts/dev/check-surfaces.sh` | impl-build | ⬜ | |
 | [06](./cards/06.md) host-aware sitemap and robots | `apps/aatilis-panel/app/sitemap.ts`, `app/robots.ts` | impl-feature | ⬜ | |
