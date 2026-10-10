@@ -1,0 +1,11 @@
+{
+  "name": "@atlas/claude-runner",
+  "version": "0.0.1",
+  "description": "Route 1 of the ai-hub gateway (CHAT_GATEWAY_PLAN.md §1): spawns Claude Code, streams stream-json back, concurrency 1, shared-secret auth. Dev-LXC only, Saeed-only.",
+  "private": true,
+  "license": "UNLICENSED",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

@@ -1,0 +1,56 @@
+# claude-runner
+
+Route 1 of the ai-hub gateway (`docs/smart-org/features/CHAT_GATEWAY_PLAN.md` §۱,
+decision چ‌ت۳). A ~200-line `node:http` + `node:child_process` service that spawns
+`claude -p <prompt> --output-format stream-json --verbose [--resume <sessionId>]`
+and streams its stdout lines back as-is. No database, no Prisma, no Redis — the
+in-flight slot is one boolean in memory.
+
+**This card ends at "runs locally" on this LXC (`dev`).** No systemd unit, no
+firewall rule, no WireGuard config here — that is the «مدیر — سرور دفتر» session's
+job (card 7 of this pack writes the handoff doc). This README is step zero for
+that session: the four env vars, the port, and the decisions it still has to make.
+
+## Env vars
+
+| var | required | default | meaning |
+|---|---|---|---|
+| `CLAUDE_RUNNER_BIN` | yes, no default | — | Path to an executable `claude` binary. `claude` is **not** on `PATH` on this machine; the only binary today is the Desktop-bundled one, and its path changes with every Desktop update (`~/.config/Claude/claude-code/<version>/<hash>/claude`). The service refuses to start — not "starts and fails on first request" — if this is unset or not executable. Never hard-code a path here or glob the version directory; that silently breaks on the next update. |
+| `CLAUDE_RUNNER_TOKEN` | yes, no default | — | Shared secret. The gateway (and only the gateway) sends `Authorization: Bearer <token>`; compared with `crypto.timingSafeEqual`. No token or a wrong one → `401` with no body detail. There is no other auth mode and no user identity in this service — the "route 1 is Saeed-only" rule lives in the gateway (pack card 3), which checks the caller's `subjectRef` against `AI_HUB_OWNER_SUBJECT`. |
+| `CLAUDE_RUNNER_HOST` | no | `127.0.0.1` | Bind address. **The safe default is deliberate** — route 1 is dev-LXC-only by design (plan §۱, layer ۳ of three: "the runner only listens on the office LAN/WireGuard"). Widening this to the office LAN/WireGuard is the deploying session's decision, not this card's. |
+| `CLAUDE_RUNNER_PORT` | no | `4030` | Not in the original spec (which only names the port, not an env var for it) — added so a second, test-only instance can bind elsewhere (e.g. `4031`) without moving the documented default. Verified free on this machine as of 1405/07/18: not in `docker-compose.dev.yml`, nothing listening, no mention in the repo. |
+
+`cwd`, the tool allow-list and `--permission-mode` are **not** env vars — they come
+from `config.js` in this directory, with a deliberately minimal default (this
+service's own directory, Claude Code's own most conservative `permissionMode`,
+no `--allowedTools`). Open question ۳ in the pack ("route 1's tool allow-list,
+`cwd` and `--permission-mode`") is unanswered; `config.js` has the full reasoning
+and is the file to edit once Saeed answers it — `server.js` should not need to
+change.
+
+## Three things the deploying session must decide
+
+1. **Bind address.** Stays `127.0.0.1` until someone deliberately widens it to
+   the office LAN/WireGuard interface. That is a one-line env change here, but
+   the decision — and the firewall rule that has to go with it — belongs to the
+   office-server session.
+2. **Autostart.** Nothing in this card starts this service on boot or keeps it
+   running (no systemd unit, no process manager). Whether and how it autostarts
+   on `dev` is the deploying session's call.
+3. **Which account's `~/.claude`.** Two Claude accounts are configured on this
+   machine (`~/.config/Claude` and `~/.config/Claude-redman`). `CLAUDE_RUNNER_BIN`
+   only names the binary; which account's credentials it runs under follows from
+   *how the process is launched* (its `HOME`/config dir), which this service does
+   not control. Card ۱۰ of phase-0 and this plan both assume Saeed's own account
+   — confirm that before wiring this into anything that spends real quota.
+
+## Running it
+
+```bash
+cd services/claude-runner
+CLAUDE_RUNNER_TOKEN=t-dev CLAUDE_RUNNER_BIN="$PWD/__checks__/fake-claude.sh" node server.js
+```
+
+See `__checks__/fake-claude.sh` for the stub used in every test case except the
+one that must hit the real binary (it spends shared subscription quota — see the
+file header in `server.js`).

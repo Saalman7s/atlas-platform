@@ -1,0 +1,251 @@
+#!/usr/bin/env node
+'use strict';
+
+/**
+ * claude-runner — route 1 of the ai-hub gateway (CHAT_GATEWAY_PLAN.md §1).
+ *
+ * Spawns `claude -p <prompt> --output-format stream-json --verbose
+ * [--resume <sessionId>]` and streams its stdout lines back verbatim over
+ * HTTP, so the gateway (and the caller) sees the `result` event's
+ * `session_id` / `total_cost_usd` exactly as the binary emits them.
+ *
+ * This binary shares ONE subscription quota with the manager/worker agent
+ * farm on this machine — on 1405/07/18 three farm workers died with HTTP 429
+ * on that same quota. Concurrency here is therefore 1, enforced (not
+ * advisory): a second in-flight request gets 409 immediately, with no queue
+ * and no second child process. A runner that spawns freely takes the farm
+ * down.
+ *
+ * Auth is a single shared secret (CLAUDE_RUNNER_TOKEN), compared with
+ * crypto.timingSafeEqual. There is no user identity and no second auth mode
+ * here — the "route 1 is Saeed-only" rule is enforced in the gateway (pack
+ * card 3) by comparing the caller's subjectRef against AI_HUB_OWNER_SUBJECT;
+ * duplicating that as a data check in this service would just create a
+ * second place to get it wrong.
+ *
+ * No database, no Prisma, no Redis: the in-flight slot lives in one `busy`
+ * boolean in memory and nothing else.
+ */
+
+const http = require('node:http');
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+const { spawn } = require('node:child_process');
+
+const { loadEnvironmentVariables } = require('./env-loader');
+const config = require('./config');
+
+loadEnvironmentVariables();
+
+function fail(message) {
+  console.error(`[claude-runner] ${message}`);
+  process.exit(1);
+}
+
+// 🔴 `claude` is not on PATH on this machine, and the only binary available
+// (the Desktop-bundled one) moves its path on every Desktop update. Hard-
+// coding a path, or globbing the version directory, would silently break on
+// the next update. The path comes from env, and the service refuses to start
+// — not "start and fail on first request" — when it is missing or not
+// executable.
+const CLAUDE_RUNNER_BIN = process.env.CLAUDE_RUNNER_BIN;
+if (!CLAUDE_RUNNER_BIN) {
+  fail(
+    'CLAUDE_RUNNER_BIN is not set. Point it at an executable `claude` binary ' +
+      '(or, for the plumbing tests, at __checks__/fake-claude.sh) and start again.'
+  );
+}
+try {
+  fs.accessSync(CLAUDE_RUNNER_BIN, fs.constants.X_OK);
+} catch {
+  fail(`CLAUDE_RUNNER_BIN="${CLAUDE_RUNNER_BIN}" does not exist or is not executable.`);
+}
+
+// The shared secret has to exist for the comparison in isAuthorized() to mean
+// anything; refuse to start without one rather than silently rejecting every
+// caller (or, worse, comparing against `undefined`).
+const CLAUDE_RUNNER_TOKEN = process.env.CLAUDE_RUNNER_TOKEN;
+if (!CLAUDE_RUNNER_TOKEN) {
+  fail('CLAUDE_RUNNER_TOKEN is not set. Refusing to start without a shared secret.');
+}
+
+const HOST = process.env.CLAUDE_RUNNER_HOST || '127.0.0.1';
+// Not in the card's env-var list (only HOST is), but the manager needs to run
+// a second, real-binary instance alongside a stub instance on this same
+// machine for the acceptance test, and the card's default (4030) must stay
+// the safe, documented default. CLAUDE_RUNNER_PORT lets a second instance
+// bind elsewhere (e.g. 4031) without touching the default.
+const PORT = Number(process.env.CLAUDE_RUNNER_PORT) || 4030;
+
+let busy = false;
+
+function timingSafeTokenEquals(received, expected) {
+  // Hash both sides to a fixed 32-byte digest first: timingSafeEqual throws
+  // on a length mismatch, and comparing raw strings of different lengths any
+  // other way (e.g. short-circuiting on .length) leaks the token's length
+  // through timing. Hashing first keeps the comparison itself constant-time
+  // regardless of the received token's length.
+  const a = crypto.createHash('sha256').update(String(received), 'utf8').digest();
+  const b = crypto.createHash('sha256').update(String(expected), 'utf8').digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+function isAuthorized(req) {
+  const header = req.headers['authorization'];
+  if (!header || !header.startsWith('Bearer ')) return false;
+  const token = header.slice('Bearer '.length);
+  if (!token) return false;
+  return timingSafeTokenEquals(token, CLAUDE_RUNNER_TOKEN);
+}
+
+function readJsonBody(req, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error('request body too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (chunks.length === 0) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+const server = http.createServer((req, res) => {
+  if (req.method !== 'POST' || req.url !== '/run') {
+    res.writeHead(404);
+    res.end();
+    return;
+  }
+
+  // Auth before anything else, including the concurrency check — an
+  // unauthenticated caller should not be able to learn whether the runner is
+  // currently busy. No body detail on failure, by design (card 6).
+  if (!isAuthorized(req)) {
+    res.writeHead(401);
+    res.end();
+    req.resume(); // drain so the socket doesn't hang on an unread body
+    return;
+  }
+
+  // 🔴 Concurrency 1, enforced, not advisory. Node runs one JS callback at a
+  // time, so this check-then-set has no race window even when two requests
+  // arrive "together": the second request's callback cannot run until this
+  // one returns control to the event loop, by which point `busy` is already
+  // true. No queueing — the second caller gets 409 immediately and no second
+  // child process is ever spawned.
+  if (busy) {
+    res.writeHead(409, { 'content-type': 'text/plain' });
+    res.end('busy: route 1 allows exactly one in-flight run');
+    req.resume();
+    return;
+  }
+  busy = true;
+
+  let released = false;
+  function release() {
+    if (!released) {
+      released = true;
+      busy = false;
+    }
+  }
+
+  readJsonBody(req, 1_000_000)
+    .then((body) => {
+      const prompt = body && typeof body.prompt === 'string' ? body.prompt.trim() : '';
+      if (!prompt) {
+        release();
+        res.writeHead(400, { 'content-type': 'text/plain' });
+        res.end('missing "prompt"');
+        return;
+      }
+      const sessionId =
+        body && typeof body.sessionId === 'string' && body.sessionId ? body.sessionId : null;
+
+      const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose'];
+      if (sessionId) {
+        args.push('--resume', sessionId);
+      }
+      if (config.permissionMode) {
+        args.push('--permission-mode', config.permissionMode);
+      }
+      if (Array.isArray(config.allowedTools) && config.allowedTools.length > 0) {
+        args.push('--allowedTools', config.allowedTools.join(','));
+      }
+
+      let child;
+      try {
+        child = spawn(CLAUDE_RUNNER_BIN, args, {
+          cwd: config.cwd,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+      } catch (err) {
+        release();
+        res.writeHead(502, { 'content-type': 'text/plain' });
+        res.end('failed to spawn CLAUDE_RUNNER_BIN');
+        console.error(`[claude-runner] spawn threw: ${err.message}`);
+        return;
+      }
+
+      res.writeHead(200, { 'content-type': 'application/x-ndjson' });
+
+      // If the caller disconnects mid-stream, kill the child rather than let
+      // it run to completion (and hold the concurrency slot) for a response
+      // nobody will read.
+      const onClientClose = () => {
+        if (!child.killed) child.kill();
+      };
+      req.on('close', onClientClose);
+
+      child.stdout.on('data', (chunk) => {
+        if (!res.writableEnded) res.write(chunk);
+      });
+      child.stderr.on('data', (chunk) => {
+        process.stderr.write(`[claude-runner] child stderr: ${chunk}`);
+      });
+
+      child.on('error', (err) => {
+        console.error(`[claude-runner] child process error: ${err.message}`);
+        release();
+        req.removeListener('close', onClientClose);
+        if (!res.writableEnded) res.end();
+      });
+
+      child.on('close', (code) => {
+        if (code !== 0) {
+          console.error(`[claude-runner] child exited with code ${code}`);
+        }
+        release();
+        req.removeListener('close', onClientClose);
+        if (!res.writableEnded) res.end();
+      });
+    })
+    .catch((err) => {
+      release();
+      res.writeHead(400, { 'content-type': 'text/plain' });
+      res.end('invalid request body');
+      console.error(`[claude-runner] bad request: ${err.message}`);
+    });
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(
+    `[claude-runner] listening on http://${HOST}:${PORT} ` +
+      `(cwd=${config.cwd}, permissionMode=${config.permissionMode}, bin=${CLAUDE_RUNNER_BIN})`
+  );
+});
