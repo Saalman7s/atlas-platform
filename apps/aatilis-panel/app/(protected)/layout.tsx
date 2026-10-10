@@ -1,28 +1,16 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
-import { ScreenLoader } from '@atlas/ui';
-import { MainLayout } from '@/layouts/main/layout';
+import { PanelProviders } from '@/providers/panel-providers';
+import { ProtectedShell } from './protected-shell';
 
 export default function ProtectedLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { data: session, status } = useSession();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (status === 'unauthenticated') {
-      router.push('/signin');
-    }
-  }, [status, router]);
-
-  if (status === 'loading') {
-    return <ScreenLoader />;
-  }
-
-  return session ? <MainLayout>{children}</MainLayout> : null;
+  return (
+    <PanelProviders>
+      <ProtectedShell>{children}</ProtectedShell>
+    </PanelProviders>
+  );
 }
