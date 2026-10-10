@@ -27,7 +27,7 @@
 | ۲ | `packages/core/database/prisma/smart-org/schema.prisma` · `packages/core/database/prisma/smart-org/migrations/**` | A | `impl-build` | ۲ | ✅ | `31be486a` + `885f96f6` |
 | ۳ | `packages/core/database/prisma/smart-org/seed.ts` · `packages/core/database/prisma/smart-org/seed-demo.ts` | A | `impl-feature` | ۳ | ⚠️ کد کامیت شد، تست اجرا نشد | `f73b1971` |
 | ۴ | `packages/core/workspace/**` | D | `impl-build` | ۱ | ✅ | `e18c74c5` |
-| ۵ | `apps/smart-org/**` **به‌جز** `prisma/**`، `lib/authz/**`، `app/dashboard/leads/**`، `app/api/leads/**` · `docker-compose.dev.yml` · `dev:smart-org` در `package.json` ریشه · `.claude/launch.json` | B | `impl-build` | ۳ | ⬜ | |
+| ۵ | `apps/smart-org/**` **به‌جز** `prisma/**`، `lib/authz/**`، `app/dashboard/leads/**`، `app/api/leads/**` · `docker-compose.dev.yml` · `dev:smart-org` در `package.json` ریشه · `.claude/launch.json` | B | `impl-build` | ۳ | 🔵 در جریان (واگذاری `SMO-M3`، ۱۴۰۵/۰۷/۱۸) | |
 | ۶ | `packages/core/ui/components/workspace/**` · خطوط export در `packages/core/ui/index.ts` · `apps/smart-org/components/layouts/sidebar/sidebar-header.tsx` (**تحویل‌گرفته از کارت ۵**) | D | `impl-metronic` | ۴ | ⬜ | |
 | ۷ | `apps/smart-org/lib/authz/**` | C | `impl-build` | ۴ | ⬜ | |
 | ۸ | `apps/smart-org/app/dashboard/leads/**` · `apps/smart-org/app/api/leads/**` | C | `impl-feature` | ۴ | ⬜ | |
