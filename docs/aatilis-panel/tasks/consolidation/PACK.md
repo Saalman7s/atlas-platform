@@ -33,6 +33,7 @@ W5  09  impl-verify       (needs 02-08; stop here if red, nothing below runs)
 W6  10                    (needs 09 green; deletes the old app)
 W7  11 ∥ 12 ∥ 14         (need 10; 14 needs only 09 and may start at W6)
 W8  13                    (last: AGENTS.md; needs 10 and 11)
+W1+ 15                    (added later; needs 07. Independent of 03-06, may run any time after 07)
 ```
 
 Three stages Saeed asked for: base on this machine = W1-W4, full dev test = 09, production = card 14 (written, not executed).
@@ -47,7 +48,8 @@ Three stages Saeed asked for: base on this machine = W1-W4, full dev test = 09, 
 | [04](./cards/04.md) landing text to i18n catalog | `apps/aatilis-panel/app/(public)/**`, `i18n/messages/fa.json`, `lib/i18n/server-t.ts` | impl-feature | ⬜ | |
 | [05](./cards/05.md) deny-by-default middleware | `apps/aatilis-panel/middleware.ts`, `lib/surface.ts`, `scripts/dev/check-surfaces.sh` | impl-build | ⬜ | |
 | [06](./cards/06.md) host-aware sitemap and robots | `apps/aatilis-panel/app/sitemap.ts`, `app/robots.ts` | impl-feature | ⬜ | |
-| [07](./cards/07.md) one account-creation path | `apps/aatilis-panel/lib/create-account.ts`, `app/api/auth/signup/route.ts`, `app/api/auth/register/route.ts`, `scripts/backfill-basic-subscriptions.sql` | impl-build | ⬜ | |
+| [07](./cards/07.md) one account-creation path | `apps/aatilis-panel/lib/create-account.ts`, `app/api/auth/signup/route.ts`, `app/api/auth/register/route.ts`, `apps/aatilis-panel/scripts/backfill-basic-subscriptions.sql` | impl-build | ✅ | `565eacf1` |
+| [15](./cards/15.md) resend must not fake success | `apps/aatilis-panel/lib/create-account.ts`, `app/api/auth/signup/route.ts` | impl-chore | ⬜ | added by manager from card 07's report |
 | [08](./cards/08.md) retire infra touchpoints | `docker-compose.dev.yml`, `docker-compose.prod.yml`, `docker-compose.etebar-onprem.yml`, `docker/docker-bake.hcl`, `scripts/deploy/{turbo-build,deploy,deploy-onprem-remote}.sh`, `.claude/launch.json` | impl-build | ✅ | `69eb9022` |
 | [09](./cards/09.md) dev verification | none (read-only) | impl-verify | ⬜ | |
 | [10](./cards/10.md) delete the old app | `apps/onboarding-uzify/**`, `pnpm-lock.yaml`, `package.json` | impl-build | ⬜ | |
