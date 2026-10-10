@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from '@atlas/ui';
 import { useCreateSite } from '@/hooks/useAPI';
+import { validateSubdomain } from '@/lib/reserved-subdomains';
 
 const WP_LANGUAGES = [
   { value: 'fa_IR', label: 'فارسی' },
@@ -34,15 +35,16 @@ const WP_LANGUAGES = [
   { value: 'tr_TR', label: 'Türkçe' },
 ] as const;
 
+// همان اعتبارسنجی سمت سرور (app/api/sites/route.ts) از همان ماژول — فقط برای
+// بازخورد لحظه‌ای به کاربر. دروازهٔ واقعی همان route است؛ این‌جا نسخهٔ دوم
+// فهرست رزرو نگه داشته نمی‌شود.
 const CreateSiteSchema = z.object({
-  subdomain: z
-    .string()
-    .min(3, 'حداقل ۳ کاراکتر وارد کنید')
-    .max(30, 'حداکثر ۳۰ کاراکتر مجاز است')
-    .regex(
-      /^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]{1,2}$/,
-      'فقط حروف انگلیسی کوچک، اعداد و خط‌تیره مجاز است',
-    ),
+  subdomain: z.string().superRefine((raw, ctx) => {
+    const result = validateSubdomain(raw);
+    if (!result.ok) {
+      ctx.addIssue({ code: 'custom', message: result.message });
+    }
+  }),
   language: z.enum(['fa_IR', 'en_US', 'ar', 'tr_TR']),
 });
 

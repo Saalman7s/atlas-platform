@@ -12,6 +12,7 @@ import {
   provisionWordPressSite,
 } from '@/lib/site-provision';
 import { systemLog } from '@/services/system-log';
+import { validateSubdomain } from '@/lib/reserved-subdomains';
 
 const PANEL_BASE_DOMAIN = process.env.AATILIS_PANEL_BASE_DOMAIN ?? 'aatilis.ir';
 
@@ -22,12 +23,11 @@ export const runtime = 'nodejs';
 const SUPPORTED_WP_LOCALES = ['fa_IR', 'en_US', 'ar', 'tr_TR'] as const;
 
 const CreateSiteSchema = z.object({
-  subdomain: z
-    .string()
-    .min(3, 'حداقل ۳ کاراکتر وارد کنید')
-    .max(30, 'حداکثر ۳۰ کاراکتر مجاز است')
-    .regex(/^[a-z0-9][a-z0-9-]*[a-z0-9]$/, 'فقط حروف انگلیسی کوچک، اعداد و خط‌تیره مجاز است')
-    .transform((v) => v.toLowerCase()),
+  // سیاست زیردامنه (طول، برچسب DNS، punycode، فهرست رزرو) تک‌جا در
+  // lib/reserved-subdomains.ts است و پایین‌تر با validateSubdomain اعمال
+  // می‌شود — عمداً به‌شکل regex دوم اینجا تکرار نشده تا دو فهرست از هم
+  // جدا نیفتند.
+  subdomain: z.string(),
   domain: z.string().optional(),
   wpVersion: z.string().optional().default('6.7'),
   language: z.enum(SUPPORTED_WP_LOCALES).optional().default('fa_IR'),
@@ -119,7 +119,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { subdomain, domain, wpVersion, language } = parseResult.data;
+    const { domain, wpVersion, language } = parseResult.data;
+
+    // دروازهٔ معتبر همین‌جاست (سمت سرور): فرم ساخت سایت همین بررسی را برای
+    // بازخورد لحظه‌ای هم انجام می‌دهد، ولی آن بررسی جایگزین این یکی نیست —
+    // هر کلاینتی می‌تواند مستقیم POST بزند.
+    const subdomainCheck = validateSubdomain(parseResult.data.subdomain);
+    if (!subdomainCheck.ok) {
+      return NextResponse.json({ error: subdomainCheck.message }, { status: 400 });
+    }
+    const subdomain = subdomainCheck.value;
 
     if (!auth.isAdmin) {
       const subscription = await prisma.subscription.findUnique({
