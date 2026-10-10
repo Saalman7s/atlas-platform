@@ -27,7 +27,7 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 
 | # | paths (exclusive) | PLAN §۵ session | agent | wave | status | commit |
 |---|---|---|---|---|---|---|
-| [۱](./cards/01.md) | `.env.development` (**only** the `AI_PRINT_DATABASE_URL` line) · `docs/core/DATABASE_MIGRATIONS.md` (one warning paragraph) | — | `impl-chore` | ۱ | ⬜ | |
+| [۱](./cards/01.md) | `.env.development` (**only** the `AI_PRINT_DATABASE_URL` line) · `docs/core/DATABASE_MIGRATIONS.md` (one warning paragraph) | — | `impl-chore` | ۱ | ✅ | `c45e5059` ⚠️ |
 | [۲](./cards/02.md) | `packages/core/database/prisma/ai-print/**` · `services/ai-print-api/prisma/schema.prisma` | E | `impl-build` | ۲ | ⬜ | |
 | [۳](./cards/03.md) | `services/ai-print-api/src/metering/**` · `src/aihub/routing/**` · `src/aihub/aihub.module.ts` · `src/app.module.ts` | E⁺ | `impl-build` | ۳ | ⬜ | |
 | [۴](./cards/04.md) | `services/ai-print-api/src/aihub/adapters/contract.ts` · `src/aihub/adapters/fake/**` · `src/aihub/generate/**` | E⁺ | `impl-build` | ۴ | ⬜ | |
@@ -39,9 +39,11 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | [۱۰](./cards/10.md) | `apps/smart-org/app/dashboard/chat/**` | C | `impl-metronic` | ۷ | 🔴 BLOCKED | |
 | [۱۱](./cards/11.md) | `services/ai-print-api/src/aihub/adapters/anthropic/**` | E⁺ | `impl-build` | ۸ | ⬜ 🟡 | |
 | [۱۲](./cards/12.md) | `services/ai-print-api/src/aihub/adapters/ollama/**` | E⁺ | `impl-feature` | ۸ | ⬜ 🟡 | |
-| [۱۳](./cards/13.md) | `docs/core/ops/AGENT_FARM.md` (**only** §۶ bullet ۱, lines 157–162) | — | `impl-chore` | any | ⬜ | |
+| [۱۳](./cards/13.md) | `docs/core/ops/AGENT_FARM.md` (**only** §۶ bullet ۱, lines 157–162) | — | `impl-chore` | any | ✅ | `c45e5059` ⚠️ |
 
 **One transfer chain, one owner at a time.** `services/ai-print-api/src/aihub/aihub.module.ts` is the single integration point: card ۳ creates it and registers it in `app.module.ts` once; then **۳ → ۴ → ۵ → ۷ → ۱۱ → ۱۲**, each taking ownership only after the previous card commits. Every link is in a different wave, so no two owners are ever live. Each adapter ships its own Nest module contributing to the `AI_HUB_ADAPTERS` multi-provider token — **no card edits another card's adapter file, and nothing but this chain touches `app.module.ts`.** If a card finds `aihub.module.ts` already importing a module it was told to add: stop, the previous card is unfinished.
+
+> ⚠️ **`c45e5059` یک کامیت آلوده است (۱۴۰۵/۰۷/۱۸).** کارت ۱ و ۱۳ هم‌زمان کار کردند و کارگر ۱۳ بی `git status` کامیت کرد: کار هر دو کارت درست در آن است، **به‌علاوهٔ** سه فایلِ staged شدهٔ `SMO-M3` (`tasks/landing/PACK.md`، `cards/13.md`، `cards/15.md`) زیر پیام این pack. revert نشد — revert کار `SMO-M3` را از گیت بیرون می‌برد (PLAN.md تلهٔ ۱۱). محتوای آن سه فایل مال `SMO-M3` است و دست‌نخورده. **درس:** دو کارت chore را در یک نوبت موازی نفرست مگر هر دو پیش از کامیت `git diff --cached --stat` را چک کنند.
 
 ## Agent choice — one line each
 
