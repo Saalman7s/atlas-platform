@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import bcrypt from 'bcryptjs';
-import prisma from '@/lib/prisma';
-import { getPricingPlan } from '@/lib/pricing';
+import { createAccount } from '@/lib/create-account';
 import { z } from 'zod';
 
+// DEPRECATED alias of POST /api/auth/signup (consolidation card 07). It keeps
+// its own request/response contract because it may have callers outside this
+// repo. Remove it only after production logs show zero "[deprecated]" hits.
 const registerSchema = z.object({
   name: z.string().min(3),
   email: z.string().email(),
@@ -12,6 +13,7 @@ const registerSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  console.warn('[deprecated] POST /api/auth/register');
   try {
     const body = await request.json();
     const result = registerSchema.safeParse(body);
@@ -23,54 +25,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { name, email, phone, password } = result.data;
+    // verification: 'skip' -- register never sent mail and must not start now.
+    const account = await createAccount(result.data, { verification: 'skip' });
 
-    // Check if user already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (existingUser) {
+    if (account.status !== 'created') {
       return NextResponse.json(
         { message: 'این ایمیل قبلاً ثبت شده است' },
         { status: 409 },
       );
     }
 
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    // Create user
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email,
-        phone,
-        password: hashedPassword,
-        role: 'USER',
-      },
-    });
-
-    // Create default subscription (BASIC plan, 30-day trial)
-    // محدودیت‌ها از pricing_plans خوانده می‌شوند نه hardcode — تا با ویرایش
-    // آینده از پنل ادمین هم‌راستا بمانند. اگر به هر دلیلی ردیف BASIC در دیتابیس
-    // نبود (وضعیت غیرمنتظره)، به مقادیر فعلی سند فروش به‌عنوان fallback برمی‌گردیم.
-    const basicPlan = await getPricingPlan('BASIC');
-
-    await prisma.subscription.create({
-      data: {
-        userId: user.id,
-        plan: 'BASIC',
-        diskQuota: basicPlan?.diskQuotaMb ?? 2048,      // 2 GB
-        bandwidth: basicPlan?.bandwidthMb ?? 10240,     // 10 GB/month
-        sitesLimit: basicPlan?.sitesLimit ?? 1,
-        isActive: true,
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days
-      },
-    });
-
     return NextResponse.json(
-      { message: 'ثبت‌نام موفق متشکریم!', userId: user.id },
+      { message: 'ثبت‌نام موفق متشکریم!', userId: account.userId },
       { status: 201 },
     );
   } catch (error) {
