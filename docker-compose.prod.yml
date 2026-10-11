@@ -19,6 +19,11 @@ name: atlas-prod
 #     روی سرور مشتری on-prem: در .env این نصب، MIZBAN_BIND=0.0.0.0 ست شود
 #     (بدون nginx، مستقیم روی LAN)؛ نسخه‌ی خودکفا/بدون کلون مونوریپو برای این
 #     حالت در docs/mizban/deployment/deploy-kit/ است.
+#   docker compose -f docker-compose.prod.yml --profile vakil-yar up -d
+#     → vakil-yar + db + minio (بدون نیاز به redis)
+#     پورت میزبان ۳۰۲۰ است — مسیر DNAT زنده‌ی pve1 دقیقاً همین را هدف می‌گیرد
+#     (docs/vakil-yar/deployment/PVE1_DEPLOY.md §۷)؛ تغییرش بدون دست‌زدن به آن
+#     نود خارج از این مخزن، سرویس را از دسترس می‌اندازد.
 #   docker compose -f docker-compose.prod.yml --profile aatilis-panel up -d
 #     → aatilis-panel + db + minio (بدون نیاز به redis)
 #   docker compose -f docker-compose.prod.yml --profile kalapix up -d
@@ -219,6 +224,68 @@ services:
         done
     networks:
       - atlas-prod-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  vakil-yar:
+    build:
+      context: .
+      dockerfile: docker/prod/Dockerfile
+      network: host
+      args:
+        APP_NAME: vakil-yar
+    container_name: atlas-vakil-yar-prod
+    init: true
+    image: registry.aatilis.ir/atlas/vakil-yar:${IMAGE_TAG:-latest}
+    profiles: ["vakil-yar"]
+    restart: always
+    ports:
+      - "${VAKIL_YAR_BIND:-127.0.0.1}:${VAKIL_YAR_PORT:-3020}:3000"
+    environment:
+      NODE_ENV: production
+      APP_NAME: vakil-yar
+      DATABASE_URL: "${VAKIL_YAR_DATABASE_URL}"
+      VAKIL_YAR_DATABASE_URL: "${VAKIL_YAR_DATABASE_URL}"
+      NEXTAUTH_URL: "${VAKIL_YAR_NEXTAUTH_URL}"
+      NEXTAUTH_SECRET: "${NEXTAUTH_SECRET}"
+      NEXT_PUBLIC_APP_URL: "${VAKIL_YAR_APP_URL}"
+      NEXT_PUBLIC_SITE_URL: "${VAKIL_YAR_SITE_URL}"
+      SITE_NOINDEX: "${VAKIL_YAR_SITE_NOINDEX}"
+      CRON_SECRET: "${VAKIL_YAR_CRON_SECRET}"
+      S3_ENDPOINT: "minio"
+      S3_PORT: "9000"
+      S3_USE_SSL: "false"
+      S3_ACCESS_KEY: "${MINIO_ROOT_USER}"
+      S3_SECRET_KEY: "${MINIO_ROOT_PASSWORD}"
+      NEXT_PUBLIC_BRAND_NAME: "${VAKIL_YAR_BRAND_NAME}"
+      NEXT_PUBLIC_BRAND_SHORT_NAME: "${VAKIL_YAR_BRAND_SHORT_NAME}"
+      NEXT_PUBLIC_BRAND_TAGLINE: "${VAKIL_YAR_BRAND_TAGLINE}"
+      NEXT_PUBLIC_BRAND_DESCRIPTION: "${VAKIL_YAR_BRAND_DESCRIPTION}"
+      NEXT_PUBLIC_BRAND_LOGO: "${VAKIL_YAR_BRAND_LOGO}"
+      NEXT_PUBLIC_BRAND_LOGO_DARK: "${VAKIL_YAR_BRAND_LOGO_DARK}"
+      NEXT_PUBLIC_BRAND_DOMAIN: "${VAKIL_YAR_BRAND_DOMAIN}"
+      NEXT_PUBLIC_BRAND_SUPPORT_PHONE: "${VAKIL_YAR_BRAND_SUPPORT_PHONE}"
+      NEXT_PUBLIC_BRAND_COLOR_NAVY: "${VAKIL_YAR_BRAND_COLOR_NAVY}"
+      NEXT_PUBLIC_BRAND_COLOR_NAVY_ELEVATED: "${VAKIL_YAR_BRAND_COLOR_NAVY_ELEVATED}"
+      NEXT_PUBLIC_BRAND_COLOR_GOLD: "${VAKIL_YAR_BRAND_COLOR_GOLD}"
+      NEXT_PUBLIC_BRAND_COLOR_CREAM: "${VAKIL_YAR_BRAND_COLOR_CREAM}"
+      NEXT_PUBLIC_BRAND_COLOR_TEAL: "${VAKIL_YAR_BRAND_COLOR_TEAL}"
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - atlas-prod-network
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
     logging:
       driver: json-file
       options:
