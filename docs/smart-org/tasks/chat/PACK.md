@@ -19,7 +19,7 @@ preflight: `PREFLIGHT PASS — 42 checks, 0 failures` over every `copy:` path, n
 1. **Never `git add -A` / `git add .`** — explicit paths, and `git status` before every commit. The repo root has untracked folders belonging to other sessions right now (`apps/smart-org/`, `docs/hokmrani/`, `apps/ai-print/types/`, `scripts/dev/check-surfaces.sh`).
 2. **Work on `main`, no branches.** Shared checkout — a feature branch swallows other apps' commits.
 3. **Only one card at a time may run `pnpm install` or any Prisma CLI on the host.** `pnpm --filter <pkg> …` triggers an auto-install by itself; use `node_modules/.bin/prisma --config …` directly when another card is live, and run `pgrep -af 'pnpm install'` first. Phase-0 wave ۱/۲ corrupted a generated client exactly this way.
-4. **Start the `nexus` container before any host `pnpm` run** — `docker start nexus`. The repo `.npmrc` points at `http://localhost:8081/repository/npm/`, nexus is deliberately not in `docker-compose.dev.yml`, and nothing auto-starts after a reboot, so a host `pnpm` run stalls with no useful error.
+4. 🔴 **There is no host `pnpm` on this machine right now — the `nexus` container does not exist.** Measured by `SMO-M5` on ۱۴۰۵/۰۷/۲۱: `docker start nexus` returns **"No such container: nexus"**, and `docker ps -a` lists none. The repo `.npmrc` points at `http://localhost:8081/repository/npm/`, so **every** host `pnpm install` / `pnpm --filter …` (which auto-installs) stalls or fails with no useful error. **What to do instead:** call the binary directly — `packages/core/database/node_modules/.bin/prisma … --config packages/core/database/prisma.config.<app>.ts` — which is how card ۲ was both verified and finished. ⚠️ The previous version of this rule said "start the nexus container first", and root `AGENTS.md` still says the same in two places. **That instruction is stale**; re-creating the container is host/ops work and belongs to «مدیر — سرور دفتر», not to any card in this pack. Listed for Saeed in `HANDOFF.md`.
 
 ## Ownership / status
 
@@ -28,22 +28,49 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | # | paths (exclusive) | PLAN §۵ session | agent | wave | status | commit |
 |---|---|---|---|---|---|---|
 | [۱](./cards/01.md) | `.env.development` (**only** the `AI_PRINT_DATABASE_URL` line) · `docs/core/DATABASE_MIGRATIONS.md` (one warning paragraph) | — | `impl-chore` | ۱ | ✅ | `c45e5059` ⚠️ |
-| [۲](./cards/02.md) | `packages/core/database/prisma/ai-print/**` · `services/ai-print-api/prisma/schema.prisma` | E | `impl-build` | ۲ | ⬜ | |
+| [۲](./cards/02.md) | `packages/core/database/prisma/ai-print/**` · `services/ai-print-api/prisma/schema.prisma` | E | `impl-build` | ۲ | ✅ | `f0faf7eb` |
 | [۳](./cards/03.md) | `services/ai-print-api/src/metering/**` · `src/aihub/routing/**` · `src/aihub/aihub.module.ts` · `src/app.module.ts` | E⁺ | `impl-build` | ۳ | ⬜ | |
 | [۴](./cards/04.md) | `services/ai-print-api/src/aihub/adapters/contract.ts` · `src/aihub/adapters/fake/**` · `src/aihub/generate/**` | E⁺ | `impl-build` | ۴ | ⬜ | |
 | [۵](./cards/05.md) | `services/ai-print-api/src/aihub/chat/**` | E⁺ | `impl-build` | ۵ | ⬜ | |
-| [۶](./cards/06.md) | `services/claude-runner/**` | — | `impl-build` | ۳ | ⬜ | |
+| [۶](./cards/06.md) | `services/claude-runner/**` | — | `impl-build` | ۳ | ✅ | `563a3121` |
 | [۷](./cards/07.md) | `services/ai-print-api/src/aihub/adapters/claude-runner/**` · `docs/smart-org/features/claude-runner/**` | E⁺ | `impl-build` | ۶ | ⬜ | |
-| [۸](./cards/08.md) | `packages/core/database/prisma/smart-org/schema.prisma` (**transferred from landing card ۲**) · `.../smart-org/migrations/**` · `apps/smart-org/prisma/schema.prisma` | A | `impl-build` | ۵ | 🔴 BLOCKED | |
+| [۸](./cards/08.md) | `packages/core/database/prisma/smart-org/schema.prisma` (**transferred from landing card ۲**) · `.../smart-org/migrations/**` · `apps/smart-org/prisma/schema.prisma` | A | `impl-build` | ۵ | ⬜ (**unblocked ۱۴۰۵/۰۷/۲۱** — decision ۲) | |
 | [۹](./cards/09.md) | `apps/smart-org/app/api/chat/**` · `apps/smart-org/lib/ai/**` | C | `impl-build` | ۶ | 🔴 BLOCKED | |
 | [۱۰](./cards/10.md) | `apps/smart-org/app/dashboard/chat/**` | C | `impl-metronic` | ۷ | 🔴 BLOCKED | |
 | [۱۱](./cards/11.md) | `services/ai-print-api/src/aihub/adapters/anthropic/**` | E⁺ | `impl-build` | ۸ | ⬜ 🟡 | |
 | [۱۲](./cards/12.md) | `services/ai-print-api/src/aihub/adapters/ollama/**` | E⁺ | `impl-feature` | ۸ | ⬜ 🟡 | |
 | [۱۳](./cards/13.md) | `docs/core/ops/AGENT_FARM.md` (**only** §۶ bullet ۱, lines 157–162) | — | `impl-chore` | any | ✅ | `c45e5059` ⚠️ |
+| [۱۴](./cards/14.md) | `services/claude-runner/**` (card ۶ committed; ownership returns to this card) | — | `impl-build` | A | ✅ | `3f41489e` |
+| [۱۵](./cards/15.md) | `apps/smart-org/**` **except** `i18n/**` · `pnpm-lock.yaml` (ownership inherited from phase-0 card ۵ by decision ۲) | C | `impl-build` | **after ۸** | 🔴 BLOCKED on card ۸ | |
 
 **One transfer chain, one owner at a time.** `services/ai-print-api/src/aihub/aihub.module.ts` is the single integration point: card ۳ creates it and registers it in `app.module.ts` once; then **۳ → ۴ → ۵ → ۷ → ۱۱ → ۱۲**, each taking ownership only after the previous card commits. Every link is in a different wave, so no two owners are ever live. Each adapter ships its own Nest module contributing to the `AI_HUB_ADAPTERS` multi-provider token — **no card edits another card's adapter file, and nothing but this chain touches `app.module.ts`.** If a card finds `aihub.module.ts` already importing a module it was told to add: stop, the previous card is unfinished.
 
 > ⚠️ **`c45e5059` یک کامیت آلوده است (۱۴۰۵/۰۷/۱۸).** کارت ۱ و ۱۳ هم‌زمان کار کردند و کارگر ۱۳ بی `git status` کامیت کرد: کار هر دو کارت درست در آن است، **به‌علاوهٔ** سه فایلِ staged شدهٔ `SMO-M3` (`tasks/landing/PACK.md`، `cards/13.md`، `cards/15.md`) زیر پیام این pack. revert نشد — revert کار `SMO-M3` را از گیت بیرون می‌برد (PLAN.md تلهٔ ۱۱). محتوای آن سه فایل مال `SMO-M3` است و دست‌نخورده. **درس:** دو کارت chore را در یک نوبت موازی نفرست مگر هر دو پیش از کامیت `git diff --cached --stat` را چک کنند.
+
+## Decisions recorded by `SMO-M5` (۱۴۰۵/۰۷/۲۱)
+
+Saeed's four decisions are in `HANDOFF.md`; these are the consequences I drew from them and acted on. Each one is a decision taken **inside** the HANDOFF envelope, not a new one.
+
+| # | decision | why / evidence |
+|---|---|---|
+| ۱ | **Card ۲ was finished, not restarted.** Saeed's decision ۱ said verify first, and on FAIL "restart the card". An independent `impl-verify` run measured the failure precisely: both `schema.prisma` copies were already correct (`prisma migrate diff` reproduced the on-disk `migration.sql` exactly), the client regenerated cleanly, and the **only** defects were a missing hand-written partial unique index in `migration.sql` (`grep "IS NULL"` → 0 matches) and the migration never having been applied (`aip_db` last applied `20260927055548_add_usage_metering`). The three acceptance queries read `0,0,0` against the required `2,2,1`. | Throwing away +298 correct lines to re-derive them would have cost a second `impl-build` budget for no gain. The measured defect list went into the dispatch prompt instead, which is `IMPLEMENTATION_MANAGEMENT.md` §۱ («مجهولِ سنجیده یک کارت معمولی است»). A backup of all three files was taken first — `/tmp/smo-m5-card2-backup-20261013-0212/` — so decision ۱'s "do not delete without a backup" clause is satisfied either way. |
+| ۲ | **Card ۱۴ created** to carry decision ۳ (route ۱ on `~/.local/bin/claude`) rather than reopening card ۶. | Card ۶ is committed (`563a3121`, verified: 7 files, all under `services/claude-runner/**`, nothing stray). `IMPLEMENTATION_MANAGEMENT.md` §۴-۵ says a card does not change after dispatch, so the correction is a new card that owns the same directory after card ۶ released it. Card ۱۴ also closes card ۶'s acceptance case ۵ — **the real-binary run card ۶ never performed**, because the binary was blocked on login on ۱۴۰۵/۰۷/۱۸. |
+| ۳ | **Card ۸ moved 🔴 BLOCKED → ⬜.** Both of its blocks are gone: decision ۲ transferred `packages/core/database/prisma/smart-org/**` from landing card ۲ to this card, which *is* the explicit ownership transfer the old block text demanded. | The old block read "not «when it looks done» — a message, answered". Saeed answering directly outranks a message to `SMO-M3`, which has been stale ۲.۹ days. |
+| ۴ | **`apps/smart-org/` is not committed as one unit.** The tree is entirely untracked and holds **both** phase-0 card ۵'s skeleton (mine, per decision ۲) and `SMO-M3`'s uncommitted landing work (`lib/public/**`, `app/(showcase)/**`, `i18n/**`, …, all listed under "Not ours"). It is being inventoried and split before anything is staged. | This is exactly the `c45e5059` failure mode one level up: a single `git add apps/smart-org` would commit another live session's work under this pack's message, and `PLAN.md` trap ۱۱ says the revert is worse than the commit. |
+| ۵ | **House rule ۴ rewritten: the `nexus` container does not exist.** Not stopped — absent. Measured twice today (`docker start nexus` → "No such container"; `docker ps -a` lists none). | Every card in this pack that runs host `pnpm` was being told to do something impossible. Re-creating the container is host/ops work, **not this pack's** (`IMPLEMENTATION_MANAGEMENT.md` §۱ rule ۳) — it is listed for Saeed in `HANDOFF.md` instead of being fixed here. |
+| ۶ | **Card ۱۵ left uncommitted, deliberately.** Its own pass bar made typecheck non-negotiable, and the failure was **not** the registry-mirror exception I had carved out. The skeleton stays untracked for now, re-sequenced to run after card ۸. | Committing an app that does not typecheck to save it from being untracked would trade a real defect in `main` for a hypothetical `rm`. The worker refused correctly and did not stub `@prisma/smart-org-client` — that path belongs to card ۸, and a stub would have been a second owner of card ۸'s design. |
+
+🔴 **A hidden ordering dependency the pack did not record: card ۸ must land before card ۱۵.** Measured by card ۱۵'s own run on ۱۴۰۵/۰۷/۲۱ and confirmed by me directly. The untracked skeleton does **not** typecheck without card ۸'s generated Prisma client:
+
+```
+lib/db.ts(3,30):   error TS2307: Cannot find module '@prisma/smart-org-client'
+lib/db.ts(18,15):  error TS2307: Cannot find module '@prisma/smart-org-client'
+lib/auth.ts(14,14): error TS2305: Module '"@/lib/db"' has no exported member 'WorkspaceRole'
+```
+
+Three files import the generated client directly — `lib/db.ts` (imports `PrismaClient`, then `export * from`), `types/next-auth.d.ts` (`WorkspaceRole`), `next.config.ts` (`outputFileTracingIncludes`) — and `lib/auth.ts` fails transitively through `lib/db.ts`'s re-export. **84 of the 87 files are unaffected**; this is one cause, not a sign the skeleton is unsound. `eslint .` is already clean (and note `next lint` **no longer exists in Next 16** — use `node_modules/.bin/eslint .`).
+
+⚠️ **How this was missed, written down because the mistake was mine and not the scout's.** I asked `impl-scout` whether `apps/smart-org/package.json` references `@prisma/smart-org-client`. It answered correctly: **no**, zero occurrences. I then generalised that one literal fact into "the skeleton builds without card ۸" and wrote that into card ۱۵ as a measured premise. The generated client is a **tsconfig-path/workspace** import, not a `package.json` dependency — the same class of gap root `AGENTS.md` already documents for `turbo prune` ("only sees real `package.json` dependencies, not tsconfig path aliases"). **The lesson is about the question, not the answer: ask "does it typecheck", not "is it in package.json".** Card ۱۵ was written to invite exactly this rejection ("if that turns out false, that is a finding worth reporting precisely") and the worker took the invitation instead of stubbing out another card's paths, which is the behaviour to keep.
 
 ## Agent choice — one line each
 
@@ -62,6 +89,8 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | ۱۱ | `impl-build` | streaming provider SDK, token accounting and cache-token pricing; the numbers end up on an invoice |
 | ۱۲ | `impl-feature` | by then the adapter contract and a second implementation both exist; this is following a pattern |
 | ۱۳ | `impl-chore` | three-line correction in one doc paragraph |
+| ۱۵ | `impl-build` | the files already exist, so this looks like a chore — but the card's gate is a clean `typecheck`/`lint`/`build` on an app nobody has ever built, and a build failure has to be *diagnosed* (is it the missing registry mirror, or a real defect?) before the commit/no-commit rule can be applied. That judgement is not a chore's |
+| ۱۴ | `impl-build` | a README correction is chore-sized, but the card's real content is **running the real `claude` binary through the runner** — card ۶'s acceptance case ۵, which card ۶ never ran. A failure there is a bug in `server.js`'s stream handling, and the worker has to be able to read and fix it |
 
 ## Waves — what is parallel, and why the next one waits
 
