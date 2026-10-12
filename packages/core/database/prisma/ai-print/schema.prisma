@@ -73,6 +73,15 @@ enum QuotaPeriod {
   YEARLY
 }
 
+/// ai-hub route (CHAT_GATEWAY_PLAN.md §۲). Route 1 is Saeed's own Claude Code
+/// subscription (enforced in gateway code against AI_HUB_OWNER_SUBJECT, never
+/// a data row); route 2 is the Anthropic API; route 3 is Ollama.
+enum AiRoute {
+  CLAUDE_CODE_OWNER
+  ANTHROPIC_API
+  OLLAMA
+}
+
 // ────────────────────────────────────────────────────────────
 // Authentication Models
 // ────────────────────────────────────────────────────────────
@@ -150,6 +159,7 @@ model Tenant {
   usageRecords    UsageRecord[]
   quotas          AiQuota[]
   quotaCounters   AiQuotaCounter[]
+  routeGrants     AiRouteGrant[]
 
   @@unique([appKey, externalWorkspaceId])
 }
@@ -306,6 +316,15 @@ model UsageRecord {
   errorCode   String?
   /// Caller-supplied idempotency key — prevents a retry from being counted twice
   idempotencyKey String?
+  /// ai-hub route (CHAT_GATEWAY_PLAN.md §۲). Nullable with no @default on
+  /// purpose: existing rows are image generations with no route, and a
+  /// @default would silently relabel them. The gateway writes this on every
+  /// new row.
+  route AiRoute?
+  /// The caller's user id in the consuming app (e.g. smart-org). Proves route
+  /// 1 was only ever used by Saeed, and makes a per-user consumption report
+  /// possible later with no migration.
+  subjectRef String?
   /// On-prem installation id. NULL = this installation (our cloud). Without
   /// this, records from multiple on-prem installations can't be told apart
   /// after sync.
@@ -324,6 +343,7 @@ model UsageRecord {
   @@index([tenantId, feature, createdAt])
   @@index([provider, model, createdAt])
   @@index([syncedAt])
+  @@index([tenantId, subjectRef, createdAt])
 }
 
 /// Usage cap. Contractual commitment, not an optimization: "monthly usage cap
@@ -375,4 +395,62 @@ model AiQuotaCounter {
 
   @@unique([tenantId, period, periodStart])
   @@index([tenantId, periodEnd])
+}
+
+// ────────────────────────────────────────────────────────────
+// ai-hub route binding + per-token pricing (smart-org chat, SMO-M4 card ۲)
+// ────────────────────────────────────────────────────────────
+
+/// Binds a subject (a workspace, or one specific user in it) to the ai-hub
+/// route it is allowed to call. `subjectRef = NULL` means "the workspace
+/// default". 🔴 No row for a subject/route pair ⇒ 403 `route_not_allowed` —
+/// the gateway must NEVER fall through to a default route when a grant is
+/// missing. Every user is bound to an allowed route from day one
+/// (CHAT_GATEWAY_PLAN.md §۲); if a future session is tempted to add a
+/// fallback here "to fix" a 403, that is the bug, not this model.
+model AiRouteGrant {
+  id         String   @id @default(cuid())
+  tenantId   String
+  subjectRef String?
+  route      AiRoute
+  isDefault  Boolean  @default(false)
+  model      String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  /// CASCADE: deleting a Tenant means its route grants go with it (mirrors UsageRecord/AiQuota).
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  // ⚠️ NULL is not distinct in a Postgres unique index: this constraint alone
+  // does NOT stop two workspace-default rows for the same route (two rows
+  // with subjectRef=NULL, same tenantId+route, both satisfy a plain unique
+  // index because Postgres treats NULL <> NULL). The migration for this
+  // model hand-adds a partial unique index —
+  //   CREATE UNIQUE INDEX … ON "AiRouteGrant" ("tenantId", route) WHERE "subjectRef" IS NULL
+  // — because Prisma's schema language cannot express a partial index.
+  // Phase-0 card ۹ hit the identical NULL,NULL gap on [appKey, externalWorkspaceId].
+  @@unique([tenantId, subjectRef, route])
+}
+
+/// Per-token provider pricing, independent of Tenant/TenantProviderConfig.
+/// TenantProviderConfig.costUsdStandard is documented there as "USD cost …
+/// per generated image" and is per-tenant-per-provider — chat is metered in
+/// tokens, and a provider price change would otherwise mean updating every
+/// tenant row. Prices are data, not code: seed nothing here, hard-code no
+/// number in application code.
+model ModelPrice {
+  id                   String    @id @default(cuid())
+  provider             String
+  model                String
+  inputUsdPerMTok      Float
+  outputUsdPerMTok     Float
+  cacheWriteUsdPerMTok Float?
+  cacheReadUsdPerMTok  Float?
+  effectiveFrom        DateTime
+  effectiveTo          DateTime?
+  isActive             Boolean   @default(true)
+
+  @@unique([provider, model, effectiveFrom])
+  @@index([provider, model, isActive])
 }
