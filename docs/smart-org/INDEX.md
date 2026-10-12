@@ -34,6 +34,7 @@ SaaS سازمانی — آنلاین و on-premise، از کارگاه دونف�
 | [`NOTES.md`](./NOTES.md) | تصمیم‌های باز 🔴 + یافته‌های عملیاتی (سه تصحیح به بریف) |
 | [`notes/data-model-extraction.md`](./notes/data-model-extraction.md) | استخراج و تحلیل مدل داده از نمونه‌کار (۱۹۹۷ خط) |
 | [`tasks/phase-0/PACK.md`](./tasks/phase-0/PACK.md) | کارت‌های فاز ۰ — جدول مالکیت و کارت‌های شماره‌دار |
+| [`AGENT_ORG.md`](./AGENT_ORG.md) | نظام مدیران agent — نقش، نوبت، تحویل کار (§۴)، ساخت نوبت با CLI، پیام بین مدیران؛ قواعد مشترک همه‌ی tenantها |
 
 ## پیش از شروع بخوانید
 
