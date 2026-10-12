@@ -95,6 +95,32 @@ def load_apps():
     return apps
 
 
+APP_KINDS = ("app", "role")
+
+
+def load_app_kinds():
+    """slug -> kind, from the optional 4th column of apps.tsv ('app' when absent).
+
+    A 'role' row is an agent manager role (smart-org «نظام مدیران») rather than an
+    app with docs/<app>/ — same codes, same claim/add-session, so nothing else in
+    this script needs to know the difference."""
+    kinds = {}
+    with open(APPS_PATH, encoding="utf-8") as fh:
+        for i, line in enumerate(fh, 1):
+            line = line.rstrip("\n")
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split("\t")
+            if len(parts) < 2:
+                continue
+            kind = parts[3].strip() if len(parts) > 3 and parts[3].strip() else "app"
+            if kind not in APP_KINDS:
+                print(f"ledger.sh: warning: unknown kind '{kind}' on line {i} of apps.tsv "
+                      f"(expected {'|'.join(APP_KINDS)})", file=sys.stderr)
+            kinds[parts[0]] = kind
+    return kinds
+
+
 def load_taxonomy():
     if not os.path.isfile(TAXONOMY_PATH):
         die(f"{TAXONOMY_PATH} is missing — cannot validate --module")
@@ -948,6 +974,26 @@ def cmd_next_code(a):
     print_collision_warnings(a.app, open_rows, running_unclaimed, running_closed_but_alive, cross_warn)
 
 
+# -------------------------------------------------------------------- apps ---
+
+def cmd_apps(a):
+    apps = load_apps()
+    kinds = load_app_kinds()
+    descs = {}
+    with open(APPS_PATH, encoding="utf-8") as fh:
+        for line in fh:
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) >= 3 and not parts[0].startswith("#"):
+                descs[parts[0]] = parts[2]
+    rows = [{"slug": s, "code": c, "kind": kinds.get(s, "app"), "desc": descs.get(s, "")}
+            for s, c in apps.items() if not a.kind or kinds.get(s, "app") == a.kind]
+    if a.json:
+        print(json.dumps(rows, ensure_ascii=False))
+        return
+    for r in rows:
+        print(f"{r['slug']:<20} {r['code']:<6} {r['kind']:<5} {r['desc']}")
+
+
 # ------------------------------------------------------------------ main -----
 
 ap = argparse.ArgumentParser(prog="ledger.sh", add_help=True,
@@ -1029,6 +1075,11 @@ p = sub.add_parser("next-code", help="next free session code for an app, warning
 p.add_argument("app")
 p.add_argument("--json", action="store_true")
 p.set_defaults(func=cmd_next_code)
+
+p = sub.add_parser("apps", help="list apps.tsv — slug, code, kind (app|role)")
+p.add_argument("--kind", choices=APP_KINDS)
+p.add_argument("--json", action="store_true")
+p.set_defaults(func=cmd_apps)
 
 args = ap.parse_args()
 args.func(args)
