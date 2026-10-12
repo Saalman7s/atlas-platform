@@ -4,7 +4,10 @@ Route 1 of the ai-hub gateway (`docs/smart-org/features/CHAT_GATEWAY_PLAN.md` §
 decision چ‌ت۳). A ~200-line `node:http` + `node:child_process` service that spawns
 `claude -p <prompt> --output-format stream-json --verbose [--resume <sessionId>]`
 and streams its stdout lines back as-is. No database, no Prisma, no Redis — the
-in-flight slot is one boolean in memory.
+in-flight slot is one boolean in memory. Concurrency is pinned at 1 because this
+binary runs under Saeed's own Pro-account login, so every run here spends the
+same subscription quota the manager/worker agent farm draws from — not a quota
+pool dedicated to route 1 (HANDOFF.md, «تصمیم‌های تازه‌ی سعید» decision ۳).
 
 **This card ends at "runs locally" on this LXC (`dev`).** No systemd unit, no
 firewall rule, no WireGuard config here — that is the «مدیر — سرور دفتر» session's
@@ -15,7 +18,7 @@ that session: the four env vars, the port, and the decisions it still has to mak
 
 | var | required | default | meaning |
 |---|---|---|---|
-| `CLAUDE_RUNNER_BIN` | yes, no default | — | Path to an executable `claude` binary. `claude` is **not** on `PATH` on this machine; the only binary today is the Desktop-bundled one, and its path changes with every Desktop update (`~/.config/Claude/claude-code/<version>/<hash>/claude`). The service refuses to start — not "starts and fails on first request" — if this is unset or not executable. Never hard-code a path here or glob the version directory; that silently breaks on the next update. |
+| `CLAUDE_RUNNER_BIN` | yes, no default | — | Path to an executable `claude` binary. Saeed settled this on ۱۴۰۵/۰۷/۲۱ (HANDOFF.md, «تصمیم‌های تازه‌ی سعید» decision ۳): route 1 runs on `~/.local/bin/claude` — the native, self-updating CLI, already logged in with Saeed's Pro account — not the Desktop-bundled binary this file previously pointed at. On this dev LXC the value is `CLAUDE_RUNNER_BIN=$HOME/.local/bin/claude`. The service still refuses to start — not "starts and fails on first request" — if this is unset or not executable, because the correct binary is a per-machine fact, not something this repo can hard-code: never hard-code a path here or glob a version directory. |
 | `CLAUDE_RUNNER_TOKEN` | yes, no default | — | Shared secret. The gateway (and only the gateway) sends `Authorization: Bearer <token>`; compared with `crypto.timingSafeEqual`. No token or a wrong one → `401` with no body detail. There is no other auth mode and no user identity in this service — the "route 1 is Saeed-only" rule lives in the gateway (pack card 3), which checks the caller's `subjectRef` against `AI_HUB_OWNER_SUBJECT`. |
 | `CLAUDE_RUNNER_HOST` | no | `127.0.0.1` | Bind address. **The safe default is deliberate** — route 1 is dev-LXC-only by design (plan §۱, layer ۳ of three: "the runner only listens on the office LAN/WireGuard"). Widening this to the office LAN/WireGuard is the deploying session's decision, not this card's. |
 | `CLAUDE_RUNNER_PORT` | no | `4030` | Not in the original spec (which only names the port, not an env var for it) — added so a second, test-only instance can bind elsewhere (e.g. `4031`) without moving the documented default. Verified free on this machine as of 1405/07/18: not in `docker-compose.dev.yml`, nothing listening, no mention in the repo. |
