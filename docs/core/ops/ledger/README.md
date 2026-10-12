@@ -23,7 +23,14 @@
 | `modules.jsonl` | یک شیء JSON در هر خط؛ وضعیت (app, module) |
 | `sessions.jsonl` | یک شیء JSON در هر خط؛ دفتر نشست‌های مدیر |
 | `taxonomy.txt` | واژگان کنترل‌شدهٔ اسم ماژول — یک slug در هر خط |
-| `apps.tsv` | `slug` ⇥ `CODE` ⇥ توضیح یک‌کلمه‌ای |
+| `apps.tsv` | `slug` ⇥ `CODE` ⇥ توضیح یک‌کلمه‌ای ⇥ نوع (`app` \| `role`، اختیاری — نبودش یعنی `app`) |
+
+## نوع ردیف در `apps.tsv` — اپ یا نقش
+
+ستون چهارم اختیاری است. `role` یعنی ردیف یک **نقش مدیر agent** است (مثل `org` = توسعه‌ی سازمان،
+`pmo` = دفتر مدیریت پروژه)، نه اپی با `docs/<app>/` — تعریف: [`docs/smart-org/AGENT_ORG.md`](../../../smart-org/AGENT_ORG.md).
+کد، `claim`، `open` و `add-session` برای هر دو یکسان کار می‌کنند؛ فقط `ledger.sh apps [--kind role]`
+فرقشان را نشان می‌دهد. ردیف بی‌ستون چهارم، همان `app` است — هیچ ردیف قدیمی لازم نیست عوض شود.
 
 ## اسکیمای `modules.jsonl`
 
@@ -116,5 +123,5 @@ rm -rf "$ATLAS_LEDGER_DIR"
 ./scripts/ops/ledger.sh next-code kalapix
 ```
 
-هفت زیردستور، جزئیات هر کدام و پرچم‌هایشان: `./scripts/ops/ledger.sh -h` یا
+هشت زیردستور (به‌علاوه‌ی `apps`)، جزئیات هر کدام و پرچم‌هایشان: `./scripts/ops/ledger.sh -h` یا
 `./scripts/ops/ledger.sh <subcommand> -h`.
