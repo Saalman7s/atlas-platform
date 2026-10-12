@@ -19,7 +19,7 @@ Every card's paths are exclusive. A path appears in exactly one row.
 | # | paths (exclusive) | PLAN §۵ session | agent | wave | status | commit |
 |---|---|---|---|---|---|---|
 | [۱](./cards/01.md) | `docs/smart-org/landing/legacy-export/**` · `scripts/ops/export-aatilis-wp.sh` | — | `impl-build` | ۱ | 🔵 در جریان | |
-| [۲](./cards/02.md) | `packages/core/database/prisma/smart-org/schema.prisma` · `.../smart-org/migrations/**` · `apps/smart-org/prisma/schema.prisma` | A | `impl-build` | ۲ | ⬜ | |
+| [۲](./cards/02.md) | ~~`packages/core/database/prisma/smart-org/schema.prisma` · `.../smart-org/migrations/**` · `apps/smart-org/prisma/schema.prisma`~~ **→ 🔁 مالکیت این سه مسیر در ۱۴۰۵/۰۷/۲۱ با تصمیم سعید به کارت ۸ ی `tasks/chat` منتقل شد** (نقل: «این خود app است و آن لندینگ؛ دو مسیر جدا») — این کارت بعداً روی schema ی **کامیت‌شده‌ی** کارت ۸ اضافه می‌کند، و آن را از صفر نمی‌سازد. ثبت‌کننده: `SMO-M5`. | A | `impl-build` | ۲ | 🔁 منتقل‌شده | |
 | [۳](./cards/03.md) | `packages/core/database/prisma/smart-org/seed-showcase.ts` · the `db:seed:showcase:smart-org` line in `packages/core/database/package.json` | A | `impl-feature` | ۳ | ⬜ | |
 | [۴](./cards/04.md) | `apps/smart-org/lib/public/**` | C | `impl-build` | ۴ | ⬜ | |
 | [۵](./cards/05.md) | `apps/smart-org/lib/brand/**` · `apps/smart-org/components/brand/**` | C | `impl-metronic` | ۴ | ⬜ | |
