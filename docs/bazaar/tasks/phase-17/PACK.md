@@ -1,0 +1,158 @@
+# PACK — bazaar / phase 17 step 5 — closing a Jalali quarter and distributing profit
+
+> spec: [`docs/bazaar/features/purchasing-costing-and-investors.md`](../../features/purchasing-costing-and-investors.md) — §۳-۴ (models) · §۴-۳ to §۴-۵ (formulas) · §۵-۴ (close flow) · §۶ (traps) · §۸-۴ (depreciation)
+> brief: [`BRIEF.md`](./BRIEF.md) — the thirteen fixed decisions (ت۱..ت۱۳) live there and are **not** repeated here. Cite them as `BRIEF ت<n>`.
+> phase status: **only** in [`ROADMAP.md`](../../ROADMAP.md) row ۱۷. **Card** status: only the ownership table below.
+> **Copy reference for this step is `apps/bazaar` itself.** `./scripts/ops/ledger.sh best` returns `unknown` for `period-close`, `profit-distribution`, `costing`, `capital` — this is net-new domain logic. In-app layers: `inventory` **L3** (`lib/inventory` — 13 `it()` cases across 3 files, including a real-DB concurrency test) · `reports-export` **L3** (`lib/reports` — 20 `it()` cases across 2 files; the brief's «14» undercounts, measured 1405/07/21) · `accounting-ledger` L2 (`lib/accounting`).
+> Commit prefix: `feat(bazaar):` unless a card says otherwise. Written by the architect session for `BZR-M15`, 1405/07/21.
+
+## Execution environment — read before writing any test command
+
+🔴 **No database, no containers, no origin on this machine.** `docker ps` → permission denied; `psql` absent. Every builder card is accepted by **`vitest` over pure logic in `apps/bazaar/lib/**`** plus `tsc --noEmit`, and nothing else. `apps/bazaar/vitest.config.ts` exists (it aliases `@` → app root, so `@/...` imports work under vitest). Run tests from `apps/bazaar`:
+
+```bash
+cd apps/bazaar && npx vitest run lib/<dir>
+cd apps/bazaar && npx tsc --noEmit
+```
+
+- `prisma migrate dev` is **impossible here** (it dials the DB). Card 1 hand-writes `migration.sql`, exactly like `migrations/20260905140000_phase17_expense_category_stage_and_parent/migration.sql` does (idempotent `DO $$ … EXCEPTION WHEN duplicate_object` blocks, Persian comments). `prisma validate` and `prisma generate` need no DB — `prisma.config.bazaar.ts` carries the build-safe fallback URL.
+- **Start the `nexus` container before any host `pnpm` run.** It is not in `docker-compose.dev.yml` and nothing auto-starts it; the repo `.npmrc` points at it, so a host `pnpm install` stalls with no useful error when it is down. `npx vitest`/`npx tsc` against the existing `node_modules` do not need it.
+- Live psql/UI proof is **card 13**, written in full and **BLOCKED ON ENVIRONMENT from the day it was written**. Do not fold any of it into a builder card.
+
+## Ownership table — the only place card status lives
+
+| card | owned paths (exclusive, file-level) | agent | wave | status | commit |
+|---|---|---|---|---|---|
+| [۰۱](./cards/01.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `packages/core/database/prisma/bazaar/migrations/20261013000000_phase17_step5_period_close/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱ | ⬜ | |
+| [۰۲](./cards/02.md) | `apps/bazaar/lib/periods/jalali-quarter.ts` · `.../period-pl.ts` · `.../period-lock.ts` · their `*.test.ts` | `impl-build` | ۲ | ⬜ | |
+| [۰۳](./cards/03.md) | `apps/bazaar/lib/capital/weighted-capital.ts` · `.../profit-split.ts` · `.../share-settings.ts` · their `*.test.ts` · `apps/bazaar/lib/money/allocate.test.ts` (new file only) | `impl-build` | ۲ | ⬜ | |
+| [۰۴](./cards/04.md) | `apps/bazaar/lib/inventory/valuation.ts` · `apps/bazaar/lib/inventory/valuation.test.ts` | `impl-build` | ۲ | ⬜ | |
+| [۰۵](./cards/05.md) | `apps/bazaar/lib/inventory/write-valuation-snapshot.ts` · `apps/bazaar/app/api/inventory/valuation/route.ts` | `impl-build` | ۳ | ⬜ | |
+| [۰۶](./cards/06.md) | `apps/bazaar/lib/periods/collect-period-inputs.ts` · `.../close-period.ts` · `apps/bazaar/app/api/periods/**` | `impl-build` | ۳ | ⬜ | |
+| [۰۷](./cards/07.md) | `apps/bazaar/lib/periods/closed-period-guard.ts` · `apps/bazaar/app/api/purchase-invoices/[id]/confirm/route.ts` · `apps/bazaar/app/api/production-orders/[id]/confirm/route.ts` · `apps/bazaar/app/api/expenses/route.ts` · `apps/bazaar/app/api/expenses/[id]/route.ts` · `apps/bazaar/app/api/payments-out/route.ts` · `apps/bazaar/app/api/payments-out/[id]/route.ts` | `impl-build` | ۳ | ⬜ | |
+| [۰۸](./cards/08.md) | `apps/bazaar/app/api/reports/period/route.ts` | `impl-feature` | ۳ | ⬜ | |
+| [۰۹](./cards/09.md) | `apps/bazaar/app/(protected)/periods/page.tsx` · `.../periods/types.ts` · `.../periods/hooks/**` · `.../periods/components/period-list.tsx` · `.../periods/components/period-form-sheet.tsx` · `apps/bazaar/components/reports/period-pl-breakdown.tsx` · `apps/bazaar/config/menu.ts` | `impl-build` | ۴ | ⬜ | |
+| [۱۰](./cards/10.md) | `apps/bazaar/app/(protected)/periods/[id]/**` | `impl-build` | ۵ | ⬜ | |
+| [۱۱](./cards/11.md) | `apps/bazaar/app/api/profit-share-settings/route.ts` · `apps/bazaar/app/(protected)/stakeholders/components/profit-share-settings-sheet.tsx` · `.../stakeholders/components/stakeholders-toolbar.tsx` · `.../stakeholders/hooks/use-profit-share-settings.ts` · `.../stakeholders/types.ts` | `impl-feature` | ۴ | ⬜ | |
+| [۱۲](./cards/12.md) | `apps/bazaar/app/(protected)/reports/period/**` | `impl-feature` | ۵ | ⬜ | |
+| [۱۳](./cards/13.md) | — (verification only; edits nothing) | `impl-verify` | ۶ | 🚫 BLOCKED ON ENVIRONMENT | |
+
+## Waves — what is parallel and why the next one waits
+
+| wave | parallel cards | why the next wave waits |
+|---|---|---|
+| **۱** | ۰۱ | every other card needs the generated client (`AccountingPeriod`, `ProfitDistribution`, `ProfitShareSetting`, the valuation snapshot models, `CapitalMove.period`) |
+| **۲** | ۰۲ · ۰۳ · ۰۴ | three disjoint pure-logic modules. None imports another. Everything downstream imports all three |
+| **۳** | ۰۵ · ۰۶ · ۰۷ · ۰۸ | ۰۶ reads the snapshot rows ۰۵ writes, but only through the **model** (card ۰۱), not through ۰۵'s route — so they are genuinely parallel. ۰۷ imports `period-lock.ts` from card ۰۲ |
+| **۴** | ۰۹ · ۱۱ | ۰۹ ships `types.ts`, `hooks/` and the shared `period-pl-breakdown.tsx` that ۱۰ and ۱۲ both consume |
+| **۵** | ۱۰ · ۱۲ | both import card ۰۹'s breakdown component and its types |
+| **۶** | ۱۳ | verification runs last, and cannot run here at all |
+
+**The one file two cards come near:** `apps/bazaar/config/menu.ts`. Card ۰۹ adds **both** new rows (`/periods` and `/reports/period`) in one edit. Card ۱۲ touches no menu file.
+
+---
+
+## Decisions of this pack — the questions a worker would otherwise re-derive, wrongly
+
+### ق۱ — reconciliation ۱: what COGS actually reads for "cost of the period's production"
+
+🔴 **`ProductionOrder.totalCost` is the wrong number to add, and adding it double-counts.** It exists and is correct for what it is (`apps/bazaar/lib/production/compute-production-cost.ts:55` → `const totalCost = inputsTotal + expenseTotal`; schema line `1321`: `totalCost Int @default(0)`), but `inputsTotal` is the cost of goods **already counted in `purchasesValue`** when they were bought. Production is an internal transformation, not an acquisition: it consumes inventory value and re-labels it. The only **new** value a production order brings into the business is its conversion cost.
+
+So the period's production term is:
+
+```
+productionConversionValue = Σ ExpenseAllocation.amount  where productionOrderId ∈ the period's CONFIRMED ProductionOrders
+                          ≡ ProductionOrder.totalCost − Σ ProductionInput.amount
+```
+
+That is precisely what spec §۴-۲'s `conversionCost` *meant*; the field was never built (deviation ۱۲) because Saeed wanted separate expense rows, and those rows reach the same number through `ExpenseAllocation.productionOrderId`. **No new field is created.** `computeProductionCost()` already returns this value as `expenseTotal`.
+
+Proof the arithmetic closes: buy 100kg butter landed 1,000,000 → `purchasesValue` 1,000,000. Produce: consume all of it (`inputsTotal` 1,000,000) plus 200,000 wage → `totalCost` 1,200,000, output 70kg. Nothing sold, so `closingInventoryValue` = 1,200,000. COGS must be 0, and `0 + 1,000,000 + X − 1,200,000 = 0` ⟹ `X = 200,000` = the conversion cost. Adding `totalCost` instead would make COGS −1,000,000.
+
+This is the same rule as `BRIEF ت۱` seen from the other side: a `PRODUCT_COST` expense is counted **exactly once**, on whichever side of the ledger its allocation sits.
+
+**The leak this exposes, and the guard for it:** a `PRODUCT_COST` `ExpenseDoc` with no `ExpenseAllocation` row at all would be counted on neither side and vanish from the P&L. Today it cannot happen — `app/api/expenses/route.ts:132` refuses a `PRODUCT_COST` doc with zero targets and `:159` refuses non-`CONFIRMED` targets. Card ۰۶'s preflight asserts it anyway (one cheap query) because a future route could re-open it silently.
+
+### ق۲ — reconciliation ۲: `openingInventoryValue` for the very first period
+
+Three parts, none of which invents a number:
+
+1. **Period N > 1** — `openingInventoryValue` = the **stored** `closingInventoryValue` of the immediately preceding `CLOSED` period. Never recomputed (`BRIEF ت۶`). If the preceding period is missing or still `OPEN`, the close is **refused** with an explicit message. A chain with a hole is not a chain.
+2. **Period one** — a required `InventoryValuationSnapshot` with `basis = OPENING_SEED` at the period's `startDate`, produced by the same valuation function every other snapshot uses (card ۰۴). The unit cost is **reconstructed from the `StockMove` ledger**: the `unitCost` of the latest inbound move (`qty > 0`, `unitCost IS NOT NULL`) at or before that instant. `StockMove.unitCost` is written on every inbound path — `landedUnitCost` by the purchase confirm, `outputUnitCost` by the production confirm — so this is a reconstruction, not a guess.
+   🔴 **Never `Product.currentUnitCost`** for a historical snapshot. It is a live cache that has moved on (its own schema comment says it is deliberately approximate); using it would value last quarter's stock at this quarter's prices and `BRIEF ت۶` would then freeze that wrong number forever.
+3. **Stock with no resolvable cost is labelled, not guessed.** A product with positive quantity and no inbound move carrying a `unitCost` (ADJUSTMENT-only stock, the 210 phase-0 imports) contributes **0** to the value and **1** to `uncostedProductCount`. The close is still allowed; the number is published with «موجودی بدون بهای شناخته‌شده: N کالا» on the same screen. Precedent and principle: `BRIEF ت۲` — a missing number stated plainly is honest, a guessed one is not.
+
+### ق۳ — reconciliation ۳: the exact status set, and the exact date field, for every input
+
+🔴 **One clock: the `StockMove` ledger.** `StockMove` has no event-date column, only `createdAt`, and the move is created in the same `$transaction` as the document's confirm. So **period membership for anything with an inventory side is `confirmedAt`, never the user-entered document date.** If `purchasesValue` were filtered by `invoiceDate` while the valuation walked `StockMove.createdAt`, a back-dated invoice would add to this quarter's purchases while its goods appeared in next quarter's opening inventory — COGS overstated here, understated there, and no error anywhere. `invoiceDate` and `producedAt` stay user-facing document dates, shown in the UI, never used for period membership.
+
+| snapshot field | source | status set | date field |
+|---|---|---|---|
+| `revenue` | `Invoice` minus `SalesReturn` | both `CONFIRMED` only — `DRAFT` and `CANCELLED` excluded | each on its **own** `confirmedAt` (a return is counted when the return was confirmed, not when the original sale was) |
+| | amount = `Σ (customerAmount + sponsorAmount)` − `Σ (refundCustomer + refundSponsor)` | | identical to `app/api/reports/summary/route.ts` so the two published numbers cannot contradict |
+| `purchasesValue` | `PurchaseInvoiceItem` | parent `PurchaseInvoice.status = CONFIRMED` | `PurchaseInvoice.confirmedAt` |
+| | amount = `Σ (netAmount + allocatedExpense)` — see ق۴, **not** `landedUnitCost × qty` | | |
+| production term | `ExpenseAllocation` | parent `ProductionOrder.status = CONFIRMED` | `ProductionOrder.confirmedAt` |
+| | amount = `Σ ExpenseAllocation.amount` (ق۱) | | |
+| `periodExpenses` | `ExpenseDoc` | `expenseCategory.kind = PERIOD_COST` **only** (`BRIEF ت۱`). `ExpenseDoc` has no status column — the row exists or it does not | `ExpenseDoc.occurredAt` (no inventory side, so the user's "this quarter's rent" is the right clock) |
+| `opening` / `closingInventoryValue` | `InventoryValuationSnapshot` | ق۲ | snapshot `asOf` |
+
+**Preflight (§۵-۴ step ۱) uses the document date, because a `DRAFT` has no `confirmedAt`:** any `DRAFT` `PurchaseInvoice` with `invoiceDate ≤ endDate`, or `DRAFT` `ProductionOrder` with `producedAt ≤ endDate`, blocks the close. **`≤ endDate`, not "inside the period"** — a draft dated before the period that is confirmed afterwards lands in a later period's purchases while its goods were already sold, which is the same split-clock bug from the other direction.
+
+### ق۴ — how remainder-bearing rounding and `Math.round` interact
+
+They do not collide, because they are used in disjoint situations, and the close engine must respect the boundary:
+
+- `splitProportional(total, weights)` (`apps/bazaar/lib/money/allocate.ts`) is for **splitting one total into N stored rows** — profit split, loss absorption, halving an odd amount. `Σ result === total` exactly, remainder to the largest weight, ties to the first index, so the caller's ordering must be deterministic. This is `BRIEF ت۳`, already built and already used by `lib/capital/credit-moves.ts` and `app/api/expenses/route.ts`. **Do not write a second splitter.** It has no test file today; card ۰۳ adds one.
+- `Math.round` is used **only** where the output is a single per-unit number with nowhere to put a remainder (`landedUnitCost` — deviation ۶; `outputUnitCost` — deviation ۱۳), and in both cases the **exact** total is stored in a separate column (`netAmount + allocatedExpense`; `ProductionOrder.totalCost`).
+- 🔴 **Therefore the close engine reads the exact-total columns and never multiplies a rounded unit cost by a quantity.** `Σ landedUnitCost × qty` can differ from `Σ (netAmount + allocatedExpense)` by up to half a toman per line, and that residue would be frozen into a snapshot and then show up as "the shares do not add up".
+- **Inventory valuation is the one place with no exact-total column to fall back on** — it is inherently `qty × unitCost`. So the snapshot stores the value it used, per product line, which is what makes the number explainable a quarter later. Same reasoning as `ProfitDistribution.weightedCapital` being stored.
+
+### ق۵ — concurrency: `pg_advisory_xact_lock`, yes, and exactly where (`BRIEF ت۱۲`, answered explicitly)
+
+**There is no "max + 1" anywhere in step 5** — `AccountingPeriod` is keyed by `@@unique([organizationId, jalaliYear, quarter])`, so a duplicate create is a `P2002` → `409`, not a race. The four historical breakages do not apply. Two real concurrency needs remain:
+
+1. **Claiming the close.** `tx.accountingPeriod.updateMany({ where: { id, organizationId, status: 'OPEN' }, data: { status: 'CLOSED', … } })` and refuse when `count === 0`. Copy the pattern verbatim from `app/api/purchase-invoices/[id]/confirm/route.ts` (its `claimed.count === 0 → ALREADY_CONFIRMED` block, line 62). Two simultaneous closes: one wins, the other gets `409`.
+2. **Stopping a document from landing in a period while it is being closed.** The claim above does not help: a confirm already in flight does not see `CLOSED`. So the close transaction takes `pg_advisory_xact_lock(hashtext('period-close:' || organizationId))` **before** reading any input, and every back-datable write path takes the **same** key before its own check (card ۰۷). A confirm then happens wholly before the close (and is counted) or wholly after (and is rejected). One shared key, exported once from `lib/periods/period-lock.ts` (card ۰۲) — never retyped.
+
+🔴 **The POS sale and sales-return paths are deliberately NOT guarded and NOT locked.** `Invoice.confirmedAt` and `SalesReturn.confirmedAt` are always "now" — neither is user-settable — so a sale cannot land in a closed period at all. Putting this lock on the hot POS path would serialize the till against an admin's quarterly close for no benefit. Do not "complete" card ۰۷ by adding it there.
+
+### ق۶ — the seam between the close engine and the reporting layer
+
+One function computes, one writes, one renders. Stated as a rule because the phase-24 lesson is that two code paths producing "the same" number diverge and nobody can say which is right:
+
+- **`computePeriodPL(inputs)`** (card ۰۲) is pure: named numeric inputs in, the seven snapshot figures out. It touches no DB, knows no status sets, and is the single definition of the arithmetic.
+- **`collectPeriodInputs(db, org, range)`** (card ۰۶) is the only place the status sets and date fields of ق۳ are written down. Both the close engine and the report API call it — the report is not allowed its own query set.
+- **The close engine persists `computePeriodPL`'s output as the frozen snapshot.** The report **never** persists and never closes a period (`BRIEF ت۷`).
+- 🔴 **For a `CLOSED` period the report returns the stored snapshot and does not recompute** (`BRIEF ت۶`). For an `OPEN` period or an arbitrary month it computes live and the response carries `computed: 'live'`, which the UI renders as «محاسبهٔ زنده — تا بستن دوره قابل تغییر است». A closed period's response carries `computed: 'snapshot'`. Without this flag the two numbers drift and the screen cannot say which it is showing.
+- **A quarterly figure is the formula run over the whole quarter, never the sum of three months** (`BRIEF ت۵`). Falls out for free: the report takes a range, not a list of months.
+
+### ق۷ — retro-allocation into a closed period is rejected (a gap in the spec, not a detail)
+
+Spec §۴-۳ justifies periodic averaging with "the freight and customs invoice always arrives **after** the goods, and with the periodic method every expense that arrives by quarter-end is in before the average is computed." True — and silent about one arriving **after** the close. Combined with `BRIEF ت۶` (a closed snapshot is never recomputed) the money would simply disappear: allocating a `PRODUCT_COST` expense onto a purchase invoice confirmed in a closed period raises that invoice's `allocatedExpense`, and no published number ever moves.
+
+**Decision: card ۰۷ rejects it with `409` and a message naming the period** — «دورهٔ ۱۴۰۵ فصل ۲ بسته شده است؛ این هزینه باید در دورهٔ باز ثبت شود». The expense is then recorded against the open period, where it is visible. This applies to `ExpenseDoc` create/delete, `PurchaseInvoice` confirm, `ProductionOrder` confirm, and `PaymentOut` create/edit/delete — the four document types whose date is user-settable. **Reopening a closed period is out of scope for step 5 and no route may set `CLOSED → OPEN`.**
+
+### ق۸ — how `PAID` settlement is recorded, so capital balance stays `Σ amount`
+
+`PaymentOut` + **two** `CapitalMove` rows, both at `endDate`: `PROFIT_RETAINED` `+share` (the distribution being credited) and `PROFIT_PAID` `−share` (it leaving again). Net effect on capital zero, which is exactly what the enum comment means by "does not reduce capital". One code path for both settlements — `RETAINED` is the first row alone — and the invariant `capitalBalance = Σ CapitalMove.amount` (relied on by `app/api/stakeholders/route.ts`'s `groupBy`) stays literally true. No zero-amount rows, no `WITHDRAWAL` (that means the owner took money out of capital, a different event). `RETAINED` is the standing procedure (`BRIEF ت۹`); `PAID` is supported and not the current practice.
+
+### ق۹ — `ProfitDistribution.lossRecoveryAmount`, one new field
+
+`BRIEF ت۱۰` (a negative capital balance is filled first, only the surplus is payable) is unexplainable without storing the amount that went into the hole. Same reasoning the spec already applies to `weightedCapital`: "ذخیره می‌شود تا عدد قابل توضیح باشد". So `total` stays the gross share and `lossRecoveryAmount` records how much of it was absorbed; payable = `total − lossRecoveryAmount`, derived, never stored. The recovery is computed from the stakeholder's capital balance **at `endDate`**, not today's.
+
+### ق۱۰ — the depreciation caveat lives in one component, so no surface can omit it
+
+`BRIEF ت۲` requires «استهلاک لحاظ نشده» on **every** surface showing `netProfit` or a stakeholder's share, as an acceptance row, and forbids any estimated or manual depreciation field. The sturdy way to get that is structural: card ۰۹ builds `components/reports/period-pl-breakdown.tsx` with the caveat inside it, and cards ۱۰ and ۱۲ render that component rather than their own layout. Each of the three cards then carries its own acceptance row greping for the string on its own page. **No card may add a depreciation input, column or settings field.** When phase 21 lands, the caveat is removed from one file.
+
+### ق۱۱ — what `retainedProfitEarnsCapitalReturn` actually switches
+
+`true` (default, `BRIEF ت۹`): every `CapitalMove` counts toward time-weighted capital. `false`: `PROFIT_RETAINED` moves are **excluded** from the weight, so a retained share raises the balance shown in the ledger but earns no capital return. One boolean parameter on `computeWeightedCapital`, no second function, no branch outside it.
+
+### ق۱۲ — `featureCapital` off
+
+`BRIEF ت۱۳`: the boundary is structural. `featureCapital = false` ⟹ zero `CapitalMove` and zero `ProfitDistribution` are produced by a close — **but the period still closes and its P&L is still published**, because a single-owner shop wants the quarterly profit number without any stakeholder split. Precedent: `openCreditForInvoice` in `lib/capital/credit-moves.ts` is silent, not erroring, when the flag is off. Where the flag is **on** and there is no active stakeholder, the close fails loudly — same choice, same reason as `NoActivePartnersError`.
+
+### ق۱۳ — access
+
+`ADMIN` / `SUPER_ADMIN` only, server-side, on every route and every page (`BRIEF ت۱۱`). `requireSession` + `requireAdmin` + `requireOrgId` from `@/lib/api-helpers` on API routes; `getServerSession` + `redirect('/pos')` on pages — copy `app/(protected)/stakeholders/page.tsx:15-18`. `roles` in `config/menu.ts` hides the item and is **not** the gate.
