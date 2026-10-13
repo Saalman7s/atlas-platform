@@ -42,6 +42,7 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | [۱۳](./cards/13.md) | `docs/core/ops/AGENT_FARM.md` (**only** §۶ bullet ۱, lines 157–162) | — | `impl-chore` | any | ✅ | `c45e5059` ⚠️ |
 | [۱۴](./cards/14.md) | `services/claude-runner/**` (card ۶ committed; ownership returns to this card) | — | `impl-build` | A | ✅ | `3f41489e` |
 | [۱۵](./cards/15.md) | `apps/smart-org/**` **except** `i18n/**` · `pnpm-lock.yaml` (ownership inherited from phase-0 card ۵ by decision ۲) | C | `impl-build` | **after ۸** | ✅ | `a03e6fcb` |
+| [۱۶](./cards/16.md) | root `package.json` (**only** the added `dev:smart-org` line) · `apps/smart-org/.env.example` (**new**) · `packages/core/database/prisma/smart-org/seed.ts` (**conditional**, one import line at most) | B (one-line exception) | `impl-feature` | ۴ | ⬜ | |
 
 **One transfer chain, one owner at a time.** `services/ai-print-api/src/aihub/aihub.module.ts` is the single integration point: card ۳ creates it and registers it in `app.module.ts` once; then **۳ → ۴ → ۵ → ۷ → ۱۱ → ۱۲**, each taking ownership only after the previous card commits. Every link is in a different wave, so no two owners are ever live. Each adapter ships its own Nest module contributing to the `AI_HUB_ADAPTERS` multi-provider token — **no card edits another card's adapter file, and nothing but this chain touches `app.module.ts`.** If a card finds `aihub.module.ts` already importing a module it was told to add: stop, the previous card is unfinished.
 
@@ -92,6 +93,16 @@ Three files import the generated client directly — `lib/db.ts` (imports `Prism
 | **معیار «تمام» ی این pack** | یک رابط کارکننده که **۰۴ (فنی)** و **۰۲ (منشی/فروش)** از پنل خودمان با این زیرساخت کار کنند — نه صرفاً کامیت‌شدن کارت‌ها. یعنی کارت‌های ۹ و ۱۰ (رابط کاربر) مرکز ثقل‌اند، نه حاشیه |
 | **ترتیب** | بقیهٔ کارت ۵ فاز ۰ و کل pack لندینگ **بعد از** این تحویل به مدیر smart-org می‌رسند |
 | **یک استثنای صریح** | اگر بخشی از کارت ۵ فاز ۰ برای **خودِ رابط چت** لازم است (نمونهٔ خود سعید: `dev:smart-org` در `package.json` ریشه)، همان بخش به این pack می‌آید. ⚠️ `SMO-M6` این را **اجرا نکرد** — در ۱۶۵k بود و §۵ موج تازه را منع می‌کند؛ برای جانشین به‌صورت کارت ثبت می‌شود، نه ادیت مدیر |
+
+## Decisions recorded by `SMO-M7` (۱۴۰۵/۰۷/۲۱)
+
+| # | decision | why / evidence |
+|---|---|---|
+| ۱ | **Card ۱۶ created** to carry Saeed's "one explicit exception" — the slice of phase-0 card ۵ that the chat interface itself needs. | His «تمام» criterion is ۰۴ and ۰۲ using the interface from our panel, and cards ۹/۱۰ have nowhere to run today. `SMO-M6` recorded this as the successor's job, as a card rather than a manager edit. Scoped to **one** added line in root `package.json` (session B's file) plus a new `.env.example`; a compose service and a `launch.json` entry are **deliberately excluded** and stay session B's — whether dev needs durable serving is a decision for after ۹ and ۱۰ exist. |
+| ۲ | **The blocker was configuration, not code.** `apps/smart-org` already boots — `next dev` ⇒ `✓ Ready in 206ms` on `3019`, which is the app's **own** declared port (`apps/smart-org/package.json`), free in both `docker-compose.dev.yml` and `.claude/launch.json`. | Measured before the card was written, so card ۱۶ spends its budget on the unknown (can a human **log in**) instead of rediscovering this. `db:seed:smart-org` already exists; the seeded user is `09120000001` / `atlas1234`; `auth.ts:121` requires `NEXTAUTH_SECRET`; `.env.local` is covered by `.gitignore:27` and no `.env.example` existed. |
+| ۳ | **The `dotenv` item in the seed stays a measurement, not a premise.** Card ۱۶ is told to run the seed and find out, and to add the import line **only if it actually fails**. | This is the phase's named failure pattern — a true literal fact generalised into a false rule. The earlier record said the issue was unresolved; nobody had tested it. Either outcome is a reportable answer. |
+
+⚠️ **A sizing mistake of mine worth recording, because it cost a dispatch.** I sent "boot the app and establish five facts" to `impl-scout`, which hit its 20-turn limit having reported nothing. The *question* was right (closed on the outcome — "what would stop a worker opening the dashboard?" — not on a symptom like "is `dev:smart-org` in `package.json`?"), but the **agent tier was wrong**: multi-step "measure it by trying" work is not scout-sized, however few lines its answer is. Resuming it with a strict "report what you already have, 15 lines, no new lines of investigation" recovered the full answer for ~26k tokens. **The rule to keep: `impl-scout` is for questions answerable by reading; anything that has to be *run* needs a worker tier.**
 
 ## Agent choice — one line each
 
