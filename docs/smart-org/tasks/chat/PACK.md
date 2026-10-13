@@ -42,7 +42,7 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | [۱۳](./cards/13.md) | `docs/core/ops/AGENT_FARM.md` (**only** §۶ bullet ۱, lines 157–162) | — | `impl-chore` | any | ✅ | `c45e5059` ⚠️ |
 | [۱۴](./cards/14.md) | `services/claude-runner/**` (card ۶ committed; ownership returns to this card) | — | `impl-build` | A | ✅ | `3f41489e` |
 | [۱۵](./cards/15.md) | `apps/smart-org/**` **except** `i18n/**` · `pnpm-lock.yaml` (ownership inherited from phase-0 card ۵ by decision ۲) | C | `impl-build` | **after ۸** | ✅ | `a03e6fcb` |
-| [۱۶](./cards/16.md) | root `package.json` (**only** the added `dev:smart-org` line) · `apps/smart-org/.env.example` (**new**) · `packages/core/database/prisma/smart-org/seed.ts` (**conditional**, one import line at most) | B (one-line exception) | `impl-feature` | ۴ | ⬜ | |
+| [۱۶](./cards/16.md) | root `package.json` (**only** the added `dev:smart-org` line) · `apps/smart-org/.env.example` (**new**) · `packages/core/database/prisma/smart-org/seed.ts` (**conditional**, one import line at most) | B (one-line exception) | `impl-feature` | ۴ | ✅ | `fab258e5` + `b68568b5` |
 
 **One transfer chain, one owner at a time.** `services/ai-print-api/src/aihub/aihub.module.ts` is the single integration point: card ۳ creates it and registers it in `app.module.ts` once; then **۳ → ۴ → ۵ → ۷ → ۱۱ → ۱۲**, each taking ownership only after the previous card commits. Every link is in a different wave, so no two owners are ever live. Each adapter ships its own Nest module contributing to the `AI_HUB_ADAPTERS` multi-provider token — **no card edits another card's adapter file, and nothing but this chain touches `app.module.ts`.** If a card finds `aihub.module.ts` already importing a module it was told to add: stop, the previous card is unfinished.
 
@@ -103,6 +103,18 @@ Three files import the generated client directly — `lib/db.ts` (imports `Prism
 | ۳ | **The `dotenv` item in the seed stays a measurement, not a premise.** Card ۱۶ is told to run the seed and find out, and to add the import line **only if it actually fails**. | This is the phase's named failure pattern — a true literal fact generalised into a false rule. The earlier record said the issue was unresolved; nobody had tested it. Either outcome is a reportable answer. |
 
 ⚠️ **A sizing mistake of mine worth recording, because it cost a dispatch.** I sent "boot the app and establish five facts" to `impl-scout`, which hit its 20-turn limit having reported nothing. The *question* was right (closed on the outcome — "what would stop a worker opening the dashboard?" — not on a symptom like "is `dev:smart-org` in `package.json`?"), but the **agent tier was wrong**: multi-step "measure it by trying" work is not scout-sized, however few lines its answer is. Resuming it with a strict "report what you already have, 15 lines, no new lines of investigation" recovered the full answer for ~26k tokens. **The rule to keep: `impl-scout` is for questions answerable by reading; anything that has to be *run* needs a worker tier.**
+
+### Outcome of card ۱۶ (`SMO-M7`)
+
+| کارت | کامیت | شاهد و انحراف |
+|---|---|---|
+| ۱۶ | `fab258e5` + `b68568b5` | هر دو کامیت تمیز و دقیقاً در دامنه (۲۵+۱ خط، و ۶ خط). `git branch`/`git worktree list` تمیز؛ `.env.local` در هیچ کامیتی نیست. **یک `impl-verify` ی مستقل هر سه ادعا را سنجید:** (۱) `pnpm dev:smart-org` از ریشه **واقعاً** بالا می‌آید — `▲ Next.js 16.2.10 (Turbopack) · ✓ Ready in 213ms` روی `3019`؛ (۲) login مستقل با کوکی پاک‌شده ⇒ `/dashboard`، و `/api/auth/session` یک session واقعی برمی‌گرداند (`role: OWNER`). `/dashboard` یک ۴۰۴ ی طبیعی Next است نه حلقه‌ی redirect — یعنی auth سالم است و فقط صفحه‌ی داشبورد (کارت ۱۰) نیست؛ (۳) مورد `dotenv` ی seed **نمی‌زند** — تأیید شد. |
+| | | **انحراف (موجه، و «سنجیده»ی مدیر را تصحیح کرد):** `apps/smart-org/app/api/auth/[...nextauth]/route.ts` **اصلاً وجود نداشت** ⇒ `/api/auth/csrf` ⇒ ۴۰۴ و login غیرممکن. کارگر یک کپی ۶ خطی از vakil-yar گذاشت، در کامیت **جدا**، با توضیح اینکه از قلم‌افتادگی کارت ۱۵ است. من در کارت نوشته بودم «بلاک‌کننده پیکربندی است نه کد» و **غلط بود**. |
+| | | ⚠️ **شرط ۱ در گزارش کارگر ثابت نشده بود و خودش هم همین را گفت:** پورت ۳۰۱۹ مشغول بود (سروری که عامل قبلی جا گذاشته بود) پس اسکریپت را با **بازرسی** تأیید کرده بود نه اجرا. بازبین سرور سرگردان (`pid 570407`) را کشت و اجرا کرد ⇒ نتیجه درست بود، ولی **استدلال، آزمون نیست**. |
+
+🔴 **دو یافته‌ی بازبین که مال کارت ۹ و ۱۰ است، نه کارت ۱۶ — در `cards/09.md` ثبت شد:**
+۱. `apps/smart-org/app/api/health/` یک پوشه‌ی **خالی** است (هیچ `route.ts`)، همان الگوی `[...nextauth]`. `curl /api/health` ⇒ **۴۰۱ نه ۴۰۴**، یعنی شکاف ماسک شده است نه دیده‌شدنی.
+۲. ⚠️ **و توضیح بازبین برای آن ۴۰۱ غلط بود — الگو بار چهارم.** گفت «middleware ی smart-org مسیر `/api/*` را می‌گیرد»، ولی `apps/smart-org/middleware.ts` **وجود ندارد**. دروازه‌ی واقعی `apps/smart-org/proxy.ts` است: **Next 16 نام `middleware.ts` را به `proxy.ts` عوض کرده.** هر کسی که برای پیدا کردن دروازه‌ی auth دنبال `middleware.ts` بگردد نتیجه می‌گیرد «دروازه‌ای نیست» — که برای کارتی که مسیر `app/api/chat/**` را می‌سازد خطای گرانی است.
 
 ## Agent choice — one line each
 
