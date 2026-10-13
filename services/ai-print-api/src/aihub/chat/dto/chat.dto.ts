@@ -38,12 +38,10 @@ export class ChatDto {
    * `--resume <sid>`, card ۷). The gateway is stateless (CHAT_GATEWAY_PLAN.md
    * §۱) — this is accepted here and passed through to the adapter request
    * verbatim, never read, never persisted, never validated beyond "is a
-   * string". `contract.ts`'s `AiHubGenerateRequest` has no field for it
-   * (card ۴ shipped before this existed) — `chat.service.ts` attaches it to
-   * the adapter request as an additive, duck-typed property instead of
-   * editing that file. See the note in `chat.service.ts` and this card's
-   * report for why that is a gap for card ۷/۱۱/۱۲ to close properly, not a
-   * thing this card can fix inside its own paths.
+   * string". Formalised as a real field on `contract.ts`'s
+   * `AiHubGenerateRequest` by card ۷ (card ۵ shipped this DTO field before
+   * any adapter needed the typed version, and carried it through as a
+   * duck-typed property in the meantime — see `chat.service.ts`).
    */
   @IsOptional()
   @IsString()

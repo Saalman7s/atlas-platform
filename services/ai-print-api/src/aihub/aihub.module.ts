@@ -3,6 +3,7 @@ import { MeteringModule } from '../metering/metering.module';
 import { RoutingModule } from './routing/routing.module';
 import { GenerateModule } from './generate/generate.module';
 import { ChatModule } from './chat/chat.module';
+import { ClaudeRunnerAdapterModule } from './adapters/claude-runner/claude-runner-adapter.module';
 
 /**
  * Integration point for the ai-hub transfer chain (SMO-M4 chat pack): card ۳
@@ -22,9 +23,15 @@ import { ChatModule } from './chat/chat.module';
  * (SSE). It reuses `GenerateModule`'s already-registered fake adapter
  * through the same global registry; it does not import `FakeAdapterModule`
  * itself.
+ *
+ * Card ۷ added `ClaudeRunnerAdapterModule` — route ۱'s real adapter. Unlike
+ * `FakeAdapterModule` (owned by `GenerateModule`) this one has no single
+ * controller-owning module to live inside (both `GenerateModule` and
+ * `ChatModule` resolve route ۱ through the shared `AiHubAdapterRegistry`),
+ * so it is imported here directly instead — still exactly one line.
  */
 @Module({
-  imports: [MeteringModule, RoutingModule, GenerateModule, ChatModule],
+  imports: [MeteringModule, RoutingModule, GenerateModule, ChatModule, ClaudeRunnerAdapterModule],
   exports: [MeteringModule, RoutingModule, GenerateModule, ChatModule],
 })
 export class AiHubModule {}
