@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
+import { AiHubModule } from './aihub/aihub.module';
 import { AiModule } from './ai/ai.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -23,6 +24,7 @@ import { StructuredLoggerService } from '@atlas/nestjs';
     JobsModule,
     StorageModule,
     AiModule,
+    AiHubModule,
     AuthModule,
     PricingModule,
     DashboardModule,
