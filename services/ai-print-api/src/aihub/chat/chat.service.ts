@@ -112,7 +112,7 @@ export class ChatService {
     const modelTier = body.modelTier ?? 'standard';
     const feature = body.feature;
 
-    const baseAdapterRequest: AiHubGenerateRequest = {
+    const adapterRequest: AiHubGenerateRequest = {
       tenantId: tenant.id,
       subjectRef,
       feature,
@@ -121,13 +121,10 @@ export class ChatService {
       model,
       messages: body.input.messages.map((m) => ({ role: m.role, content: m.content })),
       maxOutputTokens: body.maxOutputTokens,
-    };
-    // `providerSessionId` is not part of `contract.ts`'s `AiHubGenerateRequest`
-    // (card ۴ shipped before this card needed it) — attached as an additive,
-    // duck-typed property instead of editing that file. See `chat.dto.ts`'s
-    // doc comment and this card's report.
-    const adapterRequest: AiHubGenerateRequest & { providerSessionId?: string } = {
-      ...baseAdapterRequest,
+      // Card ۷ formalised this onto `contract.ts`'s `AiHubGenerateRequest`
+      // (card ۵ shipped it as a duck-typed property, before any adapter
+      // needed it for real) — round-tripped verbatim to whichever adapter
+      // resolves for the route; the fake adapter and route ۲/۳ ignore it.
       providerSessionId: body.providerSessionId,
     };
 
@@ -236,9 +233,15 @@ export class ChatService {
       signalAcquired = resolve;
     });
 
+    // `consumeStream` now finalises its OWN `UsageRecord` (chargeSuccess/
+    // recordFailure) before it returns — see that method's doc comment —
+    // so it runs to completion entirely inside this lock's transaction:
+    // the billing write is covered by the same concurrency-۱ guarantee as
+    // the provider call itself, not a separate fire-and-forget step after
+    // the lock already released.
     const lockResultPromise = this.ownerLock.runExclusive(async () => {
       signalAcquired();
-      return this.consumeStream({ adapter, adapterRequest, signal: abortController.signal, subject, requestId });
+      return this.consumeStream({ adapter, adapterRequest, signal: abortController.signal, subject, requestId, meterArgs });
     });
 
     const acquired = await Promise.race([
@@ -254,19 +257,13 @@ export class ChatService {
       throw new OwnerRouteConcurrencyException(requestId);
     }
 
-    // Acquired: the lock-holding transaction is open and `consumeStream` is
-    // already running, pushing events into `subject`. Finalise the
-    // UsageRecord once it (and the lock) finishes — fire-and-forget from
-    // this method's point of view, the Observable below does not wait on it.
-    void lockResultPromise
-      .then(async (outcome) => {
-        if (outcome.acquired) {
-          await this.finalizeUsage(outcome.result, meterArgs);
-        }
-      })
-      .catch((error) => {
-        this.logger.error(`chat: owner-route stream finalisation failed requestId=${requestId}`, error as Error);
-      });
+    // Acquired: `consumeStream` is already running and will finalise its
+    // own UsageRecord before the lock releases. Nothing left to await here
+    // except surfacing a genuinely unexpected failure (consumeStream itself
+    // never throws — see its doc comment — so this is defence in depth).
+    void lockResultPromise.catch((error) => {
+      this.logger.error(`chat: owner-route stream failed requestId=${requestId}`, error as Error);
+    });
 
     return this.toSseObservable(subject, abortController, requestId, socket);
   }
@@ -286,11 +283,14 @@ export class ChatService {
     const subject = new ReplaySubject<AiHubEvent>();
     const abortController = new AbortController();
 
-    void this.consumeStream({ adapter, adapterRequest, signal: abortController.signal, subject, requestId })
-      .then((result) => this.finalizeUsage(result, meterArgs))
-      .catch((error) => {
-        this.logger.error(`chat: stream finalisation failed requestId=${requestId}`, error as Error);
-      });
+    // `consumeStream` finalises its own UsageRecord before it returns (see
+    // its doc comment) — nothing left to chain here except surfacing a
+    // genuinely unexpected failure.
+    void this.consumeStream({ adapter, adapterRequest, signal: abortController.signal, subject, requestId, meterArgs }).catch(
+      (error) => {
+        this.logger.error(`chat: stream consumption failed requestId=${requestId}`, error as Error);
+      },
+    );
 
     return this.toSseObservable(subject, abortController, requestId, socket);
   }
@@ -360,8 +360,22 @@ export class ChatService {
    * forwarding every event to `subject` as it arrives, while buffering the
    * token counts for the eventual `UsageRecord` — card ۵'s "buffer the
    * token counts as events arrive" rule. Never throws: any adapter failure
-   * is captured into the returned accumulator instead, so the caller can
-   * always write exactly one record.
+   * is captured into the accumulator instead, so exactly one record is
+   * always written.
+   *
+   * 🔴 Card ۷ addition: finalises that `UsageRecord` itself, BEFORE
+   * completing `subject` — not afterwards, as a separate fire-and-forget
+   * step the way card ۵ left it. That reordering is what makes
+   * `usageRecordId` (contract.ts's new optional field on the `done` event)
+   * possible at all: the id does not exist until `MeteringService.
+   * chargeSuccess()` actually writes the row, which is unavoidably AFTER
+   * the adapter's own terminal event arrives — so the adapter's bare
+   * `done` is deliberately NOT forwarded as-is; it is held, the charge (or
+   * failure record) is written, and an enriched `done` carrying the real
+   * `usageRecordId` is emitted in its place. For route ۱ this also means
+   * the concurrency-۱ lock (`streamOwnerRoute`) now stays held across the
+   * billing write too, not just the provider call — a strictly stronger
+   * guarantee than before, not a behaviour change anything else depends on.
    */
   private async consumeStream(args: {
     adapter: AiHubAdapter;
@@ -369,8 +383,9 @@ export class ChatService {
     signal: AbortSignal;
     subject: ReplaySubject<AiHubEvent>;
     requestId: string;
+    meterArgs: MeterArgs;
   }): Promise<StreamAccumulator> {
-    const { adapter, adapterRequest, signal, subject, requestId } = args;
+    const { adapter, adapterRequest, signal, subject, requestId, meterArgs } = args;
 
     const inputText = adapterRequest.messages.map((m) => m.content).join('\n');
     const accumulator: StreamAccumulator = {
@@ -393,6 +408,11 @@ export class ChatService {
 
     try {
       for await (const event of adapter.stream(adapterRequest, signal)) {
+        if (event.type === 'done') {
+          // Held, not forwarded — see this method's doc comment. Finalised
+          // below, after the loop, once the terminal state is fully known.
+          break;
+        }
         subject.next(event);
         switch (event.type) {
           case 'text_delta':
@@ -419,46 +439,62 @@ export class ChatService {
             }
             break;
           case 'tool_event':
-          case 'done':
             break;
         }
-        if (event.type === 'done' || event.type === 'error') {
+        if (event.type === 'error') {
           break;
         }
       }
     } catch (error) {
       accumulator.providerErrorMessage = error instanceof Error ? error.message : String(error);
       subject.next({ type: 'error', message: accumulator.providerErrorMessage, code: 'provider_error' });
+    }
+
+    // ── finalise the UsageRecord, THEN complete the subject — see this
+    // method's doc comment for why the ordering matters. A client-initiated
+    // abort still consumed tokens (card ۵'s explicit rule) so it is charged
+    // OK, not treated as a failure; only a genuine adapter/provider error
+    // (never reported as `aborted`) is PROVIDER_ERROR. Neither path's own
+    // DB write can throw past this method — a failure here is logged and
+    // swallowed, with a bare `done` emitted so the client is never left
+    // hanging, rather than losing the whole request to an unhandled
+    // rejection over a bookkeeping write that already happened in spirit
+    // (the provider call itself completed either way).
+    try {
+      if (accumulator.providerErrorMessage && !accumulator.aborted) {
+        await this.metering.recordFailure({
+          ...meterArgs,
+          inputTokens: accumulator.inputTokens,
+          outputTokens: accumulator.outputTokens,
+          cachedTokens: accumulator.cachedTokens,
+          status: 'PROVIDER_ERROR',
+          errorCode: 'provider_error',
+        });
+      } else {
+        const charge = await this.metering.chargeSuccess({
+          ...meterArgs,
+          inputTokens: accumulator.inputTokens,
+          outputTokens: accumulator.outputTokens,
+          cachedTokens: accumulator.cachedTokens,
+          nominalCostUsd: meterArgs.route === AiRoute.CLAUDE_CODE_OWNER ? accumulator.nominalCostUsd : undefined,
+        });
+        if (!accumulator.aborted) {
+          // An aborted stream has no client left reading `subject` — still
+          // correct to skip, not just harmless, so a disconnect never looks
+          // like a second answer arrived.
+          subject.next({ type: 'done', usageRecordId: charge.usageRecord.id });
+        }
+      }
+    } catch (error) {
+      this.logger.error(`chat: usage finalisation failed requestId=${requestId}`, error as Error);
+      if (!accumulator.aborted && !accumulator.providerErrorMessage) {
+        subject.next({ type: 'done' });
+      }
     } finally {
       subject.complete();
     }
 
     return accumulator;
-  }
-
-  private async finalizeUsage(result: StreamAccumulator, meterArgs: MeterArgs): Promise<void> {
-    // A client-initiated abort still consumed tokens — card ۵'s explicit
-    // rule — so it is charged OK, not treated as a failure. Only a genuine
-    // adapter/provider error (never reported as `aborted`) is PROVIDER_ERROR.
-    if (result.providerErrorMessage && !result.aborted) {
-      await this.metering.recordFailure({
-        ...meterArgs,
-        inputTokens: result.inputTokens,
-        outputTokens: result.outputTokens,
-        cachedTokens: result.cachedTokens,
-        status: 'PROVIDER_ERROR',
-        errorCode: 'provider_error',
-      });
-      return;
-    }
-
-    await this.metering.chargeSuccess({
-      ...meterArgs,
-      inputTokens: result.inputTokens,
-      outputTokens: result.outputTokens,
-      cachedTokens: result.cachedTokens,
-      nominalCostUsd: meterArgs.route === AiRoute.CLAUDE_CODE_OWNER ? result.nominalCostUsd : undefined,
-    });
   }
 
   // ───────────────────────────────────────────────────── idempotent replay
@@ -484,7 +520,11 @@ export class ChatService {
             cachedTokens: record.cachedTokens,
           },
         };
-        const doneEvent: AiHubEvent = { type: 'done' };
+        // Card ۷: a replay's `usageRecordId` is the ORIGINAL record (already
+        // exists on disk — nothing new to write), so it rides on `done`
+        // just as a fresh call's does, no special-casing needed by a
+        // consumer (`sse.ts`/`route.ts`) that only looks at the event shape.
+        const doneEvent: AiHubEvent = { type: 'done', usageRecordId: record.id };
         return new Observable<MessageEvent>((subscriber) => {
           subscriber.next({ data: usageEvent });
           subscriber.next({ data: doneEvent });

@@ -39,6 +39,19 @@ export interface AiHubGenerateRequest {
   model: string | null;
   messages: AiHubChatMessage[];
   maxOutputTokens?: number;
+  /**
+   * Opaque provider-side conversation handle (card ۷ — the claude-runner
+   * adapter's `claude --resume <sessionId>`). The gateway itself is
+   * stateless (`CHAT_GATEWAY_PLAN.md` §۱) and never reads or validates
+   * this beyond "is a string" — it is accepted on `ChatDto`/`GenerateDto`
+   * and passed straight through to whichever adapter resolves for the
+   * route. Added here by card ۷, formalising what card ۵ shipped as a
+   * duck-typed property on this same interface (see that card's report and
+   * `chat.service.ts`'s history) — a provider that has no notion of a
+   * resumable session (the fake adapter, Anthropic's stateless API,
+   * Ollama) simply ignores it.
+   */
+  providerSessionId?: string;
 }
 
 export interface AiHubGenerateResult {
@@ -59,9 +72,29 @@ export interface AiHubGenerateResult {
 export type AiHubEvent =
   | { type: 'text_delta'; text: string }
   | { type: 'tool_event'; name: string; data?: unknown }
-  | { type: 'usage'; usage: AiHubUsage }
+  | {
+      type: 'usage';
+      usage: AiHubUsage;
+      /** Round-tripped provider session handle (card ۷'s claude-runner) —
+       * populated the moment the adapter itself knows it, which is BEFORE
+       * the stream ends (the runner's `result` event carries both
+       * `total_cost_usd` and `session_id` together). Absent for every
+       * other route/adapter. */
+      providerSessionId?: string;
+    }
   | { type: 'error'; message: string; code?: string }
-  | { type: 'done' };
+  | {
+      type: 'done';
+      /** `UsageRecord.id` for the call this stream just finished (card
+       * ۷). Only knowable AFTER `MeteringService.chargeSuccess()`
+       * actually writes the row — which happens AFTER the adapter's own
+       * terminal event, never before — so unlike `providerSessionId`
+       * above this cannot ride on `usage`; `done` is the one event every
+       * successful stream ends with, so it is the vehicle. Absent on an
+       * aborted stream (no client left to read it) or when billing itself
+       * failed (see `chat.service.ts`'s `consumeStream`). */
+      usageRecordId?: string;
+    };
 
 export interface AiHubAdapter {
   /** Stable identifier used by `AiHubAdapterRegistry` and by
