@@ -31,12 +31,12 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | [۲](./cards/02.md) | `packages/core/database/prisma/ai-print/**` · `services/ai-print-api/prisma/schema.prisma` | E | `impl-build` | ۲ | ✅ | `f0faf7eb` |
 | [۳](./cards/03.md) | `services/ai-print-api/src/metering/**` · `src/aihub/routing/**` · `src/aihub/aihub.module.ts` · `src/app.module.ts` | E⁺ | `impl-build` | ۳ | ✅ | `6c1dd6a4` |
 | [۴](./cards/04.md) | `services/ai-print-api/src/aihub/adapters/contract.ts` · `src/aihub/adapters/fake/**` · `src/aihub/generate/**` | E⁺ | `impl-build` | ۴ | ✅ | `487fbba8` + `412e43df` |
-| [۵](./cards/05.md) | `services/ai-print-api/src/aihub/chat/**` | E⁺ | `impl-build` | ۵ | ⬜ | |
+| [۵](./cards/05.md) | `services/ai-print-api/src/aihub/chat/**` · `src/aihub/aihub.module.ts` (from ۴) · `src/aihub/adapters/fake/**` (**SMO-M8: only an additive env-gated stream delay**, for the disconnect/lock-hold tests) | E⁺ | `impl-build` | ۵ | ✅ | `1d0ca5f7` |
 | [۶](./cards/06.md) | `services/claude-runner/**` | — | `impl-build` | ۳ | ✅ | `563a3121` |
 | [۷](./cards/07.md) | `services/ai-print-api/src/aihub/adapters/claude-runner/**` · `docs/smart-org/features/claude-runner/**` | E⁺ | `impl-build` | ۶ | ⬜ | |
 | [۸](./cards/08.md) | `packages/core/database/prisma/smart-org/schema.prisma` (**transferred from landing card ۲**) · `.../smart-org/migrations/**` · `apps/smart-org/prisma/schema.prisma` | A | `impl-build` | ۵ | ✅ | `8fb62441` |
-| [۹](./cards/09.md) | `apps/smart-org/app/api/chat/**` · `apps/smart-org/lib/ai/**` | C | `impl-build` | ۶ | 🔴 BLOCKED | |
-| [۱۰](./cards/10.md) | `apps/smart-org/app/dashboard/chat/**` | C | `impl-metronic` | ۷ | 🔴 BLOCKED | |
+| [۹](./cards/09.md) | `apps/smart-org/app/api/chat/**` · `apps/smart-org/lib/ai/**` | C | `impl-build` | ۶ | 🔵 SMO-M8 | |
+| [۱۰](./cards/10.md) | `apps/smart-org/app/dashboard/chat/**` | C | `impl-metronic` | ۷ | ⬜ (after ۹) | |
 | [۱۱](./cards/11.md) | `services/ai-print-api/src/aihub/adapters/anthropic/**` | E⁺ | `impl-build` | ۸ | ⬜ 🟡 | |
 | [۱۲](./cards/12.md) | `services/ai-print-api/src/aihub/adapters/ollama/**` | E⁺ | `impl-feature` | ۸ | ⬜ 🟡 | |
 | [۱۳](./cards/13.md) | `docs/core/ops/AGENT_FARM.md` (**only** §۶ bullet ۱, lines 157–162) | — | `impl-chore` | any | ✅ | `c45e5059` ⚠️ |
@@ -128,6 +128,18 @@ Three files import the generated client directly — `lib/db.ts` (imports `Prism
 ۱. **`AI_HUB_ADAPTERS` به‌عنوان multi-provider token وجود ندارد و نمی‌تواند وجود داشته باشد.** NestJS مکانیزم عمومی `multi:true` ندارد (فقط برای `APP_GUARD` و امثالش hard-code شده)، و دو ماژول خواهر که همان token را provide کنند **بی‌صدا یکدیگر را سایه می‌کنند** نه تجمیع. جایش `AiHubAdapterRegistry` ساخته شد — یک singleton ی `@Global()` با ثبت‌نام در `onModuleInit()`. **کارت ۷ · ۱۱ · ۱۲ باید در registry ثبت‌نام کنند، نه در token.** قرارداد توسعه در `adapters/contract.ts` مستند است.
 ۲. **هدر `X-Atlas-Subject` اضافه شد و در `data-model-extraction.md` §۸-۴ مستند نیست.** فهرست هدرهای مستند هیچ راهی برای حمل `subjectRef` ی هر کاربر نداشت، که یعنی هر `AiRouteGrant` ی subject-scoped — از جمله کل داستان «درخواست مسیر ۱ ی جعلی ⇒ ۴۰۳» — دست‌نیافتنی می‌مانْد. اختیاری است و نبودش به grant ی پیش‌فرض workspace برمی‌گردد. server-to-server است پس `allowedHeaders` ی CORS دست نخورد. **کارت ۵ و ۹ باید این هدر را بفرستند.**
 ۳. **replay ی idempotent، `output.text` ی اصلی را بازنمی‌سازد.** retry با `Idempotency-Key` ی شناخته‌شده **پیش از** route resolution و هر خواندن سهمیه چک می‌شود و بی فراخوان دوباره‌ی adapter کوتاه می‌شود (قوی‌تر از «دوبار نشمار»: سهمیه‌ی تمام‌شده بعد از فراخوان اصلی، retry ی خودش را خراب نمی‌کند) — ولی متن پاسخ جایی ذخیره نمی‌شود. **کارت ۹ نباید روی بازگشت متن در replay حساب کند.**
+
+### Outcome of card ۵ (`SMO-M8`, ۱۴۰۵/۰۷/۲۱)
+
+| کارت | کامیت | شاهد |
+|---|---|---|
+| ۵ | `1d0ca5f7` | `card-audit.sh` تمیز (۶ فایل، همه داخل مالکیت، `tsc` پاک). `aihub.module.ts` دقیقاً یک import (`ChatModule`). کارگر به سقف ۱۱۰ نوبت خورد و با `SendMessage` ادامه داد. **`impl-verify` ی مستقل با اجرا، شش مورد — هر شش CONFIRMED:** (الف) **قفل در طول کل stream:** ناظر `psql` ی خام بیرون اپ `pg_try_advisory_lock` را در ۱، ۳ و ۵ ثانیه ⇒ `f`، بعد از پایان ⇒ `t`؛ `/v1/generate` ی هم‌زمان ⇒ `429` در ۱۵ms. (ب) **قطع کلاینت:** `timeout --signal=KILL 2 curl` ⇒ یک ثانیه بعد قفل آزاد (پیش از پایان طبیعی ۴ ثانیه‌ی باقی‌مانده — یعنی adapter واقعاً ایستاد)، دقیقاً ۱ رکورد `OK` با توکن > ۰. (ج) همان `Idempotency-Key` دو بار هم‌زمان ⇒ ۱ رکورد، بی شارژ دوباره. (د) ۴۰۲/۴۰۳ JSON ی ساده پیش از هر بایت SSE. (ه) پیش‌فرض بی‌تأخیر سالم. (و) یادداشت زیر. |
+
+سه یافته‌ی کارگر که audit نمی‌دید و بازبین تأیید کرد: (۱) `request.on('close')` ی خود Nest در این استک **هرگز** روی قطع واقعی شلیک نمی‌کند — بی `request.socket.once('close')` لغو کلاینت هزینه را متوقف نمی‌کرد؛ (۲) ثابتِ سطح ماژول env را پیش از `loadEnvironmentVariables()` می‌خواند (همیشه ۰)؛ (۳) `@HttpCode(200)` لازم بود (همان تله‌ی ۲۰۱ ی کارت ۴).
+
+برای کارت‌های بعد: **قاب SSE** = هر `data:` خودِ JSON ی `AiHubEvent` است و فیلد `event:` ندارد — روی `type` تفکیک کن. خطای وسط stream یک رویداد `error` درون‌باند است نه کد HTTP. **replay ی idempotent** = فقط `usage` + `done` بی `text_delta` (خطا یا جواب خالی نیست). `providerSessionId` در `AiHubGenerateRequest` ی `contract.ts` فیلد ندارد — به‌صورت duck-typed عبور می‌کند؛ کارت ۷ باید رسمی‌اش کند یا گزارشش دهد.
+
+⚠️ **دو واقعیت پیکربندی dev، پیش‌وجود، مال کارت ۵ نیستند:** (۱) کانتینر پیش‌فرض `AI_HUB_FAKE_ADAPTER` ندارد ⇒ `/v1/chat` و `/v1/generate` هر دو `502 no ai-hub adapter registered`؛ هر تست یک `.env` ی موقت می‌خواهد ⇒ **کارت ۷ و ۹ موازی نمی‌روند** (هر دو همان `.env` را می‌نویسند و همان کانتینر را restart می‌کنند). (۲) `AIPP_FALLBACK_USD_TOMAN_RATE` unset ⇒ نرخ ۱ تومان ⇒ `priceRial = 0` (`exchange-rate.service.ts:110-114`) — برای ۰۴/۰۲ روی dev گزارش مصرف ریالی صفر نشان می‌دهد.
 
 ## Agent choice — one line each
 
