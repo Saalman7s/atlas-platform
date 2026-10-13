@@ -78,10 +78,11 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  memberships   Membership[]
-  platformAdmin PlatformAdmin?
-  notifications Notification[]
-  accessLogs    AccessLog[]
+  memberships       Membership[]
+  platformAdmin     PlatformAdmin?
+  notifications     Notification[]
+  accessLogs        AccessLog[]
+  chatConversations ChatConversation[]
 }
 
 model PlatformAdmin {
@@ -148,6 +149,7 @@ model Workspace {
   aiUsageLinks      WorkspaceAiTenantLink[]
   accessLogs        AccessLog[]
   expenses          Expense[]
+  chatConversations ChatConversation[]
 
   @@index([partnerId])
   @@index([businessCategoryId])
@@ -1069,4 +1071,91 @@ model License {
   installation Installation @relation(fields: [installationId], references: [id], onDelete: Cascade)
 
   @@index([installationId, status])
+}
+
+// ─────────────────────────────────────────────────────────
+// ۱۳) چت و درگاه مدل — `docs/smart-org/features/CHAT_GATEWAY_PLAN.md` §۲
+//     (تصمیم چ‌ت۲). ⚠️ گفتگو حالتِ اپ است، نه یک Document ن‌طرفه‌ی سرپرستی‌شده:
+//     دیده‌شدنش از روی مجموعهٔ طرف‌ها derive نمی‌شود، از workspaceId/ownerUserId
+//     مستقیم می‌آید — پس تلهٔ ۸ PLAN §۴ («Document نباید workspaceId داشته باشد»)
+//     این دو مدل را شامل نمی‌شود؛ این‌جا دربارهٔ جدول دیگری است.
+// ─────────────────────────────────────────────────────────
+
+/// سه مسیر درگاه مدل. 🔴 دقیقاً همین سه مقدار در `prisma/ai-print/schema.prisma`
+/// هم به‌صورت `enum AiRoute` جداگانه تعریف شده‌اند — دو پایگاه‌داده‌ی مستقل
+/// (`smart_org_db` و `aip_db`)، پس یک enum مشترک بین‌پایگاه‌داده‌ای ممکن نیست؛
+/// هر تغییر در این enum باید در هر دو فایل با هم اعمال شود.
+enum AiRoute {
+  CLAUDE_CODE_OWNER // مسیر ۱ — فقط سعید، agent کامل روی dev؛ قید اشتراک کد در درگاه است نه این‌جا
+  ANTHROPIC_API // مسیر ۲ — کلید مستقیم Anthropic، سنجش توکنی به ازای تعرفه
+  OLLAMA // مسیر ۳ — Ollama داخلی، فقط ثبت، بدون هزینه
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+  TOOL // رویداد ابزار مسیر ۱ — متن آن در events نگه داشته می‌شود نه در content
+}
+
+enum ChatMessageStatus {
+  STREAMING // اگر بعد از کرش درگاه/اجراگر همین‌جا بماند، UI پیام را ناموفق نشان می‌دهد نه یک حباب خالی
+  DONE
+  ERROR
+}
+
+/// گفتگوی چت — داده‌ی اپ، نه سند ن‌طرفه (یادداشت بالای این بخش را ببین).
+model ChatConversation {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  // دیده‌شدن: فقط صاحب — چ‌ت۲ در PLAN §۲. دسترسیِ «+ مدیر محیط کاری» از
+  // Membership.role ∈ {OWNER, ADMIN} می‌آید (کارت ۹)، نه از ستونی این‌جا.
+  ownerUserId       String
+  title             String?
+  /// در لحظهٔ ساخت قفل می‌شود؛ بعدش دیگر قابل تغییر نیست (`CHAT_GATEWAY_PLAN.md` §۲).
+  route             AiRoute
+  model             String?
+  /// session_id برای `claude --resume`، فقط برای مسیر ۱ معنا دارد؛ مسیرهای ۲ و ۳
+  /// همیشه NULL می‌مانند.
+  providerSessionId String?
+  archivedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // حذف Workspace یعنی گفتگوهای آن هم حذف می‌شوند — گفتگو بدون محیط کاری معنا ندارد.
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  // حذف User مجاز نیست تا وقتی گفتگویی به او اشاره می‌کند (قاعدهٔ خانگی isActive
+  // به‌جای soft-delete؛ کاربر واقعی isActive=false می‌شود نه حذف) — Restrict فقط محافظ است.
+  ownerUser User      @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+
+  messages ChatMessage[]
+
+  // چ‌ت۲ — صاحب **و** مدیر محیط کاری (کارت ۹) در یک کوئری. عمداً بدون
+  // isPrivate/visibility یا جدول ACL جدا: یک مکانیسم دوم کنار Membership.role
+  // یعنی این دو دیر یا زود از هم واگرا می‌شوند.
+  @@index([workspaceId, ownerUserId, updatedAt])
+}
+
+/// پیام چت. محتوای مسیر ۱ شامل رویدادهای ابزار (events) هم می‌شود.
+model ChatMessage {
+  /// = Idempotency-Key فرستاده‌شده به درگاه هنگام ارسال این پیام — تکرار یک
+  /// ارسال (مثلاً به‌خاطر timeout شبکه) دوباره سنجش نمی‌شود؛ پس این ستون فقط
+  /// شناسهٔ ردیف نیست، تضمین idempotency هم هست.
+  id             String            @id @default(cuid())
+  conversationId String
+  role           ChatRole
+  content        String            @db.Text
+  /// رویدادهای ابزار مسیر ۱ (tool_use/tool_result از stream-json)، برای مسیرهای دیگر NULL
+  events         Json?
+  status         ChatMessageStatus @default(STREAMING)
+  /// UsageRecord.id در `aip_db` (پایگاه‌داده‌ی دیگر). عمداً FK نیست — `aip_db` و
+  /// `smart_org_db` دو پایگاه‌داده‌ی مستقل‌اند و FK بین‌پایگاه‌داده‌ای در Postgres ممکن نیست.
+  usageRecordId  String?
+  inputTokens    Int               @default(0)
+  outputTokens   Int               @default(0)
+  createdAt      DateTime          @default(now())
+
+  // حذف ChatConversation یعنی پیام‌های آن هم حذف می‌شوند — پیام بدون گفتگو معنا ندارد.
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
 }
