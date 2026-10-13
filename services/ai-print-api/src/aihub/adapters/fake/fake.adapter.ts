@@ -15,6 +15,54 @@ const FAKE_OUTPUT_TOKENS = 17;
 const STREAM_CHUNK_SIZE = 4;
 
 /**
+ * Additive, env-gated per-chunk delay (card ۵, `SMO-M8` transfer — ONLY this
+ * constant and its use in `stream()` changed in this file for card ۵).
+ * Default `0` ⇒ byte-for-byte identical timing to card ۴'s original
+ * `stream()` — no delay, nothing observable differs. Set
+ * `AI_HUB_FAKE_STREAM_DELAY_MS` to make a fake stream last long enough to
+ * exercise: (a) a client disconnecting mid-stream (`timeout 2 curl …`) and
+ * (b) the route-۱ concurrency lock being held for the FULL stream, not just
+ * until the first byte — both need a stream slow enough to interleave a
+ * second request against. `generate()` (the non-streaming path) is
+ * untouched; the delay only applies between `stream()`'s own chunks.
+ */
+/**
+ * 🔴 Read lazily inside `stream()`, NOT as a module-level `const` — a
+ * module-level read executes at `require()` time, which (via the compiled
+ * `import { AppModule } from './app.module'` at the very top of `main.js`)
+ * happens BEFORE `bootstrap()`'s call to `loadEnvironmentVariables()` has
+ * run. A module-level constant here would therefore always read `0`
+ * regardless of what `.env` says — measured while building this card: the
+ * stream ran with no delay at all until this was made a function. Same
+ * reasoning `shouldRegisterFakeAdapter()` already relies on, just not
+ * written down there since it isn't a module-level binding to begin with.
+ */
+function getFakeStreamDelayMs(): number {
+  return Number(process.env['AI_HUB_FAKE_STREAM_DELAY_MS'] ?? 0);
+}
+
+/** Delay that honours `signal` promptly — resolves early on abort instead
+ * of always waiting out the full `ms`, so an aborted stream stops producing
+ * right away rather than lagging behind the client's disconnect by up to
+ * one full delay interval. */
+function delay(ms: number, signal: AbortSignal): Promise<void> {
+  if (ms <= 0 || signal.aborted) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/**
  * Deterministic echo/fake adapter — a DELIVERABLE, not test scaffolding
  * (card ۴). Every acceptance test in waves ۱–۷ runs against this, with no
  * internet and no API key, because open question ۵ (which Anthropic
@@ -45,6 +93,7 @@ export class FakeAdapter implements AiHubAdapter {
         return;
       }
       yield { type: 'text_delta', text: text.slice(i, i + STREAM_CHUNK_SIZE) };
+      await delay(getFakeStreamDelayMs(), signal);
     }
     if (signal.aborted) {
       yield { type: 'error', message: 'aborted', code: 'aborted' };
