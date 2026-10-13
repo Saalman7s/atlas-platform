@@ -1,0 +1,219 @@
+// app/api/chat/[id]/messages — send a message, stream the assistant's
+// reply back as SSE passthrough (not buffered), persist the result.
+//
+// Only this conversation's owner may send (see `lib/ai/authz.ts`'s doc
+// comment on `read_only` for why a workspace admin gets 403 here, not 404
+// — they already know the conversation exists because they can read it).
+import { NextRequest } from 'next/server'
+import { ChatMessageStatus, ChatRole, db, Prisma } from '@/lib/db'
+import { chatApiError } from '@/lib/ai/errors'
+import { getConversationAccess } from '@/lib/ai/authz'
+import { getWorkspaceAiTenant } from '@/lib/ai/workspace-link'
+import { sendChatMessage } from '@/lib/ai/hub-client'
+import { currentUser } from '@/lib/current-user'
+import { parseSseEvents, type AiHubEvent } from '@/lib/ai/sse'
+
+export const dynamic = 'force-dynamic'
+
+function jsonResponse(body: unknown, status: number): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+}
+
+/**
+ * Wraps an upstream `ReadableStream` so this route notices when the
+ * BROWSER stops reading (tab closed, network dropped, `curl` killed) via
+ * the stream's own `cancel()` callback — the standard Web Streams signal
+ * for "nobody wants this body any more" once it is handed to a `Response`.
+ * Combined with `req.signal` below as a second, independent source (same
+ * "whichever fires first, `AbortController.abort()` is idempotent"
+ * reasoning `chat.service.ts` documents for its own two disconnect paths) —
+ * belt-and-braces because this card found no documented guarantee that
+ * either one alone fires in every Next.js/Node version.
+ */
+function toCancelableStream(source: ReadableStream<Uint8Array>, onCancel: () => void): ReadableStream<Uint8Array> {
+  const reader = source.getReader()
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { done, value } = await reader.read()
+      if (done) {
+        controller.close()
+        return
+      }
+      controller.enqueue(value)
+    },
+    cancel(reason) {
+      onCancel()
+      reader.cancel(reason).catch(() => {})
+    },
+  })
+}
+
+interface PersistArgs {
+  assistantMessageId: string
+  parseStream: ReadableStream<Uint8Array>
+  abortSignal: AbortSignal
+}
+
+/**
+ * Consumes the parsed (non-browser-facing) branch of the tee'd SSE stream
+ * to completion and writes exactly one final update to the `ChatMessage`
+ * row created before the gateway call. Never throws — any failure here
+ * must still leave the row in a terminal, non-`STREAMING` state (card's 🔴
+ * rule), so every exit path is wrapped.
+ */
+async function persistAssistantMessage({ assistantMessageId, parseStream, abortSignal }: PersistArgs): Promise<void> {
+  let outputText = ''
+  let inputTokens = 0
+  let outputTokens = 0
+  const toolEvents: AiHubEvent[] = []
+  let sawDone = false
+  let errorMessage: string | null = null
+  let errorCode: string | null = null
+
+  try {
+    for await (const event of parseSseEvents(parseStream, abortSignal)) {
+      switch (event.type) {
+        case 'text_delta':
+          outputText += event.text
+          break
+        case 'tool_event':
+          toolEvents.push(event)
+          break
+        case 'usage':
+          inputTokens = event.usage.inputTokens
+          outputTokens = event.usage.outputTokens
+          break
+        case 'error':
+          errorMessage = event.message
+          errorCode = event.code ?? null
+          break
+        case 'done':
+          sawDone = true
+          break
+      }
+      if (event.type === 'done' || event.type === 'error') break
+    }
+  } catch (error) {
+    errorMessage = error instanceof Error ? error.message : String(error)
+  }
+
+  // 🔴 Card's explicit rule: a message left STREAMING is an error state the
+  // API must be able to close. `sawDone` with no in-band `error` is the
+  // only path to DONE; everything else (abort, network failure, in-band
+  // `error` event, the loop ending without `done`) is ERROR — chosen over
+  // "DONE with partial text" because an aborted/failed answer is not a
+  // complete one (see this card's report for the full reasoning). Partial
+  // text is still kept in `content`, never discarded, so nothing the user
+  // already saw streaming is lost from the row.
+  const status = sawDone && !errorMessage ? ChatMessageStatus.DONE : ChatMessageStatus.ERROR
+  const events =
+    toolEvents.length > 0 || errorMessage
+      ? { toolEvents, ...(errorMessage ? { error: { message: errorMessage, code: errorCode } } : {}) }
+      : undefined
+
+  // 🔴 KNOWN GAP, not fixed by this card (see report): `AiHubEvent`'s
+  // `usage` variant (`services/ai-print-api/src/aihub/adapters/contract.ts`)
+  // never carries `UsageRecord.id` — there is no field anywhere in the
+  // gateway's response or SSE contract this app could read it from. This
+  // schema's `usageRecordId` therefore cannot be populated from inside this
+  // card's paths; it stays `null` until the gateway contract adds one.
+  await db.chatMessage.update({
+    where: { id: assistantMessageId },
+    data: { content: outputText, status, inputTokens, outputTokens, events: events as Prisma.InputJsonValue | undefined },
+  })
+}
+
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const user = await currentUser()
+  if (!user?.id) return jsonResponse(chatApiError('not_found', 404), 404)
+
+  const { id } = await params
+  const access = await getConversationAccess(id, user)
+  if (access.kind === 'not_found') return jsonResponse(chatApiError('not_found', 404), 404)
+  if (access.kind === 'read_only') return jsonResponse(chatApiError('read_only', 403), 403)
+  const conversation = access.conversation
+
+  let body: unknown
+  try {
+    body = await req.json()
+  } catch {
+    return jsonResponse(chatApiError('bad_request', 400, { message: 'بدنهٔ درخواست JSON معتبر نیست' }), 400)
+  }
+  const content =
+    typeof body === 'object' && body !== null ? (body as Record<string, unknown>).content : undefined
+  if (typeof content !== 'string' || !content.trim()) {
+    return jsonResponse(chatApiError('bad_request', 400, { message: 'content الزامی است' }), 400)
+  }
+
+  if (!user.workspaceId) return jsonResponse(chatApiError('no_workspace', 400), 400)
+  const link = await getWorkspaceAiTenant(user.workspaceId)
+  if (!link) return jsonResponse(chatApiError('ai_not_configured', 503), 503)
+
+  // Persist the user's turn first, then create the assistant placeholder —
+  // its id is what gets sent upstream as `Idempotency-Key` (card's 🔴 rule:
+  // create the row FIRST, then send, so a retry of the same send reuses
+  // the same key and is never billed twice).
+  await db.chatMessage.create({
+    data: { conversationId: conversation.id, role: ChatRole.USER, content: content.trim(), status: ChatMessageStatus.DONE },
+  })
+  const assistantMessage = await db.chatMessage.create({
+    data: { conversationId: conversation.id, role: ChatRole.ASSISTANT, content: '', status: ChatMessageStatus.STREAMING },
+  })
+
+  const history = await db.chatMessage.findMany({
+    where: { conversationId: conversation.id, role: { in: [ChatRole.USER, ChatRole.ASSISTANT] } },
+    orderBy: { createdAt: 'asc' },
+  })
+  const messages = history
+    // Excludes the just-created assistant placeholder (empty content,
+    // STREAMING) and any prior empty/failed assistant turn — an empty
+    // "assistant" turn carries no information for the model anyway.
+    .filter((m) => m.id !== assistantMessage.id && m.content.trim().length > 0)
+    .map((m) => ({ role: (m.role === ChatRole.USER ? 'user' : 'assistant') as 'user' | 'assistant', content: m.content }))
+
+  const abortController = new AbortController()
+  const onReqAbort = () => abortController.abort()
+  req.signal?.addEventListener('abort', onReqAbort)
+
+  const upstream = await sendChatMessage(
+    { token: link.token, workspaceId: user.workspaceId, subjectRef: user.id },
+    {
+      idempotencyKey: assistantMessage.id,
+      feature: 'smart-org.chat',
+      messages,
+      providerSessionId: conversation.providerSessionId ?? undefined,
+      signal: abortController.signal,
+    },
+  )
+
+  if (!upstream.ok) {
+    req.signal?.removeEventListener('abort', onReqAbort)
+    await db.chatMessage.update({
+      where: { id: assistantMessage.id },
+      data: { status: ChatMessageStatus.ERROR, events: { error: upstream.error } as unknown as Prisma.InputJsonValue },
+    })
+    return jsonResponse(upstream.error, upstream.error.status)
+  }
+
+  const [passthrough, parseBranch] = upstream.value.body!.tee()
+  const wrapped = toCancelableStream(passthrough, () => abortController.abort())
+
+  // Fire-and-forget: persists the final row once the stream ends, however
+  // it ends. Not awaited — the browser-facing response below must return
+  // immediately so the stream can start flowing (stream passthrough, not
+  // buffering, is the whole point of this route).
+  void persistAssistantMessage({
+    assistantMessageId: assistantMessage.id,
+    parseStream: parseBranch,
+    abortSignal: abortController.signal,
+  }).finally(() => req.signal?.removeEventListener('abort', onReqAbort))
+
+  return new Response(wrapped, {
+    status: 200,
+    headers: {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-cache, no-transform',
+      connection: 'keep-alive',
+    },
+  })
+}
