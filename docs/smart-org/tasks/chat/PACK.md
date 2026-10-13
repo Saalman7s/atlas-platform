@@ -33,7 +33,7 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | [۴](./cards/04.md) | `services/ai-print-api/src/aihub/adapters/contract.ts` · `src/aihub/adapters/fake/**` · `src/aihub/generate/**` | E⁺ | `impl-build` | ۴ | ✅ | `487fbba8` + `412e43df` |
 | [۵](./cards/05.md) | `services/ai-print-api/src/aihub/chat/**` · `src/aihub/aihub.module.ts` (from ۴) · `src/aihub/adapters/fake/**` (**SMO-M8: only an additive env-gated stream delay**, for the disconnect/lock-hold tests) | E⁺ | `impl-build` | ۵ | ✅ | `1d0ca5f7` |
 | [۶](./cards/06.md) | `services/claude-runner/**` | — | `impl-build` | ۳ | ✅ | `563a3121` |
-| [۷](./cards/07.md) | `services/ai-print-api/src/aihub/adapters/claude-runner/**` · `docs/smart-org/features/claude-runner/**` | E⁺ | `impl-build` | ۶ | ⬜ | |
+| [۷](./cards/07.md) | `services/ai-print-api/src/aihub/adapters/claude-runner/**` · `docs/smart-org/features/claude-runner/**` | E⁺ | `impl-build` | ۶ | ✅ (+ manager transfers: `contract.ts`, `chat/**`, app `messages/route.ts`+`lib/ai/sse.ts`, `.env.example` — additive) | `edb2b851` + `56cb5b7d` |
 | [۸](./cards/08.md) | `packages/core/database/prisma/smart-org/schema.prisma` (**transferred from landing card ۲**) · `.../smart-org/migrations/**` · `apps/smart-org/prisma/schema.prisma` | A | `impl-build` | ۵ | ✅ | `8fb62441` |
 | [۹](./cards/09.md) | `apps/smart-org/app/api/chat/**` · `apps/smart-org/lib/ai/**` | C | `impl-build` | ۶ | ✅ | `5266d319` |
 | [۱۰](./cards/10.md) | `apps/smart-org/app/dashboard/chat/**` | C | `impl-metronic` | ۷ | ⬜ (after ۹) | |
@@ -149,6 +149,15 @@ Three files import the generated client directly — `lib/db.ts` (imports `Prism
 
 **دو شکاف که کارت ۷ می‌بندد (بازبین تأیید کرد):** (۱) `ChatConversation.providerSessionId` **هیچ‌جا نوشته نمی‌شود** — همیشه `null`؛ بی آن `--resume` ی کارت ۷ چیزی برای ادامه ندارد. (۲) `ChatMessage.usageRecordId` همیشه `null` است چون `AiHubUsage` در `contract.ts` شناسه‌ی رکورد را حمل نمی‌کند.
 **برای کارت ۱۰:** ارسال دوباره = پیام تازه و شارژ تازه (مسیر «تلاش دوباره» ی بی‌هزینه وجود ندارد — دکمه‌ی retry ی بی‌صدا نساز)؛ گفتگوی دیگران برای ADMIN را از اول فقط‌خواندنی نشان بده (`viewerIsOwner`). ⚠️ callback ی NextAuth این اپ `/api/auth/callback/password` است، نه `credentials` (شناسه‌ی provider `password` است) — دستور curl ی کارت ۹ غلط بود. env های تازه: `AI_HUB_BASE_URL`، `SMART_ORG_AI_TOKEN_ENC_KEY` — باید به `apps/smart-org/.env.example` (مالکش کارت ۱۶ بود، بسته) اضافه شوند؛ کارت ۷ می‌گیرد.
+
+### Outcome of card ۷ (`SMO-M8`, ۱۴۰۵/۰۷/۲۱)
+
+| کارت | کامیت | شاهد |
+|---|---|---|
+| ۷ | `edb2b851` + `56cb5b7d` | دامنه‌ی هر دو کامیت تمیز، `tsc` ی هر دو (`ai-print-api`، `smart-org`) پاک — خودم زدم. کارگر یک بار به سقف ۱۱۰ نوبت خورد و ادامه داد. **`impl-verify` ی مستقل — PASS با یک شکاف:** (الف) `--resume` واقعی: پیام دوم ⇒ `"text":"۴۲"`، هر دو فراخوان یک `providerSessionId`، هر دو `UsageRecord` با `route=CLAUDE_CODE_OWNER`، `priceRial=0`، `costUsd>0` — **از مسیر curl ی درگاه**؛ ساق پنل را کارگر اجرا کرد و بازبین فقط کدش را خواند (برای صرفه‌ی سهمیه) ⇒ **ساق پنل مسیر ۱ با اجرای مستقل اثبات نشده**؛ (ب) `someone-else` با سطر grant ⇒ ۴۰۳، runner بی توکن ⇒ ۴۰۱؛ (ج) **رگرسیون کارت ۵ بعد از جابه‌جایی نوشتن صورت‌حساب به پیش از `done`:** قطع کلاینت ⇒ ۱ رکورد و قفل فوراً آزاد؛ قفل در وسط stream ⇒ `f`؛ کلید هم‌زمان ⇒ ۱ رکورد؛ (د) `usage.providerSessionId` فقط مسیر ۱، `done.usageRecordId` همه‌ی مسیرها؛ (ه) بی env ⇒ ثبت نمی‌شود + ۵۰۲، توکن در هیچ لاگی نیست؛ (و) runner مشغول ⇒ `429 route_concurrency_limit` نه ۵۰۰. واقعی‌ها: کارگر ۶ فراخوان، بازبین ۲. |
+
+⚠️ **مسیر باینری کهنه است:** `~/.local/bin/claude` روی dev **وجود ندارد**؛ باینری واقعی `/usr/local/bin/claude` → `/opt/claude/current/claude`. `services/claude-runner/README.md` (کارت ۱۴) و `HANDOFF_TO_OFFICE_SERVER.md` (کارت ۷) هنوز مسیر قدیم را «تصمیم‌شده» می‌گویند — اصلاح مستندی، کارت chore ی بعدی.
+**برای کارت ۱۰:** `429 route_concurrency_limit` یک حالت جدا «Claude Code مشغول است» می‌خواهد. مسیر ۱ با یک `AiRouteGrant(subjectRef=<user.id>, route=CLAUDE_CODE_OWNER, isDefault=true)` + `AI_HUB_OWNER_SUBJECT=<همان id>` روی گفتگو می‌نشیند (بی انتخاب‌گر route).
 
 ## Decisions recorded by `SMO-M8` (۱۴۰۵/۰۷/۲۱) — تصمیم سعید با واسطه‌ی `PMO-M3` (کار باز ۱۲ ی کارتابل PMO)
 

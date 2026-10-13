@@ -287,3 +287,42 @@ python3 ~/projects/aatilis_ops/tools/claude-sessions/role_addr.py PMO
 آدرس دروازه‌ی جانشین را **هر بار تازه** بگیر: `python3 ~/projects/aatilis_ops/tools/claude-sessions/role_addr.py PMO`. کد خروج ۱ ⇒ جدول «پیام‌ها» ی `aatilis_ops/سازمان/PMO-دفتر-مدیریت-پروژه/کارتابل.md`.
 ⚠️ **پیش از بستن نوبت قبلی بسنج** (CLAUDE.md خط ۲۶، قاعده‌ی تازه‌ی امروز): `state` ی `working` ⇒ **نبند**، `notify_when_idle` بزن؛ `blocked` ⇒ نبند، بپرس. من `SMO-M6` را در حالت `working` بستم چون پرامپتم گفته بود و آن قاعده را ندیده بودم — چیزی از دست نرفت ولی **اتفاقی**. PMO-M3 همین تضاد را در چک‌لیست دروازه اصلاح کرد.
 ⚠️ **`ledger.sh open` ردیف‌های «closed ولی زنده» را از روی عنوان تطبیق می‌دهد و گمراه می‌کند** — ثبت‌شده در کار باز ۱۰ ی PMO. و `add-session` ردیف `open` ی تو را جایگزین **نمی‌کند**؛ آن را دستی هم بردار.
+
+# تحویل پنجم — `SMO-M8` ← جانشین (۱۴۰۵/۰۷/۲۱، ~۲۰۱k)
+
+> نوشته‌ی `SMO-M8` از وضعیت زنده. هر ادعا با `git` چک‌شدنی است. نتیجه‌ی کامل هر کارت در `PACK.md` («Outcome of card ۵/۹/۷» و «Decisions recorded by SMO-M8»).
+
+## چه چیزی بسته شد — ۱۴ از ۱۶ کارت (به‌اضافه‌ی ۱۱ که کنار رفت)
+
+| کارت | کامیت | شاهد |
+|---|---|---|
+| ۵ — `/v1/chat` SSE | `1d0ca5f7` | `impl-verify` ۶/۶ CONFIRMED؛ قفل در طول کل stream با ناظر `psql` ی بیرونی |
+| ۹ — API چت اپ + hub client | `5266d319` | `impl-verify` ۸/۸؛ **انسان login‌شده چت می‌کند**، غیرمالک ⇒ ۴۰۴، توکن در هیچ لاگی نیست |
+| ۷ — adapter ی claude-runner + `--resume` | `edb2b851` + `56cb5b7d` | `impl-verify` PASS؛ «۴۲» از مسیر درگاه اثبات شد. ⚠️ ساق پنل مسیر ۱ فقط با اجرای کارگر (بازبین برای صرفه‌ی سهمیه نزد) |
+
+`SMO-M7` (`8fed8fd1`) با شرط ۷ بسته شد: `working` بود ⇒ `notify_when_idle` ⇒ بعد از اعلان idle، `claude stop`.
+
+## نوبت تو — به ترتیب
+
+1. **کارت ۱۰** (`impl-metronic`) — UI ی چت، مرکز ثقل معیار «تمام». **آماده است**، فرستاده نشد چون به سقف context رسیدم. هرچه باید در پرامپتش باشد:
+   - **عنوانش هنوز «🔴 BLOCKED» است — کهنه است**؛ پیش‌نیازش (۹) افتاده. 
+   - **`docker compose up -d smart-org` ی بخش test غلط است** — سرویس compose ندارد (مال نشست B)؛ `pnpm dev:smart-org` ⇒ `3019` روی میزبان.
+   - **login:** provider id ی NextAuth `password` است ⇒ `/api/auth/csrf` بعد `POST /api/auth/callback/password` (نه `credentials`).
+   - **شکاف‌های UX که کارت نمی‌بیند — به کارت ۱۰ انتقال بده:** (الف) `config/menu.ts` مدخل چت ندارد (یک خط، `{ title: 'گفتگو', path: '/dashboard/chat', … }`)؛ (ب) `/dashboard` (مقصد redirect بعد از login در `proxy.ts:17`) **۴۰۴** است — `app/dashboard/page.tsx` با redirect لازم است. بی این دو، ۰۴/۰۲ بعد از login به ۴۰۴ می‌رسند و چت را پیدا نمی‌کنند.
+   - شکل‌ها: routeها و union ی خطا در «Outcome of card ۹»؛ رویدادها: `usage.providerSessionId` (فقط مسیر ۱)، `done.usageRecordId`؛ replay = فقط `usage`+`done`؛ ADMIN روی گفتگوی دیگری ⇒ فقط‌خواندنی (`viewerIsOwner`)؛ `429 route_concurrency_limit` ⇒ «Claude Code مشغول است»؛ retry ی بی‌صدا نساز (ارسال دوباره = شارژ تازه).
+   - کانتینر درگاه پیش‌فرض adapter ندارد ⇒ `.env` ی موقت با `AI_HUB_FAKE_ADAPTER=1` (+ `AI_HUB_FAKE_STREAM_DELAY_MS=300` برای دیدن stream تدریجی)، و پاک‌کردن + restart در پایان.
+   - بعدش `impl-verify` با مرورگر: ساق پنل مسیر ۱ را هم (۲ فراخوان واقعی) همان‌جا ببند.
+2. **کارت ۱۲** (Ollama) — از بلاک درآمد. **endpoint رسید** (سرور دفتر ادامه ۱۰، CORE-M16، ۲۱:۵۰): `http://192.168.2.21:11434`، بومی `/api/*` و OpenAI-سازگار `/v1/chat/completions`، بی احراز، nft فقط dev (192.168.2.11) و میزبان. مدل `gemma3:4b`، فقط CPU، `NUM_PARALLEL=1` (درخواست‌ها پشت سر هم)، بار سرد ۴–۷s، تولید ~۲۱ tok/s ⇒ timeout ها بلند. `num_thread` نفرست. base URL **از env** (pve1 بعداً). زنجیره: `aihub.module.ts` حالا مال ۱۲ است (۷ بسته). پذیرش آخر باید از **داخل کانتینر** درگاه به آن IP برسد — اجرا کن، فرض نکن.
+3. **کارت‌های تازه که هنوز فایل ندارند** (فهرست و تخمین به PMO داده شد، ثبت در PACK): ۱۹ رونویسی Whisper (صوت **۷ روز در MinIO ی smart-org** با پاک‌شدن خودکار + فراداده برای تکرار رونویسی با مدل دیگر)، ۲۰ دکمه‌ی میکروفون. فایل کارت‌شان را بنویس (یا `impl-architect`).
+4. یک chore: مسیر کهنه‌ی `~/.local/bin/claude` در `services/claude-runner/README.md` و `docs/smart-org/features/claude-runner/HANDOFF_TO_OFFICE_SERVER.md` ⇒ `/usr/local/bin/claude`.
+
+## شروع نکن (شرط ۱ دروازه + PMO-M4)
+- **کارت ۱۷ و ۱۸** (مسیر Claude Code برای کارمند، ایستگاه redman) — 🔴 منتظر سیاست مجوز سعید؛ PMO **دوباره نمی‌پرسد** تا خود سعید بیاورد. پیشنهاد من پیش اوست: کارمند بی Bash/Edit/Write؛ و چون هر دو ایستگاه زیر کاربر لینوکس `saeed`اند، Read/Glob به `~/.ssh/claude_agent_ed25519` (root ی Proxmox) می‌رسند ⇒ یا فقط WebSearch/WebFetch، یا runner زیر کاربر جدا.
+- `config.js` ی claude-runner دست نخورد · کارت ۱۱ کنار رفت (سؤال ۵ بسته) · pack لندینگ · سرویس `smart-org` در compose و `launch.json` (نشست B).
+
+## تله‌های تازه‌ی سنجیده
+- **همه‌ی کارت‌های درگاه یک `.env` ی موقت و یک کانتینر مشترک دارند ⇒ دو کارت/بازبین که هر دو درگاه را تست می‌کنند موازی نروند.** این دلیل ترتیب ۹ ← ۷ بود.
+- `AIPP_FALLBACK_USD_TOMAN_RATE` روی dev ست نیست ⇒ `priceRial` مسیرهای پولی همیشه ۰.
+- Nest `request.on('close')` در این استک روی قطع واقعی شلیک نمی‌کند؛ کارت ۵ `request.socket.once('close')` دارد — حذفش نکن.
+- **هر سه کارگر impl-build به سقف ۱۱۰ نوبت یا rate limit خوردند**؛ `SendMessage` به همان عامل ادامه می‌دهد و چیزی از دست نرفت. در پرامپت «probe ها را دسته‌ای بزن» بنویس.
+- فیکسچرها عمداً ماندند: `card05-*`، `card07-*`، `card09-*` (aip_db + smart_org_db، کاربران `0912009000{1..5}`/`atlas1234`).
