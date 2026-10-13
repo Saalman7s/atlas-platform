@@ -30,7 +30,7 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | [۱](./cards/01.md) | `.env.development` (**only** the `AI_PRINT_DATABASE_URL` line) · `docs/core/DATABASE_MIGRATIONS.md` (one warning paragraph) | — | `impl-chore` | ۱ | ✅ | `c45e5059` ⚠️ |
 | [۲](./cards/02.md) | `packages/core/database/prisma/ai-print/**` · `services/ai-print-api/prisma/schema.prisma` | E | `impl-build` | ۲ | ✅ | `f0faf7eb` |
 | [۳](./cards/03.md) | `services/ai-print-api/src/metering/**` · `src/aihub/routing/**` · `src/aihub/aihub.module.ts` · `src/app.module.ts` | E⁺ | `impl-build` | ۳ | ✅ | `6c1dd6a4` |
-| [۴](./cards/04.md) | `services/ai-print-api/src/aihub/adapters/contract.ts` · `src/aihub/adapters/fake/**` · `src/aihub/generate/**` | E⁺ | `impl-build` | ۴ | ⬜ | |
+| [۴](./cards/04.md) | `services/ai-print-api/src/aihub/adapters/contract.ts` · `src/aihub/adapters/fake/**` · `src/aihub/generate/**` | E⁺ | `impl-build` | ۴ | ✅ | `487fbba8` + `412e43df` |
 | [۵](./cards/05.md) | `services/ai-print-api/src/aihub/chat/**` | E⁺ | `impl-build` | ۵ | ⬜ | |
 | [۶](./cards/06.md) | `services/claude-runner/**` | — | `impl-build` | ۳ | ✅ | `563a3121` |
 | [۷](./cards/07.md) | `services/ai-print-api/src/aihub/adapters/claude-runner/**` · `docs/smart-org/features/claude-runner/**` | E⁺ | `impl-build` | ۶ | ⬜ | |
@@ -115,6 +115,19 @@ Three files import the generated client directly — `lib/db.ts` (imports `Prism
 🔴 **دو یافته‌ی بازبین که مال کارت ۹ و ۱۰ است، نه کارت ۱۶ — در `cards/09.md` ثبت شد:**
 ۱. `apps/smart-org/app/api/health/` یک پوشه‌ی **خالی** است (هیچ `route.ts`)، همان الگوی `[...nextauth]`. `curl /api/health` ⇒ **۴۰۱ نه ۴۰۴**، یعنی شکاف ماسک شده است نه دیده‌شدنی.
 ۲. ⚠️ **و توضیح بازبین برای آن ۴۰۱ غلط بود — الگو بار چهارم.** گفت «middleware ی smart-org مسیر `/api/*` را می‌گیرد»، ولی `apps/smart-org/middleware.ts` **وجود ندارد**. دروازه‌ی واقعی `apps/smart-org/proxy.ts` است: **Next 16 نام `middleware.ts` را به `proxy.ts` عوض کرده.** هر کسی که برای پیدا کردن دروازه‌ی auth دنبال `middleware.ts` بگردد نتیجه می‌گیرد «دروازه‌ای نیست» — که برای کارتی که مسیر `app/api/chat/**` را می‌سازد خطای گرانی است.
+
+### Outcome of card ۴ (`SMO-M7`)
+
+| کارت | کامیت | شاهد و انحراف |
+|---|---|---|
+| ۴ | `487fbba8` + `412e43df` | `card-audit.sh` روی **هر دو** کامیت تمیز (۱۱ فایل و ۲ فایل، همه داخل مالکیت). زنجیره‌ی انتقال را خودم چک کردم: `aihub.module.ts` دقیقاً **یک خط import** گرفته (`GenerateModule`) و `app.module.ts` از کارت ۳ به بعد **دست نخورده** است. هیچ شاخه/worktree ی تازه، و `services/ai-print-api/.env` ی موقتِ تست پاک شده و کانتینر به حالت پیش‌فرض برگشته. ۵ از ۵ مورد پذیرش با خروجی واقعی گزارش شد (`[fake-adapter echo] سلام` · `k-1` ⇒ دقیقاً `1` · `k-2` ⇒ `402` · group-by ⇒ `OK|1` و `QUOTA_EXCEEDED|1` · `route is null` ⇒ `0`). **یک `impl-verify` ی هدفمند در حال اجراست** روی چهار چیزی که audit نمی‌بیند — هم‌زمانی ۱، قاعده‌ی subject جعلی، گارد production ی fake adapter، و اعداد پذیرش. |
+| | | **هم‌زمانی ۱ (بندِ 🔴 ی منتقل‌شده از کارت ۳) پیاده شد:** `OwnerRouteLockService` با `pg_try_advisory_xact_lock(hashtext('ai_hub_owner_route_v1'))` — قفل **جهانی** (کلید ثابت، نه per-tenant)، در طول عمر تراکنشی که فراخوان adapter را می‌پیچد، و **non-blocking**: فراخوان دوم **رد می‌شود** (`429 route_concurrency_limit`) نه صف. دلیل انتخاب رد به‌جای صف موجه است: صف یعنی یک اتصال HTTP باز + یک اتصال pool رزرو، پشت یک اجرای کند `claude` CLI. ⚠️ اثباتش را **خودش** نوشته بود (`__checks__/owner-route-lock.check.ts`) — ضعیف‌ترین نوع شاهد، و همین الان مستقل سنجیده می‌شود. |
+
+🔴 **سه انحراف کارت ۴ که کارت‌های پایین‌دست را عوض می‌کنند — در خودِ آن کارت‌ها ثبت شد، نه فقط اینجا:**
+
+۱. **`AI_HUB_ADAPTERS` به‌عنوان multi-provider token وجود ندارد و نمی‌تواند وجود داشته باشد.** NestJS مکانیزم عمومی `multi:true` ندارد (فقط برای `APP_GUARD` و امثالش hard-code شده)، و دو ماژول خواهر که همان token را provide کنند **بی‌صدا یکدیگر را سایه می‌کنند** نه تجمیع. جایش `AiHubAdapterRegistry` ساخته شد — یک singleton ی `@Global()` با ثبت‌نام در `onModuleInit()`. **کارت ۷ · ۱۱ · ۱۲ باید در registry ثبت‌نام کنند، نه در token.** قرارداد توسعه در `adapters/contract.ts` مستند است.
+۲. **هدر `X-Atlas-Subject` اضافه شد و در `data-model-extraction.md` §۸-۴ مستند نیست.** فهرست هدرهای مستند هیچ راهی برای حمل `subjectRef` ی هر کاربر نداشت، که یعنی هر `AiRouteGrant` ی subject-scoped — از جمله کل داستان «درخواست مسیر ۱ ی جعلی ⇒ ۴۰۳» — دست‌نیافتنی می‌مانْد. اختیاری است و نبودش به grant ی پیش‌فرض workspace برمی‌گردد. server-to-server است پس `allowedHeaders` ی CORS دست نخورد. **کارت ۵ و ۹ باید این هدر را بفرستند.**
+۳. **replay ی idempotent، `output.text` ی اصلی را بازنمی‌سازد.** retry با `Idempotency-Key` ی شناخته‌شده **پیش از** route resolution و هر خواندن سهمیه چک می‌شود و بی فراخوان دوباره‌ی adapter کوتاه می‌شود (قوی‌تر از «دوبار نشمار»: سهمیه‌ی تمام‌شده بعد از فراخوان اصلی، retry ی خودش را خراب نمی‌کند) — ولی متن پاسخ جایی ذخیره نمی‌شود. **کارت ۹ نباید روی بازگشت متن در replay حساب کند.**
 
 ## Agent choice — one line each
 
