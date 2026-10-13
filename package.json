@@ -16,6 +16,7 @@
     "dev:onboarding-uzify": "pnpm --filter @atlas/onboarding-uzify dev",
     "dev:vakil-yar": "pnpm --filter @atlas/vakil-yar dev",
     "dev:shaback": "pnpm --filter @atlas/shaback dev",
+    "dev:smart-org": "pnpm --filter @atlas/smart-org dev",
     "build:etebar": "pnpm --filter @atlas/etebar build",
     "build:payroll": "pnpm --filter @atlas/payroll build",
     "build:mizban": "pnpm --filter @atlas/mizban build",
