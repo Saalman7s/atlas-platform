@@ -34,14 +34,14 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | [۵](./cards/05.md) | `services/ai-print-api/src/aihub/chat/**` | E⁺ | `impl-build` | ۵ | ⬜ | |
 | [۶](./cards/06.md) | `services/claude-runner/**` | — | `impl-build` | ۳ | ✅ | `563a3121` |
 | [۷](./cards/07.md) | `services/ai-print-api/src/aihub/adapters/claude-runner/**` · `docs/smart-org/features/claude-runner/**` | E⁺ | `impl-build` | ۶ | ⬜ | |
-| [۸](./cards/08.md) | `packages/core/database/prisma/smart-org/schema.prisma` (**transferred from landing card ۲**) · `.../smart-org/migrations/**` · `apps/smart-org/prisma/schema.prisma` | A | `impl-build` | ۵ | 🔵 در جریان (`SMO-M6`، unblocked ۱۴۰۵/۰۷/۲۱ — decision ۲) | |
+| [۸](./cards/08.md) | `packages/core/database/prisma/smart-org/schema.prisma` (**transferred from landing card ۲**) · `.../smart-org/migrations/**` · `apps/smart-org/prisma/schema.prisma` | A | `impl-build` | ۵ | ✅ | `8fb62441` |
 | [۹](./cards/09.md) | `apps/smart-org/app/api/chat/**` · `apps/smart-org/lib/ai/**` | C | `impl-build` | ۶ | 🔴 BLOCKED | |
 | [۱۰](./cards/10.md) | `apps/smart-org/app/dashboard/chat/**` | C | `impl-metronic` | ۷ | 🔴 BLOCKED | |
 | [۱۱](./cards/11.md) | `services/ai-print-api/src/aihub/adapters/anthropic/**` | E⁺ | `impl-build` | ۸ | ⬜ 🟡 | |
 | [۱۲](./cards/12.md) | `services/ai-print-api/src/aihub/adapters/ollama/**` | E⁺ | `impl-feature` | ۸ | ⬜ 🟡 | |
 | [۱۳](./cards/13.md) | `docs/core/ops/AGENT_FARM.md` (**only** §۶ bullet ۱, lines 157–162) | — | `impl-chore` | any | ✅ | `c45e5059` ⚠️ |
 | [۱۴](./cards/14.md) | `services/claude-runner/**` (card ۶ committed; ownership returns to this card) | — | `impl-build` | A | ✅ | `3f41489e` |
-| [۱۵](./cards/15.md) | `apps/smart-org/**` **except** `i18n/**` · `pnpm-lock.yaml` (ownership inherited from phase-0 card ۵ by decision ۲) | C | `impl-build` | **after ۸** | 🔴 BLOCKED on card ۸ | |
+| [۱۵](./cards/15.md) | `apps/smart-org/**` **except** `i18n/**` · `pnpm-lock.yaml` (ownership inherited from phase-0 card ۵ by decision ۲) | C | `impl-build` | **after ۸** | 🔵 در جریان (`SMO-M6` — کارت ۸ افتاد) | |
 
 **One transfer chain, one owner at a time.** `services/ai-print-api/src/aihub/aihub.module.ts` is the single integration point: card ۳ creates it and registers it in `app.module.ts` once; then **۳ → ۴ → ۵ → ۷ → ۱۱ → ۱۲**, each taking ownership only after the previous card commits. Every link is in a different wave, so no two owners are ever live. Each adapter ships its own Nest module contributing to the `AI_HUB_ADAPTERS` multi-provider token — **no card edits another card's adapter file, and nothing but this chain touches `app.module.ts`.** If a card finds `aihub.module.ts` already importing a module it was told to add: stop, the previous card is unfinished.
 
@@ -71,6 +71,14 @@ lib/auth.ts(14,14): error TS2305: Module '"@/lib/db"' has no exported member 'Wo
 Three files import the generated client directly — `lib/db.ts` (imports `PrismaClient`, then `export * from`), `types/next-auth.d.ts` (`WorkspaceRole`), `next.config.ts` (`outputFileTracingIncludes`) — and `lib/auth.ts` fails transitively through `lib/db.ts`'s re-export. **84 of the 87 files are unaffected**; this is one cause, not a sign the skeleton is unsound. `eslint .` is already clean (and note `next lint` **no longer exists in Next 16** — use `node_modules/.bin/eslint .`).
 
 ⚠️ **How this was missed, written down because the mistake was mine and not the scout's.** I asked `impl-scout` whether `apps/smart-org/package.json` references `@prisma/smart-org-client`. It answered correctly: **no**, zero occurrences. I then generalised that one literal fact into "the skeleton builds without card ۸" and wrote that into card ۱۵ as a measured premise. The generated client is a **tsconfig-path/workspace** import, not a `package.json` dependency — the same class of gap root `AGENTS.md` already documents for `turbo prune` ("only sees real `package.json` dependencies, not tsconfig path aliases"). **The lesson is about the question, not the answer: ask "does it typecheck", not "is it in package.json".** Card ۱۵ was written to invite exactly this rejection ("if that turns out false, that is a finding worth reporting precisely") and the worker took the invitation instead of stubbing out another card's paths, which is the behaviour to keep.
+
+## Outcomes recorded by `SMO-M6` (۱۴۰۵/۰۷/۲۱)
+
+| کارت | کامیت | شاهد و انحراف |
+|---|---|---|
+| ۸ | `8fb62441` | `card-audit.sh` تمیز (۳ فایل، همه داخل مالکیت، چیزی بیرون stage نشده). سه کوئری پذیرش را **خودم** دوباره زدم: **۲، ۴، ۰**، و `node_modules/@prisma/smart-org-client` با `ChatConversation` بازتولید شده است. سه انحراف، هر سه موجه: (الف) فیلدهای رابطهٔ معکوس (`chatConversations`) به `Workspace` و `User` اضافه شد — بلوک Prisma ی `CHAT_GATEWAY_PLAN.md` §۲ آن را جا انداخته بود و Prisma هر دو سر رابطه را لازم دارد؛ (ب) `prisma format` چهار خط رابطهٔ `User` را هم‌تراز کرد — دیف را دیدم، هر چهار خط عیناً برمی‌گردند، حذف واقعی نیست؛ (ج) `apps/smart-org/prisma/schema.prisma` اصلاً وجود نداشت و ساخته شد (کپی بایت‌به‌بایت، طبق `AGENTS.md` ریشه). همچنین `SMART_ORG_DATABASE_URL` ی کانفیگ به `db:5432` اشاره می‌کند که از میزبان resolve نمی‌شود؛ کارگر فقط برای دو فراخوان CLI روی خط فرمان `localhost:5432` داد و **هیچ فایلی عوض نشد** — ولی این یک زبر واقعی است برای هر کارت بعدی که Prisma را از میزبان بزند. |
+
+⚠️ **و یک تصحیح که ریشه‌اش همان خطای کارت ۱۵ است، یک سطح بالاتر.** `SMO-M5` از «`docker start nexus` روی dev شکست می‌خورد» نتیجه گرفت «هیچ `pnpm` میزبانی کار نمی‌کند» و آن را در `AGENTS.md`، قاعدهٔ ۴ ی همین pack، و دو کارت نوشت. غلط بود: nexus روی **LXC 102** است و روی dev `socat` پورت `8081` را می‌برد — `curl http://localhost:8081/repository/npm/is-odd` ⇒ **200** (سنجش `CORE-M13` با واسطهٔ `PMO-M1`، و سنجش مستقل من). هر چهار جا در `73ccca30` اصلاح شدند. **الگوی مشترک این دو خطا را در retro ببینید: یک واقعیتِ تحت‌اللفظیِ درست، که به یک قاعدهٔ کلیِ غلط تعمیم داده شد.** پرسش درست «آیا `docker start nexus` کار می‌کند؟» نبود، «آیا نصب از رجیستری کار می‌کند؟» بود — دقیقاً همان‌طور که پرسش درست «آیا در `package.json` هست؟» نبود، «آیا typecheck می‌شود؟» بود.
 
 ## Agent choice — one line each
 
