@@ -50,6 +50,7 @@ function toCancelableStream(source: ReadableStream<Uint8Array>, onCancel: () => 
 
 interface PersistArgs {
   assistantMessageId: string
+  conversationId: string
   parseStream: ReadableStream<Uint8Array>
   abortSignal: AbortSignal
 }
@@ -61,7 +62,7 @@ interface PersistArgs {
  * must still leave the row in a terminal, non-`STREAMING` state (card's 🔴
  * rule), so every exit path is wrapped.
  */
-async function persistAssistantMessage({ assistantMessageId, parseStream, abortSignal }: PersistArgs): Promise<void> {
+async function persistAssistantMessage({ assistantMessageId, conversationId, parseStream, abortSignal }: PersistArgs): Promise<void> {
   let outputText = ''
   let inputTokens = 0
   let outputTokens = 0
@@ -69,6 +70,11 @@ async function persistAssistantMessage({ assistantMessageId, parseStream, abortS
   let sawDone = false
   let errorMessage: string | null = null
   let errorCode: string | null = null
+  // Card ۷ gap-closers: both round-tripped from the gateway's SSE stream,
+  // neither persisted anywhere before this card (see the removed "KNOWN
+  // GAP" note this block used to carry).
+  let usageRecordId: string | null = null
+  let providerSessionId: string | null = null
 
   try {
     for await (const event of parseSseEvents(parseStream, abortSignal)) {
@@ -82,6 +88,7 @@ async function persistAssistantMessage({ assistantMessageId, parseStream, abortS
         case 'usage':
           inputTokens = event.usage.inputTokens
           outputTokens = event.usage.outputTokens
+          if (event.providerSessionId) providerSessionId = event.providerSessionId
           break
         case 'error':
           errorMessage = event.message
@@ -89,6 +96,7 @@ async function persistAssistantMessage({ assistantMessageId, parseStream, abortS
           break
         case 'done':
           sawDone = true
+          if (event.usageRecordId) usageRecordId = event.usageRecordId
           break
       }
       if (event.type === 'done' || event.type === 'error') break
@@ -111,16 +119,33 @@ async function persistAssistantMessage({ assistantMessageId, parseStream, abortS
       ? { toolEvents, ...(errorMessage ? { error: { message: errorMessage, code: errorCode } } : {}) }
       : undefined
 
-  // 🔴 KNOWN GAP, not fixed by this card (see report): `AiHubEvent`'s
-  // `usage` variant (`services/ai-print-api/src/aihub/adapters/contract.ts`)
-  // never carries `UsageRecord.id` — there is no field anywhere in the
-  // gateway's response or SSE contract this app could read it from. This
-  // schema's `usageRecordId` therefore cannot be populated from inside this
-  // card's paths; it stays `null` until the gateway contract adds one.
   await db.chatMessage.update({
     where: { id: assistantMessageId },
-    data: { content: outputText, status, inputTokens, outputTokens, events: events as Prisma.InputJsonValue | undefined },
+    data: {
+      content: outputText,
+      status,
+      inputTokens,
+      outputTokens,
+      events: events as Prisma.InputJsonValue | undefined,
+      usageRecordId: usageRecordId ?? undefined,
+    },
   })
+
+  // Round-trip the provider's conversation handle (card ۷'s claude-runner
+  // `--resume`) onto the conversation row, so the NEXT message sent in
+  // this conversation sends it back (`app/api/chat/[id]/messages/route.ts`'s
+  // POST handler already reads `conversation.providerSessionId` into
+  // `sendChatMessage`'s `providerSessionId` argument — it was simply never
+  // written until now). Only route ۱'s `usage` event ever carries one;
+  // every other route leaves this a no-op. Never let a bookkeeping write
+  // turn an otherwise-DONE message into a thrown error.
+  if (providerSessionId) {
+    try {
+      await db.chatConversation.update({ where: { id: conversationId }, data: { providerSessionId } })
+    } catch (error) {
+      console.error('persistAssistantMessage: failed to store providerSessionId', error)
+    }
+  }
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -204,6 +229,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // buffering, is the whole point of this route).
   void persistAssistantMessage({
     assistantMessageId: assistantMessage.id,
+    conversationId: conversation.id,
     parseStream: parseBranch,
     abortSignal: abortController.signal,
   }).finally(() => req.signal?.removeEventListener('abort', onReqAbort))

@@ -20,9 +20,13 @@ export type AiHubUsage = {
 export type AiHubEvent =
   | { type: 'text_delta'; text: string }
   | { type: 'tool_event'; name: string; data?: unknown }
-  | { type: 'usage'; usage: AiHubUsage }
+  // `providerSessionId` (card ۷'s claude-runner `--resume`) and
+  // `usageRecordId` (card ۷, `AiHubUsage`'s sibling field on `done`) are
+  // additive, optional mirrors of the same fields `contract.ts` now carries
+  // — absent for every route/call that doesn't produce one.
+  | { type: 'usage'; usage: AiHubUsage; providerSessionId?: string }
   | { type: 'error'; message: string; code?: string }
-  | { type: 'done' }
+  | { type: 'done'; usageRecordId?: string }
 
 /**
  * Reads an SSE byte stream and yields one parsed `AiHubEvent` per `data:`
