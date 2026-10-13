@@ -35,7 +35,7 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | [۶](./cards/06.md) | `services/claude-runner/**` | — | `impl-build` | ۳ | ✅ | `563a3121` |
 | [۷](./cards/07.md) | `services/ai-print-api/src/aihub/adapters/claude-runner/**` · `docs/smart-org/features/claude-runner/**` | E⁺ | `impl-build` | ۶ | ⬜ | |
 | [۸](./cards/08.md) | `packages/core/database/prisma/smart-org/schema.prisma` (**transferred from landing card ۲**) · `.../smart-org/migrations/**` · `apps/smart-org/prisma/schema.prisma` | A | `impl-build` | ۵ | ✅ | `8fb62441` |
-| [۹](./cards/09.md) | `apps/smart-org/app/api/chat/**` · `apps/smart-org/lib/ai/**` | C | `impl-build` | ۶ | 🔵 SMO-M8 | |
+| [۹](./cards/09.md) | `apps/smart-org/app/api/chat/**` · `apps/smart-org/lib/ai/**` | C | `impl-build` | ۶ | ✅ | `5266d319` |
 | [۱۰](./cards/10.md) | `apps/smart-org/app/dashboard/chat/**` | C | `impl-metronic` | ۷ | ⬜ (after ۹) | |
 | [۱۱](./cards/11.md) | `services/ai-print-api/src/aihub/adapters/anthropic/**` | E⁺ | `impl-build` | ۸ | ⬜ 🟡 | |
 | [۱۲](./cards/12.md) | `services/ai-print-api/src/aihub/adapters/ollama/**` | E⁺ | `impl-feature` | ۸ | ⬜ 🟡 | |
@@ -140,6 +140,27 @@ Three files import the generated client directly — `lib/db.ts` (imports `Prism
 برای کارت‌های بعد: **قاب SSE** = هر `data:` خودِ JSON ی `AiHubEvent` است و فیلد `event:` ندارد — روی `type` تفکیک کن. خطای وسط stream یک رویداد `error` درون‌باند است نه کد HTTP. **replay ی idempotent** = فقط `usage` + `done` بی `text_delta` (خطا یا جواب خالی نیست). `providerSessionId` در `AiHubGenerateRequest` ی `contract.ts` فیلد ندارد — به‌صورت duck-typed عبور می‌کند؛ کارت ۷ باید رسمی‌اش کند یا گزارشش دهد.
 
 ⚠️ **دو واقعیت پیکربندی dev، پیش‌وجود، مال کارت ۵ نیستند:** (۱) کانتینر پیش‌فرض `AI_HUB_FAKE_ADAPTER` ندارد ⇒ `/v1/chat` و `/v1/generate` هر دو `502 no ai-hub adapter registered`؛ هر تست یک `.env` ی موقت می‌خواهد ⇒ **کارت ۷ و ۹ موازی نمی‌روند** (هر دو همان `.env` را می‌نویسند و همان کانتینر را restart می‌کنند). (۲) `AIPP_FALLBACK_USD_TOMAN_RATE` unset ⇒ نرخ ۱ تومان ⇒ `priceRial = 0` (`exchange-rate.service.ts:110-114`) — برای ۰۴/۰۲ روی dev گزارش مصرف ریالی صفر نشان می‌دهد.
+
+### Outcome of card ۹ (`SMO-M8`, ۱۴۰۵/۰۷/۲۱)
+
+| کارت | کامیت | شاهد |
+|---|---|---|
+| ۹ | `5266d319` | `card-audit.sh` تمیز (۱۲ فایل، `tsc` پاک؛ کارگر `eslint` و `next build` را هم سبز گزارش کرد). کارگر یک بار به rate limit خورد و ادامه داد. **`impl-verify` ی مستقل با اجرای HTTP، هر هشت مورد CONFIRMED:** (الف) **یک انسانِ login‌شده چت می‌کند** — ساخت گفتگو ⇒ ۲۰۱، stream تا `done`، پیام دستیار `DONE` با متن؛ (ب) چ‌ت۲ روی HTTP: مالک ۲۰۰، ADMIN ی همان workspace ۲۰۰ ولی ارسال ⇒ `403 read_only`، MEMBER ی غیرمالک ⇒ **۴۰۴**، `workspaceId` ی قاچاقی در body/query بی‌اثر؛ (ج) passthrough: اولین `text_delta` در ۰٫۰۴s، `done` در ۳٫۳s؛ (د) ۴۰۲/۴۰۳ به JSON ی تایپ‌دار، نه ۵۰۰؛ (ه) قطع کلاینت ⇒ `ERROR` با متن ناقص، دقیقاً ۱ `UsageRecord`؛ (و) توکن خام tenant در هیچ لاگی نیست (۰ تطابق)، و `UsageRecord.subjectRef` = شناسه‌ی کاربر — یعنی `X-Atlas-Subject` واقعاً رسید؛ (ز) هر چهار route بی کوکی ⇒ ۴۰۱ و با کوکی داده‌ی واقعی (گیت `proxy.ts`). |
+
+**دو شکاف که کارت ۷ می‌بندد (بازبین تأیید کرد):** (۱) `ChatConversation.providerSessionId` **هیچ‌جا نوشته نمی‌شود** — همیشه `null`؛ بی آن `--resume` ی کارت ۷ چیزی برای ادامه ندارد. (۲) `ChatMessage.usageRecordId` همیشه `null` است چون `AiHubUsage` در `contract.ts` شناسه‌ی رکورد را حمل نمی‌کند.
+**برای کارت ۱۰:** ارسال دوباره = پیام تازه و شارژ تازه (مسیر «تلاش دوباره» ی بی‌هزینه وجود ندارد — دکمه‌ی retry ی بی‌صدا نساز)؛ گفتگوی دیگران برای ADMIN را از اول فقط‌خواندنی نشان بده (`viewerIsOwner`). ⚠️ callback ی NextAuth این اپ `/api/auth/callback/password` است، نه `credentials` (شناسه‌ی provider `password` است) — دستور curl ی کارت ۹ غلط بود. env های تازه: `AI_HUB_BASE_URL`، `SMART_ORG_AI_TOKEN_ENC_KEY` — باید به `apps/smart-org/.env.example` (مالکش کارت ۱۶ بود، بسته) اضافه شوند؛ کارت ۷ می‌گیرد.
+
+## Decisions recorded by `SMO-M8` (۱۴۰۵/۰۷/۲۱) — تصمیم سعید با واسطه‌ی `PMO-M3` (کار باز ۱۲ ی کارتابل PMO)
+
+نقل سعید: «فعلا هم به claude code هایی که داریم چت می کنیم وصل بشه، یعنی هم ایستگاه سعید و هم redman و ollama … همچنین whisper … برای گرفتن دستورات از طریق صوت و پاسخگویی فعلا از طریق متن».
+
+| # | اثر بر pack | وضعیت |
+|---|---|---|
+| ۱ | **کارت ۱۱ (Anthropic API) فعلاً لازم نیست** | ⏸ کنار گذاشته |
+| ۲ | **کارت ۱۲ (Ollama) از بلاک درآمد.** pve1 خاموش است؛ سرور دفتر (ادامه ۹) یک Ollama ی فقط-CPU روی server01 بالا می‌آورد (endpoint تا ۰۷/۲۲ ۱۲:۰۰). base URL **از env**، تا pve1 بعداً هم وصل شود. تا رسیدن endpoint روی قرارداد adapter با stub | ⬜ |
+| ۳ | **مسیر Claude Code برای کارمندان (۰۴، ۰۲)** روی دو ایستگاه سعید: `saeed` و `redman` — هر دو روی همین dev، همان کاربر لینوکس `saeed`، redman با `~/.config/Claude-redman` (`aatilis_ops/tools/claude-station/stations.json`). ⇒ کارت‌های تازه‌ی ۱۷ (فهرست مجاز subject + هم‌زمانی ۱ به ازای ایستگاه) و ۱۸ (runner ی دوم + adapter ی چندایستگاهی) | 🔴 **منتظر سیاست مجوز** — شرط PMO: دسترسی کارمند **bypass نباشد** (کلید root ی Proxmox روی همین ماشین است). پیشنهاد `SMO-M8` (Read/Glob/Grep/WebSearch/WebFetch، بی Bash/Edit/Write، `permissionMode: default`، cwd ی sandbox) پیش سعید است. `config.js` دست نمی‌خورد؛ ۱۷/۱۸ برای کارمند باز نمی‌شوند تا تأیید |
+| ۴ | **ورودی صوتی با Whisper ی موجود dev** (`aatilis_ops/tools/transcribe`، مدل‌ها در `~/.cache/aatilis-whisper/`)، پاسخ متنی ⇒ کارت‌های تازه‌ی ۱۹ (route ی رونویسی + wrapper) و ۲۰ (دکمه‌ی میکروفون). **صوت ۷ روز در MinIO ی smart-org نگه داشته می‌شود با پاک‌شدن خودکار**، با فراداده‌ای که تکرار رونویسی با مدل دیگر را ممکن کند (برای مقایسه‌ی مدل‌ها) | ⬜ بعد از ۹ / ۱۰ |
+| ۵ | **ترتیب ۹ ← ۷ ← ۱۰ نمی‌شکند.** کارت‌های تازه بعد از ۱۰، جز ۱۲ که مسیرش جداست | — |
 
 ## Agent choice — one line each
 
