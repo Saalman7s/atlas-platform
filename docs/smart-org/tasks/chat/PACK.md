@@ -41,7 +41,7 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | [۱۲](./cards/12.md) | `services/ai-print-api/src/aihub/adapters/ollama/**` | E⁺ | `impl-feature` | ۸ | ⬜ 🟡 | |
 | [۱۳](./cards/13.md) | `docs/core/ops/AGENT_FARM.md` (**only** §۶ bullet ۱, lines 157–162) | — | `impl-chore` | any | ✅ | `c45e5059` ⚠️ |
 | [۱۴](./cards/14.md) | `services/claude-runner/**` (card ۶ committed; ownership returns to this card) | — | `impl-build` | A | ✅ | `3f41489e` |
-| [۱۵](./cards/15.md) | `apps/smart-org/**` **except** `i18n/**` · `pnpm-lock.yaml` (ownership inherited from phase-0 card ۵ by decision ۲) | C | `impl-build` | **after ۸** | 🔵 در جریان (`SMO-M6` — کارت ۸ افتاد) | |
+| [۱۵](./cards/15.md) | `apps/smart-org/**` **except** `i18n/**` · `pnpm-lock.yaml` (ownership inherited from phase-0 card ۵ by decision ۲) | C | `impl-build` | **after ۸** | ✅ | `a03e6fcb` |
 
 **One transfer chain, one owner at a time.** `services/ai-print-api/src/aihub/aihub.module.ts` is the single integration point: card ۳ creates it and registers it in `app.module.ts` once; then **۳ → ۴ → ۵ → ۷ → ۱۱ → ۱۲**, each taking ownership only after the previous card commits. Every link is in a different wave, so no two owners are ever live. Each adapter ships its own Nest module contributing to the `AI_HUB_ADAPTERS` multi-provider token — **no card edits another card's adapter file, and nothing but this chain touches `app.module.ts`.** If a card finds `aihub.module.ts` already importing a module it was told to add: stop, the previous card is unfinished.
 
@@ -76,9 +76,20 @@ Three files import the generated client directly — `lib/db.ts` (imports `Prism
 
 | کارت | کامیت | شاهد و انحراف |
 |---|---|---|
+| ۱۵ | `a03e6fcb` | ۸۹ فایل (۸۸ زیر `apps/smart-org/**` + `pnpm-lock.yaml`)، دقیقاً عدد انتظار. `tsc --noEmit` پاک · `eslint .` پاک · `next build` موفق (فقط یک هشدار بی‌خطر CSS ی مترونیک). **ترتیب ۸ → ۱۵ درست بود:** کلاینت بازتولیدشدهٔ کارت ۸ هر چهار خطای `TS2307`/`TS2305` ی اجرای قبلی را پاک کرد. `card-audit.sh` **یک مورد گزارش کرد و آن مورد نقص نیست**: سه فایل `i18n/**` هنوز untracked‌اند، که همان استثنای عمدی کارت است (کار `SMO-M3`). چک دقیق را خودم زدم: `git show --stat a03e6fcb --name-only \| grep '^apps/smart-org/i18n/'` ⇒ **۰**. `pnpm-lock.yaml` دقیقاً ۱۰۵+/۰−. ⚠️ یک زبر: `apps/smart-org/node_modules` دیگر symlink نیست، یک پوشهٔ واقعی است (drift ی کارت ۵ فاز ۰) — کارگر `node_modules/.bin/eslint` ی خود اپ را زد. |
 | ۸ | `8fb62441` | `card-audit.sh` تمیز (۳ فایل، همه داخل مالکیت، چیزی بیرون stage نشده). سه کوئری پذیرش را **خودم** دوباره زدم: **۲، ۴، ۰**، و `node_modules/@prisma/smart-org-client` با `ChatConversation` بازتولید شده است. سه انحراف، هر سه موجه: (الف) فیلدهای رابطهٔ معکوس (`chatConversations`) به `Workspace` و `User` اضافه شد — بلوک Prisma ی `CHAT_GATEWAY_PLAN.md` §۲ آن را جا انداخته بود و Prisma هر دو سر رابطه را لازم دارد؛ (ب) `prisma format` چهار خط رابطهٔ `User` را هم‌تراز کرد — دیف را دیدم، هر چهار خط عیناً برمی‌گردند، حذف واقعی نیست؛ (ج) `apps/smart-org/prisma/schema.prisma` اصلاً وجود نداشت و ساخته شد (کپی بایت‌به‌بایت، طبق `AGENTS.md` ریشه). همچنین `SMART_ORG_DATABASE_URL` ی کانفیگ به `db:5432` اشاره می‌کند که از میزبان resolve نمی‌شود؛ کارگر فقط برای دو فراخوان CLI روی خط فرمان `localhost:5432` داد و **هیچ فایلی عوض نشد** — ولی این یک زبر واقعی است برای هر کارت بعدی که Prisma را از میزبان بزند. |
 
 ⚠️ **و یک تصحیح که ریشه‌اش همان خطای کارت ۱۵ است، یک سطح بالاتر.** `SMO-M5` از «`docker start nexus` روی dev شکست می‌خورد» نتیجه گرفت «هیچ `pnpm` میزبانی کار نمی‌کند» و آن را در `AGENTS.md`، قاعدهٔ ۴ ی همین pack، و دو کارت نوشت. غلط بود: nexus روی **LXC 102** است و روی dev `socat` پورت `8081` را می‌برد — `curl http://localhost:8081/repository/npm/is-odd` ⇒ **200** (سنجش `CORE-M13` با واسطهٔ `PMO-M1`، و سنجش مستقل من). هر چهار جا در `73ccca30` اصلاح شدند. **الگوی مشترک این دو خطا را در retro ببینید: یک واقعیتِ تحت‌اللفظیِ درست، که به یک قاعدهٔ کلیِ غلط تعمیم داده شد.** پرسش درست «آیا `docker start nexus` کار می‌کند؟» نبود، «آیا نصب از رجیستری کار می‌کند؟» بود — دقیقاً همان‌طور که پرسش درست «آیا در `package.json` هست؟» نبود، «آیا typecheck می‌شود؟» بود.
+
+🟢 **تصمیم سعید ۱۴۰۵/۰۷/۲۱ دربارهٔ ترتیب و معیار «تمام» — با واسطهٔ `PMO-M1`، ثبت‌شده توسط `SMO-M6`.**
+نقل سعید: «کار پنل که تموم شد برای همین موضوعی که داریم در claude انجام می‌دیم، یک رابط درست شد که به فنی و منشی بدم
+و از طریق پنل خودمون با این زیرساخت‌ها در ارتباط باشند، بعد به مدیر smart-org بده که لندینگ را پیاده‌سازی کنه.»
+
+| اثر | |
+|---|---|
+| **معیار «تمام» ی این pack** | یک رابط کارکننده که **۰۴ (فنی)** و **۰۲ (منشی/فروش)** از پنل خودمان با این زیرساخت کار کنند — نه صرفاً کامیت‌شدن کارت‌ها. یعنی کارت‌های ۹ و ۱۰ (رابط کاربر) مرکز ثقل‌اند، نه حاشیه |
+| **ترتیب** | بقیهٔ کارت ۵ فاز ۰ و کل pack لندینگ **بعد از** این تحویل به مدیر smart-org می‌رسند |
+| **یک استثنای صریح** | اگر بخشی از کارت ۵ فاز ۰ برای **خودِ رابط چت** لازم است (نمونهٔ خود سعید: `dev:smart-org` در `package.json` ریشه)، همان بخش به این pack می‌آید. ⚠️ `SMO-M6` این را **اجرا نکرد** — در ۱۶۵k بود و §۵ موج تازه را منع می‌کند؛ برای جانشین به‌صورت کارت ثبت می‌شود، نه ادیت مدیر |
 
 ## Agent choice — one line each
 
