@@ -5,8 +5,9 @@ Reads the session transcript (path from the hook's stdin JSON), takes the prompt
 of the LAST main-thread assistant turn (input + cache read + cache creation), and when
 it is past the threshold tells both sides:
   - the agent, via additionalContext: start «تحویل کار» (docs/smart-org/AGENT_ORG.md §۴)
+    and ask the successor gate role (§۴-۶), not the operator, whether to build the successor
   - the operator, via systemMessage: shown on screen, so a human driving over Remote
-    Control asks for the handover even if the agent does not.
+    Control sees the handover is due and can nudge the agent if it does not start.
 
 Threshold: 200k tokens (IMPLEMENTATION_MANAGEMENT §۵), override with
 HANDOVER_WARN_TOKENS. Silent (exit 0, no output) under the threshold or on any error —
@@ -60,14 +61,17 @@ def main():
         k = n // 1000
         print(json.dumps({
             "systemMessage": f"⚠️ کانتکس این سشن ~{k}k توکن است (سقف {limit // 1000}k). "
-                             f"از agent «تحویل کار» بخواه: گزارش تحویل + ساخت جانشین.",
+                             f"agent خودش «تحویل کار» می‌کند: گزارش تحویل + پیام به دروازه‌ی جانشین "
+                             f"(AGENT_ORG §۴-۶) — لازم نیست تو جانشین را تأیید کنی.",
             "hookSpecificOutput": {
                 "hookEventName": "UserPromptSubmit",
                 "additionalContext": (
                     f"[هشدار تحویل کار] کانتکس این سشن ~{k}k توکن است و از سقف "
                     f"{limit // 1000}k گذشته. کار تازه شروع نکن. همین پیام را جواب بده، "
-                    "بسته‌ی کار جاری را ببند، و به اپراتور پیشنهاد «تحویل کار» بده "
-                    "(گزارش تحویل + جانشین) — روال: atlas-platform/docs/smart-org/AGENT_ORG.md §۴."),
+                    "بسته‌ی کار جاری را ببند و «تحویل کار» را شروع کن: گزارش تحویل + دفتر، "
+                    "بعد به‌جای سؤال از اپراتور به نقش دروازه‌ی جانشین پیام بده و طبق جوابش "
+                    "(بساز / منتظر انسان) عمل کن — روال: atlas-platform/docs/smart-org/AGENT_ORG.md "
+                    "§۴-۳ و §۴-۶؛ نقش دروازه را tenant در §۹ تعیین کرده."),
             },
         }, ensure_ascii=False))
     except Exception:
