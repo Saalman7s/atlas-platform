@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Headers, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { TenantAuthGuard } from '../../auth/tenant-auth.guard';
 import { AuthTenant, CurrentTenant } from '../../auth/current-tenant.decorator';
 import { GenerateDto } from './dto/generate.dto';
@@ -37,6 +37,10 @@ export class GenerateController {
 
   @UseGuards(TenantAuthGuard)
   @Post('generate')
+  // The documented contract's success response is 200, not Nest's POST
+  // default of 201 — `data-model-extraction.md` §۸-۴ shows "پاسخ ۲۰۰" for
+  // both a real call and estimateOnly.
+  @HttpCode(HttpStatus.OK)
   async generate(
     @CurrentTenant() tenant: AuthTenant,
     @Body() body: GenerateDto,
