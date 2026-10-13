@@ -170,6 +170,25 @@ python3 tools/claude-station/station.py --provision tech
 - **گیت روی مخزنی که مالکش کاربر دیگری است اجرا نمی‌شود** («dubious ownership»). این
   بررسی امنیتی خود گیت است و با ACL حل نمی‌شود؛ `safe.directory` لازم است.
 
+### Second station, day one — five more things that failed (`ORG-M2`, 2026-10-13)
+
+Measured on station `redman` (host `dev`, unix user `tech04`) the day technician 04
+took over bazaar. Written in English per `playbook/LANGUAGE.md`. Each one cost a
+session a detour; provision them before the technician's first session, not after.
+
+| What failed | Observed | Fix (owner: whoever provisions the station) |
+|---|---|---|
+| `git commit` | `Author identity unknown` — the station user has no `user.name`/`user.email` | Set it in the station user's git config. Until then every commit, and **every dispatch prompt**, carries `git -c user.name='Etebar Dev' -c user.email='dev@etebar.ir' commit …` |
+| `docker ps` | `permission denied … docker.sock` — the station user is not in the `docker` group | Add the user to `docker`. Without it there is no dev container, no `nexus` (so host `pnpm` stalls — see `AGENTS.md`), no `psql`, and every card whose acceptance test is a live flow is blocked |
+| `git ls-remote origin` | timed out after 15 s (`ssh://git@paayegah.ir:2223`) | Unresolved: key or network. A station that cannot push accumulates local-only commits on a shared-history `main` — check reachability on day one |
+| `ledger.sh` self-collision guard | prints `could not determine the calling session's own id via session-report.sh --self` | Unresolved, not investigated. The guard of §۲-۰ is degraded here: `claim`/`close` still work, but a session is not protected from colliding with itself. Read `ledger.sh open` by eye before creating a manager |
+| `mcp__scheduled-tasks__*` | present in the desktop app, **absent in a CLI session** on the same station | §۲-۶ of `IMPLEMENTATION_MANAGEMENT.md` only works from the desktop app. From the CLI the fallback is a `spawn_task` chip |
+
+One thing that worked and is worth knowing: a predecessor manager that has handed off
+but left its ledger row open (`BZR-M15` here) blocks `/impl-manager-chip`. Closing it
+on purpose — `ledger.sh close --code <code> --note '…handed off, <sha>'` — then
+starting the successor as an ad-hoc routine (§۲-۶) took two tool calls and no click.
+
 ---
 
 ## ۵. حالت ج — ماشین خودش: نظارت از طریق مخزن
