@@ -6,6 +6,9 @@
 
 - **این چیست و چرا؟** → [`README.md`](./README.md)
 - **الان کجاییم و کار بعدی چیست؟** → [`ROADMAP.md`](./ROADMAP.md)
+- **جبههٔ باز امروز؟** → فاز ۱۷ **گام ۵** (بستن دوره، ارزش‌گذاری موجودی، گزارش ماهانه،
+  تقسیم سود) — ردیف ۱۷ [`ROADMAP.md`](./ROADMAP.md) و بندهای ۳-۴ تا ۵-۴ و تله‌های ۶
+  در [`features/purchasing-costing-and-investors.md`](./features/purchasing-costing-and-investors.md)
 - **تصمیمات معماری و تله‌های عملیاتی** → [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md)
 - **استقرار روی سرور تعاونی** → [`deployment/ONPREM.md`](./deployment/ONPREM.md)
 
@@ -29,7 +32,8 @@
 | [`features/metronic-frontend.md`](./features/metronic-frontend.md) | فاز ۱۶ — بازسازی فرانت طبق Metronic. **بخش ۰ = وضعیت و نقطهٔ ادامه؛ از همان‌جا شروع کن** |
 | [`features/purchasing-costing-and-investors.md`](./features/purchasing-costing-and-investors.md) | فاز ۱۷ — خرید، هزینه، بهای تمام‌شده، سرمایه‌گذار |
 | [`features/accounting-suite.md`](./features/accounting-suite.md) | **فاز ۲۴ — سامانهٔ جامع حسابداری (دفتر کل، کدینگ، مالیات، مؤدیان).** جایگاه محصول، رقبا، و مرز دمو |
-| [`tasks/phase-24/PACK.md`](./tasks/phase-24/PACK.md) | **task pack فاز ۲۴ گام ۱** — شش کارت شماره‌دار با مالکیت مسیر، تست پذیرش و یازده تصمیم ثبت‌شده. وضعیت کارت‌ها فقط همین‌جا |
+| [`tasks/phase-24/`](./tasks/phase-24/PACK.md) | **task packهای فاز ۲۴ — ⚠️ فاز با تصمیم سعید در پایان گام ۳ بسته شد (۱۴۰۵/۰۷/۱۴).** گام ۱ در `PACK.md`، گام ۲ در `STEP-2-PACK.md`، گام ۳ در `STEP-3-PACK.md` (کارت ۲۳–۳۶). تصمیم‌های ت۱–ت۵۵ این‌جا زنده‌اند و بازگشایی نمی‌شوند. **دو قلم حمل‌شده در ردیف ۲۴ [`ROADMAP.md`](./ROADMAP.md) است، نه در `HANDOFF.md` این فاز** — handoff فاز-محلی بعد از بسته‌شدن فاز خوانده نمی‌شود |
+| [`tasks/deploy-ayeh/cards/`](./tasks/deploy-ayeh/cards/) | استقرار نصب «آیه» روی `ayeh.aaween.ir` — زنده از ۱۴۰۵/۰۷/۰۹ |
 | [`deployment/ONPREM.md`](./deployment/ONPREM.md) | استقرار on-premise |
 | [`notes/pdf-glyph-decoding.md`](./notes/pdf-glyph-decoding.md) | جدول رمزگشایی PDF فروشنده — دانش سخت‌به‌دست‌آمده |
 | [`file-samples/`](./file-samples/) | فاکتورهای نمونهٔ عمده‌فروش |
