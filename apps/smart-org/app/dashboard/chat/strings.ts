@@ -76,6 +76,23 @@ const errorMessages: Record<ChatApiErrorCode, string> = {
   route_concurrency_limit: 'Claude Code مشغول است، کمی بعد دوباره بفرستید.',
   provider_error: 'سرویس مدل پاسخ درستی نداد. کمی بعد دوباره بفرستید.',
   gateway_unauthorized: 'اتصال این محیط کاری به درگاه هوش مصنوعی پذیرفته نشد. با مدیر سازمان تماس بگیرید.',
+  // Card ۲۱ — generic fallback only, used when the call site has no station
+  // label to interpolate (see `chatErrorMessage`'s dedicated branch below,
+  // which is what actually fires for this code on every real call site).
+  station_quota_exhausted: 'سهمیه‌ی این ایستگاه تمام شده است. ایستگاه دیگری را امتحان کنید.',
+}
+
+/**
+ * `value` must already be plain 24-hour `HH:MM` ASCII (the gateway's own
+ * normalised form — see `claude-runner`'s `stream-json.ts`); anything else
+ * is treated as "not parseable", per card ۲۱'s own explicit fallback rule,
+ * rather than guessed at or shown as-is.
+ */
+function parseResetTime24h(value?: string | null): string | null {
+  if (!value) return null
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(value.trim())
+  if (!match) return null
+  return `${match[1].padStart(2, '0')}:${match[2]}`
 }
 
 /**
@@ -85,8 +102,29 @@ const errorMessages: Record<ChatApiErrorCode, string> = {
  * server's own `message`, used only when it is Persian-looking; otherwise a
  * generic Persian sentence, because an English payload on screen is the
  * failure this rule exists to prevent.
+ *
+ * Card ۲۱: `station_quota_exhausted` is the one code that needs MORE than a
+ * static table lookup — the card's own sentence names the station AND, if
+ * parseable, a reset time, neither of which is a fixed string. `context`
+ * carries the station's PERSIAN LABEL (not the bare id) from the one place
+ * that already knows it client-side (the conversation's own station never
+ * changes after creation — card ۱۸); `fallback` here is the gateway's
+ * `HH:MM` text, parsed above and rendered in Persian digits
+ * (`toPersianDigits`, already used for every other on-screen number on this
+ * page). Falls back to the generic table entry when no station was passed.
  */
-export function chatErrorMessage(code: string | null | undefined, fallback?: string | null): string {
+export function chatErrorMessage(
+  code: string | null | undefined,
+  fallback?: string | null,
+  context?: { station?: string | null },
+): string {
+  if (code === 'station_quota_exhausted' && context?.station) {
+    const resetTime = parseResetTime24h(fallback)
+    const resetClause = resetTime
+      ? `تمام شده؛ حدود ساعت ${toPersianDigits(resetTime)} دوباره باز می‌شود.`
+      : 'تمام شده.'
+    return `سهمیه‌ی ${context.station} ${resetClause} ایستگاه دیگری را امتحان کنید.`
+  }
   if (code && code in errorMessages) return errorMessages[code as ChatApiErrorCode]
   if (fallback && /[؀-ۿ]/.test(fallback)) return fallback
   return 'پاسخ گرفته نشد. کمی بعد دوباره بفرستید.'
