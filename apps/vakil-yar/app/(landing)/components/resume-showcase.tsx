@@ -18,14 +18,14 @@ export async function ResumeShowcaseSection() {
     .catch(() => null)
 
   return (
-    <section className="border-t border-[var(--lk-cream)]/10 bg-[var(--lk-navy-elevated)] py-16 md:py-24">
+    <section className="bg-[var(--lk-paper-alt)] py-20 md:py-28">
       <div className="container mx-auto max-w-6xl px-4">
         <div className="grid items-center gap-10 md:grid-cols-2">
           <div className="text-right">
-            <h2 className="mb-4 text-2xl font-bold text-[var(--lk-cream)] md:text-3xl">
-              پروفایل حرفه‌ای‌تان را در گوگل دیده شوید
+            <h2 className="mb-5 text-3xl font-extrabold leading-[1.3] text-[var(--lk-ink)] md:text-5xl">
+              پروفایل حرفه‌ای‌تان را <span className="text-[var(--lk-ink-muted)]/80">در گوگل دیده شوید</span>
             </h2>
-            <p className="mb-6 leading-relaxed text-[var(--lk-cream)]/70">
+            <p className="mb-7 text-lg leading-relaxed text-[var(--lk-ink-muted)]">
               هر وکیل یک صفحه‌ی عمومی رزومه دارد — سوابق، تخصص‌ها و راه ارتباطی، آماده برای
               جست‌وجوی موکلین آینده.
             </p>
@@ -33,38 +33,38 @@ export async function ResumeShowcaseSection() {
               <Link
                 href={`/vakil/${encodeURIComponent(profile.slug)}`}
                 target="_blank"
-                className="inline-flex items-center gap-2 rounded-full bg-[var(--lk-gold)] px-6 py-3 font-bold text-[var(--lk-navy)] transition-opacity hover:opacity-90"
+                className="inline-flex items-center gap-2 rounded-xl bg-[var(--lk-ink)] px-6 py-3 font-bold text-[var(--lk-paper)] transition-opacity hover:opacity-85"
               >
                 مشاهده‌ی یک نمونه‌ی واقعی
                 <ExternalLink className="size-4" />
               </Link>
             ) : (
-              <p className="text-sm text-[var(--lk-cream)]/50">نمونه‌ای در حال حاضر منتشر نشده است.</p>
+              <p className="text-sm text-[var(--lk-ink-muted)]">نمونه‌ای در حال حاضر منتشر نشده است.</p>
             )}
           </div>
 
-          <div className="rounded-2xl border border-[var(--lk-cream)]/10 bg-[var(--lk-navy)] p-6">
+          <div className="rounded-2xl border border-[var(--lk-line)] bg-[var(--lk-paper)] p-7 shadow-[0_24px_48px_-24px_rgb(10_22_40/0.18)]">
             <div className="mb-4 flex items-center gap-3">
-              <div className="flex size-14 items-center justify-center rounded-full bg-[var(--lk-gold)]/15 text-lg font-bold text-[var(--lk-gold)]">
+              <div className="flex size-14 items-center justify-center rounded-full bg-[var(--lk-gold)]/15 text-lg font-bold text-[var(--lk-accent)]">
                 {(profile?.user.fullName ?? 'و').charAt(0)}
               </div>
               <div>
-                <div className="font-bold text-[var(--lk-cream)]">{profile?.user.fullName ?? 'وکیل پایه یک دادگستری'}</div>
-                <div className="text-sm text-[var(--lk-cream)]/50">{profile?.city ?? 'ایران'}</div>
+                <div className="font-bold text-[var(--lk-ink)]">{profile?.user.fullName ?? 'وکیل پایه یک دادگستری'}</div>
+                <div className="text-sm text-[var(--lk-ink-muted)]">{profile?.city ?? 'ایران'}</div>
               </div>
             </div>
-            <div className="space-y-2 text-sm text-[var(--lk-cream)]/70">
-              <div className="flex justify-between border-b border-[var(--lk-cream)]/10 pb-2">
+            <div className="space-y-3 text-sm text-[var(--lk-ink-muted)]">
+              <div className="flex justify-between border-b border-[var(--lk-line)] pb-3">
                 <span>تخصص</span>
-                <span className="text-[var(--lk-cream)]/90">حقوق قراردادها</span>
+                <span className="font-medium text-[var(--lk-ink)]">حقوق قراردادها</span>
               </div>
-              <div className="flex justify-between border-b border-[var(--lk-cream)]/10 pb-2">
+              <div className="flex justify-between border-b border-[var(--lk-line)] pb-3">
                 <span>سابقه</span>
-                <span className="text-[var(--lk-cream)]/90">+۸ سال</span>
+                <span className="font-medium text-[var(--lk-ink)]">+۸ سال</span>
               </div>
               <div className="flex justify-between">
                 <span>نحوه‌ی ارتباط</span>
-                <span className="text-[var(--lk-cream)]/90">حضوری / تلفنی</span>
+                <span className="font-medium text-[var(--lk-ink)]">حضوری / تلفنی</span>
               </div>
             </div>
           </div>

@@ -39,21 +39,23 @@ const FAQS = [
 
 export function FaqSection() {
   return (
-    <section id="faq" className="scroll-mt-20 border-t border-[var(--lk-cream)]/10 bg-[var(--lk-navy-elevated)] py-16 md:py-24">
+    <section id="faq" className="scroll-mt-20 bg-[var(--lk-paper-alt)] py-20 md:py-28">
       <div className="container mx-auto max-w-3xl px-4">
-        <h2 className="mb-10 text-center text-2xl font-bold text-[var(--lk-cream)] md:text-3xl">سوالات متداول</h2>
+        <h2 className="mb-12 text-center text-3xl font-extrabold leading-[1.3] text-[var(--lk-ink)] md:text-5xl">
+          سوالات <span className="text-[var(--lk-ink-muted)]/80">متداول</span>
+        </h2>
 
-        <Accordion type="single" collapsible className="space-y-2">
+        <Accordion type="single" collapsible className="border-t border-[var(--lk-line)]">
           {FAQS.map((item, i) => (
             <AccordionItem
               key={i}
               value={`faq-${i}`}
-              className="rounded-xl border border-[var(--lk-cream)]/10 bg-[var(--lk-navy)] px-4 [&:not(:last-child)]:border-b-0"
+              className="border-b border-[var(--lk-line)] px-1"
             >
-              <AccordionTrigger className="text-right text-[var(--lk-cream)] hover:no-underline [&>svg]:text-[var(--lk-gold)]">
+              <AccordionTrigger className="py-5 text-right text-base font-semibold text-[var(--lk-ink)] hover:no-underline [&>svg]:text-[var(--lk-ink-muted)]">
                 {item.q}
               </AccordionTrigger>
-              <AccordionContent className="text-[var(--lk-cream)]/70">{item.a}</AccordionContent>
+              <AccordionContent className="text-[15px] leading-relaxed text-[var(--lk-ink-muted)]">{item.a}</AccordionContent>
             </AccordionItem>
           ))}
         </Accordion>

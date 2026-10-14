@@ -3,7 +3,10 @@
 // رجوع به تصمیم وابستگی `motion` در انتهای page.tsx نوار پایین (bottom-nav.tsx).
 // سمت چپ: مدار کارت‌های hero-orbit.tsx (۱۴۰۵/۰۷/۲۲)؛ ماکت قبلی پرونده‌ها در
 // _archive/case-list-mockup.tsx بایگانی شد.
+// تم روشن (۱۴۰۵/۰۷/۲۲، سبک clickup.com): تیتر بزرگ دورنگ (نیمه‌ی دوم خاکستری)، دکمه‌ی
+// اصلی سرمه‌ای تیره با یادداشت کوچک کنارش، چیپ‌ها به‌صورت متن با تیک.
 import Link from 'next/link'
+import { Check } from 'lucide-react'
 import { branding } from '@/config/branding'
 import { HeroOrbit } from './hero-orbit'
 
@@ -16,47 +19,43 @@ export function HeroSection() {
         <div className="grid items-center gap-12 md:grid-cols-2">
           {/* متن */}
           <div className="animate-in fade-in slide-in-from-bottom-4 text-right duration-700">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-[var(--lk-cream)]/10 px-4 py-1.5 text-sm text-[var(--lk-cream)]/90">
+            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-[var(--lk-line)] px-3.5 py-1.5 text-sm font-medium text-[var(--lk-ink)]">
               <span className="size-2 rounded-full bg-[var(--lk-gold)]" />
               سامانه‌ی مدیریت دفتر وکالت
             </div>
 
-            <h1 className="mb-6 text-3xl font-bold leading-tight text-[var(--lk-cream)] md:text-5xl">
+            <h1 className="mb-6 text-4xl font-extrabold leading-[1.25] text-[var(--lk-ink)] md:text-[3.4rem]">
               اداره‌ی دفتر وکالت را{' '}
-              <span className="text-[var(--lk-gold)]">ساده</span>،{' '}
-              <span className="text-[var(--lk-gold)]">دقیق</span> و{' '}
-              <span className="text-[var(--lk-gold)]">امن</span> کنید
+              <span className="text-[var(--lk-ink-muted)]/80">ساده، دقیق و امن کنید</span>
             </h1>
 
-            <p className="mb-8 max-w-lg text-lg leading-relaxed text-[var(--lk-cream)]/75">
+            <p className="mb-9 max-w-lg text-lg leading-relaxed text-[var(--lk-ink-muted)]">
               {branding.description}
             </p>
 
-            <div className="mb-10 flex flex-wrap gap-4">
+            <div className="mb-9 flex flex-wrap items-center gap-x-5 gap-y-4">
               <a
                 href="#features"
-                className="rounded-full bg-[var(--lk-gold)] px-8 py-3.5 font-bold text-[var(--lk-navy)] shadow-lg shadow-[var(--lk-gold)]/20 transition-transform hover:scale-[1.02]"
+                className="rounded-xl bg-[var(--lk-ink)] px-7 py-3.5 text-lg font-bold text-[var(--lk-paper)] transition-opacity hover:opacity-85"
               >
                 مشاهده‌ی امکانات
               </a>
               <Link
                 href="/login"
-                className="rounded-full border-2 border-[var(--lk-cream)]/30 px-8 py-3.5 font-medium text-[var(--lk-cream)] transition-colors hover:bg-[var(--lk-cream)]/10"
+                className="text-sm font-semibold text-[var(--lk-ink)] underline-offset-4 hover:underline"
               >
-                ورود به حساب
+                ورود به حساب ←
               </Link>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <ul className="flex flex-wrap items-center gap-x-5 gap-y-2">
               {TRUST_CHIPS.map((chip) => (
-                <span
-                  key={chip}
-                  className="rounded-full border border-[var(--lk-cream)]/15 px-3.5 py-1.5 text-xs text-[var(--lk-cream)]/70"
-                >
+                <li key={chip} className="flex items-center gap-1.5 text-sm text-[var(--lk-ink-muted)]">
+                  <Check className="size-4 text-[var(--lk-accent)]" />
                   {chip}
-                </span>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
 
           {/* مدار کارت‌ها */}
@@ -65,15 +64,6 @@ export function HeroSection() {
           </div>
         </div>
       </div>
-
-      {/* گرادیان تزئینی پس‌زمینه */}
-      <div
-        className="pointer-events-none absolute inset-0 -z-10 opacity-40"
-        style={{
-          background:
-            'radial-gradient(ellipse 60% 50% at 50% 0%, color-mix(in srgb, var(--lk-gold) 15%, transparent), transparent)',
-        }}
-      />
     </section>
   )
 }
