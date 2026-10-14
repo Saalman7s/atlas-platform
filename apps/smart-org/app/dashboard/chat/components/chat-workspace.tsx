@@ -90,6 +90,9 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
   const pendingDeltaRef = useRef('')
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  // The streaming message id as a ref as well: `loadDetail` must know, at the
+  // moment it resolves, whether a reply is streaming into the thread right now.
+  const streamingIdRef = useRef<string | null>(null)
   // `activeId` as a ref too, so the post-stream reconcile can tell whether the
   // user has meanwhile switched to another conversation.
   const activeIdRef = useRef<string | null>(null)
@@ -133,7 +136,13 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
       }
       const detail = payload as ConversationDetail
       setActiveConversation(detail.conversation ?? null)
-      setMessages(Array.isArray(detail.messages) ? detail.messages : [])
+      // Measured race (browser smoke test, ۱۴۰۵/۰۷/۲۲): open a conversation and
+      // send immediately, and this `setMessages` can land AFTER the optimistic
+      // user+assistant pair, wiping the text that is streaming in. The
+      // reconcile that runs after `done` reloads the real rows anyway.
+      if (!streamingIdRef.current) {
+        setMessages(Array.isArray(detail.messages) ? detail.messages : [])
+      }
       // چ‌ت۲: read-only from the FIRST render for an admin looking at someone
       // else's conversation — never "discovered" by a failed send.
       setViewerIsOwner(detail.viewerIsOwner !== false)
@@ -266,6 +275,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
     const userMessage = localMessage(conversationId, 'USER', text)
     const assistantMessage = localMessage(conversationId, 'ASSISTANT', '')
     setMessages((prev) => [...prev, userMessage, assistantMessage])
+    streamingIdRef.current = assistantMessage.id
     setStreamingId(assistantMessage.id)
 
     const controller = new AbortController()
@@ -328,6 +338,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
           : chatErrorMessage(null)
     } finally {
       flushDeltas(assistantMessage.id)
+      streamingIdRef.current = null
       setStreamingId(null)
       abortRef.current = null
     }
@@ -540,7 +551,11 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
                   value={draft}
                   onChange={setDraft}
                   onSend={() => void send()}
-                  busy={streaming}
+                  // `creating` counts as busy: a message typed in the gap
+                  // between «گفتگوی تازه» and the 201 would otherwise be sent
+                  // to the PREVIOUSLY open conversation (measured in the smoke
+                  // test, where the click and the keypress were 30 ms apart).
+                  busy={streaming || creating}
                   disabled={!viewerIsOwner}
                   disabledReason={viewerIsOwner ? null : chatStrings.readOnlyNotice}
                 />
