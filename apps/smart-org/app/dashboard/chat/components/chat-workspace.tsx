@@ -83,6 +83,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
   const [draft, setDraft] = useState('')
   const [banner, setBanner] = useState<string | null>(null)
   const [stations, setStations] = useState<Station[]>([])
+  const [ollamaModels, setOllamaModels] = useState<Station[]>([])
   const [pickerOpen, setPickerOpen] = useState(false)
   const [creating, setCreating] = useState(false)
   const [mobileView, setMobileView] = useState<'list' | 'thread'>('list')
@@ -100,9 +101,17 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
   const stationLabel = useCallback(
     (model: string | null) => {
       if (!model) return null
-      return stations.find((station) => station.id === model)?.label ?? model
+      // Card ۲۶: a conversation's `model` column is either a station id or
+      // an Ollama model id (schema's "every route overloads this column"
+      // rule) — look up both lists so an Ollama conversation's badge/header
+      // shows its real label (`Ollama — qwen3:8b`), not the bare model id.
+      return (
+        stations.find((station) => station.id === model)?.label ??
+        ollamaModels.find((option) => option.id === model)?.label ??
+        model
+      )
     },
-    [stations],
+    [stations, ollamaModels],
   )
 
   /* ───────────────────────── loading ───────────────────────── */
@@ -176,17 +185,22 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
         const res = await fetch(stationsEndpoint, { cache: 'no-store' })
         if (!res.ok) return // 404 ⇒ card ۱۸ has not landed; no picker, old flow
         const payload = await res.json().catch(() => null)
-        const list = Array.isArray(payload?.stations) ? payload.stations : []
-        const valid = list
-          .filter((item: unknown): item is Station => {
-            if (typeof item !== 'object' || item === null) return false
-            const station = item as Record<string, unknown>
-            return typeof station.id === 'string' && station.id.length > 0
-          })
-          .map((station: Station) => ({ id: station.id, label: station.label || station.id }))
-        if (alive) setStations(valid)
+        const parseOptions = (value: unknown): Station[] =>
+          (Array.isArray(value) ? value : [])
+            .filter((item: unknown): item is Station => {
+              if (typeof item !== 'object' || item === null) return false
+              const option = item as Record<string, unknown>
+              return typeof option.id === 'string' && option.id.length > 0
+            })
+            .map((option: Station) => ({ id: option.id, label: option.label || option.id }))
+        if (alive) {
+          setStations(parseOptions(payload?.stations))
+          // Card ۲۶ — additive field; an older/404'd response simply has
+          // none, same "no picker entries" outcome as an empty station list.
+          setOllamaModels(parseOptions(payload?.ollamaModels))
+        }
       } catch {
-        // network/parse failure is the same as "no stations": no picker.
+        // network/parse failure is the same as "no options": no picker.
       }
     })()
 
@@ -381,17 +395,30 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
 
   /* ───────────────────── new conversation ───────────────────── */
 
+  // Card ۲۶: a new conversation is either the old "no choice" flow, a
+  // Claude Code station (card ۱۸, unchanged), or an explicit Ollama model —
+  // never both at once, hence one tagged argument instead of two optional
+  // strings (which would leave "both set" an unrepresented, silently-wrong
+  // state).
+  type NewConversationChoice = { station: string } | { ollamaModel: string } | null
+
   const createConversation = useCallback(
-    async (station: string | null) => {
+    async (choice: NewConversationChoice) => {
       setCreating(true)
       setBanner(null)
       try {
+        const body =
+          choice === null
+            ? {}
+            : 'station' in choice
+              ? { station: choice.station }
+              : { route: 'OLLAMA', model: choice.ollamaModel }
         const res = await fetch('/api/chat', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          // `station` only when a picker actually offered one — card ۱۸ reads
-          // it, an older build ignores it.
-          body: JSON.stringify(station ? { station } : {}),
+          // Empty body ⇒ the old "no choice" flow — card ۱۸/۲۶'s fields are
+          // only ever sent when a picker actually offered one.
+          body: JSON.stringify(body),
         })
         const payload = await res.json().catch(() => null)
         if (!res.ok) {
@@ -427,12 +454,12 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
   )
 
   const onNewClick = useCallback(() => {
-    if (stations.length > 0) {
+    if (stations.length > 0 || ollamaModels.length > 0) {
       setPickerOpen((open) => !open)
       return
     }
     void createConversation(null)
-  }, [createConversation, stations.length])
+  }, [createConversation, stations.length, ollamaModels.length])
 
   /* ───────────────────────── render ───────────────────────── */
 
@@ -482,9 +509,11 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
               loading={loadingList}
               creating={creating}
               stations={stations}
+              ollamaModels={ollamaModels}
               pickerOpen={pickerOpen}
               onNewClick={onNewClick}
-              onPickStation={(station) => void createConversation(station)}
+              onPickStation={(station) => void createConversation(station ? { station } : null)}
+              onPickOllama={(modelId) => void createConversation({ ollamaModel: modelId })}
               onCancelPicker={() => setPickerOpen(false)}
               onSelect={(id) => {
                 setActiveId(id)

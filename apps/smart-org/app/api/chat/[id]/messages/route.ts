@@ -5,7 +5,7 @@
 // comment on `read_only` for why a workspace admin gets 403 here, not 404
 // — they already know the conversation exists because they can read it).
 import { NextRequest } from 'next/server'
-import { ChatMessageStatus, ChatRole, db, Prisma } from '@/lib/db'
+import { AiRoute, ChatMessageStatus, ChatRole, db, Prisma } from '@/lib/db'
 import { chatApiError } from '@/lib/ai/errors'
 import { getConversationAccess } from '@/lib/ai/authz'
 import { getWorkspaceAiTenant } from '@/lib/ai/workspace-link'
@@ -206,10 +206,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       idempotencyKey: assistantMessage.id,
       feature: 'smart-org.chat',
       messages,
-      providerSessionId: conversation.providerSessionId ?? undefined,
+      // Card 26 guard: `providerSessionId` (claude-runner's `--resume`) is
+      // only ever written for route 1 (schema comment on the column) — but
+      // sending it verbatim regardless of route would mean a FUTURE bug
+      // that writes one for route 3 silently resumes a Claude Code session
+      // from an Ollama conversation. Route 1 only, explicitly, closes that
+      // off rather than trusting the column's current contents alone.
+      providerSessionId:
+        conversation.route === AiRoute.CLAUDE_CODE_OWNER ? conversation.providerSessionId ?? undefined : undefined,
       // Card 18 (c): every message sends the conversation's own `model`
       // (route 1's station id, set once at creation and never changed).
       model: conversation.model,
+      // Card 26: the conversation's own locked route, forwarded on every
+      // send — see `hub-client.ts`'s `sendChatMessage` doc comment.
+      route: conversation.route,
       signal: abortController.signal,
     },
   )

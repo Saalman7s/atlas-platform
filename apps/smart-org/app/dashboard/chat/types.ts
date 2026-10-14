@@ -38,9 +38,10 @@ export interface ConversationDetail {
 }
 
 /**
- * `GET /api/chat/stations` (card ۱۸, in parallel with this card). A 404, a
- * non-JSON body or an empty list all mean "no picker" — see
- * `use-stations.ts`.
+ * `GET /api/chat/stations` (card ۱۸; extended by card ۲۶ to also carry
+ * `ollamaModels` in the same response, same shape — one network round
+ * trip for the whole picker). A 404, a non-JSON body or an empty list all
+ * mean "no picker entries" for that group.
  */
 export interface Station {
   id: string
