@@ -27,9 +27,9 @@ export const branding = {
     navy: process.env.NEXT_PUBLIC_BRAND_COLOR_NAVY || '#0A1628',
     navyElevated: process.env.NEXT_PUBLIC_BRAND_COLOR_NAVY_ELEVATED || '#0F1E36',
     gold: process.env.NEXT_PUBLIC_BRAND_COLOR_GOLD || '#D4A84B',
-    // سبزآبی پاستیلی به‌جای کرم (۱۴۰۵/۰۷/۲۲، سعید: کرم «بی‌روح» است، «پاستیلی تو سبک سبزآبی») — نام توکن
+    // سبز روشن به‌جای کرم (۱۴۰۵/۰۷/۲۲، سعید: کرم «بی‌روح» است؛ اول سبزآبی پاستیلی #C9EDE6، بعد «تو این سبک: #4ade80») — نام توکن
     // برای سازگاری cream ماند؛ جفت سرمه‌ای در کارت‌های مدار، دکمه‌ها و متن پنل فراخوان.
-    cream: process.env.NEXT_PUBLIC_BRAND_COLOR_CREAM || '#C9EDE6',
+    cream: process.env.NEXT_PUBLIC_BRAND_COLOR_CREAM || '#4ADE80',
     // فیروزه‌ای کم‌اشباع — فقط برای تنوع جزئی (نه رنگ گرم دوم)؛ اندازه‌گیری‌شده نیست،
     // به‌صورت محافظه‌کارانه و کم‌اشباع انتخاب شده تا با سرمه‌ای/طلایی بجنگد نکند.
     teal: process.env.NEXT_PUBLIC_BRAND_COLOR_TEAL || '#4E8480',
@@ -37,12 +37,12 @@ export const branding = {
     // (docs/vakil-yar/features/landing-redesign.md). زمینه سفید است، سرمه‌ای جوهر متن و دکمه‌ی
     // اصلی، و طلایی فقط تأکید کم. سرمه‌ای/طلایی/کرم بالا برای کارت‌های مدار هیرو و پنل فراخوان می‌مانند.
     paper: process.env.NEXT_PUBLIC_BRAND_COLOR_PAPER || '#FFFFFF',
-    /** زمینه‌ی بخش‌های یکی‌درمیان — سفیدِ مایل به سبزآبی (پیش‌تر سفید گرم کرمی) */
-    paperAlt: process.env.NEXT_PUBLIC_BRAND_COLOR_PAPER_ALT || '#F1F8F6',
+    /** زمینه‌ی بخش‌های یکی‌درمیان — سفیدِ مایل به سبز (پیش‌تر سفید گرم کرمی) */
+    paperAlt: process.env.NEXT_PUBLIC_BRAND_COLOR_PAPER_ALT || '#F0FDF4',
     ink: process.env.NEXT_PUBLIC_BRAND_COLOR_INK || '#0A1628',
     /** متن ثانویه — کنتراست ۵٫۵ روی paperAlt */
     inkMuted: process.env.NEXT_PUBLIC_BRAND_COLOR_INK_MUTED || '#5B6472',
-    line: process.env.NEXT_PUBLIC_BRAND_COLOR_LINE || '#DFEBE8',
+    line: process.env.NEXT_PUBLIC_BRAND_COLOR_LINE || '#DCEFE2',
     /** طلایی تیره برای متن روی سفید — #D4A84B روی سفید فقط ۲٫۲ کنتراست دارد، این ۵٫۰ */
     accent: process.env.NEXT_PUBLIC_BRAND_COLOR_ACCENT || '#8A6A1F',
     /** زمینه‌ی مشکی هیرو (آزمایش ۱۴۰۵/۰۷/۲۲، components/night-tokens.ts) — مشکیِ متمایل به سرمه‌ای */
