@@ -19,18 +19,14 @@ export const dynamic = 'force-dynamic'
 export default async function ChatPage() {
   await requireAuth()
 
+  // Card ۱۰'s compensating `<div className="flex w-full grow flex-col">` wrapper
+  // is gone: card ۲۲ added `app/dashboard/layout.tsx`, whose
+  // `<div className="wrapper flex grow flex-col">` is exactly the flex column the
+  // `<body class="flex">` of `app/layout.tsx` needs. Keeping both would have
+  // nested a second, identical flex column for no reason.
   return (
-    // ⚠️ Measured in this card's smoke test: `app/layout.tsx`'s `<body>` is
-    // `flex` (Metronic's shell expects a `flex-col` wrapper around the page),
-    // and `apps/smart-org` has NO `app/dashboard/layout.tsx` — `a03e6fcb`
-    // committed the skeleton without one. Without this wrapper `PageShell`'s
-    // two `Container`s become two flex ITEMS in a row and the whole page is
-    // squeezed into ~590 px at the start of the viewport. When the demo1 shell
-    // lands (sidebar + header), this wrapper is a harmless nested flex column.
-    <div className="flex w-full grow flex-col">
-      <PageShell title={chatStrings.pageTitle} description={chatStrings.pageDescription}>
-        <ChatWorkspace />
-      </PageShell>
-    </div>
+    <PageShell title={chatStrings.pageTitle} description={chatStrings.pageDescription}>
+      <ChatWorkspace />
+    </PageShell>
   )
 }
