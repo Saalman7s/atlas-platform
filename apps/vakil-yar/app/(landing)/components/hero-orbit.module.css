@@ -59,7 +59,9 @@
 .navy {
   color: var(--lk-gold);
   background: var(--lk-navy);
-  box-shadow: 0 10px 24px -10px rgb(10 22 40 / 0.35);
+  box-shadow:
+    0 10px 24px -10px rgb(10 22 40 / 0.35),
+    inset 0 0 0 1px var(--lk-edge, transparent);
 }
 
 .cream {
