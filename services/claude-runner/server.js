@@ -5,9 +5,21 @@
  * claude-runner — route 1 of the ai-hub gateway (CHAT_GATEWAY_PLAN.md §1).
  *
  * Spawns `claude -p <prompt> --output-format stream-json --verbose
- * [--resume <sessionId>]` and streams its stdout lines back verbatim over
- * HTTP, so the gateway (and the caller) sees the `result` event's
- * `session_id` / `total_cost_usd` exactly as the binary emits them.
+ * --include-partial-messages [--resume <sessionId>]` and streams its stdout
+ * lines back verbatim over HTTP, so the gateway (and the caller) sees the
+ * `result` event's `session_id` / `total_cost_usd`, and every `stream_event`
+ * partial-message chunk, exactly as the binary emits them. `--include-
+ * partial-messages` is card 18's fix for "the answer isn't live" — without
+ * it the CLI only emits one whole `assistant` message at the very end.
+ *
+ * One runner process = one Claude Code account. `CLAUDE_CONFIG_DIR` says
+ * which, is REQUIRED (refuse to start without it, same as the two vars
+ * below), and is re-asserted explicitly on the spawned child's own `env` —
+ * never left to implicit inheritance from the launching shell, which may
+ * have its own `CLAUDE_CONFIG_DIR` exported for something unrelated (see the
+ * check's own comment). Two stations on this machine run as two separate
+ * instances of this same file, each with its own `CLAUDE_CONFIG_DIR` and
+ * `CLAUDE_RUNNER_PORT` — see `scripts/start-stations.sh`.
  *
  * This binary shares ONE subscription quota with the manager/worker agent
  * farm on this machine — on 1405/07/18 three farm workers died with HTTP 429
@@ -67,6 +79,27 @@ try {
 const CLAUDE_RUNNER_TOKEN = process.env.CLAUDE_RUNNER_TOKEN;
 if (!CLAUDE_RUNNER_TOKEN) {
   fail('CLAUDE_RUNNER_TOKEN is not set. Refusing to start without a shared secret.');
+}
+
+// 🔴 Card 18 (two stations, one code path): which account the spawned
+// `claude` process logs in as follows ENTIRELY from its own `CLAUDE_CONFIG_DIR`
+// — and this machine's own shell profile (`~/.bashrc`/`~/.profile`) already
+// exports a *global* `CLAUDE_CONFIG_DIR` for the agent farm's own CLI calls
+// (currently pointed at the `redman` account — see HANDOFF_TO_OFFICE_SERVER.md).
+// Letting the child inherit `process.env` implicitly would make EVERY runner
+// instance silently log in as whichever account happens to be ambient in the
+// parent shell at the moment it was started — exactly the Saeed-subscription
+// mix-up this card exists to prevent. So this is required, like
+// CLAUDE_RUNNER_BIN/TOKEN above (refuse to start, not "start and guess"), and
+// is re-asserted explicitly on the child's own `env` at spawn time below
+// rather than relied on via inheritance.
+const CLAUDE_CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR;
+if (!CLAUDE_CONFIG_DIR) {
+  fail(
+    'CLAUDE_CONFIG_DIR is not set. Each runner instance must name its own station ' +
+      '(e.g. /home/saeed/.claude or /home/saeed/.claude-redman) explicitly — ' +
+      'refusing to start and silently inherit whatever the launching shell has set.'
+  );
 }
 
 const HOST = process.env.CLAUDE_RUNNER_HOST || '127.0.0.1';
@@ -177,7 +210,21 @@ const server = http.createServer((req, res) => {
       const sessionId =
         body && typeof body.sessionId === 'string' && body.sessionId ? body.sessionId : null;
 
-      const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose'];
+      // 🔴 Card 18's whole point: without `--include-partial-messages`, a
+      // whole assistant message arrives in one `assistant` line at the end
+      // of generation — "not live". With it, the CLI additionally emits
+      // `stream_event` lines (raw Anthropic Messages-API streaming events,
+      // `content_block_delta`/`text_delta` among them) as text is produced,
+      // and the adapter (`stream-json.ts`) maps those, not the later whole
+      // message, to `text_delta`.
+      const args = [
+        '-p',
+        prompt,
+        '--output-format',
+        'stream-json',
+        '--verbose',
+        '--include-partial-messages',
+      ];
       if (sessionId) {
         args.push('--resume', sessionId);
       }
@@ -193,6 +240,11 @@ const server = http.createServer((req, res) => {
         child = spawn(CLAUDE_RUNNER_BIN, args, {
           cwd: config.cwd,
           stdio: ['ignore', 'pipe', 'pipe'],
+          // Explicit, not inherited — see the CLAUDE_CONFIG_DIR check above.
+          // `...process.env` still carries everything else (PATH, HOME,
+          // etc.); only this one key is forced to this instance's own,
+          // required value, overriding whatever the launching shell had.
+          env: { ...process.env, CLAUDE_CONFIG_DIR },
         });
       } catch (err) {
         release();

@@ -1,13 +1,25 @@
 import { AiHubAdapter, AiHubChatMessage, AiHubEvent, AiHubGenerateRequest, AiHubGenerateResult } from '../contract';
 import { isTerminalEvent, mapRunnerLine } from './stream-json';
+// 🔴 The ONE import this adapter takes from `generate/**` (card ۱۸):
+// `DEFAULT_STATION_ID` has to be the exact same literal `chat.service.ts`/
+// `generate.service.ts` use when a request names no station, or the two
+// sides would silently disagree about what "no station" means. See that
+// file's doc comment for why the constant lives there, not here.
+import { DEFAULT_STATION_ID } from '../../generate/owner-route-lock.service';
 
 /** Reserved name — matches `contract.ts`'s `ROUTE_ADAPTER_NAMES[CLAUDE_CODE_OWNER]`. */
 export const CLAUDE_RUNNER_ADAPTER_NAME = 'claude-runner';
 
 export interface ClaudeRunnerAdapterOptions {
-  /** No trailing slash required — normalised once in
-   * `claude-runner-adapter.module.ts` before this class ever sees it. */
-  runnerUrl: string;
+  /**
+   * Station id → runner base URL (card ۱۸: "two stations, one code path").
+   * No trailing slash on any value — normalised once in
+   * `claude-runner-adapter.module.ts` before this class ever sees it. ONE
+   * shared secret (`runnerToken` below) covers every station; the runner
+   * side enforces concurrency-۱ per PROCESS regardless (one process per
+   * station), so there is nothing station-specific to authenticate.
+   */
+  stations: Map<string, string>;
   runnerToken: string;
 }
 
@@ -50,6 +62,19 @@ export class ClaudeRunnerAdapter implements AiHubAdapter {
 
   constructor(private readonly options: ClaudeRunnerAdapterOptions) {}
 
+  /**
+   * Duck-typed capability `chat.service.ts`/`generate.service.ts` check for
+   * (card ۱۸'s `isStationAwareAdapter` in `owner-route-lock.service.ts`) to
+   * reject an unknown station as a pre-flight `400` BEFORE any lock/stream —
+   * never silently falling back to `DEFAULT_STATION_ID` or any other
+   * station. Not part of `contract.ts`'s `AiHubAdapter` interface: no other
+   * adapter has a notion of "station", and adding an always-present no-op
+   * method there for everyone else is worse than a structural check here.
+   */
+  isKnownStation(station: string): boolean {
+    return this.options.stations.has(station);
+  }
+
   async generate(req: AiHubGenerateRequest): Promise<AiHubGenerateResult> {
     let text = '';
     let usage: AiHubGenerateResult['usage'] = { inputTokens: 0, outputTokens: 0 };
@@ -70,9 +95,25 @@ export class ClaudeRunnerAdapter implements AiHubAdapter {
     const resuming = Boolean(req.providerSessionId);
     const prompt = buildPrompt(req.messages, resuming);
 
+    // 🔴 Card ۱۸: `req.model` carries the STATION id for this route (the
+    // app's `ChatConversation.model` — see `chat.service.ts`'s doc comment
+    // on why this field is overloaded this way), never a model name — route
+    // ۱ has exactly one model, the Claude Code CLI itself. Defense in
+    // depth, not the primary guard: `chat.service.ts`/`generate.service.ts`
+    // already reject an unknown station as a `400` before this is ever
+    // reached (`isKnownStation` above) — this is what fires if that guard
+    // is ever bypassed or this adapter is called some other way, and it
+    // NEVER falls back to a different station's URL.
+    const station = req.model ?? DEFAULT_STATION_ID;
+    const runnerUrl = this.options.stations.get(station);
+    if (!runnerUrl) {
+      yield { type: 'error', message: `claude-runner: unknown station "${station}"`, code: 'bad_request' };
+      return;
+    }
+
     let res: Response;
     try {
-      res = await fetch(`${this.options.runnerUrl}/run`, {
+      res = await fetch(`${runnerUrl}/run`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',

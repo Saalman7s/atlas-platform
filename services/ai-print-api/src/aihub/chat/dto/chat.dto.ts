@@ -46,6 +46,23 @@ export class ChatDto {
   @IsOptional()
   @IsString()
   providerSessionId?: string;
+
+  /**
+   * Overloaded per route (card ۱۸): for `CLAUDE_CODE_OWNER` this is the
+   * STATION id (the app's `ChatConversation.model`, e.g. `"saeed"`/
+   * `"redman"`) — route ۱ has exactly one real model (the Claude Code CLI
+   * itself), so this field was free to repurpose; `chargeSuccess`'s
+   * `UsageRecord.model` column never feeds a price lookup for this route
+   * (confirmed: `metering.service.ts`'s `CLAUDE_CODE_OWNER` branch is
+   * nominal-cost-only), so the repurposing has zero billing side effect,
+   * only a (better) reporting label. Every OTHER route ignores this field
+   * entirely — unlike `providerSessionId` above, there is no plan to
+   * formalise it onto `contract.ts`'s `AiHubGenerateRequest` as anything
+   * other than the `model` field it already is.
+   */
+  @IsOptional()
+  @IsString()
+  model?: string;
 }
 
 export { ChatMessageDto, GenerateInputDto };
