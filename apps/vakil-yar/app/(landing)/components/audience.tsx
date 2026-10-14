@@ -38,7 +38,7 @@ export function AudienceSection() {
   const litSoon = lit.filter((m) => m.soon).length
 
   return (
-    <section id="features" className="scroll-mt-20 border-t border-[var(--lk-line)] bg-[var(--lk-paper)] py-20 md:py-28">
+    <section id="features" className="scroll-mt-20 bg-[var(--lk-paper)] py-20 md:py-28">
       <div className="container mx-auto max-w-6xl px-4">
         <h2 className="mb-4 text-center text-3xl font-extrabold leading-[1.3] text-[var(--lk-ink)] md:text-5xl">
           همه‌ی ابزارهای دفتر وکالت،
