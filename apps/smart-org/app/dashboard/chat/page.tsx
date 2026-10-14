@@ -20,8 +20,17 @@ export default async function ChatPage() {
   await requireAuth()
 
   return (
-    <PageShell title={chatStrings.pageTitle} description={chatStrings.pageDescription}>
-      <ChatWorkspace />
-    </PageShell>
+    // ⚠️ Measured in this card's smoke test: `app/layout.tsx`'s `<body>` is
+    // `flex` (Metronic's shell expects a `flex-col` wrapper around the page),
+    // and `apps/smart-org` has NO `app/dashboard/layout.tsx` — `a03e6fcb`
+    // committed the skeleton without one. Without this wrapper `PageShell`'s
+    // two `Container`s become two flex ITEMS in a row and the whole page is
+    // squeezed into ~590 px at the start of the viewport. When the demo1 shell
+    // lands (sidebar + header), this wrapper is a harmless nested flex column.
+    <div className="flex w-full grow flex-col">
+      <PageShell title={chatStrings.pageTitle} description={chatStrings.pageDescription}>
+        <ChatWorkspace />
+      </PageShell>
+    </div>
   )
 }
