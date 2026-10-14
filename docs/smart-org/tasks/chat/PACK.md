@@ -36,14 +36,19 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | [۷](./cards/07.md) | `services/ai-print-api/src/aihub/adapters/claude-runner/**` · `docs/smart-org/features/claude-runner/**` | E⁺ | `impl-build` | ۶ | ✅ (+ manager transfers: `contract.ts`, `chat/**`, app `messages/route.ts`+`lib/ai/sse.ts`, `.env.example` — additive) | `edb2b851` + `56cb5b7d` |
 | [۸](./cards/08.md) | `packages/core/database/prisma/smart-org/schema.prisma` (**transferred from landing card ۲**) · `.../smart-org/migrations/**` · `apps/smart-org/prisma/schema.prisma` | A | `impl-build` | ۵ | ✅ | `8fb62441` |
 | [۹](./cards/09.md) | `apps/smart-org/app/api/chat/**` · `apps/smart-org/lib/ai/**` | C | `impl-build` | ۶ | ✅ | `5266d319` |
-| [۱۰](./cards/10.md) | `apps/smart-org/app/dashboard/chat/**` · `config/menu.ts` (one entry, **SMO-M9 transfer**) · `app/dashboard/page.tsx` (new, **SMO-M9 transfer**) | C | `impl-metronic` | ۷ | 🔵 SMO-M10 (+ station picker, markdown RTL) | |
+| [۱۰](./cards/10.md) | `apps/smart-org/app/dashboard/chat/**` · `config/menu.ts` (one entry, **SMO-M9 transfer**) · `app/dashboard/page.tsx` (new, **SMO-M9 transfer**) | C | `impl-metronic` | ۷ | ✅ | `800ff3a9` + `f059df25` |
 | [۱۱](./cards/11.md) | `services/ai-print-api/src/aihub/adapters/anthropic/**` | E⁺ | `impl-build` | ۸ | ⬜ 🟡 | |
 | [۱۲](./cards/12.md) | `services/ai-print-api/src/aihub/adapters/ollama/**` · `aihub.module.ts` (from ۷) · `generate/generate-response.util.ts` (OLLAMA default model line only) · `services/ai-print-api/.env.example` (additive) | E⁺ | `impl-feature` | ۸ | ⬜ (after ۱۰'s verify — shared gateway container) | |
 | [۱۳](./cards/13.md) | `docs/core/ops/AGENT_FARM.md` (**only** §۶ bullet ۱, lines 157–162) | — | `impl-chore` | any | ✅ | `c45e5059` ⚠️ |
 | [۱۴](./cards/14.md) | `services/claude-runner/**` (card ۶ committed; ownership returns to this card) | — | `impl-build` | A | ✅ | `3f41489e` |
 | [۱۵](./cards/15.md) | `apps/smart-org/**` **except** `i18n/**` · `pnpm-lock.yaml` (ownership inherited from phase-0 card ۵ by decision ۲) | C | `impl-build` | **after ۸** | ✅ | `a03e6fcb` |
 | [۱۶](./cards/16.md) | root `package.json` (**only** the added `dev:smart-org` line) · `apps/smart-org/.env.example` (**new**) · `packages/core/database/prisma/smart-org/seed.ts` (**conditional**, one import line at most) | B (one-line exception) | `impl-feature` | ۴ | ✅ | `fab258e5` + `b68568b5` |
-| [۱۸](./cards/18.md) | `services/claude-runner/**` · `services/ai-print-api/src/aihub/adapters/claude-runner/**` · `generate/owner-route-lock.service.ts` (+check) · model pass-through lines in `aihub/chat/**`+`generate/**` · `services/ai-print-api/.env.example` · `apps/smart-org/app/api/chat/**` · `apps/smart-org/lib/ai/**` · `apps/smart-org/.env.example` · `docs/smart-org/features/claude-runner/**` (all additive; cards ۶/۷/۹/۱۴/۱۶ closed) | E⁺ + C | `impl-build` | ۷ (parallel with ۱۰) | 🔵 SMO-M10 | |
+| [۱۸](./cards/18.md) | `services/claude-runner/**` · `services/ai-print-api/src/aihub/adapters/claude-runner/**` · `generate/owner-route-lock.service.ts` (+check) · model pass-through lines in `aihub/chat/**`+`generate/**` · `services/ai-print-api/.env.example` · `apps/smart-org/app/api/chat/**` · `apps/smart-org/lib/ai/**` · `apps/smart-org/.env.example` · `docs/smart-org/features/claude-runner/**` (all additive; cards ۶/۷/۹/۱۴/۱۶ closed) | E⁺ + C | `impl-build` | ۷ (parallel with ۱۰) | ✅ | `f3beb2b0` + `9b369040` + `7a453aef` + `0a5da036` |
+| [۲۱](./cards/21.md) | runner + claude-runner adapter + app chat API/strings (third station `zeynali`, typed quota error) | E⁺ + C | `impl-build` | ۹ | ✅ | `72ff5f04` + `d4f64239` + `6f5dff71` ⚠️ |
+| [۲۲](./cards/22.md) | `app/dashboard/layout.tsx` · `components/layouts/**` · `overview/**` · `config/menu.ts` | C | `impl-metronic` | ۹ | ✅ | `4fa97f72` + `48ce2055` |
+| [۲۳](./cards/23.md) | `app/dashboard/users/**` · `app/api/users/**` | C | `impl-feature` | ۹ | ✅ | `5e2ba8d7` |
+| [۲۴](./cards/24.md) | `lib/auth.ts` (memberships query only) | C | `impl-chore` | ۱۰ | ✅ | `aa2f4190` |
+| [۲۵](./cards/25.md) | `app/dashboard/chat/markdown.tsx` | C | `impl-chore` | ۱۰ | ✅ | `b766e6d8` |
 
 **One transfer chain, one owner at a time.** `services/ai-print-api/src/aihub/aihub.module.ts` is the single integration point: card ۳ creates it and registers it in `app.module.ts` once; then **۳ → ۴ → ۵ → ۷ → ۱۱ → ۱۲**, each taking ownership only after the previous card commits. Every link is in a different wave, so no two owners are ever live. Each adapter ships its own Nest module contributing to the `AI_HUB_ADAPTERS` multi-provider token — **no card edits another card's adapter file, and nothing but this chain touches `app.module.ts`.** If a card finds `aihub.module.ts` already importing a module it was told to add: stop, the previous card is unfinished.
 
@@ -171,6 +176,19 @@ Three files import the generated client directly — `lib/db.ts` (imports `Prism
 | ۳ | **مسیر Claude Code برای کارمندان (۰۴، ۰۲)** روی دو ایستگاه سعید: `saeed` و `redman` — هر دو روی همین dev، همان کاربر لینوکس `saeed`، redman با `~/.config/Claude-redman` (`aatilis_ops/tools/claude-station/stations.json`). ⇒ کارت‌های تازه‌ی ۱۷ (فهرست مجاز subject + هم‌زمانی ۱ به ازای ایستگاه) و ۱۸ (runner ی دوم + adapter ی چندایستگاهی) | 🔴 **منتظر سیاست مجوز** — شرط PMO: دسترسی کارمند **bypass نباشد** (کلید root ی Proxmox روی همین ماشین است). پیشنهاد `SMO-M8` (Read/Glob/Grep/WebSearch/WebFetch، بی Bash/Edit/Write، `permissionMode: default`، cwd ی sandbox) پیش سعید است. `config.js` دست نمی‌خورد؛ ۱۷/۱۸ برای کارمند باز نمی‌شوند تا تأیید |
 | ۴ | **ورودی صوتی با Whisper ی موجود dev** (`aatilis_ops/tools/transcribe`، مدل‌ها در `~/.cache/aatilis-whisper/`)، پاسخ متنی ⇒ کارت‌های تازه‌ی ۱۹ (route ی رونویسی + wrapper) و ۲۰ (دکمه‌ی میکروفون). **صوت ۷ روز در MinIO ی smart-org نگه داشته می‌شود با پاک‌شدن خودکار**، با فراداده‌ای که تکرار رونویسی با مدل دیگر را ممکن کند (برای مقایسه‌ی مدل‌ها) | ⬜ بعد از ۹ / ۱۰ |
 | ۵ | **ترتیب ۹ ← ۷ ← ۱۰ نمی‌شکند.** کارت‌های تازه بعد از ۱۰، جز ۱۲ که مسیرش جداست | — |
+
+## Outcome of brief item ۱ (`SMO-M10`, ۱۴۰۵/۰۷/۲۲–۲۳)
+
+معیار سعید: «از پنل به یک سشن Claude Code روی هر ایستگاه پیام بدهد و جواب را **حین تولید** ببیند». ✅ **روی هر سه ایستگاه** (`saeed`، `redman`، `zeynali` — سومی به تصمیم سعید ۱۴۰۵/۰۷/۲۳ اضافه شد).
+
+| | شاهد |
+|---|---|
+| علت «لحظه‌ای نبودن» | runner بی `--include-partial-messages` اجرا می‌شد ⇒ هر پیام یک‌جا. کارت ۱۸ اضافه کرد + dedupe ی پیام کامل |
+| `impl-verify` ی نهایی (مرورگر واقعی، CDP) | طول متن هر ۳۰۰ms: redman ۸ گام، zeynali ۹ گام، saeed ۵ گام پیش از پایان؛ اولین تکه ~۴٫۵–۴٫۸s. پیام دوم در بافت («سکوت»). fixture های سهمیه ۱۰/۱۰ و busy-release ۳/۳. کاربران: MEMBER ⇒ ۴۰۳، عضو غیرفعال ⇒ بی session. runnerها فقط روی `172.17.0.1:4030/4031/4032`؛ توکن در هیچ لاگی نیست. `tsc` هر دو پاک. همه‌ی ۱۳ کامیت داخل مالکیت کارت‌ها |
+| حالت زنده‌ی dev (عمداً بازمانده) | سه runner با `services/claude-runner/scripts/start-stations.sh` (pid در `.runtime/*.pid`)؛ `services/ai-print-api/.env` بی fake adapter با `CLAUDE_RUNNER_STATIONS`؛ `apps/smart-org/.env.local` با `SMART_ORG_CLAUDE_STATIONS`؛ ورود سعید = OWNER `09120000001`. **بعد از ری‌استارت LXC runnerها خودکار بالا نمی‌آیند** — systemd کار سرور دفتر است، نه این pack |
+| ⚠️ `6f5dff71` | کارت ۲۱ تغییر کامیت‌نشده‌ی کارت ۲۴ در `lib/auth.ts` را در `d4f64239` جارو کرد (مسابقه‌ی add/commit با وجود مسیر صریح) و با کامیت برگشتی درستش کرد؛ نسخه‌ی نهایی = `aa2f4190`، تأیید verify |
+| «false busy» ی redman | علت اول (خطای عمومی) پیدا و بسته شد: پیام سهمیه فقط روی stderr بود و به adapter نمی‌رسید. «مشغول است» ی دوم بازتولید نشد (busy و قفل هر دو درست آزاد می‌شوند) — اگر تکرار شد، یادداشت در `HANDOFF_TO_OFFICE_SERVER.md` |
+| باز، بیرون این pack | فوتر `@atlas/ui` سال میلادی «2026 ©» نشان می‌دهد (core، همه‌ی اپ‌ها) · `favicon.ico` ی smart-org ۴۰۴ · سیاست ابزار مسیر ۱ (`permissionMode: default`، بی Bash/Edit) تصمیم سعید است · قلم‌های ۲–۴ بریف شروع نشده‌اند |
 
 ## Agent choice — one line each
 
