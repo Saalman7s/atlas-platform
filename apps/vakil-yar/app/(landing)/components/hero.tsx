@@ -5,12 +5,22 @@
 // _archive/case-list-mockup.tsx بایگانی شد.
 // تم روشن (۱۴۰۵/۰۷/۲۲، سبک clickup.com): تیتر بزرگ دورنگ (نیمه‌ی دوم خاکستری)، دکمه‌ی
 // اصلی سرمه‌ای تیره با یادداشت کوچک کنارش، چیپ‌ها به‌صورت متن با تیک.
+// هم‌خوان با مدار کارت‌ها (۱۴۰۵/۰۷/۲۲، خواسته‌ی سعید): همان زبان کارت‌ها روی متن هم می‌آید،
+// یعنی سرمه‌ای و کرم توپُر، سایه‌ی نرم کارت‌ها و گوشه‌ی گرد. نیمه‌ی دوم تیتر طلایی است و تیک‌ها کاشی کوچک‌اند.
 import Link from 'next/link'
-import { Check } from 'lucide-react'
+import { Check, Scale } from 'lucide-react'
 import { branding } from '@/config/branding'
 import { HeroOrbit } from './hero-orbit'
 
 const TRUST_CHIPS = ['سرور داخل ایران', 'تقویم شمسی', 'چندمستأجری امن']
+
+// سایه‌ی کارت‌های مدار (hero-orbit.module.css)، با رنگ سرمه‌ای برند
+const CARD_SHADOW = 'shadow-[0_10px_24px_-10px_color-mix(in_srgb,var(--lk-navy)_35%,transparent)]'
+// کاشی‌ها یکی‌درمیان سرمه‌ای و کرم، مثل کارت‌های مدار
+const TILE_TONES = [
+  'bg-[var(--lk-navy)] text-[var(--lk-gold)]',
+  'bg-[var(--lk-cream)] text-[var(--lk-navy)]',
+]
 
 export function HeroSection() {
   return (
@@ -19,14 +29,16 @@ export function HeroSection() {
         <div className="grid items-center gap-12 md:grid-cols-2">
           {/* متن */}
           <div className="animate-in fade-in slide-in-from-bottom-4 text-right duration-700">
-            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-[var(--lk-line)] px-3.5 py-1.5 text-sm font-medium text-[var(--lk-ink)]">
-              <span className="size-2 rounded-full bg-[var(--lk-gold)]" />
+            <div className="mb-7 inline-flex items-center gap-2.5 rounded-2xl bg-[var(--lk-cream)] py-1.5 ps-1.5 pe-4 text-sm font-semibold text-[var(--lk-navy)]">
+              <span className="grid size-7 place-items-center rounded-[0.6rem] bg-[var(--lk-navy)] text-[var(--lk-gold)]">
+                <Scale className="size-4" strokeWidth={1.8} aria-hidden />
+              </span>
               سامانه‌ی مدیریت دفتر وکالت
             </div>
 
             <h1 className="mb-6 text-4xl font-extrabold leading-[1.25] text-[var(--lk-ink)] md:text-[3.4rem]">
               اداره‌ی دفتر وکالت را{' '}
-              <span className="text-[var(--lk-ink-muted)]/80">ساده، دقیق و امن کنید</span>
+              <span className="text-[var(--lk-accent)]">ساده، دقیق و امن کنید</span>
             </h1>
 
             <p className="mb-9 max-w-lg text-lg leading-relaxed text-[var(--lk-ink-muted)]">
@@ -36,22 +48,24 @@ export function HeroSection() {
             <div className="mb-9 flex flex-wrap items-center gap-x-5 gap-y-4">
               <a
                 href="#features"
-                className="rounded-xl bg-[var(--lk-ink)] px-7 py-3.5 text-lg font-bold text-[var(--lk-paper)] transition-opacity hover:opacity-85"
+                className={`rounded-2xl bg-[var(--lk-navy)] px-7 py-3.5 text-lg font-bold text-[var(--lk-cream)] transition-opacity hover:opacity-85 ${CARD_SHADOW}`}
               >
                 مشاهده‌ی امکانات
               </a>
               <Link
                 href="/login"
-                className="text-sm font-semibold text-[var(--lk-ink)] underline-offset-4 hover:underline"
+                className={`rounded-2xl bg-[var(--lk-cream)] px-6 py-3.5 text-lg font-bold text-[var(--lk-navy)] transition-opacity hover:opacity-85 ${CARD_SHADOW}`}
               >
-                ورود به حساب ←
+                ورود به حساب
               </Link>
             </div>
 
             <ul className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              {TRUST_CHIPS.map((chip) => (
-                <li key={chip} className="flex items-center gap-1.5 text-sm text-[var(--lk-ink-muted)]">
-                  <Check className="size-4 text-[var(--lk-accent)]" />
+              {TRUST_CHIPS.map((chip, i) => (
+                <li key={chip} className="flex items-center gap-2 text-sm font-medium text-[var(--lk-ink)]">
+                  <span className={`grid size-6 place-items-center rounded-lg ${TILE_TONES[i % 2]}`}>
+                    <Check className="size-3.5" strokeWidth={2.4} aria-hidden />
+                  </span>
                   {chip}
                 </li>
               ))}
