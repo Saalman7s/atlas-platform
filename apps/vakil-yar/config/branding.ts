@@ -43,6 +43,8 @@ export const branding = {
     line: process.env.NEXT_PUBLIC_BRAND_COLOR_LINE || '#E7E4DD',
     /** طلایی تیره برای متن روی سفید — #D4A84B روی سفید فقط ۲٫۲ کنتراست دارد، این ۵٫۰ */
     accent: process.env.NEXT_PUBLIC_BRAND_COLOR_ACCENT || '#8A6A1F',
+    /** زمینه‌ی مشکی هیرو (آزمایش ۱۴۰۵/۰۷/۲۲، components/night-tokens.ts) — مشکیِ متمایل به سرمه‌ای */
+    night: process.env.NEXT_PUBLIC_BRAND_COLOR_NIGHT || '#07090D',
   },
 } as const
 

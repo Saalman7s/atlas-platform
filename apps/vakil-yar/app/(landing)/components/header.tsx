@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Menu, X } from 'lucide-react'
 import { branding } from '@/config/branding'
+import { HERO_NIGHT, NIGHT_TOKENS } from './night-tokens'
 
 const NAV_ITEMS = [
   { label: 'امکانات', href: '#features' },
@@ -31,6 +32,8 @@ export function LandingHeader() {
       className={`fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300 ${
         isScrolled ? 'border-[var(--lk-line)] bg-[var(--lk-paper)]/90 backdrop-blur-md' : 'border-transparent bg-[var(--lk-paper)]'
       }`}
+      // هیروی مشکی: تا اسکرول نشده هدر هم‌رنگ هیروست
+      style={HERO_NIGHT && !isScrolled && !mobileOpen ? NIGHT_TOKENS : undefined}
       dir="rtl"
     >
       <div className="container mx-auto max-w-6xl px-4">

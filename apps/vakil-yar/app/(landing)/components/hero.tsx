@@ -12,6 +12,7 @@ import { Check, Scale } from 'lucide-react'
 import { branding } from '@/config/branding'
 import { HeroOrbit } from './hero-orbit'
 import styles from './hero.module.css'
+import { HERO_NIGHT, NIGHT_TOKENS } from './night-tokens'
 
 // ورود پله‌پله‌ی ستون متن (tw-animate-css)؛ هر بلوک با تأخیر خودش. بی‌حرکت ⇒ بی انیمیشن.
 const ENTER = 'animate-in fade-in slide-in-from-bottom-3 duration-700 ease-out fill-mode-both motion-reduce:animate-none'
@@ -22,13 +23,16 @@ const TRUST_CHIPS = ['سرور داخل ایران', 'تقویم شمسی', 'چ�
 const CARD_SHADOW = 'shadow-[0_10px_24px_-10px_color-mix(in_srgb,var(--lk-navy)_35%,transparent)]'
 // کاشی‌ها یکی‌درمیان سرمه‌ای و کرم، مثل کارت‌های مدار
 const TILE_TONES = [
-  'bg-[var(--lk-navy)] text-[var(--lk-gold)]',
+  'bg-[var(--lk-navy)] text-[var(--lk-gold)] ring-1 ring-inset ring-[var(--lk-edge,transparent)]',
   'bg-[var(--lk-cream)] text-[var(--lk-navy)]',
 ]
 
 export function HeroSection() {
   return (
-    <section className="relative overflow-hidden pt-28 pb-16 md:pt-36 md:pb-24">
+    <section
+      className="relative overflow-hidden bg-[var(--lk-paper)] pt-28 pb-16 md:pt-36 md:pb-24"
+      style={HERO_NIGHT ? NIGHT_TOKENS : undefined}
+    >
       <div className="container relative z-10 mx-auto max-w-6xl px-4">
         <div className="grid items-center gap-12 md:grid-cols-2">
           {/* متن */}
@@ -52,13 +56,13 @@ export function HeroSection() {
             <div className={`${ENTER} delay-300 mb-9 flex flex-wrap items-center gap-x-5 gap-y-4`}>
               <a
                 href="#features"
-                className={`rounded-2xl bg-[var(--lk-navy)] px-7 py-3.5 text-lg font-bold text-[var(--lk-cream)] transition-opacity hover:opacity-85 ${CARD_SHADOW}`}
+                className={`rounded-2xl bg-[var(--lk-ink)] px-7 py-3.5 text-lg font-bold text-[var(--lk-paper)] transition-opacity hover:opacity-85 ${CARD_SHADOW}`}
               >
                 مشاهده‌ی امکانات
               </a>
               <Link
                 href="/login"
-                className={`rounded-2xl bg-[var(--lk-cream)] px-6 py-3.5 text-lg font-bold text-[var(--lk-navy)] transition-opacity hover:opacity-85 ${CARD_SHADOW}`}
+                className={`rounded-2xl px-6 py-3.5 text-lg font-bold transition-opacity ${HERO_NIGHT ? 'bg-[var(--lk-navy)] text-[var(--lk-cream)] ring-1 ring-inset ring-[var(--lk-edge)]' : 'bg-[var(--lk-cream)] text-[var(--lk-navy)]'} hover:opacity-85 ${CARD_SHADOW}`}
               >
                 ورود به حساب
               </Link>
