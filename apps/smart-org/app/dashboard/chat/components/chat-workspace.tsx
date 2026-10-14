@@ -323,7 +323,13 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
             })
           } else if (event.type === 'error') {
             // In-band mid-stream error — not an HTTP code (PACK, card ۵).
-            failureText = chatErrorMessage(event.code, event.message)
+            // Card ۲۱: `station_quota_exhausted` needs the conversation's
+            // own station label (never changes after creation — card ۱۸),
+            // which this component already has; the gateway's `event.message`
+            // carries only the reset time, if it found one.
+            failureText = chatErrorMessage(event.code, event.message, {
+              station: stationLabel(activeConversation?.model ?? null),
+            })
             break
           } else if (event.type === 'done') {
             finished = true
@@ -360,6 +366,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
     if (activeIdRef.current === conversationId) await loadDetail(conversationId)
     void loadConversations()
   }, [
+    activeConversation,
     activeId,
     appendDelta,
     draft,
@@ -367,6 +374,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
     loadConversations,
     loadDetail,
     patchMessage,
+    stationLabel,
     streamingId,
     viewerIsOwner,
   ])

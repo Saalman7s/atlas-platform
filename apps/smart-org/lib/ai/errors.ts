@@ -15,6 +15,13 @@ export type ChatApiErrorCode =
   | 'route_concurrency_limit' // 429
   | 'provider_error' // 502
   | 'gateway_unauthorized' // 401 — our own stored tenant token was rejected
+  // Card 21 — in-band only (an SSE `error` event mid-stream, never an HTTP
+  // status): the route-1 station's OWN Claude Code account hit its CLI
+  // session/usage limit. Distinct from `route_concurrency_limit` (someone
+  // else is using THIS station right now) — this means the station itself
+  // is out of quota until a reset time, which the gateway sends (as plain
+  // 24-hour `HH:MM` text, if it could parse one) on the event's `message`.
+  | 'station_quota_exhausted'
 
 export interface ChatApiError {
   error: ChatApiErrorCode
