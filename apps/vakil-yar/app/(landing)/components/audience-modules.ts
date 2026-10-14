@@ -1,7 +1,9 @@
 // داده‌ی شبکه‌ی ماژول‌های بخش دوم لندینگ (audience.tsx) — فقط داده، بی منطق.
 //
 // چهار مخاطب وسط شبکه‌اند و هر ماژول می‌گوید با کدام مخاطب «روشن» می‌شود:
-//   base — با طرح پایه‌ی همان مخاطب · pro — فقط با طرح «وکیل حرفه‌ای» (در plans.ts: `golden`).
+//   base — با طرح پایه‌ی همان مخاطب · pro — از امکانات «وکیل حرفه‌ای» (در plans.ts: `golden`).
+//   صفحه هر دو را با هم روشن می‌کند: خدمات حرفه‌ای در قالب کیف پول عرضه می‌شود، نه طرح
+//   جدا (تصمیم سعید ۱۴۰۵/۰۷/۲۲). تفکیک base/pro برای روزی که کیف پول نشان داده شود نگه داشته شد.
 // برای سه نقش وکیل، base/pro از grants ی lib/auth/plans.ts خوانده و دستی این‌جا آمده‌اند؛
 // اگر قابلیتی بین طرح‌ها جابه‌جا شد، این‌جا هم عوض شود. «سازمان‌ها و شرکت‌ها» هنوز در
 // plans.ts نیست (تصمیم سعید ۱۴۰۵/۰۷/۲۲) و نگاشتش فعلاً فقط مال همین صفحه است.
@@ -68,13 +70,11 @@ export const AUDIENCES: {
   title: string
   summary: string
   icon: LucideIcon
-  /** طرح «وکیل حرفه‌ای» فقط برای وکلاست */
-  hasPro: boolean
 }[] = [
-  { key: 'TRAINEE', title: 'وکیل کارآموز', summary: 'پرونده‌های ارجاعی، جلسات و چک‌لیست روزانه', icon: GraduationCap, hasPro: true },
-  { key: 'INDEPENDENT', title: 'وکیل پایه یک', summary: 'پرونده، موکل، مالی و برند شخصی', icon: Scale, hasPro: true },
-  { key: 'SUPERVISOR', title: 'وکیل سرپرست', summary: 'تیم، پرونده‌های دفتر و مالی یکپارچه', icon: Landmark, hasPro: true },
-  { key: 'ORG', title: 'سازمان‌ها و شرکت‌ها', summary: 'واحد حقوقی، قراردادها و وکلای طرف قرارداد', icon: Building2, hasPro: false },
+  { key: 'TRAINEE', title: 'وکیل کارآموز', summary: 'پرونده‌های ارجاعی، جلسات و چک‌لیست روزانه', icon: GraduationCap },
+  { key: 'INDEPENDENT', title: 'وکیل پایه یک', summary: 'پرونده، موکل، مالی و برند شخصی', icon: Scale },
+  { key: 'SUPERVISOR', title: 'وکیل سرپرست', summary: 'تیم، پرونده‌های دفتر و مالی یکپارچه', icon: Landmark },
+  { key: 'ORG', title: 'سازمان‌ها و شرکت‌ها', summary: 'واحد حقوقی، قراردادها و وکلای طرف قرارداد', icon: Building2 },
 ]
 
 export type Module = {
@@ -140,6 +140,6 @@ export const MODULES: Module[] = [
   { label: 'اپ موبایل', icon: Smartphone, soon: true, base: ALL },
 ]
 
-export function isLit(m: Module, audience: AudienceKey, pro: boolean) {
-  return m.base.includes(audience) || (pro && (m.pro?.includes(audience) ?? false))
+export function isLit(m: Module, audience: AudienceKey) {
+  return m.base.includes(audience) || (m.pro?.includes(audience) ?? false)
 }
