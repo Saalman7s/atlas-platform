@@ -38,7 +38,7 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | [۹](./cards/09.md) | `apps/smart-org/app/api/chat/**` · `apps/smart-org/lib/ai/**` | C | `impl-build` | ۶ | ✅ | `5266d319` |
 | [۱۰](./cards/10.md) | `apps/smart-org/app/dashboard/chat/**` · `config/menu.ts` (one entry, **SMO-M9 transfer**) · `app/dashboard/page.tsx` (new, **SMO-M9 transfer**) | C | `impl-metronic` | ۷ | ✅ | `800ff3a9` + `f059df25` |
 | [۱۱](./cards/11.md) | `services/ai-print-api/src/aihub/adapters/anthropic/**` | E⁺ | `impl-build` | ۸ | ⬜ 🟡 | |
-| [۱۲](./cards/12.md) | `services/ai-print-api/src/aihub/adapters/ollama/**` · `aihub.module.ts` (from ۷) · `generate/generate-response.util.ts` (OLLAMA default model line only) · `services/ai-print-api/.env.example` (additive) | E⁺ | `impl-feature` | ۸ | ⬜ (after ۱۰'s verify — shared gateway container) | |
+| [۱۲](./cards/12.md) | `services/ai-print-api/src/aihub/adapters/ollama/**` · `aihub.module.ts` (from ۷) · `generate/generate-response.util.ts` (OLLAMA default model line only) · `services/ai-print-api/.env.example` (additive) | E⁺ | `impl-build` (**SMO-M11**: qwen3 thinking + measured timeouts are judgement, not pattern) | ۱۱ | 🔵 dispatched ۱۴۰۵/۰۷/۲۳ | |
 | [۱۳](./cards/13.md) | `docs/core/ops/AGENT_FARM.md` (**only** §۶ bullet ۱, lines 157–162) | — | `impl-chore` | any | ✅ | `c45e5059` ⚠️ |
 | [۱۴](./cards/14.md) | `services/claude-runner/**` (card ۶ committed; ownership returns to this card) | — | `impl-build` | A | ✅ | `3f41489e` |
 | [۱۵](./cards/15.md) | `apps/smart-org/**` **except** `i18n/**` · `pnpm-lock.yaml` (ownership inherited from phase-0 card ۵ by decision ۲) | C | `impl-build` | **after ۸** | ✅ | `a03e6fcb` |
@@ -49,6 +49,7 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | [۲۳](./cards/23.md) | `app/dashboard/users/**` · `app/api/users/**` | C | `impl-feature` | ۹ | ✅ | `5e2ba8d7` |
 | [۲۴](./cards/24.md) | `lib/auth.ts` (memberships query only) | C | `impl-chore` | ۱۰ | ✅ | `aa2f4190` |
 | [۲۵](./cards/25.md) | `app/dashboard/chat/markdown.tsx` | C | `impl-chore` | ۱۰ | ✅ | `b766e6d8` |
+| [۲۶](./cards/26.md) | `apps/smart-org/app/api/chat/**` · `lib/ai/**` · `app/dashboard/chat/**` · `apps/smart-org/.env.example` (additive) · dev `AiRouteGrant` row for the smart-org tenant | C | `impl-build` | ۱۱ (parallel with ۱۲) | 🔵 dispatched ۱۴۰۵/۰۷/۲۳ | |
 
 **One transfer chain, one owner at a time.** `services/ai-print-api/src/aihub/aihub.module.ts` is the single integration point: card ۳ creates it and registers it in `app.module.ts` once; then **۳ → ۴ → ۵ → ۷ → ۱۱ → ۱۲**, each taking ownership only after the previous card commits. Every link is in a different wave, so no two owners are ever live. Each adapter ships its own Nest module contributing to the `AI_HUB_ADAPTERS` multi-provider token — **no card edits another card's adapter file, and nothing but this chain touches `app.module.ts`.** If a card finds `aihub.module.ts` already importing a module it was told to add: stop, the previous card is unfinished.
 
