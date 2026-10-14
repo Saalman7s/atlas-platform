@@ -16,5 +16,6 @@ export const NIGHT_TOKENS = {
   '--lk-accent': branding.colors.gold,
   '--lk-line': `color-mix(in srgb, ${branding.colors.cream} 12%, transparent)`,
   // لبه‌ی کم‌رنگ کارت‌های سرمه‌ای تا روی مشکی گم نشوند (مثل کاشی‌های تیره‌ی الگو)
-  '--lk-edge': `color-mix(in srgb, ${branding.colors.cream} 14%, transparent)`,
+  // سفید، نه سبز (سعید: «border دور سرمه‌ای‌ها همون سفید باشه»)
+  '--lk-edge': `color-mix(in srgb, ${branding.colors.paper} 30%, transparent)`,
 } as CSSProperties
