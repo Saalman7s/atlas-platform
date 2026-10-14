@@ -4,7 +4,8 @@
 // قبلی «انتخاب مخاطب» و «امکانات» را گرفت (هر دو در _archive/). الگو: بخش
 // «All apps, AI Agents, and humans» ی clickup.com — شبکه‌ی خانه‌خانه با خط ۱px، چهار کاشی
 // بزرگ وسط و لبه‌های محو. این‌جا کاشی‌های وسط چهار مخاطب‌اند؛ با انتخاب هر کدام ماژول‌هایش
-// روشن و بقیه کم‌رنگ می‌شوند. داده و قاعده‌ی «به‌زودی» در audience-modules.ts است.
+// روشن و بقیه کم‌رنگ می‌شوند — همیشه با همه‌ی امکانات «وکیل حرفه‌ای» (کلید طرح پایه/حرفه‌ای
+// ۱۴۰۵/۰۷/۲۲ برداشته شد: خدمات حرفه‌ای در قالب کیف پول عرضه می‌شود، نه طرح جدا). داده و قاعده‌ی «به‌زودی» در audience-modules.ts است.
 // لنگر #features همین‌جاست — هیرو، هدر و فوتر به آن لینک دارند.
 import { useState, type CSSProperties } from 'react'
 import { branding } from '@/config/branding'
@@ -31,11 +32,9 @@ const GLOW: Record<AudienceKey, string> = {
 
 export function AudienceSection() {
   const [active, setActive] = useState<AudienceKey | null>(null)
-  const [pro, setPro] = useState(false)
   const activeAudience = AUDIENCES.find((a) => a.key === active)
-  const proOn = pro && (activeAudience?.hasPro ?? true)
 
-  const lit = active ? MODULES.filter((m) => isLit(m, active, proOn)) : []
+  const lit = active ? MODULES.filter((m) => isLit(m, active)) : []
   const litSoon = lit.filter((m) => m.soon).length
 
   return (
@@ -46,45 +45,11 @@ export function AudienceSection() {
           <br />
           <span className="text-[var(--lk-ink-muted)]/80">برای هر نقش در {branding.shortName}</span>
         </h2>
-        <p className="mx-auto mb-8 max-w-2xl text-center text-lg text-[var(--lk-ink-muted)]">
+        <p className="mx-auto mb-12 max-w-2xl text-center text-lg text-[var(--lk-ink-muted)]">
           {fa(MODULES.length)} ماژول به‌جای دفترچه، اکسل و پیام‌رسان‌های پراکنده. نقش خودتان را انتخاب کنید تا
           ببینید کدام‌ها برای شما روشن می‌شوند.
         </p>
 
-        {/* طرح: پایه یا وکیل حرفه‌ای — «وکیل حرفه‌ای» نقش نیست، طرحی است که هر سه نقش وکیل می‌خرند */}
-        <div className="mb-10 flex justify-center">
-          <div
-            role="radiogroup"
-            aria-label="طرح"
-            className="inline-flex rounded-full border border-[var(--lk-line)] bg-[var(--lk-paper)] p-1 text-sm"
-          >
-            {[
-              { on: false, label: 'طرح پایه' },
-              { on: true, label: 'طرح وکیل حرفه‌ای' },
-            ].map((opt) => {
-              const selected = pro === opt.on
-              const disabled = opt.on && activeAudience !== undefined && !activeAudience.hasPro
-              return (
-                <button
-                  key={opt.label}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  disabled={disabled}
-                  onClick={() => setPro(opt.on)}
-                  className={`flex items-center gap-2 rounded-full px-5 py-2 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                    selected && !disabled
-                      ? 'bg-[var(--lk-ink)] text-[var(--lk-paper)]'
-                      : 'text-[var(--lk-ink-muted)] hover:text-[var(--lk-ink)]'
-                  }`}
-                >
-                  {opt.on && <span className="size-1.5 rounded-full bg-[var(--lk-gold)]" aria-hidden />}
-                  {opt.label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
       </div>
 
       {/* شبکه — پهن‌تر از کانتینر متن، لبه‌های راست و چپ در دسکتاپ محو می‌شوند (مثل ClickUp) */}
@@ -132,7 +97,7 @@ export function AudienceSection() {
           })}
 
           {MODULES.map((m, i) => {
-            const on = active !== null && isLit(m, active, proOn)
+            const on = active !== null && isLit(m, active)
             const dim = active !== null && !on
             return (
               <div
@@ -170,7 +135,7 @@ export function AudienceSection() {
       {/* جمع‌بندی زنده — صادقانه می‌گوید چندتا همین حالا کار می‌کند */}
       <p aria-live="polite" className="container mx-auto mt-8 max-w-6xl px-4 text-center text-sm text-[var(--lk-ink-muted)]">
         {activeAudience
-          ? `${activeAudience.title}${proOn ? ' با طرح وکیل حرفه‌ای' : ''}: ${fa(lit.length)} ماژول — ${fa(lit.length - litSoon)} همین حالا فعال، ${fa(litSoon)} به‌زودی.`
+          ? `${activeAudience.title}: ${fa(lit.length)} ماژول — ${fa(lit.length - litSoon)} همین حالا فعال، ${fa(litSoon)} به‌زودی.`
           : 'روی یکی از چهار نقش وسط بزنید.'}
       </p>
     </section>
