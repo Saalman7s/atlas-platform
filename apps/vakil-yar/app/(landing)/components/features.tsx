@@ -23,28 +23,27 @@ const FEATURES = [
   { icon: Users, title: 'دسترسی منشی', desc: 'سرپرست برای منشی دفتر دقیقاً همان قابلیت‌هایی را می‌دهد که لازم دارد، نه بیشتر.' },
 ]
 
+// تم روشن (۱۴۰۵/۰۷/۲۲، سبک شبکه‌ی محصولات clickup.com): خانه‌های جداشده با خط ۱px، بی سایه.
 export function FeaturesSection() {
   return (
-    <section id="features" className="scroll-mt-20 py-16 md:py-24">
+    <section id="features" className="scroll-mt-20 py-20 md:py-28">
       <div className="container mx-auto max-w-6xl px-4">
-        <h2 className="mb-3 text-center text-2xl font-bold text-[var(--lk-cream)] md:text-3xl">
-          همین امروز آماده‌ی استفاده
+        <h2 className="mb-4 text-center text-3xl font-extrabold leading-[1.3] text-[var(--lk-ink)] md:text-5xl">
+          همین امروز <span className="text-[var(--lk-ink-muted)]/80">آماده‌ی استفاده</span>
         </h2>
-        <p className="mb-12 text-center text-[var(--lk-cream)]/60">
+        <p className="mb-14 text-center text-lg text-[var(--lk-ink-muted)]">
           نه پوسته، نه «به‌زودی» — همه‌ی امکانات این بخش همین حالا در محصول کار می‌کنند.
         </p>
 
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid overflow-hidden rounded-2xl border border-[var(--lk-line)] sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map((f) => (
             <div
               key={f.title}
-              className="rounded-2xl border border-[var(--lk-cream)]/10 bg-[var(--lk-navy-elevated)] p-6 transition-colors hover:border-[var(--lk-gold)]/40"
+              className="-mb-px -ms-px border-b border-s border-[var(--lk-line)] p-7 transition-colors hover:bg-[var(--lk-paper-alt)]"
             >
-              <div className="mb-4 flex size-11 items-center justify-center rounded-xl bg-[var(--lk-gold)]/15">
-                <f.icon className="size-5 text-[var(--lk-gold)]" />
-              </div>
-              <h3 className="mb-2 font-bold text-[var(--lk-cream)]">{f.title}</h3>
-              <p className="text-sm leading-relaxed text-[var(--lk-cream)]/65">{f.desc}</p>
+              <f.icon className="mb-5 size-7 text-[var(--lk-ink)]" strokeWidth={1.6} />
+              <h3 className="mb-2 font-bold text-[var(--lk-ink)]">{f.title}</h3>
+              <p className="text-sm leading-relaxed text-[var(--lk-ink-muted)]">{f.desc}</p>
             </div>
           ))}
         </div>

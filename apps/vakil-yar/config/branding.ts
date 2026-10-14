@@ -31,6 +31,18 @@ export const branding = {
     // فیروزه‌ای کم‌اشباع — فقط برای تنوع جزئی (نه رنگ گرم دوم)؛ اندازه‌گیری‌شده نیست،
     // به‌صورت محافظه‌کارانه و کم‌اشباع انتخاب شده تا با سرمه‌ای/طلایی بجنگد نکند.
     teal: process.env.NEXT_PUBLIC_BRAND_COLOR_TEAL || '#4E8480',
+    // تم روشن لندینگ — ۱۴۰۵/۰۷/۲۲، به سبک figma.com/community و clickup.com
+    // (docs/vakil-yar/features/landing-redesign.md). زمینه سفید است، سرمه‌ای جوهر متن و دکمه‌ی
+    // اصلی، و طلایی فقط تأکید کم. سرمه‌ای/طلایی/کرم بالا برای کارت‌های مدار هیرو و پنل فراخوان می‌مانند.
+    paper: process.env.NEXT_PUBLIC_BRAND_COLOR_PAPER || '#FFFFFF',
+    /** زمینه‌ی بخش‌های یکی‌درمیان — سفید گرم، نه خاکستری سرد */
+    paperAlt: process.env.NEXT_PUBLIC_BRAND_COLOR_PAPER_ALT || '#F7F5F0',
+    ink: process.env.NEXT_PUBLIC_BRAND_COLOR_INK || '#0A1628',
+    /** متن ثانویه — کنتراست ۵٫۵ روی paperAlt */
+    inkMuted: process.env.NEXT_PUBLIC_BRAND_COLOR_INK_MUTED || '#5B6472',
+    line: process.env.NEXT_PUBLIC_BRAND_COLOR_LINE || '#E7E4DD',
+    /** طلایی تیره برای متن روی سفید — #D4A84B روی سفید فقط ۲٫۲ کنتراست دارد، این ۵٫۰ */
+    accent: process.env.NEXT_PUBLIC_BRAND_COLOR_ACCENT || '#8A6A1F',
   },
 } as const
 
