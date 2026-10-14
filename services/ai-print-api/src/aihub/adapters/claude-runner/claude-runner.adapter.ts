@@ -230,6 +230,20 @@ export class ClaudeRunnerAdapter implements AiHubAdapter {
       }
     } finally {
       signal.removeEventListener('abort', onAbort);
+      // 🔴 Card 21: once a TERMINAL event has been produced, tear the
+      // underlying fetch down immediately rather than leaving it to close
+      // in its own time. `releaseLock()` alone only releases THIS reader's
+      // own lock on the stream — it does not cancel the request, so if
+      // anything on the runner side (the child process, the runner's own
+      // socket) is still doing anything after the terminal line, the
+      // runner's own `req.on('close')` (which kills a still-running child
+      // and frees its `busy` flag) would not fire until that settles on
+      // its own instead of right now. `cancel()` is a no-op if the body
+      // already ended naturally, so this is never a behaviour change on
+      // the common path, only a tighter bound on the uncommon one.
+      if (sawTerminal) {
+        await reader.cancel().catch(() => {});
+      }
       reader.releaseLock();
     }
 
