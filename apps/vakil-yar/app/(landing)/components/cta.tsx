@@ -31,7 +31,7 @@ export function CtaSection() {
             </a>
             <Link
               href="/login"
-              className="inline-flex items-center gap-2 rounded-xl border border-[var(--lk-cream)]/30 px-7 py-3.5 font-semibold text-[var(--lk-cream)] transition-colors hover:bg-[var(--lk-cream)]/10"
+              className="inline-flex items-center gap-2 rounded-xl border border-[var(--lk-paper)]/30 px-7 py-3.5 font-semibold text-[var(--lk-paper)] transition-colors hover:bg-[var(--lk-paper)]/10"
             >
               ورود به حساب
             </Link>

@@ -6,8 +6,8 @@ import { branding } from '@/config/branding'
 
 export const HERO_NIGHT = true
 
-// جوهر روی مشکی: سفیدِ کمی سبز — سبز خالص (cream) برای متن بلند زیادی رنگی است
-const NIGHT_INK = `color-mix(in srgb, ${branding.colors.cream} 15%, ${branding.colors.paper})`
+// جوهر روی مشکی: سفید — متن دکمه‌های سرمه‌ای هم سفید (سعید ۱۴۰۵/۰۷/۲۲)
+const NIGHT_INK = branding.colors.paper
 
 export const NIGHT_TOKENS = {
   '--lk-paper': branding.colors.night,
