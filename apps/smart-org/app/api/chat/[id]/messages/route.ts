@@ -207,6 +207,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       feature: 'smart-org.chat',
       messages,
       providerSessionId: conversation.providerSessionId ?? undefined,
+      // Card 18 (c): every message sends the conversation's own `model`
+      // (route 1's station id, set once at creation and never changed).
+      model: conversation.model,
       signal: abortController.signal,
     },
   )
@@ -240,6 +243,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       'content-type': 'text/event-stream',
       'cache-control': 'no-cache, no-transform',
       connection: 'keep-alive',
+      // Card 18 (d): nginx (and any proxy respecting this header) must not
+      // buffer the SSE response — buffering is exactly what turns a live
+      // stream back into "answer arrives all at once" on the way to the
+      // browser, the same failure mode this whole card exists to fix one
+      // layer up (the runner).
+      'x-accel-buffering': 'no',
     },
   })
 }

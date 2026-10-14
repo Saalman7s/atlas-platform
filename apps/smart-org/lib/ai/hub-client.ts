@@ -129,6 +129,12 @@ export async function sendChatMessage(
     messages: HubChatMessage[]
     providerSessionId?: string
     maxOutputTokens?: number
+    /** Card 18 (c): the conversation's own `model` column, sent on EVERY
+     * message — for route 1 this is the station id the gateway's
+     * `ChatDto.model` expects; every other route's gateway-side code
+     * ignores it. `null`/`undefined` conversations (pre-card-18 rows, or
+     * non-route-1 ones) simply omit the field. */
+    model?: string | null
     signal: AbortSignal
   },
 ): Promise<HubResult<Response>> {
@@ -140,6 +146,7 @@ export async function sendChatMessage(
       input: { messages: args.messages },
       providerSessionId: args.providerSessionId,
       maxOutputTokens: args.maxOutputTokens,
+      model: args.model ?? undefined,
     }),
     signal: args.signal,
   })
