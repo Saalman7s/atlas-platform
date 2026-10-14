@@ -11,6 +11,7 @@
 import Link from 'next/link'
 import { Scale } from 'lucide-react'
 import { branding } from '@/config/branding'
+import { HeroHorizon } from './hero-horizon'
 import { HeroOrbit } from './hero-orbit'
 import styles from './hero.module.css'
 import { HERO_NIGHT, NIGHT_TOKENS } from './night-tokens'
@@ -25,7 +26,8 @@ export function HeroSection() {
   return (
     <section
       id="hero"
-      className="relative overflow-hidden bg-[var(--lk-paper)] pt-20 pb-16 md:pt-28 md:pb-24"
+      // تمام‌صفحه (svh تا نوار آدرس موبایل پرش نسازد)؛ پایین جای افق را باز می‌گذارد
+      className="relative flex min-h-svh items-center overflow-hidden bg-[var(--lk-paper)] pt-16 pb-32 md:pt-20 md:pb-44"
       style={HERO_NIGHT ? NIGHT_TOKENS : undefined}
     >
       <div className="container relative z-10 mx-auto max-w-6xl px-4">
@@ -72,6 +74,7 @@ export function HeroSection() {
           </div>
         </div>
       </div>
+      <HeroHorizon />
     </section>
   )
 }
