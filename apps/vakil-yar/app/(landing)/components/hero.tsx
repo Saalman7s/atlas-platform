@@ -52,18 +52,19 @@ export function HeroSection() {
             </p>
 
             <div className={`${ENTER} delay-300 flex flex-wrap items-center gap-x-5 gap-y-4`}>
-              <a
-                href="#features"
-                className={`rounded-2xl bg-[var(--lk-cream)] px-7 py-3.5 text-lg font-bold text-[var(--lk-navy)] transition-opacity hover:opacity-85 ${CARD_SHADOW}`}
-              >
-                مشاهده‌ی امکانات
-              </a>
+              {/* ورود اول (راست) و سبز؛ «مشاهده‌ی امکانات» طلایی روی مشکی (سعید ۱۴۰۵/۰۷/۲۲) */}
               <Link
                 href="/login"
-                className={`rounded-2xl px-6 py-3.5 text-lg font-bold transition-opacity ${HERO_NIGHT ? 'bg-[var(--lk-navy)] text-[var(--lk-ink)] ring-1 ring-inset ring-[var(--lk-edge)]' : 'bg-[var(--lk-cream)] text-[var(--lk-navy)]'} hover:opacity-85 ${CARD_SHADOW}`}
+                className={`rounded-2xl bg-[var(--lk-cream)] px-6 py-3.5 text-lg font-bold text-[var(--lk-navy)] transition-opacity hover:opacity-85 ${CARD_SHADOW}`}
               >
                 ورود به حساب
               </Link>
+              <a
+                href="#features"
+                className={`rounded-2xl px-7 py-3.5 text-lg font-bold transition-opacity hover:opacity-85 ${HERO_NIGHT ? 'bg-[var(--lk-gold)] text-[var(--lk-navy)]' : 'bg-[var(--lk-ink)] text-[var(--lk-paper)]'} ${CARD_SHADOW}`}
+              >
+                مشاهده‌ی امکانات
+              </a>
             </div>
 
           </div>
