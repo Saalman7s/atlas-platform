@@ -6,9 +6,11 @@
 //     سایدبار را تعیین می‌کند. در میزبان آن کلید نوشته شده ولی هیچ‌وقت خوانده
 //     نمی‌شود، و حالت جمع‌شده فقط از `localStorage` ی zustand می‌آید — یعنی
 //     کاربر تازه همیشه سایدبارِ باز می‌گیرد هرچه در config باشد.
-//  ۲) `role="content"` ی میزبان روی <main> یک نقش ARIA نامعتبر است (کنسول
-//     مرورگر هم هشدار می‌دهد). <main> خودش `role="main"` است؛ کلاس
-//     `content` که CSS ی دمو۱ لازم دارد به‌عنوان className می‌ماند.
+//  ۲) `role="content"` ی میزبان روی <main> حذف شد: نقش ARIA ی معتبری نیست
+//     (بالادست — vendor/metronic/.../layouts/demo1/layout.tsx:59 — هم همین را
+//     دارد، یعنی اشتباهِ خودِ قالب است) و هیچ قاعده‌ای در `demo1.css` به آن
+//     بند نیست. <main> خودش `role="main"` است. بررسی شد: `.content` هم در
+//     `demo1.css`/`config.reui.css` هیچ قاعده‌ای ندارد، پس جایگزینش نکردیم.
 'use client'
 
 import { ReactNode, useEffect } from 'react'
@@ -55,7 +57,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
       {!isMobile && <Sidebar />}
       <div className="wrapper flex grow flex-col">
         <Header />
-        <main className="content grow pt-5">{children}</main>
+        <main className="grow pt-5">{children}</main>
         <Footer />
       </div>
     </>

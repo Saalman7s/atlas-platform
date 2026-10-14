@@ -28,6 +28,7 @@ import {
   SheetBody,
   SheetContent,
   SheetHeader,
+  SheetTitle,
   SheetTrigger,
   useIsMobile,
 } from '@atlas/ui'
@@ -102,7 +103,13 @@ export function Header() {
               {/* `side="right"` درست است و نه `start`: سایدبار دمو۱ در RTL سمت
                   راست است و کشو باید از همان لبه بیاید. */}
               <SheetContent className="p-0 gap-0 w-[275px]" side="right" close={false}>
-                <SheetHeader className="p-0 space-y-0" />
+                {/* `SheetHeader` ی خالی در میزبان/وکیل‌یار دو خطای قرمز کنسول
+                    می‌دهد: Radix برای هر DialogContent یک DialogTitle لازم
+                    دارد. عنوانِ sr-only هم خطا را می‌بندد و هم کشو را برای
+                    صفحه‌خوان نام‌دار می‌کند. */}
+                <SheetHeader className="p-0 space-y-0">
+                  <SheetTitle className="sr-only">منوی اصلی</SheetTitle>
+                </SheetHeader>
                 <SheetBody className="p-0 overflow-y-auto">
                   <SidebarMenuDrawerHeader />
                   <SidebarMenu />
