@@ -9,8 +9,9 @@ import styles from './hero-orbit.module.css'
 
 // x/y: جای کارت در مدار (cqw از مرکز) · sx/sy: جابه‌جایی کوچک در حالت روی‌هم ·
 // burst: فاز باز شدن · shine: لحظه‌ی رد شدن نور (پراکنده، نه پشت سر هم)
+// top: کارتِ روی دسته‌ی جمع‌شده؛ تا جمع است نام برند رویش است (مثل کارت لوگودار الگو)
 const CARDS = [
-  { label: 'قراردادت را بساز', icon: FileSignature, tone: 'navy', x: -2, y: -35, burst: 0, shine: 0.2 },
+  { label: 'قراردادت را بساز', icon: FileSignature, tone: 'navy', x: -2, y: -35, burst: 0, shine: 0.2, top: true },
   { label: 'رزومه‌ات را بساز', icon: IdCard, tone: 'cream', x: 31, y: -15, burst: 0.06, shine: 1.6 },
   { label: 'نوبت‌دهی آنلاین', icon: CalendarClock, tone: 'navy', x: 29, y: 19, burst: 0.12, shine: 0.7 },
   { label: 'وکیل‌شاپ', icon: ShoppingBag, tone: 'cream', x: 2, y: 35, burst: 0.18, shine: 2.1 },
@@ -34,24 +35,23 @@ export function HeroOrbit() {
                 '--sy': `${(i - 2.5) * -0.6}cqw`,
                 '--burst-delay': `${c.burst}s`,
                 '--shine-delay': `${c.shine}s`,
-                zIndex: i,
+                zIndex: 'top' in c ? CARDS.length : i,
               } as CSSProperties
             }
           >
             <div className={`${styles.card} ${styles[c.tone]}`}>
               <span className={styles.shine} />
+              {'top' in c && <span className={styles.brandFace}>{branding.shortName}</span>}
               <c.icon className={styles.icon} strokeWidth={1.6} aria-hidden />
               <span className={styles.label}>{c.label}</span>
             </div>
           </div>
         ))}
       </div>
-      {/* وقتی کارت‌ها جمع‌اند، کارت برند روی دسته می‌نشیند (مثل کارت لوگودار الگو) و با باز شدن
-          مدار به همان نام وسط تبدیل می‌شود */}
-      <div className={styles.center} aria-hidden>
-        <span className={styles.centerCard} />
-        <span className={styles.centerText}>{branding.shortName}</span>
-      </div>
+      {/* نام وسط مدار — فقط متن، مثل «Artificial Design» ی الگو؛ وقتی مدار باز است دیده می‌شود */}
+      <span className={styles.center} aria-hidden>
+        {branding.shortName}
+      </span>
     </div>
   )
 }

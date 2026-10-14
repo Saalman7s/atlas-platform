@@ -110,32 +110,28 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  z-index: 10;
-  display: grid;
-  place-items: center;
-  width: 22cqw;
-  height: 22cqw;
-  margin: -11cqw 0 0 -11cqw;
-}
-
-/* کارت برند: هم‌اندازه‌ی دسته‌ی جمع‌شده (۲۴cqw × ۰٫۸۲ + جابه‌جایی‌ها) تا رویش را کامل بپوشاند */
-.centerCard {
-  position: absolute;
-  inset: 0;
-  border-radius: 13%;
-  background: var(--lk-navy);
-  box-shadow:
-    0 10px 24px -10px rgb(10 22 40 / 0.35),
-    inset 0 0 0 1px var(--lk-edge, transparent);
-  animation: center-card var(--cycle) cubic-bezier(0.65, 0, 0.35, 1) infinite both;
-}
-
-.centerText {
-  position: relative;
+  transform: translate(-50%, -50%);
   white-space: nowrap;
   font-size: clamp(1.1rem, 5.5cqw, 1.75rem);
   font-weight: 800;
-  animation: center-text var(--cycle) cubic-bezier(0.65, 0, 0.35, 1) infinite both;
+  color: var(--lk-ink);
+  animation: center var(--cycle) ease-out infinite both;
+}
+
+/* روی کارتِ بالای دسته: نام برند تا وقتی کارت‌ها جمع‌اند؛ با شروع پخش شدن محو می‌شود */
+.brandFace {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: inherit;
+  font-size: clamp(0.85rem, 4.2cqw, 1.35rem);
+  font-weight: 800;
+  white-space: nowrap;
+  animation: brand-face var(--cycle) ease-out infinite both;
+  animation-delay: var(--burst-delay, 0s);
 }
 
 @keyframes ring-spin {
@@ -180,26 +176,24 @@
   52%, 100% { transform: translateX(130%); }
 }
 
-/* هم‌گام با burst: ۰–۱۰٪ کارت روی دسته · ۱۰–۲۲٪ کارت محو و متن بزرگ · ۸۶–۹۸٪ برعکس */
-@keyframes center-card {
-  0%, 10% { opacity: 1; transform: scale(1); }
-  22%, 86% { opacity: 0; transform: scale(0.7); }
-  98%, 100% { opacity: 1; transform: scale(1); }
+@keyframes center {
+  0%, 20% { opacity: 0; }
+  30%, 80% { opacity: 1; }
+  90%, 100% { opacity: 0; }
 }
 
-@keyframes center-text {
-  0%, 10% { transform: scale(0.62); color: var(--lk-gold); }
-  22%, 86% { transform: scale(1); color: var(--lk-ink); }
-  98%, 100% { transform: scale(0.62); color: var(--lk-gold); }
+@keyframes brand-face {
+  0%, 11% { opacity: 1; }
+  15%, 94% { opacity: 0; }
+  98%, 100% { opacity: 1; }
 }
 
 /* بی‌حرکت: همان حالت باز مدار، بدون چرخش و نور */
 @media (prefers-reduced-motion: reduce) {
-  .ring, .slot, .card, .shine, .icon > *, .label, .centerCard, .centerText {
+  .ring, .slot, .card, .shine, .icon > *, .label, .center {
     animation: none;
   }
-  .centerCard { display: none; }
-  .centerText { color: var(--lk-ink); }
+  .brandFace { display: none; }
   .slot { transform: translate(var(--x), var(--y)); }
   .card { border-radius: 30%; }
   .shine { display: none; }
