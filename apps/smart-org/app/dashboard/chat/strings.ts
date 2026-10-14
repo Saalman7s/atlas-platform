@@ -1,0 +1,100 @@
+// Every Persian string this page shows, in one place.
+//
+// ⚠️ This card owns no i18n file: `apps/smart-org/i18n/**` belongs to the
+// landing pack's card ۶ and the app has no namespace split yet (only
+// `i18n/messages/{fa,en}.json`). So the strings live here, under this
+// card's own path. Folding them into a `chat` namespace is a follow-up —
+// the shape below (a flat object + one mapper per code family) is already
+// what a `chat.*` namespace would look like, so the move is mechanical.
+import type { ChatApiErrorCode } from '@/lib/ai/errors'
+
+export const chatStrings = {
+  pageTitle: 'گفتگو',
+  pageDescription: 'گفتگو با دستیار هوشمند سازمان',
+
+  // چ‌ت۲ — a permanent, always-visible line (not a tooltip, not a settings
+  // page). Must be read BEFORE typing, so it sits above the panes.
+  visibilityTitle: 'این گفتگو خصوصی نیست',
+  visibilityBody:
+    'محتوای این گفتگو برای خودِ شما و برای مدیر محیط کاری قابل خواندن است. چیزی که نمی‌خواهید مدیر محیط کاری ببیند، این‌جا ننویسید.',
+
+  conversations: 'گفتگوها',
+  newConversation: 'گفتگوی تازه',
+  newConversationPending: 'در حال ساخت…',
+  noConversations: 'هنوز گفتگویی ندارید.',
+  noConversationsHint: 'با «گفتگوی تازه» شروع کنید.',
+  untitledConversation: 'گفتگوی بی‌عنوان',
+  loadingConversations: 'در حال خواندن گفتگوها…',
+  backToList: 'بازگشت به فهرست',
+
+  chooseStation: 'گفتگو با کدام ایستگاه؟',
+  chooseStationHint: 'ایستگاه پس از ساختِ گفتگو قابل تغییر نیست.',
+  cancel: 'لغو',
+
+  emptyThreadTitle: 'گفتگویی انتخاب نشده است',
+  emptyThreadBody: 'از فهرست یک گفتگو را انتخاب کنید یا گفتگوی تازه‌ای بسازید.',
+  emptyMessagesTitle: 'اولین پیام را بنویسید',
+  emptyMessagesBody: 'پاسخ، همان‌طور که نوشته می‌شود، همین‌جا نشان داده می‌شود.',
+  loadingMessages: 'در حال خواندن پیام‌ها…',
+
+  composerPlaceholder: 'پیام خود را بنویسید… (Enter برای ارسال، Shift+Enter برای خط تازه)',
+  send: 'ارسال',
+  sending: 'در حال ارسال…',
+  writing: 'در حال نوشتن…',
+  stop: 'توقف',
+  readOnlyNotice:
+    'این گفتگو را به‌عنوان مدیر محیط کاری می‌بینید؛ فقط خواندنی است و نمی‌توانید در آن پیام بفرستید.',
+  resendIsANewCharge:
+    'ارسال دوباره، یک پیامِ تازه و یک هزینه‌ی تازه است — پیام را خودتان دوباره بنویسید و بفرستید.',
+
+  you: 'شما',
+  assistant: 'دستیار',
+  toolLine: 'ابزار',
+  showToolDetails: 'نمایش جزئیات',
+  hideToolDetails: 'بستن جزئیات',
+  failedMessage: 'این پاسخ کامل نشد.',
+  unfinishedMessage: 'این پاسخ نیمه‌کاره ماند (ارتباط قطع شد).',
+  copyCode: 'کپی کد',
+  copied: 'کپی شد',
+  tokens: 'توکن',
+} as const
+
+/**
+ * The gateway's and the app's error codes as Persian sentences. A status
+ * code never reaches the screen (card's 🔴 rule for ۴۰۲/۴۰۳), and no code
+ * here offers a silent "retry" — resending is a new message and a new
+ * charge (`PACK.md` «Outcome of card ۹»).
+ */
+const errorMessages: Record<ChatApiErrorCode, string> = {
+  no_workspace: 'حساب شما به هیچ محیط کاری وصل نیست، پس گفتگو ممکن نیست. با مدیر سازمان تماس بگیرید.',
+  bad_request: 'پیام فرستاده‌شده معتبر نبود. متن را بازبینی کنید و دوباره بفرستید.',
+  not_found: 'این گفتگو پیدا نشد یا برای شما قابل دیدن نیست.',
+  read_only: 'شما اجازه‌ی فرستادن پیام در این گفتگو را ندارید؛ فقط می‌توانید آن را بخوانید.',
+  ai_not_configured: 'دستیار هوشمند برای این محیط کاری هنوز راه‌اندازی نشده است. با مدیر سازمان تماس بگیرید.',
+  quota_exceeded: 'سقف اعتبار این محیط کاری تمام شده است. تا شارژ دوباره، پاسخ تازه‌ای گرفته نمی‌شود.',
+  route_not_allowed: 'این مسیرِ مدل برای حساب شما مجاز نیست. اگر لازمش دارید، از مدیر سازمان بخواهید.',
+  route_concurrency_limit: 'Claude Code مشغول است، کمی بعد دوباره بفرستید.',
+  provider_error: 'سرویس مدل پاسخ درستی نداد. کمی بعد دوباره بفرستید.',
+  gateway_unauthorized: 'اتصال این محیط کاری به درگاه هوش مصنوعی پذیرفته نشد. با مدیر سازمان تماس بگیرید.',
+}
+
+/**
+ * `code` is whatever the API or an in-band SSE `error` event carried — it
+ * may be unknown (a newer gateway, a route this build has never seen), so
+ * this never returns an English code or an empty string. `fallback` is the
+ * server's own `message`, used only when it is Persian-looking; otherwise a
+ * generic Persian sentence, because an English payload on screen is the
+ * failure this rule exists to prevent.
+ */
+export function chatErrorMessage(code: string | null | undefined, fallback?: string | null): string {
+  if (code && code in errorMessages) return errorMessages[code as ChatApiErrorCode]
+  if (fallback && /[؀-ۿ]/.test(fallback)) return fallback
+  return 'پاسخ گرفته نشد. کمی بعد دوباره بفرستید.'
+}
+
+const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹'
+
+/** Digits on badges/counters, same mapping `apps/vakil-yar` uses. */
+export function toPersianDigits(value: string | number): string {
+  return String(value).replace(/\d/g, (d) => PERSIAN_DIGITS[Number(d)])
+}

@@ -18,4 +18,6 @@ export interface MenuItem {
 export const sidebarMenu: MenuItem[] = [
   { heading: 'پیشخوان' },
   { title: 'داشبورد', path: '/dashboard/overview', icon: 'home-2' },
+  // کارت ۱۰ ی pack ی chat — تنها آیتم افزوده‌ی این کارت.
+  { title: 'گفتگو', path: '/dashboard/chat', icon: 'message-text-2' },
 ]
