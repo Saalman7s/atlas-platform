@@ -64,9 +64,11 @@
     inset 0 0 0 1px var(--lk-edge, transparent);
 }
 
+/* کارت روشن: طلایی با آیکون سرمه‌ای (سعید ۱۴۰۵/۰۷/۲۲: «یکی طلایی با داخل سرمه‌ای؛ سبز رنگ سوم
+   تکمیلی ماست و نباید جای طلایی را بگیرد»). نام کلاس از دوره‌ی کرم مانده. */
 .cream {
   color: var(--lk-navy);
-  background: var(--lk-cream);
+  background: var(--lk-gold);
   box-shadow: 0 10px 24px -10px rgb(10 22 40 / 0.22);
 }
 
