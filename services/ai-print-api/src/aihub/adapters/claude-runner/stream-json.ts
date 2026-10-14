@@ -53,12 +53,59 @@ export function mapRunnerLine(line: unknown): AiHubEvent[] {
       return mapStreamEvent(obj);
     case 'result':
       return mapResult(obj);
+    // 🔴 Card 21: `services/claude-runner/server.js`'s OWN synthetic line,
+    // never something the real CLI emits — wraps the child's raw stderr
+    // text (buffered, written once the process closes). Exists because the
+    // CLI's quota/"session limit" failure (measured on redman, 1405/07/22)
+    // prints ONLY on stderr, never inside a stdout `result` line — without
+    // this, that text never reached this file at all, and the stream just
+    // ended with no terminal line ("ended without a result event" below),
+    // which is exactly card 21's first observed symptom.
+    case 'claude_runner_stderr':
+      return mapStderrLine(obj);
     default:
       // `system`/`init` (session bootstrap), `rate_limit_event`, and
       // anything else this binary might add later are informational only
       // — no `AiHubEvent` carries them.
       return [];
   }
+}
+
+/**
+ * Card 21: the CLI's quota/session-limit text, wherever it actually ends
+ * up — measured only on stderr (see `mapStderrLine` below), but checked
+ * here too, inside a `result` line's own error text, in case a future CLI
+ * version instead surfaces it there ("whichever actually carries it", per
+ * the card). One detector, two call sites, so they can never disagree.
+ *
+ * Sample text (RECONSTRUCTED from the card's measured note — no account
+ * was actually exhausted while this card ran, so this was never captured
+ * live): "You've hit your session limit · resets 8:50pm (Asia/Tehran)".
+ * Matches on the specific phrase "session limit", not the bare word
+ * "limit" (which also appears in ordinary rate-limit chatter that is NOT
+ * this failure), and optionally pulls a 12-hour `H:MMam/pm` reset time out
+ * of it, normalised to a 24-hour `HH:MM` string — Persian-digit rendering
+ * and the station name are the APP's job (`chatErrorMessage`), never this
+ * service's; this function returns plain ASCII, or `null` for "no reset
+ * time in the text" (still a quota-exhausted match, just without a time).
+ */
+const SESSION_LIMIT_PATTERN = /session limit/i;
+const RESET_TIME_PATTERN = /resets?\s+(\d{1,2}):(\d{2})\s*(am|pm)/i;
+
+function detectQuotaExhaustion(text: string): { resetTime24h: string | null } | null {
+  if (!SESSION_LIMIT_PATTERN.test(text)) return null;
+  const match = RESET_TIME_PATTERN.exec(text);
+  if (!match) return { resetTime24h: null };
+  let hour = Number(match[1]) % 12;
+  if (/pm/i.test(match[3])) hour += 12;
+  return { resetTime24h: `${String(hour).padStart(2, '0')}:${match[2]}` };
+}
+
+function mapStderrLine(obj: Record<string, unknown>): AiHubEvent[] {
+  const text = typeof obj['text'] === 'string' ? obj['text'] : '';
+  const quota = detectQuotaExhaustion(text);
+  if (!quota) return []; // most stderr output is diagnostic noise, not a typed failure
+  return [{ type: 'error', message: quota.resetTime24h ?? '', code: 'station_quota_exhausted' }];
 }
 
 /**
@@ -154,6 +201,15 @@ function mapResult(obj: Record<string, unknown>): AiHubEvent[] {
       typeof obj['result'] === 'string' && obj['result']
         ? obj['result']
         : `claude-runner result reported an error (subtype=${String(obj['subtype'] ?? 'unknown')})`;
+    // Card 21, defense in depth: not measured to actually happen (the real
+    // sample we have shows the CLI's quota text on stderr, never here —
+    // see `mapStderrLine`), but if a future CLI version puts it inside the
+    // `result` line's own error text instead, this must not be reported as
+    // the generic `provider_error` either.
+    const quota = detectQuotaExhaustion(message);
+    if (quota) {
+      return [{ type: 'error', message: quota.resetTime24h ?? '', code: 'station_quota_exhausted' }];
+    }
     return [{ type: 'error', message, code: 'provider_error' }];
   }
 

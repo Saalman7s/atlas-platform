@@ -103,3 +103,39 @@ this, and none of them are touched by this card. **No card in this pack widens
 route ۱ to anyone but Saeed, and none configures systemd, a firewall rule, or
 WireGuard** — that remains entirely this (office-server) session's decision to make
 and to act on.
+
+## Card ۲۱ addendum (۱۴۰۵/۰۷/۲۳) — third station, quota-exhausted detection
+
+- **Third station: `zeynali`** — `CLAUDE_CONFIG_DIR=/home/saeed/.claude-zeynali`,
+  port `4032`, same bind address as the other two. `scripts/start-stations.sh` now
+  starts all three from one data list (`STATIONS=(...)`), not a hand-copied block
+  per account — a fourth station is one line there, not a new function call.
+  Gateway (`CLAUDE_RUNNER_STATIONS`) and app (`SMART_ORG_CLAUDE_STATIONS`) both
+  carry the new entry; label `ایستگاه zeynali`.
+- **Quota-exhausted is now a typed state, not a generic error.** Measured on
+  redman (۱۴۰۵/۰۷/۲۲): the CLI's "session limit" failure prints on the child's
+  **stderr**, never a stdout `result` line — before this card the adapter saw
+  nothing for it at all. `server.js` now buffers stderr and forwards it as one
+  synthetic NDJSON line once the child closes; `stream-json.ts` detects the
+  "session limit" phrase there (and, in a `result` line's own error text, in case
+  a future CLI version puts it there instead) and yields a typed
+  `station_quota_exhausted` error with the reset time, if parseable. No account
+  was actually exhausted while this card ran — the fixture
+  (`__checks__/quota-exhaustion.check.ts`, `fake-claude-quota-fail.sh`) is a
+  RECONSTRUCTION of the exact wording the card's own measured note quotes, not a
+  captured real sample.
+- **The "false busy after a failed run" symptom the card also reported:**
+  `server.js`'s own `busy` flag already released unconditionally on
+  `child.on('close')` regardless of exit code, before this card touched
+  anything — proven by `__checks__/busy-release.check.sh`'s forced-failure repro,
+  which passes without any change to that release logic. The gateway's own
+  advisory lock (`OwnerRouteLockService`, `chat.service.ts` — outside this
+  card's paths) was read, not modified: its lock is a Postgres
+  transaction-scoped advisory lock that releases on commit OR rollback, and
+  `consumeStream` never throws, so the transaction always commits normally even
+  on a provider error. No defect found there either, by reading. The adapter
+  (`claude-runner.adapter.ts`, this card's own path) now explicitly cancels its
+  stream reader the moment a terminal event is seen, tightening the one gap that
+  WAS in this card's control: previously the underlying fetch to the runner was
+  left to close in its own time rather than being torn down the instant the
+  gateway considers the call finished.

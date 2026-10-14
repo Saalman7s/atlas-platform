@@ -22,7 +22,7 @@ that session: the four env vars, the port, and the decisions it still has to mak
 | `CLAUDE_RUNNER_TOKEN` | yes, no default | — | Shared secret. The gateway (and only the gateway) sends `Authorization: Bearer <token>`; compared with `crypto.timingSafeEqual`. No token or a wrong one → `401` with no body detail. There is no other auth mode and no user identity in this service — the "route 1 is Saeed-only" rule lives in the gateway (pack card 3), which checks the caller's `subjectRef` against `AI_HUB_OWNER_SUBJECT`. |
 | `CLAUDE_RUNNER_HOST` | no | `127.0.0.1` | Bind address. **The safe default is deliberate** — route 1 is dev-LXC-only by design (plan §۱, layer ۳ of three: "the runner only listens on the office LAN/WireGuard"). Widening this to the office LAN/WireGuard is the deploying session's decision, not this card's. |
 | `CLAUDE_RUNNER_PORT` | no | `4030` | Not in the original spec (which only names the port, not an env var for it) — added so a second, test-only instance can bind elsewhere (e.g. `4031`) without moving the documented default. Verified free on this machine as of 1405/07/18: not in `docker-compose.dev.yml`, nothing listening, no mention in the repo. |
-| `CLAUDE_CONFIG_DIR` | **yes (card 18)** | — | Which Claude Code account this instance's spawned `claude` logs in as. Required and refused-at-startup like `CLAUDE_RUNNER_BIN`/`TOKEN` above — see `server.js`'s own comment for why this must never be left to shell inheritance. Two stations exist on this LXC: `saeed` → `/home/saeed/.claude` (port `4030`), `redman` → `/home/saeed/.claude-redman` (port `4031`) — both CLI config dirs (NOT the Desktop data dirs `aatilis_ops/tools/claude-station/stations.json` lists). `scripts/start-stations.sh` starts both. |
+| `CLAUDE_CONFIG_DIR` | **yes (card 18)** | — | Which Claude Code account this instance's spawned `claude` logs in as. Required and refused-at-startup like `CLAUDE_RUNNER_BIN`/`TOKEN` above — see `server.js`'s own comment for why this must never be left to shell inheritance. Three stations exist on this LXC: `saeed` → `/home/saeed/.claude` (port `4030`), `redman` → `/home/saeed/.claude-redman` (port `4031`), **`zeynali` → `/home/saeed/.claude-zeynali` (port `4032`, card 21)** — all CLI config dirs (NOT the Desktop data dirs `aatilis_ops/tools/claude-station/stations.json` lists). `scripts/start-stations.sh` starts all three from one data-driven list (not one hand-copied block per station — adding a fourth station is one line in that script's `STATIONS` array). |
 
 `cwd`, the tool allow-list and `--permission-mode` are **not** env vars — they come
 from `config.js` in this directory, with a deliberately minimal default (this
@@ -62,15 +62,35 @@ file header in `server.js`). `CLAUDE_CONFIG_DIR` is required (card 18) even for
 the stub, which never reads it — any value, including a directory that doesn't
 exist, satisfies the startup check.
 
-## Running both real stations (card 18)
+## Running all real stations (card 18, extended by card 21)
 
 ```bash
-services/claude-runner/scripts/start-stations.sh
+CLAUDE_RUNNER_TOKEN=<gateway shared secret> CLAUDE_RUNNER_BIN=/usr/local/bin/claude \
+  CLAUDE_RUNNER_HOST=172.17.0.1 services/claude-runner/scripts/start-stations.sh
 ```
 
-Starts two instances in the background: `saeed` on `4030` (`CLAUDE_CONFIG_DIR=
-/home/saeed/.claude`) and `redman` on `4031` (`CLAUDE_CONFIG_DIR=/home/saeed/
-.claude-redman`), both against the real `CLAUDE_RUNNER_BIN`. Refuses to start an
-instance whose port is already bound (does not kill/replace it). Logs go to
+Starts three instances in the background, from one data-driven list in the script
+(`STATIONS=(...)`, not a hand-copied block per account): `saeed` on `4030`
+(`CLAUDE_CONFIG_DIR=/home/saeed/.claude`), `redman` on `4031`
+(`CLAUDE_CONFIG_DIR=/home/saeed/.claude-redman`), and `zeynali` on `4032`
+(`CLAUDE_CONFIG_DIR=/home/saeed/.claude-zeynali`, card 21) — all against the real
+`CLAUDE_RUNNER_BIN`. Refuses to start an instance whose port is already bound
+(does not kill/replace it), and one station failing to start no longer prevents
+the others in the list from being attempted (card 21 fix). Logs go to
 `services/claude-runner/.runtime/<station>.log`; PIDs to `.runtime/<station>.pid`.
 Stop with `kill "$(cat services/claude-runner/.runtime/<station>.pid)"`.
+
+## Quota-exhausted stations (card 21)
+
+The CLI's own "session limit" failure (observed on redman, 1405/07/22: `You've
+hit your session limit · resets 8:50pm (Asia/Tehran)`, exit code `1`) prints on
+the child's **stderr**, never as a stdout `result` line — before card 21 the
+adapter therefore saw nothing for it at all and reported a generic "stream ended
+without a result event". This file now buffers the child's stderr and, once the
+process closes, forwards it as one synthetic NDJSON line
+(`{"type":"claude_runner_stderr","text":"..."}`) appended to the SAME response
+body — still a dumb pipe: `services/ai-print-api/src/aihub/adapters/claude-runner/
+stream-json.ts` is what decides whether that text means "quota exhausted" (and, if
+parseable, extracts the reset time), never this file. The runner's own `busy` flag
+releases unconditionally in `child.on('close')` regardless of the exit code — see
+`__checks__/busy-release.check.sh` for the forced-failure repro that proves this.

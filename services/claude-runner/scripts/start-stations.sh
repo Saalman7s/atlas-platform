@@ -61,5 +61,26 @@ start_station() {
   echo "[start-stations] $station: pid $(cat "$pidfile"), log $logfile"
 }
 
-start_station saeed 4030 "/home/saeed/.claude"
-start_station redman 4031 "/home/saeed/.claude-redman"
+# Card 21 ("keep it data-driven: a list, not a third hard-coded block"):
+# one line per station, not one `start_station` call hand-copied per
+# account. Adding a FOURTH station later is editing this array, nothing
+# else in this file.
+STATIONS=(
+  "saeed:4030:/home/saeed/.claude"
+  "redman:4031:/home/saeed/.claude-redman"
+  "zeynali:4032:/home/saeed/.claude-zeynali"
+)
+
+# 🔴 Improvement over the original two-call version (which had the exact
+# same latent issue, just less visibly): under `set -e`, a plain
+# `start_station ...` call that returns 1 (port taken / died immediately)
+# would abort this script on the spot — so one bad station silently
+# PREVENTED every station listed after it from ever being attempted. `||
+# overall_rc=1` keeps going through the whole list and reports failure
+# at the end instead.
+overall_rc=0
+for entry in "${STATIONS[@]}"; do
+  IFS=':' read -r station port config_dir <<<"$entry"
+  start_station "$station" "$port" "$config_dir" || overall_rc=1
+done
+exit "$overall_rc"

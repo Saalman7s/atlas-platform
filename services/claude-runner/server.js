@@ -267,8 +267,28 @@ const server = http.createServer((req, res) => {
       child.stdout.on('data', (chunk) => {
         if (!res.writableEnded) res.write(chunk);
       });
+
+      // 🔴 Card 21: measured on redman, 1405/07/22 — a quota/session-limit
+      // failure prints ONLY here, never as a stdout `result` line, so until
+      // now the adapter saw nothing at all for it and reported a bare
+      // "stream ended without a result event". Buffered (not forwarded
+      // chunk-by-chunk) so a message split across two `data` events still
+      // arrives as one well-formed line, and written as ONE synthetic
+      // NDJSON line at the very end (child.on('close') below) — its own
+      // type (`claude_runner_stderr`), never merged into/mistaken for a
+      // real stream-json line, so this stays a dumb pipe: the adapter
+      // (stream-json.ts), not this file, decides what the text means.
+      // Capped so a runaway/chatty child cannot grow this unboundedly.
+      let stderrBuffer = '';
+      const STDERR_CAP_BYTES = 8_000;
       child.stderr.on('data', (chunk) => {
         process.stderr.write(`[claude-runner] child stderr: ${chunk}`);
+        if (stderrBuffer.length < STDERR_CAP_BYTES) {
+          stderrBuffer += chunk.toString('utf8');
+          if (stderrBuffer.length > STDERR_CAP_BYTES) {
+            stderrBuffer = stderrBuffer.slice(0, STDERR_CAP_BYTES);
+          }
+        }
       });
 
       child.on('error', (err) => {
@@ -282,9 +302,21 @@ const server = http.createServer((req, res) => {
         if (code !== 0) {
           console.error(`[claude-runner] child exited with code ${code}`);
         }
+        // 🔴 Busy flag release — unconditional, regardless of `code`. This
+        // is the one thing card 21 asks us to re-verify is really true (the
+        // false "busy" symptom it reports): it always has been, in every
+        // path that ends the request (here, and in the `error` handler
+        // above) — see services/claude-runner/__checks__/busy-release.check.sh
+        // for the forced-failure repro that proves it, run on every change
+        // to this file from now on.
         release();
         req.removeListener('close', onClientClose);
-        if (!res.writableEnded) res.end();
+        if (!res.writableEnded) {
+          if (stderrBuffer) {
+            res.write(JSON.stringify({ type: 'claude_runner_stderr', text: stderrBuffer }) + '\n');
+          }
+          res.end();
+        }
       });
     })
     .catch((err) => {
