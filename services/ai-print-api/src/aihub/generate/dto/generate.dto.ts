@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
+  IsEnum,
   IsIn,
   IsInt,
   IsOptional,
@@ -9,6 +10,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { AiRoute } from '@prisma/ai-print-client';
 
 /**
  * ⚠️ `main.ts` sets `ValidationPipe({ whitelist: true })` globally (card ۴'s
@@ -67,4 +69,22 @@ export class GenerateDto {
   @IsOptional()
   @IsString()
   model?: string;
+
+  /**
+   * Card ۲۶b: an explicit route request, passed straight through to
+   * `RouteResolverService.resolveRoute()`'s `requestedRoute` — that service
+   * already supported this argument (card ۴); only the DTO/service wiring
+   * was missing (`SMO-M11`, card ۱۲'s report). Absent ⇒ today's behaviour,
+   * byte for byte (the subject's/workspace's default grant, as before).
+   * Present ⇒ honoured ONLY if the subject (or workspace default) holds an
+   * active grant for exactly this route — `RouteResolverService` already
+   * filters `CLAUDE_CODE_OWNER` out for any non-owner subject before
+   * matching, so requesting it as a non-owner or requesting an ungranted
+   * route both fall through to the SAME existing `RouteNotAllowedException`
+   * (403, `{ error: 'route_not_allowed', reason }`) — no new exception
+   * type needed, and no fallback to a different route, ever.
+   */
+  @IsOptional()
+  @IsEnum(AiRoute)
+  route?: AiRoute;
 }

@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
+import { IsEnum, IsIn, IsInt, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
+import { AiRoute } from '@prisma/ai-print-client';
 import { ChatMessageDto, GenerateInputDto } from '../../generate/dto/generate.dto';
 
 /**
@@ -63,6 +64,16 @@ export class ChatDto {
   @IsOptional()
   @IsString()
   model?: string;
+
+  /**
+   * Card ۲۶b: same field, same reasoning, as `GenerateDto.route` — see that
+   * class's doc comment. The conversation's locked-at-creation route, sent
+   * on every message by the app (`hub-client.ts`'s `sendChatMessage`);
+   * absent ⇒ today's behaviour unchanged.
+   */
+  @IsOptional()
+  @IsEnum(AiRoute)
+  route?: AiRoute;
 }
 
 export { ChatMessageDto, GenerateInputDto };
