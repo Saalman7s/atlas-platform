@@ -23,7 +23,10 @@ export const ROUTE_DEFAULT_PROVIDER: Record<AiRoute, string> = {
 export const ROUTE_DEFAULT_MODEL: Record<AiRoute, string> = {
   [AiRoute.CLAUDE_CODE_OWNER]: process.env['AI_HUB_OWNER_MODEL'] ?? 'claude-code-cli',
   [AiRoute.ANTHROPIC_API]: process.env['AI_HUB_DEFAULT_ANTHROPIC_MODEL'] ?? 'claude-3-5-sonnet-20241022',
-  [AiRoute.OLLAMA]: process.env['AI_HUB_DEFAULT_OLLAMA_MODEL'] ?? 'llama3',
+  // 🟢 SMO-M11: the brief's done-criterion names qwen3:8b as the model
+  // (measured on the office-server host: `/api/tags` ⇒ qwen3:8b + gemma3:4b).
+  // AI_HUB_DEFAULT_OLLAMA_MODEL still overrides when set.
+  [AiRoute.OLLAMA]: process.env['AI_HUB_DEFAULT_OLLAMA_MODEL'] ?? 'qwen3:8b',
 };
 
 /** `priceRial` is `BigInt` (card ۴'s explicit trap) — `JSON.stringify`
