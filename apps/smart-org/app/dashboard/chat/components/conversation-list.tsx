@@ -17,10 +17,15 @@ export interface ConversationListProps {
   loading: boolean
   creating: boolean
   stations: Station[]
+  /** Card ۲۶ — the Ollama entries, same shape, rendered as a second group
+   * in the same picker (never merged into `stations`: they create a
+   * conversation on a different route, via `onPickOllama`). */
+  ollamaModels: Station[]
   /** open the picker instead of creating straight away (stations present) */
   pickerOpen: boolean
   onNewClick: () => void
   onPickStation: (stationId: string | null) => void
+  onPickOllama: (modelId: string) => void
   onCancelPicker: () => void
   onSelect: (id: string) => void
   stationLabel: (model: string | null) => string | null
@@ -32,9 +37,11 @@ export function ConversationList({
   loading,
   creating,
   stations,
+  ollamaModels,
   pickerOpen,
   onNewClick,
   onPickStation,
+  onPickOllama,
   onCancelPicker,
   onSelect,
   stationLabel,
@@ -49,27 +56,56 @@ export function ConversationList({
         </Button>
       </div>
 
-      {pickerOpen && stations.length > 0 && (
+      {pickerOpen && (stations.length > 0 || ollamaModels.length > 0) && (
         <div className="border-b border-border bg-accent/40 px-4 py-3">
-          <p dir="auto" className="text-xs font-medium text-foreground">
-            {chatStrings.chooseStation}
-          </p>
-          <p dir="auto" className="mt-0.5 text-[0.6875rem] text-muted-foreground">
-            {chatStrings.chooseStationHint}
-          </p>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            {stations.map((station) => (
-              <Button
-                key={station.id}
-                size="sm"
-                variant="outline"
-                disabled={creating}
-                onClick={() => onPickStation(station.id)}
-              >
-                <KeenIcon icon="technology-4" />
-                {station.label}
-              </Button>
-            ))}
+          {stations.length > 0 && (
+            <>
+              <p dir="auto" className="text-xs font-medium text-foreground">
+                {chatStrings.chooseStation}
+              </p>
+              <p dir="auto" className="mt-0.5 text-[0.6875rem] text-muted-foreground">
+                {chatStrings.chooseStationHint}
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {stations.map((station) => (
+                  <Button
+                    key={station.id}
+                    size="sm"
+                    variant="outline"
+                    disabled={creating}
+                    onClick={() => onPickStation(station.id)}
+                  >
+                    <KeenIcon icon="technology-4" />
+                    {station.label}
+                  </Button>
+                ))}
+              </div>
+            </>
+          )}
+
+          {ollamaModels.length > 0 && (
+            <>
+              <p dir="auto" className={cn('text-xs font-medium text-foreground', stations.length > 0 && 'mt-3')}>
+                {chatStrings.chooseOllamaModel}
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {ollamaModels.map((modelOption) => (
+                  <Button
+                    key={modelOption.id}
+                    size="sm"
+                    variant="outline"
+                    disabled={creating}
+                    onClick={() => onPickOllama(modelOption.id)}
+                  >
+                    <KeenIcon icon="technology-4" />
+                    {modelOption.label}
+                  </Button>
+                ))}
+              </div>
+            </>
+          )}
+
+          <div className="mt-2.5">
             <Button size="sm" variant="ghost" disabled={creating} onClick={onCancelPicker}>
               {chatStrings.cancel}
             </Button>

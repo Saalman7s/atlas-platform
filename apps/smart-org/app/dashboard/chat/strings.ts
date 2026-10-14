@@ -29,6 +29,10 @@ export const chatStrings = {
 
   chooseStation: 'گفتگو با کدام ایستگاه؟',
   chooseStationHint: 'ایستگاه پس از ساختِ گفتگو قابل تغییر نیست.',
+  // Card ۲۶ — the Ollama group inside the same picker. Same "locked after
+  // creation" rule as a station: switching model means a new گفتگو، نه
+  // تغییر همین یکی.
+  chooseOllamaModel: 'یا بدون ایستگاه — با مدل محلی:',
   cancel: 'لغو',
 
   emptyThreadTitle: 'گفتگویی انتخاب نشده است',

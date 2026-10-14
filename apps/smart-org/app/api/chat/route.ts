@@ -12,6 +12,7 @@ import { chatApiError } from '@/lib/ai/errors'
 import { getWorkspaceAiTenant } from '@/lib/ai/workspace-link'
 import { resolveChatRoute } from '@/lib/ai/hub-client'
 import { isKnownClaudeStation } from '@/lib/ai/stations'
+import { isKnownOllamaModel } from '@/lib/ai/ollama-models'
 
 export const dynamic = 'force-dynamic'
 
@@ -54,6 +55,20 @@ export async function POST(req: NextRequest) {
     typeof body === 'object' && body !== null && typeof (body as Record<string, unknown>).station === 'string'
       ? ((body as Record<string, unknown>).station as string).trim()
       : null
+  // Card 26: an explicit "use route 3 instead of whatever the gateway would
+  // otherwise default to" choice from the new picker entry — `"OLLAMA"` is
+  // the only value this build sends; anything else is ignored, never
+  // treated as some other route override (that would be a much bigger
+  // trust boundary than this card's scope).
+  const requestedRouteRaw =
+    typeof body === 'object' && body !== null && typeof (body as Record<string, unknown>).route === 'string'
+      ? ((body as Record<string, unknown>).route as string).trim()
+      : null
+  const requestedOllama = requestedRouteRaw === AiRoute.OLLAMA
+  const ollamaModel =
+    typeof body === 'object' && body !== null && typeof (body as Record<string, unknown>).model === 'string'
+      ? ((body as Record<string, unknown>).model as string).trim()
+      : null
   // Note: any `workspaceId` the client puts in this body is never read —
   // the workspace is always `user.workspaceId` from the session.
 
@@ -62,13 +77,30 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(chatApiError('ai_not_configured', 503), { status: 503 })
   }
 
-  const resolved = await resolveChatRoute({
-    token: link.token,
-    workspaceId: user.workspaceId,
-    subjectRef: user.id,
-  })
+  if (requestedOllama && (!ollamaModel || !isKnownOllamaModel(ollamaModel))) {
+    return NextResponse.json(
+      chatApiError('bad_request', 400, { message: `مدل محلی ناشناخته: ${ollamaModel ?? ''}` }),
+      { status: 400 },
+    )
+  }
+
+  const resolved = await resolveChatRoute(
+    { token: link.token, workspaceId: user.workspaceId, subjectRef: user.id },
+    requestedOllama ? { requestedRoute: AiRoute.OLLAMA } : undefined,
+  )
   if (!resolved.ok) {
     return NextResponse.json(resolved.error, { status: resolved.error.status })
+  }
+
+  // 🔴 Card 26 "no automatic fallback, in either direction": the owner
+  // picked Ollama explicitly, so a resolved route that ISN'T Ollama is
+  // never silently accepted as "close enough" — including today, while the
+  // gateway doesn't yet read the `route` field at all and always answers
+  // with whichever route this subject's grants would give it anyway (see
+  // this card's report). Failing closed here is what makes "explicit
+  // selection only" actually true rather than a UI label with no teeth.
+  if (requestedOllama && resolved.value.route !== AiRoute.OLLAMA) {
+    return NextResponse.json(chatApiError('route_not_allowed', 403), { status: 403 })
   }
 
   // Card 18 (a): station is validated against the configured list and
@@ -86,6 +118,12 @@ export async function POST(req: NextRequest) {
       )
     }
     model = station
+  }
+  // Card 26: the Ollama model the owner picked, stored the same way a
+  // station is — `ChatConversation.model` is the one column every route
+  // overloads for "which concrete model answered" (schema's own comment).
+  if (resolved.value.route === AiRoute.OLLAMA && ollamaModel) {
+    model = ollamaModel
   }
 
   const conversation = await db.chatConversation.create({

@@ -89,6 +89,23 @@ async function mapGatewayError(res: Response): Promise<ChatApiError> {
  */
 export async function resolveChatRoute(
   h: HubHeaders,
+  opts?: {
+    /**
+     * Card ۲۶: an explicit route the owner picked in the UI (e.g. `OLLAMA`
+     * from the new picker entry), sent as `route` on the body. The gateway
+     * does not read this field yet — `GenerateDto`/`ChatDto` have no `route`
+     * property, so `ValidationPipe({ whitelist: true })` strips it before
+     * `RouteResolverService.resolveRoute()` (which already accepts a
+     * `requestedRoute` argument) ever sees it; see this card's report for
+     * the gateway change that wires it up. Sent anyway — once that lands,
+     * this call site needs no change at all — and `route.ts`'s caller
+     * additionally checks `resolved.value.route === requestedRoute` itself,
+     * so "the gateway silently ignores this field today" fails closed
+     * (`route_not_allowed`) instead of creating a conversation on the wrong
+     * route.
+     */
+    requestedRoute?: AiRoute
+  },
 ): Promise<HubResult<{ route: AiRoute; model: string | null }>> {
   const res = await fetch(`${baseUrl()}/v1/generate`, {
     method: 'POST',
@@ -97,6 +114,7 @@ export async function resolveChatRoute(
       feature: 'smart-org.chat.resolve-route',
       input: { messages: [{ role: 'user', content: '' }] },
       estimateOnly: true,
+      route: opts?.requestedRoute,
     }),
   })
   if (res.status !== 200) {
@@ -135,6 +153,11 @@ export async function sendChatMessage(
      * ignores it. `null`/`undefined` conversations (pre-card-18 rows, or
      * non-route-1 ones) simply omit the field. */
     model?: string | null
+    /** Card ۲۶: the conversation's own locked-at-creation route, sent on
+     * every message — same forward-compatible reasoning as
+     * `resolveChatRoute`'s `requestedRoute` above. Harmless no-op against
+     * today's gateway (`ChatDto` has no `route` field either). */
+    route?: AiRoute
     signal: AbortSignal
   },
 ): Promise<HubResult<Response>> {
@@ -147,6 +170,7 @@ export async function sendChatMessage(
       providerSessionId: args.providerSessionId,
       maxOutputTokens: args.maxOutputTokens,
       model: args.model ?? undefined,
+      route: args.route,
     }),
     signal: args.signal,
   })
