@@ -24,19 +24,21 @@ const CARD_SHADOW = 'shadow-[0_10px_24px_-10px_color-mix(in_srgb,var(--lk-navy)_
 export function HeroSection() {
   return (
     <section
-      className="relative overflow-hidden bg-[var(--lk-paper)] pt-28 pb-16 md:pt-36 md:pb-24"
+      id="hero"
+      className="relative overflow-hidden bg-[var(--lk-paper)] pt-20 pb-16 md:pt-28 md:pb-24"
       style={HERO_NIGHT ? NIGHT_TOKENS : undefined}
     >
       <div className="container relative z-10 mx-auto max-w-6xl px-4">
         <div className="grid items-center gap-12 md:grid-cols-2">
           {/* متن */}
           <div className="text-right">
-            <div className={`${ENTER} mb-7 inline-flex items-center gap-2.5 rounded-2xl bg-[var(--lk-cream)] py-1.5 ps-1.5 pe-4 text-sm font-semibold text-[var(--lk-navy)]`}>
-              <span className="grid size-7 place-items-center rounded-[0.6rem] bg-[var(--lk-navy)] text-[var(--lk-gold)]">
-                <Scale className="size-4" strokeWidth={1.8} aria-hidden />
+            {/* نام برند، بزرگ — هدر تا پایان هیرو پنهان است (۱۴۰۵/۰۷/۲۲) */}
+            <p className={`${ENTER} mb-8 inline-flex items-center gap-3 text-3xl font-extrabold text-[var(--lk-ink)] md:text-4xl`}>
+              <span className="grid size-11 place-items-center rounded-xl bg-[var(--lk-navy)] text-[var(--lk-gold)] ring-1 ring-inset ring-[var(--lk-edge,transparent)] md:size-12">
+                <Scale className="size-6" strokeWidth={1.8} aria-hidden />
               </span>
-              سامانه‌ی مدیریت دفتر وکالت
-            </div>
+              {branding.name}
+            </p>
 
             <h1 className={`${ENTER} delay-100 mb-6 text-4xl font-extrabold leading-[1.25] text-[var(--lk-ink)] md:text-[3.4rem]`}>
               اداره‌ی دفتر وکالت را{' '}

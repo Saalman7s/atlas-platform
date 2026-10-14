@@ -4,24 +4,31 @@
 // اقتباس شده (تم روشن ۱۴۰۵/۰۷/۲۲: خط ۱px به‌جای سایه، دکمه‌ی اصلی سرمه‌ای تیره): نوار روی اسکرول + منوی موبایل حفظ شد، ولی رنگ‌ها به‌جای هاردکد از
 // توکن‌های محلی `--lk-*` (layout.tsx) می‌آیند و لینک‌ها با محصول خودمان جایگزین شدند.
 // 'use client' فقط برای state منوی موبایل و افکت اسکرول — بقیه‌ی صفحه سرور می‌ماند.
+// ۱۴۰۵/۰۷/۲۲ (سعید): هدر تا پایان هیرو پنهان است و بعد از آن پایین می‌لغزد؛ نام برند بالای صفحه را خود هیرو نشان می‌دهد.
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Menu, X } from 'lucide-react'
 import { branding } from '@/config/branding'
-import { HERO_NIGHT, NIGHT_TOKENS } from './night-tokens'
 
 const NAV_ITEMS = [
   { label: 'امکانات', href: '#features' },
-  { label: 'طرح‌ها', href: '#plans' },
-  { label: 'سوالات', href: '#faq' },
+  { label: 'تعرفه‌ها', href: '#plans' },
+  { label: 'سوالات متداول', href: '#faq' },
 ]
 
 export function LandingHeader() {
-  const [isScrolled, setIsScrolled] = useState(false)
+  const [visible, setVisible] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
 
   useEffect(() => {
-    const onScroll = () => setIsScrolled(window.scrollY > 20)
+    // نمایش وقتی ته هیرو (#hero) به زیر هدر رسید؛ بی هیرو، بعد از کمی اسکرول
+    const onScroll = () => {
+      const hero = document.getElementById('hero')
+      const threshold = hero ? hero.offsetTop + hero.offsetHeight - 72 : 20
+      const show = window.scrollY > threshold
+      setVisible(show)
+      if (!show) setMobileOpen(false)
+    }
     onScroll()
     window.addEventListener('scroll', onScroll)
     return () => window.removeEventListener('scroll', onScroll)
@@ -29,11 +36,11 @@ export function LandingHeader() {
 
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300 ${
-        isScrolled ? 'border-[var(--lk-line)] bg-[var(--lk-paper)]/90 backdrop-blur-md' : 'border-transparent bg-[var(--lk-paper)]'
+      className={`fixed inset-x-0 top-0 z-50 border-b border-[var(--lk-line)] bg-[var(--lk-paper)]/90 backdrop-blur-md transition-transform duration-300 ${
+        visible ? 'translate-y-0' : 'pointer-events-none -translate-y-full'
       }`}
-      // هیروی مشکی: تا اسکرول نشده هدر هم‌رنگ هیروست
-      style={HERO_NIGHT && !isScrolled && !mobileOpen ? NIGHT_TOKENS : undefined}
+      aria-hidden={!visible}
+      inert={!visible}
       dir="rtl"
     >
       <div className="container mx-auto max-w-6xl px-4">
