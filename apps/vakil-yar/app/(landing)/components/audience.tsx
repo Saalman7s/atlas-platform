@@ -4,6 +4,8 @@
 // طبق spec «بهترین ایده‌ای که از parsivakil گرفته می‌شود» ولی محتوا مال خودمان (سه
 // roleKey واقعی lib/db: TRAINEE/INDEPENDENT/SUPERVISOR). 'use client' برای انتخاب
 // تعاملی کارت (بند ۷ — این بخش صریحاً باید کلاینت باشد).
+// تم روشن (۱۴۰۵/۰۷/۲۲، قواعد docs/vakil-yar/features/landing-redesign.md): زمینه‌ی paper-alt
+// بین هیروی سفید و امکاناتِ سفید، خط ۱px، کارت فعال با جوهر سرمه‌ای — نه طلایی پررنگ.
 import { useState } from 'react'
 
 type RoleKey = 'TRAINEE' | 'INDEPENDENT' | 'SUPERVISOR'
@@ -37,12 +39,13 @@ export function AudienceSection() {
   const activeRole = ROLES.find((r) => r.key === active)!
 
   return (
-    <section className="border-t border-[var(--lk-cream)]/10 bg-[var(--lk-navy-elevated)] py-16 md:py-24">
+    <section className="border-y border-[var(--lk-line)] bg-[var(--lk-paper-alt)] py-20 md:py-28">
       <div className="container mx-auto max-w-6xl px-4">
-        <h2 className="mb-3 text-center text-2xl font-bold text-[var(--lk-cream)] md:text-3xl">
-          کارآموزید، وکیل مستقل، یا سرپرست دفتر؟
+        <h2 className="mb-4 text-center text-3xl font-extrabold leading-[1.3] text-[var(--lk-ink)] md:text-5xl">
+          کارآموزید، وکیل مستقل،{' '}
+          <span className="text-[var(--lk-ink-muted)]/80">یا سرپرست دفتر؟</span>
         </h2>
-        <p className="mb-10 text-center text-[var(--lk-cream)]/60">
+        <p className="mb-14 text-center text-lg text-[var(--lk-ink-muted)]">
           نقش خودتان را انتخاب کنید تا ببینید محصول دقیقاً چه چیزی برایتان دارد.
         </p>
 
@@ -53,26 +56,26 @@ export function AudienceSection() {
               <button
                 key={role.key}
                 type="button"
+                aria-pressed={isActive}
                 onClick={() => setActive(role.key)}
-                className={`rounded-2xl border p-6 text-right transition-colors ${
+                className={`rounded-2xl border bg-[var(--lk-paper)] p-7 text-right transition-colors ${
                   isActive
-                    ? 'border-[var(--lk-gold)] bg-[var(--lk-gold)]/10'
-                    : 'border-[var(--lk-cream)]/10 bg-[var(--lk-navy)] hover:border-[var(--lk-cream)]/25'
+                    ? 'border-[var(--lk-ink)] ring-1 ring-[var(--lk-ink)]'
+                    : 'border-[var(--lk-line)] hover:border-[var(--lk-ink-muted)]/50'
                 }`}
               >
-                <div
-                  className={`mb-3 text-lg font-bold ${isActive ? 'text-[var(--lk-gold)]' : 'text-[var(--lk-cream)]'}`}
-                >
+                <div className="mb-3 flex items-center gap-2 text-lg font-bold text-[var(--lk-ink)]">
+                  {isActive && <span className="size-2 rounded-full bg-[var(--lk-gold)]" aria-hidden />}
                   {role.title}
                 </div>
-                <p className="text-sm leading-relaxed text-[var(--lk-cream)]/70">{role.summary}</p>
+                <p className="text-sm leading-relaxed text-[var(--lk-ink-muted)]">{role.summary}</p>
               </button>
             )
           })}
         </div>
 
-        <div className="mx-auto mt-8 max-w-2xl rounded-2xl border border-[var(--lk-cream)]/10 bg-[var(--lk-navy)] p-6 text-center">
-          <p className="leading-relaxed text-[var(--lk-cream)]/85">{activeRole.detail}</p>
+        <div className="mx-auto mt-8 max-w-2xl rounded-2xl border border-[var(--lk-line)] bg-[var(--lk-paper)] p-7 text-center">
+          <p className="leading-relaxed text-[var(--lk-ink)]">{activeRole.detail}</p>
         </div>
       </div>
     </section>
