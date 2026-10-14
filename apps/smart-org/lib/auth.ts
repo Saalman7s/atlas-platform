@@ -37,7 +37,7 @@ async function loadSessionUser(mobile: string): Promise<
   const user = await db.user.findUnique({
     where: { mobile },
     include: {
-      memberships: { where: { isActive: true }, take: 1, orderBy: { joinedAt: 'asc' } },
+      memberships: { take: 1, orderBy: { joinedAt: 'asc' } },
       platformAdmin: true,
     },
   })
