@@ -12,7 +12,7 @@ import { branding } from '@/config/branding'
 
 const NAV_ITEMS = [
   { label: 'امکانات', href: '#features' },
-  { label: 'تعرفه‌ها', href: '#plans' },
+  { label: 'خرید اشتراک', href: '#plans' },
   { label: 'سوالات متداول', href: '#faq' },
 ]
 
