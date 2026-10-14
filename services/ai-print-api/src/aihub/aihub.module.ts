@@ -4,6 +4,7 @@ import { RoutingModule } from './routing/routing.module';
 import { GenerateModule } from './generate/generate.module';
 import { ChatModule } from './chat/chat.module';
 import { ClaudeRunnerAdapterModule } from './adapters/claude-runner/claude-runner-adapter.module';
+import { OllamaAdapterModule } from './adapters/ollama/ollama-adapter.module';
 
 /**
  * Integration point for the ai-hub transfer chain (SMO-M4 chat pack): card ۳
@@ -29,9 +30,13 @@ import { ClaudeRunnerAdapterModule } from './adapters/claude-runner/claude-runne
  * controller-owning module to live inside (both `GenerateModule` and
  * `ChatModule` resolve route ۱ through the shared `AiHubAdapterRegistry`),
  * so it is imported here directly instead — still exactly one line.
+ *
+ * Card ۱۲ added `OllamaAdapterModule` the same way — route ۳'s real
+ * adapter, declining to register when `OLLAMA_BASE_URL` is unset (ت۱۷:
+ * Ollama is a config, not a prerequisite).
  */
 @Module({
-  imports: [MeteringModule, RoutingModule, GenerateModule, ChatModule, ClaudeRunnerAdapterModule],
+  imports: [MeteringModule, RoutingModule, GenerateModule, ChatModule, ClaudeRunnerAdapterModule, OllamaAdapterModule],
   exports: [MeteringModule, RoutingModule, GenerateModule, ChatModule],
 })
 export class AiHubModule {}
