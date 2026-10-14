@@ -15,6 +15,7 @@
 | بخش «امکانات» (شبکه‌ی ۸ امکان آماده) | `_archive/features.tsx` (`FeaturesSection`) | بخش سوم، ۱۴۰۵/۰۷/۲۲ — در شبکه‌ی ماژول‌های بخش دوم ادغام شد |
 | سه کارت نقش + جعبه‌ی توضیح | `_archive/audience-role-cards.tsx` (`AudienceSection`) | بخش دوم، ۱۴۰۵/۰۷/۲۲ |
 | سه نشان اعتماد (سرور داخل ایران، تقویم شمسی، چندمستأجری امن) | `_archive/hero-trust-chips.tsx` (`HeroTrustChips`) | هیرو، زیر دکمه‌ها، ۱۴۰۵/۰۷/۲۲ |
+| کارت ثابت رزومه‌ی نمونه (تیتر کنار یک کارت) | `_archive/resume-showcase-card.tsx` (`ResumeShowcaseCardSection`) | بخش رزومه، ۱۴۰۵/۰۷/۲۲. جایگزین: پنجره‌ی پنل به سبک هیروی ClickUp، فید «تازه‌های رزومه» و اسلایدر رزومه‌ها (VKL-M5، `c1fe90a4`) |
 
 ## ۱۴۰۵/۰۷/۲۲
 
