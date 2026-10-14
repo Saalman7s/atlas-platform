@@ -62,7 +62,13 @@ export class GenerateService {
       }
     }
 
-    const resolved = await this.routeResolver.resolveRoute({ tenantId: tenant.id, subjectRef });
+    // Card ۲۶b: `body.route` is the app's explicit selection — see
+    // `chat.service.ts`'s identical call for the full reasoning.
+    const resolved = await this.routeResolver.resolveRoute({
+      tenantId: tenant.id,
+      subjectRef,
+      requestedRoute: body.route,
+    });
     const route = resolved.route;
     const provider = ROUTE_DEFAULT_PROVIDER[route];
     // 🔴 Card ۱۸: same station overload as `ChatDto.model` — see that

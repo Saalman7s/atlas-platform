@@ -104,7 +104,15 @@ export class ChatService {
       }
     }
 
-    const resolved = await this.routeResolver.resolveRoute({ tenantId: tenant.id, subjectRef });
+    // Card ۲۶b: `body.route` is the app's explicit selection (e.g. the
+    // owner picking `OLLAMA` from the panel's picker) — `undefined` when
+    // absent, which `resolveRoute` already treats identically to "no
+    // requestedRoute" (card ۴'s original behaviour).
+    const resolved = await this.routeResolver.resolveRoute({
+      tenantId: tenant.id,
+      subjectRef,
+      requestedRoute: body.route,
+    });
     const route = resolved.route;
     const provider = ROUTE_DEFAULT_PROVIDER[route];
     // 🔴 Card ۱۸: for route ۱, `body.model` carries the STATION id the app
