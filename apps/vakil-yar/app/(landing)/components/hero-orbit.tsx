@@ -3,7 +3,7 @@
 // (docs/vakil-yar/features/landing-redesign.md). Server Component؛ همه‌ی حرکت در
 // hero-orbit.module.css است.
 import type { CSSProperties } from 'react'
-import { CalendarClock, FileSignature, IdCard, LayoutDashboard, ShieldCheck, ShoppingBag } from 'lucide-react'
+import { CalendarClock, FileSignature, FileUser, LayoutDashboard, ShieldCheck, Store } from 'lucide-react'
 import { branding } from '@/config/branding'
 import styles from './hero-orbit.module.css'
 
@@ -12,9 +12,9 @@ import styles from './hero-orbit.module.css'
 // top: کارتِ روی دسته‌ی جمع‌شده؛ تا جمع است نام برند رویش است (مثل کارت لوگودار الگو)
 const CARDS = [
   { label: 'قراردادت را بساز', icon: FileSignature, tone: 'navy', x: -2, y: -35, burst: 0, shine: 0.2, top: true },
-  { label: 'رزومه‌ات را بساز', icon: IdCard, tone: 'cream', x: 31, y: -15, burst: 0.06, shine: 1.6 },
+  { label: 'رزومه‌ات را بساز', icon: FileUser, tone: 'cream', x: 31, y: -15, burst: 0.06, shine: 1.6 },
   { label: 'نوبت‌دهی آنلاین', icon: CalendarClock, tone: 'navy', x: 29, y: 19, burst: 0.12, shine: 0.7 },
-  { label: 'بازارچه‌ی وکلا', icon: ShoppingBag, tone: 'cream', x: 2, y: 35, burst: 0.18, shine: 2.1 },
+  { label: 'بازارچه‌ی وکلا', icon: Store, tone: 'cream', x: 2, y: 35, burst: 0.18, shine: 2.1 },
   { label: 'بیمه‌ی حرفه‌ای وکالت', icon: ShieldCheck, tone: 'navy', x: -31, y: 16, burst: 0.24, shine: 1.1 },
   { label: 'پنل‌های کاربری', icon: LayoutDashboard, tone: 'cream', x: -30, y: -19, burst: 0.3, shine: 2.5 },
 ] as const
