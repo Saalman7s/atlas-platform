@@ -99,24 +99,31 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
 type Block =
   | { kind: 'paragraph'; text: string }
   | { kind: 'heading'; level: number; text: string }
-  | { kind: 'list'; ordered: boolean; items: string[] }
+  | { kind: 'list'; ordered: boolean; items: string[]; start?: number }
   | { kind: 'quote'; text: string }
   | { kind: 'rule' }
   | { kind: 'code'; language: string | null; code: string; closed: boolean }
 
 const HEADING = /^(#{1,6})\s+(.*)$/
 const UNORDERED = /^\s{0,3}[-*+]\s+(.*)$/
-const ORDERED = /^\s{0,3}(\d{1,9})[.)]\s+(.*)$/
+const ORDERED = /^\s{0,3}([۰-۹٠-٩0-9]{1,9})[.)\-٫]\s+(.*)$/
 const FENCE = /^\s{0,3}(?:```|~~~)\s*([\w+-]*)\s*$/
 const QUOTE = /^\s{0,3}>\s?(.*)$/
 const RULE = /^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/
+
+// Convert Persian (۰-۹) and Arabic-Indic (٠-٩) digits to ASCII (0-9)
+function normalizeDigits(text: string): string {
+  return text
+    .replace(/[۰-۹]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x06f0 + 0x30))
+    .replace(/[٠-٩]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x0660 + 0x30))
+}
 
 export function parseMarkdownBlocks(source: string): Block[] {
   const blocks: Block[] = []
   const lines = source.replace(/\r\n?/g, '\n').split('\n')
   let paragraph: string[] = []
   let quote: string[] = []
-  let list: { ordered: boolean; items: string[] } | null = null
+  let list: { ordered: boolean; items: string[]; start?: number } | null = null
 
   const flushParagraph = () => {
     if (paragraph.length) {
@@ -132,7 +139,7 @@ export function parseMarkdownBlocks(source: string): Block[] {
   }
   const flushList = () => {
     if (list) {
-      blocks.push({ kind: 'list', ordered: list.ordered, items: list.items })
+      blocks.push({ kind: 'list', ordered: list.ordered, items: list.items, start: list.start })
       list = null
     }
   }
@@ -197,7 +204,9 @@ export function parseMarkdownBlocks(source: string): Block[] {
       flushQuote()
       if (!list || !list.ordered) {
         flushList()
-        list = { ordered: true, items: [] }
+        const normalizedStart = normalizeDigits(ordered[1])
+        const start = parseInt(normalizedStart, 10)
+        list = { ordered: true, items: [], start: isNaN(start) ? undefined : start }
       }
       list.items.push(ordered[2])
       continue
@@ -291,7 +300,7 @@ export function Markdown({ text, className }: { text: string; className?: string
           }
           case 'list':
             return block.ordered ? (
-              <ol key={key} dir="auto" className="my-2 list-decimal space-y-1 ps-5 marker:text-muted-foreground">
+              <ol key={key} dir="auto" className="my-2 list-decimal space-y-1 ps-5 marker:text-muted-foreground" start={block.start}>
                 {block.items.map((item, itemIndex) => (
                   <li key={`${key}-${itemIndex}`} className="whitespace-pre-wrap leading-7">
                     {renderInline(item, `${key}-${itemIndex}`)}
