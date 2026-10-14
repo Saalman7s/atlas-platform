@@ -20,12 +20,13 @@ const PLACEMENT: Record<AudienceKey, string> = {
   SUPERVISOR: 'col-start-1 row-start-4 md:col-start-2 md:row-start-4 lg:col-start-4 lg:row-start-4',
   ORG: 'col-start-3 row-start-4 md:col-start-4 md:row-start-4 lg:col-start-6 lg:row-start-4',
 }
-// هاله‌ی کم‌رنگ هر کاشی مخاطب — یکی‌درمیان طلایی و فیروزه‌ای، مثل گرادیان‌های پاستلی ClickUp
+// هاله‌ی کم‌رنگ هر کاشی مخاطب — یکی‌درمیان سرمه‌ای و فیروزه‌ای، مثل گرادیان‌های پاستلی ClickUp.
+// طلایی/کرم عمداً نه: سعید ۱۴۰۵/۰۷/۲۲ کرم را «بی‌روح» دانست.
 const GLOW: Record<AudienceKey, string> = {
-  TRAINEE: 'var(--lk-gold)',
+  TRAINEE: 'var(--lk-ink)',
   INDEPENDENT: 'var(--lk-teal)',
   SUPERVISOR: 'var(--lk-teal)',
-  ORG: 'var(--lk-gold)',
+  ORG: 'var(--lk-ink)',
 }
 
 export function AudienceSection() {
@@ -55,7 +56,7 @@ export function AudienceSection() {
           <div
             role="radiogroup"
             aria-label="طرح"
-            className="inline-flex rounded-full border border-[var(--lk-line)] bg-[var(--lk-paper-alt)] p-1 text-sm"
+            className="inline-flex rounded-full border border-[var(--lk-line)] bg-[var(--lk-paper)] p-1 text-sm"
           >
             {[
               { on: false, label: 'طرح پایه' },
@@ -108,7 +109,7 @@ export function AudienceSection() {
                   selected
                     ? undefined
                     : {
-                        backgroundImage: `radial-gradient(ellipse 80% 70% at 50% 0%, color-mix(in srgb, ${GLOW[a.key]} 16%, transparent), transparent)`,
+                        backgroundImage: `radial-gradient(ellipse 80% 70% at 50% 0%, color-mix(in srgb, ${GLOW[a.key]} 12%, transparent), transparent)`,
                       }
                 }
               >
@@ -122,7 +123,7 @@ export function AudienceSection() {
                 <span className="text-lg font-extrabold text-[var(--lk-ink)] md:text-2xl">{a.title}</span>
                 <span className="hidden text-sm text-[var(--lk-ink-muted)] md:block">{a.summary}</span>
                 {selected && (
-                  <span className="rounded-full bg-[var(--lk-gold)]/15 px-3 py-1 text-xs font-medium text-[var(--lk-accent)]">
+                  <span className="rounded-full bg-[var(--lk-ink)] px-3 py-1 text-xs font-medium text-[var(--lk-gold)]">
                     {fa(lit.length)} ماژول
                   </span>
                 )}
@@ -138,21 +139,25 @@ export function AudienceSection() {
                 key={m.label}
                 className={`relative flex aspect-[1.1] flex-col items-center justify-center gap-2 border-b border-e border-[var(--lk-line)] p-2 text-center transition-all duration-500 ${
                   i >= 32 ? 'hidden lg:flex' : i >= 24 ? 'hidden md:flex' : ''
-                } ${on ? 'bg-[var(--lk-gold)]/10' : ''} ${dim ? 'opacity-25' : ''}`}
+                } ${on ? 'bg-[var(--lk-ink)]' : ''} ${dim ? 'opacity-25' : ''}`}
                 style={{ transitionDelay: `${(i % 10) * 25}ms` } as CSSProperties}
               >
                 {m.soon && (
-                  <span className="absolute start-1.5 top-1.5 rounded-full bg-[var(--lk-paper-alt)] px-1.5 text-[10px] leading-4 text-[var(--lk-ink-muted)]">
+                  <span
+                    className={`absolute start-1.5 top-1.5 rounded-full px-1.5 text-[10px] leading-4 ${
+                      on ? 'bg-[var(--lk-paper)]/15 text-[var(--lk-paper)]/80' : 'bg-[var(--lk-paper-alt)] text-[var(--lk-ink-muted)]'
+                    }`}
+                  >
                     به‌زودی
                   </span>
                 )}
                 <m.icon
-                  className={`size-6 transition-colors ${on ? 'text-[var(--lk-accent)]' : 'text-[var(--lk-ink)]/75'}`}
+                  className={`size-6 transition-colors ${on ? 'text-[var(--lk-gold)]' : 'text-[var(--lk-ink)]/75'}`}
                   strokeWidth={1.6}
                   aria-hidden
                 />
                 <span
-                  className={`text-xs leading-snug md:text-sm ${on ? 'font-medium text-[var(--lk-ink)]' : 'text-[var(--lk-ink-muted)]'}`}
+                  className={`text-xs leading-snug md:text-sm ${on ? 'font-medium text-[var(--lk-paper)]' : 'text-[var(--lk-ink-muted)]'}`}
                 >
                   {m.label}
                 </span>
