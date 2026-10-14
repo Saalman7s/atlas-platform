@@ -1,10 +1,10 @@
-// S1-R — برندینگ پویا. نام محصول («وکالت خانه») ممکن است باز عوض شود؛ مسیر پوشه و نام
+// S1-R — برندینگ پویا. نام محصول («وکالتخانه»، املای تأییدشده‌ی ۱۴۰۵/۰۷/۲۲) ممکن است باز عوض شود؛ مسیر پوشه و نام
 // پکیج `@atlas/vakil-yar` عمداً دست‌نخورده می‌مانند (تغییرشان ۱۶ فایل زیرساخت را می‌گیرد).
 // هیچ رشته‌ی نام محصولی نباید در .tsx/.ts سخت‌کد شود — همه از اینجا.
 
 export const branding = {
-  name: process.env.NEXT_PUBLIC_BRAND_NAME || 'وکالت خانه',
-  shortName: process.env.NEXT_PUBLIC_BRAND_SHORT_NAME || 'وکالت خانه',
+  name: process.env.NEXT_PUBLIC_BRAND_NAME || 'وکالتخانه',
+  shortName: process.env.NEXT_PUBLIC_BRAND_SHORT_NAME || 'وکالتخانه',
   tagline: process.env.NEXT_PUBLIC_BRAND_TAGLINE || 'سامانه‌ی جامع مدیریت دفاتر وکالت',
   description:
     process.env.NEXT_PUBLIC_BRAND_DESCRIPTION ||
