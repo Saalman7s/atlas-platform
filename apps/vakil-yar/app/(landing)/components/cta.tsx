@@ -15,10 +15,10 @@ export function CtaSection() {
               'radial-gradient(ellipse 70% 90% at 50% 120%, color-mix(in srgb, var(--lk-gold) 55%, transparent), transparent 70%), radial-gradient(ellipse 50% 60% at 85% -10%, color-mix(in srgb, var(--lk-teal) 45%, transparent), transparent 70%), var(--lk-navy)',
           }}
         >
-          <h2 className="mb-5 text-3xl font-extrabold leading-[1.3] text-[var(--lk-cream)] md:text-5xl">
+          <h2 className="mb-5 text-3xl font-extrabold leading-[1.3] text-[var(--lk-paper)] md:text-5xl">
             آماده‌اید دفتر وکالتتان را ساده‌تر اداره کنید؟
           </h2>
-          <p className="mx-auto mb-10 max-w-xl text-lg leading-relaxed text-[var(--lk-cream)]/75">
+          <p className="mx-auto mb-10 max-w-xl text-lg leading-relaxed text-[var(--lk-paper)]/75">
             برای مشاوره‌ی رایگان انتخاب طرح یا شروع همکاری، با ما تماس بگیرید.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4">
