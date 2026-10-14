@@ -124,7 +124,7 @@ export const MODULES: Module[] = [
   { label: 'امور مالی موکلین', icon: Receipt, soon: true, base: [], pro: ['SUPERVISOR'] },
   { label: 'اطلاع‌رسانی به موکل', icon: BellRing, soon: true, base: ['ORG'], pro: ['SUPERVISOR'] },
   { label: 'دایرکتوری وکلا', icon: MapPin, soon: true, base: LAWYERS },
-  { label: 'وکیل‌شاپ', icon: ShoppingBag, soon: true, base: ALL },
+  { label: 'بازارچه‌ی وکلا', icon: ShoppingBag, soon: true, base: ALL },
   // ── فقط دسکتاپ
   { label: 'فروشگاه قالب لایحه', icon: FileText, soon: true, base: ALL },
   { label: 'بیمه‌ی حرفه‌ای وکالت', icon: BadgeCheck, soon: true, base: LAWYERS },
