@@ -5,6 +5,9 @@
  * حلقه‌ی بی‌درز ۷ ثانیه‌ای جمع می‌شوند. فقط CSS — بی وابستگی و بی 'use client'.
  * رنگ‌ها از توکن‌های `--lk-*` ی layout.tsx (یعنی config/branding.ts) می‌آیند.
  *
+ * سبک کارت‌ها تخت است، مثل خود الگو (خواسته‌ی سعید ۱۴۰۵/۰۷/۲۲: «کمتر 3D، دقیقاً سبک الگو»):
+ * رنگ توپُر، یک سایه‌ی نرم و گوشه‌ی گرد. شیشه، برجستگی و هاله نداریم.
+ *
  * همه‌ی انیمیشن‌ها یک مدت (--cycle) دارند تا هم‌گام بمانند؛ تأخیرهای کوچک فقط فاز را جابه‌جا می‌کنند.
  */
 
@@ -16,16 +19,6 @@
   max-width: 34rem;
   aspect-ratio: 1;
   margin-inline: auto;
-}
-
-/* هاله‌ی طلایی کم‌رنگ پشت مدار */
-.stage::before {
-  content: '';
-  position: absolute;
-  inset: 12%;
-  border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--lk-gold) 22%, transparent), transparent 70%);
-  filter: blur(20px);
 }
 
 /* حلقه کل مدار را آرام می‌چرخاند؛ کارت‌ها برعکس می‌چرخند تا صاف بمانند */
@@ -57,48 +50,29 @@
   overflow: hidden;
   padding: 2cqw;
   text-align: center;
-  border: 1px solid;
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
   animation:
     counter-spin var(--cycle) linear infinite,
     radius var(--cycle) cubic-bezier(0.65, 0, 0.35, 1) infinite both;
   animation-delay: 0s, var(--burst-delay, 0s);
 }
 
-/* شیشه‌ی لایت: لایه‌ی برجسته‌ی بالایی روی هر کارت */
-.card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(160deg, rgb(255 255 255 / 0.22), transparent 45%);
-  pointer-events: none;
-}
-
 .navy {
   color: var(--lk-gold);
-  background: color-mix(in srgb, var(--lk-navy) 90%, transparent);
-  border-color: color-mix(in srgb, var(--lk-cream) 14%, transparent);
-  box-shadow:
-    0 18px 40px -14px rgb(10 22 40 / 0.55),
-    inset 0 1px 0 rgb(255 255 255 / 0.1);
+  background: var(--lk-navy);
+  box-shadow: 0 10px 24px -10px rgb(10 22 40 / 0.35);
 }
 
 .cream {
   color: var(--lk-navy);
-  background: color-mix(in srgb, var(--lk-cream) 82%, transparent);
-  border-color: color-mix(in srgb, var(--lk-navy) 10%, transparent);
-  box-shadow:
-    0 18px 40px -16px rgb(10 22 40 / 0.35),
-    inset 0 1px 0 rgb(255 255 255 / 0.7);
+  background: var(--lk-cream);
+  box-shadow: 0 10px 24px -10px rgb(10 22 40 / 0.22);
 }
 
-/* نور شیشه‌ای که در لحظه‌ی خود هر کارت از رویش رد می‌شود */
+/* برق کم‌رنگی که در لحظه‌ی خود هر کارت از رویش رد می‌شود (در الگو هم هست) */
 .shine {
   position: absolute;
   inset: -20%;
-  background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.45) 50%, transparent 65%);
+  background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.18) 50%, transparent 65%);
   transform: translateX(-130%);
   pointer-events: none;
   animation: shine var(--cycle) ease-in-out infinite both;
@@ -159,10 +133,10 @@
   98%, 100% { transform: translate(var(--sx), var(--sy)) scale(0.82); }
 }
 
-/* گوشه‌ی کارت: ۲۰ → ۶۰ از ۱۵۶ ی طرح اصلی ≈ ۱۳٪ → ۳۸٪ */
+/* گوشه‌ی کارت: مثل آیکون‌های الگو، از گوشه‌ی کم به squircle ی حدود ۳۰٪ */
 @keyframes radius {
   0%, 10% { border-radius: 13%; }
-  30%, 80% { border-radius: 38%; }
+  30%, 80% { border-radius: 30%; }
   98%, 100% { border-radius: 13%; }
 }
 
@@ -196,6 +170,6 @@
     animation: none;
   }
   .slot { transform: translate(var(--x), var(--y)); }
-  .card { border-radius: 38%; }
+  .card { border-radius: 30%; }
   .shine { display: none; }
 }
