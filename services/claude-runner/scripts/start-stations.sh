@@ -16,7 +16,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUNTIME_DIR="$DIR/.runtime"
 mkdir -p "$RUNTIME_DIR"
 
-: "${CLAUDE_RUNNER_BIN:=$HOME/.local/bin/claude}"
+: "${CLAUDE_RUNNER_BIN:=/usr/local/bin/claude}"
 : "${CLAUDE_RUNNER_TOKEN:?CLAUDE_RUNNER_TOKEN must be set (the gateway shared secret) before running this script}"
 
 port_is_free() {

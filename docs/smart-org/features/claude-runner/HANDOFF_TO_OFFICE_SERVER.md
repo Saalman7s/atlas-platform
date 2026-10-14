@@ -7,6 +7,16 @@ anywhere in this pack. Everything below is either **verified** (measured by card
 ۶/۱۴/۷ on this LXC, `dev`) or explicitly flagged **assumed** — do not treat an
 assumption as settled without checking it yourself first.
 
+> 🔴 **Correction, card ۱۸ (۱۴۰۵/۰۷/۲۲):** `CLAUDE_RUNNER_BIN` below still says
+> `~/.local/bin/claude` — that path does **not exist** on this LXC (confirmed
+> again while building card ۱۸). The real path, used by both runner stations
+> card ۱۸ starts, is `/usr/local/bin/claude` → `/opt/claude/current/claude` —
+> the same binary the manager/worker agent farm runs. The "which account's
+> `~/.claude`" assumption two paragraphs below is also now answered: see
+> `scripts/start-stations.sh` and its own README section — `CLAUDE_CONFIG_DIR`
+> (not `stations.json`'s Desktop data dirs) is the right knob, one runner
+> instance per account.
+
 ## What this service is
 
 `services/claude-runner` (card ۶, `563a3121`; card ۱۴ closed its real-binary case,
