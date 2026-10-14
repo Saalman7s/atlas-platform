@@ -27,7 +27,7 @@ export function HeroSection() {
     <section
       id="hero"
       // تمام‌صفحه (svh تا نوار آدرس موبایل پرش نسازد)؛ پایین جای افق را باز می‌گذارد
-      className="relative flex min-h-svh items-center overflow-hidden bg-[var(--lk-paper)] pt-16 pb-32 md:pt-20 md:pb-44"
+      className="relative flex min-h-svh items-center overflow-hidden bg-[var(--lk-paper)] pt-16 pb-24 md:pt-20 md:pb-32"
       style={HERO_NIGHT ? NIGHT_TOKENS : undefined}
     >
       <div className="container relative z-10 mx-auto max-w-6xl px-4">

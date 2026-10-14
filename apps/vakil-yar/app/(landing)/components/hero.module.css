@@ -23,19 +23,7 @@
   22%, 100% { background-position: 100% 0; }
 }
 
-/* نقطه‌ی روی خط مدار افق (hero-horizon.tsx): هاله‌ی طلایی آرام، هم‌چرخه با مدار */
-.horizonDot {
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--lk-gold) 45%, transparent);
-  animation: horizon-pulse 3.5s ease-out infinite;
-}
-
-@keyframes horizon-pulse {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--lk-gold) 45%, transparent); }
-  70%, 100% { box-shadow: 0 0 0 12px transparent; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .horizonDot { animation: none; }
   .shimmer {
     animation: none;
     background: none;
