@@ -46,9 +46,12 @@ export function HeroOrbit() {
           </div>
         ))}
       </div>
-      <span className={styles.center} aria-hidden>
-        {branding.shortName}
-      </span>
+      {/* وقتی کارت‌ها جمع‌اند، کارت برند روی دسته می‌نشیند (مثل کارت لوگودار الگو) و با باز شدن
+          مدار به همان نام وسط تبدیل می‌شود */}
+      <div className={styles.center} aria-hidden>
+        <span className={styles.centerCard} />
+        <span className={styles.centerText}>{branding.shortName}</span>
+      </div>
     </div>
   )
 }

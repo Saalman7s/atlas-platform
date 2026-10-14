@@ -110,12 +110,32 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%);
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  width: 22cqw;
+  height: 22cqw;
+  margin: -11cqw 0 0 -11cqw;
+}
+
+/* کارت برند: هم‌اندازه‌ی دسته‌ی جمع‌شده (۲۴cqw × ۰٫۸۲ + جابه‌جایی‌ها) تا رویش را کامل بپوشاند */
+.centerCard {
+  position: absolute;
+  inset: 0;
+  border-radius: 13%;
+  background: var(--lk-navy);
+  box-shadow:
+    0 10px 24px -10px rgb(10 22 40 / 0.35),
+    inset 0 0 0 1px var(--lk-edge, transparent);
+  animation: center-card var(--cycle) cubic-bezier(0.65, 0, 0.35, 1) infinite both;
+}
+
+.centerText {
+  position: relative;
   white-space: nowrap;
   font-size: clamp(1.1rem, 5.5cqw, 1.75rem);
   font-weight: 800;
-  color: var(--lk-ink);
-  animation: center var(--cycle) ease-out infinite both;
+  animation: center-text var(--cycle) cubic-bezier(0.65, 0, 0.35, 1) infinite both;
 }
 
 @keyframes ring-spin {
@@ -160,17 +180,26 @@
   52%, 100% { transform: translateX(130%); }
 }
 
-@keyframes center {
-  0%, 20% { opacity: 0; }
-  30%, 80% { opacity: 1; }
-  92%, 100% { opacity: 0; }
+/* هم‌گام با burst: ۰–۱۰٪ کارت روی دسته · ۱۰–۲۲٪ کارت محو و متن بزرگ · ۸۶–۹۸٪ برعکس */
+@keyframes center-card {
+  0%, 10% { opacity: 1; transform: scale(1); }
+  22%, 86% { opacity: 0; transform: scale(0.7); }
+  98%, 100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes center-text {
+  0%, 10% { transform: scale(0.62); color: var(--lk-gold); }
+  22%, 86% { transform: scale(1); color: var(--lk-ink); }
+  98%, 100% { transform: scale(0.62); color: var(--lk-gold); }
 }
 
 /* بی‌حرکت: همان حالت باز مدار، بدون چرخش و نور */
 @media (prefers-reduced-motion: reduce) {
-  .ring, .slot, .card, .shine, .icon > *, .label, .center {
+  .ring, .slot, .card, .shine, .icon > *, .label, .centerCard, .centerText {
     animation: none;
   }
+  .centerCard { display: none; }
+  .centerText { color: var(--lk-ink); }
   .slot { transform: translate(var(--x), var(--y)); }
   .card { border-radius: 30%; }
   .shine { display: none; }

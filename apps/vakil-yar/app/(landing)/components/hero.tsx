@@ -6,9 +6,10 @@
 // تم روشن (۱۴۰۵/۰۷/۲۲، سبک clickup.com): تیتر بزرگ دورنگ (نیمه‌ی دوم خاکستری)، دکمه‌ی
 // اصلی سرمه‌ای تیره با یادداشت کوچک کنارش، چیپ‌ها به‌صورت متن با تیک.
 // هم‌خوان با مدار کارت‌ها (۱۴۰۵/۰۷/۲۲، خواسته‌ی سعید): همان زبان کارت‌ها روی متن هم می‌آید،
-// یعنی سرمه‌ای و کرم توپُر، سایه‌ی نرم کارت‌ها و گوشه‌ی گرد. نیمه‌ی دوم تیتر طلایی است و تیک‌ها کاشی کوچک‌اند.
+// یعنی سرمه‌ای و کرم توپُر، سایه‌ی نرم کارت‌ها و گوشه‌ی گرد. نیمه‌ی دوم تیتر طلایی است.
+// سه نشان اعتماد زیر دکمه‌ها در _archive/hero-trust-chips.tsx است.
 import Link from 'next/link'
-import { Check, Scale } from 'lucide-react'
+import { Scale } from 'lucide-react'
 import { branding } from '@/config/branding'
 import { HeroOrbit } from './hero-orbit'
 import styles from './hero.module.css'
@@ -17,15 +18,8 @@ import { HERO_NIGHT, NIGHT_TOKENS } from './night-tokens'
 // ورود پله‌پله‌ی ستون متن (tw-animate-css)؛ هر بلوک با تأخیر خودش. بی‌حرکت ⇒ بی انیمیشن.
 const ENTER = 'animate-in fade-in slide-in-from-bottom-3 duration-700 ease-out fill-mode-both motion-reduce:animate-none'
 
-const TRUST_CHIPS = ['سرور داخل ایران', 'تقویم شمسی', 'چندمستأجری امن']
-
 // سایه‌ی کارت‌های مدار (hero-orbit.module.css)، با رنگ سرمه‌ای برند
 const CARD_SHADOW = 'shadow-[0_10px_24px_-10px_color-mix(in_srgb,var(--lk-navy)_35%,transparent)]'
-// کاشی‌ها یکی‌درمیان سرمه‌ای و کرم، مثل کارت‌های مدار
-const TILE_TONES = [
-  'bg-[var(--lk-navy)] text-[var(--lk-gold)] ring-1 ring-inset ring-[var(--lk-edge,transparent)]',
-  'bg-[var(--lk-cream)] text-[var(--lk-navy)]',
-]
 
 export function HeroSection() {
   return (
@@ -53,7 +47,7 @@ export function HeroSection() {
               {branding.description}
             </p>
 
-            <div className={`${ENTER} delay-300 mb-9 flex flex-wrap items-center gap-x-5 gap-y-4`}>
+            <div className={`${ENTER} delay-300 flex flex-wrap items-center gap-x-5 gap-y-4`}>
               <a
                 href="#features"
                 className={`rounded-2xl bg-[var(--lk-ink)] px-7 py-3.5 text-lg font-bold text-[var(--lk-paper)] transition-opacity hover:opacity-85 ${CARD_SHADOW}`}
@@ -68,20 +62,6 @@ export function HeroSection() {
               </Link>
             </div>
 
-            <ul className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              {TRUST_CHIPS.map((chip, i) => (
-                <li
-                  key={chip}
-                  className={`${ENTER} flex items-center gap-2 text-sm font-medium text-[var(--lk-ink)]`}
-                  style={{ animationDelay: `${450 + i * 120}ms` }}
-                >
-                  <span className={`grid size-6 place-items-center rounded-lg ${TILE_TONES[i % 2]}`}>
-                    <Check className="size-3.5" strokeWidth={2.4} aria-hidden />
-                  </span>
-                  {chip}
-                </li>
-              ))}
-            </ul>
           </div>
 
           {/* مدار کارت‌ها */}
