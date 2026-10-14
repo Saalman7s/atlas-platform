@@ -8,7 +8,7 @@ import { branding } from '@/config/branding'
 
 const QUICK_LINKS = [
   { label: 'امکانات', href: '#features' },
-  { label: 'طرح‌ها', href: '#plans' },
+  { label: 'خرید اشتراک', href: '#plans' },
   { label: 'سوالات', href: '#faq' },
   { label: 'ورود', href: '/login' },
 ]
