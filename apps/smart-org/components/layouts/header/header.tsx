@@ -1,0 +1,153 @@
+// Source: apps/mizban/components/layouts/header/header.tsx (که از apps/etebar و
+// در نهایت از vendor/metronic/.../layout-1 می‌آید).
+//
+// تفاوت‌ها با میزبان، همه عمدی:
+//  ۱) `ActiveEventBadge` ندارد — آن کامپوننت دامنه‌ی میزبان است.
+//  ۲) شیت دوم (mega-menu ی موبایل که breadcrumb را در یک کشو نشان می‌داد) حذف
+//     شد: منوی این اپ سه آیتم تخت است، breadcrumb هم روی موبایل داخل خودِ
+//     هدر رندر می‌شود، پس آن دکمه یک کشوی خالی باز می‌کرد.
+//  ۳) `profileHref`/`settingsHref` را صریحاً `null` می‌دهیم — پیش‌فرض
+//     `HeaderUserMenu` ی `@atlas/ui` به `/dashboard/profile` و
+//     `/dashboard/settings` لینک می‌دهد و هیچ‌کدام در این اپ وجود ندارند؛
+//     بدون این دو، منوی کاربر دو لینک ۴۰۴ داشت.
+//  ۴) برچسب نقش از `WorkspaceRole` ی اسکیمای این اپ می‌آید، و کاربر مدیریت
+//     پلتفرم (که عضو هیچ محیط کاری نیست) برچسب خودش را می‌گیرد.
+'use client'
+
+import { useMemo, useState } from 'react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { Menu } from 'lucide-react'
+import { signOut } from 'next-auth/react'
+import {
+  Button,
+  Container,
+  HeaderBreadcrumb,
+  HeaderUserMenu,
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetHeader,
+  SheetTrigger,
+  useIsMobile,
+} from '@atlas/ui'
+import { SidebarMenu } from '../sidebar/sidebar-menu'
+import { sidebarMenu, type MenuItem } from '@/config/menu'
+import { branding } from '@/config/branding'
+import { useCurrentUser } from '@/hooks/use-current-user'
+import { useMenu } from '@/hooks/use-menu'
+import { useScrollPosition } from '@/hooks/use-scroll-position'
+import { cn } from '@/lib/utils'
+
+/** `WorkspaceRole` ی `packages/core/database/prisma/smart-org/schema.prisma` */
+const ROLE_LABELS: Record<string, string> = {
+  OWNER: 'مالک',
+  ADMIN: 'مدیر محیط کاری',
+  MANAGER: 'مدیر واحد',
+  MEMBER: 'کارمند',
+  VIEWER: 'فقط خواندن',
+}
+
+const PLATFORM_ROLE_LABELS: Record<string, string> = {
+  SUPER_ADMIN: 'مدیر ارشد پلتفرم',
+  ADMIN: 'مدیر پلتفرم',
+  SUPPORT: 'پشتیبانی پلتفرم',
+}
+
+export function Header() {
+  const [isSidebarSheetOpen, setIsSidebarSheetOpen] = useState(false)
+  const pathname = usePathname()
+  const mobileMode = useIsMobile()
+  const scrollPosition = useScrollPosition()
+  const headerSticky = scrollPosition > 0
+  const { getBreadcrumb } = useMenu(pathname)
+  const { user } = useCurrentUser()
+
+  // بستن کشو هنگام رفتن به مسیر دیگر — بدون useEffect (الگوی میزبان).
+  const [prevPathname, setPrevPathname] = useState(pathname)
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname)
+    setIsSidebarSheetOpen(false)
+  }
+
+  const breadcrumbItems = useMemo(
+    () => getBreadcrumb(sidebarMenu) as MenuItem[],
+    [getBreadcrumb],
+  )
+
+  const roleLabel = user?.isPlatformAdmin
+    ? (PLATFORM_ROLE_LABELS[user?.platformRole ?? ''] ?? 'مدیر پلتفرم')
+    : (ROLE_LABELS[user?.role ?? ''] ?? user?.role ?? null)
+
+  return (
+    <header
+      className={cn(
+        'header fixed top-0 z-10 start-0 flex items-stretch shrink-0 border-b border-transparent bg-background end-0 pe-[var(--removed-body-scroll-bar-size,0px)]',
+        headerSticky && 'border-b border-border',
+      )}
+    >
+      <Container className="flex justify-between items-stretch lg:gap-4">
+        {/* موبایل: نام برند + دکمه‌ی کشوی منو — سمت راست (start) در RTL */}
+        <div className="flex lg:hidden items-center gap-2.5 order-first">
+          <Link href="/dashboard" className="shrink-0 font-bold text-foreground">
+            {branding.shortName}
+          </Link>
+          {mobileMode && (
+            <Sheet open={isSidebarSheetOpen} onOpenChange={setIsSidebarSheetOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" mode="icon" aria-label="منو">
+                  <Menu className="text-muted-foreground/70" />
+                </Button>
+              </SheetTrigger>
+              {/* `side="right"` درست است و نه `start`: سایدبار دمو۱ در RTL سمت
+                  راست است و کشو باید از همان لبه بیاید. */}
+              <SheetContent className="p-0 gap-0 w-[275px]" side="right" close={false}>
+                <SheetHeader className="p-0 space-y-0" />
+                <SheetBody className="p-0 overflow-y-auto">
+                  <SidebarMenuDrawerHeader />
+                  <SidebarMenu />
+                </SheetBody>
+              </SheetContent>
+            </Sheet>
+          )}
+        </div>
+
+        {/* دسکتاپ: breadcrumb — سمت راست (start) */}
+        <div className="hidden lg:flex items-center order-first">
+          <HeaderBreadcrumb items={breadcrumbItems} />
+        </div>
+
+        {/* کنش‌ها — سمت چپ (end) */}
+        <div className="flex items-center gap-3 me-auto lg:me-0 lg:ms-auto">
+          {/* TODO: HeaderOrganizationSwitcher — سوییچ محیط کاری وقتی کاربر چند
+              Membership داشت؛ lib/auth.ts فعلاً فقط اولین عضویت را در سشن
+              می‌گذارد (take: 1). */}
+          {/* TODO: NotificationBell — مدل Notification در اسکیما هست ولی API و
+              صفحه‌اش هنوز نه. */}
+          <HeaderUserMenu
+            user={{
+              name: user?.name,
+              subtitle: user?.mobile,
+              roleLabel,
+            }}
+            profileHref={null}
+            settingsHref={null}
+            onSignOut={() => signOut({ callbackUrl: '/login' })}
+          />
+        </div>
+      </Container>
+    </header>
+  )
+}
+
+/** سرِ کشوی موبایل — همان نام برندی که روی دسکتاپ در سایدبار است. */
+function SidebarMenuDrawerHeader() {
+  return (
+    <div className="flex items-center gap-2.5 border-b border-border px-5 py-4">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
+        {branding.shortName.trim().charAt(0)}
+      </span>
+      <span className="text-sm font-bold text-foreground">{branding.shortName}</span>
+    </div>
+  )
+}
