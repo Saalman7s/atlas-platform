@@ -19,7 +19,7 @@ export function CtaSection() {
             آماده‌اید دفتر وکالتتان را ساده‌تر اداره کنید؟
           </h2>
           <p className="mx-auto mb-10 max-w-xl text-lg leading-relaxed text-[var(--lk-paper)]/75">
-            برای مشاوره‌ی رایگان انتخاب طرح یا شروع همکاری، با ما تماس بگیرید.
+            برای مشاوره‌ی رایگان انتخاب اشتراک یا شروع همکاری، با ما تماس بگیرید.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4">
             <a
