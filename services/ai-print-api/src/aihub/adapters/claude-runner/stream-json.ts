@@ -2,9 +2,10 @@ import { AiHubEvent } from '../contract';
 
 /**
  * Maps one parsed line of `services/claude-runner`'s NDJSON stdout (the
- * `claude --output-format stream-json --verbose` protocol, card ۶/۱۴) to
- * zero or more `AiHubEvent`s — card ۷'s explicit rule: map onto the
- * EXISTING union (`contract.ts`), never invent a parallel event vocabulary.
+ * `claude --output-format stream-json --verbose --include-partial-messages`
+ * protocol, card ۶/۱۴/۱۸) to zero or more `AiHubEvent`s — card ۷'s explicit
+ * rule: map onto the EXISTING union (`contract.ts`), never invent a
+ * parallel event vocabulary.
  *
  * Pure and side-effect-free, so it is testable without a running runner —
  * built and checked against `services/claude-runner/__checks__/fake-claude.sh`'s
@@ -14,6 +15,15 @@ import { AiHubEvent } from '../contract';
  * is the first adapter in the pack that ever populates `tool_event` for
  * real (the fake adapter never does).
  *
+ * 🔴 Card ۱۸ ("live output is the acceptance, not a nicety"): with
+ * `--include-partial-messages` always on, the CLI ALSO emits `stream_event`
+ * lines — the raw Anthropic Messages-API stream — as text is generated,
+ * well before the whole-message `assistant` line arrives. Those map to
+ * `text_delta` too (`mapStreamEvent` below); the whole-message line's own
+ * text content blocks are then deliberately SKIPPED (not re-sent) so the
+ * client never sees the same answer twice.
+ *
+
  * Forward-compatible by construction: an unrecognised top-level `type` (a
  * future CLI version adding one) or an unrecognised content-block `type`
  * yields nothing rather than throwing — a stream must never crash on a
@@ -25,19 +35,65 @@ export function mapRunnerLine(line: unknown): AiHubEvent[] {
 
   switch (obj['type']) {
     case 'assistant':
+      // 🔴 Card ۱۸: `server.js` now always passes `--include-partial-
+      // messages`, so every text content block in THIS line was already
+      // forwarded, chunk by chunk, as one or more `text_delta`s via the
+      // `stream_event`/`content_block_delta` lines that preceded it (see
+      // `mapStreamEvent` below) — forwarding the SAME text again from this
+      // whole-message line would double it on the client. `tool_use`
+      // blocks are not pre-streamed by any `stream_event` this CLI emits
+      // (only text content streams), so they are still mapped here,
+      // unchanged — card's explicit rule: "tool use stays a tool_event".
+      return mapMessageContent(obj, { skipTextBlocks: true });
     case 'user':
-      return mapMessageContent(obj);
+      // Tool-result echoes only (never model-generated text that could
+      // have been pre-streamed) — mapped in full, same as before card ۱۸.
+      return mapMessageContent(obj, { skipTextBlocks: false });
+    case 'stream_event':
+      return mapStreamEvent(obj);
     case 'result':
       return mapResult(obj);
     default:
-      // `system`/`init` (session bootstrap) and anything else this binary
-      // might add later are informational only — no `AiHubEvent` carries
-      // them.
+      // `system`/`init` (session bootstrap), `rate_limit_event`, and
+      // anything else this binary might add later are informational only
+      // — no `AiHubEvent` carries them.
       return [];
   }
 }
 
-function mapMessageContent(obj: Record<string, unknown>): AiHubEvent[] {
+/**
+ * `--include-partial-messages`'s own lines (card ۱۸) — the raw Anthropic
+ * Messages-API streaming protocol, one level down inside `event`. Verified
+ * against a real `claude -p ... --include-partial-messages` run (not
+ * assumed from the public API docs): `message_start` /
+ * `content_block_start` / `content_block_stop` / `message_delta` /
+ * `message_stop` all arrive too, every one of them irrelevant here (no
+ * `AiHubEvent` needs "a content block started") — only `content_block_
+ * delta` with a `text_delta` sub-type carries anything this contract
+ * forwards. `input_json_delta` (a streaming tool-call argument, should a
+ * future CLI version ever emit one here) is deliberately NOT mapped to
+ * `tool_event`: card ۷'s `tool_event` carries a COMPLETE `input`, built
+ * once from the whole-message `assistant` line's `tool_use` block, and a
+ * stream of partial-JSON fragments would not fit that shape — forwarding
+ * it as a confusing partial `tool_event` would be worse than the
+ * forward-compatible "yield nothing" every other unrecognised shape here
+ * gets.
+ */
+function mapStreamEvent(obj: Record<string, unknown>): AiHubEvent[] {
+  const event = obj['event'];
+  if (!event || typeof event !== 'object') return [];
+  const e = event as Record<string, unknown>;
+  if (e['type'] !== 'content_block_delta') return [];
+  const delta = e['delta'];
+  if (!delta || typeof delta !== 'object') return [];
+  const d = delta as Record<string, unknown>;
+  if (d['type'] === 'text_delta' && typeof d['text'] === 'string' && d['text'].length > 0) {
+    return [{ type: 'text_delta', text: d['text'] }];
+  }
+  return [];
+}
+
+function mapMessageContent(obj: Record<string, unknown>, opts: { skipTextBlocks: boolean }): AiHubEvent[] {
   const message = obj['message'];
   if (!message || typeof message !== 'object') return [];
   const content = (message as Record<string, unknown>)['content'];
@@ -49,6 +105,7 @@ function mapMessageContent(obj: Record<string, unknown>): AiHubEvent[] {
     const b = block as Record<string, unknown>;
     switch (b['type']) {
       case 'text':
+        if (opts.skipTextBlocks) break; // already sent via stream_event partials — see caller
         if (typeof b['text'] === 'string' && b['text'].length > 0) {
           events.push({ type: 'text_delta', text: b['text'] });
         }

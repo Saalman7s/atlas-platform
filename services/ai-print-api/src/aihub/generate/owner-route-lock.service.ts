@@ -42,15 +42,61 @@ import { PrismaService } from '../../prisma/prisma.service';
  */
 export type OwnerRouteLockResult<T> = { acquired: true; result: T } | { acquired: false };
 
+/**
+ * The station id a route-۱ request names when it names none (card ۱۸) —
+ * both `chat.service.ts`/`generate.service.ts` (choosing the lock scope)
+ * and `claude-runner.adapter.ts` (choosing which runner URL) need the exact
+ * same literal, so it lives here rather than in the adapter module — the
+ * one file every CLAUDE_CODE_OWNER-aware piece of this directory already
+ * imports, keeping `chat.service.ts`/`generate.service.ts` free of any
+ * import from `adapters/claude-runner/**`.
+ */
+export const DEFAULT_STATION_ID = 'default';
+
+/**
+ * Duck-typed capability some `AiHubAdapter` implementations expose: a
+ * finite, named set of upstream endpoints the request's `model` field may
+ * select between (route ۱'s two Claude Code stations, card ۱۸). Deliberately
+ * NOT part of `contract.ts`'s `AiHubAdapter` interface — most adapters
+ * (`fake`, and route ۲/۳'s future `anthropic`/`ollama`) have no such
+ * concept, and adding an always-present method there for one adapter would
+ * make every other one implement a no-op. `chat.service.ts`/
+ * `generate.service.ts` check for this capability structurally instead of
+ * importing the claude-runner adapter module directly, so those two files
+ * stay provider-agnostic — exactly like every other branch in them that
+ * special-cases `AiRoute.CLAUDE_CODE_OWNER` without naming an adapter class.
+ */
+export interface StationAwareAdapter {
+  isKnownStation(station: string): boolean;
+}
+
+export function isStationAwareAdapter(adapter: object): adapter is StationAwareAdapter {
+  return typeof (adapter as { isKnownStation?: unknown }).isKnownStation === 'function';
+}
+
 @Injectable()
 export class OwnerRouteLockService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async runExclusive<T>(task: () => Promise<T>): Promise<OwnerRouteLockResult<T>> {
+  /**
+   * 🔴 Card ۱۸: concurrency ۱ PER STATION, not global — `station` is part
+   * of the advisory lock's key, so a call to `redman` is never refused
+   * because `saeed` happens to be busy (and vice versa). `station` is
+   * REQUIRED, not optional-with-a-default-inside-this-method: every call
+   * site must say which scope it means, same spirit as the two required
+   * env-var checks in `server.js` — a caller that forgets to pass one is a
+   * bug to catch at the call site, not something this method should paper
+   * over. The one-station setup (card ۷) passes
+   * `DEFAULT_STATION_ID`/`'default'` explicitly and gets the exact same
+   * global-lock behaviour it always had, just now under a key with a
+   * suffix.
+   */
+  async runExclusive<T>(station: string, task: () => Promise<T>): Promise<OwnerRouteLockResult<T>> {
+    const lockKey = `ai_hub_owner_route_v1:${station}`;
     return this.prisma.$transaction(
       async (tx) => {
         const rows = await tx.$queryRaw<{ locked: boolean }[]>(
-          Prisma.sql`SELECT pg_try_advisory_xact_lock(hashtext('ai_hub_owner_route_v1')) AS locked`,
+          Prisma.sql`SELECT pg_try_advisory_xact_lock(hashtext(${lockKey})) AS locked`,
         );
         if (!rows[0]?.locked) {
           return { acquired: false as const };

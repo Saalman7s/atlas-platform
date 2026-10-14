@@ -60,4 +60,11 @@ export class GenerateDto {
   @IsOptional()
   @IsBoolean()
   estimateOnly?: boolean;
+
+  /** Same overload as `ChatDto.model` (card ۱۸) — see that field's doc
+   * comment. For `CLAUDE_CODE_OWNER` this is the station id; every other
+   * route ignores it. */
+  @IsOptional()
+  @IsString()
+  model?: string;
 }

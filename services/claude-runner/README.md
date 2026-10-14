@@ -22,6 +22,7 @@ that session: the four env vars, the port, and the decisions it still has to mak
 | `CLAUDE_RUNNER_TOKEN` | yes, no default | — | Shared secret. The gateway (and only the gateway) sends `Authorization: Bearer <token>`; compared with `crypto.timingSafeEqual`. No token or a wrong one → `401` with no body detail. There is no other auth mode and no user identity in this service — the "route 1 is Saeed-only" rule lives in the gateway (pack card 3), which checks the caller's `subjectRef` against `AI_HUB_OWNER_SUBJECT`. |
 | `CLAUDE_RUNNER_HOST` | no | `127.0.0.1` | Bind address. **The safe default is deliberate** — route 1 is dev-LXC-only by design (plan §۱, layer ۳ of three: "the runner only listens on the office LAN/WireGuard"). Widening this to the office LAN/WireGuard is the deploying session's decision, not this card's. |
 | `CLAUDE_RUNNER_PORT` | no | `4030` | Not in the original spec (which only names the port, not an env var for it) — added so a second, test-only instance can bind elsewhere (e.g. `4031`) without moving the documented default. Verified free on this machine as of 1405/07/18: not in `docker-compose.dev.yml`, nothing listening, no mention in the repo. |
+| `CLAUDE_CONFIG_DIR` | **yes (card 18)** | — | Which Claude Code account this instance's spawned `claude` logs in as. Required and refused-at-startup like `CLAUDE_RUNNER_BIN`/`TOKEN` above — see `server.js`'s own comment for why this must never be left to shell inheritance. Two stations exist on this LXC: `saeed` → `/home/saeed/.claude` (port `4030`), `redman` → `/home/saeed/.claude-redman` (port `4031`) — both CLI config dirs (NOT the Desktop data dirs `aatilis_ops/tools/claude-station/stations.json` lists). `scripts/start-stations.sh` starts both. |
 
 `cwd`, the tool allow-list and `--permission-mode` are **not** env vars — they come
 from `config.js` in this directory, with a deliberately minimal default (this
@@ -51,9 +52,25 @@ change.
 
 ```bash
 cd services/claude-runner
-CLAUDE_RUNNER_TOKEN=t-dev CLAUDE_RUNNER_BIN="$PWD/__checks__/fake-claude.sh" node server.js
+CLAUDE_RUNNER_TOKEN=t-dev CLAUDE_CONFIG_DIR=/tmp/claude-runner-plumbing-test \
+  CLAUDE_RUNNER_BIN="$PWD/__checks__/fake-claude.sh" node server.js
 ```
 
 See `__checks__/fake-claude.sh` for the stub used in every test case except the
 one that must hit the real binary (it spends shared subscription quota — see the
-file header in `server.js`).
+file header in `server.js`). `CLAUDE_CONFIG_DIR` is required (card 18) even for
+the stub, which never reads it — any value, including a directory that doesn't
+exist, satisfies the startup check.
+
+## Running both real stations (card 18)
+
+```bash
+services/claude-runner/scripts/start-stations.sh
+```
+
+Starts two instances in the background: `saeed` on `4030` (`CLAUDE_CONFIG_DIR=
+/home/saeed/.claude`) and `redman` on `4031` (`CLAUDE_CONFIG_DIR=/home/saeed/
+.claude-redman`), both against the real `CLAUDE_RUNNER_BIN`. Refuses to start an
+instance whose port is already bound (does not kill/replace it). Logs go to
+`services/claude-runner/.runtime/<station>.log`; PIDs to `.runtime/<station>.pid`.
+Stop with `kill "$(cat services/claude-runner/.runtime/<station>.pid)"`.

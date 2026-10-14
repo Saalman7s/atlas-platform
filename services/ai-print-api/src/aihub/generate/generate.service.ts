@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { AiRoute, UsageRecord } from '@prisma/ai-print-client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MeteringService } from '../../metering/metering.service';
@@ -18,7 +18,7 @@ import {
   serializeOwnerDailyCap,
   serializeRialQuota,
 } from './generate-response.util';
-import { OwnerRouteLockService } from './owner-route-lock.service';
+import { DEFAULT_STATION_ID, isStationAwareAdapter, OwnerRouteLockService } from './owner-route-lock.service';
 
 export interface GenerateContext {
   tenant: AuthTenant;
@@ -65,7 +65,10 @@ export class GenerateService {
     const resolved = await this.routeResolver.resolveRoute({ tenantId: tenant.id, subjectRef });
     const route = resolved.route;
     const provider = ROUTE_DEFAULT_PROVIDER[route];
-    const model = resolved.model ?? ROUTE_DEFAULT_MODEL[route];
+    // 🔴 Card ۱۸: same station overload as `ChatDto.model` — see that
+    // field's doc comment on `chat/dto/chat.dto.ts`.
+    const model =
+      route === AiRoute.CLAUDE_CODE_OWNER && body.model ? body.model : (resolved.model ?? ROUTE_DEFAULT_MODEL[route]);
     const unit = body.unit ?? null;
     const modelTier = body.modelTier ?? 'standard';
 
@@ -262,13 +265,25 @@ export class GenerateService {
       throw new ProviderErrorException({ message: `no ai-hub adapter registered for route ${route}`, requestId });
     }
 
+    // 🔴 Card ۱۸: unknown station ⇒ typed 400 before any lock/provider call
+    // — same guard as `chat.service.ts`, see its doc comment.
+    const station = route === AiRoute.CLAUDE_CODE_OWNER ? (model || DEFAULT_STATION_ID) : null;
+    if (station && isStationAwareAdapter(adapter) && !adapter.isKnownStation(station)) {
+      throw new HttpException(
+        { error: 'unknown_station', message: `unknown Claude Code station "${station}"`, requestId },
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
     const startedAt = Date.now();
     let result: AiHubGenerateResult;
     try {
       if (route === AiRoute.CLAUDE_CODE_OWNER) {
         // 🔴 Concurrency ۱, held for the full duration of this call —
-        // card ۴'s own requirement, handed over from card ۳.
-        const outcome = await this.ownerLock.runExclusive(() => adapter.generate(adapterRequest));
+        // card ۴'s own requirement, handed over from card ۳. Per-station
+        // scope (card ۱۸): `station` is non-null whenever route is
+        // CLAUDE_CODE_OWNER (computed above), so the `!` is safe.
+        const outcome = await this.ownerLock.runExclusive(station!, () => adapter.generate(adapterRequest));
         if (!outcome.acquired) {
           await this.metering.recordFailure({
             tenantId: tenant.id,

@@ -45,7 +45,7 @@ async function main(): Promise<void> {
   //     is refused immediately, never blocking on the first ─────────────
   {
     const order: string[] = [];
-    const callA = lock.runExclusive(async () => {
+    const callA = lock.runExclusive('saeed-test-station', async () => {
       order.push('a-start');
       await sleep(800);
       order.push('a-end');
@@ -55,7 +55,7 @@ async function main(): Promise<void> {
     // still well inside its 800ms hold.
     await sleep(100);
     const startB = Date.now();
-    const callB = lock.runExclusive(async () => {
+    const callB = lock.runExclusive('saeed-test-station', async () => {
       order.push('b-ran'); // must NEVER happen while A holds the lock
       return 'b';
     });
@@ -95,8 +95,53 @@ async function main(): Promise<void> {
 
   // ── case (b) — after A releases, a THIRD call can acquire the lock ────
   {
-    const result = await lock.runExclusive(async () => 'c');
+    const result = await lock.runExclusive('saeed-test-station', async () => 'c');
     report('(b) lock is free again after A released it', result.acquired === true && result.result === 'c');
+  }
+
+  // ── case (c) — card ۱۸: two DIFFERENT stations never block each other ──
+  // Same shape as case (a) (one holds the lock for 800ms, the other starts
+  // 100ms in) but with two distinct station keys — both must ACQUIRE and
+  // both must actually run concurrently (neither waits for the other),
+  // proving the station id is really part of the lock key and not just a
+  // parameter that happens to be ignored.
+  {
+    const order: string[] = [];
+    const callSaeed = lock.runExclusive('saeed', async () => {
+      order.push('saeed-start');
+      await sleep(500);
+      order.push('saeed-end');
+      return 'saeed';
+    });
+    await sleep(100);
+    const startRedman = Date.now();
+    const callRedman = lock.runExclusive('redman', async () => {
+      order.push('redman-ran-concurrently');
+      return 'redman';
+    });
+    let redmanElapsedMs = -1;
+    const redmanTimed = callRedman.then((r) => {
+      redmanElapsedMs = Date.now() - startRedman;
+      return r;
+    });
+
+    const [resultSaeed, resultRedman] = await Promise.all([callSaeed, redmanTimed]);
+
+    report(
+      '(c) both stations acquire — neither refused the other',
+      resultSaeed.acquired === true && resultRedman.acquired === true,
+      `resultSaeed=${JSON.stringify(resultSaeed)} resultRedman=${JSON.stringify(resultRedman)}`,
+    );
+    report(
+      "(c) redman's call ran WHILE saeed's was still holding its lock, not after",
+      order.indexOf('redman-ran-concurrently') !== -1 && order.indexOf('redman-ran-concurrently') < order.indexOf('saeed-end'),
+      `order=${JSON.stringify(order)}`,
+    );
+    report(
+      "(c) redman's call returned almost immediately — never blocked behind saeed's",
+      redmanElapsedMs < 400,
+      `redmanElapsedMs=${redmanElapsedMs}`,
+    );
   }
 
   await prisma.$disconnect();

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Socket } from 'node:net';
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Observable, ReplaySubject } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { MessageEvent } from '@nestjs/common';
@@ -27,7 +27,7 @@ import {
   serializeOwnerDailyCap,
   serializeRialQuota,
 } from '../generate/generate-response.util';
-import { OwnerRouteLockService } from '../generate/owner-route-lock.service';
+import { DEFAULT_STATION_ID, isStationAwareAdapter, OwnerRouteLockService } from '../generate/owner-route-lock.service';
 
 export interface ChatContext {
   tenant: AuthTenant;
@@ -107,7 +107,12 @@ export class ChatService {
     const resolved = await this.routeResolver.resolveRoute({ tenantId: tenant.id, subjectRef });
     const route = resolved.route;
     const provider = ROUTE_DEFAULT_PROVIDER[route];
-    const model = resolved.model ?? ROUTE_DEFAULT_MODEL[route];
+    // 🔴 Card ۱۸: for route ۱, `body.model` carries the STATION id the app
+    // chose at conversation creation (`ChatConversation.model` — see
+    // `ChatDto.model`'s doc comment). Every other route is unaffected —
+    // `resolved.model`/`ROUTE_DEFAULT_MODEL` exactly as before.
+    const model =
+      route === AiRoute.CLAUDE_CODE_OWNER && body.model ? body.model : (resolved.model ?? ROUTE_DEFAULT_MODEL[route]);
     const unit = body.unit ?? null;
     const modelTier = body.modelTier ?? 'standard';
     const feature = body.feature;
@@ -186,10 +191,22 @@ export class ChatService {
       throw new ProviderErrorException({ message: `no ai-hub adapter registered for route ${route}`, requestId });
     }
 
+    // 🔴 Card ۱۸: unknown station ⇒ a typed 400, BEFORE any lock/stream —
+    // never a silent fallback to some other runner/account. Structural
+    // check (`isStationAwareAdapter`), not an import of the claude-runner
+    // adapter module — see that function's doc comment.
+    const station = route === AiRoute.CLAUDE_CODE_OWNER ? (body.model || DEFAULT_STATION_ID) : null;
+    if (station && isStationAwareAdapter(adapter) && !adapter.isKnownStation(station)) {
+      throw new HttpException(
+        { error: 'unknown_station', message: `unknown Claude Code station "${station}"`, requestId },
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
     const meterArgs = { tenantId: tenant.id, subjectRef, route, feature, unit, provider, model, modelTier, idempotencyKey };
 
     if (route === AiRoute.CLAUDE_CODE_OWNER) {
-      return this.streamOwnerRoute({ adapter, adapterRequest, requestId, meterArgs, socket });
+      return this.streamOwnerRoute({ adapter, adapterRequest, requestId, meterArgs, socket, station: station! });
     }
 
     return this.streamUnlockedRoute({ adapter, adapterRequest, route, requestId, meterArgs, socket });
@@ -222,8 +239,11 @@ export class ChatService {
     requestId: string;
     meterArgs: MeterArgs;
     socket: Socket;
+    /** Card ۱۸: lock scope — `DEFAULT_STATION_ID` for the one-station setup,
+     * the app's chosen station otherwise. Already validated by the caller. */
+    station: string;
   }): Promise<Observable<MessageEvent>> {
-    const { adapter, adapterRequest, requestId, meterArgs, socket } = args;
+    const { adapter, adapterRequest, requestId, meterArgs, socket, station } = args;
 
     const subject = new ReplaySubject<AiHubEvent>();
     const abortController = new AbortController();
@@ -239,7 +259,7 @@ export class ChatService {
     // the billing write is covered by the same concurrency-۱ guarantee as
     // the provider call itself, not a separate fire-and-forget step after
     // the lock already released.
-    const lockResultPromise = this.ownerLock.runExclusive(async () => {
+    const lockResultPromise = this.ownerLock.runExclusive(station, async () => {
       signalAcquired();
       return this.consumeStream({ adapter, adapterRequest, signal: abortController.signal, subject, requestId, meterArgs });
     });
