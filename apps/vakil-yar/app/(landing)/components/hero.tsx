@@ -54,13 +54,13 @@ export function HeroSection() {
             <div className={`${ENTER} delay-300 flex flex-wrap items-center gap-x-5 gap-y-4`}>
               <a
                 href="#features"
-                className={`rounded-2xl bg-[var(--lk-ink)] px-7 py-3.5 text-lg font-bold text-[var(--lk-paper)] transition-opacity hover:opacity-85 ${CARD_SHADOW}`}
+                className={`rounded-2xl bg-[var(--lk-cream)] px-7 py-3.5 text-lg font-bold text-[var(--lk-navy)] transition-opacity hover:opacity-85 ${CARD_SHADOW}`}
               >
                 مشاهده‌ی امکانات
               </a>
               <Link
                 href="/login"
-                className={`rounded-2xl px-6 py-3.5 text-lg font-bold transition-opacity ${HERO_NIGHT ? 'bg-[var(--lk-navy)] text-[var(--lk-cream)] ring-1 ring-inset ring-[var(--lk-edge)]' : 'bg-[var(--lk-cream)] text-[var(--lk-navy)]'} hover:opacity-85 ${CARD_SHADOW}`}
+                className={`rounded-2xl px-6 py-3.5 text-lg font-bold transition-opacity ${HERO_NIGHT ? 'bg-[var(--lk-navy)] text-[var(--lk-ink)] ring-1 ring-inset ring-[var(--lk-edge)]' : 'bg-[var(--lk-cream)] text-[var(--lk-navy)]'} hover:opacity-85 ${CARD_SHADOW}`}
               >
                 ورود به حساب
               </Link>
