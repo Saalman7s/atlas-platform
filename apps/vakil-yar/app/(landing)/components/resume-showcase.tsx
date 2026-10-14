@@ -1,71 +1,115 @@
-// رزومه‌ی عمومی — بند ۵ ردیف ۵ سند: «یک نمونه‌ی واقعی /vakil/[slug] نشان بده».
-// Server Component با کوئری مستقیم به دیتابیس (همان الگوی app/sitemap.ts) — اگر پروفایل
-// PUBLISHED واقعی در دیتابیس دفتر seed‌شده باشد لینکش داده می‌شود؛ در seed فعلی
-// (packages/core/database/prisma/vakil-yar/seed.ts) هیچ LawyerProfile ساخته نشده، پس این
-// حالت روی محیط‌های تازه به کارت نمایشی بدون لینک برمی‌گردد — به‌جای حدس‌زدن یک
-// slug ساختگی که ۴۰۴ می‌دهد (خارج از مالکیت این نشست است که seed لینک اضافه کند).
+// بخش رزومه‌ها — به سبک هیروی clickup.com («One Workspace built to think and work»): تیتر بزرگ و
+// زیرش یک پنجره‌ی پنل. خواسته‌ی سعید ۱۴۰۵/۰۷/۲۲: راستِ پنجره فید پیام‌های «آخرین ساخت و
+// به‌روزرسانی رزومه‌ها» که بالا می‌روند، چپش اسلایدر رزومه‌ها به سبک پنل. کارت ثابت قبلی در
+// _archive/resume-showcase-card.tsx است. داده (و قاعده‌ی «نمونه‌ی نمایشی») در resume-showcase-data.ts.
 import Link from 'next/link'
-import { ExternalLink } from 'lucide-react'
-import { db } from '@/lib/db'
+import { CalendarDays, FolderOpen, Home, IdCard, MessageSquare, Scale, Search } from 'lucide-react'
+import { branding } from '@/config/branding'
+import { loadResumeShowcase } from './resume-showcase-data'
+import { ResumeFeed } from './resume-feed'
+import { ResumeSlider } from './resume-slider'
+
+// نوار کناری تیره‌ی پنجره — مثل ستون آیکون‌های ClickUp؛ «رزومه» فعال است
+const RAIL = [
+  { icon: Home, label: 'خانه' },
+  { icon: FolderOpen, label: 'پرونده‌ها' },
+  { icon: CalendarDays, label: 'تقویم' },
+  { icon: IdCard, label: 'رزومه', active: true },
+  { icon: MessageSquare, label: 'پیام‌ها' },
+]
 
 export async function ResumeShowcaseSection() {
-  const profile = await db.lawyerProfile
-    .findFirst({
-      where: { status: 'PUBLISHED' },
-      orderBy: { publishedAt: 'desc' },
-      select: { slug: true, city: true, user: { select: { fullName: true } } },
-    })
-    .catch(() => null)
+  const { cards, events, sample } = await loadResumeShowcase()
+  const realSlug = sample ? null : cards[0]?.slug
 
   return (
     <section className="bg-[var(--lk-paper-alt)] py-20 md:py-28">
       <div className="container mx-auto max-w-6xl px-4">
-        <div className="grid items-center gap-10 md:grid-cols-2">
-          <div className="text-right">
-            <h2 className="mb-5 text-3xl font-extrabold leading-[1.3] text-[var(--lk-ink)] md:text-5xl">
-              پروفایل حرفه‌ای‌تان را <span className="text-[var(--lk-ink-muted)]/80">در گوگل دیده شوید</span>
-            </h2>
-            <p className="mb-7 text-lg leading-relaxed text-[var(--lk-ink-muted)]">
-              هر وکیل یک صفحه‌ی عمومی رزومه دارد — سوابق، تخصص‌ها و راه ارتباطی، آماده برای
-              جست‌وجوی موکلین آینده.
-            </p>
-            {profile ? (
+        <div className="max-w-3xl text-right">
+          <span className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--lk-line)] bg-[var(--lk-paper)] px-3 py-1 text-sm font-medium text-[var(--lk-ink)]">
+            <IdCard className="size-4 text-[var(--lk-accent)]" />
+            رزومه‌ی عمومی وکلا
+          </span>
+          <h2 className="text-4xl font-extrabold leading-[1.25] text-[var(--lk-ink)] md:text-6xl">
+            پروفایل حرفه‌ای‌تان را
+            <br />
+            <span className="text-[var(--lk-ink-muted)]/80">در گوگل دیده شوید</span>
+          </h2>
+          <p className="mt-5 text-lg leading-relaxed text-[var(--lk-ink-muted)] md:text-xl">
+            هر وکیل یک صفحه‌ی عمومی رزومه دارد — سوابق، تخصص‌ها، مقاله‌ها و راه ارتباطی، آماده برای
+            جست‌وجوی موکلین آینده.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-4">
+            <Link
+              href="/login"
+              className="rounded-xl bg-[var(--lk-ink)] px-6 py-3.5 text-lg font-bold text-[var(--lk-paper)] transition-opacity hover:opacity-85"
+            >
+              رزومه‌ات را بساز
+            </Link>
+            {realSlug ? (
               <Link
-                href={`/vakil/${encodeURIComponent(profile.slug)}`}
+                href={`/vakil/${encodeURIComponent(realSlug)}`}
                 target="_blank"
-                className="inline-flex items-center gap-2 rounded-xl bg-[var(--lk-ink)] px-6 py-3 font-bold text-[var(--lk-paper)] transition-opacity hover:opacity-85"
+                className="text-sm font-bold text-[var(--lk-ink)] underline-offset-4 hover:underline"
               >
                 مشاهده‌ی یک نمونه‌ی واقعی
-                <ExternalLink className="size-4" />
               </Link>
             ) : (
-              <p className="text-sm text-[var(--lk-ink-muted)]">نمونه‌ای در حال حاضر منتشر نشده است.</p>
+              <span className="text-xs leading-5 text-[var(--lk-ink-muted)]">
+                بعد از تأیید مدیر سامانه
+                <br />
+                منتشر و ایندکس می‌شود.
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* پنجره‌ی پنل */}
+        <div className="mt-14 rounded-2xl border border-[var(--lk-line)] bg-[var(--lk-paper)] p-2 shadow-[0_24px_48px_-24px_rgb(10_22_40/0.18)]">
+          {/* نوار بالا */}
+          <div aria-hidden className="flex items-center justify-between gap-3 px-1 pb-2">
+            <span className="flex items-center gap-2 rounded-lg bg-[var(--lk-ink)]/[0.05] px-2.5 py-1.5 text-sm font-bold text-[var(--lk-ink)]">
+              <span className="flex size-5 items-center justify-center rounded-md bg-[var(--lk-ink)] text-[var(--lk-gold)]">
+                <Scale className="size-3" />
+              </span>
+              {branding.shortName}
+            </span>
+            <span className="hidden w-full max-w-sm items-center gap-2 rounded-lg border border-[var(--lk-line)] px-3 py-1.5 text-sm text-[var(--lk-ink-muted)] sm:flex">
+              <Search className="size-4" />
+              جست‌وجو در رزومه‌ها…
+            </span>
+            {sample ? (
+              <span className="rounded-full bg-[var(--lk-gold)]/20 px-2.5 py-1 text-[11px] font-bold text-[var(--lk-accent)]">نمونه‌ی نمایشی</span>
+            ) : (
+              <span className="w-24" />
             )}
           </div>
 
-          <div className="rounded-2xl border border-[var(--lk-line)] bg-[var(--lk-paper)] p-7 shadow-[0_24px_48px_-24px_rgb(10_22_40/0.18)]">
-            <div className="mb-4 flex items-center gap-3">
-              <div className="flex size-14 items-center justify-center rounded-full bg-[var(--lk-gold)]/15 text-lg font-bold text-[var(--lk-accent)]">
-                {(profile?.user.fullName ?? 'و').charAt(0)}
-              </div>
-              <div>
-                <div className="font-bold text-[var(--lk-ink)]">{profile?.user.fullName ?? 'وکیل پایه یک دادگستری'}</div>
-                <div className="text-sm text-[var(--lk-ink-muted)]">{profile?.city ?? 'ایران'}</div>
-              </div>
+          <div className="flex flex-col gap-2 lg:h-[440px] lg:flex-row">
+            {/* ستون آیکون‌ها */}
+            <nav aria-hidden className="hidden w-16 shrink-0 flex-col items-center gap-4 rounded-xl bg-[var(--lk-ink)] py-4 lg:flex">
+              {RAIL.map(({ icon: Icon, label, active }) => (
+                <span key={label} className="flex flex-col items-center gap-1 text-[10px] font-medium text-[var(--lk-paper)]/80">
+                  <span
+                    className={`flex size-8 items-center justify-center rounded-lg ${
+                      active ? 'bg-[var(--lk-gold)] text-[var(--lk-ink)]' : 'text-[var(--lk-paper)]/80'
+                    }`}
+                  >
+                    <Icon className="size-4" />
+                  </span>
+                  {label}
+                </span>
+              ))}
+            </nav>
+
+            {/* فید پیام‌ها — راست */}
+            <div className="h-[400px] rounded-xl border border-[var(--lk-line)] lg:order-none lg:h-auto lg:w-[360px] lg:shrink-0">
+              <ResumeFeed events={events} />
             </div>
-            <div className="space-y-3 text-sm text-[var(--lk-ink-muted)]">
-              <div className="flex justify-between border-b border-[var(--lk-line)] pb-3">
-                <span>تخصص</span>
-                <span className="font-medium text-[var(--lk-ink)]">حقوق قراردادها</span>
-              </div>
-              <div className="flex justify-between border-b border-[var(--lk-line)] pb-3">
-                <span>سابقه</span>
-                <span className="font-medium text-[var(--lk-ink)]">+۸ سال</span>
-              </div>
-              <div className="flex justify-between">
-                <span>نحوه‌ی ارتباط</span>
-                <span className="font-medium text-[var(--lk-ink)]">حضوری / تلفنی</span>
-              </div>
+
+            {/* اسلایدر رزومه‌ها — چپ */}
+            <div className="order-first min-w-0 flex-1 rounded-xl border border-[var(--lk-line)] bg-[var(--lk-paper-alt)]/60 lg:order-none">
+              <ResumeSlider cards={cards} />
             </div>
           </div>
         </div>
