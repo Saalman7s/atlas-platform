@@ -19,6 +19,10 @@ const CARDS = [
   { label: 'پنل‌های کاربری', icon: LayoutDashboard, tone: 'cream', x: -30, y: -19, burst: 0.3, shine: 2.5 },
 ] as const
 
+// جای هر کارت در دسته‌ی جمع‌شده: کارت top جلوی دسته (بالا-راست) و بقیه به ترتیب پشتش
+const TOP_INDEX = CARDS.findIndex((c) => 'top' in c)
+const stackRank = (i: number) => (i === TOP_INDEX ? CARDS.length - 1 : i - (i > TOP_INDEX ? 1 : 0))
+
 export function HeroOrbit() {
   return (
     <div className={styles.stage} role="img" aria-label={`${branding.name}: ${CARDS.map((c) => c.label).join('، ')}`}>
@@ -31,11 +35,11 @@ export function HeroOrbit() {
               {
                 '--x': `${c.x}cqw`,
                 '--y': `${c.y}cqw`,
-                '--sx': `${(i - 2.5) * 0.6}cqw`,
-                '--sy': `${(i - 2.5) * -0.6}cqw`,
+                '--sx': `${(stackRank(i) - 2.5) * 0.6}cqw`,
+                '--sy': `${(stackRank(i) - 2.5) * -0.6}cqw`,
                 '--burst-delay': `${c.burst}s`,
                 '--shine-delay': `${c.shine}s`,
-                zIndex: 'top' in c ? CARDS.length : i,
+                zIndex: stackRank(i),
               } as CSSProperties
             }
           >
