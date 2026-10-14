@@ -1,83 +1,173 @@
 'use client'
 
-// انتخاب مخاطب — بند ۵ ردیف ۳ سند: «کارآموزید، وکیل مستقل، یا سرپرست دفتر؟».
-// طبق spec «بهترین ایده‌ای که از parsivakil گرفته می‌شود» ولی محتوا مال خودمان (سه
-// roleKey واقعی lib/db: TRAINEE/INDEPENDENT/SUPERVISOR). 'use client' برای انتخاب
-// تعاملی کارت (بند ۷ — این بخش صریحاً باید کلاینت باشد).
-// تم روشن (۱۴۰۵/۰۷/۲۲، قواعد docs/vakil-yar/features/landing-redesign.md): زمینه‌ی paper-alt
-// بین هیروی سفید و امکاناتِ سفید، خط ۱px، کارت فعال با جوهر سرمه‌ای — نه طلایی پررنگ.
-import { useState } from 'react'
+// بخش دوم لندینگ — «همه‌ی ماژول‌ها، برای هر نقش» (۱۴۰۵/۰۷/۲۲، خواسته‌ی سعید). جای دو بخش
+// قبلی «انتخاب مخاطب» و «امکانات» را گرفت (هر دو در _archive/). الگو: بخش
+// «All apps, AI Agents, and humans» ی clickup.com — شبکه‌ی خانه‌خانه با خط ۱px، چهار کاشی
+// بزرگ وسط و لبه‌های محو. این‌جا کاشی‌های وسط چهار مخاطب‌اند؛ با انتخاب هر کدام ماژول‌هایش
+// روشن و بقیه کم‌رنگ می‌شوند. داده و قاعده‌ی «به‌زودی» در audience-modules.ts است.
+// لنگر #features همین‌جاست — هیرو، هدر و فوتر به آن لینک دارند.
+import { useState, type CSSProperties } from 'react'
+import { branding } from '@/config/branding'
+import { AUDIENCES, MODULES, isLit, type AudienceKey } from './audience-modules'
 
-type RoleKey = 'TRAINEE' | 'INDEPENDENT' | 'SUPERVISOR'
+const fa = (n: number) => n.toLocaleString('fa-IR')
 
-const ROLES: { key: RoleKey; title: string; summary: string; detail: string }[] = [
-  {
-    key: 'TRAINEE',
-    title: 'کارآموز',
-    summary: 'پرونده‌های ارجاعی، جلسات و چک‌لیست اقدامات را در یک نما ببینید.',
-    detail:
-      'سرپرست شما پرونده و اقدام تعریف می‌کند؛ شما در تقویم جلالی جلسات را می‌بینید و در چک‌لیست تیک می‌زنید — بدون نیاز به دفترچه‌ی جدا.',
-  },
-  {
-    key: 'INDEPENDENT',
-    title: 'وکیل مستقل',
-    summary: 'پرونده، موکل، حساب مالی ساده و رزومه‌ی عمومی — همه زیر یک سقف.',
-    detail:
-      'پرونده و موکلینتان را مدیریت می‌کنید، هزینه/درآمد هر پرونده را ثبت می‌کنید و با یک پروفایل عمومی در گوگل دیده می‌شوید.',
-  },
-  {
-    key: 'SUPERVISOR',
-    title: 'سرپرست دفتر',
-    summary: 'همه‌ی پرونده‌های دفتر، تخصیص به کارآموز و دسترسی منشی زیر نظر شما.',
-    detail:
-      'کل پرونده‌های مؤسسه را می‌بینید، به کارآموزها پرونده تخصیص می‌دهید، برای منشی دفتر دسترسی سفارشی تعریف می‌کنید و آنالیز نموداری پرونده‌ها را دارید.',
-  },
-]
+// جای چهار کاشی مخاطب در شبکه: موبایل ۴ ستون (هر کاشی ۲×۱)، تبلت ۶ ستون و دسکتاپ ۱۰ ستون
+// (هر کاشی ۲×۲، وسط شبکه). بقیه‌ی خانه‌ها را grid-flow-dense دورشان پر می‌کند.
+const PLACEMENT: Record<AudienceKey, string> = {
+  TRAINEE: 'col-start-1 row-start-3 md:col-start-2 md:row-start-2 lg:col-start-4 lg:row-start-2',
+  INDEPENDENT: 'col-start-3 row-start-3 md:col-start-4 md:row-start-2 lg:col-start-6 lg:row-start-2',
+  SUPERVISOR: 'col-start-1 row-start-4 md:col-start-2 md:row-start-4 lg:col-start-4 lg:row-start-4',
+  ORG: 'col-start-3 row-start-4 md:col-start-4 md:row-start-4 lg:col-start-6 lg:row-start-4',
+}
+// هاله‌ی کم‌رنگ هر کاشی مخاطب — یکی‌درمیان طلایی و فیروزه‌ای، مثل گرادیان‌های پاستلی ClickUp
+const GLOW: Record<AudienceKey, string> = {
+  TRAINEE: 'var(--lk-gold)',
+  INDEPENDENT: 'var(--lk-teal)',
+  SUPERVISOR: 'var(--lk-teal)',
+  ORG: 'var(--lk-gold)',
+}
 
 export function AudienceSection() {
-  const [active, setActive] = useState<RoleKey>('INDEPENDENT')
-  const activeRole = ROLES.find((r) => r.key === active)!
+  const [active, setActive] = useState<AudienceKey | null>(null)
+  const [pro, setPro] = useState(false)
+  const activeAudience = AUDIENCES.find((a) => a.key === active)
+  const proOn = pro && (activeAudience?.hasPro ?? true)
+
+  const lit = active ? MODULES.filter((m) => isLit(m, active, proOn)) : []
+  const litSoon = lit.filter((m) => m.soon).length
 
   return (
-    <section className="border-y border-[var(--lk-line)] bg-[var(--lk-paper-alt)] py-20 md:py-28">
+    <section id="features" className="scroll-mt-20 border-t border-[var(--lk-line)] bg-[var(--lk-paper)] py-20 md:py-28">
       <div className="container mx-auto max-w-6xl px-4">
         <h2 className="mb-4 text-center text-3xl font-extrabold leading-[1.3] text-[var(--lk-ink)] md:text-5xl">
-          کارآموزید، وکیل مستقل،{' '}
-          <span className="text-[var(--lk-ink-muted)]/80">یا سرپرست دفتر؟</span>
+          همه‌ی ابزارهای دفتر وکالت،
+          <br />
+          <span className="text-[var(--lk-ink-muted)]/80">برای هر نقش در {branding.shortName}</span>
         </h2>
-        <p className="mb-14 text-center text-lg text-[var(--lk-ink-muted)]">
-          نقش خودتان را انتخاب کنید تا ببینید محصول دقیقاً چه چیزی برایتان دارد.
+        <p className="mx-auto mb-8 max-w-2xl text-center text-lg text-[var(--lk-ink-muted)]">
+          {fa(MODULES.length)} ماژول به‌جای دفترچه، اکسل و پیام‌رسان‌های پراکنده. نقش خودتان را انتخاب کنید تا
+          ببینید کدام‌ها برای شما روشن می‌شوند.
         </p>
 
-        <div className="grid gap-4 md:grid-cols-3">
-          {ROLES.map((role) => {
-            const isActive = role.key === active
+        {/* طرح: پایه یا وکیل حرفه‌ای — «وکیل حرفه‌ای» نقش نیست، طرحی است که هر سه نقش وکیل می‌خرند */}
+        <div className="mb-10 flex justify-center">
+          <div
+            role="radiogroup"
+            aria-label="طرح"
+            className="inline-flex rounded-full border border-[var(--lk-line)] bg-[var(--lk-paper-alt)] p-1 text-sm"
+          >
+            {[
+              { on: false, label: 'طرح پایه' },
+              { on: true, label: 'طرح وکیل حرفه‌ای' },
+            ].map((opt) => {
+              const selected = pro === opt.on
+              const disabled = opt.on && activeAudience !== undefined && !activeAudience.hasPro
+              return (
+                <button
+                  key={opt.label}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  disabled={disabled}
+                  onClick={() => setPro(opt.on)}
+                  className={`flex items-center gap-2 rounded-full px-5 py-2 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                    selected && !disabled
+                      ? 'bg-[var(--lk-ink)] text-[var(--lk-paper)]'
+                      : 'text-[var(--lk-ink-muted)] hover:text-[var(--lk-ink)]'
+                  }`}
+                >
+                  {opt.on && <span className="size-1.5 rounded-full bg-[var(--lk-gold)]" aria-hidden />}
+                  {opt.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* شبکه — پهن‌تر از کانتینر متن، لبه‌های راست و چپ در دسکتاپ محو می‌شوند (مثل ClickUp) */}
+      <div className="mx-auto max-w-[88rem] px-4 lg:px-0 lg:[mask-image:linear-gradient(to_left,transparent,black_9%,black_91%,transparent)]">
+        <div className="grid grid-flow-row-dense grid-cols-4 border-s border-t border-[var(--lk-line)] md:grid-cols-6 lg:grid-cols-10">
+          {AUDIENCES.map((a) => {
+            const selected = a.key === active
             return (
               <button
-                key={role.key}
+                key={a.key}
                 type="button"
-                aria-pressed={isActive}
-                onClick={() => setActive(role.key)}
-                className={`rounded-2xl border bg-[var(--lk-paper)] p-7 text-right transition-colors ${
-                  isActive
-                    ? 'border-[var(--lk-ink)] ring-1 ring-[var(--lk-ink)]'
-                    : 'border-[var(--lk-line)] hover:border-[var(--lk-ink-muted)]/50'
+                aria-pressed={selected}
+                onClick={() => setActive(selected ? null : a.key)}
+                className={`${PLACEMENT[a.key]} relative col-span-2 flex min-h-36 flex-col items-center justify-center gap-3 border-b border-e border-[var(--lk-line)] p-5 text-center transition-all duration-300 md:row-span-2 ${
+                  selected
+                    ? 'z-10 bg-[var(--lk-paper)] shadow-xl ring-1 ring-[var(--lk-ink)]'
+                    : active
+                      ? 'opacity-60 hover:opacity-100'
+                      : 'hover:bg-[var(--lk-paper-alt)]'
                 }`}
+                style={
+                  selected
+                    ? undefined
+                    : {
+                        backgroundImage: `radial-gradient(ellipse 80% 70% at 50% 0%, color-mix(in srgb, ${GLOW[a.key]} 16%, transparent), transparent)`,
+                      }
+                }
               >
-                <div className="mb-3 flex items-center gap-2 text-lg font-bold text-[var(--lk-ink)]">
-                  {isActive && <span className="size-2 rounded-full bg-[var(--lk-gold)]" aria-hidden />}
-                  {role.title}
-                </div>
-                <p className="text-sm leading-relaxed text-[var(--lk-ink-muted)]">{role.summary}</p>
+                <span
+                  className={`flex size-11 items-center justify-center rounded-xl transition-colors md:size-14 ${
+                    selected ? 'bg-[var(--lk-ink)] text-[var(--lk-gold)]' : 'bg-[var(--lk-ink)]/90 text-[var(--lk-paper)]'
+                  }`}
+                >
+                  <a.icon className="size-5 md:size-7" strokeWidth={1.7} aria-hidden />
+                </span>
+                <span className="text-lg font-extrabold text-[var(--lk-ink)] md:text-2xl">{a.title}</span>
+                <span className="hidden text-sm text-[var(--lk-ink-muted)] md:block">{a.summary}</span>
+                {selected && (
+                  <span className="rounded-full bg-[var(--lk-gold)]/15 px-3 py-1 text-xs font-medium text-[var(--lk-accent)]">
+                    {fa(lit.length)} ماژول
+                  </span>
+                )}
               </button>
             )
           })}
-        </div>
 
-        <div className="mx-auto mt-8 max-w-2xl rounded-2xl border border-[var(--lk-line)] bg-[var(--lk-paper)] p-7 text-center">
-          <p className="leading-relaxed text-[var(--lk-ink)]">{activeRole.detail}</p>
+          {MODULES.map((m, i) => {
+            const on = active !== null && isLit(m, active, proOn)
+            const dim = active !== null && !on
+            return (
+              <div
+                key={m.label}
+                className={`relative flex aspect-[1.1] flex-col items-center justify-center gap-2 border-b border-e border-[var(--lk-line)] p-2 text-center transition-all duration-500 ${
+                  i >= 32 ? 'hidden lg:flex' : i >= 24 ? 'hidden md:flex' : ''
+                } ${on ? 'bg-[var(--lk-gold)]/10' : ''} ${dim ? 'opacity-25' : ''}`}
+                style={{ transitionDelay: `${(i % 10) * 25}ms` } as CSSProperties}
+              >
+                {m.soon && (
+                  <span className="absolute start-1.5 top-1.5 rounded-full bg-[var(--lk-paper-alt)] px-1.5 text-[10px] leading-4 text-[var(--lk-ink-muted)]">
+                    به‌زودی
+                  </span>
+                )}
+                <m.icon
+                  className={`size-6 transition-colors ${on ? 'text-[var(--lk-accent)]' : 'text-[var(--lk-ink)]/75'}`}
+                  strokeWidth={1.6}
+                  aria-hidden
+                />
+                <span
+                  className={`text-xs leading-snug md:text-sm ${on ? 'font-medium text-[var(--lk-ink)]' : 'text-[var(--lk-ink-muted)]'}`}
+                >
+                  {m.label}
+                </span>
+              </div>
+            )
+          })}
         </div>
       </div>
+
+      {/* جمع‌بندی زنده — صادقانه می‌گوید چندتا همین حالا کار می‌کند */}
+      <p aria-live="polite" className="container mx-auto mt-8 max-w-6xl px-4 text-center text-sm text-[var(--lk-ink-muted)]">
+        {activeAudience
+          ? `${activeAudience.title}${proOn ? ' با طرح وکیل حرفه‌ای' : ''}: ${fa(lit.length)} ماژول — ${fa(lit.length - litSoon)} همین حالا فعال، ${fa(litSoon)} به‌زودی.`
+          : 'روی یکی از چهار نقش وسط بزنید.'}
+      </p>
     </section>
   )
 }
