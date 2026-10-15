@@ -1,8 +1,8 @@
 // نشان مانده حساب — بدهکار / بستانکار / تسویه.
 //
-// Source: apps/bazaar/app/(protected)/customers/components/customers-table.tsx (نسخهٔ
-// پیشین همین صفحه، که مانده را با Badge warning/success نشان می‌داد) + سلول مانده در
-// apps/bazaar/app/(protected)/suppliers/components/supplier-list.tsx.
+// Source: customers/components/customers-table.tsx (نسخهٔ پیشین همین صفحه — در همین
+// کامیت جایش را به این فهرست داد؛ مانده را با Badge warning/success نشان می‌داد) و
+// سلول مانده در apps/bazaar/app/(protected)/suppliers/components/supplier-list.tsx.
 // تفاوت: حالت «بستانکار» (مانده منفی) هم دارد، که نسخهٔ پیشین نداشت.
 import { Badge } from '@atlas/ui'
 import { formatToman } from '../../products/lib/format'
