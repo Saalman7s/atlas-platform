@@ -37,12 +37,12 @@ export const branding = {
     // (docs/vakil-yar/features/landing-redesign.md). زمینه سفید است، سرمه‌ای جوهر متن و دکمه‌ی
     // اصلی، و طلایی فقط تأکید کم. سرمه‌ای/طلایی/کرم بالا برای کارت‌های مدار هیرو و پنل فراخوان می‌مانند.
     paper: process.env.NEXT_PUBLIC_BRAND_COLOR_PAPER || '#FFFFFF',
-    /** زمینه‌ی بخش‌های یکی‌درمیان — سفیدِ مایل به سبز (پیش‌تر سفید گرم کرمی) */
-    paperAlt: process.env.NEXT_PUBLIC_BRAND_COLOR_PAPER_ALT || '#F0FDF4',
+    /** زمینه‌ی بخش‌های یکی‌درمیان — سفیدِ کمی سرمه‌ای (سبزش «جذاب نیست»، سعید ۱۴۰۵/۰۷/۲۳؛ پیش‌تر کرم، بعد سبز) */
+    paperAlt: process.env.NEXT_PUBLIC_BRAND_COLOR_PAPER_ALT || '#F3F5F9',
     ink: process.env.NEXT_PUBLIC_BRAND_COLOR_INK || '#0A1628',
     /** متن ثانویه — کنتراست ۵٫۵ روی paperAlt */
     inkMuted: process.env.NEXT_PUBLIC_BRAND_COLOR_INK_MUTED || '#5B6472',
-    line: process.env.NEXT_PUBLIC_BRAND_COLOR_LINE || '#DCEFE2',
+    line: process.env.NEXT_PUBLIC_BRAND_COLOR_LINE || '#E3E7EE',
     /** طلایی تیره برای متن روی سفید — #D4A84B روی سفید فقط ۲٫۲ کنتراست دارد، این ۵٫۰ */
     accent: process.env.NEXT_PUBLIC_BRAND_COLOR_ACCENT || '#8A6A1F',
     /** زمینه‌ی مشکی هیرو (آزمایش ۱۴۰۵/۰۷/۲۲، components/night-tokens.ts) — مشکیِ متمایل به سرمه‌ای */
