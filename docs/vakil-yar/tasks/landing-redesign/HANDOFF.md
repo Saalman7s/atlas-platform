@@ -13,7 +13,9 @@
 ## محیط (سنجیده ۱۴۰۵/۰۷/۲۲)
 
 - dev: `http://192.168.2.11:3010/`، سرویس `systemctl --user status vakil-yar-dev`، لاگ `journalctl --user -u vakil-yar-dev -n 50`.
-  اگر سرویس نبود (مثلاً بعد از ری‌بوت): `cd apps/vakil-yar && systemd-run --user --unit=vakil-yar-dev --working-directory=$PWD -E PATH=/usr/local/bin:/usr/bin:/bin $PWD/node_modules/.bin/next dev -H 0.0.0.0 -p 3010`.
+  اگر سرویس نبود (بعد از ری‌بوت، یا `failed (Result: oom-kill)`): `systemctl --user reset-failed vakil-yar-dev`، بعد
+  `cd apps/vakil-yar && systemd-run --user --unit=vakil-yar-dev --working-directory=$PWD -E PATH=/usr/local/bin:/usr/bin:/bin -E NODE_OPTIONS=--max-old-space-size=3072 $PWD/node_modules/.bin/next dev -H 0.0.0.0 -p 3010`.
+  ⚠️ ۱۴۰۵/۰۷/۲۳: بعد از ۱۴ ساعت کار، OOM killer سرویس را کشت. اوج مصرف ۴G بود؛ LXC ۲۰G حافظه دارد و swap ندارد. سقف heap برای همین است.
 - اسکرین‌شات: playwright در `node_modules/.pnpm/playwright@1.49.0/node_modules/playwright/index.mjs` (با import از
   مسیر مطلق) و `executablePath: '/usr/bin/google-chrome'`. مرورگرهای خود playwright نصب نیستند.
 - figma.com و clickup.com به curl و WebFetch جواب ۴۰۳ می‌دهند، ولی Chrome بی‌سر با UA معمولی و
