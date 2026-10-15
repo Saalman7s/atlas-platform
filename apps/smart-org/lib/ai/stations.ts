@@ -36,3 +36,38 @@ export function getConfiguredClaudeStations(): ClaudeStation[] {
 export function isKnownClaudeStation(id: string): boolean {
   return getConfiguredClaudeStations().some((s) => s.id === id)
 }
+
+/**
+ * The station-pool's reserved id (`station-pool/DESIGN.md` §۱ decision ۲):
+ * picking "pool" means the gateway itself chooses the real station, and
+ * that real station's name is never shown in the picker or anywhere else
+ * client-side — `lib/ai/staff-access.ts` (card ۱۷) defines the same
+ * literal for its own grant-table validation; duplicated here, not
+ * imported, because that file imports `isKnownClaudeStation` FROM this
+ * one — importing back would be circular. If this ever needs to change,
+ * it changes in both places together.
+ *
+ * Deliberately NOT added to `getConfiguredClaudeStations()`'s output and
+ * NEVER read from `SMART_ORG_CLAUDE_STATIONS`: `pool` is not a real
+ * station, it must never be injected into that env var, and
+ * `isKnownClaudeStation('pool')` must keep meaning exactly what every one
+ * of its other callers already takes it to mean — "a real, named Claude
+ * Code station" — so this id gets its own acceptance function instead of
+ * widening that one's contract.
+ */
+export const POOL_STATION_ID = 'pool'
+
+/** Persian label for the pool entry in the picker (card ۳۶) — a code
+ * constant, not env, so it can never silently diverge per deployment the
+ * way a named station's label legitimately can. */
+export const POOL_STATION_LABEL = 'استخر ایستگاه‌ها'
+
+/**
+ * `station` acceptance for every PICKER/CREATE path that must also accept
+ * the pool, without touching `isKnownClaudeStation`'s existing meaning —
+ * its other callers (`staff-access.ts`'s `isValidStaffStation`, this
+ * file's own doc comment) still mean "a real, named station" by it.
+ */
+export function isSelectableStation(id: string): boolean {
+  return id === POOL_STATION_ID || isKnownClaudeStation(id)
+}

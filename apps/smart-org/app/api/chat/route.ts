@@ -5,14 +5,15 @@
 // defence in depth and to get the session's `workspaceId`/`role`, which
 // every DB query here is scoped by — never a client-supplied value.
 import { NextRequest, NextResponse } from 'next/server'
-import { AiRoute } from '@/lib/db'
+import { AiRoute, WorkspaceRole } from '@/lib/db'
 import { currentUser } from '@/lib/current-user'
 import { db } from '@/lib/db'
 import { chatApiError } from '@/lib/ai/errors'
 import { getWorkspaceAiTenant } from '@/lib/ai/workspace-link'
 import { resolveChatRoute } from '@/lib/ai/hub-client'
-import { isKnownClaudeStation } from '@/lib/ai/stations'
+import { isSelectableStation } from '@/lib/ai/stations'
 import { isKnownOllamaModel } from '@/lib/ai/ollama-models'
+import { assertStationAllowed } from '@/lib/ai/staff-access'
 
 export const dynamic = 'force-dynamic'
 
@@ -109,13 +110,38 @@ export async function POST(req: NextRequest) {
   // that repurposing is safe). Any other route, or no station given, keeps
   // the model `resolveChatRoute` already resolved, unchanged from before
   // this card.
+  //
+  // 🔴 Card ۳۶ (SMO-M13 transfer): `isSelectableStation` also accepts the
+  // reserved `pool` id (card ۱۸'s `isKnownClaudeStation` keeps meaning
+  // exactly "a real, named station" for its other callers — never widened
+  // here). A non-OWNER's choice is then checked against their own active
+  // `StaffAiAccess` grant for THIS EXACT station (card ۱۷'s
+  // `assertStationAllowed`) — a grant for `pool` does not imply a grant for
+  // `saeed`, and vice versa, by design (DESIGN.md §۵'s "org-boundary leak"
+  // trap: the pool only ever picks a station route ۱ would already give
+  // this subject, it never widens WHO may use route ۱ at all). The OWNER
+  // is unchanged, exactly as the card specifies — not gated by any grant
+  // row, today or after this card.
   let model = resolved.value.model
   if (resolved.value.route === AiRoute.CLAUDE_CODE_OWNER && station) {
-    if (!isKnownClaudeStation(station)) {
+    if (!isSelectableStation(station)) {
       return NextResponse.json(
         chatApiError('bad_request', 400, { message: `ایستگاه ناشناخته: ${station}` }),
         { status: 400 },
       )
+    }
+    if (user.role !== WorkspaceRole.OWNER) {
+      const allowed =
+        !!user.membershipId &&
+        (await assertStationAllowed({ id: user.membershipId, role: user.role ?? WorkspaceRole.MEMBER }, station))
+      if (!allowed) {
+        return NextResponse.json(
+          chatApiError('route_not_allowed', 403, {
+            message: `دسترسی به ایستگاه «${station}» برای شما فعال نیست. از مدیر سازمان بخواهید آن را برایتان فعال کند.`,
+          }),
+          { status: 403 },
+        )
+      }
     }
     model = station
   }

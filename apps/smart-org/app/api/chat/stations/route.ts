@@ -21,9 +21,14 @@ import { currentUser } from '@/lib/current-user'
 import { chatApiError } from '@/lib/ai/errors'
 import { getWorkspaceAiTenant } from '@/lib/ai/workspace-link'
 import { resolveChatRoute } from '@/lib/ai/hub-client'
-import { getConfiguredClaudeStations, type ClaudeStation } from '@/lib/ai/stations'
+import {
+  getConfiguredClaudeStations,
+  POOL_STATION_ID,
+  POOL_STATION_LABEL,
+  type ClaudeStation,
+} from '@/lib/ai/stations'
 import { getConfiguredOllamaModels } from '@/lib/ai/ollama-models'
-import { getActiveStationGrants, POOL_STATION_ID } from '@/lib/ai/staff-access'
+import { getActiveStationGrants } from '@/lib/ai/staff-access'
 
 export const dynamic = 'force-dynamic'
 
@@ -58,14 +63,16 @@ export async function GET() {
     if (!user.membershipId) return NextResponse.json({ stations: [], ollamaModels })
 
     const grantedStations = await getActiveStationGrants(user.membershipId)
-    const stations: ClaudeStation[] = getConfiguredClaudeStations().filter((s) =>
+    const named: ClaudeStation[] = getConfiguredClaudeStations().filter((s) =>
       grantedStations.includes(s.id),
     )
-    if (grantedStations.includes(POOL_STATION_ID)) {
-      // The pool's whole point is that the real station it picks is never
-      // named in this user's UI — a generic entry, not one of the real ids.
-      stations.push({ id: POOL_STATION_ID, label: 'استخر ایستگاه‌ها' })
-    }
+    // Card ۳۶: pool first, named stations after (named ones stay for Saeed
+    // and troubleshooting) — the pool's whole point is that the real
+    // station it picks is never named in this user's UI, a generic entry,
+    // not one of the real ids.
+    const stations: ClaudeStation[] = grantedStations.includes(POOL_STATION_ID)
+      ? [{ id: POOL_STATION_ID, label: POOL_STATION_LABEL }, ...named]
+      : named
     return NextResponse.json({ stations, ollamaModels })
   }
 
@@ -78,5 +85,16 @@ export async function GET() {
     return NextResponse.json({ stations: [], ollamaModels })
   }
 
-  return NextResponse.json({ stations: getConfiguredClaudeStations(), ollamaModels })
+  // Card ۳۶: the OWNER keeps every named station (debugging — unchanged),
+  // plus the pool as the new default/first entry (DESIGN.md §۱ decision ۲:
+  // "ollamaها هم همینطور … پشت کار مشخص نباشد" applies to Saeed's own daily
+  // use too, not only staff — he can still name a station explicitly from
+  // the entries after it). Gated on at least one named station existing —
+  // same as every other branch here, an empty `SMART_ORG_CLAUDE_STATIONS`
+  // must keep meaning "no picker at all", not "a pool with nothing in it".
+  const ownerNamed = getConfiguredClaudeStations()
+  return NextResponse.json({
+    stations: ownerNamed.length > 0 ? [{ id: POOL_STATION_ID, label: POOL_STATION_LABEL }, ...ownerNamed] : [],
+    ollamaModels,
+  })
 }
