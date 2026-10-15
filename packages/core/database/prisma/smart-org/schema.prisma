@@ -83,6 +83,8 @@ model User {
   notifications     Notification[]
   accessLogs        AccessLog[]
   chatConversations ChatConversation[]
+  consoleDevices    ConsoleDevice[]
+  consoleAuditLogs  ConsoleAuditLog[]
 }
 
 model PlatformAdmin {
@@ -886,6 +888,74 @@ model AccessLog {
   @@index([userId, createdAt])
   @@index([entity, entityId])
   @@index([onBehalfOf, createdAt])
+}
+
+// ─────────────────────────────────────────────────────────
+// ۸-ب) کنسول سشن‌ها — کارت ۲۹، DESIGN.md §۱ تصمیم ۵–۷ و §۳ T2/T3/T7
+//      جانشین Remote Control: پنل به سشن‌های CLI دسترسی می‌دهد، با گیت عامل
+//      دوم پیامکی + pin دستگاه + لاگ ممیزی زنجیره‌ی هش append-only.
+// ─────────────────────────────────────────────────────────
+
+/// دستگاه pin‌شده برای کنسول — کد پیامکی به‌تنهایی روی دستگاه ناشناخته کار
+/// نمی‌کند (T2). هر دستگاه تازه با یک کد پیامکی + نام‌گذاری ثبت می‌شود.
+model ConsoleDevice {
+  id         String    @id @default(cuid())
+  userId     String
+  /// SHA-256 کوکی تصادفی دستگاه (نه User-Agent/IP) — یکتا در کل سیستم
+  deviceHash String    @unique
+  /// نام کاربرپسند («موبایل سعید»، «لپ‌تاپ») — کاربر هنگام ثبت می‌دهد
+  label      String
+  lastSeenAt DateTime  @default(now())
+  createdAt  DateTime  @default(now())
+  /// باطل‌شده‌ها حذف نمی‌شوند (قاعده‌ی isActive/خانگی) — رکورد برای ممیزی می‌ماند
+  revokedAt  DateTime?
+
+  // دستگاه بی کاربر معنا ندارد — حذف User یعنی دستگاه‌هایش هم بی‌فایده‌اند
+  // (مثل AccessLog بالا، همان توجیه).
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// لاگ ممیزی کنسول — append-only، سه لایه (DESIGN.md §۳ T7): این جدول +
+/// REVOKE UPDATE/DELETE + trigger در migration + آینه‌ی journald.
+/// rowHash = sha256(prevHash + canonicalJson(سطر بی hash))‌; سطر اول prevHash="genesis".
+/// 🔴 صادقانه: مالک جدول (نقش atlas) می‌تواند trigger/REVOKE را بردارد ⇒ ضمانت
+/// واقعی لایه‌ی سوم (journald + export شبانه) است، نه این دو لایه‌ی دیگر.
+/// سنجیده (کارت ۲۹، dev): `atlas` در این محیط `rolsuper=true` است ⇒ لایه‌ی ۱
+/// (REVOKE) عملاً بی‌اثر است چون superuser از هر ACL عبور می‌کند؛ لایه‌ی ۲
+/// (trigger) مستقل از superuser اجرا می‌شود و تنها کنترل واقعی دیتابیسی است
+/// تا کسی trigger را خاموش/حذف کند. در production اگر نقش کم‌دسترس‌تری وصل
+/// شود، لایه‌ی ۱ هم مؤثر می‌افتد.
+model ConsoleAuditLog {
+  id             String   @id @default(cuid())
+  at             DateTime @default(now())
+  actorUserId    String
+  actorIp        String?
+  userAgent      String?
+  /// ایستگاه CLI («saeed»، «redman»، «zeynali») — نال برای فعل‌های بی‌ایستگاه (مثل NONCE)
+  station        String?
+  /// شناسه‌ی کوتاه سشن (۸ رقمی) — فقط برای فعل‌های روی یک سشن مشخص
+  sessionShortId String?
+  sessionName    String?
+  /// UNLOCK_OK · UNLOCK_DENY · READ · MESSAGE · STOP · SUCCESSOR_REQUEST · ...
+  verb           String
+  /// JSON بی هیچ کد OTP/توکن — فقط آرگومان‌های بی‌خطر فعل
+  argv           String
+  payloadSha256  String?
+  payloadChars   Int?
+  /// OK · DENY · ERROR
+  result         String
+  prevHash       String
+  rowHash        String
+
+  // append-only عمدی: حذف User هرگز نباید سطر لاگ را پاک کند — Restrict،
+  // نه Cascade (برخلاف AccessLog بالا، که لاگ دسترسی معمول است و این لاگ
+  // ممیزی امنیتی است).
+  actor User @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([at])
+  @@index([actorUserId, at])
 }
 
 // ─────────────────────────────────────────────────────────
