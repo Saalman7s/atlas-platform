@@ -184,7 +184,7 @@ claude --bg --permission-mode bypassPermissions -n "$T" --remote-control="$T" --
 
 ## ۸. بینایی — مرورگر
 
-- هر کاربر لینوکس یک **Chrome عامل‌ها**ی خودش: سرویس کاربری، پروفایل جدا (`~/.config/agent-chrome`)، CDP فقط روی `127.0.0.1` با **بازه‌ی پورت مخصوص همان کاربر**. localhost بین کاربرها مشترک است ⇒ نگهبان loopback پورت هر کاربر را برای دیگران می‌بندد. (آتیلیس: saeed `9222`، tech04 `9230`؛ CORE-M12.)
+- هر کاربر لینوکس یک **Chrome عامل‌ها**ی خودش: سرویس کاربری، پروفایل جدا (`~/.config/agent-chrome`)، CDP فقط روی `127.0.0.1` با **بازه‌ی پورت مخصوص همان کاربر**. localhost بین کاربرها مشترک است ⇒ نگهبان loopback پورت هر کاربر را برای دیگران می‌بندد. (آتیلیس: saeed `9222`، tech01 `9230`؛ CORE-M12.)
 - سشن‌های CLI با MCP ی سطح کاربر: `claude mcp add -s user playwright -- npx -y @playwright/mcp@0.0.82 --cdp-endpoint http://127.0.0.1:<پورت> --output-dir /tmp/<پوشه>`. `--output-dir` **بیرون از مخزن** — وگرنه `.playwright-mcp/` در cwd می‌نشیند.
 - **هر agent تب خودش را باز و آخر کار می‌بندد**؛ به تب‌های دیگر دست نمی‌زند. مرورگر لاگین‌شده است ⇒ کار بیرونی از راه آن همان قاعده‌ی «هرگز بی انسان» (§۳) را دارد.
 - لاگین هر سایت را **راننده** یک بار خودش در همان پنجره انجام می‌دهد؛ agent رمز وارد نمی‌کند.
@@ -197,7 +197,7 @@ claude --bg --permission-mode bypassPermissions -n "$T" --remote-control="$T" --
 | مخزن اسناد سازمان و پوشه‌ی پرونده‌های نقش | `aatilis_ops/سازمان/` |
 | فهرست نقش‌ها، کدها، و نفر انسانی هر نقش | `aatilis_ops/سازمان/README.md` |
 | دفتر نوبت‌ها | دفتر اطلس: `atlas-platform/docs/core/ops/ledger/` (`apps.tsv` نوع `role`) |
-| ماشین اجرا و حالت مجوز پیش‌فرض | LXC 103 «dev»، `bypassPermissions` برای saeed؛ tech04 فعلاً `default` (تصمیم باز) |
+| ماشین اجرا و حالت مجوز پیش‌فرض | LXC 103 «dev»، `bypassPermissions` برای saeed؛ tech01 `bypassPermissions` (سرور دفتر CORE-M22، ۱۴۰۵/۰۷/۲۳؛ کاربر tech04 به tech01 تغییر نام داد — CORE-M23) |
 | راننده‌ها: حساب Claude + کاربر لینوکس | `aatilis_ops/اسناد/فنی/سرور دفتر/` |
 | پورت Chrome عامل‌ها برای هر کاربر | همان‌جا (`facts.md`) |
 | آستانه‌ی تحویل | ۲۰۰k (پیش‌فرض هوک) |
