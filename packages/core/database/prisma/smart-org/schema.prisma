@@ -190,6 +190,8 @@ model Membership {
   opinions         DocumentOpinion[]
   editRequests     DocumentEditRequest[]
   recordedExpenses Expense[]
+  // کارت ۱۷ — انتساب ایستگاه/مسیر هوش مصنوعی (پایین‌تر در همین فایل، §۱۴)
+  staffAiAccess    StaffAiAccess[]
 
   @@unique([userId, workspaceId])
   @@unique([workspaceId, staffCode])
@@ -1236,4 +1238,59 @@ model ChatMessage {
   conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@index([conversationId, createdAt])
+}
+
+// ─────────────────────────────────────────────────────────
+// ۱۴) دسترسی کارمند به ایستگاه/مسیر هوش مصنوعی — کارت ۱۷،
+//     `staff-access/DESIGN.md` §۱ بند ۱–۳ و §۴ (S6–S8)، `station-pool/DESIGN.md` §۱ تصمیم ۲.
+//     معیار بریف: «سعید برای هر نفر سشن و دسترسی را از پنل تعیین می‌کند و آن
+//     نفر فقط همان را می‌بیند». اشتراک جدا برای کارمند نیست — کارمند روی همان
+//     سه ایستگاه (یا استخرشان) و همان مسیر ۱ می‌رود؛ این مدل فقط «کدام
+//     ایستگاه/مسیر برایش باز است» را ثبت می‌کند، نه یک حساب دوم.
+// ─────────────────────────────────────────────────────────
+
+/// چرا PermissionGrant (بالاتر در این فایل) کافی نبود و این مدل دومی نیست که
+/// بازبین بعدی باید «یکی‌اش کند»: PermissionGrant فقط یک `capability: String`
+/// تخت دارد — «می‌تواند سند حذف کند» یا نه، یک بیت بی‌ساختار. این‌جا سه چیز
+/// باهم لازم است که یک رشته نگه‌شان نمی‌دارد: **کدام ایستگاه** (`station`,
+/// از `env` می‌آید، نه enum)، **کدام مسیر** (`AiRoute`)، و **چه سقفی**
+/// (`maxDailyMessages`) — و `@@unique([membershipId, station])` خودش قاعده‌ای
+/// است که یک capability تخت نمی‌تواند بیان کند (یک عضو حداکثر یک ردیف فعال
+/// به‌ازای هر ایستگاه). دو مکانیسم برای دو چیز متفاوت‌اند: یکی قابلیت ساده،
+/// دیگری انتساب ساختاریافته‌ی منبع هوش مصنوعی با ردپای grant/revoke.
+model StaffAiAccess {
+  id           String  @id @default(cuid())
+  membershipId String
+  /// نام ایستگاه (`saeed`/`redman`/`zeynali` — `isKnownClaudeStation()`،
+  /// `lib/ai/stations.ts`) یا شناسه‌ی رزرو `"pool"` (استخر —
+  /// `station-pool/DESIGN.md` تصمیم ۲: درگاه خودش ایستگاه را انتخاب می‌کند و
+  /// در UI کارمند نام ایستگاه دیده نمی‌شود). عمداً `String` نه `enum`: فهرست
+  /// ایستگاه‌ها از `SMART_ORG_CLAUDE_STATIONS` (env) می‌آید و یک ایستگاه تازه
+  /// نباید migration بخواهد؛ اعتبارسنجی در API است (`isKnownClaudeStation`
+  /// یا دقیقاً `"pool"`)، نه این‌جا.
+  station String
+  /// مسیری که این انتساب برایش معتبر است. `CLAUDE_CODE_OWNER` برای کارمند
+  /// مجاز ثبت می‌شود (تصمیم `SMO-M11` بند ۱ — فقط برای سازمان خودِ سعید در
+  /// پایلوت)؛ اعمال واقعی‌اش در درگاه است (کارت ۳۳: `AI_HUB_HOME_TENANT_IDS`)
+  /// و تا آن env روی `services/ai-print-api/.env` تنظیم نشود، این ردیف ثبت
+  /// می‌شود ولی درگاه همچنان `403` می‌دهد — UI این را با یک جمله‌ی فارسی
+  /// می‌گوید (کارت ۱۷)، نه با خطای گنگ.
+  route AiRoute
+  /// سقف روزانه‌ی اختیاری پیام — کنترل S6 (سوزاندن سهمیه‌ی سعید توسط کارمند).
+  /// `null` یعنی بدون سقف.
+  maxDailyMessages Int?
+  /// `User.id` ی کسی که grant را ثبت/تغییر داده (همیشه OWNER|ADMIN همان محیط
+  /// کاری) — برای AccessLog و عیب‌یابی، نه یک رابطه‌ی FK (کاربرِ اعطاکننده
+  /// می‌تواند بعداً غیرفعال/حذف شود بی‌آنکه این ردپا را بشکند).
+  grantedByUserId String
+  createdAt       DateTime  @default(now())
+  /// لغو با این ستون، نه حذف ردیف — قاعده‌ی خانه «isActive به‌جای soft-delete»:
+  /// ردپای grant/revoke باید بماند (S6/S8 و AccessLog).
+  revokedAt DateTime?
+
+  // حذف Membership یعنی انتساب‌های آن هم حذف می‌شوند — انتساب بدون عضویت معنا ندارد.
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@unique([membershipId, station])
+  @@index([membershipId, revokedAt])
 }
