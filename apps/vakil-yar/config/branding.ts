@@ -47,6 +47,9 @@ export const branding = {
     accent: process.env.NEXT_PUBLIC_BRAND_COLOR_ACCENT || '#8A6A1F',
     /** زمینه‌ی مشکی هیرو (آزمایش ۱۴۰۵/۰۷/۲۲، components/night-tokens.ts) — مشکیِ متمایل به سرمه‌ای */
     night: process.env.NEXT_PUBLIC_BRAND_COLOR_NIGHT || '#07090D',
+    /** زمینه‌ی بخش اشتراک‌ها — تونالیته‌ی صورتی‌هلویی تصویر سعید (۱۴۰۵/۰۷/۲۳)، گرادیان از بالا به پایین؛ بخش‌های قبل و بعد مشکی‌اند */
+    blush: process.env.NEXT_PUBLIC_BRAND_COLOR_BLUSH || '#FDF4F1',
+    blushDeep: process.env.NEXT_PUBLIC_BRAND_COLOR_BLUSH_DEEP || '#F6D2C9',
   },
 } as const
 
