@@ -8,6 +8,7 @@ import { branding } from '@/config/branding'
 import { loadResumeShowcase } from './resume-showcase-data'
 import { ResumeFeed } from './resume-feed'
 import { ResumeSlider } from './resume-slider'
+import { SectionCurve } from './section-curve'
 
 // نوار کناری تیره‌ی پنجره — مثل ستون آیکون‌های ClickUp؛ «رزومه» فعال است
 const RAIL = [
@@ -23,7 +24,9 @@ export async function ResumeShowcaseSection() {
   const realSlug = sample ? null : cards[0]?.slug
 
   return (
-    <section className="bg-[var(--lk-paper-alt)] py-20 md:py-28">
+    <section className="relative bg-[var(--lk-paper-alt)] py-24 md:py-32">
+      <SectionCurve edge="top" />
+      <SectionCurve edge="bottom" />
       <div className="container mx-auto max-w-6xl px-4">
         <div className="max-w-3xl text-right">
           <span className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--lk-line)] bg-[var(--lk-paper)] px-3 py-1 text-sm font-medium text-[var(--lk-ink)]">

@@ -5,6 +5,7 @@
 // که بند ۷ اجازه‌ی 'use client' بودن را داده.
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@atlas/ui'
 import { branding } from '@/config/branding'
+import { SectionCurve } from './section-curve'
 
 const FAQS = [
   {
@@ -39,7 +40,9 @@ const FAQS = [
 
 export function FaqSection() {
   return (
-    <section id="faq" className="scroll-mt-20 bg-[var(--lk-paper-alt)] py-20 md:py-28">
+    <section id="faq" className="relative scroll-mt-20 bg-[var(--lk-paper-alt)] py-24 md:py-32">
+      <SectionCurve edge="top" />
+      <SectionCurve edge="bottom" />
       <div className="container mx-auto max-w-3xl px-4">
         <h2 className="mb-12 text-center text-3xl font-extrabold leading-[1.3] text-[var(--lk-ink)] md:text-5xl">
           سوالات <span className="text-[var(--lk-ink-muted)]/80">متداول</span>
