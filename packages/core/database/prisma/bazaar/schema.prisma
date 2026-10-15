@@ -144,6 +144,7 @@ model Organization {
   accountingPeriods            AccountingPeriod[]
   profitShareSetting           ProfitShareSetting?
   inventoryValuationSnapshots  InventoryValuationSnapshot[]
+  periodReopenBackups          PeriodReopenBackup[]
   // فاز ۲۴ گام ۱ — سامانهٔ جامع حسابداری: دفاتر، دورهٔ مالی، سرفصل حساب‌ها و تفصیلی شناور
   bookSets           BookSet[]
   fiscalYears        FiscalYear[]
@@ -311,8 +312,13 @@ model User {
   createdProductionOrders ProductionOrder[]
   stakeholderProfiles     Stakeholder[] @relation("StakeholderUser")
   // فاز ۱۷ گام ۵
-  closedAccountingPeriods          AccountingPeriod[]
+  closedAccountingPeriods          AccountingPeriod[] @relation("PeriodClosedBy")
   createdInventoryValuationSnapshots InventoryValuationSnapshot[]
+  // ق۱۴ (کارت ۱۴): دومین رابطه به AccountingPeriod — هر دو طرف باید نام صریح بگیرند
+  // وگرنه prisma validate شکست می‌خورد؛ این فقط متادیتای Prisma است، ستون FK
+  // (reopenedById) دست‌نخورده می‌ماند.
+  reopenedAccountingPeriods        AccountingPeriod[] @relation("PeriodReopenedBy")
+  createdPeriodReopenBackups       PeriodReopenBackup[]
   // فاز ۲۴ گام ۲
   createdJournalEntries   JournalEntry[]
   // فاز ۲۴ گام ۳ — موتور گزارش؛ createdById گزارش nullable است (س۳)، ردیف‌های
@@ -1527,10 +1533,23 @@ model AccountingPeriod {
 
   closedAt       DateTime?
   closedById     String?
-  closedBy       User?     @relation(fields: [closedById], references: [id])
+  closedBy       User?     @relation("PeriodClosedBy", fields: [closedById], references: [id])
+  // ق۱۴ (تصمیم ۰۴ ۱۴۰۵/۰۷/۲۳، کارت ۱۴): closedAt/closedById هرگز پاک نمی‌شوند — رکورد
+  // بستهٔ قبلی تاریخچه است، نه پرچم (accounting-suite.md ت۱۰). بازگشایی فقط چهار ستون
+  // زیر را می‌نویسد.
+  reopenedAt     DateTime?
+  reopenedById   String?
+  reopenedBy     User?     @relation("PeriodReopenedBy", fields: [reopenedById], references: [id])
+  reopenCount    Int       @default(0)
+  // بدهی سند اختتامیه/افتتاحیهٔ شرط ۳ ۰۴ — فقط پرچم، نه دفتر. فاز ۲۴ هنوز نه
+  // PostingRule (گام ۴) نه مولد سند اختتامیه/افتتاحیه (گام ۸) را دارد
+  // (docs/bazaar/tasks/phase-17/Q14-IMPACT.md) — این کارت و کارت ۱۵ هیچ JournalEntry
+  // نمی‌سازند. گام ۸ فاز ۲۴ این پرچم را پاک می‌کند.
+  entriesReissueRequired Boolean @default(false)
   distributions  ProfitDistribution[]
   // فاز ۱۷ گام ۴ (ستون از قبل، رابطه از این‌جا — بالاتر در CapitalMove)
   capitalMoves   CapitalMove[]
+  reopenBackups  PeriodReopenBackup[]
 
   @@unique([organizationId, jalaliYear, quarter])
   @@index([organizationId, status])
@@ -1591,6 +1610,30 @@ model InventoryValuationLine {
   @@unique([snapshotId, productId])
   @@index([snapshotId])
   @@index([productId])
+}
+
+// ق۱۴ (تصمیم ۰۴ ۱۴۰۵/۰۷/۲۳، کارت ۱۴): بکاپ هر بازگشایی دورهٔ بسته. 🔴 فقط-درج
+// (insert-only) — بدون updatedAt، بدون status، بدون soft-delete؛ کارت ۱۵ هیچ
+// PATCH/DELETE برایش نمی‌سازد. payloadSha256 یک SHA-256 از JSON قطعیِ payload است —
+// دست‌زدن بعدی با psql قابل کشف می‌شود، همین «بکاپ الزامی» ۰۴ را درون خودِ اپ
+// قابل‌اجرا می‌کند: ایمیج runner اپ pg_dump ندارد، اپ فقط اعتبار سطح‌اپ دارد، و
+// scripts/backup/backup-postgres.sh اسکریپت کرون میزبان است که اپ نه می‌تواند
+// صدایش کند نه اجرایش را اثبات کند (docs/bazaar/tasks/phase-17/PACK.md ق۱۴).
+model PeriodReopenBackup {
+  id             String @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  periodId       String
+  period         AccountingPeriod @relation(fields: [periodId], references: [id])
+  reason         String   // الزامی، متن آزاد — شرط ۲ ۰۴ («بکاپ الزامی») بدون «چرا» بی‌ارزش است
+  payload        Json
+  payloadSha256  String
+  createdById    String
+  createdBy      User     @relation(fields: [createdById], references: [id])
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([periodId])
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
