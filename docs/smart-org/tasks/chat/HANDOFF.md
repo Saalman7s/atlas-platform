@@ -21,7 +21,7 @@
 | ۳۵ | استخر ایستگاه‌ها (انتخاب، failover، cooldown، `GET /v1/stations`) | `3384625c` `5131f4a8` | ✅ گزارش کارگر: ۱۰/۱۰ + چک‌های قبلی. **impl-verify نشده** |
 | ۳۲ | پروفایل `readonly` ی runner در `profiles.js` (دیف `config.js` صفر) | `d2715f6c` | ✅ گزارش کارگر: ۶/۶. **impl-verify نشده** |
 | ۲۸ | کنسول در پنل (فهرست، خروجی زنده، transcript) | `fff73938` | ✅ گزارش کارگر: ردیف ۱–۵ با curl. **verify ی مرورگری مانده**: `localhost:3019/dashboard/console`، OWNER؛ اولین بار کارت «تأیید این دستگاه» ⇒ کد از `OTP` (`smart_org_db`، mobile `09120000001`، `isUsed=false`). session-console باید با همان `SESSION_CONSOLE_TOKEN` ی `.env.local` روی 4033 بالا باشد |
-| ۱۷ | انتساب ایستگاه/دسترسی به هر نفر | `f07dc2c3` (+?) | 🔵 کارگر بعد از سقف نوبت ادامه داده شد و هنگام تحویل زنده بود. کار کامیت‌نشده‌اش روی دیسک بود: `api/staff-access/`، `lib/ai/staff-access.ts`، `api/chat/stations/route.ts` |
+| ۱۷ | انتساب ایستگاه/دسترسی به هر نفر | `f07dc2c3` `29c93179` `3656ce61` | ✅ گزارش کارگر: ۷/۸ با curl. **verify ی مرورگری مانده**: `localhost:3019/dashboard/users` ⇒ منوی ⋮ ⇒ «دسترسی دستیار». ⚠️ (۱) `assertStationAllowed` به `app/api/chat/route.ts` وصل نشد (بیرون paths) ⇒ یک کارت chore با انتقال مالکیت. (۲) MEMBER `09120090002` در workspace ی `card09-workspace` است و OWNER سعید آنجا عضو نیست ⇒ کارگر با ADMIN `09120090003` تست کرد. (۳) ADMIN هم فیلتر می‌شود (کارت فقط OWNER را معاف کرده) — اگر ADMIN باید همه را ببیند، تصمیم کوچک. (۴) `gatewayLive` با probe ی زنده از درگاه، نه env ی آینه‌ای |
 
 ## کار باز، به ترتیب (کار اول SMO-M13، بی سؤال)
 
