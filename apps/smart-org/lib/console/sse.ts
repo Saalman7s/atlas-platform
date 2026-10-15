@@ -13,10 +13,22 @@
 import { getTimeline } from './client'
 import type { ConsoleTimelineSseEvent } from './types'
 
-const POLL_INTERVAL_MS = 1500
+// کارت ۴۰ (یافته‌ی verify ی ۲۸): از ۱۵۰۰ به ۳۰۰۰ — سنجیده شد که یک تب باز
+// به‌تنهایی (این poll + فهرست سشن‌ها هر ۶ث) قبلاً ~۵۰ خواندن/دقیقه مصرف
+// می‌کرد، زیر سقف سطل توکن ی session-console (۶۰/دقیقه، به‌ازای توکن —
+// کارت ۲۷) ولی با حاشیه‌ی کم؛ یک ری‌لود صفحه یا یک تب دوم همان لحظه آن را
+// رد می‌کرد (دیده شد: `docker`‌ی زنده، بار پیوسته ⇒ ۱۱٪ از خواندن‌های
+// فهرست و ۱۹٪ از خواندن‌های تایم‌لاین ۴۲۹ گرفتند). با ۳۰۰۰ms، این یک تب
+// فقط ~۳۰/دقیقه مصرف می‌کند — حاشیه‌ی دوبرابر، بی تغییر در خودِ سیاست سطل
+// توکن ی سرویس (آن فایل کامیت‌شده است؛ این فایل خودش مال همین کارت است).
+const POLL_INTERVAL_MS = 3000
 /** A forgotten open tab must not poll session-console forever. */
 const MAX_STREAM_MS = 60 * 60 * 1000
 const TERMINAL_STATES = new Set(['done', 'stopped', 'failed'])
+/** کارت ۴۰: چند شکست upstream پیاپی (۴۲۹/اتصال) پیش از اینکه جریان واقعاً
+ * ببندد و کلاینت را به reconnect-from-scratch بفرستد — تا آن حد، فقط یک
+ * نشان «قطع شد» و داده‌ی قبلی. */
+const MAX_CONSECUTIVE_RETRIES = 5
 
 function sseFrame(event: ConsoleTimelineSseEvent): Uint8Array {
   return new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`)
@@ -45,6 +57,7 @@ export function createTimelineSseStream(
   return new ReadableStream<Uint8Array>({
     start(controller) {
       let closed = false
+      let consecutiveFailures = 0
 
       const finish = (event: ConsoleTimelineSseEvent) => {
         if (closed) return
@@ -70,6 +83,11 @@ export function createTimelineSseStream(
         try {
           const { lines, nextOffset } = await getTimeline(station, shortId, offset)
           if (closed) return
+          if (consecutiveFailures > 0) {
+            // بعد از یک یا چند شکست گذرا، این تیک جواب داد — همان جریان
+            // ادامه دارد، فقط badge ی کلاینت باید «زنده» برگردد.
+            consecutiveFailures = 0
+          }
           if (nextOffset !== offset) {
             offset = nextOffset
             controller.enqueue(sseFrame({ type: 'offset', offset }))
@@ -86,8 +104,22 @@ export function createTimelineSseStream(
             return
           }
         } catch (error) {
-          finish({ type: 'error', message: error instanceof Error ? error.message : String(error) })
-          return
+          const message = error instanceof Error ? error.message : String(error)
+          consecutiveFailures += 1
+          // کارت ۴۰: یک شکست گذرای upstream (۴۲۹ سطل توکن، تایم‌اوت) این
+          // جریان را نمی‌بندد — فقط نشان می‌دهد و همین offset را دوباره
+          // تلاش می‌کند. بعد از `MAX_CONSECUTIVE_RETRIES` پیاپی، واقعاً
+          // می‌بندد (رفتار قبلی: کلاینت reconnect-from-scratch می‌کند).
+          if (consecutiveFailures < MAX_CONSECUTIVE_RETRIES) {
+            try {
+              controller.enqueue(sseFrame({ type: 'retry', message }))
+            } catch {
+              // client gone — let the next tick's own enqueue discover it
+            }
+          } else {
+            finish({ type: 'error', message })
+            return
+          }
         }
         if (!closed) timer = setTimeout(() => void tick(), POLL_INTERVAL_MS)
       }
