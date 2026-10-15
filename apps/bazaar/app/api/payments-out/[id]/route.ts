@@ -20,6 +20,7 @@ import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { startOfTehranDay } from '@/lib/reports/date-range'
 import { closeCreditForPayment } from '@/lib/capital/credit-moves'
+import { assertPeriodOpen, ClosedPeriodError, closedPeriodMessage } from '@/lib/periods/closed-period-guard'
 
 const paymentOutUpdateSchema = z.object({
   amount: z.number().int('مبلغ باید عدد صحیح باشد').min(1, 'مبلغ باید بزرگ‌تر از صفر باشد').optional(),
@@ -93,6 +94,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   try {
     const updated = await db.$transaction(async (tx) => {
+      // ق۷ پک: دورهٔ بسته‌ای که `nextPaidAt` داخلش می‌افتد این ویرایش را رد می‌کند —
+      // چه تاریخ عوض شده باشد چه نه (ویرایش مبلغ/ذی‌نفع روی پرداختی که تاریخش از قبل
+      // در دورهٔ بسته افتاده هم همان نشت را دارد). پیش از هر نوشتن.
+      await assertPeriodOpen(tx, organizationId, nextPaidAt)
+
       // 'DRAFT' | 'CONFIRMED' | null (null = این پرداخت بابت سند هزینه است)
       let invoiceStatus: string | null = null
 
@@ -198,6 +204,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
     return NextResponse.json({ success: true, data: full })
   } catch (err) {
+    if (err instanceof ClosedPeriodError) {
+      return jsonError(closedPeriodMessage(err.jalaliYear, err.quarter, 'پرداخت'), 409)
+    }
     const message = (err as Error).message
     const [code, remaining] = message.split(':')
     switch (code) {
@@ -235,12 +244,17 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params
   const existing = await db.paymentOut.findFirst({
     where: { id, organizationId },
-    select: { id: true, purchaseInvoiceId: true },
+    select: { id: true, purchaseInvoiceId: true, paidAt: true },
   })
   if (!existing) return jsonError('پرداخت یافت نشد', 404)
 
   try {
     await db.$transaction(async (tx) => {
+      // ق۷ پک: حذف یک پرداخت که `paidAt`ش در دورهٔ بسته می‌افتد همان نشت را دارد —
+      // CREDIT_CLOSE/CONTRIBUTION مربوطه حذف می‌شود و ماندهٔ آن دوره دیگر با اسنپ‌شات
+      // منتشرشده‌اش نمی‌خواند. پیش از هر نوشتن.
+      await assertPeriodOpen(tx, organizationId, existing.paidAt)
+
       if (existing.purchaseInvoiceId) {
         const rows = await tx.$queryRaw<{ status: string }[]>`
           SELECT "status"::text AS "status"
@@ -259,6 +273,9 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
       await tx.paymentOut.delete({ where: { id: existing.id } })
     })
   } catch (err) {
+    if (err instanceof ClosedPeriodError) {
+      return jsonError(closedPeriodMessage(err.jalaliYear, err.quarter, 'پرداخت'), 409)
+    }
     const message = (err as Error).message
     if (message === 'INVOICE_CANCELLED') {
       return jsonError('این فاکتور باطل شده است — حذف پرداخت ممکن نیست', 409)
