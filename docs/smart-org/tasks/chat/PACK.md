@@ -12,6 +12,8 @@ preflight: `PREFLIGHT PASS — 42 checks, 0 failures` over every `copy:` path, n
 >
 > 🔴 **Route 1 is Saeed-only, and that is enforced in gateway CODE, not in a data row.** `AI_HUB_OWNER_SUBJECT` (env) is compared against the request's `subjectRef`; a grant row for `CLAUDE_CODE_OWNER` naming anyone else resolves to `403`. This is a subscription-licence constraint, not a commercial setting, so no admin UI may ever hand it to another person (plan §۱, layer ۱ of three).
 >
+> 🟢 **Superseded for Saeed's OWN organisation (aatilis) during the pilot — Saeed, ۱۴۰۵/۰۷/۲۳, the canonical answer, «بار بیستم»: section «Decisions recorded by SMO-M11» below. Do not ask him this again.** Staff of his own org may use the station pool; the owner-only rule stays for **other** tenants (atlas ai, ex ai-print), where stations, tokens and dollar-billed APIs are sold.
+>
 > ⚠️ **Trap ۸ (`PLAN.md` §۴ — `Document` may not carry `workspaceId`) does NOT apply to the chat tables, and that is deliberate.** `ChatConversation` **does** carry `workspaceId` and `ownerUserId`: a conversation is app state, not an n-party stewarded document, and its visibility is not derived from a party set. Said explicitly here so no reviewer "fixes" card ۸ into the document model (`CHAT_GATEWAY_PLAN.md` §۲ says the same).
 
 **House rules repeated in every dispatch prompt:**
@@ -38,7 +40,7 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | [۹](./cards/09.md) | `apps/smart-org/app/api/chat/**` · `apps/smart-org/lib/ai/**` | C | `impl-build` | ۶ | ✅ | `5266d319` |
 | [۱۰](./cards/10.md) | `apps/smart-org/app/dashboard/chat/**` · `config/menu.ts` (one entry, **SMO-M9 transfer**) · `app/dashboard/page.tsx` (new, **SMO-M9 transfer**) | C | `impl-metronic` | ۷ | ✅ | `800ff3a9` + `f059df25` |
 | [۱۱](./cards/11.md) | `services/ai-print-api/src/aihub/adapters/anthropic/**` | E⁺ | `impl-build` | ۸ | ⬜ 🟡 | |
-| [۱۲](./cards/12.md) | `services/ai-print-api/src/aihub/adapters/ollama/**` · `aihub.module.ts` (from ۷) · `generate/generate-response.util.ts` (OLLAMA default model line only) · `services/ai-print-api/.env.example` (additive) | E⁺ | `impl-build` (**SMO-M11**: qwen3 thinking + measured timeouts are judgement, not pattern) | ۱۱ | ✅ (verify with ۲۶) | `0ad4c71f` |
+| [۱۲](./cards/12.md) | `services/ai-print-api/src/aihub/adapters/ollama/**` · `aihub.module.ts` (from ۷) · `generate/generate-response.util.ts` (OLLAMA default model line only) · `services/ai-print-api/.env.example` (additive) | E⁺ | `impl-build` (**SMO-M11**: qwen3 thinking + measured timeouts are judgement, not pattern) | ۱۱ | ✅ verified | `0ad4c71f` |
 | [۱۳](./cards/13.md) | `docs/core/ops/AGENT_FARM.md` (**only** §۶ bullet ۱, lines 157–162) | — | `impl-chore` | any | ✅ | `c45e5059` ⚠️ |
 | [۱۴](./cards/14.md) | `services/claude-runner/**` (card ۶ committed; ownership returns to this card) | — | `impl-build` | A | ✅ | `3f41489e` |
 | [۱۵](./cards/15.md) | `apps/smart-org/**` **except** `i18n/**` · `pnpm-lock.yaml` (ownership inherited from phase-0 card ۵ by decision ۲) | C | `impl-build` | **after ۸** | ✅ | `a03e6fcb` |
@@ -49,8 +51,8 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | [۲۳](./cards/23.md) | `app/dashboard/users/**` · `app/api/users/**` | C | `impl-feature` | ۹ | ✅ | `5e2ba8d7` |
 | [۲۴](./cards/24.md) | `lib/auth.ts` (memberships query only) | C | `impl-chore` | ۱۰ | ✅ | `aa2f4190` |
 | [۲۵](./cards/25.md) | `app/dashboard/chat/markdown.tsx` | C | `impl-chore` | ۱۰ | ✅ | `b766e6d8` |
-| [۲۶](./cards/26.md) | `apps/smart-org/app/api/chat/**` · `lib/ai/**` · `app/dashboard/chat/**` · `apps/smart-org/.env.example` (additive) · dev `AiRouteGrant` row for the smart-org tenant | C | `impl-build` | ۱۱ (parallel with ۱۲) | 🔵 dispatched ۱۴۰۵/۰۷/۲۳ | |
-| [۲۶b](./cards/26b.md) | `aihub/chat/chat.{dto,service}.ts` · `aihub/generate/generate.{dto,service}.ts` (+specs) | E⁺ | `impl-build` (card ۱۲'s worker, continued) | ۱۱ | 🔵 dispatched ۱۴۰۵/۰۷/۲۳ | |
+| [۲۶](./cards/26.md) | `apps/smart-org/app/api/chat/**` · `lib/ai/**` · `app/dashboard/chat/**` · `apps/smart-org/.env.example` (additive) · dev `AiRouteGrant` row for the smart-org tenant | C | `impl-build` | ۱۱ (parallel with ۱۲) | ✅ verified | `b245d8ef` |
+| [۲۶b](./cards/26b.md) | `aihub/chat/chat.{dto,service}.ts` · `aihub/generate/generate.{dto,service}.ts` (+specs) | E⁺ | `impl-build` (card ۱۲'s worker, continued) | ۱۱ | ✅ verified | `2f8fb2b3` |
 
 **One transfer chain, one owner at a time.** `services/ai-print-api/src/aihub/aihub.module.ts` is the single integration point: card ۳ creates it and registers it in `app.module.ts` once; then **۳ → ۴ → ۵ → ۷ → ۱۱ → ۱۲**, each taking ownership only after the previous card commits. Every link is in a different wave, so no two owners are ever live. Each adapter ships its own Nest module contributing to the `AI_HUB_ADAPTERS` multi-provider token — **no card edits another card's adapter file, and nothing but this chain touches `app.module.ts`.** If a card finds `aihub.module.ts` already importing a module it was told to add: stop, the previous card is unfinished.
 
@@ -178,6 +180,35 @@ Three files import the generated client directly — `lib/db.ts` (imports `Prism
 | ۳ | **مسیر Claude Code برای کارمندان (۰۴، ۰۲)** روی دو ایستگاه سعید: `saeed` و `redman` — هر دو روی همین dev، همان کاربر لینوکس `saeed`، redman با `~/.config/Claude-redman` (`aatilis_ops/tools/claude-station/stations.json`). ⇒ کارت‌های تازه‌ی ۱۷ (فهرست مجاز subject + هم‌زمانی ۱ به ازای ایستگاه) و ۱۸ (runner ی دوم + adapter ی چندایستگاهی) | 🔴 **منتظر سیاست مجوز** — شرط PMO: دسترسی کارمند **bypass نباشد** (کلید root ی Proxmox روی همین ماشین است). پیشنهاد `SMO-M8` (Read/Glob/Grep/WebSearch/WebFetch، بی Bash/Edit/Write، `permissionMode: default`، cwd ی sandbox) پیش سعید است. `config.js` دست نمی‌خورد؛ ۱۷/۱۸ برای کارمند باز نمی‌شوند تا تأیید |
 | ۴ | **ورودی صوتی با Whisper ی موجود dev** (`aatilis_ops/tools/transcribe`، مدل‌ها در `~/.cache/aatilis-whisper/`)، پاسخ متنی ⇒ کارت‌های تازه‌ی ۱۹ (route ی رونویسی + wrapper) و ۲۰ (دکمه‌ی میکروفون). **صوت ۷ روز در MinIO ی smart-org نگه داشته می‌شود با پاک‌شدن خودکار**، با فراداده‌ای که تکرار رونویسی با مدل دیگر را ممکن کند (برای مقایسه‌ی مدل‌ها) | ⬜ بعد از ۹ / ۱۰ |
 | ۵ | **ترتیب ۹ ← ۷ ← ۱۰ نمی‌شکند.** کارت‌های تازه بعد از ۱۰، جز ۱۲ که مسیرش جداست | — |
+
+## Decisions recorded by `SMO-M11` (۱۴۰۵/۰۷/۲۳، AskUserQuestion روی دو طرح `28c14abd`) — 🔴 مرجع؛ دوباره نپرس
+
+> سعید: «این را هرجا که لازمه مستند کن که مجدد سوال نشه، این بار بیستمی هست که به این موضوع جواب میدم».
+
+### ۱. حساب و مجوز اشتراک Claude — **جواب نهایی** (نقل کامل)
+
+«اینکه که به یک کارمند یک اشتراک بخوام اختصاص بدم که امکان پذیر نیست، چون حداکثر نیمی از یک سشن را می تونن پر کنن و بیشتر اون مصرف نمیشه و اکثرا خودم با تسک هایی که پخش می کنم سشن ها را پر می کنم. الان هم می خوام به ازای این 3 ایستگاه که ایجاد شده، یک پشت یک پارچه دیده بشه، و هر کدام به پایان رسید، چه محدودیت ساعتی، چه محدودیت هفتگی به اون یکی دیگه سوییچ بشه و پشت کار پرسنل و من خیلی مشخص نباشه که از کدوم ایستگاه داره استفاده میشه، ollama ها هم همینطور یعنی برای تسک هایی که مناسب هست، ollama ها هم طبق ایستگاه هایی که ایجاد شده ازشون، شناخته بشه و این ایستگاه های کاری توسط یک مدیر اصلی (مدیر کارسپاری به نظرم مناسب باشه) مشخص بشن و به اون ها کار تحویل بشه که به طور مثال مدیر اصلی تسک ها یک سشن از claude باشه که زیر دستش از sub agent هایی از ollama ها و مدل های سبک تر claude استفاده کنه که کار را کم هزینه تر پیش ببرن و چون سطح پایین تر هستند، بعد از پیاده سازی کد، بررسی کند مدیر سشن و در صورت نیاز اصلاح، تکمیل و یا دستیار دیگری برای اصلاح بفرستد. این روال ها پس در مجموع همه زیر مجموعه خودم هستند و طرف حسابشون من هستم و پرسنل به صورت مقطعی کار من را پیش میبرند و اکی میکنند و چون این مجموعه سازمان هوشمندی که داره ساخته میشه پایلوت هست و می خوایم کاربری ش را تست کنیم، سخت نمیگیرم برای این اکانت ها، ولی برای سرویس دادن به سایر سازمان های هوشمند atlas ai که قبلا همون ai-print بود را ایجاد می کنیم که همین مدیری هست که ایستگاه ها و توکن ها و قوانین سازمان هوشمند و api های هوش مصنوعی که به صورت دلاری پرداخت میشه میزنیم. این در توسعه اون ماژول لحاظ می کنیم. ولی برای سازمان خودمون حساسیتی نداریم تا سازمان هوشمند کامل بشه»
+
+| معنا برای طراحی | |
+|---|---|
+| اشتراک جدا برای کارمند | ❌ نه. کارمندان سازمان خود سعید روی **همان سه ایستگاه** کار می‌کنند |
+| «استخر ایستگاه‌ها» | سه ایستگاه (`saeed`، `redman`، `zeynali`) **یک استخر یکپارچه**‌اند؛ پایان سهمیه‌ی ۵ساعته یا هفتگی یکی ⇒ سوییچ خودکار به دیگری، برای کاربر نامرئی. Ollamaها هم ایستگاه‌اند (برای کارهای مناسب) |
+| توزیع کار | یک **مدیر اصلی** (پیشنهاد سعید: «مدیر کارسپاری») ایستگاه‌ها را تعیین و کار را تحویل می‌دهد؛ مدیر = یک سشن Claude که زیرعامل‌های Ollama و Claude ی سبک‌تر را می‌راند، کد آن‌ها را بازبینی و اصلاح می‌کند. این همان لایه‌ی هماهنگ‌کننده‌ی چ‌ت۴ است |
+| قاعده‌ی «مسیر ۱ فقط سعید» | برای **سازمان خود سعید در دوره‌ی پایلوت برداشته شد**. برای **سازمان‌های دیگر** (مشتری‌های atlas ai، همان ai-print) سر جایش است: آن‌جا ایستگاه، توکن، قوانین و APIهای دلاری فروخته می‌شوند — در توسعه‌ی آن ماژول |
+
+### ۲. بقیه‌ی جواب‌ها
+
+| سؤال | جواب سعید |
+|---|---|
+| کاربر لینوکس پنل (A1) | **`smartorg-web` جدا**؛ کنسول روی `saeed` |
+| عامل دوم کنسول (A2) | **پیامک** (`@atlas/sms` + جدول `OTP` ی موجود) — نه TOTP |
+| سشن تازه از پنل (A3) | «مدیر تازه از نسخه اول کنسول فقط در ادامه زنجیره امکان پذیر هست، ایجاد یک زنجیره جدید مدیر در یک موضوع جدید در ابتدا توسط شخص من (saeed) انجام میشود که بعدا به مدیر توسعه سازمان سپرده میشه که در صورت تایید و از طریق پیامی که هر مدیری به مدیر توسعه سازمان میده بررسی میشه درخواست و با توجه به قواعد پیاده سازی شده، اگر تایید بود ایجاد میشود زنجیره جدید مدیران، اگر نیاز به تایید بود که صف می شود درخواست و اگر هم رد بود که رد می شود. ولی در ادامه یک زنجیره که قبلا تعریف شده … مشکلی نیست و به صورت خودکار مدیران و با تایید کارشناس فنی و یا اپراتور، به سشن بعدی انجام میشود.» ⇒ v1: **جانشین در زنجیره‌ی موجود ✅** (با تأیید کارشناس فنی/اپراتور) · **زنجیره‌ی تازه ❌** (فقط سعید؛ بعداً صف درخواست نزد «مدیر توسعه سازمان») |
+| مرز شبکه (A4) | **LAN + WireGuard** (`127.0.0.1` + `192.168.2.11` با nft) |
+| CLI ی خود ۰۴ (B2) | **نه** — «فقط خواندن» فقط مسیر پنل است |
+| WebFetch کارمند (B3) | **روشن با قاعده‌ی خروجی** per-uid (شبکه‌ی داخلی بسته؛ nft = کار سرور دفتر) |
+| cwd کارمند (B4) | «یک ایستگاه مجزای کاری باشه در یک یوزر جدا با clone جدا که از طریق gitea مدیریت بشه pull و push … و PR بزنه پس از پایان یک تسک و تست کامل که بیاد روی ریپو اصلی، دقیقا مثل تیم های حرفه ای و آماده ci/cd برای پروژه ها. همچنین برای منشی و دسترسیش روی قرارداد نوشتن و پروپوزال نوشتن باز باشه به aatilis_ops فعلا و پس از تایید قرارداد توسط من، فایل های اون هم به پروژه اصلی برگرده با محدودیت دسترسی به پوشه های نالازم روی ops که ربطی به پروپوزال یا قرارداد ها یا اطلاعات مشتریان نداره. ولی ابزارها و اینا را در دسترس دستیارش باشه که بتونه براش درست کنه. منشی چون در مورد PR و اینا چیزی نمی دونه، مدیر کارسپاری مدیریت این کار را بر عهده میگیره و هر فرایندی که تایید هست را پس از بررسی به صورت خودکار sync می کنه با پروژه اصلی و PR ش را انجام و تایید می کنه. بعدا erpnext هم در مسیرش قرار میگیره …» |
+
+⚠️ **پیامد:** طرح B (`staff-access/DESIGN.md`) و کارت ۳۳ (مسیر `CLAUDE_CODE_STAFF`) بر فرض «اشتراک جدا یا فقط Ollama» نوشته شده بودند و باید با بند ۱ بازنویسی شوند. «استخر ایستگاه‌ها» و «ایستگاه کاری Gitea/PR» و «مدیر کارسپاری» قلم‌های تازه‌اند. impl-verify ی ۱۲/۲۶/۲۶b: **PASS** — CDP، ۷۰ گام رشد متن در ~۲۲٫۵s، `ollama/OLLAMA/0/0/226`؛ ایستگاه `zeynali` از UI جواب داد؛ ۴۰۳ها درست.
 
 ## Outcome of brief item ۱ (`SMO-M10`, ۱۴۰۵/۰۷/۲۲–۲۳)
 
