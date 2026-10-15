@@ -5,13 +5,14 @@
 // comment on `read_only` for why a workspace admin gets 403 here, not 404
 // — they already know the conversation exists because they can read it).
 import { NextRequest } from 'next/server'
-import { AiRoute, ChatMessageStatus, ChatRole, db, Prisma } from '@/lib/db'
+import { AiRoute, ChatMessageStatus, ChatRole, WorkspaceRole, db, Prisma } from '@/lib/db'
 import { chatApiError } from '@/lib/ai/errors'
 import { getConversationAccess } from '@/lib/ai/authz'
 import { getWorkspaceAiTenant } from '@/lib/ai/workspace-link'
 import { sendChatMessage } from '@/lib/ai/hub-client'
 import { currentUser } from '@/lib/current-user'
 import { parseSseEvents, type AiHubEvent } from '@/lib/ai/sse'
+import { requireRouteOneAccess } from '@/lib/ai/staff-access'
 
 export const dynamic = 'force-dynamic'
 
@@ -173,6 +174,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!user.workspaceId) return jsonResponse(chatApiError('no_workspace', 400), 400)
   const link = await getWorkspaceAiTenant(user.workspaceId)
   if (!link) return jsonResponse(chatApiError('ai_not_configured', 503), 503)
+
+  // 🔴 Card ۴۱: re-check the grant on EVERY send, not just at creation —
+  // otherwise revoking a member's `StaffAiAccess` row has no effect on a
+  // conversation they already opened (verify ی ۳۶'s "old conversation
+  // after revoke" gap). Station is the one the conversation was created
+  // with (`ChatConversation.model` — `pool` or a named station), never
+  // re-derived from this request: route ۱'s station is locked at creation
+  // (card ۱۸ (c)'s own rule, unchanged by this card). OWNER is exempt,
+  // same as everywhere else this gate runs.
+  if (conversation.route === AiRoute.CLAUDE_CODE_OWNER && user.role !== WorkspaceRole.OWNER) {
+    const access = await requireRouteOneAccess({ id: user.membershipId, role: user.role }, conversation.model)
+    if (!access.ok) {
+      return jsonResponse(
+        chatApiError('route_not_allowed', 403, {
+          message: `دسترسی به ایستگاه «${access.station}» برای شما فعال نیست. از مدیر سازمان بخواهید آن را برایتان فعال کند.`,
+        }),
+        403,
+      )
+    }
+  }
 
   // Persist the user's turn first, then create the assistant placeholder —
   // its id is what gets sent upstream as `Idempotency-Key` (card's 🔴 rule:
