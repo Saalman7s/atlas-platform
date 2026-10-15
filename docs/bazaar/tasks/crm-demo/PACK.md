@@ -30,7 +30,7 @@ Commit prefix: `feat(bazaar):`. Plain `git commit`; stage owned paths by name on
 
 | # | paths | agent | wave | status | commit |
 |---|---|---|---|---|---|
-| [۰۱](./cards/01.md) | `apps/bazaar/app/(protected)/customers/page.tsx` · `customers/components/**` · `customers/hooks/**` · `customers/demo-data.ts` · `customers/types.ts` · `apps/bazaar/config/menu.ts` (the `/customers` line only) | `impl-metronic` | ۱ | ⬜ | |
+| [۰۱](./cards/01.md) | `apps/bazaar/app/(protected)/customers/page.tsx` · `customers/components/**` · `customers/hooks/**` · `customers/demo-data.ts` · `customers/types.ts` · `apps/bazaar/config/menu.ts` (the `/customers` line only) | `impl-metronic` | ۱ | ✅ | `a8f9ec53` + `8fadb306` — 25 customers / 181 invoices, all aggregates derived (seeded PRNG), invariants checked; real `useQuery` with `initialData`; 200 on `/customers` |
 | [۰۲](./cards/02.md) | `apps/bazaar/app/(protected)/customers/[id]/**` | `impl-metronic` | ۲ | ⬜ | |
 | [۰۳](./cards/03.md) | — (verification only) | `impl-verify` | ۳ | ⬜ | |
 
@@ -38,3 +38,10 @@ Card ۰۲ reads (never edits) card ۰۱'s `demo-data.ts`, `types.ts` and hooks; 
 field it adds a hook or a derived helper **inside `[id]/`** and reports it.
 ⚠️ `apps/bazaar/config/menu.ts` is also owned by phase-17 card ۰۹ (wave 4). Card ۰۱ touches only
 the `/customers` line, and runs before ۰۹ is dispatched — no concurrent overlap.
+
+## Findings from card ۰۱ (BZR-M16, 1405/07/23) — every later card must know these
+
+- 🔴 **`vendor/metronic/` does not exist on this station** (`.gitignore:107`; absent from every clone here). The Metronic copy references above are unreachable. Copy from bazaar's own Metronic descendants instead and keep their `// Source:` lines — card ۰۱ used `suppliers/components/supplier-list.tsx`, `reports/components/kpi-cards.tsx`, `suppliers/page.tsx`.
+- Card ۰۱ ships shared pieces under `customers/components/`: `labels.tsx` (labels + Badge-variant maps), `balance-badge.tsx`, `demo-data-badge.tsx` (renders `null` when `DEMO_MODE` is false). Card ۰۲ imports them; it does not restate them.
+- ⚠️ The cards' acceptance greps match on **comments too** (the path itself contains `customers`). A comment saying "no national ID here" fails the test. Phrase such comments without the forbidden words.
+- Demo dates are relative to *Tehran midnight today*, so the data never looks stale and SSR/hydration agree.
