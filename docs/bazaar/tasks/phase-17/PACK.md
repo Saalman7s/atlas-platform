@@ -36,7 +36,7 @@ cd apps/bazaar && npx tsc --noEmit
 | [۱۱](./cards/11.md) | `apps/bazaar/app/api/profit-share-settings/route.ts` · `apps/bazaar/app/(protected)/stakeholders/components/profit-share-settings-sheet.tsx` · `.../stakeholders/components/stakeholders-toolbar.tsx` · `.../stakeholders/hooks/use-profit-share-settings.ts` · `.../stakeholders/types.ts` | `impl-feature` | ۴ | ⬜ | |
 | [۱۲](./cards/12.md) | `apps/bazaar/app/(protected)/reports/period/**` | `impl-feature` | ۵ | ⬜ | |
 | [۱۳](./cards/13.md) | — (verification only; edits nothing) | `impl-verify` | ۶ | 🚫 BLOCKED ON ENVIRONMENT | |
-| [۱۴](./cards/14.md) | `packages/core/database/prisma/bazaar/migrations/20261015000000_phase17_step5_period_reopen/migration.sql` · `packages/core/database/prisma/bazaar/schema.prisma` · `apps/bazaar/prisma/schema.prisma` · `apps/bazaar/lib/periods/reopen-preconditions.ts` · `apps/bazaar/lib/periods/reopen-preconditions.test.ts` | `impl-build` | ۲ʹ | ⬜ | |
+| [۱۴](./cards/14.md) | `packages/core/database/prisma/bazaar/migrations/20261015000000_phase17_step5_period_reopen/migration.sql` · `packages/core/database/prisma/bazaar/schema.prisma` · `apps/bazaar/prisma/schema.prisma` · `apps/bazaar/lib/periods/reopen-preconditions.ts` · `apps/bazaar/lib/periods/reopen-preconditions.test.ts` | `impl-build` | ۲ʹ | ✅ | `e82fbbf5` — 10 tests; 34 migrations replayed on scratch DB, `migrate diff` empty; named relations `PeriodClosedBy`/`PeriodReopenedBy` |
 | [۱۵](./cards/15.md) | `apps/bazaar/lib/periods/reopen-period.ts` · `apps/bazaar/lib/periods/reopen-period.test.ts` · `apps/bazaar/app/api/periods/[id]/reopen/route.ts` | `impl-build` | ۴ | ⬜ | |
 
 ## Waves — what is parallel and why the next one waits
