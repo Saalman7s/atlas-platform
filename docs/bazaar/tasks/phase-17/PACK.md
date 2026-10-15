@@ -133,6 +133,20 @@ Spec §۴-۳ justifies periodic averaging with "the freight and customs invoice 
 
 **Decision: card ۰۷ rejects it with `409` and a message naming the period** — «دورهٔ ۱۴۰۵ فصل ۲ بسته شده است؛ این هزینه باید در دورهٔ باز ثبت شود». The expense is then recorded against the open period, where it is visible. This applies to `ExpenseDoc` create/delete, `PurchaseInvoice` confirm, `ProductionOrder` confirm, and `PaymentOut` create/edit/delete — the four document types whose date is user-settable. **Reopening a closed period is out of scope for step 5 and no route may set `CLOSED → OPEN`.**
 
+### ق۱۴ — a CLOSED period CAN be reopened (technician ۰۴, 1405/07/23 — supersedes the last sentence of ق۷)
+
+Asked by `BZR-M16`, answered by Mr. Erfanian (technician ۰۴, who has written accounting software), verbatim:
+
+> دوره مالی بسته شده قطعا قابل باز شدن هست، منتهی با پیش‌شرط‌هایی:
+> ۱- سطح دسترسی با بالاترین سطح (مدیر مالی ارشد) مجاز به این کار می‌باشد
+> ۲- بکاپ الزامی از همه دوره‌ها قبل از بازگشایی جهت جلوگیری از دست رفتن داده در صورت خطاهای انسانی
+> ۳- در صورت هر گونه تغییر در دوره بسته‌شده، سند اختتامیه آن دوره و سند افتتاحیه دوره جدید باید مجدد صادر گردد
+
+Consequences, before wave 3 is dispatched: card ۱۰ must not tell the user the close is irreversible;
+the reopen path is new card(s) ۱۴+ designed by `impl-architect`, who also says whether cards
+۰۶/۰۷/۱۰ need amending (the closing/opening entries of condition ۳ live in phase 24's books).
+Until that lands, ق۷'s 409 guard stands unchanged — a closed period is still closed.
+
 ### ق۸ — how `PAID` settlement is recorded, so capital balance stays `Σ amount`
 
 `PaymentOut` + **two** `CapitalMove` rows, both at `endDate`: `PROFIT_RETAINED` `+share` (the distribution being credited) and `PROFIT_PAID` `−share` (it leaving again). Net effect on capital zero, which is exactly what the enum comment means by "does not reduce capital". One code path for both settlements — `RETAINED` is the first row alone — and the invariant `capitalBalance = Σ CapitalMove.amount` (relied on by `app/api/stakeholders/route.ts`'s `groupBy`) stays literally true. No zero-amount rows, no `WITHDRAWAL` (that means the owner took money out of capital, a different event). `RETAINED` is the standing procedure (`BRIEF ت۹`); `PAID` is supported and not the current practice.
