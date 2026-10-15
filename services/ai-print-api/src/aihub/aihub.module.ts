@@ -5,6 +5,7 @@ import { GenerateModule } from './generate/generate.module';
 import { ChatModule } from './chat/chat.module';
 import { ClaudeRunnerAdapterModule } from './adapters/claude-runner/claude-runner-adapter.module';
 import { OllamaAdapterModule } from './adapters/ollama/ollama-adapter.module';
+import { StationsModule } from './stations/stations.module';
 
 /**
  * Integration point for the ai-hub transfer chain (SMO-M4 chat pack): card ۳
@@ -34,9 +35,25 @@ import { OllamaAdapterModule } from './adapters/ollama/ollama-adapter.module';
  * Card ۱۲ added `OllamaAdapterModule` the same way — route ۳'s real
  * adapter, declining to register when `OLLAMA_BASE_URL` is unset (ت۱۷:
  * Ollama is a config, not a prerequisite).
+ *
+ * Card ۳۵ added `StationsModule` — NOT part of the adapter transfer chain
+ * above (it owns no `AiHubAdapter`), but following the exact same "one
+ * import line" rule: `@Global()` (see `stations.module.ts`'s own doc
+ * comment), so `ChatModule`/`GenerateModule` — card ۳۵'s OTHER owned files
+ * — can constructor-inject `StationPoolService` without either module
+ * needing its own edit, the same way both already use
+ * `AiHubAdapterRegistryModule` without re-declaring it.
  */
 @Module({
-  imports: [MeteringModule, RoutingModule, GenerateModule, ChatModule, ClaudeRunnerAdapterModule, OllamaAdapterModule],
+  imports: [
+    MeteringModule,
+    RoutingModule,
+    GenerateModule,
+    ChatModule,
+    ClaudeRunnerAdapterModule,
+    OllamaAdapterModule,
+    StationsModule,
+  ],
   exports: [MeteringModule, RoutingModule, GenerateModule, ChatModule],
 })
 export class AiHubModule {}

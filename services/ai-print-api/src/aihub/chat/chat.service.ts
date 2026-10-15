@@ -28,6 +28,15 @@ import {
   serializeRialQuota,
 } from '../generate/generate-response.util';
 import { DEFAULT_STATION_ID, isStationAwareAdapter, OwnerRouteLockService } from '../generate/owner-route-lock.service';
+import { StationPoolService } from '../stations/station-pool.service';
+import { POOL_STATION_SELECTOR } from '../stations/station-registry';
+import {
+  AdapterStreamOutcome,
+  consumeAdapterStreamAttempt,
+  isRetryableStationQuotaFailure,
+} from '../stations/consume-adapter-stream';
+import { resolveCooldownUntil } from '../stations/cooldown';
+import { AllStationsExhaustedException } from '../stations/station-pool.exceptions';
 
 export interface ChatContext {
   tenant: AuthTenant;
@@ -85,6 +94,7 @@ export class ChatService {
     private readonly routeResolver: RouteResolverService,
     private readonly adapters: AiHubAdapterRegistry,
     private readonly ownerLock: OwnerRouteLockService,
+    private readonly stationPool: StationPoolService,
   ) {}
 
   async chat(ctx: ChatContext): Promise<Observable<MessageEvent>> {
@@ -119,8 +129,36 @@ export class ChatService {
     // chose at conversation creation (`ChatConversation.model` — see
     // `ChatDto.model`'s doc comment). Every other route is unaffected —
     // `resolved.model`/`ROUTE_DEFAULT_MODEL` exactly as before.
-    const model =
-      route === AiRoute.CLAUDE_CODE_OWNER && body.model ? body.model : (resolved.model ?? ROUTE_DEFAULT_MODEL[route]);
+    //
+    // 🔴 Card ۳۵: `model === 'pool'` OR no station named at all ⇒ the
+    // STATION POOL picks (DESIGN.md §۱ decision ۲) — but ONLY when a pool
+    // is actually configured (`AI_HUB_STATION_POOL` has at least one entry
+    // for this route); an unconfigured pool falls back to today's exact
+    // behaviour (`DEFAULT_STATION_ID`), so this is additive, never a
+    // behaviour change for a deployment that hasn't opted in. Naming a
+    // station explicitly (anything else) still works exactly as before and
+    // never enters the pool — never checked against cooldown either (test
+    // ۷'s "no switch, even in cooldown").
+    let isPoolMode = false;
+    let explicitStation: string | null = null;
+    let model: string;
+    if (route === AiRoute.CLAUDE_CODE_OWNER) {
+      const requested = body.model || null;
+      const poolConfigured = this.stationPool.listForRoute(route).length > 0;
+      if (poolConfigured && (!requested || requested === POOL_STATION_SELECTOR)) {
+        isPoolMode = true;
+        // Placeholder only — card ۳۵'s rule that exactly ONE UsageRecord is
+        // written, for whichever station REALLY answered, means the real
+        // value is decided per-attempt inside `streamPooledOwnerRoute`, not
+        // here.
+        model = ROUTE_DEFAULT_MODEL[route];
+      } else {
+        explicitStation = requested ?? DEFAULT_STATION_ID;
+        model = explicitStation;
+      }
+    } else {
+      model = resolved.model ?? ROUTE_DEFAULT_MODEL[route];
+    }
     const unit = body.unit ?? null;
     const modelTier = body.modelTier ?? 'standard';
     const feature = body.feature;
@@ -202,11 +240,12 @@ export class ChatService {
     // 🔴 Card ۱۸: unknown station ⇒ a typed 400, BEFORE any lock/stream —
     // never a silent fallback to some other runner/account. Structural
     // check (`isStationAwareAdapter`), not an import of the claude-runner
-    // adapter module — see that function's doc comment.
-    const station = route === AiRoute.CLAUDE_CODE_OWNER ? (body.model || DEFAULT_STATION_ID) : null;
-    if (station && isStationAwareAdapter(adapter) && !adapter.isKnownStation(station)) {
+    // adapter module — see that function's doc comment. Card ۳۵: skipped
+    // entirely in pool mode — `'pool'` is never a real station and must
+    // never be injected into `isKnownStation()` (that card's explicit rule).
+    if (explicitStation && isStationAwareAdapter(adapter) && !adapter.isKnownStation(explicitStation)) {
       throw new HttpException(
-        { error: 'unknown_station', message: `unknown Claude Code station "${station}"`, requestId },
+        { error: 'unknown_station', message: `unknown Claude Code station "${explicitStation}"`, requestId },
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -214,7 +253,10 @@ export class ChatService {
     const meterArgs = { tenantId: tenant.id, subjectRef, route, feature, unit, provider, model, modelTier, idempotencyKey };
 
     if (route === AiRoute.CLAUDE_CODE_OWNER) {
-      return this.streamOwnerRoute({ adapter, adapterRequest, requestId, meterArgs, socket, station: station! });
+      if (isPoolMode) {
+        return this.streamPooledOwnerRoute({ adapter, adapterRequest, requestId, meterArgs, socket });
+      }
+      return this.streamOwnerRoute({ adapter, adapterRequest, requestId, meterArgs, socket, station: explicitStation! });
     }
 
     return this.streamUnlockedRoute({ adapter, adapterRequest, route, requestId, meterArgs, socket });
@@ -294,6 +336,234 @@ export class ChatService {
     });
 
     return this.toSseObservable(subject, abortController, requestId, socket);
+  }
+
+  // ───────────────────────────────────────── route ۱ — station pool (card ۳۵)
+
+  /**
+   * Card ۳۵'s pool path — `model === 'pool'` or no station named at all.
+   * Deliberately a SEPARATE method from `streamOwnerRoute` above rather
+   * than a branch inside it: that method (and `consumeStream`) is left
+   * byte-for-byte untouched for the explicit-station case, so cards ۴/۵/
+   * ۱۸/۲۱'s existing acceptance tests have zero surface to regress against.
+   *
+   * Same "signal acquired, THEN return the Observable" trick as
+   * `streamOwnerRoute`, generalised over MULTIPLE stations: a station that
+   * is BUSY (lock not acquired) is skipped and the next candidate tried,
+   * all before any Observable is returned — card ۳۵'s rule that "busy" only
+   * ever reaches the user once EVERY candidate is busy. The very first lock
+   * actually acquired is what "signals" (`signalStarted`); from that moment
+   * on, every event is pushed through `subject`, so later retries (a LIVE
+   * `station_quota_exhausted`, invisible to the client — see
+   * `consumeAdapterStreamAttempt`'s doc comment) happen entirely behind an
+   * already-open SSE stream, surfaced as a typed error EVENT (never a
+   * second HTTP response) if they too run out of candidates.
+   *
+   * `runExclusive` calls here are SIBLINGS, never nested: each station's
+   * lock is acquired, used for exactly that station's attempt, and
+   * released (the transaction behind `runExclusive` commits when its task
+   * returns) BEFORE the next station is even picked — so a failed/busy
+   * station's lock is never held a moment longer than that station's own
+   * attempt took.
+   */
+  private async streamPooledOwnerRoute(args: {
+    adapter: AiHubAdapter;
+    adapterRequest: AiHubGenerateRequest;
+    requestId: string;
+    meterArgs: MeterArgs;
+    socket: Socket;
+  }): Promise<Observable<MessageEvent>> {
+    const { adapter, adapterRequest, requestId, meterArgs, socket } = args;
+
+    const subject = new ReplaySubject<AiHubEvent>();
+    const abortController = new AbortController();
+
+    let signalStarted: () => void = () => {};
+    const startedSignal = new Promise<void>((resolve) => {
+      signalStarted = resolve;
+    });
+
+    const chainPromise = this.runPoolChain({
+      adapter,
+      adapterRequestBase: adapterRequest,
+      signal: abortController.signal,
+      subject,
+      requestId,
+      meterArgsBase: meterArgs,
+      signalStarted,
+    });
+
+    const started = await Promise.race([
+      startedSignal.then(() => true),
+      chainPromise.then(
+        () => false,
+        () => false,
+      ),
+    ]);
+
+    if (!started) {
+      // The chain settled (necessarily by throwing — see `runPoolChain`'s
+      // doc comment) without a single station ever starting: re-await so
+      // the SAME rejection propagates as a plain HttpException, exactly
+      // like `streamOwnerRoute`'s pre-stream 429 — no Observable, no SSE
+      // commitment was ever made.
+      await chainPromise;
+      /* istanbul ignore next — chainPromise always rejects on this path */
+      throw new Error('unreachable: runPoolChain settled without starting and without throwing');
+    }
+
+    void chainPromise.catch((error) => {
+      this.logger.error(`chat: pooled owner-route stream failed requestId=${requestId}`, error as Error);
+    });
+
+    return this.toSseObservable(subject, abortController, requestId, socket);
+  }
+
+  /**
+   * The actual pick → lock → attempt → (retry | finalise) loop, run OUTSIDE
+   * of any single `runExclusive` scope (see `streamPooledOwnerRoute`'s doc
+   * comment on why no nesting). Resolves once a terminal decision has been
+   * reached for the WHOLE request:
+   *   - thrown, if NO station ever started (`startedOnce` stays false) —
+   *     the caller turns this into a pre-stream `HttpException`;
+   *   - resolved normally otherwise — a typed error event or a `done` was
+   *     already pushed to `subject`, and `subject.complete()` already ran.
+   */
+  private async runPoolChain(args: {
+    adapter: AiHubAdapter;
+    adapterRequestBase: AiHubGenerateRequest;
+    signal: AbortSignal;
+    subject: ReplaySubject<AiHubEvent>;
+    requestId: string;
+    meterArgsBase: MeterArgs;
+    signalStarted: () => void;
+  }): Promise<void> {
+    const { adapter, adapterRequestBase, signal, subject, requestId, meterArgsBase, signalStarted } = args;
+    const route = meterArgsBase.route;
+
+    let excluded: string[] = [];
+    let exhaustedDueToBusy = false;
+    let startedOnce = false;
+
+    while (true) {
+      const station = await this.stationPool.pick(route, excluded);
+
+      if (!station) {
+        if (!startedOnce) {
+          // Pre-stream: nothing has run yet, so this is still a plain
+          // HttpException, same transport as today's 429.
+          if (exhaustedDueToBusy) {
+            await this.metering.recordFailure({ ...meterArgsBase, status: 'REJECTED', errorCode: 'route_concurrency_limit' });
+            throw new OwnerRouteConcurrencyException(requestId);
+          }
+          const nearest = await this.stationPool.nearestUnavailableUntil(route);
+          await this.metering.recordFailure({ ...meterArgsBase, status: 'QUOTA_EXCEEDED', errorCode: 'all_stations_exhausted' });
+          throw new AllStationsExhaustedException({ unavailableUntil: nearest, requestId });
+        }
+
+        // Mid-stream: the Observable is already in the client's hands —
+        // surface the SAME two outcomes as a typed SSE error event instead
+        // of a second HTTP response, then finalise and complete.
+        if (exhaustedDueToBusy) {
+          await this.metering.recordFailure({ ...meterArgsBase, status: 'REJECTED', errorCode: 'route_concurrency_limit' });
+          subject.next({ type: 'error', message: 'route_concurrency_limit', code: 'route_concurrency_limit' });
+        } else {
+          const nearest = await this.stationPool.nearestUnavailableUntil(route);
+          await this.metering.recordFailure({ ...meterArgsBase, status: 'QUOTA_EXCEEDED', errorCode: 'all_stations_exhausted' });
+          subject.next({
+            type: 'error',
+            message: nearest ? nearest.toISOString() : '',
+            code: 'all_stations_exhausted',
+          });
+        }
+        subject.complete();
+        return;
+      }
+
+      const adapterRequest: AiHubGenerateRequest = { ...adapterRequestBase, model: station.id };
+
+      const lockOutcome = await this.ownerLock.runExclusive(station.id, async () => {
+        startedOnce = true;
+        signalStarted();
+        return consumeAdapterStreamAttempt({
+          adapter,
+          adapterRequest,
+          signal,
+          forwardEvent: (event) => subject.next(event),
+        });
+      });
+
+      if (!lockOutcome.acquired) {
+        exhaustedDueToBusy = true;
+        excluded = [...excluded, station.id];
+        continue;
+      }
+
+      const outcome = lockOutcome.result;
+
+      if (isRetryableStationQuotaFailure(outcome)) {
+        await this.stationPool.markCooldown(
+          station.id,
+          resolveCooldownUntil(outcome.errorMessage),
+          'quota_exhausted',
+        );
+        excluded = [...excluded, station.id];
+        continue;
+      }
+
+      // Terminal for the whole request — success, or a genuine
+      // non-retryable error (an abort, a different provider error, or a
+      // quota error that — against the normal case — leaked some text
+      // first, which card ۳۵'s rule says must surface as-is, no switch).
+      await this.stationPool.markUsed(station.id);
+      await this.finalizePooledAttempt(outcome, { ...meterArgsBase, model: station.id }, subject, requestId);
+      return;
+    }
+  }
+
+  /**
+   * Finalises ONE pooled attempt's `UsageRecord` and terminates `subject` —
+   * the same charge/recordFailure + `done`/error + `complete()` shape as
+   * `consumeStream`'s own tail (that method is left untouched; this is its
+   * pool-mode sibling, operating on `AdapterStreamOutcome` instead of the
+   * `StreamAccumulator` that method builds internally).
+   */
+  private async finalizePooledAttempt(
+    outcome: AdapterStreamOutcome,
+    meterArgs: MeterArgs,
+    subject: ReplaySubject<AiHubEvent>,
+    requestId: string,
+  ): Promise<void> {
+    try {
+      if (outcome.errorCode && outcome.errorCode !== 'aborted') {
+        await this.metering.recordFailure({
+          ...meterArgs,
+          inputTokens: outcome.inputTokens,
+          outputTokens: outcome.outputTokens,
+          cachedTokens: outcome.cachedTokens,
+          status: 'PROVIDER_ERROR',
+          errorCode: outcome.errorCode,
+        });
+      } else {
+        const charge = await this.metering.chargeSuccess({
+          ...meterArgs,
+          inputTokens: outcome.inputTokens,
+          outputTokens: outcome.outputTokens,
+          cachedTokens: outcome.cachedTokens,
+          nominalCostUsd: outcome.nominalCostUsd,
+        });
+        if (!outcome.aborted) {
+          subject.next({ type: 'done', usageRecordId: charge.usageRecord.id });
+        }
+      }
+    } catch (error) {
+      this.logger.error(`chat: pooled usage finalisation failed requestId=${requestId}`, error as Error);
+      if (!outcome.aborted && !outcome.errorCode) {
+        subject.next({ type: 'done' });
+      }
+    } finally {
+      subject.complete();
+    }
   }
 
   // ───────────────────────────────────────────────── routes ۲/۳ — no lock
