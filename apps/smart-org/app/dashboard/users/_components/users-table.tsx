@@ -34,6 +34,7 @@ import { ROLE_LABELS, toPersianDigits } from '../_strings'
 import { EditMemberDialog } from './edit-member-dialog'
 import { ChangePasswordDialog } from './change-password-dialog'
 import { DeactivateDialog } from './deactivate-dialog'
+import { AiAccessDialog } from './ai-access-dialog'
 
 // Simple client-side debounce for search
 function useDebounce<T>(value: T, delay = 350): T {
@@ -54,6 +55,7 @@ export function UsersTable() {
   const [editingMember, setEditingMember] = useState<MemberRow | null>(null)
   const [changingPasswordMember, setChangingPasswordMember] = useState<MemberRow | null>(null)
   const [togglingMember, setTogglingMember] = useState<MemberRow | null>(null)
+  const [aiAccessMember, setAiAccessMember] = useState<MemberRow | null>(null)
 
   useEffect(() => {
     setPagination((p) => ({ ...p, pageIndex: 0 }))
@@ -167,6 +169,7 @@ export function UsersTable() {
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={() => setEditingMember(m)}>ویرایش اطلاعات</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setChangingPasswordMember(m)}>تغییر رمز عبور</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setAiAccessMember(m)}>دسترسی دستیار</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setTogglingMember(m)}>
                   {m.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
                 </DropdownMenuItem>
@@ -230,6 +233,11 @@ export function UsersTable() {
         open={!!togglingMember}
         onOpenChange={(open) => { if (!open) setTogglingMember(null) }}
         member={togglingMember}
+      />
+      <AiAccessDialog
+        open={!!aiAccessMember}
+        onOpenChange={(open) => { if (!open) setAiAccessMember(null) }}
+        member={aiAccessMember}
       />
     </DataGrid>
   )
