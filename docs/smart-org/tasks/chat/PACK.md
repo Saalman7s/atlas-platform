@@ -62,7 +62,7 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | [۳۶](./cards/36.md) | `lib/ai/stations.ts` · `api/chat/stations/route.ts` (**after ۱۷**) · chat station picker · `chat/strings.ts` · `.env.example` | C | `impl-feature` | ۱۲ (after ۳۵, ۱۷) | ⬜ approved ۰۷/۲۳ | |
 | [۳۲](./cards/32.md) | `services/claude-runner/{server.js,.env.example,README.md,__checks__/**}` — ⚠️ **`config.js` is forbidden** (SMO-M11 prompt + Saeed's route-1 policy): the readonly profile must live outside it. README also: replace stale «No systemd unit/Autostart» with a pointer to `aatilis_ops/…/docs/02-services/claude-runner.md` (office-server CORE-M21) | — | `impl-build` | ۱۲ | ✅ (کارگر: ۶/۶، `config.js` دیف صفر — پروفایل در `profiles.js`؛ **verify نشده**) | `d2715f6c` |
 | [۳۰](./cards/30.md) | `services/session-console/**` (from ۲۷) · `api/console/actions/**` · `dashboard/console/_actions/**` | C+ | `impl-build` | ۱۳ | ⬜ approved ۰۷/۲۳ | |
-| [۳۱](./cards/31.md) | `features/session-console/HANDOFF_TO_OFFICE_SERVER.md` · `apps/smart-org/package.json` (2 scripts) · `.env.example` — **SMO-M12:** HANDOFF باید یادآوری کند uid ی `smartorg-web` به دو خط `dev-localport-guard` (`3019:3019 1000 panel`، `4033:4033 1000 session-console`) با ویرگول افزوده شود (CORE-M22، ۰۷/۲۳) | — | `impl-chore` | ۱۳ | ⬜ approved ۰۷/۲۳ | |
+| [۳۱](./cards/31.md) | `features/session-console/HANDOFF_TO_OFFICE_SERVER.md` · `apps/smart-org/package.json` (2 scripts) · `.env.example` — **SMO-M12:** HANDOFF باید یادآوری کند uid ی `svc-smart-org` به دو خط `dev-localport-guard` (`3019:3019 1000 panel`، `4033:4033 1000 session-console`) با ویرگول افزوده شود (CORE-M22، ۰۷/۲۳) | — | `impl-chore` | ۱۳ | ⬜ approved ۰۷/۲۳ | |
 | [۳۴](./cards/34.md) | `features/staff-access/HANDOFF_TO_OFFICE_SERVER.md` | — | `impl-chore` | ۱۳ | ⬜ approved ۰۷/۲۳ | |
 | [۳۷](./cards/37.md) | `features/staff-access/WORKSTATION.md` · `scripts/ops/ops-sales-export.sh` | — | `impl-build` | ۱۳ | ⬜ approved ۰۷/۲۳ | |
 
@@ -212,7 +212,7 @@ Three files import the generated client directly — `lib/db.ts` (imports `Prism
 
 | سؤال | جواب سعید |
 |---|---|
-| کاربر لینوکس پنل (A1) | **`smartorg-web` جدا**؛ کنسول روی `saeed` |
+| کاربر لینوکس پنل (A1) | **`svc-smart-org` جدا**؛ کنسول روی `saeed` |
 | عامل دوم کنسول (A2) | **پیامک** (`@atlas/sms` + جدول `OTP` ی موجود) — نه TOTP |
 | سشن تازه از پنل (A3) | «مدیر تازه از نسخه اول کنسول فقط در ادامه زنجیره امکان پذیر هست، ایجاد یک زنجیره جدید مدیر در یک موضوع جدید در ابتدا توسط شخص من (saeed) انجام میشود که بعدا به مدیر توسعه سازمان سپرده میشه که در صورت تایید و از طریق پیامی که هر مدیری به مدیر توسعه سازمان میده بررسی میشه درخواست و با توجه به قواعد پیاده سازی شده، اگر تایید بود ایجاد میشود زنجیره جدید مدیران، اگر نیاز به تایید بود که صف می شود درخواست و اگر هم رد بود که رد می شود. ولی در ادامه یک زنجیره که قبلا تعریف شده … مشکلی نیست و به صورت خودکار مدیران و با تایید کارشناس فنی و یا اپراتور، به سشن بعدی انجام میشود.» ⇒ v1: **جانشین در زنجیره‌ی موجود ✅** (با تأیید کارشناس فنی/اپراتور) · **زنجیره‌ی تازه ❌** (فقط سعید؛ بعداً صف درخواست نزد «مدیر توسعه سازمان») |
 | مرز شبکه (A4) | **LAN + WireGuard** (`127.0.0.1` + `192.168.2.11` با nft) |

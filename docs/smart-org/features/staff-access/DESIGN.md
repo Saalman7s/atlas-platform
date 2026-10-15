@@ -84,8 +84,8 @@ private isHomeTenant(tenantId)  …                       // تازه، فقط �
 ```
 کاربر لینوکس جدا        کلون جدا                 remote            بازگشت به پروژه
 tech01 (هست)       /srv/claude/tech01/atlas-platform   shared → Gitea   شاخه + PR
-tech02 (نیست)      /srv/claude/tech02/atlas-platform   shared → Gitea   شاخه + PR
-tech02 (منشی)      /srv/claude/tech02/ops-sales        ops-sales.git    sync ی «مدیر کارسپاری»
+sec01 (نیست)      /srv/claude/sec01/atlas-platform   shared → Gitea   شاخه + PR
+sec01 (منشی)      /srv/claude/sec01/ops-sales        ops-sales.git    sync ی «مدیر کارسپاری»
 ```
 
 - **remote:** v1 روی `shared` (`/srv/git/atlas-platform.git`) چون Gitea از dev timeout می‌دهد (سنجیده). سوییچ بعدی = `git remote set-url`؛ هیچ کد و هیچ روالی عوض نمی‌شود. CI/CD روی Gitea (`.gitea/workflows/` از قبل در مخزن هست) بعد از همان سوییچ معنا پیدا می‌کند.
@@ -103,8 +103,8 @@ tech02 (منشی)      /srv/claude/tech02/ops-sales        ops-sales.git    sync
 
 | # | خواسته | دلیل |
 |---|---|---|
-| ۱ | کاربر `tech02` مثل `tech01` (گروه خودش + `devshare`؛ بی `docker`، بی `sudo`؛ خانه `0700`) | منشی/۰۲ کاربر ندارد |
-| ۲ | تأیید `sudo -l -U tech01` و `tech02` خالی است | ما بی رمز نتوانستیم بسنجیم |
+| ۱ | کاربر `sec01` مثل `tech01` (گروه خودش + `devshare`؛ بی `docker`، بی `sudo`؛ خانه `0700`) | منشی/۰۲ کاربر ندارد |
+| ۲ | تأیید `sudo -l -U tech01` و `sec01` خالی است | ما بی رمز نتوانستیم بسنجیم |
 | ۳ | کلون‌های `/srv/claude/<user>/…` با مالکیت همان کاربر، بی هیچ `.env` | cwd ی پروفایل `readonly` |
 | ۴ | sync ی ساعتی `/srv/git/atlas-platform.git` (امروز ۲ روز کهنه) | کارمند روی کد قدیمی کار نکند |
 | ۵ | یک instance ی runner به‌ازای هر کارمند: `User=<tech0X>`، پورت `4034`/`4035` (آزاد)، `CLAUDE_RUNNER_PROFILE=readonly`، `CLAUDE_CONFIG_DIR=/home/<tech0X>/.claude`، توکن مخصوص خودش | پروفایل کارت ۳۲ بی یونیت اجرا نمی‌شود |
