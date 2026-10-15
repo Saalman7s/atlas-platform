@@ -77,7 +77,9 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'معاملات فصلی', path: '/tax/quarterly', icon: 'calendar-search', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'مالیات', comingSoon: true, expectedSprint: '۲۴' },
 
   // ── فروش (مشتری و مرجوعی) ────────────────────────────────────────────
-  { title: 'مشتریان', path: '/customers', icon: 'address-book', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'فروش', comingSoon: true, expectedSprint: '۲۴' },
+  // پوستهٔ نمایشی CRM (۱۴۰۵/۰۷/۲۳) — صفحه باز است و دادهٔ نمونه نشان می‌دهد، پس
+  // دیگر comingSoon نیست. دادهٔ واقعی مشتری منتظر تصمیم حریم خصوصی فاز ۸ است.
+  { title: 'مشتریان', path: '/customers', icon: 'address-book', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'فروش' },
   // ۱۴۰۵/۰۶/۱۴ به تصمیم سعید: ثبت مرجوعی برای اپراتور هم باز شد (roles حذف شد) — ولی
   // «ابطال فاکتور» داخل همین صفحه هنوز فقط‌مدیر است، سمت سرور (DELETE /api/invoices/[id])
   // و در خودِ صفحه (دکمه‌اش برای اپراتور مخفی است، نه فقط غیرفعال)
