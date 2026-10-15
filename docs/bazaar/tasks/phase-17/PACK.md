@@ -28,7 +28,7 @@ cd apps/bazaar && npx tsc --noEmit
 | [۰۳](./cards/03.md) | `apps/bazaar/lib/capital/weighted-capital.ts` · `.../profit-split.ts` · `.../share-settings.ts` · their `*.test.ts` · `apps/bazaar/lib/money/allocate.test.ts` (new file only) | `impl-build` | ۲ | ✅ | `f9d8dc28` — 33 tests; worker clamps negative weighted capital to 0 in the capital pool (else close would throw), put ق۱۲ zero-stakeholder rule in `splitPeriodProfit`, echoes `weightedCapital` per row for card ۰۶ |
 | [۰۴](./cards/04.md) | `apps/bazaar/lib/inventory/valuation.ts` · `apps/bazaar/lib/inventory/valuation.test.ts` | `impl-build` | ۲ | ✅ | `9b5ebdac` — 6 tests incl. qty-0 omission and mixed-set Σ |
 | [۰۵](./cards/05.md) | `apps/bazaar/lib/inventory/write-valuation-snapshot.ts` · `apps/bazaar/app/api/inventory/valuation/route.ts` | `impl-build` | ۳ | ⬜ | |
-| [۰۶](./cards/06.md) | `apps/bazaar/lib/periods/collect-period-inputs.ts` · `.../close-period.ts` · `apps/bazaar/app/api/periods/**` | `impl-build` | ۳ | ⬜ | |
+| [۰۶](./cards/06.md) | `apps/bazaar/lib/periods/collect-period-inputs.ts` · `.../close-period.ts` · `apps/bazaar/app/api/periods/route.ts` · `apps/bazaar/app/api/periods/[id]/route.ts` · `apps/bazaar/app/api/periods/[id]/preflight/route.ts` · `apps/bazaar/app/api/periods/[id]/close/route.ts` | `impl-build` | ۳ | ⬜ | |
 | [۰۷](./cards/07.md) | `apps/bazaar/lib/periods/closed-period-guard.ts` · `apps/bazaar/app/api/purchase-invoices/[id]/confirm/route.ts` · `apps/bazaar/app/api/production-orders/[id]/confirm/route.ts` · `apps/bazaar/app/api/expenses/route.ts` · `apps/bazaar/app/api/expenses/[id]/route.ts` · `apps/bazaar/app/api/payments-out/route.ts` · `apps/bazaar/app/api/payments-out/[id]/route.ts` | `impl-build` | ۳ | ⬜ | |
 | [۰۸](./cards/08.md) | `apps/bazaar/app/api/reports/period/route.ts` | `impl-feature` | ۳ | ⬜ | |
 | [۰۹](./cards/09.md) | `apps/bazaar/app/(protected)/periods/page.tsx` · `.../periods/types.ts` · `.../periods/hooks/**` · `.../periods/components/period-list.tsx` · `.../periods/components/period-form-sheet.tsx` · `apps/bazaar/components/reports/period-pl-breakdown.tsx` · `apps/bazaar/config/menu.ts` | `impl-build` | ۴ | ⬜ | |
@@ -36,6 +36,8 @@ cd apps/bazaar && npx tsc --noEmit
 | [۱۱](./cards/11.md) | `apps/bazaar/app/api/profit-share-settings/route.ts` · `apps/bazaar/app/(protected)/stakeholders/components/profit-share-settings-sheet.tsx` · `.../stakeholders/components/stakeholders-toolbar.tsx` · `.../stakeholders/hooks/use-profit-share-settings.ts` · `.../stakeholders/types.ts` | `impl-feature` | ۴ | ⬜ | |
 | [۱۲](./cards/12.md) | `apps/bazaar/app/(protected)/reports/period/**` | `impl-feature` | ۵ | ⬜ | |
 | [۱۳](./cards/13.md) | — (verification only; edits nothing) | `impl-verify` | ۶ | 🚫 BLOCKED ON ENVIRONMENT | |
+| [۱۴](./cards/14.md) | `packages/core/database/prisma/bazaar/migrations/20261015000000_phase17_step5_period_reopen/migration.sql` · `packages/core/database/prisma/bazaar/schema.prisma` · `apps/bazaar/prisma/schema.prisma` · `apps/bazaar/lib/periods/reopen-preconditions.ts` · `apps/bazaar/lib/periods/reopen-preconditions.test.ts` | `impl-build` | ۲ʹ | ⬜ | |
+| [۱۵](./cards/15.md) | `apps/bazaar/lib/periods/reopen-period.ts` · `apps/bazaar/lib/periods/reopen-period.test.ts` · `apps/bazaar/app/api/periods/[id]/reopen/route.ts` | `impl-build` | ۴ | ⬜ | |
 
 ## Waves — what is parallel and why the next one waits
 
@@ -43,8 +45,9 @@ cd apps/bazaar && npx tsc --noEmit
 |---|---|---|
 | **۱** | ۰۱ | every other card needs the generated client (`AccountingPeriod`, `ProfitDistribution`, `ProfitShareSetting`, the valuation snapshot models, `CapitalMove.period`) |
 | **۲** | ۰۲ · ۰۳ · ۰۴ | three disjoint pure-logic modules. None imports another. Everything downstream imports all three |
+| **۲ʹ** | ۱۴ | schema card alone, before wave ۳. Carries the backup model and reopen columns for `AccountingPeriod`; wave ۳ cards need the regenerated client |
 | **۳** | ۰۵ · ۰۶ · ۰۷ · ۰۸ | ۰۶ reads the snapshot rows ۰۵ writes, but only through the **model** (card ۰۱), not through ۰۵'s route — so they are genuinely parallel. ۰۷ imports `period-lock.ts` from card ۰۲ |
-| **۴** | ۰۹ · ۱۱ | ۰۹ ships `types.ts`, `hooks/` and the shared `period-pl-breakdown.tsx` that ۱۰ and ۱۲ both consume |
+| **۴** | ۰۹ · ۱۱ · ۱۵ | ۰۹ ships `types.ts`, `hooks/` and the shared `period-pl-breakdown.tsx` that ۱۰ and ۱۲ both consume; ۱۵ reuses `collectPeriodInputs` and the lock discipline from card ۰۶ |
 | **۵** | ۱۰ · ۱۲ | both import card ۰۹'s breakdown component and its types |
 | **۶** | ۱۳ | verification runs last, and cannot run here at all |
 
@@ -131,7 +134,7 @@ One function computes, one writes, one renders. Stated as a rule because the pha
 
 Spec §۴-۳ justifies periodic averaging with "the freight and customs invoice always arrives **after** the goods, and with the periodic method every expense that arrives by quarter-end is in before the average is computed." True — and silent about one arriving **after** the close. Combined with `BRIEF ت۶` (a closed snapshot is never recomputed) the money would simply disappear: allocating a `PRODUCT_COST` expense onto a purchase invoice confirmed in a closed period raises that invoice's `allocatedExpense`, and no published number ever moves.
 
-**Decision: card ۰۷ rejects it with `409` and a message naming the period** — «دورهٔ ۱۴۰۵ فصل ۲ بسته شده است؛ این هزینه باید در دورهٔ باز ثبت شود». The expense is then recorded against the open period, where it is visible. This applies to `ExpenseDoc` create/delete, `PurchaseInvoice` confirm, `ProductionOrder` confirm, and `PaymentOut` create/edit/delete — the four document types whose date is user-settable. **Reopening a closed period is out of scope for step 5 and no route may set `CLOSED → OPEN`.**
+**Decision: card ۰۷ rejects it with `409` and a message naming the period** — «دورهٔ ۱۴۰۵ فصل ۲ بسته شده است؛ این هزینه باید در دورهٔ باز ثبت شود». The expense is then recorded against the open period, where it is visible. This applies to `ExpenseDoc` create/delete, `PurchaseInvoice` confirm, `ProductionOrder` confirm, and `PaymentOut` create/edit/delete — the four document types whose date is user-settable. Reopening is ق۱۴: **one** route may set `CLOSED → OPEN` — card ۱۵'s `POST /api/periods/[id]/reopen`, `SUPER_ADMIN` only, after a mandatory `PeriodReopenBackup`. Every other route still may not, and ق۷'s `409` guard is unchanged while the period is closed.
 
 ### ق۱۴ — a CLOSED period CAN be reopened (technician ۰۴, 1405/07/23 — supersedes the last sentence of ق۷)
 
