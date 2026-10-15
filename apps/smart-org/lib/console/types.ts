@@ -1,0 +1,71 @@
+// lib/console/types.ts — card ۲۸'s own path. Mirrors the JSON shapes
+// `services/session-console` (card ۲۷/۳۰) returns. No shared types package
+// crosses the app/service boundary (same reasoning as `lib/ai/sse.ts`'s doc
+// comment for the ai-hub boundary) — this is a local, deliberately loose
+// mirror, not a generated client.
+
+/** `background` sessions carry `state`; `interactive` ones never do
+ * (DESIGN.md §۲). Left as `string` too so an unrecognised future value
+ * degrades to the generic badge instead of a TypeScript narrowing bug. */
+export type ConsoleSessionState = 'working' | 'idle' | 'blocked' | 'done' | 'stopped' | 'failed' | string
+export type ConsoleSessionKind = 'interactive' | 'background' | string
+
+/** One row of `GET /sessions` (session-console README) — either a real
+ * session row, or `{station, error}` for a station whose `claude` call
+ * failed (card ۲۷'s per-station isolation; the rest of the array is still
+ * usable, so this is a union of shapes on the SAME array, not a separate
+ * error channel). */
+export interface ConsoleSessionRow {
+  station: string
+  id?: string
+  sessionId?: string
+  cwd?: string
+  name?: string
+  kind?: ConsoleSessionKind
+  pid?: number
+  status?: string
+  /** epoch ms, straight from `claude agents --json --all` (measured field
+   * name: `startedAt`) — the only timestamp this row carries; session-
+   * console's own enrichment only merges `state`/`detail`/`tokens`. */
+  startedAt?: number
+  state?: ConsoleSessionState
+  detail?: string
+  tokens?: unknown
+  enrichError?: string
+  /** present only on the one-row-per-broken-station shape */
+  error?: string
+}
+
+export function isConsoleStationError(row: ConsoleSessionRow): boolean {
+  return typeof row.error === 'string' && row.sessionId === undefined
+}
+
+/** One line of `jobs/<short>/timeline.jsonl`, exactly as session-console
+ * relays its bytes (DESIGN.md §۲). */
+export interface ConsoleTimelineLine {
+  at: string
+  state?: string
+  detail?: string
+  text?: string
+}
+
+export interface ConsoleTranscriptMessage {
+  type: 'user' | 'assistant'
+  timestamp: string
+  text: string
+}
+
+/**
+ * The SSE event union THIS app's own timeline proxy route emits — not
+ * session-console's wire shape (that service has no server push at all,
+ * DESIGN.md §۲ measured: the live effect is synthesized here by polling,
+ * see `lib/console/sse.ts`). `line`/`offset` repeat for every poll tick
+ * that found something new; `closed` is terminal (no reconnect, card's 🔴
+ * rule for a `done`/`stopped` session); `error` lets the client show the
+ * "قطع شد" badge and retry with backoff.
+ */
+export type ConsoleTimelineSseEvent =
+  | { type: 'line'; line: ConsoleTimelineLine }
+  | { type: 'offset'; offset: number }
+  | { type: 'closed'; reason: 'done' | 'stopped' | 'max-duration' }
+  | { type: 'error'; message: string }
