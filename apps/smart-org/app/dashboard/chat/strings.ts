@@ -100,6 +100,24 @@ function parseResetTime24h(value?: string | null): string | null {
 }
 
 /**
+ * Card ۳۶ — `all_stations_exhausted`'s `message` is the gateway's own
+ * `Date.toISOString()` (`AllStationsExhaustedException`/the mid-stream SSE
+ * error both carry it this way — see `chat.service.ts`'s `runPoolChain`),
+ * never the `HH:MM` text `station_quota_exhausted` carries above (that one
+ * came straight from the CLI's own stderr line; this one is a real `Date`
+ * the gateway computed). Rendered in `Asia/Tehran`, same timezone every
+ * other on-screen time on this page uses. `null` for anything unparseable
+ * (including the gateway's own documented `''` for "no known reset time at
+ * all") — never shown as a raw ISO string.
+ */
+function formatStationFreeAt(value?: string | null): string | null {
+  if (!value) return null
+  const d = new Date(value)
+  if (isNaN(d.getTime())) return null
+  return d.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' })
+}
+
+/**
  * `code` is whatever the API or an in-band SSE `error` event carried — it
  * may be unknown (a newer gateway, a route this build has never seen), so
  * this never returns an English code or an empty string. `fallback` is the
@@ -128,6 +146,17 @@ export function chatErrorMessage(
       ? `تمام شده؛ حدود ساعت ${toPersianDigits(resetTime)} دوباره باز می‌شود.`
       : 'تمام شده.'
     return `سهمیه‌ی ${context.station} ${resetClause} ایستگاه دیگری را امتحان کنید.`
+  }
+  // Card ۳۶ 🔴 — every pool station exhausted at once, never "a generic
+  // error" (کارت ۲۱'s own lesson, repeated for the pool case): a clear
+  // Persian sentence naming the nearest free-up time when the gateway gave
+  // one, never the raw ISO string and never silent as to WHY nothing came
+  // back.
+  if (code === 'all_stations_exhausted') {
+    const freeAt = formatStationFreeAt(fallback)
+    return freeAt
+      ? `همه‌ی ایستگاه‌ها تا ساعت ${toPersianDigits(freeAt)} مشغول‌اند. کمی بعد دوباره بفرستید.`
+      : 'همه‌ی ایستگاه‌ها مشغول‌اند. کمی بعد دوباره بفرستید.'
   }
   if (code && code in errorMessages) return errorMessages[code as ChatApiErrorCode]
   if (fallback && /[؀-ۿ]/.test(fallback)) return fallback
