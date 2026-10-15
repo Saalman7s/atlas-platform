@@ -553,13 +553,20 @@ export class ChatService {
           nominalCostUsd: outcome.nominalCostUsd,
         });
         if (!outcome.aborted) {
-          subject.next({ type: 'done', usageRecordId: charge.usageRecord.id });
+          // Card ۴۲: `meterArgs.model` IS the station that actually
+          // answered THIS attempt — `runPoolChain` passes
+          // `{ ...meterArgsBase, model: station.id }` in, after any
+          // failover already happened, never the first pick. Always
+          // route ۱ here (this method only ever finalises a pooled
+          // route-۱ attempt), so no ternary against `meterArgs.route` is
+          // needed the way `consumeStream` below needs one.
+          subject.next({ type: 'done', usageRecordId: charge.usageRecord.id, station: meterArgs.model });
         }
       }
     } catch (error) {
       this.logger.error(`chat: pooled usage finalisation failed requestId=${requestId}`, error as Error);
       if (!outcome.aborted && !outcome.errorCode) {
-        subject.next({ type: 'done' });
+        subject.next({ type: 'done', station: meterArgs.model });
       }
     } finally {
       subject.complete();
@@ -758,6 +765,13 @@ export class ChatService {
     // hanging, rather than losing the whole request to an unhandled
     // rejection over a bookkeeping write that already happened in spirit
     // (the provider call itself completed either way).
+    // Card ۴۲: `meterArgs.model` is only a real STATION id for route ۱
+    // (card ۱۸'s overload of that field) — this method is also route ۲/۳'s
+    // own `streamUnlockedRoute`, where `model` is a real model name
+    // (`anthropic`/`ollama`'s), never a station. `undefined` there so the
+    // field is simply absent, same as any adapter that never produces one.
+    const station = meterArgs.route === AiRoute.CLAUDE_CODE_OWNER ? meterArgs.model : undefined;
+
     try {
       if (accumulator.providerErrorMessage && !accumulator.aborted) {
         await this.metering.recordFailure({
@@ -780,13 +794,13 @@ export class ChatService {
           // An aborted stream has no client left reading `subject` — still
           // correct to skip, not just harmless, so a disconnect never looks
           // like a second answer arrived.
-          subject.next({ type: 'done', usageRecordId: charge.usageRecord.id });
+          subject.next({ type: 'done', usageRecordId: charge.usageRecord.id, station });
         }
       }
     } catch (error) {
       this.logger.error(`chat: usage finalisation failed requestId=${requestId}`, error as Error);
       if (!accumulator.aborted && !accumulator.providerErrorMessage) {
-        subject.next({ type: 'done' });
+        subject.next({ type: 'done', station });
       }
     } finally {
       subject.complete();
@@ -822,7 +836,14 @@ export class ChatService {
         // exists on disk — nothing new to write), so it rides on `done`
         // just as a fresh call's does, no special-casing needed by a
         // consumer (`sse.ts`/`route.ts`) that only looks at the event shape.
-        const doneEvent: AiHubEvent = { type: 'done', usageRecordId: record.id };
+        // Card ۴۲: same reasoning for `station` — the original record's
+        // own `model` IS the station that answered, for route ۱ only (see
+        // `consumeStream`'s doc comment on why routes ۲/۳ never set this).
+        const doneEvent: AiHubEvent = {
+          type: 'done',
+          usageRecordId: record.id,
+          station: record.route === AiRoute.CLAUDE_CODE_OWNER ? record.model : undefined,
+        };
         return new Observable<MessageEvent>((subscriber) => {
           subscriber.next({ data: usageEvent });
           subscriber.next({ data: doneEvent });

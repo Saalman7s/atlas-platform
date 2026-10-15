@@ -94,6 +94,23 @@ export type AiHubEvent =
        * aborted stream (no client left to read it) or when billing itself
        * failed (see `chat.service.ts`'s `consumeStream`). */
       usageRecordId?: string;
+      /**
+       * Card ۴۲ (verify ی ۳۶'s finding): the STATION that actually produced
+       * this answer — for the station pool (card ۳۵), that is only knowable
+       * here, AFTER a possible failover, never at the request's start (the
+       * first pick is not necessarily who answers). Populated by
+       * `chat.service.ts`/`generate.service.ts` from their own `MeterArgs.
+       * model` (route ۱ overloads that field with the station id — see
+       * that file's doc comment), never by an adapter itself: the adapter
+       * has no notion of "pool", only of the one station URL it was told to
+       * call. Absent for every route/call that isn't route ۱
+       * (`CLAUDE_CODE_OWNER`) — route ۲/۳'s `model` is a real model name,
+       * not a station, and must never be mistaken for one here. Card ۳۶'s
+       * "no disclosure in the UI, disclosure in the data" rule: this field
+       * exists so `ChatMessage.events` can answer "which station replied"
+       * for troubleshooting, while the chat UI itself never reads it.
+       */
+      station?: string;
     };
 
 export interface AiHubAdapter {
