@@ -7,6 +7,7 @@ import {
   UsageRecord,
 } from '@prisma/ai-print-client';
 import { PrismaService } from '../prisma/prisma.service';
+import { isOwnerRouteAllowed } from '../aihub/routing/route-resolver.service';
 import { getQuotaPeriodBoundary } from './period-boundary';
 import { TokenPricingService } from './token-pricing.service';
 import {
@@ -157,7 +158,7 @@ export class MeteringService {
   // ───────────────────────────────────────────────────── successful charge
 
   async chargeSuccess(input: MeterChargeInput): Promise<MeterChargeResult<UsageRecord>> {
-    this.assertOwnerRouteSubject(input.route, input.subjectRef);
+    this.assertOwnerRouteSubject(input.route, input.subjectRef, input.tenantId);
 
     const now = new Date();
     const inputTokens = input.inputTokens ?? 0;
@@ -296,7 +297,7 @@ export class MeteringService {
    * a retry with the same key returns the original row.
    */
   async recordFailure(input: MeterFailureInput): Promise<{ usageRecord: UsageRecord; deduped: boolean }> {
-    this.assertOwnerRouteSubject(input.route, input.subjectRef);
+    this.assertOwnerRouteSubject(input.route, input.subjectRef, input.tenantId);
 
     try {
       const usageRecord = await this.prisma.usageRecord.create({
@@ -345,21 +346,25 @@ export class MeteringService {
   /**
    * 🔴 Owner-only enforcement, DEFENSE IN DEPTH. `RouteResolverService` is
    * the primary gate (it must never hand out CLAUDE_CODE_OWNER to the wrong
-   * subject), but a bug that hands Saeed's personal Claude Code subscription
-   * to a customer is expensive enough that metering checks again at the
-   * point of charge, independently, rather than trusting the caller did it
-   * right. Same rule as the resolver: unset `AI_HUB_OWNER_SUBJECT` means
+   * subject/tenant), but a bug that hands Saeed's personal Claude Code
+   * subscription to a customer is expensive enough that metering checks
+   * again at the point of charge, independently, rather than trusting the
+   * caller did it right. Card ۳۳: calls the SAME `isOwnerRouteAllowed`
+   * the resolver uses (one module, two consumers — not a re-implemented
+   * copy that could drift), so a non-owner subject in Saeed's own org
+   * (`AI_HUB_HOME_TENANT_IDS`) is charged here too, while every external
+   * tenant keeps the unchanged owner-only `403`. Unset/empty envs mean
    * NOBODY passes, never "everybody passes".
    */
-  private assertOwnerRouteSubject(route: AiRoute, subjectRef: string | null | undefined): void {
+  private assertOwnerRouteSubject(route: AiRoute, subjectRef: string | null | undefined, tenantId: string): void {
     if (route !== AiRoute.CLAUDE_CODE_OWNER) {
       return;
     }
-    const owner = process.env['AI_HUB_OWNER_SUBJECT'];
-    if (!owner || subjectRef !== owner) {
+    if (!isOwnerRouteAllowed(subjectRef, tenantId)) {
       throw new Error(
-        'MeteringService: refusing to charge CLAUDE_CODE_OWNER for a non-owner subjectRef — ' +
-          'this must have been caught by RouteResolverService already; treat this as a bug upstream.',
+        'MeteringService: refusing to charge CLAUDE_CODE_OWNER for a subject/tenant that is neither ' +
+          'the owner nor a home tenant — this must have been caught by RouteResolverService already; ' +
+          'treat this as a bug upstream.',
       );
     }
   }

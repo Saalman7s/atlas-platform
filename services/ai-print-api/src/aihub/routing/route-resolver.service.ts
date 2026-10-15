@@ -12,15 +12,20 @@ import { ResolveRouteInput, ResolvedRoute } from './routing.types';
  * row (`subjectRef IS NULL`); else reject with `route_not_allowed` — NEVER
  * fall through to a default route when no row matches.
  *
- * 🔴 `CLAUDE_CODE_OWNER` resolves ONLY when `subjectRef === AI_HUB_OWNER_SUBJECT`
- * (env). This is a subscription-licence constraint, not a commercial
- * setting — the underlying Claude Code subscription is licensed to one
- * person, so no admin UI may ever be able to hand this route to anyone
- * else. A grant row naming a different subject for this route is treated
- * as if it did not exist (filtered out below, not merely rejected after
- * being selected — so it can never accidentally win over some other
- * candidate either). If `AI_HUB_OWNER_SUBJECT` is unset, the route is
- * unavailable to EVERYONE, never "available to everyone".
+ * 🔴 `CLAUDE_CODE_OWNER` resolves when EITHER `subjectRef === AI_HUB_OWNER_SUBJECT`
+ * (env — unchanged, still the subscription-licence constraint: the underlying
+ * Claude Code subscription is licensed to one person, so no admin UI may
+ * ever be able to hand this route to anyone else) OR `tenantId` is one of
+ * `AI_HUB_HOME_TENANT_IDS` (env, card ۳۳ — staff-access/DESIGN.md §۳: Saeed's
+ * own org, lifted for the pilot by the SMO-M11 decision; tenants OUTSIDE
+ * this list, i.e. every externally-sold atlas-ai/ex-ai-print tenant, are
+ * completely unaffected and still get the owner-only rule). A grant row
+ * naming a route-۱ subject/tenant combination that fails BOTH checks is
+ * treated as if it did not exist (filtered out below, not merely rejected
+ * after being selected — so it can never accidentally win over some other
+ * candidate either). If both envs are unset, the route is unavailable to
+ * EVERYONE, never "available to everyone" — the safe default is today's
+ * behaviour.
  */
 @Injectable()
 export class RouteResolverService {
@@ -38,8 +43,8 @@ export class RouteResolverService {
     });
 
     const candidate =
-      this.pickGrant(this.filterOwnerRoute(subjectGrants, subjectRef), requestedRoute) ??
-      this.pickGrant(this.filterOwnerRoute(workspaceGrants, subjectRef), requestedRoute);
+      this.pickGrant(this.filterOwnerRoute(subjectGrants, subjectRef, tenantId), requestedRoute) ??
+      this.pickGrant(this.filterOwnerRoute(workspaceGrants, subjectRef, tenantId), requestedRoute);
 
     if (!candidate) {
       throw new RouteNotAllowedException(
@@ -57,13 +62,8 @@ export class RouteResolverService {
     };
   }
 
-  private isOwnerSubject(subjectRef: string | null): boolean {
-    const owner = process.env['AI_HUB_OWNER_SUBJECT'];
-    return Boolean(owner) && subjectRef === owner;
-  }
-
-  private filterOwnerRoute(grants: AiRouteGrant[], subjectRef: string | null): AiRouteGrant[] {
-    return grants.filter((g) => g.route !== AiRoute.CLAUDE_CODE_OWNER || this.isOwnerSubject(subjectRef));
+  private filterOwnerRoute(grants: AiRouteGrant[], subjectRef: string | null, tenantId: string): AiRouteGrant[] {
+    return grants.filter((g) => g.route !== AiRoute.CLAUDE_CODE_OWNER || isOwnerRouteAllowed(subjectRef, tenantId));
   }
 
   private pickGrant(grants: AiRouteGrant[], requestedRoute?: AiRoute): AiRouteGrant | null {
@@ -72,4 +72,58 @@ export class RouteResolverService {
     }
     return grants.find((g) => g.isDefault) ?? grants[0] ?? null;
   }
+}
+
+/**
+ * 🔴 ONE module, TWO consumers (card ۳۳'s explicit `must:`): this exact
+ * function is called from `filterOwnerRoute` above AND from
+ * `MeteringService.assertOwnerRouteSubject` (the independent
+ * defense-in-depth check at `metering.service.ts` — card ۳'s deliberate
+ * redundancy). Two copies of this predicate would drift the day someone
+ * changes one and forgets the other, exactly the failure card ۳۳ warns
+ * about — so it is exported here, not re-implemented there.
+ *
+ * `AI_HUB_OWNER_SUBJECT` and `AI_HUB_HOME_TENANT_IDS` are each read fresh
+ * (not cached) so a test or a runtime env change takes effect immediately,
+ * and each is safe-by-default: unset/empty ⇒ that half of the check never
+ * passes, never "passes for everyone".
+ */
+export function isOwnerRouteAllowed(subjectRef: string | null | undefined, tenantId: string | null | undefined): boolean {
+  return isOwnerSubject(subjectRef) || isHomeTenant(tenantId);
+}
+
+export function isOwnerSubject(subjectRef: string | null | undefined): boolean {
+  const owner = process.env['AI_HUB_OWNER_SUBJECT'];
+  return Boolean(owner) && subjectRef === owner;
+}
+
+/**
+ * Saeed's own org, during the pilot (staff-access/DESIGN.md §۳). Reads
+ * ONLY the env — never a DB column, never a UI setting (§۳'s three reasons:
+ * a future UI or a bad seed can flip a data row, never an env; "home org"
+ * is a deployment fact, not a commercial setting; empty/unset ⇒ today's
+ * owner-only behaviour, the safe default).
+ */
+export function isHomeTenant(tenantId: string | null | undefined): boolean {
+  if (!tenantId) {
+    return false;
+  }
+  return parseHomeTenantIds(process.env['AI_HUB_HOME_TENANT_IDS']).has(tenantId);
+}
+
+/**
+ * Resilient parse of `AI_HUB_HOME_TENANT_IDS` (comma-separated `Tenant.id`s):
+ * trims whitespace around each id and drops empty segments (a stray
+ * trailing comma, a blank entry from a bad edit) — never throws, never lets
+ * a malformed value fall through as a false match (an empty string is
+ * filtered out, so `tenantId: ''`/`null` can never accidentally match a
+ * blank segment).
+ */
+export function parseHomeTenantIds(raw: string | undefined | null): Set<string> {
+  return new Set(
+    (raw ?? '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0),
+  );
 }
