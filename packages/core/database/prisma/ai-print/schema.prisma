@@ -454,3 +454,37 @@ model ModelPrice {
   @@unique([provider, model, effectiveFrom])
   @@index([provider, model, isActive])
 }
+
+/// Station-pool bookkeeping (card ۳۵, station-pool/DESIGN.md). `station` is
+/// the pool entry's id from `AI_HUB_STATION_POOL` (gateway env) — this table
+/// is deliberately NOT keyed by `route`+`station`, because a station id is
+/// already globally unique across the one env registry that defines it
+/// (today's `saeed`/`redman`/`zeynali`, plus any future Ollama entry), and
+/// the same id can never appear twice with two different routes without the
+/// registry parser itself rejecting the duplicate.
+///
+/// Persisted, not in-memory: the gateway restarts (a deploy, a crash) and
+/// must not immediately re-try a station that is still mid-cooldown from
+/// before the restart (DESIGN.md §۱ decision ۴).
+model StationAvailability {
+  /// Pool entry id — "saeed" / "redman" / "zeynali" / a future Ollama entry.
+  station String @id
+  /// NULL = not in cooldown. In the future = currently excluded from
+  /// `StationPoolService.pick()`. In the past (a station that recovered on
+  /// its own, or a stale row) = treated as available, never specially reset
+  /// — `pick()`'s own `unavailableUntil > now` filter already handles it.
+  unavailableUntil DateTime?
+  /// Why the last cooldown was set — "quota_exhausted" today; room for a
+  /// future distinct reason without a schema change.
+  reason String?
+  /// Last time THIS station produced a quota/provider error that put it in
+  /// cooldown. Distinct from `unavailableUntil` (which can be bumped by a
+  /// resolved, in-the-future reset time) — this is purely "when did we last
+  /// hear bad news from this station", for `GET /v1/stations`/diagnostics.
+  lastErrorAt DateTime?
+  /// Anti-starvation ordering key (DESIGN.md §۵ trap): `pick()` sorts
+  /// candidates by this ascending, so the station that answered longest ago
+  /// (or never) goes first — never "always station A first".
+  lastUsedAt DateTime?
+  updatedAt  DateTime  @updatedAt
+}
