@@ -23,7 +23,7 @@ cd apps/bazaar && npx tsc --noEmit
 
 | card | owned paths (exclusive, file-level) | agent | wave | status | commit |
 |---|---|---|---|---|---|
-| [۰۱](./cards/01.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `packages/core/database/prisma/bazaar/migrations/20261013000000_phase17_step5_period_close/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱ | ⬜ | |
+| [۰۱](./cards/01.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `packages/core/database/prisma/bazaar/migrations/20261013000000_phase17_step5_period_close/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱ | ✅ | `74fb9cc8` — migration replayed on a scratch DB after all 32 earlier ones, `migrate diff` empty; worker added FK indexes + `@@unique([snapshotId, productId])` |
 | [۰۲](./cards/02.md) | `apps/bazaar/lib/periods/jalali-quarter.ts` · `.../period-pl.ts` · `.../period-lock.ts` · their `*.test.ts` | `impl-build` | ۲ | ⬜ | |
 | [۰۳](./cards/03.md) | `apps/bazaar/lib/capital/weighted-capital.ts` · `.../profit-split.ts` · `.../share-settings.ts` · their `*.test.ts` · `apps/bazaar/lib/money/allocate.test.ts` (new file only) | `impl-build` | ۲ | ⬜ | |
 | [۰۴](./cards/04.md) | `apps/bazaar/lib/inventory/valuation.ts` · `apps/bazaar/lib/inventory/valuation.test.ts` | `impl-build` | ۲ | ⬜ | |
