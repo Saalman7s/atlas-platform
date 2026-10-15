@@ -1,0 +1,78 @@
+// Persian UI strings for /dashboard/console (card ۲۸). Pattern: one static
+// table per page, same as `../chat/strings.ts`.
+import { toJalaliDateTime } from '@atlas/persian-date'
+
+const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹'
+
+/** Digits on badges/counters/timestamps — same mapping every other page
+ * in this app uses (`../chat/strings.ts`, `../users/_strings.ts`). */
+export function toPersianDigits(value: string | number): string {
+  return String(value).replace(/\d/g, (d) => PERSIAN_DIGITS[Number(d)])
+}
+
+/**
+ * "چند دقیقه پیش" — the card's literal requirement, built on
+ * `@atlas/persian-date` (that package ships jalali formatting, not a
+ * relative-time helper, so the diff math lives here and the full-date
+ * FALLBACK for anything older than a day reuses `toJalaliDateTime`, never
+ * a second date formatter).
+ */
+export function relativeTimeFa(epochMs: number | undefined | null): string {
+  if (!epochMs || !Number.isFinite(epochMs)) return '—'
+  const diffMs = Date.now() - epochMs
+  if (diffMs < 0) return 'همین الان'
+  const minutes = Math.floor(diffMs / 60_000)
+  if (minutes < 1) return 'همین الان'
+  if (minutes < 60) return `${toPersianDigits(minutes)} دقیقه پیش`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${toPersianDigits(hours)} ساعت پیش`
+  return toJalaliDateTime(new Date(epochMs))
+}
+
+export const consoleStrings = {
+  pageTitle: 'کنسول سشن‌ها',
+  pageDescription: 'فهرست سشن‌های پس‌زمینه روی سه ایستگاه، وضعیت زنده و N پیام آخر گفتگو — فقط‌خواندن.',
+  listTitle: 'سشن‌ها',
+  loadingSessions: 'در حال بار‌گیری سشن‌ها…',
+  emptySessions: 'سشنی پیدا نشد.',
+  station: 'ایستگاه',
+  cwd: 'مسیر',
+  blockedBadge: 'منتظر سعید',
+  blockedHint: 'برای جواب‌دادن فعلاً claude attach روی ترمینال لازم است.',
+  stationErrorPrefix: 'ایستگاه',
+  stationErrorSuffix: 'در دسترس نیست',
+  selectAny: 'یک سشن را از فهرست انتخاب کنید.',
+  backToList: 'بازگشت به فهرست',
+  liveTimeline: 'خروجی زنده',
+  timelineEmpty: 'هنوز خطی ثبت نشده.',
+  timelineConnecting: 'در حال اتصال…',
+  timelineDisconnected: 'قطع شد — تلاش دوباره…',
+  timelineClosedDone: 'سشن تمام شد؛ استریم بسته شد.',
+  timelineClosedStopped: 'سشن متوقف شد؛ استریم بسته شد.',
+  transcriptButton: (n: number) => `${toPersianDigits(n)} پیام آخر گفتگو`,
+  transcriptTitle: 'آخرین پیام‌های گفتگو',
+  transcriptEmpty: 'پیامی پیدا نشد.',
+  transcriptLoading: 'در حال بار‌گیری…',
+  close: 'بستن',
+  notConfigured: 'کنسول تنظیم نشده است.',
+  unavailable: 'کنسول در دسترس نیست.',
+  genericError: 'خطای غیرمنتظره.',
+  enrollTitle: 'این دستگاه هنوز برای کنسول ثبت نشده',
+  enrollBody: 'برای دیدن فهرست سشن‌ها، این دستگاه یک‌بار باید با کد پیامکی تأیید شود.',
+  enrollButton: 'تأیید این دستگاه',
+  retry: 'تلاش دوباره',
+  userRow: 'کاربر',
+  stateLabels: {
+    working: 'در حال کار',
+    idle: 'بی‌کار',
+    blocked: 'منتظر سعید',
+    done: 'تمام‌شده',
+    stopped: 'متوقف‌شده',
+    failed: 'ناموفق',
+  } as Record<string, string>,
+}
+
+export function stateLabelFa(state: string | undefined): string {
+  if (!state) return '—'
+  return consoleStrings.stateLabels[state] ?? state
+}

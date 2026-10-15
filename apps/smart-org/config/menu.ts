@@ -22,4 +22,8 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'گفتگو', path: '/dashboard/chat', icon: 'message-text-2' },
   // کارت ۲۳ (موازی) صفحه‌اش را می‌سازد؛ تا فرود آن، این لینک ۴۰۴ می‌دهد.
   { title: 'کاربران', path: '/dashboard/users', icon: 'users' },
+  // کارت ۲۸ ی pack ی chat — تنها آیتم افزوده‌ی آن کارت. فقط OWNER محیط کاری
+  // (گیت واقعی سمت سرور در هر مسیر app/api/console/** است، کارت ۲۹؛ این فقط
+  // آیتم را از دید نقش‌های دیگر پنهان می‌کند).
+  { title: 'کنسول سشن‌ها', path: '/dashboard/console', icon: 'technology-4', roles: ['OWNER'] },
 ]
