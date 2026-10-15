@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { AiRoute, Prisma } from '@prisma/ai-print-client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { parseStationPool, PoolStationConfig } from './station-registry';
@@ -21,7 +21,14 @@ import { StationStatusDto } from './station-pool.types';
  */
 @Injectable()
 export class StationPoolService {
+  private readonly logger = new Logger(StationPoolService.name);
+
   constructor(private readonly prisma: PrismaService) {}
+
+  private getRouteForStation(stationId: string): AiRoute | null {
+    const pool = parseStationPool();
+    return pool.find((s) => s.id === stationId)?.route ?? null;
+  }
 
   /** All pool entries registered for `route`, in registry (env) order —
    * callers that need availability-aware ordering use `pick()` instead. */
@@ -66,7 +73,24 @@ export class StationPoolService {
       const bt = byId.get(b.id)?.lastUsedAt?.getTime() ?? 0;
       return at - bt;
     });
-    return usable[0];
+
+    const selected = usable[0];
+    const skipped = candidates.filter((c) => !usable.includes(c)).map((c) => {
+      const until = byId.get(c.id)?.unavailableUntil;
+      const reason = until && until.getTime() > now ? `cooldown until ${until.toISOString()}` : 'busy';
+      return { id: c.id, reason };
+    });
+
+    this.logger.log(
+      JSON.stringify({
+        event: 'pick',
+        station: selected.id,
+        route: selected.route,
+        skipped,
+      }),
+    );
+
+    return selected;
   }
 
   /** Puts `station` in cooldown until `unavailableUntil` — called the
@@ -80,6 +104,17 @@ export class StationPoolService {
       create: { station, unavailableUntil, reason, lastErrorAt: now },
       update: { unavailableUntil, reason, lastErrorAt: now },
     });
+
+    const route = this.getRouteForStation(station);
+    this.logger.log(
+      JSON.stringify({
+        event: 'failover',
+        station,
+        route,
+        errorCode: reason,
+        unavailableUntil: unavailableUntil.toISOString(),
+      }),
+    );
   }
 
   /** Records that `station` actually served a request (success, or a
@@ -115,7 +150,17 @@ export class StationPoolService {
       .map((r) => r.unavailableUntil?.getTime())
       .filter((t): t is number => typeof t === 'number' && t > now);
     if (future.length === 0) return null;
-    return new Date(Math.min(...future));
+
+    const nearest = new Date(Math.min(...future));
+    this.logger.log(
+      JSON.stringify({
+        event: 'all_stations_exhausted',
+        route,
+        nearestRecoveryTime: nearest.toISOString(),
+      }),
+    );
+
+    return nearest;
   }
 
   /**
