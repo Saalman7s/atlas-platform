@@ -13,7 +13,7 @@ import { getWorkspaceAiTenant } from '@/lib/ai/workspace-link'
 import { resolveChatRoute } from '@/lib/ai/hub-client'
 import { isSelectableStation } from '@/lib/ai/stations'
 import { isKnownOllamaModel } from '@/lib/ai/ollama-models'
-import { assertStationAllowed } from '@/lib/ai/staff-access'
+import { requireRouteOneAccess } from '@/lib/ai/staff-access'
 
 export const dynamic = 'force-dynamic'
 
@@ -107,43 +107,50 @@ export async function POST(req: NextRequest) {
   // Card 18 (a): station is validated against the configured list and
   // stored as `ChatConversation.model` — route 1 has no other use for this
   // column (see `ChatDto.model`'s doc comment on the gateway side for why
-  // that repurposing is safe). Any other route, or no station given, keeps
-  // the model `resolveChatRoute` already resolved, unchanged from before
-  // this card.
+  // that repurposing is safe). Any other route keeps the model
+  // `resolveChatRoute` already resolved, unchanged from before this card.
   //
   // 🔴 Card ۳۶ (SMO-M13 transfer): `isSelectableStation` also accepts the
   // reserved `pool` id (card ۱۸'s `isKnownClaudeStation` keeps meaning
   // exactly "a real, named station" for its other callers — never widened
   // here). A non-OWNER's choice is then checked against their own active
   // `StaffAiAccess` grant for THIS EXACT station (card ۱۷'s
-  // `assertStationAllowed`) — a grant for `pool` does not imply a grant for
-  // `saeed`, and vice versa, by design (DESIGN.md §۵'s "org-boundary leak"
-  // trap: the pool only ever picks a station route ۱ would already give
-  // this subject, it never widens WHO may use route ۱ at all). The OWNER
-  // is unchanged, exactly as the card specifies — not gated by any grant
-  // row, today or after this card.
+  // `assertStationAllowed`, via card ۴۱'s `requireRouteOneAccess`) — a
+  // grant for `pool` does not imply a grant for `saeed`, and vice versa, by
+  // design (DESIGN.md §۵'s "org-boundary leak" trap: the pool only ever
+  // picks a station route ۱ would already give this subject, it never
+  // widens WHO may use route ۱ at all). The OWNER is unchanged, exactly as
+  // the card specifies — not gated by any grant row, today or after this
+  // card.
+  //
+  // 🔴 Card ۴۱ fix: this check used to be `&& station` — a request that
+  // simply omitted `station` skipped the grant check entirely and got
+  // route ۱ for free (verify ی ۳۶'s finding). The gate now runs for EVERY
+  // non-OWNER subject resolved to `CLAUDE_CODE_OWNER`, station given or
+  // not — `requireRouteOneAccess` supplies the same `pool` default the UI
+  // already uses when no station is omitted.
   let model = resolved.value.model
-  if (resolved.value.route === AiRoute.CLAUDE_CODE_OWNER && station) {
-    if (!isSelectableStation(station)) {
+  if (resolved.value.route === AiRoute.CLAUDE_CODE_OWNER) {
+    if (station && !isSelectableStation(station)) {
       return NextResponse.json(
         chatApiError('bad_request', 400, { message: `ایستگاه ناشناخته: ${station}` }),
         { status: 400 },
       )
     }
     if (user.role !== WorkspaceRole.OWNER) {
-      const allowed =
-        !!user.membershipId &&
-        (await assertStationAllowed({ id: user.membershipId, role: user.role ?? WorkspaceRole.MEMBER }, station))
-      if (!allowed) {
+      const access = await requireRouteOneAccess({ id: user.membershipId, role: user.role }, station)
+      if (!access.ok) {
         return NextResponse.json(
           chatApiError('route_not_allowed', 403, {
-            message: `دسترسی به ایستگاه «${station}» برای شما فعال نیست. از مدیر سازمان بخواهید آن را برایتان فعال کند.`,
+            message: `دسترسی به ایستگاه «${access.station}» برای شما فعال نیست. از مدیر سازمان بخواهید آن را برایتان فعال کند.`,
           }),
           { status: 403 },
         )
       }
+      model = access.station
+    } else if (station) {
+      model = station
     }
-    model = station
   }
   // Card 26: the Ollama model the owner picked, stored the same way a
   // station is — `ChatConversation.model` is the one column every route

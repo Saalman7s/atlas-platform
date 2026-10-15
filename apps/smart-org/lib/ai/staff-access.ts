@@ -37,10 +37,11 @@ export function isValidAiRoute(route: string): route is AiRoute {
  * any grant table) — everyone else needs an active (`revokedAt: null`)
  * `StaffAiAccess` row naming this exact station.
  *
- * 🔴 NOT wired into `app/api/chat/route.ts` yet — that file is outside this
- * card's owned paths and another card may be live on it; the manager owns
- * transferring that ownership. This function exists so the wiring is a
- * one-line call, not a redesign, whenever that happens.
+ * Wired into `app/api/chat/route.ts` AND `app/api/chat/[id]/messages/route.ts`
+ * via `requireRouteOneAccess` below (card ۴۱) — never call this directly
+ * from a route handler; `requireRouteOneAccess` is the one place that also
+ * applies the "no station given" default, which is exactly the gap card ۴۱
+ * fixes.
  */
 export async function assertStationAllowed(
   membership: { id: string; role: WorkspaceRole },
@@ -53,6 +54,41 @@ export async function assertStationAllowed(
     select: { id: true },
   })
   return grant !== null
+}
+
+/**
+ * Card ۴۱: the request/conversation's `station` field, defaulted — never
+ * left empty. A missing or blank station means "use the pool" (card ۳۶'s
+ * own UI default), it must NEVER mean "skip the grant check" — that
+ * `&& station` shortcut in `route.ts` was exactly this card's hole (a
+ * MEMBER with zero `StaffAiAccess` rows got route ۱ for free by simply not
+ * sending a `station`). Pure, no DB — covered by `__checks__/route-one-access.check.ts`.
+ */
+export function resolveRouteOneStation(requestedStation: string | null | undefined): string {
+  const trimmed = requestedStation?.trim()
+  return trimmed ? trimmed : POOL_STATION_ID
+}
+
+/**
+ * Card ۴۱'s single gate for "may this member talk to route ۱
+ * (`CLAUDE_CODE_OWNER`) as station X, right now?" — the one function both
+ * `POST /api/chat` (new conversation) and `POST /api/chat/[id]/messages`
+ * (every send, so a revoke takes effect on the very next message, not only
+ * at creation) call, instead of each re-deriving the "no station ⇒ pool,
+ * never ⇒ skip" default on its own. `membership.id` missing (a session
+ * with no `Membership` row, e.g. a stray non-OWNER with no workspace link)
+ * never reaches the DB — `false` immediately, same fail-closed shape as
+ * `assertStationAllowed`'s own OWNER-only shortcut.
+ */
+export async function requireRouteOneAccess(
+  membership: { id?: string | null; role?: WorkspaceRole },
+  requestedStation: string | null | undefined,
+): Promise<{ ok: boolean; station: string }> {
+  const station = resolveRouteOneStation(requestedStation)
+  const role = membership.role ?? WorkspaceRole.MEMBER
+  if (role === WorkspaceRole.OWNER) return { ok: true, station }
+  const ok = !!membership.id && (await assertStationAllowed({ id: membership.id, role }, station))
+  return { ok, station }
 }
 
 /**
