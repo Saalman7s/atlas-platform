@@ -929,6 +929,14 @@ model ConsoleDevice {
 /// شود، لایه‌ی ۱ هم مؤثر می‌افتد.
 model ConsoleAuditLog {
   id             String   @id @default(cuid())
+  /// ترتیب واقعی زنجیره — نه `at`. سنجیده (کارت ۲۹، تأییدکننده‌ی مستقل): با
+  /// `at = new Date()` بیرون از تراکنش/قفل، دو نویسنده‌ی هم‌زمان می‌توانند
+  /// هر دو همان prevHash را بخوانند چون ترتیب commit با ترتیب `at` یکی
+  /// نیست — زنجیره دوشاخه می‌شود. `seq` فقط داخل تراکنش قفل‌شده مقدار
+  /// می‌گیرد (autoincrement زیر pg_advisory_xact_lock)، پس ترتیبش همان
+  /// ترتیب واقعی acquire‌شدن قفل است؛ پیشینه با `ORDER BY seq` پیدا می‌شود،
+  /// نه `at`.
+  seq            BigInt   @unique @default(autoincrement())
   at             DateTime @default(now())
   actorUserId    String
   actorIp        String?

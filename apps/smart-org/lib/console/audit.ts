@@ -34,20 +34,27 @@ function canonicalJson(value: unknown): string {
 }
 
 /**
- * یک سطر لاگ append-only ثبت می‌کند: prevHash از آخرین سطر (genesis اگر
- * جدول خالی است)، rowHash = sha256(prevHash + canonicalJson(سطر بی‌هش)).
+ * یک سطر لاگ append-only ثبت می‌کند: prevHash از آخرین سطر بر مبنای `seq`
+ * (genesis اگر جدول خالی است)، rowHash = sha256(prevHash + canonicalJson(سطر بی‌هش)).
  *
  * سخت‌تر از چیزی که کارت خواسته بود: find+create داخل یک تراکنش با
  * pg_advisory_xact_lock، وگرنه دو درخواست هم‌زمان می‌توانند هر دو همان
  * prevHash را بخوانند و زنجیره را دوشاخه کنند — کارت این را نگفته بود ولی
  * بی آن تست ۶ («prevHash هر سطر = rowHash قبلی») زیر بار هم‌زمانی می‌شکند.
+ *
+ * 🔴 سنجیده (تأییدکننده‌ی مستقل، کارت ۲۹): نسخه‌ی اول همین تابع `at = new
+ * Date()` را بیرون از تراکنش/قفل می‌ساخت و پیشینه را با `ORDER BY at DESC`
+ * پیدا می‌کرد — ترتیب ساعتِ تولید `at` با ترتیب واقعی acquire‌شدنِ قفل یکی
+ * نبود (رزولوشن ساعت/جیتر event loop)، پس دو نویسنده‌ی هم‌زمان می‌توانستند
+ * با یک `prevHash` مشترک کامیت کنند. حالا `at` هم داخل قفل ساخته می‌شود و
+ * پیشینه با `ORDER BY seq DESC` (ستون autoincrement که فقط زیر قفل insert
+ * می‌شود) پیدا می‌شود — ترتیب seq دقیقاً ترتیب acquire‌شدن قفل است.
  */
 export async function logConsoleAudit(input: ConsoleAuditInput): Promise<void> {
-  const at = new Date()
-
   const row = await db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('ConsoleAuditLog'))`
-    const prev = await tx.consoleAuditLog.findFirst({ orderBy: { at: 'desc' }, select: { rowHash: true } })
+    const at = new Date()
+    const prev = await tx.consoleAuditLog.findFirst({ orderBy: { seq: 'desc' }, select: { rowHash: true } })
     const prevHash = prev?.rowHash ?? GENESIS
 
     const argv = input.argv ?? {}
