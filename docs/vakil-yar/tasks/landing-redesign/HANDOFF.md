@@ -25,7 +25,7 @@
 - dev overlay نشان «1 issue» دارد. علتش هشدار «script tag inside React component» است و قدیمی است و ربطی به لندینگ ندارد.
   یک ۴۰۴ هم هست، احتمالاً لوگو یا فاوآیکون (`public/media/app/` وجود ندارد).
 
-## کار اول جانشین VKL-M4 — بخش «خرید اشتراک» (`roles.tsx`)، خواسته‌ی سعید ۱۴۰۵/۰۷/۲۳، شروع نشده
+## کار اول جانشین VKL-M4 — بخش «خرید اشتراک» (`roles.tsx`)، خواسته‌ی سعید ۱۴۰۵/۰۷/۲۳ — انجام شد (VKL-M7)، منتظر نظر سعید
 
 - «برای اشتراک‌ها این را می‌خوام پیاده‌سازی کنی: `https://www.figma.com/community/file/1512201461621371406`.
   ترکیب رنگ پلن‌ها می‌خوام سبک این باشه: `https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTl8xOHSnmdK_X74kod3U8F1d5S1wI5eLu_ZQhXXRs5-KlDGJvQNhyqF7GM&s=10`
