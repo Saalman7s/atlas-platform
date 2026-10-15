@@ -80,12 +80,19 @@ export function SessionDetail({ row, onBack }: SessionDetailProps) {
         for await (const event of parseConsoleSse(res.body, controller.signal)) {
           if (cancelled) return
           if (event.type === 'line') {
+            setStatus('live')
             setLines((prev) => [...prev, event.line])
           } else if (event.type === 'offset') {
+            setStatus('live')
             offset = event.offset
           } else if (event.type === 'closed') {
             setStatus(event.reason === 'stopped' ? 'closed-stopped' : 'closed-done')
             return
+          } else if (event.type === 'retry') {
+            // کارت ۴۰: شکست گذرای upstream — جریان همچنان باز است، فقط
+            // نشان «قطع شد» و داده‌ی قبلی؛ دور بعدیِ for-await ادامه می‌دهد،
+            // بدون reconnect-from-scratch.
+            setStatus('disconnected')
           } else if (event.type === 'error') {
             throw new Error(event.message)
           }

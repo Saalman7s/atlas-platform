@@ -69,3 +69,10 @@ export type ConsoleTimelineSseEvent =
   | { type: 'offset'; offset: number }
   | { type: 'closed'; reason: 'done' | 'stopped' | 'max-duration' }
   | { type: 'error'; message: string }
+  // کارت ۴۰ (یافته‌ی verify ی ۲۸): یک شکست گذرای یک تیک upstream (مثلاً
+  // session-console's own 429 rate-limit — DESIGN.md §۲ measured a shared
+  // ۶۰/دقیقه token bucket across list+timeline) — جریان را نمی‌بندد، فقط
+  // نشان می‌دهد. چند شکست پیاپی (`sse.ts`'s own `MAX_CONSECUTIVE_RETRIES`)
+  // هنوز `error` واقعی می‌شود، که جریان را می‌بندد و کلاینت را به
+  // reconnect-from-scratch با backoff می‌فرستد — همان رفتار قبلی.
+  | { type: 'retry'; message: string }
