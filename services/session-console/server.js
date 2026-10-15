@@ -1,0 +1,470 @@
+#!/usr/bin/env node
+'use strict';
+
+/**
+ * session-console — card 27 of docs/smart-org/tasks/chat/PACK.md, spec
+ * docs/smart-org/features/session-console/DESIGN.md. The READ half of the
+ * "panel instead of Remote Control" service: `GET /stations`, `/sessions`,
+ * `/sessions/:station/:short/timeline`, `/sessions/:station/:short/transcript`,
+ * `/chains`. Write verbs (message/stop/successor) are card 30's, into the
+ * SAME file (DESIGN.md §۴: "کد را از runner کپی می‌کنیم … پروسه را نه" — one
+ * process, this file, grows across both cards).
+ *
+ * Shares services/claude-runner's SHAPE deliberately (card 27's `copy:`
+ * line), not its process or its port: auth via a single shared-secret
+ * Bearer token compared with crypto.timingSafeEqual, refuse-to-start
+ * (`fail()`) on any missing/invalid required env, `readJsonBody` with a
+ * size cap (unused by the GET-only routes in THIS card, kept for card 30's
+ * POST verbs to reuse without re-deriving it), and `CLAUDE_CONFIG_DIR`
+ * asserted explicitly on every spawned child's own `env` — never left to
+ * shell inheritance (see lib/claude-cli.js's own comment).
+ *
+ * It does NOT share claude-runner's concurrency-1 `busy` flag: the card is
+ * explicit that reads must never 409 each other ("بی هم‌زمانی ۱ (برعکس
+ * runner)"). The only throttle here is a 60-reads/minute-per-token sliding
+ * window (lib/rate-limit.js) — unrelated to, and much looser than, the
+ * runner's single in-flight slot.
+ *
+ * No argv, no flag, no shell command is EVER built from an HTTP input.
+ * `station` is a closed-vocabulary key into a server-side Map (never a
+ * filesystem path); `short` is validated against a closed regex before it
+ * touches `path.join`, and the joined path is re-checked with
+ * `path.resolve` to stay under the station's own `CLAUDE_CONFIG_DIR`
+ * (lib/path-guard.js) as a second, independent layer. `spawn` is always
+ * called with a fixed argv array (lib/claude-cli.js) — never `shell: true`,
+ * never a string built by concatenation.
+ */
+
+const http = require('node:http');
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+
+const { loadEnvironmentVariables } = require('./env-loader');
+const config = require('./config');
+const { parseStations } = require('./lib/stations');
+const { listAllSessions } = require('./lib/sessions');
+const { buildChains } = require('./lib/chains');
+const { readJobState, jobDir } = require('./lib/session-state');
+const { safeJoin, assertContains } = require('./lib/path-guard');
+const { tailMessages } = require('./lib/transcript');
+const { ReadRateLimiter } = require('./lib/rate-limit');
+const { isConsoleOff } = require('./lib/kill-switch');
+
+loadEnvironmentVariables();
+
+function fail(message) {
+  console.error(`[session-console] ${message}`);
+  process.exit(1);
+}
+
+// --- Required env, refuse-to-start (claude-runner's pattern) --------------
+
+const SESSION_CONSOLE_TOKEN = process.env.SESSION_CONSOLE_TOKEN;
+if (!SESSION_CONSOLE_TOKEN) {
+  fail('SESSION_CONSOLE_TOKEN is not set. Refusing to start without a shared secret.');
+}
+
+// 🔴 Card: the console's token must be a DIFFERENT secret from the
+// runner's — the runner's token guards "spawn a real Claude Code turn
+// that spends quota"; the console's guards "read every session's state
+// and, from card 30 on, message/stop them". Equal tokens would mean
+// whoever has one has the other. Only checked when CLAUDE_RUNNER_TOKEN
+// actually happens to be set in this process's own env (it usually
+// won't be — these are two separate services with two separate .env
+// files); if it is, and the two values are equal, refuse to start, with
+// an explicit message, same spirit as the X_OK check below.
+const CLAUDE_RUNNER_TOKEN_IN_ENV = process.env.CLAUDE_RUNNER_TOKEN;
+if (CLAUDE_RUNNER_TOKEN_IN_ENV && CLAUDE_RUNNER_TOKEN_IN_ENV === SESSION_CONSOLE_TOKEN) {
+  fail(
+    'SESSION_CONSOLE_TOKEN is equal to CLAUDE_RUNNER_TOKEN. These must be two ' +
+      'different secrets — the console can stop/message sessions (from card 30 ' +
+      'on) and must not be reachable with the runner\'s token, or vice versa.'
+  );
+}
+
+const CLAUDE_RUNNER_BIN = process.env.CLAUDE_RUNNER_BIN;
+if (!CLAUDE_RUNNER_BIN) {
+  fail(
+    'CLAUDE_RUNNER_BIN is not set. Point it at an executable `claude` binary ' +
+      '(or, for the plumbing tests, at __checks__/fake-claude.sh) and start again.'
+  );
+}
+try {
+  fs.accessSync(CLAUDE_RUNNER_BIN, fs.constants.X_OK);
+} catch {
+  fail(`CLAUDE_RUNNER_BIN="${CLAUDE_RUNNER_BIN}" does not exist or is not executable.`);
+}
+
+let STATIONS;
+try {
+  STATIONS = parseStations(process.env.SESSION_CONSOLE_STATIONS);
+} catch (err) {
+  fail(`SESSION_CONSOLE_STATIONS is invalid: ${err.message}`);
+}
+
+// --- Optional env, validated defaults --------------------------------------
+
+const HOST = process.env.SESSION_CONSOLE_HOST || config.defaultHost;
+// 🔴 Card's hard limit, enforced here (not just documented): never
+// 0.0.0.0, never 172.17.0.1 (the runner's own bridge address), never any
+// other non-loopback spelling. This is this service's ONE job to get
+// right — a panel on the same host only ever needs loopback.
+if (!config.allowedHosts.has(HOST)) {
+  fail(
+    `SESSION_CONSOLE_HOST="${HOST}" is not a loopback address. This service must ` +
+      `bind only to one of: ${Array.from(config.allowedHosts).join(', ')}. Refusing to start.`
+  );
+}
+
+const PORT = Number(process.env.SESSION_CONSOLE_PORT) || config.defaultPort;
+const STATE_FILE = process.env.SESSION_CONSOLE_STATE_FILE || config.defaultStateFile;
+
+const rateLimiter = new ReadRateLimiter();
+
+// --- Auth (claude-runner's pattern, verbatim) ------------------------------
+
+function timingSafeTokenEquals(received, expected) {
+  const a = crypto.createHash('sha256').update(String(received), 'utf8').digest();
+  const b = crypto.createHash('sha256').update(String(expected), 'utf8').digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+function extractBearerToken(req) {
+  const header = req.headers['authorization'];
+  if (!header || !header.startsWith('Bearer ')) return null;
+  const token = header.slice('Bearer '.length);
+  return token || null;
+}
+
+function isAuthorized(req) {
+  const token = extractBearerToken(req);
+  if (!token) return false;
+  return timingSafeTokenEquals(token, SESSION_CONSOLE_TOKEN);
+}
+
+// Kept for card 30's POST verbs to reuse — this card's routes are all GET
+// and never read a body, but the cap-and-reject shape belongs here, next
+// to the auth helpers it shares a header with, not reinvented per-card.
+function readJsonBody(req, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error('request body too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (chunks.length === 0) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+// --- Small response helpers -------------------------------------------------
+
+function sendJson(res, status, body) {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+  res.end(payload);
+}
+
+function sendEmpty(res, status) {
+  res.writeHead(status);
+  res.end();
+}
+
+/**
+ * Splits a raw request pathname into decoded segments. Each segment is
+ * decoded INDIVIDUALLY — `%2F` inside one segment decodes to a literal
+ * `/` in the resulting string but does NOT split it into two segments,
+ * which is exactly the shape of the card's path-traversal test case
+ * (`station=../../etc`, `short=../../..` arriving url-encoded so they
+ * survive as one path component each). Throws on malformed percent-
+ * encoding, which the caller turns into 400.
+ */
+function decodedSegments(pathname) {
+  return pathname
+    .split('/')
+    .filter((s) => s.length > 0)
+    .map((s) => decodeURIComponent(s));
+}
+
+// --- Route handlers ---------------------------------------------------------
+
+function handleStations(req, res) {
+  sendJson(res, 200, { stations: Array.from(STATIONS.keys()) });
+}
+
+async function handleSessions(req, res) {
+  const sessions = await listAllSessions(CLAUDE_RUNNER_BIN, STATIONS);
+  sendJson(res, 200, { sessions });
+}
+
+async function handleChains(req, res) {
+  const sessions = await listAllSessions(CLAUDE_RUNNER_BIN, STATIONS);
+  const chains = buildChains(sessions, STATIONS);
+  sendJson(res, 200, { chains });
+}
+
+function validateStationAndShort(station, short) {
+  if (!config.stationKeyPattern.test(station) || !STATIONS.has(station)) {
+    return 'invalid_station';
+  }
+  if (!config.shortIdPattern.test(short)) {
+    return 'invalid_session_id';
+  }
+  return null;
+}
+
+async function handleTimeline(req, res, station, short, query) {
+  const invalid = validateStationAndShort(station, short);
+  if (invalid) {
+    sendJson(res, 400, { error: invalid });
+    return;
+  }
+
+  const offsetRaw = query.get('offset') || '0';
+  if (!/^\d+$/.test(offsetRaw)) {
+    sendJson(res, 400, { error: 'invalid_offset' });
+    return;
+  }
+  const offset = Number(offsetRaw);
+
+  const dir = STATIONS.get(station);
+  let timelinePath;
+  try {
+    timelinePath = safeJoin(dir, 'jobs', short, 'timeline.jsonl');
+  } catch {
+    sendJson(res, 400, { error: 'invalid_session_id' });
+    return;
+  }
+
+  let stat;
+  try {
+    stat = fs.statSync(jobDir(dir, short));
+    if (!stat.isDirectory()) throw Object.assign(new Error('not a directory'), { code: 'ENOENT' });
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      sendJson(res, 404, { error: 'session_not_found' });
+      return;
+    }
+    throw err;
+  }
+
+  let timelineStat;
+  try {
+    timelineStat = fs.statSync(timelinePath);
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      // Job exists but has not written a timeline yet — empty, not an error.
+      res.writeHead(200, {
+        'content-type': 'application/x-ndjson',
+        'x-session-console-next-offset': String(offset),
+      });
+      res.end();
+      return;
+    }
+    throw err;
+  }
+
+  if (offset > timelineStat.size) {
+    sendJson(res, 400, { error: 'offset_beyond_file_size' });
+    return;
+  }
+
+  const end = Math.min(timelineStat.size, offset + config.maxTimelineChunkBytes) - 1;
+  if (end < offset) {
+    res.writeHead(200, {
+      'content-type': 'application/x-ndjson',
+      'x-session-console-next-offset': String(offset),
+    });
+    res.end();
+    return;
+  }
+
+  const stream = fs.createReadStream(timelinePath, { start: offset, end });
+  res.writeHead(200, {
+    'content-type': 'application/x-ndjson',
+    'x-session-console-next-offset': String(end + 1),
+  });
+  stream.pipe(res);
+  stream.on('error', (err) => {
+    console.error(`[session-console] timeline read error: ${err.message}`);
+    if (!res.writableEnded) res.end();
+  });
+}
+
+async function handleTranscript(req, res, station, short, query) {
+  const invalid = validateStationAndShort(station, short);
+  if (invalid) {
+    sendJson(res, 400, { error: invalid });
+    return;
+  }
+
+  const tailRaw = query.get('tail');
+  let tail = config.defaultTranscriptTail;
+  if (tailRaw !== null) {
+    if (!/^\d+$/.test(tailRaw) || Number(tailRaw) === 0) {
+      sendJson(res, 400, { error: 'invalid_tail' });
+      return;
+    }
+    tail = Math.min(Number(tailRaw), config.maxTranscriptTail);
+  }
+
+  const dir = STATIONS.get(station);
+  let state;
+  try {
+    state = readJobState(dir, short);
+  } catch (err) {
+    console.error(`[session-console] state.json read error for ${station}/${short}: ${err.message}`);
+    sendJson(res, 502, { error: 'state_read_failed' });
+    return;
+  }
+  if (!state) {
+    sendJson(res, 404, { error: 'session_not_found' });
+    return;
+  }
+  const transcriptPath = state.linkScanPath;
+  if (!transcriptPath || typeof transcriptPath !== 'string') {
+    sendJson(res, 404, { error: 'no_transcript_path' });
+    return;
+  }
+
+  // Defense in depth, same as the `short`/`station` path-join above: even
+  // though `linkScanPath` comes from a file this service itself wrote the
+  // directory lookup for (not from HTTP), it is still re-validated to stay
+  // under the station's own CLAUDE_CONFIG_DIR before being opened.
+  let safeTranscriptPath;
+  try {
+    safeTranscriptPath = assertContains(dir, transcriptPath);
+  } catch {
+    sendJson(res, 502, { error: 'transcript_path_outside_station' });
+    return;
+  }
+
+  let messages;
+  try {
+    messages = await tailMessages(safeTranscriptPath, tail);
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      sendJson(res, 404, { error: 'transcript_not_found' });
+      return;
+    }
+    console.error(`[session-console] transcript read error for ${station}/${short}: ${err.message}`);
+    sendJson(res, 502, { error: 'transcript_read_failed' });
+    return;
+  }
+
+  sendJson(res, 200, { messages });
+}
+
+// --- Request dispatch --------------------------------------------------------
+
+const server = http.createServer((req, res) => {
+  // 🔴 Kill switch first, before auth, before routing, before anything else
+  // touches the filesystem on behalf of this request — "هر درخواست" per the
+  // card, no exceptions for a bad token or an unknown path.
+  if (isConsoleOff(STATE_FILE)) {
+    sendJson(res, 503, { error: 'console_disabled' });
+    req.resume();
+    return;
+  }
+
+  if (req.method !== 'GET') {
+    sendEmpty(res, 404);
+    req.resume();
+    return;
+  }
+
+  let url;
+  try {
+    url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  } catch {
+    sendEmpty(res, 400);
+    req.resume();
+    return;
+  }
+
+  let segments;
+  try {
+    segments = decodedSegments(url.pathname);
+  } catch {
+    sendJson(res, 400, { error: 'invalid_path_encoding' });
+    req.resume();
+    return;
+  }
+
+  // Resolve which route this is BEFORE auth, so an unknown path is a plain
+  // 404 regardless of token — same ordering claude-runner uses.
+  let route = null;
+  if (segments.length === 1 && segments[0] === 'stations') {
+    route = { name: 'stations' };
+  } else if (segments.length === 1 && segments[0] === 'sessions') {
+    route = { name: 'sessions' };
+  } else if (segments.length === 1 && segments[0] === 'chains') {
+    route = { name: 'chains' };
+  } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'timeline') {
+    route = { name: 'timeline', station: segments[1], short: segments[2] };
+  } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'transcript') {
+    route = { name: 'transcript', station: segments[1], short: segments[2] };
+  }
+
+  if (!route) {
+    sendEmpty(res, 404);
+    req.resume();
+    return;
+  }
+
+  if (!isAuthorized(req)) {
+    sendEmpty(res, 401);
+    req.resume();
+    return;
+  }
+
+  const token = extractBearerToken(req);
+  if (!rateLimiter.tryConsume(token)) {
+    sendJson(res, 429, { error: 'rate_limited' });
+    req.resume();
+    return;
+  }
+
+  req.resume(); // GET requests carry no body we care about; drain it.
+
+  const handlers = {
+    stations: () => handleStations(req, res),
+    sessions: () => handleSessions(req, res),
+    chains: () => handleChains(req, res),
+    timeline: () => handleTimeline(req, res, route.station, route.short, url.searchParams),
+    transcript: () => handleTranscript(req, res, route.station, route.short, url.searchParams),
+  };
+
+  Promise.resolve()
+    .then(handlers[route.name])
+    .catch((err) => {
+      console.error(`[session-console] unhandled error on ${route.name}: ${err.stack || err.message}`);
+      if (!res.writableEnded) {
+        sendJson(res, 500, { error: 'internal_error' });
+      }
+    });
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(
+    `[session-console] listening on http://${HOST}:${PORT} ` +
+      `(stations=${Array.from(STATIONS.keys()).join(',')}, bin=${CLAUDE_RUNNER_BIN}, stateFile=${STATE_FILE})`
+  );
+});
+
+module.exports = { server, readJsonBody, isAuthorized, timingSafeTokenEquals };
