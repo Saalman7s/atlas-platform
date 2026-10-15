@@ -4,14 +4,14 @@
 // عنوان‌ها و فهرست امکانات از خودِ planModel خوانده می‌شوند (نه رشته‌ی دستی) تا اگر طرحی
 // عوض شد این‌جا از قلم نیفتد. قیمت نوشته نمی‌شود — «تماس بگیرید» با لینک tel:.
 //
-// چیدمان از فیگمای «Subscription plans» (۱۵۱۲۲۰۱۴۶۱۶۲۱۳۷۱۴۰۶): پنل مشکی، سه کارت، کارت وسط برجسته با نوار بالا.
+// چیدمان از فیگمای «Subscription plans» (۱۵۱۲۲۰۱۴۶۱۶۲۱۳۷۱۴۰۶): سه کارت شیشه‌ای روی زمینه‌ی تمام‌عرض صورتی‌هلویی با ردای وکالت (به‌جای پنل مشکی فضایی)، سه کارت، کارت وسط برجسته با نوار بالا.
 // رنگ هر طرح (سعید ۱۴۰۵/۰۷/۲۳): کارآموز سبز، پایه‌یک (مستقل) سرمه‌ای، سرپرست طلایی. قاعده‌ی پالت:
 // روی سبز و طلایی متن سرمه‌ای، روی سرمه‌ای فقط سفید یا طلایی.
 import type { CSSProperties } from 'react'
 import { ArrowUpLeft, Check, Phone } from 'lucide-react'
 import { planModel } from '@/lib/auth/plans'
 import { branding } from '@/config/branding'
-import { NIGHT_TOKENS } from './night-tokens'
+import { RobeArt } from './robe-art'
 
 const c = branding.colors
 
@@ -21,23 +21,29 @@ const PLAN_BLURBS: Record<string, string> = {
   'supervisor-basic': 'تعریف کارآموز، تخصیص پرونده و مشاهده‌ی کل پرونده‌های دفتر.',
 }
 
-type Tone = { role: string; badge: string; card: string; text: string; muted: string; tick: string; btn: string; btnText: string; featured?: boolean }
+type Tone = {
+  role: string; badge: string; glass: string; edge: string; glow: string; text: string; muted: string
+  tick: string; chip: string; chipText: string; btn: string; btnText: string; featured?: boolean
+}
+
+// شیشه به سبک دو تصویر مرجع: زمینه‌ی نیمه‌شفافِ رنگ طرح، لبه‌ی همان رنگ، هاله‌ی نرم و blur پشت.
+const mix = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`
 
 const TONES: Record<string, Tone> = {
   'trainee-basic': {
     role: 'TRAINEE', badge: 'کارآموز',
-    card: `linear-gradient(160deg, ${c.cream}, color-mix(in srgb, ${c.cream} 70%, ${c.paper}))`,
-    text: c.navy, muted: `color-mix(in srgb, ${c.navy} 72%, transparent)`, tick: c.navy, btn: c.navy, btnText: c.paper,
+    glass: `linear-gradient(160deg, ${mix(c.cream, 45)}, ${mix(c.cream, 18)})`, edge: mix(c.cream, 80), glow: mix(c.cream, 45),
+    text: c.navy, muted: mix(c.navy, 72), tick: c.navy, chip: c.cream, chipText: c.navy, btn: c.cream, btnText: c.navy,
   },
   'independent-basic': {
     role: 'INDEPENDENT', badge: 'پایه‌یک', featured: true,
-    card: `linear-gradient(160deg, ${c.navyElevated}, ${c.navy})`,
-    text: c.paper, muted: `color-mix(in srgb, ${c.paper} 68%, transparent)`, tick: c.gold, btn: c.gold, btnText: c.navy,
+    glass: `linear-gradient(160deg, ${mix(c.navyElevated, 82)}, ${mix(c.navy, 92)})`, edge: mix(c.paper, 30), glow: mix(c.navy, 45),
+    text: c.paper, muted: mix(c.paper, 70), tick: c.gold, chip: c.gold, chipText: c.navy, btn: c.gold, btnText: c.navy,
   },
   'supervisor-basic': {
     role: 'SUPERVISOR', badge: 'سرپرست',
-    card: `linear-gradient(160deg, ${c.gold}, color-mix(in srgb, ${c.gold} 70%, ${c.paper}))`,
-    text: c.navy, muted: `color-mix(in srgb, ${c.navy} 72%, transparent)`, tick: c.navy, btn: c.navy, btnText: c.paper,
+    glass: `linear-gradient(160deg, ${mix(c.gold, 50)}, ${mix(c.gold, 20)})`, edge: mix(c.gold, 85), glow: mix(c.gold, 50),
+    text: c.navy, muted: mix(c.navy, 72), tick: c.navy, chip: c.gold, chipText: c.navy, btn: c.gold, btnText: c.navy,
   },
 }
 
@@ -48,28 +54,24 @@ const SUBSCRIPTION_PLANS = planModel.plans.filter((plan) => plan.key !== 'golden
 
 export function PlansSection() {
   return (
-    <section id="plans" className="scroll-mt-20 px-4 py-20 md:py-28">
-      <div
-        className="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-[var(--lk-paper)] px-5 py-16 md:px-12 md:py-20"
-        style={NIGHT_TOKENS}
-      >
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-96"
-          style={{ background: `radial-gradient(60% 100% at 50% 0%, color-mix(in srgb, ${c.navyElevated} 90%, transparent), transparent)` }}
-        />
-        <div className="relative">
-          <div className="mb-4 text-center text-sm font-bold text-[var(--lk-accent)]">خرید اشتراک</div>
-          <h2 className="mb-4 text-center text-3xl font-extrabold leading-[1.3] text-[var(--lk-ink)] md:text-5xl">
-            ماهانه، متناسب با نقش شما
-          </h2>
-          <p className="mb-14 text-center text-lg text-[var(--lk-ink-muted)]">برای قیمت و مشاوره‌ی انتخاب اشتراک تماس بگیرید.</p>
+    <section
+      id="plans"
+      className="relative scroll-mt-20 overflow-hidden py-20 md:py-28"
+      style={{ background: `linear-gradient(180deg, ${c.blush}, ${c.blushDeep})` }}
+    >
+      <div className="container relative mx-auto max-w-6xl px-4">
+        <div className="mb-4 text-center text-sm font-bold text-[var(--lk-accent)]">خرید اشتراک</div>
+        <h2 className="mb-4 text-center text-3xl font-extrabold leading-[1.3] text-[var(--lk-ink)] md:text-5xl">
+          ماهانه، متناسب با نقش شما
+        </h2>
+        <p className="mb-44 text-center text-lg md:mb-64 text-[var(--lk-ink-muted)]">برای قیمت و مشاوره‌ی انتخاب اشتراک تماس بگیرید.</p>
 
-          <div className="grid items-center gap-6 md:grid-cols-3">
-            {SUBSCRIPTION_PLANS.map((plan) => (
-              <PlanCard key={plan.key} planKey={plan.key} title={plan.label.replace(/^طرح پایه\s*—\s*/, '')} tone={TONES[plan.key]} />
-            ))}
-          </div>
+        {/* ردا پشت کارت‌ها؛ چوب‌لباسی و یقه بین تیتر و کارت‌ها دیده می‌شوند */}
+        <div className="relative grid items-center gap-6 md:grid-cols-3">
+          <RobeArt className="pointer-events-none absolute -top-[10rem] left-1/2 w-[26rem] max-w-none -translate-x-1/2 md:-top-[17rem] md:w-[44rem]" />
+          {SUBSCRIPTION_PLANS.map((plan) => (
+            <PlanCard key={plan.key} planKey={plan.key} title={plan.label.replace(/^طرح پایه\s*—\s*/, '')} tone={TONES[plan.key]} />
+          ))}
         </div>
       </div>
     </section>
@@ -79,10 +81,13 @@ export function PlansSection() {
 function PlanCard({ planKey, title, tone }: { planKey: string; title: string; tone: Tone }) {
   const features = (grants[`${tone.role}:${planKey}`] ?? []).map((key) => capabilityLabel.get(key as never) ?? key)
   const card = (
-    <div className="flex h-full flex-col rounded-3xl p-7" style={{ background: tone.card, color: tone.text } as CSSProperties}>
+    <div
+      className="relative flex h-full flex-col rounded-3xl border p-7 backdrop-blur-xl"
+      style={{ background: tone.glass, borderColor: tone.edge, color: tone.text, boxShadow: `0 30px 70px -24px ${tone.glow}` } as CSSProperties}
+    >
       <span
         className="mb-5 self-start rounded-full px-3 py-1 text-xs font-bold"
-        style={{ background: tone.text, color: tone.featured ? c.navy : c.paper }}
+        style={{ background: tone.chip, color: tone.chipText }}
       >
         {tone.badge}
       </span>
@@ -113,7 +118,7 @@ function PlanCard({ planKey, title, tone }: { planKey: string; title: string; to
 
   // کارت برجسته‌ی فیگما: نوار بالا + قاب، این‌جا طلایی با متن سرمه‌ای
   return (
-    <div className="rounded-[1.75rem] p-1 md:-my-6" style={{ background: c.gold }}>
+    <div className="relative rounded-[1.75rem] p-1 shadow-xl md:-my-6" style={{ background: mix(c.gold, 85) }}>
       <div className="flex items-center justify-center gap-2 py-2.5 text-sm font-bold" style={{ color: c.navy }}>
         <ArrowUpLeft className="size-4" />
         پیشنهاد ما
