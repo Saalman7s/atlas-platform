@@ -31,11 +31,11 @@
 
 | چه چیزی | وضعیت امروز |
 |---|---|
-| `tech04` | `uid=1001`، گروه‌های `tech04` و `devshare`؛ **نه** `docker`، **نه** `sudo` ✅ |
-| کاربر ۰۲ | **نیست**. فقط `saeed` (1000) و `tech04` (1001) |
+| `tech01` | `uid=1001`، گروه‌های `tech01` و `devshare`؛ **نه** `docker`، **نه** `sudo` ✅ |
+| کاربر ۰۲ | **نیست**. فقط `saeed` (1000) و `tech01` (1001) |
 | نقش‌ها در `aatilis_ops/تیم/` | `02-فروش-و-پشتیبانی` (منشی/فروش)، `04-همکار-فنی-پاره‌وقت` (کارشناس فنی) ⇒ ۰۴ همان تأییدکننده‌ی جانشین در طرح کنسول است |
-| خانه‌ها | `/home/saeed` و `/home/tech04` هر دو `0700`؛ `~saeed/.ssh` مود `0700` ✅ |
-| کلون مشترک | `/srv/git/atlas-platform.git` (گروه `devshare`, `rws`) + `/srv/handoff/tech04/`. **mirror کهنه است**: `a3bd20b3` در برابر main ی `a6c8d5cc` |
+| خانه‌ها | `/home/saeed` و `/home/tech01` هر دو `0700`؛ `~saeed/.ssh` مود `0700` ✅ |
+| کلون مشترک | `/srv/git/atlas-platform.git` (گروه `devshare`, `rws`) + `/srv/handoff/tech01/`. **mirror کهنه است**: `a3bd20b3` در برابر main ی `a6c8d5cc` |
 | Gitea | remote ی `origin` = `ssh://git@paayegah.ir:2223/atlas-programming/atlas-platform.git`. `git ls-remote` از dev **timeout** (۲۰s) ⇒ از این ماشین در دسترس نیست |
 | پوشه‌های `aatilis_ops` | `اسناد/{حقوقی/قراردادها, فروش/پروپوزال‌ها, مشتریان, بازاریابی, فنی, مالی, منابع-انسانی}` · `تیم/` · `سازمان/` · `داده/{آمار,لیدها,مشتریان.md}` · `tools/` |
 | قاعده‌ی مالک-تنها در کد | `services/ai-print-api/src/aihub/routing/route-resolver.service.ts` — `isOwnerSubject()` (خط ۶۱) و `filterOwnerRoute()` (خط ۶۶)، به‌علاوه‌ی یک چک دوم در `src/metering/metering.service.ts:358` |
@@ -83,7 +83,7 @@ private isHomeTenant(tenantId)  …                       // تازه، فقط �
 
 ```
 کاربر لینوکس جدا        کلون جدا                 remote            بازگشت به پروژه
-tech04 (هست)       /srv/claude/tech04/atlas-platform   shared → Gitea   شاخه + PR
+tech01 (هست)       /srv/claude/tech01/atlas-platform   shared → Gitea   شاخه + PR
 tech02 (نیست)      /srv/claude/tech02/atlas-platform   shared → Gitea   شاخه + PR
 tech02 (منشی)      /srv/claude/tech02/ops-sales        ops-sales.git    sync ی «مدیر کارسپاری»
 ```
@@ -103,18 +103,18 @@ tech02 (منشی)      /srv/claude/tech02/ops-sales        ops-sales.git    sync
 
 | # | خواسته | دلیل |
 |---|---|---|
-| ۱ | کاربر `tech02` مثل `tech04` (گروه خودش + `devshare`؛ بی `docker`، بی `sudo`؛ خانه `0700`) | منشی/۰۲ کاربر ندارد |
-| ۲ | تأیید `sudo -l -U tech04` و `tech02` خالی است | ما بی رمز نتوانستیم بسنجیم |
+| ۱ | کاربر `tech02` مثل `tech01` (گروه خودش + `devshare`؛ بی `docker`، بی `sudo`؛ خانه `0700`) | منشی/۰۲ کاربر ندارد |
+| ۲ | تأیید `sudo -l -U tech01` و `tech02` خالی است | ما بی رمز نتوانستیم بسنجیم |
 | ۳ | کلون‌های `/srv/claude/<user>/…` با مالکیت همان کاربر، بی هیچ `.env` | cwd ی پروفایل `readonly` |
 | ۴ | sync ی ساعتی `/srv/git/atlas-platform.git` (امروز ۲ روز کهنه) | کارمند روی کد قدیمی کار نکند |
 | ۵ | یک instance ی runner به‌ازای هر کارمند: `User=<tech0X>`، پورت `4034`/`4035` (آزاد)، `CLAUDE_RUNNER_PROFILE=readonly`، `CLAUDE_CONFIG_DIR=/home/<tech0X>/.claude`، توکن مخصوص خودش | پروفایل کارت ۳۲ بی یونیت اجرا نمی‌شود |
 | ۶ | 🔴 قاعده‌ی خروجی per-uid (شبکه‌های خصوصی + `:8006` بسته) **پیش از** روشن‌کردن `WebFetch` | S3 |
 | ۷ | رد بسته‌های محلی uid≠1000 به `172.17.0.1:4030-4032` (نه کل پورت — کانتینرها) | S5 |
 | ۸ | دسترسی شبکه‌ای dev به Gitea (`paayegah.ir:2223`) یا تأیید اینکه نمی‌شود | B4؛ تا آن موقع remote ی `shared` |
-| ۹ | کدام حساب Claude در `~tech04/.claude` لاگین است | برای ترتیب استخر لازم است (ایستگاه چهارم یا نه)، نه برای مجوز |
+| ۹ | ~~کدام حساب Claude در `~tech01/.claude` لاگین است~~ ✅ **redman** (org `c53559f7`) — سرور دفتر CORE-M22، ۱۴۰۵/۰۷/۲۳ ⇒ ایستگاه چهارم نیست، همان ایستگاه redman | برای ترتیب استخر لازم است (ایستگاه چهارم یا نه)، نه برای مجوز |
 
 ## ۸. آنچه از این مخزن جواب نگرفت
 
 - دسترسی شبکه‌ای به Gitea از dev (timeout سنجیده شد؛ علتش اینجا معلوم نیست).
-- `sudo -l -U tech04` (رمز لازم دارد).
+- `sudo -l -U tech01` (رمز لازم دارد).
 - نام کاربر لینوکس ۰۲ و اینکه «منشی» و «۰۲» یک نفرند یا دو نفر — از `aatilis_ops/تیم/02-فروش-و-پشتیبانی` چنین برمی‌آید که یکی‌اند؛ سرور دفتر/PMO تأیید کند.
