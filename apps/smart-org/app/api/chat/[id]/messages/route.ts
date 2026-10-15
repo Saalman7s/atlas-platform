@@ -76,6 +76,11 @@ async function persistAssistantMessage({ assistantMessageId, conversationId, par
   // GAP" note this block used to carry).
   let usageRecordId: string | null = null
   let providerSessionId: string | null = null
+  // Card ۴۲: the real station that answered (after any pool failover) —
+  // kept in `events` for troubleshooting only. Card ۳۶'s rule stands: the
+  // chat UI (`message-bubble.tsx`'s `parseMessageEvents`) never reads this
+  // key, so it is disclosed in the data without being disclosed in the UI.
+  let realStation: string | null = null
 
   try {
     for await (const event of parseSseEvents(parseStream, abortSignal)) {
@@ -98,6 +103,7 @@ async function persistAssistantMessage({ assistantMessageId, conversationId, par
         case 'done':
           sawDone = true
           if (event.usageRecordId) usageRecordId = event.usageRecordId
+          if (event.station) realStation = event.station
           break
       }
       if (event.type === 'done' || event.type === 'error') break
@@ -116,8 +122,15 @@ async function persistAssistantMessage({ assistantMessageId, conversationId, par
   // already saw streaming is lost from the row.
   const status = sawDone && !errorMessage ? ChatMessageStatus.DONE : ChatMessageStatus.ERROR
   const events =
-    toolEvents.length > 0 || errorMessage
-      ? { toolEvents, ...(errorMessage ? { error: { message: errorMessage, code: errorCode } } : {}) }
+    toolEvents.length > 0 || errorMessage || realStation
+      ? {
+          toolEvents,
+          ...(errorMessage ? { error: { message: errorMessage, code: errorCode } } : {}),
+          // Card ۴۲: kept so a real `ChatMessage` row can be traced back to
+          // the station that actually answered it — see the `realStation`
+          // declaration above for why the UI never reads this key.
+          ...(realStation ? { station: realStation } : {}),
+        }
       : undefined
 
   await db.chatMessage.update({

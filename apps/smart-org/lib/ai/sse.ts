@@ -26,7 +26,10 @@ export type AiHubEvent =
   // — absent for every route/call that doesn't produce one.
   | { type: 'usage'; usage: AiHubUsage; providerSessionId?: string }
   | { type: 'error'; message: string; code?: string }
-  | { type: 'done'; usageRecordId?: string }
+  // `station` (card ۴۲) is the same additive mirror treatment as
+  // `usageRecordId` above — the real station that answered (after any
+  // pool failover), route ۱ only, absent for every other route/call.
+  | { type: 'done'; usageRecordId?: string; station?: string }
 
 /**
  * Reads an SSE byte stream and yields one parsed `AiHubEvent` per `data:`
