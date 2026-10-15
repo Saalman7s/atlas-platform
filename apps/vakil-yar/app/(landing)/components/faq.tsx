@@ -10,10 +10,10 @@
 import { Phone } from 'lucide-react'
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@atlas/ui'
 import { branding } from '@/config/branding'
+import { LightBeam, NightBackdrop, mix } from './night-backdrop'
 import { NIGHT_TOKENS } from './night-tokens'
 
 const c = branding.colors
-const mix = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`
 
 // نقطه‌های درخشان — درصد از گوشه‌ی بالا-راست، ساده و کم
 const SPARKS = [
@@ -55,29 +55,7 @@ const FAQS = [
 export function FaqSection() {
   return (
     <section id="faq" className="relative scroll-mt-20 overflow-hidden bg-[var(--lk-paper)] py-24 md:py-32" style={NIGHT_TOKENS}>
-      {/* شبکه‌ی خطوط محو با ماسک شعاعی */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          backgroundImage: `linear-gradient(${mix(c.paper, 8)} 1px, transparent 1px), linear-gradient(90deg, ${mix(c.paper, 8)} 1px, transparent 1px)`,
-          backgroundSize: '72px 72px',
-          maskImage: 'radial-gradient(70% 70% at 50% 40%, black, transparent)',
-        }}
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3"
-        style={{ background: `radial-gradient(60% 80% at 80% 100%, ${mix(c.navyElevated, 95)}, transparent)` }}
-      />
-      {SPARKS.map((p, i) => (
-        <span
-          key={i}
-          aria-hidden
-          className="pointer-events-none absolute rounded-full"
-          style={{ top: p.top, right: p.right, width: p.size, height: p.size, background: c.gold, boxShadow: `0 0 ${p.size * 3}px ${mix(c.gold, 80)}` }}
-        />
-      ))}
+      <NightBackdrop sparks={SPARKS} />
 
       <div className="container relative mx-auto grid max-w-6xl gap-12 px-4 md:grid-cols-[2fr_3fr] md:gap-16">
         <div>
@@ -104,17 +82,7 @@ export function FaqSection() {
         </div>
 
         <div className="relative pt-2">
-          {/* باریکه‌ی نور بالای فهرست */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -top-48 left-1/2 h-48 w-40 -translate-x-1/2 blur-lg"
-            style={{ background: `radial-gradient(18% 100% at 50% 100%, ${mix(c.teal, 90)}, transparent)` }}
-          />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute left-1/2 top-0 h-px w-3/4 -translate-x-1/2"
-            style={{ background: `linear-gradient(90deg, transparent, ${c.teal}, transparent)`, boxShadow: `0 0 18px 2px ${mix(c.teal, 70)}` }}
-          />
+          <LightBeam />
           <Accordion type="single" collapsible indicator="plus" defaultValue="faq-0" className="space-y-3">
             {FAQS.map((item, i) => (
               <AccordionItem

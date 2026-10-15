@@ -13,6 +13,7 @@ import { Scale } from 'lucide-react'
 import { branding } from '@/config/branding'
 import { HeroHorizon } from './hero-horizon'
 import { HeroOrbit } from './hero-orbit'
+import { LightBeam, NightBackdrop } from './night-backdrop'
 import styles from './hero.module.css'
 import { HERO_NIGHT, NIGHT_TOKENS } from './night-tokens'
 
@@ -22,6 +23,11 @@ const ENTER = 'animate-in fade-in slide-in-from-bottom-3 duration-700 ease-out f
 // سایه‌ی کارت‌های مدار (hero-orbit.module.css)، با رنگ سرمه‌ای برند
 const CARD_SHADOW = 'shadow-[0_10px_24px_-10px_color-mix(in_srgb,var(--lk-navy)_35%,transparent)]'
 
+const HERO_SPARKS = [
+  { top: '14%', right: '6%', size: 5 }, { top: '22%', right: '46%', size: 3 }, { top: '70%', right: '52%', size: 3 },
+  { top: '12%', right: '88%', size: 4 }, { top: '80%', right: '10%', size: 3 },
+]
+
 export function HeroSection() {
   return (
     <section
@@ -30,6 +36,8 @@ export function HeroSection() {
       className="relative flex min-h-svh items-center overflow-hidden bg-[var(--lk-paper)] pt-16 pb-24 md:pt-20 md:pb-32"
       style={HERO_NIGHT ? NIGHT_TOKENS : undefined}
     >
+      {/* زبان تیره‌ی فیگمای FAQ Dark Mode (۱۴۰۵/۰۷/۲۳): شبکه‌ی محو، هاله و نقطه‌های طلایی */}
+      {HERO_NIGHT && <NightBackdrop glowAt="25% 55%" sparks={HERO_SPARKS} />}
       <div className="container relative z-10 mx-auto max-w-6xl px-4">
         <div className="grid items-center gap-12 md:grid-cols-2">
           {/* متن */}
@@ -70,7 +78,13 @@ export function HeroSection() {
           </div>
 
           {/* مدار کارت‌ها */}
-          <div className="animate-in fade-in duration-700">
+          <div className="relative animate-in fade-in duration-700">
+            {/* باریکه‌ی نور روی مدار کارت‌ها */}
+            {HERO_NIGHT && (
+              <div className="absolute inset-x-0 top-0" aria-hidden>
+                <LightBeam height="h-[40vh]" />
+              </div>
+            )}
             <HeroOrbit />
           </div>
         </div>
