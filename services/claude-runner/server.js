@@ -45,7 +45,7 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 
 const { loadEnvironmentVariables } = require('./env-loader');
-const config = require('./config');
+const { resolveProfile } = require('./profiles');
 
 loadEnvironmentVariables();
 
@@ -101,6 +101,15 @@ if (!CLAUDE_CONFIG_DIR) {
       'refusing to start and silently inherit whatever the launching shell has set.'
   );
 }
+
+// Card 32: which profile this instance runs as (`owner`, the default, or
+// `readonly`), and the `cwd`/extra CLI args that follow from it. Resolved
+// once at startup, same timing and the same "fail() and exit, never start
+// and guess" contract as the required-env checks above — see
+// `profiles.js` for why this is a separate module rather than a branch in
+// `config.js`.
+const { profile: CLAUDE_RUNNER_PROFILE, cwd: RUNNER_CWD, extraArgs: PROFILE_EXTRA_ARGS } =
+  resolveProfile(fail);
 
 const HOST = process.env.CLAUDE_RUNNER_HOST || '127.0.0.1';
 // Not in the card's env-var list (only HOST is), but the manager needs to run
@@ -228,17 +237,16 @@ const server = http.createServer((req, res) => {
       if (sessionId) {
         args.push('--resume', sessionId);
       }
-      if (config.permissionMode) {
-        args.push('--permission-mode', config.permissionMode);
-      }
-      if (Array.isArray(config.allowedTools) && config.allowedTools.length > 0) {
-        args.push('--allowedTools', config.allowedTools.join(','));
-      }
+      // Profile-specific flags (card 32): `owner` appends exactly the two
+      // conditional flags this instance always appended before this card
+      // (from `config.js`, via `profiles.js`); `readonly` appends
+      // `--restricted`/`--tools`/… instead. See `profiles.js`.
+      args.push(...PROFILE_EXTRA_ARGS);
 
       let child;
       try {
         child = spawn(CLAUDE_RUNNER_BIN, args, {
-          cwd: config.cwd,
+          cwd: RUNNER_CWD,
           stdio: ['ignore', 'pipe', 'pipe'],
           // Explicit, not inherited — see the CLAUDE_CONFIG_DIR check above.
           // `...process.env` still carries everything else (PATH, HOME,
@@ -330,6 +338,6 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(
     `[claude-runner] listening on http://${HOST}:${PORT} ` +
-      `(cwd=${config.cwd}, permissionMode=${config.permissionMode}, bin=${CLAUDE_RUNNER_BIN})`
+      `(profile=${CLAUDE_RUNNER_PROFILE}, cwd=${RUNNER_CWD}, bin=${CLAUDE_RUNNER_BIN})`
   );
 });

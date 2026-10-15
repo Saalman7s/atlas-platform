@@ -10,9 +10,18 @@ same subscription quota the manager/worker agent farm draws from — not a quota
 pool dedicated to route 1 (HANDOFF.md, «تصمیم‌های تازه‌ی سعید» decision ۳).
 
 **This card ends at "runs locally" on this LXC (`dev`).** No systemd unit, no
-firewall rule, no WireGuard config here — that is the «مدیر — سرور دفتر» session's
-job (card 7 of this pack writes the handoff doc). This README is step zero for
-that session: the four env vars, the port, and the decisions it still has to make.
+Linux user and no firewall/WireGuard config are created by anything in this
+directory — those are «مدیر — سرور دفتر»'s job. They are **already done** for
+the three owner stations: all three now run as systemd **user** units
+`claude-runner@{saeed,redman,zeynali}` (installed by
+`scripts/dev-claude-runner-install.sh`, documented in office-server ops doc
+`aatilis_ops/اسناد/فنی/سرور دفتر/docs/02-services/claude-runner.md` — CORE-M21).
+Each instance's token lives in `~/.config/claude-runner/token.env` (600, never
+in the unit file); **rotating it means editing the `CLAUDE_RUNNER_TOKEN` line in
+`services/ai-print-api/.env` and re-running the install script**, not editing a
+unit. See "پروفایل کارمند" below for a new staff instance, which still needs
+its own unit added the same way — this file only ever documents the env vars,
+never creates the unit.
 
 ## Env vars
 
@@ -22,15 +31,21 @@ that session: the four env vars, the port, and the decisions it still has to mak
 | `CLAUDE_RUNNER_TOKEN` | yes, no default | — | Shared secret. The gateway (and only the gateway) sends `Authorization: Bearer <token>`; compared with `crypto.timingSafeEqual`. No token or a wrong one → `401` with no body detail. There is no other auth mode and no user identity in this service — the "route 1 is Saeed-only" rule lives in the gateway (pack card 3), which checks the caller's `subjectRef` against `AI_HUB_OWNER_SUBJECT`. |
 | `CLAUDE_RUNNER_HOST` | no | `127.0.0.1` | Bind address. **The safe default is deliberate** — route 1 is dev-LXC-only by design (plan §۱, layer ۳ of three: "the runner only listens on the office LAN/WireGuard"). Widening this to the office LAN/WireGuard is the deploying session's decision, not this card's. |
 | `CLAUDE_RUNNER_PORT` | no | `4030` | Not in the original spec (which only names the port, not an env var for it) — added so a second, test-only instance can bind elsewhere (e.g. `4031`) without moving the documented default. Verified free on this machine as of 1405/07/18: not in `docker-compose.dev.yml`, nothing listening, no mention in the repo. |
-| `CLAUDE_CONFIG_DIR` | **yes (card 18)** | — | Which Claude Code account this instance's spawned `claude` logs in as. Required and refused-at-startup like `CLAUDE_RUNNER_BIN`/`TOKEN` above — see `server.js`'s own comment for why this must never be left to shell inheritance. Three stations exist on this LXC: `saeed` → `/home/saeed/.claude` (port `4030`), `redman` → `/home/saeed/.claude-redman` (port `4031`), **`zeynali` → `/home/saeed/.claude-zeynali` (port `4032`, card 21)** — all CLI config dirs (NOT the Desktop data dirs `aatilis_ops/tools/claude-station/stations.json` lists). `scripts/start-stations.sh` starts all three from one data-driven list (not one hand-copied block per station — adding a fourth station is one line in that script's `STATIONS` array). |
+| `CLAUDE_CONFIG_DIR` | **yes (card 18)** | — | Which Claude Code account this instance's spawned `claude` logs in as. Required and refused-at-startup like `CLAUDE_RUNNER_BIN`/`TOKEN` above — see `server.js`'s own comment for why this must never be left to shell inheritance. Three stations exist on this LXC: `saeed` → `/home/saeed/.claude` (port `4030`), `redman` → `/home/saeed/.claude-redman` (port `4031`), **`zeynali` → `/home/saeed/.claude-zeynali` (port `4032`, card 21)** — all CLI config dirs (NOT the Desktop data dirs `aatilis_ops/tools/claude-station/stations.json` lists). `scripts/start-stations.sh` is no longer needed for these three (the systemd units above replaced it; it still exists and refuses to start a station whose port is already bound). |
+| `CLAUDE_RUNNER_PROFILE` | no (card 32) | `owner` | `owner` (today's behaviour, unchanged — `cwd`/tools/`--permission-mode` still come from `config.js`, see below) or `readonly` (a staff runner — see "پروفایل کارمند"). Any other value refuses to start, with a message naming the bad value — never "start and guess". Resolved in `profiles.js`, deliberately **not** a branch inside `config.js` (see that file's own header). |
+| `CLAUDE_RUNNER_CWD` | only when `CLAUDE_RUNNER_PROFILE=readonly` | — | The employee clone directory this instance's `claude` runs in and is confined to (`--add-dir`). Must exist and must **not** be under `/home/saeed` — either failure refuses to start. Ignored entirely for `owner` (which still uses `config.js`'s `cwd`). |
+| `CLAUDE_RUNNER_EGRESS_GUARDED` | only when `CLAUDE_RUNNER_PROFILE=readonly`, literal `yes` | — | States that **this instance's uid** already has the per-uid network-egress guard (card 34) running — the real SSRF boundary for the `WebFetch` the readonly profile turns on (`--restricted` alone would remove it). Anything other than exactly `yes` refuses to start. |
 
-`cwd`, the tool allow-list and `--permission-mode` are **not** env vars — they come
-from `config.js` in this directory, with a deliberately minimal default (this
-service's own directory, Claude Code's own most conservative `permissionMode`,
-no `--allowedTools`). Open question ۳ in the pack ("route 1's tool allow-list,
-`cwd` and `--permission-mode`") is unanswered; `config.js` has the full reasoning
-and is the file to edit once Saeed answers it — `server.js` should not need to
-change.
+`cwd`, the tool allow-list and `--permission-mode` for the **owner** profile are
+still **not** env vars — they come from `config.js` in this directory, unchanged
+by card 32 (`git diff -- services/claude-runner/config.js` is empty), with the
+same deliberately minimal default (this service's own directory, Claude Code's
+own most conservative `permissionMode`, no `--allowedTools`). Open question ۳ in
+the pack ("route 1's tool allow-list, `cwd` and `--permission-mode`") is still
+unanswered for the owner profile; `config.js` has the full reasoning and is the
+file to edit once Saeed answers it. The **readonly** profile's flags are fixed by
+card 32/DESIGN.md directly (not configurable) and live in `profiles.js` instead —
+see that file for the full reasoning on why it is a separate module.
 
 ## Three things the deploying session must decide
 
@@ -38,9 +53,14 @@ change.
    the office LAN/WireGuard interface. That is a one-line env change here, but
    the decision — and the firewall rule that has to go with it — belongs to the
    office-server session.
-2. **Autostart.** Nothing in this card starts this service on boot or keeps it
-   running (no systemd unit, no process manager). Whether and how it autostarts
-   on `dev` is the deploying session's call.
+2. **Autostart.** Done for the three owner stations (see the top of this file):
+   systemd **user** units `claude-runner@{saeed,redman,zeynali}`, `WantedBy=
+   default.target` with linger on, so they come up with the LXC's own boot —
+   office-server ops doc `aatilis_ops/اسناد/فنی/سرور دفتر/docs/02-services/
+   claude-runner.md` (CORE-M21) has the full detail (`ExecStartPre` waits for
+   `docker0`, `Restart=always`, token file, troubleshooting). A **new** staff
+   instance (پروفایل کارمند, below) still needs its own unit added the same
+   way — nothing in this directory creates one.
 3. **Which account's `~/.claude`.** Two Claude accounts are configured on this
    machine (`~/.config/Claude` and `~/.config/Claude-redman`). `CLAUDE_RUNNER_BIN`
    only names the binary; which account's credentials it runs under follows from
@@ -94,3 +114,55 @@ stream-json.ts` is what decides whether that text means "quota exhausted" (and, 
 parseable, extracts the reset time), never this file. The runner's own `busy` flag
 releases unconditionally in `child.on('close')` regardless of the exit code — see
 `__checks__/busy-release.check.sh` for the forced-failure repro that proves this.
+
+## پروفایل کارمند (card 32)
+
+`CLAUDE_RUNNER_PROFILE=readonly` is a **second**, additive branch of this same
+service — the owner profile (`config.js`, three live stations above) is byte-
+for-byte unchanged. It gives `claude`:
+
+```
+--restricted --tools Read,Glob,Grep,WebSearch,WebFetch --permission-mode default
+--permission-prompts none --add-dir <CLAUDE_RUNNER_CWD> --strict-mcp-config
+```
+
+`--restricted` is the spine (DESIGN.md §۱ decision ۵), not `--tools`: it removes
+command-execution tools and (by default) `WebFetch`, confines file tools to the
+working directories, ignores user/project/local settings files, and rejects
+`bypassPermissions` — none of which a hand-picked `--tools` list alone gives.
+`WebFetch` is named explicitly in `--tools` because `--restricted` would
+otherwise strip it, and Saeed turned it on deliberately (answer B3) — see the
+comment in `profiles.js`, which is the one source of truth for these flags; this
+block is illustrative, not configuration.
+
+🔴 **The SSRF boundary is the network, not this tool list** (DESIGN.md §۴ S3).
+`CLAUDE_RUNNER_EGRESS_GUARDED=yes` is this service's own hard requirement that
+the per-uid egress guard (card 34) already runs for this instance's uid before
+it will start at all — on this dev LXC that guard **exists**:
+`dev-egress-guard.service` / `/etc/dev-egress-guard.conf` blocks uid `1001`
+(`tech01`) from the private ranges, the metadata address and `:8006` (office
+server CORE-M22). A new staff uid needs its own `uid <n>` line added there
+first — ask «مدیر — سرور دفتر», this directory has no access to `/etc`.
+
+**Per-instance env**, one systemd unit per employee (same pattern as the three
+owner stations — `claude-runner@<name>`, added by the office-server session,
+never by anything in this directory):
+
+| instance | port | `CLAUDE_CONFIG_DIR` | account | `CLAUDE_RUNNER_CWD` | `CLAUDE_RUNNER_EGRESS_GUARDED` |
+|---|---|---|---|---|---|
+| `tech01` (uid `1001`) | `4034` | `/home/tech01/.claude` | **redman** (سرور دفتر CORE-M22) | `/srv/claude/tech01/atlas-platform` | `yes` (`dev-egress-guard.service` already covers uid `1001`) |
+| کارمند دوم (۰۲، منشی) — نام کاربری هنوز تعیین نشده | `4035` | `/home/<tech0X>/.claude` | تعیین نشده | `/srv/claude/<tech0X>/ops-sales` (DESIGN.md §۵ — مخزن جدا، نه کلون `atlas-platform`) | `yes` — فقط بعد از افزودن `uid <n>` ی این کاربر به `/etc/dev-egress-guard.conf` |
+
+Both ports (`4034`, `4035`) were measured free on this LXC as of card 32 (not in
+`docker-compose.dev.yml`, nothing listening, no mention in the repo) — same
+verification `CLAUDE_RUNNER_PORT`'s own entry above describes for `4030`.
+
+This file (`README.md`) and `profiles.js` are the full extent of what card 32
+owns: the env-var contract and the flags. **Creating the `tech0X` Linux user,
+its clone under `/srv/claude/`, its `~/.claude` login, its systemd unit, and the
+`/etc/dev-egress-guard.conf` line are all «مدیر — سرور دفتر»'s job** (DESIGN.md
+§۷, the interface table) — nothing in this directory does any of that.
+
+Proof the flags above are exactly what gets spawned, for both profiles, with no
+real `claude` binary and no network: `__checks__/profile-readonly.check.sh`
+(uses `__checks__/fake-claude-print-args.sh`, which just echoes its own argv).
