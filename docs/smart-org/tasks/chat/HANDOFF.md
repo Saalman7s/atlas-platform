@@ -54,6 +54,8 @@
 - ✅ **tech04 به tech01 تغییر نام داد** (uid 1001، bypass، حساب Claude = redman). اسناد `docs/smart-org/**` در `6d1dd664` اصلاح شدند. کد نقش HR («۰۴-همکار-فنی») عمداً دست نخورد.
 - ⏳ کاربرهای `svc-smart-org` و کاربر منشی منتظر HANDOFF های ۳۱/۳۴ هستند. ⏳ کلید گیتیای tech01 منتظر سعید است.
 
+- **شِمای نام‌گذاری برای مدل داده‌ی tenant (ORG-M5، فوری نیست):** منبع `aatilis_ops/سازمان/نام‌گذاری-و-کدها.md` §۴/§۵/§۷ (`c6f3d7b`) — مارک‌داون منبع، دیتابیس ایندکس بازساختنی. جدول‌ها: `seat` (code, unit, kind human/role, status) · `seat_assignment` (seat, emp_code, from, to — فقط‌افزودنی) · `seat_account` (seat, system: linux@dev/linux@server02/gitea/email/claude, login) · `service_user` (login `svc-<slug>[-<جزء>]`, app_slug, host, owner_role) · role/turn = `apps.tsv`/`sessions.jsonl`. AGENT_ORG §۷/§۹ هم عوض شد (`611b8bb1`). وقتی مدل tenant چیده می‌شود، مبنا همین است.
+
 ## تله‌ها
 
 - **سقف نوبت کارگرها:** ۴ کارگر از ۷ به سقف ۱۱۰ نوبت خوردند (۲۹، ۳۵، ۱۷ و یک بار ۳۵ با ۴۲۹ سقف نشست). هر بار `SendMessage` با «وضعیت مخزن + فقط این چند کار» نجاتشان داد. از اول کارت را کوچک‌تر ببُر، یا در پرامپت «اول کامیت اسکلت» بنویس.
