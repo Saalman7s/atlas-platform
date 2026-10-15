@@ -140,6 +140,10 @@ model Organization {
   // فاز ۱۷ گام ۳ — فرآوری و بسته‌بندی
   recipes           Recipe[]
   productionOrders  ProductionOrder[]
+  // فاز ۱۷ گام ۵ — دورهٔ مالی، تقسیم سود و اسنپ‌شات ارزش موجودی
+  accountingPeriods            AccountingPeriod[]
+  profitShareSetting           ProfitShareSetting?
+  inventoryValuationSnapshots  InventoryValuationSnapshot[]
   // فاز ۲۴ گام ۱ — سامانهٔ جامع حسابداری: دفاتر، دورهٔ مالی، سرفصل حساب‌ها و تفصیلی شناور
   bookSets           BookSet[]
   fiscalYears        FiscalYear[]
@@ -306,6 +310,9 @@ model User {
   createdRecipes          Recipe[]
   createdProductionOrders ProductionOrder[]
   stakeholderProfiles     Stakeholder[] @relation("StakeholderUser")
+  // فاز ۱۷ گام ۵
+  closedAccountingPeriods          AccountingPeriod[]
+  createdInventoryValuationSnapshots InventoryValuationSnapshot[]
   // فاز ۲۴ گام ۲
   createdJournalEntries   JournalEntry[]
   // فاز ۲۴ گام ۳ — موتور گزارش؛ createdById گزارش nullable است (س۳)، ردیف‌های
@@ -462,6 +469,8 @@ model Product {
   salesReturnItems SalesReturnItem[]
   stockMoves     StockMove[]
   purchaseInvoiceItems PurchaseInvoiceItem[]  // فاز ۱۷
+  // فاز ۱۷ گام ۵
+  inventoryValuationLines InventoryValuationLine[]
   // فاز ۱۷ گام ۳ — یک کالا می‌تواند هم ورودی تولید باشد و هم خروجی آن
   recipeInputs      RecipeInput[]
   recipeOutputs     Recipe[]           @relation("RecipeOutputProduct")
@@ -1400,6 +1409,7 @@ model Stakeholder {
 
   capitalMoves           CapitalMove[]
   paymentsOut            PaymentOut[]
+  profitDistributions    ProfitDistribution[]  // فاز ۱۷ گام ۵
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -1430,15 +1440,157 @@ model CapitalMove {
   purchaseInvoice   PurchaseInvoice? @relation(fields: [purchaseInvoiceId], references: [id])
   paymentOutId      String?
   paymentOut        PaymentOut? @relation(fields: [paymentOutId], references: [id])
-  // ⚠️ عمداً بدون @relation: AccountingPeriod مال گام ۵ است و هنوز ساخته نشده. ستون از
-  // همین حالا هست تا آمدن گام ۵ به migration روی دادهٔ واقعی نیاز نداشته باشد.
+  // فاز ۱۷ گام ۵: ستون از قبل بود (بدون @relation، تا آمدن گام ۵ به migration روی
+  // دادهٔ واقعی نیاز نداشته باشد)؛ این‌جا فقط رابطه اضافه می‌شود — نه ستون تازه، نه
+  // migration روی دادهٔ CapitalMove موجود.
   periodId          String?
+  period            AccountingPeriod? @relation(fields: [periodId], references: [id])
   note              String?
   createdById       String
   createdBy         User     @relation(fields: [createdById], references: [id])
   createdAt         DateTime @default(now())
 
   @@index([organizationId, stakeholderId, occurredAt])
+  @@index([periodId])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// فاز ۱۷ گام ۵ — بستن دورهٔ مالی (فصل جلالی) و تقسیم سود
+// spec: docs/bazaar/features/purchasing-costing-and-investors.md — بخش ۳-۴ (مدل)،
+// ۴-۳ تا ۴-۵ (فرمول‌ها)، ۵-۴ (جریان بستن)، ۶ (تله‌ها)، ۸-۴ (استهلاک).
+// تصمیم‌های تثبیت‌شده: docs/bazaar/tasks/phase-17/PACK.md (ق۱..ق۱۳)،
+// docs/bazaar/tasks/phase-17/BRIEF.md (ت۱..ت۱۳)
+// ═══════════════════════════════════════════════════════════════════════════
+
+enum PeriodStatus {
+  OPEN
+  CLOSED
+}
+
+enum LossBearing {
+  CAPITAL_ONLY    // زیان فقط از سرمایه کسر می‌شود
+  SAME_AS_PROFIT  // زیان با همان الگوی تقسیم سود سرشکن می‌شود
+}
+
+enum DistributionSettlement {
+  PAID
+  RETAINED
+}
+
+// ق۲ — مبنای اسنپ‌شات ارزش موجودی: OPENING_SEED فقط برای دورهٔ اول (بازسازی از دفتر
+// StockMove)، MONTH_END گزارش ماهانه (چیزی نمی‌نویسد جز همین اسنپ‌شات — ت۷ سند)،
+// PERIOD_END لحظهٔ بستن فصل.
+enum ValuationBasis {
+  OPENING_SEED
+  MONTH_END
+  PERIOD_END
+}
+
+model ProfitShareSetting {
+  id                  String @id @default(uuid())
+  organizationId      String @unique
+  organization        Organization @relation(fields: [organizationId], references: [id])
+  capitalSharePercent Int    @default(40)
+  lossBearing         LossBearing @default(CAPITAL_ONLY)
+  // ق۱۱ · BRIEF ت۹: true یعنی هر CapitalMove در وزن زمانی سرمایه شمرده می‌شود؛ false
+  // یعنی حرکت‌های PROFIT_RETAINED از آن وزن کنار گذاشته می‌شوند — سهم نگه‌داشته‌شده
+  // مانده را در دفتر بالا می‌برد ولی سود سرمایه نمی‌گیرد. پیش‌فرض true (تصمیم سعید ۱۴۰۵/۰۶/۱۳).
+  retainedProfitEarnsCapitalReturn Boolean @default(true)
+  // ⚠️ اعتبارسنجی Σ managementSharePercent شرکای فعال + capitalSharePercent = ۱۰۰ بین
+  // چند ردیف جدول Stakeholder پخش است و با CHECK قابل بیان نیست — اعتبارسنج کارت ۰۳.
+}
+
+model AccountingPeriod {
+  id             String @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  jalaliYear     Int
+  quarter        Int          // ۱..۴ — فصل جلالی
+  startDate      DateTime
+  endDate        DateTime
+  status         PeriodStatus @default(OPEN)
+
+  // اسنپ‌شات لحظهٔ بستن — بعد از بستن هرگز دوباره محاسبه نمی‌شود (BRIEF ت۶)
+  openingInventoryValue Int @default(0)
+  purchasesValue        Int @default(0)  // تمام‌شدهٔ خریدها + تولیدها
+  closingInventoryValue Int @default(0)
+  cogs                  Int @default(0)
+  revenue               Int @default(0)  // فروش تأییدشده منهای مرجوعی
+  grossProfit           Int @default(0)
+  periodExpenses        Int @default(0)
+  netProfit             Int @default(0)  // می‌تواند منفی باشد
+
+  // ق۲ بخش ۳: موجودی بدون بهای شناخته‌شده و موجودی با مقدار منفی برچسب می‌خورند، نه
+  // حدس زده می‌شوند — همین دو عدد کنار netProfit روی صفحهٔ بستن منتشر می‌شود.
+  uncostedProductCount    Int @default(0)
+  negativeQtyProductCount Int @default(0)
+
+  closedAt       DateTime?
+  closedById     String?
+  closedBy       User?     @relation(fields: [closedById], references: [id])
+  distributions  ProfitDistribution[]
+  // فاز ۱۷ گام ۴ (ستون از قبل، رابطه از این‌جا — بالاتر در CapitalMove)
+  capitalMoves   CapitalMove[]
+
+  @@unique([organizationId, jalaliYear, quarter])
+  @@index([organizationId, status])
+}
+
+model ProfitDistribution {
+  id               String @id @default(uuid())
+  periodId         String
+  period           AccountingPeriod @relation(fields: [periodId], references: [id])
+  stakeholderId    String
+  stakeholder      Stakeholder @relation(fields: [stakeholderId], references: [id])
+  weightedCapital  Int    // مبنای محاسبه — ذخیره می‌شود تا عدد قابل توضیح باشد
+  managementAmount Int    @default(0)
+  capitalAmount    Int    @default(0)
+  total            Int
+  // ق۹: total سهم ناخالص می‌ماند؛ lossRecoveryAmount چقدرش صرف پر کردن مانده‌ی منفی
+  // سرمایه شده را ثبت می‌کند (BRIEF ت۱۰). پرداختی = total − lossRecoveryAmount،
+  // مشتق، هرگز ذخیره نمی‌شود.
+  lossRecoveryAmount Int  @default(0)
+  settlement       DistributionSettlement @default(RETAINED)
+
+  @@unique([periodId, stakeholderId])
+  @@index([stakeholderId])
+}
+
+// ق۲ بند ۴ — دو مدل که سند هیچ‌کجا اسم نمی‌برد: ذخیرهٔ ارزش موجودی به‌ازای هر محصول،
+// در لحظهٔ OPENING_SEED / MONTH_END / PERIOD_END. unitCost عمداً nullable: null یعنی
+// «بهای شناخته‌شده‌ای نیست» (کالای فقط-ADJUSTMENT)، و این با صفر یکی نیست.
+model InventoryValuationSnapshot {
+  id             String @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  asOf           DateTime
+  basis          ValuationBasis
+  totalValue     Int
+  uncostedProductCount    Int @default(0)
+  negativeQtyProductCount Int @default(0)
+  createdById    String
+  createdBy      User     @relation(fields: [createdById], references: [id])
+  createdAt      DateTime @default(now())
+
+  lines          InventoryValuationLine[]
+
+  @@unique([organizationId, asOf, basis])
+}
+
+model InventoryValuationLine {
+  id         String @id @default(uuid())
+  snapshotId String
+  // onDelete: Cascade — خط فرزند اسنپ‌شات است، بدون آن معنا ندارد
+  snapshot   InventoryValuationSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product @relation(fields: [productId], references: [id])
+  qty        Int      // می‌تواند منفی باشد — همان چیزی که negativeQtyProductCount می‌شمارد
+  unitCost   Int?     // null یعنی بهای شناخته‌شده‌ای نیست؛ با صفر یکی نیست
+  value      Int      // qty × unitCost وقتی unitCost شناخته‌شده باشد، وگرنه ۰
+
+  @@unique([snapshotId, productId])
+  @@index([snapshotId])
+  @@index([productId])
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
