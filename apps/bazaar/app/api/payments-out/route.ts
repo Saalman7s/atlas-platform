@@ -24,6 +24,7 @@ import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { startOfTehranDay, tehranDateRangeToUtc } from '@/lib/reports/date-range'
 import { closeCreditForPayment } from '@/lib/capital/credit-moves'
+import { assertPeriodOpen, ClosedPeriodError, closedPeriodMessage } from '@/lib/periods/closed-period-guard'
 
 const paymentOutCreateSchema = z
   .object({
@@ -138,6 +139,10 @@ export async function POST(req: NextRequest) {
 
   try {
     const created = await db.$transaction(async (tx) => {
+      // ق۷ پک: دورهٔ بسته‌ای که `paidAt` داخلش می‌افتد این پرداخت را رد می‌کند — پیش
+      // از هر نوشتن.
+      await assertPeriodOpen(tx, organizationId, paidAt)
+
       let purchaseInvoiceId: string | null = null
       // 'DRAFT' | 'CONFIRMED' | null (null = این پرداخت بابت سند هزینه است، نه فاکتور)
       let invoiceStatus: string | null = null
@@ -262,6 +267,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, data: full }, { status: 201 })
   } catch (err) {
+    if (err instanceof ClosedPeriodError) {
+      return jsonError(closedPeriodMessage(err.jalaliYear, err.quarter, 'پرداخت'), 409)
+    }
     const message = (err as Error).message
     // خطای «بیش از مانده» عمداً خودِ عدد مانده را می‌گوید — «مبلغ زیاد است» بدون گفتن
     // چقدر، کاربر را وادار به حدس‌زدن می‌کند.

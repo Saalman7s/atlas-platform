@@ -8,6 +8,7 @@ import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { recomputeLandedCost } from '@/lib/costing/recompute-landed-cost'
 import { recomputeProductionCost } from '@/lib/production/recompute-production-cost'
+import { assertPeriodOpen, ClosedPeriodError, closedPeriodMessage } from '@/lib/periods/closed-period-guard'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
@@ -74,6 +75,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     where: { id, organizationId },
     select: {
       id: true,
+      occurredAt: true,
       allocations: { select: { purchaseInvoiceItemId: true, productionOrderId: true } },
       _count: { select: { paymentsOut: true } },
       // فاز ۱۷ گام ۳: ردیف هزینهٔ «متعلق به سند» از همین‌جا هم قابل حذف است، ولی
@@ -118,16 +120,27 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     ),
   ]
 
-  await db.$transaction(async (tx) => {
-    // سرشکن‌ها با onDelete: Cascade می‌روند، ولی `landedUnitCost` و `totalCost` ستون‌های
-    // ذخیره‌شده‌اند و خودشان برنمی‌گردند — بازمحاسبه باید در **همین** تراکنش باشد، وگرنه
-    // بین حذف و بازمحاسبه، تمام‌شدهٔ کالاها یک هزینهٔ حذف‌شده را نشان می‌دهد.
-    await tx.expenseDoc.delete({ where: { id } })
-    await recomputeLandedCost(tx, affectedItemIds)
-    for (const productionOrderId of affectedProductionOrderIds) {
-      await recomputeProductionCost(tx, productionOrderId)
+  try {
+    await db.$transaction(async (tx) => {
+      // ق۷ پک: حذف یک سند هزینه از دورهٔ بسته هم همان نشت را دارد — تمام‌شدهٔ کالا را
+      // تکان می‌دهد بدون این‌که هیچ عدد منتشرشده‌ای تغییر کند. پیش از هر نوشتن.
+      await assertPeriodOpen(tx, organizationId, doc.occurredAt)
+
+      // سرشکن‌ها با onDelete: Cascade می‌روند، ولی `landedUnitCost` و `totalCost` ستون‌های
+      // ذخیره‌شده‌اند و خودشان برنمی‌گردند — بازمحاسبه باید در **همین** تراکنش باشد، وگرنه
+      // بین حذف و بازمحاسبه، تمام‌شدهٔ کالاها یک هزینهٔ حذف‌شده را نشان می‌دهد.
+      await tx.expenseDoc.delete({ where: { id } })
+      await recomputeLandedCost(tx, affectedItemIds)
+      for (const productionOrderId of affectedProductionOrderIds) {
+        await recomputeProductionCost(tx, productionOrderId)
+      }
+    })
+  } catch (err) {
+    if (err instanceof ClosedPeriodError) {
+      return jsonError(closedPeriodMessage(err.jalaliYear, err.quarter, 'هزینه'), 409)
     }
-  })
+    throw err
+  }
 
   return NextResponse.json({ success: true })
 }
