@@ -1,0 +1,257 @@
+# session-console
+
+Card 27 of `docs/smart-org/tasks/chat/PACK.md`, spec
+`docs/smart-org/features/session-console/DESIGN.md` — the "panel instead of
+Remote Control" service. This card ships the **read** half only:
+`GET /stations`, `/sessions`, `/sessions/:station/:short/timeline`,
+`/sessions/:station/:short/transcript`, `/chains`. Write verbs
+(message/stop/successor) are card 30's, added to this same process/file —
+one service, not two.
+
+No database, no Prisma, zero npm dependencies — plain `node:http` +
+`node:child_process` + `node:fs`, same spirit as `services/claude-runner`.
+Everything that talks to Claude Code shells out to `claude agents --json
+--all` (never `claude logs`, which returns a TUI's raw ANSI buffer —
+measured useless for a web client, DESIGN.md §۲) and reads the three
+per-station `~/.claude*/jobs/*/state.json` + `timeline.jsonl` +
+`projects/*/*.jsonl` files directly.
+
+## Env vars
+
+| var | required | default | meaning |
+|---|---|---|---|
+| `SESSION_CONSOLE_TOKEN` | yes, no default | — | Shared secret, `Authorization: Bearer <token>`, compared with `crypto.timingSafeEqual`. **Must differ from `services/claude-runner`'s `CLAUDE_RUNNER_TOKEN`** — the server refuses to start if the two are equal and `CLAUDE_RUNNER_TOKEN` happens to also be set in this process's own env. |
+| `SESSION_CONSOLE_STATIONS` | yes, no default | — | `key=dir,key=dir,...`. Each key validated against `^[a-z][a-z0-9_-]{0,31}$`; each dir must exist. `station` in every route is a lookup key into this map, never a filesystem path taken from HTTP. |
+| `CLAUDE_RUNNER_BIN` | yes, no default | — | Path to an executable `claude` binary, `X_OK`-checked at startup. This service calls `<bin> agents --json --all` per station — same var name and same value as `claude-runner`'s own (`/usr/local/bin/claude` on this dev LXC), reused deliberately rather than inventing a second env var for the same fact. For the plumbing checks, point this at `__checks__/fake-claude.sh`. |
+| `SESSION_CONSOLE_HOST` | no | `127.0.0.1` | 🔴 **May only be a loopback spelling** (`127.0.0.1` / `localhost` / `::1`). The server refuses to start with anything else, including `0.0.0.0` and claude-runner's own `172.17.0.1` bridge address — the card's hard limit is enforced in code, not left to the deploying session to remember. |
+| `SESSION_CONSOLE_PORT` | no | `4033` | Measured free; `4030`–`4032` are claude-runner's three stations. |
+| `SESSION_CONSOLE_STATE_FILE` | no | `/etc/atlas/session-console.state` | Kill switch. File exists and content (trimmed) is exactly `off` → every request gets `503 {"error":"console_disabled"}`. File missing → console on. Any OTHER read error (permissions, I/O) → **fails closed** (treated as off) — a kill switch that silently serves when its own file can't be read would defeat the point of having one. |
+
+## Routes (all `GET`, all require `Authorization: Bearer <SESSION_CONSOLE_TOKEN>`)
+
+- `GET /stations` → `{"stations": ["saeed","redman","zeynali"]}`
+- `GET /sessions` → `{"sessions": [...]}`. Per station, `claude agents --json
+  --all` + each `background` row enriched with its own
+  `jobs/<id>/state.json`'s `state`/`detail`/`tokens`. A station whose
+  `claude` call fails becomes exactly one `{"station":..., "error":...}`
+  row mixed into the same array — the rest are unaffected (card 21's
+  lesson from `claude-runner/scripts/start-stations.sh`, carried over;
+  proven by `__checks__/station-isolation-and-rate-limit.check.sh`).
+- `GET /sessions/:station/:short/timeline?offset=<bytes>` → raw NDJSON body
+  (the exact bytes of `timeline.jsonl` from `offset` to current EOF, capped
+  at ~1MB per response), plus an `X-Session-Console-Next-Offset` response
+  header. The client's next offset is simply the header value (or
+  equivalently `offset + response byte length`) — cheap tail, same shape
+  DESIGN.md §۱ decision ۳ asks for.
+- `GET /sessions/:station/:short/transcript?tail=N` (default 20, max 50) →
+  `{"messages": [{"type": "user"|"assistant", "timestamp": "...", "text":
+  "..."}]}`. Extraction ported from
+  `aatilis_ops/tools/claude-sessions/digest.py`'s `messages()`: only
+  `user`/`assistant`, never `isSidechain`, never a `<system-reminder...`
+  line, never a tool-call/tool-result block — parameterized per-station
+  rather than digest.py's hardcoded `~/.claude`.
+- `GET /chains` → `{"chains": [{"code", "self", "members"}]}`. Grouping
+  ported from `aatilis_ops/tools/claude-sessions/role_addr.py`'s regex and
+  `DEAD = {stopped, failed}`, generalised to find every chain at once. For
+  each chain's live self (largest `M<n>` whose state isn't `stopped`/
+  `failed`), also includes `respawnFlags` read from that session's own
+  `state.json` — the exact flags a successor must copy verbatim
+  (DESIGN.md §۴-۱ step ۲) — so **card 30 reuses this module
+  (`lib/chains.js`) instead of reimplementing the grouping**, per the
+  card's `must:`.
+
+## 🔴 Hard limits enforced at startup (refuse-to-start, not "start and fail later")
+
+- No `SESSION_CONSOLE_TOKEN` → refuses.
+- `SESSION_CONSOLE_TOKEN` equal to `CLAUDE_RUNNER_TOKEN` (when the latter
+  happens to be set in this process's env) → refuses, explicit message.
+- No/invalid `SESSION_CONSOLE_STATIONS`, or a station dir that doesn't
+  exist → refuses.
+- No `CLAUDE_RUNNER_BIN`, or not executable (`X_OK`) → refuses.
+- `SESSION_CONSOLE_HOST` set to anything but a loopback address → refuses.
+
+## No argv/flag ever comes from HTTP
+
+`station` is a closed-vocabulary key into the server-side `Map` built from
+`SESSION_CONSOLE_STATIONS` (regex `^[a-z][a-z0-9_-]{0,31}$`, and it must
+also actually be a configured key — an unknown-but-well-formed station is
+still `400`). `short` is `^[0-9a-f]{8}$`. Both are validated BEFORE any
+filesystem call — a malformed value never reaches `path.join`, let alone
+`fs.readdir`/`ls` (verified: nothing in the server log after a traversal
+attempt, see Acceptance test item 4 below). Every path built from a
+validated segment is additionally re-checked with `path.resolve` to stay
+under the station's own `CLAUDE_CONFIG_DIR` (`lib/path-guard.js`) — two
+independent layers, not one. The one `spawn()` call site
+(`lib/claude-cli.js`) always passes a fixed argv array
+(`['agents','--json','--all']`); grep evidence below.
+
+```
+$ grep -rn "shell" --include='*.js' .
+server.js:20: * shell inheritance (see lib/claude-cli.js's own comment).
+server.js:28: * No argv, no flag, no shell command is EVER built from an HTTP input.
+server.js:34: * called with a fixed argv array (lib/claude-cli.js) — never `shell: true`,
+lib/chains.js:17: * from `listAllSessions` (so it never re-shells out to `claude agents`)
+lib/claude-cli.js:10: * launching shell on this machine already exports a global
+lib/claude-cli.js:15: * `spawn` is called with an argv array, never `shell: true`, never a
+# every hit is a COMMENT explaining the absence; `shell: true` is never
+# actually passed as an option anywhere.
+
+$ grep -rn "spawn(" --include='*.js' .
+lib/claude-cli.js:28:      child = spawn(claudeBin, ['agents', '--json', '--all'], {
+# the only spawn() call site in the service: fixed argv array, no string
+# concatenation, `env` object built from a spread + one explicit key.
+
+$ grep -rn "execSync\|child_process.exec(" --include='*.js' .
+(no matches)
+```
+
+## Running it
+
+```bash
+cd services/session-console
+SESSION_CONSOLE_TOKEN=t-dev \
+SESSION_CONSOLE_STATIONS=saeed=/home/saeed/.claude,redman=/home/saeed/.claude-redman,zeynali=/home/saeed/.claude-zeynali \
+CLAUDE_RUNNER_BIN=/usr/local/bin/claude \
+  node server.js
+```
+
+`scripts/start.sh` wraps this with a pidfile/logfile and "refuse to start a
+second listener if the port is already bound" (adapted from
+`claude-runner/scripts/start-stations.sh`'s pattern — this service is ONE
+process covering all three stations via `SESSION_CONSOLE_STATIONS`, unlike
+claude-runner's three separate per-station processes, so there is no
+`STATIONS=(...)` array here, just one instance to start).
+
+**Left NOT running at the end of this card** — activation (systemd unit,
+the nft/WireGuard gate DESIGN.md §۳ threat T1 requires before this may ever
+answer a real request) is the office-server session's job, same convention
+as `claude-runner`.
+
+## Acceptance test (card 27's seven `test:` items) — run on the host, 2026-10-15
+
+All seven run against the real binary (`/usr/local/bin/claude`) and the
+three real stations (`saeed`, `redman`, `zeynali`), on this dev LXC, as the
+card requires ("روی هاست است، نه کانتینر").
+
+1. **No `Authorization` header → `401`, no body.**
+   `curl -i http://127.0.0.1:4033/sessions` → `HTTP/1.1 401 Unauthorized`,
+   `size_download=0`. PASS.
+
+2. **`GET /sessions` with token → JSON with ≥1 session from all three
+   stations; compared against a manual `claude agents --json --all` for
+   the same `CLAUDE_CONFIG_DIR`.**
+   Result: `saeed` 25 rows, `redman` 11 rows, `zeynali` 11 rows, 0 error
+   rows. Stripping this service's own added fields (`station`, `detail`,
+   `tokens`) from the `zeynali` rows and comparing against
+   `CLAUDE_CONFIG_DIR=/home/saeed/.claude-zeynali claude agents --json
+   --all` sorted by `sessionId`: **byte-identical, 11 of 11.** PASS.
+
+3. **`timeline?offset=0` on a live session → NDJSON; 10s later with the
+   returned offset → only new lines.**
+   Used session `zeynali/e0da25aa` (a real, actively-`working` manager
+   session). `offset=2497` → 4 lines returned, `X-Session-Console-Next-
+   Offset: 3037`; the 4 returned lines are byte-identical to
+   `tail -c +2498 jobs/e0da25aa/timeline.jsonl`. Immediately re-querying
+   with `offset=3037` → 0 lines, same next-offset (nothing new yet, as
+   expected: delta, not duplicate). PASS.
+
+4. **`station=../../etc`, `short=../../..` (url-encoded so each survives
+   as one path segment) → `400`, and no `ls` of anything outside
+   `CLAUDE_CONFIG_DIR` in the log.**
+   Both the `timeline` and `transcript` routes returned
+   `{"error":"invalid_station"}` at `400`. Server log for the whole run
+   contains only the one startup line — no traversal attempt reaches any
+   `fs` call, because `station`/`short` are regex-checked before `path.join`
+   is ever invoked. PASS.
+
+5. **State file `off` → all routes `503`.**
+   Tested all 5 routes (`/stations`, `/sessions`, `.../timeline`,
+   `.../transcript`, `/chains` — one more than the card's literal four) plus
+   an unauthenticated request while off: every one `503
+   {"error":"console_disabled"}`, including the unauthenticated case (kill
+   switch checked before auth, by design). Removing the file brought it
+   straight back to `200`. PASS.
+
+6. **`ss -ltn | grep 4033` → only `127.0.0.1:4033`.**
+   `LISTEN 0 511 127.0.0.1:4033 0.0.0.0:*` — one line, loopback only. PASS.
+
+7. **No `SESSION_CONSOLE_TOKEN` → does not start; token equal to
+   `CLAUDE_RUNNER_TOKEN` → does not start.**
+   Both refuse with an explicit message and exit code 1 (`fail()`). Also
+   verified (not in the card's literal list, but the same hard limit):
+   `SESSION_CONSOLE_HOST=0.0.0.0` and `SESSION_CONSOLE_HOST=172.17.0.1`
+   both refuse to start too. PASS.
+
+`/chains` was additionally exercised live (not one of the seven, but worth
+recording): it correctly found the real `SMO` chain across all three
+stations — `self` = this very card's manager session (`SMO-M12`, station
+`zeynali`), 7 members down to `SMO-M5` across `zeynali`/`redman`/`saeed` —
+and the real `NET`/`ORG` chains, with `respawnFlags` present on each
+chain's live self, read straight from that session's own `state.json`.
+
+## 🔴 Message-path measurement (card's gate before card 30 is written)
+
+Per the card: before card 30 (which builds the `message`/`stop`/successor
+write verbs on this same "messenger" pattern) can be written, this card has
+to measure — not assume — that a short headless `claude -p` session with
+only `ListAgents`/`SendMessage` in its tool allow-list can actually get a
+message INTO a live background session, not just have the tool call itself
+return `"success"`.
+
+**Method:** created one throwaway background session on station `zeynali`
+(`CLAUDE_CONFIG_DIR=/home/saeed/.claude-zeynali`), named
+`test — session-console probe (card 27)` (`--permission-mode default`, to
+match the messenger's own mode — AGENT_ORG §۶-۱: delivery requires same
+user AND same permission mode). Let it finish its trivial first turn
+(→ `state: done`, idle). Then ran, from the SAME station:
+
+```
+claude -p 'Use the SendMessage tool to send the exact text "PROBE_RECEIVED_<ts>" to the session named exactly: test — session-console probe (card 27). ...' \
+  --tools ListAgents,SendMessage --permission-mode default --max-budget-usd 0.10 --output-format text
+```
+
+**Result: the message arrived and was processed — not just accepted.**
+
+- The messenger's `SendMessage` call returned
+  `{"success":true,...,"msg_id":"4d9ae422-..."}` — but note its own hedge in
+  the response text: *"in that session's inbox, not yet read by its
+  Claude ... if that session holds it (usually a different permission mode)
+  or refuses it"*. This is exactly why the tool-call return value alone was
+  **not** trusted as proof (the card is explicit: "ابزار... هست؛ خودِ
+  رسیدن پیام... سنجیده نشد").
+- The target session's own transcript
+  (`projects/-home-saeed-projects-atlas-platform/166b691b-....jsonl`) shows
+  a `queue-operation: enqueue` entry at `07:36:40.455Z`, followed by a real
+  new `user` turn at `07:36:40.468Z` wrapping the message in a
+  `<cross-session-message from="uds:/run/user/1000/cc-socks/...">` envelope,
+  and a real new `assistant` reply at `07:36:43.608Z` that correctly quotes
+  the exact probe token back.
+- `jobs/166b691b/state.json` and `timeline.jsonl` were updated to match
+  (`detail: "probe from atlas-platform-ff received; no action taken"`) —
+  i.e. the SAME files `GET /sessions`/`/timeline` read picked up the
+  change.
+
+**Number for the README, as the card asks:** enqueue-to-processed-reply
+latency ≈ **3.14 seconds** (`07:36:40.455Z` → `07:36:43.608Z`) for one
+headless-messenger round trip on an idle target session on the same
+machine. The whole `claude -p` messenger invocation (spawn + tool call +
+exit) took **7 seconds** wall-clock.
+
+**Caveat worth recording:** the target session's `claude agents --json
+--all` `state` field did NOT visibly sit at `"working"` during any of my
+~2-second polls — it read `"done"` before, and `"done"` again after, the
+whole exchange happened inside one poll gap. So "watch `state` flip
+`idle → working`" (DESIGN.md §۴-۱'s suggested UI signal) is **not
+reliable at human/UI polling granularity** for a fast exchange on an idle
+target; the transcript/`state.json` content (`detail`, the new
+`output.result`) is the only confirmation that is reliable at this speed.
+Card 30/28 should design the UI's "message sent" feedback around content
+change (new `detail`/new transcript tail), not a `state` transition alone.
+
+**Conclusion: the messenger pattern works. No PTY fallback is needed; card
+30 can proceed as designed.**
+
+Throwaway session `166b691b` was stopped (`claude stop 166b691b`,
+confirmed: process gone, no `pid` field in the next listing) immediately
+after this measurement. No other session on any station was touched,
+messaged, or stopped.
