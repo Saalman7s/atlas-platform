@@ -1,10 +1,7 @@
-// دسترسی دستیار (ایستگاه/مسیر هوش مصنوعی) — کارت ۱۷.
-// Source: apps/mizban/app/dashboard/users/_components/edit-access-dialog.tsx
-// (نزدیک‌ترین الگوی «دیالوگ دسترسی» — تیک به‌ازای هر گزینه + فیلد شرطی)، شکل
-// کلی دیالوگ و فوتر از apps/smart-org/.../edit-member-dialog.tsx (کارت ۲۳).
-// این فایل self-contained است (fetch مستقیم با react-query، بی `_hooks.ts`
-// ی صفحه — آن فایل در مالکیت این کارت نیست) چون کارت فقط همین یک فایل تازه
-// را به من می‌دهد.
+// دسترسی دستیار (ایستگاه/مسیر هوش مصنوعی) — کارت ۱۷، اصلاح کارت ۴۴.
+// کارت ۴۳ قاعده گذاشت که `StaffAiAccess.route` همیشه `CLAUDE_CODE_OWNER` است؛
+// انتخاب‌گر مسیر حذف شد و route پیش از ارسال hardcode می‌شود.
+// ردیف‌های قدیمی (route ≠ CLAUDE_CODE_OWNER) مثل «تیک‌نخورده» نشان داده می‌شوند.
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
@@ -23,31 +20,19 @@ import { Button } from '@atlas/ui'
 import { Label } from '@atlas/ui'
 import { Checkbox } from '@atlas/ui'
 import { Input } from '@atlas/ui'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import type { MemberRow } from '../_hooks'
 
-// عمداً رشته‌ی تخت، نه enum ی `@/lib/db` — آن ماژول Prisma client ی سرور را
-// هم با خودش می‌آورد و این یک کامپوننت کلاینت است (همان قاعده‌ای که
-// `edit-member-dialog.tsx` با نقش‌ها رعایت کرده: 'OWNER' رشته است نه enum).
+// نگه داشته می‌شود چون GET سرور هنوز این مقادیر را برمی‌گرداند؛
+// فقط برای تشخیص ردیف‌های قدیمی (legacy) استفاده می‌شود، نه نمایش.
 type AiRouteValue = 'CLAUDE_CODE_OWNER' | 'ANTHROPIC_API' | 'OLLAMA'
 
-const ROUTE_LABELS: Record<AiRouteValue, string> = {
-  CLAUDE_CODE_OWNER: 'مسیر ۱ — Claude Code',
-  ANTHROPIC_API: 'مسیر ۲ — Anthropic API',
-  OLLAMA: 'مسیر ۳ — Ollama (رایگان)',
-}
-
-// ایستگاه‌های واقعی این استقرار — هم‌نام `SMART_ORG_CLAUDE_STATIONS` ی
-// `.env`. اگر ایستگاه تازه‌ای اضافه شد، فقط همین آرایه (نه schema، نه
-// migration) عوض می‌شود.
+// ایستگاه‌های واقعی این استقرار — هم‌نام `SMART_ORG_CLAUDE_STATIONS` ی `.env`.
 const REAL_STATIONS = [
   { id: 'saeed', label: 'ایستگاه سعید' },
   { id: 'redman', label: 'ایستگاه redman' },
   { id: 'zeynali', label: 'ایستگاه zeynali' },
 ]
-// شناسه‌ی رزرو استخر — `station-pool/DESIGN.md` §۱ تصمیم ۲: درگاه خودش
-// ایستگاه را انتخاب می‌کند؛ نام ایستگاه واقعی هیچ‌وقت در UI کارمند دیده
-// نمی‌شود، نه حتی همین‌جا.
+// شناسه‌ی رزرو استخر — درگاه خودش ایستگاه را انتخاب می‌کند.
 const POOL_STATION = { id: 'pool', label: 'استخر ایستگاه‌ها (سوییچ خودکار)' }
 const ALL_STATIONS = [...REAL_STATIONS, POOL_STATION]
 
@@ -62,13 +47,12 @@ interface GrantRow {
 
 interface RowState {
   checked: boolean
-  route: AiRouteValue
   maxDailyMessages: string
   gatewayLive: boolean | null
 }
 
 function defaultRowState(): RowState {
-  return { checked: false, route: 'OLLAMA', maxDailyMessages: '', gatewayLive: null }
+  return { checked: false, maxDailyMessages: '', gatewayLive: null }
 }
 
 interface Props {
@@ -80,6 +64,7 @@ interface Props {
 export function AiAccessDialog({ open, onOpenChange, member }: Props) {
   const qc = useQueryClient()
   const [rows, setRows] = useState<Record<string, RowState>>({})
+  const [saveError, setSaveError] = useState<string | null>(null)
 
   const { data, isLoading } = useQuery({
     queryKey: ['staff-ai-access', member?.id],
@@ -92,13 +77,18 @@ export function AiAccessDialog({ open, onOpenChange, member }: Props) {
   })
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      setSaveError(null)
+      return
+    }
     const next: Record<string, RowState> = {}
     for (const s of ALL_STATIONS) next[s.id] = defaultRowState()
     for (const g of data?.data ?? []) {
+      // ردیف‌های legacy (route ≠ CLAUDE_CODE_OWNER) مثل «تیک‌نخورده» نشان
+      // داده می‌شوند — دیالوگ را نمی‌شکنند.
+      if (g.route !== 'CLAUDE_CODE_OWNER') continue
       next[g.station] = {
         checked: true,
-        route: g.route,
         maxDailyMessages: g.maxDailyMessages != null ? String(g.maxDailyMessages) : '',
         gatewayLive: g.gatewayLive,
       }
@@ -111,20 +101,23 @@ export function AiAccessDialog({ open, onOpenChange, member }: Props) {
       if (!member) return
       const results: GrantRow[] = []
       for (const station of ALL_STATIONS.map((s) => s.id)) {
-        const before = data?.data?.find((g) => g.station === station)
+        // ردیف سرور: ممکن است route ی قدیمی داشته باشد؛ «قبلاً فعال» فقط
+        // در صورتی است که route هم CLAUDE_CODE_OWNER باشد — سرور غیر آن
+        // را با 400 رد می‌کند پس تکلیف را از دیالوگ حل می‌کنیم.
+        const before = data?.data?.find((g) => g.station === station && g.route === 'CLAUDE_CODE_OWNER')
         const now = rows[station]
         if (!now) continue
 
         if (now.checked) {
-          // ثبت/به‌روزرسانی — همیشه فرستاده می‌شود تا تغییر مسیر/سقف هم
-          // بدون نیاز به uncheck/check ذخیره شود.
+          // route همیشه CLAUDE_CODE_OWNER ارسال می‌شود — کارت ۴۳ هر مقدار
+          // دیگری را با 400 رد می‌کند.
           const res = await fetch('/api/staff-access', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               membershipId: member.id,
               station,
-              route: now.route,
+              route: 'CLAUDE_CODE_OWNER',
               maxDailyMessages: now.maxDailyMessages ? Number(now.maxDailyMessages) : null,
             }),
           })
@@ -149,6 +142,7 @@ export function AiAccessDialog({ open, onOpenChange, member }: Props) {
       return results
     },
     onSuccess: (results) => {
+      setSaveError(null)
       qc.invalidateQueries({ queryKey: ['staff-ai-access', member?.id] })
       toast.success('دسترسی دستیار به‌روزرسانی شد')
       const notLive = results?.find((r) => r.gatewayLive === false)
@@ -157,11 +151,14 @@ export function AiAccessDialog({ open, onOpenChange, member }: Props) {
       }
       onOpenChange(false)
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      setSaveError(e.message)
+      toast.error(e.message)
+    },
   })
 
   const anyOwnerRouteNotLive = useMemo(
-    () => Object.values(rows).some((r) => r.checked && r.route === 'CLAUDE_CODE_OWNER' && r.gatewayLive === false),
+    () => Object.values(rows).some((r) => r.checked && r.gatewayLive === false),
     [rows],
   )
 
@@ -171,7 +168,7 @@ export function AiAccessDialog({ open, onOpenChange, member }: Props) {
         <DialogHeader>
           <DialogTitle>دسترسی دستیار — {member?.user.fullName}</DialogTitle>
           <DialogDescription>
-            ایستگاه‌ها و مسیری که این نفر اجازه دارد از آن‌ها استفاده کند. فقط
+            ایستگاه‌ها و استخر فقط برای مسیر ۱ (Claude Code) هستند. فقط
             چیزی که این‌جا تیک بخورد در گفتگوی او دیده می‌شود.
           </DialogDescription>
         </DialogHeader>
@@ -194,25 +191,7 @@ export function AiAccessDialog({ open, onOpenChange, member }: Props) {
                       {station.label}
                     </label>
                     {row.checked && (
-                      <div className="grid grid-cols-2 gap-3 ps-6">
-                        <div className="space-y-1.5">
-                          <Label htmlFor={`route-${station.id}`}>مسیر</Label>
-                          <Select
-                            value={row.route}
-                            onValueChange={(v) =>
-                              setRows((r) => ({ ...r, [station.id]: { ...row, route: v as AiRouteValue } }))
-                            }
-                          >
-                            <SelectTrigger id={`route-${station.id}`}>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {(Object.keys(ROUTE_LABELS) as AiRouteValue[]).map((r) => (
-                                <SelectItem key={r} value={r}>{ROUTE_LABELS[r]}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
+                      <div className="ps-6 space-y-3">
                         <div className="space-y-1.5">
                           <Label htmlFor={`cap-${station.id}`}>سقف روزانه (اختیاری)</Label>
                           <Input
@@ -227,8 +206,8 @@ export function AiAccessDialog({ open, onOpenChange, member }: Props) {
                             }
                           />
                         </div>
-                        {row.route === 'CLAUDE_CODE_OWNER' && row.gatewayLive === false && (
-                          <p className="col-span-2 text-xs text-amber-600">
+                        {row.gatewayLive === false && (
+                          <p className="text-xs text-amber-600">
                             این دسترسی ثبت می‌شود، اما درگاه هنوز مسیر ۱ را برای او فعال نمی‌داند — تا تنظیم سرور تکمیل نشود، پیام‌های او از این مسیر رد خواهند شد.
                           </p>
                         )}
@@ -240,6 +219,11 @@ export function AiAccessDialog({ open, onOpenChange, member }: Props) {
               {anyOwnerRouteNotLive && (
                 <p className="text-xs text-muted-foreground">
                   نکته: فعال‌شدن مسیر ۱ برای کارمندان یک تنظیم سمت سرور است و با ذخیره‌ی این دیالوگ انجام نمی‌شود.
+                </p>
+              )}
+              {saveError && (
+                <p className="text-sm text-destructive rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2">
+                  {saveError}
                 </p>
               )}
             </div>
