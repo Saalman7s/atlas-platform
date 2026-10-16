@@ -13,6 +13,23 @@ import { db, AiRoute, WorkspaceRole } from '@/lib/db'
 import { currentUser } from '@/lib/current-user'
 import { isValidStaffStation, isValidAiRoute, probeOwnerRouteLive } from '@/lib/ai/staff-access'
 
+/**
+ * Card ۴۳: `station` (per the schema's own comment on `StaffAiAccess.station`)
+ * is ALWAYS either a known Claude station or the reserved `"pool"` id — it
+ * has no meaning for any route other than `CLAUDE_CODE_OWNER` (route ۱ is
+ * the only route this app gates by station; `app/api/chat/route.ts` reads
+ * `OLLAMA`/`ANTHROPIC_API` access from the gateway/`isKnownOllamaModel`,
+ * never from `StaffAiAccess`). A row combining a station with any other
+ * route is therefore never meaningful — and, before this card, it was
+ * actively dangerous: `assertStationAllowed` matched on `station` alone,
+ * so a `(pool, OLLAMA)` row silently unlocked route ۱ too (SMO-M13's
+ * independent verify, attack d). Rejecting the combination at the one
+ * write path closes the hole at its source, not just at the read gate.
+ */
+function isValidStationRouteCombo(route: AiRoute): boolean {
+  return route === AiRoute.CLAUDE_CODE_OWNER
+}
+
 export const dynamic = 'force-dynamic'
 
 const MANAGER_ROLES: WorkspaceRole[] = [WorkspaceRole.OWNER, WorkspaceRole.ADMIN]
@@ -101,6 +118,9 @@ export async function POST(req: NextRequest) {
   if (!membershipId) return err('membershipId الزامی است', 422)
   if (!station || !isValidStaffStation(station)) return err('ایستگاه نامعتبر است', 422)
   if (!route || !isValidAiRoute(route)) return err('مسیر نامعتبر است', 422)
+  if (!isValidStationRouteCombo(route)) {
+    return err('ترکیب ایستگاه و مسیر معنی ندارد: ایستگاه فقط برای مسیر ۱ (Claude Code) معتبر است', 400)
+  }
 
   let maxDailyMessages: number | null = null
   if (maxDailyMessagesRaw !== undefined && maxDailyMessagesRaw !== null && maxDailyMessagesRaw !== '') {

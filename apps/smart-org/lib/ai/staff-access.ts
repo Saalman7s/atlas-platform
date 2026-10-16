@@ -32,25 +32,38 @@ export function isValidAiRoute(route: string): route is AiRoute {
 }
 
 /**
- * Card ۱۷'s S6/S8 enforcement point for conversation creation. `OWNER`'s
- * behaviour is unchanged (today's rule: the workspace owner isn't gated by
- * any grant table) — everyone else needs an active (`revokedAt: null`)
- * `StaffAiAccess` row naming this exact station.
+ * Card ۱۷'s S6/S8 enforcement point for conversation creation, generalised
+ * by card ۴۳ to the `(station, route)` PAIR — `station` alone used to be
+ * enough to match a grant (`findFirst({ where: { membershipId, station,
+ * revokedAt: null } })`), which is exactly SMO-M13's independent verify
+ * finding (attack d): a grant created for `(station: "pool", route:
+ * OLLAMA)` — route ۳, no cost, no `CLAUDE_CODE_OWNER` access intended —
+ * still matched this query by `station` alone and silently unlocked route
+ * ۱ for free. The schema comment on `StaffAiAccess.route` is explicit that
+ * station/route/cap are three independent columns; this function must
+ * require all the caller actually asked for, not just the one column it
+ * used to check. `OWNER`'s behaviour is unchanged (today's rule: the
+ * workspace owner isn't gated by any grant table) — everyone else needs an
+ * active (`revokedAt: null`) `StaffAiAccess` row naming this exact
+ * `(station, route)` pair.
  *
  * Wired into `app/api/chat/route.ts` AND `app/api/chat/[id]/messages/route.ts`
  * via `requireRouteOneAccess` below (card ۴۱) — never call this directly
  * from a route handler; `requireRouteOneAccess` is the one place that also
  * applies the "no station given" default, which is exactly the gap card ۴۱
- * fixes.
+ * fixes. Any future route-۲/۳ gate that ever needs a station-scoped grant
+ * calls this same function with ITS OWN `route`, never `CLAUDE_CODE_OWNER`
+ * hardcoded here.
  */
 export async function assertStationAllowed(
   membership: { id: string; role: WorkspaceRole },
   station: string,
+  route: AiRoute,
 ): Promise<boolean> {
   if (membership.role === WorkspaceRole.OWNER) return true
 
   const grant = await db.staffAiAccess.findFirst({
-    where: { membershipId: membership.id, station, revokedAt: null },
+    where: { membershipId: membership.id, station, route, revokedAt: null },
     select: { id: true },
   })
   return grant !== null
@@ -78,7 +91,10 @@ export function resolveRouteOneStation(requestedStation: string | null | undefin
  * never ⇒ skip" default on its own. `membership.id` missing (a session
  * with no `Membership` row, e.g. a stray non-OWNER with no workspace link)
  * never reaches the DB — `false` immediately, same fail-closed shape as
- * `assertStationAllowed`'s own OWNER-only shortcut.
+ * `assertStationAllowed`'s own OWNER-only shortcut. Card ۴۳: this is route
+ * ۱'s own caller, so it is the one place that pins `route:
+ * AiRoute.CLAUDE_CODE_OWNER` explicitly — a grant for the same station
+ * under any other route (e.g. `OLLAMA`) must never satisfy this gate.
  */
 export async function requireRouteOneAccess(
   membership: { id?: string | null; role?: WorkspaceRole },
@@ -87,7 +103,9 @@ export async function requireRouteOneAccess(
   const station = resolveRouteOneStation(requestedStation)
   const role = membership.role ?? WorkspaceRole.MEMBER
   if (role === WorkspaceRole.OWNER) return { ok: true, station }
-  const ok = !!membership.id && (await assertStationAllowed({ id: membership.id, role }, station))
+  const ok =
+    !!membership.id &&
+    (await assertStationAllowed({ id: membership.id, role }, station, AiRoute.CLAUDE_CODE_OWNER))
   return { ok, station }
 }
 

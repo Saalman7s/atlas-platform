@@ -10,7 +10,7 @@
 // testing the fake, not the gate.
 //
 //   node_modules/.bin/tsx lib/ai/__checks__/route-one-access.check.ts
-import { WorkspaceRole } from '@/lib/db'
+import { AiRoute, WorkspaceRole, db } from '@/lib/db'
 import { resolveRouteOneStation, requireRouteOneAccess } from '../staff-access'
 
 let failed = false
@@ -78,6 +78,45 @@ async function main() {
     noRole.ok === false,
     JSON.stringify(noRole),
   )
+
+  // (ه) card ۴۳ — SMO-M13's independent verify, attack d: a grant for
+  // `(station: "pool", route: OLLAMA)` must NOT unlock route ۱
+  // (`CLAUDE_CODE_OWNER`). Exercised with no real Postgres connection by
+  // stubbing `db.staffAiAccess.findFirst` to behave like the real
+  // `WHERE … AND route = $n` column constraint would: it only "finds" the
+  // row when the query's `where.route` matches the grant's actual stored
+  // route. If `assertStationAllowed` ever regressed to matching on
+  // `station` alone (this card's exact bug), this stub would return the
+  // row for ANY route and the check below would catch it immediately.
+  const fakeMembershipId = 'card43-ollama-pool-member'
+  const originalFindFirst = db.staffAiAccess.findFirst.bind(db.staffAiAccess)
+  let capturedWhere: Record<string, unknown> | undefined
+  // @ts-expect-error — intentional in-process stub, restored right after use
+  db.staffAiAccess.findFirst = async (args: { where?: Record<string, unknown> }) => {
+    capturedWhere = args?.where
+    const storedRoute = AiRoute.OLLAMA // the only row that actually exists for this member
+    if (args?.where?.route !== undefined && args.where.route !== storedRoute) return null
+    if (args?.where?.route === storedRoute) return { id: 'card43-ollama-pool-grant' }
+    return { id: 'card43-ollama-pool-grant' } // old, buggy shape: no `route` filter at all
+  }
+  try {
+    const ollamaGrantOnPool = await requireRouteOneAccess(
+      { id: fakeMembershipId, role: WorkspaceRole.MEMBER },
+      'pool',
+    )
+    check(
+      'MEMBER with a (pool, OLLAMA) grant → route ۱ gate rejects it',
+      ollamaGrantOnPool.ok === false,
+      JSON.stringify(ollamaGrantOnPool),
+    )
+    check(
+      'assertStationAllowed queries by route, not station alone',
+      capturedWhere?.route === AiRoute.CLAUDE_CODE_OWNER,
+      JSON.stringify(capturedWhere),
+    )
+  } finally {
+    db.staffAiAccess.findFirst = originalFindFirst
+  }
 
   if (failed) {
     console.error('\nroute-one-access.check.ts: at least one case FAILED')
