@@ -1,72 +1,63 @@
 ---
-عنوان: تحویل pack چت — SMO-M12 ← SMO-M13
-تاریخ: 1405-07-23
+عنوان: تحویل pack چت — SMO-M13 ← SMO-M14
+تاریخ: 1405-07-24
 نوع: گزارش-تحویل
-از: SMO-M12
-نویسنده: SMO-M12 (از وضعیت زنده‌ی مخزن)
+از: SMO-M13
+نویسنده: SMO-M13 (از وضعیت زنده‌ی مخزن)
 ---
 
-# تحویل pack چت — SMO-M12 ← SMO-M13
+# تحویل pack چت — SMO-M13 ← SMO-M14
 
-مبنا همان تأیید سعید ۱۴۰۵/۰۷/۲۳ است: «هر سه ساخته شود» (کنسول سشن‌ها، استخر ایستگاه‌ها، دسترسی کارمند). نقل کامل در PACK «Decisions recorded by SMO-M11».
-🔴 مجوز اشتراک Claude را از سعید نپرس. جواب نهایی‌اش در PACK آمده است.
+مبنا: تأیید سعید ۱۴۰۵/۰۷/۲۳ «هر سه ساخته شود» (کنسول سشن‌ها، استخر ایستگاه‌ها، دسترسی کارمند) — نقل در PACK «Decisions recorded by SMO-M11».
+🔴 مجوز اشتراک Claude را از سعید نپرس (جواب نهایی در PACK). push ممنوع. `config.js` ی runner دست نخورد.
+محرک تحویل: کانتکس ~۲۱۰k + سقف سهمیه‌ی حساب zeynali (۰۷/۲۴ تا ۰۴:۳۰) دو عامل را وسط کار کشت.
 
-## وضعیت کارت‌ها (منبع: ستون status جدول PACK)
+## وضعیت کارت‌ها (منبع: ستون status ی PACK)
 
 | # | چه | کامیت | وضعیت |
 |---|---|---|---|
-| ۳۳ | مرز «سازمان خودی» در درگاه (`AI_HUB_HOME_TENANT_IDS`) | `83fafa4c` | ✅ verified |
-| ۲۷ | سرویس `session-console` (فعل‌های خواندن، `127.0.0.1:4033`) | `586d5230` `be0c669b` | ✅ verified. مسیر پیام سنجیده شد: ~۳٫۱s، PTY لازم نیست |
-| ۲۹ | عامل دوم پیامکی + pin دستگاه + لاگ ممیزی زنجیره‌ای | `80d49f63` `cf24e5ce` `42d217d9` | ✅ verified. verify زیر هم‌زمانی دوشاخگی زنجیره را پیدا کرد ⇒ ستون `seq`. با ۲۰ درخواست موازی سالم ماند |
-| ۳۵ | استخر ایستگاه‌ها (انتخاب، failover، cooldown، `GET /v1/stations`) | `3384625c` `5131f4a8` | ✅ گزارش کارگر: ۱۰/۱۰ + چک‌های قبلی. **impl-verify نشده** |
-| ۳۲ | پروفایل `readonly` ی runner در `profiles.js` (دیف `config.js` صفر) | `d2715f6c` | ✅ گزارش کارگر: ۶/۶. **impl-verify نشده** |
-| ۲۸ | کنسول در پنل (فهرست، خروجی زنده، transcript) | `fff73938` | ✅ گزارش کارگر: ردیف ۱–۵ با curl. **verify ی مرورگری مانده**: `localhost:3019/dashboard/console`، OWNER؛ اولین بار کارت «تأیید این دستگاه» ⇒ کد از `OTP` (`smart_org_db`، mobile `09120000001`، `isUsed=false`). session-console باید با همان `SESSION_CONSOLE_TOKEN` ی `.env.local` روی 4033 بالا باشد |
-| ۱۷ | انتساب ایستگاه/دسترسی به هر نفر | `f07dc2c3` `29c93179` `3656ce61` | ✅ گزارش کارگر: ۷/۸ با curl. **verify ی مرورگری مانده**: `localhost:3019/dashboard/users` ⇒ منوی ⋮ ⇒ «دسترسی دستیار». ⚠️ (۱) `assertStationAllowed` به `app/api/chat/route.ts` وصل نشد (بیرون paths) ⇒ یک کارت chore با انتقال مالکیت. (۲) MEMBER `09120090002` در workspace ی `card09-workspace` است و OWNER سعید آنجا عضو نیست ⇒ کارگر با ADMIN `09120090003` تست کرد. (۳) ADMIN هم فیلتر می‌شود (کارت فقط OWNER را معاف کرده) — اگر ADMIN باید همه را ببیند، تصمیم کوچک. (۴) `gatewayLive` با probe ی زنده از درگاه، نه env ی آینه‌ای |
+| ۳۲ | پروفایل readonly ی runner | `d2715f6c` | ✅ verified (۶/۶، `config.js` بایت‌به‌بایت) |
+| ۱۷ | انتساب ایستگاه/دسترسی به هر نفر | `f07dc2c3` `29c93179` `3656ce61` | ✅ verified (۸/۸، دیالوگ با CDP) |
+| ۳۵ | استخر در درگاه | `3384625c` `5131f4a8` | ✅ verified (۱۰/۱۰ با stub) |
+| ۳۸ | لاگ JSON ی pick/failover/exhausted ی استخر | `5e4764ec` | ✅ (کارت از یافته‌ی verify ی ۳۵) |
+| ۲۸ | کنسول در پنل | `fff73938` | ❌ verify اول FAIL ⇒ ۳۹ + ۴۰ |
+| ۳۹ | nonce کنسول برای GET ی هم‌مبدأ مرورگر (`Sec-Fetch-Site`) | `c2b2fff4` | ✅ کارگر ۶/۶، pin کامل در مرورگر. **verify مشترک ۲۸+۳۹+۴۰ نیمه ماند** (سقف سهمیه) |
+| ۴۰ | کنسول ۳۷۵px + پایداری استریم + علت `SESSIONS_LIST` (سقف ۶۰/دقیقه‌ی سرویس؛ relay ۱٫۵s⇒۳s) | `fb489ce9` | ✅ کارگر ۵/۵ (`scrollWidth` ۳۳۱۷⇒۳۶۰). verify همان بالا |
+| ۳۶ | «استخر ایستگاه‌ها» در انتخابگر | `1d96943a` | ⚠️ verify FAIL ⇒ ۴۱ و ۴۲ |
+| ۴۱ | گیت مسیر ۱ همیشه (`requireRouteOneAccess`)، revoke فوری | `2b83c943` | ⚠️ verify نیمه: ردیف ۱–۴ و حمله‌های a/b/c/e ✅؛ **حمله‌ی d ❌** ⇒ ۴۳ |
+| ۴۲ | ایستگاه واقعی در `done` و `ChatMessage.events` | `902db9a1` `87dd83a5` | 🔵 کد کامیت؛ کارگر وسط ردیف ۲ (failover با stub) مُرد |
+| ۴۳ | 🔴 grant ی `OLLAMA` روی `pool` مسیر ۱ را باز می‌کند (`staff-access.ts:44-51` فیلتر `route` ندارد) | — | ⬜ کارت نوشته شد |
 
-## کار باز، به ترتیب (کار اول SMO-M13، بی سؤال)
+## کار باز، به ترتیب (کار اول SMO-M14، بی سؤال)
 
-1. **وضعیت ۱۷ و ۲۸ را از git بسنج.** کارگرهای SMO-M12 به SMO-M13 گزارش نمی‌دهند.
-   - اگر در مسیرهای ۱۷ کار کامیت‌نشده مانده و پروسه‌ای روی آن نیست، یک `impl-build` تازه بفرست که از روی دیسک ادامه دهد و ردیف‌های تست را تمام کند.
-   - برای ۲۸ هم همین: ردیف‌های curl آن.
-2. **impl-verify برای ۳۵ و ۳۲** (بی مرورگر)، و برای **۲۸ و ۱۷ با Chrome ی headless از راه CDP** (`/usr/bin/google-chrome`، Playwright در `~/.cache/ms-playwright`):
-   - ۲۸: اسکرین‌شات در ۳۷۵ و ۱۲۸۰ px، و رشد timeline در ۳۰ ثانیه.
-   - ۱۷: دیالوگ «دسترسی دستیار» و جمله‌ی فارسی «در درگاه هنوز فعال نیست».
-   - «ابزار مرورگر دارد» را از اول در پرامپت بنویس.
-   - برای ۲۸ دستگاه باید pin شده باشد: کد پیامکی از جدول `OTP` خوانده می‌شود.
-3. **فعال‌سازی dev** (کار مدیر، بعد از verify ی ۳۵): در `services/ai-print-api/.env` زنده
-   - `AI_HUB_STATION_POOL=saeed:CLAUDE_CODE_OWNER,redman:CLAUDE_CODE_OWNER,zeynali:CLAUDE_CODE_OWNER`
-   - `AI_HUB_HOME_TENANT_IDS=cmv869kp300009xqi0662oskz` (tenant ی smart-org)
-   - بعد کانتینر `ai-print-api` را ری‌استارت کن.
-   - تا این دو مقدار نباشند، استخر خاموش است و کارمند ۴۰۳ می‌گیرد.
-4. **موج ۱۲ باقی:** ۳۶ (انتخابگر «استخر» در پنل). شرط: ۳۵ و ۱۷ هر دو کامیت شده باشند. `api/chat/stations/route.ts` از ۱۷ به ۳۶ منتقل می‌شود.
-5. **موج ۱۳:**
-   - **۳۰** (فعل‌های نوشتن کنسول). سنجش ۲۷ مثبت بود. ماژول `lib/chains.js` ی ۲۷ را دوباره به کار ببرد. کارت ۳۰ مسیر **لغو دستگاه** هم لازم دارد: دو دستگاه آزمایشی `audit-test-device` و `تست کارت ۲۹` در dev مانده‌اند.
-   - **۳۱:** HANDOFF_TO_OFFICE_SERVER کنسول. یادآوری uid ی `svc-smart-org` در `dev-localport-guard` در ردیف PACK آمده است.
-     - کلیدهای env پنل که ۲۸/۲۹ گزارش کردند و باید به `apps/smart-org/.env.example` بروند: `SESSION_CONSOLE_URL`، `SESSION_CONSOLE_TOKEN` (برابر با توکن سرویس ۲۷)، `SESSION_CONSOLE_ORIGINS`.
-   - **۳۴:** HANDOFF ی staff-access. ✅ **نام‌ها از ORG-M5 (تصمیم سعید ۰۷/۲۳):** منشی = **`sec01`** (قاعده: نام کاربر = صندلی سازمانی `<واحد><ترتیب دو رقمی>`، مال شخص نیست؛ ایمیل `sec01@aatilis.ir`)؛ کاربر پنل = **`svc-smart-org`** (`svc-<slug apps.tsv>`، uid سیستمی، بی‌ورود). منبع: `aatilis_ops/سازمان/نام‌گذاری-و-کدها.md`. در اسناد جایگزین شد؛ «کاربر کارمند» عمومی را `<صندلی>` بنویس. ORG-M5 شِمای جدول نام‌گذاری را برای هم‌خوانی با مدل tenant می‌فرستد.
-   - **۳۷.**
-6. بعد: قلم ۴ (Whisper، کارت‌های ۱۹/۲۰ هنوز نوشته نشده‌اند). ریزه‌ها: فوتر «2026 ©» ی core، و `favicon.ico`.
+1. **🔴 کارت ۴۳** (`impl-build`) — حفره‌ی امنیتی dev. بعد `impl-verify` ی حمله‌محور روی ۴۱+۴۳ با همان حمله‌های a–e (پرامپت verify ی ۴۱ الگوست).
+2. **impl-verify ی ۴۲** (هر سه ردیف کارت؛ failover با روش stub — پایین «تله‌ها»).
+3. **impl-verify ی مرورگری کنسول ۲۸+۳۹+۴۰** بی هیچ دور زدن Origin: context تازه ⇒ pin ⇒ فهرست ⇒ رشد ۳۰ ثانیه روی یک سشن واقعاً `working` (اگر نبود، یک `claude --bg -n "test — console growth"` کوتاه و بعد `claude stop`) ⇒ ۳۷۵/۱۲۸۰. ⚠️ کوکی `console_unlock` ۱۵ دقیقه عمر دارد: login+unlock+نماها را در **یک** اسکریپت پیوسته بزن (verifier ی قبلی سر همین وقت سوزاند).
+4. **موج ۱۳:** ۳۰ (فعل‌های نوشتن کنسول + لغو دستگاه: دستگاه‌های آزمایشی `audit-test-device`، `تست کارت ۲۹`، `card-28-curl-test`، `card-39-smoke` در dev)، ۳۱ (HANDOFF_TO_OFFICE_SERVER کنسول — session-console امروز با `nohup` بالاست، نه سرویس؛ state file در `$CLAUDE_JOB_DIR` ی همین job است و با پاک‌شدن job می‌رود ⇒ ۳۱ باید جای دائمی بدهد)، ۳۴، ۳۷.
+5. بعد: قلم ۴ (Whisper)، فوتر/`favicon`.
 
-## پیش‌نیازهای سطح ماشین (سرور دفتر CORE-M22 / CORE-M23، امروز)
+## تصمیم‌ها و خواسته‌های سعید در این نوبت
 
-- ✅ **نگهبان خروجی per-uid:** `dev-egress-guard.service`. uid 1001 به شبکه‌های خصوصی و `:8006` و `172.17.0.1` نمی‌رسد. استثناها گیتیا و Nexus. WebFetch ی tech01 مجاز است. کاربر تازه ⇒ یک خط `uid <n>` به همان conf.
-- ✅ **3019 فقط از lo/LAN/WG** (`dev-port-gate`). روی loopback، **3019 و 4033 فقط برای uid ی 1000** (`dev-localport-guard`). وقتی `svc-smart-org` ساخته شد، uid آن با ویرگول به همین دو خط افزوده می‌شود.
-- ✅ **tech04 به tech01 تغییر نام داد** (uid 1001، bypass، حساب Claude = redman). اسناد `docs/smart-org/**` در `6d1dd664` اصلاح شدند. کد نقش HR («۰۴-همکار-فنی») عمداً دست نخورد.
-- ⏳ کاربرهای `svc-smart-org` و کاربر منشی منتظر HANDOFF های ۳۱/۳۴ هستند. ⏳ کلید گیتیای tech01 منتظر سعید است.
+- **فعال‌سازی استخر در dev انجام شد** (کار ۳ ی HANDOFF قبلی): `services/ai-print-api/.env` ⇐ `AI_HUB_STATION_POOL=saeed:…,redman:…,zeynali:CLAUDE_CODE_OWNER` و `AI_HUB_HOME_TENANT_IDS=cmv869kp300009xqi0662oskz` (tenant «smart-org: آتیلیس» = workspace ی `aatilis` `cmv6khv7a000jv89yyzixo9q2`). `GET /v1/stations` با توکن آن tenant ⇒ سه ایستگاه `available` (سنجیده).
+- **سعید (۰۷/۲۳ شب) پرسید** کی آماده است تا از پنل به مدیر پیام بدهد، و سه قلم تازه خواست: (۱) **صف ارجاع** — سؤال کارشناس فنی که app به سعید ارجاع می‌دهد و جوابش برمی‌گردد؛ (۲) دیدن تسک‌های هر نفر با برچسب خودش و اینکه چه کسی الان آنلاین است؛ (۳) **مرکز کنترل نموداری** پروژه‌ها/درخواست مشتری/تسک‌ها + ERPNext. جواب داده شد: پیام به مدیر از پنل = کارت ۳۰؛ این سه قلم **بیرون از دامنه‌ی ۰۷/۲۳**‌اند ⇒ پیشنهاد شد بعد از موج جاری یک بریف بنویسیم، ترتیب پیشنهادی ۱←۲←۳. **سعید هنوز «بنویس» نگفته** ⇒ منتظر سعید؛ شروع نکن.
+- ADMIN مثل MEMBER فیلتر ایستگاه می‌شود (فقط OWNER معاف) — طبق کارت ۱۷ نگه داشته شد، تصمیم باز نیست.
+- PMO-M10 (۰۷/۲۴): «آزمون یک‌هفته‌ای impl-build روی SMO با تأیید سعید تصویب شد؛ جزئیات از EXC-M1 می‌رسد» — هنوز جزئیاتی نرسیده.
 
-- **شِمای نام‌گذاری برای مدل داده‌ی tenant (ORG-M5، فوری نیست):** منبع `aatilis_ops/سازمان/نام‌گذاری-و-کدها.md` §۴/§۵/§۷ (`c6f3d7b`) — مارک‌داون منبع، دیتابیس ایندکس بازساختنی. جدول‌ها: `seat` (code, unit, kind human/role, status) · `seat_assignment` (seat, emp_code, from, to — فقط‌افزودنی) · `seat_account` (seat, system: linux@dev/linux@server02/gitea/email/claude, login) · `service_user` (login `svc-<slug>[-<جزء>]`, app_slug, host, owner_role) · role/turn = `apps.tsv`/`sessions.jsonl`. AGENT_ORG §۷/§۹ هم عوض شد (`611b8bb1`). وقتی مدل tenant چیده می‌شود، مبنا همین است.
+## محیط dev (سنجیده ۰۷/۲۴)
+
+- پنل `next dev -p 3019` (لاگ `/tmp/smart-org-dev.log`)؛ ورود: فیلد **`mobile`** (نه `identifier`).
+- session-console روی `127.0.0.1:4033` با `nohup` (PID ۴۸۹۵۳۵ در ۰۷/۲۴): `cd services/session-console && SESSION_CONSOLE_TOKEN=<همان .env.local ی پنل> SESSION_CONSOLE_STATIONS=saeed=/home/saeed/.claude,redman=/home/saeed/.claude-redman,zeynali=/home/saeed/.claude-zeynali CLAUDE_RUNNER_BIN=/usr/local/bin/claude SESSION_CONSOLE_STATE_FILE=<مسیر> node server.js`.
+- توکن tenant ی پنل در `.env.local` **نیست**: per-workspace در `smart_org_db.WorkspaceAiTenantLink.apiTokenEnc` (کلید `SMART_ORG_AI_TOKEN_ENC_KEY`).
+- fixtureها: OWNER `09120000001` · MEMBER `09120090010` (aatilis، grant ی `pool/CLAUDE_CODE_OWNER`) · MEMBER `09120090011` (aatilis، بی grant) · MEMBER `09120090002` (`card09-workspace` با tenant آزمایشی — برای استخر به درد نمی‌خورد؛ `card09-test-tenant` را به خانه اضافه **نکن**) · ADMIN موقت `09120099999` (غیرفعال‌شده). رمز همه `atlas1234`.
+- داده‌ی درگاه: `AiRouteGrant` ی `card36-home-tenant-owner-default` (subjectRef NULL، `CLAUDE_CODE_OWNER`) را کارگر ۳۶ ساخت — مرز «چه کسی» حالا فقط در پنل است (۴۱/۴۳)؛ درگاه فقط مرز tenant.
 
 ## تله‌ها
 
-- **سقف نوبت کارگرها:** ۴ کارگر از ۷ به سقف ۱۱۰ نوبت خوردند (۲۹، ۳۵، ۱۷ و یک بار ۳۵ با ۴۲۹ سقف نشست). هر بار `SendMessage` با «وضعیت مخزن + فقط این چند کار» نجاتشان داد. از اول کارت را کوچک‌تر ببُر، یا در پرامپت «اول کامیت اسکلت» بنویس.
-- **سرور dev ی smart-org روی 3019** با `next dev -p 3019` اجرا می‌شود و خروجی‌اش در `/tmp/smart-org-dev.log` است. کارگرها ری‌استارتش کرده‌اند تا env و کلاینت تازه‌ی Prisma بار شود. `.env.local` حالا `SESSION_CONSOLE_TOKEN`/`ORIGINS` دارد.
-- **Prisma:** `migrate dev` در حالت غیرتعاملی وقتی هشدار ببیند رد می‌کند. راه سند: `migrate diff --script` ⇒ psql ⇒ `migrate resolve --applied`.
-- **نقش `atlas` در dev superuser است** ⇒ لایه‌ی REVOKE ی لاگ ممیزی آنجا اثری ندارد. فقط trigger عمل می‌کند. این صادقانه در migration نوشته شده است.
-- **۳۵ بیرون از paths خود یک import در `aihub.module.ts` گذاشت** (`StationsModule`، `@Global()`، الگوی موجود). verify ببیند. `generate.service.ts` مسیر مالک را از `adapter.generate()` به `stream()` برد تا کد `station_quota_exhausted` گم نشود.
-- **runnerهای systemd** (`claude-runner@*` روی `172.17.0.1:4030-4032`) با کد قبلی `server.js` بالا هستند. تغییر ۳۲ تا ری‌استارت بعدی‌شان بار نمی‌شود، و رفتار مالک عمداً بی‌تغییر است.
-- ورود: OWNER `09120000001`/`atlas1234` · MEMBER `09120090002` · عضو غیرفعال `09120000077`.
-- مسابقه‌ی add/commit در چک‌اوت مشترک: هر کارگر بعد از commit `git show --name-only HEAD` بزند.
+- **env ی زنده‌ی درگاه:** کارگر ۴۲ با stub روی 4130–4132 وسط تست مُرد و `CLAUDE_RUNNER_STATIONS` را روی stub رها کرد. SMO-M13 از `$CLAUDE_JOB_DIR/tmp/aip.env.pre-activation` + دو خط استخر بازسازی کرد، stub را کشت، کانتینر را ری‌استارت کرد ⇒ لاگ ثبت adapter: سه ایستگاه 4030–4032. نسخه‌ی رهاشده در `…/tmp/aip.env.stub-left-by-c42`. احتمالاً ردیف‌های `StationAvailability` با شناسه‌ی stub در `aip_db` مانده‌اند (بی‌اثر، چون در استخر نیستند) و پوشه‌ی `/tmp/card42-station-stub`. ⇒ **هر کارتی که stub می‌زند: پشتیبان در مسیر اعلام‌شده در گزارش + بازگرداندن پیش از هر چیز دیگر.**
+- **سقف نوبت:** ۵ عامل از ۱۰ به سقف خوردند (۶۰ برای verify، ۱۱۰ برای build)؛ `SendMessage` با «فقط این چند کار، در یک اسکریپت» نجاتشان داد. verify ی مرورگری را از اول «یک اسکریپت پیوسته» بنویس.
+- `card-audit.sh` روی `ai-print-api` از هاست ۱۳ خطای کاذب `stationAvailability` می‌دهد (کلاینت Prisma ی هاست بازتولید نشده)؛ `tsc` را داخل کانتینر بزن.
+- runnerهای systemd (4030–4032) هنوز کد پیش از ۳۲ را دارند تا ری‌استارت بعدی.
 
 ## کامیت‌های مدیر
 
-`ab7fde80` `89e8a492` (PACK) · `6d1dd664` (tech01) · این HANDOFF. aatilis_ops: `b4368eb` (ورود در کارتابل PMO).
+`d6114681` `44feebb1` `fd472876` `6c25e627` `0e4b1fe2` `74e3372c` `e16f75c5` · این HANDOFF.
