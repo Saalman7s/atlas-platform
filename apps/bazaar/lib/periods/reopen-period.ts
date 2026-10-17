@@ -88,14 +88,27 @@ export function warningKey(finding: Pick<ReopenFinding, 'code' | 'subjectId'>): 
 
 /**
  * ق۱۵: اخطارها فقط با تاییدیهٔ **دقیقاً برابر** مجموعهٔ کلیدهای فعلی عبور می‌کنند —
- * کم (یکی تایید نشده)، زیاد (کلیدی که اصلاً هشدار نیست)، یا قدیمی (کلیدی که در این
- * فراخوانی دیگر وجود ندارد، مثلاً دورهٔ بعدی از وقتِ آخرین GET بازگشایی شده) هر سه رد
- * می‌شوند — چون سه‌تایش یعنی کاربر چیزی را که الان می‌بیند تایید نکرده.
+ * کم (یکی تایید نشده)، زیاد (کلیدی که اصلاً هشدار نیست)، قدیمی (کلیدی که در این
+ * فراخوانی دیگر وجود ندارد، مثلاً دورهٔ بعدی از وقتِ آخرین GET بازگشایی شده)، یا
+ * تکراری هر چهار رد می‌شوند.
+ *
+ * 🔴 تکراری در `acknowledgedWarnings` دیدوپ **بی‌صدا** نمی‌شود، رد می‌شود — چون
+ * طول آرایه با اندازهٔ مجموعهٔ فعلی برابر ماندن را وسیله‌ی تنها‌چکِ «کم نیست» قرار
+ * داده بود: `{A,B}` با ورودی `['A','A']` طول و اندازه را هر دو ۲ می‌کرد و تست
+ * عضویت هم برای 'A' دو بار true می‌داد، درحالی‌که B هرگز تایید نشده بود — یعنی
+ * کاربر یک هشدار واقعی را بدون تاییدِ صریح رد می‌کرد. پس اول خودِ ورودی از نظر
+ * تکراری‌نبودن بررسی می‌شود، تا طول و اندازه فقط وقتی مقایسه شوند که ورودی خودش
+ * یک مجموعهٔ بدون تکرار باشد.
  */
 export function acknowledgedWarningsMatch(warnings: ReopenFinding[], acknowledgedWarnings: string[]): boolean {
   const currentKeys = new Set(warnings.map(warningKey))
-  if (acknowledgedWarnings.length !== currentKeys.size) return false
-  return acknowledgedWarnings.every((key) => currentKeys.has(key))
+  const acknowledgedKeys = new Set(acknowledgedWarnings)
+  if (acknowledgedKeys.size !== acknowledgedWarnings.length) return false // تکراری در ورودی
+  if (acknowledgedKeys.size !== currentKeys.size) return false // کم یا زیاد
+  for (const key of acknowledgedKeys) {
+    if (!currentKeys.has(key)) return false // قدیمی/نامرتبط
+  }
+  return true
 }
 
 /**

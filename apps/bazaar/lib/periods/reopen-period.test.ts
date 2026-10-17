@@ -101,6 +101,22 @@ describe('acknowledgedWarningsMatch', () => {
     expect(acknowledgedWarningsMatch(warnings, ['LATER_PERIOD_CLOSED:1405-2', 'DISTRIBUTION_PAID:s1'])).toBe(false)
   })
 
+  it('تکراری — یک کلید دوبار تایید شده و دیگری هرگز ⟹ رد می‌شود (باگ قبلی: طول و اندازه هر دو ۲ می‌شد و «کم» تشخیص داده نمی‌شد)', () => {
+    expect(acknowledgedWarningsMatch(warnings, ['LATER_PERIOD_CLOSED:1405-3', 'LATER_PERIOD_CLOSED:1405-3'])).toBe(
+      false,
+    )
+  })
+
+  it('تکراری که بعد از حذف تکرار دقیقاً مجموعهٔ درست می‌شد هم رد می‌شود — ورودیِ تکراری خودش رد می‌کند، دیدوپ بی‌صدا نمی‌کنیم', () => {
+    expect(
+      acknowledgedWarningsMatch(warnings, [
+        'LATER_PERIOD_CLOSED:1405-3',
+        'DISTRIBUTION_PAID:s1',
+        'DISTRIBUTION_PAID:s1',
+      ]),
+    ).toBe(false)
+  })
+
   it('هیچ هشداری نیست و هیچ تاییدیه‌ای نیامده ⟹ تایید می‌شود', () => {
     expect(acknowledgedWarningsMatch([], [])).toBe(true)
   })
