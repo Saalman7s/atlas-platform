@@ -45,3 +45,22 @@ the `/customers` line, and runs before ۰۹ is dispatched — no concurrent over
 - Card ۰۱ ships shared pieces under `customers/components/`: `labels.tsx` (labels + Badge-variant maps), `balance-badge.tsx`, `demo-data-badge.tsx` (renders `null` when `DEMO_MODE` is false). Card ۰۲ imports them; it does not restate them.
 - ⚠️ The cards' acceptance greps match on **comments too** (the path itself contains `customers`). A comment saying "no national ID here" fails the test. Phrase such comments without the forbidden words.
 - Demo dates are relative to *Tehran midnight today*, so the data never looks stale and SSR/hydration agree.
+
+## Persistent demo service — BLOCKED (1405/07/25)
+
+Setup done: dedicated detached worktree `/home/tech01/demo/crm-demo` (branch `bazaar/crm-demo`,
+`4d1e04e1`), `pnpm install --frozen-lockfile` clean (lockfile reverted after install touched it),
+`pnpm --filter @atlas/database db:generate:bazaar` clean. `atlas-postgres-dev`/`atlas-redis-dev`/
+`atlas-minio-dev` are `unless-stopped` and rootless `docker.service` (user) is `enabled`; linger for
+`tech01` is `Linger=yes` — no gap there.
+
+**`pnpm --filter @atlas/bazaar... build` fails**, not with the known pre-existing tsc errors this
+pack already names, but one step earlier — Turbopack bundling itself fails:
+`Module not found: Can't resolve '@/lib/periods/collect-period-inputs'` in
+`apps/bazaar/app/api/reports/period/route.ts:16`. The file does not exist in this worktree; it
+exists only on another branch (`7a4dcb9f`, phase-17 step 5). `next.config.ts` has no
+`typescript.ignoreBuildErrors`, and this is a module-resolution failure that flag would not cover
+anyway. Per this card's own instruction, no app-code fix was attempted. Systemd unit / env file
+were not created — no build artifact to run. Unblocks once phase-17 step 5 lands
+`lib/periods/collect-period-inputs.ts` on this branch; re-run from the `pnpm --filter
+@atlas/bazaar... build` step in `/home/tech01/demo/crm-demo`.
