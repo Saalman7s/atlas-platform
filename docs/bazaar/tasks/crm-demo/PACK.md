@@ -31,7 +31,7 @@ Commit prefix: `feat(bazaar):`. Plain `git commit`; stage owned paths by name on
 | # | paths | agent | wave | status | commit |
 |---|---|---|---|---|---|
 | [۰۱](./cards/01.md) | `apps/bazaar/app/(protected)/customers/page.tsx` · `customers/components/**` · `customers/hooks/**` · `customers/demo-data.ts` · `customers/types.ts` · `apps/bazaar/config/menu.ts` (the `/customers` line only) | `impl-metronic` | ۱ | ✅ | `a8f9ec53` + `8fadb306` — 25 customers / 181 invoices, all aggregates derived (seeded PRNG), invariants checked; real `useQuery` with `initialData`; 200 on `/customers` |
-| [۰۲](./cards/02.md) | `apps/bazaar/app/(protected)/customers/[id]/**` | `impl-metronic` | ۲ | ⏸ partial, uncommitted on disk (see HANDOFF) | |
+| [۰۲](./cards/02.md) | `apps/bazaar/app/(protected)/customers/[id]/**` | `impl-metronic` | ۲ | ✅ (CRM-M1 audit clean) | `619c0e68` + `12c5087a` + `85c76e98` — page + 3 tabs, running-balance statement, 6 vitest invariants over all 25 customers; unknown id → in-page EmptyState (bazaar has no `notFound()` convention) |
 | [۰۳](./cards/03.md) | — (verification only) | `impl-verify` | ۳ | ⬜ | |
 
 Card ۰۲ reads (never edits) card ۰۱'s `demo-data.ts`, `types.ts` and hooks; if it needs another
