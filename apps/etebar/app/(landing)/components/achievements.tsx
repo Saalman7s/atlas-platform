@@ -71,7 +71,7 @@ export function AchievementsSection({
               {(item.note || item.address) && (
                 <div className="mt-auto pt-6">
                   {item.note && (
-                    <p className="rounded-2xl bg-[var(--lk-flame-tint)] px-4 py-3 text-sm font-semibold leading-relaxed text-[var(--lk-flame-text)]">
+                    <p className="rounded-2xl bg-[var(--lk-blue-tint)] px-4 py-3 text-sm font-semibold leading-relaxed text-[var(--lk-blue)]">
                       {item.note}
                     </p>
                   )}

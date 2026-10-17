@@ -36,8 +36,8 @@ export function HeroSection({
             className={`${ENTER} delay-100 mb-6 text-[2.35rem] font-extrabold leading-[1.25] sm:text-5xl lg:text-[3.4rem]`}
           >
             {hero.titleLead}{' '}
-            {/* نیمه‌ی دوم شعار در خط خودش، مثل پوسترها — زیر sm خودش می‌شکند */}
-            <span className="text-[var(--lk-blue-soft)] sm:block">{hero.titleHighlight}</span>
+            {/* نیمه‌ی دوم شعار در خط خودش، مثل پوسترها (فاصله‌ی قبلش در HTML می‌ماند: متن شعار پیوسته خوانده می‌شود) */}
+            <span className="block text-[var(--lk-blue-soft)]">{hero.titleHighlight}</span>
           </h1>
 
           <p className={`${ENTER} delay-200 mb-10 max-w-xl text-lg leading-[1.9] text-white/75`}>{hero.body}</p>
