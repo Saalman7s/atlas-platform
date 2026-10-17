@@ -97,7 +97,14 @@ export function CustomerHistoryTab({ customer }: { customer: DemoCustomerWithInv
                     {formatToman(invoice.amount)}
                   </TableCell>
                   <TableCell className="text-end font-mono text-sm whitespace-nowrap">
-                    {formatToman(invoice.paid)}
+                    {/* صفر با «—» نشان داده می‌شود، نه «۰ تومان» — همان کاری که
+                        ستون مانده می‌کند؛ چشم باید ردیف‌های عددی را از خالی‌ها
+                        جدا ببیند */}
+                    {invoice.paid === 0 ? (
+                      <span className="text-muted-foreground">—</span>
+                    ) : (
+                      formatToman(invoice.paid)
+                    )}
                   </TableCell>
                   <TableCell className="text-end font-mono text-sm whitespace-nowrap">
                     {/* مانده منفی یعنی علی‌الحساب؛ علامتش پاک نمی‌شود، چون

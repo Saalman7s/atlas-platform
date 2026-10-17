@@ -18,15 +18,15 @@ import {
 } from '../../components/labels'
 import type { DemoCustomerWithInvoices } from '../../types'
 
-/** حروف اول نام برای Avatar — Source: `initials` در users/components/user-list.tsx */
+/**
+ * حرف اول نام برای Avatar — Source: `initials` در users/components/user-list.tsx.
+ *
+ * ⚠️ عمداً **یک** حرف، نه دو حرف اولِ دو واژه مثل نسخهٔ لاتینِ آن منبع: در فارسی
+ * حروف به هم می‌چسبند و دو حرفِ کنارِ هم واژه می‌سازند — «هایپرمارکت کوشا» با آن
+ * قاعده «هک» در می‌آمد (در مرورگر دیده شد). یک حرف هیچ‌وقت چنین نمی‌شود.
+ */
 function initials(name: string): string {
-  return (
-    name
-      .split(' ')
-      .map((word) => word[0])
-      .join('')
-      .slice(0, 2) || '؟'
-  )
+  return name.trim()[0] ?? '؟'
 }
 
 export function CustomerHeader({ customer }: { customer: DemoCustomerWithInvoices }) {
