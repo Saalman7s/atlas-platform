@@ -31,6 +31,8 @@
 
 ## Deadline and open question
 
+- ✅ **Answered 1405/07/25 by Mr. Erfanian (to CRM-M1):** «منظورم از آماده استفاده همان داده نمایشی جهت جلسه پرزنت مشتری بود» — the demo shell with sample data, for a customer presentation meeting. Real records (phase ۸) are not in scope.
+
 - 🔴 **Usable by 1405/07/28 (2026-10-20)**, Mr. Erfanian's top priority.
 - ❓ Asked, not yet answered: does «آماده‌ی استفاده» mean a convincing demo (this pack), or real customer
   records? Real records = ROADMAP phase ۸ and needs a privacy decision (national ID, OCR, card images are
