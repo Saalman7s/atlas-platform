@@ -19,9 +19,15 @@ import { useTranslation } from '@/hooks/useTranslation'
 type Step = 'phone' | 'choose-type' | 'otp' | 'password'
 const RESEND_SECONDS = 120
 
+/** Only allow relative same-origin paths — no absolute URLs, no protocol-relative //evil.com */
+function isSafeRedirect(url: string): boolean {
+  return url.startsWith('/') && !url.startsWith('//')
+}
+
 export default function LoginPage() {
   const router = useRouter()
   const [step, setStep] = useState<Step>('phone')
+  const [callbackUrl, setCallbackUrl] = useState('/dashboard')
   const [phone, setPhone] = useState('')
   const [showSupplierNote, setShowSupplierNote] = useState(false)
   const [hasPassword, setHasPassword] = useState(false)
@@ -32,6 +38,12 @@ export default function LoginPage() {
   const [resending, setResending] = useState(false)
   const [countdown, setCountdown] = useState(RESEND_SECONDS)
   const submittedRef = useRef(false)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const raw = params.get('callbackUrl') ?? ''
+    if (isSafeRedirect(raw)) setCallbackUrl(raw)
+  }, [])
 
   useEffect(() => {
     if (step !== 'otp' || countdown <= 0) return
@@ -102,7 +114,7 @@ export default function LoginPage() {
         submittedRef.current = false
         return
       }
-      router.push('/dashboard')
+      router.push(callbackUrl)
       router.refresh()
     } finally {
       setLoading(false)
@@ -147,7 +159,7 @@ export default function LoginPage() {
         setPassword('')
         return
       }
-      router.push('/dashboard')
+      router.push(callbackUrl)
       router.refresh()
     } finally {
       setLoading(false)
@@ -236,7 +248,7 @@ export default function LoginPage() {
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Link
-              href={`/register/personnel/step-1?mobile=${phone}`}
+              href={`/register/personnel/step-1?mobile=${phone}&callbackUrl=${encodeURIComponent(callbackUrl)}`}
               className="flex flex-col gap-1 rounded-lg border border-input p-3.5 transition-colors hover:border-primary/50 hover:bg-primary/5"
             >
               <div className="flex items-center justify-center size-9 rounded-full bg-muted">
@@ -246,7 +258,7 @@ export default function LoginPage() {
               <span className="text-xs text-muted-foreground">ثبت‌نام با کد پرسنلی یا کد ملی</span>
             </Link>
             <Link
-              href={`/register/personnel/retired/step-1?mobile=${phone}`}
+              href={`/register/personnel/retired/step-1?mobile=${phone}&callbackUrl=${encodeURIComponent(callbackUrl)}`}
               className="flex flex-col gap-1 rounded-lg border border-input p-3.5 transition-colors hover:border-primary/50 hover:bg-primary/5"
             >
               <div className="flex items-center justify-center size-9 rounded-full bg-muted">

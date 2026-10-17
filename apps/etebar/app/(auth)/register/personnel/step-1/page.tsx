@@ -18,6 +18,11 @@ import { toJalaliBirthDate } from '@atlas/kyc/utils'
 const STORAGE_KEY = 'etebar-personnel-signup'
 const MOBILE_REGEX = /^09\d{9}$/
 
+/** Only allow relative same-origin paths — no absolute URLs, no protocol-relative //evil.com */
+function isSafeRedirect(url: string): boolean {
+  return url.startsWith('/') && !url.startsWith('//')
+}
+
 type Mode = 'CODE' | 'NATIONAL'
 
 const MODE_OPTIONS: Array<{ value: Mode; icon: string; title: string; description: string }> = [
@@ -30,6 +35,8 @@ function PersonnelSignupStep1Content() {
   const searchParams = useSearchParams()
   const { t } = useTranslation()
   const mobile = searchParams.get('mobile') ?? ''
+  const rawCallback = searchParams.get('callbackUrl') ?? ''
+  const callbackUrl = isSafeRedirect(rawCallback) ? rawCallback : '/dashboard'
   const [mode, setMode] = useState<Mode | null>(null)
   const [personnelCode, setPersonnelCode] = useState('')
   const [nationalCode, setNationalCode] = useState('')
@@ -103,6 +110,7 @@ function PersonnelSignupStep1Content() {
         nationalCode,
         birthDate: birthDateJalali,
         attendanceStatus: verifyData.attendanceStatus ?? null,
+        callbackUrl,
       }))
       router.push('/register/personnel/step-2')
     } catch {

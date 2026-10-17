@@ -20,11 +20,18 @@ import { toJalaliBirthDate } from '@atlas/kyc/utils'
 const STORAGE_KEY = 'etebar-personnel-signup'
 const MOBILE_REGEX = /^09\d{9}$/
 
+/** Only allow relative same-origin paths — no absolute URLs, no protocol-relative //evil.com */
+function isSafeRedirect(url: string): boolean {
+  return url.startsWith('/') && !url.startsWith('//')
+}
+
 function RetiredSignupStep1Content() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { t } = useTranslation()
   const mobile = searchParams.get('mobile') ?? ''
+  const rawCallback = searchParams.get('callbackUrl') ?? ''
+  const callbackUrl = isSafeRedirect(rawCallback) ? rawCallback : '/dashboard'
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [nationalCode, setNationalCode] = useState('')
@@ -67,6 +74,7 @@ function RetiredSignupStep1Content() {
         organizationName: data.organizationName,
         birthDate: birthDateJalali,
         retired: true,
+        callbackUrl,
       }))
       router.push('/register/personnel/retired/step-2')
     } catch {
