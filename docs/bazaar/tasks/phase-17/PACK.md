@@ -150,6 +150,31 @@ the reopen path is new card(s) ۱۴+ designed by `impl-architect`, who also says
 ۰۶/۰۷/۱۰ need amending (the closing/opening entries of condition ۳ live in phase 24's books).
 Until that lands, ق۷'s 409 guard stands unchanged — a closed period is still closed.
 
+### ق۱۵ — ۰۴'s answers to the four reopen questions (1405/07/25 — refines ق۱۴, overrides `Q14-IMPACT.md` where they differ)
+
+Mr. Erfanian, verbatim:
+
+> ۱- نقش سوپر ادمین کفایت است
+> ۲- حتی اگر سود به شریک پرداخت شده باشد، در نهایت عدم دسترسی به منزله ضعف در طراحی تلقی شده و نباید از طرف نرم‌افزار اتفاق بیفتد، اخطارهای لازم در زمان بازگشایی به کاربر مدیر داده می‌شود و در نهایت مدیر و مدیر مالی برای راهکاری جهت برگشت یا تعدیل سودهای پرداخت‌شده پیدا خواهند کرد که راهکارهای متعددی دارد
+> ۳- هیچ‌کدام از دوره‌ها غیرقابل بازگشایی نیستند ولی درصورت نیاز به تغییر باید اخطارهای لازم داده شود و فقط با کاربر سوپر ادمین قابل ویرایش است، مضاف بر اینکه کارکرد همه کاربران در تاریخچه عملکرد کاربران باید ذخیره و قابل مرور باشد.
+> ۴- هیچ محدودیت زمانی نخواهد داشت و باید توسط مدیر قابل ویرایش باشد فقط با اخطار و هشدار تبعات
+
+What this means for the cards:
+1. **Gate = `SUPER_ADMIN`** (`requireSuperAdmin`). No fourth role. Cards ۱۴/۱۵ already assume this.
+2. **A `PAID` distribution must NOT block a reopen.** It becomes a **warning** the SUPER_ADMIN acknowledges.
+   The software does not reverse or adjust the paid amount; managers settle it outside. The reopen still
+   archives the distribution in `PeriodReopenBackup` and must not create a compensating `PaymentOut`.
+3. **No period is un-reopenable**: a later period still `CLOSED` is a **warning** (with the chain consequence
+   of ق۲ spelled out), not a refusal. Every reopen/close action must land in bazaar's user-activity history
+   (measure what exists — an `ActivityLog`/audit model or not — before writing the card; if none exists, a
+   general all-users activity log is a separate requirement for ۰۴'s backlog, not silently built here).
+4. **No time limit.** Old periods reopen with a consequences warning.
+
+⇒ **Card ۱۴ is ✅ but its `reopen-preconditions.ts` refuses on findings 3 (later closed period) and 4 (PAID).
+These must become warnings** — a new small card (`14b`, `impl-build`, owns only
+`apps/bazaar/lib/periods/reopen-preconditions.ts` + its test) before card ۱۵ is dispatched; card ۱۵ and
+card ۱۰'s reopen dialog must show the warnings and require an explicit acknowledgement, not disable the button.
+
 ### ق۸ — how `PAID` settlement is recorded, so capital balance stays `Σ amount`
 
 `PaymentOut` + **two** `CapitalMove` rows, both at `endDate`: `PROFIT_RETAINED` `+share` (the distribution being credited) and `PROFIT_PAID` `−share` (it leaving again). Net effect on capital zero, which is exactly what the enum comment means by "does not reduce capital". One code path for both settlements — `RETAINED` is the first row alone — and the invariant `capitalBalance = Σ CapitalMove.amount` (relied on by `app/api/stakeholders/route.ts`'s `groupBy`) stays literally true. No zero-amount rows, no `WITHDRAWAL` (that means the owner took money out of capital, a different event). `RETAINED` is the standing procedure (`BRIEF ت۹`); `PAID` is supported and not the current practice.
