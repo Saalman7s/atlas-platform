@@ -1,6 +1,7 @@
 // فوتر + تماس (`#contact`) — تلفن، نشانی، ساعات، پیام‌رسان‌های ایرانی (فقط ایتا/بله/روبیکا — تایپ
-// MessengerKind چیز دیگری نمی‌پذیرد)، پیوندهای سریع. مقدار null ⇒ «—» و شناسه‌ی پیام‌رسان null ⇒ نشان
-// غیرپیوندی (پیوند خراب ساخته نمی‌شود). Server Component.
+// MessengerKind چیز دیگری نمی‌پذیرد)، پیوندهای سریع، خط حقوقی (شماره‌ی ثبت و شناسه‌ی ملی تعاونی).
+// مقدار null ⇒ «—» + نشان «پیش‌نویس» کنار همان مقدار؛ شناسه‌ی پیام‌رسان null ⇒ نشان غیرپیوندی (پیوند خراب
+// ساخته نمی‌شود). Server Component.
 import Link from 'next/link'
 import { Clock, MapPin, MessageCircle, Phone } from 'lucide-react'
 import { messengerUrl, type LandingContent } from '@/config/landing'
@@ -12,8 +13,13 @@ const jalaliYear = () => new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: '
 
 export function LandingFooter({ content }: { content: LandingContent }) {
   const { coop, product, contact, footer, draftLabel, emptyValue } = content
+  const messengersPending = contact.messengers.every((m) => !m.handle)
+  const legal = [
+    coop.registrationNo && `${footer.registrationLabel} ${coop.registrationNo}`,
+    coop.nationalId && `${footer.nationalIdLabel} ${coop.nationalId}`,
+  ].filter(Boolean)
   const rows = [
-    { icon: Phone, label: contact.phoneLabel, value: contact.phone, href: contact.phone ? `tel:${contact.phone.replace(/[^\d+]/g, '')}` : null },
+    { icon: Phone, label: contact.phoneLabel, value: contact.phone, href: contact.phoneHref },
     { icon: MapPin, label: contact.addressLabel, value: contact.address, href: null },
     { icon: Clock, label: contact.hoursLabel, value: contact.hours, href: null },
   ]
@@ -26,19 +32,19 @@ export function LandingFooter({ content }: { content: LandingContent }) {
             <div className="mb-4 flex items-center gap-3">
               <CoopMark src={coop.logo} alt={coop.logoAlt} size="md" />
               <div className="leading-tight">
-                <div className="flex items-center gap-2 font-extrabold text-[var(--lk-ink)]">
+                <div className="flex items-center gap-2 font-extrabold leading-snug text-[var(--lk-ink)]">
                   {coop.name}
                   <DraftBadge draft={coop.draft} label={draftLabel} />
                 </div>
-                <div className="text-sm text-[var(--lk-ink-muted)]">{product.name}</div>
+                <div className="mt-1 text-sm text-[var(--lk-ink-muted)]">{product.name}</div>
               </div>
             </div>
+            {legal.length > 0 && <p className="text-sm leading-relaxed text-[var(--lk-ink-muted)]">{legal.join(' · ')}</p>}
           </div>
 
           <div>
             <h2 id="contact-title" className="mb-5 flex items-center gap-2 font-bold text-[var(--lk-ink)]">
               {contact.title}
-              <DraftBadge draft={contact.draft} label={draftLabel} />
             </h2>
             <dl className="mb-7 space-y-3.5">
               {rows.map(({ icon: Icon, label, value, href }) => (
@@ -46,14 +52,17 @@ export function LandingFooter({ content }: { content: LandingContent }) {
                   <Icon className="mt-0.5 size-4 shrink-0 text-[var(--lk-blue)]" aria-hidden />
                   <dt className="sr-only">{label}</dt>
                   <dd className="text-[var(--lk-ink-muted)]">
+                    <span className="me-2 text-sm">{label}:</span>
                     {value && href ? (
                       <a href={href} dir="ltr" className="font-semibold text-[var(--lk-ink)] hover:text-[var(--lk-blue)]">
                         {value}
                       </a>
+                    ) : value ? (
+                      <span className="leading-relaxed text-[var(--lk-ink)]">{value}</span>
                     ) : (
                       <>
-                        <span className="me-2 text-sm">{label}:</span>
-                        <span className="text-[var(--lk-ink)]">{value ?? emptyValue}</span>
+                        <span className="me-2 text-[var(--lk-ink)]">{emptyValue}</span>
+                        <DraftBadge draft label={draftLabel} />
                       </>
                     )}
                   </dd>
@@ -61,7 +70,10 @@ export function LandingFooter({ content }: { content: LandingContent }) {
               ))}
             </dl>
 
-            <h3 className="mb-3 text-sm font-bold text-[var(--lk-ink)]">{contact.messengersTitle}</h3>
+            <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-[var(--lk-ink)]">
+              {contact.messengersTitle}
+              <DraftBadge draft={messengersPending} label={draftLabel} />
+            </h3>
             <ul className="flex flex-wrap gap-2.5">
               {contact.messengers.map((m) => {
                 const chip = 'flex items-center gap-2 rounded-xl border border-[var(--lk-line)] bg-[var(--lk-paper)] px-3.5 py-2 text-sm'
