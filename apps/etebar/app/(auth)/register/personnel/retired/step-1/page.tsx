@@ -22,7 +22,7 @@ const MOBILE_REGEX = /^09\d{9}$/
 
 /** Only allow relative same-origin paths — no absolute URLs, no protocol-relative //evil.com */
 function isSafeRedirect(url: string): boolean {
-  return url.startsWith('/') && !url.startsWith('//')
+  return url.startsWith('/') && !url.startsWith('//') && !/[\\\u0000-\u001f]|%5c/i.test(url)
 }
 
 function RetiredSignupStep1Content() {

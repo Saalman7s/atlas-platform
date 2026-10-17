@@ -21,7 +21,7 @@ const RESEND_SECONDS = 120
 
 /** Only allow relative same-origin paths — no absolute URLs, no protocol-relative //evil.com */
 function isSafeRedirect(url: string): boolean {
-  return url.startsWith('/') && !url.startsWith('//')
+  return url.startsWith('/') && !url.startsWith('//') && !/[\\\u0000-\u001f]|%5c/i.test(url)
 }
 
 export default function LoginPage() {
