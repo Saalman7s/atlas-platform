@@ -37,6 +37,7 @@ cd apps/bazaar && npx tsc --noEmit
 | [۱۲](./cards/12.md) | `apps/bazaar/app/(protected)/reports/period/**` | `impl-feature` | ۵ | ⬜ | |
 | [۱۳](./cards/13.md) | — (verification only; edits nothing) | `impl-verify` | ۶ | 🚫 BLOCKED ON ENVIRONMENT | |
 | [۱۴](./cards/14.md) | `packages/core/database/prisma/bazaar/migrations/20261015000000_phase17_step5_period_reopen/migration.sql` · `packages/core/database/prisma/bazaar/schema.prisma` · `apps/bazaar/prisma/schema.prisma` · `apps/bazaar/lib/periods/reopen-preconditions.ts` · `apps/bazaar/lib/periods/reopen-preconditions.test.ts` | `impl-build` | ۲ʹ | ✅ | `e82fbbf5` — 10 tests; 34 migrations replayed on scratch DB, `migrate diff` empty; named relations `PeriodClosedBy`/`PeriodReopenedBy` |
+| [14b](./cards/14b.md) | `apps/bazaar/lib/periods/reopen-preconditions.ts` · `apps/bazaar/lib/periods/reopen-preconditions.test.ts` | `impl-build` | ۳ʹ | 🔄 BZR-M17 | |
 | [۱۵](./cards/15.md) | `apps/bazaar/lib/periods/reopen-period.ts` · `apps/bazaar/lib/periods/reopen-period.test.ts` · `apps/bazaar/app/api/periods/[id]/reopen/route.ts` | `impl-build` | ۴ | ⬜ | |
 
 ## Waves — what is parallel and why the next one waits
@@ -168,6 +169,9 @@ What this means for the cards:
    of ق۲ spelled out), not a refusal. Every reopen/close action must land in bazaar's user-activity history
    (measure what exists — an `ActivityLog`/audit model or not — before writing the card; if none exists, a
    general all-users activity log is a separate requirement for ۰۴'s backlog, not silently built here).
+   **Measured by `BZR-M17` (scout, 1405/07/25): bazaar has no activity/audit model, writer or page.** So the
+   general log is ۰۴'s backlog; inside step 5 the close/reopen record is `closedById`/`reopenedById` + the
+   `PeriodReopenBackup` rows, exposed by card ۱۵'s `GET …/reopen` and listed on card ۱۰'s page.
 4. **No time limit.** Old periods reopen with a consequences warning.
 
 ⇒ **Card ۱۴ is ✅ but its `reopen-preconditions.ts` refuses on findings 3 (later closed period) and 4 (PAID).
