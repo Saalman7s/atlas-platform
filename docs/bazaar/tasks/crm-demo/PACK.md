@@ -64,3 +64,22 @@ anyway. Per this card's own instruction, no app-code fix was attempted. Systemd 
 were not created — no build artifact to run. Unblocks once phase-17 step 5 lands
 `lib/periods/collect-period-inputs.ts` on this branch; re-run from the `pnpm --filter
 @atlas/bazaar... build` step in `/home/tech01/demo/crm-demo`.
+
+## Persistent demo service — LIVE (1405/07/25, update)
+
+Unblocked per coordinator decision: the deployment checkout `/home/tech01/demo/crm-demo` carries
+a **local cherry-pick of `7a4dcb9f`** (phase-17 step 5) on top of `bazaar/crm-demo`'s `4d1e04e1` —
+detached HEAD, never pushed, no branch, not part of any shared history. Build then succeeded.
+
+- Paths: worktree `/home/tech01/demo/crm-demo`, app `apps/bazaar`; env file
+  `~/.config/atlas-dev/crm-demo.env` (chmod 600, `BAZAAR_DATABASE_URL`/`DATABASE_URL`,
+  `NEXTAUTH_URL=http://192.168.2.11:4101`, `NEXTAUTH_SECRET`, `AUTH_TRUST_HOST=true`).
+- Unit: `~/.config/systemd/user/crm-demo.service` — `next start -p 4101 -H 0.0.0.0`,
+  `Restart=always`, enabled under linger (`loginctl show-user tech01 -p Linger` = yes).
+- Restart: `systemctl --user restart crm-demo`. Logs: `journalctl --user -u crm-demo -f`.
+- Update to a newer branch commit: in `/home/tech01/demo/crm-demo`,
+  `git cherry-pick --abort` is not needed if clean; `git reset --hard <new-sha-on-branch>` then
+  re-apply `git cherry-pick 7a4dcb9f` if that commit still isn't on the branch, re-run
+  `pnpm install --frozen-lockfile` (revert `pnpm-lock.yaml` if touched),
+  `pnpm --filter @atlas/database db:generate:bazaar`, `pnpm --filter @atlas/bazaar... build`,
+  `systemctl --user restart crm-demo`.
