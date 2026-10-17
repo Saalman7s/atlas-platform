@@ -1,8 +1,16 @@
+// بایگانی‌شده ۱۴۰۵/۰۷/۲۵ (کارت ۲ لندینگ، ETB-M1): بخش آمار داده‌ی منتشرشدنی ندارد — تعداد اعضا منتشر
+// نمی‌شود و تنها عدد اطلاعیه‌ها (۹۰۰ میلیون تومان ارزش افزوده‌ی بیمه) با قید منبع داخل کارت بیمه‌ی
+// «دستاوردها» آمده. برای برگرداندن: `stats` را به LandingContent برگردان و همین تایپ محلی را حذف کن.
 // آمار تعاونی — عدد ساختگی ممنوع؛ تا عدد رسمی برسد «—» (سند §۳ ردیف ۴). Server Component.
-import type { LandingContent } from '@/config/landing'
-import { DraftBadge } from './primitives'
+import { DraftBadge } from '../primitives'
 
-export function StatsSection({ stats, draftLabel }: { stats: LandingContent['stats']; draftLabel: string }) {
+export interface ArchivedStatsContent {
+  draft?: boolean
+  title: string
+  items: { label: string; value: string; hint?: string }[]
+}
+
+export function StatsSection({ stats, draftLabel }: { stats: ArchivedStatsContent; draftLabel: string }) {
   return (
     <section aria-labelledby="stats-title" className="border-t border-[var(--lk-line)] bg-[var(--lk-paper-alt)] py-14 md:py-16">
       <div className="container mx-auto max-w-6xl px-4">

@@ -1,10 +1,11 @@
 // فوتر + تماس (`#contact`) — تلفن، نشانی، ساعات، پیام‌رسان‌های ایرانی (فقط ایتا/بله/روبیکا — تایپ
 // MessengerKind چیز دیگری نمی‌پذیرد)، پیوندهای سریع، خط حقوقی (شماره‌ی ثبت و شناسه‌ی ملی تعاونی).
-// مقدار null ⇒ «—» + نشان «پیش‌نویس» کنار همان مقدار؛ شناسه‌ی پیام‌رسان null ⇒ نشان غیرپیوندی (پیوند خراب
-// ساخته نمی‌شود). Server Component.
+// مقدار null ⇒ در dev «—» + نشان «پیش‌نویس» کنار همان مقدار، در production ردیف اصلاً نمی‌آید (یک «—»
+// روی صفحه‌ی عمومی چیزی به بازدیدکننده نمی‌گوید). پیام‌رسان با شناسه‌ی null نمایش داده نمی‌شود — نه برچسب
+// خالی و نه پیوند خراب؛ در dev فقط یک نشان «پیش‌نویس» نام‌های جامانده را می‌گوید (کارت ۲). Server Component.
 import Link from 'next/link'
 import { Clock, MapPin, MessageCircle, Phone } from 'lucide-react'
-import { messengerUrl, type LandingContent } from '@/config/landing'
+import { messengerUrl, showDraftMarkers, type LandingContent } from '@/config/landing'
 import { CoopMark } from './coop-mark'
 import { DraftBadge } from './primitives'
 
@@ -13,7 +14,8 @@ const jalaliYear = () => new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: '
 
 export function LandingFooter({ content }: { content: LandingContent }) {
   const { coop, product, contact, footer, draftLabel, emptyValue } = content
-  const messengersPending = contact.messengers.every((m) => !m.handle)
+  const messengers = contact.messengers.filter((m): m is typeof m & { handle: string } => !!m.handle)
+  const missingMessengers = contact.messengers.filter((m) => !m.handle).map((m) => m.label)
   const legal = [
     coop.registrationNo && `${footer.registrationLabel} ${coop.registrationNo}`,
     coop.nationalId && `${footer.nationalIdLabel} ${coop.nationalId}`,
@@ -22,7 +24,7 @@ export function LandingFooter({ content }: { content: LandingContent }) {
     { icon: Phone, label: contact.phoneLabel, value: contact.phone, href: contact.phoneHref },
     { icon: MapPin, label: contact.addressLabel, value: contact.address, href: null },
     { icon: Clock, label: contact.hoursLabel, value: contact.hours, href: null },
-  ]
+  ].filter((row) => row.value || showDraftMarkers)
 
   return (
     <footer id="contact" aria-labelledby="contact-title" className="scroll-mt-20 border-t border-[var(--lk-line)] bg-[var(--lk-paper-alt)]">
@@ -39,6 +41,7 @@ export function LandingFooter({ content }: { content: LandingContent }) {
                 <div className="mt-1 text-sm text-[var(--lk-ink-muted)]">{product.name}</div>
               </div>
             </div>
+            {coop.slogan && <p className="mb-3 font-bold text-[var(--lk-blue)]">{coop.slogan}</p>}
             {legal.length > 0 && <p className="text-sm leading-relaxed text-[var(--lk-ink-muted)]">{legal.join(' · ')}</p>}
           </div>
 
@@ -70,36 +73,32 @@ export function LandingFooter({ content }: { content: LandingContent }) {
               ))}
             </dl>
 
-            <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-[var(--lk-ink)]">
-              {contact.messengersTitle}
-              <DraftBadge draft={messengersPending} label={draftLabel} />
-            </h3>
-            <ul className="flex flex-wrap gap-2.5">
-              {contact.messengers.map((m) => {
-                const chip = 'flex items-center gap-2 rounded-xl border border-[var(--lk-line)] bg-[var(--lk-paper)] px-3.5 py-2 text-sm'
-                return (
+            {(messengers.length > 0 || (showDraftMarkers && missingMessengers.length > 0)) && (
+              <h3 className="mb-3 flex flex-wrap items-center gap-2 text-sm font-bold text-[var(--lk-ink)]">
+                {contact.messengersTitle}
+                <DraftBadge draft={missingMessengers.length > 0} label={`${draftLabel}: ${missingMessengers.join('، ')}`} />
+              </h3>
+            )}
+            {messengers.length > 0 && (
+              <ul className="flex flex-wrap gap-2.5">
+                {messengers.map((m) => (
                   <li key={m.kind}>
-                    {m.handle ? (
-                      <a
-                        href={messengerUrl[m.kind](m.handle)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`${chip} font-semibold text-[var(--lk-ink)] transition-colors hover:border-[var(--lk-blue)]/40 hover:text-[var(--lk-blue)]`}
-                      >
-                        <MessageCircle className="size-4" aria-hidden />
-                        {m.label}
-                      </a>
-                    ) : (
-                      // شناسه هنوز داده نشده — آیکون عمومی پیام‌رسان + نام واقعی، بی پیوند
-                      <span className={`${chip} text-[var(--lk-ink-muted)]`}>
-                        <MessageCircle className="size-4" aria-hidden />
-                        {m.label}
+                    <a
+                      href={messengerUrl[m.kind](m.handle)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2 rounded-xl border border-[var(--lk-line)] bg-[var(--lk-paper)] px-3.5 py-2 text-sm font-semibold text-[var(--lk-ink)] transition-colors hover:border-[var(--lk-blue)]/40 hover:text-[var(--lk-blue)]"
+                    >
+                      <MessageCircle className="size-4" aria-hidden />
+                      {m.label}
+                      <span dir="ltr" className="font-normal text-[var(--lk-ink-muted)]">
+                        @{m.handle}
                       </span>
-                    )}
+                    </a>
                   </li>
-                )
-              })}
-            </ul>
+                ))}
+              </ul>
+            )}
           </div>
 
           <nav aria-labelledby="footer-links-title">

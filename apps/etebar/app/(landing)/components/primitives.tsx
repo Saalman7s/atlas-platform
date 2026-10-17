@@ -125,3 +125,47 @@ export function CtaButton({
     </Link>
   )
 }
+
+const PILL_TONES = {
+  // «به‌زودی» — چیزی که برای عضو هنوز بسته است
+  soon: 'bg-[var(--lk-flame-tint)] text-[var(--lk-flame-text)]',
+  // «در برنامه» — محور توسعه‌ای که هنوز ساخته نشده
+  planned: 'border border-dashed border-[var(--lk-blue)]/35 bg-[var(--lk-paper)] text-[var(--lk-blue)]',
+  // «همین وب‌سایت»
+  current: 'bg-[var(--lk-blue)] text-white',
+} as const
+
+/** برچسب وضعیت کوچک کنار کارت‌ها — متن از config */
+export function StatusPill({ tone, label }: { tone: keyof typeof PILL_TONES; label: string }) {
+  return (
+    <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${PILL_TONES[tone]}`}>
+      {label}
+    </span>
+  )
+}
+
+/** رنگ‌های تأکید کارت‌های شماره‌دار (هم‌خانواده‌ی پوسترهای تعاونی) — فقط از توکن‌های --lk-* */
+export const ACCENT = {
+  blue: {
+    bar: 'bg-[var(--lk-blue)]',
+    solid: 'bg-[var(--lk-blue)] text-white',
+    tint: 'bg-[var(--lk-blue-tint)] text-[var(--lk-blue)]',
+    text: 'text-[var(--lk-blue)]',
+  },
+  flame: {
+    bar: 'bg-[var(--lk-flame)]',
+    solid: 'bg-[var(--lk-flame-text)] text-white',
+    tint: 'bg-[var(--lk-flame-tint)] text-[var(--lk-flame-text)]',
+    text: 'text-[var(--lk-flame-text)]',
+  },
+} as const
+
+/** شماره‌ی کارت به رقم فارسی در کاشی رنگی — «کارت‌های رنگی شماره‌دار» پوسترها در سبک تخت */
+export function NumberMark({ n, accent, size = 'md' }: { n: number; accent: keyof typeof ACCENT; size?: 'sm' | 'md' }) {
+  const box = size === 'sm' ? 'size-8 rounded-lg text-sm' : 'size-10 rounded-xl text-base'
+  return (
+    <span className={`grid shrink-0 place-items-center font-extrabold tabular-nums ${box} ${ACCENT[accent].solid}`} aria-hidden>
+      {faDigits(n)}
+    </span>
+  )
+}
