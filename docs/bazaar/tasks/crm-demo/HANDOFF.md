@@ -32,6 +32,7 @@
 ## Deadline and open question
 
 - ✅ **Answered 1405/07/25 by Mr. Erfanian (to CRM-M1):** «منظورم از آماده استفاده همان داده نمایشی جهت جلسه پرزنت مشتری بود» — the demo shell with sample data, for a customer presentation meeting. Real records (phase ۸) are not in scope.
+- 🔀 **Direction set 1405/07/25 by Mr. Erfanian:** «تصمیم بر این شده که در نهایت crm قابلیت اتصال و کار با بازار را داشته باشد ولی بصورت جدا هم قابل استفاده باشد بنابراین ادغام با بازار فعلا منتفی است». So: no PR of this branch into `main` for now; the demo must stay viewable repeatedly. ⚠️ A standalone CRM app collides with the AGENTS.md rule «New customer-facing surfaces become tenants of an existing app» (Saeed, 1405/07/18) — needs Saeed's/PMO confirmation and the `docs/core/playbook/NEW_APP.md` process before any card. Out of CRM-M1's demo-shell domain.
 
 - 🔴 **Usable by 1405/07/28 (2026-10-20)**, Mr. Erfanian's top priority.
 - ❓ Asked, not yet answered: does «آماده‌ی استفاده» mean a convincing demo (this pack), or real customer
