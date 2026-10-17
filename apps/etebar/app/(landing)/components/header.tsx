@@ -25,7 +25,7 @@ export function LandingHeader({
         <Link href="/" className="flex min-w-0 items-center gap-3">
           <CoopMark src={coop.logo} alt={coop.logoAlt} size="sm" />
           <span className="min-w-0 leading-tight">
-            <span className="block truncate font-extrabold">{coop.shortName}</span>
+            <span className="block truncate text-sm font-extrabold sm:text-base">{coop.shortName}</span>
             <span className="block truncate text-xs text-[var(--lk-blue-soft)]">{product.name}</span>
           </span>
         </Link>

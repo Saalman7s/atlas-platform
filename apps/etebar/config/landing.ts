@@ -84,6 +84,9 @@ export interface LandingContent {
     /** مسیر داخل public یا URL مطلق */
     logo: string
     logoAlt: string
+    /** خط حقوقی فوتر — null ⇒ نمایش داده نمی‌شود */
+    registrationNo: string | null
+    nationalId: string | null
   }
   product: {
     /** نام سامانه (محصول اعتبار) — زیرعنوان کنار نام تعاونی */
@@ -155,11 +158,14 @@ export interface LandingContent {
     primary: LandingCta
     secondary: LandingCta
   }
-  contact: Draftable & {
+  /** هر مقدار null یعنی هنوز داده نشده: «—» + نشان «پیش‌نویس» کنار همان مقدار (نه کل بلوک). */
+  contact: {
     title: string
     phoneLabel: string
-    /** null = هنوز داده نشده؛ بخش مربوط «—» نشان می‌دهد */
+    /** نمایشی، با ارقام فارسی */
     phone: string | null
+    /** پیوند tel: با ارقام لاتین و پیش‌شماره‌ی کشور — از متن نمایشی مشتق نمی‌شود (ارقام فارسی) */
+    phoneHref: string | null
     addressLabel: string
     address: string | null
     hoursLabel: string
@@ -171,6 +177,8 @@ export interface LandingContent {
     linksTitle: string
     links: LandingLink[]
     rights: string
+    registrationLabel: string
+    nationalIdLabel: string
     poweredBy: string
   }
   draftLabel: string
@@ -189,6 +197,20 @@ export const messengerUrl: Record<MessengerKind, (handle: string) => string> = {
 export const showDraftMarkers = process.env.NODE_ENV !== 'production'
 
 const EMPTY = '—'
+
+// ── واقعیت‌های رسمی تعاونی گاز (پیش‌فرض این استقرار) ─────────────────────────────
+// منبع: تفاهم‌نامه‌ی مشاوره، aatilis_ops/اسناد/حقوقی/قراردادها/مشاوره/تعاونی مصرف گاز خراسان رضوی/
+// (از طریق ETB-M1، ۱۴۰۵/۰۷/۲۵) — رسمی‌اند، پس پیش‌نویس نیستند. نام یا شماره‌ی ملی هیچ شخصی این‌جا نیاید.
+// هیچ دامنه‌ای هاردکد نمی‌شود (استقرار از etebar.tavonigas.ir به tavonigas.ir می‌رود) — نشانی سایت از env.
+const GAS_COOP = {
+  name: 'شرکت تعاونی مصرف کارکنان شرکت گاز استان خراسان رضوی',
+  shortName: 'تعاونی مصرف کارکنان گاز خراسان رضوی',
+  registrationNo: '۷۲۲۰۵',
+  nationalId: '۱۴۰۰۹۱۴۲۱۴۴',
+  address: 'مشهد، بلوار خیام، تقاطع ارشاد، ساختمان مرکزی شرکت گاز استان خراسان رضوی، طبقه ۱-',
+  phone: '۰۵۱-۳۷۰۷۲۱۷۳',
+  phoneHref: 'tel:+985137072173',
+} as const
 
 // ── دو CTA (تصمیم سعید ۱۴۰۵/۰۷/۲۵) ─────────────────────────────────────────
 // اصلی: «خرید سهام» → صفحه‌ی خرید سهم عضو (app/dashboard/my-shares/page.tsx). بازدیدکننده‌ی خارج‌شده از
@@ -225,16 +247,20 @@ function resolveSiteUrl(): string {
  */
 export function getLandingContent(): LandingContent {
   const envName = env('ETEBAR_LANDING_NAME')
-  const name = envName ?? 'شرکت تعاونی گاز'
-  const shortName = env('ETEBAR_LANDING_SHORT_NAME') ?? (envName ? name : 'تعاونی گاز')
+  // واقعیت‌های رسمی تعاونی گاز فقط وقتی به کار می‌روند که استقرار همان تعاونی است؛ تعاونی دیگری که
+  // ETEBAR_LANDING_NAME خودش را داده، تلفن/نشانی/شماره‌ی ثبت تعاونی گاز را به ارث نمی‌برد («—» + پیش‌نویس).
+  const isGasCoop = !envName || envName === GAS_COOP.name
+  const facts = isGasCoop ? GAS_COOP : null
+  const name = envName ?? GAS_COOP.name
+  const shortName = env('ETEBAR_LANDING_SHORT_NAME') ?? (isGasCoop ? GAS_COOP.shortName : name)
   const productName = 'سامانه‌ی اعتبار'
 
   return {
     coop: {
-      // نام پیش‌فرض حدسی است تا نام رسمی برسد (سند §۵) — با env یا همین‌جا جایگزین شود.
-      draft: !envName,
       name,
       shortName,
+      registrationNo: facts?.registrationNo ?? null,
+      nationalId: facts?.nationalId ?? null,
       logo: env('ETEBAR_LANDING_LOGO') ?? '/media/app/tavonigas.png',
       logoAlt: `نشان ${name}`,
     },
@@ -259,9 +285,10 @@ export function getLandingContent(): LandingContent {
     },
     hero: {
       draft: true,
-      badge: 'عضویت و خرید سهم، آنلاین',
-      titleLead: `عضو ${shortName} شوید،`,
-      titleHighlight: 'بی‌مراجعه‌ی حضوری',
+      // نام رسمی بلند است (۳۵ حرف نام کوتاه) — در نشان بالای تیتر می‌آید، نه داخل تیتر، تا تیتر دو خط بماند
+      badge: shortName,
+      titleLead: 'عضویت و خرید سهم،',
+      titleHighlight: 'آنلاین و بی‌مراجعه‌ی حضوری',
       body: 'ثبت‌نام، احراز هویت، تکمیل فرم عضویت و پرداخت سهم با درگاه بانکی — همه در یک سامانه.',
       primaryCta: SHARE_PURCHASE_CTA,
       secondaryCta: CREDIT_MEMBERSHIP_CTA,
@@ -435,19 +462,20 @@ export function getLandingContent(): LandingContent {
     },
     cta: {
       draft: true,
-      title: `همین امروز عضو ${shortName} شوید`,
+      title: 'عضویت و خرید سهم، از همین‌جا',
       body: 'ثبت‌نام چند دقیقه طول می‌کشد؛ هر مرحله را بعداً هم می‌توانید از همان‌جا ادامه دهید.',
       primary: SHARE_PURCHASE_CTA,
       secondary: CREDIT_MEMBERSHIP_CTA,
     },
     contact: {
-      draft: true,
       title: 'تماس با تعاونی',
       phoneLabel: 'تلفن',
-      phone: null,
+      phone: facts?.phone ?? null,
+      phoneHref: facts?.phoneHref ?? null,
       addressLabel: 'نشانی',
-      address: null,
+      address: facts?.address ?? null,
       hoursLabel: 'ساعات پاسخ‌گویی',
+      // هنوز داده نشده — پیش‌نویس
       hours: null,
       messengersTitle: 'ما را در پیام‌رسان‌ها دنبال کنید',
       messengers: [
@@ -465,6 +493,8 @@ export function getLandingContent(): LandingContent {
         { label: 'ورود اعضا', href: '/login' },
       ],
       rights: 'تمامی حقوق محفوظ است.',
+      registrationLabel: 'شماره‌ی ثبت',
+      nationalIdLabel: 'شناسه‌ی ملی',
       poweredBy: productName,
     },
     draftLabel: 'پیش‌نویس',

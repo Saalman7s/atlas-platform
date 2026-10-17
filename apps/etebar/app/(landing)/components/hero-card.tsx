@@ -5,9 +5,11 @@ import { landingIcons } from './icons'
 import styles from './hero.module.css'
 
 const CHIP_PLACEMENT = [
-  // بالا-راست، وسط-چپ، پایین-راست — در RTL «start» راست است
+  // بالا-راست، کنار ردیف «عضو» در چپ، پایین-راست — در RTL «start» راست است.
+  // چیپ دوم روی فضای خالی ردیف «عضو» می‌نشیند تا جعبه‌های شماره/سهام را نپوشاند؛ زیر sm آن فضا
+  // برای چیپ کافی نیست، پس پنهان است (همان مرحله در بخش «مراحل عضویت» هم آمده).
   `${styles.floatSlow} -top-5 start-2 sm:-start-6`,
-  `${styles.floatLate} top-[44%] end-0 sm:-end-8`,
+  `${styles.floatLate} hidden sm:flex top-[30%] -end-10 max-w-[13rem]`,
   `${styles.float} -bottom-6 start-6 sm:start-10`,
 ]
 
@@ -62,7 +64,7 @@ export function HeroCard({ card }: { card: LandingContent['hero']['card'] }) {
         return (
           <div
             key={chip.label}
-            className={`absolute flex max-w-[15rem] items-center gap-2.5 rounded-2xl bg-[var(--lk-paper)] px-3.5 py-2.5 text-sm font-semibold text-[var(--lk-ink)] shadow-[0_16px_34px_-14px_rgb(0_0_0/0.55)] ring-1 ring-[var(--lk-line)] ${CHIP_PLACEMENT[i % CHIP_PLACEMENT.length]}`}
+            className={`absolute max-w-[15rem] items-center gap-2.5 rounded-2xl bg-[var(--lk-paper)] px-3.5 py-2.5 text-sm font-semibold text-[var(--lk-ink)] shadow-[0_16px_34px_-14px_rgb(0_0_0/0.55)] ring-1 ring-[var(--lk-line)] ${i === 1 ? '' : 'flex'} ${CHIP_PLACEMENT[i % CHIP_PLACEMENT.length]}`}
           >
             <span
               className={`grid size-8 shrink-0 place-items-center rounded-xl ${i === 1 ? 'bg-[var(--lk-flame-tint)] text-[var(--lk-flame-text)]' : 'bg-[var(--lk-blue-tint)] text-[var(--lk-blue)]'}`}
