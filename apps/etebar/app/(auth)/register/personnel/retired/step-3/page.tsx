@@ -16,6 +16,7 @@ interface SignupState {
   mobile: string
   otpCode: string
   birthDate: string
+  callbackUrl?: string
 }
 
 export default function RetiredSignupStep3() {
@@ -85,7 +86,7 @@ export default function RetiredSignupStep3() {
         router.push('/register/personnel/success')
         return
       }
-      router.push('/dashboard')
+      router.push(state.callbackUrl ?? '/dashboard')
       router.refresh()
     } catch {
       setError('خطای سرور — لطفاً دوباره تلاش کنید')
