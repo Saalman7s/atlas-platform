@@ -43,3 +43,4 @@
 {"date": "2026-10-13", "code": "ORG-M2", "app": "org", "title": "مدیر — آنبوردینگ کارشناس فنی ۰۴ / بازار", "status": "open", "claimed_at": "2026-10-13T16:23:38+00:00"}
 {"date": "2026-10-13", "code": "BZR-M15", "app": "bazaar", "status": "closed", "closed_at": "2026-10-13T16:24:38+00:00", "note": "handed off at 224k context; HANDOFF docs/bazaar/tasks/phase-17/HANDOFF.md, commit 054e2d9f; closed by ORG-M2 so the successor can claim"}
 {"date": "2026-10-15", "code": "BZR-M16", "app": "bazaar", "title": "مدیر — bazaar / فاز ۱۷ (BZR-M16)", "status": "open", "claimed_at": "2026-10-15T08:31:48+00:00"}
+{"date": "2026-10-17", "code": "CRM-M1", "app": "crm", "title": "مدیر — bazaar CRM / دموی مشتریان (CRM-M1)", "status": "open", "claimed_at": "2026-10-17T05:49:34+00:00"}
