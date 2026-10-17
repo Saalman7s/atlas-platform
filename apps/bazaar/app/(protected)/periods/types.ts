@@ -1,0 +1,102 @@
+// فاز ۱۷ گام ۵ (docs/bazaar/features/purchasing-costing-and-investors.md §۴-۳، §۸-۴) —
+// دوره‌های مالی (فصل جلالی) و شکل مشترک گزارش سود دوره که کارت‌های ۱۰ و ۱۲ هم مصرف می‌کنند.
+export type PeriodStatus = 'OPEN' | 'CLOSED'
+
+/** نگاشت فصل جلالی → بازهٔ ماه‌ها، برای برچسب «فصل ۲ (تیر تا شهریور)». */
+export const QUARTER_MONTHS_LABEL: Record<number, string> = {
+  1: 'فروردین تا خرداد',
+  2: 'تیر تا شهریور',
+  3: 'مهر تا آذر',
+  4: 'دی تا اسفند',
+}
+
+/** «۱۴۰۵ — فصل ۲ (تیر تا شهریور)» — هرگز OPEN/CLOSED خام، هرگز متد‌های محلی‌سازی تاریخ میلادی. */
+export function formatPeriodLabel(jalaliYear: number, quarter: number): string {
+  return `${jalaliYear.toLocaleString('fa-IR')} — فصل ${quarter.toLocaleString('fa-IR')} (${QUARTER_MONTHS_LABEL[quarter] ?? ''})`
+}
+
+export interface PeriodRow {
+  id: string
+  organizationId: string
+  jalaliYear: number
+  quarter: number
+  startDate: string
+  endDate: string
+  status: PeriodStatus
+  openingInventoryValue: number
+  purchasesValue: number
+  closingInventoryValue: number
+  cogs: number
+  revenue: number
+  grossProfit: number
+  periodExpenses: number
+  netProfit: number
+  uncostedProductCount: number
+  negativeQtyProductCount: number
+  closedAt: string | null
+  closedById: string | null
+  reopenedAt: string | null
+  reopenedById: string | null
+  reopenCount: number
+  entriesReissueRequired: boolean
+}
+
+export interface PeriodListResponse {
+  success: true
+  data: { items: PeriodRow[] }
+}
+
+export interface PeriodPayload {
+  jalaliYear: number
+  quarter: number
+}
+
+export interface PeriodCreateResponse {
+  success: true
+  data: PeriodRow
+}
+
+// ── شکل مشترک گزارش سود دوره — دقیقاً پاسخ GET /api/reports/period (کارت ۰۸) ──────────
+// کارت‌های ۱۰ و ۱۲ همین تایپ را برای رندر period-pl-breakdown.tsx وارد می‌کنند.
+
+export type DistributionSettlement = 'PAID' | 'RETAINED'
+
+export interface PeriodDistributionRow {
+  stakeholderId: string
+  stakeholderName: string
+  weightedCapital: number
+  managementAmount: number
+  capitalAmount: number
+  total: number
+  lossRecoveryAmount: number
+  settlement: DistributionSettlement
+}
+
+export interface PeriodPLReportData {
+  /** 'snapshot' = دورهٔ CLOSED، عدد منجمد (BRIEF ت۶). 'live' = محاسبهٔ لحظه (ق۶). */
+  computed: 'snapshot' | 'live'
+  jalaliYear: number
+  quarter: number | null
+  month: number | null
+  openingInventoryValue: number
+  purchasesValue: number
+  closingInventoryValue: number
+  cogs: number
+  revenue: number
+  grossProfit: number
+  periodExpenses: number
+  netProfit: number
+  uncostedProductCount: number
+  negativeQtyProductCount: number
+  /** ق۱۰: همیشه false — هیچ فیلد استهلاکی (برآوردی یا دستی) هرگز این‌جا نمی‌آید. */
+  depreciationIncluded: false
+  /** فقط snapshotِ دورهٔ بسته مقدار دارد؛ live همیشه null (ق۶ — توزیع‌نشده منتشر نمی‌شود). */
+  distributions: PeriodDistributionRow[] | null
+  entriesReissueRequired?: boolean
+  reopenCount: number
+}
+
+export interface PeriodPLReportResponse {
+  success: true
+  data: PeriodPLReportData
+}

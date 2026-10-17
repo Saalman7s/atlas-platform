@@ -120,10 +120,17 @@ export const sidebarMenu: MenuItem[] = [
   // فاز ۱۷ افزودهٔ ۱۴۰۵/۰۶/۱۵: فقط سازمانی که featureCapital را روشن کرده (یعنی واقعاً
   // شریک دارد) این را می‌بیند — نه هر سازمانی که فاکتور خرید ثبت می‌کند.
   { title: 'ذی‌نفعان و سرمایه', path: '/stakeholders', icon: 'user-square', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'capital', group: 'مالی' },
+  // فاز ۱۷ گام ۵ (کارت ۰۹) — بستن فصل جلالی و تقسیم سود. 🔴 بدون feature: 'capital':
+  // ق۱۲ می‌گوید دوره حتی با featureCapital خاموش هم بسته می‌شود و سود دوره‌اش منتشر
+  // می‌شود — فروشگاه تک‌مالک هم عدد سود فصلی را می‌خواهد، بدون تقسیم بین شریک.
+  { title: 'دوره‌های مالی', path: '/periods', icon: 'calendar-tick', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالی' },
 
   // ── گزارش‌ها ──────────────────────────────────────────────────────────
   { title: 'گزارش‌ها', path: '/reports', icon: 'chart-line', roles: ['ADMIN', 'SUPER_ADMIN'], primary: true, group: 'گزارش‌ها' },
   { title: 'صورت‌های مالی', path: '/reports/financial-statements', icon: 'graph-up', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'گزارش‌ها', comingSoon: true, expectedSprint: '۲۴' },
+  // فاز ۱۷ گام ۵ (کارت ۰۹/۱۲) — همان دلیل بالا: بدون feature: 'capital'، بدون comingSoon
+  // (صفحه‌اش را کارت ۱۲ همین گام می‌سازد).
+  { title: 'سود دوره', path: '/reports/period', icon: 'chart-simple-2', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'گزارش‌ها' },
 
   // ── دارایی و پرسنل — فاز ۲۴ ──────────────────────────────────────────
   { title: 'دارایی ثابت و استهلاک', path: '/assets', icon: 'archive-tick', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'دارایی و پرسنل', comingSoon: true, expectedSprint: '۲۴' },
