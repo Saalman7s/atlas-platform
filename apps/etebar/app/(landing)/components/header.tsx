@@ -30,7 +30,7 @@ export function LandingHeader({
           </span>
         </Link>
 
-        <nav aria-label={product.name} className="hidden items-center gap-7 lg:flex">
+        <nav aria-label={product.name} className="hidden items-center gap-6 lg:flex xl:gap-8">
           {nav.items.map((item) => (
             <a key={item.href} href={item.href} className="text-[15px] font-medium text-white/75 transition-colors hover:text-white">
               {item.label}

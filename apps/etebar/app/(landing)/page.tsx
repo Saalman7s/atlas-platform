@@ -9,10 +9,12 @@ import { authOptions } from '@/lib/auth'
 import { getLandingContent } from '@/config/landing'
 import { LandingHeader } from './components/header'
 import { HeroSection } from './components/hero'
-import { AboutSection } from './components/about'
-import { StatsSection } from './components/stats'
+import { SharesSection } from './components/shares'
 import { StepsSection } from './components/steps'
-import { FeaturesSection } from './components/features'
+import { AboutSection } from './components/about'
+import { AchievementsSection } from './components/achievements'
+import { RoadmapSection } from './components/roadmap'
+import { PrinciplesSection } from './components/principles'
 import { FaqSection } from './components/faq'
 import { CtaSection } from './components/cta'
 import { LandingFooter } from './components/footer'
@@ -53,10 +55,14 @@ export default async function LandingPage() {
       <LandingHeader coop={content.coop} product={content.product} nav={content.nav} soonLabel={content.soonLabel} />
       <main className="w-full overflow-x-clip">
         <HeroSection hero={content.hero} draftLabel={content.draftLabel} soonLabel={content.soonLabel} />
+        {/* ترتیب = مسیر بازدیدکننده‌ای که از اطلاعیه‌ی خرید سهام آمده: شرایط → چطور → چه کسی هستیم → برنامه.
+            بخش‌های ویژه‌ی تعاونی گاز برای استقرار دیگر null‌اند و نمی‌آیند (config/landing.ts). */}
+        {content.shares && <SharesSection shares={content.shares} soonLabel={content.soonLabel} />}
+        <StepsSection steps={content.steps} panel={content.panel} soonLabel={content.soonLabel} />
         <AboutSection about={content.about} draftLabel={content.draftLabel} />
-        <StatsSection stats={content.stats} draftLabel={content.draftLabel} />
-        <StepsSection steps={content.steps} />
-        <FeaturesSection features={content.features} soonLabel={content.soonLabel} />
+        {content.achievements && <AchievementsSection achievements={content.achievements} soonLabel={content.soonLabel} />}
+        {content.roadmap && <RoadmapSection roadmap={content.roadmap} />}
+        {content.principles && <PrinciplesSection principles={content.principles} />}
         <FaqSection faq={content.faq} draftLabel={content.draftLabel} />
         <CtaSection cta={content.cta} draftLabel={content.draftLabel} soonLabel={content.soonLabel} />
       </main>

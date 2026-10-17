@@ -1,10 +1,19 @@
+// بایگانی‌شده ۱۴۰۵/۰۷/۲۵ (کارت ۲ لندینگ، ETB-M1): شبکه‌ی «امکانات سامانه» در بخش «مراحل» ادغام شد
+// (steps.tsx، نوار «در پنل شخصی شما» — config/landing.ts → panel). سه مورد تکراری با مراحل حذف شد.
 // امکانات سامانه برای عضو — فقط ماژول‌های کارکن (هر مورد `source` در config دارد)؛ آنچه برای عضو هنوز
 // بسته است با `soon` و برچسب «به‌زودی» می‌آید (سند §۲ تصمیم ۷). شبکه‌ی خانه‌خانه با خط ۱px. Server Component.
-import type { LandingContent } from '@/config/landing'
-import { Section, SectionHeading } from './primitives'
-import { landingIcons } from './icons'
+import type { LandingIcon } from '@/config/landing'
+import { Section, SectionHeading } from '../primitives'
+import { landingIcons } from '../icons'
 
-export function FeaturesSection({ features, soonLabel }: { features: LandingContent['features']; soonLabel: string }) {
+export interface ArchivedFeaturesContent {
+  eyebrow: string
+  title: string
+  intro: string
+  items: { icon: LandingIcon; title: string; body: string; source: string; soon?: boolean }[]
+}
+
+export function FeaturesSection({ features, soonLabel }: { features: ArchivedFeaturesContent; soonLabel: string }) {
   return (
     <Section id="features" alt labelledBy="features-title">
       <SectionHeading headingId="features-title" eyebrow={features.eyebrow} title={features.title} intro={features.intro} />
