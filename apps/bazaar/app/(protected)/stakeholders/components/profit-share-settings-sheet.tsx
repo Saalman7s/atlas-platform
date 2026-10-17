@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import {
   Button,
+  Input,
   Label,
   Select,
   SelectContent,
@@ -94,13 +95,12 @@ function ProfitShareSettingsForm({ onDone }: { onDone: () => void }) {
           <Label htmlFor="capital-share-percent">
             سهم استخر سرمایه از سود خالص (٪)
           </Label>
-          <input
+          <Input
             id="capital-share-percent"
             type="number"
             dir="ltr"
             min={0}
             max={100}
-            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             value={capitalSharePercent}
             onChange={(e) =>
               setCapitalSharePercent(Math.min(100, Math.max(0, Number(e.target.value) || 0)))
