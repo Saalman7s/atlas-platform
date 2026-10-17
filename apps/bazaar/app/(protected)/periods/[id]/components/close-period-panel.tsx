@@ -1,0 +1,191 @@
+// فاز ۱۷ گام ۵ — دکمهٔ بستن دوره، دروازهٔ پیش‌بررسی، و دیالوگ تأیید (کارت ۱۰).
+//
+// 🔴 بند «باید» کارت ۱۰: دکمهٔ بستن تا وقتی GET …/preflight حتی یک یافته برمی‌گرداند
+// غیرفعال است، و هر یافته با شماره سند مقصر به فارسی فهرست می‌شود — نه فقط یک tooltip.
+// بررسی سمت سرور (کارت ۰۶) preflight را دوباره اجرا می‌کند؛ این‌جا فقط راحتی کاربر
+// است، نه تنها خط دفاع.
+//
+// ق۱۴: دیالوگ تأیید فصل را نام می‌برد و شرایط بازگشایی را می‌گوید، نه غیرقابل‌برگشت
+// بودن — آن جمله دیگر درست نیست.
+'use client'
+
+import { useState } from 'react'
+import {
+  Alert,
+  AlertDescription,
+  AlertIcon,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardHeading,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  KeenIcon,
+  Label,
+  RadioGroup,
+  RadioGroupItem,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Skeleton,
+} from '@atlas/ui'
+import { PAYMENT_METHOD_LABEL, type PaymentMethod } from '@/app/(protected)/purchases/types'
+import { useClosePeriod, usePeriodPreflight, type ClosePeriodPayload } from '../hooks/use-period-detail'
+
+export function ClosePeriodPanel({
+  id,
+  jalaliYear,
+  quarter,
+}: {
+  id: string
+  jalaliYear: number
+  quarter: number
+}) {
+  const preflight = usePeriodPreflight(id, true)
+  const closePeriod = useClosePeriod(id)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [settlement, setSettlement] = useState<'RETAINED' | 'PAID'>('RETAINED')
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CARD_TRANSFER')
+
+  const findings = preflight.data?.data.findings ?? []
+  const ready = preflight.data?.data.ready ?? false
+  const canClose = ready && !preflight.isLoading && !closePeriod.isPending
+
+  async function handleConfirm() {
+    const payload: ClosePeriodPayload =
+      settlement === 'PAID' ? { settlement, paymentMethod } : { settlement }
+    await closePeriod.mutateAsync(payload)
+    setConfirmOpen(false)
+  }
+
+  return (
+    <>
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              بستن دورهٔ {jalaliYear.toLocaleString('fa-IR')} فصل {quarter.toLocaleString('fa-IR')}
+            </DialogTitle>
+          </DialogHeader>
+          <DialogBody className="space-y-4">
+            {/* ق۱۴ — نام فصل + شرایط بازگشایی، هرگز «برگشت‌پذیر نیست» */}
+            <p className="text-sm text-muted-foreground leading-6">
+              پس از بستن، بازگشایی این دوره فقط با نقش مدیر ارشد و با پشتیبان الزامی
+              (بکاپ کامل همهٔ دوره‌ها) امکان دارد.
+            </p>
+
+            <div className="space-y-2">
+              <Label className="text-xs text-muted-foreground">تسویهٔ سود ذی‌نفعان</Label>
+              <RadioGroup
+                value={settlement}
+                onValueChange={(v) => setSettlement(v as 'RETAINED' | 'PAID')}
+                className="gap-2"
+              >
+                <div className="flex items-start gap-2 rounded-md border border-border p-2.5">
+                  <RadioGroupItem value="RETAINED" id="settlement-retained" className="mt-0.5" />
+                  <Label htmlFor="settlement-retained" className="cursor-pointer font-normal flex flex-col gap-0.5">
+                    <span className="text-sm font-medium text-foreground">انباشت (RETAINED)</span>
+                    <span className="text-xs text-muted-foreground">رویهٔ استاندارد — سود در سرمایه می‌ماند</span>
+                  </Label>
+                </div>
+                <div className="flex items-start gap-2 rounded-md border border-border p-2.5">
+                  <RadioGroupItem value="PAID" id="settlement-paid" className="mt-0.5" />
+                  <Label htmlFor="settlement-paid" className="cursor-pointer font-normal flex flex-col gap-0.5">
+                    <span className="text-sm font-medium text-foreground">پرداخت (PAID)</span>
+                    <span className="text-xs text-muted-foreground">
+                      پشتیبانی می‌شود ولی رویهٔ فعلی نیست — سود همین حالا به ذی‌نفعان پرداخت می‌شود
+                    </span>
+                  </Label>
+                </div>
+              </RadioGroup>
+            </div>
+
+            {settlement === 'PAID' && (
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">روش پرداخت</Label>
+                <Select value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[]).map((m) => (
+                      <SelectItem key={m} value={m}>
+                        {PAYMENT_METHOD_LABEL[m]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmOpen(false)} disabled={closePeriod.isPending}>
+              انصراف
+            </Button>
+            <Button variant="primary" onClick={handleConfirm} disabled={closePeriod.isPending}>
+              {closePeriod.isPending ? 'در حال بستن...' : 'بستن دوره'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Card>
+        <CardHeader className="flex-wrap items-center justify-between gap-2.5">
+          <CardHeading>پیش‌بررسی بستن دوره</CardHeading>
+          <Button
+            variant="primary"
+            disabled={!canClose}
+            onClick={() => setConfirmOpen(true)}
+          >
+            <KeenIcon icon="lock" className="size-4" />
+            بستن دوره
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-3 pb-5">
+          {preflight.isLoading ? (
+            <Skeleton className="h-16 w-full rounded-md" />
+          ) : findings.length === 0 ? (
+            <Alert variant="success" appearance="light">
+              <AlertIcon>
+                <KeenIcon icon="check-circle" />
+              </AlertIcon>
+              <AlertTitle>همهٔ پیش‌شرط‌ها برآورده است</AlertTitle>
+              <AlertDescription>این دوره آماده بستن است.</AlertDescription>
+            </Alert>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Badge variant="destructive" appearance="light" size="sm">
+                  {findings.length.toLocaleString('fa-IR')} مورد
+                </Badge>
+                <span className="text-sm text-muted-foreground">
+                  تا رفع همهٔ موارد زیر، بستن دوره غیرفعال است.
+                </span>
+              </div>
+              <ul className="space-y-1.5">
+                {findings.map((finding, idx) => (
+                  <li
+                    key={`${finding.code}-${idx}`}
+                    className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2.5 text-sm text-foreground"
+                  >
+                    <KeenIcon icon="information-2" className="size-4 mt-0.5 text-destructive shrink-0" />
+                    <span>{finding.message}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </>
+  )
+}
