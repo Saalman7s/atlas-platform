@@ -32,7 +32,7 @@ Commit prefix: `feat(bazaar):`. Plain `git commit`; stage owned paths by name on
 |---|---|---|---|---|---|
 | [۰۱](./cards/01.md) | `apps/bazaar/app/(protected)/customers/page.tsx` · `customers/components/**` · `customers/hooks/**` · `customers/demo-data.ts` · `customers/types.ts` · `apps/bazaar/config/menu.ts` (the `/customers` line only) | `impl-metronic` | ۱ | ✅ | `a8f9ec53` + `8fadb306` — 25 customers / 181 invoices, all aggregates derived (seeded PRNG), invariants checked; real `useQuery` with `initialData`; 200 on `/customers` |
 | [۰۲](./cards/02.md) | `apps/bazaar/app/(protected)/customers/[id]/**` | `impl-metronic` | ۲ | ✅ (CRM-M1 audit clean) | `619c0e68` + `12c5087a` + `85c76e98` — page + 3 tabs, running-balance statement, 6 vitest invariants over all 25 customers; unknown id → in-page EmptyState (bazaar has no `notFound()` convention) |
-| [۰۳](./cards/03.md) | — (verification only) | `impl-verify` | ۳ | ⬜ | |
+| [۰۳](./cards/03.md) | — (verification only) | `impl-verify` | ۳ | ✅ PASS (real login with seeded bazaar admin, port 4101) | — list search/filter, list→detail balance match (cu-03 202,250,000), 3 tabs, statement end = header, unknown id → EmptyState, RTL + dark, 0 console errors; only the 2 pre-existing phase-17 tsc errors |
 
 Card ۰۲ reads (never edits) card ۰۱'s `demo-data.ts`, `types.ts` and hooks; if it needs another
 field it adds a hook or a derived helper **inside `[id]/`** and reports it.
