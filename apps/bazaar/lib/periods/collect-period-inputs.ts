@@ -1,0 +1,344 @@
+// فاز ۱۷ گام ۵ — کوئری‌های جمع‌آوری ورودی‌های صورت سود و زیان یک دوره، و پیش‌بررسی
+// (preflight) پیش از بستن.
+//
+// 🔴 این فایل **تنها جای این مخزن** است که وضعیت‌ها (CONFIRMED/DRAFT/CANCELLED) و
+// ستون‌های تاریخ ق۳ پک را می‌داند. کارت ۰۸ (گزارش دوره، app/api/reports/period/route.ts)
+// از همین تابع import می‌کند و کوئری خودش را نمی‌نویسد — وگرنه دو عدد «یکسان» دیر یا
+// زود از هم فاصله می‌گیرند (ق۶ پک: یک تابع محاسبه می‌کند، collectPeriodInputs یک‌جا
+// جمع می‌کند). امضای `collectPeriodInputs(client, organizationId, range)` را کارت ۰۸
+// از قبل commit کرده — این‌جا همان امضا حفظ شده، نه یک امضای جدید.
+//
+// 🔴 ق۱ — عبارت تولید این‌جا Σ ExpenseAllocation.amount روی سفارش‌های تولید CONFIRMED
+// است، هرگز ستون «کل بهای تمام‌شدهٔ» خودِ سفارش تولید (دوباره‌شماری — توضیح کامل در
+// lib/periods/period-pl.ts). 🔴 ق۴ — خریدها Σ (netAmount + allocatedExpense) است،
+// هرگز qty × (بهای واحدِ گردشده‌ی تحویل‌شده).
+//
+// جدول ق۳ (یک کلون‌مدار — StockMove.createdAt — برای هر چیزی که سمت انبار دارد):
+//   revenue            | Invoice−SalesReturn CONFIRMED | هرکدام روی confirmedAt خودش
+//   purchasesValue     | PurchaseInvoiceItem، والد CONFIRMED | PurchaseInvoice.confirmedAt
+//   production term    | ExpenseAllocation، والد ProductionOrder CONFIRMED | .confirmedAt
+//   periodExpenses     | ExpenseDoc، expenseCategory.kind=PERIOD_COST | ExpenseDoc.occurredAt
+//   opening/closing    | InventoryValuationSnapshot (ق۲) | snapshot.asOf
+//
+// Preflight به‌جای confirmedAt از تاریخ **سند** استفاده می‌کند (invoiceDate/producedAt)
+// چون DRAFT هیچ confirmedAt ندارد — و `<= endDate`، نه «داخل دوره» (ق۳).
+import type { Prisma } from '@prisma/bazaar-client'
+import { toJalali } from '@atlas/persian-date'
+import type { JalaliRange } from './jalali-quarter'
+import type { PeriodPLInput } from './period-pl'
+import { validateProfitShares } from '@/lib/capital/share-settings'
+import { computeStockValuation } from '@/lib/inventory/write-valuation-snapshot'
+
+type Tx = Prisma.TransactionClient
+
+export type PreflightFindingCode =
+  | 'DRAFT_PURCHASE_INVOICE'
+  | 'DRAFT_PRODUCTION_ORDER'
+  | 'PRECEDING_PERIOD_OPEN'
+  | 'PRECEDING_PERIOD_MISSING'
+  | 'OPENING_SEED_MISSING'
+  | 'PERIOD_END_SNAPSHOT_MISSING'
+  | 'PRODUCT_COST_LEAK'
+  | 'NO_ACTIVE_STAKEHOLDERS'
+  | 'INVALID_PROFIT_SHARES'
+
+export interface PreflightFinding {
+  code: PreflightFindingCode
+  /** پیام فارسی — همیشه سند/دوره/ذی‌نفع مقصر را نام می‌برد، هرگز فقط یک شمارش. */
+  message: string
+}
+
+/** شش عدد `computePeriodPL` به‌علاوهٔ دو شمارندهٔ ارزش‌گذاری — همان دو فیلدی که کارت ۰۸
+ *  مستقیم از `inputs` (نه از `pl`) می‌خواند، چون `computePeriodPL` چیزی دربارهٔ شمارش
+ *  کالای بدون‌بها یا منفی نمی‌داند (مرز ق۶: آن فرمول خالص است). */
+export interface PeriodInputs extends PeriodPLInput {
+  uncostedProductCount: number
+  negativeQtyProductCount: number
+}
+
+const fa = (n: number) => n.toLocaleString('fa-IR')
+
+// ───────────────────────────── ق۲: زنجیرهٔ موجودی ابتدای دوره ─────────────────────────
+
+interface PrecedingResolution {
+  openingInventoryValue: number
+  finding: PreflightFinding | null
+}
+
+/**
+ * ق۲ — openingInventoryValue:
+ *   • دورهٔ N>1: closingInventoryValue **ذخیره‌شدهٔ** دورهٔ بستهٔ درست‌قبلی (هرگز دوباره
+ *     محاسبه نمی‌شود — BRIEF ت۶). دورهٔ درست‌قبلی = آخرین AccountingPeriod با
+ *     endDate < startDate همین دوره؛ چون جلالی‌کوارترها پیوسته‌اند (کارت ۰۲)،
+ *     endDate آن دقیقاً startDate−۱میلی‌ثانیه است — نبودِ این تطابق یعنی حفره در زنجیره.
+ *   • دورهٔ اول سازمان (هیچ دورهٔ قبلی‌ای در کل تاریخ سازمان نیست): اسنپ‌شات
+ *     OPENING_SEED در startDate، تولیدشده با همان valueStockAt (کارت ۰۴).
+ */
+async function resolveOpeningInventoryValue(
+  tx: Tx,
+  organizationId: string,
+  range: JalaliRange,
+): Promise<PrecedingResolution> {
+  const preceding = await tx.accountingPeriod.findFirst({
+    where: { organizationId, endDate: { lt: range.startDate } },
+    orderBy: { endDate: 'desc' },
+    select: { jalaliYear: true, quarter: true, status: true, endDate: true, closingInventoryValue: true },
+  })
+
+  if (!preceding) {
+    // هیچ دورهٔ قبلی‌ای برای این سازمان نیست — دورهٔ اول.
+    const seed = await tx.inventoryValuationSnapshot.findUnique({
+      where: { organizationId_asOf_basis: { organizationId, asOf: range.startDate, basis: 'OPENING_SEED' } },
+      select: { totalValue: true },
+    })
+    if (!seed) {
+      return {
+        openingInventoryValue: 0,
+        finding: {
+          code: 'OPENING_SEED_MISSING',
+          message: `این اولین دورهٔ مالی این سازمان است و اسنپ‌شات ارزش‌گذاری اولیهٔ موجودی (OPENING_SEED) در تاریخ ${toJalali(range.startDate)} ثبت نشده است — پیش از بستن، آن را از «ارزش‌گذاری موجودی» بسازید`,
+        },
+      }
+    }
+    return { openingInventoryValue: seed.totalValue, finding: null }
+  }
+
+  const expectedPrecedingEndMs = range.startDate.getTime() - 1
+  if (preceding.endDate.getTime() !== expectedPrecedingEndMs) {
+    return {
+      openingInventoryValue: 0,
+      finding: {
+        code: 'PRECEDING_PERIOD_MISSING',
+        message: `دورهٔ مالی درست پیش از این دوره ساخته نشده است — زنجیرهٔ دوره‌ها باید پیوسته باشد (آخرین دورهٔ موجود تا ${toJalali(preceding.endDate)} می‌رسد)`,
+      },
+    }
+  }
+
+  if (preceding.status !== 'CLOSED') {
+    return {
+      openingInventoryValue: 0,
+      finding: {
+        code: 'PRECEDING_PERIOD_OPEN',
+        message: `دورهٔ ${fa(preceding.jalaliYear)} فصل ${fa(preceding.quarter)} — درست پیش از این دوره — هنوز باز است و باید پیش از این دوره بسته شود`,
+      },
+    }
+  }
+
+  return { openingInventoryValue: preceding.closingInventoryValue, finding: null }
+}
+
+// ───────────────────────────── ق۲: ارزش موجودی پایان دوره ─────────────────────────────
+
+interface ClosingResolution {
+  closingInventoryValue: number
+  uncostedProductCount: number
+  negativeQtyProductCount: number
+}
+
+/**
+ * closingInventoryValue — ق۳: از InventoryValuationSnapshot (basis=PERIOD_END، asOf=endDate)،
+ * هرگز دوباره‌محاسبه‌شده برای یک دورهٔ بسته. وقتی چنین اسنپ‌شاتی هنوز نیست (گزارش زندهٔ
+ * کارت ۰۸ روی دورهٔ باز یا یک ماه)، همان valueStockAt را مستقیم روی دفتر StockMove اجرا
+ * می‌کنیم — دقیقاً همان تابعی که هر اسنپ‌شات دیگر هم استفاده می‌کند (ق۶: یک تابع محاسبه
+ * می‌کند؛ computeStockValuation کارت ۰۵ است، این‌جا دوباره تایپ نشده).
+ */
+async function resolveClosingInventoryValue(
+  tx: Tx,
+  organizationId: string,
+  range: JalaliRange,
+): Promise<ClosingResolution> {
+  const frozen = await tx.inventoryValuationSnapshot.findUnique({
+    where: { organizationId_asOf_basis: { organizationId, asOf: range.endDate, basis: 'PERIOD_END' } },
+    select: { totalValue: true, uncostedProductCount: true, negativeQtyProductCount: true },
+  })
+  if (frozen) {
+    return {
+      closingInventoryValue: frozen.totalValue,
+      uncostedProductCount: frozen.uncostedProductCount,
+      negativeQtyProductCount: frozen.negativeQtyProductCount,
+    }
+  }
+
+  const live = await computeStockValuation(tx, organizationId, range.endDate)
+  return {
+    closingInventoryValue: live.totalValue,
+    uncostedProductCount: live.uncostedProductCount,
+    negativeQtyProductCount: live.negativeQtyProductCount,
+  }
+}
+
+// ───────────────────────────── شش عدد computePeriodPL ─────────────────────────────────
+
+/**
+ * شش عدد ورودی `computePeriodPL` را به‌علاوهٔ دو شمارندهٔ ارزش‌گذاری از دیتابیس جمع
+ * می‌کند — تنها تابعی در کل مخزن که برای این کار کوئری می‌زند (کارت ۰۶ و کارت ۰۸ هر دو
+ * همین را صدا می‌زنند، ق۶).
+ */
+export async function collectPeriodInputs(
+  tx: Tx,
+  organizationId: string,
+  range: JalaliRange,
+): Promise<PeriodInputs> {
+  const { startDate, endDate } = range
+
+  const [invoiceAgg, returnAgg, purchaseAgg, productionAgg, expenseAgg, opening, closing] = await Promise.all([
+    tx.invoice.aggregate({
+      where: { organizationId, status: 'CONFIRMED', confirmedAt: { gte: startDate, lte: endDate } },
+      _sum: { customerAmount: true, sponsorAmount: true },
+    }),
+    tx.salesReturn.aggregate({
+      where: { organizationId, status: 'CONFIRMED', confirmedAt: { gte: startDate, lte: endDate } },
+      _sum: { refundCustomer: true, refundSponsor: true },
+    }),
+    tx.purchaseInvoiceItem.aggregate({
+      where: {
+        purchaseInvoice: { organizationId, status: 'CONFIRMED', confirmedAt: { gte: startDate, lte: endDate } },
+      },
+      _sum: { netAmount: true, allocatedExpense: true },
+    }),
+    // ق۱: فقط هزینهٔ تبدیل (ExpenseAllocation)، هرگز کل بهای تمام‌شدهٔ سفارش تولید.
+    tx.expenseAllocation.aggregate({
+      where: {
+        productionOrder: { organizationId, status: 'CONFIRMED', confirmedAt: { gte: startDate, lte: endDate } },
+      },
+      _sum: { amount: true },
+    }),
+    tx.expenseDoc.aggregate({
+      where: { organizationId, occurredAt: { gte: startDate, lte: endDate }, expenseCategory: { kind: 'PERIOD_COST' } },
+      _sum: { amount: true },
+    }),
+    resolveOpeningInventoryValue(tx, organizationId, range),
+    resolveClosingInventoryValue(tx, organizationId, range),
+  ])
+
+  const revenue =
+    (invoiceAgg._sum.customerAmount ?? 0) +
+    (invoiceAgg._sum.sponsorAmount ?? 0) -
+    ((returnAgg._sum.refundCustomer ?? 0) + (returnAgg._sum.refundSponsor ?? 0))
+
+  const purchasesValue = (purchaseAgg._sum.netAmount ?? 0) + (purchaseAgg._sum.allocatedExpense ?? 0)
+  const productionConversionValue = productionAgg._sum.amount ?? 0
+  const periodExpenses = expenseAgg._sum.amount ?? 0
+
+  return {
+    openingInventoryValue: opening.openingInventoryValue,
+    purchasesValue,
+    productionConversionValue,
+    closingInventoryValue: closing.closingInventoryValue,
+    revenue,
+    periodExpenses,
+    uncostedProductCount: closing.uncostedProductCount,
+    negativeQtyProductCount: closing.negativeQtyProductCount,
+  }
+}
+
+// ───────────────────────────── preflight (GET و داخل بستن) ────────────────────────────
+
+export interface PreflightOptions {
+  featureCapital: boolean
+}
+
+/**
+ * همهٔ بررسی‌های §۵-۴ گام ۱ — هر شش همیشه اجرا می‌شوند (بدون short-circuit)، تا بستنی با
+ * چند مشکل همزمان همهٔ آن‌ها را یک‌جا نشان بدهد. فراخوان هم از `GET …/preflight`
+ * (فقط‌خواندنی) و هم از داخل تراکنش بستن صدا زده می‌شود (کارت ۰۶، بند preflight).
+ */
+export async function runPeriodPreflight(
+  tx: Tx,
+  organizationId: string,
+  range: JalaliRange,
+  opts: PreflightOptions,
+): Promise<PreflightFinding[]> {
+  const { endDate, startDate } = range
+  const findings: PreflightFinding[] = []
+
+  const [draftInvoices, draftProductions, precedingResolution, productCostLeaks, periodEndSnapshot] =
+    await Promise.all([
+      // ق۳: تاریخ سند (invoiceDate)، نه confirmedAt — پیش‌نویس اصلاً تأیید نشده.
+      // `<= endDate`، نه «داخل دوره».
+      tx.purchaseInvoice.findMany({
+        where: { organizationId, status: 'DRAFT', invoiceDate: { lte: endDate } },
+        select: { number: true, invoiceDate: true },
+        orderBy: [{ invoiceDate: 'asc' }, { number: 'asc' }],
+      }),
+      tx.productionOrder.findMany({
+        where: { organizationId, status: 'DRAFT', producedAt: { lte: endDate } },
+        select: { id: true, producedAt: true, outputProduct: { select: { name: true } } },
+        orderBy: [{ producedAt: 'asc' }, { id: 'asc' }],
+      }),
+      resolveOpeningInventoryValue(tx, organizationId, range),
+      // ق۱ — نشتی: سند هزینهٔ PRODUCT_COST بدون هیچ ExpenseAllocation (نمی‌شود رخ بدهد
+      // چون app/api/expenses/route.ts رد می‌کند، ولی این‌جا سنجیده می‌شود، نه فرض).
+      tx.expenseDoc.findMany({
+        where: {
+          organizationId,
+          occurredAt: { gte: startDate, lte: endDate },
+          expenseCategory: { kind: 'PRODUCT_COST' },
+          allocations: { none: {} },
+        },
+        select: { id: true, title: true, occurredAt: true },
+      }),
+      // نبودِ اسنپ‌شات PERIOD_END در endDate — روی re-close هم (ق۱۴) دقیقاً همین‌جا بلاک
+      // می‌شود؛ اسنپ‌شات پیشین با بازگشایی حذف شده و باید دوباره از «ثبت ارزش‌گذاری
+      // موجودی» ساخته شود — این تابع آن را خودکار نمی‌سازد.
+      tx.inventoryValuationSnapshot.findUnique({
+        where: { organizationId_asOf_basis: { organizationId, asOf: endDate, basis: 'PERIOD_END' } },
+        select: { id: true },
+      }),
+    ])
+
+  for (const inv of draftInvoices) {
+    findings.push({
+      code: 'DRAFT_PURCHASE_INVOICE',
+      message: `فاکتور خرید پیش‌نویس #${inv.number} با تاریخ ${toJalali(inv.invoiceDate)} باید تأیید یا لغو شود`,
+    })
+  }
+
+  for (const po of draftProductions) {
+    findings.push({
+      code: 'DRAFT_PRODUCTION_ORDER',
+      message: `سفارش تولید پیش‌نویس «${po.outputProduct.name}» با تاریخ تولید ${toJalali(po.producedAt)} باید تأیید یا لغو شود`,
+    })
+  }
+
+  if (precedingResolution.finding) findings.push(precedingResolution.finding)
+
+  if (!periodEndSnapshot) {
+    findings.push({
+      code: 'PERIOD_END_SNAPSHOT_MISSING',
+      message: `اسنپ‌شات ارزش‌گذاری پایان دوره (PERIOD_END) در تاریخ ${toJalali(endDate)} ثبت نشده است — ابتدا آن را از «ارزش‌گذاری موجودی» بسازید`,
+    })
+  }
+
+  for (const doc of productCostLeaks) {
+    findings.push({
+      code: 'PRODUCT_COST_LEAK',
+      message: `سند هزینهٔ «${doc.title}» (${toJalali(doc.occurredAt)}) از نوع هزینهٔ محصول هیچ سرشکنی ندارد و در هیچ سمت صورت سود شمرده نمی‌شود — پیش از بستن اصلاح کنید`,
+    })
+  }
+
+  if (opts.featureCapital) {
+    const activeStakeholders = await tx.stakeholder.findMany({
+      where: { organizationId, isActive: true },
+      select: { kind: true, managementSharePercent: true },
+    })
+    if (activeStakeholders.length === 0) {
+      findings.push({
+        code: 'NO_ACTIVE_STAKEHOLDERS',
+        message:
+          'این سازمان ماژول سرمایه را روشن کرده ولی هیچ ذی‌نفع فعالی ندارد — پیش از بستن دوره، شریک یا سرمایه‌گذار را در «ذی‌نفعان و سرمایه» تعریف یا فعال کنید',
+      })
+    } else {
+      const settings = await tx.profitShareSetting.findUnique({
+        where: { organizationId },
+        select: { capitalSharePercent: true },
+      })
+      const capitalSharePercent = settings?.capitalSharePercent ?? 40
+      const activePartners = activeStakeholders.filter((s) => s.kind === 'PARTNER')
+      const shareError = validateProfitShares(activePartners, capitalSharePercent)
+      if (shareError) findings.push({ code: 'INVALID_PROFIT_SHARES', message: shareError })
+    }
+  }
+
+  return findings
+}
