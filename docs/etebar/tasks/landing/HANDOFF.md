@@ -22,6 +22,14 @@
 - آروان را سعید خودش درست کرد: فقط `@` و `www` به سرور تعاونی، بقیه و ایمیل پاک.
 - deploy کد لندینگ روی سرور تعاونی **فقط با تأیید سعید** (پرامپت اول) — هنوز تأیید نشده؛ production الان کد قدیمی است (`/` ← `/login`).
 
+## به‌روزرسانی پس از ساخت ETB-M2 — کارت ۲ تمام شد
+
+- **کارت ۲ = `95c435f1` · `1f2f4c10`** (فقط `config/landing.ts` و `app/(landing)/**`). **از نو dispatch نکن.** بند ۱ «کار باز» زیر فقط audit است.
+- ترتیب: hero · #shares · #steps (امکانات ادغام) · #about · #achievements · #roadmap · #principles · #faq · CTA · footer. features/stats ← `_archive`. محتوای تعاونی گاز پشت `isGasCoop`.
+- پیش‌نویس باقی: ساعات کاری، بله/روبیکا (رندر نمی‌شوند). اسکرین‌شات‌ها: `/tmp/etebar-landing/card2-*.jpg` — به سعید فرستاده شد.
+- برای کارت ۴ بیفزا: (۱) اولین `<details>` FAQ در HTML سرور `open` است ولی در مرورگر بسته (hydration؟). (۲) مسیر eslint درست `apps/etebar/node_modules/.bin/eslint` است. (۳) کارگر گزارش داد حدود ۲۱:۵۴ نسخه‌ی دیگری از `config/landing.ts`/`icons.ts` موقتاً روی دیسک نشست؛ وضعیت نهایی = کامیت‌های بالا — اگر کارگر تکراری راه انداخته‌ای، متوقفش کن.
+- ETB-M1 کاری ندارد؛ بستنش آزاد است.
+
 ## کار باز، به ترتیب
 
 1. **کارت ۲ (پرکردن محتوا)** — در پس‌زمینه‌ی ETB-M1 dispatch شد (impl-build/opus). اگر کامیت `feat(etebar): fill cooperative landing…` در `git log` هست ⇒ `card-audit` و ردیف PACK؛ اگر نیست و `apps/etebar/app/(landing)` یا `config/landing.ts` کثیف است ⇒ بررسی و ادامه با کارگر؛ اگر هیچ ⇒ دوباره dispatch.
