@@ -10,4 +10,4 @@ dev: container `atlas-etebar-dev` → http://localhost:3002 (LAN: http://192.168
 | 2 | apps/etebar/config/landing.ts · apps/etebar/app/(landing)/** | impl-build (opus) | ✅ (کارگر ETB-M1؛ تست پذیرش از کارگر ETB-M2: tsc/eslint صفر، بی سرریز 375/768/1024/1440) — eslint در `apps/etebar/node_modules/.bin`، نه ریشه | 95c435f1 |
 | 3 | apps/etebar/app/(auth)/login/** · apps/etebar/app/(auth)/register/** (callbackUrl only) | impl-feature | ✅ | 223f6823 · 7a8a3f55 (hardening) |
 | 4 | read-only | impl-verify | ✅ دور ۲ با Playwright: بی سرریز 375/768/1440، console صفر، منو/FAQ/لنگرها، callbackUrl امن و ناامن، واردشده `/`⇒داشبورد. یافته‌ها ⇒ کارت ۵ | — |
-| 5 | faq.tsx · (auth)/login/page.tsx · proxy.ts (redirect login) | impl-feature | 🔄 ETB-M2 | |
+| 5 | faq.tsx · (auth)/login/page.tsx · proxy.ts (redirect login) | impl-feature | ✅ tsc/eslint صفر · `/dashboard/my-shares` ⇒ `/login?callbackUrl=…` · FAQ اول باز (Playwright) | e0736633 |
