@@ -1,6 +1,7 @@
 // سؤالات متداول — با <details>/<summary> بومی، نه آکاردئون کلاینت: صفر جاوااسکریپت، پاسخ‌ها در HTML
 // سرور می‌مانند (قابل ایندکس؛ Radix محتوای بسته را unmount می‌کند)، کیبورد و صفحه‌خوان بی‌کد اضافه
-// کار می‌کنند. `name` مشترک ⇒ در مرورگرهای جدید فقط یکی باز می‌ماند؛ مرورگر قدیمی فقط چندتایی باز می‌کند.
+// کار می‌کنند. بدون `name` مشترک ⇒ هر آیتم مستقل باز/بسته می‌شود و اولین آیتم بعد از hydration باز
+// می‌ماند (`name` مشترک هنگام hydration باعث بسته‌شدن اولین آیتم می‌شد — کارت ۵).
 // متن‌ها پیش‌نویس‌اند تا سعید بدهد (config/landing.ts → faq.draft).
 import { Plus } from 'lucide-react'
 import type { LandingContent } from '@/config/landing'
@@ -22,7 +23,6 @@ export function FaqSection({ faq, draftLabel }: { faq: LandingContent['faq']; dr
           {faq.items.map((item, i) => (
             <details
               key={item.q}
-              name="landing-faq"
               open={i === 0}
               className="group rounded-2xl border border-[var(--lk-line)] bg-[var(--lk-paper)] transition-colors open:border-[var(--lk-blue)]/30 open:bg-[var(--lk-paper-alt)]"
             >

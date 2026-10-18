@@ -27,7 +27,12 @@ function isSafeRedirect(url: string): boolean {
 export default function LoginPage() {
   const router = useRouter()
   const [step, setStep] = useState<Step>('phone')
-  const [callbackUrl, setCallbackUrl] = useState('/dashboard')
+  // Lazy initialiser: read callbackUrl once at mount from window.location — avoids setState-in-effect.
+  const [callbackUrl] = useState(() => {
+    if (typeof window === 'undefined') return '/dashboard'
+    const raw = new URLSearchParams(window.location.search).get('callbackUrl') ?? ''
+    return isSafeRedirect(raw) ? raw : '/dashboard'
+  })
   const [phone, setPhone] = useState('')
   const [showSupplierNote, setShowSupplierNote] = useState(false)
   const [hasPassword, setHasPassword] = useState(false)
@@ -38,12 +43,6 @@ export default function LoginPage() {
   const [resending, setResending] = useState(false)
   const [countdown, setCountdown] = useState(RESEND_SECONDS)
   const submittedRef = useRef(false)
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const raw = params.get('callbackUrl') ?? ''
-    if (isSafeRedirect(raw)) setCallbackUrl(raw)
-  }, [])
 
   useEffect(() => {
     if (step !== 'otp' || countdown <= 0) return
