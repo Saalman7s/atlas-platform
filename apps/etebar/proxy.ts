@@ -15,7 +15,12 @@ export function middleware(req: NextRequest) {
   // صفحهٔ لاگین signOut کند و پیام را نشان دهد — وگرنه redirect حلقه‌ای به داشبورد می‌شود
   const isForcedLogout = pathname.startsWith("/login") && req.nextUrl.searchParams.has("reason")
   if (isAuthPage && isLoggedIn && !isForcedLogout) return NextResponse.redirect(new URL("/dashboard", req.nextUrl))
-  if (isDashboard && !isLoggedIn) return NextResponse.redirect(new URL("/login", req.nextUrl))
+  if (isDashboard && !isLoggedIn) {
+    const callbackUrl = req.nextUrl.pathname + (req.nextUrl.search || '')
+    const loginUrl = new URL("/login", req.nextUrl)
+    loginUrl.searchParams.set('callbackUrl', callbackUrl)
+    return NextResponse.redirect(loginUrl)
+  }
   if (isApiRoute && !isApiAuth && !isApiHealth && !isLoggedIn)
     return new NextResponse(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } })
 
