@@ -145,6 +145,11 @@ model Organization {
   profitShareSetting           ProfitShareSetting?
   inventoryValuationSnapshots  InventoryValuationSnapshot[]
   periodReopenBackups          PeriodReopenBackup[]
+  // فاز ۲۱ — دفتر دارایی ثابت و استهلاک
+  assetGroups        AssetGroup[]
+  fixedAssets        FixedAsset[]
+  depreciationRuns   DepreciationRun[]
+  assetDisposals     AssetDisposal[]
   // فاز ۲۴ گام ۱ — سامانهٔ جامع حسابداری: دفاتر، دورهٔ مالی، سرفصل حساب‌ها و تفصیلی شناور
   bookSets           BookSet[]
   fiscalYears        FiscalYear[]
@@ -205,6 +210,14 @@ model Organization {
   // (تعاونی، لوازم‌التحریر نمونه، آوین) باید یک‌شبه بدون درخت حساب یک ماژول خالی
   // نبینند — فقط سازمانی که کدینگ را واقعاً راه انداخت این را روشن می‌کند.
   featureAccounting Boolean      @default(false)
+
+  // ─── ماژول دارایی ثابت و استهلاک (فاز ۲۱) ────────────────────────────────────
+  // عیناً الگوی featureAccounting بالا: گیت ماژول = این فلگ روی آیتم منو. پیش‌فرض
+  // عمداً false: سه نصب موجود امروز (تعاونی، لوازم‌التحریر نمونه، آوین) یک‌شبه بدون
+  // دفتر دارایی یک ماژول خالی نبینند — فقط سازمانی که واقعاً دارایی ثابت دارد روشنش
+  // می‌کند. docs/bazaar/features/fixed-assets.md بخش ۷.
+  featureFixedAssets Boolean @default(false)
+
   // نسخهٔ کدینگ پیش‌فرض که مولد گام ۲ ازش استفاده می‌کند — عمداً String نه enum
   // (تغییر وسط‌کار سعید، ۱۴۰۵/۰۷/۰۴): یک نسخهٔ چهارم واقعی («تدبیر») همین حالا رسیده و
   // نسخه‌های بعدی هم می‌آیند؛ enum یعنی هر نسخهٔ تازه یک migration بخواهد — همان تلهٔ
@@ -319,6 +332,10 @@ model User {
   // (reopenedById) دست‌نخورده می‌ماند.
   reopenedAccountingPeriods        AccountingPeriod[] @relation("PeriodReopenedBy")
   createdPeriodReopenBackups       PeriodReopenBackup[]
+  // فاز ۲۱ — دفتر دارایی ثابت و استهلاک
+  createdFixedAssets      FixedAsset[]
+  createdDepreciationRuns DepreciationRun[]
+  createdAssetDisposals   AssetDisposal[]
   // فاز ۲۴ گام ۲
   createdJournalEntries   JournalEntry[]
   // فاز ۲۴ گام ۳ — موتور گزارش؛ createdById گزارش nullable است (س۳)، ردیف‌های
@@ -521,6 +538,8 @@ model Supplier {
   // فاز ۱۷
   purchaseInvoices PurchaseInvoice[]
   expenseDocs      ExpenseDoc[]
+  // فاز ۲۱: دارایی ثابتی که از این تأمین‌کننده خریده شده — نقطه‌ای یک‌باره، نه فاکتور خرید (ق۱)
+  fixedAssets      FixedAsset[]
   // فاز ۲۴ گام ۱: حساب تفصیلی مشتری/تأمین‌کننده — بند «مهم» ۱ کارت ۱ (customerId هنوز نیست، فاز ۸)
   subsidiaryAccounts SubsidiaryAccount[]
 
@@ -1077,6 +1096,12 @@ model PaymentOut {
   purchaseInvoice   PurchaseInvoice? @relation(fields: [purchaseInvoiceId], references: [id])
   expenseDocId      String?  // یا بابت یک هزینه
   expenseDoc        ExpenseDoc? @relation(fields: [expenseDocId], references: [id])
+  // فاز ۲۱، ق۲ پک: یا بابت خرید یک دارایی ثابت. برای گزارش نیست — وقتی paidByStakeholderId
+  // هم پر باشد، app/api/payments-out/route.ts از همین پرداخت یک CapitalMove از نوع
+  // CONTRIBUTION می‌سازد؛ بدون این ستون آوردهٔ سرمایه‌گذار برای خرید دارایی ثابت
+  // ثبت‌نشدنی می‌ماند.
+  fixedAssetId      String?
+  fixedAsset        FixedAsset? @relation(fields: [fixedAssetId], references: [id])
   amount            Int
   method            PaymentMethod  // همان enum موجود: CASH / CARD_TRANSFER / CARD_READER
   paidAt            DateTime
@@ -1099,6 +1124,7 @@ model PaymentOut {
   @@index([organizationId, paidAt])
   @@index([purchaseInvoiceId])
   @@index([expenseDocId])
+  @@index([fixedAssetId])
 }
 
 enum ExpenseKind {
@@ -1153,6 +1179,12 @@ model ExpenseCategory {
   // بهای تمام‌شده بی‌صدا غلط می‌شود — همان کلاس باگی که کل این فاز دنبال بستنش است.
   kind           ExpenseKind
   isActive       Boolean @default(true)
+  // فاز ۲۱، ق۵ پک: true فقط برای دستهٔ «استهلاک دارایی ثابت» که اجرای استهلاک
+  // (کارت ۰۵) در اولین اجرا می‌سازد. مسیر PATCH/DELETE این مدل باید تغییر `stage`
+  // یا حذف ردیف‌هایی با isSystem=true را رد کند — وگرنه کسی stage را به PACKAGING
+  // عوض می‌کند، kind می‌شود PRODUCT_COST، و استهلاک بی‌صدا از periodExpenses بیرون
+  // می‌افتد (همان کلاس باگی که کامنت kind بالا دنبال بستنش است).
+  isSystem       Boolean @default(false)
 
   expenseDocs    ExpenseDoc[]
 
@@ -1198,6 +1230,24 @@ model ExpenseDoc {
   sourcePurchaseInvoice   PurchaseInvoice? @relation(fields: [sourcePurchaseInvoiceId], references: [id], onDelete: Cascade)
   sourceProductionOrderId String?
   sourceProductionOrder   ProductionOrder? @relation(fields: [sourceProductionOrderId], references: [id], onDelete: Cascade)
+
+  // ─── فاز ۲۱، ق۵ پک: نشانِ «این سند را سیستم ساخته» ───────────────────────────
+  //
+  // 🔴 پر بودن یکی از این دو یعنی این سند را run استهلاک یا واگذاری دارایی ساخته،
+  // نه کاربر. مسیر PATCH/DELETE این مدل (app/api/expenses/[id]/route.ts) باید
+  // سندهایی با یکی از این دو ستون پر را رد کند — وگرنه یک کاربر سند استهلاک را حذف
+  // می‌کند و periodExpenses بی‌صدا کم می‌شود (بند ۵-۲ سند fixed-assets.md). شمارش
+  // `depreciationExpense` روی AccountingPeriod هم از همین ستون می‌گذرد
+  // (`depreciationRunId: { not: null }`)، نه از نام دسته — یک سند دستی با همین عنوان
+  // نباید جزو پوشش به حساب بیاید (بند ۵-۳).
+  depreciationRunId String? @unique
+  depreciationRun   DepreciationRun? @relation("ExpenseDocDepreciationRunMarker", fields: [depreciationRunId], references: [id])
+  assetDisposalId   String? @unique
+  assetDisposal     AssetDisposal? @relation("ExpenseDocAssetDisposalMarker", fields: [assetDisposalId], references: [id])
+  // طرف دیگر دو رابطهٔ بالا — همان ExpenseDoc که DepreciationRun.expenseDocId/
+  // AssetDisposal.expenseDocId به آن اشاره می‌کند (جهت مخالف، برای ناوبری run/واگذاری ⟶ سند)
+  depreciationRunOutput DepreciationRun? @relation("DepreciationRunExpenseDoc")
+  assetDisposalOutput   AssetDisposal?   @relation("AssetDisposalExpenseDoc")
 
   allocations       ExpenseAllocation[]  // فقط برای PRODUCT_COST
   paymentsOut       PaymentOut[]
@@ -1526,6 +1576,18 @@ model AccountingPeriod {
   periodExpenses        Int @default(0)
   netProfit             Int @default(0)  // می‌تواند منفی باشد
 
+  // فاز ۲۱، بند ۵-۴ سند fixed-assets.md: Σ ExpenseDoc سیستم‌ساختهٔ استهلاک داخل این
+  // دوره. 🔴 این یک کسر اضافه نیست — عددش از قبل داخل periodExpenses است (همان راهی
+  // که اجاره و حقوق هم periodExpenses را رسیده‌اند)؛ فقط تفکیک **نمایشی** است برای
+  // قید روی صفحهٔ بستن. `netProfit − depreciationExpense` حساب‌کردن دوباره‌شماری
+  // است — همان ق۱ فاز ۱۷ از یک زاویهٔ دیگر.
+  depreciationExpense   Int @default(0)
+  // NO_ASSET_REGISTER: سازمان هیچ FixedAsset ندارد (قید صادق، نه هشدار) · COVERED:
+  // هر ماه جلالیِ داخل دوره یک DepreciationRun دارد (قید برداشته می‌شود) · PARTIAL:
+  // ≥۱ دارایی هست ولی ≥۱ ماه اجرا نشده (قید فاز ۱۷ می‌ماند + blocker بستن، کد
+  // DEPRECIATION_MONTHS_MISSING — ق۷ پک).
+  depreciationCoverage  DepreciationCoverage @default(NO_ASSET_REGISTER)
+
   // ق۲ بخش ۳: موجودی بدون بهای شناخته‌شده و موجودی با مقدار منفی برچسب می‌خورند، نه
   // حدس زده می‌شوند — همین دو عدد کنار netProfit روی صفحهٔ بستن منتشر می‌شود.
   uncostedProductCount    Int @default(0)
@@ -1634,6 +1696,181 @@ model PeriodReopenBackup {
 
   @@index([organizationId, createdAt])
   @@index([periodId])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// فاز ۲۱ — دفتر دارایی ثابت و استهلاک
+// spec: docs/bazaar/features/fixed-assets.md — بخش ۳ (مدل داده).
+// تصمیم‌ها: docs/bazaar/tasks/phase-21/PACK.md (ق۱..ق۹)
+//
+// ق۱: دارایی ثابت موجودی نیست — سندی مستقل، نه یک قلم فاکتور خرید. cost هرگز وارد
+// purchasesValue/cogs نمی‌شود و هیچ StockMove نمی‌سازد.
+// ق۶: اینجا هیچ PostingRule و هیچ JournalEntry ساخته نمی‌شود — entriesPostedAt فقط
+// یک پرچم است، عیناً الگوی AccountingPeriod.entriesReissueRequired بالا.
+// 🔴 این بلوک ستون جدیدی به computePeriodPL اضافه نمی‌کند — استهلاک از راه یک
+// ExpenseDoc نوع PERIOD_COST وارد periodExpenses می‌شود (بند ۵-۲ سند).
+// ═══════════════════════════════════════════════════════════════════════════
+
+enum DepreciationMethod {
+  STRAIGHT_LINE
+  DECLINING_BALANCE
+}
+
+enum AssetStatus {
+  ACTIVE
+  DISPOSED
+}
+
+enum AssetDisposalKind {
+  SALE
+  SCRAP
+  LOSS
+}
+
+// NO_ASSET_REGISTER: سازمان هیچ FixedAsset ندارد (قید صادق، نه هشدار) · COVERED: هر
+// ماه جلالیِ داخل دوره یک DepreciationRun دارد (قید برداشته می‌شود) · PARTIAL: ≥۱
+// دارایی هست ولی ≥۱ ماه اجرا نشده (قید فاز ۱۷ می‌ماند، و بستن دوره را بلاک می‌کند —
+// کد DEPRECIATION_MONTHS_MISSING). بند ۵-۴ سند.
+enum DepreciationCoverage {
+  NO_ASSET_REGISTER
+  COVERED
+  PARTIAL
+}
+
+// گروه دارایی، و جای جدول مادهٔ ۱۴۹ (استهلاکات ق.م.م). 🔴 هیچ ردیفی seed نمی‌شود:
+// جدول رسمی استهلاکات در این مخزن موجود نیست و نرخ حدسی از نبودِ نرخ بدتر است —
+// دقیقاً مثل ProfitShareSetting که کارت ۰۱ فاز ۱۷ عمداً seed نکرد. مسیر تنظیمات
+// (کارت ۰۶) اولین بار سر ذخیره می‌سازد.
+model AssetGroup {
+  id             String @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  name           String
+  defaultMethod  DepreciationMethod @default(STRAIGHT_LINE)
+  defaultUsefulLifeYears   Int?
+  defaultAnnualRatePercent Int?
+  taxTableRef    String?  // متن آزاد — ارجاع، نه محاسبه. مثال: «گروه ۱۲ بند ۲ جدول استهلاکات»
+  isActive       Boolean @default(true)
+
+  assets         FixedAsset[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+// کارت دارایی. ق۱: مستقل از فاکتور خرید، cost هرگز وارد بهای تمام‌شده نمی‌شود.
+model FixedAsset {
+  id             String @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  assetGroupId   String?
+  assetGroup     AssetGroup? @relation(fields: [assetGroupId], references: [id])
+  name           String
+  code           String?  // یکتا در سازمان، فقط وقتی پر است (یونیک پایین)
+  supplierId     String?
+  supplier       Supplier? @relation(fields: [supplierId], references: [id])
+  acquiredAt     DateTime
+  cost           Int
+  salvageValue   Int @default(0)
+  method         DepreciationMethod @default(STRAIGHT_LINE)
+  usefulLifeYears     Int?  // برای STRAIGHT_LINE
+  annualRatePercent   Int?  // برای DECLINING_BALANCE
+  // پیش‌فرض = ماه جلالی بعد از ماه اکتساب، قابل‌ویرایش. ماه‌شماری عمداً، نه روزشماری
+  // — روزشمار فقط یک دقت کاغذی می‌دهد و هر ماه یک گرد کردن اضافه (بند ۳-۲).
+  depreciationStartJalaliYear  Int
+  depreciationStartJalaliMonth Int
+  // 🔴 استهلاک انباشتهٔ پیش از ورود دارایی به سیستم. هزینهٔ هیچ دوره‌ای نیست — فقط
+  // ارزش دفتری آغازین را کم می‌کند. دوره‌های بستهٔ قبلی را بازنویسی نمی‌کند، چون
+  // سودشان از قبل تقسیم شده است (بند ۳-۲).
+  priorAccumulatedDepreciation Int @default(0)
+  status         AssetStatus @default(ACTIVE)
+  note           String?
+  createdById    String
+  createdBy      User @relation(fields: [createdById], references: [id])
+  createdAt      DateTime @default(now())
+
+  depreciationEntries DepreciationEntry[]
+  disposal            AssetDisposal?
+  paymentsOut         PaymentOut[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+  @@index([assetGroupId])
+  @@index([supplierId])
+  @@index([organizationId, status])
+}
+
+// اجرای ماهانهٔ استهلاک. یک ماه جلالی واحد اجراست، نه فصل — چون گزارش ماهانه هم
+// لازمش دارد. مرزهای ماه از jalaliMonthRange می‌آید (ق۴ پک) — دوباره ننویسید.
+model DepreciationRun {
+  id             String @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  jalaliYear     Int
+  jalaliMonth    Int
+  periodStart    DateTime
+  periodEnd      DateTime
+  totalAmount    Int
+  // سند هزینهٔ PERIOD_COST ای که این اجرا ساخته — ایدمپوتنسی اجرای خودِ run را
+  // @@unique زیر تضمین می‌کند؛ این ستون یکتا فقط یک run را به دقیقاً یک سند می‌بندد.
+  expenseDocId   String @unique
+  expenseDoc     ExpenseDoc @relation("DepreciationRunExpenseDoc", fields: [expenseDocId], references: [id])
+  // طرف دیگر نشانِ ق۵ روی ExpenseDoc (جهت مخالف — از سند به‌سوی run)
+  markedExpenseDoc ExpenseDoc? @relation("ExpenseDocDepreciationRunMarker")
+  // بدهی فاز ۲۴ (دفتر کل): null یعنی «هنوز سند حسابداری صادر نشده» — فقط پرچم، نه
+  // موتور صدور. عیناً الگوی AccountingPeriod.entriesReissueRequired (ق۶ پک).
+  entriesPostedAt DateTime?
+  createdById    String
+  createdBy      User @relation(fields: [createdById], references: [id])
+  createdAt      DateTime @default(now())
+
+  entries        DepreciationEntry[]
+
+  @@unique([organizationId, jalaliYear, jalaliMonth])
+  @@index([organizationId])
+}
+
+// یک ردیف به‌ازای هر دارایی در هر اجرا — ممیزی‌پذیر، نه فقط جمع run.
+model DepreciationEntry {
+  id       String @id @default(uuid())
+  runId    String
+  run      DepreciationRun @relation(fields: [runId], references: [id])
+  assetId  String
+  asset    FixedAsset @relation(fields: [assetId], references: [id])
+  amount   Int
+  openingBookValue Int
+  closingBookValue Int
+
+  // عمداً organizationId ندارد — از راه runId به سازمان می‌رسد، همان استدلال
+  // ProfitDistribution که از راه periodId به سازمان می‌رسد.
+  @@unique([runId, assetId])
+  @@index([assetId])
+}
+
+// فروش و کنارگذاری. یک دارایی یک بار واگذار می‌شود. بند ۳-۴ و ۶.
+model AssetDisposal {
+  id             String @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  assetId        String @unique
+  asset          FixedAsset @relation(fields: [assetId], references: [id])
+  disposedAt     DateTime
+  kind           AssetDisposalKind
+  proceeds       Int @default(0)
+  bookValueAtDisposal Int
+  // result = proceeds − bookValueAtDisposal. بند ۶: زیان سند هزینهٔ دورهٔ همان ماه
+  // می‌شود (expenseDocId پر)؛ سود فعلاً جایی وارد نمی‌شود (تصمیم عمدی بند ۶).
+  result         Int
+  expenseDocId   String? @unique
+  expenseDoc     ExpenseDoc? @relation("AssetDisposalExpenseDoc", fields: [expenseDocId], references: [id])
+  // طرف دیگر نشانِ ق۵ روی ExpenseDoc (جهت مخالف — از سند به‌سوی واگذاری)
+  markedExpenseDoc ExpenseDoc? @relation("ExpenseDocAssetDisposalMarker")
+  note           String?
+  createdById    String
+  createdBy      User @relation(fields: [createdById], references: [id])
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId])
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
