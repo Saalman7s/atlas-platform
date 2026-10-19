@@ -16,6 +16,8 @@ at the invoice's `confirmedAt`, and writes it back, cascading onto any
 `SalesReturnItem`/`StockMove` that returned that item. Genuinely uncosted items (no inbound
 move, or the inbound move itself cost 0 — e.g. a gift) are **left at 0** and listed.
 
+**Prerequisite:** run only after this branch is deployed — card 18 (`5a51b418`) stops new zero-cost rows, and the phase-17 migrations create the `AccountingPeriod`/snapshot tables the refusal check reads.
+
 ## Steps (set `BAZAAR_DATABASE_URL` and run with `npx tsx --tsconfig apps/bazaar/tsconfig.json
 packages/core/database/prisma/bazaar/scripts/backfill-sale-item-cost.ts`)
 
