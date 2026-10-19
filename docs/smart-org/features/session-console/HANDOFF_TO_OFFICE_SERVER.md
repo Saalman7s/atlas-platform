@@ -25,12 +25,12 @@ in `config.js`): list sessions, tail timeline, read transcript, send message,
 stop session, spawn successor. The panel calls it over a Bearer token; no other
 caller is intended.
 
-**`apps/smart-org`** — a Next.js 16 app on port 3019. Today it binds `*:3019`
-(all interfaces), so it is reachable from `192.168.2.0/24`. The systemd unit
-proposed below uses `SMART_ORG_HOST=192.168.2.11` to keep LAN access alive while
-the nft rule (item 2 below) limits who on LAN can reach it. If the nft rule is not
-yet in place before the service starts, omit `SMART_ORG_HOST` from the unit file —
-the script then defaults to `127.0.0.1` and only the nft-guarded path reaches it.
+**`apps/smart-org`** — a Next.js 16 app on port 3019. It binds `*:3019`
+(all interfaces) by default — Saeed's decision A4 is LAN + WireGuard, so the
+default keeps LAN accessible. The real boundary is the nft rule (item 2 below),
+not the bind address. `SMART_ORG_HOST` lets the systemd unit override the bind
+without a code change; set it to `127.0.0.1` only in environments without the
+nft rule in place.
 
 ## Verified numbers — measured on LXC 103 dev, 1405-07-28
 
@@ -199,7 +199,7 @@ SMART_ORG_OLLAMA_MODELS=qwen3:8b
 SESSION_CONSOLE_URL=http://127.0.0.1:4033
 SESSION_CONSOLE_TOKEN=<same secret as SESSION_CONSOLE_TOKEN above>
 SESSION_CONSOLE_ORIGINS=http://192.168.2.11:3019
-SMART_ORG_HOST=192.168.2.11
+SMART_ORG_HOST=0.0.0.0
 ```
 
 After writing both files:
@@ -275,6 +275,6 @@ kill <PID>               # SIGTERM; node shuts down cleanly
 - Does not add any nft/iptables rule — that is your session's work.
 - Does not edit `/etc/*`, run `ssh`, or touch any file outside this repository.
 - Does not configure WireGuard — that is a separate decision.
-- Does not set `SMART_ORG_HOST` in the currently-running nohup process — the
-  nohup panel was launched without `-H` and today binds `*:3019`; the env var
-  takes effect when the systemd unit starts.
+- Does not set `SMART_ORG_HOST` for the currently-running nohup process — the
+  nohup panel was launched without `-H` and binds `*:3019` (same as the
+  `0.0.0.0` default); the env var takes effect when the systemd unit starts.
