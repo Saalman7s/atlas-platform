@@ -56,9 +56,12 @@ at all? Not measured on production data — scout before deciding.
 4. `PeriodDistributionRow` lacks stakeholder `kind`; card ۱۰ joins it client-side. Close the gap in a later card.
 5. 13f hit its 110-turn cap once; fixture cards are bigger than they look.
 
+## Answered 1405/07/27
+
+- Activity log ⟹ **ق۱۶** in PACK.md: a separate final bazaar phase, every user with own username/password/role.
+  Add that row to `docs/bazaar/ROADMAP.md` (a chore card, or yourself — it is docs) after scouting bazaar's `User`/`Role`.
+
 ## Open questions for ۰۴ (asked 1405/07/27, unanswered)
 
-- General all-users activity log → backlog? (bazaar has none; scouted 1405/07/25; inside step 5 the
-  close/reopen record is `closedById`/`reopenedById` + `PeriodReopenBackup`, listed on `/periods/[id]`.)
 - Push go-ahead for `bazaar/bzr-m16-phase17`.
 - What to do about the `claude-runner` line in `pnpm-lock.yaml`.
