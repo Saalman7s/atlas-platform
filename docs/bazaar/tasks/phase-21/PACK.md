@@ -32,10 +32,10 @@
 | [07](./cards/07.md) | `apps/bazaar/lib/assets/dispose-asset.ts` + `.test.ts` · `apps/bazaar/app/api/assets/[id]/dispose/route.ts` | `impl-build` | ۳ | ✅ | `c18634c0` + `7c833280` |
 | [08](./cards/08.md) | `apps/bazaar/app/api/expenses/[id]/route.ts` · `apps/bazaar/app/api/expense-categories/[id]/route.ts` | `impl-feature` | ۳ | ✅ | `ef5e2bd5` |
 | [09](./cards/09.md) | `apps/bazaar/lib/periods/collect-period-inputs.ts` · `apps/bazaar/lib/periods/close-period.ts` · `apps/bazaar/app/api/reports/period/route.ts` | `impl-build` | ۴ | ✅ | `a701030c` |
-| [10](./cards/10.md) | `apps/bazaar/app/(protected)/assets/page.tsx` · `.../assets/types.ts` · `.../assets/hooks/**` · `.../assets/components/**` | `impl-feature` | ۴ | ⬜ | |
+| [10](./cards/10.md) | `apps/bazaar/app/(protected)/assets/page.tsx` · `.../assets/types.ts` · `.../assets/hooks/**` · `.../assets/components/**` | `impl-feature` | ۴ | ✅ | `b6cf1e26` + fix `d0d1191c` |
 | [11](./cards/11.md) | `apps/bazaar/app/(protected)/assets/[id]/**` | `impl-feature` | ۵ | ⬜ | |
-| [12](./cards/12.md) | `apps/bazaar/app/(protected)/assets/depreciation/**` | `impl-feature` | ۵ | ⬜ | |
-| [13](./cards/13.md) | `apps/bazaar/components/reports/period-pl-breakdown.tsx` · `apps/bazaar/app/(protected)/periods/[id]/components/close-period-panel.tsx` | `impl-build` | ۵ | ⬜ | |
+| [12](./cards/12.md) | `apps/bazaar/app/(protected)/assets/depreciation/**` | `impl-feature` | ۵ | ✅ | `bc6725e3` |
+| [13](./cards/13.md) | `apps/bazaar/components/reports/period-pl-breakdown.tsx` · `apps/bazaar/app/(protected)/periods/[id]/components/close-period-panel.tsx` | `impl-build` | ۵ | ✅ (+3 unowned call sites, justified) | `9ce01370` |
 | [14](./cards/14.md) | `packages/core/database/prisma/bazaar/scripts/phase21-verify-fixture.ts` · `docs/bazaar/tasks/phase-21/VERIFY_ENV.md` · `apps/bazaar/.env.local` (uncommitted) | `impl-build` | ۶ | ⬜ | |
 | [15](./cards/15.md) | — (verification only) | `impl-verify` | ۷ | ⬜ | |
 | [16](./cards/16.md) | — (verification only) | `impl-verify` | ۷ | ⬜ | |
