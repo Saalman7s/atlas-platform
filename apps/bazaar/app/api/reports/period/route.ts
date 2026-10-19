@@ -92,6 +92,9 @@ export async function GET(req: NextRequest) {
           negativeQtyProductCount: period.negativeQtyProductCount,
           // ق۱۰: هیچ فیلد استهلاک — نه برآوردی، نه دستی — در این پاسخ نیست
           depreciationIncluded: false as const,
+          // فاز ۲۱ §۵-۴: دورهٔ بسته، ستون‌های فریزشده — هرگز دوباره‌محاسبه (BRIEF ت۶)
+          depreciationExpense: period.depreciationExpense,
+          depreciationCoverage: period.depreciationCoverage,
           distributions,
           // ق۱۴: این دو فیلد فقط در snapshot هستند — live همیشه ۰/false است
           entriesReissueRequired: period.entriesReissueRequired,
@@ -124,6 +127,10 @@ export async function GET(req: NextRequest) {
         uncostedProductCount: inputs.uncostedProductCount,
         negativeQtyProductCount: inputs.negativeQtyProductCount,
         depreciationIncluded: false as const,
+        // فاز ۲۱ §۵-۴: محاسبهٔ زنده — همان resolvePeriodDepreciation که collectPeriodInputs
+        // برای این دوره صدا زده، هرگز یک کوئری موازی تازه (ق۶ پک)
+        depreciationExpense: inputs.depreciationExpense,
+        depreciationCoverage: inputs.depreciationCoverage,
         // ق۶: live سهم توزیع‌نشده را منتشر نمی‌کند — توزیع فقط پس از بستن قطعی است
         distributions: null,
         // ق۱۴: اگر ردیف AccountingPeriod وجود دارد (OPEN بعد از بازگشایی) مقادیر واقعی را برمی‌گرداند؛ اگر نه ۰/false
@@ -159,6 +166,9 @@ export async function GET(req: NextRequest) {
       uncostedProductCount: inputs.uncostedProductCount,
       negativeQtyProductCount: inputs.negativeQtyProductCount,
       depreciationIncluded: false as const,
+      // فاز ۲۱ §۵-۴: ماهانه هم همان resolver، همان collectPeriodInputs (ق۶ پک)
+      depreciationExpense: inputs.depreciationExpense,
+      depreciationCoverage: inputs.depreciationCoverage,
       // ماهانه هرگز توزیع ندارد و هرگز AccountingPeriod ندارد (BRIEF ت۷)
       distributions: null,
       reopenCount: 0,
