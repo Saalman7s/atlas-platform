@@ -128,3 +128,54 @@
 
 ### باز و اجرانشده (فهرست برای جانشین)
 کارت‌های «به‌زودی» (بند ۱)، شماره‌ی پشتیبانی (۲)، لوگو (۳)، لینک شبکه‌های فوتر (۵)، و پرسش‌های قدیمی VKL-M6/M7 در کارتابل PMO.
+
+### اجرای production — مرحله‌به‌مرحله (کارت VKL-M8-2)
+
+> ⚠️ جای production از `pve1` تغییر کرده — `docs/vakil-yar/deployment/PVE1_DEPLOY.md` (و هر ارجاع
+> قبلی به pve1 در این فایل، از جمله بالا) **کهنه است**. از ۱۴۰۵/۰۷/۲۳ (CORE-M24، تأیید سعید)
+> production روی `server01` / **LXC 101** است، دیتابیس تازه (مسجد داده‌ی خاصی نداشت)، دامنه‌ی
+> نهایی `https://vekalat-khaneh.ir/`. مرجع: `aatilis_ops/اسناد/فنی/سرور دفتر/docs/05-runbook/
+> open-issues.md` مورد ۲۰، و `HANDOFF.md` همان پوشه بند ۳a. **این بخش فقط خودِ atlas-platform را
+> می‌گوید — اجرای واقعی (ssh/docker روی سرور) کار CORE است، نه این سشن.**
+
+جزئیات تأییدشده از open-issues مورد ۲۰: اپ روی `/data/vakil-yar` با `docker-compose.prod.yml`
+(پروفایل `vakil-yar`) + یک `docker-compose.override.yml` محلی که نام کانتینرها را به
+**`vakil-yar-{app,postgres,minio}`** عوض کرده (نه `atlas-vakil-yar-prod` که در گیت است).
+دیپلوی بعدی با `scripts/vakil-yar-deploy.sh [<commit>]` (ایمیج روی LXC 102 ساخته و با
+`docker save | docker load` به ۱۰۱ می‌رود). نام دیتابیس در گیت نیست (در `.env` محلی سرور،
+۶۰۰) — پیش از قدم ۱ از خودِ سرور (`POSTGRES_DB` در `/data/vakil-yar/.env`) خوانده شود، حدس
+زده نشود.
+
+۱. **بکاپ.** `docker exec vakil-yar-postgres pg_dump -U <کاربر> <نام‌دیتابیس> > backup-$(date +%Y%m%d-%H%M).sql`
+   — نام کاربر/دیتابیس از `/data/vakil-yar/.env` (مسیر ثبت‌شده‌ی compose: `/data/vakil-yar`،
+   LXC 101). طبق open-issues مورد ۲۰ (بند «بکاپ») یک `pg_dump` منطقی هنوز روتین نیست — این
+   یکی باید دستی و پیش از هر تغییری گرفته شود.
+2. **فایل باید در ایمیج باشد.** `create-test-users.mjs` کنار `create-platform-admin.mjs` در
+   `packages/core/database/prisma/vakil-yar/` نشسته و وارد همان مرحله‌ی build می‌شود که آن
+   دو فایل را کپی می‌کند (`docker/prod/Dockerfile`: `pnpm --filter=@atlas/database deploy
+   --prod /prisma-runtime` کل پوشه‌ی `prisma/vakil-yar` را برمی‌دارد — بدون تغییر دستی
+   Dockerfile). یعنی **راه درست، build/استقرار دوباره‌ی ایمیج است** (`scripts/vakil-yar-
+   deploy.sh [<commit بعد از این کامیت>]`)، نه `docker cp`. `docker cp` به کانتینر در حال اجرا
+   به‌عنوان میان‌بر یک‌باره کار می‌کند ولی با اولین بازسازی/ری‌استارت کانتینر (`docker compose
+   up -d` دوباره، یا هر دیپلوی بعدی) از بین می‌رود — برای یک اجرای مدیریتی غیرتکراری قابل‌قبول
+   است، برای تکیه‌کردن روی آن در آینده نه.
+3. **dry-run، سپس اجرای واقعی:**
+   ```
+   docker exec -e TEST_USERS_PASSWORD='<رمز قوی تازه>' vakil-yar-app \
+     node prisma/vakil-yar/create-test-users.mjs --dry-run
+   docker exec -e TEST_USERS_PASSWORD='<همان رمز>' vakil-yar-app \
+     node prisma/vakil-yar/create-test-users.mjs
+   ```
+   موبایل‌ها/اسلاگ‌ها/شماره‌پرونده‌ی ثابت در `packages/core/database/prisma/vakil-yar/
+   create-test-users.mjs` (کامنت بالای فایل) و `~/داده/وکالتخانه-یوزرهای-تست.md` فهرست شده‌اند.
+   رمز را همان‌جا یادداشت کن، نه در گزارش/گیت/لاگ.
+4. **بررسی.** سعید/اپراتور با همین موبایل‌ها وارد `https://vekalat-khaneh.ir` می‌شوند و
+   جریان‌های محصول (رزومه، پرونده، چک‌لیست، …) را با چشم خودشان می‌بینند.
+5. **`--remove` بعد از پرزنت:**
+   ```
+   docker exec vakil-yar-app node prisma/vakil-yar/create-test-users.mjs --remove --dry-run
+   docker exec vakil-yar-app node prisma/vakil-yar/create-test-users.mjs --remove
+   ```
+   اسکریپت فقط همان مجموعه‌ی ثابت (۵ کاربر + تنانت تستشان + داده‌ی عملیاتی‌اش) را حذف می‌کند؛
+   هیچ‌چیز بیرون آن مجموعه — از جمله هر ادمین واقعی که تا آن زمان ساخته شده — لمس نمی‌شود
+   (تضمین‌شده با scoping روی شناسه‌های همین تنانت/کاربرها، نه با `deleteMany` سرتاسری).
