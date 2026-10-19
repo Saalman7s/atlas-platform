@@ -1,75 +1,64 @@
-# HANDOFF — bazaar / phase 17, step 5 (BZR-M16 → BZR-M17)
+# HANDOFF — bazaar / phase 17, step 5 (BZR-M17 → BZR-M18)
 
-> Written by manager `BZR-M16` (session `2c4e7b1b`) on 1405/07/25 (2026-10-17) at ~215k context.
-> Predecessor handoff: `BZR-M15`'s, in git at `054e2d9f` (this file's previous version).
-> English by policy; Mr. Erfanian (technician ۰۴) gets his reports in Persian — start every Persian line
-> with a Persian word, keep commands/paths in separate code blocks.
+> Written by manager `BZR-M17` on 1405/07/27 (2026-10-19) at ~210k context (hook warning).
+> Predecessor handoff: `BZR-M16`'s, in git at `4e97c59c` (this file's previous version).
+> English by policy; Mr. Erfanian (technician ۰۴) gets reports in Persian — start every Persian line with a
+> Persian word, commands/paths in separate code blocks, call him «آقای عرفانیان».
 
 ## Where you work
 
-- Worktree **`/home/tech01/projects/atlas-platform/.claude/worktrees/bzr-m16`**, branch **`bazaar/bzr-m16-phase17`**
-  (branched from local `main` because the phase-17 pack existed only there; local `main` is 14 commits
-  behind `shared/main` — integrating that is Saeed's, not yours). Keep working on this branch.
-- The unix user was renamed `tech04` → `tech01` on 1405/07/23; `/home/tech04` is a symlink. Git identity
-  is `Hadi Erfanian (tech01)`; plain `git commit`.
-- **Nothing is pushed.** Mr. Erfanian has not given a push go-ahead yet. When he does: push the branch to
-  `fork`, open a PR to `atlas-programming/atlas-platform` `main` (`~/.claude/CLAUDE.md` «گیت»).
-- `pnpm install` re-adds `services/claude-runner: {}` to `pnpm-lock.yaml` — not ours, never commit it;
-  Mr. Erfanian asked to be asked about it later. Put that line in every worker prompt.
-- Dev Postgres: rootless docker, `atlas-postgres-dev` on `localhost:15432` (`atlas-dc up -d db`), no host
-  `psql` (use `docker exec`). Schema cards proved migrations on a throw-away `bzr_m16_cardNN_scratch` DB
-  (deploy all + `migrate diff` empty + drop) — keep doing that.
-- **The CRM demo shell is no longer this manager's.** It moved to `CRM-M1` (session `310c1dd3`, worktree
-  `.claude/worktrees/crm-demo`, branch `bazaar/crm-demo`) on 1405/07/25 at ۰۴'s request. Do not touch
-  `docs/bazaar/tasks/crm-demo/**` or `app/(protected)/customers/**`.
+- Worktree **`/home/tech01/projects/atlas-platform/.claude/worktrees/bzr-m16`**, branch **`bazaar/bzr-m16-phase17`**.
+  `EnterWorktree` with `path:` that directory first. Plain `git commit`, identity `Hadi Erfanian (tech01)`.
+- **Nothing is pushed.** Push go-ahead not given yet (asked again 1405/07/27). When given: push to `fork`, PR to
+  `atlas-programming/atlas-platform` `main` (`~/.claude/CLAUDE.md` «گیت»).
+- Never commit `pnpm-lock.yaml` (`services/claude-runner: {}` line). Put that in every worker prompt.
+- CRM demo is `CRM-M1`'s — do not touch `docs/bazaar/tasks/crm-demo/**` or `app/(protected)/customers/**`.
+- The harness refuses compound shell commands containing `git` + complex constructs in a worktree session: run
+  `git add` / `git commit` as separate plain commands; do multi-line edits via a python file in `$CLAUDE_JOB_DIR/tmp`.
 
-## Cards
+## Cards — status lives in `PACK.md`'s ownership table
 
-Status lives in [`PACK.md`](./PACK.md)'s ownership table; summary:
-
-| wave | cards | state |
-|---|---|---|
-| ۱ · ۲ · ۲ʹ · ۳ | ۰۱ ۰۲ ۰۳ ۰۴ · ۱۴ · ۰۵ ۰۶ ۰۷ ۰۸ | ✅ all committed and audited |
-| new | **14b** — turn findings 3 & 4 of `reopen-preconditions.ts` into warnings (ق۱۵) | ⬜ **not yet written as a card** |
-| ۴ | ۰۹ · ۱۱ · ۱۵ | ⬜ — ۱۵ waits for 14b |
-| ۵ | ۱۰ · ۱۲ | ⬜ — ۱۰ needs the ق۱۵ amendment (warnings + acknowledgement, not a disabled button) |
-| ۶ | ۱۳ | ⬜ — **no longer blocked**: docker + DB exist now. Update its header before dispatch |
-
-## Decisions this session (all recorded in PACK.md — read them there)
-
-- **ق۱۴** — a closed period CAN be reopened (۰۴). Architect's design + measured background: `Q14-IMPACT.md`,
-  `cards/14.md`, `cards/15.md`. Closing/opening entries don't exist yet (phase 24 step 8) → carried as
-  `AccountingPeriod.entriesReissueRequired`.
-- **ق۱۵** — ۰۴'s four answers: SUPER_ADMIN suffices; PAID distributions and later closed periods are
-  **warnings, not refusals**; no time limit; every user action must be reviewable in an activity history.
+| state | cards |
+|---|---|
+| ✅ audited | ۰۱–۱۲ · ۱۴ · 14b · ۱۵ · 13f (fixture) · ۱۶ (OPENING_SEED instant) |
+| ⬜ next | **13f-fix** (see below) → **۱۷** (snapshot UI on close page, card written) → **۱۳ run A** rerun → **۱۳ run B** (screens) |
+| then | retro (`/impl-retro`), ledger close, push when ۰۴ says so |
 
 ## Do this first
 
-1. Claim your code: `./scripts/ops/ledger.sh claim --app bazaar --title "مدیر — bazaar / فاز ۱۷ (BZR-M17)"`.
-2. Send `impl-scout`: does bazaar have a user-activity / audit-log model and writer? (ق۱۵ point 3.)
-3. Write `cards/14b.md` (and amend `cards/15.md`, `cards/10.md` per ق۱۵), then dispatch 14b alone.
-4. Wave ۴: ۰۹ · ۱۱ · ۱۵ in parallel. Before wave ۵, `ls apps/bazaar/app/(protected)/reports/` (card ۱۲'s
-   path vs phase 9's dashboard — BZR-M15's open note).
+1. `./scripts/ops/ledger.sh claim --app bazaar --title "مدیر — bazaar / فاز ۱۷ (BZR-M18)"`.
+2. **Fixture fix (new small card, `impl-build`, owns `packages/core/database/prisma/bazaar/scripts/phase17-verify-fixture.ts`
+   + `VERIFY_ENV.md`):** the fixture hardcodes `purchaseUnitCost: 0` on every `InvoiceItem`/`SalesReturnItem`
+   (`phase17-verify-fixture.ts:642,829,887`), so the RETURN `StockMove` (unitCost 0) is the latest inbound move and
+   zeroes the PERIOD_END valuation (diagnosed by card ۱۶). Snapshot the product's real cost like the POS does.
+   The fixture DB `bazaar_phase17_verify` already holds an OPEN ۱۴۰۵ ف۱ period and two stray snapshots from run A
+   (an `OPENING_SEED` at the wrong instant, a `PERIOD_END` with value 0) — the card should **drop and recreate the
+   DB** (migrate deploy + script) so card ۱۳ starts clean. App runs on :4105 (`next dev -p 4105` in `apps/bazaar`;
+   `PORT=` is ignored); restart it after the DB is recreated.
+3. Card ۱۷ can go in parallel with the fixture fix (disjoint paths). Then card ۱۳ run A, then run B — prompts: see
+   how run A was dispatched (card ۱۳ header `dispatch:` line). Run A's first pass: ✅ rows ۱ ۲ ۳ ۱۶ ۲۰; login is
+   provider `password`, field `identifier` (not `email`) — tell the verifier.
+
+## Open question to raise (architect or ۰۴, not urgent)
+
+`valueStockAt` (`lib/inventory/valuation.ts`) costs stock by the **latest inbound move with non-null `unitCost`**,
+and a real POS `RETURN` writes `unitCost = InvoiceItem.purchaseUnitCost`. If a product's sale snapshot cost was 0
+(e.g. the 210 uncosted phase-0 imports), one return zeroes that product's valuation. Is a `RETURN` a costing move
+at all? Not measured on production data — scout before deciding.
 
 ## Traps found this session
 
-1. 🔴 **API session limits kill workers mid-card** (three times on 1405/07/23–25). The worker's partial files
-   stay on disk, uncommitted. Resume the *same* agent with `SendMessage` after the reset — it keeps its
-   context — and check `git status` for orphans before any redispatch.
-2. `card-audit.sh` reports a file under a `dir/**` owned glob as OUTSIDE the card's paths (card ۰۱'s
-   migration). False positive — glob matching bug; fix it in `scripts/ops/` at the retro.
-3. `vitest run lib` (whole app): **5 files fail that no phase-17 card touched** — `lib/accounting/account-code`,
-   `default-coding` (`@atlas/persian-text` entry not resolvable — unbuilt package?), and three DB-concurrency
-   tests (`inventory/apply-stock-move`, `sponsor/apply-split`, `sponsor/member-whitelist`; PrismaClientKnownRequestError,
-   they want a migrated DB). Not measured whether they fail on `main` too — send a scout before blaming anyone.
-4. `vendor/metronic/` does not exist on this station (`.gitignore:107`). UI cards (۰۹ ۱۰ ۱۱ ۱۲) must copy from
-   bazaar's own Metronic-derived pages; tell every UI worker.
-5. `pnpm --filter … exec` can stall on an interactive deps-status prompt without a TTY → prefix `CI=true`.
-6. Prisma 7.8: `migrate diff` uses `--from-config-datasource --to-schema`, not `--from-url`.
-7. `session-report.sh --self` finds no history for a worktree cwd — context could not be self-measured;
-   the hook warning was the only gauge.
+1. `card-audit.sh` flags files under `dir/**` and `[id]/**` globs as OUTSIDE (6 false positives this session) —
+   fix it at the retro (BZR-M16's trap 2, still open).
+2. API session limits killed card ۱۶ mid-survey; resumed with `SendMessage` after reset, nothing lost. Check
+   `git status` before any redispatch.
+3. Workers sometimes claim a primitive doesn't exist (`Input` in `@atlas/ui` — it does). One grep before accepting.
+4. `PeriodDistributionRow` lacks stakeholder `kind`; card ۱۰ joins it client-side. Close the gap in a later card.
+5. 13f hit its 110-turn cap once; fixture cards are bigger than they look.
 
-## Open questions for ۰۴
+## Open questions for ۰۴ (asked 1405/07/27, unanswered)
 
-- The Q3 he deferred ("ask later") — read as the `pnpm-lock.yaml` / `claude-runner` line. Ask again later.
+- General all-users activity log → backlog? (bazaar has none; scouted 1405/07/25; inside step 5 the
+  close/reopen record is `closedById`/`reopenedById` + `PeriodReopenBackup`, listed on `/periods/[id]`.)
 - Push go-ahead for `bazaar/bzr-m16-phase17`.
+- What to do about the `claude-runner` line in `pnpm-lock.yaml`.
