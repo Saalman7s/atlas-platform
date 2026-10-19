@@ -113,7 +113,8 @@ export async function GET(req: NextRequest) {
         quarter,
         month: null,
         openingInventoryValue: pl.openingInventoryValue,
-        purchasesValue: pl.purchasesValue,
+        // ق۱: مانند close-period.ts:110 خریدها + هزینهٔ تبدیل تولید (نه totalCost که double-count می‌شود)
+        purchasesValue: inputs.purchasesValue + inputs.productionConversionValue,
         closingInventoryValue: pl.closingInventoryValue,
         cogs: pl.cogs,
         revenue: pl.revenue,
@@ -125,8 +126,9 @@ export async function GET(req: NextRequest) {
         depreciationIncluded: false as const,
         // ق۶: live سهم توزیع‌نشده را منتشر نمی‌کند — توزیع فقط پس از بستن قطعی است
         distributions: null,
-        // ق۱۴: live هیچ سابقهٔ بازگشایی ندارد
-        reopenCount: 0,
+        // ق۱۴: اگر ردیف AccountingPeriod وجود دارد (OPEN بعد از بازگشایی) مقادیر واقعی را برمی‌گرداند؛ اگر نه ۰/false
+        reopenCount: period?.reopenCount ?? 0,
+        entriesReissueRequired: period?.entriesReissueRequired ?? false,
       },
     })
   }
@@ -157,9 +159,10 @@ export async function GET(req: NextRequest) {
       uncostedProductCount: inputs.uncostedProductCount,
       negativeQtyProductCount: inputs.negativeQtyProductCount,
       depreciationIncluded: false as const,
-      // ماهانه هرگز توزیع ندارد
+      // ماهانه هرگز توزیع ندارد و هرگز AccountingPeriod ندارد (BRIEF ت۷)
       distributions: null,
       reopenCount: 0,
+      entriesReissueRequired: false,
     },
   })
 }
