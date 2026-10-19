@@ -12,6 +12,7 @@ import { apiFetch, jsonBody } from '@/lib/api-fetch'
 import type { PeriodPLReportResponse, PeriodRow } from '../../types'
 import type { PreflightFinding } from '@/lib/periods/collect-period-inputs'
 import type { ReopenFinding } from '@/lib/periods/reopen-preconditions'
+import type { ValuationBasis } from '@/lib/inventory/valuation-as-of'
 
 const ROOT_KEY = 'bazaar-periods'
 const DETAIL_KEY = 'bazaar-period-detail'
@@ -55,6 +56,58 @@ export function usePeriodPreflight(id: string, enabled: boolean) {
     // وضعیت پیش‌شرط می‌تواند با یک سند که در تب دیگر تأیید شد عوض شود — بدون این،
     // دکمهٔ غیرفعال‌شده روی داده‌ای قدیمی می‌ماند و کاربر گمان می‌کند قفل شده.
     refetchOnWindowFocus: true,
+  })
+}
+
+// ── اسنپ‌شات ارزش‌گذاری موجودی (کارت ۰۵ — GET/POST /api/inventory/valuation) ────────
+// کارت ۱۷: دکمهٔ «محاسبهٔ ارزش موجودی» روی یافته‌های OPENING_SEED_MISSING و
+// PERIOD_END_SNAPSHOT_MISSING این مسیر مشترک را صدا می‌زند؛ تاریخ و basis را خودِ
+// close-period-panel از period.startDate/endDate می‌سازد، نه این‌جا.
+
+export interface ValuationPreviewLine {
+  productId: string
+  qty: number
+  unitCost: number | null
+  value: number
+}
+
+export interface ValuationPreviewResponse {
+  success: true
+  data: {
+    asOf: string
+    totalValue: number
+    uncostedProductCount: number
+    negativeQtyProductCount: number
+    lines: ValuationPreviewLine[]
+  }
+}
+
+export function useValuationPreview(dateOnly: string | undefined, basis: ValuationBasis, enabled: boolean) {
+  return useQuery({
+    queryKey: [DETAIL_KEY, 'valuation-preview', dateOnly, basis],
+    queryFn: () =>
+      apiFetch<ValuationPreviewResponse>(`/api/inventory/valuation?asOf=${dateOnly}&basis=${basis}`),
+    enabled: enabled && Boolean(dateOnly),
+  })
+}
+
+export interface CreateValuationSnapshotPayload {
+  asOf: string
+  basis: ValuationBasis
+}
+
+export function useCreateValuationSnapshot(id: string) {
+  const invalidate = useInvalidatePeriodDetail(id)
+  return useMutation({
+    mutationFn: (payload: CreateValuationSnapshotPayload) =>
+      apiFetch<{ success: true; data: unknown }>('/api/inventory/valuation', jsonBody('POST', payload)),
+    onSuccess: () => {
+      // پیش‌بررسی (preflight) و گزارش سود دوره هر دو به این اسنپ‌شات وابسته‌اند —
+      // invalidate زیرمجموعهٔ [DETAIL_KEY, id] هر دو را پاک می‌کند (بدون exact).
+      invalidate()
+      toast.success('اسنپ‌شات ارزش موجودی ثبت شد')
+    },
+    onError: (err: Error) => toast.error(err.message),
   })
 }
 

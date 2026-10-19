@@ -92,7 +92,13 @@ export function PeriodDetail({ id }: { id: string }) {
       )}
 
       {period.status === 'OPEN' && (
-        <ClosePeriodPanel id={id} jalaliYear={period.jalaliYear} quarter={period.quarter} />
+        <ClosePeriodPanel
+          id={id}
+          jalaliYear={period.jalaliYear}
+          quarter={period.quarter}
+          startDate={period.startDate}
+          endDate={period.endDate}
+        />
       )}
 
       {reportQuery.isLoading && !report ? (
