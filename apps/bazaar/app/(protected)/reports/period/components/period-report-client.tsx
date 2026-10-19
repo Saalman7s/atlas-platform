@@ -206,8 +206,15 @@ export function PeriodReportClient() {
               )}
 
               {/* ق۱۰: period-pl-breakdown را رندر می‌کنیم — کپشن استهلاک و badge computed
-                   درونِ آن کامپوننت است؛ این‌جا کپی نمی‌شود. */}
-              <PeriodPlBreakdown data={report} />
+                   درونِ آن کامپوننت است؛ این‌جا کپی نمی‌شود.
+                   فاز ۲۱ کارت ۱۳: این صفحه شناسهٔ دوره ندارد (گزارش عمومی سال/فصل/ماه،
+                   نه یک AccountingPeriod مشخص) پس preflight صدا نمی‌شود — `coverage`
+                   فقط از همان دو فیلدی ساخته می‌شود که کارت ۰۹ در همین پاسخ منتشر کرده؛
+                   فهرست ماه‌های جامانده (missingMonthsMessage) این‌جا در دسترس نیست. */}
+              <PeriodPlBreakdown
+                data={report}
+                coverage={{ status: report.depreciationCoverage, depreciationExpense: report.depreciationExpense }}
+              />
 
               {/* distributions: null برای live — هیچ‌چیز رندر نمی‌شود (کارت ۱۲ spec).
                    حتی برای snapshot هم توزیع‌نشده منتشر نمی‌شود — فقط عملیات توزیع صفحهٔ مربوط. */}

@@ -11,8 +11,14 @@
 // کارت ۱۷: دو یافتهٔ OPENING_SEED_MISSING و PERIOD_END_SNAPSHOT_MISSING کنار خودشان
 // دکمهٔ «محاسبهٔ ارزش موجودی» دارند که ValuationSnapshotSheet را با تاریخ/basis ثابت
 // (از خودِ یافته، نه از ورودی کاربر) باز می‌کند.
+//
+// فاز ۲۱ کارت ۱۳ (fixed-assets.md §۵-۴، PACK ق۷): یافتهٔ DEPRECIATION_MONTHS_MISSING
+// هم به همین فهرست اضافه شده — بلاکر است (بستن غیرفعال می‌ماند، بدون تغییر در این فایل؛
+// preflight سرور/کارت ۰۹ همین حالا این را در findings می‌گذارد)، فقط کنارش لینک
+// «اجرای استهلاک ماه‌های جامانده» به /assets/depreciation اضافه شده تا بن‌بست نشود.
 'use client'
 
+import Link from 'next/link'
 import { useState } from 'react'
 import {
   Alert,
@@ -52,6 +58,12 @@ import { ValuationSnapshotSheet } from './valuation-snapshot-sheet'
 const VALUATION_FINDING_TARGET: Partial<Record<string, { basis: ValuationBasis; useEndDate: boolean }>> = {
   OPENING_SEED_MISSING: { basis: 'OPENING_SEED', useEndDate: false },
   PERIOD_END_SNAPSHOT_MISSING: { basis: 'PERIOD_END', useEndDate: true },
+}
+
+/** فاز ۲۱ ق۷ — یافتهٔ کدها ⟹ لینک رفع. فقط DEPRECIATION_MONTHS_MISSING دارد؛
+ *  Partial<Record<...>> همان الگوی VALUATION_FINDING_TARGET بالا. */
+const FINDING_FIX_LINK: Partial<Record<string, { href: string; label: string }>> = {
+  DEPRECIATION_MONTHS_MISSING: { href: '/assets/depreciation', label: 'اجرای استهلاک ماه‌های جامانده' },
 }
 
 export function ClosePeriodPanel({
@@ -192,6 +204,7 @@ export function ClosePeriodPanel({
               <ul className="space-y-1.5">
                 {findings.map((finding, idx) => {
                   const valuationTargetSpec = VALUATION_FINDING_TARGET[finding.code]
+                  const fixLink = FINDING_FIX_LINK[finding.code]
                   return (
                     <li
                       key={`${finding.code}-${idx}`}
@@ -212,6 +225,13 @@ export function ClosePeriodPanel({
                           }
                         >
                           محاسبهٔ ارزش موجودی
+                        </Button>
+                      )}
+                      {/* فاز ۲۱ ق۷ — بلاکر DEPRECIATION_MONTHS_MISSING بدون راه فرار یک
+                          بن‌بست است؛ این لینک همان‌جا به صفحهٔ اجرای استهلاک می‌برد. */}
+                      {fixLink && (
+                        <Button variant="outline" size="sm" className="shrink-0" asChild>
+                          <Link href={fixLink.href}>{fixLink.label}</Link>
                         </Button>
                       )}
                     </li>
