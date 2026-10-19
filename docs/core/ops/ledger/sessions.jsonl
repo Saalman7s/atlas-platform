@@ -47,3 +47,4 @@
 {"date": "2026-10-17", "code": "BZR-M17", "app": "bazaar", "title": "مدیر — bazaar / فاز ۱۷ (BZR-M17)", "status": "open", "claimed_at": "2026-10-17T08:45:40+00:00"}
 {"date": "2026-10-19", "code": "BZR-M17", "app": "bazaar", "title": "مدیر — bazaar / فاز ۱۷ (BZR-M17)", "status": "closed", "closed_at": "2026-10-19T05:12:50+00:00", "cards": "14b,09,11,12,15,10,13f,16", "commits": ["a947e9a7", "1349062e", "b971456b", "611a6663", "8c25271c", "6afb2fbd", "6fa5b8f1", "fd78bc00", "18d99bd4", "5ad3967e", "6fb40076"], "note": "ق۱۵ warnings in reopen; card 13 run A found first-close defect (fixed by 16); handoff at ~210k"}
 {"date": "2026-10-19", "code": "BZR-M17", "app": "bazaar", "status": "closed", "closed_at": "2026-10-19T05:12:51+00:00", "note": "handoff to BZR-M18"}
+{"date": "2026-10-19", "code": "BZR-M18", "app": "bazaar", "title": "مدیر — bazaar / فاز ۱۷ (BZR-M18)", "status": "open", "claimed_at": "2026-10-19T06:19:21+00:00"}
