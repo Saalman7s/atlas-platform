@@ -182,6 +182,17 @@ These must become warnings** — a new small card (`14b`, `impl-build`, owns onl
 `apps/bazaar/lib/periods/reopen-preconditions.ts` + its test) before card ۱۵ is dispatched; card ۱۵ and
 card ۱۰'s reopen dialog must show the warnings and require an explicit acknowledgement, not disable the button.
 
+### ق۱۶ — the user-activity history is its own phase, at the end (technician ۰۴, 1405/07/27)
+
+Mr. Erfanian, verbatim:
+
+> دفتر سابقه فعالیت کاربران یک نرم افزار حسابداری بسیار مهم است و احتمالا  باید در انتها  به عنوان یک فاز مجزا به پروژه بازار اضافه گردد؛ هر کاربر باید سطح دسترسی و نام کاربری و رمز عبور مختص به خود داشته باشد
+
+Consequences: **not built in phase 17.** Inside step 5 the close/reopen record stays `closedById`/`reopenedById` +
+`PeriodReopenBackup` (ق۱۵). A separate, final bazaar phase gets a ROADMAP row: an all-users activity log, with every
+user holding their own account (username, password, role) — so every logged action names one real person, never a
+shared login. Measure what bazaar's `User`/`Role` model already gives (scout) before that phase is packed.
+
 ### ق۸ — how `PAID` settlement is recorded, so capital balance stays `Σ amount`
 
 `PaymentOut` + **two** `CapitalMove` rows, both at `endDate`: `PROFIT_RETAINED` `+share` (the distribution being credited) and `PROFIT_PAID` `−share` (it leaving again). Net effect on capital zero, which is exactly what the enum comment means by "does not reduce capital". One code path for both settlements — `RETAINED` is the first row alone — and the invariant `capitalBalance = Σ CapitalMove.amount` (relied on by `app/api/stakeholders/route.ts`'s `groupBy`) stays literally true. No zero-amount rows, no `WITHDRAWAL` (that means the owner took money out of capital, a different event). `RETAINED` is the standing procedure (`BRIEF ت۹`); `PAID` is supported and not the current practice.
