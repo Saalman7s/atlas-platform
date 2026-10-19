@@ -13,7 +13,7 @@ export interface MenuItem {
    * فروشگاهی که طرح شرکت پشتیبان ندارد نباید «شرکای پشتیبان» و «تسویه با پشتیبان» را
    * در منو ببیند — منوی پر از گزینه‌های بی‌ربط، اپراتور را کند و گیج می‌کند.
    */
-  feature?: 'sponsor' | 'exhibition' | 'capital' | 'accounting'
+  feature?: 'sponsor' | 'exhibition' | 'capital' | 'accounting' | 'fixedAssets'
   /**
    * فاز ۱۵: آیتم‌های `primary` همیشه در نوار بالا دیده می‌شوند، بقیه زیر منوی «بیشتر».
    * دلیل: فهرست صفحه‌ها به ۱۸ تا رسیده و روی نمایشگر یک صندوق (۱۳۶۶ پیکسل) نوار افقی
@@ -133,7 +133,8 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'سود دوره', path: '/reports/period', icon: 'chart-simple-2', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'گزارش‌ها' },
 
   // ── دارایی و پرسنل — فاز ۲۴ ──────────────────────────────────────────
-  { title: 'دارایی ثابت و استهلاک', path: '/assets', icon: 'archive-tick', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'دارایی و پرسنل', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'دارایی ثابت و استهلاک', path: '/assets', icon: 'archive-tick', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'دارایی و پرسنل', feature: 'fixedAssets' },
+  { title: 'اجرای استهلاک', path: '/assets/depreciation', icon: 'calendar-tick', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'دارایی و پرسنل', feature: 'fixedAssets' },
   { title: 'حقوق و دستمزد', path: '/payroll', icon: 'wallet', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'دارایی و پرسنل', comingSoon: true, expectedSprint: '۲۴' },
 
   // ── یکپارچه‌سازی — فاز ۲۴ ────────────────────────────────────────────
