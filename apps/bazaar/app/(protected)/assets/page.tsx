@@ -1,11 +1,13 @@
-// فاز ۲۴ (docs/bazaar/features/accounting-suite.md بخش ۲-۷) — دارایی ثابت و استهلاک.
+// Source: apps/bazaar/app/(protected)/periods/page.tsx (shell) — گارد سمت سرور
+// فاز ۲۱ — دفتر دارایی ثابت.
 import { redirect } from 'next/navigation'
 import { getServerSession } from 'next-auth/next'
 import { authOptions } from '@/lib/auth'
-import { PageShell, ComingSoon } from '@atlas/ui'
-import { AssetsTable } from './components/assets-table'
+import { Container } from '@atlas/ui'
+import { AssetsToolbar } from './components/assets-toolbar'
+import { AssetList } from './components/asset-list'
 
-export const metadata = { title: 'دارایی ثابت | بازار' }
+export const metadata = { title: 'دفتر دارایی ثابت | بازار' }
 
 export default async function AssetsPage() {
   const session = await getServerSession(authOptions)
@@ -13,21 +15,9 @@ export default async function AssetsPage() {
   if (!session || (role !== 'ADMIN' && role !== 'SUPER_ADMIN')) redirect('/pos')
 
   return (
-    <PageShell title="دارایی ثابت و استهلاک" description="کارت دارایی، استهلاک خط مستقیم و نزولی، فروش و کنارگذاری" comingSoon expectedSprint="۲۴">
-      <ComingSoon
-        variant="overlay"
-        title="دارایی ثابت"
-        expectedSprint="۲۴"
-        icon="archive-tick"
-        description="کارت دارایی به‌همراه استهلاک خط مستقیم و نزولی طبق جدول سازمان امور مالیاتی، با سند استهلاک ماهانه/سالانهٔ خودکار."
-        bullets={[
-          'کارت دارایی و گروه‌بندی دارایی‌های ثابت',
-          'استهلاک خط مستقیم و نزولی طبق جدول سازمان امور مالیاتی',
-          'سند استهلاک ماهانه/سالانه، فروش و کنارگذاری دارایی',
-        ]}
-      >
-        <AssetsTable />
-      </ComingSoon>
-    </PageShell>
+    <Container width="fluid" className="space-y-5 lg:space-y-9">
+      <AssetsToolbar />
+      <AssetList />
+    </Container>
   )
 }
