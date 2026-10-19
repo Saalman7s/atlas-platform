@@ -44,6 +44,8 @@ import { openCreditForInvoice, type PrePayment } from '../../../../../../apps/ba
 import { buildProductionInputs } from '../../../../../../apps/bazaar/lib/production/build-inputs'
 import { recomputeProductionCost } from '../../../../../../apps/bazaar/lib/production/recompute-production-cost'
 import { computeReturnSplit } from '../../../../../../apps/bazaar/lib/returns/compute-return-split'
+import { resolveCostBasis } from '../../../../../../apps/bazaar/lib/pricing/pricing-settings'
+import { valueStockAt } from '../../../../../../apps/bazaar/lib/inventory/valuation'
 
 type Tx = Prisma.TransactionClient
 
@@ -616,6 +618,21 @@ async function buildDocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
     const qty = 20
     const unitPrice = 25_000
     const lineTotal = qty * unitPrice
+    // 🔁 apps/bazaar/app/api/invoices/route.ts:163 اسنپ‌شات را از `product.purchasePrice ?? 0`
+    // می‌گیرد — که برای محصول تولیدی (هرگز خریداری‌نشده) همیشه null/۰ می‌ماند، چون همان
+    // route آخرین‌بار همراه با resolveCostBasis به‌روز نشده (کارت ۱۳g این را روی POS واقعی
+    // اصلاح نمی‌کند — خارج از مسیرهای این کارت). بهای واقعی این کالا در لحظه از
+    // `resolveCostBasis` (apps/bazaar/lib/pricing/pricing-settings.ts) می‌آید — همان تابعی
+    // که بهای تولیدی (`currentUnitCost`) را روی بهای خرید خام (`purchasePrice`) اولویت
+    // می‌دهد؛ تأیید تولید (production-orders/[id]/confirm/route.ts:138-141) عمداً فقط
+    // `currentUnitCost` را می‌نویسد. بدون این، بهای این قلمِ فروش صفر می‌ماند و حرکت
+    // RETURN بعدی (بند پایین) آخرین حرکت ورودی باقیمت می‌شود با unitCost صفر — دقیقاً
+    // باگ تشخیص‌دادهٔ کارت ۱۶.
+    const productBFresh = await tx.product.findUniqueOrThrow({
+      where: { id: productB.id },
+      select: { currentUnitCost: true, purchasePrice: true },
+    })
+    const productBCost = resolveCostBasis(productBFresh) ?? 0
     const invoice = await tx.invoice.create({
       data: {
         organizationId: org.id,
@@ -636,10 +653,7 @@ async function buildDocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
               qty,
               lineTotal,
               supplierId: ctx.supplier.id,
-              // ⚠️ محصول تولیدی هرگز خریداری نشده — purchasePrice آن null می‌ماند
-              // (همان رفتار واقعی production-orders confirm: purchasePrice کالای
-              // خروجی دست‌نخورده می‌ماند). آینه‌ای از app/api/invoices/route.ts:163.
-              purchaseUnitCost: 0,
+              purchaseUnitCost: productBCost,
             },
           ],
         },
@@ -806,6 +820,12 @@ async function buildDocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
     const qty = 10
     const unitPrice = 26_000
     const lineTotal = qty * unitPrice
+    // 🔁 همان منطق فروش ۱ بالا — resolveCostBasis، نه ۰ هاردکد.
+    const productBFresh = await tx.product.findUniqueOrThrow({
+      where: { id: productB.id },
+      select: { currentUnitCost: true, purchasePrice: true },
+    })
+    const productBCost = resolveCostBasis(productBFresh) ?? 0
     const invoice = await tx.invoice.create({
       data: {
         organizationId: org.id,
@@ -826,7 +846,7 @@ async function buildDocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
               qty,
               lineTotal,
               supplierId: ctx.supplier.id,
-              purchaseUnitCost: 0,
+              purchaseUnitCost: productBCost,
             },
           ],
         },
@@ -864,6 +884,19 @@ async function buildOrgBDocuments(ctx: Awaited<ReturnType<typeof ensureOrgB>>) {
     const qty = 5
     const unitPrice = 20_000
     const lineTotal = qty * unitPrice
+    // productC هرگز در این فیکسچر خریداری یا تولید نشده — بهای شناخته‌شده‌ای واقعاً ندارد
+    // (نه currentUnitCost نه purchasePrice). این یکی از آن موارد «محصولی که واقعاً بهای
+    // شناخته‌شده‌ای ندارد» است که کارت 13g صریحاً استثنا کرده، نه باگ هاردکدشدهٔ قبلی —
+    // resolveCostBasis هم روی همین داده صفر برمی‌گرداند (مسیر fallback نهایی ?? 0)، نه
+    // یک لیترال جداگانه؛ اگر فردا productC خریداری شود این عدد خودش واقعی می‌شود.
+    const productCFresh = await tx.product.findUniqueOrThrow({
+      where: { id: productC.id },
+      select: { currentUnitCost: true, purchasePrice: true },
+    })
+    const productCCost = resolveCostBasis(productCFresh)
+    if (productCCost === null) {
+      console.log('ℹ️  productC (سازمان B) بهای شناخته‌شده‌ای ندارد — purchaseUnitCost این قلم عمداً ۰ است.')
+    }
     const invoice = await tx.invoice.create({
       data: {
         organizationId: org.id,
@@ -884,7 +917,7 @@ async function buildOrgBDocuments(ctx: Awaited<ReturnType<typeof ensureOrgB>>) {
               qty,
               lineTotal,
               supplierId: ctx.productC.supplierId,
-              purchaseUnitCost: 0,
+              purchaseUnitCost: productCCost ?? 0,
             },
           ],
         },
@@ -980,6 +1013,15 @@ async function printSummary(orgAId: string, orgBId: string) {
     (confirmedReturns._sum.refundSponsor ?? 0)
   const productionTotalCost = productionTotalCostAgg._sum.totalCost ?? 0
 
+  // ارزش‌گذاری PERIOD_END فصل هدف برای سازمان A — با همان تابع خالصِ کارت ۰۴
+  // (apps/bazaar/lib/inventory/valuation.ts)، نه یک جمع دستی، تا این عدد همان چیزی باشد
+  // که کارت ۱۳ و خودِ API ارزش‌گذاری هم می‌گیرند. کارت 13g: چاپ این عدد که کارت ۱۳ بسنجد.
+  const orgAMoves = await db.stockMove.findMany({
+    where: { organizationId: orgAId, createdAt: { lte: targetRange.endDate } },
+    select: { productId: true, qty: true, unitCost: true, createdAt: true },
+  })
+  const orgAValuation = valueStockAt(orgAMoves, targetRange.endDate)
+
   const orgA = await db.organization.findUniqueOrThrow({ where: { id: orgAId } })
   const orgB = await db.organization.findUniqueOrThrow({ where: { id: orgBId } })
   const users = await db.user.findMany({
@@ -1007,6 +1049,14 @@ async function printSummary(orgAId: string, orgBId: string) {
   console.log(`  (sanity) Σ ProductionOrder.totalCost CONFIRMED (must be STRICTLY >)     = ${productionTotalCost.toLocaleString()}`)
   console.log(`  periodExpenses (PERIOD_COST)                                            = ${periodExpenses.toLocaleString()}`)
   console.log(`  revenue (confirmed invoices − confirmed returns)                        = ${revenue.toLocaleString()}`)
+  console.log(
+    `  expected PERIOD_END inventory valuation @ ${fmt(targetRange.endDate)}             = ` +
+      `${orgAValuation.totalValue.toLocaleString()}  (uncosted=${orgAValuation.uncostedProductCount}, negativeQty=${orgAValuation.negativeQtyProductCount})`,
+  )
+  if (orgAValuation.totalValue <= 0) {
+    console.error('🔴 ارزش‌گذاری انتهای دورهٔ سازمان A باید > ۰ باشد — این صفر یا منفی است.')
+    process.exitCode = 1
+  }
   console.log('═══════════════════════════════════════════════════════════════════════════════════\n')
 }
 
