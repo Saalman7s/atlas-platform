@@ -4,6 +4,18 @@
 > (runs A, B1, B2, C) on `bazaar_phase17_verify`. Card status lives in `PACK.md`, findings in `RETRO.md`.
 > **Nothing is pushed.** Push go-ahead and the `pnpm-lock.yaml` `claude-runner` line are asked at the end of BZR-M18.
 > Next work is not in this phase: PR review/merge, deploy, and the ۰۴ questions in `RETRO.md`.
+
+## BZR-M18 → BZR-M19 (1405/07/27) — run the next bazaar phases
+
+۰۴, verbatim: «چون به پایان محدودیت زمانی سشن چیزی نمانده؛ فازهای بعدی را اجرا کن تا در محدوده بعدی در مورد اصلاح نقشها صحبت کنیم».
+
+- **Excluded:** ROADMAP phases **۲۳** (roles/permissions) and **۲۶** (activity log). ۰۴ discusses roles with you next window. Measured access model + my proposal (۲۳ before ۲۶) is in ROADMAP row ۲۶.
+- **Your first job:** read `docs/bazaar/ROADMAP.md` and pick the next bazaar phase(s) that are ⬜/🔄 and are not ۲۳/۲۶. Respect each row's own notes, e.g. Saeed closed ۲۴ at step ۳ and ۱۸ is low priority. Name the candidate(s) and your pick to ۰۴ in your first message, then start it: architect pack → cards, as in this phase.
+- **Branch:** phase ۱۷ is unmerged. Branch the new phase from `bazaar/bzr-m16-phase17` HEAD in a new worktree, so later phases build on it. Do not branch from `shared/main`.
+- **Still unanswered by ۰۴ (ask at the end of your session, not before):** push/PR go-ahead for `bazaar/bzr-m16-phase17` (650 commits ahead of `origin/main`), and the `pnpm-lock.yaml` `services/claude-runner: {}` line. **Never push, never commit `pnpm-lock.yaml`.**
+- **Pending outside this station:** Saeed/PMO runs card ۲۰'s backfill on production after deploy (`docs/bazaar/deployment/BACKFILL_SALE_ITEM_COST.md`).
+- **Verify env:** `bazaar_phase17_verify` + app on :4105 (`VERIFY_ENV.md`). Stop the app if your phase does not need it.
+- **Lessons (RETRO.md):** split live verification into ≤5-row `impl-verify` runs, each with its own start state and reset; `session-report.sh` fails for tech01, so watch context by the hook warning.
 > The text below is BZR-M17's handoff to BZR-M18, kept for history.
 
 ---
