@@ -67,6 +67,58 @@ describe('monthlyDepreciation — STRAIGHT_LINE', () => {
     expect(sum).toBe(1_000_003)
   })
 
+  it('🔴 محک ممیزی: prior بزرگ هرگز نباید ارزش دفتری را زیر salvageValue ببرد (یخچال ۱۲۰M، prior ۴۸M)', () => {
+    // cost=120M, salvage=0, life=5y=60mo, flat=2M. prior=48M یعنی ارزش دفتری آغازین=72M
+    // ⟹ باید دقیقاً بعد از ۳۶ ماه (۷۲M/۲M) به salvageValue برسد، نه بعد از ۶۰ ماه خام.
+    const asset = makeAsset({
+      cost: 120_000_000,
+      salvageValue: 0,
+      usefulLifeYears: 5,
+      priorAccumulatedDepreciation: 48_000_000,
+      depreciationStartJalaliYear: 1400,
+      depreciationStartJalaliMonth: 1,
+    })
+    let sum = 0
+    for (let m = 0; m < 60; m++) {
+      const year = 1400 + Math.floor(m / 12)
+      const month = (m % 12) + 1
+      sum += monthlyDepreciation(asset, year, month).amount
+    }
+    expect(sum).toBe(72_000_000) // base − prior، نه base کامل
+    const month36 = monthlyDepreciation(asset, 1403, 1) // ماه ۳۶ از شروع ۱۴۰۰/۰۱
+    expect(month36.closingBookValue).toBe(0)
+    const month37 = monthlyDepreciation(asset, 1403, 2)
+    expect(month37.amount).toBe(0)
+    expect(month37.closingBookValue).toBe(0)
+  })
+
+  it('🔴 همان محک با salvageValue > ۰ و ماندهٔ غیرمقسوم — ماه جذب مانده دقیقاً به salvage می‌رسد', () => {
+    // cost=1,000,000, salvage=100,000, life=5y=60mo ⟹ base=900,000, flat=15,000.
+    // prior=752,000 ⟹ ارزش دفتری آغازین=248,000؛ تا salvage مانده ۱۴۸,۰۰۰ — بر ۱۵,۰۰۰
+    // بخش‌پذیر نیست: ۹ ماه کامل (۱۳۵,۰۰۰) + ماه دهم مانده (۱۳,۰۰۰)، بعدش صفر.
+    const asset = makeAsset({
+      cost: 1_000_000,
+      salvageValue: 100_000,
+      usefulLifeYears: 5,
+      priorAccumulatedDepreciation: 752_000,
+      depreciationStartJalaliYear: 1400,
+      depreciationStartJalaliMonth: 1,
+    })
+    for (let m = 0; m < 9; m++) {
+      expect(monthlyDepreciation(asset, 1400, m + 1).amount).toBe(15_000)
+    }
+    const month10 = monthlyDepreciation(asset, 1400, 10)
+    expect(month10.amount).toBe(13_000) // مانده، نه ۱۵,۰۰۰ خام
+    expect(month10.closingBookValue).toBe(100_000) // دقیقاً salvage
+    const month11 = monthlyDepreciation(asset, 1400, 11)
+    expect(month11.amount).toBe(0)
+    expect(month11.closingBookValue).toBe(100_000)
+
+    let sum = 0
+    for (let m = 1; m <= 11; m++) sum += monthlyDepreciation(asset, 1400, m).amount
+    expect(sum).toBe(148_000) // (cost − prior) − salvageValue
+  })
+
   it('priorAccumulatedDepreciation ارزش دفتری آغازین را کم می‌کند ولی به هیچ ماهی اضافه نمی‌شود', () => {
     const withoutPrior = makeAsset({ priorAccumulatedDepreciation: 0 })
     const withPrior = makeAsset({ priorAccumulatedDepreciation: 300_000 })

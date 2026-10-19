@@ -76,6 +76,10 @@ function requirePositive(value: number | null, field: string, method: AssetDepre
  * یعنی دوازده ماه یک سال همه یک عدد می‌گیرند. «ابتدای سال» برای اولین سال ناقص (وقتی
  * `depreciationStartJalaliMonth` > ۱) همان ارزش دفتری آغازین است، چون پیش از شروع هیچ
  * استهلاکی نخورده — این خودش از حلقه بیرون می‌آید، نیازی به حالت ویژه نیست.
+ *
+ * 🔴 هر دو روش یک گارد مشترک دارند: ارزش دفتری هرگز زیر `salvageValue` نمی‌رود. برای
+ * `STRAIGHT_LINE` این یعنی `priorAccumulatedDepreciation` بزرگ می‌تواند استهلاک را خیلی
+ * زودتر از پایان نامی عمر مفید متوقف کند — فرمول خام نادیده‌اش می‌گرفت (محک ممیزی).
  */
 function walk(asset: DepreciableAsset, targetJalaliYear: number, targetJalaliMonth: number): MonthlyDepreciationResult {
   const initialBookValue = asset.cost - asset.priorAccumulatedDepreciation
@@ -117,25 +121,34 @@ function walk(asset: DepreciableAsset, targetJalaliYear: number, targetJalaliMon
     }
 
     opening = bookValue
+    let rawAmount: number
 
     if (disposalIndex !== null && idx > disposalIndex) {
       // قاعدهٔ قطع ۲: بعد از ماه واگذاری هیچ ردیفی نیست؛ خودِ ماه واگذاری (idx === disposalIndex)
       // از این شرط رد نمی‌شود و استهلاک کامل می‌گیرد.
-      amount = 0
+      rawAmount = 0
     } else if (asset.method === 'STRAIGHT_LINE') {
       if (monthsElapsed > totalLifeMonths!) {
-        amount = 0 // بعد از پایان عمر مفید، ارزش دفتری ثابت می‌ماند
+        rawAmount = 0 // بعد از پایان عمر مفید، ارزش دفتری ثابت می‌ماند
       } else if (monthsElapsed === totalLifeMonths) {
-        amount = base - flatMonthlyAmount! * (totalLifeMonths - 1) // ماه آخر: جذب مانده
+        rawAmount = base - flatMonthlyAmount! * (totalLifeMonths - 1) // ماه آخر: جذب مانده
       } else {
-        amount = flatMonthlyAmount!
+        rawAmount = flatMonthlyAmount!
       }
     } else {
       const annualRatePercent = requirePositive(asset.annualRatePercent, 'annualRatePercent', asset.method)
-      const computed = Math.round((bookValueAtStartOfYear * annualRatePercent) / 1200)
-      const maxAllowed = opening - asset.salvageValue // هرگز زیر salvageValue نرود
-      amount = maxAllowed <= 0 ? 0 : Math.min(computed, maxAllowed)
+      rawAmount = Math.round((bookValueAtStartOfYear * annualRatePercent) / 1200)
     }
+
+    // 🔴 گارد مشترک هر دو روش: ارزش دفتری هرگز زیر salvageValue نمی‌رود. برای
+    // DECLINING_BALANCE این خودِ رفتار طبیعی است (بند ۵-۱)؛ برای STRAIGHT_LINE وقتی
+    // priorAccumulatedDepreciation بزرگ است، ۶۰ ماه فرمول خام می‌تواند خیلی زودتر از
+    // «ماه آخرِ» نامی به salvageValue برسد — این‌جا همان ماهی که می‌رسد مانده را جذب
+    // می‌کند (maxAllowed دقیق، بدون گرد کردن) و ماه‌های بعدی صفرند، بدون نیاز به شاخهٔ
+    // جدا. prior=0 این شرط را هیچ‌وقت زودتر از ماه آخر فعال نمی‌کند، چون فرمول «ماه
+    // آخر» از قبل دقیقاً همین مقدار را تولید می‌کند (جبر: maxAllowed آن ماه == rawAmount).
+    const maxAllowed = opening - asset.salvageValue
+    amount = maxAllowed <= 0 ? 0 : Math.min(Math.max(rawAmount, 0), maxAllowed)
 
     closing = opening - amount
     bookValue = closing
