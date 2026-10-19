@@ -82,6 +82,10 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
       // مالکش باید بداند — وگرنه فرم آن سند ردیفی را نشان می‌داد که دیگر وجود ندارد.
       sourcePurchaseInvoiceId: true,
       sourceProductionOrderId: true,
+      // فاز ۲۱: سندی که توسط ماژول استهلاک یا واگذاری دارایی ثابت ساخته شده
+      // حتماً یکی از این دو شناسه را دارد و از این مسیر قابل حذف نیست.
+      depreciationRunId: true,
+      assetDisposalId: true,
     },
   })
   if (!doc) return jsonError('سند هزینه یافت نشد', 404)
@@ -102,6 +106,15 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (doc.sourceProductionOrderId) {
     return jsonError(
       'این یک ردیف هزینهٔ روی سند تولید است — از صفحهٔ همان سند تولید ویرایش یا حذفش کنید',
+      409,
+    )
+  }
+  // فاز ۲۱ ق۵: سندی که ماژول استهلاک یا واگذاری دارایی ثابت ساخته باید از همان
+  // ماژول حذف شود — یعنی دویدن مجدد یا حذف **اجرا** است، نه حذف سند مستقیم.
+  // این بررسی پیش از assertPeriodOpen است تا سندِ سیستمی داخل دورهٔ باز هم رد شود.
+  if (doc.depreciationRunId || doc.assetDisposalId) {
+    return jsonError(
+      'این سند توسط ماژول استهلاک یا واگذاری دارایی ثابت ساخته شده — برای تغییر آن از همان ماژول اقدام کنید',
       409,
     )
   }
@@ -143,4 +156,36 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   }
 
   return NextResponse.json({ success: true })
+}
+
+// فاز ۲۱ ق۵: ویرایش مبلغ سند هزینه از این مسیر عمداً پشتیبانی نمی‌شود (ببینید کامنت
+// بالای فایل). این handler فقط برای جلوگیری از ویرایش سندهای سیستم‌ساخته است؛ بقیهٔ
+// سندها هم از این مسیر ویرایش‌پذیر نیستند — حذف + ثبت مجدد راه درست است.
+export async function PATCH(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const deny = requireAdmin(user)
+  if (deny) return deny
+
+  const organizationId = await requireOrgId(user)
+  if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
+
+  const { id } = await params
+  const doc = await db.expenseDoc.findFirst({
+    where: { id, organizationId },
+    select: { id: true, depreciationRunId: true, assetDisposalId: true },
+  })
+  if (!doc) return jsonError('سند هزینه یافت نشد', 404)
+
+  // ق۵: سند سیستم‌ساخته باید از ماژول مربوطه مدیریت شود، نه از این endpoint.
+  if (doc.depreciationRunId || doc.assetDisposalId) {
+    return jsonError(
+      'این سند توسط ماژول استهلاک یا واگذاری دارایی ثابت ساخته شده — برای تغییر آن از همان ماژول اقدام کنید',
+      409,
+    )
+  }
+
+  // برای سندهای دستی هم ویرایش از این مسیر پشتیبانی نمی‌شود.
+  // حذف + ثبت مجدد همان اثر را دارد و ردش در دفتر روشن است.
+  return jsonError('ویرایش سند هزینه پشتیبانی نمی‌شود — سند را حذف و دوباره ثبت کنید', 405)
 }
