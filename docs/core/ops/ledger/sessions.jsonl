@@ -49,3 +49,4 @@
 {"date": "2026-10-19", "code": "BZR-M17", "app": "bazaar", "status": "closed", "closed_at": "2026-10-19T05:12:51+00:00", "note": "handoff to BZR-M18"}
 {"date": "2026-10-19", "code": "BZR-M18", "app": "bazaar", "title": "مدیر — bazaar / فاز ۱۷ (BZR-M18)", "status": "open", "claimed_at": "2026-10-19T06:19:21+00:00"}
 {"date": "2026-10-19", "code": "BZR-M18", "app": "bazaar", "title": "مدیر — bazaar / فاز ۱۷ (BZR-M18)", "status": "closed", "closed_at": "2026-10-19T07:07:57+00:00", "cards": "13g,17,18,19,13", "commits": ["34550549", "5780c66c", "5a51b418", "4e656f0d"], "modules": ["period-close", "profit-distribution", "costing"], "note": "step 5 closed: card 13 all 27 rows pass on verify DB; card 18 fixed POS zero cost for produced goods; nothing pushed"}
+{"date": "2026-10-19", "code": "BZR-M19", "app": "bazaar", "title": "مدیر — bazaar / فاز ۲۱ (BZR-M19)", "status": "open", "claimed_at": "2026-10-19T07:50:20+00:00"}
