@@ -19,6 +19,10 @@
 //   production term    | ExpenseAllocation، والد ProductionOrder CONFIRMED | .confirmedAt
 //   periodExpenses     | ExpenseDoc، expenseCategory.kind=PERIOD_COST | ExpenseDoc.occurredAt
 //   opening/closing    | InventoryValuationSnapshot (ق۲) | snapshot.asOf
+//   depreciationExpense (فاز ۲۱) | Σ DepreciationRun.totalAmount | run.jalaliYear/jalaliMonth
+//     داخل ماه‌های `jalaliMonthsInRange(range)` — هرگز createdAt (ق۳ پک فاز ۲۱: اجرای
+//     Mehr برای Shahrivar باید در دورهٔ Shahrivar بنشیند). این عدد یک تفکیک نمایشی از
+//     periodExpenses است، نه ترم جدا — fixed-assets.md §۵-۲/§۵-۴.
 //
 // Preflight به‌جای confirmedAt از تاریخ **سند** استفاده می‌کند (invoiceDate/producedAt)
 // چون DRAFT هیچ confirmedAt ندارد — و `<= endDate`، نه «داخل دوره» (ق۳).
@@ -28,8 +32,36 @@ import type { JalaliRange } from './jalali-quarter'
 import type { PeriodPLInput } from './period-pl'
 import { validateProfitShares } from '@/lib/capital/share-settings'
 import { computeStockValuation } from '@/lib/inventory/write-valuation-snapshot'
+import {
+  resolvePeriodDepreciation,
+  jalaliMonthsInRange,
+  type DepreciationCoverage,
+  type JalaliMonth,
+  type PeriodDepreciationRunFact,
+} from '@/lib/assets/period-depreciation'
 
 type Tx = Prisma.TransactionClient
+
+/** عیناً `JALALI_MONTH_NAMES` در `lib/assets/run-depreciation.ts` (کارت ۰۵) — آن ثابت
+ *  export نشده و آن فایل مالِ این کارت نیست، پس این‌جا دوباره، نه import شده. */
+const JALALI_MONTH_NAMES = [
+  'فروردین',
+  'اردیبهشت',
+  'خرداد',
+  'تیر',
+  'مرداد',
+  'شهریور',
+  'مهر',
+  'آبان',
+  'آذر',
+  'دی',
+  'بهمن',
+  'اسفند',
+] as const
+
+function jalaliMonthLabel(m: JalaliMonth): string {
+  return `${JALALI_MONTH_NAMES[m.jalaliMonth - 1]} ${m.jalaliYear.toLocaleString('fa-IR')}`
+}
 
 export type PreflightFindingCode =
   | 'DRAFT_PURCHASE_INVOICE'
@@ -41,6 +73,7 @@ export type PreflightFindingCode =
   | 'PRODUCT_COST_LEAK'
   | 'NO_ACTIVE_STAKEHOLDERS'
   | 'INVALID_PROFIT_SHARES'
+  | 'DEPRECIATION_MONTHS_MISSING'
 
 export interface PreflightFinding {
   code: PreflightFindingCode
@@ -54,9 +87,38 @@ export interface PreflightFinding {
 export interface PeriodInputs extends PeriodPLInput {
   uncostedProductCount: number
   negativeQtyProductCount: number
+  /** فاز ۲۱ — Σ `DepreciationRun.totalAmount` داخل دوره؛ از قبل در `periodExpenses`
+   *  نشسته (یک کسر اضافه نیست)، فقط تفکیک نمایشی برای قید روی صفحهٔ بستن. */
+  depreciationExpense: number
+  depreciationCoverage: DepreciationCoverage
 }
 
 const fa = (n: number) => n.toLocaleString('fa-IR')
+
+/**
+ * ماه‌های جلالیِ `range`، `assetCount` سازمان و اجراهای استهلاکِ آن ماه‌ها را می‌خواند و
+ * `resolvePeriodDepreciation` (کارت ۰۳، خالص) را روی آن‌ها صدا می‌زند — هم
+ * `collectPeriodInputs` هم `runPeriodPreflight` از همین یک تابع عبور می‌کنند (ق۶ پک).
+ */
+async function resolveDepreciationForRange(tx: Tx, organizationId: string, range: JalaliRange) {
+  const months = jalaliMonthsInRange(range)
+
+  const [assetCount, runRows] = await Promise.all([
+    tx.fixedAsset.count({ where: { organizationId } }),
+    tx.depreciationRun.findMany({
+      where: {
+        organizationId,
+        // ۵-۴: فقط ماه‌های داخل دوره، به‌صورت {jalaliYear, jalaliMonth} — هرگز periodStart/
+        // periodEnd (createdAt-مانند) و هرگز بازهٔ تاریخ میلادی.
+        OR: months.map((m) => ({ jalaliYear: m.jalaliYear, jalaliMonth: m.jalaliMonth })),
+      },
+      select: { jalaliYear: true, jalaliMonth: true, totalAmount: true },
+    }),
+  ])
+
+  const runs: PeriodDepreciationRunFact[] = runRows
+  return resolvePeriodDepreciation({ months, runs, assetCount })
+}
 
 // ───────────────────────────── ق۲: زنجیرهٔ موجودی ابتدای دوره ─────────────────────────
 
@@ -181,35 +243,37 @@ export async function collectPeriodInputs(
 ): Promise<PeriodInputs> {
   const { startDate, endDate } = range
 
-  const [invoiceAgg, returnAgg, purchaseAgg, productionAgg, expenseAgg, opening, closing] = await Promise.all([
-    tx.invoice.aggregate({
-      where: { organizationId, status: 'CONFIRMED', confirmedAt: { gte: startDate, lte: endDate } },
-      _sum: { customerAmount: true, sponsorAmount: true },
-    }),
-    tx.salesReturn.aggregate({
-      where: { organizationId, status: 'CONFIRMED', confirmedAt: { gte: startDate, lte: endDate } },
-      _sum: { refundCustomer: true, refundSponsor: true },
-    }),
-    tx.purchaseInvoiceItem.aggregate({
-      where: {
-        purchaseInvoice: { organizationId, status: 'CONFIRMED', confirmedAt: { gte: startDate, lte: endDate } },
-      },
-      _sum: { netAmount: true, allocatedExpense: true },
-    }),
-    // ق۱: فقط هزینهٔ تبدیل (ExpenseAllocation)، هرگز کل بهای تمام‌شدهٔ سفارش تولید.
-    tx.expenseAllocation.aggregate({
-      where: {
-        productionOrder: { organizationId, status: 'CONFIRMED', confirmedAt: { gte: startDate, lte: endDate } },
-      },
-      _sum: { amount: true },
-    }),
-    tx.expenseDoc.aggregate({
-      where: { organizationId, occurredAt: { gte: startDate, lte: endDate }, expenseCategory: { kind: 'PERIOD_COST' } },
-      _sum: { amount: true },
-    }),
-    resolveOpeningInventoryValue(tx, organizationId, range),
-    resolveClosingInventoryValue(tx, organizationId, range),
-  ])
+  const [invoiceAgg, returnAgg, purchaseAgg, productionAgg, expenseAgg, opening, closing, depreciation] =
+    await Promise.all([
+      tx.invoice.aggregate({
+        where: { organizationId, status: 'CONFIRMED', confirmedAt: { gte: startDate, lte: endDate } },
+        _sum: { customerAmount: true, sponsorAmount: true },
+      }),
+      tx.salesReturn.aggregate({
+        where: { organizationId, status: 'CONFIRMED', confirmedAt: { gte: startDate, lte: endDate } },
+        _sum: { refundCustomer: true, refundSponsor: true },
+      }),
+      tx.purchaseInvoiceItem.aggregate({
+        where: {
+          purchaseInvoice: { organizationId, status: 'CONFIRMED', confirmedAt: { gte: startDate, lte: endDate } },
+        },
+        _sum: { netAmount: true, allocatedExpense: true },
+      }),
+      // ق۱: فقط هزینهٔ تبدیل (ExpenseAllocation)، هرگز کل بهای تمام‌شدهٔ سفارش تولید.
+      tx.expenseAllocation.aggregate({
+        where: {
+          productionOrder: { organizationId, status: 'CONFIRMED', confirmedAt: { gte: startDate, lte: endDate } },
+        },
+        _sum: { amount: true },
+      }),
+      tx.expenseDoc.aggregate({
+        where: { organizationId, occurredAt: { gte: startDate, lte: endDate }, expenseCategory: { kind: 'PERIOD_COST' } },
+        _sum: { amount: true },
+      }),
+      resolveOpeningInventoryValue(tx, organizationId, range),
+      resolveClosingInventoryValue(tx, organizationId, range),
+      resolveDepreciationForRange(tx, organizationId, range),
+    ])
 
   const revenue =
     (invoiceAgg._sum.customerAmount ?? 0) +
@@ -229,6 +293,8 @@ export async function collectPeriodInputs(
     periodExpenses,
     uncostedProductCount: closing.uncostedProductCount,
     negativeQtyProductCount: closing.negativeQtyProductCount,
+    depreciationExpense: depreciation.depreciationExpense,
+    depreciationCoverage: depreciation.coverage,
   }
 }
 
@@ -252,7 +318,7 @@ export async function runPeriodPreflight(
   const { endDate, startDate } = range
   const findings: PreflightFinding[] = []
 
-  const [draftInvoices, draftProductions, precedingResolution, productCostLeaks, periodEndSnapshot] =
+  const [draftInvoices, draftProductions, precedingResolution, productCostLeaks, periodEndSnapshot, depreciation] =
     await Promise.all([
       // ق۳: تاریخ سند (invoiceDate)، نه confirmedAt — پیش‌نویس اصلاً تأیید نشده.
       // `<= endDate`، نه «داخل دوره».
@@ -285,6 +351,7 @@ export async function runPeriodPreflight(
         where: { organizationId_asOf_basis: { organizationId, asOf: endDate, basis: 'PERIOD_END' } },
         select: { id: true },
       }),
+      resolveDepreciationForRange(tx, organizationId, range),
     ])
 
   for (const inv of draftInvoices) {
@@ -314,6 +381,16 @@ export async function runPeriodPreflight(
     findings.push({
       code: 'PRODUCT_COST_LEAK',
       message: `سند هزینهٔ «${doc.title}» (${toJalali(doc.occurredAt)}) از نوع هزینهٔ محصول هیچ سرشکنی ندارد و در هیچ سمت صورت سود شمرده نمی‌شود — پیش از بستن اصلاح کنید`,
+    })
+  }
+
+  // فاز ۲۱ بند ۵-۴/ق۷ پک: PARTIAL یعنی ≥۱ دارایی هست ولی ≥۱ ماه اجرا نشده — blocker،
+  // نه هشدار؛ بستن دوره‌ای که استهلاک نصفش ثبت شده یک netProfit غلط را فریز و تقسیم
+  // می‌کند. NO_ASSET_REGISTER هیچ یافته‌ای نمی‌سازد (سازمان بدون دفتر دارایی، صادق است).
+  if (depreciation.coverage === 'PARTIAL') {
+    findings.push({
+      code: 'DEPRECIATION_MONTHS_MISSING',
+      message: `استهلاک ماه‌های ${depreciation.missingMonths.map(jalaliMonthLabel).join('، ')} هنوز اجرا نشده است — پیش از بستن دوره، استهلاک این ماه‌ها را ثبت کنید`,
     })
   }
 

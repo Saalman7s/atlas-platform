@@ -116,6 +116,10 @@ export async function closePeriod(
         netProfit: pl.netProfit,
         uncostedProductCount: inputs.uncostedProductCount,
         negativeQtyProductCount: inputs.negativeQtyProductCount,
+        // فاز ۲۱ §۵-۴: فریز هم‌زمان با بقیهٔ این بلاک — تفکیک نمایشی از periodExpenses
+        // بالا، نه کسر اضافه از netProfit (کامنت schema.prisma همین‌جا تکرار شده).
+        depreciationExpense: inputs.depreciationExpense,
+        depreciationCoverage: inputs.depreciationCoverage,
         entriesReissueRequired,
       },
     })
