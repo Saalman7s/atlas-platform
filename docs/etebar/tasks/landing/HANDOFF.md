@@ -1,3 +1,51 @@
+# HANDOFF — ETB-M2 → ETB-M3 (۱۴۰۵/۰۷/۲۸)
+
+> نوشته‌ی ETB-M2 از وضعیت زنده، در سقف ۲۰۰k. بخش‌های پایین‌تر (ETB-M1) سابقه‌اند.
+
+## انجام‌شده (ETB-M2)
+
+کارت ۲ = `95c435f1`·`1f2f4c10` (کارگر ETB-M1) · کارت ۴ verify با Playwright ✅ · کارت ۵ = `e0736633` (FAQ باز پس از hydration، lint ورود، `callbackUrl` برای deep link داشبورد) · PACK `3bf9ac6b`. اسکرین‌شات dev به سعید رفت.
+سشن‌ها به دستور سعید redman ⇒ zeynali منتقل شدند (کارتابل PMO `d070323`).
+
+## تصمیم سعید (نقل، از راه PMO-M13؛ پیام انسانی در سشن PMO `e634a20d` ساعت 17:20Z ی ۰۷/۲۷ سنجیده شد)
+
+«تعاونی گاز را هم پیاده کنه حتما روی production تغییرات جدید را» ⇒ **deploy لندینگ تأیید شد.** سپس «به محض باز شدن لیمیت ادامه بدن».
+**فقط deploy کد.** nginx نام‌های قدیمی، آرشیو وردپرس و زیبال در این تأیید نیستند — دست نزن.
+پنج پرسش محتوایی بی‌جواب (کارمزد صدور ۵۰ هزار، تاریخ مجمع، «وب‌سایت رسمی با اخبار»، ناسازگاری اطلاعیه ۱/۳): متن همان‌طور deploy شود؛ فهرست به PMO.
+
+## کار اول جانشین: deploy — هیچ قدم برگشت‌ناپذیری هنوز برداشته نشده
+
+**🔴 `scripts/deploy/deploy-onprem-remote.sh etebar` را اجرا نکن** — پروفایلش کهنه است: `/home/atlas/projects/atlas-platform` روی سرور وجود ندارد.
+
+واقعیت سرور (سنجیده ۱۴۰۵/۰۷/۲۸):
+- **ssh:** مسیرهای تونل (`10.0.0.5`، `10.0.0.12`) از dev جواب نمی‌دهند. راه کارکننده: پورت عمومی، با کلید میزبان همان `[192.168.100.70]:2082` ی known_hosts (ECDSA `SHA256:YuUYZI/3…` — مطابقت سنجیده شد):
+  ```
+  Host tavonigas-remote
+    HostName 188.210.79.208
+    Port 2082
+    User atlas
+    HostKeyAlias [192.168.100.70]:2082
+    HostKeyAlgorithms ecdsa-sha2-nistp256
+    IdentityFile ~/.ssh/claude_agent_ed25519
+  ```
+  (در یک `-F` موقت بگذار، `~/.ssh/config` را عوض نکن.) کاربر `atlas` عضو docker است و `sudo -n` دارد.
+- **production:** `/opt/atlas-stack` (مال root؛ `docker-compose.yml` + `docker-compose.override.yml` + `.env`، فقط با `sudo docker compose`). سرویس `etebar` ⇒ `image: atlas/etebar:local`، پورت `127.0.0.1:3012`. ایمیج فعلی `f3b493b4ba43` (build ۲۰۲۶-۰۹-۲۶)؛ کانتینر ۱۰-۱۷ با env تازه ری‌استارت شد. **سورسی روی سرور نیست** ⇒ build همان‌جا ممکن نیست.
+- منابع: ۴ هسته، بار ۰٫۲، ۳۴G دیسک آزاد. هم‌خانه‌ها: bazaar، postgres، redis، minio.
+- **migration:** از ۰۹-۲۶ هیچ کامیتی در `packages/core/database/prisma/etebar` نیست (سنجیده) ⇒ deploy بی migration.
+
+مسیر پیشنهادی (الگو: `scripts/deploy/deploy-bazaar-onprem.sh`):
+1. build روی dev: `docker build -f docker/prod/Dockerfile --build-arg APP_NAME=etebar` با رجیستری‌های در دسترس dev (پیش‌فرض‌ها `localhost:5001` و nexus روی `host.docker.internal:8081`ند — بسنج روی dev چه هست، Nexus در LXC 102) ⇒ `atlas/etebar:local`.
+2. سرعت لینک را با یک فایل ۲۰ مگ بسنج؛ بعد `docker save | gzip | ssh tavonigas-remote 'gunzip | docker load'` (ایمیج قبلی ~۶۶۰M).
+3. **پیش از load:** روی سرور `docker tag atlas/etebar:local atlas/etebar:rollback-14050728` + کپی `/opt/atlas-stack/{docker-compose*.yml,.env}` به `backup/`.
+4. `cd /opt/atlas-stack && sudo docker compose up -d --no-build --force-recreate etebar` (scope شده، بی `--remove-orphans`). StartedAt بقیه‌ی کانتینرها را قبل/بعد مقایسه کن.
+5. **برگشت:** `docker tag atlas/etebar:rollback-14050728 atlas/etebar:local` + همان `up` بالا.
+6. سنجش بیرونی: `curl -H 'Host: tavonigas.ir' http://127.0.0.1:3012/` روی سرور؛ از بیرون مرورگر (آروان صفحه‌ی چالش می‌دهد)؛ `/login`، `/dashboard/my-shares` ⇒ `/login?callbackUrl=…`؛ موبایل ۳۷۵ با Playwright روی dev.
+7. پایان: گزارش کوتاه به PMO (آدرس با `role_addr.py PMO`)، ردیف PACK، `ledger.sh add-session`.
+
+کار باز بعدی همان بند ۴ و ۵ ی «کار باز» ی ETB-M1 در پایین (منتظر سعید / کارت chore ارجاع‌های `etebar.tavonigas.ir`).
+
+---
+
 # HANDOFF — ETB-M1 → ETB-M2 (۱۴۰۵/۰۷/۲۵)
 
 از وضعیت زنده‌ی مخزن نوشته شد. اول بخوان: `PACK.md` همین پوشه، `docs/etebar/features/landing.md` (§۶ تصمیم‌ها)،
