@@ -7,6 +7,10 @@
 //
 // ق۱۴: دیالوگ تأیید فصل را نام می‌برد و شرایط بازگشایی را می‌گوید، نه غیرقابل‌برگشت
 // بودن — آن جمله دیگر درست نیست.
+//
+// کارت ۱۷: دو یافتهٔ OPENING_SEED_MISSING و PERIOD_END_SNAPSHOT_MISSING کنار خودشان
+// دکمهٔ «محاسبهٔ ارزش موجودی» دارند که ValuationSnapshotSheet را با تاریخ/basis ثابت
+// (از خودِ یافته، نه از ورودی کاربر) باز می‌کند.
 'use client'
 
 import { useState } from 'react'
@@ -39,22 +43,36 @@ import {
   Skeleton,
 } from '@atlas/ui'
 import { PAYMENT_METHOD_LABEL, type PaymentMethod } from '@/app/(protected)/purchases/types'
+import { tehranDayKey } from '@/lib/reports/date-range'
+import type { ValuationBasis } from '@/lib/inventory/valuation-as-of'
 import { useClosePeriod, usePeriodPreflight, type ClosePeriodPayload } from '../hooks/use-period-detail'
+import { ValuationSnapshotSheet } from './valuation-snapshot-sheet'
+
+/** یافته ⟹ basis + تاریخِ همان یافته (ق۲: هرگز از ورودی کاربر). */
+const VALUATION_FINDING_TARGET: Partial<Record<string, { basis: ValuationBasis; useEndDate: boolean }>> = {
+  OPENING_SEED_MISSING: { basis: 'OPENING_SEED', useEndDate: false },
+  PERIOD_END_SNAPSHOT_MISSING: { basis: 'PERIOD_END', useEndDate: true },
+}
 
 export function ClosePeriodPanel({
   id,
   jalaliYear,
   quarter,
+  startDate,
+  endDate,
 }: {
   id: string
   jalaliYear: number
   quarter: number
+  startDate: string
+  endDate: string
 }) {
   const preflight = usePeriodPreflight(id, true)
   const closePeriod = useClosePeriod(id)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [settlement, setSettlement] = useState<'RETAINED' | 'PAID'>('RETAINED')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CARD_TRANSFER')
+  const [valuationTarget, setValuationTarget] = useState<{ basis: ValuationBasis; dateOnly: string } | null>(null)
 
   const findings = preflight.data?.data.findings ?? []
   const ready = preflight.data?.data.ready ?? false
@@ -172,20 +190,48 @@ export function ClosePeriodPanel({
                 </span>
               </div>
               <ul className="space-y-1.5">
-                {findings.map((finding, idx) => (
-                  <li
-                    key={`${finding.code}-${idx}`}
-                    className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2.5 text-sm text-foreground"
-                  >
-                    <KeenIcon icon="information-2" className="size-4 mt-0.5 text-destructive shrink-0" />
-                    <span>{finding.message}</span>
-                  </li>
-                ))}
+                {findings.map((finding, idx) => {
+                  const valuationTargetSpec = VALUATION_FINDING_TARGET[finding.code]
+                  return (
+                    <li
+                      key={`${finding.code}-${idx}`}
+                      className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2.5 text-sm text-foreground"
+                    >
+                      <KeenIcon icon="information-2" className="size-4 mt-0.5 text-destructive shrink-0" />
+                      <span className="flex-1">{finding.message}</span>
+                      {valuationTargetSpec && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="shrink-0"
+                          onClick={() =>
+                            setValuationTarget({
+                              basis: valuationTargetSpec.basis,
+                              dateOnly: tehranDayKey(new Date(valuationTargetSpec.useEndDate ? endDate : startDate)),
+                            })
+                          }
+                        >
+                          محاسبهٔ ارزش موجودی
+                        </Button>
+                      )}
+                    </li>
+                  )
+                })}
               </ul>
             </div>
           )}
         </CardContent>
       </Card>
+
+      <ValuationSnapshotSheet
+        open={valuationTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setValuationTarget(null)
+        }}
+        periodId={id}
+        basis={valuationTarget?.basis ?? 'PERIOD_END'}
+        dateOnly={valuationTarget?.dateOnly ?? ''}
+      />
     </>
   )
 }
