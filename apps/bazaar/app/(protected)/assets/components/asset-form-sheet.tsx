@@ -40,14 +40,14 @@ function nextJalaliMonth(jYear: number, jMonth: number) {
 }
 
 /**
- * تاریخ امروز به‌وقت تهران (UTC+3:30) — بدون عبور از متدهای مبتنی بر UTC
- * که پیش از ساعت ۰۳:۳۰ تهران یک روز اشتباه می‌دادند.
+ * تاریخ امروز به‌وقت تهران (UTC+3:30).
+ * همیشه دقیقاً ۲۱۰ دقیقه به Date.now() اضافه می‌شود — مستقل از منطقهٔ زمانی مرورگر —
+ * و سپس UTC getter ها خوانده می‌شوند. وابستگی به getTimezoneOffset() اشتباه بود:
+ * در مرورگر با TZ=Asia/Tehran، offset برابر −۲۱۰ دقیقه است و کل اختلاف به صفر می‌رسید،
+ * یعنی getter UTC زمان خام را برمی‌گرداند — دقیقاً تلهٔ AGENTS.md.
  */
 function todayTehranIso(): string {
-  const now = new Date()
-  // افزودن اختلاف UTC+3:30 به زمان جاری تا ساعت تهران در UTC getter درست باشد
-  const tehranMs = now.getTime() + ((3 * 60 + 30) - (-now.getTimezoneOffset())) * 60 * 1000
-  const t = new Date(tehranMs)
+  const t = new Date(Date.now() + 210 * 60 * 1000)
   const y = t.getUTCFullYear()
   const m = String(t.getUTCMonth() + 1).padStart(2, '0')
   const d = String(t.getUTCDate()).padStart(2, '0')
