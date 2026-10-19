@@ -36,3 +36,18 @@
 
 ## ممنوعیت‌ها رعایت شد
 push نشد · production لمس نشد · کانتینر/میزبان تغییر نکرد · سشن BZR/CRM دست نخورد.
+
+## به‌روزرسانی ۱۴۰۵/۰۷/۲۷ — سنجش زنده (impl-verify)
+
+| مورد | نتیجه |
+|---|---|
+| `atlas-dc up -d db redis minio` | ✅ Postgres `localhost:15432` (`select 1`)، Redis `16379` (PONG)، MinIO `19000` (`/minio/health/live` = ۲۰۰) |
+| `pnpm --filter @atlas/database db:generate:etebar` / `db:push:etebar` | ✅ Prisma 7.8.0، دیتابیس همگام |
+| `PORT=4100 pnpm dev:etebar` | ✅ `/login` = ۲۰۰ (۵٫۴ ثانیه)؛ سرور متوقف شد |
+| `lchown … invalid argument` | N/A — pull ی در کار نبود |
+| `apps/etebar/.env.local` | ❌→✅ وجود نداشت؛ ساخته شد (gitignored، ۶۰۰، پورت‌های ۱۵۴۳۲/۱۶۳۷۹، `NEXTAUTH_URL` روی ۴۱۰۰، secret تصادفی تازه) |
+
+یافته‌ها:
+- `pnpm` روی `node_modules` بدون TTY با `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY` می‌ایستد وقتی `pnpm-lock.yaml` محلی با `node_modules` نمی‌خواند؛ راه‌حل: `CI=true`. `pnpm-lock.yaml` در checkout اصلی تغییر محلی دارد (بلوک `services/claude-runner`) — کامیت/برگردانده نشد، مالکش مشخص نیست.
+- گزارش قدیمی «داکر permission denied» در `ef022d8a`/`af7af29f` مال کاربر `tech04` بود؛ روی tech01 (docker rootless) دیگر صدق نمی‌کند.
+- نمونه‌ی `.env.development.example` اتیبار به پورت‌های پیش‌فرض/نام سرویس compose اشاره می‌کند، نه پورت‌های جداشده‌ی tech01 — هر اپ دیگر هم `.env.local` خودش را لازم دارد.
