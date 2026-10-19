@@ -20,6 +20,7 @@ import { db } from '@/lib/db'
 import { jsonError, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { computeCategoryDiscount } from '@/lib/pricing/compute-sponsor-split'
 import { resolveEffectiveDiscount } from '@/lib/pricing/resolve-effective-discount'
+import { resolveInvoiceItemCost } from '@/lib/pricing/resolve-invoice-item-cost'
 import { getOrgCampaigns } from '@/lib/pricing/active-campaigns.server'
 import { linkBeneficiaryWithoutConsuming } from '@/lib/sponsor/apply-split'
 import { invoiceItemInputSchema } from '../validation'
@@ -95,7 +96,8 @@ export async function POST(req: NextRequest) {
       discountAmount: computeCategoryDiscount(lineTotal, discount.effectivePercent),
       discountLabel: discount.label,
       supplierId: product.supplierId,
-      purchaseUnitCost: product.purchasePrice ?? 0,
+      // کارت ۱۸ فاز ۱۷: همان تابع مسیر اصلی — کالای فقط‌تولیدی هم اینجا بهای صفر نگیرد
+      purchaseUnitCost: resolveInvoiceItemCost(product),
     }
   })
 

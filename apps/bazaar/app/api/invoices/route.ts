@@ -7,6 +7,7 @@ import { invoiceCreateSchema, invoiceStatusValues } from './validation'
 import { applySponsorSplitAndConsume, linkBeneficiaryWithoutConsuming } from '@/lib/sponsor/apply-split'
 import { computeCategoryDiscount } from '@/lib/pricing/compute-sponsor-split'
 import { resolveEffectiveDiscount } from '@/lib/pricing/resolve-effective-discount'
+import { resolveInvoiceItemCost } from '@/lib/pricing/resolve-invoice-item-cost'
 import { getOrgCampaigns } from '@/lib/pricing/active-campaigns.server'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 import { endOfTehranDay, startOfTehranDay, tehranDateRangeToUtc } from '@/lib/reports/date-range'
@@ -137,6 +138,10 @@ export async function POST(req: NextRequest) {
   // supplierId و purchaseUnitCost هم همین‌جا اسنپ‌شات می‌شوند. پیوست ۱ بند ۱-۲: discountAmount
   // هم اسنپ‌شات همین قلم است — از کمپین فعال اگر بود، وگرنه از درصد محصول/دسته — بدون این،
   // تغییر بعدی کمپین یا درصد دسته تسویهٔ فاکتورهای گذشته را هم عوض می‌کرد.
+  //
+  // 🔴 کارت ۱۸ فاز ۱۷: purchaseUnitCost دیگر مستقیم از product.purchasePrice نمی‌آید —
+  // کالای فقط‌تولیدی هیچ‌وقت purchasePrice ندارد (فقط currentUnitCost) و با فرمول قدیمی
+  // بهای صفر می‌فروخت. resolveInvoiceItemCost همان مبنای resolveCostBasis را می‌خواند.
   const items = data.items.map((item) => {
     const product = productMap.get(item.productId)!
     const unitPrice = product.price ?? 0
@@ -160,7 +165,7 @@ export async function POST(req: NextRequest) {
       discountAmount: computeCategoryDiscount(lineTotal, discount.effectivePercent),
       discountLabel: discount.label,
       supplierId: product.supplierId,
-      purchaseUnitCost: product.purchasePrice ?? 0,
+      purchaseUnitCost: resolveInvoiceItemCost(product),
       // پایهٔ مشمول طرح فقط اقلام دارای تخفیف — گام ۲ پیوست ۱ بند ۱-۳. از درصد مؤثر
       // (discount.effectivePercent)، نه خودِ دسته، تا با پیش‌نمایش سمت کلاینت (که فقط درصد
       // نهایی را می‌بیند، نه این‌که از کمپین/محصول/دسته آمده) دقیقاً یکی بماند.
