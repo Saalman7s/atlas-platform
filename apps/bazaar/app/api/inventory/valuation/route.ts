@@ -9,23 +9,24 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
-import { endOfTehranDay } from '@/lib/reports/date-range'
 import { computeStockValuation, writeValuationSnapshot } from '@/lib/inventory/write-valuation-snapshot'
+import { resolveValuationAsOf, type ValuationBasis } from '@/lib/inventory/valuation-as-of'
 
 const basisSchema = z.enum(['OPENING_SEED', 'MONTH_END', 'PERIOD_END'])
 
 // رشتهٔ YYYY-MM-DD همان چیزی که JalaliDatePicker برمی‌گرداند (date-range.ts). یک تاریخ
 // تقویمی هرگز نباید از toISOString عبور کند (AGENTS.md) — این‌جا هم برعکسش: رشتهٔ
-// تقویمی را با افست ثابت تهران (date-range.ts) به «پایان همان روز تهران» تبدیل می‌کنیم،
-// نه با new Date(str) خام که آن را نیمه‌شب UTC می‌خواند و در افست مثبت تهران یک روز
-// زودتر می‌افتد — دقیقاً همان تلهٔ مستندشده.
+// تقویمی را با افست ثابت تهران (date-range.ts) خوانده و فقط به یک تاریخ خام (بدون ساعت
+// معنادار) تبدیل می‌کنیم؛ لحظهٔ دقیق (اول یا آخر همان روز تهران) را `resolveValuationAsOf`
+// بر اساس `basis` تعیین می‌کند (کارت ۱۶ — پیش از این، همه‌چیز به اشتباه end-of-day
+// می‌شد و OPENING_SEED هرگز با `jalaliQuarterRange(...).startDate` تطابق نمی‌یافت).
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
 
-function parseAsOf(raw: string | null | undefined): Date | null {
+function parseDateOnly(raw: string | null | undefined): Date | null {
   if (!raw || !DATE_ONLY.test(raw)) return null
   const d = new Date(raw)
   if (Number.isNaN(d.getTime())) return null
-  return endOfTehranDay(d)
+  return d
 }
 
 export async function GET(req: NextRequest) {
@@ -39,14 +40,22 @@ export async function GET(req: NextRequest) {
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const sp = req.nextUrl.searchParams
-  const asOf = parseAsOf(sp.get('asOf'))
-  if (!asOf) return jsonError('asOf باید به شکل YYYY-MM-DD باشد', 422)
+  const dateOnly = parseDateOnly(sp.get('asOf'))
+  if (!dateOnly) return jsonError('asOf باید به شکل YYYY-MM-DD باشد', 422)
 
+  // basis پیش‌فرض PERIOD_END است (آخر روز) — همان رفتاری که این مسیر پیش از کارت ۱۶
+  // همیشه داشت، برای فراخوانی بدون basis صریح. وقتی basis صریح OPENING_SEED باشد باید
+  // به اولین لحظهٔ روز برود، وگرنه پیش‌نمایش با commit همان basis روی عدد متفاوتی
+  // توافق می‌کرد (ق۶: یک تابع محاسبه می‌کند، نه دو مسیر محاسباتی جدا).
+  let basis: ValuationBasis = 'PERIOD_END'
   const basisRaw = sp.get('basis')
   if (basisRaw !== null) {
     const basisParsed = basisSchema.safeParse(basisRaw)
     if (!basisParsed.success) return jsonError('basis نامعتبر است', 422)
+    basis = basisParsed.data
   }
+
+  const asOf = resolveValuationAsOf(dateOnly, basis)
 
   // پیش‌نمایش است — هیچ‌چیز نوشته نمی‌شود، فقط همان تابعی که commit هم از آن
   // استفاده می‌کند روی db معمولی (بدون تراکنش) اجرا می‌شود.
@@ -89,9 +98,10 @@ export async function POST(req: NextRequest) {
   const parsed = commitSchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
 
-  const asOf = parseAsOf(parsed.data.asOf)
-  if (!asOf) return jsonError('asOf باید به شکل YYYY-MM-DD باشد', 422)
+  const dateOnly = parseDateOnly(parsed.data.asOf)
+  if (!dateOnly) return jsonError('asOf باید به شکل YYYY-MM-DD باشد', 422)
   const basis = parsed.data.basis
+  const asOf = resolveValuationAsOf(dateOnly, basis)
 
   // 🔴 BRIEF ت۶ / ق۷: اسنپ‌شاتی که asOf آن داخل یک دورهٔ بسته‌شده می‌افتد رد می‌شود —
   // این عدد روی عددِ منجمد آن دوره اثر می‌گذارد و بازنویسی‌اش دقیقاً همان خطایی است که

@@ -17,6 +17,7 @@
 // حذف اسنپ‌شات PERIOD_END یک دورهٔ بازگشایی‌شده هم کار تراکنش بازگشایی کارت ۱۵ است،
 // نه این مسیر.
 import type { Prisma } from '@prisma/bazaar-client'
+import type { ValuationBasis } from './valuation-as-of'
 import { valueStockAt, type StockValuation } from './valuation'
 
 type Tx = Prisma.TransactionClient
@@ -46,14 +47,14 @@ export async function computeStockValuation(
 export interface WriteValuationSnapshotInput {
   organizationId: string
   asOf: Date
-  basis: 'OPENING_SEED' | 'MONTH_END' | 'PERIOD_END'
+  basis: ValuationBasis
   createdById: string
 }
 
 export interface WriteValuationSnapshotResult {
   id: string
   asOf: Date
-  basis: 'OPENING_SEED' | 'MONTH_END' | 'PERIOD_END'
+  basis: ValuationBasis
   totalValue: number
   uncostedProductCount: number
   negativeQtyProductCount: number
