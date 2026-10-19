@@ -23,7 +23,7 @@
 
 | card | owned paths (exclusive, file-level) | agent | wave | status | commit |
 |---|---|---|---|---|---|
-| [01](./cards/01.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../bazaar/migrations/20261019000000_phase21_fixed_assets/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱ | ⬜ | |
+| [01](./cards/01.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../bazaar/migrations/20261019000000_phase21_fixed_assets/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱ | ✅ | `3233030e` |
 | [02](./cards/02.md) | `apps/bazaar/lib/assets/depreciation-schedule.ts` + `.test.ts` | `impl-build` | ۲ | ⬜ | |
 | [03](./cards/03.md) | `apps/bazaar/lib/assets/period-depreciation.ts` + `.test.ts` | `impl-build` | ۲ | ⬜ | |
 | [04](./cards/04.md) | `apps/bazaar/lib/store-settings.ts` · `apps/bazaar/app/api/settings/route.ts` · `apps/bazaar/app/(protected)/settings/page.tsx` · `apps/bazaar/app/(protected)/settings/hooks/use-store-settings-form.ts` · `apps/bazaar/components/layouts/layout-14/components/sidebar-primary-menu.tsx` · `apps/bazaar/config/menu.ts` | `impl-chore` | ۲ | ⬜ | |
