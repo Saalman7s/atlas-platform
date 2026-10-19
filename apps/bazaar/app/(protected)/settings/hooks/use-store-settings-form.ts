@@ -16,6 +16,7 @@ export interface StoreSettingsPayload {
   featureExhibition: boolean
   featureCapital: boolean
   featureAccounting: boolean
+  featureFixedAssets: boolean
   /** فاز ۲۴ / ت۱۴-ب — فقط نمایشی، روی ساختار ذخیره‌سازی اثر ندارد */
   showCostCenterAsSubsidiary: boolean
   cashRoundingStep: number

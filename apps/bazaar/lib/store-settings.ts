@@ -31,6 +31,11 @@ export interface StoreSettings {
    */
   featureAccounting: boolean
   /**
+   * فاز ۲۱ — ماژول دارایی ثابت و استهلاک. خاموش یعنی این سازمان هنوز این ماژول را
+   * نخریده/فعال نکرده — پیش‌فرض `false` تا سه نصب موجود یک‌شبه تغییر نبینند.
+   */
+  featureFixedAssets: boolean
+  /**
    * فاز ۲۴ / ت۱۴-ب — **فقط نمایشی**: وقتی `true`، مرکز هزینهٔ هر ردیف سند در بخش
    * «تفصیلی»ها نشان داده می‌شود (ردیف مجازی، نه ردیف واقعی در `JournalLineSubsidiary`).
    * هیچ اثری روی ساختار ذخیره‌سازی ندارد — داده بایت‌به‌بایت یکسان است در هر دو حالت.
@@ -78,6 +83,7 @@ export const STORE_SETTINGS_SELECT = {
   featureExhibition: true,
   featureCapital: true,
   featureAccounting: true,
+  featureFixedAssets: true,
   showCostCenterAsSubsidiary: true,
   cashRoundingStep: true,
   pricingMarkupPercent: true,
@@ -103,6 +109,7 @@ type OrganizationSettingsRow = {
   featureExhibition: boolean
   featureCapital: boolean
   featureAccounting: boolean
+  featureFixedAssets: boolean
   showCostCenterAsSubsidiary: boolean
   cashRoundingStep: number
   pricingMarkupPercent: number
@@ -129,6 +136,7 @@ export function toStoreSettings(org: OrganizationSettingsRow): StoreSettings {
     featureExhibition: org.featureExhibition,
     featureCapital: org.featureCapital,
     featureAccounting: org.featureAccounting,
+    featureFixedAssets: org.featureFixedAssets,
     showCostCenterAsSubsidiary: org.showCostCenterAsSubsidiary,
     cashRoundingStep: org.cashRoundingStep,
     pricingMarkupPercent: org.pricingMarkupPercent,
@@ -165,6 +173,8 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   // (تعاونی، لوازم‌التحریر نمونه، آوین) هیچ‌کدام ماژول حسابداری را نخریده‌اند و نباید
   // در آن چند صد میلی‌ثانیهٔ اول یک گروه منوی «حسابداری» با درخت حساب خالی ببینند.
   featureAccounting: false,
+  // ⚠️ همان استدلال featureAccounting: سه نصب موجود نباید یک‌شبه نمایش‌شان تغییر کند.
+  featureFixedAssets: false,
   // ⚠️ همان استدلال featureAccounting: سه نصب موجود نباید یک‌شبه نمایش‌شان تغییر کند.
   showCostCenterAsSubsidiary: false,
   cashRoundingStep: 0,

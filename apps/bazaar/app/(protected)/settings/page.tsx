@@ -38,6 +38,7 @@ interface FormValues {
   featureExhibition: boolean
   featureCapital: boolean
   featureAccounting: boolean
+  featureFixedAssets: boolean
   showCostCenterAsSubsidiary: boolean
   cashRoundingStep: string
   pricingMarkupPercent: string
@@ -66,6 +67,7 @@ export default function SettingsPage() {
       featureExhibition: true,
       featureCapital: false,
       featureAccounting: false,
+      featureFixedAssets: false,
       showCostCenterAsSubsidiary: false,
       cashRoundingStep: '0',
       // همان اعداد تأییدشدهٔ ۱۴۰۵/۰۶/۰۶ — تا پیش از رسیدن تنظیمات سرور، فرم عدد
@@ -93,6 +95,7 @@ export default function SettingsPage() {
       featureExhibition: settings.featureExhibition,
       featureCapital: settings.featureCapital,
       featureAccounting: settings.featureAccounting,
+      featureFixedAssets: settings.featureFixedAssets,
       showCostCenterAsSubsidiary: settings.showCostCenterAsSubsidiary,
       cashRoundingStep: String(settings.cashRoundingStep),
       pricingMarkupPercent: String(settings.pricingMarkupPercent),
@@ -109,6 +112,7 @@ export default function SettingsPage() {
   const featureExhibition = watch('featureExhibition')
   const featureCapital = watch('featureCapital')
   const featureAccounting = watch('featureAccounting')
+  const featureFixedAssets = watch('featureFixedAssets')
   const showCostCenterAsSubsidiary = watch('showCostCenterAsSubsidiary')
   const activeExhibitionId = watch('activeExhibitionId')
   const defaultCategoryId = watch('defaultCategoryId')
@@ -126,6 +130,7 @@ export default function SettingsPage() {
       featureExhibition: values.featureExhibition,
       featureCapital: values.featureCapital,
       featureAccounting: values.featureAccounting,
+      featureFixedAssets: values.featureFixedAssets,
       showCostCenterAsSubsidiary: values.showCostCenterAsSubsidiary,
       cashRoundingStep: parseInt(values.cashRoundingStep || '0', 10) || 0,
       // ⚠️ fallback عمداً روی **رشتهٔ خالی** است نه روی عدد صفر: فیلد خالی یعنی «همان
@@ -289,6 +294,23 @@ export default function SettingsPage() {
                   id="featureAccounting"
                   checked={featureAccounting}
                   onCheckedChange={(v) => setValue('featureAccounting', v, { shouldDirty: true })}
+                />
+              </div>
+
+              <div className="flex items-start justify-between gap-4 border-t border-border pt-4">
+                <div>
+                  <Label htmlFor="featureFixedAssets" className="cursor-pointer">
+                    دارایی ثابت و استهلاک
+                  </Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    ثبت دارایی‌های ثابت، محاسبهٔ استهلاک دوره‌ای، و عملیات واگذاری. فقط
+                    سازمانی که این ماژول را خریده روشنش می‌کند.
+                  </p>
+                </div>
+                <Switch
+                  id="featureFixedAssets"
+                  checked={featureFixedAssets}
+                  onCheckedChange={(v) => setValue('featureFixedAssets', v, { shouldDirty: true })}
                 />
               </div>
 

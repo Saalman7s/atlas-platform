@@ -42,6 +42,7 @@ const settingsUpdateSchema = z.object({
   featureExhibition: z.boolean().optional(),
   featureCapital: z.boolean().optional(),
   featureAccounting: z.boolean().optional(),
+  featureFixedAssets: z.boolean().optional(),
   // فاز ۲۴ / ت۱۴-ب — پرچم نمایشی مرکز هزینه به‌عنوان تفصیلی
   showCostCenterAsSubsidiary: z.boolean().optional(),
   cashRoundingStep: z
