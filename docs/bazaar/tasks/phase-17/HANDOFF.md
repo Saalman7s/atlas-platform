@@ -1,3 +1,13 @@
+# HANDOFF — bazaar / phase 17, step 5 — CLOSED by BZR-M18 (1405/07/27)
+
+> **Step 5 is code-complete and live-verified.** BZR-M18 shipped 13g · ۱۷ · ۱۸ · ۱۹ and card ۱۳ passed all 27 rows
+> (runs A, B1, B2, C) on `bazaar_phase17_verify`. Card status lives in `PACK.md`, findings in `RETRO.md`.
+> **Nothing is pushed.** Push go-ahead and the `pnpm-lock.yaml` `claude-runner` line are asked at the end of BZR-M18.
+> Next work is not in this phase: PR review/merge, deploy, and the ۰۴ questions in `RETRO.md`.
+> The text below is BZR-M17's handoff to BZR-M18, kept for history.
+
+---
+
 # HANDOFF — bazaar / phase 17, step 5 (BZR-M17 → BZR-M18)
 
 > Written by manager `BZR-M17` on 1405/07/27 (2026-10-19) at ~210k context (hook warning).
