@@ -19,7 +19,6 @@
 
 ## Open for ۰۴
 
-- Backfill of existing `InvoiceItem.purchaseUnitCost = 0` rows for produced goods (card ۱۸ left history as is).
-- `valueStockAt` and RETURN moves: after card ۱۸, new returns carry the real cost. Old zero-cost returns in production still zero a product's valuation. This needs a production-data scout before anyone decides.
+- ~~Backfill of old zero-cost items~~ and ~~the old-returns study~~: ۰۴ approved both 1405/07/27, and card ۲۰ (`c4ca7819`) built them as one script (`--report` = the study). **Still to do:** Saeed/PMO runs it on production after deploy, per `docs/bazaar/deployment/BACKFILL_SALE_ITEM_COST.md`. This station cannot reach production.
 - Order of ROADMAP phases ۲۳ (module roles) and ۲۶ (activity log).
 - Gaps carried: `PeriodDistributionRow` lacks stakeholder `kind` (card ۱۰); `ValuationLine` lacks product name (card ۱۷).
