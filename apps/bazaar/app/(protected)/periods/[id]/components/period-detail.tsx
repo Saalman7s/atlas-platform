@@ -19,7 +19,7 @@ import {
 import { toJalali } from '@atlas/persian-date'
 import { PeriodPlBreakdown } from '@/components/reports/period-pl-breakdown'
 import { formatPeriodLabel, type PeriodStatus } from '../../types'
-import { usePeriod, usePeriodPLReport, useStakeholderKinds } from '../hooks/use-period-detail'
+import { usePeriod, usePeriodPLReport, usePeriodPreflight, useStakeholderKinds } from '../hooks/use-period-detail'
 import { ClosePeriodPanel } from './close-period-panel'
 import { ProfitDistributionTable } from './profit-distribution-table'
 import { ReopenPeriodPanel } from './reopen-period-panel'
@@ -41,6 +41,15 @@ export function PeriodDetail({ id }: { id: string }) {
   const report = reportQuery.data?.data
 
   const kindsQuery = useStakeholderKinds()
+
+  // فاز ۲۱ کارت ۱۳: همان کوئری‌کلیدی که ClosePeriodPanel برای preflight می‌زند (کش
+  // react-query مشترک، بدون درخواست تازه) — فقط برای گرفتن پیام آمادهٔ
+  // DEPRECIATION_MONTHS_MISSING و پاس‌دادنش به period-pl-breakdown؛ enabled فقط وقتی
+  // دوره باز است، چون PARTIAL روی دورهٔ بسته هرگز فریز نمی‌شود (ق۷ پک).
+  const preflightQuery = usePeriodPreflight(id, Boolean(period?.status === 'OPEN'))
+  const depreciationMissingFinding = preflightQuery.data?.data.findings.find(
+    (f) => f.code === 'DEPRECIATION_MONTHS_MISSING',
+  )
 
   if (periodQuery.isLoading) {
     return (
@@ -106,8 +115,17 @@ export function PeriodDetail({ id }: { id: string }) {
       ) : report ? (
         <>
           {/* ق۱۰: period-pl-breakdown عیناً رندر می‌شود — کپشن استهلاک و badge
-              computed داخل همان کامپوننت است، این‌جا چیدمان دوباره نمی‌شود. */}
-          <PeriodPlBreakdown data={report} />
+              computed داخل همان کامپوننت است، این‌جا چیدمان دوباره نمی‌شود.
+              فاز ۲۱ کارت ۱۳: coverage از همان report (کارت ۰۹) + پیام آمادهٔ preflight
+              بالا — دقیقاً همان جمله‌ای که ClosePeriodPanel کنارش لینک رفع می‌گذارد. */}
+          <PeriodPlBreakdown
+            data={report}
+            coverage={{
+              status: report.depreciationCoverage,
+              depreciationExpense: report.depreciationExpense,
+              missingMonthsMessage: depreciationMissingFinding?.message,
+            }}
+          />
 
           {showDistributions && (
             <ProfitDistributionTable

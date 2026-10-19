@@ -3,8 +3,13 @@
 // «استهلاک لحاظ نشده» رندر می‌شود — کارت‌های ۱۰ و ۱۲ به‌جای چیدمان خودشان همین را
 // رندر می‌کنند، پس هیچ صفحه‌ای نمی‌تواند این کپشن را از قلم بیندازد.
 //
-// 🔴 هیچ ورودی/ستون/برآورد استهلاکی این‌جا یا هیچ‌جای دیگر این فاز نیست (BRIEF ت۲):
-// عدد گم‌شده صریح، بهتر از عدد حدسی‌ای است که فاز ۲۱ را رد خواهد کرد.
+// فاز ۲۱ کارت ۱۳ (docs/bazaar/features/fixed-assets.md §۵-۴، PACK ق۹): حالا که ماژول
+// دارایی ثابت ساخته شده، کپشن بی‌قیدوشرط به سه حالتِ `coverage` تبدیل شده —
+// COVERED/NO_ASSET_REGISTER/PARTIAL. 🔴 `coverage` prop اجباری است و `default` ندارد؛
+// هر صدازنندهٔ این کامپوننت باید صریح دربارهٔ وضعیت استهلاک تصمیم بگیرد (تا tsc صفحه‌ای
+// که فراموش کرده را پیدا کند). و اگر در زمان اجرا بازهم `undefined` برسد (دادهٔ کهنهٔ
+// کش‌شده، مثلاً)، فال‌بک ساختاری همان کپشن فاز ۱۷ است، نه سکوت — این گیت باید ساختاری
+// بماند، شرطی‌شدنش دقیقاً همان محافظی است که ق۱۰ فاز ۱۷ گذاشته بود.
 //
 // Source برای الگوی Card/Table: apps/bazaar/app/(protected)/reports/components/payment-breakdown-table.tsx
 // Source برای الگوی Alert هشدار: apps/bazaar/app/(protected)/shifts/components/stale-shift-notice.tsx
@@ -30,7 +35,7 @@ import {
 } from '@atlas/ui'
 import { formatToman } from '@/app/(protected)/products/lib/format'
 import { formatPeriodLabel } from '@/app/(protected)/periods/types'
-import type { PeriodPLReportData } from '@/app/(protected)/periods/types'
+import type { DepreciationCoverage, PeriodPLReportData } from '@/app/(protected)/periods/types'
 
 const JALALI_MONTH_NAMES = [
   'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
@@ -53,15 +58,53 @@ interface PLLine {
   emphasis?: boolean
 }
 
+/**
+ * فاز ۲۱ کارت ۱۳ — ورودی قید استهلاک. صداکننده آن را از همان `data`ی گزارش دوره
+ * می‌سازد (`depreciationExpense`/`depreciationCoverage`، کارت ۰۹) به‌علاوهٔ پیام آمادهٔ
+ * preflight وقتی در دسترس است. `missingMonthsMessage` فقط برای PARTIAL خوانده می‌شود؛
+ * صفحاتی که preflight ندارند (مثل گزارش عمومی دوره، بدون شناسهٔ دوره) آن را نمی‌فرستند
+ * و تنها متن ثابت فاز ۱۷ نمایش داده می‌شود — خالی‌بودنش حذف قید نیست.
+ */
+export interface PeriodDepreciationCoverage {
+  status: DepreciationCoverage
+  depreciationExpense: number
+  /** عیناً `message` یافتهٔ preflight با کد DEPRECIATION_MONTHS_MISSING — نساخته‌شده
+   *  دوباره، فقط پاس‌داده‌شده، تا متن ماه‌های جامانده هیچ‌وقت از این‌جا واگرا نشود. */
+  missingMonthsMessage?: string
+}
+
 export interface PeriodPlBreakdownProps {
   data: PeriodPLReportData
+  /** 🔴 اجباری، بدون default — ق۹ پک فاز ۲۱: شرطی‌شدن کپشن استهلاک باید روی خودِ
+   *  prop باشد نه مقدار پیش‌فرضش، وگرنه tsc صدازنندهٔ فراموش‌کرده را گم می‌کند. */
+  coverage: PeriodDepreciationCoverage
+}
+
+/** قید فاز ۱۷ — عیناً، کلمه‌به‌کلمه (جملهٔ تأییدشدهٔ سعید، purchasing-costing-and-investors.md
+ *  §۸-۴). هم فال‌بک `coverage === undefined` در زمان اجرا، هم بدنهٔ حالت PARTIAL. */
+function Phase17DepreciationCaveat({ missingMonthsMessage }: { missingMonthsMessage?: string }) {
+  return (
+    <Alert variant="warning" appearance="light">
+      <AlertIcon><KeenIcon icon="information-2" /></AlertIcon>
+      <AlertTitle>استهلاک لحاظ نشده</AlertTitle>
+      <AlertDescription className="flex flex-col gap-1.5">
+        <span>
+          این عدد شامل استهلاک دارایی‌های ثابت نیست — ماژول دارایی ثابت و استهلاک
+          (فاز ۲۱) هنوز ساخته نشده. وقتی ساخته شود، سود خالص واقعی از این عدد کمتر
+          خواهد بود. تا آن زمان، هیچ برآورد یا عدد دستی استهلاکی جایگزین این کپشن
+          نمی‌شود — عدد گم‌شدهٔ صریح بهتر از عدد حدسی است.
+        </span>
+        {missingMonthsMessage && <span className="text-foreground">{missingMonthsMessage}</span>}
+      </AlertDescription>
+    </Alert>
+  )
 }
 
 /**
- * بلوک مشترک سود دوره — کارت ۰۹ آن را می‌سازد، کارت‌های ۱۰ و ۱۲ آن را رندر می‌کنند
+ * بلوک مشترک سود دوره — کارت ۰۹ داده را می‌سازد، کارت‌های ۱۰ و ۱۲ آن را رندر می‌کنند
  * (ق۱۰). همیشه با همین یک تایپ از پاسخ GET /api/reports/period کار می‌کند.
  */
-export function PeriodPlBreakdown({ data }: PeriodPlBreakdownProps) {
+export function PeriodPlBreakdown({ data, coverage }: PeriodPlBreakdownProps) {
   const lines: PLLine[] = [
     { label: 'درآمد (فروش منهای مرجوعی تأییدشده)', value: data.revenue },
     { label: 'ارزش موجودی اول دوره', value: data.openingInventoryValue },
@@ -92,17 +135,29 @@ export function PeriodPlBreakdown({ data }: PeriodPlBreakdownProps) {
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {/* ق۱۰ / BRIEF ت۲ — سطر پذیرش: هیچ شرطی ندارد، همیشه رندر می‌شود. */}
-        <Alert variant="warning" appearance="light">
-          <AlertIcon><KeenIcon icon="information-2" /></AlertIcon>
-          <AlertTitle>استهلاک لحاظ نشده</AlertTitle>
-          <AlertDescription>
-            این عدد شامل استهلاک دارایی‌های ثابت نیست — ماژول دارایی ثابت و استهلاک
-            (فاز ۲۱) هنوز ساخته نشده. وقتی ساخته شود، سود خالص واقعی از این عدد کمتر
-            خواهد بود. تا آن زمان، هیچ برآورد یا عدد دستی استهلاکی جایگزین این کپشن
-            نمی‌شود — عدد گم‌شدهٔ صریح بهتر از عدد حدسی است.
-          </AlertDescription>
-        </Alert>
+        {/* فاز ۲۱ کارت ۱۳ / ق۹ پک — گیت ساختاری: `coverage` نبودن (undefined در زمان
+            اجرا) یعنی فال‌بک به قید فاز ۱۷، نه حذف قید. هر سه حالت دیگر زیر `coverage`
+            واقعی تصمیم می‌گیرند، هیچ‌کدام شرط‌شان را از خودِ `data` نمی‌خوانند. */}
+        {!coverage ? (
+          <Phase17DepreciationCaveat />
+        ) : coverage.status === 'PARTIAL' ? (
+          <Phase17DepreciationCaveat missingMonthsMessage={coverage.missingMonthsMessage} />
+        ) : coverage.status === 'NO_ASSET_REGISTER' ? (
+          <Alert variant="info" appearance="light">
+            <AlertIcon><KeenIcon icon="information-2" /></AlertIcon>
+            <AlertTitle>بدون دفتر دارایی ثابت</AlertTitle>
+            <AlertDescription>
+              این سازمان دفتر دارایی ثابت ندارد؛ استهلاکی ثبت نشده
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <KeenIcon icon="check-circle" className="size-3.5" />
+            <span>
+              استهلاک دورهٔ {periodTitle(data)} لحاظ شده: {formatToman(coverage.depreciationExpense)}
+            </span>
+          </div>
+        )}
 
         <Table>
           <TableHeader>

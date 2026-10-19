@@ -61,6 +61,11 @@ export interface PeriodCreateResponse {
 
 export type DistributionSettlement = 'PAID' | 'RETAINED'
 
+/** فاز ۲۱ — عیناً `enum DepreciationCoverage` در schema.prisma؛ این‌جا به‌صورت یونیون
+ *  رشته‌ای تکرار شده، نه import از `@prisma/bazaar-client`، چون این فایل در کامپوننت‌های
+ *  کلاینت هم استفاده می‌شود (الگوی همین فایل برای `PeriodStatus`). */
+export type DepreciationCoverage = 'NO_ASSET_REGISTER' | 'COVERED' | 'PARTIAL'
+
 export interface PeriodDistributionRow {
   stakeholderId: string
   stakeholderName: string
@@ -90,6 +95,10 @@ export interface PeriodPLReportData {
   negativeQtyProductCount: number
   /** ق۱۰: همیشه false — هیچ فیلد استهلاکی (برآوردی یا دستی) هرگز این‌جا نمی‌آید. */
   depreciationIncluded: false
+  /** فاز ۲۱ §۵-۴ (کارت ۰۹ منتشر می‌کند) — از قبل داخل periodExpenses است، یک کسر
+   *  اضافه نیست؛ فقط تفکیک نمایشی برای قید روی صفحهٔ بستن/گزارش. */
+  depreciationExpense: number
+  depreciationCoverage: DepreciationCoverage
   /** فقط snapshotِ دورهٔ بسته مقدار دارد؛ live همیشه null (ق۶ — توزیع‌نشده منتشر نمی‌شود). */
   distributions: PeriodDistributionRow[] | null
   entriesReissueRequired?: boolean
