@@ -24,13 +24,13 @@
 | card | owned paths (exclusive, file-level) | agent | wave | status | commit |
 |---|---|---|---|---|---|
 | [01](./cards/01.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../bazaar/migrations/20261019000000_phase21_fixed_assets/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱ | ✅ | `3233030e` |
-| [02](./cards/02.md) | `apps/bazaar/lib/assets/depreciation-schedule.ts` + `.test.ts` | `impl-build` | ۲ | 🔄 fix: straight-line overshoots with prior | `791cb229` |
+| [02](./cards/02.md) | `apps/bazaar/lib/assets/depreciation-schedule.ts` + `.test.ts` | `impl-build` | ۲ | ✅ | `791cb229` + fix `0aede172` |
 | [03](./cards/03.md) | `apps/bazaar/lib/assets/period-depreciation.ts` + `.test.ts` | `impl-build` | ۲ | ✅ | `83dc3911` |
 | [04](./cards/04.md) | `apps/bazaar/lib/store-settings.ts` · `apps/bazaar/app/api/settings/route.ts` · `apps/bazaar/app/(protected)/settings/page.tsx` · `apps/bazaar/app/(protected)/settings/hooks/use-store-settings-form.ts` · `apps/bazaar/components/layouts/layout-14/components/sidebar-primary-menu.tsx` · `apps/bazaar/config/menu.ts` | `impl-chore` | ۲ | ✅ | `8a0e884a` |
-| [05](./cards/05.md) | `apps/bazaar/lib/assets/run-depreciation.ts` · `apps/bazaar/lib/assets/system-expense-category.ts` · `apps/bazaar/app/api/assets/depreciation/route.ts` | `impl-build` | ۳ | ⬜ | |
-| [06](./cards/06.md) | `apps/bazaar/app/api/assets/route.ts` · `apps/bazaar/app/api/assets/[id]/route.ts` · `apps/bazaar/app/api/asset-groups/route.ts` · `apps/bazaar/app/api/asset-groups/[id]/route.ts` | `impl-feature` | ۳ | ⬜ | |
+| [05](./cards/05.md) | `apps/bazaar/lib/assets/run-depreciation.ts` · `apps/bazaar/lib/assets/system-expense-category.ts` · `apps/bazaar/app/api/assets/depreciation/route.ts` | `impl-build` | ۳ | ✅ | `20a67a92` |
+| [06](./cards/06.md) | `apps/bazaar/app/api/assets/route.ts` · `apps/bazaar/app/api/assets/[id]/route.ts` · `apps/bazaar/app/api/asset-groups/route.ts` · `apps/bazaar/app/api/asset-groups/[id]/route.ts` | `impl-feature` | ۳ | ✅ | `f3451cff` |
 | [07](./cards/07.md) | `apps/bazaar/lib/assets/dispose-asset.ts` + `.test.ts` · `apps/bazaar/app/api/assets/[id]/dispose/route.ts` | `impl-build` | ۳ | ⬜ | |
-| [08](./cards/08.md) | `apps/bazaar/app/api/expenses/[id]/route.ts` · `apps/bazaar/app/api/expense-categories/[id]/route.ts` | `impl-feature` | ۳ | ⬜ | |
+| [08](./cards/08.md) | `apps/bazaar/app/api/expenses/[id]/route.ts` · `apps/bazaar/app/api/expense-categories/[id]/route.ts` | `impl-feature` | ۳ | ✅ | `ef5e2bd5` |
 | [09](./cards/09.md) | `apps/bazaar/lib/periods/collect-period-inputs.ts` · `apps/bazaar/lib/periods/close-period.ts` · `apps/bazaar/app/api/reports/period/route.ts` | `impl-build` | ۴ | ⬜ | |
 | [10](./cards/10.md) | `apps/bazaar/app/(protected)/assets/page.tsx` · `.../assets/types.ts` · `.../assets/hooks/**` · `.../assets/components/**` | `impl-feature` | ۴ | ⬜ | |
 | [11](./cards/11.md) | `apps/bazaar/app/(protected)/assets/[id]/**` | `impl-feature` | ۵ | ⬜ | |
