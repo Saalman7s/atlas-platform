@@ -146,6 +146,17 @@
 همهٔ این‌ها در [`.claude/agents/`](../../../.claude/agents/) تعریف شده‌اند، پس در **هر
 نشستی** روی این مخزن در دسترس‌اند — چیزی برای راه‌اندازی نیست.
 
+> 🔴 **ولی کدام نسخه‌ی `.claude/agents/`؟ آن‌که نشست از آن *راه افتاده*، نه worktree ای که واردش شده.**
+> (`BZR-M20`/`BZR-M21`، ۱۴۰۵/۰۷/۲۸.) کامیت `a65ab821` روی شاخه‌ی `bazaar/bzr-m19-phase21`
+> `maxTurns` ی `impl-verify` را ۶۰ ⟵ ۱۱۰ کرد. نشست مدیر از `~/projects/atlas-platform` (روی `main`)
+> راه افتاده بود و با `EnterWorktree` به worktree رفته بود. کارت ۲۵ باز هم روی **۶۰** ایستاد.
+> سنجیده‌شده: نسخه‌ی کلون اصلی `maxTurns: 60`، نسخه‌ی worktree `110`. نسخه‌ی سطح کاربر
+> (`~/.claude/agents/`، symlink) هم ۶۰ است. پس ادیت تعریف agent یا skill روی شاخه‌ی worktree
+> **تا وقتی آن شاخه در checkout ی کلون اصلی نیامده، اثری ندارد.**
+> **گارد:** «درست شد» را فقط بعد از دیدن اثر بنویس (کارگر بعدی واقعاً از سقف قدیم گذشت).
+> اگر اثر همین الان لازم است، نشست را از داخل همان worktree راه بینداز (`cd` به worktree، بعد `claude`).
+> اگر نمی‌شود، سقف را در پرامپت dispatch بنویس و برای ادامه بودجه بگذار (§۲ «کارگری که سقف خورد»).
+
 ---
 
 ## ۲. چرخهٔ کار مدیر
@@ -946,6 +957,22 @@ transcript مدیر در تحویل می‌میرد؛ مخزن نمی‌میرد
 | [`scripts/ops/ledger.sh`](../../../scripts/ops/ledger.sh) | دفتر پختگی: `best <module>` مرجع کپی را برمی‌گرداند (قدم ۱ چرخهٔ §۲)، `core-candidates` هر چیزی که L4 است و هنوز `local`، `show <app>`، `render`، `add`، `next-code <app>`. اسکیما و قواعدش در [`ledger/README.md`](./ledger/README.md) و [`MATURITY_LEDGER.md`](./MATURITY_LEDGER.md) |
 | [`scripts/ops/retro.sh`](../../../scripts/ops/retro.sh) | اندازه‌گیری نشست در برابر این پروتکل: دور سؤال و تکرار موضوع، تعداد واگذاری، رعایت ۵۰٪، compact. ورودی `/impl-retro` |
 | [`scripts/ops/standup.sh`](../../../scripts/ops/standup.sh) | گزارش دوره‌ای/آخر روز، همهٔ مخازن و همهٔ حساب‌ها — [`AGENT_FARM.md`](./AGENT_FARM.md) §۵ |
+
+> 🔴 **مدیری که داخل worktree کار می‌کند — دو تله‌ی ابزار** (`BZR-M20`/`BZR-M21`، ۱۴۰۵/۰۷/۲۸):
+>
+> 1. `session-report.sh` و `retro.sh` به‌طور پیش‌فرض transcript را برای `cwd` پیدا می‌کنند. این پوشه برای
+>    worktree (`…-.claude-worktrees-<name>`) خالی است، چون transcript زیر پوشه‌ی راه‌اندازی
+>    (`-home-<user>-projects-atlas-platform`) نوشته می‌شود. نتیجه: `no session history`. `ledger.sh claim` هم
+>    به همین دلیل «degraded» می‌شود. علت کاربر `tech01` نیست، worktree است.
+>    مسیر کلون اصلی را بده تا کار کند:
+>
+>    ```bash
+>    ./scripts/ops/session-report.sh --manager --project ~/projects/atlas-platform
+>    ```
+>
+>    `--self` حتی با این پرچم هم نشستِ `claude --bg` را پیدا نکرد. CTX خودت را از ستون فهرست `--manager` بخوان.
+> 2. هارنس worktree فرمان git ی ترکیبی (`&&`، `;`، `cd … && git`) و `sed -i` روی مسیر متغیر را رد می‌کند.
+>    هر فرمان git را جدا بزن (`git add`، بعد `git commit -m … -- <paths>`) و ادیت را با Edit انجام بده.
 
 ---
 

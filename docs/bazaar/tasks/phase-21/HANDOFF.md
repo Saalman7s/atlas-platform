@@ -19,7 +19,10 @@ net −5,442,864 · B CLOSED NO_ASSET_REGISTER 120,000 · C CLOSED PARTIAL (ack)
 3. Reopening a real old period that holds a disposal **gain** (it would re-close higher) — his call, see ق۱۰.
 4. `atlas-programming/main` is ~784 commits behind `shared/main`; PRs #71/#72 list that history.
 
-**Findings for the next retro (not yet written into docs):**
+**Findings for the next retro** — ✅ written by `BZR-M21` (1405/07/28) into `IMPLEMENTATION_MANAGEMENT.md` §۱ (agent
+definitions load from the launch clone, measured: main 60 / worktree 110) and §۸ (worktree tool traps; the
+session-report failure is the worktree cwd, not user `tech01` — pass `--project ~/projects/atlas-platform`), plus the
+`scripts/README.md` row. Not a PITFALLS entry: one instance so far, PITFALLS needs two from different apps.
 - `impl-verify` `maxTurns: 110` (`a65ab821`) did **not** take effect: card 25 still stopped at 60. Agent files are
   probably read from the main clone `~/projects/atlas-platform/.claude/agents`, not the worktree — the change only
   lands once this branch is merged. Check before claiming the fix.
