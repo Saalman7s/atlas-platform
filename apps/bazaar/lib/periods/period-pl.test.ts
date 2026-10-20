@@ -11,6 +11,8 @@ describe('computePeriodPL', () => {
       closingInventoryValue: 1_200_000,
       revenue: 0,
       periodExpenses: 0,
+      nonOperatingIncome: 0,
+      nonOperatingExpense: 0,
     })
 
     expect(result.cogs).toBe(0)
@@ -26,6 +28,8 @@ describe('computePeriodPL', () => {
       closingInventoryValue: 1_200_000,
       revenue: 0,
       periodExpenses: 0,
+      nonOperatingIncome: 0,
+      nonOperatingExpense: 0,
     })
     expect(wrong.cogs).toBe(1_000_000) // نتیجهٔ غلط — دلیل همان نگهبانی که نام فیلد می‌دهد
   })
@@ -38,6 +42,8 @@ describe('computePeriodPL', () => {
       closingInventoryValue: 800_000,
       revenue: 0,
       periodExpenses: 0,
+      nonOperatingIncome: 0,
+      nonOperatingExpense: 0,
     })
     expect(result.cogs).toBe(500_000 + 2_000_000 + 300_000 - 800_000) // 2,000,000
   })
@@ -50,12 +56,14 @@ describe('computePeriodPL', () => {
       closingInventoryValue: 0,
       revenue: 3_000_000,
       periodExpenses: 0,
+      nonOperatingIncome: 0,
+      nonOperatingExpense: 0,
     })
     expect(result.cogs).toBe(1_000_000)
     expect(result.grossProfit).toBe(2_000_000)
   })
 
-  it('netProfit = grossProfit − periodExpenses، و می‌تواند منفی باشد — این خطا نیست (BRIEF ت۲)', () => {
+  it('netProfit = operatingProfit (= grossProfit − periodExpenses) وقتی غیرعملیاتی صفر است، و می‌تواند منفی باشد — این خطا نیست (BRIEF ت۲)', () => {
     const result = computePeriodPL({
       openingInventoryValue: 0,
       purchasesValue: 500_000,
@@ -63,8 +71,12 @@ describe('computePeriodPL', () => {
       closingInventoryValue: 0,
       revenue: 400_000,
       periodExpenses: 300_000,
+      nonOperatingIncome: 0,
+      nonOperatingExpense: 0,
     })
     expect(result.grossProfit).toBe(-100_000)
+    expect(result.operatingProfit).toBe(-400_000)
+    expect(result.nonOperatingResult).toBe(0)
     expect(result.netProfit).toBe(-400_000)
     expect(result.netProfit).toBeLessThan(0)
   })
@@ -77,6 +89,8 @@ describe('computePeriodPL', () => {
       closingInventoryValue: 4,
       revenue: 5,
       periodExpenses: 6,
+      nonOperatingIncome: 7,
+      nonOperatingExpense: 8,
     }
     const result = computePeriodPL(input)
     expect(result).toMatchObject(input)
@@ -90,9 +104,78 @@ describe('computePeriodPL', () => {
       closingInventoryValue: 0,
       revenue: 0,
       periodExpenses: 0,
+      nonOperatingIncome: 0,
+      nonOperatingExpense: 0,
     })
     expect(result.cogs).toBe(0)
     expect(result.grossProfit).toBe(0)
     expect(result.netProfit).toBe(0)
+  })
+
+  // ق۱۰ (افزودهٔ ۱۴۰۵/۰۷/۲۸ به پاسخ ۰۴ به س۲) — واگذاری دارایی ثابت، غیرعملیاتی و جزء netProfit علامت‌دار.
+
+  it('ق۱۰ — فقط سود واگذاری: nonOperatingIncome بالا می‌برد netProfit را فراتر از operatingProfit', () => {
+    const result = computePeriodPL({
+      openingInventoryValue: 0,
+      purchasesValue: 0,
+      productionConversionValue: 0,
+      closingInventoryValue: 0,
+      revenue: 1_000_000,
+      periodExpenses: 200_000,
+      nonOperatingIncome: 300_000, // سود واگذاری
+      nonOperatingExpense: 0,
+    })
+    expect(result.operatingProfit).toBe(800_000)
+    expect(result.nonOperatingResult).toBe(300_000)
+    expect(result.netProfit).toBe(1_100_000)
+  })
+
+  it('ق۱۰ — فقط زیان واگذاری: nonOperatingExpense پایین می‌برد netProfit را', () => {
+    const result = computePeriodPL({
+      openingInventoryValue: 0,
+      purchasesValue: 0,
+      productionConversionValue: 0,
+      closingInventoryValue: 0,
+      revenue: 1_000_000,
+      periodExpenses: 200_000,
+      nonOperatingIncome: 0,
+      nonOperatingExpense: 150_000, // زیان واگذاری — قدرِ مطلق
+    })
+    expect(result.operatingProfit).toBe(800_000)
+    expect(result.nonOperatingResult).toBe(-150_000)
+    expect(result.netProfit).toBe(650_000)
+  })
+
+  it('ق۱۰ — هم سود هم زیان واگذاری در یک دوره: هر دو ستون غیرمنفی، تفاضلشان وارد netProfit می‌شود', () => {
+    const result = computePeriodPL({
+      openingInventoryValue: 0,
+      purchasesValue: 0,
+      productionConversionValue: 0,
+      closingInventoryValue: 0,
+      revenue: 1_000_000,
+      periodExpenses: 200_000,
+      nonOperatingIncome: 500_000, // واگذاری دارایی ۱: سود
+      nonOperatingExpense: 350_000, // واگذاری دارایی ۲: زیان
+    })
+    expect(result.operatingProfit).toBe(800_000)
+    expect(result.nonOperatingResult).toBe(150_000)
+    expect(result.netProfit).toBe(950_000)
+  })
+
+  it('ق۱۰ — یک nonOperatingResult منفی می‌تواند operatingProfit مثبت را به زیان خالص دوره تبدیل کند', () => {
+    const result = computePeriodPL({
+      openingInventoryValue: 0,
+      purchasesValue: 0,
+      productionConversionValue: 0,
+      closingInventoryValue: 0,
+      revenue: 500_000,
+      periodExpenses: 300_000,
+      nonOperatingIncome: 0,
+      nonOperatingExpense: 400_000, // زیان بزرگ واگذاری — بیشتر از کل operatingProfit
+    })
+    expect(result.operatingProfit).toBe(200_000)
+    expect(result.nonOperatingResult).toBe(-400_000)
+    expect(result.netProfit).toBe(-200_000)
+    expect(result.netProfit).toBeLessThan(0)
   })
 })

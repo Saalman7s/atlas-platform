@@ -113,6 +113,11 @@ export async function closePeriod(
         revenue: pl.revenue,
         grossProfit: pl.grossProfit,
         periodExpenses: pl.periodExpenses,
+        // ق۱۰ (فاز ۲۱، کارت ۲۰): اتحاد تازه، سه ستون — operatingProfit دقیقاً همان
+        // netProfit قدیم فاز ۱۷ است، فریز هم‌زمان با بقیهٔ این بلاک.
+        operatingProfit: pl.operatingProfit,
+        nonOperatingIncome: pl.nonOperatingIncome,
+        nonOperatingExpense: pl.nonOperatingExpense,
         netProfit: pl.netProfit,
         uncostedProductCount: inputs.uncostedProductCount,
         negativeQtyProductCount: inputs.negativeQtyProductCount,

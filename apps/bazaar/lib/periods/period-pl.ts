@@ -32,6 +32,17 @@ export interface PeriodPLInput {
   revenue: number
   /** هزینه‌های `PERIOD_COST` دوره — فقط این دسته، نه `PRODUCT_COST` (که در تولید/خرید حساب شده). */
   periodExpenses: number
+  /**
+   * فاز ۲۱، ق۱۰ — Σ `AssetDisposal.result` دوره که مثبت است (سود واگذاری)، فیلتر روی
+   * `disposedAt` نه `createdAt` (همان ساعت ق۳). **مقدار غیرمنفی** — علامت از خودِ اتحاد
+   * `netProfit` می‌آید، نه از این فیلد.
+   */
+  nonOperatingIncome: number
+  /**
+   * فاز ۲۱، ق۱۰ — Σ (−`AssetDisposal.result`) دوره که `result` منفی است (زیان واگذاری)،
+   * یعنی قدرِ مطلق زیان. **مقدار غیرمنفی**. هیچ `ExpenseDoc`ای این عدد را نمی‌سازد.
+   */
+  nonOperatingExpense: number
 }
 
 export interface PeriodPL extends PeriodPLInput {
@@ -40,11 +51,23 @@ export interface PeriodPL extends PeriodPLInput {
   /** `revenue − cogs`. */
   grossProfit: number
   /**
-   * `grossProfit − periodExpenses`.
+   * `grossProfit − periodExpenses`. دقیقاً همان عددی که تا پیش از ۱۴۰۵/۰۷/۲۸ `netProfit`
+   * نام داشت — فقط نامش درست شد.
    *
    * ⚠️ می‌تواند منفی باشد و این خطا نیست (`BRIEF ت۲`). هیچ ترم استهلاک — نه برآوردی، نه
    * دستی — هرگز به این فرمول اضافه نمی‌شود؛ کپشن «استهلاک لحاظ نشده» کار لایهٔ نمایش است
    * (ق۱۰)، نه این فایل.
+   */
+  operatingProfit: number
+  /** `nonOperatingIncome − nonOperatingExpense`. می‌تواند منفی باشد — یک زیان واگذاری
+   *  می‌تواند `operatingProfit` مثبت را منفی کند، و این دقیقاً رفتار خواسته‌شده است. */
+  nonOperatingResult: number
+  /**
+   * `operatingProfit + nonOperatingResult` (۱۴۰۵/۰۷/۲۸ — پاسخ ۰۴ به س۲، ق۱۰).
+   *
+   * ⚠️ می‌تواند منفی باشد و این خطا نیست (`BRIEF ت۲`) — منفی‌اش «زیان خالص دوره» است.
+   * هیچ ترم استهلاک — نه برآوردی، نه دستی — هرگز به این فرمول اضافه نمی‌شود؛ کپشن
+   * «استهلاک لحاظ نشده» کار لایهٔ نمایش است (ق۱۰)، نه این فایل.
    */
   netProfit: number
 }
@@ -58,12 +81,16 @@ export interface PeriodPL extends PeriodPLInput {
 export function computePeriodPL(input: PeriodPLInput): PeriodPL {
   const cogs = input.openingInventoryValue + input.purchasesValue + input.productionConversionValue - input.closingInventoryValue
   const grossProfit = input.revenue - cogs
-  const netProfit = grossProfit - input.periodExpenses
+  const operatingProfit = grossProfit - input.periodExpenses
+  const nonOperatingResult = input.nonOperatingIncome - input.nonOperatingExpense
+  const netProfit = operatingProfit + nonOperatingResult
 
   return {
     ...input,
     cogs,
     grossProfit,
+    operatingProfit,
+    nonOperatingResult,
     netProfit,
   }
 }
