@@ -21,7 +21,7 @@
 |---|---|
 | ✅ built + audited | 01–14 and 11b (fixes found at audit: 02 straight-line overshoot with prior depreciation `0aede172`; 10 «today» off-by-one before 03:30 Tehran `d0d1191c`; 11b API month + `LOSS` kind `6d0061e1`) |
 | ✅ live-verified | 15 (5/5) |
-| 🔄 | **16** — verifier hit its 60-turn cap, was told to finish its report. Read its result from `git log`/DB state, not memory: if no report reached you, **rerun card 16 from its reset step** with a fresh `impl-verify` |
+| ✅ live-verified | **16** (5/5; cost-lock PATCH → 409). State left: org A runs ۴/۵/۶ (1,333,333 · 1,958,333 · 1,958,333; Σ **5,249,999**, COVERED), org C run ۶ only (166,667, PARTIAL), 0 periods, `CARD15-TEST` deleted. 🔴 `VERIFY_ENV.md` prints Σ 5,916,999 but its own per-asset table sums to 5,249,999 — decide which is wrong (impl-scout) and fix the doc before card 17 compares numbers |
 | ⬜ next | 17 (close period with depreciation) → 18 (reopen). Strictly sequential; each card's header says what it inherits |
 | then | ROADMAP row ۲۱ → ✅, `/impl-retro`, ledger close (`ledger.sh add-session`) |
 
