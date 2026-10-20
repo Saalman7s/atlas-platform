@@ -82,7 +82,13 @@ export function computePeriodPL(input: PeriodPLInput): PeriodPL {
   const cogs = input.openingInventoryValue + input.purchasesValue + input.productionConversionValue - input.closingInventoryValue
   const grossProfit = input.revenue - cogs
   const operatingProfit = grossProfit - input.periodExpenses
-  const nonOperatingResult = input.nonOperatingIncome - input.nonOperatingExpense
+  // 🔴 `+ 0` نرمال‌سازی می‌کند: اگر ورودی `-0` باشد (مثلاً جمعی خالی که منفی شده —
+  // دقیقاً تلهٔ collect-period-inputs.ts دربارهٔ nonOperatingExpense)، `-0 + 0 === 0`
+  // (صفرِ مثبت، نه `-0`) طبق IEEE754. بدون این، `-0` از `...input` پایین عبور می‌کرد و
+  // روی JSON/toLocaleString می‌توانست «-۰» چاپ شود.
+  const nonOperatingIncome = input.nonOperatingIncome + 0
+  const nonOperatingExpense = input.nonOperatingExpense + 0
+  const nonOperatingResult = nonOperatingIncome - nonOperatingExpense
   const netProfit = operatingProfit + nonOperatingResult
 
   return {
@@ -90,6 +96,8 @@ export function computePeriodPL(input: PeriodPLInput): PeriodPL {
     cogs,
     grossProfit,
     operatingProfit,
+    nonOperatingIncome,
+    nonOperatingExpense,
     nonOperatingResult,
     netProfit,
   }
