@@ -332,6 +332,8 @@ model User {
   // (reopenedById) دست‌نخورده می‌ماند.
   reopenedAccountingPeriods        AccountingPeriod[] @relation("PeriodReopenedBy")
   createdPeriodReopenBackups       PeriodReopenBackup[]
+  // فاز ۲۱، ق۱۲ — سومین رابطه به AccountingPeriod، باز هم نام صریح لازم است
+  depreciationApprovedPeriods      AccountingPeriod[] @relation("PeriodDepreciationApprovedBy")
   // فاز ۲۱ — دفتر دارایی ثابت و استهلاک
   createdFixedAssets      FixedAsset[]
   createdDepreciationRuns DepreciationRun[]
@@ -1607,6 +1609,13 @@ model AccountingPeriod {
   // ≥۱ دارایی هست ولی ≥۱ ماه اجرا نشده (قید فاز ۱۷ می‌ماند + blocker بستن، کد
   // DEPRECIATION_MONTHS_MISSING — ق۷ پک).
   depreciationCoverage  DepreciationCoverage @default(NO_ASSET_REGISTER)
+
+  // فاز ۲۱، ق۱۲ (افزودهٔ ۱۴۰۵/۰۷/۲۸ به پاسخ س۸): برداشتن قید استهلاک یک دورهٔ بستهٔ
+  // COVERED تأیید مدیر می‌خواهد. فقط نمایشی — netProfit و توزیع سود تکان نمی‌خورند.
+  // بازگشایی هر دو ستون را NULL می‌کند (بستن دوباره یعنی عدد تازه، تأیید تازه لازم).
+  depreciationApprovedAt   DateTime?
+  depreciationApprovedById String?
+  depreciationApprovedBy   User? @relation("PeriodDepreciationApprovedBy", fields: [depreciationApprovedById], references: [id], onDelete: SetNull)
 
   // ق۲ بخش ۳: موجودی بدون بهای شناخته‌شده و موجودی با مقدار منفی برچسب می‌خورند، نه
   // حدس زده می‌شوند — همین دو عدد کنار netProfit روی صفحهٔ بستن منتشر می‌شود.
