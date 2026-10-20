@@ -1,4 +1,30 @@
-# HANDOFF — bazaar / phase 21 (fixed assets & depreciation) — BZR-M19 → BZR-M20
+# HANDOFF — bazaar / phase 21 (fixed assets & depreciation) — BZR-M19 → BZR-M20 → next
+
+## BZR-M20 → next (1405/07/28, written at ~206k context)
+
+**Done after the first close below:** ۰۴ answered spec §۸ **س۲** (disposal gain *and* loss = non-operating, shown in
+their own P&L section, part of net profit or net loss; negative result labelled «زیان خالص دوره») and **س۳** (a
+missing depreciation month warns + needs explicit acknowledgement, no longer blocks). Addendum cards **19–25** all ✅
+in `PACK.md` (build 19–22, 24 audited clean; live-verify 23 and 25 each 5/5). Decisions: ق۱۰ (new), ق۷ superseded note.
+
+**Verify env now:** migration `20261020000000_phase21_non_operating_disposal` applied to `bazaar_phase21_verify`;
+dev server on **:4106** restarted by card 23 (`setsid nohup pnpm exec next dev -p 4106` in `apps/bazaar`, log
+`~/.claude/jobs/6fff5652/tmp/bazaar-4106.log` — that job dir dies with BZR-M20's job). ف۲ 1405: A CLOSED COVERED
+net −5,442,864 · B CLOSED NO_ASSET_REGISTER 120,000 · C CLOSED PARTIAL (ack) −61,667. A ف۳ open, live −2,625,001.
+`FA21A-001/002` and `FA21C-001` DISPOSED.
+
+**Open — all ۰۴'s, nothing for a worker:**
+1. 🔴 ۰۴'s own **browser sign-off** of phases ۱۷ and ۲۱ (PRs #71/#72). Remind him first thing.
+2. Spec §۸ س۱, س۴–س۸: he said he answers them in a later time slot. Defaults ship until then.
+3. Reopening a real old period that holds a disposal **gain** (it would re-close higher) — his call, see ق۱۰.
+4. `atlas-programming/main` is ~784 commits behind `shared/main`; PRs #71/#72 list that history.
+
+**Findings for the next retro (not yet written into docs):**
+- `impl-verify` `maxTurns: 110` (`a65ab821`) did **not** take effect: card 25 still stopped at 60. Agent files are
+  probably read from the main clone `~/projects/atlas-platform/.claude/agents`, not the worktree — the change only
+  lands once this branch is merged. Check before claiming the fix.
+- `session-report.sh` / `retro.sh --self` fail under user `tech01` (ledger `claim`/`add-session` degrade).
+- The worktree harness refuses `sed -i` on a variable path and any compound git command — use Edit + plain git.
 
 > ✅ **Closed by `BZR-M20`, 1405/07/28.** VERIFY_ENV total fixed (5,249,999), cards 17 + 18 live-verified 5/5 each,
 > ROADMAP row ۲۱ ✅, retro done (`a65ab821`), ledger closed. Phase 21 has no open card. What remains is ۰۴'s:
