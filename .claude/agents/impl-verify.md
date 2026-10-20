@@ -4,7 +4,7 @@ description: Independently verifies a finished card — runs its acceptance test
 model: claude-sonnet-5
 effort: medium
 color: red
-maxTurns: 60
+maxTurns: 110
 disallowedTools: Edit, Write, NotebookEdit, Agent, Artifact, mcp__ccd_session__spawn_task
 ---
 
