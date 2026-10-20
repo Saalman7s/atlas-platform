@@ -40,6 +40,7 @@ import {
   TableHeader,
   TableRow,
 } from '@atlas/ui'
+import { toJalaliDateTime } from '@atlas/persian-date'
 import { formatToman } from '@/app/(protected)/products/lib/format'
 import { formatPeriodLabel } from '@/app/(protected)/periods/types'
 import type { DepreciationCoverage, PeriodPLReportData } from '@/app/(protected)/periods/types'
@@ -78,6 +79,10 @@ interface PLLine {
  * preflight وقتی در دسترس است. `missingMonthsMessage` فقط برای PARTIAL خوانده می‌شود؛
  * صفحاتی که preflight ندارند (مثل گزارش عمومی دوره، بدون شناسهٔ دوره) آن را نمی‌فرستند
  * و تنها متن ثابت فاز ۱۷ نمایش داده می‌شود — خالی‌بودنش حذف قید نیست.
+ *
+ * فاز ۲۱ کارت ۳۳ (ق۱۲ بند ۵) — `approval` فقط برای COVERED معنا دارد:
+ * - null یا undefined: قید «در انتظار تأیید مدیر»
+ * - مقداردار: بدون قید، سطر «تأیید استهلاک: نام · تاریخ جلالی»
  */
 export interface PeriodDepreciationCoverage {
   status: DepreciationCoverage
@@ -85,6 +90,9 @@ export interface PeriodDepreciationCoverage {
   /** عیناً `message` یافتهٔ preflight با کد DEPRECIATION_MONTHS_MISSING — نساخته‌شده
    *  دوباره، فقط پاس‌داده‌شده، تا متن ماه‌های جامانده هیچ‌وقت از این‌جا واگرا نشود. */
   missingMonthsMessage?: string
+  /** فاز ۲۱ کارت ۳۳ (ق۱۲ بند ۵) — تأیید مدیر بر پوشش استهلاک این دوره.
+   *  undefined/null ⟹ «در انتظار تأیید». مقداردار ⟹ سطر اطلاعاتی با نام و تاریخ. */
+  approval?: { approvedAt: string; approvedByName: string | null } | null
 }
 
 export interface PeriodPlBreakdownProps {
@@ -136,6 +144,23 @@ function PartialDepreciationCaveat({ missingMonthsMessage }: { missingMonthsMess
           برآورد یا عدد دستی جایگزین این کپشن نمی‌شود.
         </span>
         {missingMonthsMessage && <span className="text-foreground">{missingMonthsMessage}</span>}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+/**
+ * فاز ۲۱ کارت ۳۳ (ق۱۲ بند ۵) — قید «در انتظار تأیید مدیر»: استهلاک ثبت شده ولی
+ * هنوز مدیر تأیید نکرده. فقط برای COVERED بدون approval صدا زده می‌شود؛ سایر حالات
+ * component مخصوص خودشان را دارند (Phase17DepreciationCaveat، PartialDepreciationCaveat).
+ */
+function CoveredPendingApprovalCaveat() {
+  return (
+    <Alert variant="warning" appearance="light">
+      <AlertIcon><KeenIcon icon="information-2" /></AlertIcon>
+      <AlertTitle>در انتظار تأیید مدیر</AlertTitle>
+      <AlertDescription>
+        استهلاک این دوره ثبت شده ولی هنوز به تأیید مدیر نرسیده است؛ تا تأیید، عدد سود با احتیاط خوانده شود
       </AlertDescription>
     </Alert>
   )
@@ -212,14 +237,18 @@ export function PeriodPlBreakdown({ data, coverage }: PeriodPlBreakdownProps) {
               این سازمان دفتر دارایی ثابت ندارد؛ استهلاکی ثبت نشده
             </AlertDescription>
           </Alert>
-        ) : (
+        ) : coverage.status === 'COVERED' && !coverage.approval ? (
+          /* ق۱۲ بند ۵ — COVERED بدون تأیید: «در انتظار تأیید مدیر» */
+          <CoveredPendingApprovalCaveat />
+        ) : coverage.status === 'COVERED' && coverage.approval ? (
+          /* ق۱۲ بند ۵ — COVERED با تأیید: سطر مشخصات تأیید */
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <KeenIcon icon="check-circle" className="size-3.5" />
+            <KeenIcon icon="check-circle" className="size-3.5 text-success" />
             <span>
-              استهلاک دورهٔ {periodTitle(data)} لحاظ شده: {formatToman(coverage.depreciationExpense)}
+              تأیید استهلاک: {coverage.approval.approvedByName ?? '—'} · {toJalaliDateTime(coverage.approval.approvedAt)}
             </span>
           </div>
-        )}
+        ) : null}
 
         <Table>
           <TableHeader>

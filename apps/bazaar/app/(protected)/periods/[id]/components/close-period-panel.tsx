@@ -23,6 +23,7 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
+import { useSession } from 'next-auth/react'
 import {
   Alert,
   AlertDescription,
@@ -56,6 +57,7 @@ import { PAYMENT_METHOD_LABEL, type PaymentMethod } from '@/app/(protected)/purc
 import { tehranDayKey } from '@/lib/reports/date-range'
 import type { ValuationBasis } from '@/lib/inventory/valuation-as-of'
 import type { PreflightFinding, PreflightFindingCode } from '@/lib/periods/collect-period-inputs'
+import type { DepreciationCoverage } from '@/app/(protected)/periods/types'
 import { useClosePeriod, usePeriodPreflight, type ClosePeriodPayload } from '../hooks/use-period-detail'
 import { ValuationSnapshotSheet } from './valuation-snapshot-sheet'
 
@@ -100,13 +102,19 @@ export function ClosePeriodPanel({
   quarter,
   startDate,
   endDate,
+  depreciationCoverage,
 }: {
   id: string
   jalaliYear: number
   quarter: number
   startDate: string
   endDate: string
+  /** فاز ۲۱ کارت ۳۳ (ق۱۲ ۴ب) — وضعیت پوشش استهلاک؛ همیشه نشان داده می‌شود.
+   *  برای COVERED + مدیر: چک‌باکس تأیید اختیاری. */
+  depreciationCoverage: DepreciationCoverage
 }) {
+  const { data: session } = useSession()
+  const isAdmin = session?.user?.role === 'ADMIN' || session?.user?.role === 'SUPER_ADMIN'
   const preflight = usePeriodPreflight(id, true)
   const closePeriod = useClosePeriod(id)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -114,6 +122,8 @@ export function ClosePeriodPanel({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CARD_TRANSFER')
   const [valuationTarget, setValuationTarget] = useState<{ basis: ValuationBasis; dateOnly: string } | null>(null)
   const [acknowledgedCodes, setAcknowledgedCodes] = useState<PreflightFindingCode[]>([])
+  /** فاز ۲۱ کارت ۳۳ (ق۱۲ بند ۲الف) — تأیید اختیاری مدیر هنگام بستن، فقط برای COVERED. */
+  const [approveDepreciation, setApproveDepreciation] = useState(false)
 
   const findings = preflight.data?.data.findings ?? []
   const blockerFindings = findings.filter((f) => f.severity === 'blocker')
@@ -143,7 +153,15 @@ export function ClosePeriodPanel({
 
   async function handleConfirm() {
     const base = settlement === 'PAID' ? { settlement, paymentMethod } : { settlement }
-    const payload: ClosePeriodPayload = { ...base, acknowledgedWarnings: warningFindings.map((f) => f.code) }
+    const payload: ClosePeriodPayload = {
+      ...base,
+      acknowledgedWarnings: warningFindings.map((f) => f.code),
+      // فاز ۲۱ کارت ۳۳ — فقط وقتی مدیر تیک زده و دوره COVERED است؛ سایر حالات مقدار
+      // false فرستاده نمی‌شود تا سرور schema‌اش را ساده نگه دارد.
+      ...(approveDepreciation && isAdmin && depreciationCoverage === 'COVERED'
+        ? { approveDepreciation: true }
+        : {}),
+    }
     try {
       await closePeriod.mutateAsync(payload)
       setConfirmOpen(false)
@@ -170,6 +188,38 @@ export function ClosePeriodPanel({
               پس از بستن، بازگشایی این دوره فقط با نقش مدیر ارشد و با پشتیبان الزامی
               (بکاپ کامل همهٔ دوره‌ها) امکان دارد.
             </p>
+
+            {/* فاز ۲۱ کارت ۳۳ (ق۱۲ ۴ب) — وضعیت پوشش استهلاک همیشه نشان داده می‌شود.
+                برای مدیر و COVERED: چک‌باکس اختیاری تأیید. PARTIAL/NO_ASSET_REGISTER فقط
+                نمایش وضعیت دارند — تأیید روی آن‌ها نیست (پاسخ ۰۴). */}
+            {depreciationCoverage !== 'NO_ASSET_REGISTER' && (
+              <div className="space-y-2 rounded-md border border-border p-3">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <KeenIcon
+                    icon={depreciationCoverage === 'COVERED' ? 'check-circle' : 'information-2'}
+                    className={`size-3.5 ${depreciationCoverage === 'COVERED' ? 'text-success' : 'text-warning'}`}
+                  />
+                  <span>
+                    {depreciationCoverage === 'COVERED'
+                      ? 'استهلاک این دوره کامل محاسبه شده'
+                      : 'استهلاک برخی ماه‌های این دوره محاسبه نشده'}
+                  </span>
+                </div>
+                {isAdmin && depreciationCoverage === 'COVERED' && (
+                  <div className="flex items-start gap-2 pt-1">
+                    <Checkbox
+                      id="close-approve-depreciation"
+                      checked={approveDepreciation}
+                      onCheckedChange={(c) => setApproveDepreciation(c === true)}
+                      className="mt-0.5"
+                    />
+                    <Label htmlFor="close-approve-depreciation" className="cursor-pointer font-normal text-sm">
+                      تأیید استهلاک این دوره توسط مدیر
+                    </Label>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">تسویهٔ سود ذی‌نفعان</Label>
