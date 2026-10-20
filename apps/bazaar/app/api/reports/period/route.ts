@@ -87,6 +87,13 @@ export async function GET(req: NextRequest) {
           revenue: period.revenue,
           grossProfit: period.grossProfit,
           periodExpenses: period.periodExpenses,
+          // ق۱۰ (کارت ۲۰): دورهٔ بسته — خواندن ستون، نه فرمول دوم؛ operatingProfit کنار
+          // nonOperatingIncome/nonOperatingExpense ذخیره‌شده‌اند، computePeriodPL این‌جا
+          // صدا زده نمی‌شود. nonOperatingResult از همان دو ستون غیرعملیاتی ساخته می‌شود.
+          operatingProfit: period.operatingProfit,
+          nonOperatingIncome: period.nonOperatingIncome,
+          nonOperatingExpense: period.nonOperatingExpense,
+          nonOperatingResult: period.nonOperatingIncome - period.nonOperatingExpense,
           netProfit: period.netProfit,
           uncostedProductCount: period.uncostedProductCount,
           negativeQtyProductCount: period.negativeQtyProductCount,
@@ -123,6 +130,13 @@ export async function GET(req: NextRequest) {
         revenue: pl.revenue,
         grossProfit: pl.grossProfit,
         periodExpenses: pl.periodExpenses,
+        // ق۱۰ (کارت ۲۰): زنده — operatingProfit و دو ستون nonOperating* همگی مستقیم از
+        // pl که از computePeriodPL آمده، هیچ فرمول موازی.
+        operatingProfit: pl.operatingProfit,
+        nonOperatingIncome: pl.nonOperatingIncome,
+        nonOperatingExpense: pl.nonOperatingExpense,
+        // nonOperatingIncome − nonOperatingExpense، از قبل داخل pl محاسبه‌شده.
+        nonOperatingResult: pl.nonOperatingResult,
         netProfit: pl.netProfit,
         uncostedProductCount: inputs.uncostedProductCount,
         negativeQtyProductCount: inputs.negativeQtyProductCount,
@@ -162,6 +176,11 @@ export async function GET(req: NextRequest) {
       revenue: pl.revenue,
       grossProfit: pl.grossProfit,
       periodExpenses: pl.periodExpenses,
+      // ق۱۰ (کارت ۲۰): ماهانه هم همان pl زنده — همان مرز ق۶ پک.
+      operatingProfit: pl.operatingProfit,
+      nonOperatingIncome: pl.nonOperatingIncome,
+      nonOperatingExpense: pl.nonOperatingExpense,
+      nonOperatingResult: pl.nonOperatingResult,
       netProfit: pl.netProfit,
       uncostedProductCount: inputs.uncostedProductCount,
       negativeQtyProductCount: inputs.negativeQtyProductCount,

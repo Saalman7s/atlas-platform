@@ -23,6 +23,8 @@
 //     داخل ماه‌های `jalaliMonthsInRange(range)` — هرگز createdAt (ق۳ پک فاز ۲۱: اجرای
 //     Mehr برای Shahrivar باید در دورهٔ Shahrivar بنشیند). این عدد یک تفکیک نمایشی از
 //     periodExpenses است، نه ترم جدا — fixed-assets.md §۵-۲/§۵-۴.
+//   nonOperatingIncome/Expense (فاز ۲۱، ق۱۰) | Σ AssetDisposal.result (مثبت/منفی) | disposedAt،
+//     هرگز createdAt — همان ساعت ق۳. تنها منبع هر دو ستون غیرعملیاتی AccountingPeriod.
 //
 // Preflight به‌جای confirmedAt از تاریخ **سند** استفاده می‌کند (invoiceDate/producedAt)
 // چون DRAFT هیچ confirmedAt ندارد — و `<= endDate`، نه «داخل دوره» (ق۳).
@@ -243,8 +245,18 @@ export async function collectPeriodInputs(
 ): Promise<PeriodInputs> {
   const { startDate, endDate } = range
 
-  const [invoiceAgg, returnAgg, purchaseAgg, productionAgg, expenseAgg, opening, closing, depreciation] =
-    await Promise.all([
+  const [
+    invoiceAgg,
+    returnAgg,
+    purchaseAgg,
+    productionAgg,
+    expenseAgg,
+    disposalGainAgg,
+    disposalLossAgg,
+    opening,
+    closing,
+    depreciation,
+  ] = await Promise.all([
       tx.invoice.aggregate({
         where: { organizationId, status: 'CONFIRMED', confirmedAt: { gte: startDate, lte: endDate } },
         _sum: { customerAmount: true, sponsorAmount: true },
@@ -266,9 +278,28 @@ export async function collectPeriodInputs(
         },
         _sum: { amount: true },
       }),
+      // ق۱۰ — زیان واگذاری (پیش از ۱۴۰۵/۰۷/۲۸) دیگر ExpenseDoc نمی‌سازد، ولی سندهای
+      // قدیمی باقی می‌مانند (بند ۶ سند). assetDisposalId: null یعنی آن سندهای قدیمی از
+      // این مجموع کنار می‌روند، وگرنه زیان یک بار این‌جا و یک بار در nonOperatingExpense
+      // دوباره‌شمار می‌شد.
       tx.expenseDoc.aggregate({
-        where: { organizationId, occurredAt: { gte: startDate, lte: endDate }, expenseCategory: { kind: 'PERIOD_COST' } },
+        where: {
+          organizationId,
+          occurredAt: { gte: startDate, lte: endDate },
+          expenseCategory: { kind: 'PERIOD_COST' },
+          assetDisposalId: null,
+        },
         _sum: { amount: true },
+      }),
+      // ق۱۰ — تنها منبع nonOperatingIncome: Σ AssetDisposal.result > 0 در بازهٔ disposedAt.
+      tx.assetDisposal.aggregate({
+        where: { organizationId, disposedAt: { gte: startDate, lte: endDate }, result: { gt: 0 } },
+        _sum: { result: true },
+      }),
+      // ق۱۰ — تنها منبع nonOperatingExpense: قدرِ مطلق Σ AssetDisposal.result < 0.
+      tx.assetDisposal.aggregate({
+        where: { organizationId, disposedAt: { gte: startDate, lte: endDate }, result: { lt: 0 } },
+        _sum: { result: true },
       }),
       resolveOpeningInventoryValue(tx, organizationId, range),
       resolveClosingInventoryValue(tx, organizationId, range),
@@ -283,6 +314,9 @@ export async function collectPeriodInputs(
   const purchasesValue = (purchaseAgg._sum.netAmount ?? 0) + (purchaseAgg._sum.allocatedExpense ?? 0)
   const productionConversionValue = productionAgg._sum.amount ?? 0
   const periodExpenses = expenseAgg._sum.amount ?? 0
+  // ق۱۰ — هر دو ستون غیرمنفی؛ علامت از اتحاد computePeriodPL می‌آید، نه از این‌جا.
+  const nonOperatingIncome = disposalGainAgg._sum.result ?? 0
+  const nonOperatingExpense = -(disposalLossAgg._sum.result ?? 0)
 
   return {
     openingInventoryValue: opening.openingInventoryValue,
@@ -291,6 +325,8 @@ export async function collectPeriodInputs(
     closingInventoryValue: closing.closingInventoryValue,
     revenue,
     periodExpenses,
+    nonOperatingIncome,
+    nonOperatingExpense,
     uncostedProductCount: closing.uncostedProductCount,
     negativeQtyProductCount: closing.negativeQtyProductCount,
     depreciationExpense: depreciation.depreciationExpense,
