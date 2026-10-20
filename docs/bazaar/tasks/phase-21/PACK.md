@@ -103,6 +103,8 @@ Three separate holes, all closed by card 01's columns plus card 08:
 
 ### ق۷ — `PARTIAL` coverage blocks the close, and the close screen offers the fix
 
+> 🔴 **Superseded by ۰۴'s answer to س۳ (1405/07/28):** a missing month does **not** block the close; it raises a warning the user must explicitly acknowledge before the close proceeds. The «run the missing months» action stays. The text below is the implemented (old) behaviour until the addendum card lands.
+
 A period closed with half its depreciation posted freezes a wrong `netProfit` and distributes it. So a missing month is a preflight **blocker** (`DEPRECIATION_MONTHS_MISSING`), in the same `PreflightFinding[]` shape card 06 of phase 17 built — not a warning with an acknowledgement. To keep it from being a dead end, card 13 puts a "run the missing months" action next to the finding. spec §۵-۴ and open question س۳.
 
 ### ق۸ — reopen deletes the valuation snapshot but **not** the depreciation
