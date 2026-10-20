@@ -54,8 +54,15 @@ function periodTitle(data: PeriodPLReportData): string {
 interface PLLine {
   label: string
   value: number
-  /** جمع‌بندی‌ها (سود ناخالص/سود خالص) پررنگ‌تر رندر می‌شوند. */
+  /** جمع‌بندی‌ها (سود ناخالص/سود عملیاتی/سود خالص) پررنگ‌تر رندر می‌شوند. */
   emphasis?: boolean
+  /** فاز ۲۱ کارت ۲۲ (ق۱۰) — ردیف‌های زیرِ تیتر «درآمدها و هزینه‌های غیرعملیاتی»
+   *  تورفتگی می‌گیرند (ps اضافه)؛ ردیف‌های قبلی این فلگ را ندارند و مارک‌آپشان
+   *  دست‌نخورده می‌ماند. */
+  indent?: boolean
+  /** فاز ۲۱ کارت ۲۲ — تیتر بخش: فقط برچسب رندر می‌شود (ستون مبلغ خالی است،
+   *  `value` این ردیف خوانده نمی‌شود). */
+  heading?: boolean
 }
 
 /**
@@ -105,6 +112,15 @@ function Phase17DepreciationCaveat({ missingMonthsMessage }: { missingMonthsMess
  * (ق۱۰). همیشه با همین یک تایپ از پاسخ GET /api/reports/period کار می‌کند.
  */
 export function PeriodPlBreakdown({ data, coverage }: PeriodPlBreakdownProps) {
+  // فاز ۲۱ کارت ۲۲ (ق۱۰) — همان قاعدهٔ «صفر چیزی نشان نمی‌دهد» که شمارش‌های پایین
+  // کامپوننت (خطوط ۱۸۹-۲۰۳ قبلی) دارند؛ «سود عملیاتی» قاعده‌اش جداست: همیشه رندر
+  // می‌شود چون همان خطی است که اتحادِ جمع را خوانا می‌کند.
+  const showNonOperating = data.nonOperatingIncome > 0 || data.nonOperatingExpense > 0
+  // 🔴 خواستهٔ ۰۴ (۱۴۰۵/۰۷/۲۸): netProfit علامت‌دار است و منفی‌اش «زیان خالص دوره»
+  // نمایش داده می‌شود، با مقدار قدرمطلق (بی علامت منفی کنار کلمهٔ «زیان»). صفر و مثبت
+  // «سود خالص دوره» می‌مانند.
+  const netProfitIsLoss = data.netProfit < 0
+
   const lines: PLLine[] = [
     { label: 'درآمد (فروش منهای مرجوعی تأییدشده)', value: data.revenue },
     { label: 'ارزش موجودی اول دوره', value: data.openingInventoryValue },
@@ -113,7 +129,19 @@ export function PeriodPlBreakdown({ data, coverage }: PeriodPlBreakdownProps) {
     { label: 'بهای تمام‌شدهٔ کالای فروش‌رفته (COGS)', value: data.cogs, emphasis: true },
     { label: 'سود ناخالص', value: data.grossProfit, emphasis: true },
     { label: 'هزینه‌های دورهٔ جاری', value: data.periodExpenses },
-    { label: 'سود خالص دوره', value: data.netProfit, emphasis: true },
+    { label: 'سود عملیاتی', value: data.operatingProfit, emphasis: true },
+    ...(showNonOperating
+      ? [
+          { label: 'درآمدها و هزینه‌های غیرعملیاتی', value: 0, heading: true },
+          { label: 'سود واگذاری دارایی ثابت', value: data.nonOperatingIncome, indent: true },
+          { label: 'زیان واگذاری دارایی ثابت', value: data.nonOperatingExpense, indent: true },
+        ]
+      : []),
+    {
+      label: netProfitIsLoss ? 'زیان خالص دوره' : 'سود خالص دوره',
+      value: Math.abs(data.netProfit),
+      emphasis: true,
+    },
   ]
 
   return (
@@ -167,22 +195,36 @@ export function PeriodPlBreakdown({ data, coverage }: PeriodPlBreakdownProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {lines.map((line) => (
-              <TableRow key={line.label}>
-                <TableCell className={line.emphasis ? 'text-sm font-medium text-foreground' : 'text-sm text-muted-foreground'}>
-                  {line.label}
-                </TableCell>
-                <TableCell
-                  className={
-                    line.emphasis
-                      ? 'text-end font-mono text-sm font-semibold text-foreground'
-                      : 'text-end font-mono text-sm text-muted-foreground'
-                  }
-                >
-                  {formatToman(line.value)}
-                </TableCell>
-              </TableRow>
-            ))}
+            {lines.map((line) =>
+              line.heading ? (
+                <TableRow key={line.label}>
+                  <TableCell colSpan={2} className="pt-3 text-xs font-medium text-foreground">
+                    {line.label}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                <TableRow key={line.label}>
+                  <TableCell
+                    className={
+                      (line.emphasis
+                        ? 'text-sm font-medium text-foreground'
+                        : 'text-sm text-muted-foreground') + (line.indent ? ' ps-6' : '')
+                    }
+                  >
+                    {line.label}
+                  </TableCell>
+                  <TableCell
+                    className={
+                      line.emphasis
+                        ? 'text-end font-mono text-sm font-semibold text-foreground'
+                        : 'text-end font-mono text-sm text-muted-foreground'
+                    }
+                  >
+                    {formatToman(line.value)}
+                  </TableCell>
+                </TableRow>
+              ),
+            )}
           </TableBody>
         </Table>
 

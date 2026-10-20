@@ -250,19 +250,19 @@ function DisposalReadOnly({ disposal }: { disposal: DisposalData }) {
           </div>
         </dl>
 
-        {/* 🔴 نمایش نامتقارن سود/زیان — بند ۶ سند */}
+        {/* فاز ۲۱ کارت ۲۲ (ق۱۰، سند §۶) — سود و زیان واگذاری هر دو غیرعملیاتی‌اند و
+            هر دو جزء netProfit دوره‌اند؛ هر دو اکنون در گزارش سود دوره منظور می‌شوند. */}
         {isGain && (
-          <Alert variant="warning" appearance="light">
+          <Alert variant="info" appearance="light">
             <AlertIcon>
               <KeenIcon icon="information-2" />
             </AlertIcon>
             <AlertDescription>
-              <span className="font-medium">
-                سود واگذاری دارایی — در سود دوره لحاظ نشده
-              </span>
+              <span className="font-medium">سود واگذاری دارایی</span>
               <span className="block text-xs mt-1">
-                {formatToman(disposal.result)} — این مبلغ به درآمد دوره افزوده نشده و در
-                گزارش دوره جداگانه نمایش داده می‌شود.
+                {formatToman(disposal.result)} — درآمد غیرعملیاتی دورهٔ واگذاری و جزء
+                سود خالص همان دوره است؛ در بخش «درآمدها و هزینه‌های غیرعملیاتی» گزارش
+                سود دوره نمایش داده می‌شود.
               </span>
             </AlertDescription>
           </Alert>
@@ -274,12 +274,11 @@ function DisposalReadOnly({ disposal }: { disposal: DisposalData }) {
               <KeenIcon icon="information-2" />
             </AlertIcon>
             <AlertDescription>
-              <span className="font-medium">
-                زیان واگذاری — {formatToman(Math.abs(disposal.result))} هزینهٔ دوره شد
-              </span>
+              <span className="font-medium">زیان واگذاری دارایی</span>
               <span className="block text-xs mt-1">
-                یک سند هزینهٔ سیستمی (PERIOD_COST) ساخته شده و در سود دورهٔ همان ماه لحاظ
-                شده است.
+                {formatToman(Math.abs(disposal.result))} — هزینهٔ غیرعملیاتی دورهٔ
+                واگذاری و جزء سود (یا زیان) خالص همان دوره است؛ در بخش «درآمدها و
+                هزینه‌های غیرعملیاتی» گزارش سود دوره نمایش داده می‌شود.
               </span>
             </AlertDescription>
           </Alert>
