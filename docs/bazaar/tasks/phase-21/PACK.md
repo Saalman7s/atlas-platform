@@ -41,7 +41,7 @@
 | [15](./cards/15.md) | — (verification only) | `impl-verify` | ۷ | ✅ 5/5 (row ۵ cost-lock: precondition absent until 16) | — |
 | [16](./cards/16.md) | — (verification only) | `impl-verify` | ۷ | ✅ 5/5 + cost-lock 409 | — |
 | [17](./cards/17.md) | — (verification only) | `impl-verify` | ۸ | ✅ 5/5 (A closed COVERED Σ 5,249,999, net −5,442,864; C blocked OPEN; B closed NO_ASSET_REGISTER) | — |
-| [18](./cards/18.md) | — (verification only) | `impl-verify` | ۸ | ⬜ | |
+| [18](./cards/18.md) | — (verification only) | `impl-verify` | ۸ | ✅ 5/5 (reopen×2 + re-close identical −5,442,864; month ۷ did not leak; disposal loss 3,666,668 / gain 3,000,000 not in P&L. Row ۱ closed-period 409 proven by API only — UI alert unreachable by click) | — |
 
 ## Waves — what is parallel and why the next one waits
 
