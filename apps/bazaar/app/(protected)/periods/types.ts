@@ -90,6 +90,17 @@ export interface PeriodPLReportData {
   revenue: number
   grossProfit: number
   periodExpenses: number
+  /** فاز ۲۱ کارت ۲۰/۲۲ (ق۱۰) — `grossProfit − periodExpenses`؛ دقیقاً همان عددی که تا
+   *  پیش از ۱۴۰۵/۰۷/۲۸ `netProfit` نام داشت. هر سه پاسخ GET /api/reports/period
+   *  (snapshot، live، و دوره‌ی تازه‌بسته‌شده) این کلید را می‌فرستند. */
+  operatingProfit: number
+  /** Σ `AssetDisposal.result` مثبت (سود واگذاری) در همان دوره — غیرعملیاتی، ق۱۰. */
+  nonOperatingIncome: number
+  /** Σ قدرمطلق `AssetDisposal.result` منفی (زیان واگذاری) در همان دوره — غیرعملیاتی،
+   *  دیگر `ExpenseDoc` نیست (ق۱۰). */
+  nonOperatingExpense: number
+  /** `nonOperatingIncome − nonOperatingExpense`. */
+  nonOperatingResult: number
   netProfit: number
   uncostedProductCount: number
   negativeQtyProductCount: number
