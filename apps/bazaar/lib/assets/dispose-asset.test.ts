@@ -15,28 +15,27 @@ function makeInput(overrides: Partial<DisposeAssetInput> = {}): DisposeAssetInpu
 }
 
 describe('computeDisposal — SALE با سود', () => {
-  it('result > 0 ⟹ lossExpenseAmount = null', () => {
+  it('result > 0 ⟹ غیرعملیاتی سود (nonOperatingIncome)، هیچ سندی ساخته نمی‌شود', () => {
     const r = computeDisposal(makeInput({ kind: 'SALE', proceeds: 700_000 }))
     expect(r.bookValueAtDisposal).toBe(600_000)
     expect(r.result).toBe(100_000)
-    expect(r.lossExpenseAmount).toBeNull()
+    expect(r.result).toBeGreaterThan(0)
   })
 })
 
 describe('computeDisposal — SALE با زیان', () => {
-  it('result < 0 ⟹ lossExpenseAmount = قدر مطلق result', () => {
+  it('result < 0 ⟹ غیرعملیاتی زیان (nonOperatingExpense)، هیچ سندی ساخته نمی‌شود', () => {
     const r = computeDisposal(makeInput({ kind: 'SALE', proceeds: 350_000 }))
     expect(r.bookValueAtDisposal).toBe(600_000)
     expect(r.result).toBe(-250_000)
-    expect(r.lossExpenseAmount).toBe(250_000)
+    expect(r.result).toBeLessThan(0)
   })
 })
 
 describe('computeDisposal — SALE با عایدی دقیقاً برابر ارزش دفتری', () => {
-  it('result === 0 ⟹ نه سود، نه زیان — lossExpenseAmount = null', () => {
+  it('result === 0 ⟹ نه سود، نه زیان — هیچ ردیفی نمایش داده نمی‌شود', () => {
     const r = computeDisposal(makeInput({ kind: 'SALE', proceeds: 600_000 }))
     expect(r.result).toBe(0)
-    expect(r.lossExpenseAmount).toBeNull()
   })
 })
 
@@ -45,7 +44,7 @@ describe('computeDisposal — SCRAP', () => {
     const r = computeDisposal(makeInput({ kind: 'SCRAP', proceeds: 0 }))
     expect(r.bookValueAtDisposal).toBe(600_000)
     expect(r.result).toBe(-600_000)
-    expect(r.lossExpenseAmount).toBe(600_000)
+    expect(r.result).toBeLessThan(0)
   })
 
   it('عایدیِ غیرصفر برای SCRAP رد می‌شود', () => {
@@ -58,7 +57,6 @@ describe('computeDisposal — LOSS', () => {
     const r = computeDisposal(makeInput({ kind: 'LOSS', proceeds: 0, postedDepreciationTotal: 1_000_000 }))
     expect(r.bookValueAtDisposal).toBe(0)
     expect(r.result).toBe(0)
-    expect(r.lossExpenseAmount).toBeNull()
   })
 
   it('عایدیِ غیرصفر برای LOSS رد می‌شود', () => {

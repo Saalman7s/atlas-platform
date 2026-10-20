@@ -7,10 +7,11 @@
 // فایل است — نه یک تابعِ جدا با امضای `(tx, input) => result` مثل `runDepreciation`،
 // چون این‌جا فقط یک دارایی است، نه یک دسته‌ی batch که ارزش یک فایل جدا را داشته باشد.
 //
-// 🔴 نامتقارنیِ بند ۶ — تصمیم صریح سعید (س۲ بخش ۸): `result < 0` یک سند هزینهٔ سیستمی
-// می‌سازد (استهلاکِ باقی‌ماندهٔ تسریع‌شده)، `result > 0` هیچ سندی نمی‌سازد و هرگز به
-// گزارش فروش یا سود دورهٔ محاسبه‌شده اضافه نمی‌شود — کارت‌های ۱۱/۱۳ آن را جدا نمایش
-// می‌دهند. این فایل این نامتقارنی را «درست» نمی‌کند.
+// 🔴 پاسخ ۰۴ به س۲ (۱۴۰۵/۰۷/۲۸، ق۱۰ پک): سود **و** زیان واگذاری هر دو غیرعملیاتی‌اند و جزء
+// `netProfit`‌اند. این فایل دیگر به هیچ سمتی سند هزینه نمی‌سازد — نامتقارنیِ قبلی کارت ۰۷
+// (زیان = سند هزینهٔ سیستمی، سود = هیچ‌جا) اینجا برمی‌گردد. تنها منبع هر دو علامت `AssetDisposal.result`
+// است و تنها خوانندهٔ آن کارت ۲۰ (`lib/periods/period-pl.ts`) است: `result > 0` به
+// `nonOperatingIncome`، قدر مطلق `result < 0` به `nonOperatingExpense` دورهٔ `disposedAt` می‌رود.
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getJalaliMonth, getJalaliYear } from '@atlas/persian-date'
@@ -19,7 +20,6 @@ import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api
 import { startOfTehranDay } from '@/lib/reports/date-range'
 import { assertPeriodOpen, ClosedPeriodError, closedPeriodMessage } from '@/lib/periods/closed-period-guard'
 import { computeDisposal } from '@/lib/assets/dispose-asset'
-import { ensureDepreciationExpenseCategory } from '@/lib/assets/system-expense-category'
 
 /** فقط برای پیامِ «استهلاک فلان ماه را اول اجرا کنید» — عیناً ترتیب تقویم جلالی. */
 const JALALI_MONTH_NAMES = [
@@ -116,26 +116,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         kind: data.kind,
       })
 
-      // بند ۶: فقط `result < 0`. ترتیبِ نوشتن عیناً `runDepreciation` (کارت ۰۵) — سند
-      // هزینه پیش از واگذاری ساخته می‌شود (چون `assetDisposalId` هنوز وجود ندارد)،
-      // بعد واگذاری با `expenseDocId` همان سند، بعد نشانِ دوطرفه روی خودِ سند.
-      let expenseDocId: string | null = null
-      if (computed.lossExpenseAmount !== null) {
-        const category = await ensureDepreciationExpenseCategory(tx, organizationId)
-        const expenseDoc = await tx.expenseDoc.create({
-          data: {
-            organizationId,
-            expenseCategoryId: category.id,
-            title: `زیان واگذاری دارایی «${asset.name}»`,
-            amount: computed.lossExpenseAmount,
-            occurredAt: disposedAt,
-            createdById: user.id,
-          },
-          select: { id: true },
-        })
-        expenseDocId = expenseDoc.id
-      }
-
+      // ق۱۰: سود و زیان هر دو فقط روی `result` می‌نشینند — هیچ سند هزینه‌ای ساخته
+      // نمی‌شود، نه برای سود و نه برای زیان. `expenseDocId` تنظیم نمی‌شود — در اسکیما
+      // فقط برای سندهای زیانِ قدیمی (پیش از این کارت) معنا دارد.
       const created = await tx.assetDisposal.create({
         data: {
           organizationId,
@@ -145,15 +128,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           proceeds: data.proceeds,
           bookValueAtDisposal: computed.bookValueAtDisposal,
           result: computed.result,
-          expenseDocId,
           note: data.note?.trim() || null,
           createdById: user.id,
         },
       })
-
-      if (expenseDocId) {
-        await tx.expenseDoc.update({ where: { id: expenseDocId }, data: { assetDisposalId: created.id } })
-      }
 
       // کارت: «FixedAsset.status = 'DISPOSED' در همان تراکنش». این تنها مسیری است که
       // این ستون را می‌نویسد (کامنت app/api/assets/[id]/route.ts، کارت ۰۶).
