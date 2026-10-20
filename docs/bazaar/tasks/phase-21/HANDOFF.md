@@ -4,6 +4,8 @@
 > ROADMAP row ۲۱ ✅, retro done (`a65ab821`), ledger closed. Phase 21 has no open card. What remains is ۰۴'s:
 > push/PR go-ahead for `bazaar/bzr-m16-phase17` + `bazaar/bzr-m19-phase21`, the `pnpm-lock.yaml` line, spec §۸
 > open questions. Everything below is the state BZR-M19 handed over, kept as history.
+> 🔴 **Not accepted yet:** ۰۴ said (1405/07/28) phases ۱۷ and ۲۱ must be reviewed **in the browser and approved by
+> him** — agent verification is not his sign-off. Remind him at the start of the next bazaar session. PRs #71 / #72.
 
 > Written by `BZR-M19` on 1405/07/28 (2026-10-20) at ~205k context (hook warning).
 > English by policy; Mr. Erfanian (technician ۰۴) gets reports in Persian — start every Persian line with a
