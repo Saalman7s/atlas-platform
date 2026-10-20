@@ -5,9 +5,11 @@
 // Source انضباط «نتیجه پیش از فعال‌شدن دکمه، تاییدیهٔ صریح»:
 //   apps/bazaar/app/(protected)/periods/[id]/components/reopen-period-panel.tsx
 //
-// 🔴 نامتقارنی بند ۶ سند: result > 0 (سود) وارد netProfit نمی‌شود — ردیف جدا در
-// گزارش. result < 0 (زیان) یک ExpenseDoc سیستمی PERIOD_COST ساخته می‌شود.
-// این صفحه این تفاوت را صریح نمایش می‌دهد؛ آن را «تصحیح» نمی‌کند.
+// 🔴 ق۱۰ پک فاز ۲۱ (۰۴ به س۲، ۱۴۰۵/۰۷/۲۸ — کارت‌های ۱۹-۲۳ آن را ساختند، کارت ۲۴ این
+// کپشن را هم‌راستا کرد): سود و زیان واگذاری هر دو غیرعملیاتی‌اند، هیچ‌کدام ExpenseDoc
+// نمی‌سازد، و هر دو جزء سود یا زیان خالص *دورهٔ تاریخ واگذاری* هستند (منبع یکتا:
+// AssetDisposal.result). نامتقارنی قدیمی (سود بیرون از سود، زیان ExpenseDoc) دیگر
+// درست نیست — هر دو کپشن زیر همین واقعیت تازه را می‌گویند.
 //
 // 🔴 تاریخ: JalaliDatePicker یک رشتهٔ ISO date-only برمی‌گرداند — سمت سرور
 // startOfTehranDay آن را به درستی تبدیل می‌کند (AGENTS.md: تله افست +۰۳:۳۰ تهران).
@@ -206,10 +208,11 @@ function DisposalSheetBody({
           </div>
           <div className="border-t border-border pt-2">
             {gainOrLoss > 0 ? (
-              // 🔴 بند ۶ سند: سود واگذاری جداگانه نمایش داده می‌شود و وارد netProfit
-              // نمی‌شود. متن نمایشی exact همان‌جا است که کارت ۱۱ must می‌خواهد:
-              // asset-detail.tsx → DisposalReadOnly. در این پیش‌نمایش توضیح ساده‌تری
-              // داده می‌شود تا یک رشته دقیقاً در یک فایل باشد.
+              // 🔴 ق۱۰ پک فاز ۲۱ (کارت ۲۴): سود واگذاری درآمد غیرعملیاتی است — جداگانه
+              // در بخش «درآمدها و هزینه‌های غیرعملیاتی» گزارش سود دوره نمایش داده
+              // می‌شود، و جزء سود یا زیان خالص همان دوره است؛ هیچ ExpenseDoc ساخته
+              // نمی‌شود. متن کارت ۱۱ (asset-detail.tsx → DisposalReadOnly) همین واقعیت
+              // را می‌گوید؛ این‌جا توضیح ساده‌تری است تا یک رشته دقیقاً در یک فایل باشد.
               <Alert variant="warning" appearance="light">
                 <AlertIcon>
                   <KeenIcon icon="information-2" />
@@ -219,24 +222,27 @@ function DisposalSheetBody({
                     سود واگذاری: {formatToman(gainOrLoss)}
                   </div>
                   <div className="text-xs">
-                    این مبلغ وارد درآمد یا سود دوره نمی‌شود — در گزارش دوره
-                    جداگانه نمایش داده می‌شود (فاز ۲۴ — درآمد غیرعملیاتی).
+                    این مبلغ به‌عنوان درآمد غیرعملیاتی در گزارش سود دورهٔ تاریخ واگذاری
+                    جداگانه نمایش داده می‌شود و جزء سود یا زیان خالص همان دوره است.
                   </div>
                 </AlertDescription>
               </Alert>
             ) : gainOrLoss < 0 ? (
-              // زیان — ExpenseDoc PERIOD_COST ساخته می‌شود
+              // 🔴 ق۱۰ پک فاز ۲۱ (کارت ۲۴): زیان واگذاری هم دیگر ExpenseDoc نمی‌سازد —
+              // هزینهٔ غیرعملیاتی است، جداگانه در همان بخش گزارش نمایش داده می‌شود و
+              // جزء سود یا زیان خالص همان دوره است (منبع یکتا: AssetDisposal.result).
               <Alert variant="destructive" appearance="light">
                 <AlertIcon>
                   <KeenIcon icon="information-2" />
                 </AlertIcon>
                 <AlertDescription className="space-y-1">
                   <div className="font-medium">
-                    زیان واگذاری — {formatToman(Math.abs(gainOrLoss))} هزینهٔ دوره می‌شود
+                    زیان واگذاری: {formatToman(Math.abs(gainOrLoss))}
                   </div>
                   <div className="text-xs">
-                    یک سند هزینهٔ سیستمی (PERIOD_COST) به مبلغ فوق ساخته می‌شود و در
-                    سود دورهٔ همین ماه لحاظ می‌شود.
+                    این مبلغ به‌عنوان هزینهٔ غیرعملیاتی در گزارش سود دورهٔ تاریخ واگذاری
+                    جداگانه نمایش داده می‌شود و جزء سود یا زیان خالص همان دوره است؛ هیچ
+                    سند هزینهٔ جدایی ساخته نمی‌شود.
                   </div>
                 </AlertDescription>
               </Alert>

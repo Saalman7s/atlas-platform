@@ -16,7 +16,12 @@
 // قابل بازسازی نیست (دقیقاً تله‌ای که ق۴ در فرمول خودش حل کرده بود، این‌جا دوباره).
 import type { Prisma, PrismaClient } from '@prisma/bazaar-client'
 import { periodCloseLockKey } from './period-lock'
-import { collectPeriodInputs, runPeriodPreflight, type PreflightFinding } from './collect-period-inputs'
+import {
+  collectPeriodInputs,
+  runPeriodPreflight,
+  type PreflightFinding,
+  type PreflightFindingCode,
+} from './collect-period-inputs'
 import { computePeriodPL } from './period-pl'
 import { computeWeightedCapital, type CapitalMoveForWeight } from '@/lib/capital/weighted-capital'
 import { splitPeriodProfit, type StakeholderShareInput } from '@/lib/capital/profit-split'
@@ -30,6 +35,22 @@ export class PeriodPreflightFailedError extends Error {
   }
 }
 
+/**
+ * فاز ۲۱ کارت ۲۴ (س۳، ۰۴ ۱۴۰۵/۰۷/۲۸): بستن رد می‌شود اگر ≥۱ یافته `blocker` باشد یا
+ * ≥۱ یافتهٔ `warning` در `acknowledgedWarnings` نباشد — خالص و بدون DB، تا بدون
+ * تراکنش/mock تست شود. 🔴 عمداً نامتقارن با `acknowledgedWarningsMatch` (ق۱۵
+ * `reopen-period.ts`): این‌جا تاییدیهٔ کهنه برای کدی که دیگر یافته نیست **بی‌ضرر**
+ * است (کارت: «A stale ack … is harmless») — فقط یافته‌های *فعلی* بررسی می‌شوند، نه
+ * اینکه هر عضو `acknowledgedWarnings` هم یک یافتهٔ فعلی داشته باشد.
+ */
+export function preflightBlocksClose(
+  findings: PreflightFinding[],
+  acknowledgedWarnings: readonly PreflightFindingCode[],
+): boolean {
+  const acknowledged = new Set(acknowledgedWarnings)
+  return findings.some((f) => f.severity === 'blocker' || !acknowledged.has(f.code))
+}
+
 export interface ClosePeriodInput {
   periodId: string
   organizationId: string
@@ -40,6 +61,10 @@ export interface ClosePeriodInput {
   settlement?: 'RETAINED' | 'PAID'
   /** فقط وقتی settlement=PAID استفاده می‌شود — پرداخت سود به ذی‌نفع، نه پرداخت بابت سند خرید. */
   paymentMethod?: 'CASH' | 'CARD_TRANSFER' | 'CARD_READER'
+  /** فاز ۲۱ کارت ۲۴ (س۳): کدهای یافته‌هایی با severity='warning' که کاربر صریحاً
+   *  تایید کرده — فقط `DEPRECIATION_MONTHS_MISSING` امروز. پیش‌فرض خالی (بلاکر همچنان
+   *  رد می‌کند؛ هیچ warning تاییدنشده هم رد می‌کند). */
+  acknowledgedWarnings?: PreflightFindingCode[]
 }
 
 export interface ClosePeriodResult {
@@ -54,7 +79,8 @@ const fa = (n: number) => n.toLocaleString('fa-IR')
  * خطاهایی که پرتاب می‌شوند (همه قبل از commit — تراکنش کامل rollback می‌شود):
  *   - `'PERIOD_NOT_FOUND'` — دوره در این سازمان نیست
  *   - `'ALREADY_CLOSED'` — یا از قبل CLOSED بود، یا claim با رقیب هم‌زمان باخت
- *   - `PeriodPreflightFailedError` — حداقل یک یافتهٔ preflight
+ *   - `PeriodPreflightFailedError` — `preflightBlocksClose` true است: حداقل یک
+ *     یافتهٔ blocker، یا یک یافتهٔ warning که در `acknowledgedWarnings` نیست
  *   - `NoActiveStakeholdersError` (از profit-split.ts) — featureCapital روشن، صفر ذی‌نفع
  *     فعال؛ در عمل preflight زودتر همین را می‌گیرد، این فقط دفاع دوم است
  */
@@ -87,7 +113,9 @@ export async function closePeriod(
     const findings = await runPeriodPreflight(tx, input.organizationId, range, {
       featureCapital: organization.featureCapital,
     })
-    if (findings.length > 0) throw new PeriodPreflightFailedError(findings)
+    if (preflightBlocksClose(findings, input.acknowledgedWarnings ?? [])) {
+      throw new PeriodPreflightFailedError(findings)
+    }
 
     const inputs = await collectPeriodInputs(tx, input.organizationId, range)
     const pl = computePeriodPL(inputs)

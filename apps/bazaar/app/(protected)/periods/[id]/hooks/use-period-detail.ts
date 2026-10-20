@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { apiFetch, jsonBody } from '@/lib/api-fetch'
 import type { PeriodPLReportResponse, PeriodRow } from '../../types'
-import type { PreflightFinding } from '@/lib/periods/collect-period-inputs'
+import type { PreflightFinding, PreflightFindingCode } from '@/lib/periods/collect-period-inputs'
 import type { ReopenFinding } from '@/lib/periods/reopen-preconditions'
 import type { ValuationBasis } from '@/lib/inventory/valuation-as-of'
 
@@ -116,6 +116,9 @@ export function useCreateValuationSnapshot(id: string) {
 export interface ClosePeriodPayload {
   settlement?: 'RETAINED' | 'PAID'
   paymentMethod?: 'CASH' | 'CARD_TRANSFER' | 'CARD_READER'
+  /** فاز ۲۱ کارت ۲۴ (س۳): کدهای یافته‌های warning (مثل DEPRECIATION_MONTHS_MISSING)
+   *  که کاربر در پنل تیک زده. */
+  acknowledgedWarnings?: PreflightFindingCode[]
 }
 
 export function useClosePeriod(id: string) {

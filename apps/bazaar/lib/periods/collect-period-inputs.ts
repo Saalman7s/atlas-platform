@@ -77,8 +77,17 @@ export type PreflightFindingCode =
   | 'INVALID_PROFIT_SHARES'
   | 'DEPRECIATION_MONTHS_MISSING'
 
+/**
+ * فاز ۲۱ کارت ۲۴ (ق۷ پک، 🔴 superseded by ۰۴'s answer to س۳ 1405/07/28): `'blocker'`
+ * یعنی بستن اصلاً اتفاق نمی‌افتد؛ `'warning'` یعنی بستن با تاییدیهٔ صریح کاربر روی
+ * همین `code` ادامه می‌یابد (`close-period.ts`، `acknowledgedWarnings`). هر کد امروز
+ * `'blocker'` است جز `DEPRECIATION_MONTHS_MISSING`.
+ */
+export type PreflightFindingSeverity = 'blocker' | 'warning'
+
 export interface PreflightFinding {
   code: PreflightFindingCode
+  severity: PreflightFindingSeverity
   /** پیام فارسی — همیشه سند/دوره/ذی‌نفع مقصر را نام می‌برد، هرگز فقط یک شمارش. */
   message: string
 }
@@ -160,6 +169,7 @@ async function resolveOpeningInventoryValue(
         openingInventoryValue: 0,
         finding: {
           code: 'OPENING_SEED_MISSING',
+          severity: 'blocker',
           message: `این اولین دورهٔ مالی این سازمان است و اسنپ‌شات ارزش‌گذاری اولیهٔ موجودی (OPENING_SEED) در تاریخ ${toJalali(range.startDate)} ثبت نشده است — پیش از بستن، آن را از «ارزش‌گذاری موجودی» بسازید`,
         },
       }
@@ -173,6 +183,7 @@ async function resolveOpeningInventoryValue(
       openingInventoryValue: 0,
       finding: {
         code: 'PRECEDING_PERIOD_MISSING',
+        severity: 'blocker',
         message: `دورهٔ مالی درست پیش از این دوره ساخته نشده است — زنجیرهٔ دوره‌ها باید پیوسته باشد (آخرین دورهٔ موجود تا ${toJalali(preceding.endDate)} می‌رسد)`,
       },
     }
@@ -183,6 +194,7 @@ async function resolveOpeningInventoryValue(
       openingInventoryValue: 0,
       finding: {
         code: 'PRECEDING_PERIOD_OPEN',
+        severity: 'blocker',
         message: `دورهٔ ${fa(preceding.jalaliYear)} فصل ${fa(preceding.quarter)} — درست پیش از این دوره — هنوز باز است و باید پیش از این دوره بسته شود`,
       },
     }
@@ -396,6 +408,7 @@ export async function runPeriodPreflight(
   for (const inv of draftInvoices) {
     findings.push({
       code: 'DRAFT_PURCHASE_INVOICE',
+      severity: 'blocker',
       message: `فاکتور خرید پیش‌نویس #${inv.number} با تاریخ ${toJalali(inv.invoiceDate)} باید تأیید یا لغو شود`,
     })
   }
@@ -403,6 +416,7 @@ export async function runPeriodPreflight(
   for (const po of draftProductions) {
     findings.push({
       code: 'DRAFT_PRODUCTION_ORDER',
+      severity: 'blocker',
       message: `سفارش تولید پیش‌نویس «${po.outputProduct.name}» با تاریخ تولید ${toJalali(po.producedAt)} باید تأیید یا لغو شود`,
     })
   }
@@ -412,6 +426,7 @@ export async function runPeriodPreflight(
   if (!periodEndSnapshot) {
     findings.push({
       code: 'PERIOD_END_SNAPSHOT_MISSING',
+      severity: 'blocker',
       message: `اسنپ‌شات ارزش‌گذاری پایان دوره (PERIOD_END) در تاریخ ${toJalali(endDate)} ثبت نشده است — ابتدا آن را از «ارزش‌گذاری موجودی» بسازید`,
     })
   }
@@ -419,16 +434,20 @@ export async function runPeriodPreflight(
   for (const doc of productCostLeaks) {
     findings.push({
       code: 'PRODUCT_COST_LEAK',
+      severity: 'blocker',
       message: `سند هزینهٔ «${doc.title}» (${toJalali(doc.occurredAt)}) از نوع هزینهٔ محصول هیچ سرشکنی ندارد و در هیچ سمت صورت سود شمرده نمی‌شود — پیش از بستن اصلاح کنید`,
     })
   }
 
-  // فاز ۲۱ بند ۵-۴/ق۷ پک: PARTIAL یعنی ≥۱ دارایی هست ولی ≥۱ ماه اجرا نشده — blocker،
-  // نه هشدار؛ بستن دوره‌ای که استهلاک نصفش ثبت شده یک netProfit غلط را فریز و تقسیم
-  // می‌کند. NO_ASSET_REGISTER هیچ یافته‌ای نمی‌سازد (سازمان بدون دفتر دارایی، صادق است).
+  // فاز ۲۱ کارت ۲۴ (🔴 ق۷ پک superseded — ۰۴ به س۳، ۱۴۰۵/۰۷/۲۸): PARTIAL یعنی ≥۱
+  // دارایی هست ولی ≥۱ ماه اجرا نشده — این دیگر blocker نیست، warning است: بستن ادامه
+  // می‌یابد اگر کاربر صریحاً همین `code` را در `acknowledgedWarnings` تایید کند
+  // (close-period.ts). NO_ASSET_REGISTER هیچ یافته‌ای نمی‌سازد (سازمان بدون دفتر
+  // دارایی، صادق است).
   if (depreciation.coverage === 'PARTIAL') {
     findings.push({
       code: 'DEPRECIATION_MONTHS_MISSING',
+      severity: 'warning',
       message: `استهلاک ماه‌های ${depreciation.missingMonths.map(jalaliMonthLabel).join('، ')} هنوز اجرا نشده است — پیش از بستن دوره، استهلاک این ماه‌ها را ثبت کنید`,
     })
   }
@@ -441,6 +460,7 @@ export async function runPeriodPreflight(
     if (activeStakeholders.length === 0) {
       findings.push({
         code: 'NO_ACTIVE_STAKEHOLDERS',
+        severity: 'blocker',
         message:
           'این سازمان ماژول سرمایه را روشن کرده ولی هیچ ذی‌نفع فعالی ندارد — پیش از بستن دوره، شریک یا سرمایه‌گذار را در «ذی‌نفعان و سرمایه» تعریف یا فعال کنید',
       })
@@ -452,7 +472,7 @@ export async function runPeriodPreflight(
       const capitalSharePercent = settings?.capitalSharePercent ?? 40
       const activePartners = activeStakeholders.filter((s) => s.kind === 'PARTNER')
       const shareError = validateProfitShares(activePartners, capitalSharePercent)
-      if (shareError) findings.push({ code: 'INVALID_PROFIT_SHARES', message: shareError })
+      if (shareError) findings.push({ code: 'INVALID_PROFIT_SHARES', severity: 'blocker', message: shareError })
     }
   }
 
