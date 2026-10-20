@@ -50,7 +50,7 @@
 | [22](./cards/22.md) | `apps/bazaar/components/reports/period-pl-breakdown.tsx` · `apps/bazaar/app/(protected)/periods/types.ts` · `apps/bazaar/app/(protected)/assets/[id]/components/asset-detail.tsx` | `impl-build` | ۱۱ | ✅ | `01603f97` |
 | [23](./cards/23.md) | — (verification only) | `impl-verify` | ۱۲ | ✅ 5/5 (migration applied to verify DB, 4106 restarted; A ف۳ live: −1,958,333 + 3,000,000 − 3,666,668 = −2,625,001 «زیان خالص دوره»; org C `FA21C-001` disposed in مهر, gain 1,000,000. Found stale `disposal-sheet.tsx` caption → folded into 24) | — |
 | [24](./cards/24.md) | `apps/bazaar/lib/periods/collect-period-inputs.ts` · `apps/bazaar/lib/periods/close-period.ts` · the close API route + its client hook · `apps/bazaar/app/(protected)/periods/[id]/components/close-period-panel.tsx` · `apps/bazaar/components/reports/period-pl-breakdown.tsx` · `apps/bazaar/app/(protected)/assets/[id]/components/disposal-sheet.tsx` · tests beside touched `lib/` files | `impl-build` | ۱۳ | ✅ (route `app/api/periods/[id]/close/route.ts`, hook `periods/[id]/hooks/use-period-detail.ts`; also fixed the stale loss caption; ack resets when the warning's months change) | `9ea27507` |
-| [25](./cards/25.md) | — (verification only) | `impl-verify` | ۱۴ | ⬜ | |
+| [25](./cards/25.md) | — (verification only) | `impl-verify` | ۱۴ | ✅ 5/5 (C ف۲ closed with ack: PARTIAL, depr 166,667, net −61,667; close without ack → 422; PARTIAL caveat shown; A unchanged) | — |
 
 ## Waves — what is parallel and why the next one waits
 
