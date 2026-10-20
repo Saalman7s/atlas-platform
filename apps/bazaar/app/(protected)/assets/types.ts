@@ -4,7 +4,7 @@
 
 export type AssetStatus = 'ACTIVE' | 'DISPOSED'
 export type DepreciationMethod = 'STRAIGHT_LINE' | 'DECLINING_BALANCE'
-export type AssetDisposalKind = 'SALE' | 'SCRAP' | 'DONATION'
+export type AssetDisposalKind = 'SALE' | 'SCRAP' | 'LOSS'
 
 export const DEPRECIATION_METHOD_LABEL: Record<DepreciationMethod, string> = {
   STRAIGHT_LINE: 'خط مستقیم',

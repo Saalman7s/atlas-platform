@@ -14,19 +14,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { apiFetch, jsonBody } from '@/lib/api-fetch'
 import { ASSETS_ROOT_KEY } from '../../types'
-import type { AssetRow } from '../../types'
+import type { AssetDisposalKind, AssetRow } from '../../types'
 
 // ── انواع پاسخ جزئیات ────────────────────────────────────────────────────────
 
 /** یک ردیف استهلاک پوشاننده — run دارای jalaliYear/jalaliMonth است.
- *  کارت ۰۶ باید این فیلد را به select اضافه کند (یک‌خطی)؛ تا آن زمان run=undefined. */
+ *  GET /api/assets/[id] این فیلد را با select run:{jalaliYear,jalaliMonth} برمی‌گرداند (کارت ۱۱b). */
 export interface AssetDetailEntry {
   id: string
   runId: string
   amount: number
   openingBookValue: number
   closingBookValue: number
-  run?: {
+  run: {
     jalaliYear: number
     jalaliMonth: number
   }
@@ -87,7 +87,8 @@ export function useAssetDetail(id: string) {
 
 // ── واگذاری (کارت ۰۷ — POST /api/assets/[id]/dispose) ───────────────────────
 
-export type DisposeKind = 'SALE' | 'SCRAP' | 'LOSS'
+/** نوع واگذاری — alias از AssetDisposalKind مشترک برای سازگاری با importهای موجود */
+export type DisposeKind = AssetDisposalKind
 
 export interface DisposeAssetPayload {
   kind: DisposeKind
