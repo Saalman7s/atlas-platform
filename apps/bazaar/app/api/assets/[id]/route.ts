@@ -64,8 +64,15 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       assetGroup: { select: { id: true, name: true, defaultMethod: true } },
       supplier: { select: { id: true, name: true } },
       depreciationEntries: {
-        select: { id: true, runId: true, amount: true, openingBookValue: true, closingBookValue: true },
-        orderBy: { id: 'asc' },
+        select: {
+          id: true,
+          runId: true,
+          amount: true,
+          openingBookValue: true,
+          closingBookValue: true,
+          run: { select: { jalaliYear: true, jalaliMonth: true } },
+        },
+        orderBy: [{ run: { jalaliYear: 'asc' } }, { run: { jalaliMonth: 'asc' } }],
       },
       disposal: {
         select: { id: true, kind: true, disposedAt: true, proceeds: true, bookValueAtDisposal: true, result: true, note: true },

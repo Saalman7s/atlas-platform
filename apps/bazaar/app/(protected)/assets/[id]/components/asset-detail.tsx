@@ -27,12 +27,11 @@ import { useAssetDetail } from '../hooks/use-asset-detail'
 import { DepreciationScheduleTable } from './depreciation-schedule-table'
 import { DisposalSheet } from './disposal-sheet'
 
-// برچسب نوع واگذاری — شامل LOSS که در types.ts.AssetDisposalKind نیست
+// برچسب نوع واگذاری — همهٔ مقادیر Prisma enum AssetDisposalKind
 const DISPOSAL_KIND_LABEL: Record<string, string> = {
   SALE: 'فروش',
   SCRAP: 'اسقاط',
   LOSS: 'زیان',
-  DONATION: 'واگذاری',
 }
 
 export function AssetDetail({ id }: { id: string }) {
