@@ -31,11 +31,31 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     include: {
       distributions: { include: { stakeholder: { select: { id: true, name: true } } } },
       capitalMoves: { include: { stakeholder: { select: { id: true, name: true } } } },
+      // فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۳) — فقط برای ساختن depreciationApproval زیر؛ خودِ این
+      // رابطه در پاسخ نمایش داده نمی‌شود (duplicate با depreciationApproval).
+      depreciationApprovedBy: { select: { name: true } },
     },
   })
   if (!period) return jsonError('دورهٔ مالی یافت نشد', 404)
 
-  return NextResponse.json({ success: true, data: period })
+  const { depreciationApprovedBy, ...periodFields } = period
+
+  return NextResponse.json({
+    success: true,
+    data: {
+      ...periodFields,
+      // ق۱۲ بند ۳/۴ب — کارت ۳۳ این را به دیالوگ بازگشایی («تأیید … پاک می‌شود») و به
+      // coverage.approval بلوک سود دوره می‌دهد. برای دورهٔ باز همیشه null — بازگشایی
+      // هر دو ستون را NULL می‌کند (reopen-period.ts، clearDepreciationApproval)، پس
+      // این‌جا هیچ شاخهٔ جدایی برای OPEN لازم نیست.
+      depreciationApproval: periodFields.depreciationApprovedAt
+        ? {
+            approvedAt: periodFields.depreciationApprovedAt,
+            approvedByName: depreciationApprovedBy?.name ?? null,
+          }
+        : null,
+    },
+  })
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

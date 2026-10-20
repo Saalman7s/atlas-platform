@@ -22,6 +22,7 @@ import {
   type PreflightFinding,
   type PreflightFindingCode,
 } from './collect-period-inputs'
+import type { DepreciationCoverage } from '@/lib/assets/period-depreciation'
 import { computePeriodPL } from './period-pl'
 import { computeWeightedCapital, type CapitalMoveForWeight } from '@/lib/capital/weighted-capital'
 import { splitPeriodProfit, type StakeholderShareInput } from '@/lib/capital/profit-split'
@@ -32,6 +33,32 @@ type Tx = Prisma.TransactionClient
 export class PeriodPreflightFailedError extends Error {
   constructor(public readonly findings: PreflightFinding[]) {
     super('PREFLIGHT_FAILED')
+  }
+}
+
+/**
+ * فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۲الف): پرتاب می‌شود وقتی `approveDepreciation: true` بود ولی
+ * پوشش استهلاک همان لحظه (داخل تراکنش) `COVERED` نیست — پاسخ ۴۲۲ روت. دوره **بسته
+ * نمی‌شود** (این throw پیش از claim خوش‌بینانهٔ خط ۱۳۰ است).
+ */
+export class DepreciationApprovalNotCoveredError extends Error {
+  constructor(public readonly coverage: DepreciationCoverage) {
+    super('DEPRECIATION_APPROVAL_NOT_COVERED')
+  }
+}
+
+/**
+ * فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۲الف) — خالص، بدون DB: `approveDepreciation` فقط وقتی
+ * پوشش `COVERED` است عبور می‌کند؛ `false`/`undefined` همیشه عبور می‌کند (بستن بدون
+ * تیک، «دقیقاً مثل امروز»). نیاز به `requireAdmin` از قبل در سطح روت برآورده است —
+ * close/route.ts برای *هر* بستنی (با یا بی این تیک) همین گیت را دارد.
+ */
+export function assertDepreciationApprovable(
+  coverage: DepreciationCoverage,
+  approveDepreciation: boolean | undefined,
+): void {
+  if (approveDepreciation && coverage !== 'COVERED') {
+    throw new DepreciationApprovalNotCoveredError(coverage)
   }
 }
 
@@ -65,6 +92,12 @@ export interface ClosePeriodInput {
    *  تایید کرده — فقط `DEPRECIATION_MONTHS_MISSING` امروز. پیش‌فرض خالی (بلاکر همچنان
    *  رد می‌کند؛ هیچ warning تاییدنشده هم رد می‌کند). */
   acknowledgedWarnings?: PreflightFindingCode[]
+  /** فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۲الف) — تیک «تأیید استهلاک توسط مدیر» هنگام بستن. دوره
+   *  بی این تیک هم بسته می‌شود (پیش‌فرض false/undefined)؛ با تیک، فقط اگر پوشش همان
+   *  لحظه `COVERED` باشد پذیرفته می‌شود، وگرنه `DepreciationApprovalNotCoveredError`
+   *  و دوره بسته نمی‌شود. مجوز «مدیر» همان `requireAdmin` ای است که close/route.ts
+   *  برای *هر* بستنی از قبل دارد — این تیک permission تازه‌ای اضافه نمی‌کند. */
+  approveDepreciation?: boolean
 }
 
 export interface ClosePeriodResult {
@@ -81,6 +114,8 @@ const fa = (n: number) => n.toLocaleString('fa-IR')
  *   - `'ALREADY_CLOSED'` — یا از قبل CLOSED بود، یا claim با رقیب هم‌زمان باخت
  *   - `PeriodPreflightFailedError` — `preflightBlocksClose` true است: حداقل یک
  *     یافتهٔ blocker، یا یک یافتهٔ warning که در `acknowledgedWarnings` نیست
+ *   - `DepreciationApprovalNotCoveredError` (فاز ۲۱ کارت ۳۲) — `approveDepreciation`
+ *     تیک خورده ولی پوشش استهلاک همین لحظه `COVERED` نیست
  *   - `NoActiveStakeholdersError` (از profit-split.ts) — featureCapital روشن، صفر ذی‌نفع
  *     فعال؛ در عمل preflight زودتر همین را می‌گیرد، این فقط دفاع دوم است
  */
@@ -120,6 +155,11 @@ export async function closePeriod(
     const inputs = await collectPeriodInputs(tx, input.organizationId, range)
     const pl = computePeriodPL(inputs)
 
+    // ق۱۲ بند ۲الف — فقط اگر تیک زده شده؛ پوشش همین تراکنش (نه یک GET قبلی) معیار
+    // است، همان الگوی preflight دوباره بالاتر. throw پیش از claim خط ۱۳۰ است، پس هیچ
+    // ردیفی نوشته نمی‌شود.
+    assertDepreciationApprovable(inputs.depreciationCoverage, input.approveDepreciation)
+
     const now = new Date()
 
     // ق۱۴: یک بستن دوباره هرگز entriesReissueRequired را پاک نمی‌کند — فقط گام ۸ فاز
@@ -153,6 +193,11 @@ export async function closePeriod(
         // بالا، نه کسر اضافه از netProfit (کامنت schema.prisma همین‌جا تکرار شده).
         depreciationExpense: inputs.depreciationExpense,
         depreciationCoverage: inputs.depreciationCoverage,
+        // ق۱۲ بند ۲الف/۳: تایید هم‌زمان با بقیهٔ این بلوک فریز می‌شود. بی‌تیک (یا تیکِ
+        // رد نشده بالاتر) هر دو صریحاً null — هم روی اولین بستن، هم روی بستن دوباره
+        // بعد از بازگشایی (که این دو ستون را از قبل null کرده، ق۱۲ بند ۴).
+        depreciationApprovedAt: input.approveDepreciation ? now : null,
+        depreciationApprovedById: input.approveDepreciation ? input.actorId : null,
         entriesReissueRequired,
       },
     })

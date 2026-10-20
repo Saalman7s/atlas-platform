@@ -21,7 +21,8 @@
 //      occurredAt — هرگز delete/update روی CapitalMove.
 //   ۶. حذف اسنپ‌شات PERIOD_END همین دوره (خطوطش cascade می‌شوند) — کار این کارت است،
 //      نه کارت ۰۵ (آن مسیر عمداً upsert/delete-and-recreate نمی‌کند).
-//   ۷. claim خوش‌بینانهٔ CLOSED→OPEN.
+//   ۷. claim خوش‌بینانهٔ CLOSED→OPEN — همین claim هر دو ستون تأیید استهلاک را هم NULL
+//      می‌کند (فاز ۲۱ کارت ۳۲، ق۱۲ بند ۴؛ `clearDepreciationApproval`).
 //
 // 🔴 هیچ JournalEntry، هیچ PaymentOut، و هیچ delete/update روی CapitalMove در این
 // فایل نیست (گرپ پذیرش کارت ۱۵ همین را اثبات می‌کند).
@@ -131,6 +132,19 @@ export function canonicalizeForBackup(value: unknown): unknown {
 
 export function sha256Hex(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex')
+}
+
+/**
+ * فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۴) — بازگشایی هر دو ستون تأیید استهلاک را `NULL` می‌کند:
+ * بستن دوباره یعنی عدد تازه، پس تأیید تازه لازم است (همان منطق ق۸: اسنپ‌شات پاک
+ * می‌شود، تأییدِ روی اسنپ‌شات هم پاک می‌شود). خالص و جداگانه export شده تا این قاعده
+ * بدون DB تست شود، نه فقط به چشم در data یک updateMany.
+ */
+export function clearDepreciationApproval(): {
+  depreciationApprovedAt: null
+  depreciationApprovedById: null
+} {
+  return { depreciationApprovedAt: null, depreciationApprovedById: null }
 }
 
 // ─────────────────────────── بخش دیتابیسی ───────────────────────────────────────────
@@ -421,6 +435,8 @@ export async function reopenPeriod(db: PrismaClient, input: ReopenPeriodInput): 
         reopenedById: input.actorId,
         reopenCount: { increment: 1 },
         entriesReissueRequired: true,
+        // ق۱۲ بند ۴ (فاز ۲۱ کارت ۳۲).
+        ...clearDepreciationApproval(),
       },
     })
     if (claimed.count === 0) throw new Error('REOPEN_RACE_LOST')

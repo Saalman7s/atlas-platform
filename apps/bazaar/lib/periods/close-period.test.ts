@@ -1,7 +1,7 @@
 // فاز ۲۱ کارت ۲۴ (س۳، ۰۴ ۱۴۰۵/۰۷/۲۸) — تست خالص `preflightBlocksClose`، بدون DB/
 // تراکنش (الگوی reopen-period.test.ts روی acknowledgedWarningsMatch).
 import { describe, expect, it } from 'vitest'
-import { preflightBlocksClose } from './close-period'
+import { assertDepreciationApprovable, DepreciationApprovalNotCoveredError, preflightBlocksClose } from './close-period'
 import type { PreflightFinding } from './collect-period-inputs'
 
 const depreciationWarning: PreflightFinding = {
@@ -47,5 +47,38 @@ describe('preflightBlocksClose', () => {
     expect(
       preflightBlocksClose([depreciationWarning], ['DEPRECIATION_MONTHS_MISSING', 'PRODUCT_COST_LEAK']),
     ).toBe(false)
+  })
+})
+
+// فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۲الف) — approveDepreciation خالص، بدون DB/تراکنش.
+describe('assertDepreciationApprovable', () => {
+  it('approveDepreciation=undefined (بدون تیک) ⟹ هیچ‌وقت پرتاب نمی‌کند، حتی روی PARTIAL', () => {
+    expect(() => assertDepreciationApprovable('PARTIAL', undefined)).not.toThrow()
+  })
+
+  it('approveDepreciation=false ⟹ هیچ‌وقت پرتاب نمی‌کند، حتی روی NO_ASSET_REGISTER', () => {
+    expect(() => assertDepreciationApprovable('NO_ASSET_REGISTER', false)).not.toThrow()
+  })
+
+  it('approveDepreciation=true + COVERED ⟹ عبور می‌کند', () => {
+    expect(() => assertDepreciationApprovable('COVERED', true)).not.toThrow()
+  })
+
+  it('approveDepreciation=true + PARTIAL ⟹ رد می‌کند (دوره بسته نمی‌شود)', () => {
+    expect(() => assertDepreciationApprovable('PARTIAL', true)).toThrow(DepreciationApprovalNotCoveredError)
+  })
+
+  it('approveDepreciation=true + NO_ASSET_REGISTER ⟹ رد می‌کند', () => {
+    expect(() => assertDepreciationApprovable('NO_ASSET_REGISTER', true)).toThrow(DepreciationApprovalNotCoveredError)
+  })
+
+  it('خطای پرتاب‌شده پوشش رد‌شده را حمل می‌کند — پیام ۴۲۲ روت می‌تواند از آن استفاده کند', () => {
+    try {
+      assertDepreciationApprovable('PARTIAL', true)
+      throw new Error('باید پرتاب می‌شد')
+    } catch (err) {
+      expect(err).toBeInstanceOf(DepreciationApprovalNotCoveredError)
+      expect((err as DepreciationApprovalNotCoveredError).coverage).toBe('PARTIAL')
+    }
   })
 })
