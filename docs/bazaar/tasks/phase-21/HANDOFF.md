@@ -1,5 +1,10 @@
 # HANDOFF — bazaar / phase 21 (fixed assets & depreciation) — BZR-M19 → BZR-M20
 
+> ✅ **Closed by `BZR-M20`, 1405/07/28.** VERIFY_ENV total fixed (5,249,999), cards 17 + 18 live-verified 5/5 each,
+> ROADMAP row ۲۱ ✅, retro done (`a65ab821`), ledger closed. Phase 21 has no open card. What remains is ۰۴'s:
+> push/PR go-ahead for `bazaar/bzr-m16-phase17` + `bazaar/bzr-m19-phase21`, the `pnpm-lock.yaml` line, spec §۸
+> open questions. Everything below is the state BZR-M19 handed over, kept as history.
+
 > Written by `BZR-M19` on 1405/07/28 (2026-10-20) at ~205k context (hook warning).
 > English by policy; Mr. Erfanian (technician ۰۴) gets reports in Persian — start every Persian line with a
 > Persian word, commands/paths in separate code blocks, call him «آقای عرفانیان».
