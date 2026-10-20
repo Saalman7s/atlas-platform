@@ -38,7 +38,7 @@
 | [12](./cards/12.md) | `apps/bazaar/app/(protected)/assets/depreciation/**` | `impl-feature` | ۵ | ✅ | `bc6725e3` |
 | [13](./cards/13.md) | `apps/bazaar/components/reports/period-pl-breakdown.tsx` · `apps/bazaar/app/(protected)/periods/[id]/components/close-period-panel.tsx` | `impl-build` | ۵ | ✅ (+3 unowned call sites, justified) | `9ce01370` |
 | [14](./cards/14.md) | `packages/core/database/prisma/bazaar/scripts/phase21-verify-fixture.ts` · `docs/bazaar/tasks/phase-21/VERIFY_ENV.md` · `apps/bazaar/.env.local` (uncommitted) | `impl-build` | ۶ | ✅ | `82a48c73` + `975d31de` |
-| [15](./cards/15.md) | — (verification only) | `impl-verify` | ۷ | ⬜ | |
+| [15](./cards/15.md) | — (verification only) | `impl-verify` | ۷ | ✅ 5/5 (row ۵ cost-lock: precondition absent until 16) | — |
 | [16](./cards/16.md) | — (verification only) | `impl-verify` | ۷ | ⬜ | |
 | [17](./cards/17.md) | — (verification only) | `impl-verify` | ۸ | ⬜ | |
 | [18](./cards/18.md) | — (verification only) | `impl-verify` | ۸ | ⬜ | |
