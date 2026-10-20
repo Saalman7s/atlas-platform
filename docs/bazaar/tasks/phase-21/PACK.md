@@ -45,8 +45,8 @@
 | [17](./cards/17.md) | — (verification only) | `impl-verify` | ۸ | ✅ 5/5 (A closed COVERED Σ 5,249,999, net −5,442,864; C blocked OPEN; B closed NO_ASSET_REGISTER) | — |
 | [18](./cards/18.md) | — (verification only) | `impl-verify` | ۸ | ✅ 5/5 (reopen×2 + re-close identical −5,442,864; month ۷ did not leak; disposal loss 3,666,668 / gain 3,000,000 not in P&L. Row ۱ closed-period 409 proven by API only — UI alert unreachable by click) | — |
 | [19](./cards/19.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../bazaar/migrations/20261020000000_phase21_non_operating_disposal/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۹ | ✅ (Prisma 7.8 `migrate diff` flags: `--from-config-datasource --to-schema`, the card's old flags are removed) | `8c9ca435` |
-| [20](./cards/20.md) | `apps/bazaar/lib/periods/period-pl.ts` + `.test.ts` · `apps/bazaar/lib/periods/collect-period-inputs.ts` · `apps/bazaar/lib/periods/close-period.ts` · `apps/bazaar/app/api/reports/period/route.ts` | `impl-build` | ۱۰ | ⬜ | |
-| [21](./cards/21.md) | `apps/bazaar/lib/assets/dispose-asset.ts` + `.test.ts` · `apps/bazaar/app/api/assets/[id]/dispose/route.ts` | `impl-build` | ۱۰ | ⬜ | |
+| [20](./cards/20.md) | `apps/bazaar/lib/periods/period-pl.ts` + `.test.ts` · `apps/bazaar/lib/periods/collect-period-inputs.ts` · `apps/bazaar/lib/periods/close-period.ts` · `apps/bazaar/app/api/reports/period/route.ts` | `impl-build` | ۱۰ | ✅ (+ audit fix: `-0` when no loss, guarded in `computePeriodPL`) | `47b6cd3d` + `4a2e73a9` |
+| [21](./cards/21.md) | `apps/bazaar/lib/assets/dispose-asset.ts` + `.test.ts` · `apps/bazaar/app/api/assets/[id]/dispose/route.ts` | `impl-build` | ۱۰ | ✅ | `c769cc7d` |
 | [22](./cards/22.md) | `apps/bazaar/components/reports/period-pl-breakdown.tsx` · `apps/bazaar/app/(protected)/periods/types.ts` · `apps/bazaar/app/(protected)/assets/[id]/components/asset-detail.tsx` | `impl-build` | ۱۱ | ⬜ | |
 | [23](./cards/23.md) | — (verification only) | `impl-verify` | ۱۲ | ⬜ | |
 
