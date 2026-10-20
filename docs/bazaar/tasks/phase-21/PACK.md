@@ -8,7 +8,9 @@
 
 ## The one thing every card must not get wrong
 
-🔴 **Depreciation reaches `netProfit` as a `PERIOD_COST` `ExpenseDoc`, not as a new term in `computePeriodPL`.** `apps/bazaar/lib/periods/period-pl.ts` is **owned by no card in this pack** and is not edited. `AccountingPeriod.depreciationExpense` is a **display breakout of `periodExpenses`**, never a second subtraction. Reason and the four things this inherits for free: spec §۵-۲, §۵-۴.
+🔴 **Depreciation reaches `netProfit` as a `PERIOD_COST` `ExpenseDoc`, not as a new term in `computePeriodPL`.** `AccountingPeriod.depreciationExpense` is a **display breakout of `periodExpenses`**, never a second subtraction. Reason and the four things this inherits for free: spec §۵-۲, §۵-۴. This sentence is about **depreciation** and is still binding on every card.
+
+> **Amended 1405/07/28 by ۰۴'s answer to س۲ — see ق۱۰.** The second half of this box used to read "`apps/bazaar/lib/periods/period-pl.ts` is owned by no card in this pack and is not edited". That is now true of every card **except card [20](./cards/20.md)**, which owns it, and whose edit adds a *non-operating* term — never a depreciation one.
 
 ## Execution environment — read before writing any test command
 
@@ -42,6 +44,11 @@
 | [16](./cards/16.md) | — (verification only) | `impl-verify` | ۷ | ✅ 5/5 + cost-lock 409 | — |
 | [17](./cards/17.md) | — (verification only) | `impl-verify` | ۸ | ✅ 5/5 (A closed COVERED Σ 5,249,999, net −5,442,864; C blocked OPEN; B closed NO_ASSET_REGISTER) | — |
 | [18](./cards/18.md) | — (verification only) | `impl-verify` | ۸ | ✅ 5/5 (reopen×2 + re-close identical −5,442,864; month ۷ did not leak; disposal loss 3,666,668 / gain 3,000,000 not in P&L. Row ۱ closed-period 409 proven by API only — UI alert unreachable by click) | — |
+| [19](./cards/19.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../bazaar/migrations/20261020000000_phase21_non_operating_disposal/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۹ | ⬜ | |
+| [20](./cards/20.md) | `apps/bazaar/lib/periods/period-pl.ts` + `.test.ts` · `apps/bazaar/lib/periods/collect-period-inputs.ts` · `apps/bazaar/lib/periods/close-period.ts` · `apps/bazaar/app/api/reports/period/route.ts` | `impl-build` | ۱۰ | ⬜ | |
+| [21](./cards/21.md) | `apps/bazaar/lib/assets/dispose-asset.ts` + `.test.ts` · `apps/bazaar/app/api/assets/[id]/dispose/route.ts` | `impl-build` | ۱۰ | ⬜ | |
+| [22](./cards/22.md) | `apps/bazaar/components/reports/period-pl-breakdown.tsx` · `apps/bazaar/app/(protected)/periods/types.ts` · `apps/bazaar/app/(protected)/assets/[id]/components/asset-detail.tsx` | `impl-build` | ۱۱ | ⬜ | |
+| [23](./cards/23.md) | — (verification only) | `impl-verify` | ۱۲ | ⬜ | |
 
 ## Waves — what is parallel and why the next one waits
 
@@ -55,10 +62,14 @@
 | **۶** | 14 | fixture needs every writer committed |
 | **۷** | 15 · 16 | register+schedule and the depreciation run. 16 leaves posted runs behind, which 17 needs |
 | **۸** | 17 · 18 | the close/caveat run and the reopen/disposal run. **17 before 18** — 18 reopens the period 17 closed |
+| **۹** | 19 | the س۲ addendum opens here: everything after it needs the three new `AccountingPeriod` columns in the generated client |
+| **۱۰** | 20 · 21 | disjoint and neither imports the other: 20 is the P&L chain, 21 is the disposal writer. 20 is **one** card and not four because `PeriodInputs extends PeriodPLInput` — splitting it leaves `tsc` red between waves |
+| **۱۱** | 22 | the UI needs the four keys card 20 publishes on all three report payloads |
+| **۱۲** | 23 | live verification of the whole addendum, on the card-14 DB as cards 17–18 left it |
 
 **The one file two cards come near:** `apps/bazaar/config/menu.ts`. Card **04** makes the single edit (`/assets` loses `comingSoon`, gains `feature: 'fixedAssets'`, and the depreciation row is added). Cards 10–12 touch no menu file.
 
-**The one file no card owns, deliberately:** `apps/bazaar/lib/periods/period-pl.ts`. See the red box at the top.
+**The one file no card owned, deliberately — until ق۱۰:** `apps/bazaar/lib/periods/period-pl.ts` is owned by card [20](./cards/20.md) and by nothing else. See the red box at the top.
 
 ## Decisions of this pack — what a worker would otherwise re-derive, wrongly
 
@@ -101,3 +112,41 @@ A period closed with half its depreciation posted freezes a wrong `netProfit` an
 ### ق۹ — the caveat gate stays structural
 
 Today `components/reports/period-pl-breakdown.tsx:96` renders «استهلاک لحاظ نشده» **unconditionally**, and phase 17's ق۱۰ says that unconditionality is the only reason three separate screens cannot forget it. Making it conditional reopens that guard. So: the coverage prop is **required with no default**, and if it is `undefined` at runtime the component renders the **phase 17 caveat**, not nothing. Card 13 owns this and its `pass:` greps the string is still in the file.
+
+### ق۱۰ — سود و زیان واگذاری غیرعملیاتی‌اند و هر دو جزء `netProfit`‌اند (افزودهٔ ۱۴۰۵/۰۷/۲۸، کارت‌های ۱۹–۲۳)
+
+پاسخ ۰۴ به س۲ (بخش ۸ سند): **سود و زیان واگذاری دارایی ثابت، درآمد/هزینهٔ غیرعملیاتی است، در بخش جدای «درآمدها و هزینه‌های غیرعملیاتی» گزارش سود و زیان نمایش داده می‌شود، و جزء `netProfit` است.** نامتقارنیِ ق۵/ق۸ بند ۶ (زیان = `ExpenseDoc`، سود = بیرون از سود) با این پاسخ نمی‌خواند و برمی‌گردد. چهار تصمیمِ مشتق، با شاهد:
+
+**۱. زیان دیگر `ExpenseDoc` نیست — هیچ‌کدام از دو طرف سند نمی‌سازد.** `periodExpenses` طبق جدول ق۳ فاز ۱۷ «`ExpenseDoc` با `expenseCategory.kind = PERIOD_COST`» است، یعنی عدد **عملیاتی**. اگر زیان واگذاری داخل آن بماند و هم‌زمان در بخش غیرعملیاتی نشان داده شود، یا دوباره‌شماری است یا باید دوباره از بخش عملیاتی کم شود. پس تنها منبع هر دو علامت `AssetDisposal.result` است — همان قاعدهٔ «یک منبع» که ق۵ برای استهلاک گذاشت (`DepreciationRun.totalAmount`، نه نام دسته). جانبی: مسئلهٔ `amount: z.number().int().min(1)` (`app/api/expenses/route.ts:19`) که دلیل اصلی نامتقارنی بود، کلاً موضوعیتش را از دست می‌دهد.
+
+**۲. ساعت، همان ساعت ق۳ است: `AssetDisposal.disposedAt`.** روی مسیر واگذاری از قبل `startOfTehranDay(...)` است (`app/api/assets/[id]/dispose/route.ts:77`)، پس با `{ gte: startDate, lte: endDate }` ی `jalaliQuarterRange` دقیقاً مثل بقیهٔ جدول رفتار می‌کند. هیچ ستون تاریخ تازه‌ای ساخته نمی‌شود و `createdAt` خوانده نمی‌شود.
+
+**۳. دو ستون مثبت، نه یک ستون علامت‌دار.** `AccountingPeriod` سه ستون می‌گیرد: `operatingProfit`, `nonOperatingIncome`, `nonOperatingExpense`. اتحاد تازه:
+
+```
+operatingProfit    = grossProfit − periodExpenses          ← دقیقاً netProfit فاز ۱۷، با نام درستش
+nonOperatingResult = nonOperatingIncome − nonOperatingExpense
+netProfit          = operatingProfit + nonOperatingResult
+```
+
+چرا دو ستون و نه یک `nonOperatingResult` علامت‌دار: ۰۴ یک **بخش** با دو ردیف خواسته (سود واگذاری، زیان واگذاری)؛ از یک عدد علامت‌دار نمی‌شود دو ردیف ساخت بی‌آنکه صفحهٔ نمایش دوباره از `AssetDisposal` کوئری بزند — و آن دقیقاً «پرسش موازی» ای است که ق۶ فاز ۱۷ ممنوع کرده. چرا `operatingProfit` هم ذخیره می‌شود با اینکه مشتق است: هر عدد مشتق دیگر این جدول (`cogs`، `grossProfit`، `purchasesValue`) هم ذخیره شده، و شاخهٔ snapshot مسیر گزارش باید یک **خواندن ستون** بماند، نه یک فرمول دوم کنار فرمول `computePeriodPL` (فاز ۱۷ RETRO یافتهٔ ۴: این دو شاخه دو بار از هم فاصله گرفته‌اند). نام‌ها عمداً عمومی‌اند (`nonOperating*`، نه `disposal*`): امروز تنها منبعشان واگذاری است، فاز ۲۴ می‌تواند منبع دوم اضافه کند بی‌آنکه ستون عوض شود.
+
+**۴. `revenue` و `depreciationExpense` تکان نمی‌خورند.** `revenue` سختگیرانه «فروش تأییدشده منهای مرجوعی» می‌ماند (ق۳ فاز ۱۷) — سود واگذاری هرگز به آن اضافه نمی‌شود و گزارش فروش همان عدد را می‌خواند. `depreciationExpense` هم همچنان **تفکیک نمایشی** `periodExpenses` است و ردیف جمع‌شونده نمی‌شود (تلهٔ ۲ بند ۹ سند).
+
+**دادهٔ موجود — migration لازم است، بازنویسی دورهٔ بسته نه.** سه ستون با `DEFAULT 0` اضافه می‌شوند و یک backfill تک‌عبارتی `operatingProfit = grossProfit − periodExpenses` روی همهٔ ردیف‌ها می‌نشیند. این backfill **عمداً بی‌اثر** است: زیر قاعدهٔ قدیم، زیان داخل `periodExpenses` بود و سود هیچ‌جا، پس برای هر ردیف موجود اتحاد تازه از قبل با دو ستون صفر برقرار است و `netProfit` هیچ دورهٔ بسته‌ای عوض نمی‌شود (س۷ بخش ۸: «هیچ دورهٔ بسته‌ای بازنویسی نمی‌شود»، و سود تقسیم‌شده هم نه). کارت ۱۹ همین را با یک `DO $$ … RAISE EXCEPTION` داخل خود migration اثبات می‌کند، نه با یک کامنت امیدوار.
+
+**سند هزینهٔ زیانِ قبلاً نوشته‌شده پاک نمی‌شود، از `periodExpenses` کنار گذاشته می‌شود.** کوئری `periodExpenses` شرط `assetDisposalId: null` می‌گیرد. حذف ردیف تاریخچه را از بین می‌برد؛ نگه‌داشتنِ بی‌فیلتر دوباره‌شماری می‌سازد. و این انتخاب یک خاصیت گران را نجات می‌دهد: یک دورهٔ بستهٔ قدیمی که بازگشایی و دوباره بسته شود، زیانش فقط **دسته** عوض می‌کند (`periodExpenses` منهای L، `nonOperatingExpense` به‌علاوهٔ L) و `netProfit`‌اش **عیناً همان** درمی‌آید — یعنی ق۸ و ردیف ۲۳ کارت ۱۳ فاز ۱۷ زنده می‌مانند. ⚠️ ولی دوره‌ای که **سود** واگذاری داشته، با بستن دوباره `netProfit` بالاتری می‌دهد (به اندازهٔ همان سود) و توزیع سودش دوباره محاسبه می‌شود. این خودِ اصلاحِ خواسته‌شدهٔ س۲ است، نه رگرسیون — ولی اگر سازمان واقعی چنین دوره‌ای داشته باشد، بازگشایی‌اش تصمیم ۰۴ است نه کار کارگر.
+
+**چطور بفهمیم سازمان واقعی اصلاً دادهٔ قدیمی دارد** (روی `bazaar_db` و روی production، پیش از deploy):
+
+```sql
+SELECT o.slug,
+       count(*) FILTER (WHERE d.result > 0) AS gains,
+       count(*) FILTER (WHERE d.result < 0) AS losses,
+       count(*) FILTER (WHERE d."expenseDocId" IS NOT NULL) AS legacy_expense_docs
+FROM "AssetDisposal" d JOIN "Organization" o ON o.id = d."organizationId" GROUP BY o.slug;
+```
+
+صفر ردیف ⟹ هیچ دادهٔ قدیمی‌ای نیست و backfill واقعاً no-op است. در DB ی زنده‌سنجی `bazaar_phase21_verify` (سنجیده ۱۴۰۵/۰۷/۲۸) دقیقاً یک زیان **۳٬۶۶۶٬۶۶۸** و یک سود **۳٬۰۰۰٬۰۰۰** هست، هر دو با `disposedAt` ی ۱۴۰۵/۰۷/۲۸ یعنی داخل ف۳ ی باز — نه داخل ف۲ ی بسته. پس هیچ عدد فریزشده‌ای در آن DB هم تکان نمی‌خورد، و کارت ۲۳ همین را ردیف ۱ و ردیف ۴ می‌سنجد.
+
+**و `period-pl.ts` حالا یک مالک دارد: کارت ۲۰.** قاعدهٔ «هیچ کارتی مالکش نیست» برای جلوگیری از افزودن ترم **استهلاک** به فرمول گذاشته شده بود (تلهٔ ۲ بند ۹)، و آن منع سر جایش است. ترم غیرعملیاتی چیز دیگری است و تصمیم ۰۴ آن را خواسته. برداشتن قاعده بدون نام‌بردن از یک مالکِ یکتا، همان فایل را به سه کارت باز می‌کرد.
