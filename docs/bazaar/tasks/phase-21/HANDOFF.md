@@ -1,0 +1,53 @@
+# HANDOFF — bazaar / phase 21 (fixed assets & depreciation) — BZR-M19 → BZR-M20
+
+> Written by `BZR-M19` on 1405/07/28 (2026-10-20) at ~205k context (hook warning).
+> English by policy; Mr. Erfanian (technician ۰۴) gets reports in Persian — start every Persian line with a
+> Persian word, commands/paths in separate code blocks, call him «آقای عرفانیان».
+
+## Where you work
+
+- Worktree **`/home/tech01/projects/atlas-platform/.claude/worktrees/bzr-m19`**, branch **`bazaar/bzr-m19-phase21`**
+  (branched from `bazaar/bzr-m16-phase17` HEAD — phase 17 is still unmerged). `EnterWorktree` with `path:` first.
+- **Nothing is pushed. Never commit `pnpm-lock.yaml`** (`services/claude-runner: {}` line). CRM demo is CRM-M1's —
+  do not touch `docs/bazaar/tasks/crm-demo/**` or `apps/bazaar/app/(protected)/customers/**`.
+- ROADMAP phases **۲۳ (roles) and ۲۶ (activity log) are excluded** — ۰۴ discusses roles with the manager later.
+- 🔴 **Commit with a pathspec** (`git commit -m … -- <paths>`). BZR-M19 ran a bare `git commit` while a worker had
+  staged files, and card 11's files landed in the manager commit `033b12d5`. Separate plain `git add`/`git commit`
+  commands only — the worktree harness refuses compound git commands.
+
+## State — the ownership table in `PACK.md` is the truth
+
+| state | cards |
+|---|---|
+| ✅ built + audited | 01–14 and 11b (fixes found at audit: 02 straight-line overshoot with prior depreciation `0aede172`; 10 «today» off-by-one before 03:30 Tehran `d0d1191c`; 11b API month + `LOSS` kind `6d0061e1`) |
+| ✅ live-verified | 15 (5/5) |
+| 🔄 | **16** — verifier hit its 60-turn cap, was told to finish its report. Read its result from `git log`/DB state, not memory: if no report reached you, **rerun card 16 from its reset step** with a fresh `impl-verify` |
+| ⬜ next | 17 (close period with depreciation) → 18 (reopen). Strictly sequential; each card's header says what it inherits |
+| then | ROADMAP row ۲۱ → ✅, `/impl-retro`, ledger close (`ledger.sh add-session`) |
+
+Card 16 dispatch notes still true: card 15 left an extra org-A asset `CARD15-TEST` (16 was told to delete it); card 15's
+row ۵ cost-lock half had no precondition, so 16 was asked to `PATCH cost` on an asset with posted entries (expected refusal).
+
+## Verify env
+
+DB `bazaar_phase21_verify` (localhost:15432), app on **:4106** (`next dev -p 4106` in `apps/bazaar`), details in
+`VERIFY_ENV.md`. Login provider `password`, field **`identifier`**. `:4105` is phase 17's — leave it.
+
+## Open for ۰۴ (ask at the end of the session, not before)
+
+- Push/PR go-ahead for `bazaar/bzr-m16-phase17` **and** now `bazaar/bzr-m19-phase21` (stacked on it).
+- The `pnpm-lock.yaml` `claude-runner` line.
+- Phase-21 open questions: spec `fixed-assets.md` §۸ — 8 defaults ship unless answered (Article 149 table not seeded is
+  the one the architect could not settle from the repo).
+
+## Traps found this session
+
+1. Rate limits killed 3 workers mid-card; `SendMessage` to the same agent after reset lost nothing. `git status` first.
+2. `card-audit.sh` still flags `dir/**` paths as OUTSIDE (false positive, open since BZR-M16).
+3. Read the date math of any UI card yourself — the AGENTS.md toISOString trap came back via `getTimezoneOffset`.
+4. `impl-chore` (30 turns) and `impl-verify` (60) caps are tight for these cards; budget a resume.
+
+## Other
+
+- CRM-M1 was restarted at ۰۴'s request: old `310c1dd3` stopped, resumed as `c8c31ba8` (blocked, waiting for ۰۴).
+  Whether its Remote Control link came back was not observable from here.
