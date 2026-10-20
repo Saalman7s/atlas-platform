@@ -57,6 +57,9 @@ export async function GET(req: NextRequest) {
             stakeholder: { select: { id: true, name: true } },
           },
         },
+        // فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۳) — فقط برای شاخهٔ CLOSED پایین‌تر استفاده می‌شود؛
+        // یک کوئری همان است که از قبل بود، فیلد تازه فقط به همین include اضافه شده.
+        depreciationApprovedBy: { select: { name: true } },
       },
     })
 
@@ -102,6 +105,11 @@ export async function GET(req: NextRequest) {
           // فاز ۲۱ §۵-۴: دورهٔ بسته، ستون‌های فریزشده — هرگز دوباره‌محاسبه (BRIEF ت۶)
           depreciationExpense: period.depreciationExpense,
           depreciationCoverage: period.depreciationCoverage,
+          // فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۳/۵) — دورهٔ بسته: مقدار واقعی یا null (هنوز تأیید
+          // نشده). کارت ۳۳ این را به coverage.approval می‌دهد.
+          depreciationApproval: period.depreciationApprovedAt
+            ? { approvedAt: period.depreciationApprovedAt, approvedByName: period.depreciationApprovedBy?.name ?? null }
+            : null,
           distributions,
           // ق۱۴: این دو فیلد فقط در snapshot هستند — live همیشه ۰/false است
           entriesReissueRequired: period.entriesReissueRequired,
@@ -145,6 +153,9 @@ export async function GET(req: NextRequest) {
         // برای این دوره صدا زده، هرگز یک کوئری موازی تازه (ق۶ پک)
         depreciationExpense: inputs.depreciationExpense,
         depreciationCoverage: inputs.depreciationCoverage,
+        // فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۳) — دورهٔ باز همیشه null، بدون کوئری تازه: تأیید
+        // فقط روی دورهٔ بسته معنا دارد و بازگشایی آن را از قبل NULL کرده.
+        depreciationApproval: null,
         // ق۶: live سهم توزیع‌نشده را منتشر نمی‌کند — توزیع فقط پس از بستن قطعی است
         distributions: null,
         // ق۱۴: اگر ردیف AccountingPeriod وجود دارد (OPEN بعد از بازگشایی) مقادیر واقعی را برمی‌گرداند؛ اگر نه ۰/false
@@ -188,6 +199,8 @@ export async function GET(req: NextRequest) {
       // فاز ۲۱ §۵-۴: ماهانه هم همان resolver، همان collectPeriodInputs (ق۶ پک)
       depreciationExpense: inputs.depreciationExpense,
       depreciationCoverage: inputs.depreciationCoverage,
+      // فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۳) — ماهانه هرگز AccountingPeriod ندارد، پس هیچ‌وقت تأیید.
+      depreciationApproval: null,
       // ماهانه هرگز توزیع ندارد و هرگز AccountingPeriod ندارد (BRIEF ت۷)
       distributions: null,
       reopenCount: 0,

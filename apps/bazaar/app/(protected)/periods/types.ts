@@ -39,6 +39,14 @@ export interface PeriodRow {
   reopenedById: string | null
   reopenCount: number
   entriesReissueRequired: boolean
+  /** فاز ۲۱ کارت ۰۹/۳۱ — روی رکورد خام هم از قبل بود، اینجا برای اولین‌بار تایپ می‌شود. */
+  depreciationExpense: number
+  depreciationCoverage: DepreciationCoverage
+  /** فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۲ب/۳/۵-۶) — تأیید مدیر بر داشتن قید استهلاک این دوره.
+   *  فقط دوره‌ی CLOSED و COVERED می‌تواند غیر-null باشد؛ بازگشایی آن را پاک می‌کند
+   *  (lib/periods/reopen-period.ts، `clearDepreciationApproval`). کارت ۳۳ این را هم به
+   *  `coverage.approval` کامپوننت `PeriodPlBreakdown` و هم به دیالوگ بازگشایی می‌دهد. */
+  depreciationApproval: { approvedAt: string; approvedByName: string | null } | null
 }
 
 export interface PeriodListResponse {
@@ -110,6 +118,11 @@ export interface PeriodPLReportData {
    *  اضافه نیست؛ فقط تفکیک نمایشی برای قید روی صفحهٔ بستن/گزارش. */
   depreciationExpense: number
   depreciationCoverage: DepreciationCoverage
+  /** فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۲ب/۳/۵-۶) — تأیید مدیر بر داشتن قید استهلاک این دوره.
+   *  فقط snapshotِ دورهٔ CLOSED+COVERED می‌تواند غیر-null باشد؛ live (quarter یا ماهانه)
+   *  همیشه null است — بدون کوئری تازه در شاخهٔ باز/زنده. کارت ۳۳ این را به
+   *  `coverage.approval` کامپوننت `PeriodPlBreakdown` می‌دهد. */
+  depreciationApproval: { approvedAt: string; approvedByName: string | null } | null
   /** فقط snapshotِ دورهٔ بسته مقدار دارد؛ live همیشه null (ق۶ — توزیع‌نشده منتشر نمی‌شود). */
   distributions: PeriodDistributionRow[] | null
   entriesReissueRequired?: boolean

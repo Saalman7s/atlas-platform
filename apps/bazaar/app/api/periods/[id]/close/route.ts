@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { db } from '@/lib/db'
-import { closePeriod, PeriodPreflightFailedError } from '@/lib/periods/close-period'
+import { closePeriod, DepreciationApprovalNotCoveredError, PeriodPreflightFailedError } from '@/lib/periods/close-period'
 import { NoActiveStakeholdersError } from '@/lib/capital/profit-split'
 import type { PreflightFindingCode } from '@/lib/periods/collect-period-inputs'
 
@@ -41,6 +41,8 @@ const closeBodySchema = z
     settlement: z.enum(['RETAINED', 'PAID']).optional(),
     paymentMethod: z.enum(['CASH', 'CARD_TRANSFER', 'CARD_READER']).optional(),
     acknowledgedWarnings: z.array(z.enum(PREFLIGHT_FINDING_CODES)).optional(),
+    // فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۲الف) — تیک «تأیید استهلاک توسط مدیر» هنگام بستن.
+    approveDepreciation: z.boolean().optional(),
   })
   .optional()
 
@@ -78,6 +80,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       settlement: parsed.data?.settlement,
       paymentMethod: parsed.data?.paymentMethod,
       acknowledgedWarnings: parsed.data?.acknowledgedWarnings,
+      approveDepreciation: parsed.data?.approveDepreciation,
     })
 
     return NextResponse.json({ success: true, data: period })
@@ -86,6 +89,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json(
         { success: false, error: 'بستن دوره رد شد — پیش‌شرط‌ها برآورده نیست', findings: err.findings },
         { status: 422 },
+      )
+    }
+    if (err instanceof DepreciationApprovalNotCoveredError) {
+      return jsonError(
+        'تأیید استهلاک رد شد — پوشش استهلاک این دوره کامل (COVERED) نیست؛ ابتدا ماه‌های جامانده را اجرا کنید یا بدون تیک تأیید ببندید',
+        422,
       )
     }
     if (err instanceof NoActiveStakeholdersError) {

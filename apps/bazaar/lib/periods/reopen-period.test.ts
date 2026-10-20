@@ -3,6 +3,7 @@ import {
   acknowledgedWarningsMatch,
   buildCompensatingCapitalMoves,
   canonicalizeForBackup,
+  clearDepreciationApproval,
   sha256Hex,
   warningKey,
   type CompensatableCapitalMove,
@@ -154,5 +155,15 @@ describe('canonicalizeForBackup + sha256Hex — قطعیت بکاپ', () => {
     const h1 = sha256Hex(JSON.stringify(canonicalizeForBackup({ x: 1 })))
     const h2 = sha256Hex(JSON.stringify(canonicalizeForBackup({ x: 2 })))
     expect(h1).not.toBe(h2)
+  })
+})
+
+// فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۴) — بازگشایی هر دو ستون تأیید استهلاک را پاک می‌کند.
+describe('clearDepreciationApproval', () => {
+  it('هر دو ستون تأیید استهلاک را null می‌دهد', () => {
+    expect(clearDepreciationApproval()).toEqual({
+      depreciationApprovedAt: null,
+      depreciationApprovedById: null,
+    })
   })
 })
