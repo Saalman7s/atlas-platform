@@ -49,6 +49,8 @@
 | [21](./cards/21.md) | `apps/bazaar/lib/assets/dispose-asset.ts` + `.test.ts` · `apps/bazaar/app/api/assets/[id]/dispose/route.ts` | `impl-build` | ۱۰ | ✅ | `c769cc7d` |
 | [22](./cards/22.md) | `apps/bazaar/components/reports/period-pl-breakdown.tsx` · `apps/bazaar/app/(protected)/periods/types.ts` · `apps/bazaar/app/(protected)/assets/[id]/components/asset-detail.tsx` | `impl-build` | ۱۱ | ✅ | `01603f97` |
 | [23](./cards/23.md) | — (verification only) | `impl-verify` | ۱۲ | ⬜ | |
+| [24](./cards/24.md) | `apps/bazaar/lib/periods/collect-period-inputs.ts` · `apps/bazaar/lib/periods/close-period.ts` · the close API route + its client hook · `apps/bazaar/app/(protected)/periods/[id]/components/close-period-panel.tsx` · `apps/bazaar/components/reports/period-pl-breakdown.tsx` · tests beside touched `lib/` files | `impl-build` | ۱۳ | ⬜ | |
+| [25](./cards/25.md) | — (verification only) | `impl-verify` | ۱۴ | ⬜ | |
 
 ## Waves — what is parallel and why the next one waits
 
