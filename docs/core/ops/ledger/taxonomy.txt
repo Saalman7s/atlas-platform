@@ -22,6 +22,7 @@ error-pages
 event-gate
 excel-import
 file-upload
+fixed-assets
 i18n
 inventory
 kyc-identity
