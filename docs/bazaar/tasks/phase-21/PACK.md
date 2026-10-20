@@ -51,6 +51,9 @@
 | [23](./cards/23.md) | — (verification only) | `impl-verify` | ۱۲ | ✅ 5/5 (migration applied to verify DB, 4106 restarted; A ف۳ live: −1,958,333 + 3,000,000 − 3,666,668 = −2,625,001 «زیان خالص دوره»; org C `FA21C-001` disposed in مهر, gain 1,000,000. Found stale `disposal-sheet.tsx` caption → folded into 24) | — |
 | [24](./cards/24.md) | `apps/bazaar/lib/periods/collect-period-inputs.ts` · `apps/bazaar/lib/periods/close-period.ts` · the close API route + its client hook · `apps/bazaar/app/(protected)/periods/[id]/components/close-period-panel.tsx` · `apps/bazaar/components/reports/period-pl-breakdown.tsx` · `apps/bazaar/app/(protected)/assets/[id]/components/disposal-sheet.tsx` · tests beside touched `lib/` files | `impl-build` | ۱۳ | ✅ (route `app/api/periods/[id]/close/route.ts`, hook `periods/[id]/hooks/use-period-detail.ts`; also fixed the stale loss caption; ack resets when the warning's months change) | `9ea27507` |
 | [25](./cards/25.md) | — (verification only) | `impl-verify` | ۱۴ | ✅ 5/5 (C ف۲ closed with ack: PARTIAL, depr 166,667, net −61,667; close without ack → 422; PARTIAL caveat shown; A unchanged) | — |
+| [26](./cards/26.md) | `docs/bazaar/features/data/article-149/table.csv` · `docs/bazaar/features/data/article-149/SOURCE.md` | `impl-build` | ۱۵ | 🔄 | |
+| [27](./cards/27.md) | — (verification only: transcription vs official source) | `impl-verify` | ۱۶ | ⬜ | — |
+| 28–30 | schema + migration seed · API + group-form picker · live verify. Written after 27 is green, because the data's shape (decimal rates?) decides the column types | — | ۱۷+ | ⬜ | |
 
 ## Waves — what is parallel and why the next one waits
 
@@ -154,3 +157,27 @@ FROM "AssetDisposal" d JOIN "Organization" o ON o.id = d."organizationId" GROUP 
 صفر ردیف ⟹ هیچ دادهٔ قدیمی‌ای نیست و backfill واقعاً no-op است. در DB ی زنده‌سنجی `bazaar_phase21_verify` (سنجیده ۱۴۰۵/۰۷/۲۸) دقیقاً یک زیان **۳٬۶۶۶٬۶۶۸** و یک سود **۳٬۰۰۰٬۰۰۰** هست، هر دو با `disposedAt` ی ۱۴۰۵/۰۷/۲۸ یعنی داخل ف۳ ی باز — نه داخل ف۲ ی بسته. پس هیچ عدد فریزشده‌ای در آن DB هم تکان نمی‌خورد، و کارت ۲۳ همین را ردیف ۱ و ردیف ۴ می‌سنجد.
 
 **و `period-pl.ts` حالا یک مالک دارد: کارت ۲۰.** قاعدهٔ «هیچ کارتی مالکش نیست» برای جلوگیری از افزودن ترم **استهلاک** به فرمول گذاشته شده بود (تلهٔ ۲ بند ۹)، و آن منع سر جایش است. ترم غیرعملیاتی چیز دیگری است و تصمیم ۰۴ آن را خواسته. برداشتن قاعده بدون نام‌بردن از یک مالکِ یکتا، همان فایل را به سه کارت باز می‌کرد.
+
+### ق۱۱ — جدول مادهٔ ۱۴۹ یک جدول مرجع سراسری و فقط‌خواندنی است، نه ردیف `AssetGroup` (افزودهٔ ۱۴۰۵/۰۷/۲۸، کارت‌های ۲۶–۳۰)
+
+پاسخ ۰۴ به س۱ (بخش ۸ سند): «بله جدول ماده 149 را seed کن». شکل seed را ۰۴ همان روز پذیرفت («پیشنهاد اول فعلا قبول است»).
+منبع را هم خودش تعیین کرد: «جدول ماده 149 را دانلود کن». تصمیم‌های مشتق:
+
+**۱. یک مدل سراسری `TaxDepreciationRate` بی `organizationId`.** این تنها استثنای قاعدهٔ «هر مدل `organizationId` دارد» در این فاز است.
+دلیلش این است که متن قانون برای همهٔ tenantها یکی است و هیچ tenant ی آن را نمی‌نویسد: نه API نوشتن دارد، نه صفحهٔ ویرایش.
+کپی کردنش در `AssetGroup` هر سازمان یعنی نرخ رسمی در N جا. اصلاحیهٔ بعدی جدول آن‌وقت N ردیف کهنه می‌گذاشت.
+
+**۲. نسخه‌دار.** هر ردیف `tableVersion` دارد (تاریخ تصویب نسخه‌ای که از آن رونویسی شده) و کلید یکتا `(tableVersion, groupNo, rowNo)` است.
+اصلاحیهٔ بعدی ردیف تازه اضافه می‌کند و ردیف قدیم را پاک نمی‌کند، چون یک `AssetGroup` موجود ممکن است به آن اشاره کند.
+
+**۳. `AssetGroup` اشاره می‌کند و مقدار را کپی می‌کند.** فیلد اختیاری `taxRateId` اضافه می‌شود.
+انتخاب ردیف در فرم، `defaultMethod` و نرخ یا عمر را **پر می‌کند**. کاربر هنوز می‌تواند آن‌ها را عوض کند، چون جدول سقف مجاز مالیاتی است نه دستور حسابداری.
+استهلاک همچنان از ستون‌های خود `AssetGroup`/`FixedAsset` حساب می‌شود، نه از جدول مرجع (ق۵: یک منبع).
+`taxTableRef` متنی می‌ماند و فرم آن را از ردیف انتخاب‌شده پر می‌کند.
+
+**۴. داده از متن رسمی، با سند منبع.** `BRIEF ت۲` همچنان پابرجاست: هیچ عددی از حافظهٔ مدل نمی‌آید.
+کارت ۲۶ متن را از منبع رسمی دانلود و رونویسی می‌کند و نشانی، تاریخ دریافت و sha256 فایل را ثبت می‌کند.
+کارت ۲۷ یک agent دیگر است که **همهٔ ردیف‌ها** را مستقل با منبع می‌سنجد. تا ۲۷ سبز نشود، هیچ عددی وارد migration نمی‌شود.
+
+**۵. seed داخل migration است، نه `seed.ts`.** این داده مرجع است، پس production هم باید آن را با `migrate deploy` بگیرد.
+`INSERT … ON CONFLICT DO NOTHING` تولیدشده از CSV کارت ۲۶ (کارت ۲۸).
