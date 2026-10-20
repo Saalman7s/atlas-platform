@@ -11,8 +11,8 @@ It is also in memory (`ask-decisive-questions-no-defaults`) and in PACK ق۱۲.
 
 **State — PACK ownership table is the truth:**
 - 26–31 ✅ (31 = approval columns `9975106b`). Both new migrations are already applied to `bazaar_phase21_verify` (card 29's worker did it).
-- **32 🔄 dispatched by BZR-M21 and possibly still running at handoff.** Check `git log --oneline -5` for `feat(bazaar): تأیید مدیر برای برداشتن قید استهلاک — API`. If present, run `card-audit.sh` with the card's paths. If absent and nothing is staged, re-dispatch card 32.
-- Then 33 (`impl-feature`), then 34 (`impl-verify`). Both cards are written and current.
+- **32 ✅ `dceaee0d`, audited clean by BZR-M21** (see PACK row for its notes: approval comes from `reports/period` + `api/periods/[id]`, not from preflight).
+- **Next: dispatch 33 (`impl-feature`), then 34 (`impl-verify`).** Both cards are written and current. 33 is purely UI on decisions ۰۴ already made, so it needs no new question.
 
 **Open questions for ۰۴ (ask first thing, with options):**
 1. 🔴 Browser sign-off of phases ۱۷ and ۲۱ (PRs #71/#72). Still his.
