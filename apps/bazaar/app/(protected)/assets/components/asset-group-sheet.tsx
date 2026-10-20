@@ -1,13 +1,24 @@
 // Source: apps/bazaar/app/(protected)/expenses/components/expense-category-sheet.tsx (همان الگو)
+// انتخاب‌گر جدول مادهٔ ۱۴۹: Popover+Command از
+//   apps/bazaar/app/(protected)/accounting/journal-entries/components/journal-line-grid.tsx
 // فاز ۲۱ — مدیریت گروه‌های دارایی ثابت.
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Badge,
   Button,
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
   Input,
   Label,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Select,
   SelectContent,
   SelectItem,
@@ -26,7 +37,115 @@ import {
   useCreateAssetGroup,
   useUpdateAssetGroup,
 } from '../hooks/use-asset-groups'
-import { DEPRECIATION_METHOD_LABEL, type DepreciationMethod } from '../types'
+import { useTaxDepreciationRates } from '../hooks/use-tax-depreciation-rates'
+import { DEPRECIATION_METHOD_LABEL, type DepreciationMethod, type TaxRateRow } from '../types'
+
+// ── نوشتن «گروه N ردیف R جدول استهلاکات مادهٔ ۱۴۹ (مصوب ۱۳۹۴/۰۴/۳۱)» ────────
+function buildTaxTableRef(row: TaxRateRow): string {
+  return `گروه ${row.groupNo} ردیف ${row.rowNo} جدول استهلاکات مادهٔ ۱۴۹ (مصوب ۱۳۹۴/۰۴/۳۱)`
+}
+
+// ── انتخاب‌گر ردیف جدول مادهٔ ۱۴۹ ─────────────────────────────────────────────
+function TaxRatePicker({
+  value,
+  onSelect,
+  onClear,
+  rates,
+}: {
+  value: TaxRateRow | null
+  onSelect: (row: TaxRateRow) => void
+  onClear: () => void
+  rates: TaxRateRow[]
+}) {
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState('')
+
+  // گروه‌بندی بر اساس groupTitle
+  const groupedFiltered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    const filtered = q
+      ? rates.filter(
+          (r) =>
+            r.assetTitle.toLowerCase().includes(q) ||
+            r.groupTitle.toLowerCase().includes(q) ||
+            r.rowNo.toLowerCase().includes(q),
+        )
+      : rates
+
+    // گروه‌بندی
+    const map = new Map<string, TaxRateRow[]>()
+    for (const r of filtered) {
+      const group = `${r.groupNo} — ${r.groupTitle}`
+      const arr = map.get(group) ?? []
+      arr.push(r)
+      map.set(group, arr)
+    }
+    return map
+  }, [rates, search])
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="w-full justify-start font-normal truncate"
+        >
+          {value ? (
+            <span className="truncate">
+              گروه {value.groupNo} ردیف {value.rowNo} — {value.assetTitle}
+            </span>
+          ) : (
+            <span className="text-muted-foreground">انتخاب ردیف…</span>
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[26rem] p-0" align="start">
+        <Command shouldFilter={false}>
+          <CommandInput
+            placeholder="جست‌وجو در عنوان دارایی یا نام گروه"
+            value={search}
+            onValueChange={setSearch}
+          />
+          <CommandList className="max-h-72">
+            <CommandEmpty>ردیفی یافت نشد</CommandEmpty>
+            {Array.from(groupedFiltered.entries()).map(([groupLabel, rows]) => (
+              <CommandGroup key={groupLabel} heading={groupLabel}>
+                {rows.map((row) => (
+                  <CommandItem
+                    key={row.id}
+                    value={row.id}
+                    onSelect={() => {
+                      onSelect(row)
+                      setOpen(false)
+                      setSearch('')
+                    }}
+                  >
+                    <span className="me-2 text-xs text-muted-foreground shrink-0 tabular-nums">
+                      {row.rowNo}
+                    </span>
+                    <span className="truncate flex-1">{row.assetTitle}</span>
+                    {row.method && (
+                      <Badge
+                        variant="secondary"
+                        appearance="light"
+                        size="sm"
+                        className="ms-auto shrink-0"
+                      >
+                        {DEPRECIATION_METHOD_LABEL[row.method]}
+                      </Badge>
+                    )}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  )
+}
 
 export function AssetGroupSheet({
   open,
@@ -53,11 +172,37 @@ function AssetGroupBody() {
   const createGroup = useCreateAssetGroup()
   const updateGroup = useUpdateAssetGroup()
 
+  const { data: ratesData } = useTaxDepreciationRates()
+  const rates = ratesData?.data.items ?? []
+
   const [name, setName] = useState('')
   const [method, setMethod] = useState<DepreciationMethod>('STRAIGHT_LINE')
   const [usefulLifeYears, setUsefulLifeYears] = useState<string>('')
   const [annualRatePercent, setAnnualRatePercent] = useState<string>('')
   const [taxTableRef, setTaxTableRef] = useState('')
+  const [selectedTaxRate, setSelectedTaxRate] = useState<TaxRateRow | null>(null)
+
+  // ردیف انتخاب‌شده از جدول — فیلدهای فرم را پر می‌کند (ق۱۱ ۳)
+  function handleTaxRateSelect(row: TaxRateRow) {
+    setSelectedTaxRate(row)
+    setTaxTableRef(buildTaxTableRef(row))
+    if (row.method) {
+      setMethod(row.method)
+      if (row.method === 'DECLINING_BALANCE') {
+        setAnnualRatePercent(row.ratePercent !== null ? String(row.ratePercent) : '')
+        setUsefulLifeYears('')
+      } else {
+        setUsefulLifeYears(row.usefulLifeYears !== null ? String(row.usefulLifeYears) : '')
+        setAnnualRatePercent('')
+      }
+    }
+    // ردیف placeholder (method=null): فقط taxTableRef پر می‌شود — بند must کارت ۲۹
+  }
+
+  function handleTaxRateClear() {
+    setSelectedTaxRate(null)
+    setTaxTableRef('')
+  }
 
   const canSubmit =
     Boolean(name.trim()) &&
@@ -78,6 +223,34 @@ function AssetGroupBody() {
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
+        </div>
+
+        {/* ── انتخاب‌گر جدول مادهٔ ۱۴۹ ── */}
+        <div className="space-y-1.5">
+          <Label>ردیف جدول استهلاکات (مادهٔ ۱۴۹) — اختیاری</Label>
+          <TaxRatePicker
+            value={selectedTaxRate}
+            onSelect={handleTaxRateSelect}
+            onClear={handleTaxRateClear}
+            rates={rates}
+          />
+          {selectedTaxRate && selectedTaxRate.method === null && selectedTaxRate.note && (
+            <p className="text-xs text-muted-foreground leading-5">{selectedTaxRate.note}</p>
+          )}
+          {selectedTaxRate && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-auto py-0 px-1 text-xs text-muted-foreground"
+              onClick={handleTaxRateClear}
+            >
+              پاک‌کردن انتخاب
+            </Button>
+          )}
+          <p className="text-xs text-muted-foreground leading-5">
+            نرخ جدول سقف مجاز مالیاتی است؛ قابل تغییر است
+          </p>
         </div>
 
         <div className="space-y-1.5">
@@ -159,11 +332,13 @@ function AssetGroupBody() {
               defaultUsefulLifeYears: method === 'STRAIGHT_LINE' && usefulLifeYears ? Number(usefulLifeYears) : null,
               defaultAnnualRatePercent: method === 'DECLINING_BALANCE' && annualRatePercent ? Number(annualRatePercent) : null,
               taxTableRef: taxTableRef.trim() || null,
+              taxRateId: selectedTaxRate?.id ?? null,
             })
             setName('')
             setUsefulLifeYears('')
             setAnnualRatePercent('')
             setTaxTableRef('')
+            setSelectedTaxRate(null)
           }}
         >
           {createGroup.isPending ? 'در حال ثبت...' : 'افزودن گروه'}
@@ -198,7 +373,12 @@ function AssetGroupBody() {
                     </Badge>
                   )}
                 </div>
-                {group.taxTableRef && (
+                {group.taxRate && (
+                  <span className="text-xs text-muted-foreground truncate">
+                    گروه {group.taxRate.groupNo} ردیف {group.taxRate.rowNo} — {group.taxRate.assetTitle}
+                  </span>
+                )}
+                {!group.taxRate && group.taxTableRef && (
                   <span className="text-xs text-muted-foreground truncate">{group.taxTableRef}</span>
                 )}
               </div>

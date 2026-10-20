@@ -16,6 +16,8 @@ const updateSchema = z.object({
   defaultUsefulLifeYears: z.number().int('عمر مفید باید عدد صحیح باشد').min(1, 'عمر مفید باید بزرگ‌تر از صفر باشد').nullable().optional(),
   defaultAnnualRatePercent: z.number().int('نرخ سالانه باید عدد صحیح باشد').min(1, 'نرخ سالانه باید بزرگ‌تر از صفر باشد').max(100, 'نرخ سالانه نمی‌تواند از ۱۰۰٪ بیشتر شود').nullable().optional(),
   taxTableRef: z.string().trim().nullable().optional(),
+  /** شناسهٔ ردیف جدول مادهٔ ۱۴۹ — null برای پاک‌کردن انتخاب (کارت ۲۹) */
+  taxRateId: z.string().nullable().optional(),
   isActive: z.boolean().optional(),
 })
 
@@ -45,6 +47,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const parsed = updateSchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
 
+  // اعتبارسنجی taxRateId — باید در جدول مادهٔ ۱۴۹ وجود داشته باشد (null = پاک‌کردن)
+  if (parsed.data.taxRateId !== undefined && parsed.data.taxRateId !== null) {
+    const rateExists = await db.taxDepreciationRate.findUnique({
+      where: { id: parsed.data.taxRateId },
+      select: { id: true },
+    })
+    if (!rateExists) return jsonError('ردیف جدول استهلاکات مادهٔ ۱۴۹ یافت نشد', 400)
+  }
+
   // چک یکتایی نام — نام جدید نباید با گروه دیگری تداخل داشته باشد
   if (parsed.data.name !== undefined) {
     const dup = await db.assetGroup.findFirst({
@@ -68,6 +79,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       ...(parsed.data.taxTableRef !== undefined
         ? { taxTableRef: parsed.data.taxTableRef?.trim() || null }
         : {}),
+      ...(parsed.data.taxRateId !== undefined ? { taxRateId: parsed.data.taxRateId } : {}),
       ...(parsed.data.isActive !== undefined ? { isActive: parsed.data.isActive } : {}),
     },
   })
