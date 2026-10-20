@@ -112,6 +112,26 @@ describe('computePeriodPL', () => {
     expect(result.netProfit).toBe(0)
   })
 
+  it('ق۱۰ — بدون زیان واگذاری nonOperatingExpense باید صفرِ مثبت باشد، نه −0 (collect-period-inputs.ts تله‌ای که −(۰) می‌ساخت)', () => {
+    // −0 ورودیِ عمدی: دقیقاً همان مقداری که `-(disposalLossAgg._sum.result ?? 0)` با
+    // هیچ ردیف زیانی تولید می‌کرد، پیش از رفع آن با Math.abs.
+    const result = computePeriodPL({
+      openingInventoryValue: 0,
+      purchasesValue: 0,
+      productionConversionValue: 0,
+      closingInventoryValue: 0,
+      revenue: 0,
+      periodExpenses: 0,
+      nonOperatingIncome: 0,
+      nonOperatingExpense: -0,
+    })
+    expect(Object.is(result.nonOperatingExpense, 0)).toBe(true)
+    expect(Object.is(result.nonOperatingExpense, -0)).toBe(false)
+    expect(Object.is(result.nonOperatingResult, 0)).toBe(true)
+    expect(Object.is(result.nonOperatingResult, -0)).toBe(false)
+    expect(Object.is(result.netProfit, 0)).toBe(true)
+  })
+
   // ق۱۰ (افزودهٔ ۱۴۰۵/۰۷/۲۸ به پاسخ ۰۴ به س۲) — واگذاری دارایی ثابت، غیرعملیاتی و جزء netProfit علامت‌دار.
 
   it('ق۱۰ — فقط سود واگذاری: nonOperatingIncome بالا می‌برد netProfit را فراتر از operatingProfit', () => {

@@ -315,8 +315,11 @@ export async function collectPeriodInputs(
   const productionConversionValue = productionAgg._sum.amount ?? 0
   const periodExpenses = expenseAgg._sum.amount ?? 0
   // ق۱۰ — هر دو ستون غیرمنفی؛ علامت از اتحاد computePeriodPL می‌آید، نه از این‌جا.
+  // 🔴 Math.abs، نه `-(...)`: وقتی هیچ زیانی نیست disposalLossAgg._sum.result صفر
+  // است و `-0` روی JSON/toLocaleString می‌تواند «-0−» چاپ شود — Math.abs همیشه صفرِ
+  // مثبت برمی‌گرداند.
   const nonOperatingIncome = disposalGainAgg._sum.result ?? 0
-  const nonOperatingExpense = -(disposalLossAgg._sum.result ?? 0)
+  const nonOperatingExpense = Math.abs(disposalLossAgg._sum.result ?? 0)
 
   return {
     openingInventoryValue: opening.openingInventoryValue,
