@@ -54,11 +54,11 @@
 | [26](./cards/26.md) | `docs/bazaar/features/data/article-149/table.csv` · `docs/bazaar/features/data/article-149/SOURCE.md` | `impl-build` | ۱۵ | ✅ 170 rows / 25 groups, regulation.tax.gov.ir circular 200/95/78 (table of ماده ۱۴۹ اصلاحی 1394/04/31, effective 1395/01/01); no decimal rates or years; 18 rows carry a `note` (non-schedule rules, STRAIGHT_LINE placeholder, see SOURCE.md) | `c0b9d88b` (WIP) + `27189568` |
 | [27](./cards/27.md) | — (verification only: transcription vs official source) | `impl-verify` ×2 (groups 1–12 · 13–25, parallel) | ۱۶ | ✅ 170/170 matched at 300dpi, 0 missing, all 9 interpretations agreed; 27a re-downloaded both PDFs, sha256 identical; status «معتبر (دائمی)»; the two group-20/21 amendments found are older and نامعتبر. Nit: SOURCE.md's "after 1395/11/04" framing is loose for one quoted title | — |
 | [28](./cards/28.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../bazaar/migrations/20261021000000_phase21_article149_table/**` · `packages/core/database/prisma/bazaar/scripts/article149-to-sql.ts` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱۷ | ✅ audit clean; 170 rows, 13 placeholders seeded NULL (SOURCE.md prose says "ten", its own list is 13), no rowNo collisions; `onDelete: Restrict` explicit | `60ac60d7` |
-| [29](./cards/29.md) | `apps/bazaar/app/api/tax-depreciation-rates/route.ts` · `apps/bazaar/app/api/asset-groups/route.ts` · `.../asset-groups/[id]/route.ts` · `apps/bazaar/app/(protected)/assets/components/asset-group-sheet.tsx` · `.../assets/hooks/use-asset-groups.ts` · `.../assets/hooks/use-tax-depreciation-rates.ts` · `.../assets/types.ts` | `impl-feature` | ۱۸ | 🔄 | |
-| [30](./cards/30.md) | — (verification only) | `impl-verify` | ۱۹ | ⬜ | — |
-| [31](./cards/31.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../bazaar/migrations/20261021000001_phase21_depreciation_approval/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۲۰ | 🔄 | |
-| [32](./cards/32.md) | `apps/bazaar/app/api/periods/[id]/depreciation-approval/route.ts` · `apps/bazaar/lib/periods/reopen-period.ts` · `apps/bazaar/lib/periods/collect-period-inputs.ts` · `apps/bazaar/app/api/reports/period/route.ts` · `apps/bazaar/app/(protected)/periods/types.ts` · period-detail payload route · tests beside touched `lib/` | `impl-build` | ۲۱ | ⬜ | |
-| [33](./cards/33.md) | `apps/bazaar/components/reports/period-pl-breakdown.tsx` · `.../periods/[id]/components/period-detail.tsx` · `.../periods/[id]/components/depreciation-approval.tsx` · `.../periods/[id]/hooks/use-period-detail.ts` · `.../reports/period/components/period-report-client.tsx` | `impl-feature` | ۲۲ | ⬜ | |
+| [29](./cards/29.md) | `apps/bazaar/app/api/tax-depreciation-rates/route.ts` · `apps/bazaar/app/api/asset-groups/route.ts` · `.../asset-groups/[id]/route.ts` · `apps/bazaar/app/(protected)/assets/components/asset-group-sheet.tsx` · `.../assets/hooks/use-asset-groups.ts` · `.../assets/hooks/use-tax-depreciation-rates.ts` · `.../assets/types.ts` | `impl-feature` | ۱۸ | ✅ audit clean; Popover+Command (journal-line-grid pattern). curl rows left to 30. ⚠️ worker applied migrations 28+31 to `bazaar_phase21_verify` (outside its card) | `4baae034` |
+| [30](./cards/30.md) | — (verification only) | `impl-verify` | ۱۹ | 🔄 | — |
+| [31](./cards/31.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../bazaar/migrations/20261021000001_phase21_depreciation_approval/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۲۰ | ✅ audit clean; md5 guard over (netProfit, operatingProfit) before/after | `9975106b` |
+| [32](./cards/32.md) | `apps/bazaar/app/api/periods/[id]/depreciation-approval/route.ts` · `apps/bazaar/app/api/periods/[id]/close/route.ts` · `apps/bazaar/lib/periods/close-period.ts` · `apps/bazaar/lib/periods/reopen-period.ts` · `apps/bazaar/lib/periods/collect-period-inputs.ts` · `apps/bazaar/app/api/reports/period/route.ts` · `apps/bazaar/app/(protected)/periods/types.ts` · period-detail payload route · tests beside touched `lib/` | `impl-build` | ۲۱ | 🔄 | |
+| [33](./cards/33.md) | `apps/bazaar/components/reports/period-pl-breakdown.tsx` · `.../periods/[id]/components/period-detail.tsx` · `.../periods/[id]/components/close-period-panel.tsx` · `.../periods/[id]/components/depreciation-approval.tsx` · the reopen dialog component · `.../periods/[id]/hooks/use-period-detail.ts` · `.../reports/period/components/period-report-client.tsx` | `impl-feature` | ۲۲ | ⬜ | |
 | [34](./cards/34.md) | — (verification only) | `impl-verify` | ۲۳ | ⬜ | — |
 
 ## Waves — what is parallel and why the next one waits
@@ -188,15 +188,23 @@ FROM "AssetDisposal" d JOIN "Organization" o ON o.id = d."organizationId" GROUP 
 **۵. seed داخل migration است، نه `seed.ts`.** این داده مرجع است، پس production هم باید آن را با `migrate deploy` بگیرد.
 `INSERT … ON CONFLICT DO NOTHING` تولیدشده از CSV کارت ۲۶ (کارت ۲۸).
 
-### ق۱۲ — برداشتن قید استهلاک تأیید مدیر می‌خواهد؛ تأیید روی دورهٔ بسته‌ی `COVERED` است و بازگشایی آن را پاک می‌کند (افزودهٔ ۱۴۰۵/۰۷/۲۸، کارت‌های ۳۱–۳۴)
+### ق۱۲ — برداشتن قید استهلاک تأیید مدیر می‌خواهد؛ تأیید هنگام بستن یا روی دورهٔ بسته‌ی `COVERED` است و بازگشایی آن را پاک می‌کند (افزودهٔ ۱۴۰۵/۰۷/۲۸، کارت‌های ۳۱–۳۴)
 
 پاسخ ۰۴ به س۸: «برداشتن قید استهلاک محاسبه نشده یک دوره، جهت اطمینان از صحت انجام آن نیاز به تایید مدیر خواهد داشت». ق۹ (دروازه‌ی ساختاری) سر جایش است و این شرطی است که به آن اضافه می‌شود:
 
 **۱. «مدیر» یعنی `requireAdmin` (`ADMIN` و `SUPER_ADMIN`).** نقش‌ها مال فاز ۲۳ است و از این کار بیرون است. اگر فاز ۲۳ نقش «مدیر مالی» بسازد، فقط همین یک guard عوض می‌شود.
-**۲. تأیید فقط روی دوره‌ی `CLOSED` با `depreciationCoverage = COVERED`.** در دوره‌ی باز، عددها هنوز زنده‌اند. تأیید روی عدد زنده با اولین اجرای استهلاک یا اولین سند تازه بی‌معنا می‌شود. هر حالت دیگر ⟹ `409`.
-**۳. دو ستون روی `AccountingPeriod`:** `depreciationApprovedAt DateTime?` و `depreciationApprovedById String?` (FK به `User`). صفحه‌ی دوره‌ی بسته نمایش می‌دهد چه کسی و کی تأیید کرده.
-مدیر می‌تواند تأیید را پس بگیرد (`DELETE`).
+> ✅ **بندهای ۱–۴ این تصمیم را ۰۴ خودش گرفت (پرسش و پاسخ، ۱۴۰۵/۰۷/۲۸)، نه مدیر.** نسخه‌ی اول ق۱۲ که مدیر نوشته بود، با این پاسخ‌ها جایگزین شد.
+> از همین تاریخ قاعده این است: پرسش‌های تعیین‌کننده از ۰۴ پرسیده می‌شوند و هیچ پیش‌فرضی بی‌پرسش اجرا نمی‌شود.
+
+**۲. تأیید دو راه دارد، و هر دو فقط وقتی `depreciationCoverage = COVERED`:**
+- **(الف) هنگام بستن:** در همان مرحله‌ی بستن، یک تیک «تأیید استهلاک توسط مدیر» هست. دوره **بی آن تیک هم بسته می‌شود**.
+- **(ب) بعد از بستن:** روی دوره‌ی بسته‌ی تأییدنشده، دکمه‌ی «تأیید استهلاک دوره» هست. تأیید هیچ‌وقت روی دوره‌ی **باز** نیست. هر حالت دیگر ⟹ `409`.
+**۳. دو ستون روی `AccountingPeriod`:** `depreciationApprovedAt DateTime?` و `depreciationApprovedById String?` (FK به `User`، کارت ۳۱). صفحه‌ی دوره‌ی بسته نمایش می‌دهد چه کسی و کی تأیید کرده.
+**«لغو تأیید» وجود ندارد.** تأیید فقط با بازگشایی پاک می‌شود (پاسخ ۰۴).
 **۴. بازگشایی هر دو ستون را `NULL` می‌کند.** بستن دوباره یعنی عدد تازه، پس تأیید تازه لازم است. این همان منطق ق۸ است: snapshot پاک می‌شود، تأییدِ روی snapshot هم پاک می‌شود.
+**۴ب. اطلاع به کاربر «در هر صورت»** (پاسخ ۰۴: «اگر استهلاک دوره محاسبه نشده در هر صورت به کاربر اطلاع بده مگر اینکه دارایی ثابت نداشته باشد»).
+هر جا دوره‌ی یک سازمانِ دارای دارایی، استهلاکِ کامل و تأییدشده ندارد، کاربر باخبر می‌شود. یعنی در گزارش‌ها (جدول بند ۵)، در پنل بستن (وضعیت پوشش و تأیید، کنار تیک)، و در پنجره‌ی تأیید بازگشایی («تأیید استهلاک این دوره — نام، تاریخ — پاک می‌شود و پس از بستن دوباره باید دوباره تأیید شود»).
+`NO_ASSET_REGISTER` از همه‌ی این‌ها معاف است.
 **۵. نمایش قید** (`period-pl-breakdown.tsx`):
 
 | coverage | تأیید | نمایش |
