@@ -1,4 +1,37 @@
-# HANDOFF — bazaar / phase 21 (fixed assets & depreciation) — BZR-M19 → BZR-M20 → next
+# HANDOFF — bazaar / phase 21 (fixed assets & depreciation) — BZR-M19 → BZR-M20 → BZR-M21 → next
+
+## BZR-M21 → next (1405/07/28, written at ~201k context)
+
+🔴 **New standing rule from ۰۴ (1405/07/28):** «از این پس سوالهای تعیین کننده را از من بپرس و با مقادیر پیش فرض انجام نده، مگر مواردی که خودم بگویم».
+Every business/behaviour choice goes to him as a question with options (`AskUserQuestion` works over Remote Control). Spec §۸ defaults are **not** shipped unasked.
+It is also in memory (`ask-decisive-questions-no-defaults`) and in PACK ق۱۲.
+
+**Answered this session:** س۱ (seed the Art.149 table → ق۱۱, cards 26–30, all ✅). س۴ (no threshold, matches the current code, no card). س۸ (manager approval to lift the caveat → ق۱۲, items ۱–۴ب are his own answers).
+**Still unanswered:** س۵, س۶, س۷. **Ask** him; do not ship the defaults.
+
+**State — PACK ownership table is the truth:**
+- 26–31 ✅ (31 = approval columns `9975106b`). Both new migrations are already applied to `bazaar_phase21_verify` (card 29's worker did it).
+- **32 🔄 dispatched by BZR-M21 and possibly still running at handoff.** Check `git log --oneline -5` for `feat(bazaar): تأیید مدیر برای برداشتن قید استهلاک — API`. If present, run `card-audit.sh` with the card's paths. If absent and nothing is staged, re-dispatch card 32.
+- Then 33 (`impl-feature`), then 34 (`impl-verify`). Both cards are written and current.
+
+**Open questions for ۰۴ (ask first thing, with options):**
+1. 🔴 Browser sign-off of phases ۱۷ and ۲۱ (PRs #71/#72). Still his.
+2. Card 30 found that picking a **placeholder** Art.149 row (13 rows with no schedule, e.g. «در سال استفاده در حساب هزینه منظور می گردد») leaves the asset-group form unsaveable, because the required method field is empty. What should happen? Options:
+   (a) the user picks method and years by hand (today);
+   (b) the row is not selectable as a group default and is shown as info only;
+   (c) a new "full write-off in year 1" method (a real model change).
+3. س۵/س۶/س۷ of spec §۸.
+4. Reopening a real old period that holds a disposal gain (ق۱۰). Still his.
+
+**Env:** :4106 restarted by card 30 (log `~/.claude/jobs/780025b6/tmp/bazaar-4106.log`; that job dir dies with BZR-M21's job).
+Org A now also has the asset groups «تست بازبینی کارت ۳۰ — فرودگاهی» and «… — نرخ دستی».
+The untracked `tmp-card30/` in the worktree holds card 30's screenshots. Do not commit it.
+
+**Retro findings (not yet in docs):**
+- Card 26's worker hit the 110-turn cap with **nothing on disk**, at 283k tokens. Tell data-transcription workers to write incrementally from the start. Splitting a 170-row audit across two parallel `impl-verify`s worked well: each stayed under 60 turns.
+- `impl-scout` (20 turns) ran out on a 6-question survey. Ask at most ~4 questions per scout.
+- The agent-definition finding was written this session (`157a3753`).
+
 
 ## BZR-M20 → next (1405/07/28, written at ~206k context)
 
