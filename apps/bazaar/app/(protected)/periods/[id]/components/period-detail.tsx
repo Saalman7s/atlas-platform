@@ -17,10 +17,12 @@ import {
   Skeleton,
 } from '@atlas/ui'
 import { toJalali } from '@atlas/persian-date'
+import { useSession } from 'next-auth/react'
 import { PeriodPlBreakdown } from '@/components/reports/period-pl-breakdown'
 import { formatPeriodLabel, type PeriodStatus } from '../../types'
 import { usePeriod, usePeriodPLReport, usePeriodPreflight, useStakeholderKinds } from '../hooks/use-period-detail'
 import { ClosePeriodPanel } from './close-period-panel'
+import { DepreciationApprovalButton } from './depreciation-approval'
 import { ProfitDistributionTable } from './profit-distribution-table'
 import { ReopenPeriodPanel } from './reopen-period-panel'
 
@@ -34,6 +36,8 @@ function PeriodStatusBadge({ status }: { status: PeriodStatus }) {
 }
 
 export function PeriodDetail({ id }: { id: string }) {
+  const { data: session } = useSession()
+  const isAdmin = session?.user?.role === 'ADMIN' || session?.user?.role === 'SUPER_ADMIN'
   const periodQuery = usePeriod(id)
   const period = periodQuery.data?.data
 
@@ -107,6 +111,7 @@ export function PeriodDetail({ id }: { id: string }) {
           quarter={period.quarter}
           startDate={period.startDate}
           endDate={period.endDate}
+          depreciationCoverage={period.depreciationCoverage}
         />
       )}
 
@@ -124,8 +129,23 @@ export function PeriodDetail({ id }: { id: string }) {
               status: report.depreciationCoverage,
               depreciationExpense: report.depreciationExpense,
               missingMonthsMessage: depreciationMissingFinding?.message,
+              // فاز ۲۱ کارت ۳۳ (ق۱۲ بند ۵) — تأیید مدیر: از همان snapshot پاسخ کارت ۳۲
+              approval: report.depreciationApproval,
             }}
           />
+
+          {/* فاز ۲۱ کارت ۳۳ (ق۱۲ بند ۲ب) — دکمهٔ تأیید استهلاک: فقط برای مدیر،
+              دورهٔ بسته، COVERED، و بدون تأیید قبلی. */}
+          {isAdmin &&
+            report.computed === 'snapshot' &&
+            report.depreciationCoverage === 'COVERED' &&
+            !report.depreciationApproval && (
+              <DepreciationApprovalButton
+                periodId={id}
+                jalaliYear={period.jalaliYear}
+                quarter={period.quarter}
+              />
+            )}
 
           {showDistributions && (
             <ProfitDistributionTable
@@ -137,7 +157,12 @@ export function PeriodDetail({ id }: { id: string }) {
         </>
       ) : null}
 
-      {period.status === 'CLOSED' && <ReopenPeriodPanel id={id} />}
+      {/* فاز ۲۱ کارت ۳۳ (ق۱۲ بند ۴) — depreciationApproval از period row (نه report)
+          پاس داده می‌شود تا ReopenPeriodPanel بتواند هشدار «تأیید پاک می‌شود» را
+          نمایش بدهد حتی اگر report هنوز لود نشده باشد. */}
+      {period.status === 'CLOSED' && (
+        <ReopenPeriodPanel id={id} depreciationApproval={period.depreciationApproval} />
+      )}
     </div>
   )
 }

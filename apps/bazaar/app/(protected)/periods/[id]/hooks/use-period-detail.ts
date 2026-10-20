@@ -119,6 +119,9 @@ export interface ClosePeriodPayload {
   /** فاز ۲۱ کارت ۲۴ (س۳): کدهای یافته‌های warning (مثل DEPRECIATION_MONTHS_MISSING)
    *  که کاربر در پنل تیک زده. */
   acknowledgedWarnings?: PreflightFindingCode[]
+  /** فاز ۲۱ کارت ۳۳ (ق۱۲ بند ۲الف): مدیر می‌تواند هم‌زمان با بستن دوره استهلاک را
+   *  تأیید کند — اختیاری، فقط برای COVERED. */
+  approveDepreciation?: boolean
 }
 
 export function useClosePeriod(id: string) {
@@ -229,6 +232,22 @@ export class ReopenApiError extends Error {
 export interface ReopenPeriodPayload {
   reason: string
   acknowledgedWarnings: string[]
+}
+
+// ── تأیید استهلاک (کارت ۳۳ — POST …/depreciation-approval) ─────────────────────────
+// ق۱۲ بند ۲ب: روی دورهٔ بستهٔ COVERED بدون تأیید — فقط ADMIN/SUPER_ADMIN.
+
+export function useApproveDepreciation(id: string) {
+  const invalidate = useInvalidatePeriodDetail(id)
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ success: true; data: unknown }>(`/api/periods/${id}/depreciation-approval`, jsonBody('POST', {})),
+    onSuccess: () => {
+      invalidate()
+      toast.success('استهلاک دوره تأیید شد')
+    },
+    onError: (err: Error) => toast.error(err.message),
+  })
 }
 
 export function useReopenPeriod(id: string) {

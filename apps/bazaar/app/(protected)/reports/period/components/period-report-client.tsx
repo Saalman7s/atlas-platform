@@ -211,9 +211,16 @@ export function PeriodReportClient() {
                    نه یک AccountingPeriod مشخص) پس preflight صدا نمی‌شود — `coverage`
                    فقط از همان دو فیلدی ساخته می‌شود که کارت ۰۹ در همین پاسخ منتشر کرده؛
                    فهرست ماه‌های جامانده (missingMonthsMessage) این‌جا در دسترس نیست. */}
+              {/* فاز ۲۱ کارت ۳۳ (ق۱۲ بند ۵) — approval از همان report (کارت ۳۲).
+                   live (quarter/month بدون دورهٔ بسته) همیشه null است — بدون نمایش دکمه
+                   یا قید تأیید؛ این صفحه فقط داده را پاس می‌دهد، هیچ دکمه‌ای نمی‌سازد. */}
               <PeriodPlBreakdown
                 data={report}
-                coverage={{ status: report.depreciationCoverage, depreciationExpense: report.depreciationExpense }}
+                coverage={{
+                  status: report.depreciationCoverage,
+                  depreciationExpense: report.depreciationExpense,
+                  approval: report.depreciationApproval,
+                }}
               />
 
               {/* distributions: null برای live — هیچ‌چیز رندر نمی‌شود (کارت ۱۲ spec).

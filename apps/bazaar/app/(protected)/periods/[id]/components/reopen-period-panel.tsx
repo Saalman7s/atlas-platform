@@ -12,7 +12,7 @@
 
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
-import { toJalali } from '@atlas/persian-date'
+import { toJalali, toJalaliDateTime } from '@atlas/persian-date'
 import {
   Alert,
   AlertDescription,
@@ -38,7 +38,15 @@ import {
 import type { ReopenFinding } from '@/lib/periods/reopen-preconditions'
 import { ReopenApiError, reopenWarningKey, useReopenGate, useReopenPeriod } from '../hooks/use-period-detail'
 
-export function ReopenPeriodPanel({ id }: { id: string }) {
+export function ReopenPeriodPanel({
+  id,
+  depreciationApproval,
+}: {
+  id: string
+  /** فاز ۲۱ کارت ۳۳ (ق۱۲ بند ۴/۴ب) — اگر دوره تأیید استهلاک داشته باشد، هشداری
+   *  در دیالوگ نمایش می‌دهد که با بازگشایی تأیید پاک می‌شود. */
+  depreciationApproval?: { approvedAt: string; approvedByName: string | null } | null
+}) {
   const { data: session } = useSession()
   const isSuperAdmin = session?.user?.role === 'SUPER_ADMIN'
 
@@ -100,6 +108,23 @@ export function ReopenPeriodPanel({ id }: { id: string }) {
             <DialogTitle>بازگشایی دورهٔ بسته</DialogTitle>
           </DialogHeader>
           <DialogBody className="space-y-4">
+            {/* فاز ۲۱ کارت ۳۳ (ق۱۲ بند ۴/۴ب) — هشدار پاک‌شدن تأیید استهلاک؛ فقط وقتی
+                تأیید وجود دارد. ق۱۲: بازگشایی هر دو ستون را NULL می‌کند، پس تأیید پاک
+                می‌شود و بستن دوباره باید دوباره تأیید کند. */}
+            {depreciationApproval && (
+              <Alert variant="warning" appearance="light">
+                <AlertIcon>
+                  <KeenIcon icon="information-2" />
+                </AlertIcon>
+                <AlertDescription>
+                  تأیید استهلاک این دوره (
+                  {depreciationApproval.approvedByName ?? '—'}،{' '}
+                  {toJalaliDateTime(depreciationApproval.approvedAt)}
+                  ) پاک می‌شود و پس از بستن دوباره باید دوباره تأیید شود.
+                </AlertDescription>
+              </Alert>
+            )}
+
             {/* ۰۴، شرط ۲: بکاپ الزامی قبل از هر تغییر — آرشیو قابل‌مرور، نه دکمهٔ بازگشت خودکار */}
             <Alert variant="info" appearance="light">
               <AlertIcon>
