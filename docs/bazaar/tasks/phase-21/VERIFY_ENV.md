@@ -40,6 +40,6 @@ trap phase-17's ancestor had).
 | `FA21A-003` بسته‌بندی | STRAIGHT_LINE cost=15,000,000 life=2y prior=3,000,000 start=۱۴۰۵/۵ | 0 | 625,000 | 625,000 |
 Hand-check: 36M÷36mo=1,000,000; 20M×20%÷12=333,333 (same all year, rate on book value at start
 of jalali year); (15M−0)÷24=625,000, zero before its ۵ start (prior only lowers book value, not
-the start month). Org A 3-month total if `COVERED`: **5,916,999**. `FA21C-001` ترازو (org C,
+the start month). Org A 3-month total if `COVERED`: **5,249,999** (= 1,333,333 + 1,958,333 + 1,958,333; was misprinted 5,916,999 — the table and card 16's live runs agree, BZR-M20). `FA21C-001` ترازو (org C,
 STRAIGHT_LINE cost=10,000,000 life=5y start=۱۴۰۵/۱): 166,667/mo, due all 3 months — posting only
 one reaches `PARTIAL`.
