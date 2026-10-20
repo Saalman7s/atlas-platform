@@ -30,14 +30,13 @@ export interface DisposeAssetInput {
 
 export interface DisposeAssetResult {
   bookValueAtDisposal: number
-  /** `proceeds − bookValueAtDisposal`. */
-  result: number
   /**
-   * 🔴 بند ۶: فقط وقتی `result < 0` مقدار دارد (قدر مطلق `result`) — سند هزینهٔ
-   * سیستم‌ساختهٔ زیان واگذاری. `result >= 0` یعنی `null`: نه سود واگذاری (`result > 0`)
-   * هیچ سندی می‌سازد و نه حالت `result === 0`.
+   * `proceeds − bookValueAtDisposal`. ق۱۰ (پاسخ ۰۴ به س۲، ۱۴۰۵/۰۷/۲۸، کارت ۲۱):
+   * تنها منبع هر دو علامت — `result < 0` غیرعملیاتی زیان (`nonOperatingExpense`ی دورهٔ
+   * `disposedAt`) است، `result > 0` غیرعملیاتی سود (`nonOperatingIncome` همان دوره).
+   * هیچ‌کدام `ExpenseDoc` نمی‌سازد — این تابع دیگر چنین مقداری برنمی‌گرداند.
    */
-  lossExpenseAmount: number | null
+  result: number
 }
 
 /**
@@ -73,6 +72,5 @@ export function computeDisposal(input: DisposeAssetInput): DisposeAssetResult {
   return {
     bookValueAtDisposal,
     result,
-    lossExpenseAmount: result < 0 ? -result : null,
   }
 }
