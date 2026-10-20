@@ -16,6 +16,35 @@ export const ASSET_STATUS_LABEL: Record<AssetStatus, string> = {
   DISPOSED: 'واگذارشده',
 }
 
+// ── جدول استهلاکات مادهٔ ۱۴۹ (کارت ۲۹) ────────────────────────────────────
+
+export interface TaxRateRow {
+  id: string
+  tableVersion: string
+  groupNo: number
+  groupTitle: string
+  rowNo: string
+  assetTitle: string
+  method: DepreciationMethod | null
+  ratePercent: number | null
+  usefulLifeYears: number | null
+  note: string | null
+}
+
+export interface TaxRateListResponse {
+  success: true
+  data: { items: TaxRateRow[] }
+}
+
+/** خلاصهٔ ردیف انتخاب‌شده که در payload گروه دارایی برمی‌گردد */
+export interface TaxRateRef {
+  groupNo: number
+  rowNo: string
+  assetTitle: string
+}
+
+export const TAX_RATES_ROOT_KEY = 'bazaar-tax-depreciation-rates'
+
 // ── گروه دارایی ─────────────────────────────────────────────────────────────
 
 export interface AssetGroupRow {
@@ -25,6 +54,8 @@ export interface AssetGroupRow {
   defaultUsefulLifeYears: number | null
   defaultAnnualRatePercent: number | null
   taxTableRef: string | null
+  taxRateId: string | null
+  taxRate: TaxRateRef | null
   isActive: boolean
   _count: { assets: number }
 }
@@ -40,6 +71,7 @@ export interface CreateAssetGroupPayload {
   defaultUsefulLifeYears?: number | null
   defaultAnnualRatePercent?: number | null
   taxTableRef?: string | null
+  taxRateId?: string | null
 }
 
 export interface UpdateAssetGroupPayload {
@@ -49,6 +81,7 @@ export interface UpdateAssetGroupPayload {
   defaultUsefulLifeYears?: number | null
   defaultAnnualRatePercent?: number | null
   taxTableRef?: string | null
+  taxRateId?: string | null
   isActive?: boolean
 }
 

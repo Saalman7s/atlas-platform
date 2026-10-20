@@ -19,6 +19,8 @@ const createSchema = z.object({
   defaultAnnualRatePercent: z.number().int('نرخ سالانه باید عدد صحیح باشد').min(1, 'نرخ سالانه باید بزرگ‌تر از صفر باشد').max(100, 'نرخ سالانه نمی‌تواند از ۱۰۰٪ بیشتر شود').nullable().optional(),
   /** متن آزاد ارجاع مادهٔ ۱۴۹ — ارجاع، نه محاسبه */
   taxTableRef: z.string().trim().nullable().optional(),
+  /** شناسهٔ ردیف جدول مادهٔ ۱۴۹ — اختیاری (کارت ۲۹) */
+  taxRateId: z.string().nullable().optional(),
 })
 
 export async function GET(req: NextRequest) {
@@ -35,7 +37,10 @@ export async function GET(req: NextRequest) {
 
   const items = await db.assetGroup.findMany({
     where: { organizationId, ...(includeInactive ? {} : { isActive: true }) },
-    include: { _count: { select: { assets: true } } },
+    include: {
+      _count: { select: { assets: true } },
+      taxRate: { select: { groupNo: true, rowNo: true, assetTitle: true } },
+    },
     orderBy: [{ name: 'asc' }],
   })
 
@@ -61,6 +66,15 @@ export async function POST(req: NextRequest) {
   const parsed = createSchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
 
+  // اعتبارسنجی taxRateId — باید در جدول مادهٔ ۱۴۹ وجود داشته باشد
+  if (parsed.data.taxRateId) {
+    const rateExists = await db.taxDepreciationRate.findUnique({
+      where: { id: parsed.data.taxRateId },
+      select: { id: true },
+    })
+    if (!rateExists) return jsonError('ردیف جدول استهلاکات مادهٔ ۱۴۹ یافت نشد', 400)
+  }
+
   const existing = await db.assetGroup.findFirst({
     where: { organizationId, name: parsed.data.name },
     select: { id: true },
@@ -75,6 +89,7 @@ export async function POST(req: NextRequest) {
       defaultUsefulLifeYears: parsed.data.defaultUsefulLifeYears ?? null,
       defaultAnnualRatePercent: parsed.data.defaultAnnualRatePercent ?? null,
       taxTableRef: parsed.data.taxTableRef?.trim() || null,
+      taxRateId: parsed.data.taxRateId ?? null,
     },
   })
 
