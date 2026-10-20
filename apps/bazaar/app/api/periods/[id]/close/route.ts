@@ -10,11 +10,37 @@ import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api
 import { db } from '@/lib/db'
 import { closePeriod, PeriodPreflightFailedError } from '@/lib/periods/close-period'
 import { NoActiveStakeholdersError } from '@/lib/capital/profit-split'
+import type { PreflightFindingCode } from '@/lib/periods/collect-period-inputs'
+
+// فاز ۲۱ کارت ۲۴ (س۳): کدهای یافته‌هایی که کاربر صریحاً تایید کرده — امروز معنادار
+// فقط برای severity='warning' است (`DEPRECIATION_MONTHS_MISSING`)؛ اما enum کامل
+// `PreflightFindingCode` اعتبارسنجی می‌شود، نه فقط کدهای warning امروز — تایید روی
+// کد blocker یا کد کهنه‌ای که دیگر یافته نیست بی‌اثر و بی‌ضرر است؛
+// `preflightBlocksClose` (close-period.ts) تنها بررسی واقعی است.
+// 🔴 این Record، نه آرایهٔ دستی، exhaustiveness را tsc تضمین می‌کند: اگر کدی به
+// union اضافه/حذف شود و این‌جا فراموش شود، همین خط قرمز می‌شود.
+const PREFLIGHT_FINDING_CODE_SET: Record<PreflightFindingCode, true> = {
+  DRAFT_PURCHASE_INVOICE: true,
+  DRAFT_PRODUCTION_ORDER: true,
+  PRECEDING_PERIOD_OPEN: true,
+  PRECEDING_PERIOD_MISSING: true,
+  OPENING_SEED_MISSING: true,
+  PERIOD_END_SNAPSHOT_MISSING: true,
+  PRODUCT_COST_LEAK: true,
+  NO_ACTIVE_STAKEHOLDERS: true,
+  INVALID_PROFIT_SHARES: true,
+  DEPRECIATION_MONTHS_MISSING: true,
+}
+const PREFLIGHT_FINDING_CODES = Object.keys(PREFLIGHT_FINDING_CODE_SET) as [
+  PreflightFindingCode,
+  ...PreflightFindingCode[],
+]
 
 const closeBodySchema = z
   .object({
     settlement: z.enum(['RETAINED', 'PAID']).optional(),
     paymentMethod: z.enum(['CASH', 'CARD_TRANSFER', 'CARD_READER']).optional(),
+    acknowledgedWarnings: z.array(z.enum(PREFLIGHT_FINDING_CODES)).optional(),
   })
   .optional()
 
@@ -51,6 +77,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       actorId: user.id,
       settlement: parsed.data?.settlement,
       paymentMethod: parsed.data?.paymentMethod,
+      acknowledgedWarnings: parsed.data?.acknowledgedWarnings,
     })
 
     return NextResponse.json({ success: true, data: period })

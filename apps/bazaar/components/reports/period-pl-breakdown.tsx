@@ -11,6 +11,13 @@
 // کش‌شده، مثلاً)، فال‌بک ساختاری همان کپشن فاز ۱۷ است، نه سکوت — این گیت باید ساختاری
 // بماند، شرطی‌شدنش دقیقاً همان محافظی است که ق۱۰ فاز ۱۷ گذاشته بود.
 //
+// فاز ۲۱ کارت ۲۴ (ق۹ پک، س۳ — ۰۴ ۱۴۰۵/۰۷/۲۸): برای PARTIAL متن فاز ۱۷ («ماژول دارایی
+// ثابت … هنوز ساخته نشده») دیگر درست نیست — ماژول از کارت ۰۱ ساخته شده، فقط استهلاک
+// بعضی ماه‌های *این* دوره هنوز اجرا نشده. `PartialDepreciationCaveat` زیر متن
+// مخصوص همین حالت را می‌دهد؛ `Phase17DepreciationCaveat` دست‌نخورده می‌ماند و فقط
+// برای فال‌بک `coverage === undefined` صدا زده می‌شود — رشتهٔ «استهلاک لحاظ نشده»
+// همچنان در این فایل است (پذیرش ق۹).
+//
 // Source برای الگوی Card/Table: apps/bazaar/app/(protected)/reports/components/payment-breakdown-table.tsx
 // Source برای الگوی Alert هشدار: apps/bazaar/app/(protected)/shifts/components/stale-shift-notice.tsx
 'use client'
@@ -88,8 +95,11 @@ export interface PeriodPlBreakdownProps {
 }
 
 /** قید فاز ۱۷ — عیناً، کلمه‌به‌کلمه (جملهٔ تأییدشدهٔ سعید، purchasing-costing-and-investors.md
- *  §۸-۴). هم فال‌بک `coverage === undefined` در زمان اجرا، هم بدنهٔ حالت PARTIAL. */
-function Phase17DepreciationCaveat({ missingMonthsMessage }: { missingMonthsMessage?: string }) {
+ *  §۸-۴). فقط فال‌بک `coverage === undefined` در زمان اجرا — ق۹ پک: رشتهٔ «استهلاک
+ *  لحاظ نشده» باید همیشه در این فایل بماند، حتی بعد از فاز ۲۱. 🔴 دیگر برای PARTIAL
+ *  صدا زده نمی‌شود (کارت ۲۴) — آن متن می‌گفت ماژول «هنوز ساخته نشده» که از کارت ۰۱
+ *  به بعد دیگر درست نیست. */
+function Phase17DepreciationCaveat() {
   return (
     <Alert variant="warning" appearance="light">
       <AlertIcon><KeenIcon icon="information-2" /></AlertIcon>
@@ -100,6 +110,30 @@ function Phase17DepreciationCaveat({ missingMonthsMessage }: { missingMonthsMess
           (فاز ۲۱) هنوز ساخته نشده. وقتی ساخته شود، سود خالص واقعی از این عدد کمتر
           خواهد بود. تا آن زمان، هیچ برآورد یا عدد دستی استهلاکی جایگزین این کپشن
           نمی‌شود — عدد گم‌شدهٔ صریح بهتر از عدد حدسی است.
+        </span>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+/**
+ * فاز ۲۱ کارت ۲۴ (ق۹ پک، س۳) — متن مخصوص PARTIAL: ماژول دارایی ثابت ساخته شده
+ * (برخلاف Phase17DepreciationCaveat، اینجا دیگر سخنی از «هنوز ساخته نشده» نیست)،
+ * فقط استهلاک بعضی ماه‌های *همین* دوره هنوز اجرا نشده و سود خالص این دوره بیش از
+ * واقع نمایش داده شده. `missingMonthsMessage` وقتی preflight در دسترس است (صفحهٔ
+ * جزئیات دوره، کارت ۱۰) ماه‌ها را نام می‌برد؛ صفحاتی که preflight ندارند
+ * (گزارش عمومی دوره، کارت ۱۲) فقط متن کلی را نشان می‌دهند.
+ */
+function PartialDepreciationCaveat({ missingMonthsMessage }: { missingMonthsMessage?: string }) {
+  return (
+    <Alert variant="warning" appearance="light">
+      <AlertIcon><KeenIcon icon="information-2" /></AlertIcon>
+      <AlertTitle>استهلاک این دوره کامل لحاظ نشده</AlertTitle>
+      <AlertDescription className="flex flex-col gap-1.5">
+        <span>
+          استهلاک برخی ماه‌های این دوره هنوز اجرا نشده و در این عدد لحاظ نشده است —
+          سود خالص نمایش‌داده‌شده بیش از واقع است. تا اجرای استهلاک این ماه‌ها، هیچ
+          برآورد یا عدد دستی جایگزین این کپشن نمی‌شود.
         </span>
         {missingMonthsMessage && <span className="text-foreground">{missingMonthsMessage}</span>}
       </AlertDescription>
@@ -169,7 +203,7 @@ export function PeriodPlBreakdown({ data, coverage }: PeriodPlBreakdownProps) {
         {!coverage ? (
           <Phase17DepreciationCaveat />
         ) : coverage.status === 'PARTIAL' ? (
-          <Phase17DepreciationCaveat missingMonthsMessage={coverage.missingMonthsMessage} />
+          <PartialDepreciationCaveat missingMonthsMessage={coverage.missingMonthsMessage} />
         ) : coverage.status === 'NO_ASSET_REGISTER' ? (
           <Alert variant="info" appearance="light">
             <AlertIcon><KeenIcon icon="information-2" /></AlertIcon>
