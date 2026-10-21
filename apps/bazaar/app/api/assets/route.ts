@@ -1,6 +1,8 @@
 // فاز ۲۱ — دفتر دارایی ثابت.
 // کپی از: apps/bazaar/app/api/expenses/route.ts (شکل route) و
 //         apps/bazaar/app/api/expense-categories/route.ts (الگوی مرجع ساده)
+// به‌روز‌شده: کارت ۳۷ — پیش‌فرض «ماه بعد از اکتساب» لغو؛ دارایی تازه «نه مشمول» (NULL) است.
+//   تاریخ آمادهٔ بهره‌برداری فقط از in-service/route.ts نوشته می‌شود.
 //
 // ق۱ پک: دارایی ثابت هیچ StockMove، Product یا PurchaseInvoiceItem نمی‌سازد.
 //         cost هرگز وارد purchasesValue یا cogs نمی‌شود.
@@ -39,7 +41,8 @@ const createSchema = z.object({
   method: z.enum(['STRAIGHT_LINE', 'DECLINING_BALANCE'] as const).optional(),
   usefulLifeYears: z.number().int('عمر مفید باید عدد صحیح باشد').min(1, 'عمر مفید باید بزرگ‌تر از صفر باشد').nullable().optional(),
   annualRatePercent: z.number().int('نرخ سالانه باید عدد صحیح باشد').min(1, 'نرخ سالانه باید بزرگ‌تر از صفر باشد').max(100, 'نرخ سالانه نمی‌تواند از ۱۰۰٪ بیشتر شود').nullable().optional(),
-  /** پیش‌فرض = ماه جلالی بعد از ماه اکتساب */
+  // کارت ۳۷ (ق۱۳ بند ۲): پیش‌فرض «ماه بعد از اکتساب» لغو شد — NULL = «نه مشمول استهلاک».
+  // کارت ۴۱ این دو فیلد را برای prior > 0 اجباری می‌کند.
   depreciationStartJalaliYear: z.number().int().min(1300).max(1500).optional(),
   depreciationStartJalaliMonth: z.number().int().min(1).max(12).optional(),
   /** استهلاک انباشتهٔ پیش از ورود دارایی به سیستم — هزینهٔ هیچ دوره‌ای نیست */
@@ -49,10 +52,6 @@ const createSchema = z.object({
   payments: z.array(paymentInputSchema).optional(),
 })
 
-// ── ماه جلالی بعدی (مستقیماً از jalali-quarter.ts — نه export شده) ──────────
-function nextJalaliMonth(jYear: number, jMonth: number): { jalaliYear: number; jalaliMonth: number } {
-  return jMonth >= 12 ? { jalaliYear: jYear + 1, jalaliMonth: 1 } : { jalaliYear: jYear, jalaliMonth: jMonth + 1 }
-}
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
@@ -188,12 +187,23 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // ── پیش‌فرض شروع استهلاک = ماه جلالی بعد از ماه اکتساب (بند ۳-۲ spec) ──
-  const acqJYear = getJalaliYear(acquiredAt)
-  const acqJMonth = getJalaliMonth(acquiredAt)
-  const defaultStart = nextJalaliMonth(acqJYear, acqJMonth)
-  const depreciationStartJalaliYear = data.depreciationStartJalaliYear ?? defaultStart.jalaliYear
-  const depreciationStartJalaliMonth = data.depreciationStartJalaliMonth ?? defaultStart.jalaliMonth
+  // ── OQ-3 = ب: اگر تاریخ آمادهٔ بهره‌برداری داده شده، نباید پیش از اکتساب باشد ──
+  // کارت ۳۷: مقایسه ماه‌شمار — روز پایین‌تر در همان ماه پذیرفته می‌شود (OQ-8 = الف).
+  // کارت ۴۱ این فیلدها را برای prior > 0 اجباری می‌کند؛ تا آن‌وقت اختیاری‌اند.
+  if (data.depreciationStartJalaliYear !== undefined || data.depreciationStartJalaliMonth !== undefined) {
+    const acqJYear = getJalaliYear(acquiredAt)
+    const acqJMonth = getJalaliMonth(acquiredAt)
+    const sYear = data.depreciationStartJalaliYear ?? acqJYear
+    const sMonth = data.depreciationStartJalaliMonth ?? acqJMonth
+    if (sYear < acqJYear || (sYear === acqJYear && sMonth < acqJMonth)) {
+      return jsonError('تاریخ آمادهٔ بهره‌برداری نمی‌تواند پیش از تاریخ اکتساب باشد', 422)
+    }
+  }
+  // ق۱۳ بند ۲ (کارت ۳۷): دارایی تازه «نه مشمول» است تا مدیر تاریخ بدهد —
+  //   NULL به‌معنای «نه مشمول استهلاک» است (پیش‌فرض ماه بعد از اکتساب لغو شد).
+  //   اگر ارائه شد، عیناً ذخیره می‌شود. کارت ۴۱ این فیلدها را برای prior > 0 اجباری می‌کند.
+  const depreciationStartJalaliYear = data.depreciationStartJalaliYear ?? null
+  const depreciationStartJalaliMonth = data.depreciationStartJalaliMonth ?? null
 
   // ── چک یکتایی کد (فقط وقتی کد داده شده) ─────────────────────────────────
   const code = data.code?.trim() || null

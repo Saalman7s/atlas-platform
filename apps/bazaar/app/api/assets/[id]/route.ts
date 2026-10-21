@@ -1,11 +1,12 @@
 // فاز ۲۱ — خواندن، ویرایش و حذف کارت دارایی ثابت.
 // کپی از: apps/bazaar/app/api/expenses/[id]/route.ts (شکل [id] route)
+// به‌روز‌شده: کارت ۳۷ — depreciationStartJalaliYear/Month از این route خارج شدند؛
+//   نوشتنشان فقط از app/api/assets/[id]/in-service/route.ts مجاز است.
 //
 // PATCH:
 //   • فیلدهای قابل ویرایش همیشه: name / code / note / assetGroupId / supplierId
 //   • فیلدهای قفل‌شده اگر DepreciationEntry وجود داشته باشد:
-//     cost · salvageValue · method · usefulLifeYears · annualRatePercent ·
-//     depreciationStartJalaliYear · depreciationStartJalaliMonth
+//     cost · salvageValue · method · usefulLifeYears · annualRatePercent
 //     (اینها ورودی سندهای هزینهٔ بسته‌اند — تغییرشان netProfit دوره‌های بسته را تناقض می‌دهد)
 //
 // DELETE:
@@ -30,8 +31,6 @@ const updateSchema = z.object({
   method: z.enum(['STRAIGHT_LINE', 'DECLINING_BALANCE'] as const).optional(),
   usefulLifeYears: z.number().int('عمر مفید باید عدد صحیح باشد').min(1).nullable().optional(),
   annualRatePercent: z.number().int('نرخ سالانه باید عدد صحیح باشد').min(1).max(100).nullable().optional(),
-  depreciationStartJalaliYear: z.number().int().min(1300).max(1500).optional(),
-  depreciationStartJalaliMonth: z.number().int().min(1).max(12).optional(),
   /** استهلاک انباشتهٔ قبلی نیز قابل ویرایش قبل از اولین Entry */
   priorAccumulatedDepreciation: z.number().int().min(0).optional(),
 })
@@ -43,8 +42,6 @@ const LOCKED_AFTER_ENTRIES: ReadonlyArray<keyof z.infer<typeof updateSchema>> = 
   'method',
   'usefulLifeYears',
   'annualRatePercent',
-  'depreciationStartJalaliYear',
-  'depreciationStartJalaliMonth',
   'priorAccumulatedDepreciation',
 ]
 
@@ -199,12 +196,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       ...(parsed.data.method !== undefined ? { method: parsed.data.method } : {}),
       ...(parsed.data.usefulLifeYears !== undefined ? { usefulLifeYears: parsed.data.usefulLifeYears } : {}),
       ...(parsed.data.annualRatePercent !== undefined ? { annualRatePercent: parsed.data.annualRatePercent } : {}),
-      ...(parsed.data.depreciationStartJalaliYear !== undefined
-        ? { depreciationStartJalaliYear: parsed.data.depreciationStartJalaliYear }
-        : {}),
-      ...(parsed.data.depreciationStartJalaliMonth !== undefined
-        ? { depreciationStartJalaliMonth: parsed.data.depreciationStartJalaliMonth }
-        : {}),
+      // depreciationStartJalaliYear/Month: کارت ۳۷ — فقط از in-service/route.ts نوشته می‌شوند
       ...(parsed.data.priorAccumulatedDepreciation !== undefined
         ? { priorAccumulatedDepreciation: parsed.data.priorAccumulatedDepreciation }
         : {}),
