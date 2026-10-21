@@ -110,6 +110,12 @@ export async function GET(req: NextRequest) {
           depreciationApproval: period.depreciationApprovedAt
             ? { approvedAt: period.depreciationApprovedAt, approvedByName: period.depreciationApprovedBy?.name ?? null }
             : null,
+          // فاز ۲۱ کارت ۴۳ (OQ-7): این شاخه snapshotِ دورهٔ بسته است — قید روی دورهٔ
+          // منجمد کار کارت ۳۳ است (ق۱۲)، این کارت آن را دست نمی‌زند، پس اینجا همیشه
+          // مقدار خنثی. همان ایدیومِ `depreciationApproval: null` بالا (کارت ۳۲) روی
+          // شاخهٔ باز، در جهت دیگر.
+          depreciationNoneSubject: false,
+          depreciationAssetCount: 0,
           distributions,
           // ق۱۴: این دو فیلد فقط در snapshot هستند — live همیشه ۰/false است
           entriesReissueRequired: period.entriesReissueRequired,
@@ -153,6 +159,10 @@ export async function GET(req: NextRequest) {
         // برای این دوره صدا زده، هرگز یک کوئری موازی تازه (ق۶ پک)
         depreciationExpense: inputs.depreciationExpense,
         depreciationCoverage: inputs.depreciationCoverage,
+        // فاز ۲۱ کارت ۴۳ — مستقیم از همان inputs که بالا collectPeriodInputs ساخته
+        // (کارت ۳۶)، بدون کوئری یا دوباره‌محاسبهٔ تازه (ق۶ پک).
+        depreciationNoneSubject: inputs.depreciationNoneSubject,
+        depreciationAssetCount: inputs.depreciationAssetCount,
         // فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۳) — دورهٔ باز همیشه null، بدون کوئری تازه: تأیید
         // فقط روی دورهٔ بسته معنا دارد و بازگشایی آن را از قبل NULL کرده.
         depreciationApproval: null,
@@ -199,6 +209,9 @@ export async function GET(req: NextRequest) {
       // فاز ۲۱ §۵-۴: ماهانه هم همان resolver، همان collectPeriodInputs (ق۶ پک)
       depreciationExpense: inputs.depreciationExpense,
       depreciationCoverage: inputs.depreciationCoverage,
+      // فاز ۲۱ کارت ۴۳ — همان inputs ماهانهٔ بالا (کارت ۳۶)، همان مرز ق۶ پک.
+      depreciationNoneSubject: inputs.depreciationNoneSubject,
+      depreciationAssetCount: inputs.depreciationAssetCount,
       // فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۳) — ماهانه هرگز AccountingPeriod ندارد، پس هیچ‌وقت تأیید.
       depreciationApproval: null,
       // ماهانه هرگز توزیع ندارد و هرگز AccountingPeriod ندارد (BRIEF ت۷)

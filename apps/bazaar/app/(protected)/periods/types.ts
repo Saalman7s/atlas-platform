@@ -123,6 +123,15 @@ export interface PeriodPLReportData {
    *  همیشه null است — بدون کوئری تازه در شاخهٔ باز/زنده. کارت ۳۳ این را به
    *  `coverage.approval` کامپوننت `PeriodPlBreakdown` می‌دهد. */
   depreciationApproval: { approvedAt: string; approvedByName: string | null } | null
+  /** فاز ۲۱ کارت ۴۳ (OQ-6 = ب) — کارت ۳۶: `assetCount > 0` ولی هیچ ماهِ این دوره
+   *  انتظار استهلاک نمی‌رفت. فقط live (quarter/ماهانه) از `collectPeriodInputs` مستقیم
+   *  می‌آید؛ snapshotِ دورهٔ بسته همیشه `false` است (OQ-7 — تعامل با تأیید مدیر هنوز
+   *  کارتی ندارد، این فیلد آن تصمیم را پیش‌دستی نمی‌کند). */
+  depreciationNoneSubject: boolean
+  /** فاز ۲۱ کارت ۴۳ — تعداد کل `FixedAsset` سازمان (کارت ۳۶، ق۵)، برای متن قید
+   *  اطلاعاتی «هیچ دارایی‌ای مشمول استهلاک نیست». snapshotِ دورهٔ بسته همیشه `0` است،
+   *  به همان دلیل بالا. */
+  depreciationAssetCount: number
   /** فقط snapshotِ دورهٔ بسته مقدار دارد؛ live همیشه null (ق۶ — توزیع‌نشده منتشر نمی‌شود). */
   distributions: PeriodDistributionRow[] | null
   entriesReissueRequired?: boolean
