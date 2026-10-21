@@ -35,6 +35,10 @@ After each claim you prove, write that claim's result **immediately in your repl
 State each claim as **CONFIRMED**, **REFUTED**, or **NOT PROVEN**. "Not proven" is
 a valid and useful result; silence is not.
 
+If the dispatch prompt names a results file, append your result after each row to that
+file immediately. This makes every resume lossless: the manager will see partial
+results even if the turn cap is hit mid-verification.
+
 You may run commands, read files, and drive a browser. You may not edit, create, or
 commit anything — if a fix is needed, name the fix precisely so the manager can
 turn it into a card.

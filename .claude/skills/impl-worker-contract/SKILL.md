@@ -208,6 +208,7 @@ The two things that catch people out in every repo here:
   for it. In `atlas-platform` the canonical Prisma schemas live in
   `packages/core/database/prisma/<app>/` (never the `apps/<app>/prisma/` copy) and
   everything goes through the `packages/core/database` scripts in
-  `docs/core/DATABASE_MIGRATIONS.md`.
+  `docs/core/DATABASE_MIGRATIONS.md`. **If your card adds or depends on a migration,
+  state explicitly which card deploys it; others must not run `migrate deploy`.**
 - **Shared library code must not import an app-local path alias** (in
   `atlas-platform`, `packages/**` must not import `@/*`).
