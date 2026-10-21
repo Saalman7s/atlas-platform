@@ -1,5 +1,27 @@
 # HANDOFF — bazaar / phase 21 (fixed assets & depreciation) — BZR-M19 → BZR-M20 → BZR-M21 → next
 
+## BZR-M22 → next (1405/07/29, written at ~201k context)
+
+🔴 Standing rule unchanged: every business/behaviour choice goes to ۰۴ via `AskUserQuestion`, and no default ships unasked (memory `ask-decisive-questions-no-defaults`).
+
+**Answered this session, recorded in spec §۸ and PACK ق۱۳:** card-30 placeholder rows = (الف) plus a guidance message · س۵ (in-service date, ADMIN+, default «نه مشمول») · س۶ = manual · س۷ = default confirmed · OQ-1…OQ-9 (see the blockquotes under ق۱۳). **No open business question remains for phase 21.**
+
+**State, with the PACK ownership table as the truth:**
+- 33 ✅ `3907f3d4`, 34 ✅ 5/5 live.
+- ق۱۳ cards 35–43 and 45 ✅, all audited clean. 42 ✅ live 5/5.
+- **44 (live-verify, period side) is IN FLIGHT at handoff.** It was resumed after a rate limit and a 60-turn cap, and it keeps `~/.claude/jobs/22b8f09b/tmp/card44-results.md`. That job dir lives while BZR-M22's job lives. BZR-M22 stays up to record 44's result. **First check whether PACK row 44 is still ⬜.** If it is, read the results file. If the file is incomplete, dispatch a fresh `impl-verify` for only the missing rows. The dispatch includes the extra row ۵: OQ-9 says the caveat survives the close and is cleared by reopen. Org B has no SUPER_ADMIN, so use a temporary promotion and revert it.
+- Then: ROADMAP row ۲۱ note, `/impl-retro`, and `ledger.sh add-session` for your own code.
+
+**Verify env:** both new migrations (`20261022000000_phase21_in_service_date`, `20261023000000_phase21_none_subject_snapshot`) are applied to `bazaar_phase21_verify`. :4106 was restarted by card 45 (log in BZR-M22's job tmp). The leftovers from card 42 are listed in PACK row 42.
+
+**Open for ۰۴ (his, not a worker's):** browser sign-off of phases ۱۷/۲۱ (PRs #71/#72) · reopening an old period that holds a disposal gain (ق۱۰).
+
+**Retro findings (not yet in docs):**
+- `impl-verify` at 60 turns hit the cap on **every** live card this session (34 ×2, 42 ×2, 44 ×2). Splitting into ≤5 rows was still not enough with browser rows. The running results file made every resume lossless, so keep it mandatory in dispatch prompts.
+- Workers improve on cards in ways the audit must still read. Card 37 filled a half-set start pair from the acquisition month, which ended in a 500. Card-audit was clean, and only reading the diff caught it.
+- `next lint --file` does not exist in Next 16.2, so cards should cite `npx eslint <files>`.
+- Card 41's worker deployed card 35's migration early, so tell workers explicitly who owns a deploy.
+
 ## BZR-M21 → next (1405/07/28, written at ~201k context)
 
 🔴 **New standing rule from ۰۴ (1405/07/28):** «از این پس سوالهای تعیین کننده را از من بپرس و با مقادیر پیش فرض انجام نده، مگر مواردی که خودم بگویم».
