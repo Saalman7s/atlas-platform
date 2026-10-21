@@ -66,8 +66,10 @@
 | [38](./cards/38.md) | `apps/bazaar/app/(protected)/assets/types.ts` · `.../assets/components/asset-form-sheet.tsx` · `.../assets/components/asset-list.tsx` · `.../assets/[id]/components/asset-detail.tsx` · `.../assets/[id]/components/in-service-sheet.tsx` (new) · `.../assets/[id]/hooks/use-asset-detail.ts` | `impl-feature` | ۲۶ | ⬜ | |
 | [39](./cards/39.md) | `apps/bazaar/app/(protected)/assets/depreciation/components/depreciation-run-page.tsx` · `.../assets/depreciation/hooks/use-depreciation.ts` | `impl-feature` | ۲۶ | ⬜ | |
 | [40](./cards/40.md) | `apps/bazaar/app/(protected)/assets/components/asset-group-sheet.tsx` | `impl-chore` | ۲۴ | ✅ `23c3b920`, audited clean by BZR-M22. Text: «این ردیف در جدول مادهٔ ۱۴۹ نرخ یا عمر مفید ندارد» / «روش استهلاک و عمر مفید/نرخ را خودتان انتخاب و پر کنید؛ ارجاع ردیف ثبت شده است» | |
-| [41](./cards/41.md) | `apps/bazaar/app/api/assets/route.ts` · `apps/bazaar/app/(protected)/assets/components/asset-form-sheet.tsx` (both re-owned from 37/38) | `impl-feature` | ۲۷ | 🚫 blocked on OQ-1 | |
+| [41](./cards/41.md) | `apps/bazaar/app/api/assets/route.ts` · `apps/bazaar/app/(protected)/assets/components/asset-form-sheet.tsx` (both re-owned from 37/38) | `impl-feature` | ۲۷ | ⬜ (unblocked — OQ-1 = ج) | |
 | [42](./cards/42.md) | — (verification only) | `impl-verify` | ۲۸ | ⬜ | — |
+| [43](./cards/43.md) | `apps/bazaar/app/api/reports/period/route.ts` · `apps/bazaar/app/(protected)/periods/types.ts` · `apps/bazaar/components/reports/period-pl-breakdown.tsx` · `.../periods/[id]/components/period-detail.tsx` · `.../reports/period/components/period-report-client.tsx` (last three re-owned from 22/33) | `impl-build` | ۲۷ | ⬜ (one bullet blocked on OQ-7 — the rest is dispatchable) | |
+| [44](./cards/44.md) | — (verification only) | `impl-verify` | ۲۹ | ⬜ | — |
 
 ## Waves — what is parallel and why the next one waits
 
@@ -89,8 +91,9 @@
 | **۲۴** | 35 · 40 | 35 makes the two columns nullable — 36–39 all need the regenerated client. 40 shares no file and no payload with any of them (the Art.149 form), so it rides along |
 | **۲۵** | 36 · 37 | coverage and the in-service route. Disjoint paths, neither imports the other; both need 35's client |
 | **۲۶** | 38 · 39 | the asset screens need 37's two verbs, the run page needs 35's `notInService` payload. 39 keeps its payload types in its own hook so it does not touch 38's `types.ts` |
-| **۲۷** | 41 | 🚫 blocked on **OQ-1** (which month an asset with `priorAccumulatedDepreciation > 0` starts from). Re-owns one file each from 37 and 38, so it cannot share a wave with them |
-| **۲۸** | 42 | live verification of ق۱۳, on the card-14 DB as card 34 left it |
+| **۲۷** | 41 · 43 | both need 36/37/38 landed; disjoint paths (41 = the create path and the form, 43 = the report payload chain and the caveat component). 41 is unblocked by **OQ-1 = ج**; 43 carries one bullet blocked on **OQ-7** and ships the rest |
+| **۲۸** | 42 | live verification of the **asset** side, on the card-14 DB as card 34 left it. It deploys the card-35 migration onto `bazaar_phase21_verify` |
+| **۲۹** | 44 | live verification of the **period** side (OQ-1/5/6 and the OQ-7 observation). Serial after 42 — same DB, same app on :4106 |
 
 **The one file two cards come near:** `apps/bazaar/config/menu.ts`. Card **04** makes the single edit (`/assets` loses `comingSoon`, gains `feature: 'fixedAssets'`, and the depreciation row is added). Cards 10–12 touch no menu file.
 
@@ -266,3 +269,12 @@ FROM "AssetDisposal" d JOIN "Organization" o ON o.id = d."organizationId" GROUP 
 > - **OQ-4 = الف.** واگذاری دارایی‌ای که هرگز مشمول نشده مجاز است (رفتار امروز).
 > - **OQ-5 = ب.** ماهی که همهٔ دارایی‌های در خدمتش عمر مفیدشان تمام شده، مثل «نه مشمول» جامانده حساب نمی‌شود.
 > - **OQ-6 = ب.** قید اطلاعاتی تازه: «هیچ دارایی‌ای مشمول استهلاک نیست» (با تعداد).
+
+#### پرسش‌های تازه‌ای که از همین پاسخ‌ها درآمدند — ۰۴ باید جواب بدهد، معمار جواب نداده (۱۴۰۵/۰۷/۲۹)
+
+| # | پرسش | گزینه‌ها و پیامد | کارت |
+|---|---|---|---|
+| **OQ-7** | دوره‌ای که در آن **هیچ دارایی‌ای مشمول استهلاک نبود** (قید تازهٔ OQ-6): باز هم برای برداشتن قید به **تأیید مدیر** (ق۱۲) نیاز دارد، یا قید اطلاعاتی تازه کل ماجراست؟ چنین دوره‌ای `COVERED` است، پس امروز زنجیرهٔ کارت ۳۳ قید «در انتظار تأیید مدیر» را هم زیر آن نشان می‌دهد و دکمهٔ تأیید را هم می‌دهد | (الف) **بله، تأیید لازم است** (= رفتار امروز، صفر خط کد): مدیر تأیید می‌کند که «هیچ دارایی‌ای مشمول نبود» را دیده است · (ب) **نه**: برای چنین دوره‌ای قید «در انتظار تأیید» و دکمهٔ تأیید نمایش داده نمی‌شود و فقط قید اطلاعاتی می‌ماند — یعنی یک شرط تازه در `period-pl-breakdown.tsx` و در دکمهٔ کارت ۳۳ · (ج) تأیید اختیاری بماند ولی متن قید از «با احتیاط خوانده شود» به یک جملهٔ خبری تغییر کند | 🚫 یک بند از [43](./cards/43.md) (بقیهٔ کارت آزاد است). کارتِ پیاده‌سازی گزینهٔ ب/ج هنوز نوشته نشده |
+| **OQ-8** | OQ-3 = ب گفت «تاریخ آمادهٔ بهره‌برداری پیش از `acquiredAt` ⟹ ۴۲۲». مقایسه در **کدام دقت**؟ ستون فقط ماه را نگه می‌دارد، پس کارت‌های ۳۷/۴۱ ماه‌به‌ماه مقایسه می‌کنند: تاریخی در **همان ماهِ** اکتساب ولی روزِ جلوتر، پذیرفته می‌شود | (الف) **تأیید همین** (= پیاده‌سازی کارت‌های ۳۷/۴۱): سازگار با چیزی که ذخیره می‌شود · (ب) دقت روزشمار: روزِ قبل از `acquiredAt` هم ۴۲۲ بگیرد — یک شرط یک‌خطی بیشتر، ولی تاریخی را رد می‌کند که ماهش قانونی است | — (تأییدی، بلاک‌کننده نیست) |
+
+OQ-7 فقط **یک بند** از کارت ۴۳ را بلاک می‌کند (تعامل با تأیید ق۱۲)؛ خودِ قید اطلاعاتی و زنجیرهٔ payload بلاک نیستند و کارت ۴۳ همین حالا قابل‌واگذاری است. کارت ۴۴ در ردیف ۳ عیناً ثبت می‌کند که امروز چه چیزی زیر قید تازه دیده می‌شود — شاهدِ همین پرسش، بی‌قضاوت.
