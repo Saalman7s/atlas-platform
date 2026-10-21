@@ -5,12 +5,16 @@
 // مستقیماً YYYY-MM-DD می‌دهد و همان به سرور می‌رود. (پیش از ۰۳:۳۰ تهران یک روز اشتباه می‌شود.)
 'use client'
 
-import { useState } from 'react'
-import { JalaliDatePicker } from '@atlas/persian-date'
+import { useMemo, useState } from 'react'
+import { JalaliDatePicker, getJalaliMonth, getJalaliYear } from '@atlas/persian-date'
 import {
+  Alert,
+  AlertDescription,
+  AlertIcon,
   Badge,
   Button,
   Input,
+  KeenIcon,
   Label,
   Select,
   SelectContent,
@@ -24,11 +28,29 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@atlas/ui'
+import { unpostableMonths } from '@/lib/assets/unpostable-months'
+import { usePeriodList } from '@/app/(protected)/periods/hooks/use-periods'
 import { formatToman, parseTomanInput } from '../../products/lib/format'
 import { useSuppliers } from '../../purchases/hooks/use-purchases'
 import { useCreateAsset, useUpdateAsset } from '../hooks/use-assets'
 import { useAssetGroups } from '../hooks/use-asset-groups'
 import { DEPRECIATION_METHOD_LABEL, type AssetRow, type DepreciationMethod } from '../types'
+
+// عیناً همین آرایه در in-service-sheet.tsx — روی purpose صریح است
+const JALALI_MONTH_NAMES = [
+  'فروردین',
+  'اردیبهشت',
+  'خرداد',
+  'تیر',
+  'مرداد',
+  'شهریور',
+  'مهر',
+  'آبان',
+  'آذر',
+  'دی',
+  'بهمن',
+  'اسفند',
+] as const
 
 const NO_VALUE = '__none__'
 
@@ -99,6 +121,15 @@ function AssetForm({
   const updateAsset = useUpdateAsset()
   const isPending = createAsset.isPending || updateAsset.isPending
 
+  // دوره‌های بستهٔ مالی — برای هشدار OQ-2=ب در بخش prior
+  const periodsQuery = usePeriodList()
+  const closedQuarters = useMemo(() => {
+    const items = periodsQuery.data?.data.items ?? []
+    return items
+      .filter((p) => p.status === 'CLOSED')
+      .map((p) => ({ jalaliYear: p.jalaliYear, quarter: p.quarter }))
+  }, [periodsQuery.data])
+
   // ── وضعیت فرم ─────────────────────────────────────────────────────────────
   const [name, setName] = useState(asset?.name ?? '')
   const [code, setCode] = useState(asset?.code ?? '')
@@ -122,9 +153,30 @@ function AssetForm({
   const [showLegacySection, setShowLegacySection] = useState(
     Boolean(asset?.priorAccumulatedDepreciation),
   )
+  // کارت ۴۱ — OQ-1=ج: تاریخ آمادهٔ بهره‌برداری هنگام ثبت فقط وقتی prior > 0 نمایش داده می‌شود.
+  // 🔴 هرگز toISOString() روی این مقدار (AGENTS.md، باگ فاز ۲۴) — مستقیم YYYY-MM-DD.
+  const [inServiceDate, setInServiceDate] = useState<string>('')
 
-  // 🔴 ق۱۳ (کارت ۳۸): depreciationStartJalaliYear/Month از فرم حذف شد.
-  // تنها مدیر از صفحهٔ جزئیات دارایی (in-service-sheet) تاریخ آمادهٔ بهره‌برداری را ثبت می‌کند.
+  // استخراج ماه جلالی از تاریخ انتخاب‌شده — بدون toISOString
+  const derivedInService = useMemo(() => {
+    if (!inServiceDate) return null
+    try {
+      // JalaliDatePicker یک رشتهٔ YYYY-MM-DD برمی‌گرداند.
+      // با T12:00:00 می‌خوانیم تا UTC offset تاریخ را عوض نکند.
+      const d = new Date(`${inServiceDate}T12:00:00`)
+      const jalaliYear = getJalaliYear(d)
+      const jalaliMonth = getJalaliMonth(d)
+      return { jalaliYear, jalaliMonth }
+    } catch {
+      return null
+    }
+  }, [inServiceDate])
+
+  // ماه‌های غیرقابل‌اجرا (OQ-2=ب) — فقط وقتی prior > 0 و تاریخ انتخاب شده
+  const blockedInServiceMonths = useMemo(() => {
+    if (!derivedInService || priorAccumulatedDepreciation <= 0) return []
+    return unpostableMonths(derivedInService, closedQuarters)
+  }, [derivedInService, closedQuarters, priorAccumulatedDepreciation])
 
   // ── اعتبارسنجی ────────────────────────────────────────────────────────────
   const isMethodValid =
@@ -132,12 +184,16 @@ function AssetForm({
       ? Boolean(usefulLifeYears) && Number(usefulLifeYears) > 0
       : Boolean(annualRatePercent) && Number(annualRatePercent) > 0 && Number(annualRatePercent) <= 100
 
+  // وقتی prior > 0، تاریخ آمادهٔ بهره‌برداری اجباری است (OQ-1=ج)
+  const isInServiceDateValid = priorAccumulatedDepreciation > 0 ? Boolean(derivedInService) : true
+
   const canSubmit =
     Boolean(name.trim()) &&
     cost > 0 &&
     salvageValue <= cost &&
     Boolean(acquiredAt) &&
     (hasEntries || isMethodValid) &&
+    isInServiceDateValid &&
     !isPending
 
   // ── ثبت ───────────────────────────────────────────────────────────────────
@@ -176,6 +232,14 @@ function AssetForm({
         annualRatePercent:
           method === 'DECLINING_BALANCE' ? Number(annualRatePercent) || null : null,
         priorAccumulatedDepreciation,
+        // کارت ۴۱ — OQ-1=ج: وقتی prior > 0، هر دو فیلد با هم ارسال می‌شوند.
+        // وقتی prior = 0، هیچ‌کدام ارسال نمی‌شود (NULL = «نه مشمول» تا مدیر تاریخ بدهد).
+        ...(priorAccumulatedDepreciation > 0 && derivedInService
+          ? {
+              depreciationStartJalaliYear: derivedInService.jalaliYear,
+              depreciationStartJalaliMonth: derivedInService.jalaliMonth,
+            }
+          : {}),
       })
     }
     onDone()
@@ -430,16 +494,60 @@ function AssetForm({
                   inputMode="numeric"
                   disabled={hasEntries}
                   value={priorAccumulatedDepreciation.toLocaleString('en-US')}
-                  onChange={(e) =>
-                    setPriorAccumulatedDepreciation(parseTomanInput(e.target.value) ?? 0)
-                  }
+                  onChange={(e) => {
+                    const v = parseTomanInput(e.target.value) ?? 0
+                    setPriorAccumulatedDepreciation(v)
+                    // وقتی prior به صفر برمی‌گردد، تاریخ را پاک می‌کنیم
+                    if (v === 0) setInServiceDate('')
+                  }}
                 />
               </div>
 
-              {/* 🔴 ق۱۳ (کارت ۳۸): بدون انتخاب تاریخ آمادهٔ بهره‌برداری در فرم ثبت — مدیر از صفحهٔ دارایی */}
-              <p className="text-xs text-muted-foreground leading-5">
-                استهلاک تا زمانی که مدیر تاریخ آمادهٔ بهره‌برداری را ثبت نکند محاسبه نمی‌شود — از صفحهٔ دارایی.
-              </p>
+              {/* کارت ۴۱ — OQ-1=ج: تاریخ آمادهٔ بهره‌برداری فقط وقتی prior > 0 نمایش داده می‌شود */}
+              {!isEdit && priorAccumulatedDepreciation > 0 && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="asset-in-service-date">
+                    تاریخ آمادهٔ بهره‌برداری <span className="text-destructive">*</span>
+                  </Label>
+                  <JalaliDatePicker value={inServiceDate} onChange={setInServiceDate} />
+                  {derivedInService && (
+                    <p className="text-xs text-muted-foreground leading-5">
+                      استهلاک از{' '}
+                      <span className="font-medium">
+                        {JALALI_MONTH_NAMES[derivedInService.jalaliMonth - 1]}{' '}
+                        {derivedInService.jalaliYear.toLocaleString('fa-IR')}
+                      </span>{' '}
+                      آغاز می‌شود — این ماه کامل حساب می‌شود.
+                    </p>
+                  )}
+                  {blockedInServiceMonths.length > 0 && (
+                    <Alert variant="warning" appearance="light">
+                      <AlertIcon>
+                        <KeenIcon icon="information-2" />
+                      </AlertIcon>
+                      <AlertDescription className="space-y-1">
+                        <div className="font-medium">ماه‌های غیرقابل‌اجرا</div>
+                        <div className="text-xs">
+                          این ماه‌ها داخل دورهٔ بستهٔ مالی‌اند و استهلاکشان هرگز ثبت نمی‌شود:{' '}
+                          {blockedInServiceMonths
+                            .map(
+                              (m) =>
+                                `${JALALI_MONTH_NAMES[m.jalaliMonth - 1]} ${m.jalaliYear.toLocaleString('fa-IR')}`,
+                            )
+                            .join('، ')}
+                        </div>
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                </div>
+              )}
+
+              {/* دارایی با prior = 0: تاریخ آمادهٔ بهره‌برداری از صفحهٔ دارایی توسط مدیر */}
+              {(!isEdit || priorAccumulatedDepreciation === 0) && priorAccumulatedDepreciation === 0 && (
+                <p className="text-xs text-muted-foreground leading-5">
+                  استهلاک تا زمانی که مدیر تاریخ آمادهٔ بهره‌برداری را ثبت نکند محاسبه نمی‌شود — از صفحهٔ دارایی.
+                </p>
+              )}
             </div>
           )}
         </div>
