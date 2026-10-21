@@ -56,6 +56,9 @@ export async function GET(req: NextRequest) {
       count: preview.lines.length,
       totalAmount: preview.totalAmount,
       lines: preview.lines,
+      // ق۱۳ پک، بند ۴ — یادآوری دارایی‌های فعالِ «نه مشمول استهلاک»؛ اجرا را نمی‌بندد.
+      notInServiceCount: preview.notInService.length,
+      notInService: preview.notInService,
     },
   })
 }

@@ -1194,10 +1194,16 @@ function toDepreciable(asset: {
   method: 'STRAIGHT_LINE' | 'DECLINING_BALANCE'
   usefulLifeYears: number | null
   annualRatePercent: number | null
-  depreciationStartJalaliYear: number
-  depreciationStartJalaliMonth: number
+  // ق۱۳ پک: ستون‌های DB حالا Int? هستند (NULL = «نه مشمول استهلاک»). این فیکسچر
+  // هر چهار دارایی‌اش را با تاریخ شروع می‌سازد (createAsset بالا)، پس اینجا فقط
+  // نوع DB را منعکس می‌کنیم و زیر، عیناً مرز `computeDepreciationRun`، باریک می‌کنیم.
+  depreciationStartJalaliYear: number | null
+  depreciationStartJalaliMonth: number | null
   priorAccumulatedDepreciation: number
 }): DepreciableAsset {
+  if (asset.depreciationStartJalaliYear === null || asset.depreciationStartJalaliMonth === null) {
+    throw new Error('toDepreciable: فیکسچر فاز ۲۱ انتظار ندارد به دارایی «نه مشمول استهلاک» برسد')
+  }
   return {
     cost: asset.cost,
     salvageValue: asset.salvageValue,
