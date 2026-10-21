@@ -220,6 +220,9 @@ export function PeriodReportClient() {
                   status: report.depreciationCoverage,
                   depreciationExpense: report.depreciationExpense,
                   approval: report.depreciationApproval,
+                  // فاز ۲۱ کارت ۴۳ (OQ-6 = ب) — مستقیم از همان report (کارت ۰۹/۳۶).
+                  noneSubject: report.depreciationNoneSubject,
+                  assetCount: report.depreciationAssetCount,
                 }}
               />
 

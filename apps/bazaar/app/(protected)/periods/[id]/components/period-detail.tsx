@@ -131,6 +131,9 @@ export function PeriodDetail({ id }: { id: string }) {
               missingMonthsMessage: depreciationMissingFinding?.message,
               // فاز ۲۱ کارت ۳۳ (ق۱۲ بند ۵) — تأیید مدیر: از همان snapshot پاسخ کارت ۳۲
               approval: report.depreciationApproval,
+              // فاز ۲۱ کارت ۴۳ (OQ-6 = ب) — مستقیم از همان report (کارت ۰۹/۳۶).
+              noneSubject: report.depreciationNoneSubject,
+              assetCount: report.depreciationAssetCount,
             }}
           />
 
