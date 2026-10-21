@@ -149,7 +149,13 @@ export async function POST(req: NextRequest) {
   }
 
   const parsed = createSchema.safeParse(body)
-  if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    // 🔴 کارت ۴۱: نیم‌جفت تاریخ (refine) → ۴۰۰، نه ۴۲۲ — کلاینت یک فیلد را فرستاده نه هر دو.
+    const isHalfSetError =
+      issue?.message === 'تاریخ آمادهٔ بهره‌برداری باید هم سال و هم ماه داشته باشد'
+    return jsonError(issue?.message ?? 'دادهٔ نامعتبر', isHalfSetError ? 400 : 422)
+  }
   const data = parsed.data
 
   // ── تاریخ اکتساب ──────────────────────────────────────────────────────────
