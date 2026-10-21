@@ -1,6 +1,10 @@
 // فاز ۲۱ — انواع دفتر دارایی ثابت.
 // مصرف‌کنندگان: کارت ۱۰ (این صفحه)، کارت ۱۱ (جزئیات دارایی)، کارت ۱۲ (اجرای استهلاک).
 // ق۱ پک: دارایی ثابت StockMove یا PurchaseInvoiceItem نمی‌سازد — cost هرگز وارد cogs نمی‌شود.
+// ق۱۳ (کارت ۳۸): «هر دو NULL» = «نه مشمول استهلاک» — تنها مدیر از صفحهٔ دارایی تاریخ می‌دهد.
+
+/** برچسب ثابت وضعیت «نه مشمول استهلاک» — یک جا تعریف، سه فایل مصرف می‌کنند (کارت ۳۸). */
+export const NOT_IN_SERVICE_LABEL = 'نه مشمول استهلاک'
 
 export type AssetStatus = 'ACTIVE' | 'DISPOSED'
 export type DepreciationMethod = 'STRAIGHT_LINE' | 'DECLINING_BALANCE'
@@ -97,8 +101,9 @@ export interface AssetRow {
   method: DepreciationMethod
   usefulLifeYears: number | null
   annualRatePercent: number | null
-  depreciationStartJalaliYear: number
-  depreciationStartJalaliMonth: number
+  /** هر دو null = «نه مشمول استهلاک» (ق۱۳) — تنها مدیر از صفحهٔ دارایی این را پر می‌کند */
+  depreciationStartJalaliYear: number | null
+  depreciationStartJalaliMonth: number | null
   priorAccumulatedDepreciation: number
   status: AssetStatus
   note: string | null
@@ -133,10 +138,10 @@ export interface CreateAssetPayload {
   method?: DepreciationMethod
   usefulLifeYears?: number | null
   annualRatePercent?: number | null
-  depreciationStartJalaliYear?: number
-  depreciationStartJalaliMonth?: number
   priorAccumulatedDepreciation?: number
   note?: string | null
+  // 🔴 ق۱۳ (کارت ۳۸): depreciationStartJalaliYear/Month از CreateAssetPayload حذف شد —
+  // تنها مدیر از PUT /api/assets/[id]/in-service آن را ثبت می‌کند.
 }
 
 export interface UpdateAssetPayload {
@@ -152,9 +157,9 @@ export interface UpdateAssetPayload {
   method?: DepreciationMethod
   usefulLifeYears?: number | null
   annualRatePercent?: number | null
-  depreciationStartJalaliYear?: number
-  depreciationStartJalaliMonth?: number
   priorAccumulatedDepreciation?: number
+  // 🔴 ق۱۳ (کارت ۳۸): depreciationStartJalaliYear/Month از UpdateAssetPayload حذف شد —
+  // تنها مدیر از PUT /api/assets/[id]/in-service آن را ثبت یا برمی‌گرداند.
 }
 
 // ── کلیدهای query — صادرشده تا کارت‌های ۱۱ و ۱۲ دوباره تعریف نکنند ───────────

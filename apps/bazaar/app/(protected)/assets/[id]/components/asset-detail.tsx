@@ -14,6 +14,7 @@ import {
   AlertDescription,
   AlertIcon,
   Badge,
+  Button,
   Card,
   CardContent,
   CardHeader,
@@ -22,10 +23,11 @@ import {
   Skeleton,
 } from '@atlas/ui'
 import { formatToman } from '@/app/(protected)/products/lib/format'
-import { DEPRECIATION_METHOD_LABEL } from '../../types'
-import { useAssetDetail } from '../hooks/use-asset-detail'
+import { DEPRECIATION_METHOD_LABEL, NOT_IN_SERVICE_LABEL } from '../../types'
+import { useAssetDetail, useClearAssetInService } from '../hooks/use-asset-detail'
 import { DepreciationScheduleTable } from './depreciation-schedule-table'
 import { DisposalSheet } from './disposal-sheet'
+import { InServiceSheet } from './in-service-sheet'
 
 // برچسب نوع واگذاری — همهٔ مقادیر Prisma enum AssetDisposalKind
 const DISPOSAL_KIND_LABEL: Record<string, string> = {
@@ -39,6 +41,8 @@ export function AssetDetail({ id }: { id: string }) {
   const asset = query.data?.data
 
   const [disposalSheetOpen, setDisposalSheetOpen] = useState(false)
+  const [inServiceSheetOpen, setInServiceSheetOpen] = useState(false)
+  const clearInService = useClearAssetInService(id)
 
   if (query.isLoading) {
     return (
@@ -55,6 +59,10 @@ export function AssetDetail({ id }: { id: string }) {
   }
 
   const isDisposed = asset.status === 'DISPOSED'
+  // ق۱۳ (کارت ۳۸): hasEntries از طول آرایه — payload جزئیات _count ندارد
+  const hasEntries = asset.depreciationEntries.length > 0
+  const hasInServiceDate =
+    asset.depreciationStartJalaliYear != null && asset.depreciationStartJalaliMonth != null
 
   return (
     <div className="space-y-5">
@@ -75,9 +83,43 @@ export function AssetDetail({ id }: { id: string }) {
               <span className="text-xs text-muted-foreground font-mono">کد: {asset.code}</span>
             )}
           </CardHeading>
-          {/* دکمهٔ واگذاری — فقط برای دارایی فعال */}
+          {/* دکمه‌های مدیریت — فقط برای دارایی فعال */}
           {!isDisposed && (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              {/* ق۱۳ (کارت ۳۸): دکمه‌های تاریخ آمادهٔ بهره‌برداری — فقط ADMIN+؛
+                  نقش‌بندی سمت کلاینت نداریم چون همهٔ مسیر API با requireAdmin محافظت شده */}
+              {hasEntries ? (
+                // قفل: استهلاک ثبت‌شده — توضیح بدون دکمه
+                <span className="text-xs text-muted-foreground self-center">
+                  قفل — استهلاک ثبت شده است
+                </span>
+              ) : hasInServiceDate ? (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setInServiceSheetOpen(true)}
+                  >
+                    تغییر تاریخ
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => clearInService.mutate(undefined)}
+                    disabled={clearInService.isPending}
+                  >
+                    برگرداندن به نه مشمول
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setInServiceSheetOpen(true)}
+                >
+                  ثبت تاریخ آمادهٔ بهره‌برداری
+                </Button>
+              )}
               <button
                 type="button"
                 onClick={() => setDisposalSheetOpen(true)}
@@ -138,11 +180,13 @@ export function AssetDetail({ id }: { id: string }) {
               <dt className="text-xs text-muted-foreground mb-0.5">استهلاک انباشتهٔ قبلی</dt>
               <dd className="text-sm font-mono">{formatToman(asset.priorAccumulatedDepreciation)}</dd>
             </div>
-            {/* شروع استهلاک */}
+            {/* شروع استهلاک — ق۱۳ (کارت ۳۸): null = «نه مشمول استهلاک» */}
             <div>
               <dt className="text-xs text-muted-foreground mb-0.5">شروع استهلاک</dt>
               <dd className="text-sm font-mono">
-                {asset.depreciationStartJalaliYear}/{String(asset.depreciationStartJalaliMonth).padStart(2, '0')}
+                {asset.depreciationStartJalaliYear != null && asset.depreciationStartJalaliMonth != null
+                  ? `${asset.depreciationStartJalaliYear}/${String(asset.depreciationStartJalaliMonth).padStart(2, '0')}`
+                  : <span className="text-muted-foreground">{NOT_IN_SERVICE_LABEL}</span>}
               </dd>
             </div>
           </dl>
@@ -198,6 +242,17 @@ export function AssetDetail({ id }: { id: string }) {
           bookValue={asset.bookValue}
           open={disposalSheetOpen}
           onOpenChange={setDisposalSheetOpen}
+        />
+      )}
+
+      {/* سیشیت تاریخ آمادهٔ بهره‌برداری — ق۱۳ (کارت ۳۸) */}
+      {!isDisposed && !hasEntries && (
+        <InServiceSheet
+          assetId={id}
+          assetName={asset.name}
+          open={inServiceSheetOpen}
+          onOpenChange={setInServiceSheetOpen}
+          acquiredAt={asset.acquiredAt}
         />
       )}
     </div>

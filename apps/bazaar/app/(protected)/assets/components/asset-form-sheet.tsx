@@ -5,8 +5,8 @@
 // مستقیماً YYYY-MM-DD می‌دهد و همان به سرور می‌رود. (پیش از ۰۳:۳۰ تهران یک روز اشتباه می‌شود.)
 'use client'
 
-import { useEffect, useState } from 'react'
-import { JalaliDatePicker, getJalaliMonth, getJalaliYear } from '@atlas/persian-date'
+import { useState } from 'react'
+import { JalaliDatePicker } from '@atlas/persian-date'
 import {
   Badge,
   Button,
@@ -32,19 +32,10 @@ import { DEPRECIATION_METHOD_LABEL, type AssetRow, type DepreciationMethod } fro
 
 const NO_VALUE = '__none__'
 
-// ── ماه جلالی بعدی ─────────────────────────────────────────────────────────
-function nextJalaliMonth(jYear: number, jMonth: number) {
-  return jMonth >= 12
-    ? { year: jYear + 1, month: 1 }
-    : { year: jYear, month: jMonth + 1 }
-}
-
 /**
  * تاریخ امروز به‌وقت تهران (UTC+3:30).
  * همیشه دقیقاً ۲۱۰ دقیقه به Date.now() اضافه می‌شود — مستقل از منطقهٔ زمانی مرورگر —
- * و سپس UTC getter ها خوانده می‌شوند. وابستگی به getTimezoneOffset() اشتباه بود:
- * در مرورگر با TZ=Asia/Tehran، offset برابر −۲۱۰ دقیقه است و کل اختلاف به صفر می‌رسید،
- * یعنی getter UTC زمان خام را برمی‌گرداند — دقیقاً تلهٔ AGENTS.md.
+ * و سپس UTC getter ها خوانده می‌شوند. وابستگی به getTimezoneOffset() اشتباه بود.
  */
 function todayTehranIso(): string {
   const t = new Date(Date.now() + 210 * 60 * 1000)
@@ -53,32 +44,6 @@ function todayTehranIso(): string {
   const d = String(t.getUTCDate()).padStart(2, '0')
   return `${y}-${m}-${d}`
 }
-
-// ── تبدیل YYYY-MM-DD به سال/ماه جلالی ─────────────────────────────────────
-function dateToJalali(isoDate: string): { year: number; month: number } | null {
-  if (!isoDate) return null
-  try {
-    const d = new Date(`${isoDate}T12:00:00`)
-    return { year: getJalaliYear(d), month: getJalaliMonth(d) }
-  } catch {
-    return null
-  }
-}
-
-const JALALI_MONTHS = [
-  { value: 1, label: 'فروردین' },
-  { value: 2, label: 'اردیبهشت' },
-  { value: 3, label: 'خرداد' },
-  { value: 4, label: 'تیر' },
-  { value: 5, label: 'مرداد' },
-  { value: 6, label: 'شهریور' },
-  { value: 7, label: 'مهر' },
-  { value: 8, label: 'آبان' },
-  { value: 9, label: 'آذر' },
-  { value: 10, label: 'دی' },
-  { value: 11, label: 'بهمن' },
-  { value: 12, label: 'اسفند' },
-]
 
 // ── کامپوننت اصلی ──────────────────────────────────────────────────────────
 
@@ -121,7 +86,7 @@ function AssetForm({
   const isEdit = Boolean(asset)
   const hasEntries = (asset?._count?.depreciationEntries ?? 0) > 0
   const lockedReason = hasEntries
-    ? 'پس از اجرای اولین ماه استهلاک، این مقدار قابل تغییر نیست'
+    ? 'پس از اجرای استهلاک، این مقدار قابل تغییر نیست'
     : undefined
 
   // ── بارگذاری داده‌های کمکی ────────────────────────────────────────────────
@@ -158,31 +123,8 @@ function AssetForm({
     Boolean(asset?.priorAccumulatedDepreciation),
   )
 
-  // شروع استهلاک — پیش‌فرض = ماه بعد از اکتساب
-  const defaultStart = (() => {
-    const j = dateToJalali(acquiredAt)
-    if (!j) return { year: 1404, month: 1 }
-    return nextJalaliMonth(j.year, j.month)
-  })()
-
-  const [depreciationStartYear, setDepreciationStartYear] = useState(
-    asset?.depreciationStartJalaliYear ?? defaultStart.year,
-  )
-  const [depreciationStartMonth, setDepreciationStartMonth] = useState(
-    asset?.depreciationStartJalaliMonth ?? defaultStart.month,
-  )
-
-  // هنگامی که تاریخ اکتساب عوض می‌شود و دارایی جدید است، پیش‌فرض شروع استهلاک را به‌روز کن
-  useEffect(() => {
-    if (!isEdit) {
-      const j = dateToJalali(acquiredAt)
-      if (j) {
-        const next = nextJalaliMonth(j.year, j.month)
-        setDepreciationStartYear(next.year)
-        setDepreciationStartMonth(next.month)
-      }
-    }
-  }, [acquiredAt, isEdit])
+  // 🔴 ق۱۳ (کارت ۳۸): depreciationStartJalaliYear/Month از فرم حذف شد.
+  // تنها مدیر از صفحهٔ جزئیات دارایی (in-service-sheet) تاریخ آمادهٔ بهره‌برداری را ثبت می‌کند.
 
   // ── اعتبارسنجی ────────────────────────────────────────────────────────────
   const isMethodValid =
@@ -217,8 +159,6 @@ function AssetForm({
           usefulLifeYears: method === 'STRAIGHT_LINE' ? Number(usefulLifeYears) || null : null,
           annualRatePercent:
             method === 'DECLINING_BALANCE' ? Number(annualRatePercent) || null : null,
-          depreciationStartJalaliYear: depreciationStartYear,
-          depreciationStartJalaliMonth: depreciationStartMonth,
           priorAccumulatedDepreciation,
         }),
       })
@@ -235,8 +175,6 @@ function AssetForm({
         usefulLifeYears: method === 'STRAIGHT_LINE' ? Number(usefulLifeYears) || null : null,
         annualRatePercent:
           method === 'DECLINING_BALANCE' ? Number(annualRatePercent) || null : null,
-        depreciationStartJalaliYear: depreciationStartYear,
-        depreciationStartJalaliMonth: depreciationStartMonth,
         priorAccumulatedDepreciation,
       })
     }
@@ -498,56 +436,10 @@ function AssetForm({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label>
-                    اولین ماه استهلاک — سال
-                    {lockedReason && (
-                      <span className="text-xs text-muted-foreground me-1"> — قفل</span>
-                    )}
-                  </Label>
-                  <Select
-                    value={String(depreciationStartYear)}
-                    disabled={hasEntries}
-                    onValueChange={(v) => setDepreciationStartYear(Number(v))}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Array.from({ length: 15 }, (_, i) => 1398 + i).map((y) => (
-                        <SelectItem key={y} value={String(y)}>
-                          {y.toLocaleString('fa-IR')}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label>
-                    اولین ماه استهلاک — ماه
-                    {lockedReason && (
-                      <span className="text-xs text-muted-foreground me-1"> — قفل</span>
-                    )}
-                  </Label>
-                  <Select
-                    value={String(depreciationStartMonth)}
-                    disabled={hasEntries}
-                    onValueChange={(v) => setDepreciationStartMonth(Number(v))}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {JALALI_MONTHS.map((m) => (
-                        <SelectItem key={m.value} value={String(m.value)}>
-                          {m.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
+              {/* 🔴 ق۱۳ (کارت ۳۸): بدون انتخاب تاریخ آمادهٔ بهره‌برداری در فرم ثبت — مدیر از صفحهٔ دارایی */}
+              <p className="text-xs text-muted-foreground leading-5">
+                استهلاک تا زمانی که مدیر تاریخ آمادهٔ بهره‌برداری را ثبت نکند محاسبه نمی‌شود — از صفحهٔ دارایی.
+              </p>
             </div>
           )}
         </div>
