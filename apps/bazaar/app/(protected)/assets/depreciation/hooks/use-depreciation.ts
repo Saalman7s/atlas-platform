@@ -24,6 +24,9 @@ export interface DepreciationPreviewData {
   count: number
   totalAmount: number
   lines: DepreciationPreviewLine[]
+  /** دارایی‌های فعالی که تاریخ آمادهٔ بهره‌برداری ندارند — از GET /api/assets/depreciation کارت ۳۵ */
+  notInServiceCount: number
+  notInService: { id: string; name: string }[]
 }
 
 export interface DepreciationPreviewResponse {
