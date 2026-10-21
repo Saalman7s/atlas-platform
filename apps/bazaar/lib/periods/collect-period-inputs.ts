@@ -29,11 +29,12 @@
 // Preflight به‌جای confirmedAt از تاریخ **سند** استفاده می‌کند (invoiceDate/producedAt)
 // چون DRAFT هیچ confirmedAt ندارد — و `<= endDate`، نه «داخل دوره» (ق۳).
 import type { Prisma } from '@prisma/bazaar-client'
-import { toJalali } from '@atlas/persian-date'
+import { getJalaliMonth, getJalaliYear, toJalali } from '@atlas/persian-date'
 import type { JalaliRange } from './jalali-quarter'
 import type { PeriodPLInput } from './period-pl'
 import { validateProfitShares } from '@/lib/capital/share-settings'
 import { computeStockValuation } from '@/lib/inventory/write-valuation-snapshot'
+import type { DepreciableAsset } from '@/lib/assets/depreciation-schedule'
 import {
   resolvePeriodDepreciation,
   jalaliMonthsInRange,
@@ -102,20 +103,44 @@ export interface PeriodInputs extends PeriodPLInput {
    *  نشسته (یک کسر اضافه نیست)، فقط تفکیک نمایشی برای قید روی صفحهٔ بستن. */
   depreciationExpense: number
   depreciationCoverage: DepreciationCoverage
+  /** فاز ۲۱ کارت ۳۶ — تعداد کل `FixedAsset`ی که این سازمان تا به‌حال داشته (ق۵). */
+  depreciationAssetCount: number
+  /** فاز ۲۱ کارت ۳۶ (OQ-6 = ب) — `true` یعنی `assetCount > 0` ولی هیچ ماهِ این دوره
+   *  انتظار استهلاک نمی‌رفت؛ کارت ۴۳ از همین پرچم قید اطلاعاتی می‌سازد، نه از
+   *  محاسبهٔ دوباره. */
+  depreciationNoneSubject: boolean
 }
 
 const fa = (n: number) => n.toLocaleString('fa-IR')
 
 /**
- * ماه‌های جلالیِ `range`، `assetCount` سازمان و اجراهای استهلاکِ آن ماه‌ها را می‌خواند و
- * `resolvePeriodDepreciation` (کارت ۰۳، خالص) را روی آن‌ها صدا می‌زند — هم
+ * ماه‌های جلالیِ `range`، `assetCount` سازمان، دارایی‌های **در خدمت** (برای تشخیص
+ * ماهِ «انتظاررفته»، ق۱۳ بند ۱) و اجراهای استهلاکِ آن ماه‌ها را می‌خواند و
+ * `resolvePeriodDepreciation` (کارت ۰۳/۳۶، خالص) را روی آن‌ها صدا می‌زند — هم
  * `collectPeriodInputs` هم `runPeriodPreflight` از همین یک تابع عبور می‌کنند (ق۶ پک).
  */
 async function resolveDepreciationForRange(tx: Tx, organizationId: string, range: JalaliRange) {
   const months = jalaliMonthsInRange(range)
 
-  const [assetCount, runRows] = await Promise.all([
+  const [assetCount, assetRows, runRows] = await Promise.all([
+    // ق۵ — بدون قید دیگری؛ «نه مشمول» و واگذارشده‌ها هم این‌جا شمرده می‌شوند.
     tx.fixedAsset.count({ where: { organizationId } }),
+    // همان `where`ی که کارت ۳۵ روی `computeDepreciationRun` گذاشت، منهای `status`:
+    // دارایی واگذارشده هم تا ماه واگذاری‌اش می‌تواند «انتظار رفته» باشد.
+    tx.fixedAsset.findMany({
+      where: { organizationId, depreciationStartJalaliYear: { not: null } },
+      select: {
+        cost: true,
+        salvageValue: true,
+        method: true,
+        usefulLifeYears: true,
+        annualRatePercent: true,
+        depreciationStartJalaliYear: true,
+        depreciationStartJalaliMonth: true,
+        priorAccumulatedDepreciation: true,
+        disposal: { select: { disposedAt: true } },
+      },
+    }),
     tx.depreciationRun.findMany({
       where: {
         organizationId,
@@ -127,8 +152,30 @@ async function resolveDepreciationForRange(tx: Tx, organizationId: string, range
     }),
   ])
 
+  const assets: DepreciableAsset[] = assetRows.map((row) => {
+    // 🔴 گارد دفاعی مثل `run-depreciation.ts`: نوع Prisma بر اساس `where` بالا تنگ
+    // نمی‌شود، پس این‌جا هم به‌صراحت رد می‌شویم — نباید هرگز اتفاق بیفتد.
+    if (row.depreciationStartJalaliYear === null || row.depreciationStartJalaliMonth === null) {
+      throw new Error('resolveDepreciationForRange: دارایی بدون تاریخ شروع از where رد شده')
+    }
+    return {
+      cost: row.cost,
+      salvageValue: row.salvageValue,
+      method: row.method,
+      usefulLifeYears: row.usefulLifeYears,
+      annualRatePercent: row.annualRatePercent,
+      depreciationStartJalaliYear: row.depreciationStartJalaliYear,
+      depreciationStartJalaliMonth: row.depreciationStartJalaliMonth,
+      priorAccumulatedDepreciation: row.priorAccumulatedDepreciation,
+      // disposedAt میلادی را هرگز toISOString نمی‌کنیم — فقط getJalaliYear/Month،
+      // عیناً مرزی که بالای فایل برای ق۳ نوشته شده.
+      disposedAtJalaliYear: row.disposal ? getJalaliYear(row.disposal.disposedAt) : null,
+      disposedAtJalaliMonth: row.disposal ? getJalaliMonth(row.disposal.disposedAt) : null,
+    }
+  })
+
   const runs: PeriodDepreciationRunFact[] = runRows
-  return resolvePeriodDepreciation({ months, runs, assetCount })
+  return resolvePeriodDepreciation({ months, runs, assetCount, assets })
 }
 
 // ───────────────────────────── ق۲: زنجیرهٔ موجودی ابتدای دوره ─────────────────────────
@@ -346,6 +393,8 @@ export async function collectPeriodInputs(
     negativeQtyProductCount: closing.negativeQtyProductCount,
     depreciationExpense: depreciation.depreciationExpense,
     depreciationCoverage: depreciation.coverage,
+    depreciationAssetCount: depreciation.assetCount,
+    depreciationNoneSubject: depreciation.noneSubject,
   }
 }
 
