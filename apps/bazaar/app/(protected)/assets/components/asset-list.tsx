@@ -40,7 +40,7 @@ import Link from 'next/link'
 import { formatToman } from '../../products/lib/format'
 import { useDeleteAsset, useAssets } from '../hooks/use-assets'
 import { useAssetGroups } from '../hooks/use-asset-groups'
-import { ASSET_STATUS_LABEL, DEPRECIATION_METHOD_LABEL, type AssetRow, type DepreciationMethod } from '../types'
+import { ASSET_STATUS_LABEL, DEPRECIATION_METHOD_LABEL, NOT_IN_SERVICE_LABEL, type AssetRow, type DepreciationMethod } from '../types'
 import { AssetFormSheet } from './asset-form-sheet'
 
 /** استهلاک ماهانهٔ نشانگر — برای خط مستقیم ثابت است، برای نزولی بر اساس ارزش دفتری فعلی */
@@ -160,16 +160,24 @@ export function AssetList() {
     },
     {
       id: 'status',
-      size: 100,
+      size: 130,
       header: ({ column }) => <DataGridColumnHeader column={column} title="وضعیت" />,
       cell: ({ row }) => (
-        <Badge
-          variant={row.original.status === 'ACTIVE' ? 'success' : 'secondary'}
-          appearance="light"
-          size="sm"
-        >
-          {ASSET_STATUS_LABEL[row.original.status]}
-        </Badge>
+        <div className="flex flex-wrap gap-1">
+          <Badge
+            variant={row.original.status === 'ACTIVE' ? 'success' : 'secondary'}
+            appearance="light"
+            size="sm"
+          >
+            {ASSET_STATUS_LABEL[row.original.status]}
+          </Badge>
+          {/* ق۱۳ (کارت ۳۸): دارایی فعال بدون تاریخ آمادهٔ بهره‌برداری */}
+          {row.original.status === 'ACTIVE' && row.original.depreciationStartJalaliYear == null && (
+            <Badge variant="warning" appearance="light" size="sm">
+              {NOT_IN_SERVICE_LABEL}
+            </Badge>
+          )}
+        </div>
       ),
     },
     {
@@ -345,13 +353,21 @@ export function AssetList() {
                             {asset.assetGroup && ` · ${asset.assetGroup.name}`}
                           </span>
                         </div>
-                        <Badge
-                          variant={asset.status === 'ACTIVE' ? 'success' : 'secondary'}
-                          appearance="light"
-                          size="sm"
-                        >
-                          {ASSET_STATUS_LABEL[asset.status]}
-                        </Badge>
+                        <div className="flex flex-wrap gap-1">
+                          <Badge
+                            variant={asset.status === 'ACTIVE' ? 'success' : 'secondary'}
+                            appearance="light"
+                            size="sm"
+                          >
+                            {ASSET_STATUS_LABEL[asset.status]}
+                          </Badge>
+                          {/* ق۱۳ (کارت ۳۸): دارایی فعال بدون تاریخ آمادهٔ بهره‌برداری */}
+                          {asset.status === 'ACTIVE' && asset.depreciationStartJalaliYear == null && (
+                            <Badge variant="warning" appearance="light" size="sm">
+                              {NOT_IN_SERVICE_LABEL}
+                            </Badge>
+                          )}
+                        </div>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-border">
                         <div className="flex flex-col gap-0.5">

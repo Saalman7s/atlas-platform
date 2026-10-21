@@ -113,3 +113,49 @@ export function useDisposeAsset(id: string) {
     },
   })
 }
+
+// ── تاریخ آمادهٔ بهره‌برداری (کارت ۳۸ — ق۱۳) ───────────────────────────────
+
+export interface SetAssetInServicePayload {
+  jalaliYear: number
+  jalaliMonth: number
+}
+
+/** PUT /api/assets/[id]/in-service — ثبت یا به‌روزرسانی تاریخ آمادهٔ بهره‌برداری */
+export function useSetAssetInService(id: string) {
+  const invalidate = useInvalidateAssetDetail(id)
+  return useMutation({
+    mutationFn: (payload: SetAssetInServicePayload) =>
+      apiFetch<{ success: true; data: unknown }>(
+        `/api/assets/${id}/in-service`,
+        jsonBody('PUT', payload),
+      ),
+    onSuccess: () => {
+      invalidate()
+      toast.success('تاریخ آمادهٔ بهره‌برداری با موفقیت ثبت شد')
+    },
+    onError: (err: Error) => {
+      // پیام سرور عیناً — 409 = قفل (استهلاک ثبت‌شده)، 422 = قبل از تاریخ اکتساب
+      toast.error(err.message)
+    },
+  })
+}
+
+/** DELETE /api/assets/[id]/in-service — برگرداندن دارایی به «نه مشمول استهلاک» */
+export function useClearAssetInService(id: string) {
+  const invalidate = useInvalidateAssetDetail(id)
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ success: true; data: unknown }>(
+        `/api/assets/${id}/in-service`,
+        { method: 'DELETE' },
+      ),
+    onSuccess: () => {
+      invalidate()
+      toast.success('دارایی به «نه مشمول استهلاک» برگشت')
+    },
+    onError: (err: Error) => {
+      toast.error(err.message)
+    },
+  })
+}
