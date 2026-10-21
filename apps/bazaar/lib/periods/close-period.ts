@@ -193,6 +193,10 @@ export async function closePeriod(
         // بالا، نه کسر اضافه از netProfit (کامنت schema.prisma همین‌جا تکرار شده).
         depreciationExpense: inputs.depreciationExpense,
         depreciationCoverage: inputs.depreciationCoverage,
+        // فاز ۲۱ کارت ۴۵ (OQ-9) — عیناً همان freeze بالا، همان inputs: قید اطلاعاتی
+        // «هیچ دارایی‌ای مشمول استهلاک نیست» باید روی دورهٔ بسته هم بماند.
+        depreciationNoneSubject: inputs.depreciationNoneSubject,
+        depreciationAssetCount: inputs.depreciationAssetCount,
         // ق۱۲ بند ۲الف/۳: تایید هم‌زمان با بقیهٔ این بلوک فریز می‌شود. بی‌تیک (یا تیکِ
         // رد نشده بالاتر) هر دو صریحاً null — هم روی اولین بستن، هم روی بستن دوباره
         // بعد از بازگشایی (که این دو ستون را از قبل null کرده، ق۱۲ بند ۴).

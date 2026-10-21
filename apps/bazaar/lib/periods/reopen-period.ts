@@ -147,6 +147,20 @@ export function clearDepreciationApproval(): {
   return { depreciationApprovedAt: null, depreciationApprovedById: null }
 }
 
+/**
+ * فاز ۲۱ کارت ۴۵ (ق۸ + OQ-9) — بازگشایی قید اطلاعاتی «هیچ دارایی‌ای مشمول استهلاک
+ * نیست» را هم پاک می‌کند: بستن دوباره یعنی `collectPeriodInputs` تازه، پس
+ * `depreciationNoneSubject`/`depreciationAssetCount` باید دوباره از صفر محاسبه و
+ * فریز شوند، نه مقدار دورهٔ بستهٔ قبلی را حمل کنند. خالص و جداگانه export شده —
+ * عیناً همان دلیل `clearDepreciationApproval` بالا.
+ */
+export function clearDepreciationNoneSubjectSnapshot(): {
+  depreciationNoneSubject: false
+  depreciationAssetCount: 0
+} {
+  return { depreciationNoneSubject: false, depreciationAssetCount: 0 }
+}
+
 // ─────────────────────────── بخش دیتابیسی ───────────────────────────────────────────
 
 export interface ReopenGateInput {
@@ -437,6 +451,8 @@ export async function reopenPeriod(db: PrismaClient, input: ReopenPeriodInput): 
         entriesReissueRequired: true,
         // ق۱۲ بند ۴ (فاز ۲۱ کارت ۳۲).
         ...clearDepreciationApproval(),
+        // ق۸ + OQ-9 (فاز ۲۱ کارت ۴۵).
+        ...clearDepreciationNoneSubjectSnapshot(),
       },
     })
     if (claimed.count === 0) throw new Error('REOPEN_RACE_LOST')

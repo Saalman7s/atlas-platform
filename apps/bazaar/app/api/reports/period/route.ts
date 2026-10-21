@@ -110,12 +110,13 @@ export async function GET(req: NextRequest) {
           depreciationApproval: period.depreciationApprovedAt
             ? { approvedAt: period.depreciationApprovedAt, approvedByName: period.depreciationApprovedBy?.name ?? null }
             : null,
-          // فاز ۲۱ کارت ۴۳ (OQ-7): این شاخه snapshotِ دورهٔ بسته است — قید روی دورهٔ
-          // منجمد کار کارت ۳۳ است (ق۱۲)، این کارت آن را دست نمی‌زند، پس اینجا همیشه
-          // مقدار خنثی. همان ایدیومِ `depreciationApproval: null` بالا (کارت ۳۲) روی
-          // شاخهٔ باز، در جهت دیگر.
-          depreciationNoneSubject: false,
-          depreciationAssetCount: 0,
+          // فاز ۲۱ کارت ۴۵ (OQ-9): این شاخه snapshotِ دورهٔ بسته است — close-period.ts
+          // همین دو ستون را هم‌زمان با depreciationExpense/depreciationCoverage فریز
+          // می‌کند، پس اینجا خواندن ستون است، نه محاسبهٔ دوباره (ق۶ پک). قید اطلاعاتی
+          // «هیچ دارایی‌ای مشمول استهلاک نیست» روی دورهٔ بسته هم می‌ماند؛ بازگشایی هر
+          // دو را به false/0 برمی‌گرداند (`clearDepreciationNoneSubjectSnapshot`).
+          depreciationNoneSubject: period.depreciationNoneSubject,
+          depreciationAssetCount: period.depreciationAssetCount,
           distributions,
           // ق۱۴: این دو فیلد فقط در snapshot هستند — live همیشه ۰/false است
           entriesReissueRequired: period.entriesReissueRequired,
