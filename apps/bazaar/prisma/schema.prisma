@@ -1610,6 +1610,16 @@ model AccountingPeriod {
   // DEPRECIATION_MONTHS_MISSING — ق۷ پک).
   depreciationCoverage  DepreciationCoverage @default(NO_ASSET_REGISTER)
 
+  // فاز ۲۱، کارت ۴۵ (OQ-9، ۰۴ ۱۴۰۵/۰۷/۲۹): قید اطلاعاتی «هیچ دارایی‌ای مشمول
+  // استهلاک نیست» (OQ-6 = ب) باید روی دورهٔ بسته هم بماند، نه فقط محاسبهٔ زنده —
+  // پس همین دو فیلدِ `PeriodInputs` (collect-period-inputs.ts)، فریز هم‌زمان با
+  // depreciationExpense/depreciationCoverage بالا، همین‌جا هم تکرار می‌شوند.
+  // بازگشایی هر دو را به false/0 برمی‌گرداند (عیناً منطق تأیید بالا/ق۸: اسنپ‌شات
+  // پاک می‌شود). بدون backfill: پیش از ق۱۳ هر دارایی ماه شروع اجباری داشت، پس
+  // هیچ دورهٔ بستهٔ قدیمی هرگز به این دلیل «نه مشمول» نبوده — false/0 درست است.
+  depreciationNoneSubject Boolean @default(false)
+  depreciationAssetCount  Int     @default(0)
+
   // فاز ۲۱، ق۱۲ (افزودهٔ ۱۴۰۵/۰۷/۲۸ به پاسخ س۸): برداشتن قید استهلاک یک دورهٔ بستهٔ
   // COVERED تأیید مدیر می‌خواهد. فقط نمایشی — netProfit و توزیع سود تکان نمی‌خورند.
   // بازگشایی هر دو ستون را NULL می‌کند (بستن دوباره یعنی عدد تازه، تأیید تازه لازم).

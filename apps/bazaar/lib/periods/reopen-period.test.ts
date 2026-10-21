@@ -4,6 +4,7 @@ import {
   buildCompensatingCapitalMoves,
   canonicalizeForBackup,
   clearDepreciationApproval,
+  clearDepreciationNoneSubjectSnapshot,
   sha256Hex,
   warningKey,
   type CompensatableCapitalMove,
@@ -164,6 +165,17 @@ describe('clearDepreciationApproval', () => {
     expect(clearDepreciationApproval()).toEqual({
       depreciationApprovedAt: null,
       depreciationApprovedById: null,
+    })
+  })
+})
+
+// فاز ۲۱ کارت ۴۵ (ق۸ + OQ-9) — بازگشایی قید «هیچ دارایی‌ای مشمول استهلاک نیست» را
+// به false/0 برمی‌گرداند، عیناً همان منطق clearDepreciationApproval بالا.
+describe('clearDepreciationNoneSubjectSnapshot', () => {
+  it('هر دو ستون اسنپ‌شات «نه مشمول» را به false/0 برمی‌گرداند', () => {
+    expect(clearDepreciationNoneSubjectSnapshot()).toEqual({
+      depreciationNoneSubject: false,
+      depreciationAssetCount: 0,
     })
   })
 })
