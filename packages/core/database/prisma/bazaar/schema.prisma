@@ -1844,10 +1844,12 @@ model FixedAsset {
   method         DepreciationMethod @default(STRAIGHT_LINE)
   usefulLifeYears     Int?  // برای STRAIGHT_LINE
   annualRatePercent   Int?  // برای DECLINING_BALANCE
-  // پیش‌فرض = ماه جلالی بعد از ماه اکتساب، قابل‌ویرایش. ماه‌شماری عمداً، نه روزشماری
-  // — روزشمار فقط یک دقت کاغذی می‌دهد و هر ماه یک گرد کردن اضافه (بند ۳-۲).
-  depreciationStartJalaliYear  Int
-  depreciationStartJalaliMonth Int
+  // ق۱۳ پک: NULL یعنی «نه مشمول استهلاک» — دارایی تازه تا مدیر «تاریخ آمادهٔ
+  // بهره‌برداری» بدهد این‌طور می‌ماند. هر دو پر یعنی در خدمت، از همان ماه جلالیِ
+  // کامل (نه روز) — موتور عمداً ماه‌شمار است، نه روزشمار (بند ۳-۲). CHECK دیتابیس
+  // دستی (migration.sql، 20261022000000) هر دو NULL یا هر دو پر را تضمین می‌کند.
+  depreciationStartJalaliYear  Int?
+  depreciationStartJalaliMonth Int?
   // 🔴 استهلاک انباشتهٔ پیش از ورود دارایی به سیستم. هزینهٔ هیچ دوره‌ای نیست — فقط
   // ارزش دفتری آغازین را کم می‌کند. دوره‌های بستهٔ قبلی را بازنویسی نمی‌کند، چون
   // سودشان از قبل تقسیم شده است (بند ۳-۲).

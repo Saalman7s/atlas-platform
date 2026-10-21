@@ -45,6 +45,12 @@ export interface DepreciationPreviewLine {
   closingBookValue: number
 }
 
+/** یک دارایی `ACTIVE` «نه مشمول استهلاک» (ق۱۳ پک: `depreciationStartJalali* = NULL`). */
+export interface NotInServiceAsset {
+  id: string
+  name: string
+}
+
 export interface DepreciationPreview {
   range: JalaliRange
   /** Σ `amount` فقط روی خطوطی که در `lines` هستند (یعنی استهلاک غیرصفر). */
@@ -52,6 +58,10 @@ export interface DepreciationPreview {
   /** فقط دارایی‌هایی که این ماه استهلاک > ۰ گرفته‌اند — یک دارایی پیش از شروع یا بعد
    *  از پایان عمر مفید هیچ خطی این‌جا ندارد (بند «زیرِ null» — نه ردیف صفر). */
   lines: DepreciationPreviewLine[]
+  /** ق۱۳ پک، بند ۴ — دارایی‌های `ACTIVE` «نه مشمول استهلاک» این سازمان، بی‌ربط به
+   *  ماهی که خواسته شده (هیچ وقت در `lines` نیستند، مبلغی ندارند، در `totalAmount`
+   *  اثری ندارند — فقط یک یادآوری برای صفحهٔ اجرا، ق۱۳ بند ۴). */
+  notInService: NotInServiceAsset[]
 }
 
 /**
@@ -69,7 +79,9 @@ export async function computeDepreciationRun(
   const range = jalaliMonthRange(jalaliYear, jalaliMonth)
 
   const assets = await client.fixedAsset.findMany({
-    where: { organizationId, status: 'ACTIVE' },
+    // ق۱۳ پک: «نه مشمول استهلاک» (هر دو NULL) هرگز داخل این walk نمی‌آید — فیلتر
+    // ساختاری، نه یک شرط داخل حلقه که فراموش‌شدنی باشد.
+    where: { organizationId, status: 'ACTIVE', depreciationStartJalaliYear: { not: null } },
     select: {
       id: true,
       name: true,
@@ -90,6 +102,11 @@ export async function computeDepreciationRun(
   let totalAmount = 0
 
   for (const asset of assets) {
+    // 🔴 گارد دفاعی: نوع Prisma بر اساس `where` بالا تنگ نمی‌شود (هنوز `number | null`
+    // است)، پس این‌جا هم به‌صراحت رد می‌شویم — نباید هرگز اتفاق بیفتد، ولی اگر
+    // `where` یک‌جا عوض شد، این حلقه هرگز NULL را به `monthlyDepreciation` نمی‌دهد.
+    if (asset.depreciationStartJalaliYear === null || asset.depreciationStartJalaliMonth === null) continue
+
     const input: DepreciableAsset = {
       cost: asset.cost,
       salvageValue: asset.salvageValue,
@@ -118,7 +135,14 @@ export async function computeDepreciationRun(
     totalAmount += result.amount
   }
 
-  return { range, totalAmount, lines }
+  // ق۱۳ پک، بند ۴ — یادآوری «نه مشمول»، بی‌ربط به ماه خواسته‌شده (بند بالای تایپ).
+  const notInService = await client.fixedAsset.findMany({
+    where: { organizationId, status: 'ACTIVE', depreciationStartJalaliYear: null },
+    select: { id: true, name: true },
+    orderBy: { name: 'asc' },
+  })
+
+  return { range, totalAmount, lines, notInService }
 }
 
 /** پرتاب می‌شود وقتی هیچ دارایی‌ای این ماه استهلاک غیرصفر ندارد — هیچ run/سندی ساخته نمی‌شود. */
