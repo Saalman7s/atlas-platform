@@ -272,6 +272,32 @@ export function DepreciationRunPage({ recentRuns }: Props) {
                 </Alert>
               ) : previewData ? (
                 <>
+                  {/* ── یادآوری دارایی‌های «نه مشمول استهلاک» — ق۱۳ بند ۴ ── */}
+                  {/* رندر می‌شود هم کنار جدول پیش‌نمایش و هم کنار کارت «هیچ دارایی‌ای نیست»  */}
+                  {/* اجرا را نمی‌بندد؛ هیچ دکمه‌ای را disable نمی‌کند. کارت ۳۹. */}
+                  {previewData.notInServiceCount > 0 && (
+                    <Alert variant="warning" appearance="light">
+                      <AlertIcon>
+                        <KeenIcon icon="warning" />
+                      </AlertIcon>
+                      <AlertTitle>
+                        {previewData.notInServiceCount.toLocaleString('fa-IR')} دارایی فعال تاریخ آمادهٔ بهره‌برداری ندارد
+                      </AlertTitle>
+                      <AlertDescription>
+                        <p>این دارایی‌ها در هیچ ماهی استهلاک نمی‌گیرند تا مدیر تاریخ آمادهٔ بهره‌برداری‌شان را ثبت کند</p>
+                        <ul className="mt-1 space-y-0.5">
+                          {previewData.notInService.map((asset) => (
+                            <li key={asset.id}>
+                              <Link href={`/assets/${asset.id}`} className="underline font-medium">
+                                {asset.name}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </AlertDescription>
+                    </Alert>
+                  )}
+
                   {/* حالت خاص: دارایی فعالی وجود ندارد */}
                   {previewData.count === 0 ? (
                     <Card>
