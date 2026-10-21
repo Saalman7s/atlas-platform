@@ -6,6 +6,10 @@
 
 import { useMemo, useState } from 'react'
 import {
+  Alert,
+  AlertDescription,
+  AlertIcon,
+  AlertTitle,
   Badge,
   Button,
   Command,
@@ -15,6 +19,7 @@ import {
   CommandItem,
   CommandList,
   Input,
+  KeenIcon,
   Label,
   Popover,
   PopoverContent,
@@ -195,8 +200,11 @@ function AssetGroupBody() {
         setUsefulLifeYears(row.usefulLifeYears !== null ? String(row.usefulLifeYears) : '')
         setAnnualRatePercent('')
       }
+    } else {
+      // ردیف placeholder (method=null): فقط taxTableRef پر می‌شود، سال‌ها و نرخ پاک می‌شود — کارت ۴۰
+      setUsefulLifeYears('')
+      setAnnualRatePercent('')
     }
-    // ردیف placeholder (method=null): فقط taxTableRef پر می‌شود — بند must کارت ۲۹
   }
 
   function handleTaxRateClear() {
@@ -234,6 +242,17 @@ function AssetGroupBody() {
             onClear={handleTaxRateClear}
             rates={rates}
           />
+          {selectedTaxRate && selectedTaxRate.method === null && (
+            <Alert variant="warning" appearance="light">
+              <AlertIcon>
+                <KeenIcon icon="alert-circle" />
+              </AlertIcon>
+              <AlertTitle>این ردیف در جدول مادهٔ ۱۴۹ نرخ یا عمر مفید ندارد</AlertTitle>
+              <AlertDescription>
+                روش استهلاک و عمر مفید/نرخ را خودتان انتخاب و پر کنید؛ ارجاع ردیف ثبت شده است
+              </AlertDescription>
+            </Alert>
+          )}
           {selectedTaxRate && selectedTaxRate.method === null && selectedTaxRate.note && (
             <p className="text-xs text-muted-foreground leading-5">{selectedTaxRate.note}</p>
           )}
