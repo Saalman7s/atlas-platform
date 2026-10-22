@@ -161,6 +161,8 @@ model Organization {
   journalEntries     JournalEntry[]
   // فاز ۲۴ گام ۳ — موتور گزارش (ت۳۴: یک ردیف per سازمان، بدون bookSetId — ت۳۶)
   reportDefinitions  ReportDefinition[]
+  // فاز ۱۹ — دفتر مغایرت انبار
+  inventoryDiscrepancies InventoryDiscrepancy[]
   // پیشوند SKU خودکار برای این سازمان — پیوست ۱: «قابل‌تنظیم به‌ازای هر سازمان»
   skuPrefix     String   @default("BZ-")
 
@@ -343,6 +345,10 @@ model User {
   // فاز ۲۴ گام ۳ — موتور گزارش؛ createdById گزارش nullable است (س۳)، ردیف‌های
   // isSystem سازندهٔ انسانی ندارند.
   reportDefinitions       ReportDefinition[]
+  // فاز ۱۹ — دفتر مغایرت انبار. دو رابطه به همین مدل، هر دو نام صریح می‌خواهند
+  // (همان الگوی AccountingPeriod بالا).
+  createdInventoryDiscrepancies  InventoryDiscrepancy[] @relation("InventoryDiscrepancyCreatedBy")
+  resolvedInventoryDiscrepancies InventoryDiscrepancy[] @relation("InventoryDiscrepancyResolvedBy")
 }
 
 model Category {
@@ -501,6 +507,8 @@ model Product {
   recipeOutputs     Recipe[]           @relation("RecipeOutputProduct")
   productionInputs  ProductionInput[]
   productionOutputs ProductionOrder[]  @relation("ProductionOutputProduct")
+  // فاز ۱۹ — دفتر مغایرت انبار
+  inventoryDiscrepancies InventoryDiscrepancy[]
 
   // وضعیت «در صف بارکدزنی» ذخیره نمی‌شود — مشتق است: noBarcode=false && بدون هیچ ردیف barcodes
   @@unique([organizationId, nameNormalized])
@@ -866,6 +874,10 @@ model InvoiceItem {
   // purchasePrice محصول را عوض می‌کند، تسویهٔ فاکتورهای گذشته را هم عوض می‌کرد
   supplierId       String
   purchaseUnitCost Int    // تومان
+  // فاز ۱۹، پ۳: اشانتیونِ داده‌شده به مشتری — قلم با unitPrice صریحاً ۰ روی فاکتور/فیش
+  // فروش (OQ-5 تعیین می‌کند نمایشش چطور باشد)، بهایش هنوز از موجودی کم می‌شود. همان
+  // تمایز ق۱۰: unitPrice=0 یک قیمت شناخته‌شده است، نه «قیمت نامعلوم».
+  isFreebie        Boolean  @default(false)
 
   invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   product         Product  @relation(fields: [productId], references: [id])
@@ -1005,6 +1017,9 @@ model StockMove {
   // فقط لینک سند مبدأ در کاردکس است. `type` همان PURCHASE موجود می‌ماند؛ مقدار enum
   // جدیدی اضافه نشد (PRODUCTION_* مال گام ۳ سند است).
   purchaseInvoiceId String?
+  // فاز ۱۹: ردیف دفتر مغایرتی که این حرکت را ساخته، اگر نتیجهٔ بررسی یک حرکت ساخته باشد.
+  // عمداً بدون @relation — همان الگوی بقیهٔ ارجاع‌های بالا، فقط لینک سند مبدأ در کاردکس.
+  inventoryDiscrepancyId String?
   note           String?
   createdById    String
   createdAt      DateTime      @default(now())
@@ -1082,6 +1097,11 @@ model PurchaseInvoiceItem {
   // به‌روز می‌شود و باید قابل ممیزی باشد که در لحظهٔ فروش چه عددی بوده
   allocatedExpense  Int    @default(0)
   landedUnitCost    Int    @default(0) // (netAmount + allocatedExpense) ÷ qty
+  // فاز ۱۹، پ۳: اشانتیون تأمین‌کننده — قلم با unitPrice/netAmount صریحاً ۰، نه حذف از
+  // فاکتور. ق۱۰ پک: unitPrice صفر یک بهای **شناخته‌شده** است، با unitCost=null («بهای
+  // ناشناخته»، valuation.ts:111) یکی نیست — این قلم باید وارد میانگین موزون شود
+  // (valuation.ts:98)، نه uncostedProductCount را بالا ببرد.
+  isFreebie         Boolean @default(false)
 
   expenseAllocations ExpenseAllocation[]
 
@@ -1604,6 +1624,12 @@ model AccountingPeriod {
   // قید روی صفحهٔ بستن. `netProfit − depreciationExpense` حساب‌کردن دوباره‌شماری
   // است — همان ق۱ فاز ۱۷ از یک زاویهٔ دیگر.
   depreciationExpense   Int @default(0)
+  // فاز ۱۹، پ۱۱: Σ ExpenseDoc سیستم‌ساختهٔ ضایعات (resolve-wastage، کارت ۰۸) داخل این
+  // دوره. 🔴 این یک کسر اضافه نیست — عددش از قبل داخل periodExpenses است (همان راهی
+  // که استهلاک و اجاره و حقوق هم periodExpenses را رسیده‌اند)؛ فقط تفکیک **نمایشی**
+  // است برای ردیف جدای گزارش. `netProfit − wastageExpense` حساب‌کردن دوباره‌شماری
+  // است — همان ق۱ فاز ۱۷ از یک زاویهٔ دیگر.
+  wastageExpense        Int @default(0)
   // NO_ASSET_REGISTER: سازمان هیچ FixedAsset ندارد (قید صادق، نه هشدار) · COVERED:
   // هر ماه جلالیِ داخل دوره یک DepreciationRun دارد (قید برداشته می‌شود) · PARTIAL:
   // ≥۱ دارایی هست ولی ≥۱ ماه اجرا نشده (قید فاز ۱۷ می‌ماند + blocker بستن، کد
@@ -2362,4 +2388,82 @@ model ReportDefinition {
 
   @@unique([organizationId, key])
   @@index([organizationId])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// فاز ۱۹ — دفتر مغایرت انبار و اشانتیون تأمین‌کننده
+// spec: docs/bazaar/features/inventory-discrepancy.md — بخش ۲-۱ (مدل داده)، بخش ۵
+// (پاسخ‌های ۰۴، تعیین‌کننده بر بخش ۳). تصمیم‌های پک: docs/bazaar/tasks/phase-19/PACK.md
+// (ق۱..ق۱۲).
+// ═══════════════════════════════════════════════════════════════════════════
+
+// پ۱ ب: دامنهٔ دفتر کمبود تولید + اختلاف شمارش انبار است — یک دفتر واحد؛ منبع
+// (source) صریح است، نه مشتق از این‌که کدام FK پر است (ق۲ پک — یک ردیف شمارش هیچ
+// سندی برای ارجاع ندارد، پس استنباط ناخوانا می‌شد).
+enum DiscrepancySource {
+  PRODUCTION_SHORTAGE
+  STOCK_COUNT
+}
+
+// پ۸ الف + پ۷ الف: بدون وضعیت میانی — نقش ADMIN+ همان لحظه که بررسی می‌کند خودش
+// ثبت‌کننده و تصمیم‌گیرنده است (بدون approvedBy*/تأیید دو مرحله‌ای زیر را ببینید).
+enum DiscrepancyStatus {
+  OPEN
+  RESOLVED
+}
+
+// پ۲ ب: دقیقاً همان پنج نوع reverse-accounting.md:92 — نه سه نوع ROADMAP ردیف ۱۹.
+enum DiscrepancyResolutionKind {
+  PURCHASE_INVOICE_ERROR
+  RECIPE_INACCURATE
+  SUPPLIER_FREEBIE
+  WASTAGE
+  UNRECORDED_PURCHASE
+}
+
+// ق۱ پک: مدل مستقل، نه فیلد روی ProductionInput. آن مدل با ویرایش سند تولید DRAFT
+// Cascade حذف و جایگزین می‌شود (schema.prisma:1424-1425 — `StockMove.invoiceId` همان
+// الگوی بدون @relation را از قبل می‌زند)، پس یک حکم بررسی ذخیره‌شده روی آن ستون با
+// ویرایش بعدی همان سند بی‌صدا پاک می‌شد. این مدل qty و productId را در لحظهٔ کشف
+// اسنپ‌شات می‌کند و productionInputId را فقط به‌عنوان لینک ممیزی نگه می‌دارد — عمداً
+// بدون @relation، به همان دلیل.
+model InventoryDiscrepancy {
+  id             String @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  productId      String
+  product        Product @relation(fields: [productId], references: [id])
+  source         DiscrepancySource
+  // منبع «کمبود تولید» — فقط لینک ممیزی، عمداً بدون @relation (کامنت بالای مدل).
+  // پر فقط وقتی source=PRODUCTION_SHORTAGE (CHECK دیتابیس در migration.sql).
+  productionInputId String?
+  // مقدار مغایرت، اسنپ‌شات لحظهٔ کشف — نه مشتق، چون موجودی سیستمی بلافاصله بعدش
+  // عوض می‌شود. علامت‌دار: مثبت = کسری (چیزی کم است)، منفی = اضافه (شمارش چیزی
+  // بیشتر از سیستم پیدا کرده). هرگز صفر (CHECK پایین — یک مغایرت صفر مغایرت نیست).
+  qty            Int
+  // موجودی سیستمی کالا در لحظهٔ کشف. null یعنی trackInventory=false، نه صفر — همان
+  // معنای ProductionInput.stockQtyAtProduction (schema.prisma:1442).
+  systemQtyAtDiscovery Int?
+  status         DiscrepancyStatus @default(OPEN)
+  resolutionKind DiscrepancyResolutionKind?
+  resolutionNote String?
+  resolvedById   String?
+  resolvedBy     User?     @relation("InventoryDiscrepancyResolvedBy", fields: [resolvedById], references: [id])
+  resolvedAt     DateTime?
+  // حرکت اصلاحی/سند مالی/فاکتور نتیجهٔ بررسی، اگر نتیجه یکی بسازد — هر سه عمداً بدون
+  // @relation، فقط لینک ممیزی (همان الگوی بالا، و الگوی StockMove.purchaseInvoiceId).
+  stockMoveId       String?
+  expenseDocId      String?
+  purchaseInvoiceId String?
+  createdById    String
+  createdBy      User     @relation("InventoryDiscrepancyCreatedBy", fields: [createdById], references: [id])
+  createdAt      DateTime @default(now())
+
+  // یک ردیف دفتر به‌ازای هر ورودی تولید — کارت ۰۲ همین یکتایی را ایدمپوتنسیِ
+  // تأیید دوبارهٔ همان سند تولید می‌کند (NULL چندتایی مجاز است، فقط برای کمبود شمارش).
+  @@unique([productionInputId])
+  // فهرست دفتر و شمارندهٔ داشبورد
+  @@index([organizationId, status])
+  @@index([organizationId, productId])
+  @@index([productionInputId])
 }
