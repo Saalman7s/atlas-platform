@@ -233,8 +233,9 @@ export class ImagesService {
     // Allow verifying google-sourced images (original review queue) OR
     // operator-uploaded images (source='operator') — see KPX-M8-1 / تصمیم
     // سعید ۱۴۰۵/۰۷/۳۰: OPERATOR می‌تواند تصویری که خودش آپلود کرده را تأیید کند.
+    if (!image) return { ok: false };
     const verifiableSource = image.source === 'google' || image.source === 'operator';
-    if (!image || image.barcode !== barcode || !verifiableSource || image.verified) {
+    if (image.barcode !== barcode || !verifiableSource || image.verified) {
       return { ok: false };
     }
 
