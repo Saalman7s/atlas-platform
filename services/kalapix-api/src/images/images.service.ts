@@ -230,7 +230,11 @@ export class ImagesService {
    */
   async verify(id: number, action: 'verify' | 'reject', barcode: string): Promise<{ ok: boolean; undoLogId?: number }> {
     const image = await this.prisma.image.findUnique({ where: { id } });
-    if (!image || image.barcode !== barcode || image.source !== 'google' || image.verified) {
+    // Allow verifying google-sourced images (original review queue) OR
+    // operator-uploaded images (source='operator') — see KPX-M8-1 / تصمیم
+    // سعید ۱۴۰۵/۰۷/۳۰: OPERATOR می‌تواند تصویری که خودش آپلود کرده را تأیید کند.
+    const verifiableSource = image.source === 'google' || image.source === 'operator';
+    if (!image || image.barcode !== barcode || !verifiableSource || image.verified) {
       return { ok: false };
     }
 
@@ -518,10 +522,15 @@ export class ImagesService {
    * `verified` is set to `false` deliberately — human-picked open-internet
    * images are exactly what the review queue exists for; letting them bypass
    * verification would push unreviewed images straight into the synced set.
+   * تصمیم سعید ۱۴۰۵/۰۷/۳۰: OPERATOR می‌تواند تصویر خود را پس از آپلود از
+   * طریق `POST /images/:id/verify` تأیید کند — نیاز به ADMIN برای تأیید
+   * تصاویر operator نیست. متد `verify()` این مجوز را پیاده‌سازی می‌کند.
    *
    * WooCommerce sync is intentionally NOT triggered here. Whether an
    * operator-added image gets pushed to Oxygen is a separate decision; the
-   * image goes through the normal review flow first.
+   * image goes through the normal review flow (via verify()) first.
+   * هنگام تأیید، `enqueueSyncForBarcode` فراخوانده می‌شود تا تصویر تأییدشده
+   * از طریق pipeline موجود به WooCommerce ارسال شود.
    */
   async create(
     barcode: string,
