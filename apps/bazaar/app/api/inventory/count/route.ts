@@ -7,6 +7,7 @@ import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 import { computeAdjustment } from '@/lib/inventory/compute-adjustment'
+import { assertPeriodOpen, ClosedPeriodError, closedPeriodMessage } from '@/lib/periods/closed-period-guard'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
@@ -88,35 +89,50 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
   const data = parsed.data
 
-  const result = await db.$transaction(async (tx) => {
-    const applied: { productId: string; from: number; to: number; qty: number }[] = []
+  // یک «الان» واحد پیش از باز شدن تراکنش — نه داخل حلقه — تا همهٔ ردیف‌های این شمارش
+  // (چند کالایی) در یک دوره بمانند حتی اگر تراکنش از نیمه‌شب مرز فصل بگذرد؛ `StockMove`
+  // ستون تاریخ رویداد ندارد، پس دورهٔ اصلاح همان لحظهٔ نوشتن است (ق۳ پک).
+  const now = new Date()
 
-    for (const item of data.items) {
-      // موجودی سیستمی همین لحظه (نه مقداری که کاربر موقع بازکردن صفحه دید) —
-      // بین باز کردن صفحه و ثبت ممکن است فروش دیگری موجودی را عوض کرده باشد.
-      const product = await tx.product.findFirst({
-        where: { id: item.productId, organizationId },
-        select: { stockQty: true },
-      })
-      if (!product) throw new Error(`کالا با شناسهٔ ${item.productId} یافت نشد`)
+  try {
+    const result = await db.$transaction(async (tx) => {
+      // محافظ دورهٔ بسته، اولین دستور داخل تراکنش و پیش از هر خوانش/نوشتن (ق۱۲ پک).
+      await assertPeriodOpen(tx, organizationId, now)
 
-      const systemQty = product.stockQty ?? 0
-      const diff = computeAdjustment(systemQty, item.countedQty)
-      if (!diff.hasDifference) continue
+      const applied: { productId: string; from: number; to: number; qty: number }[] = []
 
-      const newQty = await applyStockMove(tx, {
-        organizationId,
-        productId: item.productId,
-        type: 'ADJUSTMENT',
-        qty: diff.qty,
-        note: data.note,
-        createdById: user.id,
-      })
-      applied.push({ productId: item.productId, from: systemQty, to: newQty, qty: diff.qty })
+      for (const item of data.items) {
+        // موجودی سیستمی همین لحظه (نه مقداری که کاربر موقع بازکردن صفحه دید) —
+        // بین باز کردن صفحه و ثبت ممکن است فروش دیگری موجودی را عوض کرده باشد.
+        const product = await tx.product.findFirst({
+          where: { id: item.productId, organizationId },
+          select: { stockQty: true },
+        })
+        if (!product) throw new Error(`کالا با شناسهٔ ${item.productId} یافت نشد`)
+
+        const systemQty = product.stockQty ?? 0
+        const diff = computeAdjustment(systemQty, item.countedQty)
+        if (!diff.hasDifference) continue
+
+        const newQty = await applyStockMove(tx, {
+          organizationId,
+          productId: item.productId,
+          type: 'ADJUSTMENT',
+          qty: diff.qty,
+          note: data.note,
+          createdById: user.id,
+        })
+        applied.push({ productId: item.productId, from: systemQty, to: newQty, qty: diff.qty })
+      }
+
+      return applied
+    })
+
+    return NextResponse.json({ success: true, data: { applied: result } })
+  } catch (err) {
+    if (err instanceof ClosedPeriodError) {
+      return jsonError(closedPeriodMessage(err.jalaliYear, err.quarter, 'اصلاح'), 409)
     }
-
-    return applied
-  })
-
-  return NextResponse.json({ success: true, data: { applied: result } })
+    throw err
+  }
 }
