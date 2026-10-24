@@ -16,8 +16,13 @@ import type { AtlasRole } from '@atlas/auth'
  *
  * - `GET` / `HEAD` — هر کاربر احراز هویت‌شده (OPERATOR هم صف بررسی را می‌بیند).
  * - درخواست‌های تغییردهنده (`POST`, `PATCH`, …) — فقط `ADMIN`، مگر اینکه مسیر در
- *   فهرست `OPERATOR_MUTATION_PATHS` باشد. این الگوی deny-by-default مطابق همان
- *   فلسفهٔ فهرست عمومی است: endpoint جدید بدون تدبیر صریح، بسته می‌ماند.
+ *   فهرست `OPERATOR_MUTATION_PATHS` یا الگوی `OPERATOR_MUTATION_PATTERNS` باشد.
+ *   این الگوی deny-by-default مطابق همان فلسفهٔ فهرست عمومی است: endpoint جدید
+ *   بدون تدبیر صریح، بسته می‌ماند.
+ *
+ * **تصمیم سعید — ۱۴۰۵/۰۷/۳۰:** OPERATOR می‌تواند تصویر آپلود کند **و** تصویری
+ * که خودش آپلود کرده را تأیید کند. ADMIN فقط برای مدیریت (همگام‌سازی
+ * WooCommerce، ثبت کاربر) لازم است.
  */
 
 /** مسیرهایی که عمداً بدون لاگین در دسترس‌اند. */
@@ -36,15 +41,29 @@ const PUBLIC_PATHS = [
  * deny-by-default است: هر endpoint جدیدی که اینجا نباشد، برای OPERATOR
  * خودکار بسته است.
  *
- * | مسیر (pathname کامل)             | method | دلیل                                    |
- * |----------------------------------|--------|-----------------------------------------|
- * | /api/kalapix/images              | POST   | آپلود تصویر — هستهٔ کارت ۳۶            |
- * | /api/kalapix/images/fetch-url    | POST   | واکشی URL برای آماده‌سازی blob آپلود   |
+ * | مسیر (pathname کامل)                   | method | دلیل                                    |
+ * |----------------------------------------|--------|-----------------------------------------|
+ * | /api/kalapix/images                    | POST   | آپلود تصویر — هستهٔ کارت ۳۶            |
+ * | /api/kalapix/images/fetch-url          | POST   | واکشی URL برای آماده‌سازی blob آپلود   |
+ * | /api/kalapix/images/<id>/verify (regex)| POST   | تأیید تصویر خودآپلودشده — کارت KPX-M8-1 (۱۴۰۵/۰۷/۳۰) |
+ *
+ * مسیرهایی که **اینجا نیستند** برای OPERATOR بسته‌اند:
+ * - /api/kalapix/images/:id/replace — جایگزینی تصویر موجود: فقط ADMIN
+ * - /api/kalapix/sites/* — مدیریت سایت: فقط ADMIN
  */
 const OPERATOR_MUTATION_PATHS: ReadonlySet<string> = new Set([
   '/api/kalapix/images',
   '/api/kalapix/images/fetch-url',
 ])
+
+/**
+ * مسیرهای OPERATOR که شامل پارامتر داینامیک (مثل id عددی) هستند.
+ * برای این‌ها از تطابق regex استفاده می‌شود.
+ * مسیر دقیق: /api/kalapix/images/<id عددی>/verify — نه بیشتر، نه کمتر.
+ */
+const OPERATOR_MUTATION_PATTERNS: ReadonlyArray<RegExp> = [
+  /^\/api\/kalapix\/images\/\d+\/verify$/,
+]
 
 const MUTATION_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
@@ -85,7 +104,10 @@ export async function middleware(request: NextRequest) {
   // صفحات UI به‌وسیلهٔ پوشش session بالا محافظت می‌شوند.
   if (pathname.startsWith('/api/kalapix/') && MUTATION_METHODS.has(request.method)) {
     const role = token.role as AtlasRole
-    if (role !== 'ADMIN' && !OPERATOR_MUTATION_PATHS.has(pathname)) {
+    const operatorAllowed =
+      OPERATOR_MUTATION_PATHS.has(pathname) ||
+      OPERATOR_MUTATION_PATTERNS.some((re) => re.test(pathname))
+    if (role !== 'ADMIN' && !operatorAllowed) {
       return NextResponse.json(
         { ok: false, error: 'این عملیات نیاز به سطح دسترسی مدیر دارد' },
         { status: 403 },
