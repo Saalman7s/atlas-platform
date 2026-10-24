@@ -18,6 +18,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
+import { openProductionShortageDiscrepancy } from '@/lib/inventory/open-discrepancy'
 import { buildProductionInputs, buildWarnings } from '@/lib/production/build-inputs'
 import { recomputeProductionCost } from '@/lib/production/recompute-production-cost'
 import { computeMassBalance, formatMassBalanceMessage } from '@/lib/production/mass-balance'
@@ -95,6 +96,19 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
             stockQtyAtProduction: fresh.stockQtyAtProduction,
             shortageQty: fresh.shortageQty,
           },
+        })
+
+        // فاز ۱۹ کارت ۰۲ (سند §۲-۲ ردیف ۱): ردیف دفتر مغایرت باز برای کمبود همین
+        // ورودی — هنوز داخل همین `$transaction`، پیش از خروج ماده از انبار. اگر این‌جا
+        // نبود و بعد از تراکنش می‌آمد، شکست بین این دو یعنی موجودی کم شده ولی هیچ
+        // ردیفی برای بررسی بعدی (فاز ۱۹) ثبت نشده بود — همان تلهٔ ۶-۱ بالا.
+        await openProductionShortageDiscrepancy(tx, {
+          organizationId,
+          productId: row.productId,
+          productionInputId: row.id,
+          shortageQty: fresh.shortageQty,
+          stockQtyAtProduction: fresh.stockQtyAtProduction,
+          createdById: user.id,
         })
 
         // ۳ — خروج ماده از انبار.
