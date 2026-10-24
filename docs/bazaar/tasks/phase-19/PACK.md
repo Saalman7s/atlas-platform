@@ -67,11 +67,13 @@
 | | | ب) بله، وزن سرشکن از `netAmount` به **مقدار** عوض می‌شود | بهای تمام‌شده واقعی‌تر؛ وزن سرشکن یک تصمیم تثبیت‌شدهٔ فاز ۱۷ است (تصمیم ۲ سند) و عوض‌کردنش `landedUnitCost` **همهٔ** فاکتورهای آیندهٔ دارای تخفیف قلمی را هم جابه‌جا می‌کند |
 | | | ج) بله، ولی فقط برای فاکتورهایی که قلم اشانتیون دارند | اثر محدود؛ دو قاعدهٔ سرشکن هم‌زمان در سیستم، و «چرا این فاکتور فرق دارد» سؤال همیشگی گزارش می‌شود |
 
+> **پاسخ‌های ۰۴، ۱۴۰۵/۰۸/۰۱ (BZR-M23):** **OQ-1 = ج) متحرک دائمی** (میانگین با هر ورودی به ترتیب زمان به‌روز می‌شود؛ ۰۴ آن را با آگاهی از ردِ §۴-۳ سند فاز ۱۷ برگزید) · **OQ-6 = الف) فقط عددهای دوره** (`valueStockAt`: ارزش موجودی، `closingInventoryValue`، `cogs`، اسنپ‌شات؛ `resolveCostBasis`/`currentUnitCost` دست نمی‌خورند) · **OQ-2 = الف) میانگین همان کالا** (خروجی روش OQ-1 در لحظهٔ حرکت) · **OQ-4 = ج) انتخاب در لحظه، بازگشایی دستی** (مسیر «بازگشایی» کاربر را به صفحهٔ دوره می‌فرستد، بی‌بازگشایی خودکار). OQ-3، OQ-5 و OQ-7 هنوز باز‌اند.
+
 ## Ownership table — the only place card status lives
 
 | card | owned paths (exclusive, file-level) | agent | wave | blocked on | status | commit |
 |---|---|---|---|---|---|---|
-| [01](./cards/01.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../bazaar/migrations/20261024000000_phase19_inventory_discrepancy/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱ | — | ⬜ | |
+| [01](./cards/01.md) | `packages/core/database/prisma/bazaar/schema.prisma` · `.../bazaar/migrations/20261024000000_phase19_inventory_discrepancy/**` · `apps/bazaar/prisma/schema.prisma` | `impl-build` | ۱ | — | ✅ `941303e4` | audited clean BZR-M23; added back-relations on Organization/Product/User (needed for validate); migration not deployed anywhere (card 19 owns deploy) |
 | [02](./cards/02.md) | `apps/bazaar/lib/inventory/open-discrepancy.ts` + `.test.ts` · `apps/bazaar/app/api/production-orders/[id]/confirm/route.ts` | `impl-build` | ۲ | — | ⬜ | |
 | [03](./cards/03.md) | `apps/bazaar/app/api/inventory/count/route.ts` | `impl-build` | ۲ | — | ⬜ | |
 | [04](./cards/04.md) | `apps/bazaar/lib/inventory/valuation.ts` + `.test.ts` | `impl-build` | ۲ | **OQ-1** · OQ-6 | ⬜ | |
