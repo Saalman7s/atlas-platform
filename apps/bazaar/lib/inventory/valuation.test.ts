@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { valueStockAt, type ValuationMove } from './valuation'
+import { movingAverageCostAt, valueStockAt, type ValuationMove } from './valuation'
 
 const d = (day: number) => new Date(2026, 0, day) // روزهای فرضی ۱۴۰۵ — فقط ترتیب مهم است
 
@@ -57,21 +57,95 @@ describe('valueStockAt', () => {
     expect(result.uncostedProductCount).toBe(1)
   })
 
-  it('رگرسیون bazaar_phase17_verify — «کرهٔ فلهٔ آزمایشی»: +۱۰۰@۱۰۵۰۰، −۱۰۰@۱۰۵۰۰، +۵۰@۱۱۰۰۰ (ق۵)', () => {
+  it('رگرسیون bazaar_phase17_verify — «کرهٔ فلهٔ آزمایشی»: +۱۰۰@۱۰۵۰۰، −۱۰۰@۱۰۵۰۰، +۵۰@۱۱۰۰۰ (ق۵، تصحیح کارت ۰۴b)', () => {
     const moves: ValuationMove[] = [
       { productId: 'butter', qty: 100, unitCost: 10_500, createdAt: d(1) },
-      { productId: 'butter', qty: -100, unitCost: 10_500, createdAt: d(2) }, // خروج — در میانگین شرکت نمی‌کند
+      { productId: 'butter', qty: -100, unitCost: 10_500, createdAt: d(2) }, // خروج کامل — موجودیِ وزن‌دهی را به ۰ می‌رساند
       { productId: 'butter', qty: 50, unitCost: 11_000, createdAt: d(3) },
     ]
     const result = valueStockAt(moves, d(4))
     const line = result.lines.find((l) => l.productId === 'butter')
     expect(line).toBeDefined()
     expect(line!.qty).toBe(50)
-    // روش قدیم («آخرین ورودی باقیمت»): unitCost=11,000 ⟹ value=550,000 (ق۵)
-    // روش تازه (پ۱۳، OQ-1 ج): میانگین موزون = round((100×10,500 + 50×11,000) ÷ 150)
-    //   = round(1,600,000 ÷ 150) = round(10,666.67) = 10,667 ⟹ value = 50×10,667 = 533,350
-    expect(line!.unitCost).toBe(10_667)
-    expect(line!.value).toBe(533_350)
+    // کارت ۰۴ (غلط، تجمعی): round((100×10,500+50×11,000)÷150)=round(1,600,000÷150)=10,667 ⟹ 533,350
+    // کارت ۰۴b (میانگین متحرک واقعی): +100@10,500 ⟹ runningQty=100, avg=10,500.
+    //   −100 (خروج) ⟹ runningQty=0, avg دست‌نخورده. +50@11,000: runningQty(0)<=0 ⟹
+    //   ریست — «بهای همان خرید»: avg=11,000 (نه وزنی با موجودیِ از‌بین‌رفته).
+    //   value = 50×11,000 = 550,000 — همان عددی که روش پیشاـفاز۱۹ («آخرین ورودی») می‌داد،
+    //   ولی اینجا به دلیل ریست‌شدن میانگین روی موجودی صفرشده، نه رونویسی کل کالا.
+    expect(line!.unitCost).toBe(11_000)
+    expect(line!.value).toBe(550_000)
+  })
+
+  it('مثال ردکنندهٔ کارت ۰۴b — خروج ناقص قبل از خرید بعدی: میانگین متحرک واقعی ≠ میانگین تجمعی', () => {
+    const moves: ValuationMove[] = [
+      { productId: 'G', qty: 10, unitCost: 100, createdAt: d(1) },
+      { productId: 'G', qty: -9, unitCost: null, createdAt: d(2) }, // فروش — ۱ واحد باقی می‌ماند
+      { productId: 'G', qty: 10, unitCost: 200, createdAt: d(3) },
+    ]
+    const result = valueStockAt(moves, d(4))
+    const line = result.lines.find((l) => l.productId === 'G')
+    expect(line).toBeDefined()
+    expect(line!.qty).toBe(11)
+    // میانگین متحرک واقعی: (1×100 + 10×200) ÷ 11 = 2100 ÷ 11 = 190.9… ⟹ round = 191
+    // روش تجمعی غلط کارت ۰۴: (10×100+10×200)÷20 = 150 — متفاوت، همین تفاوت کارت ۰۴ را رد می‌کند
+    expect(line!.unitCost).toBe(191)
+    expect(line!.value).toBe(11 * 191)
+  })
+
+  it('ریست پس از موجودی منفی — خروج بی‌خرید قبلی، بعد خرید باقیمت: بهای همان خرید، نه میانگین با منفی', () => {
+    const moves: ValuationMove[] = [
+      { productId: 'H', qty: -5, unitCost: null, createdAt: d(1) }, // خروج بدون هیچ ورودی قبلی — موجودیِ وزن‌دهی منفی می‌شود
+      { productId: 'H', qty: 10, unitCost: 300, createdAt: d(2) },
+    ]
+    const result = valueStockAt(moves, d(3))
+    const line = result.lines.find((l) => l.productId === 'H')
+    expect(line).toBeDefined()
+    expect(line!.qty).toBe(5)
+    expect(line!.unitCost).toBe(300)
+    expect(line!.value).toBe(1500)
+  })
+
+  it('ورودی بی‌بها بعد از میانگینِ شناخته‌شده با همان میانگین وارد می‌شود و در خرید بعدی وزن می‌گیرد', () => {
+    const moves: ValuationMove[] = [
+      { productId: 'I', qty: 10, unitCost: 100, createdAt: d(1) },
+      { productId: 'I', qty: 10, unitCost: null, createdAt: d(2) }, // مثلاً مرجوعی بی‌بها — با میانگین فعلی (۱۰۰) وارد می‌شود
+      { productId: 'I', qty: 10, unitCost: 200, createdAt: d(3) },
+    ]
+    const result = valueStockAt(moves, d(4))
+    const line = result.lines.find((l) => l.productId === 'I')
+    expect(line).toBeDefined()
+    expect(line!.qty).toBe(30)
+    // (20×100 + 10×200) ÷ 30 = 4000 ÷ 30 = 133.33… ⟹ round = 133
+    expect(line!.unitCost).toBe(133)
+    expect(line!.value).toBe(30 * 133)
+  })
+
+  it('ورودی بی‌بها پیش از هر میانگینی هیچ‌وقت در وزن‌دهی شرکت نمی‌کند — اولین خریدِ باقیمت میانگین را از همان خرید شروع می‌کند', () => {
+    const moves: ValuationMove[] = [
+      { productId: 'J', qty: 5, unitCost: null, createdAt: d(1) },
+      { productId: 'J', qty: 10, unitCost: 200, createdAt: d(2) },
+    ]
+    const result = valueStockAt(moves, d(3))
+    const line = result.lines.find((l) => l.productId === 'J')
+    expect(line).toBeDefined()
+    expect(line!.qty).toBe(15)
+    expect(line!.unitCost).toBe(200)
+    expect(line!.value).toBe(3000)
+  })
+
+  it('ترتیب ورودی آرایه روی نتیجه اثر ندارد — همان حرکت‌های مثال ردکننده، به‌هم‌ریخته', () => {
+    const shuffled: ValuationMove[] = [
+      { productId: 'G', qty: 10, unitCost: 200, createdAt: d(3) },
+      { productId: 'G', qty: 10, unitCost: 100, createdAt: d(1) },
+      { productId: 'G', qty: -9, unitCost: null, createdAt: d(2) },
+    ]
+    const result = valueStockAt(shuffled, d(4))
+    const line = result.lines.find((l) => l.productId === 'G')
+    expect(line).toBeDefined()
+    expect(line!.qty).toBe(11)
+    expect(line!.unitCost).toBe(191)
+    expect(line!.value).toBe(11 * 191)
   })
 
   it('کالای فقط-ADJUSTMENT (بدون هیچ ورودی باقیمت) ⟹ unitCost null و uncostedProductCount=1 و ارزشش ۰', () => {
@@ -148,5 +222,18 @@ describe('valueStockAt', () => {
     expect(result.uncostedProductCount).toBe(1) // B
     expect(result.negativeQtyProductCount).toBe(1) // C
     expect(result.lines.find((l) => l.productId === 'E')).toBeUndefined()
+  })
+})
+
+describe('movingAverageCostAt', () => {
+  it('کالای فروخته‌شده تا صفر هنوز بهای شناخته‌شده دارد — حتی وقتی valueStockAt برایش ردیفی نمی‌سازد (افزودهٔ مدیر، کارت ۰۴b)', () => {
+    const moves: ValuationMove[] = [
+      { productId: 'K', qty: 10, unitCost: 100, createdAt: d(1) },
+      { productId: 'K', qty: -10, unitCost: null, createdAt: d(2) },
+    ]
+    expect(movingAverageCostAt(moves, d(3))).toBe(100)
+
+    const stockValuation = valueStockAt(moves, d(3))
+    expect(stockValuation.lines.find((l) => l.productId === 'K')).toBeUndefined()
   })
 })
