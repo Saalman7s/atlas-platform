@@ -36,7 +36,17 @@ export function useNoBarcodeProductSearch(query: string) {
 
 export interface CreateInvoicePayload {
   status: Extract<InvoiceStatus, 'DRAFT' | 'CONFIRMED'>
-  items: Array<{ productId: string; qty: number; barcodeScanned: string | null }>
+  items: Array<{
+    productId: string
+    qty: number
+    barcodeScanned: string | null
+    /**
+     * فاز ۱۹ پ۳ (OQ-5 = ب): قلم اشانتیونِ مشتری. تنها فیلد قیمتی‌ای که کلاینت می‌فرستد
+     * و خودش قیمت نیست — قیمت صفر را سرور می‌سازد. فقط مدیر مجاز است؛ در غیر این صورت
+     * مسیر `/api/invoices` با ۴۰۳ رد می‌کند (کارت ۱۷).
+     */
+    isFreebie?: boolean
+  }>
   /** تخفیف دستی اپراتور روی کل فاکتور، تومان — فقط مدیر می‌تواند بفرستد */
   discount?: number
   exhibitionId?: string | null
