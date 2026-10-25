@@ -4,8 +4,22 @@
 // نوعی که resolve-discrepancy.ts تعریف کرده) و نگاشت خطاهای نام‌دار به کد HTTP است.
 //
 // ⚠️ فقط POST — کارت ۰۵ مالک خواندن (GET فهرست/جزئیات) است، این مسیر write-only می‌ماند.
-// ⚠️ مسیر دورهٔ بسته: فقط رد با ۴۰۹ (پ۹ گزینهٔ «رد»، نه گزینهٔ منتخب ۰۴ «انتخاب در لحظه» —
-// آن کار کارت ۱۳ است و همین فایل را دوباره صاحب می‌شود، OQ-4 = ج، PACK.md).
+//
+// 🔴 کارت ۱۳ (OQ-4 = ج، PACK.md): «الان» ممکن است داخل یک دورهٔ CLOSED بیفتد (مثلاً
+// بستن زودتر از پایان فصل — شکاف ق۱۲ پک). پیش از صدازدن `resolveDiscrepancy`، این
+// فایل با یک خوانش سبک (بدون تراکنش، همان الگوی GET پیش‌نمایش بازگشایی در
+// app/api/periods/[id]/reopen/route.ts) دوره‌های سازمان را می‌خواند و با تابع خالص
+// `decideResolutionPeriod` (lib/inventory/resolution-period.ts) تعیین می‌کند کدام
+// یک از پنج outcome برقرار است — انتخاب کاربر (`periodChoice` در بدنهٔ درخواست)
+// هرگز پیش‌فرض نمی‌گیرد. «بازگشایی» این فایل را به هیچ API بازگشایی وصل نمی‌کند؛ فقط
+// یک پاسخ ساختاریافته برمی‌گرداند تا UI (کارت ۱۵) کاربر را به صفحهٔ دوره بفرستد —
+// صفر نوشتن روی AccountingPeriod، صفر صدازدن reopenPeriod (OQ-4 = ج دقیقاً همین را
+// می‌خواهد). تنها `resolveDiscrepancy` خودِ assertPeriodOpen را روی `now` واقعی
+// می‌گیرد (کارت ۰۷/۱۱w، بدون تغییر در این کارت — resolve-discrepancy.ts الان همزمان
+// کارت ۱۲ را سیم‌کشی می‌کند)؛ وقتی outcome «دورهٔ جاری»ای غیر از دورهٔ طبیعی خودِ «الان»
+// برمی‌گرداند (targetPeriod ≠ null)، آن اثر هنوز نمی‌تواند از این فایل به تنهایی کامل
+// شود — پایین (قبل از فراخوانی resolveDiscrepancy) با یک ۴۰۹ نام‌دار گزارش می‌شود، نه
+// با نوشتنی که ادعایی بیش از واقعیتش دارد. جزئیات در گزارش کارت ۱۳.
 //
 // 🔴 کارت ۱۱w: چهار هندلر موج ۴ (resolve-wastage/recipe-fix/supplier-freebie/
 // unrecorded-purchase.ts) خطاهای نام‌دار خودشان را پرتاب می‌کنند که پیش از این‌جا
@@ -25,6 +39,12 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { ClosedPeriodError, closedPeriodMessage } from '@/lib/periods/closed-period-guard'
+import {
+  crossPeriodNoteSuffix,
+  decideResolutionPeriod,
+  type ResolutionPeriodChoice,
+  type ResolutionPeriodInfo,
+} from '@/lib/inventory/resolution-period'
 import {
   DiscrepancyAlreadyResolvedError,
   DiscrepancyNotFoundError,
@@ -54,7 +74,15 @@ import {
 
 // پ۲/سند کارت: «توضیح اصلاح اجباری است» — همان پیام adjustmentSubmitSchema در
 // app/api/inventory/count/route.ts، برای هر پنج نوع بی‌استثنا.
-const noteSchema = z.object({ note: z.string().trim().min(1, 'توضیح اصلاح اجباری است') })
+//
+// کارت ۱۳/OQ-4 = ج: `periodChoice` اختیاری در بدنه — فقط وقتی «الان» داخل یک دورهٔ
+// CLOSED بیفتد لازم می‌شود (پایین‌تر، پیش از فراخوانی resolveDiscrepancy)؛ نبودش در
+// حالت عادی (دورهٔ باز) خطا نیست. هر پنج نوع نتیجه از همین noteSchema extend می‌کنند،
+// پس این فیلد بدون تکرار روی همهٔ آن‌ها هم اثر می‌کند.
+const noteSchema = z.object({
+  note: z.string().trim().min(1, 'توضیح اصلاح اجباری است'),
+  periodChoice: z.enum(['CURRENT_PERIOD', 'REOPEN']).nullish(),
+})
 
 // پ۱۱ (ضایعات): چیزی در payload لازم نیست — مقدار/کالا از خودِ ردیف، بها از میانگین
 // موزون (کارت ۰۸). payload عمداً `{}` است، نه حذف‌شده، تا شکل بدنهٔ درخواست یکدست بماند.
@@ -190,11 +218,88 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
   const data = parsed.data
 
+  // کارت ۱۳/OQ-4 = ج: خوانش سبک، بدون تراکنش — همان الگوی GET پیش‌نمایش بازگشایی
+  // (app/api/periods/[id]/reopen/route.ts). «الان» یک‌بار این‌جا گرفته می‌شود؛ خودِ
+  // resolveDiscrepancy دوباره «الان» واقعی خودش را برای assertPeriodOpen می‌گیرد
+  // (کامنت سر فایل) — این دو مقدار فقط در پنجرهٔ کوتاه بین این خوانش و شروع تراکنش
+  // می‌توانند فرق کنند، همان پنجره‌ای که مسیر بازگشایی هم با همین الگو می‌پذیرد.
+  const periods = await db.accountingPeriod.findMany({
+    where: { organizationId },
+    select: { id: true, status: true, jalaliYear: true, quarter: true, startDate: true, endDate: true },
+  })
+  const periodOutcome = decideResolutionPeriod(new Date(), periods, data.periodChoice as ResolutionPeriodChoice | null | undefined)
+
+  const periodSummary = (p: ResolutionPeriodInfo) => ({ id: p.id, jalaliYear: p.jalaliYear, quarter: p.quarter })
+
+  if (periodOutcome.kind === 'choice-required') {
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'این مغایرت در یک دورهٔ بسته ثبت می‌شود؛ باید بین «دورهٔ جاری» یا «بازگشایی همان دوره» انتخاب کنید',
+        periodChoice: { action: 'CHOICE_REQUIRED', naturalPeriod: periodSummary(periodOutcome.naturalPeriod) },
+      },
+      { status: 422 },
+    )
+  }
+
+  if (periodOutcome.kind === 'reopen-required') {
+    return NextResponse.json(
+      {
+        success: false,
+        error: `${closedPeriodMessage(periodOutcome.naturalPeriod.jalaliYear, periodOutcome.naturalPeriod.quarter, 'نتیجه')} — برای ادامه با همین انتخاب، آن دوره را بازگشایی کنید`,
+        periodChoice: { action: 'REOPEN_REQUIRED', naturalPeriod: periodSummary(periodOutcome.naturalPeriod) },
+      },
+      { status: 409 },
+    )
+  }
+
+  if (periodOutcome.kind === 'no-open-period') {
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'دورهٔ باز دیگری برای ثبت در «دورهٔ جاری» وجود ندارد؛ یا دورهٔ بسته را بازگشایی کنید یا یک دورهٔ تازه بسازید',
+        periodChoice: { action: 'NO_OPEN_PERIOD', naturalPeriod: periodSummary(periodOutcome.naturalPeriod) },
+      },
+      { status: 409 },
+    )
+  }
+
+  // periodOutcome.kind === 'current-period' از این‌جا به بعد. targetPeriod فقط وقتی
+  // ناخالی است که دورهٔ طبیعی CLOSED بود و کاربر «دورهٔ جاری» را انتخاب کرد — همان
+  // سناریویی که پایین با ۴۰۹ متوقف می‌شود، پس note هرگز با پیشوند متقاطع این‌جا واقعاً
+  // ساخته نمی‌شود؛ وقتی resolve-discrepancy.ts آن effectiveAt را پذیرفت (گزارش کارت
+  // ۱۳)، همین شاخه با crossPeriodNoteSuffix به‌جای این ۴۰۹ جایگزین می‌شود.
+  const note = data.note
+  if (periodOutcome.targetPeriod) {
+    // 🔴 گزارش کارت ۱۳: این‌جا effectiveAt محاسبه‌شده با «الان» واقعی فرق دارد، ولی
+    // resolveDiscrepancy (کارت ۰۷/۱۱w، هم‌زمان کارت ۱۲) خودش «الان» واقعی را به
+    // assertPeriodOpen می‌دهد، نه effectiveAt این‌جا — resolve-discrepancy.ts کارت ۱۳
+    // نیست (کارت ۱۲ هم‌زمان رویش کار می‌کند)، پس افزودن یک effectiveAt اختیاری به
+    // ResolveDiscrepancyInput اینجا انجام نمی‌شود. به‌جای نوشتنی که ادعایی بیش از
+    // واقعیتش دارد (StockMove همچنان روی «الان» واقعیِ بستهٔ این لحظه می‌نشست)، همین‌جا
+    // با یک ۴۰۹ نام‌دار متوقف می‌شویم؛ پیام هم خود تغییر لازم را می‌گوید (شرح کامل در
+    // گزارش کارت ۱۳ به مدیر).
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          'ثبت در «دورهٔ جاری» برای این مغایرت هنوز کامل نشده — resolveDiscrepancy باید effectiveAt را به‌جای «الان» بپذیرد؛ برای ادامهٔ همین حالا آن دورهٔ بسته را بازگشایی کنید',
+        periodChoice: {
+          action: 'CURRENT_PERIOD_NOT_YET_WIRED',
+          naturalPeriod: periodSummary(periodOutcome.naturalPeriod),
+          targetPeriod: periodSummary(periodOutcome.targetPeriod),
+          wouldRecordNote: crossPeriodNoteSuffix(periodOutcome.naturalPeriod, periodOutcome.targetPeriod),
+        },
+      },
+      { status: 409 },
+    )
+  }
+
   // یک object literal واحد با kind/payload عمومی اینجا TS را از تناظر discriminated
   // union کور می‌کند (kind به union عضوها widen می‌شود، ولی payload هنوز union
   // مرتبط‌شونده با آن نیست) — switch روی data.kind این تناظر را دست‌نخورده نگه می‌دارد،
   // بدون هیچ type assertion.
-  const base = { discrepancyId: id, organizationId, actorId: user.id, note: data.note }
+  const base = { discrepancyId: id, organizationId, actorId: user.id, note }
   let input: ResolveDiscrepancyInput
   switch (data.kind) {
     case 'WASTAGE':
