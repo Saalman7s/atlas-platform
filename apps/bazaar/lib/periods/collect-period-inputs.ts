@@ -82,6 +82,10 @@ export type PreflightFindingCode =
   | 'NO_ACTIVE_STAKEHOLDERS'
   | 'INVALID_PROFIT_SHARES'
   | 'DEPRECIATION_MONTHS_MISSING'
+  // فاز ۱۹ کارت ۱۴ (پ۸ الف، ق۹ پک): ≥۱ `InventoryDiscrepancy` با status=OPEN که
+  // `createdAt <= range.endDate` — `'blocker'` همیشه، هیچ‌وقت ackable (ق۹: این کد
+  // عمداً در هیچ enum/زودِ تاییدیه‌ای وارد نمی‌شود).
+  | 'OPEN_INVENTORY_DISCREPANCY'
 
 /**
  * فاز ۲۱ کارت ۲۴ (ق۷ پک، 🔴 superseded by ۰۴'s answer to س۳ 1405/07/28): `'blocker'`
@@ -455,8 +459,15 @@ export async function runPeriodPreflight(
   const { endDate, startDate } = range
   const findings: PreflightFinding[] = []
 
-  const [draftInvoices, draftProductions, precedingResolution, productCostLeaks, periodEndSnapshot, depreciation] =
-    await Promise.all([
+  const [
+    draftInvoices,
+    draftProductions,
+    precedingResolution,
+    productCostLeaks,
+    periodEndSnapshot,
+    depreciation,
+    openDiscrepancies,
+  ] = await Promise.all([
       // ق۳: تاریخ سند (invoiceDate)، نه confirmedAt — پیش‌نویس اصلاً تأیید نشده.
       // `<= endDate`، نه «داخل دوره».
       tx.purchaseInvoice.findMany({
@@ -489,6 +500,14 @@ export async function runPeriodPreflight(
         select: { id: true },
       }),
       resolveDepreciationForRange(tx, organizationId, range),
+      // پ۸ الف (ق۹ پک): تاریخ **کشف** مغایرت (createdAt)، نه تاریخ سندِ منبع — همان
+      // مرز «`<= endDate`، نه داخل دوره» که بالای فایل برای DRAFT_* نوشته شده: مغایرتی
+      // که در سه‌ماههٔ دوم کشف و هنوز باز است باید بستن سه‌ماههٔ سوم را هم بلاک کند.
+      tx.inventoryDiscrepancy.findMany({
+        where: { organizationId, status: 'OPEN', createdAt: { lte: endDate } },
+        select: { product: { select: { name: true } } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      }),
     ])
 
   for (const inv of draftInvoices) {
@@ -522,6 +541,22 @@ export async function runPeriodPreflight(
       code: 'PRODUCT_COST_LEAK',
       severity: 'blocker',
       message: `سند هزینهٔ «${doc.title}» (${toJalali(doc.occurredAt)}) از نوع هزینهٔ محصول هیچ سرشکنی ندارد و در هیچ سمت صورت سود شمرده نمی‌شود — پیش از بستن اصلاح کنید`,
+    })
+  }
+
+  // پ۸ الف — یک یافتهٔ تجمیعی، نه یکی به‌ازای هر ردیف: پیام همیشه مقصر را نام می‌برد
+  // («همیشه سند/دوره/ذی‌نفع مقصر را نام می‌برد، هرگز فقط یک شمارش» — بالای فایل)، ولی
+  // ده‌ها مغایرت باز نباید ده‌ها خط جدا در preflight بسازد. فهرست حداکثر ۵ نام، بقیه
+  // با شمارش (الگوی lib/migrate-sku-to-category-prefix.ts:100).
+  if (openDiscrepancies.length > 0) {
+    const shown = openDiscrepancies.slice(0, 5)
+    const rest = openDiscrepancies.length - shown.length
+    const names = shown.map((d) => `«${d.product.name}»`).join('، ')
+    const namesText = rest > 0 ? `${names} و ${fa(rest)} مورد دیگر` : names
+    findings.push({
+      code: 'OPEN_INVENTORY_DISCREPANCY',
+      severity: 'blocker',
+      message: `${fa(openDiscrepancies.length)} مغایرت انبار باز برای کالای ${namesText} ثبت شده — پیش از بستن دوره باید در «دفتر مغایرت» بررسی و رفع شود`,
     })
   }
 
