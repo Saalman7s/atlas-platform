@@ -90,6 +90,8 @@ function PaymentDialogInner({ invoice, open, onClose }: Props & { invoice: Invoi
 
   const customerAmount = invoice.customerAmount
   const hasSponsor = invoice.sponsorAmount > 0
+  // ۰۴ ۱۴۰۵/۰۸/۰۳ (کارت ۱۸c بند ۳-ب): فقط شمارش — هیچ مبلغی این‌جا تغییر نمی‌کند
+  const freebieCount = invoice.items.filter((i) => i.isFreebie).length
 
   // گرد کردن فقط روی نقدی. مبلغ خود فاکتور دست‌نخورده می‌ماند.
   const roundedCash = roundCash(customerAmount, settings.cashRoundingStep)
@@ -135,6 +137,12 @@ function PaymentDialogInner({ invoice, open, onClose }: Props & { invoice: Invoi
           <AlertDialogTitle>دریافت پرداخت — فاکتور #{invoice.number}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-1 text-sm">
+              {freebieCount > 0 && (
+                <div className="flex justify-between text-muted-foreground" data-testid="payment-dialog-freebie-count">
+                  <span>اشانتیون</span>
+                  <span className="font-mono">{freebieCount.toLocaleString('fa-IR')} قلم</span>
+                </div>
+              )}
               {hasSponsor && (
                 <>
                   <div className="flex justify-between text-muted-foreground">

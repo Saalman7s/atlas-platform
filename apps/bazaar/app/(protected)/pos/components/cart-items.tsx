@@ -144,10 +144,25 @@ export function CartItems({
 
             <div className="flex items-center gap-3 shrink-0">
               {/* مبلغ قلم اشانتیون صفر است، نه قیمت کالا — همان عددی که فاکتور و فیش
-                  نشان می‌دهند (کارت ۱۷ چهار فیلد قیمتی را سمت سرور صفر می‌کند). */}
-              <span className="text-xs font-normal text-secondary-foreground whitespace-nowrap">
-                {item.qty}&nbsp;×&nbsp;{formatToman(effectiveUnitPrice(item))}
-              </span>
+                  نشان می‌دهند (کارت ۱۷ چهار فیلد قیمتی را سمت سرور صفر می‌کند).
+                  ⚠️ کارت ۱۸c بند ۲: تا رسیدن قیمت از سرور صفرِ نمایشی هرگز نشان داده
+                  نمی‌شود — صفر این‌جا یعنی «رایگان»، نه «قیمت هنوز نیامده». */}
+              {item.priceLoading ? (
+                <span
+                  className="text-xs font-normal text-secondary-foreground whitespace-nowrap flex items-center gap-1.5"
+                  data-testid={`pos-cart-price-loading-${item.productId}`}
+                >
+                  <span
+                    aria-hidden
+                    className="size-3 rounded-full border-2 border-muted-foreground/30 border-t-primary animate-spin"
+                  />
+                  در حال دریافت قیمت...
+                </span>
+              ) : (
+                <span className="text-xs font-normal text-secondary-foreground whitespace-nowrap">
+                  {item.qty}&nbsp;×&nbsp;{formatToman(effectiveUnitPrice(item))}
+                </span>
+              )}
 
               {/* Metronic این‌جا یک Select با تعدادهای ۱ تا ۴ دارد؛ سر صندوق تعداد کران
                   بالا ندارد (بارکد PACK هم می‌تواند ۷۲ عدد اضافه کند)، پس <Input type="number"> */}
@@ -168,6 +183,7 @@ export function CartItems({
                   aria-pressed={item.isFreebie}
                   aria-label={item.isFreebie ? `برداشتن اشانتیون ${item.productName}` : `اشانتیون کردن ${item.productName}`}
                   title={item.isFreebie ? 'برداشتن علامت اشانتیون' : 'اشانتیون (مبلغ ۰)'}
+                  disabled={item.priceLoading}
                   onClick={() => onToggleFreebie(item.productId)}
                 >
                   <KeenIcon icon="gift" className="size-3.5" />

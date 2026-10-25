@@ -21,6 +21,23 @@ export interface CartItem {
    * کنترل دسترسی نیست، فقط دعوت‌نکردن اپراتور به کاری که رد می‌شود.
    */
   isFreebie: boolean
+  /**
+   * فاز ۱۹ پ۳ کارت ۱۸c بند ۲: true وقتی قیمتِ همین قلم از سرور در راه است.
+   *
+   * فقط یک حالت این را روشن می‌کند: برداشتن علامت اشانتیون از قلمِ «ادامه‌دادهٔ» یک
+   * پیش‌فاکتورِ اشانتیونی — سرور وقت ثبت آن پیش‌فاکتور چهار فیلد قیمتی را صفر کرده بود
+   * (`resolveFreebieLine`)، پس `unitPrice` همین قلم هم ۰ است و سبد قیمت کاتالوگ واقعی
+   * را نمی‌شناسد. تا پاسخ `/api/pos/product-price` برسد، UI باید «در حال دریافت قیمت…»
+   * نشان دهد — هرگز خودِ صفر را — و ثبت فاکتور صبر کند.
+   */
+  priceLoading?: boolean
+}
+
+/** پاسخ `GET /api/pos/product-price?productId=` — کارت ۱۸c بند ۲ */
+export interface ProductPriceResult {
+  productId: string
+  unitPrice: number
+  discountPercent: number
 }
 
 export interface ProductLookupResult {

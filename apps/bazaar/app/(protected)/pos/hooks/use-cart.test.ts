@@ -9,9 +9,12 @@
 import { describe, expect, it } from 'vitest'
 import { computeCartTotals } from '@/lib/pricing/compute-cart-totals'
 import {
+  applyFetchedPrice,
+  cartSubmitBlockReason,
   cartTotal,
   cartTotalsLines,
   effectiveUnitPrice,
+  needsServerPrice,
   toggleCartItemFreebie,
   upsertCartItem,
 } from './use-cart'
@@ -152,5 +155,83 @@ describe('قلم اشانتیون در سبد فروش', () => {
     expect(totals.total).toBe(0)
     expect(totals.payable).toBe(0)
     expect(totals.planEligibleBase).toBe(0)
+  })
+})
+
+// فاز ۱۹ پ۳ کارت ۱۸c — ۰۴ ۱۴۰۵/۰۸/۰۳: پاسخ به سه پرسش بازماندهٔ کارت ۱۸.
+describe('کارت ۱۸c بند ۱ — ثبت فاکتور دست اپراتور وقتی سبد اشانتیون دارد', () => {
+  it('سبد خالی، هر کسی باشد، قابل ثبت نیست', () => {
+    expect(cartSubmitBlockReason([], true)).toBe('EMPTY')
+    expect(cartSubmitBlockReason([], false)).toBe('EMPTY')
+  })
+
+  it('اپراتور با قلم اشانتیون مسدود می‌شود، مدیر با همان سبد نه', () => {
+    const cart = [line('الف', 1, { isFreebie: true })]
+    expect(cartSubmitBlockReason(cart, false)).toBe('FREEBIE_OPERATOR')
+    expect(cartSubmitBlockReason(cart, true)).toBeNull()
+  })
+
+  it('سبدِ بدون قلم اشانتیون برای اپراتور هم قابل ثبت است', () => {
+    expect(cartSubmitBlockReason([line('الف', 1)], false)).toBeNull()
+  })
+
+  it('قیمتِ در راه، حتی برای مدیر، ثبت را مسدود می‌کند — پیش از اشانتیون بررسی می‌شود', () => {
+    const cart = [line('الف', 1, { isFreebie: true, priceLoading: true })]
+    expect(cartSubmitBlockReason(cart, true)).toBe('PRICE_LOADING')
+    expect(cartSubmitBlockReason(cart, false)).toBe('PRICE_LOADING')
+  })
+})
+
+// ۰۴ ۱۴۰۵/۰۸/۰۳ (کارت ۱۸c بند ۲): «قیمت از سرور گرفته شود» — برداشتن اشانتیون از قلمِ
+// «ادامه‌دادهٔ» یک پیش‌فاکتورِ اشانتیونی (unitPrice=۰ از `resolveFreebieLine`).
+describe('کارت ۱۸c بند ۲ — قیمتِ قلمِ بازیابی‌شده بعد از برداشتن اشانتیون', () => {
+  it('قلمِ اشانتیونِ بازیابی‌شده (unitPrice=۰) بعد از برداشتن علامت، نیاز به قیمت سرور دارد', () => {
+    // دقیقاً حالتِ loadItems در page.tsx: resolveFreebieLine چهار فیلد قیمتی را صفر کرده بود
+    const resumed = line('الف', 2, { unitPrice: 0, isFreebie: true })
+    expect(needsServerPrice({ unitPrice: resumed.unitPrice, isFreebie: false })).toBe(true)
+  })
+
+  it('قلم اشانتیونِ عادی (هنوز اشانتیون) نیازی به قیمت سرور ندارد', () => {
+    expect(needsServerPrice({ unitPrice: 0, isFreebie: true })).toBe(false)
+  })
+
+  it('قلمِ غیراشانتیون با قیمت کاتالوگ شناخته‌شده نیازی به قیمت سرور ندارد', () => {
+    expect(needsServerPrice({ unitPrice: 90_000, isFreebie: false })).toBe(false)
+  })
+
+  it('برداشتن علامت اشانتیون از قلم بی‌قیمت، priceLoading را روشن می‌کند', () => {
+    const cart = [line('الف', 2, { unitPrice: 0, isFreebie: true })]
+    const toggled = toggleCartItemFreebie(cart, 'الف')
+    expect(toggled[0].isFreebie).toBe(false)
+    expect(toggled[0].priceLoading).toBe(true)
+    // تا رسیدن قیمت، مبلغ مؤثر هنوز صفر است — UI این را نشان نمی‌دهد (بند ۲: never ۰)
+    expect(effectiveUnitPrice(toggled[0])).toBe(0)
+  })
+
+  it('برداشتن علامت اشانتیون از قلمی با قیمت کاتالوگ شناخته‌شده، priceLoading نمی‌خواهد', () => {
+    const cart = [line('الف', 2, { unitPrice: 90_000, isFreebie: true })]
+    const toggled = toggleCartItemFreebie(cart, 'الف')
+    expect(toggled[0].priceLoading).toBeFalsy()
+    expect(effectiveUnitPrice(toggled[0])).toBe(90_000)
+  })
+
+  it('اشانتیون‌کردن دوباره، priceLoading را خاموش می‌کند', () => {
+    const loading = [{ ...line('الف', 1, { isFreebie: false }), priceLoading: true }]
+    const toggled = toggleCartItemFreebie(loading, 'الف')
+    expect(toggled[0].isFreebie).toBe(true)
+    expect(toggled[0].priceLoading).toBe(false)
+  })
+
+  it('applyFetchedPrice قیمت و درصد تخفیفِ رسیده را می‌نشاند و priceLoading را خاموش می‌کند', () => {
+    const cart = [{ ...line('الف', 2, { unitPrice: 0, isFreebie: false }), priceLoading: true }]
+    const updated = applyFetchedPrice(cart, 'الف', { unitPrice: 75_000, discountPercent: 10 })
+    expect(updated[0].unitPrice).toBe(75_000)
+    expect(updated[0].discountPercent).toBe(10)
+    expect(updated[0].priceLoading).toBe(false)
+  })
+
+  it('applyFetchedPrice روی قلمِ حذف‌شده بی‌اثر است', () => {
+    const cart = [line('ب', 1)]
+    expect(applyFetchedPrice(cart, 'الف', { unitPrice: 1, discountPercent: 0 })).toEqual(cart)
   })
 })
