@@ -47,6 +47,7 @@ export async function GET(req: NextRequest) {
             discountAmount: true,
             supplierId: true,
             purchaseUnitCost: true,
+            isFreebie: true,
             product: { select: { categoryId: true, category: { select: { name: true } } } },
           },
         },
@@ -80,6 +81,13 @@ export async function GET(req: NextRequest) {
   const allReturnItems: ReportLineItem[] = salesReturns.flatMap((r) => r.items)
   const grossProfit = computeGrossProfit(allInvoiceItems, allReturnItems)
 
+  // اشانتیون‌ها: تعداد کل قطعات و تعداد سطرهای اشانتیون (بیرون از درآمد — OQ-5 ب)
+  const freebieItems = allInvoiceItems.filter((item) => item.isFreebie)
+  const freebies = {
+    qty: freebieItems.reduce((sum, item) => sum + item.qty, 0),
+    lineCount: freebieItems.length,
+  }
+
   // بند ۲: نمودار روند فروش روزانه (بر مبنای تاریخ تأیید فاکتور، روز تقویمی تهران)
   const dailyTrendMap = new Map<string, number>()
   for (const inv of invoices) {
@@ -92,15 +100,19 @@ export async function GET(req: NextRequest) {
     .sort((a, b) => a.date.localeCompare(b.date))
 
   // بند ۳: پرفروش‌ترین کالاها — Top 10 بر مبنای جمع مبلغ
-  const productMap = new Map<string, { productId: string; productName: string; qty: number; totalAmount: number }>()
+  const productMap = new Map<
+    string,
+    { productId: string; productName: string; qty: number; totalAmount: number; freebieQty: number }
+  >()
   for (const item of allInvoiceItems) {
     let row = productMap.get(item.productId)
     if (!row) {
-      row = { productId: item.productId, productName: item.productName, qty: 0, totalAmount: 0 }
+      row = { productId: item.productId, productName: item.productName, qty: 0, totalAmount: 0, freebieQty: 0 }
       productMap.set(item.productId, row)
     }
     row.qty += item.qty
     row.totalAmount += item.lineTotal
+    if (item.isFreebie) row.freebieQty += item.qty
   }
   const topProducts = Array.from(productMap.values())
     .sort((a, b) => b.totalAmount - a.totalAmount)
@@ -212,7 +224,7 @@ export async function GET(req: NextRequest) {
     success: true,
     data: {
       range: { from: fromParam, to: toParam },
-      kpi: { totalSales, grossProfit, invoiceCount, avgInvoiceAmount },
+      kpi: { totalSales, grossProfit, invoiceCount, avgInvoiceAmount, freebies },
       dailyTrend,
       topProducts,
       categoryBreakdown,

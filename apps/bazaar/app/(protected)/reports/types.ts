@@ -5,6 +5,7 @@ export interface ReportKpi {
   grossProfit: number
   invoiceCount: number
   avgInvoiceAmount: number
+  freebies: { qty: number; lineCount: number }
 }
 
 export interface DailyTrendPoint {
@@ -17,6 +18,7 @@ export interface TopProductRow {
   productName: string
   qty: number
   totalAmount: number
+  freebieQty: number
 }
 
 export interface CategoryBreakdownRow {
