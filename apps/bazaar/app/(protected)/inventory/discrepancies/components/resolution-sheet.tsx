@@ -582,9 +582,26 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
             {kind === 'SUPPLIER_FREEBIE' && (
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">
-                    تأمین‌کننده (اختیاری — فقط برای محدود کردن فهرست فاکتورها)
-                  </Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <Label className="text-xs text-muted-foreground">
+                      تأمین‌کننده (اختیاری — فقط برای محدود کردن فهرست فاکتورها)
+                    </Label>
+                    {/* Radix Select مقدار «» را به‌عنوان یک آیتم نمی‌پذیرد، پس برگشت به
+                        «همه تأمین‌کنندگان» یک دکمهٔ صریح لازم دارد — وگرنه انتخاب اشتباه
+                        یک تأمین‌کننده، فهرست فاکتورها را بی‌راه‌برگشت خالی می‌کند. */}
+                    {freebieSupplierId && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setFreebieSupplierId('')
+                          setFreebieInvoiceId('')
+                        }}
+                      >
+                        حذف فیلتر
+                      </Button>
+                    )}
+                  </div>
                   <Select
                     value={freebieSupplierId}
                     onValueChange={(v) => {
