@@ -1,4 +1,5 @@
 import { toJalaliDateTime } from '@atlas/persian-date'
+import { Badge, KeenIcon } from '@atlas/ui'
 import { DEFAULT_RECEIPT_FOOTER, storeTitle, type StoreSettings } from '@/lib/store-settings'
 import { formatToman } from '../../../products/lib/format'
 import type { ReceiptInvoice, ReceiptPaymentMethod } from './use-receipt-invoice'
@@ -71,12 +72,34 @@ export function ReceiptContent({ invoice, settings, columnWidthMm }: Props) {
       <div className="border-b border-dashed border-black py-2 space-y-2">
         {invoice.items.map((item) => (
           <div key={item.id}>
-            <div>{item.productName}</div>
-            <div className="flex justify-between font-mono">
-              <span>{item.qty} × {formatToman(item.unitPrice)}</span>
-              <span>{formatToman(item.lineTotal)}</span>
+            {/* نام کالا + برچسب اشانتیون (روی صفحه: نشان آیکون‌دار؛ در چاپ: متن ساده) */}
+            <div className="flex flex-wrap items-center gap-1">
+              <span>{item.productName}</span>
+              {item.isFreebie && (
+                <>
+                  {/* روی صفحه (نمایش جزئیات فاکتور): Badge با آیکون هدیه */}
+                  <Badge size="sm" variant="info" appearance="light" className="print:hidden shrink-0">
+                    <KeenIcon icon="gift" className="size-3" />
+                    اشانتیون
+                  </Badge>
+                  {/* در چاپ حرارتی: متن ساده کنار نام کالا */}
+                  <span className="hidden print:inline">(اشانتیون)</span>
+                </>
+              )}
             </div>
-            {item.discountAmount > 0 && (
+            {/* مقدار و مبلغ — اشانتیون: به‌جای «qty × 0 تومان» یک خط ساده */}
+            {item.isFreebie ? (
+              <div className="flex justify-between font-mono">
+                <span>{item.qty}</span>
+                <span>—</span>
+              </div>
+            ) : (
+              <div className="flex justify-between font-mono">
+                <span>{item.qty} × {formatToman(item.unitPrice)}</span>
+                <span>{formatToman(item.lineTotal)}</span>
+              </div>
+            )}
+            {!item.isFreebie && item.discountAmount > 0 && (
               <div className="flex justify-between">
                 <span>{item.discountLabel ?? 'تخفیف'}</span>
                 <span className="font-mono">−{formatToman(item.discountAmount)}</span>

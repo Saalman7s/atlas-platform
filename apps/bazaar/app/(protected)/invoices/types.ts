@@ -14,6 +14,8 @@ export interface InvoiceListItem {
   productName: string
   qty: number
   lineTotal: number
+  /** فاز ۱۹: قلم اشانتیون مشتری — API فهرست با `items: true` این فیلد را برمی‌گرداند */
+  isFreebie: boolean
 }
 
 export interface InvoiceListRow {

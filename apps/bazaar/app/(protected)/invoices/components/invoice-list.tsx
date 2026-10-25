@@ -126,13 +126,25 @@ export function InvoiceList() {
       id: 'items',
       size: 150,
       header: ({ column }) => <DataGridColumnHeader column={column} title="اقلام" />,
-      cell: ({ row }) => (
-        <span className="text-xs text-muted-foreground">
-          {row.original.items.length} قلم
-          {row.original.items[0] ? ` · ${row.original.items[0].productName}` : ''}
-          {row.original.items.length > 1 ? ' …' : ''}
-        </span>
-      ),
+      cell: ({ row }) => {
+        const freebieCount = row.original.items.filter((i) => i.isFreebie).length
+        return (
+          <span className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
+            <span>
+              {row.original.items.length} قلم
+              {row.original.items[0] ? ` · ${row.original.items[0].productName}` : ''}
+              {row.original.items.length > 1 ? ' …' : ''}
+            </span>
+            {/* فاز ۱۹: شمارهٔ اقلام اشانتیون — فقط وقتی وجود دارد */}
+            {freebieCount > 0 && (
+              <Badge size="sm" variant="info" appearance="light">
+                <KeenIcon icon="gift" className="size-3" />
+                {freebieCount}
+              </Badge>
+            )}
+          </span>
+        )
+      },
     },
     {
       id: 'customer',
