@@ -31,3 +31,10 @@
 - **Still out when the session stopped: cards 12 (OQ-3 الف) and 13 (OQ-4 ج).** Check `git log` for their commits, audit them, then route 12's domain error classes into `DOMAIN_ERROR_CLASSES` in the resolve route (owned by 13 until it lands).
 - Next: wave 6 (15, 16), 7 (17, 18 — OQ-5 ب), 8 (19 fixture, `:4107` from `bzr-m24`), 9, 10. Card 21/22 must hit wastage-doc PATCH/DELETE live (08b has no behavioural test).
 - ۰۴ answers 1405/08/03 (recorded in PACK): moving average resets to the purchase cost when stock is ≤0, and an uncosted inbound joins at the current average · UNRECORDED_PURCHASE is allowed for every discrepancy · wastage expense docs are locked like depreciation · phase 19 moves to a separate worktree.
+
+## BZR-M24 → BZR-M25 (1405/08/03, written at ~203k context)
+
+The section above still holds: worktree **`bzr-m24`**, branch `bazaar/bzr-m23-phase19`, and the same rules.
+- **Card 13** is done (`a5ece917`) but **not yet audited by a manager**. Read its route diff first. It surfaced gap **13b**: when "now" falls in a CLOSED period and the user picks "current period", the effect has to be dated inside the open period. That needs `effectiveAt?: Date` on `resolveDiscrepancy`'s input (`const now = input.effectiveAt ?? new Date()`). 🔴 **Which instant** (start of the open period? `now` itself while the guard checks the open period?) is a behaviour choice → ask ۰۴ with options before writing card 13b. Until then the route answers 409 `CURRENT_PERIOD_NOT_YET_WIRED`.
+- **Card 12** (OQ-3 الف) was still running inside BZR-M24's session at handoff. Check `git log` for `resolve-invoice-error`. If it has landed, audit it and route its error classes into `DOMAIN_ERROR_CLASSES` in the resolve route (now owned after 13). If it has not landed, re-dispatch from `cards/12.md`. I told it: no `correctedUnitPrice` unless the card asks for one; otherwise report it as a suggestion for ۰۴.
+- Then waves 6–10 as in the PACK. Every dispatch prompt carries the "no git checkout/restore/stash/reset" line.
