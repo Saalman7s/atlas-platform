@@ -15,6 +15,7 @@ import { FinancialRatioCards } from './financial-ratio-cards'
 import { CashFlowCard } from './cash-flow-card'
 import { TopDebtorsCard } from './top-debtors-card'
 import { UpcomingChequesCard } from './upcoming-cheques-card'
+import { OpenDiscrepanciesCard } from './open-discrepancies-card'
 
 export function DashboardContent() {
   const range = useMemo(() => {
@@ -54,9 +55,10 @@ export function DashboardContent() {
 
           <FinancialRatioCards />
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <TopDebtorsCard />
             <UpcomingChequesCard />
+            <OpenDiscrepanciesCard />
           </div>
 
           <CashFlowCard />
