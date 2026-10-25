@@ -18,7 +18,7 @@
 // نمی‌کند، هیچ رقابتی روی ساخت دوبرابر این ردیف‌ها از این مسیر وجود ندارد — برخلاف
 // کمبود تولید (کارت ۰۲) که رقابتش از یک تأیید *دوبارهٔ* همان سند تولید می‌آمد.
 import type { Prisma } from '@prisma/bazaar-client'
-import { valueStockAt } from './valuation'
+import { movingAverageCostAt } from './valuation'
 
 type Tx = Prisma.TransactionClient
 
@@ -28,20 +28,14 @@ type Tx = Prisma.TransactionClient
  *
  * فقط دفتر همان یک کالا خوانده می‌شود (نه کل سازمان مثل computeStockValuation در
  * write-valuation-snapshot.ts) چون اینجا فقط بهای همان یک کالا لازم است، نه ارزش‌گذاری
- * کل موجودی — valueStockAt با هر زیرمجموعه‌ای از حرکت‌های یک کالا درست کار می‌کند، چون
- * گروه‌بندی‌اش per-productId است.
+ * کل موجودی.
  *
  * حرکت تازه‌ای که همین الان قرار است برای این شمارش ساخته شود در این پرس‌وجو نیست —
  * فراخوان باید پیش از applyStockMove صدا بزند، نه بعد (حلقهٔ محاسبهٔ بها، سپس نوشتن حرکت).
  *
  * اگر کالا هیچ حرکت ورودی باقیمتی تا asOf نداشته باشد (کالای تازه، یا فقط ADJUSTMENT/
  * خروج تا امروز)، نتیجه `null` است — همان رفتار امروزِ کارت (سند کارت: «یک شمارش بدون
- * تاریخچهٔ ورودی باقیمت unitCost=null می‌دهد»). این شامل حالت مرزی‌ای هم می‌شود که
- * valueStockAt خودش به‌عمد به آن می‌رسد: اگر Σqty فعلی کالا دقیقاً صفر باشد (مثلاً کالا
- * قبلاً تا صفر فروخته شده)، آن کالا حتی وارد نقشهٔ per-product هم نمی‌شود (قبل از محاسبهٔ
- * میانگین `continue` می‌خورد — valuation.ts) و نتیجه همچنان `null` می‌شود، حتی اگر
- * تاریخچهٔ ورودی باقیمت داشته باشد. این رفتار خودِ valueStockAt است که این کارت اجازهٔ
- * ویرایشش را ندارد (کارت جداگانه‌ای روی averaging در راه است)، نه چیزی که اینجا ساخته شد.
+ * تاریخچهٔ ورودی باقیمت unitCost=null می‌دهد»).
  */
 export async function resolveCountAdjustmentUnitCost(
   tx: Tx,
@@ -53,8 +47,7 @@ export async function resolveCountAdjustmentUnitCost(
     where: { organizationId, productId, createdAt: { lte: asOf } },
     select: { productId: true, qty: true, unitCost: true, createdAt: true },
   })
-  const valuation = valueStockAt(moves, asOf)
-  return valuation.lines.find((line) => line.productId === productId)?.unitCost ?? null
+  return movingAverageCostAt(moves, asOf)
 }
 
 export interface OpenStockCountDiscrepancyInput {
