@@ -17,6 +17,12 @@ import { WastageUnitCostUnknownError } from '@/lib/inventory/resolve-wastage'
 import { RecipeFixOutputAsInputError } from '@/lib/inventory/resolve-recipe-fix'
 import { SupplierFreebieQtyError } from '@/lib/inventory/resolve-supplier-freebie'
 import { UnrecordedPurchaseClosedPeriodError, UnrecordedPurchaseSupplierNotFoundError } from '@/lib/inventory/resolve-unrecorded-purchase'
+import {
+  PurchaseInvoiceErrorDiscountExceedsAmountError,
+  PurchaseInvoiceErrorInvoiceNotFoundError,
+  PurchaseInvoiceErrorItemNotFoundError,
+  PurchaseInvoiceErrorNotConfirmedError,
+} from '@/lib/inventory/resolve-invoice-error'
 import { mapResolveError } from './route'
 
 describe('mapResolveError (فاز ۱۹ کارت ۱۱w)', () => {
@@ -53,6 +59,22 @@ describe('mapResolveError (فاز ۱۹ کارت ۱۱w)', () => {
     expect(mapResolveError(new RecipeFixOutputAsInputError())?.status).toBe(422)
     expect(mapResolveError(new SupplierFreebieQtyError())?.status).toBe(422)
     expect(mapResolveError(new UnrecordedPurchaseSupplierNotFoundError('s1'))?.status).toBe(422)
+  })
+
+  it('PurchaseInvoiceErrorInvoiceNotFoundError ⟹ ۴۰۴', () => {
+    expect(mapResolveError(new PurchaseInvoiceErrorInvoiceNotFoundError('inv1'))?.status).toBe(404)
+  })
+
+  it('PurchaseInvoiceErrorItemNotFoundError ⟹ ۴۰۴', () => {
+    expect(mapResolveError(new PurchaseInvoiceErrorItemNotFoundError('item1'))?.status).toBe(404)
+  })
+
+  it('PurchaseInvoiceErrorNotConfirmedError ⟹ ۴۰۹', () => {
+    expect(mapResolveError(new PurchaseInvoiceErrorNotConfirmedError('inv1'))?.status).toBe(409)
+  })
+
+  it('PurchaseInvoiceErrorDiscountExceedsAmountError ⟹ ۴۲۲', () => {
+    expect(mapResolveError(new PurchaseInvoiceErrorDiscountExceedsAmountError('item1'))?.status).toBe(422)
   })
 
   it('خطای ناشناخته ⟹ null (صدازننده باید دوباره throw کند، ۵۰۰)', () => {
