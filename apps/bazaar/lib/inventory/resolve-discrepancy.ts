@@ -43,8 +43,11 @@
 // نتیجهٔ موج ۴ (WASTAGE/RECIPE_INACCURATE/SUPPLIER_FREEBIE/UNRECORDED_PURCHASE) اینجا
 // با import استاتیک وصل می‌شوند — بدون هیچ `register…` در زمان اجرا.
 // `registerResolutionKindHandler` حذف شد (grep پیش از حذف: فقط همین فایل و تست خودش
-// صدایش می‌زدند). PURCHASE_INVOICE_ERROR همچنان placeholder «پیاده‌سازی نشده» است
-// (کارت ۱۲ سیم‌کشی‌اش می‌کند).
+// صدایش می‌زدند). کارت ۱۲ (موج ۵، OQ-3 = الف) همین الگو را برای
+// PURCHASE_INVOICE_ERROR تکرار کرد — resolveInvoiceError (lib/inventory/
+// resolve-invoice-error.ts) جای placeholder را گرفت؛ هستهٔ نوشتن
+// (correctPurchaseInvoiceLine)، همان فایل، از مسیر مستقل
+// app/api/purchase-invoices/[id]/correct/route.ts هم صدا زده می‌شود.
 //
 // 🔴 SUPPLIER_FREEBIE نکتهٔ خاص دارد: `resolveSupplierFreebie` (کارت ۱۰) روی
 // `SupplierFreebieResolutionPayload` نوشته شده بود — همان `SupplierFreebiePayload`
@@ -65,6 +68,7 @@ import { resolveWastage } from './resolve-wastage'
 import { resolveRecipeFix } from './resolve-recipe-fix'
 import { resolveSupplierFreebie } from './resolve-supplier-freebie'
 import { resolveUnrecordedPurchase } from './resolve-unrecorded-purchase'
+import { resolveInvoiceError } from './resolve-invoice-error'
 
 type Tx = Prisma.TransactionClient
 export type DiscrepancyResolutionKind = $Enums.DiscrepancyResolutionKind
@@ -114,6 +118,8 @@ export interface PurchaseInvoiceErrorPayload {
   purchaseInvoiceId: string
   purchaseInvoiceItemId: string
   correctedQty: number
+  /** کارت ۱۲: اختیاری — فقط مقدار هم قابل اصلاح است، قیمت واحد تغییرش نیاز نداشته باشد. */
+  correctedUnitPrice?: number | null
 }
 
 interface ResolveDiscrepancyInputBase {
@@ -174,21 +180,17 @@ interface KindHandlerRegistry {
   PURCHASE_INVOICE_ERROR: ResolutionKindHandler<PurchaseInvoiceErrorPayload>
 }
 
-function notImplemented<P>(kind: DiscrepancyResolutionKind): ResolutionKindHandler<P> {
-  return async () => {
-    throw new Error(`RESOLUTION_KIND_NOT_IMPLEMENTED:${kind}`)
-  }
-}
-
-// registry — چهار نوع موج ۴ با import استاتیک (کارت ۱۱w). PURCHASE_INVOICE_ERROR
-// همچنان placeholder تا کارت ۱۲. `const` ساده، بدون مسیر register زمان‌اجرا — چیزی
-// خارج از این فایل آن را صدا نمی‌زد (grep پیش از حذف).
+// registry — پنج نوع، همه با import استاتیک (موج ۴: کارت ۱۱w؛ موج ۵:
+// PURCHASE_INVOICE_ERROR کارت ۱۲). `const` ساده، بدون مسیر register زمان‌اجرا — چیزی
+// خارج از این فایل آن را صدا نمی‌زد (grep پیش از حذف). هر پنج عضو enum حالا پر است، پس
+// `notImplemented` (کارت ۱۱w) که placeholder PURCHASE_INVOICE_ERROR را می‌ساخت دیگر
+// هیچ فراخوانی ندارد — کارت ۱۲ حذفش کرد؛ enum تازه بعدی دوباره باید اضافه‌اش کند.
 const handlers: KindHandlerRegistry = {
   WASTAGE: resolveWastage,
   RECIPE_INACCURATE: resolveRecipeFix,
   SUPPLIER_FREEBIE: resolveSupplierFreebie,
   UNRECORDED_PURCHASE: resolveUnrecordedPurchase,
-  PURCHASE_INVOICE_ERROR: notImplemented('PURCHASE_INVOICE_ERROR'),
+  PURCHASE_INVOICE_ERROR: resolveInvoiceError,
 }
 
 async function runKindHandler(tx: Tx, input: ResolveDiscrepancyInput, base: Omit<ResolutionContext<unknown>, 'payload'>): Promise<ResolutionEffectResult> {
