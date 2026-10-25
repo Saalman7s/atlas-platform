@@ -1,13 +1,20 @@
-// معیار پذیرش کارت ۱۰ (docs/bazaar/tasks/phase-19/cards/10.md): چهار مورد نام‌دار —
-// (۱) قلم تازه netAmount=0 و total فاکتور پیش/پس بایت‌به‌بایت یکسان، (۲) landedUnitCost
-// بقیهٔ اقلام دست‌نخورده و قلم اشانتیون صفر، (۳) unitCost حرکت انبار صفر است نه null،
-// (۴) بهای میانگین موزون پس از اشانتیون = (بهای کل قبلی) ÷ (مقدار تازه)، با عدد دستی.
+// معیار پذیرش کارت ۱۰ (docs/bazaar/tasks/phase-19/cards/10.md) + کارت ۱۰c (بازسرشکن
+// واقعی پس از نتیجه، docs/bazaar/tasks/phase-19/cards/10c.md): موارد نام‌دار —
+// (۱) قلم تازه netAmount=0 و total فاکتور پیش/پس بایت‌به‌بایت یکسان،
+// (۲) بدون حمل: landedUnitCost بقیهٔ اقلام دست‌نخورده و قلم اشانتیون صفر،
+// (۲′) با حمل: بازسرشکن واقعی به نسبت qty — عدد دستی کارت ۱۰c (۲۰@۱۰۰۰ + حمل ۲٬۵۰۰ ⟹
+//      سهم ۲٬۰۰۰/۵۰۰، landedUnitCost قلم پرداختی ۱٬۱۰۰ و اشانتیون ۱۰۰)،
+// (۳) بدون حمل: unitCost حرکت انبار صفر است نه null؛ با حمل: همان landedUnitCost
+//     تازهٔ قلم اشانتیون (کامنت سر resolve-supplier-freebie.ts: «شناخته‌شده در لحظهٔ
+//     ثبت» بعد از بازسرشکن، نه هاردکد ۰)،
+// (۴) بهای میانگین موزون پس از اشانتیون = (بهای کل قبلی) ÷ (مقدار تازه)، با عدد دستی —
+//     هم بدون حمل هم با حمل.
 //
 // بدون mock روی Prisma — همان الگوی resolve-discrepancy.test.ts (کارت ۰۷): دیتابیس
 // واقعی، تراکنش واقعی. این تست resolveSupplierFreebie را مستقیم صدا می‌زند، نه از راه
-// resolveDiscrepancy/registerResolutionKindHandler — چون SupplierFreebieResolutionPayload
-// (این فایل) با SupplierFreebiePayload (resolve-discrepancy.ts) یکی نیست؛ شرح کامل در
-// کامنت سر resolve-supplier-freebie.ts.
+// resolveDiscrepancy — این فایل خودش qty/freight کنترل‌شده می‌سازد و دوباره نیازی به
+// دیسپچر کامل ندارد؛ wiring در registry خودش را کارت ۱۱w/resolve-discrepancy.test.ts
+// پوشش می‌دهد.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/bazaar-client'
@@ -17,9 +24,8 @@ import {
   SupplierFreebieInvoiceNotFoundError,
   SupplierFreebieQtyError,
   resolveSupplierFreebie,
-  type SupplierFreebieResolutionPayload,
 } from './resolve-supplier-freebie'
-import type { DiscrepancyRecordSnapshot, ResolutionContext } from './resolve-discrepancy'
+import type { DiscrepancyRecordSnapshot, ResolutionContext, SupplierFreebiePayload } from './resolve-discrepancy'
 
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL
 if (!DATABASE_URL) throw new Error('BAZAAR_DATABASE_URL لازم است — روی یک دیتابیس scratch اجرا کنید')
@@ -174,7 +180,7 @@ describe('resolveSupplierFreebie (فاز ۱۹ کارت ۱۰)', () => {
     await db.product.deleteMany({ where: { organizationId } })
   })
 
-  function ctx(payload: SupplierFreebieResolutionPayload): ResolutionContext<SupplierFreebieResolutionPayload> {
+  function ctx(payload: SupplierFreebiePayload): ResolutionContext<SupplierFreebiePayload> {
     return { discrepancy, actorId: userId, note: 'بررسی اشانتیون — تست', now: new Date(), payload }
   }
 
@@ -197,31 +203,7 @@ describe('resolveSupplierFreebie (فاز ۱۹ کارت ۱۰)', () => {
     expect(freebie!.qty).toBe(5)
   })
 
-  it('landedUnitCost بقیهٔ اقلام دست‌نخورده می‌ماند و قلم اشانتیون صفر می‌شود (recomputeLandedCost چیزی عوض نمی‌کند، سند کارت)', async () => {
-    // سند هزینهٔ حمل موجود، ۱۰۰٪ سرشکن‌شده به قلم اصلی (netAmount-weighted، چون تنها
-    // قلم موجود همان است) — دقیقاً وضعیتی که recomputeLandedCost باید بی‌اثر بماند رویش.
-    const category = await db.expenseCategory.create({
-      data: { organizationId, name: 'حمل ورودی — تست ۱۰', stage: 'PURCHASE', kind: 'PRODUCT_COST' },
-    })
-    const expenseDoc = await db.expenseDoc.create({
-      data: {
-        organizationId,
-        expenseCategoryId: category.id,
-        title: 'حمل فاکتور تست ۱۰',
-        amount: 2_000,
-        occurredAt: new Date(),
-        sourcePurchaseInvoiceId: invoiceId,
-        createdById: userId,
-      },
-    })
-    await db.expenseAllocation.create({
-      data: { expenseDocId: expenseDoc.id, purchaseInvoiceItemId: originalItemId, amount: 2_000 },
-    })
-    await db.purchaseInvoiceItem.update({
-      where: { id: originalItemId },
-      data: { allocatedExpense: 2_000, landedUnitCost: Math.round((20_000 + 2_000) / 20) },
-    })
-
+  it('بدون حمل: landedUnitCost قلم اصلی دست‌نخورده می‌ماند و قلم اشانتیون صفر می‌شود (چیزی برای تقسیم نیست)', async () => {
     const beforeOriginal = await db.purchaseInvoiceItem.findUniqueOrThrow({ where: { id: originalItemId } })
 
     await db.$transaction((tx) => resolveSupplierFreebie(tx, ctx({ purchaseInvoiceId: invoiceId })))
@@ -235,7 +217,51 @@ describe('resolveSupplierFreebie (فاز ۱۹ کارت ۱۰)', () => {
     expect(freebie.landedUnitCost).toBe(0)
   })
 
-  it('حرکت انبار اشانتیون unitCost=0 دارد، نه null، و به مغایرت/فاکتور لینک می‌شود', async () => {
+  it('با حمل: بازسرشکن واقعی به نسبت qty — عدد دستی کارت ۱۰c (۲۰@۱۰۰۰ + حمل ۲٬۵۰۰، اشانتیون ۵)', async () => {
+    // سند هزینهٔ حمل، پیش از نتیجهٔ اشانتیون، ۱۰۰٪ سرشکن‌شده به قلم اصلی — تنها قلم
+    // موجود در آن لحظه. resolveSupplierFreebie باید این تخصیص را به نسبت qty (۲۰ و ۵)
+    // دوباره بسازد، نه آن‌طور که بود رها کند.
+    const category = await db.expenseCategory.create({
+      data: { organizationId, name: 'حمل ورودی — تست ۱۰c', stage: 'PURCHASE', kind: 'PRODUCT_COST' },
+    })
+    const expenseDoc = await db.expenseDoc.create({
+      data: {
+        organizationId,
+        expenseCategoryId: category.id,
+        title: 'حمل فاکتور تست ۱۰c',
+        amount: 2_500,
+        occurredAt: new Date(),
+        sourcePurchaseInvoiceId: invoiceId,
+        createdById: userId,
+      },
+    })
+    await db.expenseAllocation.create({
+      data: { expenseDocId: expenseDoc.id, purchaseInvoiceItemId: originalItemId, amount: 2_500 },
+    })
+    await db.purchaseInvoiceItem.update({
+      where: { id: originalItemId },
+      data: { allocatedExpense: 2_500, landedUnitCost: Math.round((20_000 + 2_500) / 20) },
+    })
+
+    await db.$transaction((tx) => resolveSupplierFreebie(tx, ctx({ purchaseInvoiceId: invoiceId })))
+
+    // دستی: وزن qty ⟹ ۲۰/۲۵ و ۵/۲۵ از ۲٬۵۰۰ = ۲٬۰۰۰ و ۵۰۰.
+    const afterOriginal = await db.purchaseInvoiceItem.findUniqueOrThrow({ where: { id: originalItemId } })
+    expect(afterOriginal.allocatedExpense).toBe(2_000)
+    expect(afterOriginal.landedUnitCost).toBe(1_100) // (۲۰٬۰۰۰+۲٬۰۰۰)÷۲۰
+
+    const freebie = await db.purchaseInvoiceItem.findFirstOrThrow({ where: { purchaseInvoiceId: invoiceId, isFreebie: true } })
+    expect(freebie.allocatedExpense).toBe(500)
+    expect(freebie.landedUnitCost).toBe(100) // (۰+۵۰۰)÷۵
+
+    const expenseTotalAfter = await db.expenseAllocation.aggregate({
+      where: { expenseDocId: expenseDoc.id },
+      _sum: { amount: true },
+    })
+    expect(expenseTotalAfter._sum.amount).toBe(2_500) // هیچ تومانی در بازسرشکن گم نشده
+  })
+
+  it('بدون حمل: حرکت انبار اشانتیون unitCost=0 دارد، نه null، و به مغایرت/فاکتور لینک می‌شود', async () => {
     const result = await db.$transaction((tx) => resolveSupplierFreebie(tx, ctx({ purchaseInvoiceId: invoiceId })))
 
     expect(result.stockMoveId).toBeTruthy()
@@ -250,7 +276,37 @@ describe('resolveSupplierFreebie (فاز ۱۹ کارت ۱۰)', () => {
     expect(move.inventoryDiscrepancyId).toBe(discrepancy.id)
   })
 
-  it('بهای میانگین موزون پس از اشانتیون = (بهای کل قبلی) ÷ (مقدار تازه) — عدد دستی: ۲۰@۱۰۰۰ + ۵@۰ ⟹ ۸۰۰', async () => {
+  it('با حمل: حرکت انبار اشانتیون landedUnitCost تازهٔ بعد از بازسرشکن را حمل می‌کند (۱۰۰)، نه صفر هاردکد', async () => {
+    const category = await db.expenseCategory.create({
+      data: { organizationId, name: 'حمل ورودی — تست ۱۰c-حرکت', stage: 'PURCHASE', kind: 'PRODUCT_COST' },
+    })
+    const expenseDoc = await db.expenseDoc.create({
+      data: {
+        organizationId,
+        expenseCategoryId: category.id,
+        title: 'حمل فاکتور تست ۱۰c-حرکت',
+        amount: 2_500,
+        occurredAt: new Date(),
+        sourcePurchaseInvoiceId: invoiceId,
+        createdById: userId,
+      },
+    })
+    await db.expenseAllocation.create({
+      data: { expenseDocId: expenseDoc.id, purchaseInvoiceItemId: originalItemId, amount: 2_500 },
+    })
+    await db.purchaseInvoiceItem.update({
+      where: { id: originalItemId },
+      data: { allocatedExpense: 2_500, landedUnitCost: Math.round((20_000 + 2_500) / 20) },
+    })
+
+    const result = await db.$transaction((tx) => resolveSupplierFreebie(tx, ctx({ purchaseInvoiceId: invoiceId })))
+
+    const move = await db.stockMove.findUniqueOrThrow({ where: { id: result.stockMoveId! } })
+    expect(move.unitCost).toBe(100)
+    expect(move.unitCost).not.toBeNull()
+  })
+
+  it('بدون حمل: بهای میانگین موزون پس از اشانتیون = (بهای کل قبلی) ÷ (مقدار تازه) — عدد دستی: ۲۰@۱۰۰۰ + ۵@۰ ⟹ ۸۰۰', async () => {
     const before = await db.stockMove.findMany({ where: { organizationId, productId }, select: { productId: true, qty: true, unitCost: true, createdAt: true } })
     const beforeAvg = movingAverageCostAt(before, new Date(Date.now() + 1000))
     expect(beforeAvg).toBe(1_000) // ۲۰ واحد @۱۰۰۰ تومان، بهای کل = ۲۰٬۰۰۰
@@ -268,6 +324,38 @@ describe('resolveSupplierFreebie (فاز ۱۹ کارت ۱۰)', () => {
     // سند کارت: Product.purchasePrice/currentUnitCost دست‌نخورده می‌مانند.
     expect(product.purchasePrice).toBe(1_000)
     expect(product.currentUnitCost).toBe(1_000)
+  })
+
+  it('با حمل: بهای میانگین موزون پس از اشانتیون حرکت ۱۰۰@۵ را هم حساب می‌کند — عدد دستی: ۲۰@۱۰۰۰ + ۵@۱۰۰ ⟹ ۸۲۰', async () => {
+    const category = await db.expenseCategory.create({
+      data: { organizationId, name: 'حمل ورودی — تست ۱۰c-میانگین', stage: 'PURCHASE', kind: 'PRODUCT_COST' },
+    })
+    const expenseDoc = await db.expenseDoc.create({
+      data: {
+        organizationId,
+        expenseCategoryId: category.id,
+        title: 'حمل فاکتور تست ۱۰c-میانگین',
+        amount: 2_500,
+        occurredAt: new Date(),
+        sourcePurchaseInvoiceId: invoiceId,
+        createdById: userId,
+      },
+    })
+    await db.expenseAllocation.create({
+      data: { expenseDocId: expenseDoc.id, purchaseInvoiceItemId: originalItemId, amount: 2_500 },
+    })
+    await db.purchaseInvoiceItem.update({
+      where: { id: originalItemId },
+      data: { allocatedExpense: 2_500, landedUnitCost: Math.round((20_000 + 2_500) / 20) },
+    })
+
+    await db.$transaction((tx) => resolveSupplierFreebie(tx, ctx({ purchaseInvoiceId: invoiceId })))
+
+    const after = await db.stockMove.findMany({ where: { organizationId, productId }, select: { productId: true, qty: true, unitCost: true, createdAt: true } })
+    const afterAvg = movingAverageCostAt(after, new Date(Date.now() + 1000))
+    // دستی: (۲۰×۱۰۰۰ + ۵×۱۰۰) ÷ (۲۰+۵) = (۲۰٬۰۰۰+۵۰۰) ÷ ۲۵ = ۲۰٬۵۰۰ ÷ ۲۵ = ۸۲۰
+    expect(afterAvg).toBe(820)
+    expect((20_000 + 500) / 25).toBe(820)
   })
 
   it('فاکتور ناموجود را رد می‌کند', async () => {
@@ -297,7 +385,7 @@ describe('resolveSupplierFreebie (فاز ۱۹ کارت ۱۰)', () => {
   })
 
   it('مقدار مغایرتِ صفر را رد می‌کند (دفاع دوم — CHECK دیتابیس qty<>0 عملاً جلویش را می‌گیرد)', async () => {
-    const zeroQtyCtx: ResolutionContext<SupplierFreebieResolutionPayload> = {
+    const zeroQtyCtx: ResolutionContext<SupplierFreebiePayload> = {
       ...ctx({ purchaseInvoiceId: invoiceId }),
       discrepancy: { ...discrepancy, qty: 0 },
     }
