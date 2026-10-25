@@ -87,8 +87,8 @@ export default function ReportsPage() {
           {isError ? (
             <Card className="p-6 text-sm text-destructive">{error instanceof Error ? error.message : 'خطا در بارگذاری گزارش'}</Card>
           ) : isLoading && !summary ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {Array.from({ length: 4 }).map((_, i) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              {Array.from({ length: 5 }).map((_, i) => (
                 <Skeleton key={i} className="h-28 w-full rounded-md" />
               ))}
             </div>
