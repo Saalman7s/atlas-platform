@@ -1,101 +1,121 @@
-// معیار پذیرش کارت ۰۷ (docs/bazaar/tasks/phase-19/cards/07.md): «vitest سبز شامل
-// یک case با نام برای رقابت دوبار-ثبت که اثباتش این است که فراخوان دوم صفر StockMove
-// نوشته.» بدون mock روی Prisma — همان الگوی apply-stock-move.concurrency.test.ts و
-// open-discrepancy.test.ts؛ قفل خوش‌بینانهٔ واقعی روی status فقط زیر رقابت واقعی
-// دیتابیس معنا دارد، نه با mock صادقانه تقلید می‌شود.
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+// معیار پذیرش کارت ۱۱w (docs/bazaar/tasks/phase-19/cards/11w.md): سیم‌کشی استاتیک چهار
+// نوع نتیجهٔ موج ۴ به دیسپچر — هر چهار از راه خودِ `resolveDiscrepancy` (نه هندلر
+// مستقیم) سنجیده می‌شوند. RECIPE_INACCURATE با موجودی غیرمنفی effect خالی برمی‌گرداند
+// و باید commit شود (نه DiscrepancyResolutionEffectMissingError)؛ یک نوع دیگر (WASTAGE،
+// بدون بهای شناخته‌شده) باید هنوز با effect بی‌اثر/پرتاب رد شود — گارد فقط برای همان یک
+// نوع نرم شد.
+//
+// 🔴 `registerResolutionKindHandler` با سیم‌کشی این کارت حذف شد (grep پیش از حذف: فقط
+// همین فایل صدایش می‌زد) — پس تست رقابت دیگر از یک دوبل سبک استفاده نمی‌کند، از خودِ
+// `resolveWastage` واقعی می‌گذرد؛ به همین دلیل کالای تست یک حرکت PURCHASE باقیمت‌دار
+// قبلی دارد (وگرنه resolveWastage با WastageUnitCostUnknownError رد می‌کرد).
+//
+// بدون mock روی Prisma — همان الگوی resolve-wastage.test.ts/resolve-recipe-fix.test.ts/
+// resolve-supplier-freebie.test.ts/resolve-unrecorded-purchase.test.ts؛ فیکسچرهای هر
+// نوع از همان فایل‌ها کپی شده‌اند، نه بازنویسی.
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/bazaar-client'
 import { applyStockMove } from './apply-stock-move'
 import {
   DiscrepancyAlreadyResolvedError,
   DiscrepancyNotFoundError,
-  DiscrepancyResolutionEffectMissingError,
   DiscrepancyResolutionNoteRequiredError,
-  registerResolutionKindHandler,
   resolveDiscrepancy,
   type ResolveDiscrepancyInput,
-  type ResolutionKindHandler,
-  type WastagePayload,
 } from './resolve-discrepancy'
+import { WastageUnitCostUnknownError } from './resolve-wastage'
 
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL ?? 'postgresql://atlas:atlas@localhost:5432/bazaar_db'
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) })
 
-// دوبل تستِ نوع نتیجهٔ WASTAGE — برای کارت ۰۷ کافی است که این دوبل از همان مسیر مجاز
-// (applyStockMove) بگذرد و یک StockMove واقعی بسازد، نه این‌که منطق مالی واقعی کارت ۰۸
-// را از قبل بسازد (آن کار خودِ کارت ۰۸ است؛ این کارت فقط دیسپچر و قفل را می‌سنجد).
-const fakeWastageHandler: ResolutionKindHandler<WastagePayload> = async (tx, ctx) => {
-  await applyStockMove(tx, {
-    organizationId: ctx.discrepancy.organizationId,
-    productId: ctx.discrepancy.productId,
-    type: 'ADJUSTMENT',
-    qty: -ctx.discrepancy.qty,
-    unitCost: 0,
-    note: ctx.note,
-    createdById: ctx.actorId,
-  })
-  const move = await tx.stockMove.findFirstOrThrow({
-    where: { organizationId: ctx.discrepancy.organizationId, productId: ctx.discrepancy.productId, type: 'ADJUSTMENT' },
-    orderBy: { createdAt: 'desc' },
-    select: { id: true },
-  })
-  return { stockMoveId: move.id }
-}
-
-const effectlessHandler: ResolutionKindHandler<WastagePayload> = async () => ({})
-
-describe('resolveDiscrepancy (فاز ۱۹ کارت ۰۷)', () => {
+describe('resolveDiscrepancy — سیم‌کشی چهار نوع نتیجهٔ موج ۴ (فاز ۱۹ کارت ۱۱w)', () => {
   let organizationId: string
-  let productId: string
   let userId: string
+  let categoryId: string
+  let supplierId: string
+
+  async function makeProduct(stockQty = 0) {
+    const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    const product = await db.product.create({
+      data: {
+        organizationId,
+        name: `کالای تست ۱۱w ${tag}`,
+        nameNormalized: `کالای تست ۱۱w ${tag}`,
+        sku: `P19C11W-${tag}`,
+        price: 10_000,
+        categoryId,
+        supplierId,
+        skuSeq: 1,
+        trackInventory: true,
+        stockQty,
+        noBarcode: true,
+      },
+      select: { id: true },
+    })
+    return product.id
+  }
+
+  async function makeDiscrepancy(opts: {
+    productId: string
+    qty: number
+    source?: 'STOCK_COUNT' | 'PRODUCTION_SHORTAGE'
+    productionInputId?: string | null
+  }) {
+    const row = await db.inventoryDiscrepancy.create({
+      data: {
+        organizationId,
+        productId: opts.productId,
+        source: opts.source ?? 'STOCK_COUNT',
+        qty: opts.qty,
+        systemQtyAtDiscovery: 100,
+        status: 'OPEN',
+        createdById: userId,
+        productionInputId: opts.productionInputId ?? null,
+      },
+      select: { id: true },
+    })
+    return row.id
+  }
 
   beforeAll(async () => {
-    registerResolutionKindHandler('WASTAGE', fakeWastageHandler)
-
     const org = await db.organization.create({
-      data: { name: 'سازمان تست کارت ۰۷', slug: `phase19-card07-${Date.now()}` },
+      data: { name: 'سازمان تست کارت ۱۱w', slug: `phase19-card11w-${Date.now()}` },
     })
     organizationId = org.id
 
     const category = await db.category.create({
-      data: { organizationId, name: 'دستهٔ تست', slug: `phase19-c07-cat-${Date.now()}`, skuPrefix: 'P19', numericCode: 919 },
+      data: { organizationId, name: 'دستهٔ تست ۱۱w', slug: `phase19-c11w-cat-${Date.now()}`, skuPrefix: 'P19CW', numericCode: 1120 },
     })
+    categoryId = category.id
 
-    const supplier = await db.supplier.create({ data: { organizationId, name: 'تأمین‌کنندهٔ تست' } })
+    const supplier = await db.supplier.create({ data: { organizationId, name: 'تأمین‌کنندهٔ تست ۱۱w' } })
+    supplierId = supplier.id
 
     const user = await db.user.create({
       data: {
         organizationId,
-        email: `phase19-card07-${Date.now()}@test.local`,
+        email: `phase19-card11w-${Date.now()}@test.local`,
         password: 'x',
         name: 'کاربر تست',
         role: 'ADMIN',
       },
     })
     userId = user.id
-
-    const product = await db.product.create({
-      data: {
-        organizationId,
-        name: 'کالای تست کارت ۰۷',
-        nameNormalized: 'کالای تست کارت ۰۷',
-        sku: `P19-${Date.now()}`,
-        price: 10_000,
-        categoryId: category.id,
-        supplierId: supplier.id,
-        skuSeq: 1,
-        trackInventory: true,
-        stockQty: 100,
-        noBarcode: true,
-      },
-    })
-    productId = product.id
   })
 
   afterAll(async () => {
+    await db.expenseDoc.deleteMany({ where: { organizationId } })
+    await db.expenseAllocation.deleteMany({ where: { expenseDoc: { is: { organizationId } } } })
+    await db.expenseCategory.deleteMany({ where: { organizationId } })
     await db.inventoryDiscrepancy.deleteMany({ where: { organizationId } })
     await db.stockMove.deleteMany({ where: { organizationId } })
+    await db.purchaseInvoiceItem.deleteMany({ where: { purchaseInvoice: { is: { organizationId } } } })
+    await db.purchaseInvoice.deleteMany({ where: { organizationId } })
+    await db.productionInput.deleteMany({ where: { productionOrder: { is: { organizationId } } } })
+    await db.productionOrder.deleteMany({ where: { organizationId } })
+    await db.recipeInput.deleteMany({ where: { recipe: { is: { organizationId } } } })
+    await db.recipe.deleteMany({ where: { organizationId } })
     await db.product.deleteMany({ where: { organizationId } })
     await db.user.deleteMany({ where: { organizationId } })
     await db.supplier.deleteMany({ where: { organizationId } })
@@ -104,114 +124,277 @@ describe('resolveDiscrepancy (فاز ۱۹ کارت ۰۷)', () => {
     await db.$disconnect()
   })
 
-  let discrepancyId: string
+  describe('WASTAGE — دیسپچر واقعی، نه هندلر مستقیم', () => {
+    let productId: string
+    let discrepancyId: string
 
-  beforeEach(async () => {
-    const row = await db.inventoryDiscrepancy.create({
-      data: {
+    beforeEach(async () => {
+      productId = await makeProduct(0)
+      // یک حرکت PURCHASE باقیمت‌دار قبلی — وگرنه resolveWastage واقعی
+      // WastageUnitCostUnknownError می‌دهد (پایین، تست جدا همین حالت را می‌سنجد).
+      await db.$transaction((tx) =>
+        applyStockMove(tx, { organizationId, productId, type: 'PURCHASE', qty: 10, unitCost: 1_000, createdById: userId }),
+      )
+      discrepancyId = await makeDiscrepancy({ productId, qty: 2 })
+    })
+
+    it('ثبت موفق — status به RESOLVED می‌رود، StockMove و ExpenseDoc واقعی (کارت ۰۸) نوشته می‌شوند', async () => {
+      const input: ResolveDiscrepancyInput = {
+        discrepancyId,
         organizationId,
-        productId,
-        source: 'STOCK_COUNT',
-        qty: 5,
-        systemQtyAtDiscovery: 100,
-        status: 'OPEN',
-        createdById: userId,
-      },
-      select: { id: true },
-    })
-    discrepancyId = row.id
-  })
+        actorId: userId,
+        kind: 'WASTAGE',
+        note: 'ضایعات — تست ۱۱w',
+        payload: {},
+      }
+      const result = await db.$transaction((tx) => resolveDiscrepancy(tx, input))
 
-  afterEach(async () => {
-    await db.stockMove.deleteMany({ where: { organizationId } })
-    await db.inventoryDiscrepancy.deleteMany({ where: { organizationId } })
-  })
-
-  function wastageInput(note = 'ضایعات انبار — تست'): ResolveDiscrepancyInput {
-    return {
-      discrepancyId,
-      organizationId,
-      actorId: userId,
-      kind: 'WASTAGE',
-      note,
-      payload: {},
-    }
-  }
-
-  it('یک ثبت موفق — status به RESOLVED می‌رود، لینک StockMove نوشته می‌شود، فیلدهای اجباری پر می‌شوند', async () => {
-    const result = await db.$transaction((tx) => resolveDiscrepancy(tx, wastageInput()))
-
-    expect(result.stockMoveId).toBeTruthy()
-    expect(result.expenseDocId).toBeNull()
-    expect(result.purchaseInvoiceId).toBeNull()
-
-    const row = await db.inventoryDiscrepancy.findUniqueOrThrow({ where: { id: discrepancyId } })
-    expect(row.status).toBe('RESOLVED')
-    expect(row.resolutionKind).toBe('WASTAGE')
-    expect(row.resolutionNote).toBe('ضایعات انبار — تست')
-    expect(row.resolvedById).toBe(userId)
-    expect(row.resolvedAt).not.toBeNull()
-    expect(row.stockMoveId).toBe(result.stockMoveId)
-  })
-
-  it('رقابت دوبار-ثبت — دو فراخوان هم‌زمان روی همان ردیف، یکی برنده یکی بازنده، بازنده صفر StockMove می‌نویسد', async () => {
-    const attempts = await Promise.allSettled([
-      db.$transaction((tx) => resolveDiscrepancy(tx, wastageInput('اصلاح اول'))),
-      db.$transaction((tx) => resolveDiscrepancy(tx, wastageInput('اصلاح دوم'))),
-    ])
-
-    const fulfilled = attempts.filter((a) => a.status === 'fulfilled')
-    const rejected = attempts.filter((a) => a.status === 'rejected')
-    expect(fulfilled).toHaveLength(1)
-    expect(rejected).toHaveLength(1)
-    expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(DiscrepancyAlreadyResolvedError)
-
-    // 🔴 سنجهٔ اصلی کارت: بازنده هیچ StockMove ننوشته — دقیقاً یک حرکت برای این کالا
-    // از نوع ADJUSTMENT باید وجود داشته باشد، نه دو.
-    const moveCount = await db.stockMove.count({ where: { organizationId, productId, type: 'ADJUSTMENT' } })
-    expect(moveCount).toBe(1)
-
-    const row = await db.inventoryDiscrepancy.findUniqueOrThrow({ where: { id: discrepancyId } })
-    expect(row.status).toBe('RESOLVED')
-  })
-
-  it('مغایرت سازمان دیگر — DiscrepancyNotFoundError (۴۰۴ در route)', async () => {
-    const otherOrg = await db.organization.create({
-      data: { name: 'سازمان دیگر', slug: `phase19-card07-other-${Date.now()}` },
-    })
-    try {
-      await expect(
-        db.$transaction((tx) =>
-          resolveDiscrepancy(tx, { ...wastageInput(), organizationId: otherOrg.id }),
-        ),
-      ).rejects.toBeInstanceOf(DiscrepancyNotFoundError)
-    } finally {
-      await db.organization.delete({ where: { id: otherOrg.id } })
-    }
-  })
-
-  it('توضیح خالی — DiscrepancyResolutionNoteRequiredError، هیچ تغییری روی ردیف نمی‌افتد', async () => {
-    await expect(
-      db.$transaction((tx) => resolveDiscrepancy(tx, wastageInput('   '))),
-    ).rejects.toBeInstanceOf(DiscrepancyResolutionNoteRequiredError)
-
-    const row = await db.inventoryDiscrepancy.findUniqueOrThrow({ where: { id: discrepancyId } })
-    expect(row.status).toBe('OPEN')
-  })
-
-  it('ماژول نوع نتیجه بی‌اثر — DiscrepancyResolutionEffectMissingError، تراکنش کامل برمی‌گردد (status باز می‌ماند)', async () => {
-    registerResolutionKindHandler('WASTAGE', effectlessHandler)
-    try {
-      await expect(
-        db.$transaction((tx) => resolveDiscrepancy(tx, wastageInput())),
-      ).rejects.toBeInstanceOf(DiscrepancyResolutionEffectMissingError)
+      expect(result.stockMoveId).toBeTruthy()
+      expect(result.expenseDocId).toBeTruthy()
+      expect(result.purchaseInvoiceId).toBeNull()
 
       const row = await db.inventoryDiscrepancy.findUniqueOrThrow({ where: { id: discrepancyId } })
+      expect(row.status).toBe('RESOLVED')
+      expect(row.resolutionKind).toBe('WASTAGE')
+      expect(row.stockMoveId).toBe(result.stockMoveId)
+    })
+
+    it('رقابت دوبار-ثبت روی دیسپچر واقعی — بازنده صفر StockMove تازه می‌نویسد', async () => {
+      const inputFor = (note: string): ResolveDiscrepancyInput => ({
+        discrepancyId,
+        organizationId,
+        actorId: userId,
+        kind: 'WASTAGE',
+        note,
+        payload: {},
+      })
+      const before = await db.stockMove.count({ where: { organizationId, productId, type: 'ADJUSTMENT' } })
+
+      const attempts = await Promise.allSettled([
+        db.$transaction((tx) => resolveDiscrepancy(tx, inputFor('اصلاح اول'))),
+        db.$transaction((tx) => resolveDiscrepancy(tx, inputFor('اصلاح دوم'))),
+      ])
+
+      const fulfilled = attempts.filter((a) => a.status === 'fulfilled')
+      const rejected = attempts.filter((a) => a.status === 'rejected')
+      expect(fulfilled).toHaveLength(1)
+      expect(rejected).toHaveLength(1)
+      expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(DiscrepancyAlreadyResolvedError)
+
+      const after = await db.stockMove.count({ where: { organizationId, productId, type: 'ADJUSTMENT' } })
+      expect(after - before).toBe(1)
+
+      const row = await db.inventoryDiscrepancy.findUniqueOrThrow({ where: { id: discrepancyId } })
+      expect(row.status).toBe('RESOLVED')
+    })
+
+    it('بهای واحد ناشناخته (بدون موج ۴: بدون ورودی باقیمتی) ⟹ خطای دامنه، تراکنش کامل برمی‌گردد', async () => {
+      const bareProductId = await makeProduct(0) // بدون applyStockMove باقیمت
+      const bareDiscrepancyId = await makeDiscrepancy({ productId: bareProductId, qty: 2 })
+
+      await expect(
+        db.$transaction((tx) =>
+          resolveDiscrepancy(tx, {
+            discrepancyId: bareDiscrepancyId,
+            organizationId,
+            actorId: userId,
+            kind: 'WASTAGE',
+            note: 'ضایعات — تست ۱۱w',
+            payload: {},
+          }),
+        ),
+      ).rejects.toBeInstanceOf(WastageUnitCostUnknownError)
+
       // تراکنش کامل rollback شد — نه فقط effect، خودِ claim هم برگشت.
+      const row = await db.inventoryDiscrepancy.findUniqueOrThrow({ where: { id: bareDiscrepancyId } })
       expect(row.status).toBe('OPEN')
       expect(row.resolutionKind).toBeNull()
-    } finally {
-      registerResolutionKindHandler('WASTAGE', fakeWastageHandler)
-    }
+    })
+  })
+
+  describe('RECIPE_INACCURATE — effect خالی مجاز فقط برای همین نوع (کارت ۱۱w)', () => {
+    it('موجودی غیرمنفی ⟹ effect خالی commit می‌شود، بدون DiscrepancyResolutionEffectMissingError', async () => {
+      const outputProductId = await makeProduct(0)
+      const targetProductId = await makeProduct(3) // غیرمنفی
+      const recipe = await db.recipe.create({
+        data: {
+          organizationId,
+          outputProductId,
+          outputQty: 1,
+          createdById: userId,
+          inputs: { create: [{ productId: targetProductId, qty: 2 }] },
+        },
+      })
+      const order = await db.productionOrder.create({
+        data: { organizationId, recipeId: recipe.id, outputProductId, outputQty: 1, producedAt: new Date(), createdById: userId },
+      })
+      const productionInput = await db.productionInput.create({
+        data: { productionOrderId: order.id, productId: targetProductId, qty: 2, unitCost: 1, amount: 2 },
+      })
+
+      const discrepancyId = await makeDiscrepancy({
+        productId: targetProductId,
+        qty: 1,
+        source: 'PRODUCTION_SHORTAGE',
+        productionInputId: productionInput.id,
+      })
+
+      const beforeMoveCount = await db.stockMove.count({ where: { organizationId } })
+
+      const input: ResolveDiscrepancyInput = {
+        discrepancyId,
+        organizationId,
+        actorId: userId,
+        kind: 'RECIPE_INACCURATE',
+        note: 'اصلاح فرمول — تست ۱۱w',
+        payload: { recipeId: recipe.id, inputs: [{ productId: targetProductId, qty: 9 }] },
+      }
+
+      const result = await db.$transaction((tx) => resolveDiscrepancy(tx, input))
+      expect(result.stockMoveId).toBeNull()
+      expect(result.expenseDocId).toBeNull()
+      expect(result.purchaseInvoiceId).toBeNull()
+
+      const afterMoveCount = await db.stockMove.count({ where: { organizationId } })
+      expect(afterMoveCount).toBe(beforeMoveCount) // صفر حرکت تازه
+
+      const row = await db.inventoryDiscrepancy.findUniqueOrThrow({ where: { id: discrepancyId } })
+      expect(row.status).toBe('RESOLVED') // commit شد، نه رد
+
+      const inputs = await db.recipeInput.findMany({ where: { recipeId: recipe.id } })
+      expect(inputs.find((i) => i.productId === targetProductId)!.qty).toBe(9)
+    })
+  })
+
+  describe('SUPPLIER_FREEBIE — payload.purchaseInvoiceId از راه resolveDiscrepancy (کارت ۱۱w)', () => {
+    it('ثبت موفق — قلم اشانتیون روی فاکتور CONFIRMED، لینک purchaseInvoiceId پر می‌شود', async () => {
+      const productId = await makeProduct(20)
+      const invoice = await db.purchaseInvoice.create({
+        data: {
+          organizationId,
+          supplierId,
+          number: `INV-11w-${Date.now()}`,
+          invoiceDate: new Date(),
+          subtotal: 20_000,
+          discount: 0,
+          total: 20_000,
+          status: 'CONFIRMED',
+          confirmedAt: new Date(),
+          createdById: userId,
+        },
+        select: { id: true },
+      })
+      await db.purchaseInvoiceItem.create({
+        data: {
+          purchaseInvoiceId: invoice.id,
+          productId,
+          qty: 20,
+          unitPrice: 1_000,
+          amount: 20_000,
+          discountAmount: 0,
+          netAmount: 20_000,
+          allocatedExpense: 0,
+          landedUnitCost: 1_000,
+        },
+      })
+      await db.stockMove.create({
+        data: { organizationId, productId, type: 'PURCHASE', qty: 20, unitCost: 1_000, purchaseInvoiceId: invoice.id, createdById: userId },
+      })
+
+      const discrepancyId = await makeDiscrepancy({ productId, qty: -5 }) // اضافه کشف‌شده (ق۲: منفی=اضافه)
+      const input: ResolveDiscrepancyInput = {
+        discrepancyId,
+        organizationId,
+        actorId: userId,
+        kind: 'SUPPLIER_FREEBIE',
+        note: 'اشانتیون — تست ۱۱w',
+        payload: { purchaseInvoiceId: invoice.id },
+      }
+
+      const result = await db.$transaction((tx) => resolveDiscrepancy(tx, input))
+      expect(result.stockMoveId).toBeTruthy()
+      expect(result.purchaseInvoiceId).toBe(invoice.id)
+      expect(result.expenseDocId).toBeNull()
+
+      const item = await db.purchaseInvoiceItem.findFirst({ where: { purchaseInvoiceId: invoice.id, isFreebie: true } })
+      expect(item).not.toBeNull()
+      expect(item!.qty).toBe(5)
+      expect(item!.netAmount).toBe(0)
+
+      const row = await db.inventoryDiscrepancy.findUniqueOrThrow({ where: { id: discrepancyId } })
+      expect(row.status).toBe('RESOLVED')
+      expect(row.purchaseInvoiceId).toBe(invoice.id)
+    })
+  })
+
+  describe('UNRECORDED_PURCHASE — از راه resolveDiscrepancy (کارت ۱۱w)', () => {
+    it('ثبت موفق — فاکتور خرید CONFIRMED تازه، StockMove از نوع PURCHASE', async () => {
+      const productId = await makeProduct(100)
+      const discrepancyId = await makeDiscrepancy({ productId, qty: -5 })
+
+      const input: ResolveDiscrepancyInput = {
+        discrepancyId,
+        organizationId,
+        actorId: userId,
+        kind: 'UNRECORDED_PURCHASE',
+        note: 'خرید ثبت‌نشده — تست ۱۱w',
+        payload: { supplierId, amount: 50_000 },
+      }
+
+      const result = await db.$transaction((tx) => resolveDiscrepancy(tx, input))
+      expect(result.stockMoveId).toBeTruthy()
+      expect(result.purchaseInvoiceId).toBeTruthy()
+      expect(result.expenseDocId).toBeNull()
+
+      const invoice = await db.purchaseInvoice.findUniqueOrThrow({ where: { id: result.purchaseInvoiceId! } })
+      expect(invoice.status).toBe('CONFIRMED')
+      expect(invoice.total).toBe(50_000)
+
+      const row = await db.inventoryDiscrepancy.findUniqueOrThrow({ where: { id: discrepancyId } })
+      expect(row.status).toBe('RESOLVED')
+    })
+  })
+
+  describe('گاردهای مشترک دیسپچر — دست‌نخورده پس از سیم‌کشی تازه', () => {
+    it('توضیح خالی — DiscrepancyResolutionNoteRequiredError، هیچ تغییری روی ردیف نمی‌افتد', async () => {
+      const productId = await makeProduct(0)
+      await db.$transaction((tx) =>
+        applyStockMove(tx, { organizationId, productId, type: 'PURCHASE', qty: 10, unitCost: 1_000, createdById: userId }),
+      )
+      const discrepancyId = await makeDiscrepancy({ productId, qty: 1 })
+
+      await expect(
+        db.$transaction((tx) =>
+          resolveDiscrepancy(tx, { discrepancyId, organizationId, actorId: userId, kind: 'WASTAGE', note: '   ', payload: {} }),
+        ),
+      ).rejects.toBeInstanceOf(DiscrepancyResolutionNoteRequiredError)
+
+      const row = await db.inventoryDiscrepancy.findUniqueOrThrow({ where: { id: discrepancyId } })
+      expect(row.status).toBe('OPEN')
+    })
+
+    it('مغایرت سازمان دیگر — DiscrepancyNotFoundError (۴۰۴ در route)', async () => {
+      const otherOrg = await db.organization.create({
+        data: { name: 'سازمان دیگر — تست ۱۱w', slug: `phase19-card11w-other-${Date.now()}` },
+      })
+      const productId = await makeProduct(0)
+      const discrepancyId = await makeDiscrepancy({ productId, qty: 1 })
+      try {
+        await expect(
+          db.$transaction((tx) =>
+            resolveDiscrepancy(tx, {
+              discrepancyId,
+              organizationId: otherOrg.id,
+              actorId: userId,
+              kind: 'WASTAGE',
+              note: 'x',
+              payload: {},
+            }),
+          ),
+        ).rejects.toBeInstanceOf(DiscrepancyNotFoundError)
+      } finally {
+        await db.organization.delete({ where: { id: otherOrg.id } })
+      }
+    })
   })
 })

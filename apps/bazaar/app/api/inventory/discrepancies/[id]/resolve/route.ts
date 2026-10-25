@@ -6,6 +6,20 @@
 // ⚠️ فقط POST — کارت ۰۵ مالک خواندن (GET فهرست/جزئیات) است، این مسیر write-only می‌ماند.
 // ⚠️ مسیر دورهٔ بسته: فقط رد با ۴۰۹ (پ۹ گزینهٔ «رد»، نه گزینهٔ منتخب ۰۴ «انتخاب در لحظه» —
 // آن کار کارت ۱۳ است و همین فایل را دوباره صاحب می‌شود، OQ-4 = ج، PACK.md).
+//
+// 🔴 کارت ۱۱w: چهار هندلر موج ۴ (resolve-wastage/recipe-fix/supplier-freebie/
+// unrecorded-purchase.ts) خطاهای نام‌دار خودشان را پرتاب می‌کنند که پیش از این‌جا
+// نگاشته نمی‌شدند و بی‌صدا به ۵۰۰ می‌افتادند. به‌جای یک شاخهٔ `instanceof` به‌ازای هر
+// کلاس، یک مکانیزم عمومی: `DOMAIN_ERROR_CLASSES` فهرست همهٔ کلاس‌های خطای دامنهٔ این
+// چهار فایل است و یک شاخهٔ واحد با `.some(instanceof)` همهٔ آن‌ها را ۴۲۲ می‌کند. هیچ
+// کلاس هندلری هنوز از یک پایهٔ مشترک (`ResolutionDomainError`) ارث نمی‌برد (سند کارت:
+// «Handler classes do not extend it yet»), پس این فهرست + یک شاخه، دقیقاً همان
+// «list of instanceof checks in one place» است که سند کارت صریحاً پذیرفته.
+// `UnrecordedPurchaseClosedPeriodError` از این فهرست جداست چون پیام‌اش باید نام دوره
+// را با closedPeriodMessage بسازد، نه err.message خام.
+//
+// منطق نگاشت در `mapResolveError` (پایین) از بدنهٔ POST جدا شد تا بدون NextRequest/
+// session واقعی هم تست‌پذیر باشد — تست‌های کارت ۱۱w مستقیم همین تابع را صدا می‌زنند.
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
@@ -19,6 +33,24 @@ import {
   resolveDiscrepancy,
   type ResolveDiscrepancyInput,
 } from '@/lib/inventory/resolve-discrepancy'
+import { WastageUnitCostUnknownError } from '@/lib/inventory/resolve-wastage'
+import {
+  RecipeFixMissingRecipeError,
+  RecipeFixOutputAsInputError,
+  RecipeFixRecipeMismatchError,
+  RecipeFixTargetProductMissingError,
+  RecipeFixUnknownProductError,
+} from '@/lib/inventory/resolve-recipe-fix'
+import {
+  SupplierFreebieInvoiceNotConfirmedError,
+  SupplierFreebieInvoiceNotFoundError,
+  SupplierFreebieQtyError,
+} from '@/lib/inventory/resolve-supplier-freebie'
+import {
+  UnrecordedPurchaseClosedPeriodError,
+  UnrecordedPurchaseInvalidInvoiceDateError,
+  UnrecordedPurchaseSupplierNotFoundError,
+} from '@/lib/inventory/resolve-unrecorded-purchase'
 
 // پ۲/سند کارت: «توضیح اصلاح اجباری است» — همان پیام adjustmentSubmitSchema در
 // app/api/inventory/count/route.ts، برای هر پنج نوع بی‌استثنا.
@@ -47,10 +79,14 @@ const recipeInaccurateBodySchema = noteSchema.extend({
   }),
 })
 
-// پ۳/OQ-7: اشانتیون تأمین‌کننده — رسید ورودی بهای صفر.
+// پ۳/OQ-7: اشانتیون تأمین‌کننده — رسید ورودی بهای صفر روی یک فاکتور خرید تأییدشدهٔ
+// مشخص (کارت ۱۱w: purchaseInvoiceId اجباری — شرح کامل در resolve-discrepancy.ts).
 const supplierFreebieBodySchema = noteSchema.extend({
   kind: z.literal('SUPPLIER_FREEBIE'),
-  payload: z.object({ supplierId: z.string().trim().min(1).nullish() }),
+  payload: z.object({
+    supplierId: z.string().trim().min(1).nullish(),
+    purchaseInvoiceId: z.string().trim().min(1, 'فاکتور خرید باید انتخاب شود'),
+  }),
 })
 
 // پ۱۲: خرید ثبت‌نشده — فاکتور خرید تازه (تأمین‌کننده، مبلغ؛ مقدار از خودِ ردیف مغایرت).
@@ -82,6 +118,54 @@ const resolveBodySchema = z.discriminatedUnion('kind', [
   unrecordedPurchaseBodySchema,
   purchaseInvoiceErrorBodySchema,
 ])
+
+// 🔴 کارت ۱۱w — مکانیزم عمومی نگاشت خطای دامنه به ۴۲۲ (کامنت سر فایل). هر پنج کلاس از
+// چهار فایل هندلر موج ۴ که پیش از این کارت نگاشته نمی‌شدند؛ افزودن یک کلاس تازه از همان
+// فایل‌ها یعنی فقط یک سطر به همین فهرست، نه یک شاخهٔ تازه.
+const DOMAIN_ERROR_CLASSES = [
+  WastageUnitCostUnknownError,
+  RecipeFixMissingRecipeError,
+  RecipeFixRecipeMismatchError,
+  RecipeFixOutputAsInputError,
+  RecipeFixTargetProductMissingError,
+  RecipeFixUnknownProductError,
+  SupplierFreebieInvoiceNotFoundError,
+  SupplierFreebieInvoiceNotConfirmedError,
+  SupplierFreebieQtyError,
+  UnrecordedPurchaseSupplierNotFoundError,
+  UnrecordedPurchaseInvalidInvoiceDateError,
+] as const
+
+interface MappedError {
+  message: string
+  status: number
+}
+
+/**
+ * نگاشت خطای پرتاب‌شدهٔ `resolveDiscrepancy`/هندلرهای نوع نتیجه به (پیام، کد HTTP) —
+ * از بدنهٔ POST جدا تا بدون NextRequest/session واقعی هم مستقیم تست شود (کارت ۱۱w).
+ * `null` یعنی خطا شناخته‌شده نیست — صدازننده باید دوباره throw کند (۵۰۰).
+ */
+export function mapResolveError(err: unknown): MappedError | null {
+  if (err instanceof ClosedPeriodError) {
+    return { message: closedPeriodMessage(err.jalaliYear, err.quarter, 'نتیجه'), status: 409 }
+  }
+  if (err instanceof DiscrepancyNotFoundError) return { message: 'مغایرت یافت نشد', status: 404 }
+  if (err instanceof DiscrepancyAlreadyResolvedError) return { message: 'این مغایرت قبلاً بررسی شده است', status: 409 }
+  if (err instanceof DiscrepancyResolutionNoteRequiredError) return { message: 'توضیح اصلاح اجباری است', status: 422 }
+  if (err instanceof DiscrepancyResolutionEffectMissingError) {
+    return { message: 'این نوع نتیجه هنوز پیاده‌سازی نشده است', status: 501 }
+  }
+  // کارت ۱۱: کلاس جدا از ClosedPeriodError عمداً — تاریخ‌گذاری عقب‌افتادهٔ خرید
+  // ثبت‌نشده، نه قفل دورهٔ جاری assertPeriodOpen.
+  if (err instanceof UnrecordedPurchaseClosedPeriodError) {
+    return { message: closedPeriodMessage(err.jalaliYear, err.quarter, 'نتیجه'), status: 422 }
+  }
+  if (DOMAIN_ERROR_CLASSES.some((ErrorClass) => err instanceof ErrorClass)) {
+    return { message: (err as Error).message, status: 422 }
+  }
+  return null
+}
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
@@ -134,15 +218,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const result = await db.$transaction((tx) => resolveDiscrepancy(tx, input))
     return NextResponse.json({ success: true, data: result })
   } catch (err) {
-    if (err instanceof ClosedPeriodError) {
-      return jsonError(closedPeriodMessage(err.jalaliYear, err.quarter, 'نتیجه'), 409)
-    }
-    if (err instanceof DiscrepancyNotFoundError) return jsonError('مغایرت یافت نشد', 404)
-    if (err instanceof DiscrepancyAlreadyResolvedError) return jsonError('این مغایرت قبلاً بررسی شده است', 409)
-    if (err instanceof DiscrepancyResolutionNoteRequiredError) return jsonError('توضیح اصلاح اجباری است', 422)
-    if (err instanceof DiscrepancyResolutionEffectMissingError) {
-      return jsonError('این نوع نتیجه هنوز پیاده‌سازی نشده است', 501)
-    }
+    const mapped = mapResolveError(err)
+    if (mapped) return jsonError(mapped.message, mapped.status)
     throw err
   }
 }

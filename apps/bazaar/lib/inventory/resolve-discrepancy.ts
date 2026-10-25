@@ -29,31 +29,42 @@
 //
 // ── دیسپچر پنج نوع نتیجه (پ۲ ب) ──────────────────────────────────────────────
 //
-// کارت‌های ۰۸–۱۲ هرکدام یک ماژول جدا می‌سازند (resolve-wastage.ts و مانند آن) که این
+// کارت‌های ۰۸–۱۲ هرکدام یک ماژول جدا ساختند (resolve-wastage.ts و مانند آن) که این
 // امضا را پیاده می‌کنند:
 //
 //     type ResolutionKindHandler<P> = (tx, ctx: ResolutionContext<P>) => Promise<ResolutionEffectResult>
 //
-// 🔴 **شکاف واقعی، نه فرضی**: جدول مالکیت PACK.md فایل‌های کارت‌های ۰۸–۱۲ را فقط
-// lib/inventory/resolve-<kind>.ts می‌داند؛ این فایل (resolve-discrepancy.ts) و
-// route.ts (تا پیش از بازمالکیت کارت ۱۳) در فهرست مسیرهای هیچ‌کدام از ۰۸–۱۲ نیست. پس
-// آن پنج فایل هنوز وجود ندارند و این فایل نمی‌تواند همین امروز از آن‌ها import کند.
-// راه‌حل: یک registry کاملاً کلید‌دار (`KindHandlerRegistry`، هر پنج کلید اجباری —
-// نبودن یک کلید خودش خطای کامپایل است) که با مقدار پیش‌فرض «پیاده‌سازی نشده» پر می‌شود،
-// به‌علاوهٔ `registerResolutionKindHandler` برای جای‌گذاری یک پیاده‌سازی واقعی. دیسپچر
-// (`runKindHandler`) خودش یک `switch` جامع روی enum است، بدون `default` — با
-// `strict: true` (بدون نیاز به noImplicitReturns، سنجیده با tsc مستقیم) افزودن
-// عضو ششم به enum بدون افزودن case همین‌جا خطای کامپایل TS2366 می‌دهد، دقیقاً خواستهٔ
-// کارت. امضای صادرشدهٔ `resolveDiscrepancy(tx, input)` دقیقاً همان دو-آرگومانی سند کارت
-// می‌ماند؛ registry یک جزء داخلی است، نه آرگومان سوم.
+// دیسپچر (`runKindHandler`) خودش یک `switch` جامع روی enum است، بدون `default` — با
+// `strict: true` افزودن عضو ششم به enum بدون افزودن case همین‌جا خطای کامپایل
+// TS2366 می‌دهد. امضای صادرشدهٔ `resolveDiscrepancy(tx, input)` دقیقاً همان
+// دو-آرگومانی سند کارت می‌ماند؛ registry یک جزء داخلی است، نه آرگومان سوم.
 //
-// وقتی کارت‌های ۰۸–۱۲ فایل خودشان را ساختند، یک‌خطی می‌شوند: در پایین همین فایل،
-// `registerResolutionKindHandler('WASTAGE', resolveWastage)` (برای مثال) به‌جای
-// placeholder. هر کارت فقط خطِ خودش را عوض می‌کند؛ پنج کارت پنج خطِ متفاوت‌اند، تصادمی
-// نیست. این خط باید در گزارش این کارت به مدیر گفته شود تا جدول مالکیت PACK.md یا
-// به‌روز شود یا صریحاً تأیید شود — خودِ من این فایل را مالک تنها کارت ۰۷ می‌دانم.
+// 🔴 کارت ۱۱w (PACK.md: «wiring decision BZR-M24») این registry را می‌بندد: چهار نوع
+// نتیجهٔ موج ۴ (WASTAGE/RECIPE_INACCURATE/SUPPLIER_FREEBIE/UNRECORDED_PURCHASE) اینجا
+// با import استاتیک وصل می‌شوند — بدون هیچ `register…` در زمان اجرا.
+// `registerResolutionKindHandler` حذف شد (grep پیش از حذف: فقط همین فایل و تست خودش
+// صدایش می‌زدند). PURCHASE_INVOICE_ERROR همچنان placeholder «پیاده‌سازی نشده» است
+// (کارت ۱۲ سیم‌کشی‌اش می‌کند).
+//
+// 🔴 SUPPLIER_FREEBIE نکتهٔ خاص دارد: `resolveSupplierFreebie` (کارت ۱۰) روی
+// `SupplierFreebieResolutionPayload` نوشته شده بود — همان `SupplierFreebiePayload`
+// پایین + `purchaseInvoiceId: string` اجباری (کامنت سر resolve-supplier-freebie.ts:
+// «این فاکتور که کالای کسری از آن آمده را نمی‌شد از snapshot/supplierId تعیین کرد»).
+// کارت ۱۱w آن فیلد را مستقیم به `SupplierFreebiePayload` همین‌جا اضافه می‌کند تا نوع
+// محلی کارت ۱۰ زائد شود — پس از این تغییر دو تایپ ساختاری یکی‌اند و
+// `resolveSupplierFreebie` مستقیم در registry جا می‌گیرد، بدون هیچ adapter.
+//
+// 🔴 RECIPE_INACCURATE effect خالی: وقتی moجودی کالا در لحظهٔ اصلاح منفی نیست،
+// `resolveRecipeFix` طبق سند کارت ۰۹ `{}` برمی‌گرداند (فرمول اصلاح شد، هیچ حرکت انباری
+// لازم نبود). گارد پایین («effect بی‌اثر یعنی ممیزی‌ناپذیر») این حالت را فقط برای همین
+// یک نوع نادیده می‌گیرد — برای چهار نوع دیگر effect خالی همچنان خطا است، دقیقاً سند کارت
+// ۱۱w («keep the guard for every other kind»).
 import type { $Enums, Prisma } from '@prisma/bazaar-client'
 import { assertPeriodOpen } from '@/lib/periods/closed-period-guard'
+import { resolveWastage } from './resolve-wastage'
+import { resolveRecipeFix } from './resolve-recipe-fix'
+import { resolveSupplierFreebie } from './resolve-supplier-freebie'
+import { resolveUnrecordedPurchase } from './resolve-unrecorded-purchase'
 
 type Tx = Prisma.TransactionClient
 export type DiscrepancyResolutionKind = $Enums.DiscrepancyResolutionKind
@@ -77,9 +88,15 @@ export interface RecipeInaccuratePayload {
 
 /** پ۳/OQ-7: اشانتیون تأمین‌کننده — رسید ورودی با بهای صفر، جذب‌شده در میانگین موزون
  *  کل گردش (ق۱۰: صفر یک بهای شناخته‌شده است، نه null). supplierId فقط برای یادداشت
- *  ممیزی حرکت، لینک رسمی نیست. */
+ *  ممیزی حرکت، لینک رسمی نیست.
+ *
+ *  `purchaseInvoiceId` (کارت ۱۱w): هیچ راه دیگری «کدام فاکتور تأییدشده» این قلم را
+ *  بگیرد وجود ندارد — نه از `DiscrepancyRecordSnapshot` (هیچ ارجاعی به PurchaseInvoice
+ *  ندارد)، نه از supplierId (یک تأمین‌کننده می‌تواند چند فاکتور تأییدشده داشته باشد).
+ *  اجباری، نه اختیاری — نتیجهٔ اشانتیون بی‌فاکتور اصلاً معنی ندارد. */
 export interface SupplierFreebiePayload {
   supplierId?: string | null
+  purchaseInvoiceId: string
 }
 
 /** پ۱۲: خرید ثبت‌نشده — از همان صفحه یک فاکتور خرید تأییدشده ساخته می‌شود. qty از
@@ -116,7 +133,8 @@ export type ResolveDiscrepancyInput =
 /** هر سه عمداً اختیاری — کارت ۰۱ هیچ CHECK ای اجبار نمی‌کند دقیقاً کدام پر باشد
  *  (سنجیده، migration.sql فقط resolutionKind/resolvedAt/resolvedById را اجبار
  *  می‌کند)، پس `resolveDiscrepancy` خودش پایین یک گارد اضافه می‌گذارد: دست‌کم یکی
- *  باید پر باشد وگرنه نتیجه بی‌اثر و ممیزی‌ناپذیر است. */
+ *  باید پر باشد وگرنه نتیجه بی‌اثر و ممیزی‌ناپذیر است — جز RECIPE_INACCURATE
+ *  (کامنت بالای فایل، کارت ۱۱w). */
 export interface ResolutionEffectResult {
   stockMoveId?: string | null
   expenseDocId?: string | null
@@ -162,24 +180,15 @@ function notImplemented<P>(kind: DiscrepancyResolutionKind): ResolutionKindHandl
   }
 }
 
-// registry داخلی — کارت‌های ۰۸–۱۲ یک به یک placeholder خودشان را با import واقعی‌شان
-// عوض می‌کنند (کامنت بالای فایل). نگه‌داشتن به‌صورت `let` + تابع setter، نه export مستقیم
-// آبجکت، تا امکان جای‌گذاری تستی (پایین، برای تست رقابت) هم از همین مسیر عمومی بگذرد،
-// نه یک API موازی فقط-برای-تست.
+// registry — چهار نوع موج ۴ با import استاتیک (کارت ۱۱w). PURCHASE_INVOICE_ERROR
+// همچنان placeholder تا کارت ۱۲. `const` ساده، بدون مسیر register زمان‌اجرا — چیزی
+// خارج از این فایل آن را صدا نمی‌زد (grep پیش از حذف).
 const handlers: KindHandlerRegistry = {
-  WASTAGE: notImplemented('WASTAGE'),
-  RECIPE_INACCURATE: notImplemented('RECIPE_INACCURATE'),
-  SUPPLIER_FREEBIE: notImplemented('SUPPLIER_FREEBIE'),
-  UNRECORDED_PURCHASE: notImplemented('UNRECORDED_PURCHASE'),
+  WASTAGE: resolveWastage,
+  RECIPE_INACCURATE: resolveRecipeFix,
+  SUPPLIER_FREEBIE: resolveSupplierFreebie,
+  UNRECORDED_PURCHASE: resolveUnrecordedPurchase,
   PURCHASE_INVOICE_ERROR: notImplemented('PURCHASE_INVOICE_ERROR'),
-}
-
-/** محل واقعی اتصال ماژول‌های نوع نتیجه (کارت‌های ۰۸–۱۲) و محل تزریق دوبل تست. */
-export function registerResolutionKindHandler<K extends DiscrepancyResolutionKind>(
-  kind: K,
-  handler: KindHandlerRegistry[K],
-): void {
-  handlers[kind] = handler
 }
 
 async function runKindHandler(tx: Tx, input: ResolveDiscrepancyInput, base: Omit<ResolutionContext<unknown>, 'payload'>): Promise<ResolutionEffectResult> {
@@ -214,7 +223,8 @@ export class DiscrepancyAlreadyResolvedError extends Error {
 }
 
 /** ماژول نوع نتیجه چیزی ممیزی‌پذیر برنگرداند — کارت ۰۱ این را با CHECK اجبار نمی‌کند
- *  (سنجیده)، پس این تابع خودش سدی سخت‌گیرتر از سند کارت می‌گذارد. */
+ *  (سنجیده)، پس این تابع خودش سدی سخت‌گیرتر از سند کارت می‌گذارد. استثنا:
+ *  RECIPE_INACCURATE با موجودی غیرمنفی (کامنت بالای فایل، کارت ۱۱w). */
 export class DiscrepancyResolutionEffectMissingError extends Error {
   constructor(public readonly kind: DiscrepancyResolutionKind) {
     super(`RESOLUTION_EFFECT_MISSING:${kind}`)
@@ -290,7 +300,11 @@ export async function resolveDiscrepancy(tx: Tx, input: ResolveDiscrepancyInput)
     now,
   })
 
-  if (!effect.stockMoveId && !effect.expenseDocId && !effect.purchaseInvoiceId) {
+  const hasEffect = Boolean(effect.stockMoveId) || Boolean(effect.expenseDocId) || Boolean(effect.purchaseInvoiceId)
+  // 🔴 کارت ۱۱w: effect خالی فقط برای RECIPE_INACCURATE مجاز است — موجودی غیرمنفی یعنی
+  // resolveRecipeFix فرمول را اصلاح کرد و درست است که هیچ حرکت انباری ننویسد (کامنت
+  // بالای فایل). هر چهار نوع دیگر همچنان این گارد را می‌گیرند.
+  if (!hasEffect && input.kind !== 'RECIPE_INACCURATE') {
     throw new DiscrepancyResolutionEffectMissingError(input.kind)
   }
 
