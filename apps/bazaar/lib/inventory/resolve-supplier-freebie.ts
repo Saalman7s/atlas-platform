@@ -1,42 +1,45 @@
 // فاز ۱۹ کارت ۱۰ (سند docs/bazaar/features/inventory-discrepancy.md §۱، §۵ پ۳؛
-// تصمیم‌های پک ق۴/ق۸/ق۱۰؛ OQ-7 = ج — PACK.md ۱۴۰۵/۰۸/۰۱): نتیجهٔ بررسی «اشانتیون
-// تأمین‌کننده» — «جنس بیشتر از فاکتور آمده و هیچ‌وقت ثبت نشده» (سند §۱). قلم اشانتیون
-// با قیمت ۰ روی همان فاکتور خریدِ تأییدشده‌ای که کالای کسری از آن آمده ثبت می‌شود، و
-// سیستم بهایش را با میانگین‌گیری از کل گردش حساب می‌کند (۰۴، §۵ پ۳).
+// تصمیم‌های پک ق۴/ق۸/ق۱۰؛ OQ-7 = ج — PACK.md ۱۴۰۵/۰۸/۰۱) + کارت ۱۰c (بازسرشکن پس از
+// نتیجه): نتیجهٔ بررسی «اشانتیون تأمین‌کننده» — «جنس بیشتر از فاکتور آمده و هیچ‌وقت
+// ثبت نشده» (سند §۱). قلم اشانتیون با قیمت ۰ روی همان فاکتور خریدِ تأییدشده‌ای که کالای
+// کسری از آن آمده ثبت می‌شود، و سیستم بهایش را با میانگین‌گیری از کل گردش حساب می‌کند
+// (۰۴، §۵ پ۳).
 //
-// 🔴 شکاف واقعی در قرارداد کارت ۰۷، باید در گزارش این کارت به مدیر گفته شود — این فایل
-// آن را ویرایش نکرده، resolve-discrepancy.ts دست‌نخورده می‌ماند:
-//
-// `SupplierFreebiePayload` (resolve-discrepancy.ts) فقط `{ supplierId?: string | null }`
-// است، و کامنت خودِ کارت ۰۷ می‌گوید supplierId «فقط برای یادداشت ممیزی حرکت است، لینک
-// رسمی نیست». `DiscrepancyRecordSnapshot` هم هیچ ارجاعی به `PurchaseInvoice` ندارد
-// (فقط id/organizationId/productId/qty/source/systemQtyAtDiscovery/productionInputId).
-// پس هیچ راهی برای تعیین «کدام فاکتور تأییدشده» این قلم را بگیرد در دست نیست —
-// نه از snapshot، نه از supplierId (یک تأمین‌کننده می‌تواند چند فاکتور تأییدشده برای
-// همان کالا داشته باشد؛ حدس‌زدنِ «آخرین فاکتور» یک تصمیم کسب‌وکاری است که این کارت حق
-// گرفتنش را ندارد — دقیقاً «تصمیمی که کارت گرفته را دوباره‌طراحی نکن» ولی اینجا اصلاً
-// تصمیمی گرفته نشده).
-//
-// راه‌حل این فایل: `SupplierFreebieResolutionPayload` را **اینجا**، گسترش‌یافته از
-// `SupplierFreebiePayload`، با یک `purchaseInvoiceId: string` اجباری تعریف می‌کند و
-// `resolveSupplierFreebie` را روی همین تایپ گسترش‌یافته صادر می‌کند — یعنی این امضا با
-// `ResolutionKindHandler<SupplierFreebiePayload>` (قرارداد ۰۷) یکی نیست و تا وقتی آن
-// فایل `purchaseInvoiceId` را به `SupplierFreebiePayload` و route.ts
-// (`supplierFreebieBodySchema`) اضافه نکند، کارت ۱۱w نمی‌تواند این هندلر را مستقیم به
-// registry وصل کند. تست پایین این تابع را مستقیم صدا می‌زند، نه از راه `resolveDiscrepancy`.
+// `SupplierFreebiePayload` (resolve-discrepancy.ts، کارت ۱۱w) از قبل `purchaseInvoiceId:
+// string` اجباری دارد — کارت ۱۰ این فیلد را لازم داشت و کارت ۱۱w آن را مستقیم به تایپ ۰۷
+// اضافه کرد تا تایپ محلی این فایل زائد شود (دیدن تاریخچه: `git log -p` همین فایل در
+// کامیت ۶۸۵۹۳۴۸۹ برای توضیح کامل چرا snapshot/supplierId کافی نبودند). پس اینجا دیگر
+// adapter/گسترش جدا لازم نیست — `resolveSupplierFreebie` مستقیم `ResolutionKindHandler
+// <SupplierFreebiePayload>` است و بدون تبدیل در registry (resolve-discrepancy.ts) جا
+// می‌گیرد.
 //
 // 🔴 OQ-7 = ج (PACK.md): فاکتوری که قلم اشانتیون دارد باید هزینهٔ حمل/گمرکش را به نسبت
-// **مقدار** سرشکن کند، نه netAmount. آن بازسرشکن داخل `replaceExpenseLines`/
-// `reallocatePurchaseInvoiceExpenseLines` (lib/costing/expense-lines.ts، خارج از مسیرهای
-// این کارت) اتفاق می‌افتد، نه اینجا — `recomputeLandedCost` (پایین) فقط Σ تخصیص‌های
-// **موجود** را دوباره می‌خواند و هیچ‌وقت آن‌ها را دوباره تقسیم نمی‌کند
-// (lib/costing/recompute-landed-cost.ts:22). پس فراخوانش اینجا، طبق سند خودِ کارت،
-// باید **چیزی عوض نکند** و همین هم باید در تست ادعا شود، نه اصلاح شود. تغییر واقعی
-// OQ-7 — دو جا: `replaceExpenseLines` (خط ~۱۹۸-۲۰۶) و
-// `reallocatePurchaseInvoiceExpenseLines` (خط ~۲۴۶-۲۵۴) در expense-lines.ts باید وزن
-// `splitProportional` را از `netAmount` به `qty` عوض کنند **فقط وقتی** دست‌کم یک قلم آن
-// فاکتور `isFreebie: true` دارد؛ بقیهٔ فاکتورها همان وزن `netAmount` می‌مانند — این فایل
-// آن را نمی‌سازد چون expense-lines.ts مال هیچ کارت موج ۴ نیست.
+// **مقدار** سرشکن کند، نه netAmount — `expenseSplitWeights` در lib/costing/
+// expense-lines.ts (کارت ۱۰b) همین قاعده را در هر دو مسیر سرشکن پیاده کرده. کارت ۱۰
+// فقط `recomputeLandedCost` را صدا می‌زد که هیچ‌وقت تخصیص‌های موجود را دوباره تقسیم
+// نمی‌کند (lib/costing/recompute-landed-cost.ts:۱۳) — یعنی مسیر تنها جایی که فاکتورِ
+// حاوی اشانتیون *ساخته* می‌شود هیچ‌وقت پاسخ ۰۴ را واقعاً اجرا نمی‌کرد: اشانتیون همیشه
+// `landedUnitCost = 0` می‌ماند و قلم پرداختی هم سهم netAmount-محور قبلی را حفظ می‌کرد.
+//
+// کارت ۱۰c این شکاف را می‌بندد: بعد از ساخت قلم اشانتیون، همان تراکنش
+// `reallocatePurchaseInvoiceExpenseLines` (lib/costing/expense-lines.ts) را روی همین
+// فاکتور صدا می‌زند — آن تابع خودش `recomputeLandedCost` را هم در انتها صدا می‌زند، پس
+// فراخوان مستقیم قبلی این فایل به `recomputeLandedCost` حذف شد (تکراری/قدیمی بود).
+// اگر فاکتور هیچ `ExpenseDoc`ای نداشته باشد، آن تابع زود برمی‌گردد و فقط بها را بدون
+// تغییر بازمحاسبه می‌کند — یعنی «بدون حمل، چیزی برای تقسیم نیست» درست همان رفتار قبلی
+// (اشانتیون صفر) را بی هیچ کد جدا نتیجه می‌دهد.
+//
+// 🔴 StockMove.unitCost اشانتیون: `applyStockMove` دیگر عدد `0` را هاردکد نمی‌کند —
+// بعد از بازسرشکن، `landedUnitCost` تازهٔ همان قلم را دوباره می‌خواند و همان را به‌عنوان
+// unitCost حرکت انبار می‌نویسد. دلیل، با الگوی خودِ کدبیس: `.../purchase-invoices/[id]/
+// confirm/route.ts` (خط ~۷۹) دقیقاً همین قاعده را دارد — «تمام‌شده = هر چه در لحظهٔ ثبت
+// این حرکت شناخته است»، و کاردکس بعداً هیچ‌وقت بازنویسی نمی‌شود، چون میانگین موزونِ
+// **دوره‌ای** (بند ۴-۳) دقیقاً برای همین انتخاب شده، نه عدد جاری. اینجا، در لحظهٔ ثبتِ
+// همین حرکت، حمل/گمرکِ فاکتور از قبل موجود است و با همین فراخوان بازسرشکن می‌شود — پس
+// «شناخته‌شده در لحظهٔ ثبت» برای اشانتیون دیگر صفر نیست، سهمِ آن از حمل است (اگر فاکتور
+// حملی داشته باشد). با فاکتور بدون حمل، سهم همچنان صفر است و چیزی در رفتار قبلی عوض
+// نمی‌شود. ق۱۰ (پایین‌تر) دست‌نخورده می‌ماند: عدد همچنان **صریح** است (۰ وقتی بدون حمل)
+// نه `null` — فقط منبع عدد از «هاردکد» به «خوانده‌شده از قلم بعد از بازسرشکن» عوض شده.
 //
 // 🔴 `Product.purchasePrice`/`currentUnitCost` عمداً دست‌نخورده می‌مانند — سند کارت:
 // نوشتن بهای صفر در آن دو ستون به صندوق/تولید می‌گوید «این کالا رایگان است»، که غلط است؛
@@ -50,21 +53,11 @@
 // مغایرت (freebieNote) درون همان تراکنش دوباره پیدایش کن و `inventoryDiscrepancyId` را
 // روی آن بنویس.
 import type { Prisma } from '@prisma/bazaar-client'
-import { recomputeLandedCost } from '@/lib/costing/recompute-landed-cost'
+import { reallocatePurchaseInvoiceExpenseLines } from '@/lib/costing/expense-lines'
 import { applyStockMove } from './apply-stock-move'
-import type { ResolutionContext, ResolutionEffectResult, SupplierFreebiePayload } from './resolve-discrepancy'
+import type { ResolutionContext, ResolutionEffectResult, ResolutionKindHandler, SupplierFreebiePayload } from './resolve-discrepancy'
 
 type Tx = Prisma.TransactionClient
-
-/**
- * گسترش `SupplierFreebiePayload` (resolve-discrepancy.ts، کارت ۰۷) با فیلدی که آن
- * قرارداد کم دارد — شرح کامل در کامنت سر فایل. `supplierId` از والد به ارث می‌رسد و
- * همچنان فقط یادداشت ممیزی حرکت است، نه لینک.
- */
-export interface SupplierFreebieResolutionPayload extends SupplierFreebiePayload {
-  /** فاکتور خرید **تأییدشده**ای که کالای کسری از آن آمده — قلم اشانتیون همین‌جا ضمیمه می‌شود. */
-  purchaseInvoiceId: string
-}
 
 export class SupplierFreebieInvoiceNotFoundError extends Error {
   constructor(public readonly purchaseInvoiceId: string) {
@@ -89,15 +82,11 @@ export class SupplierFreebieQtyError extends Error {
   }
 }
 
-/**
- * `ResolutionKindHandler<SupplierFreebieResolutionPayload>` (دقیقاً همان امضای دو-آرگومانی
- * کارت ۰۷، روی تایپ گسترش‌یافتهٔ این فایل — کامنت سر فایل می‌گوید چرا با رجیستری ۰۷
- * دقیقاً یکی نیست). باید داخل همان `$transaction`ِ `resolveDiscrepancy` صدا زده شود.
- */
-export async function resolveSupplierFreebie(
+/** باید داخل همان `$transaction`ِ `resolveDiscrepancy` صدا زده شود. */
+export const resolveSupplierFreebie: ResolutionKindHandler<SupplierFreebiePayload> = async (
   tx: Tx,
-  ctx: ResolutionContext<SupplierFreebieResolutionPayload>,
-): Promise<ResolutionEffectResult> {
+  ctx: ResolutionContext<SupplierFreebiePayload>,
+): Promise<ResolutionEffectResult> => {
   const { discrepancy, payload, actorId } = ctx
 
   // مقدار اشانتیون: قدرمطلق qty مغایرت — «کمبود تولید» همیشه مثبت است (شرط
@@ -131,26 +120,33 @@ export async function resolveSupplierFreebie(
     select: { id: true },
   })
 
-  // سند کارت: این فراخوان باید چیزی عوض نکند (توضیح کامل در کامنت سر فایل — OQ-7).
-  // همهٔ اقلام همین فاکتور را می‌دهیم، نه فقط قلم تازه، تا اگر روزی expense-lines.ts
-  // بازسرشکنی کرد این خط به‌خودیِ‌خود درست عمل کند، بدون آنکه کسی یادش بیاید لیست را
-  // اینجا هم به‌روز کند.
-  const siblingItems = await tx.purchaseInvoiceItem.findMany({
-    where: { purchaseInvoiceId: invoice.id },
-    select: { id: true },
+  // OQ-7 = ج: اقلام این فاکتور الان یک `isFreebie: true` دارند، پس `expenseSplitWeights`
+  // (expense-lines.ts) از netAmount به qty سوئیچ می‌کند و حمل/گمرکِ موجود را به نسبت
+  // مقدار دوباره بین قلم پرداختی و اشانتیون تقسیم می‌کند — بدون حمل، زود برمی‌گردد و
+  // فقط بها را (بدون تغییر) بازمحاسبه می‌کند.
+  await reallocatePurchaseInvoiceExpenseLines(tx, {
+    organizationId: discrepancy.organizationId,
+    purchaseInvoiceId: invoice.id,
   })
-  await recomputeLandedCost(tx, siblingItems.map((i) => i.id))
 
-  // ق۸: حرکت انبار فقط از applyStockMove می‌گذرد. ق۱۰: unitCost صریحاً ۰ (بهای
-  // شناخته‌شده)، نه null (بهای ناشناخته) — یک رسید ۰ فقط میانگین را پایین می‌کشد
-  // (valuation.ts)، کل موجودی را صفر نمی‌کند.
+  // بالا توضیح داد چرا: unitCost حرکت انبار «شناخته‌شده در لحظهٔ ثبت» است، و این لحظه
+  // *بعد از* بازسرشکن است، پس landedUnitCost تازهٔ خودِ قلم اشانتیون خوانده می‌شود، نه
+  // صفر هاردکد.
+  const freebieAfterSplit = await tx.purchaseInvoiceItem.findUniqueOrThrow({
+    where: { id: item.id },
+    select: { landedUnitCost: true },
+  })
+
+  // ق۸: حرکت انبار فقط از applyStockMove می‌گذرد. ق۱۰: unitCost صریحاً عدد شناخته‌شده
+  // (هیچ‌وقت null) — یک رسید با بهای ۰ فقط میانگین را پایین می‌کشد (valuation.ts)، کل
+  // موجودی را صفر نمی‌کند؛ با حمل، همان قاعده با عددی غیر صفر.
   const freebieNote = `اشانتیون تأمین‌کننده — ردیف مغایرت ${discrepancy.id}`
   await applyStockMove(tx, {
     organizationId: discrepancy.organizationId,
     productId: discrepancy.productId,
     type: 'ADJUSTMENT',
     qty: freebieQty,
-    unitCost: 0,
+    unitCost: freebieAfterSplit.landedUnitCost,
     purchaseInvoiceId: invoice.id,
     note: freebieNote,
     createdById: actorId,
