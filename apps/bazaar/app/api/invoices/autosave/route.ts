@@ -21,6 +21,7 @@ import { jsonError, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { computeCategoryDiscount } from '@/lib/pricing/compute-sponsor-split'
 import { resolveEffectiveDiscount } from '@/lib/pricing/resolve-effective-discount'
 import { resolveInvoiceItemCost } from '@/lib/pricing/resolve-invoice-item-cost'
+import { resolveFreebieLine } from '@/lib/pricing/freebie-line'
 import { getOrgCampaigns } from '@/lib/pricing/active-campaigns.server'
 import { linkBeneficiaryWithoutConsuming } from '@/lib/sponsor/apply-split'
 import { invoiceItemInputSchema } from '../validation'
@@ -86,18 +87,31 @@ export async function POST(req: NextRequest) {
       campaigns,
       now,
     })
+    // فاز ۱۹ پ۳ کارت 17b: همان قاعدهٔ مسیر اصلی (invoices/route.ts) — قلم اشانتیون چهار
+    // فیلد قیمتی و planEligible را صفر/نادرست می‌کند، purchaseUnitCost دست‌نخورده می‌ماند.
+    // ⚠️ بر خلاف مسیر اصلی اینجا نقش کاربر بررسی نمی‌شود: این فقط ذخیرهٔ خودکار یک
+    // پیش‌نویس است، نه ثبت نهایی — رد یک پیش‌نویس یعنی از دست رفتن سبد در قطعی برق
+    // (بند بالای فایل). گیتِ نقش («فقط مدیر») همچنان روی POST /api/invoices است؛
+    // «ادامهٔ خرید» همان isFreebie را به همان مسیر دوباره می‌فرستد و آن‌جا ۴۰۳ می‌گیرد.
+    const resolved = resolveFreebieLine(Boolean(item.isFreebie), {
+      unitPrice,
+      lineTotal,
+      discountAmount: computeCategoryDiscount(lineTotal, discount.effectivePercent),
+      discountLabel: discount.label,
+      planEligible: discount.effectivePercent > 0,
+      // کارت ۱۸ فاز ۱۷: همان تابع مسیر اصلی — کالای فقط‌تولیدی هم اینجا بهای صفر نگیرد
+      purchaseUnitCost: resolveInvoiceItemCost(product),
+    })
+    // planEligible اینجا هم فقط ورودی resolveFreebieLine است، نه یک ستون InvoiceItem —
+    // همان‌طور که invoices/route.ts پیش از items.create حذفش می‌کند.
+    const { planEligible: _planEligible, ...persisted } = resolved
     return {
       productId: product.id,
       productName: product.name,
       barcodeScanned: item.barcodeScanned || null,
-      unitPrice,
       qty: item.qty,
-      lineTotal,
-      discountAmount: computeCategoryDiscount(lineTotal, discount.effectivePercent),
-      discountLabel: discount.label,
       supplierId: product.supplierId,
-      // کارت ۱۸ فاز ۱۷: همان تابع مسیر اصلی — کالای فقط‌تولیدی هم اینجا بهای صفر نگیرد
-      purchaseUnitCost: resolveInvoiceItemCost(product),
+      ...persisted,
     }
   })
 
