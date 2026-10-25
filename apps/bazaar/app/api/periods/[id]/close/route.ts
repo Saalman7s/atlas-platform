@@ -21,6 +21,8 @@ import type { PreflightFindingCode } from '@/lib/periods/collect-period-inputs'
 // union اضافه/حذف شود و این‌جا فراموش شود، همین خط قرمز می‌شود.
 const PREFLIGHT_FINDING_CODE_SET: Record<PreflightFindingCode, true> = {
   DRAFT_PURCHASE_INVOICE: true,
+  // فاز ۱۹ کارت ۱۴ — blocker است؛ tاییدیه‌ای بی‌اثر
+  OPEN_INVENTORY_DISCREPANCY: true,
   DRAFT_PRODUCTION_ORDER: true,
   PRECEDING_PERIOD_OPEN: true,
   PRECEDING_PERIOD_MISSING: true,
