@@ -8,6 +8,19 @@ export interface CartItem {
   barcodeScanned: string | null
   /** درصد تخفیف دستهٔ این کالا — پیوست ۱ بند ۱-۲: تخفیف روی دسته می‌نشیند، نه روی طرح */
   discountPercent: number
+  /**
+   * فاز ۱۹ پ۳ (OQ-5 = ب): قلم اشانتیونِ مشتری — روی فاکتور و فیش با برچسب «اشانتیون»
+   * و مبلغ ۰ می‌آید، در گزارش فروش جزو **تعداد** و بیرون از **درآمد**.
+   *
+   * ⚠️ `unitPrice` عمداً همان قیمت کاتالوگ می‌ماند و صفر **نمی‌شود**: قیمت مؤثر از
+   * `effectiveUnitPrice` می‌آید. اگر این‌جا صفر می‌شد، برداشتن علامت اشانتیون دیگر قیمت
+   * کالا را برنمی‌گرداند (بند تست کارت ۱۸) و اپراتور عدد صفر را به مشتری می‌گفت.
+   *
+   * ⚠️ علامت‌زدن قلم فقط با نقش مدیر؛ گیت واقعی سمت سرور است (۴۰۳ در
+   * `app/api/invoices/route.ts`، `canSubmitFreebieLines`) — پنهان‌کردن کلید در سبد
+   * کنترل دسترسی نیست، فقط دعوت‌نکردن اپراتور به کاری که رد می‌شود.
+   */
+  isFreebie: boolean
 }
 
 export interface ProductLookupResult {
@@ -85,6 +98,12 @@ export interface InvoiceItemRow {
   discountAmount: number
   /** اسنپ‌شات منبع تخفیف («جشنواره: …» / «تخفیف کالا» / «تخفیف دسته») — فیچر کمپین قیمت جشنواره */
   discountLabel: string | null
+  /**
+   * فاز ۱۹ پ۳: قلم اشانتیون. از ستون `InvoiceItem.isFreebie` می‌آید و با «قلمی که
+   * ۱۰۰٪ تخفیف خورده» یکی نیست — آن `discountLabel` دارد و این ندارد (کارت ۱۷:
+   * `resolveFreebieLine` هر چهار فیلد قیمتی را صفر/خالی می‌کند).
+   */
+  isFreebie: boolean
 }
 
 export interface InvoiceRow {

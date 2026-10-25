@@ -18,7 +18,7 @@ import { SponsorPanel } from './components/sponsor-panel'
 import { PaymentDialog } from './components/payment-dialog'
 import { ProductFormSheet } from '../products/components/product-form-sheet'
 import { formatToman } from '../products/lib/format'
-import { useCart } from './hooks/use-cart'
+import { cartTotalsLines, useCart } from './hooks/use-cart'
 import {
   useAutosaveDraft,
   useClearAutosaveDraft,
@@ -53,7 +53,7 @@ function getTabId(): string {
 const AUTOSAVE_INTERVAL_MS = 60_000
 
 function PosPageContent() {
-  const { items, addItem, addNoBarcodeItem, setQty, removeItem, clear, loadItems } = useCart()
+  const { items, addItem, addNoBarcodeItem, setQty, removeItem, toggleFreebie, clear, loadItems } = useCart()
   const [scanError, setScanError] = useState<string | null>(null)
   const [sponsorCompanyId, setSponsorCompanyId] = useState<string | null>(null)
   const [nationalId, setNationalId] = useState('')
@@ -69,8 +69,11 @@ function PosPageContent() {
   const { data: session } = useSession()
   const role = (session?.user as { role?: string } | undefined)?.role ?? ''
   // فاز ۶ (users-and-permissions): «اپراتور نتواند قیمت را تغییر دهد» — تخفیف دستی روی
-  // کل فاکتور عملاً تغییر قیمت است، پس فقط مدیر می‌بیندش.
-  const canApplyManualDiscount = role === 'ADMIN' || role === 'SUPER_ADMIN'
+  // کل فاکتور عملاً تغییر قیمت است، پس فقط مدیر می‌بیندش. قلم اشانتیون (فاز ۱۹ پ۳) هم
+  // تغییر قیمت است و همین نقش را می‌خواهد؛ یک متغیر برای هر دو، تا با گیتِ سمت سرور
+  // (`canSubmitFreebieLines` و گیت تخفیف دستی در `app/api/invoices/route.ts`) یکی بماند.
+  const isManager = role === 'ADMIN' || role === 'SUPER_ADMIN'
+  const canApplyManualDiscount = isManager
 
   const { settings } = useStoreSettings()
 
@@ -109,7 +112,13 @@ function PosPageContent() {
   // و فروش هرگز به‌خاطر نبودِ شیفت بلاک نمی‌شود.
 
   const manualDiscountValue = canApplyManualDiscount ? parseInt(manualDiscount || '0', 10) || 0 : 0
-  const totals = useMemo(() => computeCartTotals(items, manualDiscountValue), [items, manualDiscountValue])
+  // ⚠️ سبد با `cartTotalsLines` به جمع‌ها می‌رود، نه مستقیم: قلم اشانتیون با قیمت صفر و
+  // تخفیف صفر وارد می‌شود، پس سهمش در subtotal و itemDiscount و total و planEligibleBase
+  // صفر است و از مسیر تخفیف (و از آن‌جا پایهٔ سهم شرکت پشتیبان) هم رد نمی‌شود.
+  const totals = useMemo(
+    () => computeCartTotals(cartTotalsLines(items), manualDiscountValue),
+    [items, manualDiscountValue],
+  )
 
   const split = useSponsorSplit({
     enabled: settings.featureSponsor,
@@ -147,6 +156,11 @@ function PosPageContent() {
         // بیشتر می‌شد — یعنی اپراتور عدد اشتباه را به مشتری می‌گفت.
         discountPercent:
           item.lineTotal > 0 ? Math.round((item.discountAmount / item.lineTotal) * 100) : 0,
+        // ⚠️ علامت اشانتیون هم برمی‌گردد. بدون این، قلمِ اشانتیونِ یک پیش‌فاکتور با
+        // مبلغ صفر و **بی‌برچسب** در سبد می‌نشست و ثبت مجددش قیمت کامل محصول را
+        // می‌گرفت (قیمت از کلاینت نمی‌آید، سرور از محصول می‌خواندش) — یعنی عددی که
+        // اپراتور دید با عددی که فاکتور شد یکی نبود.
+        isFreebie: item.isFreebie,
       })),
     )
     // ⚠️ همهٔ فیلدهای فرم برمی‌گردند، نه فقط اقلام (گزارش سعید ۱۴۰۵/۰۶/۱۲: کد ملی
@@ -203,6 +217,12 @@ function PosPageContent() {
           productId: i.productId,
           qty: i.qty,
           barcodeScanned: i.barcodeScanned,
+          // ⚠️ مسیر `/api/invoices/autosave` امروز این فیلد را می‌پذیرد ولی اعمال
+          // نمی‌کند (قلم را با قیمت کامل ذخیره می‌کند) — مسیر مالِ هیچ کارتی در این پک
+          // نیست و دست‌نخورده می‌ماند؛ در گزارش کارت ۱۸ آمده. فرستادنش از همین حالا
+          // درست است تا با وصل‌شدن `resolveFreebieLine` آن‌جا، پیش‌نویسِ ذخیرهٔ خودکار
+          // بی‌هیچ تغییری در این صفحه درست شود.
+          isFreebie: i.isFreebie,
         })),
         discount: snapshot.manualDiscountValue,
         exhibitionId: snapshot.exhibitionId,
@@ -241,7 +261,14 @@ function PosPageContent() {
     if (items.length === 0) return
     const res = await createInvoice.mutateAsync({
       status,
-      items: items.map((i) => ({ productId: i.productId, qty: i.qty, barcodeScanned: i.barcodeScanned })),
+      // فاز ۱۹ پ۳: `isFreebie` تنها فیلد قیمتی‌ای است که از این صفحه می‌رود — خودِ قیمت
+      // هرگز؛ صفر را سرور می‌سازد (کارت ۱۷، `app/api/invoices/validation.ts`).
+      items: items.map((i) => ({
+        productId: i.productId,
+        qty: i.qty,
+        barcodeScanned: i.barcodeScanned,
+        isFreebie: i.isFreebie,
+      })),
       discount: manualDiscountValue,
       exhibitionId: settings.featureExhibition ? exhibitionId : null,
       sponsorCompanyId: settings.featureSponsor ? sponsorCompanyId : null,
@@ -324,7 +351,13 @@ function PosPageContent() {
                 </div>
               </CardHeader>
               <CardContent className="p-2.5 sm:p-4">
-                <CartItems items={items} onQtyChange={setQty} onRemove={removeItem} />
+                <CartItems
+                  items={items}
+                  onQtyChange={setQty}
+                  onRemove={removeItem}
+                  canMarkFreebie={isManager}
+                  onToggleFreebie={toggleFreebie}
+                />
               </CardContent>
             </Card>
           </div>

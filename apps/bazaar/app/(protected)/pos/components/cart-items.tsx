@@ -12,6 +12,7 @@
 import { useState } from 'react'
 import { Badge, Button, Card, CardContent, EmptyState, Input, KeenIcon } from '@atlas/ui'
 import { formatToman } from '../../products/lib/format'
+import { effectiveUnitPrice } from '../hooks/use-cart'
 import type { CartItem } from '../types'
 
 /**
@@ -67,9 +68,23 @@ interface CartItemsProps {
   items: CartItem[]
   onQtyChange: (productId: string, qty: number) => void
   onRemove: (productId: string) => void
+  /**
+   * فاز ۱۹ پ۳: کلید «اشانتیون» فقط برای مدیر (`ADMIN`/`SUPER_ADMIN`) رندر می‌شود.
+   * 🔴 این کنترل دسترسی نیست — گیت واقعی ۴۰۳ سمت سرور است (`canSubmitFreebieLines`,
+   * کارت ۱۷)؛ پنهان‌کردنش فقط اپراتور را به کاری که رد می‌شود دعوت نمی‌کند، همان
+   * الگوی تخفیف دستی در `pos-totals.tsx`.
+   */
+  canMarkFreebie: boolean
+  onToggleFreebie: (productId: string) => void
 }
 
-export function CartItems({ items, onQtyChange, onRemove }: CartItemsProps) {
+export function CartItems({
+  items,
+  onQtyChange,
+  onRemove,
+  canMarkFreebie,
+  onToggleFreebie,
+}: CartItemsProps) {
   if (items.length === 0) {
     // همان EmptyState مشترکی که بقیهٔ صفحه‌های بازار استفاده می‌کنند
     return (
@@ -105,18 +120,33 @@ export function CartItems({ items, onQtyChange, onRemove }: CartItemsProps) {
                       {item.sku}
                     </span>
                   )}
-                  {item.discountPercent > 0 && (
-                    <Badge size="sm" variant="destructive" appearance="light" className="shrink-0">
-                      {item.discountPercent}٪
+                  {/* ⚠️ قلم اشانتیون و قلمِ ۱۰۰٪ تخفیف‌خورده باید در یک نگاه از هم جدا
+                      باشند — سر صندوق مبنای ممیزی شیفت همین است. تخفیف: نشانِ
+                      `destructive` با درصد. اشانتیون: نشانِ `info` با واژهٔ «اشانتیون» و
+                      بی‌هیچ درصدی (درصد تخفیفِ قلمِ اشانتیون هم بی‌اثر است، پس نمایشش
+                      گمراه‌کننده بود). همین تفکیک سمت داده هم هست: قلم تخفیف‌دار
+                      `discountLabel` دارد و اشانتیون ندارد (کارت ۱۷). */}
+                  {item.isFreebie ? (
+                    <Badge size="sm" variant="info" appearance="light" className="shrink-0">
+                      <KeenIcon icon="gift" className="size-3" />
+                      اشانتیون
                     </Badge>
+                  ) : (
+                    item.discountPercent > 0 && (
+                      <Badge size="sm" variant="destructive" appearance="light" className="shrink-0">
+                        {item.discountPercent}٪
+                      </Badge>
+                    )
                   )}
                 </div>
               </div>
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
+              {/* مبلغ قلم اشانتیون صفر است، نه قیمت کالا — همان عددی که فاکتور و فیش
+                  نشان می‌دهند (کارت ۱۷ چهار فیلد قیمتی را سمت سرور صفر می‌کند). */}
               <span className="text-xs font-normal text-secondary-foreground whitespace-nowrap">
-                {item.qty}&nbsp;×&nbsp;{formatToman(item.unitPrice)}
+                {item.qty}&nbsp;×&nbsp;{formatToman(effectiveUnitPrice(item))}
               </span>
 
               {/* Metronic این‌جا یک Select با تعدادهای ۱ تا ۴ دارد؛ سر صندوق تعداد کران
@@ -124,6 +154,24 @@ export function CartItems({ items, onQtyChange, onRemove }: CartItemsProps) {
               <QtyInput item={item} onQtyChange={onQtyChange} />
               {item.unit && (
                 <span className="text-xs text-secondary-foreground hidden sm:inline">{item.unit}</span>
+              )}
+
+              {/* کلید اشانتیون — کنار همان کنترل‌های خودِ قلم (تعداد/حذف)، چون تصمیمی
+                  در سطح قلم است، نه در سطح فاکتور مثل «تخفیف دستی» که در کارت جمع
+                  فاکتور نشسته. مدیرِ فعال‌بودن را با حالت `primary` می‌بیند و
+                  `aria-pressed` هم همان را به صفحه‌خوان می‌گوید. */}
+              {canMarkFreebie && (
+                <Button
+                  size="sm"
+                  variant={item.isFreebie ? 'primary' : 'outline'}
+                  mode="icon"
+                  aria-pressed={item.isFreebie}
+                  aria-label={item.isFreebie ? `برداشتن اشانتیون ${item.productName}` : `اشانتیون کردن ${item.productName}`}
+                  title={item.isFreebie ? 'برداشتن علامت اشانتیون' : 'اشانتیون (مبلغ ۰)'}
+                  onClick={() => onToggleFreebie(item.productId)}
+                >
+                  <KeenIcon icon="gift" className="size-3.5" />
+                </Button>
               )}
 
               <Button
