@@ -23,6 +23,10 @@
 //     داخل ماه‌های `jalaliMonthsInRange(range)` — هرگز createdAt (ق۳ پک فاز ۲۱: اجرای
 //     Mehr برای Shahrivar باید در دورهٔ Shahrivar بنشیند). این عدد یک تفکیک نمایشی از
 //     periodExpenses است، نه ترم جدا — fixed-assets.md §۵-۲/§۵-۴.
+//   wastageExpense (فاز ۱۹ کارت ۰۸) | Σ ExpenseDoc.amount دستهٔ سیستمی «ضایعات انبار» | ExpenseDoc.occurredAt
+//     کلید روی expenseCategoryId همان دستهٔ سیستمی (wastage-expense-category.ts)، هرگز
+//     روی عنوان سند — دقیقاً همان مرز depreciationExpense بالا: این عدد هم از قبل داخل
+//     periodExpenses نشسته، فقط تفکیک نمایشی است، نه ترم جدا (🔴 PACK.md «The one thing»).
 //   nonOperatingIncome/Expense (فاز ۲۱، ق۱۰) | Σ AssetDisposal.result (مثبت/منفی) | disposedAt،
 //     هرگز createdAt — همان ساعت ق۳. تنها منبع هر دو ستون غیرعملیاتی AccountingPeriod.
 //
@@ -34,6 +38,7 @@ import type { JalaliRange } from './jalali-quarter'
 import type { PeriodPLInput } from './period-pl'
 import { validateProfitShares } from '@/lib/capital/share-settings'
 import { computeStockValuation } from '@/lib/inventory/write-valuation-snapshot'
+import { WASTAGE_EXPENSE_CATEGORY_NAME } from '@/lib/inventory/wastage-expense-category'
 import type { DepreciableAsset } from '@/lib/assets/depreciation-schedule'
 import {
   resolvePeriodDepreciation,
@@ -102,6 +107,10 @@ export interface PeriodInputs extends PeriodPLInput {
   /** فاز ۲۱ — Σ `DepreciationRun.totalAmount` داخل دوره؛ از قبل در `periodExpenses`
    *  نشسته (یک کسر اضافه نیست)، فقط تفکیک نمایشی برای قید روی صفحهٔ بستن. */
   depreciationExpense: number
+  /** فاز ۱۹ کارت ۰۸ — Σ `ExpenseDoc.amount` دستهٔ سیستمی «ضایعات انبار» داخل دوره؛ از
+   *  قبل در `periodExpenses` نشسته (یک کسر اضافه نیست)، فقط تفکیک نمایشی — دقیقاً همان
+   *  نقشِ `depreciationExpense` بالا. */
+  wastageExpense: number
   depreciationCoverage: DepreciationCoverage
   /** فاز ۲۱ کارت ۳۶ — تعداد کل `FixedAsset`ی که این سازمان تا به‌حال داشته (ق۵). */
   depreciationAssetCount: number
@@ -290,6 +299,31 @@ async function resolveClosingInventoryValue(
   }
 }
 
+// ───────────────────────────── فاز ۱۹ کارت ۰۸: تفکیک نمایشی ضایعات ────────────────────
+
+/**
+ * Σ `ExpenseDoc.amount` دستهٔ سیستمی «ضایعات انبار» این سازمان، داخل `range`
+ * (روی `ExpenseDoc.occurredAt`، همان ستون ق۳ که `periodExpenses` خودش رویش جمع می‌زند).
+ *
+ * 🔴 کلید همیشه `expenseCategoryId` دستهٔ سیستمی است، هرگز عنوان سند — یک سندِ دستی با
+ * همان عنوان «ضایعات …» که کاربر مستقیم از «سند هزینه» ساخته باشد، دستهٔ دیگری دارد و
+ * این‌جا شمرده نمی‌شود (دقیقاً سنجهٔ کارت). سازمانی که هنوز هیچ نتیجهٔ ضایعاتی نداشته
+ * دسته‌اش اصلاً وجود ندارد — `0` بی‌کوئری دوم برمی‌گردد.
+ */
+async function resolveWastageExpense(tx: Tx, organizationId: string, range: JalaliRange): Promise<number> {
+  const category = await tx.expenseCategory.findFirst({
+    where: { organizationId, name: WASTAGE_EXPENSE_CATEGORY_NAME },
+    select: { id: true },
+  })
+  if (!category) return 0
+
+  const agg = await tx.expenseDoc.aggregate({
+    where: { organizationId, expenseCategoryId: category.id, occurredAt: { gte: range.startDate, lte: range.endDate } },
+    _sum: { amount: true },
+  })
+  return agg._sum.amount ?? 0
+}
+
 // ───────────────────────────── شش عدد computePeriodPL ─────────────────────────────────
 
 /**
@@ -315,6 +349,7 @@ export async function collectPeriodInputs(
     opening,
     closing,
     depreciation,
+    wastageExpense,
   ] = await Promise.all([
       tx.invoice.aggregate({
         where: { organizationId, status: 'CONFIRMED', confirmedAt: { gte: startDate, lte: endDate } },
@@ -363,6 +398,7 @@ export async function collectPeriodInputs(
       resolveOpeningInventoryValue(tx, organizationId, range),
       resolveClosingInventoryValue(tx, organizationId, range),
       resolveDepreciationForRange(tx, organizationId, range),
+      resolveWastageExpense(tx, organizationId, range),
     ])
 
   const revenue =
@@ -395,6 +431,7 @@ export async function collectPeriodInputs(
     depreciationCoverage: depreciation.coverage,
     depreciationAssetCount: depreciation.assetCount,
     depreciationNoneSubject: depreciation.noneSubject,
+    wastageExpense,
   }
 }
 
