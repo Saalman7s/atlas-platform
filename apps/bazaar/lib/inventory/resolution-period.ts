@@ -74,11 +74,11 @@ export type ResolutionPeriodOutcome =
    */
   | { kind: 'open-period-not-started'; naturalPeriod: ResolutionPeriodInfo; targetPeriod: ResolutionPeriodInfo }
   /**
-   * کارت 13b: کاربر «دورهٔ جاری» را خواسته، جدیدترین دورهٔ OPEN وجود دارد ولی پیش از
-   * `now` به پایان رسیده — یک دورهٔ قدیمی‌تر که بازگشایی شده درحالی‌که دورهٔ بعدی‌اش
-   * (طبیعیِ «الان») هنوز CLOSED مانده (`checkReopenPreconditions` فقط `warn` می‌کند،
-   * `block` نمی‌کند — رخ‌دادنی است). این فایل هیچ تاریخی برای این حالت انتخاب نمی‌کند؛
-   * گزارش کارت 13b آن را به‌عنوان پرسش باز برای ۰۴ ثبت می‌کند.
+   * کارت 13c (۰۴، ۱۴۰۵/۰۸/۰۳ — «رد شود»): کاربر «دورهٔ جاری» را خواسته، جدیدترین
+   * دورهٔ OPEN وجود دارد ولی پیش از «الان» به پایان رسیده — یک دورهٔ قدیمی‌تر که
+   * بازگشایی شده درحالی‌که دورهٔ بعدی‌اش (طبیعیِ «الان») هنوز CLOSED مانده
+   * (`checkReopenPreconditions` فقط `warn` می‌کند، رد نمی‌کند — رخ‌دادنی است). این
+   * فایل با ۴۰۹ رد می‌کند و کاربر باید دورهٔ CLOSED طبیعی خودش را بازگشایی کند.
    */
   | { kind: 'open-period-in-past'; naturalPeriod: ResolutionPeriodInfo; targetPeriod: ResolutionPeriodInfo }
 
@@ -168,10 +168,9 @@ export function openPeriodNotStartedMessage(
 }
 
 /**
- * کارت 13b — پیام ۴۰۹ برای outcome `open-period-in-past`: جدیدترین دورهٔ OPEN پیش از
- * «الان» تمام شده (دورهٔ قدیمی‌تری بازگشایی شده درحالی‌که دورهٔ بعدی‌اش هنوز CLOSED
- * مانده). این فایل برای این حالت تاریخی انتخاب نمی‌کند — گزارش کارت 13b آن را به‌عنوان
- * پرسش باز برای ۰۴ ثبت می‌کند؛ این پیام فقط وضعیت را توصیف می‌کند.
+ * کارت 13c (۰۴، ۱۴۰۵/۰۸/۰۳): پیام ۴۰۹ برای outcome `open-period-in-past` — جدیدترین
+ * دورهٔ OPEN پیش از «الان» تمام شده (دورهٔ قدیمی‌تری بازگشایی شده درحالی‌که دورهٔ
+ * بعدی‌اش هنوز CLOSED مانده). کاربر باید دورهٔ CLOSED طبیعی خودش را بازگشایی کند.
  */
 export function openPeriodInPastMessage(
   naturalPeriod: Pick<ResolutionPeriodInfo, 'jalaliYear' | 'quarter'>,
@@ -179,6 +178,6 @@ export function openPeriodInPastMessage(
 ): string {
   return (
     `${periodLabel(naturalPeriod)} بسته است و جدیدترین دورهٔ باز (${periodLabel(targetPeriod)}) پیش از الان به پایان رسیده؛ ` +
-    `این حالت هنوز تصمیم‌گیری نشده — با مدیر سامانه در میان بگذارید`
+    `برای ادامه، ${periodLabel(naturalPeriod)} را بازگشایی کنید`
   )
 }
