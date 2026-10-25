@@ -71,6 +71,12 @@ import {
   UnrecordedPurchaseInvalidInvoiceDateError,
   UnrecordedPurchaseSupplierNotFoundError,
 } from '@/lib/inventory/resolve-unrecorded-purchase'
+import {
+  PurchaseInvoiceErrorDiscountExceedsAmountError,
+  PurchaseInvoiceErrorInvoiceNotFoundError,
+  PurchaseInvoiceErrorItemNotFoundError,
+  PurchaseInvoiceErrorNotConfirmedError,
+} from '@/lib/inventory/resolve-invoice-error'
 
 // پ۲/سند کارت: «توضیح اصلاح اجباری است» — همان پیام adjustmentSubmitSchema در
 // app/api/inventory/count/route.ts، برای هر پنج نوع بی‌استثنا.
@@ -134,6 +140,7 @@ const purchaseInvoiceErrorBodySchema = noteSchema.extend({
     purchaseInvoiceId: z.string().trim().min(1),
     purchaseInvoiceItemId: z.string().trim().min(1),
     correctedQty: z.int().min(0, 'مقدار اصلاح‌شده نمی‌تواند منفی باشد'),
+    correctedUnitPrice: z.int().min(0).nullish(),
   }),
 })
 
@@ -188,6 +195,19 @@ export function mapResolveError(err: unknown): MappedError | null {
   // ثبت‌نشده، نه قفل دورهٔ جاری assertPeriodOpen.
   if (err instanceof UnrecordedPurchaseClosedPeriodError) {
     return { message: closedPeriodMessage(err.jalaliYear, err.quarter, 'نتیجه'), status: 422 }
+  }
+  // کارت ۱۲: خطاهای فاکتور خرید با نگاشت‌های مخصوص.
+  if (err instanceof PurchaseInvoiceErrorInvoiceNotFoundError) {
+    return { message: (err as Error).message, status: 404 }
+  }
+  if (err instanceof PurchaseInvoiceErrorItemNotFoundError) {
+    return { message: (err as Error).message, status: 404 }
+  }
+  if (err instanceof PurchaseInvoiceErrorNotConfirmedError) {
+    return { message: (err as Error).message, status: 409 }
+  }
+  if (err instanceof PurchaseInvoiceErrorDiscountExceedsAmountError) {
+    return { message: (err as Error).message, status: 422 }
   }
   if (DOMAIN_ERROR_CLASSES.some((ErrorClass) => err instanceof ErrorClass)) {
     return { message: (err as Error).message, status: 422 }
