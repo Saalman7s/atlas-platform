@@ -119,6 +119,19 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     )
   }
 
+  // فاز ۱۹ کارت ۰۸b: سندی که مدول ضایعات انبار ساخته (پیونددار از InventoryDiscrepancy)
+  // باید از همان مدول حذف شود — اصلاح آن از دفتر مغایرت است.
+  const wasteDiscrepancy = await db.inventoryDiscrepancy.findFirst({
+    where: { expenseDocId: doc.id, organizationId },
+    select: { id: true },
+  })
+  if (wasteDiscrepancy) {
+    return jsonError(
+      'این سند از دفتر مغایرت انبار ساخته شده — برای حذف آن از همان دفتر اقدام کنید',
+      409,
+    )
+  }
+
   // ⚠️ فاز ۱۷ گام ۳: `purchaseInvoiceItemId` حالا nullable است (هدف می‌تواند سند تولید
   // باشد)، پس فیلتر کردن null اجباری است — بدون آن `recomputeLandedCost` روی یک شناسهٔ
   // null کوئری می‌زد و بی‌صدا هیچ قلمی را بازمحاسبه نمی‌کرد.
@@ -181,6 +194,19 @@ export async function PATCH(_req: NextRequest, { params }: { params: Promise<{ i
   if (doc.depreciationRunId || doc.assetDisposalId) {
     return jsonError(
       'این سند توسط ماژول استهلاک یا واگذاری دارایی ثابت ساخته شده — برای تغییر آن از همان ماژول اقدام کنید',
+      409,
+    )
+  }
+
+  // فاز ۱۹ کارت ۰۸b: سندی که مدول ضایعات انبار ساخته (پیونددار از InventoryDiscrepancy)
+  // باید از همان مدول حذف شود — اصلاح آن از دفتر مغایرت است.
+  const wasteDiscrepancy = await db.inventoryDiscrepancy.findFirst({
+    where: { expenseDocId: doc.id, organizationId },
+    select: { id: true },
+  })
+  if (wasteDiscrepancy) {
+    return jsonError(
+      'این سند از دفتر مغایرت انبار ساخته شده — برای حذف آن از همان دفتر اقدام کنید',
       409,
     )
   }
