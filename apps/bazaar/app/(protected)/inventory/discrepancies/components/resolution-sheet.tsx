@@ -20,7 +20,7 @@
 // هیچ‌وقت بی‌کلیک صریح کاربر فرستاده نمی‌شود.
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { JalaliDatePicker, toJalali, toJalaliDateTime } from '@atlas/persian-date'
 import {
@@ -162,14 +162,21 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
   // ── حالت فرم به‌ازای هر نوع ────────────────────────────────────────────────
   const [invoiceId, setInvoiceId] = useState('')
   const [invoiceItemId, setInvoiceItemId] = useState('')
-  const [correctedQtyDisplay, setCorrectedQtyDisplay] = useState('')
-  const [correctedUnitPriceStr, setCorrectedUnitPriceStr] = useState('')
   const [freebieSupplierId, setFreebieSupplierId] = useState('')
   const [freebieInvoiceId, setFreebieInvoiceId] = useState('')
   const [purchaseSupplierId, setPurchaseSupplierId] = useState('')
   const [amountStr, setAmountStr] = useState('')
   const [invoiceDate, setInvoiceDate] = useState('')
-  const [recipeInputs, setRecipeInputs] = useState<RecipeInputDraft[] | null>(null)
+  /** بازنویسی‌های کلیددار — توضیح کامل پایین‌تر، بخش «پیش‌پر کردن، بدون useEffect». */
+  const [qtyOverride, setQtyOverride] = useState<{ itemId: string; value: string } | null>(null)
+  const [unitPriceOverride, setUnitPriceOverride] = useState<{
+    itemId: string
+    value: string
+  } | null>(null)
+  const [recipeOverride, setRecipeOverride] = useState<{
+    recipeId: string
+    inputs: RecipeInputDraft[]
+  } | null>(null)
 
   // ── پاسخ‌های «دوره» (کارت ۱۳) ──────────────────────────────────────────────
   const [periodSignal, setPeriodSignal] = useState<{
@@ -190,7 +197,10 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
   const invoiceDetailQuery = usePurchaseInvoiceDetail(
     kind === 'PURCHASE_INVOICE_ERROR' && invoiceId ? invoiceId : null,
   )
-  const invoiceItems = invoiceDetailQuery.data?.data.items ?? []
+  const invoiceItems = useMemo(
+    () => invoiceDetailQuery.data?.data.items ?? [],
+    [invoiceDetailQuery.data],
+  )
   const selectedItem = invoiceItems.find((i) => i.id === invoiceItemId) ?? null
 
   const orderQuery = useProductionOrder(
@@ -212,29 +222,46 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
     [invoiceItems, row.product.id],
   )
 
-  // پیش‌پر کردن مقدار/قیمت از خودِ قلم انتخاب‌شده — فرم «اصلاح» است، پس نقطهٔ شروعش
-  // باید وضع موجود باشد، نه یک کادر خالی.
-  useEffect(() => {
-    if (!selectedItem) return
-    const itemUnitCode = selectedItem.product?.unitCode ?? null
-    setCorrectedQtyDisplay(String(fromBaseQty(selectedItem.qty, itemUnitCode)))
-    setCorrectedUnitPriceStr(String(selectedItem.unitPrice))
-  }, [selectedItem])
+  // ── پیش‌پر کردن، بدون useEffect ────────────────────────────────────────────
+  // 🔴 فرم‌های «اصلاح» باید از وضع موجود شروع شوند (قلم فاکتور: مقدار و قیمت امروز؛
+  // فرمول: ورودی‌های امروز)، وگرنه کاربر یک کادر خالی را ثبت می‌کند و بی‌صدا بقیهٔ
+  // ورودی‌های فرمول را حذف می‌کند. راه بدیهی یک `useEffect` با `setState` بود، که
+  // قاعدهٔ `react-hooks/set-state-in-effect` (eslint این اپ، خطا نه اخطار) ردش
+  // می‌کند — و درست هم می‌کند: پیش‌پر یک *مشتق* است، نه یک همگام‌سازی.
+  // پس الگوی «مقدار مشتق + بازنویسیِ کلیددار»: تا کاربر دست نزده، عدد از خودِ دادهٔ
+  // سرور مشتق می‌شود؛ به محض تایپ، بازنویسی با کلیدِ همان قلم/فرمول ذخیره می‌شود و
+  // عوض شدن قلم یا فرمول خودش بازنویسی را بی‌اعتبار می‌کند (بی‌هیچ reset دستی).
+  const selectedItemUnitCode = selectedItem?.product?.unitCode ?? null
+  const correctedQtyDisplay =
+    qtyOverride && qtyOverride.itemId === invoiceItemId
+      ? qtyOverride.value
+      : selectedItem
+        ? String(fromBaseQty(selectedItem.qty, selectedItemUnitCode))
+        : ''
+  const correctedUnitPriceStr =
+    unitPriceOverride && unitPriceOverride.itemId === invoiceItemId
+      ? unitPriceOverride.value
+      : selectedItem
+        ? String(selectedItem.unitPrice)
+        : ''
 
-  // پیش‌پر کردن ورودی‌های فرمول از وضع موجود — جایگزینی **کامل** است (پ۵ ب)، پس
-  // بی‌پیش‌پر شدن، ثبت فرم بقیهٔ ورودی‌ها را بی‌صدا حذف می‌کرد.
-  useEffect(() => {
-    if (!recipe) return
-    setRecipeInputs(
-      recipe.inputs.map((input) => ({
-        productId: input.productId,
-        name: input.product?.name ?? input.productId,
-        unit: input.product?.unit ?? null,
-        unitCode: input.product?.unitCode ?? null,
-        qtyDisplay: String(fromBaseQty(input.qty, input.product?.unitCode ?? null)),
-      })),
-    )
-  }, [recipe])
+  const derivedRecipeInputs = useMemo<RecipeInputDraft[] | null>(
+    () =>
+      recipe
+        ? recipe.inputs.map((input) => ({
+            productId: input.productId,
+            name: input.product?.name ?? input.productId,
+            unit: input.product?.unit ?? null,
+            unitCode: input.product?.unitCode ?? null,
+            qtyDisplay: String(fromBaseQty(input.qty, input.product?.unitCode ?? null)),
+          }))
+        : null,
+    [recipe],
+  )
+  const recipeInputs =
+    recipeOverride && recipe && recipeOverride.recipeId === recipe.id
+      ? recipeOverride.inputs
+      : derivedRecipeInputs
 
   const isResolved = row.status === 'RESOLVED'
 
@@ -244,7 +271,7 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
     productId: row.product.id,
     invoiceId,
     invoiceItemId,
-    selectedItemUnitCode: selectedItem?.product?.unitCode ?? null,
+    selectedItemUnitCode,
     correctedQtyDisplay,
     correctedUnitPriceStr,
     freebieSupplierId,
@@ -498,7 +525,10 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
                         inputMode="decimal"
                         value={correctedQtyDisplay}
                         onChange={(e) =>
-                          setCorrectedQtyDisplay(e.target.value.replace(/[^0-9.]/g, ''))
+                          setQtyOverride({
+                            itemId: invoiceItemId,
+                            value: e.target.value.replace(/[^0-9.]/g, ''),
+                          })
                         }
                       />
                       <p className="text-xs text-muted-foreground">
@@ -520,7 +550,10 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
                         inputMode="numeric"
                         value={correctedUnitPriceStr}
                         onChange={(e) =>
-                          setCorrectedUnitPriceStr(e.target.value.replace(/[^0-9]/g, ''))
+                          setUnitPriceOverride({
+                            itemId: invoiceItemId,
+                            value: e.target.value.replace(/[^0-9]/g, ''),
+                          })
                         }
                       />
                       <p className="text-xs text-muted-foreground">
@@ -668,14 +701,20 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
                 targetProductId={row.product.id}
                 inputs={recipeInputs}
                 onChangeQty={(productId, value) =>
-                  setRecipeInputs((prev) =>
-                    (prev ?? []).map((i) =>
+                  recipeId &&
+                  setRecipeOverride({
+                    recipeId,
+                    inputs: (recipeInputs ?? []).map((i) =>
                       i.productId === productId ? { ...i, qtyDisplay: value } : i,
                     ),
-                  )
+                  })
                 }
                 onRemove={(productId) =>
-                  setRecipeInputs((prev) => (prev ?? []).filter((i) => i.productId !== productId))
+                  recipeId &&
+                  setRecipeOverride({
+                    recipeId,
+                    inputs: (recipeInputs ?? []).filter((i) => i.productId !== productId),
+                  })
                 }
               />
             )}
