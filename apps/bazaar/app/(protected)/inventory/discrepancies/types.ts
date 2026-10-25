@@ -180,7 +180,7 @@ export interface ResolutionPeriodRef {
 /** چهار شکلی که مسیر resolve در بدنهٔ JSON برمی‌گرداند. تفکیک با `action` است، نه با
  *  کد HTTP — دو تا از چهار تا ۴۰۹ می‌دهند و کد HTTP تنهایی آن‌ها را از هم جدا نمی‌کند. */
 export interface ResolutionPeriodSignal {
-  action: 'CHOICE_REQUIRED' | 'REOPEN_REQUIRED' | 'NO_OPEN_PERIOD' | 'CURRENT_PERIOD_NOT_YET_WIRED'
+  action: 'CHOICE_REQUIRED' | 'REOPEN_REQUIRED' | 'NO_OPEN_PERIOD' | 'OPEN_PERIOD_NOT_STARTED' | 'OPEN_PERIOD_IN_PAST'
   naturalPeriod: ResolutionPeriodRef
   targetPeriod?: ResolutionPeriodRef
   wouldRecordNote?: string
