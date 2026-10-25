@@ -1,8 +1,16 @@
 // فاز ۲۱ کارت ۲۴ (س۳، ۰۴ ۱۴۰۵/۰۷/۲۸) — تست خالص `preflightBlocksClose`، بدون DB/
 // تراکنش (الگوی reopen-period.test.ts روی acknowledgedWarningsMatch).
-import { describe, expect, it } from 'vitest'
+//
+// 🔴 پایین فایل (کارت ۱۴ فاز ۱۹) یک describe دوم دارد که DB واقعی می‌خواهد —
+// OPEN_INVENTORY_DISCREPANCY از collectPeriodInputs.ts می‌آید، نه از این فایل، و آن
+// فایل مثل lib/inventory/open-discrepancy.test.ts روی Prisma واقعی تست می‌شود
+// (FK واقعی organizationId/productId/createdById، بدون mock صادق).
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { PrismaPg } from '@prisma/adapter-pg'
+import { PrismaClient } from '@prisma/bazaar-client'
 import { assertDepreciationApprovable, DepreciationApprovalNotCoveredError, preflightBlocksClose } from './close-period'
-import type { PreflightFinding } from './collect-period-inputs'
+import { runPeriodPreflight, type PreflightFinding } from './collect-period-inputs'
+import { jalaliQuarterRange } from './jalali-quarter'
 
 const depreciationWarning: PreflightFinding = {
   code: 'DEPRECIATION_MONTHS_MISSING',
@@ -48,6 +56,21 @@ describe('preflightBlocksClose', () => {
       preflightBlocksClose([depreciationWarning], ['DEPRECIATION_MONTHS_MISSING', 'PRODUCT_COST_LEAK']),
     ).toBe(false)
   })
+
+  // فاز ۱۹ کارت ۱۴ (پ۸ الف، ق۹ پک): OPEN_INVENTORY_DISCREPANCY یک `blocker` است —
+  // عمداً هیچ‌جا به acknowledgedWarnings اضافه نمی‌شود (ق۹)، و این تست همان را روی
+  // preflightBlocksClose خودش، بدون وابستگی به collectPeriodInputs، تثبیت می‌کند:
+  // تاییدیه روی خودِ کد هم رد می‌کند، چون preflightBlocksClose هر blocker را بدون
+  // توجه به مجموعهٔ تاییدیه رد می‌کند.
+  it('OPEN_INVENTORY_DISCREPANCY (blocker) + تاییدیهٔ همان کد ⟹ همچنان رد می‌کند (ق۹: ack بی‌اثر روی blocker)', () => {
+    const openDiscrepancyBlocker: PreflightFinding = {
+      code: 'OPEN_INVENTORY_DISCREPANCY',
+      severity: 'blocker',
+      message: '۱ مغایرت انبار باز برای کالای «ماست» ثبت شده — پیش از بستن دوره باید در «دفتر مغایرت» بررسی و رفع شود',
+    }
+    expect(preflightBlocksClose([openDiscrepancyBlocker], [])).toBe(true)
+    expect(preflightBlocksClose([openDiscrepancyBlocker], ['OPEN_INVENTORY_DISCREPANCY'])).toBe(true)
+  })
 })
 
 // فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۲الف) — approveDepreciation خالص، بدون DB/تراکنش.
@@ -80,5 +103,166 @@ describe('assertDepreciationApprovable', () => {
       expect(err).toBeInstanceOf(DepreciationApprovalNotCoveredError)
       expect((err as DepreciationApprovalNotCoveredError).coverage).toBe('PARTIAL')
     }
+  })
+})
+
+// فاز ۱۹ کارت ۱۴ (پ۸ الف، ق۹ پک) — خودِ یافتهٔ OPEN_INVENTORY_DISCREPANCY، از
+// runPeriodPreflight روی یک سازمان/کالای واقعی. بدون mock روی Prisma، همان الگوی
+// lib/inventory/open-discrepancy.test.ts؛ هر `it` مغایرت‌های خودش را بعد پاک می‌کند
+// تا بازهٔ یکسانِ range بین تست‌ها تداخل نکند.
+const DATABASE_URL = process.env.BAZAAR_DATABASE_URL ?? 'postgresql://atlas:atlas@localhost:5432/bazaar_db'
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) })
+
+describe('runPeriodPreflight — OPEN_INVENTORY_DISCREPANCY (فاز ۱۹ کارت ۱۴)', () => {
+  // فصل ثابت، بی‌ربط به تاریخ امروز — فقط یک بازهٔ معتبر برای آزمایش مرز createdAt.
+  const range = jalaliQuarterRange(1405, 2)
+  let organizationId: string
+  let productId: string
+  let userId: string
+
+  beforeAll(async () => {
+    const org = await db.organization.create({
+      data: { name: 'سازمان تست کارت ۱۴', slug: `phase19-card14-${Date.now()}` },
+    })
+    organizationId = org.id
+
+    const category = await db.category.create({
+      data: {
+        organizationId,
+        name: 'دستهٔ تست کارت ۱۴',
+        slug: `phase19-card14-cat-${Date.now()}`,
+        skuPrefix: 'P14',
+        numericCode: 997,
+      },
+    })
+
+    const supplier = await db.supplier.create({ data: { organizationId, name: 'تأمین‌کنندهٔ تست کارت ۱۴' } })
+
+    const user = await db.user.create({
+      data: {
+        organizationId,
+        email: `phase19-card14-${Date.now()}@test.local`,
+        password: 'x',
+        name: 'کاربر تست کارت ۱۴',
+        role: 'ADMIN',
+      },
+    })
+    userId = user.id
+
+    const product = await db.product.create({
+      data: {
+        organizationId,
+        name: 'ماست تست کارت ۱۴',
+        nameNormalized: 'ماست تست کارت ۱۴',
+        sku: `P14-${Date.now()}`,
+        price: 10_000,
+        categoryId: category.id,
+        supplierId: supplier.id,
+        skuSeq: 1,
+        trackInventory: true,
+        stockQty: 0,
+        noBarcode: true,
+      },
+    })
+    productId = product.id
+  })
+
+  afterAll(async () => {
+    await db.inventoryDiscrepancy.deleteMany({ where: { organizationId } })
+    await db.product.deleteMany({ where: { organizationId } })
+    await db.user.deleteMany({ where: { organizationId } })
+    await db.supplier.deleteMany({ where: { organizationId } })
+    await db.category.deleteMany({ where: { organizationId } })
+    await db.organization.delete({ where: { id: organizationId } })
+    await db.$disconnect()
+  })
+
+  async function findings() {
+    return db.$transaction((tx) => runPeriodPreflight(tx, organizationId, range, { featureCapital: false }))
+  }
+
+  async function openDiscrepancyFinding() {
+    return (await findings()).find((f) => f.code === 'OPEN_INVENTORY_DISCREPANCY')
+  }
+
+  it('یک مغایرت باز با createdAt داخل دوره ⟹ یافتهٔ blocker هست', async () => {
+    await db.inventoryDiscrepancy.create({
+      data: {
+        organizationId,
+        productId,
+        source: 'STOCK_COUNT',
+        qty: 3,
+        status: 'OPEN',
+        createdById: userId,
+        createdAt: range.startDate,
+      },
+    })
+
+    const finding = await openDiscrepancyFinding()
+    expect(finding).toBeDefined()
+    expect(finding?.severity).toBe('blocker')
+
+    await db.inventoryDiscrepancy.deleteMany({ where: { organizationId } })
+  })
+
+  it('همان مغایرت resolved ⟹ یافته غایب است', async () => {
+    await db.inventoryDiscrepancy.create({
+      data: {
+        organizationId,
+        productId,
+        source: 'STOCK_COUNT',
+        qty: 3,
+        status: 'RESOLVED',
+        createdById: userId,
+        createdAt: range.startDate,
+        // CHECK «InventoryDiscrepancy_resolved_fields_check» (migration ۲۰۲۶۱۰۲۴):
+        // یک ردیف RESOLVED بدون این سه ستون در دیتابیس اصلاً نوشته نمی‌شود.
+        resolutionKind: 'WASTAGE',
+        resolvedAt: range.startDate,
+        resolvedById: userId,
+      },
+    })
+
+    expect(await openDiscrepancyFinding()).toBeUndefined()
+
+    await db.inventoryDiscrepancy.deleteMany({ where: { organizationId } })
+  })
+
+  it('مغایرتی که بعد از endDate کشف شده ⟹ غایب — <= endDate، نه «داخل دوره» (ق۳/کارت)', async () => {
+    const afterEnd = new Date(range.endDate.getTime() + 24 * 60 * 60 * 1000)
+    await db.inventoryDiscrepancy.create({
+      data: {
+        organizationId,
+        productId,
+        source: 'STOCK_COUNT',
+        qty: 3,
+        status: 'OPEN',
+        createdById: userId,
+        createdAt: afterEnd,
+      },
+    })
+
+    expect(await openDiscrepancyFinding()).toBeUndefined()
+
+    await db.inventoryDiscrepancy.deleteMany({ where: { organizationId } })
+  })
+
+  it('پیام نام کالا را می‌آورد، نه فقط یک شمارش', async () => {
+    await db.inventoryDiscrepancy.create({
+      data: {
+        organizationId,
+        productId,
+        source: 'STOCK_COUNT',
+        qty: 3,
+        status: 'OPEN',
+        createdById: userId,
+        createdAt: range.startDate,
+      },
+    })
+
+    const finding = await openDiscrepancyFinding()
+    expect(finding?.message).toContain('ماست تست کارت ۱۴')
+
+    await db.inventoryDiscrepancy.deleteMany({ where: { organizationId } })
   })
 })
