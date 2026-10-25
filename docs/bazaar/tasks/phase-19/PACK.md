@@ -108,7 +108,7 @@
 | [16](./cards/16.md) | `apps/bazaar/app/(protected)/dashboard/components/open-discrepancies-card.tsx` · `apps/bazaar/app/(protected)/dashboard/components/dashboard-content.tsx` | `impl-feature` | ۶ | — | ✅ `ec357a75` | BZR-M25: tsc/eslint clean; grid `lg:grid-cols-2`→`3` for the third card; not browser-loaded |
 | [17](./cards/17.md) | `apps/bazaar/app/api/invoices/route.ts` · `apps/bazaar/lib/pricing/freebie-line.ts` + `.test.ts` | `impl-build` | ۷ | ~~OQ-5~~ = ب | ✅ `a2de6430` | BZR-M25: `isFreebie?` per cart line, manager-only (403); also edited unowned `app/api/invoices/validation.ts` (needed for the zod field). Revenue exclusion needs no query change — `lineTotal=0` flows into `customerAmount` |
 | [18](./cards/18.md) | `apps/bazaar/app/(protected)/pos/**` · `apps/bazaar/components/pos/**` (whichever of the two exists — survey first) | `impl-metronic` | ۷ | ~~OQ-5~~ = ب | ✅ `99ca7999` | BZR-M25: cart `isFreebie`, manager-only toggle, totals via `cartTotalsLines` (no edit to compute-cart-totals), resume restores flag. Follow-ups 17b/18b/18c/18d from its report + ۰۴ answers |
-| [19](./cards/19.md) | `packages/core/database/prisma/bazaar/scripts/phase19-verify-fixture.ts` · `docs/bazaar/tasks/phase-19/VERIFY_ENV.md` | `impl-build` | ۸ | — | ⬜ | |
+| [19](./cards/19.md) | `packages/core/database/prisma/bazaar/scripts/phase19-verify-fixture.ts` · `docs/bazaar/tasks/phase-19/VERIFY_ENV.md` | `impl-build` | ۸ | — | 🔄 dispatched BZR-M25 | addendum for 12w–18d |
 | [20](./cards/20.md) | `docs/bazaar/ROADMAP.md` (row ۱۹ only) | `impl-chore` | ۹ | — | ⬜ | |
 | [21](./cards/21.md) | — (verification only) | `impl-verify` | ۹ | — | ⬜ | |
 | [22](./cards/22.md) | — (verification only) | `impl-verify` | ۱۰ | — | ⬜ | |
