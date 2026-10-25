@@ -23,3 +23,11 @@
 3. `impl-chore` (30 turns) ran out on the 4-lesson retro. Its wording also needed fixing (wrong phase number, invented details), so read every doc a worker writes in Persian.
 
 **Then:** at the end of phase 19, ROADMAP row ۱۹ (card 20), `/impl-retro`, and `ledger.sh add-session`.
+
+## BZR-M24 — state when the usage limit cut the session (1405/08/03)
+
+- **Phase 19 now lives in worktree `.claude/worktrees/bzr-m24`** (branch `bazaar/bzr-m23-phase19`). `bzr-m19` is back on `bazaar/bzr-m19-phase21` and serves ۰۴'s `:4105` review — never touch it. If `:4105` shows column errors, its in-memory Prisma client is stale; only ۰۴ may approve a restart.
+- PACK ownership table is the truth. Done this session: 04b, 05, 06, 06b, 07, 08, 08b, 09, 10, 10b, 10c, 11, 11w, 14, 14b.
+- **Still out when the session stopped: cards 12 (OQ-3 الف) and 13 (OQ-4 ج).** Check `git log` for their commits, audit them, then route 12's domain error classes into `DOMAIN_ERROR_CLASSES` in the resolve route (owned by 13 until it lands).
+- Next: wave 6 (15, 16), 7 (17, 18 — OQ-5 ب), 8 (19 fixture, `:4107` from `bzr-m24`), 9, 10. Card 21/22 must hit wastage-doc PATCH/DELETE live (08b has no behavioural test).
+- ۰۴ answers 1405/08/03 (recorded in PACK): moving average resets to the purchase cost when stock is ≤0, and an uncosted inbound joins at the current average · UNRECORDED_PURCHASE is allowed for every discrepancy · wastage expense docs are locked like depreciation · phase 19 moves to a separate worktree.
