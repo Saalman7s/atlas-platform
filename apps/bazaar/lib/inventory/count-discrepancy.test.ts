@@ -193,4 +193,51 @@ describe('مسیر شمارش انبار — بهای حرکت و ردیف مغ�
     const unitCost = await db.$transaction((tx) => resolveCountAdjustmentUnitCost(tx, organizationId, productId, now))
     expect(unitCost).toBeNull()
   })
+
+  it('کالا با موجودی صفر (in 10@100 ثم out 10)، شمارش ۳ ⟹ unitCost=100 (OQ-2 الف، کارت 06b)', async () => {
+    const productId = await makeProduct(0)
+
+    // ورودی ۱۰ واحد به بهای ۱۰۰
+    await db.$transaction(async (tx) => {
+      await applyStockMove(tx, { organizationId, productId, type: 'PURCHASE', qty: 10, unitCost: 100, createdById: userId })
+    })
+
+    // خروج ۱۰ واحد (فروش)
+    await db.$transaction(async (tx) => {
+      await applyStockMove(tx, { organizationId, productId, type: 'SALE', qty: -10, unitCost: null, createdById: userId })
+    })
+
+    // اکنون stockQty=0؛ شمارش ۳ ⟹ diff.qty=+3 (ورودی اصلاحی)
+    const now = new Date()
+    const countDiff = computeAdjustment(0, 3)
+    expect(countDiff.qty).toBe(3)
+
+    // باید بهای میانگین موزون متحرک که برای خرید اصلی محاسبه شد برگردانده شود، حتی اگر موجودی فعلی صفر است
+    const unitCost = await db.$transaction((tx) => resolveCountAdjustmentUnitCost(tx, organizationId, productId, now))
+    expect(unitCost).toBe(100) // OQ-2 الف: بهای خرید اصلی
+
+    await db.$transaction(async (tx) => {
+      await applyStockMove(tx, { organizationId, productId, type: 'ADJUSTMENT', qty: countDiff.qty, unitCost, createdById: userId })
+      await openStockCountDiscrepancy(tx, {
+        organizationId,
+        productId,
+        qty: -countDiff.qty, // قرارداد ق۲: عکس AdjustmentDiff.qty
+        systemQtyAtDiscovery: 0,
+        stockMoveId: null,
+        createdById: userId,
+      })
+    })
+
+    const adjustmentMove = await db.stockMove.findFirst({
+      where: { organizationId, productId, type: 'ADJUSTMENT', qty: 3 },
+    })
+    expect(adjustmentMove).not.toBeNull()
+    expect(adjustmentMove!.unitCost).toBe(100)
+
+    const discrepancyRow = await db.inventoryDiscrepancy.findFirst({
+      where: { productId },
+    })
+    expect(discrepancyRow).not.toBeNull()
+    expect(discrepancyRow!.qty).toBe(-3) // اضافه (منفی)
+  })
 })
