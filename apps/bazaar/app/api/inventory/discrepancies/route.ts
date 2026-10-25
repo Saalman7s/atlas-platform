@@ -72,7 +72,8 @@ export async function GET(req: NextRequest) {
         resolvedAt: true,
         productionInputId: true,
         createdAt: true,
-        product: { select: { id: true, name: true, unit: true } },
+        product: { select: { id: true, name: true, unit: true, unitCode: true } },
+        resolvedBy: { select: { name: true } },
       },
       // حسابرس صفحه را می‌گشاید تا ببیند چه باز است — OPEN اول، بعد جدیدترین
       orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
@@ -113,6 +114,7 @@ export async function GET(req: NextRequest) {
     productionInputId: r.productionInputId ?? null,
     productionOrderId:
       r.productionInputId != null ? (inputToOrderMap[r.productionInputId] ?? null) : null,
+    resolverName: r.resolvedBy?.name ?? null,
   }))
 
   return NextResponse.json({
