@@ -103,6 +103,13 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'تولید و بسته‌بندی', path: '/production', icon: 'some-files', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   { title: 'ترکیب محصولات', path: '/product-composition', icon: 'abstract-26', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   { title: 'انبار', path: '/inventory', icon: 'archive', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
+  // فاز ۱۹ کارت ۱۵ (docs/bazaar/features/inventory-discrepancy.md §۵ پ۱۰ ب) — دفتر
+  // مغایرت انبار: کسری تولید و اختلاف شمارش در یک فهرست، با ثبت نتیجهٔ بررسی.
+  // 🔴 بی `feature` و بی `comingSoon`: این فاز هیچ پرچم سازمانی ندارد (برخلاف
+  // featureFixedAssets)، و صفحه از همان روز اول کار می‌کند. `roles` این‌جا فقط منو را
+  // مخفی می‌کند؛ گیت واقعی سمت سرور است — خودِ صفحه redirect می‌کند و هر سه مسیر
+  // /api/inventory/discrepancies* requireAdmin دارند (پ۷ الف: «ADMIN و بالاتر»).
+  { title: 'دفتر مغایرت', path: '/inventory/discrepancies', icon: 'alert-circle', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
 
   // ── عملیات مالی روزمره (پشتیبان، تسویه، خرید، هزینه) ────────────────
   { title: 'شرکای پشتیبان', path: '/sponsors', icon: 'bank', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'sponsor', group: 'مالی' },
