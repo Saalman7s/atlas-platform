@@ -10,6 +10,7 @@ import type {
   InvoiceStatus,
   NoBarcodeProduct,
   ProductLookupResult,
+  ProductPriceResult,
 } from '../types'
 import { apiFetch } from '@/lib/api-fetch'
 import { isLookupKeyLength } from '@/lib/sponsor/member-key'
@@ -19,6 +20,21 @@ export function useProductLookup() {
     mutationFn: (barcode: string) =>
       apiFetch<{ success: true; data: ProductLookupResult }>(
         `/api/invoices/lookup?barcode=${encodeURIComponent(barcode)}`,
+      ),
+  })
+}
+
+/**
+ * قیمت امروزِ یک محصول با شناسه — کارت ۱۸c بند ۲: برداشتن علامت اشانتیونِ قلمِ
+ * «ادامه‌دادهٔ» یک پیش‌فاکتورِ اشانتیونی، وقتی سبد قیمت کاتالوگش را نمی‌شناسد
+ * (`needsServerPrice`). `useMutation` است نه `useQuery` — صدا زدنش با کلیک اپراتور
+ * شروع می‌شود (یک قلمِ مشخص، نه یک کلیدِ کش‌شدنی)، نه با تغییر یک پارامتر رندر.
+ */
+export function useProductPrice() {
+  return useMutation({
+    mutationFn: (productId: string) =>
+      apiFetch<{ success: true; data: ProductPriceResult }>(
+        `/api/pos/product-price?productId=${encodeURIComponent(productId)}`,
       ),
   })
 }

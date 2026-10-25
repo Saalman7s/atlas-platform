@@ -23,6 +23,12 @@ interface Props {
   canApplyManualDiscount: boolean
   manualDiscountInput: string
   onManualDiscountChange: (value: string) => void
+  /**
+   * تعداد قلم اشانتیونِ سبد — ۰۴ ۱۴۰۵/۰۸/۰۳ (کارت ۱۸c بند ۳-الف): فقط یک ردیفِ شمارشی،
+   * هیچ عددی را تغییر نمی‌دهد (سهم اشانتیون همین حالا هم از subtotal/itemDiscount/total
+   * بیرون است — `cartTotalsLines`). ۰ یعنی ردیف اصلاً رندر نمی‌شود.
+   */
+  freebieCount: number
 }
 
 export function PosTotals({
@@ -33,6 +39,7 @@ export function PosTotals({
   canApplyManualDiscount,
   manualDiscountInput,
   onManualDiscountChange,
+  freebieCount,
 }: Props) {
   return (
     <Card className="bg-accent/50">
@@ -53,6 +60,13 @@ export function PosTotals({
           <div className="flex justify-between items-center">
             <span className="text-sm font-normal text-secondary-foreground">تخفیف کالاها</span>
             <span className="text-sm font-medium text-success">−{formatToman(totals.itemDiscount)}</span>
+          </div>
+        )}
+
+        {freebieCount > 0 && (
+          <div className="flex justify-between items-center" data-testid="pos-totals-freebie-count">
+            <span className="text-sm font-normal text-secondary-foreground">اشانتیون</span>
+            <span className="text-sm font-medium text-mono">{freebieCount.toLocaleString('fa-IR')} قلم</span>
           </div>
         )}
 

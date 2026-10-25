@@ -49,9 +49,71 @@ export function upsertCartItem(prev: CartItem[], line: CartItem): CartItem[] {
   return [line, ...prev]
 }
 
-/** علامت اشانتیونِ یک قلم را برمی‌گرداند — ترتیب سبد دست‌نخورده می‌ماند. */
+/**
+ * آیا این قلم (دیگر اشانتیون نیست) قیمت کاتالوگ ندارد و باید از سرور گرفته شود؟
+ *
+ * فقط یک مسیر میدانی این را true می‌کند: برداشتن علامت اشانتیونِ قلمی که از «ادامهٔ»
+ * یک پیش‌فاکتورِ اشانتیونی به سبد برگشته — سرور وقت ثبت آن، چهار فیلد قیمتی از جمله
+ * `unitPrice` را صفر کرده بود (`resolveFreebieLine`)، پس همان صفر این‌جا نشسته و با
+ * «کالایی که واقعاً رایگان است» فرقی ندارد مگر این‌که از سرور دوباره پرسیده شود. ۰۴
+ * ۱۴۰۵/۰۸/۰۳ (کارت ۱۸c بند ۲): «قیمت از سرور گرفته شود».
+ */
+export function needsServerPrice(item: Pick<CartItem, 'unitPrice' | 'isFreebie'>): boolean {
+  return !item.isFreebie && item.unitPrice <= 0
+}
+
+/**
+ * علامت اشانتیونِ یک قلم را برمی‌گرداند — ترتیب سبد دست‌نخورده می‌ماند.
+ *
+ * برداشتن علامت از قلمی که قیمت کاتالوگ ندارد (بالا) هم‌زمان `priceLoading` را روشن
+ * می‌کند؛ کامپوننتِ صفحه از همین پرچم می‌فهمد که باید `/api/pos/product-price` را صدا
+ * بزند. علامت‌زدن دوباره (اشانتیون‌کردن) همیشه `priceLoading` را خاموش می‌کند — قیمت
+ * نمایشی‌اش صفرِ اشانتیون است، نه چیزی که منتظرش بمانیم.
+ */
 export function toggleCartItemFreebie(prev: CartItem[], productId: string): CartItem[] {
-  return prev.map((i) => (i.productId === productId ? { ...i, isFreebie: !i.isFreebie } : i))
+  return prev.map((i) => {
+    if (i.productId !== productId) return i
+    const next = { ...i, isFreebie: !i.isFreebie }
+    return { ...next, priceLoading: needsServerPrice(next) }
+  })
+}
+
+/**
+ * قیمت رسیده از `/api/pos/product-price` را روی قلمِ متناظر می‌نشاند و `priceLoading`
+ * را خاموش می‌کند. اگر قلم دیگر در سبد نباشد (حذف شده تا رسیدن پاسخ) بی‌اثر است.
+ */
+export function applyFetchedPrice(
+  prev: CartItem[],
+  productId: string,
+  price: { unitPrice: number; discountPercent: number },
+): CartItem[] {
+  return prev.map((i) =>
+    i.productId === productId
+      ? { ...i, unitPrice: price.unitPrice, discountPercent: price.discountPercent, priceLoading: false }
+      : i,
+  )
+}
+
+/**
+ * چرا سبد الان قابل ثبت نیست — `null` یعنی قابل ثبت است. دکمه‌های «ثبت پیش‌فاکتور»/«ثبت
+ * فاکتور» و پیام کنار آن‌ها از همین یک تابع می‌آیند تا هر دو همیشه هم‌راستا بمانند.
+ *
+ * ترتیب اولویت عمدی است: سبد خالی و قیمتِ در راه هر دو بی‌پیام غیرفعال می‌کنند (اولی
+ * حالت طبیعی شروع کار، دومی چند ثانیه‌ای و گذراست)؛ فقط حالت «اشانتیون دست اپراتور»
+ * پیام می‌خواهد — ۰۴ ۱۴۰۵/۰۸/۰۳ (کارت ۱۸c بند ۱): «قبل از ثبت هشدار بدهد»، هرگز ۴۰۳
+ * غافلگیرکننده. همان گیتی که سرور با `canSubmitFreebieLines` اعمال می‌کند، این‌جا برای
+ * پیش‌گیری.
+ */
+export type CartSubmitBlockReason = 'EMPTY' | 'PRICE_LOADING' | 'FREEBIE_OPERATOR'
+
+export function cartSubmitBlockReason(
+  items: Pick<CartItem, 'isFreebie' | 'priceLoading'>[],
+  isManager: boolean,
+): CartSubmitBlockReason | null {
+  if (items.length === 0) return 'EMPTY'
+  if (items.some((i) => i.priceLoading)) return 'PRICE_LOADING'
+  if (!isManager && items.some((i) => i.isFreebie)) return 'FREEBIE_OPERATOR'
+  return null
 }
 
 /** Σ قیمت مؤثر × تعداد — قلم اشانتیون هیچ سهمی ندارد. */
@@ -129,6 +191,18 @@ export function useCart() {
     setItems((prev) => toggleCartItemFreebie(prev, productId))
   }, [])
 
+  /**
+   * قیمتِ رسیده از `/api/pos/product-price` را روی قلمی می‌نشاند که `toggleFreebie`
+   * بالا `priceLoading` کرده بود (کارت ۱۸c بند ۲). کامپوننتِ صفحه این را صدا می‌زند،
+   * نه خودِ هوک — واکشی شبکه‌ای است و باید با react-query هماهنگ بماند.
+   */
+  const setItemPrice = useCallback(
+    (productId: string, price: { unitPrice: number; discountPercent: number }) => {
+      setItems((prev) => applyFetchedPrice(prev, productId, price))
+    },
+    [],
+  )
+
   const clear = useCallback(() => setItems([]), [])
 
   /**
@@ -143,5 +217,16 @@ export function useCart() {
 
   const total = useMemo(() => cartTotal(items), [items])
 
-  return { items, addItem, addNoBarcodeItem, setQty, removeItem, toggleFreebie, clear, loadItems, total }
+  return {
+    items,
+    addItem,
+    addNoBarcodeItem,
+    setQty,
+    removeItem,
+    toggleFreebie,
+    setItemPrice,
+    clear,
+    loadItems,
+    total,
+  }
 }

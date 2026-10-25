@@ -8,7 +8,8 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { Button, Card, CardContent, CardHeader, Container, KeenIcon } from '@atlas/ui'
+import { toast } from 'sonner'
+import { Alert, AlertIcon, AlertTitle, Button, Card, CardContent, CardHeader, Container, KeenIcon } from '@atlas/ui'
 import { computeCartTotals } from '@/lib/pricing/compute-cart-totals'
 import { useStoreSettings } from '@/providers/store-settings-provider'
 import { BarcodeScannerInput } from './components/barcode-scanner-input'
@@ -18,7 +19,7 @@ import { SponsorPanel } from './components/sponsor-panel'
 import { PaymentDialog } from './components/payment-dialog'
 import { ProductFormSheet } from '../products/components/product-form-sheet'
 import { formatToman } from '../products/lib/format'
-import { cartTotalsLines, useCart } from './hooks/use-cart'
+import { cartSubmitBlockReason, cartTotalsLines, needsServerPrice, useCart } from './hooks/use-cart'
 import {
   useAutosaveDraft,
   useClearAutosaveDraft,
@@ -26,6 +27,7 @@ import {
   useDiscardDraft,
   useInvoiceForResume,
   useProductLookup,
+  useProductPrice,
 } from './hooks/use-pos'
 import { useSponsorSplit } from './hooks/use-sponsor-split'
 import type { CartItem, InvoiceRow, InvoiceStatus } from './types'
@@ -53,7 +55,8 @@ function getTabId(): string {
 const AUTOSAVE_INTERVAL_MS = 60_000
 
 function PosPageContent() {
-  const { items, addItem, addNoBarcodeItem, setQty, removeItem, toggleFreebie, clear, loadItems } = useCart()
+  const { items, addItem, addNoBarcodeItem, setQty, removeItem, toggleFreebie, setItemPrice, clear, loadItems } =
+    useCart()
   const [scanError, setScanError] = useState<string | null>(null)
   const [sponsorCompanyId, setSponsorCompanyId] = useState<string | null>(null)
   const [nationalId, setNationalId] = useState('')
@@ -87,6 +90,27 @@ function PosPageContent() {
   const autosave = useAutosaveDraft()
   const clearAutosave = useClearAutosaveDraft()
   const discardDraft = useDiscardDraft()
+  const productPrice = useProductPrice()
+
+  /**
+   * علامت اشانتیونِ یک قلم را برمی‌گرداند؛ اگر برداشتنِ آن قیمت کاتالوگ را نامعلوم
+   * می‌کرد (کارت ۱۸c بند ۲: قلمِ «ادامه‌دادهٔ» یک پیش‌فاکتورِ اشانتیونی)، قیمت را از
+   * `/api/pos/product-price` می‌گیرد. شکست شبکه این‌جا سبد را با یک قلمِ همیشه‌درحال‌بارگذاری
+   * گیر نمی‌دهد — علامت را برمی‌گرداند (دوباره اشانتیون) و خطا را به اپراتور می‌گوید.
+   */
+  const handleToggleFreebie = (productId: string) => {
+    const before = items.find((i) => i.productId === productId)
+    toggleFreebie(productId)
+    if (!before || !before.isFreebie) return
+    if (!needsServerPrice({ unitPrice: before.unitPrice, isFreebie: false })) return
+    productPrice.mutate(productId, {
+      onSuccess: (res) => setItemPrice(productId, res.data),
+      onError: (err: Error) => {
+        toggleFreebie(productId) // بازگشت به اشانتیون — قیمت کاتالوگ هنوز نامعلوم است
+        toast.error(`قیمت کالا از سرور نیامد: ${err.message}`)
+      },
+    })
+  }
 
   // شناسهٔ تب فقط سمت کلاینت معنی دارد؛ روی سرور رشتهٔ خالی است و افکت‌ها رد می‌شوند.
   // مقداردهی تنبل (نه داخل افکت) تا رندر آبشاری نسازد — هیچ‌کدام از این دو مقدار مستقیم
@@ -119,6 +143,8 @@ function PosPageContent() {
     () => computeCartTotals(cartTotalsLines(items), manualDiscountValue),
     [items, manualDiscountValue],
   )
+  // ۰۴ ۱۴۰۵/۰۸/۰۳ (کارت ۱۸c بند ۳-الف): فقط شمارش — هیچ عددِ مبلغی از این نمی‌آید
+  const freebieCount = useMemo(() => items.filter((i) => i.isFreebie).length, [items])
 
   const split = useSponsorSplit({
     enabled: settings.featureSponsor,
@@ -291,7 +317,11 @@ function PosPageContent() {
   }
 
   const busy = createInvoice.isPending
-  const canSubmit = items.length > 0 && !busy
+  // ۰۴ ۱۴۰۵/۰۸/۰۳ (کارت ۱۸c بند ۱): اپراتوری که یک پیش‌فاکتورِ اشانتیونیِ مدیر را «ادامه»
+  // می‌دهد نباید با ۴۰۳ غافلگیر شود — دکمه از پیش غیرفعال است و پیامش واضح می‌گوید چرا.
+  // قیمتِ در راه (بند ۲) هم بی‌پیام غیرفعال می‌کند: چند ثانیه‌ای و گذراست.
+  const blockReason = cartSubmitBlockReason(items, isManager)
+  const canSubmit = blockReason === null && !busy
   // کارت «مشتری» همیشه هست — دست‌کم شمارهٔ موبایل مشتری را می‌گیرد. بخش کد ملی/طرح
   // پشتیبانِ داخلش خودش به `featureSponsor` و وجود قرارداد فعال گیت شده است.
 
@@ -317,6 +347,17 @@ function PosPageContent() {
           {/* در موبایل/تبلت این دو دکمه در نوار چسبان پایین‌اند، نه این‌جا */}
           <div className="hidden lg:flex items-center gap-3">{submitButtons}</div>
         </div>
+
+        {/* ۰۴ ۱۴۰۵/۰۸/۰۳ (کارت ۱۸c بند ۱): فقط وقتی اپراتور (نه مدیر) می‌بیندش — خودِ مدیر
+            راه حل دارد (برداشتن علامت اشانتیون)، اپراتور ندارد، پس باید بداند چرا دکمه
+            غیرفعال است، نه فقط حدس بزند. بالای فهرست اقلام، هم در دسکتاپ هم موبایل دیده
+            می‌شود (برخلاف دکمه‌های ثبت که دو جا رندر می‌شوند). */}
+        {blockReason === 'FREEBIE_OPERATOR' && (
+          <Alert variant="warning" appearance="light" data-testid="pos-freebie-operator-block">
+            <AlertIcon><KeenIcon icon="information-2" /></AlertIcon>
+            <AlertTitle>این فاکتور قلم اشانتیون دارد؛ ثبت آن فقط با مدیر است</AlertTitle>
+          </Alert>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-9">
           {/* اقلام — ستون بزرگ‌تر، مثل Metronic order-summary
@@ -356,7 +397,7 @@ function PosPageContent() {
                   onQtyChange={setQty}
                   onRemove={removeItem}
                   canMarkFreebie={isManager}
-                  onToggleFreebie={toggleFreebie}
+                  onToggleFreebie={handleToggleFreebie}
                 />
               </CardContent>
             </Card>
@@ -376,6 +417,7 @@ function PosPageContent() {
                 canApplyManualDiscount={canApplyManualDiscount}
                 manualDiscountInput={manualDiscount}
                 onManualDiscountChange={setManualDiscount}
+                freebieCount={freebieCount}
               />
 
               <SponsorPanel
