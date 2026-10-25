@@ -19,6 +19,21 @@
 // واقعی هست: کاربر همان دوره را بازگشایی کند، یا بپذیرد که ثبت در «دورهٔ جاری» (دوره‌ای
 // که همین الان وضعیتش OPEN است) بیفتد. این فایل همان دو راه را به یک outcome گسسته
 // تبدیل می‌کند؛ هیچ پیش‌فرض بی‌پرسشی در آن نیست (PACK.md قاعدهٔ ایستا).
+//
+// 🔴 کارت 13b (۰۴، ۱۴۰۵/۰۸/۰۳): «هیچ اثری هرگز دیرتر از الان ثبت نمی‌شود» — پرسیده شد
+// «دورهٔ باز هنوز شروع نشده (فصل ۳ زود بسته شده، امروز هنوز فصل ۳ است، فصل ۴ باز است) —
+// اثر کدام تاریخ می‌خورد؟» پاسخ: «در این حالت رد شود». پس وقتی `targetPeriod`
+// (جدیدترین دورهٔ OPEN) از `now` دیرتر شروع می‌شود، دیگر هرگز به startDate آن
+// clamp نمی‌کنیم — یک outcome نام‌دار تازه (`open-period-not-started`) برمی‌گردد و
+// روت با ۴۰۹ رد می‌کند؛ کاربر فقط می‌تواند دورهٔ بسته را بازگشایی کند.
+//
+// شاخهٔ متقارن (`targetPeriod` پیش از `now` تمام شده — دورهٔ قدیمی‌تری بازگشایی شده
+// درحالی‌که دورهٔ بعدی‌اش هنوز CLOSED مانده) **رخ‌دادنی** است: `checkReopenPreconditions`
+// (`lib/periods/reopen-preconditions.ts:185-191`, کد `LATER_PERIOD_CLOSED`) این حالت را
+// فقط `warn` می‌کند، نه `block` — یک SUPER_ADMIN با تاییدیهٔ صریح می‌تواند دورهٔ قدیمی‌تر
+// را بازگشایی کند درحالی‌که دورهٔ بعدی‌اش بسته می‌ماند. گزارش کارت 13b این را به‌عنوان
+// پرسش باز برای ۰۴ ثبت می‌کند؛ این فایل هیچ تاریخی برای آن انتخاب نمی‌کند — فقط
+// `open-period-in-past` برمی‌گرداند.
 
 /** زیرمجموعهٔ ستون‌های `AccountingPeriod` که این فایل لازم دارد — بدون import از Prisma. */
 export interface ResolutionPeriodInfo {
@@ -39,14 +54,7 @@ export type ResolutionPeriodOutcome =
    * ساخته نشده — همان شکاف ق۱۲ که کارت ۰۳ جای دیگری می‌بندد، نه این‌جا) — assertPeriodOpen
    * با همین effectiveAt (=همان `now` ورودی) بدون نیاز به هیچ انتخابی عبور می‌کند.
    */
-  | { kind: 'current-period'; effectiveAt: Date; naturalPeriod: ResolutionPeriodInfo | null; targetPeriod: null }
-  /**
-   * `now` داخل یک دورهٔ CLOSED است و کاربر «دورهٔ جاری» را انتخاب کرده — اگر یک دورهٔ
-   * OPEN دیگر وجود دارد، `effectiveAt` به بازهٔ همان دوره (جدیدترین OPEN بر اساس
-   * startDate) محدود می‌شود؛ `naturalPeriod`/`targetPeriod` هر دو برای یادداشت
-   * دوزبانهٔ ممیزی (کارت: «نام هر دو دوره») برگردانده می‌شوند.
-   */
-  | { kind: 'current-period'; effectiveAt: Date; naturalPeriod: ResolutionPeriodInfo; targetPeriod: ResolutionPeriodInfo }
+  | { kind: 'current-period'; effectiveAt: Date; naturalPeriod: ResolutionPeriodInfo | null }
   /** `now` داخل یک دورهٔ CLOSED است و بدنهٔ درخواست هیچ انتخابی نداشت — ۴۲۲، هیچ نوشتنی. */
   | { kind: 'choice-required'; naturalPeriod: ResolutionPeriodInfo }
   /** کاربر «بازگشایی» را انتخاب کرده — روت هیچ اثری نمی‌نویسد، فقط کاربر را هدایت می‌کند. */
@@ -58,6 +66,21 @@ export type ResolutionPeriodOutcome =
    * همان دورهٔ بسته یا ساخت دستی یک دورهٔ تازه است (هر دو خارج از این فایل).
    */
   | { kind: 'no-open-period'; naturalPeriod: ResolutionPeriodInfo }
+  /**
+   * کارت 13b (۰۴، ۱۴۰۵/۰۸/۰۳ — «در این حالت رد شود»): کاربر «دورهٔ جاری» را خواسته،
+   * جدیدترین دورهٔ OPEN وجود دارد ولی هنوز شروع نشده (startDate آن از `now` دیرتر
+   * است) — یعنی اثر دیرتر از «الان» ثبت می‌شود، که هرگز مجاز نیست. هیچ clamp ای به
+   * startDate آن انجام نمی‌شود؛ تنها راه کاربر بازگشایی همان دورهٔ CLOSED طبیعی است.
+   */
+  | { kind: 'open-period-not-started'; naturalPeriod: ResolutionPeriodInfo; targetPeriod: ResolutionPeriodInfo }
+  /**
+   * کارت 13b: کاربر «دورهٔ جاری» را خواسته، جدیدترین دورهٔ OPEN وجود دارد ولی پیش از
+   * `now` به پایان رسیده — یک دورهٔ قدیمی‌تر که بازگشایی شده درحالی‌که دورهٔ بعدی‌اش
+   * (طبیعیِ «الان») هنوز CLOSED مانده (`checkReopenPreconditions` فقط `warn` می‌کند،
+   * `block` نمی‌کند — رخ‌دادنی است). این فایل هیچ تاریخی برای این حالت انتخاب نمی‌کند؛
+   * گزارش کارت 13b آن را به‌عنوان پرسش باز برای ۰۴ ثبت می‌کند.
+   */
+  | { kind: 'open-period-in-past'; naturalPeriod: ResolutionPeriodInfo; targetPeriod: ResolutionPeriodInfo }
 
 /**
  * `at` داخل کدام یک از `periods` می‌افتد؟ بازه‌ها طبق `jalaliQuarterRange` همیشه
@@ -73,15 +96,6 @@ function latestOpenPeriod(periods: readonly ResolutionPeriodInfo[]): ResolutionP
   const open = periods.filter((p) => p.status === 'OPEN')
   if (open.length === 0) return null
   return open.reduce((latest, p) => (p.startDate > latest.startDate ? p : latest))
-}
-
-/** `at` را داخل `[period.startDate, period.endDate]` محدود می‌کند — خودِ بازه یک لحظهٔ
- *  معتبر برای عبور از `assertPeriodOpen` و برای ستون‌های تاریخ‌پذیر دیگر (occurredAt/
- *  invoiceDate) هر مسیر نوع نتیجه است. */
-function clampToPeriod(at: Date, period: ResolutionPeriodInfo): Date {
-  if (at < period.startDate) return period.startDate
-  if (at > period.endDate) return period.endDate
-  return at
 }
 
 /**
@@ -101,7 +115,7 @@ export function decideResolutionPeriod(
   // دورهٔ باز (یا هیچ دوره‌ای برای این بازه ساخته نشده) — همان رفتار امروز، بدون نیاز
   // به هیچ انتخابی. ق۱۲: نبودِ دوره یعنی assertPeriodOpen خودش هم عبور می‌کند.
   if (!naturalPeriod || naturalPeriod.status === 'OPEN') {
-    return { kind: 'current-period', effectiveAt: now, naturalPeriod, targetPeriod: null }
+    return { kind: 'current-period', effectiveAt: now, naturalPeriod }
   }
 
   // از این‌جا به بعد naturalPeriod حتماً CLOSED است — انتخاب اجباری (پ۹/PACK.md: هیچ
@@ -114,7 +128,17 @@ export function decideResolutionPeriod(
   const targetPeriod = latestOpenPeriod(periods)
   if (!targetPeriod) return { kind: 'no-open-period', naturalPeriod }
 
-  return { kind: 'current-period', effectiveAt: clampToPeriod(now, targetPeriod), naturalPeriod, targetPeriod }
+  // کارت 13b: هیچ‌وقت `now` را به بازهٔ `targetPeriod` clamp نمی‌کنیم. چون دوره‌ها
+  // هم‌پوشان نیستند (ق۱۲) و `naturalPeriod` ≠ `targetPeriod` از قبل «الان» را در خود
+  // دارد، `targetPeriod` یا کامل بعد از «الان» شروع می‌شود یا کامل پیش از آن تمام
+  // می‌شود — این دو شاخه، نه یک سومی که «الان» را هم بپوشاند.
+  if (now < targetPeriod.startDate) return { kind: 'open-period-not-started', naturalPeriod, targetPeriod }
+  if (now > targetPeriod.endDate) return { kind: 'open-period-in-past', naturalPeriod, targetPeriod }
+
+  // دفاعی صرف — طبق توضیح بالا رخ‌دادنی نیست مگر یک جای دیگر این مرز (عدم هم‌پوشانی
+  // دوره‌ها) را نقض کند؛ در آن صورت هم نوشتن effectiveAt = now (نه clamp) درست‌ترین
+  // رفتار است، چون «الان» خودش داخل targetPeriod واقع شده.
+  return { kind: 'current-period', effectiveAt: now, naturalPeriod }
 }
 
 const PERSIAN_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹']
@@ -128,14 +152,33 @@ function periodLabel(period: Pick<ResolutionPeriodInfo, 'jalaliYear' | 'quarter'
 }
 
 /**
- * پ۹ کارت: «وقتی اثر در دورهٔ باز جاری ثبت می‌شود، resolutionNote باید این را به فارسی
- * بگوید، با نام هر دو دوره.» مثال دقیق خودِ کارت: «مغایرت دورهٔ ۱۴۰۵ فصل ۲، اصلاح در
- * دورهٔ ۱۴۰۵ فصل ۳». خروجی این تابع با یک فاصله به یادداشت کاربر افزوده می‌شود (route.ts)،
- * نه جایگزین آن — توضیح کاربر هم باید بماند.
+ * کارت 13b — پیام ۴۰۹ برای outcome `open-period-not-started`: «دورهٔ جاری» معنا ندارد
+ * چون جدیدترین دورهٔ OPEN هنوز شروع نشده؛ تنها راه بازگشایی همان دورهٔ CLOSED طبیعی است.
+ * همان سبک `closedPeriodMessage` (`lib/periods/closed-period-guard.ts`) — نام هر دو
+ * دوره، فارسی، بدون هیچ شمارش بی‌نام.
  */
-export function crossPeriodNoteSuffix(
+export function openPeriodNotStartedMessage(
   naturalPeriod: Pick<ResolutionPeriodInfo, 'jalaliYear' | 'quarter'>,
   targetPeriod: Pick<ResolutionPeriodInfo, 'jalaliYear' | 'quarter'>,
 ): string {
-  return `مغایرت ${periodLabel(naturalPeriod)}، اصلاح در ${periodLabel(targetPeriod)}`
+  return (
+    `${periodLabel(naturalPeriod)} بسته است و ${periodLabel(targetPeriod)} (جدیدترین دورهٔ باز) هنوز شروع نشده؛ ` +
+    `ثبت نتیجه در «دورهٔ جاری» یعنی اثر دیرتر از الان بخورد که مجاز نیست — برای ادامه، ${periodLabel(naturalPeriod)} را بازگشایی کنید`
+  )
+}
+
+/**
+ * کارت 13b — پیام ۴۰۹ برای outcome `open-period-in-past`: جدیدترین دورهٔ OPEN پیش از
+ * «الان» تمام شده (دورهٔ قدیمی‌تری بازگشایی شده درحالی‌که دورهٔ بعدی‌اش هنوز CLOSED
+ * مانده). این فایل برای این حالت تاریخی انتخاب نمی‌کند — گزارش کارت 13b آن را به‌عنوان
+ * پرسش باز برای ۰۴ ثبت می‌کند؛ این پیام فقط وضعیت را توصیف می‌کند.
+ */
+export function openPeriodInPastMessage(
+  naturalPeriod: Pick<ResolutionPeriodInfo, 'jalaliYear' | 'quarter'>,
+  targetPeriod: Pick<ResolutionPeriodInfo, 'jalaliYear' | 'quarter'>,
+): string {
+  return (
+    `${periodLabel(naturalPeriod)} بسته است و جدیدترین دورهٔ باز (${periodLabel(targetPeriod)}) پیش از الان به پایان رسیده؛ ` +
+    `این حالت هنوز تصمیم‌گیری نشده — با مدیر سامانه در میان بگذارید`
+  )
 }
