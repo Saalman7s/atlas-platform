@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { crossPeriodNoteSuffix, decideResolutionPeriod, type ResolutionPeriodInfo } from './resolution-period'
+import {
+  decideResolutionPeriod,
+  openPeriodInPastMessage,
+  openPeriodNotStartedMessage,
+  type ResolutionPeriodInfo,
+} from './resolution-period'
 
 function period(
   jalaliYear: number,
@@ -21,7 +26,6 @@ describe('decideResolutionPeriod', () => {
     expect(outcome.kind).toBe('current-period')
     if (outcome.kind !== 'current-period') throw new Error('unreachable')
     expect(outcome.effectiveAt).toEqual(now)
-    expect(outcome.targetPeriod).toBeNull()
     expect(outcome.naturalPeriod?.quarter).toBe(3)
   })
 
@@ -29,7 +33,7 @@ describe('decideResolutionPeriod', () => {
     const now = new Date('2026-07-15T10:00:00Z')
     const outcome = decideResolutionPeriod(now, [], undefined)
 
-    expect(outcome).toEqual({ kind: 'current-period', effectiveAt: now, naturalPeriod: null, targetPeriod: null })
+    expect(outcome).toEqual({ kind: 'current-period', effectiveAt: now, naturalPeriod: null })
   })
 
   it('«الان» داخل دورهٔ CLOSED و بدون انتخاب ⟹ choice-required — هیچ پیش‌فرضی', () => {
@@ -50,49 +54,6 @@ describe('decideResolutionPeriod', () => {
     expect(outcome).toEqual({ kind: 'reopen-required', naturalPeriod: periods[0] })
   })
 
-  it('«الان» داخل دورهٔ CLOSED و انتخاب CURRENT_PERIOD، با یک دورهٔ OPEN دیگر ⟹ effectiveAt داخل بازهٔ آن دوره', () => {
-    const now = new Date('2026-05-01T10:00:00Z') // داخل دورهٔ CLOSED (بستن زودتر از پایان فصل، ق۱۲)
-    const closed = period(1405, 2, 'CLOSED', '2026-04-01', '2026-06-30')
-    const open = period(1405, 3, 'OPEN', '2026-07-01', '2026-09-30')
-
-    const outcome = decideResolutionPeriod(now, [closed, open], 'CURRENT_PERIOD')
-
-    expect(outcome.kind).toBe('current-period')
-    if (outcome.kind !== 'current-period') throw new Error('unreachable')
-    expect(outcome.naturalPeriod).toEqual(closed)
-    expect(outcome.targetPeriod).toEqual(open)
-    // «الان» قبل از شروع دورهٔ باز است — effectiveAt به startDate همان دوره محدود می‌شود.
-    expect(outcome.effectiveAt).toEqual(open.startDate)
-  })
-
-  it('CURRENT_PERIOD وقتی دورهٔ OPEN واقعاً «الان» را هم می‌پوشاند ⟹ effectiveAt = همان الان (بدون clamp غیرلازم)', () => {
-    const now = new Date('2026-07-15T10:00:00Z')
-    const closed = period(1405, 2, 'CLOSED', '2026-04-01', '2026-06-30')
-    const open = period(1405, 3, 'OPEN', '2026-07-01', '2026-09-30')
-
-    // سناریوی مصنوعی: دورهٔ CLOSED جداگانه‌ای برای بازهٔ دیگری موجود است (مثلاً یک فصل
-    // گذشتهٔ بسته‌شدهٔ عادی) و «الان» در آن نمی‌افتد — پس اصلاً انتخاب لازم نبود.
-    const outcome = decideResolutionPeriod(now, [closed, open], undefined)
-
-    expect(outcome.kind).toBe('current-period')
-    if (outcome.kind !== 'current-period') throw new Error('unreachable')
-    expect(outcome.effectiveAt).toEqual(now)
-    expect(outcome.targetPeriod).toBeNull()
-  })
-
-  it('CURRENT_PERIOD و چند دورهٔ OPEN ⟹ جدیدترین (بیشترین startDate) انتخاب می‌شود', () => {
-    const now = new Date('2026-05-01T10:00:00Z')
-    const closed = period(1405, 2, 'CLOSED', '2026-04-01', '2026-06-30')
-    const olderOpen = period(1405, 1, 'OPEN', '2026-01-01', '2026-03-31')
-    const newerOpen = period(1405, 3, 'OPEN', '2026-07-01', '2026-09-30')
-
-    const outcome = decideResolutionPeriod(now, [closed, olderOpen, newerOpen], 'CURRENT_PERIOD')
-
-    expect(outcome.kind).toBe('current-period')
-    if (outcome.kind !== 'current-period') throw new Error('unreachable')
-    expect(outcome.targetPeriod).toEqual(newerOpen)
-  })
-
   it('CURRENT_PERIOD بدون هیچ دورهٔ OPEN دیگر ⟹ no-open-period — نه یک تاریخ ساختگی', () => {
     const now = new Date('2026-05-01T10:00:00Z')
     const closed = period(1405, 2, 'CLOSED', '2026-04-01', '2026-06-30')
@@ -102,27 +63,68 @@ describe('decideResolutionPeriod', () => {
     expect(outcome).toEqual({ kind: 'no-open-period', naturalPeriod: closed })
   })
 
-  it('effectiveAt وقتی «الان» بعد از پایان دورهٔ OPEN است هم به بازهٔ آن محدود می‌شود (clamp به endDate)', () => {
-    // سناریوی مصنوعی صرف برای سنجیدن clamp در هر دو جهت — در عمل بازه‌ها هم‌پوشان نیستند.
-    const now = new Date('2026-10-05T10:00:00Z')
+  // 🔴 کارت 13b (۰۴، ۱۴۰۵/۰۸/۰۳ — «در این حالت رد شود»): دورهٔ باز هنوز شروع نشده —
+  // هرگز به startDate آن clamp نمی‌کنیم، بلکه رد می‌شویم.
+  it('CURRENT_PERIOD و دورهٔ OPEN هنوز شروع نشده ⟹ open-period-not-started — بدون clamp به جلو', () => {
+    const now = new Date('2026-05-01T10:00:00Z') // داخل دورهٔ CLOSED (بستن زودتر از پایان فصل، ق۱۲)
     const closed = period(1405, 2, 'CLOSED', '2026-04-01', '2026-06-30')
     const open = period(1405, 3, 'OPEN', '2026-07-01', '2026-09-30')
 
-    // «الان» را به‌زور داخل closed قرار می‌دهیم با بزرگ‌کردن بازهٔ closed تا همین لحظه.
-    const widenedClosed: ResolutionPeriodInfo = { ...closed, endDate: new Date('2026-10-31') }
+    const outcome = decideResolutionPeriod(now, [closed, open], 'CURRENT_PERIOD')
 
-    const outcome = decideResolutionPeriod(now, [widenedClosed, open], 'CURRENT_PERIOD')
-    expect(outcome.kind).toBe('current-period')
-    if (outcome.kind !== 'current-period') throw new Error('unreachable')
-    expect(outcome.effectiveAt).toEqual(open.endDate)
+    expect(outcome).toEqual({ kind: 'open-period-not-started', naturalPeriod: closed, targetPeriod: open })
+  })
+
+  it('CURRENT_PERIOD و چند دورهٔ OPEN، جدیدترین هنوز شروع نشده ⟹ open-period-not-started با همان جدیدترین (بیشترین startDate)', () => {
+    const now = new Date('2026-05-01T10:00:00Z')
+    const closed = period(1405, 2, 'CLOSED', '2026-04-01', '2026-06-30')
+    const olderOpen = period(1405, 1, 'OPEN', '2026-01-01', '2026-03-31')
+    const newerOpen = period(1405, 3, 'OPEN', '2026-07-01', '2026-09-30')
+
+    const outcome = decideResolutionPeriod(now, [closed, olderOpen, newerOpen], 'CURRENT_PERIOD')
+
+    expect(outcome).toEqual({ kind: 'open-period-not-started', naturalPeriod: closed, targetPeriod: newerOpen })
+  })
+
+  // 🔴 کارت 13b، گزارش: شاخهٔ متقارن — دورهٔ قدیمی‌تری بازگشایی شده درحالی‌که دورهٔ
+  // بعدی‌اش (طبیعیِ «الان») هنوز CLOSED مانده (`checkReopenPreconditions` این را
+  // فقط `warn` می‌کند، رد نمی‌کند — رخ‌دادنی است). هیچ clamp به عقب هم انجام نمی‌شود.
+  it('CURRENT_PERIOD و دورهٔ OPEN پیش از «الان» تمام شده ⟹ open-period-in-past — بدون clamp به عقب', () => {
+    const now = new Date('2026-10-05T10:00:00Z')
+    // دورهٔ طبیعیِ «الان» — بسته، و بازهٔ تقویمی‌اش به‌زور تا همین لحظه کشیده شده تا
+    // «الان» داخل آن بیفتد (بستن زودتر از پایان فصل، ق۱۲).
+    const closed = period(1405, 2, 'CLOSED', '2026-04-01', '2026-10-31')
+    // دورهٔ قدیمی‌تر که بازگشایی شده — پیش از «الان» به پایان رسیده.
+    const reopenedOlder = period(1405, 1, 'OPEN', '2026-01-01', '2026-03-31')
+
+    const outcome = decideResolutionPeriod(now, [closed, reopenedOlder], 'CURRENT_PERIOD')
+
+    expect(outcome).toEqual({ kind: 'open-period-in-past', naturalPeriod: closed, targetPeriod: reopenedOlder })
   })
 })
 
-describe('crossPeriodNoteSuffix', () => {
-  it('دقیقاً مثال خودِ کارت: «مغایرت دورهٔ ۱۴۰۵ فصل ۲، اصلاح در دورهٔ ۱۴۰۵ فصل ۳»', () => {
+describe('openPeriodNotStartedMessage', () => {
+  it('نام هر دو دوره را می‌برد و کاربر را به بازگشایی دورهٔ طبیعی راهنمایی می‌کند', () => {
     const natural = { jalaliYear: 1405, quarter: 2 }
     const target = { jalaliYear: 1405, quarter: 3 }
 
-    expect(crossPeriodNoteSuffix(natural, target)).toBe('مغایرت دورهٔ ۱۴۰۵ فصل ۲، اصلاح در دورهٔ ۱۴۰۵ فصل ۳')
+    const message = openPeriodNotStartedMessage(natural, target)
+
+    expect(message).toContain('۱۴۰۵')
+    expect(message).toContain('فصل ۲')
+    expect(message).toContain('فصل ۳')
+    expect(message).toContain('بازگشایی')
+  })
+})
+
+describe('openPeriodInPastMessage', () => {
+  it('نام هر دو دوره را می‌برد', () => {
+    const natural = { jalaliYear: 1405, quarter: 2 }
+    const target = { jalaliYear: 1405, quarter: 1 }
+
+    const message = openPeriodInPastMessage(natural, target)
+
+    expect(message).toContain('فصل ۲')
+    expect(message).toContain('فصل ۱')
   })
 })

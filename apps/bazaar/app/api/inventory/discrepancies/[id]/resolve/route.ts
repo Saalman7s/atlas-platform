@@ -10,16 +10,22 @@
 // فایل با یک خوانش سبک (بدون تراکنش، همان الگوی GET پیش‌نمایش بازگشایی در
 // app/api/periods/[id]/reopen/route.ts) دوره‌های سازمان را می‌خواند و با تابع خالص
 // `decideResolutionPeriod` (lib/inventory/resolution-period.ts) تعیین می‌کند کدام
-// یک از پنج outcome برقرار است — انتخاب کاربر (`periodChoice` در بدنهٔ درخواست)
+// یک از outcome ها برقرار است — انتخاب کاربر (`periodChoice` در بدنهٔ درخواست)
 // هرگز پیش‌فرض نمی‌گیرد. «بازگشایی» این فایل را به هیچ API بازگشایی وصل نمی‌کند؛ فقط
 // یک پاسخ ساختاریافته برمی‌گرداند تا UI (کارت ۱۵) کاربر را به صفحهٔ دوره بفرستد —
 // صفر نوشتن روی AccountingPeriod، صفر صدازدن reopenPeriod (OQ-4 = ج دقیقاً همین را
-// می‌خواهد). تنها `resolveDiscrepancy` خودِ assertPeriodOpen را روی `now` واقعی
-// می‌گیرد (کارت ۰۷/۱۱w، بدون تغییر در این کارت — resolve-discrepancy.ts الان همزمان
-// کارت ۱۲ را سیم‌کشی می‌کند)؛ وقتی outcome «دورهٔ جاری»ای غیر از دورهٔ طبیعی خودِ «الان»
-// برمی‌گرداند (targetPeriod ≠ null)، آن اثر هنوز نمی‌تواند از این فایل به تنهایی کامل
-// شود — پایین (قبل از فراخوانی resolveDiscrepancy) با یک ۴۰۹ نام‌دار گزارش می‌شود، نه
-// با نوشتنی که ادعایی بیش از واقعیتش دارد. جزئیات در گزارش کارت ۱۳.
+// می‌خواهد).
+//
+// 🔴 کارت 13b (۰۴، ۱۴۰۵/۰۸/۰۳ — «در این حالت رد شود»): وقتی کاربر «دورهٔ جاری» را
+// انتخاب کرده ولی جدیدترین دورهٔ OPEN هنوز شروع نشده (`open-period-not-started`)،
+// اثر دیرتر از «الان» می‌افتاد — این فایل دیگر هرگز چنین effectiveAt ای نمی‌سازد؛
+// همین‌جا با ۴۰۹ رد می‌شود، کاربر فقط می‌تواند دورهٔ بسته را بازگشایی کند. شاخهٔ
+// متقارن (`open-period-in-past` — دورهٔ قدیمی‌تری بازگشایی شده درحالی‌که دورهٔ
+// بعدی‌اش هنوز CLOSED مانده) طبق `checkReopenPreconditions` رخ‌دادنی است؛ تاریخ آن
+// تصمیم‌گیری نشده (گزارش کارت 13b، پرسش باز برای ۰۴) — همین‌جا هم فقط ۴۰۹ نام‌دار
+// برمی‌گردد، هیچ effectiveAt ای ساخته نمی‌شود و `resolveDiscrepancy` هرگز صدا زده
+// نمی‌شود. `current-period` از این‌جا به بعد همیشه با `now` واقعی است، هرگز با یک
+// تاریخ دیگر.
 //
 // 🔴 کارت ۱۱w: چهار هندلر موج ۴ (resolve-wastage/recipe-fix/supplier-freebie/
 // unrecorded-purchase.ts) خطاهای نام‌دار خودشان را پرتاب می‌کنند که پیش از این‌جا
@@ -40,8 +46,9 @@ import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { ClosedPeriodError, closedPeriodMessage } from '@/lib/periods/closed-period-guard'
 import {
-  crossPeriodNoteSuffix,
   decideResolutionPeriod,
+  openPeriodInPastMessage,
+  openPeriodNotStartedMessage,
   type ResolutionPeriodChoice,
   type ResolutionPeriodInfo,
 } from '@/lib/inventory/resolution-period'
@@ -284,36 +291,46 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     )
   }
 
-  // periodOutcome.kind === 'current-period' از این‌جا به بعد. targetPeriod فقط وقتی
-  // ناخالی است که دورهٔ طبیعی CLOSED بود و کاربر «دورهٔ جاری» را انتخاب کرد — همان
-  // سناریویی که پایین با ۴۰۹ متوقف می‌شود، پس note هرگز با پیشوند متقاطع این‌جا واقعاً
-  // ساخته نمی‌شود؛ وقتی resolve-discrepancy.ts آن effectiveAt را پذیرفت (گزارش کارت
-  // ۱۳)، همین شاخه با crossPeriodNoteSuffix به‌جای این ۴۰۹ جایگزین می‌شود.
-  const note = data.note
-  if (periodOutcome.targetPeriod) {
-    // 🔴 گزارش کارت ۱۳: این‌جا effectiveAt محاسبه‌شده با «الان» واقعی فرق دارد، ولی
-    // resolveDiscrepancy (کارت ۰۷/۱۱w، هم‌زمان کارت ۱۲) خودش «الان» واقعی را به
-    // assertPeriodOpen می‌دهد، نه effectiveAt این‌جا — resolve-discrepancy.ts کارت ۱۳
-    // نیست (کارت ۱۲ هم‌زمان رویش کار می‌کند)، پس افزودن یک effectiveAt اختیاری به
-    // ResolveDiscrepancyInput اینجا انجام نمی‌شود. به‌جای نوشتنی که ادعایی بیش از
-    // واقعیتش دارد (StockMove همچنان روی «الان» واقعیِ بستهٔ این لحظه می‌نشست)، همین‌جا
-    // با یک ۴۰۹ نام‌دار متوقف می‌شویم؛ پیام هم خود تغییر لازم را می‌گوید (شرح کامل در
-    // گزارش کارت ۱۳ به مدیر).
+  // کارت 13b (۰۴ ۱۴۰۵/۰۸/۰۳ — «در این حالت رد شود»): جدیدترین دورهٔ OPEN هنوز شروع
+  // نشده — اثر دیرتر از «الان» می‌افتاد. هیچ effectiveAt ای ساخته نمی‌شود؛ تنها راه
+  // کاربر بازگشایی دورهٔ بستهٔ طبیعی است.
+  if (periodOutcome.kind === 'open-period-not-started') {
     return NextResponse.json(
       {
         success: false,
-        error:
-          'ثبت در «دورهٔ جاری» برای این مغایرت هنوز کامل نشده — resolveDiscrepancy باید effectiveAt را به‌جای «الان» بپذیرد؛ برای ادامهٔ همین حالا آن دورهٔ بسته را بازگشایی کنید',
+        error: openPeriodNotStartedMessage(periodOutcome.naturalPeriod, periodOutcome.targetPeriod),
         periodChoice: {
-          action: 'CURRENT_PERIOD_NOT_YET_WIRED',
+          action: 'OPEN_PERIOD_NOT_STARTED',
           naturalPeriod: periodSummary(periodOutcome.naturalPeriod),
           targetPeriod: periodSummary(periodOutcome.targetPeriod),
-          wouldRecordNote: crossPeriodNoteSuffix(periodOutcome.naturalPeriod, periodOutcome.targetPeriod),
         },
       },
       { status: 409 },
     )
   }
+
+  // کارت 13b، گزارش: جدیدترین دورهٔ OPEN پیش از «الان» تمام شده — دورهٔ قدیمی‌تری
+  // بازگشایی شده درحالی‌که دورهٔ بعدی‌اش هنوز CLOSED مانده (`checkReopenPreconditions`
+  // این را فقط `warn` می‌کند، رد نمی‌کند — رخ‌دادنی است). تاریخ اثر برای این حالت هنوز
+  // تصمیم‌گیری نشده (پرسش باز برای ۰۴)؛ این‌جا هم فقط ۴۰۹ نام‌دار، بدون هیچ نوشتنی.
+  if (periodOutcome.kind === 'open-period-in-past') {
+    return NextResponse.json(
+      {
+        success: false,
+        error: openPeriodInPastMessage(periodOutcome.naturalPeriod, periodOutcome.targetPeriod),
+        periodChoice: {
+          action: 'OPEN_PERIOD_IN_PAST',
+          naturalPeriod: periodSummary(periodOutcome.naturalPeriod),
+          targetPeriod: periodSummary(periodOutcome.targetPeriod),
+        },
+      },
+      { status: 409 },
+    )
+  }
+
+  // periodOutcome.kind === 'current-period' از این‌جا به بعد — همیشه با effectiveAt
+  // = «الان» واقعی (کارت 13b هرگز clamp نمی‌کند؛ outcome های دیگر بالاتر رد شده‌اند).
+  const note = data.note
 
   // یک object literal واحد با kind/payload عمومی اینجا TS را از تناظر discriminated
   // union کور می‌کند (kind به union عضوها widen می‌شود، ولی payload هنوز union
