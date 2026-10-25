@@ -1,0 +1,25 @@
+# Phase 19 — manager handoffs
+
+## BZR-M23 → BZR-M24 (1405/08/03, written at ~205k context)
+
+🔴 Standing rule unchanged: every business/behaviour choice goes to ۰۴ via `AskUserQuestion`; no default ships unasked (memory `ask-decisive-questions-no-defaults`).
+
+**Where you work:** worktree `/home/tech01/projects/atlas-platform/.claude/worktrees/bzr-m19`, branch **`bazaar/bzr-m23-phase19`** (stacked on `bazaar/bzr-m19-phase21` → PR #72 → #71; pushed to `shared` and `fork`, **no PR yet** — open one only when ۰۴ asks). `EnterWorktree` with `path:` first. Never commit `pnpm-lock.yaml` or `tmp-card30/`. Commit with a pathspec, plain separate git commands.
+
+**Phase 21 is closed** (ROADMAP row ۲۱, ق۱۴ = ق۱۰ closed with no build, retro `e0c45f4c` + fix `6b2382de`). ۰۴ is doing his **browser review of phases ۱۷ and ۲۱** with `docs/bazaar/tasks/BROWSER_REVIEW_17_21.md`. He was told to report "approve" or a list of item numbers. Fixes from that review go on **`bazaar/bzr-m19-phase21`**, not this branch, so switch branches for them. Then rebase or merge this branch on top.
+🔴 **:4105 (phase 17, DB `bazaar_phase17_verify`, log `~/.claude/jobs/9a5f62ce/tmp/bazaar-4105.log`) and :4106 (phase 21) are his review servers. Never restart them or write to their DBs.**
+
+**Phase 19 = «دفتر مغایرت انبار»**, which ۰۴ chose. The spec is `docs/bazaar/features/inventory-discrepancy.md`; §۵ holds his answers پ۱–پ۱۳. The pack is `PACK.md` here, and the blockquote above the ownership table holds the OQ-1…OQ-7 answers. **Every question is answered and nothing is blocked.**
+
+**State (the PACK ownership table is the truth):**
+- ✅ 01 `941303e4` (schema + migration, not deployed; card 19 owns the deploy).
+- ✅ 02 `c0432b4c`, 03 `c323b4e9`, 04 `c42bc4bd`. Commit scope was checked, but **no manager has read the logic diffs yet. Do that first** (retro rule `IMPLEMENTATION_MANAGEMENT.md` §6), especially 04 (valuation, used by every period number).
+- Next: wave ۳ = 05 · 06 · 07. Then follow the PACK waves. 06's OQ-2 = moving average of the product at that moment (use card 04's function).
+- Cards written before the answers (04, 06, 10, 12, 13, 17, 18, 23) still list the options. The dispatch prompt must name the chosen branch, as was done for 04.
+
+**Traps found this session:**
+1. `next dev` holds a **per-directory** lock. A second dev server in this worktree's `apps/bazaar` refuses to start while :4105 runs, on any port. Card 19 and the live-verify cards 21–23 (:4107) need another checkout or worktree of this branch, or ۰۴'s go-ahead to stop :4105 after his review. That stop is his call.
+2. Prisma 7 + adapter-pg: a caught P2002 inside a `$transaction` aborts the whole tx. Use a nested `tx.$transaction` (SAVEPOINT), as card 02 did. `lib/assets/system-expense-category.ts` has the same latent hole.
+3. `impl-chore` (30 turns) ran out on the 4-lesson retro. Its wording also needed fixing (wrong phase number, invented details), so read every doc a worker writes in Persian.
+
+**Then:** at the end of phase 19, ROADMAP row ۱۹ (card 20), `/impl-retro`, and `ledger.sh add-session`.
