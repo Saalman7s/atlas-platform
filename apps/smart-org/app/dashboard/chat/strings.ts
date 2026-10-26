@@ -61,6 +61,25 @@ export const chatStrings = {
   copyCode: 'کپی کد',
   copied: 'کپی شد',
   tokens: 'توکن',
+
+  // Card ۲۰ — voice input
+  voiceMicTitle: 'ضبط صدا',
+  /** Shown as a toast when the transcript text is empty. */
+  voiceEmpty: 'متنی تشخیص داده نشد.',
+  /** Generic voice error — shown when the server returns no Persian message. */
+  voiceError: 'رونویسی با مشکل مواجه شد. دوباره امتحان کنید.',
+  /** When the user denies mic permission. */
+  voicePermissionDenied: 'دسترسی به میکروفون رد شد.',
+  /**
+   * Privacy retention note shown while recording.
+   * `{retentionDays}` is replaced at runtime by the server's value.
+   * چ‌ت۲: unwritten retention is worse than none.
+   */
+  voiceRetentionNote:
+    'صدا برای مقایسه‌ی کیفیت رونویسی {retentionDays} روز نگه داشته و بعد خودکار پاک می‌شود.',
+  /** Shown as a one-line hint on the file-input fallback button (insecure context). */
+  voiceInsecureHint:
+    'مرورگر در این آدرس به میکروفون دسترسی نمی‌دهد؛ یک فایل صوتی آپلود کنید.',
 } as const
 
 /**
