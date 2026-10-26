@@ -69,8 +69,10 @@ after the `:4107` launch above with no change to those two ports. Whoever next n
 `:4105` serving phase-17 data will need to start it themselves from worktree `bzr-m19` —
 that worktree and its dev server are explicitly out of scope for this card.
 
-`:4107` is left **running** for cards 20–23 — `next dev` PID **`4027800`** (backgrounded
-from `apps/bazaar`, log at `/tmp/bazaar-4107.log` on this station).
+`:4107` is left **running** for cards 20–23 — the actual `next dev` process PID is
+**`4027813`** (its parent `pnpm exec` is `4027801`, backgrounded shell wrapper `4027800`;
+`pgrep -af 'next dev -p 4107'` finds all three). Log at `/tmp/bazaar-4107.log` on this
+station.
 
 ## Logins — password `Phase19Verify#1405`
 
@@ -246,4 +248,5 @@ discrepancy's own product matching a specific invoice).
 ## Stopping `:4107`
 
 Left running per card 19's instructions (cards 21–23 use it). To stop later:
-`kill 4027800` (or whatever PID `ps aux | grep 'next dev -p 4107'` shows by then).
+`kill 4027813` (the `next dev` process itself; re-check with `pgrep -af 'next dev -p 4107'`
+if this session has since ended and the PID has changed).
