@@ -54,6 +54,8 @@ const { writeSecretTempFile, removeTempFile } = require('./lib/tempfile');
 const { sendMessage } = require('./lib/messenger');
 const { stopSession } = require('./lib/stop');
 const { planSuccessor, spawnSuccessor } = require('./lib/successor');
+const { hasValidRespawnFlags, attemptWake, pollForWakeEvidence } = require('./lib/wake');
+const { memAvailableMb } = require('./lib/mem-gate');
 
 loadEnvironmentVariables();
 
@@ -619,6 +621,168 @@ async function handleSuccessor(req, res, code) {
   }
 }
 
+/**
+ * `POST /sessions/:station/:short/wake` — card 47. Unlock class `spawn`
+ * (same class as `successor`, per the card's 🔴 rule: no new unlock class).
+ * Body is `{ confirmNoProcess?: boolean }` ONLY — no flag, no name, no
+ * model, no cwd ever comes from HTTP (verified: `lib/wake.js` never reads
+ * `body` at all; the only body field this handler itself reads is
+ * `confirmNoProcess`).
+ *
+ * Nine ordered checks, card's own table, each a distinct code:
+ *   1. station/short pattern            -> 400
+ *   2. X-Console-Unlock class `spawn`   -> 401
+ *   3. write rate buckets               -> 429
+ *   4. fresh listAllSessions lookup     -> 404 session_not_found
+ *   5. already alive (`working`/`pid`)  -> 409 session_running (never resume a live session — a copy forks history)
+ *   6. state not in the wakeable set    -> 409 not_wakeable
+ *   7. `blocked` without confirmation   -> 409 needs_confirmation
+ *   8. memory gate                      -> 503 insufficient_memory
+ *   9. missing/incomplete respawnFlags  -> 409 missing_respawn_flags
+ */
+async function handleWake(req, res, station, short) {
+  const invalid = validateStationAndShort(station, short);
+  if (invalid) {
+    sendJson(res, 400, { error: invalid });
+    return;
+  }
+
+  const unlock = verifyUnlock(req, 'spawn');
+  if (!unlock) {
+    sendEmpty(res, 401);
+    return;
+  }
+
+  if (!writeRateLimiter.tryWrite(unlock.userId)) {
+    sendJson(res, 429, { error: 'write_rate_limited' });
+    return;
+  }
+  if (!writeRateLimiter.tryWakeMinute(unlock.userId)) {
+    sendJson(res, 429, { error: 'wake_rate_limited' });
+    return;
+  }
+  if (!writeRateLimiter.tryWakeDay(unlock.userId)) {
+    sendJson(res, 429, { error: 'wake_daily_limit' });
+    return;
+  }
+
+  let body;
+  try {
+    body = await readJsonBody(req, config.maxWriteBodyBytes);
+  } catch {
+    sendJson(res, 400, { error: 'invalid_body' });
+    return;
+  }
+  const confirmNoProcess = body.confirmNoProcess === true;
+
+  // Rule 4: the session row comes from a FRESH listing taken THIS request —
+  // never the body (which never carries one), never a cache (card's own
+  // "شاهد، نه ادعا" posture, same as handleMessage's own target lookup).
+  const sessions = await listAllSessions(CLAUDE_RUNNER_BIN, STATIONS);
+  const target = sessions.find((s) => s.station === station && s.id === short);
+  if (!target) {
+    sendJson(res, 404, { error: 'session_not_found' });
+    return;
+  }
+
+  // Rule 5, 🔴 non-negotiable: never resume a session that is already
+  // alive. `claude --help`'s own text says resuming a running session
+  // "starts a copy" — two managers on one history. `state === 'working'`
+  // OR a numeric `pid` either one is sufficient to refuse; this check is
+  // deliberately BEFORE the state-set check below so a `working` row can
+  // never fall through to any other branch.
+  if (target.state === 'working' || typeof target.pid === 'number') {
+    sendJson(res, 409, { error: 'session_running' });
+    return;
+  }
+
+  // Rule 6.
+  if (!config.wakeableStates.has(target.state)) {
+    sendJson(res, 409, { error: 'not_wakeable', state: target.state });
+    return;
+  }
+
+  // Rule 7: a `blocked` session (stuck on a prompt with no live process) is
+  // only woken when the caller has shown the human it has no pid — the
+  // panel's own job, never assumed here.
+  if (target.state === 'blocked' && !confirmNoProcess) {
+    sendJson(res, 409, { error: 'needs_confirmation' });
+    return;
+  }
+
+  // Rule 8: the memory gate, checked BEFORE any spawn — never after. Fails
+  // CLOSED on an unreadable number (`memAvailableMb() === null`), same
+  // posture as `lib/kill-switch.js`'s own fail-closed read-error handling:
+  // an ungated wake on a 20GB swapless LXC can OOM-kill a DIFFERENT
+  // manager's process, not just its own.
+  const availableMb = memAvailableMb();
+  if (availableMb === null || availableMb < config.wakeMinAvailableMb) {
+    sendJson(res, 503, {
+      error: 'insufficient_memory',
+      availableMb,
+      requiredMb: config.wakeMinAvailableMb,
+    });
+    return;
+  }
+
+  // Rule 9: read the job's own state.json (never trust the enrichment
+  // already folded into `target` above for this check — read it fresh,
+  // same file `handleStop`/`handleSuccessor` read) and validate
+  // `respawnFlags` carries a real, complete respawn command.
+  const dir = STATIONS.get(station);
+  let state;
+  try {
+    state = readJobState(dir, short);
+  } catch (err) {
+    console.error(`[session-console] state.json read error for ${station}/${short}: ${err.message}`);
+    sendJson(res, 502, { error: 'state_read_failed' });
+    return;
+  }
+  if (!state) {
+    sendJson(res, 404, { error: 'session_not_found' });
+    return;
+  }
+  if (!hasValidRespawnFlags(state.respawnFlags)) {
+    sendJson(res, 409, { error: 'missing_respawn_flags' });
+    return;
+  }
+
+  const originalState = target.state;
+  try {
+    const result = await attemptWake({
+      claudeBin: CLAUDE_RUNNER_BIN,
+      stationDir: dir,
+      short,
+      cwd: state.cwd,
+      sessionId: target.sessionId,
+      respawnFlags: state.respawnFlags,
+    });
+
+    if (!result.ok) {
+      if (result.error === 'missing_respawn_flags') {
+        sendJson(res, 409, { error: 'missing_respawn_flags' });
+        return;
+      }
+      const errorBody = { error: result.error };
+      if (result.quota) errorBody.quota = result.quota;
+      sendJson(res, 502, errorBody);
+      return;
+    }
+
+    // "شاهد، نه ادعا": a successful spawn exit is not proof the session is
+    // back — poll for real evidence before ever saying `woken: true`.
+    const evidence = await pollForWakeEvidence(CLAUDE_RUNNER_BIN, STATIONS, station, short, originalState);
+    if (evidence.woken) {
+      sendJson(res, 200, { woken: true, state: evidence.state, pid: evidence.pid });
+    } else {
+      sendJson(res, 200, { woken: false, reason: evidence.reason });
+    }
+  } catch (err) {
+    console.error(`[session-console] wake error for ${station}/${short}: ${err.stack || err.message}`);
+    sendJson(res, 500, { error: 'internal_error' });
+  }
+}
+
 // --- Request dispatch --------------------------------------------------------
 
 const server = http.createServer((req, res) => {
@@ -657,9 +821,11 @@ const server = http.createServer((req, res) => {
 
   // Resolve which route this is BEFORE auth, so an unknown path is a plain
   // 404 regardless of token — same ordering claude-runner uses. The closed
-  // vocabulary is now 8 routes total (5 GET from card 27, 3 POST from card
-  // 30) — no fourth verb (`new chain`/`rm`) is ever matched here, by
-  // construction (card's `pass:` rule).
+  // vocabulary is now 9 routes total (5 GET from card 27, 3 POST from card
+  // 30, 1 POST `wake` from card 47) — no fifth write verb (`new chain`/
+  // `rm`/`kill`) is ever matched here, by construction (card's own `pass:`
+  // grep check against the four-segment write/read route comparisons
+  // below).
   let route = null;
   if (req.method === 'GET') {
     if (segments.length === 1 && segments[0] === 'stations') {
@@ -680,6 +846,8 @@ const server = http.createServer((req, res) => {
       route = { name: 'stop', station: segments[1], short: segments[2] };
     } else if (segments.length === 3 && segments[0] === 'chains' && segments[2] === 'successor') {
       route = { name: 'successor', code: segments[1] };
+    } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'wake') {
+      route = { name: 'wake', station: segments[1], short: segments[2] };
     }
   }
 
@@ -723,6 +891,7 @@ const server = http.createServer((req, res) => {
     message: () => handleMessage(req, res, route.station, route.short),
     stop: () => handleStop(req, res, route.station, route.short),
     successor: () => handleSuccessor(req, res, route.code),
+    wake: () => handleWake(req, res, route.station, route.short),
   };
 
   Promise.resolve()
