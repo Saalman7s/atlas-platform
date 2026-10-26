@@ -74,6 +74,12 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | [۳۷](./cards/37.md) | `features/staff-access/WORKSTATION.md` · `scripts/ops/ops-sales-export.sh` | — | `impl-build` | ۱۳ | 🔵 کارگر ۵/۵ (SMO-M14): `ls-remote` Gitea ⇒ timeout ۲۰s؛ dry-run ۰ مسیر ممنوع؛ اجرای واقعی به `/tmp` ⇒ ۳۱۵ فایل فقط در ۴ درخت allow-list؛ اجرای دوم idempotent؛ `aatilis_ops` بایت‌به‌بایت دست‌نخورده | `c1b6825e` + `7ae793c9` |
 | [۱۹](./cards/19.md) | `services/transcriber/**` (new) · `api/chat/transcribe/**` (new) · `lib/voice/**` (new) · `packages/core/s3/src/index.ts` (one additive method) · `apps/smart-org/{package.json,tsconfig.json,next.config.ts}` (one `@atlas/s3` line each) · `pnpm-lock.yaml` (that importer) · `apps/smart-org/.env.example` (additive) · `docs/smart-org/features/voice/**` (new) | C+ | `impl-build` | ۱۴ (after ۳۰ per ROUTE2_BRIEF; paths disjoint from ۳۰, so parallel is allowed under the 2-worker cap) | ✅ ساخته (SMO-M15): چک ۱۲/۱۲، رونویسی واقعی `fa-turbo` ⇒ «چوگان» ۹s، ۴۰۱/۴۰۳/۴۱۵/۴۱۳، MinIO: قاعده‌ی `expire-7d` + ۷ کلید فراداده + sidecar. 🔵 verify مستقل: ۲۰۰ از راه پنل و رونویسی زنده‌ی دوباره نسنجیده (RAM dev ~۱–۲گیگ < گیت ۲۵۶۰MB) | `efd0c090` `02b3ef57` `82663a23` |
 | [۲۰](./cards/20.md) | `dashboard/chat/components/composer.tsx` · `dashboard/chat/components/voice-input.tsx` (new) · `dashboard/chat/strings.ts` (additive) | C | `impl-feature` | ۱۵ (after ۱۹) | 🔵 ساخته (SMO-M15): `eslint` پاک، `tsc` پاک؛ جریان مرورگری (میکروفون ⇒ متن در جعبه) نسنجیده — پنل از worktree به‌خاطر نبود `apps/smart-org/i18n` ی کامیت‌شده ۵۰۰ می‌دهد | `847d957f` |
+| [۴۵](./cards/45.md) | `components/session-rail/**` (new) · `lib/rail/**` (new) · `dashboard/chat/page.tsx` · `chat/components/chat-workspace.tsx` · `chat/components/conversation-list.tsx` (**delete**) · `chat/strings.ts` (additive) | C | `impl-metronic` | **۱۶ (A)** | ⬜ | |
+| [۴۷](./cards/47.md) | `services/session-console/**` (from ۳۰) | — | `impl-build` | **۱۶ (A)** | ⬜ | |
+| [۴۶](./cards/46.md) | `chat/components/chat-workspace.tsx` (**from ۴۵**) · `dashboard/console/page.tsx` · `console/components/console-workspace.tsx` · `console/components/session-list.tsx` (**delete**) · `console/strings.ts` (additive) · `config/menu.ts` (1 line) | C | `impl-feature` | **۱۷ (B)** | ⬜ | |
+| [۴۹](./cards/49.md) | schema smart-org (**two columns only**) + migrations · `apps/smart-org/prisma/schema.prisma` · `api/chat/[id]/attach/**` (new) · `api/chat/[id]/messages/route.ts` · `lib/ai/console-bridge.ts` (new) · `lib/ai/__checks__/console-bridge.check.ts` (new) | A+C | `impl-build` | **۱۷ (B)** | ⬜ | |
+| [۴۸](./cards/48.md) | `api/console/actions/wake/**` (new) · `console/_actions/wake-dialog.tsx` (new) · `_actions/hooks.ts` (additive) · `_actions/strings.ts` (additive) · `console/components/session-detail.tsx` | C | `impl-build` | **۱۸ (C)** | ⬜ | |
+| [۵۰](./cards/50.md) | `chat/components/chat-workspace.tsx` (**from ۴۶**) · `chat/components/message-bubble.tsx` · `message-thread.tsx` · `chat/components/attach-session-dialog.tsx` (new) · `chat/types.ts` · `chat/strings.ts` (additive) | C | `impl-feature` | **۱۸ (C)** | ⬜ | |
 
 **One transfer chain, one owner at a time.** `services/ai-print-api/src/aihub/aihub.module.ts` is the single integration point: card ۳ creates it and registers it in `app.module.ts` once; then **۳ → ۴ → ۵ → ۷ → ۱۱ → ۱۲**, each taking ownership only after the previous card commits. Every link is in a different wave, so no two owners are ever live. Each adapter ships its own Nest module contributing to the `AI_HUB_ADAPTERS` multi-provider token — **no card edits another card's adapter file, and nothing but this chain touches `app.module.ts`.** If a card finds `aihub.module.ts` already importing a module it was told to add: stop, the previous card is unfinished.
 
@@ -325,3 +331,77 @@ Source: [`ROUTE2_BRIEF.md`](./ROUTE2_BRIEF.md) (Saeed's SMO-M8 item ۴, nothing 
 | ۶ | an Ollama host for testing (`ai-node1` on `pve1` is customer infrastructure and was down ۱۴۰۵/۰۶/۳۱) | card ۱۲ only |
 | ۳ | route 1's tool allow-list, `cwd` and `--permission-mode` | card ۶ ships a **config-driven** allow-list with a deliberately minimal default and no hard-coded policy, so this is answerable later without a rewrite |
 | ۷ | per-user caps as well as per-workspace | not built. `AiQuota` stays per-tenant (= per-workspace) as Saeed said; `UsageRecord.subjectRef` makes the per-user **report** possible without a migration |
+
+## Cards ۴۵–۵۰ — «پنل جای claude.ai/code» (طراحی `SMO-M17`، ۱۴۰۵/۰۸/۰۴)
+
+خواسته‌ی سعید (امروز، اولویت بالا) چهار بند دارد: (۱) **یک** ریل چپ سبک Claude Code به‌جای دو سایدبار، با فیلترهای group/sort/show/search؛ (۲) گفتگویی که به یک سشن کنسول **چسبیده** باشد — پیام سعید به همان سشن می‌رود و پاسخ در حباب‌های چت می‌آید؛ (۳) دکمه‌ی **«بیدار شدن»** برای سشن‌هایی که با idle یا retire ی کم‌حافظگی بسته شده‌اند؛ (۴) دیده‌شدن سشن‌ها فقط برای OWNER/PlatformAdmin با دستگاه pin‌شده.
+
+### امواج (سقف ۲ کارگر هم‌زمان، zeynali)
+
+| موج | کارت‌ها | چرا زودتر نمی‌شود |
+|---|---|---|
+| **۱۶ (A)** | **۴۵** (ریل) · **۴۷** (فعل `wake` در سرویس) | هیچ وابستگی. مسیرها کاملاً جدا (`apps/smart-org/**` در برابر `services/session-console/**`) ⇒ یک نوبت موازی |
+| **۱۷ (B)** | **۴۶** (کارگاه یکپارچه) · **۴۹** (پل سمت سرور) | ۴۶ به ریل ی ۴۵ نیاز دارد. ۴۹ به چیزی از موج A نیاز ندارد ولی مسیرش با ۴۶ تلاقی ندارد (`api/chat` + schema در برابر `dashboard/console`) ⇒ موازی |
+| **۱۸ (C)** | **۴۸** (مسیر و دیالوگ wake) · **۵۰** (رابط پل) | ۴۸ به فعل ۴۷ و به جای‌گیری تازه‌ی `session-detail` (۴۶) نیاز دارد؛ ۵۰ به ۴۹ و ۴۶. مسیرهاشان جداست (`dashboard/console/**` در برابر `dashboard/chat/**`) ⇒ موازی |
+
+### زنجیره‌ی انتقال — یک مالک در هر لحظه
+
+`apps/smart-org/app/dashboard/chat/components/chat-workspace.tsx`: **۴۵ → ۴۶ → ۵۰**، هر حلقه فقط پس از کامیت حلقه‌ی قبل، و هر سه در موج‌های متفاوت ⇒ هیچ‌وقت دو مالک زنده نیست. همان قاعده‌ی `aihub.module.ts` ی بالای همین فایل. اگر کارتی دید فایل از قبل چیزی را دارد که قرار بود خودش اضافه کند: **بایست**، حلقه‌ی قبلی تمام نشده.
+`services/session-console/**` از کارت ۳۰ به **۴۷** برمی‌گردد و بعد از آن تا پایان این موج‌ها باز نمی‌شود (۴۸ آن را لمس نمی‌کند).
+
+### دیده‌شدن — در هر سه کارتِ رابط صریح نوشته شده
+
+- **سشن‌ها:** فقط `Membership.role === OWNER` ی فعال **یا** `PlatformAdmin`، **و** دستگاه pin‌شده (`lib/console/auth/gate.ts`). رد ⇒ `404` نه `403`. در UI یعنی بخش «سشن‌های کنسول» ی ریل و دکمه‌ی «اتصال به سشن» **اصلاً رندر نمی‌شوند** — نه خاکستری، نه با توضیح.
+- **گفتگوها:** owner-scoped می‌مانند (`ChatConversation.ownerUserId`؛ چ‌ت۲). هیچ‌کدام از این شش کارت گیت دسترسی تازه‌ای سمت سرور نمی‌سازد و هیچ‌کدام `lib/ai/staff-access.ts` یا `lib/console/auth/**` را ویرایش نمی‌کند.
+
+### پنل آزمون — ۳۰۱۹ را نسنج
+
+۳۰۱۹ کلون `/srv/smart-org/atlas-platform` (کاربر `svc-smart-org`) است و **کامیت‌های تازه را ندارد** (SMO-M16 این را سنجید: `/api/chat/transcribe` ⇒ ۴۰۴). هر کارت رابطی اول `free -m` می‌زند: `available` ≥ **۱۵۰۰MB** ⇒ پنل خودش را با `cd apps/smart-org && node_modules/.bin/next dev -p 3029 -H 127.0.0.1` بالا می‌آورد (۳۰۲۹ سنجیده شد: در `docker-compose.dev.yml` نیست و LISTEN ندارد)؛ کمتر ⇒ موارد مرورگری را «نسنجیده، RAM=<عدد>MB» گزارش می‌کند و بقیه‌ی موارد را با `curl` می‌زند. **عدد RAM همیشه در گزارش می‌آید.** (سنجش ۱۴۰۵/۰۸/۰۴ موقع نوشتن این pack: `available` = ۷۰۷۱MB.)
+
+### سنجیده‌های این طراحی (نه فرض)
+
+| چه چیزی | نتیجه |
+|---|---|
+| `claude respawn` | **وجود دارد** — `claude respawn <id>\|--all`، «Restart a background session … so it picks up the current Claude binary». مسیر پیش‌فرض wake روی همان حساب، طبق `~/.claude/CLAUDE.md` |
+| `--bg --resume` روی سشن **زنده** | `claude --help`: «continues that session in the background under the same ID, **or starts a copy and says so when the session is already running**» ⇒ قاعده‌ی 🔴ی کارت ۴۷: `working` یا `pid` ⇒ `409`، هرگز resume |
+| `respawnFlags` ی واقعی | `["--permission-mode","bypassPermissions","-n","<نام>","--remote-control","--model","opus"]` — ⚠️ `--remote-control` **بی مقدار** و بلافاصله `--model`. عیناً کپی، هرگز بازسازی |
+| حجم فهرست سشن | ایستگاه `zeynali`: **۷۱ سشن** — ۴۰ `done`، ۲۳ `stopped`، ۵ `blocked`، ۳ `working`. ⇒ فیلتر «سشن‌های پایان‌یافته» پیش‌فرض خاموش، وگرنه ریل ۸۹٪ نویز است |
+| `ConsoleAuditLog.verb` | `String` آزاد (نه enum) ⇒ `'WAKE'` **بی مهاجرت** می‌نشیند |
+| کلاس `spawn` ی unlock | از قبل در `lib/console/auth/token.ts:12` و `services/session-console/lib/unlock-token.js:28` هست ⇒ کارت ۴۷/۴۸ کلاس تازه تعریف نمی‌کنند |
+| وابستگی‌های workspace | `@atlas/ui`، `@atlas/persian-date`، `@tanstack/react-query` همه در `apps/smart-org/package.json` هستند ⇒ **هیچ کارتی وابستگی تازه لازم ندارد** و هیچ‌کدام `package.json` را لمس نمی‌کند |
+| اولیه‌های منوی فیلتر | `DropdownMenuSub/SubTrigger/SubContent/RadioGroup/RadioItem` + `ScrollArea` + `Input` همه از `@atlas/ui` صادر می‌شوند (`packages/core/ui/index.ts`) |
+| گیت حافظه | الگوی آماده: `services/transcriber/server.js:215-222` (`MemAvailable` از `/proc/meminfo`). عدد آستانه را کارت ۴۷ **می‌سنجد**، نه حدس می‌زند |
+
+### Agent choice — one line each
+
+| # | agent | چرا |
+|---|---|---|
+| ۴۵ | `impl-metronic` | «منوی Claude را عیناً بساز» مکانیکی **به‌نظر می‌رسد** و نیست: هر یک از پنج گروه‌بندی برای دو نوع ردیفِ ناهم‌جنس (گفتگو بی `cwd`) یک قضاوت جدا می‌خواهد، و مرجع بالادست Metronic یک منوی زبان است نه یک ریل. دقیقاً درس فاز ۱۶ ی `PROMPTS.md` §۲ |
+| ۴۷ | `impl-build` | فعلی که پروسه spawn می‌کند روی یک LXC بی swap، با گیت حافظه‌ای که عددش **اندازه‌گیری** است، و یک حالت شکستِ گران: یک resume ی اشتباه تاریخچه‌ی یک مدیر را دوشاخه می‌کند |
+| ۴۶ | `impl-feature` | ریل از ۴۵ هست و `SessionDetail` از ۲۸/۴۰؛ این کارت دو پنل را جابه‌جا و یک صفحه را به redirect تبدیل می‌کند — دنبال‌کردن الگوی موجود، نه تصمیم تازه |
+| ۴۹ | `impl-build` | مهاجرت Prisma + یک شاخه‌ی تازه در مسیری که امروز صورت‌حساب می‌سازد؛ اشتباه این‌جا یعنی یا دوبار شارژ یا پیامِ سعید به سشن اشتباه. به‌علاوه‌ی چرخه‌ی عمر SSE و «هرگز `STREAMING` نماند» |
+| ۴۸ | `impl-build` | مسیر نوشتن پشت step-up + nonce + ممیزی، و جدول ترجمه‌ی خطایی که یکی از سطرهایش («حافظه کافی نیست، دو عدد») خواسته‌ی صریح سعید است. گیت امنیتی ⇒ تیر build |
+| ۵۰ | `impl-feature` | هر سه الگو (دیالوگ `_actions`، حلقه‌ی `parseSseEvents`، ردیف ریل) از قبل در مخزن‌اند؛ کار، وفادارانه دنبال‌کردنشان است |
+
+### تصمیم‌هایی که من (معمار) داخل پاکت خواسته‌ی سعید گرفتم
+
+| # | تصمیم | چرا |
+|---|---|---|
+| ۱ | **کارگاه یکپارچه `/dashboard/chat` است، نه یک مسیر سوم.** `/dashboard/console` می‌ماند ولی فقط برای **ثبت دستگاه** و redirect | «یک ریل» یعنی یک صفحه. ساختن `/dashboard/workspace` ی تازه یعنی سه مسیر و سه bookmark ی شکسته. حذف کامل `/dashboard/console` هم ممکن نیست: جریان `DeviceEnrollCard` تنها راه pin‌کردن دستگاه است و بی آن بخش سشن‌ها برای همیشه پنهان می‌ماند |
+| ۲ | **wake فقط برمی‌گرداند؛ پرامپت نمی‌فرستد** | فرستادن پیام از قبل فعل `message` ی کارت ۳۰ است. یک فعل که دو کار کند، دو مسیر مجوز و دو سطل سهمیه می‌خواهد. کارت ۴۹ همین دو را **پشت‌سرهم** صدا می‌زند و همان نتیجه را بی فعل تازه می‌دهد |
+| ۳ | **wake تأیید `console.successor.approve` لازم ندارد** (برخلاف جانشین) | A3 ی سعید درباره‌ی **ساختن زنجیره/سشن تازه** است. wake همان سشن با همان شناسه را برمی‌گرداند؛ چیزی ساخته نمی‌شود. کلاس unlock همچنان `spawn` است چون پروسه spawn می‌شود |
+| ۴ | **گفتگوی چسبیده از درگاه رد نمی‌شود** ⇒ بی `UsageRecord`، بی توکن، بی قیمت | پیام از راه `session-console` به یک سشن Claude Code ی موجود می‌رود؛ شمردنش در درگاه یعنی یک مصرفِ ساختگی. در عوض سطل‌های کارت ۳۰ (۶/دقیقه، ۲۰/روز) خرج می‌شوند — همان فعل، همان سهمیه |
+| ۵ | **«New section» و «View all» ی اسکرین‌شات ساخته نمی‌شوند** | در Claude Code به سازماندهی سشن‌های شخصی مربوط‌اند و این‌جا معادلی ندارند. نبودنشان بهتر از یک دکمه‌ی بی‌کار است |
+| ۶ | **سقف wake: ۲ در دقیقه، ۵ در روز به‌ازای کاربر** | wake سهمیه‌ی اشتراک خود سعید را خرج می‌کند. ۱۴۰۵/۰۷/۱۸ سه کارگر هم‌زمان با ۴۲۹ مردند؛ بیدارکردن ۱۰ سشن پشت‌هم همان شکل است |
+
+### چیزی که این شش کارت **نمی‌سازد**
+
+- **جواب‌دادن به سشن `blocked`** (AskUserQuestion / prompt مجوز). `DESIGN.md` §۶ سنجیده: تنها راهش `claude attach` است که PTY + شبیه‌ساز ترمینال سمت سرور می‌خواهد. wake یک سشن `blocked` را **برمی‌گرداند** ولی به سؤالش جواب نمی‌دهد. ⇒ سؤال باز ۸ پایین.
+- هیچ تغییری در `aatilis_ops` · هیچ `systemd`/`nft`/پورت‌گارد (کار «مدیر — سرور دفتر») · هیچ `claude rm` · هیچ زنجیره‌ی تازه · هیچ کلاس unlock تازه · هیچ وابستگی تازه در `package.json` · هیچ تغییری در `docker-compose.dev.yml`.
+
+### Open questions — cards ۴۵–۵۰
+
+| # | question | where it blocks |
+|---|---|---|
+| ۸ | 🔴 **شرط پذیرش «پنل جای claude.ai/code را می‌گیرد» شامل «به سؤال یک سشن `blocked` جواب بده» هست یا نه؟** امروز ۵ سشن از ۷۱ روی `zeynali` در حالت `blocked`اند و v1 کنسول (طبق `DESIGN.md` §۶) نمی‌تواند جوابشان دهد — wake فقط برشان می‌گرداند. اگر شرط پذیرش است، کارت «۳۰-ب» (PTY + `claude attach`) لازم است و **اندازه‌اش از هر شش کارت این موج بزرگ‌تر است** | شرط پذیرش کل خواسته‌ی امروز سعید. هیچ‌کدام از ۴۵–۵۰ بلاک نیست و همه بی جواب این سؤال دیسپچ می‌شوند |
+| ۹ | پنل روی ۳۰۱۹ از کلون `/srv` اجرا می‌شود و عقب است (SMO-M16). sync ی آن کار CORE است — ولی **تا وقتی sync نشود، سعید نتیجه‌ی این شش کارت را روی ۳۰۱۹ نمی‌بیند** | نمایش به سعید، نه ساخت. هر کارت روی ۳۰۲۹ ی خودش می‌سنجد |
