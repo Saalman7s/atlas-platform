@@ -64,4 +64,71 @@ module.exports = {
   // client just calls again with the returned next-offset for the rest —
   // same "tail is cheap" shape the design doc asks for, just chunked.
   maxTimelineChunkBytes: 1_000_000,
+
+  // --- Card 30 (write verbs) -------------------------------------------
+
+  // `station`/`short` validate `message`/`stop`; `code` validates
+  // `/chains/:code/successor` — same shape as `chainNamePattern`'s own
+  // capture group, kept separate so a change to one can't silently affect
+  // the other.
+  chainCodePattern: /^[A-Za-z][A-Za-z0-9]*$/,
+
+  // Card's "سطل توکن": 6 writes/minute, 20 messages/day, 3 successors/day,
+  // PER USER (keyed by the unlock token's own `userId` — this service has
+  // no session of its own, so the token's userId is the only trustworthy
+  // key, per `lib/unlock-token.js`'s own comment).
+  writeLimitPerMinute: 6,
+  writeLimitWindowMs: 60_000,
+  messageLimitPerDay: 20,
+  successorLimitPerDay: 3,
+  dayWindowMs: 24 * 60 * 60 * 1000,
+
+  // Cap on a write verb's JSON body — a message's text, or a successor's
+  // first-turn prompt. Generous for a human typing in a panel, nowhere
+  // near enough to be a resource-exhaustion vector.
+  maxWriteBodyBytes: 20_000,
+
+  // Messenger (`POST .../message`): the ONE fixed prompt template passed
+  // as `claude -p`'s positional argv. `%FILE%` is substituted with the
+  // temp file's path (see `lib/tempfile.js`) — never with the message
+  // text itself, which is this card's whole point (`pass:` grep check).
+  // `Read` is added to the card's literal `--tools ListAgents,SendMessage`
+  // example — measured (`claude --help`): `--tools` is an EXACT allow-list
+  // ("Specify the list of available tools from the built-in set"), not an
+  // addition to a default set, so without `Read` the messenger has no way
+  // to open the temp file at all and bullet 11 ("قاصد آن را از همان فایل
+  // می‌خواند") would be unsatisfiable. Documented as a deviation in the
+  // card's report, not a silent change.
+  messengerTools: 'ListAgents,SendMessage,Read',
+  messengerPermissionModeDefault: 'default',
+  messengerMaxBudgetUsd: '0.10',
+  messengerTimeoutMs: 30_000,
+  messengerPromptTemplate(filePath, targetName) {
+    return (
+      `Read the file at the exact path ${filePath} (do not alter, summarize, ` +
+      `or comment on its contents) and use the SendMessage tool to send its ` +
+      `exact raw contents, unchanged, as the message text to the session ` +
+      `named exactly: ${targetName}. Do not add any of your own text to the ` +
+      `message. After sending, reply with exactly one line: either ` +
+      `"SENT" followed by the msg_id, or "FAILED" followed by the reason.`
+    );
+  },
+
+  // Message delivery evidence (card bullet 12): poll window and interval.
+  deliveryPollTimeoutMs: 15_000,
+  deliveryPollIntervalMs: 1_000,
+
+  // Successor (`POST /chains/:code/successor`): the fixed preamble DESIGN.md
+  // §۴-۱ step ۵ requires, ported from AGENT_ORG §۴-۴'s own wording ("گزارش
+  // تحویل سلف را اول و کامل بخوان"). The user's own first-turn text is
+  // appended to this SAME temp file by the caller — never into argv.
+  successorPreamble:
+    'گزارش تحویل سلف را اول و کامل بخوان (AGENT_ORG §۴-۴)، سپس به متن زیر عمل کن:\n\n',
+  // Fixed argv prompt for the newly `--bg`-spawned successor — references
+  // the temp file path only, same anti-argv shape as the messenger's own
+  // template above (`pass:`'s grep check covers this path too).
+  successorPromptTemplate(filePath) {
+    return `قبل از هر کاری، محتوای فایل ${filePath} را کامل بخوان و دقیقاً طبق آن عمل کن.`;
+  },
+  successorSpawnTimeoutMs: 15_000,
 };
