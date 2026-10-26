@@ -1,35 +1,59 @@
 'use client'
 
-// The main column — live timeline + "N last messages" button. Streaming
-// consumption follows `../chat/components/chat-workspace.tsx`'s own
-// pattern (`fetch` + an async-generator SSE parser), with `lib/console/
-// sse.ts`'s `parseConsoleSse` standing in for `lib/ai/sse.ts`'s
-// `parseSseEvents` — same shape, this feature's own event union.
+// The main column — live timeline + "N last messages" button + write-verb
+// action toolbar (card A wiring). Streaming consumption follows
+// `../chat/components/chat-workspace.tsx`'s own pattern (`fetch` + an
+// async-generator SSE parser), with `lib/console/sse.ts`'s `parseConsoleSse`
+// standing in for `lib/ai/sse.ts`'s `parseSseEvents` — same shape, this
+// feature's own event union.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Badge, Button, KeenIcon } from '@atlas/ui'
 import { parseConsoleSse } from '@/lib/console/sse'
 import { consoleStrings, relativeTimeFa, stateLabelFa, toPersianDigits } from '../strings'
 import type { ConsoleSessionRow, ConsoleTimelineLine } from '../types'
 import { TranscriptDialog } from './transcript-dialog'
+import { MessageDialog } from '../_actions/message-dialog'
+import { StopDialog } from '../_actions/stop-dialog'
+import { SuccessorDialog } from '../_actions/successor-dialog'
 
 type ConnStatus = 'connecting' | 'live' | 'disconnected' | 'closed-done' | 'closed-stopped' | 'error'
 
 const TRANSCRIPT_TAIL = 20
 
+/** Terminal states — stop/message are pointless but SuccessorDialog still
+ * allowed (the chain may need a new member after the last one finished). */
+const TERMINAL_STATES = new Set(['done', 'stopped', 'failed'])
+
+/**
+ * Extract the chain CODE from a session name that ends with `(CODE-Mn)`.
+ * Returns `''` when the name is absent or doesn't match the pattern.
+ * Pattern is the same as `role_addr.py`'s regex (card 30, `must`).
+ */
+function extractChainCode(name: string | undefined): string {
+  if (!name) return ''
+  const match = /\(([A-Z][A-Z0-9_-]*)-M\d+\)\s*$/.exec(name)
+  return match?.[1] ?? ''
+}
+
 export interface SessionDetailProps {
   row: ConsoleSessionRow | null
   onBack?: () => void
+  /** Called after a write-verb action succeeded so the parent can re-poll. */
+  onSessionMutated?: () => void
 }
 
 function lineKey(line: ConsoleTimelineLine, index: number): string {
   return `${line.at}-${index}`
 }
 
-export function SessionDetail({ row, onBack }: SessionDetailProps) {
+export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailProps) {
   const [lines, setLines] = useState<ConsoleTimelineLine[]>([])
   const [status, setStatus] = useState<ConnStatus>('connecting')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [transcriptOpen, setTranscriptOpen] = useState(false)
+  const [messageOpen, setMessageOpen] = useState(false)
+  const [stopOpen, setStopOpen] = useState(false)
+  const [successorOpen, setSuccessorOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const station = row?.station
@@ -126,6 +150,9 @@ export function SessionDetail({ row, onBack }: SessionDetailProps) {
     )
   }
 
+  const isTerminal = TERMINAL_STATES.has(row.state ?? '')
+  const chainCode = extractChainCode(row.name)
+
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
@@ -146,6 +173,42 @@ export function SessionDetail({ row, onBack }: SessionDetailProps) {
           {consoleStrings.transcriptButton(TRANSCRIPT_TAIL)}
         </Button>
       </div>
+
+      {/* Card A — write-verb action toolbar. Enabled/disabled by session state.
+          StepUpDialog lives inside each dialog (card ۲۹ gate) so nothing extra
+          is rendered at this level. SuccessorDialog needs a `defaultCode` from
+          the session name's chain suffix — shown only when the name matches the
+          pattern; clicking it is still valid when the session is terminal because
+          the chain itself may need a next member after the current one finishes. */}
+      {shortId && station && (
+        <div className="flex items-center gap-2 border-b border-border px-4 py-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={isTerminal}
+            onClick={() => setMessageOpen(true)}
+          >
+            {consoleStrings.actionSendMessage}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={isTerminal}
+            onClick={() => setStopOpen(true)}
+          >
+            {consoleStrings.actionStop}
+          </Button>
+          {chainCode && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setSuccessorOpen(true)}
+            >
+              {consoleStrings.actionSuccessor}
+            </Button>
+          )}
+        </div>
+      )}
 
       {row.state === 'blocked' && (
         <div className="border-b border-destructive/30 bg-destructive/5 px-4 py-2">
@@ -187,6 +250,45 @@ export function SessionDetail({ row, onBack }: SessionDetailProps) {
         shortId={shortId}
         tail={TRANSCRIPT_TAIL}
       />
+
+      {/* Card A dialogs — only rendered when we have a real session selected */}
+      {shortId && station && (
+        <>
+          <MessageDialog
+            open={messageOpen}
+            onOpenChange={(next) => {
+              setMessageOpen(next)
+              // After a successful send the parent should re-poll so the
+              // session list reflects any state change (e.g. idle → working).
+              if (!next) onSessionMutated?.()
+            }}
+            station={station}
+            short={shortId}
+            targetName={row.name ?? row.sessionId ?? shortId}
+          />
+          <StopDialog
+            open={stopOpen}
+            onOpenChange={(next) => {
+              setStopOpen(next)
+              if (!next) onSessionMutated?.()
+            }}
+            station={station}
+            short={shortId}
+            name={row.name ?? row.sessionId ?? shortId}
+            state={row.state ?? ''}
+          />
+          {chainCode && (
+            <SuccessorDialog
+              open={successorOpen}
+              onOpenChange={(next) => {
+                setSuccessorOpen(next)
+                if (!next) onSessionMutated?.()
+              }}
+              defaultCode={chainCode}
+            />
+          )}
+        </>
+      )}
     </div>
   )
 }

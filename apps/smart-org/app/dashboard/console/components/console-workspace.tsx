@@ -190,7 +190,11 @@ export function ConsoleWorkspace() {
 
         <Card className={cn('lg:col-span-2', mobileView === 'list' && 'hidden lg:block')}>
           <CardContent className={cn('p-0', paneHeight)}>
-            <SessionDetail row={selected} onBack={() => setMobileView('list')} />
+            <SessionDetail
+              row={selected}
+              onBack={() => setMobileView('list')}
+              onSessionMutated={() => void load()}
+            />
           </CardContent>
         </Card>
       </div>

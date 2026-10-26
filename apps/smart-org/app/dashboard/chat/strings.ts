@@ -61,6 +61,9 @@ export const chatStrings = {
   copyCode: 'کپی کد',
   copied: 'کپی شد',
   tokens: 'توکن',
+  // Card 42 (row 3 — station display in chat bubble) — small muted badge
+  // below the assistant reply, shows the station that actually answered.
+  stationLabel: 'ایستگاه',
 
   // Card ۲۰ — voice input
   voiceMicTitle: 'ضبط صدا',

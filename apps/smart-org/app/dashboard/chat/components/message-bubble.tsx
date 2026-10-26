@@ -65,7 +65,7 @@ export interface MessageBubbleProps {
 
 export function MessageBubble({ message, isStreaming = false }: MessageBubbleProps) {
   const isUser = message.role === 'USER'
-  const { toolEvents, error } = parseMessageEvents(message.events)
+  const { toolEvents, error, station } = parseMessageEvents(message.events)
   // A row left STREAMING with nobody streaming it (page reloaded mid-answer,
   // gateway crashed) is a visibly unfinished message — never an empty bubble.
   const stale = message.status === 'STREAMING' && !isStreaming
@@ -142,6 +142,14 @@ export function MessageBubble({ message, isStreaming = false }: MessageBubblePro
           {!isUser && message.outputTokens > 0 && (
             <Badge variant="secondary" appearance="light" size="sm" className="font-normal">
               {toPersianDigits(message.outputTokens)} {chatStrings.tokens}
+            </Badge>
+          )}
+          {/* Card 42 (row 3) — station that actually answered, from
+              `events.station` (written by messages/route.ts after failover).
+              Absent on older rows and on non-pool routes — gracefully omitted. */}
+          {!isUser && station && (
+            <Badge variant="secondary" appearance="light" size="sm" className="font-normal text-muted-foreground">
+              {chatStrings.stationLabel}: {station}
             </Badge>
           )}
         </div>
