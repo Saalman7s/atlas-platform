@@ -129,6 +129,26 @@ export class S3Service {
   }
 
   /**
+   * تنظیم قاعدهٔ انقضای خودکار bucket (card ۱۹ — آرشیو ۷ روزه‌ی صوت).
+   * Idempotent: همیشه دقیقاً یک قاعده با `ID` ثابت (`expire-<days>d`) و
+   * `Filter: { Prefix: '' }` (کل bucket) جایگزین هر قاعده‌ی قبلی می‌شود —
+   * فراخوانی تکراری (هر بار استارت سرویس) یک قاعده‌ی تکراری نمی‌سازد.
+   */
+  async setBucketExpiration(bucketName: string, days: number): Promise<void> {
+    await this.ensureBucket(bucketName)
+    await this.client.setBucketLifecycle(bucketName, {
+      Rule: [
+        {
+          ID: `expire-${days}d`,
+          Status: 'Enabled',
+          Filter: { Prefix: '' },
+          Expiration: { Days: days },
+        },
+      ],
+    })
+  }
+
+  /**
    * بررسی سلامت سرویس
    */
   async healthCheck(): Promise<boolean> {
