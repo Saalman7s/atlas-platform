@@ -131,4 +131,18 @@ module.exports = {
     return `قبل از هر کاری، محتوای فایل ${filePath} را کامل بخوان و دقیقاً طبق آن عمل کن.`;
   },
   successorSpawnTimeoutMs: 15_000,
+
+  // 🔴 Measured bug, fixed before this card shipped: `claude --bg` returns
+  // as soon as the NEW detached session is registered and its id is
+  // printed — well before that session's own first turn actually runs and
+  // opens the temp file. Deleting the file in the request's own `finally`
+  // (correct for the synchronous messenger's `-p`, wrong here) raced the
+  // successor's own Read and lost: a real `TST-M2` test run hit a
+  // permission prompt asking to approve a `Read` of a file that `server.js`
+  // had already unlinked, and sat `blocked` forever on a prompt nobody
+  // could ever satisfy. This is how long the file is left on disk instead —
+  // generous for a `bypassPermissions` chain (every real respawnFlags
+  // sample measured on this machine uses it; the read is near-instant,
+  // no human prompt involved) — before a `setTimeout` cleans it up.
+  successorTempFileLingerMs: 120_000,
 };
