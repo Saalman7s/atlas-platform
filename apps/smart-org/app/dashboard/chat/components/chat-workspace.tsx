@@ -67,6 +67,22 @@ export interface ChatWorkspaceProps {
   stationsEndpoint?: string
 }
 
+// Card ۲۶: a new conversation is either the old "no choice" flow, a
+// Claude Code station (card ۱۸, unchanged), or an explicit Ollama model —
+// never both at once, hence one tagged argument instead of two optional
+// strings (which would leave "both set" an unrepresented, silently-wrong
+// state).
+type NewConversationChoice = { station: string } | { ollamaModel: string } | null
+
+/** عنوان از اولین پیام (مثل claude.ai: گفتگو بعد از پیام اول و با عنوانش ساخته می‌شود). */
+function titleFromFirstMessage(text: string): string {
+  const line = text.replace(/\s+/g, ' ').trim()
+  if (line.length <= 60) return line
+  const cut = line.slice(0, 60)
+  const lastSpace = cut.lastIndexOf(' ')
+  return (lastSpace > 30 ? cut.slice(0, lastSpace) : cut) + '…'
+}
+
 export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatWorkspaceProps) {
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [loadingList, setLoadingList] = useState(true)
@@ -86,6 +102,9 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
   const [ollamaModels, setOllamaModels] = useState<Station[]>([])
   const [pickerOpen, setPickerOpen] = useState(false)
   const [creating, setCreating] = useState(false)
+  // «گفتگوی تازه» فقط پیش‌نویس محلی است؛ ردیف دیتابیس و آیتم لیست با اولین پیام ساخته می‌شود.
+  // `undefined` = پیش‌نویسی در کار نیست.
+  const [pendingChoice, setPendingChoice] = useState<NewConversationChoice | undefined>(undefined)
   const [mobileView, setMobileView] = useState<'list' | 'thread'>('list')
 
   const pendingDeltaRef = useRef('')
@@ -279,18 +298,79 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
     setMessages((prev) => prev.map((message) => (message.id === id ? { ...message, ...patch } : message)))
   }, [])
 
+  /** ردیف دیتابیس را می‌سازد (POST /api/chat)؛ فقط از `send` و با اولین پیام صدا زده می‌شود. */
+  const createConversationRow = useCallback(
+    async (choice: NewConversationChoice, title: string): Promise<ConversationSummary | null> => {
+      try {
+        const body =
+          choice === null
+            ? { title }
+            : 'station' in choice
+              ? { station: choice.station, title }
+              : { route: 'OLLAMA', model: choice.ollamaModel, title }
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+        const payload = await res.json().catch(() => null)
+        if (!res.ok) {
+          setBanner(
+            isChatApiError(payload) ? chatErrorMessage(payload.error, payload.message) : chatErrorMessage(null),
+          )
+          return null
+        }
+        const created = payload as { id: string; title: string | null; route: string; model: string | null; createdAt: string }
+        return {
+          id: created.id,
+          title: created.title ?? null,
+          route: created.route,
+          model: created.model ?? null,
+          archivedAt: null,
+          createdAt: created.createdAt,
+          updatedAt: created.createdAt,
+        }
+      } catch {
+        setBanner(chatErrorMessage(null))
+        return null
+      }
+    },
+    [],
+  )
+
   const send = useCallback(async () => {
     const text = draft.trim()
-    if (!text || !activeId || streamingId || !viewerIsOwner) return
+    const isDraftChat = !activeId && pendingChoice !== undefined
+    if (!text || (!activeId && !isDraftChat) || streamingId || creating || !viewerIsOwner) return
 
     setDraft('')
     setBanner(null)
-    const conversationId = activeId
+    let conversationId = activeId
+    let createdSummary: ConversationSummary | null = null
+    if (isDraftChat) {
+      setCreating(true)
+      createdSummary = await createConversationRow(pendingChoice ?? null, titleFromFirstMessage(text))
+      setCreating(false)
+      if (!createdSummary) {
+        setDraft(text) // خطا در ساخت: متن از دست نرود (بنر را createConversationRow گذاشته)
+        return
+      }
+      conversationId = createdSummary.id
+    }
+    if (!conversationId) return
     const userMessage = localMessage(conversationId, 'USER', text)
     const assistantMessage = localMessage(conversationId, 'ASSISTANT', '')
     setMessages((prev) => [...prev, userMessage, assistantMessage])
     streamingIdRef.current = assistantMessage.id
     setStreamingId(assistantMessage.id)
+    if (createdSummary) {
+      // همین‌جا (بعد از ست‌شدن streamingIdRef) فعال می‌شود تا loadDetail پیام‌های در حال پخش را پاک نکند
+      setConversations((prev) => [createdSummary!, ...prev])
+      setActiveConversation(createdSummary)
+      setLoadedDetailId(createdSummary.id)
+      setPendingChoice(undefined)
+      setActiveId(createdSummary.id)
+    }
 
     const controller = new AbortController()
     abortRef.current = controller
@@ -383,7 +463,10 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
     activeConversation,
     activeId,
     appendDelta,
+    createConversationRow,
+    creating,
     draft,
+    pendingChoice,
     flushDeltas,
     loadConversations,
     loadDetail,
@@ -395,75 +478,41 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
 
   /* ───────────────────── new conversation ───────────────────── */
 
-  // Card ۲۶: a new conversation is either the old "no choice" flow, a
-  // Claude Code station (card ۱۸, unchanged), or an explicit Ollama model —
-  // never both at once, hence one tagged argument instead of two optional
-  // strings (which would leave "both set" an unrepresented, silently-wrong
-  // state).
-  type NewConversationChoice = { station: string } | { ollamaModel: string } | null
-
-  const createConversation = useCallback(
-    async (choice: NewConversationChoice) => {
-      setCreating(true)
-      setBanner(null)
-      try {
-        const body =
-          choice === null
-            ? {}
-            : 'station' in choice
-              ? { station: choice.station }
-              : { route: 'OLLAMA', model: choice.ollamaModel }
-        const res = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          // Empty body ⇒ the old "no choice" flow — card ۱۸/۲۶'s fields are
-          // only ever sent when a picker actually offered one.
-          body: JSON.stringify(body),
-        })
-        const payload = await res.json().catch(() => null)
-        if (!res.ok) {
-          setBanner(
-            isChatApiError(payload) ? chatErrorMessage(payload.error, payload.message) : chatErrorMessage(null),
-          )
-          return
-        }
-        const created = payload as { id: string; title: string | null; route: string; model: string | null; createdAt: string }
-        const summary: ConversationSummary = {
-          id: created.id,
-          title: created.title ?? null,
-          route: created.route,
-          model: created.model ?? null,
-          archivedAt: null,
-          createdAt: created.createdAt,
-          updatedAt: created.createdAt,
-        }
-        setConversations((prev) => [summary, ...prev])
-        setActiveConversation(summary)
-        setMessages([])
-        setViewerIsOwner(true)
-        setPickerOpen(false)
-        setActiveId(created.id)
-        setMobileView('thread')
-      } catch {
-        setBanner(chatErrorMessage(null))
-      } finally {
-        setCreating(false)
-      }
-    },
-    [],
-  )
+  /** «گفتگوی تازه»: فقط پیش‌نویس محلی — هیچ ردیفی ساخته نمی‌شود تا پیام اول فرستاده شود. */
+  const startDraft = useCallback((choice: NewConversationChoice) => {
+    setBanner(null)
+    abortRef.current?.abort()
+    setPendingChoice(choice)
+    setActiveId(null)
+    setActiveConversation(null)
+    setMessages([])
+    setViewerIsOwner(true)
+    setPickerOpen(false)
+    setMobileView('thread')
+    const url = new URL(window.location.href)
+    if (url.searchParams.has('c')) {
+      url.searchParams.delete('c')
+      window.history.replaceState(null, '', url.toString())
+    }
+  }, [])
 
   const onNewClick = useCallback(() => {
     if (stations.length > 0 || ollamaModels.length > 0) {
       setPickerOpen((open) => !open)
       return
     }
-    void createConversation(null)
-  }, [createConversation, stations.length, ollamaModels.length])
+    startDraft(null)
+  }, [startDraft, stations.length, ollamaModels.length])
 
   /* ───────────────────────── render ───────────────────────── */
 
-  const headerStation = stationLabel(activeConversation?.model ?? null)
+  const draftModel =
+    pendingChoice && 'station' in pendingChoice
+      ? pendingChoice.station
+      : pendingChoice && 'ollamaModel' in pendingChoice
+        ? pendingChoice.ollamaModel
+        : null
+  const headerStation = stationLabel(activeConversation?.model ?? draftModel)
   const streaming = streamingId !== null
   const detailLoading = activeId !== null && loadedDetailId !== activeId
   const paneHeight = 'h-[70svh] lg:h-[calc(100svh-20rem)] lg:min-h-[26rem]'
@@ -512,10 +561,11 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
               ollamaModels={ollamaModels}
               pickerOpen={pickerOpen}
               onNewClick={onNewClick}
-              onPickStation={(station) => void createConversation(station ? { station } : null)}
-              onPickOllama={(modelId) => void createConversation({ ollamaModel: modelId })}
+              onPickStation={(station) => startDraft(station ? { station } : null)}
+              onPickOllama={(modelId) => startDraft({ ollamaModel: modelId })}
               onCancelPicker={() => setPickerOpen(false)}
               onSelect={(id) => {
+                setPendingChoice(undefined)
                 setActiveId(id)
                 setMobileView('thread')
               }}
@@ -526,7 +576,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
 
         <Card className={cn('lg:col-span-2', mobileView === 'list' && 'hidden lg:block')}>
           <CardContent className={cn('flex flex-col p-0', paneHeight)}>
-            {!activeId ? (
+            {!activeId && pendingChoice === undefined ? (
               <div className="flex h-full flex-col items-center justify-center p-6 text-center">
                 <KeenIcon icon="message-text-2" className="mb-3 text-3xl text-muted-foreground" />
                 <p className="text-sm font-medium text-foreground">{chatStrings.emptyThreadTitle}</p>
