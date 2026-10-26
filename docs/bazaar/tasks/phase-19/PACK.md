@@ -111,7 +111,7 @@
 | [19](./cards/19.md) | `packages/core/database/prisma/bazaar/scripts/phase19-verify-fixture.ts` · `docs/bazaar/tasks/phase-19/VERIFY_ENV.md` | `impl-build` | ۸ | — | ✅ `082b3925` · `3620f51f` (+19b) | BZR-M25: migrate OK, two identical runs, refuses phase21 DB (exit 1), :4107 /login 200 (`next dev` PID in VERIFY_ENV). CLOSED period put in **org A** → blocks 21/22 → 19b moves it to org C. Periods written directly (closePeriod would refuse on open discrepancies) |
 | 19b | same two files as 19 | `impl-build` (resumed 19) | ۸½ | 19 | ✅ `5d54433e` | org A current quarter OPEN; CLOSED+not-started OPEN pair + one OPEN discrepancy in org C |
 | [20](./cards/20.md) | `docs/bazaar/ROADMAP.md` (row ۱۹ only) | `impl-chore` | ۹ | — | ⬜ | |
-| [21](./cards/21.md) | — (verification only) | `impl-verify` | ۹ | — | 🔄 dispatched BZR-M25 | card 20 held until 21–23 pass (ROADMAP must not claim done before live checks) |
+| [21](./cards/21.md) | — (verification only) | `impl-verify` | ۹ | — | 🟡 rows ۱–۴ pass, ۵ unfinished (BZR-M25) | card 20 held until 21–23 pass (ROADMAP must not claim done before live checks) |
 | [22](./cards/22.md) | — (verification only) | `impl-verify` | ۱۰ | — | ⬜ | |
 | [22b](./cards/22b.md) | — (verification only) | `impl-verify` | ۱۰ | 22 | ⬜ | closed-period choice (org C), 08b lock live, freebie surfaces 17b–18d |
 | [23](./cards/23.md) | — (verification only) | `impl-verify` | ۱۰ | **OQ-1** | ⬜ | |

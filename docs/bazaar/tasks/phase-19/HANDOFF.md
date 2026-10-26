@@ -40,3 +40,14 @@ The section above still holds: worktree **`bzr-m24`**, branch `bazaar/bzr-m23-ph
 - Then waves 6–10 as in the PACK. Every dispatch prompt carries the "no git checkout/restore/stash/reset" line.
 
 - **Late update (BZR-M24, after the successor started):** card **12 landed `ea8aa1a5`** — do not re-dispatch it. Audit it, then route its four error classes into the resolve route (see the PACK row).
+
+## BZR-M25 → BZR-M26 (1405/08/04, written at ~203k context)
+
+Same worktree **`bzr-m24`**, branch `bazaar/bzr-m23-phase19`, same rules (no git checkout/restore/stash/reset in dispatches; never `:4105`/`:4106`/worktree `bzr-m19`; pathspec commits; push to `shared` + `fork`, never main).
+- **Done this session (all audited, rows in PACK):** 12, 13 audited · 12w · 13b · 13c · 05b · 15 · 16 · 17 · 17b · 18 · 18b · 18c · 18d · 19 + 19b. Every code-writing card of phase 19 is in.
+- **۰۴ decisions this session (in PACK rows/cards):** «دورهٔ جاری» when the open period has not started → **رد** · when the only OPEN period is in the past → **رد** · operator resuming a freebie pre-invoice → **warn + block submit** · untoggling a resumed freebie line → **price from server** · freebie label everywhere: invoices pages, «جمع فاکتور» row, payment dialog, sales report (all built).
+- **Live env:** `bazaar_phase19_verify` on `localhost:15432`, app `:4107` running from this worktree (`next dev` PID in `VERIFY_ENV.md`). Org A: current quarter OPEN; org C: CLOSED current quarter + OPEN next quarter not started + 1 OPEN discrepancy. Org C has no `SUPER_ADMIN` (22b row ۴ may be «unobserved»).
+- **Card 21 is mid-run:** rows ۱–۴ passed (results copied to `verify-results/card21-partial.md`; row ۱'s «disabled kinds» sub-claim is stale card text, not a failure). Row ۵ (close preflight blocker on org A) was in progress — the verifier **resolved one org-A discrepancy** while checking that the finding count drops. **First action:** dispatch `impl-verify` for card 21 **row ۵ only** plus the final DB state, telling it to read `verify-results/card21-partial.md` first and to `psql` the current discrepancy states before acting.
+- **Then:** card 22 (row ۵ replaced by PURCHASE_INVOICE_ERROR, see card) → 22b (new, 9 rows) → 23 → card 20 (ROADMAP row ۱۹, held on purpose until 21–23 pass). Card 22 needs 5 OPEN rows in org A; a count on `/inventory` creates one if short.
+- `session-report.sh --self` finds no session from this worktree; context came from the hook warning.
+- **Reminder for ۰۴:** browser review of phases 17 and 21 (`docs/bazaar/tasks/BROWSER_REVIEW_17_21.md`, PRs #71/#72) still pending; card 19 saw `:4105`/`:4106` not listening — restart only with ۰۴'s approval.
