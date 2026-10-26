@@ -7,6 +7,8 @@ const {
   writeLimitWindowMs,
   messageLimitPerDay,
   successorLimitPerDay,
+  wakeLimitPerMinute,
+  wakeLimitPerDay,
   dayWindowMs,
 } = require('../config');
 
@@ -73,6 +75,16 @@ class WriteRateLimiter {
     this.perMinute = new SlidingWindowLimiter(writeLimitPerMinute, writeLimitWindowMs);
     this.messagesPerDay = new SlidingWindowLimiter(messageLimitPerDay, dayWindowMs);
     this.successorsPerDay = new SlidingWindowLimiter(successorLimitPerDay, dayWindowMs);
+    // Card 47's own bucket, INDEPENDENT of the three above (card's 🔴 rule:
+    // "سطل مستقل کنار سطل‌های موجود"). `wake` spends Saeed's own account
+    // quota exactly like `successor` does — the 1405/07/18 incident (three
+    // workers hammering spawn-shaped calls at once, all dying on 429) is
+    // the same failure shape a wake storm would be. `tryWrite` (the
+    // generic per-minute bucket above) is still checked for `wake` too,
+    // same as every other verb — these two are ADDITIONAL, not a
+    // replacement.
+    this.wakesPerMinute = new SlidingWindowLimiter(wakeLimitPerMinute, writeLimitWindowMs);
+    this.wakesPerDay = new SlidingWindowLimiter(wakeLimitPerDay, dayWindowMs);
   }
 
   tryWrite(userId) {
@@ -85,6 +97,14 @@ class WriteRateLimiter {
 
   trySuccessorDay(userId) {
     return this.successorsPerDay.tryConsume(userId);
+  }
+
+  tryWakeMinute(userId) {
+    return this.wakesPerMinute.tryConsume(userId);
+  }
+
+  tryWakeDay(userId) {
+    return this.wakesPerDay.tryConsume(userId);
   }
 }
 

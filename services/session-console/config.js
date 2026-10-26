@@ -145,4 +145,40 @@ module.exports = {
   // sample measured on this machine uses it; the read is near-instant,
   // no human prompt involved) — before a `setTimeout` cleans it up.
   successorTempFileLingerMs: 120_000,
+
+  // --- Card 47 (wake verb) -----------------------------------------------
+
+  // Card bullet 6: "state باید در {stopped, done, blocked, failed} باشد" —
+  // a session that is already `working` or already carries a numeric `pid`
+  // is caught by the EARLIER `session_running` check (rule 5), never
+  // reaches this set at all.
+  wakeableStates: new Set(['stopped', 'done', 'blocked', 'failed']),
+
+  // 🔴 Card's own instruction: measure, don't guess. Measured 1405/08/04 on
+  // this dev LXC (20GB, no swap): woke a real throwaway session
+  // (`TSTW-M1`), sampled `/proc/<pid>/status`'s `VmHWM` every 2s for the
+  // first 60s. Peak RSS observed: 196MB — well under the 1024MB suggested
+  // starting point, so the suggested value stands unchanged (not raised to
+  // "peak + 256MB", which would have UNDERSHOT 1024 and weakened the gate).
+  // Kept at 1024 deliberately generous versus the measured 196MB peak: a
+  // single `next dev` on this same LXC (AGENTS.md's own number) is
+  // 0.5-3.5GB, and the gate's job is to protect THOSE processes from a
+  // wake, not just to cover the wake's own footprint.
+  wakeMinAvailableMb: 1024,
+
+  wakeLimitPerMinute: 2,
+  wakeLimitPerDay: 5,
+
+  // Card: "مهلت: wakeSpawnTimeoutMs: 20_000؛ عبور ⇒ child.kill() و 502." —
+  // applies independently to EACH of the two spawn attempts (mode 1
+  // `respawn`, mode 2 `--bg --resume` fallback), never their sum.
+  wakeSpawnTimeoutMs: 20_000,
+
+  // Card: "بعد از اجرا تا ۲۰ ثانیه jobs/<short>/state.json و یک
+  // listAllSessions ی تازه poll شود." — separate from `wakeSpawnTimeoutMs`
+  // above: this is evidence-gathering AFTER a spawn already exited 0, not
+  // the spawn call itself timing out. Interval matches the messenger's own
+  // `deliveryPollIntervalMs` — same polling cadence, different evidence.
+  wakeEvidencePollTimeoutMs: 20_000,
+  wakeEvidencePollIntervalMs: 1_000,
 };
