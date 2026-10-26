@@ -112,7 +112,7 @@
 | 19b | same two files as 19 | `impl-build` (resumed 19) | ۸½ | 19 | ✅ `5d54433e` | org A current quarter OPEN; CLOSED+not-started OPEN pair + one OPEN discrepancy in org C |
 | [20](./cards/20.md) | `docs/bazaar/ROADMAP.md` (row ۱۹ only) | `impl-chore` | ۹ | — | ⬜ | |
 | [21](./cards/21.md) | — (verification only) | `impl-verify` | ۹ | — | ✅ rows ۱–۵ pass (۱–۴ BZR-M25, ۵ BZR-M26) — verify-results/card21-partial.md | card 20 held until 21–23 pass (ROADMAP must not claim done before live checks) |
-| [22](./cards/22.md) | — (verification only) | `impl-verify` | ۱۰ | — | ⬜ | |
+| [22](./cards/22.md) | — (verification only) | `impl-verify` | ۱۰ | — | 🔴 rows pass on the card's own criteria, but **stock double-count found** (BZR-M26) — `verify-results/card22.md` | Row ۴ closed-period half moved to 22b row ۱۰ (org A has no CLOSED period). OQ-7 ج live: freebie landed 118, other line 8,000→6,118. 🔴 psql after 22: a STOCK_COUNT row already moved stock (count writes the ADJUSTMENT), yet WASTAGE/SUPPLIER_FREEBIE/UNRECORDED_PURCHASE write a second move → دوغ counted 75 now 95 (−15 legit = +5 extra), طعم‌دهنده counted 0 now 80, پنیر counted 0 now 7. PRODUCTION_SHORTAGE stored qty +40 (shortage sign) but means system *under*-stated stock → WASTAGE took −40 to −80 instead of 0. Only INVOICE_ERROR (delta) and RECIPE_FIX (−stockQty) are right. Most resolution moves also leave `inventoryDiscrepancyId` null (only freebie sets it). Decision for ۰۴ pending → fix card(s) 22c, then re-run 22. |
 | [22b](./cards/22b.md) | — (verification only) | `impl-verify` | ۱۰ | 22 | ⬜ | closed-period choice (org C), 08b lock live, freebie surfaces 17b–18d |
 | [23](./cards/23.md) | — (verification only) | `impl-verify` | ۱۰ | **OQ-1** | ⬜ | |
 
