@@ -3,7 +3,13 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 
 export async function middleware(req: NextRequest) {
-  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET })
+  // NEXTAUTH_URL ست نیست (ورود از چند آدرس) ⇒ getToken خودش فرض می‌کند کوکی
+  // ناامن است؛ پشت HTTPS ی 3090 کوکی `__Secure-` است و بدون این هیچ‌وقت پیدا نمی‌شد.
+  const token = await getToken({
+    req,
+    secret: process.env.NEXTAUTH_SECRET,
+    secureCookie: req.nextUrl.protocol === 'https:',
+  })
   const isLoggedIn = !!token
 
   const { pathname } = req.nextUrl
