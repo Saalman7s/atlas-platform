@@ -3,11 +3,17 @@
 // نسل مستقیم `phase21-verify-fixture.ts` (کارت ۱۴ آن فاز) — همان الگو (DB guard،
 // upsert idempotent، منطق واقعی import می‌شود نه بازنویسی دستی، خلاصهٔ چسباندنی در
 // انتها) با یک فرق مهم: فاز ۲۱ یک فصل کاملاً **گذشته** را بازسازی می‌کرد و همه‌چیز
-// backdated بود. اینجا برعکس — کارت می‌خواهد یک دورهٔ **CLOSED که پنجره‌اش «الان» را
-// در خود دارد** باشد (۰۴، ق۱۲ پک: چیزی جلوی بستن زودهنگام یک فصل را نمی‌گیرد)، پس
-// همهٔ اسناد با زمان **واقعی** (`new Date()`) ساخته می‌شوند و هیچ `createdAt` دستی
-// نیست — فقط دو ردیف `AccountingPeriod` در پایان، بعد از همهٔ نوشتن‌ها، مستقیماً با
-// Prisma ساخته می‌شوند (نه از راه `closePeriod()` واقعی؛ دلیل در بخش ۵ پایین).
+// backdated بود. اینجا برعکس — یک دورهٔ **CLOSED که پنجره‌اش «الان» را در خود دارد**
+// لازم است (۰۴، ق۱۲ پک: چیزی جلوی بستن زودهنگام یک فصل را نمی‌گیرد)، پس همهٔ اسناد با
+// زمان **واقعی** (`new Date()`) ساخته می‌شوند و هیچ `createdAt` دستی نیست.
+//
+// 🔴 کارت 19b (۱۴۰۵/۰۸/۰۵، بازبینی): دورهٔ CLOSED روی **سازمان C** است، نه A — نسخهٔ
+// اول همهٔ دوره‌ها را روی سازمان A می‌ساخت و همین باعث می‌شد هر نوشتن زندهٔ سازمان A
+// (شمارش، نتیجه‌دادن) با ۴۰۹/CHOICE_REQUIRED روبرو شود، چون دورهٔ بعدی‌اش هم هنوز
+// شروع نشده بود. سازمان A حالا فقط یک دورهٔ **OPEN** دارد؛ سازمان C زوج
+// CLOSED(حاوی «الان»)+OPEN(هنوز شروع‌نشده) را گرفته، به‌علاوهٔ مغایرت OPEN خودش — چهار
+// ردیف `AccountingPeriod` در کل (۱ روی A، ۲ روی C)، همه در پایان، بعد از همهٔ
+// نوشتن‌ها، مستقیماً با Prisma (نه از راه `closePeriod()` واقعی؛ دلیل در بخش ۷ پایین).
 //
 // ─── چرا منطق واقعی import می‌شود، نه بازنویسی دستی (الگوی کارت ۱۴ فاز ۱۷/۲۱) ───
 // `buildProductionInputs`، `computePurchaseItems`، `replaceExpenseLines`،
@@ -763,27 +769,107 @@ async function buildOrgBDocuments(ctx: Awaited<ReturnType<typeof ensureOrgB>>) {
 async function buildOrgCDocuments(ctx: Awaited<ReturnType<typeof ensureOrgC>>) {
   const { org, admin, supplier, product } = ctx
   await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19C-PI-1', productId: product.id, qty: 30, unitPrice: 5_000, payAmount: 150_000 })
-  console.log('✅ اسناد سازمان C (ایزوله — بدون هیچ مغایرتی) آماده‌اند.')
+  console.log('✅ اسناد سازمان C آماده‌اند.')
+}
+
+// کارت 19b (۱۴۰۵/۰۸/۰۵): یک مغایرت OPEN در سازمان C هم لازم است — همان دلیل سازمان A
+// (بخش ۵ پایین‌تر)، تا کارت ۲۱ بتواند CHOICE_REQUIRED/REOPEN_REQUIRED/
+// OPEN_PERIOD_NOT_STARTED را روی **همین** سازمان زنده ببیند. برخلاف سازمان A، این
+// ردیف هرگز resolve نمی‌شود — کارت‌های ۲۱/۲۲ خودشان آن را می‌بندند؛ اگر اینجا بسته
+// می‌شد، همان سه مسیر دیگر قابل‌مشاهده نبودند. سازمان C برای تست ایزولگی هم همچنان
+// کار می‌کند — این یک مغایرت اضافه چیزی از سازمان A درز نمی‌دهد (فیلتر organizationId
+// همه‌جا، همان ناوردای کارت ۰۵).
+async function buildOrgCOpenDiscrepancy(ctx: Awaited<ReturnType<typeof ensureOrgC>>): Promise<void> {
+  const { org, admin, product } = ctx
+  const existing = await db.inventoryDiscrepancy.findFirst({
+    where: { organizationId: org.id, productId: product.id, source: 'STOCK_COUNT' },
+    select: { id: true },
+  })
+  if (existing) return
+
+  await db.$transaction(async (tx) => {
+    const now = new Date()
+    await assertPeriodOpen(tx, org.id, now) // باید پیش از بخش ۷ (دوره‌های C) اجرا شود — main() این را تضمین می‌کند.
+
+    const p = await tx.product.findFirstOrThrow({ where: { id: product.id, organizationId: org.id }, select: { stockQty: true } })
+    const systemQty = p.stockQty ?? 0
+    const countedQty = Math.max(0, systemQty - 5) // کسری ۵ واحد نسبت به موجودی سیستمی فعلی.
+    const diff = computeAdjustment(systemQty, countedQty)
+    if (!diff.hasDifference) throw new Error('FIXTURE_ASSUMPTION_BROKEN: شمارش سازمان C باید اختلاف داشته باشد')
+
+    const unitCost = diff.qty > 0 ? await resolveCountAdjustmentUnitCost(tx, org.id, product.id, now) : null
+    await applyStockMove(tx, {
+      organizationId: org.id,
+      productId: product.id,
+      type: 'ADJUSTMENT',
+      qty: diff.qty,
+      unitCost,
+      note: 'شمارش انبار (فیکسچر ف۱۹، سازمان C)',
+      createdById: admin.id,
+    })
+    await openStockCountDiscrepancy(tx, {
+      organizationId: org.id,
+      productId: product.id,
+      qty: -diff.qty,
+      systemQtyAtDiscovery: systemQty,
+      stockMoveId: null,
+      createdById: admin.id,
+    })
+  })
+
+  console.log('✅ مغایرت OPEN سازمان C ساخته شد (resolve نمی‌شود — کار زنده‌سنجی کارت‌های ۲۱/۲۲).')
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// ۷ — 🔴 کارت ۱۹ («باید»): یک دورهٔ CLOSED که پنجره‌اش «الان» را در خود دارد
-//     («فصل را زودتر بسته‌ایم» — ۰۴، ق۱۲ پک: چیزی جلوی این را نمی‌گیرد)، به‌علاوهٔ
-//     دورهٔ فصل بعد که OPEN است ولی هنوز شروع نشده (افزودهٔ BZR-M25).
+// ۷ — کارت 19b (۱۴۰۵/۰۸/۰۵، بازبینی کارت ۱۹): دو دورهٔ متفاوت روی دو سازمان متفاوت —
 //
-// 🔴 چرا مستقیم با Prisma، نه با closePeriod() واقعی: این سازمان عمداً ≥۱ مغایرت OPEN
-//    دارد (برای تست card 14's blocker)؛ preflightBlocksClose واقعی دقیقاً به همین
-//    دلیل (OPEN_DISCREPANCY، پ۸ الف — unackable) این بستن را رد می‌کرد. آنچه این
-//    کارت می‌خواهد شبیه‌سازی کند این است: یک مدیر مالی این فصل را از روز اول بسته،
-//    *پیش از* اینکه این مغایرت‌ها وجود داشته باشند — یعنی زمان‌بندی واقعی، نه دور زدن
-//    یک گارد. assertPeriodOpen فقط status/بازهٔ تاریخ را می‌بیند، نه تاریخچهٔ
-//    مغایرت‌ها، پس این دو واقعاً هم‌خوان‌اند. بخش‌های ۴/۵/۶ بالا همه پیش از اینجا
-//    اجرا شده‌اند (main() ترتیب را تضمین می‌کند) — یعنی وقتی آن‌ها assertPeriodOpen
-//    صدا زدند، هنوز هیچ دوره‌ای برای این بازه نبود (عبور خودکار، همان نکتهٔ
-//    resolution-period.ts). عدد‌های اسنپ‌شات ستون‌های P&L این دوره عمداً صفر مانده‌اند
-//    (closePeriod واقعی صدا زده نشده) — گزارش کارت این را به‌صراحت می‌گوید، کارهای
-//    ۲۱–۲۳ روی آن‌ها حساب باز نمی‌کنند، فقط روی وضعیت CLOSED/تاریخ‌ها.
+//   سازمان A: فقط دورهٔ فصل جاری، **OPEN** — هیچ دورهٔ CLOSED ای. نسخهٔ قبلی این
+//     فیکسچر همین دوره را CLOSED می‌ساخت، ولی آن‌وقت *هر* نوشتنِ زندهٔ سازمان A
+//     (شمارش انبار کارت ۲۱ ردیف ۳، همهٔ نتیجه‌دادن‌های کارت ۲۲) با ۴۰۹/CHOICE_REQUIRED
+//     روبرو می‌شد — و چون دورهٔ بعدی سازمان A هم هنوز شروع نشده بود، تنها راهِ خروج
+//     بازگشایی می‌ماند. سازمان A باقی کار زنده‌سنجی (کارت‌های ۲۱–۲۲ روی نتایج پ۲/پ۳/
+//     پ۴/پ۵/پ۶) را روی یک دورهٔ باز می‌خواهد. کارت ۲۱ ردیف ۵ (preflight بستن باید
+//     OPEN_INVENTORY_DISCREPANCY ببیند) از همین دورهٔ OPEN سازمان A با یک تلاش زندهٔ
+//     بستن تغذیه می‌شود — ۲ مغایرت OPEN سازمان A دست‌نخورده می‌مانند.
+//
+//   سازمان C: زوج CLOSED(حاوی «الان»)+OPEN(هنوز شروع‌نشده) که قبلاً روی سازمان A بود،
+//     حالا اینجاست — کارت ۲۱ ردیف ۴ صریحاً «دورهٔ بسته در یک سازمان جدا» خواسته. سازمان
+//     C حالا هم ≥۱ مغایرت OPEN دارد (بخش ۵ پایین‌تر از بخش بالا، `buildOrgCOpenDiscrepancy`)
+//     تا CHOICE_REQUIRED/REOPEN_REQUIRED/OPEN_PERIOD_NOT_STARTED روی *همین* سازمان
+//     زنده دیده شوند.
+//
+// 🔴 چرا دورهٔ CLOSED سازمان C مستقیم با Prisma، نه با closePeriod() واقعی: همان دلیل
+//    نسخهٔ قبلی — preflightBlocksClose واقعی به‌خاطر OPEN_DISCREPANCY (پ۸ الف، unackable)
+//    این بستن را رد می‌کرد. مغایرت سازمان C پیش از این دو ردیف دوره ساخته می‌شود
+//    (main() ترتیب را تضمین می‌کند)، یعنی وقتی ساخته شد هنوز هیچ دوره‌ای برای این بازه
+//    نبود (عبور خودکار). ستون‌های اسنپ‌شات P&L این دوره عمداً صفر مانده‌اند.
 // ═══════════════════════════════════════════════════════════════════════════════
+async function ensureOpenCurrentPeriod(orgId: string) {
+  const now = new Date()
+  const cur = jalaliQuarterOf(now)
+  const range = jalaliQuarterRange(cur.jalaliYear, cur.quarter)
+  const existing = await db.accountingPeriod.findFirst({ where: { organizationId: orgId, jalaliYear: cur.jalaliYear, quarter: cur.quarter } })
+  if (existing) {
+    if (existing.status !== 'OPEN') {
+      // بازگشت مستقیم به OPEN — اگر این دوره از اجرای قبلیِ همین فیکسچر CLOSED مانده
+      // باشد (نسخهٔ پیش از کارت 19b)، closedAt/closedById هم پاک می‌شوند، دقیقاً
+      // قرینهٔ بازگشایی (ق۱۴ فاز ۲۱)، فقط مستقیم.
+      return db.accountingPeriod.update({ where: { id: existing.id }, data: { status: 'OPEN', closedAt: null, closedById: null } })
+    }
+    return existing
+  }
+  return db.accountingPeriod.create({
+    data: {
+      organizationId: orgId,
+      jalaliYear: cur.jalaliYear,
+      quarter: cur.quarter,
+      startDate: range.startDate,
+      endDate: range.endDate,
+      status: 'OPEN',
+    },
+  })
+}
+
 async function ensureClosedCurrentPeriod(orgId: string, adminId: string) {
   const now = new Date()
   const cur = jalaliQuarterOf(now)
@@ -848,14 +934,17 @@ function lastCostedInboundValue(moves: ValuationMove[], asOf: Date): { unitCost:
   return { unitCost, value, qtyNow }
 }
 
+type PeriodSummary = { id: string; jalaliYear: number; quarter: number; status: string; startDate: Date; endDate: Date }
+
 async function printSummary(ctx: {
   orgA: Awaited<ReturnType<typeof ensureOrgA>>
   orgB: Awaited<ReturnType<typeof ensureOrgB>>
   orgC: Awaited<ReturnType<typeof ensureOrgC>>
-  periodClosed: { id: string; jalaliYear: number; quarter: number; startDate: Date; endDate: Date }
-  periodOpenNotStarted: { id: string; jalaliYear: number; quarter: number; startDate: Date; endDate: Date }
+  periodOpenA: PeriodSummary
+  periodClosedC: PeriodSummary
+  periodOpenNotStartedC: PeriodSummary
 }) {
-  const { orgA, orgB, orgC, periodClosed, periodOpenNotStarted } = ctx
+  const { orgA, orgB, orgC, periodOpenA, periodClosedC, periodOpenNotStartedC } = ctx
   const now = new Date()
 
   const milkMoves = await db.stockMove.findMany({
@@ -892,6 +981,12 @@ async function printSummary(ctx: {
   const invoicePI3 = await db.purchaseInvoice.findFirstOrThrow({ where: { organizationId: orgA.org.id, number: 'VF19A-PI-3' }, include: { items: true } })
   const invoicePI4 = await db.purchaseInvoice.findFirstOrThrow({ where: { organizationId: orgA.org.id, number: 'VF19A-PI-4' }, include: { items: true } })
 
+  const discrepanciesC = await db.inventoryDiscrepancy.findMany({
+    where: { organizationId: orgC.org.id },
+    select: { id: true, source: true, productId: true, qty: true, status: true },
+    orderBy: { createdAt: 'asc' },
+  })
+
   console.log('\n═══════════════════════ خلاصهٔ فیکسچر فاز ۱۹ — برای چسباندن در VERIFY_ENV.md ═══════════════════════')
   console.log(`organization A: ${orgA.org.name}  id=${orgA.org.id}  slug=${orgA.org.slug}`)
   console.log(`organization B (کنترل): ${orgB.org.name}  id=${orgB.org.id}  slug=${orgB.org.slug}`)
@@ -923,9 +1018,23 @@ async function printSummary(ctx: {
     )
   }
   const openCount = discrepancies.filter((d) => d.status === 'OPEN').length
-  console.log(`  جمع: ${discrepancies.length} ردیف، ${openCount} باز (OPEN) — card 14's blocker باید روی این سازمان فعال باشد`)
+  console.log(
+    `  جمع: ${discrepancies.length} ردیف، ${openCount} باز (OPEN) — کارت ۲۱ ردیف ۵ باید روی دورهٔ OPEN همین سازمان ` +
+      'preflight بستن را بزند و OPEN_INVENTORY_DISCREPANCY (کارت ۱۴) را ببیند',
+  )
   if (openCount < 1) {
     console.error('🔴 دست‌کم یک مغایرت باید OPEN بماند — این صفر است.')
+    process.exitCode = 1
+  }
+
+  console.log('\ninventory discrepancies (سازمان C):')
+  for (const d of discrepanciesC) {
+    console.log(`  id=${d.id}  source=${d.source}  product=${d.productId}  qty=${d.qty}  status=${d.status}`)
+  }
+  const openCountC = discrepanciesC.filter((d) => d.status === 'OPEN').length
+  console.log(`  جمع: ${discrepanciesC.length} ردیف، ${openCountC} باز (OPEN) — برای CHOICE_REQUIRED/REOPEN_REQUIRED/OPEN_PERIOD_NOT_STARTED روی این سازمان`)
+  if (openCountC < 1) {
+    console.error('🔴 سازمان C هم باید دست‌کم یک مغایرت OPEN داشته باشد (کارت 19b) — این صفر است.')
     process.exitCode = 1
   }
 
@@ -936,14 +1045,19 @@ async function printSummary(ctx: {
   console.log('\nfreebie sale line (OQ-5=ب، کارت‌های ۱۷/۱۸b/۱۸d):')
   console.log(`  تعداد قلم اشانتیون=${freebieItems.length}  Σqty اشانتیون=${freebieItems.reduce((s, i) => s + i.qty, 0)}`)
 
-  console.log('\nperiods (سازمان A):')
+  console.log('\nperiods (سازمان A) — کارت 19b: فقط دورهٔ جاری، OPEN، بدون هیچ دورهٔ CLOSED:')
   console.log(
-    `  CLOSED حاوی «الان»: id=${periodClosed.id}  ۱۴۰۵ ف${periodClosed.quarter.toLocaleString('fa-IR')}  ` +
-      `[${periodClosed.startDate.toISOString()} .. ${periodClosed.endDate.toISOString()}]`,
+    `  OPEN (فصل جاری): id=${periodOpenA.id}  ۱۴۰۵ ف${periodOpenA.quarter.toLocaleString('fa-IR')}  status=${periodOpenA.status}  ` +
+      `[${periodOpenA.startDate.toISOString()} .. ${periodOpenA.endDate.toISOString()}]`,
+  )
+  console.log('\nperiods (سازمان C) — کارت 19b: دورهٔ بسته منتقل‌شده به اینجا:')
+  console.log(
+    `  CLOSED حاوی «الان»: id=${periodClosedC.id}  ۱۴۰۵ ف${periodClosedC.quarter.toLocaleString('fa-IR')}  ` +
+      `[${periodClosedC.startDate.toISOString()} .. ${periodClosedC.endDate.toISOString()}]`,
   )
   console.log(
-    `  OPEN هنوز شروع‌نشده (فصل بعد): id=${periodOpenNotStarted.id}  ۱۴۰۵ ف${periodOpenNotStarted.quarter.toLocaleString('fa-IR')}  ` +
-      `[${periodOpenNotStarted.startDate.toISOString()} .. ${periodOpenNotStarted.endDate.toISOString()}]`,
+    `  OPEN هنوز شروع‌نشده (فصل بعد): id=${periodOpenNotStartedC.id}  ۱۴۰۵ ف${periodOpenNotStartedC.quarter.toLocaleString('fa-IR')}  ` +
+      `[${periodOpenNotStartedC.startDate.toISOString()} .. ${periodOpenNotStartedC.endDate.toISOString()}]`,
   )
   console.log('═══════════════════════════════════════════════════════════════════════════════════\n')
 }
@@ -959,13 +1073,18 @@ async function main() {
 
   await buildShortProductionOrder(orgA)
   await buildStockCountShortageAndResolveWastage(orgA)
+  await buildOrgCOpenDiscrepancy(orgC)
 
   // 🔴 ترتیب: دوره‌ها همیشه آخر — همهٔ نوشتن‌های بالا به «الان» واقعی نیاز دارند که
   // هنوز هیچ دورهٔ CLOSED ای آن را نپوشانده (بخش ۷ بالاتر توضیح کامل می‌دهد).
-  const periodClosed = await ensureClosedCurrentPeriod(orgA.org.id, orgA.admin.id)
-  const periodOpenNotStarted = await ensureOpenNotStartedNextPeriod(orgA.org.id)
+  //
+  // کارت 19b: سازمان A فقط OPEN می‌گیرد (بدون CLOSED)؛ زوج CLOSED/OPEN-not-started
+  // حالا روی سازمان C است.
+  const periodOpenA = await ensureOpenCurrentPeriod(orgA.org.id)
+  const periodClosedC = await ensureClosedCurrentPeriod(orgC.org.id, orgC.admin.id)
+  const periodOpenNotStartedC = await ensureOpenNotStartedNextPeriod(orgC.org.id)
 
-  await printSummary({ orgA, orgB, orgC, periodClosed, periodOpenNotStarted })
+  await printSummary({ orgA, orgB, orgC, periodOpenA, periodClosedC, periodOpenNotStartedC })
 }
 
 main()
