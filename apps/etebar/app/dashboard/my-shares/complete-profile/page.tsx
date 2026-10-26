@@ -95,7 +95,7 @@ export default function CompleteProfilePage() {
 
   const birthDateLocked = profile?.identityStatus === 'VERIFIED'
   // SHAREHOLDER_REGISTER.md §۵.۳: نام پدر هم مثل تاریخ تولد از ثبت احوال می‌آید — بعد از احراز فقط‌خواندنی
-  const fatherNameLocked = profile?.identityStatus === 'VERIFIED'
+  const fatherNameLocked = profile?.identityStatus === 'VERIFIED' && !!profile.fatherName?.trim()
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
