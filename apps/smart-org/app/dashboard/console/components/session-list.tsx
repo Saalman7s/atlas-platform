@@ -11,15 +11,7 @@ import { Badge, KeenIcon } from '@atlas/ui'
 import { cn } from '@/lib/utils'
 import { consoleStrings, relativeTimeFa, stateLabelFa } from '../strings'
 import { shortenCwd, type ConsoleSessionRow } from '../types'
-
-const STATE_BADGE_VARIANT: Record<string, 'success' | 'secondary' | 'destructive' | 'outline'> = {
-  working: 'success',
-  idle: 'secondary',
-  blocked: 'destructive',
-  done: 'outline',
-  stopped: 'outline',
-  failed: 'destructive',
-}
+import { classifySession, SESSION_CLASS_BADGE } from './session-classify'
 
 export interface SessionListProps {
   sessions: ConsoleSessionRow[]
@@ -60,7 +52,9 @@ export function SessionList({ sessions, stationErrors, loading, selectedKey, onS
         {sessions.map((row) => {
           const key = rowKey(row)
           const active = key === selectedKey
-          const isBlocked = row.state === 'blocked'
+          const cls = classifySession(row)
+          const isQuestion = cls === 'question'   // blocked + live process
+          const isDisconnected = cls === 'disconnected'
           return (
             <button
               key={key}
@@ -70,12 +64,13 @@ export function SessionList({ sessions, stationErrors, loading, selectedKey, onS
               className={cn(
                 'w-full rounded-lg border px-3 py-2.5 text-start transition-colors',
                 active ? 'border-primary bg-primary/5' : 'border-transparent hover:bg-accent/60',
-                isBlocked && !active && 'border-destructive/40 bg-destructive/5',
+                isQuestion    && !active && 'border-warning/40 bg-warning/5',
+                isDisconnected && !active && 'border-destructive/40 bg-destructive/5',
               )}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-sm font-medium text-foreground">{row.name ?? row.sessionId}</span>
-                <Badge variant={STATE_BADGE_VARIANT[row.state ?? ''] ?? 'secondary'} appearance="light" size="sm" className="shrink-0">
+                <Badge variant={SESSION_CLASS_BADGE[cls]} appearance="light" size="sm" className="shrink-0">
                   {stateLabelFa(row.state)}
                 </Badge>
               </div>
@@ -86,8 +81,8 @@ export function SessionList({ sessions, stationErrors, loading, selectedKey, onS
                 <span dir="ltr">{shortenCwd(row.cwd)}</span>
               </div>
               {row.detail && <p className="mt-1 truncate text-xs text-muted-foreground">{row.detail}</p>}
-              {isBlocked && (
-                <p dir="auto" className="mt-1 text-[0.6875rem] font-medium text-destructive">
+              {isQuestion && (
+                <p dir="auto" className="mt-1 text-[0.6875rem] font-medium text-warning">
                   {consoleStrings.blockedHint}
                 </p>
               )}

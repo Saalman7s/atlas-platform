@@ -11,6 +11,7 @@ import { Badge, Button, KeenIcon } from '@atlas/ui'
 import { parseConsoleSse } from '@/lib/console/sse'
 import { consoleStrings, relativeTimeFa, stateLabelFa, toPersianDigits } from '../strings'
 import type { ConsoleSessionRow, ConsoleTimelineLine } from '../types'
+import { classifySession } from './session-classify'
 import { TranscriptDialog } from './transcript-dialog'
 import { MessageDialog } from '../_actions/message-dialog'
 import { StopDialog } from '../_actions/stop-dialog'
@@ -152,6 +153,8 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
 
   const isTerminal = TERMINAL_STATES.has(row.state ?? '')
   const chainCode = extractChainCode(row.name)
+  const sessionClass = classifySession(row)
+  const isQuestion = sessionClass === 'question'   // blocked + live process → yellow banner
 
   return (
     <div className="flex h-full flex-col">
@@ -211,8 +214,8 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
       )}
 
       {row.state === 'blocked' && (
-        <div className="border-b border-destructive/30 bg-destructive/5 px-4 py-2">
-          <p dir="auto" className="text-xs font-medium text-destructive">
+        <div className={`border-b px-4 py-2 ${isQuestion ? 'border-warning/30 bg-warning/5' : 'border-destructive/30 bg-destructive/5'}`}>
+          <p dir="auto" className={`text-xs font-medium ${isQuestion ? 'text-warning' : 'text-destructive'}`}>
             {consoleStrings.blockedBadge} — {consoleStrings.blockedHint}
           </p>
         </div>
