@@ -5,8 +5,11 @@
 'use client'
 
 import { useMutation } from '@tanstack/react-query'
-import { CONSOLE_NONCE_HEADER } from '@/lib/console/auth'
 import type { ConsoleVerbClass } from '../_security/hooks'
+
+// Not imported from '@/lib/console/auth': that barrel pulls otp.ts → db (pg) and
+// csrf.ts → node crypto into the client bundle. Keep equal to csrf.ts's CONSOLE_NONCE_HEADER.
+const CONSOLE_NONCE_HEADER = 'x-console-nonce'
 
 async function fetchNonce(): Promise<string> {
   const res = await fetch('/api/console/nonce', { method: 'GET' })
