@@ -8,6 +8,7 @@
 import { useEffect, useRef } from 'react'
 import { Button, KeenIcon, Textarea } from '@atlas/ui'
 import { chatStrings } from '../strings'
+import { VoiceInput } from './voice-input'
 
 export interface ComposerProps {
   value: string
@@ -46,6 +47,14 @@ export function Composer({ value, onChange, onSend, busy, disabled, disabledReas
       <div className="flex items-end gap-2">
         {/* TODO (Metronic): the sender's avatar and the upload button — no
             attachment route exists yet. */}
+        {/* Card ۲۰ — mic button; the TODO above is the AVATAR + UPLOAD slot,
+            this mic takes the "upload" icon's place in the Metronic row. */}
+        <VoiceInput
+          draft={value}
+          onChange={onChange}
+          textareaRef={textareaRef}
+          disabled={blocked}
+        />
         <Textarea
           ref={textareaRef}
           dir="auto"
