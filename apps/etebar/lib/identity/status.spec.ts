@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getIdentityStatus, isIdentityCurrent, isMobileCurrent, type IdentitySnapshotPersonnel } from './status'
+import { getIdentityStatus, isFatherNameLocked, isIdentityCurrent, isMobileCurrent, type IdentitySnapshotPersonnel } from './status'
 
 function base(overrides: Partial<IdentitySnapshotPersonnel> = {}): IdentitySnapshotPersonnel {
   return {
@@ -70,5 +70,20 @@ describe('getIdentityStatus', () => {
 
   it('NEEDS_REVIEW مقدم است حتی اگر snapshot هم‌خوان باشد', () => {
     expect(getIdentityStatus(base({ identityReviewStatus: 'NEEDS_REVIEW' }))).toBe('NEEDS_REVIEW')
+  })
+})
+
+describe('isFatherNameLocked', () => {
+  it('احراز جاری + نام پدر ثبت‌شده → قفل', () => {
+    expect(isFatherNameLocked({ ...base(), fatherName: 'علی' })).toBe(true)
+  })
+
+  it('احراز جاری ولی ثبت احوال نام پدر نداد → باز، تا پروفایل قابل تکمیل بماند', () => {
+    expect(isFatherNameLocked({ ...base(), fatherName: null })).toBe(false)
+    expect(isFatherNameLocked({ ...base(), fatherName: '  ' })).toBe(false)
+  })
+
+  it('بی احراز → باز', () => {
+    expect(isFatherNameLocked({ ...base({ identityVerifiedAt: null }), fatherName: 'علی' })).toBe(false)
   })
 })

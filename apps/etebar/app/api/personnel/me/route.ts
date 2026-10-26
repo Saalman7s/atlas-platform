@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
 import { PROFILE_REQUIRED_FIELDS, getMissingProfileFields, isProfileComplete, type ProfileRequiredField } from '@/lib/utils/personnel-profile'
-import { getIdentityStatus, isIdentityCurrent } from '@/lib/identity/status'
+import { getIdentityStatus, isFatherNameLocked, isIdentityCurrent } from '@/lib/identity/status'
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
 import { getIdentityProblems } from '@/lib/identity/identity-problems'
 import { getLastCheckOutcomes } from '@/lib/identity/last-check-outcomes'
@@ -153,7 +153,7 @@ export async function PATCH(req: NextRequest) {
   if (
     parsed.data.fatherName !== undefined &&
     parsed.data.fatherName !== personnel.fatherName &&
-    isIdentityCurrent(personnel)
+    isFatherNameLocked(personnel)
   ) {
     return jsonError('پس از احراز هویت، نام پدر را فقط مدیر می‌تواند تغییر دهد', 409)
   }
