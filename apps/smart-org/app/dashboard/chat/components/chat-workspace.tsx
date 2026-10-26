@@ -12,6 +12,7 @@
 // rendered as Persian sentences (`strings.ts`) — a status code never reaches
 // the screen.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import {
   Alert,
   AlertDescription,
@@ -29,6 +30,13 @@ import { cn } from '@/lib/utils'
 // own `type`. Reusing the app's one parser instead of writing a second one is
 // the whole reason it is importable.
 import { parseSseEvents } from '@/lib/ai/sse'
+// کارت ۴۵: ستونِ چپ دیگر `ConversationList` نیست — یک ریلِ یکپارچه است با دو
+// بخشِ «گفتگوها» و «سشن‌های کنسول». بخشِ دوم فقط وقتی رندر می‌شود که
+// `GET /api/console/sessions` ۲۰۰ با `success:true` بدهد (گیتِ سمت سرور
+// `lib/console/auth/gate.ts`؛ ۴۰۴ ⇒ اصلاً در DOM نیست). ریل در
+// `components/session-rail/**` است و نه زیرِ این صفحه، چون کارت ۴۶ همان را
+// در `/dashboard/console` هم استفاده می‌کند.
+import { SessionRail } from '@/components/session-rail/rail'
 import { chatErrorMessage, chatStrings } from '../strings'
 import {
   isChatApiError,
@@ -38,7 +46,6 @@ import {
   type Station,
 } from '../types'
 import { Composer } from './composer'
-import { ConversationList } from './conversation-list'
 import { MessageThread } from './message-thread'
 
 /** How often streamed deltas are flushed into React state (ms). */
@@ -84,6 +91,7 @@ function titleFromFirstMessage(text: string): string {
 }
 
 export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatWorkspaceProps) {
+  const router = useRouter()
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [loadingList, setLoadingList] = useState(true)
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -552,10 +560,15 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
         {/* Mobile: one pane at a time (375 px is a requirement, not a stretch). */}
         <Card className={cn('lg:col-span-1', mobileView === 'thread' && 'hidden lg:block')}>
           <CardContent className={cn('p-0', paneHeight)}>
-            <ConversationList
+            <SessionRail
               conversations={conversations}
-              activeId={activeId}
-              loading={loadingList}
+              loadingConversations={loadingList}
+              activeConversationId={activeId}
+              onSelectConversation={(id) => {
+                setPendingChoice(undefined)
+                setActiveId(id)
+                setMobileView('thread')
+              }}
               creating={creating}
               stations={stations}
               ollamaModels={ollamaModels}
@@ -564,12 +577,11 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
               onPickStation={(station) => startDraft(station ? { station } : null)}
               onPickOllama={(modelId) => startDraft({ ollamaModel: modelId })}
               onCancelPicker={() => setPickerOpen(false)}
-              onSelect={(id) => {
-                setPendingChoice(undefined)
-                setActiveId(id)
-                setMobileView('thread')
-              }}
               stationLabel={stationLabel}
+              // کارت ۴۵ فقط به کنسول می‌فرستد؛ `SessionDetail` را رندر
+              // نمی‌کند — پنلِ جزئیات در کارت ۴۶ به همین صفحه می‌آید و
+              // همان کارت این callback را عوض می‌کند، نه خودِ ریل را.
+              onSelectSession={(row) => router.push(`/dashboard/console?sel=${row.station}:${row.id}`)}
             />
           </CardContent>
         </Card>
