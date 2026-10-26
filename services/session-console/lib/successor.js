@@ -27,7 +27,17 @@ function substituteName(respawnFlags, newName) {
   return copy;
 }
 
-const REQUIRED_FLAGS = ['--permission-mode', '-n', '--remote-control', '--model'];
+// Card bullet 13's "سنجیده" parenthetical — `--permission-mode`, `-n`,
+// `--remote-control`, `--model` — describes the TYPICAL shape of a real
+// manager's `respawnFlags` (every one spawned via the CLAUDE.md pattern
+// carries all four); it is NOT the card's hard validation rule. That rule
+// (bullet 14) is narrower: "respawnFlags خالی/ناموجود بود ⇒ 409" — empty or
+// missing, full stop. A minimal test session started with just
+// `claude --bg -n "<name>" -- "..."` (the card's OWN literal `test:` line
+// for building `TST-M1`) has `respawnFlags: ["-n", "<name>"]` and nothing
+// else — valid and must succeed. `-n` is the one flag this module actually
+// has to find (to substitute the new name); nothing else is required to
+// be present, and everything else is always copied through verbatim.
 
 /**
  * DESIGN.md §۴-۱, steps ۱–۴: find the chain's live self, verify its
@@ -50,10 +60,6 @@ function planSuccessor(sessions, stations, code) {
   const self = chain.self;
   const respawnFlags = self.respawnFlags;
   if (!Array.isArray(respawnFlags) || respawnFlags.length === 0) {
-    return { ok: false, error: 'missing_respawn_flags' };
-  }
-  const hasAllRequired = REQUIRED_FLAGS.every((f) => respawnFlags.includes(f));
-  if (!hasAllRequired) {
     return { ok: false, error: 'missing_respawn_flags' };
   }
 

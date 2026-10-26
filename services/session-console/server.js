@@ -591,6 +591,16 @@ async function handleSuccessor(req, res, code) {
   // all — so this handler only ever executes.
   const preamble = config.successorPreamble + userPrompt;
   const filePath = writeSecretTempFile('session-console-successor', preamble);
+  // 🔴 Measured bug (see config.js's own comment on
+  // `successorTempFileLingerMs`): `claude --bg` resolves as soon as the
+  // new DETACHED session is registered, well before that session's own
+  // first turn has actually opened this file. Deleting it in a `finally`
+  // here — correct for the synchronous messenger, wrong for `--bg` — raced
+  // the successor's own read and lost. Only a successfully spawned
+  // successor gets the delayed cleanup; every other exit path (spawn
+  // failure, validation error, exception) never started a process that
+  // could read the file, so it is removed immediately, same as before.
+  let lingered = false;
   try {
     const promptArgv = config.successorPromptTemplate(filePath);
     const result = await spawnSuccessor(CLAUDE_RUNNER_BIN, plan.stationDir, plan.cwd, plan.flags, promptArgv);
@@ -598,12 +608,14 @@ async function handleSuccessor(req, res, code) {
       sendJson(res, 502, { error: result.error });
       return;
     }
+    lingered = true;
+    setTimeout(() => removeTempFile(filePath), config.successorTempFileLingerMs);
     sendJson(res, 200, { name: plan.newName, shortId: result.shortId, station: plan.station });
   } catch (err) {
     console.error(`[session-console] successor error for chain ${code}: ${err.stack || err.message}`);
     sendJson(res, 500, { error: 'internal_error' });
   } finally {
-    removeTempFile(filePath);
+    if (!lingered) removeTempFile(filePath);
   }
 }
 
