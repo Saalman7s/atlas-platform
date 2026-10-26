@@ -10,6 +10,9 @@ export function middleware(req: NextRequest) {
   const isApiRoute = pathname.startsWith("/api")
   const isApiAuth = pathname.startsWith("/api/auth")
   const isApiHealth = pathname.startsWith("/api/health")
+  // بازگشت از درگاه زیبال همیشه کوکی نشست ندارد (اپ بانک/مرورگر دیگر روی موبایل) — بدون این، پرداختِ
+  // کسرشده ۴۰۱ می‌گرفت و خرید PENDING می‌ماند. route خودش سمت سرور با زیبال verify می‌کند، نه با نشست.
+  const isPaymentCallback = pathname === "/api/shares/payment-callback"
 
   // `/login?reason=…` (مثلاً absent از dashboard/layout.tsx) با session باز هم باید باز شود تا
   // صفحهٔ لاگین signOut کند و پیام را نشان دهد — وگرنه redirect حلقه‌ای به داشبورد می‌شود
@@ -21,7 +24,7 @@ export function middleware(req: NextRequest) {
     loginUrl.searchParams.set('callbackUrl', callbackUrl)
     return NextResponse.redirect(loginUrl)
   }
-  if (isApiRoute && !isApiAuth && !isApiHealth && !isLoggedIn)
+  if (isApiRoute && !isApiAuth && !isApiHealth && !isPaymentCallback && !isLoggedIn)
     return new NextResponse(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } })
 
   // Apply no-cache headers to auth pages
