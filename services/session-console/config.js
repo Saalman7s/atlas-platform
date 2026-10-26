@@ -156,12 +156,13 @@ module.exports = {
 
   // 🔴 Card's own instruction: measure, don't guess. Measured 1405/08/04 on
   // this dev LXC (20GB, no swap): woke a real throwaway session
-  // (`TSTW-M1`), sampled `/proc/<pid>/status`'s `VmHWM` every 2s for the
-  // first 60s. Peak RSS observed: 196MB — well under the 1024MB suggested
-  // starting point, so the suggested value stands unchanged (not raised to
-  // "peak + 256MB", which would have UNDERSHOT 1024 and weakened the gate).
-  // Kept at 1024 deliberately generous versus the measured 196MB peak: a
-  // single `next dev` on this same LXC (AGENTS.md's own number) is
+  // (`TSTW-M1`, short id `45c440a2`, station `zeynali`) via the real
+  // `respawn` path and sampled `/proc/<pid>/status`'s `VmHWM` every 2s for
+  // the first 60s. Peak RSS observed: **251MB** — under the 1024MB
+  // suggested starting point, so the suggested value stands (not raised to
+  // "peak + 256MB", which would have UNDERSHOT 1024 and weakened the
+  // gate). Kept at 1024 deliberately generous versus the measured 251MB
+  // peak: a single `next dev` on this same LXC (AGENTS.md's own number) is
   // 0.5-3.5GB, and the gate's job is to protect THOSE processes from a
   // wake, not just to cover the wake's own footprint.
   wakeMinAvailableMb: 1024,

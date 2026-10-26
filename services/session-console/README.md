@@ -5,8 +5,8 @@ Card 27 of `docs/smart-org/tasks/chat/PACK.md`, spec
 Remote Control" service. This card ships the **read** half only:
 `GET /stations`, `/sessions`, `/sessions/:station/:short/timeline`,
 `/sessions/:station/:short/transcript`, `/chains`. Write verbs
-(message/stop/successor) are card 30's, added to this same process/file —
-one service, not two.
+(message/stop/successor) are card 30's, and `wake` is card 47's — all
+added to this same process/file, one service, not two.
 
 No database, no Prisma, zero npm dependencies — plain `node:http` +
 `node:child_process` + `node:fs`, same spirit as `services/claude-runner`.
@@ -59,6 +59,75 @@ per-station `~/.claude*/jobs/*/state.json` + `timeline.jsonl` +
   (DESIGN.md §۴-۱ step ۲) — so **card 30 reuses this module
   (`lib/chains.js`) instead of reimplementing the grouping**, per the
   card's `must:`.
+
+## Write verb: `wake` (card 47)
+
+`POST /sessions/:station/:short/wake`, body `{ "confirmNoProcess"?: boolean }`
+only — no flag, name, model, or `cwd` ever comes from HTTP. Unlock class
+`spawn` — the SAME class `successor` uses; card 47 defines no new unlock
+class. Brings back a session that was closed by `stop`, idle-timeout, or a
+low-memory retire; it only returns the session, it never sends it a prompt
+(sending text is `message`'s job — a verb that did two things would need
+two permission paths and two quota buckets).
+
+Nine ordered server-side checks, each its own code: `station`/`short`
+pattern (`400`) → unlock class `spawn` (`401`) → write + wake-specific rate
+buckets (`429`) → a FRESH `claude agents --json --all` lookup, never the
+body (`404 session_not_found`) → 🔴 **never resume a session that is
+already alive** (`state === 'working'` or a numeric `pid` → `409
+session_running` — `claude --help` is explicit that `--bg --resume` on a
+running session starts a COPY, which forks that session's history) →
+`state` must be one of `stopped`/`done`/`blocked`/`failed` (`409
+not_wakeable`, `state` in the body) → a `blocked` session additionally
+needs `confirmNoProcess: true` (`409 needs_confirmation`) → the memory
+gate (below, `503 insufficient_memory`) → `state.json`'s `respawnFlags`
+must be present and carry `-n` (`409 missing_respawn_flags`, never
+guessed).
+
+Command choice, per `~/.claude/CLAUDE.md`'s own "ساخت مدیر بعدی" rule, not
+an invention of this card: mode 1 (default, same Linux account) is
+`<CLAUDE_RUNNER_BIN> respawn <short>`; mode 2 (fallback, ONLY on a
+non-quota non-zero exit from mode 1) is `<bin> --bg --resume <full
+sessionId> <...respawnFlags copied verbatim...>`, `cwd` taken from
+`state.json`, `sessionId` taken from the fresh session listing (never from
+`short`). Both are a fixed argv array, never `shell: true`. A spawn that
+exceeds `wakeSpawnTimeoutMs` (20s) is killed and reported `502`; a quota
+exhaustion (`detectQuotaExhaustion`, checked on stdout AND stderr) is
+reported `502 station_quota_exhausted` with the same structured `quota`
+shape `successor` uses.
+
+**Evidence, not a claim:** a `0`-exit spawn is not proof the session came
+back. After a successful spawn, this handler polls a FRESH
+`listAllSessions` (and the job's `state.json`) for up to
+`wakeEvidencePollTimeoutMs` (20s) for either a numeric `pid` or a `state`
+that moved away from both its original value and the two terminal values
+— only then does it answer `{"woken": true, "state", "pid"}`. Otherwise
+`{"woken": false, "reason"}`, still `200` (the spawn itself did not
+error — whether the session actually came up in time is a separate,
+evidence-based fact, same posture as the messenger's own delivery-polling
+in card 30).
+
+🔴 **The memory gate.** `lib/mem-gate.js`'s `memAvailableMb()` is ported
+verbatim from `services/transcriber/server.js`'s own `MemAvailable`-from-
+`/proc/meminfo` reader — never `os.freemem()`, which lies on an LXC. Below
+`config.wakeMinAvailableMb` (or unreadable) → `503 insufficient_memory`
+with the real `availableMb`/`requiredMb`, checked BEFORE any spawn.
+**Measured, not guessed** (1405/08/04, this dev LXC, 20GB/no swap): woke a
+real throwaway session and sampled `/proc/<pid>/status`'s `VmHWM` every 2s
+for 60s — peak RSS **251MB**. The suggested starting value of **1024MB**
+stands (see `config.js`'s own comment): it is already well above the
+measured peak, and the gate's real job is protecting a DIFFERENT
+manager's `next dev` (0.5–3.5GB, per the repo's own `AGENTS.md`) from an
+OOM-kill on this swapless, shared host — not just covering the wake's own
+footprint.
+
+Two independent rate buckets, per user (`wakeLimitPerMinute: 2`,
+`wakeLimitPerDay: 5`), on top of the existing generic write bucket —
+`lib/rate-limit.js`'s `wakesPerMinute`/`wakesPerDay`, separate
+`SlidingWindowLimiter` instances from `messagesPerDay`/`successorsPerDay`.
+`wake` spends Saeed's own account quota exactly like `successor` does; the
+1405/07/18 incident (concurrent workers hammering spawn-shaped calls and
+dying on 429s) is the shape this guards against.
 
 ## 🔴 Hard limits enforced at startup (refuse-to-start, not "start and fail later")
 
