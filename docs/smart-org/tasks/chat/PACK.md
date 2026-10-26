@@ -72,6 +72,8 @@ Every card's paths are exclusive. A path appears in exactly one row, except the 
 | [۳۱](./cards/31.md) | `features/session-console/HANDOFF_TO_OFFICE_SERVER.md` · `apps/smart-org/package.json` (2 scripts) · `.env.example` — **SMO-M12:** HANDOFF باید یادآوری کند uid ی `svc-smart-org` به دو خط `dev-localport-guard` (`3019:3019 1000 panel`، `4033:4033 1000 session-console`) با ویرگول افزوده شود (CORE-M22، ۰۷/۲۳) | — | `impl-chore` | ۱۳ | 🔵 کارگر (SMO-M14): HANDOFF با شش خواسته و اعداد سنجیده (پنل `*:3019`، کنسول `127.0.0.1:4033`، guard دو خط موجود، state file ی گم‌شده‌ی `$CLAUDE_JOB_DIR` ⇒ `~/.local/state/smart-org-session-console/`). تصمیم مدیر: پیش‌فرض bind = `0.0.0.0` (A4 ی سعید و ردیف ۱ ی test مقدم بر خط ۱۸ ی کارت)؛ `SMART_ORG_HOST=127.0.0.1` ⇒ LAN رد (سنجیده روی 3029) | `644f7cc5` + `be4fc524` + `1e9162ad` |
 | [۳۴](./cards/34.md) | `features/staff-access/HANDOFF_TO_OFFICE_SERVER.md` | — | `impl-chore` | ۱۳ | 🔵 کارگر (SMO-M14): سند سه‌بخشی با اعداد سنجیده (`sec01` نیست؛ `tech01` uid 1001 بی docker/sudo؛ guard دو خط پنل/کنسول؛ `StaffAiAccess` = فقط مسیر ۱). تحویل به سرور دفتر = کار بعد از verify | `af6d77dd` |
 | [۳۷](./cards/37.md) | `features/staff-access/WORKSTATION.md` · `scripts/ops/ops-sales-export.sh` | — | `impl-build` | ۱۳ | 🔵 کارگر ۵/۵ (SMO-M14): `ls-remote` Gitea ⇒ timeout ۲۰s؛ dry-run ۰ مسیر ممنوع؛ اجرای واقعی به `/tmp` ⇒ ۳۱۵ فایل فقط در ۴ درخت allow-list؛ اجرای دوم idempotent؛ `aatilis_ops` بایت‌به‌بایت دست‌نخورده | `c1b6825e` + `7ae793c9` |
+| [۱۹](./cards/19.md) | `services/transcriber/**` (new) · `api/chat/transcribe/**` (new) · `lib/voice/**` (new) · `packages/core/s3/src/index.ts` (one additive method) · `apps/smart-org/{package.json,tsconfig.json,next.config.ts}` (one `@atlas/s3` line each) · `pnpm-lock.yaml` (that importer) · `apps/smart-org/.env.example` (additive) · `docs/smart-org/features/voice/**` (new) | C+ | `impl-build` | ۱۴ (after ۳۰ per ROUTE2_BRIEF; paths disjoint from ۳۰, so parallel is allowed under the 2-worker cap) | ⬜ | |
+| [۲۰](./cards/20.md) | `dashboard/chat/components/composer.tsx` · `dashboard/chat/components/voice-input.tsx` (new) · `dashboard/chat/strings.ts` (additive) | C | `impl-feature` | ۱۵ (after ۱۹) | ⬜ | |
 
 **One transfer chain, one owner at a time.** `services/ai-print-api/src/aihub/aihub.module.ts` is the single integration point: card ۳ creates it and registers it in `app.module.ts` once; then **۳ → ۴ → ۵ → ۷ → ۱۱ → ۱۲**, each taking ownership only after the previous card commits. Every link is in a different wave, so no two owners are ever live. Each adapter ships its own Nest module contributing to the `AI_HUB_ADAPTERS` multi-provider token — **no card edits another card's adapter file, and nothing but this chain touches `app.module.ts`.** If a card finds `aihub.module.ts` already importing a module it was told to add: stop, the previous card is unfinished.
 
@@ -229,6 +231,20 @@ Three files import the generated client directly — `lib/db.ts` (imports `Prism
 
 ⚠️ **پیامد:** طرح B (`staff-access/DESIGN.md`) و کارت ۳۳ (مسیر `CLAUDE_CODE_STAFF`) بر فرض «اشتراک جدا یا فقط Ollama» نوشته شده بودند و باید با بند ۱ بازنویسی شوند. «استخر ایستگاه‌ها» و «ایستگاه کاری Gitea/PR» و «مدیر کارسپاری» قلم‌های تازه‌اند. impl-verify ی ۱۲/۲۶/۲۶b: **PASS** — CDP، ۷۰ گام رشد متن در ~۲۲٫۵s، `ollama/OLLAMA/0/0/226`؛ ایستگاه `zeynali` از UI جواب داد؛ ۴۰۳ها درست.
 
+## Decisions recorded by `SMO-M15` (۱۴۰۵/۰۸/۰۴) — route 2 = voice, cards ۱۹/۲۰
+
+Source: [`ROUTE2_BRIEF.md`](./ROUTE2_BRIEF.md) (Saeed's SMO-M8 item ۴, nothing new decided there). Card ۱۱ stays ⏸, card ۱۲ is done ⇒ the remaining work is voice. Architecture choices made inside that envelope by the architect, each measured on dev:
+
+| # | decision | why |
+|---|---|---|
+| ۱ | Whisper runs behind a **separate loopback service** (`services/transcriber`, `127.0.0.1:4036`, user `saeed`, shared token), **not** `child_process` from Next | The panel runs as `svc-smart-org`, which cannot read `/home/saeed` by design (CORE-M28); faster-whisper and the weights exist only there. Same shape as `session-console` (4033). One process holds the single concurrency slot, OOM/nice control and temp cleanup; a Next route cannot (HMR, several workers) |
+| ۲ | **One spawn of the unchanged `aatilis_ops` CLI per request**, no resident model | Peak RSS 3.08 GB (`fa-large`), ~2 GiB available, a second run was OOM-killed. RAM is returned between requests; the tool stays the single source (no copied model table — the service imports it) |
+| ۳ | **Concurrency 1 + 2 waiters, a free-memory gate, `oom_score_adj=1000`, nice 10** | The LXC is shared (6 vCPU, no swap, cgroup `oom_kill 6`): an unguarded run kills a colleague's `next-server`, not itself |
+| ۴ | **Panel owns storage**; bucket `smart-org-voice`, key `<workspaceId>/<date>/<uuid>`, one JSON sidecar per model run, a bucket lifecycle rule of 7 days set idempotently from code via a new additive `@atlas/s3` method | Tenancy by key prefix; sidecar-per-model is what makes "re-run with another model and compare" possible; code-set lifecycle survives a fresh MinIO in any deployment |
+| ۵ | **Caps:** 8 MiB body (under Next 16's silent 10 MiB `proxyClientMaxBodySize`), magic-byte sniff before storage, one in-flight per user; duration cap and timeout are **measured** by card ۱۹, not guessed | — |
+| ۶ | **Voice access = chat access**: OWNER, or ≥1 active `StaffAiAccess` grant; else `403` | The brief's "same membership + staff-access as chat" |
+| ۷ | **LAN HTTP has no microphone** (not a secure context) ⇒ card ۲۰ falls back to an audio file picker | Mic-in-browser for staff needs HTTPS on the panel — an office-server/Saeed decision, not a card |
+
 ## Outcome of brief item ۱ (`SMO-M10`, ۱۴۰۵/۰۷/۲۲–۲۳)
 
 معیار سعید: «از پنل به یک سشن Claude Code روی هر ایستگاه پیام بدهد و جواب را **حین تولید** ببیند». ✅ **روی هر سه ایستگاه** (`saeed`، `redman`، `zeynali` — سومی به تصمیم سعید ۱۴۰۵/۰۷/۲۳ اضافه شد).
@@ -261,6 +277,8 @@ Three files import the generated client directly — `lib/db.ts` (imports `Prism
 | ۱۳ | `impl-chore` | three-line correction in one doc paragraph |
 | ۱۵ | `impl-build` | the files already exist, so this looks like a chore — but the card's gate is a clean `typecheck`/`lint`/`build` on an app nobody has ever built, and a build failure has to be *diagnosed* (is it the missing registry mirror, or a real defect?) before the commit/no-commit rule can be applied. That judgement is not a chore's |
 | ۱۴ | `impl-build` | a README correction is chore-sized, but the card's real content is **running the real `claude` binary through the runner** — card ۶'s acceptance case ۵, which card ۶ never ran. A failure there is a bug in `server.js`'s stream handling, and the worker has to be able to read and fix it |
+| ۱۹ | `impl-build` | a new process-spawning service with a concurrency slot, OOM/timeout/abort kill paths and temp cleanup on a memory-starved shared LXC, plus a new workspace dependency and a lifecycle rule — infrastructure, and the numbers it must set are measurements |
+| ۲۰ | `impl-feature` | one component following two in-repo patterns (bazaar's secure-context gate, the Metronic upload slot); every decision — slot, fallback, never-auto-send — is made in the card |
 
 ## Waves — what is parallel, and why the next one waits
 
