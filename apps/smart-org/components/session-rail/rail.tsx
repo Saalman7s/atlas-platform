@@ -199,10 +199,16 @@ export function SessionRail({
       {/* ── جعبه‌ی جست‌وجو (بالای فهرست، نه در منو) ── */}
       <div className="border-b border-border px-3 py-2">
         <div className="relative">
-          <KeenIcon
-            icon="magnifier"
-            className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
-          />
+          {/* 🔴 تله‌ی چیدمانِ Metronic (`reference_metronic_layout_gotchas`):
+              `absolute` ی Tailwind روی خودِ `KeenIcon` **کار نمی‌کند** —
+              `styles/metronic/keenicons/filled/style.css` روی `.ki-filled`
+              ی `position: relative` می‌گذارد و در ترتیبِ لایه‌ها برنده
+              می‌شود. سنجیده در مرورگر: `getComputedStyle(i).position`
+              با همین کلاس‌ها `relative` برمی‌گشت و آیکن *بالای* جعبه
+              می‌نشست. پس عنصرِ موقعیت‌دار یک `span` است، نه آیکن. */}
+          <span className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+            <KeenIcon icon="magnifier" className="text-sm" />
+          </span>
           <Input
             dir="auto"
             value={filter.search}
