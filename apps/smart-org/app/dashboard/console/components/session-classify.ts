@@ -10,7 +10,7 @@ export type SessionClass = 'question' | 'disconnected' | 'active' | 'calm'
  *
  * | class         | variant       | colour  | meaning                         |
  * |---------------|---------------|---------|---------------------------------|
- * | question      | warning       | yellow  | blocked + live process          |
+ * | question      | warning       | yellow  | blocked (waiting for human)         |
  * | disconnected  | destructive   | red     | failed / no process / limit hit |
  * | active        | success       | green   | working                         |
  * | calm          | secondary     | grey    | idle / done / stopped           |
@@ -34,17 +34,19 @@ const LIMIT_RE = /session limit|hit your limit|low memory/i
  * Decision tree (evaluated top-to-bottom; first match wins):
  *
  * 1. `state === 'failed'`                              → disconnected (red)
- * 2. `state === 'blocked'` + `pid` present             → question (yellow)
- * 3. `state === 'blocked'` + no `pid`                  → disconnected (red)
- * 4. `detail` matches /session limit|hit your limit|low memory/i → disconnected (red)
+ * 2. `detail` matches /session limit|hit your limit|low memory/i → disconnected (red)
+ * 3. `state === 'blocked'` (pid or not)                → question (yellow)
  * 5. `state === 'working'`                             → active (green)
  * 6. everything else (idle / done / stopped / unknown) → calm (grey)
  */
 export function classifySession(row: ConsoleSessionRow): SessionClass {
-  const { state, pid, detail } = row
+  const { state, detail } = row
   if (state === 'failed') return 'disconnected'
-  if (state === 'blocked') return pid ? 'question' : 'disconnected'
   if (detail && LIMIT_RE.test(detail)) return 'disconnected'
+  // `blocked` = waiting for a human. Most such background sessions have NO pid
+  // (the process exited while waiting; `claude attach`/resume brings it back) —
+  // measured on `claude agents --json --all`, so pid must not decide the colour.
+  if (state === 'blocked') return 'question'
   if (state === 'working') return 'active'
   return 'calm'
 }

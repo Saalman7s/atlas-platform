@@ -33,9 +33,11 @@ check('blocked + pid  → question',
 check('failed         → disconnected',
   classifySession(base({ state: 'failed' })), 'disconnected')
 
-// RED: blocked without process
-check('blocked no pid → disconnected',
-  classifySession(base({ state: 'blocked' })), 'disconnected')
+// YELLOW too: blocked without process (exited while waiting for a human)
+check('blocked no pid → question',
+  classifySession(base({ state: 'blocked' })), 'question')
+check('blocked + limit detail → disconnected',
+  classifySession(base({ state: 'blocked', detail: 'You hit your limit' })), 'disconnected')
 
 // RED: limit phrase in detail (idle state but detail reveals limit)
 check('session limit detail → disconnected',
