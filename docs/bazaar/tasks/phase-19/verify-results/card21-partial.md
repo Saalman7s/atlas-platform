@@ -48,3 +48,21 @@ CONFIRMED.
 - `Product.stockQty` also unchanged at 25 (sanity double-check beyond the card's own ask).
 - This is the ق۱۲ hole closed, live — matches card 03's fix (✅ c323b4e9 per PACK.md).
 
+## Row ۵ — org A ADMIN, close preflight with OPEN discrepancies (BZR-M26 run)
+
+CONFIRMED.
+
+- Pre-state: org A had 2 OPEN (10be9f0c productId=019487a3, 2207f78c productId=9ee1af34), both PRODUCTION_SHORTAGE — the row-۳ STOCK_COUNT row (0bffdaec) had already been resolved WASTAGE by the interrupted run.
+- Login: admin@phase19.verify.local (provider id `password`, field `identifier`).
+- GET /api/periods/39f9bc89-3575-41ce-b523-54013f92677e/preflight → 200, ready:false, OPEN_INVENTORY_DISCREPANCY blocker: "۲ مغایرت انبار باز برای کالای «طعم‌دهندهٔ آزمایشی...»، «پودر پروتئین آزمایشی...» ثبت شده...". Both products named.
+- POST .../close {} → 422, same findings, refused.
+- POST .../close {"acknowledgedWarnings":["OPEN_INVENTORY_DISCREPANCY"]} → still 422 — ack does not bypass a blocker.
+- Resolved 2207f78c as WASTAGE → 200, new StockMove + ExpenseDoc.
+- Preflight again → "۱ مغایرت انبار باز برای کالای «طعم‌دهندهٔ آزمایشی...»" — count ۲→۱, the resolved product's name gone.
+
+## Final DB state (end of card 21)
+
+- InventoryDiscrepancy: org A 1 OPEN (10be9f0c, PRODUCTION_SHORTAGE, product stockQty −40) + 3 RESOLVED (all WASTAGE); org C 1 OPEN (unchanged).
+- AccountingPeriod: org A 1 OPEN; org C 1 CLOSED + 1 OPEN-not-started (unchanged).
+- StockMove: 21 total (19 at card-21 start → +1 row ۳ → +1 row ۵).
+
