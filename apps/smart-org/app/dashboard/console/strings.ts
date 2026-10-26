@@ -77,6 +77,13 @@ export const consoleStrings = {
     stopped: 'متوقف‌شده',
     failed: 'ناموفق',
   } as Record<string, string>,
+  /** Short tooltip / legend texts for each session-classify class. */
+  classLegend: {
+    question:     'منتظر پاسخ انسانی — سشن فعال است',
+    disconnected: 'قطع‌شده یا ناموفق — فرآیندی در حال اجرا نیست',
+    active:       'در حال کار',
+    calm:         'بی‌کار یا تمام‌شده',
+  },
 }
 
 export function stateLabelFa(state: string | undefined): string {
