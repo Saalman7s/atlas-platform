@@ -15,7 +15,7 @@ async function fetchNonce(): Promise<string> {
   return data.nonce
 }
 
-async function postJson(path: string, body: Record<string, unknown>): Promise<{ status: number; data: any }> {
+async function postJson(path: string, body: object): Promise<{ status: number; data: any }> {
   const nonce = await fetchNonce()
   const res = await fetch(path, {
     method: 'POST',
