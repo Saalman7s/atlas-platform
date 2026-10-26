@@ -47,8 +47,13 @@ const { buildChains } = require('./lib/chains');
 const { readJobState, jobDir } = require('./lib/session-state');
 const { safeJoin, assertContains } = require('./lib/path-guard');
 const { tailMessages } = require('./lib/transcript');
-const { ReadRateLimiter } = require('./lib/rate-limit');
+const { ReadRateLimiter, WriteRateLimiter } = require('./lib/rate-limit');
 const { isConsoleOff } = require('./lib/kill-switch');
+const { verifyUnlockToken } = require('./lib/unlock-token');
+const { writeSecretTempFile, removeTempFile } = require('./lib/tempfile');
+const { sendMessage } = require('./lib/messenger');
+const { stopSession } = require('./lib/stop');
+const { planSuccessor, spawnSuccessor } = require('./lib/successor');
 
 loadEnvironmentVariables();
 
@@ -120,6 +125,7 @@ const PORT = Number(process.env.SESSION_CONSOLE_PORT) || config.defaultPort;
 const STATE_FILE = process.env.SESSION_CONSOLE_STATE_FILE || config.defaultStateFile;
 
 const rateLimiter = new ReadRateLimiter();
+const writeRateLimiter = new WriteRateLimiter();
 
 // --- Auth (claude-runner's pattern, verbatim) ------------------------------
 
@@ -140,6 +146,25 @@ function isAuthorized(req) {
   const token = extractBearerToken(req);
   if (!token) return false;
   return timingSafeTokenEquals(token, SESSION_CONSOLE_TOKEN);
+}
+
+/**
+ * Card 30 bullet 10: "هر سه هدر X-Console-Unlock با کلاس درست می‌خواهند و
+ * **سرویس** خودش HMAC کارت ۲۹ را چک می‌کند." — independent re-check, not a
+ * re-trust of the app's own cookie-based gate: `Authorization: Bearer`
+ * alone (the token every GET route also accepts) must never be enough to
+ * message/stop/spawn. Returns the verified `{ userId, verbClass, exp }` or
+ * `null`; `requiredClass` is fixed per-route, never taken from the header
+ * itself (a token stamped `read` can't just claim to be `destructive`).
+ */
+function extractUnlockToken(req) {
+  const header = req.headers['x-console-unlock'];
+  return typeof header === 'string' && header ? header : null;
+}
+
+function verifyUnlock(req, requiredClass) {
+  const token = extractUnlockToken(req);
+  return verifyUnlockToken(token, requiredClass, SESSION_CONSOLE_TOKEN);
 }
 
 // Kept for card 30's POST verbs to reuse — this card's routes are all GET
@@ -370,6 +395,218 @@ async function handleTranscript(req, res, station, short, query) {
   sendJson(res, 200, { messages });
 }
 
+// --- Write verbs (card 30) ---------------------------------------------------
+//
+// Three, and only three — the card's own "واژگان بسته‌ی فعل‌ها" rule (§1
+// decision 2) is as true for these as for the read verbs above. Every one
+// follows the same order: validate station/short/code → verify the
+// X-Console-Unlock header for the EXACT required class → per-user write
+// rate limit(s) → parse body → do the one fixed thing. No argv, no flag,
+// no shell command here is ever built from the HTTP body — `lib/
+// messenger.js` and `lib/successor.js` both only ever interpolate a FILE
+// PATH into their fixed prompt templates, never the body's own text
+// (`pass:`'s own grep check).
+
+async function handleMessage(req, res, station, short) {
+  const invalid = validateStationAndShort(station, short);
+  if (invalid) {
+    sendJson(res, 400, { error: invalid });
+    return;
+  }
+
+  const unlock = verifyUnlock(req, 'write');
+  if (!unlock) {
+    sendEmpty(res, 401);
+    return;
+  }
+
+  if (!writeRateLimiter.tryWrite(unlock.userId)) {
+    sendJson(res, 429, { error: 'write_rate_limited' });
+    return;
+  }
+  if (!writeRateLimiter.tryMessageDay(unlock.userId)) {
+    sendJson(res, 429, { error: 'message_daily_limit' });
+    return;
+  }
+
+  let body;
+  try {
+    body = await readJsonBody(req, config.maxWriteBodyBytes);
+  } catch {
+    sendJson(res, 400, { error: 'invalid_body' });
+    return;
+  }
+  const text = typeof body.text === 'string' ? body.text : '';
+  if (!text) {
+    sendJson(res, 400, { error: 'missing_text' });
+    return;
+  }
+
+  // 🔴 Card bullet 11: the recipient is addressed by NAME, read from a
+  // FRESH `claude agents --json --all` taken THIS request — never from
+  // the HTTP body, which never carries a name at all.
+  const sessions = await listAllSessions(CLAUDE_RUNNER_BIN, STATIONS);
+  const target = sessions.find((s) => s.station === station && s.id === short);
+  if (!target || !target.name) {
+    sendJson(res, 404, { error: 'session_not_found' });
+    return;
+  }
+
+  const dir = STATIONS.get(station);
+  try {
+    const result = await sendMessage({
+      claudeBin: CLAUDE_RUNNER_BIN,
+      stationDir: dir,
+      short,
+      targetName: target.name,
+      text,
+    });
+    sendJson(res, 200, result);
+  } catch (err) {
+    console.error(`[session-console] message error for ${station}/${short}: ${err.stack || err.message}`);
+    sendJson(res, 500, { error: 'internal_error' });
+  }
+}
+
+async function handleStop(req, res, station, short) {
+  const invalid = validateStationAndShort(station, short);
+  if (invalid) {
+    sendJson(res, 400, { error: invalid });
+    return;
+  }
+
+  const unlock = verifyUnlock(req, 'destructive');
+  if (!unlock) {
+    sendEmpty(res, 401);
+    return;
+  }
+
+  if (!writeRateLimiter.tryWrite(unlock.userId)) {
+    sendJson(res, 429, { error: 'write_rate_limited' });
+    return;
+  }
+
+  let body;
+  try {
+    body = await readJsonBody(req, config.maxWriteBodyBytes);
+  } catch {
+    sendJson(res, 400, { error: 'invalid_body' });
+    return;
+  }
+  const confirmWorking = body.confirmWorking === true;
+
+  const dir = STATIONS.get(station);
+  let state;
+  try {
+    state = readJobState(dir, short);
+  } catch (err) {
+    console.error(`[session-console] state.json read error for ${station}/${short}: ${err.message}`);
+    sendJson(res, 502, { error: 'state_read_failed' });
+    return;
+  }
+  if (!state) {
+    sendJson(res, 404, { error: 'session_not_found' });
+    return;
+  }
+
+  // Card's T9 control: never `stop` a `working` session without the
+  // caller explicitly having shown the human a second confirmation
+  // ("می‌دانم در حال کار است") — `confirmWorking` is that confirmation,
+  // never assumed.
+  if (state.state === 'working' && !confirmWorking) {
+    sendJson(res, 409, { error: 'session_working', state: state.state });
+    return;
+  }
+
+  try {
+    const result = await stopSession(CLAUDE_RUNNER_BIN, dir, short);
+    if (!result.ok) {
+      sendJson(res, 502, { error: result.error });
+      return;
+    }
+    sendJson(res, 200, { state: 'stopped' });
+  } catch (err) {
+    console.error(`[session-console] stop error for ${station}/${short}: ${err.stack || err.message}`);
+    sendJson(res, 500, { error: 'internal_error' });
+  }
+}
+
+async function handleSuccessor(req, res, code) {
+  if (!config.chainCodePattern.test(code)) {
+    sendJson(res, 400, { error: 'invalid_code' });
+    return;
+  }
+
+  const unlock = verifyUnlock(req, 'spawn');
+  if (!unlock) {
+    sendEmpty(res, 401);
+    return;
+  }
+
+  if (!writeRateLimiter.tryWrite(unlock.userId)) {
+    sendJson(res, 429, { error: 'write_rate_limited' });
+    return;
+  }
+  if (!writeRateLimiter.trySuccessorDay(unlock.userId)) {
+    sendJson(res, 429, { error: 'successor_daily_limit' });
+    return;
+  }
+
+  let body;
+  try {
+    body = await readJsonBody(req, config.maxWriteBodyBytes);
+  } catch {
+    sendJson(res, 400, { error: 'invalid_body' });
+    return;
+  }
+  const userPrompt = typeof body.prompt === 'string' ? body.prompt : '';
+  if (!userPrompt) {
+    sendJson(res, 400, { error: 'missing_prompt' });
+    return;
+  }
+
+  // 🔴 Card bullet 14: "هیچ سشنی با آن CODE نباشد ⇒ 422 no_such_chain
+  // (زنجیره‌ی تازه کار سعید است)." This service never creates a chain
+  // from nothing — `planSuccessor` only ever derives from an existing
+  // live self.
+  const sessions = await listAllSessions(CLAUDE_RUNNER_BIN, STATIONS);
+  const plan = planSuccessor(sessions, STATIONS, code);
+  if (!plan.ok) {
+    if (plan.error === 'no_such_chain') {
+      sendJson(res, 422, { error: 'no_such_chain' });
+      return;
+    }
+    // respawnFlags missing/empty/malformed — never guessed (card's 🔴 rule).
+    sendJson(res, 409, { error: plan.error });
+    return;
+  }
+
+  // 🔴 Approval (DESIGN.md §۴-۱ step ۶) is the CALLER's job, not this
+  // service's: this process has no database and no `PermissionGrant` —
+  // by the time this route is ever reached, `apps/smart-org/app/api/
+  // console/actions/successor` has already confirmed the actor holds
+  // `console.successor.approve` (or auto-approved with `selfApproved`)
+  // and logged the `SPAWN_REQUEST`/`approved`/`queued` outcome itself. A
+  // request that is only "queued" at the app layer never reaches here at
+  // all — so this handler only ever executes.
+  const preamble = config.successorPreamble + userPrompt;
+  const filePath = writeSecretTempFile('session-console-successor', preamble);
+  try {
+    const promptArgv = config.successorPromptTemplate(filePath);
+    const result = await spawnSuccessor(CLAUDE_RUNNER_BIN, plan.stationDir, plan.cwd, plan.flags, promptArgv);
+    if (!result.ok) {
+      sendJson(res, 502, { error: result.error });
+      return;
+    }
+    sendJson(res, 200, { name: plan.newName, shortId: result.shortId, station: plan.station });
+  } catch (err) {
+    console.error(`[session-console] successor error for chain ${code}: ${err.stack || err.message}`);
+    sendJson(res, 500, { error: 'internal_error' });
+  } finally {
+    removeTempFile(filePath);
+  }
+}
+
 // --- Request dispatch --------------------------------------------------------
 
 const server = http.createServer((req, res) => {
@@ -382,7 +619,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  if (req.method !== 'GET') {
+  if (req.method !== 'GET' && req.method !== 'POST') {
     sendEmpty(res, 404);
     req.resume();
     return;
@@ -407,18 +644,31 @@ const server = http.createServer((req, res) => {
   }
 
   // Resolve which route this is BEFORE auth, so an unknown path is a plain
-  // 404 regardless of token — same ordering claude-runner uses.
+  // 404 regardless of token — same ordering claude-runner uses. The closed
+  // vocabulary is now 8 routes total (5 GET from card 27, 3 POST from card
+  // 30) — no fourth verb (`new chain`/`rm`) is ever matched here, by
+  // construction (card's `pass:` rule).
   let route = null;
-  if (segments.length === 1 && segments[0] === 'stations') {
-    route = { name: 'stations' };
-  } else if (segments.length === 1 && segments[0] === 'sessions') {
-    route = { name: 'sessions' };
-  } else if (segments.length === 1 && segments[0] === 'chains') {
-    route = { name: 'chains' };
-  } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'timeline') {
-    route = { name: 'timeline', station: segments[1], short: segments[2] };
-  } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'transcript') {
-    route = { name: 'transcript', station: segments[1], short: segments[2] };
+  if (req.method === 'GET') {
+    if (segments.length === 1 && segments[0] === 'stations') {
+      route = { name: 'stations' };
+    } else if (segments.length === 1 && segments[0] === 'sessions') {
+      route = { name: 'sessions' };
+    } else if (segments.length === 1 && segments[0] === 'chains') {
+      route = { name: 'chains' };
+    } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'timeline') {
+      route = { name: 'timeline', station: segments[1], short: segments[2] };
+    } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'transcript') {
+      route = { name: 'transcript', station: segments[1], short: segments[2] };
+    }
+  } else if (req.method === 'POST') {
+    if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'message') {
+      route = { name: 'message', station: segments[1], short: segments[2] };
+    } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'stop') {
+      route = { name: 'stop', station: segments[1], short: segments[2] };
+    } else if (segments.length === 3 && segments[0] === 'chains' && segments[2] === 'successor') {
+      route = { name: 'successor', code: segments[1] };
+    }
   }
 
   if (!route) {
@@ -433,14 +683,24 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const token = extractBearerToken(req);
-  if (!rateLimiter.tryConsume(token)) {
-    sendJson(res, 429, { error: 'rate_limited' });
+  const READ_ROUTES = new Set(['stations', 'sessions', 'chains', 'timeline', 'transcript']);
+  if (READ_ROUTES.has(route.name)) {
+    // Unchanged from card 27: the 60/minute-per-token read bucket, and the
+    // request carries no body worth reading.
+    const token = extractBearerToken(req);
+    if (!rateLimiter.tryConsume(token)) {
+      sendJson(res, 429, { error: 'rate_limited' });
+      req.resume();
+      return;
+    }
     req.resume();
-    return;
   }
-
-  req.resume(); // GET requests carry no body we care about; drain it.
+  // 🔴 Write routes (message/stop/successor) must NOT be `req.resume()`d
+  // here: each handler reads the JSON body itself via `readJsonBody`,
+  // which attaches its own `data`/`end` listeners. Calling `resume()`
+  // first would switch the stream to flowing mode before those listeners
+  // exist and could drop bytes — the handler owns body consumption
+  // end-to-end, same as claude-runner's own POST route.
 
   const handlers = {
     stations: () => handleStations(req, res),
@@ -448,6 +708,9 @@ const server = http.createServer((req, res) => {
     chains: () => handleChains(req, res),
     timeline: () => handleTimeline(req, res, route.station, route.short, url.searchParams),
     transcript: () => handleTranscript(req, res, route.station, route.short, url.searchParams),
+    message: () => handleMessage(req, res, route.station, route.short),
+    stop: () => handleStop(req, res, route.station, route.short),
+    successor: () => handleSuccessor(req, res, route.code),
   };
 
   Promise.resolve()
