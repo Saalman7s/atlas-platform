@@ -46,6 +46,9 @@
       ],
       "@atlas/workspace": [
         "../../packages/core/workspace/src/index.ts"
+      ],
+      "@atlas/s3": [
+        "../../packages/core/s3/src/index.ts"
       ]
     }
   },

@@ -25,7 +25,7 @@ const nextConfig: NextConfig = {
  // tsconfig.json → compilerOptions.paths هم بیاید.
  transpilePackages: [
    '@atlas/database', '@atlas/auth', '@atlas/types', '@atlas/config',
-   '@atlas/ui', '@atlas/persian-date', '@atlas/workspace',
+   '@atlas/ui', '@atlas/persian-date', '@atlas/workspace', '@atlas/s3',
  ],
   turbopack: {
     // بدون این، Turbopack وقتی این اپ داخل یک git worktree اجرا می‌شود چون هم worktree و هم

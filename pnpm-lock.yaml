@@ -2110,6 +2110,9 @@ importers:
       '@atlas/persian-date':
         specifier: workspace:*
         version: link:../../packages/core/persian-date
+      '@atlas/s3':
+        specifier: workspace:*
+        version: link:../../packages/core/s3
       '@atlas/sms':
         specifier: workspace:*
         version: link:../../packages/core/sms
@@ -3387,6 +3390,8 @@ importers:
         version: 5.9.3
 
   services/session-console: {}
+
+  services/transcriber: {}
 
 packages:
 
