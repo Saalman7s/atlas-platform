@@ -33,3 +33,11 @@
 - کارگرها به سقف ۱۱۰ نوبت خوردند (۳۰، ۱۹)؛ با SendMessage ادامه یافتند. پیام «همین حالا کامیت کن» جلوی گم‌شدن کار را گرفت.
 - `services/transcriber` تستی روی پورت 14150 هنوز بالاست، نه 4036.
 - کار کامیت‌نشده‌ی `aatilis_ops`: فقط یک ردیف در کارتابل PMO (SMO-M15).
+
+## به‌روزرسانی SMO-M16 (1405-08-04)
+
+- ✅ بند ۱: `apps/smart-org/i18n/` کامیت شد (`74596a05`).
+- ✅ بند ۳: دیالوگ‌های کارت ۳۰ به `session-detail.tsx` وصل و `events.station` در حباب چت نمایش داده شد (`d2970700`؛ `tsc` پاک).
+- verify مرورگری: کارت ۴۴ ✅ PASS (curl + مرورگر). کارت‌های ۱۹، ۲۰ و تست ۶ ی ۳۰ ⛔ **سنجیده نشد**: پنل ۳۰۱۹ کلون `/srv/smart-org/atlas-platform` (svc-smart-org) است و کامیت‌های ۱۹/۲۰/۳۰ را ندارد (`/api/chat/transcribe` ⇒ ۴۰۴، بی دکمه‌ی میکروفون)؛ session-console روی ۴۰۳۳ بالا نیست؛ RAM available ~۱ گیگ.
+- کار CORE (گزارش‌شده در کارتابل PMO): sync کلون ۳۰۱۹ + `pnpm install` (`@atlas/s3`)، بالا آوردن ۴۰۳۳، رم، HTTPS میکروفون، پورت ۴۰۳۶.
+- بعد از آن: verify ی ۱۹/۲۰/۳۰‑۶ را روی پنل sync‌شده تکرار کن (یا saeed-run روی ۳۰۲۹ اگر RAM اجازه داد). دو خطای eslint قدیمی: `session-detail.tsx:70`، `transcript-dialog.tsx:39`.
