@@ -1,0 +1,981 @@
+// فاز ۱۹ — کارت ۱۹: فیکسچر قابل‌تکرار برای تست زندهٔ کارت‌های ۰۲–۱۸d روی این ایستگاه.
+//
+// نسل مستقیم `phase21-verify-fixture.ts` (کارت ۱۴ آن فاز) — همان الگو (DB guard،
+// upsert idempotent، منطق واقعی import می‌شود نه بازنویسی دستی، خلاصهٔ چسباندنی در
+// انتها) با یک فرق مهم: فاز ۲۱ یک فصل کاملاً **گذشته** را بازسازی می‌کرد و همه‌چیز
+// backdated بود. اینجا برعکس — کارت می‌خواهد یک دورهٔ **CLOSED که پنجره‌اش «الان» را
+// در خود دارد** باشد (۰۴، ق۱۲ پک: چیزی جلوی بستن زودهنگام یک فصل را نمی‌گیرد)، پس
+// همهٔ اسناد با زمان **واقعی** (`new Date()`) ساخته می‌شوند و هیچ `createdAt` دستی
+// نیست — فقط دو ردیف `AccountingPeriod` در پایان، بعد از همهٔ نوشتن‌ها، مستقیماً با
+// Prisma ساخته می‌شوند (نه از راه `closePeriod()` واقعی؛ دلیل در بخش ۵ پایین).
+//
+// ─── چرا منطق واقعی import می‌شود، نه بازنویسی دستی (الگوی کارت ۱۴ فاز ۱۷/۲۱) ───
+// `buildProductionInputs`، `computePurchaseItems`، `replaceExpenseLines`،
+// `openCreditForInvoice`، `recomputeProductionCost`، `resolveCostBasis`/
+// `resolveInvoiceItemCost`، `resolveFreebieLine`، `computeAdjustment`،
+// `resolveCountAdjustmentUnitCost`، `applyStockMove`، `openProductionShortageDiscrepancy`،
+// `openStockCountDiscrepancy`، `resolveDiscrepancy`، `valueStockAt`/`movingAverageCostAt`،
+// `jalaliQuarterRange`/`jalaliQuarterOf`، `assertPeriodOpen` — همه از `apps/bazaar/lib`.
+// فقط «ساخت سند تولید/خرید/فروش و تأییدش» این‌جا بندبه‌بند از routeهای واقعی کپی شده
+// (آن‌ها خودشان تابع lib جدا ندارند، کامنت فایل‌های route همین را می‌گویند)، بدون
+// هیچ فرمول بازنویسی‌شده.
+//
+// 🔴 اجرا فقط با `tsx --tsconfig <مسیر tsconfig.json اپ بازار>`، نه با `tsx` خام — این
+// فایل از `@atlas/database` اجرا می‌شود ولی مستقیماً از `apps/bazaar/lib` import
+// می‌کند (الیاس `@/*` اپ بازار). دستور کامل در docs/bazaar/tasks/phase-19/VERIFY_ENV.md.
+import { PrismaPg } from '@prisma/adapter-pg'
+import { PrismaClient, Prisma, Role } from '@prisma/bazaar-client'
+import bcrypt from 'bcryptjs'
+import { normalizePersianText } from '@atlas/persian-text'
+
+import { computePurchaseItems, type PurchaseItemInput } from '../../../../../../apps/bazaar/lib/purchasing/compute-items'
+import { replaceExpenseLines } from '../../../../../../apps/bazaar/lib/costing/expense-lines'
+import { openCreditForInvoice, type PrePayment } from '../../../../../../apps/bazaar/lib/capital/credit-moves'
+import { buildProductionInputs } from '../../../../../../apps/bazaar/lib/production/build-inputs'
+import { recomputeProductionCost } from '../../../../../../apps/bazaar/lib/production/recompute-production-cost'
+import { resolveCostBasis } from '../../../../../../apps/bazaar/lib/pricing/pricing-settings'
+import { resolveInvoiceItemCost } from '../../../../../../apps/bazaar/lib/pricing/resolve-invoice-item-cost'
+import { resolveFreebieLine } from '../../../../../../apps/bazaar/lib/pricing/freebie-line'
+import { applyStockMove } from '../../../../../../apps/bazaar/lib/inventory/apply-stock-move'
+import { openProductionShortageDiscrepancy } from '../../../../../../apps/bazaar/lib/inventory/open-discrepancy'
+import { computeAdjustment } from '../../../../../../apps/bazaar/lib/inventory/compute-adjustment'
+import { openStockCountDiscrepancy, resolveCountAdjustmentUnitCost } from '../../../../../../apps/bazaar/lib/inventory/count-discrepancy'
+import { movingAverageCostAt, valueStockAt, type ValuationMove } from '../../../../../../apps/bazaar/lib/inventory/valuation'
+import { resolveDiscrepancy } from '../../../../../../apps/bazaar/lib/inventory/resolve-discrepancy'
+import { jalaliQuarterOf, jalaliQuarterRange } from '../../../../../../apps/bazaar/lib/periods/jalali-quarter'
+import { assertPeriodOpen, ClosedPeriodError } from '../../../../../../apps/bazaar/lib/periods/closed-period-guard'
+
+type Tx = Prisma.TransactionClient
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ۰ — نگهبان دیتابیس: کارت می‌گوید «به bazaar_phase21_verify و هر DB دیگری دست نزن» —
+//     همان نگهبان phase21-verify-fixture.ts:61-85، فقط REQUIRED_DB_NAME عوض شده.
+// ═══════════════════════════════════════════════════════════════════════════════
+const REQUIRED_DB_NAME = 'bazaar_phase19_verify'
+
+function assertSafeDatabaseUrl(): string {
+  const url = process.env.BAZAAR_DATABASE_URL
+  if (!url) {
+    console.error('🔴 BAZAAR_DATABASE_URL تنظیم نشده — این اسکریپت بدون آن اصلاً اجرا نمی‌شود.')
+    process.exit(1)
+  }
+  let dbName: string
+  try {
+    dbName = new URL(url).pathname.replace(/^\//, '')
+  } catch {
+    console.error(`🔴 BAZAAR_DATABASE_URL نامعتبر است: ${url}`)
+    process.exit(1)
+  }
+  if (dbName !== REQUIRED_DB_NAME) {
+    console.error(
+      `🔴 رد شد: BAZAAR_DATABASE_URL به دیتابیس «${dbName}» اشاره می‌کند، نه «${REQUIRED_DB_NAME}».\n` +
+        '   این اسکریپت فقط روی دیتابیس تستی phase19-verify اجازهٔ نوشتن دارد — bazaar_db، ' +
+        'bazaar_phase17_verify و bazaar_phase21_verify دست‌نخورده می‌مانند.',
+    )
+    process.exit(1)
+  }
+  return url
+}
+
+const DATABASE_URL = assertSafeDatabaseUrl()
+const adapter = new PrismaPg({ connectionString: DATABASE_URL })
+const db = new PrismaClient({ adapter })
+
+const DEV_PASSWORD = 'Phase19Verify#1405'
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ۱ — سازمان‌ها، کاربران، کاتالوگ پایه — idempotent (upsert).
+// ═══════════════════════════════════════════════════════════════════════════════
+async function ensureOrgA() {
+  const org = await db.organization.upsert({
+    where: { slug: 'phase19-verify-a' },
+    update: { featureCapital: false, featureFixedAssets: false },
+    create: {
+      name: 'آوین آزمایشی — فیکسچر فاز ۱۹ (A، پرونده کامل)',
+      slug: 'phase19-verify-a',
+      featureCapital: false,
+      featureFixedAssets: false,
+    },
+  })
+
+  const passwordHash = await bcrypt.hash(DEV_PASSWORD, 10)
+  // کارت ۱۹ (افزودهٔ BZR-M25): دو کاربر POS — «مدیر» (ADMIN+، می‌تواند قلم اشانتیون
+  // بسازد و نتیجهٔ مغایرت ثبت کند) و «اپراتور» (OPERATOR، نمی‌تواند).
+  const admin = await db.user.upsert({
+    where: { email: 'admin@phase19.verify.local' },
+    update: { role: Role.ADMIN, organizationId: org.id, isActive: true, password: passwordHash },
+    create: {
+      email: 'admin@phase19.verify.local',
+      name: 'مدیر فیکسچر فاز ۱۹ (A)',
+      password: passwordHash,
+      role: Role.ADMIN,
+      organizationId: org.id,
+      isActive: true,
+    },
+  })
+  const operator = await db.user.upsert({
+    where: { email: 'operator@phase19.verify.local' },
+    update: { role: Role.OPERATOR, organizationId: org.id, isActive: true, password: passwordHash },
+    create: {
+      email: 'operator@phase19.verify.local',
+      name: 'اپراتور فیکسچر فاز ۱۹ (A)',
+      password: passwordHash,
+      role: Role.OPERATOR,
+      organizationId: org.id,
+      isActive: true,
+    },
+  })
+
+  const category = await db.category.upsert({
+    where: { organizationId_slug: { organizationId: org.id, slug: 'verify19-dairy-a' } },
+    update: {},
+    create: {
+      organizationId: org.id,
+      name: 'لبنیات آزمایشی (فیکسچر ف۱۹ A)',
+      slug: 'verify19-dairy-a',
+      skuPrefix: 'VF19A',
+      numericCode: 92,
+    },
+  })
+  const supplier = await db.supplier.upsert({
+    where: { organizationId_name: { organizationId: org.id, name: 'تأمین‌کنندهٔ آزمایشی ف۱۹ (A)' } },
+    update: {},
+    create: { organizationId: org.id, name: 'تأمین‌کنندهٔ آزمایشی ف۱۹ (A)' },
+  })
+
+  async function ensureProduct(seq: number, sku: string, name: string) {
+    return db.product.upsert({
+      where: { organizationId_sku: { organizationId: org.id, sku } },
+      update: {},
+      create: {
+        organizationId: org.id,
+        name,
+        nameNormalized: normalizePersianText(name),
+        sku,
+        skuSeq: seq,
+        unit: 'کیلوگرم',
+        categoryId: category.id,
+        supplierId: supplier.id,
+        trackInventory: true,
+        stockQty: 0,
+        noBarcode: true,
+      },
+    })
+  }
+
+  // پ۵ ب کارت: productMilk هرگز مصرف تولید نمی‌شود — تنها کارش نگه‌داشتن موجودی
+  // مثبت با دو محموله‌ی وارد به بهای متفاوت است (🔴 ق۵ پک: «عدد»ی که OQ-1 را
+  // اثبات‌پذیر می‌کند، سنجیده شد که هیچ DB موجودی ندارد).
+  const productMilk = await ensureProduct(1, 'VF19A-00001', 'شیر خام آزمایشی (فیکسچر ف۱۹، دو محموله)')
+  // productX/productY ورودی سند تولید می‌شوند و کم می‌آیند (کسری ⟹ PRODUCTION_SHORTAGE).
+  const productX = await ensureProduct(2, 'VF19A-00002', 'پودر پروتئین آزمایشی (فیکسچر ف۱۹، ورودی تولید ۱)')
+  const productY = await ensureProduct(3, 'VF19A-00003', 'طعم‌دهندهٔ آزمایشی (فیکسچر ف۱۹، ورودی تولید ۲، فاکتورش حمل دارد)')
+  const productZ = await ensureProduct(4, 'VF19A-00004', 'دوغ تولیدی آزمایشی (فیکسچر ف۱۹، خروجی تولید)')
+  const productNeg = await ensureProduct(5, 'VF19A-00005', 'پنیر آزمایشی (فیکسچر ف۱۹، موجودی منفی)')
+  const productCount = await ensureProduct(6, 'VF19A-00006', 'کشک آزمایشی (فیکسچر ف۱۹، کسری شمارش)')
+
+  return { org, admin, operator, category, supplier, productMilk, productX, productY, productZ, productNeg, productCount }
+}
+
+async function ensureOrgB() {
+  const org = await db.organization.upsert({
+    where: { slug: 'phase19-verify-b' },
+    update: { featureCapital: false, featureFixedAssets: false },
+    create: {
+      name: 'نمونهٔ بی‌دخالت — فیکسچر فاز ۱۹ (B، کنترل)',
+      slug: 'phase19-verify-b',
+      featureCapital: false,
+      featureFixedAssets: false,
+    },
+  })
+  const passwordHash = await bcrypt.hash(DEV_PASSWORD, 10)
+  const admin = await db.user.upsert({
+    where: { email: 'admin-b@phase19.verify.local' },
+    update: { role: Role.ADMIN, organizationId: org.id, isActive: true, password: passwordHash },
+    create: {
+      email: 'admin-b@phase19.verify.local',
+      name: 'مدیر فیکسچر فاز ۱۹ (B)',
+      password: passwordHash,
+      role: Role.ADMIN,
+      organizationId: org.id,
+      isActive: true,
+    },
+  })
+  const category = await db.category.upsert({
+    where: { organizationId_slug: { organizationId: org.id, slug: 'verify19-stationery-b' } },
+    update: {},
+    create: {
+      organizationId: org.id,
+      name: 'لوازم‌التحریر آزمایشی (فیکسچر ف۱۹ B)',
+      slug: 'verify19-stationery-b',
+      skuPrefix: 'VF19B',
+      numericCode: 92,
+    },
+  })
+  const supplier = await db.supplier.upsert({
+    where: { organizationId_name: { organizationId: org.id, name: 'تأمین‌کنندهٔ آزمایشی ف۱۹ (B)' } },
+    update: {},
+    create: { organizationId: org.id, name: 'تأمین‌کنندهٔ آزمایشی ف۱۹ (B)' },
+  })
+  const product = await db.product.upsert({
+    where: { organizationId_sku: { organizationId: org.id, sku: 'VF19B-00001' } },
+    update: {},
+    create: {
+      organizationId: org.id,
+      name: 'دفتر یادداشت آزمایشی (فیکسچر ف۱۹ B)',
+      nameNormalized: normalizePersianText('دفتر یادداشت آزمایشی (فیکسچر ف۱۹ B)'),
+      sku: 'VF19B-00001',
+      skuSeq: 1,
+      unit: 'عدد',
+      categoryId: category.id,
+      supplierId: supplier.id,
+      trackInventory: true,
+      stockQty: 0,
+      noBarcode: true,
+    },
+  })
+  return { org, admin, category, supplier, product }
+}
+
+async function ensureOrgC() {
+  const org = await db.organization.upsert({
+    where: { slug: 'phase19-verify-c' },
+    update: { featureCapital: false, featureFixedAssets: false },
+    create: {
+      name: 'نمونهٔ ایزولهٔ دوم — فیکسچر فاز ۱۹ (C)',
+      slug: 'phase19-verify-c',
+      featureCapital: false,
+      featureFixedAssets: false,
+    },
+  })
+  const passwordHash = await bcrypt.hash(DEV_PASSWORD, 10)
+  const admin = await db.user.upsert({
+    where: { email: 'admin-c@phase19.verify.local' },
+    update: { role: Role.ADMIN, organizationId: org.id, isActive: true, password: passwordHash },
+    create: {
+      email: 'admin-c@phase19.verify.local',
+      name: 'مدیر فیکسچر فاز ۱۹ (C)',
+      password: passwordHash,
+      role: Role.ADMIN,
+      organizationId: org.id,
+      isActive: true,
+    },
+  })
+  const category = await db.category.upsert({
+    where: { organizationId_slug: { organizationId: org.id, slug: 'verify19-tools-c' } },
+    update: {},
+    create: {
+      organizationId: org.id,
+      name: 'ابزار آزمایشی (فیکسچر ف۱۹ C)',
+      slug: 'verify19-tools-c',
+      skuPrefix: 'VF19C',
+      numericCode: 92,
+    },
+  })
+  const supplier = await db.supplier.upsert({
+    where: { organizationId_name: { organizationId: org.id, name: 'تأمین‌کنندهٔ آزمایشی ف۱۹ (C)' } },
+    update: {},
+    create: { organizationId: org.id, name: 'تأمین‌کنندهٔ آزمایشی ف۱۹ (C)' },
+  })
+  const product = await db.product.upsert({
+    where: { organizationId_sku: { organizationId: org.id, sku: 'VF19C-00001' } },
+    update: {},
+    create: {
+      organizationId: org.id,
+      name: 'چسب نواری آزمایشی (فیکسچر ف۱۹ C)',
+      nameNormalized: normalizePersianText('چسب نواری آزمایشی (فیکسچر ف۱۹ C)'),
+      sku: 'VF19C-00001',
+      skuSeq: 1,
+      unit: 'عدد',
+      categoryId: category.id,
+      supplierId: supplier.id,
+      trackInventory: true,
+      stockQty: 0,
+      noBarcode: true,
+    },
+  })
+  return { org, admin, category, supplier, product }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ۲ — 🔁 ساخت+تأیید یک فاکتور خرید، بندبه‌بند از app/api/purchase-invoices/route.ts
+//     POST و app/api/purchase-invoices/[id]/confirm/route.ts (ق۶ پک) — فقط منطق
+//     lib واقعی صدا زده می‌شود، هیچ فرمولی بازنویسی نشده. برخلاف فیکسچر فاز ۲۱، زمان
+//     رویدادها «الان» واقعی است، نه backdated (بخش ۵ پایین توضیح می‌دهد چرا).
+// ═══════════════════════════════════════════════════════════════════════════════
+interface PurchaseSpec {
+  number: string
+  productId: string
+  qty: number
+  unitPrice: number
+  /** PRODUCT_COST روی خودِ فاکتور — اگر پر باشد، سرشکن می‌شود (ق۶: allocatedExpense/landedUnitCost). */
+  freightAmount?: number
+  /** نپرداختن کامل یعنی ماندهٔ باز روی تأمین‌کننده (ق۷ پک: مانده مشتق است، نه ستون). */
+  payAmount?: number
+}
+
+async function buildConfirmedPurchase(
+  orgId: string,
+  supplierId: string,
+  adminId: string,
+  spec: PurchaseSpec,
+): Promise<{ invoiceId: string; itemId: string }> {
+  const already = await db.purchaseInvoice.findFirst({
+    where: { organizationId: orgId, number: spec.number },
+    include: { items: { select: { id: true }, take: 1 } },
+  })
+  if (already) return { invoiceId: already.id, itemId: already.items[0]!.id }
+
+  const invoiceId = await db.$transaction(async (tx) => {
+    const itemInput: PurchaseItemInput = { productId: spec.productId, qty: spec.qty, factor: 1, unitPrice: spec.unitPrice }
+    const computed = computePurchaseItems([itemInput], 0)
+    if ('error' in computed) throw new Error(computed.error)
+
+    const created = await tx.purchaseInvoice.create({
+      data: {
+        organizationId: orgId,
+        supplierId,
+        number: spec.number,
+        invoiceDate: new Date(),
+        subtotal: computed.subtotal,
+        discount: computed.discount,
+        total: computed.total,
+        status: 'DRAFT',
+        createdById: adminId,
+        items: { create: computed.items },
+      },
+      select: { id: true },
+    })
+
+    if (spec.freightAmount) {
+      await replaceExpenseLines(tx, {
+        organizationId: orgId,
+        source: { kind: 'PURCHASE_INVOICE', purchaseInvoiceId: created.id },
+        lines: [{ categoryName: 'حمل ورودی (فیکسچر ف۱۹)', categoryStage: 'PURCHASE', amount: spec.freightAmount, title: 'حمل ورودی' }],
+        occurredAt: new Date(),
+        createdById: adminId,
+      })
+    }
+
+    return created.id
+  })
+
+  await db.$transaction(async (tx) => {
+    const invoice = await tx.purchaseInvoice.findUniqueOrThrow({ where: { id: invoiceId }, include: { items: true } })
+    // ق۷ پک: دورهٔ بسته‌ای که invoiceDate داخلش می‌افتد این تأیید را رد می‌کند — هیچ
+    // دوره‌ای برای این بازه هنوز ساخته نشده (بخش ۵ آن‌ها را بعد از همهٔ این نوشتن‌ها
+    // می‌سازد)، پس این‌جا همیشه عبور می‌کند؛ گرفتنش این‌جا برای وفاداری به route واقعی است.
+    await assertPeriodOpen(tx, orgId, invoice.invoiceDate)
+
+    await tx.purchaseInvoice.update({
+      where: { id: invoice.id },
+      data: { status: 'CONFIRMED', confirmedAt: new Date() },
+    })
+
+    for (const item of invoice.items) {
+      await applyStockMove(tx, {
+        organizationId: orgId,
+        productId: item.productId,
+        type: 'PURCHASE',
+        qty: item.qty,
+        unitCost: item.landedUnitCost,
+        purchaseInvoiceId: invoice.id,
+        note: `فاکتور خرید #${invoice.number} (فیکسچر ف۱۹)`,
+        createdById: adminId,
+      })
+      await tx.product.update({
+        where: { id: item.productId },
+        data: { purchasePrice: item.landedUnitCost, currentUnitCost: item.landedUnitCost },
+      })
+    }
+
+    let prePayments: PrePayment[] = []
+    if (spec.payAmount) {
+      const payment = await tx.paymentOut.create({
+        data: {
+          organizationId: orgId,
+          purchaseInvoiceId: invoice.id,
+          amount: spec.payAmount,
+          method: 'CASH',
+          paidAt: new Date(),
+          createdById: adminId,
+        },
+        select: { id: true, amount: true, paidAt: true, paidByStakeholderId: true },
+      })
+      prePayments = [payment]
+    }
+
+    // featureCapital=false در هر سه سازمان ⟹ هیچ CapitalMove ساخته نمی‌شود، فقط
+    // ماندهٔ تأمین‌کننده (مشتق، ق۷ پک) اگر prePayments کمتر از total باشد باز می‌ماند.
+    await openCreditForInvoice(tx, {
+      organizationId: orgId,
+      purchaseInvoiceId: invoice.id,
+      total: invoice.total,
+      invoiceDate: invoice.invoiceDate,
+      createdById: adminId,
+      featureCapital: false,
+      prePayments,
+    })
+  })
+
+  const item = await db.purchaseInvoiceItem.findFirstOrThrow({
+    where: { purchaseInvoiceId: invoiceId, productId: spec.productId },
+    select: { id: true },
+  })
+  return { invoiceId, itemId: item.id }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ۳ — 🔁 ساخت+تأیید یک فاکتور فروش، بندبه‌بند از app/api/invoices/route.ts POST
+//     (بی کمپین/تخفیف/نمایشگاه — این فیکسچر آن‌ها لازم ندارد) — پ۳/OQ-5 کارت ۱۷:
+//     قلم اشانتیون با resolveFreebieLine واقعی، نه لیترال‌های دستی.
+// ═══════════════════════════════════════════════════════════════════════════════
+interface SaleLineSpec {
+  productId: string
+  qty: number
+  unitPrice: number
+  isFreebie?: boolean
+}
+
+async function buildConfirmedSale(orgId: string, adminId: string, number: string, lines: SaleLineSpec[]): Promise<string> {
+  const already = await db.invoice.findFirst({ where: { organizationId: orgId, number }, select: { id: true } })
+  if (already) return already.id
+
+  const invoiceId = await db.$transaction(async (tx) => {
+    const itemsData: Prisma.InvoiceItemCreateWithoutInvoiceInput[] = []
+    for (const line of lines) {
+      const product = await tx.product.findUniqueOrThrow({
+        where: { id: line.productId },
+        select: { name: true, currentUnitCost: true, purchasePrice: true, supplierId: true },
+      })
+      const lineTotal = line.unitPrice * line.qty
+      // پ۳/OQ-5 = ب (PACK.md): قلم اشانتیون قیمتش صفر می‌شود، بهای تمام‌شدهٔ اسنپ‌شات
+      // (resolveInvoiceItemCost، همان مسیر غیرِاشانتیون) دست‌نخورده — «بهایش از موجودی
+      // کم می‌شود» (سند §۵ پ۳)، فقط قیمت فروش به مشتری صفر است.
+      const resolved = resolveFreebieLine(Boolean(line.isFreebie), {
+        unitPrice: line.unitPrice,
+        lineTotal,
+        discountAmount: 0,
+        discountLabel: null,
+        planEligible: false,
+        purchaseUnitCost: resolveInvoiceItemCost(product),
+      })
+      // `planEligible` فقط برای محاسبهٔ `planEligibleBase` سطح فاکتور لازم است، ستونی
+      // روی InvoiceItem نیست — دقیقاً همان حذف `items.map(({ planEligible, ...item }) =>
+      // item)` در app/api/invoices/route.ts:295 پیش از `items: { create: ... }`.
+      const { planEligible: _planEligible, ...resolvedForCreate } = resolved
+      itemsData.push({
+        productId: line.productId,
+        productName: product.name,
+        qty: line.qty,
+        supplierId: product.supplierId,
+        ...resolvedForCreate,
+      })
+    }
+    const total = itemsData.reduce((sum, item) => sum + item.lineTotal, 0)
+
+    const invoice = await tx.invoice.create({
+      data: {
+        organizationId: orgId,
+        number,
+        status: 'CONFIRMED',
+        subtotal: total,
+        discount: 0,
+        total,
+        createdById: adminId,
+        confirmedAt: new Date(),
+        customerAmount: total,
+        items: { create: itemsData },
+      },
+      include: { items: true },
+    })
+
+    for (const item of invoice.items) {
+      await applyStockMove(tx, {
+        organizationId: orgId,
+        productId: item.productId,
+        type: 'SALE',
+        qty: -item.qty,
+        invoiceId: invoice.id,
+        createdById: adminId,
+      })
+    }
+
+    return invoice.id
+  })
+
+  return invoiceId
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ۴ — 🔁 ساخت+تأیید سند تولید با کسری، بندبه‌بند از
+//     app/api/production-orders/[id]/confirm/route.ts (کارت ۰۲: openProductionShortageDiscrepancy
+//     داخل همان $transaction، پیش از خروج ماده — دقیقاً مثل route واقعی).
+// ═══════════════════════════════════════════════════════════════════════════════
+async function buildShortProductionOrder(ctx: Awaited<ReturnType<typeof ensureOrgA>>): Promise<string | null> {
+  const { org, admin, productX, productY, productZ } = ctx
+  const already = await db.productionOrder.findFirst({
+    where: { organizationId: org.id, outputProductId: productZ.id },
+    select: { id: true, status: true },
+  })
+  if (already) return null // قبلاً ساخته و تأیید شده — ایدمپوتنسی در سطح main()
+
+  const draftId = await db.$transaction(async (tx) => {
+    const built = await buildProductionInputs(tx, {
+      organizationId: org.id,
+      // موجودی productX=10، productY=5 (از خریدهای بخش ۶) — تقاضا هر دو را کسری می‌کند.
+      inputs: [
+        { productId: productX.id, qty: 40 },
+        { productId: productY.id, qty: 45 },
+      ],
+    })
+    const created = await tx.productionOrder.create({
+      data: {
+        organizationId: org.id,
+        outputProductId: productZ.id,
+        outputQty: 70,
+        producedAt: new Date(),
+        status: 'DRAFT',
+        createdById: admin.id,
+        inputs: { create: built.rows },
+      },
+      select: { id: true },
+    })
+    await replaceExpenseLines(tx, {
+      organizationId: org.id,
+      source: { kind: 'PRODUCTION_ORDER', productionOrderId: created.id },
+      lines: [{ categoryName: 'اجرت تولید (فیکسچر ف۱۹)', categoryStage: 'PRODUCTION', amount: 50_000, title: 'اجرت تولید' }],
+      occurredAt: new Date(),
+      createdById: admin.id,
+    })
+    await recomputeProductionCost(tx, created.id)
+    return created.id
+  })
+
+  await db.$transaction(async (tx) => {
+    const order = await tx.productionOrder.findUniqueOrThrow({
+      where: { id: draftId },
+      include: { inputs: { orderBy: { id: 'asc' } } },
+    })
+    await assertPeriodOpen(tx, org.id, order.producedAt)
+
+    const claimed = await tx.productionOrder.updateMany({
+      where: { id: order.id, organizationId: org.id, status: 'DRAFT' },
+      data: { status: 'CONFIRMED', confirmedAt: new Date() },
+    })
+    if (claimed.count === 0) throw new Error('ALREADY_CONFIRMED')
+
+    const built = await buildProductionInputs(tx, {
+      organizationId: org.id,
+      inputs: order.inputs.map((i) => ({ productId: i.productId, qty: i.qty })),
+    })
+
+    for (let i = 0; i < order.inputs.length; i++) {
+      const row = order.inputs[i]!
+      const fresh = built.rows[i]!
+      await tx.productionInput.update({
+        where: { id: row.id },
+        data: {
+          unitCost: fresh.unitCost,
+          amount: fresh.amount,
+          stockQtyAtProduction: fresh.stockQtyAtProduction,
+          shortageQty: fresh.shortageQty,
+        },
+      })
+
+      // کارت ۰۲ (سند §۲-۲ ردیف ۱): ردیف دفتر مغایرت OPEN برای کمبود همین ورودی،
+      // هنوز داخل همین $transaction، پیش از applyStockMove پایین — دقیقاً سند کارت.
+      await openProductionShortageDiscrepancy(tx, {
+        organizationId: org.id,
+        productId: row.productId,
+        productionInputId: row.id,
+        shortageQty: fresh.shortageQty,
+        stockQtyAtProduction: fresh.stockQtyAtProduction,
+        createdById: admin.id,
+      })
+
+      await applyStockMove(tx, {
+        organizationId: org.id,
+        productId: row.productId,
+        type: 'PRODUCTION_OUT',
+        qty: -row.qty,
+        unitCost: fresh.unitCost,
+        note: `مصرف در تولید — فیکسچر ف۱۹ (سند ${order.id.slice(0, 8)})`,
+        createdById: admin.id,
+      })
+    }
+
+    const cost = await recomputeProductionCost(tx, order.id)
+    if (!cost) throw new Error('ORDER_VANISHED')
+
+    await applyStockMove(tx, {
+      organizationId: org.id,
+      productId: order.outputProductId,
+      type: 'PRODUCTION_IN',
+      qty: order.outputQty,
+      unitCost: cost.outputUnitCost,
+      note: `تولید — فیکسچر ف۱۹ (سند ${order.id.slice(0, 8)})`,
+      createdById: admin.id,
+    })
+    await tx.product.update({
+      where: { id: order.outputProductId },
+      data: { currentUnitCost: cost.outputUnitCost },
+    })
+  })
+
+  return draftId
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ۵ — 🔁 شمارش انبار با کسری، بندبه‌بند از app/api/inventory/count/route.ts POST
+//     (کارت ۰۳/۰۶) — سپس نتیجهٔ WASTAGE واقعی (resolveDiscrepancy) روی همان ردیف، تا
+//     کارت ۰۸b (۴۰۹ روی سند هزینهٔ ضایعاتِ پیونددار) زنده قابل‌لمس باشد.
+//
+// 🔴 ترتیب حیاتی: این دو کار باید **پیش از** بخش ۷ (بستن دورهٔ حاوی «الان») اجرا شوند
+//    — resolveDiscrepancy و مسیر شمارش هر دو assertPeriodOpen را با «الان» *واقعی*
+//    می‌گیرند، پس اگر دورهٔ حاوی امروز قبلاً CLOSED بود، همین‌جا با ClosedPeriodError
+//    شکست می‌خوردند. main() این ترتیب را تضمین می‌کند.
+// ═══════════════════════════════════════════════════════════════════════════════
+async function buildStockCountShortageAndResolveWastage(ctx: Awaited<ReturnType<typeof ensureOrgA>>): Promise<void> {
+  const { org, admin, productCount } = ctx
+
+  const existingDiscrepancy = await db.inventoryDiscrepancy.findFirst({
+    where: { organizationId: org.id, productId: productCount.id, source: 'STOCK_COUNT' },
+    select: { id: true, status: true },
+  })
+
+  let discrepancyId = existingDiscrepancy?.id ?? null
+
+  if (!discrepancyId) {
+    discrepancyId = await db.$transaction(async (tx) => {
+      const now = new Date()
+      await assertPeriodOpen(tx, org.id, now)
+
+      const product = await tx.product.findFirstOrThrow({
+        where: { id: productCount.id, organizationId: org.id },
+        select: { stockQty: true },
+      })
+      const systemQty = product.stockQty ?? 0
+      const countedQty = 15 // موجودی خریداری‌شده ۲۰ (بخش ۶) — شمارش واقعی ۱۵، کسری ۵.
+      const diff = computeAdjustment(systemQty, countedQty)
+      if (!diff.hasDifference) throw new Error('FIXTURE_ASSUMPTION_BROKEN: شمارش کشک باید اختلاف داشته باشد')
+
+      const unitCost = diff.qty > 0 ? await resolveCountAdjustmentUnitCost(tx, org.id, productCount.id, now) : null
+      await applyStockMove(tx, {
+        organizationId: org.id,
+        productId: productCount.id,
+        type: 'ADJUSTMENT',
+        qty: diff.qty,
+        unitCost,
+        note: 'شمارش انبار (فیکسچر ف۱۹)',
+        createdById: admin.id,
+      })
+
+      const row = await openStockCountDiscrepancy(tx, {
+        organizationId: org.id,
+        productId: productCount.id,
+        qty: -diff.qty,
+        systemQtyAtDiscovery: systemQty,
+        stockMoveId: null,
+        createdById: admin.id,
+      })
+      return row.id
+    })
+  }
+
+  const current = await db.inventoryDiscrepancy.findUniqueOrThrow({ where: { id: discrepancyId }, select: { status: true } })
+  if (current.status === 'OPEN') {
+    // پ۱۱ سند: ضایعات = اصلاح انبار + هزینهٔ دوره. این دقیقاً همان چیزی است که
+    // resolveWastage (کارت ۰۸) می‌سازد؛ اینجا از راه دیسپچر واقعی صدا زده می‌شود تا
+    // قفل خوش‌بینانهٔ status هم مثل مسیر زنده واقعی تجربه شود.
+    await db.$transaction((tx) =>
+      resolveDiscrepancy(tx, {
+        discrepancyId,
+        organizationId: org.id,
+        actorId: admin.id,
+        note: 'ضایعات کشک آزمایشی — پیش‌فرض‌سازی فیکسچر برای تست ۴۰۹ کارت ۰۸b روی سند ضایعات',
+        kind: 'WASTAGE',
+        payload: {},
+      }),
+    )
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ۶ — اسناد مالی سازمان A: خریدها (۵ فاکتور، یکی دو-محموله)، فروش عادی+اشانتیون،
+//     فروشِ بیش از موجودی.
+//
+// 🔴 ایدمپوتنسی اینجا **عمداً** یک چک سرتاسری ندارد (سنجیده روی این ایستگاه، ۱۴۰۵/۰۸/۰۴:
+// یک چک واحد روی اولین فاکتور، یک اجرای نیمه‌شکست‌خورده را برای همیشه ناقص رها می‌کرد —
+// VF19A-PI-6 و فروش اشانتیون هرگز ساخته نمی‌شدند چون فقط VF19A-PI-1 بررسی می‌شد). هر
+// فراخوان زیر خودش idempotent است (buildConfirmedPurchase/buildConfirmedSale، چک روی
+// همان شماره سند)، پس اجرای دوبارهٔ این تابع چه کامل چه نیمه‌کاره، امن است.
+async function buildOrgADocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
+  const { org, admin, supplier, productMilk, productX, productY, productNeg } = ctx
+
+  // 🔴 کارت ۱۹ («باید»): محصولی با دو محموله‌ی ورودی به بهای متفاوت — ۱۰٬۰۰۰ سپس
+  // ۱۴٬۰۰۰ — تا OQ-1 (میانگین متحرک دائمی) روی یک عدد واقعی قابل‌سنجش باشد (ق۵ پک).
+  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19A-PI-1', productId: productMilk.id, qty: 40, unitPrice: 10_000, payAmount: 400_000 })
+  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19A-PI-2', productId: productMilk.id, qty: 20, unitPrice: 14_000, payAmount: 280_000 })
+
+  // productX — بدون حمل، کاملاً پرداخت‌شده. موجودی=۱۰، بعداً سند تولید ۴۰ مصرف می‌کند
+  // (کسری ۳۰) — همین فاکتور/قلم هدف تست PURCHASE_INVOICE_ERROR (کارت ۱۲/correctedUnitPrice) است.
+  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19A-PI-3', productId: productX.id, qty: 10, unitPrice: 8_000, payAmount: 80_000 })
+
+  // 🔴 کارت ۱۹ («باید»): فاکتور تأییدشدهٔ دارای هزینهٔ سرشکن‌شده (حمل) — تا card 10/10c
+  // (SUPPLIER_FREEBIE) با الحاق قلم اشانتیون landedUnitCost را واقعاً تکان دهد — و
+  // **نپرداخته** می‌ماند ⟹ تأمین‌کننده ماندهٔ باز دارد (همان فاکتور، دو شرط یک‌جا).
+  await buildConfirmedPurchase(org.id, supplier.id, admin.id, {
+    number: 'VF19A-PI-4',
+    productId: productY.id,
+    qty: 5,
+    unitPrice: 6_000,
+    freightAmount: 10_000,
+    // payAmount عمداً نیست — ماندهٔ باز = ۳۰٬۰۰۰ (کل فاکتور، صفر پرداخت).
+  })
+
+  // productNeg — خرید ۵، فروشِ ۱۲ (بیش از موجودی، فروش هرگز بلاک نمی‌شود، فاز ۰) ⟹
+  // 🔴 کارت ۱۹ («باید»): stockQty منفی (۵−۱۲=−۷).
+  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19A-PI-5', productId: productNeg.id, qty: 5, unitPrice: 8_000, payAmount: 40_000 })
+  await buildConfirmedSale(org.id, admin.id, 'VF19A-INV-1', [{ productId: productNeg.id, qty: 12, unitPrice: 15_000 }])
+
+  // productCount — خرید ۲۰ (بعداً بخش ۵ شمارش می‌کند و ۵ کسری پیدا می‌کند).
+  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19A-PI-6', productId: ctx.productCount.id, qty: 20, unitPrice: 6_000, payAmount: 120_000 })
+
+  // 🔴 افزودهٔ BZR-M25: فاکتور فروش تأییدشدهٔ دارای قلم اشانتیون (isFreebie=true، قیمت
+  // صفر) — برچسب فیش/فاکتور و شمارندهٔ گزارش فروش (کارت‌های ۱۸b/۱۸d) چیزی برای نشان
+  // دادن داشته باشند. از productMilk (موجودی ۶۰، دست‌نخورده از تولید) می‌فروشیم.
+  await buildConfirmedSale(org.id, admin.id, 'VF19A-INV-2', [
+    { productId: productMilk.id, qty: 10, unitPrice: 25_000 },
+    { productId: productMilk.id, qty: 3, unitPrice: 25_000, isFreebie: true },
+  ])
+
+  console.log('✅ اسناد مالی سازمان A ساخته شدند.')
+}
+
+async function buildOrgBDocuments(ctx: Awaited<ReturnType<typeof ensureOrgB>>) {
+  const { org, admin, supplier, product } = ctx
+  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19B-PI-1', productId: product.id, qty: 40, unitPrice: 8_000, payAmount: 320_000 })
+  await buildConfirmedSale(org.id, admin.id, 'VF19B-INV-1', [{ productId: product.id, qty: 10, unitPrice: 20_000 }])
+  console.log('✅ اسناد سازمان B (کنترل — هیچ کارتی اینجا نمی‌نویسد) آماده‌اند.')
+}
+
+async function buildOrgCDocuments(ctx: Awaited<ReturnType<typeof ensureOrgC>>) {
+  const { org, admin, supplier, product } = ctx
+  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19C-PI-1', productId: product.id, qty: 30, unitPrice: 5_000, payAmount: 150_000 })
+  console.log('✅ اسناد سازمان C (ایزوله — بدون هیچ مغایرتی) آماده‌اند.')
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ۷ — 🔴 کارت ۱۹ («باید»): یک دورهٔ CLOSED که پنجره‌اش «الان» را در خود دارد
+//     («فصل را زودتر بسته‌ایم» — ۰۴، ق۱۲ پک: چیزی جلوی این را نمی‌گیرد)، به‌علاوهٔ
+//     دورهٔ فصل بعد که OPEN است ولی هنوز شروع نشده (افزودهٔ BZR-M25).
+//
+// 🔴 چرا مستقیم با Prisma، نه با closePeriod() واقعی: این سازمان عمداً ≥۱ مغایرت OPEN
+//    دارد (برای تست card 14's blocker)؛ preflightBlocksClose واقعی دقیقاً به همین
+//    دلیل (OPEN_DISCREPANCY، پ۸ الف — unackable) این بستن را رد می‌کرد. آنچه این
+//    کارت می‌خواهد شبیه‌سازی کند این است: یک مدیر مالی این فصل را از روز اول بسته،
+//    *پیش از* اینکه این مغایرت‌ها وجود داشته باشند — یعنی زمان‌بندی واقعی، نه دور زدن
+//    یک گارد. assertPeriodOpen فقط status/بازهٔ تاریخ را می‌بیند، نه تاریخچهٔ
+//    مغایرت‌ها، پس این دو واقعاً هم‌خوان‌اند. بخش‌های ۴/۵/۶ بالا همه پیش از اینجا
+//    اجرا شده‌اند (main() ترتیب را تضمین می‌کند) — یعنی وقتی آن‌ها assertPeriodOpen
+//    صدا زدند، هنوز هیچ دوره‌ای برای این بازه نبود (عبور خودکار، همان نکتهٔ
+//    resolution-period.ts). عدد‌های اسنپ‌شات ستون‌های P&L این دوره عمداً صفر مانده‌اند
+//    (closePeriod واقعی صدا زده نشده) — گزارش کارت این را به‌صراحت می‌گوید، کارهای
+//    ۲۱–۲۳ روی آن‌ها حساب باز نمی‌کنند، فقط روی وضعیت CLOSED/تاریخ‌ها.
+// ═══════════════════════════════════════════════════════════════════════════════
+async function ensureClosedCurrentPeriod(orgId: string, adminId: string) {
+  const now = new Date()
+  const cur = jalaliQuarterOf(now)
+  const range = jalaliQuarterRange(cur.jalaliYear, cur.quarter)
+  const existing = await db.accountingPeriod.findFirst({ where: { organizationId: orgId, jalaliYear: cur.jalaliYear, quarter: cur.quarter } })
+  if (existing) {
+    if (existing.status !== 'CLOSED') {
+      await db.accountingPeriod.update({
+        where: { id: existing.id },
+        data: { status: 'CLOSED', closedAt: existing.closedAt ?? now, closedById: existing.closedById ?? adminId },
+      })
+    }
+    return db.accountingPeriod.findUniqueOrThrow({ where: { id: existing.id } })
+  }
+  return db.accountingPeriod.create({
+    data: {
+      organizationId: orgId,
+      jalaliYear: cur.jalaliYear,
+      quarter: cur.quarter,
+      startDate: range.startDate,
+      endDate: range.endDate,
+      status: 'CLOSED',
+      closedAt: now,
+      closedById: adminId,
+    },
+  })
+}
+
+async function ensureOpenNotStartedNextPeriod(orgId: string) {
+  const now = new Date()
+  const cur = jalaliQuarterOf(now)
+  const next = cur.quarter >= 4 ? { jalaliYear: cur.jalaliYear + 1, quarter: 1 } : { jalaliYear: cur.jalaliYear, quarter: cur.quarter + 1 }
+  const range = jalaliQuarterRange(next.jalaliYear, next.quarter)
+  const existing = await db.accountingPeriod.findFirst({ where: { organizationId: orgId, jalaliYear: next.jalaliYear, quarter: next.quarter } })
+  if (existing) return existing
+  return db.accountingPeriod.create({
+    data: {
+      organizationId: orgId,
+      jalaliYear: next.jalaliYear,
+      quarter: next.quarter,
+      startDate: range.startDate,
+      endDate: range.endDate,
+      status: 'OPEN',
+    },
+  })
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ۸ — خلاصهٔ قابل‌چسباندن.
+// ═══════════════════════════════════════════════════════════════════════════════
+function lastCostedInboundValue(moves: ValuationMove[], asOf: Date): { unitCost: number | null; value: number; qtyNow: number } {
+  const asOfMs = asOf.getTime()
+  const relevant = moves.filter((m) => m.createdAt.getTime() <= asOfMs)
+  const qtyNow = relevant.reduce((sum, m) => sum + m.qty, 0)
+  const lastInbound = [...relevant]
+    .filter((m) => m.qty > 0 && m.unitCost !== null)
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]
+  const unitCost = lastInbound?.unitCost ?? null
+  // روش «رفتار امروزِ پیش از پ۱۳» (ق۴ پک): آخرین بهای ورودی × **کل** موجودی — نه فقط
+  // محمولهٔ آخر. فقط برای مقایسه با OQ-1 ج چاپ می‌شود؛ هیچ‌جای اپ دیگر این را نمی‌سازد.
+  const value = unitCost !== null && qtyNow > 0 ? unitCost * qtyNow : 0
+  return { unitCost, value, qtyNow }
+}
+
+async function printSummary(ctx: {
+  orgA: Awaited<ReturnType<typeof ensureOrgA>>
+  orgB: Awaited<ReturnType<typeof ensureOrgB>>
+  orgC: Awaited<ReturnType<typeof ensureOrgC>>
+  periodClosed: { id: string; jalaliYear: number; quarter: number; startDate: Date; endDate: Date }
+  periodOpenNotStarted: { id: string; jalaliYear: number; quarter: number; startDate: Date; endDate: Date }
+}) {
+  const { orgA, orgB, orgC, periodClosed, periodOpenNotStarted } = ctx
+  const now = new Date()
+
+  const milkMoves = await db.stockMove.findMany({
+    where: { organizationId: orgA.org.id, productId: orgA.productMilk.id },
+    select: { productId: true, qty: true, unitCost: true, createdAt: true },
+  })
+  const milkAvg = movingAverageCostAt(milkMoves, now)
+  const milkLegacy = lastCostedInboundValue(milkMoves, now)
+  const milkValuation = valueStockAt(milkMoves, now)
+
+  const discrepancies = await db.inventoryDiscrepancy.findMany({
+    where: { organizationId: orgA.org.id },
+    select: { id: true, source: true, productId: true, qty: true, status: true, resolutionKind: true, expenseDocId: true },
+    orderBy: { createdAt: 'asc' },
+  })
+  const productNames = await db.product.findMany({
+    where: { organizationId: orgA.org.id },
+    select: { id: true, name: true, sku: true, stockQty: true },
+  })
+  const productById = new Map(productNames.map((p) => [p.id, p]))
+
+  const supplierBalance = await db.purchaseInvoice.findMany({
+    where: { organizationId: orgA.org.id, supplierId: orgA.supplier.id, status: 'CONFIRMED' },
+    include: { paymentsOut: { select: { amount: true } } },
+  })
+  const totalInvoiced = supplierBalance.reduce((sum, inv) => sum + inv.total, 0)
+  const totalPaid = supplierBalance.reduce((sum, inv) => sum + inv.paymentsOut.reduce((s, p) => s + p.amount, 0), 0)
+
+  const freebieItems = await db.invoiceItem.findMany({
+    where: { invoice: { organizationId: orgA.org.id }, isFreebie: true },
+    select: { id: true, qty: true, productId: true },
+  })
+
+  const invoicePI3 = await db.purchaseInvoice.findFirstOrThrow({ where: { organizationId: orgA.org.id, number: 'VF19A-PI-3' }, include: { items: true } })
+  const invoicePI4 = await db.purchaseInvoice.findFirstOrThrow({ where: { organizationId: orgA.org.id, number: 'VF19A-PI-4' }, include: { items: true } })
+
+  console.log('\n═══════════════════════ خلاصهٔ فیکسچر فاز ۱۹ — برای چسباندن در VERIFY_ENV.md ═══════════════════════')
+  console.log(`organization A: ${orgA.org.name}  id=${orgA.org.id}  slug=${orgA.org.slug}`)
+  console.log(`organization B (کنترل): ${orgB.org.name}  id=${orgB.org.id}  slug=${orgB.org.slug}`)
+  console.log(`organization C (ایزوله): ${orgC.org.name}  id=${orgC.org.id}  slug=${orgC.org.slug}`)
+  console.log('users (رمز مشترک Phase19Verify#1405):')
+  console.log(`  ${orgA.admin.email}  role=ADMIN (مدیر)  org=A`)
+  console.log(`  ${orgA.operator.email}  role=OPERATOR (اپراتور)  org=A`)
+  console.log(`  ${orgB.admin.email}  role=ADMIN  org=B`)
+  console.log(`  ${orgC.admin.email}  role=ADMIN  org=C`)
+
+  console.log('\nپ۱۳/OQ-1 — محصول دو-محموله‌ای «شیر خام آزمایشی» (VF19A-00001):')
+  console.log(`  qty فعلی = ${milkValuation.lines.find((l) => l.productId === orgA.productMilk.id)?.qty ?? 0}`)
+  console.log(`  میانگین متحرک دائمی (OQ-1 ج، امروز) unitCost=${milkAvg}  value=${milkValuation.totalValue.toLocaleString()}`)
+  console.log(`  آخرین بهای ورودی × کل موجودی (روش امروز پیش از پ۱۳) unitCost=${milkLegacy.unitCost}  value=${milkLegacy.value.toLocaleString()}`)
+
+  console.log('\nproducts (سازمان A):')
+  for (const p of productNames) console.log(`  ${p.sku}  ${p.name}  id=${p.id}  stockQty=${p.stockQty}`)
+
+  console.log('\nsupplier balance (سازمان A، تأمین‌کنندهٔ مشترک همهٔ فاکتورها):')
+  console.log(`  supplierId=${orgA.supplier.id}  Σtotal=${totalInvoiced.toLocaleString()}  Σpaid=${totalPaid.toLocaleString()}  مانده=${(totalInvoiced - totalPaid).toLocaleString()}`)
+
+  console.log('\ninventory discrepancies (سازمان A):')
+  for (const d of discrepancies) {
+    const p = productById.get(d.productId)
+    console.log(
+      `  id=${d.id}  source=${d.source}  product=${p?.sku ?? d.productId}  qty=${d.qty}  status=${d.status}` +
+        (d.resolutionKind ? `  resolvedAs=${d.resolutionKind}` : '') +
+        (d.expenseDocId ? `  expenseDocId=${d.expenseDocId}` : ''),
+    )
+  }
+  const openCount = discrepancies.filter((d) => d.status === 'OPEN').length
+  console.log(`  جمع: ${discrepancies.length} ردیف، ${openCount} باز (OPEN) — card 14's blocker باید روی این سازمان فعال باشد`)
+  if (openCount < 1) {
+    console.error('🔴 دست‌کم یک مغایرت باید OPEN بماند — این صفر است.')
+    process.exitCode = 1
+  }
+
+  console.log('\nراهنمای کارت‌های ۲۱–۲۳ — کدام مغایرت برای کدام نوع نتیجه:')
+  console.log(`  PURCHASE_INVOICE_ERROR (correctedUnitPrice): discrepancy از productX ← purchaseInvoiceId=${invoicePI3.id} purchaseInvoiceItemId=${invoicePI3.items[0]!.id}`)
+  console.log(`  SUPPLIER_FREEBIE (OQ-7=ج، حمل سرشکن مجدد): discrepancy از productY ← purchaseInvoiceId=${invoicePI4.id} (فاکتور حمل دارد و ماندهٔ باز هم همین است)`)
+
+  console.log('\nfreebie sale line (OQ-5=ب، کارت‌های ۱۷/۱۸b/۱۸d):')
+  console.log(`  تعداد قلم اشانتیون=${freebieItems.length}  Σqty اشانتیون=${freebieItems.reduce((s, i) => s + i.qty, 0)}`)
+
+  console.log('\nperiods (سازمان A):')
+  console.log(
+    `  CLOSED حاوی «الان»: id=${periodClosed.id}  ۱۴۰۵ ف${periodClosed.quarter.toLocaleString('fa-IR')}  ` +
+      `[${periodClosed.startDate.toISOString()} .. ${periodClosed.endDate.toISOString()}]`,
+  )
+  console.log(
+    `  OPEN هنوز شروع‌نشده (فصل بعد): id=${periodOpenNotStarted.id}  ۱۴۰۵ ف${periodOpenNotStarted.quarter.toLocaleString('fa-IR')}  ` +
+      `[${periodOpenNotStarted.startDate.toISOString()} .. ${periodOpenNotStarted.endDate.toISOString()}]`,
+  )
+  console.log('═══════════════════════════════════════════════════════════════════════════════════\n')
+}
+
+async function main() {
+  const orgA = await ensureOrgA()
+  const orgB = await ensureOrgB()
+  const orgC = await ensureOrgC()
+
+  await buildOrgADocuments(orgA)
+  await buildOrgBDocuments(orgB)
+  await buildOrgCDocuments(orgC)
+
+  await buildShortProductionOrder(orgA)
+  await buildStockCountShortageAndResolveWastage(orgA)
+
+  // 🔴 ترتیب: دوره‌ها همیشه آخر — همهٔ نوشتن‌های بالا به «الان» واقعی نیاز دارند که
+  // هنوز هیچ دورهٔ CLOSED ای آن را نپوشانده (بخش ۷ بالاتر توضیح کامل می‌دهد).
+  const periodClosed = await ensureClosedCurrentPeriod(orgA.org.id, orgA.admin.id)
+  const periodOpenNotStarted = await ensureOpenNotStartedNextPeriod(orgA.org.id)
+
+  await printSummary({ orgA, orgB, orgC, periodClosed, periodOpenNotStarted })
+}
+
+main()
+  .catch((e) => {
+    if (e instanceof ClosedPeriodError) {
+      console.error(`🔴 دورهٔ ${e.jalaliYear} فصل ${e.quarter} بسته است — این فیکسچر روی یک DB تازه نباید اصلاً به این خطا برسد.`)
+    }
+    console.error(e)
+    process.exit(1)
+  })
+  .finally(async () => {
+    await db.$disconnect()
+  })
