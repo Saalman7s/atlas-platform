@@ -53,3 +53,47 @@
 1. `DEV_LOGINS.md` رمز `operator123` (۱۱ نویسه) را می‌دهد ولی `/api/users` و `seed-admin.ts` حداقل ۱۲ نویسه می‌خواهند.
 2. `apps/kalapix` و `kalapix-api` برای `@prisma/kalapix-client` `node_modules` جدا دارند (چهارمین علت crash ی dev؛ در `AGENTS.md` ثبت شود).
 3. دیتابیس dev بدون تاریخچه‌ی migration بود (با `migrate resolve --applied` پایه‌گذاری شد، بدون DDL).
+
+## نتیجه‌ی استقرار (KPX-M8-2، ۱۴۰۵/۰۷/۳۰ — انجام‌شده)
+
+استقرار `c8e1aadd` + `69fd02d9` (`HEAD` = `9d690cc3`) روی LXC 101 با تأیید مستقیم سعید انجام شد. فقط `kalapix-api` و `kalapix` (اپ) جایگزین شدند؛ `kalapix-worker`، `postgres`، `redis`، `minio`، `bazaar-*` و `vakil-yar-*` دست‌نخورده ماندند.
+
+### ایمیج‌ها — پیش و پس
+
+| سرویس | قبل (`:latest`/`:prev`) | پس (`:latest`) |
+|---|---|---|
+| `kalapix-api` | `799aad84693f` (بیلد `7c524b07`، ۴۵۶MB) | `8212d7628ea6` (بیلد `9d690cc3`، ۳۸۱MB) |
+| `kalapix` (app) | `194f784f072c` (بیلد `7c524b07`، ۴۱۹MB) | `edd381b02779` (بیلد `9d690cc3`، ۲۱۸MB) |
+
+ایمیج‌های قبلی با تگ `:prev` روی همان IDها نگه داشته شدند (برگشت زیر).
+
+### بیلد و انتقال
+
+- بیلد از یک `git archive HEAD` **تمیز** (نه از working tree مشترک) در `~/tmp/kpx-m8-deploy-export` روی خودِ کانتینر dev (`LXC 103`)، نه روی `server01` (طبق هشدار پهنای‌باند رانبوک) — این کانتینر هم Nexus محلی (`localhost:8081`) دارد و هم به `registry.npmjs.org` مستقیم و سریع می‌رسد:
+  ```bash
+  TAG=9d690cc3 REGISTRY=registry.aatilis.ir/atlas \
+    docker buildx bake --allow=network.host -f docker/docker-bake.hcl kalapix-api kalapix
+  ```
+  مدت کل بیلد ≈ ۳ دقیقه و ۲۰ ثانیه. یک خطای غیرمخرب هنگام export کش محلی (`.buildcache/*`) رخ داد (race روی لایه‌ی مشترک بین دو target موازی) — فقط کش دیسک را دست‌نخورده گذاشت؛ خودِ ایمیج‌ها در daemon کامل و سالم بودند (تأییدشده با `docker images`/`docker inspect`).
+- انتقال با `docker save ... | ssh server01 'pct exec 101 -- docker load'` مستقیم (بدون فایل واسط) — ۱۴ ثانیه، هر چهار تگ (`9d690cc3` و `latest` برای هر سرویس) لود شد.
+
+### سنجش بعد از استقرار
+
+- `docker compose up -d --no-deps kalapix-api kalapix`: هر دو `Recreate`/`Started` بدون لمس بقیه‌ی سرویس‌ها.
+- `StartedAt`: فقط `kalapix-app` و `kalapix-api` زمان تازه دارند؛ `kalapix-worker`/`postgres`/`redis`/`minio` و `bazaar-*`/`vakil-yar-*` همان زمان قبل از دیپلوی را دارند — دست‌نخورده.
+- لاگ‌ها تمیز: `kalapix-api` همه‌ی روت‌ها (از جمله `Mapped {/api/v1/images/:id/verify, POST} route`) را map کرد و «Nest application successfully started» داد؛ `kalapix-app` با «Ready in 0ms» بالا آمد. بدون exception.
+- `kalapix-api` به `healthy` رسید؛ `kalapix-app` با `GET /api/health` → `200 {"status":"ok","app":"kalapix"}` و `GET /login` → `200`.
+- **بدون session**، `POST /api/kalapix/images/1/verify` → `401 {"ok":false,"error":"برای این عملیات باید وارد شوید"}` — بدون نوشتن داده، طبق خواسته‌ی کارت.
+- `GET /api/kalapix/products?hasImage=false&store=...` با کاربر واقعی production **اجرا نشد** — کارت گفته بود فقط اگر یک خواندن احرازشده‌ی امن با کاربر موجود ممکن باشد، وگرنه رد شود؛ ساختن/استفاده از credential کاربر production بیرون از دامنه‌ی این کارت بود، پس رد شد.
+- شمار ردیف `_prisma_migrations` قبل و بعد: **۶** — بدون مهاجرت.
+- `docker ps` کامل بعد از دیپلوی با قبل یکسان است جز دو کانتینر بالا.
+
+### برگشت (در صورت نیاز)
+
+```bash
+ssh server01 "LC_ALL=C pct exec 101 -- bash -c 'docker tag registry.aatilis.ir/atlas/kalapix-api:prev registry.aatilis.ir/atlas/kalapix-api:latest && docker tag registry.aatilis.ir/atlas/kalapix:prev registry.aatilis.ir/atlas/kalapix:latest && cd /data/kalapix && docker compose up -d --no-deps kalapix-api kalapix'"
+```
+
+### ⚠️ یافته‌ی جانبی — بی‌ربط به این دیپلوی
+
+`atlas-redis-prod` (پروژه‌ی `vakil-yar`، کانتینر جدا در `/data/vakil-yar/docker-compose.prod.yml`) از **۱۴۰۵/۰۷/۲۳ (۲۰۲۶-۱۰-۱۵)** در حلقه‌ی crash است: `*** FATAL CONFIG FILE ERROR *** 'requirepass' wrong number of arguments` — یعنی `REDIS_PASSWORD` در `.env` آن خالی/نامقداردهی‌شده. تا این لحظه **۱۲٬۱۸۶ بار** ریستارت شده. این **پیش از این دیپلوی هم همین‌طور بود** (در baseline اول هم `Restarting` بود) و این کارت آن را لمس نکرد — خارج از دامنه‌ی `KPX-M8-2` (که فقط `kalapix-api`/`kalapix` را مجاز می‌داند)، ولی چون روی همان LXC 101 است و احتمالاً `vakil-yar-app` را بی‌کش/بی‌صف نگه می‌دارد، گزارشش اینجا لازم بود. نیاز به کارت جدا دارد.
