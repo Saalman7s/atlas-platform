@@ -58,16 +58,22 @@ export function isChatApiError(value: unknown): value is ChatApiError {
 
 /**
  * `ChatMessage.events` as the API persists it (`messages/route.ts`):
- * `{ toolEvents: AiHubEvent[], error?: { message, code } }`. Parsed
- * defensively — it is a `Json?` column, so anything may be in there.
+ * `{ toolEvents: AiHubEvent[], error?: { message, code }, station?: string }`.
+ * Parsed defensively — it is a `Json?` column, so anything may be in there.
+ *
+ * Card 42 (row 3): `station` is the real station that answered (after any
+ * pool failover), written by `messages/route.ts`'s `persistAssistantMessage`.
+ * Missing on older rows and on non-pool calls — always treated as optional.
  */
 export interface ParsedMessageEvents {
   toolEvents: { name: string; data?: unknown }[]
   error: { message?: string | null; code?: string | null } | null
+  /** The station that actually answered this assistant reply, if available. */
+  station: string | null
 }
 
 export function parseMessageEvents(events: unknown): ParsedMessageEvents {
-  const empty: ParsedMessageEvents = { toolEvents: [], error: null }
+  const empty: ParsedMessageEvents = { toolEvents: [], error: null, station: null }
   if (typeof events !== 'object' || events === null) return empty
   const raw = events as Record<string, unknown>
   const toolEvents = Array.isArray(raw.toolEvents)
@@ -88,5 +94,6 @@ export function parseMessageEvents(events: unknown): ParsedMessageEvents {
               : null,
         }
       : null
-  return { toolEvents, error }
+  const station = typeof raw.station === 'string' && raw.station.length > 0 ? raw.station : null
+  return { toolEvents, error, station }
 }

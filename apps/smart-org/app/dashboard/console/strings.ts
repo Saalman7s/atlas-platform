@@ -65,6 +65,10 @@ export const consoleStrings = {
   enrollButton: 'تأیید این دستگاه',
   retry: 'تلاش دوباره',
   userRow: 'کاربر',
+  // Card A (wiring) — action toolbar in session-detail
+  actionSendMessage: 'ارسال پیام',
+  actionStop: 'توقف',
+  actionSuccessor: 'جانشین',
   stateLabels: {
     working: 'در حال کار',
     idle: 'بی‌کار',
