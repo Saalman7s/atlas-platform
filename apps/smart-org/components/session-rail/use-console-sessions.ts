@@ -5,7 +5,7 @@
 // همان backoff، همان قاعده‌ی «شکستِ گذرا فهرست را خالی نمی‌کند») کپی شده و
 // به یک hook درآمده تا ریل بتواند از هر دو صفحه استفاده شود. نسخه‌ی دومی از
 // آن منطق نوشته نشده؛ همان شکل است با یک خروجیِ `visible`.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { consoleStrings } from '@/app/dashboard/console/strings'
 import { splitSessionRows, type ConsoleSessionRow } from '@/app/dashboard/console/types'
 
@@ -120,7 +120,10 @@ export function useConsoleSessions(): ConsoleSessionsState {
     }
   }, [load])
 
-  const { sessions, stationErrors } = splitSessionRows(rows)
+  // کارت ۵۰: useMemo مانع از ساختن آرایه‌ی تازه در هر رندر می‌شود.
+  // بدون این، rail.tsx's useEffect([sessions, stationErrors, onSessionsChange])
+  // هر بار reference جدیدی می‌بیند ⇒ حلقه‌ی «Maximum update depth exceeded».
+  const { sessions, stationErrors } = useMemo(() => splitSessionRows(rows), [rows])
   return { visibility, sessions, stationErrors, loading, disconnected }
 }
 

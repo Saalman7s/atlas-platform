@@ -126,6 +126,12 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
   // sessions از ریل می‌آیند (onSessionsChange) — یک poll، نه دو تا.
   const [activeSessionKey, setActiveSessionKey] = useState<string | null>(null)
   const [consoleSessions, setConsoleSessions] = useState<ConsoleSessionRow[]>([])
+  // کارت ۵۰: reference پایدار برای onSessionsChange تا useEffect در rail.tsx
+  // هر رندر را loop نکند (inline arrow هر بار تازه می‌شود ⇒ حلقه‌ی بی‌نهایت).
+  const handleSessionsChange = useCallback(
+    (sessions: ConsoleSessionRow[]) => setConsoleSessions(sessions),
+    [],
+  )
 
   const pendingDeltaRef = useRef('')
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -630,7 +636,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
                 if (changed) window.history.replaceState(null, '', url.toString())
               }}
               // کارت ۴۶: sessions از ریل (یک poll) به اینجا می‌رسند تا selectedSession derive شود.
-              onSessionsChange={(sessions) => setConsoleSessions(sessions)}
+              onSessionsChange={handleSessionsChange}
             />
           </CardContent>
         </Card>
