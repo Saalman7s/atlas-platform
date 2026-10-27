@@ -1,5 +1,7 @@
 // Persian strings for card ۳۰'s write-verb dialogs — pattern:
 // `../strings.ts` (one static table per feature area).
+import { stateLabelFa, toPersianDigits } from '../strings'
+
 export const consoleActionStrings = {
   // message
   messageTitle: 'ارسال پیام',
@@ -30,7 +32,62 @@ export const consoleActionStrings = {
   successorQueued: 'درخواست ثبت شد و منتظر تایید کارشناس فنی/اپراتور است.',
   successorNoChain: 'زنجیره‌ای با این کد وجود ندارد.',
 
+  // wake — card ۴۸
+  actionWake: 'بیدار کردن',
+  wakeTitle: 'بیدار کردن سشن',
+  wakeDescription: 'سشن با همان شناسه و همان تاریخچه برمی‌گردد؛ نسخه‌ی تازه ساخته نمی‌شود.',
+  wakeConfirm: (name: string, station: string, state: string, cwd: string) =>
+    `سشن «${name}» — ایستگاه: ${station} — وضعیت: ${state} — مسیر: ${cwd}`,
+  confirmNoProcessLabel: 'می‌دانم پروسه‌ای ندارد و منتظر پاسخ من بود',
+  wakeButton: 'بیدار کن',
+  waking: 'در حال بیدار کردن…',
+  woken: 'سشن بیدار شد.',
+  wokenNoEvidence: 'فرمان اجرا شد ولی تا ۲۰ ثانیه نشانه‌ای از بالاآمدن دیده نشد.',
+
   // shared
   cancel: 'انصراف',
   genericError: 'خطایی رخ داد.',
+}
+
+/**
+ * Card ۴۸'s upstream→Persian translation table (card ۴۷'s codes). Mirrors
+ * `../chat/strings.ts`'s `chatErrorMessage` split: the route
+ * (`api/console/actions/wake/route.ts`) forwards raw structured fields
+ * (numbers, state, reset time) rather than pre-formatted Persian text, and
+ * this function does the one-time formatting — so a number only ever gets
+ * converted to Persian digits here, never twice, and never silently as a
+ * raw Latin numeral on screen.
+ *
+ * `needs_confirmation` is NOT handled here — that one drives a checkbox,
+ * not a sentence, and is caught as `ConsoleWakeNeedsConfirmationError`
+ * before this function is ever called (`hooks.ts`).
+ */
+export function wakeErrorMessage(
+  code: string,
+  extra?: { state?: string | null; availableMb?: number | null; requiredMb?: number | null; resetTime24h?: string | null; error?: string | null },
+): string {
+  switch (code) {
+    case 'session_running':
+      return 'این سشن همین حالا در حال اجراست؛ بیدارکردنش یک نسخه‌ی دوم می‌سازد. اگر پاسخ نمی‌دهد، اول ببندش.'
+    case 'not_wakeable':
+      return `وضعیت این سشن «${stateLabelFa(extra?.state ?? undefined)}» است و بیدارکردنی نیست.`
+    case 'missing_respawn_flags':
+      return 'پرچم‌های راه‌اندازی این سشن ثبت نشده‌اند؛ از ترمینال باید ادامه داده شود.'
+    case 'insufficient_memory': {
+      const available = extra?.availableMb != null ? toPersianDigits(extra.availableMb) : '—'
+      const required = extra?.requiredMb != null ? toPersianDigits(extra.requiredMb) : '—'
+      return `حافظه‌ی آزاد سرور کافی نیست (${available} مگابایت آزاد، ${required} مگابایت لازم). یکی از سشن‌های دیگر را ببندید و دوباره تلاش کنید.`
+    }
+    case 'station_quota_exhausted': {
+      const reset = extra?.resetTime24h
+      const clause = reset ? `تا ساعت ${toPersianDigits(reset)} دوباره باز می‌شود.` : 'تمام شده است.'
+      return `سهمیه‌ی این ایستگاه ${clause}`
+    }
+    case 'session_not_found':
+      return 'این سشن دیگر پیدا نشد؛ شاید فهرست تازه نشده.'
+    case 'wake_rate_limited':
+      return 'سقف بیدارکردن پر شد؛ کمی بعد دوباره تلاش کنید.'
+    default:
+      return extra?.error ?? 'خطای کنسول رخ داد.'
+  }
 }
