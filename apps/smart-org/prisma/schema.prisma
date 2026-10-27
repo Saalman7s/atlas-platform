@@ -1197,6 +1197,12 @@ model ChatConversation {
   /// session_id برای `claude --resume`، فقط برای مسیر ۱ معنا دارد؛ مسیرهای ۲ و ۳
   /// همیشه NULL می‌مانند.
   providerSessionId String?
+  /// کارت ۴۹ — وقتی گفتگو به یک سشن کنسول چسبیده باشد: ایستگاه و شناسه‌ی کوتاه ۸ رقمی.
+  /// هر دو با هم ست یا هر دو NULL — هیچ‌وقت یکی. `route`/`model` این گفتگو دست‌نخورده
+  /// می‌مانند؛ چسبیدن فقط مقصد پیام را عوض می‌کند، نه نوع مسیرش. وقتی ست باشد، ارسال
+  /// پیام اصلاً به درگاه (`lib/ai/hub-client.ts`) نمی‌رود — `console-bridge.ts`.
+  consoleStation    String?
+  consoleShortId    String?
   archivedAt        DateTime?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
@@ -1213,6 +1219,8 @@ model ChatConversation {
   // isPrivate/visibility یا جدول ACL جدا: یک مکانیسم دوم کنار Membership.role
   // یعنی این دو دیر یا زود از هم واگرا می‌شوند.
   @@index([workspaceId, ownerUserId, updatedAt])
+  // کارت ۴۹ — جست‌وجوی سریع «کدام گفتگو به این سشن چسبیده» (verify/detach/پل سرور).
+  @@index([consoleStation, consoleShortId])
 }
 
 /// پیام چت. محتوای مسیر ۱ شامل رویدادهای ابزار (events) هم می‌شود.
