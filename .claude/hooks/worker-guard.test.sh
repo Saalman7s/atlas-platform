@@ -68,7 +68,12 @@ expect_silent_post() {
 
 bash_fixture() {
   local cmd="$1"
-  jq -n --arg c "$cmd" '{hook_event_name:"PreToolUse",agent_type:"impl-build",tool_name:"Bash",tool_input:{command:$c}}'
+  bash_fixture_as impl-build "$cmd"
+}
+
+bash_fixture_as() {
+  local agent="$1" cmd="$2"
+  jq -n --arg a "$agent" --arg c "$cmd" '{hook_event_name:"PreToolUse",agent_type:$a,tool_name:"Bash",tool_input:{command:$c}}'
 }
 
 # ---- PreToolUse: deny ----
@@ -95,12 +100,24 @@ expect_allow "allow: curl to already-running service, non-auth URL" \
 expect_allow "allow: non impl-build/impl-feature agent_type is left alone" \
   '{"hook_event_name":"PreToolUse","agent_type":"impl-verify","tool_name":"mcp__playwright__browser_click","tool_input":{}}'
 
+# ---- impl-architect: exempt from the live-flow block entirely ----
+expect_allow "architect: dev server command not blocked" "$(bash_fixture_as impl-architect 'next dev')"
+expect_allow "architect: browser tool not blocked" \
+  '{"hook_event_name":"PreToolUse","agent_type":"impl-architect","tool_name":"mcp__playwright__browser_click","tool_input":{}}'
+expect_allow "architect: live otp curl not blocked" \
+  "$(bash_fixture_as impl-architect 'curl https://example.com/api/otp/verify')"
+
 # ---- PostToolUse: call counter ----
 COUNTDIR=$(mktemp -d)
 export ATLAS_WORKER_GUARD_DIR="$COUNTDIR"
 
 post_fixture() {
-  jq -n --arg id "$1" '{hook_event_name:"PostToolUse",agent_type:"impl-build",agent_id:$id,tool_name:"Bash"}'
+  post_fixture_as impl-build "$1"
+}
+
+post_fixture_as() {
+  local agent="$1" id="$2"
+  jq -n --arg a "$agent" --arg id "$id" '{hook_event_name:"PostToolUse",agent_type:$a,agent_id:$id,tool_name:"Bash"}'
 }
 
 echo 78 > "$COUNTDIR/counter-a.n"
@@ -114,6 +131,17 @@ expect_context "counter: 90th call emits context" "$(post_fixture counter-c)"
 
 echo 84 > "$COUNTDIR/counter-d.n"
 expect_silent_post "counter: 85th call is silent" "$(post_fixture counter-d)"
+
+# ---- impl-architect: threshold 90, not 80 ----
+echo 79 > "$COUNTDIR/arch-a.n"
+expect_silent_post "architect counter: 80th call is silent (not build's threshold)" \
+  "$(post_fixture_as impl-architect arch-a)"
+
+echo 88 > "$COUNTDIR/arch-b.n"
+expect_silent_post "architect counter: 89th call is silent" "$(post_fixture_as impl-architect arch-b)"
+
+echo 89 > "$COUNTDIR/arch-c.n"
+expect_context "architect counter: 90th call emits context" "$(post_fixture_as impl-architect arch-c)"
 
 rm -rf "$COUNTDIR"
 unset ATLAS_WORKER_GUARD_DIR
