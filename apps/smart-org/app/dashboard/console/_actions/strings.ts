@@ -58,9 +58,11 @@ export const consoleActionStrings = {
  * converted to Persian digits here, never twice, and never silently as a
  * raw Latin numeral on screen.
  *
- * `needs_confirmation` is NOT handled here — that one drives a checkbox,
- * not a sentence, and is caught as `ConsoleWakeNeedsConfirmationError`
- * before this function is ever called (`hooks.ts`).
+ * `needs_confirmation` IS handled here too (a sentence for anyone reading
+ * the raw API response, e.g. `curl`) even though the panel's own
+ * `hooks.ts` never reaches this branch for it — it intercepts that code
+ * first and throws `ConsoleWakeNeedsConfirmationError` so the dialog shows
+ * the checkbox instead of this sentence.
  */
 export function wakeErrorMessage(
   code: string,
@@ -69,6 +71,8 @@ export function wakeErrorMessage(
   switch (code) {
     case 'session_running':
       return 'این سشن همین حالا در حال اجراست؛ بیدارکردنش یک نسخه‌ی دوم می‌سازد. اگر پاسخ نمی‌دهد، اول ببندش.'
+    case 'needs_confirmation':
+      return 'این سشن پروسه‌ای ندارد و منتظر پاسخ بود؛ برای ادامه تیک «می‌دانم پروسه‌ای ندارد» را بزنید.'
     case 'not_wakeable':
       return `وضعیت این سشن «${stateLabelFa(extra?.state ?? undefined)}» است و بیدارکردنی نیست.`
     case 'missing_respawn_flags':
