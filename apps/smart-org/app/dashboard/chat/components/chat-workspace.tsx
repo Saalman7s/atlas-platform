@@ -24,6 +24,8 @@ import {
   CardContent,
   KeenIcon,
 } from '@atlas/ui'
+import { StepUpDialog } from '../../console/_security/step-up-dialog'
+import type { ConsoleVerbClass } from '../../console/_security/hooks'
 import { cn } from '@/lib/utils'
 // `lib/ai/sse.ts` (card ۹/۱۸'s path — read, never written by this card): the
 // gateway's frames carry no `event:` field, so discrimination is by the JSON's
@@ -41,7 +43,7 @@ import { SessionRail } from '@/components/session-rail/rail'
 // 🔴 session-detail.tsx را ویرایش نکن — مال کارت ۴۸ است.
 import { SessionDetail } from '../../console/components/session-detail'
 import type { ConsoleSessionRow } from '../../console/types'
-import { chatErrorMessage, chatStrings } from '../strings'
+import { chatErrorMessage, chatStrings, consoleBridgeErrorMessage } from '../strings'
 import {
   isChatApiError,
   type ChatMessageRow,
@@ -49,8 +51,17 @@ import {
   type ConversationSummary,
   type Station,
 } from '../types'
+import { AttachSessionDialog } from './attach-session-dialog'
 import { Composer } from './composer'
 import { MessageThread } from './message-thread'
+
+/** Mirror of `shouldWakeFirst` from `lib/ai/console-bridge.ts` — pure, no
+ * imports needed. Keeps the client bundle clean of server-only code. */
+function sessionNeedsWake(row: { state?: string; pid?: number }): boolean {
+  return !(row.state === 'working' || typeof row.pid === 'number')
+}
+
+type WakeStatus = 'waking' | 'woke' | null
 
 /** How often streamed deltas are flushed into React state (ms). */
 const DELTA_FLUSH_MS = 40
@@ -126,10 +137,27 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
   // sessions از ریل می‌آیند (onSessionsChange) — یک poll، نه دو تا.
   const [activeSessionKey, setActiveSessionKey] = useState<string | null>(null)
   const [consoleSessions, setConsoleSessions] = useState<ConsoleSessionRow[]>([])
+  // کارت ۵۰: آیا بخش کنسول در ریل رندر شده (یعنی کاربر OWNER با دستگاه pin‌شده).
+  // فقط true وقتی visibility==='visible' — false / undefined ⇒ دکمه‌ی «اتصال به سشن» نشان نداده شود.
+  const [consoleVisible, setConsoleVisible] = useState(false)
+  // کارت ۵۰: دیالوگ اتصال به سشن
+  const [attachDialogOpen, setAttachDialogOpen] = useState(false)
+  // کارت ۵۰: وضعیت بیدارکردن سشن حین ارسال
+  const [wakeStatus, setWakeStatus] = useState<WakeStatus>(null)
+  // کارت ۵۰: step-up state for console 403
+  const [stepUpVerbClass, setStepUpVerbClass] = useState<ConsoleVerbClass | null>(null)
+  // ref for text to retry after step-up (text ref, not state, so it's readable sync)
+  const stepUpPendingTextRef = useRef<string | null>(null)
+
   // کارت ۵۰: reference پایدار برای onSessionsChange تا useEffect در rail.tsx
   // هر رندر را loop نکند (inline arrow هر بار تازه می‌شود ⇒ حلقه‌ی بی‌نهایت).
   const handleSessionsChange = useCallback(
     (sessions: ConsoleSessionRow[]) => setConsoleSessions(sessions),
+    [],
+  )
+  // کارت ۵۰: signal visibility از ریل — stable reference.
+  const handleConsoleAvailabilityChange = useCallback(
+    (available: boolean) => setConsoleVisible(available),
     [],
   )
 
@@ -379,12 +407,13 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
     [],
   )
 
-  const send = useCallback(async () => {
-    const text = draft.trim()
+  // کارت ۵۰: send می‌تواند یک متن override بگیرد (retry پس از step-up).
+  const send = useCallback(async (overrideText?: string) => {
+    const text = (overrideText !== undefined ? overrideText : draft).trim()
     const isDraftChat = !activeId && pendingChoice !== undefined
     if (!text || (!activeId && !isDraftChat) || streamingId || creating || !viewerIsOwner) return
 
-    setDraft('')
+    if (!overrideText) setDraft('')
     setBanner(null)
     let conversationId = activeId
     let createdSummary: ConversationSummary | null = null
@@ -413,10 +442,23 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
       setActiveId(createdSummary.id)
     }
 
+    // کارت ۵۰: وضعیت بیدارکردن — فقط برای گفتگوی چسبیده به سشن کنسول
+    const attachedStation = activeConversation?.consoleStation ?? null
+    const attachedShort = activeConversation?.consoleShortId ?? null
+    if (attachedStation && attachedShort) {
+      const attachedSession = consoleSessions.find(
+        (s) => s.station === attachedStation && s.id === attachedShort,
+      )
+      if (!attachedSession || sessionNeedsWake(attachedSession)) {
+        setWakeStatus('waking')
+      }
+    }
+
     const controller = new AbortController()
     abortRef.current = controller
     let failureText: string | null = null
     let finished = false
+    let firstEventSeen = false
 
     try {
       const res = await fetch(`/api/chat/${conversationId}/messages`, {
@@ -430,12 +472,50 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
       // outcome (د)); a stream, once open, reports failure in-band instead.
       const contentType = res.headers.get('content-type') ?? ''
       if (!res.ok || !res.body || contentType.includes('application/json')) {
-        const payload = await res.json().catch(() => null)
-        failureText = isChatApiError(payload)
-          ? chatErrorMessage(payload.error, payload.message)
-          : chatErrorMessage(null)
+        const payload = (await res.json().catch(() => null)) as Record<string, unknown> | null
+        // کارت ۵۰ 🔴: 403 + requiresUnlock ⇒ step-up دیالوگ. متن را نگه می‌داریم
+        // تا بعد از unlock دوباره بفرستیم.
+        if (res.status === 403 && payload?.requiresUnlock === true) {
+          // رول‌بک پیام‌های خوش‌بینانه — step-up dialog باز می‌شود
+          setMessages((prev) => prev.filter((m) => m.id !== userMessage.id && m.id !== assistantMessage.id))
+          setDraft(text)
+          streamingIdRef.current = null
+          setStreamingId(null)
+          abortRef.current = null
+          setWakeStatus(null)
+          stepUpPendingTextRef.current = text
+          setStepUpVerbClass((payload.verbClass as ConsoleVerbClass) ?? 'write')
+          return // step-up will retry via handleStepUpUnlocked
+        }
+        // کارت ۵۰: کدهای خطای bridge کنسول (insufficient_memory با دو عدد، و غیره)
+        const code = typeof payload?.error === 'string' ? payload.error : null
+        const availableMb = typeof payload?.availableMb === 'number' ? payload.availableMb : null
+        const requiredMb = typeof payload?.requiredMb === 'number' ? payload.requiredMb : null
+        if (code) {
+          const consoleLine = consoleBridgeErrorMessage(code, { availableMb, requiredMb })
+          if (consoleLine) {
+            failureText = consoleLine
+          } else {
+            failureText = isChatApiError(payload)
+              ? chatErrorMessage(payload.error as string, (payload.message as string | null) ?? null)
+              : chatErrorMessage(null)
+          }
+        } else {
+          failureText = isChatApiError(payload)
+            ? chatErrorMessage(payload.error as string, (payload.message as string | null) ?? null)
+            : chatErrorMessage(null)
+        }
       } else {
         for await (const event of parseSseEvents(res.body, controller.signal)) {
+          // کارت ۵۰: اولین رویداد ⇒ سشن بیدار شده (یا از اول زنده بود)
+          if (!firstEventSeen) {
+            firstEventSeen = true
+            if (wakeStatus === 'waking') {
+              setWakeStatus('woke')
+              // نمایش «سشن بیدار شد» کوتاه — بعد از ۲ ثانیه پاک می‌شود
+              setTimeout(() => setWakeStatus(null), 2000)
+            }
+          }
           if (event.type === 'text_delta') {
             appendDelta(assistantMessage.id, event.text)
           } else if (event.type === 'tool_event') {
@@ -462,6 +542,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
             // own station label (never changes after creation — card ۱۸),
             // which this component already has; the gateway's `event.message`
             // carries only the reset time, if it found one.
+            // Card ۵۰: console bridge codes also arrive in-band.
             failureText = chatErrorMessage(event.code, event.message, {
               station: stationLabel(activeConversation?.model ?? null),
             })
@@ -482,6 +563,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
       streamingIdRef.current = null
       setStreamingId(null)
       abortRef.current = null
+      setWakeStatus(null)
     }
 
     if (failureText) {
@@ -504,6 +586,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
     activeConversation,
     activeId,
     appendDelta,
+    consoleSessions,
     createConversationRow,
     creating,
     draft,
@@ -515,7 +598,16 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
     stationLabel,
     streamingId,
     viewerIsOwner,
+    wakeStatus,
   ])
+
+  // کارت ۵۰: بعد از step-up، دوباره همان پیام را بفرست.
+  const handleStepUpUnlocked = useCallback(() => {
+    const text = stepUpPendingTextRef.current
+    stepUpPendingTextRef.current = null
+    setStepUpVerbClass(null)
+    if (text) void send(text)
+  }, [send])
 
   /* ───────────────────── new conversation ───────────────────── */
 
@@ -564,6 +656,17 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
   const selectedSession: ConsoleSessionRow | null = activeSessionKey
     ? (consoleSessions.find((r) => typeof r.id === 'string' && `${r.station}:${r.id}` === activeSessionKey) ?? null)
     : null
+
+  // کارت ۵۰: اطلاعات سشن چسبیده
+  const attachedStation = activeConversation?.consoleStation ?? null
+  const attachedShort = activeConversation?.consoleShortId ?? null
+  const attachedSessionRow = attachedStation && attachedShort
+    ? (consoleSessions.find((s) => s.station === attachedStation && s.id === attachedShort) ?? null)
+    : null
+  // دکمه فقط برای کسی که سشن می‌بیند (visibility=visible از ریل)
+  const showAttachButton = consoleVisible && !!activeId && !activeSessionKey && viewerIsOwner
+  // کلید سشن چسبیده برای نمایش indicator در ریل
+  const attachedSessionKey = attachedStation && attachedShort ? `${attachedStation}:${attachedShort}` : null
 
   return (
     <div className="space-y-5">
@@ -637,6 +740,9 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
               }}
               // کارت ۴۶: sessions از ریل (یک poll) به اینجا می‌رسند تا selectedSession derive شود.
               onSessionsChange={handleSessionsChange}
+              // کارت ۵۰: visibility signal و کلید سشن چسبیده
+              onConsoleAvailabilityChange={handleConsoleAvailabilityChange}
+              attachedSessionKey={attachedSessionKey}
             />
           </CardContent>
         </Card>
@@ -704,11 +810,44 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
                       )}
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    {headerStation && (
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {/* کارت ۵۰: نشان سشن چسبیده در هدر */}
+                    {attachedSessionRow && (
+                      <Badge variant="primary" appearance="light" size="sm" className="font-normal">
+                        <KeenIcon icon="technology-4" className="me-1 text-[0.6rem]" />
+                        {attachedSessionRow.name ?? attachedSessionRow.id ?? chatStrings.attachedBadge}
+                        {' · '}
+                        {attachedSessionRow.station}
+                      </Badge>
+                    )}
+                    {/* کارت ۵۰: «جداکردن» — فقط وقتی گفتگو چسبیده است */}
+                    {attachedStation && attachedShort && !streaming && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-muted-foreground hover:text-destructive"
+                        onClick={() => setAttachDialogOpen(true)}
+                        title={chatStrings.detachSession}
+                      >
+                        <KeenIcon icon="disconnect" className="me-1" />
+                        {chatStrings.detachSession}
+                      </Button>
+                    )}
+                    {headerStation && !attachedStation && (
                       <Badge variant="secondary" appearance="light" size="sm" className="font-normal">
                         {headerStation}
                       </Badge>
+                    )}
+                    {/* کارت ۵۰: «اتصال به سشن» — فقط برای OWNER ی که سشن می‌بیند */}
+                    {showAttachButton && !attachedStation && !streaming && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setAttachDialogOpen(true)}
+                      >
+                        <KeenIcon icon="technology-4" className="me-1" />
+                        {chatStrings.attachSession}
+                      </Button>
                     )}
                     {streaming && (
                       <Button variant="outline" size="sm" onClick={() => abortRef.current?.abort()}>
@@ -717,6 +856,23 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
                     )}
                   </div>
                 </div>
+
+                {/* کارت ۵۰: خط وضعیت بیدارکردن سشن */}
+                {wakeStatus && (
+                  <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+                    {wakeStatus === 'waking' ? (
+                      <>
+                        <span className="size-1.5 animate-pulse rounded-full bg-amber-500" />
+                        {chatStrings.wakingSession}
+                      </>
+                    ) : (
+                      <>
+                        <span className="size-1.5 rounded-full bg-emerald-500" />
+                        {chatStrings.sessionWoke}
+                      </>
+                    )}
+                  </div>
+                )}
 
                 {/* While another conversation's detail is in flight, the thread
                     shows its loading line rather than the previous one's bubbles. */}
@@ -743,6 +899,33 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
           </CardContent>
         </Card>
       </div>
+
+      {/* کارت ۵۰: دیالوگ اتصال / جداکردن سشن */}
+      {activeId && (
+        <AttachSessionDialog
+          open={attachDialogOpen}
+          onOpenChange={setAttachDialogOpen}
+          conversationId={activeId}
+          sessions={consoleSessions}
+          attachedStation={attachedStation}
+          attachedShort={attachedShort}
+          onAttached={() => void loadDetail(activeId)}
+          onDetached={() => void loadDetail(activeId)}
+        />
+      )}
+
+      {/* کارت ۵۰: step-up دیالوگ برای 403 requiresUnlock از کنسول bridge */}
+      <StepUpDialog
+        open={stepUpVerbClass !== null}
+        onOpenChange={(next) => {
+          if (!next) {
+            stepUpPendingTextRef.current = null
+            setStepUpVerbClass(null)
+          }
+        }}
+        verbClass={stepUpVerbClass ?? 'write'}
+        onUnlocked={handleStepUpUnlocked}
+      />
     </div>
   )
 }

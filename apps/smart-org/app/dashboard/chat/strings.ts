@@ -65,6 +65,24 @@ export const chatStrings = {
   // below the assistant reply, shows the station that actually answered.
   stationLabel: 'ایستگاه',
 
+  // Card ۵۰ — console bridge UI
+  attachSession: 'اتصال به سشن',
+  detachSession: 'جداکردن',
+  consoleNoGatewayCharge: 'پاسخ از سشن کنسول — مصرف درگاه ندارد',
+  wakingSession: 'در حال بیدارکردن سشن…',
+  sessionWoke: 'سشن بیدار شد',
+  attachDialogTitle: 'انتخاب سشن کنسول',
+  attachDialogDescription: 'سشنی انتخاب کنید که این گفتگو به آن متصل شود. پیام‌های بعدی مستقیم به آن سشن می‌روند.',
+  attachDialogSearch: 'جستجوی سشن…',
+  attachDialogNoSessions: 'سشنی در دسترس نیست.',
+  attachDialogAttach: 'اتصال',
+  attachDialogDetaching: 'در حال جداکردن…',
+  attachDialogAttaching: 'در حال اتصال…',
+  attachDialogClose: 'بستن',
+  attachedBadge: 'سشن',
+  detachFailed: 'جداکردن سشن با مشکل مواجه شد. دوباره تلاش کنید.',
+  attachFailed: 'اتصال به سشن با مشکل مواجه شد. دوباره تلاش کنید.',
+
   // Card ۲۰ — voice input
   voiceMicTitle: 'ضبط صدا',
   /** Shown as a toast when the transcript text is empty. */
@@ -106,6 +124,36 @@ const errorMessages: Record<ChatApiErrorCode, string> = {
   // label to interpolate (see `chatErrorMessage`'s dedicated branch below,
   // which is what actually fires for this code on every real call site).
   station_quota_exhausted: 'سهمیه‌ی این ایستگاه تمام شده است. ایستگاه دیگری را امتحان کنید.',
+}
+
+/**
+ * Card ۵۰: console-session-specific error codes that arrive from the
+ * `handleConsoleBridgeSend` path. Never in `ChatApiErrorCode` (that union is
+ * gateway-only); handled here as unknown-code fallthrough + a dedicated branch.
+ *
+ * `console_rate_limited` — POST /message hit the session-console rate limit.
+ * `insufficient_memory` — wake was rejected; `availableMb`/`requiredMb` come
+ *   via `context` (see `chatErrorMessage`'s `consoleBridge` context extension).
+ * `session_running` — session is already processing; retry later.
+ * `missing_respawn_flags` — session needs manual restart from the console page.
+ * `wake_failed` / `console_message_failed` — generic fallbacks.
+ */
+export function consoleBridgeErrorMessage(
+  code: string,
+  context?: { availableMb?: number | null; requiredMb?: number | null },
+): string | null {
+  if (code === 'console_rate_limited')
+    return 'محدودیت نرخ ارسال کنسول: کمی صبر کنید و دوباره بفرستید.'
+  if (code === 'insufficient_memory') {
+    const avail = context?.availableMb != null ? toPersianDigits(String(context.availableMb)) : '؟'
+    const req = context?.requiredMb != null ? toPersianDigits(String(context.requiredMb)) : '؟'
+    return `حافظه‌ی کافی برای بیدارکردن سشن نیست (موجود: ${avail} مگابایت، لازم: ${req} مگابایت).`
+  }
+  if (code === 'session_running')
+    return 'سشن در حال اجرا است؛ صبر کنید تا تمام شود و دوباره بفرستید.'
+  if (code === 'missing_respawn_flags')
+    return 'سشن برای بیدار شدن نیاز به راه‌اندازی مجدد دارد؛ آن را از صفحه‌ی کنسول راه‌اندازی کنید.'
+  return null
 }
 
 /**
@@ -160,8 +208,13 @@ function formatStationFreeAt(value?: string | null): string | null {
 export function chatErrorMessage(
   code: string | null | undefined,
   fallback?: string | null,
-  context?: { station?: string | null },
+  context?: { station?: string | null; availableMb?: number | null; requiredMb?: number | null },
 ): string {
+  // Card ۵۰: console-bridge codes take precedence over the generic table.
+  if (code) {
+    const consoleLine = consoleBridgeErrorMessage(code, context)
+    if (consoleLine) return consoleLine
+  }
   if (code === 'station_quota_exhausted' && context?.station) {
     const resetTime = parseResetTime24h(fallback)
     const resetClause = resetTime

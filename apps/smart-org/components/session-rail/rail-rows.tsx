@@ -66,9 +66,11 @@ export interface SessionRowProps {
   row: ConsoleSessionRow
   active: boolean
   onSelect: () => void
+  /** کارت ۵۰ (افزایشی): این سشن به گفتگوی فعال چسبیده است — نشان «متصل» نشان داده شود. */
+  isAttached?: boolean
 }
 
-export function SessionRow({ row, active, onSelect }: SessionRowProps) {
+export function SessionRow({ row, active, onSelect, isAttached = false }: SessionRowProps) {
   const cls = classifySession(row)
   const isQuestion = cls === 'question'
   const isDisconnected = cls === 'disconnected'
@@ -86,9 +88,17 @@ export function SessionRow({ row, active, onSelect }: SessionRowProps) {
     >
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-sm font-medium text-foreground">{row.name ?? row.sessionId}</span>
-        <Badge variant={SESSION_CLASS_BADGE[cls]} appearance="light" size="sm" className="shrink-0">
-          {stateLabelFa(row.state)}
-        </Badge>
+        <div className="flex shrink-0 items-center gap-1">
+          {/* کارت ۵۰ (افزایشی): نشان «متصل به گفتگو» */}
+          {isAttached && (
+            <Badge variant="primary" appearance="light" size="sm" className="font-normal">
+              متصل
+            </Badge>
+          )}
+          <Badge variant={SESSION_CLASS_BADGE[cls]} appearance="light" size="sm" className="shrink-0">
+            {stateLabelFa(row.state)}
+          </Badge>
+        </div>
       </div>
       <div className="mt-1 flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
         <KeenIcon icon="technology-4" className="text-[0.8125rem]" />

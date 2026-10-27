@@ -19,6 +19,7 @@ import { toJalaliDateTime } from '@atlas/persian-date'
 import { cn } from '@/lib/utils'
 import { Markdown } from '../markdown'
 import { chatStrings, chatErrorMessage, toPersianDigits } from '../strings'
+import { stateLabelFa } from '@/app/dashboard/console/strings'
 import { parseMessageEvents, type ChatMessageRow } from '../types'
 
 /** `۱۴۰۵/۰۷/۲۲ — ۱۴:۰۳` → `۱۴:۰۳`; never `toLocaleTimeString` directly. */
@@ -29,6 +30,23 @@ function jalaliTime(value: string): string {
 
 function ToolLine({ name, data }: { name: string; data?: unknown }) {
   const [open, setOpen] = useState(false)
+
+  // Card ۵۰: `session_state` tool events from the console bridge are shown as
+  // a compact single line (state label + detail), never with the full JSON
+  // expand toggle — they carry no actionable detail, only status text.
+  if (name === 'session_state') {
+    const d = data as { state?: string; detail?: string } | null | undefined
+    const label = stateLabelFa(d?.state)
+    const detail = d?.detail ?? ''
+    return (
+      <div className="my-0.5 flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
+        <KeenIcon icon="pulse" className="text-[0.6rem]" />
+        <span>{label}</span>
+        {detail && <span className="opacity-70">— {detail}</span>}
+      </div>
+    )
+  }
+
   const detail = data === undefined ? null : typeof data === 'string' ? data : JSON.stringify(data, null, 2)
   return (
     <div className="my-1 rounded-md border border-dashed border-border bg-muted/40 px-2.5 py-1.5">
@@ -65,7 +83,7 @@ export interface MessageBubbleProps {
 
 export function MessageBubble({ message, isStreaming = false }: MessageBubbleProps) {
   const isUser = message.role === 'USER'
-  const { toolEvents, error, station } = parseMessageEvents(message.events)
+  const { toolEvents, error, station, console: consoleOrigin } = parseMessageEvents(message.events)
   // A row left STREAMING with nobody streaming it (page reloaded mid-answer,
   // gateway crashed) is a visibly unfinished message — never an empty bubble.
   const stale = message.status === 'STREAMING' && !isStreaming
@@ -135,22 +153,35 @@ export function MessageBubble({ message, isStreaming = false }: MessageBubblePro
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 px-1">
-          <span className="text-[0.6875rem] text-muted-foreground">{jalaliTime(message.createdAt)}</span>
-          {/* TODO (Metronic): the `read`/`CheckCheck` double-tick — a second
-              human reader does not exist in this chat. */}
-          {!isUser && message.outputTokens > 0 && (
-            <Badge variant="secondary" appearance="light" size="sm" className="font-normal">
-              {toPersianDigits(message.outputTokens)} {chatStrings.tokens}
-            </Badge>
-          )}
-          {/* Card 42 (row 3) — station that actually answered, from
-              `events.station` (written by messages/route.ts after failover).
-              Absent on older rows and on non-pool routes — gracefully omitted. */}
-          {!isUser && station && (
-            <Badge variant="secondary" appearance="light" size="sm" className="font-normal text-muted-foreground">
-              {chatStrings.stationLabel}: {station}
-            </Badge>
+        <div className="flex flex-col gap-0.5 px-1">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[0.6875rem] text-muted-foreground">{jalaliTime(message.createdAt)}</span>
+            {/* TODO (Metronic): the `read`/`CheckCheck` double-tick — a second
+                human reader does not exist in this chat. */}
+            {/* Card ۵۰: console-origin messages never produce a UsageRecord —
+                showing "۰ توکن" looks like a bug. Replace with a one-line note. */}
+            {!isUser && !consoleOrigin && message.outputTokens > 0 && (
+              <Badge variant="secondary" appearance="light" size="sm" className="font-normal">
+                {toPersianDigits(message.outputTokens)} {chatStrings.tokens}
+              </Badge>
+            )}
+            {/* Card 42 (row 3) — station that actually answered, from
+                `events.station`. Absent on older rows and non-pool routes. */}
+            {!isUser && station && !consoleOrigin && (
+              <Badge variant="secondary" appearance="light" size="sm" className="font-normal text-muted-foreground">
+                {chatStrings.stationLabel}: {station}
+              </Badge>
+            )}
+          </div>
+          {/* Card ۵۰: console source line — replaces the gateway-charge counter. */}
+          {!isUser && consoleOrigin && (
+            <p dir="auto" className="text-[0.6875rem] text-muted-foreground">
+              {chatStrings.consoleNoGatewayCharge}
+              {' · '}
+              <span dir="ltr" className="font-mono">
+                {consoleOrigin.station}/{consoleOrigin.short}
+              </span>
+            </p>
           )}
         </div>
       </div>
