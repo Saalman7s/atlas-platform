@@ -70,6 +70,18 @@ export interface SessionRailProps {
    * optional — ریل بدون آن هم کار می‌کند (صفحه‌ی کنسول قدیمی).
    */
   onSessionsChange?: (sessions: ConsoleSessionRow[], stationErrors: ConsoleSessionRow[]) => void
+  /**
+   * کارت ۵۰ (افزایشی): وقتی visibility ی کنسول عوض می‌شود والد را خبر کن.
+   * `true` فقط با پاسخ ۲۰۰ و `success:true` — همان شرط `sessionsVisible` خودِ ریل.
+   * optional — ریل بدون آن کار می‌کند.
+   */
+  onConsoleAvailabilityChange?: (available: boolean) => void
+  /**
+   * کارت ۵۰ (افزایشی): کلید `<station>:<short>` سشنی که به گفتگوی فعال چسبیده.
+   * در ردیف آن سشن یک نشان «متصل» نشان داده می‌شود.
+   * optional — ریل بدون آن کار می‌کند.
+   */
+  attachedSessionKey?: string | null
 }
 
 function SectionHeading({ title, count }: { title: string; count: number }) {
@@ -111,6 +123,8 @@ export function SessionRail({
   selectedSessionKey = null,
   onSelectSession,
   onSessionsChange,
+  onConsoleAvailabilityChange,
+  attachedSessionKey = null,
 }: SessionRailProps) {
   // حالتِ فیلتر در `localStorage` با کلیدِ `smart-org-rail-filter` می‌ماند؛
   // خواندن/نوشتنش در `./rail-filter-store.ts` است (توضیحِ «چرا
@@ -150,6 +164,11 @@ export function SessionRail({
     onSessionsChange?.(sessions, stationErrors)
   }, [sessions, stationErrors, onSessionsChange])
 
+  // کارت ۵۰ (افزایشی): visibility ی کنسول را به والد بده.
+  useEffect(() => {
+    onConsoleAvailabilityChange?.(sessionsVisible)
+  }, [sessionsVisible, onConsoleAvailabilityChange])
+
   const conversationGroups = useMemo(() => buildRailGroups(conversationItems, filter), [conversationItems, filter])
   const sessionGroups = useMemo(() => buildRailGroups(sessionItems, filter), [sessionItems, filter])
   const conversationCount = useMemo(() => countRailItems(conversationItems, filter), [conversationItems, filter])
@@ -183,6 +202,7 @@ export function SessionRail({
                 row={row}
                 active={selectedSessionKey === key}
                 onSelect={() => onSelectSession(row)}
+                isAttached={attachedSessionKey !== null && attachedSessionKey === key}
               />
             )
           })}

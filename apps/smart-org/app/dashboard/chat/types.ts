@@ -16,6 +16,10 @@ export interface ConversationSummary {
   archivedAt: string | null
   createdAt: string
   updatedAt: string
+  /** Card ۵۰ — present only on the detail response (`GET /api/chat/[id]`),
+   * which returns the full Prisma row; the list endpoint omits these columns. */
+  consoleStation?: string | null
+  consoleShortId?: string | null
 }
 
 export interface ChatMessageRow {
@@ -64,16 +68,22 @@ export function isChatApiError(value: unknown): value is ChatApiError {
  * Card 42 (row 3): `station` is the real station that answered (after any
  * pool failover), written by `messages/route.ts`'s `persistAssistantMessage`.
  * Missing on older rows and on non-pool calls — always treated as optional.
+ *
+ * Card ۵۰: `console` is present when `persistConsoleBridgeMessage` wrote this
+ * row — it carries the originating session info so `message-bubble.tsx` can
+ * show "از سشن … روی ایستگاه …" and suppress the gateway-charge counter.
  */
 export interface ParsedMessageEvents {
   toolEvents: { name: string; data?: unknown }[]
   error: { message?: string | null; code?: string | null } | null
   /** The station that actually answered this assistant reply, if available. */
   station: string | null
+  /** Present when the reply came from a console session, not the AI gateway. */
+  console: { station: string; short: string; wokenFirst: boolean } | null
 }
 
 export function parseMessageEvents(events: unknown): ParsedMessageEvents {
-  const empty: ParsedMessageEvents = { toolEvents: [], error: null, station: null }
+  const empty: ParsedMessageEvents = { toolEvents: [], error: null, station: null, console: null }
   if (typeof events !== 'object' || events === null) return empty
   const raw = events as Record<string, unknown>
   const toolEvents = Array.isArray(raw.toolEvents)
@@ -95,5 +105,16 @@ export function parseMessageEvents(events: unknown): ParsedMessageEvents {
         }
       : null
   const station = typeof raw.station === 'string' && raw.station.length > 0 ? raw.station : null
-  return { toolEvents, error, station }
+  // Card ۵۰: `events.console` block written by `persistConsoleBridgeMessage`.
+  const rawConsole =
+    typeof raw.console === 'object' && raw.console !== null ? (raw.console as Record<string, unknown>) : null
+  const console_ =
+    rawConsole && typeof rawConsole.station === 'string' && typeof rawConsole.short === 'string'
+      ? {
+          station: rawConsole.station,
+          short: rawConsole.short,
+          wokenFirst: rawConsole.wokenFirst === true,
+        }
+      : null
+  return { toolEvents, error, station, console: console_ }
 }
