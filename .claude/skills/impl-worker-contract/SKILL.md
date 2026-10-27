@@ -9,8 +9,9 @@ A **card** is one file, `docs/<app>/tasks/<phase>/cards/<NN>.md`, written by a
 manager session. You were pointed at it, not given its body. Read it, do it, report
 back.
 
-**Read your own card file, not the whole pack.** `PACK.md` next to it holds only the
-shared header and the ownership table — read that too, it is short. Do not read the
+**Read your own card file, not the whole pack.** For the shared header and your own ownership row run
+`python3 scripts/ops/pack.py <PACK.md> row <N>` (≤3KB) instead of opening `PACK.md` — it was assumed short and
+measured 105KB in SMO, read 345 times (EXC-M3, 1405-08-05). Do not read the
 other cards' files; they belong to sessions running right now, and reading a whole
 phase to execute one card measured 3-9x the tokens of reading just yours.
 
@@ -145,8 +146,15 @@ every turn re-sends your whole context**. Four rules, non-negotiable:
 3. **At most 2 screenshots per card, always `scale: 0.5`**, and only for claims that are
    genuinely visual (layout, RTL, theme, overflow). Prove "the data saved" with `psql`
    or `curl`, which proves it better than a picture does.
-4. **You run a smoke test, not the full flow** — page loads, no console errors. Proving
-   the whole user journey is `impl-verify`'s card, not yours.
+4. **You run no live flow at all** — no `next dev`/`next start`, no OTP or login, no port, no browser (since
+   1405-08-05, EXC-M3; the `worker-guard` hook enforces it for impl-build and impl-feature). Prove with the
+   rungs that need no running app: vitest, psql, tsc, eslint, prisma. Write `Acceptance test: live part
+   deferred to impl-verify (wave check)` — that is done, not blocked. The user journey, and the page-loads
+   smoke that used to be yours, is `impl-tester`'s, once per wave on the app's one shared dev environment,
+   with `scripts/ops/flow-check.mjs`.
+   Before 1405-08-05 the worker ran that smoke test; in SMO the loop (33× `next dev`, 28× curl, 23× sleep in one
+   run) was most of the worker's cost. Rules 1-3 now apply to agents that still drive a browser
+   (impl-metronic, impl-tester, impl-verify).
 
 Full method, the cost evidence, and the proof ladder (vitest → psql → curl → read_page →
 browser_batch → screenshot): `docs/core/ops/BROWSER_TESTING.md`. If your card's browser
@@ -164,7 +172,7 @@ Deviations & improvements: <what you did differently than the card said, and why
 Needed outside my paths: <what, and who you told>
 ```
 
-Keep it to that. The manager is on an expensive model and reads every word.
+Keep it to that — **≤15 lines in total**. The manager is on an expensive model and reads every word.
 
 ## 8. Commit at 70% of your budget
 
@@ -172,6 +180,11 @@ At 70% of your turn budget, commit whatever is working, then continue. Do not sa
 committing for the end — you may not reach it, and the manager will not rescue your
 work if it is left uncommitted. Committing is your responsibility, not something the
 manager handles afterward.
+
+**And stop at 80 tool calls.** At 80 calls (the `worker-guard` hook counts and tells you) commit what compiles
+and report `done with deviation`, listing what is left; the remainder becomes a new card. Do not ask to be
+continued — the manager will not continue you with SendMessage. In SMO 12 of 35 build runs went past 110
+requests that way and 64% of build units were spent above 150k context (EXC-M3, 1405-08-05).
 
 ## 9. Repo conventions
 
