@@ -274,6 +274,12 @@ describe('resolveSupplierFreebie (فاز ۱۹ کارت ۱۰)', () => {
     expect(move.type).toBe('ADJUSTMENT')
     expect(move.purchaseInvoiceId).toBe(invoiceId)
     expect(move.inventoryDiscrepancyId).toBe(discrepancy.id)
+
+    // کارت 22c تصمیم ۱: discrepancy.source اینجا STOCK_COUNT است (بالای فایل) — یک
+    // حرکت خنثی‌کننده هم باید نوشته شده باشد، Σqty دو حرکتِ همین مغایرت صفر.
+    const linkedMoves = await db.stockMove.findMany({ where: { organizationId, productId, inventoryDiscrepancyId: discrepancy.id } })
+    expect(linkedMoves).toHaveLength(2)
+    expect(linkedMoves.reduce((sum, m) => sum + m.qty, 0)).toBe(0)
   })
 
   it('با حمل: حرکت انبار اشانتیون landedUnitCost تازهٔ بعد از بازسرشکن را حمل می‌کند (۱۰۰)، نه صفر هاردکد', async () => {
@@ -320,7 +326,10 @@ describe('resolveSupplierFreebie (فاز ۱۹ کارت ۱۰)', () => {
     expect(20_000 / 25).toBe(800)
 
     const product = await db.product.findUniqueOrThrow({ where: { id: productId } })
-    expect(product.stockQty).toBe(25)
+    // کارت 22c تصمیم ۱: STOCK_COUNT — شمارش از قبل موجودی را به ۲۰ رساند؛ حل مغایرت
+    // آن را دست‌نمی‌زند (نه ۲۵) — حرکت خنثی‌کننده Σqty را صفر نگه می‌دارد، میانگین
+    // (بالا، ۸۰۰) هنوز بهای رسید را می‌بیند چون خنثی‌کننده خروج است، نه ورود باقیمت.
+    expect(product.stockQty).toBe(20)
     // سند کارت: Product.purchasePrice/currentUnitCost دست‌نخورده می‌مانند.
     expect(product.purchasePrice).toBe(1_000)
     expect(product.currentUnitCost).toBe(1_000)
@@ -356,6 +365,26 @@ describe('resolveSupplierFreebie (فاز ۱۹ کارت ۱۰)', () => {
     // دستی: (۲۰×۱۰۰۰ + ۵×۱۰۰) ÷ (۲۰+۵) = (۲۰٬۰۰۰+۵۰۰) ÷ ۲۵ = ۲۰٬۵۰۰ ÷ ۲۵ = ۸۲۰
     expect(afterAvg).toBe(820)
     expect((20_000 + 500) / 25).toBe(820)
+  })
+
+  it('PRODUCTION_SHORTAGE (کارت 22c تصمیم ۲): بدون حرکت خنثی‌کننده — همان یک حرکت +qty بالا می‌برد', async () => {
+    const psDiscrepancy: ResolutionContext<SupplierFreebiePayload>['discrepancy'] = {
+      ...discrepancy,
+      source: 'PRODUCTION_SHORTAGE',
+      productionInputId: `fake-pi-c10-${Date.now()}`,
+    }
+
+    const result = await db.$transaction((tx) =>
+      resolveSupplierFreebie(tx, { ...ctx({ purchaseInvoiceId: invoiceId }), discrepancy: psDiscrepancy }),
+    )
+
+    const moves = await db.stockMove.findMany({ where: { organizationId, productId, inventoryDiscrepancyId: psDiscrepancy.id } })
+    expect(moves).toHaveLength(1) // بدون خنثی‌کننده
+    expect(moves[0]!.id).toBe(result.stockMoveId)
+    expect(moves[0]!.qty).toBe(5)
+
+    const product = await db.product.findUniqueOrThrow({ where: { id: productId } })
+    expect(product.stockQty).toBe(25) // ۲۰ (fixture) + ۵ (بالابرنده)
   })
 
   it('فاکتور ناموجود را رد می‌کند', async () => {

@@ -88,8 +88,8 @@ describe('resolveWastage (فاز ۱۹ کارت ۰۸)', () => {
     await db.$disconnect()
   })
 
-  it('کسری (qty مثبت): حرکت ADJUSTMENT منفی به بهای میانگین موزون، و سند هزینه = qty×بها، kind=PERIOD_COST', async () => {
-    const productId = await makeProduct(0)
+  it('STOCK_COUNT (کارت 22c تصمیم ۱): هیچ حرکت انباری نوشته نمی‌شود، فقط سند هزینه = qty×بها، kind=PERIOD_COST', async () => {
+    const productId = await makeProduct(16) // شمارش از قبل موجودی را به رقم واقعی رساند
 
     // دو ورودی باقیمت قبلی — میانگین موزون دستی‌حساب‌شده (همان فرمول valuation.test.ts):
     // (10×10,000 + 10×12,000) ÷ 20 = 11,000
@@ -106,18 +106,13 @@ describe('resolveWastage (فاز ۱۹ کارت ۰۸)', () => {
     const result = await db.$transaction((tx) => resolveWastage(tx, ctx(discrepancy, now)))
 
     expect(result.expenseDocId).toBeTruthy()
-    expect(result.stockMoveId).toBeTruthy()
-
-    const move = await db.stockMove.findUniqueOrThrow({ where: { id: result.stockMoveId! } })
-    expect(move.type).toBe('ADJUSTMENT')
-    expect(move.qty).toBe(-4) // علامت معکوسِ discrepancy.qty (ق۲: مثبت=کسری)
-    expect(move.unitCost).toBe(11_000)
+    expect(result.stockMoveId).toBeNull() // کارت 22c تصمیم ۱: شمارش از قبل موجودی را درست کرده بود
 
     const doc = await db.expenseDoc.findUniqueOrThrow({
       where: { id: result.expenseDocId! },
       include: { expenseCategory: { select: { name: true, stage: true, kind: true, isSystem: true } } },
     })
-    expect(doc.amount).toBe(44_000) // |4| × 11,000
+    expect(doc.amount).toBe(44_000) // |4| × 11,000 — بها همچنان از میانگین موزون
     expect(doc.occurredAt.getTime()).toBe(now.getTime()) // ق۳: همان «الان» واحد
     expect(doc.note).toContain(discrepancy.id)
     expect(doc.title).toContain('ضایعات')
@@ -125,6 +120,49 @@ describe('resolveWastage (فاز ۱۹ کارت ۰۸)', () => {
     expect(doc.expenseCategory.stage).toBe('OVERHEAD')
     expect(doc.expenseCategory.kind).toBe('PERIOD_COST') // 🔴 هرگز PRODUCT_COST
     expect(doc.expenseCategory.isSystem).toBe(true)
+
+    // موجودی دست‌نخورده ماند — فقط دو حرکت PURCHASE fixture، هیچ ADJUSTMENT تازه‌ای.
+    const product = await db.product.findUniqueOrThrow({ where: { id: productId } })
+    expect(product.stockQty).toBe(16 + 10 + 10)
+  })
+
+  it('PRODUCTION_SHORTAGE (کارت 22c تصمیم ۲): حرکت ADJUSTMENT مثبت = +qty (بالابرنده، نه پایین‌برنده)، لینک به مغایرت', async () => {
+    const productId = await makeProduct(-4) // کسری تولید از قبل موجودی را منفی کرده
+
+    await db.$transaction((tx) => applyStockMove(tx, { organizationId, productId, type: 'PURCHASE', qty: 10, unitCost: 10_000, createdById: userId }))
+    await db.$transaction((tx) => applyStockMove(tx, { organizationId, productId, type: 'PURCHASE', qty: 10, unitCost: 12_000, createdById: userId }))
+
+    const now = new Date()
+    const discrepancy = await db.inventoryDiscrepancy.create({
+      data: {
+        organizationId,
+        productId,
+        source: 'PRODUCTION_SHORTAGE',
+        qty: 4,
+        systemQtyAtDiscovery: -4,
+        status: 'OPEN',
+        createdById: userId,
+        productionInputId: `fake-pi-c08-${Date.now()}`,
+      },
+      select: { id: true, organizationId: true, productId: true, qty: true, source: true, systemQtyAtDiscovery: true, productionInputId: true },
+    })
+
+    const result = await db.$transaction((tx) => resolveWastage(tx, ctx(discrepancy, now)))
+
+    expect(result.expenseDocId).toBeTruthy()
+    expect(result.stockMoveId).toBeTruthy()
+
+    const move = await db.stockMove.findUniqueOrThrow({ where: { id: result.stockMoveId! } })
+    expect(move.type).toBe('ADJUSTMENT')
+    expect(move.qty).toBe(4) // کارت 22c تصمیم ۲: +discrepancy.qty، نه -discrepancy.qty
+    expect(move.unitCost).toBe(11_000)
+    expect(move.inventoryDiscrepancyId).toBe(discrepancy.id)
+
+    const doc = await db.expenseDoc.findUniqueOrThrow({ where: { id: result.expenseDocId! } })
+    expect(doc.amount).toBe(44_000) // |4| × 11,000 — همان فرمول هزینه، صرف‌نظر از source
+
+    const product = await db.product.findUniqueOrThrow({ where: { id: productId } })
+    expect(product.stockQty).toBe(-4 + 10 + 10 + 4)
   })
 
   it('بدون هیچ ورودی باقیمتی — WastageUnitCostUnknownError، نه صفر و نه حدس (ق۱۰)', async () => {

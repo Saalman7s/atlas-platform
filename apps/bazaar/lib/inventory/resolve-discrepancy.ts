@@ -64,6 +64,7 @@
 // ۱۱w («keep the guard for every other kind»).
 import type { $Enums, Prisma } from '@prisma/bazaar-client'
 import { assertPeriodOpen } from '@/lib/periods/closed-period-guard'
+import { allowedResolutionKinds, DiscrepancyResolutionKindNotAllowedError } from './allowed-resolution-kinds'
 import { resolveWastage } from './resolve-wastage'
 import { resolveRecipeFix } from './resolve-recipe-fix'
 import { resolveSupplierFreebie } from './resolve-supplier-freebie'
@@ -278,6 +279,15 @@ export async function resolveDiscrepancy(tx: Tx, input: ResolveDiscrepancyInput)
     },
   })
   if (!discrepancy) throw new DiscrepancyNotFoundError(input.discrepancyId)
+
+  // 🔴 کارت 22c (۰۴ ۱۴۰۵/۰۸/۰۴، تصمیم ۳): دروازهٔ نوع/جهت — پیش از قفل خوش‌بینانه،
+  // چون رد این‌جا باید صفر نوشتن باشد (status هنوز OPEN می‌ماند، حتی برای بازندهٔ
+  // رقابتی که این کد را نمی‌گیرد). allowed-resolution-kinds.ts همین فایل را هم کارت
+  // 22d (دیالوگ) صدا می‌زند؛ یک فهرست، نه دو — کلاینتی که دیالوگ را دور بزند یا
+  // مستقیم API را صدا بزند هم همین‌جا رد می‌شود.
+  if (!allowedResolutionKinds({ source: discrepancy.source, qty: discrepancy.qty }).includes(input.kind)) {
+    throw new DiscrepancyResolutionKindNotAllowedError(input.kind, discrepancy.source, discrepancy.qty)
+  }
 
   // قفل خوش‌بینانه — الگوی confirm/route.ts:71-77. فقط یکی از دو درخواست هم‌زمان
   // claimed.count === 1 می‌گیرد؛ آن یکی به بعد می‌رود، بازنده همین‌جا متوقف می‌شود و

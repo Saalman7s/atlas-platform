@@ -8,12 +8,26 @@
 //      انبار + هزینهٔ دوره»).
 //
 // 🔴 ق۲ (schema.prisma:2440-2442): `discrepancy.qty` علامت‌دار است — مثبت یعنی کسری
-// (چیزی کم است، سیستم بیشتر از واقعیت نشان می‌داد)، منفی یعنی اضافه. حرکت اصلاحی باید
-// دقیقاً علامتِ معکوس را بگیرد تا موجودی را به رقم واقعی برساند:
-// `adjustmentQty = -discrepancy.qty` — همان قراردادی که خودِ کارت ۰۷ در تست دوبلِ خودش
-// (`resolve-discrepancy.test.ts`، `fakeWastageHandler`) به‌کار برده: `qty: -ctx.discrepancy.qty`.
-// این فایل هیچ فرضی دربارهٔ اینکه کدام علامت برای «ضایعات» معنی مالی دارد نمی‌کند —
-// انتخاب نوع نتیجه کار کاربری است که دفتر مغایرت را بررسی می‌کند، نه این فایل.
+// (چیزی کم است، سیستم بیشتر از واقعیت نشان می‌داد)، منفی یعنی اضافه.
+//
+// 🔴 کارت 22c (۰۴ ۱۴۰۵/۰۸/۰۴، BZR-M26 — تصمیم‌های ۱ و ۲ — تصحیح کارت ۰۸): این فایل تا
+// پیش از این کارت برای هر دو source یکسان `adjustmentQty = -discrepancy.qty` می‌نوشت.
+// کارت ۲۲ (`verify-results/card22.md`) دو باگ متفاوت پیدا کرد که هر دو از همین یک خط
+// می‌آمدند:
+//   ۱) STOCK_COUNT: خودِ شمارش (`app/api/inventory/count/route.ts`، کارت ۰۶) از قبل یک
+//      ADJUSTMENT نوشته که موجودی را به رقم شمارش‌شده رسانده — این فایل روی همان ردیف
+//      یک ADJUSTMENT *دوم* می‌نوشت، یعنی موجودی دوبار جابه‌جا می‌شد (دوغ ۷۵→۹۵ به‌جای
+//      ماندن روی ۷۵). تصمیم ۱: «حل مغایرت هرگز مقدار موجودی را عوض نمی‌کند» — برای
+//      ضایعات یعنی **هیچ حرکت انباری نوشته نمی‌شود**، فقط سند هزینه؛ بهای میانگین هم
+//      عددی تازه حمل نمی‌کند (ضایعات قیمت تازه‌ای به سیستم نمی‌آورد، فقط هزینه‌اش را
+//      می‌شناسد) پس چیزی برای واردکردن به دفتر ارزش‌گذاری نیست.
+//   ۲) PRODUCTION_SHORTAGE: کسری تولید از قبل با یک PRODUCTION_OUT در موجودی نشسته
+//      (موجودی را منفی کرده)؛ `-discrepancy.qty` روی آن یک کسری *دوم* می‌نوشت (-۴۰ به
+//      -۸۰، به‌جای برگشت به ۰). تصمیم ۲: «موجودی نباید منفی‌تر شود» — ضایعات برای این
+//      source موجودی را با **`+discrepancy.qty`** بالا می‌برد (دقیقاً همان مقدار کسری،
+//      برگشت به رقمی که اگر کسری ثبت نشده بود موجودی داشت).
+// بهای حرکت/سند هزینه (پایین‌تر) از همان میانگین موزون می‌آید، صرف‌نظر از source — فقط
+// *آیا* حرکتی نوشته می‌شود و *کدام علامت* بین دو source فرق دارد.
 //
 // 🔴 PERIOD_COST، هرگز PRODUCT_COST (پ۱۱ سند + 🔴 کارت): ضایعات هزینهٔ دوره است. اگر
 // PRODUCT_COST می‌شد، وارد `landedUnitCost` و از آن‌جا `cogs` می‌شد — دقیقاً کلاس باگی
@@ -80,30 +94,37 @@ export const resolveWastage: ResolutionKindHandler<WastagePayload> = async (
   const unitCost = movingAverageCostAt(moves, now)
   if (unitCost === null) throw new WastageUnitCostUnknownError(discrepancy.productId)
 
-  // ق۲: qty مثبت = کسری؛ حرکت اصلاحی علامت معکوس می‌گیرد تا موجودی به رقم واقعی برسد
-  // (کامنت بالای فایل).
-  const adjustmentQty = -discrepancy.qty
+  // 🔴 کارت 22c تصمیم‌های ۱/۲ (کامنت سر فایل): جهتِ حرکت — اگر حرکتی باید نوشته شود —
+  // به source بستگی دارد، نه به علامت خام qty به‌تنهایی.
+  //   STOCK_COUNT: هیچ حرکتی نوشته نمی‌شود — شمارش از قبل موجودی را به رقم واقعی رساند.
+  //   PRODUCTION_SHORTAGE: `+discrepancy.qty` (qty این source همیشه مثبت، open-
+  //     discrepancy.ts:37) — موجودی را به رقمی برمی‌گرداند که اگر کسری ثبت نشده بود
+  //     داشت؛ هرگز منفی‌تر نمی‌شود.
+  let stockMoveId: string | null = null
 
-  await applyStockMove(tx, {
-    organizationId: discrepancy.organizationId,
-    productId: discrepancy.productId,
-    type: 'ADJUSTMENT',
-    qty: adjustmentQty,
-    unitCost,
-    note: `ضایعات — نتیجهٔ مغایرت ${discrepancy.id}`,
-    createdById: actorId,
-  })
+  if (discrepancy.source === 'PRODUCTION_SHORTAGE') {
+    const moveNote = `ضایعات — نتیجهٔ مغایرت ${discrepancy.id}`
+    await applyStockMove(tx, {
+      organizationId: discrepancy.organizationId,
+      productId: discrepancy.productId,
+      type: 'ADJUSTMENT',
+      qty: discrepancy.qty,
+      unitCost,
+      note: moveNote,
+      createdById: actorId,
+    })
 
-  // applyStockMove شناسهٔ حرکتِ تازه‌ساخته را برنمی‌گرداند (فقط stockQty تازه — همان
-  // شکافی که کامنت count-discrepancy.ts:74-80 نام می‌برد و آن فایل مال کارت ۰۸ نیست).
-  // دوباره‌خوانی امن است: دقیقاً همان الگویی که خودِ تست دوبلِ کارت ۰۷
-  // (`resolve-discrepancy.test.ts`، `fakeWastageHandler`) به‌کار می‌برد — در همین
-  // تراکنش، بلافاصله پس از نوشتن، تنها حرکتِ ADJUSTMENT این کالا که همین الان نوشته شد.
-  const move = await tx.stockMove.findFirstOrThrow({
-    where: { organizationId: discrepancy.organizationId, productId: discrepancy.productId, type: 'ADJUSTMENT' },
-    orderBy: { createdAt: 'desc' },
-    select: { id: true },
-  })
+    // applyStockMove شناسهٔ حرکتِ تازه‌ساخته را برنمی‌گرداند (فقط stockQty تازه) —
+    // دوباره‌خوانی با یادداشتِ یکتا، درون همان تراکنش، همان الگوی resolve-supplier-
+    // freebie.ts/resolve-invoice-error.ts.
+    const move = await tx.stockMove.findFirstOrThrow({
+      where: { organizationId: discrepancy.organizationId, productId: discrepancy.productId, note: moveNote },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    })
+    await tx.stockMove.update({ where: { id: move.id }, data: { inventoryDiscrepancyId: discrepancy.id } })
+    stockMoveId = move.id
+  }
 
   const category = await ensureWastageExpenseCategory(tx, discrepancy.organizationId)
 
@@ -130,5 +151,5 @@ export const resolveWastage: ResolutionKindHandler<WastagePayload> = async (
     select: { id: true },
   })
 
-  return { stockMoveId: move.id, expenseDocId: expenseDoc.id }
+  return { stockMoveId, expenseDocId: expenseDoc.id }
 }

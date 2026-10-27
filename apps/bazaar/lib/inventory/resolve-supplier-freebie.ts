@@ -45,6 +45,21 @@
 // نوشتن بهای صفر در آن دو ستون به صندوق/تولید می‌گوید «این کالا رایگان است»، که غلط است؛
 // بهای واقعی کالا همان میانگین موزونی است که `valueStockAt` از دفتر بازمی‌سازد.
 //
+// 🔴 کارت 22c (۰۴ ۱۴۰۵/۰۸/۰۴، BZR-M26 — تصمیم ۱): روی یک ردیف STOCK_COUNT، شمارش
+// (`app/api/inventory/count/route.ts`، کارت ۰۶) از قبل یک ADJUSTMENT نوشته که موجودی
+// را به رقم شمارش‌شده رساند — این فایل تا پیش از این کارت بدون قید source یک ADJUSTMENT
+// *دوم* `+freebieQty` می‌نوشت، یعنی موجودی دوبار بالا می‌رفت (طعم‌دهنده شمارش‌شده ۰ →
+// ۸۰، به‌جای ماندن روی ۰؛ کارت 22c: «حل مغایرت هرگز مقدار موجودی را عوض نمی‌کند»). ولی
+// بهای اشانتیون (صفر یا سهم حمل پس از بازسرشکن) باید همچنان وارد میانگین موزون دفتر
+// شود — رسیدی با بهای واقعی واقعاً اتفاق افتاده. راه‌حل: برای STOCK_COUNT، بعد از حرکت
+// ورودی معمولی، یک ADJUSTMENT خنثی‌کنندهٔ معادل (`-freebieQty`) هم نوشته می‌شود — Σqty
+// این دو حرکت صفر است (موجودی همان رقم شمارش‌شدهٔ قبلی می‌ماند)، ولی ورودیِ باقیمت اول
+// در دفتر باقی است و `movingAverageCostAt` همچنان آن را می‌بیند (تابع از حرکت‌های
+// qty<0 هیچ بهایی نمی‌خواند، پس خنثی‌کننده میانگین را دست‌نمی‌زند). روی PRODUCTION_SHORTAGE
+// (تصمیم ۲: «موجودی نباید منفی‌تر شود») خودِ `+freebieQty` از قبل همان بالابردنی است
+// که آن تصمیم می‌خواهد — خنثی‌کننده لازم نیست؛ freebieQty برای این source همیشه برابر
+// خودِ discrepancy.qty است (قدرمطلق مقدار مثبت تغییری نمی‌کند).
+//
 // 🔴 `apply-stock-move.ts` (خارج از مسیرهای این کارت) فقط `stockQty` تازه را برمی‌گرداند،
 // نه شناسهٔ ردیف `StockMove` ساخته‌شده، و پارامتر `inventoryDiscrepancyId` هم ندارد —
 // دقیقاً همان شکافی که کارت ۰۶ (count-discrepancy.ts) و تست خودِ کارت ۰۷
@@ -168,6 +183,28 @@ export const resolveSupplierFreebie: ResolutionKindHandler<SupplierFreebiePayloa
     where: { id: move.id },
     data: { inventoryDiscrepancyId: discrepancy.id },
   })
+
+  // کارت 22c تصمیم ۱ (کامنت سر فایل): روی STOCK_COUNT، همین مقدار را با یک ADJUSTMENT
+  // خنثی‌کننده پس می‌دهیم — شمارش از قبل موجودی را به رقم واقعی رسانده بود؛ بهای
+  // اشانتیون بالا در دفتر ماند (movingAverageCostAt از حرکت منفی هیچ بهایی نمی‌خواند)،
+  // فقط Σqty این دو حرکت صفر است.
+  if (discrepancy.source === 'STOCK_COUNT') {
+    const offsetNote = `اشانتیون تأمین‌کننده — خنثی‌سازی اثر موجودیِ شمارش، ردیف مغایرت ${discrepancy.id}`
+    await applyStockMove(tx, {
+      organizationId: discrepancy.organizationId,
+      productId: discrepancy.productId,
+      type: 'ADJUSTMENT',
+      qty: -freebieQty,
+      note: offsetNote,
+      createdById: actorId,
+    })
+    const offsetMove = await tx.stockMove.findFirstOrThrow({
+      where: { organizationId: discrepancy.organizationId, productId: discrepancy.productId, note: offsetNote },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    })
+    await tx.stockMove.update({ where: { id: offsetMove.id }, data: { inventoryDiscrepancyId: discrepancy.id } })
+  }
 
   void item.id // قلم ساخته شد و کافی است؛ این تابع شناسهٔ خودِ قلم فاکتور را برنمی‌گرداند
   // (ResolutionEffectResult سه لینک دارد: stockMove/expenseDoc/purchaseInvoice — سند کارت ۰۷).

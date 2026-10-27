@@ -45,6 +45,7 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { ClosedPeriodError, closedPeriodMessage } from '@/lib/periods/closed-period-guard'
+import { DiscrepancyResolutionKindNotAllowedError, resolutionKindNotAllowedMessage } from '@/lib/inventory/allowed-resolution-kinds'
 import {
   decideResolutionPeriod,
   openPeriodInPastMessage,
@@ -195,6 +196,10 @@ export function mapResolveError(err: unknown): MappedError | null {
   if (err instanceof DiscrepancyNotFoundError) return { message: 'مغایرت یافت نشد', status: 404 }
   if (err instanceof DiscrepancyAlreadyResolvedError) return { message: 'این مغایرت قبلاً بررسی شده است', status: 409 }
   if (err instanceof DiscrepancyResolutionNoteRequiredError) return { message: 'توضیح اصلاح اجباری است', status: 422 }
+  // کارت 22c (تصمیم ۳): نوع نتیجه با جهت این ردیف (کسری/مازاد/کسری تولید) نمی‌خواند.
+  if (err instanceof DiscrepancyResolutionKindNotAllowedError) {
+    return { message: resolutionKindNotAllowedMessage({ source: err.source, qty: err.qty }), status: 422 }
+  }
   if (err instanceof DiscrepancyResolutionEffectMissingError) {
     return { message: 'این نوع نتیجه هنوز پیاده‌سازی نشده است', status: 501 }
   }
