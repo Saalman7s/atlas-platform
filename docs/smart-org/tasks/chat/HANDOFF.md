@@ -78,4 +78,9 @@
 #### به‌روزرسانی SMO-M18 پیش از بستن
 - ✅ اصلاح حلقه‌ی رندر = **`fd460e6f`** (`useMemo` روی `splitSessionRows` + `useCallback` برای `onSessionsChange`؛ tsc/eslint پاک؛ «Maximum update depth» در ۳۰s = ۰). ⚠️ **کامیت آلوده:** پیامش به‌اشتباه «کارت ۵۰» می‌گوید و `docs/smart-org/AGENT_ORG.md` (۶ خط، staged ی یک سشن دیگر — احتمالاً EXC-M2) را هم برده. revert **نشد** (کار آن سشن را از گیت بیرون می‌برد؛ همان درس `c45e5059`). ⚠️ شاهد ضعیف: دستگاه روی 3049 pin نشد (`SESSION_CONSOLE_ORIGINS` فقط localhost:3019/3919) ⇒ poll پس از ۴۰۴ ایستاد؛ پس حلقه با فهرست پُر در verify ی مرورگری پایانی دوباره سنجیده شود. **تله‌ی تازه:** پنل آزمون را روی `localhost:<پورت>` باز کن نه `127.0.0.1`، یا Origin را در Playwright با `page.route` بیفزا (روش کارت ۴۰).
 - **کارت ۴۸ = `931652cd`** (route + wake-dialog + hooks/strings + session-detail؛ ۵ فایل داخل مسیر). کارگر هنگام بستن SMO-M18 آزمون‌های ۴/۵/۱/۶ را تمام می‌کرد؛ گزارشش نرسیده ⇒ audit + verify ی ۴۸ کار جانشین. فایل‌های untracked `apps/smart-org/tmp-otp-{insert,read}.mjs` اگر ماندند مال کارگرهای SMO-M18 است — پاک کن، کامیت نکن.
-- sync ی 3019 به HEAD (شامل `fd460e6f` و `931652cd`) از CORE-M33 خواسته شد.
+- ✅ 3019 به `e01b6a27` sync شد (CORE-M33، ۰۸/۰۵). CORE-M33 در حال تحویل است ⇒ sync ی بعدی از CORE-M34 یا PMO (روش: dev-mirror-sync.service ⇒ ff با root ⇒ chown svc-smart-org ⇒ restart؛ `db:generate:smart-org` اگر schema عوض شد).
+- ✅ کارت ۴۸ گزارش داد: `931652cd` + `0b271390` (جمله‌ی فارسی در خود route)، audit پاک؛ جزئیات در ستون PACK. **تله‌ی تازه:** `next dev` روی `apps/smart-org` قفل سطح پروژه دارد ⇒ دو کارگر رابط هم‌زمان روی یک checkout نمی‌توانند هرکدام پنل خودشان را بالا بیاورند. ۵۰ و verify ها را طوری بچین که فقط یکی پنل لازم داشته باشد، یا یکی پنل را بالا نگه دارد و بقیه به همان curl بزنند.
+- OTP ی واقعی به سقف ۵/ساعت خورد؛ کارگر OTP آزمون را مستقیم در جدول `OTP` درج کرد (افزایشی).
+
+### کار اول جانشین (SMO-M19)
+verify ی مستقل ۴۸ (موارد ۲ و ۷ + تکرار ۴) و هم‌زمان کارت ۵۰ — با تله‌ی قفل next dev بالا: کارگر ۵۰ پنل 3029 را دارد و verify ی ۴۸ همان را با curl/Playwright می‌زند، یا پشت‌سرهم.
