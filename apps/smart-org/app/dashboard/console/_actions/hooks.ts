@@ -6,6 +6,7 @@
 
 import { useMutation } from '@tanstack/react-query'
 import type { ConsoleVerbClass } from '../_security/hooks'
+import { wakeErrorMessage } from './strings'
 
 // Not imported from '@/lib/console/auth': that barrel pulls otp.ts → db (pg) and
 // csrf.ts → node crypto into the client bundle. Keep equal to csrf.ts's CONSOLE_NONCE_HEADER.
@@ -97,6 +98,48 @@ export function useStopConsoleSessionAction() {
       if (status === 409 && data?.sessionWorking) throw new ConsoleSessionWorkingError()
       if (!data?.success) throw new Error(data?.error ?? 'توقف سشن ناموفق بود')
       return { state: data.state ?? 'stopped' }
+    },
+  })
+}
+
+/** Thrown only by `wake`, on HTTP 409 (`needs_confirmation`) — the blocked
+ * session has no live process and the upstream service wants the human
+ * to say so explicitly before it is woken (card ۴۷ rule ۷). The dialog's
+ * job is to show the "می‌دانم پروسه‌ای ندارد…" checkbox and retry with
+ * `confirmNoProcess: true`, never to treat this as a generic error —
+ * same split `ConsoleSessionWorkingError` already does for `stop`. */
+export class ConsoleWakeNeedsConfirmationError extends Error {
+  constructor() {
+    super('نیاز به تایید «پروسه‌ای ندارد»')
+    this.name = 'ConsoleWakeNeedsConfirmationError'
+  }
+}
+
+export interface WakeSessionInput {
+  station: string
+  short: string
+  confirmNoProcess?: boolean
+}
+export type WakeSessionResult =
+  | { woken: true; state: string | null; pid: number | null }
+  | { woken: false; reason: string | null }
+
+export function useWakeConsoleSessionAction() {
+  return useMutation({
+    mutationFn: async (input: WakeSessionInput): Promise<WakeSessionResult> => {
+      const { status, data } = await postJson('/api/console/actions/wake', input)
+      throwIfStepUp(status, data, 'spawn')
+      if (status === 409 && data?.code === 'needs_confirmation') throw new ConsoleWakeNeedsConfirmationError()
+      if (!data?.success) {
+        // Every other upstream code becomes ONE Persian sentence here —
+        // `wakeErrorMessage` (`./strings.ts`) is the single place that
+        // formats the dynamic ones (two numbers, a state label, a reset
+        // time), so this hook never builds a sentence itself and never
+        // lets a raw code or status number reach the dialog.
+        throw new Error(wakeErrorMessage(data?.code ?? 'unknown', data))
+      }
+      if (data.woken === true) return { woken: true, state: data.state ?? null, pid: data.pid ?? null }
+      return { woken: false, reason: data.reason ?? null }
     },
   })
 }

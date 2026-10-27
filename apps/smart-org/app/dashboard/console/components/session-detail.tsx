@@ -10,12 +10,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Badge, Button, KeenIcon } from '@atlas/ui'
 import { parseConsoleSse } from '@/lib/console/sse'
 import { consoleStrings, relativeTimeFa, stateLabelFa, toPersianDigits } from '../strings'
-import type { ConsoleSessionRow, ConsoleTimelineLine } from '../types'
+import { shortenCwd, type ConsoleSessionRow, type ConsoleTimelineLine } from '../types'
 import { classifySession } from './session-classify'
 import { TranscriptDialog } from './transcript-dialog'
 import { MessageDialog } from '../_actions/message-dialog'
 import { StopDialog } from '../_actions/stop-dialog'
 import { SuccessorDialog } from '../_actions/successor-dialog'
+import { WakeDialog } from '../_actions/wake-dialog'
+import { consoleActionStrings } from '../_actions/strings'
 
 type ConnStatus = 'connecting' | 'live' | 'disconnected' | 'closed-done' | 'closed-stopped' | 'error'
 
@@ -55,6 +57,7 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
   const [messageOpen, setMessageOpen] = useState(false)
   const [stopOpen, setStopOpen] = useState(false)
   const [successorOpen, setSuccessorOpen] = useState(false)
+  const [wakeOpen, setWakeOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const station = row?.station
@@ -155,6 +158,14 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
   const chainCode = extractChainCode(row.name)
   const sessionClass = classifySession(row)
   const isQuestion = sessionClass === 'question'   // blocked + live process → yellow banner
+  // Card ۴۸: wake is only ever shown for the sessions Saeed actually meant
+  // ("بسته‌شده با idle (۲–۸ ساعت) یا retire ی کم‌حافظگی") — never on a
+  // `working` row, which `classifySession` maps to `'active'`, and never
+  // on any row that still carries a live `pid` even if its last-known
+  // `state` lagged behind (belt-and-suspenders: upstream refuses those
+  // with `409 session_running` too, but hiding the button here is the
+  // cheapest place to head off the human error).
+  const canWake = sessionClass !== 'active' && !row.pid
 
   return (
     <div className="flex h-full flex-col">
@@ -208,6 +219,11 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
               onClick={() => setSuccessorOpen(true)}
             >
               {consoleStrings.actionSuccessor}
+            </Button>
+          )}
+          {canWake && (
+            <Button size="sm" variant="outline" onClick={() => setWakeOpen(true)}>
+              {consoleActionStrings.actionWake}
             </Button>
           )}
         </div>
@@ -280,6 +296,20 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
             name={row.name ?? row.sessionId ?? shortId}
             state={row.state ?? ''}
           />
+          {canWake && (
+            <WakeDialog
+              open={wakeOpen}
+              onOpenChange={(next) => {
+                setWakeOpen(next)
+                if (!next) onSessionMutated?.()
+              }}
+              station={station}
+              short={shortId}
+              name={row.name ?? row.sessionId ?? shortId}
+              state={stateLabelFa(row.state)}
+              cwd={shortenCwd(row.cwd)}
+            />
+          )}
           {chainCode && (
             <SuccessorDialog
               open={successorOpen}
