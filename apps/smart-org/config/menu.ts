@@ -25,5 +25,5 @@ export const sidebarMenu: MenuItem[] = [
   // کارت ۲۸ ی pack ی chat — تنها آیتم افزوده‌ی آن کارت. فقط OWNER محیط کاری
   // (گیت واقعی سمت سرور در هر مسیر app/api/console/** است، کارت ۲۹؛ این فقط
   // آیتم را از دید نقش‌های دیگر پنهان می‌کند).
-  { title: 'کنسول سشن‌ها', path: '/dashboard/console', icon: 'technology-4', roles: ['OWNER'] },
+  { title: 'کنسول سشن‌ها (ثبت دستگاه)', path: '/dashboard/console', icon: 'technology-4', roles: ['OWNER'] },
 ]

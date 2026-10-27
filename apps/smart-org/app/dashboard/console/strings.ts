@@ -64,6 +64,8 @@ export const consoleStrings = {
   enrollBody: 'برای دیدن فهرست سشن‌ها، این دستگاه یک‌بار باید با کد پیامکی تأیید شود.',
   enrollButton: 'تأیید این دستگاه',
   retry: 'تلاش دوباره',
+  // کارت ۴۶: صفحه‌ی /dashboard/console حالا redirect می‌کند
+  redirecting: 'در حال انتقال…',
   userRow: 'کاربر',
   // Card A (wiring) — action toolbar in session-detail
   actionSendMessage: 'ارسال پیام',
