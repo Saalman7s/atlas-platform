@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Flow Check Fixture — Home</title></head>
+<body>
+<h1>Flow Check Fixture</h1>
+<form id="loginForm">
+  <input id="username" name="username" type="text" />
+  <input id="password" name="password" type="password" />
+  <button id="submitBtn" type="submit">Sign in</button>
+</form>
+<p id="result"></p>
+<a id="toPage2" href="page2.html">Go to page 2</a>
+<script>
+document.getElementById('loginForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  document.getElementById('result').textContent =
+    'Welcome, ' + document.getElementById('username').value;
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "flows": [
+    {
+      "name": "page2-console-error",
+      "steps": [
+        { "goto": "page2.html" },
+        { "expectText": "page2 loaded" },
+        { "expectNoConsoleErrors": true }
+      ]
+    }
+  ]
+}
