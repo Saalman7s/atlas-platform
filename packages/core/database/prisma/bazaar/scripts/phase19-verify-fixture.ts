@@ -7,12 +7,19 @@
 // لازم است (۰۴، ق۱۲ پک: چیزی جلوی بستن زودهنگام یک فصل را نمی‌گیرد)، پس همهٔ اسناد با
 // زمان **واقعی** (`new Date()`) ساخته می‌شوند و هیچ `createdAt` دستی نیست.
 //
-// 🔴 کارت 19b (۱۴۰۵/۰۸/۰۵، بازبینی): دورهٔ CLOSED روی **سازمان C** است، نه A — نسخهٔ
-// اول همهٔ دوره‌ها را روی سازمان A می‌ساخت و همین باعث می‌شد هر نوشتن زندهٔ سازمان A
-// (شمارش، نتیجه‌دادن) با ۴۰۹/CHOICE_REQUIRED روبرو شود، چون دورهٔ بعدی‌اش هم هنوز
-// شروع نشده بود. سازمان A حالا فقط یک دورهٔ **OPEN** دارد؛ سازمان C زوج
-// CLOSED(حاوی «الان»)+OPEN(هنوز شروع‌نشده) را گرفته، به‌علاوهٔ مغایرت OPEN خودش — چهار
-// ردیف `AccountingPeriod` در کل (۱ روی A، ۲ روی C)، همه در پایان، بعد از همهٔ
+// 🔴 کارت 19b (۱۴۰۵/۰۸/۰۵، بازبینی): دورهٔ CLOSED حاوی «الان» روی **سازمان C** است، نه
+// A — نسخهٔ اول همهٔ دوره‌ها را روی سازمان A می‌ساخت و همین باعث می‌شد هر نوشتن زندهٔ
+// سازمان A (شمارش، نتیجه‌دادن) با ۴۰۹/CHOICE_REQUIRED روبرو شود، چون دورهٔ بعدی‌اش هم
+// هنوز شروع نشده بود. سازمان C زوج CLOSED(حاوی «الان»)+OPEN(هنوز شروع‌نشده) را گرفته،
+// به‌علاوهٔ مغایرت OPEN خودش.
+//
+// 🔴 کارت 19c (۱۴۰۵/۰۸/۰۵، سه گپ از 22/22b): (۱) سازمان A یک دورهٔ CLOSED دیگر هم
+// می‌گیرد — فصل *پیش از* فصل جاری‌اش (`ensureClosedPriorPeriod`، بخش ۷) — تا کارت ۲۲
+// ردیف ۴ (UNRECORDED_PURCHASE با invoiceDate داخل یک دورهٔ CLOSED) روی سازمان A هم
+// اجرا شود، نه فقط C (جایی که CHOICE_REQUIRED زودتر جواب می‌داد). (۲) یک کاربر
+// SUPER_ADMIN (`ensureOrgA`) تا دستورالعمل OPEN_PERIOD_IN_PAST در VERIFY_ENV.md قابل‌اجرا
+// باشد. (۳) همهٔ شش محصول سازمان A یک `price` غیرصفر می‌گیرند (قبلاً NULL بود). چهار
+// ردیف `AccountingPeriod` در کل (۲ روی A، ۲ روی C)، همه در پایان، بعد از همهٔ
 // نوشتن‌ها، مستقیماً با Prisma (نه از راه `closePeriod()` واقعی؛ دلیل در بخش ۷ پایین).
 //
 // ─── چرا منطق واقعی import می‌شود، نه بازنویسی دستی (الگوی کارت ۱۴ فاز ۱۷/۲۱) ───
@@ -149,16 +156,20 @@ async function ensureOrgA() {
     create: { organizationId: org.id, name: 'تأمین‌کنندهٔ آزمایشی ف۱۹ (A)' },
   })
 
-  async function ensureProduct(seq: number, sku: string, name: string) {
+  async function ensureProduct(seq: number, sku: string, name: string, price: number) {
     return db.product.upsert({
       where: { organizationId_sku: { organizationId: org.id, sku } },
-      update: {},
+      // 🔴 کارت 19c («باید»): قیمت در update هم ست می‌شود، نه فقط create — اجرای این
+      // فیکسچر روی یک DB که این محصولات را از قبل (price=NULL) دارد هم باید قیمت بدهد،
+      // نه فقط اولین بار که ردیف ساخته می‌شود.
+      update: { price },
       create: {
         organizationId: org.id,
         name,
         nameNormalized: normalizePersianText(name),
         sku,
         skuSeq: seq,
+        price,
         unit: 'کیلوگرم',
         categoryId: category.id,
         supplierId: supplier.id,
@@ -172,15 +183,38 @@ async function ensureOrgA() {
   // پ۵ ب کارت: productMilk هرگز مصرف تولید نمی‌شود — تنها کارش نگه‌داشتن موجودی
   // مثبت با دو محموله‌ی وارد به بهای متفاوت است (🔴 ق۵ پک: «عدد»ی که OQ-1 را
   // اثبات‌پذیر می‌کند، سنجیده شد که هیچ DB موجودی ندارد).
-  const productMilk = await ensureProduct(1, 'VF19A-00001', 'شیر خام آزمایشی (فیکسچر ف۱۹، دو محموله)')
+  //
+  // 🔴 کارت 19c: همهٔ شش محصول سازمان A قبلاً price=NULL داشتند (22b ردیف‌های ۶/۸ را
+  // بی‌اثر می‌کرد — توتال اشانتیون POS از قبل صفر بود، و لغو اشانتیون قیمتی برای
+  // بازگشت نداشت). هر شش عدد زیر متمایز و گرد هستند، بی‌ربط به unitPrice فاکتورهای
+  // خرید/فروش بالا (آن‌ها رویدادند، این‌ها کاتالوگ لیست قیمت — schema.prisma:450).
+  const productMilk = await ensureProduct(1, 'VF19A-00001', 'شیر خام آزمایشی (فیکسچر ف۱۹، دو محموله)', 30_000)
   // productX/productY ورودی سند تولید می‌شوند و کم می‌آیند (کسری ⟹ PRODUCTION_SHORTAGE).
-  const productX = await ensureProduct(2, 'VF19A-00002', 'پودر پروتئین آزمایشی (فیکسچر ف۱۹، ورودی تولید ۱)')
-  const productY = await ensureProduct(3, 'VF19A-00003', 'طعم‌دهندهٔ آزمایشی (فیکسچر ف۱۹، ورودی تولید ۲، فاکتورش حمل دارد)')
-  const productZ = await ensureProduct(4, 'VF19A-00004', 'دوغ تولیدی آزمایشی (فیکسچر ف۱۹، خروجی تولید)')
-  const productNeg = await ensureProduct(5, 'VF19A-00005', 'پنیر آزمایشی (فیکسچر ف۱۹، موجودی منفی)')
-  const productCount = await ensureProduct(6, 'VF19A-00006', 'کشک آزمایشی (فیکسچر ف۱۹، کسری شمارش)')
+  const productX = await ensureProduct(2, 'VF19A-00002', 'پودر پروتئین آزمایشی (فیکسچر ف۱۹، ورودی تولید ۱)', 45_000)
+  const productY = await ensureProduct(3, 'VF19A-00003', 'طعم‌دهندهٔ آزمایشی (فیکسچر ف۱۹، ورودی تولید ۲، فاکتورش حمل دارد)', 60_000)
+  const productZ = await ensureProduct(4, 'VF19A-00004', 'دوغ تولیدی آزمایشی (فیکسچر ف۱۹، خروجی تولید)', 20_000)
+  const productNeg = await ensureProduct(5, 'VF19A-00005', 'پنیر آزمایشی (فیکسچر ف۱۹، موجودی منفی)', 50_000)
+  const productCount = await ensureProduct(6, 'VF19A-00006', 'کشک آزمایشی (فیکسچر ف۱۹، کسری شمارش)', 35_000)
 
-  return { org, admin, operator, category, supplier, productMilk, productX, productY, productZ, productNeg, productCount }
+  // 🔴 کارت 19c («باید»): یک SUPER_ADMIN — تا الان هیچ‌کجای این DB نبود (22b ردیف ۴
+  // «unobserved»). الگو از phase21-verify-fixture.ts:186-196 (همان ایمیل‌الگو، همان
+  // سازمان A). سوییچ سازمان SUPER_ADMIN از راه کوکی است (api/organizations/active)،
+  // نه عضویت — این کاربر هر سازمانی (از جمله C، برای دستور العمل OPEN_PERIOD_IN_PAST
+  // در VERIFY_ENV.md) را می‌تواند سوییچ کند.
+  const superAdmin = await db.user.upsert({
+    where: { email: 'super-admin@phase19.verify.local' },
+    update: { role: Role.SUPER_ADMIN, organizationId: org.id, isActive: true, password: passwordHash },
+    create: {
+      email: 'super-admin@phase19.verify.local',
+      name: 'سوپر ادمین فیکسچر فاز ۱۹',
+      password: passwordHash,
+      role: Role.SUPER_ADMIN,
+      organizationId: org.id,
+      isActive: true,
+    },
+  })
+
+  return { org, admin, operator, superAdmin, category, supplier, productMilk, productX, productY, productZ, productNeg, productCount }
 }
 
 async function ensureOrgB() {
@@ -821,16 +855,23 @@ async function buildOrgCOpenDiscrepancy(ctx: Awaited<ReturnType<typeof ensureOrg
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// ۷ — کارت 19b (۱۴۰۵/۰۸/۰۵، بازبینی کارت ۱۹): دو دورهٔ متفاوت روی دو سازمان متفاوت —
+// ۷ — کارت 19b (۱۴۰۵/۰۸/۰۵، بازبینی کارت ۱۹) + کارت 19c (۱۴۰۵/۰۸/۰۵): دو دورهٔ متفاوت
+//     روی دو سازمان متفاوت، به‌علاوهٔ یک دورهٔ CLOSED پیشین روی A —
 //
-//   سازمان A: فقط دورهٔ فصل جاری، **OPEN** — هیچ دورهٔ CLOSED ای. نسخهٔ قبلی این
-//     فیکسچر همین دوره را CLOSED می‌ساخت، ولی آن‌وقت *هر* نوشتنِ زندهٔ سازمان A
-//     (شمارش انبار کارت ۲۱ ردیف ۳، همهٔ نتیجه‌دادن‌های کارت ۲۲) با ۴۰۹/CHOICE_REQUIRED
-//     روبرو می‌شد — و چون دورهٔ بعدی سازمان A هم هنوز شروع نشده بود، تنها راهِ خروج
-//     بازگشایی می‌ماند. سازمان A باقی کار زنده‌سنجی (کارت‌های ۲۱–۲۲ روی نتایج پ۲/پ۳/
-//     پ۴/پ۵/پ۶) را روی یک دورهٔ باز می‌خواهد. کارت ۲۱ ردیف ۵ (preflight بستن باید
-//     OPEN_INVENTORY_DISCREPANCY ببیند) از همین دورهٔ OPEN سازمان A با یک تلاش زندهٔ
-//     بستن تغذیه می‌شود — ۲ مغایرت OPEN سازمان A دست‌نخورده می‌مانند.
+//   سازمان A: دورهٔ فصل جاری **OPEN** (19b)، به‌علاوهٔ دورهٔ فصل *پیش از آن*، **CLOSED**
+//     (19c، `ensureClosedPriorPeriod` پایین‌تر) — نه فصل جاری خودش. نسخهٔ اول کارت ۱۹
+//     فصل جاری سازمان A را CLOSED می‌ساخت، که *هر* نوشتنِ زندهٔ سازمان A (شمارش انبار
+//     کارت ۲۱ ردیف ۳، همهٔ نتیجه‌دادن‌های کارت ۲۲) را با ۴۰۹/CHOICE_REQUIRED روبرو
+//     می‌کرد — و چون دورهٔ بعدی سازمان A هم هنوز شروع نشده بود، تنها راهِ خروج بازگشایی
+//     می‌ماند؛ 19b همین را با نقل CLOSED به سازمان C درست کرد. سازمان A باقی کار
+//     زنده‌سنجی (کارت‌های ۲۱–۲۲ روی نتایج پ۲/پ۳/پ۴/پ۵/پ۶) را روی یک دورهٔ باز می‌خواهد.
+//     کارت ۲۱ ردیف ۵ (preflight بستن باید OPEN_INVENTORY_DISCREPANCY ببیند) از همین
+//     دورهٔ OPEN سازمان A با یک تلاش زندهٔ بستن تغذیه می‌شود — ۲ مغایرت OPEN سازمان A
+//     دست‌نخورده می‌مانند. دورهٔ CLOSED تازهٔ 19c هیچ اثری روی این مسیر ندارد (در فصل
+//     دیگری‌ست)؛ تنها برای این است که کارت ۲۲ ردیف ۴ («UNRECORDED_PURCHASE با
+//     invoiceDate داخل یک دورهٔ CLOSED → ۴۲۲») حالا روی سازمان A هم قابل‌اجرا باشد —
+//     قبل از 19c این مسیر فقط روی سازمان C قابل‌رسیدن بود و آن‌جا دروازهٔ
+//     CHOICE_REQUIRED زودتر جواب می‌داد (22b ردیف ۱۰).
 //
 //   سازمان C: زوج CLOSED(حاوی «الان»)+OPEN(هنوز شروع‌نشده) که قبلاً روی سازمان A بود،
 //     حالا اینجاست — کارت ۲۱ ردیف ۴ صریحاً «دورهٔ بسته در یک سازمان جدا» خواسته. سازمان
@@ -898,6 +939,45 @@ async function ensureClosedCurrentPeriod(orgId: string, adminId: string) {
   })
 }
 
+// کارت 19c (۱۴۰۵/۰۸/۰۵): سازمان A هم یک دورهٔ CLOSED می‌گیرد — فصل *پیش از* فصل جاری
+// (OPEN) آن، نه فصل جاری خودش (آن همان اشتباه کارت ۱۹ بود که 19b درستش کرد — بخش ۷
+// بالا). این دوره کاملاً پیش از هر نوشتنی‌ست که main() با «الان» واقعی ساخته (همهٔ
+// اسناد/مغایرت‌های سازمان A داخل فصل جاری‌اند)، پس هیچ ADJUSTMENT/StockMove ای داخلش
+// لازم نیست — دقیقاً حرف کارت: «no stock movement needed inside it beyond what the
+// CLOSE requires». مثل CLOSED سازمان C، مستقیم با Prisma (نه closePeriod واقعی)، با
+// ستون‌های اسنپ‌شات P&L صفر — همان دلیل بخش ۷: این‌جا چیزی برای preflight رد کردن
+// نیست (هیچ مغایرتی در این بازه نمی‌افتد)، فقط هدف ایجاد «یک دورهٔ بسته در سازمان A
+// که CLOSED باشد» برای کارت ۲۲ ردیف ۴ (UNRECORDED_PURCHASE با invoiceDate داخل یک
+// دورهٔ بسته → ۴۲۲) است.
+async function ensureClosedPriorPeriod(orgId: string, adminId: string) {
+  const now = new Date()
+  const cur = jalaliQuarterOf(now)
+  const prior = cur.quarter <= 1 ? { jalaliYear: cur.jalaliYear - 1, quarter: 4 } : { jalaliYear: cur.jalaliYear, quarter: cur.quarter - 1 }
+  const range = jalaliQuarterRange(prior.jalaliYear, prior.quarter)
+  const existing = await db.accountingPeriod.findFirst({ where: { organizationId: orgId, jalaliYear: prior.jalaliYear, quarter: prior.quarter } })
+  if (existing) {
+    if (existing.status !== 'CLOSED') {
+      await db.accountingPeriod.update({
+        where: { id: existing.id },
+        data: { status: 'CLOSED', closedAt: existing.closedAt ?? now, closedById: existing.closedById ?? adminId },
+      })
+    }
+    return db.accountingPeriod.findUniqueOrThrow({ where: { id: existing.id } })
+  }
+  return db.accountingPeriod.create({
+    data: {
+      organizationId: orgId,
+      jalaliYear: prior.jalaliYear,
+      quarter: prior.quarter,
+      startDate: range.startDate,
+      endDate: range.endDate,
+      status: 'CLOSED',
+      closedAt: now,
+      closedById: adminId,
+    },
+  })
+}
+
 async function ensureOpenNotStartedNextPeriod(orgId: string) {
   const now = new Date()
   const cur = jalaliQuarterOf(now)
@@ -941,10 +1021,11 @@ async function printSummary(ctx: {
   orgB: Awaited<ReturnType<typeof ensureOrgB>>
   orgC: Awaited<ReturnType<typeof ensureOrgC>>
   periodOpenA: PeriodSummary
+  periodClosedA: PeriodSummary
   periodClosedC: PeriodSummary
   periodOpenNotStartedC: PeriodSummary
 }) {
-  const { orgA, orgB, orgC, periodOpenA, periodClosedC, periodOpenNotStartedC } = ctx
+  const { orgA, orgB, orgC, periodOpenA, periodClosedA, periodClosedC, periodOpenNotStartedC } = ctx
   const now = new Date()
 
   const milkMoves = await db.stockMove.findMany({
@@ -962,7 +1043,7 @@ async function printSummary(ctx: {
   })
   const productNames = await db.product.findMany({
     where: { organizationId: orgA.org.id },
-    select: { id: true, name: true, sku: true, stockQty: true },
+    select: { id: true, name: true, sku: true, stockQty: true, price: true },
   })
   const productById = new Map(productNames.map((p) => [p.id, p]))
 
@@ -994,6 +1075,7 @@ async function printSummary(ctx: {
   console.log('users (رمز مشترک Phase19Verify#1405):')
   console.log(`  ${orgA.admin.email}  role=ADMIN (مدیر)  org=A`)
   console.log(`  ${orgA.operator.email}  role=OPERATOR (اپراتور)  org=A`)
+  console.log(`  ${orgA.superAdmin.email}  role=SUPER_ADMIN  org=A (می‌تواند با /api/organizations/active سوییچ کند — کارت 19c)`)
   console.log(`  ${orgB.admin.email}  role=ADMIN  org=B`)
   console.log(`  ${orgC.admin.email}  role=ADMIN  org=C`)
 
@@ -1003,7 +1085,12 @@ async function printSummary(ctx: {
   console.log(`  آخرین بهای ورودی × کل موجودی (روش امروز پیش از پ۱۳) unitCost=${milkLegacy.unitCost}  value=${milkLegacy.value.toLocaleString()}`)
 
   console.log('\nproducts (سازمان A):')
-  for (const p of productNames) console.log(`  ${p.sku}  ${p.name}  id=${p.id}  stockQty=${p.stockQty}`)
+  for (const p of productNames) console.log(`  ${p.sku}  ${p.name}  id=${p.id}  stockQty=${p.stockQty}  price=${p.price?.toLocaleString() ?? 'NULL'}`)
+  const nullPriceCount = productNames.filter((p) => p.price === null).length
+  if (nullPriceCount > 0) {
+    console.error(`🔴 ${nullPriceCount} محصول سازمان A هنوز price=NULL دارد — کارت 19c همهٔ آن‌ها را قیمت می‌خواست.`)
+    process.exitCode = 1
+  }
 
   console.log('\nsupplier balance (سازمان A، تأمین‌کنندهٔ مشترک همهٔ فاکتورها):')
   console.log(`  supplierId=${orgA.supplier.id}  Σtotal=${totalInvoiced.toLocaleString()}  Σpaid=${totalPaid.toLocaleString()}  مانده=${(totalInvoiced - totalPaid).toLocaleString()}`)
@@ -1045,10 +1132,17 @@ async function printSummary(ctx: {
   console.log('\nfreebie sale line (OQ-5=ب، کارت‌های ۱۷/۱۸b/۱۸d):')
   console.log(`  تعداد قلم اشانتیون=${freebieItems.length}  Σqty اشانتیون=${freebieItems.reduce((s, i) => s + i.qty, 0)}`)
 
-  console.log('\nperiods (سازمان A) — کارت 19b: فقط دورهٔ جاری، OPEN، بدون هیچ دورهٔ CLOSED:')
+  // toLocaleString('fa-IR') بی‌پارامتر سال ۴ رقمی را با جداکنندهٔ هزارگان می‌نویسد
+  // («۱٬۴۰۵» نه «۱۴۰۵») — useGrouping:false همان رقم‌نویسی فارسیِ بدون جداکننده را می‌دهد.
+  const faYear = (n: number) => n.toLocaleString('fa-IR', { useGrouping: false })
+  console.log('\nperiods (سازمان A) — کارت 19b: فصل جاری OPEN · کارت 19c: فصل پیش از آن CLOSED:')
   console.log(
-    `  OPEN (فصل جاری): id=${periodOpenA.id}  ۱۴۰۵ ف${periodOpenA.quarter.toLocaleString('fa-IR')}  status=${periodOpenA.status}  ` +
+    `  OPEN (فصل جاری): id=${periodOpenA.id}  ${faYear(periodOpenA.jalaliYear)} ف${periodOpenA.quarter.toLocaleString('fa-IR')}  status=${periodOpenA.status}  ` +
       `[${periodOpenA.startDate.toISOString()} .. ${periodOpenA.endDate.toISOString()}]`,
+  )
+  console.log(
+    `  CLOSED (فصل پیش از جاری): id=${periodClosedA.id}  ${faYear(periodClosedA.jalaliYear)} ف${periodClosedA.quarter.toLocaleString('fa-IR')}  status=${periodClosedA.status}  ` +
+      `[${periodClosedA.startDate.toISOString()} .. ${periodClosedA.endDate.toISOString()}] — کارت ۲۲ ردیف ۴: UNRECORDED_PURCHASE با invoiceDate داخل این بازه باید ۴۲۲ بدهد`,
   )
   console.log('\nperiods (سازمان C) — کارت 19b: دورهٔ بسته منتقل‌شده به اینجا:')
   console.log(
@@ -1078,13 +1172,15 @@ async function main() {
   // 🔴 ترتیب: دوره‌ها همیشه آخر — همهٔ نوشتن‌های بالا به «الان» واقعی نیاز دارند که
   // هنوز هیچ دورهٔ CLOSED ای آن را نپوشانده (بخش ۷ بالاتر توضیح کامل می‌دهد).
   //
-  // کارت 19b: سازمان A فقط OPEN می‌گیرد (بدون CLOSED)؛ زوج CLOSED/OPEN-not-started
-  // حالا روی سازمان C است.
+  // کارت 19b: سازمان A فصل جاری را فقط OPEN می‌گیرد؛ زوج CLOSED/OPEN-not-started روی
+  // سازمان C است. کارت 19c: سازمان A یک دورهٔ CLOSED دیگر هم می‌گیرد — فصل *پیش از*
+  // فصل جاری‌اش، نه خودش — که با فصل جاری هم‌پوشانی ندارد، پس ترتیب این سه خط مهم نیست.
   const periodOpenA = await ensureOpenCurrentPeriod(orgA.org.id)
+  const periodClosedA = await ensureClosedPriorPeriod(orgA.org.id, orgA.admin.id)
   const periodClosedC = await ensureClosedCurrentPeriod(orgC.org.id, orgC.admin.id)
   const periodOpenNotStartedC = await ensureOpenNotStartedNextPeriod(orgC.org.id)
 
-  await printSummary({ orgA, orgB, orgC, periodOpenA, periodClosedC, periodOpenNotStartedC })
+  await printSummary({ orgA, orgB, orgC, periodOpenA, periodClosedA, periodClosedC, periodOpenNotStartedC })
 }
 
 main()
