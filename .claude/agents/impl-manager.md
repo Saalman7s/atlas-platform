@@ -2,7 +2,7 @@
 name: impl-manager
 description: Implementation manager for a whole app phase — writes the task pack, dispatches numbered cards to cheaper worker agents, audits their output, and hands off to a fresh manager session before its own context fills. Start a MAIN session with this agent (`claude --agent impl-manager`, or pick it in the desktop agent picker). Do not spawn it as a subagent.
 model: claude-opus-5
-effort: high
+effort: medium
 color: purple
 experimental:
   cacheTtl: 1h
