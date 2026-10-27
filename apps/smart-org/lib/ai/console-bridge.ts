@@ -17,7 +17,7 @@
 import type { ConsoleSessionRow, ConsoleTimelineLine } from '@/lib/console/types'
 import { getSessions, getTimeline } from '@/lib/console/client'
 import { consoleWriteFetch } from '@/app/api/console/actions/_lib'
-import { verifyUnlockToken, type ConsoleVerbClass } from '@/lib/console/auth'
+import { verifyUnlockToken, issueUnlockToken, type ConsoleVerbClass } from '@/lib/console/auth'
 import { logConsoleAudit } from '@/lib/console/audit'
 import type { AiHubEvent } from './sse'
 
@@ -88,14 +88,16 @@ export type ConsoleSendResolution =
   | { kind: 'session_not_found' }
   | { kind: 'upstream_error'; message: string }
   | { kind: 'wake_failed'; status: number; body: Record<string, unknown> | null }
-  | { kind: 'ready'; wokenFirst: boolean }
+  // `messageUnlockToken` — NOT always `rawUnlockToken` verbatim; see the
+  // 🔴 note below `resolveConsoleSendTarget`'s wake branch for why.
+  | { kind: 'ready'; wokenFirst: boolean; messageUnlockToken: string }
 
 /**
- * پیش از هر بایت SSE: کوکی unlock کلاس `write` را بررسی می‌کند، یک
- * `getSessions()` تازه می‌گیرد (قاعده‌ی «شاهد، نه ادعا» — هرگز از ردیف
- * قدیمی `ChatConversation`)، و اگر سشن زنده نبود، کلاس `spawn` را هم بررسی
- * و `POST .../wake` را صدا می‌زند. هیچ‌کدام از این مسیرها پیام کاربر را
- * نمی‌فرستد — فقط تصمیم می‌گیرد که فرستادن ممکن است یا نه.
+ * پیش از هر بایت SSE: یک `getSessions()` تازه می‌گیرد (قاعده‌ی «شاهد، نه
+ * ادعا» — هرگز از ردیف قدیمی `ChatConversation`)، و بر اساس زنده بودن سشن
+ * یکی از این دو مسیر را می‌رود — نه هر دو با هم (پایین را ببین برای چرا).
+ * هیچ‌کدام از این مسیرها پیام کاربر را نمی‌فرستد — فقط تصمیم می‌گیرد که
+ * فرستادن ممکن است یا نه، و با چه توکنی.
  */
 export async function resolveConsoleSendTarget(params: {
   station: string
@@ -104,9 +106,6 @@ export async function resolveConsoleSendTarget(params: {
   userId: string
   audit: ConsoleSendAuditContext
 }): Promise<ConsoleSendResolution> {
-  const writeUnlock = verifyUnlockToken(params.rawUnlockToken, params.userId, 'write')
-  if (!writeUnlock) return { kind: 'requires_unlock', verbClass: 'write' }
-
   let sessions: ConsoleSessionRow[]
   try {
     sessions = await getSessions()
@@ -116,8 +115,26 @@ export async function resolveConsoleSendTarget(params: {
   const target = sessions.find((s) => s.station === params.station && s.id === params.short)
   if (!target) return { kind: 'session_not_found' }
 
-  if (!shouldWakeFirst(target)) return { kind: 'ready', wokenFirst: false }
+  if (!shouldWakeFirst(target)) {
+    // سشن زنده است — فقط `message` لازم است، کلاس `write`، عیناً از کوکی.
+    const writeUnlock = verifyUnlockToken(params.rawUnlockToken, params.userId, 'write')
+    if (!writeUnlock) return { kind: 'requires_unlock', verbClass: 'write' }
+    return { kind: 'ready', wokenFirst: false, messageUnlockToken: params.rawUnlockToken as string }
+  }
 
+  // سشن زنده نیست — کلاس `spawn` لازم است (کارت: «کوکی باید کلاس spawn هم
+  // داشته باشد»). 🔴 یک کوکی `console_unlock` فقط یک کلاس را هم‌زمان حمل
+  // می‌کند (`issueUnlockToken` یک توکن تک‌کلاسه می‌سازد، نه چند کلاسه) و
+  // `services/session-console`'s own `handleMessage` دقیقاً کلاس `write`
+  // می‌خواهد — یک توکن `spawn` را با `401` خام رد می‌کند (تطبیق دقیق کلاس،
+  // بی هیچ سلسله‌مراتبی، در `lib/unlock-token.js`). پس توکن `spawn` را
+  // عیناً فقط به `wake` می‌دهیم؛ برای `message` ی بعدی، یک توکن `write`ی
+  // تازه با همین امضاکننده (`issueUnlockToken`، همان تابعی که مسیر
+  // `/api/console/unlock` خودش برای هر unlock استفاده می‌کند) می‌سازیم —
+  // نه دور زدنِ step-up، بلکه ترجمه‌ی یک step-up ی زنده و تأییدشده (کلاس
+  // بالاتر، `spawn`) به توکن کلاس پایین‌تری که همان یک ارسال نیاز دارد؛ بی
+  // این، «wake-first» با معماری تک‌کلاسه‌ی امروز هرگز به مرحله‌ی واقعی
+  // فرستادن پیام نمی‌رسید.
   const spawnUnlock = verifyUnlockToken(params.rawUnlockToken, params.userId, 'spawn')
   if (!spawnUnlock) return { kind: 'requires_unlock', verbClass: 'spawn' }
 
@@ -140,16 +157,19 @@ export async function resolveConsoleSendTarget(params: {
   })
 
   if (!woken) return { kind: 'wake_failed', status, body: json }
-  return { kind: 'ready', wokenFirst: true }
+  return { kind: 'ready', wokenFirst: true, messageUnlockToken: issueUnlockToken(params.userId, 'write') }
 }
 
 export interface ConsoleBridgeStreamParams {
   station: string
   short: string
   text: string
-  /** کوکی خام `console_unlock`، کلاس `write` — همان مقداری که
-   * `resolveConsoleSendTarget` قبلاً تأییدش کرده، عیناً به بالادست. */
-  rawUnlockToken: string
+  /** کلاس `write` — `resolveConsoleSendTarget`'s own `messageUnlockToken`:
+   * کوکی خام وقتی سشن از قبل زنده بود، یا یک توکن `write`ی تازه‌مینت‌شده
+   * وقتی این ارسال یک `wake` ی موفق را پشت‌سر گذاشته (همان فایل، گام پیش،
+   * توضیح کامل). هرگز خودش دوباره تأیید نمی‌شود — اینجا فقط عیناً forward
+   * می‌شود، چون `resolveConsoleSendTarget` قبلاً تأییدش کرده. */
+  messageUnlockToken: string
   abortSignal: AbortSignal
   audit: ConsoleSendAuditContext
   pollIntervalMs?: number
@@ -211,7 +231,7 @@ export function buildConsoleBridgeStream(params: ConsoleBridgeStreamParams): Rea
 
       const { status, json } = await consoleWriteFetch(
         `/sessions/${params.station}/${params.short}/message`,
-        params.rawUnlockToken,
+        params.messageUnlockToken,
         { text: params.text },
       )
       const delivered = status === 200 && json?.delivered === true
