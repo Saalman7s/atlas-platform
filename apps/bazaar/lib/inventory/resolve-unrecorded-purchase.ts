@@ -30,6 +30,21 @@
 // خرید دیگر هم انجام می‌دهد (`Math.round((qty × unitPrice) / factor)`) — این‌جا چیز
 // تازه‌ای اختراع نشده، فقط جهتِ ورودی/خروجی آن معکوس شده.
 //
+// 🔴 کارت 22c (۰۴ ۱۴۰۵/۰۸/۰۴، BZR-M26 — تصمیم‌های ۱/۲): دو شکاف که کارت ۲۲
+// (`verify-results/card22.md`) پیدا کرد، هر دو همین فایل:
+//   ۱) `inventoryDiscrepancyId`: این فایل تا پیش از این کارت حرکت PURCHASE را به هیچ
+//      ردیف مغایرتی لینک نمی‌کرد (کارت ۲۲: «فقط اشانتیون این را می‌کند») — پایین‌تر،
+//      بعد از applyStockMove، همان الگوی یادداشتِ یکتای resolve-supplier-freebie.ts
+//      تکرار شده.
+//   ۲) STOCK_COUNT: شمارش از قبل موجودی را به رقم واقعی رساند؛ این حرکت PURCHASE با
+//      `+absQty` روی همان ردیف یک ورودی *دوم* می‌نوشت (پنیر شمارش‌شده ۰ → ۷، به‌جای
+//      ماندن روی ۰). راه‌حل — تصمیم ۱، همان شکل resolve-supplier-freebie.ts: برای
+//      STOCK_COUNT، یک ADJUSTMENT خنثی‌کننده (`-absQty`) هم نوشته می‌شود؛ Σqty دو حرکت
+//      صفر است، ولی بهای واقعی فاکتور (هنوز) وارد دفتر `movingAverageCostAt` شده است.
+//      روی PRODUCTION_SHORTAGE (تصمیم ۲) خودِ `+absQty` از قبل همان بالابردنی است که
+//      آن تصمیم می‌خواهد — خنثی‌کننده لازم نیست (absQty این source همیشه برابر خودِ
+//      discrepancy.qty است).
+//
 // ⚠️ علامت qty ردیف مغایرت (ق۲ پک: مثبت=کسری، منفی=اضافه) این‌جا عمداً نادیده گرفته
 // می‌شود — `Math.abs` — نه رد. دلیل: پ۱۲ سند و کامنت ۰۷ («اضافه‌ی کشف‌شده») هر دو روی
 // تصویر «شمارش انبار بیشتر از سیستم» نوشته شده‌اند (qty منفی، طبق قرارداد ق۲)، ولی
@@ -277,6 +292,33 @@ export const resolveUnrecordedPurchase: ResolutionKindHandler<UnrecordedPurchase
     where: { purchaseInvoiceId: invoice.id },
     select: { id: true },
   })
+  // کارت 22c تصمیم «هر حرکتی که یک نتیجه می‌نویسد inventoryDiscrepancyId دارد» — این
+  // فایل تا پیش از این کارت این لینک را نمی‌نوشت (کارت ۲۲: «فقط اشانتیون این را
+  // می‌کند»، کامنت سر فایل).
+  await tx.stockMove.update({ where: { id: stockMove.id }, data: { inventoryDiscrepancyId: discrepancy.id } })
+
+  // کارت 22c تصمیم ۱ (کامنت سر فایل): روی STOCK_COUNT، همین مقدار را با یک ADJUSTMENT
+  // خنثی‌کننده پس می‌دهیم — شمارش از قبل موجودی را به رقم واقعی رسانده بود؛ بهای فاکتور
+  // بالا در دفتر ماند (movingAverageCostAt از حرکت منفی هیچ بهایی نمی‌خواند)، فقط Σqty
+  // این دو حرکت صفر است. `purchaseInvoiceId` روی این حرکت عمداً خالی می‌ماند — وگرنه
+  // خودِ findFirst بالا پس از این اضافه‌شدن ابهام می‌گرفت.
+  if (discrepancy.source === 'STOCK_COUNT') {
+    const offsetNote = `خنثی‌سازی اثر موجودیِ شمارش — خرید ثبت‌نشده، ردیف مغایرت ${discrepancy.id}`
+    await applyStockMove(tx, {
+      organizationId,
+      productId: discrepancy.productId,
+      type: 'ADJUSTMENT',
+      qty: -item.qty,
+      note: offsetNote,
+      createdById: actorId,
+    })
+    const offsetMove = await tx.stockMove.findFirstOrThrow({
+      where: { organizationId, productId: discrepancy.productId, note: offsetNote },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    })
+    await tx.stockMove.update({ where: { id: offsetMove.id }, data: { inventoryDiscrepancyId: discrepancy.id } })
+  }
 
   const result: ResolutionEffectResult = {
     stockMoveId: stockMove.id,

@@ -7,6 +7,7 @@
 // روی کلاس‌های خطای واقعی هر پنج فایل (resolve-discrepancy.ts + چهار هندلر موج ۴).
 import { describe, expect, it } from 'vitest'
 import { ClosedPeriodError } from '@/lib/periods/closed-period-guard'
+import { DiscrepancyResolutionKindNotAllowedError } from '@/lib/inventory/allowed-resolution-kinds'
 import {
   DiscrepancyAlreadyResolvedError,
   DiscrepancyNotFoundError,
@@ -46,6 +47,12 @@ describe('mapResolveError (فاز ۱۹ کارت ۱۱w)', () => {
 
   it('DiscrepancyResolutionEffectMissingError ⟹ ۵۰۱', () => {
     expect(mapResolveError(new DiscrepancyResolutionEffectMissingError('WASTAGE'))?.status).toBe(501)
+  })
+
+  it('DiscrepancyResolutionKindNotAllowedError ⟹ ۴۲۲ با نام جهت (کارت 22c تصمیم ۳)', () => {
+    const mapped = mapResolveError(new DiscrepancyResolutionKindNotAllowedError('SUPPLIER_FREEBIE', 'STOCK_COUNT', 3))
+    expect(mapped?.status).toBe(422)
+    expect(mapped?.message).toContain('کسری')
   })
 
   it('UnrecordedPurchaseClosedPeriodError ⟹ ۴۲۲ (نه ۴۰۹) با نام دوره', () => {

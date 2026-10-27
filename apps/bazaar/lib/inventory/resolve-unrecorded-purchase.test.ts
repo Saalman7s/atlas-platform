@@ -75,16 +75,21 @@ async function cleanupOrg(organizationId: string) {
   await db.organization.delete({ where: { id: organizationId } })
 }
 
-async function makeDiscrepancy(fx: { organizationId: string; productId: string; userId: string }, qty: number) {
+async function makeDiscrepancy(
+  fx: { organizationId: string; productId: string; userId: string },
+  qty: number,
+  opts: { source?: 'STOCK_COUNT' | 'PRODUCTION_SHORTAGE'; productionInputId?: string | null } = {},
+) {
   const row = await db.inventoryDiscrepancy.create({
     data: {
       organizationId: fx.organizationId,
       productId: fx.productId,
-      source: 'STOCK_COUNT',
+      source: opts.source ?? 'STOCK_COUNT',
       qty,
       systemQtyAtDiscovery: 100,
       status: 'OPEN',
       createdById: fx.userId,
+      productionInputId: opts.productionInputId ?? null,
     },
     select: { id: true, organizationId: true, productId: true, qty: true, source: true, systemQtyAtDiscovery: true, productionInputId: true },
   })
@@ -146,10 +151,44 @@ describe('resolveUnrecordedPurchase (فاز ۱۹ کارت ۱۱)', () => {
       expect(move.qty).toBe(5)
       expect(move.unitCost).toBe(100_000)
       expect(move.purchaseInvoiceId).toBe(invoice.id)
+      // کارت 22c: این حرکت تا پیش از این کارت هیچ‌وقت inventoryDiscrepancyId نمی‌گرفت.
+      expect(move.inventoryDiscrepancyId).toBe(discrepancy.id)
 
       const product = await db.product.findUniqueOrThrow({ where: { id: fx.productId } })
       expect(product.currentUnitCost).toBe(100_000)
       expect(product.purchasePrice).toBe(100_000)
+      // کارت 22c تصمیم ۱: منبع STOCK_COUNT (پیش‌فرض makeDiscrepancy) — موجودی روی رقم
+      // شمارش‌شدهٔ fixture (۱۰۰) می‌ماند، نه ۱۰۵. حرکت خنثی‌کننده همین مغایرت را لینک دارد.
+      expect(product.stockQty).toBe(100)
+      const linkedMoves = await db.stockMove.findMany({ where: { organizationId: fx.organizationId, productId: fx.productId, inventoryDiscrepancyId: discrepancy.id } })
+      expect(linkedMoves).toHaveLength(2)
+      expect(linkedMoves.reduce((sum, m) => sum + m.qty, 0)).toBe(0)
+    })
+
+    it('PRODUCTION_SHORTAGE (کارت 22c تصمیم ۲): بدون حرکت خنثی‌کننده — همان یک حرکت +qty بالا می‌برد', async () => {
+      const psFx = await makeOrg({ featureCapital: false })
+      try {
+        // کسری تولید از قبل موجودی را منفی کرده — مستقل از fixture سازمان مشترک بالا.
+        await db.product.update({ where: { id: psFx.productId }, data: { stockQty: -5 } })
+        const discrepancy = await makeDiscrepancy(psFx, 5, {
+          source: 'PRODUCTION_SHORTAGE',
+          productionInputId: `fake-pi-c11-${Date.now()}`,
+        })
+
+        const result = await db.$transaction((tx) =>
+          resolveUnrecordedPurchase(tx, ctxFor(discrepancy, psFx.userId, { supplierId: psFx.supplierId, amount: 500_000, invoiceDate: null })),
+        )
+
+        const moves = await db.stockMove.findMany({ where: { organizationId: psFx.organizationId, productId: psFx.productId, inventoryDiscrepancyId: discrepancy.id } })
+        expect(moves).toHaveLength(1) // بدون خنثی‌کننده
+        expect(moves[0]!.id).toBe(result.stockMoveId)
+        expect(moves[0]!.qty).toBe(5)
+
+        const product = await db.product.findUniqueOrThrow({ where: { id: psFx.productId } })
+        expect(product.stockQty).toBe(0) // -۵ + ۵ (بالابرنده)
+      } finally {
+        await cleanupOrg(psFx.organizationId)
+      }
     })
 
     it('شمارهٔ فاکتور دنبالهٔ موجود سازمان را می‌گیرد، از نو شروع نمی‌کند', async () => {

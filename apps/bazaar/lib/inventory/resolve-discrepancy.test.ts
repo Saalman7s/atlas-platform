@@ -17,6 +17,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/bazaar-client'
 import { applyStockMove } from './apply-stock-move'
+import { DiscrepancyResolutionKindNotAllowedError } from './allowed-resolution-kinds'
 import {
   DiscrepancyAlreadyResolvedError,
   DiscrepancyNotFoundError,
@@ -124,21 +125,30 @@ describe('resolveDiscrepancy — سیم‌کشی چهار نوع نتیجهٔ م
     await db.$disconnect()
   })
 
-  describe('WASTAGE — دیسپچر واقعی، نه هندلر مستقیم', () => {
+  describe('WASTAGE — دیسپچر واقعی، نه هندلر مستقیم (منبع PRODUCTION_SHORTAGE — کارت 22c تصمیم ۲: +qty بالابرنده)', () => {
     let productId: string
     let discrepancyId: string
 
     beforeEach(async () => {
-      productId = await makeProduct(0)
+      productId = await makeProduct(-2) // کسری تولید از قبل موجودی را منفی کرده (ق۲)
       // یک حرکت PURCHASE باقیمت‌دار قبلی — وگرنه resolveWastage واقعی
       // WastageUnitCostUnknownError می‌دهد (پایین، تست جدا همین حالت را می‌سنجد).
       await db.$transaction((tx) =>
         applyStockMove(tx, { organizationId, productId, type: 'PURCHASE', qty: 10, unitCost: 1_000, createdById: userId }),
       )
-      discrepancyId = await makeDiscrepancy({ productId, qty: 2 })
+      // کارت 22c تصمیم ۲ فقط برای PRODUCTION_SHORTAGE واقعاً یک حرکت می‌نویسد — CHECK
+      // دیتابیس `production_source_has_input` این source را به productionInputId
+      // غیر-null مقید می‌کند (بدون FK واقعی، فقط NOT NULL — کامنت سر resolve-supplier-
+      // freebie.ts)، پس یک رشتهٔ یکتای ساختگی کافی است (WASTAGE آن را دنبال نمی‌کند).
+      discrepancyId = await makeDiscrepancy({
+        productId,
+        qty: 2,
+        source: 'PRODUCTION_SHORTAGE',
+        productionInputId: `fake-pi-${Date.now()}-${Math.random()}`,
+      })
     })
 
-    it('ثبت موفق — status به RESOLVED می‌رود، StockMove و ExpenseDoc واقعی (کارت ۰۸) نوشته می‌شوند', async () => {
+    it('ثبت موفق — status به RESOLVED می‌رود، StockMove (+qty) و ExpenseDoc واقعی (کارت ۰۸/22c) نوشته می‌شوند', async () => {
       const input: ResolveDiscrepancyInput = {
         discrepancyId,
         organizationId,
@@ -152,6 +162,13 @@ describe('resolveDiscrepancy — سیم‌کشی چهار نوع نتیجهٔ م
       expect(result.stockMoveId).toBeTruthy()
       expect(result.expenseDocId).toBeTruthy()
       expect(result.purchaseInvoiceId).toBeNull()
+
+      const move = await db.stockMove.findUniqueOrThrow({ where: { id: result.stockMoveId! } })
+      expect(move.qty).toBe(2) // کارت 22c تصمیم ۲: +discrepancy.qty، نه -discrepancy.qty
+      expect(move.inventoryDiscrepancyId).toBe(discrepancyId)
+
+      const product = await db.product.findUniqueOrThrow({ where: { id: productId } })
+      expect(product.stockQty).toBe(10) // -2 (شروع، کسری تولید) + ۱۰ (خرید fixture) + ۲ (ضایعات +qty) = ۱۰
 
       const row = await db.inventoryDiscrepancy.findUniqueOrThrow({ where: { id: discrepancyId } })
       expect(row.status).toBe('RESOLVED')
@@ -209,6 +226,37 @@ describe('resolveDiscrepancy — سیم‌کشی چهار نوع نتیجهٔ م
       const row = await db.inventoryDiscrepancy.findUniqueOrThrow({ where: { id: bareDiscrepancyId } })
       expect(row.status).toBe('OPEN')
       expect(row.resolutionKind).toBeNull()
+    })
+  })
+
+  describe('WASTAGE — منبع STOCK_COUNT (کارت 22c تصمیم ۱): هیچ حرکت انباری نوشته نمی‌شود', () => {
+    it('شمارش از قبل موجودی را به رقم واقعی رساند — ضایعات فقط سند هزینه می‌نویسد، stockQty دست‌نخورده', async () => {
+      const productId = await makeProduct(75) // رقم «شمارش‌شده» — شمارش این را از قبل نوشته
+      await db.$transaction((tx) =>
+        applyStockMove(tx, { organizationId, productId, type: 'PURCHASE', qty: 10, unitCost: 1_000, createdById: userId }),
+      )
+      const discrepancyId = await makeDiscrepancy({ productId, qty: 5, source: 'STOCK_COUNT' })
+
+      const input: ResolveDiscrepancyInput = {
+        discrepancyId,
+        organizationId,
+        actorId: userId,
+        kind: 'WASTAGE',
+        note: 'ضایعات — تست 22c',
+        payload: {},
+      }
+      const result = await db.$transaction((tx) => resolveDiscrepancy(tx, input))
+
+      expect(result.stockMoveId).toBeNull() // کارت 22c تصمیم ۱: هیچ حرکتی نوشته نمی‌شود
+      expect(result.expenseDocId).toBeTruthy()
+      expect(result.purchaseInvoiceId).toBeNull()
+
+      const product = await db.product.findUniqueOrThrow({ where: { id: productId } })
+      expect(product.stockQty).toBe(75 + 10) // فقط حرکت PURCHASE fixture؛ ضایعات چیزی به آن نیفزود
+
+      const row = await db.inventoryDiscrepancy.findUniqueOrThrow({ where: { id: discrepancyId } })
+      expect(row.status).toBe('RESOLVED')
+      expect(row.stockMoveId).toBeNull()
     })
   })
 
@@ -324,6 +372,14 @@ describe('resolveDiscrepancy — سیم‌کشی چهار نوع نتیجهٔ م
       const row = await db.inventoryDiscrepancy.findUniqueOrThrow({ where: { id: discrepancyId } })
       expect(row.status).toBe('RESOLVED')
       expect(row.purchaseInvoiceId).toBe(invoice.id)
+
+      // کارت 22c تصمیم ۱: منبع STOCK_COUNT — موجودی همان رقم شمارش‌شده (۲۰) می‌ماند،
+      // نه ۲۵. دو حرکت نوشته شدند (ورودی اشانتیون + خنثی‌کننده)، Σqty=۰.
+      const product = await db.product.findUniqueOrThrow({ where: { id: productId } })
+      expect(product.stockQty).toBe(20)
+      const moves = await db.stockMove.findMany({ where: { organizationId, productId, inventoryDiscrepancyId: discrepancyId } })
+      expect(moves.reduce((sum, m) => sum + m.qty, 0)).toBe(0)
+      expect(moves.every((m) => m.inventoryDiscrepancyId === discrepancyId)).toBe(true)
     })
   })
 
@@ -352,6 +408,14 @@ describe('resolveDiscrepancy — سیم‌کشی چهار نوع نتیجهٔ م
 
       const row = await db.inventoryDiscrepancy.findUniqueOrThrow({ where: { id: discrepancyId } })
       expect(row.status).toBe('RESOLVED')
+
+      // کارت 22c تصمیم ۱: منبع STOCK_COUNT — موجودی همان رقم شمارش‌شده (۱۰۰) می‌ماند،
+      // نه ۱۰۵. حرکت اصلی هم اکنون inventoryDiscrepancyId دارد (کارت ۲۲: قبلاً نداشت).
+      const product = await db.product.findUniqueOrThrow({ where: { id: productId } })
+      expect(product.stockQty).toBe(100)
+      const moves = await db.stockMove.findMany({ where: { organizationId, productId, inventoryDiscrepancyId: discrepancyId } })
+      expect(moves.reduce((sum, m) => sum + m.qty, 0)).toBe(0)
+      expect(moves.find((m) => m.id === result.stockMoveId)).toBeTruthy()
     })
   })
 
@@ -395,6 +459,41 @@ describe('resolveDiscrepancy — سیم‌کشی چهار نوع نتیجهٔ م
       } finally {
         await db.organization.delete({ where: { id: otherOrg.id } })
       }
+    })
+  })
+
+  describe('دروازهٔ نوع/جهت — کارت 22c تصمیم ۳', () => {
+    it('STOCK_COUNT qty>0 (کسری) + SUPPLIER_FREEBIE نامتناظر ⟹ ۴۲۲ نام‌دار، صفر نوشتن', async () => {
+      const productId = await makeProduct(10)
+      const discrepancyId = await makeDiscrepancy({ productId, qty: 3, source: 'STOCK_COUNT' }) // کسری
+
+      await expect(
+        db.$transaction((tx) =>
+          resolveDiscrepancy(tx, {
+            discrepancyId,
+            organizationId,
+            actorId: userId,
+            kind: 'SUPPLIER_FREEBIE',
+            note: 'آزمون دروازه',
+            payload: { purchaseInvoiceId: 'no-such-invoice' },
+          }),
+        ),
+      ).rejects.toBeInstanceOf(DiscrepancyResolutionKindNotAllowedError)
+
+      const row = await db.inventoryDiscrepancy.findUniqueOrThrow({ where: { id: discrepancyId } })
+      expect(row.status).toBe('OPEN') // رد شد پیش از قفل خوش‌بینانه — status دست‌نخورده
+      expect(row.resolutionKind).toBeNull()
+    })
+
+    it('STOCK_COUNT qty<0 (مازاد) + WASTAGE نامتناظر ⟹ ۴۲۲ نام‌دار', async () => {
+      const productId = await makeProduct(10)
+      const discrepancyId = await makeDiscrepancy({ productId, qty: -3, source: 'STOCK_COUNT' }) // مازاد
+
+      await expect(
+        db.$transaction((tx) =>
+          resolveDiscrepancy(tx, { discrepancyId, organizationId, actorId: userId, kind: 'WASTAGE', note: 'آزمون دروازه', payload: {} }),
+        ),
+      ).rejects.toBeInstanceOf(DiscrepancyResolutionKindNotAllowedError)
     })
   })
 })
