@@ -15,18 +15,18 @@ hooks:
     - matcher: "Bash"
       hooks:
         - type: command
-          command: "${CLAUDE_PROJECT_DIR}/.claude/hooks/worker-guard.sh"
+          command: "f=\"${CLAUDE_PROJECT_DIR}/.claude/hooks/worker-guard.sh\"; [ -x \"$f\" ] || f=\"$HOME/projects/atlas-platform/.claude/hooks/worker-guard.sh\"; [ -x \"$f\" ] && exec \"$f\"; exit 0"
           timeout: 10
     - matcher: "mcp__playwright__.*|mcp__claude-in-chrome__.*|.*browser_.*"
       hooks:
         - type: command
-          command: "${CLAUDE_PROJECT_DIR}/.claude/hooks/worker-guard.sh"
+          command: "f=\"${CLAUDE_PROJECT_DIR}/.claude/hooks/worker-guard.sh\"; [ -x \"$f\" ] || f=\"$HOME/projects/atlas-platform/.claude/hooks/worker-guard.sh\"; [ -x \"$f\" ] && exec \"$f\"; exit 0"
           timeout: 10
   PostToolUse:
     - matcher: "*"
       hooks:
         - type: command
-          command: "${CLAUDE_PROJECT_DIR}/.claude/hooks/worker-guard.sh"
+          command: "f=\"${CLAUDE_PROJECT_DIR}/.claude/hooks/worker-guard.sh\"; [ -x \"$f\" ] || f=\"$HOME/projects/atlas-platform/.claude/hooks/worker-guard.sh\"; [ -x \"$f\" ] && exec \"$f\"; exit 0"
           timeout: 10
 ---
 
