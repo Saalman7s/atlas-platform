@@ -104,6 +104,10 @@ export async function GET(req: NextRequest) {
           depreciationIncluded: false as const,
           // فاز ۲۱ §۵-۴: دورهٔ بسته، ستون‌های فریزشده — هرگز دوباره‌محاسبه (BRIEF ت۶)
           depreciationExpense: period.depreciationExpense,
+          // فاز ۱۹ کارت ۲۲e (پ۱۱): دورهٔ بسته — خواندن ستون ذخیره‌شدهٔ
+          // AccountingPeriod.wastageExpense، عیناً همان مرز depreciationExpense بالا؛
+          // هیچ دوباره‌محاسبه‌ای اینجا نیست.
+          wastageExpense: period.wastageExpense,
           depreciationCoverage: period.depreciationCoverage,
           // فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۳/۵) — دورهٔ بسته: مقدار واقعی یا null (هنوز تأیید
           // نشده). کارت ۳۳ این را به coverage.approval می‌دهد.
@@ -159,6 +163,9 @@ export async function GET(req: NextRequest) {
         // فاز ۲۱ §۵-۴: محاسبهٔ زنده — همان resolvePeriodDepreciation که collectPeriodInputs
         // برای این دوره صدا زده، هرگز یک کوئری موازی تازه (ق۶ پک)
         depreciationExpense: inputs.depreciationExpense,
+        // فاز ۱۹ کارت ۲۲e (پ۱۱): محاسبهٔ زنده — مستقیم از همان inputs که
+        // collectPeriodInputs (کارت ۰۸) بالا ساخته، همان مرز ق۶ پک.
+        wastageExpense: inputs.wastageExpense,
         depreciationCoverage: inputs.depreciationCoverage,
         // فاز ۲۱ کارت ۴۳ — مستقیم از همان inputs که بالا collectPeriodInputs ساخته
         // (کارت ۳۶)، بدون کوئری یا دوباره‌محاسبهٔ تازه (ق۶ پک).
@@ -209,6 +216,8 @@ export async function GET(req: NextRequest) {
       depreciationIncluded: false as const,
       // فاز ۲۱ §۵-۴: ماهانه هم همان resolver، همان collectPeriodInputs (ق۶ پک)
       depreciationExpense: inputs.depreciationExpense,
+      // فاز ۱۹ کارت ۲۲e (پ۱۱): ماهانه هم همان inputs ماهانه که بالا ساخته شده، همان مرز ق۶ پک.
+      wastageExpense: inputs.wastageExpense,
       depreciationCoverage: inputs.depreciationCoverage,
       // فاز ۲۱ کارت ۴۳ — همان inputs ماهانهٔ بالا (کارت ۳۶)، همان مرز ق۶ پک.
       depreciationNoneSubject: inputs.depreciationNoneSubject,

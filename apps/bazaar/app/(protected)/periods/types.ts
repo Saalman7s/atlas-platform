@@ -117,6 +117,12 @@ export interface PeriodPLReportData {
   /** فاز ۲۱ §۵-۴ (کارت ۰۹ منتشر می‌کند) — از قبل داخل periodExpenses است، یک کسر
    *  اضافه نیست؛ فقط تفکیک نمایشی برای قید روی صفحهٔ بستن/گزارش. */
   depreciationExpense: number
+  /** فاز ۱۹ کارت ۲۲e (پ۱۱) — Σ `ExpenseDoc.amount` دستهٔ سیستمی «ضایعات انبار» داخل
+   *  دوره؛ از قبل در `periodExpenses` نشسته (یک کسر اضافه نیست)، فقط تفکیک نمایشی —
+   *  دقیقاً همان نقشِ `depreciationExpense` بالا (`PeriodInputs.wastageExpense`،
+   *  `collect-period-inputs.ts` کارت ۰۸). snapshotِ دورهٔ بسته از ستون ذخیره‌شدهٔ
+   *  `AccountingPeriod.wastageExpense` می‌آید، live از `inputs.wastageExpense`. */
+  wastageExpense: number
   depreciationCoverage: DepreciationCoverage
   /** فاز ۲۱ کارت ۳۲ (ق۱۲ بند ۲ب/۳/۵-۶) — تأیید مدیر بر داشتن قید استهلاک این دوره.
    *  فقط snapshotِ دورهٔ CLOSED+COVERED می‌تواند غیر-null باشد؛ live (quarter یا ماهانه)
