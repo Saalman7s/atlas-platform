@@ -216,6 +216,12 @@ export function PeriodPlBreakdown({ data, coverage }: PeriodPlBreakdownProps) {
     { label: 'بهای تمام‌شدهٔ کالای فروش‌رفته (COGS)', value: data.cogs, emphasis: true },
     { label: 'سود ناخالص', value: data.grossProfit, emphasis: true },
     { label: 'هزینه‌های دورهٔ جاری', value: data.periodExpenses },
+    // فاز ۱۹ کارت ۲۲e (پ۱۱، spec §۵): تفکیک نمایشی wastageExpense از داخل همان
+    // periodExpenses بالا — یک کسر اضافه نیست، دقیقاً همان قاعدهٔ depreciationExpense.
+    // «صفر چیزی نشان نمی‌دهد» (همان قاعدهٔ showNonOperating بالاتر در همین فایل).
+    ...(data.wastageExpense > 0
+      ? [{ label: 'از جمله ضایعات انبار', value: data.wastageExpense, indent: true }]
+      : []),
     { label: 'سود عملیاتی', value: data.operatingProfit, emphasis: true },
     ...(showNonOperating
       ? [

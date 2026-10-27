@@ -182,5 +182,11 @@ export const resolveRecipeFix: ResolutionKindHandler<RecipeInaccuratePayload> = 
     select: { id: true },
   })
 
+  // 🔴 22e (verify-results/card22-rerun.md ردیف ۲): بدون این خط inventoryDiscrepancyId
+  // این حرکت NULL می‌ماند — همان الگوی resolve-wastage.ts (کارت ۰۸، پس از 22c) که بعد
+  // از applyStockMove با یک UPDATE جدا لینک می‌کند، چون applyStockMove خودش id تازه را
+  // برنمی‌گرداند.
+  await tx.stockMove.update({ where: { id: move.id }, data: { inventoryDiscrepancyId: discrepancy.id } })
+
   return { stockMoveId: move.id }
 }

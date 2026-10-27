@@ -181,6 +181,8 @@ describe('resolveRecipeFix (فاز ۱۹ کارت ۰۹ — پ۵ ب)', () => {
     expect(move).not.toBeNull()
     expect(move!.type).toBe('ADJUSTMENT')
     expect(move!.qty).toBe(7) // -stockQty = -(-7) = 7
+    // 22e: حرکت اصلاحی باید به ردیف دفتر مغایرت لینک شود (resolve-wastage.ts idiom)
+    expect(move!.inventoryDiscrepancyId).toBe(ctx.discrepancy.id)
 
     const product = await db.product.findUnique({ where: { id: targetProductId } })
     expect(product!.stockQty).toBe(0) // از -7 به 0
