@@ -297,6 +297,15 @@ describe('closePeriod — frozen wastageExpense (فاز ۱۹ کارت 22g)', () 
     })
     userId = user.id
 
+    // preflight blocker 1: OPENING_SEED_MISSING (دورهٔ اول سازمان — هیچ دورهٔ قبلی)
+    await db2.inventoryValuationSnapshot.create({
+      data: { organizationId, asOf: range.startDate, basis: 'OPENING_SEED', totalValue: 0, createdById: userId },
+    })
+    // preflight blocker 2: PERIOD_END_SNAPSHOT_MISSING
+    await db2.inventoryValuationSnapshot.create({
+      data: { organizationId, asOf: range.endDate, basis: 'PERIOD_END', totalValue: 0, createdById: userId },
+    })
+
     const period = await db2.accountingPeriod.create({
       data: {
         organizationId,
@@ -311,9 +320,10 @@ describe('closePeriod — frozen wastageExpense (فاز ۱۹ کارت 22g)', () 
   })
 
   afterAll(async () => {
-    // ترتیب FK: سند هزینه → دستهٔ هزینه → دوره → کاربر → سازمان
+    // ترتیب FK: سند هزینه → دستهٔ هزینه → اسنپ‌شات → دوره → کاربر → سازمان
     await db2.expenseDoc.deleteMany({ where: { organizationId } })
     await db2.expenseCategory.deleteMany({ where: { organizationId } })
+    await db2.inventoryValuationSnapshot.deleteMany({ where: { organizationId } })
     await db2.accountingPeriod.deleteMany({ where: { organizationId } })
     await db2.user.deleteMany({ where: { organizationId } })
     await db2.organization.delete({ where: { id: organizationId } })
