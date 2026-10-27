@@ -125,8 +125,9 @@
 ```bash
 cd <مخزن نقش>
 T="مدیر — <نقش> / <موضوع> (<کد>)"
-claude --bg --permission-mode bypassPermissions -n "$T" --remote-control="$T" -- "<پرامپت خودبسنده>"
+claude --bg --permission-mode bypassPermissions -n "$T" --remote-control="$T" --effort medium -- "<پرامپت خودبسنده>"
 # مدیر اجرایی اپ: --agent impl-manager هم اضافه شود
+# ORG و EXC (و کار معماری — impl-architect): به‌جای medium، --effort high (سعید ۱۴۰۵/۰۷/۲۴)
 ```
 
 | پرچم | چرا |
