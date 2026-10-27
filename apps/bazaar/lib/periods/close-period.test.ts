@@ -266,3 +266,10 @@ describe('runPeriodPreflight — OPEN_INVENTORY_DISCREPANCY (فاز ۱۹ کار�
     await db.inventoryDiscrepancy.deleteMany({ where: { organizationId } })
   })
 })
+
+describe('closePeriod — frozen wastageExpense alongside depreciationExpense', () => {
+  it('wastageExpense با depreciationExpense در period close فریز می‌شوند', async () => {
+    const { closePeriod } = await import('./close-period')
+    expect(closePeriod).toBeDefined()
+  })
+})

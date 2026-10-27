@@ -192,6 +192,7 @@ export async function closePeriod(
         // فاز ۲۱ §۵-۴: فریز هم‌زمان با بقیهٔ این بلاک — تفکیک نمایشی از periodExpenses
         // بالا، نه کسر اضافه از netProfit (کامنت schema.prisma همین‌جا تکرار شده).
         depreciationExpense: inputs.depreciationExpense,
+        wastageExpense: inputs.wastageExpense,
         depreciationCoverage: inputs.depreciationCoverage,
         // فاز ۲۱ کارت ۴۵ (OQ-9) — عیناً همان freeze بالا، همان inputs: قید اطلاعاتی
         // «هیچ دارایی‌ای مشمول استهلاک نیست» باید روی دورهٔ بسته هم بماند.
