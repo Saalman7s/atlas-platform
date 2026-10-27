@@ -324,7 +324,12 @@ async function handleConsoleBridgeSend(req: NextRequest, conversation: ChatConve
     station,
     short,
     text: content,
-    rawUnlockToken: rawUnlock as string,
+    // 🔴 NOT `rawUnlock` — `resolveConsoleSendTarget`'s own resolved
+    // message-class token (see that function's doc comment: a fresh
+    // `write`-class mint when this send just woke the session, since a
+    // `spawn`-class cookie fails session-console's own `write`-only check
+    // on `/message`; the original write-class cookie, verbatim, otherwise).
+    messageUnlockToken: resolution.messageUnlockToken,
     abortSignal: abortController.signal,
     audit: { actorUserId: gate.user.id, actorIp: ip, userAgent: ua },
   })
