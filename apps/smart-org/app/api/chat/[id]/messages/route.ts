@@ -5,7 +5,7 @@
 // comment on `read_only` for why a workspace admin gets 403 here, not 404
 // — they already know the conversation exists because they can read it).
 import { NextRequest } from 'next/server'
-import { AiRoute, ChatMessageStatus, ChatRole, WorkspaceRole, db, Prisma } from '@/lib/db'
+import { AiRoute, ChatMessageStatus, ChatRole, WorkspaceRole, db, Prisma, type ChatConversation } from '@/lib/db'
 import { chatApiError } from '@/lib/ai/errors'
 import { getConversationAccess } from '@/lib/ai/authz'
 import { getWorkspaceAiTenant } from '@/lib/ai/workspace-link'
@@ -13,6 +13,9 @@ import { sendChatMessage } from '@/lib/ai/hub-client'
 import { currentUser } from '@/lib/current-user'
 import { parseSseEvents, type AiHubEvent } from '@/lib/ai/sse'
 import { requireRouteOneAccess } from '@/lib/ai/staff-access'
+import { getConsoleGate, UNLOCK_COOKIE } from '@/lib/console/auth'
+import { clientIp as consoleClientIp } from '@/app/api/console/actions/_lib'
+import { resolveConsoleSendTarget, buildConsoleBridgeStream } from '@/lib/ai/console-bridge'
 
 export const dynamic = 'force-dynamic'
 
@@ -162,6 +165,193 @@ async function persistAssistantMessage({ assistantMessageId, conversationId, par
   }
 }
 
+interface PersistConsoleBridgeArgs {
+  assistantMessageId: string
+  station: string
+  short: string
+  wokenFirst: boolean
+  parseStream: ReadableStream<Uint8Array>
+  abortSignal: AbortSignal
+}
+
+/**
+ * Same shape/discipline as `persistAssistantMessage` above (card's 🔴 rule:
+ * a `ChatMessage` left `STREAMING` is a bug), reading the SAME wire frames
+ * `console-bridge.ts`'s stream emits via the SAME `parseSseEvents` — no
+ * second parser. Differs in exactly two ways the card asks for: no
+ * `usage`/`providerSessionId` round-trip (this path never produces one —
+ * see the 🔴 comment on this route's `consoleStation` branch above), and
+ * `events` always carries a `console: {station, short, wokenFirst}` block,
+ * never conditionally omitted like the gateway branch's `toolEvents`.
+ */
+async function persistConsoleBridgeMessage({
+  assistantMessageId,
+  station,
+  short,
+  wokenFirst,
+  parseStream,
+  abortSignal,
+}: PersistConsoleBridgeArgs): Promise<void> {
+  let outputText = ''
+  const toolEvents: AiHubEvent[] = []
+  let sawDone = false
+  let errorMessage: string | null = null
+  let errorCode: string | null = null
+
+  try {
+    for await (const event of parseSseEvents(parseStream, abortSignal)) {
+      switch (event.type) {
+        case 'text_delta':
+          outputText += event.text
+          break
+        case 'tool_event':
+          toolEvents.push(event)
+          break
+        case 'error':
+          errorMessage = event.message
+          errorCode = event.code ?? null
+          break
+        case 'done':
+          sawDone = true
+          break
+        // 'usage' is never emitted on this branch (no gateway call, no
+        // UsageRecord) — if it ever is, treat it like any other unhandled
+        // event: ignored, never a crash.
+      }
+      if (event.type === 'done' || event.type === 'error') break
+    }
+  } catch (error) {
+    errorMessage = error instanceof Error ? error.message : String(error)
+  }
+
+  const status = sawDone && !errorMessage ? ChatMessageStatus.DONE : ChatMessageStatus.ERROR
+
+  await db.chatMessage.update({
+    where: { id: assistantMessageId },
+    data: {
+      content: outputText,
+      status,
+      // عمدی، نه گپ: این شاخه هرگز درگاه را صدا نمی‌زند، پس توکن/هزینه‌ای
+      // برای شمردن نیست — `usageRecordId` همیشه NULL می‌ماند (ستون پیش‌فرض).
+      inputTokens: 0,
+      outputTokens: 0,
+      events: {
+        toolEvents,
+        console: { station, short, wokenFirst },
+        ...(errorMessage ? { error: { message: errorMessage, code: errorCode } } : {}),
+      } as unknown as Prisma.InputJsonValue,
+    },
+  })
+}
+
+/**
+ * The `consoleStation`/`consoleShortId` branch of `POST`, split out only
+ * because the function was already long — same ownership, same file, card
+ * ۴۹'s own path. Pre-flight (gate, unlock class, fresh session lookup,
+ * wake-if-needed) all happen BEFORE either `ChatMessage` row is created —
+ * same posture as the gateway branch's earlier `route_not_allowed` 403
+ * (reject before writing anything), so a rejected send leaves no row at
+ * all, not a `STREAMING` one that then has to be unwound.
+ */
+async function handleConsoleBridgeSend(req: NextRequest, conversation: ChatConversation, content: string): Promise<Response> {
+  // 🔴 Card ۴۱'s lesson, reapplied here: re-check the CONSOLE gate on every
+  // send, not just once at attach time — the same reasoning as the
+  // gateway branch's `requireRouteOneAccess` re-check just below this
+  // function. Denied ⇒ 404, never 403 (the console's existence must never
+  // leak), same posture as every `api/console/**` route.
+  const gate = await getConsoleGate(req)
+  if (!gate.ok) return jsonResponse(chatApiError('not_found', 404), 404)
+
+  const station = conversation.consoleStation as string
+  const short = conversation.consoleShortId as string
+  const rawUnlock = req.cookies.get(UNLOCK_COOKIE)?.value ?? null
+  const ip = consoleClientIp(req)
+  const ua = req.headers.get('user-agent')
+
+  const resolution = await resolveConsoleSendTarget({
+    station,
+    short,
+    rawUnlockToken: rawUnlock,
+    userId: gate.user.id,
+    audit: { actorUserId: gate.user.id, actorIp: ip, userAgent: ua },
+  })
+
+  if (resolution.kind === 'requires_unlock') {
+    // 🔴 Card's own rule: EXACTLY the JSON shape `app/api/console/actions/
+    // **` already returns for the same situation (`requiresUnlock: true,
+    // verbClass`) — not `chatApiError`'s shape — because card ۵۰'s UI
+    // reuses the SAME step-up dialog trigger for both subsystems.
+    return jsonResponse(
+      { success: false, error: 'نیاز به تایید دومرحله‌ای', requiresUnlock: true, verbClass: resolution.verbClass },
+      403,
+    )
+  }
+  if (resolution.kind === 'session_not_found') {
+    return jsonResponse(chatApiError('not_found', 404, { message: 'سشن کنسول دیگر در دسترس نیست' }), 404)
+  }
+  if (resolution.kind === 'upstream_error') {
+    return jsonResponse(chatApiError('provider_error', 502, { message: resolution.message }), 502)
+  }
+  if (resolution.kind === 'wake_failed') {
+    // Card: "wake ناموفق ⇒ همان خطا به کلاینت، پیام فرستاده نشود" — forward
+    // session-console's own body (carries `availableMb`/`requiredMb` for
+    // `insufficient_memory`, etc.) almost verbatim rather than inventing a
+    // thinner shape, so a future UI can reuse the same translation table
+    // card ۴۸ builds for the console dashboard's own wake button.
+    const status = resolution.status >= 400 && resolution.status < 600 ? resolution.status : 502
+    const upstream = resolution.body ?? {}
+    return jsonResponse({ success: false, ...upstream, error: (upstream.error as string) ?? 'wake_failed' }, status)
+  }
+
+  // resolution.kind === 'ready' — committed to sending. Same row order as
+  // the gateway branch: USER row first, then the ASSISTANT placeholder
+  // (`STREAMING`) whose id is this card's own idempotency anchor (no
+  // upstream `Idempotency-Key` here — session-console's message verb has
+  // no such concept — but the row itself still must never surface to the
+  // client before it exists).
+  await db.chatMessage.create({
+    data: { conversationId: conversation.id, role: ChatRole.USER, content, status: ChatMessageStatus.DONE },
+  })
+  const assistantMessage = await db.chatMessage.create({
+    data: { conversationId: conversation.id, role: ChatRole.ASSISTANT, content: '', status: ChatMessageStatus.STREAMING },
+  })
+
+  const abortController = new AbortController()
+  const onReqAbort = () => abortController.abort()
+  req.signal?.addEventListener('abort', onReqAbort)
+
+  const sourceStream = buildConsoleBridgeStream({
+    station,
+    short,
+    text: content,
+    rawUnlockToken: rawUnlock as string,
+    abortSignal: abortController.signal,
+    audit: { actorUserId: gate.user.id, actorIp: ip, userAgent: ua },
+  })
+
+  const [passthrough, parseBranch] = sourceStream.tee()
+  const wrapped = toCancelableStream(passthrough, () => abortController.abort())
+
+  void persistConsoleBridgeMessage({
+    assistantMessageId: assistantMessage.id,
+    station,
+    short,
+    wokenFirst: resolution.wokenFirst,
+    parseStream: parseBranch,
+    abortSignal: abortController.signal,
+  }).finally(() => req.signal?.removeEventListener('abort', onReqAbort))
+
+  return new Response(wrapped, {
+    status: 200,
+    headers: {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-cache, no-transform',
+      connection: 'keep-alive',
+      'x-accel-buffering': 'no',
+    },
+  })
+}
+
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await currentUser()
   if (!user?.id) return jsonResponse(chatApiError('not_found', 404), 404)
@@ -182,6 +372,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     typeof body === 'object' && body !== null ? (body as Record<string, unknown>).content : undefined
   if (typeof content !== 'string' || !content.trim()) {
     return jsonResponse(chatApiError('bad_request', 400, { message: 'content الزامی است' }), 400)
+  }
+
+  // کارت ۴۹ — گفتگوی چسبیده به یک سشن کنسول: یک شاخه‌ی کاملاً جدا، نه یک
+  // مسیر جدا. 🔴 درگاه هوش مصنوعی اصلاً صدا زده نمی‌شود — نه
+  // `getWorkspaceAiTenant`، نه `sendChatMessage` (پایین‌تر در این فایل، فقط
+  // در شاخه‌ی زیر این `if`)، نه `requireRouteOneAccess`. این پیام سهمیه‌ی
+  // درگاه را خرج نمی‌کند و `UsageRecord` نمی‌سازد — عمدی، نه گپی که بعداً
+  // کسی «باگ» صدایش کند: پیام از راه `services/session-console` به یک سشن
+  // Claude Code ی موجود می‌رود، نه به یک فراخوان مدل تازه.
+  if (conversation.consoleStation && conversation.consoleShortId) {
+    return handleConsoleBridgeSend(req, conversation, content.trim())
   }
 
   if (!user.workspaceId) return jsonResponse(chatApiError('no_workspace', 400), 400)
