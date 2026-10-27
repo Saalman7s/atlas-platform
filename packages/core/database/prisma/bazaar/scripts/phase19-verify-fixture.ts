@@ -22,13 +22,24 @@
 // ردیف `AccountingPeriod` در کل (۲ روی A، ۲ روی C)، همه در پایان، بعد از همهٔ
 // نوشتن‌ها، مستقیماً با Prisma (نه از راه `closePeriod()` واقعی؛ دلیل در بخش ۷ پایین).
 //
+// 🔴 کارت 19d (۱۴۰۵/۰۸/۰۵، گپ ردیف ۴ `card22b-rerun.md`): نه A نه C نمی‌توانند
+// OPEN_PERIOD_IN_PAST را زنده نشان دهند — A همیشه یک دورهٔ OPEN طبیعی دارد و C همیشه
+// یک «فصل بعد» OPEN-هنوز-نشروع‌شده دارد که با `startDate` دیرتر همیشه در
+// `latestOpenPeriod` می‌برد (resolution-period.ts:94-99). سازمان B («کنترل بی‌دخالت»
+// تا این‌جا) حالا دو ردیف `AccountingPeriod` می‌گیرد — فصل جاری CLOSED، فصل پیش از آن
+// OPEN به‌شکل «به‌ظاهر بازگشایی‌شده» — و **بدون هیچ فصل بعد**، تا همان دورهٔ قدیمی‌تر
+// `latestOpenPeriod` بماند. شش ردیف `AccountingPeriod` در کل (۲ روی A، ۲ روی C، ۲ روی
+// B)، به‌علاوهٔ دو `InventoryValuationSnapshot` تازهٔ سازمان B (بخش ۷ پایین توضیح
+// می‌دهد کدام‌ها و چرا).
+//
 // ─── چرا منطق واقعی import می‌شود، نه بازنویسی دستی (الگوی کارت ۱۴ فاز ۱۷/۲۱) ───
 // `buildProductionInputs`، `computePurchaseItems`، `replaceExpenseLines`،
 // `openCreditForInvoice`، `recomputeProductionCost`، `resolveCostBasis`/
 // `resolveInvoiceItemCost`، `resolveFreebieLine`، `computeAdjustment`،
 // `resolveCountAdjustmentUnitCost`، `applyStockMove`، `openProductionShortageDiscrepancy`،
 // `openStockCountDiscrepancy`، `resolveDiscrepancy`، `valueStockAt`/`movingAverageCostAt`،
-// `jalaliQuarterRange`/`jalaliQuarterOf`، `assertPeriodOpen` — همه از `apps/bazaar/lib`.
+// `jalaliQuarterRange`/`jalaliQuarterOf`، `assertPeriodOpen`، `writeValuationSnapshot`
+// (کارت 19d) — همه از `apps/bazaar/lib`.
 // فقط «ساخت سند تولید/خرید/فروش و تأییدش» این‌جا بندبه‌بند از routeهای واقعی کپی شده
 // (آن‌ها خودشان تابع lib جدا ندارند، کامنت فایل‌های route همین را می‌گویند)، بدون
 // هیچ فرمول بازنویسی‌شده.
@@ -54,6 +65,8 @@ import { openProductionShortageDiscrepancy } from '../../../../../../apps/bazaar
 import { computeAdjustment } from '../../../../../../apps/bazaar/lib/inventory/compute-adjustment'
 import { openStockCountDiscrepancy, resolveCountAdjustmentUnitCost } from '../../../../../../apps/bazaar/lib/inventory/count-discrepancy'
 import { movingAverageCostAt, valueStockAt, type ValuationMove } from '../../../../../../apps/bazaar/lib/inventory/valuation'
+import { writeValuationSnapshot } from '../../../../../../apps/bazaar/lib/inventory/write-valuation-snapshot'
+import type { ValuationBasis } from '../../../../../../apps/bazaar/lib/inventory/valuation-as-of'
 import { resolveDiscrepancy } from '../../../../../../apps/bazaar/lib/inventory/resolve-discrepancy'
 import { jalaliQuarterOf, jalaliQuarterRange } from '../../../../../../apps/bazaar/lib/periods/jalali-quarter'
 import { assertPeriodOpen, ClosedPeriodError } from '../../../../../../apps/bazaar/lib/periods/closed-period-guard'
@@ -854,6 +867,54 @@ async function buildOrgCOpenDiscrepancy(ctx: Awaited<ReturnType<typeof ensureOrg
   console.log('✅ مغایرت OPEN سازمان C ساخته شد (resolve نمی‌شود — کار زنده‌سنجی کارت‌های ۲۱/۲۲).')
 }
 
+// کارت 19d (۱۴۰۵/۰۸/۰۵ — گپ ردیف ۴ card22b-rerun.md): سازمان B، تا الان «کنترل بی‌دخالت»
+// (PACK.md ownership table — هیچ کارت دیگری اینجا نمی‌نویسد)، حالا تنها خانهٔ
+// OPEN_PERIOD_IN_PAST می‌شود — دقیقاً به همان دلیلی که سازمان A/C نمی‌توانند: سازمان A
+// همیشه یک دورهٔ OPEN طبیعی دارد (۱۹b)، سازمان C همیشه یک «فصل بعد» OPEN-هنوز-نشروع‌شده
+// دارد (۱۹b) که با startDate دیرتر همیشه در latestOpenPeriod برنده می‌شود
+// (resolution-period.ts:94-99) — رفتاری که card22b-rerun.md ردیف ۴ زنده سنجید. سازمان B
+// هیچ‌کدام را ندارد، پس بعد از این یک مغایرت OPEN، تنها نیاز دورهٔ خودش (بخش ۷) است.
+async function buildOrgBOpenDiscrepancy(ctx: Awaited<ReturnType<typeof ensureOrgB>>): Promise<void> {
+  const { org, admin, product } = ctx
+  const existing = await db.inventoryDiscrepancy.findFirst({
+    where: { organizationId: org.id, productId: product.id, source: 'STOCK_COUNT' },
+    select: { id: true },
+  })
+  if (existing) return
+
+  await db.$transaction(async (tx) => {
+    const now = new Date()
+    await assertPeriodOpen(tx, org.id, now) // باید پیش از بخش ۷ (دوره‌های B) اجرا شود — main() این را تضمین می‌کند.
+
+    const p = await tx.product.findFirstOrThrow({ where: { id: product.id, organizationId: org.id }, select: { stockQty: true } })
+    const systemQty = p.stockQty ?? 0
+    const countedQty = Math.max(0, systemQty - 5) // کسری ۵ واحد، همان الگوی A/C.
+    const diff = computeAdjustment(systemQty, countedQty)
+    if (!diff.hasDifference) throw new Error('FIXTURE_ASSUMPTION_BROKEN: شمارش سازمان B باید اختلاف داشته باشد')
+
+    const unitCost = diff.qty > 0 ? await resolveCountAdjustmentUnitCost(tx, org.id, product.id, now) : null
+    await applyStockMove(tx, {
+      organizationId: org.id,
+      productId: product.id,
+      type: 'ADJUSTMENT',
+      qty: diff.qty,
+      unitCost,
+      note: 'شمارش انبار (فیکسچر ف۱۹، سازمان B — کارت 19d)',
+      createdById: admin.id,
+    })
+    await openStockCountDiscrepancy(tx, {
+      organizationId: org.id,
+      productId: product.id,
+      qty: -diff.qty,
+      systemQtyAtDiscovery: systemQty,
+      stockMoveId: null,
+      createdById: admin.id,
+    })
+  })
+
+  console.log('✅ مغایرت OPEN سازمان B ساخته شد (کارت 19d — برای دستورالعمل OPEN_PERIOD_IN_PAST زندهٔ VERIFY_ENV.md).')
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // ۷ — کارت 19b (۱۴۰۵/۰۸/۰۵، بازبینی کارت ۱۹) + کارت 19c (۱۴۰۵/۰۸/۰۵): دو دورهٔ متفاوت
 //     روی دو سازمان متفاوت، به‌علاوهٔ یک دورهٔ CLOSED پیشین روی A —
@@ -997,6 +1058,80 @@ async function ensureOpenNotStartedNextPeriod(orgId: string) {
   })
 }
 
+// کارت 19d (۱۴۰۵/۰۸/۰۵): فصل *پیش از* فصل جاری سازمان B، به‌شکل «به‌ظاهر بازگشایی‌شده
+// توسط SUPER_ADMIN» — روایت: این دوره یک بار واقعاً بسته شده (closedAt/closedById
+// زیر)، سپس super-admin@phase19.verify.local (تنها SUPER_ADMIN این DB، سازمان A) آن
+// را بازگشایی کرده — عیناً همان چهار ستونی که reopenPeriod واقعی (گام ۷،
+// reopen-period.ts) می‌نویسد: status→OPEN، reopenedAt، reopenedById، reopenCount++،
+// entriesReissueRequired=true. closedAt/closedById هرگز پاک نمی‌شوند (ق۱۴ فاز ۱۷ —
+// تاریخچه است، نه پرچم)، درست مثل بازگشایی واقعی.
+//
+// 🔴 عمداً هیچ InventoryValuationSnapshot (PERIOD_END) برای این بازه نوشته نمی‌شود:
+// reopenPeriod واقعی دقیقاً همین اسنپ‌شات را حذف می‌کند (گام ۶، reopen-period.ts:432-438)
+// — نوشتن و بعد حذفش همان نتیجهٔ نهایی می‌دهد، پس این‌جا مستقیم به آن نتیجه می‌رسیم.
+// OPENING_SEED این بازه (section 7 پایین‌تر می‌نویسدش) دست‌نخورده می‌ماند — بازگشایی
+// فقط PERIOD_END را حذف می‌کند، نه OPENING_SEED را.
+//
+// 🔴 عمداً هیچ «فصل بعدِ» OPEN-هنوز-نشروع‌شده‌ای برای سازمان B ساخته نمی‌شود (کارت 19d:
+// «no later period») — همین غیاب است که این دوره را latestOpenPeriod می‌کند
+// (resolution-period.ts:94-99: جدیدترین OPEN بر اساس startDate؛ سازمان C همیشه با
+// فصل بعدش می‌برد، سازمان B چیزی برای رقابت ندارد) و چون endDate آن پیش از «الان»ست،
+// open-period-in-past رسیدنی می‌شود — گپ ردیف ۴ card22b-rerun.md.
+async function ensureReopenedPriorPeriod(orgId: string, closedById: string, reopenedById: string) {
+  const now = new Date()
+  const cur = jalaliQuarterOf(now)
+  const prior = cur.quarter <= 1 ? { jalaliYear: cur.jalaliYear - 1, quarter: 4 } : { jalaliYear: cur.jalaliYear, quarter: cur.quarter - 1 }
+  const range = jalaliQuarterRange(prior.jalaliYear, prior.quarter)
+  const existing = await db.accountingPeriod.findFirst({ where: { organizationId: orgId, jalaliYear: prior.jalaliYear, quarter: prior.quarter } })
+  if (existing) {
+    // ایدمپوتنسی: اگر اجرای قبلی همین اسکریپت قبلاً این دوره را به حالت «بازگشایی‌شده»
+    // رسانده، دوباره‌نویسی نمی‌کنیم — چاپ دوبارهٔ همین مقادیر باید عیناً یکی باشد
+    // (کارت 19d، «Two runs identical»).
+    if (existing.status === 'OPEN' && existing.reopenedAt) return existing
+    return db.accountingPeriod.update({
+      where: { id: existing.id },
+      data: {
+        status: 'OPEN',
+        closedAt: existing.closedAt ?? now,
+        closedById: existing.closedById ?? closedById,
+        reopenedAt: now,
+        reopenedById,
+        reopenCount: (existing.reopenCount ?? 0) + 1,
+        entriesReissueRequired: true,
+      },
+    })
+  }
+  return db.accountingPeriod.create({
+    data: {
+      organizationId: orgId,
+      jalaliYear: prior.jalaliYear,
+      quarter: prior.quarter,
+      startDate: range.startDate,
+      endDate: range.endDate,
+      status: 'OPEN',
+      closedAt: now,
+      closedById,
+      reopenedAt: now,
+      reopenedById,
+      reopenCount: 1,
+      entriesReissueRequired: true,
+    },
+  })
+}
+
+// کارت 19d: نگهبان یک InventoryValuationSnapshot — همان `writeValuationSnapshot`
+// واقعی (app/api/inventory/valuation/route.ts POST صدایش می‌زند) را صدا می‌زند، نه
+// یک عدد دستی؛ فقط پیش از نوشتن چک می‌کند که @@unique([organizationId, asOf, basis])
+// از قبل پر نشده باشد — idempotent بدون تکیه به P2002 (ق۷ پک: ایدمپوتنسی هر بخش
+// مستقل است، همان الگوی توابع دوره‌های بالا).
+async function ensureValuationSnapshot(orgId: string, asOf: Date, basis: ValuationBasis, createdById: string) {
+  const existing = await db.inventoryValuationSnapshot.findUnique({
+    where: { organizationId_asOf_basis: { organizationId: orgId, asOf, basis } },
+  })
+  if (existing) return existing
+  return db.$transaction((tx) => writeValuationSnapshot(tx, { organizationId: orgId, asOf, basis, createdById }))
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // ۸ — خلاصهٔ قابل‌چسباندن.
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -1024,8 +1159,10 @@ async function printSummary(ctx: {
   periodClosedA: PeriodSummary
   periodClosedC: PeriodSummary
   periodOpenNotStartedC: PeriodSummary
+  periodReopenedPriorB: PeriodSummary
+  periodClosedB: PeriodSummary
 }) {
-  const { orgA, orgB, orgC, periodOpenA, periodClosedA, periodClosedC, periodOpenNotStartedC } = ctx
+  const { orgA, orgB, orgC, periodOpenA, periodClosedA, periodClosedC, periodOpenNotStartedC, periodReopenedPriorB, periodClosedB } = ctx
   const now = new Date()
 
   const milkMoves = await db.stockMove.findMany({
@@ -1064,6 +1201,12 @@ async function printSummary(ctx: {
 
   const discrepanciesC = await db.inventoryDiscrepancy.findMany({
     where: { organizationId: orgC.org.id },
+    select: { id: true, source: true, productId: true, qty: true, status: true },
+    orderBy: { createdAt: 'asc' },
+  })
+
+  const discrepanciesB = await db.inventoryDiscrepancy.findMany({
+    where: { organizationId: orgB.org.id },
     select: { id: true, source: true, productId: true, qty: true, status: true },
     orderBy: { createdAt: 'asc' },
   })
@@ -1125,6 +1268,17 @@ async function printSummary(ctx: {
     process.exitCode = 1
   }
 
+  console.log('\ninventory discrepancies (سازمان B):')
+  for (const d of discrepanciesB) {
+    console.log(`  id=${d.id}  source=${d.source}  product=${d.productId}  qty=${d.qty}  status=${d.status}`)
+  }
+  const openCountB = discrepanciesB.filter((d) => d.status === 'OPEN').length
+  console.log(`  جمع: ${discrepanciesB.length} ردیف، ${openCountB} باز (OPEN) — کارت 19d: دستورالعمل OPEN_PERIOD_IN_PAST زندهٔ VERIFY_ENV.md روی همین ردیف`)
+  if (openCountB < 1) {
+    console.error('🔴 سازمان B هم باید دست‌کم یک مغایرت OPEN داشته باشد (کارت 19d) — این صفر است.')
+    process.exitCode = 1
+  }
+
   console.log('\nراهنمای کارت‌های ۲۱–۲۳ — کدام مغایرت برای کدام نوع نتیجه:')
   console.log(`  PURCHASE_INVOICE_ERROR (correctedUnitPrice): discrepancy از productX ← purchaseInvoiceId=${invoicePI3.id} purchaseInvoiceItemId=${invoicePI3.items[0]!.id}`)
   console.log(`  SUPPLIER_FREEBIE (OQ-7=ج، حمل سرشکن مجدد): discrepancy از productY ← purchaseInvoiceId=${invoicePI4.id} (فاکتور حمل دارد و ماندهٔ باز هم همین است)`)
@@ -1153,6 +1307,16 @@ async function printSummary(ctx: {
     `  OPEN هنوز شروع‌نشده (فصل بعد): id=${periodOpenNotStartedC.id}  ۱۴۰۵ ف${periodOpenNotStartedC.quarter.toLocaleString('fa-IR')}  ` +
       `[${periodOpenNotStartedC.startDate.toISOString()} .. ${periodOpenNotStartedC.endDate.toISOString()}]`,
   )
+  console.log('\nperiods (سازمان B) — کارت 19d: فصل جاری CLOSED · فصل پیش از آن OPEN (به‌ظاهر بازگشایی‌شده) · بدون فصل بعد:')
+  console.log(
+    `  CLOSED (فصل جاری): id=${periodClosedB.id}  ${faYear(periodClosedB.jalaliYear)} ف${periodClosedB.quarter.toLocaleString('fa-IR')}  status=${periodClosedB.status}  ` +
+      `[${periodClosedB.startDate.toISOString()} .. ${periodClosedB.endDate.toISOString()}]`,
+  )
+  console.log(
+    `  OPEN (فصل پیش از جاری، بازگشایی‌شده): id=${periodReopenedPriorB.id}  ${faYear(periodReopenedPriorB.jalaliYear)} ف${periodReopenedPriorB.quarter.toLocaleString('fa-IR')}  status=${periodReopenedPriorB.status}  ` +
+      `[${periodReopenedPriorB.startDate.toISOString()} .. ${periodReopenedPriorB.endDate.toISOString()}] — latestOpenPeriod (resolution-period.ts) چون فصل بعدی برای B نیست؛ ` +
+      'endDate آن پیش از «الان» ⟹ open-period-in-past روی «دورهٔ جاری»',
+  )
   console.log('═══════════════════════════════════════════════════════════════════════════════════\n')
 }
 
@@ -1168,6 +1332,7 @@ async function main() {
   await buildShortProductionOrder(orgA)
   await buildStockCountShortageAndResolveWastage(orgA)
   await buildOrgCOpenDiscrepancy(orgC)
+  await buildOrgBOpenDiscrepancy(orgB) // کارت 19d — باید پیش از بخش ۷ (دوره‌های B) اجرا شود، همان دلیل C.
 
   // 🔴 ترتیب: دوره‌ها همیشه آخر — همهٔ نوشتن‌های بالا به «الان» واقعی نیاز دارند که
   // هنوز هیچ دورهٔ CLOSED ای آن را نپوشانده (بخش ۷ بالاتر توضیح کامل می‌دهد).
@@ -1180,7 +1345,30 @@ async function main() {
   const periodClosedC = await ensureClosedCurrentPeriod(orgC.org.id, orgC.admin.id)
   const periodOpenNotStartedC = await ensureOpenNotStartedNextPeriod(orgC.org.id)
 
-  await printSummary({ orgA, orgB, orgC, periodOpenA, periodClosedA, periodClosedC, periodOpenNotStartedC })
+  // کارت 19d: سازمان B — فصل *پیش از* جاری «بازگشایی‌شده» (OPEN)، فصل جاری CLOSED،
+  // بی‌هیچ فصل بعد. ترتیب روایی (پیش از این‌که مستقیم با Prisma نوشته شود): پیش از
+  // جاری بسته شد، جاری بسته شد، بعد پیش از جاری بازگشایی شد — همان چیزی که دو خط
+  // زیر و اسنپ‌شات‌های بعدش مدل می‌کنند.
+  const periodReopenedPriorB = await ensureReopenedPriorPeriod(orgB.org.id, orgB.admin.id, orgA.superAdmin.id)
+  const periodClosedB = await ensureClosedCurrentPeriod(orgB.org.id, orgB.admin.id)
+  // OPENING_SEED دورهٔ پیش از جاری (اولین دورهٔ تاریخ سازمان B) — بازگشایی آن را حذف
+  // نمی‌کند (reopen-period.ts گام ۶ فقط PERIOD_END را حذف می‌کند). PERIOD_END دورهٔ
+  // جاری — برای بستن همان دوره لازم است و هیچ اقدام بعدی آن را حذف نمی‌کند. PERIOD_END
+  // دورهٔ پیش از جاری عمداً نوشته نمی‌شود (توضیح کامل بالای ensureReopenedPriorPeriod).
+  await ensureValuationSnapshot(orgB.org.id, periodReopenedPriorB.startDate, 'OPENING_SEED', orgB.admin.id)
+  await ensureValuationSnapshot(orgB.org.id, periodClosedB.endDate, 'PERIOD_END', orgB.admin.id)
+
+  await printSummary({
+    orgA,
+    orgB,
+    orgC,
+    periodOpenA,
+    periodClosedA,
+    periodClosedC,
+    periodOpenNotStartedC,
+    periodReopenedPriorB,
+    periodClosedB,
+  })
 }
 
 main()
