@@ -30,6 +30,13 @@ import {
   clientIp,
   ConsoleUpstreamError,
 } from '../_lib'
+// Single source of truth for the code ⇒ Persian-sentence table (card ۴۸'s
+// own translation requirement): this route calls it too, not just the
+// dialog, so a plain `curl` against this endpoint ALSO shows the Persian
+// sentence directly — never just a bare `code` a human has to look up.
+// Safe to import server-side: `strings.ts`/`console/strings.ts` have no
+// `'use client'` directive and no server-only import.
+import { wakeErrorMessage } from '@/app/dashboard/console/_actions/strings'
 
 export const dynamic = 'force-dynamic'
 
@@ -51,37 +58,45 @@ interface WakeBody {
  * already uses for `chatErrorMessage` (`dashboard/chat/strings.ts`).
  */
 function wakeErrorPayload(status: number, json: Record<string, unknown> | null) {
-  const code = (json?.error as string) ?? 'unknown'
-  switch (code) {
+  const upstreamCode = (json?.error as string) ?? 'unknown'
+  switch (upstreamCode) {
     case 'session_running':
-      return { success: false as const, code: 'session_running' as const }
+      return { success: false as const, code: 'session_running' as const, error: wakeErrorMessage('session_running') }
     case 'needs_confirmation':
-      return { success: false as const, code: 'needs_confirmation' as const }
-    case 'not_wakeable':
-      return { success: false as const, code: 'not_wakeable' as const, state: (json?.state as string) ?? null }
+      return { success: false as const, code: 'needs_confirmation' as const, error: wakeErrorMessage('needs_confirmation') }
+    case 'not_wakeable': {
+      const state = (json?.state as string) ?? null
+      return { success: false as const, code: 'not_wakeable' as const, state, error: wakeErrorMessage('not_wakeable', { state }) }
+    }
     case 'missing_respawn_flags':
-      return { success: false as const, code: 'missing_respawn_flags' as const }
-    case 'insufficient_memory':
+      return { success: false as const, code: 'missing_respawn_flags' as const, error: wakeErrorMessage('missing_respawn_flags') }
+    case 'insufficient_memory': {
+      const availableMb = (json?.availableMb as number | null) ?? null
+      const requiredMb = (json?.requiredMb as number | null) ?? null
       return {
         success: false as const,
         code: 'insufficient_memory' as const,
-        availableMb: (json?.availableMb as number | null) ?? null,
-        requiredMb: (json?.requiredMb as number | null) ?? null,
+        availableMb,
+        requiredMb,
+        error: wakeErrorMessage('insufficient_memory', { availableMb, requiredMb }),
       }
+    }
     case 'station_quota_exhausted': {
       const quota = json?.quota as { resetTime24h?: string | null } | undefined
+      const resetTime24h = quota?.resetTime24h ?? null
       return {
         success: false as const,
         code: 'station_quota_exhausted' as const,
-        resetTime24h: quota?.resetTime24h ?? null,
+        resetTime24h,
+        error: wakeErrorMessage('station_quota_exhausted', { resetTime24h }),
       }
     }
     case 'session_not_found':
-      return { success: false as const, code: 'session_not_found' as const }
+      return { success: false as const, code: 'session_not_found' as const, error: wakeErrorMessage('session_not_found') }
     case 'write_rate_limited':
     case 'wake_rate_limited':
     case 'wake_daily_limit':
-      return { success: false as const, code: 'wake_rate_limited' as const }
+      return { success: false as const, code: 'wake_rate_limited' as const, error: wakeErrorMessage('wake_rate_limited') }
     default:
       return { success: false as const, code: 'unknown' as const, error: `خطای کنسول (${status})` }
   }
