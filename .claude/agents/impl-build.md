@@ -10,6 +10,24 @@ skills:
 disallowedTools: Agent, Artifact, mcp__ccd_session__spawn_task
 experimental:
   cacheTtl: 1h
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: "${CLAUDE_PROJECT_DIR}/.claude/hooks/worker-guard.sh"
+          timeout: 10
+    - matcher: "mcp__playwright__.*|mcp__claude-in-chrome__.*|.*browser_.*"
+      hooks:
+        - type: command
+          command: "${CLAUDE_PROJECT_DIR}/.claude/hooks/worker-guard.sh"
+          timeout: 10
+  PostToolUse:
+    - matcher: "*"
+      hooks:
+        - type: command
+          command: "${CLAUDE_PROJECT_DIR}/.claude/hooks/worker-guard.sh"
+          timeout: 10
 ---
 
 You execute one numbered card from a task pack. The full rules are in the
