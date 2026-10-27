@@ -16,7 +16,7 @@
 // ۴۰۴ یا `configured:false` ⇒ اصلاً در DOM نیست (نه خالی، نه قفل، نه پیام).
 // این فایل هیچ گیتِ دسترسیِ تازه‌ای نمی‌سازد و هیچ مسیرِ API ای ندارد — فقط
 // نتیجه‌ی گیتِ سمت سرور (`lib/console/auth/gate.ts`) را نمی‌شکند.
-import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { Badge, Button, Input, KeenIcon, ScrollArea } from '@atlas/ui'
 import { cn } from '@/lib/utils'
 import { toPersianDigits } from '@/app/dashboard/console/strings'
@@ -64,6 +64,12 @@ export interface SessionRailProps {
    * استفاده کند — بی تغییرِ این فایل.
    */
   onSelectSession: (row: ConsoleSessionRow) => void
+  /**
+   * کارت ۴۶: وقتی sessions از hook عوض می‌شود، والد را خبر کن تا بتواند
+   * ردیف انتخاب‌شده را derive کند (یک poll، دو صفحه).
+   * optional — ریل بدون آن هم کار می‌کند (صفحه‌ی کنسول قدیمی).
+   */
+  onSessionsChange?: (sessions: ConsoleSessionRow[], stationErrors: ConsoleSessionRow[]) => void
 }
 
 function SectionHeading({ title, count }: { title: string; count: number }) {
@@ -104,6 +110,7 @@ export function SessionRail({
   stationLabel,
   selectedSessionKey = null,
   onSelectSession,
+  onSessionsChange,
 }: SessionRailProps) {
   // حالتِ فیلتر در `localStorage` با کلیدِ `smart-org-rail-filter` می‌ماند؛
   // خواندن/نوشتنش در `./rail-filter-store.ts` است (توضیحِ «چرا
@@ -135,6 +142,13 @@ export function SessionRail({
     for (const row of sessions) if (typeof row.id === 'string') map.set(`${row.station}:${row.id}`, row)
     return map
   }, [sessions])
+
+  // کارت ۴۶: والد را از تغییرِ sessions خبر کن — یک poll، چند صفحه.
+  // `useEffect` بعد از commit ی هر render اجرا می‌شود و reference پایدار `onSessionsChange`
+  // مانع از loop می‌شود (dependency array دقیق است).
+  useEffect(() => {
+    onSessionsChange?.(sessions, stationErrors)
+  }, [sessions, stationErrors, onSessionsChange])
 
   const conversationGroups = useMemo(() => buildRailGroups(conversationItems, filter), [conversationItems, filter])
   const sessionGroups = useMemo(() => buildRailGroups(sessionItems, filter), [sessionItems, filter])

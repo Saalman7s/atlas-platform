@@ -37,6 +37,10 @@ import { parseSseEvents } from '@/lib/ai/sse'
 // `components/session-rail/**` است و نه زیرِ این صفحه، چون کارت ۴۶ همان را
 // در `/dashboard/console` هم استفاده می‌کند.
 import { SessionRail } from '@/components/session-rail/rail'
+// کارت ۴۶: سشن انتخاب‌شده ⇒ SessionDetail در ستون اصلی. یک poll (ریل) — نه دو تا.
+// 🔴 session-detail.tsx را ویرایش نکن — مال کارت ۴۸ است.
+import { SessionDetail } from '../../console/components/session-detail'
+import type { ConsoleSessionRow } from '../../console/types'
 import { chatErrorMessage, chatStrings } from '../strings'
 import {
   isChatApiError,
@@ -113,7 +117,15 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
   // «گفتگوی تازه» فقط پیش‌نویس محلی است؛ ردیف دیتابیس و آیتم لیست با اولین پیام ساخته می‌شود.
   // `undefined` = پیش‌نویسی در کار نیست.
   const [pendingChoice, setPendingChoice] = useState<NewConversationChoice | undefined>(undefined)
-  const [mobileView, setMobileView] = useState<'list' | 'thread'>('list')
+  // کارت ۴۶: سه‌حالتی.
+  // 'list' ← ریل چپ (موبایل: فقط ریل نشان داده می‌شود)
+  // 'thread' ← گفتگوی انتخاب‌شده
+  // 'session' ← سشن انتخاب‌شده (SessionDetail)
+  const [mobileView, setMobileView] = useState<'list' | 'thread' | 'session'>('list')
+  // کارت ۴۶: سشن‌ها و کلید انتخاب.
+  // sessions از ریل می‌آیند (onSessionsChange) — یک poll، نه دو تا.
+  const [activeSessionKey, setActiveSessionKey] = useState<string | null>(null)
+  const [consoleSessions, setConsoleSessions] = useState<ConsoleSessionRow[]>([])
 
   const pendingDeltaRef = useRef('')
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -191,19 +203,33 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
     }
   }, [])
 
-  // First paint: the list, the stations, and whatever `?c=<id>` asked for.
+  // First paint: the list, the stations, and whatever `?c=<id>` or `?s=<station>:<short>` asked for.
   // `window.location` rather than `useSearchParams()` on purpose — it needs no
   // Suspense boundary and this page is `force-dynamic` anyway.
+  // کارت ۴۶: `?s=<station>:<short>` از redirect ی /dashboard/console
+  // (یا از URL ی ری‌لود) سشن را انتخاب می‌کند. دو پارامتر هرگز هم‌زمان ست نمی‌شوند.
   useEffect(() => {
     let alive = true
-    const requested = new URLSearchParams(window.location.search).get('c')
+    const params = new URLSearchParams(window.location.search)
+    const requestedConv = params.get('c')
+    const requestedSession = params.get('s')
+
     void (async () => {
+      // سشن: URL دارد؟ ⇒ حالت 'session' و نگه داشتن key (ردیف وقتی ریل بار شود می‌آید)
+      // setState داخل async IIFE است (نه مستقیم در body ی effect) — از lint rule ایمن.
+      if (requestedSession) {
+        setActiveSessionKey(requestedSession)
+        setMobileView('session')
+        // گفتگوها را در پس‌زمینه بار کن تا اگر بعداً کاربر گفتگویی انتخاب کرد آماده باشند
+        await loadConversations()
+        return
+      }
       const list = await loadConversations()
       if (!alive) return
-      const target = requested ?? list[0]?.id ?? null
+      const target = requestedConv ?? list[0]?.id ?? null
       if (target) {
         setActiveId(target)
-        if (requested) setMobileView('thread')
+        if (requestedConv) setMobileView('thread')
       }
     })()
 
@@ -238,6 +264,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
 
   // Switching conversation: load it, and keep the URL in step so a reload (the
   // card's pass criterion) comes back to the same thread.
+  // کارت ۴۶: هرگاه یک گفتگو فعال می‌شود، ?s= را از URL حذف کن (دو پارامتر هم‌زمان ممنوع).
   useEffect(() => {
     activeIdRef.current = activeId
     if (!activeId) return
@@ -249,10 +276,10 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
       await loadDetail(activeId)
     })()
     const url = new URL(window.location.href)
-    if (url.searchParams.get('c') !== activeId) {
-      url.searchParams.set('c', activeId)
-      window.history.replaceState(null, '', url.toString())
-    }
+    let changed = false
+    if (url.searchParams.get('c') !== activeId) { url.searchParams.set('c', activeId); changed = true }
+    if (url.searchParams.has('s')) { url.searchParams.delete('s'); changed = true }
+    if (changed) window.history.replaceState(null, '', url.toString())
   }, [activeId, loadDetail])
 
   useEffect(
@@ -496,12 +523,13 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
     setMessages([])
     setViewerIsOwner(true)
     setPickerOpen(false)
+    setActiveSessionKey(null)
     setMobileView('thread')
     const url = new URL(window.location.href)
-    if (url.searchParams.has('c')) {
-      url.searchParams.delete('c')
-      window.history.replaceState(null, '', url.toString())
-    }
+    let changed = false
+    if (url.searchParams.has('c')) { url.searchParams.delete('c'); changed = true }
+    if (url.searchParams.has('s')) { url.searchParams.delete('s'); changed = true }
+    if (changed) window.history.replaceState(null, '', url.toString())
   }, [])
 
   const onNewClick = useCallback(() => {
@@ -524,6 +552,12 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
   const streaming = streamingId !== null
   const detailLoading = activeId !== null && loadedDetailId !== activeId
   const paneHeight = 'h-[70svh] lg:h-[calc(100svh-20rem)] lg:min-h-[26rem]'
+
+  // کارت ۴۶: ردیف سشن انتخاب‌شده — از consoleSessions (که ریل آن‌ها را تحویل می‌دهد).
+  // وقتی sessions هنوز load نشده‌اند row = null است؛ SessionDetail خودش حالت خالی دارد.
+  const selectedSession: ConsoleSessionRow | null = activeSessionKey
+    ? (consoleSessions.find((r) => typeof r.id === 'string' && `${r.station}:${r.id}` === activeSessionKey) ?? null)
+    : null
 
   return (
     <div className="space-y-5">
@@ -558,13 +592,15 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
 
       <div className="grid gap-5 lg:grid-cols-3">
         {/* Mobile: one pane at a time (375 px is a requirement, not a stretch). */}
-        <Card className={cn('lg:col-span-1', mobileView === 'thread' && 'hidden lg:block')}>
+        <Card className={cn('lg:col-span-1', (mobileView === 'thread' || mobileView === 'session') && 'hidden lg:block')}>
           <CardContent className={cn('p-0', paneHeight)}>
             <SessionRail
               conversations={conversations}
               loadingConversations={loadingList}
               activeConversationId={activeId}
               onSelectConversation={(id) => {
+                // گفتگو انتخاب شد: سشن را پاک کن تا دو پارامتر هم‌زمان نباشند
+                setActiveSessionKey(null)
                 setPendingChoice(undefined)
                 setActiveId(id)
                 setMobileView('thread')
@@ -578,23 +614,61 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
               onPickOllama={(modelId) => startDraft({ ollamaModel: modelId })}
               onCancelPicker={() => setPickerOpen(false)}
               stationLabel={stationLabel}
-              // کارت ۴۵ فقط به کنسول می‌فرستد؛ `SessionDetail` را رندر
-              // نمی‌کند — پنلِ جزئیات در کارت ۴۶ به همین صفحه می‌آید و
-              // همان کارت این callback را عوض می‌کند، نه خودِ ریل را.
-              onSelectSession={(row) => router.push(`/dashboard/console?sel=${row.station}:${row.id}`)}
+              selectedSessionKey={activeSessionKey}
+              // کارت ۴۶: سشن انتخاب شد ⇒ SessionDetail در ستون اصلی رندر می‌شود.
+              // بی redirect به /dashboard/console — یک کارگاه، یک ریل.
+              onSelectSession={(row) => {
+                const key = `${row.station}:${row.id}`
+                setActiveSessionKey(key)
+                setActiveId(null)
+                setPendingChoice(undefined)
+                setMobileView('session')
+                const url = new URL(window.location.href)
+                let changed = false
+                if (url.searchParams.has('c')) { url.searchParams.delete('c'); changed = true }
+                if (url.searchParams.get('s') !== key) { url.searchParams.set('s', key); changed = true }
+                if (changed) window.history.replaceState(null, '', url.toString())
+              }}
+              // کارت ۴۶: sessions از ریل (یک poll) به اینجا می‌رسند تا selectedSession derive شود.
+              onSessionsChange={(sessions) => setConsoleSessions(sessions)}
             />
           </CardContent>
         </Card>
 
         <Card className={cn('lg:col-span-2', mobileView === 'list' && 'hidden lg:block')}>
           <CardContent className={cn('flex flex-col p-0', paneHeight)}>
-            {!activeId && pendingChoice === undefined ? (
+            {/* ─── حالت (ج): سشن انتخاب‌شده ⇒ SessionDetail ─── */}
+            {activeSessionKey ? (
+              // 🔴 session-detail.tsx را ویرایش نکن (کارت ۴۸).
+              // فقط import و رندر با همان propهای امروزش.
+              // onBack: موبایل ← برو به ریل. دسکتاپ: دکمه پنهان است (lg:hidden در SessionDetail).
+              <SessionDetail
+                row={selectedSession}
+                onBack={() => setMobileView('list')}
+                onSessionMutated={() => {
+                  // ریل خودش poll می‌کند — نیازی به fetch مجدد نیست.
+                  // اگر سشن حذف شد (onSessionMutated ⇒ null در poll بعدی)،
+                  // به ریل برمی‌گردیم.
+                  if (!selectedSession) {
+                    setActiveSessionKey(null)
+                    setMobileView('list')
+                    const url = new URL(window.location.href)
+                    if (url.searchParams.has('s')) {
+                      url.searchParams.delete('s')
+                      window.history.replaceState(null, '', url.toString())
+                    }
+                  }
+                }}
+              />
+            ) : !activeId && pendingChoice === undefined ? (
+              /* ─── حالت (الف): هیچ‌چیز انتخاب نشده ─── */
               <div className="flex h-full flex-col items-center justify-center p-6 text-center">
                 <KeenIcon icon="message-text-2" className="mb-3 text-3xl text-muted-foreground" />
                 <p className="text-sm font-medium text-foreground">{chatStrings.emptyThreadTitle}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{chatStrings.emptyThreadBody}</p>
               </div>
             ) : (
+              /* ─── حالت (ب): گفتگو انتخاب‌شده ─── */
               <>
                 <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
                   <div className="flex min-w-0 items-center gap-2">
