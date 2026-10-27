@@ -8,9 +8,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/bazaar-client'
-import { assertDepreciationApprovable, DepreciationApprovalNotCoveredError, preflightBlocksClose } from './close-period'
+import { assertDepreciationApprovable, closePeriod, DepreciationApprovalNotCoveredError, preflightBlocksClose } from './close-period'
 import { runPeriodPreflight, type PreflightFinding } from './collect-period-inputs'
 import { jalaliQuarterRange } from './jalali-quarter'
+import { ensureWastageExpenseCategory } from '@/lib/inventory/wastage-expense-category'
 
 const depreciationWarning: PreflightFinding = {
   code: 'DEPRECIATION_MONTHS_MISSING',
@@ -267,9 +268,88 @@ describe('runPeriodPreflight — OPEN_INVENTORY_DISCREPANCY (فاز ۱۹ کار�
   })
 })
 
-describe('closePeriod — frozen wastageExpense alongside depreciationExpense', () => {
-  it('wastageExpense با depreciationExpense در period close فریز می‌شوند', async () => {
-    const { closePeriod } = await import('./close-period')
-    expect(closePeriod).toBeDefined()
+// فاز ۱۹ کارت 22g — تست واقعی: `wastageExpense` روی دورهٔ بستهٔ یک سازمان ایزوله.
+// الگو: describe بالایی (کارت ۱۴)؛ db2 جدا، چون afterAll کارت ۱۴ همان db مشترک را
+// disconnect می‌کند و Prisma 7 + adapter-pg پس از pool.end() اتصال جدید نمی‌زند.
+describe('closePeriod — frozen wastageExpense (فاز ۱۹ کارت 22g)', () => {
+  const DATABASE_URL2 = process.env.BAZAAR_DATABASE_URL ?? 'postgresql://atlas:atlas@localhost:5432/bazaar_db'
+  const db2 = new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL2 }) })
+  // فصل ثابت گذشته — همان انتخاب کارت ۱۴ تا timing حساسیتی نداشته باشد.
+  const range = jalaliQuarterRange(1405, 2)
+  let organizationId: string
+  let userId: string
+  let periodId: string
+
+  beforeAll(async () => {
+    const org = await db2.organization.create({
+      data: { name: 'سازمان تست کارت 22g', slug: `phase19-card22g-${Date.now()}` },
+    })
+    organizationId = org.id
+
+    const user = await db2.user.create({
+      data: {
+        organizationId,
+        email: `phase19-card22g-${Date.now()}@test.local`,
+        password: 'x',
+        name: 'کاربر تست کارت 22g',
+        role: 'ADMIN',
+      },
+    })
+    userId = user.id
+
+    const period = await db2.accountingPeriod.create({
+      data: {
+        organizationId,
+        jalaliYear: 1405,
+        quarter: 2,
+        startDate: range.startDate,
+        endDate: range.endDate,
+        status: 'OPEN',
+      },
+    })
+    periodId = period.id
+  })
+
+  afterAll(async () => {
+    // ترتیب FK: سند هزینه → دستهٔ هزینه → دوره → کاربر → سازمان
+    await db2.expenseDoc.deleteMany({ where: { organizationId } })
+    await db2.expenseCategory.deleteMany({ where: { organizationId } })
+    await db2.accountingPeriod.deleteMany({ where: { organizationId } })
+    await db2.user.deleteMany({ where: { organizationId } })
+    await db2.organization.delete({ where: { id: organizationId } })
+    await db2.$disconnect()
+  })
+
+  it('wastageExpense فریز می‌شود، periodExpenses همان مبلغ را یک‌بار دارد، netProfit برابر −wastageAmount است', async () => {
+    const wastageAmount = 55_000
+
+    // دستهٔ سیستمی ضایعات + سند هزینه داخل بازهٔ دوره
+    await db2.$transaction(async (tx) => {
+      const cat = await ensureWastageExpenseCategory(tx, organizationId)
+      await tx.expenseDoc.create({
+        data: {
+          organizationId,
+          expenseCategoryId: cat.id,
+          title: 'ضایعات انبار — تست کارت 22g',
+          amount: wastageAmount,
+          occurredAt: range.startDate,
+          createdById: userId,
+        },
+      })
+    })
+
+    const result = await closePeriod(db2, { periodId, organizationId, actorId: userId })
+    const p = result.period
+
+    // 🔴 اگر `wastageExpense: inputs.wastageExpense` از close-period.ts حذف شود،
+    // این assertion صفر می‌بیند نه wastageAmount و شکست می‌خورد.
+    expect(p.wastageExpense).toBe(wastageAmount)
+
+    // periodExpenses = همان مبلغ (یک سند PERIOD_COST) — نه دوبار (ق۱ PACK.md:
+    // wastageExpense تفکیک نمایشی periodExpenses است، کسر اضافه نیست).
+    expect(p.periodExpenses).toBe(wastageAmount)
+
+    // netProfit = grossProfit − periodExpenses = 0 − wastageAmount (بدون درآمد/موجودی)
+    expect(p.netProfit).toBe(-wastageAmount)
   })
 })
