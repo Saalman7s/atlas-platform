@@ -50,6 +50,10 @@ import { formatToman, parseTomanInput } from '@/app/(protected)/products/lib/for
 import { fromBaseQty, getUnit, toBaseQty, validateQtyPrecision } from '@/lib/units/catalog'
 import { formatItemQty } from '@/lib/units/format-item-qty'
 import {
+  allowedResolutionKinds,
+  discrepancyDirection,
+} from '@/lib/inventory/allowed-resolution-kinds'
+import {
   ResolveDiscrepancyError,
   useDiscrepancyDetail,
   useResolveDiscrepancy,
@@ -156,8 +160,25 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
 
   const resolve = useResolveDiscrepancy()
 
+  // ── دروازهٔ نوع/جهت (کارت 22c) ────────────────────────────────────────────
+  const allowed = useMemo(
+    () => allowedResolutionKinds({ source: row.source, qty: row.qty }),
+    [row.source, row.qty],
+  )
+  /** دلیل غیرفعال‌بودن برای کشوی «نوع نتیجه» — فقط برای STOCK_COUNT؛ PRODUCTION_SHORTAGE
+   *  همهٔ پنج نوع را می‌پذیرد و هیچ گزینه‌ای را غیرفعال نمی‌کند. */
+  const disabledKindReason = useMemo((): string => {
+    const dir = discrepancyDirection({ source: row.source, qty: row.qty })
+    if (dir === 'STOCK_COUNT_SHORTAGE') return 'برای کسری شمارش کاربرد ندارد'
+    if (dir === 'STOCK_COUNT_SURPLUS') return 'برای مازاد شمارش کاربرد ندارد'
+    return ''
+  }, [row.source, row.qty])
+
   const [kind, setKind] = useState<DiscrepancyResolutionKind | null>(null)
   const [note, setNote] = useState('')
+  /** پیام ۴۲۲ RESOLUTION_KIND_NOT_ALLOWED از سرور — در همان جای هشدارهای دوره نمایش
+   *  داده می‌شود تا کاربر بتواند نوع دیگری انتخاب کند. */
+  const [kindNotAllowedError, setKindNotAllowedError] = useState<string | null>(null)
 
   // ── حالت فرم به‌ازای هر نوع ────────────────────────────────────────────────
   const [invoiceId, setInvoiceId] = useState('')
@@ -302,6 +323,12 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
         setPeriodSignal({ signal: err.periodChoice, message: err.message })
         return
       }
+      // 🔴 ۴۲۲ RESOLUTION_KIND_NOT_ALLOWED: علاوه بر toast هوک، در همان جای هشدارهای
+      // دوره نمایش می‌دهیم تا کاربر بتواند نوع دیگری انتخاب کند (پیام سرور، بی‌بازنویسی).
+      if (err instanceof ResolveDiscrepancyError && err.status === 422) {
+        setKindNotAllowedError(err.message)
+        return
+      }
       // بقیهٔ خطاها را خودِ هوک toast کرده (پیام سرور، بی‌بازنویسی).
     }
   }
@@ -418,17 +445,30 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
                 onValueChange={(v) => {
                   setKind(v as DiscrepancyResolutionKind)
                   setPeriodSignal(null)
+                  setKindNotAllowedError(null)
                 }}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="انتخاب کنید" />
                 </SelectTrigger>
                 <SelectContent>
-                  {RESOLUTION_KINDS.map((k) => (
-                    <SelectItem key={k} value={k}>
-                      {RESOLUTION_KIND_LABEL[k]}
-                    </SelectItem>
-                  ))}
+                  {RESOLUTION_KINDS.map((k) => {
+                    const isAllowed = (allowed as readonly string[]).includes(k)
+                    return (
+                      <SelectItem key={k} value={k} disabled={!isAllowed}>
+                        {isAllowed ? (
+                          RESOLUTION_KIND_LABEL[k]
+                        ) : (
+                          <span className="flex flex-col gap-0.5">
+                            <span>{RESOLUTION_KIND_LABEL[k]}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {disabledKindReason}
+                            </span>
+                          </span>
+                        )}
+                      </SelectItem>
+                    )
+                  })}
                 </SelectContent>
               </Select>
               {kind && (
@@ -772,6 +812,18 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
                     </div>
                   )}
                 </AlertDescription>
+              </Alert>
+            )}
+
+            {/* ── ۴۲۲ RESOLUTION_KIND_NOT_ALLOWED — کارت 22d ─────────────── */}
+            {kindNotAllowedError && (
+              <Alert variant="destructive" appearance="light">
+                <AlertIcon>
+                  <KeenIcon icon="warning" />
+                </AlertIcon>
+                {/* پیام سرور، بی‌بازنویسی — همان resolutionKindNotAllowedMessage
+                    (allowed-resolution-kinds.ts). کاربر باید نوع دیگری انتخاب کند. */}
+                <AlertDescription>{kindNotAllowedError}</AlertDescription>
               </Alert>
             )}
 
