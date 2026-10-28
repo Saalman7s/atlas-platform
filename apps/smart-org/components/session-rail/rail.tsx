@@ -1,6 +1,6 @@
 'use client'
 
-// کارت ۴۵ — **یک** ریل، دو بخش.
+// کارت ۴۵ — **یک** ریل؛ کارت ۵۱ — **یک فهرست** (تصمیم ۱۱ سعید).
 //
 // Source (پوسته‌ی ستون): vendor/metronic/metronic-tailwind-react-demos/app/components/partials/topbar/chat-sheet.tsx
 //   (جعبه‌ی `Input` با آیکن روی `absolute start-…`، `DropdownMenu` ی کنارِ
@@ -10,21 +10,20 @@
 // Source (ردیف‌ها): ./rail-rows.tsx — کپیِ `conversation-list.tsx` و
 //   `session-list.tsx` خطوط ۵۲–۹۴.
 //
-// 🔴 دو بخش **ادغام نمی‌شوند** (خواسته‌ی صریح سعید): گروه‌بندی و مرتب‌سازی
-// داخل هر بخش اعمال می‌شود، نه روی اتحادِ دو فهرست.
-// 🔴 بخش «سشن‌های کنسول» فقط با پاسخِ ۲۰۰ و `success:true` رندر می‌شود؛
-// ۴۰۴ یا `configured:false` ⇒ اصلاً در DOM نیست (نه خالی، نه قفل، نه پیام).
+// 🔴 تصمیم ۱۱: `conversationItems` و `sessionItems` پیش از `buildRailGroups`
+// یکی می‌شوند؛ فیلتر/مرتب‌سازی/گروه‌بندی روی اتحادِ دو فهرست اجرا می‌شود.
+// 🔴 سشن‌ها فقط با پاسخِ ۲۰۰ و `success:true` به فهرست اضافه می‌شوند؛
+// ۴۰۴ یا `configured:false` ⇒ فهرست فقط گفتگوها، سرتیتر `titleConversationsOnly`.
 // این فایل هیچ گیتِ دسترسیِ تازه‌ای نمی‌سازد و هیچ مسیرِ API ای ندارد — فقط
 // نتیجه‌ی گیتِ سمت سرور (`lib/console/auth/gate.ts`) را نمی‌شکند.
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { Badge, Button, Input, KeenIcon, ScrollArea } from '@atlas/ui'
 import { cn } from '@/lib/utils'
-import { toPersianDigits } from '@/app/dashboard/console/strings'
 import type { ConsoleSessionRow } from '@/app/dashboard/console/types'
 import { chatStrings } from '@/app/dashboard/chat/strings'
 import type { ConversationSummary, Station } from '@/app/dashboard/chat/types'
 import { conversationToRailItem, sessionRowsToRailItems } from '@/lib/rail/adapt'
-import { buildRailGroups, countRailItems, railItemKey } from '@/lib/rail/grouping'
+import { buildRailGroups, railItemKey } from '@/lib/rail/grouping'
 import type { RailFilter, RailGroup, RailItem } from '@/lib/rail/types'
 import {
   getRailFilterServerSnapshot,
@@ -84,19 +83,6 @@ export interface SessionRailProps {
   attachedSessionKey?: string | null
 }
 
-function SectionHeading({ title, count }: { title: string; count: number }) {
-  return (
-    <div className="sticky top-0 z-10 flex items-center gap-2 bg-card/95 px-1 pb-1 pt-2 backdrop-blur">
-      <p dir="auto" className="text-xs font-semibold text-foreground">
-        {title}
-      </p>
-      <Badge variant="secondary" appearance="light" size="sm" className="font-normal">
-        {toPersianDigits(count)}
-      </Badge>
-    </div>
-  )
-}
-
 function GroupHeading({ label }: { label: string }) {
   if (!label) return null
   return (
@@ -150,6 +136,11 @@ export function SessionRail({
     () => (sessionsVisible ? sessionRowsToRailItems(sessions) : []),
     [sessions, sessionsVisible],
   )
+  /** کارت ۵۱ (تصمیم ۱۱): اتحادِ دو فهرست — فیلتر/گروه‌بندی/مرتب‌سازی روی همین اعمال می‌شود. */
+  const allItems = useMemo<RailItem[]>(
+    () => [...conversationItems, ...sessionItems],
+    [conversationItems, sessionItems],
+  )
   /** ردیفِ خامِ هر سشن، برای رندرِ کاملِ ردیف (وضعیت، `detail`، زمان). */
   const sessionRowByKey = useMemo(() => {
     const map = new Map<string, ConsoleSessionRow>()
@@ -169,10 +160,7 @@ export function SessionRail({
     onConsoleAvailabilityChange?.(sessionsVisible)
   }, [sessionsVisible, onConsoleAvailabilityChange])
 
-  const conversationGroups = useMemo(() => buildRailGroups(conversationItems, filter), [conversationItems, filter])
-  const sessionGroups = useMemo(() => buildRailGroups(sessionItems, filter), [sessionItems, filter])
-  const conversationCount = useMemo(() => countRailItems(conversationItems, filter), [conversationItems, filter])
-  const sessionCount = useMemo(() => countRailItems(sessionItems, filter), [sessionItems, filter])
+  const allGroups = useMemo(() => buildRailGroups(allItems, filter), [allItems, filter])
 
   const renderGroups = (groups: RailGroup[]) =>
     groups.map((group) => (
@@ -211,8 +199,8 @@ export function SessionRail({
     ))
 
   const searching = filter.search.trim().length > 0
-  const showConversationSection = filter.showConversations
-  const showSessionSection = sessionsVisible && filter.showSessions
+  // کارت ۵۱: فهرستِ یک‌پارچه — دو `section` ی جداگانه حذف شد (تصمیم ۱۱).
+  const loadingAny = loadingConversations || (sessionsVisible && loadingSessions)
 
   return (
     <div className="flex h-full min-w-0 flex-col">
@@ -323,57 +311,43 @@ export function SessionRail({
         </div>
       )}
 
-      {/* ── فهرست: دو بخشِ جدا، هر دو داخلِ یک `ScrollArea` ── */}
+      {/* ── فهرست یک‌پارچه — کارت ۵۱ (تصمیم ۱۱) ── */}
       {/* ۷۱ ردیف هیچ virtualization ای لازم ندارد و کارت گفته اضافه نشود. */}
       <ScrollArea className="grow" viewportClassName="px-2 pb-3">
-        {showConversationSection && (
-          <section>
-            <SectionHeading title={railStrings.conversationsSection} count={conversationCount} />
-            {loadingConversations && conversations.length === 0 && (
-              <p className="px-1 py-4 text-center text-xs text-muted-foreground">{chatStrings.loadingConversations}</p>
-            )}
-            {!loadingConversations && conversationCount === 0 && (
-              <div className="px-1 py-6 text-center">
-                <p dir="auto" className="text-xs text-muted-foreground">
-                  {searching ? railStrings.noSearchResults : chatStrings.noConversations}
-                </p>
-                {!searching && (
-                  <p dir="auto" className="mt-1 text-[0.6875rem] text-muted-foreground">
-                    {chatStrings.noConversationsHint}
-                  </p>
-                )}
-              </div>
-            )}
-            {renderGroups(conversationGroups)}
-          </section>
+        {/* نشانه‌ی قطعِ اتصال و خطاهای ایستگاه — فقط اگر سشن‌ها فعال باشند */}
+        {sessionsVisible && disconnected && (
+          <div className="px-1 pb-1" title={railStrings.sessionsDisconnectedTitle}>
+            <Badge variant="destructive" appearance="light" size="sm">
+              {railStrings.sessionsDisconnected}
+            </Badge>
+          </div>
+        )}
+        {sessionsVisible && stationErrors.map((row) => (
+          <p key={`station-error:${row.station}`} dir="auto" className="px-1 py-0.5 text-[0.6875rem] text-destructive">
+            {stationErrorText(row)}
+          </p>
+        ))}
+
+        {/* بارگیری */}
+        {loadingAny && allItems.length === 0 && (
+          <p className="px-1 py-4 text-center text-xs text-muted-foreground">{chatStrings.loadingConversations}</p>
         )}
 
-        {showSessionSection && (
-          <section>
-            <SectionHeading title={railStrings.sessionsSection} count={sessionCount} />
-            {disconnected && (
-              <div className="px-1 pb-1" title={railStrings.sessionsDisconnectedTitle}>
-                <Badge variant="destructive" appearance="light" size="sm">
-                  {railStrings.sessionsDisconnected}
-                </Badge>
-              </div>
-            )}
-            {stationErrors.map((row) => (
-              <p key={`station-error:${row.station}`} dir="auto" className="px-1 py-0.5 text-[0.6875rem] text-destructive">
-                {stationErrorText(row)}
-              </p>
-            ))}
-            {loadingSessions && sessions.length === 0 && (
-              <p className="px-1 py-4 text-center text-xs text-muted-foreground">{railStrings.sessionsLoading}</p>
-            )}
-            {!loadingSessions && sessionCount === 0 && (
-              <p dir="auto" className="px-1 py-6 text-center text-xs text-muted-foreground">
-                {searching ? railStrings.noSearchResults : railStrings.sessionsEmpty}
+        {/* خالی — بی‌نتیجه‌ی جست‌وجو یا هیچ گفتگو/سشنی */}
+        {!loadingAny && allGroups.length === 0 && (
+          <div className="px-1 py-6 text-center">
+            <p dir="auto" className="text-xs text-muted-foreground">
+              {searching ? railStrings.noSearchResults : chatStrings.noConversations}
+            </p>
+            {!searching && (
+              <p dir="auto" className="mt-1 text-[0.6875rem] text-muted-foreground">
+                {chatStrings.noConversationsHint}
               </p>
             )}
-            {renderGroups(sessionGroups)}
-          </section>
+          </div>
         )}
+
+        {renderGroups(allGroups)}
       </ScrollArea>
     </div>
   )

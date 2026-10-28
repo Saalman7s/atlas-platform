@@ -46,7 +46,7 @@ export type RailItem =
       finished: boolean
     }
 
-export type RailGroupBy = 'none' | 'date' | 'status' | 'folder' | 'env'
+export type RailGroupBy = 'none' | 'date' | 'status' | 'folder' | 'env' | 'kind'
 export type RailSortBy = 'recent' | 'name'
 
 export interface RailFilter {
@@ -71,7 +71,7 @@ export const DEFAULT_RAIL_FILTER: RailFilter = {
   search: '',
 }
 
-const GROUP_BY_VALUES: readonly RailGroupBy[] = ['none', 'date', 'status', 'folder', 'env']
+const GROUP_BY_VALUES: readonly RailGroupBy[] = ['none', 'date', 'status', 'folder', 'env', 'kind']
 const SORT_BY_VALUES: readonly RailSortBy[] = ['recent', 'name']
 
 function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {

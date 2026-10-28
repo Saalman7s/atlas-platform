@@ -84,7 +84,7 @@ export function RailFilterMenu({ filter, onChange, sessionsVisible }: RailFilter
                 value={filter.groupBy}
                 onValueChange={(value) => onChange({ groupBy: value as RailGroupBy })}
               >
-                {RAIL_GROUP_BY_ORDER.map((option) => (
+                {RAIL_GROUP_BY_ORDER.filter((o) => sessionsVisible || o !== 'kind').map((option) => (
                   <DropdownMenuRadioItem key={option} value={option}>
                     {RAIL_GROUP_BY_LABEL[option]}
                   </DropdownMenuRadioItem>
