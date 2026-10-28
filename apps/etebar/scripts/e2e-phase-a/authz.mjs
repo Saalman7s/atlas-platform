@@ -64,6 +64,19 @@ for (const [method, path, label] of selfServiceChecks) {
   check('S', `پرسنل عادی باید «${label}» را ببیند (${method} ${path})`, res.status === 200, `HTTP ${res.status}`)
 }
 
+// ── صفحات server-side که مستقیم از DB می‌خوانند (ETB-M5 کارت 1b) ─────────────
+// PERSONNEL باید ریدایرکت بگیرد (307/303/302)؛ URL مقصد /dashboard است.
+const gatedPages = [
+  ['/dashboard/revenues', 'صفحه‌ی درآمدها'],
+  ['/dashboard/contracts/report', 'گزارش قراردادها'],
+  ['/dashboard/credits/report', 'گزارش درخواست‌های اعتبار'],
+  ['/dashboard/reports/financial', 'گزارش مالی'],
+]
+for (const [path, label] of gatedPages) {
+  const res = await c.req('GET', path)
+  check('S', `پرسنل عادی نباید «${label}» (${path}) را ببیند — باید ریدایرکت شود`, res.status === 307 || res.status === 303 || res.status === 302, `HTTP ${res.status}`)
+}
+
 // ── نشست مدیر: چند GET مدیریتی نماینده باید همچنان ۲۰۰ بدهد ────────────────
 const admin = new Client('admin-authz')
 const adminUser = await admin.signIn('password', { identifier: 'saeed@aatilis.ir', password: '123456' })
@@ -77,4 +90,10 @@ const adminChecks = [
 for (const [method, path, label] of adminChecks) {
   const res = await admin.req(method, path)
   check('S', `مدیر باید «${label}» را ببیند (${method} ${path})`, res.status === 200, `HTTP ${res.status}`)
+}
+
+// ── صفحات gated: مدیر باید 200 بگیرد ────────────────────────────────────────
+for (const [path, label] of gatedPages) {
+  const res = await admin.req('GET', path)
+  check('S', `مدیر باید «${label}» (${path}) را ببیند — 200`, res.status === 200, `HTTP ${res.status}`)
 }

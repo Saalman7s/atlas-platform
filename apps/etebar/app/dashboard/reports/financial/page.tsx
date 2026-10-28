@@ -1,5 +1,6 @@
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/current-user'
+import { requireRole } from '@/lib/current-user'
+import { FINANCIAL_REPORT_ROLES } from '@/lib/authz/roles'
 import { redirect } from 'next/navigation'
 import { TrendingUp, TrendingDown, DollarSign, ShoppingCart } from 'lucide-react'
 import { Container } from '@atlas/ui'
@@ -77,10 +78,10 @@ async function getProfitLossData(orgId: string) {
 /* ───────── Page ───────── */
 
 export default async function FinancialReportPage() {
-  const user = await requireAuth().catch(() => null)
-  if (!user) redirect('/login')
+  const user = await requireRole(FINANCIAL_REPORT_ROLES).catch(() => null)
+  if (!user) redirect('/dashboard')
   const orgId = user.organizationId
-  if (!orgId) redirect('/login')
+  if (!orgId) redirect('/dashboard')
 
   const data = await getProfitLossData(orgId)
   const revenueRatio =
