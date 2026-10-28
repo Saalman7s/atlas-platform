@@ -6,6 +6,7 @@ import { sendOTP } from '@/lib/otp'
 import { getIdentityModeRegistration } from '@/lib/identity/settings'
 import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { identityOutcomeMessage } from '@/lib/identity/messages'
+import { getEnrollmentSettings, isRegistrationClosed, enrollmentClosedMessage, enrollmentClosedResponse } from '@/lib/settings/enrollment-deadline'
 
 /**
  * POST /api/auth/personnel/retired/create
@@ -15,6 +16,12 @@ import { identityOutcomeMessage } from '@/lib/identity/messages'
  * بعد OTP ارسال می‌شه. رمز عبور و اتصال User در مرحله‌ی بعد (register) انجام می‌شه.
  */
 export async function POST(req: NextRequest) {
+  // گیت مهلت ثبت‌نام — زودترین نقطه در مسیر ثبت‌نام بازنشستگان
+  const enrollmentSettings = await getEnrollmentSettings()
+  if (isRegistrationClosed(enrollmentSettings)) {
+    return enrollmentClosedResponse(enrollmentClosedMessage(enrollmentSettings))
+  }
+
   const body = await req.json().catch(() => null)
   const parsed = retiredPersonnelCreateSchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)

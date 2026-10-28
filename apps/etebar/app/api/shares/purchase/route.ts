@@ -11,6 +11,7 @@ import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { shareEligibilityMessage } from '@/lib/personnel/share-eligibility-messages'
 import { getTenantName } from '@/lib/organization/tenant-name'
 import { applyVerifiedIdentity } from '@/lib/identity/apply-verification-db'
+import { getEnrollmentSettings, isPurchaseClosed, enrollmentClosedMessage, enrollmentClosedResponse } from '@/lib/settings/enrollment-deadline'
 
 // SHAREHOLDER_REGISTER.md §۶: خرید جدید تا «ثبت عودت وجه» (REJECTED → REFUNDED) بسته می‌ماند —
 // وگرنه سهامدار ردشده بلافاصله دوباره پرداخت می‌کند و دو ردیف AWAITING_APPROVAL هم‌زمان می‌گیرد
@@ -36,6 +37,14 @@ const purchaseSchema = z.object({
 export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+
+  // گیت مهلت خرید — فقط خرید جدید توسط عضو بسته می‌شود؛ مدیر آزاد است
+  if (user.role === 'PERSONNEL') {
+    const enrollmentSettings = await getEnrollmentSettings()
+    if (isPurchaseClosed(enrollmentSettings)) {
+      return enrollmentClosedResponse(enrollmentClosedMessage(enrollmentSettings))
+    }
+  }
 
   let personnel = await db.personnel.findFirst({
     where: {

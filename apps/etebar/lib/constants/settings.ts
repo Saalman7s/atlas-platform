@@ -19,6 +19,11 @@ export const DEFAULT_SYSTEM_SETTINGS = [
   { key: 'shares.issuanceFee', value: '500000', label: 'کارمزد صدور سهام (ریال)', group: 'shares', type: 'number' },
   { key: 'shares.minQuantity', value: '20', label: 'حداقل تعداد سهم هر عضو', group: 'shares', type: 'number' },
   { key: 'shares.maxQuantity', value: '20', label: 'سقف تعداد سهم هر عضو', group: 'shares', type: 'number' },
+  // گروه مهلت ثبت‌نام/خرید — مقدار خالی = بی مهلت؛ تاریخ به فرمت Gregorian YYYY-MM-DD (خروجی JalaliDatePicker)
+  { key: 'enrollment.deadlineDate', value: '', label: 'تاریخ پایان مهلت (شمسی)', group: 'enrollment', type: 'date' },
+  { key: 'enrollment.closeRegistration', value: 'false', label: 'بستن ثبت‌نام پس از مهلت', group: 'enrollment', type: 'boolean' },
+  { key: 'enrollment.closePurchase', value: 'false', label: 'بستن خرید سهم پس از مهلت', group: 'enrollment', type: 'boolean' },
+  { key: 'enrollment.closedMessage', value: 'مهلت ثبت‌نام/خرید سهام به پایان رسیده است.', label: 'پیام نمایش‌داده‌شده پس از مهلت', group: 'enrollment', type: 'text' },
 ] as const
 
 export const SETTINGS_GROUPS: Record<string, string> = {
@@ -28,6 +33,7 @@ export const SETTINGS_GROUPS: Record<string, string> = {
   ui: 'ظاهر',
   identity: 'احراز هویت',
   shares: 'سهام',
+  enrollment: 'مهلت ثبت‌نام/خرید',
 }
 
 export const SETTINGS_SELECT_OPTIONS: Record<string, string[]> = {
