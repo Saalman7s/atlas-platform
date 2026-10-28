@@ -41,6 +41,16 @@ function fieldFromInvalidMessage(message: string): 'nationalCode' | 'mobile' | '
   return null
 }
 
+/**
+ * شارژ نبودن کیف‌پول زحل — مشکل عملیاتی/پیکربندی است، نه ورودی نامعتبر کاربر.
+ * مثال پیام زنده: «کیف پول اعتبار کافی جهت انجام فرایند درخواست را ندارد لطفا حساب خود را شارژ کنید».
+ * پیام‌های خطای ورودی‌نامعتبر واقعی با `national_code:` / `birth_date:` / `mobile:` شروع می‌شوند؛
+ * هیچ‌کدام «کیف پول» ندارند، پس این چک امن است.
+ */
+function isInsufficientCreditMessage(message: string): boolean {
+  return message.includes('کیف پول') || message.includes('اعتبار کافی')
+}
+
 function extractMessage(body: unknown, fallback: string): string {
   const parsed = zohalEnvelopeSchema.safeParse(body)
   return parsed.success ? parsed.data.response_body.message : fallback
@@ -73,6 +83,9 @@ function parseZohalResponse(call: ZohalCallResult): ParsedZohalResponse {
   const { result, response_body } = parsed.data
 
   if (result === 5 || httpStatus === 500) return { ok: false, failure: providerError('PROVIDER_INTERNAL', response_body.message, meta) }
+  if (result === 6 && response_body.error_code === 'invalid' && isInsufficientCreditMessage(response_body.message)) {
+    return { ok: false, failure: providerError('INSUFFICIENT_CREDIT', response_body.message, meta) }
+  }
   if (result === 6 && response_body.error_code === 'invalid') {
     return { ok: false, failure: { outcome: 'INVALID_INPUT', field: fieldFromInvalidMessage(response_body.message), message: response_body.message, meta } }
   }

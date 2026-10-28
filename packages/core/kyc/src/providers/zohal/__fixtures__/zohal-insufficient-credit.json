@@ -1,0 +1,11 @@
+{
+  "httpStatus": 200,
+  "body": {
+    "response_body": {
+      "data": {},
+      "error_code": "invalid",
+      "message": "کیف پول اعتبار کافی جهت انجام فرایند درخواست را ندارد لطفا حساب خود را شارژ کنید"
+    },
+    "result": 6
+  }
+}
