@@ -208,6 +208,9 @@ async function ensureOrgA() {
   const productZ = await ensureProduct(4, 'VF19A-00004', 'دوغ تولیدی آزمایشی (فیکسچر ف۱۹، خروجی تولید)', 20_000)
   const productNeg = await ensureProduct(5, 'VF19A-00005', 'پنیر آزمایشی (فیکسچر ف۱۹، موجودی منفی)', 50_000)
   const productCount = await ensureProduct(6, 'VF19A-00006', 'کشک آزمایشی (فیکسچر ف۱۹، کسری شمارش)', 35_000)
+  // کارت 19e (۱۴۰۵/۰۸/۰۶، گپ card23.md ردیف ۲): محصولی که تنها حرکت انبارش یک ورودی
+  // **بی‌بها** است — نه خرید، نه شمارش، هیچ میانگینی پیش از آن وجود ندارد.
+  const productUncosted = await ensureProduct(7, 'VF19A-00007', 'کالای بی‌بها — فیکسچر ۱۹e', 55_000)
 
   // 🔴 کارت 19c («باید»): یک SUPER_ADMIN — تا الان هیچ‌کجای این DB نبود (22b ردیف ۴
   // «unobserved»). الگو از phase21-verify-fixture.ts:186-196 (همان ایمیل‌الگو، همان
@@ -227,7 +230,7 @@ async function ensureOrgA() {
     },
   })
 
-  return { org, admin, operator, superAdmin, category, supplier, productMilk, productX, productY, productZ, productNeg, productCount }
+  return { org, admin, operator, superAdmin, category, supplier, productMilk, productX, productY, productZ, productNeg, productCount, productUncosted }
 }
 
 async function ensureOrgB() {
@@ -754,6 +757,37 @@ async function buildStockCountShortageAndResolveWastage(ctx: Awaited<ReturnType<
   }
 }
 
+// کارت 19e (۱۴۰۵/۰۸/۰۶، گپ `../verify-results/card23.md` ردیف ۲): تا امروز هیچ محصول
+// سازمان A یک حرکت انبار **بی‌بها** (`unitCost: null`, qty>0) بدون هیچ ورودی باقیمتِ
+// پیش از آن نداشت — `uncostedProductCount` همیشه ۰ بود و ق۱۰ («`null` ≠ صفر») فقط در
+// `valuation.test.ts` اثبات می‌شد، نه زنده روی این DB. این تابع دقیقاً همان سناریوی
+// `valuation.test.ts:151` («کالای فقط-ADJUSTMENT») را با `applyStockMove` واقعی (نه
+// فرمول دستی) روی یک محصول تازه می‌سازد — نوع حرکت `RETURN` (مرجوعی بی‌بها، همان الگوی
+// کامنت `productId='I'` در آن تست) چون معنای «ورود بدون سند خرید/شمارش پشتش» را دقیق‌تر
+// از ADJUSTMENT می‌رساند. باید **پیش از** بخش ۷ (دوره‌ها) اجرا شود — `assertPeriodOpen`
+// با «الان» واقعی، همان دلیل بخش‌های ۵/۶ بالا.
+async function buildOrgAUncostedInbound(ctx: Awaited<ReturnType<typeof ensureOrgA>>): Promise<void> {
+  const { org, admin, productUncosted } = ctx
+  const existing = await db.stockMove.findFirst({ where: { organizationId: org.id, productId: productUncosted.id } })
+  if (existing) return
+
+  await db.$transaction(async (tx) => {
+    const now = new Date()
+    await assertPeriodOpen(tx, org.id, now)
+    await applyStockMove(tx, {
+      organizationId: org.id,
+      productId: productUncosted.id,
+      type: 'RETURN',
+      qty: 12,
+      unitCost: null,
+      note: 'ورود بی‌بها (فیکسچر ف۱۹، کارت 19e) — ق۱۰: null ≠ صفر',
+      createdById: admin.id,
+    })
+  })
+
+  console.log('✅ ورودی بی‌بها (کارت 19e) ساخته شد.')
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // ۶ — اسناد مالی سازمان A: خریدها (۵ فاکتور، یکی دو-محموله)، فروش عادی+اشانتیون،
 //     فروشِ بیش از موجودی.
@@ -1173,6 +1207,15 @@ async function printSummary(ctx: {
   const milkLegacy = lastCostedInboundValue(milkMoves, now)
   const milkValuation = valueStockAt(milkMoves, now)
 
+  // کارت 19e: ارزش‌گذاری کل سازمان A (نه فقط شیر) — تنها راهِ خواندن uncostedProductCount
+  // واقعی سازمان (valueStockAt خودش بر اساس productId گروه‌بندی می‌کند؛ بخش ۸ بالا).
+  const allOrgAMoves = await db.stockMove.findMany({
+    where: { organizationId: orgA.org.id },
+    select: { productId: true, qty: true, unitCost: true, createdAt: true },
+  })
+  const orgAValuation = valueStockAt(allOrgAMoves, now)
+  const uncostedLine = orgAValuation.lines.find((l) => l.productId === orgA.productUncosted.id)
+
   const discrepancies = await db.inventoryDiscrepancy.findMany({
     where: { organizationId: orgA.org.id },
     select: { id: true, source: true, productId: true, qty: true, status: true, resolutionKind: true, expenseDocId: true },
@@ -1226,6 +1269,18 @@ async function printSummary(ctx: {
   console.log(`  qty فعلی = ${milkValuation.lines.find((l) => l.productId === orgA.productMilk.id)?.qty ?? 0}`)
   console.log(`  میانگین متحرک دائمی (OQ-1 ج، امروز) unitCost=${milkAvg}  value=${milkValuation.totalValue.toLocaleString()}`)
   console.log(`  آخرین بهای ورودی × کل موجودی (روش امروز پیش از پ۱۳) unitCost=${milkLegacy.unitCost}  value=${milkLegacy.value.toLocaleString()}`)
+
+  console.log('\nق۱۰ — کارت 19e: ورودی بی‌بها، «کالای بی‌بها — فیکسچر ۱۹e» (VF19A-00007، card23.md ردیف ۲):')
+  console.log(`  qty=${uncostedLine?.qty ?? 0}  unitCost=${uncostedLine?.unitCost ?? 'null'}  value=${(uncostedLine?.value ?? 0).toLocaleString()}`)
+  console.log(`  uncostedProductCount (سازمان A، کل) = ${orgAValuation.uncostedProductCount}`)
+  if (!uncostedLine || uncostedLine.unitCost !== null || uncostedLine.value !== 0) {
+    console.error('🔴 کارت 19e: محصول بی‌بها باید unitCost=null و value=0 بماند.')
+    process.exitCode = 1
+  }
+  if (orgAValuation.uncostedProductCount < 1) {
+    console.error('🔴 کارت 19e: uncostedProductCount سازمان A باید دست‌کم ۱ باشد — این صفر است.')
+    process.exitCode = 1
+  }
 
   console.log('\nproducts (سازمان A):')
   for (const p of productNames) console.log(`  ${p.sku}  ${p.name}  id=${p.id}  stockQty=${p.stockQty}  price=${p.price?.toLocaleString() ?? 'NULL'}`)
@@ -1331,6 +1386,7 @@ async function main() {
 
   await buildShortProductionOrder(orgA)
   await buildStockCountShortageAndResolveWastage(orgA)
+  await buildOrgAUncostedInbound(orgA) // کارت 19e — باید پیش از بخش ۷ (دوره‌ها) اجرا شود، همان دلیل بالا.
   await buildOrgCOpenDiscrepancy(orgC)
   await buildOrgBOpenDiscrepancy(orgB) // کارت 19d — باید پیش از بخش ۷ (دوره‌های B) اجرا شود، همان دلیل C.
 

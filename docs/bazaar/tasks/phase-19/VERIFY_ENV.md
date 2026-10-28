@@ -1,4 +1,4 @@
-# Verify environment for cards 02–18d (card 19, 1405/08/05; revised card 19b, 1405/08/05; card 19c, 1405/08/05; card 19d, 1405/08/05)
+# Verify environment for cards 02–18d (card 19, 1405/08/05; revised card 19b, 1405/08/05; card 19c, 1405/08/05; card 19d, 1405/08/05; card 19e, 1405/08/06)
 
 Copies `../phase-21/VERIFY_ENV.md` section for section, adapted for phase 19's own DB,
 fixture and port. DB `bazaar_phase19_verify` on `localhost:15432` (container name
@@ -36,6 +36,14 @@ gives it two `AccountingPeriod` rows instead (CLOSED current, OPEN-as-if-reopene
 **no later period**) plus one `OPEN` discrepancy of its own, and the "How to reach
 `OPEN_PERIOD_IN_PAST`" recipe below now runs on org B. See "Periods" and the recipe
 section further down.
+
+🔴 **Card 19e revision (1405/08/06), closing `../verify-results/card23.md` row ۲'s
+"uncosted half NOT PROVEN":** every org-A product until now had at least one costed
+inbound, so `uncostedProductCount` was always `0` on this fixture — ق۱۰ (`unitCost: null`
+≠ `0`) was provable only in `valuation.test.ts`, never live. Org A gets a seventh
+product, `VF19A-00007`, whose only `StockMove` ever is one `RETURN` with `qty=12` and
+`unitCost: null` — no purchase, no count, nothing else. See the figure block's new "ق۱۰"
+section and "Other fixed state" below.
 
 ## Recreate DB + migrate
 
@@ -142,9 +150,9 @@ its own instructions, only the DB and connections to it were touched.
 
 ```
 ═══════════════════════ خلاصهٔ فیکسچر فاز ۱۹ — برای چسباندن در VERIFY_ENV.md ═══════════════════════
-organization A: آوین آزمایشی — فیکسچر فاز ۱۹ (A، پرونده کامل)  id=da8cb207-9734-4476-9f55-0f945f139848  slug=phase19-verify-a
-organization B (کنترل): نمونهٔ بی‌دخالت — فیکسچر فاز ۱۹ (B، کنترل)  id=3a332246-705c-41df-b937-b64663e2c151  slug=phase19-verify-b
-organization C (ایزوله): نمونهٔ ایزولهٔ دوم — فیکسچر فاز ۱۹ (C)  id=25f29ff9-d910-4f43-ac98-79d068da8955  slug=phase19-verify-c
+organization A: آوین آزمایشی — فیکسچر فاز ۱۹ (A، پرونده کامل)  id=0c8cb922-0a14-4c9f-85c6-dbfe41c74a8a  slug=phase19-verify-a
+organization B (کنترل): نمونهٔ بی‌دخالت — فیکسچر فاز ۱۹ (B، کنترل)  id=c475bf43-bee9-41b9-ac63-50153e231a23  slug=phase19-verify-b
+organization C (ایزوله): نمونهٔ ایزولهٔ دوم — فیکسچر فاز ۱۹ (C)  id=5e921dbf-9d9c-44d4-bbc0-6a743fd9c5a1  slug=phase19-verify-c
 users (رمز مشترک Phase19Verify#1405):
   admin@phase19.verify.local  role=ADMIN (مدیر)  org=A
   operator@phase19.verify.local  role=OPERATOR (اپراتور)  org=A
@@ -157,57 +165,81 @@ users (رمز مشترک Phase19Verify#1405):
   میانگین متحرک دائمی (OQ-1 ج، امروز) unitCost=11333  value=532,651
   آخرین بهای ورودی × کل موجودی (روش امروز پیش از پ۱۳) unitCost=14000  value=658,000
 
+ق۱۰ — کارت 19e: ورودی بی‌بها، «کالای بی‌بها — فیکسچر ۱۹e» (VF19A-00007، card23.md ردیف ۲):
+  qty=12  unitCost=null  value=0
+  uncostedProductCount (سازمان A، کل) = 1
+
 products (سازمان A):
-  VF19A-00001  شیر خام آزمایشی (فیکسچر ف۱۹، دو محموله)  id=3822ddc2-b8d8-41f4-b3fd-e762f284a2c3  stockQty=47  price=30,000
-  VF19A-00002  پودر پروتئین آزمایشی (فیکسچر ف۱۹، ورودی تولید ۱)  id=ad719a8e-0cb2-40ab-9369-3a88a999f780  stockQty=-30  price=45,000
-  VF19A-00003  طعم‌دهندهٔ آزمایشی (فیکسچر ف۱۹، ورودی تولید ۲، فاکتورش حمل دارد)  id=7bdb4876-e5d0-4088-abce-b97eaf8cedad  stockQty=-40  price=60,000
-  VF19A-00004  دوغ تولیدی آزمایشی (فیکسچر ف۱۹، خروجی تولید)  id=85ff7ec3-4ab7-4838-9f0a-1bd2f1c8ccfa  stockQty=70  price=20,000
-  VF19A-00005  پنیر آزمایشی (فیکسچر ف۱۹، موجودی منفی)  id=05b8a3b5-df2f-4647-8d77-9f77ff4004d6  stockQty=-7  price=50,000
-  VF19A-00006  کشک آزمایشی (فیکسچر ف۱۹، کسری شمارش)  id=572bc483-30b7-4234-bd0d-7aea98106c2f  stockQty=15  price=35,000
+  VF19A-00001  شیر خام آزمایشی (فیکسچر ف۱۹، دو محموله)  id=e220b0e2-0f40-4d7d-aa0c-ccad60d6e677  stockQty=47  price=30,000
+  VF19A-00002  پودر پروتئین آزمایشی (فیکسچر ف۱۹، ورودی تولید ۱)  id=53c3805b-ab9d-4ee3-b605-89ff0c9afbe0  stockQty=-30  price=45,000
+  VF19A-00003  طعم‌دهندهٔ آزمایشی (فیکسچر ف۱۹، ورودی تولید ۲، فاکتورش حمل دارد)  id=1e766034-f0b0-4f1a-8fd4-21a1041a57b8  stockQty=-40  price=60,000
+  VF19A-00004  دوغ تولیدی آزمایشی (فیکسچر ف۱۹، خروجی تولید)  id=2e5785c5-66c7-4015-8aa1-fa7aa20524ad  stockQty=70  price=20,000
+  VF19A-00005  پنیر آزمایشی (فیکسچر ف۱۹، موجودی منفی)  id=e068dde6-ce8c-48d8-a57d-b4c7cf25f7b9  stockQty=-7  price=50,000
+  VF19A-00006  کشک آزمایشی (فیکسچر ف۱۹، کسری شمارش)  id=21db6b87-5156-430d-be43-577d5ff293dc  stockQty=15  price=35,000
+  VF19A-00007  کالای بی‌بها — فیکسچر ۱۹e  id=5ab7f1ef-adbb-41fb-9dad-eb349aa70029  stockQty=12  price=55,000
 
 supplier balance (سازمان A، تأمین‌کنندهٔ مشترک همهٔ فاکتورها):
-  supplierId=16f5a11c-5214-463e-901c-73b2157135a1  Σtotal=950,000  Σpaid=920,000  مانده=30,000
+  supplierId=22817203-21f2-41ec-9791-10b53740b2e1  Σtotal=950,000  Σpaid=920,000  مانده=30,000
 
 inventory discrepancies (سازمان A):
-  id=020fbdc4-4b20-49b1-8f9f-3f25ca6b1757  source=PRODUCTION_SHORTAGE  product=VF19A-00003  qty=40  status=OPEN
-  id=40ee915c-4a49-4165-99c0-7ce0c04ca4fe  source=PRODUCTION_SHORTAGE  product=VF19A-00002  qty=30  status=OPEN
-  id=6a3a3454-f181-4961-8656-976ba3682648  source=STOCK_COUNT  product=VF19A-00006  qty=5  status=RESOLVED  resolvedAs=WASTAGE  expenseDocId=04c00eb3-1a4b-4e99-8128-2d932686296d
+  id=f84b11c6-24bb-4427-b0b9-d1892ed27f6c  source=PRODUCTION_SHORTAGE  product=VF19A-00003  qty=40  status=OPEN
+  id=12a2ba53-f469-4a0b-9169-0fa1e3cde954  source=PRODUCTION_SHORTAGE  product=VF19A-00002  qty=30  status=OPEN
+  id=4f64494e-e934-4793-b627-dac9bbc9ed9b  source=STOCK_COUNT  product=VF19A-00006  qty=5  status=RESOLVED  resolvedAs=WASTAGE  expenseDocId=e6020120-7514-49c8-852e-7dadd9cb4bbb
   جمع: 3 ردیف، 2 باز (OPEN) — کارت ۲۱ ردیف ۵ باید روی دورهٔ OPEN همین سازمان preflight بستن را بزند و OPEN_INVENTORY_DISCREPANCY (کارت ۱۴) را ببیند
 
 inventory discrepancies (سازمان C):
-  id=731cf041-6c6d-4012-a7e3-4456c6cfdf2b  source=STOCK_COUNT  product=5bd0f7f5-b27e-4a1a-b799-d071c02b7f28  qty=5  status=OPEN
+  id=c2c1a476-6f2e-4ad2-b191-156e60209a69  source=STOCK_COUNT  product=bf619151-597e-4404-9058-7f9b8206b368  qty=5  status=OPEN
   جمع: 1 ردیف، 1 باز (OPEN) — برای CHOICE_REQUIRED/REOPEN_REQUIRED/OPEN_PERIOD_NOT_STARTED روی این سازمان
 
 inventory discrepancies (سازمان B):
-  id=814fb608-9080-48e3-bf24-512d2e7f5048  source=STOCK_COUNT  product=4c29f55b-f75f-498d-b126-e650d18ecafb  qty=5  status=OPEN
+  id=183b8ffb-5481-4abd-9232-b5fc9609da64  source=STOCK_COUNT  product=30b75d99-418a-473d-9b9e-4c24afe231d1  qty=5  status=OPEN
   جمع: 1 ردیف، 1 باز (OPEN) — کارت 19d: دستورالعمل OPEN_PERIOD_IN_PAST زندهٔ VERIFY_ENV.md روی همین ردیف
 
 راهنمای کارت‌های ۲۱–۲۳ — کدام مغایرت برای کدام نوع نتیجه:
-  PURCHASE_INVOICE_ERROR (correctedUnitPrice): discrepancy از productX ← purchaseInvoiceId=81c12aad-55d7-4fd3-aab1-7793c31813d8 purchaseInvoiceItemId=7d8c1b85-7df9-410a-963c-d2f2edba71b0
-  SUPPLIER_FREEBIE (OQ-7=ج، حمل سرشکن مجدد): discrepancy از productY ← purchaseInvoiceId=b3f4a9aa-a34c-445b-ac2a-958b4c86f9eb (فاکتور حمل دارد و ماندهٔ باز هم همین است)
+  PURCHASE_INVOICE_ERROR (correctedUnitPrice): discrepancy از productX ← purchaseInvoiceId=065d465c-a895-4f86-a408-ee50fbc869b9 purchaseInvoiceItemId=48c1c45b-0172-4c0f-9b9e-79df13f67a45
+  SUPPLIER_FREEBIE (OQ-7=ج، حمل سرشکن مجدد): discrepancy از productY ← purchaseInvoiceId=40dd6aa3-844a-416c-a871-d021b232f47c (فاکتور حمل دارد و ماندهٔ باز هم همین است)
 
 freebie sale line (OQ-5=ب، کارت‌های ۱۷/۱۸b/۱۸d):
   تعداد قلم اشانتیون=1  Σqty اشانتیون=3
 
 periods (سازمان A) — کارت 19b: فصل جاری OPEN · کارت 19c: فصل پیش از آن CLOSED:
-  OPEN (فصل جاری): id=147c82c4-5843-43ae-8fc3-db9360b904a3  ۱۴۰۵ ف۳  status=OPEN  [2026-09-22T20:30:00.000Z .. 2026-12-21T20:29:59.999Z]
-  CLOSED (فصل پیش از جاری): id=bab540fa-b148-43ba-886e-c9a2e99e1438  ۱۴۰۵ ف۲  status=CLOSED  [2026-06-21T20:30:00.000Z .. 2026-09-22T20:29:59.999Z] — کارت ۲۲ ردیف ۴: UNRECORDED_PURCHASE با invoiceDate داخل این بازه باید ۴۲۲ بدهد
+  OPEN (فصل جاری): id=f2ed0799-3dfe-494c-ba3a-aa03d206a3ef  ۱۴۰۵ ف۳  status=OPEN  [2026-09-22T20:30:00.000Z .. 2026-12-21T20:29:59.999Z]
+  CLOSED (فصل پیش از جاری): id=ffc2944f-74fb-4871-8434-f99cff1a0087  ۱۴۰۵ ف۲  status=CLOSED  [2026-06-21T20:30:00.000Z .. 2026-09-22T20:29:59.999Z] — کارت ۲۲ ردیف ۴: UNRECORDED_PURCHASE با invoiceDate داخل این بازه باید ۴۲۲ بدهد
 
 periods (سازمان C) — کارت 19b: دورهٔ بسته منتقل‌شده به اینجا:
-  CLOSED حاوی «الان»: id=e1888388-a987-4c00-bf54-ed7ec21128c0  ۱۴۰۵ ف۳  [2026-09-22T20:30:00.000Z .. 2026-12-21T20:29:59.999Z]
-  OPEN هنوز شروع‌نشده (فصل بعد): id=3218256c-632e-4db2-b669-ec167a29798a  ۱۴۰۵ ف۴  [2026-12-21T20:30:00.000Z .. 2027-03-20T20:29:59.999Z]
+  CLOSED حاوی «الان»: id=09356e56-91a9-4e04-b066-6ceb52da9270  ۱۴۰۵ ف۳  [2026-09-22T20:30:00.000Z .. 2026-12-21T20:29:59.999Z]
+  OPEN هنوز شروع‌نشده (فصل بعد): id=f87b44de-9aa4-4b8d-8a14-c827873a213b  ۱۴۰۵ ف۴  [2026-12-21T20:30:00.000Z .. 2027-03-20T20:29:59.999Z]
 
 periods (سازمان B) — کارت 19d: فصل جاری CLOSED · فصل پیش از آن OPEN (به‌ظاهر بازگشایی‌شده) · بدون فصل بعد:
-  CLOSED (فصل جاری): id=75d77e6c-e67f-4453-b420-2280b358317c  ۱۴۰۵ ف۳  status=CLOSED  [2026-09-22T20:30:00.000Z .. 2026-12-21T20:29:59.999Z]
-  OPEN (فصل پیش از جاری، بازگشایی‌شده): id=e0a6fcb6-5b83-4167-bee2-16f6884d4ff0  ۱۴۰۵ ف۲  status=OPEN  [2026-06-21T20:30:00.000Z .. 2026-09-22T20:29:59.999Z] — latestOpenPeriod (resolution-period.ts) چون فصل بعدی برای B نیست؛ endDate آن پیش از «الان» ⟹ open-period-in-past روی «دورهٔ جاری»
+  CLOSED (فصل جاری): id=c84fcee0-ef02-49a8-9d8f-fa295945c904  ۱۴۰۵ ف۳  status=CLOSED  [2026-09-22T20:30:00.000Z .. 2026-12-21T20:29:59.999Z]
+  OPEN (فصل پیش از جاری، بازگشایی‌شده): id=ae49cdbf-f3ec-4c87-a6ec-39d7a06e7ee3  ۱۴۰۵ ف۲  status=OPEN  [2026-06-21T20:30:00.000Z .. 2026-09-22T20:29:59.999Z] — latestOpenPeriod (resolution-period.ts) چون فصل بعدی برای B نیست؛ endDate آن پیش از «الان» ⟹ open-period-in-past روی «دورهٔ جاری»
 ═══════════════════════════════════════════════════════════════════════════════════
 ```
 
-`5bd0f7f5-b27e-4a1a-b799-d071c02b7f28` (org C's discrepancy product) and
-`4c29f55b-f75f-498d-b126-e650d18ecafb` (org B's) are `VF19C-00001`/`VF19B-00001` — the
+`bf619151-597e-4404-9058-7f9b8206b368` (org C's discrepancy product) and
+`30b75d99-418a-473d-9b9e-4c24afe231d1` (org B's) are `VF19C-00001`/`VF19B-00001` — the
 script prints the raw `productId` for these single-product orgs' one row rather than
 resolving it to a SKU (unlike org A's table, which joins against a product map); noted
 here since that join wasn't worth adding for one row each.
+
+🔴 **Card 19e (1405/08/06) — `../verify-results/card23.md` row ۲'s "uncosted half NOT
+PROVEN":** every org-A product until now had at least one costed inbound (a `PURCHASE`
+or a positive `ADJUSTMENT` with a resolvable `unitCost`), so `uncostedProductCount` was
+`0` on this fixture for the whole phase — ق۱۰ (`unitCost: null` ≠ `0`) was only provable
+in `valuation.test.ts`, never live. **`VF19A-00007` (`کالای بی‌بها — فیکسچر ۱۹e`,
+`id=5ab7f1ef-adbb-41fb-9dad-eb349aa70029`) is the product row ۲ needs**: its only
+`StockMove` ever is one `RETURN`, `qty=12`, `unitCost=null`, written inside org A's own
+`$transaction`/`assertPeriodOpen` guard (same pattern as the `ADJUSTMENT` writes in
+sections ۵/۶) — no purchase, no count, nothing else touches it. Live, logged in as
+`admin@phase19.verify.local` and calling `GET /api/inventory/valuation?asOf=<today>`
+(measured 1405/08/06, this station): the response's `lines` carries
+`{"productId":"5ab7f1ef-...","qty":12,"unitCost":null,"value":0}` and
+`"uncostedProductCount":1` at the top level — byte-for-byte what the figure block above
+prints. The fixture's own `printSummary` now asserts this too (non-zero exit if the line
+is missing, costed, or non-zero-valued, or if org A's `uncostedProductCount` is `0`) —
+the same self-check pattern as the `price`/`openCount` guards elsewhere in this script,
+so a future regression here fails the fixture run itself, not just a manual read of the
+block.
 
 (The six period rows above — org A's `OPEN`+`CLOSED` pair, org C's `CLOSED`+`OPEN` pair,
 and org B's `CLOSED`+`OPEN`-reopened pair (card 19d) — will keep advancing a quarter
@@ -355,19 +387,19 @@ immediately, without card 21/22 needing to create it first). Org C: one **OPEN**
 org that carries the `OPEN_PERIOD_IN_PAST` recipe — not pre-wired to cards 21/22's
 resolution kinds, it exists only to make that one period-choice outcome observable.
 
-🔴 **IDs below are from the DB this card recreated (1405/08/05, card 19d) — they will not
-match card 19/19b/19c/22/22b's report text**, which read a now-dropped-and-recreated
+🔴 **IDs below are from the DB this card recreated (1405/08/06, card 19e) — they will not
+match card 19/19b/19c/19d/22/22b's report text**, which read a now-dropped-and-recreated
 `bazaar_phase19_verify`. `DROP DATABASE`/`CREATE DATABASE`/fixture always produces fresh
 `uuid()` rows; re-paste this table after any future drop/recreate the same way this card
 did.
 
 | org | discrepancy | source | product | qty | status | use it for |
 |---|---|---|---|---|---|---|
-| A | `40ee915c-4a49-4165-99c0-7ce0c04ca4fe` | `PRODUCTION_SHORTAGE` | `VF19A-00002` (productX) | 30 | `OPEN` | `PURCHASE_INVOICE_ERROR` — `purchaseInvoiceId=81c12aad-55d7-4fd3-aab1-7793c31813d8`, `purchaseInvoiceItemId=7d8c1b85-7df9-410a-963c-d2f2edba71b0` (`VF19A-PI-3`), `correctedUnitPrice`. Also card 21 row ۵'s target: attempt `POST /api/periods/<org-A-OPEN-period-id>/close` and expect the `OPEN_INVENTORY_DISCREPANCY` blocker while this row (and the one below) stay `OPEN`. **Also card 22 row ۴ (19c)**: an `UNRECORDED_PURCHASE` resolution on this row with an `invoiceDate` inside org A's new CLOSED-prior period must 422, live on org A itself now (not only on org C) |
-| A | `020fbdc4-4b20-49b1-8f9f-3f25ca6b1757` | `PRODUCTION_SHORTAGE` | `VF19A-00003` (productY) | 40 | `OPEN` | `SUPPLIER_FREEBIE` — `purchaseInvoiceId=b3f4a9aa-a34c-445b-ac2a-958b4c86f9eb` (`VF19A-PI-4`, has freight allocated **and** is the supplier's open-balance invoice — appending the freebie line here re-splits real freight, card 10/10c). Org A's current period is `OPEN`, so this resolves normally, no `periodChoice` needed |
-| A | `6a3a3454-f181-4961-8656-976ba3682648` | `STOCK_COUNT` | `VF19A-00006` (productCount) | 5 | `RESOLVED` (`WASTAGE`) | its `expenseDocId=04c00eb3-1a4b-4e99-8128-2d932686296d` — `PATCH`/`DELETE /api/expenses/04c00eb3-...` must both return 409 (card 08b) |
-| C | `731cf041-6c6d-4012-a7e3-4456c6cfdf2b` | `STOCK_COUNT` | `VF19C-00001` | 5 | `OPEN` | the `choice-required`/`reopen-required`/`OPEN_PERIOD_NOT_STARTED` three-way on `POST /api/inventory/discrepancies/731cf041-.../resolve` (card 13/13b) — org C's period is `CLOSED` |
-| B | `814fb608-9080-48e3-bf24-512d2e7f5048` | `STOCK_COUNT` | `VF19B-00001` | 5 | `OPEN` | the `OPEN_PERIOD_IN_PAST` recipe (card 19d) — `POST /api/inventory/discrepancies/814fb608-.../resolve` with `periodChoice: CURRENT_PERIOD`, as `admin-b@phase19.verify.local` — see "Periods" above |
+| A | `12a2ba53-f469-4a0b-9169-0fa1e3cde954` | `PRODUCTION_SHORTAGE` | `VF19A-00002` (productX) | 30 | `OPEN` | `PURCHASE_INVOICE_ERROR` — `purchaseInvoiceId=065d465c-a895-4f86-a408-ee50fbc869b9`, `purchaseInvoiceItemId=48c1c45b-0172-4c0f-9b9e-79df13f67a45` (`VF19A-PI-3`), `correctedUnitPrice`. Also card 21 row ۵'s target: attempt `POST /api/periods/<org-A-OPEN-period-id>/close` and expect the `OPEN_INVENTORY_DISCREPANCY` blocker while this row (and the one below) stay `OPEN`. **Also card 22 row ۴ (19c)**: an `UNRECORDED_PURCHASE` resolution on this row with an `invoiceDate` inside org A's new CLOSED-prior period must 422, live on org A itself now (not only on org C) |
+| A | `f84b11c6-24bb-4427-b0b9-d1892ed27f6c` | `PRODUCTION_SHORTAGE` | `VF19A-00003` (productY) | 40 | `OPEN` | `SUPPLIER_FREEBIE` — `purchaseInvoiceId=40dd6aa3-844a-416c-a871-d021b232f47c` (`VF19A-PI-4`, has freight allocated **and** is the supplier's open-balance invoice — appending the freebie line here re-splits real freight, card 10/10c). Org A's current period is `OPEN`, so this resolves normally, no `periodChoice` needed |
+| A | `4f64494e-e934-4793-b627-dac9bbc9ed9b` | `STOCK_COUNT` | `VF19A-00006` (productCount) | 5 | `RESOLVED` (`WASTAGE`) | its `expenseDocId=e6020120-7514-49c8-852e-7dadd9cb4bbb` — `PATCH`/`DELETE /api/expenses/e6020120-...` must both return 409 (card 08b) |
+| C | `c2c1a476-6f2e-4ad2-b191-156e60209a69` | `STOCK_COUNT` | `VF19C-00001` | 5 | `OPEN` | the `choice-required`/`reopen-required`/`OPEN_PERIOD_NOT_STARTED` three-way on `POST /api/inventory/discrepancies/c2c1a476-.../resolve` (card 13/13b) — org C's period is `CLOSED` |
+| B | `183b8ffb-5481-4abd-9232-b5fc9609da64` | `STOCK_COUNT` | `VF19B-00001` | 5 | `OPEN` | the `OPEN_PERIOD_IN_PAST` recipe (card 19d) — `POST /api/inventory/discrepancies/183b8ffb-.../resolve` with `periodChoice: CURRENT_PERIOD`, as `admin-b@phase19.verify.local` — see "Periods" above |
 
 The two `OPEN` rows in org A satisfy card 14's "at least one discrepancy OPEN at the end"
 with margin, and together give card 21/22 both remaining untested resolution kinds
@@ -383,9 +415,9 @@ needs org A, not org C — see the row ۱ note above.
   blocked by stock, فاز ۰). `VF19A-00002`/`00003` are also negative as a side effect of the
   production order consuming more than was in stock — bonus coverage, not the primary case.
 - **Confirmed purchase invoice with an allocated expense, whose `landedUnitCost` moves when
-  a freebie line is appended**: `VF19A-PI-4` (`b3f4a9aa-...`) — freight `10,000` on a
+  a freebie line is appended**: `VF19A-PI-4` (`40dd6aa3-...`) — freight `10,000` on a
   `qty=5 @ 6,000` line; today `landedUnitCost = (30,000+10,000)/5 = 8,000`.
-- **Supplier with an open balance**: the one shared supplier (`16f5a11c-...`) — `VF19A-PI-4`
+- **Supplier with an open balance**: the one shared supplier (`22817203-...`) — `VF19A-PI-4`
   is unpaid, leaving `30,000` open (confirmed via the printed figure block above).
 - **Freebie sale line** (OQ-5 = ب): `VF19A-INV-2`, one normal line (10 @ 25,000) + one
   freebie line (3 @ 25,000, `isFreebie: true`, `unitPrice`/`lineTotal` both 0) — printed
@@ -401,16 +433,21 @@ needs org A, not org C — see the row ۱ note above.
   the recipe there for why org C can't do this no matter how it's seeded.
 - **Every org-A product has a distinct, non-zero `price`** (card 19c — all six were `NULL`
   before): `VF19A-00001=30,000`, `00002=45,000`, `00003=60,000`, `00004=20,000`,
-  `00005=50,000`, `00006=35,000` — confirmed in the printed figure block's `products`
-  section above. Unrelated to any `unitPrice` on a purchase/sale document — `Product.price`
-  is the catalog list price (`schema.prisma:450`), never read or written by this fixture's
-  invoices.
+  `00005=50,000`, `00006=35,000`, `00007=55,000` (card 19e's new product) — confirmed in
+  the printed figure block's `products` section above. Unrelated to any `unitPrice` on a
+  purchase/sale document — `Product.price` is the catalog list price
+  (`schema.prisma:450`), never read or written by this fixture's invoices.
 - **At least one discrepancy OPEN at the end**: org A has 2 (productX/productY shortages);
   org C has 1 of its own (card 19b); org B has 1 of its own (card 19d) — three orgs, each
   needing to observe a different period-choice response live.
 - **At least one `SUPER_ADMIN` user exists** (card 19c): `super-admin@phase19.verify.local`
   — used live for org C's `reopen-required` three-way, and as org B's prior period's
   `reopenedById` (card 19d, written directly — see "Periods" above).
+- **At least one org-A product whose only `StockMove` is an uncosted inbound** (card 19e
+  — `../verify-results/card23.md` row ۲'s gap): `VF19A-00007`, one `RETURN`, `qty=12`,
+  `unitCost=null` — `GET /api/inventory/valuation?asOf=<today>` for org A shows it as
+  `{"productId":"...","qty":12,"unitCost":null,"value":0}` with the top-level
+  `uncostedProductCount=1` — see the figure block's new "ق۱۰" section above.
 
 ## Stopping `:4107`
 
