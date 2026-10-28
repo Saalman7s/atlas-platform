@@ -7,7 +7,7 @@
 // `http://127.0.0.1:4033`, per DESIGN.md §۴) and `SESSION_CONSOLE_TOKEN`
 // (no default — it is a secret). Card ۳۱ documents both in
 // `apps/smart-org/.env.example`, a path this card does not own.
-import type { ConsoleSessionRow, ConsoleTimelineLine, ConsoleTranscriptMessage } from './types'
+import type { ConsoleRoleRow, ConsoleSessionRow, ConsoleTimelineLine, ConsoleTranscriptMessage } from './types'
 
 const DEFAULT_BASE_URL = 'http://127.0.0.1:4033'
 
@@ -84,6 +84,28 @@ export async function getSessions(): Promise<ConsoleSessionRow[]> {
   if (!res.ok) throw new ConsoleUpstreamError(res.status, await errorBody(res))
   const data = (await res.json().catch(() => null)) as { sessions?: unknown } | null
   return Array.isArray(data?.sessions) ? (data!.sessions as ConsoleSessionRow[]) : []
+}
+
+export interface RolesPage {
+  roles: ConsoleRoleRow[]
+  skipped: number
+}
+
+/** `GET /roles` (card ۵۴) — the EXC-owned chain/app registry, straight
+ * through. No field here is derived or filtered by this app: the gate
+ * (card ۲۷/۴۶'s `getConsoleGate`) is the only decision this boundary
+ * makes before the array reaches the client. A `503` from the service
+ * means `roles_unavailable` (the registry file itself is missing or
+ * malformed) — distinct from `ConsoleUpstreamError`'s other statuses only
+ * in the Persian message the route picks for it, never here. */
+export async function getRoles(): Promise<RolesPage> {
+  const res = await consoleFetch('/roles')
+  if (!res.ok) throw new ConsoleUpstreamError(res.status, await errorBody(res))
+  const data = (await res.json().catch(() => null)) as { roles?: unknown; skipped?: unknown } | null
+  return {
+    roles: Array.isArray(data?.roles) ? (data!.roles as ConsoleRoleRow[]) : [],
+    skipped: typeof data?.skipped === 'number' ? data.skipped : 0,
+  }
 }
 
 export interface TimelinePage {
