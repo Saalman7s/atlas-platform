@@ -172,7 +172,7 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
         <div className="flex items-center gap-2 overflow-hidden">
           {onBack && (
-            <Button variant="ghost" mode="icon" size="sm" className="lg:hidden" onClick={onBack} aria-label={consoleStrings.backToList}>
+            <Button variant="ghost" mode="icon" size="sm" className="md:hidden" onClick={onBack} aria-label={consoleStrings.backToList}>
               <KeenIcon icon="arrow-right" />
             </Button>
           )}
