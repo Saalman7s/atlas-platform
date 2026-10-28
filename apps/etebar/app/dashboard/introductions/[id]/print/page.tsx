@@ -2,7 +2,10 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { numberToPersianWords } from '@atlas/print'
 import { toJalali } from '@atlas/persian-date'
-import { getOrgFilter, requireSession } from '@/lib/api-helpers'
+import { redirect } from 'next/navigation'
+import { requireRole } from '@/lib/current-user'
+import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
+import { getOrgFilter } from '@/lib/api-helpers'
 import { db } from '@/lib/db'
 import { PrintButton } from './print-button'
 
@@ -11,8 +14,8 @@ interface PageProps {
 }
 
 export default async function IntroductionPrintPage({ params }: PageProps) {
-  const user = await requireSession()
-  if (!user) notFound()
+  const user = await requireRole(FULL_ACCESS_ROLES).catch(() => null)
+  if (!user) redirect('/dashboard')
   const organizationId = getOrgFilter(user)
   const { id } = await params
 

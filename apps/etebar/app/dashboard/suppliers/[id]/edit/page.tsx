@@ -1,9 +1,13 @@
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { Container } from '@atlas/ui'
+import { requireRole } from '@/lib/current-user'
+import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
 import { db } from '@/lib/db'
 import { SupplierForm } from '../../_components/supplier-form'
 
 export default async function EditSupplierPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireRole(FULL_ACCESS_ROLES).catch(() => null)
+  if (!user) redirect('/dashboard')
   const { id } = await params
   const supplier = await db.supplier.findUnique({ where: { id } })
   if (!supplier) notFound()
