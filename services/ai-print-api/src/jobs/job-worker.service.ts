@@ -375,7 +375,15 @@ export class JobWorkerService implements OnModuleInit, OnApplicationShutdown {
 
     const result = await sendAippWebhook(webhookUrl, payload, secret);
 
-    if (!result.success) {
+    if (result.success) {
+      this.logger.log({
+        message: 'Webhook delivered: AIPP webhook delivery succeeded',
+        event: payload['event'],
+        orderId: payload['orderId'],
+        status: result.status,
+        attempts: result.attempts,
+      });
+    } else {
       this.logger.error({
         message: 'AIPP webhook delivery failed',
         webhookUrl,
