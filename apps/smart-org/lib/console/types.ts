@@ -40,6 +40,24 @@ export function isConsoleStationError(row: ConsoleSessionRow): boolean {
   return typeof row.error === 'string' && row.sessionId === undefined
 }
 
+/** One row of `GET /roles` (card ۵۴, `EXC-ROLES-BRIEF.md` contract) — the
+ * EXC-owned chain/app registry the "new" button needs to build a fresh
+ * chain. `verified: false` marks a role EXC listed but has not reviewed
+ * yet (card 54's `unverified` set) — card ۵۷'s own job to badge, not this
+ * card's: this type and `getRoles()` only carry the field through. */
+export interface ConsoleRoleRow {
+  code: string
+  kind: 'role' | 'app' | string
+  label: string
+  station: string
+  cwd: string
+  model: string
+  active: true
+  titleTemplate?: string
+  firstTurnHint?: string
+  verified: boolean
+}
+
 /** One line of `jobs/<short>/timeline.jsonl`, exactly as session-console
  * relays its bytes (DESIGN.md §۲). */
 export interface ConsoleTimelineLine {
