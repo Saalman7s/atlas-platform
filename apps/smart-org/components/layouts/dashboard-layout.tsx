@@ -11,9 +11,24 @@
 //     دارد، یعنی اشتباهِ خودِ قالب است) و هیچ قاعده‌ای در `demo1.css` به آن
 //     بند نیست. <main> خودش `role="main"` است. بررسی شد: `.content` هم در
 //     `demo1.css`/`config.reui.css` هیچ قاعده‌ای ندارد، پس جایگزینش نکردیم.
+//
+// کارت ۵۲ / م‌۱ — این فایل حالا دو پوسته دارد و با یک شرطِ صریح بینشان
+// انتخاب می‌کند:
+//  • `Demo1Shell`   — سایدبار + هدر + فوتر (هر `/dashboard/**` ی دیگر)
+//  • `WorkshopShell` — کارگاهِ تمام‌صفحه (`/dashboard/chat/**`): سایدبار و هدر
+//    اصلاً **رندر نمی‌شوند** (نه `hidden`، نه `display:none`) و کلاس‌های
+//    `demo1`/`sidebar-fixed`/`header-fixed` هم روی `<body>` نمی‌نشینند — جای
+//    سایدبار را ریلِ سشن‌ها می‌گیرد.
+// دو کامپوننتِ جدا (نه یک `return` ی شرطی داخل یک کامپوننت) چون hookها باید
+// بی‌قید صدا زده شوند؛ این‌طور `useBodyClass`/`useSidebar`/`useEffect` ی دمو۱
+// در مسیر کارگاه اصلاً وجود ندارند و cleanup ی `useBodyClass` هم موقعِ عبور
+// از یک پوسته به آن یکی کلاس‌ها را از `<body>` برمی‌دارد.
+// 🔴 `config/settings.config.ts` و `hooks/use-sidebar.ts` یک خط هم عوض نشدند —
+// آن‌ها مالِ کل پلتفرم‌اند.
 'use client'
 
 import { ReactNode, useEffect } from 'react'
+import { usePathname } from 'next/navigation'
 import { useIsMobile } from '@atlas/ui'
 import { useSidebar } from '@/hooks/use-sidebar'
 import { useBodyClass } from '@/hooks/use-body-class'
@@ -21,8 +36,33 @@ import { APP_SETTINGS } from '@/config/settings.config'
 import { Sidebar } from './sidebar/sidebar'
 import { Header } from './header/header'
 import { Footer } from './footer/footer'
+import { isWorkshopRoute } from './workshop-route'
+
+// تابعِ تصمیم کنارِ این فایل زندگی می‌کند (`workshop-route.ts`) تا تستِ واحدش
+// درختِ React را بار نکند؛ اینجا دوباره export می‌شود تا مصرف‌کننده یک جا را
+// بشناسد.
+export { isWorkshopRoute, WORKSHOP_ROOT } from './workshop-route'
 
 export function DashboardLayout({ children }: { children: ReactNode }) {
+  const pathname = usePathname()
+  if (isWorkshopRoute(pathname ?? '')) {
+    return <WorkshopShell>{children}</WorkshopShell>
+  }
+  return <Demo1Shell>{children}</Demo1Shell>
+}
+
+/**
+ * پوسته‌ی کارگاه: هیچ chrome ی. فقط یک ستونِ تمام‌ارتفاع که `min-h-0` دارد تا
+ * ستون‌های داخلی (ریل / رشته / پنل) بتوانند خودشان اسکرول بگیرند.
+ * `<body>` در `app/layout.tsx` کلاس `flex h-full` دارد، پس `grow` کافی است و
+ * ارتفاعِ ثابت (`h-dvh`) هم برای مرورگرهایی که `h-full` ی body را به ارتفاعِ
+ * viewport نمی‌رسانند گذاشته شده.
+ */
+function WorkshopShell({ children }: { children: ReactNode }) {
+  return <div className="flex h-dvh min-h-0 w-full grow flex-col overflow-hidden">{children}</div>
+}
+
+function Demo1Shell({ children }: { children: ReactNode }) {
   // موبایل واقعی: < 768px (md ی Tailwind)
   const isMobile = useIsMobile(768)
   // تبلت: 768–1023px — سایدبار ثابت کنار محتوا، قابل پنهان‌کردن با دکمه

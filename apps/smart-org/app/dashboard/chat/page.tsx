@@ -4,11 +4,14 @@
 // plus the API's own چ‌ت۲ authorization is the whole gate — see
 // `lib/ai/authz.ts`).
 //
-// `layout: 'demo1'` (config/settings.config.ts) — this page introduces no
-// second layout; it renders inside `PageShell`'s Metronic `Container` +
-// `Toolbar`, same as every other page in the platform.
+// کارت ۵۲ — `PageShell` برداشته شد (تصمیم ۱۰ ی سعید). `PageShell` یک
+// `Container` + `Toolbar` ی دمو۱ با تیتر و شرحِ صفحه می‌دهد؛ کارگاهِ
+// تمام‌صفحه نه تیترِ صفحه دارد و نه toolbar، و `Container` ی عرض‌محدودِ
+// Metronic دقیقاً همان چیزی است که سه ستون را از لبه‌ی صفحه دور می‌کند.
+// تیترِ مرورگر همچنان از `metadata` می‌آید — پس چیزی گم نشده.
+// انتخابِ پوسته در `components/layouts/dashboard-layout.tsx` و تابعِ
+// `isWorkshopRoute` است، نه اینجا.
 import { requireAuth } from '@/lib/current-user'
-import { PageShell } from '@atlas/ui'
 import { ChatWorkspace } from './components/chat-workspace'
 import { chatStrings } from './strings'
 
@@ -19,14 +22,7 @@ export const dynamic = 'force-dynamic'
 export default async function ChatPage() {
   await requireAuth()
 
-  // Card ۱۰'s compensating `<div className="flex w-full grow flex-col">` wrapper
-  // is gone: card ۲۲ added `app/dashboard/layout.tsx`, whose
-  // `<div className="wrapper flex grow flex-col">` is exactly the flex column the
-  // `<body class="flex">` of `app/layout.tsx` needs. Keeping both would have
-  // nested a second, identical flex column for no reason.
-  return (
-    <PageShell title={chatStrings.pageTitle} description={chatStrings.pageDescription}>
-      <ChatWorkspace />
-    </PageShell>
-  )
+  // بی wrapper ی جبرانی: `app/dashboard/chat/layout.tsx` ستونِ تمام‌ارتفاع را
+  // می‌دهد و `WorkspaceShell` خودش سه ستون را می‌چیند.
+  return <ChatWorkspace />
 }
