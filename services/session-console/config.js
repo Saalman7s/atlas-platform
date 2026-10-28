@@ -167,6 +167,21 @@ module.exports = {
   // no human prompt involved) — before a `setTimeout` cleans it up.
   successorTempFileLingerMs: 120_000,
 
+  // --- Card 55 (closed-chain successor + ledger-claimed code) -----------
+
+  // `apps.tsv`: col1 = slug (what `ledger.sh claim --app` takes), col2 =
+  // the uppercase code also used as a chain's `-M<n>` prefix (card 55
+  // bullet 11's reverse lookup: code -> slug). Same absolute-path posture
+  // as `defaultRolesFile` above — resolved from this file's own
+  // directory, never `process.cwd()`.
+  defaultAppsFile: path.resolve(__dirname, '..', '..', 'docs/core/ops/ledger/apps.tsv'),
+
+  // `scripts/ops/ledger.sh` itself — `lib/ledger-claim.js`'s only child
+  // process. Absolute, same reasoning as the two paths above: this
+  // service's cwd is not a contract.
+  ledgerScriptPath: path.resolve(__dirname, '..', '..', 'scripts/ops/ledger.sh'),
+  ledgerClaimTimeoutMs: 10_000,
+
   // --- Card 47 (wake verb) -----------------------------------------------
 
   // Card bullet 6: "state باید در {stopped, done, blocked, failed} باشد" —
