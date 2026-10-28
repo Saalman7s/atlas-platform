@@ -35,7 +35,7 @@
 ## در جریان هنگام تحویل
 موج D: **۵۱** (impl-feature، `components/session-rail/**` + `lib/rail/**`) و **۵۲** (impl-metronic، `components/layouts/dashboard-layout.tsx`، `app/dashboard/chat/**`). نتیجه را با `git log -- apps/smart-org` ببین؛ اگر کامیت نکرده بود `git status` روی همان مسیرها.
 
-**به‌روزرسانی پس از تحویل:** ۵۱ = `530a6b9e` (۷ فایل داخل مسیر، checks ۴۹/۴۹، tsc/eslint پاک، audit ی SMO-M19 پاک) — فقط status ی PACK مانده. ۵۲ هنوز در جریان بود.
+**به‌روزرسانی پس از تحویل:** ۵۱ = `530a6b9e` (۷ فایل داخل مسیر، checks ۴۹/۴۹، tsc/eslint پاک، audit ی SMO-M19 پاک) — فقط status ی PACK مانده. ۵۲ = `639e24ab` + `b2d72c3b` (فقط تورفتگی)، audit پاک، check ۱۳/۱۳، tsc پاک؛ eslint ی مسیرهای کارت پاک (۶ خطای قدیمی در users/console). ⇒ **موج D بسته؛ فقط status ی PACK ردیف ۵۱/۵۲.** پیگیری: دکمه‌ی برگشت `session-detail.tsx` (فایل ۴۸) هنوز `lg:hidden` ⇒ باید `md:hidden` شود (یک کلمه، کارت chore). selector های تست پایانی در گزارش ۵۲: `[data-slot="workshop-rail"]`، `[data-slot="workshop-thread"]`، toggle با `aria-label="پنهان کردن فهرست"`/`"نمایش فهرست"`.
 
 ## کار باز به ترتیب
 1. audit ی ۵۱ و ۵۲ (`card-audit.sh --commit` جدا برای هر کامیت) ⇒ status ی PACK.
