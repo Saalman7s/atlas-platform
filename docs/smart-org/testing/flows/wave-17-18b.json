@@ -1,0 +1,14 @@
+{
+  "flows": [
+    {
+      "name": "owner-rail-pinned",
+      "steps": [
+        { "storageState": { "load": "../state/owner.json" } },
+        { "goto": "http://localhost:3029/dashboard/chat" },
+        { "expectText": "گفتگوها" },
+        { "expectText": "سشن‌های کنسول" },
+        { "screenshot": "../state/owner-chat-pinned.png" }
+      ]
+    }
+  ]
+}
