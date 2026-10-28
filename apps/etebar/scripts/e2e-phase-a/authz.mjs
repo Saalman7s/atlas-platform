@@ -65,7 +65,9 @@ for (const [method, path, label] of selfServiceChecks) {
 }
 
 // ── صفحات server-side که مستقیم از DB می‌خوانند (ETB-M5 کارت 1b) ─────────────
-// PERSONNEL باید ریدایرکت بگیرد (307/303/302)؛ URL مقصد /dashboard است.
+// PERSONNEL باید ریدایرکت بگیرد. app/dashboard/loading.tsx صفحه را stream می‌کند ⇒ هدر ۲۰۰ پیش از
+// اجرای صفحه رفته و redirect() به‌صورت NEXT_REDIRECT داخل بدنه می‌آید (ریدایرکت سمت کاربر)؛
+// پس معیار: 30x، یا ۲۰۰ با NEXT_REDIRECT و بی هیچ مبلغ «ریال» (داده‌ای در HTML نیست).
 const gatedPages = [
   ['/dashboard/revenues', 'صفحه‌ی درآمدها'],
   ['/dashboard/contracts/report', 'گزارش قراردادها'],
@@ -73,8 +75,10 @@ const gatedPages = [
   ['/dashboard/reports/financial', 'گزارش مالی'],
 ]
 for (const [path, label] of gatedPages) {
-  const res = await c.req('GET', path)
-  check('S', `پرسنل عادی نباید «${label}» (${path}) را ببیند — باید ریدایرکت شود`, res.status === 307 || res.status === 303 || res.status === 302, `HTTP ${res.status}`)
+  const res = await c.req('GET', path, undefined, { raw: true })
+  const html = await res.text()
+  const redirected = [302, 303, 307].includes(res.status) || (res.status === 200 && html.includes('NEXT_REDIRECT') && !html.includes('ریال'))
+  check('S', `پرسنل عادی نباید «${label}» (${path}) را ببیند — باید ریدایرکت شود`, redirected, `HTTP ${res.status}`)
 }
 
 // ── نشست مدیر: چند GET مدیریتی نماینده باید همچنان ۲۰۰ بدهد ────────────────
