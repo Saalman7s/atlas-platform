@@ -699,7 +699,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
         </Alert>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {/* Mobile: one pane at a time (375 px is a requirement, not a stretch). */}
         <Card className={cn('lg:col-span-1', (mobileView === 'thread' || mobileView === 'session') && 'hidden lg:block')}>
           <CardContent className={cn('p-0', paneHeight)}>
