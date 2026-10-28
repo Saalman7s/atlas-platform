@@ -20,13 +20,10 @@ import {
   AlertTitle,
   Badge,
   Button,
-  Card,
-  CardContent,
   KeenIcon,
 } from '@atlas/ui'
 import { StepUpDialog } from '../../console/_security/step-up-dialog'
 import type { ConsoleVerbClass } from '../../console/_security/hooks'
-import { cn } from '@/lib/utils'
 // `lib/ai/sse.ts` (card ۹/۱۸'s path — read, never written by this card): the
 // gateway's frames carry no `event:` field, so discrimination is by the JSON's
 // own `type`. Reusing the app's one parser instead of writing a second one is
@@ -54,6 +51,10 @@ import {
 import { AttachSessionDialog } from './attach-session-dialog'
 import { Composer } from './composer'
 import { MessageThread } from './message-thread'
+// کارت ۵۲: ستون‌بندیِ کارگاه (ریل · رشته · پنلِ کناری). فقط چیدمان — هیچ
+// منطقی آنجا نیست و `sidePanel` در این کارت پاس داده نمی‌شود، پس ستونِ سوم
+// اصلاً رندر نمی‌شود (م‌۳؛ محتوایش کارِ کارت ۵۳ است).
+import { WorkspaceShell } from './workspace-shell'
 
 /** Mirror of `shouldWakeFirst` from `lib/ai/console-bridge.ts` — pure, no
  * imports needed. Keeps the client bundle clean of server-only code. */
@@ -649,7 +650,9 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
   const headerStation = stationLabel(activeConversation?.model ?? draftModel)
   const streaming = streamingId !== null
   const detailLoading = activeId !== null && loadedDetailId !== activeId
-  const paneHeight = 'h-[70svh] lg:h-[calc(100svh-20rem)] lg:min-h-[26rem]'
+  // کارت ۵۲: ارتفاعِ ثابتِ پنجره‌ها (`h-[70svh] lg:h-[calc(100svh-20rem)]`)
+  // برداشته شد — کارگاه تمام‌صفحه است و `WorkspaceShell` ارتفاع را از
+  // `app/dashboard/chat/layout.tsx` می‌گیرد.
 
   // کارت ۴۶: ردیف سشن انتخاب‌شده — از consoleSessions (که ریل آن‌ها را تحویل می‌دهد).
   // وقتی sessions هنوز load نشده‌اند row = null است؛ SessionDetail خودش حالت خالی دارد.
@@ -669,41 +672,45 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
   const attachedSessionKey = attachedStation && attachedShort ? `${attachedStation}:${attachedShort}` : null
 
   return (
-    <div className="space-y-5">
-      {/* 🔴 چ‌ت۲ — permanent, above the fold, read before anything is typed. */}
-      <Alert variant="info" appearance="light" size="md">
-        <AlertIcon>
-          <KeenIcon icon="shield-tick" className="text-base" />
-        </AlertIcon>
-        <div>
-          <AlertTitle dir="auto">{chatStrings.visibilityTitle}</AlertTitle>
-          <AlertDescription dir="auto" className="leading-6">
-            {chatStrings.visibilityBody}
-          </AlertDescription>
-        </div>
-      </Alert>
+    <>
+      {/* کارت ۵۲: ستون‌بندی در `workspace-shell.tsx` است — اینجا فقط منطق و
+          محتوا می‌ماند. موبایل همچنان یک ستون در هر لحظه (`mobileView`). */}
+      <WorkspaceShell
+        railOnMobile={mobileView === 'list'}
+        banners={
+          <>
+            {/* 🔴 چ‌ت۲ — permanent, above the fold, read before anything is typed. */}
+            <Alert variant="info" appearance="light" size="md">
+              <AlertIcon>
+                <KeenIcon icon="shield-tick" className="text-base" />
+              </AlertIcon>
+              <div>
+                <AlertTitle dir="auto">{chatStrings.visibilityTitle}</AlertTitle>
+                <AlertDescription dir="auto" className="leading-6">
+                  {chatStrings.visibilityBody}
+                </AlertDescription>
+              </div>
+            </Alert>
 
-      {banner && (
-        <Alert variant="destructive" appearance="light" size="md" close onClose={() => setBanner(null)}>
-          <AlertIcon>
-            <KeenIcon icon="information-2" className="text-base" />
-          </AlertIcon>
-          <div>
-            <AlertDescription dir="auto" className="leading-6">
-              {banner}
-            </AlertDescription>
-            <AlertDescription dir="auto" className="mt-1 text-xs text-muted-foreground">
-              {chatStrings.resendIsANewCharge}
-            </AlertDescription>
-          </div>
-        </Alert>
-      )}
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        {/* Mobile: one pane at a time (375 px is a requirement, not a stretch). */}
-        <Card className={cn('lg:col-span-1', (mobileView === 'thread' || mobileView === 'session') && 'hidden lg:block')}>
-          <CardContent className={cn('p-0', paneHeight)}>
-            <SessionRail
+            {banner && (
+              <Alert variant="destructive" appearance="light" size="md" close onClose={() => setBanner(null)}>
+                <AlertIcon>
+                  <KeenIcon icon="information-2" className="text-base" />
+                </AlertIcon>
+                <div>
+                  <AlertDescription dir="auto" className="leading-6">
+                    {banner}
+                  </AlertDescription>
+                  <AlertDescription dir="auto" className="mt-1 text-xs text-muted-foreground">
+                    {chatStrings.resendIsANewCharge}
+                  </AlertDescription>
+                </div>
+              </Alert>
+            )}
+          </>
+        }
+        rail={
+          <SessionRail
               conversations={conversations}
               loadingConversations={loadingList}
               activeConversationId={activeId}
@@ -743,14 +750,11 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
               // کارت ۵۰: visibility signal و کلید سشن چسبیده
               onConsoleAvailabilityChange={handleConsoleAvailabilityChange}
               attachedSessionKey={attachedSessionKey}
-            />
-          </CardContent>
-        </Card>
-
-        <Card className={cn('lg:col-span-2', mobileView === 'list' && 'hidden lg:block')}>
-          <CardContent className={cn('flex flex-col p-0', paneHeight)}>
-            {/* ─── حالت (ج): سشن انتخاب‌شده ⇒ SessionDetail ─── */}
-            {activeSessionKey ? (
+          />
+        }
+      >
+        {/* ─── حالت (ج): سشن انتخاب‌شده ⇒ SessionDetail ─── */}
+        {activeSessionKey ? (
               // 🔴 session-detail.tsx را ویرایش نکن (کارت ۴۸).
               // فقط import و رندر با همان propهای امروزش.
               // onBack: موبایل ← برو به ریل. دسکتاپ: دکمه پنهان است (lg:hidden در SessionDetail).
@@ -788,7 +792,10 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
                       variant="ghost"
                       mode="icon"
                       size="sm"
-                      className="lg:hidden"
+                      // کارت ۵۲: مرزِ «یک ستون» حالا ۷۶۸px است (همان ۵۰ب)،
+                      // نه ۱۰۲۴ — از md به بالا ریل کنارِ رشته است و دکمه‌ی
+                      // بازگشت کاری ندارد.
+                      className="md:hidden"
                       aria-label={chatStrings.backToList}
                       onClick={() => setMobileView('list')}
                     >
@@ -896,9 +903,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
                 />
               </>
             )}
-          </CardContent>
-        </Card>
-      </div>
+      </WorkspaceShell>
 
       {/* کارت ۵۰: دیالوگ اتصال / جداکردن سشن */}
       {activeId && (
@@ -926,6 +931,6 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
         verbClass={stepUpVerbClass ?? 'write'}
         onUnlocked={handleStepUpUnlocked}
       />
-    </div>
+    </>
   )
 }
