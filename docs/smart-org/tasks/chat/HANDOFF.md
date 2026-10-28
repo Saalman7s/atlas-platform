@@ -35,6 +35,8 @@
 ## در جریان هنگام تحویل
 موج D: **۵۱** (impl-feature، `components/session-rail/**` + `lib/rail/**`) و **۵۲** (impl-metronic، `components/layouts/dashboard-layout.tsx`، `app/dashboard/chat/**`). نتیجه را با `git log -- apps/smart-org` ببین؛ اگر کامیت نکرده بود `git status` روی همان مسیرها.
 
+**به‌روزرسانی پس از تحویل:** ۵۱ = `530a6b9e` (۷ فایل داخل مسیر، checks ۴۹/۴۹، tsc/eslint پاک، audit ی SMO-M19 پاک) — فقط status ی PACK مانده. ۵۲ هنوز در جریان بود.
+
 ## کار باز به ترتیب
 1. audit ی ۵۱ و ۵۲ (`card-audit.sh --commit` جدا برای هر کامیت) ⇒ status ی PACK.
 2. موج E: **۵۴** (impl-build، سرویس؛ `roles.json` حالا هست — مسیرش را از کامیت EXC بگیر) + **کارت پیگیری Sidebar**: breakpoint ی Sidebar در `packages/core/ui` پارامتری و اپ به آن برگردد (قاعده‌ی تمرکز؛ مسیر با ۵۴ هم‌پوشانی ندارد). ۵۳ بعد از MVP.
