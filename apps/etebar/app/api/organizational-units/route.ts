@@ -4,12 +4,17 @@ import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { z } from 'zod'
 import { jsonError } from '@/lib/api-helpers'
+import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
+import type { AtlasRole } from '@atlas/auth'
 
 export async function GET(req: Request) {
   try {
     const session = await getServerSession(authOptions)
     if (!session?.user?.organizationId) {
       return NextResponse.json({ error: 'دسترسی غیرمجاز' }, { status: 401 })
+    }
+    if (!FULL_ACCESS_ROLES.includes(session.user.role as AtlasRole)) {
+      return NextResponse.json({ error: 'دسترسی غیرمجاز' }, { status: 403 })
     }
 
     const { searchParams } = new URL(req.url)
@@ -54,6 +59,9 @@ export async function POST(req: NextRequest) {
     const session = await getServerSession(authOptions)
     if (!session?.user?.organizationId) {
       return jsonError('دسترسی غیرمجاز', 401)
+    }
+    if (!FULL_ACCESS_ROLES.includes(session.user.role as AtlasRole)) {
+      return jsonError('دسترسی غیرمجاز', 403)
     }
 
     const body = await req.json()
@@ -112,6 +120,9 @@ export async function PUT(req: NextRequest) {
     const session = await getServerSession(authOptions)
     if (!session?.user?.organizationId) {
       return jsonError('دسترسی غیرمجاز', 401)
+    }
+    if (!FULL_ACCESS_ROLES.includes(session.user.role as AtlasRole)) {
+      return jsonError('دسترسی غیرمجاز', 403)
     }
 
     const body = await req.json()
