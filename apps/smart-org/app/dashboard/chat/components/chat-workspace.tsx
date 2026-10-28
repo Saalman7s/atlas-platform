@@ -711,198 +711,198 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
         }
         rail={
           <SessionRail
-              conversations={conversations}
-              loadingConversations={loadingList}
-              activeConversationId={activeId}
-              onSelectConversation={(id) => {
-                // گفتگو انتخاب شد: سشن را پاک کن تا دو پارامتر هم‌زمان نباشند
-                setActiveSessionKey(null)
-                setPendingChoice(undefined)
-                setActiveId(id)
-                setMobileView('thread')
-              }}
-              creating={creating}
-              stations={stations}
-              ollamaModels={ollamaModels}
-              pickerOpen={pickerOpen}
-              onNewClick={onNewClick}
-              onPickStation={(station) => startDraft(station ? { station } : null)}
-              onPickOllama={(modelId) => startDraft({ ollamaModel: modelId })}
-              onCancelPicker={() => setPickerOpen(false)}
-              stationLabel={stationLabel}
-              selectedSessionKey={activeSessionKey}
-              // کارت ۴۶: سشن انتخاب شد ⇒ SessionDetail در ستون اصلی رندر می‌شود.
-              // بی redirect به /dashboard/console — یک کارگاه، یک ریل.
-              onSelectSession={(row) => {
-                const key = `${row.station}:${row.id}`
-                setActiveSessionKey(key)
-                setActiveId(null)
-                setPendingChoice(undefined)
-                setMobileView('session')
-                const url = new URL(window.location.href)
-                let changed = false
-                if (url.searchParams.has('c')) { url.searchParams.delete('c'); changed = true }
-                if (url.searchParams.get('s') !== key) { url.searchParams.set('s', key); changed = true }
-                if (changed) window.history.replaceState(null, '', url.toString())
-              }}
-              // کارت ۴۶: sessions از ریل (یک poll) به اینجا می‌رسند تا selectedSession derive شود.
-              onSessionsChange={handleSessionsChange}
-              // کارت ۵۰: visibility signal و کلید سشن چسبیده
-              onConsoleAvailabilityChange={handleConsoleAvailabilityChange}
-              attachedSessionKey={attachedSessionKey}
+            conversations={conversations}
+            loadingConversations={loadingList}
+            activeConversationId={activeId}
+            onSelectConversation={(id) => {
+              // گفتگو انتخاب شد: سشن را پاک کن تا دو پارامتر هم‌زمان نباشند
+              setActiveSessionKey(null)
+              setPendingChoice(undefined)
+              setActiveId(id)
+              setMobileView('thread')
+            }}
+            creating={creating}
+            stations={stations}
+            ollamaModels={ollamaModels}
+            pickerOpen={pickerOpen}
+            onNewClick={onNewClick}
+            onPickStation={(station) => startDraft(station ? { station } : null)}
+            onPickOllama={(modelId) => startDraft({ ollamaModel: modelId })}
+            onCancelPicker={() => setPickerOpen(false)}
+            stationLabel={stationLabel}
+            selectedSessionKey={activeSessionKey}
+            // کارت ۴۶: سشن انتخاب شد ⇒ SessionDetail در ستون اصلی رندر می‌شود.
+            // بی redirect به /dashboard/console — یک کارگاه، یک ریل.
+            onSelectSession={(row) => {
+              const key = `${row.station}:${row.id}`
+              setActiveSessionKey(key)
+              setActiveId(null)
+              setPendingChoice(undefined)
+              setMobileView('session')
+              const url = new URL(window.location.href)
+              let changed = false
+              if (url.searchParams.has('c')) { url.searchParams.delete('c'); changed = true }
+              if (url.searchParams.get('s') !== key) { url.searchParams.set('s', key); changed = true }
+              if (changed) window.history.replaceState(null, '', url.toString())
+            }}
+            // کارت ۴۶: sessions از ریل (یک poll) به اینجا می‌رسند تا selectedSession derive شود.
+            onSessionsChange={handleSessionsChange}
+            // کارت ۵۰: visibility signal و کلید سشن چسبیده
+            onConsoleAvailabilityChange={handleConsoleAvailabilityChange}
+            attachedSessionKey={attachedSessionKey}
           />
         }
       >
         {/* ─── حالت (ج): سشن انتخاب‌شده ⇒ SessionDetail ─── */}
         {activeSessionKey ? (
-              // 🔴 session-detail.tsx را ویرایش نکن (کارت ۴۸).
-              // فقط import و رندر با همان propهای امروزش.
-              // onBack: موبایل ← برو به ریل. دسکتاپ: دکمه پنهان است (lg:hidden در SessionDetail).
-              <SessionDetail
-                row={selectedSession}
-                onBack={() => setMobileView('list')}
-                onSessionMutated={() => {
-                  // ریل خودش poll می‌کند — نیازی به fetch مجدد نیست.
-                  // اگر سشن حذف شد (onSessionMutated ⇒ null در poll بعدی)،
-                  // به ریل برمی‌گردیم.
-                  if (!selectedSession) {
-                    setActiveSessionKey(null)
-                    setMobileView('list')
-                    const url = new URL(window.location.href)
-                    if (url.searchParams.has('s')) {
-                      url.searchParams.delete('s')
-                      window.history.replaceState(null, '', url.toString())
-                    }
-                  }
-                }}
-              />
-            ) : !activeId && pendingChoice === undefined ? (
-              /* ─── حالت (الف): هیچ‌چیز انتخاب نشده ─── */
-              <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-                <KeenIcon icon="message-text-2" className="mb-3 text-3xl text-muted-foreground" />
-                <p className="text-sm font-medium text-foreground">{chatStrings.emptyThreadTitle}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{chatStrings.emptyThreadBody}</p>
-              </div>
-            ) : (
-              /* ─── حالت (ب): گفتگو انتخاب‌شده ─── */
-              <>
-                <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Button
-                      variant="ghost"
-                      mode="icon"
-                      size="sm"
-                      // کارت ۵۲: مرزِ «یک ستون» حالا ۷۶۸px است (همان ۵۰ب)،
-                      // نه ۱۰۲۴ — از md به بالا ریل کنارِ رشته است و دکمه‌ی
-                      // بازگشت کاری ندارد.
-                      className="md:hidden"
-                      aria-label={chatStrings.backToList}
-                      onClick={() => setMobileView('list')}
-                    >
-                      {/* RTL: «back» points to the start of the line, which is
-                          the right in this page — `arrow-right` is correct here. */}
-                      <KeenIcon icon="arrow-right" />
-                    </Button>
-                    <div className="min-w-0">
-                      <p dir="auto" className="truncate text-sm font-medium text-foreground">
-                        {activeConversation?.title?.trim() || chatStrings.untitledConversation}
-                      </p>
-                      {streaming ? (
-                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <span className="size-1.5 animate-pulse rounded-full bg-primary" />
-                          {chatStrings.writing}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">{chatStrings.assistant}</span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    {/* کارت ۵۰: نشان سشن چسبیده در هدر */}
-                    {attachedSessionRow && (
-                      <Badge variant="primary" appearance="light" size="sm" className="font-normal">
-                        <KeenIcon icon="technology-4" className="me-1 text-[0.6rem]" />
-                        {attachedSessionRow.name ?? attachedSessionRow.id ?? chatStrings.attachedBadge}
-                        {' · '}
-                        {attachedSessionRow.station}
-                      </Badge>
-                    )}
-                    {/* کارت ۵۰: «جداکردن» — فقط وقتی گفتگو چسبیده است */}
-                    {attachedStation && attachedShort && !streaming && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-muted-foreground hover:text-destructive"
-                        onClick={() => setAttachDialogOpen(true)}
-                        title={chatStrings.detachSession}
-                      >
-                        <KeenIcon icon="disconnect" className="me-1" />
-                        {chatStrings.detachSession}
-                      </Button>
-                    )}
-                    {headerStation && !attachedStation && (
-                      <Badge variant="secondary" appearance="light" size="sm" className="font-normal">
-                        {headerStation}
-                      </Badge>
-                    )}
-                    {/* کارت ۵۰: «اتصال به سشن» — فقط برای OWNER ی که سشن می‌بیند */}
-                    {showAttachButton && !attachedStation && !streaming && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setAttachDialogOpen(true)}
-                      >
-                        <KeenIcon icon="technology-4" className="me-1" />
-                        {chatStrings.attachSession}
-                      </Button>
-                    )}
-                    {streaming && (
-                      <Button variant="outline" size="sm" onClick={() => abortRef.current?.abort()}>
-                        {chatStrings.stop}
-                      </Button>
-                    )}
-                  </div>
+          // 🔴 session-detail.tsx را ویرایش نکن (کارت ۴۸).
+          // فقط import و رندر با همان propهای امروزش.
+          // onBack: موبایل ← برو به ریل. دسکتاپ: دکمه پنهان است (lg:hidden در SessionDetail).
+          <SessionDetail
+            row={selectedSession}
+            onBack={() => setMobileView('list')}
+            onSessionMutated={() => {
+              // ریل خودش poll می‌کند — نیازی به fetch مجدد نیست.
+              // اگر سشن حذف شد (onSessionMutated ⇒ null در poll بعدی)،
+              // به ریل برمی‌گردیم.
+              if (!selectedSession) {
+                setActiveSessionKey(null)
+                setMobileView('list')
+                const url = new URL(window.location.href)
+                if (url.searchParams.has('s')) {
+                  url.searchParams.delete('s')
+                  window.history.replaceState(null, '', url.toString())
+                }
+              }
+            }}
+          />
+        ) : !activeId && pendingChoice === undefined ? (
+          /* ─── حالت (الف): هیچ‌چیز انتخاب نشده ─── */
+          <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+            <KeenIcon icon="message-text-2" className="mb-3 text-3xl text-muted-foreground" />
+            <p className="text-sm font-medium text-foreground">{chatStrings.emptyThreadTitle}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{chatStrings.emptyThreadBody}</p>
+          </div>
+        ) : (
+          /* ─── حالت (ب): گفتگو انتخاب‌شده ─── */
+          <>
+            <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <Button
+                  variant="ghost"
+                  mode="icon"
+                  size="sm"
+                  // کارت ۵۲: مرزِ «یک ستون» حالا ۷۶۸px است (همان ۵۰ب)،
+                  // نه ۱۰۲۴ — از md به بالا ریل کنارِ رشته است و دکمه‌ی
+                  // بازگشت کاری ندارد.
+                  className="md:hidden"
+                  aria-label={chatStrings.backToList}
+                  onClick={() => setMobileView('list')}
+                >
+                  {/* RTL: «back» points to the start of the line, which is
+                      the right in this page — `arrow-right` is correct here. */}
+                  <KeenIcon icon="arrow-right" />
+                </Button>
+                <div className="min-w-0">
+                  <p dir="auto" className="truncate text-sm font-medium text-foreground">
+                    {activeConversation?.title?.trim() || chatStrings.untitledConversation}
+                  </p>
+                  {streaming ? (
+                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <span className="size-1.5 animate-pulse rounded-full bg-primary" />
+                      {chatStrings.writing}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">{chatStrings.assistant}</span>
+                  )}
                 </div>
-
-                {/* کارت ۵۰: خط وضعیت بیدارکردن سشن */}
-                {wakeStatus && (
-                  <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
-                    {wakeStatus === 'waking' ? (
-                      <>
-                        <span className="size-1.5 animate-pulse rounded-full bg-amber-500" />
-                        {chatStrings.wakingSession}
-                      </>
-                    ) : (
-                      <>
-                        <span className="size-1.5 rounded-full bg-emerald-500" />
-                        {chatStrings.sessionWoke}
-                      </>
-                    )}
-                  </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {/* کارت ۵۰: نشان سشن چسبیده در هدر */}
+                {attachedSessionRow && (
+                  <Badge variant="primary" appearance="light" size="sm" className="font-normal">
+                    <KeenIcon icon="technology-4" className="me-1 text-[0.6rem]" />
+                    {attachedSessionRow.name ?? attachedSessionRow.id ?? chatStrings.attachedBadge}
+                    {' · '}
+                    {attachedSessionRow.station}
+                  </Badge>
                 )}
+                {/* کارت ۵۰: «جداکردن» — فقط وقتی گفتگو چسبیده است */}
+                {attachedStation && attachedShort && !streaming && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground hover:text-destructive"
+                    onClick={() => setAttachDialogOpen(true)}
+                    title={chatStrings.detachSession}
+                  >
+                    <KeenIcon icon="disconnect" className="me-1" />
+                    {chatStrings.detachSession}
+                  </Button>
+                )}
+                {headerStation && !attachedStation && (
+                  <Badge variant="secondary" appearance="light" size="sm" className="font-normal">
+                    {headerStation}
+                  </Badge>
+                )}
+                {/* کارت ۵۰: «اتصال به سشن» — فقط برای OWNER ی که سشن می‌بیند */}
+                {showAttachButton && !attachedStation && !streaming && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setAttachDialogOpen(true)}
+                  >
+                    <KeenIcon icon="technology-4" className="me-1" />
+                    {chatStrings.attachSession}
+                  </Button>
+                )}
+                {streaming && (
+                  <Button variant="outline" size="sm" onClick={() => abortRef.current?.abort()}>
+                    {chatStrings.stop}
+                  </Button>
+                )}
+              </div>
+            </div>
 
-                {/* While another conversation's detail is in flight, the thread
-                    shows its loading line rather than the previous one's bubbles. */}
-                <MessageThread
-                  messages={detailLoading ? [] : messages}
-                  streamingMessageId={streamingId}
-                  loading={detailLoading}
-                />
-
-                <Composer
-                  value={draft}
-                  onChange={setDraft}
-                  onSend={() => void send()}
-                  // `creating` counts as busy: a message typed in the gap
-                  // between «گفتگوی تازه» and the 201 would otherwise be sent
-                  // to the PREVIOUSLY open conversation (measured in the smoke
-                  // test, where the click and the keypress were 30 ms apart).
-                  busy={streaming || creating}
-                  disabled={!viewerIsOwner}
-                  disabledReason={viewerIsOwner ? null : chatStrings.readOnlyNotice}
-                />
-              </>
+            {/* کارت ۵۰: خط وضعیت بیدارکردن سشن */}
+            {wakeStatus && (
+              <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+                {wakeStatus === 'waking' ? (
+                  <>
+                    <span className="size-1.5 animate-pulse rounded-full bg-amber-500" />
+                    {chatStrings.wakingSession}
+                  </>
+                ) : (
+                  <>
+                    <span className="size-1.5 rounded-full bg-emerald-500" />
+                    {chatStrings.sessionWoke}
+                  </>
+                )}
+              </div>
             )}
+
+            {/* While another conversation's detail is in flight, the thread
+                shows its loading line rather than the previous one's bubbles. */}
+            <MessageThread
+              messages={detailLoading ? [] : messages}
+              streamingMessageId={streamingId}
+              loading={detailLoading}
+            />
+
+            <Composer
+              value={draft}
+              onChange={setDraft}
+              onSend={() => void send()}
+              // `creating` counts as busy: a message typed in the gap
+              // between «گفتگوی تازه» and the 201 would otherwise be sent
+              // to the PREVIOUSLY open conversation (measured in the smoke
+              // test, where the click and the keypress were 30 ms apart).
+              busy={streaming || creating}
+              disabled={!viewerIsOwner}
+              disabledReason={viewerIsOwner ? null : chatStrings.readOnlyNotice}
+            />
+          </>
+        )}
       </WorkspaceShell>
 
       {/* کارت ۵۰: دیالوگ اتصال / جداکردن سشن */}
