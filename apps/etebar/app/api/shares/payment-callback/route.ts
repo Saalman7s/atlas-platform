@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db, Prisma } from '@/lib/db'
 import { verifyZibalPayment } from '@/lib/zibal'
 import { getShareSettings } from '@/lib/shares/share-settings'
+import { sendSharePaidSMS, sendShareApprovedSMS } from '@/lib/shares/purchase-sms'
+import { formatMembershipNumber } from '@/lib/utils/shares'
 
 const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'ORGANIZATION_ADMIN'] as const
 
@@ -134,6 +136,47 @@ export async function GET(req: NextRequest) {
       'درخواست عضویت جدید در انتظار تأیید',
       'یک پرداخت خرید سهم سهامدار جدید موفق بود و در انتظار تأیید است؛ از تب «در انتظار تأیید» بررسی کنید.',
     )
+    // قالب ۱: بعد از پرداخت موفق سهامدار جدید. آتش‌و‌فراموش — هیچ خطایی به redirect نمی‌رود.
+    // idempotency: این بلاک فقط روی transition واقعی (PROCESSABLE → AWAITING_APPROVAL) اجرا می‌شود؛
+    // callback تکراری 'ALREADY_APPLIED' برمی‌گرداند و اینجا نمی‌رسد.
+    void db.personnel
+      .findUnique({
+        where: { id: purchase.share.personnelId },
+        select: { firstName: true, lastName: true, mobile: true, mobileVerifiedNumber: true },
+      })
+      .then((p) => {
+        if (!p) return
+        return sendSharePaidSMS(
+          p.mobileVerifiedNumber ?? p.mobile ?? '',
+          `${p.firstName} ${p.lastName}`,
+          Number(purchase.totalAmount),
+          purchase.quantity,
+        )
+      })
+      .catch((e: unknown) => console.error('[purchase-sms] personnel lookup for paid SMS failed:', e))
+  }
+  if (outcome === 'PAID') {
+    // قالب ۲: سهامدار قدیمی — پرداخت و اعمال در یک لحظه؛ فقط پیامک تأیید (نه پیامک ۱ سپس ۲).
+    // idempotency: این بلاک فقط روی transition واقعی (PROCESSABLE → PAID) اجرا می‌شود.
+    const oldQuantity = purchase.share.quantity
+    const newQuantity = oldQuantity + purchase.quantity
+    const membershipNumber = purchase.share.membershipNumber
+    void db.personnel
+      .findUnique({
+        where: { id: purchase.share.personnelId },
+        select: { firstName: true, lastName: true, mobile: true, mobileVerifiedNumber: true },
+      })
+      .then((p) => {
+        if (!p || membershipNumber == null) return
+        return sendShareApprovedSMS(
+          p.mobileVerifiedNumber ?? p.mobile ?? '',
+          `${p.firstName} ${p.lastName}`,
+          purchase.quantity,
+          newQuantity,
+          formatMembershipNumber(membershipNumber),
+        )
+      })
+      .catch((e: unknown) => console.error('[purchase-sms] personnel lookup for approved SMS failed:', e))
   }
   if (outcome === 'IGNORED') return NextResponse.redirect(failUrl)
 
