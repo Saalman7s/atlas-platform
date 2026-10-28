@@ -6,7 +6,8 @@
  * docs/smart-org/features/session-console/DESIGN.md. The READ half of the
  * "panel instead of Remote Control" service: `GET /stations`, `/sessions`,
  * `/sessions/:station/:short/timeline`, `/sessions/:station/:short/transcript`,
- * `/chains`. Write verbs (message/stop/successor) are card 30's, into the
+ * `/chains`, `/roles` (card 54 — the EXC-owned role registry, read-only).
+ * Write verbs (message/stop/successor) are card 30's, into the
  * SAME file (DESIGN.md §۴: "کد را از runner کپی می‌کنیم … پروسه را نه" — one
  * process, this file, grows across both cards).
  *
@@ -56,6 +57,7 @@ const { stopSession } = require('./lib/stop');
 const { planSuccessor, spawnSuccessor } = require('./lib/successor');
 const { hasValidRespawnFlags, attemptWake, pollForWakeEvidence } = require('./lib/wake');
 const { memAvailableMb } = require('./lib/mem-gate');
+const { listRoles } = require('./lib/roles');
 
 loadEnvironmentVariables();
 
@@ -232,6 +234,18 @@ function decodedSegments(pathname) {
 
 function handleStations(req, res) {
   sendJson(res, 200, { stations: Array.from(STATIONS.keys()) });
+}
+
+function handleRoles(req, res) {
+  let result;
+  try {
+    result = listRoles(STATIONS);
+  } catch (err) {
+    console.error(`[session-console] roles file read error: ${err.message}`);
+    sendJson(res, 503, { error: 'roles_unavailable' });
+    return;
+  }
+  sendJson(res, 200, { roles: result.roles, skipped: result.skipped });
 }
 
 async function handleSessions(req, res) {
@@ -821,11 +835,11 @@ const server = http.createServer((req, res) => {
 
   // Resolve which route this is BEFORE auth, so an unknown path is a plain
   // 404 regardless of token — same ordering claude-runner uses. The closed
-  // vocabulary is now 9 routes total (5 GET from card 27, 3 POST from card
-  // 30, 1 POST `wake` from card 47) — no fifth write verb (`new chain`/
-  // `rm`/`kill`) is ever matched here, by construction (card's own `pass:`
-  // grep check against the four-segment write/read route comparisons
-  // below).
+  // vocabulary is now 10 routes total (5 GET from card 27, 1 GET `roles`
+  // from card 54, 3 POST from card 30, 1 POST `wake` from card 47) — no
+  // write verb for `roles` is ever matched here, by construction (card
+  // 54's own `pass:` check: `POST /roles` must fall through to the same
+  // 404 every other unmatched path gets).
   let route = null;
   if (req.method === 'GET') {
     if (segments.length === 1 && segments[0] === 'stations') {
@@ -834,6 +848,8 @@ const server = http.createServer((req, res) => {
       route = { name: 'sessions' };
     } else if (segments.length === 1 && segments[0] === 'chains') {
       route = { name: 'chains' };
+    } else if (segments.length === 1 && segments[0] === 'roles') {
+      route = { name: 'roles' };
     } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'timeline') {
       route = { name: 'timeline', station: segments[1], short: segments[2] };
     } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'transcript') {
@@ -863,7 +879,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const READ_ROUTES = new Set(['stations', 'sessions', 'chains', 'timeline', 'transcript']);
+  const READ_ROUTES = new Set(['stations', 'sessions', 'chains', 'roles', 'timeline', 'transcript']);
   if (READ_ROUTES.has(route.name)) {
     // Unchanged from card 27: the 60/minute-per-token read bucket, and the
     // request carries no body worth reading.
@@ -886,6 +902,7 @@ const server = http.createServer((req, res) => {
     stations: () => handleStations(req, res),
     sessions: () => handleSessions(req, res),
     chains: () => handleChains(req, res),
+    roles: () => handleRoles(req, res),
     timeline: () => handleTimeline(req, res, route.station, route.short, url.searchParams),
     transcript: () => handleTranscript(req, res, route.station, route.short, url.searchParams),
     message: () => handleMessage(req, res, route.station, route.short),
