@@ -51,3 +51,17 @@ Same worktree **`bzr-m24`**, branch `bazaar/bzr-m23-phase19`, same rules (no git
 - **Then:** card 22 (row ۵ replaced by PURCHASE_INVOICE_ERROR, see card) → 22b (new, 9 rows) → 23 → card 20 (ROADMAP row ۱۹, held on purpose until 21–23 pass). Card 22 needs 5 OPEN rows in org A; a count on `/inventory` creates one if short.
 - `session-report.sh --self` finds no session from this worktree; context came from the hook warning.
 - **Reminder for ۰۴:** browser review of phases 17 and 21 (`docs/bazaar/tasks/BROWSER_REVIEW_17_21.md`, PRs #71/#72) still pending; card 19 saw `:4105`/`:4106` not listening — restart only with ۰۴'s approval.
+
+## BZR-M26 → BZR-M27 (1405/08/06, written at ~205k context)
+
+Same worktree **`bzr-m24`**, branch `bazaar/bzr-m23-phase19`, same rules (no git checkout/restore/stash/reset in dispatches; never `:4105`/`:4106`/worktree `bzr-m19`; pathspec commits, plain separate git commands; push to `shared` + `fork`, never main). Every row's status is in PACK.
+- **Verified live this session:** 21 (row ۵), 22 (re-run after fixes, incl. gate row ۶ and row ۴ closed half on org A), 22b (all rows; ۴ on org B via 19d, ۸ after 19c prices), 23 (row ۲ uncosted half NOT PROVEN — no null-cost inbound in the fixture). Results in `verify-results/`.
+- **Built this session:** 19c `742d4441` (org A CLOSED prior quarter, SUPER_ADMIN, prices) · 22c `d6ed0ad1` (stock double-count fix + kind/direction gate) · 22d `34f1f6cd` (dialog disables mismatched kinds) · 22e `26362725` (recipe-fix move linked; «از جمله ضایعات انبار» in period report) · 22f `887717bb` (close freezes `wastageExpense`) · 19d `1ddcbc70` (org B: OPEN_PERIOD_IN_PAST reachable).
+- **۰۴ decisions 1405/08/04 (in card 22c):** count row → resolving never moves stock qty · production shortage → WASTAGE allowed, stock lifted `+qty`, cost to period expense · mismatched kind/direction → refused (422 + disabled in dialog).
+- **First actions for BZR-M27:**
+  1. Audit 22g (`12bd674b` + `fef42287`, test-only, `close-period.test.ts`): `card-audit.sh --paths apps/bazaar/lib/periods/close-period.test.ts --commit fef42287`, confirm `close-period.ts` has no diff and the test bites; `cd apps/bazaar && npx tsc --noEmit` (worker hit the rate limit before its final tsc). Record in PACK.
+  2. Card 23 row ۲ uncosted half: decide (manager call, not ۰۴'s) whether to add a null-cost inbound to the fixture (19e) and re-observe, or accept on unit tests — note the choice in PACK.
+  3. Then card 20 (ROADMAP row ۱۹, `impl-chore`) — 21–23 have now passed.
+- **DB state:** `bazaar_phase19_verify` rebuilt by 19d, then card 23 resolved one org-A row (freebie). Figures in `VERIFY_ENV.md` (re-pasted by 19d).
+- **Rate limits:** two rounds of workers died on the session limit this session; on resume, agent ids from an earlier process can't be resumed — re-dispatch fresh.
+- **Reminder for ۰۴:** browser review of phases 17 and 21 (`docs/bazaar/tasks/BROWSER_REVIEW_17_21.md`, PRs #71/#72) still pending; `:4105`/`:4106` not listening — restart only with his approval.
