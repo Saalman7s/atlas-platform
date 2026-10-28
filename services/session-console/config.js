@@ -1,5 +1,7 @@
 'use strict';
 
+const path = require('node:path');
+
 /**
  * Tunable constants that are NOT env vars — same split as
  * services/claude-runner/config.js: values that are policy, not per-machine
@@ -64,6 +66,25 @@ module.exports = {
   // client just calls again with the returned next-offset for the rest —
   // same "tail is cheap" shape the design doc asks for, just chunked.
   maxTimelineChunkBytes: 1_000_000,
+
+  // --- Card 54 (`GET /roles`) --------------------------------------------
+
+  // Contract: `docs/smart-org/tasks/chat/EXC-ROLES-BRIEF.md`. EXC owns and
+  // commits this file; this service only ever reads it. Absolute via
+  // `path.resolve` from this file's own directory (services/session-console
+  // -> services -> repo root), same posture as `defaultStateFile` being a
+  // fixed absolute path rather than something built from `process.cwd()`.
+  defaultRolesFile: path.resolve(__dirname, '..', '..', 'docs/core/ops/ledger/roles.json'),
+
+  // Same sanity-ceiling spirit as `maxStateFileBytes` — the real file
+  // measured ~8KB (18 roles); this guards against a corrupt/huge file, not
+  // a real-world limit.
+  maxRolesFileBytes: 2_000_000,
+
+  // `model` validation for a roles.json row (card's PMO-M26 addendum): a
+  // short alias the CLI accepts directly, or a full `claude-*` model id.
+  // A row with neither is dropped and counted in `skipped`.
+  roleModelPattern: /^(?:opus|sonnet|haiku|claude-[a-z0-9][a-z0-9._-]*)$/i,
 
   // --- Card 30 (write verbs) -------------------------------------------
 
