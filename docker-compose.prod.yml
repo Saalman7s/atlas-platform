@@ -366,6 +366,14 @@ services:
       MINIO_ACCESS_KEY: "${MINIO_ROOT_USER}"
       MINIO_SECRET_KEY: "${MINIO_ROOT_PASSWORD}"
       MINIO_BUCKET: "${AIPRINT_MINIO_BUCKET}"
+      # Presigned URLs are opened by browsers/webhook callers who can't resolve the
+      # internal "minio" Docker hostname — these must point at whatever host/proxy
+      # is actually reachable from outside. Defaults preserve today's behaviour
+      # (same as MINIO_ENDPOINT/PORT/USE_SSL above) when unset; minio.service.ts
+      # uses `??` so an empty-string endpoint would crash the minio Client.
+      MINIO_PUBLIC_ENDPOINT: "${AIPRINT_MINIO_PUBLIC_ENDPOINT:-minio}"
+      MINIO_PUBLIC_PORT: "${AIPRINT_MINIO_PUBLIC_PORT:-9000}"
+      MINIO_PUBLIC_USE_SSL: "${AIPRINT_MINIO_PUBLIC_USE_SSL:-false}"
       DEFAULT_TENANT_NAME: "${AIPRINT_DEFAULT_TENANT_NAME}"
       DEFAULT_TENANT_SLUG: "${AIPRINT_DEFAULT_TENANT_SLUG}"
       DEFAULT_TENANT_API_TOKEN: "${AIPRINT_API_TOKEN}"
@@ -685,6 +693,11 @@ services:
     restart: always
     ports:
       - "127.0.0.1:9011:9001"
+      # S3 API, loopback only — host nginx proxies files.ai.aatilis.ir to this
+      # port (not 9000: already taken by another stack on this server; 9010
+      # verified free). ai-print-api itself reaches minio over the internal
+      # Docker network on 9000, unaffected by this mapping.
+      - "127.0.0.1:9010:9000"
     environment:
       MINIO_ROOT_USER: "${MINIO_ROOT_USER}"
       MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD}"
