@@ -7,7 +7,13 @@
 // `http://127.0.0.1:4033`, per DESIGN.md §۴) and `SESSION_CONSOLE_TOKEN`
 // (no default — it is a secret). Card ۳۱ documents both in
 // `apps/smart-org/.env.example`, a path this card does not own.
-import type { ConsoleRoleRow, ConsoleSessionRow, ConsoleTimelineLine, ConsoleTranscriptMessage } from './types'
+import type {
+  ConsoleChainRow,
+  ConsoleRoleRow,
+  ConsoleSessionRow,
+  ConsoleTimelineLine,
+  ConsoleTranscriptMessage,
+} from './types'
 
 const DEFAULT_BASE_URL = 'http://127.0.0.1:4033'
 
@@ -106,6 +112,19 @@ export async function getRoles(): Promise<RolesPage> {
     roles: Array.isArray(data?.roles) ? (data!.roles as ConsoleRoleRow[]) : [],
     skipped: typeof data?.skipped === 'number' ? data.skipped : 0,
   }
+}
+
+/** `GET /chains` (session-console's `lib/chains.js`) — card ۵۷'s own read,
+ * added here (not `_lib.ts`) because it is a GET, same posture as
+ * `getSessions`/`getRoles`: no unlock token, no X-Console-Unlock header,
+ * just the Bearer token every read verb uses. The "جدید" bridge route
+ * calls this to decide wake vs successor FROM THE SERVICE's own state —
+ * never from the client's request body (م‌۶/م‌۷). */
+export async function getChains(): Promise<ConsoleChainRow[]> {
+  const res = await consoleFetch('/chains')
+  if (!res.ok) throw new ConsoleUpstreamError(res.status, await errorBody(res))
+  const data = (await res.json().catch(() => null)) as { chains?: unknown } | null
+  return Array.isArray(data?.chains) ? (data!.chains as ConsoleChainRow[]) : []
 }
 
 export interface TimelinePage {

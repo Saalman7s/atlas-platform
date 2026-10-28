@@ -58,6 +58,35 @@ export interface ConsoleRoleRow {
   verified: boolean
 }
 
+/** One member row inside `GET /chains`'s per-chain `members` array
+ * (session-console's `lib/chains.js`'s `buildChains`) — card ۵۷ addition,
+ * outside this card's listed paths but additive-only (noted in that
+ * card's report, same posture `getRoles`/`ConsoleRoleRow` already used
+ * for card ۵۶). `n` is the `-M<n>` suffix parsed from the session name. */
+export interface ConsoleChainMember {
+  station: string
+  id?: string
+  sessionId?: string
+  name?: string
+  cwd?: string
+  state?: ConsoleSessionState
+  n: number
+}
+
+/** One row of `GET /chains` — card ۵۷'s own decision input for "wake the
+ * live self" vs "successor from the newest dead member" (DESIGN-51.md
+ * م‌۷). `self` is `null` exactly when every member of the chain is dead —
+ * that `null` is the signal to take the successor path; `self` enriched
+ * (service's `enrichWithJobState`) carries `respawnFlags`/`cwd` too, but
+ * this app never reads those fields itself (DESIGN.md §۴-۱: never
+ * synthesize a respawn command client-side) — they are mirrored here only
+ * because the upstream object carries them. */
+export interface ConsoleChainRow {
+  code: string
+  self: (ConsoleChainMember & { respawnFlags?: unknown[] | null; respawnFlagsError?: string }) | null
+  members: ConsoleChainMember[]
+}
+
 /** One line of `jobs/<short>/timeline.jsonl`, exactly as session-console
  * relays its bytes (DESIGN.md §۲). */
 export interface ConsoleTimelineLine {
