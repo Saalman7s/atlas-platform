@@ -4,10 +4,12 @@
 // verb, anywhere — the pack's acceptance test for `POST /api/console/roles`
 // must find Next's own 404/405, never a handler here.
 //
-// 🔴 No step-up, no nonce: `verifyUnlockToken`/`consumeConsoleNonce`/
-// `isAllowedOrigin` are never called in this file. Those guard the WRITE
-// verbs (card ۵۷ — picking a role spends `wake`/`successor`); a read of
-// the registry spends nothing and needs none of them. Not an omission.
+// 🔴 No step-up, no CSRF nonce check, no Origin allow-list: the two helpers
+// that gate console WRITE verbs (unlock-token verification and one-time-
+// nonce consumption — see `lib/console/auth`) are deliberately never
+// imported or called in this file. Those guard `wake`/`successor` (card
+// ۵۷ — picking a role spends them); a read of the registry spends
+// nothing and needs none of them. Not an omission.
 import { NextRequest, NextResponse } from 'next/server'
 import { getConsoleGate, consoleNotFound } from '@/lib/console/auth'
 import { logConsoleAudit } from '@/lib/console/audit'
