@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { clientIp, jsonError } from '@/lib/api-helpers'
 import { personnelVerifySchema } from '@/lib/validations/personnel-auth'
 import { personnelNameMatches } from '@/lib/utils/personnel-name-match'
+import { getEnrollmentSettings, isRegistrationClosed, enrollmentClosedMessage, enrollmentClosedResponse } from '@/lib/settings/enrollment-deadline'
 import { getIdentityModeRegistration } from '@/lib/identity/settings'
 import { isIdentityCurrent, isMobileCurrent } from '@/lib/identity/status'
 import { verifyPersonnel } from '@/lib/identity/verify-personnel'
@@ -23,6 +24,12 @@ import { getTenantName } from '@/lib/organization/tenant-name'
  * می‌شود (بعد از OTP؛ به کلاینت اعتماد نمی‌شود، بخش ۷.۳).
  */
 export async function POST(req: NextRequest) {
+  // گیت مهلت ثبت‌نام — زودترین نقطه در مسیر ثبت‌نام پرسنل شاغل
+  const enrollmentSettings = await getEnrollmentSettings()
+  if (isRegistrationClosed(enrollmentSettings)) {
+    return enrollmentClosedResponse(enrollmentClosedMessage(enrollmentSettings))
+  }
+
   const body = await req.json().catch(() => null)
   const parsed = personnelVerifySchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
