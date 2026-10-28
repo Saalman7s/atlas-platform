@@ -23,8 +23,17 @@ import { Header } from './header/header'
 import { Footer } from './footer/footer'
 
 export function DashboardLayout({ children }: { children: ReactNode }) {
-  const isMobile = useIsMobile()
-  const { isCollapsed, toggleCollapse } = useSidebar()
+  // موبایل واقعی: < 768px (md ی Tailwind)
+  const isMobile = useIsMobile(768)
+  // تبلت: 768–1023px — سایدبار ثابت کنار محتوا، قابل پنهان‌کردن با دکمه
+  // دسکتاپ: ≥ 1024px — سایدبار ثابت کنار محتوا، قابل collapse به ۸۰px
+  const isBelowLg = useIsMobile(1024)
+  const isTablet = !isMobile && isBelowLg        // 768–1023px
+  const { isCollapsed, toggleCollapse, isOpen } = useSidebar()
+
+  // سایدبار: روی دسکتاپ همیشه نمایش داده می‌شود؛ روی تبلت فقط وقتی isOpen=true.
+  // حالت کشو فقط برای موبایل (< 768px) است — در Header مدیریت می‌شود.
+  const showSidebar = !isMobile && (!isBelowLg || isOpen)
 
   // یک‌بار در عمر برنامه: اگر config جمع‌شده می‌خواهد و حالتِ ذخیره‌شده‌ای
   // نیست، همان را اعمال کن. `localStorage` (انتخابِ خودِ کاربر) همیشه برنده
@@ -38,6 +47,8 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   }, [])
 
   useBodyClass('demo1 sidebar-fixed header-fixed')
+  // sidebar-collapse: demo1.css این را روی دسکتاپ (lg+) برای collapse به ۸۰px
+  // استفاده می‌کند. روی تبلت، collapse از طریق isOpen مدیریت می‌شود (نه این class).
   useBodyClass(isCollapsed ? 'sidebar-collapse' : '')
 
   // کلاس انتقال بعد از اولین رندر اضافه می‌شود، وگرنه سایدبار در لحظه‌ی
@@ -52,10 +63,19 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // تبلت: padding-inline-start ی wrapper را مستقیم از طریق inline style می‌دهیم،
+  // چون demo1.css این قانون را فقط در @media (min-width: lg) اعمال می‌کند.
+  // روی دسکتاپ (lg+): demo1.css با !important بر inline style غالب است — بی‌تداخل.
+  // روی موبایل: sidebar وجود ندارد — padding صفر است.
+  const wrapperTabletStyle =
+    isTablet && isOpen
+      ? ({ paddingInlineStart: '280px' } as React.CSSProperties)
+      : undefined
+
   return (
     <>
-      {!isMobile && <Sidebar />}
-      <div className="wrapper flex grow flex-col">
+      {showSidebar && <Sidebar />}
+      <div className="wrapper flex grow flex-col" style={wrapperTabletStyle}>
         <Header />
         <main className="grow pt-5">{children}</main>
         <Footer />

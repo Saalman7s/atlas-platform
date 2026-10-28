@@ -38,6 +38,7 @@ import { branding } from '@/config/branding'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { useMenu } from '@/hooks/use-menu'
 import { useScrollPosition } from '@/hooks/use-scroll-position'
+import { useSidebar } from '@/hooks/use-sidebar'
 import { cn } from '@/lib/utils'
 
 /** `WorkspaceRole` ی `packages/core/database/prisma/smart-org/schema.prisma` */
@@ -58,7 +59,11 @@ const PLATFORM_ROLE_LABELS: Record<string, string> = {
 export function Header() {
   const [isSidebarSheetOpen, setIsSidebarSheetOpen] = useState(false)
   const pathname = usePathname()
-  const mobileMode = useIsMobile()
+  // موبایل: < 768px — فقط این حالت کشوی ناوبری می‌گیرد.
+  // تبلت (768–1023px): mobileMode=false؛ سایدبار ثابت کنار محتوا نمایش دارد
+  // و دکمه‌ی toggle در همین header نشان می‌دهد (نه کشو).
+  const mobileMode = useIsMobile(768)
+  const { isOpen, toggle } = useSidebar()
   const scrollPosition = useScrollPosition()
   const headerSticky = scrollPosition > 0
   const { getBreadcrumb } = useMenu(pathname)
@@ -88,12 +93,14 @@ export function Header() {
       )}
     >
       <Container className="flex justify-between items-stretch lg:gap-4">
-        {/* موبایل: نام برند + دکمه‌ی کشوی منو — سمت راست (start) در RTL */}
+        {/* موبایل/تبلت: نام برند + دکمه‌ی ناوبری — سمت راست (start) در RTL
+            این div زیر lg (< 1024px) نمایش دارد: هم موبایل هم تبلت. */}
         <div className="flex lg:hidden items-center gap-2.5 order-first">
           <Link href="/dashboard" className="shrink-0 font-bold text-foreground">
             {branding.shortName}
           </Link>
-          {mobileMode && (
+          {mobileMode ? (
+            /* موبایل (< 768px): کشوی ناوبری */
             <Sheet open={isSidebarSheetOpen} onOpenChange={setIsSidebarSheetOpen}>
               <SheetTrigger asChild>
                 <Button variant="ghost" mode="icon" aria-label="منو">
@@ -116,6 +123,17 @@ export function Header() {
                 </SheetBody>
               </SheetContent>
             </Sheet>
+          ) : (
+            /* تبلت (768–1023px): دکمه‌ی نمایش/پنهان سایدبار ثابت
+               این div زیر lg:hidden است پس روی دسکتاپ اصلاً رندر نمی‌شود. */
+            <Button
+              variant="ghost"
+              mode="icon"
+              aria-label={isOpen ? 'پنهان کردن منو' : 'نمایش منو'}
+              onClick={toggle}
+            >
+              <Menu className="text-muted-foreground/70" />
+            </Button>
           )}
         </div>
 
