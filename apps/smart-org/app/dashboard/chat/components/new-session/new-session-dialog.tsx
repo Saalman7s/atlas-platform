@@ -58,7 +58,6 @@ export function NewSessionDialog({ open, onOpenChange, onCreated }: NewSessionDi
   useEffect(() => {
     if (!open) return
     let cancelled = false
-    setRolesState({ phase: 'loading' })
     fetch('/api/console/roles')
       .then(async (res) => {
         const data = (await res.json().catch(() => null)) as
@@ -90,6 +89,7 @@ export function NewSessionDialog({ open, onOpenChange, onCreated }: NewSessionDi
     setError(null)
     setStepUp(null)
     setResult(null)
+    setRolesState({ phase: 'loading' })
   }
 
   function start(code: string) {
