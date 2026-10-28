@@ -23,6 +23,33 @@ const { readJobState } = require('./session-state');
  * resolve a chain member's `station` back to its `CLAUDE_CONFIG_DIR` for
  * the `readJobState` call.
  */
+
+/**
+ * The read-`state.json`-for-`respawnFlags`/`cwd` enrichment, factored out
+ * of `buildChains`'s loop (card 55 bullet م‌۸: "همان readJobState ی
+ * chains.js، نه یک راه دوم") so it works on ANY member, not just a
+ * chain's live self. `buildChains` below calls this for `liveSelf`;
+ * `lib/successor.js`'s closed-chain path calls it again for the newest
+ * DEAD member when no live self exists — same function, same shape of
+ * answer, never a second implementation of the lookup.
+ */
+function enrichWithJobState(member, stations) {
+  const enriched = { ...member };
+  const dir = stations.get(member.station);
+  if (dir && member.id) {
+    try {
+      const state = readJobState(dir, member.id);
+      if (state) {
+        enriched.respawnFlags = state.respawnFlags || null;
+        enriched.cwd = state.cwd || enriched.cwd;
+      }
+    } catch (err) {
+      enriched.respawnFlagsError = err.message;
+    }
+  }
+  return enriched;
+}
+
 function buildChains(sessionRows, stations) {
   const byCode = new Map();
 
@@ -53,22 +80,7 @@ function buildChains(sessionRows, stations) {
     // first live entry is exactly that session.
     const liveSelf = live[0] || null;
 
-    let self = null;
-    if (liveSelf) {
-      self = { ...liveSelf };
-      const dir = stations.get(liveSelf.station);
-      if (dir && liveSelf.id) {
-        try {
-          const state = readJobState(dir, liveSelf.id);
-          if (state) {
-            self.respawnFlags = state.respawnFlags || null;
-            self.cwd = state.cwd || self.cwd;
-          }
-        } catch (err) {
-          self.respawnFlagsError = err.message;
-        }
-      }
-    }
+    const self = liveSelf ? enrichWithJobState(liveSelf, stations) : null;
 
     chains.push({ code, self, members });
   }
@@ -77,4 +89,4 @@ function buildChains(sessionRows, stations) {
   return chains;
 }
 
-module.exports = { buildChains };
+module.exports = { buildChains, enrichWithJobState };

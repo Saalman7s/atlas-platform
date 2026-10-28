@@ -54,7 +54,14 @@ const { verifyUnlockToken } = require('./lib/unlock-token');
 const { writeSecretTempFile, removeTempFile } = require('./lib/tempfile');
 const { sendMessage } = require('./lib/messenger');
 const { stopSession } = require('./lib/stop');
-const { planSuccessor, spawnSuccessor } = require('./lib/successor');
+const {
+  planSuccessor,
+  spawnSuccessor,
+  substituteName,
+  extractTopicFromDeadName,
+  buildClosedChainName,
+} = require('./lib/successor');
+const { claimLedgerCode } = require('./lib/ledger-claim');
 const { hasValidRespawnFlags, attemptWake, pollForWakeEvidence } = require('./lib/wake');
 const { memAvailableMb } = require('./lib/mem-gate');
 const { listRoles } = require('./lib/roles');
@@ -547,6 +554,31 @@ async function handleStop(req, res, station, short) {
   }
 }
 
+/**
+ * Card 55 bullet 11 ("`slug` را نساز، پیدا کن"): `ledger.sh claim --app`
+ * only accepts a slug it finds in `apps.tsv` (measured: `cmd_claim`'s own
+ * `die` on a miss), so a chain's role CODE (e.g. `PMO`, the same string
+ * this route's `:code` param already is) is resolved to a slug by
+ * reversing `apps.tsv`'s own columns (col1 slug -> col2 code, here read
+ * col2 -> col1). Reads the file fresh every call, same posture as
+ * `lib/roles.js`'s `listRoles` — EXC/ORG may add a row between requests.
+ * Returns `null` on no match (caller's `409 role_not_in_ledger`); throws
+ * on a missing/unreadable file (caller's `503`, a setup fault, not a
+ * "this code isn't registered" answer).
+ */
+function resolveSlugForCode(code) {
+  const appsFilePath = process.env.SESSION_CONSOLE_APPS_FILE || config.defaultAppsFile;
+  const raw = fs.readFileSync(appsFilePath, 'utf8'); // throws ENOENT -> caller's 503
+  const upper = code.toUpperCase();
+  for (const line of raw.split('\n')) {
+    if (!line || line.startsWith('#')) continue;
+    const cols = line.split('\t');
+    if (cols.length < 2) continue;
+    if (cols[1].trim().toUpperCase() === upper) return cols[0].trim();
+  }
+  return null;
+}
+
 async function handleSuccessor(req, res, code) {
   if (!config.chainCodePattern.test(code)) {
     sendJson(res, 400, { error: 'invalid_code' });
@@ -584,9 +616,10 @@ async function handleSuccessor(req, res, code) {
   // 🔴 Card bullet 14: "هیچ سشنی با آن CODE نباشد ⇒ 422 no_such_chain
   // (زنجیره‌ی تازه کار سعید است)." This service never creates a chain
   // from nothing — `planSuccessor` only ever derives from an existing
-  // live self.
+  // live self OR (card 55 م‌۸) the newest DEAD member of an otherwise
+  // fully closed chain.
   const sessions = await listAllSessions(CLAUDE_RUNNER_BIN, STATIONS);
-  const plan = planSuccessor(sessions, STATIONS, code);
+  let plan = planSuccessor(sessions, STATIONS, code);
   if (!plan.ok) {
     if (plan.error === 'no_such_chain') {
       sendJson(res, 422, { error: 'no_such_chain' });
@@ -595,6 +628,62 @@ async function handleSuccessor(req, res, code) {
     // respawnFlags missing/empty/malformed — never guessed (card's 🔴 rule).
     sendJson(res, 409, { error: plan.error });
     return;
+  }
+
+  // Card 55 م‌۸/م‌۹: a fully closed chain needs a FRESH code from the
+  // ledger (never `nextName`) before `flags`/`newName` can be computed —
+  // `planSuccessor` deliberately stopped short of that above, since it
+  // must stay synchronous and never shell out. م‌۷'s live-chain path
+  // (`plan.closedChain === false`) skips all of this — same behavior as
+  // before this card, no `claim` call, no ledger write.
+  if (plan.closedChain) {
+    let slug;
+    try {
+      slug = resolveSlugForCode(plan.roleCode);
+    } catch (err) {
+      console.error(`[session-console] apps.tsv read error: ${err.message}`);
+      sendJson(res, 503, { error: 'apps_file_unavailable' });
+      return;
+    }
+    if (!slug) {
+      sendJson(res, 409, { error: 'role_not_in_ledger' });
+      return;
+    }
+
+    let roleRow = null;
+    try {
+      roleRow = listRoles(STATIONS).roles.find((r) => r.code === plan.roleCode) || null;
+    } catch {
+      // roles.json unavailable/malformed is NOT fatal on this path — the
+      // only thing it is used for here is the title/name text, which has
+      // a safe `label`/bare-code fallback below (bullet 11 only requires
+      // station/cwd/model when BUILDING a chain from nothing, which this
+      // path never does — those already came from the dead member).
+      roleRow = null;
+    }
+
+    const titleTemplate = roleRow && typeof roleRow.titleTemplate === 'string' ? roleRow.titleTemplate : null;
+    const label = (roleRow && typeof roleRow.label === 'string' && roleRow.label) || plan.roleCode;
+    const topic = extractTopicFromDeadName(titleTemplate, plan.deadMemberName);
+    const claimTitle = topic || label;
+
+    const claim = await claimLedgerCode(slug, claimTitle);
+    if (!claim.ok) {
+      console.error(`[session-console] ledger claim failed for ${plan.roleCode}: ${claim.error}`);
+      sendJson(res, 409, { error: 'ledger_claim_failed' });
+      return;
+    }
+
+    const newName = buildClosedChainName(titleTemplate, claim.code, topic) || `${label} (${claim.code})`;
+    const flags = substituteName(plan.respawnFlags, newName);
+    if (!flags) {
+      // `-n` missing from the dead member's own respawnFlags — never
+      // guessed (same 🔴 rule as every other branch of this route).
+      sendJson(res, 409, { error: 'missing_respawn_flags' });
+      return;
+    }
+
+    plan = { ...plan, newName, flags };
   }
 
   // 🔴 Approval (DESIGN.md §۴-۱ step ۶) is the CALLER's job, not this

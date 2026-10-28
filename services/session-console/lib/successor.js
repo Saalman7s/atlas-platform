@@ -1,7 +1,7 @@
 'use strict';
 
 const { spawn } = require('node:child_process');
-const { buildChains } = require('./chains');
+const { buildChains, enrichWithJobState } = require('./chains');
 const { detectQuotaExhaustion } = require('./quota');
 const { chainNamePattern, successorSpawnTimeoutMs } = require('../config');
 
@@ -18,13 +18,77 @@ function nextName(name) {
 
 /** Copies `respawnFlags` verbatim except the single element right after
  * `-n`, which becomes `newName`. Returns `null` if `-n` is missing —
- * caller turns that into 409, never a guess (card's 🔴 rule). */
+ * caller turns that into 409, never a guess (card's 🔴 rule).
+ *
+ * Card 55 bullet 12 ("نام، در هر جایی که هست"): the old name can ALSO
+ * appear after `--remote-control`, in one of two shapes —
+ * `--remote-control=<oldName>` (one token) or `--remote-control`
+ * followed by `<oldName>` in the NEXT token. Both get the same
+ * substitution `-n` gets. 🔴 But a real sample measured on this machine
+ * (`lib/wake.js:94-96`) has `--remote-control` with NO value at all,
+ * immediately followed by `--model` — that shape must come out
+ * byte-identical, never patched with a guessed value. The check below
+ * only ever touches a `--remote-control` token whose value is the exact
+ * old name; anything else (valueless, or carrying something unrelated)
+ * is left alone. */
 function substituteName(respawnFlags, newName) {
   const idx = respawnFlags.indexOf('-n');
   if (idx === -1 || idx + 1 >= respawnFlags.length) return null;
+  const oldName = respawnFlags[idx + 1];
   const copy = respawnFlags.slice();
   copy[idx + 1] = newName;
+
+  for (let i = 0; i < copy.length; i++) {
+    const el = copy[i];
+    if (typeof el !== 'string' || !el.startsWith('--remote-control')) continue;
+    if (el === `--remote-control=${oldName}`) {
+      copy[i] = `--remote-control=${newName}`;
+    } else if (el === '--remote-control' && i + 1 < copy.length && copy[i + 1] === oldName) {
+      copy[i + 1] = newName;
+    }
+    // else: valueless (card's measured `wake.js` shape) or carries some
+    // other value — never touched, never guessed.
+  }
+
   return copy;
+}
+
+/**
+ * Card 55 bullet 11: recovers the `{topic}` half of a role's
+ * `titleTemplate` (e.g. `"مدیر — پنل آتیلیس / {topic} (AAT-M{n})"`) from
+ * the DEAD member's own current name — the one place a real topic string
+ * exists on this path, since the successor HTTP body carries only
+ * `prompt`, never a name/topic/cwd/model (card's 🔴 rule, bullet 13).
+ * Builds a matching regex by escaping the template and turning its two
+ * placeholders into capture/wildcard groups. Returns `null` (never a
+ * guess) if there is no template, no dead name, or the dead name does not
+ * actually match the role's own template (a role whose template changed
+ * since that session was spawned, say) — caller falls back to the role's
+ * `label`.
+ */
+function extractTopicFromDeadName(titleTemplate, deadMemberName) {
+  if (typeof titleTemplate !== 'string' || !titleTemplate) return null;
+  if (typeof deadMemberName !== 'string' || !deadMemberName) return null;
+  const escaped = titleTemplate.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = escaped.replace('\\{topic\\}', '(.+?)').replace('\\{n\\}', '\\d+');
+  const match = new RegExp(`^${pattern}$`).exec(deadMemberName);
+  return match ? match[1] : null;
+}
+
+/**
+ * Card 55 bullets 9/11: "نامِ سشنِ تازه = همان قالب [titleTemplate] با
+ * <کد> ی برگشته از claim" — `newCode` is `lib/ledger-claim.js`'s
+ * `<PREFIX>-M<n>` string, never `nextName`'s own local increment on this
+ * path. Returns `null` (never a half-built name) when there is no usable
+ * template, no `-M<n>` suffix in `newCode`, or no topic to put in it —
+ * caller falls back to `"<label> (<newCode>)"`.
+ */
+function buildClosedChainName(titleTemplate, newCode, topic) {
+  if (typeof titleTemplate !== 'string' || !titleTemplate) return null;
+  if (typeof topic !== 'string' || !topic) return null;
+  const nMatch = /-M(\d+)$/.exec(newCode || '');
+  if (!nMatch) return null;
+  return titleTemplate.replace('{topic}', topic).replace('{n}', nMatch[1]);
 }
 
 // Card bullet 13's "سنجیده" parenthetical — `--permission-mode`, `-n`,
@@ -43,7 +107,21 @@ function substituteName(respawnFlags, newName) {
  * DESIGN.md §۴-۱, steps ۱–۴: find the chain's live self, verify its
  * `respawnFlags` carry everything a successor needs, and compute the new
  * name. Returns `{ ok: false, error: 'no_such_chain' | 'missing_respawn_flags' }`
- * or `{ ok: true, station, stationDir, cwd, flags, newName, selfShortId }`.
+ * or one of two `ok: true` shapes:
+ *
+ *   - live chain (م‌۷, unchanged): `{ ok: true, closedChain: false,
+ *     station, stationDir, cwd, flags, newName, selfShortId }` — ready to
+ *     spawn as-is, no ledger involved.
+ *   - fully closed chain (م‌۸, new): `{ ok: true, closedChain: true,
+ *     station, stationDir, cwd, respawnFlags, deadMemberName, roleCode }`
+ *     — `flags`/`newName` are NOT computed here, because they depend on
+ *     the brand-new code `lib/ledger-claim.js` has not been asked for
+ *     yet. The caller (server.js) resolves the role's slug/title, calls
+ *     `claimLedgerCode`, then finishes the job with `substituteName` and
+ *     `buildClosedChainName`/`extractTopicFromDeadName` above — this
+ *     function stays synchronous and never shells out, same contract as
+ *     before.
+ *
  * Never spawns anything itself — `spawnSuccessor` below does that, only
  * after the caller (server.js) has the approval decision (card's step ۶,
  * which this service does not and cannot make: it has no database, no
@@ -53,42 +131,80 @@ function substituteName(respawnFlags, newName) {
 function planSuccessor(sessions, stations, code) {
   const chains = buildChains(sessions, stations);
   const chain = chains.find((c) => c.code === code.toUpperCase());
-  if (!chain || !chain.self) {
+  if (!chain) {
     return { ok: false, error: 'no_such_chain' };
   }
 
-  const self = chain.self;
-  const respawnFlags = self.respawnFlags;
+  if (chain.self) {
+    // م‌۷ — امروز: زنجیره‌ی زنده، همان رفتار قبلی، بی تماس با claim.
+    const self = chain.self;
+    const respawnFlags = self.respawnFlags;
+    if (!Array.isArray(respawnFlags) || respawnFlags.length === 0) {
+      return { ok: false, error: 'missing_respawn_flags' };
+    }
+
+    const newName = nextName(self.name || '');
+    if (!newName) {
+      return { ok: false, error: 'missing_respawn_flags' };
+    }
+
+    const flags = substituteName(respawnFlags, newName);
+    if (!flags) {
+      return { ok: false, error: 'missing_respawn_flags' };
+    }
+
+    if (!self.cwd) {
+      return { ok: false, error: 'missing_respawn_flags' };
+    }
+    const stationDir = stations.get(self.station);
+    if (!stationDir) {
+      return { ok: false, error: 'missing_respawn_flags' };
+    }
+
+    return {
+      ok: true,
+      closedChain: false,
+      station: self.station,
+      stationDir,
+      cwd: self.cwd,
+      flags,
+      newName,
+      selfShortId: self.id,
+    };
+  }
+
+  // م‌۸ — زنجیره‌ی تماماً بسته: `self` نبود (هیچ عضو زنده‌ای نیست، وگرنه
+  // `chain.self` آن را می‌داشت). `respawnFlags`/`cwd` از `state.json` ی
+  // تازه‌ترین عضو مرده خوانده می‌شود — `chain.members` همیشه
+  // n-توصیفی (descending) مرتب است (`chains.js`'s own sort), پس اولین
+  // عضو همان بزرگ‌ترین n است.
+  if (!chain.members || chain.members.length === 0) {
+    return { ok: false, error: 'no_such_chain' };
+  }
+  const newest = enrichWithJobState(chain.members[0], stations);
+  const respawnFlags = newest.respawnFlags;
   if (!Array.isArray(respawnFlags) || respawnFlags.length === 0) {
+    // 🔴 "هیچ عضوی respawnFlags ی غیرخالی نداشت ⇒ 409، هرگز حدس" —
+    // تنها منبعِ respawnFlags ی این مسیر همین تازه‌ترین عضو است.
     return { ok: false, error: 'missing_respawn_flags' };
   }
-
-  const newName = nextName(self.name || '');
-  if (!newName) {
+  if (!newest.cwd) {
     return { ok: false, error: 'missing_respawn_flags' };
   }
-
-  const flags = substituteName(respawnFlags, newName);
-  if (!flags) {
-    return { ok: false, error: 'missing_respawn_flags' };
-  }
-
-  if (!self.cwd) {
-    return { ok: false, error: 'missing_respawn_flags' };
-  }
-  const stationDir = stations.get(self.station);
+  const stationDir = stations.get(newest.station);
   if (!stationDir) {
     return { ok: false, error: 'missing_respawn_flags' };
   }
 
   return {
     ok: true,
-    station: self.station,
+    closedChain: true,
+    station: newest.station,
     stationDir,
-    cwd: self.cwd,
-    flags,
-    newName,
-    selfShortId: self.id,
+    cwd: newest.cwd,
+    respawnFlags,
+    deadMemberName: newest.name || '',
+    roleCode: chain.code,
   };
 }
 
@@ -157,4 +273,11 @@ function spawnSuccessor(claudeBin, stationDir, cwd, flags, promptArgv) {
   });
 }
 
-module.exports = { planSuccessor, spawnSuccessor, nextName, substituteName };
+module.exports = {
+  planSuccessor,
+  spawnSuccessor,
+  nextName,
+  substituteName,
+  extractTopicFromDeadName,
+  buildClosedChainName,
+};
