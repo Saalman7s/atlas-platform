@@ -4,11 +4,11 @@ import { personnelFormSchema } from '@/lib/validations/personnel'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 import { buildPersonFieldsOr, mergeSearchOr } from '@/lib/search/prisma-search'
 import { PersonnelStatus, EmploymentType } from '@/lib/db'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
 import { attendanceFilterWhere, rosterFilterWhere } from '@/lib/personnel/roster-display'
 import { identityFilterWhere } from '@/lib/personnel/identity-display'
 import { getIdentityStatus, type IdentitySnapshotPersonnel } from '@/lib/identity/status'
+import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
+import type { AtlasRole } from '@atlas/auth'
 
 function serializePersonnel(item: {
   monthlyLimit: { toString(): string }
@@ -35,6 +35,8 @@ function serializePersonnel(item: {
 export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  // کارت ETB-M5 (API_AUTHZ_PERSONNEL) — این لیست کد ملی/موبایل همه‌ی پرسنل را برمی‌گرداند؛ فقط مدیریت
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
 
   const search = req.nextUrl.searchParams.get('search') ?? ''
@@ -87,22 +89,25 @@ export async function GET(req: NextRequest) {
 
 
 export async function POST(req: NextRequest) {
-  const session = await getServerSession(authOptions)
-  const organizationId = session?.user?.organizationId || (await db.organization.findFirst({ select: { id: true } }))?.id
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  // کارت ETB-M5 (API_AUTHZ_PERSONNEL) — این route پیش از این بدون چک نقش بود (هر کاربر واردشده
+  // می‌توانست پرسنل بسازد) و اگر session سازمان نداشت، بی‌قید به اولین سازمان موجود در دیتابیس
+  // می‌افتاد؛ هر دو رفتار حذف شد.
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
+  const organizationId = requireOrganizationId(user)
   if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
 
-    const parsed = personnelFormSchema.safeParse(await req.json())
+  const parsed = personnelFormSchema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
   const data = parsed.data
 
   // Validate that createdById user exists if session.user.id is present
   let createdById: string | null = null
-  if (session?.user?.id) {
-    const userExists = await db.user.findUnique({ where: { id: session.user.id }, select: { id: true } })
-    if (userExists) {
-      createdById = session.user.id
-    }
+  const userExists = await db.user.findUnique({ where: { id: user.id }, select: { id: true } })
+  if (userExists) {
+    createdById = user.id
   }
 
   let created

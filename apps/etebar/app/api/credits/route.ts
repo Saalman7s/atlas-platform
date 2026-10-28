@@ -4,6 +4,7 @@ import { db } from '@/lib/db'
 import { creditFormSchema, creditRequestSchema } from '@/lib/validations/credit'
 import { getOrgFilter, jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
 import { buildPersonRelationOr, mergeSearchOr } from '@/lib/search/prisma-search'
+import type { AtlasRole } from '@atlas/auth'
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
 
@@ -19,6 +20,8 @@ function serialize(item: Record<string, unknown> & { currentDebt: any; monthlyLi
 export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  // فهرست کامل اعتبارات مدیریتی است — پرسنل درخواست خودش را با POST می‌سازد، نه این‌جا می‌بیند
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
 
   const sp = req.nextUrl.searchParams
@@ -62,11 +65,13 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  // POST دوحالتی است: مدیریت فرم کامل می‌سازد، PERSONNEL فقط درخواست خودش را — محدودیت نقش
+  // پایین‌تر بر اساس isFullAccess اعمال می‌شود، نه این‌جا
 
   let body: unknown
   try { body = await req.json() } catch { return jsonError('بدنه درخواست نامعتبر است', 400) }
 
-  const isFullAccess = FULL_ACCESS_ROLES.includes(user.role)
+  const isFullAccess = FULL_ACCESS_ROLES.includes(user.role as AtlasRole)
 
   // ── نقش‌های مدیریتی: فرم کامل ──────────────────────────────
   if (isFullAccess) {
