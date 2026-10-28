@@ -70,6 +70,14 @@ export const RAIL_STATUS_LABEL: Record<SessionClass, string> = {
 export const NO_FOLDER_LABEL = 'بدون پوشه'
 export const UNKNOWN_ENV_LABEL = 'نامشخص'
 
+/** ترتیبِ ثابتِ گروه‌بندی بر اساس نوع: گفتگو پیش از سشن. */
+export const RAIL_KIND_ORDER: readonly RailItem['kind'][] = ['conversation', 'session']
+
+export const RAIL_KIND_LABEL: Record<RailItem['kind'], string> = {
+  conversation: 'گفتگوها',
+  session: 'سشن‌های کنسول',
+}
+
 /**
  * یکسان‌سازی برای جست‌وجوی فارسی: ی/ك ی عربی به فارسی، ارقام فارسی/عربی به
  * لاتین، نیم‌فاصله و «ـ» به فاصله، اعراب حذف. بی این، «کارآموز» ی تایپ‌شده
@@ -181,6 +189,15 @@ function bucketOf(item: RailItem, filter: RailFilter, now: number): BucketMeta {
     case 'env': {
       if (!item.env) return { key: 'env:none', label: UNKNOWN_ENV_LABEL, tier: TIER_LAST, rank: 0 }
       return { key: `env:${item.env}`, label: item.env, tier: TIER_ALPHA, rank: 0 }
+    }
+    case 'kind': {
+      const kind = item.kind
+      return {
+        key: `kind:${kind}`,
+        label: RAIL_KIND_LABEL[kind],
+        tier: TIER_RANKED,
+        rank: RAIL_KIND_ORDER.indexOf(kind),
+      }
     }
     case 'none':
     default:

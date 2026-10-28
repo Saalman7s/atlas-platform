@@ -10,6 +10,7 @@
 import {
   DATE_BUCKET_LABEL,
   NO_FOLDER_LABEL,
+  RAIL_KIND_LABEL,
   UNKNOWN_ENV_LABEL,
   buildRailGroups,
   dateBucket,
@@ -207,6 +208,37 @@ check('کلیدهای درست حفظ می‌شوند', parseRailFilter(JSON.str
   showFinished: true,
   search: '',
 })
+
+/* ── ۹. کارت ۵۱ — گروه‌بندی «نوع»، اتحادِ فهرست، و parseRailFilter ──── */
+
+// ۹-الف: groupBy: 'kind' ⇒ دقیقاً دو گروه با ترتیبِ ثابت (گفتگو پیش از سشن)
+const byKind = buildRailGroups(all, filter({ groupBy: 'kind' }), NOW)
+check('گروه‌بندی «نوع» ⇒ دقیقاً دو گروه', byKind.length, 2)
+check('گروه‌بندی «نوع» ⇒ گروه اول گفتگوها', byKind[0].label, RAIL_KIND_LABEL.conversation)
+check('گروه‌بندی «نوع» ⇒ گروه دوم سشن‌ها', byKind[1].label, RAIL_KIND_LABEL.session)
+check('گروه‌بندی «نوع» ⇒ فقط گفتگوها در گروه اول', byKind[0].items.every((i) => i.kind === 'conversation'), true)
+check('گروه‌بندی «نوع» ⇒ فقط سشن‌ها در گروه دوم', byKind[1].items.every((i) => i.kind === 'session'), true)
+
+// ۹-ب: اتحادِ دو فهرست با sortBy: 'recent' ⇒ ردیف‌ها بر اساس زمان درهم هستند
+// (نه اول همه‌ی گفتگوها) — c1 تازه‌ترین است، بعد سشن‌ها که زودتر از c2 شروع کردند.
+const unionRecent = buildRailGroups(all, filter({ showFinished: true }), NOW)
+check('اتحادِ دو فهرست ⇒ یک گروهِ بی‌برچسب', unionRecent.length, 1)
+const unionItems = unionRecent[0].items
+check('اتحادِ دو فهرست ⇒ c1 (تازه‌ترین گفتگو) اول', unionItems[0].id, 'c1')
+// s1..s2 و s5..s6 در startedAt = NOW - 30min هستند؛ c2 در TEHRAN_MIDNIGHT - 1min (دیروز)
+// پس اگر مرتب‌سازی درست باشد، c2 بعد از سشن‌ها می‌آید
+const c2Index = unionItems.findIndex((i) => i.id === 'c2')
+const firstSessionIndex = unionItems.findIndex((i) => i.kind === 'session')
+check('اتحادِ دو فهرست ⇒ سشن‌ها قبل از گفتگوی دیروز', firstSessionIndex < c2Index, true)
+
+// ۹-ج: showSessions: false ⇒ هیچ آیتمِ kind:'session' نباشد
+const noSessions = buildRailGroups(all, filter({ showSessions: false }), NOW)
+check('showSessions: false ⇒ هیچ سشنی در نتیجه نیست',
+  noSessions.flatMap((g) => g.items).every((i) => i.kind !== 'session'), true)
+
+// ۹-د: parseRailFilter با مقدارِ تازه و مقدارِ ناشناخته
+check('parseRailFilter({ groupBy: kind }) ⇒ kind', parseRailFilter({ groupBy: 'kind' }).groupBy, 'kind')
+check('parseRailFilter({ groupBy: xx }) ⇒ پیش‌فرض', parseRailFilter({ groupBy: 'xx' }).groupBy, 'none')
 
 /* ── خروج ─────────────────────────────────────────────────────────────── */
 

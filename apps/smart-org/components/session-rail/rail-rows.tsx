@@ -20,6 +20,7 @@ import { consoleStrings, relativeTimeFa, stateLabelFa } from '@/app/dashboard/co
 import { shortenCwd, type ConsoleSessionRow } from '@/app/dashboard/console/types'
 import type { ConversationSummary } from '@/app/dashboard/chat/types'
 import { chatStrings } from '@/app/dashboard/chat/strings'
+import { railStrings } from './strings'
 
 export interface ConversationRowProps {
   conversation: ConversationSummary
@@ -51,6 +52,10 @@ export function ConversationRow({ conversation, active, onSelect, stationLabel }
           <span className="shrink-0 text-[0.6875rem] text-muted-foreground">
             {toJalaliDateTime(conversation.updatedAt)}
           </span>
+          {/* کارت ۵۱: برچسب نوع — همان اندازه‌ی برچسب ایستگاه */}
+          <Badge variant="secondary" appearance="light" size="sm" className="shrink-0 font-normal">
+            {railStrings.kindConversation}
+          </Badge>
           {label && (
             <Badge variant="secondary" appearance="light" size="sm" className="shrink-0 font-normal">
               {label}
@@ -95,6 +100,10 @@ export function SessionRow({ row, active, onSelect, isAttached = false }: Sessio
               متصل
             </Badge>
           )}
+          {/* کارت ۵۱: برچسب نوع */}
+          <Badge variant="secondary" appearance="light" size="sm" className="shrink-0 font-normal">
+            {railStrings.kindSession}
+          </Badge>
           <Badge variant={SESSION_CLASS_BADGE[cls]} appearance="light" size="sm" className="shrink-0">
             {stateLabelFa(row.state)}
           </Badge>

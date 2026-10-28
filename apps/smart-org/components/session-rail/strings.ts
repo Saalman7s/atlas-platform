@@ -27,6 +27,10 @@ export const railStrings = {
   conversationsSection: 'گفتگوها',
   sessionsSection: 'سشن‌های کنسول',
 
+  /** برچسبِ کوچکِ نوع در هر ردیف — کارت ۵۱. */
+  kindConversation: 'گفتگو',
+  kindSession: 'سشن',
+
   sessionsLoading: 'در حال بار‌گیری سشن‌ها…',
   sessionsEmpty: 'سشنی پیدا نشد.',
   /** کارت ۴۰ (قاعده‌ی 🔴): یک شکست گذرا فهرست را خالی نمی‌کند — ردیف‌های
@@ -42,11 +46,12 @@ export const RAIL_GROUP_BY_LABEL: Record<RailGroupBy, string> = {
   status: 'وضعیت',
   folder: 'پوشه',
   env: 'ایستگاه',
+  kind: 'نوع',
   none: 'بدون گروه',
 }
 
-/** ترتیبِ آیتم‌ها در منو — همان ترتیبِ اسکرین‌شات سعید. */
-export const RAIL_GROUP_BY_ORDER: readonly RailGroupBy[] = ['date', 'status', 'folder', 'env', 'none']
+/** ترتیبِ آیتم‌ها در منو — کارت ۵۱: «نوع» بعد از «ایستگاه» اضافه شد. */
+export const RAIL_GROUP_BY_ORDER: readonly RailGroupBy[] = ['date', 'status', 'folder', 'env', 'kind', 'none']
 
 export const RAIL_SORT_BY_LABEL: Record<RailSortBy, string> = {
   recent: 'آخرین به‌روزرسانی',
