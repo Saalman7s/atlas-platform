@@ -35,6 +35,8 @@ import { RailFilterMenu } from './rail-filter-menu'
 import { ConversationRow, SessionRow } from './rail-rows'
 import { railStrings } from './strings'
 import { stationErrorText, useConsoleSessions } from './use-console-sessions'
+import { NewSessionButton } from '@/app/dashboard/chat/components/new-session/new-session-button'
+import type { NewSessionResult } from '@/app/dashboard/chat/components/new-session/hooks'
 
 export interface SessionRailProps {
   /* ── گفتگوها ── */
@@ -81,6 +83,13 @@ export interface SessionRailProps {
    * optional — ریل بدون آن کار می‌کند.
    */
   attachedSessionKey?: string | null
+  /**
+   * کارت ۵۷ (افزایشی): بعد از ساختِ موفقِ نوبت تازه (بیدارکردن یا جانشین)
+   * به والد خبر بده — مثلاً برای انتخابِ خودکارِ ردیفِ تازه. این دکمه خودش
+   * `GET /api/console/roles` را می‌خواند (۴۰۴ ⇒ رندر نمی‌شود)، پس هیچ
+   * propی دیگر برای دیدنش لازم نیست. optional — ریل بدون آن هم کار می‌کند.
+   */
+  onNewSessionCreated?: (result: NewSessionResult) => void
 }
 
 function GroupHeading({ label }: { label: string }) {
@@ -111,6 +120,7 @@ export function SessionRail({
   onSessionsChange,
   onConsoleAvailabilityChange,
   attachedSessionKey = null,
+  onNewSessionCreated,
 }: SessionRailProps) {
   // حالتِ فیلتر در `localStorage` با کلیدِ `smart-org-rail-filter` می‌ماند؛
   // خواندن/نوشتنش در `./rail-filter-store.ts` است (توضیحِ «چرا
@@ -211,6 +221,9 @@ export function SessionRail({
         </p>
         <div className="flex shrink-0 items-center gap-1">
           <RailFilterMenu filter={filter} onChange={updateFilter} sessionsVisible={sessionsVisible} />
+          {/* کارت ۵۷ — «نوبتِ مدیر»، نه گفتگو؛ دکمه‌ی «گفتگوی تازه»ی پایین
+              دست‌نخورده می‌ماند (کارت ۴۵). خودش تصمیم می‌گیرد رندر شود یا نه. */}
+          <NewSessionButton onCreated={onNewSessionCreated} />
           <Button size="sm" variant="primary" onClick={onNewClick} disabled={creating}>
             <KeenIcon icon="plus" />
             {creating ? chatStrings.newConversationPending : chatStrings.newConversation}
