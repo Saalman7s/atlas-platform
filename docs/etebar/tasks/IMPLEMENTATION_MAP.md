@@ -108,6 +108,11 @@
 - `app/dashboard/logs/page.tsx` — لاگ فعالیت‌ها
 - `app/dashboard/settings/page.tsx` — تنظیمات سیستم (گروه‌ها: عمومی، اعتبارات، احراز هویت، سهام، مهلت ثبت‌نام/خرید ETB-M5)
 - `app/dashboard/profile/page.tsx` — پروفایل کاربر
+- `app/dashboard/personnel/registration-approvals/page.tsx` — صف تأیید ثبت‌نام خارج از فهرست (registration-v2)
+- `app/api/personnel/registration-approvals/` — API صف تأیید (`route.ts` + `[id]`)
+- `app/dashboard/settings/_components/registration-settings-form.tsx` — تنظیمات ثبت‌نام (`registration.allowOffRoster` / `offRosterApproval`)
+- `lib/settings/off-roster-registration.ts` — خواندن تنظیم ثبت‌نام خارج از فهرست
+- `app/(auth)/register/personnel/{step-1,step-2,step-3,success}` — فرم واحد سه‌فیلدی ثبت‌نام؛ مسیرهای خودثبت‌نامی بازنشسته و ورود با OTP و ثبت‌نام عمومی قدیمی حذف شدند (به `IDENTITY_VERIFICATION.md` §۷.۴ بنگرید)
 - `app/dashboard/notifications/page.tsx` — اعلان‌ها
 
 ---
