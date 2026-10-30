@@ -229,7 +229,7 @@ export function landingCreditAction(input: {
 
 | # | موج | مسیرهای مالکیتی | agent | اندازه | وضعیت | کامیت |
 |---|---|---|---|---|---|---|
-| [۰۰](./00-setting-and-guard.md) | ۱ | `apps/etebar/lib/credit-module/**` · `apps/etebar/lib/constants/settings.ts` · `apps/etebar/app/dashboard/settings/_components/{credit-module-form.tsx,settings-tabs.tsx}` | impl-build | متوسط | ⬜ | |
+| [۰۰](./00-setting-and-guard.md) | ۱ | `apps/etebar/lib/credit-module/**` · `apps/etebar/lib/constants/settings.ts` · `apps/etebar/app/dashboard/settings/_components/{credit-module-form.tsx,settings-tabs.tsx}` | impl-build | متوسط | ✅ | `4c02f502` |
 | [۰۱](./01-i18n-coming-soon.md) | ۱ | `apps/etebar/i18n/messages/{fa,en}.json` | impl-chore | کوچک | ⬜ | |
 | [۰۲](./02-page-lock.md) | ۲ | `apps/etebar/app/dashboard/{credits,purchase-requests,introductions,introduction-requests,installments,settlements}/layout.tsx` (۶ فایل تازه) | impl-feature | متوسط | ⬜ | |
 | [۰۳](./03-sidebar-coming-soon.md) | ۲ | `apps/etebar/config/menu.ts` · `apps/etebar/components/providers/credit-module-provider.tsx` · `apps/etebar/app/dashboard/layout.tsx` · `apps/etebar/components/layouts/dashboard-layout.tsx` · `apps/etebar/components/layouts/sidebar/sidebar-menu.tsx` | impl-feature | متوسط | ⬜ | |
