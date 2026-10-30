@@ -14,6 +14,8 @@ interface IEntryCalloutProps {
   description?: ReactNode;
   footerLabel?: string;
   footerHref?: string;
+  /** دکمه‌ی درشت اصلی (مثلاً «خرید سهام») — جای لینک پاورقی می‌نشیند */
+  primaryAction?: { label: string; href: string };
 }
 
 const EntryCallout = ({
@@ -30,6 +32,7 @@ const EntryCallout = ({
   ),
   footerLabel = 'مشاهده گزارش‌ها',
   footerHref = '/dashboard/reports/financial',
+  primaryAction,
 }: IEntryCalloutProps) => {
   return (
     <Fragment>
@@ -60,9 +63,15 @@ const EntryCallout = ({
           </div>
         </CardContent>
         <CardFooter className="justify-center">
-          <Button mode="link" underlined="dashed" asChild>
-            <Link href={footerHref}>{footerLabel}</Link>
-          </Button>
+          {primaryAction ? (
+            <Button size="lg" className="w-full sm:w-auto sm:min-w-56 text-base" asChild>
+              <Link href={primaryAction.href}>{primaryAction.label}</Link>
+            </Button>
+          ) : (
+            <Button mode="link" underlined="dashed" asChild>
+              <Link href={footerHref}>{footerLabel}</Link>
+            </Button>
+          )}
         </CardFooter>
       </Card>
     </Fragment>
