@@ -112,6 +112,11 @@
 
 ---
 
+### ✅ ثبت‌نام و ورود v2 (registration-v2، ۱۴۰۵/۰۸/۰۹)
+- ثبت‌نام فرم واحد: `app/(auth)/register/personnel/{step-1,step-2,step-3,success}` · `app/api/auth/personnel/{verify,send-otp,register}` (مسیرهای بازنشسته و `login-otp` و `api/auth/register` حذف شده‌اند — دوباره نسازید)
+- تنظیمات ثبت‌نام خارج از فهرست: `lib/settings/off-roster-registration.ts` · تب «ثبت‌نام» در `app/dashboard/settings/_components/` · کلیدهای `registration.*` در `lib/constants/settings.ts`
+- صف تأیید مدیر: `app/dashboard/personnel/registration-approvals/**` · `app/api/personnel/registration-approvals/**`
+
 ## 🎯 فلوچارت فرآیندها
 
 ### فرآیند تخصیص اعتبار (مسیر الف)

@@ -78,8 +78,8 @@
 |---|---|---|
 | ثبت‌نام شاغل، مرحلهٔ ۱ | `apps/etebar/app/api/auth/personnel/verify/route.ts` · `app/(auth)/register/personnel/step-1/page.tsx` | حالت `CODE` (کد پرسنلی) / `NATIONAL` (کد ملی) + تطبیق نام. **تاریخ تولد گرفته نمی‌شود**؛ در `CODE` کد ملی هم نه |
 | OTP / ثبت‌نام نهایی | `.../personnel/send-otp/route.ts` · `.../personnel/register/route.ts` | داده بین مراحل در `sessionStorage`؛ موبایل در `register` روی `Personnel.mobile` نوشته می‌شود؛ بعد از ثبت‌نام **ورود خودکار** |
-| ثبت‌نام بازنشسته | `.../personnel/retired/create/route.ts` · `.../retired/register/route.ts` | رکورد `Personnel` **قبل از OTP** ساخته می‌شود؛ نام را هیچ مرجعی تأیید نمی‌کند |
-| ورود | `packages/core/auth/lib/auth.ts` (`createAuthOptions`) · `app/api/auth/identify/route.ts` · `app/api/auth/login-otp/send/route.ts` | فقط `user.isActive` چک می‌شود؛ **hookی برای سیاست ورود اپ وجود ندارد**؛ session از نوع JWT با عمر ۳۰ روز |
+| ثبت‌نام بازنشسته | — | مسیر مستقل **حذف شد** (registration-v2)؛ بازنشستهٔ در فهرست از فرم واحد ثبت‌نام می‌کند (§۷.۳) |
+| ورود | `packages/core/auth/lib/auth.ts` (`createAuthOptions`) · `app/api/auth/identify/route.ts` | فقط `user.isActive` چک می‌شود؛ **hookی برای سیاست ورود اپ وجود ندارد**؛ session از نوع JWT با عمر ۳۰ روز |
 | layout داشبورد | `app/dashboard/layout.tsx` | server component؛ فقط وجود session را چک می‌کند |
 | پیدا کردن «پرسنلِ خودم» | `app/api/personnel/me/route.ts` و `app/api/shares/*` | با `Personnel.mobile === session.user.phone` → **تغییر موبایل، session را کهنه می‌کند** (بخش ۷.۶) |
 | تکمیل پروفایل (پیش‌نیاز خرید سهم) | `app/api/personnel/me/route.ts` · `app/dashboard/my-shares/complete-profile/page.tsx` · `lib/utils/personnel-profile.ts` | `birthDate` را خود پرسنل وارد/ویرایش می‌کند |
@@ -358,7 +358,7 @@ export type AtlasAuthConfig = {
 
 - `app/dashboard/layout.tsx`: اگر `session.user.actualRole === 'PERSONNEL'` و پرسنل متصل `ABSENT` است →
   `redirect('/login?reason=absent')` (صفحهٔ لاگین با این query، `signOut` سمت کلاینت و پیام را نشان می‌دهد).
-- `app/api/auth/identify/route.ts` و `app/api/auth/login-otp/send/route.ts`: همان چک **قبل از ارسال پیامک**
+- `app/api/auth/identify/route.ts` (مسیر `login-otp/send` در registration-v2 حذف شد): همان چک **قبل از ارسال پیامک**
   تا OTP برای ورودی که رد می‌شود هزینه نشود.
 - منطق مشترک در `apps/etebar/lib/personnel/attendance.ts` → `getSignInBlock(userId)` (یک منبع برای هر سه جا).
 
@@ -584,7 +584,9 @@ ETEBAR_ZOHAL_TIMEOUT_MS=20000
 
 | key | پیش‌فرض | معنی |
 |---|---|---|
-| `identity_mode_registration` | `off` | `off` / `shadow` / `enforce` — ثبت‌نام شاغل، بازنشسته و تغییر موبایل |
+| `identity_mode_registration` | `off` | `off` / `shadow` / `enforce` — **از ۱۴۰۵/۰۸/۰۹ برای ثبت‌نام بی‌اثر است (ثبت‌نام همیشه `enforce`)**؛ فقط تغییر موبایل را کنترل می‌کند |
+| `registration.allowOffRoster` | `false` | ثبت‌نام افراد خارج از فهرست پرسنل (§۷.۴) |
+| `registration.offRosterApproval` | `ADMIN` | `NONE` / `ADMIN` — بی‌تأیید / با تأیید مدیر (§۷.۴) |
 | `identity_mode_share_purchase` | `off` | همان، برای خرید سهم |
 | `roster_enforce_share_purchase` | `false` | گیت «فقط افراد آخرین لیست و غیرغایب» — تا اولین ورود لیست روشن نشود، وگرنه هیچ‌کس نمی‌تواند بخرد |
 
@@ -632,45 +634,40 @@ provider** در ۲۴ ساعت برای هر کد ملی و ۱۰ برای هر م
 **پیام غیبت (ورود):** «طبق آخرین لیست کارکنان (تاریخ {attendanceListDate}) وضعیت شما «غیبت» ثبت شده است.
 پس از رفع وضعیت در لیست بعدی، امکان ورود فراهم می‌شود.»
 
-### ۷.۳ ثبت‌نام پرسنل شاغل
+### ۷.۳ ثبت‌نام (فرم واحد — registration-v2، ۱۴۰۵/۰۸/۰۹)
 
-**فرم مرحلهٔ ۱:** + **تاریخ تولد** (`JalaliDatePicker`)، + **کد ملی در حالت `CODE` هم** (اجباری)، + **تیک رضایت**.
+یک فرم برای شاغل و بازنشستهٔ **در فهرست**. فرم مرحلهٔ ۱ سه‌فیلدی است: **کد ملی + تاریخ تولد (`JalaliDatePicker`) + موبایل** و تیک **رضایت**؛ رمز عبور در مرحلهٔ ۳. نام، نام‌خانوادگی و نام پدر پرسیده **نمی‌شود** و از ثبت احوال می‌آید؛ انتخاب نوع استخدام و کد پرسنلی از مسیر عضو حذف شده‌اند (ابزار مدیر برای نوع استخدام سر جایش است).
 
 **`POST /api/auth/personnel/verify`:**
 
-1. zod + checksum (+ `birthDate`، `consent: z.literal(true)`)
-2. پیدا کردن رکورد (منطق فعلی). در `CODE`، اگر رکورد کد ملی دارد و با ورودی یکی نیست → `PERSONNEL_NOT_FOUND` کلی
-3. چک‌های فعلی: نام، `PERSONNEL_INACTIVE`، `ALREADY_REGISTERED`، `MOBILE_MISMATCH`
-4. رکورد بدون کد ملی: کد ملی ورودی نباید مال `Personnel` دیگری باشد → `PERSONNEL_NOT_FOUND`
-5. حالت `off` → پاسخ موفق مثل امروز
-6. `verifyPersonnel({ context: 'REGISTER', nationalCode, mobile, birthDate, record })`
-7. `enforce` و ≠ `VERIFIED` → خطای جدول ۷.۲ (`NAME_MISMATCH` → `identityReviewStatus = NEEDS_REVIEW`). `shadow` → ادامه
-8. پاسخ موفق فیلد `attendanceStatus` هم دارد تا UI در مرحلهٔ ۳ بداند
+1. zod + checksum کد ملی، `birthDate`، `consent: z.literal(true)`
+2. جستجوی رکورد **فقط با کد ملی** در `Personnel` (`deletedAt: null`). نبود ⇒ `NOT_IN_ROSTER` (404) مگر ثبت‌نام خارج از فهرست روشن باشد (§۷.۴)
+3. چک‌های `PERSONNEL_INACTIVE`، `ALREADY_REGISTERED`
+4. `verifyPersonnel({ context: 'REGISTER', ... })` — شاهکار (مالکیت موبایل) + ثبت احوال (کد ملی + تاریخ تولد). **همیشه `enforce`** (کلید `identity_mode_registration` برای ثبت‌نام بی‌اثر است)؛ هر دو باید `VERIFIED` شوند
+5. پاسخ موفق `attendanceStatus` هم دارد تا UI در مرحلهٔ ۳ بداند
 
-**غیبت در ثبت‌نام:** مراحل کامل انجام می‌شوند (تصمیم کاربر). در `register`، اگر `attendanceStatus === 'ABSENT'`
-**ورود خودکار انجام نمی‌شود**؛ پاسخ `{ success: true, signInBlocked: 'ABSENT' }` و صفحهٔ `success` پیام
-«ثبت‌نام و احراز هویت شما انجام شد؛ ولی طبق آخرین لیست…» را نشان می‌دهد.
+**نام:** `registryFirstName/LastName/FatherName` = پاسخ **خام** زحل؛ `firstName/lastName/fatherName` = `normalizePersianText` همان. `NAME_MISMATCH` دیگر مانع ثبت‌نام نیست.
 
-**چرا جلوی جعل را می‌گیرد:** کسی که کد پرسنلی و نام همکار را می‌داند — (الف) رکورد کد ملی دارد → شاهکار با
-کد ملی همکار و موبایل مهاجم رد می‌شود؛ (ب) رکورد کد ملی ندارد و مهاجم کد ملی خودش را می‌دهد → نام ثبت احوال
-(نام مهاجم) با رکورد نمی‌خواند → `NAME_MISMATCH`.
+**غیبت در ثبت‌نام:** مراحل کامل انجام می‌شوند. در `register`، اگر `attendanceStatus === 'ABSENT'` ورود خودکار انجام نمی‌شود؛ پاسخ `{ success: true, signInBlocked: 'ABSENT' }` و صفحهٔ `success` پیام را نشان می‌دهد.
 
-**`POST /api/auth/personnel/register`** (بعد از OTP) — نوشتن نتیجه **فقط این‌جا**: آخرین `IdentityCheck`های
-`MATCHED` همین `personnelId` با همان کد ملی/موبایل/تاریخ تولد در ۳۰ دقیقهٔ اخیر از دیتابیس خوانده می‌شوند
-(به کلاینت اعتماد نمی‌شود). داخل تراکنش فعلی:
+**چرا جلوی جعل را می‌گیرد:** نام دیگر پرسیده نمی‌شود، پس سد اصلی **مالکیت موبایل به نام همان کد ملی (شاهکار)** است: مهاجمی که کد ملی همکار را بداند، سیم‌کارت به نام همکار ندارد و رد می‌شود؛ و کد ملی + تاریخ تولد باید با ثبت احوال بخواند.
 
-- `nationalCode` (اگر خالی)، `birthDate` (همان تأییدشده)، `fatherName` از ثبت احوال (اگر خالی)
-- snapshot بخش ۶.۲
-- `enforce` و چک `MATCHED` پیدا نشد → `400` «احراز هویت منقضی شده، از ابتدا شروع کنید»
+**`POST /api/auth/personnel/register`** (بعد از OTP) — نوشتن نتیجه **فقط این‌جا**: آخرین `IdentityCheck`های `MATCHED` همین `personnelId` با همان کد ملی/موبایل/تاریخ تولد در ۳۰ دقیقهٔ اخیر از دیتابیس خوانده می‌شوند (به کلاینت اعتماد نمی‌شود). داخل تراکنش: `nationalCode`، `birthDate`، نام‌ها از ثبت احوال، snapshot بخش ۶.۲. چک `MATCHED` پیدا نشد → `400` «احراز هویت منقضی شده، از ابتدا شروع کنید».
 
-`personnelSendOtpSchema` و `personnelRegisterSchema` فیلدهای `nationalCode` و `birthDate` می‌گیرند.
+**ورود (password-first):** کاربری که رمز دارد با رمز وارد می‌شود و **هیچ پیامکی نمی‌رود**. رمز ندارد یا فراموش کرده ⇒ «فراموشی رمز» با OTP (`password/forgot/*`). ورود با OTP حذف شد (`login-otp/send` و `login-otp/verify` دیگر وجود ندارند). provider ی `otp` در `packages/core/auth` **باقی** است چون `vakil-yar` مصرفش می‌کند و فقط در `apps/etebar/lib/auth.ts` فیلتر شده است. گیت غیبت/تأیید در `identify` و در ورود اعمال می‌شود.
 
-### ۷.۴ ثبت‌نام بازنشسته
+### ۷.۴ ثبت‌نام خارج از فهرست
 
-`POST /api/auth/personnel/retired/create`: بعد از چک‌های تکراری‌بودن و **قبل از** ساخت/به‌روزرسانی رکورد،
-`verifyPersonnel({ context: 'REGISTER_RETIRED' })` با **نام ورودی کاربر**. در `enforce` تا `VERIFIED` نشود رکوردی
-ساخته نمی‌شود. فرم `retired/step-1`: + تاریخ تولد + رضایت. `retired/register` مثل ۷.۳ snapshot را می‌نویسد.
-بازنشسته `rosterStatus = NOT_LISTED` می‌ماند → ورود آزاد، خرید سهم بسته (تصمیم کاربر).
+مسیر خودثبت‌نامی بازنشسته (صفحه‌های `register/personnel/retired/**` و `api/auth/personnel/retired/*`) **حذف شد**؛ بازنشستهٔ **در فهرست** از همان فرم واحد ۷.۳ ثبت‌نام می‌کند.
+
+کسی که کد ملی‌اش در فهرست نیست فقط وقتی ثبت‌نام می‌کند که تنظیم **`registration.allowOffRoster`** (پیش‌فرض `false`) روشن باشد؛ خاموش ⇒ `NOT_IN_ROSTER` (404) یا در مسیر خارج از فهرست `OFF_ROSTER_DISABLED` (403). با روشن بودن، **`registration.offRosterApproval`** دو حالت دارد:
+
+| مقدار | رفتار |
+|---|---|
+| `NONE` | بی‌تأیید مدیر |
+| `ADMIN` (پیش‌فرض) | `registrationApprovalStatus = PENDING`؛ ورود با `423 PENDING_APPROVAL` بسته تا مدیر در صف تأیید (`/dashboard/personnel/registration-approvals`، `GET` + `PATCH` approve/reject + پیامک) تأیید کند؛ `REJECTED` هم ورود را می‌بندد |
+
+فیلدهای `Personnel`: `registrationApprovalStatus` (`NONE`/`PENDING`/`APPROVED`/`REJECTED`) · `registrationRequestedAt` · `registrationReviewedAt` · `registrationReviewedById` · `registrationReviewNote` · `selfRegisteredOffRoster`. منطق تنظیمات در `apps/etebar/lib/settings/off-roster-registration.ts`.
 
 ### ۷.۵ پروفایل و خرید سهم
 
@@ -876,7 +873,7 @@ provider** در ۲۴ ساعت برای هر کد ملی و ۱۰ برای هر م
 - [x] منطق خالص `lib/personnel/roster-import/*` + تست
 - [x] `preview` / `commit` API + wizard `/dashboard/personnel/roster-import` + تاریخچه
 - [x] ستون/فیلتر/badge لیست و حضور
-- [x] `lib/personnel/attendance.ts` + `canSignIn` اعتبار + `dashboard/layout.tsx` + `identify` و `login-otp/send`
+- [x] `lib/personnel/attendance.ts` + `canSignIn` اعتبار + `dashboard/layout.tsx` + `identify` (و `login-otp/send` که بعدها حذف شد)
 
 **ساختار واقعی (۱۴۰۵/۰۶/۲۳، فاز ۳):**
 
@@ -912,7 +909,7 @@ PERSONNEL دستی متصل به رکوردهای فایل ساختگی) — د�
 | 1 | wizard: نوع/تاریخ سه برگه از نام (با فاصلهٔ انتهایی) و ستون بی‌نام غیبت درست تشخیص داده شد؛ پیش‌نمایش ۱۰+۳ جدید، ۲ غیبت، ۱ مامور، ۲ unmatched، ۱ «بدون کد ملی» — بعد از پیش‌نمایش صفر ردیف در DB؛ commit → ۱۳ `Personnel` با نام جدا و نرمال (ي/ك→ی/ک)، `employmentType` نگاشت‌شده، ۳ `RosterImport` + ۳ `ActivityLog` |
 | 2 | فایل بدون 900010 (تاریخ 14050612): ۰ جدید، ۹+۳ به‌روز، ۱ `REMOVED` (رکورد حذف نشد؛ `Share.quantity=7`، `mobile`، `birthDate` و `userId` کاربران متصل دست‌نخورده)؛ ۱ از ۱۰ = ۱۰٪ → هشدار قرمز نه (قاعده «بیش از ۱۰٪») |
 | 3 | پیمانکاری: ۴ جدید، گزارش `OVERLAP`/`INVALID_NATIONAL_CODE`/`NAME_INVALID`؛ 900009 همچنان `PERMANENT` بدون فیلد پیمان؛ کد ملی نامعتبر با `nationalCode=null` ساخته شد. هشدار قرمز: همان فایل با نوع اشتباه «رسمی» در پیش‌نمایش → «۸ از ۹» (commit نشد) |
-| 10 (ورود) | فرد غایب (900002): `identify` → 423 با پیام غیبت و تاریخ لیست، UI به مرحلهٔ OTP نرفت؛ `login-otp/send` مستقیم → 423؛ تعداد ردیف `OTP` قبل/بعد برابر (پیامکی ارسال نشد)؛ provider «otp» با کد معتبر دستی → خطای 423 و کد `isUsed=false`، `lastLoginAt=null` |
+| 10 (ورود) | فرد غایب (900002): `identify` → 423 با پیام غیبت و تاریخ لیست، UI به مرحلهٔ OTP نرفت؛ `login-otp/send` (آن روز موجود؛ بعدها حذف شد) مستقیم → 423؛ تعداد ردیف `OTP` قبل/بعد برابر (پیامکی ارسال نشد)؛ provider «otp» با کد معتبر دستی → خطای 423 و کد `isUsed=false`، `lastLoginAt=null` |
 | 11 | PERSONNEL حاضر (900003) با session باز در داشبورد → مدیر برگهٔ غیبت 14050615 را commit کرد → رفرش داشبورد → `/login?reason=absent&date=1405%2F06%2F15` با پیام غیبت و session خالی؛ `/dashboard` بعدی → `/login` (بدون حلقه) |
 | 12 | فرد مامور (900005): ورود OTP موفق، داشبورد و `my-shares` باز؛ `GET /api/shares/me` 200 (گیت خرید با لیست/حضور مال فاز ۴ است) |
 
