@@ -5,6 +5,7 @@ import { useTranslation } from '@/hooks/useTranslation'
 import { SETTINGS_GROUPS } from '@/lib/constants/settings'
 import { GeneralSettingsForm } from './general-settings-form'
 import { CreditSettingsForm } from './credit-settings-form'
+import { CreditModuleForm } from './credit-module-form'
 import { NotificationSettingsForm } from './notification-settings-form'
 import { UiSettingsForm } from './ui-settings-form'
 import { OrganizationalUnitsForm } from './organizational-units-form'
@@ -30,6 +31,7 @@ export function SettingsTabs({
       <TabsList variant="line" className="w-full justify-start">
         <TabsTrigger value="general">عمومی</TabsTrigger>
         <TabsTrigger value="credit">اعتبارات و اقساط</TabsTrigger>
+        <TabsTrigger value="credit-module" data-testid="settings-tab-credit-module">{SETTINGS_GROUPS.creditModule}</TabsTrigger>
         <TabsTrigger value="org-units">واحدهای سازمانی</TabsTrigger>
         <TabsTrigger value="notification">اعلان‌ها</TabsTrigger>
         <TabsTrigger value="ui">ظاهر</TabsTrigger>
@@ -44,6 +46,9 @@ export function SettingsTabs({
       </TabsContent>
       <TabsContent value="credit">
         <CreditSettingsForm items={groups.credit ?? []} />
+      </TabsContent>
+      <TabsContent value="credit-module">
+        <CreditModuleForm items={groups.creditModule ?? []} />
       </TabsContent>
       <TabsContent value="org-units">
         <OrganizationalUnitsForm />
