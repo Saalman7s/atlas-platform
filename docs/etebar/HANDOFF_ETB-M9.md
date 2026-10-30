@@ -36,3 +36,21 @@
 3. **main:** ادغام روی شاخه‌ی محلی `etb-m9-phase-b` است (push نشد). fast-forward ی `main` در checkout اصلی را `sessions.jsonl` ی کثیف (نوشته‌ی سشن‌های دیگر) می‌بندد ⇒ هر وقت دفتر کامیت شد: `git merge --ff-only etb-m9-phase-b` در checkout اصلی.
 4. بندهای باز ETB-M6 سر جایشان (پروفایل خرید مدیرعامل، تحمل «سید»، موبایل ADMIN production).
 5. tech01 (ETB-M8) روی `shared/etebar/etb-m7` registration-v2/landing-session/credit-toggle/my-shares-v2 را دارد و «پرامپت deploy» می‌نویسد — deploy بعدی از روی `dd12ce98` حساب کند.
+
+---
+
+## deploy دوم — کل etb-m7 + کارهای باقی ETB-M8 (۱۴۰۵/۰۸/۰۸، تأیید سعید در همین سشن)
+
+سعید: «کارهای باقی‌مانده را تمام کن و کامل همه را پیاده‌سازی کن؛ تست مرورگری را من در production انجام می‌دهم» (tech01 تا یکشنبه اعتبار ندارد).
+
+| | |
+|---|---|
+| کد | `f2cff563` = `dd12ce98` + `shared/etebar/etb-m7@bcf8690b` (`6cba27de`) + کارت‌های باقی: my-shares-v2 ۰۱ `d3624e6a` (بی آن گیت `3b795f62` خرید را می‌بست)، credit ۰۵ `56ebca30`، landing ۰۵ `c086c803`، اسناد `ba841d89` `b43269f5` `1bababd2` `ae407d33`، PACKها `f2cff563`. tsc کل اپ ۰، vitest ۱۵۰/۱۵۰ |
+| migration | `20261030120000_add_registration_approval`، `20261030140000_add_profile_confirmation` — applied (افزایشی) |
+| سلامت | healthy؛ بقیه‌ی کانتینرها دست‌نخورده |
+| بکاپ | `etebar_db-pre-full-20261030T1817Z.dump` در همان پوشه (همه‌ی dumpها `chmod 600`)؛ ایمیج برگشت `atlas/etebar:rollback-14050808-b` (= `dd12ce98`)، و `rollback-14050808` (= `04b816d1`) |
+| دود | `/` 200 و **واردشده هم 200 (دیگر ⇒ داشبورد نیست)**، `/login` `/register` `/register/personnel/step-1` 200، callback 307، PERSONNEL ⇒ 403 |
+| ISR | `canonical` بعد از start تا ~۳ دقیقه `http://localhost:3002` است (env زمان build)، بعد خودش `https://tavonigas.ir` شد. پس از هر deploy همین را بسنج؛ build-arg کردن در `docker/prod/Dockerfile` کار بعدی است |
+
+**منتظر سعید (افزون بر بالا):** تست مرورگری production (۰۷-verify هر بسته = ⏭)؛ ۲ شناسه‌ی قالب پیامک ثبت‌نام (`ETEBAR_SMS_REGISTRATION_{APPROVED,REJECTED}_TEMPLATE_ID`)؛ روشن کردن ماژول اعتبار فقط پس از ساخت صفحه‌های اعتبار عضو (`CREDIT_MODULE.md` §۷)؛ سه پیش‌فرض مدیر my-shares-v2 در `CHANGELOG.md`.
+**tech01:** کارش روی `etb-m9-phase-b` تمام شد — از `f2cff563` ادامه دهد، نه از `etb-m7`.
