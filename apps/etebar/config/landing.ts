@@ -138,6 +138,27 @@ export interface LandingContent {
     menuOpen: string
     menuClose: string
   }
+  /**
+   * رشته‌ها و پیوندهای جایگاه پویای نشست — هدر + هیرو (docs/etebar/tasks/landing-session/PACK.md
+   * §۷ و §۱۰ · کارت ۰۴). هیچ‌کدام متن منفی نیستند؛ حالتی که دکمه/خط ندارد چیزی نشان نمی‌دهد.
+   */
+  session: {
+    /** '{name} گرامی' — {name} با displayName ی واقعی در جزیره جایگزین می‌شود. */
+    greeting: string
+    /** «ورود به پیشخوان» → /dashboard — هدر + هیرو، همیشه (برای هر کاربر واردشده). */
+    panelCta: LandingLink
+    /** «خرید سهام» → /dashboard/my-shares — هدر + هیرو، فقط وقتی purchaseOpen===true. */
+    purchaseCta: LandingLink
+    /** «گزارش تعاونی» → /dashboard — فقط هیرو، فقط member && !purchaseOpen. */
+    reportCta: LandingLink
+    /** 'سهام شما: {count} سهم' — {count} با toLocaleString('fa-IR') در جزیره جایگزین می‌شود. */
+    balance: string
+    /** جمله‌ی رسمی/انگیزشی به‌جای «۰ سهم» — فقط هیرو، فقط purchaseOpen && shareQuantity===0. */
+    zeroSharesInvite: string
+    /** خط خنثی برای خرید در انتظار تأیید — فقط هیرو، فقط member && purchaseAwaitingApproval
+     * (بر بالانس/دعوت ۰ سهم مقدم است؛ PACK.md §۱۱ پاسخ ۳ — بر کارت ۰۴ مقدم). */
+    awaitingApproval: string
+  }
   hero: Draftable & {
     badge: string
     titleLead: string
@@ -621,6 +642,19 @@ export function getLandingContent(): LandingContent {
       join: SHARE_PURCHASE_CTA,
       menuOpen: 'باز کردن منو',
       menuClose: 'بستن منو',
+    },
+    // جایگاه پویای نشست (هدر + هیرو) — PACK.md §۷/§۱۰/§۱۱. «پیشخوان» نه «پنل» (کارت ۰۵ ده رشته‌ی
+    // قدیمی «پنل» را جدا عوض می‌کند؛ این‌ها از اول «پیشخوان» نوشته شده‌اند).
+    session: {
+      greeting: '{name} گرامی',
+      panelCta: { label: 'ورود به پیشخوان', href: '/dashboard' },
+      purchaseCta: { label: 'خرید سهام', href: '/dashboard/my-shares' },
+      reportCta: { label: 'گزارش تعاونی', href: '/dashboard' },
+      balance: 'سهام شما: {count} سهم',
+      // تأیید سعید ۱۴۰۵/۰۸/۰۹ (PACK.md §۱۱ پاسخ ۲، گزینه‌ی ب) — نهایی، بدون TODO.
+      zeroSharesInvite: 'جایگاه شما در تعاونی آماده است؛ با خرید سهام رسماً در سرمایه‌ی آن سهیم شوید.',
+      // تأیید سعید ۱۴۰۵/۰۸/۰۹ (PACK.md §۱۱ پاسخ ۳) — خط خنثی، بی کلمه‌ی «در انتظار»/«رد»/«تأیید» منفی.
+      awaitingApproval: 'خرید شما ثبت شده و در انتظار تأیید تعاونی است',
     },
     hero: isGasCoop
       ? {

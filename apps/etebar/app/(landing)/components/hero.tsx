@@ -1,9 +1,13 @@
-// هیرو — Server Component. ستون متن (نشان، تیتر دورنگ، پاراگراف، دو CTA) و کنارش کارت‌های نمادین
-// سامانه (hero-card.tsx). ورود پله‌پله با tw-animate-css (از قبل در globals.css) و شناوری با
-// hero.module.css — هر دو در prefers-reduced-motion خاموش‌اند.
-import type { LandingContent } from '@/config/landing'
+// هیرو — Server Component. ستون متن (نشان، تیتر دورنگ، پاراگراف، دو CTA/جزیره‌ی نشست) و کنارش
+// کارت‌های نمادین سامانه (hero-card.tsx). ورود پله‌پله با tw-animate-css (از قبل در globals.css) و
+// شناوری با hero.module.css — هر دو در prefers-reduced-motion خاموش‌اند.
+//
+// `session` از `getLandingContent()` همین‌جا خوانده می‌شود، نه prop ی تازه از page.tsx — همان دلیل
+// header.tsx: page.tsx مسیر مالکیتی این کارت نیست، و getLandingContent() بی I/O است.
+import { getLandingContent, type LandingContent } from '@/config/landing'
 import { CtaButton, DraftBadge } from './primitives'
 import { HeroCard } from './hero-card'
+import { HeroSession } from './session/hero-session'
 import styles from './hero.module.css'
 
 const ENTER = 'animate-in fade-in slide-in-from-bottom-3 duration-700 ease-out fill-mode-both motion-reduce:animate-none'
@@ -17,6 +21,7 @@ export function HeroSection({
   draftLabel: string
   soonLabel: string
 }) {
+  const { session } = getLandingContent()
   return (
     <section id="hero" aria-labelledby="hero-title" className={`relative overflow-hidden text-white ${styles.backdrop}`}>
       <div className={`pointer-events-none absolute inset-0 ${styles.grid}`} aria-hidden />
@@ -43,9 +48,17 @@ export function HeroSection({
           <p className={`${ENTER} delay-200 mb-10 max-w-xl text-lg leading-[1.9] text-white/75`}>{hero.body}</p>
 
           <div className={`${ENTER} delay-300 flex flex-wrap items-center gap-3.5`}>
-            {/* اصلی: خرید سهام · دوم: عضویت در سامانه اعتبار (کسر از حقوق) — فعلاً «به‌زودی» (سعید ۱۴۰۵/۰۷/۲۵) */}
-            <CtaButton cta={hero.primaryCta} soonLabel={soonLabel} variant="primary" />
-            <CtaButton cta={hero.secondaryCta} soonLabel={soonLabel} variant="onDark" />
+            <HeroSession
+              guest={
+                <>
+                  {/* اصلی: خرید سهام · دوم: عضویت در سامانه اعتبار (کسر از حقوق) — فعلاً «به‌زودی»
+                      (سعید ۱۴۰۵/۰۷/۲۵). دکمه‌ی سوم حالت واردشده کار بسته‌ی credit-module-toggle است. */}
+                  <CtaButton cta={hero.primaryCta} soonLabel={soonLabel} variant="primary" />
+                  <CtaButton cta={hero.secondaryCta} soonLabel={soonLabel} variant="onDark" />
+                </>
+              }
+              labels={session}
+            />
           </div>
         </div>
 
