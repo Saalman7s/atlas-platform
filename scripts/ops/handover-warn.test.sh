@@ -109,9 +109,9 @@ run_warns "PTU: second bucket warns after 20k growth" \
 run_silent "PTU: subagent agent_id silent" \
     "{\"hook_event_name\":\"PostToolUse\",\"session_id\":\"sess-sub\",\"agent_id\":\"sub-abc\",\"transcript_path\":\"$TRANSCRIPT_205K\"}"
 
-# 6. Subagent via agent_type field → silent
-run_silent "PTU: subagent agent_type silent" \
-    "{\"hook_event_name\":\"PostToolUse\",\"session_id\":\"sess-sub2\",\"agent_type\":\"impl-build\",\"transcript_path\":\"$TRANSCRIPT_205K\"}"
+# 6. Main session with agent_type but no agent_id → warns (not a subagent)
+run_warns "PTU: agent_type without agent_id warns" \
+    "{\"hook_event_name\":\"PostToolUse\",\"session_id\":\"sess-agent-type\",\"agent_type\":\"impl-manager\",\"transcript_path\":\"$TRANSCRIPT_205K\"}"
 
 # 7. Subagent via /subagents/ in path → silent
 SUBAGENT_PATH="/tmp/subagents/session123/transcript.jsonl"

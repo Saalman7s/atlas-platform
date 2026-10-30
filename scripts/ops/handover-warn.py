@@ -13,7 +13,7 @@ Threshold: 200k tokens (IMPLEMENTATION_MANAGEMENT §۵), override with
 HANDOVER_WARN_TOKENS. Silent (exit 0, no output) under the threshold or on any error —
 a broken hook must never block a prompt.
 
-PostToolUse mode: only fires for main-thread sessions (no agent_id/agent_type in hook
+PostToolUse mode: only fires for main-thread sessions (no agent_id in hook
 data, and transcript path does not contain /subagents/). Emits at most once per 20k-token
 bucket above the threshold; state lives in ${TMPDIR:-/tmp}/handover-warn/<session_id>.
 
@@ -105,7 +105,7 @@ def _warn_texts(n, limit):
 def handle_post_tool_use(data):
     """PostToolUse path: main-thread only, bucket-gated."""
     # Rule 1: main thread only — subagents have their own guard
-    if data.get("agent_id") or data.get("agent_type"):
+    if data.get("agent_id"):
         return
     transcript_path = data.get("transcript_path") or ""
     if "/subagents/" in transcript_path:
