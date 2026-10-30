@@ -57,7 +57,7 @@ export function HeroSection({
                   <CtaButton cta={hero.secondaryCta} soonLabel={soonLabel} variant="onDark" />
                 </>
               }
-              labels={session}
+              labels={{ ...session, soonLabel }}
             />
           </div>
         </div>
