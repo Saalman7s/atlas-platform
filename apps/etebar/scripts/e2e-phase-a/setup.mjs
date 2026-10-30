@@ -24,11 +24,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   check('S0', 'GET /api/settings (ensureSystemSettings)', g.status === 200, `ردیف‌ها: ${sql('select count(*) from "SystemSetting"')}`)
   const put = await admin.req('PUT', '/api/settings', {
     settings: [
-      { key: 'identity_mode_registration', value: 'enforce' },
       { key: 'identity_mode_share_purchase', value: 'enforce' },
+      // registration-v2: ثبت‌نام همیشه enforce است (PACK.md تصمیم ۵) — identity_mode_registration بی‌اثر
+      { key: 'registration.allowOffRoster', value: 'false' },
+      { key: 'registration.offRosterApproval', value: 'ADMIN' },
     ],
   })
-  check('S0', 'حالت احراز ثبت‌نام و خرید = enforce', put.status === 200, `HTTP ${put.status}`)
+  check('S0', 'احراز خرید = enforce، خارج از فهرست خاموش، حالت تأیید = ADMIN', put.status === 200, `HTTP ${put.status}`)
 
   for (const [k, p] of Object.entries(process.env.SKIP_CREATE ? {} : P)) {
     const r = await admin.req('POST', '/api/personnel', {

@@ -1,0 +1,31 @@
+/*
+ * نمایش دو اسلات جایگاه نشست (مهمان/واردشده) — فقط از این‌جا (PACK.md §۴ «CSS» · کارت ۰۴ `must`).
+ * هیچ utility ی display ی Tailwind (flex/hidden/block) روی خودِ اسلات‌ها نیاید؛ هم‌تخصیص‌اند و ترتیب
+ * در DOM تعیین‌کننده می‌شود — دقیقاً مثل next-themes. پیش از hydration، SessionIndicatorScript
+ * (packages/core/auth/session/boot-script.tsx) اگر کوکی را دید `data-atlas-session="in"` را روی
+ * <html> می‌گذارد؛ این فایل فقط همان یک attribute را می‌خواند.
+ *
+ * guestRow   — اسلات مهمان، هم در هدر (دکمه‌ها کنار هم) هم در هیرو (دو CTA کنار هم): پیش‌فرض دیده می‌شود.
+ * sessionRow — اسلات واردشده‌ی هدر (نام + دکمه‌ها در یک ردیف فشرده — هدر جا برای خط متنی ندارد).
+ * sessionCol — اسلات واردشده‌ی هیرو (نام، خط وضعیت اختیاری، ردیف دکمه‌ها — زیر هم).
+ */
+
+.guestRow {
+  display: flex;
+}
+.sessionRow {
+  display: none;
+}
+.sessionCol {
+  display: none;
+}
+
+:global([data-atlas-session='in']) .guestRow {
+  display: none;
+}
+:global([data-atlas-session='in']) .sessionRow {
+  display: flex;
+}
+:global([data-atlas-session='in']) .sessionCol {
+  display: block;
+}

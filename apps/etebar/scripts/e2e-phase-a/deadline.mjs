@@ -46,12 +46,9 @@ check('D', 'endpoint عمومی → هر دو true و پیام درست', status
 sql(`delete from "OTP" where mobile like '0999000000%'`)
 
 // مرحله‌ی ۱ (verify): باید ۴۰۳ + ENROLLMENT_CLOSED بگیریم
+// registration-v2: بدنه فقط سه فیلد (PACK.md تصمیم ۱) — mode/personnelCode/firstName/lastName حذف
 const vRes = await admin.req('POST', '/api/auth/personnel/verify', {
-  mode: 'CODE',
-  personnelCode: P.B.code,
   nationalCode: P.B.nc,
-  firstName: P.B.first,
-  lastName: P.B.last,
   mobile: P.B.mobile,
   birthDate: P.B.bd,
   consent: true,
@@ -76,38 +73,16 @@ const regRes = await admin.req('POST', '/api/auth/personnel/register', {
 })
 check('D', 'ثبت‌نام پرسنل مرحله ۳ (register) — باید ۴۰۳ ENROLLMENT_CLOSED', regRes.status === 403 && regRes.json?.code === 'ENROLLMENT_CLOSED', `HTTP ${regRes.status} code=${regRes.json?.code}`)
 
-// ── ثبت‌نام بازنشسته باید رد شود ─────────────────────────────────────────
-const retiredCreateRes = await admin.req('POST', '/api/auth/personnel/retired/create', {
-  firstName: 'آزمون',
-  lastName: 'بازنشسته',
-  nationalCode: '0099999991',
-  mobile: '09999999991',
-  birthDate: '1355/01/01',
-  consent: true,
-})
-check('D', 'ثبت‌نام بازنشسته مرحله ۱ (retired/create) — باید ۴۰۳ ENROLLMENT_CLOSED', retiredCreateRes.status === 403 && retiredCreateRes.json?.code === 'ENROLLMENT_CLOSED', `HTTP ${retiredCreateRes.status} code=${retiredCreateRes.json?.code}`)
-
-const retiredRegRes = await admin.req('POST', '/api/auth/personnel/retired/register', {
-  personnelId: 'fake-id',
-  mobile: '09999999991',
-  otpCode: '000000',
-  birthDate: '1355/01/01',
-})
-check('D', 'ثبت‌نام بازنشسته مرحله ۳ (retired/register) — باید ۴۰۳ ENROLLMENT_CLOSED', retiredRegRes.status === 403 && retiredRegRes.json?.code === 'ENROLLMENT_CLOSED', `HTTP ${retiredRegRes.status} code=${retiredRegRes.json?.code}`)
-
 // ── خرید سهم توسط عضو باید رد شود ───────────────────────────────────────
 // ورود به عنوان پرسنل B (از setup.mjs — باید قبلاً ثبت‌نام کرده باشد)
+// registration-v2: ورود با رمز عبور (PACK.md تصمیم ۶) — مسیر ارسال رمز یک‌بارمصرف برای ورود حذف شد
 const memberB = new Client('member-B-deadline')
-const s = await memberB.req('POST', '/api/auth/login-otp/send', { phone: P.B.mobile })
-if (s.status === 200) {
-  const code = sql(`select code from "OTP" where mobile='${P.B.mobile}' and "isUsed"=false order by "createdAt" desc limit 1`)
-  const memberUser = await memberB.signIn('otp', { phone: P.B.mobile, code })
-  check('D', 'ورود عضو B برای آزمایش خرید', memberUser?.role === 'PERSONNEL', memberUser?.role)
-
+const memberUser = await memberB.signIn('password', { identifier: P.B.mobile, password: 'Test-123456' })
+check('D', 'ورود عضو B برای آزمایش خرید', memberUser?.role === 'PERSONNEL', `role: ${memberUser?.role} — آیا setup.mjs و run14.mjs اجرا شده‌اند؟`)
+if (memberUser?.role === 'PERSONNEL') {
   const purchaseRes = await memberB.req('POST', '/api/shares/purchase', { quantity: 1 })
   check('D', 'خرید سهم جدید توسط عضو — باید ۴۰۳ ENROLLMENT_CLOSED', purchaseRes.status === 403 && purchaseRes.json?.code === 'ENROLLMENT_CLOSED', `HTTP ${purchaseRes.status} code=${purchaseRes.json?.code}`)
 } else {
-  check('D', 'ارسال OTP برای عضو B', false, `HTTP ${s.status} — آیا setup.mjs اجرا شده؟`)
   check('D', 'خرید سهم جدید توسط عضو — باید ۴۰۳ ENROLLMENT_CLOSED', false, 'رد شد به دلیل ورود ناموفق')
 }
 
@@ -139,8 +114,7 @@ check('D', 'خاموش کردن هر دو تیک', putTogglesOff.status === 200,
 
 // verify باید مجاز باشد (یا دست‌کم رد نشود با ENROLLMENT_CLOSED)
 const vAfterOff = await admin.req('POST', '/api/auth/personnel/verify', {
-  mode: 'CODE', personnelCode: P.B.code, nationalCode: P.B.nc,
-  firstName: P.B.first, lastName: P.B.last, mobile: P.B.mobile, birthDate: P.B.bd, consent: true,
+  nationalCode: P.B.nc, mobile: P.B.mobile, birthDate: P.B.bd, consent: true,
 })
 check('D', 'پس از خاموش کردن تیک → verify رد نمی‌شود با ENROLLMENT_CLOSED', !(vAfterOff.status === 403 && vAfterOff.json?.code === 'ENROLLMENT_CLOSED'), `HTTP ${vAfterOff.status} code=${vAfterOff.json?.code}`)
 
@@ -155,8 +129,7 @@ const putToday = await admin.req('PUT', '/api/settings', {
 check('D', `تنظیم تاریخ امروز (${todayStr}) + تیک روشن`, putToday.status === 200, `HTTP ${putToday.status}`)
 
 const vToday = await admin.req('POST', '/api/auth/personnel/verify', {
-  mode: 'CODE', personnelCode: P.B.code, nationalCode: P.B.nc,
-  firstName: P.B.first, lastName: P.B.last, mobile: P.B.mobile, birthDate: P.B.bd, consent: true,
+  nationalCode: P.B.nc, mobile: P.B.mobile, birthDate: P.B.bd, consent: true,
 })
 check('D', 'تاریخ = امروز → verify هنوز مجاز است (مهلت پایان امشب)', !(vToday.status === 403 && vToday.json?.code === 'ENROLLMENT_CLOSED'), `HTTP ${vToday.status} code=${vToday.json?.code}`)
 

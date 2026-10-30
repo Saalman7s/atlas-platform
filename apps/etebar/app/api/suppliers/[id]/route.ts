@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
 import type { AtlasRole } from '@atlas/auth'
 
@@ -23,6 +24,7 @@ const updateSchema = z.object({
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
 
   const organizationId = getOrgFilter(user)
   const { id } = await params
@@ -47,6 +49,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
   if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
   const { id } = await params
@@ -67,6 +70,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
   if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
   const { id } = await params

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 import { getCreditSummary } from '@/lib/utils/credit-calc'
 
 /**
@@ -10,6 +11,7 @@ import { getCreditSummary } from '@/lib/utils/credit-calc'
 export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
 
   // پیدا کردن پرسنل از طریق email/phone
   const personnelRecord = await db.personnel.findFirst({

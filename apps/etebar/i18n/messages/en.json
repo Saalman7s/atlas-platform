@@ -120,6 +120,13 @@
       "selectAll": "Select all",
       "dragToReorder": "Drag to reorder"
     },
+    "comingSoon": {
+      "label": "Coming soon",
+      "inPhase": "In phase {{phase}}",
+      "toastDescription": "This section is not active yet. What you see is a demo sample, not your real data.",
+      "sampleData": "The data on this page is a demo sample and is not saved to your account.",
+      "sampleDataInPhase": "The data on this page is a demo sample and is not saved to your account — real activation in phase {{phase}}."
+    },
     "loading": "Loading...",
     "common": {
       "close": "Close",
@@ -157,6 +164,15 @@
       "mobileChanged": {
         "title": "Mobile number changed",
         "description": "Your account's mobile number was changed successfully. Please sign in again with the new number."
+      },
+      "pendingApproval": {
+        "title": "Pending admin approval",
+        "description": "Your registration has been recorded and is pending admin approval. You will be able to sign in once it is approved."
+      },
+      "rejected": {
+        "title": "Registration rejected",
+        "withNote": "Your registration was rejected for this reason: {{note}}",
+        "withoutNote": "Your registration was rejected — contact the administration for more information."
       }
     }
   },

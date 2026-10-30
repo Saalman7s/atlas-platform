@@ -5,6 +5,7 @@ const getRosterEnforceSharePurchase = vi.fn()
 vi.mock('@/lib/identity/settings', () => ({ getIdentityModeSharePurchase, getRosterEnforceSharePurchase }))
 
 const { getShareEligibility } = await import('./share-eligibility')
+const { computeProfileHash } = await import('./profile-confirmation')
 
 const REQUIRED_PROFILE_FIELDS = {
   fatherName: 'پدر',
@@ -22,7 +23,7 @@ const REQUIRED_PROFILE_FIELDS = {
 }
 
 function personnel(overrides: Record<string, unknown> = {}) {
-  return {
+  const base = {
     rosterStatus: 'LISTED' as const,
     attendanceStatus: 'PRESENT' as const,
     identityVerifiedAt: new Date(),
@@ -33,8 +34,11 @@ function personnel(overrides: Record<string, unknown> = {}) {
     mobileVerifiedNationalCode: '0010000018',
     identityReviewStatus: 'NONE' as const,
     ...REQUIRED_PROFILE_FIELDS,
-    ...overrides,
+    firstName: 'علی',
+    lastName: 'رضایی',
   }
+  // پیش‌فرض: تأییدشده؛ override با `profileConfirmedAt: null` یا تغییر فیلد، تأیید را می‌پراند
+  return { ...base, profileConfirmedAt: new Date(), profileConfirmedHash: computeProfileHash(base), ...overrides }
 }
 
 describe('getShareEligibility — ترتیب دلایل', () => {
@@ -70,27 +74,41 @@ describe('getShareEligibility — ترتیب دلایل', () => {
     expect(await getShareEligibility(personnel({ idIssuePlace: null }))).toEqual({ ok: false, reason: 'PROFILE_INCOMPLETE' })
   })
 
-  it('identity_mode=off → NEEDS_REVIEW و عدم احراز نادیده گرفته می‌شود', async () => {
-    expect(await getShareEligibility(personnel({ identityReviewStatus: 'NEEDS_REVIEW', identityVerifiedAt: null }))).toEqual({ ok: true })
-  })
-
-  it('identity_mode=shadow و NEEDS_REVIEW → مسدود (بدون توجه به mode)', async () => {
-    getIdentityModeSharePurchase.mockResolvedValue('shadow')
-    expect(await getShareEligibility(personnel({ identityReviewStatus: 'NEEDS_REVIEW' }))).toEqual({ ok: false, reason: 'IDENTITY_NEEDS_REVIEW' })
-  })
-
-  it('identity_mode=shadow و تأییدنشده → مسدود نمی‌شود (shadow جلوی کاربر را نمی‌گیرد)', async () => {
-    getIdentityModeSharePurchase.mockResolvedValue('shadow')
-    expect(await getShareEligibility(personnel({ identityVerifiedAt: null }))).toEqual({ ok: true })
-  })
-
-  it('identity_mode=enforce و تأییدنشده → IDENTITY_UNVERIFIED', async () => {
-    getIdentityModeSharePurchase.mockResolvedValue('enforce')
+  it('identity_mode=off دیگر احراز را دور نمی‌زند: تأییدنشده → IDENTITY_UNVERIFIED', async () => {
     expect(await getShareEligibility(personnel({ identityVerifiedAt: null }))).toEqual({ ok: false, reason: 'IDENTITY_UNVERIFIED' })
   })
 
-  it('identity_mode=enforce و تأییدشده → مجاز', async () => {
-    getIdentityModeSharePurchase.mockResolvedValue('enforce')
+  it('identity_mode=off و NEEDS_REVIEW → IDENTITY_NEEDS_REVIEW', async () => {
+    expect(await getShareEligibility(personnel({ identityReviewStatus: 'NEEDS_REVIEW' }))).toEqual({ ok: false, reason: 'IDENTITY_NEEDS_REVIEW' })
+  })
+
+  it.each(['off', 'shadow', 'enforce'])('identity_mode=%s: موبایل تأییدنشده → IDENTITY_UNVERIFIED', async (mode) => {
+    getIdentityModeSharePurchase.mockResolvedValue(mode)
+    expect(await getShareEligibility(personnel({ mobileVerifiedAt: null }))).toEqual({ ok: false, reason: 'IDENTITY_UNVERIFIED' })
+  })
+
+  it.each(['off', 'shadow', 'enforce'])('identity_mode=%s: احرازشده و تأییدشده → مجاز', async (mode) => {
+    getIdentityModeSharePurchase.mockResolvedValue(mode)
     expect(await getShareEligibility(personnel())).toEqual({ ok: true })
+  })
+
+  it('احرازشده ولی تأیید پروفایل نشده → PROFILE_NOT_CONFIRMED', async () => {
+    expect(await getShareEligibility(personnel({ profileConfirmedAt: null }))).toEqual({ ok: false, reason: 'PROFILE_NOT_CONFIRMED' })
+  })
+
+  it('تغییر فیلد پس از تأیید → PROFILE_NOT_CONFIRMED (hash باطل)', async () => {
+    expect(await getShareEligibility(personnel({ address: 'آدرس جدید' }))).toEqual({ ok: false, reason: 'PROFILE_NOT_CONFIRMED' })
+  })
+
+  it('ترتیب: PROFILE_INCOMPLETE < IDENTITY_* < PROFILE_NOT_CONFIRMED', async () => {
+    const unconfirmed = { profileConfirmedAt: null }
+    expect(await getShareEligibility(personnel({ ...unconfirmed, idIssuePlace: null, identityVerifiedAt: null }))).toEqual({ ok: false, reason: 'PROFILE_INCOMPLETE' })
+    expect(await getShareEligibility(personnel({ ...unconfirmed, identityVerifiedAt: null }))).toEqual({ ok: false, reason: 'IDENTITY_UNVERIFIED' })
+    expect(await getShareEligibility(personnel({ ...unconfirmed, identityReviewStatus: 'NEEDS_REVIEW', identityVerifiedAt: null }))).toEqual({ ok: false, reason: 'IDENTITY_NEEDS_REVIEW' })
+  })
+
+  it('roster_enforce=true: NOT_IN_LATEST_ROSTER مقدم بر همه', async () => {
+    getRosterEnforceSharePurchase.mockResolvedValue(true)
+    expect(await getShareEligibility(personnel({ rosterStatus: 'NOT_LISTED', idIssuePlace: null, profileConfirmedAt: null }))).toEqual({ ok: false, reason: 'NOT_IN_LATEST_ROSTER' })
   })
 })

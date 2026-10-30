@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 import { getCurrentBillingPeriod } from '@/lib/utils/billing-period'
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
@@ -18,6 +19,7 @@ const closeSchema = z.object({
 export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
   if (!FULL_ACCESS_ROLES.includes(user.role)) return jsonError('فقط مدیریت می‌تواند دوره را ببندد', 403)
 
   const organizationId = requireOrganizationId(user)
@@ -47,6 +49,7 @@ export async function POST(req: NextRequest) {
 export async function GET() {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
   const organizationId = getOrgFilter(user)
 
   const currentPeriod = getCurrentBillingPeriod()
@@ -82,6 +85,7 @@ const resyncSchema = z.object({
 export async function PATCH(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
   if (!FULL_ACCESS_ROLES.includes(user.role)) return jsonError('دسترسی غیرمجاز', 403)
 
   const organizationId = requireOrganizationId(user)

@@ -1,11 +1,16 @@
-// هدر لندینگ — Server Component؛ فقط باز/بسته‌شدن منوی موبایل (mobile-menu.tsx) کلاینت است و دکمه‌هایش
-// را به‌صورت children از همین‌جا می‌گیرد تا config/landing.ts وارد باندل کلاینت نشود.
-// چسبان و سرمه‌ای، هم‌رنگ هیرو تا بالای صفحه یکپارچه دیده شود. متن‌ها از config/landing.ts.
+// هدر لندینگ — Server Component؛ فقط باز/بسته‌شدن منوی موبایل (mobile-menu.tsx) و جزیره‌ی نشست
+// (session/header-session.tsx) کلاینت‌اند. دکمه‌های مهمان به‌صورت children از همین‌جا می‌گیرد تا
+// config/landing.ts وارد باندل کلاینت نشود. چسبان و سرمه‌ای، هم‌رنگ هیرو. متن‌ها از config/landing.ts.
+//
+// `session` از `getLandingContent()` همین‌جا خوانده می‌شود، نه prop ی تازه از page.tsx — page.tsx
+// مسیر مالکیتی این کارت نیست (کارت ۰۲ آن را ساخته)، و getLandingContent() فقط env می‌خواند
+// (بی I/O)، پس صدازدنش یک بار دیگر در هر Server Component هزینه‌ای ندارد.
 import Link from 'next/link'
-import type { LandingContent } from '@/config/landing'
+import { getLandingContent, type LandingContent } from '@/config/landing'
 import { CoopMark } from './coop-mark'
 import { MobileMenu } from './mobile-menu'
 import { CtaButton } from './primitives'
+import { HeaderSession } from './session/header-session'
 
 export function LandingHeader({
   coop,
@@ -13,6 +18,7 @@ export function LandingHeader({
   nav,
   soonLabel,
 }: Pick<LandingContent, 'coop' | 'product' | 'nav' | 'soonLabel'>) {
+  const { session } = getLandingContent()
   const loginLink = (extra: string) => (
     <Link href={nav.login.href} className={`rounded-xl text-sm font-semibold text-white transition-colors hover:bg-white/10 ${extra}`}>
       {nav.login.label}
@@ -39,13 +45,27 @@ export function LandingHeader({
         </nav>
 
         <div className="hidden items-center gap-2.5 md:flex">
-          {loginLink('px-4 py-2')}
-          <CtaButton cta={nav.join} soonLabel={soonLabel} variant="primary" size="sm" />
+          <HeaderSession
+            guest={
+              <>
+                {loginLink('px-4 py-2')}
+                <CtaButton cta={nav.join} soonLabel={soonLabel} variant="primary" size="sm" />
+              </>
+            }
+            labels={session}
+          />
         </div>
 
         <MobileMenu items={nav.items} openLabel={nav.menuOpen} closeLabel={nav.menuClose}>
-          {loginLink('flex-1 bg-white/10 py-2.5 text-center')}
-          <CtaButton cta={nav.join} soonLabel={soonLabel} variant="primary" size="sm" className="flex-1 py-2.5" />
+          <HeaderSession
+            guest={
+              <>
+                {loginLink('flex-1 bg-white/10 py-2.5 text-center')}
+                <CtaButton cta={nav.join} soonLabel={soonLabel} variant="primary" size="sm" className="flex-1 py-2.5" />
+              </>
+            }
+            labels={session}
+          />
         </MobileMenu>
       </div>
     </header>

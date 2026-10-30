@@ -4,6 +4,7 @@ import { jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
 import { SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
 import { getMissingProfileFields, isProfileComplete } from '@/lib/utils/personnel-profile'
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
+import { isProfileConfirmed } from '@/lib/personnel/profile-confirmation'
 import { purchaseQuantityRule } from '@/lib/personnel/share-purchase-rules'
 import { getShareSettings } from '@/lib/shares/share-settings'
 import { shareEligibilityMessage } from '@/lib/personnel/share-eligibility-messages'
@@ -61,6 +62,7 @@ export async function GET() {
       // EXACT (خرید اجباری تا حداقل) / RANGE (بازهٔ آزاد ۱ تا حداکثر)
       purchaseRule,
       profileComplete: isProfileComplete(personnel),
+      profileConfirmed: isProfileConfirmed(personnel),
       missingProfileFields: getMissingProfileFields(personnel),
       shareEligibility: eligibility.ok
         ? { ok: true as const }

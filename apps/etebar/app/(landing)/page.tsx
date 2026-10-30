@@ -1,11 +1,8 @@
 // صفحه‌ی فرود عمومی اعتبار (`/`) — docs/etebar/features/landing.md.
-// پیش از این `/` همه را به /login می‌فرستاد؛ رفتار «کاربر واردشده → داشبورد» این‌جا حفظ شده و فقط
-// بازدیدکننده‌ی خارج‌شده لندینگ را می‌بیند. سشن سمت سرور چک می‌شود (بی رفت‌وبرگشت کلاینت).
+// `/` برای همه یکسان و لندینگ است؛ دیگر کسی را به /dashboard ریدایرکت نمی‌کند. دو جایگاه نشست‌دار
+// (دکمه‌های هدر و هیرو) جزیره‌ی کلاینتی‌اند و بعد از hydration خودشان را پر می‌کنند — PACK.md §۲ بند ۷.
 // این فایل فقط بخش‌ها را می‌چیند؛ همه‌ی متن‌ها در config/landing.ts است.
 import type { Metadata } from 'next'
-import { redirect } from 'next/navigation'
-import { getServerSession } from 'next-auth/next'
-import { authOptions } from '@/lib/auth'
 import { getLandingContent } from '@/config/landing'
 import { LandingHeader } from './components/header'
 import { HeroSection } from './components/hero'
@@ -42,12 +39,13 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export default async function LandingPage() {
-  const session = await getServerSession(authOptions)
-  if (session?.user) {
-    redirect('/dashboard')
-  }
+// ISR و نه static خالص: `config/landing.ts` چهار env (`ETEBAR_LANDING_{NAME,SHORT_NAME,LOGO,SITE_URL}`
+// + `NEXTAUTH_URL`) را در زمان build می‌خواند، و `docker/prod/Dockerfile` هیچ‌کدام را build-arg نمی‌دهد —
+// static خالص `siteUrl = http://localhost:3002` را برای همیشه در HTML می‌پخت. با ISR، بازتولید اول در
+// کانتینر مقدار زمان اجرا را می‌گیرد و از آن پس تا ۳۰۰ ثانیه کش می‌شود (کارت ۰۶ قدم استقرار را می‌نویسد).
+export const revalidate = 300
 
+export default async function LandingPage() {
   const content = getLandingContent()
 
   return (
