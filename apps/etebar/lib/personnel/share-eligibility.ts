@@ -32,7 +32,12 @@ export type ShareEligibilityPersonnel = IdentitySnapshotPersonnel &
     attendanceStatus: 'PRESENT' | 'ABSENT' | 'ON_MISSION'
   }
 
-export async function getShareEligibility(personnel: ShareEligibilityPersonnel): Promise<ShareEligibility> {
+// requireConfirmation: false فقط برای تأیید مدیر پس از پرداخت — تأیید عضو گیت شروع پرداخت است،
+// و ویرایش پروفایل پس از پرداخت نباید تأیید خرید پرداخت‌شده را قفل کند.
+export async function getShareEligibility(
+  personnel: ShareEligibilityPersonnel,
+  { requireConfirmation = true }: { requireConfirmation?: boolean } = {},
+): Promise<ShareEligibility> {
   const rosterEnforced = await getRosterEnforceSharePurchase()
   if (rosterEnforced) {
     if (personnel.rosterStatus !== 'LISTED') return { ok: false, reason: 'NOT_IN_LATEST_ROSTER' }
@@ -44,7 +49,7 @@ export async function getShareEligibility(personnel: ShareEligibilityPersonnel):
   if (personnel.identityReviewStatus === 'NEEDS_REVIEW') return { ok: false, reason: 'IDENTITY_NEEDS_REVIEW' }
   if (!(isIdentityCurrent(personnel) && isMobileCurrent(personnel))) return { ok: false, reason: 'IDENTITY_UNVERIFIED' }
 
-  if (!isProfileConfirmed(personnel)) return { ok: false, reason: 'PROFILE_NOT_CONFIRMED' }
+  if (requireConfirmation && !isProfileConfirmed(personnel)) return { ok: false, reason: 'PROFILE_NOT_CONFIRMED' }
 
   return { ok: true }
 }
