@@ -3,6 +3,8 @@ import { numberToPersianWords } from '@atlas/print'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
 import { introductionFormSchema } from '@/lib/validations/introduction'
+import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
+import type { AtlasRole } from '@atlas/auth'
 
 function serialize(item: Record<string, unknown> & { monthlyLimit: { toString(): string }; usedAmount: { toString(): string } }) {
   return {
@@ -15,6 +17,7 @@ function serialize(item: Record<string, unknown> & { monthlyLimit: { toString():
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
   const { id } = await params
 
@@ -35,6 +38,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
   const { id } = await params
 
@@ -61,6 +65,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
   const { id } = await params
 

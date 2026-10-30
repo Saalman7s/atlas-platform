@@ -12,6 +12,7 @@ import { SharePurchaseHistory } from './_components/share-purchase-history'
 import { ShareInfoCards } from './_components/share-info-cards'
 import { PaymentResultDialog } from './_components/payment-result-dialog'
 import { IdentityProblemsBanner, type IdentityProblem } from '@/components/shared/identity-problems-banner'
+import { useEnrollmentStatus } from '@/hooks/use-enrollment-status'
 import type { ShareEligibilityReason } from '@/lib/personnel/share-eligibility'
 import type { PurchaseQuantityRule } from '@/lib/personnel/share-purchase-rules'
 
@@ -43,6 +44,7 @@ interface ShareData {
 
 export default function MySharesPage() {
   const { data: session } = useSession()
+  const { data: enrollment } = useEnrollmentStatus()
 
   const { data, isLoading } = useQuery<{ success: boolean; data: ShareData }>({
     queryKey: ['my-shares', session?.user?.id],
@@ -79,7 +81,11 @@ export default function MySharesPage() {
             <div className="xl:col-span-2">
               <div className="flex flex-col gap-5 lg:gap-7.5">
                 {share && share.identityProblems.length > 0 && <IdentityProblemsBanner problems={share.identityProblems} />}
-                <SharePlanCard share={share} />
+                <SharePlanCard
+                  share={share}
+                  purchaseClosed={enrollment?.purchaseClosed}
+                  enrollmentMessage={enrollment?.message}
+                />
                 <SharePurchaseHistory purchases={share?.purchases ?? []} limit={5} showViewAllLink />
               </div>
             </div>

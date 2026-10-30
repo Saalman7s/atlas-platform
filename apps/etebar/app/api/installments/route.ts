@@ -10,6 +10,8 @@ import {
 } from '@/lib/search/prisma-search'
 import { ensureInstallmentSchemaCompat } from '@/lib/db-installment-compat'
 import { calcInstallmentBreakdown } from '@/lib/utils/installment-calc'
+import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
+import type { AtlasRole } from '@atlas/auth'
 
 const createSchema = z.object({
   personnelId: z.string().min(1),
@@ -39,6 +41,7 @@ function serialize(item: any) {
 export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
 
   const sp = req.nextUrl.searchParams
@@ -87,6 +90,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = requireOrganizationId(user)
   if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
 

@@ -38,9 +38,13 @@ interface SharePlanCardProps {
   share: ShareData | undefined
   /** حالت مشاهده‌ی مدیر روی پروفایل یک پرسنل دیگر — دکمه‌ی خرید و لینک تکمیل پروفایل مخفی می‌شود */
   readOnly?: boolean
+  /** مهلت خرید سهام بسته است — دکمه و دیالوگ خرید پنهان می‌شود، پیام نمایش داده می‌شود */
+  purchaseClosed?: boolean
+  /** پیام مهلت برای نمایش وقتی purchaseClosed=true */
+  enrollmentMessage?: string
 }
 
-export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
+export function SharePlanCard({ share, readOnly, purchaseClosed, enrollmentMessage }: SharePlanCardProps) {
   const { t } = useTranslation()
   const org = useTenantName()
   const [showBuy, setShowBuy] = useState(false)
@@ -85,7 +89,7 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
                     : t('shares.planCard.descriptionInactive', { org })}
                 </p>
               </div>
-              {!readOnly && (
+              {!readOnly && !purchaseClosed && (
                 <div className="flex gap-2.5">
                   <Button
                     variant="primary"
@@ -111,6 +115,14 @@ export function SharePlanCard({ share, readOnly }: SharePlanCardProps) {
                   {openPurchase.status === 'REJECTED' && t('shares.purchaseStatus.rejected', { reason: openPurchase.rejectReason ?? '—' })}
                   {openPurchase.status === 'REFUNDED' && t('shares.purchaseStatus.refunded', { ref: openPurchase.refundReference ?? '—' })}
                 </AlertDescription>
+              </Alert>
+            )}
+
+            {/* مهلت خرید سهام پایان یافته — به‌جای دکمه‌ی خرید نمایش داده می‌شود */}
+            {!readOnly && purchaseClosed && enrollmentMessage && (
+              <Alert variant="warning" data-testid="purchase-closed-banner">
+                <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
+                <AlertDescription>{enrollmentMessage}</AlertDescription>
               </Alert>
             )}
 

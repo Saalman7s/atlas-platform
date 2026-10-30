@@ -11,6 +11,8 @@ import {
 } from '@/lib/search/prisma-search'
 import { generateArchiveCode, ARCHIVE_SUBJECTS } from '@/lib/utils/archive-code'
 import { getAvailableCredit } from '@/lib/utils/credit-calc'
+import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
+import type { AtlasRole } from '@atlas/auth'
 
 function serialize(item: Record<string, unknown> & { monthlyLimit: { toString(): string }; usedAmount: { toString(): string } }) {
   return {
@@ -23,6 +25,7 @@ function serialize(item: Record<string, unknown> & { monthlyLimit: { toString():
 export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
 
   const sp = req.nextUrl.searchParams
@@ -74,6 +77,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = requireOrganizationId(user)
   if (!organizationId) return jsonError('سازمان مشخص نشده — لطفاً از هدر یک سازمان فعال انتخاب کنید', 400)
 

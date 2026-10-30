@@ -10,6 +10,7 @@ import { UiSettingsForm } from './ui-settings-form'
 import { OrganizationalUnitsForm } from './organizational-units-form'
 import { PersonnelTools } from './personnel-tools'
 import { IdentitySettingsForm } from './identity-settings-form'
+import { EnrollmentDeadlineForm } from './enrollment-deadline-form'
 
 interface SettingItem {
   key: string
@@ -33,6 +34,7 @@ export function SettingsTabs({
         <TabsTrigger value="ui">ظاهر</TabsTrigger>
         <TabsTrigger value="identity" data-testid="settings-tab-identity">{t('identity.settings.title')}</TabsTrigger>
         <TabsTrigger value="shares" data-testid="settings-tab-shares">{SETTINGS_GROUPS.shares}</TabsTrigger>
+        <TabsTrigger value="enrollment" data-testid="settings-tab-enrollment">{SETTINGS_GROUPS.enrollment}</TabsTrigger>
         <TabsTrigger value="tools">ابزارها</TabsTrigger>
       </TabsList>
       <TabsContent value="general">
@@ -59,6 +61,9 @@ export function SettingsTabs({
           title={SETTINGS_GROUPS.shares}
           description="پارامترهای مربوط به خرید و صدور سهام تعاونی را تنظیم کنید."
         />
+      </TabsContent>
+      <TabsContent value="enrollment">
+        <EnrollmentDeadlineForm items={groups.enrollment ?? []} />
       </TabsContent>
       <TabsContent value="tools">
         <PersonnelTools />

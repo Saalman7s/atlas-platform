@@ -16,6 +16,7 @@ import {
   type RegistryNames,
 } from '@/lib/identity/apply-verification'
 import { normalizeNationalCode, toJalaliBirthDate } from '@atlas/kyc/utils'
+import { getEnrollmentSettings, isRegistrationClosed, enrollmentClosedMessage, enrollmentClosedResponse } from '@/lib/settings/enrollment-deadline'
 
 /**
  * POST /api/auth/personnel/register
@@ -26,6 +27,12 @@ import { normalizeNationalCode, toJalaliBirthDate } from '@atlas/kyc/utils'
  * (IDENTITY_VERIFICATION.md §۷.۳). فرد «غیبت»: ثبت‌نام کامل می‌شود ولی ورود خودکار نه.
  */
 export async function POST(req: NextRequest) {
+  // گیت مهلت ثبت‌نام — مرحله‌ی نهایی (سرور مرجع اصلی)
+  const enrollmentSettings = await getEnrollmentSettings()
+  if (isRegistrationClosed(enrollmentSettings)) {
+    return enrollmentClosedResponse(enrollmentClosedMessage(enrollmentSettings))
+  }
+
   const body = await req.json().catch(() => null)
   const parsed = personnelRegisterSchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)

@@ -3,6 +3,8 @@ import { db } from '@/lib/db'
 import { updatePromotionSchema } from '@/lib/validations/promotion'
 import { jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
 import { PromotionType, PromotionChannel } from '@/lib/db'
+import { FINANCE_ADMIN_ROLES } from '@/lib/authz/roles'
+import type { AtlasRole } from '@atlas/auth'
 
 function serialize(item: any) {
   return { ...item, budget: toDecimalString(item.budget), spentAmount: toDecimalString(item.spentAmount) }
@@ -11,6 +13,7 @@ function serialize(item: any) {
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FINANCE_ADMIN_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const { id } = await params
   const item = await db.promotion.findUnique({ where: { id }, include: { _count: { select: { expenses: true } }, expenses: { orderBy: { expenseDate: 'desc' }, take: 5 } } })
   if (!item) return jsonError('تبلیغ یافت نشد', 404)
@@ -20,6 +23,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FINANCE_ADMIN_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const { id } = await params
   const parsed = updatePromotionSchema.safeParse(await req.json())
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
@@ -46,6 +50,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FINANCE_ADMIN_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const { id } = await params
   await db.promotion.delete({ where: { id } })
   return NextResponse.json({ success: true })
