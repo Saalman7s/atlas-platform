@@ -21,8 +21,12 @@ async function readSetting(key: string): Promise<string> {
   return row?.value ?? defaultFor(key)
 }
 
-export async function getIdentityModeRegistration(): Promise<IdentityMode> {
-  return toMode(await readSetting('identity_mode_registration'))
+/**
+ * احراز هویت در ثبت‌نام همیشه `enforce` است (registration-v2، PACK.md تصمیم ۵، ۱۴۰۵/۰۸/۰۹) —
+ * کلید `identity_mode_registration` دیگر برای مسیر ثبت‌نام خوانده نمی‌شود.
+ */
+export async function getIdentityModeRegistration(): Promise<'enforce'> {
+  return 'enforce'
 }
 
 export async function getIdentityModeSharePurchase(): Promise<IdentityMode> {
