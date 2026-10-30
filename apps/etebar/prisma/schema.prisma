@@ -92,6 +92,13 @@ enum IdentityReviewStatus {
   RESOLVED
 }
 
+enum RegistrationApprovalStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum PersonnelStatus {
   ACTIVE
   INACTIVE
@@ -373,6 +380,13 @@ model Personnel {
   registryFirstName            String?
   registryLastName             String?
   registryFatherName           String?
+  // تأیید ثبت‌نام خارج از فهرست پرسنل — registration-v2 PACK.md «قرارداد مشترک کارت‌ها»
+  registrationApprovalStatus    RegistrationApprovalStatus @default(NONE)
+  registrationRequestedAt       DateTime?
+  registrationReviewedAt        DateTime?
+  registrationReviewedById      String?
+  registrationReviewNote        String?
+  selfRegisteredOffRoster       Boolean                    @default(false)
   // دفتر سهامداران (SHAREHOLDER_REGISTER.md §۳.۳) — birthPlace برای سابقه می‌ماند، فرم عضویت idIssuePlace را می‌خواهد
   idIssuePlace   String?         // «محل صدور»
   workPlace      String?         // «محل خدمت»
@@ -402,6 +416,7 @@ model Personnel {
   @@index([lastName, firstName])
   @@index([rosterStatus])
   @@index([attendanceStatus])
+  @@index([registrationApprovalStatus])
 }
 
 model RosterImport {
