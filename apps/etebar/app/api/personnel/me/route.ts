@@ -54,6 +54,8 @@ export async function GET() {
       nationalCardImageUrl: personnel.nationalCardImageUrl,
       profileComplete: isProfileComplete(personnel),
       missingFields: getMissingProfileFields(personnel),
+      // my-shares-v2 §۱.۶: کد ملی احرازشده فقط با مدیر عوض می‌شود
+      nationalCodeLocked: isIdentityCurrent(personnel),
       identityStatus: getIdentityStatus(personnel),
       identityVerifiedAt: personnel.identityVerifiedAt,
       mobileVerifiedAt: personnel.mobileVerifiedAt,
@@ -160,7 +162,8 @@ export async function PATCH(req: NextRequest) {
 
   const updated = await db.personnel.update({
     where: { id: personnel.id },
-    data: parsed.data,
+    // ویرایش صریح هر فیلدی، تأیید پروفایل را می‌پراند (my-shares-v2 §۱.۲-ب) — حتی با مقدار یکسان
+    data: { ...parsed.data, profileConfirmedAt: null },
   })
 
   return NextResponse.json({

@@ -85,6 +85,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const updated = await db.personnel.update({
     where: { id },
     data: {
+      // ویرایش صریح مدیر، تأیید پروفایل عضو را می‌پراند (my-shares-v2 §۱.۲-ب)
+      profileConfirmedAt: null,
       personnelCode: data.personnelCode || null,
       nationalCode: data.nationalCode || null,
       firstName: data.firstName,
@@ -150,7 +152,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     // ساخته نشد (انحراف فاز ۴)؛ طبق همان یادداشت از همین PATCH عمومی پوشش داده می‌شود
     'identityReviewStatus', 'identityReviewNote']
 
-  const updateData: Record<string, unknown> = {}
+  // ویرایش صریح مدیر، تأیید پروفایل عضو را می‌پراند (my-shares-v2 §۱.۲-ب)
+  const updateData: Record<string, unknown> = { profileConfirmedAt: null }
   for (const key of allowed) {
     if (key in body) {
       if ((key === 'birthDate' || key === 'employmentDate') && body[key]) {
