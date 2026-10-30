@@ -98,6 +98,11 @@
 - `app/dashboard/organizations/page.tsx` — لیست سازمان‌ها
 - `app/dashboard/organization/settings/page.tsx` — تنظیمات سازمان
 
+### ✅ سهام من v2 (my-shares-v2)
+- دروازهٔ پرداخت: `getShareEligibility` (`lib/personnel/share-eligibility.ts`) با دلیل `PROFILE_NOT_CONFIRMED`؛ احراز کامل زحل برای خرید همیشه الزامی است.
+- `POST /api/shares/confirm-profile` — تأیید پروفایل توسط خود عضو (داخل `BuySharesDialog`، پیش از درگاه)؛ ستون‌های `Personnel.profileConfirmedAt` / `profileConfirmedHash`.
+- `computeProfileHash` در `lib/personnel/profile-confirmation.ts` — اثر انگشت پروفایل؛ هر تغییر فیلد تأیید را باطل می‌کند.
+
 ### ✅ گزارشات (Reports)
 - `app/dashboard/reports/financial/page.tsx` — گزارش مالی
 - `app/dashboard/reports/profit-loss/page.tsx` — سود و زیان
