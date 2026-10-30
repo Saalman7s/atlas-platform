@@ -4,7 +4,6 @@ import { db } from '@/lib/db'
 import { jsonError } from '@/lib/api-helpers'
 import { personnelRegisterSchema } from '@/lib/validations/personnel-auth'
 import { verifyOTP } from '@/lib/otp'
-import { getIdentityModeRegistration } from '@/lib/identity/settings'
 import { isIdentityCurrent, isMobileCurrent } from '@/lib/identity/status'
 import { wasRecentlyVerified } from '@/lib/identity/verify-personnel'
 import { jalaliBirthDateToGregorian } from '@/lib/identity/jalali-birth-date'
@@ -51,31 +50,30 @@ export async function POST(req: NextRequest) {
   const existingUser = await db.user.findFirst({ where: { phone: mobile } })
   if (existingUser) return jsonError('این شماره موبایل قبلاً در سامانه ثبت شده است', 409)
 
-  const mode = await getIdentityModeRegistration()
+  // احراز هویت در ثبت‌نام همیشه enforce است (PACK.md تصمیم ۵) — شرط‌های قبلی (که وابسته به
+  // getIdentityModeRegistration بودند) به چک بی‌قیدوشرط تبدیل شدند.
   const jalaliBirthDate = toJalaliBirthDate(birthDate)
   let identityVerified = false
   let registry: RegistryNames | null = null
 
-  if (mode !== 'off') {
-    const alreadyCurrent = isIdentityCurrent({ ...personnel, nationalCode, birthDate }) && isMobileCurrent({ ...personnel, nationalCode, mobile })
-    if (alreadyCurrent) {
-      identityVerified = true
-    } else {
-      const recent = await wasRecentlyVerified({
-        personnelId: personnel.id,
-        nationalCode,
-        mobile,
-        jalaliBirthDate,
-        context: 'REGISTER',
-        checks: ['MOBILE_OWNERSHIP', 'NATIONAL_IDENTITY'],
-      })
-      identityVerified = recent.verified
-      registry = recent.verified ? registryFromCheck(recent) : null
-    }
+  const alreadyCurrent = isIdentityCurrent({ ...personnel, nationalCode, birthDate }) && isMobileCurrent({ ...personnel, nationalCode, mobile })
+  if (alreadyCurrent) {
+    identityVerified = true
+  } else {
+    const recent = await wasRecentlyVerified({
+      personnelId: personnel.id,
+      nationalCode,
+      mobile,
+      jalaliBirthDate,
+      context: 'REGISTER',
+      checks: ['MOBILE_OWNERSHIP', 'NATIONAL_IDENTITY'],
+    })
+    identityVerified = recent.verified
+    registry = recent.verified ? registryFromCheck(recent) : null
+  }
 
-    if (mode === 'enforce' && !identityVerified) {
-      return jsonError('احراز هویت منقضی شده، از ابتدا شروع کنید', 400)
-    }
+  if (!identityVerified) {
+    return jsonError('احراز هویت منقضی شده، از ابتدا شروع کنید', 400)
   }
 
   const hashedPassword = await bcrypt.hash(password, 12)
