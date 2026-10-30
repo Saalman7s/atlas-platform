@@ -1,4 +1,4 @@
-// Per-persona flow: register (verify+KYC → OTP → register) → OTP sign-in → profile → shares/me → purchase
+// Per-persona flow: register (verify+KYC → OTP → register) → password sign-in → profile → shares/me → purchase
 import { writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { Client, check, latestOtp, sql } from './lib.mjs'
 import { P } from './setup.mjs'
@@ -14,8 +14,7 @@ export async function register(key, sc) {
   const p = P[key]
   const c = new Client(key)
   const v = await c.req('POST', '/api/auth/personnel/verify', {
-    mode: 'CODE', personnelCode: p.code, nationalCode: p.nc, firstName: p.first, lastName: p.last,
-    mobile: p.mobile, birthDate: p.bd, consent: true,
+    nationalCode: p.nc, birthDate: p.bd, mobile: p.mobile, consent: true,
   })
   if (!check(sc, `${key}: مرحله‌ی ۱ ثبت‌نام + احراز (mock)`, v.status === 200, `HTTP ${v.status} ${v.json?.error ?? ''}`)) return { c, v }
   const otp = await c.req('POST', '/api/auth/personnel/send-otp', { personnelId: v.json.personnelId, mobile: p.mobile, nationalCode: p.nc, birthDate: p.bd })
@@ -33,9 +32,9 @@ export async function register(key, sc) {
 export async function signIn(key, sc) {
   const p = P[key]
   const c = new Client(key)
-  const s = await c.req('POST', '/api/auth/login-otp/send', { phone: p.mobile })
-  const u = await c.signIn('otp', { phone: p.mobile, code: latestOtp(p.mobile) })
-  check(sc, `${key}: ورود با OTP`, s.status === 200 && u?.role === 'PERSONNEL', `send HTTP ${s.status}, role ${u?.role}`)
+  // ورود رمز-اول (registration-v2 PACK.md تصمیم ۶) — رمز همان 'Test-123456' که register() تنظیم کرد
+  const u = await c.signIn('password', { identifier: p.mobile, password: 'Test-123456' })
+  check(sc, `${key}: ورود با رمز`, u?.role === 'PERSONNEL', `role ${u?.role}`)
   return c
 }
 

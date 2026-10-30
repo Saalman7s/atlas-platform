@@ -1,5 +1,6 @@
 // Scenarios 1–4 (mock KYC) up to the Zibal gateway URL; payments finished separately in the browser.
-import { check, results, sql } from './lib.mjs'
+// Scenarios OR-1–OR-3: off-roster registration + admin approval flow.
+import { Client, check, nationalCode, latestOtp, results, sql } from './lib.mjs'
 import { P } from './setup.mjs'
 import { register, signIn, completeProfile, sharesMe, purchase, state, save } from './flow.mjs'
 
@@ -8,7 +9,7 @@ const fmt = (r) => JSON.stringify(r)
 // ── KYC negative (mock 0010000011 = شاهکار NOT_MATCHED) ─────────────
 if (!process.env.SKIP_REG) {
   const { v } = await register('K', 'K')
-  check('K', 'K: شاهکار ناموفق ⇒ ثبت‌نام رد (enforce)', v.status !== 200, `HTTP ${v.status} ${v.json?.error}`)
+  check('K', 'K: شاهکار ناموفق ⇒ ثبت‌نام رد (همیشه enforce)', v.status !== 200, `HTTP ${v.status} ${v.json?.error}`)
   const checks = sql(`select count(*) from "IdentityCheck" ic join "Personnel" p on p.id=ic."personnelId" where p."nationalCode"='${P.K.nc}'`)
   check('K', 'K: IdentityCheck ثبت شد', Number(checks) > 0, `ردیف‌ها: ${checks}`)
 }
@@ -52,4 +53,78 @@ for (const [key, sc] of [['A', '1'], ['B', '2'], ['C', '3'], ['D', '4']]) {
   }
 }
 save()
+
+// ── سناریوهای خارج از فهرست (OR-1 تا OR-3) ──────────────────────────────
+// پرسونای OR: کد ملی خارج از فهرست پرسنل، داده‌ی ساختگی
+const OR = { nc: nationalCode('990000006'), mobile: '09990000006', bd: '1375/06/15' }
+
+// OR-1: تنظیم خاموش (پیش‌فرض setup) ⇒ verify باید 404 + NOT_IN_ROSTER برگرداند
+{
+  const c = new Client('OR-1')
+  const v = await c.req('POST', '/api/auth/personnel/verify', {
+    nationalCode: OR.nc, birthDate: OR.bd, mobile: OR.mobile, consent: true,
+  })
+  check('OR-1', 'خارج از فهرست + تنظیم خاموش ⇒ 404 NOT_IN_ROSTER', v.status === 404 && v.json?.error === 'NOT_IN_ROSTER', `HTTP ${v.status} error=${v.json?.error}`)
+}
+
+// OR-2: تنظیم روشن + ADMIN ⇒ ثبت‌نام کامل، وضعیت PENDING، identify ⇒ 423
+const admin2 = new Client('admin-or')
+await admin2.signIn('password', { identifier: 'saeed@aatilis.ir', password: '123456' })
+const putOn = await admin2.req('PUT', '/api/settings', {
+  settings: [
+    { key: 'registration.allowOffRoster', value: 'true' },
+    { key: 'registration.offRosterApproval', value: 'ADMIN' },
+  ],
+})
+check('OR-2', 'روشن کردن ثبت‌نام خارج از فهرست با ADMIN', putOn.status === 200, `HTTP ${putOn.status}`)
+
+let orPersonnelId = null
+{
+  const c = new Client('OR-2-reg')
+  const v = await c.req('POST', '/api/auth/personnel/verify', {
+    nationalCode: OR.nc, birthDate: OR.bd, mobile: OR.mobile, consent: true,
+  })
+  check('OR-2', 'خارج از فهرست + تنظیم روشن ⇒ verify 200', v.status === 200, `HTTP ${v.status} error=${v.json?.error ?? ''}`)
+  orPersonnelId = v.json?.personnelId
+  if (orPersonnelId) {
+    const otp = await c.req('POST', '/api/auth/personnel/send-otp', {
+      personnelId: orPersonnelId, mobile: OR.mobile, nationalCode: OR.nc, birthDate: OR.bd,
+    })
+    check('OR-2', 'send-otp برای خارج از فهرست', otp.status === 200, `HTTP ${otp.status}`)
+    const code = latestOtp(OR.mobile)
+    const r = await c.req('POST', '/api/auth/personnel/register', {
+      personnelId: orPersonnelId, mobile: OR.mobile, otpCode: code, password: 'Test-123456',
+      nationalCode: OR.nc, birthDate: OR.bd,
+    })
+    check('OR-2', 'ثبت‌نام خارج از فهرست کامل شد (201)', r.status === 201, `HTTP ${r.status} error=${r.json?.error ?? ''}`)
+  }
+  const status = sql(`select "registrationApprovalStatus" from "Personnel" where "nationalCode"='${OR.nc}'`)
+  check('OR-2', 'registrationApprovalStatus = PENDING', status === 'PENDING', `status: ${status}`)
+
+  // identify باید 423 برگرداند (گیت ورود)
+  const id = await c.req('POST', '/api/auth/identify', { phone: OR.mobile })
+  check('OR-2', 'identify برای PENDING ⇒ 423', id.status === 423, `HTTP ${id.status} reason=${id.json?.reason ?? id.json?.error ?? ''}`)
+}
+
+// OR-3: تأیید مدیر ⇒ identify ⇒ 200 ⇒ ورود با رمز موفق
+if (orPersonnelId) {
+  const patchRes = await admin2.req('PATCH', `/api/personnel/registration-approvals/${orPersonnelId}`, {
+    action: 'APPROVE',
+  })
+  check('OR-3', 'تأیید مدیر ⇒ 200', patchRes.status === 200, `HTTP ${patchRes.status} error=${patchRes.json?.error ?? ''}`)
+
+  const idAfter = await new Client('OR-3-id').req('POST', '/api/auth/identify', { phone: OR.mobile })
+  check('OR-3', 'identify پس از تأیید ⇒ 200 + exists=true', idAfter.status === 200 && idAfter.json?.exists === true, `HTTP ${idAfter.status} exists=${idAfter.json?.exists}`)
+
+  const cSignIn = new Client('OR-3-signin')
+  const u = await cSignIn.signIn('password', { identifier: OR.mobile, password: 'Test-123456' })
+  check('OR-3', 'ورود با رمز پس از تأیید ⇒ role=PERSONNEL', u?.role === 'PERSONNEL', `role: ${u?.role}`)
+}
+
+// بازگرداندن تنظیم خارج از فهرست به پیش‌فرض
+const putOff = await admin2.req('PUT', '/api/settings', {
+  settings: [{ key: 'registration.allowOffRoster', value: 'false' }],
+})
+check('OR-3', 'بازگرداندن registration.allowOffRoster به false', putOff.status === 200, `HTTP ${putOff.status}`)
+
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} ✅`)
