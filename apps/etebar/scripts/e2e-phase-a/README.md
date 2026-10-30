@@ -5,11 +5,12 @@
 
 پیش‌نیاز: دیتابیس dev تازه (`migrate deploy` + `db:seed`)، `pnpm turbo run build --filter='@atlas/etebar^...'`،
 سرور روی `BASE` (پیش‌فرض `http://localhost:4100`)، کانتینر `atlas-postgres-dev` (OTP از جدول `OTP` خوانده می‌شود و چاپ نمی‌شود).
+**registration-v2:** ورود با **رمز عبور** (نه OTP). کلیدهای تنظیمات تازه: `registration.allowOffRoster` (پیش‌فرض `false`) و `registration.offRosterApproval` (پیش‌فرض `ADMIN`).
 
 | ترتیب | فایل | کار |
 |---|---|---|
-| ۱ | `setup.mjs` | تنظیم `identity_mode_*=enforce`، ۵ پرسنل، ورود سهام با دو برابرسازی |
-| ۲ | `run14.mjs` | سناریو ۱–۴ تا لینک درگاه (`SKIP_REG=1` برای تکرار بی ثبت‌نام) |
+| ۱ | `setup.mjs` | تنظیم `identity_mode_share_purchase=enforce` + کلیدهای `registration.*`، ۵ پرسنل، ورود سهام با دو برابرسازی |
+| ۲ | `run14.mjs` | سناریو ۱–۴ تا لینک درگاه + سناریوهای OR-1–OR-3 (خارج از فهرست + تأیید مدیر) (`SKIP_REG=1` برای تکرار بی ثبت‌نام) |
 | ۳ | `pay.mjs <trackId> success\|fail` | sandbox زیبال از راه HTTP (مرورگر Playwright ی ماشین مشترک است) |
 | ۴ | `retryB.mjs` ← `pay.mjs` | خرید دوباره پس از ناموفق |
 | ۵ | `approve.mjs` | تأیید مدیر، موجودی نهایی، گزارش شمارش |
