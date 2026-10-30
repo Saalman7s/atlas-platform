@@ -123,8 +123,16 @@ export async function POST(req: NextRequest) {
     throw err
   }
 
-  // فرد «غیبت»: ثبت‌نام و احراز هویت کامل می‌شود ولی ورود خودکار نه (§۷.۳)
-  const signInBlocked = personnel.attendanceStatus === 'ABSENT' ? ('ABSENT' as const) : null
+  // فرد «غیبت» یا ثبت‌نام خارج از فهرست در انتظار تأیید مدیر: ثبت‌نام و احراز هویت کامل می‌شود
+  // (User ساخته می‌شود) ولی ورود خودکار نه (§۷.۳؛ PACK.md پاسخ سعید به سؤال ۱ — «ثبت‌نام ثبت
+  // می‌شود ولی فعال نیست»، نه «ثبت‌نام نمی‌شود»). تأیید ثبت‌نام اولویت دارد؛ هر دو هم‌زمان ممکن
+  // است (کسی که هم غایب لیست است و هم هنوز تأیید نشده) و پاسخ باید دلیل واقعی‌تر را نشان دهد.
+  const signInBlocked =
+    personnel.registrationApprovalStatus === 'PENDING'
+      ? ('PENDING_APPROVAL' as const)
+      : personnel.attendanceStatus === 'ABSENT'
+        ? ('ABSENT' as const)
+        : null
 
   return NextResponse.json({
     success: true,
