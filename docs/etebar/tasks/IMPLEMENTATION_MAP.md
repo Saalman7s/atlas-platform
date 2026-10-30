@@ -112,6 +112,9 @@
 
 ---
 
+### ✅ لندینگ و جایگاه پویای نشست (landing-session)
+- `app/(landing)/components/session/**` — هدر/هیرو (جزیره‌های کلاینتی، CSS اسلات‌ها) · `app/api/session/landing/route.ts` — پاکت `no-store` (دوباره نسازید)
+
 ### ✅ ثبت‌نام و ورود v2 (registration-v2، ۱۴۰۵/۰۸/۰۹)
 - ثبت‌نام فرم واحد: `app/(auth)/register/personnel/{step-1,step-2,step-3,success}` · `app/api/auth/personnel/{verify,send-otp,register}` (مسیرهای بازنشسته و `login-otp` و `api/auth/register` حذف شده‌اند — دوباره نسازید)
 - تنظیمات ثبت‌نام خارج از فهرست: `lib/settings/off-roster-registration.ts` · تب «ثبت‌نام» در `app/dashboard/settings/_components/` · کلیدهای `registration.*` در `lib/constants/settings.ts`
