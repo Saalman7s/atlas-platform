@@ -48,7 +48,9 @@ const EntryCallout = ({
       </style>
 
       <Card className={`h-full ${className}`}>
-        <CardContent className="p-10 bg-[length:70%] rtl:[background-position:-10%_25%] [background-position:175%_25%] bg-no-repeat entry-callout-bg">
+        <CardContent className="relative isolate overflow-hidden p-10 bg-[length:70%] rtl:[background-position:-10%_25%] [background-position:175%_25%] bg-no-repeat entry-callout-bg">
+          {/* محو کردن تصویر پس‌زمینه: لایه‌ی گرادیان هم‌رنگ کارت تا متن در هر دو تم خوانا بماند */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-l from-card/95 via-card/85 to-card/70" />
           <div className="flex flex-col justify-center gap-4 max-w-[80%]">
             <h2 className="text-xl font-semibold text-mono leading-relaxed">
               خوش آمدید به  <br />
