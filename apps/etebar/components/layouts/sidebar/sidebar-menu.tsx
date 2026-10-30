@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { sidebarMenu, MenuItem } from '@/config/menu'
 import { useCurrentUser } from '@/hooks/use-current-user'
+import { useCreditModuleEnabled } from '@/components/providers/credit-module-provider'
+import { isCreditLockedFor } from '@/lib/credit-module/rules'
 import { cn } from '@/lib/utils'
 import {
   AccordionMenu,
@@ -22,6 +24,7 @@ import { KeenIcon } from '@atlas/ui'
 export function SidebarMenu() {
   const pathname = usePathname()
   const { user } = useCurrentUser()
+  const creditModuleEnabled = useCreditModuleEnabled()
 
   const matchPath = useCallback(
     (path: string): boolean =>
@@ -51,6 +54,7 @@ export function SidebarMenu() {
   const buildMenu = (items: MenuItem[]): JSX.Element[] => {
     return filterByRole(items).map((item, index) => {
       if (item.heading) return buildHeading(item, index)
+      if (item.creditModule && isCreditLockedFor(user?.role ?? '', creditModuleEnabled)) return buildItemDisabled(item, index)
       if (item.disabled) return buildItemDisabled(item, index)
       return buildItem(item, index)
     })

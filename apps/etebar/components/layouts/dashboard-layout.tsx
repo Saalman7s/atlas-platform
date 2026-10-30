@@ -7,8 +7,9 @@ import { useBodyClass } from '@/hooks/use-body-class'
 import { Sidebar } from './sidebar/sidebar'
 import { Header } from './header/header'
 import { Footer } from './footer/footer'
+import { CreditModuleProvider } from '@/components/providers/credit-module-provider'
 
-export function DashboardLayout({ children }: { children: ReactNode }) {
+export function DashboardLayout({ children, creditModuleEnabled = true }: { children: ReactNode; creditModuleEnabled?: boolean }) {
   const isMobile = useIsMobile()
   const { isCollapsed } = useSidebar()
 
@@ -26,7 +27,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <>
+    <CreditModuleProvider enabled={creditModuleEnabled}>
       {!isMobile && <Sidebar />}
       <div className="wrapper flex grow flex-col">
         <Header />
@@ -35,6 +36,6 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
         </main>
         <Footer />
       </div>
-    </>
+    </CreditModuleProvider>
   )
 }
