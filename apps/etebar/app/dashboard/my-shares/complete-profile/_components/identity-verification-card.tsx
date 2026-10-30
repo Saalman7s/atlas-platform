@@ -7,6 +7,8 @@ import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { Checkbox } from '@atlas/ui'
+import { Input } from '@atlas/ui'
+import { Label } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { toJalaliDateTime } from '@atlas/persian-date'
 import { toJalaliBirthDate } from '@atlas/kyc/utils'
@@ -19,16 +21,19 @@ interface Props {
   identityStatus: IdentityStatus
   identityVerifiedAt: string | null
   nationalCode: string | null
+  /** true = کد ملی احرازشده و فقط مدیر می‌تواند عوضش کند */
+  nationalCodeLocked?: boolean
   /** تاریخ تولد ISO — از فرم پروفایل (ممکن است هنوز ذخیره نشده باشد) */
   birthDate: string
   mobile: string | null
   onVerified: () => void
 }
 
-export function IdentityVerificationCard({ identityStatus, identityVerifiedAt, nationalCode, birthDate, mobile, onVerified }: Props) {
+export function IdentityVerificationCard({ identityStatus, identityVerifiedAt, nationalCode: initialNationalCode, nationalCodeLocked = true, birthDate, mobile, onVerified }: Props) {
   const { t } = useTranslation()
   const org = useTenantName()
   const [consent, setConsent] = useState(false)
+  const [nationalCode, setNationalCode] = useState(initialNationalCode ?? '')
 
   const verify = useMutation({
     mutationFn: async () => {
@@ -36,7 +41,7 @@ export function IdentityVerificationCard({ identityStatus, identityVerifiedAt, n
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          nationalCode,
+          nationalCode: nationalCode.trim(),
           birthDate: toJalaliBirthDate(new Date(birthDate)),
           mobile,
           consent,
@@ -53,7 +58,7 @@ export function IdentityVerificationCard({ identityStatus, identityVerifiedAt, n
     onError: (e: Error) => toast.error(e.message),
   })
 
-  const canVerify = !!nationalCode && !!birthDate && !!mobile && consent
+  const canVerify = /^\d{10}$/.test(nationalCode.trim()) && !!birthDate && !!mobile && consent
 
   return (
     <Card data-testid="identity-verification-card">
@@ -76,6 +81,21 @@ export function IdentityVerificationCard({ identityStatus, identityVerifiedAt, n
         )}
         {identityStatus === 'UNVERIFIED' && (
           <>
+            <div className="space-y-1.5">
+              <Label>{t('shares.confirm.nationalCode')}</Label>
+              <Input
+                value={nationalCode}
+                dir="ltr"
+                inputMode="numeric"
+                maxLength={10}
+                disabled={nationalCodeLocked}
+                onChange={(e) => setNationalCode(e.target.value.replace(/\D/g, ''))}
+                data-testid="identity-national-code"
+              />
+              <p className="text-xs text-muted-foreground">
+                {nationalCodeLocked ? t('shares.nationalCodeLockedHint') : t('shares.nationalCodeEditHint')}
+              </p>
+            </div>
             <label className="flex items-start gap-2 text-sm cursor-pointer">
               <Checkbox checked={consent} onCheckedChange={(v) => setConsent(v === true)} className="mt-0.5" data-testid="identity-verify-consent" />
               <span>{t('identity.consent.label')}</span>

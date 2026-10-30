@@ -26,6 +26,7 @@ interface ShareData {
   // قاعدهٔ خرید بعدی — BLOCKED/EXACT/RANGE — SHAREHOLDER_REGISTER.md §۴
   purchaseRule: PurchaseQuantityRule
   profileComplete: boolean
+  profileConfirmed?: boolean
   missingProfileFields: string[]
   shareEligibility: { ok: true } | { ok: false; reason: ShareEligibilityReason; message: string }
   identityProblems: IdentityProblem[]

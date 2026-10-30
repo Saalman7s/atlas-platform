@@ -26,13 +26,14 @@ interface ShareData {
   /** قاعدهٔ خرید بعدی — BLOCKED/EXACT/RANGE — SHAREHOLDER_REGISTER.md §۴ */
   purchaseRule: PurchaseQuantityRule
   profileComplete: boolean
+  profileConfirmed?: boolean
   missingProfileFields: string[]
   shareEligibility?: { ok: true } | { ok: false; reason: ShareEligibilityReason; message: string }
   latestOpenPurchase?: { status: 'AWAITING_APPROVAL' | 'REJECTED' | 'REFUNDED'; rejectReason: string | null; refundReference: string | null } | null
 }
 
 /** فقط دلایلی که لینک تکمیل پروفایل معنا دارد (جدول §۷.۵) */
-const LINKABLE_REASONS: ShareEligibilityReason[] = ['PROFILE_INCOMPLETE', 'IDENTITY_UNVERIFIED']
+const LINKABLE_REASONS: ShareEligibilityReason[] = ['PROFILE_INCOMPLETE', 'IDENTITY_UNVERIFIED', 'IDENTITY_NEEDS_REVIEW']
 
 interface SharePlanCardProps {
   share: ShareData | undefined
@@ -64,6 +65,8 @@ export function SharePlanCard({ share, readOnly, purchaseClosed, enrollmentMessa
   const pendingPurchase = openPurchase && openPurchase.status !== 'REFUNDED' ? openPurchase : null
   const canBuy = rule.kind !== 'BLOCKED' && !blockedReason && !pendingPurchase
 
+  const needsCompletion = !!blockedReason && LINKABLE_REASONS.includes(blockedReason.reason) && !pendingPurchase
+
   const pills = [
     { total: t('shares.units.shareCount', { count: quantity.toLocaleString('fa-IR') }), description: t('shares.planCard.currentQuantityLabel') },
     { total: t('shares.units.rial', { amount: formatNumber(Number(share?.totalValue ?? 0)) }), description: t('shares.planCard.approxValueLabel') },
@@ -91,14 +94,20 @@ export function SharePlanCard({ share, readOnly, purchaseClosed, enrollmentMessa
               </div>
               {!readOnly && !purchaseClosed && (
                 <div className="flex gap-2.5">
-                  <Button
-                    variant="primary"
-                    disabled={!canBuy}
-                    onClick={() => setShowBuy(true)}
-                    data-testid="buy-shares-button"
-                  >
-                    {t('shares.planCard.buyButton')}
-                  </Button>
+                  {needsCompletion ? (
+                    <Button variant="primary" asChild data-testid="complete-profile-button">
+                      <Link href="/dashboard/my-shares/complete-profile">{t('shares.planCard.completeButton')}</Link>
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      disabled={!canBuy}
+                      onClick={() => setShowBuy(true)}
+                      data-testid="buy-shares-button"
+                    >
+                      {t('shares.planCard.buyButton')}
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
@@ -130,10 +139,7 @@ export function SharePlanCard({ share, readOnly, purchaseClosed, enrollmentMessa
               <Alert variant="warning">
                 <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
                 <AlertDescription>
-                  {t('shares.planCard.profileIncompleteMessage', { fields: share.missingProfileFields.join('، ') })}{' '}
-                  <Link href="/dashboard/my-shares/complete-profile" className="font-medium underline">
-                    {t('identity.shareGate.completeProfileLink')}
-                  </Link>
+                  {t('shares.planCard.profileIncompleteMessage', { fields: share.missingProfileFields.join('، ') })}
                 </AlertDescription>
               </Alert>
             )}
@@ -142,12 +148,7 @@ export function SharePlanCard({ share, readOnly, purchaseClosed, enrollmentMessa
               <Alert variant="warning" data-testid="share-eligibility-alert" data-reason={blockedReason.reason}>
                 <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
                 <AlertDescription>
-                  {blockedReason.message}{' '}
-                  {LINKABLE_REASONS.includes(blockedReason.reason) && (
-                    <Link href="/dashboard/my-shares/complete-profile" className="font-medium underline">
-                      {t('identity.shareGate.completeProfileLink')}
-                    </Link>
-                  )}
+                  {blockedReason.message}
                 </AlertDescription>
               </Alert>
             )}
