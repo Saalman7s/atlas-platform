@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 import { buildTextFieldsOr, mergeSearchOr } from '@/lib/search/prisma-search'
 import { FULL_ACCESS_ROLES, SUPPLIER_LIST_ROLES } from '@/lib/authz/roles'
 import type { AtlasRole } from '@atlas/auth'
@@ -24,6 +25,7 @@ const supplierSchema = z.object({
 export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
   // طبق config/menu.ts «فروشگاه‌ها» برای مدیریت + خودِ SUPPLIER است — پرسنل نباید فهرست فروشگاه‌ها را ببیند
   if (!SUPPLIER_LIST_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
 
@@ -67,6 +69,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
   // ساخت فروشگاه جدید فقط مدیریتی است — حتی خودِ SUPPLIER هم نمی‌تواند فروشگاه دیگری بسازد
   if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
 

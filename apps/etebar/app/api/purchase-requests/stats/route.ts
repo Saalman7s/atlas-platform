@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireSession } from '@/lib/api-helpers'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
 import type { AtlasRole } from '@atlas/auth'
 
@@ -12,6 +13,7 @@ import type { AtlasRole } from '@atlas/auth'
 export async function GET() {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
   const organizationId = getOrgFilter(user)
 
   let scopeWhere: Record<string, unknown> = organizationId ? { organizationId } : {}
