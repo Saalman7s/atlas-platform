@@ -106,11 +106,15 @@
 ### ✅ سیستم (System)
 - `app/dashboard/users/page.tsx` — کاربران سیستم
 - `app/dashboard/logs/page.tsx` — لاگ فعالیت‌ها
-- `app/dashboard/settings/page.tsx` — تنظیمات سیستم (گروه‌ها: عمومی، اعتبارات، احراز هویت، سهام، مهلت ثبت‌نام/خرید ETB-M5)
+- `app/dashboard/settings/page.tsx` — تنظیمات سیستم (گروه‌ها: عمومی، اعتبارات، احراز هویت، سهام، مهلت ثبت‌نام/خرید ETB-M5، **سامانه اعتبار** ETB-M7)
 - `app/dashboard/profile/page.tsx` — پروفایل کاربر
 - `app/dashboard/notifications/page.tsx` — اعلان‌ها
 
 ---
+
+### ✅ کلید سامانه اعتبار (credit-module-toggle) — [`features/CREDIT_MODULE.md`](../features/CREDIT_MODULE.md)
+- `lib/credit-module/**` (`rules.ts` قاعدهٔ نقش و ماشین حالت دکمهٔ هیرو، `index.ts` گارد سروری، `content.ts` متن «به‌زودی») · تب «سامانه اعتبار»: `app/dashboard/settings/_components/credit-module-form.tsx`
+- `layout.tsx` ی قفل در `app/dashboard/{credits,purchase-requests,introductions,introduction-requests,installments,settlements,suppliers,contracts,promotions}/` — دوباره نسازید
 
 ### ✅ لندینگ و جایگاه پویای نشست (landing-session)
 - `app/(landing)/components/session/**` — هدر/هیرو (جزیره‌های کلاینتی، CSS اسلات‌ها) · `app/api/session/landing/route.ts` — پاکت `no-store` (دوباره نسازید)
