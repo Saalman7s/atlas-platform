@@ -54,3 +54,12 @@
 
 **منتظر سعید (افزون بر بالا):** تست مرورگری production (۰۷-verify هر بسته = ⏭)؛ ۲ شناسه‌ی قالب پیامک ثبت‌نام (`ETEBAR_SMS_REGISTRATION_{APPROVED,REJECTED}_TEMPLATE_ID`)؛ روشن کردن ماژول اعتبار فقط پس از ساخت صفحه‌های اعتبار عضو (`CREDIT_MODULE.md` §۷)؛ سه پیش‌فرض مدیر my-shares-v2 در `CHANGELOG.md`.
 **tech01:** کارش روی `etb-m9-phase-b` تمام شد — از `f2cff563` ادامه دهد، نه از `etb-m7`.
+
+---
+
+## deploy سوم — dashboard-polish (۱۴۰۵/۰۸/۰۸ شب)
+
+production = **`3fb03651`** (کارت‌های A–E، `docs/etebar/tasks/dashboard-polish/PACK.md`). بی migration. بکاپ `etebar_db-pre-polish-20261030T2010Z.dump`؛
+برگشت `atlas/etebar:rollback-14050808-c` (= `f2cff563`). دود: `/` `/login` 200، `/dashboard/my-shares` بی نشست 307؛ `/api/shares` با هر فیلتر تازه 200
+(کامل ۳ + ناقص ۳۴۱ = ۳۴۴). پیامک production روشن (`ETEBAR_SMS_DEV_MODE=false`؛ بین ۲۲:۰۰ و ۲۳:۳۰ برای تست سعید `true` بود).
+باز: دیالوگ خرید هنوز ریال (صفحه تومان)؛ نمودار ترازنامه منتظر ارقام تعاونی؛ «خانه» ی نوار پایین ⇒ `/`.
