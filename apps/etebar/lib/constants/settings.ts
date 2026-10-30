@@ -27,6 +27,8 @@ export const DEFAULT_SYSTEM_SETTINGS = [
   { key: 'enrollment.closeRegistration', value: 'false', label: 'بستن ثبت‌نام پس از مهلت', group: 'enrollment', type: 'boolean' },
   { key: 'enrollment.closePurchase', value: 'false', label: 'بستن خرید سهم پس از مهلت', group: 'enrollment', type: 'boolean' },
   { key: 'enrollment.closedMessage', value: 'مهلت ثبت‌نام/خرید سهام به پایان رسیده است.', label: 'پیام نمایش‌داده‌شده پس از مهلت', group: 'enrollment', type: 'text' },
+  // گروه سامانه اعتبار — کارت ۰۰ ی credit-module-toggle (پیش‌فرض خاموش؛ تعاونی گاز امروز اعتبار ندارد)
+  { key: 'creditModule.enabled', value: 'false', label: 'سامانه اعتبار فعال', group: 'creditModule', type: 'boolean' },
 ] as const
 
 export const SETTINGS_GROUPS: Record<string, string> = {
@@ -38,6 +40,7 @@ export const SETTINGS_GROUPS: Record<string, string> = {
   shares: 'سهام',
   registration: 'ثبت‌نام',
   enrollment: 'مهلت ثبت‌نام/خرید',
+  creditModule: 'سامانه اعتبار',
 }
 
 export const SETTINGS_SELECT_OPTIONS: Record<string, string[]> = {
