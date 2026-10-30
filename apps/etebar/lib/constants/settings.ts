@@ -19,6 +19,9 @@ export const DEFAULT_SYSTEM_SETTINGS = [
   { key: 'shares.issuanceFee', value: '500000', label: 'کارمزد صدور سهام (ریال)', group: 'shares', type: 'number' },
   { key: 'shares.minQuantity', value: '20', label: 'حداقل تعداد سهم هر عضو', group: 'shares', type: 'number' },
   { key: 'shares.maxQuantity', value: '20', label: 'سقف تعداد سهم هر عضو', group: 'shares', type: 'number' },
+  // گروه ثبت‌نام — کارت ۰۳ و ۰۶
+  { key: 'registration.allowOffRoster', value: 'false', label: 'ثبت‌نام افراد خارج از فهرست پرسنل', group: 'registration', type: 'boolean' },
+  { key: 'registration.offRosterApproval', value: 'ADMIN', label: 'نحوهٔ تأیید ثبت‌نام خارج از فهرست', group: 'registration', type: 'select' },
   // گروه مهلت ثبت‌نام/خرید — مقدار خالی = بی مهلت؛ تاریخ به فرمت Gregorian YYYY-MM-DD (خروجی JalaliDatePicker)
   { key: 'enrollment.deadlineDate', value: '', label: 'تاریخ پایان مهلت (شمسی)', group: 'enrollment', type: 'date' },
   { key: 'enrollment.closeRegistration', value: 'false', label: 'بستن ثبت‌نام پس از مهلت', group: 'enrollment', type: 'boolean' },
@@ -33,6 +36,7 @@ export const SETTINGS_GROUPS: Record<string, string> = {
   ui: 'ظاهر',
   identity: 'احراز هویت',
   shares: 'سهام',
+  registration: 'ثبت‌نام',
   enrollment: 'مهلت ثبت‌نام/خرید',
 }
 
@@ -41,4 +45,5 @@ export const SETTINGS_SELECT_OPTIONS: Record<string, string[]> = {
   'ui.dateFormat': ['jYYYY/jMM/jDD', 'jYYYY-jMM-jDD', 'jDD jMMMM jYYYY'],
   identity_mode_registration: ['off', 'shadow', 'enforce'],
   identity_mode_share_purchase: ['off', 'shadow', 'enforce'],
+  'registration.offRosterApproval': ['NONE', 'ADMIN'],
 }
