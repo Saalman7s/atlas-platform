@@ -115,8 +115,8 @@ PORT=4100 ETEBAR_KYC_PROVIDER=mock pnpm dev:etebar
 | [۰۶](./06-off-roster-registration.md) | ۴ | `apps/etebar/lib/settings/off-roster-registration.{ts,spec.ts}` · `apps/etebar/lib/personnel/attendance.{ts,spec.ts}` · `apps/etebar/app/api/auth/personnel/{verify,register}/route.ts` · `apps/etebar/i18n/messages/{fa,en}.json` | impl-build | متوسط-بزرگ | ✅ | `133fc3ba` |
 | [۰۷](./07-admin-approval-queue.md) | ۵ | `apps/etebar/app/dashboard/personnel/registration-approvals/**` · `apps/etebar/app/api/personnel/registration-approvals/**` | impl-feature | متوسط | ✅ | `92065678` |
 | [۰۸](./08-cleanup-dead-routes.md) | ۵ | `apps/etebar/app/api/auth/personnel/retired/**` · `apps/etebar/app/api/auth/register/route.ts` · `apps/etebar/app/(auth)/register/actions.ts` · `apps/etebar/lib/validations/auth.ts` | impl-chore | کوچک | ✅ | `44785003` |
-| [۰۹](./09-tests-and-e2e.md) | ۶ | `apps/etebar/scripts/e2e-phase-a/**` (فقط `setup`/`flow`/`run14`/`deadline`/`README` + `offroster.mjs` تازه) | impl-feature | متوسط | ⬜ | |
-| [۱۰](./10-docs.md) | ۶ | `docs/etebar/features/{IDENTITY_VERIFICATION,PERSONNEL_SIGNUP}.md` · `docs/etebar/tasks/IMPLEMENTATION_MAP.md` · `docs/etebar/ROADMAP.md` | impl-feature | کوچک-متوسط | ⬜ | |
+| [۰۹](./09-tests-and-e2e.md) | ۶ | `apps/etebar/scripts/e2e-phase-a/**` (فقط `setup`/`flow`/`run14`/`deadline`/`README` + `offroster.mjs` تازه) | impl-feature | متوسط | ✅ | `94867f8b` |
+| [۱۰](./10-docs.md) | ۶ | `docs/etebar/features/{IDENTITY_VERIFICATION,PERSONNEL_SIGNUP}.md` · `docs/etebar/tasks/IMPLEMENTATION_MAP.md` · `docs/etebar/ROADMAP.md` | impl-feature | کوچک-متوسط | ✅ | `ba841d89` |
 
 ### وابستگی‌ها
 

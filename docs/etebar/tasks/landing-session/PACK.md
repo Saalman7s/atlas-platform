@@ -205,10 +205,10 @@ purchaseOpen = member && !(user.role === 'PERSONNEL' && isPurchaseClosed(await g
 | [۰۱](./01-endpoint-session-landing.md) | ۲ | `apps/etebar/app/api/session/landing/**` | impl-build | متوسط | ✅ | `24734fa1` `724bc22f` |
 | [۰۲](./02-root-cacheable.md) | ۱ | `apps/etebar/app/(landing)/page.tsx` | impl-build | کوچک | ✅ | `ab0beee4` |
 | [۰۳](./03-cookie-sync.md) | ۲ | `apps/etebar/components/providers/session-indicator-sync.tsx` · `apps/etebar/app/providers.tsx` | impl-feature | کوچک | ✅ | `436ee46e` |
-| [۰۴](./04-landing-islands.md) | ۳ | `apps/etebar/app/(landing)/layout.tsx` · `apps/etebar/app/(landing)/components/{header.tsx,hero.tsx}` · `apps/etebar/app/(landing)/components/session/**` · `apps/etebar/config/landing.ts` | impl-build | بزرگ | ⬜ | |
-| [۰۵](./05-peshkhan-terminology.md) | ۴ | `apps/etebar/config/landing.ts` (۱۰ خط متنی — فهرست در کارت) | impl-chore | کوچک | ⬜ | |
-| [۰۶](./06-docs.md) | ۵ | `docs/core/auth/SESSION_AREA.md` · `docs/core/INDEX.md` · `docs/etebar/features/landing.md` · `docs/etebar/tasks/IMPLEMENTATION_MAP.md` · `docs/etebar/deployment/CHECKLIST.md` | impl-feature | متوسط | ⬜ | |
-| [۰۷](./07-verify.md) | ۶ | `docs/etebar/tasks/landing-session/07-VERIFY-RESULT.md` · `apps/etebar/scripts/landing-session/**` | impl-verify | بزرگ | ⬜ | |
+| [۰۴](./04-landing-islands.md) | ۳ | `apps/etebar/app/(landing)/layout.tsx` · `apps/etebar/app/(landing)/components/{header.tsx,hero.tsx}` · `apps/etebar/app/(landing)/components/session/**` · `apps/etebar/config/landing.ts` | impl-build | بزرگ | ✅ | `18482d1e` |
+| [۰۵](./05-peshkhan-terminology.md) | ۴ | `apps/etebar/config/landing.ts` (۱۰ خط متنی — فهرست در کارت) | impl-chore | کوچک | ✅ | `c086c803` |
+| [۰۶](./06-docs.md) | ۵ | `docs/core/auth/SESSION_AREA.md` · `docs/core/INDEX.md` · `docs/etebar/features/landing.md` · `docs/etebar/tasks/IMPLEMENTATION_MAP.md` · `docs/etebar/deployment/CHECKLIST.md` | impl-feature | متوسط | ✅ | `b43269f5` |
+| [۰۷](./07-verify.md) | ۶ | `docs/etebar/tasks/landing-session/07-VERIFY-RESULT.md` · `apps/etebar/scripts/landing-session/**` | impl-verify | بزرگ | ⏭ تست مرورگر سعید روی production | — |
 
 > 🔴 **قاعدهٔ مرورگر (دستور سعید، ۱۴۰۵/۰۸/۰۹ — بودجهٔ توکن):** تست پذیرش هیچ کارتی مرورگر
 > (Chrome/playwright) ندارد. کارت‌ها فقط `typecheck`، تست واحد، `curl`/API و SQL می‌زنند.
