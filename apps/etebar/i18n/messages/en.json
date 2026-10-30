@@ -572,9 +572,13 @@
       "saveSuccess": "Share info updated"
     },
     "banner": {
-      "fixMobileButton": "Register number in my name"
+      "fixMobileButton": "Register number in my name",
+      "fixProfileButton": "Complete details"
     },
     "completeProfile": {
+      "nationalCodeLockedHint": "Your national ID is verified; contact an administrator to change it.",
+      "nationalCodeEditHint": "If the registered national ID is wrong, correct it here; it is checked together with identity verification.",
+      "readyToBuy": "You can now proceed to purchase and final confirmation.",
       "idIssuePlace": "Place of issue",
       "workPlace": "Workplace",
       "fatherNameLocked": "From civil registry"
@@ -583,6 +587,27 @@
       "shareCount": "{{count}} shares",
       "rial": "{{amount}} Rial"
     },
+    "confirm": {
+      "title": "Review and confirm your details",
+      "intro": "Before paying, please review your registered details once.",
+      "warning": "If your information is not correct, your becoming a shareholder will be delayed until the cooperative's next capital increase round.",
+      "checkbox": "I have reviewed the details above and confirm they are correct",
+      "loading": "Loading your details…",
+      "loadError": "Could not load your details; please try again.",
+      "confirmError": "Could not record your confirmation",
+      "editLink": "Edit details",
+      "fields": {
+        "name": "Full name",
+        "fatherName": "Father's name",
+        "nationalCode": "National ID",
+        "birthDate": "Date of birth",
+        "mobile": "Mobile",
+        "idIssuePlace": "Place of issue",
+        "workPlace": "Workplace",
+        "address": "Address",
+        "postalCode": "Postal code"
+      }
+    },
     "planCard": {
       "title": "Cooperative Shareholder",
       "badgeActive": "Active member",
@@ -590,6 +615,7 @@
       "descriptionActive": "You are a cooperative member and can buy more shares up to the allowed cap.",
       "descriptionInactive": "To join the cooperative, make your first share purchase; once {{org}} approves it, your membership number is issued and the shares are added to your balance.",
       "buyButton": "Buy shares",
+      "completeButton": "Complete details",
       "currentQuantityLabel": "Current share count",
       "approxValueLabel": "Approximate share value",
       "maxAllowedLabel": "Currently allowed purchase cap",

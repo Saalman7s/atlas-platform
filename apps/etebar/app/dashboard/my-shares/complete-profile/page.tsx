@@ -25,6 +25,7 @@ interface ProfileData {
   firstName: string
   lastName: string
   nationalCode: string | null
+  nationalCodeLocked: boolean
   mobile: string | null
   fatherName: string | null
   birthDate: string | null
@@ -122,8 +123,14 @@ export default function CompleteProfilePage() {
       if (!res.ok || !data.success) throw new Error(data.error || 'خطا در ذخیره اطلاعات')
 
       if (data.data.profileComplete) {
-        toast.success('اطلاعات شما تکمیل شد — اکنون می‌توانید سهم خریداری کنید')
-        router.push('/dashboard/my-shares')
+        // جریان واحد: پروفایل کامل و احرازشده ⇒ بازگشت به سهام من برای خرید و تأیید نهایی
+        if (profile?.identityStatus === 'VERIFIED') {
+          toast.success(t('shares.completeProfile.readyToBuy'))
+          router.push('/dashboard/my-shares')
+        } else {
+          toast.success('اطلاعات شما تکمیل شد — برای ادامه احراز هویت را انجام دهید')
+          loadProfile()
+        }
       } else {
         toast.success('اطلاعات ذخیره شد')
         toast.info(`فیلدهای باقی‌مانده: ${data.data.missingFields.join('، ')}`)
@@ -174,6 +181,7 @@ export default function CompleteProfilePage() {
               nationalCode={profile.nationalCode}
               birthDate={birthDate}
               mobile={profile.mobile}
+              nationalCodeLocked={profile.nationalCodeLocked}
               onVerified={loadProfile}
             />
 

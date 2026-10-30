@@ -16,6 +16,9 @@ export interface IdentityProblem {
   action: string
 }
 
+/** مشکلاتی که اصلاحشان در صفحهٔ تکمیل اطلاعات انجام می‌شود (my-shares-v2 §۱.۶) */
+const FIX_IN_PROFILE_CODES = ['PROFILE_FIELDS_MISSING', 'NATIONAL_CODE_INVALID', 'IDENTITY_NOT_VERIFIED', 'IDENTITY_NOT_MATCHED']
+
 export function IdentityProblemsBanner({ problems }: { problems: IdentityProblem[] | undefined }) {
   const { t } = useTranslation()
   const [showMobileChange, setShowMobileChange] = useState(false)
@@ -40,9 +43,9 @@ export function IdentityProblemsBanner({ problems }: { problems: IdentityProblem
               >
                 {t('shares.banner.fixMobileButton')}
               </Button>
-            ) : p.code === 'PROFILE_FIELDS_MISSING' ? (
-              <Button variant="outline" size="sm" asChild>
-                <Link href="/dashboard/my-shares/complete-profile">{p.action}</Link>
+            ) : FIX_IN_PROFILE_CODES.includes(p.code) ? (
+              <Button variant="outline" size="sm" asChild data-testid={`identity-problem-fix-${p.code}`}>
+                <Link href="/dashboard/my-shares/complete-profile">{p.action || t('shares.banner.fixProfileButton')}</Link>
               </Button>
             ) : (
               <span className="text-xs text-muted-foreground shrink-0">{p.action}</span>
