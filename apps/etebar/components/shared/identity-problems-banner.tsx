@@ -17,7 +17,7 @@ export interface IdentityProblem {
 }
 
 /** مشکلاتی که اصلاحشان در صفحهٔ تکمیل اطلاعات انجام می‌شود (my-shares-v2 §۱.۶) */
-const FIX_IN_PROFILE_CODES = ['PROFILE_FIELDS_MISSING', 'NATIONAL_CODE_INVALID', 'IDENTITY_NOT_VERIFIED', 'IDENTITY_NOT_MATCHED']
+export const FIX_IN_PROFILE_CODES = ['PROFILE_FIELDS_MISSING', 'NATIONAL_CODE_INVALID', 'IDENTITY_NOT_VERIFIED', 'IDENTITY_NOT_MATCHED']
 
 export function IdentityProblemsBanner({ problems }: { problems: IdentityProblem[] | undefined }) {
   const { t } = useTranslation()

@@ -33,6 +33,8 @@ interface MemberSummary {
   idIssuePlace: string | null
   workPlace: string | null
   address: string | null
+  province?: string | null
+  city?: string | null
   postalCode: string | null
 }
 
@@ -111,7 +113,7 @@ export function BuySharesDialog({ rule, unitPrice, issuanceFee, onClose }: BuySh
                   ['idIssuePlace', member.idIssuePlace],
                   ['workPlace', member.workPlace],
                   ['postalCode', member.postalCode],
-                  ['address', member.address],
+                  ['address', [member.province, member.city, member.address].filter(Boolean).join('، ')],
                 ].map(([key, value]) => (
                   <div key={key} className={key === 'address' ? 'sm:col-span-2' : undefined}>
                     <dt className="text-xs text-muted-foreground">{t(`shares.confirm.fields.${key}`)}</dt>

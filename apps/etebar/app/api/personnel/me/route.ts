@@ -9,6 +9,7 @@ import { getIdentityProblems } from '@/lib/identity/identity-problems'
 import { getLastCheckOutcomes } from '@/lib/identity/last-check-outcomes'
 import { normalizePersianText } from '@atlas/excel-import'
 import { toJalaliBirthDate } from '@atlas/kyc/utils'
+import { IRAN_GEO, citiesOfProvince } from '@/lib/constants/iran-geo'
 
 async function findSelfPersonnel(userPhone: string | null | undefined, userEmail: string | null | undefined) {
   return db.personnel.findFirst({
@@ -49,6 +50,8 @@ export async function GET() {
       phone: personnel.phone,
       emergencyPhone: personnel.emergencyPhone,
       address: personnel.address,
+      province: personnel.province,
+      city: personnel.city,
       postalCode: personnel.postalCode,
       idBookletImageUrl: personnel.idBookletImageUrl,
       nationalCardImageUrl: personnel.nationalCardImageUrl,
@@ -111,6 +114,9 @@ const updateSchema = z.object({
   phone: optionalRaw,
   emergencyPhone: optionalRaw,
   address: optionalText,
+  // dashboard-polish E: استان/شهر از فهرست ثابت `iran-geo.ts` — اعتبارسنجی در PATCH (مقدار قدیمی ذخیره‌شده مجاز می‌ماند)
+  province: optionalText,
+  city: optionalText,
   postalCode: optionalRaw,
   // خروجی /api/upload یک مسیر نسبی (/api/files/...) است، نه URL مطلق — z.string().url() ردش می‌کرد
   idBookletImageUrl: optionalRaw,
@@ -158,6 +164,18 @@ export async function PATCH(req: NextRequest) {
     isFatherNameLocked(personnel)
   ) {
     return jsonError('پس از احراز هویت، نام پدر را فقط مدیر می‌تواند تغییر دهد', 409)
+  }
+
+  // استان/شهر: فقط مقدار فهرست ثابت (یا همان مقدار قدیمی ذخیره‌شده، تا ذخیرهٔ بقیهٔ فرم برای دادهٔ قدیمی نشکند)
+  const { province, city } = parsed.data
+  if (province != null && !(province in IRAN_GEO) && province !== personnel.province) {
+    return jsonError('استان انتخاب‌شده معتبر نیست', 422)
+  }
+  if (city != null) {
+    const effectiveProvince = province !== undefined ? province : personnel.province
+    if (city !== personnel.city && !citiesOfProvince(effectiveProvince).includes(city)) {
+      return jsonError('شهر انتخاب‌شده با استان همخوانی ندارد', 422)
+    }
   }
 
   const updated = await db.personnel.update({

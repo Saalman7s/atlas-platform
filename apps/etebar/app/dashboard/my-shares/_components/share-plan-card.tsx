@@ -65,6 +65,13 @@ export function SharePlanCard({ share, readOnly, purchaseClosed, enrollmentMessa
   const pendingPurchase = openPurchase && openPurchase.status !== 'REFUNDED' ? openPurchase : null
   // my-shares-v2 PACK §۲: این دلایل یعنی عضو باید اطلاعاتش را تکمیل کند — دکمه به صفحهٔ تکمیل می‌رود
   const needsCompletion = !!blockedReason && LINKABLE_REASONS.includes(blockedReason.reason)
+  // پیام و دکمه‌ی «تکمیل اطلاعات» یکی‌اند: دلیل «پروفایل ناقص» با فهرست فیلدهای باقی‌مانده نمایش داده می‌شود
+  const profileIncomplete = !!share && !share.profileComplete
+  const showCompletionAlert = !readOnly && !pendingPurchase && (needsCompletion || (!blockedReason && profileIncomplete))
+  const incompleteMessage =
+    blockedReason?.reason === 'PROFILE_INCOMPLETE' || (!blockedReason && profileIncomplete)
+      ? t('shares.planCard.profileIncompleteMessage', { fields: (share?.missingProfileFields ?? []).join('، ') })
+      : blockedReason?.message
   const canBuy = rule.kind !== 'BLOCKED' && !blockedReason && !pendingPurchase
 
   const pills = [
@@ -81,7 +88,9 @@ export function SharePlanCard({ share, readOnly, purchaseClosed, enrollmentMessa
             <div className="flex flex-wrap items-center gap-5 justify-between">
               <div className="flex flex-col gap-1">
                 <div className="flex items-center gap-2.5">
-                  <h2 className="text-2xl font-semibold text-mono">{t('shares.planCard.title')}</h2>
+                  <h2 className="text-2xl font-semibold text-mono">
+                    {isShareholder ? t('shares.planCard.title') : t('shares.planCard.titleInactive')}
+                  </h2>
                   <Badge size="md" variant={isShareholder ? 'success' : 'secondary'} appearance="light">
                     {isShareholder ? t('shares.planCard.badgeActive') : t('shares.planCard.badgeInactive')}
                   </Badge>
@@ -92,22 +101,17 @@ export function SharePlanCard({ share, readOnly, purchaseClosed, enrollmentMessa
                     : t('shares.planCard.descriptionInactive', { org })}
                 </p>
               </div>
-              {!readOnly && !purchaseClosed && (
+              {/* یک پیام + یک دکمه: وقتی تکمیل اطلاعات لازم است دکمه داخل همان هشدار می‌آید، نه بالای کارت */}
+              {!readOnly && !purchaseClosed && !showCompletionAlert && (
                 <div className="flex gap-2.5">
-                  {needsCompletion && !pendingPurchase ? (
-                    <Button variant="primary" asChild data-testid="complete-profile-button">
-                      <Link href="/dashboard/my-shares/complete-profile">{t('shares.planCard.completeButton')}</Link>
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="primary"
-                      disabled={!canBuy}
-                      onClick={() => setShowBuy(true)}
-                      data-testid="buy-shares-button"
-                    >
-                      {t('shares.planCard.buyButton')}
-                    </Button>
-                  )}
+                  <Button
+                    variant="primary"
+                    disabled={!canBuy}
+                    onClick={() => setShowBuy(true)}
+                    data-testid="buy-shares-button"
+                  >
+                    {t('shares.planCard.buyButton')}
+                  </Button>
                 </div>
               )}
             </div>
@@ -135,20 +139,16 @@ export function SharePlanCard({ share, readOnly, purchaseClosed, enrollmentMessa
               </Alert>
             )}
 
-            {!readOnly && share && !share.profileComplete && !blockedReason && !pendingPurchase && (
-              <Alert variant="warning">
+            {!readOnly && !pendingPurchase && (blockedReason || (share && !share.profileComplete)) && (
+              <Alert variant="warning" data-testid="share-eligibility-alert" data-reason={blockedReason?.reason ?? 'PROFILE_INCOMPLETE'}>
                 <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
-                <AlertDescription>
-                  {t('shares.planCard.profileIncompleteMessage', { fields: share.missingProfileFields.join('، ') })}
-                </AlertDescription>
-              </Alert>
-            )}
-
-            {!readOnly && blockedReason && !pendingPurchase && (
-              <Alert variant="warning" data-testid="share-eligibility-alert" data-reason={blockedReason.reason}>
-                <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
-                <AlertDescription>
-                  {blockedReason.message}
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-2.5 w-full">
+                  <span>{incompleteMessage}</span>
+                  {showCompletionAlert && !purchaseClosed && (
+                    <Button variant="primary" size="sm" asChild data-testid="complete-profile-button">
+                      <Link href="/dashboard/my-shares/complete-profile">{t('shares.planCard.completeButton')}</Link>
+                    </Button>
+                  )}
                 </AlertDescription>
               </Alert>
             )}
@@ -177,7 +177,8 @@ export function SharePlanCard({ share, readOnly, purchaseClosed, enrollmentMessa
             <div className="rounded-lg bg-accent/50 border border-dashed border-input px-4 py-3 text-sm text-secondary-foreground">
               {t('shares.planCard.feeNotice', {
                 max: (share?.maxQuantity ?? maxAllowedTotal).toLocaleString('fa-IR'),
-                fee: formatNumber(share?.issuanceFee ?? 0),
+                // کارمزد در ریال ذخیره می‌شود؛ فقط همین‌جا به تومان و با رقم فارسی نمایش داده می‌شود
+                fee: Math.round((share?.issuanceFee ?? 0) / 10).toLocaleString('fa-IR'),
               })}
             </div>
           </div>
