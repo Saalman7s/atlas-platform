@@ -632,6 +632,60 @@
       "capUsage": "سهام شما نسبت به سقف مجاز فعلی ({{current}} از {{max}} سهم)",
       "profileIncompleteMessage": "برای فعال‌شدن امکان خرید سهم، ابتدا باید اطلاعات عضویت خود را تکمیل کنید (فیلدهای باقی‌مانده: {{fields}}).",
       "feeNotice": "طبق تصمیم هیئت‌مدیره، هر یک از پرسنل می‌تواند سهام خود را تا سقف {{max}} سهم افزایش دهد. برای صدور سهام مبلغ {{fee}} تومان کارمزد در نظر گرفته می‌شود."
+    },
+    "holders": {
+      "searchPlaceholder": "جستجو: نام، کد پرسنلی، کد ملی، موبایل",
+      "columns": {
+        "nationalCode": "کد ملی",
+        "mobile": "موبایل",
+        "workPlace": "محل خدمت",
+        "province": "استان",
+        "city": "شهر",
+        "address": "آدرس",
+        "postalCode": "کد پستی",
+        "fatherName": "نام پدر",
+        "birthDate": "تاریخ تولد",
+        "idIssuePlace": "محل صدور",
+        "idBookletNumber": "شماره شناسنامه",
+        "emergencyPhone": "تلفن ضروری",
+        "profileComplete": "کامل‌بودن پروفایل",
+        "profileConfirmed": "تأیید پروفایل"
+      },
+      "filters": {
+        "profileComplete": "کامل‌بودن پروفایل",
+        "profileConfirmed": "تأیید پروفایل",
+        "province": "استان",
+        "city": "شهر",
+        "workPlace": "محل خدمت",
+        "yesComplete": "کامل",
+        "noComplete": "ناقص",
+        "yesConfirmed": "تأییدشده",
+        "noConfirmed": "تأییدنشده"
+      },
+      "badge": {
+        "complete": "کامل",
+        "incomplete": "ناقص",
+        "confirmed": "تأییدشده",
+        "notConfirmed": "تأییدنشده"
+      },
+      "menu": {
+        "actions": "عملیات",
+        "viewProfile": "مشاهده پروفایل",
+        "editShares": "ویرایش تعداد سهام",
+        "openPersonnel": "پروندهٔ پرسنلی"
+      },
+      "profile": {
+        "title": "پروفایل سهامدار",
+        "personal": "مشخصات",
+        "contact": "تماس و نشانی",
+        "documents": "مدارک",
+        "idBookletImage": "تصویر شناسنامه",
+        "nationalCardImage": "تصویر کارت ملی",
+        "noDocument": "بارگذاری نشده",
+        "openPersonnel": "پروندهٔ پرسنلی",
+        "close": "بستن",
+        "missing": "فیلدهای باقی‌مانده"
+      }
     }
   }
 }

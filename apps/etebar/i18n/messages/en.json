@@ -632,6 +632,60 @@
       "capUsage": "Your shares against the current allowed cap ({{current}} of {{max}} shares)",
       "profileIncompleteMessage": "To enable buying shares, first complete your membership information (remaining fields: {{fields}}).",
       "feeNotice": "By board decision, each employee can increase their shares up to a cap of {{max}} shares. A fee of {{fee}} tomans applies to issuing shares."
+    },
+    "holders": {
+      "searchPlaceholder": "Search: name, personnel code, national ID, mobile",
+      "columns": {
+        "nationalCode": "National ID",
+        "mobile": "Mobile",
+        "workPlace": "Workplace",
+        "province": "Province",
+        "city": "City",
+        "address": "Address",
+        "postalCode": "Postal code",
+        "fatherName": "Father's name",
+        "birthDate": "Birth date",
+        "idIssuePlace": "Place of issue",
+        "idBookletNumber": "ID booklet number",
+        "emergencyPhone": "Emergency phone",
+        "profileComplete": "Profile completeness",
+        "profileConfirmed": "Profile confirmation"
+      },
+      "filters": {
+        "profileComplete": "Profile completeness",
+        "profileConfirmed": "Profile confirmation",
+        "province": "Province",
+        "city": "City",
+        "workPlace": "Workplace",
+        "yesComplete": "Complete",
+        "noComplete": "Incomplete",
+        "yesConfirmed": "Confirmed",
+        "noConfirmed": "Not confirmed"
+      },
+      "badge": {
+        "complete": "Complete",
+        "incomplete": "Incomplete",
+        "confirmed": "Confirmed",
+        "notConfirmed": "Not confirmed"
+      },
+      "menu": {
+        "actions": "Actions",
+        "viewProfile": "View profile",
+        "editShares": "Edit share count",
+        "openPersonnel": "Personnel record"
+      },
+      "profile": {
+        "title": "Shareholder profile",
+        "personal": "Details",
+        "contact": "Contact and address",
+        "documents": "Documents",
+        "idBookletImage": "ID booklet image",
+        "nationalCardImage": "National card image",
+        "noDocument": "Not uploaded",
+        "openPersonnel": "Personnel record",
+        "close": "Close",
+        "missing": "Missing fields"
+      }
     }
   }
 }
