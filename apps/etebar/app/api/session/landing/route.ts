@@ -3,6 +3,8 @@ import type { SessionAreaEnvelope } from '@atlas/auth/session'
 import { db } from '@/lib/db'
 import { requireSession } from '@/lib/api-helpers'
 import { getEnrollmentSettings, isPurchaseClosed } from '@/lib/settings/enrollment-deadline'
+import { isCreditModuleEnabled, landingCreditAction, type LandingCreditAction } from '@/lib/credit-module'
+import { getCreditSummary } from '@/lib/utils/credit-calc'
 
 // این مسیر هیچ‌وقت نباید کش شود — هر بار باید وضعیت نشست و سهام تازه را برگرداند.
 export const dynamic = 'force-dynamic'
@@ -23,6 +25,33 @@ export type LandingShareState = {
   purchaseOpen: boolean
   /** خرید باز (PENDING/AWAITING_APPROVAL/REJECTED) دارد؟ فقط وقتی member=true معنا دارد. */
   purchaseAwaitingApproval: boolean
+  /**
+   * دکمهٔ سوم هیرو (credit-module-toggle کارت ۰۵). فقط enum — هیچ عدد اعتباری (سقف، بدهی، مانده،
+   * اقساط) به کلاینت نمی‌رود. خاموش یا غیرعضو ⇒ `{ enabled: false }` و هیچ پرس‌وجوی اعتباری نمی‌خورد.
+   */
+  credit: { enabled: false } | { enabled: true; action: LandingCreditAction }
+}
+
+/** وضعیت اعتبار عضو (PACK credit-module-toggle §۴). کلید خاموش ⇒ حتی یک پرس‌وجو هم نه. */
+async function resolveCredit(personnelId: string | null): Promise<LandingShareState['credit']> {
+  if (!personnelId || !(await isCreditModuleEnabled())) return { enabled: false }
+  const [latest, open] = await Promise.all([
+    db.creditRequest.findFirst({
+      where: { personnelId, status: 'APPROVED' },
+      orderBy: { approvedAt: 'desc' },
+      select: { id: true },
+    }),
+    db.creditRequest.count({ where: { personnelId, status: { in: ['PENDING', 'FINANCIAL_REVIEW'] } } }),
+  ])
+  const summary = latest ? await getCreditSummary(personnelId) : null
+  return {
+    enabled: true,
+    action: landingCreditAction({
+      latestApprovedExists: !!latest,
+      availableCredit: summary?.availableCredit ?? 0,
+      hasOpenRequest: open > 0,
+    }),
+  }
 }
 
 /** GET /api/session/landing — جزیره‌ی نشست لندینگ (PACK.md §۷ · کارت ۰۱) */
@@ -62,6 +91,7 @@ export async function GET() {
     shareQuantity: personnel ? share?.quantity ?? 0 : null,
     purchaseOpen,
     purchaseAwaitingApproval: !!personnel && hasOpenPurchase,
+    credit: await resolveCredit(personnel?.id ?? null),
   }
 
   return NextResponse.json(

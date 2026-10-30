@@ -7,7 +7,7 @@
 import type { ReactNode } from 'react'
 import { SessionArea } from '@atlas/auth/session/client'
 import type { LandingShareState } from '@/app/api/session/landing/route'
-import { SessionCtaLink } from './button'
+import { SessionCtaLink, SessionCtaSoon } from './button'
 import { HeroSkeleton } from './skeleton'
 import styles from './slots.module.css'
 
@@ -21,6 +21,13 @@ export interface HeroSessionLabels {
   balance: string
   zeroSharesInvite: string
   awaitingApproval: string
+  credit: {
+    disabled: string
+    request: { label: string; href: string }
+    followUp: { label: string; href: string }
+    purchase: { label: string; href: string }
+    installments: { label: string; href: string }
+  }
 }
 
 /**
@@ -45,7 +52,7 @@ function resolveLine(labels: HeroSessionLabels, data: LandingShareState): string
 /** دکمه‌های هیرو — ترتیب عیناً جدول کارت ۰۴: دوره باز ⇒ [خرید سهام، ورود به پیشخوان]؛ دوره بسته
  * و عضو ⇒ [ورود به پیشخوان، گزارش تعاونی]؛ غیرعضو ⇒ [ورود به پیشخوان]. خرید در انتظار تأیید ⇒
  * فقط [ورود به پیشخوان] (PACK.md §۱۱ پاسخ ۳ — همان دلیل بالا). */
-function HeroButtons({ labels, data }: { labels: HeroSessionLabels; data: LandingShareState }) {
+function ShareButtons({ labels, data }: { labels: HeroSessionLabels; data: LandingShareState }) {
   if (data.purchaseAwaitingApproval) {
     return <SessionCtaLink href={labels.panelCta.href} label={labels.panelCta.label} variant="primary" size="lg" />
   }
@@ -68,7 +75,22 @@ function HeroButtons({ labels, data }: { labels: HeroSessionLabels; data: Landin
   return <SessionCtaLink href={labels.panelCta.href} label={labels.panelCta.label} variant="primary" size="lg" />
 }
 
-export function HeroSession({ guest, labels }: { guest: ReactNode; labels: HeroSessionLabels }) {
+/** دکمهٔ سوم (credit-module-toggle کارت ۰۵) — فقط برای عضو؛ غیرعضو هیچ دکمهٔ اعتباری ندارد.
+ * کلید خاموش ⇒ «به‌زودی» غیرقابل‌کلیک (رفتار امروز)؛ روشن ⇒ یکی از چهار دکمه بر اساس `action`. */
+function CreditButton({ labels, data, soonLabel }: { labels: HeroSessionLabels; data: LandingShareState; soonLabel: string }) {
+  if (!data.member) return null
+  const { credit } = labels
+  if (!data.credit?.enabled) return <SessionCtaSoon label={credit.disabled} soonLabel={soonLabel} size="lg" />
+  const link = {
+    REQUEST: credit.request,
+    FOLLOW_UP: credit.followUp,
+    PURCHASE: credit.purchase,
+    INSTALLMENTS: credit.installments,
+  }[data.credit.action]
+  return <SessionCtaLink href={link.href} label={link.label} variant="onDark" size="lg" />
+}
+
+export function HeroSession({ guest, labels, soonLabel }: { guest: ReactNode; labels: HeroSessionLabels; soonLabel: string }) {
   return (
     <SessionArea<LandingShareState>
       endpoint="/api/session/landing"
@@ -86,7 +108,8 @@ export function HeroSession({ guest, labels }: { guest: ReactNode; labels: HeroS
             <p className="text-xl font-extrabold text-white">{labels.greeting.replace('{name}', displayName)}</p>
             {line && <p className="text-base leading-6 text-white/80">{line}</p>}
             <div className="flex flex-wrap items-center gap-3.5">
-              <HeroButtons data={data} labels={labels} />
+              <ShareButtons data={data} labels={labels} />
+              <CreditButton data={data} labels={labels} soonLabel={soonLabel} />
             </div>
           </div>
         )

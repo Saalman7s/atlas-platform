@@ -42,3 +42,19 @@ export function SessionCtaLink({
     </Link>
   )
 }
+
+/**
+ * دکمهٔ «به‌زودی» — غیرقابل‌کلیک: `<span aria-disabled>` نه `<a>`، با نشان «به‌زودی». همان ظاهر
+ * شاخهٔ `cta.soon` ی `CtaButton` در primitives.tsx (کپی، چون آن فایل `@/config/landing` را می‌آورد).
+ */
+export function SessionCtaSoon({ label, soonLabel, size }: { label: string; soonLabel: string; size: SessionCtaSize }) {
+  return (
+    <span
+      aria-disabled="true"
+      className={`inline-flex cursor-not-allowed items-center justify-center border border-dashed border-white/25 font-semibold text-white/60 ${CTA_SIZES[size]}`}
+    >
+      {label}
+      <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-bold text-[var(--lk-blue-soft)]">{soonLabel}</span>
+    </span>
+  )
+}

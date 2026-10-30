@@ -58,6 +58,7 @@ export function HeroSection({
                 </>
               }
               labels={session}
+              soonLabel={soonLabel}
             />
           </div>
         </div>
