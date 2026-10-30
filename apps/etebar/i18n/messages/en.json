@@ -580,8 +580,17 @@
       "nationalCodeEditHint": "If the registered national ID is wrong, correct it here; it is checked together with identity verification.",
       "readyToBuy": "You can now proceed to purchase and final confirmation.",
       "idIssuePlace": "Place of issue",
-      "workPlace": "Workplace",
-      "fatherNameLocked": "From civil registry"
+      "workPlace": "Workplace at the gas company",
+      "fatherNameLocked": "From civil registry",
+      "back": "Back",
+      "province": "Province",
+      "city": "City",
+      "address": "Address",
+      "addressPlaceholder": "Street, alley, number, unit",
+      "selectProvince": "Select province",
+      "selectCity": "Select city",
+      "selectProvinceFirst": "Select a province first",
+      "provinceCityRequired": "Select a province and a city"
     },
     "units": {
       "shareCount": "{{count}} shares",
@@ -610,18 +619,19 @@
     },
     "planCard": {
       "title": "Cooperative Shareholder",
+      "titleInactive": "Cooperative membership",
       "badgeActive": "Active member",
       "badgeInactive": "Not a member",
       "descriptionActive": "You are a cooperative member and can buy more shares up to the allowed cap.",
-      "descriptionInactive": "To join the cooperative, make your first share purchase; once {{org}} approves it, your membership number is issued and the shares are added to your balance.",
+      "descriptionInactive": "To join the cooperative, make your first share purchase; once {{org}} approves it, you will become a shareholder of the cooperative.",
       "buyButton": "Buy shares",
       "completeButton": "Complete details",
       "currentQuantityLabel": "Current share count",
-      "approxValueLabel": "Approximate share value",
+      "approxValueLabel": "Share value",
       "maxAllowedLabel": "Currently allowed purchase cap",
       "capUsage": "Your shares against the current allowed cap ({{current}} of {{max}} shares)",
       "profileIncompleteMessage": "To enable buying shares, first complete your membership information (remaining fields: {{fields}}).",
-      "feeNotice": "By board decision, each employee can increase their shares up to a cap of {{max}} shares. A fee of {{fee}} rials applies to issuing shares."
+      "feeNotice": "By board decision, each employee can increase their shares up to a cap of {{max}} shares. A fee of {{fee}} tomans applies to issuing shares."
     }
   }
 }
