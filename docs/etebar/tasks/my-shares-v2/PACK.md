@@ -34,9 +34,9 @@ worktree: `/home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7` — ش
 
 | # | موج | مسیرها | agent | اندازه | وضعیت | کامیت |
 |---|---|---|---|---|---|---|
-| [۰۰](./00-schema-and-gate.md) | ۱ | schema (دو نسخه) + migration + `lib/personnel/profile-confirmation*` + `lib/personnel/share-eligibility*` + routeهای `shares/confirm-profile`، `shares/purchase`، `shares/me`، `personnel/me`، `personnel/[id]`، `personnel/me/identity/verify` | impl-build | بزرگ | ⬜ | — |
-| [۰۱](./01-ui-flow.md) | ۲ (بعد از ۰۰) | `app/dashboard/my-shares/**` + `components/shared/identity-problems-banner.tsx` + `i18n/messages/{fa,en}.json` | impl-feature | متوسط | ⬜ | — |
-| [۰۲](./02-docs.md) | ۲ (موازی با ۰۱) | `docs/etebar/**` (نقشه، CHANGELOG) | impl-chore | کوچک | ⬜ | — |
+| [۰۰](./00-schema-and-gate.md) | ۱ | schema (دو نسخه) + migration + `lib/personnel/profile-confirmation*` + `lib/personnel/share-eligibility*` + routeهای `shares/confirm-profile`، `shares/purchase`، `shares/me`، `personnel/me`، `personnel/[id]`، `personnel/me/identity/verify` | impl-build | بزرگ | ✅ | `3b795f62` |
+| [۰۱](./01-ui-flow.md) | ۲ (بعد از ۰۰) | `app/dashboard/my-shares/**` + `components/shared/identity-problems-banner.tsx` + `i18n/messages/{fa,en}.json` | impl-feature | متوسط | ✅ | `d3624e6a` |
+| [۰۲](./02-docs.md) | ۲ (موازی با ۰۱) | `docs/etebar/**` (نقشه، CHANGELOG) | impl-chore | کوچک | ✅ | `ae407d33` |
 
 مسیرها دوبه‌دو جدا هستند. کارت ۰۱ فقط `lib/**` و `app/api/**` را **می‌خواند**. `i18n/messages/{fa,en}.json` را `credit-module-toggle` کارت ۰۱ هم می‌نویسد ⇒ کارت ۰۱ این بسته بعد از سبز شدن آن کارت.
 

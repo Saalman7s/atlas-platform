@@ -230,13 +230,13 @@ export function landingCreditAction(input: {
 | # | موج | مسیرهای مالکیتی | agent | اندازه | وضعیت | کامیت |
 |---|---|---|---|---|---|---|
 | [۰۰](./00-setting-and-guard.md) | ۱ | `apps/etebar/lib/credit-module/**` · `apps/etebar/lib/constants/settings.ts` · `apps/etebar/app/dashboard/settings/_components/{credit-module-form.tsx,settings-tabs.tsx}` | impl-build | متوسط | ✅ | `4c02f502` |
-| [۰۱](./01-i18n-coming-soon.md) | ۱ | `apps/etebar/i18n/messages/{fa,en}.json` | impl-chore | کوچک | ⬜ | |
-| [۰۲](./02-page-lock.md) | ۲ | `apps/etebar/app/dashboard/{credits,purchase-requests,introductions,introduction-requests,installments,settlements}/layout.tsx` (۶ فایل تازه) | impl-feature | متوسط | ⬜ | |
-| [۰۳](./03-sidebar-coming-soon.md) | ۲ | `apps/etebar/config/menu.ts` · `apps/etebar/components/providers/credit-module-provider.tsx` · `apps/etebar/app/dashboard/layout.tsx` · `apps/etebar/components/layouts/dashboard-layout.tsx` · `apps/etebar/components/layouts/sidebar/sidebar-menu.tsx` | impl-feature | متوسط | ⬜ | |
-| [۰۴](./04-api-close.md) | ۲ | `apps/etebar/app/api/{credits,installments,introductions,introduction-requests,purchase-requests,settlements}/**` · `apps/etebar/app/api/personnel/me/credit-summary/route.ts` | impl-build | متوسط-بزرگ | ⬜ | |
-| [۰۵](./05-landing-credit-cta.md) | ۳ | `apps/etebar/app/api/session/landing/route.ts` · `apps/etebar/app/(landing)/components/session/hero-session.tsx` · `apps/etebar/app/(landing)/components/hero.tsx` · `apps/etebar/config/landing.ts` | impl-build | متوسط | ⬜ | |
-| [۰۶](./06-docs.md) | ۴ | `docs/etebar/features/CREDIT_MODULE.md` · `docs/etebar/tasks/IMPLEMENTATION_MAP.md` · `docs/etebar/ROADMAP.md` | impl-feature | کوچک-متوسط | ⬜ | |
-| [۰۷](./07-verify.md) | ۵ | `docs/etebar/tasks/credit-module-toggle/07-VERIFY-RESULT.md` · `apps/etebar/scripts/credit-module/**` | impl-verify | متوسط-بزرگ | ⬜ | |
+| [۰۱](./01-i18n-coming-soon.md) | ۱ | `apps/etebar/i18n/messages/{fa,en}.json` | impl-chore | کوچک | ✅ | `2f934a35` |
+| [۰۲](./02-page-lock.md) | ۲ | `apps/etebar/app/dashboard/{credits,purchase-requests,introductions,introduction-requests,installments,settlements}/layout.tsx` (۶ فایل تازه) | impl-feature | متوسط | ✅ | `92e2abc8` |
+| [۰۳](./03-sidebar-coming-soon.md) | ۲ | `apps/etebar/config/menu.ts` · `apps/etebar/components/providers/credit-module-provider.tsx` · `apps/etebar/app/dashboard/layout.tsx` · `apps/etebar/components/layouts/dashboard-layout.tsx` · `apps/etebar/components/layouts/sidebar/sidebar-menu.tsx` | impl-feature | متوسط | ✅ | `8e2e8a46` |
+| [۰۴](./04-api-close.md) | ۲ | `apps/etebar/app/api/{credits,installments,introductions,introduction-requests,purchase-requests,settlements}/**` · `apps/etebar/app/api/personnel/me/credit-summary/route.ts` | impl-build | متوسط-بزرگ | ✅ | `d8f2e84e` |
+| [۰۵](./05-landing-credit-cta.md) | ۳ | `apps/etebar/app/api/session/landing/route.ts` · `apps/etebar/app/(landing)/components/session/hero-session.tsx` · `apps/etebar/app/(landing)/components/hero.tsx` · `apps/etebar/config/landing.ts` | impl-build | متوسط | ✅ | `56ebca30` |
+| [۰۶](./06-docs.md) | ۴ | `docs/etebar/features/CREDIT_MODULE.md` · `docs/etebar/tasks/IMPLEMENTATION_MAP.md` · `docs/etebar/ROADMAP.md` | impl-feature | کوچک-متوسط | ✅ | `1bababd2` |
+| [۰۷](./07-verify.md) | ۵ | `docs/etebar/tasks/credit-module-toggle/07-VERIFY-RESULT.md` · `apps/etebar/scripts/credit-module/**` | impl-verify | متوسط-بزرگ | ⏭ تست مرورگر سعید روی production | — |
 
 ### توصیهٔ agent — یک خط دلیل برای هرکدام
 
