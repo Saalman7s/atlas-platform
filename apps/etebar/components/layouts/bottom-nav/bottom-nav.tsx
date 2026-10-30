@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Menu as MenuIcon } from 'lucide-react'
+import { Hourglass, Menu as MenuIcon } from 'lucide-react'
 import { KeenIcon, Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from '@atlas/ui'
 import { cn } from '@/lib/utils'
 import { useCurrentUser } from '@/hooks/use-current-user'
@@ -61,10 +61,13 @@ export function BottomNav() {
             <div className="flex flex-1 items-center justify-center">
               <Link
                 href="/dashboard/my-shares"
-                aria-label="خرید سهام"
-                className="-mt-6 flex size-13 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-transform active:scale-95"
+                aria-label="سهام من"
+                className="-mt-6 flex flex-col items-center gap-1 active:scale-95 transition-transform"
               >
-                <KeenIcon icon="chart-pie-3" className="text-2xl" />
+                <span className="flex size-13 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30">
+                  <KeenIcon icon="chart-pie-3" className="text-2xl" />
+                </span>
+                <span className={cn(LABEL, isActive('/dashboard/my-shares') ? 'text-primary' : 'text-muted-foreground')}>سهام من</span>
               </Link>
             </div>
           )}
@@ -73,7 +76,7 @@ export function BottomNav() {
 
           {creditLocked ? (
             <span className={cn(ITEM, 'cursor-not-allowed opacity-60')} aria-disabled="true">
-              <KeenIcon icon="wallet" className="relative z-10 text-lg text-muted-foreground" />
+              <Hourglass className="relative z-10 size-[18px] text-muted-foreground" />
               <span className={cn(LABEL, 'text-muted-foreground')}>اعتبار (به‌زودی)</span>
             </span>
           ) : (

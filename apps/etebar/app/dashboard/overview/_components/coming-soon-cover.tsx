@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Lock } from 'lucide-react'
+import { Hourglass } from 'lucide-react'
 import { Badge } from '@atlas/ui'
 
 interface IComingSoonCoverProps {
@@ -21,7 +21,7 @@ export function ComingSoonCover({ active = true, title, description, className, 
       </div>
       <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-background/70 backdrop-blur-sm">
         <div className="flex flex-col items-center gap-2 text-center px-6">
-          <Lock className="size-6 text-muted-foreground" />
+          <Hourglass className="size-6 text-muted-foreground" />
           <p className="text-sm font-medium text-foreground">{title}</p>
           <Badge variant="warning" appearance="light" size="sm">
             به‌زودی

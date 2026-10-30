@@ -3,6 +3,7 @@ import { currentUser } from '@/lib/current-user'
 import { db } from '@/lib/db'
 import { Container } from '@atlas/ui'
 import { Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { ProfileHero } from './_components/profile-hero'
 import { ProfileActivity, ProfileInfo } from './_components/profile-info'
 import { ChangePasswordForm } from './_components/change-password-form'
 
@@ -24,6 +25,7 @@ export default async function ProfilePage() {
 
   return (
     <>
+      {profile ? <ProfileHero name={profile.name} phone={profile.phone} role={profile.role} /> : null}
       <Container>
         <Toolbar>
           <ToolbarHeading>

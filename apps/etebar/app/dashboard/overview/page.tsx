@@ -218,7 +218,7 @@ export default async function DashboardPage() {
               </ComingSoonCover>
             </div>
             <div className="lg:col-span-2">
-              <ComingSoonCover title="نمودار تراز مالی — ترازنامه" description="پس از دریافت ارقام ترازنامه از تعاونی فعال می‌شود.">
+              <ComingSoonCover title="نمودار تراز مالی — ترازنامه">
                 <EarningsChart monthsData={monthsData} />
               </ComingSoonCover>
             </div>
