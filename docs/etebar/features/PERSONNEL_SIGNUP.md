@@ -327,7 +327,10 @@ Request:
 }
 ```
 
-### 8.2 لاگین با OTP (بدون رمز)
+### 8.2 لاگین با OTP (بدون رمز) — ⚠️ حذف شد (۱۴۰۵/۰۸/۰۹)
+
+> ورود رمز-اول شد؛ route های `login-otp/{send,verify}` حذف شده‌اند و OTP فقط برای `password/forgot/*` و ثبت‌نام می‌ماند. بلوک زیر فقط سابقه است.
+
 ```typescript
 // مرحله 1: درخواست OTP
 POST /api/auth/login-otp/send
@@ -381,13 +384,13 @@ Request:
 ## 10. پیاده‌سازی (Implementation Checklist)
 
 ### Phase 1: Backend API
-- [x] `POST /api/auth/personnel/verify` - بررسی وجود پرسنل (دو‌حالته: CODE/NATIONAL)
+- [x] `POST /api/auth/personnel/verify` - بررسی وجود پرسنل (از ۱۴۰۵/۰۸/۰۹ فقط با کد ملی + تاریخ تولد؛ حالت‌های CODE/NATIONAL حذف شد)
 - [x] `POST /api/auth/personnel/send-otp` - ارسال OTP
 - [x] `POST /api/auth/personnel/register` - ثبت‌نام نهایی
 - [x] `POST /api/auth/identify` - قدم اول ورود یکپارچه (بررسی وجود هر نوع کاربر با شماره موبایل)
-- [x] `POST /api/auth/login-otp/send` - لاگین با OTP (برای هر کاربری، نه فقط پرسنل)
-- [x] تایید OTP لاگین - مستقیم از طریق provider «otp» در `@atlas/auth` (نه یک endpoint جدا)
-- [x] `POST /api/auth/personnel/retired/create` + `.../retired/register` - ثبت‌نام بازنشسته
+- [x] ~~`POST /api/auth/login-otp/send`~~ - **حذف شد ۱۴۰۵/۰۸/۰۹** (ورود رمز-اول)
+- [x] ~~تایید OTP لاگین~~ - provider «otp» در `@atlas/auth` می‌ماند (vakil-yar)، ولی در `apps/etebar/lib/auth.ts` فیلتر شد
+- [x] ~~`retired/create` + `retired/register`~~ - **حذف شد ۱۴۰۵/۰۸/۰۹**؛ بازنشستهٔ در فهرست از فرم واحد، و خارج از فهرست طبق `IDENTITY_VERIFICATION.md` §۷.۴
 - [x] سرویس ارسال SMS - `@atlas/sms` (SMS.ir)
 - [x] Validation: کد ملی ایران
 - [ ] Rate limiting middleware - فقط rate limit ساده‌ی OTP (۵ در ساعت) در `lib/otp.ts` هست، middleware عمومی‌تر نه
