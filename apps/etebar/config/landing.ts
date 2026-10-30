@@ -158,6 +158,15 @@ export interface LandingContent {
     /** خط خنثی برای خرید در انتظار تأیید — فقط هیرو، فقط member && purchaseAwaitingApproval
      * (بر بالانس/دعوت ۰ سهم مقدم است؛ PACK.md §۱۱ پاسخ ۳ — بر کارت ۰۴ مقدم). */
     awaitingApproval: string
+    /** دکمهٔ سوم هیرو (credit-module-toggle کارت ۰۵) — فقط member. `disabled` وقتی کلید خاموش است. */
+    credit: {
+      /** 'سامانه اعتبار — به‌زودی' — غیرقابل‌کلیک با نشان «به‌زودی». */
+      disabled: string
+      request: LandingLink
+      followUp: LandingLink
+      purchase: LandingLink
+      installments: LandingLink
+    }
   }
   hero: Draftable & {
     badge: string
@@ -655,6 +664,14 @@ export function getLandingContent(): LandingContent {
       zeroSharesInvite: 'جایگاه شما در تعاونی آماده است؛ با خرید سهام رسماً در سرمایه‌ی آن سهیم شوید.',
       // تأیید سعید ۱۴۰۵/۰۸/۰۹ (PACK.md §۱۱ پاسخ ۳) — خط خنثی، بی کلمه‌ی «در انتظار»/«رد»/«تأیید» منفی.
       awaitingApproval: 'خرید شما ثبت شده و در انتظار تأیید تعاونی است',
+      credit: {
+        disabled: 'سامانه اعتبار — به‌زودی',
+        // مقصدها امروز صفحه‌ی مدیریتی‌اند؛ صفحه‌ی اعتبار عضومحور وجود ندارد — PACK.md سؤال باز ۳
+        request: { label: 'درخواست اعتبار', href: '/dashboard/credits' },
+        followUp: { label: 'پیگیری درخواست اعتبار', href: '/dashboard/credits' },
+        purchase: { label: 'خرید اعتباری', href: '/dashboard/introduction-requests/new' },
+        installments: { label: 'نمایش اقساط', href: '/dashboard/installments' },
+      },
     },
     hero: isGasCoop
       ? {

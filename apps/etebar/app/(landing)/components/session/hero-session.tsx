@@ -21,6 +21,16 @@ export interface HeroSessionLabels {
   balance: string
   zeroSharesInvite: string
   awaitingApproval: string
+  /** دکمهٔ سوم هیرو — رشته‌ها از `session.credit` ی config (credit-module-toggle کارت ۰۵) */
+  credit: {
+    disabled: string
+    request: { label: string; href: string }
+    followUp: { label: string; href: string }
+    purchase: { label: string; href: string }
+    installments: { label: string; href: string }
+  }
+  /** نشان «به‌زودی» کنار دکمهٔ غیرفعال */
+  soonLabel: string
 }
 
 /**
@@ -45,15 +55,47 @@ function resolveLine(labels: HeroSessionLabels, data: LandingShareState): string
 /** دکمه‌های هیرو — ترتیب عیناً جدول کارت ۰۴: دوره باز ⇒ [خرید سهام، ورود به پیشخوان]؛ دوره بسته
  * و عضو ⇒ [ورود به پیشخوان، گزارش تعاونی]؛ غیرعضو ⇒ [ورود به پیشخوان]. خرید در انتظار تأیید ⇒
  * فقط [ورود به پیشخوان] (PACK.md §۱۱ پاسخ ۳ — همان دلیل بالا). */
+const CREDIT_LABEL_KEY = {
+  REQUEST: 'request',
+  FOLLOW_UP: 'followUp',
+  PURCHASE: 'purchase',
+  INSTALLMENTS: 'installments',
+} as const
+
+/** دکمهٔ سوم (اعتبار) — فقط برای عضو. کلید خاموش ⇒ span غیرقابل‌کلیک (نه <a>، مثل CtaButton با soon)؛
+ * روشن ⇒ یکی از چهار دکمه بر اساس action. هیچ عددی نمایش داده نمی‌شود. */
+function CreditButton({ labels, data }: { labels: HeroSessionLabels; data: LandingShareState }) {
+  if (!data.member) return null
+  if (!data.credit?.enabled) {
+    return (
+      <span
+        aria-disabled="true"
+        className="inline-flex cursor-not-allowed items-center justify-center gap-2.5 rounded-2xl border border-dashed border-white/25 px-7 py-3.5 text-lg font-semibold text-white/60"
+      >
+        {labels.credit.disabled}
+        <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-bold text-[var(--lk-blue-soft)]">{labels.soonLabel}</span>
+      </span>
+    )
+  }
+  const cta = labels.credit[CREDIT_LABEL_KEY[data.credit.action]]
+  return <SessionCtaLink href={cta.href} label={cta.label} variant="onDark" size="lg" />
+}
+
 function HeroButtons({ labels, data }: { labels: HeroSessionLabels; data: LandingShareState }) {
   if (data.purchaseAwaitingApproval) {
-    return <SessionCtaLink href={labels.panelCta.href} label={labels.panelCta.label} variant="primary" size="lg" />
+    return (
+      <>
+        <SessionCtaLink href={labels.panelCta.href} label={labels.panelCta.label} variant="primary" size="lg" />
+        <CreditButton data={data} labels={labels} />
+      </>
+    )
   }
   if (data.purchaseOpen) {
     return (
       <>
         <SessionCtaLink href={labels.purchaseCta.href} label={labels.purchaseCta.label} variant="onDark" size="lg" />
         <SessionCtaLink href={labels.panelCta.href} label={labels.panelCta.label} variant="primary" size="lg" />
+        <CreditButton data={data} labels={labels} />
       </>
     )
   }
@@ -62,6 +104,7 @@ function HeroButtons({ labels, data }: { labels: HeroSessionLabels; data: Landin
       <>
         <SessionCtaLink href={labels.panelCta.href} label={labels.panelCta.label} variant="primary" size="lg" />
         <SessionCtaLink href={labels.reportCta.href} label={labels.reportCta.label} variant="onDark" size="lg" />
+        <CreditButton data={data} labels={labels} />
       </>
     )
   }
