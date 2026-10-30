@@ -54,7 +54,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       if (!freshShare || freshShare.membershipNumber != null) {
         throw new ApproveRejected('این سهامدار قبلاً شمارهٔ عضویت گرفته است')
       }
-      const eligibility = await getShareEligibility(personnel)
+      const eligibility = await getShareEligibility(personnel, { requireConfirmation: false })
       if (!eligibility.ok) {
         throw new ApproveRejected(`احراز/شرایط این پرسنل دیگر برقرار نیست: ${eligibility.reason}`, 422)
       }
