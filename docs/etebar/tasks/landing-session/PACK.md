@@ -144,6 +144,10 @@ type LandingShareState = {
   member: boolean
   shareQuantity: number | null   // null وقتی member=false
   purchaseOpen: boolean          // دوره‌ی خرید سهام برای این فرد باز است؟ تنها گیت لندینگ
+  // بازنگری ۱۴۰۵/۰۸/۰۹ (پاسخ سعید §۱۱ بند ۳): خرید AWAITING_APPROVAL/REJECTED/PENDING ⇒ یک خط
+  // خنثی («خرید شما ثبت شده و در انتظار تأیید تعاونی است»). فقط وقتی member=true؛ false در غیر
+  // این صورت. منطق hasOpenPurchase عیناً `app/api/shares/me/route.ts` (سه وضعیت بالا).
+  purchaseAwaitingApproval: boolean
 }
 ```
 
