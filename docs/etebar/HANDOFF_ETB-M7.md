@@ -23,7 +23,7 @@
 
 **landing-session** — ۰۰ `95fb8a18` · ۰۱ `24734fa1` + `724bc22f` (`purchaseAwaitingApproval`) · ۰۲ `ab0beee4` (`/` = ○ با revalidate 300) · ۰۳ `436ee46e`. مانده: ۰۴، ۰۵، ۰۶، ۰۷.
 
-**credit-module-toggle** (بسته‌ی تازه، معمار `5d536227`) — کارت ۰۰ در لحظه‌ی تحویل در حال اجرا بود (فایل‌های `lib/credit-module/**`, `settings.ts`, `settings-tabs.tsx`, `credit-module-form.tsx`). **اول `git log`/`git status` را ببین:** اگر کامیت `credit-module` ی کارت ۰۰ نیست، کارت ۰۰ را دوباره بده (فایل‌های نیمه‌کاره را بررسی کن، پاک نکن).
+**credit-module-toggle** (بسته‌ی تازه، معمار `5d536227`) — کارت ۰۰ ✅ `4c02f502` (تنظیم `creditModule.enabled`، `isCreditLockedFor`، ۲۳۱/۲۳۱ تست، typecheck صفر). یادداشت: grep ی پذیرش #۴ کارت ۰۰ ۹ تطابق قدیمی بی‌ربط (users/logs) دارد — باریک‌ترش کن، شکست نیست.
 
 **my-shares-v2** — فقط بریف + پاسخ سعید (`c60a8dcd`)؛ کارت ندارد.
 
@@ -40,7 +40,7 @@
 - **قالب‌های پیامک:** سعید شماره‌ها را می‌دهد؛ جایگاه env آماده است (`apps/etebar/.env.example:40-53`). چهار قالب منتظر شماره: SHARE_PAID (`NAME,AMOUNT,QUANTITY`) · SHARE_APPROVED (`NAME,QUANTITY,TOTAL,MEMBERSHIP`) · REGISTRATION_REJECTED/APPROVED (`NAME,TENANT`).
 
 ## کار باز به ترتیب (همه dev)
-1. وضعیت کارت ۰۰ ی credit-module-toggle (بالا).
+1. ردیف‌های وضعیت PACKها را به‌روز کن (reg-v2 ۰۷ `92065678`، ۰۸ `44785003`؛ landing ۰۱ `24734fa1`+`724bc22f`، ۰۰ `95fb8a18`، ۰۲ `ab0beee4`، ۰۳ `436ee46e`؛ credit ۰۰ `4c02f502`).
 2. registration-v2 کارت ۰۹ (e2e؛ `flow.mjs`/`deadline.mjs` هنوز `login-otp/send` حذف‌شده و `mode:'CODE'` را می‌زنند) ⇒ ۱۰ (docs).
 3. landing-session ۰۴ ⇒ ۰۵ ⇒ ۰۶ (کارت ۰۴ اصلاح‌شده‌ی معمار + پاسخ‌های بالا؛ `TODO(saeed)` جمله را با «ب» جایگزین کن).
 4. credit-module-toggle ۰۱…۰۶ (۰۵ پس از landing ۰۴/۰۵).
