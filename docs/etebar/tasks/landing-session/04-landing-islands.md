@@ -59,7 +59,7 @@
 
 `test:` host (`PORT=4100 ETEBAR_KYC_PROVIDER=mock pnpm dev:etebar`)
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 pnpm --filter @atlas/etebar typecheck
 node apps/etebar/scripts/landing-session/check.mjs
 ```

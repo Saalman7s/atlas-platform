@@ -41,7 +41,7 @@
 
 `test:` host
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 wc -l docs/core/auth/SESSION_AREA.md
 grep -c "SESSION_AREA" docs/core/INDEX.md
 grep -n "landing-session" docs/etebar/features/landing.md

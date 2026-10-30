@@ -25,14 +25,14 @@
   کارت ۰۲ از آن حذف کرده است. اگر هنوز آن‌جا هستند، خودت حذفشان نکن و در گزارش بنویس.
 - قواعد مخزنی که این کارت لازم دارد (چون `AGENTS.md` روی تو بار نمی‌شود):
   - هرگز `git add -A` یا `git add .` — همیشه مسیر صریح، و `git status` قبل از کامیت.
-  - کامیت فقط روی شاخهٔ جاری `etebar/etb-m6` در همین worktree
-    (`/home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6`). `git -C` به جای دیگر نه.
+  - کامیت فقط روی شاخهٔ جاری `etebar/etb-m7` در همین worktree
+    (`/home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7`). `git -C` به جای دیگر نه.
   - دستورها از ریشهٔ همان worktree، با `pnpm`.
   - هیچ فایل `.env*`، هیچ چیزی زیر `docker-compose.prod.yml`.
 
 `test:` host
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 ls apps/etebar/app/api/auth/personnel/retired apps/etebar/app/api/auth/register 2>&1 | grep -c 'No such file'
 grep -rn "registerSchema\|RegisterInput\|retired/create\|retired/register" apps/etebar --include=*.ts --include=*.tsx | grep -v node_modules | wc -l
 pnpm --filter @atlas/etebar typecheck

@@ -33,7 +33,7 @@
 
 `test:` host
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 pnpm --filter @atlas/database db:generate:etebar
 docker exec atlas-postgres-dev psql -U atlas -d etebar_db -Atc "select count(*) from information_schema.columns where table_name='Personnel' and (column_name like 'registration%' or column_name='selfRegisteredOffRoster')"
 docker exec atlas-postgres-dev psql -U atlas -d etebar_db -Atc "select 1 from pg_type where typname='RegistrationApprovalStatus'"

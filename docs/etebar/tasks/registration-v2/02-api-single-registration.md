@@ -49,7 +49,7 @@
 
 `test:` host (دیتابیس dev + `PORT=4100 ETEBAR_KYC_PROVIDER=mock pnpm dev:etebar`)
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 node apps/etebar/scripts/e2e-phase-a/setup.mjs    # پرسوناها را می‌سازد
 curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:4100/api/auth/personnel/verify -H 'content-type: application/json' -d '{"nationalCode":"9900000021","birthDate":"1370/02/20","mobile":"09990000002","consent":true}'
 curl -s -X POST localhost:4100/api/auth/personnel/verify -H 'content-type: application/json' -d '{"nationalCode":"0499370899","birthDate":"1370/01/01","mobile":"09121234567","consent":true}' | head -c 200

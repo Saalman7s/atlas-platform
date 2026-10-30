@@ -26,7 +26,7 @@ helper ها از `@atlas/auth/session/client` (کارت ۰۰): `markSessionIndic
 
 `test:` host (`PORT=4100 ETEBAR_KYC_PROVIDER=mock pnpm dev:etebar`)
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 pnpm --filter @atlas/etebar typecheck
 grep -n "SessionIndicatorSync" apps/etebar/app/providers.tsx
 ```

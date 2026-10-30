@@ -45,7 +45,7 @@
 
 `test:` host
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 grep -c '^| ' docs/etebar/tasks/registration-v2/00-AUDIT-RESULT.md
 grep -cE 'حذف|بماند' docs/etebar/tasks/registration-v2/00-AUDIT-RESULT.md
 grep -cE 'REAL|NOT-REPRODUCIBLE-IN-CODE|UNDECIDABLE' docs/etebar/tasks/registration-v2/00-AUDIT-RESULT.md

@@ -46,7 +46,7 @@
 
 `test:` host (`PORT=4100 ETEBAR_KYC_PROVIDER=mock pnpm dev:etebar`)
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 pnpm --filter @atlas/etebar typecheck
 curl -s -o /dev/null -w 'login-otp %{http_code}\n' -X POST localhost:4100/api/auth/login-otp/send -H 'content-type: application/json' -d '{"phone":"09990000002"}'
 before=$(docker exec atlas-postgres-dev psql -U atlas -d etebar_db -Atc "select count(*) from \"OTP\"") ; curl -s -X POST localhost:4100/api/auth/identify -H 'content-type: application/json' -d '{"phone":"09990000002"}' ; docker exec atlas-postgres-dev psql -U atlas -d etebar_db -Atc "select count(*) from \"OTP\"" ; echo "before=$before"

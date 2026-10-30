@@ -41,7 +41,7 @@
 
 `test:` host (دیتابیس dev تازه، `PORT=4100 ETEBAR_KYC_PROVIDER=mock pnpm dev:etebar`)
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 pnpm --filter @atlas/etebar test
 node apps/etebar/scripts/e2e-phase-a/setup.mjs && node apps/etebar/scripts/e2e-phase-a/run14.mjs
 grep -c 'login-otp' apps/etebar/scripts/e2e-phase-a/*.mjs | grep -v ':0' | wc -l

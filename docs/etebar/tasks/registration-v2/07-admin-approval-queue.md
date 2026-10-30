@@ -45,7 +45,7 @@
 
 `test:` host (`PORT=4100 ETEBAR_KYC_PROVIDER=mock pnpm dev:etebar`؛ بعد از کارت ۰۶ یک رکورد `PENDING` هست)
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 pnpm --filter @atlas/etebar typecheck
 # با نشست مدیر (saeed@aatilis.ir / 123456، provider «password») — الگوی Client در scripts/e2e-phase-a/lib.mjs
 curl -s -b /tmp/c07 localhost:4100/api/personnel/registration-approvals | head -c 300

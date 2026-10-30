@@ -68,7 +68,7 @@
 
 `test:` host (`PORT=4100 ETEBAR_KYC_PROVIDER=mock pnpm dev:etebar`)
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 pnpm --filter @atlas/etebar test   # دو فایل تست واحد بالا
 V='{"nationalCode":"0499370899","birthDate":"1370/01/01","mobile":"09990000091","consent":true}'
 curl -s -o /dev/null -w 'off %{http_code}\n' -X POST localhost:4100/api/auth/personnel/verify -H 'content-type: application/json' -d "$V"
