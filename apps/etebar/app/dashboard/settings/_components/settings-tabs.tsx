@@ -11,6 +11,7 @@ import { OrganizationalUnitsForm } from './organizational-units-form'
 import { PersonnelTools } from './personnel-tools'
 import { IdentitySettingsForm } from './identity-settings-form'
 import { EnrollmentDeadlineForm } from './enrollment-deadline-form'
+import { RegistrationSettingsForm } from './registration-settings-form'
 
 interface SettingItem {
   key: string
@@ -35,6 +36,7 @@ export function SettingsTabs({
         <TabsTrigger value="identity" data-testid="settings-tab-identity">{t('identity.settings.title')}</TabsTrigger>
         <TabsTrigger value="shares" data-testid="settings-tab-shares">{SETTINGS_GROUPS.shares}</TabsTrigger>
         <TabsTrigger value="enrollment" data-testid="settings-tab-enrollment">{SETTINGS_GROUPS.enrollment}</TabsTrigger>
+        <TabsTrigger value="registration" data-testid="settings-tab-registration">{SETTINGS_GROUPS.registration}</TabsTrigger>
         <TabsTrigger value="tools">ابزارها</TabsTrigger>
       </TabsList>
       <TabsContent value="general">
@@ -64,6 +66,9 @@ export function SettingsTabs({
       </TabsContent>
       <TabsContent value="enrollment">
         <EnrollmentDeadlineForm items={groups.enrollment ?? []} />
+      </TabsContent>
+      <TabsContent value="registration">
+        <RegistrationSettingsForm items={groups.registration ?? []} />
       </TabsContent>
       <TabsContent value="tools">
         <PersonnelTools />
