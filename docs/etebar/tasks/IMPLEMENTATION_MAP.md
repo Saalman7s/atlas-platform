@@ -112,6 +112,10 @@
 
 ---
 
+### ✅ سهام من v2 (my-shares-v2) — [`tasks/my-shares-v2/PACK.md`](./my-shares-v2/PACK.md)
+- دروازهٔ پرداخت = `getShareEligibility` (`lib/personnel/share-eligibility.ts`) + دلیل `PROFILE_NOT_CONFIRMED`؛ `POST /api/shares/confirm-profile`؛ ستون‌های `Personnel.profileConfirmedAt/profileConfirmedHash`؛ `computeProfileHash` در `lib/personnel/profile-confirmation.ts`
+- UI: `app/dashboard/my-shares/_components/{share-plan-card,buy-shares-dialog}.tsx` (دکمهٔ هوشمند + مرحلهٔ تأیید) · `complete-profile/**` (اصلاح کد ملی تا قبل از احراز) · `components/shared/identity-problems-banner.tsx`
+
 ### ✅ کلید سامانه اعتبار (credit-module-toggle) — [`features/CREDIT_MODULE.md`](../features/CREDIT_MODULE.md)
 - `lib/credit-module/**` (`rules.ts` قاعدهٔ نقش و ماشین حالت دکمهٔ هیرو، `index.ts` گارد سروری، `content.ts` متن «به‌زودی») · تب «سامانه اعتبار»: `app/dashboard/settings/_components/credit-module-form.tsx`
 - `layout.tsx` ی قفل در `app/dashboard/{credits,purchase-requests,introductions,introduction-requests,installments,settlements,suppliers,contracts,promotions}/` — دوباره نسازید
