@@ -111,7 +111,10 @@
 ### ✅ سیستم (System)
 - `app/dashboard/users/page.tsx` — کاربران سیستم
 - `app/dashboard/logs/page.tsx` — لاگ فعالیت‌ها
-- `app/dashboard/settings/page.tsx` — تنظیمات سیستم (گروه‌ها: عمومی، اعتبارات، احراز هویت، سهام، مهلت ثبت‌نام/خرید ETB-M5)
+- `app/dashboard/settings/page.tsx` — تنظیمات سیستم (گروه‌ها: عمومی، اعتبارات، احراز هویت، سهام، مهلت ثبت‌نام/خرید ETB-M5، سامانه اعتبار ETB-M7)
+- `lib/credit-module/**` — کلید `creditModule.enabled`، `isCreditLockedFor`، `landingCreditAction`، متن «به‌زودی» (`features/CREDIT_MODULE.md`)
+- `app/dashboard/{credits,purchase-requests,introductions,introduction-requests,installments,settlements,suppliers,contracts,promotions}/layout.tsx` — قفل «به‌زودی» صفحه‌ها (۹ فایل)
+- `app/dashboard/settings/_components/credit-module-form.tsx` — تب «سامانه اعتبار»؛ `components/providers/credit-module-provider.tsx` — مقدار کلید برای سایدبار
 - `app/dashboard/profile/page.tsx` — پروفایل کاربر
 - `app/(landing)/components/session/**` — جزیره‌های نشست لندینگ (هدر/هیرو؛ landing-session، مکانیزم: `docs/core/auth/SESSION_AREA.md`)
 - `app/api/session/landing/route.ts` — endpoint ی `no-store` ی جزیره‌ها (`SessionAreaEnvelope<LandingShareState>`)
