@@ -35,7 +35,7 @@
 
 `test:` host (`PORT=4100 ETEBAR_KYC_PROVIDER=mock pnpm dev:etebar`)
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 pnpm --filter @atlas/etebar typecheck
 curl -s -c /tmp/c03 -b /tmp/c03 localhost:4100/api/settings | grep -o 'registration\.\(allowOffRoster\|offRosterApproval\)' | sort -u
 ```

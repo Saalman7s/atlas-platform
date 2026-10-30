@@ -39,7 +39,7 @@
 
 `test:` host
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 grep -c "پنل" apps/etebar/config/landing.ts
 grep -n "پنل" apps/etebar/config/landing.ts
 pnpm --filter @atlas/etebar typecheck

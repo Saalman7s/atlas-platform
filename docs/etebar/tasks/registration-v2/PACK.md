@@ -2,7 +2,7 @@
 
 spec: `docs/etebar/features/IDENTITY_VERIFICATION.md` §۷.۲–۷.۴ · §۷.۶ · §۷.۷
 نقشه: `docs/etebar/tasks/IMPLEMENTATION_MAP.md` · قواعد مخزن: `AGENTS.md` ریشه · قواعد UI: `docs/core/AGENT_TEMPLATE.md`
-worktree: `/home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6` — شاخه `etebar/etb-m6`. `git -C` به جای دیگر **نه**.
+worktree: `/home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7` — شاخه `etebar/etb-m7`. `git -C` به جای دیگر **نه**.
 پیشوند کامیت: `feat(etebar):` مگر کارت چیز دیگری بگوید.
 
 > ⚠️ انحراف آگاهانه از `IMPLEMENTATION_MANAGEMENT.md` §۴-۰ قاعدهٔ دوم: کارت‌ها به **فارسی** و در
@@ -60,7 +60,7 @@ worktree: `/home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6` — ش
 همه‌چیز روی **هاست**، از ریشهٔ همین worktree. هیچ کارتی `prisma generate` را داخل کانتینر نمی‌زند.
 
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 atlas-dc up -d db redis minio          # Postgres: localhost:15432 · کانتینر atlas-postgres-dev
 PORT=4100 ETEBAR_KYC_PROVIDER=mock pnpm dev:etebar
 ```

@@ -27,7 +27,7 @@
 
 `test:` host
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 pnpm --filter @atlas/etebar typecheck
 pnpm --filter @atlas/etebar build 2>&1 | tee /tmp/etb-build.log | grep -E "^[^ ]*[●○ƒ] +/$|Route \(app\)"
 grep -E "[●○ƒ] +/ " /tmp/etb-build.log

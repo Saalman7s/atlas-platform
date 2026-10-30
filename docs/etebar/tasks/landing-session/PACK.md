@@ -2,7 +2,7 @@
 
 spec: این فایل (§تصمیم‌های سعید) · سند لندینگ: `docs/etebar/features/landing.md`
 نقشه: `docs/etebar/tasks/IMPLEMENTATION_MAP.md` · قواعد مخزن: `AGENTS.md` ریشه · قواعد UI: `docs/core/AGENT_TEMPLATE.md`
-worktree: `/home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6` — شاخه `etebar/etb-m6`. `git -C` به جای دیگر **نه**.
+worktree: `/home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7` — شاخه `etebar/etb-m7`. `git -C` به جای دیگر **نه**.
 پیشوند کامیت: در هر کارت نوشته شده (سه پکیج مختلف لمس می‌شود، یک پیشوند مشترک غلط است).
 
 > ⚠️ انحراف آگاهانه از `IMPLEMENTATION_MANAGEMENT.md` §۴-۰ قاعدهٔ دوم: کارت‌ها **فارسی** و در
@@ -93,7 +93,7 @@ CSS تصمیم می‌گیرد کدام دیده شود. همان الگوی `ne
 ## ۶. محیط اجرا و تست
 
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 atlas-dc up -d db redis minio                  # Postgres: localhost:15432 · کانتینر atlas-postgres-dev
 PORT=4100 ETEBAR_KYC_PROVIDER=mock pnpm dev:etebar
 ```
@@ -107,8 +107,8 @@ PORT=4100 ETEBAR_KYC_PROVIDER=mock pnpm dev:etebar
 - **مرورگر = `playwright-core@1.49.0` از virtual store + Chrome سیستم.** سنجیده و اجراشده:
   ```js
   import { createRequire } from 'node:module'
-  const require = createRequire('/home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6/')
-  const { chromium } = require('/home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6/node_modules/.pnpm/playwright-core@1.49.0/node_modules/playwright-core')
+  const require = createRequire('/home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7/')
+  const { chromium } = require('/home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7/node_modules/.pnpm/playwright-core@1.49.0/node_modules/playwright-core')
   const b = await chromium.launch({ channel: 'chrome', headless: true })   // ⇒ /usr/bin/google-chrome 155
   ```
   `playwright-core` از ریشه resolve **نمی‌شود** (مال `services/kalapix-worker` است) ⇒ همین مسیر مطلق،

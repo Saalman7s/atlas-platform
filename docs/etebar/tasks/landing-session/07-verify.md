@@ -15,7 +15,7 @@
   مربوط را `❌` نکن — مدیر این کار را می‌کند.
 - اجرا روی build ی production، نه dev — ISR فقط آن‌جا رفتار واقعی دارد:
   ```bash
-  cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+  cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
   pnpm --filter @atlas/etebar build 2>&1 | tee /tmp/etb-verify-build.log
   cd apps/etebar && PORT=4110 ./node_modules/.bin/next start &
   ```

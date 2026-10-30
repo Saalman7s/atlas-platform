@@ -35,7 +35,7 @@
 
 `test:` host (`PORT=4100 ETEBAR_KYC_PROVIDER=mock pnpm dev:etebar`)
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 pnpm --filter @atlas/etebar typecheck
 grep -cE 'MODE_OPTIONS|personnelCode|signup-personnel-code|lastName' 'apps/etebar/app/(auth)/register/personnel/step-1/page.tsx'; grep -cE 'signup-national-code|signup-birth-date|signup-consent' 'apps/etebar/app/(auth)/register/personnel/step-1/page.tsx'
 for u in /register/personnel/step-1?mobile=09990000002 /register/personnel/retired/step-1; do curl -s -o /dev/null -w "$u %{http_code}\n" "localhost:4100$u"; done

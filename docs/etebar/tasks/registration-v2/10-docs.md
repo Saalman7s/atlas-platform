@@ -38,7 +38,7 @@
 
 `test:` host
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 grep -c 'login-otp' docs/etebar/features/IDENTITY_VERIFICATION.md docs/etebar/features/PERSONNEL_SIGNUP.md
 grep -c -e 'registration.allowOffRoster' -e 'registration.offRosterApproval' -e 'PENDING_APPROVAL' docs/etebar/features/IDENTITY_VERIFICATION.md
 grep -c -e 'register/personnel/retired' -e 'api/auth/login-otp' -e 'api/auth/personnel/retired' docs/etebar/tasks/IMPLEMENTATION_MAP.md

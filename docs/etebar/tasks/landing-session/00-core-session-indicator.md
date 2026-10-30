@@ -52,7 +52,7 @@
 
 `test:` host
 ```bash
-cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m6
+cd /home/tech01/projects/atlas-platform/.claude/worktrees/etb-m7
 node -e "const p=require('./packages/core/auth/package.json');console.log(Object.keys(p.exports).join(','))"
 ./node_modules/.bin/tsc --noEmit --strict --jsx react-jsx --module esnext --moduleResolution bundler \
   --target ES2020 --skipLibCheck --types react packages/core/auth/session/*.ts packages/core/auth/session/*.tsx
