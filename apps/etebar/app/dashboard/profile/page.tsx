@@ -2,8 +2,7 @@ import { redirect } from 'next/navigation'
 import { currentUser } from '@/lib/current-user'
 import { db } from '@/lib/db'
 import { Container } from '@atlas/ui'
-import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
-import { Button } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { ProfileActivity, ProfileInfo } from './_components/profile-info'
 import { ChangePasswordForm } from './_components/change-password-form'
 
@@ -15,7 +14,6 @@ export default async function ProfilePage() {
     where: { id: user.id },
     select: {
       name: true,
-      email: true,
       phone: true,
       role: true,
       isActive: true,
@@ -32,11 +30,6 @@ export default async function ProfilePage() {
             <ToolbarTitle>پروفایل کاربر</ToolbarTitle>
             <p className="text-sm text-muted-foreground">مدیریت اطلاعات کاربری، امنیت حساب و آخرین فعالیت‌ها</p>
           </ToolbarHeading>
-          <ToolbarActions>
-            <Button asChild variant="outline">
-              <a href="/dashboard/settings">تنظیمات</a>
-            </Button>
-          </ToolbarActions>
         </Toolbar>
       </Container>
       <Container>

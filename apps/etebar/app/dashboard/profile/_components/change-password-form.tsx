@@ -45,7 +45,6 @@ export function ChangePasswordForm() {
     <Card className="min-w-full">
       <CardHeader>
         <CardTitle>تغییر رمز عبور</CardTitle>
-        <p className="text-sm text-muted-foreground">الگوی امنیتی متریک را با اعتبارسنجی کامل روی رمز عبور جدید اعمال کنید.</p>
       </CardHeader>
       <CardContent className="pt-5">
         <Form {...form}>

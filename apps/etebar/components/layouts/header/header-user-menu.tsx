@@ -4,7 +4,7 @@ import { ReactNode } from 'react'
 import { signOut } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { UserRoundCog } from 'lucide-react'
+import { UserRound, UserRoundCog } from 'lucide-react'
 import {
   HeaderUserMenu as CoreHeaderUserMenu,
   DropdownMenuRadioGroup,
@@ -45,6 +45,20 @@ export function HeaderUserMenu({ trigger }: { trigger?: ReactNode }) {
   })
   const hasPersonnelLink = !!linkData?.hasPersonnelLink
 
+  // بج «سهامدار»/«پرسنل» — نقش‌های مدیریتی نقش خودشان را نشان می‌دهند
+  const { data: membership } = useQuery({
+    queryKey: ['auth', 'membership'],
+    queryFn: async () => {
+      const res = await fetch('/api/auth/membership')
+      return res.json()
+    },
+    staleTime: 5 * 60_000,
+  })
+  const role = user?.role ?? ''
+  const roleLabel =
+    role === 'PERSONNEL' ? (membership?.isShareholder ? 'سهامدار' : 'پرسنل') : (ROLE_LABELS[role] ?? role)
+  const subtitle = user?.phone || membership?.nationalCode || null
+
   async function switchPanel(mode: 'admin' | 'personal') {
     await update({ viewMode: mode })
     router.push('/dashboard')
@@ -77,9 +91,15 @@ export function HeaderUserMenu({ trigger }: { trigger?: ReactNode }) {
     <CoreHeaderUserMenu
       user={{
         name: user?.name,
-        subtitle: user?.email,
-        roleLabel: ROLE_LABELS[user?.role ?? ''] ?? user?.role,
+        subtitle,
+        roleLabel,
       }}
+      settingsHref={null}
+      avatar={
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
+          <UserRound className="size-5 text-primary" />
+        </span>
+      }
       trigger={trigger}
       onSignOut={() => signOut({ callbackUrl: '/login' })}
       extraMenuItems={panelSwitcher}
