@@ -35,6 +35,15 @@ export function isMobileCurrent(p: IdentitySnapshotPersonnel): boolean {
   )
 }
 
+/**
+ * نام پدر بعد از احراز فقط با مدیر عوض می‌شود (SHAREHOLDER_REGISTER.md §۵.۳) — ولی فقط وقتی مقداری
+ * برای حفظ هست. ثبت احوال بی نام پدر (یا mock) وگرنه فیلد الزامی پروفایل را برای همیشه خالی و
+ * خرید سهم را بسته نگه می‌داشت.
+ */
+export function isFatherNameLocked(p: IdentitySnapshotPersonnel & { fatherName: string | null }): boolean {
+  return isIdentityCurrent(p) && !!p.fatherName?.trim()
+}
+
 export type IdentityStatus = 'VERIFIED' | 'UNVERIFIED' | 'NEEDS_REVIEW'
 
 /** `NEEDS_REVIEW` مقدم است — حتی اگر snapshot موبایل/کد ملی هم‌خوان باشد */

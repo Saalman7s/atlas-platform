@@ -106,7 +106,7 @@
 ### ✅ سیستم (System)
 - `app/dashboard/users/page.tsx` — کاربران سیستم
 - `app/dashboard/logs/page.tsx` — لاگ فعالیت‌ها
-- `app/dashboard/settings/page.tsx` — تنظیمات سیستم
+- `app/dashboard/settings/page.tsx` — تنظیمات سیستم (گروه‌ها: عمومی، اعتبارات، احراز هویت، سهام، مهلت ثبت‌نام/خرید ETB-M5)
 - `app/dashboard/profile/page.tsx` — پروفایل کاربر
 - `app/dashboard/notifications/page.tsx` — اعلان‌ها
 

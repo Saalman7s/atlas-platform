@@ -77,4 +77,21 @@ describe('decideIdentity', () => {
     })
     expect(result).toEqual({ code: 'SERVICE_UNAVAILABLE', kycErrorCode: 'SERVICE_UNAVAILABLE', message: 'در دسترس نیست' })
   })
+
+  it('INSUFFICIENT_CREDIT از provider شاهکار → SERVICE_UNAVAILABLE (نه INVALID_INPUT)', () => {
+    // شارژ نبودن کیف‌پول زحل نباید به کاربر نشان داده شود؛ باید مثل هر PROVIDER_ERROR به مدیران اطلاع داده شود
+    const result = decideIdentity({
+      mobileResult: {
+        outcome: 'PROVIDER_ERROR',
+        code: 'INSUFFICIENT_CREDIT',
+        message: 'کیف پول اعتبار کافی جهت انجام فرایند درخواست را ندارد لطفا حساب خود را شارژ کنید',
+        meta,
+      },
+    })
+    expect(result).toEqual({
+      code: 'SERVICE_UNAVAILABLE',
+      kycErrorCode: 'INSUFFICIENT_CREDIT',
+      message: 'کیف پول اعتبار کافی جهت انجام فرایند درخواست را ندارد لطفا حساب خود را شارژ کنید',
+    })
+  })
 })

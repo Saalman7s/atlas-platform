@@ -10,7 +10,10 @@ import { Button } from '@atlas/ui'
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
 import { Progress } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
-import { getOrgFilter, requireSession } from '@/lib/api-helpers'
+import { redirect } from 'next/navigation'
+import { requireRole } from '@/lib/current-user'
+import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
+import { getOrgFilter } from '@/lib/api-helpers'
 import { db } from '@/lib/db'
 import { introductionStatusLabels, introductionStatusVariants } from '@/lib/constants/introduction'
 import { formatNumber } from '@/lib/utils/format'
@@ -30,8 +33,8 @@ const genderLabels: Record<string, string> = {
 }
 
 export default async function IntroductionDetailPage({ params }: PageProps) {
-  const user = await requireSession()
-  if (!user) notFound()
+  const user = await requireRole(FULL_ACCESS_ROLES).catch(() => null)
+  if (!user) redirect('/dashboard')
   const organizationId = getOrgFilter(user)
   const { id } = await params
 
