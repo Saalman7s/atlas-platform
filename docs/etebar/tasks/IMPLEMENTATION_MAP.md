@@ -108,6 +108,8 @@
 - `app/dashboard/logs/page.tsx` — لاگ فعالیت‌ها
 - `app/dashboard/settings/page.tsx` — تنظیمات سیستم (گروه‌ها: عمومی، اعتبارات، احراز هویت، سهام، مهلت ثبت‌نام/خرید ETB-M5)
 - `app/dashboard/profile/page.tsx` — پروفایل کاربر
+- `app/(landing)/components/session/**` — جزیره‌های نشست لندینگ (هدر/هیرو؛ landing-session، مکانیزم: `docs/core/auth/SESSION_AREA.md`)
+- `app/api/session/landing/route.ts` — endpoint ی `no-store` ی جزیره‌ها (`SessionAreaEnvelope<LandingShareState>`)
 - `app/dashboard/personnel/registration-approvals/page.tsx` — صف تأیید ثبت‌نام خارج از فهرست (registration-v2)
 - `app/api/personnel/registration-approvals/` — API صف تأیید (`route.ts` + `[id]`)
 - `app/dashboard/settings/_components/registration-settings-form.tsx` — تنظیمات ثبت‌نام (`registration.allowOffRoster` / `offRosterApproval`)
