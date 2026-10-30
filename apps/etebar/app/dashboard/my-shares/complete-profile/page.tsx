@@ -44,6 +44,7 @@ interface ProfileData {
   identityVerifiedAt: string | null
   mobileVerifiedAt: string | null
   identityProblems: IdentityProblem[]
+  nationalCodeLocked?: boolean
 }
 
 export default function CompleteProfilePage() {
@@ -122,7 +123,7 @@ export default function CompleteProfilePage() {
       if (!res.ok || !data.success) throw new Error(data.error || 'خطا در ذخیره اطلاعات')
 
       if (data.data.profileComplete) {
-        toast.success('اطلاعات شما تکمیل شد — اکنون می‌توانید سهم خریداری کنید')
+        toast.success(`اطلاعات شما تکمیل شد — ${t('shares.profileSaved')}`)
         router.push('/dashboard/my-shares')
       } else {
         toast.success('اطلاعات ذخیره شد')
@@ -172,6 +173,7 @@ export default function CompleteProfilePage() {
               identityStatus={profile.identityStatus}
               identityVerifiedAt={profile.identityVerifiedAt}
               nationalCode={profile.nationalCode}
+              nationalCodeLocked={profile.nationalCodeLocked !== false}
               birthDate={birthDate}
               mobile={profile.mobile}
               onVerified={loadProfile}
@@ -197,6 +199,9 @@ export default function CompleteProfilePage() {
                     <div className="space-y-1.5">
                       <Label>کد ملی</Label>
                       <Input value={profile.nationalCode ?? ''} disabled dir="ltr" className="text-left" />
+                      <p className="text-xs text-muted-foreground">
+                        {profile.nationalCodeLocked === false ? t('shares.nationalCodeEditHint') : t('shares.nationalCodeLockedHint')}
+                      </p>
                     </div>
                     <div className="space-y-1.5">
                       <Label>تلفن همراه</Label>

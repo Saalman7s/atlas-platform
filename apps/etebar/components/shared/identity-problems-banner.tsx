@@ -44,6 +44,10 @@ export function IdentityProblemsBanner({ problems }: { problems: IdentityProblem
               <Button variant="outline" size="sm" asChild>
                 <Link href="/dashboard/my-shares/complete-profile">{p.action}</Link>
               </Button>
+            ) : p.code === 'NATIONAL_CODE_INVALID' || p.code === 'IDENTITY_NOT_VERIFIED' || p.code === 'IDENTITY_NOT_MATCHED' ? (
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/dashboard/my-shares/complete-profile">{p.action}</Link>
+              </Button>
             ) : (
               <span className="text-xs text-muted-foreground shrink-0">{p.action}</span>
             )}
